@@ -28,6 +28,36 @@ This replaces the 2026-11-30 carrier-war ruling that both sides launch at the st
 - The wing is the unit. This is the loop of every battle, not a mode: on now in the quick battle and the Armada
   (`World.hunt`). The Chase, the lessons and the Theater still launch at the start.
 
+## The owner's turn (2026-12-09): the bridge, the reach, the supply line, the yards
+
+The owner: a cold, patient strategist on the bridge, officers at their screens, and orders that pop up as cutscenes at
+each turn of a battle and after it; ranges you can see and grow; resupply ships brought in; and unit production the
+big-RTS way. Built so far, and what comes next:
+
+- **The bridge at its orders (built).** Short scenes at battle stations, the Chase's line, their first shields
+  down, our hull at half, our first wing lost, and the debrief (`scenes/orders-*.json`, `debrief-*.json`). An officer
+  asks the obvious thing; the Commander answers with the cold one; the order goes out on a console card. The voice:
+  never raised, never thanks anyone mid-battle, reads the enemy's next move out loud, spends losses as openings, and
+  keeps the log by name afterwards.
+- **Reach (next).** Every hull shows its reach on the table: gun, point defence, torpedo and sensor rings, faint for
+  all, bright for the picked. Reach is the refit path between systems: each tier grows a ring you can see.
+- **The supply line (next).** A tender comes in through the lane when called, docks beside a hull, restocks
+  torpedoes, rearms wings on the spot and patches shields; it carries supply. It is slow and soft, so guarding it is a
+  play (escort), and killing theirs is one too.
+- **The yards (next).** Carriers and the flagship build wings from a queue (Dart, Maul, Warden, then more), each with a
+  cost in supply and a build time, shown on the ship's card. Supply comes only from tenders and held strongpoints:
+  there is still no mining. This supersedes the 2026-12-02 "no economy" ruling: the owner asked for production, and a
+  supply line you have to guard is the economy.
+
+**The story, system by system** (the Chase, Alkatra to Evercore): Alkatra, you stand at the table as a Recruit while
+Fleet Admiral Brann fights by the book; Byrne, his book loses a ship and your read would have saved it; Corvanth, the
+Director gives you the flag destroyer and a flag captain who has served under three commanders and trusts none of
+them; Datrino, the Vox of Lumaria speaks to every ship in the system and you answer with a battle, not a speech, and
+the flag captain starts reading the enemy the way you do; Evercore, the Sovereign, the pass, and the order that ends
+the chase. Each system adds its own `orders-*` scenes over the shared ones. Built (#7708): `byrne-book`, `corvanth-question`,
+`datrino-broadcast`, `datrino-right-call` and `last-order`; the flag captain is Captain Ilse Marrow (`cast.flagcaptain`),
+a name the owner may change.
+
 ## Pillars
 
 1. **You are the admiral, not the pilot.** You never fly a fighter. You watch wings go out like sparks and you choose

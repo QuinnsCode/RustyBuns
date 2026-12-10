@@ -1,3 +1,14 @@
+| `orders-open` | a battle (not a lesson) that no other scene opened on: battle stations, and the first order on a screen |
+| `orders-line` | the Chase's line phase opens |
+| `orders-shields` | a Lumidian capital ship's shields first fall |
+| `orders-hurt` | your flagship at half hull |
+| `orders-wing-lost` | your first wing wiped out |
+| `debrief-won`, `debrief-lost` | a battle (not a lesson) won or lost, over the debrief |
+
+**The bridge at its orders:** the `orders-*` and `debrief-*` scenes are the Commander on the bridge: an officer reads
+their screen, asks the obvious thing, and the Commander answers with the cold one; the order goes out as a card of kind
+`order` (an officer's console, `src/story/story.css`). The officers stand in pits down the bridge's sides
+(`pit.*` in `src/story/anchors.ts`). Lessons play none of them.
 # Fleet Commander: Chase to the Core
 
 > **What it proves:** a real-time fleet battle in three.js from one seeded sim with no DOM in it, where the player
@@ -274,6 +285,11 @@ People are dressed from `src/story/wardrobe.json`, one uniform per rank per side
 | `drill-lesson` | your first battle as a Recruit (systems 1 and 2): Chief Dane, your drill instructor |
 | `leapfrog` | your first battle as an Instructor in training (systems 3 and 4): you outrank Chief Dane now |
 | `blackwing` | your first battle at the Core: Fleet Admiral Brann makes you a Blackwing strategist |
+| `byrne-book` | the second system: your first destroyer lost, Fleet Admiral Brann fighting by the book |
+| `corvanth-question` | Corvanth, ten seconds into your first battle there: Captain Ilse Marrow, your flag captain, asks what you see |
+| `datrino-broadcast` | the jump into the fourth system: the Vox of Lumaria (the Speaker's wardrobe) to every ship |
+| `datrino-right-call` | the fourth system, their first wing down: the flag captain calls the carrier's next move |
+| `last-order` | the end of the battle at the Core, in place of the debrief: the order that ends the chase |
 
 **Your career:** one step per stretch of the chase (`CAREER` in `src/names.ts`): Recruit, Instructor in training
 (combat engineer school), Blackwing strategist. Each step is a person in the wardrobe (`cast.recruit`, `cast.engineer`,
