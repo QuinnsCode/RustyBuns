@@ -19,3 +19,13 @@ test("a bound folio carries every paper, tie and credited picture; a seen one on
   expect(seen.match(/data-doc=/g)?.length).toBe(hodag.docs.filter((d) => d.kind === "tale").length);
   expect(seen).not.toContain("<img");
 });
+
+test("the slips go over both leaves: the hodag's song and pictures stand on the right, its file and memo on the left", () => {
+  const page = papersOf(hodag, false);
+  const right = page.slice(page.indexOf('class="stack r"'));
+  const left = page.slice(page.indexOf('class="stack l"'), page.indexOf('class="stack r"'));
+  expect(left).toContain('data-doc="quist-frame"');
+  expect(left).toContain('data-doc="grist-frame"');
+  expect(right).toContain('data-doc="frame-song"');
+  expect(right).toContain("<img");
+});

@@ -42,6 +42,26 @@ function picture(p: Photo): string {
   return `<figure class="pin k-${p.kind}"><img src="${esc(thumb(p))}" alt="${esc(p.what)}" loading="lazy" decoding="async" referrerpolicy="no-referrer"/><figcaption>${esc(p.what)}<small>${credit}, ${link}</small></figcaption></figure>`;
 }
 
+/** About how tall a paper stands on a leaf, in px: its head and margins, then a line for each ~62 characters. */
+const tall = (d: Doc) => 110 + d.text.split("\n").reduce((n, line) => n + Math.max(1, Math.ceil(line.length / 62)), 0) * 22;
+/** About how tall the pictures stand: two pins a row on one leaf, under their heading. */
+const pinsTall = (n: number) => (n ? 50 + Math.ceil(n / 2) * 290 : 0);
+
+/** How the slips go over the two leaves (#7815 round 11): in reading order, the Underkin's songs last, cut where the
+ *  left leaf and the right (with the pictures under it) come out nearest the same height, so neither half-page sits
+ *  empty. Returns the slips for each leaf. */
+export function leaves(rest: Doc[], photos: number): [Doc[], Doc[]] {
+  const order = [...rest.filter((d) => d.kind !== "song"), ...rest.filter((d) => d.kind === "song")];
+  const h = order.map(tall), total = h.reduce((a, b) => a + b, 0) + pinsTall(photos);
+  let best = 0, gap = Infinity, left = 0;
+  for (let k = 0; k <= order.length; k++) {
+    const g = Math.abs(left - (total - left));
+    if (g < gap) { gap = g; best = k; }
+    left += h[k] ?? 0;
+  }
+  return [order.slice(0, best), order.slice(best)];
+}
+
 /** The Papers section of a folio. A beast only seen shows its tale and that more is on file; a bound one shows all. */
 export function papersOf(l: Lore, seen: boolean): string {
   const tale = l.docs.filter((d) => d.kind === "tale"), rest = l.docs.filter((d) => d.kind !== "tale");
@@ -50,9 +70,10 @@ export function papersOf(l: Lore, seen: boolean): string {
   const ties = `<ul class="ties">${l.ties.map((t) => `<li><b>${esc(ORG_NAME[t.org])}</b> ${esc(t.how)}</li>`).join("")}</ul>`;
   const told = tale.map(paper).join("");
   if (seen) return `<section class="papers inks"><h3>Papers</h3><div class="told">${told}</div><p class="dim where">${rest.length} more papers from ${groups.length} hands are on file. Bind it and the Book reads them.</p></section>`;
+  const [l1, r1] = leaves(rest, l.photos.length);
+  const pins = l.photos.length ? `<h3>Pictures</h3><div class="pins">${l.photos.map(picture).join("")}</div>` : "";
   return `<section class="papers inks"><h3>Papers</h3><div class="told">${told}</div><div class="where">${fate}<h4>Who wants it</h4>${ties}</div>`
-    + `<p class="filed">On file from ${groups.map((g) => esc(ORG_NAME[g])).join(", ")}:</p><div class="docs">${rest.map((d, i) => paper(d, i + 1)).join("")}</div>`
-    + (l.photos.length ? `<h3>Pictures</h3><div class="pins">${l.photos.map(picture).join("")}</div>` : "")
+    + `<p class="filed">On file from ${groups.map((g) => esc(ORG_NAME[g])).join(", ")}:</p>`
+    + `<div class="docs"><div class="stack l">${l1.map((d, i) => paper(d, i + 1)).join("")}</div><div class="stack r">${r1.map((d, i) => paper(d, l1.length + i + 1)).join("")}${pins}</div></div>`
     + `</section>`;
 }
-

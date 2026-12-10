@@ -4,7 +4,11 @@
 .folio .papers .fate { font-size: 17px; margin: 0 0 10px; }
 .folio .papers .fate .cave { display: block; font-style: italic; color: var(--ink-faded); font-size: 15px; margin-top: 2px; }
 .folio .papers .filed { font-family: var(--f-hand); font-size: 19px; color: var(--ink-faded); margin: 16px 0 6px; }
-.folio .papers .docs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 18px; align-items: start; }
+/* the slips come in two stacks (papersOf's leaves()): one on each leaf over two leaves wide, one under the other on a phone */
+.folio .papers .docs { display: grid; gap: 18px; align-items: start; }
+.folio .papers .stack { display: grid; gap: 18px; align-content: start; min-width: 0; }
+.folio .papers .stack:empty { display: none; }
+.folio .papers .stack > h3 { margin: 6px 0 -4px; }
 .folio .papers .doc { position: relative; margin: 0; padding: 14px 16px 12px; color: #2b2118; transform: rotate(calc(var(--tilt, 0) * 0.35deg));
   background: #efe3c4; border-radius: 2px; box-shadow: 0 1px 0 rgba(60, 36, 14, 0.25), 0 6px 14px -6px rgba(40, 22, 8, 0.55); font-size: 15px; line-height: 1.42; }
 .folio .papers .doc h4 { margin: 2px 0 2px; font-size: 18px; line-height: 1.15; }
@@ -51,19 +55,20 @@
 @media (prefers-reduced-motion: reduce) { .folio .papers .doc, .folio .papers .pin { transform: none; } }
 .folio .papers .where h4 { font-family: var(--f-title); font-size: 19px; margin: 14px 0 6px; }
 /* over two leaves wide, the papers are the next opening: the tale on the left leaf, where it is and who wants it on the
-   right, then the slips and the pictures two by two, one on each leaf, the gutter between them */
+   right, then a stack of slips on each leaf, cut so both run about as long, the pictures under the right one */
 @media (min-width: 960px) {
   .journal .leaf.folio-on .folio > .papers { grid-column: 1 / -1; grid-row: 5; display: grid; grid-template-columns: 1fr 1fr; column-gap: 72px; align-items: start; margin-top: 28px; }
-  .journal .leaf.folio-on .folio > .papers > :is(.docs, .pins) { grid-column: 1 / -1; }
+  .journal .leaf.folio-on .folio > .papers > .docs { grid-column: 1 / -1; }
   .journal .leaf.folio-on .folio > .papers > :is(h3, .filed) { grid-column: 1; }
   .journal .leaf.folio-on .folio > .papers .told { grid-column: 1; }
   .journal .leaf.folio-on .folio > .papers .where { grid-column: 2; }
-  .journal .leaf.folio-on .folio > .papers :is(.docs, .pins) { grid-template-columns: 1fr 1fr; column-gap: 72px; }
-  .journal .leaf.folio-on .folio > .papers .pins { grid-template-columns: repeat(4, 1fr); column-gap: 18px; }
-  .journal .leaf.folio-on .folio > .papers .pins > :nth-child(2n) { margin-right: 27px; } .journal .leaf.folio-on .folio > .papers .pins > :nth-child(2n+3) { margin-left: 27px; }
+  .journal .leaf.folio-on .folio > .papers .docs { grid-template-columns: 1fr 1fr; column-gap: 72px; }
+  .journal .leaf.folio-on .folio > .papers .stack.r { grid-column: 2; }
+  .journal .leaf.folio-on .folio > .papers .pins { grid-template-columns: 1fr 1fr; }
 }
 /* one leaf (a phone): a slip's head wraps, and the tilted slips and pins keep a hair inside the paper */
 @media (max-width: 959px) {
   .folio .papers .doc header { flex-wrap: wrap; gap: 0 10px; }
-  .folio .papers :is(.docs, .pins) { padding-right: 6px; }
+  .folio .papers :is(.stack, .pins) { padding-right: 6px; }
+  .folio .papers .stack.r > .doc + h3 { margin-top: 10px; }
 }
