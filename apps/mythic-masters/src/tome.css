@@ -12,11 +12,13 @@
 @font-face { font-family: "Fondamento"; src: url("/fonts/fondamento-italic.woff2") format("woff2"); font-style: normal; font-display: swap; } /* the italic, served as the hand's only face */
 @font-face { font-family: "IM Fell English"; src: url("/fonts/im-fell-english.woff2") format("woff2"); font-display: swap; }
 @font-face { font-family: "IM Fell English"; src: url("/fonts/im-fell-english-italic.woff2") format("woff2"); font-style: italic; font-display: swap; }
+@font-face { font-family: "Special Elite"; src: url("/fonts/special-elite.woff2") format("woff2"); font-display: swap; } /* typed papers (papers.css), Apache 2.0 */
 
 :root {
   --f-title: "Grenze Gotisch", "IM Fell English", Georgia, serif;
   --f-hand: "Fondamento", "Covered By Your Grace", "Bradley Hand", cursive;
   --f-book: "IM Fell English", Georgia, "Times New Roman", serif;
+  --f-type: "Special Elite", "American Typewriter", "Courier New", monospace;
   --paper: #e8d9b5; --paper-hi: #f1e5c6; --paper-lo: #cdb487;
   --ink-b: #2a1b10; --ink-faded: #5e4630; --ink-line: rgba(70, 42, 18, 0.38);
   --blood: #7b1d14; --blood-hi: #9c2a1c; --moss: #3d5634; --ochre: #8a6420;
