@@ -5,6 +5,7 @@
 
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
+import { readManifest } from "../manifest.ts";
 
 interface Src { file: string; code: string; st: string }
 type Val = { kind: "object" | "array"; src: Src; start: number; end: number } | { kind: "string"; text: string } | { kind: "expr" };
@@ -119,7 +120,7 @@ export function findConfigs(root: string): Src[] {
   for (const f of ["Gruntfile.js", "Gruntfile.cjs", "gulpfile.js", "gulpfile.cjs", "gulpfile.mjs"])
     if (existsSync(join(root, f)) && /webpack/.test(readFileSync(join(root, f), "utf8"))) rel.add(f);
   try {
-    const scripts = Object.values(JSON.parse(readFileSync(join(root, "package.json"), "utf8")).scripts ?? {}).filter((s) => typeof s === "string");
+    const scripts = Object.values(readManifest(root)?.scripts ?? {});
     for (const s of scripts) for (const m of s.matchAll(/(?:--config|-c)[ =]+["']?([^\s"']+)/g)) if (existsSync(join(root, m[1]!)) && /\.[cm]?[jt]s$/.test(m[1]!) && !NOT_WEBPACK.test(m[1]!)) rel.add(m[1]!.replace(/^\.\//, ""));
   } catch { /* no package.json */ }
   const out: Src[] = [], seen = new Set<string>();

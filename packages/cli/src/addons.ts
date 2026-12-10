@@ -19,6 +19,7 @@ import { basename, dirname, join, resolve, sep } from "node:path";
 import type { BunPlugin } from "bun";
 import { check, obj, rec, str } from "@rustybuns/shell-bun/guard";
 import type { DesktopOs } from "./config.ts";
+import { readManifest } from "./manifest.ts";
 
 /** Which OS-arch a .node file loads on, from its header; [] when it isn't a binary we know. */
 export function addonPlatforms(bytes: Uint8Array): DesktopOs[] {
@@ -75,7 +76,7 @@ function nativeFiles(dir: string, depth = 0): string[] {
 }
 
 const LOOKUP_NS = "rb-addon-";
-const pkgName = (dir: string) => { try { const { name } = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")); return typeof name === "string" ? name : basename(dir); } catch { return basename(dir); } };
+const pkgName = (dir: string) => readManifest(dir)?.name ?? basename(dir);
 const headerOf = (f: string) => { try { return addonPlatforms(readFileSync(f)); } catch { return []; } };
 /** A DesktopOs as Node names it (process.platform-process.arch), as prebuilds/ dirs are named. */
 const nodeTag = (t: DesktopOs) => t.replace(/^windows-/, "win32-");

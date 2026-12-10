@@ -21,6 +21,7 @@ import { basename, join } from "node:path";
 import { $ } from "bun";
 import type { RustyBunsConfig, SteamOs, SteamTarget } from "./config.ts";
 import { buildDesktop } from "./build.ts";
+import { readManifest } from "./manifest.ts";
 
 export const STEAM_OS: SteamOs[] = ["windows-x64", "darwin-arm64", "linux-x64"];
 
@@ -156,7 +157,7 @@ export async function buildSteam(c: RustyBunsConfig, o: SteamBuildOpts = {}) {
   const s = steamConfig(c);
   const out = o.outDir ?? "dist/steam", cache = o.cacheDir ?? ".rustybuns/steam-cache";
   const title = s.title ?? c.name;
-  const version = o.version ?? (existsSync("package.json") ? JSON.parse(readFileSync("package.json", "utf8")).version : undefined) ?? "0.0.0";
+  const version = o.version ?? readManifest(".")?.version ?? "0.0.0";
   const targets = o.targets ?? s.targets ?? STEAM_OS;
   const bad = targets.filter((t) => !STEAM_OS.includes(t));
   if (bad.length) throw new Error(`unknown steam target ${bad.join(", ")}: use ${STEAM_OS.join(", ")}`);

@@ -10,6 +10,7 @@ import type { RustyBunsConfig } from "./config.ts";
 import { sharedStateBase } from "./state.ts";
 import { MemReply, type MemStats } from "@rustybuns/shell-bun/memwatch";
 import { HistoryReply, type Run } from "@rustybuns/shell-bun/history";
+import { field } from "@rustybuns/shell-bun/guard";
 
 export const PROF_SECRET = "RB_PROF_SECRET";
 
@@ -24,7 +25,7 @@ export function stateUrl(projectDir: string, cfg: Pick<RustyBunsConfig, "name" |
   const dir = shared ? join(shared, "state") : join(projectDir, ".alchemy", "state");
   const file = join(dir, cfg.name, stage, `${id}.json`);
   if (!existsSync(file)) return null;
-  const url = JSON.parse(readFileSync(file, "utf8"))?.attr?.url;
+  const url = field(field(JSON.parse(readFileSync(file, "utf8")), "attr"), "url");
   return typeof url === "string" && url ? url.replace(/\/$/, "") : null;
 }
 

@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
-import { maybe, obj, opt, rec, str } from "@rustybuns/shell-bun/guard";
+import { manifestOf, workspacesOf } from "../manifest.ts";
 
 // The Alchemy + Effect version set that is known to work together. Alchemy is
 // beta and Effect is rc; carets drift across breaking changes within days, so
@@ -27,13 +27,6 @@ export const DEPLOY_OVERRIDES: Record<string, string> = {
   "@effect/platform-node-shared": "4.1.4",
   "@effect/vitest": "4.1.4",
 };
-
-/** A package.json's dependencies and devDependencies, as name -> version. */
-const Deps = obj({ dependencies: opt(rec(str())), devDependencies: opt(rec(str())) });
-export function pkgDeps(pkg: unknown): Record<string, string> {
-  const d = maybe(Deps)(pkg);
-  return { ...d?.dependencies, ...d?.devDependencies };
-}
 
 /** The Alchemy and Effect versions an app already pins exactly, or null. */
 export interface OwnDeploySet { alchemy: string; effect: string }
@@ -109,8 +102,7 @@ export function workspaceRoot(dir: string): string | null {
     const pkgPath = join(d, "package.json");
     if (existsSync(pkgPath)) {
       try {
-        const ws = JSON.parse(readFileSync(pkgPath, "utf8")).workspaces;
-        const patterns: string[] = Array.isArray(ws) ? ws : Array.isArray(ws?.packages) ? ws.packages : [];
+        const patterns = workspacesOf(manifestOf(JSON.parse(readFileSync(pkgPath, "utf8"))));
         const rel = relative(d, start).split("\\").join("/");
         if (patterns.some((p) => !p.startsWith("!") && new Bun.Glob(p.replace(/\/$/, "")).match(rel))) return d;
       } catch { /* not a readable package.json: keep walking */ }
