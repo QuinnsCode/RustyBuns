@@ -9,6 +9,10 @@
 // stalls every tab in it, so a retry in a fresh tab of the same Chrome hung the full 20 s again (swarm-stage serves a
 // two-line page from its own process and still took 2 x 20 s). So before the next try the browser is killed
 // (`Bun.WebView.closeAll()`) and the try spawns a new one; the next file in that worker gets a fresh one too.
+//
+// Why the next try waits after the restart (#7744): `closeAll` force-kills Chrome, but its views only learn of it on
+// the next turn of the event loop. A view made before then is a tab in the dying Chrome, and its navigate rejects
+// at once with "Chrome killed by signal 9". So the restart waits out that turn, and a kill by signal reads as dead.
 import { Data, Effect, Exit } from "effect";
 
 type View = InstanceType<typeof Bun.WebView>;
@@ -23,7 +27,7 @@ export class PageRefused extends Data.TaggedError("PageRefused")<{ url: string; 
   override get message() { return `the page refused to load (${this.why}): ${this.url}`; }
 }
 
-const DEAD = /closed|crash|gone|terminated|disconnect|not running/i;
+const DEAD = /closed|crash|gone|terminated|disconnect|not running|killed by signal/i;
 const whyOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /** One try: a new view, kept open only if it loaded. `Effect.scoped` closes it on failure, a timeout or an interrupt. */
@@ -47,7 +51,7 @@ const attempt = (make: () => View, url: string, ms: number) =>
 export const openViewWith = (make: () => View, url: string, ms: number, tries: number, restart: () => void): Promise<View> =>
   Effect.runPromise(
     attempt(make, url, ms).pipe(
-      Effect.tapError((e) => (e._tag === "PageSlow" ? Effect.sync(restart) : Effect.void)),
+      Effect.tapError((e) => (e._tag === "PageSlow" ? Effect.sync(restart).pipe(Effect.andThen(Effect.sleep(50))) : Effect.void)),
       Effect.retry({ while: (e) => e._tag === "PageSlow", times: Math.max(0, tries - 1) }),
     ),
   );
