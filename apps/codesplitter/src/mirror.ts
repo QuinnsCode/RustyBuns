@@ -80,7 +80,7 @@ import { readJson } from "@rustybuns/util/http";
 import { arr, bool, check, obj, oneOf, opt, raw, str, type Of } from "@rustybuns/util/guard";
 import { repoRow } from "./repos.ts";
 import { FileTexts, MAX_TEXT, type Doc } from "./lines.ts";
-import { depsRef, depsTree, folderPath, graft, sendBranch, sourceRef, split, splitFromRef, workspaceDeps } from "./folder-mirror.ts";
+import { depsRef, depsSubject, depsTree, folderPath, graft, sendBranch, sourceRef, split, splitFromRef, workspaceDeps } from "./folder-mirror.ts";
 import { indexFile, unindexFile } from "./search.ts";
 import { byVersion, tagNameError } from "./tags.ts";
 
@@ -1054,7 +1054,7 @@ export async function settlePush(env: Env, owner: string, repo: string, path: st
 async function keepDeps(dir: string, path: string, branch: string, source: string) {
   const tree = await depsTree(git, dir, source, await workspaceDeps(git, dir, path, source));
   if (!tree) { await git(["update-ref", "-d", depsRef(branch)], dir); return; }
-  const msg = `workspace dependencies of ${path} at ${source.slice(0, 7)}\n\nUpstream-commit: ${source}`;
+  const msg = `${depsSubject(path, source)}\n\nUpstream-commit: ${source}`;
   await must(["update-ref", depsRef(branch), await must(["commit-tree", tree, "-m", msg], dir, authorEnv())], dir);
 }
 
