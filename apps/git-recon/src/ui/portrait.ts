@@ -3,7 +3,7 @@
 // renders while the menu shows, and redraws when you pick another build or head.
 import * as THREE from "three";
 import { buildFigure, createCrowd, pose, setHead, type BuildId, type Figure } from "./figure.ts";
-import { buildHead, type HeadDef } from "./heads.ts";
+import { buildHead, HEADS, type HeadDef } from "./heads.ts";
 
 const INK = 0x1f1f1f, GLOSS = 0.22, TURN = 0.45; // rad/s
 
@@ -92,19 +92,23 @@ export function mugshots(heads: HeadDef[], px = 112): Map<string, HTMLCanvasElem
     // Head and neck only (round 31): at 46px a chest blurs into one smudge, so the head's bigger side fills most of
     // the tile (toy and logo heads are wider than the ball) and the neck runs out of its foot.
     const box = new THREE.Box3().setFromObject(fig.head), at = box.getCenter(new THREE.Vector3()), dim = box.getSize(new THREE.Vector3());
-    const tall = dim.y, span = Math.max(tall, dim.x, dim.z) * 1.16, aim = at.y - tall * 0.05;
+    // Round 32: a little wider and the aim a tenth of the frame lower, so the head sits above the ID plate.
+    const tall = dim.y, span = Math.max(tall, dim.x, dim.z) * 1.25, aim = at.y - tall * 0.05 - span * 0.1;
     cam.position.set(at.x, aim + tall * 0.06, at.z - span / 2 / Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)));
     cam.lookAt(at.x, aim, at.z);
     r.render(scene, cam);
-    out.set(h.id, booking(r.domElement, px));
+    out.set(h.id, booking(r.domElement, px, HEADS.findIndex((x) => x.id === h.id) + 1));
     scene.remove(fig.root), crowd.remove(fig);
   }
   r.dispose();
   return out;
 }
 
-/** The booking wall behind a mugshot: paper, a height line every eighth of the tile with a heavier one each fourth. */
-function booking(shot: HTMLCanvasElement, px: number): HTMLCanvasElement {
+/** The booking wall behind a mugshot: paper, a height line every eighth of the tile with a heavier one each fourth.
+ *  Round 32: the shot is printed in black and white, so the logo heads' own colours stop reading as app icons and the
+ *  strip is one set; an inked ID plate (GR-0N, its place in HEADS) covers the neck's foot, and the photo's corners
+ *  carry inked reticle brackets. The only orange is the picked tile's lock-on brackets (styles.css). */
+function booking(shot: HTMLCanvasElement, px: number, n: number): HTMLCanvasElement {
   const c = document.createElement("canvas");
   c.width = c.height = px;
   const g = c.getContext("2d")!;
@@ -119,6 +123,25 @@ function booking(shot: HTMLCanvasElement, px: number): HTMLCanvasElement {
     if (!major) g.moveTo(px * 0.8, y), g.lineTo(px, y);
     g.stroke();
   }
+  g.filter = "grayscale(1) contrast(1.4) brightness(0.9)";
   g.drawImage(shot, 0, 0);
+  g.filter = "none";
+  // Reticle corners: an inked L in each top corner, inset like a viewfinder's frame.
+  const u = px / 16, m = px * 0.07;
+  g.strokeStyle = "#141414";
+  g.lineWidth = Math.max(2, px / 40);
+  g.beginPath();
+  g.moveTo(m, m + u), g.lineTo(m, m), g.lineTo(m + u, m);
+  g.moveTo(px - m - u, m), g.lineTo(px - m, m), g.lineTo(px - m, m + u);
+  g.stroke();
+  // The ID plate: a full-width ink band in the tile's foot, its number stencilled white.
+  const h = Math.round(px * 0.24);
+  g.fillStyle = "#141414";
+  g.fillRect(0, px - h, px, h);
+  g.fillStyle = "#fbfaf7";
+  g.font = `700 ${Math.round(h * 0.78)}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillText(`GR-${String(n).padStart(2, "0")}`, px / 2, px - h / 2 + 1);
   return c;
 }
