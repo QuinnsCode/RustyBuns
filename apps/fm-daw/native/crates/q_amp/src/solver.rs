@@ -354,8 +354,11 @@ impl Circuit {
                 }
                 4 => {
                     let (plus, minus, out, hid) = (a, b, g(p[3])?, g(p[4])?);
-                    let gm = OPAMP_A0 / OPAMP_R0;
-                    let c0 = OPAMP_A0 / (2.0 * PI * OPAMP_GBW * OPAMP_R0);
+                    // v1, v2: the chip's open-loop gain and gain-bandwidth (mna.ts `OPAMPS`); 0 is a TL072's.
+                    let a0 = if p[6] > 0.0 { p[6] } else { OPAMP_A0 };
+                    let gbw = if p[7] > 0.0 { p[7] } else { OPAMP_GBW };
+                    let gm = a0 / OPAMP_R0;
+                    let c0 = a0 / (2.0 * PI * gbw * OPAMP_R0);
                     both(&mut tr, &mut dc, m, hid, plus, -gm); both(&mut tr, &mut dc, m, hid, minus, gm);
                     conductance(&mut tr, m, hid, n, 1.0 / OPAMP_R0 + (2.0 * c0) / t); conductance(&mut dc, m, hid, n, 1.0 / OPAMP_R0);
                     c.caps.push(Cap { a: hid, b: n, g: (2.0 * c0) / t, v: 0.0, i: 0.0, ieq: 0.0 });

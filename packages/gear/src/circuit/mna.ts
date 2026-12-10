@@ -38,10 +38,11 @@ export type Part =
    */
   | { kind: "D"; a: string; k: string; is?: number; n?: number; bv?: number; pair?: boolean }
   /**
-   * An op-amp (TL072-ish gain and bandwidth) with its output swinging about ±`rail` volts around ground.
-   * `rail: 0` leaves the rails off: a stage that never clips (an all-pass, a buffer) costs no Newton.
+   * An op-amp with its output swinging about ±`rail` volts around ground: `chip`'s open-loop gain and bandwidth
+   * (`OPAMPS`), a TL072's when it names none. `rail: 0` leaves the rails off: a stage that never clips (an all-pass,
+   * a buffer) costs no Newton.
    */
-  | { kind: "Opamp"; plus: string; minus: string; out: string; rail?: number }
+  | { kind: "Opamp"; plus: string; minus: string; out: string; rail?: number; chip?: OpampChip }
   /**
    * A resistor something else moves: a light-dependent resistor under a lamp or LED, a JFET's channel
    * under its gate, a pot under a foot. Control `ctl` (0 to 1, set by `setCtl` or a rig's `Mod`)
@@ -82,9 +83,42 @@ export interface Netlist { parts: Part[]; input: string; output: string }
 const GROUND = new Set(["gnd", "GND", "0"]);
 const VT = 0.02585; // thermal voltage at room temperature
 const GMIN = 1e-12; // a whisper of conductance from every node to ground, so no node floats
-// Op-amp: a TL072-ish open-loop gain and gain-bandwidth, and its hidden node's resistance.
+// Op-amp: a TL072's open-loop gain and gain-bandwidth, and its hidden node's resistance.
 /** The op-amp's open-loop gain and gain-bandwidth product (Hz), and its rails when a part gives none (± volts). */
 export const OPAMP_A0 = 2e5, OPAMP_GBW = 3e6, OPAMP_RAIL = 4;
+/**
+ * The op-amps pedals use, by part number: open-loop gain `a0` and gain-bandwidth `gbw` (Hz), typical values from each
+ * maker's datasheet. A high-gain stage's top end is the chip's: 1000 times on an LM308 rolls off near 1 kHz, on a
+ * TL072 near 3 kHz. Slew rate (the LM308's 0.3 V/µs) isn't modelled yet.
+ */
+export const OPAMPS = {
+  TL072: { a0: OPAMP_A0, gbw: OPAMP_GBW },
+  TL074: { a0: OPAMP_A0, gbw: OPAMP_GBW },
+  // NJM4558 (JRC): 100 dB, 3 MHz. The RC4558 is the same die.
+  JRC4558: { a0: 1e5, gbw: 3e6 },
+  RC4558: { a0: 1e5, gbw: 3e6 },
+  NE5532: { a0: 1e5, gbw: 10e6 },
+  LM741: { a0: 2e5, gbw: 1e6 },
+  // With the 30 pF compensation cap distortion pedals give it (the datasheet's open-loop curve).
+  LM308: { a0: 3e5, gbw: 1e6 },
+  LM358: { a0: 1e5, gbw: 1e6 },
+  LM324: { a0: 1e5, gbw: 1e6 },
+  OPA2134: { a0: 1e6, gbw: 8e6 },
+  TL071: { a0: OPAMP_A0, gbw: OPAMP_GBW },
+  LF353: { a0: 1e5, gbw: 4e6 },
+  // A dual 741.
+  MC1458: { a0: 2e5, gbw: 1e6 },
+  NE5534: { a0: 1e5, gbw: 10e6 },
+  NJM2068: { a0: 3e5, gbw: 27e6 },
+  OPA2604: { a0: 1e5, gbw: 20e6 },
+  // Precision, slow: 0.6 MHz.
+  OP07: { a0: 4e5, gbw: 0.6e6 },
+  // CMOS-input, uncompensated as pedals run it.
+  CA3130: { a0: 3e5, gbw: 15e6 },
+} satisfies Record<string, { a0: number; gbw: number }>;
+export type OpampChip = keyof typeof OPAMPS;
+/** An op-amp part number the solver has a model for. */
+export const isOpampChip = (mpn: string | undefined): mpn is OpampChip => mpn !== undefined && Object.hasOwn(OPAMPS, mpn);
 const OPAMP_R0 = 1e6;
 // 12AX7 (Koren): amplification, exponent, and fitted constants.
 /** Koren's constants for each tube: amplification, exponent, and the fitted kg1, kp, kvb. */
@@ -154,7 +188,7 @@ function values(p: Part): [number, number[], number] {
     case "C": return [1, [p.farads], 0];
     case "V": return [2, [p.volts], 0];
     case "D": return p.bv ? [3, [p.is ?? 2.52e-9, p.n ?? 1.752, p.bv], p.pair ? 1 : 0] : [3, [p.is ?? 2.52e-9, p.n ?? 1.752], 0];
-    case "Opamp": return [4, [p.rail ?? OPAMP_RAIL], 0];
+    case "Opamp": { const o = OPAMPS[p.chip ?? "TL072"]; return [4, [p.rail ?? OPAMP_RAIL, o.a0, o.gbw], 0]; }
     case "Triode": return [5, [], 0];
     case "L": return [6, [p.henries, Math.max(p.ohms ?? 1, 1e-3)], 0];
     case "BJT": { const d = p.ge ? GE : SI; return [7, [p.is ?? d.is, p.bf ?? d.bf, p.br ?? d.br, p.leak ?? d.leak], p.pnp ? 1 : 0]; }
@@ -414,7 +448,7 @@ export class Circuit {
         // is also what keeps Newton calm: an ideal op-amp with a hard rail bounces.
         opamps++;
         const [plus, minus, out, hid] = [a, b, c, d];
-        const gm = OPAMP_A0 / OPAMP_R0, c0 = OPAMP_A0 / (2 * Math.PI * OPAMP_GBW * OPAMP_R0);
+        const [, a0, gbw] = v, gm = a0 / OPAMP_R0, c0 = a0 / (2 * Math.PI * gbw * OPAMP_R0);
         both(hid, plus, -gm); both(hid, minus, gm);
         conductance(tr, hid, n, 1 / OPAMP_R0 + (2 * c0) / T); conductance(dc, hid, n, 1 / OPAMP_R0);
         this.caps.push({ a: hid, b: n, g: (2 * c0) / T, v: 0, i: 0, ieq: 0 });
