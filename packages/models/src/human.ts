@@ -705,7 +705,7 @@ function skinZones(g: THREE.BufferGeometry, d: Dims, fc: Face): THREE.Float32Buf
     const fine = slots[i] === lips ? 1 : clamp01(Math.max(lid, cheek * (1 - nose)));
     out[i * 3] = fine * front;
     out[i * 3 + 1] = clamp01(Math.max(nose, chin)) * front;
-    out[i * 3 + 2] = (slots[i] === lips ? 1 : clamp01(Math.max(brow, nose * 0.9))) * front;     // the lips are wet: a sheen
+    out[i * 3 + 2] = (slots[i] === lips ? 0.4 : clamp01(Math.max(brow, nose * 0.9))) * front;     // the lips are wet: a sheen
   }
   return new THREE.Float32BufferAttribute(out, 3);
 }
@@ -1079,6 +1079,9 @@ function nose(m: Builder, X: (v: number) => number, Y: (v: number) => number, hs
  * with no edge; the outer rings dive gently under the skin and take the face's own tone, so no line shows there either.
  * The red of the lips (a cupid's bow over a fuller lower lip, sized by the canon) ends on one ring laid along its border,
  * and takes the face's shade, darker where the lips meet and in the corners, with its own flush and a wet sheen.
+ * Round 19: the lips part along a dark line (about 2.5 mm open in the middle, closing to the corners: it had been
+ * 0.6 mm, a seam the sheen washed out), each corner is a small pit in shade, and the red is duskier (less flush, a
+ * little shade all over) with a quarter of its old sheen. It had read as a glossy salmon slab pasted on the face.
  */
 function mouth(m: Builder, X: (v: number) => number, Y: (v: number) => number, hs: number, MY: number, MW: number, plump: number,
   dent: (x: number, v: number) => number, surf: (y: number, x: number) => number, faceTone: (p: THREE.Vector3) => [number, number]) {
@@ -1107,6 +1110,7 @@ function mouth(m: Builder, X: (v: number) => number, Y: (v: number) => number, h
     const philtrum = smooth(ub - 0.001, ub + 0.0015, v) * smooth(0.0175, 0.0125, v);
     h += philtrum * (0.0019 * gauss(ax - ridge, 0.0014) - 0.0012 * gauss(x, 0.0022));
     h += 0.0008 * gauss(ax - MW - 0.0045, 0.003) * gauss(v, 0.0045);                                   // the cheek round each corner, so it tucks in
+    h -= 0.0013 * gauss(ax - MW, 0.0022) * gauss(v, 0.0024);                                           // and the corner itself, a pit
     h -= 0.0019 * gauss(x, 0.016) * gauss(v + LOWER + 0.0045, 0.0035);                                 // the groove over the chin, a shadow under the lip
     return h;
   };
@@ -1120,7 +1124,7 @@ function mouth(m: Builder, X: (v: number) => number, Y: (v: number) => number, h
     const th = (j / AROUND) * Math.PI * 2, c = Math.cos(th), sn = Math.sin(th), rho = Math.max(0, RINGS[i]!), up = sn > 0;
     const x = Math.sign(c) * Math.abs(c) ** 1.25 * (MW + SIDE * rho);
     const edge = up ? top(x) : bottom(x), R = up ? RU : RD, out = sn * (up ? UP : DOWN);
-    const v = 0.0003 * sn * (i === 0 ? 0.3 : 1) + (rho <= R ? edge * (rho / R) : lerp(edge, up ? Math.max(out, edge) : Math.min(out, edge), (rho - R) / (1 - R)));
+    const v = sn * (i === 0 ? 0.0001 : i === 1 ? 0.0003 + 0.0009 * cw(x) ** 0.6 : 0.0003) + (rho <= R ? edge * (rho / R) : lerp(edge, up ? Math.max(out, edge) : Math.min(out, edge), (rho - R) / (1 - R)));
     return [x, v, RINGS[i]!, rho <= (up ? RU : RD) && Math.abs(x) < MW] as const;
   };
   const point = (i: number, j: number, out: THREE.Vector3) => {
@@ -1143,10 +1147,11 @@ function mouth(m: Builder, X: (v: number) => number, Y: (v: number) => number, h
       const [x, v, rho, red] = flat(i, j), ax = Math.abs(x);
       point(i, j, at);
       const [fl, sh] = faceTone(at), w = smooth(0.55, 0.85, rho);
-      if (red) return [0.75, Math.max(sh, 0.5 * smooth(0.12, 0, rho)) + 0.14 * smooth(0, 0.002, v) + 0.35 * smooth(0.6 * MW, MW, ax)];
-      // the philtrum's groove and the skin just under the nose a little in shade
+      if (red) return [0.45, 0.25 + Math.max(sh, 1.3 * smooth(0.09, 0, rho)) + 0.28 * smooth(0, 0.002, v) + 0.45 * smooth(0.6 * MW, MW, ax)];
+      // the philtrum's groove and the skin just under the nose a little in shade, and each corner's pit
       const groove = 0.18 * gauss(x, 0.0022) * smooth(top(x), top(x) + 0.003, v) * smooth(0.019, 0.012, v);
-      return [lerp(Math.max(fl, 0.35), fl, w), lerp(Math.max(sh, 0.5 * smooth(0.12, 0, rho)), sh, w) + groove];
+      const corner = 0.9 * gauss(ax - MW - 0.0008, 0.0022) * gauss(v, 0.002);
+      return [lerp(Math.max(fl, 0.35), fl, w), lerp(Math.max(sh, 1.3 * smooth(0.09, 0, rho)), sh, w) + groove + corner];
     });
 }
 
