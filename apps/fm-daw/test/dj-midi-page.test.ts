@@ -34,6 +34,8 @@ test.skipIf(!hasChrome)("a controller: the jog out of the box, tags that move no
 
   // the tags float: every box on the decks and the mixer stays where it was
   const boxes = `[...document.querySelectorAll(".dj-deck *, .mx *")].map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].join(); })`;
+  // measured once the crossfader-assign levers have slid into place (their 80 ms `left` transition after load)
+  await page("Promise.all(document.getAnimations().filter((a) => a instanceof CSSTransition).map((a) => a.finished))");
   const before = await page<string[]>(boxes);
   await page("qdecks.midi.show(true)");
   await until("the jogs' tags", "document.querySelectorAll('.dj-midi-tag').length === 2");
