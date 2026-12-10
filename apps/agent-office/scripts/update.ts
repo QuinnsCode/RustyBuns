@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-// 🥐 Pick up whatever's merged: pull this checkout, re-run rustybunsify (the Druids skin is rebuilt every time),
+// 🥐 Pick up whatever's merged: pull this checkout, bun install, re-run rustybunsify (the Druids skin is rebuilt every time),
 // then start the office, swapping out the one that's running.
 //
 //   bun run office:update                  pull, rebuild, restart the office (or start it if it's down)
@@ -48,6 +48,11 @@ if (import.meta.main) {
   console.log(`🥐 git pull (${(await $`git branch --show-current`.cwd(root).text()).trim()})`);
   const pulled = await $`git pull --ff-only`.cwd(root).nothrow();
   if (pulled.exitCode !== 0) process.exit(pulled.exitCode);
+
+  // 1b. the pull may bring new dependencies (the build bundles packages/util, which needs them); a no-op when nothing moved
+  console.log("🥐 bun install --frozen-lockfile");
+  const installed = await $`bun install --frozen-lockfile`.cwd(path.join(root, "../..")).nothrow();
+  if (installed.exitCode !== 0) process.exit(installed.exitCode);
 
   // 2. the office, Rusty Buns-ified again (only the skin unless the pinned release moved), while the old one runs
   const first = !read();
