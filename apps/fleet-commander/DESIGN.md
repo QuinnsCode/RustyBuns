@@ -47,7 +47,7 @@ big-RTS way. Built so far, and what comes next:
 - **The yards (built, #7705).** Carriers and the flagship build wings from a queue (Dart, Maul, Warden, and Kite in the
   Theater), each with a cost in supply and a build time, shown on the ship's card; with one picked, 1 2 3 queue. Up to 5
   queued; a finished wing waits on deck. Supply is `World.supply` in every battle (12 a side to start a quick battle,
-  the Armada or the Chase; none in the lessons), and the Liberation's yards queue by temper (`TEMPER_YARD`). Supply comes only from tenders and held strongpoints:
+  the Armada or the Chase; none in the lessons), and the Liberation's yards queue by temper (`TEMPER_YARD`), except a carrier spooling its jump. The plain commander (`autoCommander`) keeps the flagship's yard busy too, Mauls and Darts in turn. Supply comes only from tenders and held strongpoints:
   there is still no mining. This supersedes the 2026-12-02 "no economy" ruling: the owner asked for production, and a
   supply line you have to guard is the economy.
 

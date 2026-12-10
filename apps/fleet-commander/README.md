@@ -44,7 +44,7 @@ card grows a row: the queue (up to 5) as craft in progress rings, tap one to tak
 button per wing. A finished wing waits on deck until you launch it. A quick battle, the Armada and every Chase battle
 start each side with 12 supply; the lessons start with none. Supply only comes in: held strongpoints, and (next)
 tenders. Code adds it through one door, `addSupply(w, side, n)` in `src/sim/world.ts`; a yard spends it with
-`queueWing` and gives it back with `cancelWing`. Hangar spares (`reserve`) still rebuild a wiped wing on top of that.
+`queueWing` and gives it back with `cancelWing`. A Liberation carrier spooling its jump drive builds nothing. Hangar spares (`reserve`) still rebuild a wiped wing on top of that.
 
 **Chase to the Core (the campaign):** the Liberation is running down a chain of five systems to its Core. Each system is one
 battle in three phases: the **picket** (their scouts; leave them alive and the last phase knows you're coming), **the

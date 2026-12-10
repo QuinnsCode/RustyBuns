@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { launchChrome, load, openTab, startVite, waitFor } from "../../../scripts/chrome.ts";
 import { YARD } from "../src/sim/world.ts";
 
-setDefaultTimeout(120_000);
+setDefaultTimeout(120_000); // slow: vite serves the game cold in headless Chrome
 
 let chrome: Awaited<ReturnType<typeof launchChrome>>;
 let vite: Awaited<ReturnType<typeof startVite>>;

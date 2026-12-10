@@ -229,18 +229,23 @@ export const TEMPER_YARD: Record<World["rimTemper"], Role[]> = {
   zealot: ["bomber", "bomber", "interceptor"], pragmatist: ["interceptor", "bomber", "escort"], cagey: ["escort", "interceptor", "interceptor"],
 };
 
-/** The Liberation's yards: every 2 s each idle yard queues a wing by temper while it can pay, up to a dozen wings. */
+/** The Liberation's yards: every 2 s each idle yard queues a wing by temper while it can pay, up to a dozen wings.
+ *  A carrier spooling its jump drive builds nothing: the drive takes the power, so a cagey admiral can't screen its
+ *  escape with fresh wings bought out of the starting stock (#7728). */
 export function rimYards(w: World) {
   if (w.supply.rim <= 0 || Math.round(w.t * 10) % 20 !== 0) return;
   const flying = w.wings.filter((g) => g.side === "rim" && (alive(g).length || !g.craft.length)).length;
   if (flying >= 12) return;
   const pick = TEMPER_YARD[w.rimTemper];
-  for (const s of w.ships) if (s.side === "rim" && !s.queue.length && builds(w, s)) queueWing(w, s, pick[(s.id + flying) % pick.length]);
+  for (const s of w.ships) if (s.side === "rim" && !s.queue.length && builds(w, s) && !s.core?.spool) queueWing(w, s, pick[(s.id + flying) % pick.length]);
 }
 
 /** The brains a battle runs every tick: the Liberation side, and your captains when you have any. */
 export const brains = [courier, rimAdmiral, rimYards, rimCaptains, navyCaptains];
 
+
+/** What the plain commander builds, in turn: torpedoes for its plays, fighters to cover them. */
+const BOOK_YARD: Role[] = ["bomber", "interceptor"];
 
 /** A plain commander for your side, played by the book: the interdictor to the lane, a play on the carrier (then the
  *  bastion, then whatever is left) whenever the bombers are free, the flagship broadside to the nearest gun line, and
@@ -274,6 +279,8 @@ export function autoCommander(w: World, play: PlayId = "torpedo-run", launch: La
   const ws = strike ? all : [];
   const free = ws.filter((g) => g.role === "bomber").every((g) => !g.later && (g.state !== "out" || g.order.k !== "attack"));
   if (pick && ws.length && w.t > 8 && free && Math.round(w.t * 10) % 50 === 0) { strikeIn(w, ws, fl, pick); runPlay(w, play, ws, pick.id); }
+  // By the book the flagship's yard is never idle while there is supply: a Maul wing, then a Dart wing, in turn.
+  if (!fl.queue.length) queueWing(w, fl, BOOK_YARD[all.length % BOOK_YARD.length]);
   const warden = w.ships.find((s) => s.side === "navy" && s.kind === "frigate" && !s.dead);
   if (warden && warden.order.k === "hold") warden.order = { k: "lane" };
   const guns = rim.find((s) => s.kind === "cruiser") ?? rim.find((s) => s.kind === "corvette") ?? bastion;
