@@ -136,7 +136,7 @@ export interface Dims {
   headH: number; chin: number; eye: number; headZ: number; hs: number;
   hipY: number; hipX: number; ankle: number; thigh: number; shin: number;
   shoulderY: number; shoulderX: number; upper: number; fore: number;
-  torso: Record<"crotch" | "hip" | "crest" | "waist" | "ribs" | "chest" | "armpit" | "shoulder" | "trap" | "neckBase" | "neckTop", Girth>;
+  torso: Record<"crotch" | "hip" | "crest" | "waist" | "ribs" | "chest" | "armpit" | "shoulder" | "trap" | "neckBase" | "neckMid" | "neckTop", Girth>;
   joints: Record<BoneName, V3>;
 }
 
@@ -150,14 +150,18 @@ const TORSO: Record<keyof Dims["torso"], [V3, V3, V3, V3]> = {
   chest: [[0.166, 0.128, -0.108], [0.143, 0.114, -0.1], [0.02, 0.025, -0.012], [0.012, 0.014, -0.006]],
   armpit: [[0.162, 0.114, -0.116], [0.141, 0.104, -0.106], [0.012, 0.012, -0.012], [0.016, 0.006, -0.01]],
   shoulder: [[0.178, 0.07, -0.1], [0.155, 0.064, -0.092], [0.008, 0.008, -0.01], [0.012, 0, -0.008]],
-  trap: [[0.1, 0.052, -0.086], [0.082, 0.046, -0.076], [0.008, 0.008, -0.008], [0.016, 0, -0.01]],
-  neckBase: [[0.063, 0.052, -0.07], [0.053, 0.046, -0.062], [0.01, 0.012, -0.006], [0.007, 0.003, -0.005]],
-  neckTop: [[0.052, 0.062, -0.058], [0.045, 0.055, -0.05], [0.008, 0.012, -0.004], [0.006, 0.002, -0.004]],
+  trap: [[0.114, 0.054, -0.104], [0.094, 0.048, -0.092], [0.008, 0.008, -0.008], [0.016, 0, -0.01]],
+  neckBase: [[0.079, 0.056, -0.09], [0.066, 0.05, -0.08], [0.01, 0.012, -0.006], [0.007, 0.003, -0.005]],
+  neckMid: [[0.057, 0.055, -0.063], [0.048, 0.048, -0.055], [0.0095, 0.012, -0.0055], [0.0068, 0.0028, -0.0048]],
+  neckTop: [[0.05, 0.064, -0.056], [0.043, 0.057, -0.048], [0.008, 0.012, -0.004], [0.006, 0.002, -0.004]],
 };
 /**
  * The neck, from adult averages (cm): round the middle of the neck, a man's and a woman's. It had been a pipe under a
  * full-size head (its ring under the jaw 34.5 cm round on the broad frame, wider than the jaw), drawn with rings 2.2 cm
- * apart, so nothing on it could show. Now it narrows under the jaw, fills out lower down, and has rings every 6 mm. `NECK_CM.dip` is how far a neckline comes down at the
+ * apart, so nothing on it could show. Now it narrows under the jaw, fills out lower down, and has rings every 6 mm.
+ * Round 18: its base flares into a higher trapezius (wider at the sides and further back at the nape), so it reads as
+ * a neck growing out of the shoulders, not a stalk. `neckMid` holds the girth 1.5 cm under the chin at `NECK_CM`, so
+ * the flare stays in the neck's lowest 2 cm, as a real one's does. `NECK_CM.dip` is how far a neckline comes down at the
  * front from where it sits at the nape (a crew neck sits on the notch over the breastbone, not under the chin).
  */
 export const NECK_CM = { circM: 38.0, circF: 32.5, dip: { tee: 6.0, shirt: 5.0, puffer: 1.2, fur: 0 } as Record<Top, number> };
@@ -177,8 +181,8 @@ export function measure(b: Build): Dims {
   const T = shoulderY - hipY;
   const ys: Record<keyof Dims["torso"], number> = {
     crotch: hipY - 0.105 * k, hip: hipY - 0.015 * k, crest: hipY + 0.2 * T, waist: hipY + 0.36 * T, ribs: hipY + 0.52 * T,
-    chest: hipY + 0.7 * T, armpit: hipY + 0.86 * T, shoulder: shoulderY + 0.034 * k, trap: shoulderY + 0.062 * k,
-    neckBase: shoulderY + 0.086 * k, neckTop: chin + 0.035 * k,
+    chest: hipY + 0.7 * T, armpit: hipY + 0.86 * T, shoulder: shoulderY + 0.034 * k, trap: shoulderY + 0.074 * k,
+    neckBase: shoulderY + 0.086 * k, neckMid: chin - 0.015 * k, neckTop: chin + 0.035 * k,
   };
   const bel = 1 + 0.5 * b.belly, hipBias = 1 - 0.5 * b.belly;
   const torso = {} as Dims["torso"];
