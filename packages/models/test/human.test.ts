@@ -174,6 +174,26 @@ test("the mouth has a cupid's bow over a fuller lower lip, sized by the face can
   for (const h of [shot, a, again]) h.dispose();
 });
 
+test("a woman's nose is shorter than a man's: about 5.0 cm from its root to its base, the canon's 5.4 being a man's", () => {
+  const face = { jaw: 0, chin: 0, brow: 0, cheeks: 0, nose: 0, noseWidth: 0, eyes: 0, eyeGap: 0, lips: 0 };
+  const build = { height: 1.75, frame: 0, mass: 0, muscle: 0, belly: 0, bust: 0, legs: 0 };
+  // the nostrils under the tip (the pupils' slot, painted pure blue): the highest of it near the midline (the mouth's inside is lower, the pupils
+  // further out); the eyes sit at the same height on both heads, as the height is the same
+  const tipY = (frame: number) => {
+    const body = human({ ...build, frame }, { top: "tee", hair: "bald", hat: "none" }, { pupil: "#0000ff" }, 1, face);
+    const g = body.mesh.geometry, pos = g.getAttribute("position"), col = g.getAttribute("color");
+    let top = -Infinity;
+    for (let i = 0; i < pos.count; i++) {
+      const dark = col.getX(i) === 0 && col.getY(i) === 0 && col.getZ(i) > 0;
+      if (dark && Math.abs(pos.getX(i)) < 0.01 && pos.getY(i) > body.height - 0.3) top = Math.max(top, pos.getY(i));
+    }
+    return top;
+  };
+  const shorter = tipY(-1) - tipY(1);
+  expect(shorter).toBeGreaterThan(0.0025);
+  expect(shorter).toBeLessThan(0.006);
+});
+
 test("the skull has a real head's sizes, a profile that leans back from the brow to the chin, and a jaw that climbs to the ear", () => {
   const body = human("average", { top: "tee", hair: "bald", hat: "none" }, {}, 1, { jaw: 0, brow: 0, cheeks: 0, nose: 0, noseWidth: 0, eyes: 0, eyeGap: 0, lips: 0 });
   const g = body.mesh.geometry, pos = g.getAttribute("position"), idx = g.getIndex()!;

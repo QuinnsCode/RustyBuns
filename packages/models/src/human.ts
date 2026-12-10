@@ -715,7 +715,8 @@ function head(m: Builder, d: Dims, o: Outfit, fc: Face) {
   const jaw = lerp(1.05, 0.93, d.g) + 0.03 * d.mu + 0.05 * fc.jaw, full = Math.max(0, d.fat), brow = lerp(1.25, 0.6, d.g) * (1 + 0.35 * fc.brow);
   // Where the eyes sit and how big they are, and the nose's length and width, from the face.
   const er = 1 + 0.07 * fc.eyes, ex = eyeX(fc), nl = 1 + 0.07 * fc.nose, nw = 1 + 0.16 * fc.noseWidth;
-  const tip = NASION - (NASION - SUBNASALE - 0.002) * nl, wing = tip + 0.013;
+  // the canon's 5.4 cm root-to-base is a man's; a woman's is about 5.0
+  const tip = NASION - ((CANON_CM.nSn - 0.4 * d.g) * CM - 0.002) * nl, wing = tip + 0.013;
   const ctl = (grow = 0, lift = 0): Ctl[] => SKULL.map(([y, w, f, back, p]) => {
     const low = smooth(0, -0.08, y);                                   // 0 at the eyes, 1 at the jaw
     return { y: eyeY + (y + lift) * hs, w: (w * lerp(1, jaw, low) + 0.006 * full * low + grow) * hs, f: z0 + (f + grow) * hs, b: z0 + (back - grow) * hs + 0.006 * full * low, p };
@@ -1102,8 +1103,11 @@ function nose(m: Builder, X: (v: number) => number, Y: (v: number) => number, hs
   const len = NASION - tip, k = NOSE_OUT;
   // [y, half-width, how far it stands off the face], down the ridge from the tip, up the bridge to between the eyes,
   // and on under the skin of the brow
-  const RIDGE: [number, number, number][] = [[tip - 0.002, 0.0098, 0.0205 * k], [tip + 0.002, 0.0108, 0.0235 * k], [tip + 0.16 * len, 0.0074, 0.02 * k],
-    [tip + 0.43 * len, 0.0052, 0.0138 * k], [tip + 0.73 * len, 0.0052, 0.0072 * k], [NASION - 0.006, 0.006, 0.0022], [NASION + 0.002, 0.0072, -0.0004], [NASION + 0.012, 0.0095, -0.0035]];
+  // Round 23: the bridge is broader all the way up (it had been 1.2 cm across at its middle, a blade). A tip that rounds
+  // under in more rings tilts the nostrils to face forward, and two judges read them as a hole under a beak
+  const RIDGE: [number, number, number][] = [[tip - 0.002, 0.0098, 0.0205 * k], [tip + 0.002, 0.0108, 0.0235 * k],
+    [tip + 0.16 * len, 0.0090, 0.0205 * k], [tip + 0.43 * len, 0.0076, 0.0142 * k], [tip + 0.73 * len, 0.0070, 0.0074 * k], [NASION - 0.006, 0.0068, 0.0022],
+    [NASION + 0.002, 0.0074, -0.0004], [NASION + 0.012, 0.0095, -0.0035]];
   const ring = ([y, w, out]: [number, number, number], x = 0): Ctl => {
     const wide = lerp(1, nw, smooth(-0.02, tip, y)), face = surf(y, x);
     return { y: Y(y), x: X(x), w: X(w * wide), f: face + X(out), b: face - X(1.6 * Math.max(0, out) + 0.004) };
@@ -1118,22 +1122,30 @@ function nose(m: Builder, X: (v: number) => number, Y: (v: number) => number, hs
   m.tube(RIDGE.map((r) => ring(r)), {
     // twelve rings whatever its length, so every face of a build has the same number of points
     seg: 16, step: X(NASION + 0.014 - tip) / 12, capBottom: X(0.0075), front: 0.5, skin: B.head,
-    // the nostrils: two dark ovals under the tip, either side of the skin between them
+    // the nostrils: two dark ovals under the tip, either side of the skin between them (round 23: bigger, darker
+    // teardrops read to two judges as a pinched, beak-like tip with a hole under it)
     slot: (y, p) => {
       if (y > Y(tip - 0.0025)) return "skin";
       const nx = (Math.abs(p.x) / hs - 0.0047 * nw) / (0.0022 * nw), nz = ((front - p.z) / hs - 0.011 * k) / (0.0052 * k);
       return nx * nx + nz * nz < 1 ? "pupil" : "skin";
     },
-    // the sides of the ridge turn from the light; the underside is in shadow
-    tone: (p, y) => blend([flush(p), y < Y(tip - 0.002) ? 0.55 : 0.3 * smooth(0.0025, 0.008, Math.abs(p.x) / hs) * smooth(Y(tip), Y(tip + 0.012), p.y)], p, NASION - 0.3 * len, NASION),
+    // the sides of the ridge turn from the light; the underside is in shadow, and a crease runs round each wing's top
+    tone: (p, y) => {
+      const ax = Math.abs(p.x) / hs;
+      const crease = 0.3 * gauss(ax - 0.0088 * nw, 0.0012) * smooth(Y(tip - 0.002), Y(tip + 0.002), p.y) * smooth(Y(tip + 0.011), Y(tip + 0.006), p.y);
+      const side = 0.3 * smooth(0.0025, 0.008, ax) * smooth(Y(tip), Y(tip + 0.012), p.y);
+      return blend([flush(p), y < Y(tip - 0.002) ? 0.55 : Math.max(side, crease)], p, NASION - 0.3 * len, NASION);
+    },
   });
   // the wings: a teardrop each side, broad and round at the bottom, leaning in to the ridge as it narrows upward, its
   // top under the cheek
   for (const s of [-1, 1]) {
-    const WING: [number, number, number, number][] = [[tip - 0.003, 0.0045, 0.0072 * k, 0.0108], [tip + 0.003, 0.0052, 0.0088 * k, 0.0108], [tip + 0.0095, 0.0028, -0.0005, 0.0088]];
+    // Round 23: thinner, tucked in against the tip and set higher, so the skin between the nostrils is the lowest point
+    // and tip and wings read as one base, not three balls side by side (a pig-nose to a judge); less flushed than the tip
+    const WING: [number, number, number, number][] = [[tip - 0.0005, 0.0040, 0.0080 * k, 0.0104], [tip + 0.0045, 0.0046, 0.0100 * k, 0.0106], [tip + 0.0130, 0.0026, -0.0010, 0.0078]];
     m.tube(WING.map(([y, w, out, x]) => ring([y, w, out], x * nw * s)), {
-      seg: 10, step: X(0.004), capBottom: X(0.0035), capTop: X(0.004), skin: B.head, slot: "skin",
-      tone: (p) => blend([0.55 * flush(p), 0.3 * smooth(Y(tip + 0.002), Y(tip - 0.005), p.y)], p, tip + 0.003, tip + 0.009),
+      seg: 10, step: X(0.004), capBottom: X(0.0025), capTop: X(0.004), skin: B.head, slot: "skin",
+      tone: (p) => blend([0.35 * flush(p), 0.3 * smooth(Y(tip + 0.002), Y(tip - 0.005), p.y)], p, tip + 0.003, tip + 0.009),
     });
   }
 }
