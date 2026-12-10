@@ -30,7 +30,7 @@
 // ground: name them in `acGround`. A part left with both ends on one node
 // (the bias divider, the supply caps) carries no signal and is dropped.
 import { arr, bool, check, int, num, obj, oneOf, opt, raw, str } from "@rustybuns/util/guard";
-import type { Netlist, Part, TubeName } from "@rustybuns/gear/circuit";
+import { isOpampChip, type Netlist, type Part, type TubeName } from "@rustybuns/gear/circuit";
 
 export const Kind = obj({ type: str(80) });
 export const Component = obj({
@@ -204,13 +204,15 @@ export function readBoard(json: unknown, o: ReadOptions = {}): Board {
       const names = new Set(pins.map((p) => p.name.toUpperCase()));
       // A dual or quad package (TL072, TL074, LM13700): OUTA, INPA, INNA (and IABCA) make unit U1A, and so on.
       const units = UNITS.filter((u) => names.has(`OUT${u}`) && names.has(`INP${u}`) && names.has(`INN${u}`));
+      // An op-amp sounds like its part number (gear's `OPAMPS`: a JRC4558, an LM308); one with none is a TL072.
+      const mpn = c.manufacturer_part_number, chip = isOpampChip(mpn) ? { chip: mpn } : {};
       if (units.length) {
         return units.map((u): BoardPart => names.has(`IABC${u}`)
           ? { name: name + u, kind: "OTA", plus: label(`INP${u}`), minus: label(`INN${u}`), out: label(`OUT${u}`), abc: label(`IABC${u}`) }
-          : { name: name + u, kind: "Opamp", plus: label(`INP${u}`), minus: label(`INN${u}`), out: label(`OUT${u}`) });
+          : { name: name + u, kind: "Opamp", plus: label(`INP${u}`), minus: label(`INN${u}`), out: label(`OUT${u}`), ...chip });
       }
       if (names.has("OUT") && names.has("INP") && names.has("INN") && names.has("IABC")) return { name, kind: "OTA", plus: label("INP"), minus: label("INN"), out: label("OUT"), abc: label("IABC") };
-      if (names.has("OUT") && names.has("INP") && names.has("INN")) return { name, kind: "Opamp", plus: label("INP"), minus: label("INN"), out: label("OUT") };
+      if (names.has("OUT") && names.has("INP") && names.has("INN")) return { name, kind: "Opamp", plus: label("INP"), minus: label("INN"), out: label("OUT"), ...chip };
       if (names.has("PLATE") && names.has("GRID") && names.has("CATHODE")) return { name, kind: "Triode", p: label("PLATE"), g: label("GRID"), k: label("CATHODE") };
       if (names.has("DRAIN") && names.has("GATE") && names.has("SOURCE")) return { name, kind: "JFET", d: label("DRAIN"), g: label("GATE"), s: label("SOURCE"), p: false };
       if (names.has("LEDA") && names.has("LEDK") && names.has("LDR1") && names.has("LDR2")) return { name, kind: "LDR", a: label("LDR1"), b: label("LDR2"), la: label("LEDA"), lk: label("LEDK") };

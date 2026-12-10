@@ -66,7 +66,7 @@ The models are published and checked:
 
 - **12AX7 tube:** Koren's plate-current equation (1996) and Cohen and Helie's grid current (2010). A stage with a 100k plate load and a bypassed 1.5k cathode rests at 217 V on a 300 V supply and gains about ×52, as the textbooks say (the test checks this).
 - **Diodes:** the Shockley equation, with SPICE's step limiting so a guess can't fly up the exponential.
-- **Op-amps:** gain 200,000 and 3 MHz bandwidth (like a TL072), with the output clamped near the rails. The finite bandwidth matters: an ideal op-amp with a hard rail made Newton bounce between two answers on thousands of samples.
+- **Op-amps:** gain 200,000 and 3 MHz bandwidth (like a TL072), with the output clamped near the rails. The finite bandwidth matters: an ideal op-amp with a hard rail made Newton bounce between two answers on thousands of samples. A board's chip part number picks its own gain and bandwidth from the datasheet (`OPAMPS` in `mna.ts`, Rust too): TL072, TL074, JRC4558, RC4558, NE5532, LM741, LM308 (with 30 pF compensation), LM358 and OPA2134. Any other part number plays as a TL072. A high-gain stage's top end is the chip's: ×1000 on an LM308 is about 10 dB down at 3 kHz, on a TL072 about 3 dB. Slew rate is not modelled yet.
 
 ## The back end
 
