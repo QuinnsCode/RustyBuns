@@ -230,6 +230,13 @@ export const bandScale = (() => {
 
 /** A small screw as a background layer, for the section plates' corners. */
 export const screwAt = (pos: string, turn: number) => `${dataUri(screwBody(turn, "s"), 16, 16)} ${pos} / 9px 9px no-repeat`;
+/** What the cabinet's foot rail carries: the four lanes' colours inlaid as a small badge, then the set's series and serial engraved
+ * into the metal and paint-filled (a dark cut edge over light grey fill). 264 x 16, laid centred on the rail as a background. */
+export const footPlate = dataUri(
+  `<rect x=".5" y="3.5" width="27" height="9" rx="2" fill="#0b0c10" stroke="#000"/>`
+  + LANE_COLOURS.map((c, i) => `<rect x="${3 + i * 6}" y="5" width="4" height="6" rx=".6" fill="${c}" fill-opacity=".85"/>`).join("")
+  + [["#000", 10.5], ["#9aa0ab", 11.5]].map(([fill, y]) => `<text x="36" y="${y}" fill="${fill}" font-size="10" font-weight="700" letter-spacing="1.6" font-family="${MONO}">SOUND SYSTEM SERIES · SER 0724</text>`).join(""),
+  264, 16);
 
 /** Reset to defaults as desk hardware, one piece per menu take (`?menu=`): a key switch, a guarded toggle, a mushroom
  * button and a chicken-head rotary. Each is a pair (`up`, `down`) the button swaps on press; the guard's middle state is the
