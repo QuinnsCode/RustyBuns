@@ -7,7 +7,7 @@
 import { Circuit, ModRun, type Mod, type Netlist } from "@rustybuns/gear/circuit";
 import { bool, check, isRecord, obj, oneOf, opt, str } from "@rustybuns/util/guard";
 import { PEDALS, type PedalDef } from "./amps.ts";
-import { CLIPPERS, farads, isClipper, ohms, sockets, swapOptions, type BoardId, type Clipper, type Swaps } from "./circuits.ts";
+import { CLIPPERS, chipPick, farads, isClipper, ohms, sockets, swapOptions, type BoardId, type Clipper, type Swaps } from "./circuits.ts";
 import { FTYPE, SourcePart, SourcePort, changedJson, editedJson, without, type AddKind, type Edit } from "./edits.ts";
 import { riff } from "./riff.ts";
 import { readBoard } from "./tscircuit.ts";
@@ -186,20 +186,31 @@ function diodeChoices(board: BoardId, swaps: Swaps): Map<string, Clipper> {
   return out;
 }
 
+/** The chip the player put in each op-amp socket, by the chip's name on the board (U1). */
+function chipChoices(board: BoardId, swaps: Swaps): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const s of sockets(board)) {
+    const pick = s.kind === "opamp" ? chipPick(s, swaps[s.id]) : null;
+    if (pick) out.set(s.id, pick.chip);
+  }
+  return out;
+}
+
 /** A value as tscircuit writes it: ohms 2.2k, farads 4.7uF. */
 const printed = (kind: "res" | "cap", v: number) => (kind === "res" ? ohms(v) : farads(v).replace("µ", "u"));
 
 /**
  * The board with the player's parts written in, as circuit JSON: each changed resistor and capacitor takes its new
- * value, each changed diode its part number (`DIODE_PARTS`), and an emptied clipper socket leaves the board with its
+ * value, each changed diode and op-amp its part number (`DIODE_PARTS`, `CHIPS`), and an emptied clipper socket leaves the board with its
  * pins and traces. Read back (`readBoard`), it plays as the board you swapped parts on.
  */
 export function remakeJson(board: BoardId, swaps: Swaps, edits: readonly Edit[] = []): unknown[] {
-  const values = swapOptions(board, swaps).values ?? {}, diodes = diodeChoices(board, swaps);
+  const values = swapOptions(board, swaps).values ?? {}, diodes = diodeChoices(board, swaps), chips = chipChoices(board, swaps);
   const els = without(editedJson(board, edits), (e) => isRecord(e) && typeof e.name === "string" && diodes.get(e.name) === "none");
   return els.map((e) => {
     if (!isRecord(e) || e.type !== "source_component" || typeof e.name !== "string") return e;
-    const v = values[e.name], d = diodes.get(e.name);
+    const v = values[e.name], d = diodes.get(e.name), chip = chips.get(e.name);
+    if (chip && e.ftype === "simple_chip") return { ...e, manufacturer_part_number: chip };
     if (v !== undefined && e.ftype === "simple_resistor") return { ...e, resistance: v, display_value: `${printed("res", v)}Ω` };
     if (v !== undefined && e.ftype === "simple_capacitor") return { ...e, capacitance: v, display_value: printed("cap", v) };
     if (d && e.ftype === "simple_diode") return { ...e, manufacturer_part_number: CLIPPERS[d].part };
@@ -214,6 +225,7 @@ export function changes(board: BoardId, swaps: Swaps, edits: readonly Edit[] = [
   return [...sockets(board).filter((s) => !s.parts.every((p) => removed.has(p))).flatMap((s) => {
     const v = swaps[s.id];
     if (s.kind === "clipper") return isClipper(v) ? [`${s.parts.join(" ")} ${CLIPPERS[v].label}${CLIPPERS[v].part ? ` (${CLIPPERS[v].part})` : " (left empty)"}`] : [];
+    if (s.kind === "opamp") { const pick = chipPick(s, v); return pick ? [`${s.id} ${pick.chip}${pick.adapter ? " on an adapter" : ""}`] : []; }
     const to = values[s.id];
     return to === undefined || to === (s.kind === "cap" ? s.farads : s.ohms) ? [] : [`${s.id} ${printed(s.kind, to)}`];
   }), ...(edits.length ? [editLine(board, edits)] : [])].join(", ");
@@ -244,12 +256,12 @@ function tracesOf(els: unknown[]): string[] {
 
 /**
  * The board's tscircuit source (`circuits/<board>.tsx`) with the player's parts written in: a changed resistor or
- * capacitor takes its new value, a changed diode a `manufacturerPartNumber`, and an emptied socket keeps its holes
+ * capacitor takes its new value, a changed diode or op-amp a `manufacturerPartNumber`, and an emptied socket keeps its holes
  * and traces with nothing fitted (`doNotPlace`). Open it in tscircuit to route it again or order it; the layout and
  * footprints are the stock board's.
  */
 export function remakeTsx(board: BoardId, tsx: string, swaps: Swaps, name: string, edits: readonly Edit[] = []): string {
-  const values = swapOptions(board, swaps).values ?? {}, diodes = diodeChoices(board, swaps);
+  const values = swapOptions(board, swaps).values ?? {}, diodes = diodeChoices(board, swaps), chips = chipChoices(board, swaps);
   const els = editedJson(board, edits);
   const on = new Set(els.flatMap((e) => { const c = check(SourcePart, e); return c ? [c.name] : []; }));
   let src = tsx.split("\n");
@@ -272,9 +284,12 @@ export function remakeTsx(board: BoardId, tsx: string, swaps: Swaps, name: strin
     src = close < 0 ? [...kept, ...traces] : [...kept.slice(0, close), ...traces, ...kept.slice(close)];
   }
   const lines = src.map((l) => {
-    const name = /<(resistor|capacitor|diode)\s+name="([^"]+)"/.exec(l);
+    const name = /<(resistor|capacitor|diode|chip)\s+name="([^"]+)"/.exec(l);
     if (!name) return l;
-    const [, kind, part] = name, v = values[part], d = diodes.get(part);
+    const [, kind, part] = name, v = values[part], d = diodes.get(part), chip = chips.get(part);
+    if (kind === "chip" && chip) {
+      return /manufacturerPartNumber="[^"]*"/.test(l) ? l.replace(/manufacturerPartNumber="[^"]*"/, `manufacturerPartNumber="${chip}"`) : l.replace(`name="${part}"`, `name="${part}" manufacturerPartNumber="${chip}"`);
+    }
     if (kind === "resistor" && v !== undefined) return l.replace(/resistance="[^"]*"/, `resistance="${printed("res", v)}"`);
     if (kind === "capacitor" && v !== undefined) return l.replace(/capacitance="[^"]*"/, `capacitance="${printed("cap", v)}"`);
     if (kind === "diode" && d === "none") return l.replace(`name="${part}"`, `name="${part}" doNotPlace`);

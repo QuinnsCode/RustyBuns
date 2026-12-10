@@ -63,6 +63,19 @@ const NAMED: [RegExp, Source][] = [
   [/^2x5 shrouded header$/, { maker: "Würth", mpn: "61201021621", what: "2×5 shrouded header 2.54 mm, Eurorack power" }],
 ];
 
+/**
+ * The op-amps a Q pedal's DIP-8 socket takes (circuits.ts `CHIPS`), through-hole, so a swapped chip is the one you
+ * order. Read before `NAMED`, whose TL072 is the SOIC the surface-mount boards use.
+ */
+const DIP8: Record<string, Source> = {
+  TL071: { maker: "Texas Instruments", mpn: "TL071CP", what: "single op-amp, DIP-8 (with an 8-pin socket)" },
+  TL072: { maker: "Texas Instruments", mpn: "TL072CP", what: "dual op-amp, DIP-8 (with an 8-pin socket)" },
+  JRC4558: { maker: "Nisshinbo (JRC)", mpn: "NJM4558D", what: "dual op-amp, DIP-8 (with an 8-pin socket)" },
+  LM308: { maker: "Texas Instruments", mpn: "LM308N/NOPB", what: "single op-amp, DIP-8 (with an 8-pin socket; 30 pF from pin 1 to pin 8)" },
+  NE5532: { maker: "Texas Instruments", mpn: "NE5532P", what: "dual low-noise op-amp, DIP-8 (with an 8-pin socket)" },
+  OPA2134: { maker: "Texas Instruments", mpn: "OPA2134PA", what: "dual audio op-amp, DIP-8 (with an 8-pin socket)" },
+};
+
 /** A pot's Comment as wall-kit.tsx writes it: `Alpha RD901F 100k B`. */
 const POT = /^Alpha RD901F (\d+(?:\.\d+)?[kM]?) ([ABC])$/;
 
@@ -92,5 +105,6 @@ export function sourceOf(r: BomRow): Source | null {
     const [, v, taper] = pot;
     return { maker: "Alpha", mpn: `RD901F-40-15R1-${taper}${v.toUpperCase()}-00DL1`, what: `9 mm vertical pot ${v} ${taper === "B" ? "linear" : taper === "A" ? "audio" : "reverse audio"}` };
   }
+  if (fp.startsWith("dip8") && Object.hasOwn(DIP8, r.Comment)) return DIP8[r.Comment];
   return NAMED.find(([re]) => re.test(r.Comment))?.[1] ?? null;
 }
