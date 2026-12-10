@@ -151,9 +151,16 @@ const TORSO: Record<keyof Dims["torso"], [V3, V3, V3, V3]> = {
   armpit: [[0.162, 0.114, -0.116], [0.141, 0.104, -0.106], [0.012, 0.012, -0.012], [0.016, 0.006, -0.01]],
   shoulder: [[0.178, 0.07, -0.1], [0.155, 0.064, -0.092], [0.008, 0.008, -0.01], [0.012, 0, -0.008]],
   trap: [[0.1, 0.052, -0.086], [0.082, 0.046, -0.076], [0.008, 0.008, -0.008], [0.016, 0, -0.01]],
-  neckBase: [[0.06, 0.05, -0.07], [0.051, 0.044, -0.062], [0.01, 0.012, -0.006], [0.007, 0.003, -0.005]],
-  neckTop: [[0.055, 0.058, -0.052], [0.047, 0.054, -0.046], [0.008, 0.012, -0.004], [0.006, 0.002, -0.004]],
+  neckBase: [[0.063, 0.052, -0.07], [0.053, 0.046, -0.062], [0.01, 0.012, -0.006], [0.007, 0.003, -0.005]],
+  neckTop: [[0.052, 0.062, -0.058], [0.045, 0.055, -0.05], [0.008, 0.012, -0.004], [0.006, 0.002, -0.004]],
 };
+/**
+ * The neck, from adult averages (cm): round the middle of the neck, a man's and a woman's. It had been a pipe under a
+ * full-size head (its ring under the jaw 34.5 cm round on the broad frame, wider than the jaw), drawn with rings 2.2 cm
+ * apart, so nothing on it could show. Now it narrows under the jaw, fills out lower down, and has rings every 6 mm. `NECK_CM.dip` is how far a neckline comes down at the
+ * front from where it sits at the nape (a crew neck sits on the notch over the breastbone, not under the chin).
+ */
+export const NECK_CM = { circM: 38.0, circF: 32.5, dip: { tee: 6.0, shirt: 5.0, puffer: 1.2, fur: 0 } as Record<Top, number> };
 
 /** A build's joints and girths, in metres. */
 export function measure(b: Build): Dims {
@@ -226,6 +233,8 @@ interface TubeOptions {
   ownGrain?: number;
   /** 0 to 1: crowds the points toward the front, for a face. */
   front?: number;
+  /** Over `from`, rings every `step` of `seg` points instead: a neck, whose muscles are finer than a chest. */
+  fine?: { from: number; step: number; seg: number };
 }
 
 class Builder {
@@ -251,28 +260,32 @@ class Builder {
 
   /** Rings stacked along y, splined through the control rings, skinned into one closed surface. */
   tube(ctl: Ctl[], o: TubeOptions) {
-    const lo = ctl[0]!.y, hi = ctl.at(-1)!.y, n = Math.max(1, Math.round((hi - lo) / o.step));
-    // Where the rings go: evenly, with each cut twice (a hair below it, a hair above).
+    const lo = ctl[0]!.y, hi = ctl.at(-1)!.y, mid = o.fine ? clamp(o.fine.from, lo, hi) : hi;
+    // Where the rings go: evenly (finer over `fine.from`), with each cut twice (a hair below it, a hair above).
     const at: [y: number, sample: number][] = [];
     const cuts = (o.cuts ?? []).filter((c) => c > lo && c < hi).sort((a, b) => a - b);
-    for (let i = 0; i <= n; i++) {
-      const y = lo + ((hi - lo) * i) / n;
-      if (cuts.some((c) => Math.abs(c - y) < o.step * 0.4)) continue;
-      at.push([y, y]);
+    for (const [a, b, step, first] of [[lo, mid, o.step, 0], [mid, hi, o.fine?.step ?? o.step, 1]] as const) {
+      if (b - a < 1e-9) continue;
+      const n = Math.max(1, Math.round((b - a) / step));
+      for (let i = first && at.length ? 1 : 0; i <= n; i++) {
+        const y = a + ((b - a) * i) / n;
+        if (cuts.some((c) => Math.abs(c - y) < step * 0.4)) continue;
+        at.push([y, y]);
+      }
     }
     for (const c of cuts) at.push([c, c - 1e-5], [c, c + 1e-5]);
     at.sort((a, b) => a[1] - b[1]);
-    const rings: { y: number; r: Ring; scale: number }[] = at.map(([y, s]) => {
+    const rings: { y: number; r: Ring; scale: number; n: number }[] = at.map(([y, s]) => {
       const r = sample(ctl, y);
       o.shape?.(r, s);
-      return { y, r, scale: 1 };
+      return { y, r, scale: 1, n: o.fine && y >= mid ? o.fine.seg : o.seg };
     });
-    const dome = (end: { y: number; r: Ring }, tall: number, dir: number) => {
+    const dome = (end: { y: number; r: Ring; n: number }, tall: number, dir: number) => {
       const out: typeof rings = [];
       const n = clamp(Math.round(tall / o.step), 3, 9);
       for (let i = 1; i <= n; i++) {
         const a = (i / (n + 1)) * (Math.PI / 2);
-        out.push({ y: end.y + dir * tall * Math.sin(a), r: end.r, scale: Math.cos(a) });
+        out.push({ y: end.y + dir * tall * Math.sin(a), r: end.r, scale: Math.cos(a), n: end.n });
       }
       return out;
     };
@@ -280,29 +293,32 @@ class Builder {
     const all = [...(o.capBottom ? dome(first, o.capBottom, -1).reverse() : []), ...rings, ...(o.capTop ? dome(last, o.capTop, 1) : [])];
     const p = new THREE.Vector3(), start: number[] = [];
     const k = o.front ?? 0;
-    for (const { y, r, scale } of all) {
+    for (const { y, r, scale, n } of all) {
       start.push(this.pos.length / 3);
       const zc = (r.f + r.b) / 2, zd = ((r.f - r.b) / 2) * scale, e = 2 / r.p;
-      for (let j = 0; j < o.seg; j++) {
-        const u = (j / o.seg) * Math.PI * 2, t = u + k * Math.cos(u);
+      for (let j = 0; j < n; j++) {
+        const u = (j / n) * Math.PI * 2, t = u + k * Math.cos(u);
         const c = Math.cos(t), s = Math.sin(t);
         p.set(r.x + r.w * scale * Math.sign(c) * Math.abs(c) ** e, y, zc + zd * Math.sign(s) * Math.abs(s) ** e);
         this.add(p, y, t, o);
       }
     }
+    // Two rings of as many points are joined in quads; where the count changes, whichever ring's next point comes
+    // first round the tube steps on, in a triangle.
     for (let i = 0; i + 1 < all.length; i++) {
-      for (let j = 0; j < o.seg; j++) {
-        const a = start[i]! + j, c = start[i]! + ((j + 1) % o.seg), b2 = start[i + 1]! + j, d = start[i + 1]! + ((j + 1) % o.seg);
-        this.idx.push(a, b2, c, c, b2, d);
+      const na = all[i]!.n, nb = all[i + 1]!.n, A = (j: number) => start[i]! + (j % na), B = (j: number) => start[i + 1]! + (j % nb);
+      for (let ja = 0, jb = 0; ja < na || jb < nb;) {
+        if (jb >= nb || (ja < na && (ja + 1) / na <= (jb + 1) / nb)) { this.idx.push(A(ja), B(jb), A(ja + 1)); ja++; }
+        else { this.idx.push(A(ja), B(jb), B(jb + 1)); jb++; }
       }
     }
     // The ends: a point in the middle, fanned to the last ring.
     for (const [ring, dir, tall] of [[all[0]!, -1, o.capBottom ?? 0], [all.at(-1)!, 1, o.capTop ?? 0]] as const) {
-      const s = ring === all[0] ? start[0]! : start.at(-1)!;
+      const s = ring === all[0] ? start[0]! : start.at(-1)!, n = ring.n;
       const y = ring.scale < 1 ? (dir < 0 ? first.y - tall : last.y + tall) : ring.y;
       const c = this.add(p.set(ring.r.x, y, (ring.r.f + ring.r.b) / 2), y, Math.PI / 2, o);
-      for (let j = 0; j < o.seg; j++) {
-        const a = s + j, b2 = s + ((j + 1) % o.seg);
+      for (let j = 0; j < n; j++) {
+        const a = s + j, b2 = s + ((j + 1) % n);
         if (dir < 0) this.idx.push(c, a, b2); else this.idx.push(c, b2, a);
       }
     }
@@ -411,13 +427,41 @@ function buildMesh(d: Dims, b: Build, o: Outfit, face: Face): THREE.BufferGeomet
   // The neck goes on up inside the head, narrowing toward the back of it, so it meets the skull under the jaw and at the
   // nape instead of ending in a flat top behind the jaw.
   if (!fur) torsoCtl.push({ y: t.neckTop.y + 0.045 * k, w: t.neckTop.w * 0.85, f: t.neckTop.f * 0.35, b: t.neckTop.b * 0.9, p: 2 });
+  // The neckline comes down at the front (`NECK_CM.dip`), so the throat shows. The collar's rings stay whole, so its
+  // edge is crisp: each point from a little under the chin to well down the chest is slid down by how far the neckline
+  // dips over it (most at the front, none at the nape), and laid on the body where it lands.
+  const dip = (NECK_CM.dip[o.top] / 100) * k, collarPad = o.top === "tee" ? 0.004 : o.top === "puffer" ? 0.015 : 0.01;
+  const warpLo = collar - 0.12 * k, warpHi = d.chin + 0.085 * k;
+  const slide = (ang: number, y: number) => dip * ((1 + Math.sin(ang)) / 2) ** 2 * (y < collar ? clamp01((y - warpLo) / (collar - warpLo)) : y <= collarTop ? 1 : clamp01((warpHi - y) / (warpHi - collarTop)));
+  const male = clamp01(1 - 4 * b.bust);
+  // The muscle that turns the head (sternocleidomastoid), from behind the ear down and forward to the notch over the
+  // breastbone: one each side, standing out a few millimetres, more on a muscled build. Round the neck it goes from the
+  // side behind the ear (angle -0.35, 0 being the side) to beside the front (angle 1.37), from the skull's mastoid down
+  // to the notch. Over the front, under the jaw, a man's larynx (the Adam's apple) and the column it sits in.
+  const scmLo = collarTop - dip, scmHi = d.eye - 0.045 * d.hs, ay = d.chin - 0.03 * k;
+  const neckForm = (p: THREE.Vector3, ang: number, y: number) => {
+    const c = Math.cos(ang), sn = Math.sin(ang), a = Math.atan2(sn, Math.abs(c));   // the angle on the left side, the right mirrored
+    const u = clamp01((y - scmLo) / (scmHi - scmLo)), along = lerp(1.37, -0.35, u), r = 0.058 * k;
+    let out = 0.0055 * (1 + 0.8 * d.mu) * k * gauss((a - along) * r, (0.008 + 0.004 * (1 - u)) * k) * smooth(0, 0.12, u) * smooth(1.05, 0.7, u);
+    out -= 0.0015 * k * gauss((a - along - 0.42) * r, 0.007 * k) * smooth(0.15, 0.4, u) * smooth(0.9, 0.6, u);   // the hollow in front of it
+    if (sn > 0) {
+      out += sn * male * 0.007 * k * gauss(p.x, 0.0075 * k) * gauss(y - ay, 0.009 * k);
+      out += sn * 0.0018 * k * gauss(p.x, 0.012 * k) * smooth(scmLo, ay - 0.01 * k, y) * smooth(d.chin + 0.012 * k, ay, y);
+    }
+    p.x += c * out; p.z += sn * out;
+  };
+  /** The point at angle `ang` round the body at height `y`, `out` off its skin: the ring there, as the tube lays it. */
+  const onBody = (p: THREE.Vector3, ang: number, y: number, out: number) => {
+    const r = sample(torsoCtl, y), e = 2 / r.p, c = Math.cos(ang), sn = Math.sin(ang), f = r.f + out, bk = r.b - out;
+    p.set(r.x + (r.w + out) * Math.sign(c) * Math.abs(c) ** e, y, (f + bk) / 2 + ((f - bk) / 2) * Math.sign(sn) * Math.abs(sn) ** e);
+  };
   m.tube(torsoCtl, {
-    seg: 20, step: 0.022 * k, capBottom: 0.05 * k,
+    seg: 20, step: 0.022 * k, capBottom: 0.05 * k, fine: fur ? undefined : { from: collar - dip - 0.02 * k, step: 0.006 * k, seg: 32 },
     cuts: fur ? [] : [hem, collar, collarTop, ...(tucked ? [beltLo, beltHi] : []), ...(o.stripe ? [stripeLo, stripeHi] : [])],
     shape: (r, y) => {
       if (fur) return pad(r, y < t.neckTop.y - 0.02 ? top.thick : 0.012);
       if (y > collarTop) return;                                             // bare neck
-      if (y > collar) return pad(r, o.top === "tee" ? 0.004 : o.top === "puffer" ? 0.015 : 0.01);  // the collar stands off the neck
+      if (y > collar) return pad(r, collarPad);                               // the collar stands off the neck
       if (y > hem) {
         pad(r, top.thick + baffle(y));
         if (!tucked && y < hem + 0.03 * k) pad(r, 0.004);                    // a hem band
@@ -425,11 +469,16 @@ function buildMesh(d: Dims, b: Build, o: Outfit, face: Face): THREE.BufferGeomet
       } else pad(r, 0.008);
     },
     bump: (p, ang, y) => {
+      if (!fur && y > warpLo && y < warpHi) {
+        const at = y - slide(ang, y);
+        onBody(p, ang, at, y > collarTop ? 0 : y > collar ? collarPad : top.thick + baffle(at));
+        if (y > collarTop) neckForm(p, ang, at);
+      }
       // a bust, under whatever is worn over it
-      if (b.bust > 0 && p.z > 0) for (const s of [-1, 1]) p.z += 0.045 * b.bust * k * gauss(Math.hypot(p.x - s * 0.068 * k, (y - (t.chest.y - 0.012 * k)) * 0.9), 0.05 * k);
+      if (b.bust > 0 && p.z > 0) for (const s of [-1, 1]) p.z += 0.045 * b.bust * k * gauss(Math.hypot(p.x - s * 0.068 * k, (p.y - (t.chest.y - 0.012 * k)) * 0.9), 0.05 * k);
       shaggy(0.05)(p);
     },
-    tone: (_p, y) => [0, 0.3 * smooth(d.chin - 0.05 * k, d.chin, y)],
+    tone: (p, y) => [0, 0.3 * smooth(d.chin - 0.05 * k, d.chin, y) * (0.5 + 0.5 * smooth(-0.02, 0.04, p.z - d.headZ))],
     slot: (y) => (fur ? "top" : y > collarTop ? "skin" : y > collar ? "topDark" : y > hem ? (tucked && y < beltHi ? "belt" : !tucked && y < hem + 0.03 * k ? "topDark" : o.stripe && y > stripeLo && y < stripeHi ? "trim" : "top") : "bottom"),
     skin: (y) => (y < t.waist.y ? blend(B.hips, B.spine, t.crest.y - 0.02, t.waist.y, y) : y < t.armpit.y ? blend(B.spine, B.chest, t.ribs.y - 0.03, t.chest.y, y)
       : y < t.neckBase.y + 0.02 ? blend(B.chest, B.neck, t.neckBase.y - 0.02, t.neckBase.y + 0.02, y) : blend(B.neck, B.head, d.chin, d.chin + 0.03, y)),
@@ -728,7 +777,10 @@ function head(m: Builder, d: Dims, o: Outfit, fc: Face) {
     0.0042 * (1 + 0.4 * fc.cheeks) * gauss(y + 0.022, 0.009) * gauss(z - 0.045, 0.02)
     - 0.0038 * lean * gauss(y + 0.055, 0.012) * gauss(z - 0.05, 0.016)
     - 0.0016 * gauss(y - 0.032, 0.012) * gauss(z - 0.05, 0.014)
-    + 0.005 * (1 + 0.6 * fc.jaw + 0.3 * d.mu) * gauss(y - goY, 0.009) * gauss(z - goZ, 0.014));
+    + 0.005 * (1 + 0.6 * fc.jaw + 0.3 * d.mu) * gauss(y - goY, 0.009) * gauss(z - goZ, 0.014)
+    // the jaw's back edge, from its angle up to under the ear, and the hollow behind it before the neck's muscle
+    + 0.0024 * (1 + 0.4 * fc.jaw) * gauss(segDist(z, y, goZ, goY, goZ + 0.006, -0.032), 0.0045)
+    - 0.0022 * lean * gauss(segDist(z, y, goZ - 0.016, goY + 0.008, goZ - 0.012, -0.034), 0.0055));
   const bone = (p: THREE.Vector3) => { p.x += Math.sign(p.x) * bones(p.x / hs, (p.y - eyeY) / hs, (p.z - z0) / hs) * hs; };
   const skull = ctl(), lowY = SKULL[0]![0], topY = SKULL.at(-1)![0];
   /** The skull's `egg` at height y (head scale 1), straight between its rings. */

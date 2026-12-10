@@ -1,0 +1,47 @@
+{
+  "id": "decoupling",
+  "name": "Decoupling",
+  "kind": "circuit",
+  "unit": "power",
+  "level": "core",
+  "nephew": "A decoupling capacitor is a little water tank right next to each chip. When the chip suddenly gulps power, it drinks from the tank next door instead of waiting for water to come all the way down a long pipe from the supply.",
+  "pitch": "Decoupling is the cheapest part on every board and the one most often wrong. It shows that wires have inductance, that 'the supply' isn't one perfect voltage everywhere, and that where a part goes matters as much as its value. Get it wrong and op-amps oscillate and digital noise sings in the audio.",
+  "how": [
+    "Chips don't draw current smoothly. Every time a digital gate switches it gulps a spike of current for a nanosecond or so, and even an op-amp's demand changes with the signal. The supply may be steady, but it's connected through traces and wires.",
+    "Every trace has inductance, roughly a nanohenry per millimetre. An inductor resists fast changes of current: V = L dI/dt. Ask for 100 mA in one nanosecond through 10 nH of trace and you lose a volt at the chip's supply pin, just for that instant. The chip sees its supply sag and bounce, and so does every other chip on that rail.",
+    "A capacitor placed right at the supply pin, with a short path to ground, supplies those sudden gulps from its own stored charge. The far-away supply then only has to refill it slowly, which the trace's inductance doesn't mind. That's decoupling: separating each chip's fast current from the shared rail. The same cap also bypasses noise coming down the rail to ground before it reaches the chip.",
+    "Placement beats value. A capacitor's own leads and the trace to it add inductance, and at high frequency that inductance, not the capacitance, sets how well it works. Above its self-resonant frequency a capacitor acts like an inductor. Small ceramic chip capacitors, mounted right at the pin with vias straight to a ground plane, have the least.",
+    "The usual recipe is one 100 nF ceramic per supply pin, plus a bulk capacitor of 10 uF or more per board or per rail area to cover slower demands. A ferrite bead or small resistor in series with an analog section's supply, plus its own caps, makes a filter that keeps digital hash out.",
+    "Audio has its own version. In a tube amp, each preamp stage is fed from the high-voltage rail through a resistor and its own capacitor. Without them, the output stage's big current swings would ripple the supply and feed back into the early stages, making a slow putt-putt oscillation called motorboating. Decoupling op-amps stops them oscillating at ultrasonic frequencies you can't hear but that add distortion and hiss."
+  ],
+  "numbers": [
+    { "what": "Per supply pin", "value": "100 nF ceramic", "note": "X7R or X5R" },
+    { "what": "Bulk per board or rail", "value": "10 to 100 uF" },
+    { "what": "Trace inductance", "value": "roughly 1 nH per mm", "note": "less over a solid ground plane" },
+    { "what": "Small ceramic chip cap's inductance", "value": "about 0.5 to 1 nH" },
+    { "what": "100 nF self-resonance", "value": "around 10 to 20 MHz", "note": "depending on package and mounting" }
+  ],
+  "maths": [
+    { "name": "Supply bounce", "formula": "V = L dI/dt", "means": "10 nH of trace with 100 mA arriving in 1 ns drops 1 V at the pin." },
+    { "name": "Sizing a local cap", "formula": "C = I dt / dV", "means": "To supply 100 mA for 10 ns with no more than 50 mV droop needs 20 nF; 100 nF leaves margin." },
+    { "name": "Self-resonance", "formula": "f = 1 / (2 pi sqrt(L C))", "means": "Above this frequency the capacitor behaves like an inductor. 100 nF with 0.7 nH resonates near 19 MHz." },
+    { "name": "RC supply filter", "formula": "fc = 1 / (2 pi R C)", "means": "A tube amp's 10 kilohm and 22 uF decoupling filter starts cutting ripple above about 0.7 Hz." }
+  ],
+  "sound": "A missing decoupling cap is a classic cause of an op-amp pedal that sounds fizzy, a mixer that hums, or a digital delay that whines along with its processor. Tube amps chain resistor and capacitor filters along the high-voltage rail to keep stages from talking to each other through the supply, and digital audio boards keep a clean, separately decoupled supply for their ADC and DAC.",
+  "lab": "Build a TL072 buffer on a breadboard from a 9 V battery with long jumper wires for the supply, then share that supply with a microcontroller blinking an LED fast or a 555 running at a few kHz. Listen to the buffer's output through a small amp and hear the whine. Add a 100 nF cap right across the op-amp's supply pins and a 10 uF on the rail, and hear it drop. With a scope, look at the supply pin before and after.",
+  "mistakes": [
+    "Placement matters more than value: a 100 nF cap a few centimetres away does little at high frequency.",
+    "Bigger isn't better at high frequency: a large cap has more inductance and works worse above its resonance.",
+    "One capacitor for the whole board isn't decoupling; each chip needs its own, at its pins.",
+    "The power rail isn't the same voltage everywhere on a board; fast currents through trace inductance make it bounce.",
+    "A decoupling cap's ground path counts too: a long thin trace or a single far via undoes it."
+  ],
+  "examples": ["Murata GRM188R71H104KA93 (100 nF X7R 0603)", "10 uF X5R 0805 ceramic", "Murata BLM18 ferrite bead", "Polymer tantalum bulk cap", "Tube amp RC supply node"],
+  "needs": ["capacitor", "inductor", "ground-and-return", "integrated-circuit"],
+  "lessons": ["capacitors-rc", "ground-planes", "layout-routing", "op-amp"],
+  "sources": [
+    { "title": "Analog Devices MT-101: Decoupling Techniques", "href": "https://www.analog.com/media/en/training-seminars/tutorials/MT-101.pdf" },
+    { "title": "Wikipedia: Decoupling capacitor", "href": "https://en.wikipedia.org/wiki/Decoupling_capacitor" },
+    { "title": "MIT OCW 6.002 Circuits and Electronics", "href": "https://ocw.mit.edu/courses/6-002-circuits-and-electronics-spring-2007/" }
+  ]
+}

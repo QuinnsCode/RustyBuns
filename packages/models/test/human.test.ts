@@ -4,8 +4,11 @@
 import { expect, test } from "bun:test";
 import * as THREE from "three";
 import { defaultAvatar, PARTS } from "@rustybuns/util/avatar";
-import { fromAvatar, HEAD_CM, human, playArms, seatOf, sit, wearsAsIs } from "../src/human.ts";
+import { fromAvatar, HEAD_CM, human, NECK_CM, playArms, seatOf, sit, wearsAsIs } from "../src/human.ts";
 
+// The triangles of the figure the people climb (#6405) shoots. Detail rounds move points and add none; round 15 gave the
+// neck finer rings of more points, the torso under it keeping its 20 (25,148 before it).
+const SHOT_TRIS = 26348;
 const at = (o: THREE.Object3D) => o.getWorldPosition(new THREE.Vector3());
 
 test("sat on its seat with its feet down, then hands up and forward for the keys", () => {
@@ -74,7 +77,7 @@ test("the hair and hats marked soon are the ones it wears as something else", ()
 test("the skin changes by zone at no cost in triangles: coarse and oily on the nose, fine on the cheek, plain on the neck", () => {
   // the figure the climb's shots are of (#6405): its triangle count before the skin had zones
   const shot = human("average", { top: "puffer", hair: "short", hat: "none", pack: true }, {}, 1);
-  expect(shot.mesh.geometry.index!.count / 3).toBe(25148);
+  expect(shot.mesh.geometry.index!.count / 3).toBe(SHOT_TRIS);
   const outfit = { top: "tee", hair: "short", hat: "none" } as const;
   const a = human("average", outfit, {}, 3), again = human("average", outfit, {}, 3);
   const g = a.mesh.geometry, pos = g.getAttribute("position"), surface = g.getAttribute("surface"), zone = g.getAttribute("zone");
@@ -100,7 +103,7 @@ test("the skin changes by zone at no cost in triangles: coarse and oily on the n
 
 test("the hairline thins into the skin over a few millimetres, recedes at the temples, and costs no triangles", () => {
   const shot = human("average", { top: "puffer", hair: "short", hat: "none", pack: true }, {}, 1);
-  expect(shot.mesh.geometry.index!.count / 3).toBe(25148);
+  expect(shot.mesh.geometry.index!.count / 3).toBe(SHOT_TRIS);
   const outfit = { top: "tee", hair: "short", hat: "none" } as const;
   const a = human("average", outfit, {}, 3), again = human("average", outfit, {}, 3);
   const g = a.mesh.geometry, pos = g.getAttribute("position"), surface = g.getAttribute("surface"), zone = g.getAttribute("zone");
@@ -134,7 +137,7 @@ test("the mouth has a cupid's bow over a fuller lower lip, sized by the face can
   const a = human("average", outfit, palette, 3, { lips: 0 }), again = human("average", outfit, palette, 3, { lips: 0 });
   // the climb's shot figure (#6405) keeps its triangle count: the mouth's points moved, none were added
   const shot = human("average", { top: "puffer", hair: "short", hat: "none", pack: true }, {}, 1);
-  expect(shot.mesh.geometry.index!.count / 3).toBe(25148);
+  expect(shot.mesh.geometry.index!.count / 3).toBe(SHOT_TRIS);
   const g = a.mesh.geometry, pos = g.getAttribute("position"), col = g.getAttribute("color");
   const all = [...Array(pos.count).keys()];
   const tip = all.filter((i) => pos.getY(i) > a.height - 0.3).reduce((b, i) => (pos.getZ(i) > pos.getZ(b) ? i : b));
@@ -191,5 +194,35 @@ test("the skull has a real head's sizes, a profile that leans back from the brow
   // the jaw's lower edge climbs from the chin to its angle: halfway back to the ear it is a few cm over the chin's bottom
   const under = pts.filter(([x, , z]) => Math.abs(x) > 0.03 && Math.abs(z - 0.03) < 0.005);
   expect(cm(Math.min(...under.map(([, y]) => y)) - chin)).toBeGreaterThan(2);
+  body.dispose();
+});
+
+test("the neck is as thick as a real one, its muscle stands out at each side, and a tee's neckline shows the throat", () => {
+  const face = { jaw: 0, chin: 0, brow: 0, cheeks: 0, nose: 0, noseWidth: 0, eyes: 0, eyeGap: 0, lips: 0 };
+  const body = human("average", { top: "tee", hair: "bald", hat: "none" }, {}, 1, face);
+  const g = body.mesh.geometry, pos = g.getAttribute("position"), idx = g.getIndex()!, surface = g.getAttribute("surface");
+  // the body is the piece of the mesh that holds the middle of the back; the neck is its rings under the chin
+  const parent = Int32Array.from({ length: pos.count }, (_, i) => i);
+  const root = (i: number): number => { while (parent[i] !== i) i = parent[i] = parent[parent[i]!]!; return i; };
+  for (let t = 0; t < idx.count; t += 3) for (const k of [1, 2]) parent[root(idx.getX(t + k))] = root(idx.getX(t));
+  const back = [...Array(pos.count).keys()].find((i) => Math.abs(pos.getX(i)) < 0.02 && pos.getY(i) > 1.1 && pos.getY(i) < 1.2 && pos.getZ(i) < 0)!;
+  const torso = [...Array(pos.count).keys()].filter((i) => root(i) === root(back));
+  const chin = body.height - 0.234;
+  const round = (y: number) => {
+    const ps = torso.filter((i) => Math.abs(pos.getY(i) - y) < 0.0035).map((i) => [pos.getX(i), pos.getZ(i)] as const);
+    const cz = ps.reduce((sum, p) => sum + p[1], 0) / ps.length;
+    ps.sort((p, q) => Math.atan2(p[1] - cz, p[0]) - Math.atan2(q[1] - cz, q[0]));
+    return ps.reduce((sum, p, i) => { const q = ps[(i + 1) % ps.length]!; return sum + Math.hypot(p[0] - q[0], p[1] - q[1]); }, 0) * 100;
+  };
+  // round the middle of the neck, within a centimetre and a half of a man's (a pipe before, with a tee's collar up to the chin)
+  expect(Math.abs(round(chin - 0.015) - NECK_CM.circM)).toBeLessThan(1.5);
+  // the throat's skin comes further down at the front than at the nape: the neckline dips
+  const skinLow = (front: boolean) => Math.min(...torso.filter((i) => surface.getX(i) === 1 && Math.abs(pos.getX(i)) < 0.01 && (pos.getZ(i) > 0.02) === front).map((i) => pos.getY(i)));
+  expect((skinLow(false) - skinLow(true)) * 100).toBeGreaterThan(NECK_CM.dip.tee - 1);
+  // each side of the neck, a little under the jaw, has a ridge (the muscle) standing out of the ring round it
+  const ring = torso.filter((i) => Math.abs(pos.getY(i) - (chin + 0.005)) < 0.0035 && pos.getX(i) > 0);
+  const radius = (i: number) => Math.hypot(pos.getX(i), pos.getZ(i) - 0.005);
+  const ridge = Math.max(...ring.map(radius)), side = ring.reduce((sum, i) => sum + radius(i), 0) / ring.length;
+  expect((ridge - side) * 100).toBeGreaterThan(0.4);
   body.dispose();
 });

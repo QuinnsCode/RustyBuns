@@ -1702,3 +1702,10 @@ body.still #hud.bind-ready .bind { animation: none; filter: brightness(1.3) drop
 .journal ol.guides li { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; }
 .journal ol.guides li.dim small { opacity: .7; font-style: italic; }
 .journal ol.guides button { inline-size: 32px; block-size: 32px; display: grid; place-items: center; }
+
+/* #7716 round 125: the body is written with a quill, not typeset. The red "use me for" lines and the small italic prose
+   drift off their baseline, run thick and thin as the nib empties, and bleed a little into the fibres (index.html
+   #quill, a second seed on every other row so neighbours don't wobble alike). */
+.journal .tome ol.lineup > li .entry .prose, .paper .resting .use { filter: url(#quill); }
+.journal .tome ol.lineup > li:nth-child(even) .entry .prose { filter: url(#quill2); }
+.journal .tome ol.lineup .entry .use { opacity: 1; margin-top: 4px; letter-spacing: 0.005em; }

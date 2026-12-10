@@ -1,0 +1,51 @@
+{
+  "id": "lm386",
+  "name": "LM386 small power amplifier",
+  "kind": "chip",
+  "unit": "audio-chips",
+  "level": "intro",
+  "nephew": "The LM386 is a tiny muscle chip that can push a speaker by itself. Give it a whisper from a phone and a 9 V battery, and it shouts it out of a little speaker, like the amp inside a walkie-talkie or a toy keyboard.",
+  "pitch": "The LM386 is the first chip that makes real sound in a room with almost no parts around it, which makes it the classic first build. It introduces power, load impedance, output capacitors, decoupling and oscillation, and it clips in a way students can hear, so it is also a gentle entry to distortion.",
+  "how": [
+    "Inside is a small power amplifier. The input stage is a pair of PNP transistors whose bases are the inputs, each with a 50 kilohm resistor to ground, so you can feed it a signal referenced to 0 V without any biasing. A differential stage, a gain stage and a push-pull output follow.",
+    "The gain is set by resistors on the chip. There is a 15 kilohm feedback resistor from the output, and between pins 1 and 8 sit a 1.35 kilohm and a 150 ohm resistor in series. With pins 1 and 8 open the gain is about 20 (26 dB). Put a 10 uF capacitor across pins 1 and 8 and it shorts out the 1.35 kilohm for audio, giving about 200 (46 dB). A resistor in series with that capacitor picks a gain in between.",
+    "The pins: 2 is the - input, 3 the + input, 4 ground, 6 the supply, 5 the output, 7 a bypass pin for a capacitor that keeps supply ripple out, and 1 and 8 the gain pins. The output sits at half the supply by itself, so the speaker connects through a big capacitor, usually 220 to 250 uF, which blocks the DC and passes the music.",
+    "The typical circuit is a 10 kilohm volume pot into pin 3, pin 2 to ground, a 250 uF cap from pin 5 to the speaker, and a 10 ohm resistor in series with a 47 to 50 nF cap from pin 5 to ground. That last pair, a Zobel network, keeps the amplifier stable as the speaker's impedance rises at high frequencies.",
+    "How it sounds: at low volume, clean enough for speech and practice. Turned up on a small battery, it runs into its supply and clips, and with gain 200 it does so easily. The clipping is fairly hard and a little lopsided, which is why it became a favourite for tiny practice amps and fuzzy 'amp in a box' sounds.",
+    "Its limits are power and noise. From 9 V into 8 ohms the LM386N-3 gives about 700 mW at 10 % distortion; the -1 version about 325 mW at 6 V. The maximum swing is set by the supply: no chip can put more than V squared over 8R into a load from a single supply. At gain 200 it amplifies its own input hiss too, and long input wires or a missing supply capacitor can make it squeal or 'motorboat'."
+  ],
+  "numbers": [
+    { "what": "Supply range", "value": "4 to 12 V (N-1, N-3); 5 to 18 V (N-4)" },
+    { "what": "Quiescent current", "value": "4 mA typ at 6 V", "note": "8 mA max" },
+    { "what": "Voltage gain", "value": "20 (26 dB) to 200 (46 dB)", "note": "set by pins 1 and 8" },
+    { "what": "Output power, LM386N-1", "value": "325 mW typ", "note": "6 V, 8 ohms, 10 % THD" },
+    { "what": "Output power, LM386N-3", "value": "700 mW typ", "note": "9 V, 8 ohms, 10 % THD" },
+    { "what": "Output power, LM386N-4", "value": "1 W typ", "note": "16 V, 32 ohms, 10 % THD" },
+    { "what": "Bandwidth", "value": "300 kHz", "note": "6 V, gain 20" },
+    { "what": "Distortion", "value": "0.2 % typ", "note": "6 V, 8 ohms, 125 mW, gain 20" },
+    { "what": "Input resistance", "value": "50 kilohms" }
+  ],
+  "maths": [
+    { "name": "Internal gain", "formula": "G = 2 x 15 k / (150 + 1.35 k) = 20", "means": "The feedback resistor over the emitter resistors, doubled by the input stage. Short the 1.35 kilohm with a capacitor and it becomes 2 x 15 k / 150 = 200." },
+    { "name": "Most power from one supply", "formula": "P = Vs^2 / (8 R)", "means": "A sine that swings rail to rail around half supply: Vs = 9 V into R = 8 ohms gives about 1.27 W at best. Real losses bring it near 0.7 W." },
+    { "name": "Output cap cutoff", "formula": "f = 1 / (2 pi R C)", "means": "250 uF into an 8 ohm speaker: about 80 Hz. Smaller caps lose bass." },
+    { "name": "Gain in decibels", "formula": "dB = 20 log10 (G)", "means": "A gain of 20 is 26 dB and 200 is 46 dB." }
+  ],
+  "sound": "The LM386 sits at the very end of the chain: it is the power amp in tiny battery practice amps, desk speakers, intercoms, radios and talking toys, and many 'pocket amp' and fuzz-amp builds use it overdriven on purpose. It drives the speaker directly, so it is the last chip before air moves.",
+  "lab": "On a breadboard with a 9 V battery: pin 6 to +9 V with a 100 uF and a 100 nF cap to ground right at the chip, pin 4 and pin 2 to ground, a 10 kilohm pot from a phone's headphone output into pin 3, 250 uF from pin 5 to an 8 ohm speaker, and 10 ohms plus 47 nF from pin 5 to ground. Play music. Then put 10 uF across pins 1 and 8 and hear it get 10 times louder and start to break up. In Q Amp, compare its clean headroom with a bigger power stage.",
+  "mistakes": [
+    "More gain is not more power: gain 200 just makes it clip sooner; maximum power is set by the supply and the speaker.",
+    "Without the output capacitor, half the supply sits across the speaker as DC and heats its coil.",
+    "A missing supply capacitor near the chip isn't harmless: the amp can oscillate or motorboat on a tired battery.",
+    "The LM386 does not need its input biased: its inputs already have 50 kilohms to ground inside.",
+    "A 4 ohm speaker doesn't double the power safely: the chip heats and clips harder on a small supply."
+  ],
+  "examples": ["LM386N-1", "LM386N-3", "LM386N-4", "LM386M-1 (SOIC)", "NJM386", "TBA820M", "LM380", "TDA2822 (dual)"],
+  "needs": ["op-amp", "push-pull-output", "speaker-driver", "capacitor"],
+  "lessons": ["power-amp-classes", "speaker-load", "clipping", "decibels", "capacitors-rc"],
+  "sources": [
+    { "title": "Texas Instruments: LM386 product page and datasheet", "href": "https://www.ti.com/product/LM386" },
+    { "title": "Wikipedia: LM386", "href": "https://en.wikipedia.org/wiki/LM386" },
+    { "title": "Wikipedia: Zobel network", "href": "https://en.wikipedia.org/wiki/Zobel_network" }
+  ]
+}

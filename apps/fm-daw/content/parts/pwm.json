@@ -1,0 +1,49 @@
+{
+  "id": "pwm",
+  "name": "Pulse-width modulation (PWM)",
+  "kind": "idea",
+  "unit": "digital",
+  "level": "intro",
+  "nephew": "PWM is flicking a light on and off so fast your eyes can't see the flicker. Leave it on most of the time and the room looks bright; leave it on only a little of the time and it looks dim, even though the bulb is only ever fully on or fully off.",
+  "pitch": "PWM is how a digital chip makes an analog-ish output with nothing but a switch: dimming LEDs, driving motors, regulating power and running class-D amplifiers. It ties together duty cycle, averaging, filtering and spectra, and shows why switching is so efficient. In synths, pulse-width modulation is also a sound in its own right.",
+  "how": [
+    "A PWM signal is a square wave at a fixed frequency whose high time can change. The duty cycle D is the fraction of each period spent high: 25 % means high for a quarter of the time. Its average voltage is D times the high voltage, so a 5 V signal at 25 % duty averages 1.25 V. Anything too slow to follow the individual pulses, an eye, a motor's inertia or an RC filter, responds to that average.",
+    "The trick is efficiency. A transistor that is fully on has almost no voltage across it; fully off, almost no current through it. Either way, since power is V times I, it wastes very little. A linear dimmer would burn the unused power as heat in the transistor instead. That's why switch-mode power supplies, motor drivers and class-D amplifiers use PWM and can run at over 90 % efficiency.",
+    "To get a steady voltage from PWM, low-pass filter it. The spectrum of a PWM signal is the average (the DC you want) plus the switching frequency and its harmonics. An RC filter with its cutoff far below the PWM frequency keeps the average and attenuates the ripple, but a single RC only falls 20 dB per decade, so you want either a high PWM frequency or a steeper filter. The price is speed: a slower filter means less ripple but slower changes.",
+    "In a microcontroller, PWM comes from a timer counter and a compare register: the pin is high while the count is below the compare value. Resolution depends on how many clock ticks fit in one period, f_pwm = f_clock / 2^bits. A 16 MHz clock gives 62.5 kHz at 8 bits but only about 244 Hz at 16 bits. More resolution forces a lower frequency, the trade-off every PWM design juggles. An Arduino Uno's analogWrite uses 8 bits at about 490 Hz (about 980 Hz on two of its pins).",
+    "A class-D audio amplifier is PWM whose duty cycle follows the audio: the signal is compared against a fast triangle wave, often 300 kHz to 1 MHz, and the result switches the output transistors. An LC filter, helped by the speaker's own inductance, removes the switching frequency and leaves amplified audio. Switching far above 20 kHz keeps the ripple inaudible and the filter simple.",
+    "In synthesizers, pulse width is also a timbre control. A 50 % square wave has only odd harmonics; narrowing the pulse brings in even ones and makes the sound thinner and more nasal. A pulse with a duty cycle of 1/n is missing every nth harmonic. Sweeping the width slowly with an LFO, pulse-width modulation in the synth sense, gives a rich, chorus-like movement: a classic analog pad and string sound."
+  ],
+  "numbers": [
+    { "what": "Average output", "value": "D x V_high", "note": "5 V at 25 % duty averages 1.25 V" },
+    { "what": "Arduino Uno analogWrite", "value": "8-bit, about 490 Hz", "note": "about 980 Hz on pins 5 and 6" },
+    { "what": "16 MHz timer at 8 bits", "value": "62.5 kHz" },
+    { "what": "Class-D switching frequency", "value": "about 300 kHz to 1 MHz" },
+    { "what": "Switching efficiency", "value": "often above 90 %" },
+    { "what": "LED dimming", "value": "keep PWM above a few hundred Hz", "note": "slower can flicker on camera or at the edge of vision" }
+  ],
+  "maths": [
+    { "name": "Average voltage", "formula": "V_avg = D x V_high", "means": "D is the duty cycle from 0 to 1. Only the average, not the instantaneous voltage, is lower." },
+    { "name": "Resolution versus frequency", "formula": "f_pwm = f_clock / 2^bits", "means": "Each extra bit of resolution halves the PWM frequency for a fixed timer clock." },
+    { "name": "RC ripple reduction", "formula": "ripple factor is about fc / f_pwm, for f_pwm much above fc", "means": "A first-order RC with cutoff fc shrinks the switching ripple roughly by the ratio of the two frequencies." },
+    { "name": "Pulse-wave harmonics", "formula": "a_n is proportional to sin(pi n D) / n", "means": "Harmonic n vanishes whenever n D is a whole number: at D = 0.5 every even harmonic is missing." }
+  ],
+  "sound": "PWM sits at both ends of the audio chain. In synths it's a sound: the swept pulse wave of classic analog pads. At the output it's the amplifier: class-D chips in powered speakers, guitar amps, headphones and phones switch hundreds of thousands of times a second. In between, PWM dims a pedal's LEDs, runs fans and makes cheap control voltages from microcontrollers.",
+  "lab": "On an Arduino, ramp analogWrite on pin 9 from 0 to 255 with an LED and 330 ohm resistor: the LED fades. Read the pin with a multimeter on DC volts: it shows the average, D x 5 V. Add a 10 kilohm and 10 uF RC filter and look at it on a scope: steady, with a small ripple. In a browser, make a pulse wave from two Web Audio sawtooth oscillators at the same pitch, one inverted with a GainNode of -1 and delayed by a DelayNode of D / f, then summed: change the delay and hear the width change.",
+  "mistakes": [
+    "PWM isn't a lower voltage; the pin is always fully on or fully off, and only the average is lower.",
+    "A meter reading the average doesn't mean the load sees a smooth voltage; without a filter it gets full-height pulses.",
+    "More PWM resolution isn't free: for a fixed timer clock, each extra bit halves the PWM frequency.",
+    "A class-D amplifier isn't 'digital' in the sense of crunching numbers; most compare an analog signal with a triangle wave.",
+    "LEDs don't look half as bright at 50 % duty; eyes respond roughly logarithmically, so even-looking fades need a curve."
+  ],
+  "examples": ["TPA3116D2 class-D amp", "PAM8403 class-D amp", "PCA9685 16-channel PWM driver", "TL494 PWM controller", "ATmega328P timers", "NE555 PWM circuit"],
+  "needs": ["binary", "counter", "rc-filter", "ne555"],
+  "lessons": ["microcontroller", "firmware", "power-amp-classes", "capacitors-rc"],
+  "sources": [
+    { "title": "Wikipedia: Pulse-width modulation", "href": "https://en.wikipedia.org/wiki/Pulse-width_modulation" },
+    { "title": "SparkFun: Pulse width modulation", "href": "https://learn.sparkfun.com/tutorials/pulse-width-modulation" },
+    { "title": "Wikipedia: Class-D amplifier", "href": "https://en.wikipedia.org/wiki/Class-D_amplifier" },
+    { "title": "TI TPA3116D2 class-D amplifier", "href": "https://www.ti.com/product/TPA3116D2" }
+  ]
+}

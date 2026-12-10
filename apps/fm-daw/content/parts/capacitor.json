@@ -1,0 +1,48 @@
+{
+  "id": "capacitor",
+  "name": "Capacitor",
+  "kind": "component",
+  "unit": "passive",
+  "level": "intro",
+  "nephew": "A capacitor is a tiny bucket for electric charge. It fills up when you push charge in, empties when you let go, and it takes a little time to do either, which is what lets it pick out fast wiggles from slow ones.",
+  "pitch": "The capacitor is the first part where time matters: it turns Ohm's law into differential equations and introduces impedance that depends on frequency. Every filter, timer, power supply and memory cell in the course is built on it, and the RC time constant is the single most reused idea in electronics.",
+  "how": [
+    "Two metal plates face each other with an insulator between them, called the dielectric. Push electrons onto one plate and their electric field pushes electrons off the facing plate, out through the other lead. No charge crosses the gap, yet current flows in one lead and out of the other while the charge builds up.",
+    "The charge stored is proportional to the voltage across it: Q = C V. The constant C, the capacitance, is bigger when the plates are bigger, closer together, or have a dielectric whose molecules line up with the field and cancel part of it (a higher permittivity). One farad is huge; real parts run from picofarads to thousands of microfarads.",
+    "Because Q = C V, the current is how fast the charge changes: I = C dV/dt. A capacitor resists sudden changes in voltage. Connect it to a battery through a resistor and the voltage rises quickly at first, then more and more slowly, reaching 63 % of the way after one time constant, RC, and essentially full after five.",
+    "For a sine wave the capacitor's opposition to current, its reactance, is Xc = 1 / (2 pi f C). At low frequency it's large: a capacitor blocks DC completely. At high frequency it's small: treble passes easily. That one fact makes coupling capacitors (pass the music, block the DC bias), bypass capacitors (short noise to ground) and every RC filter.",
+    "The energy sits in the electric field between the plates, E = 1/2 C V squared. That's why a big supply capacitor can bite after the power is off, and why a camera flash can store enough energy for a bright burst from a small battery.",
+    "Real capacitors are not ideal. Ceramic types lose capacitance with DC voltage and temperature (and some are microphonic: they turn vibration into voltage). Electrolytics are polarised, leak a little current, and have series resistance (ESR) that heats them. Film types are stable and quiet, which is why audio signal paths favour them."
+  ],
+  "numbers": [
+    { "what": "RC time constant", "value": "tau = R C", "note": "10 kilohms times 100 nF = 1 ms" },
+    { "what": "Charge after one tau", "value": "63 %", "note": "86 % after 2, 95 % after 3, 99.3 % after 5" },
+    { "what": "Typical bypass cap", "value": "100 nF", "note": "one next to every chip's supply pin" },
+    { "what": "Pedal input coupling cap", "value": "10 to 100 nF" },
+    { "what": "Supply reservoir in an amp", "value": "1000 to 10000 uF" }
+  ],
+  "maths": [
+    { "name": "Charge", "formula": "Q = C V", "means": "Q in coulombs, C in farads, V in volts. Double the voltage, double the stored charge." },
+    { "name": "Current", "formula": "I = C dV/dt", "means": "Current flows only while the voltage is changing; a steady voltage means no current." },
+    { "name": "Reactance", "formula": "Xc = 1 / (2 pi f C)", "means": "The capacitor's AC opposition in ohms at frequency f. It halves every time the frequency doubles." },
+    { "name": "RC cutoff", "formula": "fc = 1 / (2 pi R C)", "means": "Where an RC filter is 3 dB down: the resistor and capacitor have equal opposition there." },
+    { "name": "Energy", "formula": "E = 1/2 C V^2", "means": "Joules stored in the field. A 1000 uF cap at 50 V holds 1.25 J." }
+  ],
+  "sound": "Capacitors decide which frequencies get through. The coupling cap at a pedal's input sets how much bass reaches the circuit, the tone knob is a resistor sweeping against a capacitor, and the crossover in a speaker sends treble to the tweeter through one. In the power supply, big capacitors smooth the rectified mains into the steady rails the amplifier runs on.",
+  "lab": "Wire a 10 kilohm resistor and a 100 uF capacitor in series across a 9 V battery with a pushbutton, and put a meter across the capacitor. Press and count: it should reach about 5.7 V in one second (one tau) and nearly 9 V in five. Then swap to a 100 nF cap and a 10 kilohm resistor as a filter between a phone's headphone output and a small amp: you'll hear the bass vanish below about 160 Hz. In Q Builder, change the input cap of the pedal and watch the low end of the response move.",
+  "mistakes": [
+    "Current does not flow through the dielectric; charge piles up on one plate and is pushed off the other, so current flows in the leads while it charges.",
+    "A capacitor doesn't 'store electricity' like a battery stores energy chemically; it stores energy in an electric field and gives it back fast, but holds far less.",
+    "Bigger capacitance isn't always better for coupling: it sets the bass cutoff, and in a guitar pedal you often want less bass going into a distortion stage.",
+    "An electrolytic in backwards can vent or burst; the stripe marks the negative lead.",
+    "The voltage rating is a limit, not what the capacitor charges to; it charges to whatever voltage is across it."
+  ],
+  "examples": ["100 nF X7R ceramic", "1 uF film (WIMA MKS2)", "470 uF electrolytic", "10 pF C0G ceramic", "1 F supercapacitor"],
+  "needs": ["charge-and-field", "resistor"],
+  "lessons": ["capacitors-rc", "tone-stack"],
+  "sources": [
+    { "title": "OpenStax University Physics 2, chapter 8: Capacitance", "href": "https://openstax.org/books/university-physics-volume-2/pages/8-introduction" },
+    { "title": "MIT OCW 6.002 Circuits and Electronics: capacitors and first-order circuits", "href": "https://ocw.mit.edu/courses/6-002-circuits-and-electronics-spring-2007/" },
+    { "title": "All About Circuits, Lessons in Electric Circuits vol. 1: Capacitors", "href": "https://www.allaboutcircuits.com/textbook/direct-current/chpt-13/electric-fields-capacitance/" }
+  ]
+}

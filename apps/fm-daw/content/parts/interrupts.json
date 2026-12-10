@@ -1,0 +1,44 @@
+{
+  "id": "interrupts",
+  "name": "Interrupts",
+  "kind": "idea",
+  "unit": "computer",
+  "level": "core",
+  "nephew": "An interrupt is a doorbell. Without one, you would have to keep walking to the front door to check if anyone is there, and you'd get nothing else done. With one, you do your homework, the bell rings, you answer, and then you go back to exactly where you left off.",
+  "pitch": "Interrupts are how a processor reacts to the real world on time without wasting its life checking. They teach saving and restoring state, priorities, latency and the subtle bugs of shared data, and they are what keeps an audio stream fed with no gaps while the rest of the firmware runs.",
+  "how": [
+    "Without interrupts, firmware polls: a loop reads a button, checks the UART, checks the timer, and goes round again. It works, but every check costs time, and an event that happens just after its check waits a whole loop. An interrupt flips that around: the hardware itself signals the CPU the moment something happens.",
+    "Each peripheral has a flag bit that is set by an event, like a byte arriving, a timer reaching its count, or a pin changing. If that interrupt is enabled, the flag is wired into the CPU's control logic. Between instructions, the CPU checks for a pending interrupt. If there is one, it doesn't fetch the next instruction from the PC; it saves the PC (and on many cores some registers) on the stack and jumps.",
+    "Where to jump comes from a vector table: a list in memory with one address per interrupt source. The code there, the interrupt service routine (ISR), handles the event, clears the flag, and ends with a special return instruction that restores the saved state and the PC. The main program carries on as if nothing happened, just a little later.",
+    "Latency is how long from event to the first instruction of the ISR. The AVR in an ATmega328P takes at least four clock cycles to respond, plus the jump in its vector table; an ARM Cortex-M3 or M4 takes 12 cycles, saving eight registers in hardware so the ISR can be a plain C function. Priorities let an urgent interrupt (audio) interrupt a less urgent one (a display) on cores that support nesting.",
+    "Interrupts bring new bugs. A variable shared between an ISR and the main loop must be marked volatile, or the compiler may keep a stale copy in a register. If the main loop is halfway through reading a 16-bit value on an 8-bit chip when the ISR changes it, it gets half old and half new: briefly disable interrupts around such reads. And a long ISR blocks everything else, so ISRs should do the minimum and leave the rest to the main loop.",
+    "For streams of data, interrupts team up with DMA, a small engine that copies data between a peripheral and memory with no CPU help. An audio driver uses two buffers: DMA plays one while the CPU fills the other, and an interrupt at each half tells the CPU which half is free. If the CPU misses that deadline, you hear a click."
+  ],
+  "numbers": [
+    { "what": "AVR interrupt response", "value": "4 clock cycles minimum", "note": "plus the jump in the vector; 0.25 us at 16 MHz" },
+    { "what": "Cortex-M3/M4 interrupt latency", "value": "12 cycles", "note": "registers stacked by hardware" },
+    { "what": "Cortex-M0+ interrupt latency", "value": "15 cycles" },
+    { "what": "ATmega328P external interrupt pins", "value": "INT0, INT1", "note": "Arduino D2 and D3; every pin also has a pin-change interrupt" },
+    { "what": "Audio block deadline", "value": "about 0.67 ms", "note": "32 samples at 48 kHz" }
+  ],
+  "maths": [
+    { "name": "Audio buffer deadline", "formula": "t = N / fs", "means": "With blocks of N samples at sample rate fs, the CPU must finish each block within t. Bigger blocks give more slack but more delay." },
+    { "name": "Interrupt load", "formula": "load = rate x cycles per ISR / f_clk", "means": "A 48 kHz interrupt costing 200 cycles on a 16 MHz chip uses 60 % of the CPU, which is why per-sample interrupts are kept tiny or replaced by DMA." }
+  ],
+  "sound": "Interrupts keep the music flowing in time. A MIDI input fires an interrupt for every byte so no note is missed; a timer interrupt can push one sample at a time to a DAC in a simple synth; and in a digital pedal the DMA half-done and done interrupts tell the processor when the next block of audio to work on has arrived.",
+  "lab": "On an Arduino Uno, put a pushbutton from pin D2 to ground, use INPUT_PULLUP and attachInterrupt on FALLING to count presses in a volatile variable, printing the count in loop(). Press once and watch the count jump by several: that's switch bounce, each bounce a separate interrupt. Fix it in software with a time check or in hardware with an RC and a Schmitt trigger (74HC14). A logic analyser on the pin shows the bounces.",
+  "mistakes": [
+    "An interrupt doesn't stop the current instruction halfway; the CPU finishes it, then responds.",
+    "A shared variable not marked volatile can be cached in a register, so the main loop may never see the ISR's change.",
+    "Doing slow work like Serial.print or a delay inside an ISR blocks other interrupts and can hang or lose data.",
+    "A mechanical button doesn't make one clean edge; without debouncing it fires several interrupts per press."
+  ],
+  "examples": ["ATmega328P INT0/INT1 and PCINT", "ARM Cortex-M NVIC", "STM32 EXTI", "RP2040 GPIO interrupts", "8259A interrupt controller", "74HC14 Schmitt trigger (debounce)"],
+  "needs": ["cpu-fetch-execute", "microcontroller", "debounce"],
+  "lessons": ["microcontroller", "firmware", "midi"],
+  "sources": [
+    { "title": "Wikipedia: Interrupt", "href": "https://en.wikipedia.org/wiki/Interrupt" },
+    { "title": "Microchip ATmega328P product page and datasheet", "href": "https://www.microchip.com/en-us/product/ATmega328P" },
+    { "title": "MIT OCW 6.004 Computation Structures", "href": "https://ocw.mit.edu/courses/6-004-computation-structures-spring-2017/" }
+  ]
+}

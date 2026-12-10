@@ -1,0 +1,47 @@
+{
+  "id": "flip-flop",
+  "name": "Flip-flop",
+  "kind": "circuit",
+  "unit": "digital",
+  "level": "core",
+  "nephew": "A flip-flop is a light switch with a memory that only listens on the drummer's beat. Between beats you can wiggle its input all you like; it keeps showing whatever it saw at the last hit of the drum.",
+  "pitch": "The flip-flop is where logic gets memory and time. It turns gates into state machines, counters, registers and CPUs, and the clock edge it waits for is the heartbeat of every digital system. Setup time, hold time and metastability are also the first place students meet the analog physics hiding under digital design.",
+  "how": [
+    "Take two NOR gates and feed each one's output into the other's input. This loop has two stable states: one output high and the other low, or the reverse. A pulse on S (set) forces it one way, a pulse on R (reset) forces it back, and with both inputs low the loop simply holds what it last had. That's one bit of memory made from feedback: an SR latch. A six-transistor SRAM cell is the same idea, two cross-coupled inverters plus two access switches.",
+    "An SR latch has a forbidden input (S and R together) and is awkward to use. A D latch adds gates so it has one data input, D, and an enable. While enable is high the output follows D: the latch is transparent. When enable falls it freezes the last value. The catch: while it's transparent, a change can race through several latches in a row within one clock phase.",
+    "An edge-triggered D flip-flop fixes that with two latches back to back, open on opposite clock levels (master and slave). The master listens while the clock is low; at the rising edge it closes and the slave opens, passing on the value captured at that instant. The net effect is that the output changes only at the clock edge, to whatever D was just before it. Every register in a CPU works this way, so the whole chip moves forward one step per clock tick.",
+    "D must be steady for a short setup time before the edge and a hold time after it. Break the rule and the flip-flop can land halfway, balanced like a pencil on its tip, and take an unpredictable time to fall one way or the other. This is metastability. It can't be prevented when the input is asynchronous, such as a button or data from another clock, but the chance of failure shrinks exponentially with waiting time. So designs pass such signals through two flip-flops in a row, a synchroniser.",
+    "Wire a D flip-flop's inverted output back to its own D input and it toggles on every clock edge. The output is a square wave at exactly half the clock frequency with a 50 % duty cycle. Chain several and you divide by 2, 4, 8 and so on. That's how a 32,768 Hz watch crystal becomes one tick per second after 15 halvings, and how octave-down effects and divide-down organs make lower notes.",
+    "The 74HC74 holds two positive-edge-triggered D flip-flops, each with active-low preset and clear inputs that override the clock. The 74HC273 and 74HC574 hold eight in a row, clocked together, which is an 8-bit register. JK and T flip-flops are variants that toggle on command; in modern design nearly everything is built from D types plus gates."
+  ],
+  "numbers": [
+    { "what": "Transistors in an SRAM cell", "value": "6" },
+    { "what": "Flip-flops in a 74HC74", "value": "2", "note": "D type, rising edge, with active-low preset and clear" },
+    { "what": "Divide ratio per toggle stage", "value": "2" },
+    { "what": "Watch crystal", "value": "32,768 Hz = 2^15 Hz", "note": "15 divide-by-two stages give 1 Hz" },
+    { "what": "74HC flip-flop clock rate", "value": "tens of MHz at 5 V" },
+    { "what": "Synchroniser length", "value": "2 flip-flops", "note": "more for very fast clocks" }
+  ],
+  "maths": [
+    { "name": "Divider chain", "formula": "f_out = f_clock / 2^n", "means": "n toggle stages in a row divide the clock frequency by 2 to the n." },
+    { "name": "Fastest clock", "formula": "f_max = 1 / (t_clk-to-q + t_logic + t_setup)", "means": "One clock period must cover the flip-flop's own delay, the slowest logic path to the next flip-flop, and that one's setup time." },
+    { "name": "Metastability failure rate", "formula": "MTBF = e^(t_r / tau) / (T0 x f_clk x f_data)", "means": "t_r is the time allowed to settle, tau and T0 are properties of the flip-flop. Each extra tau of waiting multiplies the mean time between failures by e." }
+  ],
+  "sound": "Flip-flops are the memory of every digital instrument: the register holding a sample on its way through a DSP, the step a sequencer is on, the bit a MIDI receiver is shifting in. As dividers they make sound directly: an analog octave-down pedal squares up the guitar and halves its frequency with a flip-flop, and early string machines and organs divided a few top-octave oscillators down to fill the keyboard.",
+  "lab": "On a 74HC74 (5 V on pin 14, ground on 7), tie /PRE (pin 4) and /CLR (pin 1) high, connect /Q (pin 6) back to D (pin 2), and clock pin 3 from a 555 at a few hertz. LEDs on Q (pin 5) and the clock show Q changing once for every two clock flashes. Speed the 555 up to about 1 kHz, send Q to a small amp and hear the octave below; chain the second flip-flop for two octaves down. Try clocking from a bare pushbutton and watch it skip: that's switch bounce.",
+  "mistakes": [
+    "An edge-triggered flip-flop doesn't copy D all the time; it samples D only at the clock edge.",
+    "A latch and a flip-flop aren't the same: a latch is transparent for a whole clock level, a flip-flop acts at an edge.",
+    "Metastability isn't a defect in a bad chip; any flip-flop fed an asynchronous signal can go metastable, and synchronisers only make it vanishingly rare.",
+    "The preset and clear pins of a 74HC74 are active-low; leaving them floating or low holds the output stuck."
+  ],
+  "examples": ["74HC74 dual D", "74HC574 octal D register", "74HC273 octal D", "74HC373 octal latch", "CD4013 dual D", "74HC112 dual JK"],
+  "needs": ["logic-gates", "binary"],
+  "lessons": ["microcontroller"],
+  "sources": [
+    { "title": "TI SN74HC74 dual D flip-flop: datasheet and product page", "href": "https://www.ti.com/product/SN74HC74" },
+    { "title": "Wikipedia: Flip-flop (electronics)", "href": "https://en.wikipedia.org/wiki/Flip-flop_(electronics)" },
+    { "title": "Wikipedia: Metastability (electronics)", "href": "https://en.wikipedia.org/wiki/Metastability_(electronics)" },
+    { "title": "MIT OCW 6.004 Computation Structures (sequential logic)", "href": "https://ocw.mit.edu/courses/6-004-computation-structures-spring-2017/" }
+  ]
+}

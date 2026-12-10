@@ -1,0 +1,53 @@
+{
+  "id": "pt2399",
+  "name": "PT2399 echo processor",
+  "kind": "chip",
+  "unit": "audio-chips",
+  "level": "core",
+  "nephew": "The PT2399 is a tiny echo machine. It writes your sound down as a long string of yes-and-no dots, one after another like footprints in sand, keeps them for a moment, then reads them back out so you hear the sound again a little later.",
+  "pitch": "The PT2399 is the cheapest way to build a real echo, and it is a whole mixed-signal system on one chip: a 1-bit converter, memory, a voltage-controlled clock and op-amps for filters. Students can see where analog stops and digital starts, and hear why clock rate, filtering and supply noise matter, in a circuit that fits on a breadboard.",
+  "how": [
+    "Inside is a CMOS system: a converter that turns audio into a stream of single bits, about 44 thousand bits of on-chip memory (the datasheet says 44K), a converter that turns the bits back into audio, a clock oscillator, and op-amps for the converter's integrators and for two low-pass filters. The chip was designed for karaoke and TV echo, and guitar builders adopted it.",
+    "The converter is a kind of delta modulator. It doesn't store how loud the sound is; it stores, one bit per clock tick, whether the signal went up or down. A capacitor on each of two integrator pins (between pins 9 and 10, and 11 and 12) rebuilds the wave by stepping up or down a little each tick. That is why there are only bits in the memory, and why so few of them can hold a third of a second.",
+    "The delay is set by the clock. A resistor from pin 6 to ground sets a current that sets the oscillator's speed. The datasheet table runs from 27.6 kilohms giving a 2 MHz clock and 342 ms, down to a near short giving 22 MHz and about 31 ms. Halve the clock and you double the delay, so a pot plus a fixed resistor on pin 6 is the Time knob.",
+    "The pins that matter: 1 is the 5 V supply and 2 a half-supply reference (2.5 V) that the audio swings around; 3 and 4 are analog and digital ground, which must both be connected; 5 is the clock output for checking with a scope; 6 the delay resistor; 13 to 16 are the two low-pass filter op-amps that clean the audio before and after the converter.",
+    "A typical echo pedal runs it from a 78L05 regulator off 9 V, buffers the guitar, mixes in the feedback, low-passes everything into the chip, low-passes again on the way out, and mixes the echo with the dry signal. A Repeats pot feeds part of the echo back into the input; turn it far enough and the echoes build into runaway oscillation.",
+    "It sounds lo-fi and warm. At short delays the clock is fast and the echo is fairly clear. At long delays the clock is slow, each bit has to stand for more of the wave, and the hiss and grit grow; builders filter the output down to a few kilohertz, so the repeats get darker, a lot like a tape or analog echo. Clipping is soft at first, then harsh, at about 3.5 V peak to peak on 5 V.",
+    "Its limits are honest ones. The datasheet's claims of under 0.5 % distortion and under -90 dBV noise are hard to reach in practice; a careful builder's notes measure about 1 % and around -60 dBV before filtering. The fast clock leaks onto the supply, so the chip wants its own regulator and a capacitor right on pin 1. And a pin 6 resistance under about 1 kilohm can draw too much current or latch the chip up at power-on."
+  ],
+  "numbers": [
+    { "what": "Supply", "value": "4.5 to 5.5 V, 5 V typ", "note": "6.5 V absolute maximum: never 9 V directly" },
+    { "what": "Supply current", "value": "tens of mA", "note": "datasheet maximum 40 mA" },
+    { "what": "Memory", "value": "44K bits on chip" },
+    { "what": "Delay range", "value": "about 31 to 342 ms", "note": "datasheet table; longer with bigger resistors and much worse sound" },
+    { "what": "Clock range", "value": "2 to 22 MHz", "note": "set by the pin 6 resistor" },
+    { "what": "Pin 6 resistor", "value": "27.6 kilohms gives 342 ms; 2.8 kilohms gives 61.6 ms" },
+    { "what": "Input headroom", "value": "about 3.5 V peak to peak", "note": "on 5 V, measured by the Valve Wizard" },
+    { "what": "Distortion (datasheet table)", "value": "1 % at 342 ms down to 0.13 % at 31 ms", "note": "real builds measure higher" },
+    { "what": "Package", "value": "16-pin DIP or SOP" }
+  ],
+  "maths": [
+    { "name": "Delay from the clock", "formula": "t is about 684000 / f clock", "means": "From the datasheet table: 2 MHz gives 342 ms and 22 MHz about 31 ms. The product of delay and clock stays near 684 thousand ticks." },
+    { "name": "Feedback echoes", "formula": "level of echo n = g^n", "means": "g is the fraction fed back. With g = 0.5 each echo is half the last, 6 dB quieter. At g = 1 or more the echoes never die away and the pedal self-oscillates." },
+    { "name": "Delta step", "formula": "slope max = step x f clock", "means": "The fastest the rebuilt wave can climb is one step per tick. A slow clock can't follow steep, loud treble, so it distorts or slurs it: slope overload." },
+    { "name": "Regulator drop", "formula": "P = (9 V - 5 V) x I", "means": "A 78L05 feeding 30 mA from 9 V turns about 0.12 W into heat, fine for its small package." }
+  ],
+  "sound": "The PT2399 is the echo chip in a great many compact digital-but-warm delay pedals, in reverb and echo kits, in karaoke mixers and in hobby synth modules. In a pedal it sits after the input buffer and a low-pass filter, with the Time pot on pin 6, a Repeats pot feeding the output back to the input, and a Mix pot blending it with the dry signal.",
+  "lab": "Build the datasheet echo circuit on a breadboard from a 9 V battery through a 78L05 regulator, with a 10 uF and a 100 nF cap right at pin 1, pins 3 and 4 both to ground, and a 50 kilohm pot plus 1 kilohm from pin 6 to ground. Feed a phone's audio in and mix the output with the dry signal. Sweep the pot and hear the echo stretch and darken. Put a scope or a frequency meter on pin 5 to see the clock move between about 2 and 20 MHz. Q Builder lets you sketch the filters around it first.",
+  "mistakes": [
+    "The PT2399 is not a bucket-brigade chip: it stores bits in digital memory, though it sounds dark like one because of its filters.",
+    "It doesn't run on 9 V: give it a regulated 5 V or it will die.",
+    "Leaving pin 4 (digital ground) unconnected is not harmless: the chip may misbehave or latch up.",
+    "Turning the pin 6 resistance to zero won't give zero delay: the delay bottoms out near 30 ms, and very low resistance can damage the chip.",
+    "The datasheet's noise figure is not what you will hear: plan on heavy output filtering, especially at long delays."
+  ],
+  "examples": ["PT2399", "PT2399S (SOP, 300 mil)", "PT2399-SN (SOP, 150 mil)", "PT2395", "78L05 (its usual regulator)"],
+  "needs": ["sampling-nyquist", "adc", "dac", "active-filter", "linear-regulator"],
+  "lessons": ["adc-dac", "capacitors-rc", "pedal-floor", "op-amp"],
+  "sources": [
+    { "title": "Princeton Technology: PT2399 echo processor datasheet (copy hosted by Elliott Sound Products)", "href": "https://sound-au.com/pt2399.pdf" },
+    { "title": "The Valve Wizard: PT2399 data notes (measured behaviour)", "href": "https://www.valvewizard.co.uk/PT2399_Data_Notes.pdf" },
+    { "title": "Wikipedia: Delta modulation", "href": "https://en.wikipedia.org/wiki/Delta_modulation" },
+    { "title": "Wikipedia: Delay (audio effect)", "href": "https://en.wikipedia.org/wiki/Delay_(audio_effect)" }
+  ]
+}

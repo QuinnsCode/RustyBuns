@@ -1,0 +1,45 @@
+{
+  "id": "darlington",
+  "name": "Darlington pair",
+  "kind": "component",
+  "unit": "semis",
+  "level": "core",
+  "nephew": "A Darlington is two taps chained together: your little twist opens a small tap, and the water from that small tap turns a much bigger one. A gain of a hundred times a gain of a hundred is ten thousand, so a whisper of current can switch a motor.",
+  "pitch": "The Darlington is the simplest lesson in combining transistors: multiply the gains and see the costs appear, a doubled base voltage and a sluggish, lossy switch. It explains real relay and motor drivers like the ULN2003 and the high-input-impedance stages in power amps, and it sets up why MOSFETs took over switching.",
+  "how": [
+    "Connect the emitter of one BJT to the base of a second, and tie both collectors together. The first transistor's emitter current, which is beta1 times its base current, becomes the base current of the second, which multiplies it again. The total current gain is roughly beta1 times beta2, often 1000 to 30000, so the pair acts like one transistor with an enormous beta.",
+    "The price is paid in voltages. To turn it on, current has to pass through two base-emitter junctions in series, so the input needs about 1.2 to 1.4 V instead of 0.65 V. And the output can't saturate fully: the second transistor's collector can only fall to the first transistor's saturation voltage plus the second's base-emitter drop, about 0.9 V or more and often over 1 V at high current. That is real heat in a switch.",
+    "Darlingtons are slow to turn off. When the input drops, the second transistor's base has no low-resistance path to dump its stored charge, so it lingers on. Packaged Darlingtons like the TIP120 add internal resistors from each base to emitter to drain it faster, and that also stops leakage from the first transistor turning the second on.",
+    "In integrated form the ULN2003A packs seven Darlingtons with input resistors and built-in flyback diodes in one chip. Each channel sinks up to 500 mA at up to 50 V, and a 5 V logic pin can drive it directly, which made it the default way to switch relays, lamps and small stepper motors from a microcontroller.",
+    "A close cousin, the Sziklai pair, uses one NPN and one PNP; it has the same high gain but only one VBE drop at the input. Both appear in amplifier output stages, where a high current gain lets a modest driver push amps into a speaker. For pure switching today, a logic-level MOSFET usually wins: no input current at all and a far smaller voltage drop."
+  ],
+  "numbers": [
+    { "what": "Current gain", "value": "about beta1 x beta2", "note": "1000 to 30000 is common" },
+    { "what": "Turn-on voltage", "value": "about 1.2 to 1.4 V", "note": "two base-emitter drops" },
+    { "what": "TIP120 rating", "value": "60 V, 5 A, hFE 1000 minimum", "note": "TIP122 is the 100 V version" },
+    { "what": "TIP120 saturation", "value": "up to 2 V at 3 A" },
+    { "what": "ULN2003A per channel", "value": "500 mA, 50 V", "note": "seven channels with flyback diodes" }
+  ],
+  "maths": [
+    { "name": "Combined gain", "formula": "beta_total = beta1 beta2 + beta1 + beta2, about beta1 beta2", "means": "Two 100-beta transistors give about 10200." },
+    { "name": "Input voltage", "formula": "VBE_total = VBE1 + VBE2", "means": "About 1.3 V; plan the drive voltage for it." },
+    { "name": "Heat when switching on", "formula": "P = VCE(sat) IC", "means": "At 2 A with 1 V of saturation, a Darlington wastes 2 W where a MOSFET at 0.05 ohms wastes 0.2 W." }
+  ],
+  "sound": "In a solid-state power amp, Darlington or Sziklai pairs often form each half of the push-pull output stage, so the voltage amplifier ahead of them needs only milliamps to swing amps through the speaker. In synths and drum machines, ULN2003-style drivers switch lamps, LEDs and relays from the controller chip.",
+  "lab": "Drive a 12 V bulb or a small DC motor with a TIP120: base through a 1 kilohm resistor from a 5 V pin or a battery switch, emitter to ground, the load from collector to 12 V, and a 1N4001 across the motor. Measure VBE (about 1.3 V) and VCE while on (around 0.8 to 1 V). Then swap in an IRLZ44N logic-level MOSFET and measure again to see how much less voltage, and heat, it wastes.",
+  "mistakes": [
+    "A Darlington doesn't saturate to 0.2 V like a single BJT; expect about 1 V across it when on.",
+    "Two base-emitter drops are in series, so a 1.8 V logic pin may not turn one on properly.",
+    "High gain doesn't mean high power; the current and heat limits are the output transistor's.",
+    "Leaving out the flyback diode on a motor or relay can kill a Darlington, even though ULN2003 parts include them."
+  ],
+  "examples": ["TIP120", "TIP122", "TIP125 (PNP)", "ULN2003A", "ULN2803A (8 channels)", "MPSA13", "BC517"],
+  "needs": ["bjt"],
+  "lessons": ["bjt", "buffers-gain", "power-amp-classes", "rails-heat", "microcontroller"],
+  "sources": [
+    { "title": "onsemi TIP120, TIP121, TIP122 datasheet", "href": "https://www.onsemi.com/pdf/datasheet/tip120-d.pdf" },
+    { "title": "Texas Instruments ULN2003A datasheet", "href": "https://www.ti.com/lit/ds/symlink/uln2003a.pdf" },
+    { "title": "Wikipedia: Darlington transistor", "href": "https://en.wikipedia.org/wiki/Darlington_transistor" },
+    { "title": "SparkFun: Transistors", "href": "https://learn.sparkfun.com/tutorials/transistors" }
+  ]
+}

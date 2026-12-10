@@ -1,0 +1,46 @@
+{
+  "id": "pcb",
+  "name": "Printed circuit board (PCB)",
+  "kind": "component",
+  "unit": "making",
+  "level": "core",
+  "nephew": "A PCB is a sandwich of fibreglass and copper where the wires are printed on instead of being loose. Think of a city map: the green board is the land, the copper lines are roads joining houses, and the parts are the houses soldered on top. Every phone and pedal has one inside.",
+  "pitch": "The PCB is how a circuit becomes a product: repeatable, compact and reliable. Teaching it shows students that layout is part of the circuit, with traces that have resistance, inductance and capacitance, and it leads straight into the design tools, files and fab houses they'll use to make their own boards.",
+  "how": [
+    "A standard board is a core of FR-4, a glass-fibre cloth soaked in epoxy, with thin copper foil bonded to one or both sides. Common thickness is 1.6 mm. The copper is etched away except where the design wants it, leaving traces (the wires), pads (where parts are soldered) and larger copper areas called pours or planes.",
+    "Holes drilled through the board and plated with copper, called vias, join one layer to the next. Through-hole parts sit in plated holes too. Multilayer boards stack several copper layers with insulating layers in between; four layers is common for anything with a microcontroller, so one inner layer can be a solid ground plane.",
+    "On top of the copper goes solder mask, the coloured coating (often green) that covers everything except pads so solder doesn't bridge between traces. On top of that is silkscreen: the printed text and outlines, such as R1 and C3, that tell you which part goes where.",
+    "Copper thickness is given in ounces per square foot. One ounce is about 35 um thick, which gives about 0.5 milliohms per square of trace (a square any size: length equal to width). A trace 0.25 mm wide and 100 mm long is 400 squares, about 0.2 ohms. Wider traces carry more current with less heating; standards like IPC-2221 give charts, and roughly 1 A for a 0.25 mm (10 mil) outer trace in 1 oz copper with a 10 C rise is a common starting point.",
+    "Traces are not ideal wires. Every trace has inductance (roughly 1 nH per millimetre for a thin trace far from a plane), capacitance to nearby copper, and resistance. Long thin power traces cause voltage drops, loops pick up hum, and fast signals need a solid return path right underneath. That's why layout rules like 'short, wide power traces' and 'unbroken ground plane under fast signals' exist.",
+    "A board is designed in a tool such as KiCad: draw the schematic, assign footprints (the copper pattern for each part), place the parts, route the traces, then run the design rule check. The tool exports Gerber files (one per layer), a drill file and usually a parts list and placement file. A fab house turns those into boards in a few days for a few dollars each in small batches."
+  ],
+  "numbers": [
+    { "what": "Standard board thickness", "value": "1.6 mm" },
+    { "what": "1 oz copper thickness", "value": "about 35 um" },
+    { "what": "Sheet resistance of 1 oz copper", "value": "about 0.5 milliohms per square" },
+    { "what": "10 mil (0.25 mm) outer trace, 1 oz, 10 C rise", "value": "roughly 1 A", "note": "from IPC-2221 charts; check for your case" },
+    { "what": "Typical hobby fab minimum trace and gap", "value": "about 0.15 mm (6 mil)" },
+    { "what": "Thin trace inductance", "value": "roughly 1 nH per mm" }
+  ],
+  "maths": [
+    { "name": "Trace resistance", "formula": "R = rho L / (w t)", "means": "rho is copper's resistivity, L length, w width, t copper thickness. Double the width, half the resistance." },
+    { "name": "Squares rule", "formula": "R = Rs x (L / w)", "means": "Rs is the sheet resistance (about 0.5 milliohms for 1 oz copper). Count how many squares long the trace is." },
+    { "name": "Voltage drop on a power trace", "formula": "V = I R", "means": "0.5 A through 0.2 ohms of trace loses 0.1 V before it reaches the chip." }
+  ],
+  "sound": "Nearly every pedal, mixer, synth and amp is built on a PCB, and layout decides how quiet it is. A ground loop drawn across a board can add hum, a long trace from a guitar input picks up noise, and a class-D amp's switching currents need tight loops to keep them out of the audio.",
+  "lab": "Look at a cheap pedal or old radio board against a bright light: find the traces, vias, pads, solder mask and silkscreen, and follow a trace from an input jack to the first part. Measure a long trace's resistance with a meter (expect fractions of an ohm). Then lay out a small fuzz or LED flasher in KiCad or Q Builder, run the design rule check, export Gerbers and look at them in a Gerber viewer layer by layer.",
+  "mistakes": [
+    "A trace is not a perfect wire; it has resistance, inductance and capacitance that matter for power, noise and speed.",
+    "The green colour isn't the board itself; it is solder mask on top of a yellowish FR-4 core.",
+    "Ground isn't automatically clean just because it's labelled ground; how ground current flows across the board decides hum and noise.",
+    "Passing the design rule check doesn't mean the board works; it only checks spacing and connections against rules, not the circuit's behaviour."
+  ],
+  "examples": ["FR-4 two-layer board", "KiCad", "Gerber RS-274X files", "Stripboard (Veroboard)"],
+  "needs": ["schematic-reading", "conductors-insulators"],
+  "lessons": ["layout-routing", "ground-planes", "fab-files", "schematic-netlist"],
+  "sources": [
+    { "title": "SparkFun: PCB Basics", "href": "https://learn.sparkfun.com/tutorials/pcb-basics" },
+    { "title": "Wikipedia: Printed circuit board", "href": "https://en.wikipedia.org/wiki/Printed_circuit_board" },
+    { "title": "MIT OCW 6.002 Circuits and Electronics", "href": "https://ocw.mit.edu/courses/6-002-circuits-and-electronics-spring-2007/" }
+  ]
+}

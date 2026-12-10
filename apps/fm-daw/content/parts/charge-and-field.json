@@ -1,0 +1,47 @@
+{
+  "id": "charge-and-field",
+  "name": "Charge and electric field",
+  "kind": "idea",
+  "unit": "physics",
+  "level": "intro",
+  "nephew": "Rub a balloon on your hair and it grabs the hair from a distance without touching it. That invisible grip is an electric field. Every electron carries a tiny bit of it, and all of electronics is just pushing electrons around with those invisible grips.",
+  "pitch": "Charge and field are the floor the whole course stands on: voltage, current, capacitance and every transistor are explained in terms of them. Starting here lets students see that a circuit is a field pushing charges, not water in a pipe, which fixes misconceptions that otherwise last for years.",
+  "how": [
+    "Charge is a property some particles have, like mass. It comes in two kinds, called positive and negative. Electrons carry one unit of negative charge, protons one unit of positive. Like charges push apart and unlike charges pull together. Most things are neutral because they hold equal numbers of both.",
+    "The force between two charges follows Coulomb's law: F = k q1 q2 / r^2. It falls off with the square of the distance, the same shape as gravity, but it is enormously stronger. Between an electron and a proton it beats gravity by about 10^39 times. Everyday objects only feel weak electric forces because their charges almost perfectly cancel.",
+    "Instead of thinking of charges reaching across space, physics says each charge sets up a field around it. The field E at a point is the force a small test charge would feel there, divided by that charge: E = F / q, measured in volts per metre. The field is real: it carries energy, and changes in it travel outward at the speed of light.",
+    "Voltage is the field added up along a path: the energy each coulomb of charge gains or loses moving from one point to another. One volt means one joule per coulomb. A 9 V battery does 9 joules of work on every coulomb it pushes around the circuit. Between two plates 1 cm apart at 9 V the field is 900 V/m.",
+    "In a wire the field is set up almost instantly by surface charges along the conductor, so the lamp lights as soon as you flip the switch. The electrons themselves drift slowly, often less than a millimetre per second, because there are so many of them that a slow shuffle is plenty of current. That is like a long tube full of marbles: push one in and one falls out the far end at once.",
+    "Charge is conserved and it comes in whole lumps: one electron is 1.602 x 10^-19 coulombs, so one coulomb is about 6.24 x 10^18 electrons. Current is how many coulombs pass a point each second: 1 ampere is 1 coulomb per second. Everything later in the course, from a capacitor's plates to a transistor's gate, is this same push and pull."
+  ],
+  "numbers": [
+    { "what": "Charge of one electron", "value": "-1.602 x 10^-19 C" },
+    { "what": "Electrons in one coulomb", "value": "about 6.24 x 10^18" },
+    { "what": "Coulomb constant k", "value": "8.99 x 10^9 N m^2 / C^2" },
+    { "what": "Air breaks down (sparks)", "value": "about 3 MV/m", "note": "roughly 3 kV per millimetre in dry air" },
+    { "what": "Electron drift speed in a wire", "value": "under 1 mm/s", "note": "about 0.07 mm/s for 1 A in 1 mm^2 of copper" }
+  ],
+  "maths": [
+    { "name": "Coulomb's law", "formula": "F = k q1 q2 / r^2", "means": "F is the force in newtons between charges q1 and q2 in coulombs, r apart in metres. Double the distance and the force drops to a quarter." },
+    { "name": "Field", "formula": "E = F / q", "means": "The field in volts per metre is the force per coulomb a test charge would feel at that spot." },
+    { "name": "Uniform field between plates", "formula": "E = V / d", "means": "Voltage V across a gap d gives a field of V divided by d. 9 V across 1 cm is 900 V/m." },
+    { "name": "Current", "formula": "I = Q / t", "means": "Amperes are coulombs per second passing a point." }
+  ],
+  "sound": "Every sound you hear from a speaker began as electrons pushed by fields: a pickup's changing field pushes charge round the guitar cable, an op-amp's transistors use fields to steer it, and the speaker coil turns the current back into force. The voltage on every waveform you look at is just the field summed along a wire.",
+  "lab": "Rub a balloon on a wool jumper and hold it near small bits of paper, then near a thin stream of tap water: the water bends toward it with no contact. Then take a 9 V battery and a multimeter, measure the voltage, and work out the field if you held the terminals 1 cm apart (900 V/m). Compare it with the 3,000,000 V/m it takes to make a spark in air, and you can see why a 9 V battery never sparks across a gap but static from a carpet can.",
+  "mistakes": [
+    "Electricity is not electrons racing through the wire at light speed; the field change travels near light speed, the electrons only drift.",
+    "A battery does not store charge to be used up; it pumps charge around the loop, and the same electrons come back.",
+    "Static electricity is not a different kind of electricity; it is the same charge, just piled up where it can't flow away.",
+    "Voltage is not something that flows through a circuit; it is a difference between two points, so 'voltage through a resistor' has no meaning."
+  ],
+  "examples": [],
+  "needs": [],
+  "lessons": ["electron", "voltage-current"],
+  "sources": [
+    { "title": "OpenStax University Physics 2, chapter 5: Electric Charges and Fields", "href": "https://openstax.org/books/university-physics-volume-2/pages/5-introduction" },
+    { "title": "MIT OCW 8.02 Physics II: Electricity and Magnetism", "href": "https://ocw.mit.edu/courses/8-02-physics-ii-electricity-and-magnetism-spring-2007/" },
+    { "title": "All About Circuits, Lessons in Electric Circuits vol. 1: Static electricity", "href": "https://www.allaboutcircuits.com/textbook/direct-current/chpt-1/static-electricity/" },
+    { "title": "Wikipedia: Coulomb's law", "href": "https://en.wikipedia.org/wiki/Coulomb%27s_law" }
+  ]
+}

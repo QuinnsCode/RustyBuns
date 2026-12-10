@@ -1,0 +1,45 @@
+{
+  "id": "bus",
+  "name": "Bus",
+  "kind": "idea",
+  "unit": "computer",
+  "level": "core",
+  "nephew": "A bus is like a classroom where everyone shares one set of walkie-talkies on the same channel. Anyone can listen, but only one person may talk at a time, and the teacher says whose turn it is. If two talk at once you just get noise.",
+  "pitch": "The bus is how the separate blocks of a computer, CPU, memory and input-output, actually talk, and it is the clearest place to teach tri-state outputs, address decoding and why parallel wires gave way to fast serial links. Students who understand a bus can read a microcontroller's memory map and a breadboard computer's wiring.",
+  "how": [
+    "A bus is a set of shared wires that many chips connect to. A classic computer has three groups: an address bus (which location do I mean), a data bus (the value going to or from it) and control lines (read or write, and when). An 8-bit CPU like the 6502 has 16 address lines and 8 data lines, so it can point at 65,536 bytes.",
+    "Only one chip may drive a shared wire at a time. If one output pushes 5 V while another pulls to ground, a large current flows between them, the voltage ends up somewhere in the middle and the chips heat up. This is called bus contention. The fix is the tri-state output: besides 1 and 0, it has a third state where both output transistors are off and the pin floats, as if disconnected.",
+    "In CMOS, a tri-state output is an inverter whose top PMOS and bottom NMOS can both be held off by an enable signal. Memory chips have an output-enable pin for exactly this, and chips like the 74HC245 and 74HC244 buffer a whole byte onto or off a bus. A pull-up or bus-hold keeps the line at a known level when nobody is talking.",
+    "Address decoding decides who answers. Some of the high address bits go into a decoder such as a 74HC138, which pulls exactly one chip-select line low. In a small computer, maybe addresses 0000 to 7FFF select the RAM, 8000 to 8FFF an I/O chip, and C000 up the ROM. Input-output devices that answer to addresses like this are memory-mapped, so the CPU talks to them with ordinary loads and stores.",
+    "Timing holds it together. On a synchronous bus everything happens on clock edges: the CPU puts out the address, waits a set time for the memory to answer, then latches the data. A slow device can ask for more time with a wait or ready signal. Reading a datasheet timing diagram is mostly reading these handshakes.",
+    "Wide parallel buses hit a wall at high speed: tiny differences in wire length and load make the bits arrive at different times (skew), and many lines switching at once make noise. So off-chip links went serial: one or a few fast differential pairs with the clock buried in the data, as in USB, SATA and PCI Express. Inside chips, wide buses such as ARM's AMBA AHB and APB still connect the CPU to memory and peripherals."
+  ],
+  "numbers": [
+    { "what": "6502 address space", "value": "64 KiB", "note": "16 address lines, 8 data lines" },
+    { "what": "74HC245", "value": "8-bit bidirectional bus transceiver", "note": "direction pin and output-enable" },
+    { "what": "74HC138", "value": "3-to-8 decoder", "note": "active-low outputs for chip selects" },
+    { "what": "DDR4-3200 channel", "value": "64 bits, 25.6 GB/s" },
+    { "what": "PCI Express 3.0 lane", "value": "8 GT/s, about 985 MB/s each way" },
+    { "what": "PCI Express 4.0 lane", "value": "16 GT/s, about 1.97 GB/s each way" }
+  ],
+  "maths": [
+    { "name": "Address space", "formula": "bytes = 2^n", "means": "n address lines reach 2 to the n locations: 16 lines give 65,536, 32 give 4 GiB." },
+    { "name": "Bandwidth", "formula": "B = width in bytes x transfers per second", "means": "A 1-byte bus doing 1 million transfers a second moves 1 MB/s; double the width or the rate to double it." }
+  ],
+  "sound": "Every sample moves over a bus. In a digital pedal the ADC's data arrives on a serial audio bus (I2S), DMA carries it across the chip's internal bus into SRAM, the processor reads and writes it there, and DMA carries the result back out to the DAC. A slow or crowded bus shows up as dropouts, which is why audio designs give the audio stream its own DMA channel.",
+  "lab": "On a breadboard, connect two 74HC245 transceivers' B sides to the same eight wires, with an LED bar (through 1 kilohm resistors) to watch them. Give each a different DIP-switch byte and a separate enable switch. Enable one at a time and the LEDs show each byte. Enable both with different bytes and measure the supply current rise: that is contention (keep it brief). Then use a 74HC138 to turn two address switches into the enables, the way a real computer does.",
+  "mistakes": [
+    "A floating tri-state line isn't 0; with nothing driving it, it drifts, so buses need pull-ups, pull-downs or bus-hold circuits.",
+    "Two outputs driving the same wire don't make a logical OR; they fight, draw current and can damage chips, unless the outputs are open-drain.",
+    "Wider isn't always faster: at high speed a few serial lanes beat a wide parallel bus because skew and crosstalk limit the parallel one.",
+    "A peripheral at a memory address isn't memory; reading it can change it, which is why such accesses are marked volatile in C."
+  ],
+  "examples": ["74HC245 bus transceiver", "74HC244 octal buffer", "74HC573 octal latch", "74HC138 decoder", "W65C02S", "Z80", "ARM AMBA AHB/APB", "PCI Express"],
+  "needs": ["binary", "cmos", "decoder", "flip-flop"],
+  "lessons": ["microcontroller", "schematic-netlist"],
+  "sources": [
+    { "title": "Wikipedia: Bus (computing)", "href": "https://en.wikipedia.org/wiki/Bus_(computing)" },
+    { "title": "Wikipedia: Three-state logic", "href": "https://en.wikipedia.org/wiki/Three-state_logic" },
+    { "title": "MIT OCW 6.004 Computation Structures", "href": "https://ocw.mit.edu/courses/6-004-computation-structures-spring-2017/" }
+  ]
+}

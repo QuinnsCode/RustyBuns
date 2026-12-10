@@ -1,0 +1,46 @@
+{
+  "id": "quantum-tunnelling",
+  "name": "Quantum tunnelling",
+  "kind": "idea",
+  "unit": "physics",
+  "level": "advanced",
+  "nephew": "Roll a ball at a hill too high for it and it always rolls back. An electron is fuzzier than a ball: if the hill is thin enough, now and then it just turns up on the other side, as if it had dug a tunnel. The thinner the hill, the more often it happens.",
+  "pitch": "Tunnelling is the quantum effect students meet most directly in hardware: it is how flash memory is written, why low-voltage Zener diodes work, why chip makers had to change gate materials, and how a scanning tunnelling microscope sees atoms. It shows that wave behaviour has real, measurable engineering consequences.",
+  "how": [
+    "In classical physics a particle with energy E can't get past a barrier of height V if E is less than V. It bounces back every time. In quantum mechanics the electron is described by a wave, and a wave doesn't stop dead at a wall: it fades away inside it, shrinking exponentially with distance.",
+    "If the barrier is thin, the wave hasn't faded to nothing by the far side, and a small wave carries on beyond it. The size of that wave tells you the chance the electron gets through. Energy is still conserved: the electron comes out with the same energy it went in with. It never 'climbs' the barrier.",
+    "For a simple rectangular barrier the chance of getting through is roughly T = exp(-2 kappa d), where d is the thickness and kappa = sqrt(2 m (V - E)) / hbar. For an electron and a 1 eV barrier, kappa is about 5 per nanometre, so each extra nanometre cuts the chance by a factor of about 30,000. That is why tunnelling matters only for barriers a few nanometres thick or less. The formula is the standard simplified result; real barriers need more careful sums.",
+    "Flash memory uses this on purpose. Each cell is a transistor with an extra 'floating' gate sealed in oxide around 10 nm thick. A high voltage, around 10 to 20 V, tilts the barrier enough for electrons to tunnel onto the floating gate (Fowler-Nordheim tunnelling), and there they stay for years because at normal voltages the tunnelling chance is tiny.",
+    "In a heavily doped pn junction the depletion region is so thin that under reverse bias electrons tunnel straight from the valence band on one side to the conduction band on the other. That is Zener breakdown, dominant below about 5 V. Above about 6 V a different process, avalanche, takes over. The two have opposite temperature drift, which is why 5.1 to 5.6 V Zeners are the most stable.",
+    "Tunnelling also causes trouble. When transistor gate oxides shrank toward 1 to 2 nm, electrons tunnelled through them and chips leaked power even when idle. The industry switched to thicker layers of high-permittivity materials such as hafnium oxide, which give the same control with a barrier too thick to tunnel through easily.",
+    "Pairs of electrons can tunnel too. In a Josephson junction, two superconductors are separated by a barrier about a nanometre thick and a current flows across with no voltage at all. Josephson junctions are used in SQUID magnetometers, voltage standards and many quantum computer qubits."
+  ],
+  "numbers": [
+    { "what": "Decay constant for a 1 eV barrier (electron)", "value": "about 5.1 per nm" },
+    { "what": "Drop in tunnelling per extra nm (1 eV)", "value": "about 30,000 times" },
+    { "what": "Flash tunnel oxide", "value": "about 7 to 10 nm" },
+    { "what": "Flash program voltage", "value": "about 10 to 20 V", "note": "made on chip by a charge pump" },
+    { "what": "Zener vs avalanche crossover", "value": "about 5 to 6 V" }
+  ],
+  "maths": [
+    { "name": "Tunnelling chance (thick barrier)", "formula": "T = exp(-2 kappa d)", "means": "T is the chance an electron gets through a barrier of thickness d. It shrinks exponentially, so small changes in thickness make huge changes in current." },
+    { "name": "Decay constant", "formula": "kappa = sqrt(2 m (V - E)) / hbar", "means": "m is the particle's mass, V - E how far the barrier is above its energy, hbar is Planck's constant over 2 pi. Heavier particles and taller barriers fade faster." }
+  ],
+  "sound": "Tunnelling stores the presets in a digital pedal or synth: they sit as trapped electrons in flash memory. It also sets the knee of low-voltage Zener diodes used as references and clippers, and keeps the firmware of every audio interface in place when the power is off.",
+  "lab": "Take a 3.3 V Zener (such as a BZX55C3V3) and a 12 V Zener (BZX55C12). Feed each from a 15 V supply through a 2.2 kilohm resistor, reverse biased, and measure the voltage across it. Warm each one with a hairdryer and watch the reading. The 3.3 V part, which breaks down mostly by tunnelling, drops as it warms; the 12 V part, which breaks down by avalanche, rises. Same kind of part, two different physics.",
+  "mistakes": [
+    "Tunnelling does not let a particle gain energy for free; it comes out with the same energy it had.",
+    "It is not rare in electronics; every flash chip relies on it billions of times over.",
+    "Tunnelling is not instant or faster than light in a way that sends signals; no information beats light through a barrier.",
+    "All Zener diodes are not alike; above about 6 V most 'Zeners' actually break down by avalanche."
+  ],
+  "examples": ["BZX55C3V3 Zener diode", "W25Q128 SPI flash", "Esaki tunnel diode"],
+  "needs": ["quantum-levels", "energy-bands"],
+  "lessons": ["breakdown", "pn-junction"],
+  "sources": [
+    { "title": "OpenStax University Physics 3, 7.6: The Quantum Tunneling of Particles through Potential Barriers", "href": "https://openstax.org/books/university-physics-volume-3/pages/7-6-the-quantum-tunneling-of-particles-through-potential-barriers" },
+    { "title": "MIT OCW 8.04 Quantum Physics I", "href": "https://ocw.mit.edu/courses/8-04-quantum-physics-i-spring-2016/" },
+    { "title": "Wikipedia: Quantum tunnelling", "href": "https://en.wikipedia.org/wiki/Quantum_tunnelling" },
+    { "title": "Wikipedia: Flash memory", "href": "https://en.wikipedia.org/wiki/Flash_memory" }
+  ]
+}
