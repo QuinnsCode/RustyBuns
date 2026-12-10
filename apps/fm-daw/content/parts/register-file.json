@@ -1,0 +1,44 @@
+{
+  "id": "register-file",
+  "name": "Register file",
+  "kind": "circuit",
+  "unit": "computer",
+  "level": "core",
+  "nephew": "A register file is the CPU's desk. Memory is a huge library down the hall, but the few numbers you are working on right now sit on the desk in numbered trays, where you can grab two and put one back in the blink of an eye.",
+  "pitch": "The register file is the smallest, fastest memory in a computer and the place where students meet the idea of a memory hierarchy. It is built from flip-flops, a decoder and multiplexers they already know, and its port count (two reads, one write) explains why instructions look like 'add r3, r1, r2'.",
+  "how": [
+    "A register is a row of flip-flops that all load on the same clock edge, one per bit: 32 flip-flops hold one 32-bit number. A register file is a stack of these rows with a way to pick which one to read and which one to write. Each row is numbered, and the number is the register's name, like r1 or x5.",
+    "Writing uses a decoder. The write address (5 bits for 32 registers) goes into a 5-to-32 decoder, which raises exactly one of its outputs. That output is ANDed with a write-enable signal and drives the load input of one row. On the next clock edge, that row and only that row takes the new value.",
+    "Reading uses multiplexers. A read address drives the select lines of a wide mux that picks one row's outputs. Most CPUs need two numbers per instruction, so the register file has two independent read ports, two muxes with their own addresses, plus one write port. That is the hardware reason an instruction names two sources and one destination.",
+    "In a real chip the rows are not built from full flip-flops but from SRAM-like cells with extra access transistors and bit lines for every port. Each added port adds wires in both directions, so the area grows roughly with the square of the number of ports. That is why register files stay small: big ones would be slow and huge.",
+    "Size is a design choice. A 6502 has only three main registers (A, X and Y). An AVR such as the ATmega328P has 32 registers of 8 bits. ARM Cortex-M cores have 16 of 32 bits, three of them with special jobs (stack pointer, link register, program counter). RISC-V has 32 of 32 or 64 bits, with x0 wired to always read zero, which saves instructions.",
+    "Speed is why registers matter. A register read fits inside one clock cycle. A fetch from on-chip SRAM takes a cycle or a few, and from external DRAM tens of nanoseconds, which is hundreds of cycles on a fast core. Compilers work hard to keep the numbers in use in registers, and that whole ladder, registers then cache then RAM then flash, is the memory hierarchy."
+  ],
+  "numbers": [
+    { "what": "RISC-V RV32I registers", "value": "32 x 32 bits", "note": "x0 always reads 0" },
+    { "what": "ARM Cortex-M registers", "value": "16 x 32 bits", "note": "R13 stack pointer, R14 link register, R15 program counter" },
+    { "what": "AVR (ATmega328P) registers", "value": "32 x 8 bits" },
+    { "what": "Typical ports", "value": "2 read, 1 write" },
+    { "what": "74HC670", "value": "4 words x 4 bits", "note": "separate read and write addresses, tri-state outputs" }
+  ],
+  "maths": [
+    { "name": "Address bits", "formula": "a = log2(number of registers)", "means": "32 registers need 5-bit register numbers; 16 need 4. Three register fields in an instruction then take 15 or 12 bits." },
+    { "name": "Storage", "formula": "bits = registers x width", "means": "32 registers of 32 bits is 1024 bits, only 128 bytes, yet it is the busiest memory in the chip." }
+  ],
+  "sound": "A digital filter keeps its coefficients and its last few samples close at hand; on a small DSP or microcontroller those live in registers while the loop runs, so each sample costs a few cycles instead of trips to memory. The FV-1 effects chip, common in pedals, gives its programs 32 registers and an accumulator for exactly this.",
+  "lab": "Wire a 74HC670 on a breadboard at 5 V: four data switches, two write-address switches, a write-enable button, two read-address switches and four LEDs on the outputs. Store a different pattern in each of the four words, then flip the read address and watch them come back. Because the read and write addresses are separate, you can watch one word while writing another, just like a CPU's register file.",
+  "mistakes": [
+    "Registers aren't a kind of RAM chip you buy separately; they are built into the processor and named directly in instructions.",
+    "More registers isn't free: every register and every port makes the file bigger and slower, so designers pick a balance.",
+    "A register read isn't a memory access; it doesn't go over the bus and costs nothing beyond the instruction itself.",
+    "The program counter is a register too, but on most designs you change it with jumps rather than ordinary arithmetic."
+  ],
+  "examples": ["74HC670 4 x 4 register file", "74HC574 octal D flip-flop register", "Am2901 (16-word two-port file)", "ATmega328P (32 x 8-bit)", "RP2040 Cortex-M0+ (16 x 32-bit)"],
+  "needs": ["flip-flop", "decoder", "multiplexer", "binary"],
+  "lessons": ["microcontroller", "firmware"],
+  "sources": [
+    { "title": "Wikipedia: Register file", "href": "https://en.wikipedia.org/wiki/Register_file" },
+    { "title": "MIT OCW 6.004 Computation Structures", "href": "https://ocw.mit.edu/courses/6-004-computation-structures-spring-2017/" },
+    { "title": "Computation Structures course site", "href": "https://computationstructures.org/" }
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "id": "spi",
+  "name": "SPI bus",
+  "kind": "idea",
+  "unit": "computer",
+  "level": "core",
+  "nephew": "SPI is like two people passing notes around a ring, one bit at a time, every time a drummer hits the beat. Each beat you pass one bit out and get one bit back, so after eight beats you've swapped a whole letter. A tap on the shoulder says who's playing.",
+  "pitch": "SPI is the simplest fast serial link: two shift registers joined in a ring and a shared clock. It shows how a shift register turns parallel data into a stream, why serial links need a clock or a timing agreement, and it is how microcontrollers reach flash, SD cards, displays, ADCs and DACs at tens of megahertz.",
+  "how": [
+    "SPI has a controller (master) and one or more peripherals (slaves), with four signals: SCLK, the clock, always from the controller; MOSI (controller out, also called COPI or SDO), MISO (controller in, also called CIPO or SDI), and a chip select (CS) per peripheral, usually active low. Pulling one CS low wakes that chip; the others ignore the bus and float their MISO outputs.",
+    "Inside, each end has a shift register, usually 8 bits. On each clock pulse both shift one place: one bit leaves the controller on MOSI and enters the peripheral, while one bit leaves the peripheral on MISO and enters the controller. After eight clocks the two registers have swapped contents. So SPI is always full duplex: to read a byte you must send one, even if it's a dummy.",
+    "There's no fixed protocol on top: no addresses on the wire, no acknowledge, no start or stop. The peripheral's datasheet defines what bytes mean, often a command byte, then an address, then data. That makes SPI fast and simple, but nothing tells you if the other side is even there; you find out by reading back an ID register.",
+    "Clock polarity (CPOL, is the idle clock low or high) and phase (CPHA, is data sampled on the first or second edge) give four modes, 0 to 3. Both ends must agree, and the datasheet's timing diagram says which. Mode 0, idle low and sample on the rising edge, is the most common. Getting the mode wrong usually gives data shifted by one bit.",
+    "Because the controller provides the clock and each line has one driver, SPI goes fast: tens of megahertz on a board. A W25Q flash takes up to 133 MHz. Quad SPI uses four data lines in both directions to move four bits per clock, which is how an RP2040 runs code directly out of external flash. The limit is usually the slowest chip on the bus and the length of the wires.",
+    "Since every SPI device is just a shift register with a select, plain logic chips work too. A 74HC595 is an SPI-style output expander: shift in eight bits, pulse its latch, and eight pins change at once. Chain them, output of one into the input of the next, to drive dozens of LEDs from three microcontroller pins."
+  ],
+  "numbers": [
+    { "what": "Wires", "value": "3 shared + 1 chip select per device" },
+    { "what": "Modes", "value": "4 (CPOL x CPHA)", "note": "mode 0 most common" },
+    { "what": "W25Q128JV clock", "value": "up to 133 MHz" },
+    { "what": "MCP3008 ADC clock", "value": "up to 3.6 MHz at 5 V", "note": "1.35 MHz at 2.7 V; 10-bit, 8 channels" },
+    { "what": "MCP4922 DAC clock", "value": "up to 20 MHz", "note": "dual 12-bit" },
+    { "what": "Quad SPI", "value": "4 bits per clock" }
+  ],
+  "maths": [
+    { "name": "Transfer time", "formula": "t = bits / f_SCK", "means": "Sending 3 bytes (24 bits) at 1 MHz takes 24 microseconds, plus whatever gap the code leaves between bytes." },
+    { "name": "Audio samples over SPI", "formula": "f_SCK >= fs x bits per frame", "means": "Feeding a DAC that needs 16-bit frames at 48 kHz needs at least 768 kHz on SCLK, before any overhead." }
+  ],
+  "sound": "SPI is the quick back road for sound data on small boards. A simple microcontroller synth writes each new sample to an MCP4922 DAC over SPI from a timer interrupt; a sampler reads its sounds from SPI flash or an SD card; a delay pedal may keep its buffer in a serial SPI SRAM. Its cousin I2S, with a bit clock and a word clock, is what carries continuous audio to a codec.",
+  "lab": "Wire a 74HC595 to an Arduino or Pico (data, clock, latch), with eight LEDs through 1 kilohm resistors, and use shiftOut or the SPI library to count in binary on them. Then hook up an MCP4922 DAC over SPI and write a 64-step sine table to it from a timer interrupt; listen through a small amp and look at the steps on a scope. A logic analyser with an SPI decoder shows CS, SCLK, MOSI and each byte.",
+  "mistakes": [
+    "SPI has no acknowledge, so a missing or miswired chip reads as all 1s or all 0s rather than an error; check an ID register to confirm.",
+    "You can't read on SPI without writing; every received bit comes in as a bit goes out, so reads send dummy bytes.",
+    "Using the wrong SPI mode doesn't fail loudly; data comes back shifted by a bit or garbled, so match CPOL and CPHA to the datasheet.",
+    "SPI and I2S aren't the same bus, even though both have a clock and data: I2S streams audio continuously with a word-select line marking left and right."
+  ],
+  "examples": ["W25Q128JV flash", "MCP3008 ADC", "MCP4922 DAC", "74HC595 shift register", "23LC1024 SRAM", "MAX7219 LED driver", "ILI9341 display", "microSD card (SPI mode)"],
+  "needs": ["shift-register", "microcontroller", "bus", "clock-and-timing"],
+  "lessons": ["microcontroller", "firmware", "adc-dac"],
+  "sources": [
+    { "title": "SparkFun: Serial Peripheral Interface (SPI)", "href": "https://learn.sparkfun.com/tutorials/serial-peripheral-interface-spi" },
+    { "title": "Wikipedia: Serial Peripheral Interface", "href": "https://en.wikipedia.org/wiki/Serial_Peripheral_Interface" },
+    { "title": "Microchip MCP4922 DAC", "href": "https://www.microchip.com/en-us/product/MCP4922" }
+  ]
+}

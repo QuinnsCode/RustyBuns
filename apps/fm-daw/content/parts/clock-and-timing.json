@@ -1,0 +1,48 @@
+{
+  "id": "clock-and-timing",
+  "name": "Clock and timing",
+  "kind": "idea",
+  "unit": "computer",
+  "level": "core",
+  "nephew": "The clock is the drummer in a marching band. Between beats, everyone shuffles to the next spot; on the beat, everyone freezes in place. The band can only march as fast as the slowest person can get to their spot before the next beat.",
+  "pitch": "Clocking is what turns a tangle of gates into a machine that does one step at a time, and setup time is what sets a chip's top speed. Teaching it explains megahertz ratings, why chips get hot when they go faster, where metastability comes from, and why audio gear cares so much about clean, jitter-free clocks.",
+  "how": [
+    "Logic gates take time to settle after their inputs change, and different paths settle at different times, so for a moment the outputs show nonsense. A synchronous design hides that: put flip-flops between blocks of logic and let them all sample at the same instant, the clock edge. Between edges the logic can glitch freely; at the edge only the settled answer is captured.",
+    "A D flip-flop needs its input steady for a short setup time before the edge and a hold time after it. After the edge its output changes a short clock-to-output delay later. So one clock period must fit: the flip-flop's own delay, plus the slowest path through the logic, plus the setup time of the next flip-flop. That slowest path is the critical path, and it sets the highest clock frequency.",
+    "The clock itself usually starts at a quartz crystal, which rings at a very precise frequency, often 8, 12 or 16 MHz, accurate to tens of parts per million. A phase-locked loop (PLL) on the chip multiplies it up: an RP2040 turns a 12 MHz crystal into 125 MHz by default, an STM32F4 turns 8 MHz into 168 MHz. Counters divide it down again for slower parts.",
+    "Getting the edge to every flip-flop at the same time is hard on a big chip. Differences in arrival are called skew, and they eat into the timing budget. Chips use balanced trees of buffers to spread the clock evenly. Every edge also charges and discharges the capacitance of every switching node, so dynamic power grows in step with frequency and with the square of the voltage.",
+    "Signals from outside, like a button or a serial line, don't follow your clock. If one changes right inside the setup and hold window, the flip-flop can hang halfway between 0 and 1 for an unpredictable time: metastability. It can't be prevented, only made rare, by passing outside signals through two flip-flops in a row (a synchroniser) so the first has a whole cycle to settle.",
+    "Timing errors in audio are heard, not just counted. A converter's clock that wobbles in time (jitter) samples the signal at slightly wrong moments, which adds noise that grows with signal frequency. That is why audio interfaces run on dedicated crystals at multiples of the sample rate, such as 12.288 MHz = 256 x 48 kHz and 11.2896 MHz = 256 x 44.1 kHz."
+  ],
+  "numbers": [
+    { "what": "16 MHz period", "value": "62.5 ns", "note": "Arduino Uno" },
+    { "what": "ATmega328P maximum clock", "value": "20 MHz", "note": "at 4.5 to 5.5 V" },
+    { "what": "RP2040 rated clock", "value": "133 MHz", "note": "default 125 MHz from a 12 MHz crystal" },
+    { "what": "STM32F407 maximum clock", "value": "168 MHz" },
+    { "what": "Audio master clock for 48 kHz", "value": "12.288 MHz", "note": "256 times the sample rate" },
+    { "what": "Typical crystal tolerance", "value": "10 to 50 ppm" }
+  ],
+  "maths": [
+    { "name": "Minimum period", "formula": "T >= t_cq + t_logic + t_setup + t_skew", "means": "The clock period must cover the flip-flop's output delay, the slowest logic path, the next flip-flop's setup time and any skew. f_max = 1 / T." },
+    { "name": "Hold check", "formula": "t_cq + t_logic_min >= t_hold + t_skew", "means": "The fastest path must not change a flip-flop's input before its hold time is over; this one doesn't get better by slowing the clock." },
+    { "name": "Dynamic power", "formula": "P = a C V^2 f", "means": "a is how often nodes switch, C the switched capacitance, V the supply, f the clock. Double the clock, double the power; drop the voltage and power falls with its square." },
+    { "name": "Jitter-limited SNR", "formula": "SNR = -20 log10(2 pi f t_j)", "means": "f is the signal frequency, t_j the RMS jitter. A 20 kHz tone with 1 ns of jitter is limited to about 78 dB." }
+  ],
+  "sound": "Every digital sound plays out on a clock. The audio master clock sets the sample rate of the codec, the bit clock and word clock of I2S frame each sample, and the microcontroller's own clock must keep up with a block of samples before the next one is due. A noisy or jittery clock turns straight into noise and distortion at the DAC output.",
+  "lab": "Feed a 74HC74 D flip-flop's clock from a 555 or an Arduino pin at a slow rate, put a switch with a 10 kilohm pull-down on D and LEDs on D and Q. The Q LED only follows D on the clock's rising edge. Then wire Q-bar back to D: it divides the clock by two, and a second flip-flop makes a divide by four. Look at a 16 MHz crystal's pins with a logic analyser or scope to see the real thing.",
+  "mistakes": [
+    "A faster clock doesn't always mean a faster computer; it depends how much work each cycle does.",
+    "Raising the clock can't fix a hold-time violation; that comes from a path being too fast, not too slow.",
+    "A synchroniser doesn't eliminate metastability; it makes failures rare enough, such as once in many years.",
+    "Crystals aren't perfectly exact: two boards' clocks drift apart by tens of ppm, which is why audio between devices needs one shared master clock or resampling."
+  ],
+  "examples": ["74HC74 dual D flip-flop", "16 MHz HC-49 crystal", "12.288 MHz audio crystal", "Si5351 clock generator", "NE555 as a slow clock", "74HC4060 counter and oscillator"],
+  "needs": ["flip-flop", "crystal-oscillator", "counter", "logic-gates"],
+  "lessons": ["microcontroller", "adc-dac"],
+  "sources": [
+    { "title": "Wikipedia: Clock signal", "href": "https://en.wikipedia.org/wiki/Clock_signal" },
+    { "title": "Wikipedia: Metastability (electronics)", "href": "https://en.wikipedia.org/wiki/Metastability_(electronics)" },
+    { "title": "MIT OCW 6.004 Computation Structures", "href": "https://ocw.mit.edu/courses/6-004-computation-structures-spring-2017/" },
+    { "title": "Raspberry Pi RP2040 datasheet", "href": "https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf" }
+  ]
+}

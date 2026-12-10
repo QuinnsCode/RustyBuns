@@ -1,0 +1,46 @@
+{
+  "id": "dram",
+  "name": "DRAM (dynamic RAM)",
+  "kind": "circuit",
+  "unit": "computer",
+  "level": "core",
+  "nephew": "Each bit of DRAM is a tiny leaky cup: full means 1, empty means 0. The cups leak, so a helper runs along the shelf many times a second, checks every cup and tops up the full ones. Because a cup is so much smaller than any other kind of switch, you can fit billions on one chip.",
+  "pitch": "DRAM is the memory in every computer and phone, and it is built from the two parts students met first: a transistor and a capacitor. It shows why a memory can be cheap or fast but rarely both, why reads destroy data and must be written back, and why refresh exists, all from one level down.",
+  "how": [
+    "A DRAM cell is one transistor and one capacitor (1T1C). The capacitor holds a charge for a 1 or none for a 0. The transistor is a switch between the capacitor and a bit line, and its gate is the word line. One transistor and one tiny capacitor is far smaller than SRAM's six transistors, which is the whole reason DRAM exists.",
+    "The capacitor is tiny: a few femtofarads up to a few tens. The bit line it connects to is much bigger, because it is a long wire with many cells hanging off it. When the word line opens, the cell's charge shares with the bit line, which was precharged to half the supply. The bit line moves only a little, maybe 100 millivolts or so, up for a 1 and down for a 0.",
+    "A sense amplifier, a pair of cross-coupled inverters much like an SRAM cell, compares each bit line with a reference and snaps the small difference to a full 0 or 1. Reading drained the cell, so the sense amp drives that full value back into it before the word line closes. Every DRAM read is a destructive read followed by a write-back.",
+    "The charge leaks away through the transistor and the capacitor's insulator, in milliseconds to seconds depending on the cell and how hot it is. So the chip must read and rewrite every row on a schedule called refresh. Standard DDR memory refreshes every row within 64 ms, and twice as often when hot. During refresh that part of the memory is busy, which costs a few percent of its time.",
+    "The array is read a whole row at a time. The address is split into a row and a column, sent on the same pins one after the other. Opening a row (activate) copies thousands of bits into the sense amps, the row buffer; then column reads pull bursts out of it quickly. That is why DRAM is fast for long runs of neighbouring addresses and slow for random jumps: a new row costs tens of nanoseconds.",
+    "To keep the capacitor big enough on a shrinking cell, makers build it upward as a tall thin cylinder or downward as a deep trench in the silicon. Modern DDR4 and DDR5 transfer data on both edges of the clock and in long bursts, so bandwidth is high even though one random access still takes about as long as it did years ago."
+  ],
+  "numbers": [
+    { "what": "Parts per bit", "value": "1 transistor + 1 capacitor" },
+    { "what": "Cell capacitance", "value": "a few fF to tens of fF", "note": "1 fF is 10^-15 farads" },
+    { "what": "Refresh window (DDR)", "value": "64 ms", "note": "32 ms above about 85 C" },
+    { "what": "DDR4-3200 bandwidth", "value": "25.6 GB/s per 64-bit channel", "note": "3200 million transfers a second x 8 bytes" },
+    { "what": "Random access latency", "value": "roughly 50 to 100 ns", "note": "whole path from a CPU, row miss" },
+    { "what": "4164 classic DRAM", "value": "64K x 1 bit", "note": "an 8-bit home computer used eight" }
+  ],
+  "maths": [
+    { "name": "Charge sharing", "formula": "dV = (Vcell - Vbl) x Cs / (Cs + Cbl)", "means": "Cs is the cell capacitor, Cbl the much larger bit line. Because Cbl is big, the swing dV is small, which is why a sense amp is needed." },
+    { "name": "Bandwidth", "formula": "B = transfers per second x bus width in bytes", "means": "DDR4-3200 moves 3.2 billion transfers a second on 8 bytes: 25.6 GB/s." },
+    { "name": "Refresh rate", "formula": "rows per second = rows / refresh window", "means": "8192 refresh commands every 64 ms is one about every 7.8 microseconds." }
+  ],
+  "sound": "Long audio needs DRAM: a looper pedal recording minutes of stereo or a sampler holding whole instruments keeps them in SDRAM next to its processor. A 64 MB SDRAM holds nearly six minutes of 48 kHz stereo 16-bit audio. Audio streams read addresses in order, which suits DRAM's open-row bursts well.",
+  "lab": "Charge a 100 nF capacitor to 5 V through a pushbutton, then let a 10 megohm resistor (standing in for leakage) drain it while you watch a meter or an Arduino analog pin: it falls to 37 % in one second. Now 'refresh' it: have the Arduino read the pin and, while it is still above 2.5 V, pulse the button pin high to top it up. You have built one DRAM cell with refresh, just a billion times bigger and slower.",
+  "mistakes": [
+    "Dynamic doesn't mean the data changes; it means the stored charge leaks and must be refreshed.",
+    "Reading DRAM isn't harmless; the read drains the cell, and the sense amp writes the value back each time.",
+    "Faster DDR generations mostly raise bandwidth, not latency; one random access takes about as long as on memory from years before.",
+    "DRAM loses data within a fraction of a second without refresh, but not instantly; cold chips keep it longer, which is why memory can leak secrets after power-off."
+  ],
+  "examples": ["4164 64K x 1 DRAM", "41256 256K x 1 DRAM", "MT48LC16M16A2 SDRAM", "DDR4 DIMM", "LPDDR5", "APS6404L PSRAM (DRAM with built-in refresh)"],
+  "needs": ["capacitor", "mosfet", "sram", "binary"],
+  "lessons": ["capacitors-rc", "fet"],
+  "sources": [
+    { "title": "Wikipedia: Dynamic random-access memory", "href": "https://en.wikipedia.org/wiki/Dynamic_random-access_memory" },
+    { "title": "Wikipedia: Memory refresh", "href": "https://en.wikipedia.org/wiki/Memory_refresh" },
+    { "title": "MIT OCW 6.004 Computation Structures", "href": "https://ocw.mit.edu/courses/6-004-computation-structures-spring-2017/" }
+  ]
+}
