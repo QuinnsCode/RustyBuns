@@ -1,0 +1,99 @@
+{
+  "id": "mothman",
+  "fate": "moved",
+  "cave": {
+    "region": "appalachian-hollows",
+    "how": "It nested in the old ammunition igloos by the TNT area until Deepcut opened Seam 2 under the hill. The Underkin walked it out along the river road the night the first charge went off."
+  },
+  "docs": [
+    {
+      "id": "tnt-tale",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Point Pleasant witnesses",
+      "title": "The red eyes at the TNT area",
+      "when": "15 November 1966 to December 1967",
+      "text": "Two young couples parked by the old wartime explosives works north of Point Pleasant, the TNT area, saw a grey man-shaped thing with folded wings and red eyes that glowed in their headlights. They drove off at speed and say it kept pace with the car. Over the next thirteen months more than a hundred people reported it along the Ohio River. On 15 December 1967 the Silver Bridge fell into the river at rush hour and forty-six people died. After that the sightings stopped, and the story has held the two things together ever since.",
+      "sources": [
+        "John A. Keel, The Mothman Prophecies (1975)",
+        "Point Pleasant Register and Athens Messenger reports, November 1966"
+      ]
+    },
+    {
+      "id": "quist-reel",
+      "kind": "file",
+      "from": "office",
+      "by": "Agent Quist",
+      "title": "Off the record, Green Bank",
+      "when": "The night after Form 9-C",
+      "text": "NOTE: This page is not for the file. The subject did not answer my question about the Mothman. The subject looked at the Book instead. I went to the igloos at McClintic alone. The igloos are empty. The doors are new. The locks say Deepcut. Agent Pell says the locks are a state matter. The locks are not a state matter. I took one candle stub from the floor. It smells of honey."
+    },
+    {
+      "id": "vale-igloo",
+      "kind": "note",
+      "from": "institute",
+      "by": "Dr. Imogen Vale",
+      "title": "Cold store, igloo 7, handover",
+      "when": "Second season",
+      "text": "Igloo 7 is now leased to a second party for storage. Ms. Carrow arranged the lease. Our specimens move to igloos 1 to 4. Toby reports a hum from the floor of igloo 7 at night. The hum is at 41 cycles a second. Mothman roost material in igloo 7 is gone. NOTE: I did not authorize the removal. Ms. Carrow says the second party has a cleaning contract."
+    },
+    {
+      "id": "seam-2-order",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Foreman Ancel Grist",
+      "title": "Clearance order, Seam 2",
+      "when": "The spring the bell rang",
+      "text": "Seam 2. Charge at 0300, in the low hour. Overburden on the seam: one unit, winged, red-eyed, nesting. CAUTION: The unit tracks vehicles. Crews go on foot. Darts at 10 metres. Pen: cart 4. Result: charge fired. Seam opened. Unit not found. Nest still warm. Candle wax on the river path. Squatters suspected. Clearance of Seam 2 is complete without the unit."
+    },
+    {
+      "id": "river-road",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Mossback Ode",
+      "title": "The river road",
+      "when": "Sung walking",
+      "text": "Down from the igloos, left at the bridge that fell,\nkeep the water on your hand and the eyes behind your back.\nThe Moth walks slow on the ground, it is shy of its feet,\nit holds your shoulder like a coat on a hook.\nForty steps, and the company's thunder.\nSixty steps, and the hill shakes its hair.\nWe gave it the house name Old Brights.\nCount it moved. Count it one. Do not say where."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Mothman Statue.jpg",
+      "what": "The steel Mothman statue in Point Pleasant, West Virginia",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Mothman_Statue.jpg",
+      "artist": "Csassen13",
+      "license": "CC0"
+    },
+    {
+      "file": "File:Silver and Point Pleasant Bridges aerial 2019.jpg",
+      "what": "The Ohio River at Point Pleasant, where the Silver Bridge stood",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Silver_and_Point_Pleasant_Bridges_aerial_2019.jpg",
+      "artist": "Antony-22",
+      "license": "CC BY-SA 4.0"
+    }
+  ],
+  "ties": [
+    {
+      "org": "deepcut",
+      "how": "Seam 2 runs under its nest by the TNT area. Grist's crews fired the charge and found the nest empty."
+    },
+    {
+      "org": "underkin",
+      "how": "Walked down the river road the night of the charge. House name: Old Brights."
+    },
+    {
+      "org": "office",
+      "how": "Agent Quist's off-the-record question, and the Deepcut locks on the igloos."
+    },
+    {
+      "org": "institute",
+      "how": "Its roost was in igloo 7 of the Institute's cold store until Ms. Carrow leased the igloo out."
+    },
+    {
+      "org": "bell-founders",
+      "how": "The Seam 2 charge went off at the waking bell's own note. The Bell-Founders think the bell was rung."
+    }
+  ]
+}
