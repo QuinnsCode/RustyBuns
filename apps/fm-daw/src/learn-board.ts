@@ -2,10 +2,13 @@
 // (green-room.ts). On a first visit it asks the short tune-your-view quiz (learn-view.ts QUIZ), one tap per question,
 // skippable; then it lists the paths in the order the answers give: the best fit open on top, the other fits folded, the
 // rest behind "See everything". "Tune my view again" asks again. A path with no lessons yet is a "coming soon" card.
-// Kept in this browser, no account.
+// Laid out as a book: a shelf of spines on top (one per path still to read), each path a volume whose lessons are
+// entries with a drawn plate (learn/plates.ts), a row per group that scrolls sideways. A path whose every lesson is
+// finished moves off the shelf into "Finished" at the bottom. Kept in this browser, no account.
 import "./learn-board.css";
 import { check } from "@rustybuns/util/guard";
 import { learnDone } from "./lessons-done.ts";
+import { plate } from "./learn/plates.ts";
 import { ICON, iconSvg, TOUR_PAGE, type LearnPath } from "./paths.ts";
 import { arrange, keepLearnView, LearnView, learnView, QUIZ, SAY, tuned } from "./learn-view.ts";
 
@@ -21,15 +24,28 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: 
   return e;
 };
 
-/** A path's lessons as plain links under their groups, a finished one ticked (lessons-done.ts). */
+const lessonsOf = (p: LearnPath) => p.groups.flatMap((g) => g.lessons);
+/** Every lesson of the path finished here (and it has some). */
+const finished = (p: LearnPath, done: readonly string[]) => lessonsOf(p).length > 0 && lessonsOf(p).every((l) => done.includes(l.id));
+
+/** A path's lessons as a book's entries under their groups: a plate, the figure number and minutes, the title and what it
+ *  does. A finished one is ticked (lessons-done.ts). */
 function lessonList(p: LearnPath): Node {
   const done = learnDone(), box = el("div", "lb-lessons");
+  let fig = 0;
   for (const g of p.groups) {
-    const ol = el("ol");
+    const ol = el("ol", "lb-run");
+    ol.setAttribute("aria-label", g.say);
     for (const l of g.lessons) {
-      const li = el("li", done.includes(l.id) ? "done" : undefined), a = el("a", undefined, l.name);
-      a.href = l.href; a.dataset.lesson = l.id; a.title = `About ${l.minutes} minutes. ${l.does}`;
-      li.insertAdjacentHTML("afterbegin", iconSvg(done.includes(l.id) ? ICON.done : ICON.play, 16));
+      const ok = done.includes(l.id), li = el("li", ok ? "lb-entry done" : "lb-entry"), a = el("a");
+      a.href = l.href; a.dataset.lesson = l.id;
+      const pic = el("div", "lb-plate");
+      pic.innerHTML = plate(l.id);
+      const fn = el("span", "lb-fn"), tick = el("span", "lb-tick");
+      tick.innerHTML = iconSvg(ok ? ICON.done : ICON.play, 14);
+      tick.append(ok ? "Done" : `${l.minutes} min`);
+      fn.append(el("b", undefined, `Fig. ${++fig}`), tick);
+      a.append(pic, fn, el("span", "lb-title", l.name), el("span", "lb-does", l.does));
       li.append(a); ol.append(li);
     }
     box.append(el("h4", undefined, g.say), ol);
@@ -101,9 +117,44 @@ export function mountLearnBoard(box: HTMLElement, o: { body?: (p: LearnPath) => 
     const tour = el("a", "lb-tour");
     tour.href = TOUR_PAGE; tour.innerHTML = iconSvg(COMPASS, 16); tour.append("Take the Tour");
     bar.append(tour, all, again);
-    for (const s of arrange(view)) if (!s.hidden) list.append(card(s.path, s.open));
-    wrap.append(bar, list);
+    const done = learnDone(), shown = arrange(view).filter((s) => !s.hidden);
+    const reading = shown.filter((s) => !finished(s.path, done)), read = shown.filter((s) => finished(s.path, done));
+    for (const s of reading) list.append(card(s.path, s.open));
+    wrap.append(bar, shelf(reading.map((s) => s.path), list), list);
+    if (read.length) {
+      // a path read to the end leaves the shelf: its volume waits here, folded, to read again
+      const fin = el("section", "lb-finished"), h = el("h3");
+      h.innerHTML = iconSvg(ICON.done, 18); h.append(`Finished · ${read.length}`);
+      const shelfDone = el("div", "lb-paths");
+      for (const s of read) shelfDone.append(card(s.path, false));
+      fin.append(h, shelfDone);
+      wrap.append(fin);
+    }
     return wrap;
+  }
+
+  /** The shelf: a spine per path still to read, its height its length; a press opens that volume and goes to it. */
+  function shelf(ps: readonly LearnPath[], list: HTMLElement): HTMLElement {
+    const nav = el("nav", "lb-shelf"), done = learnDone();
+    nav.setAttribute("aria-label", "Paths");
+    for (const p of ps) {
+      const n = lessonsOf(p).length;
+      if (!n) continue;
+      const b = el("button", "lb-spine");
+      b.type = "button"; b.dataset.spine = p.id; b.dataset.level = p.level;
+      b.style.height = `${230 + n * 3}px`;
+      const left = n - lessonsOf(p).filter((l) => done.includes(l.id)).length;
+      b.append(el("span", "lb-spine-name", p.name), el("span", "lb-spine-n", left === n ? String(n) : `${left} left`));
+      b.title = `${p.name}: ${n} lessons`;
+      b.addEventListener("click", () => {
+        const d = list.querySelector<HTMLDetailsElement>(`details.lb-path[data-path="${p.id}"]`);
+        if (!d) return;
+        d.open = true;
+        d.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+      });
+      nav.append(b);
+    }
+    return nav;
   }
 
   function draw() { box.replaceChildren(tuned(view) ? paths() : quiz()); }
