@@ -249,7 +249,7 @@ export function rimYards(w: World) {
 export const brains = [courier, rimAdmiral, rimYards, rimCaptains, navyCaptains];
 
 
-/** What the plain commander builds, in turn: torpedoes for its plays, fighters to cover them. */
+/** What the plain commander and sharp micro build, in turn: torpedoes for their plays, fighters to cover them. */
 const BOOK_YARD: Role[] = ["bomber", "interceptor"];
 
 /** A plain commander for your side, played by the book: the interdictor to the lane, a play on the carrier (then the
@@ -314,6 +314,8 @@ export function sharpMicro(w: World, pick?: Ship) {
   const t = pick ?? rim.find((s) => s.kind === "carrier") ?? rim.find((s) => s.kind === "station") ?? rim[0];
   if (!t) return;
   const ws = wingsOf(w, fl.id), tick = Math.round(w.t * 10);
+  // A sharp player keeps the yard busy too: Mauls and Darts in turn, as the book does.
+  if (!fl.queue.length) queueWing(w, fl, BOOK_YARD[ws.length % BOOK_YARD.length]);
   const near = (g: { x: number; z: number }, r: number) => dm.hypot(g.x - fl.x, g.z - fl.z) < r * w.scale.craft;
   const foes = w.wings.filter((g) => g.side === "rim" && g.state === "out" && alive(g).length);
   const flood = rim.some((s) => s.core?.diesAt) || foes.some((g) => g.dive) || foes.filter((g) => g.role === "bomber" && near(g, 800)).length >= 3;
