@@ -31,6 +31,8 @@ export const lesson: ConceptLesson = {
       term: { word: "gain-bandwidth product", means: "the closed-loop gain times the frequency where it has fallen 3 dB. For a TL071 (and Q Amp's solver) it is 3 MHz." } },
     { say: "A pedal has one 9 V supply, with no negative side. A guitar wave swings both ways, so the op-amp's inputs and output sit half way up: on a reference of 4.5 V, made by two equal resistors. The wave swings around it, up toward 9 V and down toward 0 V. Without it, the bottom half of every wave would be cut off at 0 V.",
       term: { word: "VREF (the half-supply reference)", means: "half the supply, made by a divider and held steady by a capacitor. It is the signal's ground in a single-supply pedal." } },
+    { say: "More supply gives more room. A charge pump chip, such as the ICL7660, can double the 9 V to about 18 V, or make −9 V beside it. The same stage with a gain of 10 then swings about 16 V peak to peak before it flattens, not about 7 V. Turn the input up and watch the 9 V wave flatten first.", figure: "headroom",
+      term: { word: "charge pump", means: "a chip that moves charge between capacitors to double a supply or turn it negative. It has some resistance, so its output falls a little as you draw more current." } },
   ],
   maths: [
     { say: "The op-amp itself: the output is the open-loop gain times the difference.", formula: math(V("out"), o("="), v("A"), row(o("("), V("+"), o("−"), V("−"), o(")"))) },
