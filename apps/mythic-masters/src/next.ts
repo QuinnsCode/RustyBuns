@@ -88,8 +88,10 @@ export function recap(j: Journey): string[] {
 
 /** A bound cryptid's "use me for…" line, from its kind, and what it carries you over when it swims. */
 export function usesOf(c: Creature): string {
-  const u = WORDS.uses;
-  return travelOf(c).includes("swimmer") ? `${u[c.archetype]} ${u.swimmer}` : u[c.archetype];
+  // a cryptid with its own way of fighting says so, rather than its archetype's line (#7823 round 134: the jackalope and
+  // the squonk wrote the same note twice on one page)
+  const u = WORDS.uses, own: Partial<Record<string, string>> = WORDS.ownUses, line = own[c.id] ?? u[c.archetype];
+  return travelOf(c).includes("swimmer") ? `${line} ${u.swimmer}` : line;
 }
 
 /** What bound cryptids are for, on the line-up page: fighting, swapping, the next slot, letting one go. */
