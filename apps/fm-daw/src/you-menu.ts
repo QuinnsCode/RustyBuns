@@ -42,7 +42,7 @@ const icon = (s: Section, size = 18) => `<svg width="${size}" height="${size}" v
 
 // the chip wears the room pill's colours (way.ts WAY_CSS); the panel is Qollab's graphite and clay
 const CSS = `#qs-you,#qs-way>#qs-you{display:inline-flex;width:auto;height:auto;flex:none;align-items:center;gap:6px;max-width:160px;padding:3px 10px 3px 3px;border-radius:999px;border:1px solid var(--w-line,rgba(244,241,234,.14));background:var(--w-bg,rgba(21,23,27,.82));color:var(--w-ink,#f4f1ea);font:600 13px/1 system-ui,sans-serif;white-space:nowrap;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.35)}
-#qs-you:hover,#qs-you:focus-visible,#qs-you[aria-expanded="true"],#qs-way>#qs-you:hover,#qs-way>#qs-you:focus-visible{background:#b5774a;border-color:#b5774a;color:#fff;outline:none}
+#qs-you:hover,#qs-you:focus-visible,#qs-you[aria-expanded="true"],#qs-way>#qs-you:hover,#qs-way>#qs-you:focus-visible{background:var(--qs-main,#ffb000);border-color:var(--qs-main,#ffb000);color:var(--qs-on-main,#111315);outline:none}
 #qs-you[aria-expanded="true"]>svg{transform:rotate(180deg)}
 #qs-you:hover .ini,#qs-you:focus-visible .ini,#qs-you[aria-expanded="true"] .ini{background:#fff;color:#8f5a33}
 /* in the shared bar: as tall as its other controls, the initial's circle 5px in all round, so it sits concentric in the pill's end */
@@ -51,7 +51,7 @@ const CSS = `#qs-you,#qs-way>#qs-you{display:inline-flex;width:auto;height:auto;
 .qs-right>#qs-you .ini{width:34px;height:34px;font-size:15px}
 /* signed out, the bar keeps an empty account slot so its corner never moves: the chip stands in that place */
 .qs-right>#qs-you+.qs-account:empty{display:none}
-#qs-you .ini{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:#b5774a;color:#fff;font:700 13px/1 var(--qs-head,system-ui),sans-serif}
+#qs-you .ini{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--qs-main,#ffb000);color:var(--qs-on-main,#111315);font:700 13px/1 var(--qs-head,system-ui),sans-serif}
 #qs-you .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:600px){#qs-you,#qs-way>#qs-you,.qs-right>#qs-you{padding:3px}.qs-right>#qs-you{padding:4px}#qs-you .nm,#qs-you>svg{display:none}}
 #qs-you-panel{--y-bg:#1e2124;--y-rail:#191b1d;--y-ink:#ece8e3;--y-mute:#a5a09a;--y-line:#2d3134;--y-hover:#26292c;--y-on:#3a2c22;--y-on-ink:#f0c9a8;--y-clay:#b5774a;position:fixed;z-index:70;top:calc(56px + env(safe-area-inset-top,0px));right:calc(8px + env(safe-area-inset-right,0px));width:min(560px,calc(100vw - 16px));max-height:calc(100dvh - 72px);display:grid;grid-template-columns:auto minmax(0,1fr);border-radius:16px;overflow:hidden;background:var(--y-bg);color:var(--y-ink);box-shadow:0 0 0 1px var(--y-line),0 24px 50px -10px rgba(0,0,0,.6);font:14px/1.45 system-ui,sans-serif}

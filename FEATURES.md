@@ -1687,6 +1687,17 @@ In the studio room, walking around shows only the Qollab logo at the top left, t
 
 </details>
 
+### Qollab Studio wears gold: the chip logo and the Golden starberry colours
+
+Qollab Studio's logo is now a gold chip: a circuit board drawn in graphite on a gold tile, in the top bar and as the tab icon. Gold is the main colour on every page (the logo, the tab you're on, progress, the main button), and berry red is the small accent for the one thing to press. The new default colour scheme, **Golden starberry**, runs gold, ember orange and berry red across the tracks. Clay and the other presets are still there to pick. The pages carry a quiet "studio lair" layer: a starberry hairline along the foot of the top bar, a blinking block caret in the search box, and a faint gold wire grid under the Green Room. App cards and the record icons of Learn and the Tour take their colours from the same sunrise.
+
+<details><summary>How it works</summary>
+
+- The colours are `--qs-*` tokens in `apps/fm-daw/src/brand.css`; the preset is `starberry` in `src/scheme.ts` (now `DEFAULT_PRESET`, with the berry `ACCENT`). The lair layer is three tokens there: `--qs-fire` (the hairline gradient), `--qs-wire` and `--qs-grid` (lay it under a page's background as `var(--qs-grid), var(--qs-bg)`).
+- The logo is `public/brand/qollab-mark.svg`; the tab icon is `public/favicon.svg` with `favicon-32.png` and `favicon-16.png` (the 16 px one drops a pad so it stays crisp). The mockups are on the owner's canvas "Qollab: the Q Builder chip as the logo, gold sunrise".
+
+</details>
+
 ### Q Amp: three more pedals, a clean boost, a ring modulator and a sustainer fuzz
 
 Q Amp's floor has three new pedals, each a well-known circuit drawn as a real board. **Q Boost** is a clean op-amp boost: Gain takes it from 0 to +20 dB, and a tilt after it can lift the lows or the highs. **Q Ring** is a diode-ring modulator: four diodes flip the guitar with a sine carrier, the carrier cancels out, and what is left is the sum and difference tones, metallic and bell-like. Rate moves the carrier from 40 Hz to about 1.3 kHz. **Q Sustain** is a four-transistor fuzz: a lift, two stages that clip through diodes, a tone from mid-scoop to flat, and a recovery stage. Sustain sets how hard the clippers are driven. Each has a second knob on its tile, on its face in the pedal rack and on its box in the gear room: Q Boost's Tilt, Q Ring's Mix (dry to wet) and Q Sustain's Tone, kept with the first and turned live. All three are on the pedal wall, on Q Amp's board and in Q Builder, with their schematics and part swaps. Each has an orderable kit too: open its build sheet for the parts list, the board files and a drill template for a 125B box with three knobs.
