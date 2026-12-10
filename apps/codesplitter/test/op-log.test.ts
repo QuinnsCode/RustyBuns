@@ -11,7 +11,7 @@ async function file(s = storage(":memory:")) {
   const list = s.list.bind(s);
   s.list = (o) => { lists.push(o ?? {}); return list(o); };
   let ready: Promise<void> = Promise.resolve();
-  const ctx = { storage: s, blockConcurrencyWhile: (f: () => Promise<void>) => { ready = f(); }, getWebSockets: () => [] };
+  const ctx = { storage: s, blockConcurrencyWhile: <T>(f: () => Promise<T>) => { const p = f(); ready = p.then(() => {}); return p; }, acceptWebSocket: () => {}, getWebSockets: () => [] };
   const o = new FileDurableObject(ctx, {} as any);
   await ready;
   const call = (route: string, body?: unknown) =>

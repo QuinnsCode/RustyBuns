@@ -6,8 +6,8 @@ import { FileDurableObject } from "../src/file-do.ts";
 async function withSockets(names: string[]) {
   let ready: Promise<void> = Promise.resolve();
   const closed: string[] = [];
-  const sockets = names.map((user) => ({ deserializeAttachment: () => ({ user }), close: () => { closed.push(user); }, send: () => {} }));
-  const ctx = { storage: storage(":memory:"), blockConcurrencyWhile: (f: () => Promise<void>) => { ready = f(); }, getWebSockets: () => sockets };
+  const sockets = names.map((user) => ({ serializeAttachment: () => {}, deserializeAttachment: () => ({ user }), close: () => { closed.push(user); }, send: () => {} }));
+  const ctx = { storage: storage(":memory:"), blockConcurrencyWhile: <T>(f: () => Promise<T>) => { const p = f(); ready = p.then(() => {}); return p; }, acceptWebSocket: () => {}, getWebSockets: () => sockets };
   const o = new FileDurableObject(ctx, {} as any);
   await ready;
   const revoke = async (q: string) => (await (await o.fetch(new Request(`http://do/revoke${q}`, { method: "POST" }))).json()) as { closed: number };

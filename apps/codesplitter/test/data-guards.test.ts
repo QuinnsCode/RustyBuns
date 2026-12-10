@@ -83,7 +83,7 @@ function memory(seed?: [string, unknown][]) {
 
 function open(storage: ReturnType<typeof memory>) {
   let ready: Promise<void> = Promise.resolve();
-  const ctx = { storage, blockConcurrencyWhile: (f: () => Promise<void>) => { ready = f(); }, getWebSockets: () => [] };
+  const ctx = { storage, blockConcurrencyWhile: <T>(f: () => Promise<T>) => { const p = f(); ready = p.then(() => {}); return p; }, acceptWebSocket: () => {}, getWebSockets: () => [] };
   const obj = new FileDurableObject(ctx, {} as any);
   const call = async (route: string, body?: unknown, headers: Record<string, string> = {}) => {
     await ready;

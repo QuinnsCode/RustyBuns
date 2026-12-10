@@ -116,7 +116,7 @@ test("a doc stored the old way, in one key, loads and is rewritten in chunks", a
 
 test("a file past the old 2 MB key saves, reloads, and forks into a branch", async () => {
   const s = memory();
-  const ctx = { storage: s, blockConcurrencyWhile: (f: () => Promise<void>) => { ready = f(); }, getWebSockets: () => [] };
+  const ctx = { storage: s, blockConcurrencyWhile: <T>(f: () => Promise<T>) => { const p = f(); ready = p.then(() => {}); return p; }, acceptWebSocket: () => {}, getWebSockets: () => [] };
   let ready: Promise<void> = Promise.resolve();
   const call = (o: FileDurableObject, route: string, body?: unknown) =>
     o.fetch(new Request(`http://do/${route}`, body === undefined ? {} : { method: "POST", body: JSON.stringify(body) })).then((r) => r.json() as Promise<any>);
