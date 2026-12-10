@@ -29,7 +29,7 @@ const SHARED = readdirSync(join(import.meta.dir, "../.github/workflows")).filter
 const t = opt(str(60, { min: 0 })), name = str(500, { min: 0 });
 
 const Step = obj({ name, conclusion: t, started_at: t, completed_at: t });
-const Job = obj({ id: num(0, 1e15), run_id: num(0, 1e15), run_attempt: opt(num(0, 1e4)), name, status: name, conclusion: t, created_at: str(60), started_at: t, completed_at: t, steps: arr(Step, 500, { drop: true }) });
+const Job = obj({ id: num(0, 1e15), run_id: num(0, 1e15), run_attempt: opt(num(0, 1e4)), name, status: name, conclusion: t, created_at: str(60), started_at: t, completed_at: t, steps: arr(Step, 500, { drop: true }), labels: opt(arr(name, 20, { drop: true })) });
 type Job = Of<typeof Job>;
 const Sha = obj({ sha: str(64) });
 const Run = obj({
@@ -227,7 +227,21 @@ export function minutesBy(rows: { wf: string; jobs: Job[] }[]): { wf: string; ru
   return [...by].map(([wf, e]) => ({ wf, ...e, share: total ? e.min / total : 0 })).sort((a, b) => b.min - a.min);
 }
 
-function perRun(rows: Row[], say: (s: string) => void): { reruns: number; rerunMin: number; waitMin: number; workMin: number } {
+/** Blacksmith's list price for its smallest Linux runner (2 vCPU, like GitHub's standard one) and its monthly free minutes. */
+export const BLACKSMITH = { perMin: 0.004, free: 3000 };
+
+/** What these jobs would bill a month on Blacksmith: each Linux job rounded up to the minute, scaled from `days` to 30.
+ *  Windows and macOS jobs have no Blacksmith runner here, so they are counted apart and stay on GitHub. The repo is
+ *  public, so GitHub's standard runners cost $0 today: this is the price of moving, not of staying (#2329). */
+export function blacksmithMonth(jobs: Job[], days: number): { linuxMin: number; otherMin: number; usd: number } {
+  const done = jobs.filter(ran), mins = (js: Job[]) => sum(js.map((j) => Math.ceil(span(j.started_at, j.completed_at))));
+  const other = (j: Job) => (j.labels ?? []).some((l) => /windows|macos/i.test(l));
+  const scale = days > 0 ? 30 / days : 0;
+  const linuxMin = Math.round(mins(done.filter((j) => !other(j))) * scale), otherMin = Math.round(mins(done.filter(other)) * scale);
+  return { linuxMin, otherMin, usd: Math.max(0, linuxMin - BLACKSMITH.free) * BLACKSMITH.perMin };
+}
+
+function perRun(rows: Row[], say: (s: string) => void, days: number): { reruns: number; rerunMin: number; waitMin: number; workMin: number } {
   say("## 1. Runs: queue, wall time, job-minutes\n");
   say(`Every workflow, since they share one concurrent-job ceiling; sections 2 to 5 read only ${WORKFLOWS.join(" and ")}.\n`);
   say("| workflow | runs | created → first job, p50 / p90 | queue wait per run, p50 / p90 (job-min) | wall, p50 / p90 / max | job-min per run, p50 / total |\n|---|---:|---:|---:|---:|---:|");
@@ -248,6 +262,8 @@ function perRun(rows: Row[], say: (s: string) => void): { reruns: number; rerunM
   }
   const by = minutesBy(rows), others = by.filter((e) => !WORKFLOWS.includes(e.wf));
   say(`\nJob-min by workflow: ${by.map((e) => `${e.wf} ${Math.round(e.min)} (${Math.round(100 * e.share)}%)`).join(", ")}. The ones that aren't PR checks: ${Math.round(sum(others.map((e) => e.min)))} job-min, ${Math.round(100 * sum(others.map((e) => e.share)))}% of the runners' time.`);
+  const bill = blacksmithMonth(rows.flatMap((r) => r.jobs), days);
+  say(`\nOn Blacksmith (2 vCPU, $${BLACKSMITH.perMin}/min after ${BLACKSMITH.free} free): ${bill.linuxMin} Linux job-min a month, about **$${Math.round(bill.usd)}/month**; ${bill.otherMin} Windows/macOS job-min a month stay on GitHub. Today it's $0 (public repo, standard runners).`);
   const js = rows.flatMap((r) => r.jobs.filter(ran));
   const waits = js.map((j) => span(j.created_at, j.started_at));
   say(`\nEvery job: waited ${m1(pct(waits, 0.5))} min for a runner at the median, ${m1(pct(waits, 0.9))} at p90, ${m1(pct(waits, 1))} at most; ${Math.round(sum(waits))} job-min of waiting against ${Math.round(sum(js.map((j) => span(j.started_at, j.completed_at))))} job-min of work.`);
@@ -556,7 +572,7 @@ if (import.meta.main) {
   say(`# CI report: ${WORKFLOWS.join(" and ")}, last ${days} days\n`);
   const pr = rows.filter((r) => WORKFLOWS.includes(r.wf));
   say(`${rows.length} runs (${[...WORKFLOWS, ...SHARED].filter((w) => rows.some((r) => r.wf === w)).map((w) => `${rows.filter((r) => r.wf === w).length} ${w}`).join(", ")}), ${rows.reduce((n, r) => n + r.jobs.filter(ran).length, 0)} jobs that ran, ${day(new Date(since).toISOString())} to ${day(new Date().toISOString())}${missed ? `; ${missed} runs left out (GitHub wouldn't list their jobs)` : ""}. Times are ${Intl.DateTimeFormat().resolvedOptions().timeZone}. Made by \`bun scripts/ci-report.ts\`.\n`);
-  const totals = perRun(rows, say);
+  const totals = perRun(rows, say, days);
   const jobs = perJob(pr, say);
   const fails = await failures(pr, using, logs, say);
   if (json) { console.log(JSON.stringify(summaryOf(days, totals, fails.map((f) => ({ ...f, pr: prKey(f.row), run: f.row.run.id }))))); process.exit(0); }
