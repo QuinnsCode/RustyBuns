@@ -8,8 +8,8 @@ import { fromAvatar, HEAD_CM, human, NECK_CM, playArms, seatOf, sit, wearsAsIs }
 
 // The triangles of the figure the people climb (#6405) shoots. Detail rounds move points and add none; round 15 gave the
 // neck finer rings of more points, the torso under it keeping its 20 (25,148 before it); round 21 made each ear a sheet
-// of 28 rows by 44 (26,348 before it).
-const SHOT_TRIS = 30684;
+// of 28 rows by 44 (26,348 before it); round 22 laid the hair in locks on twice the columns, 192 (30,684 before it).
+const SHOT_TRIS = 34716;
 const at = (o: THREE.Object3D) => o.getWorldPosition(new THREE.Vector3());
 
 test("sat on its seat with its feet down, then hands up and forward for the keys", () => {
@@ -122,7 +122,8 @@ test("the hairline thins into the skin over a few millimetres, recedes at the te
   const low = Math.min(...mid.map((i) => pos.getY(i)));
   const full = Math.min(...mid.filter((i) => thin(i) === 0).map((i) => pos.getY(i)));
   expect(full - low).toBeGreaterThan(0.003);
-  expect(full - low).toBeLessThan(0.025);
+  // (round 22 softened the fringe: the locks' tips reach down past the line, about 2.5 cm from the lowest to full)
+  expect(full - low).toBeLessThan(0.03);
   // the line (where the hair is half thick) sits higher at the temple's corner than in the middle: a slight recession
   const line = (lo: number, hi: number) => Math.min(...hair.filter((i) => turn(i) > lo && turn(i) < hi && pos.getZ(i) > z0 && thin(i) < 0.5).map((i) => pos.getY(i)));
   const recess = line(0.5, 0.7) - line(0, 0.15);
