@@ -1,0 +1,90 @@
+{
+  "id": "roc",
+  "fate": "unknown",
+  "cave": {
+    "region": "persia-and-arabia",
+    "how": "Sinbad found the roc's egg on an island, and Marco Polo heard it lived in the islands south of Madagascar. In the game the roc nests on the high cliffs of Socotra, over sea caves Deepcut has surveyed and the Underkin will not enter."
+  },
+  "docs": [
+    {
+      "id": "sinbad",
+      "kind": "tale",
+      "from": "folk",
+      "by": "The tellers of the Thousand and One Nights",
+      "title": "Sinbad and the roc's egg",
+      "when": "Arabic, Middle Ages; in French by Galland, 1704 to 1717",
+      "text": "On his second voyage, Sinbad the sailor fell asleep on an island and woke to find his ship gone. He found a great white dome with no door, fifty paces round. The sky went dark, and a bird so huge that it hid the sun came down and sat on the dome: it was the roc's egg. Sinbad tied himself to the bird's leg with his turban, and in the morning it carried him off to a valley of diamonds. On his fifth voyage his shipmates broke open a roc's egg and ate the chick, and the parents chased the ship and sank it with great rocks dropped from the sky. Marco Polo said the men of the Great Khan were told of a bird in the islands south of Madagascar that could lift an elephant.",
+      "sources": [
+        "The Thousand and One Nights, the second and fifth voyages of Sinbad",
+        "Marco Polo, The Travels of Marco Polo, book 3, on Madagascar"
+      ]
+    },
+    {
+      "id": "egg-survey",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Pruitt",
+      "title": "Survey note, Socotra sea caves",
+      "when": "The windy season",
+      "text": "Sea cave 1: seam at the waterline. Hum is loud. Cliff above: one nest. Nest width: 30 metres. Egg in nest: none. Shell fragments: many, old. One fragment is the size of a door. Director Slake asks for the unit. There is no unit to clear. Rocks have fallen on the survey boat twice. The cliff is not loose. NOTE for the second map: something is watching the boat."
+    },
+    {
+      "id": "big-shadow",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Mossback Ode",
+      "title": "The Big Shadow passes over",
+      "when": "Sung on the long road south, never at the coast",
+      "text": "We do not go to the sea caves. The Big Shadow is not ours to hide.\nShe hides the sun, and nobody hides her.\nThe company counts her shells and finds no egg.\nGood. Let them count shells.\nWhen the road goes dark at noon, we stand still.\nWhen it is light again, we walk on.\nWe do not count her. We do not know the number.\nCount her unknown. Count the sky."
+    },
+    {
+      "id": "gary-roc",
+      "kind": "tape",
+      "from": "gary",
+      "by": "Gary",
+      "title": "Gary on the egg",
+      "when": "Late, on the boat",
+      "text": "Okay. Okay. So in the museum in Paris there is an egg from Madagascar, a real one, from the elephant bird, and it is like a football you could sit in. That bird could not fly. Fine. But somebody had to see that egg first and think, what laid THIS. And then think, and where is its mum. That is the roc, man. That is all a legend is. It is somebody looking up."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Sinbad the sailor & other stories from the Arabian nights - Dulac color plate facing page 024.jpg",
+      "what": "Edmund Dulac's roc over Sinbad's ship, 1914",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Sinbad_the_sailor_%26_other_stories_from_the_Arabian_nights_-_Dulac_color_plate_facing_page_024.jpg",
+      "artist": "Edmund Dulac",
+      "license": "Public domain"
+    },
+    {
+      "file": "File:Aepyornis maximus eggs Zoothèque MNHN.jpg",
+      "what": "Eggs of the elephant bird of Madagascar in the Paris natural history museum",
+      "kind": "kin",
+      "page": "https://commons.wikimedia.org/wiki/File:Aepyornis_maximus_eggs_Zooth%C3%A8que_MNHN.jpg",
+      "artist": "Marie-Lan Taÿ Pamart",
+      "license": "CC BY 4.0"
+    },
+    {
+      "file": "File:Dragon's Blood Tree, Socotra Is.jpg",
+      "what": "A dragon's blood tree on Socotra, the island of the roc's cliffs in the game",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Dragon%27s_Blood_Tree,_Socotra_Is.jpg",
+      "artist": "Rod Waddington",
+      "license": "CC BY-SA 4.0"
+    }
+  ],
+  "ties": [
+    {
+      "org": "deepcut",
+      "how": "Pruitt surveyed the Socotra sea caves under her nest, found only old shell, and had rocks dropped on his boat twice."
+    },
+    {
+      "org": "underkin",
+      "how": "They will not hide her and will not count her. House name: the Big Shadow."
+    },
+    {
+      "org": "gary",
+      "how": "Gary's tape about the elephant bird's egg in Paris, and who first looked up."
+    }
+  ]
+}

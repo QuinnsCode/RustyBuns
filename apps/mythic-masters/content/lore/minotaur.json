@@ -1,0 +1,91 @@
+{
+  "id": "minotaur",
+  "fate": "tested",
+  "cave": {
+    "region": "greece-and-the-aegean",
+    "how": "Near Gortyn in Crete an old quarry cave runs in tunnels so tangled that travellers called it the Labyrinth. Deepcut leased it, and the Assay keeps the Minotaur in its deepest gallery."
+  },
+  "docs": [
+    {
+      "id": "labyrinth",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Greek tellers, written down by Apollodorus and Plutarch",
+      "title": "The bull of Minos and the Labyrinth",
+      "when": "Told from early Greek times; Plutarch, about AD 100",
+      "text": "Minos, king of Crete, prayed to Poseidon for a bull and promised to sacrifice it. A white bull came out of the sea, and Minos kept it. Poseidon made the queen, Pasiphaë, love the bull, and she bore Asterios, called the Minotaur: a man with the head of a bull. Minos had the craftsman Daedalus build the Labyrinth, a house of winding ways with no way out, and shut the Minotaur inside. Athens had to send seven youths and seven maidens to Crete to be fed to it. Theseus went with them. The king's daughter Ariadne gave him a ball of thread, and he tied it at the door and followed it back out after he killed the Minotaur.",
+      "sources": [
+        "Apollodorus, Bibliotheca (The Library), book 3, 1.3 to 1.4, and Epitome 1.7 to 1.9",
+        "Plutarch, Life of Theseus, chapters 15 to 19",
+        "Ovid, Metamorphoses, book 8"
+      ]
+    },
+    {
+      "id": "maze-sheet",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Dr. Hesper Lusk",
+      "title": "Assay sheet, Cretan unit 1",
+      "when": "Week 6 of the Gortyn lease",
+      "text": "Unit: 1. Origin: Gortyn gallery, level 2. Test: find the exit of the gallery. Exit was moved each night. Result: the unit finds the exit in 40 minutes. Night 2: 22 minutes. Night 6: 3 minutes. Test with seam sample at the exit: the unit does not go out. The unit lies down by the sample. Question: does the unit want the exit? I know the answer. I am writing the question for the file."
+    },
+    {
+      "id": "thread",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Burr",
+      "title": "Red thread for the Bull Boy",
+      "when": "A road song for Gortyn, sung under the breath",
+      "text": "Tie the red at the door that Grist forgot,\nleft, left, down the step, right at the cold.\nThe Bull Boy knows the way out, he always did.\nHe stays for the warm. We bring him warm.\nI ran the thread twelve times this month.\nOne day he follows it. Not yet.\nCount him one. Count him tested.\nCount the thread long."
+    },
+    {
+      "id": "in-transfer",
+      "kind": "file",
+      "from": "office",
+      "by": "Section Chief Brandt",
+      "title": "Form 12, transfer of custody, Crete",
+      "when": "Signed in the Annex, never sent",
+      "text": "Subject: one large hybrid with a bovine head. Origin: Crete. Status: in transfer. Destination: lessee site, Gortyn. Lessee: Deepcut Company. NOTE: The Office has no field team in Crete. The Office did not catch the subject. The Office signs the form because the lease says the Office signs the form."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Theseus Minotaur BM Vase E84.jpg",
+      "what": "Theseus and the Minotaur on a red-figure cup in the British Museum",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Theseus_Minotaur_BM_Vase_E84.jpg",
+      "artist": "Unknown artist Unknown artist",
+      "license": "CC BY 2.5"
+    },
+    {
+      "file": "File:Lekhytos with Theseus and the Minotaur - KAMA.jpg",
+      "what": "Theseus and the Minotaur on an ancient lekythos",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Lekhytos_with_Theseus_and_the_Minotaur_-_KAMA.jpg",
+      "artist": "Dorieo",
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "file": "File:Knossos Royal Road.jpg",
+      "what": "The Royal Road at Knossos in Crete, the palace of Minos in the tale",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Knossos_Royal_Road.jpg",
+      "artist": "Jebulon",
+      "license": "CC0"
+    }
+  ],
+  "ties": [
+    {
+      "org": "deepcut",
+      "how": "Kept in the Assay's gallery at Gortyn. He finds every exit and lies down by the seam sample instead."
+    },
+    {
+      "org": "underkin",
+      "how": "Burr ties a red thread from the forgotten door to his gallery. House name: the Bull Boy."
+    },
+    {
+      "org": "office",
+      "how": "Section Chief Brandt signed his Form 12 'in transfer' to the Gortyn lease. The Office never saw him."
+    }
+  ]
+}

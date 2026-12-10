@@ -1,0 +1,91 @@
+{
+  "id": "manticore",
+  "fate": "penned",
+  "cave": {
+    "region": "persia-and-arabia",
+    "how": "Under the deserts of old Persia the qanats run for miles: hand-dug water tunnels from the hills to the villages. Deepcut bought the dry ones for its pens, and the manticore is kept in one of them."
+  },
+  "docs": [
+    {
+      "id": "martikhoras",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Ctesias of Cnidus, from what he heard at the Persian court",
+      "title": "The man-eater",
+      "when": "About 400 BC",
+      "text": "Ctesias was a Greek doctor at the court of the Persian king. He wrote of a beast of India called the martikhoras, a Persian word for man-eater. It is as big as a lion and red like cinnabar. It has a face like a man's, with ears like a man's and three rows of teeth. Its tail is like a scorpion's, with a sting at the end, and it has spines on its tail that it shoots like arrows at anyone near it. Ctesias said he saw one that was brought to the king as a gift. Aristotle repeated the account but did not trust it, and Pliny copied it into his Natural History. The medieval bestiaries took it from Pliny.",
+      "sources": [
+        "Ctesias, Indica, as summarized by Photius, Bibliotheca, codex 72",
+        "Aristotle, History of Animals, book 2, chapter 1",
+        "Pliny the Elder, Natural History, book 8"
+      ]
+    },
+    {
+      "id": "qanat-pen",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Dr. Hesper Lusk",
+      "title": "Pen sheet, qanat 14",
+      "when": "The hot months",
+      "text": "Unit: 1. Pen: qanat 14, a dry water tunnel. Spines: shed in pen, 211 counted. Spines are collected for the Assay. The unit sheds more spines when crews talk. The unit sheds no spines when the pen is quiet. Crews are told not to talk. Crews talk anyway. Water tunnel 14 was dry when we leased it. Water tunnel 14 now has a trickle. Nobody on the crew dug for water."
+    },
+    {
+      "id": "red-cat",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Granny Tallow",
+      "title": "Red Grin in the dry well",
+      "when": "A counting song sent down the long road",
+      "text": "Red Grin in the dry well, Red Grin in the pen,\nhe throws his spines at loud men and keeps them for us.\nWe dug the old well open from the far village side.\nA trickle for him, a cup a night.\nHe is not friendly. He is not meant to be.\nHe has three rows of teeth and one good temper.\nCount him penned. Count the trickle.\nCount the night we open the far end."
+    },
+    {
+      "id": "caravan-letter",
+      "kind": "letter",
+      "from": "unmarked-trains",
+      "by": "A conductor on the desert line",
+      "title": "Third refusal",
+      "when": "Before the train went missing",
+      "text": "To the yard. The company asked again to ship a crate from the qanat pens. The crate is red. It rattles like a box of arrows. It is warm on the outside. We said no for the third time. The company man said the next train would carry it whether we said so or not. If the next train does not come in, you know why."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:RochesterBestiaryFolio024vManticora.jpg",
+      "what": "The manticore in the Rochester Bestiary, England, 1200s",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:RochesterBestiaryFolio024vManticora.jpg",
+      "artist": "Unknown",
+      "license": "Public domain"
+    },
+    {
+      "file": "File:BL-Add 11283, fo.008r-manticora.jpg",
+      "what": "The manticore in an English bestiary of the 1170s or 1180s",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:BL-Add_11283,_fo.008r-manticora.jpg",
+      "artist": "Anonymous, ca. 1170-1180s",
+      "license": "Public domain"
+    },
+    {
+      "file": "File:Manticore-vinycomb.png",
+      "what": "John Vinycomb's heraldic manticore",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Manticore-vinycomb.png",
+      "artist": "John Vinycomb",
+      "license": "Public domain"
+    }
+  ],
+  "ties": [
+    {
+      "org": "deepcut",
+      "how": "Penned in qanat 14, a dry Persian water tunnel. Lusk collects the spines he sheds when the crews talk."
+    },
+    {
+      "org": "underkin",
+      "how": "They dug the old well open from the far village side to give him water. House name: Red Grin."
+    },
+    {
+      "org": "unmarked-trains",
+      "how": "The desert line refused his warm red crate three times. Then a train went missing."
+    }
+  ]
+}
