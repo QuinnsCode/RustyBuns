@@ -404,6 +404,14 @@ body > .gc-dialog[data-menu=guard] .dr-hw::after { content: "DEFAULTS" / ""; pos
     /* The lip: a machined ledge under the header, so the plates slide under it rather than being cut. */
     border-bottom: 3px solid #23262e; box-shadow: inset 0 -1px 0 #ffffff1f, 0 1px 0 #000, 0 2px 0 #ffffff0d, 0 8px 12px -6px #000e; }
   body > .gc-dialog .gc-reset { min-height: 0; padding-top: 8px; padding-bottom: 8px; }
+  /* One plate a channel: the tape, CH 0x and the latch ride the top edge of the channel's own plate, cut off from its rows
+     by one engraved line, so each channel is a single piece of metal with four screws, not a strip over a plate. */
+  body > .gc-dialog .gc-sec { border: 1px solid #000; border-radius: 6px; background: var(--plate); box-shadow: inset 0 1px 0 #ffffff1f, inset 0 -1px 0 #0008, 0 2px 0 #0006; }
+  body > .gc-dialog .gc-sec-h, body > .gc-dialog .gc-sec-h:hover { min-height: 34px; padding: 0 16px 0 20px; border: 0; border-radius: 6px 6px 0 0; background: none; box-shadow: none; }
+  body > .gc-dialog .gc-sec:not(.shut) .gc-sec-h { border-bottom: 1px solid #000; border-radius: 6px 6px 0 0; box-shadow: 0 1px 0 #ffffff24; }
+  body > .gc-dialog[data-menu=guard] .dr-hw { width: calc(var(--hw-w) * 0.8); height: calc(var(--hw-h) * 0.8); }
+  body > .gc-dialog .gc-reset { padding-top: 4px; padding-bottom: 4px; }
+  body > .gc-dialog .gc-sec-b { margin: 0; border: 0; border-radius: 0 0 6px 6px; background: none; box-shadow: none; }
 }
 /* The maker plate: stamped aluminium riveted to the front, the set's name, model and band pressed in, the four lanes' colours
    as its badge. On a phone held upright it closes the sheet; on a phone on its side it sits over Reset beside Music; on a
