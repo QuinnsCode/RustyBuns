@@ -12,6 +12,7 @@
 // Other files build their meshes with `surface(name, color)` and mark a lamp or a screen with userData.glow.
 import * as THREE from "three";
 import { paintDesertFloor } from "@rustybuns/models/ground";
+import { stompbox, stompLook } from "@rustybuns/models/gear";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
@@ -1720,14 +1721,14 @@ function strewn(def: StudioDef, group: THREE.Group): [number, number, number][] 
     deck.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.028, 0.32), black), 0, 0, 0), at(new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.004, 0.3), surface("cloth", "#1f2023")), 0, 0.016, 0));
     g.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.05, 0.02), black), 0, 0.025, -0.15), at(new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.03, 0.09), surface("metal", "#2c2e31")), 0.1, 0.018, -0.1));
     const colors = ["#cfc6ae", "#34483a", "#9ea3a8", "#2a3a55", "#a8582e", "#5a2828"];
-    const knob = surface("plastic", "#141416"), led = new THREE.MeshStandardMaterial({ color: "#200", emissive: "#ff3a2a", emissiveIntensity: 2.2 });
+    const knob = surface("plastic", "#141416"), finishes = ["powder", "powder", "hammer", "powder", "sparkle", "gloss"] as const;
     const jacks: [number, number][] = [];
     for (let i = 0; i < 6; i++) {
       const big = i === 0, pw = big ? 0.09 : 0.072, x = -0.25 + i * 0.1 + (big ? -0.008 : 0), z = (i % 2 ? 0.035 : -0.025) + (rnd() - 0.5) * 0.02;
       const p = new THREE.Group(); p.position.set(x, 0.018, z); p.rotation.y = (rnd() - 0.5) * 0.06; deck.add(p);
-      p.add(at(new THREE.Mesh(new RoundedBoxGeometry(pw, 0.04, 0.12, 2, 0.006), surface("metal", colors[i]!)), 0, 0.02, 0));
+      // the shared die-cast stompbox (lid at 4 cm, its footswitch and LED on it), the knobs on its lid
+      p.add(stompbox([pw, 0.056, 0.12], { look: stompLook(colors[i]!, { finish: finishes[i]! }) }));
       for (const [kx, kz] of big ? [[0, -0.03]] : [[-0.02, -0.035], [0.02, -0.035], [0, -0.008]]) p.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.0075, 0.0085, 0.013, 12), knob), kx!, 0.046, kz!));
-      p.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.0065, 0.0065, 0.012, 10), chrome), 0, 0.046, 0.032), at(new THREE.Mesh(new THREE.SphereGeometry(0.003, 6, 4), led), 0, 0.041, 0.012));
       jacks.push([x, z]);
     }
     // patch leads between neighbours, arcing over the gap at the pedals' sides

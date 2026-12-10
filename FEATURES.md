@@ -1213,6 +1213,18 @@ Every pedal on Q Amp's floor, and the bench pedal, has an Analyse button above i
 
 </details>
 
+### Pedals that look like real stomp boxes
+
+Every pedal in Qollab Studio is built like a die-cast stomp box. The case has rounded corners and slightly sloped sides, and sits on a bottom plate with a seam and rubber feet. On top is a chrome footswitch on its hex nut and an LED in a chrome ring. The jacks on each end have their own nuts, and there is a 9 V jack on the back. The knobs are fluted, with skirts and a white pointer line. Each pedal's name is printed on its lid. The paint has a finish: powder coat, hammertone (Q Comp, Q Sustain, Q Split), metal flake (Q Fuzz, Q Octave, Q Ring, Q Bucket) or gloss (Q Boost, Q Germ, Q Vibe), all under a clear coat. The chrome and the clear coat reflect two softboxes over a bench, so the metal looks like metal in any room. The pedals look like this on the gear room's pedal wall, on Q Amp's 3D stage board and on the studios' pedalboards. The collector's shelves in the pedal room get the same clear coat and chrome.
+
+<details><summary>How it works</summary>
+
+- The model is `stompbox()` in `packages/models/src/gear.ts`. Its look is `stompLook(colour, { finish, led })`, which makes one look per colour and finish; every pedal shares the same hardware materials. The knob is `stompKnob()`. The finish maps are normal maps made in code (`finishRelief`), tileable and the same on every run. The reflections are `stompReflections()`, a small half-float equirect map that three.js turns into a PMREM.
+- The gear room uses it in `apps/fm-daw/src/room/models.ts`, which also prints the name (`nameDecal`). Q Amp's stage uses it in `src/amp/stage3d.ts`, and the studio pedalboard in `src/studio/look.ts`.
+- Test: `packages/models/test/gear.test.ts` (the stompbox's size, jacks and footswitch; each finish's coat and the shared chrome).
+
+</details>
+
 ### The Qollab Studio Tour: Wait, is that your robot?
 
 The Tour page "Wait, is that your robot?" is a jam with a robot drummer, a friend on bass and you. The robot is the desk's own drum machine: pick one of its six grooves and the beat and the tempo change. Tap Play with the band, then tap five pads along with it. Each tap is kept, and from the next time round the robot plays your phrase back, pulled onto its beat by the desk's own Quantize as hard as the Pull slider says. The picture shows each note where you played it and where the robot plays it, and the readout says how far off the beat it was before and after, in milliseconds. Every seat is a switch, so you can hear what each player adds. The stops go through the robot's grooves, the pull on a loose phrase someone already played, you and a friend without the robot, the studio's avatars in a 3D room, and the notes a robot plays as MIDI. The robot has no body in the room yet: a robot avatar look is #7544. The page ends at the desk.

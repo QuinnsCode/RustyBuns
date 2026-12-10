@@ -1177,19 +1177,48 @@ function diBox(): Build {
   return b;
 }
 
-/** A stompbox `w` x `h` x `d`: a die-cast box with its edges rounded, rubber feet, a footswitch toward you (chrome on a
- * nut), a status LED behind it, the instrument jack in on its right end and the out on its left. Its lid's back half is
- * left clear for the knobs an app puts on (the app's circuit says how many). */
+/** A stompbox `w` x `h` x `d`, as a die-cast 125B-style pedal is: a cast shell with its corners and lid edge
+ * rounded and its sides drafted (a little narrower at the top, as a casting comes out of its mould), sitting on a
+ * flat bottom plate with a seam between them, on four rubber feet. A 3PDT footswitch toward you: a washer, a hex nut,
+ * the threaded bushing and a domed chrome plunger. A status LED in a chrome bezel behind it. A quarter-inch jack on
+ * each end on its own washer and hex nut (in on the right, out on the left), and a 9 V barrel jack on the back. Its
+ * lid's back half is left clear for the knobs an app puts on (the app's circuit says how many). */
 function stomp([w, h, d]: THREE.Vector3Tuple): Build {
-  const b: Build = { pieces: [], marks: [] }, feet = 0.003, body = h - feet - 0.012;
-  b.pieces.push(box("paint", [w, body, d], [0, feet + body / 2, 0], { bevel: Math.min(0.006, w * 0.08) }));
-  for (const x of [-1, 1]) for (const z of [-1, 1]) b.pieces.push(disc("rubber", 0.007, feet, "y", [x * (w / 2 - 0.012), feet / 2, z * (d / 2 - 0.014)], 6));
-  const top = feet + body, sw = d / 2 - Math.min(0.045, d * 0.25);
-  b.pieces.push(disc("chrome", 0.009, 0.004, "y", [0, top + 0.002, sw], 12), disc("chrome", 0.0055, 0.008, "y", [0, top + 0.008, sw], 10));
-  b.pieces.push(disc("light", 0.0028, 0.003, "y", [0, top + 0.0015, sw - 0.03], 6));
-  jacks(b, ["in"], "right", [w / 2, feet + body * 0.55, -d * 0.2], [0, 0, 0], 0.009);
-  jacks(b, ["out"], "left", [-w / 2, feet + body * 0.55, -d * 0.2], [0, 0, 0], 0.009);
-  mark(b, "switch", [0, top + 0.012, sw]);
+  const b: Build = { pieces: [], marks: [] }, feet = 0.0025, plate = 0.0022, top = h - 0.016;
+  const y0 = feet + plate, r = Math.min(0.0045, w * 0.07), draft = Math.min(0.0011, w * 0.018);
+  // the cast shell: a rounded rectangle in plan (a superellipse), drafted up the sides, its lid edge filleted
+  const shell: Ring[] = [R(y0, w / 2, d / 2), R(y0 + 0.0006, w / 2, d / 2)];
+  for (let k = 0; k <= 4; k++) {
+    const a = (k / 4) * (Math.PI / 2), inset = draft + r * (1 - Math.cos(a));
+    shell.push(R(top - r + r * Math.sin(a), w / 2 - inset, d / 2 - inset));
+  }
+  b.pieces.push(loft("paint", shell, { seg: 28, p: 7, smooth: true }));
+  // the bottom plate, set in a hair so the seam reads, and the feet under its corners
+  b.pieces.push(box("panel", [w - 0.0012, plate, d - 0.0012], [0, feet + plate / 2, 0], { bevel: 0.0006 }));
+  for (const x of [-1, 1]) for (const z of [-1, 1]) b.pieces.push(disc("rubber", 0.0055, feet, "y", [x * (w / 2 - 0.009), feet / 2, z * (d / 2 - 0.011)], 10));
+  // the footswitch: washer, hex nut, threaded bushing, domed plunger
+  const sw = d / 2 - Math.min(0.045, d * 0.25);
+  b.pieces.push(
+    disc("metal", 0.0082, 0.0008, "y", [0, top + 0.0004, sw], 18),
+    disc("chrome", 0.0074, 0.0032, "y", [0, top + 0.0024, sw], 6),
+    disc("chrome", 0.0058, 0.0042, "y", [0, top + 0.0061, sw], 16),
+    loft("chrome", [R(0, 0.0056), R(0.0045, 0.0056), R(0.0062, 0.0049), R(0.0071, 0.0033), R(0.0075, 0)], { seg: 16, smooth: true, m: new THREE.Matrix4().makeTranslation(0, top + 0.0082, sw) }),
+  );
+  // the LED: a chrome bezel and a domed lens
+  const led: THREE.Vector3Tuple = [0, top, sw - Math.min(0.03, d * 0.22)];
+  b.pieces.push(disc("chrome", 0.0042, 0.0016, "y", [led[0], top + 0.0008, led[2]], 14));
+  b.pieces.push(loft("light", [R(0, 0.0027), R(0.0018, 0.0027), R(0.0031, 0.0017), R(0.0036, 0)], { seg: 12, smooth: true, m: new THREE.Matrix4().makeTranslation(led[0], top + 0.0012, led[2]) }));
+  // a quarter-inch jack on each end: washer, hex nut, the threaded sleeve, the dark hole down it
+  const jy = y0 + (top - y0) * 0.55, jz = -d * 0.2;
+  for (const [name, s] of [["in", 1], ["out", -1]] as const) {
+    const x = (o: number): THREE.Vector3Tuple => [s * (w / 2 - draft / 2 + o), jy, jz];
+    b.pieces.push(disc("metal", 0.0076, 0.001, "x", x(0.0005), 18), disc("chrome", 0.0068, 0.0026, "x", x(0.0023), 6),
+      disc("metal", 0.0052, 0.0042, "x", x(0.0057), 16), disc("knob", 0.0033, 0.0044, "x", x(0.006), 12));
+    b.marks.push({ name: `jack:${name}`, at: x(0.008), out: [s, 0, 0] });
+  }
+  // the 9 V barrel jack on the back, up near the lid
+  b.pieces.push(disc("knob", 0.0046, 0.003, "z", [0, top - 0.008, -d / 2 + draft + 0.001], 14), disc("metal", 0.0011, 0.0034, "z", [0, top - 0.008, -d / 2 + draft + 0.0008], 6));
+  mark(b, "switch", [0, top + 0.0157, sw]);
   mark(b, "grab", [0, top, 0]);
   return b;
 }
@@ -1203,6 +1232,147 @@ export const STOMP_SIZE: THREE.Vector3Tuple = [0.066, 0.04, 0.122];
 export function stompbox(size: THREE.Vector3Tuple = STOMP_SIZE, { look = gearLook() }: { look?: GearLook } = {}): THREE.Group {
   const s: THREE.Vector3Tuple = [size[0], size[1], size[2]];
   return assemble("stompbox", built(`stompbox@${s.map((v) => v.toFixed(3)).join("x")}`, () => stomp(s)), look, { stomp: true, size: s });
+}
+
+/** How a stompbox is painted: `powder` a satin powder coat with a fine orange peel, `hammer` hammertone (a metallic
+ * coat over hammered dimples, the old-school grey and green boxes), `sparkle` metal flake under a clear coat, `gloss`
+ * smooth enamel under a clear coat. */
+export type StompFinish = "powder" | "hammer" | "sparkle" | "gloss";
+export const STOMP_FINISHES: readonly StompFinish[] = ["powder", "hammer", "sparkle", "gloss"];
+
+/** Each finish's coat: its roughness and metalness, its clear coat, and its relief (a normal map `tile` metres across,
+ * `bump` strong), none for gloss. */
+const FINISH: Record<StompFinish, { rough: number; metal: number; coat: number; coatRough: number; tile?: number; bump?: number }> = {
+  powder: { rough: 0.52, metal: 0.05, coat: 0.35, coatRough: 0.32, tile: 0.02, bump: 0.35 },
+  hammer: { rough: 0.34, metal: 0.62, coat: 0.25, coatRough: 0.2, tile: 0.022, bump: 0.55 },
+  sparkle: { rough: 0.38, metal: 0.55, coat: 1, coatRough: 0.04, tile: 0.008, bump: 0.6 },
+  gloss: { rough: 0.3, metal: 0, coat: 1, coatRough: 0.05 },
+};
+
+/** A tileable height field `n` px square (`at(x, y)`, 0 to 1 across) as a normal map, made once per name. */
+const RELIEF = new Map<string, THREE.DataTexture>();
+function relief(name: string, n: number, at: (x: number, y: number) => number): THREE.DataTexture {
+  const hit = RELIEF.get(name);
+  if (hit) return hit;
+  const hgt = new Float32Array(n * n);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) hgt[j * n + i] = at(i / n, j / n);
+  const px = new Uint8Array(n * n * 4), H = (i: number, j: number) => hgt[((j + n) % n) * n + ((i + n) % n)]!;
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const dx = (H(i + 1, j) - H(i - 1, j)) * n * 0.5, dy = (H(i, j + 1) - H(i, j - 1)) * n * 0.5, l = Math.hypot(dx, dy, 1);
+    px.set([(-dx / l) * 127.5 + 127.5, (-dy / l) * 127.5 + 127.5, (1 / l) * 127.5 + 127.5, 255], (j * n + i) * 4);
+  }
+  const t = new THREE.DataTexture(px, n, n, THREE.RGBAFormat);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
+  t.anisotropy = 4;
+  t.needsUpdate = true;
+  RELIEF.set(name, t);
+  return t;
+}
+
+/** Each finish's relief, in heights 0 to 1 across one tile (each wraps, so the tiles meet unseen). */
+function finishRelief(f: StompFinish): THREE.DataTexture | null {
+  const rnd = mulberry32(f.length * 7919);
+  if (f === "powder") {
+    // orange peel: smooth bumps at two sizes (tileable value noise)
+    const grid = (g: number) => { const v = Array.from({ length: g * g }, () => rnd()); return (x: number, y: number) => {
+      const gx = x * g, gy = y * g, i = Math.floor(gx), j = Math.floor(gy), s = (t: number) => t * t * (3 - 2 * t), u = s(gx - i), w = s(gy - j);
+      const at = (a: number, c: number) => v[((c % g) * g) + (a % g)]!;
+      return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - w) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * w;
+    }; };
+    const big = grid(12), small = grid(31);
+    return relief(f, 128, (x, y) => (big(x, y) * 0.65 + small(x, y) * 0.35) * 0.012);
+  }
+  if (f === "hammer") {
+    // hammered dimples: each cell a shallow bowl round a jittered point, ridges where the bowls meet
+    const g = 7, pts = Array.from({ length: g * g }, (_, k) => [(k % g + 0.2 + rnd() * 0.6) / g, (Math.floor(k / g) + 0.2 + rnd() * 0.6) / g] as const);
+    return relief(f, 128, (x, y) => {
+      let best = 9;
+      for (const [px, py] of pts) for (const ox of [-1, 0, 1]) for (const oy of [-1, 0, 1]) best = Math.min(best, Math.hypot(x - px - ox, y - py - oy));
+      return Math.min(1, best * g) ** 1.6 * 0.03;
+    });
+  }
+  if (f === "sparkle") {
+    // flakes: each 2 px square tipped its own way, so some catch the light and some don't
+    const n = 128, tilt = Array.from({ length: (n / 2) ** 2 }, () => rnd());
+    return relief(f, n, (x, y) => tilt[Math.floor(y * n / 2) * (n / 2) + Math.floor(x * n / 2)]! * 0.006);
+  }
+  return null;
+}
+
+/** A bench under two softboxes as an equirectangular map: what a stompbox's chrome and clear coat give back, as a
+ * pedal shoot lights it, whatever the room's own environment is (made once; three turns it into a PMREM). */
+let BENCH: THREE.DataTexture | null = null;
+export function stompReflections(): THREE.DataTexture {
+  if (BENCH) return BENCH;
+  const W = 128, Hh = 64, px = new Uint16Array(W * Hh * 4);
+  const soft = (phi: number, el: number, p0: number, e0: number, pw: number, ew: number) => {
+    const dp = Math.abs(((phi - p0 + 3 * Math.PI) % (2 * Math.PI)) - Math.PI) / pw, de = Math.abs(el - e0) / ew;
+    return Math.max(0, 1 - Math.max(dp, de) ** 6);
+  };
+  for (let j = 0; j < Hh; j++) for (let i = 0; i < W; i++) {
+    const phi = ((i + 0.5) / W) * Math.PI * 2, el = ((j + 0.5) / Hh - 0.5) * Math.PI;
+    // a dim warm floor, a grey room rising to a darker ceiling, a pale band at the horizon so an edge always catches
+    let r = el < 0 ? 0.05 : 0.1 + 0.05 * Math.cos(el), g = r * 0.97, b = r * 0.92;
+    const band = Math.exp(-((el / 0.06) ** 2)) * 0.25;
+    r += band; g += band; b += band;
+    const key = soft(phi, el, 0.7, 0.95, 0.42, 0.2) * 7, fill = soft(phi, el, 3.9, 0.55, 0.7, 0.14) * 3.5, win = soft(phi, el, 2.2, 0.2, 0.3, 0.22) * 1.4;
+    r += key + fill + win * 0.85; g += key + fill + win * 0.95; b += key * 0.96 + fill + win * 1.1;
+    px.set([r, g, b, 1].map((v) => THREE.DataUtils.toHalfFloat(v)), (j * W + i) * 4);
+  }
+  const t = new THREE.DataTexture(px, W, Hh, THREE.RGBAFormat, THREE.HalfFloatType);
+  t.mapping = THREE.EquirectangularReflectionMapping;
+  t.magFilter = t.minFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  return (BENCH = t);
+}
+
+const STOMP_LOOKS = new Map<string, GearLook>();
+/** The hardware every stompbox shares (chrome, nickel, the plate, the feet, black plastic): one set, so a board of pedals is a few draw calls. */
+let STOMP_HARDWARE: Pick<GearLook, "chrome" | "metal" | "panel" | "rubber" | "knob"> | null = null;
+/** A stompbox's own look: its `color` in `finish` (powder unless asked) under a clear coat, polished chrome on the
+ * footswitch and bezels, nickel nuts and sleeves, a cast bottom plate, a lit `led`, all giving back the bench's
+ * softboxes (`stompReflections`) so the metal reads as metal in any room. One per colour and finish, shared. */
+export function stompLook(color: THREE.ColorRepresentation, { finish = "powder", led = 0xff2a1a }: { finish?: StompFinish; led?: number } = {}): GearLook {
+  const c = new THREE.Color(color), key = `${c.getHexString()}:${finish}:${led}`, hit = STOMP_LOOKS.get(key);
+  if (hit) return hit;
+  const env = stompReflections(), f = FINISH[finish], map = finishRelief(finish);
+  const paint = new THREE.MeshPhysicalMaterial({ color: c, roughness: f.rough, metalness: f.metal, clearcoat: f.coat, clearcoatRoughness: f.coatRough, envMap: env, envMapIntensity: 0.55 });
+  if (map && f.tile && f.bump) {
+    paint.normalMap = map.clone();
+    paint.normalMap.repeat.set(1 / f.tile, 1 / f.tile);
+    paint.normalScale.set(f.bump, f.bump); // the clear coat over it stays smooth: only the coat under it has the relief
+  }
+  paint.name = `stomp-${finish}`;
+  STOMP_HARDWARE ??= {
+    chrome: new THREE.MeshStandardMaterial({ name: "stomp-chrome", color: 0xeef0f3, metalness: 1, roughness: 0.07, envMap: env, envMapIntensity: 1 }),
+    metal: new THREE.MeshStandardMaterial({ name: "stomp-nickel", color: 0xc4c7cb, metalness: 1, roughness: 0.24, envMap: env, envMapIntensity: 0.9 }),
+    panel: new THREE.MeshStandardMaterial({ name: "stomp-plate", color: 0x9a9da2, metalness: 0.85, roughness: 0.45, envMap: env, envMapIntensity: 0.6 }),
+    rubber: new THREE.MeshStandardMaterial({ name: "stomp-feet", color: 0x111111, roughness: 0.95 }),
+    knob: new THREE.MeshStandardMaterial({ name: "stomp-black", color: 0x0d0d0e, roughness: 0.5, envMap: env, envMapIntensity: 0.4 }),
+  };
+  const look: GearLook = { ...gearLook(), ...STOMP_HARDWARE, paint, light: new THREE.MeshPhysicalMaterial({ name: "stomp-led", color: led, emissive: led, emissiveIntensity: 1.6, roughness: 0.15, transmission: 0, clearcoat: 1, envMap: env, envMapIntensity: 0.6 }) };
+  STOMP_LOOKS.set(key, look);
+  return look;
+}
+
+const KNOB_INK = new THREE.MeshBasicMaterial({ name: "stomp-knob-ink", color: 0xf2efe6 });
+/** A pedal's knob as a group, its top at y = `height`, turned about y, pointing at +z when it is at noon: a fluted
+ * black cap on a skirt, a white line down its top and side and a chrome insert on top. `r` is the skirt's radius. */
+export function stompKnob(r = 0.016, height = 0.018, look: GearLook = stompLook(0x000000)): THREE.Group {
+  const g = new THREE.Group(), body = r * 0.78, skirt = Math.min(0.004, height * 0.22);
+  g.name = "stomp-knob";
+  const mesh = (geo: THREE.BufferGeometry, m: THREE.Material) => { const o = new THREE.Mesh(geo, m); o.castShadow = true; g.add(o); return o; };
+  // the skirt, then the fluted body (every other point pushed out: 18 flutes), chamfered into its top
+  mesh(loft("k", [R(0, r), R(skirt * 0.6, r), R(skirt, body * 1.02)], { seg: 36, smooth: true }).geo, look.knob);
+  mesh(loft("k", [R(skirt, body * 0.97, body * 0.97, { jag: 0.06 }), R(height - r * 0.12, body * 0.92, body * 0.92, { jag: 0.06 }), R(height, body * 0.8)], { seg: 36 }).geo, look.knob);
+  // the chrome insert and the pointer: a line across the top from the middle out to the edge, and down the skirt
+  mesh(loft("k", [R(height, body * 0.42), R(height + 0.0004, body * 0.42)], { seg: 20 }).geo, look.chrome);
+  mesh(new THREE.BoxGeometry(r * 0.1, 0.0006, body * 0.36).translate(0, height + 0.0002, body * 0.6), KNOB_INK);
+  mesh(new THREE.BoxGeometry(r * 0.1, skirt * 0.5, r * 0.25).translate(0, skirt * 0.6, r * 0.88), KNOB_INK);
+  return g;
 }
 
 /** The venue's back-bar cooler: a cabinet with two glass doors lit from inside, its plug at the back. */
