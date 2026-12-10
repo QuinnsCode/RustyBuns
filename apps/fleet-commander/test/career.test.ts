@@ -31,6 +31,13 @@ test("the chase opens your career on the drill lesson, and two systems on you le
   };
   /** Fight the chase's next battle, retreat at once, and read the debrief's rank line. */
   const retreat = async () => {
+    // A Chase phase opens on the huddle (#7707) on a drawn frame once its scenes are done, and Esc waves that off
+    // first: wait a moment for it, wave it off, then leave.
+    const up = await tab.eval<boolean>(`new Promise((done) => { const t0 = performance.now(); const look = () => { const open = !document.getElementById("huddle").hidden; if (open || performance.now() - t0 > 3000) done(open); else setTimeout(look, 50); }; look(); })`);
+    if (up) {
+      await esc();
+      await waitFor(tab, "the huddle waved off", "document.getElementById('huddle').hidden", 3000);
+    }
     await esc();
     await esc();
     expect(await tab.eval<string>("fleetCommander.state().screen")).toBe("report");

@@ -3,9 +3,10 @@
 // doctrines from its temper and what you are doing: rake its world and a zealot throws hulls in the way, a
 // pragmatist turns every gun on your flagship. Foresight shows you its next call before it makes it.
 import * as dm from "@rustybuns/util/dmath";
-import { CRAFT, HOLD, alive, phase, coverage, flagship, gunRange, launchWings, nearestShip, onDeck, say, sees, setLayer, ship, type Doctrine, type Layer, type Push, type Ship, type Wing, type World } from "./world.ts";
+import { CRAFT, HOLD, alive, builds, phase, coverage, queueWing, flagship, gunRange, launchWings, nearestShip, onDeck, say, sees, setLayer, ship, type Doctrine, type Layer, type Push, type Ship, type Wing, type World } from "./world.ts";
 import { courier, holding, runPlay, wingsOf, zones, type PlayId } from "./plays.ts";
 import { captainDefense } from "./shape.ts";
+import type { Role } from "../names.ts";
 
 declare module "./world.ts" {
   interface World {
@@ -223,9 +224,33 @@ export function rimCaptains(w: World) {
   for (const s of w.ships) if (s.side === "rim" && !s.dead) captain(w, s);
 }
 
-/** The brains a battle runs every tick: the Liberation side, and your captains when you have any. */
-export const brains = [courier, rimAdmiral, rimCaptains, navyCaptains];
+/** What a Liberation yard builds, by its admiral's temper: a zealot strikes, a pragmatist mixes, a cagey one screens. */
+export const TEMPER_YARD: Record<World["rimTemper"], Role[]> = {
+  zealot: ["bomber", "bomber", "interceptor"], pragmatist: ["interceptor", "bomber", "escort"], cagey: ["escort", "interceptor", "interceptor"],
+};
 
+/** The wings the Liberation started each battle with: its yards build back up to that many, no more. */
+const rimDeck = new WeakMap<World, number>();
+
+/** The Liberation's yards: every 2 s each idle yard queues a wing by temper while it can pay, to replace what it has
+ *  lost (it has the supply, not the pilots: never more wings than it started with, nor a dozen). A carrier spooling
+ *  its jump drive builds nothing, the drive takes the power. Without both, a cagey admiral spent its starting stock on
+ *  a screen round its escape and the plain commander could not win (#7728). */
+export function rimYards(w: World) {
+  const flying = w.wings.filter((g) => g.side === "rim" && (alive(g).length || !g.craft.length)).length;
+  const deck = rimDeck.get(w) ?? rimDeck.set(w, flying).get(w)!;
+  if (w.supply.rim <= 0 || Math.round(w.t * 10) % 20 !== 0) return;
+  if (flying >= Math.min(12, deck)) return;
+  const pick = TEMPER_YARD[w.rimTemper];
+  for (const s of w.ships) if (s.side === "rim" && !s.queue.length && builds(w, s) && !s.core?.spool) queueWing(w, s, pick[(s.id + flying) % pick.length]);
+}
+
+/** The brains a battle runs every tick: the Liberation side, and your captains when you have any. */
+export const brains = [courier, rimAdmiral, rimYards, rimCaptains, navyCaptains];
+
+
+/** What the plain commander and sharp micro build, in turn: torpedoes for their plays, fighters to cover them. */
+const BOOK_YARD: Role[] = ["bomber", "interceptor"];
 
 /** A plain commander for your side, played by the book: the interdictor to the lane, a play on the carrier (then the
  *  bastion, then whatever is left) whenever the bombers are free, the flagship broadside to the nearest gun line, and
@@ -259,6 +284,8 @@ export function autoCommander(w: World, play: PlayId = "torpedo-run", launch: La
   const ws = strike ? all : [];
   const free = ws.filter((g) => g.role === "bomber").every((g) => !g.later && (g.state !== "out" || g.order.k !== "attack"));
   if (pick && ws.length && w.t > 8 && free && Math.round(w.t * 10) % 50 === 0) { strikeIn(w, ws, fl, pick); runPlay(w, play, ws, pick.id); }
+  // By the book the flagship's yard is never idle while there is supply: a Maul wing, then a Dart wing, in turn.
+  if (!fl.queue.length) queueWing(w, fl, BOOK_YARD[all.length % BOOK_YARD.length]);
   const warden = w.ships.find((s) => s.side === "navy" && s.kind === "frigate" && !s.dead);
   if (warden && warden.order.k === "hold") warden.order = { k: "lane" };
   const guns = rim.find((s) => s.kind === "cruiser") ?? rim.find((s) => s.kind === "corvette") ?? bastion;
@@ -287,6 +314,8 @@ export function sharpMicro(w: World, pick?: Ship) {
   const t = pick ?? rim.find((s) => s.kind === "carrier") ?? rim.find((s) => s.kind === "station") ?? rim[0];
   if (!t) return;
   const ws = wingsOf(w, fl.id), tick = Math.round(w.t * 10);
+  // A sharp player keeps the yard busy too: Mauls and Darts in turn, as the book does.
+  if (!fl.queue.length) queueWing(w, fl, BOOK_YARD[ws.length % BOOK_YARD.length]);
   const near = (g: { x: number; z: number }, r: number) => dm.hypot(g.x - fl.x, g.z - fl.z) < r * w.scale.craft;
   const foes = w.wings.filter((g) => g.side === "rim" && g.state === "out" && alive(g).length);
   const flood = rim.some((s) => s.core?.diesAt) || foes.some((g) => g.dive) || foes.filter((g) => g.role === "bomber" && near(g, 800)).length >= 3;

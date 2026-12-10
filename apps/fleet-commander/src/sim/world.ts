@@ -100,6 +100,8 @@ export interface Ship {
   stunUntil: number;
   /** Spare craft in the hangar: a wing wiped out is rebuilt from them and relaunched. */
   reserve: number;
+  /** Wings this hull is building (a carrier, a station or the flagship), the first one under way. See `queueWing`. */
+  queue: Build[];
   /** Firing gives a ship away: until then any enemy sensor in range sees it, rift or no rift. */
   loudUntil: number;
   /** Where an ambusher waits (the theater): it goes back there when nothing it can see is close. */
@@ -182,7 +184,6 @@ export interface Field {
   /** Half the map's size: it runs -wide..wide in x and -deep..deep in z. */
   wide: number; deep: number;
   wells: Well[]; veils: Veil[]; mines: Mine[]; points: Strongpoint[];
-  supply: Record<Side, number>;
   /** The enemy ships, wings and mines each side sees now (the sensors refresh it twice a second). */
   sees: Record<Side, Set<number>>;
   /** Thermal sensors bought: +1 to every sensor of that side. */
@@ -231,6 +232,8 @@ export interface World {
   /** The hunt (#6824), the loop of the big map's battles: decks hold their wings until launched, and a wave crossing
    *  open space is under fire all the way (`EXPOSE`). Off in the theater and the lessons. */
   hunt: boolean;
+  /** Each side's supply: held strongpoints (and tenders) pay it, the yards spend it (`queueWing`). Zero in the lessons. */
+  supply: Record<Side, number>;
 }
 
 /** A boarding shuttle full of marines: slow, thin-skinned, and docked once it reaches its ship. */
@@ -370,7 +373,7 @@ export function emptyWorld(seed: number, mode: World["mode"] = "flagship"): Worl
     rimTemper: "zealot", rimDoctrine: "steady", rimIntent: "", rimNext: 0,
     flagship: 0, limit: 480,
     stats: { navyCraftLost: 0, rimCraftLost: 0, torpsShot: 0, torpsHit: 0, splits: 0, shipsLost: { navy: 0, rim: 0 }, dealt: { navy: { guns: 0, torps: 0, craft: 0, rake: 0, mines: 0 }, rim: { guns: 0, torps: 0, craft: 0, rake: 0, mines: 0 } } },
-    groupN: 0, field: null, goal: null, shuttles: BOARD.shuttles, boarders: [], capture: null, taken: [], layers: false, scale: SMALL, hunt: false,
+    groupN: 0, field: null, goal: null, shuttles: BOARD.shuttles, boarders: [], capture: null, taken: [], layers: false, scale: SMALL, hunt: false, supply: { navy: 0, rim: 0 },
   };
 }
 
@@ -378,7 +381,7 @@ export function addShip(w: World, side: Side, kind: ShipKind, name: string, x: n
   const h = HULL[kind];
   const s: Ship = {
     id: w.nextId++, side, kind, name, x, z, a, v: 0, hull: h.hull, hullMax: h.hull, shield: h.shield, shieldMax: h.shield,
-    lastHit: -99, hits: [], splitUntil: 0, order: { k: "hold" }, gunCd: rand(w) * 2, dead: false, auto, doctrine: "steady", focus: 0, boss: 0, stunUntil: 0, reserve: 0, loudUntil: 0, post: null,
+    lastHit: -99, hits: [], splitUntil: 0, order: { k: "hold" }, gunCd: rand(w) * 2, dead: false, auto, doctrine: "steady", focus: 0, boss: 0, stunUntil: 0, reserve: 0, queue: [], loudUntil: 0, post: null,
     core: side === "rim" && (kind === "carrier" || kind === "cruiser" || kind === "bulwark")
       ? { drive: h.hull * TAKEDOWN.drive, driveMax: h.hull * TAKEDOWN.drive, engine: h.hull * TAKEDOWN.engine, engineMax: h.hull * TAKEDOWN.engine, spool: 0, spooled: 0, jumped: false, diesAt: 0, surge: kind === "carrier" ? ["interceptor", "bomber", "interceptor"] : [] }
       : null,
@@ -464,7 +467,7 @@ function stepBoarding(w: World, dt: number) {
 function take(w: World, s: Ship) {
   w.taken.push(s.id);
   w.stats.shipsLost.rim++;
-  s.side = "navy"; s.core = null; s.auto = false; s.reserve = 0; s.focus = 0; s.post = null;
+  s.side = "navy"; s.core = null; s.auto = false; s.reserve = 0; s.queue = []; s.focus = 0; s.post = null;
   s.order = { k: "hold" };
   for (const g of w.wings) if (g.home === s.id) { g.state = "docked"; g.craft = []; }
   say(w, "navy", "Marines", `The ${s.name} is ours.`);
@@ -509,6 +512,65 @@ export function launchWings(w: World, ws: Wing[], gap = 1.5) {
 }
 /** When a wing home from a sortie (or rebuilt from spares) goes out again: in the hunt it waits on deck. */
 const relaunch = (w: World, at: number) => (w.hunt ? ON_DECK : at);
+
+// ---------------------------------------------------------------- the yards (#7705)
+
+/** A wing a yard is building: its role and the seconds left. */
+export interface Build { role: Role; left: number }
+/** What a wing costs in supply, and how long its yard takes over it. */
+export const YARD: Record<Role, { cost: number; time: number }> = {
+  interceptor: { cost: 4, time: 25 }, bomber: { cost: 6, time: 35 }, escort: { cost: 5, time: 30 }, scout: { cost: 3, time: 20 },
+};
+/** The stock each side starts a quick battle, the Armada or a Chase battle with (a lesson starts with none). */
+export const START_SUPPLY = 12;
+/** The most wings one yard holds in its queue. */
+export const QUEUE_MAX = 5;
+/** Craft in a freshly built wing. */
+export const WING_SIZE: Record<Role, number> = { interceptor: 5, bomber: 4, escort: 5, scout: 3 };
+/** Which hulls have a yard: carriers, a station and your flagship. */
+export const builds = (w: World, s: Ship) => !s.dead && (s.kind === "carrier" || s.kind === "station" || s.id === w.flagship);
+/** What a yard builds here: Darts, Mauls and Wardens everywhere, and Kites (scouts) where there is a fog to scout. */
+export const yardRoles = (w: World): Role[] => (w.field ? ["interceptor", "bomber", "escort", "scout"] : ["interceptor", "bomber", "escort"]);
+
+/** Supply in (a held strongpoint, a tender) or out: never below zero. The one door for both. */
+export function addSupply(w: World, side: Side, n: number) {
+  w.supply[side] = Math.max(0, w.supply[side] + n);
+}
+
+/** Queue a wing on `s`'s yard, paid now. Answers why not, or "". */
+export function queueWing(w: World, s: Ship, role: Role): string {
+  if (!builds(w, s)) return `The ${s.name} has no yard.`;
+  if (!yardRoles(w).includes(role)) return "Nothing to scout here.";
+  if (s.queue.length >= QUEUE_MAX) return `The ${s.name}'s yard is full.`;
+  const { cost, time } = YARD[role];
+  if (w.supply[s.side] < cost) return `Needs ${cost} supply; you have ${Math.floor(w.supply[s.side])}.`;
+  addSupply(w, s.side, -cost);
+  s.queue.push({ role, left: time });
+  return "";
+}
+
+/** Take the `i`th wing (the last, by default) off `s`'s queue, its supply back. Answers why not, or "". */
+export function cancelWing(w: World, s: Ship, i = s.queue.length - 1): string {
+  const b = s.queue[i];
+  if (!b) return "Nothing queued.";
+  s.queue.splice(i, 1);
+  addSupply(w, s.side, YARD[b.role].cost);
+  return "";
+}
+
+/** Each yard works on the head of its queue (not while dazed); a finished wing waits on deck, in the hunt, until launched. */
+function yards(w: World, dt: number) {
+  for (const s of w.ships) {
+    const b = s.queue[0];
+    if (!b || s.dead || w.t < s.stunUntil) continue;
+    b.left -= dt;
+    if (b.left > 0) continue;
+    s.queue.shift();
+    const g = addWing(w, s, b.role, nextCall(w, s.side), WING_SIZE[b.role], relaunch(w, w.t + 2));
+    if (b.role === "scout") g.formation = "loose";
+    if (s.side === "navy") say(w, "navy", "Deck", `${g.name} wing is built and on the deck of the ${s.name}.`);
+  }
+}
 
 /** Open space: a wing further than `cover` from every hull of its own side, and not yet inside `close` of an enemy
  *  hull (where point defence takes over), is under their long fire while any enemy hull is within `reach`. Each craft
@@ -1281,6 +1343,7 @@ export function step(w: World, brains: Brain[] = []) {
   w.t = Math.round((w.t + dt) * 1000) / 1000;
   w.focus = Math.min(100, w.focus + 1.2 * dt);
   for (const b of brains) b(w);
+  yards(w, dt);
   releaseGroups(w);
   for (const wave of w.waves) if (!wave.done && w.t >= wave.at) arrive(w, wave);
   for (const s of w.ships) if (!s.dead) { moveShip(w, s, dt); shipGuns(w, s, dt); }

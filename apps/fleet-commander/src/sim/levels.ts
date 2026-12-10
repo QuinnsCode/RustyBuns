@@ -365,7 +365,7 @@ export const LEVELS: Level[] = [
     teaches: "A well is a drive. Draw your destroyer (F) a route low round the planet's rim (right-drag, or the pen): straight there is too slow.",
     build: (seed) => {
       const w = level(seed, 290, "loss", "The gate closed with us outside it.", { name: "Thessaly", x: 9000, z: 0, r: 420, base: 9000 }, SMALL);
-      const f = (w.field = newField(4500, 3000, 0));
+      const f = (w.field = newField(4500, 3000));
       f.wells.push({ kind: "planet", name: "Vael", x: 0, z: 0, core: 420, r: 1800, pull: 14 });
       const fl = navy(w, [], { x: -2600, z: 300 });
       w.goal!.escort = { ship: fl.id, ...GATE, why: "Through the gate with it closing behind us." };
@@ -387,7 +387,7 @@ export const LEVELS: Level[] = [
     teaches: "Rifts hide hulls from everything but scouts. Yours wait at the start: send them in (1) before you send the guns.",
     build: (seed) => {
       const w = level(seed, 360, "loss", "The relay never came to us.", undefined, SMALL);
-      const f = (w.field = newField(4500, 3000, 0));
+      const f = (w.field = newField(4500, 3000));
       f.wells.push({ kind: "rift", name: "The Drowned Eye", x: 800, z: 0, core: 0, r: 1100, pull: 5 });
       f.veils.push({ kind: "rift", x: 800, z: 0, r: 900, depth: 1 });
       f.points.push({ id: w.nextId++, name: "Drowned Relay", x: 800, z: 0, r: 500, owner: "rim", hold: -1 });
