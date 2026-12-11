@@ -275,6 +275,7 @@ const TOOLS: { id: Tool; name: string; icon: string }[] = [
   { id: "turn", name: "Turn: click a seat or a piece to turn it an eighth, a stack or a bank a twelfth (Shift: back)", icon: `<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>` },
   { id: "remove", name: "Remove: click a seat, a piece, a wall, a booth, a stack or a bank", icon: `<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/>` },
 ];
+const X = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>`;
 const icon = (paths: string) => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
 const NAMES: Record<SpotKind, string> = { keys: "keys", drums: "kit", bass: "bass synth", desk: "master console", booth: "mic", couch: "couch", dj: "decks", piano: "piano", guitar: "guitar rig", aux: "aux in", rack: "plugin rack" };
 let painting: Material = "carpet", decorating: DecorKind = "plant";
@@ -507,6 +508,9 @@ for (const surface of [plan, canvas] as Element[]) {
 canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 canvas.addEventListener("wheel", (e) => { if (stage.on()) return; e.preventDefault(); build?.zoomAt(Math.exp(e.deltaY * 0.0012), build.toRoom(e)); }, { passive: false });
 
+const ADD_ICON = `<circle cx="12" cy="12" r="10"/><path d="M8 12h8"/><path d="M12 8v8"/>`;
+/** A tool's one word, the part of its name before the colon. */
+const word = (t: { name: string }) => t.name.slice(0, t.name.indexOf(":"));
 const SOFA_ICON = `<path d="M20 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v3"/><path d="M2 16a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5a2 2 0 0 0-4 0v1.5a.5.5 0 0 1-.5.5h-11a.5.5 0 0 1-.5-.5V11a2 2 0 0 0-4 0z"/><path d="M4 18v2"/><path d="M20 18v2"/><path d="M12 4v9"/>`;
 /** Furnish the room in one go (builder.ts furnish), one step to undo. */
 function furnishRoom(): number {
@@ -530,15 +534,19 @@ let thumbs: Partial<Record<SpotKind, string>> = {};
 /** The tool bar, the catalog under it when placing, and which view shows. */
 function renderTools() {
   const b = (attrs: string, name: string, paths: string, on = false) => `<button type="button" class="tool" ${attrs} aria-label="${esc(name)}" title="${esc(name)}" aria-pressed="${on}">${icon(paths)}</button>`;
-  $("tools").innerHTML = TOOLS.map((t) => b(`data-tool="${t.id}"`, t.name, t.icon, t.id === tool)).join("")
-    + b(`data-furnish="1"`, "Furnish: dress the room as a working studio (a rug under the kit, lamps, plants, a shelf, a rack, absorbers)", SOFA_ICON)
-    + b(`data-undo="1"${undos.length ? "" : " disabled"}`, "Undo (Ctrl+Z)", UNDO_ICON) + b(`data-undo="0"${redos.length ? "" : " disabled"}`, "Redo (Ctrl+Shift+Z)", REDO_ICON)
-    + `<span class="sep"></span>`
-    + (build ? b(`data-view="3d"`, "3D: your studio cut away, from above", VIEW_3D, view === "3d") : "")
+  const move = TOOLS[0]!, held = TOOLS.find((t) => t.id === tool && t.id !== "move");
+  $("tools").innerHTML = b(`data-tool="move"`, move.name, move.icon, tool === "move")
+    + `<button type="button" class="tool wide" id="open-build" aria-haspopup="dialog" title="Add piece: walls, doors, seats, furniture, paint, the PA">${icon(ADD_ICON)}<span>Add piece</span></button>`
+    + (held ? `<button type="button" class="tool wide held" data-drop-tool title="${esc(held.name)} (click to put it down)" aria-label="Holding ${esc(word(held))}: put it down">${icon(held.icon)}<span>${esc(word(held))}</span>${X}</button>` : "")
+    + b(`data-undo="1"${undos.length ? "" : " disabled"}`, "Undo (Ctrl+Z)", UNDO_ICON) + b(`data-undo="0"${redos.length ? "" : " disabled"}`, "Redo (Ctrl+Shift+Z)", REDO_ICON);
+  $("build-tools").innerHTML = TOOLS.slice(1).map((t) => `<button type="button" class="tool piece" data-tool="${t.id}" title="${esc(t.name)}" aria-pressed="${t.id === tool}">${icon(t.icon)}<b>${esc(word(t))}</b><small>${esc(t.name.slice(t.name.indexOf(":") + 1).trim())}</small></button>`).join("")
+    + `<button type="button" class="tool piece" data-furnish="1">${icon(SOFA_ICON)}<b>Furnish</b><small>Dress the room as a working studio: a rug under the kit, lamps, plants, a shelf, a rack, absorbers</small></button>`;
+  $("views").innerHTML = (build ? b(`data-view="3d"`, "3D: your studio cut away, from above", VIEW_3D, view === "3d") : "")
     + b(`data-view="plan"`, "Blueprint: the plan from straight above", BLUEPRINT, view === "plan")
     + (view === "3d" ? b(`data-walls`, `${WALL_WORDS[walls]} (click for the next)`, LAYERS) : "")
     + (paSpeakers(room).length ? b(`data-map="1"`, "Coverage: how loud the PA is over the floor", WAVES, showMap) : "")
     + (paSpeakers(room).length > 1 ? b(`data-delay="1"`, "Delay: how late the far stacks land, on the blueprint (a delay tower's place)", TIMER, showDelay) : "");
+  renderPanels();
   $("orbit").innerHTML = view === "3d" ? b(`data-orbit="1"`, "Turn the view left", CCW) + b(`data-orbit="-1"`, "Turn the view right", CW) : "";
   const cat = $("catalog");
   cat.hidden = tool !== "place" && tool !== "paint" && tool !== "decor";
@@ -571,9 +579,12 @@ function swatch(m: Material): string {
   }
   return `<img src="${url}" alt="">`;
 }
-$("tools").addEventListener("click", (e) => {
+function toolClick(e: MouseEvent) {
   const t = e.target instanceof Element ? e.target.closest("button") : null;
   if (!t) return;
+  if (t.id === "open-build") { menu.showModal(); return; }
+  if (t.hasAttribute("data-drop-tool")) tool = "move";
+  if (menu.contains(t)) menu.close();
   if (t.dataset.undo) return void undo(t.dataset.undo === "1");
   if (t.dataset.furnish) return void furnishRoom();
   if (t.dataset.tool) tool = t.dataset.tool as Tool;
@@ -582,7 +593,85 @@ $("tools").addEventListener("click", (e) => {
   if (t.dataset.delay) { showDelay = !showDelay; if (showDelay) view = "plan"; }
   if (t.hasAttribute("data-walls")) walls = walls === "cutaway" ? "down" : walls === "down" ? "up" : "cutaway";
   render();
+}
+for (const id of ["tools", "build-tools", "views"]) $(id).addEventListener("click", toolClick);
+const menu = $("build-menu") as HTMLDialogElement;
+$("build-shut").innerHTML = X;
+$("build-shut").addEventListener("click", () => menu.close());
+// a click on the backdrop (the dialog itself, outside its box) closes it
+menu.addEventListener("click", (e) => { if (e.target === menu) menu.close(); });
+
+// ---- the panels: buttons down the right of the view, each opening its sheet over the view (one at a time) ----
+type Panel = "info" | "party" | "sound" | "pa" | "edit";
+const PANELS: readonly { id: Panel; name: string; title: string; icon: string }[] = [
+  { id: "party", name: "Event", title: "Event: its scenes, who comes in, versions, going live", icon: `<path d="M5.8 11.3 2 22l10.7-3.79"/><path d="M4 3h.01"/><path d="M22 8h.01"/><path d="M15 2h.01"/><path d="M22 20h.01"/><path d="m22 2-2.24.75a2.9 2.9 0 0 0-1.96 3.12c.1.86-.57 1.63-1.45 1.63h-.38c-.86 0-1.6.6-1.76 1.44L14 10"/><path d="m22 13-.82-.33c-.86-.34-1.82.2-1.98 1.11c-.11.7-.72 1.22-1.43 1.22H17"/><path d="m11 2 .33.82c.34.86-.2 1.82-1.11 1.98C9.52 4.9 9 5.52 9 6.23V7"/><path d="M11 13c1.93 1.93 2.83 4.17 2 5-.83.83-3.07-.07-5-2-1.93-1.93-2.83-4.17-2-5 .83-.83 3.07.07 5 2Z"/>` },
+  { id: "sound", name: "Sound", title: "What it sounds like at the picked seat", icon: `<path d="M2 10v3"/><path d="M6 6v11"/><path d="M10 3v18"/><path d="M14 8v7"/><path d="M18 5v13"/><path d="M22 10v3"/>` },
+  { id: "pa", name: "PA", title: "PA: coverage, aim, power and the gear list", icon: TOOLS.find((t) => t.id === "pa")!.icon },
+  { id: "edit", name: "Size", title: "Size, what it's made of, panels, booths, instruments, seats", icon: `<path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2"/><path d="m11.5 9.5 2-2"/><path d="m8.5 6.5 2-2"/><path d="m17.5 15.5 2-2"/>` },
+  { id: "info", name: "Room", title: "The room you start from, and what it is", icon: `<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>` },
+];
+const side = $("side") as HTMLDialogElement;
+let panel: Panel | null = null;
+/** The section open in each panel, by its heading's words. */
+const sub = new Map<Panel, string>();
+/** A panel's sections: its content cut at each heading (h2) into a section of its own, so one shows at a time. Run
+ *  again after the panel redraws; the controls keep their listeners as they move. */
+function sections(host: HTMLElement): HTMLElement[] {
+  const kept = [...host.children].filter((c): c is HTMLElement => c instanceof HTMLElement && c.classList.contains("sub"));
+  if (kept.length && kept.length === host.children.length) return kept;
+  const out: HTMLElement[] = [];
+  for (const c of [...host.childNodes]) {
+    if (c instanceof Text && !c.data.trim() && !out.length) { c.remove(); continue; }
+    if (c instanceof HTMLHeadingElement && c.tagName === "H2" || !out.length) {
+      const sec = document.createElement("section");
+      sec.className = "sub"; sec.dataset.name = c instanceof HTMLHeadingElement ? c.textContent ?? "" : "";
+      out.push(sec); host.append(sec);
+    }
+    out[out.length - 1]!.append(c);
+  }
+  return out;
+}
+function renderPanels() {
+  const has = (p: Panel) => p !== "pa" || !!$("pa").innerHTML.trim();
+  if (panel && !has(panel)) panel = null;
+  const pick = (p: { id: Panel; name: string; title: string; icon: string }, cls: string, attr: string) => `<button type="button" class="${cls}" ${attr}="${p.id}" title="${esc(p.title)}" aria-pressed="${p.id === panel}">${icon(p.icon)}<span>${esc(p.name)}</span></button>`;
+  const open = PANELS.filter((p) => has(p.id));
+  $("panels").innerHTML = open.map((p) => pick(p, "tool wide", "data-panel")).join("");
+  $("side-tabs").innerHTML = open.map((p) => pick(p, "tab", "data-tab")).join("");
+  for (const p of PANELS) $(p.id).hidden = p.id !== panel;
+  const subs = $("side-subs");
+  if (panel) {
+    const secs = sections($(panel)), names = secs.map((x) => x.dataset.name ?? "");
+    const on = names.includes(sub.get(panel) ?? "") ? sub.get(panel)! : names[0] ?? "";
+    for (const x of secs) x.hidden = x.dataset.name !== on;
+    subs.hidden = secs.length < 2;
+    subs.innerHTML = secs.length < 2 ? "" : names.map((n) => `<button type="button" data-sub="${esc(n)}" aria-pressed="${n === on}">${esc(n)}</button>`).join("");
+    if (!side.open) side.showModal();
+  } else if (side.open) side.close();
+}
+/** Opens a panel full page (the same one again, or null, closes it); a section's words open that section too. */
+function showPanel(p: Panel | null, section?: string) {
+  panel = p === panel && !section ? null : p;
+  if (p && section) sub.set(p, section);
+  renderPanels();
+}
+$("panels").addEventListener("click", (e) => {
+  const p = e.target instanceof Element ? e.target.closest<HTMLElement>("[data-panel]")?.dataset.panel : undefined;
+  const id = check(oneOf(PANELS.map((x) => x.id)), p);
+  if (id) showPanel(id);
 });
+$("side-tabs").addEventListener("click", (e) => {
+  const id = check(oneOf(PANELS.map((x) => x.id)), e.target instanceof Element ? e.target.closest<HTMLElement>("[data-tab]")?.dataset.tab : undefined);
+  if (id && id !== panel) showPanel(id);
+});
+$("side-subs").addEventListener("click", (e) => {
+  const n = e.target instanceof Element ? e.target.closest<HTMLElement>("[data-sub]")?.dataset.sub : undefined;
+  if (panel && n !== undefined) showPanel(panel, n);
+});
+$("side-shut").innerHTML = X;
+$("side-shut").addEventListener("click", () => showPanel(null));
+// Esc closes the dialog itself: keep up with it
+side.addEventListener("close", () => { if (panel) { panel = null; renderPanels(); } });
 $("catalog").addEventListener("click", (e) => {
   const k = e.target instanceof Element ? e.target.closest<HTMLElement>("[data-kind]")?.dataset.kind : undefined;
   const kind = check(oneOf(KINDS_ALL), k);
@@ -756,7 +845,6 @@ function clap() {
 
 const OPTIONS = (on: Material) => (Object.keys(MATERIALS) as Material[]).map((m) => `<option value="${m}"${m === on ? " selected" : ""}>${esc(MATERIALS[m].name)}</option>`).join("");
 /** Lucide's "x". */
-const X = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>`;
 const SURFACES: Surface[] = ["floor", "ceiling", "front", "back", "left", "right"];
 const free = (id: string, taken: (id: string) => boolean) => { let n = 1; while (taken(n === 1 ? id : `${id}-${n}`)) n++; return n === 1 ? id : `${id}-${n}`; };
 
@@ -777,7 +865,7 @@ function renderEdit() {
     <h2>Panels</h2>
     <ul>${(room.panels ?? []).map((p, i) => `<li><span>${esc(MATERIALS[p.material].name)}, ${p.m2} m² on the ${p.wall} wall</span><button type="button" class="x" data-unpanel="${i}" aria-label="Take off" title="Take off">${X}</button></li>`).join("")}</ul>
     <div class="row"><label>Wall<select id="pw">${SIDES.map((w) => `<option>${w}</option>`).join("")}</select></label>
-      <label>Of<select id="pm">${OPTIONS("foam")}</select></label><label>m²<input id="pa" type="number" step="0.5" value="4"></label></div>
+      <label>Of<select id="pm">${OPTIONS("foam")}</select></label><label>m²<input id="pm2" type="number" step="0.5" value="4"></label></div>
     <div class="row"><button type="button" id="add-panel">Hang panel</button></div>
     <h2>Inside walls</h2>
     <ul>${room.walls.map((wl, i) => `<li><span>${wl.booth ? esc(wl.booth) : "wall"} ${i + 1}</span><select data-wall="${i}" aria-label="Wall ${i + 1} is made of">${OPTIONS(wallMaterial(wl))}</select></li>`).join("")}</ul>
@@ -793,7 +881,7 @@ function renderEdit() {
     <h2>Seats</h2>
     <div class="row"><label>Kind<select id="sk">${KINDS.map((k) => `<option>${k}</option>`).join("")}</select></label><button type="button" id="add-spot">Add seat</button>
       ${picked ? `<button type="button" id="del-spot">Take out ${esc(picked)}</button>` : ""}</div>
-    <p class="hint">Build with the tools over the view: move, draw walls on the grid, knock doorways through, put up booths, place seats from the catalog, turn and remove them. Right-drag (or the arrows) turns the 3D view, the wheel zooms.</p>`;
+    <p class="hint">Build with Add piece over the view: move, draw walls on the grid, knock doorways through, put up booths, place seats from the catalog, turn and remove them. Right-drag (or the arrows) turns the 3D view, the wheel zooms.</p>`;
   const q = <T extends Element>(sel: string) => [...$("edit").querySelectorAll<T>(sel)];
   for (const i of q<HTMLInputElement>("[data-size]")) i.addEventListener("change", () => {
     const v = (k: string) => Number(q<HTMLInputElement>(`[data-size="${k}"]`)[0].value);
@@ -803,7 +891,7 @@ function renderEdit() {
   for (const sel of q<HTMLSelectElement>("[data-wall]")) sel.addEventListener("change", () => apply({ t: "wall", index: Number(sel.dataset.wall), material: sel.value }));
   for (const b of q<HTMLButtonElement>("[data-unpanel]")) b.addEventListener("click", () => apply({ t: "unpanel", index: Number(b.dataset.unpanel) }));
   for (const b of q<HTMLButtonElement>("[data-unbooth]")) b.addEventListener("click", () => apply({ t: "unbooth", id: b.dataset.unbooth }));
-  $("add-panel").addEventListener("click", () => apply({ t: "panel", wall: ($("pw") as HTMLSelectElement).value, material: ($("pm") as HTMLSelectElement).value, m2: Number(($("pa") as HTMLInputElement).value) }));
+  $("add-panel").addEventListener("click", () => apply({ t: "panel", wall: ($("pw") as HTMLSelectElement).value, material: ($("pm") as HTMLSelectElement).value, m2: Number(($("pm2") as HTMLInputElement).value) }));
   $("add-spot").addEventListener("click", () => void addSpot(check(oneOf(KINDS), ($("sk") as HTMLSelectElement).value) ?? "keys"));
   document.getElementById("del-spot")?.addEventListener("click", () => { if (picked && apply({ t: "unspot", id: picked })) { picked = room.spots[0]?.id; render(); } });
   $("turn-gear").addEventListener("click", () => apply({ t: "moveGear", at: gearPlace(room).at, turns: 1 }));
@@ -949,6 +1037,7 @@ function renderParty() {
   });
   document.getElementById("venue-drop")?.addEventListener("click", () => partyDo(setVenue(parties, null)));
   document.getElementById("party-event")?.addEventListener("change", () => partyDo(linkEvent(parties, val("party-event") || null)));
+  if (panel === "party") renderPanels();
 }
 $("party").addEventListener("click", (e) => {
   const t = e.target instanceof Element ? e.target.closest<HTMLElement>("button") : null, d = t?.dataset;

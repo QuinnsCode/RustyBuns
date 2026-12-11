@@ -1996,3 +1996,15 @@ To run them from source, see [EXAMPLES.md](EXAMPLES.md). It has two lines for ea
 - [notes/ROADMAP.md](notes/ROADMAP.md): the resource matrix, and the build order for what is built and what is not
 - [notes/INBOUND_TCP_GRPC.md](notes/INBOUND_TCP_GRPC.md): raw TCP and gRPC into Workers (Cloudflare beta, 2026-11-19), its Pro-zone cost gate, and where it would help (codeSplitter over ssh first)
 
+
+### The Event Planner is its view, full window, with everything else a button away
+
+On `/rooms.html`, the 3D view (or the blueprint) fills the window under the bar. **Add piece** opens the build tools in a modal: walls, doorways, windows, booths, seats, furniture, paint, the PA, turn, remove and furnish, each with what it does. Pick one and the modal closes, and the tool you hold shows beside it (press it to put it down). Down the right, **Event**, **Sound**, **PA**, **Size** and **Room** open one full-page sheet with a tab each. Each panel's sections are tabs down its side, so one small part shows at a time. The Event tab opens on its name, start time and going live.
+
+<details><summary>More</summary>
+
+- The page is `apps/fm-daw/rooms.html` and `src/studio/page.ts` (`renderTools`, `renderPanels`, `sections`). A panel's sections are cut at its headings after each redraw, so the panels keep drawing their HTML as before.
+- The plan lesson's steps point at Add piece, at the PA button or at the right sub-tab while what they name is out of sight.
+- `test/rooms-full-view.test.ts` opens Add piece and both kinds of tabs at a laptop and a phone size.
+
+</details>

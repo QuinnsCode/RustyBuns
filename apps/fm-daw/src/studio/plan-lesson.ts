@@ -30,9 +30,9 @@ const power = (def: StudioDef) => { const rp = rigPlan(def); return rp ? powerPl
 
 const STEPS: GuidedStep<PlanAt>[] = [
   {
-    job: `Stand two stacks ${STACK_SPREAD_M} m or more apart: pick the PA tool, then click each side of the stage. A stack is a pile of speakers`,
+    job: `Stand two stacks ${STACK_SPREAD_M} m or more apart: open Add piece, pick PA, then click each side of the stage. A stack is a pile of speakers`,
     done: ({ def }) => stacks(def).length >= 2 && spread(def) >= STACK_SPREAD_M,
-    at: '.tool[data-tool="pa"]',
+    at: ['.tool[data-tool="pa"]', "#open-build"],
     why: ({ def, map }) => {
       const n = stacks(def).length;
       if (n === 1 && map) return `One stack throws at its own side of the field: the quietest part of the crowd hears it ${Math.round(map.ref - map.stats.min)} dB under the middle. Add a second stack on the other side`;
@@ -41,9 +41,9 @@ const STEPS: GuidedStep<PlanAt>[] = [
     },
   },
   {
-    job: `Aim each stack at the middle of the field: pick Turn, then click a stack to turn it`,
+    job: `Aim each stack at the middle of the field: open Add piece, pick Turn, then click a stack to turn it`,
     done: ({ def }) => stacks(def).length >= 2 && offMiddle(def).every((d) => d <= AIM_DEG),
-    at: '.tool[data-tool="turn"]',
+    at: ['.tool[data-tool="turn"]', "#open-build"],
     why: ({ def }) => {
       const off = offMiddle(def), worst = off.reduce((w, d, i) => (d > off[w]! ? i : w), 0), deg = off[worst];
       if (deg === undefined || deg <= AIM_DEG) return null;
@@ -54,7 +54,7 @@ const STEPS: GuidedStep<PlanAt>[] = [
   {
     job: "Pick a generator that gives more power than the rig uses: in the PA panel",
     done: ({ def }) => !!def.outdoor?.generator?.set && !!power(def)?.ok,
-    at: "#gen-set",
+    at: ["#gen-set", '[data-sub="Power"]', '[data-panel="pa"]'],
     why: ({ def }) => {
       if (!def.outdoor) return `This room uses the venue's power. A generator is for outdoors: load the Desert Gathering again`;
       const p = power(def);
@@ -64,7 +64,7 @@ const STEPS: GuidedStep<PlanAt>[] = [
   {
     job: "Open the gear list in the PA panel: it lists every box, cable and power need",
     done: ({ listed }) => listed,
-    at: "#dl-list",
+    at: ["#dl-list", '[data-sub="Take it away"]', '[data-panel="pa"]'],
   },
 ];
 

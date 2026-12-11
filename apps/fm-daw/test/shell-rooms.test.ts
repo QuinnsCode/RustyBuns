@@ -35,8 +35,8 @@ test.skipIf(!hasChrome)("Green Room to the studio builder: the logo, settings an
   const off = green.map((b, i) => Math.max(...b.map((v, j) => Math.abs(v - rooms[i]![j]!))));
   expect(Math.max(...off), JSON.stringify({ green, rooms, greenChip, roomsChip })).toBeLessThanOrEqual(1);
   expect(rooms[3]![3]).toBe(64);
-  // the page's own row and the side rail start under the shared bar, the old corner door is gone
-  expect(await tab.eval<number>(`Math.round(Math.min(document.querySelector('.top').getBoundingClientRect().top, document.querySelector('#side').getBoundingClientRect().top))`)).toBeGreaterThanOrEqual(64);
+  // the page's own buttons and the view start under the shared bar, the old corner door is gone
+  expect(await tab.eval<number>(`Math.round(Math.min(document.querySelector('.top').getBoundingClientRect().top, document.querySelector('#stage').getBoundingClientRect().top))`)).toBeGreaterThanOrEqual(64);
   expect(await tab.eval<boolean>(`!document.getElementById('qs-back')`)).toBe(true);
   // the mute in the sound slot
   await tab.eval(`document.querySelector('.qs-sound button').click()`);
