@@ -264,17 +264,19 @@ export function hands(group: THREE.Group, root: THREE.Object3D, height: number, 
     st.guitar.updateWorldMatrix(true, false);
     const m = st.guitar.matrixWorld;
     gx.setFromMatrixColumn(m, 0).normalize(); gy.setFromMatrixColumn(m, 1).normalize(); gz.setFromMatrixColumn(m, 2).normalize();
+    // the hand's offsets are life-size metres: a figure drawn smaller (the trailer's zoom) needs them as small, or the hand misses the neck
+    const s = k * group.getWorldScale(c2).x;
     let w: What;
     if (h.arm.side < 0) {
       // the neck runs through the fist: the palm behind it (+y to the strings' face), the fingers down round its edge
       world.makeBasis(gy, b.copy(gz).negate(), a.copy(gx).negate());
-      gripAt.set(0, PALM.front - 0.021, -0.078).multiplyScalar(k).applyMatrix4(world);
+      gripAt.set(0, PALM.front - 0.021, -0.078).multiplyScalar(s).applyMatrix4(world);
       goal.set(0, fretY(st.fret) - INDEX_SPAN * k, NECK.z).applyMatrix4(m).sub(gripAt);
       w = NECK_GRIP;
     } else {
       // over the strings by the pickups, the palm to them, the fingers down the body; the pinch swings across the strings
       world.makeBasis(a.copy(gy).negate(), gz, b.copy(gx).negate());
-      goal.set(0, NECK.pickY, NECK.face + 0.035 * k).applyMatrix4(m).addScaledVector(gx, -0.07 * k + st.pick * 0.045);
+      goal.set(0, NECK.pickY, NECK.face + 0.035 * k).applyMatrix4(m).addScaledVector(gx, (-0.07 * k + st.pick * 0.045) * s / k);
       w = PICK;
     }
     ease(h, "at", goal, eMove);
