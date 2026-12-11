@@ -225,6 +225,7 @@ html[data-sky=system] .skyswitch [data-sky-pick=system],html[data-sky=day] .skys
     background: rgba(30,26,14,.72); color: #fff8e0; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); box-shadow: 0 8px 20px -8px rgba(0,0,0,.6); }
   .walk-ui span { min-width: 9em; text-align: center; font-weight: 700; font-size: 15px; white-space: nowrap; }
   .walk-ui button { display: grid; place-items: center; width: 42px; height: 42px; padding: 0; border: 0; border-radius: 50%; background: var(--acc); color: #fff; cursor: pointer; box-shadow: 0 2px 0 #c4500f; }
+  .walk-ui .walk-in { width: auto; padding: 0 16px; border-radius: 99px; font: 700 15px Brawler, Georgia, serif; background: #1f4bd1; box-shadow: 0 2px 0 #132f8c; }
   .walk-ui button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
   .walk-ui svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
   .walk-hint { position: absolute; top: 10px; left: 50%; translate: -50% 0; margin: 0; padding: 4px 12px; border-radius: 99px; background: rgba(255,252,235,.8); color: #4a3d16;
@@ -400,13 +401,14 @@ var s=get();if(s)go(s,false)})();</script>
   <div class="content">
   <div class="store" aria-label="The store">
     <div class="walkin" id="walkin">
-      <canvas tabindex="0" aria-label="The store in 3D: the left and right arrow keys walk along the shelves. The same boxes are on the shelves below."></canvas>
+      <canvas tabindex="0" aria-label="The store in 3D: left and right walk between aisles or turn to a shelf, up walks into an aisle and down backs out. The same boxes are on the shelves below."></canvas>
       <div class="walk-ui">
         <button type="button" id="walk-left" title="Walk left" aria-label="Walk left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
         <span id="walk-here" aria-live="polite"></span>
+        <button type="button" class="walk-in" id="walk-in" aria-label="Walk into the aisle">Walk in</button>
         <button type="button" id="walk-right" title="Walk right" aria-label="Walk right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
       </div>
-      <p class="walk-hint">Drag or use the arrows to walk. Tap a case to turn it over.</p>
+      <p class="walk-hint">Arrows or swipe to walk, Walk in to go down an aisle. Tap a tape to turn it over.</p>
     </div>
     <div class="ceiling" aria-hidden="true"></div>
     <div class="wall">

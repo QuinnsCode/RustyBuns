@@ -1,9 +1,11 @@
-// The walk-in store: the same shelves as the flat wall below it, built in three.js, after the owner's photos of real stores (drop ceiling with
-// light panels, orange-yellow walls, charcoal carpet), blue-sided units with white shelves, a soffit over each section with its name and old TVs,
-// and every app a tape standing face out on a shelf, its insert drawn here from the app's screenshot. You walk along the
-// wall on a track: the arrow buttons, ← and →, a drag, or a sideways scroll. Tap a case and the page turns it over (index.html).
-// The page hands over what is on the shelves as `window.__stock` and says "store:stock" when a search changes it; this file says
-// "store:turn" with an app's name when a case is tapped. Wrangler bundles this to public/store.js.
+// The walk-in store: the same shelves as the flat wall below it, built in three.js as a video store in the empty yellow rooms (the
+// owner's "backrooms" ask, and their photos of real stores): yellow paper walls, a tiled ceiling full of light panels (one buzzes), dark
+// blue-grey carpet, a haze. Each section is an aisle between freestanding double-sided units with blue slatwall end caps and a sign
+// hanging over its mouth; empty aisles go on past them into the haze. Along the back wall stand tapered blue-and-white units under
+// the store's name and a TV per aisle. Every app is a tape standing face out on a shelf, its insert drawn here from its screenshot.
+// You walk the front walkway between aisles (← →), walk in (↑) and turn to the left or right shelf (← →), back out (↓); buttons
+// and swipes do the same. The page hands over what is on the shelves as `window.__stock` and says "store:stock" when a search
+// changes it; this file says "store:turn" with an app's name when a tape is tapped. Wrangler bundles this to public/store.js.
 import * as THREE from "three";
 
 import { arr, field, int, obj, opt, str } from "@rustybuns/util/guard";
@@ -20,19 +22,22 @@ const probe = document.createElement("canvas");
 const ok = !!(box && canvas && (probe.getContext("webgl2") || probe.getContext("webgl")));
 if (box && !ok) box.hidden = true;
 
-// Sizes in metres. A unit is one white shelving bay; a case is a DVD case.
-// VHS clamshells, drawn about 1.6 times real size so their covers read from where you stand; the bays are sized to match.
+// Sizes in metres. Tapes are VHS clamshells drawn about 1.6 times real size, so their covers read from the aisle.
 const CASE = { w: 0.2, h: 0.31, d: 0.05 };
-const UNIT = { w: 1.2, per: 4 };
-// A unit: shelves from the floor up, the sides 0.48 deep at the floor and 0.2 at the top, and the order tapes fill the shelves in.
+// A wall unit along the back: blue sides 0.48 deep at the floor and 0.2 at the top, white shelves stepping back as they rise.
+const UNIT = { w: 1.2 };
 const TALL = 2.1;
 const ROWS = [0.1, 0.52, 0.94, 1.36, 1.78];
-const FILL = [1.36, 0.94, 1.78, 0.52];
 const deep = (y: number) => 0.48 - (0.28 * y) / TALL;
-
-const GAP = 0.6;
+// A freestanding double-sided unit on the floor ("gondola"): its shelves, the order tapes fill them (eye level first), how many to a
+// row, where it starts and ends front to back, and the spacing of units (a unit plus an aisle).
+const G = { deep: 0.5, tall: 1.6, rows: [0.12, 0.5, 0.88, 1.26], fill: [1.26, 0.88, 0.5], per: 5, back: 1.4, front: 4.2, pitch: 2.1 };
+// Empty aisles past the stocked ones, the room's depth and height, and where you stand: the walkway in front, or halfway down an aisle.
+const EMPTY = 4;
+const DEPTH = 9;
 const CEIL = 3.2;
-const EYE = { y: 1.7, z: 3.3, aim: 1.55 };
+const WALKWAY = 6.6;
+const INSIDE = 2.9;
 const STAGES = ["", "SKETCH", "ALPHA", "BETA", "SOLID"];
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -57,7 +62,7 @@ const speckle = (g: CanvasRenderingContext2D, w: number, h: number, n: number, c
 
 // The room's surfaces.
 const wallpaper = () => paint(256, 256, (g) => {
-  g.fillStyle = "#e9a43a"; g.fillRect(0, 0, 256, 256);
+  g.fillStyle = "#d9c97f"; g.fillRect(0, 0, 256, 256);
   g.fillStyle = "rgba(110,90,20,.10)";
   for (let x = 0; x < 256; x += 32) { g.fillRect(x, 0, 2, 256); g.fillRect(x + 9, 0, 1, 256); }
   g.fillStyle = "rgba(120,100,30,.12)";
@@ -65,7 +70,7 @@ const wallpaper = () => paint(256, 256, (g) => {
   speckle(g, 256, 256, 1400, ["rgba(90,70,10,.08)", "rgba(255,250,220,.10)"]);
 }, [6, 3]);
 const carpet = () => paint(256, 256, (g) => {
-  g.fillStyle = "#3a3e46"; g.fillRect(0, 0, 256, 256);
+  g.fillStyle = "#34405a"; g.fillRect(0, 0, 256, 256);
   speckle(g, 256, 256, 9000, ["rgba(0,0,0,.25)", "rgba(200,205,220,.10)", "rgba(80,90,110,.25)"], 2);
 }, [12, 12]);
 const tiles = () => paint(256, 128, (g) => {
@@ -132,24 +137,27 @@ const spine = (a: App, hue: number) => paint(40, 512, (g) => {
   g.fillStyle = `hsl(${hue} 100% 85%)`; g.font = `400 20px "Archivo Black", "Arial Black", sans-serif`; g.fillText(a.name.toUpperCase().slice(0, 30), 0, 0);
   g.restore();
 });
-/** A soffit's face: the section's name in stand-off letters on the wallpaper. */
-const signFace = (w: number, sign: string[]) => paint(Math.round(w * 400), 260, (g) => {
-  const W = Math.round(w * 400);
-  g.fillStyle = "#e39d36"; g.fillRect(0, 0, W, 260);
-  speckle(g, W, 260, 3000, ["rgba(90,70,10,.08)", "rgba(255,250,220,.12)"]);
-  g.fillStyle = "rgba(60,45,5,.25)"; g.fillRect(0, 252, W, 8);
-  const [lead = "", loud = ""] = sign;
-  g.font = `400 96px "Archivo Black", "Arial Black", Impact, sans-serif`;
-  const lw = g.measureText(lead + (loud ? " " : "")).width, bw = g.measureText(loud.toUpperCase()).width;
-  let x = W - 60 - lw - bw;
-  const word = (t: string, face: string, edge: string) => {
-    g.fillStyle = "rgba(60,45,5,.3)"; g.fillText(t, x + 8, 178);
-    g.fillStyle = edge; g.fillText(t, x + 3, 173);
-    g.fillStyle = face; g.fillText(t, x, 170);
+/** A sign: the words centred and as big as fit, a plain word then a loud one in capitals, flat letters with a little depth. */
+const signFace = (w: number, h: number, sign: string[], bg: string, ink: [string, string], loud: [string, string]) => paint(Math.round(w * 400), Math.round(h * 400), (g) => {
+  const W = Math.round(w * 400), H = Math.round(h * 400);
+  g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  speckle(g, W, H, Math.round(W * H / 60), ["rgba(0,0,0,.06)", "rgba(255,255,255,.08)"]);
+  const [lead = "", big = ""] = sign;
+  const head = lead + (big ? " " : ""), tail = big.toUpperCase();
+  let size = H * 0.62;
+  const font = () => { g.font = `400 ${size}px "Archivo Black", "Arial Black", Impact, sans-serif`; };
+  font();
+  while (size > 12 && g.measureText(head + tail).width > W * 0.88) { size -= 2; font(); }
+  let x = (W - g.measureText(head + tail).width) / 2;
+  const y = H / 2 + size * 0.36;
+  const word = (t: string, [face, edge]: [string, string]) => {
+    g.fillStyle = "rgba(0,0,0,.25)"; g.fillText(t, x + size * 0.07, y + size * 0.07);
+    g.fillStyle = edge; g.fillText(t, x + size * 0.03, y + size * 0.03);
+    g.fillStyle = face; g.fillText(t, x, y);
     x += g.measureText(t).width;
   };
-  word(lead + (loud ? " " : ""), "#6b5a24", "#4a3d16");
-  if (loud) word(loud.toUpperCase(), "#8a3b22", "#5f2716");
+  word(head, ink);
+  if (tail) word(tail, loud);
 });
 
 const hue = (s: string) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
@@ -174,186 +182,209 @@ const picture = (a: App) => {
   return p;
 };
 
+
 if (ok && box && canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color("#f0d9a8");
-  scene.fog = new THREE.Fog("#ecd3a0", 8, 24);
-  const camera = new THREE.PerspectiveCamera(55, 1, 0.05, 60);
-  scene.add(new THREE.HemisphereLight("#fff8dc", "#8f7f52", 2.1));
-  const sun = new THREE.DirectionalLight("#ffffff", 1.4);
-  sun.position.set(0, 6, 5);
+  scene.background = new THREE.Color("#d8c88a");
+  // The haze that makes the empty aisles past the stocked ones fade out, as the yellow rooms do.
+  scene.fog = new THREE.Fog("#d8c88a", 7, 21);
+  const camera = new THREE.PerspectiveCamera(58, 1, 0.05, 60);
+  scene.add(new THREE.HemisphereLight("#fff8dc", "#6d6a5c", 2.1));
+  const sun = new THREE.DirectionalLight("#ffffff", 1.2);
+  sun.position.set(2, 6, 7);
   scene.add(sun, sun.target);
 
   const white = new THREE.MeshStandardMaterial({ color: "#f1efe6", roughness: 0.55 });
-  const plastic = new THREE.MeshPhysicalMaterial({ color: "#111", roughness: 0.35, clearcoat: 1 });
+  const cream = new THREE.MeshStandardMaterial({ color: "#ebe5d2", roughness: 0.6 });
   const blue = new THREE.MeshStandardMaterial({ color: "#1f4bd1", roughness: 0.5 });
-  const sideGeo = new THREE.ExtrudeGeometry(new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(0.48, 0), new THREE.Vector2(0.2, TALL), new THREE.Vector2(0, TALL)]), { depth: 0.04, bevelEnabled: false });
+  const slat = new THREE.MeshStandardMaterial({ roughness: 0.45, map: paint(64, 64, (g) => {
+    g.fillStyle = "#1f4bd1"; g.fillRect(0, 0, 64, 64);
+    g.fillStyle = "#132f8c"; for (let y = 0; y < 64; y += 16) g.fillRect(0, y, 64, 3);
+    g.fillStyle = "rgba(255,255,255,.12)"; for (let y = 4; y < 64; y += 16) g.fillRect(0, y, 64, 1);
+  }, [1, 7]) });
+  const plastic = new THREE.MeshPhysicalMaterial({ color: "#111", roughness: 0.35, clearcoat: 1 });
   const brown = new THREE.MeshStandardMaterial({ color: "#5b4a35", roughness: 0.8 });
   const bezel = new THREE.MeshStandardMaterial({ color: "#2a2a2e", roughness: 0.5 });
   const papered = wallpaper();
   const caseGeo = new THREE.BoxGeometry(CASE.w, CASE.h, CASE.d);
-
-  const shared = new Set<THREE.Material>([white, plastic, blue, brown, bezel]);
+  const sideGeo = new THREE.ExtrudeGeometry(new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(0.48, 0), new THREE.Vector2(0.2, TALL), new THREE.Vector2(0, TALL)]), { depth: 0.04, bevelEnabled: false });
+  const shared = new Set<THREE.Material>([white, cream, blue, slat, plastic, brown, bezel]);
+  const keep = new Set<THREE.BufferGeometry>([caseGeo, sideGeo]);
   /** Frees what a rebuild throws away: geometry, and the materials and pictures made for it (the shared ones stay). */
   const dispose = (g: THREE.Object3D) => g.traverse((o) => {
     if (!(o instanceof THREE.Mesh)) return;
-    if (o.geometry !== caseGeo && o.geometry !== sideGeo) o.geometry.dispose();
+    if (!keep.has(o.geometry)) o.geometry.dispose();
     for (const m of [o.material].flat()) {
       if (!(m instanceof THREE.Material) || shared.has(m)) continue;
       for (const v of Object.values(m)) if (v instanceof THREE.Texture && v !== papered) v.dispose();
       m.dispose();
     }
   });
-
-  // Everything on the shelves is rebuilt when the stock changes (a search); the room stays.
-  const room = new THREE.Group();
-  const stockGroup = new THREE.Group();
-  scene.add(room, stockGroup);
-  type Facing = { mesh: THREE.Mesh; app: App; z: number };
-  let faces: Facing[] = [];
-  let stops: { x: number; id: string; name: string }[] = [];
-  let span = { from: 0, to: 4 };
-
   const add = (to: THREE.Object3D, geo: THREE.BufferGeometry, mat: THREE.Material | THREE.Material[], x: number, y: number, z: number) => {
     const m = new THREE.Mesh(geo, mat);
     m.position.set(x, y, z);
     to.add(m);
     return m;
   };
+  const tvOf = (to: THREE.Object3D, a: App, x: number, y: number, z: number) => {
+    add(to, new THREE.BoxGeometry(0.46, 0.36, 0.12), bezel, x, y, z);
+    const screen = new THREE.MeshBasicMaterial({ color: "#20242c" });
+    add(to, new THREE.PlaneGeometry(0.4, 0.29), screen, x, y, z + 0.061);
+    void picture(a).then((img) => { if (img) { const t = new THREE.Texture(img); t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; screen.map = t; screen.color.set("#ffffff"); screen.needsUpdate = true; } });
+  };
 
-  /** The room around a wall of the given length: back wall, floor, ceiling with its light panels, end walls, the doorway at the start. */
-  const buildRoom = (len: number) => {
-    dispose(room);
-    room.clear();
-    const from = -3, to = len + 2, w = to - from, mid = (from + to) / 2;
+  // Everything is rebuilt when the stock changes (a search).
+  const world = new THREE.Group();
+  scene.add(world);
+  type Facing = { mesh: THREE.Mesh; app: App; base: THREE.Vector3; normal: THREE.Vector3 };
+  let faces: Facing[] = [];
+  type Aisle = { x: number; id: string; name: string };
+  let aisles: Aisle[] = [];
+  let flicker: THREE.MeshBasicMaterial | null = null;
+
+  /** One freestanding double-sided unit: a plinth, a centre panel, shelves both sides with lips, and blue slatwall end caps. */
+  const gondola = (x: number) => {
+    const zc = (G.back + G.front) / 2, L = G.front - G.back;
+    add(world, new THREE.BoxGeometry(G.deep, 0.1, L), cream, x, 0.05, zc);
+    add(world, new THREE.BoxGeometry(0.02, G.tall - 0.1, L), white, x, 0.05 + G.tall / 2, zc);
+    for (const y of [...G.rows, G.tall]) {
+      add(world, new THREE.BoxGeometry(G.deep, 0.022, L), white, x, y, zc);
+      for (const s of [-1, 1]) add(world, new THREE.BoxGeometry(0.012, 0.04, L), white, x + s * G.deep / 2, y + 0.015, zc);
+    }
+    for (const z of [G.back - 0.025, G.front + 0.025]) add(world, new THREE.BoxGeometry(G.deep + 0.06, G.tall + 0.06, 0.05), [blue, blue, blue, blue, slat, slat], x, (G.tall + 0.06) / 2, z);
+  };
+
+  /** Tapes on one face of a unit: upright near the shelf's edge, leaning back a touch, eye level first, each row centred along it. */
+  const stockFace = (apps: App[], x: number, side: 1 | -1) => {
+    if (!apps.length) return;
+    const L = G.front - G.back, zc = (G.back + G.front) / 2, slot = L / G.per;
+    const rows = Math.min(G.fill.length, Math.ceil(apps.length / G.per));
+    const per = Math.ceil(apps.length / rows);
+    const normal = new THREE.Vector3(side, 0, 0);
+    apps.forEach((a, i) => {
+      const row = Math.floor(i / per), col = i % per, inRow = Math.min(per, apps.length - row * per);
+      const shelf = (G.fill[row] ?? 0.5) + 0.012;
+      const h = hue(a.name);
+      const art = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.35 });
+      const spineMat = new THREE.MeshStandardMaterial({ map: spine(a, h), roughness: 0.4 });
+      void picture(a).then((img) => { art.map = insert(a, img, h); art.needsUpdate = true; });
+      const base = new THREE.Vector3(x + side * (G.deep / 2 - 0.07), shelf + CASE.h / 2, zc + (col - (inRow - 1) / 2) * slot * side);
+      const m = add(world, caseGeo, [spineMat, spineMat, plastic, plastic, art, plastic], base.x, base.y, base.z);
+      m.rotation.order = "YXZ";
+      m.rotation.y = side * Math.PI / 2;
+      m.rotation.x = -0.06;
+      faces.push({ mesh: m, app: a, base, normal });
+    });
+  };
+
+  const stock = () => {
+    dispose(world);
+    world.clear();
+    faces = [];
+    const sections = Stock(field(window, "__stock") ?? []).filter((s) => s.apps.length);
+    // Aisles: one per section, then empty ones going on into the haze. Unit i stands at x = i * pitch; aisle j runs between units j and j+1.
+    const count = sections.length + EMPTY;
+    const right = count * G.pitch;
+    for (let i = 0; i <= count; i++) gondola(i * G.pitch);
+    aisles = Array.from({ length: count }, (_, j) => {
+      const s = sections[j];
+      const x = j * G.pitch + G.pitch / 2;
+      const name = s ? [s.sign[0], s.sign[1]].filter(Boolean).join(" ") : `Aisle ${j + 1}`;
+      if (s) {
+        const half = Math.ceil(s.apps.length / 2);
+        stockFace(s.apps.slice(0, half), j * G.pitch, 1);
+        stockFace(s.apps.slice(half), (j + 1) * G.pitch, -1);
+        if (s.apps[0]) tvOf(world, s.apps[0], x, 2.62, 0.52);
+      }
+      // The sign hanging over the aisle's mouth: the section's name, or just its number.
+      const face = signFace(1.3, 0.34, s ? s.sign : [`Aisle ${j + 1}`], s ? "#1c3fa8" : "#2a3550", ["#ffffff", "#c9d3ea"], ["#ffd23f", "#8a6a00"]);
+      const board = new THREE.MeshStandardMaterial({ map: face, roughness: 0.6 });
+      add(world, new THREE.BoxGeometry(1.3, 0.34, 0.03), [blue, blue, blue, blue, board, board], x, 2.45, G.front + 0.2);
+      for (const dx of [-0.5, 0.5]) add(world, new THREE.BoxGeometry(0.008, CEIL - 2.62, 0.008), bezel, x + dx, (CEIL + 2.62) / 2, G.front + 0.2);
+      return { x, id: s?.id ?? `aisle-${j}`, name };
+    });
+    // The room: yellow paper walls, dark blue-grey carpet, a tiled ceiling full of light panels.
+    const from = -3.2, to = right + 2, w = to - from, mid = (from + to) / 2;
     const wallTex = papered.clone(); wallTex.repeat.set(w / 1.2, CEIL / 1.2); wallTex.needsUpdate = true;
-    add(room, new THREE.PlaneGeometry(w, CEIL), new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.9 }), mid, CEIL / 2, 0);
-    const floor = add(room, new THREE.PlaneGeometry(w, 8), new THREE.MeshStandardMaterial({ map: carpet(), roughness: 1 }), mid, 0, 4);
+    add(world, new THREE.PlaneGeometry(w, CEIL), new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.9 }), mid, CEIL / 2, 0);
+    const floorTex = carpet(); floorTex.repeat.set(w / 0.8, DEPTH / 0.8);
+    const floor = add(world, new THREE.PlaneGeometry(w, DEPTH), new THREE.MeshStandardMaterial({ map: floorTex, roughness: 1 }), mid, 0, DEPTH / 2);
     floor.rotation.x = -Math.PI / 2;
-    const ceil = add(room, new THREE.PlaneGeometry(w, 8), new THREE.MeshStandardMaterial({ map: tiles(), roughness: 1 }), mid, CEIL, 4);
+    const ceilTex = tiles(); ceilTex.repeat.set(w / 1.2, DEPTH / 0.6);
+    const ceil = add(world, new THREE.PlaneGeometry(w, DEPTH), new THREE.MeshStandardMaterial({ map: ceilTex, roughness: 1 }), mid, CEIL, DEPTH / 2);
     ceil.rotation.x = Math.PI / 2;
     const panel = new THREE.MeshBasicMaterial({ color: "#fffdf2" });
-    const panelGeo = new THREE.PlaneGeometry(0.6, 1.2);
-    for (let x = from + 1; x < to; x += 2.4) for (const z of [1.2, 4]) { const p = add(room, panelGeo, panel, x, CEIL - 0.005, z); p.rotation.x = Math.PI / 2; }
+    flicker = new THREE.MeshBasicMaterial({ color: "#fffdf2" });
+    const panelGeo = new THREE.PlaneGeometry(1.2, 0.6);
+    let n = 0;
+    for (let x = from + 1.2; x < to; x += 2.4) for (let z = 1.2; z < DEPTH; z += 2.4) {
+      const p = add(world, panelGeo, n++ === 9 ? flicker : panel, x, CEIL - 0.005, z);
+      p.rotation.x = Math.PI / 2;
+    }
     for (const [x, r] of [[from, Math.PI / 2], [to, -Math.PI / 2]] as const) {
-      const t = papered.clone(); t.repeat.set(8 / 1.2, CEIL / 1.2); t.needsUpdate = true;
-      const end = add(room, new THREE.PlaneGeometry(8, CEIL), new THREE.MeshStandardMaterial({ map: t, roughness: 0.9 }), x, CEIL / 2, 4);
+      const t = papered.clone(); t.repeat.set(DEPTH / 1.2, CEIL / 1.2); t.needsUpdate = true;
+      const end = add(world, new THREE.PlaneGeometry(DEPTH, CEIL), new THREE.MeshStandardMaterial({ map: t, roughness: 0.9 }), x, CEIL / 2, DEPTH / 2);
       end.rotation.y = r;
     }
-    add(room, new THREE.BoxGeometry(w, 0.1, 0.015), brown, mid, 0.05, 0.008);
-    // The doorway at the start: an opening onto more of the same rooms, going on.
+    add(world, new THREE.BoxGeometry(w, 0.1, 0.015), brown, mid, 0.05, 0.008);
+    // Along the back wall: the tapered units, blue sides and white shelves stepping back, empty, under a soffit with the store's name.
+    for (let x = from + 0.4; x + UNIT.w < to - 0.2; x += UNIT.w) {
+      for (const sx of [x, x + UNIT.w]) { const s = add(world, sideGeo, blue, sx + 0.02, 0, 0); s.rotation.y = -Math.PI / 2; }
+      add(world, new THREE.BoxGeometry(UNIT.w, TALL, 0.02), white, x + UNIT.w / 2, TALL / 2, 0.01);
+      for (const y of [...ROWS, TALL - 0.02]) add(world, new THREE.BoxGeometry(UNIT.w, 0.025, deep(y)), white, x + UNIT.w / 2, y, deep(y) / 2);
+    }
+    add(world, new THREE.BoxGeometry(w, 0.5, 0.36), new THREE.MeshStandardMaterial({ color: "#d3c278", roughness: 0.85 }), mid, 2.62 + 0.18, 0.18);
+    const name = signFace(3, 0.42, ["Rusty Buns", "Video"], "#1c3fa8", ["#ffffff", "#c9d3ea"], ["#ffd23f", "#8a6a00"]);
+    add(world, new THREE.BoxGeometry(3, 0.42, 0.05), [blue, blue, blue, blue, new THREE.MeshStandardMaterial({ map: name, roughness: 0.6 }), blue], -1.4, 2.62, 0.4);
+    // The doorway at the left end: an opening onto more of the same rooms.
     const door = paint(256, 400, (g) => {
       for (let i = 0; i < 9; i++) {
         const k = i / 9, x = 128 * k, y = 200 * k * 0.9;
         g.fillStyle = i % 2 ? "#cdbd72" : "#bfae63"; g.fillRect(x, y, 256 - 2 * x, 400 - y - 40 * k);
-        g.fillStyle = "#a99a58"; g.fillRect(x, 400 - 40 * k - 6, 256 - 2 * x, 6);
+        g.fillStyle = "#3d4658"; g.fillRect(x, 400 - 40 * k - 6, 256 - 2 * x, 6);
       }
       g.fillStyle = "#fffbe6"; g.fillRect(118, 160, 20, 14);
     });
-    add(room, new THREE.PlaneGeometry(1.1, 2.15), new THREE.MeshBasicMaterial({ map: door }), -1.6, 1.075, 0.004);
-    add(room, new THREE.BoxGeometry(1.24, 0.07, 0.04), white, -1.6, 2.18, 0.02);
-    for (const x of [-2.18, -1.02]) add(room, new THREE.BoxGeometry(0.07, 2.2, 0.04), white, x, 1.1, 0.02);
-    const name = signFace(2.4, ["Rusty Buns", "Video"]);
-    add(room, new THREE.BoxGeometry(2.4, 0.42, 0.06), [white, white, white, white, new THREE.MeshStandardMaterial({ map: name, roughness: 0.8 }), white], -1.6, 2.7, 0.03);
-    span = { from: -1.6, to: Math.max(-1.6, len - 1) };
-  };
-
-  /** One section: its shelving bays, cabinets, soffit with sign and TVs, and its cases. Returns where the next section starts. */
-  const buildSection = (s: Section, x0: number) => {
-    const units = Math.max(2, Math.ceil(s.apps.length / (UNIT.per * 3)));
-    const w = units * UNIT.w, cx = x0 + w / 2;
-    const g = new THREE.Group();
-    stockGroup.add(g);
-    // The bays, after the owner's photo of a video-store unit: blue side panels that taper from deep at the floor to shallow at the
-    // top, white shelves that step back as they go up (each as deep as the sides where it sits), a white back and a white top board.
-    for (let u = 0; u <= units; u++) {
-      const side = add(g, sideGeo, blue, x0 + u * UNIT.w + 0.02, 0, 0);
-      side.rotation.y = -Math.PI / 2;
-    }
-    add(g, new THREE.BoxGeometry(w, TALL, 0.02), white, cx, TALL / 2, 0.01);
-    for (const y of [...ROWS, TALL - 0.02]) add(g, new THREE.BoxGeometry(w, 0.025, deep(y)), white, cx, y, deep(y) / 2);
-    // The soffit: the section's name, and TVs showing its first apps.
-    const soffitY = 2.55;
-    add(g, new THREE.BoxGeometry(w + 0.2, 0.56, 0.5), [white, white, white, white, new THREE.MeshStandardMaterial({ map: signFace(w + 0.2, s.sign), roughness: 0.85 }), white], cx, soffitY, 0.25);
-    const shown = s.apps.slice(0, units);
-    shown.forEach((a, i) => {
-      const tx = x0 + 0.3 + i * 0.5;
-      add(g, new THREE.BoxGeometry(0.42, 0.34, 0.12), bezel, tx, soffitY - 0.02, 0.52);
-      const screen = new THREE.MeshBasicMaterial({ color: "#20242c" });
-      add(g, new THREE.PlaneGeometry(0.36, 0.27), screen, tx, soffitY - 0.02, 0.581);
-      void picture(a).then((img) => { if (img) { const t = new THREE.Texture(img); t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; screen.map = t; screen.color.set("#ffffff"); screen.needsUpdate = true; } });
-    });
-    // The tapes: one per spot, standing near the shelf's front edge and leaning back a touch. They fill the eye-level shelf first,
-    // then the ones round it, each row centred in the bays.
-    const slot = UNIT.w / UNIT.per;
-    const rows = Math.min(3, Math.ceil(s.apps.length / 4));
-    const per = Math.min(units * UNIT.per, Math.ceil(s.apps.length / rows));
-    s.apps.forEach((a, i) => {
-      const row = Math.floor(i / per), col = i % per;
-      const inRow = Math.min(per, s.apps.length - row * per);
-      const shelf = (FILL[row % FILL.length] ?? 0.5) + 0.013;
-      const x = cx + (col - (inRow - 1) / 2) * slot;
-      const h = hue(a.name);
-      const art = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.35 });
-      const side = new THREE.MeshStandardMaterial({ map: spine(a, h), roughness: 0.4 });
-      void picture(a).then((img) => { art.map = insert(a, img, h); art.needsUpdate = true; });
-      const z = deep(shelf) - 0.07;
-      const m = add(g, caseGeo, [side, side, plastic, plastic, art, plastic], x, shelf + CASE.h / 2, z);
-      m.rotation.x = -0.06;
-      faces.push({ mesh: m, app: a, z });
-    });
-    stops.push({ x: cx, id: s.id, name: [s.sign[0], s.sign[1]].filter(Boolean).join(" ") });
-    return x0 + w + GAP;
-  };
-
-  const stock = () => {
-    dispose(stockGroup);
-    stockGroup.clear();
-    faces = [];
-    stops = [];
-    let x = 0;
-    for (const s of Stock(field(window, "__stock") ?? [])) if (s.apps.length) x = buildSection(s, x);
-    buildRoom(Math.max(x, 2));
-    target = Math.min(Math.max(target, span.from), span.to);
+    const d = add(world, new THREE.PlaneGeometry(1.6, 2.2), new THREE.MeshBasicMaterial({ map: door }), from + 0.004, 1.1, 4.5);
+    d.rotation.y = Math.PI / 2;
+    at.aisle = Math.min(at.aisle, aisles.length - 1);
     label();
   };
 
-  // The walk: a target point on the track, eased toward; a small look with the pointer.
-  let target = 1.0, at = target, look = { x: 0, y: 0 };
+  // Where you stand: which aisle, how far in (0 at the front walkway, 1 halfway down), and which way you face inside (-1 left shelf,
+  // 0 down the aisle, 1 right shelf). The camera eases toward it.
+  const at = { aisle: 0, inside: false, face: 0 as -1 | 0 | 1 };
   const here = document.getElementById("walk-here");
+  const inBtn = document.getElementById("walk-in");
   const label = () => {
-    const near = stops.reduce<(typeof stops)[number] | undefined>((b, s) => (!b || Math.abs(s.x - target) < Math.abs(b.x - target) ? s : b), undefined);
-    if (here) here.textContent = target < (stops[0]?.x ?? 0) - 1 ? "The way in" : near?.name ?? "";
+    const a = aisles[at.aisle];
+    const side = at.face < 0 ? ", left shelf" : at.face > 0 ? ", right shelf" : "";
+    if (here) here.textContent = a ? `${a.name}${at.inside ? side : ""}` : "";
+    if (inBtn) { inBtn.textContent = at.inside ? "Back out" : "Walk in"; inBtn.setAttribute("aria-label", at.inside ? "Back out of the aisle" : "Walk into the aisle"); }
   };
-  const walk = (dir: number) => {
-    const xs = [span.from, ...stops.map((s) => s.x)];
-    const next = dir > 0 ? xs.find((x) => x > target + 0.05) : [...xs].reverse().find((x) => x < target - 0.05);
-    if (next !== undefined) target = next;
+  const side = (dir: 1 | -1) => {
+    if (at.inside) at.face = Math.max(-1, Math.min(1, at.face + dir)) as -1 | 0 | 1;
+    else at.aisle = Math.max(0, Math.min(aisles.length - 1, at.aisle + dir));
     label();
   };
-  document.getElementById("walk-left")?.addEventListener("click", () => walk(-1));
-  document.getElementById("walk-right")?.addEventListener("click", () => walk(1));
+  const enter = (go: boolean) => { at.inside = go; at.face = go ? -1 : 0; label(); };
+  document.getElementById("walk-left")?.addEventListener("click", () => side(-1));
+  document.getElementById("walk-right")?.addEventListener("click", () => side(1));
+  inBtn?.addEventListener("click", () => enter(!at.inside));
   addEventListener("store:goto", (e) => {
-    const id = e instanceof CustomEvent ? e.detail : undefined;
-    const s = stops.find((t) => t.id === id);
-    if (s) { target = s.x; label(); }
+    const i = aisles.findIndex((a) => a.id === (e instanceof CustomEvent ? e.detail : ""));
+    if (i >= 0) { at.aisle = i; enter(false); }
   });
   canvas.addEventListener("keydown", (e) => {
-    if (e.key === "ArrowLeft") { walk(-1); e.preventDefault(); }
-    if (e.key === "ArrowRight") { walk(1); e.preventDefault(); }
+    const k = { ArrowLeft: () => side(-1), ArrowRight: () => side(1), ArrowUp: () => enter(true), ArrowDown: () => enter(false) }[e.key];
+    if (k) { k(); e.preventDefault(); }
   });
-  canvas.addEventListener("wheel", (e) => {
-    if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
-    target = Math.min(Math.max(target + e.deltaX * 0.004, span.from), span.to);
-    label();
-    e.preventDefault();
-  }, { passive: false });
 
-  // Drag to walk; a tap (little movement) on a case turns it over.
+  // A swipe walks (sideways between aisles or turning, up to walk in, down to back out); a tap on a tape turns it over.
   const ray = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
   const hit = (e: PointerEvent) => {
@@ -363,25 +394,23 @@ if (ok && box && canvas) {
     const m = ray.intersectObjects(faces.map((f) => f.mesh))[0]?.object;
     return faces.find((f) => f.mesh === m);
   };
-  let drag: { x: number; t: number; moved: number } | null = null;
+  let drag: { x: number; y: number } | null = null;
   let hover: Facing | undefined;
-  canvas.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, t: target, moved: 0 }; canvas.setPointerCapture(e.pointerId); });
+  let look = { x: 0, y: 0 };
+  canvas.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); });
   canvas.addEventListener("pointermove", (e) => {
     const r = canvas.getBoundingClientRect();
     look = { x: ((e.clientX - r.left) / r.width - 0.5) * 2, y: ((e.clientY - r.top) / r.height - 0.5) * 2 };
-    if (drag) {
-      drag.moved = Math.max(drag.moved, Math.abs(e.clientX - drag.x));
-      target = Math.min(Math.max(drag.t - ((e.clientX - drag.x) / r.width) * 4.5, span.from), span.to);
-      label();
-    }
-    hover = drag && drag.moved > 6 ? undefined : hit(e);
-    canvas.style.cursor = hover ? "pointer" : drag ? "grabbing" : "grab";
+    hover = drag ? undefined : hit(e);
+    canvas.style.cursor = hover ? "pointer" : "grab";
   });
   canvas.addEventListener("pointerup", (e) => {
-    const tap = drag && drag.moved < 6;
+    if (!drag) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     drag = null;
-    const f = tap ? hit(e) : undefined;
-    if (f) dispatchEvent(new CustomEvent("store:turn", { detail: f.app.name }));
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) side(dx < 0 ? 1 : -1);
+    else if (Math.abs(dy) > 50) enter(dy < 0);
+    else { const f = hit(e); if (f) dispatchEvent(new CustomEvent("store:turn", { detail: f.app.name })); }
   });
   canvas.addEventListener("pointerleave", () => { hover = undefined; look = { x: 0, y: 0 }; });
 
@@ -390,7 +419,7 @@ if (ok && box && canvas) {
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
-    camera.fov = w < h ? 70 : 55;
+    camera.fov = w < h ? 72 : 58;
     camera.updateProjectionMatrix();
   };
   new ResizeObserver(fit).observe(canvas);
@@ -398,22 +427,31 @@ if (ok && box && canvas) {
   // Draw only while the store is on screen.
   let visible = false;
   new IntersectionObserver(([e]) => { visible = !!e?.isIntersecting; if (visible) requestAnimationFrame(frame); }).observe(canvas);
-  const aim = new THREE.Vector3();
+  const eye = new THREE.Vector3(G.pitch / 2, 1.6, WALKWAY), aim = new THREE.Vector3(G.pitch / 2, 1.3, 0);
+  const wantEye = new THREE.Vector3(), wantAim = new THREE.Vector3(), out = new THREE.Vector3();
+  let tick = 0;
   function frame() {
     if (!visible) return;
-    at = reduced ? target : at + (target - at) * 0.08;
-    camera.position.set(at + look.x * 0.12, EYE.y - look.y * 0.06, camera.aspect < 1 ? 2.2 : EYE.z);
-    aim.set(at + look.x * 0.5, EYE.aim - look.y * 0.3, 0);
+    const x = aisles[at.aisle]?.x ?? G.pitch / 2;
+    const z = at.inside ? INSIDE : WALKWAY;
+    wantEye.set(x + look.x * 0.08, 1.6 - look.y * 0.05, z);
+    if (!at.inside || at.face === 0) wantAim.set(x + look.x * 0.6, 1.25 - look.y * 0.3, z - 4);
+    else wantAim.set(x + at.face * 1.5, 1.05 - look.y * 0.3, z - 0.35 + look.x * at.face * 0.6);
+    const k = reduced ? 1 : 0.07;
+    eye.lerp(wantEye, k);
+    aim.lerp(wantAim, k);
+    camera.position.copy(eye);
     camera.lookAt(aim);
     for (const f of faces) {
-      const out = f === hover ? 0.22 : 0;
-      f.mesh.position.z += (f.z + out - f.mesh.position.z) * 0.25;
-      f.mesh.rotation.x += ((f === hover ? 0.05 : -0.04) - f.mesh.rotation.x) * 0.25;
+      out.copy(f.normal).multiplyScalar(f === hover ? 0.16 : 0).add(f.base);
+      f.mesh.position.lerp(out, 0.25);
     }
+    // One tube in the ceiling buzzes now and then.
+    if (flicker && !reduced) flicker.color.set(++tick % 400 < 6 && tick % 2 ? "#b9b39a" : "#fffdf2");
     renderer.render(scene, camera);
     requestAnimationFrame(frame);
   }
 
   addEventListener("store:stock", stock);
-  void document.fonts.ready.then(() => { stock(); target = stops[0]?.x ?? 1; at = target; label(); fit(); });
+  void document.fonts.ready.then(() => { stock(); fit(); });
 }
