@@ -6,7 +6,7 @@
 // return. The chain is in slots (a pedalboard's): each slot runs as its own stage over
 // a block, timed (`loads`), and from the first stereo slot on every stage runs once per side.
 // `Rig` streams block by block (the amp page's audio thread runs it); `runRig` does a whole buffer at once.
-import { Circuit, type Netlist } from "./mna.ts";
+import { Circuit, controlSlots, type Netlist } from "./mna.ts";
 import { Convolver, cabIR, type Mic } from "./cab.ts";
 import { butter8, chain, type Biquad } from "./filters.ts";
 import { DEFAULT_POWER, PushPull, type Fault, type PowerSpec, type Trem } from "./power.ts";
@@ -20,6 +20,20 @@ import { machine, type LoopSpec, type Machine, type MachineCircuits } from "./ma
  * recovers slowly. Those lags, not the LFO, are where an optical effect's sound comes from.
  */
 export interface Mod { ctl: string; hz?: number; sens?: number; from?: number; to?: number; pow?: number; lag?: [number, number][] }
+
+/**
+ * A link's mods as numbers for the Rust rig (solver.rs `ModRun`): `[count]`, then per mod
+ * `[slot, hz, sens, from, to, pow, lags, rise, fall, …]`, its slot as `controlSlots(net)` numbers it.
+ */
+export function encodeMods(net: Netlist, mods: readonly Mod[] = []): Float64Array {
+  const slots = controlSlots(net);
+  return Float64Array.from([mods.length, ...mods.flatMap((m) => {
+    const slot = slots.get(m.ctl);
+    if (slot === undefined) throw new Error(`no part listens to control "${m.ctl}"`);
+    const lag = m.lag ?? [];
+    return [slot, m.hz ?? 0, m.sens ?? 1, m.from ?? 0, m.to ?? 1, m.pow ?? 1, lag.length, ...lag.flat()];
+  })]);
+}
 
 /** A link in the rig: a circuit, with an optional volume pot (0 to 1) ahead of it, and what moves its controls. */
 export interface Link { net: Netlist; gain?: number; mods?: Mod[] }

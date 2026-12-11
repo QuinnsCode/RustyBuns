@@ -1,7 +1,7 @@
 // The circuit amp in Rust (native/crates/q_amp/src/solver.rs), compiled into
 // the same wasm as the engine, behind the same knobs as `Rig` in rig.ts.
 import type { Exports } from "../engine/wasm.ts";
-import { DEFAULT_POWER, SCOPE_SAMPLES, cabIR, encodeNetlist, nodeNumbers, type Fault, type Mic, type Netlist, type RigSpec, type ScopeAt, type Trem } from "@rustybuns/gear/circuit";
+import { DEFAULT_POWER, SCOPE_SAMPLES, cabIR, encodeMods, encodeNetlist, nodeNumbers, type Fault, type Mic, type Mod, type Netlist, type RigSpec, type ScopeAt, type Trem } from "@rustybuns/gear/circuit";
 
 const CHUNK = 512;
 
@@ -24,7 +24,7 @@ export class WasmRig {
     this.setTrem(o.trem);
     if (spec.cab) this.setCab(cabIR(spec.cab, sampleRate));
     for (const l of spec.links) {
-      if (this.send(l.net, (p, n) => x.fm_amp_push(this.h, p, n, l.gain ?? 1)) < 0) {
+      if (this.send([encodeNetlist(l.net), encodeMods(l.net, l.mods)], ([p, n, mp, mn]) => x.fm_amp_push(this.h, p, n, mp, mn, l.gain ?? 1)) < 0) {
         x.fm_amp_free(this.h);
         throw new Error("rust amp refused a circuit: a node with no path to ground?");
       }
@@ -35,12 +35,15 @@ export class WasmRig {
     this.lv = x.fm_alloc(Math.max(1, this.links));
   }
 
-  /** Copies a netlist into wasm memory for `call`, then frees it. */
-  private send(net: Netlist | Float64Array, call: (ptr: number, len: number) => number): number {
-    const d = net instanceof Float64Array ? net : encodeNetlist(net), p = this.x.fm_alloc_f64(d.length);
-    new Float64Array(this.x.memory.buffer, p, d.length).set(d);
-    const r = call(p, d.length);
-    this.x.fm_dealloc_f64(p, d.length);
+  /** Copies arrays into wasm memory for `call` (each one's pointer, then its length), then frees them. */
+  private send(ds: Float64Array[], call: (at: number[]) => number): number {
+    const at = ds.flatMap((d) => {
+      const p = this.x.fm_alloc_f64(d.length);
+      new Float64Array(this.x.memory.buffer, p, d.length).set(d);
+      return [p, d.length];
+    });
+    const r = call(at);
+    for (let k = 0; k < at.length; k += 2) this.x.fm_dealloc_f64(at[k], at[k + 1]);
     return r;
   }
 
@@ -52,16 +55,17 @@ export class WasmRig {
   setTrem(t?: Trem): void { this.x.fm_amp_set_trem(this.h, t?.hz ?? 0, t?.depth ?? 0); }
   /** The impulse response is made here (cab.ts) and handed over; Rust only convolves. */
   setMic(mic: Mic): void { this.setCab(cabIR(mic, this.sampleRate)); }
-  setCab(ir: Float64Array): void { this.send(ir, (p, n) => { this.x.fm_amp_set_cab(this.h, p, n); return 0; }); }
+  setCab(ir: Float64Array): void { this.send([ir], ([p, n]) => { this.x.fm_amp_set_cab(this.h, p, n); return 0; }); }
   get fault(): Fault | null { return this.x.fm_amp_fault(this.h) ? "open-load" : null; }
   get supply(): number { return this.x.fm_amp_supply(this.h); }
-  setLink(i: number, net: Netlist): void {
-    if (!this.send(net, (p, n) => this.x.fm_amp_set_link(this.h, i >>> 0, p, n))) throw new Error(`rust amp refused link ${i}`);
+  /** As `Rig.setLink`: a new circuit and its mods (none if left out), their LFOs carrying on. */
+  setLink(i: number, net: Netlist, mods?: Mod[]): void {
+    if (!this.send([encodeNetlist(net), encodeMods(net, mods)], ([p, n, mp, mn]) => this.x.fm_amp_set_link(this.h, i >>> 0, p, n, mp, mn))) throw new Error(`rust amp refused link ${i}`);
     this.nets[i] = net;
     if (this.at?.link === i) this.setScope(this.at);
   }
 
-  /** As `Rig.setScope`, on a node (the Rust rig has no mods, so no control nets). */
+  /** As `Rig.setScope`, on a node (not yet on a mod's control net). */
   setScope(at: ScopeAt | null): boolean {
     const net = at ? this.nets[at.link] : undefined, node = at && net ? nodeNumbers(net).get(at.net) ?? -1 : -1;
     const ok = node >= 0 && !!this.x.fm_amp_set_scope(this.h, at?.link ?? -1, node);

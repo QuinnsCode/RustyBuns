@@ -17,6 +17,11 @@
 // A transistor array (CA3046, CA3086, THAT340, or a matched pair: LM394, SSM2210, SSM2212), by its part number,
 // labels each transistor's pins C1/B1/E1, C2/B2/E2 … and becomes that many BJTs, U1Q1, U1Q2 and so on. A
 // CA3046/3086's Q1 and Q2 share one emitter pin (the diff pair): label it E1. Its substrate pin is ignored.
+// A CD4066 (by its part number) labels each switch INA/OUTA/CTLA … D, and a CD4053 its three two-way switches
+// X/X0/X1 (picked by A), Y/Y0/Y1 (B), Z/Z0/Z1 (C), with INH tied low (to VDD, all are off). Each switch is a
+// `VarR` switch on the control net its CTL or select pin sits on (a rig `Mod`'s `ctl`, 0 to 1 of VDD): on at
+// half the supply or more, the datasheet's Ron at VDD − VSS (VEE on a 4053), so VDD wants a `supplies` entry;
+// off, 1 GΩ. A control pin tied to VDD or VSS makes the switch a plain resistor or nothing.
 // A net named in `supplies` gets a DC source to ground.
 // Knobs and part swaps reach the board by part name (`knobs`, `values`, `diodes`).
 //
@@ -60,7 +65,20 @@ export type BoardPart = Named<Part>;
  * A board read out of its circuit JSON: its parts, its named nets, and the PCB's size in millimetres if the JSON has its `pcb_board`.
  * `node(key)` is the node a connectivity key (a schematic trace's `data-subcircuit-connectivity-map-key`) is in the netlist.
  */
-export interface Board { parts: BoardPart[]; nets: string[]; mm: { w: number; h: number } | null; node: (key: string) => string }
+export interface Board { parts: BoardPart[]; nets: string[]; mm: { w: number; h: number } | null; node: (key: string) => string; switches: Record<string, AnalogSwitch> }
+
+/** An analog switch's channel (a CD4066's, a CD4053's) by part name: its supply nets, and whether a high control closes it. */
+export interface AnalogSwitch { vdd: string; low: string; high: boolean }
+
+/** A CD4000B analog switch's typical Ron (CD4066B and CD4053B alike) at VDD − VSS of 5, 10 and 15 V. */
+const SWITCH_RON: [number, number][] = [[5, 470], [10, 180], [15, 125]];
+/** An open CMOS switch: its leakage as a resistance. */
+export const SWITCH_OFF = 1e9;
+/** A CD4066 or CD4053's on resistance at a supply span of `volts`, between the datasheet's points (held at 5 and 15 V). */
+export function switchRon(volts: number): number {
+  const v = Math.min(15, Math.max(5, volts)), [[v0, r0], [v1, r1]] = v <= 10 ? SWITCH_RON : SWITCH_RON.slice(1);
+  return r0 + ((r1 - r0) * (v - v0)) / (v1 - v0);
+}
 
 /** A pot on the board: its name (the knob's) and its full resistance. */
 export interface BoardPot { name: string; ohms: number }
@@ -160,6 +178,7 @@ export function readBoard(json: unknown, o: ReadOptions = {}): Board {
   const ground = new Set(o.acGround);
   for (const n of nets) if (n.subcircuit_connectivity_map_key) netName.set(n.subcircuit_connectivity_map_key, n.is_ground || ground.has(n.name) ? "gnd" : n.name);
   const skip = new Set(o.leaveOut);
+  const switches: Record<string, AnalogSwitch> = {};
   const nodeOf = (p: ReturnType<typeof Port>) => {
     const key = p.subcircuit_connectivity_map_key;
     return key ? netName.get(key) ?? key : `open:${p.source_port_id}`;
@@ -230,6 +249,27 @@ export function readBoard(json: unknown, o: ReadOptions = {}): Board {
           return [c, b, e].every((n) => n.startsWith("open:")) ? [] : [{ name: `${name}Q${k}`, kind: "BJT", c, b, e, pnp, ge: false }];
         });
       }
+      const sw = mpn && /^(CD)?4066/i.test(mpn) ? 4066 : mpn && /^(CD)?4053/i.test(mpn) ? 4053 : 0;
+      /** One switch's channel, a to b, closed by `ctl` high (or low, `high` false); none if both ends are open. */
+      const switchChannel = (part: string, a: string, b: string, ctl: string, high: boolean, vdd: string, low: string): BoardPart[] => {
+        if (a.startsWith("open:") && b.startsWith("open:")) return [];
+        if (ctl.startsWith("open:")) throw new Error(`${part}: its control pin is open; put it on a net a mod moves, or tie it to VDD or VSS`);
+        switches[part] = { vdd, low, high };
+        const ron = switchRon(9);
+        return [{ name: part, kind: "VarR", a, b, ctl, switch: true, ...(high ? { hi: SWITCH_OFF, lo: ron } : { hi: ron, lo: SWITCH_OFF }) }];
+      };
+      if (sw === 4066) {
+        const vdd = label("VDD"), vss = label("VSS");
+        return UNITS.filter((u) => names.has(`IN${u}`) && names.has(`OUT${u}`) && names.has(`CTL${u}`))
+          .flatMap((u) => switchChannel(name + u, label(`IN${u}`), label(`OUT${u}`), label(`CTL${u}`), true, vdd, vss));
+      }
+      if (sw === 4053) {
+        const vdd = label("VDD"), vss = label("VSS"), low = names.has("VEE") ? label("VEE") : vss, inh = label("INH");
+        if (inh === vdd) return [];
+        if (inh !== vss && inh !== low && inh !== "gnd") throw new Error(`${name}: INH is on ${inh}; tie it to VSS (to VDD, every switch is off)`);
+        return [["X", "A"], ["Y", "B"], ["Z", "C"]].flatMap(([x, sel]) => [false, true].flatMap((high) =>
+          switchChannel(`${name}${x}${high ? 1 : 0}`, label(x), label(`${x}${high ? 1 : 0}`), label(sel), high, vdd, low)));
+      }
       if (units.length) {
         return units.map((u): BoardPart => names.has(`IABC${u}`)
           ? { name: name + u, kind: "OTA", plus: label(`INP${u}`), minus: label(`INN${u}`), out: label(`OUT${u}`), abc: label(`IABC${u}`) }
@@ -255,7 +295,7 @@ export function readBoard(json: unknown, o: ReadOptions = {}): Board {
     }
     throw new Error(`${name}: no model for ${c.ftype} yet`);
   });
-  return { parts, nets: nets.map((n) => n.name), mm, node: (key) => netName.get(key) ?? key };
+  return { parts, nets: nets.map((n) => n.name), mm, node: (key) => netName.get(key) ?? key, switches };
 }
 
 /** The board's pots, in the order they were drawn. */
@@ -266,6 +306,15 @@ function channel(name: string, p: Part): { a: string; b: string } {
   if (p.kind === "JFET") return { a: p.d, b: p.s };
   if (p.kind === "LDR" || p.kind === "VarR" || p.kind === "R" || p.kind === "Pot") return { a: p.a, b: p.kind === "Pot" ? p.w : p.b };
   throw new Error(`${name}: a ${p.kind} has no channel a control can move; draw a JFET, an LDR or a pot`);
+}
+
+/** An analog switch's channel at the board's supply: a `VarR` switch, or, with its control tied to a rail, a resistor or nothing. */
+function switchParts(name: string, p: Part & { kind: "VarR" }, sw: AnalogSwitch, supplies: Record<string, number> = {}): Part[] {
+  const vdd = supplies[sw.vdd];
+  if (vdd === undefined) throw new Error(`${name}: give its VDD net (${sw.vdd}) a \`supplies\` entry; its on resistance follows the supply`);
+  const ron = switchRon(vdd - (supplies[sw.low] ?? 0));
+  if (p.ctl === sw.vdd || p.ctl === sw.low || p.ctl === "gnd") return (p.ctl === sw.vdd) === sw.high ? [{ kind: "R", a: p.a, b: p.b, ohms: ron }] : [];
+  return [{ ...p, ...(sw.high ? { hi: SWITCH_OFF, lo: ron } : { hi: ron, lo: SWITCH_OFF }) }];
 }
 
 /** A board's JSON as a netlist the solver runs. Throws, naming the part, on what it can't model. */
@@ -282,8 +331,9 @@ export function netlistOf(board: Board, o: BoardOptions = {}): Netlist {
   for (const { name, ...p } of board.parts) {
     const value = o.values?.[name];
     if (value !== undefined && value <= 0) continue;
-    const moved = o.moved?.[name];
-    if (moved) parts.push({ kind: "VarR", ...channel(name, p), ...moved });
+    const moved = o.moved?.[name], sw = board.switches[name];
+    if (!moved && sw && p.kind === "VarR") parts.push(...switchParts(name, p, sw, o.supplies));
+    else if (moved) parts.push({ kind: "VarR", ...channel(name, p), ...moved });
     else if (p.kind === "VarR" && !p.ctl) throw new Error(`${name}: a photocell with nothing lighting it; name it in \`moved\``);
     else if (p.kind === "R") parts.push({ ...p, ohms: value ?? p.ohms, ...(o.noisy?.includes(name) ? { noisy: true } : {}) });
     else if (p.kind === "C") parts.push({ ...p, farads: value ?? p.farads });

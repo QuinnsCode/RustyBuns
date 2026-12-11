@@ -60,6 +60,9 @@ const NAMED: [RegExp, Source][] = [
   // CA3046/CA3086, LM394 and SSM2210 read off a board but aren't listed: no current maker sells them.
   [/^THAT340/, { maker: "THAT Corporation", mpn: "THAT340S14-U", what: "matched NPN/PNP transistor array, SOIC-14" }],
   [/^SSM2212/, { maker: "Analog Devices", mpn: "SSM2212RZ", what: "matched NPN pair, SOIC-8" }],
+  // Analog switches (#7679): a chopper, a soft-touch bypass, a stutter.
+  [/^CD4066/, { maker: "Texas Instruments", mpn: "CD4066BM96", what: "quad analog switch, SOIC-14" }],
+  [/^CD4053/, { maker: "Texas Instruments", mpn: "CD4053BM96", what: "triple 2-channel analog switch, SOIC-16" }],
   [/^CD4049UB$/, { maker: "Texas Instruments", mpn: "CD4049UBM96", what: "hex inverting buffer, SOIC-16" }],
   [/^LM78L09$/, { maker: "Texas Instruments", mpn: "LM78L09ACMX/NOPB", what: "9 V regulator, SOIC-8" }],
   [/^(MIDI in|UPDI):/, { maker: "Würth", mpn: "61300311121", what: "1×3 pin header 2.54 mm" }],

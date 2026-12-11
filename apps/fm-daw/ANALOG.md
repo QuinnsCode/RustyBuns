@@ -8,7 +8,7 @@ What we are not doing: copying products. We name a circuit by what it does ("two
 
 ## 1. More parts in the solver
 
-The solver knew R, C, V, diode, op-amp and 12AX7. Almost every classic pedal and amp needs only a few more. The first six rows are in (#4826): `BJT`, `JFET`, `L`, `Pot` (`Circuit.setPot` and `Rig.setPot` turn it live, gliding over 10 ms), `LDR` and `OTA` in `mna.ts` and `circuit.rs`, with their textbook numbers in `test/circuit.test.ts`. In TypeScript only (not `circuit.rs` yet) there is also a rail-less op-amp and a `VarR`: a resistor a control moves (a rig `Mod`: an LFO or the signal's envelope), standing in for a JFET's channel, an LDR under a lamp or LED, or a pot under a foot. The effects in `src/circuit/effects.ts` use them:
+The solver knew R, C, V, diode, op-amp and 12AX7. Almost every classic pedal and amp needs only a few more. The first six rows are in (#4826): `BJT`, `JFET`, `L`, `Pot` (`Circuit.setPot` and `Rig.setPot` turn it live, gliding over 10 ms), `LDR` and `OTA` in `mna.ts` and `circuit.rs`, with their textbook numbers in `test/circuit.test.ts`. There is also a `VarR`: a resistor a control moves (a rig `Mod`: an LFO or the signal's envelope), standing in for a JFET's channel, an LDR under a lamp or LED, a pot under a foot, or, as a `switch`, a CD4066 or CD4053's channel (its Ron above half the supply, 1 GΩ below). It and the rig's mods are in Rust too (#7679); a rail-less op-amp is still TypeScript only. The effects in `src/circuit/effects.ts` use them:
 
 | Part | Model | What it opens up |
 |---|---|---|
@@ -170,7 +170,7 @@ Those are at 48 kHz; at 96 and 192 kHz the cost per sample stays within 10% (ove
 - **Rust is only 1.5× the TypeScript.** Bun's JIT does well on this flat f64 loop; the cost is in the algorithm, not the language. Most of it is the Newton loop: for each iteration it builds the ports' Jacobian as a dense `ports³` product, though most entries are zero.
 - **Why the M7 misses:** the same f64 code on a 480 MHz M7 runs at about one instruction per cycle against the M1's four or more, its f64 unit is slower than its f32 one, and `exp` (every diode, every iteration) is in software. That is 3 to 6 times the M1's cycles: 8,000 to 15,000 for Q Drive at 48 kHz on average, and real time is set by the hard samples (18 iterations, about 4 times the mean). A board run would only confirm it, so we didn't build for `thumbv7em-none-eabihf` (the crate needs `std` today, and a board is the owner's to buy).
 - **A Cortex-A board fits:** a Pi-class Cortex-A72 at 1.5 GHz is about a third of an M1 core, so Q Drive at 4× (192 kHz) takes about 2.5 µs of its 5.2 µs, with room for one pedal but not a tube amp behind it.
-- **Not in Rust yet:** Q Phase, Q Vibe, Q Wah, Q Envelope and Q Octave (a rail-less op-amp), Q Trem and Q Squeeze (`VarR`). In TypeScript they cost 170 ns (Q Trem) to 2,430 ns (Q Octave) per sample.
+- **Not in Rust yet:** Q Phase, Q Vibe, Q Wah, Q Envelope and Q Octave (a rail-less op-amp). Q Trem and Q Squeeze (`VarR`, moved by the rig's mods) are since #7679. In TypeScript the seven cost 170 ns (Q Trem) to 2,430 ns (Q Octave) per sample.
 - **To fit an M7** (#5109): a sparse Jacobian, a cap on iterations per sample, an f32 build, then `no_std` and a cycle count on a board.
 
 ### Fitting a Cortex-M7: the first two steps (#5109)

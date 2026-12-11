@@ -5,7 +5,7 @@
 // what the TypeScript solver plays (skipped, with a note, when the wasm isn't built).
 import { existsSync, readFileSync } from "node:fs";
 import { expect, setDefaultTimeout, test } from "bun:test";
-import { B_PLUS, Circuit, PushPull, Rig, cabIR, gainAt, runRig, type Netlist, type RigSpec } from "@rustybuns/gear/circuit";
+import { B_PLUS, Circuit, PushPull, Rig, cabIR, gainAt, runRig, type Mod, type Netlist, type RigSpec } from "@rustybuns/gear/circuit";
 import { BOARDS, STEPS, stepValue, farads, fuzz, hardClip, overdrive, sockets, toneStack, triodeStage } from "../src/circuit/circuits.ts";
 import { AMPS, DEFAULT_ROOM, PEDALS, RIGS, buildRig, tremHz } from "../src/circuit/amps.ts";
 import { riff } from "../src/circuit/riff.ts";
@@ -357,6 +357,35 @@ test("a CA3046 drawn as a diff pair splits its 1 mA tail evenly, and a THAT340 r
   expect(readBoard(that).parts.map((p) => p.kind === "BJT" && [p.name, p.pnp])).toEqual([["U2Q1", false], ["U2Q2", false], ["U2Q3", true], ["U2Q4", true]]);
 });
 
+/** An analog switch chip on a board, 10k from OUT to ground after it. */
+const switchBoard = (part: string, pins: [string, string][]) => board([
+  { name: "R1", ftype: "simple_resistor", resistance: 10e3, pins: [["pin1", "OUT"], ["pin2", "gnd"]] },
+  { name: "U1", ftype: "simple_chip", manufacturer_part_number: part, pins },
+]);
+/** A CD4066's switch A from IN to OUT, its control on CHOP; the other three open. */
+const chop4066 = switchBoard("CD4066BM96", [["VDD", "VCC"], ["VSS", "gnd"], ["INA", "IN"], ["OUTA", "OUT"], ["CTLA", "CHOP"], ...["B", "C", "D"].flatMap((u): [string, string][] => [[`IN${u}`, ""], [`OUT${u}`, ""], [`CTL${u}`, ""]])]);
+/** A CD4053's X picks IN (A low) or ground (A high) onto OUT, A on SEL; Y and Z open. */
+const pick4053 = switchBoard("CD4053BM96", [["VDD", "VCC"], ["VSS", "gnd"], ["VEE", "gnd"], ["INH", "gnd"], ["X", "OUT"], ["X0", "IN"], ["X1", "gnd"], ["A", "SEL"], ["B", "gnd"], ["C", "gnd"], ...["Y", "Z"].flatMap((x): [string, string][] => [[x, ""], [`${x}0`, ""], [`${x}1`, ""]])]);
+
+test("a CD4066 chopping a 1 kHz sine with a 5 Hz square halves its power, and a CD4053 picks one way at a time", () => {
+  const net = boardToNetlist(chop4066, { supplies: { VCC: 9 } });
+  const ms = (x: Float32Array) => x.reduce((a, v) => a + v * v, 0) / x.length;
+  const play = (mods: Mod[]) => { const out = new Float32Array(SR); new Rig({ inputVolts: 1, power: 0, cab: null, links: [{ net, mods }] }, SR).process(sine(1000, 1, 0.5), out); return ms(out); };
+  // Held on: 10k under the 4066's Ron at 9 V (about 240 Ω), not a wire. Its LFO is past half the supply half the time.
+  const on = play([{ ctl: "CHOP", from: 1, to: 1 }]);
+  inRange("held on: 10k / (10k + Ron)", Math.sqrt(on / ms(sine(1000, 1, 0.5))), 0.97, 0.98);
+  inRange("held off: a gigohm", play([{ ctl: "CHOP", from: 0, to: 0 }]) / on, 0, 1e-8);
+  inRange("chopped at 5 Hz: half the power", play([{ ctl: "CHOP", hz: 5 }]) / on, 0.47, 0.53);
+  expect(() => boardToNetlist(chop4066)).toThrow(/supplies/);
+
+  // On 15 V, Ron is 125 Ω: X follows X0 (IN) with the select low and X1 (ground) with it high.
+  const c = new Circuit(boardToNetlist(pick4053, { supplies: { VCC: 15 } }), 48000);
+  c.setCtl("SEL", 0);
+  inRange("select low: IN through 125 Ω", c.settle(1), 10e3 / 10.125e3 - 1e-4, 10e3 / 10.125e3 + 1e-4);
+  c.setCtl("SEL", 1);
+  inRange("select high: ground, IN a gigohm away", c.settle(1), 0, 1e-6);
+});
+
 test("every rig stays finite, bounded and converged on a hot input", () => {
   const hot = sine(110, 0.25, 1).map((v, i) => v + 0.5 * Math.sin((2 * Math.PI * 3000 * i) / SR));
   for (const [name, spec] of Object.entries(RIGS)) {
@@ -458,6 +487,12 @@ test("rust (wasm) plays every rig like ts, while the knobs turn, and scopes the 
     "brit with nothing on the jack": buildRig(AMPS[0], AMPS[0].knobs, undefined, { ...DEFAULT_ROOM, load: 0 }),
     "every new part": { inputVolts: 1, power: 0, cab: null, links: [{ net: everyPart(false) }] },
     "every new part, mirrored": { inputVolts: 1, power: 0, cab: null, links: [{ net: everyPart(true) }] },
+    "a CD4066 chopping into a CD4053 picking": { inputVolts: 1, power: 0, cab: null, links: [
+      { net: boardToNetlist(chop4066, { supplies: { VCC: 9 } }), mods: [{ ctl: "CHOP", hz: 5 }] },
+      { net: boardToNetlist(pick4053, { supplies: { VCC: 12 } }), mods: [{ ctl: "SEL", hz: 3 }] },
+    ] },
+    // The pedals a mod moves that Rust plays (the rest have a rail-less op-amp): an LED's lags under an LFO, and an envelope.
+    ...Object.fromEntries(["trem", "comp"].map((id) => [`${id} into lead`, buildRig(lead, lead.knobs, { def: PEDALS.find((p) => p.id === id) ?? PEDALS[0], drive: 6 })])),
     "a 4069UB gate and a BS170 boost": { inputVolts: 1, power: 0, cab: null, links: [{ net: boardToNetlist(cmosGate("CD4069UB"), { supplies: { VCC: 9 } }) }, { net: mosfetBoost }] },
     // Driven into its rails, an LM308 slews (its input stage's tanh, a port only slow chips get).
     "an LM308 at ×101, slewing": { inputVolts: 1, power: 0, cab: null, links: [{ net: { input: "in", output: "out", parts: [
