@@ -144,6 +144,17 @@ test("with a guitar in, the fretting hand closes round the neck at the fret and 
   expect(f.strum()!.guitar.visible).toBe(false);
 });
 
+test("a guitarist drawn smaller than life (the trailer's zoom) still has the fretting hand on the neck at the fret", () => {
+  const scene = new THREE.Scene(), small = new THREE.Group(), f = figure(defaultAvatar("Pat"), null);
+  small.scale.setScalar(0.04);
+  small.add(f.group); scene.add(small);
+  let t = 1;
+  for (let i = 0; i < 40; i++) f.pose({ speed: 0, seated: false, play: "strings", note: true, t: (t += 1 / 60), guitar: 0.8 });
+  const index = f.hands.tips().left.index.clone().applyMatrix4(f.strum()!.guitar.matrixWorld.clone().invert());
+  expect(Math.abs(index.y - fretY(3))).toBeLessThan(0.01);
+  expect(Math.abs(index.z - NECK.z)).toBeLessThan(0.05);
+});
+
 test("at the DJ table, a hand goes to what the decks say was touched: play on deck A, a hot cue pressed on B from across the room, then back to the jog", () => {
   const scene = new THREE.Scene(), s = DESERT_GATHERING.spots.find((x) => x.kind === "dj")!, g = new THREE.Group(), b = thingBox(s), booth = new BoothGear();
   g.position.set(b.cx, 0, b.cz); g.rotation.y = b.turn;

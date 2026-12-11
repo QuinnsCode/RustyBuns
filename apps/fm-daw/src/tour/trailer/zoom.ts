@@ -8,15 +8,16 @@
 import * as THREE from "three";
 import { pnJunction } from "@rustybuns/models/atoms";
 import { boulder, joshua } from "@rustybuns/models/flora";
-import { STOMP_SIZE } from "@rustybuns/models/gear";
-import { fromAvatar, human } from "@rustybuns/models/human";
+import { STOMP_SIZE, type GearId } from "@rustybuns/models/gear";
+import { fromAvatar, human, paintedLook } from "@rustybuns/models/human";
+import { heightmapTerrain, slope, type ZoneData } from "@rustybuns/terrain";
 import { mulberry32 } from "@rustybuns/util";
 import { defaultAvatar, randomAvatar } from "@rustybuns/util/avatar";
 import { figure } from "../../studio/figure.ts";
 import { board, closeDiode, crystal, electronCloud, fitted, own, pedal, PINE_LIT, siAtom, SKY, VIEW } from "../../learn/figures/electron-zoom.ts";
 import { put, slab, stack } from "../../menu-scene.ts";
 import { BEAMS } from "../../studio/open-air.ts";
-import { acrossAt, BPM, cues, CUTS, cutSeconds, frameAt, LAYERS, readout, seconds, timeline, type Cut, type LayerId } from "./scenes.ts";
+import { acrossAt, BPM, cues, CUTS, cutSeconds, frameAt, LAYERS, localeAt, LOCALES, readout, seconds, timeline, TURN, type Cut, type LayerId } from "./scenes.ts";
 
 /** How much a layer grows while the next one comes in (the figure's own step). */
 const GROW = 9;
@@ -211,10 +212,68 @@ function fireworkBursts(cut: Cut, ground: number): Burst[] {
     // the drop: one over the middle on the beat, then a pair either side on each of the next beats
     shot(drop.at, 0, 27, -10),
     ...[1, 2, 3].flatMap((k) => [shot(drop.at + k, -8 - k * 3, 22 + k * 2, -9), shot(drop.at + k + 0.5, 8 + k * 3, 23 + k * 2, -11)]),
+    // each place the ground turns round to: a volley as it lands, one more pair each time
+    ...LOCALES.slice(1).flatMap((l, k) => Array.from({ length: 2 + k * 2 }, (_, j) => shot(drop.at + l.at + TURN + j * 0.5, (j % 2 ? 1 : -1) * (6 + j * 3), 24 + j, -10 - (j % 3)))),
     // the overture chord: five at once across the stage, then two higher ones as it rings
     ...[-16, -8, 0, 8, 16].map((x) => shot(chord, x, 29 + Math.abs(x) * 0.25, -12)),
     shot(chord + 1, -5, 35, -13), shot(chord + 1.5, 6, 36, -13),
   ];
+}
+
+/** The ground round the Event, metres from the stage: the floor the crowd stands on inside R0 stays, the ring out to R1
+ *  is the lazy susan, one slice of it for each place in LOCALES. */
+const R0 = 60, R1 = 170;
+
+/** One place's slice of the turning ring: the park's own ground (its zone shrunk so its 1 km reaches R1), the part of
+ *  it north of the park's middle behind the stage when the slice is. Level with the floor at its inner edge and at its
+ *  sides, so slices meet flat and the floor never steps; coloured low to high, rock where it is steep. A zone that is
+ *  not loaded leaves a flat slice in the same colours. */
+function localeSlice(i: number, zone: ZoneData | undefined, ground: number): THREE.Mesh {
+  const n = LOCALES.length, span = (Math.PI * 2) / n, l = LOCALES[i]!, nr = 34, na = 44;
+  const land = zone ? heightmapTerrain(zone, zone.realRadius / R1) : null;
+  const h = (x: number, z: number) => (land ? land.height(x, z) : 0);
+  const h0 = h(0, -R0), lo = new THREE.Color(l.ground[0]), hi = new THREE.Color(l.ground[1]), rock = lo.clone().multiplyScalar(0.55), c = new THREE.Color();
+  const pos: number[] = [], col: number[] = [], idx: number[] = [];
+  let top = 1;
+  for (let r = 0; r <= nr; r++) for (let a = 0; a <= na; a++) { const R = R0 + ((R1 - R0) * r) / nr, u = a / na - 0.5; top = Math.max(top, h(-Math.sin(u * span) * R, -Math.cos(u * span) * R) - h0); }
+  for (let r = 0; r <= nr; r++) {
+    for (let a = 0; a <= na; a++) {
+      const R = R0 + ((R1 - R0) * r) / nr, u = a / na - 0.5, x = -Math.sin(u * span) * R, z = -Math.cos(u * span) * R;
+      // below the floor only a little (a canyon's far wall reads; a hole under the crowd's eye line doesn't)
+      const d = h(x, z) - h0, ease = smooth((R - R0) / 45) * smooth((0.5 - Math.abs(u)) / 0.12), y = (d > 0 ? d : d * 0.2) * ease;
+      // in the ring's own frame: the slice turned to its place round the stage
+      const ang = u * span + i * span;
+      pos.push(-Math.sin(ang) * R, ground + y, -Math.cos(ang) * R);
+      c.copy(lo).lerp(hi, Math.min(1, Math.max(0, y / top)));
+      if (land) c.lerp(rock, Math.min(1, slope(land, x, z, 2) * 0.8) * ease);
+      col.push(c.r, c.g, c.b);
+      if (r < nr && a < na) { const k = r * (na + 1) + a; idx.push(k, k + 1, k + na + 1, k + 1, k + na + 2, k + na + 1); }
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  return new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true, side: THREE.DoubleSide }));
+}
+
+/** A premade stack (packages/gear's PREMADES rows, bottom first: a box and how many across), stood at (x, z). */
+function rowsStack(rows: [GearId, number][], x: number, z: number, turn: number): THREE.Group {
+  const g = new THREE.Group();
+  let y = 0;
+  for (const [id, across] of rows) {
+    let tall = 0;
+    for (let k = 0; k < across; k++) {
+      const p = put(id, 0, 0, y), w = new THREE.Box3().setFromObject(p).getSize(new THREE.Vector3()).x;
+      p.position.x = (k - (across - 1) / 2) * (w + 0.01);
+      tall = typeof p.userData.h === "number" ? p.userData.h : tall;
+      g.add(p);
+    }
+    y += tall;
+  }
+  g.position.set(x, 0, z); g.rotation.y = turn;
+  return g;
 }
 
 /** A live event at the Desert Gathering, festival size: the same player at the front edge of a 44 m stage over the same
@@ -222,9 +281,13 @@ function fireworkBursts(cut: Cut, ground: number): Burst[] {
  *  on a big screen behind, side screens, a wall of subs and tops on the sand each side, beams sweeping the crowd from the
  *  roof, a front-of-house tent, and thousands of people out across the field to the Joshua trees. Night sand, a moon,
  *  the last coral glow low in the sky. Built in metres, fitted so its 60 m fill the view. */
-function gatheringLayer(cut: Cut): { g: THREE.Group; tick: (t: number) => void } {
+function gatheringLayer(cut: Cut, zones: Readonly<Record<string, ZoneData>>): { g: THREE.Group; tick: (t: number) => void } {
   const g = new THREE.Group(), deck = 2, ground = -deck, roof = 18, black = std(0x15171c, 0.8), truss = std(0x8a8f98, 0.4, 0.6);
-  g.add(slab(400, 0.05, 400, std(0x5e4c3e, 1), 0, ground - 0.05, -60));
+  // the floor the crowd stands on, recoloured for each place, and round it the ring of places that turns (the lazy susan)
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(R0 + 1, 64).rotateX(-Math.PI / 2).translate(0, ground - 0.01, 0), std(LOCALES[0]!.ground[0], 1));
+  const susan = new THREE.Group();
+  LOCALES.forEach((l, i) => susan.add(localeSlice(i, zones[l.zone], ground)));
+  g.add(floor, susan);
   g.add(slab(44, deck, 17, std(0x1b1d22, 0.8), 0, ground, -8.4));
   // the roof on its four towers, a lit edge along its front
   for (const x of [-22.5, 22.5]) for (const z of [-0.4, -16.4]) g.add(slab(0.8, roof + deck, 0.8, truss, x, ground, z));
@@ -266,57 +329,101 @@ function gatheringLayer(cut: Cut): { g: THREE.Group; tick: (t: number) => void }
   }
   // beams from the roof's edge, sweeping the crowd on the clock
   const beams: THREE.Mesh[] = [];
-  const cone = new THREE.ConeGeometry(2.2, 34, 16, 1, true).translate(0, -17, 0);
+  const beamCone = new THREE.ConeGeometry(2.2, 34, 16, 1, true).translate(0, -17, 0);
   for (let i = 0; i < 12; i++) {
-    const m = new THREE.Mesh(cone, new THREE.MeshBasicMaterial({ color: BEAMS[i % BEAMS.length], transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    const m = new THREE.Mesh(beamCone, new THREE.MeshBasicMaterial({ color: BEAMS[i % BEAMS.length], transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
     m.position.set(-20 + (i * 40) / 11, roof - 0.4, 0.6);
     beams.push(m); g.add(m);
   }
   // front of house: a tent out in the crowd with the desk under it
   g.add(slab(6, 0.12, 5, std(0xe7e1d6, 0.9), 0, ground + 3, 32), slab(4, 1, 1.4, black, 0, ground, 32));
   for (const x of [-2.8, 2.8]) for (const z of [29.8, 34.2]) g.add(slab(0.12, 3, 0.12, truss, x, ground, z));
-  // the crowd: real people up front, thousands more out across the field
-  const rnd = mulberry32(23);
+  // the crowd: real people up front, painted and alive like the studio's, thousands more out across the field
+  const rnd = mulberry32(23), front: { root: THREE.Object3D; k: number }[] = [];
   for (let i = 0; i < 60; i++) {
     const { build, outfit, palette } = fromAvatar(randomAvatar(rnd));
     const h = human(build, outfit, palette, i + 3);
+    paintedLook(h);
     h.pose({ speed: 0 }, 0);
     const x = (rnd() - 0.5) * 30, z = 2.5 + rnd() * 9;
     h.root.position.set(x, ground, z); h.root.rotation.y = Math.PI + Math.atan2(x, z) * 0.6 + (rnd() - 0.5) * 0.4;
-    g.add(h.root);
+    g.add(h.root); front.push({ root: h.root, k: rnd() });
   }
-  g.add(farCrowd(3500, ground, rnd));
-  const tree = std(0x3d4a2e, 0.9), rock = std(0x6b6058, 0.95);
+  const far = farCrowd(3500, ground, rnd);
+  g.add(far);
+  // the desert's own trees and rocks ride the ring with its slice
+  const tree = std(0x3d4a2e, 0.9), rock = std(0x6b6058, 0.95), span = (Math.PI * 2) / LOCALES.length;
   for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * Math.PI * 2 + 0.3, r = 70 + (i % 3) * 12;
+    const a = (i / 11 - 0.5) * span * 0.9, r = R0 + 10 + (i % 3) * 12;
     const m = new THREE.Mesh(i % 2 ? joshua(i + 1) : boulder(i + 1), i % 2 ? tree : rock);
-    m.position.set(Math.cos(a) * r, ground, Math.sin(a) * r - 20); m.scale.setScalar(i % 2 ? 1.6 : 3);
-    g.add(m);
+    m.position.set(-Math.sin(a) * r, ground, -Math.cos(a) * r); m.scale.setScalar(i % 2 ? 1.6 : 3);
+    susan.add(m);
   }
   const moon = new THREE.Mesh(new THREE.SphereGeometry(2.4, 24, 16), new THREE.MeshBasicMaterial({ color: 0xf4ecd8 }));
-  moon.scale.setScalar(3); moon.position.set(-60, 55, -180);
-  // the sky behind the ranges: coral at the horizon, up through violet into the night
-  const sky = new THREE.PlaneGeometry(400, 90, 1, 3), tones = [0x0b0e14, 0x2a1d44, 0x6a3a5a, 0xc8644e].map((c) => new THREE.Color(c)), cols: number[] = [];
-  for (let i = 0; i < sky.attributes.position!.count; i++) cols.push(...tones[Math.floor(i / 2)]!.toArray());
-  sky.setAttribute("color", new THREE.Float32BufferAttribute(cols, 3));
-  const glow = new THREE.Mesh(sky, new THREE.MeshBasicMaterial({ vertexColors: true }));
-  glow.position.set(0, ground + 44, -185);
+  moon.scale.setScalar(3); moon.position.set(-55, 60, -170);
+  // the sky all round past the ranges, each place's own: from the top down to its horizon (rows of a cylinder, top first)
+  const sky = new THREE.CylinderGeometry(190, 190, 120, 48, 3, true), skies = LOCALES.map((l) => l.sky.map((c) => new THREE.Color(c)));
+  sky.setAttribute("color", new THREE.Float32BufferAttribute(new Float32Array(sky.attributes.position!.count * 3), 3));
+  const glow = new THREE.Mesh(sky, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide }));
+  glow.position.set(0, ground + 58, 0);
   g.add(moon, glow);
+
+  // ---- wilder with each place: what comes up out of the floor as the ground turns to it (level 1, 2, 3)
+  const wild: THREE.Group[] = [new THREE.Group(), new THREE.Group(), new THREE.Group()];
+  // the dunes: purple horn walls (the premade, packages/gear) in front of the sub walls, and a second row of beams
+  for (const s of [-1, 1]) wild[0]!.add(rowsStack([["horn-sub-21", 2], ["horn-sub-21", 2], ["stack-mid-bass", 2], ["stack-mid-high", 2]], s * 15, 3.5, -s * 0.3));
+  for (const s of [-1, 1]) wild[0]!.add(rowsStack([["horn-sub-21", 2], ["stack-mid-bass", 1], ["stack-mid-high", 1]], s * 10, 6.5, -s * 0.2));
+  const beam = (i: number, x: number, y: number, z: number) => {
+    const m = new THREE.Mesh(beamCone, new THREE.MeshBasicMaterial({ color: BEAMS[i % BEAMS.length], transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    m.position.set(x, y, z); beams.push(m);
+    return m;
+  };
+  // the canyon: sculpted arrays on the deck's front corners and lasers fanned out over the crowd from the roof
+  for (const s of [-1, 1]) wild[1]!.add(rowsStack([["triple-21-sub", 1], ["sculpted-3way", 1], ["sculpted-3way", 1]], s * 20.5, 0.6, -s * 0.25));
+  const lasers: THREE.Mesh[] = [], ray = new THREE.CylinderGeometry(0.05, 0.05, 90, 4, 1, true).translate(0, -45, 0);
+  for (let i = 0; i < 16; i++) {
+    const m = new THREE.Mesh(ray, new THREE.MeshBasicMaterial({ color: i % 3 ? 0x3dff9a : 0x4fd9ff, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
+    m.position.set((i - 7.5) * 1.6, roof - 1.2, 0.4); lasers.push(m); wild[1]!.add(m);
+  }
+  // the volcano: more stacks out on the floor's edges, beams from the side screens' towers too
+  for (const s of [-1, 1]) for (const z of [14, 26]) wild[2]!.add(rowsStack([["horn-sub-21", 2], ["horn-sub-21", 2], ["stack-mid-bass", 2], ["stack-mid-high", 2]], s * (26 + z * 0.3), z, -s * 0.6));
+  for (let i = 0; i < 8; i++) wild[2]!.add(beam(i + 3, (i < 4 ? -31 : 31) + ((i % 4) - 1.5) * 1.2, 15, -2));
+  for (let i = 0; i < 12; i++) wild[0]!.add(beam(i + 5, -18 + (i * 36) / 11, roof - 1.6, -1.2));
+  g.add(...wild);
+
   const fw = fireworks(fireworkBursts(cut, ground));
   g.add(fw.g);
+  const start = cues(cut).find((c) => c.layer.id === "gathering")?.at ?? 0, c = new THREE.Color(), lo = new THREE.Color();
   const tick = (t: number) => {
     p.tick(t);
     fw.tick(t);
     // the fireworks stay bright over the end card, where the rest of the stage dims under it
     for (const m of Array.isArray(fw.g.material) ? fw.g.material : [fw.g.material]) m.opacity = 1;
-    beams.forEach((b, i) => { b.rotation.set(0.55 + Math.sin(t * 0.9 + i) * 0.3, 0, Math.sin(t * 0.7 + i * 1.3) * 0.5); });
+    const b = (t * BPM) / 60, at = localeAt(b - start), i = Math.min(LOCALES.length - 2, Math.floor(at)), f = at - i;
+    // the ground turns the next place round behind the stage; the floor and the sky follow it
+    susan.rotation.y = -at * span;
+    const mat = floor.material;
+    if (mat instanceof THREE.MeshStandardMaterial) mat.color.copy(lo.set(LOCALES[i]!.ground[0])).lerp(c.set(LOCALES[i + 1]!.ground[0]), f);
+    const colAttr = sky.attributes.color!;
+    for (let v = 0; v < colAttr.count; v++) { const row = Math.floor(v / 49); c.copy(skies[i]![row]!).lerp(skies[i + 1]![row]!, f); colAttr.setXYZ(v, c.r, c.g, c.b); }
+    colAttr.needsUpdate = true;
+    moon.visible = at < 2.5;
+    // each level rises out of the floor as its place turns in
+    wild.forEach((w, k) => { const s = Math.min(1, Math.max(0, at - k)); w.visible = s > 0.01; w.scale.set(1, Math.max(0.01, s), 1); });
+    const pace = 1 + at * 0.5;
+    beams.forEach((m, k) => { m.rotation.set(0.55 + Math.sin(t * 0.9 * pace + k) * 0.3, 0, Math.sin(t * 0.7 * pace + k * 1.3) * 0.5); });
+    lasers.forEach((m, k) => { m.rotation.set(1.15 + Math.sin(t * 2.1 + k * 0.7) * 0.18, 0, Math.sin(t * 1.3 + k * 0.4) * 0.9); });
+    // the crowd jumps on the beat, higher the wilder it gets
+    const jump = Math.min(1, at) * 0.25 + Math.max(0, at - 1) * 0.15;
+    for (const fr of front) fr.root.position.y = ground + jump * Math.max(0, Math.sin((b + fr.k * 0.3) * Math.PI));
+    far.position.y = jump * 0.6 * Math.max(0, Math.sin((b + 0.15) * Math.PI));
   };
   return { g: fitted(g, VIEW / 60), tick };
 }
 
 /** Each layer's model, and how it moves: `turn` spins slowly, `sway` rocks either side of its pose; `tick` poses
  *  what moves inside it (the player's strum) for the moment drawn. */
-const BUILD: Record<LayerId, (cut: Cut) => { g: THREE.Group; move: "turn" | "sway"; tick?: (t: number) => void }> = {
+const BUILD: Record<LayerId, (cut: Cut, zones: Readonly<Record<string, ZoneData>>) => { g: THREE.Group; move: "turn" | "sway"; tick?: (t: number) => void }> = {
   electron: () => ({ g: electronCloud(), move: "turn" }),
   atom: () => ({ g: siAtom(), move: "turn" }),
   lattice: () => ({ g: crystal([{ kind: "P" }, { kind: "B" }]), move: "turn" }),
@@ -325,7 +432,7 @@ const BUILD: Record<LayerId, (cut: Cut) => { g: THREE.Group; move: "turn" | "swa
   board: () => ({ g: board(), move: "turn" }),
   pedal: () => ({ g: pedal(), move: "turn" }),
   player: () => ({ ...playerLayer(), move: "sway" }),
-  gathering: (cut) => ({ ...gatheringLayer(cut), move: "sway" }),
+  gathering: (cut, zones) => ({ ...gatheringLayer(cut, zones), move: "sway" }),
 };
 
 const smooth = (x: number) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };
@@ -349,7 +456,7 @@ function droneShot(cut: Cut) {
   const from = c[n - 2]!.at, drop = c[n - 1]!.at, span = drop - from, last = timeline(cut).beats, prev = at - 1;
   const lift = [from + span * 0.12, from + span * 0.5] as const;
   // in the stage's metres: the hover looks up over the stage, the curve swings out left, the flight ends over the front of the crowd
-  const hover = new THREE.Vector3(0, 8, -4), side = new THREE.Vector3(-30, 30, 46), end = new THREE.Vector3(-12, 18, 40), sky = new THREE.Vector3(0, 17, -12);
+  const hover = new THREE.Vector3(0, 8, -4), side = new THREE.Vector3(-30, 30, 46), end = new THREE.Vector3(-22, 36, 92), sky = new THREE.Vector3(0, 12, -40);
   const v = new THREE.Vector3(), w = new THREE.Vector3(), x = new THREE.Vector3(), shake = new THREE.Vector3(), lookAt = new THREE.Vector3();
   return {
     at,
@@ -378,7 +485,7 @@ function droneShot(cut: Cut) {
 export interface Trailer { cut: Cut; seconds: number; frame: (t: number) => void; dispose: () => void }
 
 /** The trailer for `cut`, drawn into `host` (which it fills). Nothing moves by itself: `frame(t)` draws the moment `t`. */
-export function mountTrailer(host: HTMLElement, cut: Cut = CUTS.out): Trailer {
+export function mountTrailer(host: HTMLElement, cut: Cut = CUTS.out, zones: Readonly<Record<string, ZoneData>> = {}): Trailer {
   host.classList.add("qt");
   const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(1);
@@ -395,7 +502,7 @@ export function mountTrailer(host: HTMLElement, cut: Cut = CUTS.out): Trailer {
   const used = new Set(cut.layers);
   const layers = LAYERS.map((l, i) => {
     if (!used.has(l.id)) return null;
-    const { g, move, tick } = BUILD[l.id](cut), holder = new THREE.Group(), mats = own(g), rest = g.rotation.y + (typeof g.userData.rock === "number" ? g.userData.rock : 0);
+    const { g, move, tick } = BUILD[l.id](cut, zones), holder = new THREE.Group(), mats = own(g), rest = g.rotation.y + (typeof g.userData.rock === "number" ? g.userData.rock : 0);
     holder.add(g);
     scene.add(holder);
     return { i, holder, inner: g, mats, move, rest, tick };
@@ -453,16 +560,23 @@ export function mountTrailer(host: HTMLElement, cut: Cut = CUTS.out): Trailer {
       camera.lookAt(look);
       camera.rotateZ(shot.roll);
     } else camera.lookAt(look);
-    if (f.shown !== shown) {
-      shown = f.shown;
-      const layer = shown >= 0 ? LAYERS.find((x) => x.id === cut.layers[shown]) : undefined;
-      capStep.textContent = layer ? `${shown + 1} of ${cut.layers.length}` : "";
-      capName.textContent = layer?.name ?? "";
-      capLine.textContent = layer?.line ?? "";
-      capDrawn.textContent = layer?.drawn ?? "";
+    // at the Event, each place the ground turns round gets its own caption, from halfway through its turn
+    const into = f.shown >= 0 && cut.layers[f.shown] === "gathering" ? b - (cues(cut)[f.shown]?.at ?? 0) : -1;
+    const li = into < 0 ? 0 : Math.max(0, LOCALES.findLastIndex((l) => into >= l.at + TURN / 2));
+    let fade = f.caption;
+    if (li > 0) fade = smooth((into - LOCALES[li]!.at - TURN / 2) / 0.75);
+    const next = into < 0 ? undefined : LOCALES[li + 1];
+    if (next) fade = Math.min(fade, 1 - smooth((into - next.at - TURN / 2 + 0.75) / 0.75));
+    if (f.shown * 16 + li !== shown) {
+      shown = f.shown * 16 + li;
+      const layer = f.shown >= 0 ? LAYERS.find((x) => x.id === cut.layers[f.shown]) : undefined, place = li > 0 ? LOCALES[li] : undefined;
+      capStep.textContent = layer ? `${f.shown + 1} of ${cut.layers.length}` : "";
+      capName.textContent = place?.name ?? layer?.name ?? "";
+      capLine.textContent = place?.line ?? layer?.line ?? "";
+      capDrawn.textContent = into >= 0 ? `Ground: ${zones[LOCALES[li]!.zone]?.name ?? LOCALES[li]!.zone}` : layer?.drawn ?? "";
     }
-    cap.style.opacity = String(shown >= 0 ? f.caption : 0);
-    cap.style.transform = `translateY(${(1 - f.caption) * 10}px)`;
+    cap.style.opacity = String(f.shown >= 0 ? fade : 0);
+    cap.style.transform = `translateY(${(1 - fade) * 10}px)`;
     width.textContent = readout(across);
     scale.style.opacity = String(1 - Math.max(f.card, f.end));
     mark.style.left = `${(100 * (Math.log10(across) - lo)) / (hi - lo)}%`;
