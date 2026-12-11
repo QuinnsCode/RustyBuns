@@ -4,6 +4,6 @@
   "name": "rustybuns-playground",
   "compatibility_date": "2026-09-01",
   "assets": { "directory": "public" },
-  // The Cmd/Ctrl+K menu (menu.ts), bundled on dev and deploy; public/menu.js isn't committed.
-  "build": { "command": "bun build menu.ts --target=browser --format=esm --minify --outfile=public/menu.js", "watch_dir": "menu.ts" }
+  // The Cmd/Ctrl+K menu (menu.ts) and the walk-in 3D store (store.ts), bundled on dev and deploy; public/menu.js and public/store.js aren't committed.
+  "build": { "command": "bun build menu.ts store.ts --target=browser --format=esm --minify --outdir=public", "watch_dir": ["menu.ts", "store.ts"] }
 }

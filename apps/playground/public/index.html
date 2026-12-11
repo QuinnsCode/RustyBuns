@@ -216,6 +216,20 @@ html[data-sky=system] .skyswitch [data-sky-pick=system],html[data-sky=day] .skys
       radial-gradient(rgba(255,250,220,.16) 1px, transparent 1.4px) 1px 2px / 5px 4px, radial-gradient(rgba(70,55,15,.18) 1px, transparent 1.4px) 3px 0 / 6px 5px,
       linear-gradient(rgba(60,45,10,.25), transparent 40%), var(--carpet); }
   .store .empty { color: #4a3d16; text-shadow: none; padding: 20px 0; }
+  /* The walk-in store (store.ts): a three.js room over the flat wall, with a pill to walk left and right and the aisle you are at. */
+  .walkin { position: relative; height: clamp(380px, 72vh, 660px); background: #e9e2c4; border-bottom: 6px solid #2b2f3a; }
+  .walkin[hidden] { display: none; }
+  .walkin canvas { display: block; width: 100%; height: 100%; touch-action: pan-y; cursor: grab; outline: none; }
+  .walkin canvas:focus-visible { outline: 3px solid var(--acc); outline-offset: -3px; }
+  .walk-ui { position: absolute; left: 50%; bottom: 16px; translate: -50% 0; display: flex; align-items: center; gap: 10px; padding: 6px; border-radius: 99px;
+    background: rgba(30,26,14,.72); color: #fff8e0; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); box-shadow: 0 8px 20px -8px rgba(0,0,0,.6); }
+  .walk-ui span { min-width: 9em; text-align: center; font-weight: 700; font-size: 15px; white-space: nowrap; }
+  .walk-ui button { display: grid; place-items: center; width: 42px; height: 42px; padding: 0; border: 0; border-radius: 50%; background: var(--acc); color: #fff; cursor: pointer; box-shadow: 0 2px 0 #c4500f; }
+  .walk-ui button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  .walk-ui svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+  .walk-hint { position: absolute; top: 10px; left: 50%; translate: -50% 0; margin: 0; padding: 4px 12px; border-radius: 99px; background: rgba(255,252,235,.8); color: #4a3d16;
+    font-size: 13px; white-space: nowrap; pointer-events: none; }
+  @media (max-width: 520px) { .walk-hint { display: none; } .walk-ui span { min-width: 6em; font-size: 14px; } }
   .case { position: relative; z-index: 1; display: block; container-type: inline-size; width: 100%; aspect-ratio: 4.25 / 7.5; padding: 0; border: 0; border-radius: 4px 4px 2px 2px; cursor: pointer; overflow: hidden;
     background: #1a1a22; color: #fff; font: inherit; text-align: left; transform-origin: 50% 100%;
     box-shadow: inset 0 0 0 1px rgba(255,255,255,.14), 3px 0 0 #0c0c10, 10px 6px 16px -6px rgba(0,0,0,.7);
@@ -385,6 +399,15 @@ var s=get();if(s)go(s,false)})();</script>
   </aside>
   <div class="content">
   <div class="store" aria-label="The store">
+    <div class="walkin" id="walkin">
+      <canvas tabindex="0" aria-label="The store in 3D: the left and right arrow keys walk along the shelves. The same boxes are on the shelves below."></canvas>
+      <div class="walk-ui">
+        <button type="button" id="walk-left" title="Walk left" aria-label="Walk left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+        <span id="walk-here" aria-live="polite"></span>
+        <button type="button" id="walk-right" title="Walk right" aria-label="Walk right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+      </div>
+      <p class="walk-hint">Drag or use the arrows to walk. Tap a case to turn it over.</p>
+    </div>
     <div class="ceiling" aria-hidden="true"></div>
     <div class="wall">
       <div class="aisle store-sign" aria-hidden="true"><div class="bulk-wrap"><div class="bulk"><p class="letters">Rusty Buns <b>Video</b></p></div></div></div>
@@ -653,6 +676,13 @@ const draw = () => {
     box.parentElement.hidden = mine.length === 0;
   }
   empty.hidden = shown.length > 0;
+  // The walk-in store (store.ts) stocks the same shelves: each section's id, its sign, its note and the apps a search leaves.
+  window.__stock = Object.entries(boxes).map(([g, box]) => {
+    const sec = box.parentElement, h2 = sec.querySelector("h2");
+    return { id: g === "gateway" ? "gateway" : h2.id, sign: [h2.firstChild.textContent.trim(), h2.querySelector("b")?.textContent ?? ""],
+      note: sec.querySelector(".note").textContent, apps: shown.filter((a) => placeOf(a) === g) };
+  });
+  dispatchEvent(new Event("store:stock"));
   tabs.replaceChildren(...SECTIONS.map(([id, name, of]) => {
     const n = of(shown).length;
     const a = el("a", { href: `#${id}`, hidden: n === 0 }, el("span", { textContent: name }), el("em", { textContent: String(n) }));
@@ -692,10 +722,21 @@ const fillShelves = () => {
   }
 };
 new ResizeObserver(fillShelves).observe(document.querySelector(".wall"));
+// A case tapped in the walk-in store turns over here; a menu link to a shelf walks there when the 3D store is up.
+addEventListener("store:turn", (e) => { const a = apps.find((x) => x.name === e.detail); if (a) turnOver(a, 0); });
+const walkin = document.getElementById("walkin");
+tabs.addEventListener("click", (e) => {
+  const id = e.target.closest("a")?.dataset.id;
+  if (!id || walkin.hidden || !Object.keys(boxes).some((g) => (g === "gateway" ? "gateway" : boxes[g].parentElement.querySelector("h2").id) === id)) return;
+  e.preventDefault();
+  walkin.scrollIntoView({ block: "start" });
+  dispatchEvent(new CustomEvent("store:goto", { detail: id }));
+});
 q.oninput = () => { draw(); fillShelves(); };
 draw();
 for (const sec of [boxes.gateway.parentElement, boxes.products.parentElement, guidesBox.parentElement, boxes.games.parentElement, boxes.apps.parentElement, partsBox.parentElement, strip.parentElement]) seen.observe(sec);
 </script>
 <script type="module" src="menu.js"></script>
+<script type="module" src="store.js"></script>
 </body>
 </html>
