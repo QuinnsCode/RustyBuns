@@ -67,6 +67,12 @@ test.skipIf(!hasChrome)("build a show: field, stage, two stacks, test it, move o
     expect(built.build!.stacks[1]!.rows.map((r) => r.box)).toEqual(["horn-sub-21", "stack-mid-bass", "stack-mid-high"]);
     expect(built.crowd!.cap).toBe(built.crowd!.m2 * 2);
 
+    // the GLB button's file: a real GLB, meshes for the floor, stage and stacks, and none of the builder's lines
+    const file = await tab.eval<{ name: string; magic: string; meshes: number; lines: number } | null>("qstage.glb()");
+    expect(file).toMatchObject({ magic: "glTF", lines: 0 });
+    expect(file!.name.endsWith(".glb")).toBe(true);
+    expect(file!.meshes).toBeGreaterThan(5);
+
     // test it: the map's level on the floor, and a listen from the crowd through the six boxes
     await press('.sb-bar [data-act="test"]');
     expect((await state()).test!.ref).toBeGreaterThan(90);

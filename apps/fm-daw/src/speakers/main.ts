@@ -331,22 +331,17 @@ matSel.addEventListener("change", () => setMaterial(matSel.value));
 explodeIn.addEventListener("input", () => setExplode(Number(explodeIn.value)));
 glbBtn.addEventListener("click", () => void download());
 
-/** The cabinet as it stands, as GLB bytes: three's exporter, loaded only when asked. */
+/** The cabinet as it stands, as GLB bytes: three's exporter (@rustybuns/models/glb), loaded only when asked. */
 async function glb(): Promise<ArrayBuffer> {
   if (!model) throw new Error("no cabinet yet");
-  const { GLTFExporter } = await import("three/examples/jsm/exporters/GLTFExporter.js");
-  const out = await new GLTFExporter().parseAsync(model, { binary: true });
-  if (!(out instanceof ArrayBuffer)) throw new Error("the exporter gave JSON, not a GLB");
-  return out;
+  return (await import("@rustybuns/models/glb")).toGlb(model);
 }
 
 async function download() {
-  const bytes = await glb(), a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([bytes], { type: "model/gltf-binary" }));
-  a.download = box ? `${box}.glb` : `${current.id}-${mat}${explode > 0 ? "-apart" : ""}.glb`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  return { name: a.download, bytes: bytes.byteLength };
+  if (!model) throw new Error("no cabinet yet");
+  const { saveGlb } = await import("@rustybuns/models/glb");
+  const out = await saveGlb(model, box ?? `${current.id}-${mat}${explode > 0 ? "-apart" : ""}`);
+  return { name: out.name, bytes: out.bytes.byteLength };
 }
 
 // --- your stacks (#6741): signed in, the stack you set up is on your Profile, and ?stack=<id> opens one ---
@@ -416,7 +411,7 @@ function parity() {
 const api = {
   state, pick, material: setMaterial, braces: setBraces, explode: setExplode, parity,
   /** The cabinet as a GLB: its size in bytes and the meshes in it (no download). */
-  glb: async () => { const b = await glb(); return { bytes: b.byteLength, glb: new TextDecoder().decode(new Uint8Array(b, 0, 4)) }; },
+  glb: async () => { const b = await glb(); return { bytes: b.byteLength, glb: (await import("@rustybuns/models/glb")).glbMagic(b) }; },
   /** Plays (or stops) the loop through the box, with no box, or the knock; what was rendered, and whether the audio runs. */
   listen: (kind: "box" | "flat" | "knock" = "box") => play(kind),
   /** Renders without playing: peak and rms of the loop through the box (or flat, or the knock). */
