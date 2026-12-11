@@ -17,7 +17,7 @@ It is assets only, no Worker code, so it bills nothing past the free static tier
 
 ## The video store
 
-The apps sit in a 90s-style video store of our own (Rusty Buns Video, not any real chain's name or colours): a neon sign over the door, a lit sign over each section (Staff picks, Products, Games, Apps), and every app a tape box standing face out on a wooden shelf. The box front is the app's screenshot as a poster, with a coloured title (its colour comes from the name) and a round "Play now" sticker when it is live. The tag on the shelf lip under it is its stage. Tap a box and it turns over: the back has the one line, the pitch, the credit, the systems it plays best on, and the buttons. A walk-around 3D store comes next.
+The apps sit in a 90s-style video store of our own (Rusty Buns Video, not any real chain's name or colours): drawn after a photo of a real store: a drop ceiling with tube lights, yellow walls, a purple bulkhead over each section with chunky 3D letters (Staff Picks, Whats Hot for the products, Games, Apps) and old TVs set in it playing the apps, a paper sign taped under it, white slotted shelving, mustard cabinets and blue carpet. Every app is a tape box standing face out on a shelf, and short rows are filled out with empty shelf as a real wall is. The box front is the app's screenshot as a poster, with a coloured title (its colour comes from the name) and a round "Play now" sticker when it is live. The yellow price tag on the shelf lip is its stage. Tap a box and it turns over: the back has the one line, the pitch, the credit, the systems it plays best on, and the buttons. A walk-around 3D store, with a ramp up to a second level, comes next.
 
 ## The shelf
 

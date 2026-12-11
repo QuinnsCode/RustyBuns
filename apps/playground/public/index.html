@@ -8,7 +8,7 @@
 <link rel="alternate" type="text/plain" href="llms.txt" title="For agents: every product, what it is for and where to go">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Brawler:wght@400;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Brawler:wght@400;700&display=swap">
 <!--sky-css-->
 <style>
 @property --t{syntax:'\3c number>';inherits:true;initial-value:0}
@@ -148,40 +148,63 @@ html[data-sky=system] .skyswitch [data-sky-pick=system],html[data-sky=day] .skys
   main a.ui-btn { text-decoration: none; }
   main .ui-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
   input { font: 17px Brawler, Georgia, serif; padding: 10px 14px; border: 1px solid var(--edge); border-radius: 6px; background: var(--paper); color: var(--ink); }
-  /* The video store: every app is a box facing out on a wall of shelves, under a lit sign per section, as in a 90s rental shop.
-     Our own store and colours, no chain's. A box opens to its back: the blurb, the pitch and the buttons. */
-  .store { --wall: #1d2a44; --slat: #16203a; --board: #b98a5a; --sign: #f26b1d; position: relative; margin: 0 0 56px; border-radius: 14px 14px 10px 10px;
-    background: var(--grain), linear-gradient(180deg, rgba(255,250,235,.10), transparent 30%), repeating-linear-gradient(180deg, var(--wall) 0 22px, var(--slat) 22px 25px);
-    box-shadow: 0 0 0 6px #2b2f3a, 0 0 0 9px #11141b, 0 30px 60px -24px rgba(0,0,0,.7); overflow: hidden; }
-  /* The fascia: the store's own neon over the door, and the tube light that washes the wall below it. */
-  .fascia { position: relative; display: flex; align-items: center; justify-content: center; gap: 14px; padding: 18px 16px 22px;
-    background: var(--grain), linear-gradient(#2a2333, #18141f); border-bottom: 4px solid #0d0b12; }
-  .neon { margin: 0; font: 700 clamp(26px, 6vw, 54px)/1 Brawler, Georgia, serif; letter-spacing: .06em; text-transform: uppercase; color: #fff4e8;
-    text-shadow: 0 0 4px #fff, 0 0 12px var(--sign), 0 0 28px var(--sign), 0 0 54px #ff3d6e; animation: buzz 7s steps(1) infinite; }
-  .neon b { color: #ffe9f0; text-shadow: 0 0 4px #fff, 0 0 12px #ff3d8a, 0 0 30px #ff3d8a, 0 0 54px #b02cff; font-weight: inherit; }
-  @keyframes buzz { 0%, 100% { opacity: 1; } 91% { opacity: .55; } 92% { opacity: 1; } 95% { opacity: .7; } 96% { opacity: 1; } }
-  .open { font: 700 14px/1 Brawler, Georgia, serif; letter-spacing: .14em; color: #e9fff6; padding: 7px 10px 6px; border: 2px solid #5dffc4; border-radius: 8px;
-    box-shadow: 0 0 10px #29e3a2, inset 0 0 10px #29e3a2; text-shadow: 0 0 8px #29e3a2; }
-  .fascia::after { content: ""; position: absolute; left: 6%; right: 6%; bottom: -10px; height: 6px; border-radius: 6px; background: #fdfcf7;
-    box-shadow: 0 0 14px 4px rgba(255,252,235,.75), 0 30px 80px 30px rgba(255,248,220,.16); }
-  .wall { padding: 26px clamp(10px, 3vw, 28px) 30px; }
-  .aisle { margin: 0 0 34px; }
-  .aisle:last-child { margin-bottom: 4px; }
+  /* The video store, after a real 90s rental shop the owner photographed: a drop ceiling with tube lights, yellow walls, a purple
+     bulkhead over each section with chunky 3D letters and old TVs set in it, white slotted shelving, mustard cabinets under it and blue
+     carpet. Our own store name, no chain's name or logo. A box opens to its back: the blurb, the pitch and the buttons. */
+  .store { --pad: clamp(10px, 3vw, 28px); --yellow: #efb52e; --purple: #7058c9; --shelf: #efeee8; --carpet: #2c5596; --sign-font: "Archivo Black", "Arial Black", Impact, sans-serif;
+    position: relative; margin: 0 0 56px; border-radius: 6px; overflow: hidden;
+    background: var(--grain), linear-gradient(180deg, rgba(255,255,255,.18), transparent 40%), var(--yellow);
+    box-shadow: 0 0 0 6px #2b2f3a, 0 30px 60px -24px rgba(0,0,0,.7); }
+  /* The ceiling: grey tiles on a grid, and the long light panels in it. */
+  .ceiling { position: relative; height: 64px; background:
+    linear-gradient(90deg, transparent 8%, #fff 8% 34%, transparent 34% 62%, #fff 62% 90%, transparent 90%) 0 18px / 100% 22px no-repeat,
+    linear-gradient(90deg, #b9b7b0 1.5px, transparent 1.5px) 0 0 / 60px 100%, linear-gradient(#b9b7b0 1.5px, transparent 1.5px) 0 0 / 100% 32px, #dddbd3;
+    box-shadow: inset 0 -10px 18px -10px rgba(0,0,0,.25); }
+  .ceiling::after { content: ""; position: absolute; inset: 14px 8% auto; height: 30px; background: radial-gradient(60% 100% at 25% 50%, rgba(255,255,240,.9), transparent 70%),
+    radial-gradient(60% 100% at 75% 50%, rgba(255,255,240,.9), transparent 70%); filter: blur(6px); pointer-events: none; }
+  .wall { padding: 8px var(--pad) 0; }
+  .aisle { position: relative; margin: 0 0 18px; padding-top: 40px; }
   .aisle[hidden] { display: none; }
-  /* A section's sign: a lit box with the name in caps, the line under it on the wall. */
-  .genre { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin: 0 0 18px; }
-  .genre h2 { margin: 0; padding: 6px 16px 5px; font-size: 22px; line-height: 1; letter-spacing: .12em; text-transform: uppercase; color: #fff; border-radius: 6px;
-    background: linear-gradient(#ff8a3d, var(--sign) 55%, #d9530c); box-shadow: 0 0 0 2px #fff3, 0 0 22px rgba(255,140,60,.55), 0 4px 0 #8a3209; text-shadow: 0 1px 0 #8a3209; }
-  .genre p { margin: 0; color: #dfe6f5; font-size: 14px; }
-  /* The shelf: boxes standing in a grid, each on its own length of board, so a row reads as one shelf. */
-  .shelf-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(132px, 26vw), 1fr)); gap: 40px clamp(10px, 2vw, 16px); padding: 0 2px 16px; }
+  /* The bulkhead: purple, its top-left corner cut on a slant, with the section's name in 3D letters sitting up on it, and the TVs. */
+  .bulk { position: relative; display: flex; align-items: center; justify-content: center; gap: clamp(8px, 2vw, 18px); min-height: 0; padding: 30px 16px 12px;
+    background: var(--grain), linear-gradient(#7d66d6, var(--purple) 60%, #5d47b0); clip-path: polygon(0 30%, 8% 0, 100% 0, 100% 100%, 0 100%); }
+  .bulk-wrap { position: relative; filter: drop-shadow(0 6px 8px rgba(80,50,0,.35)); }
+  .letters { position: absolute; z-index: 2; top: -38px; right: 6%; margin: 0; font: 400 clamp(30px, 6.4vw, 64px)/1 var(--sign-font); letter-spacing: -.01em; color: #f26a2c;
+    text-shadow: 1px 1px 0 #c94a1b, 2px 2px 0 #c94a1b, 3px 3px 0 #b8411a, 4px 4px 0 #a63816, 5px 5px 0 #942f13, 7px 9px 10px rgba(40,20,60,.45); white-space: nowrap; }
+  .letters b { font-weight: inherit; color: #e8403a; text-transform: uppercase; text-shadow: 1px 1px 0 #b62a24, 2px 2px 0 #b62a24, 3px 3px 0 #a3241f, 4px 4px 0 #8f1f1b, 5px 5px 0 #7c1a17, 7px 9px 10px rgba(40,20,60,.45); }
+  .store-sign .letters { position: static; font-size: clamp(30px, 7vw, 70px); }
+  .store-sign .bulk { padding: 18px 16px 16px; min-height: 0; }
+  .store-sign { margin: 0 0 6px; padding-top: 0; }
+  /* An old TV set in the bulkhead, playing the app's screenshot. */
+  .tv { flex: 0 1 190px; min-width: 0; aspect-ratio: 4 / 3; padding: 6px; border-radius: 10px; background: linear-gradient(#3a3a40, #17171b); box-shadow: inset 0 0 0 2px #4b4b52, 0 3px 6px rgba(0,0,0,.5); cursor: pointer; }
+  .tv span { position: relative; display: block; height: 100%; overflow: hidden; border-radius: 14px / 18px; background: #0b0d12; }
+  .tv .minisky { width: 100%; height: 100%; aspect-ratio: auto; border: 0; }
+  .tv img { width: 100%; height: 100%; object-fit: cover; filter: saturate(1.2) contrast(1.05); }
+  .tv span::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+    background: radial-gradient(120% 90% at 30% 20%, rgba(255,255,255,.28), transparent 45%), repeating-linear-gradient(180deg, rgba(0,0,0,.18) 0 1px, transparent 1px 3px);
+    box-shadow: inset 0 0 18px rgba(0,0,0,.8); }
+  /* The paper sign taped up under the bulkhead. */
+  .note { position: relative; z-index: 3; width: fit-content; max-width: min(320px, 80%); margin: -8px auto 10px; padding: 8px 14px; rotate: -1deg; background: #fffdf6; color: #222;
+    font: 700 14px/1.25 Brawler, Georgia, serif; text-align: center; box-shadow: 0 2px 4px rgba(0,0,0,.3); }
+  .note::before { content: ""; position: absolute; top: -7px; left: 50%; width: 44px; height: 14px; translate: -50% 0; rotate: 3deg; background: rgba(255,255,230,.7); box-shadow: 0 0 0 1px rgba(0,0,0,.05); }
+  /* The shelving: white units, slots up their uprights, thin white shelves the boxes stand on. */
+  .shelf-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(124px, 24vw), 1fr)); gap: 34px clamp(12px, 2vw, 18px); padding: 14px clamp(10px, 2vw, 16px) 26px;
+    background: var(--shelf); box-shadow: inset 0 10px 14px -10px rgba(0,0,0,.35), 0 0 0 3px #e1e0d8; }
   .slot { position: relative; display: flex; flex-direction: column; align-items: center; min-width: 0; }
-  .slot::after { content: ""; position: absolute; z-index: 0; left: -9px; right: -9px; bottom: -22px; height: 14px; border-radius: 2px;
-    background: linear-gradient(#e2bb8a, var(--board) 30%, #8e6439 85%, #6b4826); box-shadow: 0 10px 14px -6px rgba(0,0,0,.6); }
-  /* The tag on the shelf lip: how far along the app is, as a store prices a tape. */
-  .slot .stage { position: absolute; z-index: 2; bottom: -21px; left: 50%; translate: -50% 0; padding: 1px 7px; font-size: 10px; letter-spacing: .08em; gap: 5px; color: #2a1d10;
-    background: #fff8e2; border-radius: 2px; box-shadow: 0 1px 0 rgba(0,0,0,.35); white-space: nowrap; }
-  .slot .pips b { width: 8px; height: 5px; border-color: #c9b48c; }
+  .slot::before { content: ""; position: absolute; z-index: 0; top: -14px; bottom: -20px; left: calc(-1 * clamp(6px, 1vw, 9px) - 3px); right: calc(-1 * clamp(6px, 1vw, 9px) - 3px);
+    background: repeating-linear-gradient(180deg, #6f6e69 0 2px, transparent 2px 9px) left / 5px 100% no-repeat, repeating-linear-gradient(180deg, #6f6e69 0 2px, transparent 2px 9px) right / 5px 100% no-repeat; opacity: .55; }
+  .slot::after { content: ""; position: absolute; z-index: 2; left: -10px; right: -10px; bottom: -20px; height: 11px; border-radius: 1px;
+    background: linear-gradient(#fff, #f2f1ec 50%, #cfcec6); box-shadow: 0 1px 0 #b9b8b0, 0 8px 10px -4px rgba(0,0,0,.35); }
+  /* The price tag on the shelf lip: how far along the app is, as a store prices a tape. */
+  .slot .stage { position: absolute; z-index: 3; bottom: -19px; left: 50%; translate: -50% 0; padding: 0 6px; font-size: 9.5px; letter-spacing: .08em; gap: 5px; color: #2a1d10;
+    background: #ffe45c; border-radius: 1px; box-shadow: 0 1px 0 rgba(0,0,0,.25); white-space: nowrap; }
+  .slot .pips b { width: 8px; height: 5px; border-color: #b8a23a; }
+  .slot.bare-shelf .case { visibility: hidden; animation: none; }
+  /* Under the shelves, the mustard cabinets, then the carpet. */
+  .base { height: 46px; margin: 0 -4px; background: linear-gradient(90deg, transparent calc(33.33% - 2px), #a87410 calc(33.33% - 2px) 33.33%, transparent 33.33% calc(66.66% - 2px), #a87410 calc(66.66% - 2px) 66.66%, transparent 66.66%),
+    linear-gradient(#f3c048, #e0a224 70%, #c98d16); box-shadow: inset 0 3px 0 rgba(255,255,255,.35), 0 3px 0 #8f6110; }
+  .carpet { height: 34px; margin: 0 calc(-1 * var(--pad)); background: var(--grain), radial-gradient(rgba(255,255,255,.08) 1px, transparent 1.4px) 2px 3px / 7px 6px, linear-gradient(#24477e, var(--carpet) 30%, #35609f); }
+  .store .empty { color: #3b2a00; text-shadow: none; padding: 20px 0; }
   .case { position: relative; z-index: 1; display: block; container-type: inline-size; width: 100%; aspect-ratio: 4.25 / 7.5; padding: 0; border: 0; border-radius: 4px 4px 2px 2px; cursor: pointer; overflow: hidden;
     background: #1a1a22; color: #fff; font: inherit; text-align: left; transform-origin: 50% 100%;
     box-shadow: inset 0 0 0 1px rgba(255,255,255,.14), 3px 0 0 #0c0c10, 10px 6px 16px -6px rgba(0,0,0,.7);
@@ -203,8 +226,8 @@ html[data-sky=system] .skyswitch [data-sky-pick=system],html[data-sky=day] .skys
     color: hsl(var(--hue) 100% 88%); text-shadow: 0 2px 0 hsl(var(--hue) 80% 30%), 0 3px 10px rgba(0,0,0,.8); }
   .gloss { position: absolute; z-index: 2; inset: 0; pointer-events: none; background: linear-gradient(115deg, rgba(255,255,255,.22), rgba(255,255,255,.05) 28%, transparent 40%, transparent 70%, rgba(255,255,255,.08) 82%, transparent 90%); }
   /* Stickers: the round one says you can play it tonight. */
-  .sticker { position: absolute; z-index: 3; top: 22px; right: -4px; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; rotate: 12deg;
-    background: radial-gradient(circle at 35% 30%, #ffe27a, #ffc21a 60%, #e09a00); color: #5a2a00; font-size: 9.5px; font-weight: 700; line-height: 1; text-align: center; letter-spacing: .04em;
+  .sticker { position: absolute; z-index: 3; top: 22px; right: -4px; display: grid; place-items: center; width: min(46px, 34cqi); height: min(46px, 34cqi); border-radius: 50%; rotate: 12deg;
+    background: radial-gradient(circle at 35% 30%, #ffe27a, #ffc21a 60%, #e09a00); color: #5a2a00; font-size: min(9.5px, 7cqi); font-weight: 700; line-height: 1; text-align: center; letter-spacing: .04em;
     box-shadow: 0 2px 4px rgba(0,0,0,.45); }
   /* The back of the box, in a dialog: it comes off the shelf and turns over. */
   .boxback { width: min(760px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 0; border: 0; background: none; color: var(--ink); overflow: visible; perspective: 1600px; }
@@ -351,23 +374,32 @@ var s=get();if(s)go(s,false)})();</script>
   </aside>
   <div class="content">
   <div class="store" aria-label="The store">
-    <div class="fascia" aria-hidden="true"><p class="neon">Rusty Buns <b>Video</b></p><span class="open">OPEN</span></div>
+    <div class="ceiling" aria-hidden="true"></div>
     <div class="wall">
+      <div class="aisle store-sign" aria-hidden="true"><div class="bulk-wrap"><div class="bulk"><p class="letters">Rusty Buns <b>Video</b></p></div></div></div>
       <section class="aisle" id="gateway" aria-labelledby="gateway-title">
-        <div class="genre"><h2 id="gateway-title">Staff picks</h2><p>Start here: the two everything else stands on.</p></div>
+        <div class="bulk-wrap"><h2 class="letters" id="gateway-title">Staff <b>Picks</b></h2><div class="bulk" id="gateway-tvs"></div></div>
+        <p class="note">Start here: the two everything else stands on.</p>
         <div class="shelf-row" id="gateway-shelf"></div>
+        <div class="base"></div><div class="carpet"></div>
       </section>
       <section class="aisle" aria-labelledby="products-title">
-        <div class="genre"><h2 id="products-title">Products</h2><p>Turn one over for the problem it takes off your hands.</p></div>
+        <div class="bulk-wrap"><h2 class="letters" id="products-title">Whats <b>Hot</b></h2><div class="bulk" id="products-tvs"></div></div>
+        <p class="note">Products. Turn one over for the problem it takes off your hands.</p>
         <div class="shelf-row" id="products"></div>
+        <div class="base"></div><div class="carpet"></div>
       </section>
       <section class="aisle" aria-labelledby="games-title">
-        <div class="genre"><h2 id="games-title">Games</h2><p>One eqosys account for all of them; friends carry from game to game.</p></div>
+        <div class="bulk-wrap"><h2 class="letters" id="games-title">Games</h2><div class="bulk" id="games-tvs"></div></div>
+        <p class="note">One eqosys account for every game. Friends carry from game to game.</p>
         <div class="shelf-row" id="games"></div>
+        <div class="base"></div><div class="carpet"></div>
       </section>
       <section class="aisle" aria-labelledby="apps-title">
-        <div class="genre"><h2 id="apps-title">Apps</h2><p>Tools, studios and desktop apps built the same way.</p></div>
+        <div class="bulk-wrap"><h2 class="letters" id="apps-title">Apps</h2><div class="bulk" id="apps-tvs"></div></div>
+        <p class="note">Tools, studios and desktop apps, built the same way.</p>
         <div class="shelf-row" id="apps"></div>
+        <div class="base"></div><div class="carpet"></div>
       </section>
       <p class="empty" id="empty" hidden>Nothing on the shelves for that. Try another word.</p>
     </div>
@@ -556,6 +588,17 @@ const turnOver = (a, n) => {
 };
 boxback.onclick = (e) => { if (e.target === boxback) boxback.close(); };
 
+/** An old TV in the section's bulkhead, playing an app's screenshot (eqosys: its sky). A click turns that app's box over; the keyboard uses the boxes. */
+const tv = (a) => {
+  const screen = el("span");
+  if (a.app === "eqosys") screen.append(el("span", { className: "minisky" }, ...["d", "g", "st", "s", "m", "h", "h"].map((c) => el("i", { className: c }))));
+  else screen.append(shotOf(a, () => screen.replaceChildren()));
+  const set = el("div", { className: "tv", title: a.name }, screen);
+  set.setAttribute("aria-hidden", "true");
+  set.onclick = () => turnOver(a, 0);
+  return set;
+};
+
 // The menu's links, one per section, with how many each holds; the one in view is marked as eqosys marks its tab.
 const tabs = document.getElementById("tabs");
 const SECTIONS = [
@@ -595,6 +638,7 @@ const draw = () => {
   for (const [g, box] of Object.entries(boxes)) {
     const mine = shown.filter((a) => placeOf(a) === g);
     box.replaceChildren(...mine.map(slot));
+    document.getElementById(`${g}-tvs`).replaceChildren(...mine.filter((a) => a.app || a.image).slice(0, 3).map(tv));
     box.parentElement.hidden = mine.length === 0;
   }
   empty.hidden = shown.length > 0;
@@ -622,7 +666,22 @@ const draw = () => {
   }));
   strip.parentElement.hidden = fws.length === 0;
 };
-q.oninput = draw;
+// Like a real wall, every unit is full height: the rest of a short row is empty shelf, and a short section gets at least one full row.
+const fillShelves = () => {
+  for (const box of Object.values(boxes)) {
+    box.querySelectorAll(".bare-shelf").forEach((s) => s.remove());
+    const n = box.children.length;
+    if (!n) continue;
+    const cols = getComputedStyle(box).gridTemplateColumns.split(" ").length;
+    for (let k = n; k % cols || k < cols; k++) {
+      const s = el("div", { className: "slot bare-shelf" }, el("span", { className: "case" }));
+      s.setAttribute("aria-hidden", "true");
+      box.append(s);
+    }
+  }
+};
+new ResizeObserver(fillShelves).observe(document.querySelector(".wall"));
+q.oninput = () => { draw(); fillShelves(); };
 draw();
 for (const sec of [boxes.gateway.parentElement, boxes.products.parentElement, guidesBox.parentElement, boxes.games.parentElement, boxes.apps.parentElement, partsBox.parentElement, strip.parentElement]) seen.observe(sec);
 </script>
