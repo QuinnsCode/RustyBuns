@@ -121,7 +121,7 @@ export function card(i: number, phrase: string, ns = ""): string {
 <path d="${cap}" fill="url(#${ns}metal)"/>
 <path d="${base}" fill="url(#${ns}metal)"/>
 <text font-family="Syne" font-weight="800" font-size="${size}" fill="#f4f0ff" letter-spacing="-0.5">${text}</text>
-<text x="72" y="78" font-family="Syne" font-weight="800" font-size="30" fill="#f4f0ff">hyperlamp</text>
+<text x="72" y="78" font-family="Syne" font-weight="800" font-size="30" fill="#f4f0ff">Hyper Lamp</text>
 <text x="72" y="566" font-family="Syne" font-weight="600" font-size="22" fill="#f4f0ff" fill-opacity=".55">512 lava lamps in four dimensions · every bubble holds it again</text>
 </svg>`;
 }
