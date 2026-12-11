@@ -148,31 +148,39 @@ html[data-sky=system] .skyswitch [data-sky-pick=system],html[data-sky=day] .skys
   main a.ui-btn { text-decoration: none; }
   main .ui-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
   input { font: 17px Brawler, Georgia, serif; padding: 10px 14px; border: 1px solid var(--edge); border-radius: 6px; background: var(--paper); color: var(--ink); }
-  /* The video store, after a real 90s rental shop the owner photographed: a drop ceiling with tube lights, yellow walls, a purple
-     bulkhead over each section with chunky 3D letters and old TVs set in it, white slotted shelving, mustard cabinets under it and blue
-     carpet. Our own store name, no chain's name or logo. A box opens to its back: the blurb, the pitch and the buttons. */
-  .store { --pad: clamp(10px, 3vw, 28px); --yellow: #efb52e; --purple: #7058c9; --shelf: #efeee8; --carpet: #2c5596; --sign-font: "Archivo Black", "Arial Black", Impact, sans-serif;
-    position: relative; margin: 0 0 56px; border-radius: 6px; overflow: hidden;
-    background: var(--grain), linear-gradient(180deg, rgba(255,255,255,.18), transparent 40%), var(--yellow);
+  /* The video store, set in a plain, well-lit office space of the empty-yellow-rooms kind: a drop ceiling of grey tiles with recessed
+     light panels, yellowed wallpaper lit flat and even, a drywall soffit over each section with stand-off letters and old TVs set in it,
+     office shelving, laminate cabinets, a brown rubber baseboard and beige loop carpet. Our own store name, no chain's name or logo.
+     A box opens to its back: the blurb, the pitch and the buttons. */
+  .store { --pad: clamp(10px, 3vw, 28px); --paper-wall: #d9c97f; --shelf: #ebe6d2; --carpet: #b7a46a; --sign-font: "Archivo Black", "Arial Black", Impact, sans-serif;
+    --wallpaper: repeating-linear-gradient(90deg, rgba(110,90,20,.09) 0 1px, transparent 1px 7px, rgba(110,90,20,.05) 7px 8px, transparent 8px 26px),
+      radial-gradient(circle at 13px 13px, rgba(120,100,30,.10) 2px, transparent 2.5px) 0 0 / 26px 26px;
+    position: relative; margin: 0 0 56px; border-radius: 4px; overflow: hidden;
+    background: var(--grain), linear-gradient(180deg, rgba(255,252,225,.35), transparent 22%, transparent 80%, rgba(80,60,10,.10)), var(--wallpaper), var(--paper-wall);
     box-shadow: 0 0 0 6px #2b2f3a, 0 30px 60px -24px rgba(0,0,0,.7); }
-  /* The ceiling: grey tiles on a grid, and the long light panels in it. */
-  .ceiling { position: relative; height: 64px; background:
-    linear-gradient(90deg, transparent 8%, #fff 8% 34%, transparent 34% 62%, #fff 62% 90%, transparent 90%) 0 18px / 100% 22px no-repeat,
-    linear-gradient(90deg, #b9b7b0 1.5px, transparent 1.5px) 0 0 / 60px 100%, linear-gradient(#b9b7b0 1.5px, transparent 1.5px) 0 0 / 100% 32px, #dddbd3;
-    box-shadow: inset 0 -10px 18px -10px rgba(0,0,0,.25); }
-  .ceiling::after { content: ""; position: absolute; inset: 14px 8% auto; height: 30px; background: radial-gradient(60% 100% at 25% 50%, rgba(255,255,240,.9), transparent 70%),
-    radial-gradient(60% 100% at 75% 50%, rgba(255,255,240,.9), transparent 70%); filter: blur(6px); pointer-events: none; }
-  .wall { padding: 8px var(--pad) 0; }
-  .aisle { position: relative; margin: 0 0 18px; padding-top: 40px; }
+  /* The ceiling: 2 by 4 tiles on a thin grid, a recessed light panel every other bay, all lit, and the wall a touch darker where it meets them. */
+  .ceiling { position: relative; height: 70px; background:
+    repeating-linear-gradient(90deg, transparent 0 4%, rgba(255,255,248,.98) 4% 21%, transparent 21% 25%) 0 16px / 100% 30px no-repeat,
+    repeating-linear-gradient(90deg, transparent 0 4%, rgba(190,190,180,.9) 4% 21%, transparent 21% 25%) 0 14px / 100% 34px no-repeat,
+    linear-gradient(90deg, #b3ada0 1.5px, transparent 1.5px) 0 0 / 12.5% 100%, linear-gradient(#b3ada0 1.5px, transparent 1.5px) 0 -2px / 100% 31px,
+    radial-gradient(rgba(0,0,0,.05) 1px, transparent 1.5px) 0 0 / 4px 4px, #e3ded0;
+    box-shadow: inset 0 -12px 16px -12px rgba(60,50,10,.35); }
+  .ceiling::after { content: ""; position: absolute; left: 0; right: 0; top: 70px; height: 120px; pointer-events: none;
+    background: radial-gradient(14% 100% at 12.5% 0, rgba(255,255,235,.35), transparent 70%), radial-gradient(14% 100% at 37.5% 0, rgba(255,255,235,.35), transparent 70%),
+      radial-gradient(14% 100% at 62.5% 0, rgba(255,255,235,.35), transparent 70%), radial-gradient(14% 100% at 87.5% 0, rgba(255,255,235,.35), transparent 70%); }
+  .wall { position: relative; padding: 8px var(--pad) 0; }
+  .aisle { position: relative; margin: 0 0 18px; padding-top: 44px; }
   .aisle[hidden] { display: none; }
-  /* The bulkhead: purple, its top-left corner cut on a slant, with the section's name in 3D letters sitting up on it, and the TVs. */
+  /* The soffit: a box of drywall in the same paper, with a crisp lower edge and a soft shadow under it, the TVs set into its face. */
   .bulk { position: relative; display: flex; align-items: center; justify-content: center; gap: clamp(8px, 2vw, 18px); min-height: 0; padding: 30px 16px 12px;
-    background: var(--grain), linear-gradient(#7d66d6, var(--purple) 60%, #5d47b0); clip-path: polygon(0 30%, 8% 0, 100% 0, 100% 100%, 0 100%); }
-  .bulk-wrap { position: relative; filter: drop-shadow(0 6px 8px rgba(80,50,0,.35)); }
-  .letters { position: absolute; z-index: 2; top: -38px; right: 6%; margin: 0; font: 400 clamp(30px, 6.4vw, 64px)/1 var(--sign-font); letter-spacing: -.01em; color: #f26a2c;
-    text-shadow: 1px 1px 0 #c94a1b, 2px 2px 0 #c94a1b, 3px 3px 0 #b8411a, 4px 4px 0 #a63816, 5px 5px 0 #942f13, 7px 9px 10px rgba(40,20,60,.45); white-space: nowrap; }
-  .letters b { font-weight: inherit; color: #e8403a; text-transform: uppercase; text-shadow: 1px 1px 0 #b62a24, 2px 2px 0 #b62a24, 3px 3px 0 #a3241f, 4px 4px 0 #8f1f1b, 5px 5px 0 #7c1a17, 7px 9px 10px rgba(40,20,60,.45); }
-  .store-sign .letters { position: static; font-size: clamp(30px, 7vw, 70px); }
+    background: var(--grain), linear-gradient(180deg, rgba(255,252,225,.25), transparent 60%, rgba(70,55,10,.12)), var(--wallpaper), #d3c278;
+    box-shadow: inset 0 1px 0 rgba(255,255,240,.5), 0 2px 0 #b8a75f, 0 12px 14px -8px rgba(70,55,10,.45); }
+  .bulk-wrap { position: relative; }
+  /* Stand-off letters, as an office lobby has: flat-painted, a little proud of the wall, with the shadow that gap casts. */
+  .letters { position: absolute; z-index: 2; top: -40px; right: 6%; margin: 0; font: 400 clamp(28px, 5.6vw, 56px)/1 var(--sign-font); letter-spacing: .01em; color: #6b5a24;
+    text-shadow: 1px 1px 0 #54461a, 2px 2px 0 #4a3d16, 3px 5px 5px rgba(60,45,5,.35); white-space: nowrap; }
+  .letters b { font-weight: inherit; color: #8a3b22; text-transform: uppercase; text-shadow: 1px 1px 0 #6e2e1a, 2px 2px 0 #5f2716, 3px 5px 5px rgba(60,45,5,.35); }
+  .store-sign .letters { position: static; font-size: clamp(28px, 6.4vw, 64px); }
   .store-sign .bulk { padding: 18px 16px 16px; min-height: 0; }
   .store-sign { margin: 0 0 6px; padding-top: 0; }
   /* An old TV set in the bulkhead, playing the app's screenshot. */
@@ -189,22 +197,25 @@ html[data-sky=system] .skyswitch [data-sky-pick=system],html[data-sky=day] .skys
   .note::before { content: ""; position: absolute; top: -7px; left: 50%; width: 44px; height: 14px; translate: -50% 0; rotate: 3deg; background: rgba(255,255,230,.7); box-shadow: 0 0 0 1px rgba(0,0,0,.05); }
   /* The shelving: white units, slots up their uprights, thin white shelves the boxes stand on. */
   .shelf-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(124px, 24vw), 1fr)); gap: 34px clamp(12px, 2vw, 18px); padding: 14px clamp(10px, 2vw, 16px) 26px;
-    background: var(--shelf); box-shadow: inset 0 10px 14px -10px rgba(0,0,0,.35), 0 0 0 3px #e1e0d8; }
+    background: var(--shelf); box-shadow: inset 0 10px 14px -10px rgba(60,45,5,.35), 0 0 0 3px #dcd5bd; }
   .slot { position: relative; display: flex; flex-direction: column; align-items: center; min-width: 0; }
   .slot::before { content: ""; position: absolute; z-index: 0; top: -14px; bottom: -20px; left: calc(-1 * clamp(6px, 1vw, 9px) - 3px); right: calc(-1 * clamp(6px, 1vw, 9px) - 3px);
     background: repeating-linear-gradient(180deg, #6f6e69 0 2px, transparent 2px 9px) left / 5px 100% no-repeat, repeating-linear-gradient(180deg, #6f6e69 0 2px, transparent 2px 9px) right / 5px 100% no-repeat; opacity: .55; }
   .slot::after { content: ""; position: absolute; z-index: 2; left: -10px; right: -10px; bottom: -20px; height: 11px; border-radius: 1px;
-    background: linear-gradient(#fff, #f2f1ec 50%, #cfcec6); box-shadow: 0 1px 0 #b9b8b0, 0 8px 10px -4px rgba(0,0,0,.35); }
+    background: linear-gradient(#fbf8ec, #ece6d0 50%, #cbc3a8); box-shadow: 0 1px 0 #b3ab90, 0 8px 10px -4px rgba(0,0,0,.35); }
   /* The price tag on the shelf lip: how far along the app is, as a store prices a tape. */
   .slot .stage { position: absolute; z-index: 3; bottom: -19px; left: 50%; translate: -50% 0; padding: 0 6px; font-size: 9.5px; letter-spacing: .08em; gap: 5px; color: #2a1d10;
     background: #ffe45c; border-radius: 1px; box-shadow: 0 1px 0 rgba(0,0,0,.25); white-space: nowrap; }
   .slot .pips b { width: 8px; height: 5px; border-color: #b8a23a; }
   .slot.bare-shelf .case { visibility: hidden; animation: none; }
-  /* Under the shelves, the mustard cabinets, then the carpet. */
-  .base { height: 46px; margin: 0 -4px; background: linear-gradient(90deg, transparent calc(33.33% - 2px), #a87410 calc(33.33% - 2px) 33.33%, transparent 33.33% calc(66.66% - 2px), #a87410 calc(66.66% - 2px) 66.66%, transparent 66.66%),
-    linear-gradient(#f3c048, #e0a224 70%, #c98d16); box-shadow: inset 0 3px 0 rgba(255,255,255,.35), 0 3px 0 #8f6110; }
-  .carpet { height: 34px; margin: 0 calc(-1 * var(--pad)); background: var(--grain), radial-gradient(rgba(255,255,255,.08) 1px, transparent 1.4px) 2px 3px / 7px 6px, linear-gradient(#24477e, var(--carpet) 30%, #35609f); }
-  .store .empty { color: #3b2a00; text-shadow: none; padding: 20px 0; }
+  /* Under the shelves, laminate cabinets, then a brown rubber baseboard and beige loop carpet with the odd damp patch. */
+  .base { height: 46px; margin: 0 -4px; background: linear-gradient(90deg, transparent calc(33.33% - 1px), #a39470 calc(33.33% - 1px) 33.33%, transparent 33.33% calc(66.66% - 1px), #a39470 calc(66.66% - 1px) 66.66%, transparent 66.66%),
+    linear-gradient(#ddd2b0, #cfc29c 70%, #bdb08a); box-shadow: inset 0 2px 0 rgba(255,255,245,.5), 0 2px 0 #8f8262; }
+  .carpet { position: relative; height: 48px; margin: 0 calc(-1 * var(--pad)); border-top: 7px solid #5b4a35;
+    background: radial-gradient(18% 70% at 22% 70%, rgba(90,70,20,.18), transparent 70%), radial-gradient(12% 60% at 71% 40%, rgba(90,70,20,.14), transparent 70%),
+      radial-gradient(rgba(255,250,220,.16) 1px, transparent 1.4px) 1px 2px / 5px 4px, radial-gradient(rgba(70,55,15,.18) 1px, transparent 1.4px) 3px 0 / 6px 5px,
+      linear-gradient(rgba(60,45,10,.25), transparent 40%), var(--carpet); }
+  .store .empty { color: #4a3d16; text-shadow: none; padding: 20px 0; }
   .case { position: relative; z-index: 1; display: block; container-type: inline-size; width: 100%; aspect-ratio: 4.25 / 7.5; padding: 0; border: 0; border-radius: 4px 4px 2px 2px; cursor: pointer; overflow: hidden;
     background: #1a1a22; color: #fff; font: inherit; text-align: left; transform-origin: 50% 100%;
     box-shadow: inset 0 0 0 1px rgba(255,255,255,.14), 3px 0 0 #0c0c10, 10px 6px 16px -6px rgba(0,0,0,.7);
