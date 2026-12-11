@@ -17,7 +17,7 @@ const f = (n: number) => n.toFixed(1);
 function tesseract(a: number, b: number, cx: number, cy: number, scale: number) {
   const pts: { x: number; y: number; z: number }[] = [];
   for (let i = 0; i < 16; i++) {
-    let [x, y, z, w] = [0, 1, 2, 3].map((k) => ((i >> k) & 1 ? 1 : -1));
+    let [x, y, z, w] = [0, 1, 2, 3].map((k): number => ((i >> k) & 1 ? 1 : -1));
     [x, w] = [x * Math.cos(a) - w * Math.sin(a), x * Math.sin(a) + w * Math.cos(a)];
     [y, z] = [y * Math.cos(b) - z * Math.sin(b), y * Math.sin(b) + z * Math.cos(b)];
     const k4 = 1 / (3 - w);
