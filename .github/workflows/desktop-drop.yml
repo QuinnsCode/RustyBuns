@@ -156,7 +156,7 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with: { bun-version: "1.4.3" }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with: { path: parts, pattern: "${{ matrix.app }}-*" }   # one folder per artifact: parts/<app>-<target>/
+        with: { path: parts, pattern: "${{ matrix.app }}-*" }   # parts/<app>-<target>/ each; one artifact lands in parts/ itself
       - name: Every target built?
         run: |
           # A half-built app (say, Windows failed) isn't dropped. The downloaded folders are the count:
@@ -164,8 +164,12 @@ jobs:
           ls -laR parts
           mkdir -p bins
           missing=""
-          for t in $(bun -e 'for(const e of JSON.parse(process.argv[1]).include)if(e.app===process.argv[2])console.log(e.target)' "$BUILD" "$APP"); do
+          targets="$(bun -e 'for(const e of JSON.parse(process.argv[1]).include)if(e.app===process.argv[2])console.log(e.target)' "$BUILD" "$APP")"
+          for t in $targets; do
             d="parts/$APP-$t"
+            # When the pattern matches one artifact, download-artifact unpacks it straight into
+            # parts/ with no <app>-<target>/ folder, so a one-target app ("all") looks there (#7931).
+            [ ! -d "$d" ] && [ "$(echo "$targets" | wc -w)" -eq 1 ] && d="parts"
             if [ -n "$(ls -A "$d" 2>/dev/null)" ]; then cp -R "$d/." bins/; else missing="$missing $t"; fi
           done
           [ -z "$missing" ] || { echo "not built:$missing"; exit 1; }
