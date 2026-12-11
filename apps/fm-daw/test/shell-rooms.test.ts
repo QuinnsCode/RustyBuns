@@ -1,6 +1,6 @@
 // The app shell (src/shell.ts) on the studio builder (/rooms.html) in headless Chrome: signed in, from the Green Room to
 // the builder, the logo, settings and the account keep the same box, within 1px, under the same 64px bar; the room you
-// start from sits in the name slot, the scope in tools, the page starts under the bar, and the mute in sound goes down.
+// start from sits in the name slot, no scope in tools (nothing on this page plays music), the page starts under the bar, and the mute in sound goes down.
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { load } from "../../../scripts/chrome.ts";
 import { chrome, hasChrome, noDraws, openTab, useBrowser, vite, waitFor, SHELL_BOXES } from "./browser-kit.ts";
@@ -30,7 +30,7 @@ test.skipIf(!hasChrome)("Green Room to the studio builder: the logo, settings an
   await waitFor(tab, "the Green Room keeping the login", `!localStorage.getItem("qollab-studio.login")`, 30_000);
   await tab.eval(SIGN_IN);
   await load(chrome.cdp, tab, `${vite.url}rooms.html`, 0);
-  await waitFor(tab, "the studio builder", `!!window.qrooms && !!document.querySelector('.qs-settings .qs-cog') && !!document.querySelector('.qs-name #preset') && !!document.querySelector('.qs-tools #q-scope') && ${SIGNED_IN} && !localStorage.getItem("qollab-studio.login")`, 60_000);
+  await waitFor(tab, "the studio builder", `!!window.qrooms && !!document.querySelector('.qs-settings .qs-cog') && !!document.querySelector('.qs-name #preset') && !document.querySelector('#q-scope') && ${SIGNED_IN} && !localStorage.getItem("qollab-studio.login")`, 60_000);
   const rooms = await tab.eval<number[][]>(SHELL_BOXES), roomsChip = await tab.eval<string>(CHIP);
   const off = green.map((b, i) => Math.max(...b.map((v, j) => Math.abs(v - rooms[i]![j]!))));
   expect(Math.max(...off), JSON.stringify({ green, rooms, greenChip, roomsChip })).toBeLessThanOrEqual(1);

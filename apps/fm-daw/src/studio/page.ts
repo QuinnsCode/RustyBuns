@@ -10,13 +10,11 @@
 // a scene (the builder edits the one on stage, each scene with its own undo), saves versions that stay, and puts one
 // party live. `window.qrooms` is the harness: state(), load(id), edit(e), pick(id), pa(), level(x, z), delay(x, z),
 // download("list" | "plan"), undo(), redo(), event(walk?), party.{state, make, open, live, addScene, scene, everyone, save, restore}.
-import { hear } from "../scope-tap.ts";
 import "../brand.css";
 import "./rooms.css";
 import { esc } from "@rustybuns/util";
 import { addCommands } from "@rustybuns/util/commands";
 import { mountShell, settingsMenu } from "../shell.ts";
-import { mountScope } from "../scope-button.ts";
 import { followTheme, LOOKS } from "../ui/theme.ts";
 import { SOURCES } from "./sources.ts";
 import { check, oneOf } from "@rustybuns/util/guard";
@@ -49,14 +47,13 @@ import { PLAN_LESSON, PLAN_ROOM } from "./plan-lesson.ts";
 import { speakers } from "../sound-card.ts";
 
 // The shared bar (shell.ts), so the builder's corners are the Green Room's: the logo home, the page's name and the
-// room you start from in the name slot, the scope in tools, the clap's mute in sound, the light or dark look in
+// room you start from in the name slot (no scope: nothing here plays music), the clap's mute in sound, the light or dark look in
 // settings. Its search is the page's Cmd+K.
 followTheme();
 const qs = mountShell({ search: "Add a source…" });
 const named = document.createElement("span");
 named.className = "page-name"; named.textContent = "Studio builder";
 qs.slot("name").append(named, document.getElementById("room-pick") ?? "");
-mountScope({ into: ".qs-tools" });
 // lucide (ISC): volume-2, volume-x
 const LOUD = '<path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6A1.4 1.4 0 0 1 5.4 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.4 18.4a9 9 0 0 0 0-12.8"/>';
 const HUSH = '<path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6A1.4 1.4 0 0 1 5.4 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5z"/><line x1="22" x2="16" y1="9" y2="15"/><line x1="16" x2="22" y1="9" y2="15"/>';
@@ -836,8 +833,6 @@ function clap() {
   const src = ctx.createBufferSource(); src.buffer = hit;
   const out = ctx.createGain(); out.gain.value = muted ? 0 : 0.5;
   src.connect(conv).connect(out).connect(speakers(ctx));
-  const off = hear(out);
-  src.addEventListener("ended", () => setTimeout(off, buf.duration * 1000)); // the room rings on after the hit
   src.start();
 }
 
