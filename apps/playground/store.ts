@@ -1,6 +1,6 @@
-// The walk-in store: the same shelves as the flat wall below it, built in three.js. A plain, well-lit office room (drop ceiling with
-// light panels, yellowed wallpaper, beige carpet), white slotted shelving units, a soffit over each section with its name and old TVs,
-// and every app a DVD case standing face out, three copies deep, its insert drawn here from the app's screenshot. You walk along the
+// The walk-in store: the same shelves as the flat wall below it, built in three.js, after the owner's photos of real stores (drop ceiling with
+// light panels, orange-yellow walls, charcoal carpet), blue-sided units with white shelves, a soffit over each section with its name and old TVs,
+// and every app a tape standing face out on a shelf, its insert drawn here from the app's screenshot. You walk along the
 // wall on a track: the arrow buttons, ← and →, a drag, or a sideways scroll. Tap a case and the page turns it over (index.html).
 // The page hands over what is on the shelves as `window.__stock` and says "store:stock" when a search changes it; this file says
 // "store:turn" with an app's name when a case is tapped. Wrangler bundles this to public/store.js.
@@ -21,11 +21,15 @@ const ok = !!(box && canvas && (probe.getContext("webgl2") || probe.getContext("
 if (box && !ok) box.hidden = true;
 
 // Sizes in metres. A unit is one white shelving bay; a case is a DVD case.
-// Cases are drawn about 1.6 times real size so their covers read from where you stand; the bays are sized to match.
-const CASE = { w: 0.22, h: 0.31, d: 0.024 };
+// VHS clamshells, drawn about 1.6 times real size so their covers read from where you stand; the bays are sized to match.
+const CASE = { w: 0.2, h: 0.31, d: 0.05 };
 const UNIT = { w: 1.2, per: 4 };
-const SHELVES = [1.86, 1.42, 0.98, 0.54];
-const BASE = 0.5;
+// A unit: shelves from the floor up, the sides 0.48 deep at the floor and 0.2 at the top, and the order tapes fill the shelves in.
+const TALL = 2.1;
+const ROWS = [0.1, 0.52, 0.94, 1.36, 1.78];
+const FILL = [1.36, 0.94, 1.78, 0.52];
+const deep = (y: number) => 0.48 - (0.28 * y) / TALL;
+
 const GAP = 0.6;
 const CEIL = 3.2;
 const EYE = { y: 1.7, z: 3.3, aim: 1.55 };
@@ -53,7 +57,7 @@ const speckle = (g: CanvasRenderingContext2D, w: number, h: number, n: number, c
 
 // The room's surfaces.
 const wallpaper = () => paint(256, 256, (g) => {
-  g.fillStyle = "#d9c97f"; g.fillRect(0, 0, 256, 256);
+  g.fillStyle = "#e9a43a"; g.fillRect(0, 0, 256, 256);
   g.fillStyle = "rgba(110,90,20,.10)";
   for (let x = 0; x < 256; x += 32) { g.fillRect(x, 0, 2, 256); g.fillRect(x + 9, 0, 1, 256); }
   g.fillStyle = "rgba(120,100,30,.12)";
@@ -61,18 +65,14 @@ const wallpaper = () => paint(256, 256, (g) => {
   speckle(g, 256, 256, 1400, ["rgba(90,70,10,.08)", "rgba(255,250,220,.10)"]);
 }, [6, 3]);
 const carpet = () => paint(256, 256, (g) => {
-  g.fillStyle = "#b5a36c"; g.fillRect(0, 0, 256, 256);
-  speckle(g, 256, 256, 9000, ["rgba(70,55,15,.22)", "rgba(255,248,215,.18)", "rgba(120,100,50,.2)"], 2);
+  g.fillStyle = "#3a3e46"; g.fillRect(0, 0, 256, 256);
+  speckle(g, 256, 256, 9000, ["rgba(0,0,0,.25)", "rgba(200,205,220,.10)", "rgba(80,90,110,.25)"], 2);
 }, [12, 12]);
 const tiles = () => paint(256, 128, (g) => {
   g.fillStyle = "#e4dfd1"; g.fillRect(0, 0, 256, 128);
   speckle(g, 256, 128, 2500, ["rgba(0,0,0,.08)"]);
   g.fillStyle = "#aaa496"; g.fillRect(0, 0, 256, 3); g.fillRect(0, 0, 3, 128);
 }, [8, 8]);
-const slots = () => paint(16, 64, (g) => {
-  g.fillStyle = "#f3f1ea"; g.fillRect(0, 0, 16, 64);
-  g.fillStyle = "#77766f"; for (let y = 4; y < 64; y += 16) g.fillRect(5, y, 6, 7);
-}, [1, 12]);
 
 /** A DVD insert: the screenshot as the poster, a studio line, the title sized to fit, a sticker when it is live, and its stage as a rating box. */
 const insert = (a: App, img: HTMLImageElement | null, hue: number) => paint(360, 512, (g) => {
@@ -135,7 +135,7 @@ const spine = (a: App, hue: number) => paint(40, 512, (g) => {
 /** A soffit's face: the section's name in stand-off letters on the wallpaper. */
 const signFace = (w: number, sign: string[]) => paint(Math.round(w * 400), 260, (g) => {
   const W = Math.round(w * 400);
-  g.fillStyle = "#d3c278"; g.fillRect(0, 0, W, 260);
+  g.fillStyle = "#e39d36"; g.fillRect(0, 0, W, 260);
   speckle(g, W, 260, 3000, ["rgba(90,70,10,.08)", "rgba(255,250,220,.12)"]);
   g.fillStyle = "rgba(60,45,5,.25)"; g.fillRect(0, 252, W, 8);
   const [lead = "", loud = ""] = sign;
@@ -162,6 +162,8 @@ const picture = (a: App) => {
     const srcs = [a.app && a.app !== "eqosys" ? `shots/${a.app}.jpg` : "", a.image ?? ""].filter(Boolean);
     p = new Promise((done) => {
       const img = new Image();
+      // Another site's picture must allow CORS, or drawing it would block the case's texture; one that refuses falls back to the plain cover.
+      img.crossOrigin = "anonymous";
       const next = () => { const s = srcs.shift(); if (s) img.src = s; else done(null); };
       img.onload = () => done(img);
       img.onerror = next;
@@ -178,8 +180,8 @@ if (ok && box && canvas) {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color("#e9e2c4");
-  scene.fog = new THREE.Fog("#e6dcb4", 7, 22);
+  scene.background = new THREE.Color("#f0d9a8");
+  scene.fog = new THREE.Fog("#ecd3a0", 8, 24);
   const camera = new THREE.PerspectiveCamera(55, 1, 0.05, 60);
   scene.add(new THREE.HemisphereLight("#fff8dc", "#8f7f52", 2.1));
   const sun = new THREE.DirectionalLight("#ffffff", 1.4);
@@ -188,18 +190,18 @@ if (ok && box && canvas) {
 
   const white = new THREE.MeshStandardMaterial({ color: "#f1efe6", roughness: 0.55 });
   const plastic = new THREE.MeshPhysicalMaterial({ color: "#111", roughness: 0.35, clearcoat: 1 });
-  const slotted = new THREE.MeshStandardMaterial({ map: slots(), roughness: 0.6 });
-  const cabinet = new THREE.MeshStandardMaterial({ color: "#d6caa4", roughness: 0.7 });
-  const seam = new THREE.MeshStandardMaterial({ color: "#9f9070" });
+  const blue = new THREE.MeshStandardMaterial({ color: "#1f4bd1", roughness: 0.5 });
+  const sideGeo = new THREE.ExtrudeGeometry(new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(0.48, 0), new THREE.Vector2(0.2, TALL), new THREE.Vector2(0, TALL)]), { depth: 0.04, bevelEnabled: false });
   const brown = new THREE.MeshStandardMaterial({ color: "#5b4a35", roughness: 0.8 });
   const bezel = new THREE.MeshStandardMaterial({ color: "#2a2a2e", roughness: 0.5 });
   const papered = wallpaper();
   const caseGeo = new THREE.BoxGeometry(CASE.w, CASE.h, CASE.d);
-  const shared = new Set<THREE.Material>([white, plastic, slotted, cabinet, seam, brown, bezel]);
+
+  const shared = new Set<THREE.Material>([white, plastic, blue, brown, bezel]);
   /** Frees what a rebuild throws away: geometry, and the materials and pictures made for it (the shared ones stay). */
   const dispose = (g: THREE.Object3D) => g.traverse((o) => {
     if (!(o instanceof THREE.Mesh)) return;
-    if (o.geometry !== caseGeo) o.geometry.dispose();
+    if (o.geometry !== caseGeo && o.geometry !== sideGeo) o.geometry.dispose();
     for (const m of [o.material].flat()) {
       if (!(m instanceof THREE.Material) || shared.has(m)) continue;
       for (const v of Object.values(m)) if (v instanceof THREE.Texture && v !== papered) v.dispose();
@@ -266,16 +268,16 @@ if (ok && box && canvas) {
     const w = units * UNIT.w, cx = x0 + w / 2;
     const g = new THREE.Group();
     stockGroup.add(g);
-    add(g, new THREE.BoxGeometry(w + 0.04, BASE, 0.42), cabinet, cx, BASE / 2, 0.21);
-    for (let i = 1; i < 3; i++) add(g, new THREE.BoxGeometry(0.01, BASE - 0.06, 0.005), seam, x0 + (w * i) / 3, BASE / 2, 0.422);
-    add(g, new THREE.BoxGeometry(w, 1.8, 0.02), white, cx, BASE + 0.9, 0.01);
-    for (let u = 0; u <= units; u++) add(g, new THREE.BoxGeometry(0.035, 1.8, 0.34), [white, white, white, white, slotted, white], x0 + u * UNIT.w, BASE + 0.9, 0.17);
-    for (const y of [...SHELVES, BASE + 1.78]) {
-      add(g, new THREE.BoxGeometry(w, 0.018, 0.32), white, cx, y, 0.16);
-      add(g, new THREE.BoxGeometry(w, 0.045, 0.012), white, cx, y + 0.014, 0.325);
+    // The bays, after the owner's photo of a video-store unit: blue side panels that taper from deep at the floor to shallow at the
+    // top, white shelves that step back as they go up (each as deep as the sides where it sits), a white back and a white top board.
+    for (let u = 0; u <= units; u++) {
+      const side = add(g, sideGeo, blue, x0 + u * UNIT.w + 0.02, 0, 0);
+      side.rotation.y = -Math.PI / 2;
     }
+    add(g, new THREE.BoxGeometry(w, TALL, 0.02), white, cx, TALL / 2, 0.01);
+    for (const y of [...ROWS, TALL - 0.02]) add(g, new THREE.BoxGeometry(w, 0.025, deep(y)), white, cx, y, deep(y) / 2);
     // The soffit: the section's name, and TVs showing its first apps.
-    const soffitY = 2.62;
+    const soffitY = 2.55;
     add(g, new THREE.BoxGeometry(w + 0.2, 0.56, 0.5), [white, white, white, white, new THREE.MeshStandardMaterial({ map: signFace(w + 0.2, s.sign), roughness: 0.85 }), white], cx, soffitY, 0.25);
     const shown = s.apps.slice(0, units);
     shown.forEach((a, i) => {
@@ -285,25 +287,24 @@ if (ok && box && canvas) {
       add(g, new THREE.PlaneGeometry(0.36, 0.27), screen, tx, soffitY - 0.02, 0.581);
       void picture(a).then((img) => { if (img) { const t = new THREE.Texture(img); t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; screen.map = t; screen.color.set("#ffffff"); screen.needsUpdate = true; } });
     });
-    // The cases: face out, three copies deep, leaning back. They spread over the eye-level shelves first, each row centred in the bays.
+    // The tapes: one per spot, standing near the shelf's front edge and leaning back a touch. They fill the eye-level shelf first,
+    // then the ones round it, each row centred in the bays.
     const slot = UNIT.w / UNIT.per;
     const rows = Math.min(3, Math.ceil(s.apps.length / 4));
     const per = Math.min(units * UNIT.per, Math.ceil(s.apps.length / rows));
     s.apps.forEach((a, i) => {
       const row = Math.floor(i / per), col = i % per;
       const inRow = Math.min(per, s.apps.length - row * per);
-      const shelf = SHELVES[row % SHELVES.length] ?? BASE;
+      const shelf = (FILL[row % FILL.length] ?? 0.5) + 0.013;
       const x = cx + (col - (inRow - 1) / 2) * slot;
       const h = hue(a.name);
       const art = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.35 });
       const side = new THREE.MeshStandardMaterial({ map: spine(a, h), roughness: 0.4 });
       void picture(a).then((img) => { art.map = insert(a, img, h); art.needsUpdate = true; });
-      for (let k = 2; k >= 0; k--) {
-        const z = 0.06 + (2 - k) * 0.04;
-        const m = add(g, caseGeo, [side, side, plastic, plastic, art, plastic], x, shelf + 0.009 + CASE.h / 2, z);
-        m.rotation.x = -0.1;
-        if (k === 0) faces.push({ mesh: m, app: a, z });
-      }
+      const z = deep(shelf) - 0.07;
+      const m = add(g, caseGeo, [side, side, plastic, plastic, art, plastic], x, shelf + CASE.h / 2, z);
+      m.rotation.x = -0.06;
+      faces.push({ mesh: m, app: a, z });
     });
     stops.push({ x: cx, id: s.id, name: [s.sign[0], s.sign[1]].filter(Boolean).join(" ") });
     return x0 + w + GAP;
@@ -407,7 +408,7 @@ if (ok && box && canvas) {
     for (const f of faces) {
       const out = f === hover ? 0.22 : 0;
       f.mesh.position.z += (f.z + out - f.mesh.position.z) * 0.25;
-      f.mesh.rotation.x += ((f === hover ? 0.05 : -0.1) - f.mesh.rotation.x) * 0.25;
+      f.mesh.rotation.x += ((f === hover ? 0.05 : -0.04) - f.mesh.rotation.x) * 0.25;
     }
     renderer.render(scene, camera);
     requestAnimationFrame(frame);
