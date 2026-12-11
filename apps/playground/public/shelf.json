@@ -77,6 +77,7 @@
     "published": true,
     "picture": "park-hide-seek",
     "usedBy": [
+      "fm-daw",
       "git-recon",
       "park-hide-seek",
       "skate-tech-park"
