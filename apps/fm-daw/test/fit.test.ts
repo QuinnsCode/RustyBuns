@@ -3,7 +3,8 @@ import { expect, setDefaultTimeout, test } from "bun:test";
 import { mulberry32 } from "@rustybuns/util";
 import { AMPS } from "../src/circuit/amps.ts";
 import { cut, padded } from "../src/circuit/capture.ts";
-import { FIT_KNOBS, distance, eValue, features, fit, probe, render, scramble, selfTakes, takesDistance, targetsOf, valuesOf, walkCaps, withValues } from "../src/circuit/fit.ts";
+import { FIT_KNOBS, distance, features, fit, probe, render, scramble, selfTakes, takesDistance, targetsOf, valuesOf, walkCaps, withValues } from "../src/circuit/fit.ts";
+import { eValue } from "../src/circuit/e-series.ts";
 
 // Each fit is a CMA-ES search over whole renders: the three-take tone stack takes 64 s on the arm Mac runner and
 // 121-143 s on the Intel one (#5498), so the limit leaves room for the slowest runner, not the median.
