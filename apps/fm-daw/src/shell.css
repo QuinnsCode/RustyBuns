@@ -57,13 +57,8 @@
    (#7502, #7606, #7872). The chip is often the .qs-account slot itself, so the rule also names .qs-account.eq-chip */
 .qs-account.eq-chip, .qs-account .eq-chip, .qs-account .eq-who { font-family: var(--qs-body), system-ui, sans-serif; }
 
-/* the settings list and the phone's sound menu, under their buttons */
+/* the phone's sound menu, under its button */
 .qs-settings, .qs-right { position: relative; }
-.qs-menu { position: absolute; top: calc(100% + 6px); right: 0; z-index: 41; display: flex; flex-direction: column; min-width: 180px; padding: 4px;
-  border-radius: var(--qs-r); border: 1px solid var(--qs-line); background: var(--qs-panel); box-shadow: 0 8px 24px color-mix(in srgb, var(--qs-bg) 70%, transparent); }
-.qs-menu[hidden] { display: none; }
-.qs-menu > :is(a, button) { min-height: var(--qs-ctl); display: flex; align-items: center; padding: 0 12px; border: 0; border-radius: 8px; background: none; color: var(--qs-text); font: 600 14px var(--qs-body), system-ui, sans-serif; text-align: left; text-decoration: none; cursor: pointer; white-space: nowrap; }
-.qs-menu > :is(a, button):is(:hover, :focus-visible) { background: var(--qs-line); outline: none; }
 /* a laptop: tools and sound are slots in the row; the sound button is the phone's */
 .qs-drop { display: contents; }
 .qs-card-at { display: contents; }
@@ -85,7 +80,6 @@
     border-radius: var(--qs-r); border: 1px solid var(--qs-line); background: var(--qs-panel); box-shadow: 0 8px 24px color-mix(in srgb, var(--qs-bg) 70%, transparent); }
   .qs-right.open .qs-drop { visibility: visible; }
   .qs-drop .qs-tools:empty { margin: 0; }
-  .qs-account .eq-who { display: none; }
   .qs-name #qs-way, .qs-name #qs-way > button { min-width: 0; max-width: 100%; }
   .qs-name #qs-way > button { overflow: hidden; text-overflow: ellipsis; }
 }

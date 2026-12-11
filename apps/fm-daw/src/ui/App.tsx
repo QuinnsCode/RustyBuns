@@ -37,7 +37,7 @@ import type { SchemeKeeper } from "../scheme-client.ts";
 import { schemePicker } from "../scheme-picker.ts";
 import { DEVICES, Glyph, Panel, type Device, type Glyphs } from "./Panel.tsx";
 import type { PanelLayout } from "../profile.ts";
-import { mountShell, settingsMenu } from "../shell.ts";
+import { mountShell } from "../shell.ts";
 import { DrumGrid } from "./DrumGrid.tsx";
 import { noteName, PianoRoll } from "./PianoRoll.tsx";
 import { PatchEditor } from "./PatchEditor.tsx";
@@ -1310,14 +1310,15 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
     }
   };
   const popOpen = (p: PopId) => setPop((was) => (was === p ? null : p));
-  // the shared bar's settings: the rail's set-up pop-ups by name
+  // the rail's set-up pop-ups by name, in the You menu (#7936); once, as the menu keeps its rows
+  const [youRows] = useState({ added: false });
   useEffect(() => {
-    settingsMenu(shell, [
-      { label: POPS.keys.word, run: () => setPop("keys") },
-      { label: POPS.engine.word, run: () => setPop("engine") },
-      { label: "Colour scheme", run: () => setPop("session") },
-    ]);
-    return () => shell.slot("settings").replaceChildren();
+    if (youRows.added) return;
+    youRows.added = true;
+    const pick = (p: PopId) => () => { shell.you.close(); setPop(p); };
+    shell.you.add("controls", { name: POPS.keys.word, line: () => "Your keyboard and MIDI gear", run: pick("keys") });
+    shell.you.add("sound", { name: POPS.engine.word, line: () => "Which engine plays the desk", run: pick("engine") });
+    shell.you.add("look", { name: "Colour scheme", line: () => "The tracks' colours", run: pick("session") });
   }, [shell]);
   const railPop = (p: PopId) => (
     <button key={p} className={pop === p ? "rail-btn on" : "rail-btn"} data-pop={p} aria-label={POPS[p].word} title={POPS[p].word} aria-expanded={pop === p} onClick={() => popOpen(p)}><Glyph {...POPS[p].g} /></button>

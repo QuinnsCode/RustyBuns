@@ -1,6 +1,6 @@
 // The app shell (src/shell.ts) on the last pages that drew their own corners (#7278), in headless Chrome, signed out:
 // Q Builder, Speakers, the decks, the course, a listen link, the front door's full map and its level select. Walking
-// from one to the next, the logo, settings and the account keep the same box, within 1px, under the same 64px bar,
+// from one to the next, the logo and the You chip keep the same box, within 1px, under the same 64px bar,
 // and each page's own content starts under it.
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { load } from "../../../scripts/chrome.ts";
@@ -12,7 +12,8 @@ useBrowser();
 
 // a local eqosys that isn't there, so every page shows the same signed-out chip
 const NOBODY = `localStorage.setItem("qollab-studio.eqosys", "http://127.0.0.1:9")`;
-const BAR = "!!document.querySelector('.qs-shell .qs-settings .qs-cog') && !!document.querySelector('.qs-account')?.textContent?.includes('Sign in')";
+// one menu top right (#7936): the You chip, the account (still offering Sign in) inside it, no cog
+const BAR = "!!document.querySelector('.qs-shell #qs-you') && !document.querySelector('.qs-shell .qs-account, .qs-shell .qs-cog') && !!document.querySelector('#qs-you-panel .qs-account')?.textContent?.includes('Sign in')";
 const top = (q: string) => `Math.round(document.querySelector(${JSON.stringify(q)}).getBoundingClientRect().top)`;
 
 /** Each page, what says it has drawn, and its first box of its own (null: a full-screen page with nothing under the bar). */
@@ -26,7 +27,7 @@ const PAGES: { page: string; ready: string; first: string | null }[] = [
   { page: `${DOOR.slice(1)}?menu=1`, ready: "!!window.qmenu", first: null },
 ];
 
-test.skipIf(!hasChrome)("the last pages wear the shared bar: the logo, settings and account stay in the same place from page to page", async () => {
+test.skipIf(!hasChrome)("the last pages wear the shared bar: the logo and the You chip stay in the same place from page to page", async () => {
   const tab = await openTab(chrome.cdp, { w: 1280, h: 800 }, false);
   await noDraws(tab); // the bars' boxes, not the pages' pictures
   await load(chrome.cdp, tab, `${vite.url}builder.html`, 0);
@@ -39,7 +40,7 @@ test.skipIf(!hasChrome)("the last pages wear the shared bar: the logo, settings 
     first ??= boxes;
     const off = first.map((b, i) => Math.max(...b.map((v, j) => Math.abs(v - boxes[i]![j]!))));
     expect(Math.max(...off), JSON.stringify({ page: p.page, first, boxes })).toBeLessThanOrEqual(1);
-    expect(boxes[3]![3]).toBe(64);
+    expect(boxes[2]![3]).toBe(64);
     if (p.first) expect(await tab.eval<number>(top(p.first)), p.page).toBeGreaterThanOrEqual(64);
   }
 

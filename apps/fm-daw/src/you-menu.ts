@@ -49,8 +49,6 @@ const CSS = `#qs-you,#qs-way>#qs-you{display:inline-flex;width:auto;height:auto;
 /* its own font even inside a page that sets every button to inherit (the Green Room's #green button), and the bar's shipped one, not system-ui (a Linux browser drew it 2 px off on one page, #7606), so it is one width everywhere */
 .qs-right>#qs-you{font:600 13px/1 var(--qs-body,system-ui),system-ui,sans-serif;height:var(--qs-ctl,44px);padding:4px 12px 4px 4px;background:var(--qs-panel,#1e2124);border-color:var(--qs-line,#2d3134);color:var(--qs-text,#ece8e3);box-shadow:none}
 .qs-right>#qs-you .ini{width:34px;height:34px;font-size:15px}
-/* signed out, the bar keeps an empty account slot so its corner never moves: the chip stands in that place */
-.qs-right>#qs-you+.qs-account:empty{display:none}
 #qs-you .ini{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--qs-main,#ffb000);color:var(--qs-on-main,#111315);font:700 13px/1 var(--qs-head,system-ui),sans-serif}
 #qs-you .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:600px){#qs-you,#qs-way>#qs-you,.qs-right>#qs-you{padding:3px}.qs-right>#qs-you{padding:4px}#qs-you .nm,#qs-you>svg{display:none}}

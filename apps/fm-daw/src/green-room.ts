@@ -26,7 +26,7 @@ import { myDesigns } from "./studio/my-designs.ts";
 import { keptClient } from "./kept-client.ts";
 import { PedalsReply, SetsReply, StacksReply } from "./kept.ts";
 import { joinTarget } from "./join.ts";
-import { mountShell, settingsMenu } from "./shell.ts";
+import { mountShell } from "./shell.ts";
 import { followTheme } from "./ui/theme.ts";
 import { loadFont, wearFont } from "./studio/font-pick.ts";
 import { keepScheme } from "./scheme-client.ts";
@@ -116,7 +116,7 @@ document.body.append(root);
 // the shared bar (shell.ts) over the column and the middle: the greeting in its name slot, Where to? its search, the account at its right
 const shell = mountShell({ into: root, search: "Where to?", account: false, eq });
 shell.slot("name").innerHTML = `<div class="hi"><p class="gr-eyebrow">GREEN ROOM</p><h1>Hey <span class="gr-name"></span></h1></div>`;
-settingsMenu(shell, [{ label: "Full map", href: MAP }, { label: "Just icons or names", run: () => arrange({ ...layout, icons: !layout.icons }) }]);
+shell.you.add("look", { name: "Full map", line: () => "Every place on one map", href: MAP }, { name: "Just icons or names", line: () => layout.icons ? "Showing icons" : "Showing names", run: () => arrange({ ...layout, icons: !layout.icons }) });
 const $ = <T extends HTMLElement>(sel: string) => root.querySelector<T>(sel)!;
 
 // ---- your colour scheme (src/scheme.ts): presets, your main colour; kept on the account like the column ----

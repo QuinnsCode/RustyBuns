@@ -20,17 +20,15 @@ import { icon } from "../amp/icons.ts";
 import { fetchWasm } from "../ui/audio.ts";
 import { instantiateFm, type Exports } from "../engine/wasm.ts";
 import { RustBox, rustCurve } from "./rust.ts";
-import { mountShell, settingsMenu } from "../shell.ts";
+import { mountShell } from "../shell.ts";
 import { mountWay } from "../way.ts";
 import { mountScope } from "../scope-button.ts";
-import { LOOKS } from "../ui/theme.ts";
 
 // The shared bar (shell.ts) first, so its account chip reads the login before the page's own sign-in (kept-page.ts)
 // takes an older page's one out of storage: the room pill in its name slot, the scope in tools, the look in settings.
 const qs = mountShell({ search: "Pick a speaker, a plan, a wall…" });
 mountWay("speakers", { into: ".qs-name" });
 mountScope({ into: ".qs-tools" });
-settingsMenu(qs, LOOKS);
 keepScheme(signIn()); // the picked colour scheme (src/scheme.ts), as on every Qollab Studio page (#7370)
 const FREQS = logFreqs(10, 2000, 240);
 const LO = 10, HI = 2000, TOP = 10, BOTTOM = -40;

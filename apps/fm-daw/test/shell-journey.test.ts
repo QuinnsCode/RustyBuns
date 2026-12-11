@@ -1,5 +1,5 @@
 // The app shell (src/shell.ts) in headless Chrome: signed in, from the Green Room into the gear room (/studio.html,
-// where its Lessons go), the logo, settings and the account keep the same box, within 1px, and both pages start
+// where its Lessons go), the logo and the You chip keep the same box, within 1px, and both pages start
 // their content under the same 64px bar.
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, openTab } from "../../../scripts/chrome.ts";
@@ -13,14 +13,14 @@ const LOGIN = JSON.stringify({ name: "Ada", email: "ada@b.test", token: "x" });
 const SIGN_IN = `localStorage.setItem("qollab-studio.eqosys", "http://127.0.0.1:9"); localStorage.setItem("qollab-studio.login", ${JSON.stringify(LOGIN)})`;
 const SIGNED_IN = "!!document.querySelector('.qs-account .eq-who')";
 
-test.skipIf(!hasChrome)("Green Room to the gear room: the logo, settings and account stay in the same place", async () => {
+test.skipIf(!hasChrome)("Green Room to the gear room: the logo and the You chip stay in the same place", async () => {
   const tab = await openTab(chrome.cdp, { w: 1280, h: 800 }, false);
   await noDraws(tab); // the gear room's boxes, not its pictures
   try {
     await load(chrome.cdp, tab, `${vite.url}${DOOR.slice(1)}`, 0);
     await tab.eval(SIGN_IN);
     await load(chrome.cdp, tab, `${vite.url}${DOOR.slice(1)}`, 0);
-    await waitFor(tab, "the Green Room", `!!window.qgreen && !!document.querySelector('.qs-settings .qs-cog') && ${SIGNED_IN}`, 60_000);
+    await waitFor(tab, "the Green Room", `!!window.qgreen && !!document.querySelector('.qs-shell #qs-you') && ${SIGNED_IN}`, 60_000);
     const green = await tab.eval<number[][]>(SHELL_BOXES);
     // the names in the corner are in a font the app ships, so they are one width on any machine (#7606)
     expect(await tab.eval<boolean>(NAMES_SHIPPED)).toBe(true);
@@ -39,6 +39,6 @@ test.skipIf(!hasChrome)("Green Room to the gear room: the logo, settings and acc
     expect(await tab.eval<boolean>(NAMES_SHIPPED)).toBe(true);
     const off = green.map((b, i) => Math.max(...b.map((v, j) => Math.abs(v - gear[i]![j]!))));
     expect(Math.max(...off), JSON.stringify({ green, gear })).toBeLessThanOrEqual(1);
-    expect(gear[3]![3]).toBe(64);
+    expect(gear[2]![3]).toBe(64);
   } finally { await tab.close(); }
 });

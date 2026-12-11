@@ -15,9 +15,9 @@ import "../brand.css";
 import "./rooms.css";
 import { esc } from "@rustybuns/util";
 import { addCommands } from "@rustybuns/util/commands";
-import { mountShell, settingsMenu } from "../shell.ts";
+import { mountShell } from "../shell.ts";
 import { mountScope } from "../scope-button.ts";
-import { followTheme, LOOKS } from "../ui/theme.ts";
+import { followTheme } from "../ui/theme.ts";
 import { SOURCES } from "./sources.ts";
 import { check, oneOf } from "@rustybuns/util/guard";
 import { boothMiddle, builtLink, DECOR, DECOR_KINDS, OUTDOOR_DECOR, type DecorKind, Edit, edit, furnish, newSpot, type Surface, venueSrc, yours, YOURS } from "./builder.ts";
@@ -71,7 +71,6 @@ const showMute = () => {
 showMute();
 mute.addEventListener("click", () => { muted = !muted; showMute(); });
 qs.slot("sound").append(mute);
-settingsMenu(qs, LOOKS);
 
 const $ = (id: string) => { const el = document.getElementById(id); if (!el) throw new Error(`#${id} missing`); return el; };
 const plan = document.querySelector<SVGSVGElement>("#plan")!;

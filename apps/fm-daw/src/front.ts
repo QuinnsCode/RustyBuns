@@ -24,9 +24,9 @@ import { keptClient } from "./kept-client.ts";
 import { newestOf, PedalsReply, SetsReply, StacksReply } from "./kept.ts";
 import { joinDialog } from "./join-dialog.ts";
 import { addCommands } from "@rustybuns/util/commands";
-import { mountShell, settingsMenu } from "./shell.ts";
+import { mountShell } from "./shell.ts";
 import { check, obj, str } from "@rustybuns/util/guard";
-import { followTheme, LOOKS } from "./ui/theme.ts";
+import { followTheme } from "./ui/theme.ts";
 import { loadFont, wearFont } from "./studio/font-pick.ts";
 
 // Event's Join (join-dialog.ts): a code or a link in, that room or listen page out; a bad entry says why and stays here
@@ -251,7 +251,6 @@ const eq = eqosys({ app: APP, url: EQOSYS, from: SIGN_IN_FROM, prefix: "qollab-s
 // the shared bar (shell.ts): see-through over the field, solid once you have scrolled off it (door.html), the logo,
 // the look in settings, You and the account where every page has them; the chip is the door's own, in the bar's slot
 const qs = mountShell({ see: true, eq, account: false, search: "Learn, Studio, Event…" });
-settingsMenu(qs, LOOKS);
 const chips = [qs.slot("account")];
 // once signed in, the door is the Green Room (src/green-room.ts); the full map (?map=1) stays where it is
 const toGreenRoom = () => { if (eq.login() && new URLSearchParams(location.search).get("map") !== "1") location.replace(DOOR); };
