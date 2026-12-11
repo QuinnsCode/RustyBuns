@@ -1358,12 +1358,13 @@ Learn's first Explore track, for kids to high school: five short lessons, each b
 
 ### Learn Explore: Circuits
 
-Learn's second Explore track: six short lessons on circuits, each with a toy. Give a lamp a steady push or a swinging one, and see which way the electrons go and which way current is counted. Pick a resistor and read the meter. Put two lamps in a row or side by side. Fill a capacitor and empty it again, at the real speed for its parts. Turn a tone up 10 dB at a time and hear it, with the power drawn as squares ten times bigger each step. Make a speaker's cone move, and hear the click of a steady push and the buzz of a swinging one. Each ends with "Want the real version?", a link to the Electrical engineering lesson it is the young twin of.
+Learn's second Explore track: six short lessons on circuits, each with a toy. Give a lamp a steady push or a swinging one, and see which way the electrons go and which way current is counted. Pick a resistor and read the meter. Read its value off its colour stripes, every stripe named in words above it (for anyone who can't tell red from brown), with the whole colour code chart under it. Put two lamps in a row or side by side. Fill a capacitor and empty it again, at the real speed for its parts. Turn a tone up 10 dB at a time and hear it, with the power drawn as squares ten times bigger each step. Make a speaker's cone move, and hear the click of a steady push and the buzz of a swinging one. Each ends with "Want the real version?", a link to the Electrical engineering lesson it is the young twin of.
 
 <details><summary>More</summary>
 
 - The lessons are `apps/fm-daw/src/learn/explore/{push-flow,resistor,row-side,capacitor,decibels,speaker}.ts`, on the `explore-ee` card, and their toys are `toy-swing`, `toy-resist`, `toy-lamps`, `toy-fill`, `toy-loud` and `toy-buzz`. Lamps, wires, batteries, flowing electrons, traces and the Play button come from `toy-kit.ts`.
 - The tone and the buzz start only on a click, peak at 0.3 or less, and close their audio when the page leaves.
+- The colour code chart is the `colour-code` figure (`src/learn/figures/colour-code.ts`), the resistor lesson's last step: an E24 value from 1 Ω to 10 MΩ, 4 or 5 bands (a beige carbon-film body or a blue metal-film one), and a tolerance. The bands come from `bandsFor` and `readBands` in `apps/fm-daw/src/circuit/colour-code.ts`, which the electron zoom's 3D resistor paints from too.
 - The journey test (`test/explore-journey.test.ts`) walks back to the board, opens the Circuits card and plays the resistor toy.
 
 </details>
