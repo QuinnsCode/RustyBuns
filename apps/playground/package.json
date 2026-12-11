@@ -15,9 +15,11 @@
     "ui": "bun scripts/ui.ts"
   },
   "dependencies": {
-    "@rustybuns/util": "^0.1.12"
+    "@rustybuns/util": "^0.1.12",
+    "three": "^0.180.0"
   },
   "devDependencies": {
-    "@rustybuns/cli": "^0.1.12"
+    "@rustybuns/cli": "^0.1.12",
+    "@types/three": "^0.180.0"
   }
 }
