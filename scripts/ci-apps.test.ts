@@ -107,18 +107,19 @@ test("a table of file times becomes balanced lanes, with no empty one", () => {
     [{ "test/a.test.ts": 5, "test/b.test.ts": 5 }, [["./test/a.test.ts"], ["./test/b.test.ts"]]],
     [{ "test/a.test.ts": 5 }, [["./test/a.test.ts"]]],
   ];
-  for (const [times, want] of cases) expect(laneCommands("bun test test", ms(times), 3).map(files)).toEqual(want);
+  for (const [times, want] of cases) expect(laneCommands("bun test test", ms(times), 3).map((l) => files(l.test))).toEqual(want);
   // Flags and their values stay; the folder they ran over goes, since each lane names its files. Every lane bails.
   expect(laneCommands("bun test --parallel --timeout 30000 test", ms({ "test/a.test.ts": 1 }), 3))
-    .toEqual(["bun test --bail --parallel --timeout 30000 ./test/a.test.ts"]);
+    .toEqual([{ test: "bun test --bail --parallel --timeout 30000 ./test/a.test.ts", ms: 1 }]);
 });
+
 
 // #5920: a lane runs the PR's own test files first and stops at its first failure, so its breakage shows in a minute.
 test("in each lane the PR's changed test files run first", () => {
   const files = ["test/a.test.ts", "test/b.test.ts", "test/c.test.ts", "test/d.test.ts"].map((name) => ({ name, ms: 10 }));
-  expect(laneCommands("bun test test", files, 1, (f) => f === "test/c.test.ts"))
+  expect(laneCommands("bun test test", files, 1, (f) => f === "test/c.test.ts").map((l) => l.test))
     .toEqual(["bun test --bail ./test/c.test.ts ./test/a.test.ts ./test/b.test.ts ./test/d.test.ts"]);
-  expect(laneCommands("bun test --bail test", files, 1)).toEqual(["bun test --bail ./test/a.test.ts ./test/b.test.ts ./test/c.test.ts ./test/d.test.ts"]);
+  expect(laneCommands("bun test --bail test", files, 1).map((l) => l.test)).toEqual(["bun test --bail ./test/a.test.ts ./test/b.test.ts ./test/c.test.ts ./test/d.test.ts"]);
 });
 
 // #6770: a wide PR planned ~70 jobs against a 20-job ceiling; there a lane carries half the 10 min hung budget of tests (#7023).

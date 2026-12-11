@@ -31,6 +31,7 @@
 // Fail fast (#5920): a red run names its first failing file in a `::error title=first failure::` annotation. With LANE
 // set (a split app's job name, "test fm-daw 2/6") and a GH_TOKEN that can read the run's jobs, it checks every 15 s
 // whether another lane of the same app failed, and if so kills its tests and exits 1 with `::notice title=stopped::`.
+// A lane killed for time is not counted (#7037): its hung error names the lane and its planned minutes (LANE_MINUTES).
 // A notice, not an error: the lane is no failure of its own, and only the real one should show red text. GitHub has no way
 // to cancel one job of a run, so its check still reads failed; it must not pass, or "re-run failed jobs" would skip it.
 // A lane that had printed a "(fail)" of its own before the stop is a real failure and says so as usual.
@@ -123,14 +124,16 @@ export function testFiles(cmd: string, cwd = process.cwd()): string[] {
 
 /** The `::error title=hung::` line for a run that ran out of budget. bun prints a file's header as it starts it,
  * one file at a time, so without --parallel the last header is the hung file and the silent ones never started.
+ * A split app's lane names itself and the minutes ci-apps.ts planned for it (#7037), so a lane planned too long shows.
  * With --parallel a file prints once it's done, so the last to report had finished: the hung one is among those
  * that never reported, and only they are named (#7145: naming the last one sent the hunt to the wrong file). */
-export function hung(out: string, files: string[], minutes: number, parallel: boolean): string {
+export function hung(out: string, files: string[], minutes: number, parallel: boolean, lane = "", planned = ""): string {
   const { seen, last } = reported(out);
   const silent = parallel || !last ? files.filter((f) => !seen.has(f)) : [];
   const list = (fs: string[]) => fs.slice(0, 8).join(", ") + (fs.length > 8 ? ` (+${fs.length - 8} more)` : "");
   const parts = [!parallel && last && `last to report: ${last}`, silent.length && `never reported: ${list(silent)}`].filter(Boolean);
-  return `::error title=hung::Still running after ${minutes} min, killed. ${parts.join("; ") || "no test file reported"}`;
+  const which = lane ? `${lane} (planned ${planned || "?"} min) ` : "";
+  return `::error title=hung::${which}Still running after ${minutes} min, killed. ${parts.join("; ") || "no test file reported"}`;
 }
 
 export type Timing = { file: string; test: string; ms: number };
@@ -208,25 +211,33 @@ export function firstFailure(out: string): string | undefined {
 
 // A lane of a split app ("test fm-daw 2/6") stops once another lane of that app has failed (#5920): the check is red
 // already, and the runner is freed. GitHub can't cancel one job of a matrix, so each lane asks the run's jobs list.
-const Jobs = obj({ jobs: arr(obj({ name: str(300), conclusion: opt(str(40)), completed_at: opt(str(60)),
-  steps: or(arr(obj({ conclusion: opt(str(40)), completed_at: opt(str(60)) }), 200), []) }), 100) });
+// A lane this script killed for time is no reason to stop the others (#7037): their tests are as good as ever, and
+// stopping them turned one slow runner into a whole red app. Its test step (named for this script) failed after the budget.
+const Step = obj({ name: opt(str(500)), conclusion: opt(str(40)), started_at: opt(str(60)), completed_at: opt(str(60)) });
+const Jobs = obj({ jobs: arr(obj({ name: str(300), conclusion: opt(str(40)), completed_at: opt(str(60)), steps: or(arr(Step, 200), []) }), 100) });
 export type Jobs = Of<typeof Jobs>["jobs"];
+type Step = Jobs[number]["steps"][number];
+const outOfTime = (s: Step, budgetMs: number) => !!s.name?.includes("ci-test-count.ts") && !!s.started_at && !!s.completed_at
+  && Date.parse(s.completed_at) - Date.parse(s.started_at) >= budgetMs;
 
-/** When a job went red: its first failed step's end, else the job's own end; never, if it hasn't. */
-const redAt = (j: Jobs[number]) => {
-  const at = [...j.steps.filter((s) => s.conclusion === "failure"), ...(j.conclusion === "failure" ? [j] : [])].map((s) => Date.parse(s.completed_at ?? ""));
+/** When a job went red: its first failed step's end, else the job's own end; never, if it hasn't, or if all it failed
+ *  is its tests running out of `budgetMs` (#7037). */
+const redAt = (j: Jobs[number], budgetMs: number) => {
+  const failed = j.steps.filter((s) => s.conclusion === "failure");
+  const real = failed.filter((s) => !outOfTime(s, budgetMs));
+  const at = [...real, ...(j.conclusion === "failure" && !failed.length ? [j] : [])].map((s) => Date.parse(s.completed_at ?? ""));
   return at.length ? Math.min(...at.map((t) => (Number.isFinite(t) ? t : Infinity))) : undefined;
 };
 
 /** The other lane of `lane`'s app ("test fm-daw 2/6" -> "test fm-daw k/6") that went red first. Stopped lanes fail too,
  * after the one that tripped them, so the earliest failure is the real one and every stopped lane names it (#7327). */
-export function failedSibling(jobs: Jobs, lane: string): string | undefined {
+export function failedSibling(jobs: Jobs, lane: string, budgetMs = 10 * 60_000): string | undefined {
   const app = lane.match(/^(.*) \d+\/(\d+)$/);
   if (!app) return;
   const sibling = new RegExp(`^${app[1]!.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} \\d+/${app[2]}$`);
   let first: { name: string; at: number } | undefined;
   for (const j of jobs) {
-    const at = j.name !== lane && sibling.test(j.name) ? redAt(j) : undefined;
+    const at = j.name !== lane && sibling.test(j.name) ? redAt(j, budgetMs) : undefined;
     if (at !== undefined && (!first || at < first.at)) first = { name: j.name, at };
   }
   return first?.name;
@@ -238,7 +249,7 @@ export const stoppedLog = (log: string) => /##\[(?:notice|error)\].*\bfailed fir
 
 /** Polls the run's jobs every `everyMs` until `onFailed` gets a failed sibling of `lane`. Quiet and gone on any error,
  * or when the token's API allowance runs low: a lane never fails for want of the watch. Returns the stop function. */
-function watchSiblings(lane: string, onFailed: (sibling: string) => void, everyMs = Number(process.env.LANE_POLL_MS) || 15_000): () => void {
+function watchSiblings(lane: string, budgetMs: number, onFailed: (sibling: string) => void, everyMs = Number(process.env.LANE_POLL_MS) || 15_000): () => void {
   const { GITHUB_REPOSITORY: repo, GITHUB_RUN_ID: run, GITHUB_RUN_ATTEMPT: attempt = "1", GH_TOKEN: token } = process.env;
   if (!repo || !run || !token || !/ \d+\/\d+$/.test(lane)) return () => {};
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -248,7 +259,7 @@ function watchSiblings(lane: string, onFailed: (sibling: string) => void, everyM
         { headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json" } });
       const jobs = r.ok ? check(Jobs, await r.json()) : null;
       if (!jobs) return console.log(`lane watch off: jobs list answered ${r.status}`);
-      const hit = failedSibling(jobs.jobs, lane);
+      const hit = failedSibling(jobs.jobs, lane, budgetMs);
       if (hit) return onFailed(hit);
       if (Number(r.headers.get("x-ratelimit-remaining") ?? 1000) < 200) return console.log("lane watch off: API allowance low");
     } catch (e) { return console.log(`lane watch off: ${e instanceof Error ? e.message : e}`); }
@@ -296,14 +307,14 @@ if (import.meta.main) {
   const child = Bun.spawn(["sh", "-c", cmd], { stdin: "inherit", stdout: "pipe", stderr: "pipe", detached: true });
   let out = "", timedOut = false, stoppedBy = "";
   const kill = () => { try { process.kill(-child.pid, "SIGKILL"); } catch { child.kill("SIGKILL"); } };
+  // LANE is the job's name, set by apps.yml on a split app's lanes, and LANE_MINUTES the time ci-apps.ts planned for it.
+  const lane = process.env.LANE ?? "";
   const budget = setTimeout(() => {
     timedOut = true;
-    console.log(hung(out, testFiles(cmd), minutes, /\s--parallel\b/.test(cmd)));
+    console.log(hung(out, testFiles(cmd), minutes, /\s--parallel\b/.test(cmd), lane, process.env.LANE_MINUTES ?? ""));
     kill();
   }, minutes * 60_000);
-  // LANE is the job's name, set by apps.yml on a split app's lanes.
-  const lane = process.env.LANE ?? "";
-  const unwatch = watchSiblings(lane, (sibling) => { stoppedBy = sibling; kill(); });
+  const unwatch = watchSiblings(lane, minutes * 60_000, (sibling) => { stoppedBy = sibling; kill(); });
   const add = (text: string) => { out += text; };
   const pumped = Promise.all([pump(child.stdout, process.stdout, add), pump(child.stderr, process.stderr, add)]);
   let code = await child.exited;
