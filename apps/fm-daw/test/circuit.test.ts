@@ -491,8 +491,8 @@ test("rust (wasm) plays every rig like ts, while the knobs turn, and scopes the 
       { net: boardToNetlist(chop4066, { supplies: { VCC: 9 } }), mods: [{ ctl: "CHOP", hz: 5 }] },
       { net: boardToNetlist(pick4053, { supplies: { VCC: 12 } }), mods: [{ ctl: "SEL", hz: 3 }] },
     ] },
-    // The pedals a mod moves that Rust plays (the rest have a rail-less op-amp): an LED's lags under an LFO, and an envelope.
-    ...Object.fromEntries(["trem", "comp"].map((id) => [`${id} into lead`, buildRig(lead, lead.knobs, { def: PEDALS.find((p) => p.id === id) ?? PEDALS[0], drive: 6 })])),
+    // The compressor's envelope mod plays in Rust; trem, phase, vibe, autowah and ring still need the rail-less op-amp (#7934).
+    "comp into lead": buildRig(lead, lead.knobs, { def: PEDALS.find((p) => p.id === "comp") ?? PEDALS[0], drive: 6 }),
     "a 4069UB gate and a BS170 boost": { inputVolts: 1, power: 0, cab: null, links: [{ net: boardToNetlist(cmosGate("CD4069UB"), { supplies: { VCC: 9 } }) }, { net: mosfetBoost }] },
     // Driven into its rails, an LM308 slews (its input stage's tanh, a port only slow chips get).
     "an LM308 at ×101, slewing": { inputVolts: 1, power: 0, cab: null, links: [{ net: { input: "in", output: "out", parts: [
