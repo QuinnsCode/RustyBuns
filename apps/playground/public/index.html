@@ -8,7 +8,7 @@
 <link rel="alternate" type="text/plain" href="llms.txt" title="For agents: every product, what it is for and where to go">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Brawler:wght@400;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Brawler:wght@400;700&display=swap">
 <!--sky-css-->
 <style>
 @property --t{syntax:'\3c number>';inherits:true;initial-value:0}
@@ -148,14 +148,135 @@ html[data-sky=system] .skyswitch [data-sky-pick=system],html[data-sky=day] .skys
   main a.ui-btn { text-decoration: none; }
   main .ui-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
   input { font: 17px Brawler, Georgia, serif; padding: 10px 14px; border: 1px solid var(--edge); border-radius: 6px; background: var(--paper); color: var(--ink); }
-  /* The two gateway products: a thin, bright strip of two across the top. */
-  .gateway { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 0 0 44px; }
-  .gate { position: relative; display: flex; align-items: center; gap: 14px; min-width: 0; padding: 10px 14px 10px 10px; border: 2px solid var(--acc); border-radius: 10px;
-    background: var(--grain), linear-gradient(90deg, var(--acc-soft), var(--paper) 60%); box-shadow: 0 3px 0 #c4500f, 0 18px 40px -22px rgba(0,0,0,.6);
-    animation: pop .5s cubic-bezier(.3,1.5,.5,1) both; transition: transform .18s cubic-bezier(.3,1.6,.5,1), box-shadow .18s; }
-  .gate:hover { transform: translateY(-3px); box-shadow: 0 6px 0 #c4500f, 0 24px 44px -22px rgba(0,0,0,.6); }
-  .gate .shot { flex: none; width: 104px; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 6px; border: 1px solid var(--edge); }
-  .gate > div { flex: 1; min-width: 0; }
+  /* The video store, set in a plain, well-lit office space of the empty-yellow-rooms kind: a drop ceiling of grey tiles with recessed
+     light panels, yellowed wallpaper lit flat and even, a drywall soffit over each section with stand-off letters and old TVs set in it,
+     office shelving, laminate cabinets, a brown rubber baseboard and beige loop carpet. Our own store name, no chain's name or logo.
+     A box opens to its back: the blurb, the pitch and the buttons. */
+  .store { --pad: clamp(10px, 3vw, 28px); --paper-wall: #d9c97f; --shelf: #ebe6d2; --carpet: #b7a46a; --sign-font: "Archivo Black", "Arial Black", Impact, sans-serif;
+    --wallpaper: repeating-linear-gradient(90deg, rgba(110,90,20,.09) 0 1px, transparent 1px 7px, rgba(110,90,20,.05) 7px 8px, transparent 8px 26px),
+      radial-gradient(circle at 13px 13px, rgba(120,100,30,.10) 2px, transparent 2.5px) 0 0 / 26px 26px;
+    position: relative; margin: 0 0 56px; border-radius: 4px; overflow: hidden;
+    background: var(--grain), linear-gradient(180deg, rgba(255,252,225,.35), transparent 22%, transparent 80%, rgba(80,60,10,.10)), var(--wallpaper), var(--paper-wall);
+    box-shadow: 0 0 0 6px #2b2f3a, 0 30px 60px -24px rgba(0,0,0,.7); }
+  /* The ceiling: 2 by 4 tiles on a thin grid, a recessed light panel every other bay, all lit, and the wall a touch darker where it meets them. */
+  .ceiling { position: relative; height: 70px; background:
+    repeating-linear-gradient(90deg, transparent 0 4%, rgba(255,255,248,.98) 4% 21%, transparent 21% 25%) 0 16px / 100% 30px no-repeat,
+    repeating-linear-gradient(90deg, transparent 0 4%, rgba(190,190,180,.9) 4% 21%, transparent 21% 25%) 0 14px / 100% 34px no-repeat,
+    linear-gradient(90deg, #b3ada0 1.5px, transparent 1.5px) 0 0 / 12.5% 100%, linear-gradient(#b3ada0 1.5px, transparent 1.5px) 0 -2px / 100% 31px,
+    radial-gradient(rgba(0,0,0,.05) 1px, transparent 1.5px) 0 0 / 4px 4px, #e3ded0;
+    box-shadow: inset 0 -12px 16px -12px rgba(60,50,10,.35); }
+  .ceiling::after { content: ""; position: absolute; left: 0; right: 0; top: 70px; height: 120px; pointer-events: none;
+    background: radial-gradient(14% 100% at 12.5% 0, rgba(255,255,235,.35), transparent 70%), radial-gradient(14% 100% at 37.5% 0, rgba(255,255,235,.35), transparent 70%),
+      radial-gradient(14% 100% at 62.5% 0, rgba(255,255,235,.35), transparent 70%), radial-gradient(14% 100% at 87.5% 0, rgba(255,255,235,.35), transparent 70%); }
+  .wall { position: relative; padding: 8px var(--pad) 0; }
+  .aisle { position: relative; margin: 0 0 18px; padding-top: 44px; }
+  .aisle[hidden] { display: none; }
+  /* The soffit: a box of drywall in the same paper, with a crisp lower edge and a soft shadow under it, the TVs set into its face. */
+  .bulk { position: relative; display: flex; align-items: center; justify-content: center; gap: clamp(8px, 2vw, 18px); min-height: 0; padding: 30px 16px 12px;
+    background: var(--grain), linear-gradient(180deg, rgba(255,252,225,.25), transparent 60%, rgba(70,55,10,.12)), var(--wallpaper), #d3c278;
+    box-shadow: inset 0 1px 0 rgba(255,255,240,.5), 0 2px 0 #b8a75f, 0 12px 14px -8px rgba(70,55,10,.45); }
+  .bulk-wrap { position: relative; }
+  /* Stand-off letters, as an office lobby has: flat-painted, a little proud of the wall, with the shadow that gap casts. */
+  .letters { position: absolute; z-index: 2; top: -40px; right: 6%; margin: 0; font: 400 clamp(28px, 5.6vw, 56px)/1 var(--sign-font); letter-spacing: .01em; color: #6b5a24;
+    text-shadow: 1px 1px 0 #54461a, 2px 2px 0 #4a3d16, 3px 5px 5px rgba(60,45,5,.35); white-space: nowrap; }
+  .letters b { font-weight: inherit; color: #8a3b22; text-transform: uppercase; text-shadow: 1px 1px 0 #6e2e1a, 2px 2px 0 #5f2716, 3px 5px 5px rgba(60,45,5,.35); }
+  .store-sign .letters { position: static; font-size: clamp(28px, 6.4vw, 64px); }
+  .store-sign .bulk { padding: 18px 16px 16px; min-height: 0; }
+  .store-sign { margin: 0 0 6px; padding-top: 0; }
+  /* An old TV set in the bulkhead, playing the app's screenshot. */
+  .tv { flex: 0 1 190px; min-width: 0; aspect-ratio: 4 / 3; padding: 6px; border-radius: 10px; background: linear-gradient(#3a3a40, #17171b); box-shadow: inset 0 0 0 2px #4b4b52, 0 3px 6px rgba(0,0,0,.5); cursor: pointer; }
+  .tv span { position: relative; display: block; height: 100%; overflow: hidden; border-radius: 14px / 18px; background: #0b0d12; }
+  .tv .minisky { width: 100%; height: 100%; aspect-ratio: auto; border: 0; }
+  .tv img { width: 100%; height: 100%; object-fit: cover; filter: saturate(1.2) contrast(1.05); }
+  .tv span::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+    background: radial-gradient(120% 90% at 30% 20%, rgba(255,255,255,.28), transparent 45%), repeating-linear-gradient(180deg, rgba(0,0,0,.18) 0 1px, transparent 1px 3px);
+    box-shadow: inset 0 0 18px rgba(0,0,0,.8); }
+  /* The paper sign taped up under the bulkhead. */
+  .note { position: relative; z-index: 3; width: fit-content; max-width: min(320px, 80%); margin: -8px auto 10px; padding: 8px 14px; rotate: -1deg; background: #fffdf6; color: #222;
+    font: 700 14px/1.25 Brawler, Georgia, serif; text-align: center; box-shadow: 0 2px 4px rgba(0,0,0,.3); }
+  .note::before { content: ""; position: absolute; top: -7px; left: 50%; width: 44px; height: 14px; translate: -50% 0; rotate: 3deg; background: rgba(255,255,230,.7); box-shadow: 0 0 0 1px rgba(0,0,0,.05); }
+  /* The shelving: white units, slots up their uprights, thin white shelves the boxes stand on. */
+  .shelf-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(124px, 24vw), 1fr)); gap: 34px clamp(12px, 2vw, 18px); padding: 14px clamp(10px, 2vw, 16px) 26px;
+    background: var(--shelf); box-shadow: inset 0 10px 14px -10px rgba(60,45,5,.35), 0 0 0 3px #dcd5bd; }
+  .slot { position: relative; display: flex; flex-direction: column; align-items: center; min-width: 0; }
+  .slot::before { content: ""; position: absolute; z-index: 0; top: -14px; bottom: -20px; left: calc(-1 * clamp(6px, 1vw, 9px) - 3px); right: calc(-1 * clamp(6px, 1vw, 9px) - 3px);
+    background: repeating-linear-gradient(180deg, #6f6e69 0 2px, transparent 2px 9px) left / 5px 100% no-repeat, repeating-linear-gradient(180deg, #6f6e69 0 2px, transparent 2px 9px) right / 5px 100% no-repeat; opacity: .55; }
+  .slot::after { content: ""; position: absolute; z-index: 2; left: -10px; right: -10px; bottom: -20px; height: 11px; border-radius: 1px;
+    background: linear-gradient(#fbf8ec, #ece6d0 50%, #cbc3a8); box-shadow: 0 1px 0 #b3ab90, 0 8px 10px -4px rgba(0,0,0,.35); }
+  /* The price tag on the shelf lip: how far along the app is, as a store prices a tape. */
+  .slot .stage { position: absolute; z-index: 3; bottom: -19px; left: 50%; translate: -50% 0; padding: 0 6px; font-size: 9.5px; letter-spacing: .08em; gap: 5px; color: #2a1d10;
+    background: #ffe45c; border-radius: 1px; box-shadow: 0 1px 0 rgba(0,0,0,.25); white-space: nowrap; }
+  .slot .pips b { width: 8px; height: 5px; border-color: #b8a23a; }
+  .slot.bare-shelf .case { visibility: hidden; animation: none; }
+  /* Under the shelves, laminate cabinets, then a brown rubber baseboard and beige loop carpet with the odd damp patch. */
+  .base { height: 46px; margin: 0 -4px; background: linear-gradient(90deg, transparent calc(33.33% - 1px), #a39470 calc(33.33% - 1px) 33.33%, transparent 33.33% calc(66.66% - 1px), #a39470 calc(66.66% - 1px) 66.66%, transparent 66.66%),
+    linear-gradient(#ddd2b0, #cfc29c 70%, #bdb08a); box-shadow: inset 0 2px 0 rgba(255,255,245,.5), 0 2px 0 #8f8262; }
+  .carpet { position: relative; height: 48px; margin: 0 calc(-1 * var(--pad)); border-top: 7px solid #5b4a35;
+    background: radial-gradient(18% 70% at 22% 70%, rgba(90,70,20,.18), transparent 70%), radial-gradient(12% 60% at 71% 40%, rgba(90,70,20,.14), transparent 70%),
+      radial-gradient(rgba(255,250,220,.16) 1px, transparent 1.4px) 1px 2px / 5px 4px, radial-gradient(rgba(70,55,15,.18) 1px, transparent 1.4px) 3px 0 / 6px 5px,
+      linear-gradient(rgba(60,45,10,.25), transparent 40%), var(--carpet); }
+  .store .empty { color: #4a3d16; text-shadow: none; padding: 20px 0; }
+  /* The walk-in store (store.ts): a three.js room over the flat wall, with a pill to walk left and right and the aisle you are at. */
+  .walkin { position: relative; height: clamp(380px, 72vh, 660px); background: #e9e2c4; border-bottom: 6px solid #2b2f3a; }
+  .walkin[hidden] { display: none; }
+  .walkin canvas { display: block; width: 100%; height: 100%; touch-action: pan-y; cursor: grab; outline: none; }
+  .walkin canvas:focus-visible { outline: 3px solid var(--acc); outline-offset: -3px; }
+  .walk-ui { position: absolute; left: 50%; bottom: 16px; translate: -50% 0; display: flex; align-items: center; gap: 10px; padding: 6px; border-radius: 99px;
+    background: rgba(30,26,14,.72); color: #fff8e0; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); box-shadow: 0 8px 20px -8px rgba(0,0,0,.6); }
+  .walk-ui span { min-width: 9em; text-align: center; font-weight: 700; font-size: 15px; white-space: nowrap; }
+  .walk-ui button { display: grid; place-items: center; width: 42px; height: 42px; padding: 0; border: 0; border-radius: 50%; background: var(--acc); color: #fff; cursor: pointer; box-shadow: 0 2px 0 #c4500f; }
+  .walk-ui .walk-in { width: auto; padding: 0 16px; border-radius: 99px; font: 700 15px Brawler, Georgia, serif; background: #1f4bd1; box-shadow: 0 2px 0 #132f8c; }
+  .walk-ui button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  .walk-ui svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+  .walk-hint { position: absolute; top: 10px; left: 50%; translate: -50% 0; margin: 0; padding: 4px 12px; border-radius: 99px; background: rgba(255,252,235,.8); color: #4a3d16;
+    font-size: 13px; white-space: nowrap; pointer-events: none; }
+  @media (max-width: 520px) { .walk-hint { display: none; } .walk-ui span { min-width: 6em; font-size: 14px; } }
+  .case { position: relative; z-index: 1; display: block; container-type: inline-size; width: 100%; aspect-ratio: 4.25 / 7.5; padding: 0; border: 0; border-radius: 4px 4px 2px 2px; cursor: pointer; overflow: hidden;
+    background: #1a1a22; color: #fff; font: inherit; text-align: left; transform-origin: 50% 100%;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.14), 3px 0 0 #0c0c10, 10px 6px 16px -6px rgba(0,0,0,.7);
+    transition: transform .25s cubic-bezier(.3,1.5,.5,1), box-shadow .25s; animation: stock .55s cubic-bezier(.3,1.4,.5,1) both; animation-delay: calc(var(--n) * 40ms); }
+  @keyframes stock { from { opacity: 0; transform: translateY(-30px) rotate(-3deg); } }
+  .case:hover, .case:focus-visible { transform: translateY(-10px) rotate(-1.5deg) scale(1.04); box-shadow: inset 0 0 0 1px rgba(255,255,255,.2), 3px 0 0 #0c0c10, 16px 22px 26px -8px rgba(0,0,0,.75); }
+  .case:focus-visible { outline: 3px solid #ffd36b; outline-offset: 3px; }
+  /* The cover: the app's screenshot as the poster, a studio line on top, the title at the foot, plastic gloss over all of it. */
+  .cover { position: absolute; inset: 0; display: block; background: var(--grain), radial-gradient(120% 70% at 50% 100%, hsl(var(--hue) 75% 42%), hsl(var(--hue) 55% 12%) 70%); }
+  /* The still: a wide screenshot shows best as the upper part of the poster, fading into the box's colour, not cropped to a sliver. */
+  .cover img, .cover .minisky { position: absolute; left: 0; top: 11%; width: 100%; height: 56%; object-fit: cover; border: 0; border-radius: 0;
+    -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent); }
+  .cover .big { position: absolute; left: 0; right: 0; top: 11%; height: 56%; display: grid; place-items: center; font-size: 72px; font-weight: 700; color: hsl(var(--hue) 90% 80%); text-shadow: 0 4px 0 hsl(var(--hue) 70% 25%); }
+  .cover::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 11%; background: hsl(var(--hue) 50% 9%); box-shadow: 0 1px 0 hsl(var(--hue) 80% 60% / .5); }
+  .studio { position: absolute; z-index: 1; top: 0; height: 11%; left: 0; right: 0; display: grid; place-items: center; font-size: min(8.5px, 6.4cqi); letter-spacing: .16em; white-space: nowrap; text-transform: uppercase; opacity: .85; }
+  /* The title is sized to its longest word, so a long name gets smaller letters instead of breaking in two. */
+  .title { position: absolute; z-index: 1; left: 7px; right: 7px; bottom: 9%; font-weight: 700; line-height: 1.02; text-transform: uppercase; letter-spacing: .01em;
+    font-size: min(13cqi, calc((100cqi - 14px) / (var(--len) * .78))); overflow-wrap: normal;
+    color: hsl(var(--hue) 100% 88%); text-shadow: 0 2px 0 hsl(var(--hue) 80% 30%), 0 3px 10px rgba(0,0,0,.8); }
+  .gloss { position: absolute; z-index: 2; inset: 0; pointer-events: none; background: linear-gradient(115deg, rgba(255,255,255,.22), rgba(255,255,255,.05) 28%, transparent 40%, transparent 70%, rgba(255,255,255,.08) 82%, transparent 90%); }
+  /* Stickers: the round one says you can play it tonight. */
+  .sticker { position: absolute; z-index: 3; top: 22px; right: -4px; display: grid; place-items: center; width: min(46px, 34cqi); height: min(46px, 34cqi); border-radius: 50%; rotate: 12deg;
+    background: radial-gradient(circle at 35% 30%, #ffe27a, #ffc21a 60%, #e09a00); color: #5a2a00; font-size: min(9.5px, 7cqi); font-weight: 700; line-height: 1; text-align: center; letter-spacing: .04em;
+    box-shadow: 0 2px 4px rgba(0,0,0,.45); }
+  /* The back of the box, in a dialog: it comes off the shelf and turns over. */
+  .boxback { width: min(760px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 0; border: 0; background: none; color: var(--ink); overflow: visible; perspective: 1600px; }
+  .boxback::backdrop { background: rgba(6,8,16,.72); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+  .boxback[open] .turn { animation: turn .7s cubic-bezier(.3,1.3,.5,1) both; }
+  @keyframes turn { from { transform: translateY(40px) rotateY(-160deg) scale(.6); opacity: .2; } 60% { opacity: 1; } }
+  .turn { display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); max-height: calc(100dvh - 24px); overflow: auto; border-radius: 10px;
+    background: var(--grain), var(--paper); box-shadow: 0 0 0 1px var(--edge), 0 40px 80px -20px rgba(0,0,0,.8); transform-style: preserve-3d; }
+  .turn > .case { width: 100%; height: 100%; min-height: 320px; aspect-ratio: auto; border-radius: 10px 0 0 10px; cursor: default; animation: none; transform: none; }
+  .back { position: relative; display: flex; flex-direction: column; gap: 12px; padding: 22px 22px 20px; min-width: 0; }
+  .back h2 { margin: 0; padding-right: 40px; font-size: 30px; line-height: 1.05; }
+  .back > p { margin: 0; color: var(--mute); }
+  .back .x { position: absolute; top: 10px; right: 10px; display: grid; place-items: center; width: 38px; height: 38px; padding: 0; border: 1px solid var(--edge); border-radius: 50%;
+    background: var(--paper); color: var(--ink); cursor: pointer; }
+  .back .x svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+  .back .x:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+  @media (max-width: 600px) {
+    .turn { grid-template-columns: 1fr; }
+    .turn > .case { min-height: 0; height: 200px; border-radius: 10px 10px 0 0; }
+    .back h2 { font-size: 25px; }
+  }
+  .fw h2 { margin: 0 0 4px; font-size: 30px; color: #fff; text-shadow: 0 2px 0 var(--acc), 0 4px 18px rgba(0,0,0,.45); }
+  .fw > p { margin: 0 0 16px; color: #fff; font-size: 15px; text-shadow: 0 1px 6px rgba(0,0,0,.6); }
   /* eqosys is the account layer, not a game to screenshot: its card shows a pocket copy of its sky, on the same clock as the big one. */
   .minisky { position: relative; flex: none; width: 104px; aspect-ratio: 16 / 10; overflow: hidden; border-radius: 6px; border: 1px solid var(--edge);
     background: linear-gradient(#05070f, #0b1020 55%, #141c33); }
@@ -172,35 +293,6 @@ html[data-sky=system] .skyswitch [data-sky-pick=system],html[data-sky=day] .skys
   .minisky .h { left: -10%; right: -10%; bottom: -38%; height: 62%; border-radius: 50% 50% 0 0; background: var(--hill); }
   .minisky .h + .h { left: 40%; right: -30%; bottom: -44%; background: var(--hill2); }
   @media (max-width: 420px) { .minisky { width: 72px; } }
-  .gate h2 { margin: 0; font-size: 22px; line-height: 1.1; }
-  .gate p { margin: 2px 0 0; color: var(--mute); font-size: 14px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  main .gate .ui-btn { flex: none; }
-  /* Then the games and the apps, each a heading over full-width rows. */
-  .group { margin: 0 0 48px; }
-  .group > h2, .fw h2 { margin: 0 0 4px; font-size: 30px; color: #fff; text-shadow: 0 2px 0 var(--acc), 0 4px 18px rgba(0,0,0,.45); }
-  .group > p, .fw > p { margin: 0 0 16px; color: #fff; font-size: 15px; text-shadow: 0 1px 6px rgba(0,0,0,.6); }
-  .rows { display: flex; flex-direction: column; gap: 18px; }
-  .card { position: relative; display: grid; grid-template-columns: minmax(0, 38%) 1fr; border: 1px solid var(--edge); border-radius: 8px;
-    background: var(--grain), var(--paper); box-shadow: 0 3px 0 var(--edge), 0 18px 40px -22px rgba(0,0,0,.55);
-    transform: rotate(var(--tilt)); transition: transform .18s cubic-bezier(.3,1.6,.5,1), box-shadow .18s;
-    animation: pop .5s cubic-bezier(.3,1.5,.5,1) both; animation-delay: calc(var(--n) * 45ms); }
-  @keyframes pop { from { opacity: 0; transform: translateY(24px) rotate(0) scale(.9); } }
-  .card.bare { grid-template-columns: 1fr; }
-  .card .body { display: flex; flex-direction: column; gap: 10px; padding: 18px 20px; min-width: 0; }
-  .card:hover { transform: rotate(0) translateY(-4px) scale(1.01); box-shadow: 0 6px 0 var(--acc), 0 28px 50px -22px rgba(0,0,0,.6); }
-  .card .shot { display: block; width: 100%; height: 100%; min-height: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 7px 0 0 7px; border-right: 1px solid var(--edge); }
-  .card h2 { font-size: 28px !important; }
-  @media (max-width: 720px) {
-    .gateway { grid-template-columns: 1fr; }
-    .card { grid-template-columns: 1fr; }
-    .card .shot { height: auto; border-radius: 7px 7px 0 0; border-right: 0; border-bottom: 1px solid var(--edge); }
-    .card h2 { font-size: 24px !important; }
-  }
-  @media (max-width: 420px) { .gate .shot { width: 72px; } }
-  .card h2 { margin: 0; font-size: 24px; line-height: 1.1; display: flex; align-items: center; gap: 10px; }
-  .card h2 i { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--acc); color: #fff; font-style: normal; font-size: 18px; box-shadow: inset 0 -3px 0 rgba(0,0,0,.18); }
-  .card p { margin: 0; color: var(--mute); flex: 1; }
-  .tag { position: absolute; top: -10px; right: 12px; background: var(--acc); color: #fff; font-size: 12px; padding: 4px 9px 3px; border-radius: 4px; transform: rotate(4deg); box-shadow: 0 2px 0 #c4500f; letter-spacing: .04em; }
   .links { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   .meta { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; font-size: 13px; }
   .stage { display: inline-flex; align-items: center; gap: 7px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
@@ -236,9 +328,6 @@ html[data-sky=system] .skyswitch [data-sky-pick=system],html[data-sky=day] .skys
   .why div { display: grid; grid-template-columns: 6.5em minmax(0, 1fr); gap: 10px; }
   .why dt { font-weight: 700; color: var(--acc); white-space: nowrap; }
   .why dd { margin: 0; }
-  .gate { flex-wrap: wrap; }
-  .gate > div p { -webkit-line-clamp: 4; }
-  .gate .why { flex: 0 0 100%; padding: 8px 4px 2px; border-top: 1px solid var(--edge); }
   @media (max-width: 520px) { .why div { grid-template-columns: 1fr; gap: 0; } }
   .fwc .calls { color: var(--mute); font-size: 13px; flex: 1; }
   .strip { display: flex; gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 12px 4px 18px; margin: 0 -4px; overscroll-behavior-x: contain; }
@@ -263,7 +352,7 @@ html[data-sky=system] .skyswitch [data-sky-pick=system],html[data-sky=day] .skys
   .add button { border: 0; background: none; padding: 6px 8px; cursor: pointer; color: inherit; }
   .add svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .empty { text-align: center; color: #fff; font-size: 22px; text-shadow: 0 2px 12px rgba(0,0,0,.5); }
-  @media (prefers-reduced-motion: reduce) { h1 span, .card, .gate, .ui-btn.play svg { animation: none; } .card, .gate, .ui-btn { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { h1 span, .case, .neon, .boxback[open] .turn, .ui-btn.play svg { animation: none; } .case, .ui-btn { transition: none; } }
 </style>
 </head>
 <body>
@@ -299,7 +388,7 @@ var s=get();if(s)go(s,false)})();</script>
   <header>
     <h1 id="title" aria-label="Rusty Buns Playground">Rusty Buns Playground</h1>
     <p>Tools and games for a world where people and their agents build side by side. A code host where a dozen agents never overwrite each other, one account for every game, a CRM your agents can use, and a shelf of games to play right now.</p>
-    <div class="hero"><a class="ui-btn primary play" href="#products-title">See what we make</a><a class="ui-btn" href="#agents-title">For agents</a></div>
+    <div class="hero"><a class="ui-btn primary play" href="#gateway">Browse the shelves</a><a class="ui-btn" href="#agents-title">For agents</a></div>
   </header>
   <div class="layout">
   <aside class="side" aria-label="Menu">
@@ -310,23 +399,48 @@ var s=get();if(s)go(s,false)})();</script>
     <nav class="tabs" id="tabs" aria-label="Playground"></nav>
   </aside>
   <div class="content">
-  <section class="gateway" id="gateway" aria-label="Start here"></section>
-  <section class="group" aria-labelledby="products-title">
-    <h2 id="products-title">Products</h2>
-    <p>Each one with the problem it takes off your hands, when you need it, and why it beats the usual answer.</p>
-    <div class="rows" id="products"></div>
-  </section>
-  <section class="group" aria-labelledby="games-title">
-    <h2 id="games-title">Games</h2>
-    <p>The eqosys game suite: one account for all of them, friends and parties that carry from game to game.</p>
-    <div class="rows" id="games"></div>
-  </section>
-  <section class="group" aria-labelledby="apps-title">
-    <h2 id="apps-title">Apps</h2>
-    <p>The app suite: tools, studios and desktop apps built the same way.</p>
-    <div class="rows" id="apps"></div>
-  </section>
-  <p class="empty" id="empty" hidden>Nothing here yet. Try another word.</p>
+  <div class="store" aria-label="The store">
+    <div class="walkin" id="walkin">
+      <canvas tabindex="0" aria-label="The store in 3D: left and right walk between aisles or turn to a shelf, up walks into an aisle and down backs out. The same boxes are on the shelves below."></canvas>
+      <div class="walk-ui">
+        <button type="button" id="walk-left" title="Walk left" aria-label="Walk left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+        <span id="walk-here" aria-live="polite"></span>
+        <button type="button" class="walk-in" id="walk-in" aria-label="Walk into the aisle">Walk in</button>
+        <button type="button" id="walk-right" title="Walk right" aria-label="Walk right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+      </div>
+      <p class="walk-hint">Arrows or swipe to walk, Walk in to go down an aisle. Tap a tape to turn it over.</p>
+    </div>
+    <div class="ceiling" aria-hidden="true"></div>
+    <div class="wall">
+      <div class="aisle store-sign" aria-hidden="true"><div class="bulk-wrap"><div class="bulk"><p class="letters">Rusty Buns <b>Video</b></p></div></div></div>
+      <section class="aisle" id="gateway" aria-labelledby="gateway-title">
+        <div class="bulk-wrap"><h2 class="letters" id="gateway-title">Staff <b>Picks</b></h2><div class="bulk" id="gateway-tvs"></div></div>
+        <p class="note">Start here: the two everything else stands on.</p>
+        <div class="shelf-row" id="gateway-shelf"></div>
+        <div class="base"></div><div class="carpet"></div>
+      </section>
+      <section class="aisle" aria-labelledby="products-title">
+        <div class="bulk-wrap"><h2 class="letters" id="products-title">Whats <b>Hot</b></h2><div class="bulk" id="products-tvs"></div></div>
+        <p class="note">Products. Turn one over for the problem it takes off your hands.</p>
+        <div class="shelf-row" id="products"></div>
+        <div class="base"></div><div class="carpet"></div>
+      </section>
+      <section class="aisle" aria-labelledby="games-title">
+        <div class="bulk-wrap"><h2 class="letters" id="games-title">Games</h2><div class="bulk" id="games-tvs"></div></div>
+        <p class="note">One eqosys account for every game. Friends carry from game to game.</p>
+        <div class="shelf-row" id="games"></div>
+        <div class="base"></div><div class="carpet"></div>
+      </section>
+      <section class="aisle" aria-labelledby="apps-title">
+        <div class="bulk-wrap"><h2 class="letters" id="apps-title">Apps</h2><div class="bulk" id="apps-tvs"></div></div>
+        <p class="note">Tools, studios and desktop apps, built the same way.</p>
+        <div class="shelf-row" id="apps"></div>
+        <div class="base"></div><div class="carpet"></div>
+      </section>
+      <p class="empty" id="empty" hidden>Nothing on the shelves for that. Try another word.</p>
+    </div>
+  </div>
+  <dialog class="boxback" id="boxback" aria-labelledby="back-title"></dialog>
   <section class="fw" aria-labelledby="agents-title">
     <h2 id="agents-title">For agents</h2>
     <p>An AI agent, or sending one? Start at <a href="llms.txt">llms.txt</a>: every product in plain text, what it is for and when to pick it. Each product below has its own guide: what it does, how to call it, and what to tell the person you work for.</p>
@@ -401,6 +515,7 @@ const ICONS = {
   check: ["M20 6 9 17l-5-5"],
   bot: ["M12 8V4H8", "M6 8h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z", "M2 14h2", "M20 14h2", "M15 13v2", "M9 13v2"],
   dice: ["M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z", "M8 8h.01", "M16 8h.01", "M12 12h.01", "M8 16h.01", "M16 16h.01"],
+  x: ["M18 6 6 18", "m6 6 12 12"],
 };
 const el = (tag, attrs = {}, ...kids) => {
   const n = document.createElement(tag);
@@ -426,9 +541,9 @@ const apps = await (await fetch("apps.json")).json();
 const fw = await (await fetch("frameworks.json")).json();
 const parts = await (await fetch("shelf.json")).json();
 const partsBox = document.getElementById("parts");
-// Each entry's `group` says where it goes: the gateway strip on top, then the games, then the apps.
+// Each entry's `group` says which shelf it stands on: staff picks (the gateway) on top, then the games, then the apps.
 // A product is an app with a pitch (`why`): it gets its own section above the games.
-const boxes = { gateway: document.getElementById("gateway"), products: document.getElementById("products"), games: document.getElementById("games"), apps: document.getElementById("apps") };
+const boxes = { gateway: document.getElementById("gateway-shelf"), products: document.getElementById("products"), games: document.getElementById("games"), apps: document.getElementById("apps") };
 const placeOf = (a) => (a.group === "gateway" || a.group === "games" ? a.group : a.why ? "products" : "apps");
 const guidesBox = document.getElementById("guides");
 /** A product's pitch: what it solves, when you need it, and why it beats the usual answer. */
@@ -446,7 +561,7 @@ lucky.onclick = () => { open(playable[Math.floor(Math.random() * playable.length
 
 const linksOf = (a) => {
   const links = el("div", { className: "links" });
-  if (a.play) links.append(link(a.group === "games" ? "Play" : "Open", a.play, "play", "ui-btn primary play"));
+  if (a.play) links.append(link(a.group === "games" ? "Play" : a.app === "eqosys" ? "Sign in" : "Open", a.play, "play", "ui-btn primary play"));
   if (a.download) links.append(link("Download", `${REPO}/releases?q=${a.download}&expanded=true`, "download"));
   if (a.app) links.append(link("Source", `${REPO}/tree/main/apps/${a.app}`, "source"));
   if (a.agents) links.append(link("For agents", a.agents, "bot"));
@@ -461,16 +576,6 @@ const shotOf = (a, gone) => {
   return img;
 };
 
-/** A gateway product: thin and bright, picture, name, one line, one button. */
-const gate = (a) => {
-  const g = el("div", { className: "gate" }, el("div", {}, el("h2", { textContent: a.name }), el("p", { textContent: a.line })));
-  if (a.app === "eqosys") g.prepend(el("span", { className: "minisky", role: "img", ariaLabel: "eqosys's sky" }, ...["d", "g", "st", "s", "m", "h", "h"].map((c) => el("i", { className: c }))));
-  else if (a.app) g.prepend(shotOf(a));
-  if (a.play) g.append(link(a.app === "eqosys" ? "Sign in" : "Open", a.play, "play", "ui-btn primary play"));
-  g.append(whyOf(a));
-  return g;
-};
-
 /** Whose work an app is built on, when it's someone else's: "Made by X: GitHub · YouTube · ...". */
 const creditOf = (a) => {
   if (!a.credit) return "";
@@ -479,21 +584,61 @@ const creditOf = (a) => {
   return p;
 };
 
-/** A game or an app: a full-width row, the screenshot on one side and the rest on the other (stacked on a phone). */
-const row = (a, n) => {
-  const body = el("div", { className: "body" }, el("h2", {}, el("i", { textContent: a.name[0] }), a.name), el("p", { textContent: a.line }), whyOf(a), creditOf(a), el("div", { className: "meta" }, stage(a.stage), best(a, n)), linksOf(a));
-  const card = el("div", { className: a.app || a.image ? "card" : "card bare" }, body);
-  if (a.app || a.image) card.prepend(shotOf(a, () => card.classList.add("bare")));
-  if (a.play) card.prepend(el("span", { className: "tag", textContent: a.group === "games" ? "PLAY NOW" : "OPEN NOW" }));
-  card.style.setProperty("--n", n);
-  card.style.setProperty("--tilt", `${((n * 7) % 5 - 2) * 0.15}deg`);
-  return card;
+// Each box gets its own colour for its title, from its name, so the wall reads as many different films.
+const hue = (s) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
+/** The front of a box: the screenshot as its poster (eqosys, the account layer, shows a pocket copy of its sky), a studio line and the title. */
+const front = (a, tag) => {
+  const big = () => el("span", { className: "big", textContent: a.name[0] });
+  const cover = el("span", { className: "cover" });
+  if (a.app === "eqosys") cover.append(el("span", { className: "minisky" }, ...["d", "g", "st", "s", "m", "h", "h"].map((c) => el("i", { className: c }))));
+  else if (a.app || a.image) cover.append(shotOf(a, () => cover.append(big())));
+  else cover.append(big());
+  const box = el(tag, { className: "case" }, cover, el("span", { className: "studio", textContent: "Rusty Buns presents" }), el("span", { className: "title", textContent: a.name }), el("span", { className: "gloss" }));
+  if (a.play) box.append(el("span", { className: "sticker", textContent: a.group === "games" ? "PLAY NOW" : "OPEN NOW" }));
+  box.style.setProperty("--hue", hue(a.name));
+  box.style.setProperty("--len", Math.max(6, ...a.name.split(/\s+/).map((w) => w.length)));
+  return box;
+};
+
+/** A box on the shelf, with its stage as the tag on the shelf's lip. Tapping it turns it over. */
+const slot = (a, n) => {
+  const box = front(a, "button");
+  box.type = "button";
+  box.ariaLabel = `${a.name}: turn the box over`;
+  box.style.setProperty("--n", n);
+  box.onclick = () => turnOver(a, n);
+  return el("div", { className: "slot" }, box, stage(a.stage));
+};
+
+/** The back of the box: the blurb, the pitch, who made it, how far along, where it plays best, and the buttons. */
+const boxback = document.getElementById("boxback");
+const turnOver = (a, n) => {
+  const x = el("button", { type: "button", className: "x", title: "Put it back", ariaLabel: "Put it back" }, icon(ICONS.x));
+  x.onclick = () => boxback.close();
+  const cover = front(a, "div");
+  cover.setAttribute("aria-hidden", "true");
+  boxback.replaceChildren(el("div", { className: "turn" }, cover, el("div", { className: "back" }, x, el("h2", { id: "back-title", textContent: a.name }),
+    el("p", { textContent: a.line }), whyOf(a), creditOf(a), el("div", { className: "meta" }, stage(a.stage), best(a, n)), linksOf(a))));
+  boxback.showModal();
+  x.focus();
+};
+boxback.onclick = (e) => { if (e.target === boxback) boxback.close(); };
+
+/** An old TV in the section's bulkhead, playing an app's screenshot (eqosys: its sky). A click turns that app's box over; the keyboard uses the boxes. */
+const tv = (a) => {
+  const screen = el("span");
+  if (a.app === "eqosys") screen.append(el("span", { className: "minisky" }, ...["d", "g", "st", "s", "m", "h", "h"].map((c) => el("i", { className: c }))));
+  else screen.append(shotOf(a, () => screen.replaceChildren()));
+  const set = el("div", { className: "tv", title: a.name }, screen);
+  set.setAttribute("aria-hidden", "true");
+  set.onclick = () => turnOver(a, 0);
+  return set;
 };
 
 // The menu's links, one per section, with how many each holds; the one in view is marked as eqosys marks its tab.
 const tabs = document.getElementById("tabs");
 const SECTIONS = [
-  ["gateway", "Start here", (list) => list.filter((a) => a.group === "gateway")],
+  ["gateway", "Staff picks", (list) => list.filter((a) => a.group === "gateway")],
   ["products-title", "Products", (list) => list.filter((a) => placeOf(a) === "products")],
   ["games-title", "Games", (list) => list.filter((a) => a.group === "games")],
   ["apps-title", "Apps", (list) => list.filter((a) => placeOf(a) === "apps")],
@@ -528,10 +673,18 @@ const draw = () => {
   const shown = apps.filter((a) => !needle || `${a.name} ${a.line} ${Object.values(a.why ?? {}).join(" ")}`.toLowerCase().includes(needle));
   for (const [g, box] of Object.entries(boxes)) {
     const mine = shown.filter((a) => placeOf(a) === g);
-    box.replaceChildren(...mine.map((a, n) => (g === "gateway" ? gate(a) : row(a, n))));
-    (g === "gateway" ? box : box.parentElement).hidden = mine.length === 0;
+    box.replaceChildren(...mine.map(slot));
+    document.getElementById(`${g}-tvs`).replaceChildren(...mine.filter((a) => a.app || a.image).slice(0, 3).map(tv));
+    box.parentElement.hidden = mine.length === 0;
   }
   empty.hidden = shown.length > 0;
+  // The walk-in store (store.ts) stocks the same shelves: each section's id, its sign, its note and the apps a search leaves.
+  window.__stock = Object.entries(boxes).map(([g, box]) => {
+    const sec = box.parentElement, h2 = sec.querySelector("h2");
+    return { id: g === "gateway" ? "gateway" : h2.id, sign: [h2.firstChild.textContent.trim(), h2.querySelector("b")?.textContent ?? ""],
+      note: sec.querySelector(".note").textContent, apps: shown.filter((a) => placeOf(a) === g) };
+  });
+  dispatchEvent(new Event("store:stock"));
   tabs.replaceChildren(...SECTIONS.map(([id, name, of]) => {
     const n = of(shown).length;
     const a = el("a", { href: `#${id}`, hidden: n === 0 }, el("span", { textContent: name }), el("em", { textContent: String(n) }));
@@ -556,10 +709,36 @@ const draw = () => {
   }));
   strip.parentElement.hidden = fws.length === 0;
 };
-q.oninput = draw;
+// Like a real wall, every unit is full height: the rest of a short row is empty shelf, and a short section gets at least one full row.
+const fillShelves = () => {
+  for (const box of Object.values(boxes)) {
+    box.querySelectorAll(".bare-shelf").forEach((s) => s.remove());
+    const n = box.children.length;
+    if (!n) continue;
+    const cols = getComputedStyle(box).gridTemplateColumns.split(" ").length;
+    for (let k = n; k % cols || k < cols; k++) {
+      const s = el("div", { className: "slot bare-shelf" }, el("span", { className: "case" }));
+      s.setAttribute("aria-hidden", "true");
+      box.append(s);
+    }
+  }
+};
+new ResizeObserver(fillShelves).observe(document.querySelector(".wall"));
+// A case tapped in the walk-in store turns over here; a menu link to a shelf walks there when the 3D store is up.
+addEventListener("store:turn", (e) => { const a = apps.find((x) => x.name === e.detail); if (a) turnOver(a, 0); });
+const walkin = document.getElementById("walkin");
+tabs.addEventListener("click", (e) => {
+  const id = e.target.closest("a")?.dataset.id;
+  if (!id || walkin.hidden || !Object.keys(boxes).some((g) => (g === "gateway" ? "gateway" : boxes[g].parentElement.querySelector("h2").id) === id)) return;
+  e.preventDefault();
+  walkin.scrollIntoView({ block: "start" });
+  dispatchEvent(new CustomEvent("store:goto", { detail: id }));
+});
+q.oninput = () => { draw(); fillShelves(); };
 draw();
-for (const sec of [boxes.gateway, boxes.products.parentElement, guidesBox.parentElement, boxes.games.parentElement, boxes.apps.parentElement, partsBox.parentElement, strip.parentElement]) seen.observe(sec);
+for (const sec of [boxes.gateway.parentElement, boxes.products.parentElement, guidesBox.parentElement, boxes.games.parentElement, boxes.apps.parentElement, partsBox.parentElement, strip.parentElement]) seen.observe(sec);
 </script>
 <script type="module" src="menu.js"></script>
+<script type="module" src="store.js"></script>
 </body>
 </html>

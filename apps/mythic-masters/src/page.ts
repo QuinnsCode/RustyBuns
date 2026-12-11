@@ -324,6 +324,9 @@ export function sheetOf(page: Element): HTMLElement {
   sheet.hidden = false;
   sheet.inert = true;
   for (const el of sheet.querySelectorAll("[id]")) el.removeAttribute("id");
+  // a leaf still turning on the page (its strips, their shadow, a plate in flight) is not printed on it: copied, it
+  // would hang frozen mid-swing on the sheet, fifteen more tomes for a slow GPU to draw while the book shuts (#7920)
+  for (const el of sheet.querySelectorAll(".turning, .turn-shade, .flying")) el.remove();
   sheet.classList.add("turning-page");
   sheet.setAttribute("aria-hidden", "true");
   return sheet;

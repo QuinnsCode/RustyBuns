@@ -1,9 +1,10 @@
 // /trailer.html?cut=out|in (dev only, not in the build): the Quantum to stage trailer on a page of its own, for
 // scripts/zoom-trailer.ts to step frame by frame. `?play=1` plays it in real time (silent) to look at it by eye.
-// window.__trailer = { ready, seconds, frame(t) }.
+// window.__trailer = { ready, seconds, frame(t) }, set once the parks' ground (@rustybuns/terrain) has loaded.
 import "../../brand.css";
 import "./trailer.css";
-import { CUTS } from "./scenes.ts";
+import { loadZone, type ZoneData } from "@rustybuns/terrain";
+import { CUTS, LOCALES } from "./scenes.ts";
 import { mountTrailer, type Trailer } from "./zoom.ts";
 
 declare global { interface Window { __trailer?: Trailer & { ready: true } } }
@@ -12,7 +13,10 @@ const q = new URLSearchParams(location.search), id = q.get("cut") === "in" ? "in
 const host = document.createElement("div");
 host.className = "qt-page";
 document.body.append(host);
-const t = mountTrailer(host, CUTS[id]);
+// the Event's places stand on real park ground: load it before the first frame, so every frame has it
+const zones: Record<string, ZoneData> = {};
+await Promise.all(LOCALES.map((l) => loadZone(l.zone).then((z) => { zones[l.zone] = z; }, () => {})));
+const t = mountTrailer(host, CUTS[id], zones);
 window.__trailer = { ...t, ready: true };
 if (q.get("play") === "1") {
   const t0 = performance.now();

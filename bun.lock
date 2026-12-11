@@ -308,6 +308,7 @@
         "@rustybuns/native": "^0.1.12",
         "@rustybuns/rig": "^0.1.12",
         "@rustybuns/shell-bun": "^0.1.12",
+        "@rustybuns/terrain": "^0.1.12",
         "@rustybuns/util": "^0.1.12",
         "@sparkjsdev/spark": "2.2.0",
         "@webaudiomodules/sdk": "0.0.12",
@@ -828,9 +829,11 @@
       "version": "0.0.1",
       "dependencies": {
         "@rustybuns/util": "^0.1.12",
+        "three": "^0.180.0",
       },
       "devDependencies": {
         "@rustybuns/cli": "^0.1.12",
+        "@types/three": "^0.180.0",
       },
     },
     "apps/pwa-example": {
