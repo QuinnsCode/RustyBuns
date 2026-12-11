@@ -8,6 +8,7 @@ import * as THREE from "three";
 import { atom, BOHR, ELEMENTS, meanRadius, orbital, siliconCrystal, slaterZeff, type CrystalOptions } from "@rustybuns/models/atoms";
 import { boardStack, diode, transistor } from "@rustybuns/models/cutaways";
 import { gearLook, STOMP_SIZE, stompbox } from "@rustybuns/models/gear";
+import { band, bandsFor } from "../../circuit/colour-code.ts";
 import { ICON, iconSvg } from "../../paths.ts";
 import { ELECTRON } from "./figure-ui.ts";
 import type { MountFigure } from "./index.ts";
@@ -119,10 +120,10 @@ export function board(): THREE.Group {
   const res = new THREE.Group(), rx = -4.6, rz = -3.9, rr = 0.8;
   const along = (m: THREE.Mesh) => { m.rotation.z = Math.PI / 2; return m; };
   res.add(along(new THREE.Mesh(new THREE.CylinderGeometry(rr, rr, 5.4, 20), std(0xd9c7a3, 0.6))));
-  [0x6b3d1f, 0x15171b, 0xd9772b, 0xc9a646].forEach((c, i) => {
-    const band = along(new THREE.Mesh(new THREE.CylinderGeometry(rr * 1.03, rr * 1.03, 0.45, 20), std(c, 0.5)));
-    band.position.x = -1.8 + i * (i === 3 ? 1.25 : 0.9);
-    res.add(band);
+  (bandsFor(1e4) ?? []).forEach((name, i) => {
+    const ring = along(new THREE.Mesh(new THREE.CylinderGeometry(rr * 1.03, rr * 1.03, 0.45, 20), std(band(name).hex, 0.5)));
+    ring.position.x = -1.8 + i * (i === 3 ? 1.25 : 0.9);
+    res.add(ring);
   });
   const leadGeo = new THREE.CylinderGeometry(0.25, 0.25, 1.4, 8), leadMat = std(0xa9adb3, 0.35, 0.45);
   for (const s of [-1, 1]) { const l = along(new THREE.Mesh(leadGeo, leadMat)); l.position.x = s * 3.3; res.add(l); joint(rx + s * 3.8, rz, rr); }

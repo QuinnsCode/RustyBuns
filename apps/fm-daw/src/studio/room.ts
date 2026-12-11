@@ -86,7 +86,13 @@ export interface StudioDef {
   /** What the sesh has added to the room (addables.ts), as roomWith (instrument.ts) puts it in: the 3D things are
    *  solid to walk round (added-solids.ts), the app screens aren't. */
   added?: readonly Added[];
+  /** Models brought in from a file (a GLB, glTF, STL or OBJ from Blender, SolidCraft or another tool; model-files.ts):
+   *  each by the hash of its file, which this browser keeps in IndexedDB. Where the file isn't kept, a box its size stands in. */
+  models?: ModelPiece[];
 }
+
+/** A model brought in from a file: the first 32 hex digits of its SHA-256, its name, where it stands and its size, metres. */
+export interface ModelPiece { key: string; name: string; at: [number, number]; yaw: number; size: { w: number; d: number; h: number } }
 
 export interface StagePiece { at: [number, number]; yaw: number; w: number; d: number }
 /** Every stage on the grounds, the main one first. */

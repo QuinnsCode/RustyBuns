@@ -14,6 +14,9 @@
 // An unbuffered CD4069UB or CD4049UB (its part number) with INA/OUTA … INF/OUTF is played as an amp: each gate
 // that is wired up becomes a P and an N MOSFET (U1AP, U1AN) between its VDD and VSS pins, so VDD wants a
 // `supplies` entry, not `acGround`. A buffered CD4049 or CD4069 is logic, and throws.
+// A transistor array (CA3046, CA3086, THAT340, or a matched pair: LM394, SSM2210, SSM2212), by its part number,
+// labels each transistor's pins C1/B1/E1, C2/B2/E2 … and becomes that many BJTs, U1Q1, U1Q2 and so on. A
+// CA3046/3086's Q1 and Q2 share one emitter pin (the diff pair): label it E1. Its substrate pin is ignored.
 // A net named in `supplies` gets a DC source to ground.
 // Knobs and part swaps reach the board by part name (`knobs`, `values`, `diodes`).
 //
@@ -132,6 +135,12 @@ export const DIODE_PARTS: Partial<Record<string, Junction>> = {
 
 /** The units a multi-amp package's pin labels end in. */
 const UNITS = ["A", "B", "C", "D"];
+/** Transistor arrays by part-number prefix: each transistor in pin order, true for a PNP. */
+const TRANSISTOR_ARRAYS: [string, boolean[]][] = [
+  ["CA3046", [false, false, false, false, false]], ["CA3086", [false, false, false, false, false]],
+  ["THAT340", [false, false, true, true]], ["LM394", [false, false]], ["SSM2210", [false, false]], ["SSM2212", [false, false]],
+];
+
 /** The gates of a hex inverter. */
 const GATES = ["A", "B", "C", "D", "E", "F"];
 
@@ -213,6 +222,14 @@ export function readBoard(json: unknown, o: ReadOptions = {}): Board {
       const units = UNITS.filter((u) => names.has(`OUT${u}`) && names.has(`INP${u}`) && names.has(`INN${u}`));
       // An op-amp sounds like its part number (gear's `OPAMPS`: a JRC4558, an LM308); one with none is a TL072.
       const mpn = c.manufacturer_part_number, chip = isOpampChip(mpn) ? { chip: mpn } : {};
+      const array = mpn && names.has("C1") && names.has("B1") ? TRANSISTOR_ARRAYS.find(([k]) => mpn.toUpperCase().startsWith(k))?.[1] : undefined;
+      if (array) {
+        // A transistor left with every pin open carries nothing; the rest are BJTs. Q2 with no E2 pin shares E1.
+        return array.flatMap((pnp, i): BoardPart[] => {
+          const k = i + 1, e = label(k === 2 && !names.has("E2") ? "E1" : `E${k}`), c = label(`C${k}`), b = label(`B${k}`);
+          return [c, b, e].every((n) => n.startsWith("open:")) ? [] : [{ name: `${name}Q${k}`, kind: "BJT", c, b, e, pnp, ge: false }];
+        });
+      }
       if (units.length) {
         return units.map((u): BoardPart => names.has(`IABC${u}`)
           ? { name: name + u, kind: "OTA", plus: label(`INP${u}`), minus: label(`INN${u}`), out: label(`OUT${u}`), abc: label(`IABC${u}`) }

@@ -160,3 +160,43 @@ export function cabinet(p: CabinetSpec, o: CabinetOptions = {}): THREE.Group {
 
 /** The parts of a cabinet by name, as `cabinet` named them. */
 export const cabinetParts = (g: THREE.Group): string[] => g.children.map((c) => c.name);
+
+/** One SolidCraft command (docs.solidcraft.io/reference/commands.html). */
+export type SolidCraftCommand = { command: "solid.box" | "solid.cylinder"; params: Record<string, string | number | number[] | string[]> };
+
+/** The cabinet as a SolidCraft command script (#7911): an editable design, not a mesh. Each panel is a named box
+ *  (`solid.box`, its centre and size), the driver and vent holes and a pipe's mouth are cuts through the baffle or the
+ *  back, and a vent's tube is a hollow cylinder. SolidCraft works in millimetres with Z up and the XY plane the ground,
+ *  so our (x, y up, z toward the baffle) in metres is its (x, -z, y) in mm: the baffle faces -Y, its front view. A box's
+ *  length runs along X, width along Y, height along Z. Run it with `solidcraft-cli run <file> --out <design>.sc`, or
+ *  hand it to SolidCraft's MCP server's `batch`. The speaker page's SolidCraft button saves it. */
+export function solidcraftScript(p: CabinetSpec): { commands: SolidCraftCommand[] } {
+  const [w, h, d] = p.size, t = p.wall, iw = w - 2 * t, ih = h - 2 * t, a = p.alignment;
+  const mm = (v: number) => Math.round(v * 10000) / 10;
+  const at = (x: number, y: number, z: number) => [mm(x), mm(-z), mm(y)];
+  const commands: SolidCraftCommand[] = [];
+  const box = (name: string, [x, y, z]: THREE.Vector3Tuple, [sx, sy, sz]: THREE.Vector3Tuple, cut?: string) =>
+    commands.push({ command: "solid.box", params: { length: mm(sx), width: mm(sz), height: mm(sy), center: at(x, y, z), ...(cut ? { operation: "cut", targets: [cut] } : { body_name: name }), name } });
+  // a cylinder along the cabinet's depth: from `z0` back by `len` (our -z is SolidCraft's +Y, the way it grows)
+  const tube = (name: string, x: number, y: number, z0: number, len: number, dia: number, cut?: string) =>
+    commands.push({ command: "solid.cylinder", params: { diameter: mm(dia), height: mm(len), base: at(x, y, z0), axis: "Y", ...(cut ? { operation: "cut", targets: [cut] } : { body_name: name }), name } });
+  const over = 0.001; // a cut runs a millimetre past each face, so it goes clean through
+  box("side-left", [-w / 2 + t / 2, h / 2, 0], [t, h, d]);
+  box("side-right", [w / 2 - t / 2, h / 2, 0], [t, h, d]);
+  box("top", [0, h - t / 2, 0], [iw, t, d]);
+  box("bottom", [0, t / 2, 0], [iw, t, d]);
+  box("front", [0, h / 2, d / 2 - t / 2], [iw, ih, t]);
+  box("back", [0, h / 2, -d / 2 + t / 2], [iw, ih, t]);
+  for (let i = 0; i < p.braces; i++) box(`brace-${i + 1}`, [0, t + ((i + 1) * ih) / (p.braces + 1), 0], [iw, 0.05, t]);
+  if (a.kind === "pipe") { const dl = ih - 0.12; box("fold", [0, h - t - dl / 2, 0], [iw, dl, t]); }
+  p.drivers.forEach((dm, i) => tube(`driver-${i}-cutout`, dm.at[0] - w / 2, dm.at[1], d / 2 + over, t + 2 * over, dm.driver.cutout, "front"));
+  if (a.kind === "vented" && p.opening)
+    for (let i = 0; i < a.ports.count; i++) {
+      const x = p.opening[0] + (i - (a.ports.count - 1) / 2) * a.ports.dia * 1.6 - w / 2, r = a.ports.dia / 2;
+      tube(`port-${i}-hole`, x, p.opening[1], d / 2 + over, t + 2 * over, 2 * (r + 0.003), "front");
+      tube(`port-${i}`, x, p.opening[1], d / 2, a.ports.length, 2 * (r + 0.003));
+      tube(`port-${i}-bore`, x, p.opening[1], d / 2 + over, a.ports.length + 2 * over, 2 * r, `port-${i}`);
+    }
+  if (a.kind === "pipe" && p.opening) box("mouth", [p.opening[0] - w / 2, p.opening[1], -d / 2 + t / 2], [iw * 0.9, a.mouth / (iw * 0.9), t + 2 * over], "back");
+  return { commands };
+}

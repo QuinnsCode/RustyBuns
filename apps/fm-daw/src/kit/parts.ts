@@ -56,6 +56,10 @@ const NAMED: [RegExp, Source][] = [
   [/^SA571$/, { maker: "onsemi", mpn: "SA571DR2G", what: "dual compander, SOIC-16 wide" }],
   [/^CD4046$/, { maker: "Texas Instruments", mpn: "CD4046BM96", what: "PLL (its VCO), SOIC-16" }],
   [/^CD4013$/, { maker: "Texas Instruments", mpn: "CD4013BM96", what: "dual D flip-flop, SOIC-14" }],
+  // Transistor arrays still made (#7678): THAT's 340 (two NPN, two PNP) and ADI's SSM2212 matched NPN pair. The
+  // CA3046/CA3086, LM394 and SSM2210 read off a board but aren't listed: no current maker sells them.
+  [/^THAT340/, { maker: "THAT Corporation", mpn: "THAT340S14-U", what: "matched NPN/PNP transistor array, SOIC-14" }],
+  [/^SSM2212/, { maker: "Analog Devices", mpn: "SSM2212RZ", what: "matched NPN pair, SOIC-8" }],
   [/^CD4049UB$/, { maker: "Texas Instruments", mpn: "CD4049UBM96", what: "hex inverting buffer, SOIC-16" }],
   [/^LM78L09$/, { maker: "Texas Instruments", mpn: "LM78L09ACMX/NOPB", what: "9 V regulator, SOIC-8" }],
   [/^(MIDI in|UPDI):/, { maker: "Würth", mpn: "61300311121", what: "1×3 pin header 2.54 mm" }],

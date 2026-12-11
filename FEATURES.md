@@ -1358,12 +1358,13 @@ Learn's first Explore track, for kids to high school: five short lessons, each b
 
 ### Learn Explore: Circuits
 
-Learn's second Explore track: six short lessons on circuits, each with a toy. Give a lamp a steady push or a swinging one, and see which way the electrons go and which way current is counted. Pick a resistor and read the meter. Put two lamps in a row or side by side. Fill a capacitor and empty it again, at the real speed for its parts. Turn a tone up 10 dB at a time and hear it, with the power drawn as squares ten times bigger each step. Make a speaker's cone move, and hear the click of a steady push and the buzz of a swinging one. Each ends with "Want the real version?", a link to the Electrical engineering lesson it is the young twin of.
+Learn's second Explore track: six short lessons on circuits, each with a toy. Give a lamp a steady push or a swinging one, and see which way the electrons go and which way current is counted. Pick a resistor and read the meter. Read its value off its colour stripes, every stripe named in words above it (for anyone who can't tell red from brown), with the whole colour code chart under it. Put two lamps in a row or side by side. Fill a capacitor and empty it again, at the real speed for its parts. Turn a tone up 10 dB at a time and hear it, with the power drawn as squares ten times bigger each step. Make a speaker's cone move, and hear the click of a steady push and the buzz of a swinging one. Each ends with "Want the real version?", a link to the Electrical engineering lesson it is the young twin of.
 
 <details><summary>More</summary>
 
 - The lessons are `apps/fm-daw/src/learn/explore/{push-flow,resistor,row-side,capacitor,decibels,speaker}.ts`, on the `explore-ee` card, and their toys are `toy-swing`, `toy-resist`, `toy-lamps`, `toy-fill`, `toy-loud` and `toy-buzz`. Lamps, wires, batteries, flowing electrons, traces and the Play button come from `toy-kit.ts`.
 - The tone and the buzz start only on a click, peak at 0.3 or less, and close their audio when the page leaves.
+- The colour code chart is the `colour-code` figure (`src/learn/figures/colour-code.ts`), the resistor lesson's last step: an E24 value from 1 Ω to 10 MΩ, 4 or 5 bands (a beige carbon-film body or a blue metal-film one), and a tolerance. The bands come from `bandsFor` and `readBands` in `apps/fm-daw/src/circuit/colour-code.ts`, which the electron zoom's 3D resistor paints from too.
 - The journey test (`test/explore-journey.test.ts`) walks back to the board, opens the Circuits card and plays the resistor toy.
 
 </details>
@@ -1711,15 +1712,18 @@ In a studio room, press the logo, then **Add**, or type "add" in Cmd+K. The pane
 
 </details>
 
-### Take your build into Blender, a CAD tool or a VR viewer: one GLB
+### Models in and out: Blender, CAD (SolidCraft, FreeCAD) and VR viewers, and back into your build
 
-On `/rooms.html`, open a Stage Builder build and press **GLB** in its bar. The browser saves the build as `<its name>.glb`: the floor, walls, stage, stacks and gear, each in its real size in metres. The builder's own marks stay out: the grid, the outlines, the crowd's floor and the coverage map. Blender, game engines, VR viewers and CAD tools with glTF import open it. The speaker page's **GLB** button saves one cabinet the same way.
+On `/rooms.html`, open a Stage Builder build and press **Files**. Bring in a model from Blender, SolidCraft or FreeCAD (GLB, glTF, STL or OBJ, or drop it on the view) and place it like a stack. Or save the build as GLB for Blender and VR viewers, or as STL or OBJ for CAD. On the speaker page, **GLB**, **STL** and **SolidCraft** save one cabinet; the SolidCraft script opens as a design you can edit.
 
 <details><summary>More</summary>
 
-- One helper does it for every page: `saveGlb` in `@rustybuns/models/glb` (three's GLTFExporter, which also runs under Bun through `toGlb`). The build's own export is `BuildView.glb()` (`apps/fm-daw/src/studio/build-view.ts`). It hides lines, sprites and anything marked `userData.overlay` while it exports.
-- Out only for now. Bringing a model in (a GLB from Blender or a CAD tool, placed in the room) is the next step.
-- `qstage.glb()` returns the file's name, its first four bytes, its mesh count and how many line primitives it has, without the download. `test/stage-page.test.ts` checks it is a real GLB with meshes and no lines.
+- A model brought in arrives at its real size, standing up. It snaps to 0.5 m and turns in 15° steps; press it later to move it or take it away. It's in History and Undo, and in The Event, where people walk round it.
+- Out: GLB is metres and keeps colours; STL and OBJ are millimetres with Z up, shape only. The builder's grid, outlines, crowd floor and coverage map stay out. The SolidCraft script makes every panel a box and cuts the driver and vent holes.
+- One module for all of it: `@rustybuns/models/glb` (`saveModel`, `modelFile`, `toGlb`, `toStl`, `toObj`, `bare`, `kindOf`, `readModelFile`, `saveFile`); `solidcraftScript` in `@rustybuns/models/speaker`. Its README has the table of which file opens where and why STL/OBJ are mm and Z up.
+- A model brought in is kept by its file's hash in this browser's IndexedDB (`apps/fm-daw/src/studio/model-files.ts`). The build holds only the hash, name, place and size (`models` on the studio, guarded in `builder.ts`; edits `model`, `moveModel`, `unmodel`; 16 a build). Signed in on another device, the build comes along, but the file doesn't: a grey box its size stands in. Files over 25 MB or 500 000 triangles are turned away in words.
+- SolidCraft opens STL and OBJ as mesh bodies. Its app can't open a script directly yet: run `solidcraft-cli run <file>.solidcraft.json --out cabinet.sc`, then open the `.sc`. Its MCP server's `batch` takes the file too.
+- `qstage.glb()`, `qstage.stl()` and `qstage.bringIn(name, bytes)` drive Files without a download or a file picker. `test/stage-page.test.ts` checks the GLB has no lines and the field's STL is in mm, then brings in a cabinet STL made the way SolidCraft writes one (mm, Z up) and checks it lands standing at 0.6 × 1.2 × 0.5 m. `qspeakers.solidcraft()` lists the script's parts (`test/enclosure.test.ts`), and `packages/models/test/solidcraft.test.ts` checks each panel against the model you see.
 
 </details>
 
