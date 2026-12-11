@@ -7,6 +7,8 @@ import { longTrail } from "./longtrail.ts";
 import { SOUNDS } from "./sounds.ts";
 import * as T from "./themes.ts";
 import type { Lane, Note, Project, TrackDoc } from "./project.ts";
+import { CUTS } from "./tour/trailer/scenes.ts";
+import { score as trailerScore } from "./tour/trailer/score.ts";
 
 // Night Shift: dark liquid drum and bass at 172 in A minor, 32 bars: the loop
 // version of Long Trail. The two-step plays the whole way; around it the
@@ -79,6 +81,8 @@ export const SONGS: { id: string; name: string; make: () => Project }[] = [
   { id: "night-shift", name: "Night Shift (liquid loop)", make: nightShift },
   { id: "long-trail", name: "Long Trail (10 min)", make: longTrail },
   { id: "wobble-lab", name: "Wobble Lab (half-time, 140)", make: wobbleLab },
+  // the Quantum to stage trailer's score (src/tour/trailer/score.ts), the lead cut, to open and change in the desk
+  { id: "trailer", name: "Trailer score (Quantum to stage)", make: () => trailerScore(CUTS.out) },
 ];
 
 /** What the address asks to open: `?song=wobble-lab&track=6` (the track as numbered on screen). */
