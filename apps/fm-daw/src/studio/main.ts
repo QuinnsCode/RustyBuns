@@ -121,6 +121,7 @@ import { crossoverPanel } from "@rustybuns/gear/crossover-panel";
 import { CROSSOVER_STEPS } from "@rustybuns/gear/crossover-lesson";
 import { playWalkSet } from "./walk-set.ts";
 import { stageModel } from "./stage-model.ts";
+import { placedModel } from "./model-files.ts";
 import { NightAir } from "./night-air.ts";
 import { turnWheels } from "@rustybuns/models/monosynth";
 import { crowdFront, Dancers } from "./dancers.ts";
@@ -303,6 +304,8 @@ function buildRoom() {
   scene.add(doorways(def, h, { wallOf: (wl) => surface(wallSurface(wl.material ?? "drywall"), wl.material ? undefined : def.colors.walls), casing: surface("wood", def.colors.trim), leaf: surface("wood", "#6e5034"), lever: surface("metal", "#b9bcc0"), glass }));
   // the Stage Builder's stages (#6053, #6622), as they were placed
   for (const st of stagesOf(def)) scene.add(stageModel(st));
+  // models brought in from files (model-files.ts), where the Stage Builder set them
+  for (const m of def.models ?? []) scene.add(placedModel(m));
   // a seat on a riser stands on its deck, and so does what's played there
   for (const s of def.spots) { const t = thing(s); t.position.y = floorAt(def, s.at[0], s.at[1]); scene.add(t); }
   // the control room behind the glass: soffits with the main monitors, dark wood, a cloud and bass traps (control-room.ts)

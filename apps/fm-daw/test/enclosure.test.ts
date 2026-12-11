@@ -105,6 +105,12 @@ test.skipIf(!hasChrome)("pick a plan, swap the walls, brace them, pull it apart 
     const file = await page<{ bytes: number; glb: string }>("qspeakers.glb()");
     expect(file.glb).toBe("glTF");
     expect(file.bytes).toBeGreaterThan(10_000);
+    // ...and as a SolidCraft script, to finish in CAD: every panel a box, each driver's hole cut through the baffle.
+    const cad = await page<{ name: string; parts: { name: string; cuts: string[] | null }[] }>("qspeakers.solidcraft()");
+    expect(cad.name.endsWith(".solidcraft.json")).toBe(true);
+    expect(cad.parts.filter((p) => !p.cuts).map((p) => p.name)).toEqual(expect.arrayContaining(["side-left", "side-right", "top", "bottom", "front", "back"]));
+    expect(cad.parts.filter((p) => p.name.endsWith("-cutout")).every((p) => p.cuts?.[0] === "front")).toBe(true);
+    expect(cad.parts.some((p) => p.name.endsWith("-cutout"))).toBe(true);
     // Every speaker the rigs use has its own tab: a bass bin stands as built, its sheet's band takes the hat off the loop.
     const boxes = await page<string[]>("qspeakers.state().boxes");
     expect(boxes.length).toBe(GEAR_IDS.filter((id) => gear(id).speaker).length);

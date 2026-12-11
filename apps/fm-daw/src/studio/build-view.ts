@@ -18,6 +18,8 @@ import { prop } from "./props.ts";
 import { bankMounds, paStack } from "./open-air.ts";
 import { firePit } from "@rustybuns/models/fire";
 import { doorways } from "./doors.ts";
+import { placedModel } from "./model-files.ts";
+import type { ModelFile } from "@rustybuns/models/glb";
 /** The doors' vision panels in the builder: one material for every build. */
 const DOOR_GLASS = new THREE.MeshPhysicalMaterial({ color: "#bcd6e6", roughness: 0.05, transparent: true, opacity: 0.35 });
 import { van } from "@rustybuns/models/van";
@@ -28,7 +30,7 @@ import { VenueSplat } from "./venue-splat.ts";
 import { token, tokenShade } from "../tokens.ts";
 
 /** What the pointer is over. */
-export type Hit = { spot: string } | { booth: string } | { wall: number } | { gear: true } | { prop: number } | { door: true } | { stack: number } | { bank: number } | { side: Side; at?: [number, number] } | { stage: true } | { floor: true } | null;
+export type Hit = { spot: string } | { booth: string } | { wall: number } | { gear: true } | { prop: number } | { door: true } | { stack: number } | { model: number } | { bank: number } | { side: Side; at?: [number, number] } | { stage: true } | { floor: true } | null;
 /** The room's look for a prop: what it's made of, from the look's surfaces. */
 const propMat = (name: string, color: string) => surface(name, color);
 /** The outside walls: cut down on the sides toward you, all cut down, or all standing. */
@@ -311,6 +313,8 @@ export class BuildView {
     const doorG = new THREE.Group(); doorG.add(chev); if (!this.iso) add(doorG, "door", { door: true });
     if (room.stage) add(stageModel(room.stage, this.iso), "stage", { stage: true });
     (room.stages ?? []).forEach((st, i) => add(stageModel(st, this.iso), `stage:${i + 1}`)); // the other stages (#6622): seen, not yet picked up here
+    // models brought in from files (model-files.ts): a box their size until the file is read
+    (room.models ?? []).forEach((m, i) => add(placedModel(m, () => this.draw()), `model:${i}`, { model: i }));
     if (this.crowd) this.root.add(crowdModel(this.crowd, this.iso ? this.dist * Math.min(1, this.persp.aspect * 1.1) : 10));
     // the set dressing, as the jam room draws it (props.ts)
     // (each in a holder at the origin, so a drag slides the holder)
@@ -460,19 +464,11 @@ export class BuildView {
     return url;
   }
 
-  /** What is built, as GLB bytes, for Blender, a CAD tool, a game engine or a VR viewer: the floor, walls, stage, stacks and
-   *  gear, without the builder's own marks (the grid, outlines, the crowd's floor, the coverage map). */
-  async glb(): Promise<ArrayBuffer> {
-    const hidden: THREE.Object3D[] = [];
-    this.root.traverse((o) => {
-      const mark = o.userData.overlay === true || (o as THREE.Line).isLine === true || (o as THREE.Sprite).isSprite === true;
-      if (mark && o.visible) { o.visible = false; hidden.push(o); }
-    });
-    try {
-      return await (await import("@rustybuns/models/glb")).toGlb(this.root);
-    } finally {
-      for (const o of hidden) o.visible = true;
-    }
+  /** What is built, as a `kind` file (@rustybuns/models/glb says which tool opens which): the floor, walls, stage, stacks
+   *  and gear, without the builder's own marks (the grid, outlines, the crowd's floor, the coverage map). */
+  async file(kind: ModelFile): Promise<ArrayBuffer> {
+    const { bare, modelFile } = await import("@rustybuns/models/glb");
+    return modelFile(bare(this.root), kind);
   }
 
   private resize() {
