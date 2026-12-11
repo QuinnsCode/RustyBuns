@@ -38,11 +38,12 @@ test("an app's .md counts as touching the app only when its code names that doc 
   for (const [file, runs] of cases) expect([file, docRead(file, root)]).toEqual([file, runs]);
 });
 
-test("a package's package.json runs playground's tests besides its own folder's", () => {
+test("a package's or an app's package.json runs playground's tests besides its own folder's", () => {
   const cases: [string, string[]][] = [
     ["packages/models/package.json", ["playground"]],
     ["packages/models/src/human.ts", []],
     ["apps/two-fronts/src/main.ts", ["two-fronts"]],
+    ["apps/fm-daw/package.json", ["fm-daw", "playground"]],
     ["package.json", []],
   ];
   for (const [file, apps] of cases) expect([file, appsFor(file)]).toEqual([file, apps]);
