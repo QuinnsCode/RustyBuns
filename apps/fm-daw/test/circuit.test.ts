@@ -337,6 +337,26 @@ test("a CMOS inverter drawn on a board plays as an amp, and a MOSFET boost lands
   inRange("BS250 on with vgs −5 V: a 6 Ω channel, 1/(2β·(5 − 2)), under the 100 Ω", (-0.5 - pc.volts("d")) / -100, 4.6e-3, 4.8e-3);
 });
 
+test("a CA3046 drawn as a diff pair splits its 1 mA tail evenly, and a THAT340 reads as two NPN and two PNP", () => {
+  // ±15 V, the pair's bases at the input and ground, 10k collectors, a 14.3k tail from the shared emitter; Q3 to Q5 grounded.
+  const r = (name: string, a: string, b: string, resistance: number) => ({ name, ftype: "simple_resistor", resistance, pins: [["pin1", a], ["pin2", b]] as [string, string][] });
+  const pair = board([
+    r("R1", "VCC", "OUT", 10e3), r("R2", "VCC", "C2", 10e3), r("R3", "E", "VEE", 14.3e3),
+    { name: "U1", ftype: "simple_chip", manufacturer_part_number: "CA3046M96", pins: [["C1", "OUT"], ["B1", "IN"], ["E1", "E"], ["B2", "gnd"], ["C2", "C2"], ["SUB", "VEE"], ...[3, 4, 5].flatMap((k): [string, string][] => [[`C${k}`, "gnd"], [`B${k}`, "gnd"], [`E${k}`, "gnd"]])] },
+  ]);
+  expect(readBoard(pair).parts.flatMap((p) => (p.kind === "BJT" ? [p.name] : []))).toEqual(["U1Q1", "U1Q2", "U1Q3", "U1Q4", "U1Q5"]);
+  const net = boardToNetlist(pair, { supplies: { VCC: 15, VEE: -15 } });
+  expect(net.parts.filter((p) => p.kind === "BJT")).toHaveLength(5);
+  const c = new Circuit(net, 48000);
+  c.settle(0);
+  const tail = (c.volts("E") + 15) / 14.3e3, ic1 = (15 - c.volts("OUT")) / 10e3, ic2 = (15 - c.volts("C2")) / 10e3;
+  inRange("tail near 1 mA", tail, 0.95e-3, 1.05e-3);
+  inRange("each side carries half of it", ic1 / tail, 0.48, 0.5), inRange("evenly", ic1 / ic2, 0.999, 1.001);
+
+  const that = board([{ name: "U2", ftype: "simple_chip", manufacturer_part_number: "THAT340S14-U", pins: [1, 2, 3, 4].flatMap((k): [string, string][] => [[`C${k}`, "OUT"], [`B${k}`, "IN"], [`E${k}`, "gnd"]]) }]);
+  expect(readBoard(that).parts.map((p) => p.kind === "BJT" && [p.name, p.pnp])).toEqual([["U2Q1", false], ["U2Q2", false], ["U2Q3", true], ["U2Q4", true]]);
+});
+
 test("every rig stays finite, bounded and converged on a hot input", () => {
   const hot = sine(110, 0.25, 1).map((v, i) => v + 0.5 * Math.sin((2 * Math.PI * 3000 * i) / SR));
   for (const [name, spec] of Object.entries(RIGS)) {
