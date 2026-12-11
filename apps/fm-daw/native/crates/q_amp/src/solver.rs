@@ -217,7 +217,8 @@ struct Ldr { r: usize, led: Option<usize>, la: usize, lk: usize, lamp: R, dark: 
 
 /// The parts with ports, for `currents` (split from `Circuit` so the solver's buffers can be borrowed beside them).
 #[derive(Default)]
-struct Ports { diodes: Vec<Diode>, triodes: Vec<Triode>, bjts: Vec<Bjt>, jfets: Vec<Jfet>, otas: Vec<Ota>, slews: Vec<Slew>, vres: Vec<VRes> }
+/// MOSFETs ride on `jfets` (the same square law, vp = −vth); `gates` are their gate ports, which carry nothing.
+struct Ports { diodes: Vec<Diode>, triodes: Vec<Triode>, bjts: Vec<Bjt>, jfets: Vec<Jfet>, gates: Vec<usize>, otas: Vec<Ota>, slews: Vec<Slew>, vres: Vec<VRes> }
 
 pub struct Circuit {
     size: usize,
@@ -273,7 +274,7 @@ impl Circuit {
         let mut branches = 1;
         for i in 0..parts {
             let k = part(i)[0] as u32;
-            if k > 11 { return None; }
+            if k > 11 && k != 14 { return None; }
             if k == 2 || k == 4 { branches += 1; }
         }
         let n = node_count + branches;
@@ -419,6 +420,13 @@ impl Circuit {
                     let r = moving(&mut c, &mut tr, &mut dc, m, a, b, 1.0 / (dark * lit).sqrt());
                     c.ldrs.push(Ldr { r, led, la, lk, lamp, dark, lit, up: 1.0 - (-t / rise).exp(), down: 1.0 - (-t / fall).exp(), light: 0.0 });
                 }
+                14 => {
+                    let (dr, gate, src) = (a, b, g(p[3])?);
+                    let gs = if flag { port(&mut c, src, gate, 0.0) } else { port(&mut c, gate, src, 0.0) };
+                    let ds = if flag { port(&mut c, src, dr, 0.0) } else { port(&mut c, dr, src, 0.0) };
+                    c.ports.gates.push(gs);
+                    c.ports.jfets.push(Jfet { ds, gs, beta: p[5], vp: -p[6], lambda: p[7] });
+                }
                 _ => {
                     let (out, abc) = (g(p[3])?, g(p[4])?);
                     let vd = port(&mut c, a, b, 0.0);
@@ -535,6 +543,7 @@ impl Circuit {
             jm[f.ds * kk + f.ds] = (if rev { dg + dd } else { dd }) + GMIN;
             jm[f.ds * kk + f.gs] = if rev { -dg } else { dg };
         }
+        for &g in &ps.gates { i[g] = 0.0; }
         for o in &ps.otas {
             let ib = i[o.abc];
             let iabc = if ib > 0.0 { ib } else { 0.0 };

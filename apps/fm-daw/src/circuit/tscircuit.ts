@@ -11,6 +11,9 @@
 // becomes a part of its own, U1A, U1B and so on. PLATE, GRID and
 // CATHODE make a 12AX7 (another tube by `tubes`); DRAIN, GATE and SOURCE a JFET; LEDA, LEDK, LDR1 and LDR2 a
 // vactrol (an LED lighting an LDR); LDR1 and LDR2 alone a bare photocell under a lamp.
+// An unbuffered CD4069UB or CD4049UB (its part number) with INA/OUTA … INF/OUTF is played as an amp: each gate
+// that is wired up becomes a P and an N MOSFET (U1AP, U1AN) between its VDD and VSS pins, so VDD wants a
+// `supplies` entry, not `acGround`. A buffered CD4049 or CD4069 is logic, and throws.
 // A net named in `supplies` gets a DC source to ground.
 // Knobs and part swaps reach the board by part name (`knobs`, `values`, `diodes`).
 //
@@ -30,7 +33,7 @@
 // ground: name them in `acGround`. A part left with both ends on one node
 // (the bias divider, the supply caps) carries no signal and is dropped.
 import { arr, bool, check, int, num, obj, oneOf, opt, raw, str } from "@rustybuns/util/guard";
-import { isOpampChip, type Netlist, type OpampChip, type Part, type TubeName } from "@rustybuns/gear/circuit";
+import { CMOS_INVERTERS, isCmosInverterChip, isOpampChip, type Netlist, type OpampChip, type Part, type TubeName } from "@rustybuns/gear/circuit";
 
 export const Kind = obj({ type: str(80) });
 export const Component = obj({
@@ -129,6 +132,8 @@ export const DIODE_PARTS: Partial<Record<string, Junction>> = {
 
 /** The units a multi-amp package's pin labels end in. */
 const UNITS = ["A", "B", "C", "D"];
+/** The gates of a hex inverter. */
+const GATES = ["A", "B", "C", "D", "E", "F"];
 
 /** Reads a board out of tscircuit's circuit JSON. Throws, naming the part, on what the simulator can't model. */
 export function readBoard(json: unknown, o: ReadOptions = {}): Board {
@@ -213,6 +218,15 @@ export function readBoard(json: unknown, o: ReadOptions = {}): Board {
           ? { name: name + u, kind: "OTA", plus: label(`INP${u}`), minus: label(`INN${u}`), out: label(`OUT${u}`), abc: label(`IABC${u}`) }
           : { name: name + u, kind: "Opamp", plus: label(`INP${u}`), minus: label(`INN${u}`), out: label(`OUT${u}`), ...chip });
       }
+      const gates = GATES.filter((u) => names.has(`IN${u}`) && names.has(`OUT${u}`));
+      if (gates.length && isCmosInverterChip(mpn)) {
+        const { n, p } = CMOS_INVERTERS[mpn], vdd = label("VDD"), vss = label("VSS");
+        return gates.filter((u) => !(label(`IN${u}`).startsWith("open:") && label(`OUT${u}`).startsWith("open:"))).flatMap((u): BoardPart[] => {
+          const g = label(`IN${u}`), d = label(`OUT${u}`);
+          return [{ name: `${name}${u}P`, kind: "MOSFET", d, g, s: vdd, p: true, ...p }, { name: `${name}${u}N`, kind: "MOSFET", d, g, s: vss, p: false, ...n }];
+        });
+      }
+      if (gates.length && mpn && /^(CD)?40(49|69)/i.test(mpn)) throw new Error(`${name}: a buffered ${mpn} is logic (three stages, a gain in the thousands); only an unbuffered CD4049UB or CD4069UB plays as an amp`);
       if (names.has("OUT") && names.has("INP") && names.has("INN") && names.has("IABC")) return { name, kind: "OTA", plus: label("INP"), minus: label("INN"), out: label("OUT"), abc: label("IABC") };
       if (names.has("OUT") && names.has("INP") && names.has("INN")) return { name, kind: "Opamp", plus: label("INP"), minus: label("INN"), out: label("OUT"), ...chip };
       if (names.has("PLATE") && names.has("GRID") && names.has("CATHODE")) return { name, kind: "Triode", p: label("PLATE"), g: label("GRID"), k: label("CATHODE") };
