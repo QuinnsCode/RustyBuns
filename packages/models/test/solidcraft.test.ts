@@ -42,5 +42,5 @@ test("each panel in the SolidCraft script sits where the cabinet model has it, a
     expect(Number(c.params.height)).toBeGreaterThan(SPEC.wall * 1000);
   });
   // the vent: a hole in the baffle, a tube its length behind it, and the tube's bore cut out of the tube alone
-  expect(commands.filter((c) => String(c.params.name).startsWith("port-0")).map((c) => [c.params.name, c.params.targets ?? null])).toEqual([["port-0-hole", ["front"]], ["port-0", null], ["port-0-bore", ["port-0"]]]);
+  expect(commands.filter((c) => String(c.params.name).startsWith("port-0")).map((c) => [c.params.name, c.params.targets ?? []])).toEqual([["port-0-hole", ["front"]], ["port-0", []], ["port-0-bore", ["port-0"]]]);
 });
