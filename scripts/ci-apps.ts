@@ -338,9 +338,10 @@ export const GENERATED: RegExp[] = [
 export const generatedOnly = (changed: string[]) => changed.length > 0 && changed.every((f) => GENERATED.some((r) => r.test(f)));
 export const sharedCode = (f: string) => /^(packages\/|bun\.lock$|\.github\/workflows\/apps\.yml$)/.test(f) && !/\.md$/i.test(f);
 // The apps whose tests a changed file can break: the app whose folder it is in, and playground for a package's
-// package.json. playground's shelf.json is built from each package.json (its description and shelf field) and its apps
-// test checks the two match, so a stale shelf used to merge green and turn the hourly main run red (#5899).
-export const appsFor = (f: string) => [appOf(f), /^packages\/[^/]+\/package\.json$/.test(f) ? "playground" : undefined].filter((a): a is string => !!a);
+// package.json or an app's. playground's shelf.json is built from each package.json (its description and shelf field)
+// and each app's dependencies (usedBy), and its apps test checks they match, so a stale shelf used to merge green and
+// turn the hourly main run red (#5899, #7924: fm-daw took @rustybuns/terrain).
+export const appsFor = (f: string) => [...new Set([appOf(f), /^(packages|apps(\/frameworks)?)\/[^/]+\/package\.json$/.test(f) ? "playground" : undefined])].filter((a): a is string => !!a);
 // A PR that changes the drop pipeline (drop.ts, scripts/mac/, the workflow, this file's machinery) dry-runs one app per
 // build path, not every app: every app was up to about 70 jobs a push, 26 of them macOS drop jobs, and in the week to
 // 2026-11-21 that was two thirds of the runner time of apps.yml and typecheck.yml put together (notes/CI_STALL_2026-11-21.md, #4136).
