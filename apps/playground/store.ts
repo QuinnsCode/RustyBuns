@@ -1,7 +1,7 @@
 // The walk-in store: the same shelves as the flat wall below it, built in three.js as a video store in the empty yellow rooms (the
-// owner's "backrooms" ask, and their photos of real stores): yellow paper walls, a tiled ceiling full of light panels (one buzzes), dark
+// owner's "backrooms" ask, and their photos of real stores): yellow paper walls, a tiled ceiling full of light panels, dark
 // blue-grey carpet, a haze. Each section is an aisle between freestanding double-sided units with blue slatwall end caps and a sign
-// hanging over its mouth; empty aisles go on past them into the haze. Along the back wall stand tapered blue-and-white units under
+// hanging over its mouth; empty aisles go on past them into the haze, then the store starts again (it loops). Along the back wall: tapered units,
 // the store's name and a TV per aisle. Every app is a tape standing face out on a shelf, its insert drawn here from its screenshot.
 // You walk the front walkway between aisles (← →), walk in (↑) and turn to the left or right shelf (← →), back out (↓); buttons
 // and swipes do the same. The page hands over what is on the shelves as `window.__stock` and says "store:stock" when a search
@@ -192,7 +192,7 @@ if (ok && box && canvas) {
   scene.background = new THREE.Color("#d8c88a");
   // The haze that makes the empty aisles past the stocked ones fade out, as the yellow rooms do.
   scene.fog = new THREE.Fog("#d8c88a", 7, 21);
-  const camera = new THREE.PerspectiveCamera(58, 1, 0.05, 60);
+  const camera = new THREE.PerspectiveCamera(58, 1, 0.1, 60);
   scene.add(new THREE.HemisphereLight("#fff8dc", "#6d6a5c", 2.1));
   const sun = new THREE.DirectionalLight("#ffffff", 1.2);
   sun.position.set(2, 6, 7);
@@ -244,7 +244,7 @@ if (ok && box && canvas) {
   let faces: Facing[] = [];
   type Aisle = { x: number; id: string; name: string };
   let aisles: Aisle[] = [];
-  let flicker: THREE.MeshBasicMaterial | null = null;
+  let period = 1;
 
   /** One freestanding double-sided unit: a plinth, a centre panel, shelves both sides with lips, and blue slatwall end caps. */
   const gondola = (x: number) => {
@@ -289,7 +289,7 @@ if (ok && box && canvas) {
     // Aisles: one per section, then empty ones going on into the haze. Unit i stands at x = i * pitch; aisle j runs between units j and j+1.
     const count = sections.length + EMPTY;
     const right = count * G.pitch;
-    for (let i = 0; i <= count; i++) gondola(i * G.pitch);
+    for (let i = 0; i < count; i++) gondola(i * G.pitch);
     aisles = Array.from({ length: count }, (_, j) => {
       const s = sections[j];
       const x = j * G.pitch + G.pitch / 2;
@@ -307,40 +307,38 @@ if (ok && box && canvas) {
       for (const dx of [-0.5, 0.5]) add(world, new THREE.BoxGeometry(0.008, CEIL - 2.62, 0.008), bezel, x + dx, (CEIL + 2.62) / 2, G.front + 0.2);
       return { x, id: s?.id ?? `aisle-${j}`, name };
     });
-    // The room: yellow paper walls, dark blue-grey carpet, a tiled ceiling full of light panels.
-    const from = -3.2, to = right + 2, w = to - from, mid = (from + to) / 2;
-    const wallTex = papered.clone(); wallTex.repeat.set(w / 1.2, CEIL / 1.2); wallTex.needsUpdate = true;
-    add(world, new THREE.PlaneGeometry(w, CEIL), new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.9 }), mid, CEIL / 2, 0);
-    const floorTex = carpet(); floorTex.repeat.set(w / 0.8, DEPTH / 0.8);
-    const floor = add(world, new THREE.PlaneGeometry(w, DEPTH), new THREE.MeshStandardMaterial({ map: floorTex, roughness: 1 }), mid, 0, DEPTH / 2);
+    // The room, as one tile from x = 0 to the tile's length: yellow paper wall, dark blue-grey carpet, a tiled ceiling with a light panel
+    // over every aisle. No end walls: a copy of the tile stands on each side, so the store goes on both ways, and the walk loops.
+    const P = right, mid = P / 2;
+    const wallTex = papered.clone(); wallTex.repeat.set(Math.round(P / 1.2), CEIL / 1.2); wallTex.needsUpdate = true;
+    add(world, new THREE.PlaneGeometry(P, CEIL), new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.9 }), mid, CEIL / 2, 0);
+    const floorTex = carpet(); floorTex.repeat.set(Math.round(P / 0.8), DEPTH / 0.8);
+    const floor = add(world, new THREE.PlaneGeometry(P, DEPTH), new THREE.MeshStandardMaterial({ map: floorTex, roughness: 1 }), mid, 0, DEPTH / 2);
     floor.rotation.x = -Math.PI / 2;
-    const ceilTex = tiles(); ceilTex.repeat.set(w / 1.2, DEPTH / 0.6);
-    const ceil = add(world, new THREE.PlaneGeometry(w, DEPTH), new THREE.MeshStandardMaterial({ map: ceilTex, roughness: 1 }), mid, CEIL, DEPTH / 2);
+    const ceilTex = tiles(); ceilTex.repeat.set(Math.round(P / 1.2), DEPTH / 0.6);
+    const ceil = add(world, new THREE.PlaneGeometry(P, DEPTH), new THREE.MeshStandardMaterial({ map: ceilTex, roughness: 1 }), mid, CEIL, DEPTH / 2);
     ceil.rotation.x = Math.PI / 2;
     const panel = new THREE.MeshBasicMaterial({ color: "#fffdf2" });
-    flicker = new THREE.MeshBasicMaterial({ color: "#fffdf2" });
     const panelGeo = new THREE.PlaneGeometry(1.2, 0.6);
-    let n = 0;
-    for (let x = from + 1.2; x < to; x += 2.4) for (let z = 1.2; z < DEPTH; z += 2.4) {
-      const p = add(world, panelGeo, n++ === 9 ? flicker : panel, x, CEIL - 0.005, z);
+    for (let x = G.pitch / 2; x < P; x += G.pitch) for (let z = 1.2; z < DEPTH; z += 2.4) {
+      const p = add(world, panelGeo, panel, x, CEIL - 0.03, z);
       p.rotation.x = Math.PI / 2;
     }
-    for (const [x, r] of [[from, Math.PI / 2], [to, -Math.PI / 2]] as const) {
-      const t = papered.clone(); t.repeat.set(DEPTH / 1.2, CEIL / 1.2); t.needsUpdate = true;
-      const end = add(world, new THREE.PlaneGeometry(DEPTH, CEIL), new THREE.MeshStandardMaterial({ map: t, roughness: 0.9 }), x, CEIL / 2, DEPTH / 2);
-      end.rotation.y = r;
+    add(world, new THREE.BoxGeometry(P, 0.1, 0.015), brown, mid, 0.05, 0.02);
+    // Over the first empty aisle the back wall opens onto more of the same rooms; the rest of the wall is the tapered units, blue sides
+    // and white shelves stepping back, empty, under a soffit. The store's name hangs over the doorway.
+    const doorX = (sections.length + 0.5) * G.pitch;
+    const n = Math.max(1, Math.round(P / UNIT.w)), uw = P / n;
+    for (let i = 0; i < n; i++) {
+      const x = i * uw;
+      if (x + uw > doorX - 0.8 && x < doorX + 0.8) continue;
+      for (const sx of [x, x + uw]) if (sx < P - 0.01) { const s = add(world, sideGeo, blue, sx + 0.02, 0, 0); s.rotation.y = -Math.PI / 2; }
+      add(world, new THREE.BoxGeometry(uw, TALL, 0.02), white, x + uw / 2, TALL / 2, 0.03);
+      for (const y of [...ROWS, TALL - 0.02]) add(world, new THREE.BoxGeometry(uw, 0.025, deep(y)), white, x + uw / 2, y, deep(y) / 2);
     }
-    add(world, new THREE.BoxGeometry(w, 0.1, 0.015), brown, mid, 0.05, 0.008);
-    // Along the back wall: the tapered units, blue sides and white shelves stepping back, empty, under a soffit with the store's name.
-    for (let x = from + 0.4; x + UNIT.w < to - 0.2; x += UNIT.w) {
-      for (const sx of [x, x + UNIT.w]) { const s = add(world, sideGeo, blue, sx + 0.02, 0, 0); s.rotation.y = -Math.PI / 2; }
-      add(world, new THREE.BoxGeometry(UNIT.w, TALL, 0.02), white, x + UNIT.w / 2, TALL / 2, 0.01);
-      for (const y of [...ROWS, TALL - 0.02]) add(world, new THREE.BoxGeometry(UNIT.w, 0.025, deep(y)), white, x + UNIT.w / 2, y, deep(y) / 2);
-    }
-    add(world, new THREE.BoxGeometry(w, 0.5, 0.36), new THREE.MeshStandardMaterial({ color: "#d3c278", roughness: 0.85 }), mid, 2.62 + 0.18, 0.18);
-    const name = signFace(3, 0.42, ["Rusty Buns", "Video"], "#1c3fa8", ["#ffffff", "#c9d3ea"], ["#ffd23f", "#8a6a00"]);
-    add(world, new THREE.BoxGeometry(3, 0.42, 0.05), [blue, blue, blue, blue, new THREE.MeshStandardMaterial({ map: name, roughness: 0.6 }), blue], -1.4, 2.62, 0.4);
-    // The doorway at the left end: an opening onto more of the same rooms.
+    add(world, new THREE.BoxGeometry(P, 0.5, 0.36), new THREE.MeshStandardMaterial({ color: "#d3c278", roughness: 0.85 }), mid, 2.62 + 0.18, 0.18);
+    const name = signFace(2.2, 0.36, ["Rusty Buns", "Video"], "#1c3fa8", ["#ffffff", "#c9d3ea"], ["#ffd23f", "#8a6a00"]);
+    add(world, new THREE.BoxGeometry(2.2, 0.36, 0.05), [blue, blue, blue, blue, new THREE.MeshStandardMaterial({ map: name, roughness: 0.6 }), blue], doorX, 2.62, 0.4);
     const door = paint(256, 400, (g) => {
       for (let i = 0; i < 9; i++) {
         const k = i / 9, x = 128 * k, y = 200 * k * 0.9;
@@ -349,26 +347,31 @@ if (ok && box && canvas) {
       }
       g.fillStyle = "#fffbe6"; g.fillRect(118, 160, 20, 14);
     });
-    const d = add(world, new THREE.PlaneGeometry(1.6, 2.2), new THREE.MeshBasicMaterial({ map: door }), from + 0.004, 1.1, 4.5);
-    d.rotation.y = Math.PI / 2;
-    at.aisle = Math.min(at.aisle, aisles.length - 1);
+    add(world, new THREE.PlaneGeometry(1.5, 2.2), new THREE.MeshBasicMaterial({ map: door }), doorX, 1.1, 0.02);
+    // The copies either side. Only this tile's tapes answer a hover or a tap; you never leave it (frame() steps you back a tile).
+    const tile = world.clone();
+    for (const k of [-1, 1]) { const c = tile.clone(); c.position.x = k * P; world.add(c); }
+    period = P;
+    at.step = ((at.step % count) + count) % count;
     label();
   };
 
-  // Where you stand: which aisle, how far in (0 at the front walkway, 1 halfway down), and which way you face inside (-1 left shelf,
-  // 0 down the aisle, 1 right shelf). The camera eases toward it.
-  const at = { aisle: 0, inside: false, face: 0 as -1 | 0 | 1 };
+  // Where you stand: a step along the walkway (any whole number: aisle `step` counted from this tile's first, so walking on past the
+  // last aisle reaches the next tile's first), whether you are in the aisle, and which way you face inside (-1 left shelf, 0 down the
+  // aisle, 1 right shelf). The camera eases toward it.
+  const at = { step: 0, inside: false, face: 0 as -1 | 0 | 1 };
+  const aisleAt = () => aisles[((at.step % aisles.length) + aisles.length) % aisles.length];
   const here = document.getElementById("walk-here");
   const inBtn = document.getElementById("walk-in");
   const label = () => {
-    const a = aisles[at.aisle];
+    const a = aisleAt();
     const side = at.face < 0 ? ", left shelf" : at.face > 0 ? ", right shelf" : "";
     if (here) here.textContent = a ? `${a.name}${at.inside ? side : ""}` : "";
     if (inBtn) { inBtn.textContent = at.inside ? "Back out" : "Walk in"; inBtn.setAttribute("aria-label", at.inside ? "Back out of the aisle" : "Walk into the aisle"); }
   };
   const side = (dir: 1 | -1) => {
     if (at.inside) at.face = Math.max(-1, Math.min(1, at.face + dir)) as -1 | 0 | 1;
-    else at.aisle = Math.max(0, Math.min(aisles.length - 1, at.aisle + dir));
+    else at.step += dir;
     label();
   };
   const enter = (go: boolean) => { at.inside = go; at.face = go ? -1 : 0; label(); };
@@ -377,7 +380,7 @@ if (ok && box && canvas) {
   inBtn?.addEventListener("click", () => enter(!at.inside));
   addEventListener("store:goto", (e) => {
     const i = aisles.findIndex((a) => a.id === (e instanceof CustomEvent ? e.detail : ""));
-    if (i >= 0) { at.aisle = i; enter(false); }
+    if (i >= 0) { at.step = i; enter(false); }
   });
   canvas.addEventListener("keydown", (e) => {
     const k = { ArrowLeft: () => side(-1), ArrowRight: () => side(1), ArrowUp: () => enter(true), ArrowDown: () => enter(false) }[e.key];
@@ -429,10 +432,9 @@ if (ok && box && canvas) {
   new IntersectionObserver(([e]) => { visible = !!e?.isIntersecting; if (visible) requestAnimationFrame(frame); }).observe(canvas);
   const eye = new THREE.Vector3(G.pitch / 2, 1.6, WALKWAY), aim = new THREE.Vector3(G.pitch / 2, 1.3, 0);
   const wantEye = new THREE.Vector3(), wantAim = new THREE.Vector3(), out = new THREE.Vector3();
-  let tick = 0;
   function frame() {
     if (!visible) return;
-    const x = aisles[at.aisle]?.x ?? G.pitch / 2;
+    const x = at.step * G.pitch + G.pitch / 2;
     const z = at.inside ? INSIDE : WALKWAY;
     wantEye.set(x + look.x * 0.08, 1.6 - look.y * 0.05, z);
     if (!at.inside || at.face === 0) wantAim.set(x + look.x * 0.6, 1.25 - look.y * 0.3, z - 4);
@@ -440,14 +442,20 @@ if (ok && box && canvas) {
     const k = reduced ? 1 : 0.07;
     eye.lerp(wantEye, k);
     aim.lerp(wantAim, k);
+    // The loop: once you have walked into a copy of the store, step everything back a tile. The copy and this tile look the same,
+    // so nothing jumps, and you are on this tile's tapes again.
+    const wrap = eye.x >= period ? -1 : eye.x < 0 ? 1 : 0;
+    if (wrap && aisles.length) {
+      eye.x += wrap * period;
+      aim.x += wrap * period;
+      at.step += wrap * aisles.length;
+    }
     camera.position.copy(eye);
     camera.lookAt(aim);
     for (const f of faces) {
       out.copy(f.normal).multiplyScalar(f === hover ? 0.16 : 0).add(f.base);
       f.mesh.position.lerp(out, 0.25);
     }
-    // One tube in the ceiling buzzes now and then.
-    if (flicker && !reduced) flicker.color.set(++tick % 400 < 6 && tick % 2 ? "#b9b39a" : "#fffdf2");
     renderer.render(scene, camera);
     requestAnimationFrame(frame);
   }
