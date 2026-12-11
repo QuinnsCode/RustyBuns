@@ -13,6 +13,6 @@ test("?song= opens that song, ?track= selects the track as numbered on screen", 
 test("?song=trailer opens the trailer's score in the desk, every note and lane kept by the project loader", () => {
   const p = fromAddress("?song=trailer")!.project, kept = sanitize(JSON.parse(JSON.stringify(p)))!;
   expect(p.bpm).toBe(66);
-  const shape = (x: Project) => x.tracks.map((t) => [t.notes.length, t.auto.map((l) => l.pts.length)]);
+  const shape = (x: Project) => x.tracks.map((t) => [t.notes.length, (t.auto ?? []).map((l) => l.pts.length)]);
   expect(shape(kept)).toEqual(shape(p));
 });
