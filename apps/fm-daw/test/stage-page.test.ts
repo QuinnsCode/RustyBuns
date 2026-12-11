@@ -1,16 +1,18 @@
 // The Stage Builder (#6053) in headless Chrome over CDP (scripts/chrome.ts), by real presses on /rooms.html: + New,
 // open ground and a 10 × 7 m stage, a three box stack, place two, Test it and listen from the crowd; move a stack and
-// roll History back a save; Lock in, find the order under Old, and open it as The Event, whose jam room plays that PA.
+// roll History back a save; Files: export GLB and STL, bring in a CAD file and place it; Lock in, find the order under Old, and open it as The Event, whose jam room plays that PA.
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, openTab, until as pageUntil } from "../../../scripts/chrome.ts";
 import { chrome, hasChrome, noDraws, useBrowser, vite } from "./browser-kit.ts";
+import * as THREE from "three";
+import { toStl } from "@rustybuns/models/glb";
 
 setDefaultTimeout(240_000); // vite serves cold, software GL, then a jam room
 useBrowser("--autoplay-policy=no-user-gesture-required");
 
 type State = {
   on: boolean; why: string; placing: { kind: string; at: [number, number] } | null;
-  build: { size: { w: number; d: number }; outdoor: boolean; stage: { w: number; d: number } | null; saves: string[]; stacks: { at: [number, number]; rows: { box: string }[] }[] } | null;
+  build: { size: { w: number; d: number }; outdoor: boolean; stage: { w: number; d: number } | null; saves: string[]; stacks: { at: [number, number]; rows: { box: string }[] }[]; models: { name: string; at: [number, number]; size: { w: number; d: number; h: number } }[] } | null;
   crowd: { m2: number; cap: number } | null;
   test: {
     ref: number; spot: [number, number] | null; listening: boolean; heard: unknown[] | null;
@@ -67,10 +69,10 @@ test.skipIf(!hasChrome)("build a show: field, stage, two stacks, test it, move o
     expect(built.build!.stacks[1]!.rows.map((r) => r.box)).toEqual(["horn-sub-21", "stack-mid-bass", "stack-mid-high"]);
     expect(built.crowd!.cap).toBe(built.crowd!.m2 * 2);
 
-    // Export offers GLB, STL and OBJ. The GLB is a real one, meshes for the floor, stage and stacks and none of the
-    // builder's lines; the STL is in millimetres for CAD tools, so the 60 m field reaches 30 000 mm either side
-    await press('.sb-bar [data-act="export"]');
-    await until(`document.querySelectorAll('#sb-dialog [data-act^="file-"]').length === 3`);
+    // Files: bring in, then GLB, STL and OBJ out. The GLB is a real one, meshes for the floor, stage and stacks and none
+    // of the builder's lines; the STL is in millimetres for CAD tools, so the 60 m field reaches 30 000 mm either side
+    await press('.sb-bar [data-act="files"]');
+    await until(`document.querySelectorAll('#sb-dialog [data-act^="file-"]').length === 3 && !!document.querySelector('#sb-dialog input[type=file]')`);
     await press('#sb-dialog [data-act="shut"]');
     const file = await tab.eval<{ name: string; magic: string; meshes: number; lines: number } | null>("qstage.glb()");
     expect(file).toMatchObject({ magic: "glTF", lines: 0 });
@@ -81,6 +83,25 @@ test.skipIf(!hasChrome)("build a show: field, stage, two stacks, test it, move o
     expect(stl!.tris).toBeGreaterThan(100);
     expect(stl!.halfWidthMm).toBeGreaterThanOrEqual(29_000);
     expect(stl!.halfWidthMm).toBeLessThan(32_000);
+
+    // bring in a file from CAD: a cabinet 0.6 m wide, 1.2 m tall and 0.5 m deep as SolidCraft writes it (STL, mm, Z up).
+    // It comes in standing, at its real size, in hand to place; set down, it is in the build; Undo takes it away again
+    const cab = new THREE.Group().add(new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.2, 0.5)));
+    const b64 = Buffer.from(toStl(cab)).toString("base64");
+    expect(await tab.eval<string>(`qstage.bringIn("cabinet.stl", Uint8Array.from(atob("${b64}"), (c) => c.charCodeAt(0)).buffer)`)).toBe("");
+    expect((await state()).placing?.kind).toBe("model");
+    await floor(0, 2);
+    const brought = (await state()).build!;
+    expect(brought.models).toHaveLength(1);
+    expect(brought.models[0]).toMatchObject({ name: "cabinet", at: [0, 2] });
+    expect(brought.models[0]!.size.w).toBeCloseTo(0.6, 3);
+    expect(brought.models[0]!.size.h).toBeCloseTo(1.2, 3);
+    expect(brought.models[0]!.size.d).toBeCloseTo(0.5, 3);
+    expect(brought.saves.at(-1)).toBe("cabinet brought in");
+    // a file that isn't a model is turned away in words
+    expect(await tab.eval<string>(`qstage.bringIn("notes.txt", new ArrayBuffer(8))`)).toContain(".glb");
+    await press('.sb-bar [data-act="undo"]');
+    expect((await state()).build!.models).toHaveLength(0);
 
     // test it: the map's level on the floor, and a listen from the crowd through the six boxes
     await press('.sb-bar [data-act="test"]');

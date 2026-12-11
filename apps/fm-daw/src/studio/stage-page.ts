@@ -17,7 +17,8 @@ import type { BuildView } from "./build-view.ts";
 import { floorMap, heatCanvas, mapAt, type FloorMap } from "./coverage.ts";
 import { paStack } from "./open-air.ts";
 import { arrivalSpread, PaRoom, roomRig } from "./pa-room.ts";
-import { deckHeight, floorAt, inStage, STAGE_SIZE, type StagePiece, type StudioDef } from "./room.ts";
+import { deckHeight, floorAt, inStage, STAGE_SIZE, type ModelPiece, type StagePiece, type StudioDef } from "./room.ts";
+import { importModel, placedModel } from "./model-files.ts";
 import { ARENA, ARENAS, arenaWords, BUILDS, crowdZone, inZone, keep, latest, lockIn, MAX_HIGH, newArena, openBuild, readStore, rollBack, snap, STACK_BOXES, stacksOf, stackStart, STAGES, stageFits, stageStart, startBuild, stepBack, TURN, type Arena, type Order, type Store } from "./stage-build.ts";
 import { stageAccount } from "./stage-account.ts";
 import { stageModel } from "./stage-model.ts";
@@ -48,6 +49,8 @@ const ICON = {
   test: icon(`<path d="M11 4.7 6.9 8.4H4a1 1 0 0 0-1 1v5.2a1 1 0 0 0 1 1h2.9l4.1 3.7z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.4 5.6a10 10 0 0 1 0 12.8"/>`),
   lock: icon(`<rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>`),
   download: icon(`<path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/>`),
+  files: icon(`<path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/>`),
+  upload: icon(`<path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>`),
   x: icon(`<path d="M18 6 6 18"/><path d="m6 6 12 12"/>`),
   left: icon(`<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>`),
   right: icon(`<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>`),
@@ -79,7 +82,7 @@ function isoBox(w: number, h: number, d: number): string {
   return `<svg viewBox="0 0 140 56" aria-hidden="true">${face(p(0, h, 0), p(w, h, 0), p(w, h, d), p(0, h, d))}${face(p(0, 0, d), p(w, 0, d), p(w, h, d), p(0, h, d))}${face(p(w, 0, 0), p(w, 0, d), p(w, h, d), p(w, h, 0))}</svg>`;
 }
 
-type Placing = { at: [number, number]; yaw: number; moving?: boolean } & ({ kind: "stage"; w: number; d: number } | { kind: "stack"; rows: Row[]; index?: number });
+type Placing = { at: [number, number]; yaw: number; moving?: boolean } & ({ kind: "stage"; w: number; d: number } | { kind: "stack"; rows: Row[]; index?: number } | { kind: "model"; piece: Omit<ModelPiece, "at" | "yaw">; index?: number });
 type Picker = { step: 0 | 1 | 2; arena: Arena; stage: { w: number; d: number }; boxes: string[] };
 
 export function mountStage(deps: StageDeps) {
@@ -146,6 +149,10 @@ export function mountStage(deps: StageDeps) {
       drawn = structuredClone(def);
       stacksOf(drawn).splice(placing.index, 1);
     }
+    if (placing?.kind === "model" && placing.index !== undefined) {
+      drawn = structuredClone(def);
+      drawn.models?.splice(placing.index, 1);
+    }
     view.show(drawn, undefined, "cutaway", test?.heat ?? null);
     ghost();
   }
@@ -153,6 +160,7 @@ export function mountStage(deps: StageDeps) {
   /** The edit that sets what is being placed down where its outline is. */
   function setting(p: Placing): Edit {
     if (p.kind === "stage") return { t: "stage", at: p.at, yaw: p.yaw, w: p.w, d: p.d };
+    if (p.kind === "model") return p.index === undefined ? { t: "model", ...p.piece, at: p.at, yaw: p.yaw } : { t: "moveModel", index: p.index, at: p.at, yaw: p.yaw };
     return p.index === undefined ? { t: "stack", at: p.at, yaw: p.yaw, rows: p.rows } : { t: "moveStack", index: p.index, at: p.at, yaw: p.yaw };
   }
 
@@ -160,9 +168,9 @@ export function mountStage(deps: StageDeps) {
     const view = deps.view();
     if (!view || !def) return;
     // the outline is built when what is in hand changes, and only moved after
-    const key = !placing ? "" : placing.kind === "stage" ? `stage ${placing.w} ${placing.d}` : `stack ${roomRig(def).id} ${JSON.stringify(placing.rows)}`;
+    const key = !placing ? "" : placing.kind === "stage" ? `stage ${placing.w} ${placing.d}` : placing.kind === "model" ? `model ${placing.piece.key}` : `stack ${roomRig(def).id} ${JSON.stringify(placing.rows)}`;
     if (placing) {
-      if (key !== outlined) view.ghost(placing.kind === "stage" ? stageModel({ at: [0, 0], yaw: 0, w: placing.w, d: placing.d }) : paStack({ at: [0, 0], yaw: 0, rows: placing.rows }, undefined, SYSTEMS[roomRig(def).id].stack));
+      if (key !== outlined) view.ghost(placing.kind === "stage" ? stageModel({ at: [0, 0], yaw: 0, w: placing.w, d: placing.d }) : placing.kind === "model" ? placedModel(placing.piece) : paStack({ at: [0, 0], yaw: 0, rows: placing.rows }, undefined, SYSTEMS[roomRig(def).id].stack));
       view.ghostAt(...placing.at, placing.yaw);
     } else if (measure) {
       // the measurement mic on its tripod, where it stands
@@ -187,14 +195,14 @@ export function mountStage(deps: StageDeps) {
     const b = openBuild(store)!, stacks = stacksOf(def).length, crowd = crowdZone(def);
     const ready = !!def.stage && stacks > 0;
     q(".sb-bar").innerHTML = `${button("menu", "New or old", ICON.plus, "sb-plus")}<strong>${esc(arenaWords(def).replace(/^./, (c) => c.toUpperCase()))}</strong><span class="sb-gap"></span>
-      ${button("undo", "Undo", ICON.undo, "", b.saves.length < 2)}${button("history", "History", ICON.history)}${button("export", "Export", ICON.download)}${button("test", "Test it", ICON.test, test ? "sb-on" : "", !ready)}${button("lock", "Lock in", ICON.lock, "sb-go", !ready)}${button("close", "Close", ICON.x, "sb-icon")}`;
+      ${button("undo", "Undo", ICON.undo, "", b.saves.length < 2)}${button("history", "History", ICON.history)}${button("files", "Files", ICON.files)}${button("test", "Test it", ICON.test, test ? "sb-on" : "", !ready)}${button("lock", "Lock in", ICON.lock, "sb-go", !ready)}${button("close", "Close", ICON.x, "sb-icon")}`;
     const place = q(".sb-place");
     place.hidden = !placing;
     if (placing) {
-      const tried = edit(def, setting(placing)), what = placing.kind === "stage" ? "stage" : "stack";
+      const tried = edit(def, setting(placing)), what = placing.kind === "model" ? placing.piece.name : placing.kind;
       place.innerHTML = `<span class="${tried.ok ? "" : "sb-bad"}">${tried.ok ? `Placing the ${what} · snap 0.5 m · ${Math.round((placing.yaw * 180) / Math.PI)}°` : `Not there: ${esc(tried.why)}`}</span>
         ${button("turn-left", "Turn left", ICON.left, "sb-icon")}${button("turn-right", "Turn right", ICON.right, "sb-icon")}${button("set", "Set it", "", "sb-go", !tried.ok)}
-        ${placing.kind === "stack" && placing.index !== undefined ? button("remove", "Remove", ICON.trash, "sb-icon") : ""}${def.stage ? button("done", placing.moving ? "Leave it" : "Done") : ""}`;
+        ${placing.kind !== "stage" && placing.index !== undefined ? button("remove", "Remove", ICON.trash, "sb-icon") : ""}${def.stage ? button("done", placing.moving ? "Leave it" : "Done") : ""}`;
     }
     const panel = q(".sb-test");
     panel.hidden = !test || !!placing;
@@ -237,9 +245,9 @@ export function mountStage(deps: StageDeps) {
     const p = placing;
     if (!p) return;
     const n = p.kind === "stack" ? (p.index ?? stacksOf(def!).length) + 1 : 0;
-    const note = p.kind === "stage" ? (p.moving ? "stage moved" : "stage placed") : p.index === undefined ? `stack ${n} placed` : `stack ${n} moved`;
+    const note = p.kind === "stage" ? (p.moving ? "stage moved" : "stage placed") : p.kind === "model" ? `${p.piece.name} ${p.index === undefined ? "brought in" : "moved"}` : p.index === undefined ? `stack ${n} placed` : `stack ${n} moved`;
     if (!change(setting(p), note)) return bars();
-    if (p.moving) placing = null;
+    if (p.moving || p.kind === "model") placing = null;
     else if (p.kind === "stage") placing = next && !stacksOf(def!).length ? { kind: "stack", rows: next, ...facing(stackStart(def!)) } : null;
     else placing = { kind: "stack", rows: p.rows, ...facing(stackStart(def!)) };
     show();
@@ -384,6 +392,22 @@ export function mountStage(deps: StageDeps) {
     show();
   }
 
+  /** Bring a model file in (#7907): read and kept by model-files.ts, then in hand to place, starting in front of the stage. */
+  async function bringIn(name: string, bytes: ArrayBuffer): Promise<string> {
+    if (!on || !def) return "open a build first";
+    const got = await importModel(name, bytes);
+    if ("why" in got) { why = got.why; bars(); return why; }
+    shut(); endTest(); why = "";
+    const front: [number, number] = def.stage ? stackStart(def) : [0, 0], { w, d } = def.size;
+    placing = { kind: "model", piece: got.piece, at: [snap(Math.max(-w / 2, Math.min(w / 2, front[0]))), snap(Math.max(-d / 2, Math.min(d / 2, front[1] + 2)))], yaw: def.stage?.yaw ?? 0 };
+    show();
+    return "";
+  }
+  const bringFile = (file: File | undefined) => { if (file) void file.arrayBuffer().then((b) => bringIn(file.name, b)); };
+  dialog.addEventListener("change", (e) => { if (e.target instanceof HTMLInputElement && e.target.type === "file") bringFile(e.target.files?.[0]); });
+  deps.canvas.addEventListener("dragover", (e) => { if (on) e.preventDefault(); });
+  deps.canvas.addEventListener("drop", (e) => { if (!on) return; e.preventDefault(); bringFile(e.dataTransfer?.files[0]); });
+
   /** The build as it stands, as a `kind` file named after it, saved unless `save` is false. */
   async function saveBuild(kind: ModelFile, save = true): Promise<{ name: string; bytes: ArrayBuffer } | null> {
     const view = deps.view(), b = openBuild(store);
@@ -435,7 +459,9 @@ export function mountStage(deps: StageDeps) {
       case "drop": if (order) { store = { ...store, orders: store.orders.filter((o) => o !== order) }; persist(); old(); } return;
       case "undo": undo(); return;
       case "history": history(); return;
-      case "export": open(`<h2>Export</h2><p>The build as a file, to keep working on it in another tool. The builder's grid, outlines and crowd floor stay out.</p><ul class="sb-list">${EXPORTS.map((x) => `<li><div><b>${x.kind.toUpperCase()}</b><span>${esc(x.words)}</span></div>${button(`file-${x.kind}`, `Save ${x.kind.toUpperCase()}`, ICON.download)}</li>`).join("")}</ul>`); return;
+      case "files": open(`<h2>Files</h2><p>Bring in a model made in another tool (Blender, SolidCraft, any 3D or CAD tool), or take the build out to one. You can drop a file on the view too.</p>
+        <ul class="sb-list"><li><div><b>Bring in</b><span>A .glb or .gltf (metres), or an .stl or .obj from CAD (millimetres, Z up). You place it like a stack.</span></div><label class="sb-btn">${ICON.upload}<span>Choose a file</span><input type="file" accept=".glb,.gltf,.stl,.obj" hidden></label></li>
+        ${EXPORTS.map((x) => `<li><div><b>${x.kind.toUpperCase()}</b><span>${esc(x.words)}</span></div>${button(`file-${x.kind}`, `Save ${x.kind.toUpperCase()}`, ICON.download)}</li>`).join("")}</ul>`); return;
       case "file-glb": case "file-stl": case "file-obj": void saveBuild(what === "file-glb" ? "glb" : what === "file-stl" ? "stl" : "obj"); shut(); return;
       case "test": {
         if (test) { endTest(); show(); return; }
@@ -460,7 +486,10 @@ export function mountStage(deps: StageDeps) {
       case "turn-left": case "turn-right": turn(what === "turn-left" ? 1 : -1); return;
       case "set": set(); return;
       case "done": placing = null; why = ""; show(); return;
-      case "remove": if (placing?.kind === "stack" && placing.index !== undefined && change({ t: "unstack", index: placing.index }, `stack ${placing.index + 1} removed`)) { placing = null; } show(); return;
+      case "remove":
+        if (placing?.kind === "stack" && placing.index !== undefined && change({ t: "unstack", index: placing.index }, `stack ${placing.index + 1} removed`)) placing = null;
+        else if (placing?.kind === "model" && placing.index !== undefined && change({ t: "unmodel", index: placing.index }, `${placing.piece.name} taken away`)) placing = null;
+        show(); return;
       case "zoom-in": deps.view()?.orbit(0, 0, 0.8); return;
       case "zoom-out": deps.view()?.orbit(0, 0, 1.25); return;
       case "spin": deps.view()?.orbit(Math.PI / 2); return;
@@ -561,7 +590,12 @@ export function mountStage(deps: StageDeps) {
     }
     // pick up what you press: a stack, or the stage
     const hit = view.hit(e);
-    if (hit && "stack" in hit) {
+    if (hit && "model" in hit) {
+      const m = def.models?.[hit.model];
+      if (!m) return;
+      const { at: from, yaw, ...piece } = m;
+      placing = { kind: "model", index: hit.model, piece, at: [...from], yaw, moving: true };
+    } else if (hit && "stack" in hit) {
       const st = stacksOf(def)[hit.stack]!;
       placing = { kind: "stack", index: hit.stack, rows: rowsOf(def, hit.stack), at: [...st.at], yaw: st.yaw, moving: true };
     } else if (def.stage && (hit && ("stage" in hit || ("spot" in hit && hit.spot === "dj")) || (at && inStage(def.stage, ...at)))) {
@@ -610,7 +644,7 @@ export function mountStage(deps: StageDeps) {
         return {
           on, why,
           placing: placing ? { kind: placing.kind, at: placing.at, yaw: placing.yaw } : null,
-          build: b ? { name: b.name, saves: b.saves.map((s) => s.note), size: def!.size, outdoor: !!def!.outdoor, stage: def!.stage ?? null, stacks: stacksOf(def!).map((s) => ({ at: s.at, yaw: s.yaw, rows: s.rows })) } : null,
+          build: b ? { name: b.name, saves: b.saves.map((s) => s.note), size: def!.size, outdoor: !!def!.outdoor, stage: def!.stage ?? null, stacks: stacksOf(def!).map((s) => ({ at: s.at, yaw: s.yaw, rows: s.rows })), models: (def!.models ?? []).map((m) => ({ name: m.name, at: m.at, size: m.size })) } : null,
           crowd: def && on ? crowdZone(def) : null,
           test: test ? { ref: +test.map.ref.toFixed(1), spot: test.spot, listening: !!sound, heard: sound?.pa.state() ?? null, measure: measure?.state() ?? null } : null,
           orders: store.orders.map((o) => ({ name: o.name, stacks: stacksOf(o.def).length })),
@@ -625,6 +659,8 @@ export function mountStage(deps: StageDeps) {
         return { name: out.name, magic: new TextDecoder().decode(new Uint8Array(out.bytes, 0, 4)), meshes: parts?.meshes.length ?? 0, lines: prims.filter((p) => p.mode >= 1 && p.mode <= 3).length };
       },
       /** The build as Export saves it as an STL, without the download: its triangles and how far it reaches across, mm. */
+      /** Bring a file in as Files or a drop does: why not, or "" with it in hand to place. */
+      bringIn,
       stl: async () => {
         const out = await saveBuild("stl", false);
         if (!out) return null;

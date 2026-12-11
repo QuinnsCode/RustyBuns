@@ -3,7 +3,7 @@
 // out through a wall, a booth sticking out of the room. An edit is data (checked by `Edit`), so a sesh or an agent's
 // tool can send them like the room's other ops later.
 import { arr, Bad, bool, check, int, nul, num, obj, oneOf, opt, str, type Guard } from "@rustybuns/util/guard";
-import { inStage, onStage, stagesOf, PROP_KINDS, propBlocks, propBox, stageCorners, STAGE_SIZE, thingBox, type Prop, type Side, type Spot, type SpotKind, type StudioDef, type Venue, type Wall } from "./room.ts";
+import { inStage, onStage, stagesOf, PROP_KINDS, propBlocks, propBox, stageCorners, STAGE_SIZE, thingBox, type Prop, type Side, type Spot, type SpotKind, type ModelPiece, type StudioDef, type Venue, type Wall } from "./room.ts";
 import { footprint, inFootprint } from "./gear-wall.ts";
 import { SPLAT_FRAMES } from "./splat-frame.ts";
 import { MAX_LANTERNS } from "../lanterns.ts";
@@ -20,6 +20,8 @@ export const MAX_PROPS = 160;
 export const MAX_STACKS = 16;
 /** Stages on one grounds, the main one too (#6622): a small festival's. */
 export const MAX_STAGES = 4;
+/** Models brought in from files on one build. */
+export const MAX_MODELS = 16;
 /** How close two seats can be, and a seat to the outside walls, metres. */
 export const SEAT_ROOM = 0.8;
 export const WALL_ROOM = 0.3;
@@ -39,6 +41,10 @@ const ROWS = arr(obj({ box: oneOf(BOXES), across: int(1, 4) }), 8, { min: 1 });
 const STACKS = arr(obj({ at: XZ, yaw: num(-7, 7), splay: opt(num(-1, 1)), pins: opt(PINS), rows: opt(ROWS) }), MAX_STACKS);
 /** A ready-made stage (room.ts StagePiece). */
 const STAGE = obj({ at: XZ, yaw: num(-7, 7), w: num(STAGE_SIZE.w[0], STAGE_SIZE.w[1]), d: num(STAGE_SIZE.d[0], STAGE_SIZE.d[1]) });
+/** A model from a file (room.ts ModelPiece): its file's hash, its name, where it stands and its size. */
+const MODEL_SIZE = obj({ w: num(0.01, 200), d: num(0.01, 150), h: num(0.01, 60) });
+const MODEL_KEY = str(32, { min: 32, re: /^[0-9a-f]{32}$/ });
+const MODEL = obj({ key: MODEL_KEY, name: str(60, { min: 1 }), at: XZ, yaw: num(-7, 7), size: MODEL_SIZE });
 /** The air a field's panel takes: -10 to 40 C, 10 to 100 % (ISO 9613-1 holds well across it). */
 const TEMP_C = num(-10, 40), HUMIDITY = num(10, 100);
 /** A bank: up to 40 m long, 0.3 to 6 m high. */
@@ -114,6 +120,7 @@ export const Studio: Guard<StudioDef> = obj({
   venue: opt(VENUE),
   stage: opt(STAGE),
   stages: opt(arr(STAGE, MAX_STAGES - 1)),
+  models: opt(arr(MODEL, MAX_MODELS)),
   pa: opt(obj({ stacks: STACKS, rig: opt(oneOf(SYSTEM_IDS)), mono: opt(bool()) })),
   outdoor: opt(obj({
     stacks: STACKS,
@@ -215,7 +222,11 @@ export type Edit =
   | { t: "unbank"; index: number }
   | { t: "moveBank"; index: number; at: [number, number] }
   | { t: "turnBank"; index: number; yaw: number }
-  | { t: "venue"; venue: Venue | null };
+  | { t: "venue"; venue: Venue | null }
+  /** A model from a file set down, moved and turned, or taken away. */
+  | { t: "model"; key: string; name: string; at: [number, number]; yaw: number; size: ModelPiece["size"] }
+  | { t: "moveModel"; index: number; at: [number, number]; yaw: number }
+  | { t: "unmodel"; index: number };
 const tag = <T extends string>(t: T) => oneOf([t]);
 const EDITS: Guard<Edit>[] = [
   obj({ t: tag("size"), w: num(SIZE.w[0], SIZE.w[1]), d: num(SIZE.d[0], SIZE.d[1]), h: num(SIZE.h[0], SIZE.h[1]) }),
@@ -255,6 +266,9 @@ const EDITS: Guard<Edit>[] = [
   obj({ t: tag("moveBank"), index: int(0, MAX_BANKS - 1), at: XZ }),
   obj({ t: tag("turnBank"), index: int(0, MAX_BANKS - 1), yaw: BANK.yaw }),
   obj({ t: tag("venue"), venue: nul(VENUE) }),
+  obj({ t: tag("model"), key: MODEL_KEY, name: str(60, { min: 1 }), at: XZ, yaw: num(-7, 7), size: MODEL_SIZE }),
+  obj({ t: tag("moveModel"), index: int(0, MAX_MODELS - 1), at: XZ, yaw: num(-7, 7) }),
+  obj({ t: tag("unmodel"), index: int(0, MAX_MODELS - 1) }),
 ];
 
 /** The shortest inside wall, and a doorway's width, metres. */
@@ -553,6 +567,23 @@ export function edit(def: StudioDef, e: Edit): Built {
         if (e.splay !== undefined) st.splay = e.splay;
         if (e.pins) st.pins = e.pins;
       }
+      break;
+    }
+    case "model": case "moveModel": case "unmodel": {
+      const models = next.models ??= [];
+      const inside = (at: [number, number]) => Math.abs(at[0]) <= next.size.w / 2 && Math.abs(at[1]) <= next.size.d / 2;
+      const yaw = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+      if (e.t === "model") {
+        if (models.length >= MAX_MODELS) return no(`a build holds ${MAX_MODELS} models from files`);
+        if (!inside(e.at)) return no("that is off the floor");
+        models.push({ key: e.key, name: e.name, at: e.at, yaw: yaw(e.yaw), size: { ...e.size } });
+        break;
+      }
+      const m = models[e.index];
+      if (!m) return no("there is no such model");
+      if (e.t === "unmodel") models.splice(e.index, 1);
+      else { if (!inside(e.at)) return no("that is off the floor"); m.at = e.at; m.yaw = yaw(e.yaw); }
+      if (!models.length) delete next.models;
       break;
     }
     case "stage": {
