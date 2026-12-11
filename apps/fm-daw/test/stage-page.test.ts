@@ -67,11 +67,20 @@ test.skipIf(!hasChrome)("build a show: field, stage, two stacks, test it, move o
     expect(built.build!.stacks[1]!.rows.map((r) => r.box)).toEqual(["horn-sub-21", "stack-mid-bass", "stack-mid-high"]);
     expect(built.crowd!.cap).toBe(built.crowd!.m2 * 2);
 
-    // the GLB button's file: a real GLB, meshes for the floor, stage and stacks, and none of the builder's lines
+    // Export offers GLB, STL and OBJ. The GLB is a real one, meshes for the floor, stage and stacks and none of the
+    // builder's lines; the STL is in millimetres for CAD tools, so the 60 m field reaches 30 000 mm either side
+    await press('.sb-bar [data-act="export"]');
+    await until(`document.querySelectorAll('#sb-dialog [data-act^="file-"]').length === 3`);
+    await press('#sb-dialog [data-act="shut"]');
     const file = await tab.eval<{ name: string; magic: string; meshes: number; lines: number } | null>("qstage.glb()");
     expect(file).toMatchObject({ magic: "glTF", lines: 0 });
     expect(file!.name.endsWith(".glb")).toBe(true);
     expect(file!.meshes).toBeGreaterThan(5);
+    const stl = await tab.eval<{ name: string; tris: number; halfWidthMm: number } | null>("qstage.stl()");
+    expect(stl!.name.endsWith(".stl")).toBe(true);
+    expect(stl!.tris).toBeGreaterThan(100);
+    expect(stl!.halfWidthMm).toBeGreaterThanOrEqual(29_000);
+    expect(stl!.halfWidthMm).toBeLessThan(32_000);
 
     // test it: the map's level on the floor, and a listen from the crowd through the six boxes
     await press('.sb-bar [data-act="test"]');

@@ -9,6 +9,7 @@
 import "./stage.css";
 import { esc } from "@rustybuns/util";
 import { arr, check, num, obj, or } from "@rustybuns/util/guard";
+import type { ModelFile } from "@rustybuns/models/glb";
 import { floorStats, gear, stackRows, SYSTEMS, type Row } from "@rustybuns/gear";
 import * as THREE from "three";
 import { Edit, edit } from "./builder.ts";
@@ -59,6 +60,12 @@ const button = (act: string, words: string, glyph = "", cls = "", off = false) =
   `<button type="button" class="sb-btn ${cls}" data-act="${act}" aria-label="${esc(words)}" title="${esc(words)}"${off ? " disabled" : ""}>${glyph}<span>${esc(words)}</span></button>`;
 /** The parts of a GLB the harness counts: its meshes, and how many of their primitives draw lines (glTF modes 1 to 3). */
 const GlbParts = obj({ meshes: or(arr(obj({ primitives: arr(obj({ mode: or(num(0, 6), 4) }), 100_000) }), 100_000), []) });
+/** What Export offers: each file and what opens it (@rustybuns/models/glb). */
+const EXPORTS: readonly { kind: ModelFile; words: string }[] = [
+  { kind: "glb", words: "Blender, game engines, VR viewers. Keeps the colours." },
+  { kind: "stl", words: "CAD tools such as SolidCraft or FreeCAD, in millimetres. Shape only." },
+  { kind: "obj", words: "Most 3D and CAD tools, in millimetres. Shape only." },
+];
 const boxName = (id: string) => { const w = gear(id).what; return w[0]!.toUpperCase() + w.slice(1); };
 const when = (at: number) => new Date(at).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" });
 const rowsOf = (def: StudioDef, i = 0): Row[] => { const st = stacksOf(def)[i]; return st ? stackRows(roomRig(def), st).map((r) => ({ ...r })) : []; };
@@ -180,7 +187,7 @@ export function mountStage(deps: StageDeps) {
     const b = openBuild(store)!, stacks = stacksOf(def).length, crowd = crowdZone(def);
     const ready = !!def.stage && stacks > 0;
     q(".sb-bar").innerHTML = `${button("menu", "New or old", ICON.plus, "sb-plus")}<strong>${esc(arenaWords(def).replace(/^./, (c) => c.toUpperCase()))}</strong><span class="sb-gap"></span>
-      ${button("undo", "Undo", ICON.undo, "", b.saves.length < 2)}${button("history", "History", ICON.history)}${button("glb", "GLB", ICON.download)}${button("test", "Test it", ICON.test, test ? "sb-on" : "", !ready)}${button("lock", "Lock in", ICON.lock, "sb-go", !ready)}${button("close", "Close", ICON.x, "sb-icon")}`;
+      ${button("undo", "Undo", ICON.undo, "", b.saves.length < 2)}${button("history", "History", ICON.history)}${button("export", "Export", ICON.download)}${button("test", "Test it", ICON.test, test ? "sb-on" : "", !ready)}${button("lock", "Lock in", ICON.lock, "sb-go", !ready)}${button("close", "Close", ICON.x, "sb-icon")}`;
     const place = q(".sb-place");
     place.hidden = !placing;
     if (placing) {
@@ -377,12 +384,12 @@ export function mountStage(deps: StageDeps) {
     show();
   }
 
-  /** The build as it stands, as a GLB named after it, saved unless `save` is false. */
-  async function saveBuild(save = true): Promise<{ name: string; bytes: ArrayBuffer } | null> {
+  /** The build as it stands, as a `kind` file named after it, saved unless `save` is false. */
+  async function saveBuild(kind: ModelFile, save = true): Promise<{ name: string; bytes: ArrayBuffer } | null> {
     const view = deps.view(), b = openBuild(store);
     if (!view || !b) return null;
-    const bytes = await view.glb(), name = `${(b.name || "stage-build").replace(/[^\w-]+/g, "-").toLowerCase()}.glb`;
-    if (save) await (await import("@rustybuns/models/glb")).saveGlb(bytes, name);
+    const bytes = await view.file(kind), name = `${(b.name || "stage-build").replace(/[^\w-]+/g, "-").toLowerCase()}.${kind}`;
+    if (save) await (await import("@rustybuns/models/glb")).saveModel(bytes, name, kind);
     return { name, bytes };
   }
 
@@ -428,7 +435,8 @@ export function mountStage(deps: StageDeps) {
       case "drop": if (order) { store = { ...store, orders: store.orders.filter((o) => o !== order) }; persist(); old(); } return;
       case "undo": undo(); return;
       case "history": history(); return;
-      case "glb": void saveBuild(); return;
+      case "export": open(`<h2>Export</h2><p>The build as a file, to keep working on it in another tool. The builder's grid, outlines and crowd floor stay out.</p><ul class="sb-list">${EXPORTS.map((x) => `<li><div><b>${x.kind.toUpperCase()}</b><span>${esc(x.words)}</span></div>${button(`file-${x.kind}`, `Save ${x.kind.toUpperCase()}`, ICON.download)}</li>`).join("")}</ul>`); return;
+      case "file-glb": case "file-stl": case "file-obj": void saveBuild(what === "file-glb" ? "glb" : what === "file-stl" ? "stl" : "obj"); shut(); return;
       case "test": {
         if (test) { endTest(); show(); return; }
         const map = floorMap(def!);
@@ -608,13 +616,22 @@ export function mountStage(deps: StageDeps) {
           orders: store.orders.map((o) => ({ name: o.name, stacks: stacksOf(o.def).length })),
         };
       },
-      /** The build as the GLB button saves it, without the download. */
+      /** The build as Export saves it as a GLB, without the download: its meshes and line primitives. */
       glb: async () => {
-        const out = await saveBuild(false);
+        const out = await saveBuild("glb", false);
         if (!out) return null;
         const head = new DataView(out.bytes), json = new TextDecoder().decode(new Uint8Array(out.bytes, 20, head.getUint32(12, true)));
         const parts = check(GlbParts, JSON.parse(json)), prims = parts?.meshes.flatMap((m) => m.primitives) ?? [];
         return { name: out.name, magic: new TextDecoder().decode(new Uint8Array(out.bytes, 0, 4)), meshes: parts?.meshes.length ?? 0, lines: prims.filter((p) => p.mode >= 1 && p.mode <= 3).length };
+      },
+      /** The build as Export saves it as an STL, without the download: its triangles and how far it reaches across, mm. */
+      stl: async () => {
+        const out = await saveBuild("stl", false);
+        if (!out) return null;
+        const v = new DataView(out.bytes), tris = v.getUint32(80, true);
+        let wide = 0;
+        for (let t = 0; t < tris; t++) for (let k = 0; k < 3; k++) wide = Math.max(wide, Math.abs(v.getFloat32(84 + t * 50 + 12 + k * 12, true)));
+        return { name: out.name, tris, halfWidthMm: Math.round(wide) };
       },
       /** Where on the page the floor point (x, z) is, for a press there. */
       screen: (x: number, z: number): [number, number] => {

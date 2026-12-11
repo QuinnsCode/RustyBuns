@@ -81,8 +81,10 @@ const listenBtn = h("button", "sp-btn", icon("play"), "Listen");
 const flatBtn = h("button", "sp-btn ghost", icon("waves"), "No box");
 const knockBtn = h("button", "sp-btn ghost", icon("hand"), "Knock");
 const glbBtn = h("button", "sp-btn ghost", icon("download"), "GLB");
-for (const b of [listenBtn, flatBtn, knockBtn, glbBtn]) b.type = "button";
+const stlBtn = h("button", "sp-btn ghost", icon("download"), "STL");
+for (const b of [listenBtn, flatBtn, knockBtn, glbBtn, stlBtn]) b.type = "button";
 glbBtn.title = "Download this cabinet as it stands (apart or assembled) as a GLB, to open in Blender or any 3D tool";
+stlBtn.title = "Download this cabinet as an STL in millimetres, to keep building it in a CAD tool such as SolidCraft or FreeCAD";
 listenBtn.title = "A bass loop through this box"; flatBtn.title = "The same loop with no box: what the box takes away"; knockBtn.title = "Knock on the walls: each one rings at its own mode";
 
 const label = (text: string, ...kids: Node[]) => h("label", "sp-field", h("span", "", text), ...kids);
@@ -91,7 +93,7 @@ tools.append(
   label("Braces", iconButton("minus", "One brace fewer", () => setBraces(braces - 1)), braceOut, iconButton("plus", "One more brace", () => setBraces(braces + 1))),
   label("Apart", icon("box", 16), explodeIn),
 );
-const sound = h("div", "sp-sound", listenBtn, flatBtn, knockBtn, glbBtn, engineChip);
+const sound = h("div", "sp-sound", listenBtn, flatBtn, knockBtn, glbBtn, stlBtn, engineChip);
 view.append(canvas, tools);
 const wallsHead = h("h2", "", "Walls"), cutsHead = h("h2", "", "Cut list");
 side.append(title, what, sound, chart, facts, wallsHead, walls, cutsHead, cuts, from);
@@ -329,7 +331,8 @@ flatBtn.addEventListener("click", () => void play("flat"));
 knockBtn.addEventListener("click", () => void play("knock"));
 matSel.addEventListener("change", () => setMaterial(matSel.value));
 explodeIn.addEventListener("input", () => setExplode(Number(explodeIn.value)));
-glbBtn.addEventListener("click", () => void download());
+glbBtn.addEventListener("click", () => void download("glb"));
+stlBtn.addEventListener("click", () => void download("stl"));
 
 /** The cabinet as it stands, as GLB bytes: three's exporter (@rustybuns/models/glb), loaded only when asked. */
 async function glb(): Promise<ArrayBuffer> {
@@ -337,10 +340,10 @@ async function glb(): Promise<ArrayBuffer> {
   return (await import("@rustybuns/models/glb")).toGlb(model);
 }
 
-async function download() {
+async function download(kind: "glb" | "stl" = "glb") {
   if (!model) throw new Error("no cabinet yet");
-  const { saveGlb } = await import("@rustybuns/models/glb");
-  const out = await saveGlb(model, box ?? `${current.id}-${mat}${explode > 0 ? "-apart" : ""}`);
+  const { saveModel } = await import("@rustybuns/models/glb");
+  const out = await saveModel(model, box ?? `${current.id}-${mat}${explode > 0 ? "-apart" : ""}`, kind);
   return { name: out.name, bytes: out.bytes.byteLength };
 }
 

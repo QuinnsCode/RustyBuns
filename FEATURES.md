@@ -1711,15 +1711,15 @@ In a studio room, press the logo, then **Add**, or type "add" in Cmd+K. The pane
 
 </details>
 
-### Take your build into Blender, a CAD tool or a VR viewer: one GLB
+### Take what you built to Blender, CAD (SolidCraft, FreeCAD) or a VR viewer: GLB, STL or OBJ
 
-On `/rooms.html`, open a Stage Builder build and press **GLB** in its bar. The browser saves the build as `<its name>.glb`: the floor, walls, stage, stacks and gear, each in its real size in metres. The builder's own marks stay out: the grid, the outlines, the crowd's floor and the coverage map. Blender, game engines, VR viewers and CAD tools with glTF import open it. The speaker page's **GLB** button saves one cabinet the same way.
+On `/rooms.html`, open a Stage Builder build and press **Export** in its bar. Choose **GLB** for Blender, game engines and VR viewers: it's in metres and keeps the colours. Choose **STL** or **OBJ** for CAD tools such as SolidCraft or FreeCAD: they're in millimetres, which CAD tools expect, and keep the shape only. The file has the floor, walls, stage, stacks and gear at their real size. The builder's grid, outlines, crowd floor and coverage map stay out. The speaker page's **GLB** and **STL** buttons save one cabinet the same way, so you can finish building it in CAD.
 
 <details><summary>More</summary>
 
-- One helper does it for every page: `saveGlb` in `@rustybuns/models/glb` (three's GLTFExporter, which also runs under Bun through `toGlb`). The build's own export is `BuildView.glb()` (`apps/fm-daw/src/studio/build-view.ts`). It hides lines, sprites and anything marked `userData.overlay` while it exports.
-- Out only for now. Bringing a model in (a GLB from Blender or a CAD tool, placed in the room) is the next step.
-- `qstage.glb()` returns the file's name, its first four bytes, its mesh count and how many line primitives it has, without the download. `test/stage-page.test.ts` checks it is a real GLB with meshes and no lines.
+- One module does it for every page: `@rustybuns/models/glb` (`saveModel`, `modelFile`, `toGlb`, `toStl`, `toObj`, `bare`). Its README has the table of which file opens where. The build's export is `BuildView.file(kind)` (`apps/fm-daw/src/studio/build-view.ts`), on a `bare` copy of the scene without lines, sprites or anything marked `userData.overlay`.
+- SolidCraft opens STL and OBJ as mesh bodies to build on, with no history to edit. An editable design per speaker panel is #7911. Bringing a GLB back into the Stage Builder is #7907.
+- `qstage.glb()` returns the GLB's mesh count and line primitives, and `qstage.stl()` the STL's triangles and how far it reaches across in mm, without the download. `test/stage-page.test.ts` opens Export and checks the GLB has no lines and the 60 m field's STL reaches 30 000 mm either side.
 
 </details>
 
