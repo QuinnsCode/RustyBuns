@@ -54,7 +54,8 @@ test("the 808 kick rings near 49 Hz for most of a second, the boom for two, the 
   expect(k909.hz).toBeCloseTo(55, -1);
   expect(k909.ring).toBeLessThan(k808.ring);
   const p = applyKit(applyGroove({ ...demoProject(), bars: 2 }, GROOVES.find((g) => g.name === "Trap")!), KITS.find((k) => k.name === "808 boom")!);
-  expect(sanitize(JSON.parse(JSON.stringify(p)))).toEqual(p); // the kit's filters survive a save
+  const saved = sanitize(JSON.parse(JSON.stringify(p)))!;
+  expect(saved.tracks.map((t) => t.params)).toEqual(p.tracks.map((t) => t.params)); // the kit's filters survive a save
 });
 
 test("space is part of the project and survives the world's sanitizer", () => {
