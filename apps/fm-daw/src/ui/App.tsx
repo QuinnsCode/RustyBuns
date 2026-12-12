@@ -1365,7 +1365,7 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
   return (
     <div className="app">
       {/* the shared bar (shell.ts): the page's name and the transport in its name slot (beside the room menu, way.ts),
-          under it on a phone; Master, the meter and Panic in its sound slot */}
+          under it on a phone; Master, the meter and All off in its sound slot */}
       {createPortal(
         <div className="page-name">
           <h1>QDAW</h1>
@@ -1380,7 +1380,7 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
               onChange={(e) => { const v = Number(e.currentTarget.value); setMasterDb(v); }} />
           </label>
           <Meter />
-          <button className="panic" onClick={panic} title="Stop all sound (Esc)">Panic</button>
+          <button className="panic" onClick={panic} title="All off: stop all sound, the panic button (Esc)" aria-label="All off: stop all sound (panic)">All off</button>
         </div>, shell.slot("sound"))}
 
       <div className="notes">
