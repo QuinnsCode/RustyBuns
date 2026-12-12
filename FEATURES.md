@@ -1153,6 +1153,18 @@ For someone who wants only the DAW. QDAW's Start card asks what you play: **Guit
 
 </details>
 
+### QDAW: Notes, Quantize and Audio, and studio knobs on the mixer
+
+QDAW's editor has three tabs over it. **Notes** is the piano roll: a note goes exactly where you put it. **Quantize** is the same roll with the grid showing, and every note you draw or move locks to it. **Audio** is the track's recorded sound as clips. Switching tabs never moves a note. A button on the roll stands it up, with the keys along the top and time running down. The Mixer's EQ, pan, gain and send controls are studio knobs. Zero is straight up: turn left to cut and right to boost. A double click sets a knob back to zero.
+
+<details><summary>More</summary>
+
+- The tabs are `EDIT_VIEWS` in `apps/fm-daw/src/ui/App.tsx`. The roll's `lock` and `vertical` are in `src/ui/PianoRoll.tsx`, and a Quantize note's end lands on a line through `drawNote(..., whole)` in `src/roll.ts`. The step grid is gone from the desk: the grid is now the Quantize view of the one roll.
+- The knob is `knob` in `src/room/desk.ts`, styled by `src/room/desk-knob.css`, the same on the desk and in the gear room. A range input under each knob keeps the keys, the label and probes working.
+- The test is `test/editor-views-journey.test.ts`.
+
+</details>
+
 ### Qollab people are painted, and never stand still
 
 The people in Qollab Studio's rooms, the trailer and the menu are drawn like a comic over their real shapes: flat bands of light, cool violet shade, a warm line on skin where light turns, halftone in the dark and an ink line round them. Standing about, they breathe, look around and shift their weight.

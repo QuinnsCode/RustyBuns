@@ -196,7 +196,7 @@
   "test/stage-page.test.ts": 54996,
   "test/stage.test.ts": 1389,
   "test/stage3d.test.ts": 12,
-  "test/steps-notes-journey.test.ts": 2620,
+  "test/editor-views-journey.test.ts": 3200,
   "test/steps.test.ts": 2,
   "test/studio-screen.test.ts": 44813,
   "test/studio.test.ts": 6,

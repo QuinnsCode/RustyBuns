@@ -1,0 +1,20 @@
+/* A mixer strip's knob (src/room/desk.ts `knob`), on the desk's Mixer tab and in the gear room alike: a studio knob,
+   mocha brown with cream marks round it. A bipolar knob (EQ, pan, gain) sits at 0 straight up, cuts turning left and
+   boosts right, its travel lit from the top; a send starts bottom left. The range input under it keeps the keys and
+   the label; the face takes the drag. */
+.desk-knobs { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px 4px; }
+.desk-knobs .desk-knob { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; position: relative; }
+.desk-knobs .desk-knob .desk-label { font-size: 11px; letter-spacing: .04em; text-transform: uppercase; max-width: 100%; }
+.desk-knobs .desk-knob .desk-val { min-width: 0; text-align: center; font-size: 11px; }
+.desk-knobs .desk-knob input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; pointer-events: none; }
+.desk-dial { --mocha: #5b3a28; --mocha-hi: #8a5c40; --mocha-lo: #2e1b12; --cream: #f1e3c6;
+  display: block; width: 46px; height: 46px; cursor: ns-resize; touch-action: none; }
+.desk-dial .rim { fill: none; stroke: color-mix(in srgb, var(--cream) 22%, transparent); stroke-width: 2.4; stroke-linecap: round; }
+.desk-dial .travel { fill: none; stroke: var(--cream); stroke-width: 2.4; stroke-linecap: round; }
+.desk-dial .tick { stroke: var(--cream); stroke-width: 1.4; stroke-linecap: round; opacity: .55; }
+.desk-dial .tick.zero { opacity: 1; stroke-width: 2; }
+.desk-dial .body { fill: url(#desk-mocha); stroke: var(--mocha-lo); stroke-width: 1; }
+.desk-dial .cap { fill: var(--mocha); }
+.desk-dial .pointer { stroke: var(--cream); stroke-width: 2.4; stroke-linecap: round; }
+.desk-knob:focus-within .desk-dial .body { stroke: var(--cream); }
+.desk-knob.off .desk-dial { opacity: .4; cursor: not-allowed; }

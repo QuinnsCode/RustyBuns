@@ -15,13 +15,14 @@ export const snapBeat = (b: number, snap: number | null) => tidy(snap ? Math.rou
 
 /**
  * The pencil's note, drawn from beat `a` to beat `b` (either way round) in a window `span` beats long. On the grid
- * only its start lands on a line (the one at or before the press); its end is exactly where the pointer let go. A
- * press with no drag is `dflt` long.
+ * only its start lands on a line (the one at or before the press); its end is exactly where the pointer let go, or
+ * on a line too with `whole`. A press with no drag is `dflt` long.
  */
-export function drawNote(a: number, b: number, m: number, snap: number | null, span: number, dflt: number, v = 0.8): Note {
+export function drawNote(a: number, b: number, m: number, snap: number | null, span: number, dflt: number, v = 0.8, whole = false): Note {
   const lo = fit(Math.min(a, b), 0, span), hi = fit(Math.max(a, b), 0, span);
   const s = fit(snap ? Math.floor(lo / snap + 1e-9) * snap : lo, 0, Math.max(span - MIN_LEN, 0));
-  const l = hi - lo < MIN_LEN ? dflt : hi - s;
+  // `whole` (Quantize): the end lands on a line too, at least one step after the start
+  const l = hi - lo < MIN_LEN ? dflt : whole && snap ? Math.max(snap, Math.round((hi - s) / snap) * snap) : hi - s;
   return { s: tidy(s), l: tidy(fit(l, MIN_LEN, Math.max(span - s, MIN_LEN))), m: fit(Math.round(m), 0, 127), v };
 }
 

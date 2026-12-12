@@ -65,8 +65,8 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = "
 };
 const dbText = (f: number) => { const d = faderDb(f); return Number.isFinite(d) ? `${d > 0 ? "+" : ""}${d.toFixed(1)} dB` : "off"; };
 
-function slider(label: string, min: number, max: number, step: number, v: number, show: (v: number) => string, set: (v: number) => void, vertical = false) {
-  const wrap = el("label", vertical ? "desk-fader" : "desk-knob");
+function fader(label: string, min: number, max: number, step: number, v: number, show: (v: number) => string, set: (v: number) => void) {
+  const wrap = el("label", "desk-fader");
   const input = el("input", "");
   Object.assign(input, { type: "range", min: String(min), max: String(max), step: String(step), value: String(v) });
   input.setAttribute("aria-label", label);
@@ -74,6 +74,88 @@ function slider(label: string, min: number, max: number, step: number, v: number
   input.addEventListener("input", () => { out.textContent = show(Number(input.value)); });
   input.addEventListener("change", () => set(Number(input.value)));
   wrap.append(el("span", "desk-label", label), input, out);
+  return wrap;
+}
+/** A knob's travel, degrees either side of straight up. */
+const SWEEP = 135;
+/** Pixels of drag from one end of a knob to the other. */
+const THROW = 160;
+const svgEl = (tag: string, attrs: Record<string, string | number>) => {
+  const e = document.createElementNS(SVG, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v));
+  return e;
+};
+/** A point on a circle of radius `r` about the dial's middle, `deg` clockwise from straight up. */
+const on = (r: number, deg: number) => { const a = (deg - 90) * (Math.PI / 180); return [24 + r * Math.cos(a), 24 + r * Math.sin(a)] as const; };
+const arc = (r: number, a: number, b: number) => {
+  const [lo, hi] = a <= b ? [a, b] : [b, a], [x0, y0] = on(r, lo), [x1, y1] = on(r, hi);
+  return `M${x0} ${y0}A${r} ${r} 0 ${hi - lo > 180 ? 1 : 0} 1 ${x1} ${y1}`;
+};
+
+/**
+ * A studio knob for a strip: drag up (or right) to turn it clockwise, the arrows or the wheel a step, a double click
+ * back to its rest. `min` below zero makes it bipolar: 0 straight up, the minus side to the left, the plus to the right.
+ * The range input inside is what the keys, the label and a test read and change; the face shows it.
+ */
+function knob(label: string, min: number, max: number, step: number, v: number, show: (v: number) => string, commit: (v: number) => void) {
+  const wrap = el("label", "desk-knob");
+  const input = el("input", "");
+  Object.assign(input, { type: "range", min: String(min), max: String(max), step: String(step), value: String(v) });
+  input.setAttribute("aria-label", label);
+  const out = el("span", "desk-val", show(v));
+  const bipolar = min < 0 && max > 0, rest = bipolar ? 0 : min;
+  const angle = (x: number) => ((x - min) / (max - min)) * 2 * SWEEP - SWEEP;
+  const dial = svgEl("svg", { class: "desk-dial", viewBox: "0 0 48 48", "aria-hidden": "true" });
+  const grad = svgEl("radialGradient", { id: "desk-mocha", cx: "40%", cy: "32%", r: "70%" });
+  grad.append(svgEl("stop", { offset: "0", "stop-color": "var(--mocha-hi)" }), svgEl("stop", { offset: "1", "stop-color": "var(--mocha-lo)" }));
+  const defs = svgEl("defs", {});
+  defs.append(grad);
+  dial.append(defs, svgEl("path", { class: "rim", d: arc(22, -SWEEP, SWEEP) }));
+  // eleven cream dashes round it, the rest's one bolder
+  for (let i = 0; i <= 10; i++) {
+    const deg = -SWEEP + (i / 10) * 2 * SWEEP, [x0, y0] = on(17.5, deg), [x1, y1] = on(20, deg);
+    dial.append(svgEl("line", { class: Math.abs(deg - angle(rest)) < 1 ? "tick zero" : "tick", x1: x0, y1: y0, x2: x1, y2: y1 }));
+  }
+  const travel = svgEl("path", { class: "travel" });
+  const pointer = svgEl("line", { class: "pointer", x1: 24, y1: 24 });
+  dial.append(travel, svgEl("circle", { class: "body", cx: 24, cy: 24, r: 15 }), svgEl("circle", { class: "cap", cx: 24, cy: 24, r: 10 }), pointer);
+  const face = () => {
+    const x = Number(input.value), deg = angle(x), [px, py] = on(13, deg);
+    pointer.setAttribute("x2", String(px)); pointer.setAttribute("y2", String(py));
+    travel.setAttribute("d", Math.abs(deg - angle(rest)) < 0.5 ? "" : arc(22, angle(rest), deg));
+    out.textContent = show(x);
+  };
+  const to = (x: number, done: boolean) => {
+    const now = Number(Math.min(Math.max(Math.round(x / step) * step, min), max).toFixed(6));
+    if (now !== Number(input.value)) { input.value = String(now); face(); }
+    if (done) commit(Number(input.value));
+  };
+  input.addEventListener("input", face);
+  input.addEventListener("change", () => commit(Number(input.value)));
+  let grab: { y: number; x: number; v: number } | null = null;
+  dial.addEventListener("pointerdown", (e) => {
+    if (input.disabled || e.button !== 0) return;
+    e.preventDefault();
+    dial.setPointerCapture(e.pointerId);
+    grab = { y: e.clientY, x: e.clientX, v: Number(input.value) };
+    input.focus({ preventScroll: true });
+  });
+  dial.addEventListener("pointermove", (e) => {
+    if (!grab) return;
+    const px = (grab.y - e.clientY) + (e.clientX - grab.x);
+    to(grab.v + (px / THROW) * (max - min) * (e.shiftKey ? 0.25 : 1), false);
+  });
+  const letGo = () => { if (grab) { grab = null; commit(Number(input.value)); } };
+  dial.addEventListener("pointerup", letGo);
+  dial.addEventListener("pointercancel", letGo);
+  dial.addEventListener("dblclick", () => { if (!input.disabled) to(rest, true); });
+  dial.addEventListener("wheel", (e) => {
+    if (input.disabled) return;
+    e.preventDefault();
+    to(Number(input.value) + (e.deltaY < 0 ? step : -step), true);
+  }, { passive: false });
+  face();
+  wrap.append(el("span", "desk-label", label), dial, input, out);
   return wrap;
 }
 function toggle(label: string, title: string, on: boolean, set: (v: boolean) => void) {
@@ -104,15 +186,17 @@ export function drawDesk(host: HTMLElement, desk: Desk, cabled: string[], change
     head(s, { channel: c.id }, c.eq);
     // a track's channel is the track (mixer.ts `trackChannel`): its fader is its level, so it has no input gain
     const track = c.source === "track";
-    if (!track) s.append(slider("Gain", -24, 24, 0.5, c.gain, (v) => `${v > 0 ? "+" : ""}${v} dB`, (v) => change(withChannel(desk, c.id, { gain: v }))));
+    const knobs = el("div", "desk-knobs");
+    if (!track) knobs.append(knob("Gain", -24, 24, 0.5, c.gain, (v) => `${v > 0 ? "+" : ""}${v} dB`, (v) => change(withChannel(desk, c.id, { gain: v }))));
     STRIP_SHAPE.forEach((b, i) => {
-      const k = slider(b.label, -12, 12, 0.5, knobTurns(c.eq, i) ? c.eq[i]?.g ?? 0 : 0, (v) => `${v > 0 ? "+" : ""}${v} dB`, (v) => change(withChannel(desk, c.id, { eq: withShapeBand(c.eq, i, v) })));
-      if (!knobTurns(c.eq, i)) { k.querySelector("input")?.setAttribute("disabled", ""); k.title = `Shape's band ${i + 1} is set in the full editor`; }
-      s.append(k);
+      const k = knob(b.label, -12, 12, 0.5, knobTurns(c.eq, i) ? c.eq[i]?.g ?? 0 : 0, (v) => `${v > 0 ? "+" : ""}${v} dB`, (v) => change(withChannel(desk, c.id, { eq: withShapeBand(c.eq, i, v) })));
+      if (!knobTurns(c.eq, i)) { k.querySelector("input")?.setAttribute("disabled", ""); k.classList.add("off"); k.title = `Shape's band ${i + 1} is set in the full editor`; }
+      knobs.append(k);
     });
-    s.append(slider("Pan", -1, 1, 0.05, c.pan, (v) => (Math.abs(v) < 0.01 ? "C" : `${v < 0 ? "L" : "R"}${Math.round(Math.abs(v) * 100)}`), (v) => change(withChannel(desk, c.id, { pan: v }))));
-    for (let a = 1; a <= AUXES; a++) s.append(slider(`Send ${desk.returns.find((r) => r.aux === a)?.name ?? a}`, 0, 1, 0.01, c.sends[a - 1] ?? 0, (v) => `${Math.round(v * 100)}%`, (v) => change(withSend(desk, c.id, a, v))));
-    s.append(slider("Fader", 0, 1, 0.005, c.fader, dbText, (v) => change(withChannel(desk, c.id, { fader: v })), true));
+    knobs.append(knob("Pan", -1, 1, 0.05, c.pan, (v) => (Math.abs(v) < 0.01 ? "C" : `${v < 0 ? "L" : "R"}${Math.round(Math.abs(v) * 100)}`), (v) => change(withChannel(desk, c.id, { pan: v }))));
+    for (let a = 1; a <= AUXES; a++) knobs.append(knob(`Send ${desk.returns.find((r) => r.aux === a)?.name ?? a}`, 0, 1, 0.01, c.sends[a - 1] ?? 0, (v) => `${Math.round(v * 100)}%`, (v) => change(withSend(desk, c.id, a, v))));
+    s.append(knobs);
+    s.append(fader("Fader", 0, 1, 0.005, c.fader, dbText, (v) => change(withChannel(desk, c.id, { fader: v }))));
     const row = el("div", "desk-row");
     row.append(toggle("M", "Mute", c.mute, (v) => change(withChannel(desk, c.id, { mute: v }))), toggle("S", "Solo", c.solo, (v) => change(withChannel(desk, c.id, { solo: v }))));
     s.append(row);
@@ -123,7 +207,7 @@ export function drawDesk(host: HTMLElement, desk: Desk, cabled: string[], change
     const s = el("div", "desk-strip desk-return");
     head(s, { aux: r.aux }, r.eq ?? flatEq());
     s.append(el("p", "desk-what", r.fx === "space" ? "FM DAW's Space reverb" : cabled[r.aux - 1] || `Nothing cabled in: aux-send-${r.aux} to an effect, back into aux-return-${r.aux}`));
-    s.append(slider("Fader", 0, 1, 0.005, r.fader, dbText, (v) => change(withReturn(desk, r.aux, { fader: v })), true));
+    s.append(fader("Fader", 0, 1, 0.005, r.fader, dbText, (v) => change(withReturn(desk, r.aux, { fader: v }))));
     if (spaceMute || r.fx !== "space") {
       const row = el("div", "desk-row");
       row.append(toggle("M", "Mute", r.mute, (v) => change(withReturn(desk, r.aux, { mute: v }))));
