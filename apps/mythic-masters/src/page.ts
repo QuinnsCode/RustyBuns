@@ -171,7 +171,7 @@ function marks(el: HTMLElement) {
 /** Past this many words a block's pace is evened out: the easing would grow long for no one to see. */
 const MAX_WORDS = 90;
 /** Words' boxes relative to `box`. */
-const wordsOn = (words: readonly Box[], box: Box): Line[] => words.filter((r) => r.width > 0.5 && r.height > 0.5).map((r) => ({ x: r.left - box.left, y: r.top - box.top, w: r.width, h: r.height }));
+const wordsOn = (words: readonly Box[], box: Box): Line[] => words.flatMap((r) => r.width > 0.5 && r.height > 0.5 ? [{ x: r.left - box.left, y: r.top - box.top, w: r.width, h: r.height }] : []);
 
 type Box = { left: number; top: number; width: number; height: number };
 export type Line = { x: number; y: number; w: number; h: number };
@@ -182,16 +182,17 @@ export type Line = { x: number; y: number; w: number; h: number };
 export function penLines(words: readonly Box[], pictures: readonly Box[], box: Box): Line[] | null {
   const seen = (r: Box) => r.width > 0.5 && r.height > 0.5;
   const at = (r: Box): Line => ({ x: r.left - box.left, y: r.top - box.top, w: r.width, h: r.height });
-  const all = [...words, ...pictures].filter(seen).map(at);
+  const shown = (boxes: readonly Box[]) => boxes.flatMap((r) => seen(r) ? [at(r)] : []);
+  const all = shown([...words, ...pictures]);
   if (all.some((l) => l.x < -40 || l.y < -40 || l.x + l.w > box.width + 40 || l.y + l.h > box.height + 40)) return null;
   const lines: Line[] = [];
-  for (const w of words.filter(seen).map(at).sort((a, b) => a.y + a.h / 2 - (b.y + b.h / 2) || a.x - b.x)) {
+  for (const w of shown(words).sort((a, b) => a.y + a.h / 2 - (b.y + b.h / 2) || a.x - b.x)) {
     const mid = w.y + w.h / 2, on = lines.find((l) => Math.abs(l.y + l.h / 2 - mid) < Math.min(l.h, w.h) / 2);
     if (!on) { lines.push({ ...w }); continue; }
     const right = Math.max(on.x + on.w, w.x + w.w), bottom = Math.max(on.y + on.h, w.y + w.h);
     on.x = Math.min(on.x, w.x); on.y = Math.min(on.y, w.y); on.w = right - on.x; on.h = bottom - on.y;
   }
-  return [...lines, ...pictures.filter(seen).map(at)].sort((a, b) => a.y + a.h / 2 - (b.y + b.h / 2) || a.x - b.x);
+  return [...lines, ...shown(pictures)].sort((a, b) => a.y + a.h / 2 - (b.y + b.h / 2) || a.x - b.x);
 }
 
 /** The mask that writes `lines`: one gradient a line, sized to it (a little over, for swashes and descenders), its
@@ -586,7 +587,7 @@ export function thumb(page: HTMLElement, n: number) {
   place(n);
   leaf.append(i);
   // a thumb is pressed on bare paper, never on a button, a plate or a heading (#3671 round 87): if it lands on one, the next spots are tried
-  const controls = [...leaf.querySelectorAll("button, a, input, select, figure, h1, h2, .keys, .terms")].map((el) => el.getBoundingClientRect()).filter((r) => r.width);
+  const controls = [...leaf.querySelectorAll("button, a, input, select, figure, h1, h2, .keys, .terms")].flatMap((el) => { const r = el.getBoundingClientRect(); return r.width ? [r] : []; });
   const hits = () => { const r = i.getBoundingClientRect(); return controls.some((c) => r.left < c.right && r.right > c.left && r.top < c.bottom && r.bottom > c.top); };
   for (let k = 1; k <= 6 && hits(); k++) place(n + k * 101);
 }

@@ -100,7 +100,7 @@ export function character(a: Avatar, o: { seed?: number; material?: (color: stri
   // `wide`): hips, a waist, the chest, and shoulders rounding in to the neck
   const outline: [number, number][] = [[0, -0.06], [0.12, -0.05], [0.16, 0], [0.165, 0.08], [0.145, 0.2], [0.152, 0.3], [0.165, 0.39], [0.158, 0.44], [0.12, 0.48], [0.075, 0.51], [0, 0.52]];
   const lathe = (from: number, to: number, grow: number, c: string, depth = 0.64) => {
-    const pts = outline.filter(([, y]) => y >= from && y <= to).map(([r, y]) => new THREE.Vector2(r * wide * grow, y * tall));
+    const pts = outline.flatMap(([r, y]) => (y >= from && y <= to ? [new THREE.Vector2(r * wide * grow, y * tall)] : []));
     return mesh(new THREE.LatheGeometry(pts, 32).scale(1, 1, depth), c);
   };
   /** A point on the front of the body at (x, y), in metres off the hips, `out` past the surface: for a badge or a button. */

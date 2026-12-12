@@ -681,7 +681,7 @@ const harness = {
     next: [...root.querySelectorAll<HTMLElement>(".gr-next [data-tab]")].map((b) => b.dataset.tab ?? ""),
     featured: [...root.querySelectorAll<HTMLElement>(".gr-featured .gr-place")].map((el) => el.querySelector("b")?.textContent ?? ""),
     tools: [...root.querySelectorAll<HTMLElement>(".gr-kit .gr-place a")].map((a) => a.getAttribute("href") ?? ""),
-    tab, land: layout.land, shown: [...root.querySelectorAll<HTMLElement>(".gr-panel")].filter((p) => !p.hidden).map((p) => p.dataset.tab),
+    tab, land: layout.land, shown: [...root.querySelectorAll<HTMLElement>(".gr-panel")].flatMap((p) => (p.hidden ? [] : [p.dataset.tab])),
     places: layout.places.map((p) => ({ kind: p.kind, id: p.id, name: p.name })),
     home: [...root.querySelectorAll<HTMLElement>(".gr-places .gr-place")].map((el) => ({ name: el.querySelector("b")?.textContent ?? "", href: el.querySelector("a")?.getAttribute("href") ?? "", suggest: el.classList.contains("suggest"), pinned: el.querySelector(".pin")?.getAttribute("aria-pressed") === "true", picture: !!el.querySelector("img") })),
     shelves: [...root.querySelectorAll<HTMLElement>(".shelf")].map((s) => ({ name: s.querySelector("h3 .lb")?.textContent ?? "", items: s.querySelectorAll(".gr-place").length })),

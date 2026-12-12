@@ -795,7 +795,7 @@ function planSvg(): string {
   showMap = true; render();
   const css = getComputedStyle(plan), v = (n: string) => css.getPropertyValue(n).trim();
   const rules = [...document.styleSheets].flatMap((sh) => { try { return [...sh.cssRules]; } catch { return []; } })
-    .map((r) => r.cssText).filter((t) => t.startsWith("#plan ")).map((t) => t.replace(/^#plan /, "").replace(/var\((--[\w-]+)\)/g, (_, n: string) => v(n)));
+    .flatMap(({ cssText: t }) => !t.startsWith("#plan ") ? [] : t.replace(/^#plan /, "").replace(/var\((--[\w-]+)\)/g, (_, n: string) => v(n)));
   const out = plan.cloneNode(true) as SVGSVGElement;
   out.removeAttribute("hidden"); out.setAttribute("xmlns", SVG);
   const style = document.createElementNS(SVG, "style");

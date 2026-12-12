@@ -75,7 +75,7 @@ function manifest(o: Installable, theme: string) {
     display: "standalone",
     background_color: o.background,
     theme_color: theme,
-    icons: SIZES.filter((s) => s !== 180).map((s) => ({ src: `/icon-${s}.png`, sizes: `${s}x${s}`, type: "image/png", purpose: "any" })),
+    icons: SIZES.flatMap((s) => (s === 180 ? [] : [{ src: `/icon-${s}.png`, sizes: `${s}x${s}`, type: "image/png", purpose: "any" }])),
   };
 }
 

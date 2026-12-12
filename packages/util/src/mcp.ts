@@ -62,8 +62,8 @@ export async function mcpAnswer(tools: readonly McpTool[], m: McpMessage, server
     case "ping":
       return answer({});
     case "tools/list":
-      return answer({ tools: tools.filter((t) => t.agent !== false).map((t) => ({ name: t.name, title: t.title, description: t.description,
-        inputSchema: t.inputSchema ?? { type: "object", properties: {} }, ...(t.annotations ? { annotations: t.annotations } : {}) })) });
+      return answer({ tools: tools.flatMap((t) => (t.agent === false ? [] : [{ name: t.name, title: t.title, description: t.description,
+        inputSchema: t.inputSchema ?? { type: "object", properties: {} }, ...(t.annotations ? { annotations: t.annotations } : {}) }])) });
     case "tools/call": {
       const tool = tools.find((t) => t.agent !== false && t.name === m.params?.name);
       if (!tool) return error(-32602, `No tool ${m.params?.name ?? ""}`);

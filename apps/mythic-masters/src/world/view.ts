@@ -896,7 +896,10 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     };
     const lairs = waiting(hooks.places?.log() ?? null, open).filter((h) => Math.hypot(h.lair.x - me.x, h.lair.z - me.z) < 160)
       .map((h): Wild => ({ den: `hunt:${h.id}`, id: h.creature, region: h.n, level: h.level, x: h.lair.x, z: h.lair.z, heading: clock * 0.2 }));
-    const wilds = [...[...wildsNear(w, me.x, me.z, clock, open, 160, new Date(), dark), ...trailWilds(me.x, me.z, clock, 160).filter((c) => open.has(c.region))].map(onTrailDen).map(stirred).filter((c) => c.id), ...lairs, ...(stalker ? [stalker] : [])].map(keepOut), keep = new Set<string>();
+    const found: Wild[] = [], take = (c: Wild) => { const s = stirred(onTrailDen(c)); if (s.id) found.push(s); };
+    for (const c of wildsNear(w, me.x, me.z, clock, open, 160, new Date(), dark)) take(c);
+    for (const c of trailWilds(me.x, me.z, clock, 160)) if (open.has(c.region)) take(c);
+    const wilds = [...found, ...lairs, ...(stalker ? [stalker] : [])].map(keepOut), keep = new Set<string>();
     // The stalker, wherever it came from, is drawn closing in (once, though a den may be listed twice).
     const seenDen = new Set<string>();
     for (let i = wilds.length - 1; i >= 0; i--) { const c = wilds[i]!; if (seenDen.has(c.den)) wilds.splice(i, 1); else { seenDen.add(c.den); if (stalker && c.den === stalker.den) wilds[i] = closeIn(c); } }
@@ -1638,7 +1641,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     lifeHeard: (e: LifeEvent, at?: number) => life.hear(e, at),
     stirHeard: (id: string, h: number) => trailLife.hear(id, h),
     /** What a friend who just arrived should know: patches picked, flocks up or landed somewhere new, dens busy. */
-    seen: () => ({ ...life.recent(), busy: [...calm].filter(([, until]) => until > performance.now()).map(([den]) => den).slice(-12) }),
+    seen: () => ({ ...life.recent(), busy: calm.entries().filter(([, until]) => until > performance.now()).map(([den]) => den).toArray().slice(-12) }),
     /** What a friend who was here first knew: flocks that landed somewhere new, dens they are busy at (quiet here too). */
     seenHeard(s: { roost: readonly { id: string; x: number; z: number }[]; busy: readonly string[] }) {
       life.roosted(s.roost);

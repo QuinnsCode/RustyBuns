@@ -294,14 +294,14 @@ async function printSheet(): Promise<string[]> {
   const d = def(), s = sheetOf(d, kit, swaps()), what = changes(d.board, swaps(), edits()), changed = edits().length > 0;
   const sch = h("div", "qp-art qp-sch");
   sch.innerHTML = await schematicOf(d.board, edits());
-  const sides = (["top", "bottom"] as const).map((x) => {
+  const sides = (["top", "bottom"] as const).flatMap((x) => {
     const m = mockup(kit, x), f = h("figure", "qp-side");
-    if (!m) return null;
+    if (!m) return [];
     const art = h("div", "qp-art");
     art.innerHTML = m.svg;
     f.append(art, h("figcaption", "", x === "top" ? "Top, parts side" : "Bottom, seen from below"));
-    return f;
-  }).filter((f) => f !== null);
+    return [f];
+  });
   // The Order column only when some part has a number to order it by.
   const order = s.lines.some((l) => l.mpn), table = h("table", "qp-parts");
   table.append(h("thead", "", h("tr", "", ...["Qty", "Part", "Value", "Where", ...(order ? ["Order"] : [])].map((t) => h("th", "", t)))),

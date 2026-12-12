@@ -295,8 +295,8 @@ export const mount: MountFigure = (el, { still }) => {
       const aim = (h: Hit) => playAt(h.b, shared ? listen : "now", LOOP) ?? h.b;
       return mine.reduce((s, h) => s + Math.abs(heard(h) - shift() - aim(h) * SPB), 0) / mine.length;
     };
-    const lates = others.map((fr) => [fr.p.name, late(fr.i)] as const).filter(([, v]) => v !== null);
-    const offBeat = !lates.length ? "nobody playing yet" : lates.map(([n, v]) => `${n} ${fmt(v!)}`).join(", ");
+    const lates = others.flatMap((fr) => { const v = late(fr.i); return v === null ? [] : [[fr.p.name, v] as const]; });
+    const offBeat = !lates.length ? "nobody playing yet" : lates.map(([n, v]) => `${n} ${fmt(v)}`).join(", ");
     const how = !shared ? "as it comes, each from their own beat 1"
       : listen === "loop" ? `on the beat, ${(LOOP * SPB / 1000).toFixed(1)} s behind (one loop)`
       : listen === "desk" ? `on the beat, the whole band ${DESK_MS} ms behind`

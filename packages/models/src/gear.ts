@@ -3837,8 +3837,10 @@ type Slots = [GearSlot, THREE.BufferGeometry][];
 type Built = { slots: Slots; marks: Mark[]; parts: { name: string; at: THREE.Vector3Tuple; rot: number; slots: Slots }[]; data: GearData };
 
 /** Pieces merged into a geometry per slot (metre UVs laid on unless they keep their own). */
-const merged = (pieces: Piece[], ownUv = false): Slots => SLOTS.filter((s) => pieces.some((p) => p.slot === s))
-  .map((s): [GearSlot, THREE.BufferGeometry] => [s, mergeVertices(mergeGeometries(pieces.filter((p) => p.slot === s).map((p) => (ownUv ? p.geo : metreUv(p.geo))))!)]);
+const merged = (pieces: Piece[], ownUv = false): Slots => SLOTS.flatMap((s): [GearSlot, THREE.BufferGeometry][] => {
+  const geos = pieces.flatMap((p) => (p.slot === s ? [ownUv ? p.geo : metreUv(p.geo)] : []));
+  return geos.length ? [[s, mergeVertices(mergeGeometries(geos)!)]] : [];
+});
 const cache = new Map<string, Built>();
 
 function built(key: string, make: () => Build): Built {

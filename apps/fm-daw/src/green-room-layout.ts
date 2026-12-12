@@ -72,4 +72,4 @@ export const isPinned = (l: Layout, p: Pick<Place, "kind" | "id">) => l.places.s
 
 /** The apps a section lists: the starred ones, the recent ones, or a lane's own. */
 export const appsIn = (l: Layout, s: SectionId): PathId[] =>
-  s === "favorites" ? l.favorites : s === "recent" ? l.recent : APP_SECTORS.filter(([, sector]) => sector === (s satisfies SectorId)).map(([id]) => id);
+  s === "favorites" ? l.favorites : s === "recent" ? l.recent : APP_SECTORS.flatMap(([id, sector]) => (sector === (s satisfies SectorId) ? [id] : []));

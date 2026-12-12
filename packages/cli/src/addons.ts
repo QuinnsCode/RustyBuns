@@ -17,7 +17,7 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import type { BunPlugin } from "bun";
-import { check, obj, rec, str } from "@rustybuns/shell-bun/guard";
+import { arr, check, field, maybe, num, obj, rec, str, type Guard, type Of } from "@rustybuns/shell-bun/guard";
 import type { DesktopOs } from "./config.ts";
 import { readManifest } from "./manifest.ts";
 
@@ -121,7 +121,20 @@ export async function fetchTarball(url: string, dest: string, strip = 0, integri
   return dest;
 }
 
-const readPkg = (dir: string): Record<string, any> => { try { return JSON.parse(readFileSync(join(dir, "package.json"), "utf8")); } catch { return {}; } };
+const text = str(Infinity, { min: 0 });
+/** `repository` as its URL: npm takes a bare string or `{ url }`. */
+const repoUrl: Guard<string> = (v) => (typeof v === "string" ? v : text(field(v, "url")));
+/** The package.json fields the addon lookups read; a field of the wrong shape reads as left out. */
+const PackageJson = obj({
+  name: maybe(text), version: maybe(text), repository: maybe(repoUrl),
+  binary: maybe(obj({ host: maybe(text), remote_path: maybe(text), package_name: maybe(text), napi_versions: maybe(arr(num(0, Infinity), Infinity, { drop: true })) })),
+  scripts: maybe(obj({ install: maybe(text) })),
+  dependencies: maybe(rec(text)), optionalDependencies: maybe(rec(text)),
+});
+type PackageJson = Of<typeof PackageJson>;
+const packageJson = (v: unknown): PackageJson => check(PackageJson, v) ?? {};
+
+const readPkg = (dir: string): PackageJson => { try { return packageJson(JSON.parse(readFileSync(join(dir, "package.json"), "utf8"))); } catch { return {}; } };
 
 /** A package `name` as node would find it from `from`: in a node_modules dir at or above it. */
 function findPackage(from: string, name: string): string | null {
@@ -185,30 +198,31 @@ export function pinned(file: string, url: string, got: string): string {
  * npm_config_<name>_binary_host(_mirror) mirror, else the package's binary.host, else its GitHub
  * release. The ABI is the building Bun's, which is the one the binary runs.
  */
-export function prebuildUrl(pkg: Record<string, any>, t: DesktopOs): string | null {
+export function prebuildUrl(json: unknown, t: DesktopOs): string | null {
+  const pkg = packageJson(json);
   const name = String(pkg.name).replace(/^@[^/]+\//, ""), [platform, arch] = nodeTag(t).split("-") as [string, string];
   const file = "{name}-v{version}-{runtime}-v{abi}-{platform}{libc}-{arch}.tar.gz";
   const key = String(pkg.name).replace(/[^a-zA-Z0-9]+/g, "_");
   const mirror = process.env[`npm_config_${key}_binary_host_mirror`] || process.env[`npm_config_${key}_binary_host`];
   let template: string;
   if (mirror) template = `${mirror.replace(/\/$/, "")}/{tag_prefix}{version}/${file}`;
-  else if (pkg.binary?.host) template = [pkg.binary.host, pkg.binary.remote_path, pkg.binary.package_name || file].filter(Boolean).map((s: string) => s.replace(/\/$/, "")).join("/");
+  else if (pkg.binary?.host) template = [pkg.binary.host, pkg.binary.remote_path, pkg.binary.package_name || file].flatMap((s) => (s ? [s.replace(/\/$/, "")] : [])).join("/");
   else {
-    const repo = typeof pkg.repository === "string" ? pkg.repository : pkg.repository?.url;
+    const repo = pkg.repository;
     const m = repo && /github(?:\.com[/:]|:)([^/]+\/[^/#]+?)(?:\.git)?(?:#.*)?$/.exec(repo);
     if (!m) return null;
     template = `https://github.com/${m[1]}/releases/download/{tag_prefix}{version}/${file}`;
   }
   // `prebuild-install -r napi` (sqlite3): an N-API build, the newest of binary.napi_versions Bun has.
-  const napis: number[] = (pkg.binary?.napi_versions ?? []).filter((v: number) => v <= Number(process.versions.napi));
+  const napis = (pkg.binary?.napi_versions ?? []).filter((v) => v <= Number(process.versions.napi));
   const napi = /(-r|--runtime)[ =]napi\b/.test(pkg.scripts?.install ?? "") ? (napis.length ? Math.max(...napis) : Number(process.versions.napi)) : null;
-  const vars: Record<string, string> = { name, package_name: name, version: pkg.version, runtime: napi ? "napi" : "node", abi: String(napi ?? process.versions.modules),
+  const vars: Record<string, string> = { name, package_name: name, version: pkg.version ?? "", runtime: napi ? "napi" : "node", abi: String(napi ?? process.versions.modules),
     platform, libc: "", arch, tag_prefix: "v", configuration: "Release" };
   return template.replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? "");
 }
 
 /** Whether a package gets its addon from prebuild-install at install time. */
-const usesPrebuildInstall = (pkg: Record<string, any>) => !!(pkg.dependencies?.["prebuild-install"] || /prebuild-install/.test(pkg.scripts?.install ?? ""));
+const usesPrebuildInstall = (pkg: PackageJson) => !!(pkg.dependencies?.["prebuild-install"] || /prebuild-install/.test(pkg.scripts?.install ?? ""));
 
 /**
  * sharp's addon for each target: @img/sharp-<os>-<arch>'s lib/ (the .node, and on Windows its
@@ -312,7 +326,7 @@ module.exports = function bindings(o) {
       b.onLoad({ filter: /.*/, namespace: LOOKUP_NS + "node-gyp-build" }, (a) => {
         const pick = targets.map((t) => [t, gypBuildFile(a.path, t)] as const);
         const has = pick.filter((p): p is readonly [DesktopOs, string] => !!p[1]);
-        found.push({ pkg: pkgName(a.path), files: [...new Set(has.map((p) => p[1]))], missing: pick.filter((p) => !p[1]).map((p) => p[0]) });
+        found.push({ pkg: pkgName(a.path), files: [...new Set(has.map((p) => p[1]))], missing: pick.flatMap(([t, f]) => (f ? [] : [t])) });
         return { loader: "js", contents: `const files = {\n${has.map(([t, f]) => `  ${JSON.stringify(nodeTag(t))}: ${req(f)},`).join("\n")}\n};
 module.exports = function load() {
   const k = process.platform + "-" + process.arch;
@@ -328,7 +342,7 @@ module.exports = function load() {
         const dir = dirname(dirname(a.path)), pick = targets.map((t) => [t, [join(dir, "prebuilds", `${nodeTag(t)}.node`), join(dir, "build/Release/better_sqlite3.node")]
           .find((f) => existsSync(f) && headerOf(f).includes(t))] as const);
         const has = pick.filter((p): p is readonly [DesktopOs, string] => !!p[1]);
-        found.push({ pkg: pkgName(dir), files: [...new Set(has.map((p) => p[1]))], missing: pick.filter((p) => !p[1]).map((p) => p[0]), why: "better-sqlite3 looks in prebuilds/<os>-<arch>.node and build/Release" });
+        found.push({ pkg: pkgName(dir), files: [...new Set(has.map((p) => p[1]))], missing: pick.flatMap(([t, f]) => (f ? [] : [t])), why: "better-sqlite3 looks in prebuilds/<os>-<arch>.node and build/Release" });
         return { loader: "js", contents: `const path = require("path");
 const files = {\n${has.map(([t, f]) => `  ${JSON.stringify(nodeTag(t))}: ${req(f)},`).join("\n")}\n};
 let DEFAULT_ADDON;
@@ -366,7 +380,7 @@ const sharp = require(import.meta.dir + "/" + files[k]);
    * installed file was fetched for the Node that ran the install, whose ABI Bun refuses, so it's
    * only the fallback, on the targets it loads on.
    */
-  async function prebuildLookup(dir: string, pkg: Record<string, any>) {
+  async function prebuildLookup(dir: string, pkg: PackageJson) {
     const names = Object.entries(bindingsFiles(dir)), files: Record<string, Partial<Record<DesktopOs, string>>> = {}, missing = new Set<DesktopOs>();
     for (const t of targets) {
       const url = prebuildUrl(pkg, t);
@@ -420,7 +434,7 @@ export interface ServerAddons {
  * The addons of one server's bundle, from Bun.build's result (`metafile: true`): the ones it
  * carried, and the packages in it whose addon it couldn't (no carried .node file came from them).
  */
-export function serverAddons(r: { outputs: { path: string }[]; metafile?: { inputs: Record<string, object> } }, perTarget: TargetLookup[] = [], cwd = process.cwd()): ServerAddons {
+export function serverAddons(r: { outputs: { path: string }[]; metafile?: { inputs: Record<string, { bytes: number }> } }, perTarget: TargetLookup[] = [], cwd = process.cwd()): ServerAddons {
   const inputs = Object.keys(r.metafile?.inputs ?? {});
   const carried = r.outputs.map((o) => o.path).filter((p) => p.endsWith(".node")).map((p) => basename(p));
   const carriedFrom = inputs.filter((f) => f.endsWith(".node")).map((f) => resolve(cwd, f).split(sep).join("/"));

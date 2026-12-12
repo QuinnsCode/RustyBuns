@@ -1253,10 +1253,10 @@ function switches(who: string, name: string) {
   row.className = "cans"; row.setAttribute("role", "group"); row.setAttribute("aria-label", `What ${name} may do`);
   // someone on the guest list has their role's grants: the list changes them, not these switches
   if (rights.guests?.guests[who]) {
-    row.textContent = `On the guest list: ${SWITCHES.filter(([c]) => has(c)).map(([, w]) => w).join(", ") || "Listen only"}`;
+    row.textContent = `On the guest list: ${SWITCHES.flatMap(([c, w]) => (has(c) ? [w] : [])).join(", ") || "Listen only"}`;
     return row;
   }
-  const now = () => SWITCHES.map(([c]) => c).filter(has);
+  const now = () => SWITCHES.flatMap(([c]) => (has(c) ? [c] : []));
   for (const [c, word] of SWITCHES) row.append(symbol(c, word, () => net?.grant({ t: "grant", who, can: has(c) ? now().filter((x) => x !== c) : [...now(), c] }), has(c)));
   row.append(symbol("listen", "Listen only", () => net?.grant({ t: "grant", who, can: [] }), !now().length));
   return row;
@@ -2643,7 +2643,8 @@ function frame(now: number) {
   watch.frame();
   const stepped = stepWords(watch.state().level);
   const hands = handsUp(lastGrants);
-  const playing = [...jam.others.values()].filter((o) => o.seat).map((o) => `${o.name || "Someone"} at ${spotOf(jam, o.seat)?.label ?? o.seat}`);
+  const playing: string[] = [];
+  for (const o of jam.others.values()) if (o.seat) playing.push(`${o.name || "Someone"} at ${spotOf(jam, o.seat)?.label ?? o.seat}`);
   $("heard").textContent = `${netWords(status)}${playing.length ? `. ${playing.join(", ")}` : ""}${out ? "" : ". M brings the speakers up"}${walkSet ? ". Walk-through: the planned PA plays a test set, walk the site to hear it" : ""}${mutes.room ? ". The room is muted (N)" : ""}${rights.grants && isMuted(rights.grants, rights.me ?? undefined) ? ". The leader muted you: nobody hears your notes" : ""}${hands.length && iLead() ? `. ${hands.length} hand${hands.length > 1 ? "s" : ""} up: Esc to answer` : ""}${[...plugged.keys()].map((p) => `. ${lagWords(jam.others.get(p)?.name || "Someone", lags.get(p) ?? null, mics.has(p) ? "mic" : "guitar", band.listen === "now")}`).join("")}${myGuitar !== null ? `. Your ${myInput} is in (I)` : ""}${stepped ? `. ${stepped}` : ""}`;
   videos?.frame(roomNow(), camera);
   picture.render(camera);
@@ -2664,7 +2665,7 @@ const harness = {
   show: () => show,
   state: () => ({ studio: { here: pick, sesh: project.studio ?? null }, door: { signedIn: signedIn(), name, room: here?.room ?? null, tier: session, look: lookFrom, rooms: loadRecent() }, me: { avatar: look, wearing: drawnLook("me") }, character: character.isOpen() ? character.picker()?.state() ?? "loading" : null, phase, net: status.state, peers: status.peers, octave, viewHeld, audio: !!out, picture: picture.state(), holding: [...holding.values()], clock: player.clock?.() ?? null, dust: boothGear.dust(), ...snapshot(jam, project),
     muted: { room: mutes.room, peers: [...mutes.peers], forEveryone: [...jam.others.keys()].filter(leaderMuted), you: !!rights.grants && isMuted(rights.grants, rights.me ?? undefined), lead: iLead() },
-    grants: { me: marksOf(rights.me ?? undefined), may: may(player), asked: rights.asked, others: Object.fromEntries([...jam.others.keys()].map((p) => [p, marksOf(peerIds[p])])), hands: handsUp(lastGrants), badges: [...badges].filter(([, b]) => b.sprite).map(([id]) => id) },
+    grants: { me: marksOf(rights.me ?? undefined), may: may(player), asked: rights.asked, others: Object.fromEntries([...jam.others.keys()].map((p) => [p, marksOf(peerIds[p])])), hands: handsUp(lastGrants), badges: [...badges].flatMap(([id, b]) => (b.sprite ? [id] : [])) },
     lights: project.lights ?? HOUSE_LIGHTS,
     gear: atWall.state(jam), lanterns: lit.state(jam), venue: venue.state, levels: harness.levels(),
     /** The PA as planned (the same boxes as the builder's qrooms.pa().sources), the walk-through, and each stack as heard here. */

@@ -132,7 +132,8 @@ export class Overlay {
   toggle() { this.keysOn = !this.keysOn; this.keysEl.hidden = !this.keysOn; }
   /** Every frame: what you sit at (null: nothing with notes) and what holds your notes now (`kb:<code>` a computer key). */
   frame(map: ReturnType<typeof keyMap>, holding: Iterable<string>, dt: number, t: number) {
-    const held = new Set([...holding].filter((by) => by.startsWith("kb:")).map((by) => by.slice(3)));
+    const held = new Set<string>();
+    for (const by of holding) if (by.startsWith("kb:")) held.add(by.slice(3));
     const track = map?.track ?? -1;
     if (track !== this.track) {
       // leaving a track lets its bend go

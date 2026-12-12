@@ -108,7 +108,7 @@ export async function fetchRefs(id: string, o: { query?: string; category?: stri
   // The beast's own Commons category is curated, so it goes first; a text search for the name brings in rides, ships
   // and pubs named after it, so it only tops up. One picture per artist, so three photos of one statue don't crowd out the rest.
   const hits: Hit[] = n < max ? [...(category ? await categoryFiles(category) : []), ...(await searchFiles(query))] : [];
-  const artists = new Set(images.map((i) => i.artist).filter((a) => a && a !== "Unknown"));
+  const artists = new Set(images.flatMap((i) => i.artist && i.artist !== "Unknown" ? [i.artist] : []));
   for (const hit of hits) {
     if (n >= max) break;
     if (skip.has(hit.title) || (hit.artist && hit.artist !== "Unknown" && artists.has(hit.artist))) continue;

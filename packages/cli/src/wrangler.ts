@@ -141,8 +141,8 @@ export function wranglerStages(w: WranglerJson, base: RustyBunsConfig): { stages
 function edgeRoutes(w: WranglerJson) {
   const routes = [...(w.route ? [w.route] : []), ...(w.routes ?? [])].map((r) => typeof r === "string" ? { pattern: r } : r);
   return {
-    domains: routes.filter((r) => r.custom_domain).map((r) => r.pattern),
-    zoneRoutes: routes.filter((r) => !r.custom_domain).map((r) => ({ pattern: r.pattern, ...(r.zone_name ? { zoneName: r.zone_name } : {}), ...(r.zone_id ? { zoneId: r.zone_id } : {}) })),
+    domains: routes.flatMap((r) => (r.custom_domain ? [r.pattern] : [])),
+    zoneRoutes: routes.flatMap((r) => (r.custom_domain ? [] : [{ pattern: r.pattern, ...(r.zone_name ? { zoneName: r.zone_name } : {}), ...(r.zone_id ? { zoneId: r.zone_id } : {}) }])),
   };
 }
 
@@ -233,7 +233,7 @@ export function wranglerToConfig(w: WranglerJson, scripts: Record<string, string
   const { domains, zoneRoutes } = edgeRoutes(w);
   const o = w.observability;
   const camel = (x: object) => JSON.parse(JSON.stringify(Object.fromEntries(Object.entries(x).map(([k, v]) => [k.replace(/_([a-z])/g, (_, c) => c.toUpperCase()), v]))));
-  const pick = <T extends object>(x: T, keys: (keyof T)[]) => Object.fromEntries(keys.filter((k) => x[k] !== undefined).map((k) => [k, x[k]]));
+  const pick = <T extends object>(x: T, keys: (keyof T)[]) => Object.fromEntries(keys.flatMap((k) => (x[k] === undefined ? [] : [[k, x[k]] as const])));
   return {
     name: w.name ?? "app",
     worker: {

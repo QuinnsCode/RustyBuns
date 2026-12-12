@@ -171,7 +171,7 @@ export function rankCommands<C extends Pick<Command, "name" | "title" | "group">
     }
     return s;
   };
-  return cmds.map((c, i) => ({ c, i, s: score(c) })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s || a.i - b.i).map((x) => x.c);
+  return cmds.flatMap((c, i) => { const s = score(c); return s > 0 ? [{ c, i, s }] : []; }).sort((a, b) => b.s - a.s || a.i - b.i).map((x) => x.c);
 }
 
 const inOrder = (hay: string, w: string) => { let k = 0; for (const ch of hay) if (ch === w[k] && ++k === w.length) return true; return false; };

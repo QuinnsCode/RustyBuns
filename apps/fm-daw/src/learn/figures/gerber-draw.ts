@@ -24,7 +24,7 @@ const FILES: File[] = [
 /** Each file cut into the commands a reader takes one at a time: a Gerber's words end in * (or sit between % signs),
  *  a drill file's are its lines. `end` is where the command ends in the text. */
 const words = (f: File) => f.drill
-  ? [...f.text.matchAll(/[^\n]+\n?/g)].map((m) => ({ text: m[0].trim(), end: (m.index ?? 0) + m[0].length })).filter((w) => w.text)
+  ? [...f.text.matchAll(/[^\n]+\n?/g)].flatMap((m) => { const text = m[0].trim(); return text ? [{ text, end: (m.index ?? 0) + m[0].length }] : []; })
   : [...f.text.matchAll(/%[^%]*%|[^%*\n]+\*/g)].map((m) => ({ text: m[0].replace(/\s+/g, " ").trim(), end: (m.index ?? 0) + m[0].length }));
 const WORDS = FILES.map(words);
 const box = outline(readGerber(edge)) ?? [-29, -34, 29, 34];

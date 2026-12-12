@@ -88,7 +88,7 @@ export function rackHost(page: RackPage, keeps?: RackKeeps) {
   function knobsOf(id: string): RackKnob[] {
     if (id === AMP_SLOT) {
       const amp = ampDef(), k = S.knobs[amp.id] ?? amp.knobs;
-      return AMP_KNOBS.filter(([key]) => amp.trem || (key !== "rate" && key !== "depth")).map(([key, label]) => ({ key, label, value: k[key], dflt: amp.knobs[key] }));
+      return AMP_KNOBS.flatMap(([key, label]) => (amp.trem || (key !== "rate" && key !== "depth") ? [{ key, label, value: k[key], dflt: amp.knobs[key] }] : []));
     }
     if (isMachine(id)) return MACHINE_KNOBS[id].map(([key, label, dflt]) => ({ key, label, value: machineKnob(id, key) ?? dflt, dflt }));
     const def = PEDALS.find((p) => p.id === id);

@@ -186,7 +186,7 @@ function decoupling(els: unknown[]): string[] {
     const [first, ...rest] = [...t.connected_source_port_ids, ...t.connected_source_net_ids].map(root);
     for (const r of rest) if (first) up.set(r, first);
   }
-  const caps = new Set(comps.filter((c) => c.capacitance !== undefined && Math.abs(c.capacitance - 100e-9) < 1e-12).map((c) => c.source_component_id));
+  const caps = new Set(comps.flatMap((c) => (c.capacitance !== undefined && Math.abs(c.capacitance - 100e-9) < 1e-12 ? [c.source_component_id] : [])));
   const capPins = ports.filter((p) => caps.has(p.source_component_id));
   const out: string[] = [];
   for (const v of ports.filter((p) => p.name === "VPOS")) {

@@ -100,5 +100,5 @@ export function countParts(source: string): { part: Part; count: number }[] {
     const times = sized.filter((l) => l.from <= m.index && m.index < l.to).reduce((n, l) => n * l.times, 1);
     counts.set(part, (counts.get(part) ?? 0) + each * times);
   }
-  return [...counts].filter(([, count]) => count > 0).map(([part, count]) => ({ part, count }));
+  return counts.entries().filter(([, count]) => count > 0).map(([part, count]) => ({ part, count })).toArray();
 }

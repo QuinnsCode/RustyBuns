@@ -25,7 +25,7 @@ const POINT: Timed<Point> = { at: (p) => p.b, moved: (p, by) => ({ ...p, b: p.b 
 
 /** What sits in one slot (`beats` long, starting at `from`), moved to start at 0 and cut at the slot's end. */
 const slice = <T>(kind: Timed<T>, xs: readonly T[], from: number, beats: number): T[] =>
-  xs.filter((x) => kind.at(x) >= from && kind.at(x) < from + beats).map((x) => kind.moved(x, -from, beats));
+  xs.flatMap((x) => (kind.at(x) >= from && kind.at(x) < from + beats ? [kind.moved(x, -from, beats)] : []));
 
 const same = <T>(a: readonly T[], b: readonly T[]) => JSON.stringify(a) === JSON.stringify(b);
 

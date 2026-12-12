@@ -13,7 +13,7 @@ export const SINCE_MAX = 3;
 export function sinceLines(since: number, invites: readonly { from: string; name: string; at: number }[], rooms = ROOMS_ADDED): string[] {
   if (!since) return [];
   const lines = [
-    ...invites.filter((i) => i.at > since).map((i) => ({ at: i.at, text: `${i.from} asked you into ${i.name || "a room"}` })),
+    ...invites.flatMap((i) => (i.at > since ? [{ at: i.at, text: `${i.from} asked you into ${i.name || "a room"}` }] : [])),
     ...rooms.map((r) => ({ at: Date.parse(r.on), text: `New ready-made room: ${r.name}` })).filter((r) => r.at > since),
   ];
   return lines.sort((a, b) => b.at - a.at).slice(0, SINCE_MAX).map((l) => l.text);
