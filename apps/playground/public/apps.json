@@ -13,6 +13,7 @@
     "app": "codesplitter",
     "stage": 3,
     "best": ["desktop"],
+    "genre": "dev",
     "group": "gateway"
   },
   {
@@ -39,6 +40,7 @@
     "font": "Permanent Marker",
     "stage": 2,
     "best": ["desktop", "gamepad"],
+    "genre": "shooter",
     "group": "games"
   },
   {
@@ -48,6 +50,8 @@
     "app": "two-fronts",
     "stage": 2,
     "best": ["desktop"],
+    "genre": "shooter",
+    "font": "Saira Stencil One",
     "group": "games"
   },
   {
@@ -59,6 +63,7 @@
     "download": "park-hide-seek-v",
     "stage": 3,
     "best": ["phone", "tablet", "desktop"],
+    "genre": "party",
     "group": "games"
   },
   {
@@ -69,6 +74,7 @@
     "font": "Rock 3D",
     "stage": 2,
     "best": ["desktop"],
+    "genre": "sports",
     "group": "games"
   },
   {
@@ -78,6 +84,7 @@
     "app": "alien-disc-golf",
     "stage": 2,
     "best": ["desktop", "gamepad"],
+    "genre": "sci-fi",
     "group": "games"
   },
   {
@@ -89,6 +96,7 @@
     "font": "Uncial Antiqua",
     "stage": 3,
     "best": ["desktop"],
+    "genre": "fantasy",
     "group": "games"
   },
   {
@@ -100,6 +108,7 @@
     "download": "splat-spray-v",
     "stage": 2,
     "best": ["phone", "desktop"],
+    "genre": "spy",
     "group": "games"
   },
   {
@@ -109,6 +118,7 @@
     "app": "excalibrawl",
     "stage": 2,
     "best": ["phone", "tablet", "desktop"],
+    "genre": "fighter",
     "group": "games"
   },
   {
@@ -119,6 +129,8 @@
     "download": "hippo-tycoon-v",
     "stage": 2,
     "best": ["phone", "tablet", "desktop", "gamepad"],
+    "genre": "sim",
+    "font": "Playfair Display",
     "group": "games"
   },
   {
@@ -129,6 +141,7 @@
     "font": "Grenze Gotisch",
     "stage": 1,
     "best": ["desktop", "gamepad"],
+    "genre": "fighter",
     "group": "games"
   },
   {
@@ -138,6 +151,7 @@
     "app": "delayed-reaction",
     "stage": 1,
     "best": ["phone"],
+    "genre": "rhythm",
     "group": "games"
   },
   {
@@ -147,6 +161,7 @@
     "app": "splat-rooms",
     "stage": 2,
     "best": ["desktop"],
+    "genre": "puzzle",
     "group": "games"
   },
   {
@@ -156,6 +171,7 @@
     "app": "what-would-fantano-say",
     "stage": 2,
     "best": ["phone", "desktop"],
+    "genre": "quiz",
     "group": "games"
   },
   {
@@ -165,6 +181,7 @@
     "app": "auto-rig",
     "stage": 2,
     "best": ["desktop"],
+    "genre": "3d",
     "group": "apps"
   },
   {
@@ -173,6 +190,7 @@
     "app": "tscircuit-desktop",
     "stage": 2,
     "best": ["desktop"],
+    "genre": "dev",
     "group": "apps"
   },
   {
@@ -183,6 +201,8 @@
     "download": "fm-daw-v",
     "stage": 2,
     "best": ["desktop"],
+    "genre": "music",
+    "font": "Anton",
     "group": "apps"
   },
   {
@@ -199,6 +219,7 @@
     "app": "geoboxq",
     "stage": 3,
     "best": ["desktop", "tablet"],
+    "genre": "data",
     "group": "apps"
   },
   {
@@ -207,6 +228,7 @@
     "app": "motion-midi",
     "stage": 2,
     "best": ["desktop"],
+    "genre": "music",
     "group": "apps"
   },
   {
@@ -215,6 +237,7 @@
     "app": "at-lens",
     "stage": 2,
     "best": ["desktop", "tablet"],
+    "genre": "data",
     "group": "apps"
   },
   {
@@ -230,6 +253,7 @@
     "app": "sharesplat",
     "stage": 1,
     "best": ["phone", "desktop"],
+    "genre": "3d",
     "group": "apps"
   },
   {
@@ -246,6 +270,7 @@
     "app": "qcrm",
     "stage": 2,
     "best": ["desktop", "tablet"],
+    "genre": "business",
     "group": "apps"
   },
   {
@@ -262,6 +287,7 @@
     "note": "Inside every game here: press With friends",
     "stage": 3,
     "best": ["phone", "tablet", "desktop"],
+    "genre": "music",
     "group": "apps"
   },
   {
@@ -278,6 +304,7 @@
     "note": "Run it yourself, from source",
     "stage": 2,
     "best": ["desktop", "phone"],
+    "genre": "dev",
     "group": "apps"
   },
   {
@@ -294,6 +321,7 @@
     "note": "Runs on your own machine",
     "stage": 2,
     "best": ["desktop"],
+    "genre": "data",
     "group": "apps"
   },
   {
@@ -303,6 +331,7 @@
     "note": "Desktop only, from source",
     "stage": 2,
     "best": ["desktop"],
+    "genre": "3d",
     "group": "apps"
   },
   {
@@ -312,6 +341,7 @@
     "note": "Desktop only, from source",
     "stage": 2,
     "best": ["desktop"],
+    "genre": "3d",
     "group": "apps"
   },
   {
@@ -330,6 +360,7 @@
     "download": "agent-office",
     "stage": 3,
     "best": ["desktop"],
+    "genre": "dev",
     "group": "apps"
   },
   {
@@ -339,15 +370,17 @@
     "app": "hello-world",
     "stage": 4,
     "best": ["phone", "tablet", "desktop"],
+    "genre": "dev",
     "group": "apps"
   },
   {
     "name": "Sound Guy Simulator",
     "line": "A first-person sound-crew sim on real numbers: carry the gear at its real weight, roll out the cable, wire power and signal, and aim the speakers, from a garage to an arena.",
     "app": "load-in",
-    "font": "Permanent Marker",
+    "font": "Metal Mania",
     "stage": 1,
     "best": ["desktop"],
+    "genre": "sim",
     "group": "games"
   },
   {
@@ -364,6 +397,7 @@
     "app": "qview3d",
     "stage": 1,
     "best": ["desktop", "phone"],
+    "genre": "3d",
     "group": "apps"
   },
   {
@@ -373,6 +407,7 @@
     "app": "brianfloresblitzing",
     "stage": 3,
     "best": ["phone", "tablet", "desktop"],
+    "genre": "sports",
     "group": "apps"
   }
 ]

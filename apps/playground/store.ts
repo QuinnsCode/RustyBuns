@@ -87,19 +87,23 @@ const tiles = () => paint(256, 128, (g) => {
 
 /** The title face for an app: its own brand font (`font` in apps.json, loaded from Google Fonts by `brandFonts`), else the store's. */
 const face = (a: App) => `"${a.font ?? "Archivo Black"}", "Archivo Black", "Arial Black", Impact, sans-serif`;
+/** Each Google Fonts stylesheet asked for, and when it is in. A rebuild of the shelves soon after the first asks again for the
+ *  same sheet: it must wait for that load too, or it asks for faces not yet declared and draws its covers in the fallback. */
+const sheets = new Map<string, Promise<unknown>>();
 /** Loads every brand font on the shelves in one Google Fonts request, and waits for them, so covers are drawn in them. */
 const brandFonts = async (apps: App[]) => {
   const fams = [...new Set(apps.map((a) => a.font).filter((f): f is string => !!f))];
   if (!fams.length) return;
   const href = `https://fonts.googleapis.com/css2?${fams.map((f) => `family=${encodeURIComponent(f).replace(/%20/g, "+")}`).join("&")}&display=swap`;
   // The faces are only known once Google's stylesheet is in, so wait for it before asking for them.
-  let link = document.querySelector<HTMLLinkElement>(`link[href="${href}"]`);
-  if (!link) {
-    link = Object.assign(document.createElement("link"), { rel: "stylesheet", href });
-    const loaded = new Promise((done) => { link?.addEventListener("load", done); link?.addEventListener("error", done); });
+  let sheet = sheets.get(href);
+  if (!sheet) {
+    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href });
+    sheet = new Promise((done) => { link.addEventListener("load", done); link.addEventListener("error", done); });
+    sheets.set(href, sheet);
     document.head.append(link);
-    await loaded;
   }
+  await sheet;
   await Promise.all(fams.map((f) => document.fonts.load(`64px "${f}"`).catch(() => [])));
 };
 /** Fits words into lines no wider than `w`, at the largest size from `max` down that keeps the longest word inside it. */

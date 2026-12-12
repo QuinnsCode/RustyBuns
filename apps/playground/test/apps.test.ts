@@ -3,8 +3,14 @@ import { existsSync } from "node:fs";
 
 import { freshness } from "../public/fresh.js";
 
-type Entry = { name: string; line: string; play?: string; app?: string; download?: string; note?: string; soon?: boolean; credit?: { by: string; links: [string, string][] }; stage: number; best: string[]; store?: string; image?: string; group: string };
+type Entry = { name: string; line: string; play?: string; app?: string; download?: string; note?: string; soon?: boolean; credit?: { by: string; links: [string, string][] }; stage: number; best: string[]; store?: string; image?: string; group: string; genre?: string; font?: string };
 const apps: Entry[] = await Bun.file(`${import.meta.dir}/../public/apps.json`).json();
+
+// A genre missing from genres.json would quietly leave its boxes in the store's plain face.
+test("every app's genre has a face in genres.json", async () => {
+  const genres: Record<string, string> = await Bun.file(`${import.meta.dir}/../public/genres.json`).json();
+  for (const a of apps) if (a.genre) expect(Object.keys(genres)).toContain(a.genre);
+});
 
 test("every entry with a source link names an app folder that exists", () => {
   for (const a of apps) if (a.app) expect(existsSync(`${import.meta.dir}/../../${a.app}`)).toBe(true);
