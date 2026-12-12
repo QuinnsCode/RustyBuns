@@ -1015,6 +1015,20 @@
         "vite": "^6.2.6",
       },
     },
+    "apps/stage": {
+      "name": "stage",
+      "version": "0.0.1",
+      "dependencies": {
+        "@rustybuns/util": "^0.1.12",
+        "lucide": "1.55.0",
+        "three": "^0.180.0",
+      },
+      "devDependencies": {
+        "@types/bun": "^1.4.0",
+        "@types/three": "^0.180.0",
+        "vite": "^6.4.4",
+      },
+    },
     "apps/starter-game": {
       "name": "starter-game",
       "version": "0.0.1",

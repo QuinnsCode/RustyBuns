@@ -6,7 +6,9 @@
 //     "assets": { "cast.captain": "hail.captain" },                     // asset id -> the anchor it stands at
 //     "takes":  [ { "shot": "overShoulder", "subject": "you", "look": "them", "seconds": 3 },
 //                 { "shot": "push", "subject": "you", "seconds": 4, "into": { "blend": 0.6 }, "slow": 0.5 } ],
-//     "events": [ { "at": 0, "cue": "hail.open" }, { "at": 1, "line": { "who": "Captain", "text": "Commander." } } ] }
+//     "events": [ { "at": 0, "cue": "hail.open" }, { "at": 1, "line": { "who": "Captain", "text": "Commander." } } ],
+//     "look":   { "sky": "#02040a", "sun": { "color": "#fff1dc", "intensity": 1.6, "from": [40, 80, 55] },
+//                 "lights": [ { "name": "ring", "at": "them", "color": "#7fd8ff", "intensity": 30 } ] } }
 //
 //   const c = compile(json, resolve);   // throws Bad: "takes.1.subject: no cast name \"yuo\" (you, them)"
 //   director.play(c.scene);             // c.reel.at(t) is the camera
@@ -14,6 +16,9 @@
 // The takes' seconds must add up to the scene's. A point is a cast name, { "on": name, "offset": [x, y, z] } or
 // [x, y, z]. y is up; angles (`toward`, `start`) are radians, 0 is +z. An anchor may move: it is asked for a point
 // at the world's second, which runs slow in a slow take, and can start moving from a cue.
+//
+// `look` is the scene's lighting as data (optional: without it a game keeps its own): the sky, fog, a sun, the sky's
+// bounce, exposure and point lights standing at points like any take's. A studio edits it like the takes.
 //
 // One definition is both the guard and the JSON Schema (`shotListSchema`), so the two can't disagree.
 import { lerp, clamp } from "../index.ts";
@@ -75,7 +80,7 @@ const under = <T>(key: string | number, f: () => T): T => {
 
 // --- the format ---------------------------------------------------------------------------------------------------
 
-type Point = string | [number, number, number] | { on: string; offset?: [number, number, number] | undefined };
+export type Point = string | [number, number, number] | { on: string; offset?: [number, number, number] | undefined };
 const onPoint = exact({ on: name, offset: may(vec) });
 const point = s((v: unknown): Point => (typeof v === "string" ? name(v) : Array.isArray(v) ? vec(v) : isRecord(v) ? onPoint(v) : name(v)),
   { anyOf: [name.schema, vec.schema, onPoint.schema] });
@@ -145,6 +150,25 @@ const shotEvent = s((v: unknown): ShotEvent => {
   throw new Bad("an event: at, and one of line, card, photo, look, cue");
 }, { anyOf: Object.values(EVENTS).map((e) => e.schema) });
 
+const hex = s(str(7, { re: /^#[0-9a-fA-F]{6}$/ }), { type: "string", pattern: "^#[0-9a-fA-F]{6}$" });
+const glow = n(0, 1e4);
+/** A light standing at a point (a cast name, an offset from one, or [x, y, z]). */
+const lamp = exact({ name, at: point, color: hex, intensity: glow, range: may(n(0, 1e5)) });
+const look = exact({
+  /** The background. */
+  sky: may(hex),
+  fog: may(exact({ color: hex, near: n(0, 1e6), far: n(0, 1e6) })),
+  /** A directional light shining from `from` toward the origin. */
+  sun: may(exact({ color: may(hex), intensity: glow, from: vec })),
+  /** The sky's bounce: a hemisphere light, `sky` above and `ground` below. */
+  ambient: may(exact({ sky: may(hex), ground: may(hex), intensity: glow })),
+  /** Tone-mapping exposure (1: as drawn). */
+  exposure: may(n(0.05, 8)),
+  lights: may(list(lamp, 16)),
+});
+export type SceneLook = Of<typeof look>;
+export type SceneLamp = Of<typeof lamp>;
+
 const file = exact({
   $schema: may(text(300)),
   id: s(str(64, { re: /^[a-z0-9-]+$/ }), { type: "string", pattern: "^[a-z0-9-]+$", maxLength: 64 }),
@@ -158,6 +182,7 @@ const file = exact({
   assets: may(map(name, 80)),
   takes: list(shotTake, 60, 1),
   events: may(list(shotEvent, 200)),
+  look: may(look),
 });
 export type ShotList = Of<typeof file>;
 
@@ -186,6 +211,10 @@ export const shotList: Guard<ShotList> = (v) => {
       const who = typeof p === "string" ? p : Array.isArray(p) ? null : p.on;
       if (who !== null && !Object.hasOwn(l.cast, who)) throw new Bad(`no cast name "${who}" (${Object.keys(l.cast).join(", ")})`, ["takes", i, field]);
     }
+  });
+  l.look?.lights?.forEach((g, i) => {
+    const who = typeof g.at === "string" ? g.at : Array.isArray(g.at) ? null : g.at.on;
+    if (who !== null && !Object.hasOwn(l.cast, who)) throw new Bad(`no cast name "${who}" (${Object.keys(l.cast).join(", ")})`, ["look", "lights", i, "at"]);
   });
   l.events?.forEach((e, i) => { if (e.at >= l.seconds) throw new Bad(`before the scene ends at ${l.seconds} s`, ["events", i, "at"]); });
   return l;
@@ -238,6 +267,8 @@ export interface Compiled {
   since(cue: string, t: number): number;
   /** Where `anchor` is at scene second `t`. */
   where(anchor: string, t: number): Vec3;
+  /** Where a point of the file (a cast name, an offset from one, or [x, y, z]) is at scene second `t`: a light's `at`. */
+  point(p: Point, t: number): Vec3;
 }
 
 const v3 = (x: number, y: number, z: number): Vec3 => ({ x, y, z });
@@ -348,7 +379,13 @@ export function compile(json: unknown, resolve: Resolve): Compiled {
       return out;
     },
   };
-  return { list: l, reel: made, scene, world: worldAt, since, where };
+  const point = (p: Point, t: number): Vec3 => {
+    if (Array.isArray(p)) return v3(...p);
+    const on = typeof p === "string" ? p : p.on, off = typeof p === "string" ? undefined : p.offset;
+    const a = where(l.cast[on]!, t);
+    return off ? v3(a.x + off[0], a.y + off[1], a.z + off[2]) : a;
+  };
+  return { list: l, reel: made, scene, world: worldAt, since, where, point };
 }
 
 /** `count` seconds spread evenly through `seconds`, each in the middle of its slice: a contact sheet's frames. */
