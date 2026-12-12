@@ -244,18 +244,34 @@ export function figureCanvas(f: Frame, label: string, aspect: (w: number) => num
   return { c, redraw };
 }
 
-/** A frame loop calling `tick(seconds since the last)` until dispose; none at all when `still`. */
+/**
+ * Calls `step(now)` every animation frame while `el` is on screen and `run` last said true; `stop()` ends it for good.
+ * Battery: a figure scrolled out of view draws nothing until it comes back. Without IntersectionObserver it is on screen.
+ */
+export function screenLoop(el: Element, step: (now: number) => void, on = true): { run: (on: boolean) => void; stop: () => void } {
+  let raf = 0, seen = typeof IntersectionObserver === "undefined", done = false;
+  const sync = () => {
+    const want = on && seen && !done;
+    if (want && !raf) raf = requestAnimationFrame(go);
+    else if (!want && raf) { cancelAnimationFrame(raf); raf = 0; }
+  };
+  const go = (now: number) => { raf = 0; step(now); sync(); };
+  const io = seen ? null : new IntersectionObserver((es) => { seen = es[es.length - 1]?.isIntersecting ?? seen; sync(); });
+  io?.observe(el);
+  sync();
+  return { run: (o) => { on = o; sync(); }, stop: () => { done = true; io?.disconnect(); sync(); } };
+}
+
+/** A frame loop calling `tick(seconds since the last)` while on screen, until dispose; none at all when `still`. */
 export function frameLoop(f: Frame, still: boolean, tick: (dt: number) => void) {
   if (still) return;
-  let raf = 0, last = performance.now();
-  const step = (now: number) => {
-    // a frame can be stamped a little before the loop began, so a step is never below 0
+  let last = performance.now();
+  const loop = screenLoop(f.host, (now) => {
+    // a frame can be stamped a little before the loop began, so a step is never below 0; back on screen, at most 0.1 s
     tick(Math.min(Math.max(0, (now - last) / 1000), 0.1));
     last = now;
-    raf = requestAnimationFrame(step);
-  };
-  raf = requestAnimationFrame(step);
-  f.onDispose(() => cancelAnimationFrame(raf));
+  });
+  f.onDispose(loop.stop);
 }
 
 /** A number from a data attribute, or undefined if it is missing or not a number from `lo` to `hi`. */

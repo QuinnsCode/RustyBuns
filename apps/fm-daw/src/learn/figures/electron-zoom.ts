@@ -10,7 +10,7 @@ import { boardStack, diode, transistor } from "@rustybuns/models/cutaways";
 import { gearLook, STOMP_SIZE, stompbox } from "@rustybuns/models/gear";
 import { band, bandsFor } from "../../circuit/colour-code.ts";
 import { ICON, iconSvg } from "../../paths.ts";
-import { ELECTRON } from "./figure-ui.ts";
+import { ELECTRON, screenLoop } from "./figure-ui.ts";
 import type { MountFigure } from "./index.ts";
 
 export const GOLD = 0xffb000, PINE_LIT = 0x2fb79c, SKY = 0x0b0e14;
@@ -247,7 +247,7 @@ export const mount: MountFigure = (el, { still }) => {
     return { holder, inner: g, mats, rock };
   });
 
-  let at = 0, clock = 0, playing = !still, raf = 0, last = performance.now(), shown = -1;
+  let at = 0, clock = 0, playing = !still, last = performance.now(), shown = -1;
   const place = (t: number) => {
     const i = Math.min(STOPS.length - 1, Math.floor(t)), f = t - i, k = ease(f);
     stops.forEach((s, j) => {
@@ -272,13 +272,14 @@ export const mount: MountFigure = (el, { still }) => {
   };
   const render = () => renderer.render(scene, camera);
   const setPlay = (on: boolean) => {
+    const wasOn = playing;
     playing = on;
     play.innerHTML = iconSvg(on ? ICON.pause : ICON.play, 18);
     play.setAttribute("aria-label", on ? "Pause the zoom" : "Play the zoom");
-    if (on && !raf) { last = performance.now(); raf = requestAnimationFrame(tick); }
+    if (on && !wasOn) last = performance.now();
+    loop.run(on);
   };
   function tick(now: number) {
-    raf = 0;
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
     if (playing) {
       at += dt / DWELL;
@@ -290,8 +291,8 @@ export const mount: MountFigure = (el, { still }) => {
     for (const s of stops) s.inner.rotation.y = s.rock === null ? s.inner.rotation.y + dt * 0.25 : s.rock + Math.sin(clock * 0.7) * 0.26;
     place(Math.min(at, STOPS.length - 1));
     render();
-    if (playing) raf = requestAnimationFrame(tick);
   }
+  const loop = screenLoop(el, tick, false);
   scrub.addEventListener("input", () => {
     at = Number(scrub.value);
     if (playing) setPlay(false);
@@ -318,7 +319,7 @@ export const mount: MountFigure = (el, { still }) => {
   place(0); render();
 
   return () => {
-    cancelAnimationFrame(raf); raf = 0; playing = false;
+    loop.stop(); playing = false;
     ro.disconnect();
     scene.traverse((o) => {
       if (o instanceof THREE.Mesh || o instanceof THREE.Points) o.geometry.dispose();

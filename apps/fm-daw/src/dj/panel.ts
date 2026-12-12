@@ -38,6 +38,7 @@ import { loadShelf, saveShelf, shelveTube, TubeDeck, tubeTitle, tubeVolume, vide
 import { CRATE_MAX, forgetTrack, keepTrack, keptTracks } from "./crate.ts";
 import { token, tokenShade } from "../tokens.ts";
 import { fileKey, FROM_LABEL, readCollection, settle, type Tempo } from "./tags.ts";
+import { pacer, setText } from "../power-watch.ts";
 
 /** The waveforms' colours, from the house tokens (src/tokens.ts) as they stand: deck A the main colour and deck B the
  *  accent, both lifted to read on the dark, what's played greyed, the cue a pale main, and the four hot cues as their pads. */
@@ -992,16 +993,21 @@ export function mountDecks(o: { ctx: AudioContext; parent?: HTMLElement; onToggl
   }
 
   let raf = 0;
-  function frame() {
+  // battery (power.ts): idle or on battery the waveforms, platters and meters draw less, never while a deck you'd watch
+  // moves (yours, a YouTube one, someone else's in the room, or a platter held or coasting)
+  const moving = () => ([0, 1] as const).some((s) => decks.decks[s].playing || !!tubes[s]?.view().playing || !!room?.booth.sides[s]?.say.playing || jogs[s].touched || !!coasts[s]);
+  const drawNow = pacer({ busy: moving });
+  function frame(now: number) {
     raf = requestAnimationFrame(frame);
     if (root.hidden) return;
-    const now = performance.now();
-    players[0].draw(now); players[1].draw(now); drawZoom();
+    // the jog's line to the room and the YouTube decks' speed and volume run every frame; only the drawing is paced
     jogsOut[0]?.out.tick(now); jogsOut[1]?.out.tick(now);
-    zoomLabel.textContent = `±${zoomS()} s`;
-    mixer.draw();
     const m = decks.mixer;
     for (const side of [0, 1] as const) tubes[side]?.follow(decks.decks[side].rate(), tubeVolume(m.channels[DECK_CHANNEL[side]]!.s, m.xfader, m.curve, m.master));
+    if (!drawNow(now)) return;
+    players[0].draw(now); players[1].draw(now); drawZoom();
+    setText(zoomLabel, `±${zoomS()} s`);
+    mixer.draw();
     quant.classList.toggle("on", decks.quantize);
     if (performance.now() > noteUntil && note.textContent) note.textContent = "";
   }
