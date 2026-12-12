@@ -32,6 +32,31 @@ test("applying a groove and a kit is one project; the kit keeps the pattern", ()
   expect(k.tracks[5]).toEqual(p.tracks[5]); // synths untouched
 });
 
+/** One hit of a drum on a warmed-up engine: its pitch 40 to 140 ms in and when it's 60 dB down. */
+function hit(params: number[], midi: number) {
+  const sr = 48000, e = new TsEngine(sr), out = new Float32Array(sr * 6);
+  params.forEach((v, i) => e.setParam(0, i, v));
+  e.render(out, sr / 4);
+  e.noteOn(0, 1, midi, 1);
+  e.render(out, 6000); e.noteOff(0, 1); e.render(out.subarray(12000), sr * 2.5 - 6000);
+  const x = Array.from({ length: sr * 2.5 }, (_, i) => out[i * 2]);
+  const peak = Math.max(...x.map(Math.abs));
+  const ups = x.flatMap((v, i) => (i > 0.04 * sr && i < 0.14 * sr && x[i - 1] < 0 && v >= 0 ? [i] : []));
+  return { hz: ((ups.length - 1) * sr) / (ups.at(-1)! - ups[0]), ring: x.findLastIndex((v) => Math.abs(v) > peak / 1000) / sr };
+}
+
+test("the 808 kick rings near 49 Hz for most of a second, the boom for two, the 909's sweeps down and stops sooner", () => {
+  const kit = (name: string) => KITS.find((k) => k.name === name)!.drums;
+  const k808 = hit(kit("808")[0].params, kit("808")[0].root), boom = hit(kit("808 boom")[0].params, 31), k909 = hit(kit("909")[0].params, 33);
+  expect(k808.hz).toBeCloseTo(49, -1);
+  expect(k808.ring).toBeGreaterThan(0.7);
+  expect(boom.ring).toBeGreaterThan(1.6);
+  expect(k909.hz).toBeCloseTo(55, -1);
+  expect(k909.ring).toBeLessThan(k808.ring);
+  const p = applyKit(applyGroove({ ...demoProject(), bars: 2 }, GROOVES.find((g) => g.name === "Trap")!), KITS.find((k) => k.name === "808 boom")!);
+  expect(sanitize(JSON.parse(JSON.stringify(p)))).toEqual(p); // the kit's filters survive a save
+});
+
 test("space is part of the project and survives the world's sanitizer", () => {
   const p = apply(demoProject(), { t: "global", space: 0.8 });
   expect(sanitize(JSON.parse(JSON.stringify(p)))!.space).toBe(0.8);
