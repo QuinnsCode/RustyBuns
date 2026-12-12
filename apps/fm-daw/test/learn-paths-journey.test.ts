@@ -75,12 +75,10 @@ test.skipIf(!hasChrome)("the tune-your-view quiz puts the chosen path on top, an
     await page(`document.querySelector('.lbm-dot[data-path="ee"]').click()`);
     expect(await page<string | undefined>(`document.querySelector(".lb-volume")?.dataset.path`)).toBe("ee");
     await page(`document.querySelector(".lb-back").click()`);
-    // the finished path's certificate is earned, the rest and Knowledge Wizard not yet; it opens full size as a card and closes
+    // the finished path's certificate is earned, the rest and Knowledge Wizard not yet; it opens full size and closes (the 3D card: learn-cert-card.test.ts)
     expect(await page<string[]>(`[...document.querySelectorAll(".lbc-tile.got")].map((t) => t.dataset.cert)`)).toEqual(["physics"]);
     await page(`document.querySelector('.lbc-tile[data-cert="physics"]').click()`);
     expect(await page<string>(`document.querySelector(".lbc-dialog[open]").textContent`)).toMatch(/Certified.*Solid-state physics/);
-    // on screen it is a 3D card to tilt and turn over (learn-cert-3d.ts); the paper under it is what prints
-    await until("the 3D card", `!!document.querySelector(".lbc-dialog.has-card canvas.lbc-card-gl") && !document.querySelector(".lbc-turn").hidden`);
     await page(`document.querySelector(".lbc-close").click()`);
     expect(await page<boolean>(`!!document.querySelector(".lbc-dialog")`)).toBe(false);
     // a spine goes to its path's page too, a part-read path says Carry on to the next lesson
