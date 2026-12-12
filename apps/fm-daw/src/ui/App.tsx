@@ -1146,7 +1146,7 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
     switch (d) {
       case "perform": return (
         <Perform tracks={project.tracks} colors={project.tracks.map((_, i) => trackColor(i))} selected={selected} armed={perfArmed}
-          repeat={repeat} bend={bend} onRepeat={(track, beats) => setRepeat(beats, track, true)} onBend={setBend} onSelect={setSelected}
+          repeat={repeat} bend={bend} onRepeat={(track, beats) => setRepeat(beats, track, true)} onRepeatAll={(beats) => setRepeat(beats)} onBend={setBend} onSelect={setSelected}
           onArm={(track, on) => setPerfArmed((a) => (on ? [...a.filter((x) => x !== track), track] : a.filter((x) => x !== track)))}
           onParam={(i, v) => commit({ t: "param", track: selected, i, v }, { group: `p:${selected}:${i}` })}
           onPad={(track, i, v) => { move(track, i, v, proj.current.tracks[track].params[i]); commit({ t: "param", track, i, v }, { group: `p:${track}:${i}` }); }}

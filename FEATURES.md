@@ -1153,6 +1153,19 @@ For someone who wants only the DAW. QDAW's Start card asks what you play: **Guit
 
 </details>
 
+### QDAW: Perform, in three layers
+
+Perform plays many tracks at once, and each control sits where it acts. On top, one stutter for the whole song, with its V B N M keys printed. Then a card per track: a pad labelled Wobble (up) and Bright (across), four studio knobs with their values, and a stutter for that track alone. At the bottom, a strip named for the selected track: a spring bend wheel, the wobble rate, the moves Rec kept and MIDI learn.
+
+<details><summary>More</summary>
+
+- On an FM voice the pad's across moves the track's low-pass, so it does something on every track (on an analog voice, the filter's cutoff).
+- The knobs are the Mixer tab's mocha knobs (`src/room/desk.ts` geometry, `desk-knob.css`). Cut and Thin stay two knobs for now.
+- The bend wheel springs back to the middle on release; half its height is an octave.
+- Built in `apps/fm-daw/src/ui/Perform.tsx`; the journey test is `apps/fm-daw/test/perform-columns-journey.test.ts`.
+
+</details>
+
 ### QDAW: a sampled grand piano
 
 A track's **Plays** menu has **Grand piano (sampled)**: a real grand piano, recorded, in place of an FM voice. It has three loudness layers, so a harder hit sounds brighter as well as louder, and two takes of each, so a note played twice doesn't play the same recording twice. The recordings stream in when you pick it, the middle layer first, so every key plays early. The track's strip, Shape, bounce and the sesh's live line work as they do for any web plugin.
@@ -1742,12 +1755,13 @@ Every Qollab Studio page with the top bar has one chip in the top-right corner: 
 
 ### The 3D rooms draw less when you are still or on battery
 
-The jam room, the gear room and Speakers stop drawing every screen refresh when nothing needs it. After 8 seconds with no touch, key, mouse or pad, and nothing playing, a room draws 30 times a second (20 on battery). On battery it never draws more than 60 a second, which halves the work on a 120 Hz laptop screen, and it draws at most 1.25 pixels a point. Walking, the clock and the sound still run every frame, and the music is never slowed. Pick **You > Look > Battery**: **Auto** (the default), **Saver** (saves on the mains too) or **Full power** (never saves).
+The jam room, the gear room, Speakers, Q Amp, the DJ decks and the door's spinning scenes stop drawing every screen refresh when nothing needs it. After 8 seconds with no touch, key, mouse or pad, and nothing playing, a room draws 30 times a second (20 on battery). On battery it never draws more than 60 a second, which halves the work on a 120 Hz laptop screen, and it draws at most 1.25 pixels a point. Walking, the clock and the sound still run every frame, and the music is never slowed. Pick **You > Look > Battery**: **Auto** (the default), **Saver** (saves on the mains too) or **Full power** (never saves). A moving figure in a Learn lesson stops while it is scrolled out of view.
 
 <details><summary>More</summary>
 
 - The rule is `apps/fm-daw/src/power.ts` (pure). `src/power-watch.ts` feeds it on the page: your pick from the You record (`power`), the Battery Status API where the browser has it (Chrome; elsewhere Auto saves only while idle), and the last input. A page's own draw loop asks `pacer()`; the jam room's look (`runningLook` in `src/studio/look.ts`) takes the lower of music first's cap and this one.
-- Busy means the band or a PA plays, someone holds a note, the camera flies or a guide shows the way (jam room); a patch or the sound wall plays (gear room); the cabinet is being turned (Speakers).
+- Busy means the band or a PA plays, someone holds a note, the camera flies or a guide shows the way (jam room); a patch or the sound wall plays (gear room); the cabinet is being turned (Speakers); sound comes out of the amp (Q Amp); a deck plays, here or someone else's in the room, or a platter is held or coasting (DJ decks). The door's scenes are never busy, and they stay at 30 a second at most.
+- Learn figures run their loops through `screenLoop` (`src/learn/figures/figure-ui.ts`, an IntersectionObserver): off screen, no frames at all.
 - The room's status lines are written only when their words change: a write every frame cost a style pass every frame (`setText`).
 - `qjam.power()` reads the pick, the battery and the cap. `test/power.test.ts` covers the cases; `test/you-menu-journey.test.ts` picks Saver and Full power.
 

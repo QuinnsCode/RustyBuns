@@ -40,7 +40,7 @@ const RIG: Record<string, [number, number, number, number]> = {
 /** The canopy from its file, standing on y = 0 with its middle at the origin. */
 export async function loadCanopy(url: string): Promise<Canopy> {
   const gl = await new GLTFLoader().loadAsync(url), group = gl.scene;
-  const cloth: { pos: THREE.BufferAttribute; rest: Float32Array; normal: THREE.BufferAttribute; uv: THREE.BufferAttribute; panel: THREE.BufferAttribute }[] = [];
+  const cloth: { geometry: THREE.BufferGeometry; pos: THREE.BufferAttribute; rest: Float32Array; up: Float32Array; uv: THREE.BufferAttribute; panel: THREE.BufferAttribute }[] = [];
   group.traverse((o) => {
     if (!(o instanceof THREE.Mesh) || !(o.material instanceof THREE.MeshStandardMaterial)) return;
     const name = o.material.name, rig = RIG[name];
@@ -54,16 +54,19 @@ export async function loadCanopy(url: string): Promise<Canopy> {
     o.material = new THREE.MeshStandardMaterial({ color: dye, roughness: 0.9, side: THREE.DoubleSide, emissive: dye, emissiveIntensity: 0.3 });
     const g = o.geometry, pos = g.getAttribute("position"), normal = g.getAttribute("normal"), uv = g.getAttribute("uv"), panel = g.getAttribute("uv1");
     if (!(pos instanceof THREE.BufferAttribute && normal instanceof THREE.BufferAttribute && uv instanceof THREE.BufferAttribute && panel instanceof THREE.BufferAttribute)) return;
-    cloth.push({ pos, rest: Float32Array.from(pos.array), normal, uv, panel });
+    // the cloth is pushed along the normals it hangs with (`up`); the light then reads the shape the wind gives it, so
+    // a filling belly brightens and darkens as it turns to the sun, which is how you see wind on cloth from below
+    cloth.push({ geometry: g, pos, rest: Float32Array.from(pos.array), up: Float32Array.from(normal.array), uv, panel });
   });
   const sway = (t: number) => {
-    for (const { pos, rest, normal, uv, panel } of cloth) {
+    for (const { geometry, pos, rest, up, uv, panel } of cloth) {
       for (let i = 0; i < pos.count; i++) {
         const x = rest[i * 3]!, y = rest[i * 3 + 1]!, z = rest[i * 3 + 2]!;
         const d = lift(uv.getX(i), uv.getY(i), panel.getX(i), panel.getY(i) * 10, x, z, t);
-        pos.setXYZ(i, x + normal.getX(i) * d, y + normal.getY(i) * d, z + normal.getZ(i) * d);
+        pos.setXYZ(i, x + up[i * 3]! * d, y + up[i * 3 + 1]! * d, z + up[i * 3 + 2]! * d);
       }
       pos.needsUpdate = true;
+      geometry.computeVertexNormals();
     }
   };
   return { group, sway };
