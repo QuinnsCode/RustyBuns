@@ -31,7 +31,7 @@ import { doorWords, turnedAway, follow, friendOrder, fromLink, inviteLink, invit
 import { sideways } from "./picker.ts";
 import { mountSettings, row } from "./settings.ts";
 import { apply, loopBeats, roomGain, TOPS, type Live, type Op, type Project, type Tops } from "../project.ts";
-import { demoProject } from "../presets.ts";
+import { newProject } from "../presets.ts";
 import { AudioOut, CALL_SENDS, START_DB, dbToGain } from "../ui/audio.ts";
 import { startMidi } from "../ui/input.ts";
 import { DeskFeed, loadMsg, type HeardPlayer } from "../ui/load.ts";
@@ -249,7 +249,7 @@ const netWords = (s: NetStatus) => s.state === "online" ? `${s.peers} in the ses
 // the keys track sounds like the instrument at the keys seat (keys-voice.ts)
 // (the seat that plays the keys track: a room's violins or brass seats play their own)
 const keysSpot = def.spots.find((s) => s.kind === "keys" && !s.made && (s.id === "keys" || /keys/i.test(s.track ?? ""))) ?? def.spots.find((s) => s.kind === "keys" && !s.made);
-let project: Project = withKeysVoice(withMonoBass(demoProject(), def.bass), keysSpot ? keysKind(keysSpot, keysAsked, def.keys) : null);
+let project: Project = withKeysVoice(withMonoBass(newProject(), def.bass), keysSpot ? keysKind(keysSpot, keysAsked, def.keys) : null);
 const keys = new Set<string>();
 const pad = loadPad(CONTROLS, [{ id: "sit", label: "Sit / stand up", button: 0 }, { id: "cam", label: "Camera", button: 3 }, { id: "show", label: "Show me: a lesson's next step", button: 2 }, { id: "rec", label: "Jam / Record", button: 9 }, ...RUN_PAD]);
 

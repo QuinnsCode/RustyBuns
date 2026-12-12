@@ -52,7 +52,7 @@ import { loadSound } from "../sounds.ts";
 import { TAKE_RATE, TakeShelf, clipsOf, encodeTake, newTakeId, toChunks } from "../take.ts";
 import { ClipLane } from "./ClipLane.tsx";
 import { apply, audible, voiceless, roomGain, lettingGo, loopBeats, punchLane, Take, BAR_CHOICES, BEATS_PER_BAR, byStart, type Live, type Note, type Op, type Project, type TrackDoc } from "../project.ts";
-import { demoProject, KIT, randomPatch } from "../presets.ts";
+import { KIT, newProject, randomPatch } from "../presets.ts";
 import { GROOVES, KITS, applyGroove, applyKit } from "../drums.ts";
 import { SONGS, fromAddress } from "../songs.ts";
 import { GRIDS, quantize, quantizeNote } from "../quantize.ts";
@@ -99,7 +99,7 @@ const COUNT_IN = 4;
 type PopId = "song" | "feel" | "keys" | "engine" | "session" | "rec";
 const POPS: Record<PopId, { word: string; g: Glyphs }> = {
   song: { word: "Song and band", g: { d: ["M9 18V5l12-2v13"], circles: [[6, 18, 3], [18, 16, 3]] } },
-  feel: { word: "Feel: swing, space, squash", g: { d: ["M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1", "M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1", "M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"] } },
+  feel: { word: "Feel: swing, space, squash, warmth", g: { d: ["M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1", "M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1", "M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"] } },
   keys: { word: "Keys and MIDI", g: { d: ["M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z", "M2 12h20", "M6 12v8", "M10 12v8", "M14 12v8", "M18 12v8"] } },
   engine: { word: "Engine: TS or Rust", g: { d: ["M6 6h12v12H6z", "M9 9h6v6H9z", "M9 2v4", "M15 2v4", "M9 18v4", "M15 18v4", "M2 9h4", "M2 15h4", "M18 9h4", "M18 15h4"] } },
   session: { word: "Session: save, solo, people, bounce", g: { d: ["M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2", "M22 21v-2a4 4 0 0 0-3-3.87", "M16 3.13a4 4 0 0 1 0 7.75"], circles: [[9, 7, 4]] } },
@@ -138,10 +138,12 @@ function opMsg(op: Op, next: Project): ToWorklet {
     case "voiceless": return { t: "voiceless", mask: voiceless(next) };
     case "global":
       if (op.bpm === undefined && op.swing === undefined && op.bars === undefined) {
-        if (op.space !== undefined && op.squash === undefined) return { t: "space", amount: next.space };
-        if (op.squash !== undefined && op.space === undefined) return { t: "squash", amount: next.squash };
+        const one = [op.space, op.squash, op.warmth].filter((v) => v !== undefined).length;
+        if (op.space !== undefined && one === 1) return { t: "space", amount: next.space };
+        if (op.squash !== undefined && one === 1) return { t: "squash", amount: next.squash };
+        if (op.warmth !== undefined && one === 1) return { t: "warmth", amount: next.warmth ?? 0 };
         // the room's level alone: the master effect in App sends it, beside your own
-        if (op.space === undefined && op.squash === undefined) return { t: "audible", mask: audible(next) };
+        if (one === 0) return { t: "audible", mask: audible(next) };
       }
       return loadMsg(next);
     default: return loadMsg(next);
@@ -198,7 +200,7 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
   const paint = useSyncExternalStore(onTrackColors, trackColors);
   // `?song=wobble-lab` opens that song solo, so a jump link never overwrites the sesh's groove
   const [asked] = useState(() => fromAddress(location.search));
-  const [project, setProject] = useState<Project>(() => asked?.project ?? demoProject());
+  const [project, setProject] = useState<Project>(() => asked?.project ?? newProject());
   const proj = useRef(project);
   const [selected, setSelected] = useState(asked?.track ?? 0);
   const [audio, setAudio] = useState<AudioOut | null>(null);
@@ -661,7 +663,7 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
       // over the note, and what it left out (#5551: the Insert's effect is in it)
       mix: async (track: number, seconds: number) => {
         const p0 = proj.current, beats = (seconds * p0.bpm) / 60;
-        const p: Project = { ...p0, space: 0, squash: 0, eqLinear: false, tracks: p0.tracks.map((tr, i) => ({ ...tr, solo: i === track, mute: false, auto: [], ...(i === track ? { notes: [{ s: 0, l: beats, m: 60, v: 1 }] } : {}) })) };
+        const p: Project = { ...p0, space: 0, squash: 0, warmth: 0, eqLinear: false, tracks: p0.tracks.map((tr, i) => ({ ...tr, solo: i === track, mute: false, auto: [], ...(i === track ? { notes: [{ s: 0, l: beats, m: 60, v: 1 }] } : {}) })) };
         const sr = 48000, { pcm, missed } = await mixdown(p, sr, seconds), from = Math.round(sr * seconds * 0.25), to = Math.round(sr * seconds * 0.75);
         const rms = (side: number) => { let e = 0; for (let f = from; f < to; f++) e += pcm[2 * f + side] ** 2; return Math.sqrt(e / Math.max(1, to - from)); };
         return { l: rms(0), r: rms(1), missed };
@@ -1259,6 +1261,10 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
         <label className="field" title="Multiband squash on the master: loud parts down, quiet ones up, in three bands. Dense and in your face"><span className="silk">Squash {Math.round(project.squash * 100)}%</span>
           <input type="range" min={0} max={100} value={Math.round(project.squash * 100)}
             onChange={(e) => commit({ t: "global", squash: Number(e.currentTarget.value) / 100 }, { group: "squash" })} />
+        </label>
+        <label className="field" title="The mix chain on the master: a small room on every track's send, tape warmth, width and gentle glue. 0 is dry and plain"><span className="silk">Warmth {Math.round((project.warmth ?? 0) * 100)}%</span>
+          <input type="range" min={0} max={100} value={Math.round((project.warmth ?? 0) * 100)}
+            onChange={(e) => commit({ t: "global", warmth: Number(e.currentTarget.value) / 100 }, { group: "warmth" })} />
         </label>
       </>);
       case "keys": return (
