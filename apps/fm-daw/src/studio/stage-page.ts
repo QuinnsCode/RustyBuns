@@ -8,7 +8,8 @@
 // builder's edits (builder.ts). `window.qstage` is the harness: state() and screen(x, z).
 import "./stage.css";
 import { esc } from "@rustybuns/util";
-import { arr, check, num, obj, or } from "@rustybuns/util/guard";
+import { arr, check, int, num, obj, oneOf, or } from "@rustybuns/util/guard";
+import { addCommands, type Command } from "@rustybuns/util/commands";
 import type { ModelFile } from "@rustybuns/models/glb";
 import { floorStats, gear, stackRows, SYSTEMS, type Row } from "@rustybuns/gear";
 import * as THREE from "three";
@@ -57,10 +58,37 @@ const ICON = {
   trash: icon(`<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>`),
   zoomIn: icon(`<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><path d="M11 8v6"/><path d="M8 11h6"/>`),
   zoomOut: icon(`<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><path d="M8 11h6"/>`),
+  copy: icon(`<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>`),
+  check: icon(`<path d="M20 6 9 17l-5-5"/>`),
+  move: icon(`<path d="M12 2v20"/><path d="m15 19-3 3-3-3"/><path d="m19 9 3 3-3 3"/><path d="M2 12h20"/><path d="m5 9-3 3 3 3"/><path d="m9 5 3-3 3 3"/>`),
   measure: icon(`<path d="m11 7.601-5.994 8.19a1 1 0 0 0 .1 1.298l.817.818a1 1 0 0 0 1.314.087L15.09 12"/><path d="M16.5 21.174C15.5 20.5 14.372 20 13 20c-2.058 0-3.928 2.356-6 2-2.072-.356-2.775-3.369-1.5-4.5"/><circle cx="16" cy="7" r="5"/>`),
 };
 const button = (act: string, words: string, glyph = "", cls = "", off = false) =>
   `<button type="button" class="sb-btn ${cls}" data-act="${act}" aria-label="${esc(words)}" title="${esc(words)}"${off ? " disabled" : ""}>${glyph}<span>${esc(words)}</span></button>`;
+/** What you can do to the piece in hand: one list for its right-click menu, the bar under the view and the Cmd+K palette,
+ * each running act(). `keys` are the shortcuts the page binds for them; `can` says whether it applies (`staged`: the build
+ * has its stage, so there is somewhere to leave the piece). */
+const PIECE: readonly { act: string; title: string; glyph: string; keys?: string; can(p: Placing, staged: boolean): boolean }[] = [
+  { act: "turn-left", title: "Turn left", glyph: ICON.left, keys: "Q", can: () => true },
+  { act: "turn-right", title: "Turn right", glyph: ICON.right, keys: "E", can: () => true },
+  { act: "set", title: "Set it here", glyph: ICON.check, keys: "Enter", can: () => true },
+  { act: "copy", title: "Duplicate", glyph: ICON.copy, can: (p) => p.kind !== "stage" && p.index !== undefined },
+  { act: "done", title: "Put it back", glyph: ICON.undo, keys: "Esc", can: (p, staged) => !!p.moving && staged },
+  { act: "remove", title: "Remove", glyph: ICON.trash, keys: "Delete", can: (p) => p.kind !== "stage" && p.index !== undefined },
+];
+/** WASD and the arrows: which way each moves the piece on the screen. */
+const NUDGE: Readonly<Record<string, [number, number]>> = { w: [0, -1], arrowup: [0, -1], s: [0, 1], arrowdown: [0, 1], a: [-1, 0], arrowleft: [-1, 0], d: [1, 0], arrowright: [1, 0] };
+/** A key typed into a field is the field's. */
+const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || !!t.closest("input, textarea, select"));
+const HINT = "qstage:keys-hint";
+/** A piece picked up gets a ring on the floor round it, a little raised, so it reads as the one selected. */
+function picked(model: THREE.Object3D, on: boolean): THREE.Object3D {
+  if (!on) return model;
+  const box = new THREE.Box3().setFromObject(model), r = Math.max(0.6, Math.hypot(box.max.x - box.min.x, box.max.z - box.min.z) / 2 + 0.3);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(r, r + Math.max(0.08, r * 0.06), 48));
+  ring.rotation.x = -Math.PI / 2; ring.position.set((box.min.x + box.max.x) / 2, 0.03, (box.min.z + box.max.z) / 2);
+  return new THREE.Group().add(model, ring);
+}
 /** The parts of a GLB the harness counts: its meshes, and how many of their primitives draw lines (glTF modes 1 to 3). */
 const GlbParts = obj({ meshes: or(arr(obj({ primitives: arr(obj({ mode: or(num(0, 6), 4) }), 100_000) }), 100_000), []) });
 /** What Export offers: each file and what opens it (@rustybuns/models/glb). */
@@ -82,7 +110,8 @@ function isoBox(w: number, h: number, d: number): string {
   return `<svg viewBox="0 0 140 56" aria-hidden="true">${face(p(0, h, 0), p(w, h, 0), p(w, h, d), p(0, h, d))}${face(p(0, 0, d), p(w, 0, d), p(w, h, d), p(0, h, d))}${face(p(w, 0, 0), p(w, 0, d), p(w, h, d), p(w, h, 0))}</svg>`;
 }
 
-type Placing = { at: [number, number]; yaw: number; moving?: boolean } & ({ kind: "stage"; w: number; d: number } | { kind: "stack"; rows: Row[]; index?: number } | { kind: "model"; piece: Omit<ModelPiece, "at" | "yaw">; index?: number });
+/** moving: a placed piece picked up. keyed: the keys carry it now, not the mouse. hint: show the keys (the first pick up). */
+type Placing = { at: [number, number]; yaw: number; moving?: boolean; keyed?: boolean; hint?: boolean } & ({ kind: "stage"; w: number; d: number } | { kind: "stack"; rows: Row[]; index?: number } | { kind: "model"; piece: Omit<ModelPiece, "at" | "yaw">; index?: number });
 type Picker = { step: 0 | 1 | 2; arena: Arena; stage: { w: number; d: number }; boxes: string[] };
 
 export function mountStage(deps: StageDeps) {
@@ -168,9 +197,10 @@ export function mountStage(deps: StageDeps) {
     const view = deps.view();
     if (!view || !def) return;
     // the outline is built when what is in hand changes, and only moved after
-    const key = !placing ? "" : placing.kind === "stage" ? `stage ${placing.w} ${placing.d}` : placing.kind === "model" ? `model ${placing.piece.key}` : `stack ${roomRig(def).id} ${JSON.stringify(placing.rows)}`;
+    let key = !placing ? "" : placing.moving ? "picked " : "";
+    key += !placing ? "" : placing.kind === "stage" ? `stage ${placing.w} ${placing.d}` : placing.kind === "model" ? `model ${placing.piece.key}` : `stack ${roomRig(def).id} ${JSON.stringify(placing.rows)}`;
     if (placing) {
-      if (key !== outlined) view.ghost(placing.kind === "stage" ? stageModel({ at: [0, 0], yaw: 0, w: placing.w, d: placing.d }) : placing.kind === "model" ? placedModel(placing.piece) : paStack({ at: [0, 0], yaw: 0, rows: placing.rows }, undefined, SYSTEMS[roomRig(def).id].stack));
+      if (key !== outlined) view.ghost(picked(placing.kind === "stage" ? stageModel({ at: [0, 0], yaw: 0, w: placing.w, d: placing.d }) : placing.kind === "model" ? placedModel(placing.piece) : paStack({ at: [0, 0], yaw: 0, rows: placing.rows }, undefined, SYSTEMS[roomRig(def).id].stack), !!placing.moving));
       view.ghostAt(...placing.at, placing.yaw);
     } else if (measure) {
       // the measurement mic on its tripod, where it stands
@@ -202,7 +232,8 @@ export function mountStage(deps: StageDeps) {
       const tried = edit(def, setting(placing)), what = placing.kind === "model" ? placing.piece.name : placing.kind;
       place.innerHTML = `<span class="${tried.ok ? "" : "sb-bad"}">${tried.ok ? `Placing the ${what} · snap 0.5 m · ${Math.round((placing.yaw * 180) / Math.PI)}°` : `Not there: ${esc(tried.why)}`}</span>
         ${button("turn-left", "Turn left", ICON.left, "sb-icon")}${button("turn-right", "Turn right", ICON.right, "sb-icon")}${button("set", "Set it", "", "sb-go", !tried.ok)}
-        ${placing.kind !== "stage" && placing.index !== undefined ? button("remove", "Remove", ICON.trash, "sb-icon") : ""}${def.stage ? button("done", placing.moving ? "Leave it" : "Done") : ""}`;
+        ${placing.kind !== "stage" && placing.index !== undefined ? button("copy", "Duplicate", ICON.copy, "sb-icon") + button("remove", "Remove", ICON.trash, "sb-icon") : ""}${def.stage ? button("done", placing.moving ? "Leave it" : "Done") : ""}
+        ${placing.hint && matchMedia("(any-pointer: fine)").matches ? `<span class="sb-keys">${ICON.move}<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move, <kbd>Shift</kbd> 2 m · <kbd>Q</kbd><kbd>E</kbd> turn · <kbd>Enter</kbd> set · <kbd>Esc</kbd> put back · right-click for more</span>` : ""}`;
     }
     const panel = q(".sb-test");
     panel.hidden = !test || !!placing;
@@ -316,6 +347,7 @@ export function mountStage(deps: StageDeps) {
     if (!menu.hidden) { menu.hidden = true; return; }
     const last = !on ? store.builds[0] : undefined;
     const item = (act: string, name: string, about: string) => `<button type="button" data-act="${act}"><b>${esc(name)}</b><span>${esc(about)}</span></button>`;
+    menu.classList.remove("sb-pick");
     menu.innerHTML = item("new", "New", "Start a build: arena, stage, sound") + item("old", "Old", "A past order to reuse or change")
       + (on && def?.stage ? item("another", stacksOf(def).length ? "Another stack" : "A stack", stacksOf(def).length ? "One more, like the last" : "Put one down") : "")
       + (last ? item("carry-on", "Carry on", last.name) : "");
@@ -430,6 +462,7 @@ export function mountStage(deps: StageDeps) {
   // ---- presses ----
 
   function act(what: string, el: HTMLElement) {
+    if (menu.classList.contains("sb-pick")) menu.hidden = true;
     const order = store.orders[Number(el.closest<HTMLElement>("[data-order]")?.dataset.order ?? -1)];
     switch (what) {
       case "menu": plus(el); return;
@@ -484,6 +517,14 @@ export function mountStage(deps: StageDeps) {
       }
       case "close": close(); return;
       case "turn-left": case "turn-right": turn(what === "turn-left" ? 1 : -1); return;
+      case "copy": {
+        // another like it, a metre to the side, in hand to place; the one picked up stays where it was
+        const p = placing;
+        if (!p || p.kind === "stage" || !def) return;
+        const at: [number, number] = [snap(Math.min(def.size.w / 2, p.at[0] + 1)), p.at[1]];
+        placing = p.kind === "stack" ? { kind: "stack", rows: p.rows, at, yaw: p.yaw, moving: true } : { kind: "model", piece: p.piece, at, yaw: p.yaw, moving: true };
+        why = ""; show(); return;
+      }
       case "set": set(); return;
       case "done": placing = null; why = ""; show(); return;
       case "remove":
@@ -496,6 +537,56 @@ export function mountStage(deps: StageDeps) {
       default: if (measure?.act(what, el)) bars();
     }
   }
+  /** The piece in hand's right-click menu, at (x, y) on the page: PIECE's actions that apply to it. */
+  function pieceMenu(x: number, y: number) {
+    if (!placing || !def) return;
+    const p = placing, staged = !!def.stage;
+    menu.classList.add("sb-pick");
+    menu.innerHTML = PIECE.filter((a) => a.can(p, staged)).map((a) => `<button type="button" data-act="${a.act}">${a.glyph}<b>${esc(a.title)}</b>${a.keys ? `<kbd>${a.keys}</kbd>` : ""}</button>`).join("");
+    menu.hidden = false;
+    menu.style.left = `${Math.max(8, Math.min(x, innerWidth - menu.offsetWidth - 8))}px`;
+    menu.style.top = `${Math.max(8, Math.min(y, innerHeight - menu.offsetHeight - 8))}px`;
+  }
+
+  /** Pick up the piece under the pointer, a stack, a model or the stage: whether there was one. */
+  function pickUp(e: PointerEvent | MouseEvent): boolean {
+    const view = deps.view();
+    if (!view || !def) return false;
+    const hit = view.hit(e), at = view.toRoom(e);
+    if (hit && "model" in hit) {
+      const m = def.models?.[hit.model];
+      if (!m) return false;
+      const { at: from, yaw, ...piece } = m;
+      placing = { kind: "model", index: hit.model, piece, at: [...from], yaw, moving: true };
+    } else if (hit && "stack" in hit) {
+      const st = stacksOf(def)[hit.stack]!;
+      placing = { kind: "stack", index: hit.stack, rows: rowsOf(def, hit.stack), at: [...st.at], yaw: st.yaw, moving: true };
+    } else if (def.stage && (hit && ("stage" in hit || ("spot" in hit && hit.spot === "dj")) || (at && inStage(def.stage, ...at)))) {
+      const { at: from, yaw, w, d } = def.stage satisfies StagePiece;
+      placing = { kind: "stage", w, d, at: [...from], yaw, moving: true };
+    } else return false;
+    // the first time, the keys show under the view
+    try { if (!localStorage.getItem(HINT)) { placing.hint = true; localStorage.setItem(HINT, "1"); } } catch { placing.hint = true; }
+    why = "";
+    show();
+    return true;
+  }
+
+  /** Carry the piece in hand `steps` half metres the way (sx, sy) points on the screen, whichever way the view is turned. */
+  function nudge(sx: number, sy: number, steps: number) {
+    const view = deps.view();
+    if (!placing || !def || !view) return;
+    const [ox, oy] = view.toScreen(0, 0, 0), [xx, xy] = view.toScreen(1, 0, 0), [zx, zy] = view.toScreen(0, 0, 1);
+    const ax = xx - ox, ay = xy - oy, bx = zx - ox, by = zy - oy, det = ax * by - bx * ay;
+    if (!det) return;
+    // the floor's x and z for that screen direction, then whole steps on each: up the screen in a turned view is a diagonal
+    const fx = (sx * by - bx * sy) / det, fz = (ax * sy - sx * ay) / det, big = Math.max(Math.abs(fx), Math.abs(fz));
+    const step = (f: number) => Math.abs(f / big) > 0.4 ? Math.sign(f) * 0.5 * steps : 0;
+    placing.at = [snap(Math.max(-def.size.w / 2, Math.min(def.size.w / 2, placing.at[0] + step(fx)))), snap(Math.max(-def.size.d / 2, Math.min(def.size.d / 2, placing.at[1] + step(fz))))];
+    placing.keyed = true; why = "";
+    ghost();
+  }
+
   function turn(by: number) {
     if (!placing) return;
     const a = placing.yaw + by * TURN;
@@ -543,7 +634,7 @@ export function mountStage(deps: StageDeps) {
       if (drawn) deps.view()!.ghostAt(...measure.at()!, 0); else ghost();
       return;
     }
-    if (!placing || !at || !def) return;
+    if (!placing || placing.keyed || !at || !def) return;
     const x = snap(Math.max(-def.size.w / 2, Math.min(def.size.w / 2, at[0]))), z = snap(Math.max(-def.size.d / 2, Math.min(def.size.d / 2, at[1])));
     if (x === placing.at[0] && z === placing.at[1]) return;
     placing.at = [x, z]; why = "";
@@ -580,7 +671,7 @@ export function mountStage(deps: StageDeps) {
       return;
     }
     if (was.moved) return;
-    const view = deps.view()!, at = view.toRoom(e);
+    const at = deps.view()!.toRoom(e);
     if (test) {
       if (!at || Math.abs(at[0]) > def.size.w / 2 || Math.abs(at[1]) > def.size.d / 2) return;
       test.spot = [snap(at[0]), snap(at[1])];
@@ -588,32 +679,60 @@ export function mountStage(deps: StageDeps) {
       ghost();
       return;
     }
-    // pick up what you press: a stack, or the stage
-    const hit = view.hit(e);
-    if (hit && "model" in hit) {
-      const m = def.models?.[hit.model];
-      if (!m) return;
-      const { at: from, yaw, ...piece } = m;
-      placing = { kind: "model", index: hit.model, piece, at: [...from], yaw, moving: true };
-    } else if (hit && "stack" in hit) {
-      const st = stacksOf(def)[hit.stack]!;
-      placing = { kind: "stack", index: hit.stack, rows: rowsOf(def, hit.stack), at: [...st.at], yaw: st.yaw, moving: true };
-    } else if (def.stage && (hit && ("stage" in hit || ("spot" in hit && hit.spot === "dj")) || (at && inStage(def.stage, ...at)))) {
-      const { at: from, yaw, w, d } = def.stage satisfies StagePiece;
-      placing = { kind: "stage", w, d, at: [...from], yaw, moving: true };
-    } else return;
-    why = "";
-    show();
+    // pick up what you press: a stack, a model or the stage
+    pickUp(e);
   };
+  // a right-click picks the piece up too, and offers what can be done to it
+  deps.canvas.addEventListener("contextmenu", (e) => {
+    if (!on || !def) return;
+    e.preventDefault();
+    if (test || measure) return;
+    if (!placing || placing.moving) pickUp(e);
+    pieceMenu(e.clientX, e.clientY);
+  });
   deps.canvas.addEventListener("pointerup", lift);
   deps.canvas.addEventListener("pointercancel", lift);
   deps.canvas.addEventListener("wheel", (e) => { if (!on) return; e.preventDefault(); deps.view()?.zoomAt(Math.exp(e.deltaY * 0.001), deps.view()!.toRoom(e)); }, { passive: false });
   window.addEventListener("keydown", (e: KeyboardEvent) => {
-    if (!on || dialog.open || e.target instanceof HTMLInputElement) return;
-    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") { e.preventDefault(); undo(!e.shiftKey); }
-    else if (e.key.toLowerCase() === "r" && !e.metaKey && !e.ctrlKey) turn(e.shiftKey ? 1 : -1);
-    else if (e.key === "Escape") { if (placing && def?.stage) { placing = null; why = ""; show(); } }
+    if (!on || dialog.open || typing(e.target)) return;
+    const k = e.key.toLowerCase(), plain = !e.metaKey && !e.ctrlKey && !e.altKey, way = NUDGE[k];
+    if ((e.metaKey || e.ctrlKey) && k === "z") { e.preventDefault(); undo(!e.shiftKey); }
+    else if (k === "escape") { if (!menu.hidden) menu.hidden = true; else if (placing && def?.stage) { placing = null; why = ""; show(); } }
+    else if (!plain || !placing) return;
+    else if (way) { e.preventDefault(); menu.hidden = true; nudge(...way, e.shiftKey ? 4 : 1); }
+    else if (k === "r") turn(e.shiftKey ? 1 : -1);
+    else if (k === "q" || k === "e") turn(k === "q" ? 1 : -1);
+    else if (k === "enter" && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); set(); }
+    else if (k === "delete" || k === "backspace") { e.preventDefault(); act("remove", root); }
   });
+
+  // the same actions in the Cmd+K palette and for an agent, while a piece is in hand
+  const can = (a: (typeof PIECE)[number]) => on && !!def && !!placing && a.can(placing, !!def.stage);
+  const Nudge = obj({ way: oneOf(["up", "down", "left", "right"] as const), steps: or(int(1, 40), 1) });
+  const WAY = { up: NUDGE.w!, down: NUDGE.s!, left: NUDGE.a!, right: NUDGE.d! };
+  addCommands([
+    ...PIECE.map((a): Command => ({
+      group: "Stage Builder", name: `stage_${a.act.replace("-", "_")}`, title: a.title, keys: a.keys,
+      description: `Stage Builder: ${a.title.toLowerCase()}, the piece picked up (press a stack, model or the stage first).`,
+      get palette() { return can(a); },
+      execute: () => {
+        if (!can(a)) return { ok: false, why: "pick up a piece first, one this applies to" };
+        act(a.act, root);
+        return { ok: !why, why };
+      },
+    })),
+    {
+      group: "Stage Builder", name: "stage_nudge", title: "Move the piece", palette: false,
+      description: "Stage Builder: move the piece picked up across the screen, 0.5 m a step, as WASD does. Set it after with stage_set.",
+      inputSchema: { type: "object", properties: { way: { type: "string", enum: ["up", "down", "left", "right"] }, steps: { type: "integer", minimum: 1, maximum: 40 } }, required: ["way"] },
+      execute: (args) => {
+        const a = check(Nudge, args);
+        if (!a || !placing) return { ok: false, why: a ? "pick up a piece first" : "way is up, down, left or right" };
+        nudge(...WAY[a.way], a.steps);
+        return { ok: true, at: placing.at };
+      },
+    },
+  ]);
 
   // ---- listening ----
 
