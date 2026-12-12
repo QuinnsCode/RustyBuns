@@ -229,6 +229,8 @@
 
 /* Learn: the course as a trail */
 .gr-trail { display: flex; flex-direction: column; gap: 18px; }
+/* the board runs the width of the page here: the shelf goes all the way across (the front page keeps its 860px column) */
+.gr-trail > .lb { width: 100%; }
 .gr-trail-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .gr-trail-head .bar { flex: 1 1 200px; height: 10px; border-radius: 5px; background: var(--line); }
 .gr-trail-head .bar i { display: block; height: 100%; border-radius: inherit; background: var(--qs-main); }
