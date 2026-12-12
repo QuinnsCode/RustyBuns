@@ -759,6 +759,43 @@ export function mountStage(deps: StageDeps) {
     },
   ]);
 
+  // every other button of the builder, in the palette whenever it would be on screen and pressable
+  const ready = () => on && !!def?.stage && stacksOf(def).length > 0;
+  const BUILD: { act: string; name: string; title: string; about: string; keys?: string; when: () => boolean }[] = [
+    { act: "new", name: "new", title: "New build", about: "start a build: arena, stage, then a stack", when: () => true },
+    { act: "old", name: "old", title: "Old builds", about: "list the orders locked in, to reuse or open", when: () => true },
+    { act: "carry-on", name: "carry_on", title: "Carry on with the last build", about: "open the build last worked on", when: () => !on && !!store.builds[0] },
+    { act: "another", name: "another", title: "Add a stack", about: "pick up one more stack, like the last", when: () => on && !!def?.stage },
+    { act: "undo", name: "undo", title: "Undo", about: "roll back the last save", keys: "Cmd+Z", when: () => on && (openBuild(store)?.saves.length ?? 0) > 1 },
+    { act: "history", name: "history", title: "History", about: "list every save, to roll back to one", when: () => on },
+    { act: "files", name: "files", title: "Files: bring in a model", about: "open Files, to import a GLB, glTF, STL or OBJ", when: () => on },
+    { act: "file-glb", name: "save_glb", title: "Save as GLB", about: "download the build as a GLB (Blender, VR viewers)", when: () => on },
+    { act: "file-stl", name: "save_stl", title: "Save as STL", about: "download the build as an STL for CAD", when: () => on },
+    { act: "file-obj", name: "save_obj", title: "Save as OBJ", about: "download the build as an OBJ for CAD", when: () => on },
+    { act: "test", name: "test", title: "Test it", about: "show how loud the floor is; tap the floor to listen", when: () => ready() && !test },
+    { act: "test", name: "test_end", title: "End the test", about: "hide the loudness map", when: () => on && !!test },
+    { act: "listen", name: "listen", title: "Listen here", about: "play the test set as heard where you stand", when: () => !!test?.spot && !sound },
+    { act: "quiet", name: "quiet", title: "Stop listening", about: "stop the test set", when: () => !!sound },
+    { act: "measure", name: "measure", title: "Measure", about: "measure distances on the floor", when: () => on && !!test && !measure },
+    { act: "m-done", name: "measure_done", title: "Done measuring", about: "put the tape away", when: () => !!measure },
+    { act: "lock", name: "lock", title: "Lock in", about: "freeze the build as an order, kept under Old", when: ready },
+    { act: "event", name: "event", title: "Open the last order as The Event", about: "play the newest order live through its PA", when: () => store.orders.length > 0 },
+    { act: "zoom-in", name: "zoom_in", title: "Zoom in", about: "move the view closer", when: () => on },
+    { act: "zoom-out", name: "zoom_out", title: "Zoom out", about: "move the view back", when: () => on },
+    { act: "spin", name: "spin", title: "Turn the view", about: "turn the view a quarter round", when: () => on },
+    { act: "close", name: "close", title: "Close the builder", about: "close the builder; the build is kept", when: () => on },
+  ];
+  addCommands(BUILD.map((b): Command => ({
+    group: "Stage Builder", name: `stage_${b.name}`, title: b.title, keys: b.keys,
+    description: `Stage Builder: ${b.about}.`,
+    get palette() { return b.when(); },
+    execute: () => {
+      if (!b.when()) return { ok: false, why: "not now: that button is not on screen" };
+      act(b.act, root);
+      return { ok: !why, why };
+    },
+  })));
+
   // ---- listening ----
 
   /** The test set through the build's own PA, as heard at `spot` facing the stage. */
