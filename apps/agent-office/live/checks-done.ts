@@ -238,7 +238,7 @@ export function checksWatch(o: { gql?: Gql; log?: JobLog; verdict?: VerdictOf; w
         tracks.set(h.number, tr);
       }
       const owners = desks.filter((d) => !isPrAgent(d.s) && ((d.branch && d.branch === h.branch) || d.s.pr?.number === h.number));
-      for (const d of owners) if (h.branch) officeBranches.add(h.branch);
+      if (owners.length && h.branch) officeBranches.add(h.branch);
       const office = officeBranches.has(h.branch) || h.branch.startsWith("office/");
       const j = judge(h, t, tr.since);
       const who = owners.length ? owners.map((d) => d.s.name).join(", ") : office ? "no worker seated" : "not an office PR";
