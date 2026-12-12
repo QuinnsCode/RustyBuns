@@ -1,4 +1,4 @@
-// The Cmd/Ctrl+K menu: set the roast and the creamer, fill the screen. Wrangler bundles this to public/menu.js (the page has no
+// The Cmd/Ctrl+K menu: set the roast and the creamer, swap between the full screen and the lava lamp. Wrangler bundles this to public/menu.js (the page has no
 // build of its own); it moves the page's own faders, so the page pours and eases exactly as it does for a hand.
 import { addCommands, buttonCommand } from "@rustybuns/util/commands";
 import { num, obj } from "@rustybuns/util/guard";
@@ -19,6 +19,6 @@ addCommands([
     ask: "Percent, 0 light to 100 dark", inputSchema: percent, execute: (a) => set("roast", Amount(a).percent) },
   { name: "coffee_creamer", title: "Pour creamer", group: "Coffee", description: "Set the creamer from 0 (black) to 100 (lots). Raising it pours a stream in.",
     ask: "Percent, 0 black to 100 lots", inputSchema: percent, execute: (a) => set("cream", Amount(a).percent) },
-  buttonCommand("#fill", { name: "coffee_fill", title: "Fill the screen (or back to the lamp)", description: "Let the coffee take the whole screen, or go back to the lamp.", group: "Coffee" }),
+  buttonCommand("#fill", { name: "coffee_fill", title: "Lava lamp (or fill the screen)", description: "Put the coffee in a lava lamp, or let it take the whole screen again.", group: "Coffee" }),
 ]);
 mountPalette({ button: true });

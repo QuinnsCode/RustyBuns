@@ -1,4 +1,4 @@
-// Coffee Lamp: one static page as Worker assets, no Worker code, so it bills nothing beyond the free static tier. `bun run deploy` ships it.
+// Coffee Visualizer: one static page as Worker assets, no Worker code, so it bills nothing beyond the free static tier. `bun run deploy` ships it.
 {
   "name": "coffeelamp",
   "compatibility_date": "2026-09-01",
