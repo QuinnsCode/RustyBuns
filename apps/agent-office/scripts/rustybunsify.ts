@@ -195,7 +195,7 @@ async function prepare(tag: string) {
 
   // 7. the office and each floor's pty host watch their own memory (live/mem.ts), served at /__rb/mem with the
   // office's CPU profiles and heap snapshots (triage/server.ts): signed in, and to workers on the hook port
-  prepend("http/router.js", "import { officeTriage as __rbTriage, startReaper as __rbReaper, watchStalls as __rbWatchStalls, startCiLoop as __rbCiLoop, startSpreadWatch as __rbSpread, startChecksWatch as __rbChecks } from '../rb-triage.js';\nimport { codesplitterRoute as __rbCs } from '../rb-codesplitter.js';\nimport { podcastRoute as __rbPod } from '../rb-podcast.js';\nimport { boxRoute as __rbBox } from '../rb-box.js';\nimport { builderRoute as __rbBuilder } from '../rb-builder.js';\nimport { connectRoute as __rbConnect } from '../rb-connect.js';\n");
+  prepend("http/router.js", "import { officeTriage as __rbTriage, startReaper as __rbReaper, watchStalls as __rbWatchStalls, startCiLoop as __rbCiLoop, startSpreadWatch as __rbSpread, startChecksWatch as __rbChecks, checksNudge as __rbChecksNudge, checksStream as __rbChecksStream } from '../rb-triage.js';\nimport { codesplitterRoute as __rbCs } from '../rb-codesplitter.js';\nimport { podcastRoute as __rbPod } from '../rb-podcast.js';\nimport { boxRoute as __rbBox } from '../rb-box.js';\nimport { builderRoute as __rbBuilder } from '../rb-builder.js';\nimport { connectRoute as __rbConnect } from '../rb-connect.js';\n");
   patch("http/router.js", "const signedIn = routes.filter((r) => r.auth === 'session');",
     "const signedIn = routes.filter((r) => r.auth === 'session');\n    const __rbRoutes = __rbTriage(ctx.cfg.dataDir, () => ctx.floors.values());\n" +
     // #4306: a worker whose turn hung, or that a notice stopped owing work, is told to carry on; other sessions are a toast
@@ -206,10 +206,11 @@ async function prepare(tag: string) {
     "    if (process.env.AGENT_OFFICE_CI_LOOP !== 'off')\n        __rbCiLoop(() => ctx.floors.values(), (fl, m) => ctx.toastFloor(fl, m));\n" +
     // Ester's spread watch: every 10 minutes, a test red on PR after PR gets one issue, one task and a word to each red PR's worker (live/spread.ts)
     "    if (process.env.AGENT_OFFICE_SPREAD_WATCH !== 'off')\n        __rbSpread(() => ctx.floors.values());\n" +
-    // #7264: every 2 minutes, one GraphQL look at open PRs; a seated worker whose PR's checks all finished hears "green" or "red: <job> › <test>" once (live/checks-done.ts)
-    "    if (process.env.AGENT_OFFICE_CHECKS_WATCH !== 'off')\n        __rbChecks(() => ctx.floors.values());\n" +
+    // #7264, #7937: the checks watch keeps every open PR head red, green, no-checks or stuck, says it once to its seated worker and the PR agent, queues a fixer for an ownerless red office PR, and puts alarms on the board; a GitHub webhook relayed to /__rb/checks/nudge looks at once, a poll every minute is the backstop (live/checks-done.ts)
+    "    if (process.env.AGENT_OFFICE_CHECKS_WATCH !== 'off')\n        __rbChecks(() => ctx.floors.values(), (fl, m) => ctx.toastFloor(fl, m, 'warn'));\n" +
     "    const __rbCsRoute = __rbCs();\n    const __rbPodRoute = __rbPod();\n    const __rbBoxRoute = __rbBox();\n    const __rbBuilderRoute = __rbBuilder();\n    const __rbGrantsRoute = __rbGrants(() => ctx.cfg.dataDir);\n    const __rbConnectRoute = __rbConnect(ctx.cfg.dataDir);");
   patch("http/router.js", "            for (const route of signedIn)\n",
+    "            if (p === '/__rb/checks/events' && req.method === 'GET')\n                return __rbChecksStream(req, res);\n" +
     "            const __rb = p.startsWith('/__rb/') && (await __rbCsRoute(req.method, url) ?? await __rbPodRoute(req.method, url) ?? await __rbBoxRoute(req.method, url) ?? await __rbBuilderRoute(req.method, url) ?? await __rbConnectRoute(req.method, url) ?? await __rbRoutes(req.method, url, req.headers['x-rb-triage'] === '1'));\n" +
     "            if (__rb)\n                return send(res, __rb.status, __rb.body);\n            for (const route of signedIn)\n");
   prepend("hooks/server.js", "import { officeTriage as __rbTriage } from '../rb-triage.js';\n");
@@ -324,7 +325,7 @@ async function prepare(tag: string) {
   prepend("http/router.js", "import { asksRoute as __rbAsks, outboundRoute as __rbOut, ownAddress as __rbOwn } from '../rb-floorguard.js';\nimport { readBody as __rbReadBody } from './util.js';\nimport { grantsRoute as __rbGrants } from '../rb-askfirst.js';\n");
   // the box's egress proxy has no session: it asks about an outbound host here with the box's own token (live/floorguard.ts)
   patch("http/router.js", "            const session = auth.fromRequest(req);",
-    "            if (p === '/__rb/outbound') {\n                const body = await __rbReadBody(req, 4096).then((t) => JSON.parse(t)).catch(() => undefined);\n                const out = await __rbOut(req.method, url, req.headers.authorization, body);\n                return out ? send(res, out.status, out.body) : send(res, 404, { error: 'No such route' });\n            }\n            const session = auth.fromRequest(req);");
+    "            // the checks watch: a webhook relay nudges it, with no sign-in and no body read (live/checks-board.ts)\n            if (p === '/__rb/checks/nudge' && req.method === 'POST') { const n = __rbChecksNudge(() => ctx.floors.values()); return send(res, n.status, n.body); }\n            if (p === '/__rb/outbound') {\n                const body = await __rbReadBody(req, 4096).then((t) => JSON.parse(t)).catch(() => undefined);\n                const out = await __rbOut(req.method, url, req.headers.authorization, body);\n                return out ? send(res, out.status, out.body) : send(res, 404, { error: 'No such route' });\n            }\n            const session = auth.fromRequest(req);");
   patch("http/router.js", "const __rb = p.startsWith('/__rb/') && (await __rbCsRoute(req.method, url)",
     "const __rb = p.startsWith('/__rb/') && (__rbAsks(req.method, url, req.headers['x-rb-ask'] === '1', session.account?.name, __rbOwn(req.socket.remoteAddress)) ?? __rbGrantsRoute(req.method, url, req.headers['x-rb-ask'] === '1') ?? await __rbCsRoute(req.method, url)");
 
@@ -477,6 +478,8 @@ async function buildPageScripts() {
   await buildPageScript("clock/index.ts", "rb-clock", ["index", "lite"]);
   // the PR board's checks health bar
   await buildPageScript("checks/index.ts", "rb-checks", ["index", "lite"]);
+  // the checks watch's alarms across the top: a PR red 15 minutes, or the watch gone quiet (checks/alarms.ts, #7937)
+  await buildPageScript("checks/alarms.ts", "rb-alarms", ["index", "lite"]);
   // the triage tools went into rb-commands; take an earlier start's tag off
   dropPageScript("rb-triage", ["index", "lite"]);
   // hire, tell, send home, who's at a desk and the triage tools, over WebMCP and window.__commands (commands/)
