@@ -102,7 +102,7 @@ export function eventTools(pl: Player, more: readonly Command[] = []): Command[]
       execute: (a) => {
         const args = read(RoutineArgs, a, "steps");
         if ("ok" in args) return args;
-        const reach = new Map([...tools, ...more].filter((t) => t.name !== "event_routine").map((t) => [t.name, t]));
+        const reach = new Map([...tools, ...more].flatMap((t) => (t.name === "event_routine" ? [] : [[t.name, t] as const])));
         const bad = args.steps.find((s) => (s.tool ? !reach.has(s.tool) : s.wait === undefined));
         if (bad) return { ok: false, why: bad.tool ? `There's no ${bad.tool} tool here` : "Each step is { tool, args } or { wait }" };
         if (routine) routine.stop = true;
