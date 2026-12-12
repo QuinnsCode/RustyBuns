@@ -2,6 +2,7 @@
 // drums lean on the pitch envelope and noise, synths on the algorithm.
 import { NPARAMS, OPS, P, clampParam } from "./engine/params.ts";
 import { flatEq } from "./engine/eq.ts";
+import { WARMTH } from "./engine/warmth.ts";
 import type { Note, Project, TrackDoc } from "./project.ts";
 
 export type OpSpec = [ratio: number, level: number, attack: number, decay: number, sustain: number, release: number];
@@ -173,6 +174,9 @@ export function demoProject(): Project {
   }));
   return { v: 1, bpm: 118, swing: 0.12, space: 0.15, squash: 0, eq: flatEq(), bars, tracks };
 }
+
+/** What the app opens on: the demo through the mix chain (#7985). Tests build on demoProject, which has none. */
+export const newProject = (): Project => ({ ...demoProject(), warmth: WARMTH });
 
 /** Random but tame: levels and feedback capped, envelopes short-ish, gain and the sidechain kept (where it sits in the mix). */
 export function randomPatch(kind: "drum" | "synth", keep: number[], rnd: () => number = Math.random): number[] {

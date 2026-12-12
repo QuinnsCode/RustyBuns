@@ -4,11 +4,12 @@
 //
 // A trip is walked here, in the walker's own page (or the CLI's process), frame by frame round what's in the way.
 // The sesh hears one `go` (project.ts Live) when it starts and one body when it ends, and everyone else walks the
-// walker there on their own screen (jam.ts walkOthers): an agent can send a person across a field for two messages,
+// walker there on their own screen (jam.ts walkOthers), with the same steering round the same walls: an agent can send a person across a field for two messages,
 // and whatever it costs to think up the trip is the agent's own, in the person's browser.
 import type { Live } from "../project.ts";
 import { body, stand, step, type Input, type Jam } from "./jam.ts";
 import { onStage, stagesOf, type StudioDef } from "./room.ts";
+import { steer, steerTo, type Steer } from "./walk.ts";
 
 export type MarkKind = "door" | "seat" | "stage" | "crowd" | "stack" | "host";
 /** A place to go: its id (what `event_travel` takes), its name, where to stand (x, z) and the way to face there. */
@@ -52,49 +53,36 @@ export function findMark(marks: readonly Mark[], q: string): Mark | null {
 export interface Goal { to: [number, number]; yaw: number | null; run: boolean; label: string }
 export type TripEnd = { ok: true; at: string; secs: number } | { ok: false; why: string };
 
-/** Close enough to the goal, metres; the longest trip, seconds; how many times it steps aside before giving up. */
-export const ARRIVE = 0.25, LONGEST = 180, SIDESTEPS = 6;
+/** The longest trip, seconds. */
+const LONGEST = 180;
 
 /**
  * One body's trips: `go` sets off (standing up first, saying `go` to the sesh) and answers when it ends; `input` is a
- * frame's walk toward the goal for jam.ts step (null: no trip), stepping aside a moment when something stops it;
- * `drive` walks the whole trip for a player with no frames of its own (the CLI's), a body a second on the way.
+ * frame's walk toward the goal for jam.ts step (null: no trip), stepping aside a moment when something stops it
+ * (walk.ts steer); `drive` walks the whole trip for a player with no frames of its own (the CLI's), a body a second.
  */
 export function trips(j: Jam, live: (e: Live) => void) {
-  type Trip = Goal & { t: number; was: number; stuck: number; side: number; dir: number; tries: number; end: (r: TripEnd) => void };
+  type Trip = Goal & { s: Steer; end: (r: TripEnd) => void };
   let trip: Trip | null = null;
   const finish = (r: TripEnd) => { const t = trip; trip = null; live(body(j)); t?.end(r); };
   function go(g: Goal): Promise<TripEnd> {
     if (trip) finish({ ok: false, why: `turned off for ${g.label}` });
     if (j.me.seat) stand(j);
     live({ t: "go", to: [r2(g.to[0]), r2(g.to[1])], ...(g.yaw === null ? {} : { yaw: r2(g.yaw) }), ...(g.run ? { run: true } : {}) });
-    return new Promise((end) => { trip = { ...g, t: 0, was: Infinity, stuck: 0, side: 0, dir: 1, tries: 0, end }; });
+    return new Promise((end) => { trip = { ...g, s: steerTo(g.to), end }; });
   }
   function input(dt: number): Pick<Input, "forward" | "right" | "run"> | null {
     const t = trip;
     if (!t) return null;
     if (j.me.seat) { finish({ ok: false, why: "sat down on the way" }); return null; }
-    t.t += dt;
-    const dx = t.to[0] - j.me.x, dz = t.to[1] - j.me.z, d = Math.hypot(dx, dz);
-    if (d < ARRIVE) {
-      if (t.yaw !== null) j.me.yaw = t.yaw;
-      finish({ ok: true, at: t.label, secs: Math.round(t.t * 10) / 10 });
+    const w = steer(t.s, j.me, dt);
+    if ("end" in w) {
+      if (w.end === "there") { if (t.yaw !== null) j.me.yaw = t.yaw; finish({ ok: true, at: t.label, secs: Math.round(t.s.t * 10) / 10 }); }
+      else finish({ ok: false, why: `something is in the way, ${w.left.toFixed(1)} m short of ${t.label}` });
       return null;
     }
-    if (t.t > LONGEST) { finish({ ok: false, why: `${t.label} is too far: ${d.toFixed(1)} m left` }); return null; }
-    t.stuck = d > t.was - 0.002 ? t.stuck + dt : 0;
-    t.was = d;
-    if (t.side > 0) t.side -= dt;
-    else if (t.stuck > 0.5) {
-      if (++t.tries > SIDESTEPS) { finish({ ok: false, why: `something is in the way, ${d.toFixed(1)} m short of ${t.label}` }); return null; }
-      t.side = 0.4 + 0.2 * t.tries; t.dir = t.tries % 2 ? 1 : -1; t.stuck = 0;
-    }
-    // turn toward it as you go and walk at it; stepping aside, mostly sideways
-    const want = Math.atan2(-dx, -dz);
-    j.me.yaw += Math.atan2(Math.sin(want - j.me.yaw), Math.cos(want - j.me.yaw)) * Math.min(1, 8 * dt);
-    const fx = -Math.sin(j.me.yaw), fz = -Math.cos(j.me.yaw), ux = dx / d, uz = dz / d;
-    const forward = ux * fx + uz * fz, right = -ux * fz + uz * fx;
-    return t.side > 0 ? { forward: forward * 0.3, right: t.dir, run: t.run } : { forward, right, run: t.run };
+    if (t.s.t > LONGEST) { finish({ ok: false, why: `${t.label} is too far: ${w.left.toFixed(1)} m left` }); return null; }
+    return { forward: w.forward, right: w.right, run: t.run };
   }
   async function drive(wait: (ms: number) => Promise<void>, tick = 0.1) {
     let since = 0;
@@ -109,7 +97,7 @@ export function trips(j: Jam, live: (e: Live) => void) {
     go, input, drive,
     stop: (why = "stopped") => { if (trip) finish({ ok: false, why }); },
     /** The trip under way: where to and how long it has been going. */
-    now: () => (trip ? { to: trip.label, at: trip.to, secs: Math.round(trip.t * 10) / 10 } : null),
+    now: () => (trip ? { to: trip.label, at: trip.to, secs: Math.round(trip.s.t * 10) / 10 } : null),
   };
 }
 export type Trips = ReturnType<typeof trips>;
