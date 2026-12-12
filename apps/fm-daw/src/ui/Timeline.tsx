@@ -2,7 +2,8 @@
 // an overview of the whole loop with the view as a box (drag it to scroll, drag
 // its edges to scale, pinch it), zoom buttons, a ruler, and the gestures over
 // the editor (ctrl/cmd + wheel or a trackpad pinch zooms about the pointer,
-// a sideways or shift wheel scrolls, two fingers pinch and pan). The window
+// a sideways or shift wheel scrolls, two fingers pinch and pan). Stood up (`vertical`), the ruler runs down the
+// roll's left side and an up-down wheel or pinch over it works in time. The window
 // math is view.ts; the editors only get the window App works out from it.
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { clamp01 } from "@rustybuns/util";
@@ -28,11 +29,14 @@ export function Timeline(props: {
   follow: boolean;
   onFollow(on: boolean): void;
   onView(change: ViewChange): void;
-  /** The editor area's width, px, for the grid to coarsen by. */
+  /** The editor area's length along time, px, for the grid to coarsen by. */
   onPx(px: number): void;
+  /** Time runs down (the stood-up roll): the ruler runs down its left side, and the wheel and pinch work up and down. */
+  vertical?: boolean;
   children: ReactNode;
 }) {
   const root = useRef<HTMLDivElement>(null);
+  // where the area starts along time and how long it is: left and width, or (vertical) top and height
   const [inset, setInset] = useState({ left: 0, width: 0 });
   const live = useRef(props);
   live.current = props;
@@ -43,7 +47,10 @@ export function Timeline(props: {
     if (!el) return;
     const measure = () => {
       const area = el.querySelector(AREA)?.getBoundingClientRect(), box = el.getBoundingClientRect();
-      const next = area ? { left: Math.round(area.left - box.left), width: Math.round(area.width) } : { left: 0, width: Math.round(box.width) };
+      const down = live.current.vertical;
+      const next = !area ? { left: 0, width: Math.round(down ? box.height : box.width) }
+        : down ? { left: Math.round(area.top - box.top), width: Math.round(area.height) }
+        : { left: Math.round(area.left - box.left), width: Math.round(area.width) };
       setInset((p) => (p.left === next.left && p.width === next.width ? p : next));
     };
     measure();
@@ -57,30 +64,39 @@ export function Timeline(props: {
   useEffect(() => {
     const el = root.current;
     if (!el) return;
-    const frac = (x: number) => {
+    // x and y are the pointer's; time runs along x, or down y when vertical
+    const frac = (x: number, y: number) => {
       const r = el.querySelector(AREA)?.getBoundingClientRect() ?? el.getBoundingClientRect();
-      return clamp01((x - r.left) / Math.max(r.width, 1));
+      return live.current.vertical ? clamp01((y - r.top) / Math.max(r.height, 1)) : clamp01((x - r.left) / Math.max(r.width, 1));
     };
-    const width = () => Math.max(el.querySelector(AREA)?.getBoundingClientRect().width ?? el.clientWidth, 1);
-    const beatAt = (x: number) => { const w = live.current.win; return w.from + frac(x) * w.span; };
+    const length = () => {
+      const r = el.querySelector(AREA)?.getBoundingClientRect();
+      return Math.max(live.current.vertical ? r?.height ?? el.clientHeight : r?.width ?? el.clientWidth, 1);
+    };
+    const beatAt = (x: number, y: number) => { const w = live.current.win; return w.from + frac(x, y) * w.span; };
     const wheel = (e: WheelEvent) => {
       const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
       if (e.ctrlKey || e.metaKey) {
         e.preventDefault();
-        const at = beatAt(e.clientX), k = Math.exp(Math.max(-1, Math.min(1, e.deltaY * unit * 0.01)));
+        const at = beatAt(e.clientX, e.clientY), k = Math.exp(Math.max(-1, Math.min(1, e.deltaY * unit * 0.01)));
         live.current.onView((v, L) => zoomAbout(v, L, k, at));
         return;
       }
-      const dx = e.shiftKey ? (e.deltaX || e.deltaY) : Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : 0;
+      // across: a sideways or shift wheel scrolls (an up-down one is the page's); turned, time runs down, so an
+      // up-down wheel over the roll's area scrolls it, and the page scrolls past the rest
+      const down = live.current.vertical && e.target instanceof Element && !!e.target.closest(AREA);
+      const dx = down ? (Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : 0)
+        : e.shiftKey ? (e.deltaX || e.deltaY) : Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : 0;
       if (!dx) return;
       e.preventDefault();
-      const beats = (dx * unit / width()) * live.current.win.span;
+      const beats = (dx * unit / length()) * live.current.win.span;
       live.current.onView((v, L) => scrollBy(v, L, beats));
     };
     let gesture: { scale: number; at: number } | null = null;
     const scaleOf = (e: Event) => ("scale" in e && typeof e.scale === "number" ? e.scale : 1);
     const xOf = (e: Event) => ("clientX" in e && typeof e.clientX === "number" ? e.clientX : 0);
-    const gStart = (e: Event) => { e.preventDefault(); gesture = { scale: 1, at: beatAt(xOf(e)) }; };
+    const yOf = (e: Event) => ("clientY" in e && typeof e.clientY === "number" ? e.clientY : 0);
+    const gStart = (e: Event) => { e.preventDefault(); gesture = { scale: 1, at: beatAt(xOf(e), yOf(e)) }; };
     const gChange = (e: Event) => {
       if (!gesture) return;
       e.preventDefault();
@@ -90,17 +106,21 @@ export function Timeline(props: {
     };
     const gEnd = () => { gesture = null; };
     let pinch: { d: number; at: number; view: View } | null = null;
-    const two = (t: TouchList) => ({ d: Math.max(Math.abs(t[0].clientX - t[1].clientX), 24), x: (t[0].clientX + t[1].clientX) / 2 });
+    // the fingers' spread and middle along time
+    const two = (t: TouchList) => {
+      const along = (p: Touch) => (live.current.vertical ? p.clientY : p.clientX);
+      return { d: Math.max(Math.abs(along(t[0]) - along(t[1])), 24), x: (t[0].clientX + t[1].clientX) / 2, y: (t[0].clientY + t[1].clientY) / 2 };
+    };
     const tStart = (e: TouchEvent) => {
       if (e.touches.length !== 2) { pinch = null; return; }
       const p = two(e.touches);
-      pinch = { d: p.d, at: beatAt(p.x), view: live.current.view };
+      pinch = { d: p.d, at: beatAt(p.x, p.y), view: live.current.view };
     };
     const tMove = (e: TouchEvent) => {
       if (!pinch || e.touches.length !== 2) return;
       e.preventDefault();
       const p = two(e.touches), start = pinch;
-      const span = start.view.span * (start.d / p.d), from = start.at - frac(p.x) * span;
+      const span = start.view.span * (start.d / p.d), from = start.at - frac(p.x, p.y) * span;
       live.current.onView(() => ({ from, span }));
     };
     const tEnd = (e: TouchEvent) => { if (e.touches.length < 2) pinch = null; };
@@ -128,7 +148,8 @@ export function Timeline(props: {
   const marks = rulerMarks(props.win, inset.width, props.beatsPerBar);
   const whole = props.view.span >= props.loop - 1e-9;
   return (
-    <div className="timeline" ref={root} style={{ "--tl-left": `${inset.left}px`, "--tl-width": inset.width ? `${inset.width}px` : "auto" } as CSSProperties}>
+    <div className={props.vertical ? "timeline vertical" : "timeline"} ref={root}
+      style={(props.vertical ? {} : { "--tl-left": `${inset.left}px`, "--tl-width": inset.width ? `${inset.width}px` : "auto" }) as CSSProperties}>
       <div className="tl-bar">
         <Overview view={props.view} loop={props.loop} tracks={props.tracks} colors={props.colors} onView={props.onView} />
         <div className="tl-tools">
@@ -139,9 +160,10 @@ export function Timeline(props: {
             title="Follow the playhead" aria-label="Follow the playhead"><Icon d={FOLLOW} /></button>
         </div>
       </div>
-      <div className="tl-ruler" style={{ marginLeft: inset.left, width: inset.width || undefined }} aria-hidden>
+      <div className="tl-ruler" style={props.vertical ? { top: inset.left, height: inset.width || undefined } : { marginLeft: inset.left, width: inset.width || undefined }} aria-hidden>
         {marks.map((m) => (
-          <span key={m.at} className={m.major ? "mark major" : "mark"} style={{ left: `${((m.at - props.win.from) / props.win.span) * 100}%` }}>{m.label}</span>
+          <span key={m.at} className={m.major ? "mark major" : "mark"}
+            style={props.vertical ? { top: `${((m.at - props.win.from) / props.win.span) * 100}%` } : { left: `${((m.at - props.win.from) / props.win.span) * 100}%` }}>{m.label}</span>
         ))}
       </div>
       {props.follow && <Follow view={props.view} onView={props.onView} />}

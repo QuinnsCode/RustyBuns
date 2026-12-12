@@ -1454,8 +1454,8 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
           <div className="editor">
             {(() => {
               const lock = editAs === "quantize";
-              const frame = (child: React.ReactNode) => (
-                <Timeline view={shownView} win={win} loop={L} beatsPerBar={BEATS_PER_BAR} tracks={project.tracks} colors={paint}
+              const frame = (child: React.ReactNode, vertical = false) => (
+                <Timeline vertical={vertical} view={shownView} win={win} loop={L} beatsPerBar={BEATS_PER_BAR} tracks={project.tracks} colors={paint}
                   follow={follow} onFollow={setFollow} onView={changeView} onPx={setEditorPx}>{child}</Timeline>
               );
               if (editAs === "audio") {
@@ -1490,8 +1490,8 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
                   onNotes={(notes: Note[], group?: string) => commit({ t: "notes", track: selected, notes: shown.back(notes) }, { group })}
                   onPreview={(m, on) => (on ? noteOn(`roll:${m}`, selected, m, 0.8) : noteOff(`roll:${m}`))} />;
               }
-              // stood up, time runs down the roll: the Timeline's ruler and zoom run across, so the roll shows the window on its own
-              return rollUp ? roll : frame(roll);
+              // stood up, time runs down the roll, and the Timeline's ruler, wheel and pinch with it
+              return frame(roll, rollUp);
             })()}
           </div>
           <Panel layout={panel} onLayout={setPanel} dev={dev} onDev={setDev} render={device} />
