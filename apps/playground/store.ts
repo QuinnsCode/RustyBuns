@@ -1,7 +1,7 @@
 // The walk-in store: the same shelves as the flat wall below it, built in three.js as a video store in the empty yellow rooms (the
 // owner's "backrooms" ask, and their photos of real stores): yellow paper walls, a tiled ceiling full of light panels, dark
 // blue-grey carpet, a haze. Each section is an aisle between freestanding double-sided units with blue slatwall end caps and a sign
-// hanging over its mouth; empty aisles go on past them into the haze, then the store starts again (it loops). Along the back wall: tapered units,
+// hanging over its mouth; numbered aisles, stocked with the catalog again, go on past them into the haze, then the store starts again (it loops). Along the back wall: tapered units,
 // the store's name and a TV per aisle. Every app is a tape standing face out on a shelf, its insert drawn here from its screenshot.
 // You walk the front walkway between aisles (← →), walk in (↑) and turn to the left or right shelf (← →), back out (↓); buttons
 // and swipes do the same. The page hands over what is on the shelves as `window.__stock` and says "store:stock" when a search
@@ -342,6 +342,25 @@ if (ok && box && canvas) {
     for (const z of [G.back - 0.025, G.front + 0.025]) add(world, new THREE.BoxGeometry(G.deep + 0.06, G.tall + 0.06, 0.05), [blue, blue, blue, blue, slat, slat], x, (G.tall + 0.06) / 2, z);
   };
 
+  // An app's cover, back and spine, drawn once a stocking and shared by every copy of its tape (the numbered aisles repeat them).
+  type Looks = [art: THREE.MeshStandardMaterial, back: THREE.MeshStandardMaterial, spine: THREE.MeshStandardMaterial];
+  let drawn = new Map<App, Looks>();
+  const looks = (a: App) => {
+    const had = drawn.get(a);
+    if (had) return had;
+    const h = hue(a.name);
+    const art = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.35 });
+    const backArt = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.35 });
+    const spineMat = new THREE.MeshStandardMaterial({ color: "#0b0b0d", roughness: 0.4 });
+    void Promise.all([picture(a, true), fontsReady]).then(([img]) => {
+      art.map = insert(a, img, h); backArt.map = back(a, img, h); spineMat.map = spine(a, h); spineMat.color.set("#ffffff");
+      art.needsUpdate = backArt.needsUpdate = spineMat.needsUpdate = true;
+    });
+    const made: Looks = [art, backArt, spineMat];
+    drawn.set(a, made);
+    return made;
+  };
+
   /** Tapes on one face of a unit: upright near the shelf's edge, leaning back a touch, eye level first, each row centred along it.
    *  Says how far along the shelf (z) its tapes reach, end to end, so a narrow screen knows how much there is to slide past. */
   const stockFace = (apps: App[], x: number, side: 1 | -1): Reach => {
@@ -354,14 +373,7 @@ if (ok && box && canvas) {
     apps.forEach((a, i) => {
       const row = Math.floor(i / per), col = i % per, inRow = Math.min(per, apps.length - row * per);
       const shelf = (G.fill[row] ?? 0.5) + 0.012;
-      const h = hue(a.name);
-      const art = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.35 });
-      const backArt = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.35 });
-      const spineMat = new THREE.MeshStandardMaterial({ color: "#0b0b0d", roughness: 0.4 });
-      void Promise.all([picture(a, true), fontsReady]).then(([img]) => {
-        art.map = insert(a, img, h); backArt.map = back(a, img, h); spineMat.map = spine(a, h); spineMat.color.set("#ffffff");
-        art.needsUpdate = backArt.needsUpdate = spineMat.needsUpdate = true;
-      });
+      const [art, backArt, spineMat] = looks(a);
       const base = new THREE.Vector3(x + side * (G.deep / 2 - 0.07), shelf + CASE.h / 2, zc + (col - (inRow - 1) / 2) * slot * side);
       const m = add(world, caseGeo, [spineMat, spineMat, plastic, plastic, art, backArt], base.x, base.y, base.z);
       m.rotation.order = "YXZ";
@@ -382,10 +394,15 @@ if (ok && box && canvas) {
     dispose(world);
     world.clear();
     faces = [];
+    drawn = new Map<App, Looks>();
     const sections = Stock(field(window, "__stock") ?? []).filter((s) => s.apps.length);
     fontsReady = brandFonts(sections.flatMap((s) => s.apps));
     // Aisles: one per section, then empty ones going on into the haze. Unit i stands at x = i * pitch; aisle j runs between units j and j+1.
     const count = sections.length + EMPTY;
+    // The numbered aisles past the sections carry the whole catalog again, ten tapes each, picking up where the last left off and
+    // wrapping round, so no shelf in the store stands bare and every app is down one of them too.
+    const all = sections.flatMap((s) => s.apps);
+    const extra = (k: number) => (all.length ? Array.from({ length: 10 }, (_, i) => all[(k * 10 + i) % all.length] ?? []).flat() : []);
     const right = count * G.pitch;
     for (let i = 0; i < count; i++) gondola(i * G.pitch);
     aisles = Array.from({ length: count }, (_, j) => {
@@ -393,11 +410,13 @@ if (ok && box && canvas) {
       const x = j * G.pitch + G.pitch / 2;
       const name = s ? [s.sign[0], s.sign[1]].filter(Boolean).join(" ") : `Aisle ${j + 1}`;
       const reach: Record<-1 | 1, Reach> = { [-1]: [0, 0], 1: [0, 0] };
-      if (s) {
-        const half = Math.ceil(s.apps.length / 2);
-        reach[-1] = stockFace(s.apps.slice(0, half), j * G.pitch, 1);
-        reach[1] = stockFace(s.apps.slice(half), (j + 1) * G.pitch, -1);
-        if (s.apps[0]) tvOf(world, s.apps[0], x, 2.62, 0.52);
+      const apps = s ? s.apps : extra(j - sections.length);
+      if (apps.length) {
+        // Half each side; a lone tape stands on both, so neither shelf is bare.
+        const half = Math.ceil(apps.length / 2);
+        reach[-1] = stockFace(apps.slice(0, half), j * G.pitch, 1);
+        reach[1] = stockFace(apps.length > 1 ? apps.slice(half) : apps, (j + 1) * G.pitch, -1);
+        if (s && s.apps[0]) tvOf(world, s.apps[0], x, 2.62, 0.52);
       }
       // The sign hanging over the aisle's mouth: the section's name, or just its number.
       const face = signFace(1.3, 0.34, s ? s.sign : [`Aisle ${j + 1}`], s ? "#1c3fa8" : "#2a3550", ["#ffffff", "#c9d3ea"], ["#ffd23f", "#8a6a00"]);

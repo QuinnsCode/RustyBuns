@@ -56,13 +56,14 @@ async function store(w: number, h: number) {
   return tab;
 }
 
-/** The tapes a tap anywhere on the shelves turns over (a touch down and up every 20 px), clear of the top corner's
+/** The tapes a tap anywhere on the shelves turns over (a touch down and up every 40 px: a tape is about 90 px wide and 140 tall
+ *  at this size), clear of the top corner's
  *  Classic site and the bar at the bottom. The touches go in order in one burst. */
 async function tapAcross(tab: Tab, w: number, h: number) {
   await tab.eval("(window.__turned = [], 1)");
   const taps: Promise<unknown>[] = [];
-  for (let y = 80; y < h - 150; y += 20)
-    for (let x = 10; x < w; x += 20)
+  for (let y = 80; y < h - 150; y += 40)
+    for (let x = 10; x < w; x += 40)
       taps.push(
         tab.call("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] }),
         tab.call("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }),
