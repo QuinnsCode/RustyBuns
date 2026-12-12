@@ -1,0 +1,14 @@
+/* Learn's map of the paths (src/learn-map.ts). House tokens from brand.css. */
+.lm { display: block; width: 100%; height: auto; font: 500 15px var(--qs-body), system-ui, sans-serif; }
+.lm-axes line { stroke: var(--qs-line); stroke-width: 2; }
+.lm-axes text { fill: var(--qs-soft); font-size: 13px; letter-spacing: .04em; }
+.lm-axes .lm-axis { fill: var(--qs-text); font-weight: 700; }
+.lm-dot circle { fill: var(--qs-main); stroke: var(--qs-bg); stroke-width: 3; transition: r .15s; }
+.lm-dot[data-level="explore"] circle { fill: var(--qs-bg); stroke: var(--qs-main); }
+.lm-dot.done circle { fill: var(--qs-panel); stroke: var(--qs-soft); }
+.lm-tick { fill: none; stroke: var(--qs-text); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.lm-dot text { fill: var(--qs-text); }
+.lm-dot:hover circle, .lm-dot:focus-visible circle { r: 13; stroke: var(--qs-text); }
+.lm-dot:focus-visible { outline: none; }
+.lm-dot:hover text, .lm-dot:focus-visible text { fill: var(--qs-main-text); }
+@media (prefers-reduced-motion: reduce) { .lm-dot circle { transition: none; } }

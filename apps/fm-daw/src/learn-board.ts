@@ -8,10 +8,12 @@
 // entries with a drawn plate (learn/plates.ts), a row per group that scrolls sideways. A path whose every lesson is
 // finished moves off the shelf into "Finished" at the bottom. Kept in this browser, no account.
 import "./learn-board.css";
+import "./learn-map.css";
 import { check } from "@rustybuns/util/guard";
 import { learnDone } from "./lessons-done.ts";
 import { plate } from "./learn/plates.ts";
-import { ICON, iconSvg, learnPathOf, TOUR_PAGE, type LearnPath } from "./paths.ts";
+import { ICON, iconSvg, LEARN_PATHS, learnPathOf, TOUR_PAGE, type LearnPath } from "./paths.ts";
+import { learnMap } from "./learn-map.ts";
 import { arrange, keepLearnView, LearnView, learnView, QUIZ, SAY, tuned } from "./learn-view.ts";
 
 // lucide (ISC): sliders-horizontal, sparkles, compass
@@ -172,7 +174,7 @@ export function mountLearnBoard(box: HTMLElement, o: { body?: (p: LearnPath) => 
     const done = learnDone(), shown = arrange(view).filter((s) => !s.hidden);
     const reading = shown.filter((s) => !finished(s.path, done)), read = shown.filter((s) => finished(s.path, done));
     for (const s of reading) list.append(card(s.path));
-    wrap.append(bar, shelf(reading.map((s) => s.path)), list);
+    wrap.append(bar, shelf(reading.map((s) => s.path)), list, map());
     if (read.length) {
       // a path read to the end leaves the shelf: its volume waits here, folded, to read again
       const fin = el("section", "lb-finished"), h = el("h3");
@@ -186,6 +188,20 @@ export function mountLearnBoard(box: HTMLElement, o: { body?: (p: LearnPath) => 
   }
 
   /** The shelf: a spine per path still to read, its height its length; a press goes to that path's page. */
+/** The map (#7942): every path a dot, how hard across and how much maths up; a dot goes to its path's page. */
+  function map(): HTMLElement {
+    const sec = el("section", "lb-map"), done = learnDone(), fig = el("div");
+    sec.setAttribute("aria-label", "Where each path sits");
+    fig.innerHTML = learnMap(LEARN_PATHS, (p) => hrefOf(p.id), (p) => finished(p, done));
+    fig.addEventListener("click", (e) => {
+      const id = e.target instanceof Element ? e.target.closest<SVGAElement>("a.lm-dot")?.dataset.path : undefined;
+      if (!id || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault(); go(id);
+    });
+    sec.append(el("h3", undefined, "Where each path sits"), fig);
+    return sec;
+  }
+
   function shelf(ps: readonly LearnPath[]): HTMLElement {
     const nav = el("nav", "lb-shelf"), done = learnDone();
     nav.setAttribute("aria-label", "Paths");

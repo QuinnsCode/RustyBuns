@@ -1,7 +1,7 @@
 // Learn's paths (#7356), on the front door's Learn shelf in headless Chrome over CDP: a first visit is asked the short
 // tune-your-view quiz, one tap per question; "build a pedal", grown up, has set up gear puts Electrical engineering on
 // top, with its Circuit basics lessons, and leaves some paths hidden. "See everything" shows every path, a reload keeps the
-// view, and "Tune my view again" asks again. A wrong shape in the key reads as a first visit. A card or a spine goes to its
+// view, and "Tune my view again" asks again. The map under the cards has a dot per path; a dot goes to its path. A wrong shape in the key reads as a first visit. A card or a spine goes to its
 // path's own page (#7940): its lessons and one Start, ?path= in the URL, and Back comes home to the cards.
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, openTab } from "../../../scripts/chrome.ts";
@@ -47,6 +47,13 @@ test.skipIf(!hasChrome)("the tune-your-view quiz puts the chosen path on top, an
     await page(`history.back()`);
     await until("page 1 after Back", "!document.querySelector('.lb-volume') && !!document.querySelector('.lb-path') && !location.search.includes('path=')");
     await page(`document.querySelector('.lb-path[data-path="ee"]').click()`);
+    await page(`document.querySelector(".lb-back").click()`);
+    // the map (#7942): every path a dot, the hidden ones too, none ticked yet; a dot goes to its path's page
+    await until("the map", "!!document.querySelector('.lb-map .lm-dot')");
+    expect(await page<string[]>(`[...document.querySelectorAll(".lb-map .lm-dot")].map((d) => d.dataset.path)`)).toEqual(LEARN_PATHS.map((p) => p.id));
+    expect(await page<string[]>(`[...document.querySelectorAll(".lb-map .lm-dot.done")].map((d) => d.dataset.path)`)).toEqual([]);
+    await page(`document.querySelector('.lm-dot[data-path="ee"]').dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }))`);
+    expect(await page<[string | undefined, string]>(`[document.querySelector(".lb-volume")?.dataset.path, location.search]`)).toEqual(["ee", "?path=ee"]);
     await page(`document.querySelector(".lb-back").click()`);
     expect(await page<boolean>(`!!document.querySelector('.lb-path[data-path="ee"]') && !document.querySelector(".lb-volume")`)).toBe(true);
     expect(tuned.length).toBeLessThan(LEARN_PATHS.length);

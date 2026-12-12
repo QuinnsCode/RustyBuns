@@ -96,3 +96,6 @@ a.lb-path:hover, a.lb-path:focus-visible { transform: translateY(-3px); box-shad
 @media (max-width: 760px) { .lb-entry { width: 210px; } .lb-spine { width: 50px; } .lb-spine-name { font-size: 15px; } }
 @media (prefers-reduced-motion: reduce) { .lb-spine, .lb-entry > a, a.lb-path { transition: none; } .lb-spine:hover, .lb-entry > a:hover, a.lb-path:hover { transform: none; } }
 .lb, .lb-board > *, .lb-paths > *, .lb-volume > *, .lb-lessons { min-width: 0; }
+/* the map of the paths (#7942, src/learn-map.ts): under the cards on page 1, one dot per path */
+.lb-map { display: grid; gap: 10px; margin-top: 18px; padding: clamp(10px, 3vw, 20px); border-radius: 18px; background: color-mix(in srgb, var(--qs-bg) 88%, transparent); box-shadow: 0 0 0 1px var(--qs-line); }
+.lb-map h3 { margin: 0; color: var(--qs-soft); font: 700 13px/1 var(--qs-body), sans-serif; letter-spacing: .16em; text-transform: uppercase; }
