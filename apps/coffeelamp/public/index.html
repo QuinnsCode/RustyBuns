@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Coffee Lamp</title>
+<meta name="description" content="A lava lamp of coffee: dark oil-painting swirls on a brass base. Roast it light or dark, pour in creamer, stir it with a drag, or let it fill the whole screen.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M12 3h8l1 6H11z' fill='%23d9a54e'/%3E%3Cpath d='M11 9h10c3 6 3 12-1 15h-8c-4-3-4-9-1-15z' fill='%233a1d0e'/%3E%3Cpath d='M13 14c3 1 4 4 2 7' stroke='%23e8cfa6' stroke-width='1.5' fill='none'/%3E%3Cpath d='M10 24h12l2 6H8z' fill='%23d9a54e'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Russo+One&family=Exo+2:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--ink:#f3e6d3;--dim:#b9a58c;--gold:#e0b25c;--mallow:#f7efe2;--mallow-ink:#3a2214}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#0e0806;color:var(--ink);font:16px/1.5 "Exo 2",system-ui,sans-serif;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+body.asleep canvas{cursor:none}
+header{position:fixed;left:16px;top:14px;right:16px;pointer-events:none;transition:opacity .6s}
+h1{font:400 clamp(26px,4vw,40px)/1.05 "Russo One",sans-serif;margin:0;letter-spacing:.01em}
+header p{margin:4px 0 0;color:var(--dim);font-size:15px}
+body.asleep header,body.full header{opacity:0}
+/* The controls are a marshmallow: soft and pale, they sink out of sight when you leave them be and bob back up when you move. */
+.desk{position:fixed;left:50%;bottom:16px;width:min(620px,calc(100% - 32px));display:flex;align-items:center;gap:20px;padding:12px 16px 12px 22px;
+  border-radius:28px;color:var(--mallow-ink);background:radial-gradient(120% 140% at 30% 15%,#fffaf2,var(--mallow) 55%,#e9dcc8);
+  box-shadow:inset 0 -6px 12px rgba(160,120,80,.25),inset 0 3px 6px rgba(255,255,255,.8),0 14px 30px rgba(0,0,0,.45);
+  transform:translate(-50%,0);transition:transform .7s cubic-bezier(.5,0,.8,.4),opacity .7s}
+.desk.up{animation:bubble .95s cubic-bezier(.3,1.3,.5,1) both,bob 3.4s ease-in-out .95s infinite}
+.desk.down{transform:translate(-50%,140%) scale(.88,.72);opacity:0;pointer-events:none}
+@keyframes bubble{0%{transform:translate(-50%,140%) scale(.82,.6);opacity:0}45%{opacity:1}60%{transform:translate(-50%,-12%) scale(1.07,.92)}
+  80%{transform:translate(-50%,4%) scale(.97,1.04)}100%{transform:translate(-50%,0) scale(1)}}
+@keyframes bob{0%,100%{transform:translate(-50%,0)}50%{transform:translate(-50%,-4px) rotate(-.4deg)}}
+label{flex:1;display:grid;gap:0;font-weight:600;font-size:14px}
+label span{display:flex;justify-content:space-between;color:#7a5a44;font-weight:400;font-size:12.5px;font-style:italic}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:40px;background:transparent;margin:0;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:8px;background:var(--track);box-shadow:inset 0 1px 2px rgba(0,0,0,.35)}
+input[type=range]::-moz-range-track{height:8px;border-radius:8px;background:var(--track)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-9px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3d6,var(--gold) 55%,#8a6420);box-shadow:0 2px 5px rgba(0,0,0,.45)}
+input[type=range]::-moz-range-thumb{width:26px;height:26px;border:0;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3d6,var(--gold) 55%,#8a6420)}
+input:focus-visible,button:focus-visible{outline:2px solid #b5774a;outline-offset:3px;border-radius:10px}
+#roast{--track:linear-gradient(90deg,#c58a3e,#6b3a17,#1a0b05)}
+#cream{--track:linear-gradient(90deg,#2a160b,#8f6a48,#efdcbc)}
+#fill{flex:none;display:grid;place-items:center;width:48px;height:48px;border:0;border-radius:50%;cursor:pointer;color:var(--mallow);
+  background:radial-gradient(circle at 35% 30%,#7a4a2a,#3a1d0e);box-shadow:inset 0 2px 3px rgba(255,255,255,.2),0 3px 6px rgba(0,0,0,.35)}
+#fill svg{width:22px;height:22px}
+#fill .out{display:none}body.full #fill .in{display:none}body.full #fill .out{display:block}
+@media(max-width:600px){.desk{bottom:80px}}
+@media(max-width:480px){.desk{gap:12px;padding:10px 12px 10px 16px}}
+@media(prefers-reduced-motion:reduce){.desk.up{animation:none}.desk{transition:opacity .3s}.desk.down{transform:translate(-50%,0)}}
+</style></head><body>
+<canvas id="c" aria-label="A coffee lamp: dark marbled coffee inside a glowing glass on a brass base"></canvas>
+<header><h1>Coffee Lamp</h1><p>Drag across the coffee to stir. Raise the creamer to pour some in.</p></header>
+<div class="desk up" id="desk">
+  <label for="roast">Roast<input id="roast" type="range" min="0" max="100" value="70"><span><i>Light</i><i>Dark</i></span></label>
+  <label for="cream">Creamer<input id="cream" type="range" min="0" max="100" value="0"><span><i>Black</i><i>Lots</i></span></label>
+  <button id="fill" type="button" aria-pressed="false" aria-label="Fill the screen with coffee" title="Fill the screen (F)">
+    <svg class="in" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+    <svg class="out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+  </button>
+</div>
+<script>{
+const c = document.getElementById("c");
+const gl = c.getContext("webgl", { antialias: true, premultipliedAlpha: false });
+const roastIn = document.getElementById("roast"), creamIn = document.getElementById("cream"), fillBtn = document.getElementById("fill"), desk = document.getElementById("desk");
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// The faders and the fill, remembered in this browser.
+try { const s = JSON.parse(localStorage.getItem("coffee-lamp") || "{}"); if (s.roast != null) roastIn.value = s.roast; if (s.cream != null) creamIn.value = s.cream; } catch {}
+const save = () => { try { localStorage.setItem("coffee-lamp", JSON.stringify({ roast: +roastIn.value, cream: +creamIn.value })); } catch {} };
+roastIn.addEventListener("input", save); creamIn.addEventListener("input", save);
+
+// Fill: the coffee takes the whole screen (and the browser goes full screen where it allows). Leaving full screen leaves the fill.
+let full = false;
+const fill = (on) => {
+  full = on; document.body.classList.toggle("full", on); fillBtn.setAttribute("aria-pressed", String(on));
+  fillBtn.setAttribute("aria-label", on ? "Back to the lamp" : "Fill the screen with coffee");
+  try { if (on && !document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {}); else if (!on && document.fullscreenElement) document.exitFullscreen?.().catch(() => {}); } catch {}
+};
+fillBtn.addEventListener("click", () => fill(!full));
+document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && full) fill(false); });
+addEventListener("keydown", (e) => { if ((e.key === "f" || e.key === "F") && !e.metaKey && !e.ctrlKey && !(e.target instanceof HTMLInputElement && e.target.type === "text")) fill(!full); });
+
+// The controls sink after a few still seconds and bubble back up on any move, tap or key. Not while a hand is on them.
+let idle = 0, onDesk = false, first = true; // the first look stays up longer, so people see the faders are there
+const wake = () => {
+  clearTimeout(idle);
+  if (desk.classList.contains("down")) { desk.classList.remove("down"); void desk.offsetWidth; desk.classList.add("up"); document.body.classList.remove("asleep"); }
+  idle = setTimeout(sleep, first ? 6000 : 2600); first = false;
+};
+const sleep = () => {
+  if (onDesk || desk.querySelector(":focus-visible")) { idle = setTimeout(sleep, 2600); return; }
+  desk.classList.remove("up"); desk.classList.add("down"); document.body.classList.add("asleep");
+};
+desk.addEventListener("pointerenter", () => { onDesk = true; }); desk.addEventListener("pointerleave", () => { onDesk = false; });
+for (const ev of ["pointermove", "pointerdown", "keydown", "wheel"]) addEventListener(ev, wake, { passive: true });
+wake();
+
+// What is in the glass eases toward the faders: roast quickly, creamer only as fast as it pours.
+const state = { roast: roastIn.value / 100, cream: creamIn.value / 100, pour: 0, pourLen: 0 };
+// A handle for probes and agents: set the faders, fill the screen, read where things are.
+window.coffeeLamp = {
+  set({ roast, cream } = {}) { for (const [el, v] of [[roastIn, roast], [creamIn, cream]]) if (typeof v === "number" && v >= 0 && v <= 100) { el.value = String(v); el.dispatchEvent(new Event("input", { bubbles: true })); } },
+  fill, wake,
+  state: () => ({ roast: +roastIn.value, cream: +creamIn.value, inGlass: Math.round(state.cream * 100), pouring: state.pour > .1, full }),
+};
+
+if (!gl) { document.querySelector("header p").textContent = "This browser has no WebGL, so the lamp can't light."; }
+else {
+const VERT = "attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}";
+const FRAG = `precision highp float;
+uniform vec2 uRes; uniform float uTime; uniform vec2 uStir;
+uniform float uRoast, uCream, uPour, uPourLen, uFull;
+const vec3 creamC=vec3(.86,.72,.54);
+float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float noise(vec2 p){vec2 i=floor(p),f=fract(p),u=f*f*(3.-2.*f);
+  return mix(mix(hash(i),hash(i+vec2(1,0)),u.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),u.x),u.y);}
+float fbm(vec2 p){float v=0.,a=.5;mat2 m=mat2(1.6,1.2,-1.2,1.6);for(int i=0;i<5;i++){v+=a*noise(p);p=m*p;a*=.5;}return v;}
+// The glass's half-width at height y: narrow at the top, widest a third of the way up, pinched where it meets the base.
+float glassR(float y){return .15+.13*smoothstep(.62,-.3,y)-.06*smoothstep(-.32,-.56,y);}
+// The coffee at q, unlit: an oil painting, noise warped by noise warped by noise, drifting up; f comes back for the lighting.
+vec3 coffee(vec2 q, out float f){
+  vec3 base=mix(vec3(.24,.12,.045),vec3(.035,.018,.012),uRoast);
+  vec3 mid=mix(vec3(.55,.31,.11),vec3(.16,.08,.04),uRoast);
+  vec3 vein=mix(vec3(.95,.68,.32),vec3(.62,.42,.2),uRoast);
+  q+=uStir;float t=uTime*.035;
+  vec2 w=vec2(fbm(q+vec2(0.,-t*2.)),fbm(q+vec2(5.2,1.3)+t));
+  vec2 w2=vec2(fbm(q+3.*w+vec2(1.7,9.2)+.6*t),fbm(q+3.*w+vec2(8.3,2.8)-t));
+  f=fbm(q+3.5*w2);
+  vec3 cof=mix(base,mid,smoothstep(.45,.9,f)*.65);
+  cof=mix(cof,vein*.6,smoothstep(.55,.95,w2.y)*.25);
+  // Thin sand-painting veins that follow the flow; creamer turns them pale and widens them.
+  float layer=abs(fract(f*10.+w2.x*2.)-.5);
+  cof+=mix(vein,creamC,uCream)*(1.-smoothstep(0.,.03+.03*uCream,layer))*(.32+.12*uCream)*smoothstep(.35,.75,f);
+  // Creamer clouds the coffee and marbles through it in ribbons, more of both the more is in.
+  cof=mix(cof,mix(mid,creamC,.5),uCream*.3);
+  float ribbon=smoothstep(.66-.28*uCream,.86-.22*uCream,f+w2.x*.35);
+  return mix(cof,creamC*mix(.75,1.,f),ribbon*uCream*.5);
+}
+// The pour: how much of the falling stream is at p, from the top (y=top) down to where it has reached.
+float stream(vec2 p,float top,float bottom,float spread){
+  float land=top-uPourLen*(top-bottom);
+  float sx=abs(p.x-sin(p.y*9.+uTime*3.)*.02)-.012*uPour*(1.+spread*smoothstep(land+.25,land,p.y));
+  return (1.-smoothstep(0.,.012,sx))*step(land,p.y)*step(p.y,top)*uPour;
+}
+void main(){
+  float s=min(uRes.x,uRes.y);float f;
+  if(uFull>.5){
+    // The whole screen is the cup: bigger swirls, lit warm from below, darker at the edges.
+    vec2 p=(gl_FragCoord.xy-.5*uRes)/s*2.;vec2 top=.5*uRes/s*2.;
+    vec3 col=coffee(vec2(p.x*1.2,p.y*.9),f);
+    float vig=1.-smoothstep(.4,1.5,length(p/vec2(top.x*1.1,top.y*1.3)));
+    col*=(.55+.75*vig)*(.9+.35*smoothstep(top.y,-top.y,p.y));
+    col=mix(col,creamC*(.85+.15*f),stream(p,top.y,-top.y*.9,2.)*.75);
+    col+=(hash(gl_FragCoord.xy+fract(uTime))-.5)*.018;
+    gl_FragColor=vec4(col,1.);return;
+  }
+  vec2 p=(gl_FragCoord.xy-.5*uRes)/s*2.5; p.y+=.02;
+  // The room: dark and warm, lit by the lamp.
+  float glow=exp(-length((p-vec2(0.,-.05))*vec2(1.,.7))*1.7);
+  vec3 col=vec3(.05,.028,.016)+vec3(.5,.26,.1)*glow*.42;
+  if(p.y<-.93){float d=-.93-p.y;col=mix(vec3(.13,.07,.035),vec3(.06,.03,.015),smoothstep(0.,.5,d));
+    col+=vec3(.55,.3,.12)*exp(-abs(p.x)*2.2)*exp(-d*5.)*.4;}
+  // The base: a brass frustum, with a lit band where the bulb sits.
+  if(p.y<-.55&&p.y>-.93){float t=(-.55-p.y)/.38;float r=mix(.16,.3,t);
+    if(abs(p.x)<r){float x=p.x/r;float sh=.55+.45*sqrt(max(0.,1.-x*x));
+      vec3 brass=mix(vec3(.36,.22,.08),vec3(.9,.7,.36),sh*sh)*(.65+.35*sin(x*1.5+.4));
+      brass+=vec3(1.,.9,.7)*exp(-pow((x+.35)*6.,2.))*.3;
+      if(t<.09)brass=mix(brass,vec3(1.,.7,.33),.5*(1.-t/.09));
+      col=brass;}}
+  // The cap: a short brass cone.
+  if(p.y>.62&&p.y<.84){float t=(p.y-.62)/.22;float r=mix(.15,.06,t);
+    if(abs(p.x)<r){float x=p.x/r;float sh=.5+.5*sqrt(max(0.,1.-x*x));
+      col=mix(vec3(.32,.2,.07),vec3(.85,.66,.34),sh*sh)+vec3(1.,.9,.7)*exp(-pow((x+.4)*6.,2.))*.25;}}
+  // The stream above the lamp, falling into the cap.
+  float wob=sin(p.y*18.+uTime*9.)*.006*uPour;float sw=.011*uPour;
+  if(p.y>.62&&abs(p.x-wob)<sw){float x=(p.x-wob)/sw;col=creamC*(.75+.3*sqrt(max(0.,1.-x*x)));}
+  // The glass and what is in it.
+  if(p.y>=-.55&&p.y<=.62){float r=glassR(p.y);
+    if(abs(p.x)<r){float x=p.x/r;
+      vec3 cof=coffee(vec2(p.x*2.6,p.y*1.5),f);
+      cof=mix(cof,creamC*(.85+.15*f),stream(p,.62,-.43,3.)*.85);
+      // Lit from the bulb below: brighter low down and through the middle, darker at the sides of the glass.
+      float body=sqrt(max(0.,1.-x*x));
+      cof*=(.6+.8*body)*(.85+.6*smoothstep(.6,-.55,p.y));
+      cof+=vec3(1.,.5,.18)*.09*smoothstep(-.2,-.55,p.y)*body;
+      // The glass: a dark rim, a long highlight on the left, a faint one on the right.
+      cof=mix(cof,vec3(.03,.018,.01),smoothstep(.86,1.,abs(x))*.7);
+      cof+=vec3(1.,.96,.9)*exp(-pow((x+.55)*7.,2.))*.16;
+      cof+=vec3(1.,.9,.8)*exp(-pow((x-.7)*12.,2.))*.05;
+      col=cof;}}
+  col+=(hash(gl_FragCoord.xy+fract(uTime))-.5)*.018;
+  gl_FragColor=vec4(col,1.);
+}`;
+const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s)); return s; };
+const prog = gl.createProgram();
+gl.attachShader(prog, sh(gl.VERTEX_SHADER, VERT)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FRAG)); gl.linkProgram(prog); gl.useProgram(prog);
+gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+const loc = gl.getAttribLocation(prog, "a"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+const U = (n) => gl.getUniformLocation(prog, n);
+const u = { res: U("uRes"), time: U("uTime"), stir: U("uStir"), roast: U("uRoast"), cream: U("uCream"), pour: U("uPour"), pourLen: U("uPourLen"), full: U("uFull") };
+
+// Stirring: a drag pushes the swirl along, and it drifts back slowly.
+const stir = { x: 0, y: 0, vx: 0, vy: 0 }; let last = null;
+c.addEventListener("pointerdown", (e) => { last = { x: e.clientX, y: e.clientY }; c.setPointerCapture(e.pointerId); });
+c.addEventListener("pointermove", (e) => { if (!last) return; const k = 2.5 / Math.min(innerWidth, innerHeight);
+  stir.vx -= (e.clientX - last.x) * k * .9; stir.vy += (e.clientY - last.y) * k * .9; last = { x: e.clientX, y: e.clientY }; });
+const up = () => { last = null; }; c.addEventListener("pointerup", up); c.addEventListener("pointercancel", up);
+
+const fit = () => { const d = Math.min(devicePixelRatio || 1, 1.5); c.width = Math.round(innerWidth * d); c.height = Math.round(innerHeight * d); gl.viewport(0, 0, c.width, c.height); };
+addEventListener("resize", fit); fit();
+const t0 = performance.now(); let prev = t0;
+const frame = (ms) => {
+  const dt = Math.min(.05, Math.max(0, (ms - prev) / 1000)); prev = ms;
+  const t = reduced ? 40 : (ms - t0) / 1000 + 40;
+  state.roast += (roastIn.value / 100 - state.roast) * Math.min(1, dt * 2);
+  const want = creamIn.value / 100, gap = want - state.cream;
+  if (gap > 0) state.cream += Math.min(gap, dt * .12); else state.cream += gap * Math.min(1, dt * 1.5);
+  // Pouring while there is creamer still to go in: the stream thickens, reaches down, then thins and stops.
+  const pouring = gap > .004 && !reduced;
+  state.pour += ((pouring ? 1 : 0) - state.pour) * Math.min(1, dt * (pouring ? 5 : 2.5));
+  state.pourLen = pouring ? Math.min(1, state.pourLen + dt * 1.6) : (state.pour < .05 ? 0 : state.pourLen);
+  stir.x += stir.vx; stir.y += stir.vy; stir.vx *= .9; stir.vy *= .9; stir.x *= .995; stir.y *= .995;
+  gl.uniform2f(u.res, c.width, c.height); gl.uniform1f(u.time, t); gl.uniform2f(u.stir, stir.x, stir.y);
+  gl.uniform1f(u.roast, state.roast); gl.uniform1f(u.cream, state.cream); gl.uniform1f(u.pour, state.pour); gl.uniform1f(u.pourLen, state.pourLen); gl.uniform1f(u.full, full ? 1 : 0);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  requestAnimationFrame(frame);
+};
+requestAnimationFrame(frame);
+}
+}</script>
+<script type="module" src="menu.js"></script>
+</body></html>

@@ -1701,6 +1701,19 @@ Every Qollab Studio page with the top bar has one chip in the top-right corner: 
 
 </details>
 
+### The 3D rooms draw less when you are still or on battery
+
+The jam room, the gear room and Speakers stop drawing every screen refresh when nothing needs it. After 8 seconds with no touch, key, mouse or pad, and nothing playing, a room draws 30 times a second (20 on battery). On battery it never draws more than 60 a second, which halves the work on a 120 Hz laptop screen, and it draws at most 1.25 pixels a point. Walking, the clock and the sound still run every frame, and the music is never slowed. Pick **You > Look > Battery**: **Auto** (the default), **Saver** (saves on the mains too) or **Full power** (never saves).
+
+<details><summary>More</summary>
+
+- The rule is `apps/fm-daw/src/power.ts` (pure). `src/power-watch.ts` feeds it on the page: your pick from the You record (`power`), the Battery Status API where the browser has it (Chrome; elsewhere Auto saves only while idle), and the last input. A page's own draw loop asks `pacer()`; the jam room's look (`runningLook` in `src/studio/look.ts`) takes the lower of music first's cap and this one.
+- Busy means the band or a PA plays, someone holds a note, the camera flies or a guide shows the way (jam room); a patch or the sound wall plays (gear room); the cabinet is being turned (Speakers).
+- The room's status lines are written only when their words change: a write every frame cost a style pass every frame (`setText`).
+- `qjam.power()` reads the pick, the battery and the cap. `test/power.test.ts` covers the cases; `test/you-menu-journey.test.ts` picks Saver and Full power.
+
+</details>
+
 ### A new account says what it's into and walks into a room that fits
 
 The first time a new account opens the Green Room or the studio door, Qollab Studio asks two short questions before anything else. **What are you into?** (Make beats, Mix, DJ, Play in a band, Sing, Guitar and pedals, Learn the gear, Host nights, Stream a show: any number) and **Who with?** (Just me, Friends, A class, A crowd: one). Then **Rooms for you** shows two or three ready-made rooms that fit, each with its picture and what's in it, and **See all**. Pick one and **Add to your room** lists the gear that fits what you picked, already ticked, each as **3D** gear or as its **App** on a screen. Untick what you don't want, press **Add and walk in**, and you walk into a room of your own there with those things standing in it. The first time in, a card says you can add anything, any time: logo menu > **Add**, or Cmd+K "add". It shows once. **Skip** on the first question closes it for good. Change your answers any time in **You > Interests**, or Cmd+K **Change my interests**.
@@ -1760,6 +1773,18 @@ On `/rooms.html`, open a Stage Builder build and click a stack, a model or the s
 - Once a key has moved a piece, the mouse stops carrying it, so a click or **Enter** sets it where the keys left it. A key typed into a text field or the palette moves nothing.
 - The guides and the squaring are `lineUp` and `square` in `apps/fm-daw/src/studio/stage-build.ts`, drawn by `BuildView.guides`. The keys show guides when a piece lands on a line but never snap, so a key can always step a piece off one.
 - Agents call `stage_turn_left`, `stage_turn_right`, `stage_square`, `stage_set`, `stage_copy`, `stage_done`, `stage_remove` and `stage_nudge` (`way`, `steps`). `test/stage-page.test.ts` picks a stack up, moves it with D, sets it with Enter, removes the other one from its right-click menu, squares a turned stack with F, and carries it half a metre off the other's line to see it snap on, and with Alt not.
+
+</details>
+
+### Send your agent round the event by name: marks, travel, routines
+
+In a Qollab Studio room or festival field, your agent moves your person with a few cheap calls. `event_marks` lists the places to go: the door, every seat, each stage and the crowd in front of it, each speaker stack, and the places the host named. `event_travel({ to: "crowd" })` walks there round what is in the way and turns to face the stage. `event_routine` takes a list of steps (any `event_*` or `studio_*` tool, and waits) and runs it here, laps and all, from one call. Your keys or a tap take over from the agent at once.
+
+<details><summary>More</summary>
+
+- Marks are anchors in 3D: a place to stand and a way to face. The room fills most of them in (`marksOf` in `apps/fm-daw/src/studio/marks.ts`). A host names more in the Stage Builder: the `mark` and `unmark` edits (`builder.ts`, 24 a build), which `stage_build` takes in a batch of up to 40 builder edits in one call.
+- It costs us almost nothing. The tools run in your browser (WebMCP on `/jam.html`) or on your machine (`scripts/studio-mcp.ts`). A trip sends the sesh one `go` (project.ts `Live`) and a body when it ends, one a second on the way, where walking by hand sends ten. Other pages walk you there themselves (`walkOthers` in `jam.ts`).
+- Also: `event_face`, `event_stop`, `event_state` (where you are, the trip, the routine's last lines, who is near what). You can travel to a person by name. `test/event-agent.test.ts` walks a bot to a host's mark, checks the sesh heard one `go`, walks it there again on a second page from that `go` alone, and runs a four-step routine.
 
 </details>
 

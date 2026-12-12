@@ -224,6 +224,11 @@
         "line": "A small business site on the built-in CMS: its words and news posts are JSON files you edit as forms and translate, with no code to touch."
       },
       {
+        "app": "coffeelamp",
+        "name": "Coffee Lamp",
+        "line": "A lava lamp of coffee: dark oil-painting swirls on a brass base. Roast it light or dark, pour in creamer, stir with a drag, or fill the whole screen."
+      },
+      {
         "app": "secret-relay",
         "name": "Secret Relay",
         "line": "Rotate a Worker's secret from a public board with no redeploy: locked and signed post-quantum, and five try-to-break-it cards that run the real checks."

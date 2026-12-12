@@ -19,6 +19,7 @@ import { mountWay } from "../way.ts";
 import { mountYou, type Section } from "../you-menu.ts";
 import { joinOnce, pickedDone, pickedFor } from "../join-flow.ts";
 import { loadYou, setYou, youOnAccount } from "../you-keep.ts";
+import { pokePower, powerNow, powerState, setText } from "../power-watch.ts";
 import { characterDialog } from "./character.ts";
 import { FOLLOW_MS, invitedWords, LiveParty, partyFollow, partyFrom } from "./party.ts";
 import { getJson } from "@rustybuns/util/http";
@@ -56,7 +57,9 @@ import { brickWall, peerCeilingSetting } from "./limiter.ts";
 import { openInput, type CardInput } from "../sound-card.ts";
 import { connect, roomName, savedCode, saveCode, type Net, type NetStatus } from "../ui/net.ts";
 import { localMe, myKey, saveLook, savedLook } from "../ui/me.ts";
-import { type Answer, BODY_HZ, DRUM_KEYS, SIT_REACH, sitter, blendShot, body, cameraPose, orbitPose, gone, hear, hop, keyNote, nearSpot, newJam, sit, snapshot, spotOf, stand, step, toggleCam, trackFor, walkTo } from "./jam.ts";
+import { type Answer, BODY_HZ, DRUM_KEYS, SIT_REACH, sitter, blendShot, body, cameraPose, orbitPose, gone, hear, hop, keyNote, nearSpot, newJam, sit, snapshot, spotOf, stand, step, toggleCam, trackFor, walkOthers, walkTo } from "./jam.ts";
+import { trips } from "./marks.ts";
+import { eventTools } from "./event-tools.ts";
 import { figure, handsOn, type Figure } from "./figure.ts";
 import type { Aim } from "./fingers.ts";
 import { floorAt, keysReach, stagesOf, thingBox, wallPieces, type Spot, type StudioDef } from "./room.ts";
@@ -562,7 +565,9 @@ if (here) { useKit(gearKit(loadQuality())); buildRoom(); }
 const venue = new VenueSplat(scene, renderer);
 if (here) void venue.show(def.venue);
 const gfx = loadGraphics();
-const picture = runningLook(!here ? doorLook(loadQuality()) : def.outdoor ? openAir(renderer, scene, camera, def, loadQuality(), gearKitLook(loadQuality())) : dress(renderer, scene, camera, def, gfx), renderer, gfx);
+// battery (power.ts): idle or on battery the picture draws less; `busyNow` (set each frame) says something moves you would watch
+let busyNow = false;
+const picture = runningLook(!here ? doorLook(loadQuality()) : def.outdoor ? openAir(renderer, scene, camera, def, loadQuality(), gearKitLook(loadQuality())) : dress(renderer, scene, camera, def, gfx), renderer, gfx, () => powerNow(busyNow));
 // music first (graphics.ts): the picture steps down while frames run slow or the audio clock falls behind, and back up
 const watch = watchPicture(gfx, (r, level) => picture.run(r, level));
 // the subs' cones pump on the beat while the band plays
@@ -1610,6 +1615,8 @@ addCommands([
 // ---- an agent in the browser plays here too: WebMCP tools (and the Cmd/Ctrl+K palette) named studio_* ----
 const rights: Rights = { floor: null, grants: null, me: null, asked: null, guests: null };
 const back = lookBack((ago) => net?.rewind(ago));
+// event_travel's trips (marks.ts), walked a frame at a time in frame(): the sesh hears a go and a body, not ten bodies a second
+const walker = trips(jam, (e) => live(e));
 const player: Player = {
   jam, base: def, name,
   project: () => project,
@@ -1621,8 +1628,10 @@ const player: Player = {
   wait: (ms) => new Promise((r) => setTimeout(r, ms)),
   clock: () => ({ ...band.clock.state(), behindMs: band.behind() }),
   beat: () => (band.synced ? band.beat() : null),
+  trips: walker,
 };
-addCommands(studioTools(player).map((t) => ({ group: "Studio", ...t })));
+const studioCmds = studioTools(player).map((t) => ({ group: "Studio", ...t }));
+addCommands([...studioCmds, ...eventTools(player, studioCmds)]);
 addCommands(graphicsCommands(graphicsDeps));
 // the PA's crossover, as its amps' DSP has it (#6473): heard through the room's PA once the speakers are up. A move is
 // the sesh's (whoever has the desk makes it, everyone hears it), except in the lesson, which stays on this page.
@@ -2557,7 +2566,7 @@ function frame(now: number) {
   const dt = Math.min(0.05, (now - last) / 1000), t = now / 1000;
   last = now;
   const gp = pad.poll();
-  if (gp.raw.length) states.poke();
+  if (gp.raw.length) { states.poke(); pokePower(); }
   if (states.isAway) { if (gp.raw.length) { states.away(false); lock(); } }
   else if (states.paused) { const card = states.active; if (card && padCard(gp, card, card.querySelector(".rs-resume")) === "start") play(); }
   else if (phase === "play" && here && gp.raw.includes(9) && !panelOpen()) pauseRoom();
@@ -2580,11 +2589,14 @@ function frame(now: number) {
       jam.me.yaw -= drag.x * s * ctl.lookX;
       jam.me.pitch = clamp(jam.me.pitch - drag.y * s * ctl.lookY * (ctl.invertY ? -1 : 1), -1.2, 1.1);
     }
-    const goal = tapGoal ? towardGoal(dt) : null;
-    step(jam, dt, { forward: on("KeyW") - on("KeyS") || -gp.left.y || -thumb.y || (goal?.forward ?? 0), right: on("KeyD") - on("KeyA") || gp.left.x || thumb.x || (goal?.right ?? 0), turn: -gp.right.x * k * ctl.lookX, run: runHeld(keys, gp.held) || stickRuns(thumb) });
+    // your own hands (or a tapped spot) take over from an agent's trip
+    if (tapGoal || on("KeyW") || on("KeyS") || on("KeyA") || on("KeyD") || gp.left.x || gp.left.y || thumb.x || thumb.y) walker.stop("you took over");
+    const trip = tapGoal ? null : walker.input(dt), goal = tapGoal ? towardGoal(dt) : trip;
+    step(jam, dt, { forward: on("KeyW") - on("KeyS") || -gp.left.y || -thumb.y || (goal?.forward ?? 0), right: on("KeyD") - on("KeyA") || gp.left.x || thumb.x || (goal?.right ?? 0), turn: -gp.right.x * k * ctl.lookX, run: runHeld(keys, gp.held) || stickRuns(thumb) || !!trip?.run });
   }
   const beat = musicOn() && band.synced ? band.beat() : null;
   dancers?.tick(t, beat);
+  walkOthers(jam, dt);
   pumpSubs(beat);
   if (moving.length) tickProps(moving, t);
   // a drum machine on a table runs its chase in sixteenths while the band plays
@@ -2592,13 +2604,14 @@ function frame(now: number) {
   if (running !== shownStep && hasDrumMachine) { shownStep = running; chaseSteps(scene, running); }
   // your body, about 10 a second while it changes, and once a second regardless so a late arrival sees you
   const b = body(jam), bs = JSON.stringify(b);
-  if (now - sentAt > 1000 / BODY_HZ && (bs !== sentBody || now - sentAt > 1000)) { live(b); sentAt = now; sentBody = bs; }
+  if (now - sentAt > 1000 / (walker.now() ? 1 : BODY_HZ) && (bs !== sentBody || now - sentAt > 1000)) { live(b); sentAt = now; sentBody = bs; }
   // you: seen over your shoulder with no tag of your own, and not at all once a wall behind pulls the camera into your
   // head; in first person, your body and hands below you with no head, so you see where you'd press or strike
   // paused or flying back in, your figure stays drawn until the camera reaches first person
   const { c, settled } = view(t), first = jam.me.cam === "first" && settled;
   const player = holding.size > 0 ? [jam.me.x, jam.me.z] : [...jam.others.values()].find((o) => o.held.size > 0)?.at;
   watched = player ? new THREE.Vector3(player[0], 1, player[1]) : null;
+  busyNow = musicOn() || !!player || !settled || guideCam.on;
   if (c.boom > 0.7 || first) {
     drawPerson("me", look, null, jam.me.x, jam.me.z, jam.me.y, jam.me.yaw, spotOf(jam, jam.me.seat), holding.size > 0, dt, t, true);
     drawn.get("me")?.fig.fade(first ? 0 : c.head);
@@ -2634,7 +2647,7 @@ function frame(now: number) {
   camera.position.set(...shown.at);
   camera.rotation.set(shown.pitch, shown.yaw, 0);
   $("cross").hidden = jam.me.cam !== "first" && !atWall.wants(jam);
-  $("hint").textContent = now < flash.until ? flash.text : away() ? "Click to look around. Esc: pause" : roomTubes.note() ?? videos?.note() ?? hint();
+  setText($("hint"), now < flash.until ? flash.text : away() ? "Click to look around. Esc: pause" : roomTubes.note() ?? videos?.note() ?? hint());
   help.frame(phase === "play");
   seatBar.sync(phase === "play" && !desk.isOpen() && !decks?.isOpen() && !lane?.isOpen() && !help.isOpen());
   curated?.frame({ playing: phase === "play", seat: jam.me.seat ? spotOf(jam, jam.me.seat)?.label ?? null : null, busy: myGuitar !== null || seatBar.isOpen() }, now);
@@ -2645,7 +2658,7 @@ function frame(now: number) {
   const hands = handsUp(lastGrants);
   const playing: string[] = [];
   for (const o of jam.others.values()) if (o.seat) playing.push(`${o.name || "Someone"} at ${spotOf(jam, o.seat)?.label ?? o.seat}`);
-  $("heard").textContent = `${netWords(status)}${playing.length ? `. ${playing.join(", ")}` : ""}${out ? "" : ". M brings the speakers up"}${walkSet ? ". Walk-through: the planned PA plays a test set, walk the site to hear it" : ""}${mutes.room ? ". The room is muted (N)" : ""}${rights.grants && isMuted(rights.grants, rights.me ?? undefined) ? ". The leader muted you: nobody hears your notes" : ""}${hands.length && iLead() ? `. ${hands.length} hand${hands.length > 1 ? "s" : ""} up: Esc to answer` : ""}${[...plugged.keys()].map((p) => `. ${lagWords(jam.others.get(p)?.name || "Someone", lags.get(p) ?? null, mics.has(p) ? "mic" : "guitar", band.listen === "now")}`).join("")}${myGuitar !== null ? `. Your ${myInput} is in (I)` : ""}${stepped ? `. ${stepped}` : ""}`;
+  setText($("heard"), `${netWords(status)}${playing.length ? `. ${playing.join(", ")}` : ""}${out ? "" : ". M brings the speakers up"}${walkSet ? ". Walk-through: the planned PA plays a test set, walk the site to hear it" : ""}${mutes.room ? ". The room is muted (N)" : ""}${rights.grants && isMuted(rights.grants, rights.me ?? undefined) ? ". The leader muted you: nobody hears your notes" : ""}${hands.length && iLead() ? `. ${hands.length} hand${hands.length > 1 ? "s" : ""} up: Esc to answer` : ""}${[...plugged.keys()].map((p) => `. ${lagWords(jam.others.get(p)?.name || "Someone", lags.get(p) ?? null, mics.has(p) ? "mic" : "guitar", band.listen === "now")}`).join("")}${myGuitar !== null ? `. Your ${myInput} is in (I)` : ""}${stepped ? `. ${stepped}` : ""}`);
   videos?.frame(roomNow(), camera);
   picture.render(camera);
   videos?.render(camera);
@@ -2748,6 +2761,8 @@ const harness = {
   played: () => Object.fromEntries([...played].map(([id, p]) => [id, p.keys ? p.keys.down : p.kit?.rings()])),
   /** Play a note at your seat, as a key would (A, S, ... ; the kit's home row), for `ms` milliseconds. */
   play: (code: string, ms = 150) => { const n = keyNote(jam, project, code, octave); if (!n) return null; noteOn(`probe:${code}`, n, 0.8); setTimeout(() => noteOff(`probe:${code}`), ms); return n; },
+  /** Battery (power.ts): your pick, what the browser says, and the cap the picture draws under now. */
+  power: () => powerState(busyNow),
   /** A graphics preset (low, medium, high, ultra), kept for next time: the page loads again with it. */
   quality: (q: string) => { const p = PRESETS.find((x) => x === q); if (p) setGraphics(preset(p, gfx.priority)); },
   /** The look as it runs: its lights, shadows and post, the graphics settings, and how far music first stepped it down. */
