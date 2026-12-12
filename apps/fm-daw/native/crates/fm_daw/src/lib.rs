@@ -39,7 +39,7 @@ use std::f64::consts::PI;
 
 pub const TRACKS: usize = 12;
 pub const OPS: usize = 4;
-pub const NPARAMS: usize = 63;
+pub const NPARAMS: usize = 65;
 pub const BEND_RANGE: f64 = 12.0;
 pub const VOICES: usize = 8;
 pub const CEILING: f64 = 0.891;
@@ -91,9 +91,11 @@ const P_SUPER: usize = 58;
 const P_FOLD: usize = 59;
 const P_DUCK_FROM: usize = 61;
 const P_DUCK: usize = 62;
+const P_DRIFT: usize = 63;
+const P_STACK: usize = 64;
 
 const OP_RANGES: [(f64, f64); 6] = [(0.25, 16.0), (0.0, 1.0), (0.0005, 4.0), (0.005, 8.0), (0.0, 1.0), (0.005, 8.0)];
-const TAIL_RANGES: [(f64, f64); 39] = [
+const TAIL_RANGES: [(f64, f64); 41] = [
     (0.0, 3.0), (0.0, 1.0), (0.0, 48.0), (0.005, 2.0), (0.0, 1.0),
     (0.005, 2.0), (0.0, 1.0), (0.0, 1.0), (-1.0, 1.0), (0.0, 1.0),
     // analog: mode, detune, sub, cutoff, res, fenv amt/attack/decay, lfo rate/cut/pitch, glide, drive
@@ -116,7 +118,20 @@ const TAIL_RANGES: [(f64, f64); 39] = [
     (0.0, 1.0), // send to aux 2
     (0.0, 12.0), // sidechain: 0 none, else the track (1-based) this one ducks under
     (0.0, 1.0), // sidechain depth
+    (0.0, 1.0), // per-note drift
+    (0.0, 1.0), // stacked voices
 ];
+
+// Per-note drift and stacked voices (engine.ts DRIFT_* and STACK_*).
+const DRIFT_CENTS: f64 = 6.0;
+const DRIFT_WANDER: f64 = 3.0;
+const DRIFT_RATE: f64 = 0.1;
+const DRIFT_RATE_SPAN: f64 = 0.23;
+const DRIFT_ENV: f64 = 0.15;
+const DRIFT_SEED: u32 = 0x2545f491;
+const STACK_CENTS: f64 = 20.0;
+const STACK_GAIN: f64 = 0.75;
+const STACK_PHASE: f64 = 0.25;
 
 /// Beats per LFO cycle for LFO_SYNC 1..8 (params.ts LFO_DIVS).
 const LFO_DIVS: [f64; 9] = [0.0, 4.0, 2.0, 1.0, 2.0 / 3.0, 0.5, 1.0 / 3.0, 0.25, 0.125];
@@ -217,6 +232,8 @@ struct Voice {
     freq_now: f64, saw1: f64, saw2: f64, sub_ph: f64, ic1: f64, ic2: f64, ic3: f64, ic4: f64, f_env: f64, f_stage: u8,
     vel: f64, age: f64,
     ss_ph: [f64; SAWS],
+    // per-note drift: its start offset and envelope speed (-1..1), its wander's rate (Hz) and phase; the stack's pitch
+    d_off: f64, d_env: f64, d_rate: f64, d_ph: f64, spread: f64,
 }
 
 #[derive(Clone, Copy)]
@@ -255,6 +272,7 @@ pub struct Engine {
     tracks: [Track; TRACKS],
     births: f64,
     rng: u32,
+    drift_rng: u32,
     tempo: f64,
     beat: f64,
     ch_buf: Vec<f64>, ch_w: usize, ch_k: f64,
@@ -281,6 +299,7 @@ impl Engine {
             tracks: [Track::default(); TRACKS],
             births: 0.0,
             rng: 0x9e3779b9,
+            drift_rng: DRIFT_SEED,
             tempo: 120.0,
             beat: 0.0,
             ch_buf: vec![0.0; TRACKS * CH_LEN], ch_w: 0, ch_k: 1.0 - ((-TAU * CH_TONE) / sr).exp(),
@@ -354,8 +373,39 @@ impl Engine {
 
     pub fn note_on(&mut self, t: usize, id: u32, midi: f64, velocity: f64) {
         if t >= TRACKS || !midi.is_finite() || !velocity.is_finite() { return; }
+        let vel = velocity.max(0.0).min(1.0);
+        let freq = 440.0 * (2.0f64).powf((midi.max(0.0).min(127.0) - 69.0) / 12.0);
+        let tr = &mut self.tracks[t];
+        let from = if tr.glide_coef > 0.0 && tr.last_freq > 0.0 { tr.last_freq } else { freq };
+        tr.last_freq = freq;
+        if tr.params[P_LFO_RETRIG] >= 0.5 { tr.lfo_phase = 0.0; }
+        let stack = tr.params[P_STACK];
+        if stack > 0.0 {
+            let up = (2.0f64).powf((stack * STACK_CENTS) / 1200.0);
+            self.start(t, id, freq, from, vel, up, STACK_GAIN, 0.0);
+            self.start(t, id, freq, from, vel, 1.0 / up, STACK_GAIN, STACK_PHASE);
+        } else { self.start(t, id, freq, from, vel, 1.0, 1.0, 0.0); }
+    }
+
+    /// 0..1 from the drift's own generator (xorshift, as the noise's).
+    #[inline]
+    fn next_drift(&mut self) -> f64 {
+        let mut x = self.drift_rng;
+        x ^= x << 13;
+        x ^= x >> 17;
+        x ^= x << 5;
+        self.drift_rng = x;
+        x as f64 / 4294967296.0
+    }
+
+    /// One voice of a note: `mul` its pitch against the note's, `gain` its level, `ph` where its saws and operators start.
+    fn start(&mut self, t: usize, id: u32, freq: f64, from: f64, vel: f64, mul: f64, gain: f64, ph: f64) {
         self.births += 1.0;
         let births = self.births;
+        let d_off = self.next_drift() * 2.0 - 1.0;
+        let d_env = self.next_drift() * 2.0 - 1.0;
+        let d_rate = DRIFT_RATE + DRIFT_RATE_SPAN * self.next_drift();
+        let d_ph = self.next_drift();
         let tr = &mut self.tracks[t];
         let mut slot = 0;
         let mut oldest = f64::INFINITY;
@@ -363,25 +413,22 @@ impl Engine {
             if !tr.voices[v].active { slot = v; break; }
             if tr.voices[v].born < oldest { oldest = tr.voices[v].born; slot = v; }
         }
-        let vel = velocity.max(0.0).min(1.0);
         let vs = tr.params[P_VEL];
-        let freq = 440.0 * (2.0f64).powf((midi.max(0.0).min(127.0) - 69.0) / 12.0);
-        let freq_now = if tr.glide_coef > 0.0 && tr.last_freq > 0.0 { tr.last_freq } else { freq };
-        tr.last_freq = freq;
-        if tr.params[P_LFO_RETRIG] >= 0.5 { tr.lfo_phase = 0.0; }
         let vo = &mut tr.voices[slot];
         vo.active = true; vo.gate = true; vo.id = id;
         vo.born = births;
         vo.freq = freq;
-        vo.freq_now = freq_now;
-        vo.saw1 = 0.0; vo.saw2 = 0.5; vo.sub_ph = 0.0;
+        vo.freq_now = from;
+        vo.spread = mul;
+        vo.d_off = d_off; vo.d_env = d_env; vo.d_rate = d_rate; vo.d_ph = d_ph;
+        vo.saw1 = ph; vo.saw2 = 0.5 + ph; vo.sub_ph = 0.0;
         vo.ss_ph = SS_PHASE;
         vo.ic1 = 0.0; vo.ic2 = 0.0; vo.ic3 = 0.0; vo.ic4 = 0.0; vo.f_env = 0.0; vo.f_stage = 0;
-        vo.amp = 1.0 - vs + vs * vel;
+        vo.amp = (1.0 - vs + vs * vel) * gain;
         vo.vel = vel; vo.age = 0.0;
         vo.pitch_env = 1.0; vo.noise_env = 1.0; vo.noise_lp = 0.0;
         vo.fb1 = 0.0; vo.fb2 = 0.0;
-        vo.phase = [0.0; OPS]; vo.env = [0.0; OPS]; vo.stage = [0; OPS];
+        vo.phase = [ph; OPS]; vo.env = [0.0; OPS]; vo.stage = [0; OPS];
     }
 
     pub fn note_off(&mut self, t: usize, id: u32) {
@@ -506,12 +553,25 @@ impl Engine {
                     let kv = 0.5 - 0.4 * self.tracks[t].params[P_RES];
                     let bend = self.tracks[t].bend_mul;
                     let fm_wob = 1.0 + self.tracks[t].params[P_LFO_CUT] * lfo;
+                    let drift = self.tracks[t].params[P_DRIFT];
                     let mut mono = 0.0;
                     for v in 0..VOICES {
                         if !self.tracks[t].voices[v].active { continue; }
-                        let pm = if pitch_amt > 0.0 {
+                        // the note's own pitch (the stack's detune, its drift) and how fast its envelope runs (1 as set)
+                        let (dm, jit) = {
+                            let vo = &mut self.tracks[t].voices[v];
+                            let mut dm = vo.spread;
+                            let mut jit = 1.0;
+                            if drift > 0.0 {
+                                dm *= (2.0f64).powf((drift * (DRIFT_CENTS * vo.d_off + DRIFT_WANDER * (TAU * vo.d_ph).sin())) / 1200.0);
+                                let mut q = vo.d_ph + vo.d_rate / sr; q -= q.floor(); vo.d_ph = q;
+                                jit = 1.0 + drift * DRIFT_ENV * vo.d_env;
+                            }
+                            (dm, jit)
+                        };
+                        let pm = (if pitch_amt > 0.0 {
                             (2.0f64).powf((pitch_amt * self.tracks[t].voices[v].pitch_env) / 12.0)
-                        } else { 1.0 };
+                        } else { 1.0 }) * dm;
                         let pitch_coef = self.tracks[t].pitch_coef;
                         self.tracks[t].voices[v].pitch_env *= pitch_coef;
                         if analog {
@@ -529,13 +589,13 @@ impl Engine {
                                 let st = vo.stage[0];
                                 let mut attacking = false;
                                 if st == 0 {
-                                    e += tr.atk_inc[0];
+                                    e += tr.atk_inc[0] * jit;
                                     if e >= 1.0 { e = 1.0; vo.stage[0] = 1; }
                                     attacking = true;
                                 } else if st == 1 {
                                     let s = tr.params[4];
-                                    e = s + (e - s) * tr.dec_coef[0];
-                                } else { e *= tr.rel_coef[0]; }
+                                    e = s + (e - s) * (if jit == 1.0 { tr.dec_coef[0] } else { 1.0 - (1.0 - tr.dec_coef[0]) * jit });
+                                } else { e *= if jit == 1.0 { tr.rel_coef[0] } else { 1.0 - (1.0 - tr.rel_coef[0]) * jit }; }
                                 vo.env[0] = e;
                                 let mut fe = vo.f_env;
                                 if vo.f_stage == 0 {
@@ -667,13 +727,13 @@ impl Engine {
                                 let mut e = vo.env[op];
                                 let st = vo.stage[op];
                                 if st == 0 {
-                                    e += tr.atk_inc[op];
+                                    e += tr.atk_inc[op] * jit;
                                     if e >= 1.0 { e = 1.0; vo.stage[op] = 1; }
                                     attacking = true;
                                 } else if st == 1 {
                                     let s = tr.params[op * 6 + 4];
-                                    e = s + (e - s) * tr.dec_coef[op];
-                                } else { e *= tr.rel_coef[op]; }
+                                    e = s + (e - s) * (if jit == 1.0 { tr.dec_coef[op] } else { 1.0 - (1.0 - tr.dec_coef[op]) * jit });
+                                } else { e *= if jit == 1.0 { tr.rel_coef[op] } else { 1.0 - (1.0 - tr.rel_coef[op]) * jit }; }
                                 vo.env[op] = e;
                                 let m = if op == 3 { (vo.fb1 + vo.fb2) * 0.5 * fb_amt }
                                     else if algo == 0 { (if op == 2 { o3 } else if op == 1 { o2 } else { o1 }) * MOD_DEPTH }

@@ -8,7 +8,8 @@ import { WasmEngine, instantiateFm } from "../src/engine/wasm.ts";
 import { createNativeEngine } from "../src/engine/native.ts";
 import { renderPattern } from "../src/engine/sequencer.ts";
 import { CEILING, NPARAMS, TRACKS, P } from "../src/engine/params.ts";
-import { demoProject, randomPatch } from "../src/presets.ts";
+import { demoProject, patch, randomPatch } from "../src/presets.ts";
+import { KEYS_VOICES } from "../src/studio/keys-voice.ts";
 import { SOUNDS } from "../src/sounds.ts";
 import { nightShift, wobbleLab } from "../src/songs.ts";
 import { audible, loopBeats, type Project } from "../src/project.ts";
@@ -184,4 +185,55 @@ test("a synced LFO sits on the transport: stopping and starting at another momen
   let diff = 0;
   for (let i = SR * 2; i < a.length; i++) diff = Math.max(diff, Math.abs(a[i] - b[i])); // past the gain smoothing
   expect(diff).toBeLessThan(1e-6);
+}, HEAVY);
+
+test("rust matches ts with per-note drift and stacked voices (the classic keys and pads)", () => {
+  const p = demoProject();
+  const pick = (["wood-poly", "fm-slab", "tine-ep", "strings"] as const).map((k) => KEYS_VOICES[k]);
+  let k = 0;
+  p.tracks.forEach((t) => { if (t.kind === "synth" && t.notes.length) t.params = pick[k++ % pick.length].slice(); });
+  return compare("cdylib, drift + stack", () => createNativeEngine(SR), p);
+}, HEAVY);
+
+// One sine (FM operator 1 alone) with drift and stack set; each note's pitch from its zero crossings, and its loudness in 10 ms steps.
+function sineNotes(drift: number, stack: number, notes: number) {
+  const e = new TsEngine(SR);
+  const params = patch({ ops: { 0: [1, 1, 0.001, 1, 1, 0.01] }, vel: 0, gain: 0.3, drift, stack });
+  params.forEach((v, i) => e.setParam(0, i, v));
+  e.setMaster(0.5);
+  e.render(new Float32Array(SR), SR / 2); // past the gain smoothing
+  const cents: number[] = [], swing: number[] = [];
+  const out = new Float32Array(SR);
+  for (let n = 0; n < notes; n++) {
+    e.noteOn(0, n, 69, 1);
+    e.render(out, SR / 2);
+    e.noteOff(0, n);
+    e.render(new Float32Array(SR / 5), SR / 10);
+    const ups: number[] = [];
+    for (let i = SR / 10; i < SR / 2 - 1; i++) {
+      const a = out[i * 2], b = out[i * 2 + 2];
+      if (a <= 0 && b > 0) ups.push(i + a / (a - b));
+    }
+    cents.push(1200 * Math.log2((SR * (ups.length - 1)) / (ups[ups.length - 1] - ups[0]) / 440));
+    const rms: number[] = [];
+    for (let w = SR / 10; w + 480 <= SR / 2; w += 480) {
+      let s = 0;
+      for (let i = w; i < w + 480; i++) s += out[i * 2] ** 2;
+      rms.push(Math.sqrt(s / 480));
+    }
+    swing.push(Math.min(...rms) / Math.max(...rms));
+  }
+  return { cents, swing };
+}
+
+test("a drifting note is never quite the last one: a few cents apart each time, and exact at 0", () => {
+  const still = sineNotes(0, 0, 6), drifting = sineNotes(1, 0, 6);
+  for (const c of still.cents) expect(Math.abs(c)).toBeLessThan(0.1);
+  for (const c of drifting.cents) expect(Math.abs(c)).toBeLessThan(9.5);
+  expect(Math.max(...drifting.cents) - Math.min(...drifting.cents)).toBeGreaterThan(2);
+}, HEAVY);
+
+test("a stacked note is two voices a little apart: it beats, where one voice holds level", () => {
+  expect(sineNotes(0, 0, 1).swing[0]).toBeGreaterThan(0.98);
+  expect(sineNotes(0, 1, 1).swing[0]).toBeLessThan(0.5);
 }, HEAVY);

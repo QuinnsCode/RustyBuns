@@ -1180,6 +1180,19 @@ A drum track with an 808 or 909 drum has the old machine's knobs above its patch
 
 </details>
 
+### QDAW: sounds that drift, move and double like played ones
+
+The keys, pads and leads no longer play every note exactly the same. Each note starts a few cents off and wanders a little, and its envelope runs a touch faster or slower. Pads, keys and leads that held still now open and close slowly. The analog poly, both electric pianos and the string machine play each key twice, a few cents apart, so one key sounds like a doubled part. The organs stay exact. Two new knobs on a patch's **Mix** row set it: **Drift** and **Stack**.
+
+<details><summary>More</summary>
+
+- Drift (param 63) and Stack (64) are in both engines, `apps/fm-daw/src/engine/engine.ts` and `native/crates/fm_daw`, and stay bit for bit the same. Drift is seeded per note from its own generator, so the noise's sounds are untouched. At 0 both play exactly as before, and a project saved before them loads at 0.
+- Drift at full: up to 6 cents off, 3 more of wander at 0.1 to 0.33 Hz, the envelope 15% either way. Stack at full: two voices 20 cents either way, each at 75%, the second a quarter turn later so they never cancel. A stacked note takes two of the track's eight voices.
+- The slow movement is the track's own LFO (a free sine under a third of a hertz on cutoff or FM depth), only on sounds whose LFO did nothing. The bank's amounts are `FEEL` in `src/sounds.ts`; the classic keys carry theirs in `src/studio/keys-voice.ts`.
+- The tests are in `test/engine.test.ts`.
+
+</details>
+
 ### QDAW: Notes, Quantize and Audio, and studio knobs on the mixer
 
 QDAW's editor has three tabs over it. **Notes** is the piano roll: a note goes exactly where you put it. **Quantize** is the same roll with the grid showing, and every note you draw or move locks to it. **Audio** is the track's recorded sound as clips. Switching tabs never moves a note. A button on the roll stands it up, with the keys along the top and time running down. The Mixer's EQ, pan, gain and send controls are studio knobs. Zero is straight up: turn left to cut and right to boost. A double click sets a knob back to zero.
