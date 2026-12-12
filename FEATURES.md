@@ -1166,6 +1166,20 @@ QDAW's **Kit** menu has three new kits: **808** (kick, snare, hat, clap, cowbell
 
 </details>
 
+### QDAW: 808 knobs on the 808 and 909 sounds
+
+A drum track with an 808 or 909 drum has the old machine's knobs above its patch. The kick has **Tune**, **Decay** and **Tone** (the click). The snare has **Tune**, **Tone** and **Snappy**. The hats and the ride have **Decay** and **Tone**. **808 bass** has **Tune**, **Length** and **Drive**. **808 glide** has **Length**, **Glide** and **Drive**. Accent is the step's velocity (X in the groove).
+
+<details><summary>More</summary>
+
+- The knobs are `apps/fm-daw/src/machine-knobs.ts`. A knob is not a new engine param. It reads one patch value and moves the values behind it together: Tune scales every operator's ratio, Decay scales the decays and releases. The patch editor below shows the values it set.
+- A drum gets its knobs from its track's name, which the kit gives it. A bass gets its knobs when its patch still matches the loaded 808 bass or 808 glide, whatever the track is called.
+- The FM voice cannot glide, so **808 bass** has no Glide. The analog voice plays the note's own pitch, so **808 glide** has no Tune.
+- Each value a knob moves is its own undo step.
+- The test is in `test/drums.test.ts`.
+
+</details>
+
 ### QDAW: Notes, Quantize and Audio, and studio knobs on the mixer
 
 QDAW's editor has three tabs over it. **Notes** is the piano roll: a note goes exactly where you put it. **Quantize** is the same roll with the grid showing, and every note you draw or move locks to it. **Audio** is the track's recorded sound as clips. Switching tabs never moves a note. A button on the roll stands it up, with the keys along the top and time running down. The Mixer's EQ, pan, gain and send controls are studio knobs. Zero is straight up: turn left to cut and right to boost. A double click sets a knob back to zero.
