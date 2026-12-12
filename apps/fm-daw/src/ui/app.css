@@ -50,7 +50,7 @@ h2 { font: 600 calc(1.2 * var(--rem, 1rem))/1.1 var(--silk); margin: 0; }
    over the top), tracks | editor and panel | rail, from --qs-under; each starts its first box 16px in, at --qs-content. */
 .app { position: relative; display: grid; grid-template-rows: minmax(0, 1fr); height: 100dvh; padding-top: var(--qs-under); overflow: hidden; }
 
-/* ---- in the shared bar's slots: the page's name, the transport (the name slot), Master, the meter and Panic (sound) ---- */
+/* ---- in the shared bar's slots: the page's name, the transport (the name slot), Master, the meter and All off (sound) ---- */
 .qs-name:has(.transport) { flex: 1; }
 .qs-left:has(.transport) { flex: 1; min-width: 0; }
 .qs-name > .page-name { order: 0; }
