@@ -1,12 +1,14 @@
 // event_travel and event_routine (#7978) in the running app, two browsers in one event's room (#7983): A's agent walks
 // A to the farthest place by name through window.__commands, and B, who hears one `go` and a body a second, sees A walk
 // there with no jumps and stand where A stands. W in A's page takes over from a trip; a routine from one call runs out.
+// A place the host marks with stage_build in the Stage Builder shows in that build's Event (event_marks), and event_travel walks there.
 // The real worker and room Durable Object run in-process on shell-bun; the pages come from vite.
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { durableObject, serve } from "@rustybuns/shell-bun";
 import type { EventDoor } from "@rustybuns/util/events";
 import { load, waitFor } from "../../../scripts/chrome.ts";
 import { chrome, hasChrome, noDraws, openTab, useBrowser, vite } from "./browser-kit.ts";
+import { BUILDS, newArena, startBuild } from "../src/studio/stage-build.ts";
 import worker from "../src/worker.ts";
 import World from "../packages/desktop/world.ts";
 
@@ -15,7 +17,7 @@ useBrowser("--disable-audio-output", "--autoplay-policy=no-user-gesture-required
 
 type Where = { you: { at: [number, number] }; trip: { to: string } | null; routine: { log: string[] } | null };
 
-test.skipIf(!hasChrome)("an agent walks A across an event by name, and B sees A walk there smoothly; W takes over", async () => {
+test.skipIf(!hasChrome)("an agent walks A across an event by name, and B sees A walk there smoothly; W takes over; a Stage Builder mark is a place to go", async () => {
   const eqosys = Bun.serve({ port: 0, fetch: () => Response.json({ access: "anyone", in: true } satisfies EventDoor) });
   const nothing = { idFromName: (n: string) => n, get: () => ({ fetch: async () => new Response("", { status: 404 }) }) };
   const shell = serve<Parameters<typeof worker.fetch>[1]>({ headers: {} });
@@ -62,6 +64,34 @@ test.skipIf(!hasChrome)("an agent walks A across an event by name, and B sees A 
     expect(await a.cmd("event_routine", { steps: [{ tool: "event_travel", args: { to: far.id } }, { tool: "event_travel", args: { to: "door" } }] })).toMatchObject({ ok: true, started: true });
     await a.until("the routine done", `((await window.__commands.run("event_state")).routine?.log ?? []).includes("finished")`);
     expect((await a.cmd<Where>("event_state")).routine?.log).toEqual(["1.1 event_travel: done", "1.2 event_travel: done", "finished"]);
+
+    // a place the host adds in the Stage Builder: stage_build marks it, the build opens as The Event, and in that room
+    // event_marks lists it and event_travel walks there
+    const plan = await openTab(chrome.cdp, { w: 1280, h: 720 }, false, true);
+    tabs.push(plan);
+    await noDraws(plan);
+    await load(chrome.cdp, plan, `${shell.url}/rooms.html`, 0);
+    const field = startBuild({ builds: [], orders: [] }, newArena({ outdoor: true, w: 60, d: 40 }), Date.now());
+    await plan.eval(`(localStorage.setItem(${JSON.stringify(BUILDS)}, ${JSON.stringify(JSON.stringify(field))}), 1)`);
+    await load(chrome.cdp, plan, `${shell.url}/rooms.html`, 0);
+    await waitFor(plan, "the build", "!!window.qstage?.state().build", 60_000);
+    const bar = { id: "bar", label: "the bar", at: [12, 6] as [number, number], yaw: Math.PI / 2 };
+    const built = await plan.eval<{ ok: boolean; marks: string[] }>(`window.__commands.run("stage_build", ${JSON.stringify({ edits: [
+      { t: "stage", at: [0, -12], yaw: 0, w: 10, d: 7 }, { t: "stack", at: [-8, -12] }, { t: "mark", ...bar },
+    ] })})`);
+    expect(built).toMatchObject({ ok: true, marks: ["bar"] });
+    const click = (sel: string) => waitFor(plan, sel, `((e) => !!e && (e.click(), true))(document.querySelector(${JSON.stringify(sel)}))`, 10_000);
+    await plan.eval(`(window.open = () => null, 1)`);
+    await click('.sb-bar [data-act="lock"]');
+    await click('#sb-dialog [data-act="locked"]');
+    await click('#sb-dialog .sb-foot [data-act="event"]');
+    await waitFor(plan, "the event's link", `!!document.querySelector("#sb-dialog a")`, 10_000);
+    const event = await walkIn(`${await plan.eval<string>(`document.querySelector("#sb-dialog a").href`)}&quality=low`);
+    await event.page("(qjam.start(), 1)");
+    expect(await event.cmd<{ id: string; label: string; kind: string }[]>("event_marks", { kind: "host" })).toMatchObject([{ id: "bar", label: "the bar", kind: "host" }]);
+    expect(await event.cmd("event_travel", { to: "the bar" })).toMatchObject({ ok: true });
+    const atBar = (await event.cmd<Where>("event_state")).you.at;
+    expect(Math.hypot(atBar[0] - bar.at[0], atBar[1] - bar.at[1])).toBeLessThan(0.5);
   } finally {
     for (const t of tabs) await t.close();
     eqosys.stop(true);
