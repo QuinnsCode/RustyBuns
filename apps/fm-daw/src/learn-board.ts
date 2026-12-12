@@ -4,10 +4,11 @@
 // rest behind "See everything". "Tune my view again" asks again. A path with no lessons yet is a "coming soon" card.
 // Laid out as a book: a shelf of spines on top (one per path still to read), each path a volume whose lessons are
 // entries with a drawn plate (learn/plates.ts), a row per group that scrolls sideways. A path whose every lesson is
-// finished moves off the shelf into "Finished" at the bottom. Kept in this browser, no account.
+// finished moves off the shelf into "Finished" at the bottom, with its certificate under it (learn-certificates.ts). Kept in this browser, no account.
 import "./learn-board.css";
 import { check } from "@rustybuns/util/guard";
 import { learnDone } from "./lessons-done.ts";
+import { certShelf } from "./learn-certificates.ts";
 import { plate } from "./learn/plates.ts";
 import { ICON, iconSvg, TOUR_PAGE, type LearnPath } from "./paths.ts";
 import { arrange, keepLearnView, LearnView, learnView, QUIZ, SAY, tuned } from "./learn-view.ts";
@@ -130,6 +131,9 @@ export function mountLearnBoard(box: HTMLElement, o: { body?: (p: LearnPath) => 
       fin.append(h, shelfDone);
       wrap.append(fin);
     }
+    // a path read to the end is a certificate under it; every path, the Knowledge Wizard (#7941)
+    const certs = certShelf(done);
+    if (certs) wrap.append(certs);
     return wrap;
   }
 
