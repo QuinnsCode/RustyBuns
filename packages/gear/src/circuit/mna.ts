@@ -122,6 +122,9 @@ export const OPAMPS = {
   OP07: { a0: 4e5, gbw: 0.6e6, slew: 0.3 },
   // CMOS-input, uncompensated as pedals run it.
   CA3130: { a0: 3e5, gbw: 15e6, slew: 10 },
+  // A power amp, not an op-amp socket: 300 kHz at its ×20 (so 30 kHz at ×200). Its slew isn't on the datasheet; above
+  // SLEW_AUDIBLE, so it stays linear.
+  LM386: { a0: 1e5, gbw: 6e6, slew: 5 },
 } satisfies Record<string, { a0: number; gbw: number; slew: number }>;
 /**
  * Slew rates (V/µs) at or above this one aren't modelled: a 20 kHz swing to ±9 V needs 1.1 V/µs, so a faster chip
