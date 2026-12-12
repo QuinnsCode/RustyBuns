@@ -85,6 +85,8 @@
     "line": "The live multiplayer game Rusty Buns was first built for.",
     "play": "https://druids-curse-votv.notryanquinn.workers.dev",
     "image": "https://druids-curse-votv.notryanquinn.workers.dev/og/default.png",
+    "cover": "druids-curse",
+    "font": "Uncial Antiqua",
     "stage": 3,
     "best": ["desktop"],
     "group": "games"

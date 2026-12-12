@@ -10,7 +10,7 @@ import * as THREE from "three";
 
 import { arr, field, int, obj, opt, str } from "@rustybuns/util/guard";
 
-const App = obj({ name: str(80), app: opt(str(80)), image: opt(str(500)), play: opt(str(500)), line: opt(str(400)), font: opt(str(60)), stage: int(1, 4) });
+const App = obj({ name: str(80), app: opt(str(80)), image: opt(str(500)), cover: opt(str(80)), play: opt(str(500)), line: opt(str(400)), font: opt(str(60)), stage: int(1, 4) });
 const Section = obj({ id: str(60), sign: arr(str(40, { min: 0 }), 2), note: str(200), apps: arr(App, 200) });
 const Stock = arr(Section, 10);
 type App = ReturnType<typeof App>;
@@ -236,7 +236,8 @@ const picture = (a: App, tall = false) => {
   const key = `${a.app ?? a.image ?? a.name}${tall ? ":tall" : ""}`;
   let p = images.get(key);
   if (!p) {
-    const shot = a.app && a.app !== "eqosys" ? `shots/${a.app}` : "";
+    // `cover` names the shots of a game whose code lives elsewhere (Druids Curse): drawn key art, no folder here.
+    const name = a.cover ?? (a.app !== "eqosys" ? a.app : undefined), shot = name ? `shots/${name}` : "";
     const srcs = [tall && shot ? `${shot}-tall.jpg` : "", shot && `${shot}.jpg`, a.image ?? ""].filter(Boolean);
     p = new Promise((done) => {
       const img = new Image();
