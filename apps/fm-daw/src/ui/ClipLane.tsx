@@ -9,7 +9,8 @@ import { clipEnd, cutClip, deleteClip, moveClip, slipClip, trimClip } from "../p
 import { Playhead } from "./Playhead.tsx";
 import { onThemeChange } from "./theme.ts";
 
-const HEIGHT = 88;
+/** The lane's height, px: a strip under the roll, or the whole Audio view (`tall`). */
+const HEIGHT = 88, TALL = 240;
 /** How near an edge (px) a press grabs it: a finger needs more room than a mouse. */
 const reach = (e: React.PointerEvent) => (e.pointerType === "mouse" ? 7 : 14);
 let drags = 0;
@@ -28,6 +29,8 @@ export function ClipLane(props: {
   /** The Grid choice, beats: where cuts and moves land. */
   grid: number;
   color: string;
+  /** The Audio view: the lane is the editor, tall. */
+  tall?: boolean;
   onClips(clips: Clip[], group?: string): void;
 }) {
   const { clips, from, span, bpm } = props;
@@ -56,7 +59,7 @@ export function ClipLane(props: {
   // ticks when the look flips (the pick, or the OS under System), so the clips redraw in the new colours
   const [look, setLook] = useState(0);
   useEffect(() => onThemeChange(() => setLook((n) => n + 1)), []);
-  useEffect(() => draw(canvas.current, { ...props, width, sel }), [props, width, sel, look]);
+  useEffect(() => draw(canvas.current, { ...props, width, sel, height: props.tall ? TALL : HEIGHT }), [props, width, sel, look]);
 
   const commit = (next: readonly Clip[], keep: number, group?: string) => {
     if (next === clips) return;
@@ -116,7 +119,7 @@ export function ClipLane(props: {
   }
 
   return (
-    <div className="clip-lane" style={{ "--track": props.color } as React.CSSProperties}>
+    <div className={props.tall ? "clip-lane tall" : "clip-lane"} style={{ "--track": props.color } as React.CSSProperties}>
       <div className="clip-tools" role="toolbar" aria-label="Clips">
         <button className={tool === "cut" ? "ghost icon on" : "ghost icon"} aria-pressed={tool === "cut"} onClick={() => setTool(tool === "cut" ? "edit" : "cut")}
           title="Cut: click a clip to split it on the grid (or press C over the lane)" aria-label="Cut"><Icon d={SCISSORS} /></button>
@@ -135,10 +138,10 @@ export function ClipLane(props: {
 }
 
 /** The lane: bar lines, then each clip's sound (dim outside its window) and its box, the picked one bolder. */
-function draw(cv: HTMLCanvasElement | null, o: { clips: readonly Clip[]; sound(id: string): Float32Array | undefined; bpm: number; from: number; span: number; grid: number; color: string; width: number; sel: number }) {
+function draw(cv: HTMLCanvasElement | null, o: { clips: readonly Clip[]; sound(id: string): Float32Array | undefined; bpm: number; from: number; span: number; grid: number; color: string; width: number; sel: number; height: number }) {
   const g = cv?.getContext("2d");
   if (!cv || !g) return;
-  const dpr = globalThis.devicePixelRatio || 1, w = o.width, h = HEIGHT, mid = h / 2;
+  const dpr = globalThis.devicePixelRatio || 1, w = o.width, h = o.height, mid = h / 2;
   cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
   cv.style.width = `${w}px`; cv.style.height = `${h}px`;
   g.setTransform(dpr, 0, 0, dpr, 0, 0);

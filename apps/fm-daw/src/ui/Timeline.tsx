@@ -13,8 +13,8 @@ import { fit, rulerMarks, scrollBy, zoomAbout, type View } from "./view.ts";
 /** A change to the view, given the latest one and the loop length; App keeps the result inside the loop. */
 export type ViewChange = (v: View, L: number) => View;
 
-/** The editor's timeline area (where beat 0 of the window is its left edge), inside the frame. */
-const AREA = ".roll-area, .steps";
+/** The editor's timeline area (where beat 0 of the window is its left edge), inside the frame: the roll's, or the Audio view's clips. */
+const AREA = ".roll-area, .steps, .clip-lane.tall .clip-box";
 
 export function Timeline(props: {
   /** The view as the user set it (the overview's box). */

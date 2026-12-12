@@ -1,3 +1,4 @@
+@import "../room/desk-knob.css";
 /* Fonts are bundled (App.tsx): the desktop host is cross-origin isolated and may be offline. */
 
 /* Colours are the house's role tokens (studio/fonts.css, 80/15/5; a person's scheme overrides them on <html>): the
@@ -214,12 +215,32 @@ body:has(.lesson-ask.lesson-float) .sesh { margin-bottom: calc(46 * var(--u, 1px
 .rk.lane-name { font-size: calc(.72 * var(--rem, 1rem)); font-weight: 600; line-height: calc(30 * var(--u, 1px)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rk { font: 500 calc(.62 * var(--rem, 1rem))/calc(14 * var(--u, 1px)) var(--mono); color: var(--dim); padding-right: calc(6 * var(--u, 1px)); text-align: right; border-bottom: 1px solid color-mix(in srgb, var(--edge) 50%, transparent); }
 .rk.black { background: color-mix(in srgb, var(--bg) 60%, transparent); }
+/* Notes: bars and faint beats only, nothing to lock to. Quantize (.locked): every Grid line shows, beats firmer, the
+   bars in the track's colour, so the grid the notes lock to is the one you see. Turned, the lines run across. */
 .roll-area {
+  --along: 90deg; --bar-line: var(--edge); --beat-line: color-mix(in srgb, var(--edge) 45%, transparent); --step-line: transparent;
   position: relative; margin: calc(18 * var(--u, 1px)) 0; height: calc(var(--rows) * var(--row-h)); cursor: crosshair; touch-action: none; overflow: hidden;
   background:
-    repeating-linear-gradient(90deg, var(--edge) 0 1px, transparent 1px calc(100% / var(--cols) * var(--beat))),
-    repeating-linear-gradient(90deg, color-mix(in srgb, var(--edge) 40%, transparent) 0 1px, transparent 1px calc(100% / var(--cols)));
+    repeating-linear-gradient(var(--along), var(--bar-line) 0 1px, transparent 1px calc(100% / var(--cols) * var(--bar))),
+    repeating-linear-gradient(var(--along), var(--beat-line) 0 1px, transparent 1px calc(100% / var(--cols) * var(--beat))),
+    repeating-linear-gradient(var(--along), var(--step-line) 0 1px, transparent 1px calc(100% / var(--cols)));
 }
+.roll.locked .roll-area {
+  --bar-line: color-mix(in srgb, var(--track) 70%, transparent); --beat-line: var(--edge); --step-line: color-mix(in srgb, var(--edge) 55%, transparent);
+  background-color: color-mix(in srgb, var(--track) 4%, transparent);
+}
+.roll.locked .roll-snap { color: var(--track); }
+.roll-tools .spacer { flex: 1; }
+/* turned: keys along the top (low on the left), time running down, velocity as bars out to the right */
+.roll.vertical { grid-template-columns: 1fr calc(56 * var(--u, 1px)); column-gap: calc(8 * var(--u, 1px)); }
+.roll.vertical .roll-keys { grid-template-rows: none; grid-template-columns: repeat(var(--rows), 1fr); height: calc(34 * var(--u, 1px)); margin-top: calc(6 * var(--u, 1px)); }
+.roll.vertical .rk { padding: 0 0 calc(3 * var(--u, 1px)); text-align: center; align-self: stretch; display: flex; align-items: flex-end; justify-content: center; border-bottom: 0; border-right: 1px solid color-mix(in srgb, var(--edge) 50%, transparent); line-height: 1; }
+.roll.vertical .rk.lane-name { line-height: 1; overflow: hidden; }
+.roll.vertical .roll-area { --along: 180deg; margin: 0; height: calc(460 * var(--u, 1px)); }
+.roll.vertical .lane { top: 0; bottom: 0; right: auto; height: auto; width: calc(100% / var(--rows)); border-bottom: 0; border-right: 1px solid color-mix(in srgb, var(--edge) 35%, transparent); }
+.playhead.turned { top: auto; bottom: auto; left: calc(-3 * var(--u, 1px)); right: calc(-3 * var(--u, 1px)); width: auto; height: calc(2 * var(--u, 1px)); }
+.vel-lane.turned { height: auto; border-top: 0; border-left: 1px solid var(--edge); cursor: ew-resize; }
+.vel-lane.turned .vel { bottom: auto; left: 0; width: auto; height: calc(5 * var(--u, 1px)); min-height: 0; min-width: calc(2 * var(--u, 1px)); margin: calc(-2 * var(--u, 1px)) 0 0; border-radius: 0 calc(2 * var(--u, 1px)) calc(2 * var(--u, 1px)) 0; cursor: ew-resize; }
 .lane { position: absolute; left: 0; right: 0; height: calc(100% / var(--rows)); border-bottom: 1px solid color-mix(in srgb, var(--edge) 35%, transparent); pointer-events: none; }
 .lane.black { background: color-mix(in srgb, var(--bg) 45%, transparent); }
 .note { position: absolute; padding: 0; border: 1px solid color-mix(in srgb, var(--track) 60%, var(--qs-bg)); border-radius: calc(2 * var(--u, 1px)); background: var(--track); cursor: pointer; }
@@ -250,7 +271,8 @@ body:has(.lesson-ask.lesson-float) .sesh { margin-bottom: calc(46 * var(--u, 1px
 .vel { position: absolute; bottom: 0; width: calc(5 * var(--u, 1px)); min-height: calc(2 * var(--u, 1px)); margin-left: calc(-2 * var(--u, 1px)); padding: 0; border: 0; border-radius: calc(2 * var(--u, 1px)) calc(2 * var(--u, 1px)) 0 0; background: var(--track); cursor: ns-resize; }
 .vel:focus-visible { outline: calc(2 * var(--u, 1px)) solid var(--ink); outline-offset: 1px; }
 .view-switch { display: inline-flex; border: 1px solid var(--edge); border-radius: calc(6 * var(--u, 1px)); overflow: hidden; }
-.view-switch button { border: 0; border-radius: 0; padding: calc(2 * var(--u, 1px)) calc(10 * var(--u, 1px)); background: transparent; color: var(--dim); font-weight: 600; }
+.view-switch button { display: inline-flex; align-items: center; gap: calc(6 * var(--u, 1px)); border: 0; border-radius: 0; padding: calc(4 * var(--u, 1px)) calc(12 * var(--u, 1px)); background: transparent; color: var(--dim); font-weight: 600; white-space: nowrap; }
+.view-switch button:hover { color: var(--ink); }
 .view-switch button[aria-pressed="true"] { background: var(--qs-main); color: var(--qs-on-main); }
 .note.draft { opacity: .6; pointer-events: none; }
 
@@ -529,6 +551,10 @@ body:has(.lesson-ask.lesson-float) .sesh { margin-bottom: calc(46 * var(--u, 1px
 /* the selected track's clips (src/ui/ClipLane.tsx), inside the Timeline: the lane sits under the editor's own
    area (Timeline sets --tl-left and --tl-width to it, as for the ruler) and its tools in the gutter beside it */
 .clip-lane { position: relative; min-width: 0; padding: calc(6 * var(--u, 1px)) 0; border-top: 1px solid var(--edge); }
+/* the Audio view: the lane is the editor, its own gutter for the tools (Timeline lines the ruler up with the box) */
+.clip-lane.tall { --tl-left: calc(44 * var(--u, 1px)); border-top: 0; padding-top: calc(10 * var(--u, 1px)); }
+.clip-lane.tall .clip-box { width: auto; }
+.audio-empty { margin: calc(40 * var(--u, 1px)) auto; max-width: calc(440 * var(--u, 1px)); text-align: center; line-height: 1.5; }
 .clip-tools { position: absolute; left: 0; top: calc(6 * var(--u, 1px)); bottom: calc(6 * var(--u, 1px)); width: var(--tl-left, calc(40 * var(--u, 1px))); display: flex; flex-direction: column; justify-content: center; align-items: center; gap: calc(3 * var(--u, 1px)); }
 .clip-tools .icon { display: grid; place-items: center; width: calc(32 * var(--u, 1px)); height: calc(26 * var(--u, 1px)); padding: 0; }
 .clip-tools .icon.on { color: color-mix(in srgb, var(--track) var(--track-text), var(--ink)); border-color: var(--track); }
