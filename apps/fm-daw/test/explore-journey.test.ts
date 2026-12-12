@@ -52,15 +52,17 @@ test.skipIf(!hasChrome)("open an Explore lesson from the Learn board, play its t
 
     // back to the board by the page's own link, then the Circuits card: its lessons in order, and one of them played
     await page(`(setTimeout(() => document.querySelector("a.lc-back").click(), 0), 0)`);
-    await until("the board again", `!!document.querySelector('.sector[data-sector=learn] .lb-skip, .lb-path[data-path="explore-ee"]:not(.soon)')`);
+    await until("the board again", `!!document.querySelector('.sector[data-sector=learn] .lb-skip, .lb-path[data-path="explore-ee"]:not(.soon), .lb-back')`);
+    await page(`(document.querySelector(".lb-back")?.click(), 0)`);
     await page(`(document.querySelector(".lb-skip")?.click(), 0)`);
     await until("the Circuits card", `!!document.querySelector('.lb-path[data-path="explore-ee"]:not(.soon)')`);
     const ee = await page<string[]>(`(() => {
-      const d = document.querySelector('.lb-path[data-path="explore-ee"]'); d.open = true;
-      return [...d.querySelectorAll("a[data-lesson]")].map((a) => a.dataset.lesson);
+      document.querySelector('.lb-path[data-path="explore-ee"]').click();
+      const d = document.querySelector('.lb-volume[data-path="explore-ee"]');
+      return [...d.querySelectorAll(".lb-lessons a[data-lesson]")].map((a) => a.dataset.lesson);
     })()`);
     expect(ee).toEqual(["explore-push-flow", "explore-resistor", "explore-row-side", "explore-capacitor", "explore-decibels", "explore-speaker"]);
-    await page(`(setTimeout(() => document.querySelector('.lb-path[data-path="explore-ee"] a[data-lesson="explore-resistor"]').click(), 0), 0)`);
+    await page(`(setTimeout(() => document.querySelector('.lb-volume .lb-lessons a[data-lesson="explore-resistor"]').click(), 0), 0)`);
     await until("the resistor lesson", "!!window.qlearn?.state().ready && window.qlearn.state().lesson === 'explore-resistor'");
     // the toy: a resistor three times as big lets the same 4.5 V drive a third of the current
     const meter = `document.querySelector('.lc-big[data-figure-id="toy-resist"]')`;
@@ -98,10 +100,10 @@ test.skipIf(!hasChrome)("open the Make a board track's first lesson, pick a net 
     await until("the Learn board's quiz", "!!document.querySelector('.sector[data-sector=learn] .lb-skip')");
     await page(`document.querySelector(".lb-skip").click()`);
     await until("the Make a board card", `!!document.querySelector(${card} + ":not(.soon)")`);
-    const ids = await page<string[]>(`(() => { const d = document.querySelector(${card}); d.open = true; return [...d.querySelectorAll("a[data-lesson]")].map((a) => a.dataset.lesson); })()`);
+    const ids = await page<string[]>(`(() => { document.querySelector(${card}).click(); const d = document.querySelector(".lb-volume"); return [...d.querySelectorAll(".lb-lessons a[data-lesson]")].map((a) => a.dataset.lesson); })()`);
     expect(ids).toEqual(["explore-schematic", "explore-route", "explore-layers", "explore-fab", "explore-solder", "explore-test"]);
 
-    await page(`(setTimeout(() => document.querySelector(${card} + ' a[data-lesson="explore-schematic"]').click(), 0), 0)`);
+    await page(`(setTimeout(() => document.querySelector('.lb-volume .lb-lessons a[data-lesson="explore-schematic"]').click(), 0), 0)`);
     await until("the lesson", "!!window.qlearn?.state().ready && window.qlearn.state().lesson === 'explore-schematic'");
     expect((await page<{ parts: string[] }>("qlearn.state()")).parts).toEqual(["toy", "steps", "try", "real"]);
     const toy = `document.querySelector('.lc-big[data-figure-id="toy-nets"]')`;
@@ -134,11 +136,12 @@ test.skipIf(!hasChrome)("open a Make it loud lesson, play its sound only on a pr
     await page(`document.querySelector(".lb-skip").click()`);
     await until("the Make it loud card", `!!document.querySelector('.lb-path[data-path="explore-setup"]:not(.soon)')`);
     const ids = await page<string[]>(`(() => {
-      const d = document.querySelector('.lb-path[data-path="explore-setup"]'); d.open = true;
-      return [...d.querySelectorAll("a[data-lesson]")].map((a) => a.dataset.lesson);
+      document.querySelector('.lb-path[data-path="explore-setup"]').click();
+      const d = document.querySelector('.lb-volume[data-path="explore-setup"]');
+      return [...d.querySelectorAll(".lb-lessons a[data-lesson]")].map((a) => a.dataset.lesson);
     })()`);
     expect(ids).toEqual(["explore-sound", "explore-mic", "explore-gain", "explore-hum", "explore-filter"]);
-    await page(`(setTimeout(() => document.querySelector('.lb-path[data-path="explore-setup"] a[data-lesson="explore-sound"]').click(), 0), 0)`);
+    await page(`(setTimeout(() => document.querySelector('.lb-volume .lb-lessons a[data-lesson="explore-sound"]').click(), 0), 0)`);
     await until("the sound lesson", "!!window.qlearn?.state().ready && window.qlearn.state().lesson === 'explore-sound'");
     const toy = `document.querySelector('.lc-big[data-figure-id="toy-air"]')`;
     await until("the toy", `${toy}.dataset.figure === "on"`);
