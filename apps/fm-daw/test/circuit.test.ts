@@ -386,6 +386,28 @@ test("a CD4066 chopping a 1 kHz sine with a 5 Hz square halves its power, and a 
   inRange("select high: ground, IN a gigohm away", c.settle(1), 0, 1e-6);
 });
 
+/** An LM386 on 9 V into 8 Ω through 220 µF: `ins` puts its inputs (IN+ and IN-) on nets, `gain` its GAIN1–GAIN8 cap. */
+const lm386 = (ins: [string, string], gain?: number) => board([
+  { name: "U1", ftype: "simple_chip", manufacturer_part_number: "LM386N-1", pins: [["GAIN1", "G1"], ["IN-", ins[1]], ["IN+", ins[0]], ["GND", "gnd"], ["OUT", "OUT"], ["VS", "VCC"], ["BYPASS", ""], ["GAIN8", "G8"]] },
+  { name: "C1", ftype: "simple_capacitor", capacitance: 220e-6, pins: [["pin1", "OUT"], ["pin2", "SPK"]] },
+  { name: "R1", ftype: "simple_resistor", resistance: 8, pins: [["pin1", "SPK"], ["pin2", "gnd"]] },
+  ...(gain ? [{ name: "C2", ftype: "simple_capacitor", capacitance: gain, pins: [["pin1", "G1"], ["pin2", "G8"]] as [string, string][] }] : []),
+]);
+
+test("an LM386 gains 26 dB, 46 dB with 10 µF across GAIN1–GAIN8, and clips near 7 V peak to peak on 9 V into 8 Ω", () => {
+  const nine = { supplies: { VCC: 9 } };
+  inRange("pins 1 and 8 open: ×20", gainDb(boardToNetlist(lm386(["IN", ""]), nine), 1000), 25.5, 26.7);
+  inRange("10 µF across them: ×200", gainDb(boardToNetlist(lm386(["IN", ""], 10e-6), nine), 1000, 192000, 0.001), 45, 46.5);
+  inRange("driven on IN-, IN+ grounded: ×20 too", gainDb(boardToNetlist(lm386(["gnd", "IN"]), nine), 1000), 25.5, 26.7);
+
+  const c = new Circuit(boardToNetlist(lm386(["IN", ""]), nine), SR);
+  inRange("its output sits at VS/2", c.settle(0), 4.49, 4.51);
+  let lo = Infinity, hi = -Infinity;
+  for (let i = 0; i < SR / 5; i++) { const v = c.step(Math.sin((2 * Math.PI * 1000 * i) / SR)); if (i > SR / 10) lo = Math.min(lo, v), hi = Math.max(hi, v); }
+  inRange("cranked: about 1 V short of each rail", hi - lo, 6.6, 7.4), inRange("centred", (hi + lo) / 2, 4.3, 4.7);
+  expect(() => boardToNetlist(lm386(["IN", ""]))).toThrow(/supplies/);
+});
+
 test("every rig stays finite, bounded and converged on a hot input", () => {
   const hot = sine(110, 0.25, 1).map((v, i) => v + 0.5 * Math.sin((2 * Math.PI * 3000 * i) / SR));
   for (const [name, spec] of Object.entries(RIGS)) {
