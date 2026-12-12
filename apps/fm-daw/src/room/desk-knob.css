@@ -13,7 +13,7 @@
 .desk-dial .travel { fill: none; stroke: var(--cream); stroke-width: 2.4; stroke-linecap: round; }
 .desk-dial .tick { stroke: var(--cream); stroke-width: 1.4; stroke-linecap: round; opacity: .55; }
 .desk-dial .tick.zero { opacity: 1; stroke-width: 2; }
-.desk-dial .body { fill: url(#desk-mocha); stroke: var(--mocha-lo); stroke-width: 1; }
+.desk-dial .body { fill: url(#desk-mocha) var(--mocha); stroke: var(--mocha-lo); stroke-width: 1; }
 .desk-dial .cap { fill: var(--mocha); }
 .desk-dial .pointer { stroke: var(--cream); stroke-width: 2.4; stroke-linecap: round; }
 .desk-knob:focus-within .desk-dial .body { stroke: var(--cream); }

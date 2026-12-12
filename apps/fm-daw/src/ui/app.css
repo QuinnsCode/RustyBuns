@@ -207,6 +207,11 @@ body:has(.lesson-ask.lesson-float) .sesh { margin-bottom: calc(46 * var(--u, 1px
 .tl-ruler { position: relative; height: calc(16 * var(--u, 1px)); overflow: hidden; border-bottom: 1px solid var(--edge); font: 500 calc(.66 * var(--rem, 1rem))/calc(16 * var(--u, 1px)) var(--mono); color: var(--dim); }
 .tl-ruler .mark { position: absolute; top: 0; padding-left: calc(3 * var(--u, 1px)); border-left: 1px solid color-mix(in srgb, var(--edge) 70%, transparent); white-space: nowrap; }
 .tl-ruler .mark.major { color: var(--ink); border-left-color: var(--dim); }
+/* the stood-up roll: time runs down, so the ruler stands in a gutter down the left of the roll's area (Timeline sets its top and height) */
+.timeline.vertical { position: relative; padding-left: calc(34 * var(--u, 1px)); }
+.timeline.vertical .tl-ruler { position: absolute; left: 0; width: calc(32 * var(--u, 1px)); border-bottom: 0; border-right: 1px solid var(--edge); line-height: 1; }
+.timeline.vertical .tl-ruler .mark { left: 0; right: 0; padding: calc(2 * var(--u, 1px)) 0 0 calc(2 * var(--u, 1px)); border-left: 0; border-top: 1px solid color-mix(in srgb, var(--edge) 70%, transparent); }
+.timeline.vertical .tl-ruler .mark.major { border-top-color: var(--dim); }
 
 /* piano roll */
 .roll { --rows: 25; --row-h: calc(14 * var(--u, 1px)); display: grid; grid-template-columns: calc(44 * var(--u, 1px)) 1fr; background: var(--panel); border: 1px solid var(--edge); border-radius: calc(6 * var(--u, 1px)); padding: calc(8 * var(--u, 1px)); }
@@ -250,7 +255,9 @@ body:has(.lesson-ask.lesson-float) .sesh { margin-bottom: calc(46 * var(--u, 1px
 .note.held { filter: brightness(1.35); z-index: 1; }
 .roll-tools { grid-column: 1 / -1; display: flex; align-items: center; gap: calc(4 * var(--u, 1px)); margin-bottom: calc(2 * var(--u, 1px)); }
 .roll-tools button { display: inline-flex; align-items: center; justify-content: center; min-width: calc(28 * var(--u, 1px)); min-height: calc(28 * var(--u, 1px)); }
-.roll-snap { margin-left: calc(4 * var(--u, 1px)); white-space: nowrap; }
+/* on a phone the label gives way (ellipsis) so the octave and turn buttons stay on screen */
+.roll-snap { margin-left: calc(4 * var(--u, 1px)); white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.roll-tools > button { flex: none; }
 /* each tool's pointer: the pencil draws on empty space, the others act on notes */
 .tool-pencil .note { cursor: default; }
 .tool-eraser .roll-area, .tool-eraser .note { cursor: not-allowed; }

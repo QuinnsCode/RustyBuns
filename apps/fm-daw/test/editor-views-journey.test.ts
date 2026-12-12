@@ -1,6 +1,6 @@
 // The editor's three views, Notes | Quantize | Audio, and the mixer's knobs. A snare hit 1/64 of a beat late sits exactly
 // where it is in Notes and in Quantize, and switching never moves it; a note drawn in Quantize starts and ends on the
-// Grid; the roll stands up (keys along the top) and lies back down; Audio shows the track's takes. A mixer knob turns
+// Grid; the roll stands up (keys along the top, its ruler down the side, zooming and scrolling in time) and lies back down; Audio shows the track's takes. A mixer knob turns
 // from 0 at twelve o'clock: minus to the left, plus to the right, and a double click puts it back. In headless Chrome
 // over CDP (scripts/chrome.ts).
 import { expect, setDefaultTimeout, test } from "bun:test";
@@ -69,6 +69,22 @@ test.skipIf(!hasChrome)("Notes, Quantize and Audio never move a note; Quantize l
     await until("the roll stood up", `!!document.querySelector(".roll.vertical .note")`);
     const tall = await page<{ w: number; h: number }>(`(() => { const r = document.querySelector(".roll.vertical .note").getBoundingClientRect(); return { w: r.width, h: r.height }; })()`);
     expect(tall.h).toBeGreaterThan(tall.w);
+
+    // stood up, the ruler runs down its left side, Zoom in halves the beats shown, and the wheel over it scrolls in time
+    const up = await page<{ ruler: number; area: number; marks: number }>(`(() => { const r = document.querySelector(".timeline.vertical .tl-ruler").getBoundingClientRect(), a = document.querySelector(".roll.vertical .roll-area").getBoundingClientRect(); return { ruler: r.right, area: a.left, marks: document.querySelectorAll(".timeline.vertical .tl-ruler .mark").length }; })()`);
+    expect(up.ruler).toBeLessThanOrEqual(up.area);
+    expect(up.marks).toBeGreaterThan(1);
+    const shown = () => page<{ loopBeats: number; from: number }>(`window.__commands.run("desk_roll_notes")`);
+    const whole = await shown();
+    await page(`document.querySelector('.timeline.vertical [aria-label="Zoom in"]').click()`);
+    await until("half the beats", `window.__commands.run("desk_roll_notes").then((r) => r.loopBeats < ${whole.loopBeats})`);
+    const zoomed = await shown();
+    const down = await centre(".roll.vertical .roll-area");
+    await tab.call("Input.dispatchMouseEvent", { type: "mouseWheel", x: down.x, y: down.y, deltaX: 0, deltaY: 300 });
+    await until("later in the loop", `window.__commands.run("desk_roll_notes").then((r) => r.from > ${zoomed.from})`);
+    await page(`document.querySelector('.timeline.vertical [aria-label="Fit the loop"]').click()`);
+    await until("the whole loop again", `window.__commands.run("desk_roll_notes").then((r) => r.loopBeats === ${whole.loopBeats})`);
+
     await page(`document.querySelector(".roll [data-turn]").click()`);
     await until("the roll on its side", `!!document.querySelector(".roll:not(.vertical) .note")`);
     expect(await stored(lead)).toEqual(drawn);
