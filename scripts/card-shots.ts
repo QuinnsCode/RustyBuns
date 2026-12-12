@@ -9,10 +9,15 @@
 //   bun run card-shots                              every app below (about 15 minutes)
 //   bun run card-shots skate-tech-park two-fronts   just these
 //   bun run card-shots --slides-only qcrm           the slides, leaving the cards as they are
+//   bun run card-shots --tall mythic-masters        the box-cover key art (KEY_ART below) only
+//
+// --tall shoots each game's hero moment portrait (900x1200: its character front and centre, its world behind, no HUD) as
+// apps/playground/public/shots/<app>-tall.jpg (540x720), the video store's box cover. The wide card stays for TVs and other pages.
 //
 // Look at each slide before you commit: a game that changed its first screen shoots a menu or a loading bar.
 // macOS only (the cards are resized with `sips`). Run `bun run docs` after, to write the README gallery.
 import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { freePort, launchChrome, load, openTab, startVite } from "./chrome.ts";
 import { APPS as EQOSYS } from "../apps/eqosys/src/apps.ts";
@@ -37,7 +42,7 @@ const cronJobs = `Promise.all(${JSON.stringify([
 
 /** One slide: where to open, how long the scene needs (ms), then a click ("text:Solo" or a selector; `press` makes it a real
  * mouse press, for a page that starts its sound only on one), a script, or a held mouse. */
-export interface Slide { name: string; path: string; wait?: number; click?: string; press?: boolean; js?: string; hold?: number }
+export interface Slide { name: string; path: string; wait?: number; click?: string; press?: boolean; js?: string; hold?: number; css?: string }
 /** How an app's page is served for its shots. Left out, its Vite dev server. `public`: the files in its public/ folder.
  * `cmd`: a script of its own that listens on the port in the `port` variable. `live`: the deployed site (no local run). */
 export type Serve = { public: true } | { cmd: string[]; port: string } | { live: string } | { config: string };
@@ -85,6 +90,30 @@ export const APPS: Record<string, AppShots> = {
   qntbr: { serve: { live: "https://qntbr.com/" }, shots: [{ name: "home", path: "/", wait: 5000 }] },
 };
 
+/** Hides every element matching these, for a shot with no HUD. */
+const hide = (...sel: string[]) => `${sel.join(",")}{display:none!important}`;
+/** Enlarges a canvas about a point, for a character the game's own camera keeps small; its parent clips the rest. */
+const zoom = (sel: string, by: number, at: string) => `${sel}{transform:scale(${by});transform-origin:${at}}:has(> ${sel}){overflow:hidden}`;
+
+/** app folder -> its box-cover key art: a hero moment, shot portrait. `css` is injected before the shot (hide the HUD with it). */
+// Not here: splat-rooms (its web page has no rooms; scenes live on your computer), and the live-only excalibrawl and
+// what-would-fantano-say (drawings and reviews, no character). They keep the wide card.
+export const KEY_ART: Record<string, Slide> = {
+  // The board rides with no rider, so it is the star: up close, the creek halfpipe's ramp behind it.
+  "skate-tech-park": { name: "halfpipe", path: hp + "&nosweep", wait: 6000, css: hide("body>:not(#view)") + zoom("#view", 2.3, "50% 55%") },
+  "two-fronts": { name: "beach", path: "/?battle=1&side=wooka&world=beach&cutscenes=off&near=0", wait: 7000, css: hide("body>:not(section.battle)", "section.battle>:not(#battle-view)") },
+  // Side on, so both fighters face each other across the ring instead of one's back.
+  "mythic-masters": { name: "volcano", path: "/?a=jackalope&b=hodag&skin=volcano&watch=1", wait: 6000, js: "mythicMasters.camera('side')", css: hide("body>:not(#view)") + zoom("#view", 1.6, "50% 62%") },
+  "alien-disc-golf": { name: "throw", path: "/?seed=42&hole=1&wind=synthetic", wait: 5000, js: "golf.throw()", css: hide("body>:not(#globe)") },
+  "git-recon": { name: "kitchen", path: "/", wait: 9000, click: "#levels > *", css: hide("#hud", "#menu", "#results", ".eq-coach", "#controls-host") },
+  "park-hide-seek": { name: "dusk", path: "/?role=hider&bots=4&tod=dusk", wait: 12000, js: "parkHideSeek.drop(0,0)", css: hide("#hud", "#menu", "#mapview", "#results", "#narrator", "#lobby", "#cabin", "#controls-host") },
+  // The dev preview's round: four hippos round the geyser in the jungle. Its camera drifts in for a while, so it gets time to settle.
+  "hippo-tycoon": { name: "round", path: "/?preview=round&pose=roar&drops=1&erupt=gold&film=1", wait: 14000, js: "dispatchEvent(new Event('resize'))", css: hide(".pv-panel", ".pv-stage *:not(canvas)", "body>:not(:has(.pv))") + ".pv{grid-template-columns:1fr!important}" + zoom(".pv-stage canvas", 1.7, "50% 52%") },
+  "load-in": { name: "doors", path: "/?level=dive-bar", wait: 6000, js: "loadIn.start(); loadIn.doors()", css: hide("#hud", "#menu", "#controls-host") },
+  "splat-spray": { name: "lit", path: "/", wait: 6000, click: "text:Solo training", js: "document.getElementById('reveal')?.click()", css: hide(".crosshair", ".mode-edge", ".crt", "#iris", "#brief", "#stamp", "#modes", "#menu", "#lobby", "#racers", "#count", ".hud", "#tools", "#controls-host") },
+  "delayed-reaction": { name: "runner", path: "/?level=5&beat=40&speed=2", wait: 5000, click: "#scenario", css: hide("#hud", "#pads", "#menu", "#about", "#controls-host") },
+};
+
 type Server = { url: string; stop: () => void };
 const TYPES: Record<string, string> = { html: "text/html", js: "text/javascript", css: "text/css", json: "application/json", jpg: "image/jpeg", png: "image/png", svg: "image/svg+xml", webp: "image/webp", wasm: "application/wasm" };
 
@@ -121,6 +150,29 @@ export async function serve(app: string, how?: Serve): Promise<Server> {
   return { url, stop: () => p.kill() };
 }
 
+type Tab = Awaited<ReturnType<typeof openTab>>;
+/** Opens a slide's page and plays it to the moment it shows: its click, its script, its held mouse, then its CSS. */
+export async function stage(cdp: Parameters<typeof openTab>[0], tab: Tab, base: string, s: Slide): Promise<void> {
+  await load(cdp, tab, new URL(s.path.replace(/^\//, ""), base).href, s.wait ?? 3000);
+  if (s.click) {
+    // "text:Solo" clicks the first button or link whose words start that way; anything else is a selector.
+    const find = s.click.startsWith("text:") ? `[...document.querySelectorAll("button,a,[role=button]")].find((e) => e.textContent.trim().toLowerCase().startsWith(${JSON.stringify(s.click.slice(5).toLowerCase())}))` : `document.querySelector(${JSON.stringify(s.click)})`;
+    if (s.press) {
+      const at = await tab.eval<{ x: number; y: number } | null>(`(() => { const r = ${find}?.getBoundingClientRect(); return r ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null; })()`);
+      if (at) for (const type of ["mousePressed", "mouseReleased"]) await tab.call("Input.dispatchMouseEvent", { type, ...at, button: "left", clickCount: 1 });
+    } else await tab.eval(`${find}?.click()`);
+    await Bun.sleep(s.wait ?? 3000);
+  }
+  if (s.js) { await tab.eval(s.js); await Bun.sleep(s.wait ?? 3000); }
+  // A held left button (a scanner that lights a dark room), sweeping a little so the light moves.
+  if (s.hold) {
+    const at = (type: string, x: number, y: number) => tab.call("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1 });
+    await at("mousePressed", 560, 380);
+    for (let x = 560; x <= 760; x += 20) { await at("mouseMoved", x, 380 + (x - 660) / 4); await Bun.sleep(s.hold / 11); }
+  }
+  if (s.css) { await tab.eval(`document.head.append(Object.assign(document.createElement("style"), { textContent: ${JSON.stringify(s.css)} }))`); await Bun.sleep(300); }
+}
+
 const sips = (args: string[]) => { const p = Bun.spawnSync(["sips", ...args], { stderr: "pipe", stdout: "pipe" }); if (p.exitCode !== 0) throw new Error(`sips ${args.join(" ")}: ${p.stderr.toString()}`); };
 
 /** The first slide as the app's card (720x450) on the playground, on eqosys when it lists the app, and in the README when its gallery does. */
@@ -137,13 +189,27 @@ function cards(app: string, slide: string): void {
 if (import.meta.main) {
   const argv = process.argv.slice(2);
   help(import.meta.path);
-  const slidesOnly = argv.includes("--slides-only"), want = argv.filter((a) => !a.startsWith("-"));
-  const unknown = want.filter((a) => !(a in APPS));
-  if (unknown.length) { console.error(`no slides for ${unknown.join(", ")}: add it to APPS in scripts/card-shots.ts`); process.exit(2); }
+  const slidesOnly = argv.includes("--slides-only"), tall = argv.includes("--tall"), want = argv.filter((a) => !a.startsWith("-"));
+  const unknown = want.filter((a) => !(a in (tall ? KEY_ART : APPS)));
+  if (unknown.length) { console.error(`no ${tall ? "key art" : "slides"} for ${unknown.join(", ")}: add it to ${tall ? "KEY_ART" : "APPS"} in scripts/card-shots.ts`); process.exit(2); }
   const { cdp, stop } = await launchChrome();
   const report: string[] = [];
   try {
-    for (const [app, g] of Object.entries(APPS)) {
+    if (tall) for (const [app, s] of Object.entries(KEY_ART)) {
+      if (want.length && !want.includes(app)) continue;
+      let server: Server | undefined;
+      const tab = await openTab(cdp, { w: 900, h: 1200 });
+      try {
+        server = await serve(app, APPS[app]?.serve);
+        await stage(cdp, tab, server.url, s);
+        const raw = join(tmpdir(), `${app}-tall-${process.pid}.jpg`), out = join(root, "apps/playground/public/shots", `${app}-tall.jpg`);
+        writeFileSync(raw, Buffer.from((await tab.call("Page.captureScreenshot", { format: "jpeg", quality: 85 })).data, "base64"));
+        sips(["-s", "format", "jpeg", "-s", "formatOptions", "72", "-z", "720", "540", raw, "--out", out]);
+        report.push(`ok   ${app}-tall.jpg  ${[...new Set(tab.noise)].slice(0, 2).join(" | ")}`);
+      } catch (e) { report.push(`FAIL ${app}: ${String(e instanceof Error ? e.message : e).split("\n")[0]}`); }
+      finally { await tab.close(); server?.stop(); }
+    }
+    else for (const [app, g] of Object.entries(APPS)) {
       if (want.length && !want.includes(app)) continue;
       let server: Server | undefined;
       try {
@@ -151,23 +217,7 @@ if (import.meta.main) {
         for (const [i, s] of g.shots.entries()) {
           const tab = await openTab(cdp, { w: 1280, h: 800 });
           try {
-            await load(cdp, tab, new URL(s.path.replace(/^\//, ""), server.url).href, s.wait ?? 3000);
-            if (s.click) {
-              // "text:Solo" clicks the first button or link whose words start that way; anything else is a selector.
-              const find = s.click.startsWith("text:") ? `[...document.querySelectorAll("button,a,[role=button]")].find((e) => e.textContent.trim().toLowerCase().startsWith(${JSON.stringify(s.click.slice(5).toLowerCase())}))` : `document.querySelector(${JSON.stringify(s.click)})`;
-              if (s.press) {
-                const at = await tab.eval<{ x: number; y: number } | null>(`(() => { const r = ${find}?.getBoundingClientRect(); return r ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null; })()`);
-                if (at) for (const type of ["mousePressed", "mouseReleased"]) await tab.call("Input.dispatchMouseEvent", { type, ...at, button: "left", clickCount: 1 });
-              } else await tab.eval(`${find}?.click()`);
-              await Bun.sleep(s.wait ?? 3000);
-            }
-            if (s.js) { await tab.eval(s.js); await Bun.sleep(s.wait ?? 3000); }
-            // A held left button (a scanner that lights a dark room), sweeping a little so the light moves.
-            if (s.hold) {
-              const at = (type: string, x: number, y: number) => tab.call("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1 });
-              await at("mousePressed", 560, 380);
-              for (let x = 560; x <= 760; x += 20) { await at("mouseMoved", x, 380 + (x - 660) / 4); await Bun.sleep(s.hold / 11); }
-            }
+            await stage(cdp, tab, server.url, s);
             const shot = await tab.call("Page.captureScreenshot", { format: "jpeg", quality: 82 });
             const file = join(root, "docs/cards", `${app}-${i + 1}-${s.name}.jpg`);
             mkdirSync(join(root, "docs/cards"), { recursive: true });
