@@ -225,14 +225,16 @@ html[data-sky=system] .skyswitch [data-sky-pick=system],html[data-sky=day] .skys
   .walkin canvas:focus-visible { outline: 3px solid var(--acc); outline-offset: -3px; }
   .walk-ui { position: absolute; left: 50%; bottom: 16px; translate: -50% 0; display: flex; align-items: center; gap: 10px; padding: 6px; border-radius: 99px;
     background: rgba(30,26,14,.72); color: #fff8e0; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); box-shadow: 0 8px 20px -8px rgba(0,0,0,.6); }
-  .walk-ui span { min-width: 9em; text-align: center; font-weight: 700; font-size: 15px; white-space: nowrap; }
+  .walk-ui .walk-here { width: auto; min-width: 9em; padding: 0 12px; border-radius: 99px; background: none; box-shadow: none; color: inherit; font: 700 15px Brawler, Georgia, serif; white-space: nowrap; }
+  .walk-ui .walk-here:hover { background: rgba(255,248,224,.12); }
+  .walk-ui[data-at=shelf] > :not(.walk-in), .walk-ui[data-at=walkway] .walk-in { display: none; }
   .walk-ui button { display: grid; place-items: center; width: 42px; height: 42px; padding: 0; border: 0; border-radius: 50%; background: var(--acc); color: #fff; cursor: pointer; box-shadow: 0 2px 0 #c4500f; }
   .walk-ui .walk-in { width: auto; padding: 0 16px; white-space: nowrap; border-radius: 99px; font: 700 15px Brawler, Georgia, serif; background: #1f4bd1; box-shadow: 0 2px 0 #132f8c; }
   .walk-ui button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
   .walk-ui svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
   .walk-hint { position: absolute; top: 10px; left: 50%; translate: -50% 0; margin: 0; padding: 4px 12px; border-radius: 99px; background: rgba(255,252,235,.8); color: #4a3d16;
     font-size: 13px; white-space: nowrap; pointer-events: none; }
-  @media (max-width: 520px) { .walk-hint { display: none; } .walk-ui span { min-width: 6em; font-size: 14px; } }
+  @media (max-width: 520px) { .walk-hint { display: none; } .walk-ui .walk-here { min-width: 6em; font-size: 14px; } }
   /* Landing: only the store, filling the window. Everything else is on the classic page (?classic); the box's back still opens over it. */
   html.full, html.full body { height: 100%; overflow: hidden; }
   html.full main > header, html.full .side, html.full .store > :not(.walkin), html.full .fw, html.full .skyswitch { display: none; }
@@ -245,6 +247,20 @@ html[data-sky=system] .skyswitch [data-sky-pick=system],html[data-sky=day] .skys
   .to-classic:hover { background: rgba(30,26,14,.88); }
   .to-classic:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
   html.classic .walkin { display: none; }
+  /* The box's back in the store: the tape's back up close, a black case edge round a panel in the game's colour, its title in its font. */
+  .back > .shot { display: none; }
+  html.full .boxback { width: min(480px, calc(100vw - 24px)); }
+  html.full .boxback[open] .turn { animation: upclose .35s cubic-bezier(.3,1.2,.5,1) both; }
+  @keyframes upclose { from { transform: scale(.72); opacity: 0; } }
+  html.full .turn { grid-template-columns: minmax(0, 1fr); color: #fff; border: 12px solid #0b0b0d; border-left-width: 22px; border-radius: 6px;
+    background: linear-gradient(hsl(var(--hue) 45% 15%), hsl(var(--hue) 55% 7%)); }
+  html.full .turn > .case { display: none; }
+  html.full .back h2 { padding: 0 40px; text-align: center; text-transform: uppercase; font: 400 30px/1.05 var(--brand); color: hsl(var(--hue) 100% 88%); text-shadow: 2px 3px 0 rgba(0,0,0,.5); }
+  html.full .back > .shot { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border: 4px solid #f4f1e6; }
+  html.full .back > p, html.full .back .credit, html.full .back .meta { color: rgba(255,255,255,.9); }
+  html.full .back .why dt { color: hsl(var(--hue) 90% 72%); }
+  html.full .back .x { background: #0b0b0d; color: #fff; border-color: rgba(255,255,255,.3); }
+  html.full .back .ui-btn:not(.primary) { background: rgba(255,255,255,.1); color: #fff; border-color: rgba(255,255,255,.35); box-shadow: 0 2px 0 rgba(0,0,0,.5); }
   html:not(.classic) .to-store { display: none; }
   .case { position: relative; z-index: 1; display: block; container-type: inline-size; width: 100%; aspect-ratio: 4.25 / 7.5; padding: 0; border: 0; border-radius: 4px 4px 2px 2px; cursor: pointer; overflow: hidden;
     background: #1a1a22; color: #fff; font: inherit; text-align: left; transform-origin: 50% 100%;
@@ -419,11 +435,11 @@ var s=get();if(s)go(s,false)})();</script>
       <canvas tabindex="0" aria-label="The store in 3D: left and right walk between aisles or turn to a shelf, up walks into an aisle and down backs out. The same boxes are on the shelves below."></canvas>
       <div class="walk-ui">
         <button type="button" id="walk-left" title="Walk left" aria-label="Walk left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
-        <span id="walk-here" aria-live="polite"></span>
-        <button type="button" class="walk-in" id="walk-in" aria-label="Walk into the aisle">Walk in</button>
+        <button type="button" class="walk-here" id="walk-here" aria-live="polite"></button>
+        <button type="button" class="walk-in" id="walk-in" aria-label="Look around the store">Look around</button>
         <button type="button" id="walk-right" title="Walk right" aria-label="Walk right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
       </div>
-      <p class="walk-hint">Arrows or swipe to walk, Walk in to go down an aisle. Tap a tape to turn it over.</p>
+      <p class="walk-hint">Arrows or swipe to walk, tap an aisle's name to go in. Tap a tape to turn it over.</p>
       <a class="to-classic" href="?classic">Classic site</a>
     </div>
     <div class="ceiling" aria-hidden="true"></div>
@@ -633,12 +649,18 @@ const turnOver = (a, n) => {
   x.onclick = () => boxback.close();
   const cover = front(a, "div");
   cover.setAttribute("aria-hidden", "true");
-  boxback.replaceChildren(el("div", { className: "turn" }, cover, el("div", { className: "back" }, x, el("h2", { id: "back-title", textContent: a.name }),
-    el("p", { textContent: a.line }), whyOf(a), creditOf(a), el("div", { className: "meta" }, stage(a.stage), best(a, n)), linksOf(a))));
+  // In the store (full screen) this is the tape's back up close: its colour and font, a still, then the pitch and the buttons.
+  const turn = el("div", { className: "turn" }, cover, el("div", { className: "back" }, x, el("h2", { id: "back-title", textContent: a.name }),
+    shotOf(a), el("p", { textContent: a.line }), whyOf(a), creditOf(a), el("div", { className: "meta" }, stage(a.stage), best(a, n)), linksOf(a)));
+  turn.style.setProperty("--hue", hue(a.name));
+  turn.style.setProperty("--brand", `"${a.font ?? "Archivo Black"}", "Archivo Black", "Arial Black", sans-serif`);
+  boxback.replaceChildren(turn);
   boxback.showModal();
   x.focus();
 };
 boxback.onclick = (e) => { if (e.target === boxback) boxback.close(); };
+// The walk-in store holds the tape up while its back is open; closing puts it back on the shelf.
+boxback.addEventListener("close", () => dispatchEvent(new Event("store:putback")));
 
 /** An old TV in the section's bulkhead, playing an app's screenshot (eqosys: its sky). A click turns that app's box over; the keyboard uses the boxes. */
 const tv = (a) => {
