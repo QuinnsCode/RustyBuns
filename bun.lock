@@ -183,6 +183,16 @@
         "fast-check": "4.10.2",
       },
     },
+    "apps/coffeelamp": {
+      "name": "coffeelamp",
+      "version": "0.0.1",
+      "dependencies": {
+        "@rustybuns/util": "^0.1.12",
+      },
+      "devDependencies": {
+        "@rustybuns/cli": "^0.1.12",
+      },
+    },
     "apps/copy-desk": {
       "name": "copy-desk",
       "version": "0.0.1",
@@ -3303,6 +3313,8 @@
     "code-block-writer": ["code-block-writer@13.0.3", "", {}, "sha512-Oofo0pq3IKnsFtuHqSF7TqBfr71aeyZDVJ0HpmqB7FBM2qEigL0iPONSCZSO9pE9dZTAxANe5XHG9Uy0YMv8cg=="],
 
     "codesplitter": ["codesplitter@workspace:apps/codesplitter"],
+
+    "coffeelamp": ["coffeelamp@workspace:apps/coffeelamp"],
 
     "collapse-white-space": ["collapse-white-space@2.1.0", "", {}, "sha512-loKTxY1zCOuG4j9f6EPnuyyYkf58RnhhWTvRoZEokgB+WbdXehfjFviyOVYkqzEWz1Q5kRiZdBYS5SwxbQYwzw=="],
 

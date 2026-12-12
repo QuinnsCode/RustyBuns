@@ -1,0 +1,16 @@
+{
+  "name": "coffeelamp",
+  "private": true,
+  "type": "module",
+  "version": "0.0.1",
+  "scripts": {
+    "dev": "bunx wrangler dev",
+    "deploy": "bunx wrangler deploy && bun ../../packages/cli/src/index.ts report-deploy --app coffeelamp"
+  },
+  "dependencies": {
+    "@rustybuns/util": "^0.1.12"
+  },
+  "devDependencies": {
+    "@rustybuns/cli": "^0.1.12"
+  }
+}
