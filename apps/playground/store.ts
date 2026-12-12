@@ -378,11 +378,13 @@ if (ok && box && canvas) {
   const aisleAt = () => aisles[((at.step % aisles.length) + aisles.length) % aisles.length];
   const here = document.getElementById("walk-here");
   const inBtn = document.getElementById("walk-in");
+  const ui = inBtn?.parentElement;
   const label = () => {
     const a = aisleAt();
     const side = at.face < 0 ? ", left shelf" : at.face > 0 ? ", right shelf" : "";
-    if (here) here.textContent = a ? `${a.name}${at.inside ? side : ""}` : "";
-    if (inBtn) { inBtn.textContent = at.inside ? "Back out" : "Walk in"; inBtn.setAttribute("aria-label", at.inside ? "Back out of the aisle" : "Walk into the aisle"); }
+    if (here) { here.textContent = a ? `${a.name}${at.inside ? side : ""}` : ""; here.title = a ? `Walk into ${a.name}` : ""; }
+    // At a shelf the bar is one button, Look around, which backs you out to the walkway; there it is ‹ the aisle ›, and the aisle walks you in.
+    ui?.setAttribute("data-at", at.inside ? "shelf" : "walkway");
   };
   const side = (dir: 1 | -1) => {
     if (at.inside) at.face = Math.max(-1, Math.min(1, at.face + dir)) as -1 | 0 | 1;
@@ -392,7 +394,8 @@ if (ok && box && canvas) {
   const enter = (go: boolean) => { at.inside = go; at.face = go ? -1 : 0; label(); };
   document.getElementById("walk-left")?.addEventListener("click", () => side(-1));
   document.getElementById("walk-right")?.addEventListener("click", () => side(1));
-  inBtn?.addEventListener("click", () => enter(!at.inside));
+  inBtn?.addEventListener("click", () => enter(false));
+  here?.addEventListener("click", () => enter(true));
   addEventListener("store:goto", (e) => {
     const i = aisles.findIndex((a) => a.id === (e instanceof CustomEvent ? e.detail : ""));
     if (i >= 0) { at.step = i; enter(false); }
@@ -452,10 +455,17 @@ if (ok && box && canvas) {
     const x = at.step * G.pitch + G.pitch / 2;
     const z = at.inside ? INSIDE : WALKWAY;
     // Facing a shelf, you stand back against the other one, a little lower, so the whole shelf shows top to bottom, not just the middle rows.
+    // Facing a shelf, you stand back against the other one, square on to its middle and level with it, so the whole shelf shows
+    // straight, top to bottom and end to end. The pointer only nudges it.
     const shelf = at.inside && at.face !== 0;
-    wantEye.set(x - (shelf ? at.face * 0.65 : 0) + look.x * 0.08, (shelf ? 1.15 : 1.6) - look.y * 0.05, z);
-    if (!shelf) wantAim.set(x + look.x * 0.6, 1.25 - look.y * 0.3, z - 4);
-    else wantAim.set(x + at.face * 0.8, 1.0 - look.y * 0.3, z - 0.1 + look.x * at.face * 0.6);
+    if (!shelf) {
+      wantEye.set(x + look.x * 0.08, 1.6 - look.y * 0.05, z);
+      wantAim.set(x + look.x * 0.6, 1.25 - look.y * 0.3, z - 4);
+    } else {
+      const mid = (G.back + G.front) / 2;
+      wantEye.set(x - at.face * 0.65, 1.0, mid);
+      wantAim.set(x + at.face * 0.8, 1.0 - look.y * 0.08, mid + look.x * at.face * 0.12);
+    }
     const k = reduced || snap ? 1 : 0.07;
     snap = false;
     eye.lerp(wantEye, k);
