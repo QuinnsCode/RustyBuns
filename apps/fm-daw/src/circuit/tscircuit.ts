@@ -27,6 +27,7 @@
 // and GAIN8 open and ×200 (46 dB) with a cap across them; 50k from each input to ground; and a DC source, U1V,
 // that lifts its output to VS/2. It clips 1 V short of each rail, so VS wants a `supplies` entry. A driven IN-
 // gets a follower, U1N. BYPASS only steadies the bias; the sim's supply is already steady.
+// Its op-amps are gear's `LM386`: 300 kHz at ×20, 30 kHz at ×200.
 // A PT2399 (by its part number) is an echo block, not solver parts: the reader keeps the resistors and pots on
 // its pin 6 (VCO) down to ground in `echoes`, and `echoOhms` sums them at the knobs' turns for gear's `Pt2399`.
 // A net named in `supplies` gets a DC source to ground.
@@ -306,8 +307,8 @@ export function readBoard(json: unknown, o: ReadOptions = {}): Board {
         if (!grounded(inn)) powerAmps[`${name}N`] = vs;
         return [
           ...(plus === "gnd" ? [] : [{ name: `${name}RP`, kind: "R" as const, a: plus, b: "gnd", ohms: LM386.rin }]),
-          ...(bottom === "gnd" ? [] : [{ name: `${name}RN`, kind: "R" as const, a: inn, b: "gnd", ohms: LM386.rin }, { name: `${name}N`, kind: "Opamp" as const, plus: inn, minus: bottom, out: bottom }]),
-          { name, kind: "Opamp", plus, minus: g1, out: o },
+          ...(bottom === "gnd" ? [] : [{ name: `${name}RN`, kind: "R" as const, a: inn, b: "gnd", ohms: LM386.rin }, { name: `${name}N`, kind: "Opamp" as const, plus: inn, minus: bottom, out: bottom, chip: "LM386" as const }]),
+          { name, kind: "Opamp", plus, minus: g1, out: o, chip: "LM386" },
           { name: `${name}RF`, kind: "R", a: o, b: g1, ohms: LM386.rf },
           { name: `${name}R18`, kind: "R", a: g1, b: g8, ohms: LM386.r18 },
           { name: `${name}R8`, kind: "R", a: g8, b: bottom, ohms: LM386.r8 },

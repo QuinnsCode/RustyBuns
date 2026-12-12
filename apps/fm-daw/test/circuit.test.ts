@@ -399,6 +399,9 @@ test("an LM386 gains 26 dB, 46 dB with 10 µF across GAIN1–GAIN8, and clips ne
   inRange("pins 1 and 8 open: ×20", gainDb(boardToNetlist(lm386(["IN", ""]), nine), 1000), 25.5, 26.7);
   inRange("10 µF across them: ×200", gainDb(boardToNetlist(lm386(["IN", ""], 10e-6), nine), 1000, 192000, 0.001), 45, 46.5);
   inRange("driven on IN-, IN+ grounded: ×20 too", gainDb(boardToNetlist(lm386(["gnd", "IN"]), nine), 1000), 25.5, 26.7);
+  // Its own op-amp (300 kHz at ×20), not a TL072's 3 MHz: at ×200 the top end holds to 30 kHz, so 20 kHz is under 2 dB down.
+  const x200 = boardToNetlist(lm386(["IN", ""], 10e-6), nine);
+  inRange("×200: 20 kHz against 1 kHz", gainDb(x200, 20000, 192000, 0.001) - gainDb(x200, 1000, 192000, 0.001), -2.2, -0.8);
 
   const c = new Circuit(boardToNetlist(lm386(["IN", ""]), nine), SR);
   inRange("its output sits at VS/2", c.settle(0), 4.49, 4.51);
@@ -530,6 +533,8 @@ test("rust (wasm) plays every rig like ts, while the knobs turn, and scopes the 
     // The compressor's envelope mod plays in Rust; trem, phase, vibe, autowah and ring still need the rail-less op-amp (#7934).
     "comp into lead": buildRig(lead, lead.knobs, { def: PEDALS.find((p) => p.id === "comp") ?? PEDALS[0], drive: 6 }),
     "a 4069UB gate and a BS170 boost": { inputVolts: 1, power: 0, cab: null, links: [{ net: boardToNetlist(cmosGate("CD4069UB"), { supplies: { VCC: 9 } }) }, { net: mosfetBoost }] },
+    // An LM386 at ×200 driven on IN-: its lift is a V source between two nets, its op-amps railed at VS/2 − 1.3 V.
+    "an LM386 at ×200, driven on IN-": { inputVolts: 0.05, power: 0, cab: null, links: [{ net: boardToNetlist(lm386(["gnd", "IN"], 10e-6), { supplies: { VCC: 9 }, output: "SPK" }) }] },
     // Driven into its rails, an LM308 slews (its input stage's tanh, a port only slow chips get).
     "an LM308 at ×101, slewing": { inputVolts: 1, power: 0, cab: null, links: [{ net: { input: "in", output: "out", parts: [
       { kind: "Opamp", plus: "in", minus: "fb", out: "out", chip: "LM308" },
