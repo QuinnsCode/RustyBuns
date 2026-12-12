@@ -13,6 +13,8 @@ import { GENERATOR_IDS, GROUNDS, isTop, MAX_PIN, PREMADES, SYSTEM_IDS, SYSTEMS, 
 
 
 export const SIZE = { w: [2, 200], d: [2, 150], h: [2.2, 20] } as const;
+/** How far from the middle anyone can stand or walk to, in metres: half the widest ground the builder allows. */
+export const FIELD_M = SIZE.w[1] / 2;
 export const MAX_SPOTS = 16;
 export const MAX_WALLS = 32;
 export const MAX_PANELS = 12;
