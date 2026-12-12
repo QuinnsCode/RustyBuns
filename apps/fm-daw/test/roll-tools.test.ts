@@ -1,7 +1,7 @@
-// The piano roll's four tools on the desk, in headless Chrome over CDP (scripts/chrome.ts): the pencil draws a note
-// through its desk_ command, the scissors open that note's popover (a third of the window wide) where a scroll and a
-// drag of the thumbs trim its start earlier and its end later, one undo takes the whole trim back, the hand's command
-// moves it off the grid, and the eraser's takes it off.
+// The piano roll's four tools on the desk, in headless Chrome over CDP (scripts/chrome.ts). On the Quantize view the
+// pencil draws a note through its desk_ command with both ends on the Grid, and the scissors open that note's popover
+// (a third of the window wide) where a scroll and a drag of the thumbs trim its start earlier and its end later; one
+// undo takes the whole trim back. On the Notes view the hand's command moves it off the grid, and the eraser's takes it off.
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, openTab } from "../../../scripts/chrome.ts";
 import { chrome, hasChrome, useBrowser, vite, waitFor } from "./browser-kit.ts";
@@ -31,6 +31,11 @@ test.skipIf(!hasChrome)("draw a note, trim it in the scissors' popover, undo the
     await page(`document.querySelectorAll(".track-name")[6].click()`);
     await until("the roll's commands", `!!document.querySelector(".roll-area") && window.__commands.list().some((c) => c.name === "desk_roll_notes")`);
     expect(await page<string[]>(`[...document.querySelectorAll("[data-tool]")].map((b) => b.dataset.tool)`)).toEqual(["pencil", "eraser", "scissors", "hand"]);
+    const view = async (id: string) => {
+      await page(`document.querySelector('.view-switch [data-view="${id}"]').click()`);
+      await until(`the ${id} view`, `window.__commands.run("desk_roll_notes").then((r) => (r.snap === null) === ${id === "notes"})`);
+    };
+    await view("quantize");
     const before = await run<Roll>("desk_roll_notes");
     expect(before.snap).not.toBeNull();
     const grid = before.snap!;
@@ -39,13 +44,14 @@ test.skipIf(!hasChrome)("draw a note, trim it in the scissors' popover, undo the
     for (let i = before.notes.length - 1; i >= 0; i--) expect(await run<{ erased: boolean }>("desk_erase_note", { index: i })).toEqual({ erased: true });
     expect((await run<Roll>("desk_roll_notes")).notes).toEqual([]);
 
-    // the pencil: the start lands on the grid line before it, the end stays at 2.37
+    // the pencil in Quantize: the start lands on the grid line before it, the end on the line nearest 2.37
+    const drawnLen = Math.max(grid, Math.round((2.37 - grid * 4) / grid) * grid);
     const { index } = await run<{ index: number }>("desk_draw_note", { start: grid * 4 + grid / 3, end: 2.37, midi });
     let roll = await run<Roll>("desk_roll_notes");
     expect(index).toBe(0);
     expect(roll.notes).toHaveLength(1);
     expect(roll.notes[0]).toMatchObject({ s: grid * 4, m: midi });
-    expect(roll.notes[0]!.l).toBeCloseTo(2.37 - grid * 4, 6);
+    expect(roll.notes[0]!.l).toBeCloseTo(drawnLen, 6);
 
     // the scissors: click the note, and the popover opens a third of the window wide
     expect(await run<string>("desk_roll_tool", { tool: "scissors" })).toBe("scissors");
@@ -69,7 +75,7 @@ test.skipIf(!hasChrome)("draw a note, trim it in the scissors' popover, undo the
     roll = await run<Roll>("desk_roll_notes");
     const trimmed = roll.notes[index]!;
     expect(trimmed.s).toBe(grid * 3);
-    expect(trimmed.s + trimmed.l).toBeGreaterThan(2.37);
+    expect(trimmed.s + trimmed.l).toBeGreaterThan(grid * 4 + drawnLen);
 
     // Escape closes it, and one undo takes the whole trim back to the note as drawn
     await tab.call("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
@@ -77,9 +83,10 @@ test.skipIf(!hasChrome)("draw a note, trim it in the scissors' popover, undo the
     await page(`window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyZ", key: "z", metaKey: true }))`);
     roll = await run<Roll>("desk_roll_notes");
     expect(roll.notes[index]).toMatchObject({ s: grid * 4, m: midi });
-    expect(roll.notes[index]!.l).toBeCloseTo(2.37 - grid * 4, 6);
+    expect(roll.notes[index]!.l).toBeCloseTo(drawnLen, 6);
 
-    // the trim's own command, the hand's (off the grid) and the eraser's
+    // on the Notes view: the trim's own command, the hand's (off the grid) and the eraser's
+    await view("notes");
     expect(await run<RollNote>("desk_set_note_ends", { index, end: 3 })).toMatchObject({ index, s: grid * 4, l: 3 - grid * 4 });
     const moved = await run<RollNote>("desk_move_note", { index, beats: 0.13, semis: -2 });
     expect(moved).toMatchObject({ index, m: midi - 2 });
