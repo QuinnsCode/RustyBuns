@@ -14,6 +14,7 @@ These ideas come from Lauren Tan's talks on working with coding agents, and from
 6. **Small, seeded bots, not a swarm.** A headless sim that plays 20 to 50 seeded rounds, looking for the dominant strategy or a stuck state, is cheap and repeatable. Run it locally or on the builder, not as a cloud fan-out. Patch the boring dominant strategy. Leave a strong one alone if it is fun to play.
 7. **Measure frame time; don't guess it.** At 60 fps a frame has 16 ms, and at 120 fps 8 ms. Profile under a stress scene (many bodies, many effects), fix the hottest thing, measure again. Keep a change only if the number moved. The deletes that come after must keep the same frame number and the same tests.
 8. **Fix the inner loop first.** Automating a loop that turns out slop only turns out more slop. Run more agents only after one agent's work can be trusted without watching.
+9. **Test locally; a project with no users costs $0.** Run sims, bots, profiling and multiplayer tests on this Mac or the builder: local dev servers, the local Workers runtime, in-memory fakes for paid APIs. Never use a live deploy, cloud runners, paid model calls or hosted load tests just to check something. Use the cloud only when the thing can't run locally. Then pick the smallest resource, say the monthly cost first, and tear it down after.
 
 ## Words for game feel
 
