@@ -529,6 +529,16 @@ A listed game's tile and its page name its studio. A game saved with no card lin
 
 </details>
 
+### The Playground opens inside a 3D video store
+
+The Playground's front page is a 3D video store that fills the whole window. Every app is a tape on a shelf.
+
+<details><summary>More</summary>
+
+Arrows or a swipe walk between aisles, Walk in goes down one, and a tap turns a tape over to show what the app does and where to play it. The Classic site link (top left, or `?classic`) opens the flat page: search, the menu, the shelves as a list, the guides for agents, the parts and the frameworks. A browser with no 3D gets the classic page.
+
+</details>
+
 ### Real visitors, told from agents and bots, across the Q sites
 
 The eqosys super admin sees who came to eqosys, the Playground and each app that calls eqosys. People who tapped or scrolled are counted apart from scripts, headless browsers and crawlers.

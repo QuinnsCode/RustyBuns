@@ -19,8 +19,14 @@ type Section = ReturnType<typeof Section>;
 const box = document.getElementById("walkin");
 const canvas = box?.querySelector("canvas");
 const probe = document.createElement("canvas");
-const ok = !!(box && canvas && (probe.getContext("webgl2") || probe.getContext("webgl")));
-if (box && !ok) box.hidden = true;
+// The page lands in the store, full screen (`html.full`); `?classic` is the flat page with no 3D (`html.classic`).
+// Without WebGL the store can't stand, so the page drops back to classic.
+const root = document.documentElement;
+const ok = !!(box && canvas && !root.classList.contains("classic") && (probe.getContext("webgl2") || probe.getContext("webgl")));
+if (box && !ok) {
+  box.hidden = true;
+  root.classList.replace("full", "classic");
+}
 
 // Sizes in metres. Tapes are VHS clamshells drawn about 1.6 times real size, so their covers read from the aisle.
 const CASE = { w: 0.2, h: 0.31, d: 0.05 };
@@ -462,4 +468,6 @@ if (ok && box && canvas) {
 
   addEventListener("store:stock", stock);
   void document.fonts.ready.then(() => { stock(); fit(); });
+  // Full screen, the arrows walk from the first key press.
+  if (root.classList.contains("full")) canvas.focus({ preventScroll: true });
 }
