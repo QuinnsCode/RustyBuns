@@ -1153,6 +1153,18 @@ For someone who wants only the DAW. QDAW's Start card asks what you play: **Guit
 
 </details>
 
+### QDAW: a sampled grand piano
+
+A track's **Plays** menu has **Grand piano (sampled)**: a real grand piano, recorded, in place of an FM voice. It has three loudness layers, so a harder hit sounds brighter as well as louder, and two takes of each, so a note played twice doesn't play the same recording twice. The recordings stream in when you pick it, the middle layer first, so every key plays early. The track's strip, Shape, bounce and the sesh's live line work as they do for any web plugin.
+
+<details><summary>More</summary>
+
+- The voices are `apps/fm-daw/src/sampler/core.ts`: nearest root, nearest loaded layer, the other take than last time, retuned by playback speed with 4-point Hermite interpolation, 48 voices, a 0.25 s damper on key up. They run on the audio thread as a built-in Web Audio Module (`src/wam/sampler.ts`, `builtin:grand`), and in Bun for renders.
+- The recordings are the Salamander Grand Piano V3 (Alexander Holm, CC BY 3.0, credited in `apps/fm-daw/SAMPLES.md`): 30 roots from A0 to C8, 180 files, about 130 MB. They're not in the repo: they sit in the `fm-daw-samples` R2 bucket, at `/samples/grand/<file>` (`src/worker.ts`), $0 a month inside R2's free tier. `scripts/grand-samples.ts` makes them (and `--upload` puts them in the bucket).
+- `scripts/sampler-renders.ts` renders the same parts on the bank's FM keys and on the grand, down the same strip and mix chain. `scripts/sampler-check.ts <dir>` plays it in the real desk in Chrome from local files. The test is `test/sampler.test.ts`.
+
+</details>
+
 ### QDAW: Warmth, a room and tape on every sound
 
 QDAW's **Feel** panel has a new **Warmth** knob beside Squash. It puts the whole mix through a small room, tape warmth, a wider stereo image and a gentle bus compressor, so the sounds stop playing dry and plain. Each track's **Send** says how far back in the room it stands: a bass on Send 0 stays dry, a pad on 0.6 sits behind the rest. New projects start at 50%. Every sound in the synth bank now also gets brighter the harder you play it.
