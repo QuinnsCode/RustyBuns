@@ -318,7 +318,10 @@ if (ok && box && canvas) {
   type Facing = { mesh: THREE.Mesh; app: App; base: THREE.Vector3; normal: THREE.Vector3; rest: THREE.Quaternion };
   let faces: Facing[] = [];
   let fontsReady: Promise<void> = Promise.resolve();
-  type Aisle = { x: number; id: string; name: string };
+  /** Where a shelf's tapes start and end along the aisle (z, metres). */
+  type Reach = [number, number];
+  /** `reach`: the left shelf's (-1) and the right shelf's (1). */
+  type Aisle = { x: number; id: string; name: string; reach: Record<-1 | 1, Reach> };
   let aisles: Aisle[] = [];
   let period = 1;
   // `arrived`: the first stocking has placed you. `snap`: the next frame jumps the camera there instead of easing.
@@ -336,9 +339,11 @@ if (ok && box && canvas) {
     for (const z of [G.back - 0.025, G.front + 0.025]) add(world, new THREE.BoxGeometry(G.deep + 0.06, G.tall + 0.06, 0.05), [blue, blue, blue, blue, slat, slat], x, (G.tall + 0.06) / 2, z);
   };
 
-  /** Tapes on one face of a unit: upright near the shelf's edge, leaning back a touch, eye level first, each row centred along it. */
-  const stockFace = (apps: App[], x: number, side: 1 | -1) => {
-    if (!apps.length) return;
+  /** Tapes on one face of a unit: upright near the shelf's edge, leaning back a touch, eye level first, each row centred along it.
+   *  Says how far along the shelf (z) its tapes reach, end to end, so a narrow screen knows how much there is to slide past. */
+  const stockFace = (apps: App[], x: number, side: 1 | -1): Reach => {
+    const reach: Reach = [Infinity, -Infinity];
+    if (!apps.length) return [0, 0];
     const L = G.front - G.back, zc = (G.back + G.front) / 2, slot = L / G.per;
     const rows = Math.min(G.fill.length, Math.ceil(apps.length / G.per));
     const per = Math.ceil(apps.length / rows);
@@ -360,7 +365,10 @@ if (ok && box && canvas) {
       m.rotation.y = side * Math.PI / 2;
       m.rotation.x = -0.06;
       faces.push({ mesh: m, app: a, base, normal, rest: m.quaternion.clone() });
+      reach[0] = Math.min(reach[0], base.z - CASE.w / 2);
+      reach[1] = Math.max(reach[1], base.z + CASE.w / 2);
     });
+    return reach;
   };
 
   const stock = () => {
@@ -377,10 +385,11 @@ if (ok && box && canvas) {
       const s = sections[j];
       const x = j * G.pitch + G.pitch / 2;
       const name = s ? [s.sign[0], s.sign[1]].filter(Boolean).join(" ") : `Aisle ${j + 1}`;
+      const reach: Record<-1 | 1, Reach> = { [-1]: [0, 0], 1: [0, 0] };
       if (s) {
         const half = Math.ceil(s.apps.length / 2);
-        stockFace(s.apps.slice(0, half), j * G.pitch, 1);
-        stockFace(s.apps.slice(half), (j + 1) * G.pitch, -1);
+        reach[-1] = stockFace(s.apps.slice(0, half), j * G.pitch, 1);
+        reach[1] = stockFace(s.apps.slice(half), (j + 1) * G.pitch, -1);
         if (s.apps[0]) tvOf(world, s.apps[0], x, 2.62, 0.52);
       }
       // The sign hanging over the aisle's mouth: the section's name, or just its number.
@@ -388,7 +397,7 @@ if (ok && box && canvas) {
       const board = new THREE.MeshStandardMaterial({ map: face, roughness: 0.6 });
       add(world, new THREE.BoxGeometry(1.3, 0.34, 0.03), [blue, blue, blue, blue, board, board], x, 2.45, G.front + 0.2);
       for (const dx of [-0.5, 0.5]) add(world, new THREE.BoxGeometry(0.008, CEIL - 2.62, 0.008), bezel, x + dx, (CEIL + 2.62) / 2, G.front + 0.2);
-      return { x, id: s?.id ?? `aisle-${j}`, name };
+      return { x, id: s?.id ?? `aisle-${j}`, name, reach };
     });
     // The room, as one tile from x = 0 to the tile's length: yellow paper wall, dark blue-grey carpet, a tiled ceiling with a light panel
     // over every aisle. No end walls: a copy of the tile stands on each side, so the store goes on both ways, and the walk loops.
@@ -449,26 +458,66 @@ if (ok && box && canvas) {
   // Where you stand: a step along the walkway (any whole number: aisle `step` counted from this tile's first, so walking on past the
   // last aisle reaches the next tile's first), whether you are in the aisle, and which way you face inside (-1 left shelf, 0 down the
   // aisle, 1 right shelf). The camera eases toward it.
-  const at = { step: 0, inside: false, face: 0 as -1 | 0 | 1 };
+  // `pan`: at a shelf too long for the screen (a phone held upright), which stretch of it you face, 0 the left end (see `stops`).
+  const at = { step: 0, inside: false, face: 0 as -1 | 0 | 1, pan: 0 };
   const aisleAt = () => aisles[((at.step % aisles.length) + aisles.length) % aisles.length];
   const here = document.getElementById("walk-here");
   const inBtn = document.getElementById("walk-in");
   const ui = inBtn?.parentElement;
+  const leftBtn = document.getElementById("walk-left");
+  const rightBtn = document.getElementById("walk-right");
+  // At a shelf you stand back against the other one: this far from the tapes you face.
+  const BACK = 0.65, AWAY = G.pitch / 2 - G.deep / 2 + 0.07 + BACK;
+  /** How much of a shelf the screen shows from there (metres along it), less a margin for the tapes' lean. */
+  const view = () => 2 * AWAY * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect - 0.16;
+  /** A phone held upright: a whole shelf does not fit, so ‹ › slide along it (`stops`) instead of turning. */
+  const narrow = () => view() < G.front - G.back;
+  /** The stretches of a shelf that fit the screen, as where you stand along it (z), left to right on screen. One on a wide screen
+   *  (its middle); a phone held upright sees about a metre, so it gets a stop per screenful, overlapping a little. */
+  const stops = (face: -1 | 1): number[] => {
+    const a = aisleAt();
+    if (!a) return [];
+    const [lo, hi] = a.reach[face], wide = view(), long = hi - lo;
+    if (long <= wide) return [long > 0 ? (lo + hi) / 2 : (G.back + G.front) / 2];
+    const n = Math.ceil((long - wide) / (wide * 0.85)) + 1;
+    // Facing the left shelf (-x), screen right is -z; facing the right shelf, +z.
+    return Array.from({ length: n }, (_, i) => {
+      const t = i / (n - 1);
+      return face > 0 ? lo + wide / 2 + t * (long - wide) : hi - wide / 2 - t * (long - wide);
+    });
+  };
   const label = () => {
     const a = aisleAt();
+    // On a narrow screen at a shelf, ‹ › come back beside Look around. The two shelves are one strip: › past the left shelf's
+    // end turns you to the right shelf's start, ‹ back again; each button greys at the strip's ends.
+    const slide = at.inside && at.face !== 0 && narrow();
+    const n = at.face === 0 ? 1 : stops(at.face).length;
+    at.pan = Math.max(0, Math.min(n - 1, at.pan));
+    if (slide) ui?.setAttribute("data-slide", ""); else ui?.removeAttribute("data-slide");
+    for (const [b, dir] of [[leftBtn, -1], [rightBtn, 1]] as const) {
+      if (!(b instanceof HTMLButtonElement)) continue;
+      const words = slide ? `Slide ${dir < 0 ? "left" : "right"} along the shelf` : `Walk ${dir < 0 ? "left" : "right"}`;
+      b.title = words;
+      b.setAttribute("aria-label", words);
+      b.disabled = slide && (dir < 0 ? at.face < 0 && at.pan === 0 : at.face > 0 && at.pan === n - 1);
+    }
     const side = at.face < 0 ? ", left shelf" : at.face > 0 ? ", right shelf" : "";
     if (here) { here.textContent = a ? `${a.name}${at.inside ? side : ""}` : ""; here.title = a ? `Walk into ${a.name}` : ""; }
     // At a shelf the bar is one button, Look around, which backs you out to the walkway; there it is ‹ the aisle ›, and the aisle walks you in.
     ui?.setAttribute("data-at", at.inside ? "shelf" : "walkway");
   };
   const side = (dir: 1 | -1) => {
-    if (at.inside) at.face = Math.max(-1, Math.min(1, at.face + dir)) as -1 | 0 | 1;
+    if (at.inside && at.face !== 0 && narrow()) {
+      const n = stops(at.face).length;
+      if (at.pan + dir >= 0 && at.pan + dir < n) at.pan += dir;
+      else if (dir === -at.face) { at.face = dir; at.pan = dir > 0 ? 0 : stops(dir).length - 1; }
+    } else if (at.inside) at.face = Math.max(-1, Math.min(1, at.face + dir)) as -1 | 0 | 1;
     else at.step += dir;
     label();
   };
-  const enter = (go: boolean) => { at.inside = go; at.face = go ? -1 : 0; label(); };
-  document.getElementById("walk-left")?.addEventListener("click", () => side(-1));
-  document.getElementById("walk-right")?.addEventListener("click", () => side(1));
+  const enter = (go: boolean) => { at.inside = go; at.face = go ? -1 : 0; at.pan = 0; label(); };
+  leftBtn?.addEventListener("click", () => side(-1));
+  rightBtn?.addEventListener("click", () => side(1));
   inBtn?.addEventListener("click", () => enter(false));
   here?.addEventListener("click", () => enter(true));
   addEventListener("store:goto", (e) => {
@@ -537,6 +586,7 @@ if (ok && box && canvas) {
     camera.aspect = w / h;
     camera.fov = w < h ? 72 : 58;
     camera.updateProjectionMatrix();
+    label();
   };
   new ResizeObserver(fit).observe(canvas);
 
@@ -557,8 +607,8 @@ if (ok && box && canvas) {
       wantEye.set(x + look.x * 0.08, 1.6 - look.y * 0.05, z);
       wantAim.set(x + look.x * 0.6, 1.25 - look.y * 0.3, z - 4);
     } else {
-      const mid = (G.back + G.front) / 2, ex = edge(look.x), ey = edge(look.y);
-      wantEye.set(x - at.face * 0.65, 1.0 + ey * 0.12, mid - ex * at.face * 0.3);
+      const mid = (at.face !== 0 ? stops(at.face)[at.pan] : undefined) ?? (G.back + G.front) / 2, ex = edge(look.x), ey = edge(look.y);
+      wantEye.set(x - at.face * BACK, 1.0 + ey * 0.12, mid - ex * at.face * 0.3);
       wantAim.set(x + at.face * 0.8, 1.0 - ey * 0.3, mid + ex * at.face * 0.45);
     }
     const k = reduced || snap ? 1 : 0.07;

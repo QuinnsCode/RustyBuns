@@ -535,7 +535,7 @@ The Playground's front page is a 3D video store that fills the whole window. You
 
 <details><summary>More</summary>
 
-Facing a shelf, Look around steps back to the walkway, where ‹ › walk between aisles and tapping an aisle's name goes down it, and a tap, or resting on a tape for a second, takes it off the shelf and turns it over in your hands: its back opens up close, with what the app does and where to play it. The Classic site link (top left, or `?classic`) opens the flat page: search, the menu, the shelves as a list, the guides for agents, the parts and the frameworks. A browser with no 3D gets the classic page.
+Facing a shelf, Look around steps back to the walkway, where ‹ › walk between aisles and tapping an aisle's name goes down it, and a tap, or resting on a tape for a second, takes it off the shelf and turns it over in your hands: its back opens up close, with what the app does and where to play it. On a phone or a tablet held upright, ‹ › beside Look around slide along the shelf a screenful at a time, on past its end to the shelf behind you, so every tape can be tapped. The Classic site link (top left, or `?classic`) opens the flat page: search, the menu, the shelves as a list, the guides for agents, the parts and the frameworks. A browser with no 3D gets the classic page.
 
 </details>
 

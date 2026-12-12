@@ -228,6 +228,9 @@ html[data-sky=system] .skyswitch [data-sky-pick=system],html[data-sky=day] .skys
   .walk-ui .walk-here { width: auto; min-width: 9em; padding: 0 12px; border-radius: 99px; background: none; box-shadow: none; color: inherit; font: 700 15px Brawler, Georgia, serif; white-space: nowrap; }
   .walk-ui .walk-here:hover { background: rgba(255,248,224,.12); }
   .walk-ui[data-at=shelf] > :not(.walk-in), .walk-ui[data-at=walkway] .walk-in { display: none; }
+  /* A shelf wider than the screen (a phone held upright): ‹ › come back either side of Look around and slide along it. */
+  .walk-ui[data-at=shelf][data-slide] > :is(#walk-left, #walk-right) { display: grid; }
+  .walk-ui button:disabled { opacity: .35; cursor: default; }
   .walk-ui button { display: grid; place-items: center; width: 42px; height: 42px; padding: 0; border: 0; border-radius: 50%; background: var(--acc); color: #fff; cursor: pointer; box-shadow: 0 2px 0 #c4500f; }
   .walk-ui .walk-in { width: auto; padding: 0 16px; white-space: nowrap; border-radius: 99px; font: 700 15px Brawler, Georgia, serif; background: #1f4bd1; box-shadow: 0 2px 0 #132f8c; }
   .walk-ui button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
