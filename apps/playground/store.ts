@@ -286,6 +286,9 @@ if (ok && box && canvas) {
   const bezel = new THREE.MeshStandardMaterial({ color: "#2a2a2e", roughness: 0.5 });
   const papered = wallpaper();
   const caseGeo = new THREE.BoxGeometry(CASE.w, CASE.h, CASE.d);
+  // What the pointer aims at: an unseen box round each tape where it rests, wider and a little taller than the case, so the tape
+  // leaning out toward you (or the view swinging a little) never slides it out from under the pointer.
+  const padGeo = new THREE.BoxGeometry(CASE.w * 1.8, CASE.h * 1.15, CASE.d);
   const sideGeo = new THREE.ExtrudeGeometry(new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(0.48, 0), new THREE.Vector2(0.2, TALL), new THREE.Vector2(0, TALL)]), { depth: 0.04, bevelEnabled: false });
   const shared = new Set<THREE.Material>([white, cream, blue, slat, plastic, brown, bezel]);
   const keep = new Set<THREE.BufferGeometry>([caseGeo, sideGeo]);
@@ -315,7 +318,7 @@ if (ok && box && canvas) {
   // Everything is rebuilt when the stock changes (a search).
   const world = new THREE.Group();
   scene.add(world);
-  type Facing = { mesh: THREE.Mesh; app: App; base: THREE.Vector3; normal: THREE.Vector3; rest: THREE.Quaternion };
+  type Facing = { mesh: THREE.Mesh; pad: THREE.Mesh; app: App; base: THREE.Vector3; normal: THREE.Vector3; rest: THREE.Quaternion };
   let faces: Facing[] = [];
   let fontsReady: Promise<void> = Promise.resolve();
   /** Where a shelf's tapes start and end along the aisle (z, metres). */
@@ -364,7 +367,11 @@ if (ok && box && canvas) {
       m.rotation.order = "YXZ";
       m.rotation.y = side * Math.PI / 2;
       m.rotation.x = -0.06;
-      faces.push({ mesh: m, app: a, base, normal, rest: m.quaternion.clone() });
+      const pad = new THREE.Mesh(padGeo);
+      pad.position.copy(base);
+      pad.quaternion.copy(m.quaternion);
+      pad.updateMatrixWorld();
+      faces.push({ mesh: m, pad, app: a, base, normal, rest: m.quaternion.clone() });
       reach[0] = Math.min(reach[0], base.z - CASE.w / 2);
       reach[1] = Math.max(reach[1], base.z + CASE.w / 2);
     });
@@ -546,15 +553,16 @@ if (ok && box && canvas) {
     const r = canvas.getBoundingClientRect();
     ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
-    const m = ray.intersectObjects(faces.map((f) => f.mesh))[0]?.object;
-    return faces.find((f) => f.mesh === m);
+    const m = ray.intersectObjects(faces.map((f) => f.pad))[0]?.object;
+    return faces.find((f) => f.pad === m);
   };
   let drag: { x: number; y: number } | null = null;
   let hover: Facing | undefined;
   // Picking a tape (a tap, or resting the pointer on it for DWELL ms) takes it off the shelf: it comes up to you face first, turns
   // over to its back, and then the page opens that back as the box's card ("store:turn"). Closing the card puts it back ("store:putback").
-  const DWELL = 1100, LIFT = 380, FLIP = 560;
-  let dwell = 0;
+  // Coyote time: off the tape, it stays chosen for COYOTE ms, and once COMMIT of the dwell has run it goes through to the pick.
+  const DWELL = 1100, LIFT = 380, FLIP = 560, COYOTE = 350, COMMIT = 0.5;
+  let dwell = 0, lostAt = 0;
   let held: { f: Facing; t0: number; told: boolean } | null = null;
   const pick = (f: Facing) => {
     awake = true;
@@ -575,9 +583,11 @@ if (ok && box && canvas) {
   canvas.addEventListener("pointermove", (e) => {
     const r = canvas.getBoundingClientRect();
     look = { x: ((e.clientX - r.left) / r.width - 0.5) * 2, y: ((e.clientY - r.top) / r.height - 0.5) * 2 };
-    const was = hover;
-    hover = drag || !awake ? undefined : hit(e);
-    if (hover !== was) { dwell = performance.now(); if (hover !== spent) spent = undefined; }
+    const got = drag || !awake ? undefined : hit(e), t = performance.now();
+    const committed = hover !== undefined && t - dwell > DWELL * COMMIT;
+    if (got === hover) lostAt = 0;
+    else if (got && !committed) { hover = got; dwell = t; lostAt = 0; if (hover !== spent) spent = undefined; }
+    else if (hover) lostAt ||= t;
     canvas.style.cursor = hover ? "pointer" : "grab";
   });
   canvas.addEventListener("pointerup", (e) => {
@@ -588,7 +598,7 @@ if (ok && box && canvas) {
     else if (Math.abs(dy) > 50) enter(dy < 0);
     else { const f = hit(e); if (f) pick(f); }
   });
-  canvas.addEventListener("pointerleave", () => { hover = undefined; look = { x: 0, y: 0 }; });
+  canvas.addEventListener("pointerleave", () => { if (hover) lostAt ||= performance.now(); look = { x: 0, y: 0 }; });
 
   const fit = () => {
     const w = canvas.clientWidth, h = canvas.clientHeight;
@@ -640,6 +650,7 @@ if (ok && box && canvas) {
     camera.position.copy(eye);
     camera.lookAt(aim);
     const now = performance.now();
+    if (hover && lostAt && now - lostAt > COYOTE && now - dwell < DWELL * COMMIT) { hover = undefined; lostAt = 0; spent = undefined; }
     if (hover && !held && hover !== spent && now - dwell > DWELL) pick(hover);
     for (const f of faces) {
       if (held?.f === f) continue;
