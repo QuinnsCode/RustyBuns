@@ -232,21 +232,27 @@ export async function mountCard(box: HTMLElement, f: CardFace): Promise<{ turn()
   };
   const onDown = (e: PointerEvent) => { drag = { x: e.clientX, at: performance.now(), moved: false }; canvas.setPointerCapture(e.pointerId); };
   const onUp = () => { if (!drag) return; if (!drag.moved) spinTo += Math.PI; else settle(); drag = null; };
+  // the browser took the finger to scroll: settle where it is, never a turn (a swipe up on a phone isn't a tap)
+  const onCancel = () => { if (drag) settle(); drag = null; };
   const onLeave = () => want.set(0, 0);
   canvas.addEventListener("pointermove", onMove);
   canvas.addEventListener("pointerdown", onDown);
   canvas.addEventListener("pointerup", onUp);
-  canvas.addEventListener("pointercancel", onUp);
+  canvas.addEventListener("pointercancel", onCancel);
   canvas.addEventListener("pointerleave", onLeave);
 
+  // as wide as the dialog, but never taller than the screen leaves over the buttons (a phone on its side)
   const size = () => {
-    const w = box.clientWidth || 600, h = Math.round(w / 1.45);
+    const bar = box.parentElement?.querySelector<HTMLElement>(".lbc-bar")?.offsetHeight ?? 60;
+    const room = Math.max(160, innerHeight - 32 - 8 - bar);
+    canvas.style.width = "100%"; canvas.style.height = "auto"; canvas.style.maxWidth = `${Math.round(room * 1.45)}px`;
+    const w = canvas.clientWidth || box.clientWidth || 600, h = Math.round(w / 1.45);
     renderer.setSize(w, h, false);
-    canvas.style.width = "100%"; canvas.style.height = "auto";
     camera.aspect = w / h; camera.updateProjectionMatrix();
   };
   const ro = new ResizeObserver(size);
   ro.observe(box);
+  addEventListener("resize", size);
   size();
 
   const clock = new THREE.Clock();
@@ -267,7 +273,7 @@ export async function mountCard(box: HTMLElement, f: CardFace): Promise<{ turn()
   return {
     turn() { spinTo = Math.round(spinTo / Math.PI) * Math.PI + Math.PI; },
     dispose() {
-      cancelAnimationFrame(raf); ro.disconnect();
+      cancelAnimationFrame(raf); ro.disconnect(); removeEventListener("resize", size);
       for (const o of [slabGeo, faceGeo, edge, ...faces, front, rear, env, pmrem]) o.dispose();
       renderer.dispose(); canvas.remove();
     },

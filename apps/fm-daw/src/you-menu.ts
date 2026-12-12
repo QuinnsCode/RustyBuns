@@ -12,6 +12,7 @@ import { wearFont } from "./studio/font-pick.ts";
 import { loadYou, onYou, setYou, youOnAccount } from "./you-keep.ts";
 import { INTERESTS, INTEREST_WORDS, WHO, WHO_WORDS } from "./join-picks.ts";
 import { addCommands } from "@rustybuns/util/commands";
+import { POWERS, POWER_WORDS } from "./power.ts";
 import { FONTS, showName, SHOW_MAX, SHOW_MIN, THEMES, typedShow, type Theme } from "./you.ts";
 
 export const SECTIONS = ["sound", "controls", "look", "character", "interests", "plug"] as const;
@@ -192,7 +193,18 @@ export function mountYou(o: { token?: () => string | null; ready?: Promise<unkno
     b.addEventListener("click", () => wearFont(f));
     fonts.append(b);
   }
-  bodies.look.append(lookH, seg, fontH, fonts);
+  // Battery (power.ts): how hard the 3D rooms draw. The music never waits on it.
+  const powerH = document.createElement("h4"); powerH.textContent = "Battery";
+  const powerSeg = document.createElement("div"); powerSeg.className = "seg"; powerSeg.setAttribute("role", "radiogroup"); powerSeg.setAttribute("aria-label", "Battery");
+  for (const p of POWERS) {
+    const b = document.createElement("button");
+    b.type = "button"; b.dataset.power = p; b.setAttribute("role", "radio"); b.textContent = POWER_WORDS[p];
+    b.addEventListener("click", () => setYou({ power: p }));
+    powerSeg.append(b);
+  }
+  const powerNote = document.createElement("p"); powerNote.className = "note";
+  powerNote.textContent = "Auto draws the 3D rooms less often while you are still or on battery. Saver always does. The music is never slowed.";
+  bodies.look.append(lookH, seg, fontH, fonts, powerH, powerSeg, powerNote);
 
   // ---- Character: the show name, and how you look ----
   const showH = document.createElement("h4"); showH.textContent = "Show name";
@@ -245,6 +257,7 @@ export function mountYou(o: { token?: () => string | null; ready?: Promise<unkno
     chip.title = `You: ${name}`; chip.setAttribute("aria-label", `You: ${name}`);
     for (const b of seg.querySelectorAll<HTMLButtonElement>("button")) b.setAttribute("aria-checked", String(b.dataset.theme === y.theme));
     for (const b of fonts.querySelectorAll<HTMLButtonElement>("button")) b.setAttribute("aria-pressed", String(b.dataset.font === y.font));
+    for (const b of powerSeg.querySelectorAll<HTMLButtonElement>("button")) b.setAttribute("aria-checked", String(b.dataset.power === y.power));
     for (const b of into.querySelectorAll<HTMLButtonElement>("button")) b.setAttribute("aria-pressed", String(y.interests.some((x) => x === b.dataset.interest)));
     for (const b of withSeg.querySelectorAll<HTMLButtonElement>("button")) b.setAttribute("aria-checked", String(b.dataset.who === y.who));
     if (document.activeElement !== input) { input.value = y.show; input.placeholder = name; count.textContent = `${[...y.show].length} of ${SHOW_MAX}`; }

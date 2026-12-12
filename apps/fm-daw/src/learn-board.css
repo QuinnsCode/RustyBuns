@@ -162,7 +162,7 @@ button.lbc-tile:hover, button.lbc-tile:focus-visible { box-shadow: 0 0 0 2px var
 .lbc-date { margin: 8px 0 0; color: var(--qs-soft); font: 500 12px/1 ui-monospace, monospace; letter-spacing: .14em; text-transform: uppercase; }
 /* the 3D card (learn-cert-3d.ts): on screen it stands for the paper, which stays for print and screen readers */
 .lbc-card { padding: 8px 8px 0; touch-action: pan-y; }
-.lbc-card-gl { display: block; cursor: grab; border-radius: 16px; }
+.lbc-card-gl { display: block; margin-inline: auto; cursor: grab; border-radius: 16px; }
 .lbc-card-gl:active { cursor: grabbing; }
 .lbc-dialog.has-card { background: radial-gradient(120% 90% at 50% 40%, #23272b, var(--qs-bg)); }
 @media screen { .lbc-dialog.has-card .lbc-paper { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); } }

@@ -1688,6 +1688,19 @@ Every Qollab Studio page with the top bar has one chip in the top-right corner: 
 
 </details>
 
+### The 3D rooms draw less when you are still or on battery
+
+The jam room, the gear room and Speakers stop drawing every screen refresh when nothing needs it. After 8 seconds with no touch, key, mouse or pad, and nothing playing, a room draws 30 times a second (20 on battery). On battery it never draws more than 60 a second, which halves the work on a 120 Hz laptop screen, and it draws at most 1.25 pixels a point. Walking, the clock and the sound still run every frame, and the music is never slowed. Pick **You > Look > Battery**: **Auto** (the default), **Saver** (saves on the mains too) or **Full power** (never saves).
+
+<details><summary>More</summary>
+
+- The rule is `apps/fm-daw/src/power.ts` (pure). `src/power-watch.ts` feeds it on the page: your pick from the You record (`power`), the Battery Status API where the browser has it (Chrome; elsewhere Auto saves only while idle), and the last input. A page's own draw loop asks `pacer()`; the jam room's look (`runningLook` in `src/studio/look.ts`) takes the lower of music first's cap and this one.
+- Busy means the band or a PA plays, someone holds a note, the camera flies or a guide shows the way (jam room); a patch or the sound wall plays (gear room); the cabinet is being turned (Speakers).
+- The room's status lines are written only when their words change: a write every frame cost a style pass every frame (`setText`).
+- `qjam.power()` reads the pick, the battery and the cap. `test/power.test.ts` covers the cases; `test/you-menu-journey.test.ts` picks Saver and Full power.
+
+</details>
+
 ### A new account says what it's into and walks into a room that fits
 
 The first time a new account opens the Green Room or the studio door, Qollab Studio asks two short questions before anything else. **What are you into?** (Make beats, Mix, DJ, Play in a band, Sing, Guitar and pedals, Learn the gear, Host nights, Stream a show: any number) and **Who with?** (Just me, Friends, A class, A crowd: one). Then **Rooms for you** shows two or three ready-made rooms that fit, each with its picture and what's in it, and **See all**. Pick one and **Add to your room** lists the gear that fits what you picked, already ticked, each as **3D** gear or as its **App** on a screen. Untick what you don't want, press **Add and walk in**, and you walk into a room of your own there with those things standing in it. The first time in, a card says you can add anything, any time: logo menu > **Add**, or Cmd+K "add". It shows once. **Skip** on the first question closes it for good. Change your answers any time in **You > Interests**, or Cmd+K **Change my interests**.
