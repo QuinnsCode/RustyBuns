@@ -505,6 +505,8 @@ if (ok && box && canvas) {
   const qFace = new THREE.Quaternion(), qTurn = new THREE.Quaternion(), qWant = new THREE.Quaternion(), yAxis = new THREE.Vector3(0, 1, 0);
   const toward = new THREE.Vector3();
   let look = { x: 0, y: 0 };
+  /** The pointer's pull at a shelf: next to nothing near the middle, growing fast toward the edges. */
+  const edge = (v: number) => Math.sign(v) * Math.abs(v) ** 3;
   canvas.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); });
   canvas.addEventListener("pointermove", (e) => {
     const r = canvas.getBoundingClientRect();
@@ -544,15 +546,16 @@ if (ok && box && canvas) {
     const x = at.step * G.pitch + G.pitch / 2;
     const z = at.inside ? INSIDE : WALKWAY;
     // Facing a shelf, you stand back against the other one, square on to its middle and level with it, so the whole shelf shows
-    // straight, top to bottom and end to end. The pointer only nudges it.
+    // straight, top to bottom and end to end. The pointer barely moves it near the middle, so the shelf first reads as a flat
+    // picture; toward the edges the move grows (a cube curve) and the eye slides too, and only then does it show it is 3D.
     const shelf = at.inside && at.face !== 0;
     if (!shelf) {
       wantEye.set(x + look.x * 0.08, 1.6 - look.y * 0.05, z);
       wantAim.set(x + look.x * 0.6, 1.25 - look.y * 0.3, z - 4);
     } else {
-      const mid = (G.back + G.front) / 2;
-      wantEye.set(x - at.face * 0.65, 1.0, mid);
-      wantAim.set(x + at.face * 0.8, 1.0 - look.y * 0.08, mid + look.x * at.face * 0.12);
+      const mid = (G.back + G.front) / 2, ex = edge(look.x), ey = edge(look.y);
+      wantEye.set(x - at.face * 0.65, 1.0 + ey * 0.12, mid - ex * at.face * 0.3);
+      wantAim.set(x + at.face * 0.8, 1.0 - ey * 0.3, mid + ex * at.face * 0.45);
     }
     const k = reduced || snap ? 1 : 0.07;
     snap = false;
