@@ -1,7 +1,9 @@
 // Learn's paths board (#7356), on the front door's Learn shelf (front.ts) and the Green Room's Learn tab
 // (green-room.ts). On a first visit it asks the short tune-your-view quiz (learn-view.ts QUIZ), one tap per question,
-// skippable; then it lists the paths in the order the answers give: the best fit open on top, the other fits folded, the
+// skippable; then it lists the paths in the order the answers give: the best fit on top, then the other fits, the
 // rest behind "See everything". "Tune my view again" asks again. A path with no lessons yet is a "coming soon" card.
+// Two pages (#7940): page 1 is the shelf and the cards; a card or a spine goes to page 2, that path alone (its lessons and
+// one Start / Carry on), with ?path=<id> in the URL so the browser's Back comes back to page 1.
 // Laid out as a book: a shelf of spines on top (one per path still to read), each path a volume whose lessons are
 // entries with a drawn plate (learn/plates.ts), a row per group that scrolls sideways. A path whose every lesson is
 // finished moves off the shelf into "Finished" at the bottom. Kept in this browser, no account.
@@ -9,12 +11,13 @@ import "./learn-board.css";
 import { check } from "@rustybuns/util/guard";
 import { learnDone } from "./lessons-done.ts";
 import { plate } from "./learn/plates.ts";
-import { ICON, iconSvg, TOUR_PAGE, type LearnPath } from "./paths.ts";
+import { ICON, iconSvg, learnPathOf, TOUR_PAGE, type LearnPath } from "./paths.ts";
 import { arrange, keepLearnView, LearnView, learnView, QUIZ, SAY, tuned } from "./learn-view.ts";
 
 // lucide (ISC): sliders-horizontal, sparkles, compass
 const COMPASS = '<path d="m16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z"/><circle cx="12" cy="12" r="10"/>';
 const TUNE = '<path d="M10 5H3"/><path d="M12 19H3"/><path d="M14 3v4"/><path d="M16 17v4"/><path d="M21 12h-9"/><path d="M21 19h-5"/><path d="M21 5h-7"/><path d="M8 10v4"/><path d="M8 12H3"/>';
+const BACK = '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>';
 const SOON = '<path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/>';
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string) => {
@@ -53,7 +56,7 @@ function lessonList(p: LearnPath): Node {
   return box;
 }
 
-/** Mount the board in `box`. `body` draws an open path's lessons (the Green Room's trail); the default is a list. */
+/** Mount the board in `box`. `body` draws a path's lessons on its page (the Green Room's trail); the default is a list. */
 export function mountLearnBoard(box: HTMLElement, o: { body?: (p: LearnPath) => Node } = {}) {
   let view = learnView();
   const keep = (next: unknown) => { view = check(LearnView, next) ?? view; keepLearnView(view); draw(); };
@@ -79,28 +82,77 @@ export function mountLearnBoard(box: HTMLElement, o: { body?: (p: LearnPath) => 
     return sec;
   }
 
-  function card(p: LearnPath, open: boolean): HTMLElement {
-    const minutes = p.groups.reduce((n, g) => n + g.lessons.reduce((m, l) => m + l.minutes, 0), 0);
-    const count = p.groups.reduce((n, g) => n + g.lessons.length, 0);
-    const head = (into: HTMLElement) => {
-      into.append(el("span", "lb-level", p.level === "explore" ? "Explore" : "Path"), el("b", "lb-name", p.name), el("span", "lb-why", p.why));
-    };
-    if (!count) {
+  // ---- the two pages: ?path=<id> in the URL is page 2 for that path; Back pops it ----
+  const hrefOf = (id: string | null) => {
+    const q = new URLSearchParams(location.search);
+    if (id) q.set("path", id); else q.delete("path");
+    const qs = q.toString();
+    return `${location.pathname}${qs ? `?${qs}` : ""}${location.hash}`;
+  };
+  const opened = () => {
+    const p = learnPathOf(new URLSearchParams(location.search).get("path") ?? "");
+    return p && lessonsOf(p).length ? p : null;
+  };
+  const go = (id: string | null) => {
+    history.pushState(history.state, "", hrefOf(id));
+    draw();
+    // the page swapped under the reader: bring its top into view, and keyboard focus with it
+    if (box.getBoundingClientRect().top < 0) box.scrollIntoView({ block: "start" });
+    box.querySelector<HTMLElement>(id ? ".lb-volume h3" : `.lb-path[data-path]`)?.focus({ preventScroll: true });
+  };
+  // a plain click goes in place; a middle or Cmd click opens the link as a new tab
+  const inPlace = (a: HTMLAnchorElement, id: string | null) => a.addEventListener("click", (e) => {
+    if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault(); go(id);
+  });
+  addEventListener("popstate", () => draw());
+
+  const sizeOf = (p: LearnPath) => {
+    const count = lessonsOf(p).length, minutes = lessonsOf(p).reduce((m, l) => m + l.minutes, 0);
+    return `${count} lesson${count === 1 ? "" : "s"} · about ${Math.round(minutes / 5) * 5} min`;
+  };
+  const head = (p: LearnPath, into: HTMLElement, name: HTMLElement = el("b", "lb-name", p.name)) => {
+    into.append(el("span", "lb-level", p.level === "explore" ? "Explore" : "Path"), name, el("span", "lb-why", p.why));
+  };
+
+  /** Page 1's card: the path's name, why and size; a press goes to its page. */
+  function card(p: LearnPath): HTMLElement {
+    if (!lessonsOf(p).length) {
       const c = el("div", "lb-path soon");
       c.dataset.path = p.id;
-      head(c);
+      head(p, c);
       const s = el("span", "lb-soon");
       s.innerHTML = iconSvg(SOON, 14); s.append("Coming soon");
       c.append(s);
       return c;
     }
-    const d = el("details", "lb-path");
-    d.dataset.path = p.id; d.open = open;
-    const sum = el("summary");
-    head(sum);
-    sum.append(el("span", "lb-count", `${count} lesson${count === 1 ? "" : "s"} · about ${Math.round(minutes / 5) * 5} min`));
-    d.append(sum, (o.body ?? lessonList)(p));
-    return d;
+    const a = el("a", "lb-path");
+    a.dataset.path = p.id; a.href = hrefOf(p.id);
+    head(p, a);
+    a.append(el("span", "lb-count", sizeOf(p)));
+    inPlace(a, p.id);
+    return a;
+  }
+
+  /** Page 2: one path, its lessons, and one button that opens the next lesson to read. */
+  function volume(p: LearnPath): HTMLElement {
+    const done = learnDone(), ls = lessonsOf(p), next = ls.find((l) => !done.includes(l.id));
+    const sec = el("section", "lb-volume");
+    sec.dataset.path = p.id;
+    const back = el("a", "lb-back");
+    back.href = hrefOf(null); back.innerHTML = iconSvg(BACK, 16); back.append("All paths");
+    inPlace(back, null);
+    const top = el("header", "lb-volume-head"), name = el("h3", "lb-name", p.name);
+    name.tabIndex = -1;
+    head(p, top, name);
+    top.append(el("span", "lb-count", sizeOf(p)));
+    const start = el("a", "lb-start");
+    start.href = (next ?? ls[0]!).href; start.dataset.lesson = (next ?? ls[0]!).id;
+    start.innerHTML = iconSvg(ICON.play, 18);
+    start.append(!next ? "Read it again" : next === ls[0] ? "Start" : "Carry on", el("span", "lb-start-what", (next ?? ls[0]!).name));
+    top.append(start);
+    sec.append(back, top, (o.body ?? lessonList)(p));
+    return sec;
   }
 
   function paths(): HTMLElement {
@@ -119,22 +171,22 @@ export function mountLearnBoard(box: HTMLElement, o: { body?: (p: LearnPath) => 
     bar.append(tour, all, again);
     const done = learnDone(), shown = arrange(view).filter((s) => !s.hidden);
     const reading = shown.filter((s) => !finished(s.path, done)), read = shown.filter((s) => finished(s.path, done));
-    for (const s of reading) list.append(card(s.path, s.open));
-    wrap.append(bar, shelf(reading.map((s) => s.path), list), list);
+    for (const s of reading) list.append(card(s.path));
+    wrap.append(bar, shelf(reading.map((s) => s.path)), list);
     if (read.length) {
       // a path read to the end leaves the shelf: its volume waits here, folded, to read again
       const fin = el("section", "lb-finished"), h = el("h3");
       h.innerHTML = iconSvg(ICON.done, 18); h.append(`Finished · ${read.length}`);
       const shelfDone = el("div", "lb-paths");
-      for (const s of read) shelfDone.append(card(s.path, false));
+      for (const s of read) shelfDone.append(card(s.path));
       fin.append(h, shelfDone);
       wrap.append(fin);
     }
     return wrap;
   }
 
-  /** The shelf: a spine per path still to read, its height its length; a press opens that volume and goes to it. */
-  function shelf(ps: readonly LearnPath[], list: HTMLElement): HTMLElement {
+  /** The shelf: a spine per path still to read, its height its length; a press goes to that path's page. */
+  function shelf(ps: readonly LearnPath[]): HTMLElement {
     const nav = el("nav", "lb-shelf"), done = learnDone();
     nav.setAttribute("aria-label", "Paths");
     for (const p of ps) {
@@ -146,18 +198,13 @@ export function mountLearnBoard(box: HTMLElement, o: { body?: (p: LearnPath) => 
       const left = n - lessonsOf(p).filter((l) => done.includes(l.id)).length;
       b.append(el("span", "lb-spine-name", p.name), el("span", "lb-spine-n", left === n ? String(n) : `${left} left`));
       b.title = `${p.name}: ${n} lessons`;
-      b.addEventListener("click", () => {
-        const d = list.querySelector<HTMLDetailsElement>(`details.lb-path[data-path="${p.id}"]`);
-        if (!d) return;
-        d.open = true;
-        d.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
-      });
+      b.addEventListener("click", () => go(p.id));
       nav.append(b);
     }
     return nav;
   }
 
-  function draw() { box.replaceChildren(tuned(view) ? paths() : quiz()); }
+  function draw() { const p = opened(); box.replaceChildren(p ? volume(p) : tuned(view) ? paths() : quiz()); }
   draw();
   return { redraw: draw };
 }

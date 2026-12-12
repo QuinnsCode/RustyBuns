@@ -22,15 +22,16 @@ test.skipIf(!hasChrome)("open an Explore lesson from the Learn board, play its t
     await page(`document.querySelector(".lb-skip").click()`);
     await until("the Explore card", `!!document.querySelector('.lb-path[data-path="explore-physics"]:not(.soon)')`);
     const card = await page<{ heading: string; ids: string[] }>(`(() => {
-      const d = document.querySelector('.lb-path[data-path="explore-physics"]'); d.open = true;
-      return { heading: d.querySelector(".lb-level").textContent, ids: [...d.querySelectorAll("a[data-lesson]")].map((a) => a.dataset.lesson) };
+      document.querySelector('.lb-path[data-path="explore-physics"]').click();
+      const d = document.querySelector('.lb-volume[data-path="explore-physics"]');
+      return { heading: d.querySelector(".lb-level").textContent, ids: [...d.querySelectorAll(".lb-lessons a[data-lesson]")].map((a) => a.dataset.lesson) };
     })()`);
     expect(card.heading).toBe("Explore");
     expect(card.ids).toEqual(["explore-electricity", "explore-conductors", "explore-silicon", "explore-diode", "explore-squash"]);
 
     // click the lesson on the board, as a person does
     // (a beat later, so this call returns before the page goes)
-    await page(`(setTimeout(() => document.querySelector('.lb-path[data-path="explore-physics"] a[data-lesson="explore-electricity"]').click(), 0), 0)`);
+    await page(`(setTimeout(() => document.querySelector('.lb-volume .lb-lessons a[data-lesson="explore-electricity"]').click(), 0), 0)`);
     await until("the Explore lesson", "!!window.qlearn?.state().ready && window.qlearn.state().lesson === 'explore-electricity'");
     const s = await page<{ level: string; parts: string[] }>("qlearn.state()");
     expect(s.level).toBe("explore");
