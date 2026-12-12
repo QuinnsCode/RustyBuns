@@ -1,0 +1,4 @@
+# Other sites load <coffee-visualizer> as a module from here, which needs CORS.
+/coffee-visualizer.js
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=3600

@@ -3,7 +3,7 @@
   "name": "coffeelamp",
   "compatibility_date": "2026-09-01",
   "assets": { "directory": "public" },
-  // The Cmd/Ctrl+K menu (menu.ts), bundled on dev and deploy; public/menu.js isn't committed.
-  "build": { "command": "bun build menu.ts --target=browser --format=esm --minify --outfile=public/menu.js", "watch_dir": "menu.ts" },
+  // The Cmd/Ctrl+K menu (menu.ts) and the embeddable <coffee-visualizer> (coffee-visualizer.ts), bundled on dev and deploy; neither .js is committed.
+  "build": { "command": "bun run build", "watch_dir": ["menu.ts", "coffee-visualizer.ts"] },
   "observability": { "enabled": true }
 }

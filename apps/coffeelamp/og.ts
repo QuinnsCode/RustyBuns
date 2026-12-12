@@ -6,8 +6,10 @@ import { launchChrome, load, openTab } from "../../scripts/chrome.ts";
 import { writeFileSync } from "node:fs";
 
 const pub = `${import.meta.dir}/public`;
-const server = Bun.serve({ port: 0, fetch: (req) => {
+const server = Bun.serve({ port: 0, fetch: async (req) => {
   const path = new URL(req.url).pathname;
+  // The element is served straight from its source (it imports nothing), so the shot needs no build first.
+  if (path === "/coffee-visualizer.js") return new Response(new Bun.Transpiler({ loader: "ts" }).transformSync(await Bun.file(`${import.meta.dir}/coffee-visualizer.ts`).text()), { headers: { "content-type": "text/javascript" } });
   return new Response(Bun.file(`${pub}${path === "/" ? "/index.html" : path}`));
 } });
 const { cdp, stop } = await launchChrome();
