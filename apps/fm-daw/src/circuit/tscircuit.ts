@@ -22,6 +22,11 @@
 // `VarR` switch on the control net its CTL or select pin sits on (a rig `Mod`'s `ctl`, 0 to 1 of VDD): on at
 // half the supply or more, the datasheet's Ron at VDD − VSS (VEE on a 4053), so VDD wants a `supplies` entry;
 // off, 1 GΩ. A control pin tied to VDD or VSS makes the switch a plain resistor or nothing.
+// An LM386 (pins IN+, IN-, OUT, GAIN1, GAIN8, BYPASS, VS) is the datasheet's equivalent: an op-amp, U1, with
+// 2 × 15k feedback onto GAIN1, 1.35k from GAIN1 to GAIN8 and 150 Ω from GAIN8 to IN-, so ×20 (26 dB) with GAIN1
+// and GAIN8 open and ×200 (46 dB) with a cap across them; 50k from each input to ground; and a DC source, U1V,
+// that lifts its output to VS/2. It clips 1 V short of each rail, so VS wants a `supplies` entry. A driven IN-
+// gets a follower, U1N. BYPASS only steadies the bias; the sim's supply is already steady.
 // A net named in `supplies` gets a DC source to ground.
 // Knobs and part swaps reach the board by part name (`knobs`, `values`, `diodes`).
 //
@@ -65,7 +70,15 @@ export type BoardPart = Named<Part>;
  * A board read out of its circuit JSON: its parts, its named nets, and the PCB's size in millimetres if the JSON has its `pcb_board`.
  * `node(key)` is the node a connectivity key (a schematic trace's `data-subcircuit-connectivity-map-key`) is in the netlist.
  */
-export interface Board { parts: BoardPart[]; nets: string[]; mm: { w: number; h: number } | null; node: (key: string) => string; switches: Record<string, AnalogSwitch> }
+export interface Board {
+  parts: BoardPart[]; nets: string[]; mm: { w: number; h: number } | null; node: (key: string) => string; switches: Record<string, AnalogSwitch>;
+  /** An LM386's op-amps and output lift (U1, U1N, U1V) by part name: the VS net its swing and bias follow. */
+  powerAmps: Record<string, string>;
+}
+
+/** An LM386's internal network: 15k feedback (doubled by its input pair's mirror), 1.35k GAIN1–GAIN8, 150 Ω to IN-. Its op-amp's
+ *  rail sits 1.3 V in from each supply rail: the soft clamp runs about 0.3 V past it when driven hard, so it clips 1 V short. */
+const LM386 = { rf: 2 * 15e3, r18: 1.35e3, r8: 150, rin: 50e3, headroom: 1.3 };
 
 /** An analog switch's channel (a CD4066's, a CD4053's) by part name: its supply nets, and whether a high control closes it. */
 export interface AnalogSwitch { vdd: string; low: string; high: boolean }
@@ -178,7 +191,7 @@ export function readBoard(json: unknown, o: ReadOptions = {}): Board {
   const ground = new Set(o.acGround);
   for (const n of nets) if (n.subcircuit_connectivity_map_key) netName.set(n.subcircuit_connectivity_map_key, n.is_ground || ground.has(n.name) ? "gnd" : n.name);
   const skip = new Set(o.leaveOut);
-  const switches: Record<string, AnalogSwitch> = {};
+  const switches: Record<string, AnalogSwitch> = {}, powerAmps: Record<string, string> = {};
   const nodeOf = (p: ReturnType<typeof Port>) => {
     const key = p.subcircuit_connectivity_map_key;
     return key ? netName.get(key) ?? key : `open:${p.source_port_id}`;
@@ -270,6 +283,23 @@ export function readBoard(json: unknown, o: ReadOptions = {}): Board {
         return [["X", "A"], ["Y", "B"], ["Z", "C"]].flatMap(([x, sel]) => [false, true].flatMap((high) =>
           switchChannel(`${name}${x}${high ? 1 : 0}`, label(x), label(`${x}${high ? 1 : 0}`), label(sel), high, vdd, low)));
       }
+      if (names.has("GAIN1") && names.has("GAIN8") && names.has("VS")) {
+        // The LM386: a ×20 stage (1 + 30k/1.5k) whose 1.35k a cap across GAIN1–GAIN8 shorts for ×200 (1 + 30k/150).
+        const vs = label("VS"), inp = label("IN+"), inn = label("IN-"), g1 = label("GAIN1"), g8 = label("GAIN8"), o = `${name}~o`;
+        const grounded = (n: string) => n === "gnd" || n.startsWith("open:");
+        const plus = grounded(inp) ? "gnd" : inp, bottom = grounded(inn) ? "gnd" : `${name}~n`;
+        powerAmps[name] = vs, powerAmps[`${name}V`] = vs;
+        if (!grounded(inn)) powerAmps[`${name}N`] = vs;
+        return [
+          ...(plus === "gnd" ? [] : [{ name: `${name}RP`, kind: "R" as const, a: plus, b: "gnd", ohms: LM386.rin }]),
+          ...(bottom === "gnd" ? [] : [{ name: `${name}RN`, kind: "R" as const, a: inn, b: "gnd", ohms: LM386.rin }, { name: `${name}N`, kind: "Opamp" as const, plus: inn, minus: bottom, out: bottom }]),
+          { name, kind: "Opamp", plus, minus: g1, out: o },
+          { name: `${name}RF`, kind: "R", a: o, b: g1, ohms: LM386.rf },
+          { name: `${name}R18`, kind: "R", a: g1, b: g8, ohms: LM386.r18 },
+          { name: `${name}R8`, kind: "R", a: g8, b: bottom, ohms: LM386.r8 },
+          { name: `${name}V`, kind: "V", a: label("OUT"), b: o, volts: 0 },
+        ];
+      }
       if (units.length) {
         return units.map((u): BoardPart => names.has(`IABC${u}`)
           ? { name: name + u, kind: "OTA", plus: label(`INP${u}`), minus: label(`INN${u}`), out: label(`OUT${u}`), abc: label(`IABC${u}`) }
@@ -295,7 +325,7 @@ export function readBoard(json: unknown, o: ReadOptions = {}): Board {
     }
     throw new Error(`${name}: no model for ${c.ftype} yet`);
   });
-  return { parts, nets: nets.map((n) => n.name), mm, node: (key) => netName.get(key) ?? key, switches };
+  return { parts, nets: nets.map((n) => n.name), mm, node: (key) => netName.get(key) ?? key, switches, powerAmps };
 }
 
 /** The board's pots, in the order they were drawn. */
@@ -332,6 +362,13 @@ export function netlistOf(board: Board, o: BoardOptions = {}): Netlist {
     const value = o.values?.[name];
     if (value !== undefined && value <= 0) continue;
     const moved = o.moved?.[name], sw = board.switches[name];
+    const amp = board.powerAmps[name];
+    if (amp !== undefined) {
+      const vs = o.supplies?.[amp];
+      if (vs === undefined) throw new Error(`${name}: give its VS net (${amp}) a \`supplies\` entry; its output sits at VS/2`);
+      if (p.kind === "V") { parts.push({ ...p, volts: vs / 2 }); continue; }
+      if (p.kind === "Opamp") { parts.push({ ...p, rail: Math.max(0.6, vs / 2 - LM386.headroom) }); continue; }
+    }
     if (!moved && sw && p.kind === "VarR") parts.push(...switchParts(name, p, sw, o.supplies));
     else if (moved) parts.push({ kind: "VarR", ...channel(name, p), ...moved });
     else if (p.kind === "VarR" && !p.ctl) throw new Error(`${name}: a photocell with nothing lighting it; name it in \`moved\``);
