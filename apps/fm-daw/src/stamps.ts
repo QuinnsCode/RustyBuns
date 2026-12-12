@@ -50,8 +50,8 @@ export const TRACK_FIELDS = ["mute", "solo", "name"] as const;
 export function stampKeys(op: Stampable): { key: string; field?: string }[] {
   switch (op.t) {
     case "param": return [{ key: `p${op.track}.${op.i}` }];
-    case "global": return GLOBALS.filter((f) => op[f] !== undefined).map((f) => ({ key: `g.${f}`, field: f }));
-    case "track": return TRACK_FIELDS.filter((f) => op[f] !== undefined).map((f) => ({ key: `t${op.track}.${f}`, field: f }));
+    case "global": return GLOBALS.flatMap((f) => (op[f] !== undefined ? [{ key: `g.${f}`, field: f }] : []));
+    case "track": return TRACK_FIELDS.flatMap((f) => (op[f] !== undefined ? [{ key: `t${op.track}.${f}`, field: f }] : []));
     case "eq": return [{ key: `e${op.track ?? ""}` }];
     case "notes": return [{ key: `n${op.track}` }];
     case "auto": return [{ key: `a${op.track}` }];
