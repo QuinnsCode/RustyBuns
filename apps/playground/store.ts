@@ -10,7 +10,7 @@ import * as THREE from "three";
 
 import { arr, field, int, obj, opt, str } from "@rustybuns/util/guard";
 
-const App = obj({ name: str(80), app: opt(str(80)), image: opt(str(500)), play: opt(str(500)), stage: int(1, 4) });
+const App = obj({ name: str(80), app: opt(str(80)), image: opt(str(500)), play: opt(str(500)), line: opt(str(400)), font: opt(str(60)), stage: int(1, 4) });
 const Section = obj({ id: str(60), sign: arr(str(40, { min: 0 }), 2), note: str(200), apps: arr(App, 200) });
 const Stock = arr(Section, 10);
 type App = ReturnType<typeof App>;
@@ -85,62 +85,124 @@ const tiles = () => paint(256, 128, (g) => {
   g.fillStyle = "#aaa496"; g.fillRect(0, 0, 256, 3); g.fillRect(0, 0, 3, 128);
 }, [8, 8]);
 
-/** A DVD insert: the screenshot as the poster, a studio line, the title sized to fit, a sticker when it is live, and its stage as a rating box. */
-const insert = (a: App, img: HTMLImageElement | null, hue: number) => paint(360, 512, (g) => {
-  const bg = g.createRadialGradient(180, 520, 20, 180, 400, 420);
-  bg.addColorStop(0, `hsl(${hue} 75% 42%)`);
-  bg.addColorStop(1, `hsl(${hue} 55% 11%)`);
-  g.fillStyle = bg; g.fillRect(0, 0, 360, 512);
-  if (img) {
-    const top = 46, h = 270, s = Math.max(360 / img.width, h / img.height);
-    const sw = 360 / s, sh = h / s;
-    g.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, 0, top, 360, h);
-    const fade = g.createLinearGradient(0, top + h * 0.55, 0, top + h);
-    fade.addColorStop(0, `hsla(${hue},55%,11%,0)`);
-    fade.addColorStop(1, `hsl(${hue} 50% 14%)`);
-    g.fillStyle = fade; g.fillRect(0, top, 360, h);
-  } else if (a.app === "eqosys") {
-    const sky = g.createLinearGradient(0, 46, 0, 316);
-    sky.addColorStop(0, "#2f6fcf"); sky.addColorStop(0.7, "#bfdcf2"); sky.addColorStop(1, "#6f8f86");
-    g.fillStyle = sky; g.fillRect(0, 46, 360, 270);
-    g.fillStyle = "#fff4c9"; g.beginPath(); g.arc(250, 120, 18, 0, 7); g.fill();
-  } else {
-    g.fillStyle = `hsl(${hue} 90% 80%)`; g.font = "700 180px Brawler, Georgia, serif"; g.textAlign = "center";
-    g.fillText(a.name[0] ?? "?", 180, 250);
+/** The title face for an app: its own brand font (`font` in apps.json, loaded from Google Fonts by `brandFonts`), else the store's. */
+const face = (a: App) => `"${a.font ?? "Archivo Black"}", "Archivo Black", "Arial Black", Impact, sans-serif`;
+/** Loads every brand font on the shelves in one Google Fonts request, and waits for them, so covers are drawn in them. */
+const brandFonts = async (apps: App[]) => {
+  const fams = [...new Set(apps.map((a) => a.font).filter((f): f is string => !!f))];
+  if (!fams.length) return;
+  const href = `https://fonts.googleapis.com/css2?${fams.map((f) => `family=${encodeURIComponent(f).replace(/%20/g, "+")}`).join("&")}&display=swap`;
+  // The faces are only known once Google's stylesheet is in, so wait for it before asking for them.
+  let link = document.querySelector<HTMLLinkElement>(`link[href="${href}"]`);
+  if (!link) {
+    link = Object.assign(document.createElement("link"), { rel: "stylesheet", href });
+    const loaded = new Promise((done) => { link?.addEventListener("load", done); link?.addEventListener("error", done); });
+    document.head.append(link);
+    await loaded;
   }
-  g.fillStyle = `hsl(${hue} 50% 9%)`; g.fillRect(0, 0, 360, 46);
-  g.fillStyle = "rgba(255,255,255,.85)"; g.font = "700 15px Brawler, Georgia, serif"; g.textAlign = "center";
-  g.fillText("R U S T Y   B U N S   P R E S E N T S", 180, 29);
-  // The title: as big as the longest word allows, on up to three lines.
-  const words = a.name.toUpperCase().split(/\s+/);
-  let size = 64;
-  const font = () => `400 ${size}px "Archivo Black", "Arial Black", Impact, sans-serif`;
-  g.font = font();
-  while (size > 22 && Math.max(...words.map((w) => g.measureText(w).width)) > 320) { size -= 2; g.font = font(); }
+  await Promise.all(fams.map((f) => document.fonts.load(`64px "${f}"`).catch(() => [])));
+};
+/** Fits words into lines no wider than `w`, at the largest size from `max` down that keeps the longest word inside it. */
+const fitTitle = (g: CanvasRenderingContext2D, text: string, font: (size: number) => string, w: number, max: number, min: number) => {
+  const words = text.split(/\s+/);
+  let size = max;
+  g.font = font(size);
+  while (size > min && Math.max(...words.map((x) => g.measureText(x).width)) > w) { size -= 2; g.font = font(size); }
   const lines: string[] = [];
-  for (const w of words) { const last = lines.at(-1); if (last && g.measureText(`${last} ${w}`).width <= 320) lines[lines.length - 1] = `${last} ${w}`; else lines.push(w); }
-  const lh = size * 1.02;
-  let y = 452 - (lines.length - 1) * lh;
-  for (const line of lines.slice(-3)) {
-    g.fillStyle = `hsl(${hue} 80% 28%)`; g.fillText(line, 182, y + 3);
-    g.fillStyle = `hsl(${hue} 100% 88%)`; g.fillText(line, 180, y);
-    y += lh;
+  for (const x of words) { const last = lines.at(-1); if (last !== undefined && g.measureText(`${last} ${x}`).width <= w) lines[lines.length - 1] = `${last} ${x}`; else lines.push(x); }
+  return { size, lines: lines.slice(0, 3) };
+};
+/** The front: a black game case (a black band along the top with the store's mark, a black strip down the left) holding a colourful
+ *  cover: the game's picture full bleed, washed in its colour at the top and foot, its title up top in its own font, the rating box and
+ *  a Play now sticker at the foot. */
+const insert = (a: App, img: HTMLImageElement | null, hue: number) => paint(360, 512, (g) => {
+  g.fillStyle = "#0b0b0d"; g.fillRect(0, 0, 360, 512);
+  const L = 22, T = 34, R = 352, B = 506, W = R - L, H = B - T;
+  const bg = g.createRadialGradient(L + W / 2, B, 20, L + W / 2, T + H * 0.6, 420);
+  bg.addColorStop(0, `hsl(${hue} 80% 45%)`);
+  bg.addColorStop(1, `hsl(${hue} 60% 12%)`);
+  g.fillStyle = bg; g.fillRect(L, T, W, H);
+  if (img) {
+    const s = Math.max(W / img.width, H / img.height), sw = W / s, sh = H / s;
+    g.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, L, T, W, H);
+  } else if (a.app === "eqosys") {
+    const sky = g.createLinearGradient(0, T, 0, B);
+    sky.addColorStop(0, "#2f6fcf"); sky.addColorStop(0.7, "#bfdcf2"); sky.addColorStop(1, "#6f8f86");
+    g.fillStyle = sky; g.fillRect(L, T, W, H);
+    g.fillStyle = "#fff4c9"; g.beginPath(); g.arc(260, 200, 22, 0, 7); g.fill();
+  } else {
+    g.fillStyle = `hsl(${hue} 90% 78%)`; g.font = `200px ${face(a)}`; g.textAlign = "center";
+    g.fillText(a.name[0] ?? "?", L + W / 2, T + H * 0.62);
   }
-  // The rating box, bottom left, and a barcode-ish strip, bottom right.
-  g.textAlign = "left"; g.fillStyle = "#fff"; g.fillRect(14, 474, 88, 26); g.fillStyle = "#111"; g.fillRect(16, 476, 84, 22);
-  g.fillStyle = "#fff"; g.font = "700 13px Brawler, Georgia, serif"; g.fillText(STAGES[a.stage] ?? "", 22, 492);
-  g.fillStyle = "rgba(255,255,255,.75)"; for (let i = 0; i < 18; i++) g.fillRect(290 + i * 3.4, 478, i % 3 ? 1.2 : 2.2, 20);
+  // The game's colour washes the top (under the title) and the foot, so every cover reads as its own and the title stands out.
+  const top = g.createLinearGradient(0, T, 0, T + H * 0.42);
+  top.addColorStop(0, `hsla(${hue},70%,14%,.92)`); top.addColorStop(1, `hsla(${hue},70%,14%,0)`);
+  g.fillStyle = top; g.fillRect(L, T, W, H * 0.42);
+  const foot = g.createLinearGradient(0, B - H * 0.3, 0, B);
+  foot.addColorStop(0, `hsla(${hue},75%,22%,0)`); foot.addColorStop(1, `hsla(${hue},75%,22%,.9)`);
+  g.fillStyle = foot; g.fillRect(L, B - H * 0.3, W, H * 0.3);
+  // The case's own print: the store's mark on the black band, and its name down the strip.
+  g.fillStyle = "#f2f2f2"; g.font = `400 15px "Archivo Black", "Arial Black", sans-serif`; g.textAlign = "left"; g.fillText("RUSTY BUNS", L, 24);
+  g.fillStyle = `hsl(${hue} 85% 60%)`; g.fillRect(L + 112, 13, 14, 14);
+  g.fillStyle = "rgba(255,255,255,.55)"; g.font = "700 11px Brawler, Georgia, serif"; g.textAlign = "right"; g.fillText("VIDEO GAME", R, 23);
+  g.save(); g.translate(15, B - 8); g.rotate(-Math.PI / 2); g.fillStyle = "rgba(255,255,255,.6)"; g.textAlign = "left"; g.fillText("RUSTY BUNS VIDEO", 0, 0); g.restore();
+  // The title, in the game's font, up top.
+  const { size, lines } = fitTitle(g, a.name.toUpperCase(), (s) => `400 ${s}px ${face(a)}`, W - 30, 48, 18);
+  g.textAlign = "center";
+  let y = T + 14 + size;
+  for (const line of lines) {
+    g.fillStyle = "rgba(0,0,0,.55)"; g.fillText(line, L + W / 2 + 2, y + 3);
+    g.fillStyle = `hsl(${hue} 100% 90%)`; g.fillText(line, L + W / 2, y);
+    y += size * 1.02;
+  }
+  // The rating box, bottom left.
+  g.textAlign = "left"; g.fillStyle = "#fff"; g.fillRect(L + 10, B - 36, 80, 26); g.fillStyle = "#111"; g.fillRect(L + 12, B - 34, 76, 22);
+  g.fillStyle = "#fff"; g.font = "700 13px Brawler, Georgia, serif"; g.fillText(STAGES[a.stage] ?? "", L + 18, B - 18);
   if (a.play) {
-    g.fillStyle = "#ffc21a"; g.beginPath(); g.arc(300, 92, 40, 0, 7); g.fill();
-    g.fillStyle = "#5a2a00"; g.font = "700 17px Brawler, Georgia, serif"; g.textAlign = "center";
-    g.save(); g.translate(300, 92); g.rotate(0.2); g.fillText("PLAY", 0, -2); g.fillText("NOW", 0, 16); g.restore();
+    g.fillStyle = "#ffc21a"; g.beginPath(); g.arc(R - 44, B - 46, 34, 0, 7); g.fill();
+    g.fillStyle = "#5a2a00"; g.font = "700 15px Brawler, Georgia, serif"; g.textAlign = "center";
+    g.save(); g.translate(R - 44, B - 46); g.rotate(0.2); g.fillText("PLAY", 0, -2); g.fillText("NOW", 0, 14); g.restore();
   }
+});
+/** The back of the box, as a tape's back reads: the title, a still from the app, the blurb, then the rating box, a sticker and a barcode. */
+const back = (a: App, img: HTMLImageElement | null, hue: number) => paint(360, 512, (g) => {
+  const bg = g.createLinearGradient(0, 0, 0, 512);
+  bg.addColorStop(0, `hsl(${hue} 45% 14%)`);
+  bg.addColorStop(1, `hsl(${hue} 55% 7%)`);
+  g.fillStyle = bg; g.fillRect(0, 0, 360, 512);
+  g.textAlign = "center"; g.fillStyle = `hsl(${hue} 100% 86%)`;
+  let size = 30;
+  const font = () => { g.font = `400 ${size}px ${face(a)}`; };
+  font();
+  while (size > 14 && g.measureText(a.name.toUpperCase()).width > 320) { size -= 2; font(); }
+  g.fillText(a.name.toUpperCase(), 180, 44);
+  // The still, in a white border.
+  g.fillStyle = "#f4f1e6"; g.fillRect(20, 62, 320, 176);
+  if (img) {
+    const s = Math.max(312 / img.width, 168 / img.height), sw = 312 / s, sh = 168 / s;
+    g.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, 24, 66, 312, 168);
+  } else { g.fillStyle = `hsl(${hue} 60% 30%)`; g.fillRect(24, 66, 312, 168); }
+  // The blurb, wrapped.
+  g.fillStyle = "rgba(255,255,255,.92)"; g.font = "400 19px Brawler, Georgia, serif"; g.textAlign = "left";
+  const lines: string[] = [];
+  for (const w of (a.line ?? "").split(/\s+/).filter(Boolean)) {
+    const last = lines.at(-1);
+    if (last !== undefined && g.measureText(`${last} ${w}`).width <= 316) lines[lines.length - 1] = `${last} ${w}`; else lines.push(w);
+  }
+  lines.slice(0, 8).forEach((l, i) => g.fillText(l, 22, 272 + i * 24));
+  g.fillStyle = `hsl(${hue} 80% 60%)`; g.fillRect(20, 462, 320, 2);
+  g.fillStyle = "#fff"; g.fillRect(20, 474, 88, 26); g.fillStyle = "#111"; g.fillRect(22, 476, 84, 22);
+  g.fillStyle = "#fff"; g.font = "700 13px Brawler, Georgia, serif"; g.fillText(STAGES[a.stage] ?? "", 28, 492);
+  g.fillStyle = "rgba(255,255,255,.7)"; g.font = "700 11px Brawler, Georgia, serif"; g.textAlign = "center"; g.fillText("RUSTY BUNS VIDEO", 190, 492);
+  g.fillStyle = "#fff"; g.fillRect(262, 472, 78, 30); g.fillStyle = "#111";
+  for (let i = 0; i < 20; i++) g.fillRect(266 + i * 3.5, 475, i % 3 ? 1.3 : 2.3, 24);
 });
 /** The spine: the title running up it on the box's colour. */
 const spine = (a: App, hue: number) => paint(40, 512, (g) => {
-  g.fillStyle = `hsl(${hue} 50% 14%)`; g.fillRect(0, 0, 40, 512);
+  g.fillStyle = "#0b0b0d"; g.fillRect(0, 0, 40, 512);
+  g.fillStyle = `hsl(${hue} 85% 55%)`; g.fillRect(0, 0, 40, 40);
   g.save(); g.translate(28, 490); g.rotate(-Math.PI / 2);
-  g.fillStyle = `hsl(${hue} 100% 85%)`; g.font = `400 20px "Archivo Black", "Arial Black", sans-serif`; g.fillText(a.name.toUpperCase().slice(0, 30), 0, 0);
+  g.fillStyle = `hsl(${hue} 100% 88%)`; g.font = `400 20px ${face(a)}`; g.fillText(a.name.toUpperCase().slice(0, 30), 0, 0);
   g.restore();
 });
 /** A sign: the words centred and as big as fit, a plain word then a loud one in capitals, flat letters with a little depth. */
@@ -246,8 +308,9 @@ if (ok && box && canvas) {
   // Everything is rebuilt when the stock changes (a search).
   const world = new THREE.Group();
   scene.add(world);
-  type Facing = { mesh: THREE.Mesh; app: App; base: THREE.Vector3; normal: THREE.Vector3 };
+  type Facing = { mesh: THREE.Mesh; app: App; base: THREE.Vector3; normal: THREE.Vector3; rest: THREE.Quaternion };
   let faces: Facing[] = [];
+  let fontsReady: Promise<void> = Promise.resolve();
   type Aisle = { x: number; id: string; name: string };
   let aisles: Aisle[] = [];
   let period = 1;
@@ -278,14 +341,18 @@ if (ok && box && canvas) {
       const shelf = (G.fill[row] ?? 0.5) + 0.012;
       const h = hue(a.name);
       const art = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.35 });
-      const spineMat = new THREE.MeshStandardMaterial({ map: spine(a, h), roughness: 0.4 });
-      void picture(a).then((img) => { art.map = insert(a, img, h); art.needsUpdate = true; });
+      const backArt = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.35 });
+      const spineMat = new THREE.MeshStandardMaterial({ color: "#0b0b0d", roughness: 0.4 });
+      void Promise.all([picture(a), fontsReady]).then(([img]) => {
+        art.map = insert(a, img, h); backArt.map = back(a, img, h); spineMat.map = spine(a, h); spineMat.color.set("#ffffff");
+        art.needsUpdate = backArt.needsUpdate = spineMat.needsUpdate = true;
+      });
       const base = new THREE.Vector3(x + side * (G.deep / 2 - 0.07), shelf + CASE.h / 2, zc + (col - (inRow - 1) / 2) * slot * side);
-      const m = add(world, caseGeo, [spineMat, spineMat, plastic, plastic, art, plastic], base.x, base.y, base.z);
+      const m = add(world, caseGeo, [spineMat, spineMat, plastic, plastic, art, backArt], base.x, base.y, base.z);
       m.rotation.order = "YXZ";
       m.rotation.y = side * Math.PI / 2;
       m.rotation.x = -0.06;
-      faces.push({ mesh: m, app: a, base, normal });
+      faces.push({ mesh: m, app: a, base, normal, rest: m.quaternion.clone() });
     });
   };
 
@@ -294,6 +361,7 @@ if (ok && box && canvas) {
     world.clear();
     faces = [];
     const sections = Stock(field(window, "__stock") ?? []).filter((s) => s.apps.length);
+    fontsReady = brandFonts(sections.flatMap((s) => s.apps));
     // Aisles: one per section, then empty ones going on into the haze. Unit i stands at x = i * pitch; aisle j runs between units j and j+1.
     const count = sections.length + EMPTY;
     const right = count * G.pitch;
@@ -417,12 +485,30 @@ if (ok && box && canvas) {
   };
   let drag: { x: number; y: number } | null = null;
   let hover: Facing | undefined;
+  // Picking a tape (a tap, or resting the pointer on it for DWELL ms) takes it off the shelf: it comes up to you face first, turns
+  // over to its back, and then the page opens that back as the box's card ("store:turn"). Closing the card puts it back ("store:putback").
+  const DWELL = 1100, LIFT = 380, FLIP = 560;
+  let dwell = 0;
+  let held: { f: Facing; t0: number; told: boolean } | null = null;
+  const pick = (f: Facing) => {
+    if (held) return;
+    hover = undefined;
+    if (reduced) { dispatchEvent(new CustomEvent("store:turn", { detail: f.app.name })); return; }
+    held = { f, t0: performance.now(), told: false };
+  };
+  // `spent`: the tape just put back. Resting on it again doesn't pick it until the pointer has been off it.
+  let spent: Facing | undefined;
+  addEventListener("store:putback", () => { spent = held?.f; held = null; });
+  const qFace = new THREE.Quaternion(), qTurn = new THREE.Quaternion(), qWant = new THREE.Quaternion(), yAxis = new THREE.Vector3(0, 1, 0);
+  const toward = new THREE.Vector3();
   let look = { x: 0, y: 0 };
   canvas.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); });
   canvas.addEventListener("pointermove", (e) => {
     const r = canvas.getBoundingClientRect();
     look = { x: ((e.clientX - r.left) / r.width - 0.5) * 2, y: ((e.clientY - r.top) / r.height - 0.5) * 2 };
+    const was = hover;
     hover = drag ? undefined : hit(e);
+    if (hover !== was) { dwell = performance.now(); if (hover !== spent) spent = undefined; }
     canvas.style.cursor = hover ? "pointer" : "grab";
   });
   canvas.addEventListener("pointerup", (e) => {
@@ -431,7 +517,7 @@ if (ok && box && canvas) {
     drag = null;
     if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) side(dx < 0 ? 1 : -1);
     else if (Math.abs(dy) > 50) enter(dy < 0);
-    else { const f = hit(e); if (f) dispatchEvent(new CustomEvent("store:turn", { detail: f.app.name })); }
+    else { const f = hit(e); if (f) pick(f); }
   });
   canvas.addEventListener("pointerleave", () => { hover = undefined; look = { x: 0, y: 0 }; });
 
@@ -454,7 +540,6 @@ if (ok && box && canvas) {
     if (!visible) return;
     const x = at.step * G.pitch + G.pitch / 2;
     const z = at.inside ? INSIDE : WALKWAY;
-    // Facing a shelf, you stand back against the other one, a little lower, so the whole shelf shows top to bottom, not just the middle rows.
     // Facing a shelf, you stand back against the other one, square on to its middle and level with it, so the whole shelf shows
     // straight, top to bottom and end to end. The pointer only nudges it.
     const shelf = at.inside && at.face !== 0;
@@ -480,9 +565,28 @@ if (ok && box && canvas) {
     }
     camera.position.copy(eye);
     camera.lookAt(aim);
+    const now = performance.now();
+    if (hover && !held && hover !== spent && now - dwell > DWELL) pick(hover);
     for (const f of faces) {
-      out.copy(f.normal).multiplyScalar(f === hover ? 0.16 : 0).add(f.base);
+      if (held?.f === f) continue;
+      // A tape you rest on comes further out as the dwell runs, so you see it is about to be picked.
+      const lean = f === hover && f !== spent ? 0.16 + 0.12 * Math.min(1, (now - dwell) / DWELL) : 0;
+      out.copy(f.normal).multiplyScalar(lean).add(f.base);
       f.mesh.position.lerp(out, 0.25);
+      f.mesh.quaternion.slerp(f.rest, 0.2);
+    }
+    if (held) {
+      // Up to just in front of you, face on, then a half turn about its upright to its back.
+      const { f } = held, t = now - held.t0;
+      camera.getWorldDirection(toward);
+      out.copy(camera.position).addScaledVector(toward, 0.42);
+      f.mesh.position.lerp(out, Math.min(1, t / LIFT) < 1 ? 0.18 : 0.35);
+      const turn = Math.min(1, Math.max(0, (t - LIFT * 0.6) / FLIP));
+      const ease = turn < 0.5 ? 2 * turn * turn : 1 - (-2 * turn + 2) ** 2 / 2;
+      qFace.copy(camera.quaternion);
+      qWant.copy(qFace).multiply(qTurn.setFromAxisAngle(yAxis, Math.PI * ease));
+      f.mesh.quaternion.slerp(qWant, t < LIFT ? 0.2 : 0.5);
+      if (!held.told && t > LIFT * 0.6 + FLIP + 120) { held.told = true; dispatchEvent(new CustomEvent("store:turn", { detail: f.app.name })); }
     }
     renderer.render(scene, camera);
     requestAnimationFrame(frame);

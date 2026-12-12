@@ -531,11 +531,11 @@ A listed game's tile and its page name its studio. A game saved with no card lin
 
 ### The Playground opens inside a 3D video store
 
-The Playground's front page is a 3D video store that fills the whole window. You start facing a full shelf of tapes, one per app.
+The Playground's front page is a 3D video store that fills the whole window. You start facing a full shelf of game cases, one per app: black boxes with colourful covers, each title in its game's own font.
 
 <details><summary>More</summary>
 
-Facing a shelf, Look around steps back to the walkway, where ‹ › walk between aisles and tapping an aisle's name goes down it, and a tap turns a tape over to show what the app does and where to play it. The Classic site link (top left, or `?classic`) opens the flat page: search, the menu, the shelves as a list, the guides for agents, the parts and the frameworks. A browser with no 3D gets the classic page.
+Facing a shelf, Look around steps back to the walkway, where ‹ › walk between aisles and tapping an aisle's name goes down it, and a tap, or resting on a tape for a second, takes it off the shelf and turns it over in your hands: its back opens up close, with what the app does and where to play it. The Classic site link (top left, or `?classic`) opens the flat page: search, the menu, the shelves as a list, the guides for agents, the parts and the frameworks. A browser with no 3D gets the classic page.
 
 </details>
 
