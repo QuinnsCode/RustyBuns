@@ -342,6 +342,25 @@ if (ok && box && canvas) {
     for (const z of [G.back - 0.025, G.front + 0.025]) add(world, new THREE.BoxGeometry(G.deep + 0.06, G.tall + 0.06, 0.05), [blue, blue, blue, blue, slat, slat], x, (G.tall + 0.06) / 2, z);
   };
 
+  // An app's cover, back and spine, drawn once a stocking and shared by every copy of its tape (the numbered aisles repeat them).
+  type Looks = [art: THREE.MeshStandardMaterial, back: THREE.MeshStandardMaterial, spine: THREE.MeshStandardMaterial];
+  let drawn = new Map<App, Looks>();
+  const looks = (a: App) => {
+    const had = drawn.get(a);
+    if (had) return had;
+    const h = hue(a.name);
+    const art = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.35 });
+    const backArt = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.35 });
+    const spineMat = new THREE.MeshStandardMaterial({ color: "#0b0b0d", roughness: 0.4 });
+    void Promise.all([picture(a, true), fontsReady]).then(([img]) => {
+      art.map = insert(a, img, h); backArt.map = back(a, img, h); spineMat.map = spine(a, h); spineMat.color.set("#ffffff");
+      art.needsUpdate = backArt.needsUpdate = spineMat.needsUpdate = true;
+    });
+    const made: Looks = [art, backArt, spineMat];
+    drawn.set(a, made);
+    return made;
+  };
+
   /** Tapes on one face of a unit: upright near the shelf's edge, leaning back a touch, eye level first, each row centred along it.
    *  Says how far along the shelf (z) its tapes reach, end to end, so a narrow screen knows how much there is to slide past. */
   const stockFace = (apps: App[], x: number, side: 1 | -1): Reach => {
@@ -354,14 +373,7 @@ if (ok && box && canvas) {
     apps.forEach((a, i) => {
       const row = Math.floor(i / per), col = i % per, inRow = Math.min(per, apps.length - row * per);
       const shelf = (G.fill[row] ?? 0.5) + 0.012;
-      const h = hue(a.name);
-      const art = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.35 });
-      const backArt = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.35 });
-      const spineMat = new THREE.MeshStandardMaterial({ color: "#0b0b0d", roughness: 0.4 });
-      void Promise.all([picture(a, true), fontsReady]).then(([img]) => {
-        art.map = insert(a, img, h); backArt.map = back(a, img, h); spineMat.map = spine(a, h); spineMat.color.set("#ffffff");
-        art.needsUpdate = backArt.needsUpdate = spineMat.needsUpdate = true;
-      });
+      const [art, backArt, spineMat] = looks(a);
       const base = new THREE.Vector3(x + side * (G.deep / 2 - 0.07), shelf + CASE.h / 2, zc + (col - (inRow - 1) / 2) * slot * side);
       const m = add(world, caseGeo, [spineMat, spineMat, plastic, plastic, art, backArt], base.x, base.y, base.z);
       m.rotation.order = "YXZ";
@@ -382,6 +394,7 @@ if (ok && box && canvas) {
     dispose(world);
     world.clear();
     faces = [];
+    drawn = new Map<App, Looks>();
     const sections = Stock(field(window, "__stock") ?? []).filter((s) => s.apps.length);
     fontsReady = brandFonts(sections.flatMap((s) => s.apps));
     // Aisles: one per section, then empty ones going on into the haze. Unit i stands at x = i * pitch; aisle j runs between units j and j+1.
