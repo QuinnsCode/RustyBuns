@@ -68,6 +68,19 @@ test.skipIf(!hasChrome)("the tune-your-view quiz puts the chosen path on top, an
     await until("the shelf", "!!document.querySelector('.lb .lb-spine')");
     expect(await page<string[]>(`[...document.querySelectorAll(".lb-finished .lb-path")].map((p) => p.dataset.path)`)).toEqual(["physics"]);
     expect(await page<boolean>(`!!document.querySelector('.lb-spine[data-spine="physics"]')`)).toBe(false);
+    // the map: a dot per path with lessons, the finished one marked, and a dot goes to its path's page
+    const withLessons = LEARN_PATHS.filter((p) => p.groups.some((g) => g.lessons.length)).map((p) => p.id);
+    expect((await page<string[]>(`[...document.querySelectorAll(".lbm-dot")].map((d) => d.dataset.path)`)).sort()).toEqual([...withLessons].sort());
+    expect(await page<string[]>(`[...document.querySelectorAll(".lbm-dot.done")].map((d) => d.dataset.path)`)).toEqual(["physics"]);
+    await page(`document.querySelector('.lbm-dot[data-path="ee"]').click()`);
+    expect(await page<string | undefined>(`document.querySelector(".lb-volume")?.dataset.path`)).toBe("ee");
+    await page(`document.querySelector(".lb-back").click()`);
+    // the finished path's certificate is earned, the rest and Knowledge Wizard not yet; it opens full size and closes
+    expect(await page<string[]>(`[...document.querySelectorAll(".lbc-tile.got")].map((t) => t.dataset.cert)`)).toEqual(["physics"]);
+    await page(`document.querySelector('.lbc-tile[data-cert="physics"]').click()`);
+    expect(await page<string>(`document.querySelector(".lbc-dialog[open]").textContent`)).toMatch(/Certified.*Solid-state physics/);
+    await page(`document.querySelector(".lbc-close").click()`);
+    expect(await page<boolean>(`!!document.querySelector(".lbc-dialog")`)).toBe(false);
     // a spine goes to its path's page too, a part-read path says Carry on to the next lesson
     await tab.eval(`localStorage.setItem("qollab-studio:lessons-done", ${JSON.stringify(JSON.stringify([...physics, "schematic-netlist"]))})`);
     await page(`document.querySelector('.lb-spine[data-spine="boards"]').click()`);
@@ -75,6 +88,14 @@ test.skipIf(!hasChrome)("the tune-your-view quiz puts the chosen path on top, an
     expect(await page<[string | undefined, string, string]>(`[document.querySelector(".lb-volume")?.dataset.path, document.querySelector(".lb-start").textContent, document.querySelector(".lb-start").getAttribute("href")]`))
       .toEqual(["boards", `Carry on${boards[1]!.name}`, boards[1]!.href]);
     await page(`document.querySelector(".lb-back").click()`);
+    // every path read: Knowledge Wizard
+    const every = LEARN_PATHS.flatMap((p) => p.groups.flatMap((g) => g.lessons.map((l) => l.id)));
+    await tab.eval(`localStorage.setItem("qollab-studio:lessons-done", ${JSON.stringify(JSON.stringify(every))})`);
+    await load(chrome.cdp, tab, `${vite.url}door.html`, 0);
+    await until("Knowledge Wizard", `!!document.querySelector('.lbc-tile.got[data-cert="wizard"]')`);
+    await page(`document.querySelector('.lbc-tile[data-cert="wizard"]').click()`);
+    expect(await page<string>(`document.querySelector(".lbc-dialog[open] .lbc-title").textContent`)).toBe("Knowledge Wizard");
+    await page(`document.querySelector(".lbc-close").click()`);
     // and asked again on request
     await page(`document.querySelector(".lb-tune").click()`);
     expect(await page<string>(`document.querySelector(".lb-step").textContent`)).toContain("1 of 3");
