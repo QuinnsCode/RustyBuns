@@ -688,7 +688,12 @@ export function mountStage(deps: StageDeps) {
     if (!on || !def) return;
     e.preventDefault();
     if (test || measure) return;
-    if (!placing || placing.moving) pickUp(e);
+    // a piece in hand is left out of the drawing, which shifts the hit's numbering: draw it back before looking, and
+    // keep holding it if nothing else is under the pointer
+    const held = placing;
+    if (held?.moving) { placing = null; show(); }
+    if (!placing && !pickUp(e) && held) { placing = held; show(); }
+    else if (held?.hint && placing) { placing.hint = true; bars(); }
     pieceMenu(e.clientX, e.clientY);
   });
   deps.canvas.addEventListener("pointerup", lift);

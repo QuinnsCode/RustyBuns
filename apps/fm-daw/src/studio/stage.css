@@ -1,6 +1,6 @@
-/* The Stage Builder (stage-page.ts): a screen of its own over /rooms.html, dark with a green glow in both looks, as
-   the approved mockup draws it. */
-#stagebuild, #sb-menu, #sb-dialog { --screen: #0d1410; --edge: #1f3a2a; --raised: #132019; --words: #d7e7dd; --quiet: #8fa89a; --glow: #3ddc84; color: var(--words); color-scheme: dark; }
+/* The Stage Builder (stage-page.ts): a screen of its own over /rooms.html in the house look (brand.css): graphite, the
+   main colour on what is in hand and the main button, Russo One on names and buttons. */
+#stagebuild, #sb-menu, #sb-dialog { --screen: var(--qs-bg); --edge: var(--qs-line); --raised: var(--qs-panel); --words: var(--qs-text); --quiet: var(--qs-soft); --glow: var(--qs-main); color: var(--words); color-scheme: dark; font-family: var(--q-thin); }
 #stagebuild { position: fixed; inset: 0; z-index: 40; background: var(--screen); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr); padding: env(safe-area-inset-top, 0) env(safe-area-inset-right, 0) env(safe-area-inset-bottom, 0) env(safe-area-inset-left, 0); }
 #stagebuild[hidden], #sb-menu[hidden], #stagebuild [hidden] { display: none; }
 body.sb-open { overflow: hidden; }
@@ -9,12 +9,12 @@ body.sb-open > :not(#stagebuild):not(#sb-menu):not(#sb-dialog):not(.rb-pal):not(
 .sb-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--edge); }
 .sb-gap { flex: 1; }
 :is(#stagebuild, #sb-dialog) button.sb-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--edge); background: var(--raised); color: var(--words); font-weight: 600; }
-:is(#stagebuild, #sb-dialog) button.sb-go { background: var(--glow); color: #06210f; border-color: var(--glow); }
+:is(#stagebuild, #sb-dialog) button.sb-go { background: var(--glow); color: var(--qs-on-main); border-color: var(--glow); }
 :is(#stagebuild, #sb-dialog) button.sb-on { border-color: var(--glow); box-shadow: 0 0 0 1px var(--glow) inset; }
 :is(#stagebuild, #sb-dialog) button.sb-icon { width: 36px; padding: 0; }
 :is(#stagebuild, #sb-dialog) button.sb-icon span, .sb-plus span { display: none; }
 :is(#stagebuild, #sb-dialog) button:disabled { opacity: 0.4; cursor: default; }
-#stagebuild button.sb-plus { width: 36px; padding: 0; border-radius: 50%; background: var(--glow); color: #06210f; border: 0; }
+#stagebuild button.sb-plus { width: 36px; padding: 0; border-radius: 50%; background: var(--glow); color: var(--qs-on-main); border: 0; }
 .sb-view { position: relative; min-height: 0; }
 .sb-view #view { width: 100%; height: 100%; border: 0; border-radius: 0; background: var(--screen); position: absolute; inset: 0; }
 .sb-place { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; width: max-content; max-width: calc(100% - 20px); padding: 8px 10px; border-radius: 12px; background: rgba(13, 20, 16, 0.92); border: 1px solid var(--glow); }
@@ -25,7 +25,7 @@ body.sb-open > :not(#stagebuild):not(#sb-menu):not(#sb-dialog):not(.rb-pal):not(
 .sb-why { color: #f59e0b; flex: 1; }
 
 #sb-menu { position: fixed; z-index: 60; display: grid; gap: 6px; padding: 8px; width: min(280px, calc(100vw - 16px)); background: var(--screen); border: 1px solid var(--edge); border-radius: 12px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4); }
-#sb-menu button { display: grid; gap: 2px; text-align: left; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--edge); background: #111c16; color: var(--words); }
+#sb-menu button { display: grid; gap: 2px; text-align: left; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--edge); background: var(--qs-panel); color: var(--words); }
 #sb-menu button:hover, #sb-menu button:focus-visible { border-color: var(--glow); }
 #sb-menu span { font-size: 12px; color: var(--quiet); }
 
@@ -38,16 +38,16 @@ body.sb-open > :not(#stagebuild):not(#sb-menu):not(#sb-dialog):not(.rb-pal):not(
 #sb-dialog a { color: var(--glow); }
 .sb-steps { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; min-height: 36px; margin-right: 44px; }
 .sb-steps span { padding: 3px 12px; border-radius: 999px; border: 1px solid var(--edge); color: var(--quiet); font-size: 13px; }
-.sb-steps span.sb-on { color: #06210f; background: var(--glow); border-color: var(--glow); }
+.sb-steps span.sb-on { color: var(--qs-on-main); background: var(--glow); border-color: var(--glow); }
 .sb-body { overflow-y: auto; display: grid; gap: 14px; align-content: start; }
 .sb-body p { margin: 0; }
 .sb-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr)); gap: 8px; }
-#sb-dialog .sb-tile { display: grid; gap: 4px; align-content: start; text-align: left; padding: 10px; border-radius: 10px; border: 1px solid var(--edge); background: #111c16; color: var(--words); }
+#sb-dialog .sb-tile { display: grid; gap: 4px; align-content: start; text-align: left; padding: 10px; border-radius: 10px; border: 1px solid var(--edge); background: var(--qs-panel); color: var(--words); }
 #sb-dialog .sb-tile.sb-on { border-color: var(--glow); box-shadow: 0 0 0 1px var(--glow) inset; }
 .sb-tile span { font-size: 12px; color: var(--quiet); }
 .sb-tile svg { width: 100%; height: 56px; }
-.sb-tile polygon { fill: #26342c; stroke: #5d7568; stroke-width: 1; }
-.sb-tile.sb-on polygon { fill: rgba(61, 220, 132, 0.25); stroke: var(--glow); }
+.sb-tile polygon { fill: var(--qs-line); stroke: var(--qs-soft); stroke-width: 1; }
+.sb-tile.sb-on polygon { fill: color-mix(in srgb, var(--qs-main) 25%, transparent); stroke: var(--glow); }
 .sb-chips, .sb-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .sb-chips button { border-radius: 999px; background: var(--raised); color: var(--words); border-color: var(--edge); font-size: 13px; }
 .sb-slider { display: grid; grid-template-columns: 1fr auto; gap: 2px; font-size: 13px; }
@@ -57,7 +57,7 @@ body.sb-open > :not(#stagebuild):not(#sb-menu):not(#sb-dialog):not(.rb-pal):not(
 .sb-slider small:last-child { text-align: right; }
 /* bottom box first in the list, drawn at the bottom */
 #sb-dialog ol.sb-stack { display: flex; flex-direction: column-reverse; gap: 4px; list-style: none; margin: 0; padding: 0; max-width: 320px; }
-#sb-dialog .sb-stack li { justify-content: center; padding: 10px; border: 1px solid var(--glow); border-radius: 8px; background: rgba(61, 220, 132, 0.12); }
+#sb-dialog .sb-stack li { justify-content: center; padding: 10px; border: 1px solid var(--glow); border-radius: 8px; background: color-mix(in srgb, var(--qs-main) 12%, transparent); }
 #sb-dialog .sb-stack li.sb-empty { border-style: dashed; color: var(--quiet); background: none; }
 .sb-foot { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
 .sb-full .sb-foot { margin: 0; }
@@ -66,7 +66,7 @@ body.sb-open > :not(#stagebuild):not(#sb-menu):not(#sb-dialog):not(.rb-pal):not(
 .sb-list li span { font-size: 12px; color: var(--quiet); }
 #sb-dialog .sb-list button.sb-btn span { font-size: inherit; color: inherit; }
 .sb-name { display: grid; gap: 4px; font-size: 13px; }
-#sb-dialog input:not([type="range"]) { background: #111c16; color: var(--words); border-color: var(--edge); }
+#sb-dialog input:not([type="range"]) { background: var(--qs-panel); color: var(--words); border-color: var(--edge); }
 
 /* a phone: the bar's actions as their icons */
 @media (max-width: 600px) {
@@ -108,3 +108,4 @@ body.sb-open > :not(#stagebuild):not(#sb-menu):not(#sb-dialog):not(.rb-pal):not(
 #sb-menu kbd, .sb-keys kbd { font: 600 11px/1 ui-monospace, monospace; padding: 3px 5px; border-radius: 5px; color: var(--words); background: var(--raised); box-shadow: inset 0 -1px 0 var(--edge), 0 0 0 1px var(--edge); }
 .sb-keys { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px; font-size: 12px; color: var(--quiet); }
 .sb-keys svg { width: 14px; height: 14px; margin-right: 2px; color: var(--glow); }
+:is(#stagebuild, #sb-dialog) button.sb-btn, #stagebuild .sb-bar strong, #sb-menu b, #sb-dialog h2 { font-family: var(--q-thick); font-weight: 400; }

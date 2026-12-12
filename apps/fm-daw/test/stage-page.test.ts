@@ -157,7 +157,9 @@ test.skipIf(!hasChrome)("build a show: field, stage, two stacks, test it, move o
     expect(keyed.placing).toBeNull();
     expect(keyed.build!.stacks[0]!.at).toEqual(carried);
     expect(keyed.build!.saves.at(-1)).toBe("stack 1 moved");
-    // right-click the other stack: its menu offers Remove, and Undo brings it back
+    // right-click the other stack while still holding this one: its menu's Remove takes that one, and Undo brings it back
+    await floor(...carried);
+    expect((await state()).placing?.kind).toBe("stack");
     const [rx, ry] = await tab.eval<[number, number]>("qstage.screen(8, -11)");
     await tab.call("Input.dispatchMouseEvent", { type: "mouseMoved", x: rx, y: ry });
     for (const type of ["mousePressed", "mouseReleased"]) await tab.call("Input.dispatchMouseEvent", { type, x: rx, y: ry, button: "right", clickCount: 1 });
