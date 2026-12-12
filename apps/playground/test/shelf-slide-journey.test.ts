@@ -1,0 +1,117 @@
+// The phone shelf slide (#7960, #8021), through the running page in headless Chrome (scripts/chrome.ts): at 390x844 the store
+// opens at the fullest aisle's left shelf, ‹ › come back beside Look around, › steps along the left shelf and on to the right one,
+// each arrow greys at the strip's ends, and taps across the screen at each stop turn over every tape in that aisle, the end ones
+// too. At 1280x720 a shelf fits the screen, so the bar is Look around alone. Reduced motion, so the camera snaps to each stop and
+// a tap turns its tape at once.
+import { afterAll, afterEach, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
+import { join } from "node:path";
+import { chromePath, chromeStartMs, launchChrome, load, openTab, until, type Tab } from "../../../scripts/chrome.ts";
+
+setDefaultTimeout(30_000);
+const hasChrome = !!chromePath();
+const app = join(import.meta.dir, "..");
+let chrome: Awaited<ReturnType<typeof launchChrome>>;
+let server: ReturnType<typeof Bun.serve> | undefined;
+const tabs: Tab[] = [];
+
+beforeAll(async () => {
+  if (!hasChrome) return;
+  // What wrangler's build step makes (wrangler.jsonc): menu.ts and store.ts bundled next to the static page.
+  const built = await Bun.build({ entrypoints: [join(app, "menu.ts"), join(app, "store.ts")], target: "browser", format: "esm" });
+  if (!built.success) throw new Error(built.logs.join("\n"));
+  const js = new Map(await Promise.all(built.outputs.map(async (o) => [`/${o.path.split("/").pop()}`, await o.text()] as const)));
+  server = Bun.serve({
+    port: 0,
+    fetch: async (req) => {
+      const path = new URL(req.url).pathname;
+      const code = js.get(path);
+      if (code) return new Response(code, { headers: { "content-type": "text/javascript" } });
+      const file = Bun.file(join(app, "public", path === "/" ? "index.html" : path));
+      return (await file.exists()) ? new Response(file) : new Response("", { status: 404 });
+    },
+  });
+  chrome = await launchChrome();
+}, chromeStartMs + 30_000);
+afterEach(async () => { await Promise.all(tabs.splice(0).map((t) => t.close())); });
+afterAll(() => { chrome?.stop(); void server?.stop(true); });
+
+interface Button { shown: boolean; disabled: boolean }
+interface Bar { here: string; slide: boolean; left: Button; right: Button }
+const BAR = `(() => {
+  const btn = (id) => { const b = document.getElementById(id); return { shown: getComputedStyle(b).display !== "none", disabled: b.disabled }; };
+  return { here: document.getElementById("walk-here").textContent, slide: document.querySelector(".walk-ui").hasAttribute("data-slide"), left: btn("walk-left"), right: btn("walk-right") };
+})()`;
+
+/** The store at this size, stocked and standing at its first shelf. Every tape a tap turns over is noted in `__turned`, and its
+ *  card is shut again at once, so the next tap reaches the shelf. */
+async function store(w: number, h: number) {
+  const tab = await openTab(chrome.cdp, { w, h }, true);
+  tabs.push(tab);
+  await tab.call("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+  await tab.call("Page.addScriptToEvaluateOnNewDocument", {
+    source: `window.__turned = []; addEventListener("store:turn", (e) => { window.__turned.push(e.detail); queueMicrotask(() => document.getElementById("boxback").close()); });`,
+  });
+  await load(chrome.cdp, tab, `http://127.0.0.1:${server!.port}/`, 0);
+  await until(tab, `document.querySelector(".walk-ui")?.getAttribute("data-at") === "shelf"`, "the store stocked and standing at a shelf", 20_000);
+  return tab;
+}
+
+/** The tapes a tap anywhere on the shelves turns over (a touch down and up every 20 px), clear of the top corner's
+ *  Classic site and the bar at the bottom. The touches go in order in one burst. */
+async function tapAcross(tab: Tab, w: number, h: number) {
+  await tab.eval("(window.__turned = [], 1)");
+  const taps: Promise<unknown>[] = [];
+  for (let y = 80; y < h - 150; y += 20)
+    for (let x = 10; x < w; x += 20)
+      taps.push(
+        tab.call("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] }),
+        tab.call("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }),
+      );
+  await Promise.all(taps);
+  return tab.eval<string[]>("window.__turned");
+}
+
+test.skipIf(!hasChrome)("on a phone, ‹ › slide along both shelves of the aisle, end to end, and every tape on them can be tapped", async () => {
+  const W = 390, H = 844;
+  const tab = await store(W, H);
+  // The aisle you arrive in: the fullest section, its apps on its two shelves.
+  const aisle = await tab.eval<{ sign: string; apps: string[] }>(`(() => { const s = window.__stock.reduce((a, b) => (b.apps.length > a.apps.length ? b : a)); return { sign: s.sign.filter(Boolean).join(" "), apps: s.apps.map((a) => a.name) }; })()`);
+  const leftShelf = `${aisle.sign}, left shelf`, rightShelf = `${aisle.sign}, right shelf`;
+  const first = await tab.eval<Bar>(BAR);
+  expect(first.here).toBe(leftShelf);
+  expect(first.slide).toBe(true);
+  expect(first.left).toEqual({ shown: true, disabled: true });
+  expect(first.right).toEqual({ shown: true, disabled: false });
+
+  // › to the strip's end, tapping across the screen at every stop on the way.
+  const walk = [first.here];
+  const turned = new Set(await tapAcross(tab, W, H));
+  for (let stop = 0; stop < 12 && !(await tab.eval<Bar>(BAR)).right.disabled; stop++) {
+    await tab.eval(`(document.getElementById("walk-right").click(), 1)`);
+    // Two frames, so the camera stands at the stop the bar now names.
+    await tab.eval("new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(1))))");
+    walk.push((await tab.eval<Bar>(BAR)).here);
+    for (const t of await tapAcross(tab, W, H)) turned.add(t);
+  }
+  const last = await tab.eval<Bar>(BAR);
+  expect(last.here).toBe(rightShelf);
+  expect(last.slide).toBe(true);
+  expect(last.right).toEqual({ shown: true, disabled: true });
+  expect(last.left).toEqual({ shown: true, disabled: false });
+  // More than one stop a shelf, the left shelf's then the right's, never back.
+  const turn = walk.indexOf(rightShelf);
+  expect(turn).toBeGreaterThan(1);
+  expect(walk.length - turn).toBeGreaterThan(1);
+  expect(walk.slice(0, turn).every((h) => h === leftShelf) && walk.slice(turn).every((h) => h === rightShelf)).toBe(true);
+
+  expect(aisle.apps.filter((a) => !turned.has(a))).toEqual([]);
+  expect(tab.noise.filter((n) => n.startsWith("uncaught"))).toEqual([]);
+});
+
+test.skipIf(!hasChrome)("on a wide screen a shelf fits, so the bar at it is Look around alone", async () => {
+  const tab = await store(1280, 720);
+  const bar = await tab.eval<Bar>(BAR);
+  expect(bar.slide).toBe(false);
+  expect(bar.left.shown).toBe(false);
+  expect(bar.right.shown).toBe(false);
+});
