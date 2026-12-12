@@ -1193,6 +1193,18 @@ A drum track with an 808 or 909 drum has the old machine's knobs above its patch
 
 </details>
 
+### QDAW: plucked strings and struck bars
+
+A track can be a plucked string or a struck bar as well as FM or analog: **String** and **Bar** beside FM and Analog in its sound panel. They ring the way the real ones do: a string starts bright and mellows, a bar's overtones die before its note, and every note is its own take. **Load a sound** has seven under **Plucked and struck**: **Nylon guitar**, **Steel guitar**, **Harp**, **Synth pluck**, **Marimba**, **Vibraphone** and **Glockenspiel**.
+
+<details><summary>More</summary>
+
+- Both are written twice, in `apps/fm-daw/src/engine/engine.ts` and `native/crates/fm_daw/src/lib.rs`, and play the same to the sample (`test/engine.test.ts`). They're written from the published designs (Karplus and Strong's plucked string as Jaffe and Smith extended it; modal resonators for the bar), with no code copied.
+- They reuse the voice's knobs rather than add params (`MODE` in `src/engine/params.ts`): **Pick** or **Mallet** is how bright the hit is (it moves with velocity), **Top rings** sets nylon or steel, wood or metal, **Pick point** is where the string is plucked, the bar is **Tuned** (a marimba's) or **Free** (a glockenspiel's), and **Held** and **Let go** are how long it rings.
+- The string's lowest note is about 23 Hz at 48 kHz.
+
+</details>
+
 ### QDAW: Notes, Quantize and Audio, and studio knobs on the mixer
 
 QDAW's editor has three tabs over it. **Notes** is the piano roll: a note goes exactly where you put it. **Quantize** is the same roll with the grid showing, and every note you draw or move locks to it. **Audio** is the track's recorded sound as clips. Switching tabs never moves a note. A button on the roll stands it up, with the keys along the top and time running down. The Mixer's EQ, pan, gain and send controls are studio knobs. Zero is straight up: turn left to cut and right to boost. A double click sets a knob back to zero.

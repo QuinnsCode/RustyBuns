@@ -185,3 +185,31 @@ test("a synced LFO sits on the transport: stopping and starting at another momen
   for (let i = SR * 2; i < a.length; i++) diff = Math.max(diff, Math.abs(a[i] - b[i])); // past the gain smoothing
   expect(diff).toBeLessThan(1e-6);
 }, HEAVY);
+
+test("rust matches ts on the plucked string and the struck bar (guitar, harp, marimba, glockenspiel)", () => {
+  const p = wobbleLab();
+  const pick = ["Nylon guitar", "Harp", "Marimba", "Glockenspiel"].map((n) => SOUNDS.find((s) => s.name === n)!);
+  let k = 0;
+  p.tracks.forEach((t) => { if (t.kind === "synth" && t.notes.length) t.params = pick[k++ % pick.length].params.slice(); });
+  return compare("cdylib, string + bar", () => createNativeEngine(SR), p);
+}, HEAVY);
+
+test("a marimba bar rings at its tuned overtones (4x and 9.9x the note), not a string's 2x and 3x", () => {
+  const e = new TsEngine(SR);
+  e.setMaster(1);
+  SOUNDS.find((s) => s.name === "Marimba")!.params.forEach((v, i) => e.setParam(0, i, v));
+  e.setParam(0, P.CUTOFF, 1); // a hard mallet, so the overtones are loud enough to measure
+  e.noteOn(0, 1, 57, 1); // A3, 220 Hz
+  const out = new Float32Array(4800 * 2);
+  e.render(out, 4800);
+  // Goertzel: the power at one frequency over the first 0.1 s
+  const at = (f: number) => {
+    const c = 2 * Math.cos((2 * Math.PI * f) / SR);
+    let s1 = 0, s2 = 0;
+    for (let i = 0; i < 4800; i++) { const s0 = out[i * 2] + c * s1 - s2; s2 = s1; s1 = s0; }
+    return s1 * s1 + s2 * s2 - c * s1 * s2;
+  };
+  expect(at(220 * 4)).toBeGreaterThan(at(220 * 2) * 100);
+  expect(at(220 * 4)).toBeGreaterThan(at(220 * 3) * 100);
+  expect(at(220 * 9.9)).toBeGreaterThan(at(220 * 5) * 100);
+});

@@ -7,9 +7,28 @@ import { keepDuck, patch } from "./presets.ts";
 import { KEYS_VOICES } from "./studio/keys-voice.ts";
 import { BOX_BASS, MONO_BASS } from "./studio/mono-bass.ts";
 
-export interface Sound { name: string; group: "Bass" | "Lead" | "Keys and pads" | "Minimal"; params: number[] }
+export interface Sound { name: string; group: "Bass" | "Lead" | "Keys and pads" | "Minimal" | "Plucked and struck"; params: number[] }
 
 const S = (name: string, group: Sound["group"], params: number[]): Sound => ({ name, group, params });
+
+interface ModelSpec {
+  /** Seconds the note rings while held (op 1's decay) and once let go (op 1's release). */
+  ring: number; damp: number;
+  /** The pick's or mallet's brightness (CUTOFF), and how long the top rings (RES), 0..1. */
+  bright: number; top: number;
+  /** String: where it's plucked, 0 at the bridge to 1 the middle (DETUNE). Bar: a free bar, not a tuned one (WAVE). */
+  pick?: number; free?: boolean;
+  noise?: [level: number, decay: number, tone: number];
+  vel?: number; velTone?: number; gain?: number; send?: number; chorus?: number;
+}
+
+/** A physical model (params.ts MODE 2 the plucked string, 3 the struck bar). */
+function model(mode: 2 | 3, m: ModelSpec): number[] {
+  const p = patch({ ops: { 0: [1, 1, 0.001, m.ring, 0, m.damp] }, noise: m.noise, vel: m.vel ?? 0.7, velTone: m.velTone ?? 0.4,
+    gain: m.gain ?? 0.6, send: m.send ?? 0.35, chorus: m.chorus });
+  p[P.MODE] = mode; p[P.CUTOFF] = m.bright; p[P.RES] = m.top; p[P.DETUNE] = m.pick ?? 0.3; p[P.WAVE] = m.free ? 1 : 0;
+  return p;
+}
 
 export const SOUNDS: Sound[] = [
   // half-time bass: ladder or vowel filters on a tempo-locked LFO that restarts each note
@@ -112,6 +131,14 @@ export const SOUNDS: Sound[] = [
     ops: { 0: [1, 1, 0.002, 0.3, 0, 0.15] },
     analog: { detune: 0.2, sub: 0, cutoff: 0.5, res: 0.3, fenv: [0.2, 0.001, 0.2], wave: 0.3 },
     chorus: 1, velTone: 0.25, gain: 0.3, send: 0.85 })),
+  // physical models: a string that's plucked and a bar that's struck, ringing as the real ones do
+  S("Nylon guitar", "Plucked and struck", model(2, { ring: 3, damp: 0.15, bright: 0.35, top: 0.2, pick: 0.25, noise: [0.04, 0.01, 0.6] })),
+  S("Steel guitar", "Plucked and struck", model(2, { ring: 5, damp: 0.2, bright: 0.6, top: 0.75, pick: 0.15, noise: [0.03, 0.006, 0.9] })),
+  S("Harp", "Plucked and struck", model(2, { ring: 6, damp: 1.5, bright: 0.4, top: 0.45, pick: 0.5, send: 0.5 })),
+  S("Synth pluck", "Plucked and struck", model(2, { ring: 0.8, damp: 0.1, bright: 0.85, top: 0.9, pick: 0.1, chorus: 1, gain: 0.5, send: 0.5 })),
+  S("Marimba", "Plucked and struck", model(3, { ring: 1.2, damp: 0.4, bright: 0.35, top: 0.1, noise: [0.08, 0.008, 0.3], velTone: 0.5 })),
+  S("Vibraphone", "Plucked and struck", model(3, { ring: 4, damp: 0.5, bright: 0.4, top: 0.9, chorus: 7, send: 0.4 })),
+  S("Glockenspiel", "Plucked and struck", model(3, { ring: 3, damp: 1, bright: 0.6, top: 0.9, free: true, noise: [0.05, 0.004, 0.9], gain: 0.45 })),
   // the classics that stand in the jam room (src/studio/keys-voice.ts, mono-bass.ts), to put on any track
   S("Analog poly", "Keys and pads", KEYS_VOICES["wood-poly"]),
   S("FM electric piano", "Keys and pads", KEYS_VOICES["fm-slab"]),
