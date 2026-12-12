@@ -87,6 +87,32 @@ test("an agent walks a festival field by name: one go per trip, and a routine fr
   expect(await call("event_routine", { steps: [{ tool: "rm_rf" }] })).toMatchObject({ ok: false, why: "There's no rm_rf tool here" });
 });
 
+test("on a big field, a bot 70 m out still reaches the other player", async () => {
+  let def = newArena({ outdoor: true, w: 150, d: 100 });
+  const out = edit(def, { t: "mark", id: "far", label: "the far tent", at: [70, 30], yaw: 0 });
+  expect(out).toMatchObject({ ok: true });
+  def = out.def;
+  const { world, join } = await setup({}, "event-agent-far");
+  const amyWs = (await join({}, "a".repeat(32))).ws;
+  world.webSocketMessage(amyWs, JSON.stringify({ t: "init", project: demoProject() }));
+  const botWs = (await join()).ws;
+  const bot = remotePlayer({ base: def, name: "Bot", avatar: randomAvatar(mulberry32(7)), wait: async () => {},
+    send: (m) => world.webSocketMessage(botWs, JSON.stringify(m)) });
+  const pump = () => { for (const m of botWs.sent.splice(0)) bot.hear(m); };
+  pump();
+  const studio = studioTools(bot.player), tools = [...studio, ...eventTools(bot.player, studio)];
+  amyWs.sent.splice(0);
+  const r = await mcpAnswer(tools, { id: 1, method: "tools/call", params: { name: "event_travel", arguments: { to: "far" } } }, { name: "qollab-studio", version: "0.1.0" });
+  pump();
+  expect(JSON.parse((r as { result: { content: { text: string }[] } }).result.content[0].text)).toMatchObject({ ok: true });
+  const heard = amyWs.sent.splice(0).flatMap((m) => { const d = decodeServer(m); return d?.t === "live" ? [d.e] : []; });
+  expect(heard).toContainEqual({ t: "go", to: [70, 30], yaw: 0 });
+  // the last body is past the old 50 m cut-off, within the walk's arrival step of the mark
+  const last = heard.findLast((e) => e.t === "body");
+  if (last?.t !== "body") throw new Error("no body reached the other player");
+  expect(Math.hypot(last.at[0] - 70, last.at[2] - 30)).toBeLessThan(0.3);
+});
+
 test("someone watching a trip sees the walker go round a wall, not through it, with a body a second", async () => {
   // a wall square across the way to the bar; the walker steps round it, and so does their figure on another screen
   const def = { ...field(), walls: [{ from: [5, -1], to: [5, 1] }] } satisfies StudioDef;
