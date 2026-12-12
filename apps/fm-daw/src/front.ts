@@ -334,11 +334,16 @@ const harness = {
     /** The lane that is open on the field, or null. */
     lane: hero.state().lane,
     overflowX: document.documentElement.scrollWidth > innerWidth,
-    /** The account chip (in the shared bar), whether it is on the screen, its words, and its box. */
+    /** The account chip: where it lives (in the You menu since #7936, else the bar), whether it is on the screen, its words, and its box. */
     account: chips.map((c) => {
       const r = c.getBoundingClientRect();
-      return { at: "bar", shown: c.getClientRects().length > 0 && r.width > 0, text: c.textContent?.trim() ?? "", left: Math.round(r.left), right: Math.round(r.right), top: Math.round(r.top) };
+      return { at: c.closest("#qs-you-panel") ? "you" : "bar", shown: c.getClientRects().length > 0 && r.width > 0, text: c.textContent?.trim() ?? "", left: Math.round(r.left), right: Math.round(r.right), top: Math.round(r.top) };
     }),
+    /** The You chip, the bar's one menu top right: on the screen or not, and its box. */
+    you: (() => {
+      const c = qs.you.chip, r = c.getBoundingClientRect();
+      return { shown: c.getClientRects().length > 0 && r.width > 0, left: Math.round(r.left), right: Math.round(r.right), top: Math.round(r.top) };
+    })(),
   }),
   /** Scrolls to a lane's shelf (learn, studio or event), or back up to the field with null, as its button or tab does. */
   lane: (id: SectorId | null) => go(id),
