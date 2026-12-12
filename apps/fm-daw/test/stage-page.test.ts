@@ -11,7 +11,7 @@ setDefaultTimeout(240_000); // vite serves cold, software GL, then a jam room
 useBrowser("--autoplay-policy=no-user-gesture-required");
 
 type State = {
-  on: boolean; why: string; placing: { kind: string; at: [number, number] } | null;
+  on: boolean; why: string; placing: { kind: string; at: [number, number]; yaw: number; guides: number } | null;
   build: { size: { w: number; d: number }; outdoor: boolean; stage: { w: number; d: number } | null; saves: string[]; stacks: { at: [number, number]; rows: { box: string }[] }[]; models: { name: string; at: [number, number]; size: { w: number; d: number; h: number } }[] } | null;
   crowd: { m2: number; cap: number } | null;
   test: {
@@ -167,6 +167,23 @@ test.skipIf(!hasChrome)("build a show: field, stage, two stacks, test it, move o
     expect((await state()).build!.stacks.map((s) => s.at)).toEqual([carried]);
     await press('.sb-bar [data-act="undo"]');
     expect((await state()).build!.stacks).toHaveLength(2);
+
+    // line it up (#7954): turned to an odd angle, F squares it to the stage; carried half a metre off the other
+    // stack's line it snaps onto it with a guide, and with Alt held it stays where the mouse is
+    await floor(8, -11);
+    await key("e", "KeyE", 69);
+    expect(Math.round(((await state()).placing!.yaw * 180) / Math.PI)).toBe(-15);
+    await key("f", "KeyF", 70);
+    expect(Math.round(((await state()).placing!.yaw * 180) / Math.PI)).toBe(0);
+    const hover = async (x: number, z: number, modifiers = 0) => { const [px, py] = await tab.eval<[number, number]>(`qstage.screen(${x}, ${z})`); await tab.call("Input.dispatchMouseEvent", { type: "mouseMoved", x: px, y: py, modifiers }); };
+    await hover(5, carried[1] + 0.5);
+    const snapped = (await state()).placing!;
+    expect(snapped.at).toEqual([5, carried[1]]);
+    expect(snapped.guides).toBeGreaterThan(0);
+    await hover(5, carried[1] + 0.5, 1); // Alt
+    expect((await state()).placing).toMatchObject({ at: [5, carried[1] + 0.5], guides: 0 });
+    await key("Escape", "Escape", 27);
+    expect((await state()).build!.stacks[1]!.at).toEqual([8, -11]);
 
     // lock in: the order is under Old, and stays with this browser
     await press('.sb-bar [data-act="lock"]');

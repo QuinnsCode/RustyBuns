@@ -1717,13 +1717,14 @@ In a studio room, press the logo, then **Add**, or type "add" in Cmd+K. The pane
 
 ### Move a piece with the keys, or right-click it for its actions
 
-On `/rooms.html`, open a Stage Builder build and click a stack, a model or the stage. It lifts into a green outline with a ring on the floor round it. **W A S D** or the arrows move it 0.5 m up, down, left or right on the screen, whichever way the view is turned (**Shift** for 2 m). **Q** and **E** turn it, **Enter** sets it, **Esc** puts it back and **Delete** removes it. Right-click a piece for a small menu: Turn left, Turn right, Set it here, Duplicate, Put it back and Remove. Cmd+K has the same actions while a piece is picked up. The first time you pick something up, the keys show under the view.
+On `/rooms.html`, open a Stage Builder build and click a stack, a model or the stage. It lifts into a green outline with a ring on the floor round it. **W A S D** or the arrows move it 0.5 m up, down, left or right on the screen, whichever way the view is turned (**Shift** for 2 m). **Q** and **E** turn it, **F** squares it to the nearest 45° from the stage's facing, **Enter** sets it, **Esc** puts it back and **Delete** removes it. Carried near another stack's or model's line, or the stage's middle, across or along the stage, a thin gold guide shows and the piece snaps onto that line within 0.5 m; hold **Alt** to place it freely. Right-click a piece for a small menu: Turn left, Turn right, Square it, Set it here, Duplicate, Put it back and Remove. Cmd+K has the same actions while a piece is picked up. The first time you pick something up, the keys show under the view.
 
 <details><summary>More</summary>
 
 - The keys, the menu, the bar under the view and Cmd+K all run the same actions. They are one list, `PIECE` in `apps/fm-daw/src/studio/stage-page.ts`, and adding an action there puts it in all of them.
 - Once a key has moved a piece, the mouse stops carrying it, so a click or **Enter** sets it where the keys left it. A key typed into a text field or the palette moves nothing.
-- Agents call `stage_turn_left`, `stage_turn_right`, `stage_set`, `stage_copy`, `stage_done`, `stage_remove` and `stage_nudge` (`way`, `steps`). `test/stage-page.test.ts` picks a stack up, moves it with D, sets it with Enter, and removes the other one from its right-click menu.
+- The guides and the squaring are `lineUp` and `square` in `apps/fm-daw/src/studio/stage-build.ts`, drawn by `BuildView.guides`. The keys show guides when a piece lands on a line but never snap, so a key can always step a piece off one.
+- Agents call `stage_turn_left`, `stage_turn_right`, `stage_square`, `stage_set`, `stage_copy`, `stage_done`, `stage_remove` and `stage_nudge` (`way`, `steps`). `test/stage-page.test.ts` picks a stack up, moves it with D, sets it with Enter, removes the other one from its right-click menu, squares a turned stack with F, and carries it half a metre off the other's line to see it snap on, and with Alt not.
 
 </details>
 
