@@ -22,7 +22,8 @@ test.skipIf(!hasChrome)("open the electron lesson from its path, walk it to the 
     await page(`document.querySelector(".lb-skip").click()`);
     // the physics path is a path with lessons now, not "coming soon", and the electron lesson is a card in it
     await until("the physics path", `!!document.querySelector('.lb-path[data-path="physics"]:not(.soon)')`);
-    const href = await page<string>(`(() => { const d = document.querySelector('.lb-path[data-path="physics"]'); d.open = true; return d.querySelector('a[data-lesson="electron"]').getAttribute("href"); })()`);
+    await page(`document.querySelector('.lb-path[data-path="physics"]').click()`);
+    const href = await page<string>(`document.querySelector('.lb-course[data-path="physics"] a[data-lesson="electron"]').getAttribute("href")`);
     expect(href).toBe("/learn.html?lesson=electron");
     await load(chrome.cdp, tab, `${vite.url}${href.slice(1)}`, 0);
     await until("the lesson page", "!!window.qlearn?.state().ready && window.qlearn.state().lesson === 'electron'");
@@ -44,9 +45,9 @@ test.skipIf(!hasChrome)("open the electron lesson from its path, walk it to the 
     await page(`document.querySelector("[data-finish]").click()`);
     expect((await page<{ done: boolean }>("qlearn.state()")).done).toBe(true);
     // back on the board it wears its tick; the course's count of 13 is untouched
-    await load(chrome.cdp, tab, `${vite.url}door.html`, 0);
-    await until("the board", `!!document.querySelector('.lb-path[data-path="physics"]')`);
-    expect(await page<boolean>(`!!document.querySelector('.lb-path[data-path="physics"] li.done a[data-lesson="electron"]')`)).toBe(true);
+    await load(chrome.cdp, tab, `${vite.url}door.html?path=physics`, 0);
+    await until("the path's page", `!!document.querySelector('.lb-course[data-path="physics"]')`);
+    expect(await page<boolean>(`!!document.querySelector('.lb-course[data-path="physics"] li.done a[data-lesson="electron"]')`)).toBe(true);
     expect(await page<boolean>(`!!document.querySelector("a[data-course]")?.textContent.includes("of 13 done")`)).toBe(false);
   } finally { await tab.close(); }
 });
@@ -73,8 +74,9 @@ test.skipIf(!hasChrome)("on a 360 px touch phone the physics path never scrolls 
     await load(chrome.cdp, tab, `${vite.url}door.html`, 0);
     await waitFor(tab, "the Learn board's quiz", "!!document.querySelector('.sector[data-sector=learn] .lb-skip')", 30_000, undefined, 100);
     await page(`document.querySelector(".lb-skip").click()`);
-    await waitFor(tab, "the physics path", `!!document.querySelector('.lb-path[data-path="physics"] a[data-lesson]')`, 30_000, undefined, 100);
-    const lessons = await page<string[]>(`[...document.querySelectorAll('.lb-path[data-path="physics"] a[data-lesson]')].map((a) => a.dataset.lesson)`);
+    await page(`document.querySelector('.lb-path[data-path="physics"]').click()`);
+    await waitFor(tab, "the physics path's page", `!!document.querySelector('.lb-course[data-path="physics"] a[data-lesson]')`, 30_000, undefined, 100);
+    const lessons = await page<string[]>(`[...document.querySelectorAll('.lb-course[data-path="physics"] a[data-lesson]')].map((a) => a.dataset.lesson)`);
     expect(lessons.length).toBeGreaterThanOrEqual(12);
     const wide: string[] = [];
     for (const id of lessons) {

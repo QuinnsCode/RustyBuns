@@ -458,7 +458,7 @@ function drawLearn() {
   // the paths under it, the tune-your-view quiz on a first visit (learn-board.ts); an open path is its trail of stops
   const board = document.createElement("div");
   board.className = "lb"; box.append(board);
-  mountLearnBoard(board, { body: (p) => trail(p, learnDone(), next) });
+  mountLearnBoard(board, { body: (p) => trail(p, learnDone(), next), who: () => eq.login()?.name ?? null });
 }
 /** A path's lessons as legs of stops, the done ones ticked and the next one marked. */
 function trail(p: LearnPath, done: readonly string[], next: Lesson | undefined) {
