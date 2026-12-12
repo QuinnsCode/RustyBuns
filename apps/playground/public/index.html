@@ -238,6 +238,8 @@ html[data-sky=system] .skyswitch [data-sky-pick=system],html[data-sky=day] .skys
   html.full main > header, html.full .side, html.full .store > :not(.walkin), html.full .fw, html.full .skyswitch { display: none; }
   html.full .walkin { position: fixed; inset: 0; z-index: 4; height: 100dvh; border: 0; }
   html.full .walkin canvas:focus-visible { outline: none; }
+  /* On a phone the Cmd+K chip sits bottom right: the walk bar stands above it. */
+  @media (max-width: 520px) { html.full .walk-ui { bottom: calc(68px + env(safe-area-inset-bottom)); } }
   .to-classic { position: absolute; top: max(10px, env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left)); padding: 6px 14px; border-radius: 99px;
     background: rgba(30,26,14,.72); color: #fff8e0; font: 700 14px Brawler, Georgia, serif; text-decoration: none; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
   .to-classic:hover { background: rgba(30,26,14,.88); }

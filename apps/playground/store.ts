@@ -251,6 +251,8 @@ if (ok && box && canvas) {
   type Aisle = { x: number; id: string; name: string };
   let aisles: Aisle[] = [];
   let period = 1;
+  // `arrived`: the first stocking has placed you. `snap`: the next frame jumps the camera there instead of easing.
+  let arrived = false, snap = true;
 
   /** One freestanding double-sided unit: a plinth, a centre panel, shelves both sides with lips, and blue slatwall end caps. */
   const gondola = (x: number) => {
@@ -359,6 +361,13 @@ if (ok && box && canvas) {
     for (const k of [-1, 1]) { const c = tile.clone(); c.position.x = k * P; world.add(c); }
     period = P;
     at.step = ((at.step % count) + count) % count;
+    // You arrive in the fullest aisle, facing its left shelf (the bigger half): a wall of tapes first. Back out shows the walkway and the other aisles.
+    if (!arrived && sections.length) {
+      arrived = snap = true;
+      at.step = sections.reduce((best, s, j) => (s.apps.length > sections[best].apps.length ? j : best), 0);
+      at.inside = true;
+      at.face = -1;
+    }
     label();
   };
 
@@ -442,10 +451,13 @@ if (ok && box && canvas) {
     if (!visible) return;
     const x = at.step * G.pitch + G.pitch / 2;
     const z = at.inside ? INSIDE : WALKWAY;
-    wantEye.set(x + look.x * 0.08, 1.6 - look.y * 0.05, z);
-    if (!at.inside || at.face === 0) wantAim.set(x + look.x * 0.6, 1.25 - look.y * 0.3, z - 4);
-    else wantAim.set(x + at.face * 1.5, 1.05 - look.y * 0.3, z - 0.35 + look.x * at.face * 0.6);
-    const k = reduced ? 1 : 0.07;
+    // Facing a shelf, you stand back against the other one, a little lower, so the whole shelf shows top to bottom, not just the middle rows.
+    const shelf = at.inside && at.face !== 0;
+    wantEye.set(x - (shelf ? at.face * 0.65 : 0) + look.x * 0.08, (shelf ? 1.15 : 1.6) - look.y * 0.05, z);
+    if (!shelf) wantAim.set(x + look.x * 0.6, 1.25 - look.y * 0.3, z - 4);
+    else wantAim.set(x + at.face * 0.8, 1.0 - look.y * 0.3, z - 0.1 + look.x * at.face * 0.6);
+    const k = reduced || snap ? 1 : 0.07;
+    snap = false;
     eye.lerp(wantEye, k);
     aim.lerp(wantAim, k);
     // The loop: once you have walked into a copy of the store, step everything back a tile. The copy and this tile look the same,

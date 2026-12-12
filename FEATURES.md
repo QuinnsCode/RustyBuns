@@ -531,7 +531,7 @@ A listed game's tile and its page name its studio. A game saved with no card lin
 
 ### The Playground opens inside a 3D video store
 
-The Playground's front page is a 3D video store that fills the whole window. Every app is a tape on a shelf.
+The Playground's front page is a 3D video store that fills the whole window. You start facing a full shelf of tapes, one per app.
 
 <details><summary>More</summary>
 
