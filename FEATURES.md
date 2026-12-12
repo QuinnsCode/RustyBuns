@@ -1763,6 +1763,18 @@ On `/rooms.html`, open a Stage Builder build and click a stack, a model or the s
 
 </details>
 
+### Send your agent round the event by name: marks, travel, routines
+
+In a Qollab Studio room or festival field, your agent moves your person with a few cheap calls. `event_marks` lists the places to go: the door, every seat, each stage and the crowd in front of it, each speaker stack, and the places the host named. `event_travel({ to: "crowd" })` walks there round what is in the way and turns to face the stage. `event_routine` takes a list of steps (any `event_*` or `studio_*` tool, and waits) and runs it here, laps and all, from one call. Your keys or a tap take over from the agent at once.
+
+<details><summary>More</summary>
+
+- Marks are anchors in 3D: a place to stand and a way to face. The room fills most of them in (`marksOf` in `apps/fm-daw/src/studio/marks.ts`). A host names more in the Stage Builder: the `mark` and `unmark` edits (`builder.ts`, 24 a build), which `stage_build` takes in a batch of up to 40 builder edits in one call.
+- It costs us almost nothing. The tools run in your browser (WebMCP on `/jam.html`) or on your machine (`scripts/studio-mcp.ts`). A trip sends the sesh one `go` (project.ts `Live`) and a body when it ends, one a second on the way, where walking by hand sends ten. Other pages walk you there themselves (`walkOthers` in `jam.ts`).
+- Also: `event_face`, `event_stop`, `event_state` (where you are, the trip, the routine's last lines, who is near what). You can travel to a person by name. `test/event-agent.test.ts` walks a bot to a host's mark, checks the sesh heard one `go`, walks it there again on a second page from that `go` alone, and runs a four-step routine.
+
+</details>
+
 ### Models in and out: Blender, CAD (SolidCraft, FreeCAD) and VR viewers, and back into your build
 
 On `/rooms.html`, open a Stage Builder build and press **Files**. Bring in a model from Blender, SolidCraft or FreeCAD (GLB, glTF, STL or OBJ, or drop it on the view) and place it like a stack. Or save the build as GLB for Blender and VR viewers, or as STL or OBJ for CAD. On the speaker page, **GLB**, **STL** and **SolidCraft** save one cabinet; the SolidCraft script opens as a design you can edit.

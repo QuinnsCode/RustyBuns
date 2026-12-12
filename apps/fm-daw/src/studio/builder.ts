@@ -22,6 +22,8 @@ export const MAX_STACKS = 16;
 export const MAX_STAGES = 4;
 /** Models brought in from files on one build. */
 export const MAX_MODELS = 16;
+/** Places the host can name on one build (room.ts HostMark). */
+export const MAX_MARKS = 24;
 /** How close two seats can be, and a seat to the outside walls, metres. */
 export const SEAT_ROOM = 0.8;
 export const WALL_ROOM = 0.3;
@@ -44,6 +46,7 @@ const STAGE = obj({ at: XZ, yaw: num(-7, 7), w: num(STAGE_SIZE.w[0], STAGE_SIZE.
 /** A model from a file (room.ts ModelPiece): its file's hash, its name, where it stands and its size. */
 const MODEL_SIZE = obj({ w: num(0.01, 200), d: num(0.01, 150), h: num(0.01, 60) });
 const MODEL_KEY = str(32, { min: 32, re: /^[0-9a-f]{32}$/ });
+const MARK = obj({ id: ID, label: str(40, { min: 1 }), at: XZ, yaw: num(-7, 7) });
 const MODEL = obj({ key: MODEL_KEY, name: str(60, { min: 1 }), at: XZ, yaw: num(-7, 7), size: MODEL_SIZE });
 /** The air a field's panel takes: -10 to 40 C, 10 to 100 % (ISO 9613-1 holds well across it). */
 const TEMP_C = num(-10, 40), HUMIDITY = num(10, 100);
@@ -121,6 +124,7 @@ export const Studio: Guard<StudioDef> = obj({
   stage: opt(STAGE),
   stages: opt(arr(STAGE, MAX_STAGES - 1)),
   models: opt(arr(MODEL, MAX_MODELS)),
+  marks: opt(arr(MARK, MAX_MARKS)),
   pa: opt(obj({ stacks: STACKS, rig: opt(oneOf(SYSTEM_IDS)), mono: opt(bool()) })),
   outdoor: opt(obj({
     stacks: STACKS,
@@ -226,7 +230,10 @@ export type Edit =
   /** A model from a file set down, moved and turned, or taken away. */
   | { t: "model"; key: string; name: string; at: [number, number]; yaw: number; size: ModelPiece["size"] }
   | { t: "moveModel"; index: number; at: [number, number]; yaw: number }
-  | { t: "unmodel"; index: number };
+  | { t: "unmodel"; index: number }
+  /** Name a place (or move the one with this id): where to stand and the way to face. `unmark` takes it away. */
+  | { t: "mark"; id: string; label: string; at: [number, number]; yaw: number }
+  | { t: "unmark"; id: string };
 const tag = <T extends string>(t: T) => oneOf([t]);
 const EDITS: Guard<Edit>[] = [
   obj({ t: tag("size"), w: num(SIZE.w[0], SIZE.w[1]), d: num(SIZE.d[0], SIZE.d[1]), h: num(SIZE.h[0], SIZE.h[1]) }),
@@ -269,6 +276,8 @@ const EDITS: Guard<Edit>[] = [
   obj({ t: tag("model"), key: MODEL_KEY, name: str(60, { min: 1 }), at: XZ, yaw: num(-7, 7), size: MODEL_SIZE }),
   obj({ t: tag("moveModel"), index: int(0, MAX_MODELS - 1), at: XZ, yaw: num(-7, 7) }),
   obj({ t: tag("unmodel"), index: int(0, MAX_MODELS - 1) }),
+  obj({ t: tag("mark"), id: ID, label: str(40, { min: 1 }), at: XZ, yaw: num(-7, 7) }),
+  obj({ t: tag("unmark"), id: ID }),
 ];
 
 /** The shortest inside wall, and a doorway's width, metres. */
@@ -567,6 +576,20 @@ export function edit(def: StudioDef, e: Edit): Built {
         if (e.splay !== undefined) st.splay = e.splay;
         if (e.pins) st.pins = e.pins;
       }
+      break;
+    }
+    case "mark": case "unmark": {
+      const marks = next.marks ?? [], i = marks.findIndex((m) => m.id === e.id);
+      if (e.t === "unmark") {
+        if (i < 0) return no(`there is no mark ${e.id}`);
+        marks.splice(i, 1);
+      } else {
+        if (Math.abs(e.at[0]) > next.size.w / 2 || Math.abs(e.at[1]) > next.size.d / 2) return no("that is off the floor");
+        if (i < 0 && marks.length >= MAX_MARKS) return no(`a build holds ${MAX_MARKS} marks`);
+        const m = { id: e.id, label: e.label, at: e.at, yaw: Math.atan2(Math.sin(e.yaw), Math.cos(e.yaw)) };
+        if (i < 0) marks.push(m); else marks[i] = m;
+      }
+      if (marks.length) next.marks = marks; else delete next.marks;
       break;
     }
     case "model": case "moveModel": case "unmodel": {

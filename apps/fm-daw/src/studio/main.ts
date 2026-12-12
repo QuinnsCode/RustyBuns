@@ -57,7 +57,9 @@ import { brickWall, peerCeilingSetting } from "./limiter.ts";
 import { openInput, type CardInput } from "../sound-card.ts";
 import { connect, roomName, savedCode, saveCode, type Net, type NetStatus } from "../ui/net.ts";
 import { localMe, myKey, saveLook, savedLook } from "../ui/me.ts";
-import { type Answer, BODY_HZ, DRUM_KEYS, SIT_REACH, sitter, blendShot, body, cameraPose, orbitPose, gone, hear, hop, keyNote, nearSpot, newJam, sit, snapshot, spotOf, stand, step, toggleCam, trackFor, walkTo } from "./jam.ts";
+import { type Answer, BODY_HZ, DRUM_KEYS, SIT_REACH, sitter, blendShot, body, cameraPose, orbitPose, gone, hear, hop, keyNote, nearSpot, newJam, sit, snapshot, spotOf, stand, step, toggleCam, trackFor, walkOthers, walkTo } from "./jam.ts";
+import { trips } from "./marks.ts";
+import { eventTools } from "./event-tools.ts";
 import { figure, handsOn, type Figure } from "./figure.ts";
 import type { Aim } from "./fingers.ts";
 import { floorAt, keysReach, stagesOf, thingBox, wallPieces, type Spot, type StudioDef } from "./room.ts";
@@ -1613,6 +1615,8 @@ addCommands([
 // ---- an agent in the browser plays here too: WebMCP tools (and the Cmd/Ctrl+K palette) named studio_* ----
 const rights: Rights = { floor: null, grants: null, me: null, asked: null, guests: null };
 const back = lookBack((ago) => net?.rewind(ago));
+// event_travel's trips (marks.ts), walked a frame at a time in frame(): the sesh hears a go and a body, not ten bodies a second
+const walker = trips(jam, (e) => live(e));
 const player: Player = {
   jam, base: def, name,
   project: () => project,
@@ -1624,8 +1628,10 @@ const player: Player = {
   wait: (ms) => new Promise((r) => setTimeout(r, ms)),
   clock: () => ({ ...band.clock.state(), behindMs: band.behind() }),
   beat: () => (band.synced ? band.beat() : null),
+  trips: walker,
 };
-addCommands(studioTools(player).map((t) => ({ group: "Studio", ...t })));
+const studioCmds = studioTools(player).map((t) => ({ group: "Studio", ...t }));
+addCommands([...studioCmds, ...eventTools(player, studioCmds)]);
 addCommands(graphicsCommands(graphicsDeps));
 // the PA's crossover, as its amps' DSP has it (#6473): heard through the room's PA once the speakers are up. A move is
 // the sesh's (whoever has the desk makes it, everyone hears it), except in the lesson, which stays on this page.
@@ -2583,11 +2589,14 @@ function frame(now: number) {
       jam.me.yaw -= drag.x * s * ctl.lookX;
       jam.me.pitch = clamp(jam.me.pitch - drag.y * s * ctl.lookY * (ctl.invertY ? -1 : 1), -1.2, 1.1);
     }
-    const goal = tapGoal ? towardGoal(dt) : null;
-    step(jam, dt, { forward: on("KeyW") - on("KeyS") || -gp.left.y || -thumb.y || (goal?.forward ?? 0), right: on("KeyD") - on("KeyA") || gp.left.x || thumb.x || (goal?.right ?? 0), turn: -gp.right.x * k * ctl.lookX, run: runHeld(keys, gp.held) || stickRuns(thumb) });
+    // your own hands (or a tapped spot) take over from an agent's trip
+    if (tapGoal || on("KeyW") || on("KeyS") || on("KeyA") || on("KeyD") || gp.left.x || gp.left.y || thumb.x || thumb.y) walker.stop("you took over");
+    const trip = tapGoal ? null : walker.input(dt), goal = tapGoal ? towardGoal(dt) : trip;
+    step(jam, dt, { forward: on("KeyW") - on("KeyS") || -gp.left.y || -thumb.y || (goal?.forward ?? 0), right: on("KeyD") - on("KeyA") || gp.left.x || thumb.x || (goal?.right ?? 0), turn: -gp.right.x * k * ctl.lookX, run: runHeld(keys, gp.held) || stickRuns(thumb) || !!trip?.run });
   }
   const beat = musicOn() && band.synced ? band.beat() : null;
   dancers?.tick(t, beat);
+  walkOthers(jam, dt);
   pumpSubs(beat);
   if (moving.length) tickProps(moving, t);
   // a drum machine on a table runs its chase in sixteenths while the band plays
@@ -2595,7 +2604,7 @@ function frame(now: number) {
   if (running !== shownStep && hasDrumMachine) { shownStep = running; chaseSteps(scene, running); }
   // your body, about 10 a second while it changes, and once a second regardless so a late arrival sees you
   const b = body(jam), bs = JSON.stringify(b);
-  if (now - sentAt > 1000 / BODY_HZ && (bs !== sentBody || now - sentAt > 1000)) { live(b); sentAt = now; sentBody = bs; }
+  if (now - sentAt > 1000 / (walker.now() ? 1 : BODY_HZ) && (bs !== sentBody || now - sentAt > 1000)) { live(b); sentAt = now; sentBody = bs; }
   // you: seen over your shoulder with no tag of your own, and not at all once a wall behind pulls the camera into your
   // head; in first person, your body and hands below you with no head, so you see where you'd press or strike
   // paused or flying back in, your figure stays drawn until the camera reaches first person

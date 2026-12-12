@@ -418,6 +418,11 @@ export type Live =
   /** Who they look like in the jam room: their eqosys avatar and name, said on joining and when someone new comes in. */
   | { t: "wear"; avatar: Avatar; name: string }
   /**
+   * They set off walking to (x, z) (src/studio/marks.ts): everyone walks them there on their own screen, so a trip is one
+   * message, not ten a second. `yaw`: the way they face on arriving. Their body follows when they get there (or stop).
+   */
+  | { t: "go"; to: number[]; yaw?: number; run?: boolean }
+  /**
    * Their guitar is plugged into this track (-1: straight in, no amp), or unplugged (null): its sound comes by WebRTC
    * (src/guitar.ts). `mic`: it's their voice, from the vocal booth's mic, straight in.
    */
@@ -464,6 +469,7 @@ const LIVE: Guard<Exclude<Live, DeckSay | DeckPress | MixSay>>[] = [
   obj({ t: tag("play") }), obj({ t: tag("stop") }),
   obj({ t: tag("cursor"), x: num(0, 1, 0), y: num(0, 1, 0) }),
   obj({ t: tag("body"), at: arr(num(-ROOM_M, ROOM_M), 3, { min: 3 }), yaw: num(-Math.PI * 2, Math.PI * 2), seat: opt(str(24, { re: /^[a-z0-9-]+$/ })), room: opt(oneOf(["gear"])) }),
+  obj({ t: tag("go"), to: arr(num(-100, 100), 2, { min: 2 }), yaw: opt(num(-Math.PI * 2, Math.PI * 2)), run: opt(bool()) }),
   obj({ t: tag("wear"), avatar: (v: unknown) => cleanAvatar(v) ?? bad("an avatar"), name: str(40, { min: 0, dflt: "" }) }),
   obj({ t: tag("guitar"), track: nul(int(-1, TRACKS - 1)), mic: opt(bool()), rig: opt(BoardRig) }),
   obj({ t: tag("plugin"), track: TRACK, name: nul(str(500)) }),
@@ -476,7 +482,7 @@ const LIVE_EVENT = (v: unknown): Live => LIVE.reduce<Live | null>((got, g) => go
 
 /** A held room still passes these, so a guest's notes, stutter and bend are let go everywhere. */
 export const lettingGo = (e: Live) =>
-  e.t === "off" || (e.t === "guitar" && e.track === null) || (e.t === "plugin" && e.name === null) || (e.t === "pa" && !e.on) || (e.t === "rec" && !e.on) || e.t === "cursor" || e.t === "body" || e.t === "wear" || e.t === "lesson" || (e.t === "repeat" && e.beats === 0) || (e.t === "bend" && e.semis === 0);
+  e.t === "off" || (e.t === "guitar" && e.track === null) || (e.t === "plugin" && e.name === null) || (e.t === "pa" && !e.on) || (e.t === "rec" && !e.on) || e.t === "cursor" || e.t === "body" || e.t === "go" || e.t === "wear" || e.t === "lesson" || (e.t === "repeat" && e.beats === 0) || (e.t === "bend" && e.semis === 0);
 
 /**
  * Who may change a sesh. Whoever made it is its maker (a key kept in their browser). Free, the
