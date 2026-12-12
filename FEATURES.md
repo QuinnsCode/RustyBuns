@@ -1153,6 +1153,19 @@ For someone who wants only the DAW. QDAW's Start card asks what you play: **Guit
 
 </details>
 
+### QDAW: 808 and 909 drum machines
+
+QDAW's **Kit** menu has three new kits: **808** (kick, snare, hat, clap, cowbell), **808 boom** (the two-second trap kick with an open hat) and **909** (kick, snare, hat, clap, ride). **Groove** has four beats to play them with: **Boom bap**, **Trap**, **Electro** and **Techno**. The synth sounds have **808 bass**, a ringing sine you play in tune, and **808 glide**, a driven sub that slides from note to note.
+
+<details><summary>More</summary>
+
+- The kits are `apps/fm-daw/src/drum-machines.ts`, made on the desk's own 4-op voice from the old machines' circuit numbers: an 808 kick near 49 Hz that rings for most of a second, a snare of two tones near 185 and 330 Hz, hats and cowbell from six square waves (205 to 800 Hz) high-passed, a clap of three bursts and a tail. The voice plays no samples, so these are synthesized, not recordings. A patch can now set the track's high-pass and low-pass (`locut`, `hicut` in `src/presets.ts`).
+- `bun apps/fm-daw/scripts/drum-samples.ts <dir> [kit...]` renders every kit's hits and the 808 basses to one-shot WAVs and prints each one's pitch, ring time and brightness.
+- **808 glide** uses the analog voice's sub, so it sounds an octave under the key you play.
+- The test is in `test/drums.test.ts`.
+
+</details>
+
 ### QDAW: Notes, Quantize and Audio, and studio knobs on the mixer
 
 QDAW's editor has three tabs over it. **Notes** is the piano roll: a note goes exactly where you put it. **Quantize** is the same roll with the grid showing, and every note you draw or move locks to it. **Audio** is the track's recorded sound as clips. Switching tabs never moves a note. A button on the roll stands it up, with the keys along the top and time running down. The Mixer's EQ, pan, gain and send controls are studio knobs. Zero is straight up: turn left to cut and right to boost. A double click sets a knob back to zero.

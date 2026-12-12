@@ -29,7 +29,7 @@ const widest = (ps: typeof pts) => (ps.length ? 2 * Math.max(...ps.map((p) => Ma
 const mid = (y: number) => pts.filter((p) => Math.abs(p[0]) < 0.005 && Math.abs(p[1] - y) < 0.004);
 const eyeY = body.height - 0.117 * Math.pow(body.height / 1.75, 0.35);
 const top = Math.max(...pts.map((p) => p[1]));
-const chin = Math.min(...pts.filter((p) => p[2] > 0.05 && Math.abs(p[0]) < 0.01).map((p) => p[1]));
+const chin = Math.min(...pts.flatMap((p) => (p[2] > 0.05 && Math.abs(p[0]) < 0.01 ? [p[1]] : [])));
 const front = Math.max(...band(eyeY + 0.005, eyeY + 0.04).filter((p) => Math.abs(p[0]) < 0.01).map((p) => p[2]));
 const back = Math.min(...pts.map((p) => p[2]));
 const rows: string[] = [];

@@ -56,7 +56,7 @@ async function once(b: Browser, engine: Engine, action: Action, url: string, now
 
 const side = (runs: Run[]): Side => {
   const good = runs.filter((r) => r.ok);
-  const ms = good.map((r) => r.browserMs).filter((x): x is number => x !== null);
+  const ms = good.flatMap((r) => r.browserMs === null ? [] : [r.browserMs]);
   const s: Side = { runs, medianMs: median(good.map((r) => r.ms)), medianBrowserMs: median(ms), failed: runs.length - good.length };
   const err = runs.find((r) => !r.ok)?.error;
   if (err) s.error = err;

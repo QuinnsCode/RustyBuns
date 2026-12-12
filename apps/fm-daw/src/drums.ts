@@ -3,6 +3,7 @@
 // in the last bar. A kit swaps the five drum patches (and their names). Both
 // return a new project, so one click is one undo.
 import { KIT, patch } from "./presets.ts";
+import { KIT_808, KIT_808_BOOM, KIT_909 } from "./drum-machines.ts";
 import type { Note, Project } from "./project.ts";
 
 /** Lanes are the drum tracks in order: kick, snare, hat, then two the kit names. */
@@ -85,6 +86,48 @@ export const GROOVES: Groove[] = [
       ["................", "...........x.x.."],
     ],
   },
+  // for the 808 and 909 kits (src/drum-machines.ts): lane 5 is the cowbell, the open hat or the ride
+  {
+    name: "Boom bap", bpm: 90, swing: 0.3,
+    lanes: [
+      ["X......X..X.....", "X.X....x..X....."],
+      ["....X.......X...", "....X.......X..o"],
+      ["x.x.x.x.x.x.x.x.", "x.x.x.x.x.x.x.o."],
+      ["................"],
+      ["................"],
+    ],
+  },
+  {
+    name: "Trap", bpm: 140, swing: 0,
+    lanes: [
+      ["X......X..X.....", "X.......X.X....."],
+      ["........X......."],
+      ["x.x.x.x.xxx.x.x.", "x.x.xxx.x.x.xxxx"],
+      ["........X......."],
+      ["..............x.", "......x........."],
+    ],
+  },
+  {
+    name: "Electro", bpm: 127, swing: 0.08,
+    lanes: [
+      ["X.....X...X.....", "X.....X.X......."],
+      ["....X.......X..."],
+      ["x.xox.x.x.xox.x."],
+      ["....X.......X..."],
+      ["..x..x....x..x..", "x..x..x...x....."],
+    ],
+  },
+  {
+    name: "Techno", bpm: 130, swing: 0,
+    lanes: [
+      ["X...X...X...X..."],
+      ["................"],
+      ["..X...X...X...X."],
+      ["....X.......X..."],
+      ["x.o.x.o.x.o.x.o."],
+    ],
+    fill: [null, "............o.oX", null, null, null],
+  },
 ];
 
 /** The notes one lane plays across a loop of `bars`. */
@@ -136,6 +179,7 @@ export const KITS: DrumKit[] = [
         fb: 0.2, noise: [0.12, 0.4, 1], gain: 0.2, pan: -0.55, vel: 0.7 }) },
     ],
   },
+  KIT_808, KIT_808_BOOM, KIT_909,
 ];
 
 /** Swaps the drum patches. Notes move with their track's root, so the pattern keeps playing the drum. */

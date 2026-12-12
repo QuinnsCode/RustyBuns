@@ -55,8 +55,8 @@ function toggle(w: Worker) {
 
 /** Whom a conductor hired that is still here, with their linked PRs. */
 function oversees(c: Worker) {
-  return [...workers.values()].filter((w) => w.id !== c.id && w.createdBy === c.name)
-    .map((w) => `${w.name}${w.pr ? ` #${w.pr.number}` : ""}`);
+  return workers.values().filter((w) => w.id !== c.id && w.createdBy === c.name)
+    .map((w) => `${w.name}${w.pr ? ` #${w.pr.number}` : ""}`).toArray();
 }
 const overseesLine = (c: Worker) => { const o = oversees(c); return o.length ? `oversees ${o.join(", ")}` : "oversees nobody yet"; };
 
@@ -209,7 +209,7 @@ const at = new Vector3();
     stage.scene.add(root); // beside the office's group, not in it: the crosshair aims through
     rigs.clear();
   }
-  const desks = new Map([...workers.values()].filter((w) => w.conductor && w.deskId).map((w) => [w.deskId!, w]));
+  const desks = new Map(workers.values().filter((w) => w.conductor && w.deskId).map((w) => [w.deskId!, w]));
   root.visible = !still.matches && app.office.group.visible && !!app.office.group.parent;
   for (const [id, rig] of rigs) if (!desks.has(id) || !app.office.desks.has(id)) { rig.group.removeFromParent(); rig.core.dispose(); rig.glow.dispose(); rigs.delete(id); }
   if (!root.visible) return;

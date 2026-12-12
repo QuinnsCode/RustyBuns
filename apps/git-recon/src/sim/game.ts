@@ -1482,7 +1482,7 @@ export class Game {
   hit(b: Block): boolean { return this.wrecks.has(b); }
 
   /** The paths of the files with no lines left. */
-  razedPaths(): string[] { return [...this.wrecks].filter(([, w]) => w.hp <= 0).map(([b]) => b.path); }
+  razedPaths(): string[] { return this.wrecks.entries().filter(([, w]) => w.hp <= 0).map(([b]) => b.path).toArray(); }
 
   /** A file as the battle says it stands, on a page's copy of the battle: its height and lines, or gone. */
   setFile(path: string, h: number, lines: number) {

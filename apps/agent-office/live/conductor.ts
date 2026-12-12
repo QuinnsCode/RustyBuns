@@ -27,10 +27,10 @@ interface Pr { number: number; state: string }
 
 /** The workers a conductor hired that are still here, with their PRs: where the owner picks up from. */
 export function oversees<W extends Seat>(c: Seat, workers: W[], prOf: (w: W) => Pr | undefined) {
-  return workers.filter((w) => w.id !== c.id && w.createdBy === c.name).map((w) => {
+  return workers.values().filter((w) => w.id !== c.id && w.createdBy === c.name).map((w) => {
     const pr = prOf(w);
     return { name: w.name, ...(pr ? { pr: { number: pr.number, state: pr.state } } : {}) };
-  });
+  }).toArray();
 }
 
 /**
@@ -43,7 +43,7 @@ export function deskLine<W extends Seat>(workers: W[], landed: (w: W) => { pr: n
     const l = !w.conductor && landed(w);
     if (l && !staying(w)) free.push(`${w.name} (PR #${l.pr} merged)`);
   }
-  const conducting = workers.filter((w) => w.conductor).map((w) => w.name);
+  const conducting = workers.flatMap((w) => (w.conductor ? [w.name] : []));
   return [
     free.length ? `Free to go home: ${free.join(", ")}.` : "Nobody is free to go home yet (no merged PR at rest).",
     conducting.length ? `Conducting, the owner's to send home: ${conducting.join(", ")}.` : "",

@@ -33,7 +33,7 @@ test("DO migrations keep every live tag as it was and only append", () => {
 });
 
 test("a DO migration that deletes a class is named in MAY_ERASE", () => {
-  const erasing = migrations.filter((m) => m.deleted_classes?.length).map((m) => m.tag);
+  const erasing = migrations.flatMap((m) => (m.deleted_classes?.length ? [m.tag] : []));
   expect(erasing.filter((t) => !MAY_ERASE.has(t))).toEqual([]);
 });
 

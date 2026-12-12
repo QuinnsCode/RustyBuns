@@ -27,10 +27,10 @@ function fakeVectorize() {
     rows,
     upsert: async (vs: any[]) => { for (const v of vs) rows.set(v.id, { values: v.values, metadata: v.metadata }); },
     deleteByIds: async (ids: string[]) => { for (const id of ids) rows.delete(id); },
-    getByIds: async (ids: string[]) => ids.filter((id) => rows.has(id)).map((id) => ({ id, metadata: rows.get(id)!.metadata })),
+    getByIds: async (ids: string[]) => ids.flatMap((id) => { const r = rows.get(id); return r ? [{ id, metadata: r.metadata }] : []; }),
     query: async (q: number[], o: { topK: number; filter?: any }) => ({
-      matches: [...rows].filter(([, r]) => pass(r.metadata, o.filter))
-        .map(([id, r]) => ({ id, score: r.values.reduce((s, x, i) => s + x * q[i]!, 0), metadata: Object.fromEntries(INDEXED.map((k) => [k, r.metadata[k]])) }))
+      matches: rows.entries().filter(([, r]) => pass(r.metadata, o.filter))
+        .map(([id, r]) => ({ id, score: r.values.reduce((s, x, i) => s + x * q[i]!, 0), metadata: Object.fromEntries(INDEXED.map((k) => [k, r.metadata[k]])) })).toArray()
         .sort((a, b) => b.score - a.score).slice(0, o.topK),
     }),
   };

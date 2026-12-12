@@ -785,7 +785,7 @@ async function route(req: Request, env: Env): Promise<Response> {
           for (const f of (await env.DB.prepare("SELECT path, deleted FROM branch_files WHERE owner = ? AND repo = ? AND branch = ? AND merged = 0 AND path LIKE ? ESCAPE '\\'").bind(owner, repo, b, under).all<{ path: string; deleted: number }>()).results)
             if (!had.has(f.path)) { had.add(f.path); own.push(f); }
       }
-      const gone = new Set(own.filter((f) => f.deleted).map((f) => f.path));
+      const gone = new Set(own.flatMap((f) => (f.deleted ? [f.path] : [])));
       entries = entries.filter((e) => !gone.has(e.path));
       // A folder in git the branch deleted every file of goes too (files written here put it back below).
       const emptied = async (d: string): Promise<boolean> => {

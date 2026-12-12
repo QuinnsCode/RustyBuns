@@ -16,7 +16,7 @@ import { runScoped } from "../packages/cli/src/lifecycle.ts";
 /** The bindings a diff touches: those whose context folder holds a changed file, all of them when the generator moved. */
 export function touched(bindings: ContainerBinding[], changed: string[], appDir: string): string[] {
   if (changed.some((f) => f.startsWith("packages/cli/src/gen/"))) return bindings.map((b) => b.name);
-  return bindings.filter((b) => changed.some((f) => f.startsWith(`${appDir}/${b.context === "." ? "" : b.context + "/"}`))).map((b) => b.name);
+  return bindings.flatMap((b) => (changed.some((f) => f.startsWith(`${appDir}/${b.context === "." ? "" : b.context + "/"}`)) ? [b.name] : []));
 }
 
 /** The Dockerfile line a failed build names ("Dockerfile:12"), or null. */
@@ -39,7 +39,7 @@ export function summary(rows: Row[]): string {
   if (!rows.length) return "No container images were touched by this PR.\n";
   const table = ["| Image | Build | Size | Boot |", "|---|---|---|---|",
     ...rows.map((r) => `| \`${r.name}\` (${r.dockerfile}) | ${r.ok ? "✅" : "❌"} ${r.build ?? ""} | ${r.size ?? ""}${r.delta ? ` (${r.delta} vs main)` : ""} | ${r.boot ?? ""} |`)];
-  const fails = rows.filter((r) => !r.ok).map((r) => `\n**${r.name}** failed${failedLine(r.fail ?? "") ? ` at ${failedLine(r.fail!)}` : ""}:\n\`\`\`\n${r.fail}\n\`\`\``);
+  const fails = rows.flatMap((r) => (r.ok ? [] : [`\n**${r.name}** failed${failedLine(r.fail ?? "") ? ` at ${failedLine(r.fail!)}` : ""}:\n\`\`\`\n${r.fail}\n\`\`\``]));
   return table.join("\n") + "\n" + fails.join("\n") + "\n";
 }
 

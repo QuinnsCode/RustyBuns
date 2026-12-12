@@ -365,7 +365,7 @@ export function planFrom(ci: string | null, pkg: string | null, workspaces: { di
     return { dir: w.dir, name: typeof j?.name === "string" ? j.name : null, deps, scripts: scriptsOf(w.pkg) };
   });
   if (own.some((w) => w.scripts.length)) {
-    const byName = new Map(own.filter((w) => w.name).map((w) => [w.name!, w]));
+    const byName = new Map(own.flatMap((w) => (w.name ? [[w.name, w] as const] : [])));
     // The workspaces `w` uses, and what they use in turn: a change in any of them can break it.
     const uses = (w: (typeof own)[number]) => {
       const seen = new Set<string>([w.dir]);
@@ -785,7 +785,7 @@ export function hungIn(log: string): string | undefined {
  */
 async function checkedAt(env: Env, owner: string, repo: string, sha: string, runs: Omit<CheckRun, "log" | "junit">[]) {
   if (!/^[0-9a-f]{40}$/.test(sha) && /@\d+$/.test(sha)) {
-    const started = runs.map((r) => r.started_at).filter((t): t is number => t !== null);
+    const started = runs.flatMap((r) => r.started_at ?? []);
     return started.length ? Math.min(...started) : null;
   }
   const w = await env.DB.prepare("SELECT until FROM check_watches WHERE owner = ? AND repo = ? AND sha = ?").bind(owner, repo, sha).first<{ until: number }>();

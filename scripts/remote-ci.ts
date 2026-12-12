@@ -322,7 +322,7 @@ export function targetedJobs(out: string, files: string[]): RemoteJob[] {
   const seen = new Set<string>();
   return parseJobs(out).flatMap((j) => {
     const dir = j.dir || appDir(j.app);
-    const tests = files.filter((f) => f.startsWith(`${dir}/`) && /\.test\.[cm]?[jt]sx?$/.test(f)).map((f) => `./${relative(dir, f)}`);
+    const tests = files.flatMap((f) => (f.startsWith(`${dir}/`) && /\.test\.[cm]?[jt]sx?$/.test(f) ? [`./${relative(dir, f)}`] : []));
     const label = j.shard ? `${j.app}:${j.shard}` : j.app;
     if (!tests.length) return whole.filter((r) => r.label === label);
     if (seen.has(dir)) return [];

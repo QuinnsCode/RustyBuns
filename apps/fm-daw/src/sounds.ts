@@ -13,6 +13,15 @@ const S = (name: string, group: Sound["group"], params: number[]): Sound => ({ n
 
 export const SOUNDS: Sound[] = [
   // half-time bass: ladder or vowel filters on a tempo-locked LFO that restarts each note
+  // the 808 bass: a sine at the key's pitch with a punch of pitch drop and a second harmonic for grit, ringing out
+  S("808 bass", "Bass", patch({
+    ops: { 0: [1, 1, 0.001, 2, 0.15, 0.3], 1: [1, 0.15, 0.001, 1.2, 0.05, 0.3] },
+    pitch: [7, 0.05], noise: [0.06, 0.004, 0.8], vel: 0.4, gain: 0.85, send: 0 })),
+  // the trap slide: the analog voice's sine sub (an octave under the key) through drive, gliding note to note
+  S("808 glide", "Bass", patch({
+    ops: { 0: [1, 1, 0.001, 2, 0.2, 0.3] },
+    analog: { detune: 0, sub: 1, cutoff: 0.2, res: 0, glide: 0.08, drive: 0.6, fenv: [0, 0.001, 0.1] },
+    pitch: [5, 0.04], vel: 0.4, gain: 0.8, send: 0 })),
   S("Wobble bass", "Bass", patch({
     ops: { 0: [1, 1, 0.003, 0.5, 0.9, 0.08] },
     analog: { detune: 0.25, sub: 0.6, cutoff: 0.32, res: 0.55, lfo: [2, 0.55, 0], drive: 0.45,

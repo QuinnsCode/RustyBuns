@@ -92,7 +92,7 @@ const face = (a: App) => `"${a.font ?? "Archivo Black"}", "Archivo Black", "Aria
 const sheets = new Map<string, Promise<unknown>>();
 /** Loads every brand font on the shelves in one Google Fonts request, and waits for them, so covers are drawn in them. */
 const brandFonts = async (apps: App[]) => {
-  const fams = [...new Set(apps.map((a) => a.font).filter((f): f is string => !!f))];
+  const fams = [...new Set(apps.flatMap((a) => a.font ? [a.font] : []))];
   if (!fams.length) return;
   const href = `https://fonts.googleapis.com/css2?${fams.map((f) => `family=${encodeURIComponent(f).replace(/%20/g, "+")}`).join("&")}&display=swap`;
   // The faces are only known once Google's stylesheet is in, so wait for it before asking for them.
