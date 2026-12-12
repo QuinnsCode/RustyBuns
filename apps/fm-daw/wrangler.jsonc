@@ -19,6 +19,10 @@
     {
       "binding": "BACKUP",
       "bucket_name": "fm-daw-seshes"
+    },
+    {
+      "binding": "SAMPLES",
+      "bucket_name": "fm-daw-samples"
     }
   ],
   "durable_objects": {

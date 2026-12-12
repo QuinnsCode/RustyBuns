@@ -16,6 +16,8 @@ import { speakers } from "../sound-card.ts";
 /** The modules FM DAW carries itself: no site to trust, and there with no network. `effect`: one for a track's Insert. */
 export const BUILT_IN: Record<string, { name: string; effect?: boolean; load: () => Promise<unknown> }> = {
   "builtin:tone": { name: "Test Tone (web)", load: () => import("../wam/tone.ts") },
+  // recorded piano notes, streamed from /samples/ (#7998)
+  "builtin:grand": { name: "Grand piano (sampled)", load: () => import("../wam/sampler.ts") },
   "builtin:gain": { name: "Gain (web)", effect: true, load: () => import("../wam/gain.ts") },
 };
 const builtIns = (effect: boolean): PluginChoice[] => Object.entries(BUILT_IN).filter(([, b]) => !!b.effect === effect).map(([path, b]) => ({ path, index: 0, name: b.name, vendor: "FM DAW", web: true }));
