@@ -26,5 +26,11 @@ test.skipIf(!hasChrome)("an earned certificate opens as a 3D card over the paper
     await page(`document.querySelector(".lbc-turn").click()`);
     await page(`document.querySelector(".lbc-close").click()`);
     expect(await page<boolean>(`!!document.querySelector(".lbc-dialog, canvas.lbc-card-gl")`)).toBe(false);
+    // a phone on its side (#7975): the card shrinks to the height left over the buttons, so nothing scrolls or is cut off
+    await tab.call("Emulation.setDeviceMetricsOverride", { width: 844, height: 390, deviceScaleFactor: 2, mobile: true });
+    await page(`document.querySelector('.lbc-tile[data-cert="physics"]').click()`);
+    await until("the card on a phone on its side", `!!document.querySelector(".lbc-dialog.has-card canvas.lbc-card-gl")`);
+    await until("the card sized to the screen", `(() => { const d = document.querySelector(".lbc-dialog"), c = d.querySelector("canvas").getBoundingClientRect();
+      return d.scrollHeight <= d.clientHeight && c.top >= 0 && c.bottom <= innerHeight; })()`);
   } finally { await tab.close(); }
 });
