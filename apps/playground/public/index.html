@@ -274,6 +274,8 @@ html[data-sky=system] .skyswitch [data-sky-pick=system],html[data-sky=day] .skys
   /* The still: a wide screenshot shows best as the upper part of the poster, fading into the box's colour, not cropped to a sliver. */
   .cover img, .cover .minisky { position: absolute; left: 0; top: 11%; width: 100%; height: 56%; object-fit: cover; border: 0; border-radius: 0;
     -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent); }
+  /* Key art (a portrait shot of the game's character in its world) fills the box under the studio line, as a game box's cover does. */
+  .cover img.tall { height: 89%; -webkit-mask-image: linear-gradient(#000 72%, transparent); mask-image: linear-gradient(#000 72%, transparent); }
   .cover .big { position: absolute; left: 0; right: 0; top: 11%; height: 56%; display: grid; place-items: center; font-size: 72px; font-weight: 700; color: hsl(var(--hue) 90% 80%); text-shadow: 0 4px 0 hsl(var(--hue) 70% 25%); }
   .cover::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 11%; background: hsl(var(--hue) 50% 9%); box-shadow: 0 1px 0 hsl(var(--hue) 80% 60% / .5); }
   .studio { position: absolute; z-index: 1; top: 0; height: 11%; left: 0; right: 0; display: grid; place-items: center; font-size: min(8.5px, 6.4cqi); letter-spacing: .16em; white-space: nowrap; text-transform: uppercase; opacity: .85; }
@@ -602,9 +604,10 @@ const linksOf = (a) => {
 };
 // Screenshots are eqosys's card art (`bun run card-shots` at the repo root writes both). Without one, the entry's `image` (its site's own og:image, say)
 // stands in; with neither, no picture.
-const shotOf = (a, gone) => {
-  const srcs = [a.app && `shots/${a.app}.jpg`, a.image].filter(Boolean);
-  const img = el("img", { className: "shot", src: srcs.shift(), alt: "", loading: "lazy", onerror() { if (srcs.length) img.src = srcs.shift(); else { img.remove(); gone?.(); } } });
+const shotOf = (a, gone, tall = false) => {
+  const srcs = [tall && a.app && `shots/${a.app}-tall.jpg`, a.app && `shots/${a.app}.jpg`, a.image].filter(Boolean);
+  const img = el("img", { className: "shot", src: srcs.shift(), alt: "", loading: "lazy", onerror() { if (srcs.length) img.src = srcs.shift(); else { img.remove(); gone?.(); } },
+    onload() { img.classList.toggle("tall", img.src.endsWith("-tall.jpg")); } });
   return img;
 };
 
@@ -623,7 +626,7 @@ const front = (a, tag) => {
   const big = () => el("span", { className: "big", textContent: a.name[0] });
   const cover = el("span", { className: "cover" });
   if (a.app === "eqosys") cover.append(el("span", { className: "minisky" }, ...["d", "g", "st", "s", "m", "h", "h"].map((c) => el("i", { className: c }))));
-  else if (a.app || a.image) cover.append(shotOf(a, () => cover.append(big())));
+  else if (a.app || a.image) cover.append(shotOf(a, () => cover.append(big()), true));
   else cover.append(big());
   const box = el(tag, { className: "case" }, cover, el("span", { className: "studio", textContent: "Rusty Buns presents" }), el("span", { className: "title", textContent: a.name }), el("span", { className: "gloss" }));
   if (a.play) box.append(el("span", { className: "sticker", textContent: a.group === "games" ? "PLAY NOW" : "OPEN NOW" }));

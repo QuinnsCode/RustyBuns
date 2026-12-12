@@ -230,12 +230,14 @@ const signFace = (w: number, h: number, sign: string[], bg: string, ink: [string
 
 const hue = (s: string) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
 const images = new Map<string, Promise<HTMLImageElement | null>>();
-/** The app's screenshot, from the same files the flat wall uses; null when it has none. */
-const picture = (a: App) => {
-  const key = a.app ?? a.image ?? a.name;
+/** The app's picture, from the same files the flat wall uses; null when it has none. `tall` asks for the portrait key art (its
+ *  character in its world, `shots/<app>-tall.jpg`) first, for the box; without one, or for a TV, the wide screenshot. */
+const picture = (a: App, tall = false) => {
+  const key = `${a.app ?? a.image ?? a.name}${tall ? ":tall" : ""}`;
   let p = images.get(key);
   if (!p) {
-    const srcs = [a.app && a.app !== "eqosys" ? `shots/${a.app}.jpg` : "", a.image ?? ""].filter(Boolean);
+    const shot = a.app && a.app !== "eqosys" ? `shots/${a.app}` : "";
+    const srcs = [tall && shot ? `${shot}-tall.jpg` : "", shot && `${shot}.jpg`, a.image ?? ""].filter(Boolean);
     p = new Promise((done) => {
       const img = new Image();
       // Another site's picture must allow CORS, or drawing it would block the case's texture; one that refuses falls back to the plain cover.
@@ -343,7 +345,7 @@ if (ok && box && canvas) {
       const art = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.35 });
       const backArt = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.35 });
       const spineMat = new THREE.MeshStandardMaterial({ color: "#0b0b0d", roughness: 0.4 });
-      void Promise.all([picture(a), fontsReady]).then(([img]) => {
+      void Promise.all([picture(a, true), fontsReady]).then(([img]) => {
         art.map = insert(a, img, h); backArt.map = back(a, img, h); spineMat.map = spine(a, h); spineMat.color.set("#ffffff");
         art.needsUpdate = backArt.needsUpdate = spineMat.needsUpdate = true;
       });
