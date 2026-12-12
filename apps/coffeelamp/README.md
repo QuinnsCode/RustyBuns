@@ -1,0 +1,37 @@
+# Coffee Lamp
+
+> A lava lamp of coffee. Dark oil-painting swirls on a brass base: roast it light or dark, pour in creamer, stir it with a drag, or let the coffee fill the whole screen.
+
+One static page, drawn live by one WebGL shader. No game, no account, no server code.
+
+## Run it
+
+```
+cd apps/coffeelamp
+bun run dev       # wrangler dev, bundles the Cmd+K menu
+bun run deploy    # ships to Workers static assets (the owner's Cloudflare sign-in)
+```
+
+## What it does
+
+- **The lamp.** A glass on a brass base and cap, lit from the bulb below. The coffee inside is noise warped by noise warped by noise, drifting slowly up, with thin sand-painting veins along the flow. It is the same oil look as the Learn certificate card in `apps/fm-daw` (`learn-cert-3d.ts`), tuned for coffee.
+- **Roast** (a fader) runs from light, amber with gold veins, to dark, near black with bronze veins. The colour eases to the new roast.
+- **Creamer** (a fader). Raising it pours: a thin stream falls through the cap and spreads where it lands, and the cream goes in only as fast as it pours (about 12% a second), clouding the coffee and marbling through it in ribbons. Lowering it clears quickly.
+- **Stir**: drag across the coffee and the swirl moves with you, then drifts back.
+- **Fill the screen** (the round button, or F): the coffee takes the whole screen and the browser goes full screen where it allows. Leaving full screen (Esc) goes back to the lamp.
+- **The controls are a marshmallow.** The pale panel sinks out of sight after a few still seconds (six the first time) and bubbles back up with a squash and a bob when you move the pointer, tap or press a key. It stays up while the pointer is on it. With reduced motion it only fades, and the coffee stands still.
+- The faders are remembered in the browser. Cmd/Ctrl+K: set the roast, pour creamer, fill the screen.
+
+## For a probe or an agent
+
+`window.coffeeLamp`:
+
+- `set({ roast, cream })`: either fader, 0 to 100.
+- `fill(on)`: fill the screen, or go back to the lamp.
+- `wake()`: bring the controls up.
+- `state()`: `{ roast, cream, inGlass, pouring, full }`. `inGlass` is how much creamer has gone in so far.
+
+## Files
+
+- `public/index.html`: the page, its shader and its controls.
+- `menu.ts`: the Cmd+K commands, bundled by wrangler to `public/menu.js` (not committed).
