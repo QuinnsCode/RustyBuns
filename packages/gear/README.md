@@ -30,6 +30,8 @@ DSP chips run programs, not circuits (`machines.ts`): `DSP_CHIPS` has an FV-1-st
 
 Compander chips (`machines.ts`): `COMPANDER_CHIPS` has the SA571 and the NE570 (one die: a gain cell set by a rectifier's average) and the THAT4301 (a decibel-law VCA, 6.1 mV a dB, and an RMS detector, τ = VT · CT / IT). `companderChip(part)` picks one by a board's part number. `CellHalf` runs half a gain-cell chip as a 2:1 compressor or a 1:2 expander; `VcaCompander` runs a THAT4301 feed-forward at a divider's slope (`compressSlope(2)` is 2:1, `expandSlope(2)` its mirror). The sound wall's Q Brigade uses the SA571's.
 
+The PT2399 echo chip (`machines.ts`): `pt2399Delay(ohms)` is the delay its pin-6 resistor gives, on the datasheet's table (31 ms at 0.6k to 342 ms at 27.6k, on at about 11.5 ms a kΩ past it: 0.6 s at 50k). `Pt2399` runs it: a lowpass, a 1-bit converter at 44K bits over the delay, the memory, the converter back through a fixed RC, read at the host's rate, and a second lowpass. The memory is fixed, so a long delay is a slow converter, and its noise and what folds down from it make the grit.
+
 Chips that switch run from their timing parts (`logic.ts`), a sample at a time rather than in the solver: `Timer555` (rate and duty from R1, R2 and C, 1.44/((R1+2R2)C)), `Timer556` (two of them), `OneShot555` (1.1 RC), `SchmittOsc` (a CD40106 or 74HC14 with R and C, from the datasheet's thresholds), `Ripple` (`cd4013()` an octave and two down on a squared input, `cd4024()` seven stages) and `Decade` (the CD4017, reset to fewer steps). The sound wall's Q Steps runs its 555 and 4017 here.
 
 ## Where the numbers come from
