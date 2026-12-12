@@ -33,6 +33,10 @@ export interface PatchSpec {
   fold?: number;
   /** Chorus mode: 0 off, 1, 2, 3 both; 4 flanger, 5 phaser. */
   chorus?: number;
+  /** The track's high-pass (P.LOCUT: 20 Hz * 2^(10 * x)), for hats and cymbals that live up top. */
+  locut?: number;
+  /** The track's low-pass (P.HICUT: 20 Hz * 2^(10 * (1 - x))), with locut a band-pass. */
+  hicut?: number;
   /** FM too: the LFO (rate, sync, shape) on modulation depth, for growls. */
   lfo?: { rate?: number; depth?: number; shape?: number; sync?: number; retrig?: boolean };
 }
@@ -78,6 +82,8 @@ export function patch(s: PatchSpec): number[] {
   p[P.LFO_SYNC] = a?.sync ?? 0;
   p[P.LFO_RETRIG] = a?.retrig ? 1 : 0;
   p[P.CHORUS] = s.chorus ?? 0;
+  p[P.LOCUT] = s.locut ?? 0;
+  p[P.HICUT] = s.hicut ?? 0;
   p[P.SUPER] = a ? s.supersaw ?? 0 : 0;
   p[P.FOLD] = a ? s.fold ?? 0 : 0;
   if (s.lfo && !a) {
