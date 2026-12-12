@@ -521,6 +521,8 @@ body:has(.lesson-ask.lesson-float) .sesh { margin-bottom: calc(46 * var(--u, 1px
 .people-n { font-size: calc(.75 * var(--rem, 1rem)); }
 .people { position: absolute; bottom: calc(100% + calc(6 * var(--u, 1px))); left: 0; z-index: 20; display: grid; gap: calc(8 * var(--u, 1px)); min-width: 16em; max-width: calc(100vw - calc(32 * var(--u, 1px))); padding: calc(10 * var(--u, 1px)); background: var(--panel); border: 1px solid var(--edge); border-radius: calc(6 * var(--u, 1px)); }
 .person { display: flex; flex-wrap: wrap; align-items: center; gap: calc(6 * var(--u, 1px)); }
+.person.over { outline: 1px dashed var(--edge); outline-offset: calc(2 * var(--u, 1px)); }
+.person-grip { cursor: grab; padding: 0 calc(2 * var(--u, 1px)); min-height: calc(28 * var(--u, 1px)); display: inline-flex; align-items: center; }
 .people-guests { width: min(26em, calc(100vw - calc(52 * var(--u, 1px)))); max-height: 60vh; overflow: auto; }
 .person-name { display: inline-flex; align-items: center; gap: calc(4 * var(--u, 1px)); flex: 1 1 8em; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .person-cans, .person-ask { display: inline-flex; flex-wrap: wrap; align-items: center; gap: calc(4 * var(--u, 1px)); }

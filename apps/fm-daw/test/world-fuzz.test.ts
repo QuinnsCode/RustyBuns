@@ -1,15 +1,17 @@
 // The World fuzzed: a few players edit the sesh while their lines drop and come back (inside the leave grace and past
 // it), with what the World sends each page reaching it late and in its own time. Each player is a page as net.ts
-// runs it: its own edits go on its screen at once, held while it's offline (src/held-edits.ts), and the room's
-// edits and snapshots go on as they arrive. Once everyone has caught up, every page shows the World's groove.
-// Each player knobs its own track, as a track grant has it; two hands on one knob is #8022.
+// runs it: its own edits are stamped on the shared clock (src/stamps.ts) and go on its screen at once, held while
+// it's offline (src/held-edits.ts), and the room's edits and snapshots go on as they arrive. Once everyone has caught
+// up, every page shows the World's groove. The first seeds give each player its own track, as a track grant has it;
+// the next put every hand on one knob (#8022), and the last has the maker reorder the queue mid-sesh as they go.
 import { expect, test } from "bun:test";
 import { mulberry32 } from "@rustybuns/util";
-import { setup, useWorld, type Sock } from "./world-kit.ts";
+import { heard, setup, useWorld, type Sock } from "./world-kit.ts";
 import { apply, type Op, type Project } from "../src/project.ts";
 import { demoProject } from "../src/presets.ts";
 import { NPARAMS } from "../src/engine/params.ts";
 import { HeldEdits } from "../src/held-edits.ts";
+import { Stamper } from "../src/stamps.ts";
 
 useWorld();
 
@@ -20,16 +22,23 @@ class Page {
   read = 0;
   groove: Project | null = null;
   held = new HeldEdits<Op>();
-  constructor(private room: Room, readonly tab: string) {}
+  stamper = new Stamper();
+  /** `me`: the person this page says hello as, if any. `key`: the maker's key, for the page that made the sesh. */
+  constructor(private room: Room, readonly tab: string, private clock: () => number, private me?: string, private key = "") {}
 
-  private send(m: unknown) { if (this.ws) this.room.world.webSocketMessage(this.ws, JSON.stringify(m)); }
+  send(m: unknown) { if (this.ws) this.room.world.webSocketMessage(this.ws, JSON.stringify(m)); }
 
-  async open() { this.ws = (await this.room.join({}, "", `tab=${this.tab}`)).ws; this.read = 0; }
+  async open() {
+    this.ws = (await this.room.join({}, this.key, `tab=${this.tab}`)).ws;
+    this.read = 0;
+    if (this.me) { this.send({ t: "hello", key: this.me.repeat(48), name: this.me }); await heard(this.ws, "chat"); }
+  }
   drop() { if (!this.ws) return; this.room.leave(this.ws); this.ws = null; this.held.down(); }
 
-  /** An edit here: on this screen now, and to the room now or once the line is back. */
-  edit(op: Op) {
+  /** An edit here: stamped, on this screen now, and to the room now or once the line is back. */
+  edit(raw: Op) {
     if (!this.groove) return;
+    const op = this.stamper.stamp(raw, this.clock());
     this.groove = apply(this.groove, op);
     if (this.held.edit(op) && this.ws) this.send({ t: "op", op });
   }
@@ -39,6 +48,7 @@ class Page {
     if (!this.ws) return;
     while (this.read < this.ws.sent.length) {
       const m = this.ws.sent[this.read++];
+      this.stamper.heard(m);
       if (m.t === "snapshot") {
         if (!m.project) { this.groove = demoProject(); this.send({ t: "init", project: this.groove }); }
         else this.groove = m.project;
@@ -51,32 +61,50 @@ class Page {
 // The World's 1 ms leave grace (LEAVE_GRACE_MS) is a timer inside it with nothing to await: this lets it run out.
 const tick = () => new Promise((r) => setTimeout(r, 2)); // sleep: past the leave grace, so the rejoin is a fresh join
 
-for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
-  test(`fuzz seed ${seed}: players drop and come back mid-sesh, and every page ends on the World's groove`, async () => {
-    const rnd = mulberry32(seed);
-    const room = await setup({ LEAVE_GRACE_MS: "1" });
-    const pages = Array.from({ length: 4 }, (_, i) => new Page(room, `fuzzpage${seed}x${i}`.padEnd(16, "0")));
-    for (const p of pages) await p.open();
-    for (const p of pages) p.catchUp();
-    let drops = 0, offlineEdits = 0;
-    for (let step = 0; step < 400; step++) {
-      const who = Math.floor(rnd() * pages.length), p = pages[who], r = rnd();
-      if (r < 0.55) {
-        if (!p.ws) offlineEdits++;
-        p.edit({ t: "param", track: who, i: Math.floor(rnd() * NPARAMS), v: rnd() });
-      } else if (r < 0.8) p.catchUp();
-      else if (r < 0.9) { if (p.ws) { p.drop(); drops++; } }
-      else if (!p.ws) { if (rnd() < 0.5) await tick(); await p.open(); }   // back inside the grace, or past it
+/** `knob`: every player on track 1's first knob. `reorder`: the room has a maker (page 0), everyone says hello, and the maker shuffles the queue order now and then. */
+async function fuzz(seed: number, { knob = false, reorder = false } = {}) {
+  const rnd = mulberry32(seed);
+  const room = await setup({ LEAVE_GRACE_MS: "1" }, reorder ? `fuzz-order-${seed}` : "");
+  // the shared clock: edits a few ms apart, so plenty land inside one tie window and the queue order picks
+  let now = 1_800_000_000_000;
+  const pages = ["a", "b", "c", "d"].map((me, i) =>
+    new Page(room, `fuzzpage${seed}x${i}`.padEnd(16, "0"), () => now, reorder ? me : undefined, reorder && i === 0 ? "a".repeat(32) : ""));
+  for (const p of pages) await p.open();
+  for (const p of pages) p.catchUp();
+  const ids = reorder ? await Promise.all(pages.map(async (p) => (await heard(p.ws!, "chat")).you)) : [];
+  let drops = 0, offlineEdits = 0, reorders = 0;
+  for (let step = 0; step < 400; step++) {
+    now += Math.floor(rnd() * 12);
+    const who = Math.floor(rnd() * pages.length), p = pages[who], r = rnd();
+    if (r < 0.55) {
+      if (!p.ws) offlineEdits++;
+      p.edit({ t: "param", track: knob ? 0 : who, i: knob ? 0 : Math.floor(rnd() * NPARAMS), v: rnd() });
+    } else if (r < 0.8) p.catchUp();
+    else if (r < 0.9) { if (p.ws) { p.drop(); drops++; } }
+    else if (!p.ws) { if (rnd() < 0.5) await tick(); await p.open(); }   // back inside the grace, or past it
+    if (reorder && step % 37 === 0 && pages[0].ws) {
+      pages[0].send({ t: "order", who: [...ids].sort(() => rnd() - 0.5) });
+      reorders++;
+      await tick();                                                         // the World saves the grants, then tells everyone
     }
-    for (const p of pages) if (!p.ws) await p.open();
-    for (const p of pages) p.catchUp();
-    for (const p of pages) p.catchUp();
-    expect(drops).toBeGreaterThan(5);
-    expect(offlineEdits).toBeGreaterThan(5);
-    // the World's own groove: a fresh page's snapshot
-    const fresh = new Page(room, `fuzzfresh${seed}`.padEnd(16, "0"));
-    await fresh.open();
-    fresh.catchUp();
-    for (const [i, p] of pages.entries()) expect({ page: i, groove: p.groove }).toEqual({ page: i, groove: fresh.groove });
-  });
+  }
+  for (const p of pages) if (!p.ws) await p.open();
+  for (const p of pages) p.catchUp();
+  for (const p of pages) p.catchUp();
+  expect(drops).toBeGreaterThan(5);
+  expect(offlineEdits).toBeGreaterThan(5);
+  if (reorder) expect(reorders).toBeGreaterThan(3);
+  // the World's own groove: a fresh page's snapshot
+  const fresh = new Page(room, `fuzzfresh${seed}`.padEnd(16, "0"), () => now);
+  await fresh.open();
+  fresh.catchUp();
+  for (const [i, p] of pages.entries()) expect({ page: i, groove: p.groove }).toEqual({ page: i, groove: fresh.groove });
 }
+
+for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
+  test(`fuzz seed ${seed}: players drop and come back mid-sesh, and every page ends on the World's groove`, () => fuzz(seed));
+}
+for (const seed of [11, 12, 13, 14, 15, 16, 17, 18]) {
+  test(`one knob, seed ${seed}: every player turns track 1's first knob, and every page ends on the same value`, () => fuzz(seed, { knob: true }));
+}
+test("one knob, seed 21: the maker reorders the queue mid-sesh, and every page still ends on the World's groove", () => fuzz(21, { knob: true, reorder: true }));

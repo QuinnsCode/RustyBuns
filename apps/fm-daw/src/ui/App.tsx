@@ -353,6 +353,8 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
       return;
     }
     if (!opts.remote && !live.current.allowed[opNeeds(op)]) return;
+    // your own edit is stamped as it's made (src/stamps.ts), so your screen keeps what the room ends on
+    if (!opts.remote) op = net.current?.stamp(op) ?? op;
     const prev = proj.current;
     const next = apply(prev, op);
     if (next === prev) return;
@@ -739,6 +741,7 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
       onRewound,
       onClock(m) { const r = band.onClock(m); if (r) n.clock(r); },
       hello: chat.hello,
+      now: () => band.time(),
     });
     net.current = n;
     return () => { n.close(); net.current = null; };
