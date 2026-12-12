@@ -11,7 +11,8 @@ import { decodeServer, type Live } from "../src/project.ts";
 import { demoProject } from "../src/presets.ts";
 import { edit } from "../src/studio/builder.ts";
 import { newArena } from "../src/studio/stage-build.ts";
-import { hear, newJam, walkOthers } from "../src/studio/jam.ts";
+import { body, hear, newJam, RADIUS, step, walkOthers } from "../src/studio/jam.ts";
+import { trips, type TripEnd } from "../src/studio/marks.ts";
 import { remotePlayer, studioTools } from "../src/studio/agent.ts";
 import { eventTools } from "../src/studio/event-tools.ts";
 import type { StudioDef } from "../src/studio/room.ts";
@@ -110,4 +111,30 @@ test("on a big field, a bot 70 m out still reaches the other player", async () =
   const last = heard.findLast((e) => e.t === "body");
   if (last?.t !== "body") throw new Error("no body reached the other player");
   expect(Math.hypot(last.at[0] - 70, last.at[2] - 30)).toBeLessThan(0.3);
+});
+
+test("someone watching a trip sees the walker go round a wall, not through it, with a body a second", async () => {
+  // a wall square across the way to the bar; the walker steps round it, and so does their figure on another screen
+  const def = { ...field(), walls: [{ from: [5, -1], to: [5, 1] }] } satisfies StudioDef;
+  const me = newJam(def), watcher = newJam(def), heard: Live[] = [];
+  Object.assign(me.me, { x: 0, z: 0, yaw: -Math.PI / 2 });
+  hear(watcher, 1, body(me));
+  const walker = trips(me, (e) => heard.push(e));
+  let end: TripEnd | null = null;
+  void walker.go({ to: [10, 0], yaw: null, run: false, label: "past the wall" }).then((r) => { end = r; });
+  const inWall = ([x, z]: readonly number[]) => Math.abs(x! - 5) < RADIUS && Math.abs(z!) < 1;
+  let since = 0;
+  for (let i = 0; i < 60 * 30 && (walker.now() || heard.length || watcher.others.get(1)?.go); i++) {
+    for (const e of heard.splice(0)) hear(watcher, 1, e);
+    const w = walker.input(1 / 60);
+    if (w) step(me, 1 / 60, { ...w, turn: 0 });
+    if (walker.now() && (since += 1 / 60) >= 1) { heard.push(body(me)); since = 0; }
+    walkOthers(watcher, 1 / 60);
+    expect(inWall(watcher.others.get(1)!.at)).toBe(false);
+  }
+  await Promise.resolve();
+  expect(end).toMatchObject({ ok: true });
+  const seen = watcher.others.get(1)!;
+  expect(seen.go).toBeNull();
+  expect(Math.hypot(seen.at[0] - me.me.x, seen.at[1] - me.me.z)).toBeLessThan(0.3);
 });
