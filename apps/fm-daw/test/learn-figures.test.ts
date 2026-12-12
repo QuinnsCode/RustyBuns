@@ -132,3 +132,48 @@ test.skipIf(!hasChrome)("all four figures at 360 px: a slider moves each, and di
     await tab.close();
   }
 });
+
+// Battery (#7976): a figure scrolled out of view asks for no frames; back in view it moves again. One through
+// frameLoop (band-diagram) and one with its own loop (junction-bias, three.js).
+const OFF_SCREEN = `(async () => {
+  document.body.replaceChildren();
+  document.body.style.cssText = "margin:0;background:#111315;height:6000px";
+  const real = window.requestAnimationFrame.bind(window);
+  window.__rafs = 0;
+  window.requestAnimationFrame = (cb) => { window.__rafs++; return real(cb); };
+  const frames = (n) => new Promise((r) => { let k = 0; const f = () => (++k >= n ? r() : real(f)); real(f); });
+  const count = async () => { await frames(3); const n0 = window.__rafs; await frames(10); return window.__rafs - n0; };
+  const out = [];
+  for (const id of ["band-diagram", "junction-bias"]) {
+    window.scrollTo(0, 0);
+    const el = document.createElement("div");
+    el.style.cssText = "width:360px;position:absolute;top:0;left:0";
+    document.body.append(el);
+    const { mount } = await import("/src/learn/figures/" + id + ".ts");
+    const dispose = mount(el, { still: false });
+    const seen = await count();
+    window.scrollTo(0, 4000);
+    const away = await count();
+    window.scrollTo(0, 0);
+    const back = await count();
+    dispose();
+    el.remove();
+    out.push({ id, seen, away, back });
+  }
+  return out;
+})()`;
+
+test.skipIf(!hasChrome)("a moving figure stops while scrolled out of view and moves again when back", async () => {
+  const tab = await openTab(chrome.cdp, { w: 420, h: 900 }, true);
+  try {
+    await load(chrome.cdp, tab, new URL("course.html", vite.url).href, 0);
+    await waitFor(tab, "the page", "document.readyState === 'complete'", 60_000);
+    const seen = await tab.eval<{ id: string; seen: number; away: number; back: number }[]>(OFF_SCREEN);
+    expect(seen.map((s) => ({ id: s.id, seen: s.seen > 5, away: s.away, back: s.back > 5 }))).toEqual([
+      { id: "band-diagram", seen: true, away: 0, back: true },
+      { id: "junction-bias", seen: true, away: 0, back: true },
+    ]);
+  } finally {
+    await tab.close();
+  }
+});
