@@ -106,6 +106,8 @@ test("on a big field, a bot 70 m out still reaches the other player", async () =
   expect(JSON.parse((r as { result: { content: { text: string }[] } }).result.content[0].text)).toMatchObject({ ok: true });
   const heard = amyWs.sent.splice(0).flatMap((m) => { const d = decodeServer(m); return d?.t === "live" ? [d.e] : []; });
   expect(heard).toContainEqual({ t: "go", to: [70, 30], yaw: 0 });
+  // the last body is past the old 50 m cut-off, within the walk's arrival step of the mark
   const last = heard.findLast((e) => e.t === "body");
-  expect(last).toMatchObject({ t: "body", at: [70, 0, 30] });
+  if (last?.t !== "body") throw new Error("no body reached the other player");
+  expect(Math.hypot(last.at[0] - 70, last.at[2] - 30)).toBeLessThan(0.3);
 });
