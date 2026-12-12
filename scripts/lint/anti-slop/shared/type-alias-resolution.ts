@@ -1,4 +1,5 @@
 import type { ESTree } from "@oxlint/plugins";
+import { field } from "../../../../packages/util/src/guard.ts";
 
 import { lexicalTypeParameterNames } from "./lexical-type-parameters.ts";
 
@@ -96,10 +97,8 @@ function collectTypeBindings(
 		if (declared.alias !== null) aliases.push(declared.alias);
 	}
 
-	// SAFETY: Oxlint's visitor keys identify only ESTree child-node properties.
-	const fields = node as unknown as Readonly<Record<string, unknown>>;
 	for (const key of visitorKeys[node.type] ?? []) {
-		const value = fields[key];
+		const value = field(node, key);
 		if (isNode(value)) {
 			collectTypeBindings(value, visitorKeys, bindingsByName, aliases);
 			continue;

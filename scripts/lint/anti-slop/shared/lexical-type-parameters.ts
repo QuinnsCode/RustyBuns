@@ -1,4 +1,5 @@
 import type { ESTree } from "@oxlint/plugins";
+import { field } from "../../../../packages/util/src/guard.ts";
 
 type VisitorKeys = Readonly<Record<string, readonly string[]>>;
 
@@ -17,9 +18,8 @@ function collectInferTypeParameterNames(
 	names: Set<string>,
 ): void {
 	if (node.type === "TSInferType") names.add(node.typeParameter.name.name);
-	const record = node as unknown as Readonly<Record<string, unknown>>;
 	for (const key of visitorKeys[node.type] ?? []) {
-		const value = record[key];
+		const value = field(node, key);
 		if (isNode(value)) {
 			collectInferTypeParameterNames(value, visitorKeys, names);
 			continue;
