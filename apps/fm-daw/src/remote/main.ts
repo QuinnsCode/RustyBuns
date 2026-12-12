@@ -15,7 +15,7 @@ import { yours } from "../studio/builder.ts";
 import { P } from "../engine/params.ts";
 import { levelOp, masterOp, muteOp, myTrack, rights, spaceOp, strips, tone, toneOp, transport } from "./remote.ts";
 import { keepScheme } from "../scheme-client.ts";
-import { mountShell, settingsMenu } from "../shell.ts";
+import { mountShell } from "../shell.ts";
 import { mountWay } from "../way.ts";
 
 const $ = (id: string) => { const e = document.getElementById(id); if (!e) throw new Error(`#${id} is missing`); return e; };
@@ -31,7 +31,7 @@ keepScheme({ token }); // the tracks in your colour scheme (src/scheme.ts)
 const shell = mountShell({ slim: true, search: "Search the remote", account: false, eq });
 mountWay("remote", { into: ".qs-name" });
 shell.slot("name").append($("net"));
-settingsMenu(shell, [{ label: "Follow my seat", run: () => { picked = null; draw(); } }]);
+shell.you.add("controls", { name: "Follow my seat", line: () => "The remote shows your own seat again", run: () => { shell.you.close(); picked = null; draw(); } });
 // eqosys opens in a small window beside the remote (sign in, or make an account there); the remote stays on this room,
 // and opens fresh once the login is back, so its socket carries the token. Where eqosys can't send anyone back to
 // this page (run locally, or the desktop app), the chip offers no sign-in: the remote works as a guest.

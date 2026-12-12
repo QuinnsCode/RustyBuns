@@ -1,7 +1,7 @@
 // The app shell: one top bar that every Qollab Studio page wears, so going from page to page nothing in the
 // corners moves. 64px tall; every control in it is a 44px square with one radius and border (shell.css). Its slots
 // stand in fixed places: the logo (home, the Green Room) at the top left, the page's or room's name beside it,
-// search in the middle, then at the right the page's own tools, sound, settings, your You menu and the account. A page puts its
+// search in the middle, then at the right the page's own tools, sound and your You menu, the one menu of the corner (the account is in its Character, #7936). A page puts its
 // own controls into the slots (`slot`); an empty slot takes no room, and the ones right of it stay put. Over a 3D
 // room the bar is see-through (`see`) and only the controls show. The left nav and right rail under it line up on
 // --qs-under (the bar's bottom) and --qs-content (16px under it).
@@ -14,7 +14,7 @@ import { APP, EQOSYS, SIGN_IN_FROM } from "./account.ts";
 import { SKIN } from "./guest-list.ts";
 import { DOOR } from "./paths.ts";
 import { mountSoundCard } from "./sound-card-panel.ts";
-import { mountYou } from "./you-menu.ts";
+import { mountYou, type You } from "./you-menu.ts";
 
 export const SLOTS = ["name", "search", "tools", "sound", "settings", "account", "faces"] as const;
 export type Slot = (typeof SLOTS)[number];
@@ -24,6 +24,8 @@ export interface Shell {
   /** The slot's element, to put a page's own control in. */
   slot: (s: Slot) => HTMLElement;
   palette: Palette;
+  /** The You menu top right, where a page puts its own settings (`you.add`). */
+  you: You;
   /** The logo menu, on a page that asked for one (`menu`), else null. */
   menu: LogoMenu | null;
 }
@@ -41,11 +43,10 @@ export interface LogoMenu {
   onToggle(f: (open: boolean) => void): void;
 }
 
-// lucide (ISC): search, settings, volume-2
+// lucide (ISC): search, volume-2
 const icon = (inner: string, size = 20) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
 const SEARCH = '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>';
 const SOUND = '<path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6A1.4 1.4 0 0 1 5.4 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.4 18.4a9 9 0 0 0 0-12.8"/>';
-export const COG = '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>';
 
 /** The page's own eqosys sign-in, as the bar reads it. */
 type SignIn = Pick<ReturnType<typeof eqosys>, "login" | "fresh" | "ready" | "accountChip">;
@@ -53,7 +54,7 @@ type SignIn = Pick<ReturnType<typeof eqosys>, "login" | "fresh" | "ready" | "acc
 /**
  * Draws the bar once, at the top of `into` (the body unless given). `name` is the page's name in words (a page can
  * put its own element in the name slot instead), `search` the search's words, which open Cmd+K (`slim`: a 44px search button by the right corner, not the field). The account slot
- * holds the eqosys chip unless `account` is false (a page that draws its own there). A page with its own eqosys
+ * sits in You > Character and holds the eqosys chip unless `account` is false (a page that draws its own there). A page with its own eqosys
  * sign-in passes it as `eq`, so the page has one.
  */
 export function mountShell(o: { name?: string; search?: string; slim?: boolean; see?: boolean; into?: HTMLElement; account?: false; eq?: SignIn; menu?: { word: string; room: string; keys?: () => void } } = {}): Shell {
@@ -64,7 +65,9 @@ export function mountShell(o: { name?: string; search?: string; slim?: boolean; 
   <div class="qs-left"><a class="qs-logo qs-ctl" href="${DOOR}" title="Green Room" aria-label="Green Room"><img src="/brand/qollab-mark.svg" alt="" width="34" height="34"></a><div class="qs-slot qs-name"></div></div>
   <div class="qs-slot qs-search"><button class="qs-where" type="button" aria-label="${words}">${icon(SEARCH, 18)}<span></span><kbd>⌘K</kbd></button></div>
   <div class="qs-right"><div class="qs-slot qs-faces"></div><button class="qs-ctl qs-sound-btn" type="button" aria-label="Sound" title="Sound" aria-expanded="false">${icon(SOUND)}</button><div class="qs-drop"><div class="qs-slot qs-tools"></div><div class="qs-slot qs-sound"></div><div class="qs-card-at"></div></div><div class="qs-slot qs-settings"></div><div class="qs-slot qs-account"></div></div>`;
-  const slot = (s: Slot) => bar.querySelector<HTMLElement>(`.qs-${s}`)!;
+  // kept by name: the account slot moves into the You menu, and the logo menu takes others into its panel
+  const slots = new Map(SLOTS.map((s) => [s, bar.querySelector<HTMLElement>(`.qs-${s}`)!]));
+  const slot = (s: Slot) => slots.get(s)!;
   if (o.name) slot("name").textContent = o.name;
   bar.querySelector(".qs-where span")!.textContent = words;
   const palette = mountPalette({ placeholder: words });
@@ -81,13 +84,15 @@ export function mountShell(o: { name?: string; search?: string; slim?: boolean; 
   // one sign-in a page: a page that makes its own passes it, or the two race for the login kept in localStorage
   const eq = o.eq ?? eqosys({ app: APP, url: EQOSYS, from: SIGN_IN_FROM, prefix: "qollab-studio", skin: SKIN });
   if (o.account !== false) eq.accountChip(slot("account"));
-  // your own settings (you-menu.ts, #7385), top right just before the account (whose chip redraws its own slot)
+  // your own settings (you-menu.ts, #7385): the one menu top right, standing where the account slot was; the account
+  // (signed in: your name and Sign out, else Sign in) folds into You > Character, so your name shows once (#7936)
   const you = mountYou({ token: () => { const l = eq.login(); return l && eq.fresh(l, 5_000) ? l.token : null; }, ready: eq.ready, name: () => eq.login()?.name ?? "" });
-  slot("account").before(you.chip);
+  const acct = slot("account");
+  acct.replaceWith(you.chip);
+  acct.classList.add("qs-you-account");
+  you.add("character", acct);
   const menu = o.menu ? logoMenu(bar, slot, palette, o.menu) : null;
-  // with a logo menu the account folds into You > Character (sign-out there too), so your name shows once
-  if (menu) { const acct = slot("account"); acct.classList.add("qs-you-account"); you.add("character", acct); }
-  return { bar, slot, palette, menu };
+  return { bar, slot, palette, you, menu };
 }
 
 // lucide (ISC): chevron-down, keyboard
@@ -165,25 +170,3 @@ function logoMenu(bar: HTMLElement, slot: (s: Slot) => HTMLElement, palette: Pal
   };
 }
 
-/** A settings button for the settings slot that drops a short list down under it: links, or buttons that run. */
-export function settingsMenu(shell: Shell, items: { label: string; href?: string; run?: () => void }[]): HTMLElement {
-  const host = shell.slot("settings");
-  const b = document.createElement("button");
-  b.type = "button"; b.className = "qs-ctl qs-cog"; b.title = "Settings"; b.setAttribute("aria-label", "Settings"); b.setAttribute("aria-expanded", "false");
-  b.innerHTML = icon(COG);
-  const list = document.createElement("div");
-  list.className = "qs-menu"; list.hidden = true;
-  for (const it of items) {
-    const e = it.href ? Object.assign(document.createElement("a"), { href: it.href }) : Object.assign(document.createElement("button"), { type: "button" });
-    e.textContent = it.label;
-    e.addEventListener("click", () => { show(false); it.run?.(); });
-    list.append(e);
-  }
-  let open = false;
-  const show = (on: boolean) => { open = on; list.hidden = !on; b.setAttribute("aria-expanded", String(on)); };
-  b.addEventListener("click", (e) => { e.stopPropagation(); show(!open); });
-  document.addEventListener("click", (e) => { if (!host.contains(e.target instanceof Node ? e.target : null)) show(false); });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape") show(false); });
-  host.append(b, list);
-  return b;
-}

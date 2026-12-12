@@ -15,24 +15,23 @@ useBrowser();
 type Tab = Awaited<ReturnType<typeof openTab>>;
 const until = (tab: Tab, ready: string) => pageUntil(tab, ready, ready, 60_000);
 interface Chip { at: string; shown: boolean; text: string; left: number; right: number; top: number }
-interface Door { lanes: { id: string; apps: { id: string; href: string; onScreen: boolean }[] }[]; paths: { id: string; sector: string; name: string; href: string; shown: boolean; oneLine: boolean }[]; lane: string | null; overflowX: boolean; account: Chip[] }
-/** The chip at `at`, which must be the only one on the screen. */
-const chipAt = (d: Door, at: string) => { expect(d.account.filter((c) => c.shown).map((c) => c.at)).toEqual([at]); return d.account.find((c) => c.at === at)!; };
+interface Door { lanes: { id: string; apps: { id: string; href: string; onScreen: boolean }[] }[]; paths: { id: string; sector: string; name: string; href: string; shown: boolean; oneLine: boolean }[]; lane: string | null; overflowX: boolean; account: Chip[]; you: { shown: boolean; left: number; right: number; top: number } }
+/** The bar's one menu (#7936): the You chip on the screen, the account folded inside it (not on the screen), offering Sign in. */
+const youChip = (d: Door) => { expect(d.you.shown).toBe(true); expect(d.account.map((c) => [c.at, c.shown])).toEqual([["you", false]]); expect(d.account[0]!.text).toContain("Sign in"); return d.you; };
 interface Hero { air: { tempC: number; humidity: number; bank: boolean }; map: { near: number; far: number }; back: { dull: number; ms: number }; playing: boolean; draws: number }
 
 test.skipIf(!hasChrome)("each lane on the field scrolls to its shelf and becomes a tab, every card on one line, and the field answers the air and the bank, at phone and desktop sizes", async () => {
   for (const [w, h, mobile] of [[375, 740, true], [1440, 900, false]] as const) {
     const tab = await openTab(chrome.cdp, { w, h }, mobile);
     try {
-      // a local eqosys, so this 127.0.0.1 page may sign in: signed out, the chip says Sign in
+      // a local eqosys, so this 127.0.0.1 page may sign in: signed out, the account in You says Sign in
       await load(chrome.cdp, tab, `${vite.url}${DOOR.slice(1)}`, 0);
       await tab.eval(`localStorage.setItem("qollab-studio.eqosys", "http://127.0.0.1:9")`);
       await load(chrome.cdp, tab, `${vite.url}${DOOR.slice(1)}`, 0);
-      await until(tab, "!!window.qdoor && qdoor.state().account.some((c) => c.shown && c.text.includes('Sign in'))");
+      await until(tab, "!!window.qdoor && qdoor.state().you.shown && qdoor.state().account.some((c) => c.text.includes('Sign in'))");
       const door = await tab.eval<Door>("qdoor.state()");
-      // top right in the shared bar, over the sky
-      const sky = chipAt(door, "bar");
-      expect(sky.text).toContain("Sign in");
+      // the You chip top right in the shared bar, over the sky
+      const sky = youChip(door);
       expect(sky.right).toBeGreaterThan(w - 40);
       expect(sky.top).toBeLessThan(80);
       expect(door.paths.map((p) => [p.sector, p.id, p.href])).toEqual(SECTORS.flatMap((s) => PATHS.filter((p) => p.sector === s.id).map((p) => [s.id, p.id, p.href])));
@@ -51,9 +50,8 @@ test.skipIf(!hasChrome)("each lane on the field scrolls to its shelf and becomes
         // lane's shelf need peek onto a phone's screen under it
         await until(tab, s.id === "learn" ? `document.body.classList.contains("scrolled")` : `document.body.classList.contains("scrolled") && qdoor.shelf().items.some((t) => t.seen && t.drawn)`);
         expect(await tab.eval<string | null>(`document.querySelector('#tabs [aria-selected="true"]')?.dataset.tab ?? null`)).toBe(s.id);
-        // the chip stays where it was, top right in the bar, as on every page
-        const barChip = chipAt(await tab.eval<Door>("qdoor.state()"), "bar");
-        expect(barChip.text).toContain("Sign in");
+        // the You chip stays where it was, top right in the bar, as on every page
+        const barChip = youChip(await tab.eval<Door>("qdoor.state()"));
         expect([barChip.left, barChip.right, barChip.top]).toEqual([sky.left, sky.right, sky.top]);
       }
       await tab.eval(`document.getElementById('field-back').click()`);

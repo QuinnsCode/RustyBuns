@@ -43,7 +43,7 @@ import { BUILD_LESSON, clipperNow } from "./build-lesson.ts";
 import { AMP_SLOT, freshOrder, grip, isMachine, loadChip, MACHINES, moveTo, tidyOrder, type MachineId } from "./pedalboard.ts";
 import { freshLoop, KnobsGuard, LoopGuard } from "./loop-state.ts";
 import { addCommands } from "@rustybuns/util/commands";
-import { mountShell, settingsMenu } from "../shell.ts";
+import { mountShell } from "../shell.ts";
 import { card, openInput, setCard, speakers, type CardInput } from "../sound-card.ts";
 import { mountWay } from "../way.ts";
 import { mountScope } from "../scope-button.ts";
@@ -930,11 +930,11 @@ const mute = iconButton("volume-2", "Mute the speakers", () => {
 mute.setAttribute("aria-label", "Mute");
 mute.setAttribute("aria-pressed", "false");
 qs.slot("sound").append(mute);
-settingsMenu(qs, [
-  { label: "Clean: 4× oversampling", run: () => setQuality("hq") },
-  { label: "Eco: 2×, half the work", run: () => setQuality("eco") },
-  { label: "Pedal rack", run: () => rack.open() },
-]);
+qs.you.add("sound",
+  { name: "Clean", line: () => "4× oversampling", run: () => setQuality("hq") },
+  { name: "Eco", line: () => "2×, half the work", run: () => setQuality("eco") },
+  { name: "Pedal rack", line: () => "Your pedals in order", run: () => { qs.you.close(); rack.open(); } },
+);
 // The same board in another window (a Q Amp tab beside the rack over Qollab Studio): its changes land here as they happen.
 window.addEventListener("storage", (e) => {
   if (e.key !== KEY || !e.newValue) return;

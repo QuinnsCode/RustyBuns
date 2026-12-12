@@ -11,8 +11,7 @@ import "./menu.css";
 import { mulberry32 } from "@rustybuns/util";
 import { eqosys } from "@rustybuns/util/eqosys";
 import { addCommands } from "@rustybuns/util/commands";
-import { mountShell, settingsMenu } from "./shell.ts";
-import { LOOKS } from "./ui/theme.ts";
+import { mountShell } from "./shell.ts";
 import { APP, EQOSYS, SIGN_IN_FROM } from "./account.ts";
 import { SKIN } from "./guest-list.ts";
 import { DOOR_OPEN, FLOWS, HOW_IT_WORKS, iconSvg, LESSON_GROUPS, PATHS, pathLessons, pathOf, SECTORS, stepHref, TONES, type LearnPath, type Path, type Sector, type SectorId, type Subject } from "./paths.ts";
@@ -141,7 +140,6 @@ const eq = eqosys({ app: APP, url: EQOSYS, from: SIGN_IN_FROM, prefix: "qollab-s
 // the shared bar (shell.ts), see-through over the sky: the logo home, the look in settings, You and the account top
 // right where every page has them; the account chip is this page's own (it redraws on sign-in), in the bar's slot
 const qs = mountShell({ see: true, eq, account: false, search: "Learn, Studio, Event…" });
-settingsMenu(qs, LOOKS);
 const account = qs.slot("account");
 const join = joinDialog();
 const token = () => { const l = eq.login(); return l && eq.fresh(l, 5_000) ? l.token : null; };
