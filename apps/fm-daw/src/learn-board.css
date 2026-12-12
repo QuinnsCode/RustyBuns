@@ -160,6 +160,12 @@ button.lbc-tile:hover, button.lbc-tile:focus-visible { box-shadow: 0 0 0 2px var
 .lbc-list li { padding: 3px 10px; border-radius: 999px; background: var(--qs-bg); box-shadow: 0 0 0 1px var(--qs-line); font-size: 13px; }
 .lbc-big-seal { display: grid; place-items: center; width: 72px; height: 72px; margin-top: 14px; border-radius: 50%; background: var(--qs-main); color: var(--qs-on-main); box-shadow: 0 0 0 4px var(--qs-panel), 0 0 0 5px var(--qs-main); }
 .lbc-date { margin: 8px 0 0; color: var(--qs-soft); font: 500 12px/1 ui-monospace, monospace; letter-spacing: .14em; text-transform: uppercase; }
+/* the 3D card (learn-cert-3d.ts): on screen it stands for the paper, which stays for print and screen readers */
+.lbc-card { padding: 8px 8px 0; touch-action: pan-y; }
+.lbc-card-gl { display: block; cursor: grab; border-radius: 16px; }
+.lbc-card-gl:active { cursor: grabbing; }
+.lbc-dialog.has-card { background: radial-gradient(120% 90% at 50% 40%, #23272b, var(--qs-bg)); }
+@media screen { .lbc-dialog.has-card .lbc-paper { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); } }
 .lbc-bar { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; padding: 0 16px 16px; }
 .lbc-bar button { display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 8px 16px; border: 0; border-radius: 12px; font: inherit; cursor: pointer; background: var(--qs-panel); color: var(--qs-text); box-shadow: 0 0 0 1px var(--qs-line); }
 .lbc-bar .lbc-print { background: var(--qs-main); color: var(--qs-on-main); font-weight: 700; box-shadow: none; }
@@ -167,7 +173,7 @@ button.lbc-tile:hover, button.lbc-tile:focus-visible { box-shadow: 0 0 0 2px var
 @media print {
   body:has(> .lbc-dialog[open]) > :not(.lbc-dialog) { display: none !important; }
   .lbc-dialog { position: static; max-width: none; box-shadow: none; }
-  .lbc-dialog::backdrop, .lbc-bar { display: none; }
+  .lbc-dialog::backdrop, .lbc-bar, .lbc-card { display: none; }
   .lbc-paper { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }
 .lb-volume h3[tabindex="-1"]:focus { outline: none; }
