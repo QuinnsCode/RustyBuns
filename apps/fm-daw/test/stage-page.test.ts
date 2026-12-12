@@ -185,6 +185,18 @@ test.skipIf(!hasChrome)("build a show: field, stage, two stacks, test it, move o
     await key("Escape", "Escape", 27);
     expect((await state()).build!.stacks[1]!.at).toEqual([8, -11]);
 
+    // Cmd+K has the bar's buttons too: Test it from the palette shows the loudness map, End the test hides it
+    const palette = async (words: string) => {
+      for (const type of ["keyDown", "keyUp"]) await tab.call("Input.dispatchKeyEvent", { type, key: "k", code: "KeyK", windowsVirtualKeyCode: 75, modifiers: 4 });
+      await until(`document.activeElement?.closest(".rb-pal") != null`);
+      await tab.call("Input.insertText", { text: words });
+      await key("Enter", "Enter", 13);
+    };
+    await palette("test it");
+    await until(`document.querySelector(".sb-test")?.hidden === false`);
+    await palette("end the test");
+    await until(`document.querySelector(".sb-test")?.hidden === true`);
+
     // lock in: the order is under Old, and stays with this browser
     await press('.sb-bar [data-act="lock"]');
     await tab.eval(`document.querySelector("#sb-dialog input").value = "Friday field"`);
