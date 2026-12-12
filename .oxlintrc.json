@@ -27,10 +27,12 @@
     // `do { ... } while (true)` loops that break from inside.
     "no-constant-condition": "off",
     "oxc/no-accumulating-spread": "error",
+    "anti-slop/no-array-filter-map": "error",
     "anti-slop/no-chained-type-assertions": "error",
     "anti-slop/no-reduce-accumulator-copy": "error",
     "anti-slop/no-reflect-apply": "error",
     "anti-slop/no-reflect-get": "error",
+    "anti-slop/no-unsafe-dictionary-type": "error",
     "anti-slop/no-widen-then-assert": "error"
   },
   "overrides": [
@@ -39,6 +41,7 @@
       "rules": {
         "anti-slop/no-chained-type-assertions": "off",
         "anti-slop/no-reflect-get": "off",
+        "anti-slop/no-unsafe-dictionary-type": "off",
         "test-slop/no-constant-pin": "error",
         "test-slop/no-source-text-assertions": "error",
         "test-slop/no-weak-only-assertions": "error"

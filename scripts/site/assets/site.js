@@ -80,7 +80,7 @@ if (mc?.registerTool && form) {
     type: "object",
     properties: { font: { type: "string", enum: options("font") }, size: { type: "string", enum: options("size") }, space: { type: "string", enum: options("space") } },
   }, (args) => {
-    apply({ ...read(), ...Object.fromEntries(keys.filter((k) => options(k).includes(args[k])).map((k) => [k, args[k]])) });
+    apply({ ...read(), ...Object.fromEntries(keys.flatMap((k) => (options(k).includes(args[k]) ? [[k, args[k]]] : []))) });
     return `Reading settings: ${JSON.stringify(read())}`;
   });
   tool("set_color_theme", "Switch this site between day and night mode.", { type: "object", properties: { mode: { type: "string", enum: ["light", "dark"] } }, required: ["mode"] }, ({ mode }) => {

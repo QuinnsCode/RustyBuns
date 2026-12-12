@@ -99,8 +99,8 @@ function Commands({ me, org, role, setView, setOrg, setIntent }: { me: Me; org: 
     const one = (e: string) => e.replace(/(ie)?s$/, (_m, ie) => (ie ? "y" : ""));
     return addCommands([
       ...ITEMS.map(([v, label, icon]): Command => ({ name: `crm_go_${v}`, title: `Go to ${label}`, icon, group: "Go to", description: `Show the ${label} screen.`, execute: () => setView(v) })),
-      ...entities.filter((e) => can(e === "activities" ? "seasonal" : "employee")).map((e): Command => ({ name: `crm_new_${one(e)}`, title: `New ${one(e)}`, icon: "plus", group: "New",
-        description: `Open the ${e} table with a blank ${one(e)} form for the person to fill in.`, execute: () => { setView(e); setIntent({ type: "new" }); } })),
+      ...entities.flatMap((e): Command[] => can(e === "activities" ? "seasonal" : "employee") ? [{ name: `crm_new_${one(e)}`, title: `New ${one(e)}`, icon: "plus", group: "New",
+        description: `Open the ${e} table with a blank ${one(e)} form for the person to fill in.`, execute: () => { setView(e); setIntent({ type: "new" }); } }] : []),
       ...entities.map((e): Command => ({ name: `crm_search_${e}`, title: `Search ${e}`, icon: "search", group: "Search", ask: "Search for", description: `Show the ${e} table filtered to rows matching q.`,
         inputSchema: { type: "object", properties: { q: { type: "string", description: "What to search for" } }, required: ["q"] },
         execute: (a) => { setView(e); setIntent({ type: "search", q: Search(a).q }); } })),
@@ -527,7 +527,7 @@ function Sheet({ org, entity, row, onClose, onSave, onDelete, onOpen, canEdit }:
       namesFor(org, watch).then((l) => {
         if (n !== typed.current) return;
         const hits = [...(q.length >= 3 ? l.search(q, 3) : []), ...(email.includes("@") ? l.search(email, 1) : [])];
-        setTwins([...new Map(hits.filter((h) => h.score >= 0.85).map((h) => [h.id, h])).values()].slice(0, 3));
+        setTwins([...new Map(hits.values().filter((h) => h.score >= 0.85).map((h) => [h.id, h])).values()].slice(0, 3));
       }).catch(() => {});
     }, 150);
   };

@@ -53,7 +53,7 @@ export function bumpsOf(dir: string, before: Pkg | null, after: Pkg | null): Bum
  * `lock` marks a changed lockfile or root dependency (the whole repo).
  */
 export function blast(c: Change, pkgs: Pkg[], tree: string[], lock = false): Blast {
-  const all = pkgs.map((p) => p.dir).filter((d) => d !== ROOT);
+  const all = pkgs.flatMap((p) => (p.dir !== ROOT ? [p.dir] : []));
   const touched = new Set(c.files.map(workspaceOf));
   const shared = lock || c.files.some((f) => f === "bun.lock") || [...touched].some((d) => d.startsWith("packages/"));
   const reached = shared ? all : dependents(pkgs, [...touched]).filter((d) => d !== ROOT);
@@ -99,7 +99,7 @@ const pkgAt = (git: Git, ref: string, dir: string): Pkg | null => {
 export function load(git: Git, main: string, prs: { number: number; body?: string; headRefOid: string }[]) {
   const tree = (git("ls-tree", "-r", "--name-only", main) ?? "").split("\n").filter(Boolean);
   const dirs = [ROOT, ...new Set(tree.map(workspaceOf).filter((d) => d !== ROOT))];
-  const pkgs = dirs.map((d) => pkgAt(git, main, d)).filter((p): p is Pkg => !!p);
+  const pkgs = dirs.flatMap((d) => pkgAt(git, main, d) ?? []);
   const changes: Change[] = prs.map((p) => {
     const files = (git("diff", "--name-only", `${main}...${p.headRefOid}`) ?? "").split("\n").filter(Boolean);
     const manifests = files.filter((f) => /^((apps|packages)\/[^/]+\/)?package\.json$/.test(f))

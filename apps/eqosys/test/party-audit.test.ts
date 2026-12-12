@@ -135,7 +135,7 @@ test("a page that closes its party socket and keeps the call is out of voice aft
     await stub.alarm!();
   } finally { setSystemTime(); }
   await until(() => orders.some((o) => o.t === "kick"));
-  expect(orders.filter((o) => o.t === "kick").map((o) => o.sub)).toEqual([bo.id]);
+  expect(orders.flatMap((o) => o.t === "kick" ? [o.sub] : [])).toEqual([bo.id]);
   for (const x of [ada, cy]) x.p.leave();
 });
 

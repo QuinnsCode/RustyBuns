@@ -70,8 +70,8 @@ export function ringLines(commits: Commit[], refs: Record<string, string>, now: 
   const width = Math.max(...RINGS.map((r) => r.length));
   let below: number | undefined = 0; // where the ring below sits in `commits`; main is the head
   // Only an express sweep writes pending (express.yml, #4586): the commit in flight and the ring it is in now.
-  const express = commits.flatMap((c) => RINGS.filter((r) => pending(c.rings[r]?.state))
-    .map((r) => `express ${c.sha.slice(0, 7)}  ${r} sweep running, started ${ago(c.rings[r]!.at, now)} ago`));
+  const express = commits.flatMap((c) => RINGS.flatMap((r) => (pending(c.rings[r]?.state)
+    ? [`express ${c.sha.slice(0, 7)}  ${r} sweep running, started ${ago(c.rings[r]!.at, now)} ago`] : [])));
   return [...RINGS.map((ring) => {
     const name = ring.padEnd(width);
     const ref = refs[ring], greenAt = commits.findIndex((c) => green(c.rings[ring]?.state));
@@ -116,10 +116,10 @@ export const savedName = (sha: string, app: string, target: string) => `ring-${s
  * (the ref hasn't moved yet, MANUAL RUN #4495) the newest green is taken as current.
  */
 export function rollbackCandidates(history: Tested[], from?: string): string[] {
-  const greens = history.filter((c) => green(c.state)).map((c) => c.sha);
+  const greens = history.flatMap((c) => (green(c.state) ? [c.sha] : []));
   if (!from) return greens.slice(1);
   const at = history.findIndex((c) => c.sha === from);
-  return at < 0 ? [] : history.slice(at + 1).filter((c) => greens.includes(c.sha)).map((c) => c.sha);
+  return at < 0 ? [] : history.slice(at + 1).flatMap((c) => (greens.includes(c.sha) ? [c.sha] : []));
 }
 
 /** `wrangler versions list --json`: a Worker's recent deployable versions, oldest first. A deploy tags each with the

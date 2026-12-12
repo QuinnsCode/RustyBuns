@@ -245,8 +245,8 @@ function render() {
       return `<button type="button" data-order="${esc(JSON.stringify(o))}" ${err ? `disabled title="${esc(err)}"` : ""} ${extra}>${label}</button>`;
     };
     // A button per card in hand that can go here, the card's icon with its rules as the tooltip.
-    const cardButtons = (at: Where, kinds: Card[], fits = false) => kinds.filter((k) => handOf(draft, me).includes(k) && (!fits || !can({ kind: "card", card: k, at })))
-      .map((k) => btn(icon(CARD_ICONS[k], 15), { kind: "card", card: k, at }, `class="build card" title="${CARD_TIPS[k]}" aria-label="Play ${CARD_NAMES[k]}"`)).join("");
+    const cardButtons = (at: Where, kinds: Card[], fits = false) => kinds.flatMap((k) => handOf(draft, me).includes(k) && (!fits || !can({ kind: "card", card: k, at }))
+      ? [btn(icon(CARD_ICONS[k], 15), { kind: "card", card: k, at }, `class="build card" title="${CARD_TIPS[k]}" aria-label="Play ${CARD_NAMES[k]}"`)] : []).join("");
     const orbitCards = !answering && ph === 1 ? cardButtons({ system: selected, sector: ORBIT }, ORBIT_PLAYS) : "";
     const goBtn = (attr: string, title: string) => `<button type="button" class="icon-btn go" ${attr} title="${title}" aria-label="${title}">${icon("send", 15)}</button>`;
     const idle = idleShips(draft, ds)[me];

@@ -34,7 +34,7 @@ const pkgOf = (path: string) => path.match(/^packages\/([^/]+)\//)?.[1];
 
 /** The apps a PR's files reach: its own app folders, every app for a root manifest or lockfile, and the apps that use a package it touches (`uses`: package folder to apps). */
 export function reach(files: string[], apps: string[], uses: Record<string, string[]>): { own: string[]; blast: string[] | null } {
-  const own = [...new Set(files.map(appOf).filter((a): a is string => !!a))].sort();
+  const own = [...new Set(files.flatMap((f) => appOf(f) || []))].sort();
   const wide = files.some((f) => MANIFESTS.test(f) || pkgOf(f));
   if (!wide) return { own, blast: null };
   const blast = files.some((f) => MANIFESTS.test(f)) ? apps : [...new Set(files.flatMap((f) => uses[pkgOf(f) ?? ""] ?? []))];

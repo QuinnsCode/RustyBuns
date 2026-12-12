@@ -51,8 +51,8 @@ export const REQUIRED_CHECKS = ["typecheck", "apps"];
 export function decide(board: Board, prs: BoardPr[], mainRed: string[] = []): Verdict[] {
   const byNum = new Map(prs.map((p) => [p.number, p]));
   const open = board.clashes.filter((c) => !c.settled);
-  const heads = new Set(prs.map((p) => p.headRefName).filter(Boolean));
-  const bases = new Set(prs.map((p) => p.baseRefName).filter(Boolean));
+  const heads = new Set(prs.flatMap((p) => p.headRefName || []));
+  const bases = new Set(prs.flatMap((p) => p.baseRefName || []));
   const clashing = new Set(open.flatMap((c) => c.prs));
   const out = new Map<number, Verdict>();
   for (const s of board.stages) {
@@ -113,7 +113,7 @@ export async function settleMergeable(get: (pr: number) => Promise<string>, prs:
 }
 
 /** The checks red on main, read from main's own check runs. */
-export const redOn = (runs: { name: string; conclusion: string | null }[]) => [...new Set(runs.filter((r) => ["failure", "timed_out", "cancelled"].includes(r.conclusion ?? "")).map((r) => r.name))];
+export const redOn = (runs: { name: string; conclusion: string | null }[]) => [...new Set(runs.flatMap((r) => (["failure", "timed_out", "cancelled"].includes(r.conclusion ?? "") ? [r.name] : [])))];
 
 /**
  * Held-for-CI PRs worth a rerun: every failing check finished before main's head commit landed and main is green on it now,
@@ -121,7 +121,7 @@ export const redOn = (runs: { name: string; conclusion: string | null }[]) => [.
  */
 export function rerunnable(prs: BoardPr[], verdicts: Verdict[], mainGreen: string[], mainAt: string): number[] {
   const green = new Set(mainGreen);
-  return verdicts.filter((v) => !v.go && v.why.startsWith("CI failed")).map((v) => v.pr).filter((n) => {
+  return verdicts.flatMap((v) => (!v.go && v.why.startsWith("CI failed") ? [v.pr] : [])).filter((n) => {
     const bad = (prs.find((p) => p.number === n)?.statusCheckRollup ?? []).filter((c) => ["FAILURE", "TIMED_OUT", "CANCELLED", "ERROR"].includes(c.conclusion ?? ""));
     return bad.length > 0 && bad.every((c) => green.has(c.name ?? "") && c.completedAt && Date.parse(c.completedAt) < Date.parse(mainAt));
   });
@@ -129,7 +129,7 @@ export function rerunnable(prs: BoardPr[], verdicts: Verdict[], mainGreen: strin
 
 /** Merging a wave 1 PR makes a PR behind it conflict when it shares a file Mervin couldn't carry (card) or the engines disagreed on. */
 export function conflictWarnings(board: Board, verdicts: Verdict[]): string[] {
-  const now = new Set(verdicts.filter((v) => v.go && v.wave === 1).map((v) => v.pr));
+  const now = new Set(verdicts.flatMap((v) => (v.go && v.wave === 1 ? [v.pr] : [])));
   const out: string[] = [];
   for (const s of board.stages) for (const f of s.files) {
     if (f.tier !== "card" && f.tier !== "differ") continue;
@@ -146,13 +146,13 @@ export function relandOf(pr: Pick<BoardPr, "title" | "body">): number | undefine
 
 /** PRs with auto-merge already on (by hand) whose base is dead or whose parent hasn't landed: merging them strands the commit (#1545). */
 export function strayAutoMerges(prs: BoardPr[], verdicts: Verdict[]): number[] {
-  const auto = new Set(prs.filter((p) => p.autoMergeRequest).map((p) => p.number));
-  return verdicts.filter((v) => !v.go && auto.has(v.pr) && (v.why.includes("retarget to main") || v.why.startsWith("stacked on"))).map((v) => v.pr);
+  const auto = new Set(prs.flatMap((p) => (p.autoMergeRequest ? [p.number] : [])));
+  return verdicts.flatMap((v) => (!v.go && auto.has(v.pr) && (v.why.includes("retarget to main") || v.why.startsWith("stacked on")) ? [v.pr] : []));
 }
 
 /** The PRs worth stacking: clear to go, and every file needed no merge logic or both engines agreed. */
 export function stackable(board: Board, verdicts: Verdict[]): number[] {
-  const go = new Set(verdicts.filter((v) => v.go).map((v) => v.pr));
+  const go = new Set(verdicts.flatMap((v) => (v.go ? [v.pr] : [])));
   return board.stages.filter((s) => go.has(s.pr) && s.files.every((f) => f.tier === "certain" || f.tier === "agree")).map((s) => s.pr);
 }
 

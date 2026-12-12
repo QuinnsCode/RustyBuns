@@ -25,8 +25,7 @@ export interface Planned { branch: string; after: { branch: string; files: strin
 export function waves(order: string[], clashes: Clash[]): Planned[][] {
   const at = new Map<string, number>(), out: Planned[][] = [];
   for (const branch of order) {
-    const after = clashes.filter((c) => c.then === branch && at.has(c.first))
-      .map(({ first, files, stacked }) => ({ branch: first, files, ...(stacked && { stacked }) }));
+    const after = clashes.flatMap(({ then, first, files, stacked }) => (then === branch && at.has(first) ? [{ branch: first, files, ...(stacked && { stacked }) }] : []));
     const wave = Math.max(0, ...after.map((a) => at.get(a.branch)! + 1));
     at.set(branch, wave);
     (out[wave] ??= []).push({ branch, after });

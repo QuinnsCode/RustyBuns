@@ -152,7 +152,7 @@ const yours = (t: Turn) => sum(t.calls.filter((c) => c.kind.startsWith("waiting 
 /** One row per key: how many turns, how long they took, the model's time per step, and how much went to tools. */
 export function rows(all: Turn[], keyOf: (t: Turn) => string | undefined, min = 5): Row[] {
   const by = Map.groupBy(all.filter((t) => keyOf(t)), (t) => keyOf(t) ?? "");
-  return [...by].filter(([, ts]) => ts.length >= min).map(([key, ts]) => {
+  return by.entries().filter(([, ts]) => ts.length >= min).map(([key, ts]) => {
     const ms = ts.map((t) => t.end - t.start);
     const think = ts.flatMap((t) => t.think);
     return {
@@ -160,7 +160,7 @@ export function rows(all: Turn[], keyOf: (t: Turn) => string | undefined, min = 
       withoutYouMin: q(ts.map((t) => Math.max(0, t.end - t.start - yours(t))), 0.5) / 6e4,
       stepsPerTurn: think.length / ts.length, toolShare: Math.max(0, 1 - sum(think) / Math.max(1, sum(ms))),
     };
-  }).sort((a, b) => b.turns - a.turns);
+  }).toArray().sort((a, b) => b.turns - a.turns);
 }
 
 export interface ToolRow { kind: string; calls: number; hours: number; share: number; medianSec: number; p90Sec: number }
@@ -208,10 +208,10 @@ if (import.meta.main) {
     if (pr) prs.push(pr);
   }
   const model = (t: Turn) => mainModel(t.steps);
-  const toPr = [...Map.groupBy(prs, (p) => p.model)].filter(([, ps]) => ps.length >= 3).map(([m, ps]) => ({
+  const toPr = Map.groupBy(prs, (p) => p.model).entries().filter(([, ps]) => ps.length >= 3).map(([m, ps]) => ({
     model: m, prs: ps.length, medianMin: q(ps.map((p) => p.wallMin), 0.5), p90Min: q(ps.map((p) => p.wallMin), 0.9),
     medianTurns: q(ps.map((p) => p.turns), 0.5), medianOutK: q(ps.map((p) => p.out), 0.5) / 1000,
-  })).sort((a, b) => b.prs - a.prs);
+  })).toArray().sort((a, b) => b.prs - a.prs);
   const report = {
     days, transcripts: files.length,
     byModel: rows(top, model),
@@ -219,7 +219,7 @@ if (import.meta.main) {
     byEffort: rows(top, (t) => (t.effort ? `${model(t)} ${t.effort}` : undefined)),
     toPr,
     subagents: rows(sub, model, 3),
-    tools: Object.fromEntries([...Map.groupBy(top, model)].filter(([, ts]) => ts.length >= 100).map(([m, ts]) => [m, toolRows(ts)])),
+    tools: Object.fromEntries(Map.groupBy(top, model).entries().filter(([, ts]) => ts.length >= 100).map(([m, ts]) => [m, toolRows(ts)])),
   };
   if (process.argv.includes("--json")) { console.log(JSON.stringify(report, null, 2)); process.exit(0); }
   console.log(`${days} days, ${files.length} transcripts`);

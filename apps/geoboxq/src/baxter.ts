@@ -49,7 +49,7 @@ export function suggest(seen: Seen[], boxes: Row[], unit: State["unit"], k = 3):
     groups.at(-1)!.push(s);
     run += s.n;
   }
-  const have = boxes.filter((b) => b.l > 0 && b.w > 0 && b.h > 0).map(sorted);
+  const have = boxes.flatMap((b) => b.l > 0 && b.w > 0 && b.h > 0 ? [sorted(b)] : []);
   const out: Suggestion[] = [];
   for (const g of groups) {
     const size = [0, 1, 2].map((a) => round(Math.max(...g.map((s) => s.d[a]!)) / CM(unit))) as Suggestion["size"];

@@ -32,9 +32,9 @@ const list = async (dir: string) => existsSync(join(root, dir))
 const paths = ["package.json", ...(await workspaceDirs(workspaceGlobs(top, pnpm), list)).map((d) => `${d}/package.json`).filter((p) => existsSync(join(root, p)))];
 const manifests = new Map(paths.map((p) => [p, read(p)]));
 // The workspace's own packages are ours, not the registry's.
-const own = new Set([...manifests.values()].map((m) => m.name).filter((n): n is string => typeof n === "string" && !!n));
+const own = new Set(manifests.values().map((m) => m.name).filter((n): n is string => typeof n === "string" && !!n));
 
-const asks = new Map([...manifests.values()].flatMap((m) => floors(m)).filter((p) => !own.has(p.name)).map((p) => [`${p.name}@${p.version}`, p]));
+const asks = new Map(manifests.values().flatMap((m) => floors(m)).filter((p) => !own.has(p.name)).map((p) => [`${p.name}@${p.version}`, p]));
 let note = "";
 const vulns = await osvAdvisories()([...asks.values()]).catch((e: Error) => { note = `couldn't reach osv.dev (${e.message}); this run checked versions only`; return new Map<string, Vuln[]>(); });
 

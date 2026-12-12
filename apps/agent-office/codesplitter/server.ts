@@ -51,7 +51,7 @@ export function codesplitterRoute(s: Site = site(), get: typeof fetch = fetch) {
     if (method === "GET") {
       if (!REPO.test(repo)) return { status: 400, body: { error: "repo is owner/name" } };
       const now = await ready(repo);
-      return { status: 200, body: { held: [...held.values()].filter((h) => h.repo === repo).map(({ repo: _, ...h }) => h), prevented: prevented.get(repo) ?? 0, ready: now.map((h) => h.id) } };
+      return { status: 200, body: { held: held.values().filter((h) => h.repo === repo).map(({ repo: _, ...h }) => h).toArray(), prevented: prevented.get(repo) ?? 0, ready: now.map((h) => h.id) } };
     }
     if (method === "DELETE") return { status: 200, body: { dropped: held.delete(id) } };
     if (method !== "POST") return { status: 405, body: { error: `GET, POST or DELETE ${url.pathname}` } };
