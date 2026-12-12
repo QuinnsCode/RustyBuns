@@ -97,7 +97,7 @@ export function mountLearnBoard(box: HTMLElement, o: { body?: (p: LearnPath) => 
     history.pushState(history.state, "", hrefOf(id));
     draw();
     // the page swapped under the reader: bring its top into view, and keyboard focus with it
-    if (box.getBoundingClientRect().top < 0) box.scrollIntoView({ block: "start" });
+    if (box.getBoundingClientRect().top < 80) box.scrollIntoView({ block: "start" });
     box.querySelector<HTMLElement>(id ? ".lb-volume h3" : `.lb-path[data-path]`)?.focus({ preventScroll: true });
   };
   // a plain click goes in place; a middle or Cmd click opens the link as a new tab

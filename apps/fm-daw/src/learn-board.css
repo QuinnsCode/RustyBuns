@@ -1,5 +1,5 @@
 /* Learn's paths board (src/learn-board.ts): the tune-your-view quiz, then the paths. House tokens from brand.css. */
-.lb { width: min(100%, 860px); justify-self: center; box-sizing: border-box; text-align: left; color: var(--qs-text); font: 400 15px/1.4 var(--qs-body), system-ui, sans-serif; }
+.lb { scroll-margin-top: 140px; width: min(100%, 860px); justify-self: center; box-sizing: border-box; text-align: left; color: var(--qs-text); font: 400 15px/1.4 var(--qs-body), system-ui, sans-serif; }
 .lb button { font: inherit; cursor: pointer; }
 .lb svg { flex: none; }
 
@@ -41,7 +41,6 @@ a.lb-path:hover, a.lb-path:focus-visible { transform: translateY(-3px); box-shad
 .lb-back:hover, .lb-back:focus-visible { box-shadow: 0 0 0 2px var(--qs-main); outline: none; }
 .lb-volume-head { display: grid; gap: 4px; justify-items: start; }
 .lb-volume-head h3 { margin: 0; font-size: clamp(24px, 3.6vw, 32px); }
-.lb-volume-head h3:focus { outline: none; }
 .lb-start { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 10px; min-height: 48px; box-sizing: border-box; padding: 10px 22px 10px 18px; border-radius: 14px; background: var(--qs-main); color: var(--qs-on-main) !important; font-weight: 700; font-size: 17px; text-decoration: none; box-shadow: 0 2px 0 color-mix(in srgb, var(--qs-main) 60%, #000); }
 .lb-start:hover, .lb-start:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--qs-text), 0 2px 0 color-mix(in srgb, var(--qs-main) 60%, #000); }
 .lb-start-what { font-weight: 400; opacity: .9; }
