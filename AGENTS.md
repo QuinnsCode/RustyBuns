@@ -70,7 +70,7 @@ Read [its AGENTS.md](apps/codesplitter/AGENTS.md) first.
 ## Finishing
 
 - Do what was asked, no more. A question or plan gets an answer, note or artifact, not a PR.
-- Push, see checks start (`bun run pr <n> --no-wait`, once), end your turn. Don't poll or `sleep`: in the office, Ester tells you once when the checks finish ("green" or "red: <job> › <test>"). Red checks and conflicts are the PR agent's.
+- Push, see checks start (`bun run pr <n> --no-wait`, once), end your turn. Don't poll or `sleep`. The office tells whoever sits on the PR's branch, and the PR agent, once per head: "green", "red: <job> › <test>", or "no checks ran: `bun run kick N`". It queues a fixer for a red office PR nobody sits on, and puts a PR red 15 minutes on the board as an alarm (`apps/agent-office/live/checks-done.ts`). This is office code; nothing waits on you reading it. Red checks and conflicts are the PR agent's.
 - Undone work becomes an issue or a hire, never chat or a PR note. The owner's hands: a manual run.
 - Last message: "N of M done" and a link per leftover.
 - Base PRs on `main`, never on another PR's branch.

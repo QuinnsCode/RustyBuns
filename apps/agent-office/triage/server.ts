@@ -11,6 +11,7 @@
 //                               Mervin's running tally of conflicts avoided when one is kept (`tally`), and the release rings'
 //                               lines from scripts/rings.ts (`rings`, read at most every 5 minutes) for Ester's card
 //   GET  /__rb/line             the floor's open PRs and the ones merged in the last day (gh), for the gitpath screen (screens/)
+//   GET  /__rb/checks           the checks watch's board alarms and health (live/checks-board.ts; its event stream and webhook nudge are patched into the router)
 //   GET  /__rb/cpu              the whole Mac's CPU in percent, sampled about once a second while a page asks, and whether it stayed high (live/cpu.ts)
 //   GET  /__rb/reload           what the page is running and whether the server's code moved on (live/reload.ts)
 //   POST /__rb/reload/restart   restart the office (SIGTERM; the workers keep running) when office:mama is minding it
@@ -32,6 +33,8 @@ import { spread, spreadNow } from "../live/spread.ts";
 import { notYours } from "../live/not-yours.ts";
 export { startSpreadWatch } from "../live/spread.ts";
 export { startChecksWatch } from "../live/checks-done.ts";
+export { stream as checksStream, nudge as checksNudge } from "../live/checks-board.ts";
+import { checksReply } from "../live/checks-board.ts";
 import { officeReload } from "../live/reload.ts";
 import { cpuWatch } from "../live/cpu.ts";
 import type { ContextReply } from "../live/replies.ts";
@@ -92,6 +95,7 @@ export function officeTriage(
     const p = url.pathname;
     const only = (m: string) => ({ status: 405, body: { error: `${m} ${p}` } });
     if (p === "/__rb/mem") return method === "GET" ? { status: 200, body: mem() } : only("GET");
+    if (p === "/__rb/checks") return method === "GET" ? { status: 200, body: checksReply() } : only("GET");
     if (p === "/__rb/cpu") return method === "GET" ? { status: 200, body: cpu() ?? {} } : only("GET");
     if (p === "/__rb/reload") return method === "GET" ? { status: 200, body: reload.state() } : only("GET");
     if (p === "/__rb/reload/restart") {
