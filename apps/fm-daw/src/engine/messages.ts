@@ -9,7 +9,7 @@ import type { AmpSettings } from "../amp/messages.ts";
 import type { DeckClip } from "../take.ts";
 
 export type ToWorklet =
-  | { t: "load"; params: number[]; notes: Note[][]; auto: Lane[][]; bpm: number; swing: number; loopBeats: number; audible: boolean[]; space: number; squash: number; eq: EqDoc; eqAuto: Lane[]; trackEq: EqDoc[]; eqLinear: boolean; amps: (TrackAmp | null)[]; plugins: boolean[]; voiceless: boolean[] }
+  | { t: "load"; params: number[]; notes: Note[][]; auto: Lane[][]; bpm: number; swing: number; loopBeats: number; audible: boolean[]; space: number; squash: number; warmth: number; eq: EqDoc; eqAuto: Lane[]; trackEq: EqDoc[]; eqLinear: boolean; amps: (TrackAmp | null)[]; plugins: boolean[]; voiceless: boolean[] }
   | { t: "param"; track: number; i: number; v: number }
   | { t: "notes"; track: number; notes: Note[] }
   | { t: "auto"; track: number; lanes: Lane[] }
@@ -19,6 +19,7 @@ export type ToWorklet =
   | { t: "tempo"; bpm: number; swing: number; loopBeats: number }
   | { t: "space"; amount: number }
   | { t: "squash"; amount: number }
+  | { t: "warmth"; amount: number }
   /**
    * The sesh's desk beyond its tracks (src/mixer.ts `deskPlays`): each player's channel by their live-line number, every
    * solo worked out, and the aux 2 return: its fader, its mute and the gear cabled into it (null: nothing whole, silent).
