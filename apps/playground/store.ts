@@ -608,6 +608,8 @@ if (ok && box && canvas) {
   const wantEye = new THREE.Vector3(), wantAim = new THREE.Vector3(), out = new THREE.Vector3();
   function frame() {
     if (!visible) return;
+    // Nothing is drawn until the first stocking has placed you in the aisle, so the walkway never flashes up on load.
+    if (!arrived) { requestAnimationFrame(frame); return; }
     const x = at.step * G.pitch + G.pitch / 2;
     const z = at.inside ? INSIDE : WALKWAY;
     // Facing a shelf, you stand back against the other one, square on to its middle and level with it, so the whole shelf shows
