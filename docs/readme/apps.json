@@ -225,8 +225,8 @@
       },
       {
         "app": "coffeelamp",
-        "name": "Coffee Lamp",
-        "line": "A lava lamp of coffee: dark oil-painting swirls on a brass base. Roast it light or dark, pour in creamer, stir with a drag, or fill the whole screen."
+        "name": "Coffee Visualizer",
+        "line": "Coffee and cream marbling live in dark oil-painting swirls across the whole screen. Roast it, pour in creamer, stir with a drag, or put it in a lava lamp."
       },
       {
         "app": "secret-relay",

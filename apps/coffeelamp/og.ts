@@ -1,5 +1,6 @@
-// Shoots the link-preview picture, public/og.png (1200x630, what X, Slack and iMessage show): the lamp itself at a medium
-// roast with medium creamer, filling the frame, with the name in dark brown on a marshmallow plate.
+// Shoots the link-preview picture, public/og.png (1200x630, what X, Slack and iMessage show): the visualizer itself at a medium
+// roast with medium creamer, filling the frame, with the name in dark brown on a marshmallow plate in the middle: X lays
+// the site name over the bottom-left corner, and Slack, WhatsApp and others crop toward the centre.
 //   bun apps/coffeelamp/og.ts
 import { launchChrome, load, openTab } from "../../scripts/chrome.ts";
 import { writeFileSync } from "node:fs";
@@ -18,11 +19,10 @@ try {
   await tab.eval(`localStorage.setItem("coffee-lamp", JSON.stringify({ roast: 50, cream: 50 }))`);
   await load(cdp, tab, url, 2500);
   await tab.eval(`(() => {
-    coffeeLamp.fill(true);
-    document.getElementById("desk").style.display = "none";
+    for (const el of [document.getElementById("desk"), document.querySelector("header")]) el.style.display = "none";
     const plate = document.createElement("div");
-    plate.innerHTML = '<h2>Coffee Lamp</h2><p>A lava lamp of coffee. Roast it, pour the cream, stir.</p>';
-    plate.style.cssText = "position:fixed;left:56px;bottom:56px;padding:22px 34px 24px;border-radius:30px;color:#2b160b;" +
+    plate.innerHTML = '<h2>Coffee Visualizer</h2><p>Roast it, pour the cream, stir.</p>';
+    plate.style.cssText = "position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;white-space:nowrap;padding:24px 44px 26px;border-radius:30px;color:#2b160b;" +
       "background:radial-gradient(120% 140% at 30% 15%,#fffaf2,#f7efe2 55%,#e9dcc8);" +
       "box-shadow:inset 0 -6px 12px rgba(160,120,80,.25),inset 0 3px 6px rgba(255,255,255,.8),0 18px 40px rgba(0,0,0,.5)";
     plate.querySelector("h2").style.cssText = "margin:0;font:400 76px/1 'Russo One',sans-serif;letter-spacing:.01em;color:#2b160b";
