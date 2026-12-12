@@ -75,7 +75,7 @@ test("an agent walks a festival field by name: one go per trip, and a routine fr
   ] })).toEqual({ ok: true, started: true, steps: 4, laps: 1 });
   // the bot's waits resolve at once, so the routine runs out on promises alone: wait for its "finished", no timers
   const routineLog = () => check(obj({ routine: obj({ log: arr(str(200), 6, { min: 0 }) }) }), tools.find((x) => x.name === "event_state")!.execute({}, "agent"))?.routine.log ?? [];
-  for (let i = 0; i < 200_000 && !routineLog().includes("finished"); i++) await null;
+  for (let i = 0; i < 200_000 && !routineLog().includes("finished"); i++) await Promise.resolve();
   const state = await call("event_state");
   expect(state.routine.log).toEqual(["1.1 event_travel: done", "1.3 event_face: done", "1.4 event_travel: done", "finished"]);
   expect(state.you.near).toBe("door");
