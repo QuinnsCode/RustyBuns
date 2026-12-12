@@ -20,6 +20,7 @@ import { MakeArgs, makeInstrument, roomWith } from "./instrument.ts";
 import type { StudioDef } from "./room.ts";
 import { decodeClockServer, type ClockClient, type ClockState } from "../clock.ts";
 import { Band } from "./band.ts";
+import { trips, type Trips } from "./marks.ts";
 
 /** Who may do what, as the sesh last said: the floor, the leader's grants and who this player is (its person id). */
 export interface Rights { floor: FloorState | null; grants: Grants | null; me: string | null; asked: Can | null; guests?: GuestList | null }
@@ -44,6 +45,8 @@ export interface Player {
   clock?(): (ClockState & { behindMs: number }) | null;
   /** The beat on the shared clock now, or null before it is known: a note played now is stamped with it. */
   beat?(): number | null;
+  /** Its trips to the room's marks (marks.ts): a page walks them a frame at a time, the CLI's player by itself. */
+  trips?: Trips;
 }
 
 /** A player's look backs: `rewind` asks the sesh and waits up to 5 s for `answer`, the sesh's `rewound`. */
@@ -235,6 +238,14 @@ export function remotePlayer(o: {
     clock: () => { lead(); band.step(false); return { ...band.clock.state(), behindMs: band.behind() }; },
     beat: () => { lead(); band.step(false); return band.synced ? band.beat() : null; },
   };
+  // no frames here: a trip walks itself, ten steps a second, in this process (the sesh hears a go and a body)
+  const walk = trips(jam, player.live);
+  let driving = false;
+  player.trips = { ...walk, go: (g) => {
+    const end = walk.go(g);
+    if (!driving) { driving = true; void walk.drive(wait).finally(() => { driving = false; }); }
+    return end;
+  } };
   const ping = () => { lead(); const m = band.ping(); if (m) o.send(m); return band.clock.every; };
   const wear = () => { o.send({ t: "live", e: { t: "wear", avatar: o.avatar, name: o.name } }); o.send({ t: "live", e: body(jam) }); };
   o.send({ t: "hello", key, name: o.name });

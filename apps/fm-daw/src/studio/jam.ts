@@ -26,7 +26,9 @@ export type Cam = "shoulder" | "first";
  *  walk with (V), back when you stand up; a seat always puts you in first person. */
 export interface Me { x: number; z: number; y: number; vy: number; yaw: number; pitch: number; seat: string | null; cam: Cam; walkCam: Cam }
 /** Someone else in the room, from their live line: where they are, their seat, who they look like, the notes they hold. */
-export interface Other { at: [number, number]; hop: number; yaw: number; seat: string | null; avatar: Avatar | null; name: string; held: Set<string>; lesson: Extract<Live, { t: "lesson" }> | null }
+export interface Other { at: [number, number]; hop: number; yaw: number; seat: string | null; avatar: Avatar | null; name: string; held: Set<string>; lesson: Extract<Live, { t: "lesson" }> | null;
+  /** Where they said they are walking to (a `go`): walkOthers walks them there here, until their body says they've arrived. */
+  go?: Extract<Live, { t: "go" }> | null }
 /** `away`: who on the live line is in the sesh's gear room (src/room/), not this room: they have no body here. */
 export interface Jam { def: StudioDef; me: Me; others: Map<number, Other>; away: Set<number> }
 /** `run`: Shift, a stick pressed or a trigger held, or a touch stick at its edge (`PACE`). */
@@ -241,12 +243,27 @@ export function hear(j: Jam, from: number, e: Live) {
     o.hop = Math.max(0, e.at[1] ?? 0);
     o.yaw = e.yaw;
     o.seat = e.seat && spotOf(j, e.seat) ? e.seat : null;
+    // a body on the way (once a second) keeps them going; one at the goal, or sitting, ends the trip
+    if (o.go && (o.seat || Math.hypot(o.go.to[0] - o.at[0], o.go.to[1] - o.at[1]) < 0.3)) o.go = null;
     return;
   }
+  if (e.t === "go") { other(j, from).go = e; return; }
   if (e.t === "wear") { const o = other(j, from); o.avatar = e.avatar; o.name = e.name; return; }
   if (e.t === "lesson") { other(j, from).lesson = e; return; }
   if (e.t === "on") other(j, from).held.add(`${e.track}:${e.midi}`);
   else if (e.t === "off") j.others.get(from)?.held.delete(`${e.track}:${e.midi}`);
+}
+
+/** One frame of everyone else's trips (a `go`): straight at the goal at their pace, turning to the way they asked on arriving. */
+export function walkOthers(j: Jam, dt: number) {
+  for (const o of j.others.values()) {
+    const g = o.go;
+    if (!g || o.seat) continue;
+    const dx = g.to[0] - o.at[0], dz = g.to[1] - o.at[1], d = Math.hypot(dx, dz), v = (g.run ? PACE.run : PACE.walk) * dt;
+    if (d <= v) { o.at = [g.to[0], g.to[1]]; if (g.yaw !== undefined) o.yaw = g.yaw; o.go = null; continue; }
+    o.at = [o.at[0] + (dx / d) * v, o.at[1] + (dz / d) * v];
+    o.yaw = Math.atan2(-dx, -dz);
+  }
 }
 
 /** They left: their avatar goes, and so do the notes they held. */

@@ -9,7 +9,7 @@
 // builder's edits (builder.ts). `window.qstage` is the harness: state() and screen(x, z).
 import "./stage.css";
 import { esc } from "@rustybuns/util";
-import { arr, check, int, num, obj, oneOf, or } from "@rustybuns/util/guard";
+import { arr, check, int, num, obj, oneOf, or, raw, str } from "@rustybuns/util/guard";
 import { addCommands, type Command } from "@rustybuns/util/commands";
 import type { ModelFile } from "@rustybuns/models/glb";
 import { floorStats, gear, stackRows, SYSTEMS, type Row } from "@rustybuns/gear";
@@ -733,6 +733,9 @@ export function mountStage(deps: StageDeps) {
 
   // the same actions in the Cmd+K palette and for an agent, while a piece is in hand
   const can = (a: (typeof PIECE)[number]) => on && !!def && !!placing && a.can(placing, !!def.stage);
+  // code mode for building: a list of the builder's own edits in one call, each checked as the room builder checks it
+  const MAX_BATCH = 40;
+  const Batch = obj({ edits: arr(raw, MAX_BATCH, { min: 1 }), note: or(str(60, { min: 1 }), "built by an agent") });
   const Nudge = obj({ way: oneOf(["up", "down", "left", "right"] as const), steps: or(int(1, 40), 1) });
   const WAY = { up: NUDGE.w!, down: NUDGE.s!, left: NUDGE.a!, right: NUDGE.d! };
   addCommands([
@@ -746,6 +749,25 @@ export function mountStage(deps: StageDeps) {
         return { ok: !why, why };
       },
     })),
+    {
+      group: "Stage Builder", name: "stage_build", title: "Build in one go", palette: false,
+      description: `Stage Builder: make up to ${MAX_BATCH} changes to the open build in one call, in order, as one save each. An edit is the room builder's own: { t: "stage", at: [x, z], yaw, w, d } (index 1+ for another stage), { t: "stack", at, yaw, rows: [{ box, across }] }, { t: "moveStack", index, at, yaw }, { t: "aimStack", index, yaw, splay }, { t: "unstack", index }, { t: "addProp", kind, at, yaw }, { t: "mark", id, label, at, yaw } (a place people and agents go to by name with event_travel; the same id moves it), { t: "unmark", id }. Metres from the middle of the arena, yaw in radians (0 faces -z). It stops at the first edit refused and says why: { ok, done, why }.`,
+      inputSchema: { type: "object", properties: { edits: { type: "array", items: { type: "object" } }, note: { type: "string" } }, required: ["edits"] },
+      execute: (args) => {
+        const a = check(Batch, args);
+        if (!a) return { ok: false, done: 0, why: `edits is a list of 1 to ${MAX_BATCH} builder edits` };
+        if (!def) return { ok: false, done: 0, why: "open a build first (stage_new or stage_carry_on)" };
+        let done = 0;
+        for (const item of a.edits) {
+          const e = check(Edit, item);
+          if (!e) return { ok: false, done, why: `edit ${done + 1} isn't a builder edit` };
+          if (!change(e, a.note)) { show(); return { ok: false, done, why: `edit ${done + 1}: ${why}` }; }
+          done++;
+        }
+        show();
+        return { ok: true, done, marks: (def?.marks ?? []).map((m) => m.id) };
+      },
+    },
     {
       group: "Stage Builder", name: "stage_nudge", title: "Move the piece", palette: false,
       description: "Stage Builder: move the piece picked up across the screen, 0.5 m a step, as WASD does. Set it after with stage_set.",
