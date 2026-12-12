@@ -572,6 +572,9 @@ const best = (a, n) => el("span", { className: "best" }, ...a.best.map((d, k) =>
 const link = (text, href, kind, cls = "ui-btn") => el("a", { href, className: cls, rel: "noopener" }, icon(ICONS[kind]), text);
 
 const apps = await (await fetch("apps.json")).json();
+// A box's title face: the app's own font (`font`), else its genre's movie-poster face from genres.json. The store and the card read `font`.
+const genres = await (await fetch("genres.json")).json();
+for (const a of apps) a.font ??= genres[a.genre];
 const fw = await (await fetch("frameworks.json")).json();
 const parts = await (await fetch("shelf.json")).json();
 const partsBox = document.getElementById("parts");
