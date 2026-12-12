@@ -35,6 +35,10 @@ bun run deploy    # ships to Workers static assets (the owner's Cloudflare sign-
 
 A 46-second film: a slow drift low over a landscape of coffee (the lamp's marble as a glossy height field), under slow pads and a heartbeat of bass, all made from code. `bun apps/coffeelamp/trailer/shoot.ts` renders it to `trailer/out/coffee-lamp-trailer.mp4` (`--stills` for six frames first). `timeline.ts` is shared by the picture (`film.html`) and the music (`score.ts`), so chords, the cream bloom and the title land together. Output is not committed.
 
+## Link preview
+
+`public/og.png` (1200x630) is what X, Slack and iMessage show for a link: the lamp itself, filling the frame at a medium roast with medium creamer, and the name in dark brown on a marshmallow plate. `bun apps/coffeelamp/og.ts` reshoots it. The `og:` and `twitter:` tags in `index.html` point at the live address (`coffeelamp.notryanquinn.workers.dev`), because X only reads an absolute image URL. The card shows once the page is deployed.
+
 ## Files
 
 - `public/index.html`: the page, its shader and its controls.
