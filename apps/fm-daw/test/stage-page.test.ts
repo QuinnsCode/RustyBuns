@@ -145,6 +145,29 @@ test.skipIf(!hasChrome)("build a show: field, stage, two stacks, test it, move o
     expect(back.build!.stacks.map((s) => s.at)).toEqual([[-8, -11], [8, -11]]);
     expect(back.build!.saves.at(-1)).toBe("back to: stack 2 placed");
 
+    // the keys: press the left stack to pick it up, D twice carries it a metre right on the screen, Enter sets it
+    const key = async (k: string, code: string, vk: number) => { for (const type of ["keyDown", "keyUp"]) await tab.call("Input.dispatchKeyEvent", { type, key: k, code, windowsVirtualKeyCode: vk }); };
+    await floor(-8, -11);
+    for (let i = 0; i < 2; i++) await key("d", "KeyD", 68);
+    const carried = (await state()).placing!.at;
+    const [was, now] = await tab.eval<[number, number][]>(`[qstage.screen(-8, -11), qstage.screen(${carried})]`);
+    expect(now![0]).toBeGreaterThan(was![0] + 5);
+    await key("Enter", "Enter", 13);
+    const keyed = await state();
+    expect(keyed.placing).toBeNull();
+    expect(keyed.build!.stacks[0]!.at).toEqual(carried);
+    expect(keyed.build!.saves.at(-1)).toBe("stack 1 moved");
+    // right-click the other stack while still holding this one: its menu's Remove takes that one, and Undo brings it back
+    await floor(...carried);
+    expect((await state()).placing?.kind).toBe("stack");
+    const [rx, ry] = await tab.eval<[number, number]>("qstage.screen(8, -11)");
+    await tab.call("Input.dispatchMouseEvent", { type: "mouseMoved", x: rx, y: ry });
+    for (const type of ["mousePressed", "mouseReleased"]) await tab.call("Input.dispatchMouseEvent", { type, x: rx, y: ry, button: "right", clickCount: 1 });
+    await press('#sb-menu [data-act="remove"]');
+    expect((await state()).build!.stacks.map((s) => s.at)).toEqual([carried]);
+    await press('.sb-bar [data-act="undo"]');
+    expect((await state()).build!.stacks).toHaveLength(2);
+
     // lock in: the order is under Old, and stays with this browser
     await press('.sb-bar [data-act="lock"]');
     await tab.eval(`document.querySelector("#sb-dialog input").value = "Friday field"`);
