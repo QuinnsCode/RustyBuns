@@ -43,7 +43,7 @@ const eq = eqosys({ app: APP, url: EQOSYS, from: SIGN_IN_FROM, prefix: "qollab-s
 // The shared bar (shell.ts), so the decks' corners are the Green Room's: the logo home (the old door button), the
 // sound card in sound, the look in settings, this page's sign-in in the account. The decks stand under it.
 followTheme();
-const qs = mountShell({ name: "QDJs", search: "Search the decks…", eq });
+mountShell({ name: "QDJs", search: "Search the decks…", eq });
 mountScope({ into: ".qs-tools" });
 const token = () => { const l = eq.login(); return l && eq.fresh(l, 5_000) ? l.token : null; };
 keepScheme({ token, ready: eq.ready }); // the picked colour scheme (src/scheme.ts) (#7370)

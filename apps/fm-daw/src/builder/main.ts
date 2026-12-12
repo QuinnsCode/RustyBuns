@@ -30,7 +30,7 @@ import { mountScope } from "../scope-button.ts";
 
 // The shared bar (shell.ts), so Q Builder's corners are the Green Room's: the room pill in its name slot, the scope in
 // tools, the light or dark look in settings. Its search is the page's Cmd+K.
-const qs = mountShell({ search: "Pick a pedal, scope a net…" });
+mountShell({ search: "Pick a pedal, scope a net…" });
 mountWay("builder", { into: ".qs-name" });
 mountScope({ into: ".qs-tools" });
 

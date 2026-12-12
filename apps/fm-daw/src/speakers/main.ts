@@ -26,7 +26,7 @@ import { mountScope } from "../scope-button.ts";
 
 // The shared bar (shell.ts) first, so its account chip reads the login before the page's own sign-in (kept-page.ts)
 // takes an older page's one out of storage: the room pill in its name slot, the scope in tools, the look in settings.
-const qs = mountShell({ search: "Pick a speaker, a plan, a wall…" });
+mountShell({ search: "Pick a speaker, a plan, a wall…" });
 mountWay("speakers", { into: ".qs-name" });
 mountScope({ into: ".qs-tools" });
 keepScheme(signIn()); // the picked colour scheme (src/scheme.ts), as on every Qollab Studio page (#7370)
