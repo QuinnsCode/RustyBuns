@@ -605,7 +605,8 @@ const linksOf = (a) => {
 // Screenshots are eqosys's card art (`bun run card-shots` at the repo root writes both). Without one, the entry's `image` (its site's own og:image, say)
 // stands in; with neither, no picture.
 const shotOf = (a, gone, tall = false) => {
-  const srcs = [tall && a.app && `shots/${a.app}-tall.jpg`, a.app && `shots/${a.app}.jpg`, a.image].filter(Boolean);
+  const name = a.cover ?? a.app;
+  const srcs = [tall && name && `shots/${name}-tall.jpg`, name && `shots/${name}.jpg`, a.image].filter(Boolean);
   const img = el("img", { className: "shot", src: srcs.shift(), alt: "", loading: "lazy", onerror() { if (srcs.length) img.src = srcs.shift(); else { img.remove(); gone?.(); } },
     onload() { img.classList.toggle("tall", img.src.endsWith("-tall.jpg")); } });
   return img;
@@ -626,7 +627,7 @@ const front = (a, tag) => {
   const big = () => el("span", { className: "big", textContent: a.name[0] });
   const cover = el("span", { className: "cover" });
   if (a.app === "eqosys") cover.append(el("span", { className: "minisky" }, ...["d", "g", "st", "s", "m", "h", "h"].map((c) => el("i", { className: c }))));
-  else if (a.app || a.image) cover.append(shotOf(a, () => cover.append(big()), true));
+  else if (a.app || a.cover || a.image) cover.append(shotOf(a, () => cover.append(big()), true));
   else cover.append(big());
   const box = el(tag, { className: "case" }, cover, el("span", { className: "studio", textContent: "Rusty Buns presents" }), el("span", { className: "title", textContent: a.name }), el("span", { className: "gloss" }));
   if (a.play) box.append(el("span", { className: "sticker", textContent: a.group === "games" ? "PLAY NOW" : "OPEN NOW" }));
