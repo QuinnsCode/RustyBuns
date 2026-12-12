@@ -1,7 +1,8 @@
 // The Stage Builder on /rooms.html (#6053): the Event Planner as a level builder. + offers New (a three step picker:
 // arena, stage, sound) or Old (the orders you locked in). Then one isometric view over the builder's own 3D
 // (build-view.ts, its canvas borrowed while this is up): what is set draws solid, what you are placing is a glowing
-// green outline that snaps to 0.5 m and turns in 15° steps. Test it lays the coverage map on the floor and plays the
+// green outline that snaps to 0.5 m and turns in 15° steps. A piece pressed is picked up with a ring round it: WASD carries
+// it, Q/E turn it, and a right-click opens its menu (PIECE: the same actions as Cmd+K). Test it lays the coverage map on the floor and plays the
 // walk-through's test set as heard from where you tap, and its Measure is the measurement rig (stage-measure.ts:
 // a mic you drag, pink noise, RTA, transfer function, subs against tops); History rolls back to any save; Lock in freezes the build as an
 // order, which opens as The Event. The model and what is kept are stage-build.ts; every change goes through the

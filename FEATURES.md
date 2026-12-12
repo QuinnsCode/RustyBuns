@@ -1712,6 +1712,18 @@ In a studio room, press the logo, then **Add**, or type "add" in Cmd+K. The pane
 
 </details>
 
+### Move a piece with the keys, or right-click it for its actions
+
+On `/rooms.html`, open a Stage Builder build and click a stack, a model or the stage. It lifts into a green outline with a ring on the floor round it. **W A S D** or the arrows move it 0.5 m up, down, left or right on the screen, whichever way the view is turned (**Shift** for 2 m). **Q** and **E** turn it, **Enter** sets it, **Esc** puts it back and **Delete** removes it. Right-click a piece for a small menu: Turn left, Turn right, Set it here, Duplicate, Put it back and Remove. Cmd+K has the same actions while a piece is picked up. The first time you pick something up, the keys show under the view.
+
+<details><summary>More</summary>
+
+- The keys, the menu, the bar under the view and Cmd+K all run the same actions. They are one list, `PIECE` in `apps/fm-daw/src/studio/stage-page.ts`, and adding an action there puts it in all of them.
+- Once a key has moved a piece, the mouse stops carrying it, so a click or **Enter** sets it where the keys left it. A key typed into a text field or the palette moves nothing.
+- Agents call `stage_turn_left`, `stage_turn_right`, `stage_set`, `stage_copy`, `stage_done`, `stage_remove` and `stage_nudge` (`way`, `steps`). `test/stage-page.test.ts` picks a stack up, moves it with D, sets it with Enter, and removes the other one from its right-click menu.
+
+</details>
+
 ### Models in and out: Blender, CAD (SolidCraft, FreeCAD) and VR viewers, and back into your build
 
 On `/rooms.html`, open a Stage Builder build and press **Files**. Bring in a model from Blender, SolidCraft or FreeCAD (GLB, glTF, STL or OBJ, or drop it on the view) and place it like a stack. Or save the build as GLB for Blender and VR viewers, or as STL or OBJ for CAD. On the speaker page, **GLB**, **STL** and **SolidCraft** save one cabinet; the SolidCraft script opens as a design you can edit.
