@@ -1153,6 +1153,19 @@ For someone who wants only the DAW. QDAW's Start card asks what you play: **Guit
 
 </details>
 
+### QDAW: Warmth, a room and tape on every sound
+
+QDAW's **Feel** panel has a new **Warmth** knob beside Squash. It puts the whole mix through a small room, tape warmth, a wider stereo image and a gentle bus compressor, so the sounds stop playing dry and plain. Each track's **Send** says how far back in the room it stands: a bass on Send 0 stays dry, a pad on 0.6 sits behind the rest. New projects start at 50%. Every sound in the synth bank now also gets brighter the harder you play it.
+
+<details><summary>More</summary>
+
+- The chain is `apps/fm-daw/src/engine/warmth.ts`, after either engine and before Squash and Space, live and in a bounce alike, so the Rust and TypeScript engines stay bit for bit the same. In order: a 4-line room (about 0.55 s) on the send bus, a soft lopsided saturator, the sides widened above 180 Hz and folded to mono below it, and a 2:1 soft-knee compressor with a little makeup. It ends in a limiter at the ceiling. At 0 it is off and costs nothing.
+- A project keeps `warmth` only above 0. A project saved before it has none and plays as it did; turn the knob to add it.
+- `bun apps/fm-daw/scripts/instrument-renders.ts <dir> [sound...]` renders every bank sound playing a phrase for its kind, and the demo groove, with Warmth off and on, and prints each one's peak, level and stereo width.
+- The test is `test/warmth.test.ts`.
+
+</details>
+
 ### QDAW: 808 and 909 drum machines
 
 QDAW's **Kit** menu has three new kits: **808** (kick, snare, hat, clap, cowbell), **808 boom** (the two-second trap kick with an open hat) and **909** (kick, snare, hat, clap, ride). **Groove** has four beats to play them with: **Boom bap**, **Trap**, **Electro** and **Techno**. The synth sounds have **808 bass**, a ringing sine you play in tune, and **808 glide**, a driven sub that slides from note to note.

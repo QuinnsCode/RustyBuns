@@ -3,6 +3,7 @@ import { sendTrackEq, type FmEngine, type Tap } from "./engine.ts";
 import { renderPattern } from "./sequencer.ts";
 import { Space } from "./space.ts";
 import { Squash } from "./squash.ts";
+import { Warmth } from "./warmth.ts";
 import { TsEq, flatEq, withEqLane, type EqStage } from "./eq.ts";
 import { LinearEq, linearLatency } from "./linear.ts";
 import { P, TRACKS } from "./params.ts";
@@ -144,6 +145,9 @@ export function renderProject(engine: FmEngine, p: Project, sampleRate: number, 
   }, tapping, send2, hear);
   // the send skips the EQ, so it is already on time: the trimmed mix lines up with its start
   const out = all.slice(late * 2, (late + frames) * 2), sent = send.subarray(0, frames * 2);
+  const warmth = new Warmth(sampleRate);
+  warmth.setAmount(p.warmth ?? 0);
+  warmth.process(out, sent, out.length >> 1);
   const squash = new Squash(sampleRate);
   squash.setAmount(p.squash);
   squash.process(out, out.length >> 1);

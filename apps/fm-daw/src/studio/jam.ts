@@ -6,7 +6,7 @@ import type { Avatar } from "@rustybuns/util/avatar";
 import type { Live, Project } from "../project.ts";
 import { QWERTY } from "../ui/input.ts";
 import { doorLeaves, floorAt, propBlocks, propBox, thingBox, wallPieces, type Spot, type StudioDef } from "./room.ts";
-import { PACE, pushOut as walkOut, walkBy, type Rect } from "./walk.ts";
+import { PACE, pushOut as walkOut, steer, steerTo, walkBy, type Rect, type Steer } from "./walk.ts";
 import { gearSolids } from "./gear-wall.ts";
 import { addedSolids } from "./added-solids.ts";
 
@@ -27,8 +27,10 @@ export type Cam = "shoulder" | "first";
 export interface Me { x: number; z: number; y: number; vy: number; yaw: number; pitch: number; seat: string | null; cam: Cam; walkCam: Cam }
 /** Someone else in the room, from their live line: where they are, their seat, who they look like, the notes they hold. */
 export interface Other { at: [number, number]; hop: number; yaw: number; seat: string | null; avatar: Avatar | null; name: string; held: Set<string>; lesson: Extract<Live, { t: "lesson" }> | null;
-  /** Where they said they are walking to (a `go`): walkOthers walks them there here, until their body says they've arrived. */
-  go?: Extract<Live, { t: "go" }> | null }
+  /** Where they said they are walking to (a `go`): walkOthers walks them there here, steering as they do (walk.ts steer). */
+  go?: (Extract<Live, { t: "go" }> & { steer: Steer }) | null;
+  /** On a trip, how far their last body (once a second) was from where this page had them: eased off, round the walls. */
+  fix?: [number, number] | null }
 /** `away`: who on the live line is in the sesh's gear room (src/room/), not this room: they have no body here. */
 export interface Jam { def: StudioDef; me: Me; others: Map<number, Other>; away: Set<number> }
 /** `run`: Shift, a stick pressed or a trigger held, or a touch stick at its edge (`PACE`). */
@@ -66,11 +68,15 @@ export function step(j: Jam, dt: number, i: Input) {
     m.y += m.vy * dt;
     if (m.y <= 0) { m.y = 0; m.vy = 0; }
   }
+  walkOn(j.def, m, dt, i);
+}
+
+/** A frame's walk for a body on the floor (you, or someone on a trip here), round the walls and what stands about. */
+function walkOn(def: StudioDef, p: { x: number; z: number; yaw: number }, dt: number, i: Pick<Input, "forward" | "right" | "run">, all = solids(def)) {
   const len = Math.hypot(i.forward, i.right);
   if (len === 0) return;
-  const k = ((i.run ? PACE.run : PACE.walk) * dt) / Math.max(1, len), fx = -Math.sin(m.yaw), fz = -Math.cos(m.yaw);
-  const all = solids(j.def);
-  walkBy(m, (fx * i.forward - fz * i.right) * k, (fz * i.forward + fx * i.right) * k, RADIUS, () => pushOut(j.def, m, all));
+  const k = ((i.run ? PACE.run : PACE.walk) * dt) / Math.max(1, len), fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
+  walkBy(p, (fx * i.forward - fz * i.right) * k, (fz * i.forward + fx * i.right) * k, RADIUS, () => pushOut(def, p, all));
 }
 
 /** Space, walking: a little hop, from the floor only (no hopping again in the air). False when it can't. */
@@ -239,30 +245,53 @@ export function hear(j: Jam, from: number, e: Live) {
   if (j.away.has(from)) return;
   if (e.t === "body") {
     const o = other(j, from);
-    o.at = [e.at[0], e.at[2]];
     o.hop = Math.max(0, e.at[1] ?? 0);
-    o.yaw = e.yaw;
     o.seat = e.seat && spotOf(j, e.seat) ? e.seat : null;
-    // a body on the way (once a second) keeps them going; one at the goal, or sitting, ends the trip
-    if (o.go && (o.seat || Math.hypot(o.go.to[0] - o.at[0], o.go.to[1] - o.at[1]) < 0.3)) o.go = null;
+    if (o.seat) o.go = null;
+    // on a trip this page walks them, so a body (once a second) is eased toward, not jumped to: a jump cuts corners
+    if (o.go) { o.fix = [e.at[0] - o.at[0], e.at[2] - o.at[1]]; return; }
+    o.at = [e.at[0], e.at[2]];
+    o.yaw = e.yaw;
+    o.fix = null;
     return;
   }
-  if (e.t === "go") { other(j, from).go = e; return; }
+  if (e.t === "go") { other(j, from).go = { ...e, steer: steerTo(e.to) }; return; }
   if (e.t === "wear") { const o = other(j, from); o.avatar = e.avatar; o.name = e.name; return; }
   if (e.t === "lesson") { other(j, from).lesson = e; return; }
   if (e.t === "on") other(j, from).held.add(`${e.track}:${e.midi}`);
   else if (e.t === "off") j.others.get(from)?.held.delete(`${e.track}:${e.midi}`);
 }
 
-/** One frame of everyone else's trips (a `go`): straight at the goal at their pace, turning to the way they asked on arriving. */
+/** How fast a trip's figure takes up the gap to their body: most of it in half a second. */
+const EASE = 4;
+
+/**
+ * One frame of everyone else's trips (a `go`): steered to the goal as the walker steers (walk.ts steer), round the
+ * same walls, turning to the way they asked on arriving; and eased toward each body they send on the way.
+ */
 export function walkOthers(j: Jam, dt: number) {
+  let all: Rect[] | null = null;
   for (const o of j.others.values()) {
     const g = o.go;
-    if (!g || o.seat) continue;
-    const dx = g.to[0] - o.at[0], dz = g.to[1] - o.at[1], d = Math.hypot(dx, dz), v = (g.run ? PACE.run : PACE.walk) * dt;
-    if (d <= v) { o.at = [g.to[0], g.to[1]]; if (g.yaw !== undefined) o.yaw = g.yaw; o.go = null; continue; }
-    o.at = [o.at[0] + (dx / d) * v, o.at[1] + (dz / d) * v];
-    o.yaw = Math.atan2(-dx, -dz);
+    if ((!g && !o.fix) || o.seat) continue;
+    const solid = (all ??= solids(j.def));
+    const p = { x: o.at[0], z: o.at[1], yaw: o.yaw };
+    if (g) {
+      const w = steer(g.steer, p, dt);
+      if (!("end" in w)) walkOn(j.def, p, dt, { ...w, run: g.run }, solid);
+      else {
+        // there: on the spot, the way they asked; blocked here (not there): their next body puts them right
+        if (w.end === "there") { p.x = g.to[0]; p.z = g.to[1]; if (g.yaw !== undefined) p.yaw = g.yaw; }
+        o.go = null;
+      }
+    }
+    if (o.fix) {
+      const k = Math.min(1, EASE * dt), [fx, fz] = o.fix;
+      walkBy(p, fx * k, fz * k, RADIUS, () => pushOut(j.def, p, solid));
+      o.fix = Math.hypot(fx, fz) * (1 - k) < 0.01 ? null : [fx * (1 - k), fz * (1 - k)];
+    }
+    o.at = [p.x, p.z];
+    o.yaw = p.yaw;
   }
 }
 
