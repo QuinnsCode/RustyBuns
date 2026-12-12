@@ -41,7 +41,7 @@ test.skipIf(!hasChrome)("a path read to the end gives its certificate; every pat
     expect(await page<string>(`document.querySelector(".lc-save").href.slice(0, 22)`)).toBe("data:image/png;base64,");
     expect(await page<boolean>(`!!document.querySelector(".lc-print")`)).toBe(true);
     await page(`document.querySelector(".lc-close").click()`);
-    expect(await page<boolean>(`!!document.querySelector("dialog.lc-dialog")`)).toBe(false);
+    await until("the certificate closed and gone", `!document.querySelector("dialog.lc-dialog")`);
     // every path: the Knowledge Wizard first, then one per path
     await done(every);
     const all = await certs();
