@@ -60,6 +60,7 @@ import { roomGuide } from "../studio/lesson-guide.ts";
 import { GuideCam, type Pose, aimOff } from "./guide-cam.ts";
 import { askedFor } from "../studio/page-lesson.ts";
 import { speakers as cardSpeakers } from "../sound-card.ts";
+import { pacer, pokePower, setText } from "../power-watch.ts";
 
 const KEY = "q-studio", CONTROLS = "q-studio.controls", DESK = "q-studio.desk";
 const $ = (id: string) => { const el = document.getElementById(id); if (!el) throw new Error(`#${id} missing`); return el; };
@@ -265,6 +266,9 @@ if (!(canvas instanceof HTMLCanvasElement)) throw new Error("#stage is not a can
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(2, devicePixelRatio));
 const scene = new THREE.Scene();
+// battery (power.ts): idle or on battery the room draws less, never while something plays or the guide flies
+let roomBusy = false;
+const drawNow = pacer({ busy: () => roomBusy, ratio: { max: 2, set: (r) => renderer.setPixelRatio(r) } });
 const camera = new THREE.PerspectiveCamera(70, 1, 0.03, 40);
 camera.rotation.order = "YXZ";
 // the warehouse lounge round the gear corner (lounge.ts): its shell, light, racking and the Poly Haven furniture
@@ -557,7 +561,7 @@ function frame(now: number) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   const gp = pad.poll();
-  if (gp.raw.length) states.poke();
+  if (gp.raw.length) { states.poke(); pokePower(); }
   if (states.isAway) { if (gp.raw.length) play(); }
   else if (phase === "menu") { if (padCard(gp, $("menu"), $("play")) === "start") play(); }
   else if (phase === "pause") { const card = states.active; if (card && padCard(gp, card, card.querySelector(".rs-resume")) === "start") play(); }
@@ -603,10 +607,11 @@ function frame(now: number) {
     l.positionX.value = room.you.x; l.positionY.value = EYE; l.positionZ.value = room.you.z;
     l.forwardX.value = f.x; l.forwardY.value = f.y; l.forwardZ.value = f.z;
   }
-  $("hint").textContent = now < flash.until ? flash.text : hint(room, a);
-  $("heard").textContent = (heard.playing ? `Playing: ${heard.chain.map((id) => { const p = room.studio.patch.placed.find((x) => x.id === id); return (p && gearOf(p)?.name) ?? id; }).join(" > ")}${hopText()}${heard.problems.length ? `. ${heard.problems[0]}` : ""}` : `Silent: ${heard.problems[0] ?? ""}`) +
-    (heard.wall.playing ? `. Sound wall playing, ${heard.wall.modules.length} modules${heard.wall.problems[0] ? `: ${heard.wall.problems[0]}` : ""}` : "");
-  renderer.render(scene, camera);
+  setText($("hint"), now < flash.until ? flash.text : hint(room, a));
+  setText($("heard"), (heard.playing ? `Playing: ${heard.chain.map((id) => { const p = room.studio.patch.placed.find((x) => x.id === id); return (p && gearOf(p)?.name) ?? id; }).join(" > ")}${hopText()}${heard.problems.length ? `. ${heard.problems[0]}` : ""}` : `Silent: ${heard.problems[0] ?? ""}`) +
+    (heard.wall.playing ? `. Sound wall playing, ${heard.wall.modules.length} modules${heard.wall.problems[0] ? `: ${heard.wall.problems[0]}` : ""}` : ""));
+  roomBusy = heard.playing || heard.wall.playing || guideCam.on;
+  if (drawNow(now)) renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
 

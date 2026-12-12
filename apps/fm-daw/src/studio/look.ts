@@ -32,6 +32,7 @@ import { inFootprint } from "./gear-wall.ts";
 import { MATERIALS, type Material } from "./sound.ts";
 import { ALL_LIGHTS, pickGraphics, qualityOf, type Graphics, type Quality, type Running } from "./graphics.ts";
 import type { StageLights } from "./stage-lights.ts";
+import { due, lowerCap, type PowerCap } from "../power.ts";
 import { loadYou, setYou } from "../you-keep.ts";
 
 export type { Quality };
@@ -2320,20 +2321,23 @@ export function dress(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera:
 
 /** Any room's look with the knobs that change while it runs (#6475): the render scale, frozen shadows and the frame cap. */
 export interface Governed extends Look { run(r: Running, level: number): void }
-export function runningLook(look: Look, renderer: THREE.WebGLRenderer, g: Graphics): Governed {
-  let now: Running & { level: number } = { scale: g.scale, freezeShadows: false, cap: g.cap, level: 0 }, size: [number, number] = [1, 1], last = 0;
+/** `power` (power-watch.ts powerNow) lowers the cap and the render scale further while idle or on battery. */
+export function runningLook(look: Look, renderer: THREE.WebGLRenderer, g: Graphics, power: () => PowerCap = () => ({ cap: 0, scale: 0 })): Governed {
+  let now: Running & { level: number } = { scale: g.scale, freezeShadows: false, cap: g.cap, level: 0 }, size: [number, number] = [1, 1], last = 0, shownScale = g.scale;
   renderer.setPixelRatio(Math.min(g.scale, devicePixelRatio)); // the open air sets its own: the knob wins
   return {
     quality: look.quality,
     render(cam) {
+      const p = power(), scale = p.scale ? Math.min(now.scale, p.scale) : now.scale;
+      if (scale !== shownScale) { shownScale = scale; renderer.setPixelRatio(Math.min(scale, devicePixelRatio)); look.resize(...size); }
       // a cap skips a draw, never the frame: walking and the clock still run every frame
-      if (now.cap) { const t = performance.now(); if (t - last < 1000 / now.cap - 2) return; last = t; }
+      const cap = lowerCap(now.cap, p.cap);
+      if (cap) { const t = performance.now(); if (!due(t, last, cap)) return; last = t; }
       look.render(cam);
     },
     resize(w, h) { size = [w, h]; look.resize(w, h); },
     stage: (l) => look.stage?.(l),
     run(r, level) {
-      if (r.scale !== now.scale) { renderer.setPixelRatio(Math.min(r.scale, devicePixelRatio)); look.resize(...size); }
       // frozen, the cans' shadow maps stop being drawn every frame: what stands still keeps its shadow, and no shader recompiles
       if (r.freezeShadows !== now.freezeShadows) { renderer.shadowMap.autoUpdate = !r.freezeShadows; renderer.shadowMap.needsUpdate = true; }
       now = { ...r, level };

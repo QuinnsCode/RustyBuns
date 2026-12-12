@@ -23,6 +23,7 @@ import { RustBox, rustCurve } from "./rust.ts";
 import { mountShell } from "../shell.ts";
 import { mountWay } from "../way.ts";
 import { mountScope } from "../scope-button.ts";
+import { pacer } from "../power-watch.ts";
 
 // The shared bar (shell.ts) first, so its account chip reads the login before the page's own sign-in (kept-page.ts)
 // takes an older page's one out of storage: the room pill in its name slot, the scope in tools, the look in settings.
@@ -129,6 +130,8 @@ floor.rotation.x = -Math.PI / 2;
 scene.add(floor);
 let model: THREE.Group | null = null;
 let yaw = 0.6, pitch = 0.25, dragging = false, lastX = 0, lastY = 0, idle = true;
+// battery (power.ts): idle or on battery the cabinet draws less, never while it is being turned
+const drawNow = pacer({ busy: () => dragging, ratio: { max: 2, set: (r) => renderer.setPixelRatio(r) } });
 
 function dispose(o: THREE.Object3D) {
   o.traverse((c) => { if (c instanceof THREE.Mesh) c.geometry.dispose(); });
@@ -147,7 +150,7 @@ function rebuild() {
   scene.add(model);
 }
 
-function frame() {
+function frame(now: number) {
   const w = canvas.clientWidth, hh = canvas.clientHeight;
   if (canvas.width !== Math.round(w * renderer.getPixelRatio()) || canvas.height !== Math.round(hh * renderer.getPixelRatio())) {
     renderer.setSize(w, hh, false);
@@ -159,7 +162,7 @@ function frame() {
   const [sw, sh, sd] = size(), r = (Math.max(sw, sh, sd) * (2.6 + explode * 1.2)) / Math.min(1, camera.aspect), y = sh / 2;
   camera.position.set(Math.sin(yaw) * Math.cos(pitch) * r, y + Math.sin(pitch) * r, Math.cos(yaw) * Math.cos(pitch) * r);
   camera.lookAt(0, y, 0);
-  renderer.render(scene, camera);
+  if (drawNow(now)) renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
 canvas.addEventListener("pointerdown", (e) => { dragging = true; idle = false; lastX = e.clientX; lastY = e.clientY; canvas.setPointerCapture(e.pointerId); });

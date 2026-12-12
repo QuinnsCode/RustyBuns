@@ -1,6 +1,6 @@
 // The You menu (src/you-menu.ts, #7385), in headless Chrome over CDP (scripts/chrome.ts): someone who picked a font
 // before this menu keeps it (the old key is read once and deleted); the chip beside the room pill opens on Sound, the
-// music level moved there is still set after a reload, and a long name typed as your show name is cut to 8 letters.
+// music level moved there is still set after a reload, and a long name typed as your show name is cut to 8 letters; Battery on Saver caps the room, Full power uncaps it.
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, openTab, until as pageUntil } from "../../../scripts/chrome.ts";
 import { chrome, hasChrome, useBrowser, vite } from "./browser-kit.ts";
@@ -43,5 +43,12 @@ test.skipIf(!hasChrome)("You: open it, change the music, reload, still set", asy
     await page(`(document.getElementById("qs-you-character").click(), 1)`);
     await page(`(() => { const i = document.querySelector("#qs-you-panel input.show"); i.value = "Bartholomew"; i.dispatchEvent(new Event("input", { bubbles: true })); return 1; })()`);
     expect(await page<string>(`document.querySelector("#qs-you .nm").textContent`)).toBe("Bartholo");
+
+    // (a script click is no pointer: the pointerdown says someone is here, so the room is not idle)
+    // Look > Battery: Saver caps the room at 60 a second and 1.25 pixels a point; Full power takes the caps off
+    await page(`(document.getElementById("qs-you-look").click(), document.querySelector('#qs-you-panel [data-power="saver"]').click(), document.body.dispatchEvent(new PointerEvent("pointerdown")), 1)`);
+    expect(await page<{ power: string; cap: number; scale: number }>("qjam.power()")).toMatchObject({ power: "saver", cap: 60, scale: 1.25 });
+    await page(`(document.querySelector('#qs-you-panel [data-power="full"]').click(), 1)`);
+    expect(await page<{ power: string; cap: number; scale: number }>("qjam.power()")).toMatchObject({ power: "full", cap: 0, scale: 0 });
   } finally { await tab.close(); }
 });
