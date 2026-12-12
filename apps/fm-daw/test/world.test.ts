@@ -662,7 +662,8 @@ test("grants: the leader lets one play, another plays one track only, another as
   }
   const [leadId, amyId, boId] = ids;
   const lastGrants = (ws: Sock) => ws.sent.filter((m) => m.t === "grants").at(-1);
-  expect(lastGrants(bo)).toEqual({ t: "grants", grants: { who: {}, maker: leadId }, asks: {}, here: [leadId, amyId, boId], peers: expect.any(Object) });
+  // each joins the queue order (src/stamps.ts) at the bottom, as they say hello
+  expect(lastGrants(bo)).toEqual({ t: "grants", grants: { who: {}, maker: leadId, order: [leadId, amyId, boId] }, asks: {}, here: [leadId, amyId, boId], peers: expect.any(Object) });
   expect(Object.values(lastGrants(bo).peers).sort()).toEqual([leadId, amyId, boId].sort());   // each live-line peer's person
   said(lead, { t: "init", project });
   said(lead, { t: "floor", state: "held" });                       // Hold: only the leader, until they grant
@@ -717,7 +718,8 @@ test("grants: the leader lets one play, another plays one track only, another as
   // the grants go to the bucket with the groove and come back after a reset
   for (const ws of [amy, bo, lead]) first.leave(ws);
   await settle();
-  expect(JSON.parse(bucket.get(`sesh/${room}.json`)!).grants).toEqual({ who: { [amyId]: ["play", "mix"] }, maker: leadId });
+  // the backup keeps the queue order beside the grants
+  expect(JSON.parse(bucket.get(`sesh/${room}.json`)!).grants).toEqual({ who: { [amyId]: ["play", "mix"] }, maker: leadId, order: [leadId, amyId, boId] });
   const fresh = await setup(worldEnv, room);
   const back = (await fresh.join({}, "c".repeat(32))).ws;
   fresh.world.webSocketMessage(back, JSON.stringify({ t: "hello", key: "c".repeat(48), name: "" }));

@@ -1622,7 +1622,7 @@ const player: Player = {
   project: () => project,
   rights: () => ({ ...rights, floor: status.floor ?? null }),
   live: (e) => live(e),
-  edit: (op: Op) => { net?.send(op); groove(apply(project, op)); },
+  edit: (raw: Op) => { const stamped = net?.stamp(raw) ?? raw; net?.send(stamped); groove(apply(project, stamped)); },
   ask: (can) => net?.grant({ t: "ask", can }),
   rewind: back.rewind,
   wait: (ms) => new Promise((r) => setTimeout(r, ms)),
@@ -1947,6 +1947,7 @@ if (here) net = connect({
   onTakeBytes(m) { if (takes.add(m)) syncTakes(project); },
   hello: () => ({ key: myKey(), name }),
   token,
+  now: () => band.time(),
 });
 
 // ---- input ----

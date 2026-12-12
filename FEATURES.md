@@ -2137,3 +2137,16 @@ On `/rooms.html`, the 3D view (or the blueprint) fills the window under the bar.
 - `test/rooms-full-view.test.ts` opens Add piece and both kinds of tabs at a laptop and a phone size.
 
 </details>
+
+### Two hands on one knob end on the same value for everyone
+
+In a Qollab Studio sesh, two people can turn the same knob at the same moment. Every screen now ends on the same value. The later turn wins, on the sesh's shared clock. For two turns at the same moment (within about 10 ms), the person higher in the room's **queue order** wins. The queue starts as the order people joined. The maker or a leader drags people up and down by the grip in the People panel, and the room keeps the order with its grants.
+
+<details><summary>More</summary>
+
+- `src/stamps.ts`: each last-writer-wins edit (a knob, a global, a track's mute, solo or name, an EQ, a track's notes or automation) carries `{ at, rank }`. `apply` (src/project.ts) puts an edit on only if its stamp beats the one kept for that thing, so the World and every page agree whatever order the edits arrive in.
+- The queue order is `order` in the grants (src/grants.ts). The World puts a stamp's rank back to its maker's real place if the stamp claims a higher one. The World drops the stamps when the room empties, so the saved song does not grow.
+- Edits are stamped only after the page's clock has synced. Agents and the remote send no stamp, and their edits go on as before.
+- `test/world-fuzz.test.ts`: eight seeds with every player on one knob, and one where the maker reorders the queue mid-sesh.
+
+</details>
