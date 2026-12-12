@@ -83,7 +83,8 @@ export function openCert(c: Cert, who: () => string | null) {
   print.type = "button"; print.className = "lbc-print"; print.innerHTML = iconSvg(PRINT, 16); print.append("Print or save as PDF");
   close.type = "button"; close.className = "lbc-close"; close.innerHTML = iconSvg(CLOSE, 16); close.append("Close");
   print.addEventListener("click", () => window.print());
-  close.addEventListener("click", () => d.close());
+  // gone at once: the dialog's own close event comes a task later
+  close.addEventListener("click", () => { d.close(); d.remove(); });
   d.addEventListener("close", () => d.remove());
   bar.append(print, close);
   d.append(paper, bar);
