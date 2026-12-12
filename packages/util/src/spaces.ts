@@ -129,7 +129,7 @@ export function spacesPanel({ box, space: sp, name, icon, say, join = joinVoice,
       },
       unsaid: (ch, id) => {
         const gone = (msgs.get(ch) ?? []).find((x) => x.id === id);
-        const drop = (list: SpaceMessage[]) => list.filter((x) => x.id !== id).map((x) => x.id === gone?.reply && x.replies ? { ...x, replies: x.replies - 1 || undefined } : x);
+        const drop = (list: SpaceMessage[]) => list.flatMap((x): SpaceMessage[] => (x.id === id ? [] : [x.id === gone?.reply && x.replies ? { ...x, replies: x.replies - 1 || undefined } : x]));
         msgs.set(ch, drop(msgs.get(ch) ?? []));
         if (ch === channel && view && view.kind !== "audit") view = { ...view, messages: drop(view.messages) } as typeof view;
         if (ch === channel) draw();

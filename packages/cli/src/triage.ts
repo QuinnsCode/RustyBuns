@@ -51,7 +51,7 @@ export function agentsOnPath(env: Record<string, string | undefined> = process.e
   const found = (cmd: string) => dirs.some((d) => exts.some((e) => {
     try { accessSync(join(d, cmd + e), constants.X_OK); return true; } catch { return false; }
   }));
-  return TRIAGE_AGENTS.filter((a) => found(a.command)).map((a) => a.id);
+  return TRIAGE_AGENTS.flatMap((a) => (found(a.command) ? [a.id] : []));
 }
 
 /** The prompt.md the agent reads: who started it, where the facts are, then the playbook. */

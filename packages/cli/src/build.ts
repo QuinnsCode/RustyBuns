@@ -558,7 +558,7 @@ export function desktopEntry(c: RustyBunsConfig, host: HostKind = "desktop"): st
     switch (b.type) {
       case "d1":
         meters[name] = "d1";
-        bind.push(`  ${name}: local.d1(${[b.databaseName, b.renamedFrom].filter(Boolean).map((n) => JSON.stringify(n)).join(", ")}),`);
+        bind.push(`  ${name}: local.d1(${[b.databaseName, b.renamedFrom].flatMap((n) => (n ? [JSON.stringify(n)] : [])).join(", ")}),`);
         if (b.migrationsDir) migrations.push([name, b.migrationsDir]);
         break;
       case "kv": bind.push(`  ${name}: local.kv(${JSON.stringify(name)}),`); meters[name] = "kv"; break;
@@ -571,7 +571,7 @@ export function desktopEntry(c: RustyBunsConfig, host: HostKind = "desktop"): st
         break;
       case "images": bind.push(`  ${name}: local.images(),`); break;
       case "queue": {
-        const q = `local.queue(${[b.queueName, b.renamedFrom].filter(Boolean).map((n) => JSON.stringify(n)).join(", ")})`;
+        const q = `local.queue(${[b.queueName, b.renamedFrom].flatMap((n) => (n ? [JSON.stringify(n)] : [])).join(", ")})`;
         // Consumer-only: no env binding, the consumer reads the queue itself.
         if (b.producer !== false) { bind.push(`  ${name}: ${q},`); meters[name] = "queue"; }
         const dlq = b.consumer ? c.bindings[b.consumer.deadLetterQueue ?? ""] : undefined;
@@ -980,7 +980,7 @@ export async function buildDesktop(c: RustyBunsConfig, opts: BuildOpts = {}) {
   const { migrationDirs, mountDirs: projectMounts } = embeddedDirs(c);
   const mountDirs = [...projectMounts, ...(nativeTags.length ? [NATIVE_STAGE] : [])];
   // Embedded dirs are keyed by basename, so two mounts named the same collide.
-  const names = [assets, ...migrationDirs, ...mountDirs, ...(d.server ? [APP_SERVER_DIR] : [])].filter(Boolean).map((p) => basename(p!));
+  const names = [assets, ...migrationDirs, ...mountDirs, ...(d.server ? [APP_SERVER_DIR] : [])].flatMap((p) => (p ? [basename(p)] : []));
   if (new Set(names).size !== names.length) throw new Error(`embedded directories must have distinct basenames: ${names.join(", ")}`);
   // Entrypoints beside .rustybuns/<host>.ts, so the binary has them at $bunfs/root/workers/.
   const workerFiles = workers.size ? await bundleWorkers(".rustybuns", "none") : [];

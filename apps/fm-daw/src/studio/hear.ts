@@ -46,7 +46,7 @@ export function stageSpl(speakers: readonly Speaker[], ears: Pick<Ears, "x" | "z
  * stage never drops more than BLEED_DB under the loudest's share, and only the STAGE_STREAMS loudest play at all.
  */
 export function stageMix(db: readonly number[], most = STAGE_STREAMS): number[] {
-  const kept = new Set(db.map((_, i) => i).filter((i) => db[i] > -Infinity).sort((a, b) => db[b] - db[a]).slice(0, most));
+  const kept = new Set(db.keys().filter((i) => db[i] > -Infinity).toArray().sort((a, b) => db[b] - db[a]).slice(0, most));
   if (!kept.size) return db.map(() => 0);
   const top = Math.max(...[...kept].map((i) => db[i]));
   const power = db.map((d, i) => (kept.has(i) ? 10 ** ((d - top) / 10) : 0)), sum = power.reduce((t, p) => t + p, 0);

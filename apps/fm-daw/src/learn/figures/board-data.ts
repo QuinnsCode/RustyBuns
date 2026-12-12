@@ -88,9 +88,10 @@ export function netsOf(json: unknown): Net[] {
     pins.push(`${parts.get(p.comp) ?? "?"}.${p.name}`);
     byKey.set(p.key, pins);
   }
-  return [...byKey].filter(([key, pins]) => pins.length > 1 || names.has(key)).map(([key, pins]) => {
+  return [...byKey].flatMap(([key, pins]) => {
+    if (pins.length < 2 && !names.has(key)) return [];
     const name = names.get(key);
-    return { name: name ?? pins.join(" · "), named: name !== undefined, pins };
+    return [{ name: name ?? pins.join(" · "), named: name !== undefined, pins }];
   });
 }
 

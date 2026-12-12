@@ -221,7 +221,7 @@ export function remakeJson(board: BoardId, swaps: Swaps, edits: readonly Edit[] 
 /** What the player changed, in a line: "D3 D4 LED (LED-RED-3MM), R3 4.7k". Empty for the stock board. */
 export function changes(board: BoardId, swaps: Swaps, edits: readonly Edit[] = []): string {
   const values = swapOptions(board, swaps).values ?? {};
-  const removed = new Set(edits.filter((e) => e.t === "remove").map((e) => e.part));
+  const removed = new Set(edits.flatMap((e) => (e.t === "remove" ? [e.part] : [])));
   return [...sockets(board).filter((s) => !s.parts.every((p) => removed.has(p))).flatMap((s) => {
     const v = swaps[s.id];
     if (s.kind === "clipper") return isClipper(v) ? [`${s.parts.join(" ")} ${CLIPPERS[v].label}${CLIPPERS[v].part ? ` (${CLIPPERS[v].part})` : " (left empty)"}`] : [];
@@ -269,11 +269,14 @@ export function remakeTsx(board: BoardId, tsx: string, swaps: Swaps, name: strin
     // A changed circuit: removed parts go, added ones come in after the last part, and the traces are written again.
     const isPart = (l: string) => /^\s*<(resistor|capacitor|diode|chip|potentiometer|inductor|transistor)\s/.test(l);
     const partName = (l: string) => /\sname="([^"]+)"/.exec(l)?.[1];
-    const added = edits.flatMap((e) => (e.t === "add" && e.kind && on.has(e.part) && !src.some((l) => isPart(l) && partName(l) === e.part) ? [e] : []))
-      .filter((e, i, all) => all.findIndex((x) => x.part === e.part) === i)
-      .map((e) => e.kind === "res" ? `    <resistor name="${e.part}" resistance="${printed("res", e.value ?? 0)}" footprint="0603" />`
+    const seen = new Set<string>();
+    const added = edits.flatMap((e) => {
+      if (e.t !== "add" || !e.kind || !on.has(e.part) || seen.has(e.part) || src.some((l) => isPart(l) && partName(l) === e.part)) return [];
+      seen.add(e.part);
+      return [e.kind === "res" ? `    <resistor name="${e.part}" resistance="${printed("res", e.value ?? 0)}" footprint="0603" />`
         : e.kind === "cap" ? `    <capacitor name="${e.part}" capacitance="${printed("cap", e.value ?? 0)}" footprint="0603" />`
-        : `    <diode name="${e.part}" footprint="sod123" />`);
+        : `    <diode name="${e.part}" footprint="sod123" />`];
+    });
     const lastPart = src.findLastIndex(isPart), traces = tracesOf(els);
     const kept = src.flatMap((l, i) => {
       if (/^\s*<trace\s/.test(l)) return [];

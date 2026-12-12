@@ -68,7 +68,7 @@ export function loreMarkdown(read: Read[]): string {
     "Each cryptid gets two points for each of: 3 papers or more, 3 different groups writing, a real tale with its sources,",
     "a tie to the Underkin or Deepcut, 2 credited pictures.", "",
     "| Group | Papers |", "| --- | --- |",
-    ...[...per].filter(([, n]) => n > 0).map(([o, n]) => `| ${o} | ${n} |`), "",
+    ...[...per].flatMap(([o, n]) => n > 0 ? [`| ${o} | ${n} |`] : []), "",
     "| Cryptid | Fate | Papers | Groups | Tale | Under | Pictures | Score |", "| --- | --- | --- | --- | --- | --- | --- | --- |",
   ];
   for (const c of ROSTER) {

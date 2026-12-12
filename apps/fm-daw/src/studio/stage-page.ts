@@ -559,7 +559,7 @@ export function mountStage(deps: StageDeps) {
     if (!placing || !def) return;
     const p = placing, staged = !!def.stage;
     menu.classList.add("sb-pick");
-    menu.innerHTML = PIECE.filter((a) => a.can(p, staged)).map((a) => `<button type="button" data-act="${a.act}">${a.glyph}<b>${esc(a.title)}</b>${a.keys ? `<kbd>${a.keys}</kbd>` : ""}</button>`).join("");
+    menu.innerHTML = PIECE.flatMap((a) => !a.can(p, staged) ? [] : `<button type="button" data-act="${a.act}">${a.glyph}<b>${esc(a.title)}</b>${a.keys ? `<kbd>${a.keys}</kbd>` : ""}</button>`).join("");
     menu.hidden = false;
     menu.style.left = `${Math.max(8, Math.min(x, innerWidth - menu.offsetWidth - 8))}px`;
     menu.style.top = `${Math.max(8, Math.min(y, innerHeight - menu.offsetHeight - 8))}px`;

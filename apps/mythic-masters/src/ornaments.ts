@@ -157,7 +157,7 @@ export function tear(seed = 5): { clip: string; svg: string } {
   }
   const clip = `polygon(0 0, ${pts.map(([x, y]) => `calc(100% - ${x.toFixed(1)}px) ${y.toFixed(1)}px`).join(", ")}, 100% 100%, 0 100%)`;
   const line = pts.map(([x, y], i) => `${i ? "L" : "M"}${(W - x).toFixed(1)} ${y.toFixed(1)}`).join("");
-  const hairs = pts.slice(1, -1).filter((_, i) => i % 2 === 0).map(([x, y]) => `M${(W - x).toFixed(1)} ${y.toFixed(1)}l${(2 + rand() * 3).toFixed(1)} ${(-2 - rand() * 3).toFixed(1)}`).join("");
+  const hairs = pts.slice(1, -1).values().filter((_, i) => i % 2 === 0).map(([x, y]) => `M${(W - x).toFixed(1)} ${y.toFixed(1)}l${(2 + rand() * 3).toFixed(1)} ${(-2 - rand() * 3).toFixed(1)}`).toArray().join("");
   // the spill: a blot near where the rip meets the right edge (in the margin, clear of the words), drops trailing off it
   const [bx, by] = pts[19]!, drops = Array.from({ length: 5 }, (_, i) => `<circle cx="${(W - bx - 12 - i * 5 + rand() * 3).toFixed(1)}" cy="${(by + 12 + i * 5 + rand() * 4).toFixed(1)}" r="${(2.4 - i * 0.35).toFixed(1)}"/>`).join("");
   const svg = `<svg viewBox="0 0 ${W} ${H + 20}" class="tear-art" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">`

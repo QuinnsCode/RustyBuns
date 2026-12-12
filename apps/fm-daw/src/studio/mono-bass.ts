@@ -28,4 +28,4 @@ export function withMonoBass(p: Project, kind: "mono" | "box" = "mono"): Project
 
 /** What a new note on `track` takes over from: the notes you hold on that track (by what holds them), to let up first. */
 export const monoSteal = (holding: ReadonlyMap<string, { track: number }>, track: number): string[] =>
-  [...holding].filter(([, h]) => h.track === track).map(([by]) => by);
+  [...holding].flatMap(([by, h]) => (h.track === track ? [by] : []));

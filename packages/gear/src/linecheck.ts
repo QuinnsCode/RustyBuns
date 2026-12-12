@@ -73,10 +73,10 @@ export function lineCheck(placed: readonly Placed[], cables: readonly KeyedCable
 
 /** The faults a line check leaves, as problems: what is still wrong on the list. */
 export function lineProblems(heard: readonly Heard[]): Problem[] {
-  return heard.filter((h) => !h.ok).map((h) => ({
+  return heard.flatMap((h): Problem[] => (h.ok ? [] : [{
     kind: h.sound === "hum" ? "hum" : h.sound === "crackle" ? "crackle" : h.on === null ? "dead" : "crossed",
     items: [h.source],
     jack: "xlr-out",
     message: h.why ?? `${h.what} is not right`,
-  }));
+  }]));
 }

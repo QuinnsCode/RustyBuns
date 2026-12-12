@@ -1477,7 +1477,7 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
                   onNotes={(notes: Note[], group?: string) => {
                     const g = group ?? `lanes:${++laneEdits.current}`;
                     drums.forEach((i, r) => {
-                      const mine = notes.filter((n) => lane(n.m) === i).map((n) => ({ ...n, m: project.tracks[i].root }));
+                      const mine = notes.flatMap((n) => (lane(n.m) === i ? [{ ...n, m: project.tracks[i].root }] : []));
                       const was = shown[r].notes.map((n) => ({ ...n, m: project.tracks[i].root }));
                       if (JSON.stringify([...mine].sort(byStart)) !== JSON.stringify([...was].sort(byStart))) commit({ t: "notes", track: i, notes: shown[r].back(mine) }, { group: g });
                     });

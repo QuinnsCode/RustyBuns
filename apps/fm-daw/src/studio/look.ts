@@ -2092,8 +2092,11 @@ export function practicals(def: StudioDef): [number, number][] {
   if (w > 16 || d > 16) return [];
   const inset = 0.45, near = (p: [number, number]) => Math.min(Infinity, ...def.spots.map((s) => Math.hypot(p[0] - s.at[0], p[1] - s.at[1])));
   const free = ([[-1, -1], [1, -1], [-1, 1], [1, 1]] as const)
-    .map(([sx, sz]): [number, number] => [sx * (w / 2 - inset), sz * (d / 2 - inset)])
-    .filter((p) => near(p) > 1.4 && def.walls.every((wl) => toSegment(p, wl.from, wl.to) > 0.5) && (def.props ?? []).every((q) => !propBlocks(q) || Math.hypot(p[0] - q.at[0], p[1] - q.at[1]) > Math.max(q.w, q.d) / 2 + 0.35));
+    .flatMap(([sx, sz]): [number, number][] => {
+      const p: [number, number] = [sx * (w / 2 - inset), sz * (d / 2 - inset)];
+      const clear = near(p) > 1.4 && def.walls.every((wl) => toSegment(p, wl.from, wl.to) > 0.5) && (def.props ?? []).every((q) => !propBlocks(q) || Math.hypot(p[0] - q.at[0], p[1] - q.at[1]) > Math.max(q.w, q.d) / 2 + 0.35);
+      return clear ? [p] : [];
+    });
   return free.sort((a, b) => near(b) - near(a)).slice(0, 2);
 }
 

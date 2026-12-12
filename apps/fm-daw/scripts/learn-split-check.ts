@@ -32,10 +32,11 @@ export function lessonMarks(heads = readFileSync(HEADS, "utf8")): { file: string
 /** What each built page loads up front: its module scripts and modulepreload links, as asset paths. */
 export function upFront(html: string): string[] {
   const tags = [...html.matchAll(/<(script|link)\b[^>]*>/g)].map((m) => m[0]);
-  return tags
-    .filter((t) => t.startsWith("<script") ? /type="module"/.test(t) : /rel="modulepreload"/.test(t))
-    .map((t) => /(?:src|href)="\/?([^"]+\.js)"/.exec(t)?.[1])
-    .filter((p): p is string => !!p);
+  return tags.flatMap((t) => {
+    const wanted = t.startsWith("<script") ? /type="module"/.test(t) : /rel="modulepreload"/.test(t);
+    const p = wanted ? /(?:src|href)="\/?([^"]+\.js)"/.exec(t)?.[1] : undefined;
+    return p ? [p] : [];
+  });
 }
 
 export interface Found { problems: string[]; chunks: number }
@@ -59,7 +60,7 @@ export function check(dist: string, marks: { file: string; mark: string }[], wor
   if (!pages.length) problems.push(`${dist}: no built pages`);
   const owner = new Map<string, string>();
   for (const { file, mark } of marks) {
-    const holders = [...js].filter(([, text]) => text.includes(mark)).map(([p]) => p);
+    const holders = [...js].flatMap(([p, text]) => (text.includes(mark) ? [p] : []));
     if (!holders.length) problems.push(`${file}: its text is in no chunk ("${mark.slice(0, 40)}...")`);
     for (const h of holders) {
       const pagesOf = eager.get(h);

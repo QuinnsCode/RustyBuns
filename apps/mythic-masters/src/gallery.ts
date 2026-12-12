@@ -112,7 +112,7 @@ export function gallery(scene: THREE.Scene, camera: THREE.PerspectiveCamera, ros
   let tick = 0, still = false;
   return {
     /** Settles once every beast on the page has loaded (or failed to), so a shot is taken of a full grid. */
-    ready: () => Promise.all(pending).then(() => stands.filter((s) => !s.beast).map((s) => s.id)),
+    ready: () => Promise.all(pending).then(() => stands.flatMap((s) => s.beast ? [] : [s.id])),
     names: shown.map((c) => c.name),
     /** Each beast on the page: what its files say (null until they load). */
     stands: stands as readonly Stand[],

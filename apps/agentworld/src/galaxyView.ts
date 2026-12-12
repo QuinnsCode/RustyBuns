@@ -515,13 +515,13 @@ const until = async (ok: () => boolean, ms = 10_000) => {
  *  eight around it, what the plot you stand on is, and what each plot in the scene shows (land, picture, town, open). */
 export function galaxyState() {
   // Got ready before the click: how far, whose lands are read (by plot id), and whether your own is (before a plot).
-  const ready = { now: preload, lands: [...lands].filter(([, l]) => l !== null).map(([id]) => id), early: warm?.early !== undefined && warm.early !== null };
+  const ready = { now: preload, lands: lands.entries().filter(([, l]) => l !== null).map(([id]) => id).toArray(), early: warm?.early !== undefined && warm.early !== null };
   if (!g) return { preload: ready, in: false, ready: false, look: null, building: false, error: null, me: null, plot: null, pos: null, plots: [], players: [], live: null, shows: {}, signing: false, signs: {}, air: null, passport: passportState(null) };
   const s = g;
   return {
     preload: ready,
     in: true, ready: s.me !== null, look: s.look, building: s.shop !== null, error: s.error, me: s.me, plot: { ...s.plot }, pos: { ...s.pos },
-    plots: [...s.plots.values()].filter((p) => near(p, s.plot)).map((p) => ({ ...p, mine: s.me !== null && p.id === s.me.id })),
+    plots: s.plots.values().filter((p) => near(p, s.plot)).map((p) => ({ ...p, mine: s.me !== null && p.id === s.me.id })).toArray(),
     players: visible(s).map((p) => ({ ...p })),
     live: { ...s.live, files: s.live.files.map((f) => ({ ...f })) },
     shows: s.scene?.shows() ?? {},

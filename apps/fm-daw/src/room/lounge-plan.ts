@@ -115,6 +115,6 @@ export const BAY_SOLIDS: Rect[] = [
   { cx: (RACKING.x0 + RACKING.x1) / 2, cz: (RACKING.bays[0]![0] + RACKING.bays[RACKING.bays.length - 1]![1]) / 2, hw: (RACKING.x1 - RACKING.x0) / 2, hd: (RACKING.bays[RACKING.bays.length - 1]![1] - RACKING.bays[0]![0]) / 2, turn: 0 },
   ...POSTS.map(([cx, cz]) => ({ cx, cz, hw: 0.12, hd: 0.12, turn: 0 })),
   ...PIECES.flatMap((p) => (p.foot && p.on === undefined ? [turned(p.at[0], p.at[1], p.foot, p.yaw)] : [])),
-  ...CASES.filter((c) => !c.y).map((c) => turned(c.at[0], c.at[1], [c.size[0], c.size[2]], c.yaw)),
+  ...CASES.flatMap((c) => (c.y ? [] : [turned(c.at[0], c.at[1], [c.size[0], c.size[2]], c.yaw)])),
   ...PEDAL_ROOM_SOLIDS,
 ];

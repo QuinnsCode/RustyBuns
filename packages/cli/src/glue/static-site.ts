@@ -54,7 +54,7 @@ export function jekyllExcludes(own: unknown): string[] {
 export function jekyllDefaults(layouts: string[], own: unknown): unknown[] {
   const pick = (...names: string[]) => names.find((n) => layouts.includes(n));
   const ours = ([["pages", pick("page", "default")], ["posts", pick("post", "default")]] as const)
-    .filter(([, layout]) => layout).map(([type, layout]) => ({ scope: { path: "", type }, values: { layout } }));
+    .flatMap(([type, layout]) => (layout ? [{ scope: { path: "", type }, values: { layout } }] : []));
   return ours.length ? [...ours, ...(Array.isArray(own) ? own : [])] : [];
 }
 
@@ -117,6 +117,6 @@ export function jekyllPagesPlugins(files: string[], read: (f: string) => string)
  */
 export function jekyllPlugins(uses: PagesPluginUse[], own: unknown): string[] {
   const mine = Array.isArray(own) ? own.map(String) : [];
-  const add = uses.map((u) => u.plugin).filter((p) => !mine.includes(p));
+  const add = uses.flatMap(({ plugin }) => (mine.includes(plugin) ? [] : [plugin]));
   return add.length ? [...mine, ...add] : [];
 }

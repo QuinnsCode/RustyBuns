@@ -99,6 +99,6 @@ export function feedback(l: Loop): Feedback {
   let i = 0;
   bands.forEach((db, j) => { if (db > bands[i]!) i = j; });
   const worst = { hz: BANDS[i]!, db: bands[i]! };
-  const ringing = BANDS.map((hz, j) => ({ hz, db: bands[j]! })).filter((b) => b.db > 0).sort((a, b) => b.db - a.db).map((b) => b.hz);
+  const ringing = BANDS.flatMap((hz, j) => (bands[j]! > 0 ? [{ hz, db: bands[j]! }] : [])).sort((a, b) => b.db - a.db).map((b) => b.hz);
   return { bands, worst, ringing, margin: -worst.db };
 }

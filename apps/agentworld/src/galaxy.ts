@@ -325,7 +325,7 @@ export class Galaxy {
   async around(x: number, y: number, r: number): Promise<Plot[]> {
     const cells: { x: number; y: number; n: number }[] = [];
     for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) cells.push({ x: x + dx, y: y + dy, n: cellOf(x + dx, y + dy) });
-    const got = await this.kv.get(cells.filter((c) => c.n > 0).map((c) => `c:${c.n}`));
+    const got = await this.kv.get(cells.flatMap((c) => (c.n > 0 ? [`c:${c.n}`] : [])));
     const held = cells.map((c) => check(Cell, got.get(`c:${c.n}`)));
     const signed = await this.signs.versions(held.map((cell) => cell?.owner ?? ""));
     return cells.map((c, i) => {

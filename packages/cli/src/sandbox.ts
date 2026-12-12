@@ -128,7 +128,7 @@ function repoRoot(dir: string): string | undefined {
  *  `.alchemy/state` only links to. */
 export function deniedPaths(cwd: string, home = homedir(), env: Record<string, string | undefined> = process.env): string[] {
   const root = repoRoot(cwd);
-  const roots = [...new Set([cwd, root].filter((d): d is string => !!d).map(real))];
+  const roots = [...new Set([cwd, root].flatMap((d) => (d ? [real(d)] : [])))];
   const wrangler = wranglerLoginFiles(env, real(home)).map((f) => dirname(dirname(f)));
   const shared = root ? sharedStateBase(root) : null;
   return [...new Set([...HOME_SECRETS.map((p) => join(real(home), p)), ...wrangler,

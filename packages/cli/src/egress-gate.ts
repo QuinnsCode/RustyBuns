@@ -154,7 +154,7 @@ export function forward(listen: number, to: { hostname: string; port: number }):
 
 /** Refused hosts out of the gate's log lines, and the line to add to the list for each. */
 export function refusedSummary(lines: string[], binding: string): string {
-  const hosts = [...new Set(lines.filter((l) => l.includes("⛔")).map((l) => l.split(/\s+/)[2]!))];
+  const hosts = [...new Set(lines.flatMap((l) => (l.includes("⛔") ? [l.split(/\s+/)[2]!] : [])))];
   if (!hosts.length) return "egress  nothing was refused";
   return `egress  refused ${hosts.length} host${hosts.length === 1 ? "" : "s"}: ${hosts.join(", ")}\negress  if ${hosts.length === 1 ? "it" : "they"} should be allowed, add ${hosts.map((h) => JSON.stringify(h)).join(", ")} to ${binding}'s egress hosts`;
 }

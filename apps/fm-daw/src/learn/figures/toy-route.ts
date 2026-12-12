@@ -18,7 +18,7 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
   let side = dataPick(el, "side", SIDES) ?? "both";
   let playing = false;
   const pal = palette();
-  const first = FIRST.map((pin) => nets.findIndex((n) => n.pins.includes(pin))).filter((i, k, a) => i >= 0 && a.indexOf(i) === k);
+  const first = [...new Set(FIRST.map((pin) => nets.findIndex((n) => n.pins.includes(pin))))].filter((i) => i >= 0);
   const order = [...first, ...nets.map((_, i) => i).filter((i) => !first.includes(i))];
   // every trace's start and length along the whole laying, in that order
   const plan = order.flatMap((n) => board.traces.map((tr, i) => ({ tr, i, n })).filter((t) => traceNet[t.i] === n));

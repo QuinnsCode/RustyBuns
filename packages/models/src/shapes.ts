@@ -130,7 +130,7 @@ export function part(name: string, pieces: Piece[], palette: Palette, m?: THREE.
   const slots = [...new Set(pieces.map((p) => p.slot))];
   for (const slot of slots) {
     // corners that share a place and a normal become one vertex again, which keeps the file small
-    let geo = mergeGeometries(pieces.filter((p) => p.slot === slot).map((p) => p.geo))!;
+    let geo = mergeGeometries(pieces.flatMap((p) => (p.slot === slot ? [p.geo] : [])))!;
     if (m) geo.applyMatrix4(m);
     geo = mergeVertices(geo);
     const [color, roughness, metalness, glow] = palette[slot];

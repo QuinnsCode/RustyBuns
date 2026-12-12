@@ -148,9 +148,8 @@ const ladder = (p: LearnPath) => { const first = pathLessons(p)[0]; return CONCE
  *  the Explore tracks in LEARN_PATHS order. A path whose first lesson lands tomorrow shows up by itself. */
 export const HOW_IT_WORKS: readonly LearnPath[] = LEARN_PATHS
   .filter((p) => p.id !== "setup" && pathLessons(p).length > 0)
-  .map((p, i) => ({ p, i }))
-  .sort((a, b) => (a.p.level === b.p.level ? (a.p.level === "path" ? ladder(a.p) - ladder(b.p) : a.i - b.i) : a.p.level === "path" ? -1 : 1))
-  .map(({ p }) => p);
+  // sort is stable: Explore tracks keep their LEARN_PATHS order
+  .sort((a, b) => (a.level === b.level ? (a.level === "path" ? ladder(a) - ladder(b) : 0) : a.level === "path" ? -1 : 1));
 
 export type PathId = "learn" | "planner" | "daw" | "instruments" | "amps" | "builder" | "speakers" | "playground" | "event";
 export interface Path {
