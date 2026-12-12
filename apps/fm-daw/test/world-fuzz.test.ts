@@ -48,7 +48,8 @@ class Page {
   }
 }
 
-const tick = () => new Promise((r) => setTimeout(r, 2));
+// The World's 1 ms leave grace (LEAVE_GRACE_MS) is a timer inside it with nothing to await: this lets it run out.
+const tick = () => new Promise((r) => setTimeout(r, 2)); // sleep: past the leave grace, so the rejoin is a fresh join
 
 for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
   test(`fuzz seed ${seed}: players drop and come back mid-sesh, and every page ends on the World's groove`, async () => {
