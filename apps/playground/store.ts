@@ -1,7 +1,7 @@
 // The walk-in store: the same shelves as the flat wall below it, built in three.js as a video store in the empty yellow rooms (the
 // owner's "backrooms" ask, and their photos of real stores): yellow paper walls, a tiled ceiling full of light panels, dark
 // blue-grey carpet, a haze. Each section is an aisle between freestanding double-sided units with blue slatwall end caps and a sign
-// hanging over its mouth; empty aisles go on past them into the haze, then the store starts again (it loops). Along the back wall: tapered units,
+// hanging over its mouth; numbered aisles, stocked with the catalog again, go on past them into the haze, then the store starts again (it loops). Along the back wall: tapered units,
 // the store's name and a TV per aisle. Every app is a tape standing face out on a shelf, its insert drawn here from its screenshot.
 // You walk the front walkway between aisles (← →), walk in (↑) and turn to the left or right shelf (← →), back out (↓); buttons
 // and swipes do the same. The page hands over what is on the shelves as `window.__stock` and says "store:stock" when a search
@@ -386,6 +386,10 @@ if (ok && box && canvas) {
     fontsReady = brandFonts(sections.flatMap((s) => s.apps));
     // Aisles: one per section, then empty ones going on into the haze. Unit i stands at x = i * pitch; aisle j runs between units j and j+1.
     const count = sections.length + EMPTY;
+    // The numbered aisles past the sections carry the whole catalog again, ten tapes each, picking up where the last left off and
+    // wrapping round, so no shelf in the store stands bare and every app is down one of them too.
+    const all = sections.flatMap((s) => s.apps);
+    const extra = (k: number) => (all.length ? Array.from({ length: 10 }, (_, i) => all[(k * 10 + i) % all.length] ?? []).flat() : []);
     const right = count * G.pitch;
     for (let i = 0; i < count; i++) gondola(i * G.pitch);
     aisles = Array.from({ length: count }, (_, j) => {
@@ -393,11 +397,13 @@ if (ok && box && canvas) {
       const x = j * G.pitch + G.pitch / 2;
       const name = s ? [s.sign[0], s.sign[1]].filter(Boolean).join(" ") : `Aisle ${j + 1}`;
       const reach: Record<-1 | 1, Reach> = { [-1]: [0, 0], 1: [0, 0] };
-      if (s) {
-        const half = Math.ceil(s.apps.length / 2);
-        reach[-1] = stockFace(s.apps.slice(0, half), j * G.pitch, 1);
-        reach[1] = stockFace(s.apps.slice(half), (j + 1) * G.pitch, -1);
-        if (s.apps[0]) tvOf(world, s.apps[0], x, 2.62, 0.52);
+      const apps = s ? s.apps : extra(j - sections.length);
+      if (apps.length) {
+        // Half each side; a lone tape stands on both, so neither shelf is bare.
+        const half = Math.ceil(apps.length / 2);
+        reach[-1] = stockFace(apps.slice(0, half), j * G.pitch, 1);
+        reach[1] = stockFace(apps.length > 1 ? apps.slice(half) : apps, (j + 1) * G.pitch, -1);
+        if (s && s.apps[0]) tvOf(world, s.apps[0], x, 2.62, 0.52);
       }
       // The sign hanging over the aisle's mouth: the section's name, or just its number.
       const face = signFace(1.3, 0.34, s ? s.sign : [`Aisle ${j + 1}`], s ? "#1c3fa8" : "#2a3550", ["#ffffff", "#c9d3ea"], ["#ffd23f", "#8a6a00"]);
