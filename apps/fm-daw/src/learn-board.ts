@@ -3,7 +3,8 @@
 // skippable; then it lists the paths in the order the answers give: the best fit on top, then the other fits, the
 // rest behind "See everything". "Tune my view again" asks again. A path with no lessons yet is a "coming soon" card.
 // Two pages (#7940): page 1 is the shelf and the cards; a card or a spine goes to page 2, that path alone (its lessons and
-// one Start / Carry on), with ?path=<id> in the URL so the browser's Back comes back to page 1.
+// one Start / Carry on), with ?path=<id> in the URL so the browser's Back comes back to page 1. Under the
+// cards, the map of where each path sits (learn-map.ts) and the certificates (learn-certs.ts); a dot goes to page 2 too.
 // Laid out as a book: a shelf of spines on top (one per path still to read), each path a volume whose lessons are
 // entries with a drawn plate (learn/plates.ts), a row per group that scrolls sideways. A path whose every lesson is
 // finished moves off the shelf into "Finished" at the bottom. Kept in this browser, no account.
@@ -11,7 +12,9 @@ import "./learn-board.css";
 import { check } from "@rustybuns/util/guard";
 import { learnDone } from "./lessons-done.ts";
 import { plate } from "./learn/plates.ts";
-import { ICON, iconSvg, learnPathOf, TOUR_PAGE, type LearnPath } from "./paths.ts";
+import { certShelf, certTile } from "./learn-certs.ts";
+import { pathMap } from "./learn-map.ts";
+import { ICON, iconSvg, LEARN_PATHS, learnPathOf, TOUR_PAGE, type LearnPath } from "./paths.ts";
 import { arrange, keepLearnView, LearnView, learnView, QUIZ, SAY, tuned } from "./learn-view.ts";
 
 // lucide (ISC): sliders-horizontal, sparkles, compass
@@ -56,9 +59,11 @@ function lessonList(p: LearnPath): Node {
   return box;
 }
 
-/** Mount the board in `box`. `body` draws a path's lessons on its page (the Green Room's trail); the default is a list. */
-export function mountLearnBoard(box: HTMLElement, o: { body?: (p: LearnPath) => Node } = {}) {
+/** Mount the board in `box`. `body` draws a path's lessons on its page (the Green Room's trail); the default is a list.
+ *  `who` is the name on a certificate (learn-certs.ts). */
+export function mountLearnBoard(box: HTMLElement, o: { body?: (p: LearnPath) => Node; who?: () => string | null } = {}) {
   let view = learnView();
+  const who = o.who ?? (() => null);
   const keep = (next: unknown) => { view = check(LearnView, next) ?? view; keepLearnView(view); draw(); };
 
   function quiz(): HTMLElement {
@@ -151,7 +156,10 @@ export function mountLearnBoard(box: HTMLElement, o: { body?: (p: LearnPath) => 
     start.innerHTML = iconSvg(ICON.play, 18);
     start.append(!next ? "Read it again" : next === ls[0] ? "Start" : "Carry on", el("span", "lb-start-what", (next ?? ls[0]!).name));
     top.append(start);
-    sec.append(back, top, (o.body ?? lessonList)(p));
+    // its certificate beside the head: earned, or how far along (learn-certs.ts)
+    const intro = el("div", "lb-volume-top");
+    intro.append(top, certTile({ kind: "path", path: p }, done, who));
+    sec.append(back, intro, (o.body ?? lessonList)(p));
     return sec;
   }
 
@@ -172,7 +180,9 @@ export function mountLearnBoard(box: HTMLElement, o: { body?: (p: LearnPath) => 
     const done = learnDone(), shown = arrange(view).filter((s) => !s.hidden);
     const reading = shown.filter((s) => !finished(s.path, done)), read = shown.filter((s) => finished(s.path, done));
     for (const s of reading) list.append(card(s.path));
-    wrap.append(bar, shelf(reading.map((s) => s.path)), list);
+    // under the cards: where each path sits (learn-map.ts), then the certificates (learn-certs.ts)
+    const withLessons = LEARN_PATHS.filter((p) => lessonsOf(p).length);
+    wrap.append(bar, shelf(reading.map((s) => s.path)), list, pathMap(withLessons, (p) => finished(p, done), (p) => go(p.id)), certShelf(withLessons, done, who));
     if (read.length) {
       // a path read to the end leaves the shelf: its volume waits here, folded, to read again
       const fin = el("section", "lb-finished"), h = el("h3");
