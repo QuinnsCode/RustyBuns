@@ -309,6 +309,11 @@ body:has(.lesson-ask.lesson-float) .sesh { margin-bottom: calc(46 * var(--u, 1px
 .fader output { font: 500 calc(.74 * var(--rem, 1rem)) var(--mono); text-align: right; color: var(--dim); white-space: nowrap; }
 .fader.learn { outline: 1px dashed var(--edge); outline-offset: calc(2 * var(--u, 1px)); border-radius: calc(4 * var(--u, 1px)); cursor: crosshair; }
 .fader.learn.armed { outline: calc(2 * var(--u, 1px)) solid var(--track); }
+/* the machine's knobs (PatchEditor's MachineKnobs): one box the panel's width, knobs side by side where they fit, the voice's name on one line */
+.voice.machine-knobs { grid-template-columns: minmax(0, 1fr); }
+.machine-knobs .op { grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(240 * var(--u, 1px))), 1fr)); column-gap: calc(16 * var(--u, 1px)); }
+.machine-knobs legend { flex-wrap: wrap; column-gap: calc(8 * var(--u, 1px)); row-gap: 0; }
+.machine-knobs legend .silk { white-space: nowrap; }
 .fader output.cc { color: color-mix(in srgb, var(--track) var(--track-text), var(--ink)); }
 .learn-map { display: flex; flex-wrap: wrap; gap: calc(4 * var(--u, 1px)); margin: 0; padding: 0; list-style: none; font: 500 calc(.72 * var(--rem, 1rem)) var(--mono); }
 .learn-map li { display: flex; align-items: center; gap: calc(4 * var(--u, 1px)); padding: 1px calc(4 * var(--u, 1px)) 1px calc(6 * var(--u, 1px)); background: var(--raised); border: 1px solid var(--edge); border-radius: calc(4 * var(--u, 1px)); }

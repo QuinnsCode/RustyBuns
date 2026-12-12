@@ -10,6 +10,8 @@ import { randomAvatar } from "@rustybuns/util/avatar";
 import { gear, gearLook, type GearId } from "@rustybuns/models/gear";
 import { fromAvatar, human, paintedLook, type Human } from "@rustybuns/models/human";
 import type { SectorId } from "./paths.ts";
+import { due, lowerCap } from "./power.ts";
+import { powerNow } from "./power-watch.ts";
 
 const look = gearLook();
 const mat = (color: number, roughness = 0.85, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
@@ -166,7 +168,8 @@ export function mountDioramas() {
   function tick(now: number) {
     frame = 0;
     if (!front || document.hidden) return;
-    if (now - last >= 1000 / 30) { t += Math.min(0.1, (now - last) / 1000 || 0); last = now; draw(front, t); }
+    // 30 a second at most, fewer idle or on battery (power.ts); it only sways for looks, so it is never busy
+    if (due(now, last, lowerCap(30, powerNow().cap))) { t += Math.min(0.1, (now - last) / 1000 || 0); last = now; draw(front, t); }
     else if (!last) last = now;
     if (!still) frame = requestAnimationFrame(tick);
   }
