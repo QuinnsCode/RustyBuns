@@ -46,9 +46,10 @@ export type Part =
   /**
    * A resistor something else moves: a light-dependent resistor under a lamp or LED, a JFET's channel
    * under its gate, a pot under a foot. Control `ctl` (0 to 1, set by `setCtl` or a rig's `Mod`)
-   * sweeps it from `hi` ohms at 0 to `lo` at 1, on a log scale.
+   * sweeps it from `hi` ohms at 0 to `lo` at 1, on a log scale. A `switch` (a CD4066's channel) doesn't sweep:
+   * it is `hi` below 0.5 (its control under half the supply) and `lo` from there up.
    */
-  | { kind: "VarR"; a: string; b: string; ctl: string; hi: number; lo: number }
+  | { kind: "VarR"; a: string; b: string; ctl: string; hi: number; lo: number; switch?: boolean }
   /** A triode: plate, grid, cathode. A 12AX7 unless `tube` says otherwise. */
   | { kind: "Triode"; p: string; g: string; k: string; tube?: TubeName }
   /** An inductor, with its wire's resistance (`ohms`, default 1) in series. */
@@ -226,7 +227,7 @@ function legs(p: Part, opamp: number): string[] {
 }
 
 /** A part's kind number, values (defaults filled in) and flag, as the Rust layout carries them. */
-function values(p: Part): [number, number[], number] {
+function values(p: Part, slot = 0): [number, number[], number] {
   switch (p.kind) {
     case "R": return [0, [p.ohms], p.noisy ? 1 : 0];
     case "C": return [1, [p.farads], 0];
@@ -240,7 +241,7 @@ function values(p: Part): [number, number[], number] {
     case "Pot": return [9, [p.ohms, Math.min(1, Math.max(0, p.at ?? 0.5)), Math.max(0, TAPERS.indexOf(p.taper ?? "lin"))], 0];
     case "LDR": return [10, [p.dark ?? 1e6, p.lit ?? 1e3, p.rise ?? 0.0025, p.fall ?? 0.035, p.lamp ?? 0], 0];
     case "OTA": return [11, [], 0];
-    case "VarR": return [12, [p.hi, p.lo], 0];
+    case "VarR": return [12, [p.hi, p.lo, slot], p.switch ? 1 : 0];
     case "I": return [13, [p.amps], 0];
     case "MOSFET": { const q = mosfet(p); return [14, [q.beta, q.vth, q.lambda], q.p ? 1 : 0]; }
   }
@@ -296,22 +297,29 @@ export function nodeNumbers(net: Netlist): Map<string, number> {
   return nodes;
 }
 
+/** Each control's slot, in the order its first `VarR` comes: how `Circuit` and `encodeNetlist` number them. */
+export function controlSlots(net: Netlist): Map<string, number> {
+  const slots = new Map<string, number>();
+  for (const p of net.parts) if (p.kind === "VarR" && !slots.has(p.ctl)) slots.set(p.ctl, slots.size);
+  return slots;
+}
+
 /**
  * A netlist as numbers for the Rust solver (native/crates/q_amp/src/solver.rs):
  * `[nodes, input, output, parts]`, then 12 per part, `[kind, n0, n1, n2, n3, v0 … v5, flag]`,
  * ground −1. Nodes are numbered in the order `Circuit` numbers them, defaults filled in.
  */
 export function encodeNetlist(net: Netlist): Float64Array {
-  const nodes = nodeNumbers(net);
+  const nodes = nodeNumbers(net), slots = controlSlots(net);
   const node = (name: string): number => nodes.get(name) ?? -1;
   const rows: number[][] = [];
   let opamps = 0;
   for (const p of net.parts) {
-    if (p.kind === "VarR" || p.kind === "I" || (p.kind === "Opamp" && p.rail === 0)) {
-      throw new Error(`the Rust solver has no ${p.kind === "Opamp" ? "rail-less op-amp" : p.kind === "I" ? "current source" : p.kind} yet`);
+    if (p.kind === "I" || (p.kind === "Opamp" && p.rail === 0)) {
+      throw new Error(`the Rust solver has no ${p.kind === "Opamp" ? "rail-less op-amp" : "current source"} yet`);
     }
     if (p.kind === "Triode" && (p.tube ?? "12AX7") !== "12AX7") throw new Error(`the Rust solver has only the 12AX7, not ${p.tube}`);
-    const ns = legs(p, opamps).map(node), [kind, vals, flag] = values(p);
+    const ns = legs(p, opamps).map(node), [kind, vals, flag] = values(p, p.kind === "VarR" ? slots.get(p.ctl) : 0);
     if (p.kind === "Opamp") opamps++;
     rows.push([kind, ...ns, ...Array(4 - ns.length).fill(0), ...vals, ...Array(6 - vals.length).fill(0), flag]);
   }
@@ -391,9 +399,9 @@ export class Circuit {
   private ldrs: { r: number; led: number; la: number; lk: number; lamp: number; dark: number; lit: number; up: number; down: number; light: number }[] = [];
   /** Each port's current after the last step or settle (an LED's, for its LDR). */
   private iNow: Float64Array;
-  /** `VarR`s: their `vres` index and the control slot they listen to, swept on a log scale from `hi`. */
-  private varRs: { r: number; slot: number; lnHi: number; lnSpan: number }[] = [];
-  private ctlSlots = new Map<string, number>();
+  /** `VarR`s: their `vres` index and the control slot they listen to, swept on a log scale from `hi` (a switch: `hi` or `lo`). */
+  private varRs: { r: number; slot: number; lnHi: number; lnSpan: number; sw: boolean; hi: number; lo: number }[] = [];
+  private ctlSlots: Map<string, number>;
   private K = 0;
   // Port-space Newton: the inverted linear matrix (column-major), W = A⁻¹U and H = VᵀA⁻¹U.
   private Ainv: Float64Array;
@@ -456,10 +464,11 @@ export class Circuit {
     const T = 1 / sampleRate;
     this.potGlide = 1 - Math.exp(-T / POT_GLIDE);
     this.inRow = source(g(node(net.input)), n);
+    this.ctlSlots = controlSlots(net);
     opamps = 0;
     for (const p of net.parts) {
       const [a, b, c, d] = legs(p, opamps).map((l) => g(node(l)));
-      const [, v] = values(p);
+      const [, v] = values(p, p.kind === "VarR" ? this.ctlSlots.get(p.ctl) : 0);
       if (p.kind === "R") {
         conductance(tr, a, b, 1 / p.ohms); conductance(dc, a, b, 1 / p.ohms);
         // Johnson noise as a current beside the resistor: sqrt(4kT/R · bandwidth), bandwidth = half the rate.
@@ -486,9 +495,7 @@ export class Circuit {
           diode(b, a, p.bv - ZENER_OFF, is2, n2);
         }
       } else if (p.kind === "VarR") {
-        let slot = this.ctlSlots.get(p.ctl);
-        if (slot === undefined) { slot = this.ctlSlots.size; this.ctlSlots.set(p.ctl, slot); }
-        this.varRs.push({ r: moving(a, b, 1 / p.hi), slot, lnHi: Math.log(p.hi), lnSpan: Math.log(p.lo / p.hi) });
+        this.varRs.push({ r: moving(a, b, 1 / p.hi), slot: v[2], lnHi: Math.log(p.hi), lnSpan: Math.log(p.lo / p.hi), sw: !!p.switch, hi: p.hi, lo: p.lo });
       } else if (p.kind === "Opamp") {
         // Input stage: gm·(v+ − v−) into a hidden node with R0 and C0 to ground
         // (open-loop gain A0 = gm·R0, one pole at GBW/A0). Two diodes clamp it near
@@ -718,7 +725,7 @@ export class Circuit {
   setCtl(name: string | number, value: number): void {
     const slot = typeof name === "number" ? name : this.ctlSlots.get(name);
     if (slot === undefined) return;
-    for (const r of this.varRs) if (r.slot === slot) this.vres[r.r].g = Math.exp(-(r.lnHi + value * r.lnSpan));
+    for (const r of this.varRs) if (r.slot === slot) this.vres[r.r].g = r.sw ? 1 / (value < 0.5 ? r.hi : r.lo) : Math.exp(-(r.lnHi + value * r.lnSpan));
   }
 
   /** A control's slot for `setCtl` in a hot loop (−1 if no part listens to it). */

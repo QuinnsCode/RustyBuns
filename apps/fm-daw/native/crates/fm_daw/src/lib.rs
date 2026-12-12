@@ -1014,21 +1014,21 @@ pub extern "C" fn fm_amp_new(sample_rate: f64, oversample: u32, input_volts: f64
 #[no_mangle]
 pub unsafe extern "C" fn fm_amp_free(r: *mut circuit::Rig) { if !r.is_null() { drop(Box::from_raw(r)); } }
 
-/// Appends a link: its index, or -1 for a malformed or singular netlist.
+/// Appends a link, with its mods (rig.ts `encodeMods`; len 0 for none): its index, or -1 for a malformed or singular netlist.
 /// # Safety
-/// `net` must point to `len` f64s.
+/// `net` must point to `len` f64s, `mods` to `mods_len` (or be null).
 #[no_mangle]
-pub unsafe extern "C" fn fm_amp_push(r: *mut circuit::Rig, net: *const f64, len: u32, gain: f64) -> i32 {
-    let d = desc(net, len);
-    match r.as_mut() { Some(r) => r.push(d, gain).map_or(-1, |i| i as i32), None => -1 }
+pub unsafe extern "C" fn fm_amp_push(r: *mut circuit::Rig, net: *const f64, len: u32, mods: *const f64, mods_len: u32, gain: f64) -> i32 {
+    let (d, m) = (desc(net, len), desc(mods, mods_len));
+    match r.as_mut() { Some(r) => r.push(d, m, gain).map_or(-1, |i| i as i32), None => -1 }
 }
 
 /// # Safety
-/// `net` must point to `len` f64s.
+/// `net` must point to `len` f64s, `mods` to `mods_len` (or be null).
 #[no_mangle]
-pub unsafe extern "C" fn fm_amp_set_link(r: *mut circuit::Rig, i: u32, net: *const f64, len: u32) -> u32 {
-    let d = desc(net, len);
-    match r.as_mut() { Some(r) => r.set_link(i as usize, d) as u32, None => 0 }
+pub unsafe extern "C" fn fm_amp_set_link(r: *mut circuit::Rig, i: u32, net: *const f64, len: u32, mods: *const f64, mods_len: u32) -> u32 {
+    let (d, m) = (desc(net, len), desc(mods, mods_len));
+    match r.as_mut() { Some(r) => r.set_link(i as usize, d, m) as u32, None => 0 }
 }
 
 #[no_mangle]
