@@ -266,7 +266,9 @@ if (ok && box && canvas) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color("#d8c88a");
   // The haze that makes the empty aisles past the stocked ones fade out, as the yellow rooms do.
-  scene.fog = new THREE.Fog("#d8c88a", 7, 21);
+  const HAZE = { near: 7, far: 21 };
+  const haze = new THREE.Fog("#d8c88a", HAZE.near, HAZE.far);
+  scene.fog = haze;
   const camera = new THREE.PerspectiveCamera(58, 1, 0.1, 60);
   scene.add(new THREE.HemisphereLight("#fff8dc", "#6d6a5c", 2.1));
   const sun = new THREE.DirectionalLight("#ffffff", 1.2);
@@ -461,19 +463,39 @@ if (ok && box && canvas) {
     // At a shelf the bar is one button, Look around, which backs you out to the walkway; there it is ‹ the aisle ›, and the aisle walks you in.
     ui?.setAttribute("data-at", at.inside ? "shelf" : "walkway");
   };
+  // The opening: until the first move the shelf is shot from far back down a long lens (no perspective, no look-around, no hover),
+  // so it reads as the flat wall. The first move dollies in, the lens widening as the camera comes in so the shelf stays the same
+  // size, and the room shows; then that move is made. `reveal` runs 0 (flat) to 1 (the normal view); reduced motion starts at 1.
+  const TELE = 3, DOLLY = 900;
+  let reveal = reduced ? 1 : 0, revealT0 = 0;
+  let after: (() => void) | undefined;
+  /** Holds back a move while the store still looks flat, starting the dolly; true when it held it. */
+  const opening = (move: () => void) => {
+    if (reveal >= 1) return false;
+    if (!(at.inside && at.face !== 0)) { reveal = 1; return false; }
+    after = move;
+    revealT0 ||= performance.now();
+    return true;
+  };
   const side = (dir: 1 | -1) => {
+    if (opening(() => side(dir))) return;
     if (at.inside) at.face = Math.max(-1, Math.min(1, at.face + dir)) as -1 | 0 | 1;
     else at.step += dir;
     label();
   };
-  const enter = (go: boolean) => { at.inside = go; at.face = go ? -1 : 0; label(); };
+  const enter = (go: boolean) => {
+    if (opening(() => enter(go))) return;
+    at.inside = go; at.face = go ? -1 : 0;
+    label();
+  };
   document.getElementById("walk-left")?.addEventListener("click", () => side(-1));
   document.getElementById("walk-right")?.addEventListener("click", () => side(1));
   inBtn?.addEventListener("click", () => enter(false));
   here?.addEventListener("click", () => enter(true));
   addEventListener("store:goto", (e) => {
     const i = aisles.findIndex((a) => a.id === (e instanceof CustomEvent ? e.detail : ""));
-    if (i >= 0) { at.step = i; enter(false); }
+    const go = () => { at.step = i; enter(false); };
+    if (i >= 0 && !opening(go)) go();
   });
   canvas.addEventListener("keydown", (e) => {
     const k = { ArrowLeft: () => side(-1), ArrowRight: () => side(1), ArrowUp: () => enter(true), ArrowDown: () => enter(false) }[e.key];
@@ -498,7 +520,7 @@ if (ok && box && canvas) {
   let dwell = 0;
   let held: { f: Facing; t0: number; told: boolean } | null = null;
   const pick = (f: Facing) => {
-    if (held) return;
+    if (held || opening(() => pick(f))) return;
     hover = undefined;
     if (reduced) { dispatchEvent(new CustomEvent("store:turn", { detail: f.app.name })); return; }
     held = { f, t0: performance.now(), told: false };
@@ -516,7 +538,7 @@ if (ok && box && canvas) {
     const r = canvas.getBoundingClientRect();
     look = { x: ((e.clientX - r.left) / r.width - 0.5) * 2, y: ((e.clientY - r.top) / r.height - 0.5) * 2 };
     const was = hover;
-    hover = drag ? undefined : hit(e);
+    hover = drag || reveal < 1 ? undefined : hit(e);
     if (hover !== was) { dwell = performance.now(); if (hover !== spent) spent = undefined; }
     canvas.style.cursor = hover ? "pointer" : "grab";
   });
@@ -530,12 +552,13 @@ if (ok && box && canvas) {
   });
   canvas.addEventListener("pointerleave", () => { hover = undefined; look = { x: 0, y: 0 }; });
 
+  let lens = 58;
   const fit = () => {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
-    camera.fov = w < h ? 72 : 58;
+    camera.fov = lens = w < h ? 72 : 58;
     camera.updateProjectionMatrix();
   };
   new ResizeObserver(fit).observe(canvas);
@@ -544,7 +567,10 @@ if (ok && box && canvas) {
   let visible = false;
   new IntersectionObserver(([e]) => { visible = !!e?.isIntersecting; if (visible) requestAnimationFrame(frame); }).observe(canvas);
   const eye = new THREE.Vector3(G.pitch / 2, 1.6, WALKWAY), aim = new THREE.Vector3(G.pitch / 2, 1.3, 0);
-  const wantEye = new THREE.Vector3(), wantAim = new THREE.Vector3(), out = new THREE.Vector3();
+  const wantEye = new THREE.Vector3(), wantAim = new THREE.Vector3(), out = new THREE.Vector3(), backward = new THREE.Vector3();
+  const tan = (deg: number) => Math.tan((deg * Math.PI) / 360);
+  // How far the shelf face is from where you stand square on to it.
+  const toShelf = G.pitch / 2 + 0.65 - G.deep / 2;
   function frame() {
     if (!visible) return;
     const x = at.step * G.pitch + G.pitch / 2;
@@ -557,11 +583,11 @@ if (ok && box && canvas) {
       wantEye.set(x + look.x * 0.08, 1.6 - look.y * 0.05, z);
       wantAim.set(x + look.x * 0.6, 1.25 - look.y * 0.3, z - 4);
     } else {
-      const mid = (G.back + G.front) / 2, ex = edge(look.x), ey = edge(look.y);
+      const flat = reveal < 1, mid = (G.back + G.front) / 2, ex = flat ? 0 : edge(look.x), ey = flat ? 0 : edge(look.y);
       wantEye.set(x - at.face * 0.65, 1.0 + ey * 0.12, mid - ex * at.face * 0.3);
       wantAim.set(x + at.face * 0.8, 1.0 - ey * 0.3, mid + ex * at.face * 0.45);
     }
-    const k = reduced || snap ? 1 : 0.07;
+    const k = reduced || snap || reveal < 1 ? 1 : 0.07;
     snap = false;
     eye.lerp(wantEye, k);
     aim.lerp(wantAim, k);
@@ -576,6 +602,21 @@ if (ok && box && canvas) {
     camera.position.copy(eye);
     camera.lookAt(aim);
     const now = performance.now();
+    if (reveal < 1 && shelf) {
+      // The dolly zoom: back along the line of sight by as much as keeps the shelf the size it is at the normal lens. The near plane
+      // and the haze move back with the camera, so the shelf behind you never shows and the far one is as clear as up close.
+      if (revealT0) reveal = Math.min(1, (now - revealT0) / DOLLY);
+      const s = reveal * reveal * (3 - 2 * reveal);
+      const fov = TELE + (lens - TELE) * s;
+      const back = toShelf * (tan(lens) / tan(fov) - 1);
+      camera.position.addScaledVector(backward.subVectors(eye, aim).normalize(), back);
+      camera.fov = fov;
+      camera.near = Math.max(0.1, back);
+      camera.updateProjectionMatrix();
+      haze.near = HAZE.near + back;
+      haze.far = HAZE.far + back;
+      if (reveal >= 1) { const move = after; after = undefined; move?.(); }
+    }
     if (hover && !held && hover !== spent && now - dwell > DWELL) pick(hover);
     for (const f of faces) {
       if (held?.f === f) continue;
