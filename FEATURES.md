@@ -1153,6 +1153,19 @@ For someone who wants only the DAW. QDAW's Start card asks what you play: **Guit
 
 </details>
 
+### QDAW: Perform, in three layers
+
+Perform plays many tracks at once, and each control sits where it acts. On top, one stutter for the whole song, with its V B N M keys printed. Then a card per track: a pad labelled Wobble (up) and Bright (across), four studio knobs with their values, and a stutter for that track alone. At the bottom, a strip named for the selected track: a spring bend wheel, the wobble rate, the moves Rec kept and MIDI learn.
+
+<details><summary>More</summary>
+
+- On an FM voice the pad's across moves the track's low-pass, so it does something on every track (on an analog voice, the filter's cutoff).
+- The knobs are the Mixer tab's mocha knobs (`src/room/desk.ts` geometry, `desk-knob.css`). Cut and Thin stay two knobs for now.
+- The bend wheel springs back to the middle on release; half its height is an octave.
+- Built in `apps/fm-daw/src/ui/Perform.tsx`; the journey test is `apps/fm-daw/test/perform-columns-journey.test.ts`.
+
+</details>
+
 ### QDAW: Warmth, a room and tape on every sound
 
 QDAW's **Feel** panel has a new **Warmth** knob beside Squash. It puts the whole mix through a small room, tape warmth, a wider stereo image and a gentle bus compressor, so the sounds stop playing dry and plain. Each track's **Send** says how far back in the room it stands: a bass on Send 0 stays dry, a pad on 0.6 sits behind the rest. New projects start at 50%. Every sound in the synth bank now also gets brighter the harder you play it.
