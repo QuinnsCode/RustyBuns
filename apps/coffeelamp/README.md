@@ -2,7 +2,7 @@
 
 > Coffee and cream marbling live in dark oil-painting swirls across the whole screen. Roast it light or dark, pour in creamer, stir it with a drag, or put it in a lava lamp.
 
-One static page, drawn live by one WebGL shader. No game, no account, no server code.
+One static page, drawn live by one WebGL shader and a small fluid simulation, both inside one drop-in element, `<coffee-visualizer>`, that any site can add. No game, no account, no server code.
 
 ## Run it
 
@@ -21,16 +21,30 @@ bun run deploy    # ships to Workers static assets (the owner's Cloudflare sign-
 - **Stir**: a drag pushes the simulated fluid itself (and nudges the marble), so you can swirl a plume of cream.
 - **Back to the full screen** (the same button, now arrows, or F): the coffee fills the screen again and the browser goes full screen where it allows. Leaving full screen (Esc) goes back to the lamp. Both icons sit in one centred cell, so swapping them never shifts the button.
 - **The controls are a marshmallow.** The pale panel sinks out of sight after a few still seconds (six the first time) and bubbles back up with a squash and a bob when you move the pointer, tap or press a key. It stays up while the pointer is on it. With reduced motion it only fades, and the coffee stands still.
+- **Music** (the headphone button: coffee-bean ear cups on a bent steel spoon handle). The trailer's score on a loop, off until tapped: a slash while it's off, a gold ring while it plays. The score fades in and out, so the loop breathes rather than jumps.
+- **Under the title:** Star us on GitHub (the RustyBuns repo), The code (this folder on GitHub), and Add it to your site (the two embed lines, with Copy).
 - The faders are remembered in the browser. Cmd/Ctrl+K: set the roast, pour creamer, swap to the lamp and back.
+
+## Add it to your site
+
+```html
+<script type="module" src="https://coffeelamp.notryanquinn.workers.dev/coffee-visualizer.js"></script>
+<coffee-visualizer roast="50" cream="50" style="height:400px"></coffee-visualizer>
+```
+
+- `roast`: 0 light to 100 dark (default 70). `cream`: 0 black to 100 lots (default 0); raising it later pours a stream in. `view`: `full` (default, the coffee fills the box) or `lamp`. Each is also a property, and `state()` reads `{ roast, cream, inGlass, mixed, pouring, view }`.
+- It fills its own box (give it a height), stirs with a drag, stops drawing while off screen, stands still under reduced motion, and frees its GPU context when removed. With no WebGL it fires `coffee-no-webgl` and shows plain dark coffee.
+- The source is `coffee-visualizer.ts` (no imports). The package's `build` script bundles it to `public/coffee-visualizer.js` (about 15 KB, not committed) on dev and deploy. `public/_headers` serves it with open CORS, because a module loaded from another site needs it. The page itself is built on the same element.
 
 ## For a probe or an agent
 
-`window.coffeeLamp`:
+`window.coffeeLamp` (the page's handle; the element has its own, above):
 
 - `set({ roast, cream })`: either fader, 0 to 100.
 - `fill(on)`: fill the screen (where it opens), or go to the lamp.
 - `wake()`: bring the controls up.
-- `state()`: `{ roast, cream, inGlass, mixed, pouring, full }`. `inGlass` is how much creamer has been poured so far, `mixed` how much of it has marbled through (the rest is still plume).
+- `sound(on)`: the music on or off.
+- `state()`: `{ roast, cream, inGlass, mixed, pouring, full, music }`. `inGlass` is how much creamer has been poured so far, `mixed` how much of it has marbled through (the rest is still plume).
 
 ## The trailer
 
@@ -42,5 +56,7 @@ A 46-second film: a slow drift low over a landscape of coffee (the lamp's marble
 
 ## Files
 
-- `public/index.html`: the page, its shader and its controls.
+- `coffee-visualizer.ts`: the element: the shader, the fluid simulation, the stir.
+- `public/index.html`: the page around it: the title, the controls, the music, the embed box.
+- `public/music.mp3`: the score on a loop. `bun apps/coffeelamp/music.ts` remakes it from `trailer/score.ts`.
 - `menu.ts`: the Cmd+K commands, bundled by wrangler to `public/menu.js` (not committed).

@@ -4,6 +4,7 @@
   "type": "module",
   "version": "0.0.1",
   "scripts": {
+    "build": "bun build menu.ts coffee-visualizer.ts --target=browser --format=esm --minify --outdir=public",
     "dev": "bunx wrangler dev",
     "deploy": "bunx wrangler deploy && bun ../../packages/cli/src/index.ts report-deploy --app coffeelamp"
   },

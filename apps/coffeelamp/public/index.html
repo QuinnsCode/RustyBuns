@@ -12,13 +12,27 @@
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:#0e0806;color:var(--ink);font:16px/1.5 "Exo 2",system-ui,sans-serif;overflow:hidden}
-canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
-canvas:active{cursor:grabbing}
-body.asleep canvas{cursor:none}
+coffee-visualizer{position:fixed;inset:0}
+body.asleep coffee-visualizer{cursor:none}
 header{position:fixed;left:16px;top:14px;right:16px;pointer-events:none;transition:opacity .6s}
 h1{font:400 clamp(26px,4vw,40px)/1.05 "Russo One",sans-serif;margin:0;letter-spacing:.01em}
 header p{margin:4px 0 0;color:var(--dim);font-size:15px}
-body.asleep header{opacity:0}
+body.asleep header{opacity:0}body.asleep header nav{pointer-events:none}
+/* GitHub and the embed: small marshmallow pills under the title. */
+header nav{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;pointer-events:auto}
+.pill{display:inline-flex;align-items:center;gap:7px;min-height:38px;padding:0 15px;border:0;border-radius:19px;cursor:pointer;text-decoration:none;
+  font:600 14px/1 "Exo 2",system-ui,sans-serif;color:var(--mallow-ink);background:radial-gradient(120% 160% at 30% 15%,#fffaf2,var(--mallow) 60%,#e9dcc8);
+  box-shadow:inset 0 -3px 6px rgba(160,120,80,.25),0 4px 10px rgba(0,0,0,.35)}
+.pill svg{flex:none;width:16px;height:16px}
+.pill.star svg{color:#b5774a}
+#embed{width:min(560px,calc(100% - 32px));margin:auto;border:0;border-radius:26px;padding:22px 24px;color:var(--mallow-ink);
+  background:radial-gradient(120% 140% at 30% 15%,#fffaf2,var(--mallow) 55%,#e9dcc8);box-shadow:0 24px 60px rgba(0,0,0,.6)}
+#embed::backdrop{background:rgba(14,8,6,.55)}
+#embed h2{font:400 26px/1.1 "Russo One",sans-serif;margin:0 0 6px}
+#embed p{margin:0 0 12px;font-size:15px}
+#embed pre{margin:0 0 12px;padding:14px 16px;border-radius:16px;background:#2b160b;color:#f3e6d3;font:13px/1.5 ui-monospace,Menlo,monospace;overflow-x:auto;white-space:pre}
+#embed .row{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+#embed .pill.dark{color:var(--mallow);background:radial-gradient(circle at 35% 30%,#7a4a2a,#3a1d0e)}
 /* The controls are a marshmallow: soft and pale, they sink out of sight when you leave them be and bob back up when you move. */
 .desk{position:fixed;left:50%;bottom:16px;width:min(620px,calc(100% - 32px));display:flex;align-items:center;gap:20px;padding:12px 16px 12px 22px;
   border-radius:28px;color:var(--mallow-ink);background:radial-gradient(120% 140% at 30% 15%,#fffaf2,var(--mallow) 55%,#e9dcc8);
@@ -39,17 +53,34 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border:0;border-radiu
 input:focus-visible,button:focus-visible{outline:2px solid #b5774a;outline-offset:3px;border-radius:10px}
 #roast{--track:linear-gradient(90deg,#c58a3e,#6b3a17,#1a0b05)}
 #cream{--track:linear-gradient(90deg,#2a160b,#8f6a48,#efdcbc)}
-#fill{flex:none;display:grid;place-items:center;width:48px;height:48px;border:0;border-radius:50%;cursor:pointer;color:var(--mallow);
+#fill,#sound{flex:none;display:grid;place-items:center;width:48px;height:48px;border:0;border-radius:50%;cursor:pointer;color:var(--mallow);
   background:radial-gradient(circle at 35% 30%,#7a4a2a,#3a1d0e);box-shadow:inset 0 2px 3px rgba(255,255,255,.2),0 3px 6px rgba(0,0,0,.35)}
 /* Both icons sit in the one grid cell, centred on the button's middle, so swapping them never moves anything. */
 #fill svg{grid-area:1/1;display:block;width:22px;height:22px;transition:opacity .2s,transform .2s}
 #fill .out,body.full #fill .in{opacity:0;transform:scale(.6)}body.full #fill .out{opacity:1;transform:none}
+/* The music: headphones with coffee beans for ear cups and a bent steel spoon handle over the top; a slash while it's off. */
+#sound{margin-left:-10px}
+#sound svg{grid-area:1/1;display:block;width:28px;height:25px}
+#sound .mute{transition:opacity .2s}#sound[aria-pressed=true] .mute{opacity:0}
+#sound[aria-pressed=true]{box-shadow:inset 0 2px 3px rgba(255,255,255,.2),0 0 0 3px rgba(224,178,92,.55),0 3px 6px rgba(0,0,0,.35)}
 @media(max-width:600px){.desk{bottom:80px}}
 @media(max-width:480px){.desk{gap:12px;padding:10px 12px 10px 16px}}
 @media(prefers-reduced-motion:reduce){.desk.up{animation:none}.desk{transition:opacity .3s}.desk.down{transform:translate(-50%,0)}}
 </style></head><body>
-<canvas id="c" aria-label="Dark marbled coffee and cream, swirling like an oil painting"></canvas>
-<header><h1>Coffee Visualizer</h1><p>Drag across the coffee to stir. Raise the creamer to pour some in.</p></header>
+<coffee-visualizer id="v" role="img" aria-label="Dark marbled coffee and cream, swirling like an oil painting"></coffee-visualizer>
+<header><h1>Coffee Visualizer</h1><p>Drag across the coffee to stir. Raise the creamer to pour some in.</p>
+<nav aria-label="More">
+  <a class="pill star" href="https://github.com/QuinnsCode/RustyBuns" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>Star us on GitHub</a>
+  <a class="pill" href="https://github.com/QuinnsCode/RustyBuns/tree/main/apps/coffeelamp" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></svg>The code</a>
+  <button class="pill" type="button" popovertarget="embed"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>Add it to your site</button>
+</nav></header>
+<div id="embed" popover>
+  <h2>Put the coffee on your page</h2>
+  <p>Two lines, no build step. It fills whatever box you give it. Set <b>roast</b> and <b>cream</b> from 0 to 100, and <b>view</b> to <b>full</b> or <b>lamp</b>.</p>
+  <pre id="snippet">&lt;script type="module" src="https://coffeelamp.notryanquinn.workers.dev/coffee-visualizer.js"&gt;&lt;/script&gt;
+&lt;coffee-visualizer roast="50" cream="50" style="height:400px"&gt;&lt;/coffee-visualizer&gt;</pre>
+  <div class="row"><button class="pill" type="button" popovertarget="embed" popovertargetaction="hide">Close</button><button class="pill dark" id="copy" type="button">Copy</button></div>
+</div>
 <div class="desk up" id="desk">
   <label for="roast">Roast<input id="roast" type="range" min="0" max="100" value="70"><span><i>Light</i><i>Dark</i></span></label>
   <label for="cream">Creamer<input id="cream" type="range" min="0" max="100" value="0"><span><i>Black</i><i>Lots</i></span></label>
@@ -57,12 +88,22 @@ input:focus-visible,button:focus-visible{outline:2px solid #b5774a;outline-offse
     <svg class="in" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
     <svg class="out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 2.5h5l1 3.5h-7z"/><path d="M8.5 6 6.5 16h11l-2-10"/><path d="M6.5 16 5 21.5h14L17.5 16"/><circle cx="11" cy="10" r="1.3" fill="currentColor" stroke="none"/><ellipse cx="13" cy="13" rx="1.6" ry="1.3" fill="currentColor" stroke="none"/></svg>
   </button>
+  <button id="sound" type="button" aria-pressed="false" aria-label="Music on" title="Music">
+    <svg viewBox="2.2 3.4 19.6 17.4" aria-hidden="true">
+      <defs><linearGradient id="steel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4f6f8"/><stop offset=".5" stop-color="#a9b0b7"/><stop offset="1" stop-color="#e2e6ea"/></linearGradient></defs>
+      <path d="M5.5 13.5V11a6.5 6.5 0 0 1 13 0v2.5" fill="none" stroke="url(#steel)" stroke-width="2.2" stroke-linecap="round"/>
+      <ellipse cx="12" cy="4.6" rx="1.6" ry=".9" fill="#e2e6ea"/>
+      <g fill="#c58a3e" stroke="#2a140a" stroke-width=".6"><ellipse cx="5.5" cy="16.5" rx="2.9" ry="3.9" transform="rotate(-12 5.5 16.5)"/><ellipse cx="18.5" cy="16.5" rx="2.9" ry="3.9" transform="rotate(12 18.5 16.5)"/></g>
+      <g fill="none" stroke="#3a1d0e" stroke-width="1" stroke-linecap="round"><path d="M5.9 13.1c-1 1.3.6 2.3-.2 3.6s.4 2.4-.2 3.4"/><path d="M18.1 13.1c1 1.3-.6 2.3.2 3.6s-.4 2.4.2 3.4"/></g>
+      <line class="mute" x1="4" y1="4" x2="20" y2="20" stroke="#f7efe2" stroke-width="2" stroke-linecap="round"/>
+    </svg>
+  </button>
 </div>
 <script>{
-const c = document.getElementById("c");
-const gl = c.getContext("webgl", { antialias: true, premultipliedAlpha: false });
+// The page is a frame around <coffee-visualizer> (coffee-visualizer.ts, the same element other sites embed): the faders,
+// the lamp button and the music move it through its attributes.
+const v = document.getElementById("v");
 const roastIn = document.getElementById("roast"), creamIn = document.getElementById("cream"), fillBtn = document.getElementById("fill"), desk = document.getElementById("desk");
-const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // The faders and the fill, remembered in this browser.
 try { const s = JSON.parse(localStorage.getItem("coffee-lamp") || "{}"); if (s.roast != null) roastIn.value = s.roast; if (s.cream != null) creamIn.value = s.cream; } catch {}
@@ -73,7 +114,8 @@ roastIn.addEventListener("input", save); creamIn.addEventListener("input", save)
 // going back from the lamp also takes the browser full screen where it allows, and leaving full screen (Esc) leaves the fill.
 let full = false;
 const fill = (on, browser = true) => {
-  full = on; document.body.classList.toggle("full", on); fillBtn.setAttribute("aria-pressed", String(on));
+  full = on; v.setAttribute("view", on ? "full" : "lamp");
+  document.body.classList.toggle("full", on); fillBtn.setAttribute("aria-pressed", String(on));
   fillBtn.setAttribute("aria-label", on ? "Put the coffee in a lava lamp" : "Fill the screen with coffee");
   fillBtn.title = on ? "Lava lamp (F)" : "Fill the screen (F)";
   if (!browser) return;
@@ -99,259 +141,32 @@ desk.addEventListener("pointerenter", () => { onDesk = true; }); desk.addEventLi
 for (const ev of ["pointermove", "pointerdown", "keydown", "wheel"]) addEventListener(ev, wake, { passive: true });
 wake();
 
-// What is in the glass. Roast eases to its fader. Creamer goes in only as fast as it pours (`poured`); what has gone in
-// shows first as plumes in the fluid simulation and marbles into the whole glass (`mixed`) over the next few seconds.
-const state = { roast: roastIn.value / 100, poured: creamIn.value / 100, mixed: creamIn.value / 100, pouring: false, start: -1e3, stop: -1e3 };
-// A handle for probes and agents: set the faders, fill the screen, read where things are.
+const push = () => { v.setAttribute("roast", roastIn.value); v.setAttribute("cream", creamIn.value); };
+push(); roastIn.addEventListener("input", push); creamIn.addEventListener("input", push);
+v.addEventListener("coffee-no-webgl", () => { document.querySelector("header p").textContent = "This browser has no WebGL, so the coffee can't swirl."; });
+
+// The music: the trailer's score on a loop, off until asked (a browser only plays sound after a tap anyway).
+const music = new Audio("music.mp3"), soundBtn = document.getElementById("sound");
+music.loop = true; music.volume = .7; music.preload = "none";
+const sound = (on) => {
+  soundBtn.setAttribute("aria-pressed", String(on)); soundBtn.setAttribute("aria-label", on ? "Music off" : "Music on");
+  if (on) music.play().catch(() => sound(false)); else music.pause();
+};
+soundBtn.addEventListener("click", () => sound(music.paused));
+
+// Add it to your site: the two lines, copied with one tap.
+document.getElementById("copy").addEventListener("click", async (e) => {
+  const b = e.currentTarget;
+  try { await navigator.clipboard.writeText(document.getElementById("snippet").textContent); b.textContent = "Copied"; } catch { b.textContent = "Select and copy"; }
+});
+
+// A handle for probes and agents: move the faders, fill the screen, play the music, read where things are.
 window.coffeeLamp = {
-  set({ roast, cream } = {}) { for (const [el, v] of [[roastIn, roast], [creamIn, cream]]) if (typeof v === "number" && v >= 0 && v <= 100) { el.value = String(v); el.dispatchEvent(new Event("input", { bubbles: true })); } },
-  fill, wake,
-  state: () => ({ roast: +roastIn.value, cream: +creamIn.value, inGlass: Math.round(state.poured * 100), mixed: Math.round(state.mixed * 100), pouring: state.pouring, full }),
+  set({ roast, cream } = {}) { for (const [el, x] of [[roastIn, roast], [creamIn, cream]]) if (typeof x === "number" && x >= 0 && x <= 100) { el.value = String(x); el.dispatchEvent(new Event("input", { bubbles: true })); } },
+  fill, wake, sound,
+  state: () => { const s = v.state ? v.state() : {}; return { roast: +roastIn.value, cream: +creamIn.value, inGlass: s.inGlass ?? 0, mixed: s.mixed ?? 0, pouring: s.pouring ?? false, full, music: !music.paused }; },
 };
-
-if (!gl) { document.querySelector("header p").textContent = "This browser has no WebGL, so the lamp can't light."; }
-else {
-const VERT = "attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}";
-const FRAG = `precision highp float;
-uniform vec2 uRes; uniform float uTime; uniform vec2 uStir;
-uniform float uRoast, uCream, uFull;
-// The pour: seconds since it started and since it stopped (it falls under gravity, so each part of the stream has its own age).
-uniform float uSinceStart, uSinceStop, uPouring;
-// The cream in the fluid simulation, a texture over the rectangle uDyeRect (x0, y0, x1, y1).
-uniform sampler2D uDye; uniform vec4 uDyeRect;
-const vec3 creamC=vec3(.86,.72,.54);
-float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-float noise(vec2 p){vec2 i=floor(p),f=fract(p),u=f*f*(3.-2.*f);
-  return mix(mix(hash(i),hash(i+vec2(1,0)),u.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),u.x),u.y);}
-float fbm(vec2 p){float v=0.,a=.5;mat2 m=mat2(1.6,1.2,-1.2,1.6);for(int i=0;i<5;i++){v+=a*noise(p);p=m*p;a*=.5;}return v;}
-// The glass's half-width at height y: narrow at the top, widest a third of the way up, pinched where it meets the base.
-float glassR(float y){return .15+.13*smoothstep(.62,-.3,y)-.06*smoothstep(-.32,-.56,y);}
-// The coffee at q, unlit: an oil painting, noise warped by noise warped by noise, drifting up; f comes back for the lighting.
-vec3 coffee(vec2 q, out float f){
-  vec3 base=mix(vec3(.24,.12,.045),vec3(.035,.018,.012),uRoast);
-  vec3 mid=mix(vec3(.55,.31,.11),vec3(.16,.08,.04),uRoast);
-  vec3 vein=mix(vec3(.95,.68,.32),vec3(.62,.42,.2),uRoast);
-  q+=uStir;float t=uTime*.035;
-  vec2 w=vec2(fbm(q+vec2(0.,-t*2.)),fbm(q+vec2(5.2,1.3)+t));
-  vec2 w2=vec2(fbm(q+3.*w+vec2(1.7,9.2)+.6*t),fbm(q+3.*w+vec2(8.3,2.8)-t));
-  f=fbm(q+3.5*w2);
-  vec3 cof=mix(base,mid,smoothstep(.45,.9,f)*.65);
-  cof=mix(cof,vein*.6,smoothstep(.55,.95,w2.y)*.25);
-  // Thin sand-painting veins that follow the flow; creamer turns them pale and widens them.
-  float layer=abs(fract(f*10.+w2.x*2.)-.5);
-  cof+=mix(vein,creamC,uCream)*(1.-smoothstep(0.,.03+.03*uCream,layer))*(.32+.12*uCream)*smoothstep(.35,.75,f);
-  // Creamer clouds the coffee and marbles through it in ribbons, more of both the more is in.
-  cof=mix(cof,mix(mid,creamC,.5),uCream*.3);
-  float ribbon=smoothstep(.66-.28*uCream,.86-.22*uCream,f+w2.x*.35);
-  return mix(cof,creamC*mix(.75,1.,f),ribbon*uCream*.5);
-}
-// The falling stream, by the physics of a jet in air (one unit here is about 20 cm, so g is 49). A parcel z below the spout
-// has fallen for tf = (v - v0) / g at v = sqrt(v0² + 2gz): it is there only if the pour started more than tf ago (and, once
-// stopped, stopped less than tf ago), so the head and the tail both fall and speed up. It thins as it speeds up (the same
-// flow through a smaller section: width ∝ 1/√v), and surface tension's ripple (Rayleigh-Plateau) grows exponentially with
-// time in the air, so a long fall necks and breaks into beads.
-const float G=49.,V0=2.2,W0=.012;
-float stream(vec2 p,float top,float px,out float shade){
-  shade=0.;float z=top-p.y;if(z<0.)return 0.;
-  float v=sqrt(V0*V0+2.*G*z),tf=(v-V0)/G;
-  if(tf>uSinceStart||(uPouring<.5&&tf<uSinceStop))return 0.;
-  float released=uTime-tf,a=min(1.8,.008*exp(46.*tf));
-  float w=W0*sqrt(V0/v)*max(0.,1.+a*sin(6.2832*24.*released))*(1.-.2*min(1.,a));
-  float x=p.x-.003*sin(released*13.)*min(1.,a*2.);
-  shade=sqrt(max(0.,1.-x*x/max(w*w,1e-8)));
-  return 1.-smoothstep(w-px,w+px,abs(x));
-}
-float dyeAt(vec2 p){vec2 u=(p-uDyeRect.xy)/(uDyeRect.zw-uDyeRect.xy);
-  if(u.x<0.||u.y<0.||u.x>1.||u.y>1.)return 0.;return texture2D(uDye,u).r;}
-// Cream in the coffee: a plume from the simulation, with the marble's own grain through it so it reads as silk, not fog.
-vec3 withCream(vec3 cof,float d,float f){float c=clamp((1.-exp(-3.*d))*(.7+.6*f),0.,1.);return mix(cof,creamC*(.78+.3*f),c*.92);}
-void main(){
-  float s=min(uRes.x,uRes.y);float f;
-  if(uFull>.5){
-    // The whole screen is the cup: bigger swirls, lit warm from below, darker at the edges.
-    vec2 p=(gl_FragCoord.xy-.5*uRes)/s*2.;vec2 top=.5*uRes/s*2.;
-    vec3 col=coffee(vec2(p.x*1.2,p.y*.9),f);
-    float vig=1.-smoothstep(.4,1.5,length(p/vec2(top.x*1.1,top.y*1.3)));
-    col*=(.55+.75*vig)*(.9+.35*smoothstep(top.y,-top.y,p.y));
-    col=withCream(col,dyeAt(p),f);
-    col+=(hash(gl_FragCoord.xy+fract(uTime))-.5)*.018;
-    gl_FragColor=vec4(col,1.);return;
-  }
-  vec2 p=(gl_FragCoord.xy-.5*uRes)/s*2.5; p.y+=.02;
-  // The room: dark and warm, lit by the lamp.
-  float glow=exp(-length((p-vec2(0.,-.05))*vec2(1.,.7))*1.7);
-  vec3 col=vec3(.05,.028,.016)+vec3(.5,.26,.1)*glow*.42;
-  if(p.y<-.93){float d=-.93-p.y;col=mix(vec3(.13,.07,.035),vec3(.06,.03,.015),smoothstep(0.,.5,d));
-    col+=vec3(.55,.3,.12)*exp(-abs(p.x)*2.2)*exp(-d*5.)*.4;}
-  // The base: a brass frustum, with a lit band where the bulb sits.
-  if(p.y<-.55&&p.y>-.93){float t=(-.55-p.y)/.38;float r=mix(.16,.3,t);
-    if(abs(p.x)<r){float x=p.x/r;float sh=.55+.45*sqrt(max(0.,1.-x*x));
-      vec3 brass=mix(vec3(.36,.22,.08),vec3(.9,.7,.36),sh*sh)*(.65+.35*sin(x*1.5+.4));
-      brass+=vec3(1.,.9,.7)*exp(-pow((x+.35)*6.,2.))*.3;
-      if(t<.09)brass=mix(brass,vec3(1.,.7,.33),.5*(1.-t/.09));
-      col=brass;}}
-  // The cap: a short brass cone.
-  if(p.y>.62&&p.y<.84){float t=(p.y-.62)/.22;float r=mix(.15,.06,t);
-    if(abs(p.x)<r){float x=p.x/r;float sh=.5+.5*sqrt(max(0.,1.-x*x));
-      col=mix(vec3(.32,.2,.07),vec3(.85,.66,.34),sh*sh)+vec3(1.,.9,.7)*exp(-pow((x+.4)*6.,2.))*.25;}}
-  // The stream above the lamp, falling into the cap.
-  if(p.y>.62){float sh;float m=stream(p,.5*uRes.y/s*2.5+.02,1.5*2.5/s,sh);
-    col=mix(col,creamC*(.62+.45*sh)+vec3(1.,.95,.85)*pow(sh,8.)*.15,m);}
-  // The glass and what is in it.
-  if(p.y>=-.55&&p.y<=.62){float r=glassR(p.y);
-    if(abs(p.x)<r){float x=p.x/r;
-      vec3 cof=coffee(vec2(p.x*2.6,p.y*1.5),f);
-      cof=withCream(cof,dyeAt(p),f);
-      // Lit from the bulb below: brighter low down and through the middle, darker at the sides of the glass.
-      float body=sqrt(max(0.,1.-x*x));
-      cof*=(.6+.8*body)*(.85+.6*smoothstep(.6,-.55,p.y));
-      cof+=vec3(1.,.5,.18)*.09*smoothstep(-.2,-.55,p.y)*body;
-      // The glass: a dark rim, a long highlight on the left, a faint one on the right.
-      cof=mix(cof,vec3(.03,.018,.01),smoothstep(.86,1.,abs(x))*.7);
-      cof+=vec3(1.,.96,.9)*exp(-pow((x+.55)*7.,2.))*.16;
-      cof+=vec3(1.,.9,.8)*exp(-pow((x-.7)*12.,2.))*.05;
-      col=cof;}}
-  col+=(hash(gl_FragCoord.xy+fract(uTime))-.5)*.018;
-  gl_FragColor=vec4(col,1.);
-}`;
-const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s)); return s; };
-const prog = gl.createProgram();
-gl.attachShader(prog, sh(gl.VERTEX_SHADER, VERT)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FRAG)); gl.linkProgram(prog); gl.useProgram(prog);
-gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-const loc = gl.getAttribLocation(prog, "a"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-const U = (n) => gl.getUniformLocation(prog, n);
-const u = Object.fromEntries(["uRes", "uTime", "uStir", "uRoast", "uCream", "uFull", "uSinceStart", "uSinceStop", "uPouring", "uDye", "uDyeRect"].map((n) => [n, U(n)]));
-
-// The fluid in the glass: a small stable-fluids simulation (semi-Lagrangian advection, a pressure solve so it can't
-// compress, vorticity confinement to keep its curls). Three things move it: the bulb heats the bottom middle and warm
-// coffee rises (the lamp's slow turnover), cold cream is denser so it sinks, and the poured jet pushes down where it lands.
-// Cream is a dye it carries; the dye slowly mixes into the whole glass.
-const glassR = (y) => { const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }; return .15 + .13 * ss(.62, -.3, y) - .06 * ss(-.32, -.56, y); };
-const makeFluid = (x0, y0, x1, y1, W, H, isSolid) => {
-  const n = W * H, cw = (x1 - x0) / W, ch = (y1 - y0) / H;
-  const f = () => new Float32Array(n);
-  let vx = f(), vy = f(), dye = f(), heat = f(), tx = f(), ty = f(), td = f(), th = f();
-  const p = f(), div = f(), curl = f(), solid = new Uint8Array(n), px = new Uint8Array(n);
-  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) solid[j * W + i] = isSolid(x0 + (i + .5) * cw, y0 + (j + .5) * ch) ? 1 : 0;
-  const S = (i, j) => i < 0 || j < 0 || i >= W || j >= H || solid[j * W + i] === 1;
-  const sample = (a, x, y) => {
-    x = Math.min(W - 1, Math.max(0, x - .5)); y = Math.min(H - 1, Math.max(0, y - .5));
-    const i = Math.min(W - 2, x | 0), j = Math.min(H - 2, y | 0), s = x - i, t = y - j, k = j * W + i;
-    return (a[k] * (1 - s) + a[k + 1] * s) * (1 - t) + (a[k + W] * (1 - s) + a[k + W + 1] * s) * t;
-  };
-  const advect = (src, dst, dt) => {
-    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const k = j * W + i;
-      dst[k] = solid[k] ? 0 : sample(src, i + .5 - dt * vx[k] / cw, j + .5 - dt * vy[k] / ch); }
-  };
-  const project = () => {
-    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const k = j * W + i; if (solid[k]) continue;
-      div[k] = -.5 * ((S(i + 1, j) ? 0 : vx[k + 1]) - (S(i - 1, j) ? 0 : vx[k - 1]) + (S(i, j + 1) ? 0 : vy[k + W]) - (S(i, j - 1) ? 0 : vy[k - W])); p[k] = 0; }
-    for (let it = 0; it < 24; it++) for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const k = j * W + i; if (solid[k]) continue;
-      p[k] = (div[k] + (S(i + 1, j) ? p[k] : p[k + 1]) + (S(i - 1, j) ? p[k] : p[k - 1]) + (S(i, j + 1) ? p[k] : p[k + W]) + (S(i, j - 1) ? p[k] : p[k - W])) / 4; }
-    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const k = j * W + i; if (solid[k]) { vx[k] = vy[k] = 0; continue; }
-      vx[k] -= .5 * ((S(i + 1, j) ? p[k] : p[k + 1]) - (S(i - 1, j) ? p[k] : p[k - 1]));
-      vy[k] -= .5 * ((S(i, j + 1) ? p[k] : p[k + W]) - (S(i, j - 1) ? p[k] : p[k - W])); }
-  };
-  const nudges = [];
-  const cellOf = (x, y) => [Math.floor((x - x0) / cw), Math.floor((y - y0) / ch)];
-  return {
-    rect: [x0, y0, x1, y1], W, H, px,
-    /** A stir: the fluid under (x, y) is pushed by (dx, dy), in the page's units. */
-    stir(x, y, dx, dy) { nudges.push([x, y, dx, dy]); },
-    clear(k) { for (let i = 0; i < n; i++) dye[i] *= k; },
-    step(dt, jet, mixRate) {
-      // The bulb's heat, rising; cold cream, sinking; the jet, pushing down; hands, stirring.
-      for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const k = j * W + i; if (solid[k]) continue;
-        const x = x0 + (i + .5) * cw, y = y0 + (j + .5) * ch;
-        if (y < y0 + .12) heat[k] += dt * 2.2 * Math.exp(-x * x / .006);
-        heat[k] *= 1 - dt * .35;
-        vy[k] += dt * (.55 * heat[k] - 1.1 * dye[k]);
-        vx[k] *= 1 - dt * .35; vy[k] *= 1 - dt * .35;
-        if (jet && y > y1 - 3 * ch && Math.abs(x - jet.x) < jet.r) { dye[k] = Math.min(1.6, dye[k] + dt * 9); vy[k] = -jet.v; vx[k] *= .5; }
-      }
-      for (const [x, y, dx, dy] of nudges.splice(0)) { const [ci, cj] = cellOf(x, y);
-        for (let j = cj - 3; j <= cj + 3; j++) for (let i = ci - 3; i <= ci + 3; i++) { if (S(i, j)) continue; const k = j * W + i, w = Math.exp(-((i - ci) ** 2 + (j - cj) ** 2) / 5);
-          vx[k] += dx / Math.max(dt, .008) * .6 * w; vy[k] += dy / Math.max(dt, .008) * .6 * w; } }
-      // Vorticity confinement: puts back the small swirls the grid smooths away, so edges curl like real mixing.
-      for (let j = 1; j < H - 1; j++) for (let i = 1; i < W - 1; i++) { const k = j * W + i; curl[k] = .5 * ((vy[k + 1] - vy[k - 1]) - (vx[k + W] - vx[k - W])); }
-      for (let j = 2; j < H - 2; j++) for (let i = 2; i < W - 2; i++) { const k = j * W + i; if (solid[k]) continue;
-        const nx = .5 * (Math.abs(curl[k + 1]) - Math.abs(curl[k - 1])), ny = .5 * (Math.abs(curl[k + W]) - Math.abs(curl[k - W])), l = Math.hypot(nx, ny) + 1e-5;
-        vx[k] += dt * 9 * (ny / l) * curl[k] * cw; vy[k] -= dt * 9 * (nx / l) * curl[k] * ch; }
-      // A touch of viscosity: each cell leans toward its neighbours, which also stops the grid's odd-even ripple.
-      for (const [a, b] of [[vx, tx], [vy, ty]]) { b.set(a); for (let j = 1; j < H - 1; j++) for (let i = 1; i < W - 1; i++) { const k = j * W + i; if (solid[k]) continue;
-        a[k] = .6 * b[k] + .1 * ((S(i + 1, j) ? b[k] : b[k + 1]) + (S(i - 1, j) ? b[k] : b[k - 1]) + (S(i, j + 1) ? b[k] : b[k + W]) + (S(i, j - 1) ? b[k] : b[k - W])); } }
-      project();
-      advect(vx, tx, dt); advect(vy, ty, dt); [vx, tx] = [tx, vx]; [vy, ty] = [ty, vy];
-      project();
-      advect(dye, td, dt); advect(heat, th, dt); [dye, td] = [td, dye]; [heat, th] = [th, heat];
-      // Cream mixing in: what fades from the plumes is what marbles through the glass.
-      let sum = 0, cells = 0;
-      for (let k = 0; k < n; k++) { if (solid[k]) continue; cells++; sum += dye[k]; dye[k] *= 1 - dt * mixRate; px[k] = Math.min(255, dye[k] * 200); }
-      return sum / cells;
-    },
-  };
-};
-const tex = gl.createTexture();
-gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
-gl.uniform1i(u.uDye, 0);
-// One simulation for the lamp's glass; in the fill, one the size of the screen with no glass walls.
-let fluid = null, fluidKey = "";
-const fluidFor = () => {
-  const s = Math.min(c.width, c.height), key = full ? `full ${c.width}x${c.height}` : "lamp";
-  if (key !== fluidKey) {
-    fluidKey = key;
-    if (full) { const ax = c.width / s, ay = c.height / s, H = 96, W = Math.min(200, Math.round(H * ax / ay)); fluid = makeFluid(-ax, -ay, ax, ay, W, H, () => false); }
-    else fluid = makeFluid(-.29, -.55, .29, .62, 50, 100, (x, y) => Math.abs(x) > glassR(y) - .004);
-  }
-  return fluid;
-};
-
-// Stirring: a drag pushes the fluid itself, and nudges the marble along with it.
-const stir = { x: 0, y: 0, vx: 0, vy: 0 }; let last = null;
-const toScene = (cx, cy) => { const d = c.width / innerWidth, s = Math.min(c.width, c.height), k = (full ? 2 : 2.5) / s;
-  return [(cx * d - c.width / 2) * k, (c.height / 2 - cy * d) * k + (full ? 0 : .02)]; };
-c.addEventListener("pointerdown", (e) => { last = { x: e.clientX, y: e.clientY }; c.setPointerCapture(e.pointerId); });
-c.addEventListener("pointermove", (e) => { if (!last) return; const k = 2.5 / Math.min(innerWidth, innerHeight);
-  stir.vx -= (e.clientX - last.x) * k * .5; stir.vy += (e.clientY - last.y) * k * .5;
-  const [ax, ay] = toScene(last.x, last.y), [bx, by] = toScene(e.clientX, e.clientY); fluid?.stir(bx, by, bx - ax, by - ay);
-  last = { x: e.clientX, y: e.clientY }; });
-const up = () => { last = null; }; c.addEventListener("pointerup", up); c.addEventListener("pointercancel", up);
-
-const fit = () => { const d = Math.min(devicePixelRatio || 1, 1.5); c.width = Math.round(innerWidth * d); c.height = Math.round(innerHeight * d); gl.viewport(0, 0, c.width, c.height); };
-addEventListener("resize", fit); fit();
-const G = 49, V0 = 2.2; // as in the shader: gravity and the spout's speed, one unit about 20 cm
-const t0 = performance.now(); let prev = t0;
-const frame = (ms) => {
-  const dt = Math.min(.033, Math.max(0, (ms - prev) / 1000)); prev = ms;
-  const now = (ms - t0) / 1000, t = reduced ? 40 : now + 40;
-  state.roast += (roastIn.value / 100 - state.roast) * Math.min(1, dt * 2);
-  // The pour: while there is creamer still to go in, at about 12% of the glass a second. Lowering the fader clears it.
-  const want = creamIn.value / 100, sim = fluidFor();
-  const pouring = !reduced && want > state.poured + .002;
-  if (pouring && !state.pouring) state.start = now; if (!pouring && state.pouring) state.stop = now; state.pouring = pouring;
-  if (pouring) state.poured = Math.min(want, state.poured + dt * .12); else if (want < state.poured) { state.poured = want; sim.clear(.3); }
-  if (reduced) state.poured = want;
-  // The stream lands after its fall (from the top of the screen to the top of the glass; in the fill there is no air to fall through).
-  const s = Math.min(c.width, c.height), fall = full ? 0 : Math.max(0, .5 * c.height / s * 2.5 + .02 - .62);
-  const land = (Math.sqrt(V0 * V0 + 2 * G * fall) - V0) / G, v = Math.sqrt(V0 * V0 + 2 * G * fall);
-  const arriving = now - state.start > land && (pouring || now - state.stop < land);
-  const meanDye = reduced ? 0 : sim.step(dt, arriving ? { x: .012 * Math.sin(now * 2.3) + .006 * Math.sin(now * 5.1), r: full ? .022 : .016, v: Math.min(3, v * .3) } : 0, .16);
-  // What has gone in and isn't plume any more is mixed through: `mixed` follows `poured` less what still shows as plume.
-  const target = reduced ? want : Math.max(0, state.poured - meanDye * .5);
-  state.mixed += (target - state.mixed) * Math.min(1, dt * (target > state.mixed ? .6 : 2));
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, sim.W, sim.H, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, sim.px);
-  stir.x += stir.vx; stir.y += stir.vy; stir.vx *= .9; stir.vy *= .9; stir.x *= .995; stir.y *= .995;
-  gl.uniform2f(u.uRes, c.width, c.height); gl.uniform1f(u.uTime, t); gl.uniform2f(u.uStir, stir.x, stir.y);
-  gl.uniform1f(u.uRoast, state.roast); gl.uniform1f(u.uCream, state.mixed); gl.uniform1f(u.uFull, full ? 1 : 0);
-  gl.uniform1f(u.uSinceStart, now - state.start); gl.uniform1f(u.uSinceStop, now - state.stop); gl.uniform1f(u.uPouring, pouring ? 1 : 0);
-  gl.uniform4f(u.uDyeRect, ...sim.rect);
-  gl.drawArrays(gl.TRIANGLES, 0, 3);
-  requestAnimationFrame(frame);
-};
-requestAnimationFrame(frame);
-}
 }</script>
+<script type="module" src="coffee-visualizer.js"></script>
 <script type="module" src="menu.js"></script>
 </body></html>
