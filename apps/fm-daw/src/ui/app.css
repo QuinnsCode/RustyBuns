@@ -617,4 +617,6 @@ body:has(.lesson-ask.lesson-float) .sesh { margin-bottom: calc(46 * var(--u, 1px
   /* the lesson button (studio/lesson-card.css) sits above the panel bar and the rail, not on them */
   body .lesson-ask.lesson-float { bottom: calc(calc(112 * var(--u, 1px)) + env(safe-area-inset-bottom)); }
   body .lesson-menu.lesson-float { bottom: calc(calc(164 * var(--u, 1px)) + env(safe-area-inset-bottom)); }
+  /* a rail popover (Feel and the rest) fills the bottom of a phone: the cap stands aside while one is open, not on its sliders */
+  body:has(.pop:not(.pop-rec)) :is(.lesson-ask, .lesson-menu).lesson-float { display: none; }
 }
