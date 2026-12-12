@@ -65,6 +65,8 @@ const NAMED: [RegExp, Source][] = [
   [/^CD4053/, { maker: "Texas Instruments", mpn: "CD4053BM96", what: "triple 2-channel analog switch, SOIC-16" }],
   // The LM386 power amp (#7680): a practice amp, a headphone amp, the overdrive that is one cranked. DIP-8, socketed.
   [/^LM386/, { maker: "Texas Instruments", mpn: "LM386N-1/NOPB", what: "low-voltage audio power amp, DIP-8" }],
+  // The PT2399 echo chip (#7682): the delay is the resistor on its pin 6. DIP-16, socketed.
+  [/^PT2399/, { maker: "Princeton Technology", mpn: "PT2399", what: "echo processor, DIP-16 (with a 16-pin socket)" }],
   [/^CD4049UB$/, { maker: "Texas Instruments", mpn: "CD4049UBM96", what: "hex inverting buffer, SOIC-16" }],
   [/^LM78L09$/, { maker: "Texas Instruments", mpn: "LM78L09ACMX/NOPB", what: "9 V regulator, SOIC-8" }],
   [/^(MIDI in|UPDI):/, { maker: "Würth", mpn: "61300311121", what: "1×3 pin header 2.54 mm" }],

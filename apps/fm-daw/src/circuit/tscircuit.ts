@@ -27,6 +27,8 @@
 // and GAIN8 open and ×200 (46 dB) with a cap across them; 50k from each input to ground; and a DC source, U1V,
 // that lifts its output to VS/2. It clips 1 V short of each rail, so VS wants a `supplies` entry. A driven IN-
 // gets a follower, U1N. BYPASS only steadies the bias; the sim's supply is already steady.
+// A PT2399 (by its part number) is an echo block, not solver parts: the reader keeps the resistors and pots on
+// its pin 6 (VCO) down to ground in `echoes`, and `echoOhms` sums them at the knobs' turns for gear's `Pt2399`.
 // A net named in `supplies` gets a DC source to ground.
 // Knobs and part swaps reach the board by part name (`knobs`, `values`, `diodes`).
 //
@@ -46,7 +48,7 @@
 // ground: name them in `acGround`. A part left with both ends on one node
 // (the bias divider, the supply caps) carries no signal and is dropped.
 import { arr, bool, check, int, num, obj, oneOf, opt, raw, str } from "@rustybuns/util/guard";
-import { CMOS_INVERTERS, isCmosInverterChip, isOpampChip, type Netlist, type OpampChip, type Part, type TubeName } from "@rustybuns/gear/circuit";
+import { CMOS_INVERTERS, isCmosInverterChip, isOpampChip, potShare, type Netlist, type OpampChip, type Part, type TubeName } from "@rustybuns/gear/circuit";
 
 export const Kind = obj({ type: str(80) });
 export const Component = obj({
@@ -74,7 +76,12 @@ export interface Board {
   parts: BoardPart[]; nets: string[]; mm: { w: number; h: number } | null; node: (key: string) => string; switches: Record<string, AnalogSwitch>;
   /** An LM386's op-amps and output lift (U1, U1N, U1V) by part name: the VS net its swing and bias follow. */
   powerAmps: Record<string, string>;
+  /** A PT2399's pin-6 resistance by part name: the resistors and pots in series from VCO to ground, each with the pin it is entered by. */
+  echoes: Record<string, EchoLeg[]>;
 }
+
+/** One part on a PT2399's pin-6 path: its name, and for a pot the leg it is (a to the wiper, or the wiper to b). */
+export interface EchoLeg { name: string; leg?: "a" | "b" }
 
 /** An LM386's internal network: 15k feedback (doubled by its input pair's mirror), 1.35k GAIN1–GAIN8, 150 Ω to IN-. Its op-amp's
  *  rail sits 1.3 V in from each supply rail: the soft clamp runs about 0.3 V past it when driven hard, so it clips 1 V short. */
@@ -191,7 +198,7 @@ export function readBoard(json: unknown, o: ReadOptions = {}): Board {
   const ground = new Set(o.acGround);
   for (const n of nets) if (n.subcircuit_connectivity_map_key) netName.set(n.subcircuit_connectivity_map_key, n.is_ground || ground.has(n.name) ? "gnd" : n.name);
   const skip = new Set(o.leaveOut);
-  const switches: Record<string, AnalogSwitch> = {}, powerAmps: Record<string, string> = {};
+  const switches: Record<string, AnalogSwitch> = {}, powerAmps: Record<string, string> = {}, vcos: [string, string][] = [];
   const nodeOf = (p: ReturnType<typeof Port>) => {
     const key = p.subcircuit_connectivity_map_key;
     return key ? netName.get(key) ?? key : `open:${p.source_port_id}`;
@@ -254,6 +261,13 @@ export function readBoard(json: unknown, o: ReadOptions = {}): Board {
       const units = UNITS.filter((u) => names.has(`OUT${u}`) && names.has(`INP${u}`) && names.has(`INN${u}`));
       // An op-amp sounds like its part number (gear's `OPAMPS`: a JRC4558, an LM308); one with none is a TL072.
       const mpn = c.manufacturer_part_number, chip = isOpampChip(mpn) ? { chip: mpn } : {};
+      if (mpn && /^PT2399/i.test(mpn)) {
+        // The echo chip: its pin 6 (VCO, or pin number 6) sets the delay; the rest of it is gear's `Pt2399`, not solver parts.
+        const vco = pins.find((p) => p.name.toUpperCase() === "VCO") ?? pins.find((p) => p.pin_number === 6);
+        if (!vco) throw new Error(`${name}: no VCO pin (pin 6)`);
+        vcos.push([name, nodeOf(vco)]);
+        return [];
+      }
       const array = mpn && names.has("C1") && names.has("B1") ? TRANSISTOR_ARRAYS.find(([k]) => mpn.toUpperCase().startsWith(k))?.[1] : undefined;
       if (array) {
         // A transistor left with every pin open carries nothing; the rest are BJTs. Q2 with no E2 pin shares E1.
@@ -325,7 +339,44 @@ export function readBoard(json: unknown, o: ReadOptions = {}): Board {
     }
     throw new Error(`${name}: no model for ${c.ftype} yet`);
   });
-  return { parts, nets: nets.map((n) => n.name), mm, node: (key) => netName.get(key) ?? key, switches, powerAmps };
+  const echoes = Object.fromEntries(vcos.map(([name, vco]) => [name, echoPath(name, vco, parts)]));
+  return { parts, nets: nets.map((n) => n.name), mm, node: (key) => netName.get(key) ?? key, switches, powerAmps, echoes };
+}
+
+/** The resistors and pots in series from a PT2399's VCO net to ground: one at each net, no branches. */
+function echoPath(chip: string, vco: string, parts: BoardPart[]): EchoLeg[] {
+  const path: EchoLeg[] = [], used = new Set<string>();
+  let at = vco;
+  while (at !== "gnd") {
+    // From this net: a resistor to its other end, or a pot from either outer leg to the wiper (or the wiper to a).
+    const next = parts.flatMap((p): [EchoLeg, string][] => {
+      if (used.has(p.name)) return [];
+      if (p.kind === "R") return p.a === at ? [[{ name: p.name }, p.b]] : p.b === at ? [[{ name: p.name }, p.a]] : [];
+      if (p.kind !== "Pot") return [];
+      if (p.a === at) return [[{ name: p.name, leg: "a" }, p.w]];
+      if (p.w === at) return [[{ name: p.name, leg: "a" }, p.a]];
+      return p.b === at ? [[{ name: p.name, leg: "b" }, p.w]] : [];
+    });
+    if (next.length !== 1) {
+      throw new Error(`${chip}: its pin 6 (VCO) wants one resistor, or a pot and resistors in series, to ground (${next.length ? "a branch" : "nothing"} at ${at})`);
+    }
+    const [[leg, to]] = next;
+    used.add(leg.name), path.push(leg), at = to;
+  }
+  return path;
+}
+
+/** A PT2399's pin-6 resistance, ohms, at the knobs' turns and the parts' `values`: what gear's `Pt2399.resistor` takes. */
+export function echoOhms(board: Board, chip: string, o: BoardOptions = {}): number {
+  const path = board.echoes[chip];
+  if (!path) throw new Error(`no PT2399 ${chip} on this board`);
+  return path.reduce((sum, { name, leg }) => {
+    const p = board.parts.find((q) => q.name === name);
+    if (p?.kind === "R") return sum + (o.values?.[name] ?? p.ohms);
+    if (p?.kind !== "Pot") return sum;
+    const turn = o.knobs?.[name], share = potShare({ ...p, ...(turn === undefined ? {} : { at: Math.min(1, Math.max(0, turn)) }) });
+    return sum + (o.values?.[name] ?? p.ohms) * (leg === "b" ? 1 - share : share);
+  }, 0);
 }
 
 /** The board's pots, in the order they were drawn. */

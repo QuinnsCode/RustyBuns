@@ -502,6 +502,88 @@ export class Bbd implements Machine {
   readonly misses = 0;
 }
 
+// ---- PT2399 echo chip ----
+//
+// A one-chip echo: a 1-bit converter at a clock its pin-6 resistor sets, 44K bits of memory, a 1-bit converter
+// back, and two op-amps the board wires as lowpasses around them. The memory is fixed, so a longer delay is a
+// slower clock: fewer bits a second for the same sound, more of the converter's noise in the audio band and
+// folded down when the host reads it. That is its grit, and it grows with the delay.
+
+/** The PT2399 datasheet's delay table: pin-6 resistor to ground (Ω) and the delay it gives (s). */
+export const PT2399_TABLE: readonly (readonly [number, number])[] = [
+  [0.6e3, 0.0313], [2.7e3, 0.044], [4.6e3, 0.0592], [6.6e3, 0.0763], [8.6e3, 0.0899], [10.6e3, 0.1063], [12.6e3, 0.122],
+  [14.6e3, 0.1399], [16.6e3, 0.1561], [18.6e3, 0.1718], [21.6e3, 0.1978], [24.6e3, 0.2307], [27.6e3, 0.342],
+];
+/** Its memory, bits: the delay is this many bits at the converter's bit rate (about its clock / 15.6). */
+export const PT2399_BITS = 44_000;
+
+/**
+ * The delay a resistor on pin 6 gives, seconds: between the datasheet's rows, and past its last (27.6k, 342 ms) on
+ * at the table's average slope, about 11.5 ms a kΩ. Below its first row the chip's clock runs out of range: held there.
+ */
+export function pt2399Delay(ohms: number): number {
+  const t = PT2399_TABLE, [r0, d0] = t[0], [rn, dn] = t[t.length - 1];
+  if (ohms <= r0) return d0;
+  if (ohms >= rn) return dn + ((ohms - rn) * (dn - d0)) / (rn - r0);
+  const i = t.findIndex(([r]) => r >= ohms), [ra, da] = t[i - 1], [rb, db] = t[i];
+  return da + ((ohms - ra) / (rb - ra)) * (db - da);
+}
+
+/**
+ * The PT2399 as a block: the echo only (the board mixes it with the dry and feeds it back). In: the first op-amp
+ * as a 2-pole lowpass, then a first-order sigma-delta, one bit per tick of the clock, written into the 44K-bit
+ * memory where the bit from a whole memory ago comes out. Out: the bits through the converter's fixed RC (two
+ * poles at 10 kHz), read at the host's rate with nothing in between (so what is above half the host's rate folds
+ * down), then the second op-amp's lowpass. Neither filter follows the clock. Full scale is ±1; past it, it squashes.
+ */
+export class Pt2399 {
+  private readonly bits = new Int8Array(PT2399_BITS).fill(1);
+  private at = 0;
+  private phase = 0;
+  private prev = 0;
+  private integ = 0;
+  private d1 = 0;
+  private d2 = 0;
+  private bitRate = 0;
+  private dacA = 0;
+  private readonly aa: Biquad[];
+  private readonly recon: Biquad[];
+  constructor(private readonly sr: number, ohms: number) {
+    // The application circuit's two filters, about 6 kHz each (Butterworth, 2 poles).
+    this.aa = [Biquad.make("lp", 6000, Math.SQRT1_2, sr)];
+    this.recon = [Biquad.make("lp", 6000, Math.SQRT1_2, sr)];
+    for (let i = 0; i < PT2399_BITS; i += 2) this.bits[i] = -1; // empty memory reads as silence
+    this.resistor(ohms);
+  }
+  /** Turns the delay: a new resistor on pin 6 (a pot and its series resistor, in ohms). The memory keeps what it held. */
+  resistor(ohms: number) {
+    this.bitRate = PT2399_BITS / pt2399Delay(ohms);
+    this.dacA = 1 - Math.exp((-2 * Math.PI * 10e3) / this.bitRate);
+  }
+  /** The delay now, seconds. */
+  get delaySeconds(): number { return PT2399_BITS / this.bitRate; }
+  /** The converter's bit rate now, Hz: it falls as the delay grows. */
+  get rate(): number { return this.bitRate; }
+  run(x: number): number {
+    const u = Math.tanh(chain(this.aa, x)), ticks = this.bitRate / this.sr;
+    this.phase += ticks;
+    while (this.phase >= 1) {
+      this.phase -= 1;
+      // The converter samples where its tick falls between this host sample and the last.
+      const v = this.prev + (u - this.prev) * Math.min(1, Math.max(0, 1 - this.phase / ticks));
+      const bit = this.integ >= 0 ? 1 : -1;
+      this.integ += v - bit;
+      const old = this.bits[this.at];
+      this.bits[this.at] = bit;
+      this.at = (this.at + 1) % PT2399_BITS;
+      this.d1 += (old - this.d1) * this.dacA;
+      this.d2 += (this.d1 - this.d2) * this.dacA;
+    }
+    this.prev = u;
+    return chain(this.recon, this.d2);
+  }
+}
+
 // ---- Compander chips ----
 //
 // A compressor squeezes a level's decibels by a ratio before a noisy stage (a bucket brigade, tape, a radio link)
