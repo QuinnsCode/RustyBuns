@@ -5,7 +5,8 @@ import { expect, setDefaultTimeout, test } from "bun:test";
 import { mulberry32 } from "@rustybuns/util";
 import { randomAvatar } from "@rustybuns/util/avatar";
 import { mcpAnswer } from "@rustybuns/util/mcp";
-import { setup } from "./world-kit.ts";
+import { arr, check, obj, str } from "@rustybuns/util/guard";
+import { setup, useWorld } from "./world-kit.ts";
 import { decodeServer, type Live } from "../src/project.ts";
 import { demoProject } from "../src/presets.ts";
 import { edit } from "../src/studio/builder.ts";
@@ -16,6 +17,7 @@ import { eventTools } from "../src/studio/event-tools.ts";
 import type { StudioDef } from "../src/studio/room.ts";
 
 setDefaultTimeout(20_000);
+useWorld();
 
 function field(): StudioDef {
   let def = newArena({ outdoor: true, w: 60, d: 40 });
@@ -71,7 +73,9 @@ test("an agent walks a festival field by name: one go per trip, and a routine fr
   expect(await call("event_routine", { steps: [
     { tool: "event_travel", args: { to: "crowd" } }, { wait: 1 }, { tool: "event_face", args: { to: "stage" } }, { tool: "event_travel", args: { to: "door" } },
   ] })).toEqual({ ok: true, started: true, steps: 4, laps: 1 });
-  for (let i = 0; i < 50 && !(await call("event_state")).routine.log.includes("finished"); i++) await new Promise((r) => setTimeout(r, 10));
+  // the bot's waits resolve at once, so the routine runs out on promises alone: wait for its "finished", no timers
+  const routineLog = () => check(obj({ routine: obj({ log: arr(str(200), 6, { min: 0 }) }) }), tools.find((x) => x.name === "event_state")!.execute({}, "agent"))?.routine.log ?? [];
+  for (let i = 0; i < 200_000 && !routineLog().includes("finished"); i++) await null;
   const state = await call("event_state");
   expect(state.routine.log).toEqual(["1.1 event_travel: done", "1.3 event_face: done", "1.4 event_travel: done", "finished"]);
   expect(state.you.near).toBe("door");
