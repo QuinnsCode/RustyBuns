@@ -16,7 +16,7 @@ import { Instrument, MAX_MADE } from "./studio/made.ts";
 import { Added, AddedList } from "./studio/addables.ts";
 import { cleanAvatar, type Avatar } from "@rustybuns/util/avatar";
 import { SYSTEM_IDS, TOPS_ON, type SystemId, type TopsOn } from "@rustybuns/gear";
-import { Studio } from "./studio/builder.ts";
+import { FIELD_M, Studio } from "./studio/builder.ts";
 import { sameLights, StageLights } from "./studio/stage-lights.ts";
 import type { StudioDef } from "./studio/room.ts";
 import { RUNG, type Rung } from "./rewind.ts";
@@ -461,6 +461,12 @@ const MIDI = int(0, 127);
 const STAMP = num(0, 1e13);
 const LESSON_ID = str(24, { re: /^[a-z]+$/ });
 const SOUND_CHARS =Math.ceil((SOUND_MAX_FRAMES * 2 * 4) / 3);
+const BODY_ON = obj({ t: tag("body"), at: arr(num(-FIELD_M, FIELD_M), 3, { min: 3 }), yaw: num(-Math.PI * 2, Math.PI * 2), seat: opt(str(24, { re: /^[a-z0-9-]+$/ })), room: opt(oneOf(["gear"])) });
+/** A body reaches the biggest field a studio can be built on; one in the gear room stays inside that room's walls. */
+const BODY = (v: unknown) => {
+  const b = BODY_ON(v);
+  return b.room === "gear" && b.at.some((n) => Math.abs(n) > ROOM_M) ? bad("a spot inside the gear room") : b;
+};
 const LIVE: Guard<Exclude<Live, DeckSay | DeckPress | MixSay>>[] = [
   obj({ t: tag("on"), track: TRACK, midi: MIDI, vel: num(0, 1, 0.8), b: opt(STAMP) }),
   obj({ t: tag("off"), track: TRACK, midi: MIDI, b: opt(STAMP) }),
@@ -468,8 +474,8 @@ const LIVE: Guard<Exclude<Live, DeckSay | DeckPress | MixSay>>[] = [
   obj({ t: tag("repeat"), beats: num(0, BEATS_PER_BAR, 0), b: opt(STAMP) }),
   obj({ t: tag("play") }), obj({ t: tag("stop") }),
   obj({ t: tag("cursor"), x: num(0, 1, 0), y: num(0, 1, 0) }),
-  obj({ t: tag("body"), at: arr(num(-ROOM_M, ROOM_M), 3, { min: 3 }), yaw: num(-Math.PI * 2, Math.PI * 2), seat: opt(str(24, { re: /^[a-z0-9-]+$/ })), room: opt(oneOf(["gear"])) }),
-  obj({ t: tag("go"), to: arr(num(-100, 100), 2, { min: 2 }), yaw: opt(num(-Math.PI * 2, Math.PI * 2)), run: opt(bool()) }),
+  BODY,
+  obj({ t: tag("go"), to: arr(num(-FIELD_M, FIELD_M), 2, { min: 2 }), yaw: opt(num(-Math.PI * 2, Math.PI * 2)), run: opt(bool()) }),
   obj({ t: tag("wear"), avatar: (v: unknown) => cleanAvatar(v) ?? bad("an avatar"), name: str(40, { min: 0, dflt: "" }) }),
   obj({ t: tag("guitar"), track: nul(int(-1, TRACKS - 1)), mic: opt(bool()), rig: opt(BoardRig) }),
   obj({ t: tag("plugin"), track: TRACK, name: nul(str(500)) }),
