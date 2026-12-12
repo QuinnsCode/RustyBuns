@@ -7,7 +7,7 @@ import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, openTab } from "../../../scripts/chrome.ts";
 import { chrome, hasChrome, useBrowser, vite, waitFor } from "./browser-kit.ts";
 
-setDefaultTimeout(40_000);
+setDefaultTimeout(30_000);
 useBrowser();
 
 test.skipIf(!hasChrome)("Notes, Quantize and Audio never move a note; Quantize locks new ones; the roll turns; a knob turns about 0", async () => {
@@ -51,10 +51,10 @@ test.skipIf(!hasChrome)("Notes, Quantize and Audio never move a note; Quantize l
     await page(`document.querySelector('.track-name[data-track="${lead}"]').click()`);
     await until("the Lead's roll", `!!document.querySelector(".roll.locked:not(.lanes)")`);
     const area = await page<{ x: number; y: number; w: number; h: number }>(`(() => { const r = document.querySelector(".roll-area").getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; })()`);
-    const roll = await page<{ span: number; snap: number | null }>(`window.__commands.run("desk_roll_notes")`);
+    const roll = await page<{ loopBeats: number; snap: number | null }>(`window.__commands.run("desk_roll_notes")`);
     const snap = roll.snap!;
     expect(snap).toBeGreaterThan(0);
-    const span = roll.span;
+    const span = roll.loopBeats;
     const px = (beat: number) => area.x + (beat / span) * area.w;
     await mouse("mousePressed", px(1.07), area.y + area.h / 2);
     await mouse("mouseMoved", px(2.21), area.y + area.h / 2);
