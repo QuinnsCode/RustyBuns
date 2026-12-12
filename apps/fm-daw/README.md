@@ -373,3 +373,11 @@ Deploying is yours to run, from this folder: `bunx rustybuns plan` (creates noth
 1. Song mode: chain patterns.
 2. Try a deployed studio with two people.
 3. Draw and edit automation lanes by hand (today they're recorded or written in a song, and cleared).
+
+## Lakeside Gathering (being built)
+
+A new open-air place for the trailer's last shot and, later, a room: a lake shore under a canopy of tied lycra kites on bamboo poles 40 ft tall.
+
+- The canopy is a Blender model: `blender/canopy.py` writes `public/canopy/canopy.glb`. Rebuild it from the repo root with `bun run blender add --out apps/fm-daw/public/canopy --out apps/fm-daw/blender/out apps/fm-daw/blender/canopy.py`, then `bun run blender wait <id>`. Run it from the root: inside `apps/fm-daw`, `bun run blender` starts Blender itself on this Mac.
+- `src/studio/canopy.ts` loads it and moves it in the wind (`loadCanopy`, `sway(t)`). UV 0 is each kite's own (u, v), UV 1 is its phase and span; the wind needs both.
+- Look at it in dev: `/trailer.html?show=canopy` (`&view=under`, `&view=air`, `&play=1`). `bun run probe fm-daw "/trailer.html?show=canopy&view=under" --js "__canopy.frame(12); __canopy.ready" --shot out.png` shoots it.
