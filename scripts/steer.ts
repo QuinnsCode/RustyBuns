@@ -131,7 +131,7 @@ export function load(db: Database): Doc[] {
     for (const p of mine) if (!sessionOf.has(p.number) || sessionOf.get(p.number)!.start < s.start) sessionOf.set(p.number, s);
     if (!mine.length) lone.push(s);
   }
-  const named = (ns: number[]) => ns.map((n) => issues.get(n)).filter((i) => i !== undefined).join("\n");
+  const named = (ns: number[]) => ns.flatMap((n) => issues.get(n) ?? []).join("\n");
   const asked = (s: (typeof sessions)[number]) => `${s.task}\n${named(linked(s.task.slice(0, 300)))}`;
   const docs: Doc[] = prs.map((p) => {
     const s = sessionOf.get(p.number), f = fileList(files.get(p.number));

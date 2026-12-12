@@ -137,9 +137,10 @@ function layout(site: Site, page: Page, pages: Page[], body: string, src: Source
   const edit = blob(page.from);
   // Legal links: a site page when the site has one for the file, else the file on GitHub.
   const legal = [["Privacy", "PRIVACY.md"], ["Accessibility", "ACCESSIBILITY.md"], ["Security", "SECURITY.md"]]
-    .map(([label, file]) => [label, file, pages.find((p) => p.from === file && !p.anchor)] as const)
-    .filter(([label, , p]) => p || label === "Security")
-    .map(([label, file, p]) => ` · <a href="${esc(p ? href(p) : blob(file))}">${label}</a>`)
+    .flatMap(([label, file]) => {
+      const p = pages.find((x) => x.from === file && !x.anchor);
+      return p || label === "Security" ? [` · <a href="${esc(p ? href(p) : blob(file))}">${label}</a>`] : [];
+    })
     .join("");
   const title = page.title === site.name ? site.name : `${page.title} · ${site.name}`;
   const description = page.path === "index.html" ? site.tagline : summary(page.md, site.tagline);

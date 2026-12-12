@@ -124,7 +124,7 @@ const landmarkCircle = (l: Landmark): Circle[] => (l.kind === "plume" ? [{ x: l.
 /** Lines scatter keeps open: each gap's flight and 30 m of run-out past its landing, the way in to it from every spawn in reach, and straight ahead of every spawn. */
 const runOut = (g: Gap) => 30 / Math.max(1, Math.hypot(g.b.x - g.a.x, g.b.z - g.a.z));
 const lanes = (gaps: Gap[], spawns: Spawn[]): Lane[] => [
-  ...gaps.flatMap((g) => [[g.a, { x: g.b.x + (g.b.x - g.a.x) * runOut(g), z: g.b.z + (g.b.z - g.a.z) * runOut(g) }] as [Pt, Pt], ...spawns.filter((s) => Math.hypot(s.x - g.a.x, s.z - g.a.z) < 200 * MAP).map((s) => [s, g.a] as [Pt, Pt])]),
+  ...gaps.flatMap((g) => [[g.a, { x: g.b.x + (g.b.x - g.a.x) * runOut(g), z: g.b.z + (g.b.z - g.a.z) * runOut(g) }] as [Pt, Pt], ...spawns.flatMap((s) => Math.hypot(s.x - g.a.x, s.z - g.a.z) < 200 * MAP ? [[s, g.a] as [Pt, Pt]] : [])]),
   ...spawns.map((s) => [s, { x: s.x + Math.sin(s.yaw) * 160 * MAP, z: s.z + Math.cos(s.yaw) * 160 * MAP }, 10] as Lane), // wide: a long straight from a spawn drifts across a slope
 ];
 

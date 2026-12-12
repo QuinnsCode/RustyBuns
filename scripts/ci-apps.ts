@@ -238,7 +238,7 @@ const PackageJson = obj({ exports: opt(rec(str())) });
 // crate in its own workspace) that takes it as a path dependency, as Mythic Masters and Hippo Tycoon take rb_core.
 const CARGO_TOMLS = ["apps/*/*/Cargo.toml", "apps/*/*/crates/*/Cargo.toml"];
 export function crateUsers(changed: string[], root = join(import.meta.dir, "..")): string[] {
-  const crates = new Set(changed.filter((f) => !/\.md$/i.test(f)).map((f) => /^native\/crates\/([^/]+)\//.exec(f)?.[1]).filter((c): c is string => !!c));
+  const crates = new Set(changed.flatMap((f) => (/\.md$/i.test(f) ? [] : /^native\/crates\/([^/]+)\//.exec(f)?.[1] || [])));
   if (!crates.size) return [];
   const found = new Set<string>();
   for (const pattern of CARGO_TOMLS)
@@ -299,8 +299,8 @@ export function packageUsers(changed: string[], root = join(import.meta.dir, "..
     return false;
   };
   const code = (dir: string) => [...new Bun.Glob("**/*").scanSync({ cwd: join(root, dir) })].filter((f) => CODE.test(f) && !f.includes("node_modules/"));
-  return [...appDirs(root)].filter(([, dir]) => reaches(dir, packaged, code(dir)) || reaches(dir, scripts, scripts.size ? testFiles("bun test", join(root, dir)) : []))
-    .map(([id]) => id);
+  return appDirs(root).entries().filter(([, dir]) => reaches(dir, packaged, code(dir)) || reaches(dir, scripts, scripts.size ? testFiles("bun test", join(root, dir)) : []))
+    .map(([id]) => id).toArray();
 }
 
 // The app folders a test lane checks out (apps.yml's sparse checkout, #5509): its own, its `with` apps and the ones
@@ -351,7 +351,7 @@ export const appsFor = (f: string) => [...new Set([appOf(f), /^(packages|apps(\/
 export function dropSample(apps: Record<string, App>): string[] {
   const dropping = Object.keys(apps).filter((n) => apps[n]!.drop !== false);
   const paths = [(a: App) => !a.perOs && !a.build, (a: App) => !a.perOs && !!a.build, (a: App) => !!a.perOs];
-  return paths.map((is) => dropping.find((n) => is(apps[n]!))).filter((n): n is string => !!n);
+  return paths.flatMap((is) => dropping.find((n) => is(apps[n]!)) || []);
 }
 
 const out = (k: string, v: unknown) => console.log(`${k}=${JSON.stringify(v)}`);
@@ -464,9 +464,9 @@ if (cmd === "drop") {
   for (const [i, t] of lanes.entries()) console.log(`${i + 1}/${Math.max(1, lanes.length)}  bun run builder run ${appDir(arg)} ${t}`);
 } else if (cmd === "smoke") {
   const smokes = Object.keys(APPS).filter((n) => APPS[n]!.smoke)
-    .flatMap((app) => RUNNERS.filter((r) => !r.target.startsWith("windows")).map((r) => ({ ...where(app), ...r, smoke: APPS[app]!.smoke })))
+    .flatMap((app) => RUNNERS.flatMap((r) => (r.target.startsWith("windows") ? [] : [{ ...where(app), ...r, smoke: APPS[app]!.smoke }])))
     .concat(Object.keys(APPS).filter((n) => APPS[n]!.bootOn).flatMap((app) =>
-      RUNNERS.filter((r) => APPS[app]!.bootOn!.includes(r.target)).map((r) => ({ ...where(app), ...r, smoke: `${buildCmd(app, APPS[app]!, [r.target])} && bun ${up(app)}scripts/boot.ts --bin ${binFile(app, r.target)}` }))));
+      RUNNERS.flatMap((r) => (APPS[app]!.bootOn!.includes(r.target) ? [{ ...where(app), ...r, smoke: `${buildCmd(app, APPS[app]!, [r.target])} && bun ${up(app)}scripts/boot.ts --bin ${binFile(app, r.target)}` }] : []))));
   out("smoke", { include: smokes });
   out("smokes", smokes.length > 0);
 } else if (import.meta.main) {

@@ -333,7 +333,7 @@ export function analyze(elements: any[], minClearance: number, bruteForce = fals
   viols.sort((x, y) => x.gap - y.gap || cmp(x.a, y.a) || cmp(x.b, y.b));
 
   // nets: every group with 2+ ports
-  const netRows = [...groupPorts].filter(([, c]) => c >= 2).map(([g, c]) => ({ name: groupName.get(g)!, ports: c, length: groupLen.get(g) ?? 0 }));
+  const netRows = groupPorts.entries().filter(([, c]) => c >= 2).map(([g, c]) => ({ name: groupName.get(g)!, ports: c, length: groupLen.get(g) ?? 0 })).toArray();
   const unrouted = netRows.filter((r) => r.length === 0).length;
   netRows.sort((x, y) => y.length - x.length || cmp(x.name, y.name));
 

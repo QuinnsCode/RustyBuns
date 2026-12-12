@@ -13,7 +13,7 @@ async function lobby() {
   const l = new Lobby({
     storage: {
       get: async (k) => store.get(k), put: async (k, v) => { store.set(k, structuredClone(v)); }, delete: async (k) => store.delete(k),
-      list: async <T,>(o: { prefix: string }) => new Map([...store].filter(([k]) => k.startsWith(o.prefix)).map(([k, v]) => [k, v as T])),
+      list: async <T,>(o: { prefix: string }) => new Map(store.entries().filter(([k]) => k.startsWith(o.prefix)).map(([k, v]): [string, T] => [k, v as T])),
     },
     blockConcurrencyWhile: (f) => { gate = f(); },
   }, { FREE_SET_HOURS: "16" });

@@ -121,12 +121,12 @@ test("the hairline thins into the skin over a few millimetres, recedes at the te
   const turn = (i: number) => Math.abs(Math.atan2(pos.getX(i), pos.getZ(i) - z0));
   const mid = hair.filter((i) => turn(i) < 0.08 && pos.getZ(i) > z0);
   const low = Math.min(...mid.map((i) => pos.getY(i)));
-  const full = Math.min(...mid.filter((i) => thin(i) === 0).map((i) => pos.getY(i)));
+  const full = Math.min(...mid.flatMap((i) => (thin(i) === 0 ? [pos.getY(i)] : [])));
   expect(full - low).toBeGreaterThan(0.003);
   // (round 22 softened the fringe: the locks' tips reach down past the line, about 2.5 cm from the lowest to full)
   expect(full - low).toBeLessThan(0.03);
   // the line (where the hair is half thick) sits higher at the temple's corner than in the middle: a slight recession
-  const line = (lo: number, hi: number) => Math.min(...hair.filter((i) => turn(i) > lo && turn(i) < hi && pos.getZ(i) > z0 && thin(i) < 0.5).map((i) => pos.getY(i)));
+  const line = (lo: number, hi: number) => Math.min(...hair.flatMap((i) => (turn(i) > lo && turn(i) < hi && pos.getZ(i) > z0 && thin(i) < 0.5 ? [pos.getY(i)] : [])));
   const recess = line(0.5, 0.7) - line(0, 0.15);
   expect(recess).toBeGreaterThan(0.002);
   expect(recess).toBeLessThan(0.012);
@@ -154,7 +154,7 @@ test("the mouth has a cupid's bow over a fuller lower lip, sized by the face can
   expect(inside.length).toBeGreaterThan(20);
   const line = inside.reduce((s, i) => s + pos.getY(i), 0) / inside.length;
   const xs = red.map((i) => pos.getX(i)), width = Math.max(...xs) - Math.min(...xs);
-  const band = (x0: number) => red.filter((i) => Math.abs(Math.abs(pos.getX(i)) - x0) < width * 0.02).map((i) => pos.getY(i));
+  const band = (x0: number) => red.flatMap((i) => (Math.abs(Math.abs(pos.getX(i)) - x0) < width * 0.02 ? [pos.getY(i)] : []));
   // the canon: 5.2 cm corner to corner, the upper red 0.85 cm at its peaks, the lower 1.0 cm, the peaks 1.1 cm apart
   const peakX = width * (0.55 / 5.2), upper = Math.max(...band(peakX)) - line, lower = line - Math.min(...band(0));
   expect((upper + lower) / width).toBeGreaterThan((1.85 / 5.2) * 0.8);
@@ -167,8 +167,8 @@ test("the mouth has a cupid's bow over a fuller lower lip, sized by the face can
   expect(middle / upper).toBeGreaterThan(0.6);
   expect(Math.max(...band(width * 0.35)) - line).toBeLessThan(upper);
   // the philtrum: a few millimetres over the bow, the skin over the ridges stands out further than over the groove between
-  const skinOver = (x0: number) => Math.max(...all.filter((i) => !red.includes(i) && below(i) && Math.abs(Math.abs(pos.getX(i)) - x0) < 0.0012
-    && pos.getY(i) > line + upper + 0.002 && pos.getY(i) < line + upper + 0.006).map((i) => pos.getZ(i)));
+  const skinOver = (x0: number) => Math.max(...all.flatMap((i) => (!red.includes(i) && below(i) && Math.abs(Math.abs(pos.getX(i)) - x0) < 0.0012
+    && pos.getY(i) > line + upper + 0.002 && pos.getY(i) < line + upper + 0.006 ? [pos.getZ(i)] : [])));
   expect(skinOver(peakX * 0.9) - skinOver(0)).toBeGreaterThan(0.0004);
   // one seed, one mouth
   expect([...again.mesh.geometry.getAttribute("color").array]).toEqual([...col.array]);
@@ -204,13 +204,13 @@ test("the skull has a real head's sizes, a profile that leans back from the brow
   for (let t = 0; t < idx.count; t += 3) for (const k of [1, 2]) parent[root(idx.getX(t + k))] = root(idx.getX(t));
   let top = 0;
   for (let i = 0; i < pos.count; i++) if (pos.getY(i) > pos.getY(top)) top = i;
-  const pts = [...Array(pos.count).keys()].filter((i) => root(i) === root(top)).map((i) => [pos.getX(i), pos.getY(i), pos.getZ(i)] as const);
+  const pts = Array(pos.count).keys().filter((i) => root(i) === root(top)).map((i) => [pos.getX(i), pos.getY(i), pos.getZ(i)] as const).toArray();
   const eye = body.height - 0.117, cm = (v: number) => v * 100;
-  const mid = (y0: number, y1: number) => Math.max(...pts.filter(([x, y]) => Math.abs(x) < 0.005 && y > eye + y0 && y < eye + y1).map(([, , z]) => z));
-  const chin = Math.min(...pts.filter(([x, , z]) => Math.abs(x) < 0.01 && z > 0.05).map(([, y]) => y));
+  const mid = (y0: number, y1: number) => Math.max(...pts.flatMap(([x, y, z]) => (Math.abs(x) < 0.005 && y > eye + y0 && y < eye + y1 ? [z] : [])));
+  const chin = Math.min(...pts.flatMap(([x, y, z]) => (Math.abs(x) < 0.01 && z > 0.05 ? [y] : [])));
   // the norms, to within half a centimetre
   expect(Math.abs(cm(pos.getY(top) - chin) - HEAD_CM.vGn)).toBeLessThan(0.5);
-  expect(Math.abs(cm(2 * Math.max(...pts.filter(([, y]) => y > eye).map(([x]) => Math.abs(x)))) - HEAD_CM.euEu)).toBeLessThan(0.5);
+  expect(Math.abs(cm(2 * Math.max(...pts.flatMap(([x, y]) => (y > eye ? [Math.abs(x)] : [])))) - HEAD_CM.euEu)).toBeLessThan(0.5);
   expect(Math.abs(cm(mid(0.005, 0.04) - Math.min(...pts.map(([, , z]) => z))) - HEAD_CM.gOp)).toBeLessThan(0.5);
   // in profile the chin sits well behind the brow (it had stood as far forward as the brow: a face that was one plane)
   expect(cm(mid(0.005, 0.04) - mid(-0.105, -0.095))).toBeGreaterThan(1.5);
@@ -236,7 +236,7 @@ test("the neck is as thick as a real one, its muscle stands out at each side, an
   const torso = [...Array(pos.count).keys()].filter((i) => root(i) === root(back));
   const chin = body.height - 0.234;
   const round = (y: number) => {
-    const ps = torso.filter((i) => Math.abs(pos.getY(i) - y) < 0.0035).map((i) => [pos.getX(i), pos.getZ(i)] as const);
+    const ps = torso.flatMap((i) => (Math.abs(pos.getY(i) - y) < 0.0035 ? [[pos.getX(i), pos.getZ(i)] as const] : []));
     const cz = ps.reduce((sum, p) => sum + p[1], 0) / ps.length;
     ps.sort((p, q) => Math.atan2(p[1] - cz, p[0]) - Math.atan2(q[1] - cz, q[0]));
     return ps.reduce((sum, p, i) => { const q = ps[(i + 1) % ps.length]!; return sum + Math.hypot(p[0] - q[0], p[1] - q[1]); }, 0) * 100;
@@ -244,7 +244,7 @@ test("the neck is as thick as a real one, its muscle stands out at each side, an
   // round the middle of the neck, within a centimetre and a half of a man's (a pipe before, with a tee's collar up to the chin)
   expect(Math.abs(round(chin - 0.015) - NECK_CM.circM)).toBeLessThan(1.5);
   // the throat's skin comes further down at the front than at the nape: the neckline dips
-  const skinLow = (front: boolean) => Math.min(...torso.filter((i) => surface.getX(i) === 1 && Math.abs(pos.getX(i)) < 0.01 && (pos.getZ(i) > 0.02) === front).map((i) => pos.getY(i)));
+  const skinLow = (front: boolean) => Math.min(...torso.flatMap((i) => (surface.getX(i) === 1 && Math.abs(pos.getX(i)) < 0.01 && (pos.getZ(i) > 0.02) === front ? [pos.getY(i)] : [])));
   expect((skinLow(false) - skinLow(true)) * 100).toBeGreaterThan(NECK_CM.dip.tee - 1);
   // each side of the neck, a little under the jaw, has a ridge (the muscle) standing out of the ring round it
   const ring = torso.filter((i) => Math.abs(pos.getY(i) - (chin + 0.005)) < 0.0035 && pos.getX(i) > 0);

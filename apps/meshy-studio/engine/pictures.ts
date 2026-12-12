@@ -165,7 +165,7 @@ export class Pictures {
       const f = Bun.file(this.at(TO_CHECK, EXAMPLES, r.example));
       example = { mimeType: f.type.split(";")[0] || "image/png", data: Buffer.from(await f.arrayBuffer()).toString("base64") };
     }
-    const prompt = [preface, body, this.state.suffix].map((t) => t.trim()).filter(Boolean).join("\n\n");
+    const prompt = [preface, body, this.state.suffix].flatMap((t) => t.trim() || []).join("\n\n");
     return { key: file, prompt, example };
   }
 

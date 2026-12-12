@@ -151,7 +151,7 @@ async function rules(env: Env) {
 /** Where `user` stands under each per-person rule in its current window. */
 export async function usage(env: Env, user: string) {
   const now = Date.now(), mult = await multOf(env, `@${user}`);
-  return Promise.all([...(await rules(env)).values()].filter((r) => r.per === "user").map(async (r) => {
+  return Promise.all((await rules(env)).values().filter((r) => r.per === "user").map(async (r) => {
     const span = r.window_s * 1000, win = Math.floor(now / span) * span;
     const row = await env.DB.prepare("SELECT count FROM limit_hits WHERE rule = ? AND who = ? AND win = ?").bind(r.name, `@${user}`, win).first<{ count: number }>();
     return { name: r.name, label: r.label, what: r.what, max: r.max * mult, window_s: r.window_s, on: r.enabled, used: row?.count ?? 0, resets_at: win + span };

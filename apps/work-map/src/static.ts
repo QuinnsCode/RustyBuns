@@ -44,7 +44,7 @@ export function facts(text: string): Facts {
     asks: count(/[a-z)]\?(?:\s|$)/g),
     issues: [...new Set([...text.matchAll(/(?:^|[\s(])#(\d{2,6})\b/g)].map(m => Number(m[1])))],
     paths: [...new Set([...text.matchAll(/\b(?:apps|packages|scripts|notes)\/[\w./-]+/g)].map(m => m[0].replace(/[.)]+$/, "")))].slice(0, 12),
-    gate: GATES.filter(([re]) => re.test(text)).map(([, g]) => g),
+    gate: GATES.flatMap(([re, g]) => re.test(text) ? [g] : []),
   };
 }
 

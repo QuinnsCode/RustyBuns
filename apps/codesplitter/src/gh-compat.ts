@@ -200,7 +200,7 @@ export async function ghCompatRoutes(req: Request, env: Env, path: string[], url
       return json({ total_count: checks.length, check_runs: checks.map(shaped) });
     }
     const hide = await logsAreCrews(env, owner, repo);
-    const statuses = runs.filter((r) => r.external_id?.startsWith("status:")).map((r) => asStatus(r, base, hide));
+    const statuses = runs.flatMap((r) => (r.external_id?.startsWith("status:") ? [asStatus(r, base, hide)] : []));
     const state = statuses.some((s) => s.state === "failure") ? "failure" : statuses.length && statuses.every((s) => s.state === "success") ? "success" : "pending";
     return json({ state, sha: rest[1], total_count: statuses.length, statuses, repository: { full_name: `${owner}/${repo}` } });
   }

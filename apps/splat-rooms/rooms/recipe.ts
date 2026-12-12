@@ -156,7 +156,7 @@ export function recipe(theme: Theme, seed: number, themeId = theme.name.toLowerC
   }
 
   // Lights: one per table in a row, or one or two along the room; a lamp hangs over each, its light just under it.
-  const placedTables = furniture.filter((f) => of("centre").some((c) => c.id === f.asset)).map((f) => [f.x, f.y]);
+  const placedTables = furniture.flatMap((f) => of("centre").some((c) => c.id === f.asset) ? [[f.x, f.y]] : []);
   const spots = tables > 1 && placedTables.length ? placedTables
     : w > 5.2 ? [[w / 3, d / 2], [(2 * w) / 3, d / 2]] : [[w / 2, d / 2]];
   const fixtures: Placed[] = [];

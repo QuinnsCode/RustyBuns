@@ -213,8 +213,8 @@ export async function pickRoute(env: Env, owner: string, repo: string, user: str
     if (s.do === "delete") rest[s.path] = null;
     else if (s.do === "blob") rest[s.path] = { bytes: s.bytes, mode: s.mode };
   }
-  const made = (d: string) => steps.filter((s) => did(s) === d).map((s) => s.path);
-  const git = await commitMain(env, owner, repo, user, message, steps.filter((s) => s.do === "edit" || s.do === "make").map((s) => s.path), rest, { added: made("make"), modified: made("edit"), removed: made("delete") });
+  const made = (d: string) => steps.flatMap((s) => (did(s) === d ? [s.path] : []));
+  const git = await commitMain(env, owner, repo, user, message, steps.flatMap((s) => (s.do === "edit" || s.do === "make" ? [s.path] : [])), rest, { added: made("make"), modified: made("edit"), removed: made("delete") });
   return json({ kind, commit: got.commit.hash, branch: "main", message, files, git });
 }
 

@@ -301,8 +301,11 @@ const HOST_NAME = /^(?!-)[a-z0-9-]{1,63}(\.(?!-)[a-z0-9-]{1,63})+$/;
 
 /** The registry hosts .npmrc files name, which a container's install has to reach (#681). Plain http, private addresses, IP literals and wildcards are never opened: a repo's file picks them. */
 export const npmrcHosts = (rcs: Npmrc[]): string[] =>
-  [...new Set(rcs.flatMap((rc) => [rc.registry, ...Object.values(rc.scopes)]).map((u) => u && URL.canParse(u) && new URL(u).protocol === "https:" && !privateHost(new URL(u).hostname) ? new URL(u).hostname : "")
-    .filter((h) => HOST_NAME.test(h) && !/^[\d.]+$/.test(h)))];
+  [...new Set(rcs.flatMap((rc) => [rc.registry, ...Object.values(rc.scopes)]).flatMap((u) => {
+    if (!u || !URL.canParse(u)) return [];
+    const { protocol, hostname: h } = new URL(u);
+    return protocol === "https:" && !privateHost(h) && HOST_NAME.test(h) && !/^[\d.]+$/.test(h) ? [h] : [];
+  }))];
 
 /** The part of a registry's package document this reads; a wrong field makes the whole answer "unknown package". */
 const RegistryDoc = obj({
@@ -527,7 +530,7 @@ const mean = (ps: Standing[], w = (_p: Standing) => 1) => {
  * Packages the doctor can't read are listed, not scored.
  */
 export async function health(manifests: Map<string, { pkg: Record<string, any> }>, registry: Registry, vulns = new Map<string, Vuln[]>(), digs: Dug[] = []): Promise<{ packages: Standing[]; score: number | null; runtime: number | null; dev: number | null; at: number }> {
-  const own = new Set([...manifests.values()].map((m) => m.pkg.name).filter(Boolean));
+  const own = new Set(manifests.values().map((m) => m.pkg.name).filter(Boolean));
   const rows = [...manifests].flatMap(([path, m]) =>
     (["dependencies", "devDependencies"] as const).flatMap((k) =>
       Object.entries((m.pkg[k] ?? {}) as Record<string, string>)
@@ -1136,10 +1139,10 @@ async function check(env: Env, call: Call, owner: string, repo: string, s: Setti
   const asked = new Map<string, ReturnType<Registry>>();
   const once: Registry = (name) => { if (!asked.has(name)) asked.set(name, registry(name)); return asked.get(name)!; };
   // A workspace's own packages are the repo's, not the registry's.
-  const own = new Set([...manifests.values()].map((m) => m.pkg.name).filter(Boolean));
+  const own = new Set(manifests.values().map((m) => m.pkg.name).filter(Boolean));
   // Known vulnerabilities, all manifests in one ask. If the database can't be reached, the run goes on without it.
   let note: string | undefined;
-  const asks = new Map([...manifests.values()].flatMap((m) => floors(m.pkg)).filter((p) => !own.has(p.name)).map((p) => [`${p.name}@${p.version}`, p]));
+  const asks = new Map(manifests.values().flatMap((m) => floors(m.pkg)).filter((p) => !own.has(p.name)).map((p) => [`${p.name}@${p.version}`, p]));
   const vulns = await advisories([...asks.values()]).catch((e: Error) => { note = `couldn't check for known vulnerabilities (${e.message})`; return new Map<string, Vuln[]>(); });
   let checked = 0;
   const found: (Omit<Update, "status"> & { path: string })[] = [];
@@ -1170,7 +1173,7 @@ async function check(env: Env, call: Call, owner: string, repo: string, s: Setti
   if (!found.length && !out.length) return { at: now, checked, updates: [], ...also, note: note ?? "everything is up to date" };
 
   const { pm, lock } = packageManager(top, manifests.get("package.json")!.pkg);
-  const filesFor = (us: Update[]) => Object.fromEntries([...manifests].filter(([path]) => us.some((u) => (u.path ?? "package.json") === path))
+  const filesFor = (us: Update[]) => Object.fromEntries(manifests.entries().filter(([path]) => us.some((u) => (u.path ?? "package.json") === path))
     .map(([path, m]) => [path, bump(m.lines, us.filter((u) => (u.path ?? "package.json") === path)).join("\n") + "\n"]));
   let remote: string | null | undefined;
   const remoteFor = async () => {
@@ -1205,7 +1208,7 @@ async function check(env: Env, call: Call, owner: string, repo: string, s: Setti
   const same = (a: Update, b: Update) => a.name === b.name && a.path === b.path;
   /** What goes on the branch: what passed (or, untested, didn't break), with a taken dig in place of its package's update. */
   const taking = () => {
-    const dug = out.filter((d) => d.taken).map((d) => d.update!);
+    const dug = out.flatMap((d) => (d.taken ? [d.update!] : []));
     return [...updates.filter((u) => (tested ? (u.status === "kept" || u.status === "fixed") : u.status !== "broke") && !dug.some((x) => same(x, u))), ...dug];
   };
   /** What `u` is tried with: what's going on the branch so far, minus anything of the same package, plus `u`. */
@@ -1753,11 +1756,11 @@ export async function depRoutes(req: Request, env: Env, p: string[], url: URL, u
     const files = await readManifests(caller(self, url.origin), owner, repo);
     const malicious = await hitsFor(env, owner, repo);
     if ("note" in files) return json({ packages: [], score: null, note: files.note, malicious, digs: [] });
-    const own = new Set([...files.manifests.values()].map((m) => m.pkg.name).filter(Boolean));
+    const own = new Set(files.manifests.values().map((m) => m.pkg.name).filter(Boolean));
     // The repo's .npmrc says where its packages live, as on a run: a private one's name never goes to npm or OSV.
     const rcs = [await homeNpmrc(env), files.top.includes(".npmrc") ? parseNpmrc((await files.read(".npmrc"))?.lines.map((l) => l.text).join("\n") ?? "") : null].filter((x): x is Npmrc => !!x);
     const onNpm = (name: string) => registryUrl(rcs, name).url.startsWith("https://registry.npmjs.org/");
-    const asks = new Map([...files.manifests.values()].flatMap((m) => floors(m.pkg)).filter((x) => !own.has(x.name) && onNpm(x.name)).map((x) => [`${x.name}@${x.version}`, x]));
+    const asks = new Map(files.manifests.values().flatMap((m) => floors(m.pkg)).filter((x) => !own.has(x.name) && onNpm(x.name)).map((x) => [`${x.name}@${x.version}`, x]));
     const advisories = (env.DEPS_ADVISORIES as Advisories | undefined) ?? osvAdvisories();
     let note: string | undefined;
     const vulns = await advisories([...asks.values()]).catch((e: Error) => { note = `couldn't check for known vulnerabilities (${e.message})`; return new Map<string, Vuln[]>(); });

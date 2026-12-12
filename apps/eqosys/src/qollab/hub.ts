@@ -405,7 +405,7 @@ export class Hub {
         break;
       // Their account was deleted (erase): nothing of them stays here, their notes and their row as a coworker included.
       case "gone": {
-        const notes = [...(await s.list<Note>({ prefix: "n:" })).entries()].filter(([, n]) => n.from.id === id).map(([k]) => k);
+        const notes = (await s.list<Note>({ prefix: "n:" })).entries().filter(([, n]) => n.from.id === id).map(([k]) => k).toArray();
         await this.forget([`f:${id}`, `in:${id}`, `out:${id}`, `c:${id}`, ...notes]);
         break;
       }
@@ -435,7 +435,7 @@ export class Hub {
 
   /** The keys of the ask notes one person left here. */
   private async askNotesFrom(id: string) {
-    return [...(await this.ctx.storage.list<Note>({ prefix: "n:" })).entries()].filter(([, n]) => n.kind === "ask" && n.from.id === id).map(([k]) => k);
+    return (await this.ctx.storage.list<Note>({ prefix: "n:" })).entries().filter(([, n]) => n.kind === "ask" && n.from.id === id).map(([k]) => k).toArray();
   }
 
   /** Spend one of this hour's lookups by email, kept in storage so a restart doesn't refill them; false when they are spent. */

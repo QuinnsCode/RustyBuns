@@ -375,10 +375,12 @@ export const SONG_S = 240;
 /** Mids and highs at a stage's mix position (its desk) from both stages. */
 export function atDesk(w: World, k: StageKey): number {
   const d = w.items.find((i) => i.key === `${k}-desk`)!;
-  return sumPower(STAGE_KEYS.map((s) => highAt(w, s, d.x, d.z)).filter(Number.isFinite));
+  return sumPower(highsAt(w, d.x, d.z));
 }
 /** Mids and highs at the loudest of the nearest houses. */
-export const atHouses = (w: World) => Math.max(...HOUSES.map((h) => sumPower(STAGE_KEYS.map((s) => highAt(w, s, h.x, h.z)).filter(Number.isFinite))));
+export const atHouses = (w: World) => Math.max(...HOUSES.map((h) => sumPower(highsAt(w, h.x, h.z))));
+/** Each stage's mids and highs at a spot, leaving out the ones that don't reach it. */
+const highsAt = (w: World, x: number, z: number) => STAGE_KEYS.flatMap((s) => { const v = highAt(w, s, x, z); return Number.isFinite(v) ? [v] : []; });
 
 /** Run the show `seconds` on: each mix position's level is logged song by song (the fader plus the song), and anything
  * still playing past curfew is written down. */

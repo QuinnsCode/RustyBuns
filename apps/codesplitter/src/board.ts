@@ -55,7 +55,7 @@ export function roundOf(landed: number[], rows: { path: string; score: string; t
     const t = (verdicts[r.tiers.at(-1) ?? "none"] ??= {});
     t[r.score] = (t[r.score] ?? 0) + 1;
   }
-  return { landed, verdicts, wrongs: rows.filter((r) => r.score === "wrong").map((r) => ({ path: r.path, tiers: r.tiers })), ...more };
+  return { landed, verdicts, wrongs: rows.flatMap((r) => (r.score === "wrong" ? [{ path: r.path, tiers: r.tiers }] : [])), ...more };
 }
 
 /** Is the board holding `row` back for another PR or main (not for its own CI or cards)? */
@@ -63,8 +63,8 @@ export const held = (row: BoardRow, rows: BoardRow[]) => blockers(row, rows).len
 
 /** The holds that were needless: PRs held on the last board that landed with every file of theirs scored exact. */
 export function needless(landed: number[], board: BoardRow[], files: Map<number, string[]>, rows: { path: string; score: string }[]): number[] {
-  const exact = new Set(rows.filter((r) => r.score === "exact").map((r) => r.path));
-  return board.filter((r) => landed.includes(r.pr) && held(r, board) && files.get(r.pr)?.length && files.get(r.pr)!.every((p) => exact.has(p))).map((r) => r.pr);
+  const exact = new Set(rows.flatMap((r) => (r.score === "exact" ? [r.path] : [])));
+  return board.flatMap((r) => (landed.includes(r.pr) && held(r, board) && files.get(r.pr)?.length && files.get(r.pr)!.every((p) => exact.has(p)) ? [r.pr] : []));
 }
 
 /** The kind of file a wrong was: a migration, a manifest or lockfile, else its extension. */
@@ -146,7 +146,7 @@ export function whyNot(row: BoardRow, rows: BoardRow[]): string[] {
 }
 
 /** The PRs that can merge now: nothing holds them up. */
-export const canMerge = (rows: BoardRow[]) => rows.filter((r) => !whyNot(r, rows).length).map((r) => r.pr);
+export const canMerge = (rows: BoardRow[]) => rows.flatMap((r) => (whyNot(r, rows).length ? [] : [r.pr]));
 
 /** The merge waves, straight off the board: a PR goes one wave past the latest PR that blocks it. */
 export function waves(rows: BoardRow[]): number[][] {
@@ -187,14 +187,14 @@ export function ask(n: number, rows: BoardRow[]) {
   if (!row) return null;
   const why = whyNot(row, rows);
   return { pr: n, mergeable: !why.length, blocking: why, blockedBy: blockers(row, rows).map((b) => b.pr), take: whoShouldTake(n, rows),
-    blocks: rows.filter((r) => blockers(r, rows).some((b) => b.pr === n)).map((r) => r.pr) };
+    blocks: rows.flatMap((r) => (blockers(r, rows).some((b) => b.pr === n) ? [r.pr] : [])) };
 }
 
 /** The board in about four lines, ids first (#1593): what can merge, what is red, what waits and on what. Detail is one `?pr=` away. */
 export function brief(rows: BoardRow[]): string[] {
   const list = (ns: number[]) => (ns.length ? ns.map((n) => `#${n}`).join(" ") : "none");
   const mergeable = canMerge(rows);
-  const red = rows.filter((r) => r.ci === "fail").map((r) => r.pr);
+  const red = rows.flatMap((r) => (r.ci === "fail" ? [r.pr] : []));
   const waiting = rows.filter((r) => !mergeable.includes(r.pr) && !red.includes(r.pr));
   return [
     `${rows.length} open. mergeable: ${list(mergeable)}`,
@@ -206,7 +206,7 @@ export function brief(rows: BoardRow[]): string[] {
 
 /** Each row cut down to the named fields (`pr` always kept). */
 export const pick = (rows: BoardRow[], fields: string[]) =>
-  rows.map((r) => { const has = new Map(Object.entries(r)); return Object.fromEntries([["pr", r.pr], ...fields.filter((f) => has.has(f) && f !== "pr").map((f) => [f, has.get(f)])]); });
+  rows.map((r) => { const has = new Map(Object.entries(r)); return Object.fromEntries([["pr", r.pr], ...fields.flatMap((f) => (has.has(f) && f !== "pr" ? [[f, has.get(f)]] : []))]); });
 
 /** Is `x` a row the board takes? A row that is, or what's wrong with it. */
 export function parseRow(x: unknown): BoardRow | string {

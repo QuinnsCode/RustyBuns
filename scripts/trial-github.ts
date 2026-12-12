@@ -322,7 +322,7 @@ async function installFlags(dirs: string[], log: string): Promise<Flags> {
   if (scripted.length) appendFileSync(log, `\ninstall scripts: ${scripted.map((p) => `${p.name}@${p.version} (${p.scripts.join(", ")})`).join(" ")}\n`);
   const own = ownInstallScripts(dirs[0]!).map((s) => `the app's ${s}`);
   const f: Flags = {};
-  const odd = [...own, ...scripted.filter((p) => !USUAL_INSTALL.has(p.name)).map((p) => p.name)];
+  const odd = [...own, ...scripted.flatMap((p) => (USUAL_INSTALL.has(p.name) ? [] : [p.name]))];
   if (odd.length) f.installScripts = [...new Set(odd)];
   await malicious(pkgs).then((m) => { if (m.length) f.malicious = m; }, (e: Error) => { f.osvError = e.message; appendFileSync(log, `\nosv.dev: ${e.message}\n`); });
   return f;
@@ -441,7 +441,7 @@ export function stratified<T extends { sub: string; stars?: number }>(apps: T[],
   const groups = kinds.map((k) => apps.filter(k));
   const take = groups.map(() => 0);
   for (let left = n; left > 0;) {
-    const open = groups.map((g, i) => i).filter((i) => take[i]! < groups[i]!.length);
+    const open = groups.flatMap((g, i) => (take[i]! < g.length ? [i] : []));
     if (!open.length) break;
     for (const i of open) if (left > 0) { take[i]!++; left--; }
   }

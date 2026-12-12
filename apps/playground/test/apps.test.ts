@@ -23,7 +23,7 @@ test("play and credit links are https and names are unique", () => {
 });
 
 test("every app says how far along it is, the systems it plays best on, and its group; codeSplitter and eqosys are the gateway", () => {
-  expect(apps.filter((a) => a.group === "gateway").map((a) => a.app).sort()).toEqual(["codesplitter", "eqosys"]);
+  expect(apps.flatMap((a) => a.group === "gateway" ? [a.app] : []).sort()).toEqual(["codesplitter", "eqosys"]);
   for (const a of apps) {
     expect(["gateway", "games", "apps"]).toContain(a.group);
     expect([1, 2, 3, 4]).toContain(a.stage);

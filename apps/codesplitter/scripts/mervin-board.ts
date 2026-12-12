@@ -307,7 +307,7 @@ function stampsIn(git: ReturnType<typeof gitIn>, main: string, perStage: { claim
 /** Oldest first (or narrowest blast radius first, with `risk` from blast.ts), each stacked PR moved to just after the PR it's built on (when that's on the board too). */
 export function order(prs: BoardPr[], given?: number[], risk?: number[]): BoardPr[] {
   const rank = (p: BoardPr) => (risk ? risk.indexOf(p.number) : 0);
-  const list = given ? given.map((n) => prs.find((p) => p.number === n)).filter((p): p is BoardPr => !!p) : [...prs].sort((a, b) => rank(a) - rank(b) || a.number - b.number);
+  const list = given ? given.flatMap((n) => prs.find((p) => p.number === n) ?? []) : [...prs].sort((a, b) => rank(a) - rank(b) || a.number - b.number);
   if (given) return list;
   const byHead = new Map(list.map((p) => [p.headRefName, p]));
   const out: BoardPr[] = [], seen = new Set<number>();

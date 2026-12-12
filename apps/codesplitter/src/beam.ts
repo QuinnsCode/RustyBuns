@@ -402,11 +402,13 @@ async function hostedBeam(env: Env, owner: string, repo: string, user: string, m
 
   // A commit per branch that still changes something; yours to title is the top one.
   const author = { name: user, email: `${user}@${GIT_EMAIL_DOMAIN}` };
-  const commits = layers.filter((l) => Object.keys(l.changes).length).map((l, i, all) => {
-    const top = i === all.length - 1;
+  const last = layers.findLastIndex((l) => Object.keys(l.changes).length);
+  const commits = layers.flatMap((l, i) => {
+    if (!Object.keys(l.changes).length) return [];
+    const top = i === last;
     const message = beamMessage({ title: top ? o.title : undefined, message: top ? o.message : undefined, subjects: [`${l.branch}, from codeSplitter`],
       author, authors: [{ name: l.by, email: `${l.by}@${GIT_EMAIL_DOMAIN}` }] }).trimEnd();
-    return { branch: l.branch, changes: l.changes, message };
+    return [{ branch: l.branch, changes: l.changes, message }];
   });
   const id = newId(), a = await artifactAccess(h.handle, h.remote, "write", 300);
   const [first, ...then] = commits;

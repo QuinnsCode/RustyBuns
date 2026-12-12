@@ -36,7 +36,7 @@ const dirOf = (failure: string) => failure.split(": ")[0]!;
 
 /** The PRs whose stages wrote a file under `dir` (all of them for a repo-wide run). */
 function touching(stages: Stage[], dir: string, written: Set<string>) {
-  return stages.filter((s) => s.files.some((f) => written.has(f.path) && f.tier !== "card" && (dir === "." || f.path.startsWith(`${dir}/`)))).map((s) => s.pr);
+  return stages.flatMap((s) => (s.files.some((f) => written.has(f.path) && f.tier !== "card" && (dir === "." || f.path.startsWith(`${dir}/`))) ? [s.pr] : []));
 }
 
 /** A check at or over this many seconds is slow, whatever the others take. */
@@ -74,7 +74,7 @@ export function triage(failed: string[], stages: Stage[], onMain: Set<string>, r
     return sortRed(test, {
       onMain: onMain.has(test), passedOnRerun: rerun ? !rerun.has(test) : undefined, suspects,
       red: red.map((s) => s.pr), redWhy: red.flatMap((s) => s.failing ?? []).join(", "),
-      pending: pending.map((s) => s.pr), slowOnly: pending.filter((s) => onlySlow(s, slow)).map((s) => s.pr),
+      pending: pending.map((s) => s.pr), slowOnly: pending.flatMap((s) => (onlySlow(s, slow) ? [s.pr] : [])),
     });
   });
 }
@@ -108,7 +108,7 @@ export function report(vs: Verdict[], runs: { dir: string; cmd: string; ms: numb
 export function waitLines(stages: Stage[], slow = slowChecks(stages)): string[] {
   const by = new Map<string, number[]>();
   for (const s of stages) for (const c of running(s)) by.set(c.name, [...(by.get(c.name) ?? []), s.pr]);
-  const done = (name: string) => stages.flatMap((s) => s.checks ?? []).filter((c) => c.name === name && c.done && c.secs).map((c) => c.secs).sort((a, b) => a - b);
+  const done = (name: string) => stages.flatMap((s) => (s.checks ?? []).flatMap((c) => (c.name === name && c.done && c.secs ? [c.secs] : []))).sort((a, b) => a - b);
   const lines = [...by].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0])).map(([name, prs]) => {
     const t = done(name)[Math.floor(done(name).length / 2)];
     return `${prs.length} PR${prs.length === 1 ? "" : "s"} waiting on ${name}${t ? ` (about ${Math.max(1, Math.round(t / 60))} min${slow.has(name) ? ", slow: merge without it" : ""})` : ""}`;
@@ -141,7 +141,7 @@ export function rows(stages: (Stage & { pkgs?: string[] })[], vs: Verdict[], cla
     pr: s.pr,
     apps: [...new Set(s.files.filter((f) => f.tier !== "card").map((f) => f.path.match(/^apps\/[^/]+/)?.[0]).filter((a): a is string => !!a))].sort(),
     pkgs: s.pkgs ?? [],
-    owners: vs.filter((v) => v.prs.includes(s.pr)).map((v) => v.owner),
+    owners: vs.flatMap((v) => (v.prs.includes(s.pr) ? [v.owner] : [])),
     clashed: clashes.some((c) => c.prs.includes(s.pr)),
     owed: onlySlow(s, slow) ? running(s).map((c) => c.name) : [],
     checks: (s.checks ?? []).filter((c) => c.done && c.secs),
@@ -203,10 +203,10 @@ export function releaseOnly(rs: Row[], min = 5): Candidate[] {
     if (r.failed?.length === 1 && r.failed[0] === c.name) e.caught++;
     by.set(c.name, e);
   }
-  return [...by].filter(([, e]) => e.secs.length >= min).map(([name, e]) => {
+  return by.entries().filter(([, e]) => e.secs.length >= min).map(([name, e]) => {
     const secs = [...e.secs].sort((a, b) => a - b)[Math.floor(e.secs.length / 2)]!;
     return { name, secs, ran: e.secs.length, caught: e.caught, score: Math.round(secs * (1 - e.caught / e.secs.length)) };
-  }).sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+  }).toArray().sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
 }
 
 /**

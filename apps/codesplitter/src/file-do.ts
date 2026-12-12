@@ -867,7 +867,7 @@ export class FileDurableObject {
     const rest = old || soft ? undefined : [...this.rests.values()].filter((r) => r.who === by && r.lines.some((id) => want.has(id))).sort((a, b) => b.until - a.until)[0];
     if (rest) return fail("TakeTurns", `@${by} just held these lines for ${LEASE_CAP_MS / 60_000} minutes: others get a turn first`, { retryAfter: Math.max(1, Math.ceil((rest.until - now) / 1000)) });
     if (!soft) {
-      const clash = [...new Set(lines.map((id) => this.claimOf.get(id)).filter((c) => c && c !== old))] as Claim[];
+      const clash = [...new Set(lines.flatMap((id) => { const c = this.claimOf.get(id); return c && c !== old ? [c] : []; }))];
       // People steer agents: a person's hold doesn't wait behind agents in line for free lines.
       // Lines it already holds (a grant it takes by id, a renewal) are its: those behind it wait for them, not it.
       const fresh = old ? new Set(lines.filter((id) => this.claimOf.get(id) !== old)) : want;
@@ -1193,7 +1193,7 @@ const LOCKED = "this file is locked (codesplitter-live=locked): regenerate it or
 
 /** Seconds till the first of these claims lapses, at least 1; null when they're all people's holds, which stand till lifted. */
 function retryAfter(claims: Claim[]): number | null {
-  const until = claims.map((c) => c.until).filter((u): u is number => u !== null);
+  const until = claims.flatMap((c) => c.until ?? []);
   return until.length ? Math.max(1, Math.ceil((Math.min(...until) - Date.now()) / 1000)) : null;
 }
 

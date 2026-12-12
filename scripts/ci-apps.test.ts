@@ -175,7 +175,7 @@ test("a full run puts every sub-minute suite with nothing to build or boot in a 
     }
   }
   // Every app with tests is in exactly one job or one set of lanes.
-  const grouped = groups.flatMap((g) => g.app.split("+")), alone = new Set(rows.filter((r) => !r.app.includes("+")).map((r) => r.app));
+  const grouped = groups.flatMap((g) => g.app.split("+")), alone = new Set(rows.flatMap((r) => (r.app.includes("+") ? [] : [r.app])));
   expect(new Set(grouped).size).toBe(grouped.length);
   for (const a of Object.keys(APPS).filter((n) => APPS[n]!.test || APPS[n]!.boot)) expect([a, grouped.includes(a) !== alone.has(a)]).toEqual([a, true]);
   // Past the job ceiling a long suite gets a lane per QUEUE_MS of its recorded tests, up to its own shards (#6770); a tiny one
