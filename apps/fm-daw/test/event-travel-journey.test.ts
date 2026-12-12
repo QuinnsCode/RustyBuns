@@ -10,7 +10,7 @@ import { chrome, hasChrome, noDraws, openTab, useBrowser, vite } from "./browser
 import worker from "../src/worker.ts";
 import World from "../packages/desktop/world.ts";
 
-setDefaultTimeout(240_000); // two jam rooms in software GL
+setDefaultTimeout(240_000); // slow: two jam rooms in software GL
 useBrowser("--disable-audio-output", "--autoplay-policy=no-user-gesture-required");
 
 type Where = { you: { at: [number, number] }; trip: { to: string } | null; routine: { log: string[] } | null };
@@ -41,19 +41,14 @@ test.skipIf(!hasChrome)("an agent walks A across an event by name, and B sees A 
     const marks = await a.cmd<{ id: string; m: number }[]>("event_marks");
     const far = marks.at(-1)!;
     expect(far.m).toBeGreaterThan(5);
+    // B's page notes where it has A every tenth of a second, with the time, for the whole trip
+    await b.page(`(window.seenA = [], window.seenTimer = setInterval(() => seenA.push([performance.now(), ...qjam.state().others[0].at]), 100), 1)`);
     expect(await a.cmd("event_travel", { to: far.id, wait: false })).toMatchObject({ ok: true });
-    const seen = () => b.page<[number, number]>("qjam.state().others[0].at");
-    let last = await seen(), longest = 0;
-    for (let i = 0; i < 600 && (await a.cmd<Where>("event_state")).trip; i++) {
-      await Bun.sleep(100);
-      const now = await seen();
-      longest = Math.max(longest, Math.hypot(now[0] - last[0], now[1] - last[1]));
-      last = now;
-    }
+    await a.until(`at ${far.id}`, `(await window.__commands.run("event_state")).trip === null`);
     const there = await a.cmd<Where>("event_state");
-    expect(there.trip).toBeNull();
-    // a run is 0.46 m a tenth: anything near a metre is a jump to a body, not a walk
-    expect(longest).toBeLessThan(0.9);
+    // fastest B saw A go between two notes, m/s: a run is 4.6, a jump to a body is far more
+    const fastest = await b.page<number>(`(clearInterval(seenTimer), seenA.slice(1).reduce((m, [t, x, z], i) => { const [t0, x0, z0] = seenA[i]; return Math.max(m, Math.hypot(x - x0, z - z0) / Math.max(0.05, (t - t0) / 1000)); }, 0))`);
+    expect(fastest).toBeLessThan(9);
     await b.until("A where A stands", `(([x, z]) => Math.hypot(x - ${there.you.at[0]}, z - ${there.you.at[1]}) < 0.5)(qjam.state().others[0].at)`);
 
     // a trip back to the door, then W in A's page: A takes over and the trip ends
