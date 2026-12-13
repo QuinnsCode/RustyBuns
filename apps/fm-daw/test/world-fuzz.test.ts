@@ -113,11 +113,10 @@ test("one knob, seed 21: the maker reorders the queue mid-sesh, and every page s
 test("a page that stamps a knob an hour ahead doesn't hold it: the next page's turn still goes on everywhere (#8041)", async () => {
   const room = await setup({}, "");
   const liar = new Page(room, "fuzzliar".padEnd(16, "0"), () => Date.now() + 3_600_000);
-  const honest = new Page(room, "fuzzhonest".padEnd(16, "0"), () => Date.now());
+  const honest = new Page(room, "fuzzhonest".padEnd(16, "0"), () => Date.now() + 20);   // a turn just after, past one tie window (TIE_MS)
   for (const p of [liar, honest]) { await p.open(); p.catchUp(); }
   liar.edit({ t: "param", track: 0, i: 0, v: 7 });          // op 1's ratio: 0.25 to 16
   honest.catchUp();
-  await new Promise((r) => setTimeout(r, 20));              // a turn a moment later, past one tie window (TIE_MS)
   honest.edit({ t: "param", track: 0, i: 0, v: 3 });
   for (const p of [liar, honest]) p.catchUp();
   const fresh = new Page(room, "fuzzfresh8041".padEnd(16, "0"), () => Date.now());

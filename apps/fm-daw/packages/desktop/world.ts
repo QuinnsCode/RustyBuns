@@ -599,7 +599,7 @@ export default class World {
    * World's clock when no leader is in (it answers the pings then). Null for the leader itself before anyone has
    * pinged it: its own clock is the time, and the World can't read it yet.
    */
-  private leaderNow(seat: Seat | undefined): number | null {
+  private leaderNow(seat: Seat | null): number | null {
     const leader = this.sockets.open().map((w) => this.sockets.who(w)).find((s) => s?.host && s.peer);
     if (!leader) return Date.now();
     if (this.leaderSkew?.peer === leader.peer) return Date.now() + this.leaderSkew.ms;
