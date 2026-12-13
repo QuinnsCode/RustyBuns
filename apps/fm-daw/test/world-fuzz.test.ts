@@ -7,6 +7,7 @@
 import { expect, test } from "bun:test";
 import { mulberry32 } from "@rustybuns/util";
 import { heard, setup, useWorld, type Sock } from "./world-kit.ts";
+import World from "../packages/desktop/world.ts";
 import { apply, type Op, type Project } from "../src/project.ts";
 import { demoProject } from "../src/presets.ts";
 import { NPARAMS } from "../src/engine/params.ts";
@@ -125,4 +126,27 @@ test("a page that stamps a knob an hour ahead doesn't hold it: the next page's t
   expect(fresh.groove!.tracks[0].params[0]).toBe(3);
   expect(liar.groove).toEqual(fresh.groove);
   expect(honest.groove).toEqual(fresh.groove);
+});
+
+test("a World woken from hibernation keeps the leader's clock: a guest's edit right after, 2 s off the World's own, isn't put back (#8052)", async () => {
+  const room = await setup({}, "fuzz-wake-8052");
+  const leaderClock = () => Date.now() + 2_000;                 // the leader's machine runs 2 s ahead, and the band keeps its time
+  const leader = new Page(room, "fuzzleader".padEnd(16, "0"), leaderClock, undefined, "a".repeat(32));
+  const guest = new Page(room, "fuzzguest".padEnd(16, "0"), leaderClock);
+  for (const p of [leader, guest]) { await p.open(); p.catchUp(); }
+  // the guest pings, the World hands it to the leader, and the leader answers on its clock
+  guest.send({ t: "tick", n: 1, sent: Date.now() });
+  const ping = leader.ws!.sent.findLast((m) => m.t === "tick");
+  leader.send({ t: "tock", to: ping.from, n: ping.n, sent: ping.sent, at: leaderClock() });
+  await tick();
+  await room.world.alarm();                                     // the groove saved, as it is before a room can sleep
+  // the room hibernates: the same storage and sockets, a fresh World
+  room.world = new World(room.ctx, {});
+  await room.ctx.gate;
+  for (const p of [leader, guest]) p.catchUp();
+  const before = guest.ws!.sent.length;
+  guest.edit({ t: "param", track: 0, i: 0, v: 5 });
+  expect(guest.ws!.sent.slice(before).filter((m) => m.t === "snapshot")).toEqual([]);
+  leader.catchUp();
+  expect(leader.groove!.tracks[0].params[0]).toBe(5);
 });

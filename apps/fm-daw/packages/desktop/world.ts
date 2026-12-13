@@ -90,6 +90,10 @@ const snapKey = (minute: number) => `snap:${minute}`;
 const MAX_STORED_TAKES = MAX_TAKES * 3;
 const takeKey = (id: string, i: number) => `take:${id}:${i}`;
 const TakeIndex = rec(int(1, MAX_CHUNKS), MAX_STORED_TAKES + MAX_SNAPS * MAX_TAKES);
+/** The leader's clock skew in storage, so a World woken from hibernation still reads guests' stamps on the leader's clock (#8052). */
+const LeaderSkew = obj({ peer: int(1, 2 ** 31), ms: num(-1e12, 1e12) });
+/** How far a fresh reading may wander from the stored skew before it is written again: well inside JUMP_MS. */
+const SKEW_SAVE_MS = JUMP_MS / 10;
 /** A whole take in the bucket, written once (a take never changes): its chunks in order. */
 const bucketTakeKey = (room: string, id: string) => `sesh/${room}/take/${id}.json`;
 const BucketTake = arr(str(Math.ceil((MAX_CHUNKS * 96 * 1024 * 4) / 3), { min: 1 }), MAX_CHUNKS, { min: 1 });
@@ -231,6 +235,7 @@ export default class World {
       this.session = check(Session, await ctx.storage.get("session")) ?? null;
       this.takes = check(TakeIndex, await ctx.storage.get("takes")) ?? {};
       this.ladder = check(LadderGuard, await ctx.storage.get("ladder")) ?? this.ladder;
+      this.leaderSkew = check(LeaderSkew, await ctx.storage.get("leaderSkew")) ?? null;
       this.ladderTakes = this.offTracks(await this.ladderTakeIds());
     });
   }
@@ -746,7 +751,12 @@ export default class World {
     if (!seat?.peer) return;
     if (m.t === "tock") {
       // the leader's reading, as it reaches the World: late by its one-way trip at most, well inside JUMP_MS
-      if (seat.host) this.leaderSkew = { peer: seat.peer, ms: m.at - Date.now() };
+      if (seat.host) {
+        const was = this.leaderSkew, skew = { peer: seat.peer, ms: m.at - Date.now() };
+        this.leaderSkew = skew;
+        // kept across hibernation, written only when it moves: a tock comes every couple of seconds (#8052)
+        if (was?.peer !== skew.peer || Math.abs(was.ms - skew.ms) > SKEW_SAVE_MS) void this.ctx.storage.put("leaderSkew", skew);
+      }
       if (seat.host) this.sockets.broadcast({ t: "tock", n: m.n, sent: m.sent, at: m.at, by: "leader" } satisfies ClockServer, ws, (a) => a.peer === m.to);
       return;
     }
