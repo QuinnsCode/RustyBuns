@@ -616,9 +616,12 @@ const linksOf = (a) => {
 };
 // Screenshots are eqosys's card art (`bun run card-shots` at the repo root writes both). Without one, the entry's `image` (its site's own og:image, say)
 // stands in; with neither, no picture.
+// The pictures that exist, written by `bun run small-shots`: asking for a missing one (most apps have no `-tall` key art) costs a 404 round trip.
+const SHOTS = new Set(/*shots*/["alien-disc-golf-tall.jpg","alien-disc-golf.jpg","at-lens.jpg","auto-rig.jpg","brianfloresblitzing.jpg","codesplitter.jpg","cron-swanson.jpg","delayed-reaction-tall.jpg","delayed-reaction.jpg","druids-curse-tall.jpg","eqosys.jpg","excalibrawl.jpg","fm-daw.jpg","geoboxq.jpg","git-recon-tall.jpg","git-recon.jpg","hello-world.jpg","hemyviz.jpg","hippo-tycoon-tall.jpg","hippo-tycoon.jpg","load-in-tall.jpg","load-in.jpg","meshy-studio.jpg","motion-midi.jpg","mythic-masters-tall.jpg","mythic-masters.jpg","park-hide-seek-tall.jpg","park-hide-seek.jpg","pixel-rag.jpg","playground.jpg","qcrm.jpg","qntbr.jpg","qollab.jpg","qview3d.jpg","sharesplat.jpg","skate-tech-park-tall.jpg","skate-tech-park.jpg","splat-rooms.jpg","splat-spray-tall.jpg","splat-spray.jpg","starter-game.jpg","two-fronts-tall.jpg","two-fronts.jpg","what-would-fantano-say.jpg"]/*/shots*/);
 const shotOf = (a, gone, tall = false) => {
-  const name = a.cover ?? a.app;
-  const srcs = [tall && name && `shots/${name}-tall.jpg`, name && `shots/${name}.jpg`, a.image].filter(Boolean);
+  const name = a.cover ?? a.app, has = (f) => name && SHOTS.has(f) && `shots/${f}`;
+  const srcs = [tall && has(`${name}-tall.jpg`), has(`${name}.jpg`), a.image].filter(Boolean);
+  if (!srcs.length) { const none = el("img", { className: "shot", alt: "" }); queueMicrotask(() => { none.remove(); gone?.(); }); return none; }
   const img = el("img", { className: "shot", src: srcs.shift(), alt: "", loading: "lazy", onerror() { if (srcs.length) img.src = srcs.shift(); else { img.remove(); gone?.(); } },
     onload() { img.classList.toggle("tall", img.src.endsWith("-tall.jpg")); } });
   return img;

@@ -230,6 +230,11 @@ if (import.meta.main) {
       finally { server?.stop(); }
     }
   } finally { stop(); }
+  // The store's phone-size copies and its list of the pictures that exist (apps/playground shots.json) follow the cards.
+  if (!slidesOnly) {
+    const s = Bun.spawnSync(["bun", "run", "small-shots"], { cwd: join(root, "apps/playground"), stderr: "pipe", stdout: "pipe" });
+    report.push(s.exitCode === 0 ? `ok   ${s.stdout.toString().trim().split("\n").pop()}` : `FAIL small-shots: ${s.stderr.toString().trim().split("\n")[0]}`);
+  }
   console.log(report.join("\n"));
   if (report.some((r) => r.startsWith("FAIL"))) process.exitCode = 1;
 }
