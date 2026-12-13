@@ -8,7 +8,9 @@
 // changes it; this file says "store:turn" with an app's name when a tape is tapped. Wrangler bundles this to public/store.js.
 import * as THREE from "three";
 
-import { arr, field, int, obj, opt, str } from "@rustybuns/util/guard";
+import { arr, field, int, num, obj, opt, str } from "@rustybuns/util/guard";
+
+import { pick } from "./quality.ts";
 
 const App = obj({ name: str(80), app: opt(str(80)), image: opt(str(500)), cover: opt(str(80)), play: opt(str(500)), line: opt(str(400)), font: opt(str(60)), stage: int(1, 4) });
 const Section = obj({ id: str(60), sign: arr(str(40, { min: 0 }), 2), note: str(200), apps: arr(App, 200) });
@@ -46,17 +48,27 @@ const WALKWAY = 6.6;
 const INSIDE = 2.9;
 const STAGES = ["", "SKETCH", "ALPHA", "BETA", "SOLID"];
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+// How hard this device is worked (quality.ts; PLATFORMS.md says what each tier gets and why).
+const Q = pick({
+  ask: new URLSearchParams(location.search).get("quality"),
+  coarse: matchMedia("(pointer: coarse)").matches,
+  short: Math.min(screen.width, screen.height),
+  cores: navigator.hardwareConcurrency,
+  memory: opt(num(0, 1024, 8))(field(navigator, "deviceMemory")),
+});
+if (box) box.dataset.quality = Q.tier;
 
 /** A canvas drawn once and handed to three.js as a texture. */
 const paint = (w: number, h: number, draw: (g: CanvasRenderingContext2D) => void, repeat?: [number, number]) => {
+  // Drawn in full-size units on a canvas scaled to the tier's share, so a phone holds a quarter of the pixels.
   const c = document.createElement("canvas");
-  c.width = w;
-  c.height = h;
+  c.width = Math.max(1, Math.round(w * Q.textures));
+  c.height = Math.max(1, Math.round(h * Q.textures));
   const g = c.getContext("2d");
-  if (g) draw(g);
+  if (g) { g.scale(c.width / w, c.height / h); draw(g); }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 8;
+  t.anisotropy = Q.anisotropy;
   if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...repeat); }
   return t;
 };
@@ -234,23 +246,31 @@ const signFace = (w: number, h: number, sign: string[], bg: string, ink: [string
 
 const hue = (s: string) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
 const images = new Map<string, Promise<HTMLImageElement | null>>();
+// The rest of the catalog's pictures wait until the aisle you land in has its own (or two seconds, whichever comes first), so on a
+// slow line those few arrive in a fraction of the time instead of sharing it with forty others.
+let landed: () => void = () => {};
+const landing = new Promise<void>((done) => { landed = done; setTimeout(done, 2000); });
 /** The app's picture, from the same files the flat wall uses; null when it has none. `tall` asks for the portrait key art (its
  *  character in its world, `shots/<app>-tall.jpg`) first, for the box; without one, or for a TV, the wide screenshot. */
-const picture = (a: App, tall = false) => {
+const picture = (a: App, tall = false, first = false) => {
   const key = `${a.app ?? a.image ?? a.name}${tall ? ":tall" : ""}`;
   let p = images.get(key);
   if (!p) {
     // `cover` names the shots of a game whose code lives elsewhere (Druids Curse): drawn key art, no folder here.
-    const name = a.cover ?? (a.app !== "eqosys" ? a.app : undefined), shot = name ? `shots/${name}` : "";
+    // A phone loads the small copies (shots/sm/, `bun run small-shots`): a tenth of the bytes, and all it can show at half-size covers.
+    const name = a.cover ?? (a.app !== "eqosys" ? a.app : undefined), shot = name ? `shots/${Q.shots === "small" ? "sm/" : ""}${name}` : "";
     const srcs = [tall && shot ? `${shot}-tall.jpg` : "", shot && `${shot}.jpg`, a.image ?? ""].filter(Boolean);
     p = new Promise((done) => {
       const img = new Image();
       // Another site's picture must allow CORS, or drawing it would block the case's texture; one that refuses falls back to the plain cover.
       img.crossOrigin = "anonymous";
+      // The aisle you land in comes first; the rest of the catalog waits its turn on a slow line.
+      img.fetchPriority = first ? "high" : "low";
+      img.decoding = "async";
       const next = () => { const s = srcs.shift(); if (s) img.src = s; else done(null); };
       img.onload = () => done(img);
       img.onerror = next;
-      next();
+      if (first) next(); else void landing.then(next);
     });
     images.set(key, p);
   }
@@ -259,33 +279,46 @@ const picture = (a: App, tall = false) => {
 
 
 if (ok && box && canvas) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  const host: HTMLElement = box;
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: Q.antialias });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color("#d8c88a");
   // The haze that makes the empty aisles past the stocked ones fade out, as the yellow rooms do.
-  scene.fog = new THREE.Fog("#d8c88a", 7, 21);
-  const camera = new THREE.PerspectiveCamera(58, 1, 0.1, 60);
+  // It ends just short of the camera's far plane: past the haze is only its colour, so nothing there is drawn at all.
+  scene.fog = new THREE.Fog("#d8c88a", Math.min(7, Q.far - 9), Q.far - 1);
+  const camera = new THREE.PerspectiveCamera(58, 1, 0.1, Q.far);
   scene.add(new THREE.HemisphereLight("#fff8dc", "#6d6a5c", 2.1));
   const sun = new THREE.DirectionalLight("#ffffff", 1.2);
   sun.position.set(2, 6, 7);
   scene.add(sun, sun.target);
 
-  const white = new THREE.MeshStandardMaterial({ color: "#f1efe6", roughness: 0.55 });
-  const cream = new THREE.MeshStandardMaterial({ color: "#ebe5d2", roughness: 0.6 });
-  const blue = new THREE.MeshStandardMaterial({ color: "#1f4bd1", roughness: 0.5 });
-  const slat = new THREE.MeshStandardMaterial({ roughness: 0.45, map: paint(64, 64, (g) => {
+  /** A lit surface in the tier's shading: diffuse only on a phone, PBR elsewhere. */
+  type Surface = THREE.MeshStandardMaterial | THREE.MeshLambertMaterial;
+  const surface = (p: { color?: THREE.ColorRepresentation; map?: THREE.Texture; roughness?: number }): Surface => {
+    const look = { ...(p.color !== undefined && { color: p.color }), ...(p.map && { map: p.map }) };
+    return Q.shading === "lambert" ? new THREE.MeshLambertMaterial(look) : new THREE.MeshStandardMaterial({ ...look, ...(p.roughness !== undefined && { roughness: p.roughness }) });
+  };
+  const white = surface({ color: "#f1efe6", roughness: 0.55 });
+  const cream = surface({ color: "#ebe5d2", roughness: 0.6 });
+  const blue = surface({ color: "#1f4bd1", roughness: 0.5 });
+  const slat = surface({ roughness: 0.45, map: paint(64, 64, (g) => {
     g.fillStyle = "#1f4bd1"; g.fillRect(0, 0, 64, 64);
     g.fillStyle = "#132f8c"; for (let y = 0; y < 64; y += 16) g.fillRect(0, y, 64, 3);
     g.fillStyle = "rgba(255,255,255,.12)"; for (let y = 4; y < 64; y += 16) g.fillRect(0, y, 64, 1);
   }, [1, 7]) });
-  const plastic = new THREE.MeshPhysicalMaterial({ color: "#111", roughness: 0.35, clearcoat: 1 });
-  const brown = new THREE.MeshStandardMaterial({ color: "#5b4a35", roughness: 0.8 });
-  const bezel = new THREE.MeshStandardMaterial({ color: "#2a2a2e", roughness: 0.5 });
+  // Clearcoat is a second specular layer on every tape: only the desktop tier pays for it.
+  const plastic = Q.shading === "physical" ? new THREE.MeshPhysicalMaterial({ color: "#111", roughness: 0.35, clearcoat: 1 }) : surface({ color: "#111", roughness: 0.35 });
+  const brown = surface({ color: "#5b4a35", roughness: 0.8 });
+  const bezel = surface({ color: "#2a2a2e", roughness: 0.5 });
   const papered = wallpaper();
   const caseGeo = new THREE.BoxGeometry(CASE.w, CASE.h, CASE.d);
+  // Four draws a tape, not six: the box's faces run +x -x +y -y +z -z in its index, so the two spine faces and the two plastic
+  // ones are each one stretch.
+  caseGeo.clearGroups();
+  caseGeo.addGroup(0, 12, 0); caseGeo.addGroup(12, 12, 2); caseGeo.addGroup(24, 6, 4); caseGeo.addGroup(30, 6, 5);
   // What the pointer aims at: an unseen box round each tape where it rests, wider and a little taller than the case, so the tape
   // leaning out toward you (or the view swinging a little) never slides it out from under the pointer.
   const padGeo = new THREE.BoxGeometry(CASE.w * 1.8, CASE.h * 1.15, CASE.d);
@@ -302,6 +335,58 @@ if (ok && box && canvas) {
       m.dispose();
     }
   });
+  // Render on demand: a frame is drawn only when something moved or a picture came in (kick), so a store standing still costs nothing.
+  let dirty = true;
+  const kick = () => { dirty = true; };
+  // TV screens get their picture later, so they stay their own meshes.
+  const live = new Set<THREE.Material>();
+  const CHUNK = 2 * G.pitch;
+  /** Welds every mesh that never moves into one mesh per material per stretch of floor (CHUNK metres along x), so the shelving,
+   *  the back wall, the ceiling and the signs cost a few dozen draws instead of hundreds, and a stretch out of view is still skipped.
+   *  Tapes (they lean, lift and turn) and TV screens are left as they are. */
+  const bake = (root: THREE.Group) => {
+    root.updateMatrixWorld(true);
+    type Bucket = { mat: THREE.Material; pos: number[]; nor: number[]; uv: number[] };
+    const buckets = new Map<string, Bucket>();
+    const ids = new Map<THREE.Material, number>();
+    const gone: THREE.Mesh[] = [];
+    const v = new THREE.Vector3(), n = new THREE.Vector3(), nm = new THREE.Matrix3();
+    root.traverse((o) => {
+      if (!(o instanceof THREE.Mesh) || o.geometry === caseGeo) return;
+      const mats = [o.material].flat().filter((m) => m instanceof THREE.Material);
+      if (mats.some((m) => live.has(m))) return;
+      const g = o.geometry, pos = g.getAttribute("position"), nor = g.getAttribute("normal"), uv = g.getAttribute("uv"), idx = g.getIndex();
+      if (!pos || !nor || !uv) return;
+      const total = idx ? idx.count : pos.count;
+      const groups = g.groups.length ? g.groups : [{ start: 0, count: total, materialIndex: 0 }];
+      nm.getNormalMatrix(o.matrixWorld);
+      const chunk = Math.floor(v.setFromMatrixPosition(o.matrixWorld).x / CHUNK);
+      for (const gr of groups) {
+        // A single material covers every group; an array names one per group.
+        const mat = Array.isArray(o.material) ? o.material[gr.materialIndex ?? 0] : o.material;
+        if (!mat) continue;
+        if (!ids.has(mat)) ids.set(mat, ids.size);
+        const key = `${chunk}:${ids.get(mat)}`;
+        let b = buckets.get(key);
+        if (!b) { b = { mat, pos: [], nor: [], uv: [] }; buckets.set(key, b); }
+        for (let i = gr.start, end = Math.min(total, gr.start + gr.count); i < end; i++) {
+          const k = idx ? idx.getX(i) : i;
+          v.fromBufferAttribute(pos, k).applyMatrix4(o.matrixWorld);
+          n.fromBufferAttribute(nor, k).applyMatrix3(nm).normalize();
+          b.pos.push(v.x, v.y, v.z); b.nor.push(n.x, n.y, n.z); b.uv.push(uv.getX(k), uv.getY(k));
+        }
+      }
+      gone.push(o);
+    });
+    for (const m of gone) { m.removeFromParent(); if (!keep.has(m.geometry)) m.geometry.dispose(); }
+    for (const b of buckets.values()) {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.Float32BufferAttribute(b.pos, 3));
+      geo.setAttribute("normal", new THREE.Float32BufferAttribute(b.nor, 3));
+      geo.setAttribute("uv", new THREE.Float32BufferAttribute(b.uv, 2));
+      root.add(new THREE.Mesh(geo, b.mat));
+    }
+  };
   const add = (to: THREE.Object3D, geo: THREE.BufferGeometry, mat: THREE.Material | THREE.Material[], x: number, y: number, z: number) => {
     const m = new THREE.Mesh(geo, mat);
     m.position.set(x, y, z);
@@ -311,8 +396,9 @@ if (ok && box && canvas) {
   const tvOf = (to: THREE.Object3D, a: App, x: number, y: number, z: number) => {
     add(to, new THREE.BoxGeometry(0.46, 0.36, 0.12), bezel, x, y, z);
     const screen = new THREE.MeshBasicMaterial({ color: "#20242c" });
+    live.add(screen);
     add(to, new THREE.PlaneGeometry(0.4, 0.29), screen, x, y, z + 0.061);
-    void picture(a).then((img) => { if (img) { const t = new THREE.Texture(img); t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; screen.map = t; screen.color.set("#ffffff"); screen.needsUpdate = true; } });
+    void picture(a).then((img) => { if (img) { const t = new THREE.Texture(img); t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; screen.map = t; screen.color.set("#ffffff"); screen.needsUpdate = true; kick(); } });
   };
 
   // Everything is rebuilt when the stock changes (a search).
@@ -320,7 +406,22 @@ if (ok && box && canvas) {
   scene.add(world);
   type Facing = { mesh: THREE.Mesh; pad: THREE.Mesh; app: App; base: THREE.Vector3; normal: THREE.Vector3; rest: THREE.Quaternion };
   let faces: Facing[] = [];
-  let fontsReady: Promise<void> = Promise.resolve();
+  // Covers and signs draw at once in whatever fonts are in, and again once the brand fonts land, so a slow line never holds
+  // the shelves blank waiting on Google Fonts. `gen` drops a redraw meant for shelves a search has since rebuilt.
+  let settled: Promise<unknown> = Promise.resolve(), fontsIn = false, gen = 0;
+  const later = (mat: Surface, make: () => THREE.Texture) => {
+    mat.map = make();
+    mat.needsUpdate = true;
+    if (fontsIn) return;
+    const mine = gen;
+    void settled.then(() => {
+      if (mine !== gen) return;
+      const old = mat.map;
+      mat.map = make();
+      old?.dispose();
+      kick();
+    });
+  };
   /** Where a shelf's tapes start and end along the aisle (z, metres). */
   type Reach = [number, number];
   /** `reach`: the left shelf's (-1) and the right shelf's (1). */
@@ -343,18 +444,19 @@ if (ok && box && canvas) {
   };
 
   // An app's cover, back and spine, drawn once a stocking and shared by every copy of its tape (the numbered aisles repeat them).
-  type Looks = [art: THREE.MeshStandardMaterial, back: THREE.MeshStandardMaterial, spine: THREE.MeshStandardMaterial];
+  type Looks = [art: Surface, back: Surface, spine: Surface];
   let drawn = new Map<App, Looks>();
-  const looks = (a: App) => {
+  const looks = (a: App, first = false) => {
     const had = drawn.get(a);
     if (had) return had;
     const h = hue(a.name);
-    const art = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.35 });
-    const backArt = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.35 });
-    const spineMat = new THREE.MeshStandardMaterial({ color: "#0b0b0d", roughness: 0.4 });
-    void Promise.all([picture(a, true), fontsReady]).then(([img]) => {
-      art.map = insert(a, img, h); backArt.map = back(a, img, h); spineMat.map = spine(a, h); spineMat.color.set("#ffffff");
-      art.needsUpdate = backArt.needsUpdate = spineMat.needsUpdate = true;
+    const art = surface({ color: "#ffffff", roughness: 0.35 });
+    const backArt = surface({ color: "#ffffff", roughness: 0.35 });
+    const spineMat = surface({ color: "#0b0b0d", roughness: 0.4 });
+    void picture(a, true, first).then((img) => {
+      later(art, () => insert(a, img, h)); later(backArt, () => back(a, img, h)); later(spineMat, () => spine(a, h));
+      spineMat.color.set("#ffffff");
+      kick();
     });
     const made: Looks = [art, backArt, spineMat];
     drawn.set(a, made);
@@ -396,7 +498,16 @@ if (ok && box && canvas) {
     faces = [];
     drawn = new Map<App, Looks>();
     const sections = Stock(field(window, "__stock") ?? []).filter((s) => s.apps.length);
-    fontsReady = brandFonts(sections.flatMap((s) => s.apps));
+    const mine = ++gen;
+    fontsIn = false;
+    settled = Promise.all([brandFonts(sections.flatMap((s) => s.apps)), document.fonts.load('64px "Archivo Black"'), document.fonts.load("700 13px Brawler")])
+      .catch(() => undefined).then(() => { if (mine === gen) fontsIn = true; });
+    // The aisle you land in asks for its pictures first, and the page says when they are drawn (`data-ready`, ms from navigation).
+    const arrival = !arrived && sections.length ? sections.reduce((best, s) => (s.apps.length > best.apps.length ? s : best)) : undefined;
+    if (arrival) {
+      for (const a of arrival.apps) looks(a, true);
+      void Promise.all(arrival.apps.map((a) => picture(a, true))).then(() => { landed(); requestAnimationFrame(() => requestAnimationFrame(() => { host.dataset.ready = String(Math.round(performance.now())); })); });
+    } else if (sections.length) landed();
     // Aisles: one per section, then empty ones going on into the haze. Unit i stands at x = i * pitch; aisle j runs between units j and j+1.
     const count = sections.length + EMPTY;
     // The numbered aisles past the sections carry the whole catalog again, ten tapes each, picking up where the last left off and
@@ -419,8 +530,8 @@ if (ok && box && canvas) {
         if (s && s.apps[0]) tvOf(world, s.apps[0], x, 2.62, 0.52);
       }
       // The sign hanging over the aisle's mouth: the section's name, or just its number.
-      const face = signFace(1.3, 0.34, s ? s.sign : [`Aisle ${j + 1}`], s ? "#1c3fa8" : "#2a3550", ["#ffffff", "#c9d3ea"], ["#ffd23f", "#8a6a00"]);
-      const board = new THREE.MeshStandardMaterial({ map: face, roughness: 0.6 });
+      const board = surface({ roughness: 0.6 });
+      later(board, () => signFace(1.3, 0.34, s ? s.sign : [`Aisle ${j + 1}`], s ? "#1c3fa8" : "#2a3550", ["#ffffff", "#c9d3ea"], ["#ffd23f", "#8a6a00"]));
       add(world, new THREE.BoxGeometry(1.3, 0.34, 0.03), [blue, blue, blue, blue, board, board], x, 2.45, G.front + 0.2);
       for (const dx of [-0.5, 0.5]) add(world, new THREE.BoxGeometry(0.008, CEIL - 2.62, 0.008), bezel, x + dx, (CEIL + 2.62) / 2, G.front + 0.2);
       return { x, id: s?.id ?? `aisle-${j}`, name, reach };
@@ -429,12 +540,12 @@ if (ok && box && canvas) {
     // over every aisle. No end walls: a copy of the tile stands on each side, so the store goes on both ways, and the walk loops.
     const P = right, mid = P / 2;
     const wallTex = papered.clone(); wallTex.repeat.set(Math.round(P / 1.2), CEIL / 1.2); wallTex.needsUpdate = true;
-    add(world, new THREE.PlaneGeometry(P, CEIL), new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.9 }), mid, CEIL / 2, 0);
+    add(world, new THREE.PlaneGeometry(P, CEIL), surface({ map: wallTex, roughness: 0.9 }), mid, CEIL / 2, 0);
     const floorTex = carpet(); floorTex.repeat.set(Math.round(P / 0.8), DEPTH / 0.8);
-    const floor = add(world, new THREE.PlaneGeometry(P, DEPTH), new THREE.MeshStandardMaterial({ map: floorTex, roughness: 1 }), mid, 0, DEPTH / 2);
+    const floor = add(world, new THREE.PlaneGeometry(P, DEPTH), surface({ map: floorTex, roughness: 1 }), mid, 0, DEPTH / 2);
     floor.rotation.x = -Math.PI / 2;
     const ceilTex = tiles(); ceilTex.repeat.set(Math.round(P / 1.2), DEPTH / 0.6);
-    const ceil = add(world, new THREE.PlaneGeometry(P, DEPTH), new THREE.MeshStandardMaterial({ map: ceilTex, roughness: 1 }), mid, CEIL, DEPTH / 2);
+    const ceil = add(world, new THREE.PlaneGeometry(P, DEPTH), surface({ map: ceilTex, roughness: 1 }), mid, CEIL, DEPTH / 2);
     ceil.rotation.x = Math.PI / 2;
     const panel = new THREE.MeshBasicMaterial({ color: "#fffdf2" });
     const panelGeo = new THREE.PlaneGeometry(1.2, 0.6);
@@ -454,9 +565,10 @@ if (ok && box && canvas) {
       add(world, new THREE.BoxGeometry(uw, TALL, 0.02), white, x + uw / 2, TALL / 2, 0.03);
       for (const y of [...ROWS, TALL - 0.02]) add(world, new THREE.BoxGeometry(uw, 0.025, deep(y)), white, x + uw / 2, y, deep(y) / 2);
     }
-    add(world, new THREE.BoxGeometry(P, 0.5, 0.36), new THREE.MeshStandardMaterial({ color: "#d3c278", roughness: 0.85 }), mid, 2.62 + 0.18, 0.18);
-    const name = signFace(2.2, 0.36, ["Rusty Buns", "Video"], "#1c3fa8", ["#ffffff", "#c9d3ea"], ["#ffd23f", "#8a6a00"]);
-    add(world, new THREE.BoxGeometry(2.2, 0.36, 0.05), [blue, blue, blue, blue, new THREE.MeshStandardMaterial({ map: name, roughness: 0.6 }), blue], doorX, 2.62, 0.4);
+    add(world, new THREE.BoxGeometry(P, 0.5, 0.36), surface({ color: "#d3c278", roughness: 0.85 }), mid, 2.62 + 0.18, 0.18);
+    const name = surface({ roughness: 0.6 });
+    later(name, () => signFace(2.2, 0.36, ["Rusty Buns", "Video"], "#1c3fa8", ["#ffffff", "#c9d3ea"], ["#ffd23f", "#8a6a00"]));
+    add(world, new THREE.BoxGeometry(2.2, 0.36, 0.05), [blue, blue, blue, blue, name, blue], doorX, 2.62, 0.4);
     const door = paint(256, 400, (g) => {
       for (let i = 0; i < 9; i++) {
         const k = i / 9, x = 128 * k, y = 200 * k * 0.9;
@@ -467,8 +579,15 @@ if (ok && box && canvas) {
     });
     add(world, new THREE.PlaneGeometry(1.5, 2.2), new THREE.MeshBasicMaterial({ map: door }), doorX, 1.1, 0.02);
     // The copies either side. Only this tile's tapes answer a hover or a tap; you never leave it (frame() steps you back a tile).
+    bake(world);
+    // The copies are the far level of detail: nobody picks a tape there, so each copy's tape is one draw with its cover all round.
     const tile = world.clone();
-    for (const k of [-1, 1]) { const c = tile.clone(); c.position.x = k * P; world.add(c); }
+    for (const k of [-1, 1]) {
+      const c = tile.clone();
+      c.position.x = k * P;
+      c.traverse((o) => { if (o instanceof THREE.Mesh && o.geometry === caseGeo && Array.isArray(o.material)) o.material = o.material[4] ?? o.material; });
+      world.add(c);
+    }
     period = P;
     at.step = ((at.step % count) + count) % count;
     // You arrive in the fullest aisle, facing its left shelf (the bigger half): a wall of tapes first. Back out shows the walkway and the other aisles.
@@ -479,6 +598,7 @@ if (ok && box && canvas) {
       at.face = -1;
     }
     label();
+    kick();
   };
 
   // Where you stand: a step along the walkway (any whole number: aisle `step` counted from this tile's first, so walking on past the
@@ -619,22 +739,26 @@ if (ok && box && canvas) {
   });
   canvas.addEventListener("pointerleave", () => { if (hover) lostAt ||= performance.now(); look = { x: 0, y: 0 }; });
 
+  // The tier's pixel ratio, stepped down (by a quarter, to 1 at the least) while moving frames come slower than its floor.
+  let ratio = Q.pixels;
   const fit = () => {
     const w = canvas.clientWidth, h = canvas.clientHeight;
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setPixelRatio(Math.min(devicePixelRatio, ratio));
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.fov = lens = w < h ? 72 : 58;
     camera.updateProjectionMatrix();
     label();
+    kick();
   };
   new ResizeObserver(fit).observe(canvas);
 
   // Draw only while the store is on screen.
   let visible = false;
-  new IntersectionObserver(([e]) => { visible = !!e?.isIntersecting; if (visible) requestAnimationFrame(frame); }).observe(canvas);
+  new IntersectionObserver(([e]) => { visible = !!e?.isIntersecting; if (visible) { kick(); requestAnimationFrame(frame); } }).observe(canvas);
   const eye = new THREE.Vector3(G.pitch / 2, 1.6, WALKWAY), aim = new THREE.Vector3(G.pitch / 2, 1.3, 0);
   const wantEye = new THREE.Vector3(), wantAim = new THREE.Vector3(), out = new THREE.Vector3();
+  let last = 0, slow: number[] = [];
   function frame() {
     if (!visible) return;
     // Nothing is drawn until the first stocking has placed you in the aisle, so the walkway never flashes up on load.
@@ -669,6 +793,7 @@ if (ok && box && canvas) {
     camera.position.copy(eye);
     camera.lookAt(aim);
     const now = performance.now();
+    let moving = !!held || eye.distanceToSquared(wantEye) > 1e-8 || aim.distanceToSquared(wantAim) > 1e-8;
     if (hover && lostAt && now - lostAt > COYOTE && now - dwell < DWELL * COMMIT) { hover = undefined; lostAt = 0; spent = undefined; }
     if (hover && !held && hover !== spent && now - dwell > DWELL) pick(hover);
     for (const f of faces) {
@@ -676,6 +801,8 @@ if (ok && box && canvas) {
       // A tape you rest on comes further out as the dwell runs, so you see it is about to be picked.
       const lean = f === hover && f !== spent ? 0.16 + 0.12 * Math.min(1, (now - dwell) / DWELL) : 0;
       out.copy(f.normal).multiplyScalar(lean).add(f.base);
+      if (f.mesh.position.distanceToSquared(out) < 1e-8 && f.mesh.quaternion.angleTo(f.rest) < 1e-4) continue;
+      moving = true;
       f.mesh.position.lerp(out, 0.25);
       f.mesh.quaternion.slerp(f.rest, 0.2);
     }
@@ -692,12 +819,29 @@ if (ok && box && canvas) {
       f.mesh.quaternion.slerp(qWant, t < LIFT ? 0.2 : 0.5);
       if (!held.told && t > LIFT * 0.6 + FLIP + 120) { held.told = true; dispatchEvent(new CustomEvent("store:turn", { detail: f.app.name })); }
     }
-    renderer.render(scene, camera);
+    if (moving || dirty) {
+      dirty = false;
+      renderer.render(scene, camera);
+      const calls = String(renderer.info.render.calls);
+      if (host.dataset.calls !== calls) host.dataset.calls = calls;
+      // Frame pace while moving: a slow device drops its pixel ratio so the walk stays smooth.
+      if (moving && last) {
+        slow.push(now - last);
+        if (slow.length === 60) {
+          const fps = 1000 / (slow.reduce((a, b) => a + b, 0) / slow.length);
+          slow = [];
+          if (fps < Q.floorFps && ratio > 1) { ratio = Math.max(1, ratio - 0.25); host.dataset.ratio = String(ratio); fit(); }
+        }
+      } else slow = [];
+      last = moving ? now : 0;
+    }
     requestAnimationFrame(frame);
   }
 
   addEventListener("store:stock", stock);
-  void document.fonts.ready.then(() => { stock(); fit(); });
+  // No waiting on fonts: the shelves stand at once and redraw their print when the fonts are in (later).
+  stock();
+  fit();
   // Full screen, the arrows walk from the first key press.
   if (root.classList.contains("full")) canvas.focus({ preventScroll: true });
 }

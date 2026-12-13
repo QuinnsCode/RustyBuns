@@ -116,3 +116,38 @@ test.skipIf(!hasChrome)("on a wide screen a shelf fits, so the bar at it is Look
   expect(bar.left.shown).toBe(false);
   expect(bar.right.shown).toBe(false);
 });
+
+// Every size `bun run sizes` checks: the walk bar's buttons are all on screen, clear of the Cmd+K chip, big enough for a finger on
+// a touch screen, and the store picked the tier quality.ts gives this device (a CI runner with 4 cores gets mid on a laptop screen).
+test.skipIf(!hasChrome)("at every screen size the walk buttons are on screen, finger-sized on touch, and the tier fits the device", async () => {
+  const { SIZES } = await import("../scripts/sizes.ts");
+  const { pick } = await import("../quality.ts");
+  const ON = `(() => {
+    const box = (el) => { const b = el.getBoundingClientRect(); return { x: b.x, y: b.y, r: b.right, b: b.bottom, h: b.height }; };
+    const shown = [...document.querySelectorAll(".walk-ui button")].filter((b) => getComputedStyle(b).display !== "none").map(box);
+    const chip = [...document.querySelectorAll("body *")].filter((e) => getComputedStyle(e).position === "fixed" && e.getBoundingClientRect().width < 200 && e.getBoundingClientRect().right > innerWidth - 120 && e.getBoundingClientRect().bottom > innerHeight - 120).map(box);
+    return { w: innerWidth, h: innerHeight, shown, chip, tier: document.getElementById("walkin").dataset.quality, coarse: matchMedia("(pointer: coarse)").matches, short: Math.min(screen.width, screen.height), cores: navigator.hardwareConcurrency, memory: navigator.deviceMemory };
+  })()`;
+  type Box = { x: number; y: number; r: number; b: number; h: number };
+  for (const [name, w, h] of SIZES) {
+    const touch = w < 1000;
+    const tab = await openTab(chrome.cdp, { w, h }, touch);
+    tabs.push(tab);
+    await load(chrome.cdp, tab, `http://127.0.0.1:${server!.port}/`, 0);
+    for (const at of ["shelf", "walkway"]) {
+      if (at === "walkway") await tab.eval(`(document.getElementById("walk-in").click(), 1)`);
+      await until(tab, `document.querySelector(".walk-ui")?.getAttribute("data-at") === "${at}"`, `${name}: at the ${at}`, 20_000);
+      const s = await tab.eval<{ w: number; h: number; shown: Box[]; chip: Box[]; tier: string; coarse: boolean; short: number; cores?: number; memory?: number }>(ON);
+      expect(s.shown.length, `${name} ${at}`).toBeGreaterThan(0);
+      for (const b of s.shown) {
+        expect(b.x >= 0 && b.y >= 0 && b.r <= s.w && b.b <= s.h, `${name} ${at}: a button off screen`).toBe(true);
+        if (touch) expect(b.h, `${name} ${at}: button height`).toBeGreaterThanOrEqual(44);
+        for (const c of s.chip) expect(b.r <= c.x || b.x >= c.r || b.b <= c.y || b.y >= c.b, `${name} ${at}: under the Cmd+K chip`).toBe(true);
+      }
+      expect(s.tier, name).toBe(pick(s).tier);
+      // A phone-size touch screen is low whatever the machine.
+      if (touch && Math.min(w, h) < 600) expect(s.tier, name).toBe("low");
+    }
+    await tab.close();
+  }
+}, 240_000); // slow: nine page loads in headless Chrome, 37 s on a CI runner
