@@ -2140,7 +2140,7 @@ On `/rooms.html`, the 3D view (or the blueprint) fills the window under the bar.
 
 ### Two hands on one knob end on the same value for everyone
 
-In a Qollab Studio sesh, two people can turn the same knob at the same moment. Every screen now ends on the same value. The later turn wins, on the sesh's shared clock. For two turns at the same moment (within about 10 ms), the person higher in the room's **queue order** wins. The queue starts as the order people joined. The maker or a leader drags people up and down by the grip in the People panel, and the room keeps the order with its grants.
+In a Qollab Studio sesh, two people can turn the same knob at the same moment. Every screen now ends on the same value. The later turn wins, on the sesh's shared clock. For two turns at the same moment (within about 10 ms), the person higher in the room's **queue order** wins. The queue starts as the order people joined. The maker or a leader drags people up and down by the grip in the People panel (or uses the arrow keys on it). On a phone or tablet, where drag does not work on touch, each person has up and down buttons instead. The room keeps the order with its grants.
 
 <details><summary>More</summary>
 

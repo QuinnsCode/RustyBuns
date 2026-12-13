@@ -61,6 +61,8 @@ const ICONS = {
   users: ["M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2", "M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0", "M22 21v-2a4 4 0 0 0-3-3.87", "M16 3.13a4 4 0 0 1 0 7.75"],
   ban: ["M4.93 4.93l14.14 14.14", "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0"],
   grip: ["M9 5h.01", "M9 12h.01", "M9 19h.01", "M15 5h.01", "M15 12h.01", "M15 19h.01"],
+  up: ["m18 15-6-6-6 6"],
+  down: ["m6 9 6 6 6-6"],
 } as const;
 export function Icon({ name }: { name: keyof typeof ICONS }) {
   return (

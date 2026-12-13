@@ -516,13 +516,18 @@ body:has(.lesson-ask.lesson-float) .sesh { margin-bottom: calc(46 * var(--u, 1px
 
 /* Shape: the master EQ */
 /* Shape's own look is src/ui/shape.css, which Shape.tsx brings wherever it opens */
-.people-wrap { position: relative; display: inline-flex; }
+/* People opens in the Session pop, on its own line under the row (an absolute panel there was clipped by the pop's scroll on a phone) */
+.people-wrap { display: contents; }
 .people-wrap > .ghost { display: inline-flex; align-items: center; gap: calc(4 * var(--u, 1px)); }
 .people-n { font-size: calc(.75 * var(--rem, 1rem)); }
-.people { position: absolute; bottom: calc(100% + calc(6 * var(--u, 1px))); left: 0; z-index: 20; display: grid; gap: calc(8 * var(--u, 1px)); min-width: 16em; max-width: calc(100vw - calc(32 * var(--u, 1px))); padding: calc(10 * var(--u, 1px)); background: var(--panel); border: 1px solid var(--edge); border-radius: calc(6 * var(--u, 1px)); }
+.people { order: 1; flex-basis: 100%; display: grid; gap: calc(8 * var(--u, 1px)); min-width: 16em; max-width: calc(100vw - calc(32 * var(--u, 1px))); padding: calc(10 * var(--u, 1px)); background: var(--panel); border: 1px solid var(--edge); border-radius: calc(6 * var(--u, 1px)); }
 .person { display: flex; flex-wrap: wrap; align-items: center; gap: calc(6 * var(--u, 1px)); }
 .person.over { outline: 1px dashed var(--edge); outline-offset: calc(2 * var(--u, 1px)); }
 .person-grip { cursor: grab; padding: 0 calc(2 * var(--u, 1px)); min-height: calc(28 * var(--u, 1px)); display: inline-flex; align-items: center; }
+.person-move { display: none; gap: calc(2 * var(--u, 1px)); }
+.person-move button { min-width: calc(32 * var(--u, 1px)); min-height: calc(32 * var(--u, 1px)); display: inline-flex; align-items: center; justify-content: center; }
+/* a touch screen steps with the buttons; the grip only drags with a mouse */
+@media (pointer: coarse) { .person-move { display: inline-flex; } .person-grip { display: none; } }
 .people-guests { width: min(26em, calc(100vw - calc(52 * var(--u, 1px)))); max-height: 60vh; overflow: auto; }
 .person-name { display: inline-flex; align-items: center; gap: calc(4 * var(--u, 1px)); flex: 1 1 8em; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .person-cans, .person-ask { display: inline-flex; flex-wrap: wrap; align-items: center; gap: calc(4 * var(--u, 1px)); }
