@@ -41,6 +41,7 @@ import { BELIEVERS, CAMPS, campers, campOf, carrying, conventionHints, visit as 
 import { TRAILS } from "./world/trail.ts";
 import { mountAgent } from "./gallery-agent.ts";
 import { addCommands, howToPlay, wordsOf } from "@rustybuns/util/commands";
+import { creditsCommand } from "@rustybuns/util/credits";
 import { mountPalette } from "@rustybuns/util/palette";
 import { creatureModel } from "./model.ts";
 import { ALL_SKINS, fightSkin, REGIONS, type Region } from "./regions.ts";
@@ -3098,5 +3099,6 @@ addCommands([
     execute: (x) => { const v = arg(x, "open"); openJournal(typeof v === "boolean" ? v : undefined); } },
   { name: "mm_cards", title: "Open the bestiary cards", group: "Journey", description: "The bestiary of cards; open: false closes it.",
     inputSchema: { type: "object", properties: { open: { type: "boolean" } } }, execute: (x) => { showDeck(arg(x, "open") !== false); } },
+  { ...creditsCommand("baked/credits.json", "mm"), group: "Journey" },
 ]);
 mountPalette();

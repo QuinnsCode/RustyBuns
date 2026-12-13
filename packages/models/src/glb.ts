@@ -4,6 +4,7 @@
 //   number as mm and stand things on the XY plane. So 1 m here is 1000 there, and our up (+y) is their +z. SolidCraft
 //   opens both as mesh bodies to build on (extrude off a flat face, cut into it). Shape only.
 // Reading one back undoes the same: mm to metres, Z up to Y up, so a round trip lands where it left.
+// A GLB squeezed by `bun run bake` (EXT_meshopt_compression) reads back too.
 // three's GLTFExporter reads its binary chunk with the browser's FileReader, which Bun doesn't have, so a small one
 // stands in while it runs. STLExporter and OBJExporter write every mesh whether it's visible or not: pass `bare(o)`.
 import * as THREE from "three";
@@ -11,6 +12,7 @@ import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
 import { OBJExporter } from "three/examples/jsm/exporters/OBJExporter.js";
 import { STLExporter } from "three/examples/jsm/exporters/STLExporter.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { OBJLoader } from "three/examples/jsm/loaders/OBJLoader.js";
 import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
 
@@ -124,7 +126,7 @@ export async function readModelFile(bytes: ArrayBuffer, kind: ModelIn): Promise<
   if (kind === "glb" && glbMagic(bytes) !== "glTF") throw new Error("that isn't a GLB file inside");
   let inner: THREE.Object3D;
   if (kind === "glb" || kind === "gltf") {
-    inner = (await new GLTFLoader().parseAsync(kind === "glb" ? bytes : new TextDecoder().decode(bytes), "")).scene;
+    inner = (await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(kind === "glb" ? bytes : new TextDecoder().decode(bytes), "")).scene;
   } else {
     inner = kind === "stl"
       ? new THREE.Mesh(new STLLoader().parse(bytes), new THREE.MeshStandardMaterial({ color: 0xb8bcc4, roughness: 0.6 }))
