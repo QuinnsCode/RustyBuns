@@ -52,9 +52,12 @@ The store's script (three.js, 146 KB gzipped) is most of the first 1.7 s. Cloudf
 | Desktop Firefox | high (mid on 4 cores) | Everything | No `deviceMemory`. |
 | No WebGL (old devices, locked-down browsers) | none | The page drops to `?classic`, the flat wall | No 3D. |
 
+On a real device, open the page with `?hud`: a box top right shows the tier, frames a second (counted while something moves; 0 standing still is right), draws, pixel ratio and when the landing covers came in. Put those under News.
+
 Not checked yet: a real iPhone or Android phone. The numbers above are from emulation; add a real device's frame rate under News when someone has one.
 
 ## News
 
+- 2026-12-13: The owner's iPhone: "nearly no different, slow" after the tiers shipped. Found: the sky's clock (an inherited animated property on `body`) restyled the whole page every frame behind the store, and the walk bar's frosted blur was redone every frame. The sky now stops inside the store, the blur is off on touch screens; `?hud` added for real-device numbers.
 - 2026-12-12: Load path: small pictures on phones, landing aisle first, no waiting on fonts, JSON fetched at once. Throttled XR: covers in 4.5 s, was 9.7 s.
 - 2026-12-12: Tiers added. Phones went from about 756 draws a frame to 135 and stop drawing when still; covers are half size; flat shading on phones; walk buttons 48 px on touch screens.
