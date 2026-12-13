@@ -16,7 +16,7 @@ const until = (tab: Tab, ready: string) => pageUntil(tab, ready, ready, 60_000);
 interface Green { column: string[]; sections: { id: string; folded: boolean; apps: string[] }[]; masters: string[]; fly: { section: string; apps: string[] } | null; favorites: string[]; icons: boolean; arranging: boolean;
   destinations: { id: string; word: string; line: string }[]; here: string | null; next: string[]; featured: string[]; tools: string[];
   tab: string; land: string; shown: string[]; places: { kind: string; id: string; name: string }[]; home: { name: string; href: string; suggest: boolean; pinned: boolean; picture: boolean }[] }
-/** A fresh account that has opened Lessons and QDAW. */
+/** A fresh account that has opened Gear setup and QDAW. */
 const OPENED = { favorites: [], recent: ["learn", "daw"], order: ["favorites", "recent", "learn", "studio", "event"], folded: [], icons: false, places: [], land: "home" };
 const LOGIN = JSON.stringify({ name: "Ada", email: "ada@b.test", token: "x" });
 
@@ -34,9 +34,11 @@ test.skipIf(!hasChrome)("signed in, the door is the Green Room: star an app, pin
     expect(g.sections.map((s) => s.id)).toEqual(["favorites", "recent", "learn", "studio", "event"]);
     expect(g.sections.filter((s) => !["favorites", "recent"].includes(s.id)).flatMap((s) => s.apps).sort()).toEqual(PATHS.map((p) => p.id).sort());
     expect(g.favorites).toEqual([]);
-    // nothing twice: Lessons and QDAW show in their own sections below, so Recent and the empty Favorites stay out of
+    // nothing twice: Gear setup and QDAW show in their own sections below, so Recent and the empty Favorites stay out of
     // the column; no counts on the heads, and a row's star only shows on an app you starred (or the row pointed at)
     expect(g.column).toEqual(["learn", "studio", "event"]);
+    // the gear room is named for what it opens, so nobody takes it for the Book's lessons (those are the Learn tab)
+    expect(await tab.eval<string>(`document.querySelector('[data-app="learn"]').textContent.trim()`)).toBe("Gear setup");
     expect(await tab.eval<string[]>("[...document.querySelectorAll('.gr-head .fold')].map((b) => b.textContent.trim())")).toEqual(["Learn", "Studio", "Event"]);
     expect(await tab.eval<string>("getComputedStyle(document.querySelector('.gr-sec .star')).opacity")).toBe("0");
     // the whole world along the top, each with its line, "You are here" on Home, Where next pointing at the rest;
@@ -91,7 +93,7 @@ test.skipIf(!hasChrome)("signed in, the door is the Green Room: star an app, pin
     g = await tab.eval<Green>("qgreen.state()");
     expect([g.arranging, await tab.eval<number>("document.querySelectorAll('.gr-head .mv').length")]).toEqual([false, 0]);
     await tab.eval(`document.querySelector('[data-sec="learn"] .fold').click()`);
-    // Learn folded, its Lessons is listed nowhere else, so Recent comes back with it (QDAW is still in Studio)
+    // Learn folded, its Gear setup is listed nowhere else, so Recent comes back with it (QDAW is still in Studio)
     g = await tab.eval<Green>("qgreen.state()");
     expect([g.column, g.sections.find((s) => s.id === "recent")!.apps]).toEqual([["favorites", "recent", "studio", "learn", "event"], ["learn"]]);
     // every section folded, nothing in the column moves up or down when it goes to icons: each section's button is its

@@ -159,7 +159,8 @@ const SAY: Record<SectionId, { word: string; rune: RuneId }> = {
   learn: { word: SECTORS[0]!.word, rune: "learn" }, studio: { word: SECTORS[1]!.word, rune: "studio" },
   event: { word: SECTORS[2]!.word, rune: "event" },
 };
-const shortName = (id: PathId) => (id === "learn" ? "Lessons" : pathOf(id).name);
+// "Gear setup", not "Lessons": it opens the gear room (/studio.html), and the Book's lessons live under Learn (/learn.html)
+const shortName = (id: PathId) => (id === "learn" ? "Gear setup" : pathOf(id).name);
 /** Opening an app from the Green Room puts it first in Recent. */
 const opening = (id: PathId) => () => arrange(opened(layout, id), true);
 
