@@ -13,7 +13,7 @@ import { bakedPath, DETAILS } from "../src/baked.ts";
 import { glbHash } from "../scripts/baked-rigs.ts";
 import { chromePath, launchChrome, load, openTab, startVite, waitFor } from "../../../scripts/chrome.ts";
 
-setDefaultTimeout(180_000); // vite serves the game cold, then the walk loads its beasts in headless Chrome
+setDefaultTimeout(90_000); // slow: vite serves the game cold, then the walk loads its beasts in headless Chrome (about 20 s warm)
 
 const PUB = join(import.meta.dir, "..", "public");
 const buf = (b: Uint8Array): ArrayBuffer => b.slice().buffer;
@@ -58,18 +58,18 @@ test.skipIf(!chromePath())("on the walk, your beast loads its baked copy, and wi
     // no fights on this walk. Hop round the open region until a wild one roams near, then stand 50 m off from it
     await tab.eval("mythicMasters.world.peace(true)");
     type Spot = { x: number; z: number };
-    const start = await tab.eval<Spot>("mythicMasters.world.state()");
-    const hop = (p: Spot) => tab.eval<boolean>(`mythicMasters.world.teleport(${p.x}, ${p.z})`);
-    let wild: Spot | null = null;
-    for (let ring = 0; ring <= 4 && !wild; ring++) for (let k = 0; k < Math.max(1, ring * 6) && !wild; k++) {
-      const a = (k / Math.max(1, ring * 6)) * 2 * Math.PI;
-      if (!(await hop({ x: start.x + Math.cos(a) * ring * 120, z: start.z + Math.sin(a) * ring * 120 }))) continue;
-      await Bun.sleep(700);
-      wild = await tab.eval<Spot | null>("mythicMasters.world.state().wilds[0] ?? null");
-    }
+    // in the page: hop in rings of 120 m round the start, giving each spot 45 frames for a wild one to roam in
+    const wild = await tab.eval<Spot | null>(`(async () => {
+      const W = mythicMasters.world, s0 = W.state(), frame = () => new Promise((r) => requestAnimationFrame(r));
+      for (let ring = 0; ring <= 4; ring++) for (let k = 0, n = Math.max(1, ring * 6); k < n; k++) {
+        const a = (k / n) * 2 * Math.PI;
+        if (!W.teleport(s0.x + Math.cos(a) * ring * 120, s0.z + Math.sin(a) * ring * 120)) continue;
+        for (let f = 0; f < 45; f++) { const w = W.state()?.wilds[0]; if (w) return w; await frame(); }
+      }
+      return null;
+    })()`);
     expect(wild).not.toBeNull();
-    let away = false;
-    for (const [dx, dz] of [[50, 0], [-50, 0], [0, 50], [0, -50], [36, 36], [-36, -36]] as const) if (!away) away = await hop({ x: wild!.x + dx!, z: wild!.z + dz! });
+    const away = await tab.eval<boolean>(`[[50, 0], [-50, 0], [0, 50], [0, -50], [36, 36], [-36, -36]].some(([dx, dz]) => mythicMasters.world.teleport(${wild!.x} + dx, ${wild!.z} + dz))`);
     expect(away).toBe(true);
     await waitFor(tab, "a wild one far off in a lower-detail copy", `Object.keys(mythicMasters.beasts()).some((k) => /\\.lod[12]$/.test(k))`, 60_000, "({ beasts: mythicMasters.beasts(), me: mythicMasters.world.state() && [mythicMasters.world.state().x, mythicMasters.world.state().z], wilds: mythicMasters.world.state()?.wilds })");
     const fetched = await tab.eval<string[]>(`performance.getEntriesByType("resource").map((e) => new URL(e.name).pathname)`);
