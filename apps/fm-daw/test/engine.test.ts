@@ -14,8 +14,10 @@ import { nightShift, wobbleLab } from "../src/songs.ts";
 import { audible, loopBeats, type Project } from "../src/project.ts";
 
 const SR = 48000;
-// Rendering bars of audio is CPU-bound: under a second alone, several under a
-// full parallel `bun test`, so the renders get far more than the 5 s default.
+// Rendering audio is CPU-bound and a parallel CI lane runs about twice as slow
+// as a lone Mac. CI fails a changed test past 80% of bun's 5 s default (the
+// guard can't read HEAVY), so each render is kept short enough to sit well
+// under that: seconds of audio, not bars. HEAVY is only the hang backstop.
 const HEAVY = 60_000;
 
 function load(engine: FmEngine, p: Project) {
@@ -89,23 +91,35 @@ test("200 random patches stay finite and under the ceiling", () => {
     p.tracks[t].params = randomPatch(p.tracks[t].kind, p.tracks[t].params, rnd);
     if (k % 25 !== 24) continue;
     const e = new TsEngine(SR);
-    const { peak, finite } = stats(renderPattern(e, SR, 2, load(e, p)));
+    const { peak, finite } = stats(renderPattern(e, SR, 0.5, load(e, p)));
     expect(finite).toBe(true);
     expect(peak).toBeLessThanOrEqual(CEILING);
   }
 }, HEAVY);
 
-async function compare(name: string, make: () => Promise<FmEngine | null>, p0: Project = demoProject()) {
+/** Each track's notes moved earlier by whole bars so its first note lands in bar one: a short render still hears every track. */
+function soon(p: Project): Project {
+  return { ...p, tracks: p.tracks.map((t) => {
+    if (!t.notes.length) return t;
+    const bars = Math.floor(Math.min(...t.notes.map((n) => n.s)) / 4) * 4;
+    return { ...t, notes: t.notes.map((n) => ({ ...n, s: n.s - bars })) };
+  }) };
+}
+
+/** Rust and TS render the same `seconds` of the project (every track brought into the first bars) and must agree. */
+async function compare(name: string, make: () => Promise<FmEngine | null>, p0: Project = demoProject(), seconds = 1) {
   // every track into the desk's aux 2 as well: that bus has to match too
-  const p: Project = { ...p0, tracks: p0.tracks.map((t) => ({ ...t, params: t.params.map((v, i) => (i === P.SEND2 ? 0.5 : v)) })) };
+  const early = soon(p0);
+  const p: Project = { ...early, tracks: early.tracks.map((t) => ({ ...t, params: t.params.map((v, i) => (i === P.SEND2 ? 0.5 : v)) })) };
   const rust = await make();
   if (!rust) { console.log(`  (skipped: ${name} not built; run \`bun run build:native\`)`); return; }
   // the Space send bus too: what the reverb hears has to match as well
-  const sa = new Float32Array(SR * 8 * 2), sb = new Float32Array(SR * 8 * 2), xa = new Float32Array(SR * 8 * 2), xb = new Float32Array(SR * 8 * 2);
-  const a = renderPattern(rust, SR, 8, load(rust, p), sa, undefined, false, xa);
+  const n = Math.round(seconds * SR) * 2;
+  const sa = new Float32Array(n), sb = new Float32Array(n), xa = new Float32Array(n), xb = new Float32Array(n);
+  const a = renderPattern(rust, SR, seconds, load(rust, p), sa, undefined, false, xa);
   rust.free?.();
   const ts = new TsEngine(SR);
-  const b = renderPattern(ts, SR, 8, load(ts, p), sb, undefined, false, xb);
+  const b = renderPattern(ts, SR, seconds, load(ts, p), sb, undefined, false, xb);
   expect(xb.some((x) => Math.abs(x) > 0.01)).toBe(true);
   let maxDiff = 0;
   for (let i = 0; i < a.length; i++) maxDiff = Math.max(maxDiff, Math.abs(a[i] - b[i]), Math.abs(sa[i] - sb[i]), Math.abs(xa[i] - xb[i]));
@@ -140,8 +154,8 @@ test("every sound in the bank speaks and stays under the ceiling", () => {
     e.setMaster(1); e.setTempo(140);
     s.params.forEach((v, i) => e.setParam(0, i, v));
     e.noteOn(0, 1, 36, 1); e.noteOn(0, 2, 48, 1); e.noteOn(0, 3, 60, 1);
-    const out = new Float32Array(SR);
-    e.render(out, SR / 2);
+    const out = new Float32Array(SR / 5); // a tenth of a second: every sound in the bank is up by then
+    e.render(out, SR / 10);
     const { peak, finite } = stats(out);
     expect({ name: s.name, ok: finite && peak > 0.02 && peak <= CEILING }).toEqual({ name: s.name, ok: true });
   }
