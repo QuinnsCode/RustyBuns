@@ -2,7 +2,8 @@
 // copies fit it, and in the running app a beast loads its baked copy (KTX2 textures through three's transcoder), with
 // lower-detail copies for the wild ones roaming far off.
 import { expect, setDefaultTimeout, test } from "bun:test";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { check } from "@rustybuns/util/guard";
 import { f32 } from "@rustybuns/rig";
@@ -77,5 +78,41 @@ test.skipIf(!chromePath())("on the walk, your beast loads its baked copy, and wi
     expect(JSON.stringify(fetched.filter((p) => /^\/models\/[a-z-]+\.glb$/.test(p)))).toBe("[]"); // no beast fell back to its original
   } finally {
     chrome.stop(); vite.stop();
+  }
+});
+
+// The dev server answers /basis/ from three's own copy (basis-vite's middleware); a deployed page has only what `vite
+// build` wrote, so this one builds, serves the output as the Worker's assets would, and loads a beast whose KTX2
+// textures must go through the transcoder the build emitted.
+test.skipIf(!chromePath())("from the built site, your beast loads its baked copy and its KTX2 textures transcode, with nothing missing", async () => {
+  const app = new URL("..", import.meta.url).pathname, out = mkdtempSync(join(tmpdir(), "mythic-built-"));
+  const missing: string[] = [];
+  let site: ReturnType<typeof Bun.serve> | undefined, chrome: Awaited<ReturnType<typeof launchChrome>> | undefined;
+  try {
+    const build = Bun.spawn(["bun", "--bun", "x", "vite", "build", "--outDir", out, "--emptyOutDir", "--logLevel", "error"], { cwd: app, stdout: "ignore", stderr: "pipe" });
+    const said = new Response(build.stderr).text();
+    [chrome] = await Promise.all([launchChrome(), build.exited]);
+    if (build.exitCode) throw new Error(`vite build exited ${build.exitCode}: ${await said}`);
+    expect(existsSync(join(out, "basis", "basis_transcoder.wasm"))).toBe(true);
+    site = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: (req) => {
+      const path = decodeURIComponent(new URL(req.url).pathname), file = Bun.file(join(out, path.endsWith("/") ? `${path}index.html` : path));
+      return file.exists().then((ok) => (ok ? new Response(file) : (missing.push(path), new Response("missing", { status: 404 }))));
+    } });
+    const tab = await openTab(chrome.cdp, { w: 1280, h: 720 }, false, true);
+    // KTX2Loader transcodes in workers: count their answers, a "transcode" for each texture read and an "error" for each that failed
+    await tab.call("Page.addScriptToEvaluateOnNewDocument", { source: `(() => {
+      const told = (globalThis.__transcoded = { ok: 0, failed: 0 }), Plain = Worker;
+      globalThis.Worker = class extends Plain { constructor(...a) { super(...a); this.addEventListener("message", (e) => { const t = e.data?.type; if (t === "transcode") told.ok++; else if (t === "error") told.failed++; }); } };
+    })()` });
+    await load(chrome.cdp, tab, `http://127.0.0.1:${site.port}/?world=1&a=hodag&draw=0&quality=low`, 3000);
+    await waitFor(tab, "the world", "!!mythicMasters.world.state()", 60_000);
+    await waitFor(tab, "the hodag from its baked copy", `mythicMasters.beasts().hodag === "baked/models/hodag.glb"`, 60_000, "mythicMasters.beasts()");
+    const told = await tab.eval<{ ok: number; failed: number }>("globalThis.__transcoded");
+    expect(told.failed).toBe(0);
+    expect(told.ok).toBeGreaterThan(0); // the hodag's baked copy carries KTX2 textures (KHR_texture_basisu)
+    expect(missing).toEqual([]);
+    expect(tab.noise.filter((n) => /texture|basis|ktx2|HTTP 4/i.test(n))).toEqual([]);
+  } finally {
+    chrome?.stop(); void site?.stop(true); rmSync(out, { recursive: true, force: true });
   }
 });
