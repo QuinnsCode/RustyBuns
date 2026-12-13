@@ -23,7 +23,7 @@ import { decodeGuestClient, eventCans, listFor, mayHere, STUDIO_ROLES, withNewPe
 import { applySpin, decodeSpinClient, leave as leaveSpin, mayDeck, noSpin, onNow, sanitizeSpin, stepUp, type Spin, type SpinOp, type SpinServer } from "../../src/spin.ts";
 import type { DeckPress, DeckSay, MixSay } from "../../src/dj/booth.ts";
 import { decodeRtcClient, type RtcClient, type RtcServer } from "../../src/guitar.ts";
-import { decodeClockClient, type ClockClient, type ClockServer } from "../../src/clock.ts";
+import { JUMP_MS, decodeClockClient, type ClockClient, type ClockServer } from "../../src/clock.ts";
 import { rankIn } from "../../src/stamps.ts";
 import { MAX_CHUNKS, MAX_TAKES, TakeBytesGuard, soundIds, type TakeBytes } from "../../src/take.ts";
 import { BackupLadder, LadderGuard, MAX_SNAPS, MINUTE, pick, thin, type Ladder, type Rung } from "../../src/rewind.ts";
@@ -169,6 +169,8 @@ export default class World {
   private asks: Record<string, Can> = {};
   /** The queue order before its last few changes (WAS_ORDERS): an edit made just before one still carries its maker's rank from then. */
   private wasOrders: Grants["order"][] = [];
+  /** How far the leader's clock reads from the World's, from its last answer to a ping (onClock): which leader, and ms ahead. */
+  private leaderSkew: { peer: number; ms: number } | null = null;
   /** The guest list (src/guest-list.ts): who the maker (its owner) and their mods let in, as what, and who's blocked. Made at the maker's first hello. */
   private guests: GuestList | null = null;
   /** Who may spin (src/spin.ts): the decks' mode, moderators, refused people and lineup, kept beside the grants. */
@@ -571,7 +573,12 @@ export default class World {
     // does is put at their place, and they get the groove back, as their screen set it on the higher one
     const rank = Math.min(rankOf(this.grants, seat?.me), ...this.wasOrders.map((o) => rankIn(o, seat?.me)));
     const over = "s" in msg.op && !!msg.op.s && msg.op.s.rank < rank;
-    const edit = over && "s" in msg.op && msg.op.s ? { ...msg.op, s: { ...msg.op.s, rank } } : msg.op;
+    // and a stamp may be no further ahead of the shared clock than its error (JUMP_MS): one that is is put at now, so
+    // a page can't hold a knob from the future; they get the groove back the same way (#8041)
+    const now = "s" in msg.op && msg.op.s ? this.leaderNow(seat) : null;
+    const ahead = now !== null && "s" in msg.op && !!msg.op.s && msg.op.s.at > now + JUMP_MS;
+    const edit = (over || ahead) && "s" in msg.op && msg.op.s
+      ? { ...msg.op, s: { at: ahead && now !== null ? now : msg.op.s.at, rank: Math.max(rank, msg.op.s.rank) } } : msg.op;
     const had = soundIds(this.project);
     const next = apply(this.project, edit);
     if (next !== this.project) {
@@ -584,7 +591,19 @@ export default class World {
       if (edit.t === "replace") void this.sendTakes(new Set([...soundIds(next)].filter((id) => !had.has(id))), this.sockets.open().filter((w) => w !== ws));
       this.broadcast({ t: "op", op }, ws);
     }
-    if (over) this.sockets.send(ws, { t: "snapshot", project: this.project });
+    if (over || ahead) this.sockets.send(ws, { t: "snapshot", project: this.project });
+  }
+
+  /**
+   * The shared clock now, as the World sees it: the leader's last reading carried on by the World's own clock, or the
+   * World's clock when no leader is in (it answers the pings then). Null for the leader itself before anyone has
+   * pinged it: its own clock is the time, and the World can't read it yet.
+   */
+  private leaderNow(seat: Seat | null): number | null {
+    const leader = this.sockets.open().map((w) => this.sockets.who(w)).find((s) => s?.host && s.peer);
+    if (!leader) return Date.now();
+    if (this.leaderSkew?.peer === leader.peer) return Date.now() + this.leaderSkew.ms;
+    return seat?.host ? null : Date.now();
   }
 
   /**
@@ -726,6 +745,8 @@ export default class World {
     const seat = this.sockets.who(ws);
     if (!seat?.peer) return;
     if (m.t === "tock") {
+      // the leader's reading, as it reaches the World: late by its one-way trip at most, well inside JUMP_MS
+      if (seat.host) this.leaderSkew = { peer: seat.peer, ms: m.at - Date.now() };
       if (seat.host) this.sockets.broadcast({ t: "tock", n: m.n, sent: m.sent, at: m.at, by: "leader" } satisfies ClockServer, ws, (a) => a.peer === m.to);
       return;
     }
