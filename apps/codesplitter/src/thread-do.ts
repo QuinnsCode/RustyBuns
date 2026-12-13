@@ -27,6 +27,7 @@ import { arr, bool, check, int, obj, oneOf, opt, str, type Of } from "@rustybuns
 import { Sockets, type RoomCtx } from "@rustybuns/util/room";
 import { fail, need, json, type Env } from "./env.ts";
 import { mentionsIn } from "./mentions.ts";
+import type { Storage } from "./util.ts";
 
 /** Who said it: a person (`who` their handle), the agent (`who` its name), or what a run did. */
 export const KINDS = ["person", "agent", "event"] as const;
@@ -72,13 +73,6 @@ interface Kept extends Sent { bytes: Uint8Array<ArrayBuffer> }
 type Who = { user: string; watch?: true };
 type Out = { t: "hello"; messages: Message[]; runs: RunCard[]; here: string[]; last: number }
   | { t: "msg"; message: Message } | { t: "run"; run: RunCard } | { t: "here"; here: string[] };
-
-interface Storage {
-  get<T>(k: string): Promise<T | undefined>;
-  list<T>(o: { prefix?: string; start?: string; end?: string; limit?: number }): Promise<Map<string, T>>;
-  put(k: string, v: unknown): Promise<void>;
-  delete(k: string): Promise<boolean>;
-}
 
 /** A message's key, and a run's: padded, so a range of them lists in order. */
 const key = (n: number) => `m:${String(n).padStart(12, "0")}`;

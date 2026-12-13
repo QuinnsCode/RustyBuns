@@ -11,6 +11,25 @@
 // becomes a part of its own, U1A, U1B and so on. PLATE, GRID and
 // CATHODE make a 12AX7 (another tube by `tubes`); DRAIN, GATE and SOURCE a JFET; LEDA, LEDK, LDR1 and LDR2 a
 // vactrol (an LED lighting an LDR); LDR1 and LDR2 alone a bare photocell under a lamp.
+// An unbuffered CD4069UB or CD4049UB (its part number) with INA/OUTA … INF/OUTF is played as an amp: each gate
+// that is wired up becomes a P and an N MOSFET (U1AP, U1AN) between its VDD and VSS pins, so VDD wants a
+// `supplies` entry, not `acGround`. A buffered CD4049 or CD4069 is logic, and throws.
+// A transistor array (CA3046, CA3086, THAT340, or a matched pair: LM394, SSM2210, SSM2212), by its part number,
+// labels each transistor's pins C1/B1/E1, C2/B2/E2 … and becomes that many BJTs, U1Q1, U1Q2 and so on. A
+// CA3046/3086's Q1 and Q2 share one emitter pin (the diff pair): label it E1. Its substrate pin is ignored.
+// A CD4066 (by its part number) labels each switch INA/OUTA/CTLA … D, and a CD4053 its three two-way switches
+// X/X0/X1 (picked by A), Y/Y0/Y1 (B), Z/Z0/Z1 (C), with INH tied low (to VDD, all are off). Each switch is a
+// `VarR` switch on the control net its CTL or select pin sits on (a rig `Mod`'s `ctl`, 0 to 1 of VDD): on at
+// half the supply or more, the datasheet's Ron at VDD − VSS (VEE on a 4053), so VDD wants a `supplies` entry;
+// off, 1 GΩ. A control pin tied to VDD or VSS makes the switch a plain resistor or nothing.
+// An LM386 (pins IN+, IN-, OUT, GAIN1, GAIN8, BYPASS, VS) is the datasheet's equivalent: an op-amp, U1, with
+// 2 × 15k feedback onto GAIN1, 1.35k from GAIN1 to GAIN8 and 150 Ω from GAIN8 to IN-, so ×20 (26 dB) with GAIN1
+// and GAIN8 open and ×200 (46 dB) with a cap across them; 50k from each input to ground; and a DC source, U1V,
+// that lifts its output to VS/2. It clips 1 V short of each rail, so VS wants a `supplies` entry. A driven IN-
+// gets a follower, U1N. BYPASS only steadies the bias; the sim's supply is already steady.
+// Its op-amps are gear's `LM386`: 300 kHz at ×20, 30 kHz at ×200.
+// A PT2399 (by its part number) is an echo block, not solver parts: the reader keeps the resistors and pots on
+// its pin 6 (VCO) down to ground in `echoes`, and `echoOhms` sums them at the knobs' turns for gear's `Pt2399`.
 // A net named in `supplies` gets a DC source to ground.
 // Knobs and part swaps reach the board by part name (`knobs`, `values`, `diodes`).
 //
@@ -30,7 +49,7 @@
 // ground: name them in `acGround`. A part left with both ends on one node
 // (the bias divider, the supply caps) carries no signal and is dropped.
 import { arr, bool, check, int, num, obj, oneOf, opt, raw, str } from "@rustybuns/util/guard";
-import { isOpampChip, type Netlist, type Part, type TubeName } from "@rustybuns/gear/circuit";
+import { CMOS_INVERTERS, isCmosInverterChip, isOpampChip, potShare, type Netlist, type OpampChip, type Part, type TubeName } from "@rustybuns/gear/circuit";
 
 export const Kind = obj({ type: str(80) });
 export const Component = obj({
@@ -54,7 +73,33 @@ export type BoardPart = Named<Part>;
  * A board read out of its circuit JSON: its parts, its named nets, and the PCB's size in millimetres if the JSON has its `pcb_board`.
  * `node(key)` is the node a connectivity key (a schematic trace's `data-subcircuit-connectivity-map-key`) is in the netlist.
  */
-export interface Board { parts: BoardPart[]; nets: string[]; mm: { w: number; h: number } | null; node: (key: string) => string }
+export interface Board {
+  parts: BoardPart[]; nets: string[]; mm: { w: number; h: number } | null; node: (key: string) => string; switches: Record<string, AnalogSwitch>;
+  /** An LM386's op-amps and output lift (U1, U1N, U1V) by part name: the VS net its swing and bias follow. */
+  powerAmps: Record<string, string>;
+  /** A PT2399's pin-6 resistance by part name: the resistors and pots in series from VCO to ground, each with the pin it is entered by. */
+  echoes: Record<string, EchoLeg[]>;
+}
+
+/** One part on a PT2399's pin-6 path: its name, and for a pot the leg it is (a to the wiper, or the wiper to b). */
+export interface EchoLeg { name: string; leg?: "a" | "b" }
+
+/** An LM386's internal network: 15k feedback (doubled by its input pair's mirror), 1.35k GAIN1–GAIN8, 150 Ω to IN-. Its op-amp's
+ *  rail sits 1.3 V in from each supply rail: the soft clamp runs about 0.3 V past it when driven hard, so it clips 1 V short. */
+const LM386 = { rf: 2 * 15e3, r18: 1.35e3, r8: 150, rin: 50e3, headroom: 1.3 };
+
+/** An analog switch's channel (a CD4066's, a CD4053's) by part name: its supply nets, and whether a high control closes it. */
+export interface AnalogSwitch { vdd: string; low: string; high: boolean }
+
+/** A CD4000B analog switch's typical Ron (CD4066B and CD4053B alike) at VDD − VSS of 5, 10 and 15 V. */
+const SWITCH_RON: [number, number][] = [[5, 470], [10, 180], [15, 125]];
+/** An open CMOS switch: its leakage as a resistance. */
+export const SWITCH_OFF = 1e9;
+/** A CD4066 or CD4053's on resistance at a supply span of `volts`, between the datasheet's points (held at 5 and 15 V). */
+export function switchRon(volts: number): number {
+  const v = Math.min(15, Math.max(5, volts)), [[v0, r0], [v1, r1]] = v <= 10 ? SWITCH_RON : SWITCH_RON.slice(1);
+  return r0 + ((r1 - r0) * (v - v0)) / (v1 - v0);
+}
 
 /** A pot on the board: its name (the knob's) and its full resistance. */
 export interface BoardPot { name: string; ohms: number }
@@ -74,7 +119,7 @@ export interface BoardOptions extends ReadOptions {
   /** The net the guitar drives (default "IN") and the net read out (default "OUT"). */
   input?: string;
   output?: string;
-  /** DC supplies by net name, in volts: `{ B_PLUS: 300 }`. */
+  /** DC supplies by net name, in volts: `{ B_PLUS: 300 }`. A pedal's power chip gives these and `rail` (gear's `boardSupply`). */
   supplies?: Record<string, number>;
   /** Op-amp output swing, ± volts (default 4). */
   rail?: number;
@@ -94,6 +139,8 @@ export interface BoardOptions extends ReadOptions {
   noisy?: string[];
   /** Parts a control moves, by name: each becomes a `VarR` across its channel, `hi` ohms at control 0 to `lo` at 1. */
   moved?: Record<string, Moved>;
+  /** Op-amps (by name, U1 or U1A) in another chip than the board names: `{ U1: "LM308" }` (gear's `OPAMPS`). */
+  chips?: Record<string, OpampChip>;
   /** Op-amps (by name) that never clip: no rails, so they cost no Newton (`Part` "Opamp" `rail: 0`). */
   linear?: string[];
   /** Transistors' own constants by name (saturation current, gains, leakage), over the silicon or germanium defaults. */
@@ -127,6 +174,14 @@ export const DIODE_PARTS: Partial<Record<string, Junction>> = {
 
 /** The units a multi-amp package's pin labels end in. */
 const UNITS = ["A", "B", "C", "D"];
+/** Transistor arrays by part-number prefix: each transistor in pin order, true for a PNP. */
+const TRANSISTOR_ARRAYS: [string, boolean[]][] = [
+  ["CA3046", [false, false, false, false, false]], ["CA3086", [false, false, false, false, false]],
+  ["THAT340", [false, false, true, true]], ["LM394", [false, false]], ["SSM2210", [false, false]], ["SSM2212", [false, false]],
+];
+
+/** The gates of a hex inverter. */
+const GATES = ["A", "B", "C", "D", "E", "F"];
 
 /** Reads a board out of tscircuit's circuit JSON. Throws, naming the part, on what the simulator can't model. */
 export function readBoard(json: unknown, o: ReadOptions = {}): Board {
@@ -144,6 +199,7 @@ export function readBoard(json: unknown, o: ReadOptions = {}): Board {
   const ground = new Set(o.acGround);
   for (const n of nets) if (n.subcircuit_connectivity_map_key) netName.set(n.subcircuit_connectivity_map_key, n.is_ground || ground.has(n.name) ? "gnd" : n.name);
   const skip = new Set(o.leaveOut);
+  const switches: Record<string, AnalogSwitch> = {}, powerAmps: Record<string, string> = {}, vcos: [string, string][] = [];
   const nodeOf = (p: ReturnType<typeof Port>) => {
     const key = p.subcircuit_connectivity_map_key;
     return key ? netName.get(key) ?? key : `open:${p.source_port_id}`;
@@ -206,11 +262,73 @@ export function readBoard(json: unknown, o: ReadOptions = {}): Board {
       const units = UNITS.filter((u) => names.has(`OUT${u}`) && names.has(`INP${u}`) && names.has(`INN${u}`));
       // An op-amp sounds like its part number (gear's `OPAMPS`: a JRC4558, an LM308); one with none is a TL072.
       const mpn = c.manufacturer_part_number, chip = isOpampChip(mpn) ? { chip: mpn } : {};
+      if (mpn && /^PT2399/i.test(mpn)) {
+        // The echo chip: its pin 6 (VCO, or pin number 6) sets the delay; the rest of it is gear's `Pt2399`, not solver parts.
+        const vco = pins.find((p) => p.name.toUpperCase() === "VCO") ?? pins.find((p) => p.pin_number === 6);
+        if (!vco) throw new Error(`${name}: no VCO pin (pin 6)`);
+        vcos.push([name, nodeOf(vco)]);
+        return [];
+      }
+      const array = mpn && names.has("C1") && names.has("B1") ? TRANSISTOR_ARRAYS.find(([k]) => mpn.toUpperCase().startsWith(k))?.[1] : undefined;
+      if (array) {
+        // A transistor left with every pin open carries nothing; the rest are BJTs. Q2 with no E2 pin shares E1.
+        return array.flatMap((pnp, i): BoardPart[] => {
+          const k = i + 1, e = label(k === 2 && !names.has("E2") ? "E1" : `E${k}`), c = label(`C${k}`), b = label(`B${k}`);
+          return [c, b, e].every((n) => n.startsWith("open:")) ? [] : [{ name: `${name}Q${k}`, kind: "BJT", c, b, e, pnp, ge: false }];
+        });
+      }
+      const sw = mpn && /^(CD)?4066/i.test(mpn) ? 4066 : mpn && /^(CD)?4053/i.test(mpn) ? 4053 : 0;
+      /** One switch's channel, a to b, closed by `ctl` high (or low, `high` false); none if both ends are open. */
+      const switchChannel = (part: string, a: string, b: string, ctl: string, high: boolean, vdd: string, low: string): BoardPart[] => {
+        if (a.startsWith("open:") && b.startsWith("open:")) return [];
+        if (ctl.startsWith("open:")) throw new Error(`${part}: its control pin is open; put it on a net a mod moves, or tie it to VDD or VSS`);
+        switches[part] = { vdd, low, high };
+        const ron = switchRon(9);
+        return [{ name: part, kind: "VarR", a, b, ctl, switch: true, ...(high ? { hi: SWITCH_OFF, lo: ron } : { hi: ron, lo: SWITCH_OFF }) }];
+      };
+      if (sw === 4066) {
+        const vdd = label("VDD"), vss = label("VSS");
+        return UNITS.filter((u) => names.has(`IN${u}`) && names.has(`OUT${u}`) && names.has(`CTL${u}`))
+          .flatMap((u) => switchChannel(name + u, label(`IN${u}`), label(`OUT${u}`), label(`CTL${u}`), true, vdd, vss));
+      }
+      if (sw === 4053) {
+        const vdd = label("VDD"), vss = label("VSS"), low = names.has("VEE") ? label("VEE") : vss, inh = label("INH");
+        if (inh === vdd) return [];
+        if (inh !== vss && inh !== low && inh !== "gnd") throw new Error(`${name}: INH is on ${inh}; tie it to VSS (to VDD, every switch is off)`);
+        return [["X", "A"], ["Y", "B"], ["Z", "C"]].flatMap(([x, sel]) => [false, true].flatMap((high) =>
+          switchChannel(`${name}${x}${high ? 1 : 0}`, label(x), label(`${x}${high ? 1 : 0}`), label(sel), high, vdd, low)));
+      }
+      if (names.has("GAIN1") && names.has("GAIN8") && names.has("VS")) {
+        // The LM386: a ×20 stage (1 + 30k/1.5k) whose 1.35k a cap across GAIN1–GAIN8 shorts for ×200 (1 + 30k/150).
+        const vs = label("VS"), inp = label("IN+"), inn = label("IN-"), g1 = label("GAIN1"), g8 = label("GAIN8"), o = `${name}~o`;
+        const grounded = (n: string) => n === "gnd" || n.startsWith("open:");
+        const plus = grounded(inp) ? "gnd" : inp, bottom = grounded(inn) ? "gnd" : `${name}~n`;
+        powerAmps[name] = vs, powerAmps[`${name}V`] = vs;
+        if (!grounded(inn)) powerAmps[`${name}N`] = vs;
+        return [
+          ...(plus === "gnd" ? [] : [{ name: `${name}RP`, kind: "R" as const, a: plus, b: "gnd", ohms: LM386.rin }]),
+          ...(bottom === "gnd" ? [] : [{ name: `${name}RN`, kind: "R" as const, a: inn, b: "gnd", ohms: LM386.rin }, { name: `${name}N`, kind: "Opamp" as const, plus: inn, minus: bottom, out: bottom, chip: "LM386" as const }]),
+          { name, kind: "Opamp", plus, minus: g1, out: o, chip: "LM386" },
+          { name: `${name}RF`, kind: "R", a: o, b: g1, ohms: LM386.rf },
+          { name: `${name}R18`, kind: "R", a: g1, b: g8, ohms: LM386.r18 },
+          { name: `${name}R8`, kind: "R", a: g8, b: bottom, ohms: LM386.r8 },
+          { name: `${name}V`, kind: "V", a: label("OUT"), b: o, volts: 0 },
+        ];
+      }
       if (units.length) {
         return units.map((u): BoardPart => names.has(`IABC${u}`)
           ? { name: name + u, kind: "OTA", plus: label(`INP${u}`), minus: label(`INN${u}`), out: label(`OUT${u}`), abc: label(`IABC${u}`) }
           : { name: name + u, kind: "Opamp", plus: label(`INP${u}`), minus: label(`INN${u}`), out: label(`OUT${u}`), ...chip });
       }
+      const gates = GATES.filter((u) => names.has(`IN${u}`) && names.has(`OUT${u}`));
+      if (gates.length && isCmosInverterChip(mpn)) {
+        const { n, p } = CMOS_INVERTERS[mpn], vdd = label("VDD"), vss = label("VSS");
+        return gates.filter((u) => !(label(`IN${u}`).startsWith("open:") && label(`OUT${u}`).startsWith("open:"))).flatMap((u): BoardPart[] => {
+          const g = label(`IN${u}`), d = label(`OUT${u}`);
+          return [{ name: `${name}${u}P`, kind: "MOSFET", d, g, s: vdd, p: true, ...p }, { name: `${name}${u}N`, kind: "MOSFET", d, g, s: vss, p: false, ...n }];
+        });
+      }
+      if (gates.length && mpn && /^(CD)?40(49|69)/i.test(mpn)) throw new Error(`${name}: a buffered ${mpn} is logic (three stages, a gain in the thousands); only an unbuffered CD4049UB or CD4069UB plays as an amp`);
       if (names.has("OUT") && names.has("INP") && names.has("INN") && names.has("IABC")) return { name, kind: "OTA", plus: label("INP"), minus: label("INN"), out: label("OUT"), abc: label("IABC") };
       if (names.has("OUT") && names.has("INP") && names.has("INN")) return { name, kind: "Opamp", plus: label("INP"), minus: label("INN"), out: label("OUT"), ...chip };
       if (names.has("PLATE") && names.has("GRID") && names.has("CATHODE")) return { name, kind: "Triode", p: label("PLATE"), g: label("GRID"), k: label("CATHODE") };
@@ -222,7 +340,44 @@ export function readBoard(json: unknown, o: ReadOptions = {}): Board {
     }
     throw new Error(`${name}: no model for ${c.ftype} yet`);
   });
-  return { parts, nets: nets.map((n) => n.name), mm, node: (key) => netName.get(key) ?? key };
+  const echoes = Object.fromEntries(vcos.map(([name, vco]) => [name, echoPath(name, vco, parts)]));
+  return { parts, nets: nets.map((n) => n.name), mm, node: (key) => netName.get(key) ?? key, switches, powerAmps, echoes };
+}
+
+/** The resistors and pots in series from a PT2399's VCO net to ground: one at each net, no branches. */
+function echoPath(chip: string, vco: string, parts: BoardPart[]): EchoLeg[] {
+  const path: EchoLeg[] = [], used = new Set<string>();
+  let at = vco;
+  while (at !== "gnd") {
+    // From this net: a resistor to its other end, or a pot from either outer leg to the wiper (or the wiper to a).
+    const next = parts.flatMap((p): [EchoLeg, string][] => {
+      if (used.has(p.name)) return [];
+      if (p.kind === "R") return p.a === at ? [[{ name: p.name }, p.b]] : p.b === at ? [[{ name: p.name }, p.a]] : [];
+      if (p.kind !== "Pot") return [];
+      if (p.a === at) return [[{ name: p.name, leg: "a" }, p.w]];
+      if (p.w === at) return [[{ name: p.name, leg: "a" }, p.a]];
+      return p.b === at ? [[{ name: p.name, leg: "b" }, p.w]] : [];
+    });
+    if (next.length !== 1) {
+      throw new Error(`${chip}: its pin 6 (VCO) wants one resistor, or a pot and resistors in series, to ground (${next.length ? "a branch" : "nothing"} at ${at})`);
+    }
+    const [[leg, to]] = next;
+    used.add(leg.name), path.push(leg), at = to;
+  }
+  return path;
+}
+
+/** A PT2399's pin-6 resistance, ohms, at the knobs' turns and the parts' `values`: what gear's `Pt2399.resistor` takes. */
+export function echoOhms(board: Board, chip: string, o: BoardOptions = {}): number {
+  const path = board.echoes[chip];
+  if (!path) throw new Error(`no PT2399 ${chip} on this board`);
+  return path.reduce((sum, { name, leg }) => {
+    const p = board.parts.find((q) => q.name === name);
+    if (p?.kind === "R") return sum + (o.values?.[name] ?? p.ohms);
+    if (p?.kind !== "Pot") return sum;
+    const turn = o.knobs?.[name], share = potShare({ ...p, ...(turn === undefined ? {} : { at: Math.min(1, Math.max(0, turn)) }) });
+    return sum + (o.values?.[name] ?? p.ohms) * (leg === "b" ? 1 - share : share);
+  }, 0);
 }
 
 /** The board's pots, in the order they were drawn. */
@@ -235,13 +390,22 @@ function channel(name: string, p: Part): { a: string; b: string } {
   throw new Error(`${name}: a ${p.kind} has no channel a control can move; draw a JFET, an LDR or a pot`);
 }
 
+/** An analog switch's channel at the board's supply: a `VarR` switch, or, with its control tied to a rail, a resistor or nothing. */
+function switchParts(name: string, p: Part & { kind: "VarR" }, sw: AnalogSwitch, supplies: Record<string, number> = {}): Part[] {
+  const vdd = supplies[sw.vdd];
+  if (vdd === undefined) throw new Error(`${name}: give its VDD net (${sw.vdd}) a \`supplies\` entry; its on resistance follows the supply`);
+  const ron = switchRon(vdd - (supplies[sw.low] ?? 0));
+  if (p.ctl === sw.vdd || p.ctl === sw.low || p.ctl === "gnd") return (p.ctl === sw.vdd) === sw.high ? [{ kind: "R", a: p.a, b: p.b, ohms: ron }] : [];
+  return [{ ...p, ...(sw.high ? { hi: SWITCH_OFF, lo: ron } : { hi: ron, lo: SWITCH_OFF }) }];
+}
+
 /** A board's JSON as a netlist the solver runs. Throws, naming the part, on what it can't model. */
 export const boardToNetlist = (json: unknown, o: BoardOptions = {}): Netlist => netlistOf(readBoard(json, o), o);
 
 /** A board already read (`readBoard`) as a netlist: the bench turns its knobs without reading the JSON again. */
 export function netlistOf(board: Board, o: BoardOptions = {}): Netlist {
   const named = new Set(board.parts.map((p) => p.name));
-  const lists = [o.values, o.diodes, o.moved, o.bjt, o.tubes].flatMap((r) => Object.keys(r ?? {}));
+  const lists = [o.values, o.diodes, o.moved, o.bjt, o.tubes, o.chips].flatMap((r) => Object.keys(r ?? {}));
   for (const n of [...lists, ...(o.noisy ?? []), ...(o.linear ?? [])]) {
     if (!named.has(n)) throw new Error(`no part ${n} on this board (${[...named].join(", ")})`);
   }
@@ -249,8 +413,16 @@ export function netlistOf(board: Board, o: BoardOptions = {}): Netlist {
   for (const { name, ...p } of board.parts) {
     const value = o.values?.[name];
     if (value !== undefined && value <= 0) continue;
-    const moved = o.moved?.[name];
-    if (moved) parts.push({ kind: "VarR", ...channel(name, p), ...moved });
+    const moved = o.moved?.[name], sw = board.switches[name];
+    const amp = board.powerAmps[name];
+    if (amp !== undefined) {
+      const vs = o.supplies?.[amp];
+      if (vs === undefined) throw new Error(`${name}: give its VS net (${amp}) a \`supplies\` entry; its output sits at VS/2`);
+      if (p.kind === "V") { parts.push({ ...p, volts: vs / 2 }); continue; }
+      if (p.kind === "Opamp") { parts.push({ ...p, rail: Math.max(0.6, vs / 2 - LM386.headroom) }); continue; }
+    }
+    if (!moved && sw && p.kind === "VarR") parts.push(...switchParts(name, p, sw, o.supplies));
+    else if (moved) parts.push({ kind: "VarR", ...channel(name, p), ...moved });
     else if (p.kind === "VarR" && !p.ctl) throw new Error(`${name}: a photocell with nothing lighting it; name it in \`moved\``);
     else if (p.kind === "R") parts.push({ ...p, ohms: value ?? p.ohms, ...(o.noisy?.includes(name) ? { noisy: true } : {}) });
     else if (p.kind === "C") parts.push({ ...p, farads: value ?? p.farads });
@@ -262,7 +434,10 @@ export function netlistOf(board: Board, o: BoardOptions = {}): Netlist {
       const j = o.diodes?.[name];
       if (j === null) continue;
       parts.push(j ? { kind: "D", a: p.a, k: p.k, ...j } : p);
-    } else if (p.kind === "Opamp") parts.push({ ...p, rail: o.linear?.includes(name) ? 0 : o.rail });
+    } else if (p.kind === "Opamp") {
+      const chip = o.chips?.[name];
+      parts.push({ ...p, rail: o.linear?.includes(name) ? 0 : o.rail, ...(chip ? { chip } : {}) });
+    }
     else if (p.kind === "BJT") parts.push({ ...p, ge: o.germanium?.includes(name) ?? false, ...o.bjt?.[name] });
     else if (p.kind === "JFET") parts.push({ ...p, p: o.pChannel?.includes(name) ?? false });
     else if (p.kind === "Triode" && o.tubes?.[name]) parts.push({ ...p, tube: o.tubes[name] });

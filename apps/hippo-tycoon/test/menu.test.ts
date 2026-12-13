@@ -28,8 +28,8 @@ test("a newcomer's first card is the ways to play, Solo is one tap to a round, a
   await load(chrome.cdp, tab, vite.url, 0);
   await until("the menu", `!!document.querySelector(".menu .card .col button")`);
   const first = await card();
-  expect(first.buttons[0]).toBe("Solo");
-  expect(first.buttons.filter((b) => !["Solo", "Couch", "Join LAN", "Online", "Options"].includes(b))).toEqual([]);
+  expect(first.buttons[0]).toBe("Solo Play");
+  expect(first.buttons.filter((b) => !["Solo Play", "Local Single Screen", "Join LAN", "Online Play", "Options"].includes(b))).toEqual([]);
   expect(first.fields).toBe(0);
 
   // Under Options: harder bots and a short round, then back out and in again later.
@@ -47,7 +47,7 @@ test("a newcomer's first card is the ways to play, Solo is one tap to a round, a
   await tap("Done");
 
   // One tap from the menu to a round of your own.
-  await tap("Solo");
+  await tap("Solo Play");
   await until("a solo round", `window.hippoTycoon?.state().round?.mine.length === 1`, 60_000);
   expect(tab.noise.filter((n) => !n.startsWith("HTTP "))).toEqual([]);
   await tab.close();

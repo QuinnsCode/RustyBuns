@@ -312,7 +312,7 @@ export function bunServerEntry(root: string): string | null {
   if (existsSync(join(root, "index.html")) || readdirSync(root).some((f) => /^vite(\..+)?\.config\./.test(f))) return null;
   const pkg = readJson(join(root, "package.json")) ?? {};
   const start = String(pkg.scripts?.start ?? "").match(/^(?:bun|bunx bun)\s+(?:run\s+)?(?:-\S+\s+)*([^\s-]\S*\.[cm]?[jt]s)\b/)?.[1];
-  const named = [start, typeof pkg.main === "string" ? pkg.main : null, "index.ts", "server.ts", "index.js", "server.js"].filter((f): f is string => !!f).map((f) => f.replace(/^\.\//, ""));
+  const named = [start, typeof pkg.main === "string" ? pkg.main : null, "index.ts", "server.ts", "index.js", "server.js"].flatMap((f) => (f ? [f.replace(/^\.\//, "")] : []));
   return named.find((f) => existsSync(join(root, f)) && /\bBun\.serve\s*\(/.test(readFileSync(join(root, f), "utf8"))) ?? null;
 }
 

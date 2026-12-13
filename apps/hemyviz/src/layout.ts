@@ -98,9 +98,10 @@ const grid = (items: Omit<Placed, "col" | "row">[], cols = Math.max(1, Math.ceil
 
 /** Lay zones out left to right, wrapping into rows; `lanes` puts each on its own row. */
 function arrange(mode: Mode, specs: ZoneSpec[], reach: Map<string, number>, legend: Scene["legend"], appOf: (stack: string) => string, lanes = false): Scene {
-  const sized = specs.filter((z) => z.items.length).map((z) => {
+  const sized = specs.flatMap((z) => {
+    if (!z.items.length) return [];
     const cols = Math.max(z.cols ?? 0, ...z.items.map((p) => p.col + 1)), rows = Math.max(...z.items.map((p) => p.row + 1));
-    return { ...z, w: cols * CELL - (CELL - SIZE) + PAD * 2, d: rows * CELL - (CELL - SIZE) + PAD * 2 };
+    return [{ ...z, w: cols * CELL - (CELL - SIZE) + PAD * 2, d: rows * CELL - (CELL - SIZE) + PAD * 2 }];
   });
   const area = sized.reduce((a, z) => a + (z.w + GAP) * (z.d + GAP), 0);
   const maxW = lanes ? 0 : Math.max(...sized.map((z) => z.w), Math.sqrt(area) * 1.4);
@@ -161,7 +162,7 @@ export function layout(fleet: Fleet, mode: Mode, stacks: readonly string[] = [])
     const order: Resource["status"][] = ["deleting", "replacing", "creating", "updating", "replaced", "updated", "created"];
     const specs = order.map((st) => ({
       id: st, label: st,
-      items: grid(items.filter((i) => i.r.status === st).map((i) => ({ ...i, h: BUSY.has(st) ? 1.6 : 1, color: STATUS_COLOR[st] }))),
+      items: grid(items.flatMap((i) => i.r.status === st ? [{ ...i, h: BUSY.has(st) ? 1.6 : 1, color: STATUS_COLOR[st] }] : [])),
     }));
     const legend = [{ label: "live", color: STATUS_COLOR.created }, { label: "in flight", color: STATUS_COLOR.updating }, { label: "replacing", color: STATUS_COLOR.replacing }, { label: "deleting", color: STATUS_COLOR.deleting }];
     return arrange(mode, specs, reach, legend, appOf);

@@ -2,6 +2,10 @@
 
 What changed in a stable module, newest first, and why. The stable ring's release notes read this.
 
+## 2026-12-10: Bad's constructor declares why and path as fields instead of parameter properties, so Node's type stripping can load guard.ts; same arguments, same readonly why and path, no caller changes
+
+- `guard: constructor(readonly why: string, readonly path: (string | number)[] = [])`
+
 ## 2026-12-04: reel optional fields also take undefined, for Fleet Commander's exactOptionalPropertyTypes; callers that compiled before still compile
 
 - `reel: interface Cam { from: Vec3; at: Vec3; fov?: number; roll?: number }`

@@ -31,6 +31,10 @@ test("issues come off the snapshots and board refreshes, nothing else is parsed"
   expect(issuesIn(JSON.stringify({ t: "screen", issues: { items } }))).toBeUndefined();
   expect(issuesIn('{"t":"gh.issues", broken')).toBeUndefined();
   expect(issuesIn(new ArrayBuffer(4))).toBeUndefined();
+  // a wrong-shaped issue is dropped, the rest kept; GitHub's null body reads as none
+  expect(issuesIn(JSON.stringify({ t: "gh.issues", state: { items: [{ title: "no number" }, { number: 2, body: null, labels: [{ name: "bug" }] }] } })))
+    .toEqual([{ number: 2, labels: [{ name: "bug" }] }]);
+  expect(issuesIn(JSON.stringify({ t: "welcome", issues: { items: "none" } }))).toBeUndefined();
 });
 
 test("a failed start is told apart from a real finish", () => {

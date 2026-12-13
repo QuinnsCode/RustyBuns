@@ -1,14 +1,67 @@
 /* The studio builder (/rooms.html). The page's colours are the house roles (brand.css; a person's scheme
    overrides them): graphite for the page, --qs-main (gold) on what is picked, pressed or on, --qs-main-text where words
-   carry it, --qs-accent only on Stage Builder, the one thing to press now. The page starts under the shared bar
-   (shell.ts) on --qs-content; the side rail lines up with the plan's top. */
+   carry it, --qs-accent only on Stage Builder, the one thing to press now. The view fills the window under the shared
+   bar (shell.ts, --qs-under); everything else floats on it as buttons, and opens as a modal: Add piece the build
+   tools, the panels (Event, Sound, PA, Size, Room) one full-page sheet with a tab each and a sub-tab per section. */
 :root { --bg: var(--qs-bg); --ink: var(--qs-text); --dim: var(--qs-soft); --hot: var(--qs-main); --hot-text: var(--qs-main-text); --line: var(--qs-line); --card: var(--qs-panel);
   --booth: color-mix(in srgb, var(--qs-main) 16%, var(--qs-panel)); --floor: color-mix(in srgb, var(--qs-text) 5%, var(--qs-panel));
   --gear: var(--qs-main-text); --stack: color-mix(in srgb, var(--qs-main) 55%, var(--qs-text)); --sand: color-mix(in srgb, var(--qs-main) 55%, var(--qs-soft)); --prop: var(--qs-soft); }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 var(--q-thin); }
-body { padding-top: var(--qs-content); }
-.top { padding: 0 var(--qs-inset) 4px; display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline; }
+html, body { height: 100%; overflow: hidden; }
+#plan-box { position: fixed; inset: var(--qs-under, 64px) 0 0 0; }
+#stage { position: absolute; inset: 0; }
+.float { position: absolute; z-index: 2; }
+.top { left: var(--qs-inset, 12px); top: 12px; right: 340px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; pointer-events: none; }
+.top > * { pointer-events: auto; }
+#stage-plus { height: 44px; padding: 0 16px; border-radius: 12px; }
+#views { right: var(--qs-inset, 12px); top: 12px; display: flex; gap: 6px; }
+#panels { right: var(--qs-inset, 12px); top: 50%; transform: translateY(-50%); display: grid; gap: 6px; }
+#panels .tool.wide { justify-content: start; }
+#catalog { left: 50%; bottom: 12px; transform: translateX(-50%); max-width: calc(100% - 24px); padding: 8px; background: color-mix(in srgb, var(--card) 94%, transparent); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35); }
+#catalog[hidden] { display: none; }
+#why { left: var(--qs-inset, 12px); bottom: 12px; margin: 0; max-width: min(60ch, calc(100% - 120px)); pointer-events: none; text-shadow: 0 1px 3px var(--bg); }
+#why:empty { display: none; }
+/* the floating buttons: a raised chip each, readable over the view */
+.float .tool { background: color-mix(in srgb, var(--bg) 88%, transparent); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3); }
+.tool.wide { width: auto; padding: 0 12px; display: inline-flex; gap: 8px; align-items: center; font-weight: 600; }
+.float .tool.held { border-color: var(--hot); color: var(--hot-text); }
+.tool.held svg:last-child { opacity: 0.7; }
+@media (max-width: 720px) { .top { right: 64px; } #panels .tool.wide span, .tool.wide.held span { display: none; } #panels .tool.wide { width: 44px; padding: 0; justify-content: center; } }
+
+/* the modals: Add piece (the build tools) and the panels' full-page sheet */
+dialog { background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 16px; padding: 0; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5); }
+dialog::backdrop { background: rgba(0, 0, 0, 0.55); }
+.sheet-head { display: flex; gap: 10px; align-items: center; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.sheet-head h2 { margin: 0; flex: 1; color: var(--ink); }
+#build-menu { width: min(720px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); }
+#build-menu h3 { margin: 14px 16px 8px; font: 600 13px/1 var(--q-thin); letter-spacing: 0.06em; text-transform: uppercase; color: var(--dim); }
+#build-tools { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; padding: 0 16px 16px; }
+#build-tools .piece { width: auto; height: auto; padding: 12px; display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; align-items: center; justify-items: start; text-align: left; }
+#build-tools .piece svg { grid-row: span 2; width: 26px; height: 26px; }
+#build-tools .piece small { color: var(--dim); font-size: 12px; line-height: 1.3; }
+#build-tools .piece[aria-pressed="true"] small { color: inherit; }
+#side { width: calc(100vw - 24px); height: calc(100dvh - 24px); max-width: 1100px; max-height: none; }
+#side[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+#side-tabs { flex: 1; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+#side-tabs .tab, #side-subs button { display: inline-flex; gap: 8px; align-items: center; white-space: nowrap; border-radius: 10px; font-weight: 600; }
+#side-tabs .tab { height: 44px; padding: 0 14px; }
+#side-tabs .tab[aria-pressed="true"], #side-subs button[aria-pressed="true"] { background: var(--hot); color: var(--qs-on-main); border-color: var(--hot); }
+.sheet-body { display: grid; grid-template-columns: 200px minmax(0, 1fr); min-height: 0; font-size: 16px; }
+#side-subs { display: grid; align-content: start; gap: 6px; padding: 14px; border-right: 1px solid var(--line); overflow-y: auto; }
+#side-subs[hidden] { display: none; }
+#side-subs button { justify-content: start; min-height: 40px; }
+#side-subs[hidden] ~ div { grid-column: 1 / -1; }
+.sheet-body > div { padding: 16px 20px; overflow-y: auto; max-width: 720px; }
+.sheet-body > div[hidden], .sheet-body section[hidden] { display: none; }
+/* the section's name is its sub-tab: the heading would say it twice */
+.sheet-body section > h2:first-child { display: none; }
+@media (max-width: 720px) {
+  #side { width: 100vw; height: 100dvh; max-width: none; border-radius: 0; }
+  .sheet-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  #side-subs { display: flex; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--line); padding: 10px 14px; }
+  #side-tabs .tab span { display: none; }
+}
 .qs-name .page-name { font: 400 18px/1.1 var(--qs-head), sans-serif; white-space: nowrap; }
 .qs-name #room-pick { display: flex; align-items: center; gap: 6px; font: 400 13px var(--qs-body), system-ui, sans-serif; color: var(--qs-soft); white-space: nowrap; min-width: 0; }
 .qs-name #room-pick select { height: 36px; max-width: 220px; }
@@ -16,18 +69,13 @@ body { padding-top: var(--qs-content); }
 h1 { margin: 0; font: 600 30px/1 var(--q-thick); letter-spacing: 0.02em; }
 h2 { margin: 14px 0 6px; font: 600 18px/1 var(--q-thin); letter-spacing: 0.03em; color: var(--dim); text-transform: uppercase; }
 #about { flex-basis: 100%; margin: 4px 0 0; color: var(--dim); max-width: 72ch; }
-main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; padding: 8px var(--qs-inset) 24px; align-items: start; }
-@media (max-width: 820px) { main { grid-template-columns: minmax(0, 1fr); } }
-#plan-box { min-width: 0; }
-#plan { width: 100%; height: auto; max-height: 72vh; display: block; background: var(--card); border: 1px solid var(--line); border-radius: 12px; touch-action: none; }
+#plan { width: 100%; height: 100%; display: block; background: var(--card); touch-action: none; }
 #plan .room { fill: var(--floor); stroke: var(--ink); }
 #plan .panel { stroke-linecap: butt; }
 #plan .spot { fill: var(--bg); stroke: var(--hot); cursor: grab; }
 #plan .spot.on { fill: var(--hot); }
 #plan text { fill: var(--ink); text-anchor: middle; pointer-events: none; }
-#why { min-height: 1.5em; margin: 6px 2px 0; color: var(--hot-text); }
-#side { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; min-width: 0; }
-#side h2:first-child { margin-top: 0; }
+#why { color: var(--hot-text); }
 .big { font: 600 26px/1.1 var(--q-thick); }
 .big small { font-size: 15px; color: var(--dim); }
 .bars { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; align-items: end; height: 70px; margin: 8px 0 2px; }
@@ -74,19 +122,17 @@ button.x { padding: 4px 6px; line-height: 0; flex: none; }
 a.button { display: inline-block; color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; text-decoration: none; }
 
 /* build mode: the tool bar, the catalog, the 3D view and its camera buttons */
-#tools { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 8px; align-items: center; }
-#tools .sep { flex: 1; }
-.tool { width: 40px; height: 40px; padding: 0; display: grid; place-items: center; border-radius: 10px; }
+#tools { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.tool { width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border-radius: 12px; }
 .tool[aria-pressed="true"] { background: var(--hot); color: var(--qs-on-main); border-color: var(--hot); }
-#catalog { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 8px; margin: 0 0 4px; scrollbar-width: thin; }
+#catalog { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: thin; }
 #catalog button { flex: none; padding: 4px; border-radius: 10px; display: grid; justify-items: center; gap: 2px; font-size: 12px; color: var(--dim); }
 #catalog button img { width: 72px; height: 72px; border-radius: 7px; display: block; }
 #catalog button[aria-pressed="true"] { border-color: var(--hot); color: var(--ink); box-shadow: 0 0 0 2px var(--hot) inset; }
-#stage { position: relative; }
-#view { width: 100%; height: min(72vh, 640px); display: block; border: 1px solid var(--line); border-radius: 12px; touch-action: none; background: var(--card); }
+#view { width: 100%; height: 100%; display: block; touch-action: none; background: var(--card); }
 #view[hidden] { display: none; }
-#orbit { position: absolute; right: 10px; bottom: 10px; display: flex; gap: 6px; }
-#orbit .tool { width: 36px; height: 36px; background: color-mix(in srgb, var(--bg) 85%, transparent); }
+#orbit { position: absolute; right: var(--qs-inset, 12px); bottom: 12px; display: flex; gap: 6px; }
+#orbit .tool { background: color-mix(in srgb, var(--bg) 85%, transparent); }
 #plan .grid { stroke: color-mix(in srgb, var(--ink) 7%, transparent); pointer-events: none; }
 #plan .drawing { stroke: var(--hot); stroke-linecap: round; opacity: 0.8; pointer-events: none; }
 #plan[hidden] { display: none; }

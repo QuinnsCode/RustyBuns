@@ -2,7 +2,7 @@
 // config's targets, the box's URL and whether it answers, its memory, and where everything lives.
 // Never a secret's value: only whether one is set.
 
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { release } from "node:os";
 import { join } from "node:path";
 import type { RustyBunsConfig } from "./config.ts";
@@ -10,6 +10,8 @@ import { PROF_SECRET, boxUrl } from "./prof.ts";
 import { sharedStateBase } from "./state.ts";
 import { StateStore } from "./state-store.ts";
 import { probe } from "./triage.ts";
+import { readManifest } from "./manifest.ts";
+import { MemReply } from "@rustybuns/shell-bun/memwatch";
 
 export interface RustyBunsContextInput {
   cwd: string;
@@ -29,9 +31,7 @@ export function installedPackages(cwd: string): { name: string; version: string;
     if (existsSync(scope)) {
       return readdirSync(scope).sort().map((p) => {
         const pkg = join(scope, p);
-        let version = "?";
-        try { version = JSON.parse(readFileSync(join(pkg, "package.json"), "utf8")).version; } catch {}
-        return { name: `@rustybuns/${p}`, version, dir: pkg };
+        return { name: `@rustybuns/${p}`, version: readManifest(pkg)?.version ?? "?", dir: pkg };
       });
     }
     if (join(dir, "..") === dir) return [];
@@ -39,13 +39,12 @@ export function installedPackages(cwd: string): { name: string; version: string;
 }
 
 function memLine(text: string): string {
-  try {
-    const m = JSON.parse(text);
-    const slope = m.slopeMbPerHour === null ? "slope not known yet (needs 3 samples, 5 minutes apart)" : `${m.slopeMbPerHour >= 0 ? "+" : ""}${m.slopeMbPerHour} MB/h`;
-    return `rss ${m.rssMb} MB, heap ${m.heapMb} MB, peak ${m.peakRssMb} MB, ${slope}` +
-      (m.maxMb ? `, ceiling ${m.maxMb} MB${m.hoursToMax !== null ? ` (~${m.hoursToMax}h away)` : ""}` : ", no ceiling") +
-      `, up ${Math.round(m.uptimeS / 60)} min${m.boots ? `, ${m.boots} boots on this disk` : ""}`;
-  } catch { return "answered, but not with the memory numbers"; }
+  let m;
+  try { m = MemReply(JSON.parse(text)); } catch { return "answered, but not with the memory numbers"; }
+  const slope = m.slopeMbPerHour === null ? "slope not known yet (needs 3 samples, 5 minutes apart)" : `${m.slopeMbPerHour >= 0 ? "+" : ""}${m.slopeMbPerHour} MB/h`;
+  return `rss ${m.rssMb} MB, heap ${m.heapMb} MB, peak ${m.peakRssMb} MB, ${slope}` +
+    (m.maxMb ? `, ceiling ${m.maxMb} MB${m.hoursToMax !== null ? ` (~${m.hoursToMax}h away)` : ""}` : ", no ceiling") +
+    `, up ${Math.round(m.uptimeS / 60)} min${m.boots ? `, ${m.boots} boots on this disk` : ""}`;
 }
 
 export async function rustybunsContext(o: RustyBunsContextInput): Promise<string> {

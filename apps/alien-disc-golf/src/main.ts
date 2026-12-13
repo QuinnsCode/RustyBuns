@@ -577,7 +577,7 @@ addCommands([
   // The screen's "?" panels and the coach card's steps: their keys are the computer's controls, their "Or ..." the touch ones.
   howToPlay("golf", () => {
     const steps = coach.steps(), last = steps[steps.length - 1];
-    const panels = [...document.querySelectorAll(".about[popover]")].map(wordsOf).filter(Boolean);
+    const panels = [...document.querySelectorAll(".about[popover]")].flatMap((p) => wordsOf(p) || []);
     const touch = steps.flatMap((s) => { const or = s.say?.match(/^Or ([^.:]*)/); return or ? [`${s.title}: ${or[1]}.`] : []; });
     return {
       goal: [...panels, last?.say ?? ""].filter(Boolean).join("\n"),

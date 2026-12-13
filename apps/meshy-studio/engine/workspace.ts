@@ -653,7 +653,7 @@ export class Workspace {
 
   /** Credits these steps would cost on these cards. */
   estimateOp(keys: string[], kind: OpKind, params: OpParams[OpKind]) {
-    const js = keys.map((k) => this.get(k)).filter((j) => !this.opProblem(j, kind, params));
+    const js = keys.flatMap((k) => { const j = this.get(k); return this.opProblem(j, kind, params) ? [] : [j]; });
     const merged = (j: Job) => kind === "retexture" ? { ...params, options: { ...this.preset(j).retexture, ...(params as OpParams["retexture"]).options } } : params;
     return { count: js.length, credits: js.reduce((n, j) => n + estimateOp(kind, merged(j)), 0) };
   }
@@ -1121,7 +1121,7 @@ export class Workspace {
   /** <folder>/<outName>.glb, with _2, _3 when another card already owns that name. */
   private outPath(j: Job, stage: typeof RAW | typeof READY): string {
     const field = stage === RAW ? "raw" : "ready";
-    const taken = new Set([...this.jobs.values()].filter((o) => o !== j).map((o) => o[field]));
+    const taken = new Set(this.jobs.values().filter((o) => o !== j).map((o) => o[field]));
     const base = j.folder ? `${j.folder}/${j.outName}` : j.outName;
     for (let n = 1; ; n++) {
       const p = `${base}${n === 1 ? "" : `_${n}`}.glb`;

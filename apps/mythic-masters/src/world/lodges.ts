@@ -187,5 +187,5 @@ export function talk(j: Log, l: Lodge, m: Member): { said: string; token: boolea
 /** A token the journey holds, for the Compendium's Factions chapter: whose, what it is, and the step they gave you. */
 export interface SocietyToken { id: string; society: string; region: string; token: Society["token"]; quest: Society["quest"] }
 export function tokensOf(j: Log | null): SocietyToken[] {
-  return SOCIETIES.filter((s) => stageOf(j, s.id) >= 2).map((s) => ({ id: s.id, society: s.name, region: REGIONS[s.n - 1]?.name ?? "", token: s.token, quest: s.quest }));
+  return SOCIETIES.flatMap((s) => stageOf(j, s.id) >= 2 ? [{ id: s.id, society: s.name, region: REGIONS[s.n - 1]?.name ?? "", token: s.token, quest: s.quest }] : []);
 }

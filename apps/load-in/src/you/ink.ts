@@ -23,7 +23,7 @@ export const FLASH: Readonly<Record<string, Spot & { what: string }>> = {
 
 /** The rungs you have passed, each once, in ladder order: the tattoos you have earned. */
 export function earned(nights: readonly { level: string; pass: 0 | 1 }[]): string[] {
-  const passed = new Set(nights.filter((n) => n.pass === 1).map((n) => n.level));
+  const passed = new Set(nights.flatMap((n) => n.pass === 1 ? [n.level] : []));
   return Object.keys(FLASH).filter((level) => passed.has(level));
 }
 

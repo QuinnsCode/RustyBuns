@@ -6,7 +6,7 @@ import type { Avatar } from "@rustybuns/util/avatar";
 import type { Live, Project } from "../project.ts";
 import { QWERTY } from "../ui/input.ts";
 import { doorLeaves, floorAt, propBlocks, propBox, thingBox, wallPieces, type Spot, type StudioDef } from "./room.ts";
-import { PACE, pushOut as walkOut, walkBy, type Rect } from "./walk.ts";
+import { PACE, pushOut as walkOut, steer, steerTo, walkBy, type Rect, type Steer } from "./walk.ts";
 import { gearSolids } from "./gear-wall.ts";
 import { addedSolids } from "./added-solids.ts";
 
@@ -26,7 +26,11 @@ export type Cam = "shoulder" | "first";
  *  walk with (V), back when you stand up; a seat always puts you in first person. */
 export interface Me { x: number; z: number; y: number; vy: number; yaw: number; pitch: number; seat: string | null; cam: Cam; walkCam: Cam }
 /** Someone else in the room, from their live line: where they are, their seat, who they look like, the notes they hold. */
-export interface Other { at: [number, number]; hop: number; yaw: number; seat: string | null; avatar: Avatar | null; name: string; held: Set<string>; lesson: Extract<Live, { t: "lesson" }> | null }
+export interface Other { at: [number, number]; hop: number; yaw: number; seat: string | null; avatar: Avatar | null; name: string; held: Set<string>; lesson: Extract<Live, { t: "lesson" }> | null;
+  /** Where they said they are walking to (a `go`): walkOthers walks them there here, steering as they do (walk.ts steer). */
+  go?: (Extract<Live, { t: "go" }> & { steer: Steer }) | null;
+  /** On a trip, how far their last body (once a second) was from where this page had them: eased off, round the walls. */
+  fix?: [number, number] | null }
 /** `away`: who on the live line is in the sesh's gear room (src/room/), not this room: they have no body here. */
 export interface Jam { def: StudioDef; me: Me; others: Map<number, Other>; away: Set<number> }
 /** `run`: Shift, a stick pressed or a trigger held, or a touch stick at its edge (`PACE`). */
@@ -47,8 +51,10 @@ export function sitter(j: Jam, id: string): "me" | number | null {
 
 /** The parked vans' footprints (a little over the body, for the mirrors). */
 const vanSolids = (def: StudioDef): Rect[] => (def.outdoor?.vans ?? []).map((v) => ({ cx: v.at[0], cz: v.at[1], hw: 1.0, hd: 2.5, turn: v.yaw }));
+/** Models brought in from files, waist high or more: walked round, as their box. */
+const modelSolids = (def: StudioDef): Rect[] => (def.models ?? []).filter((m) => m.size.h >= 0.3).map((m) => ({ cx: m.at[0], cz: m.at[1], hw: m.size.w / 2, hd: m.size.d / 2, turn: m.yaw }));
 export function solids(def: StudioDef): Rect[] {
-  return [...def.walls.flatMap((w) => wallPieces(w)), ...def.spots.map(thingBox), ...(def.props ?? []).filter(propBlocks).map(propBox), ...gearSolids(def), ...vanSolids(def), ...doorLeaves(def), ...addedSolids(def.added ?? [])];
+  return [...def.walls.flatMap((w) => wallPieces(w)), ...def.spots.map(thingBox), ...(def.props ?? []).filter(propBlocks).map(propBox), ...gearSolids(def), ...vanSolids(def), ...doorLeaves(def), ...addedSolids(def.added ?? []), ...modelSolids(def)];
 }
 const pushOut = (def: StudioDef, p: { x: number; z: number }, all = solids(def)) => walkOut(p, all, def.size.w / 2, def.size.d / 2, RADIUS);
 
@@ -62,11 +68,15 @@ export function step(j: Jam, dt: number, i: Input) {
     m.y += m.vy * dt;
     if (m.y <= 0) { m.y = 0; m.vy = 0; }
   }
+  walkOn(j.def, m, dt, i);
+}
+
+/** A frame's walk for a body on the floor (you, or someone on a trip here), round the walls and what stands about. */
+function walkOn(def: StudioDef, p: { x: number; z: number; yaw: number }, dt: number, i: Pick<Input, "forward" | "right" | "run">, all = solids(def)) {
   const len = Math.hypot(i.forward, i.right);
   if (len === 0) return;
-  const k = ((i.run ? PACE.run : PACE.walk) * dt) / Math.max(1, len), fx = -Math.sin(m.yaw), fz = -Math.cos(m.yaw);
-  const all = solids(j.def);
-  walkBy(m, (fx * i.forward - fz * i.right) * k, (fz * i.forward + fx * i.right) * k, RADIUS, () => pushOut(j.def, m, all));
+  const k = ((i.run ? PACE.run : PACE.walk) * dt) / Math.max(1, len), fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
+  walkBy(p, (fx * i.forward - fz * i.right) * k, (fz * i.forward + fx * i.right) * k, RADIUS, () => pushOut(def, p, all));
 }
 
 /** Space, walking: a little hop, from the floor only (no hopping again in the air). False when it can't. */
@@ -235,16 +245,54 @@ export function hear(j: Jam, from: number, e: Live) {
   if (j.away.has(from)) return;
   if (e.t === "body") {
     const o = other(j, from);
-    o.at = [e.at[0], e.at[2]];
     o.hop = Math.max(0, e.at[1] ?? 0);
-    o.yaw = e.yaw;
     o.seat = e.seat && spotOf(j, e.seat) ? e.seat : null;
+    if (o.seat) o.go = null;
+    // on a trip this page walks them, so a body (once a second) is eased toward, not jumped to: a jump cuts corners
+    if (o.go) { o.fix = [e.at[0] - o.at[0], e.at[2] - o.at[1]]; return; }
+    o.at = [e.at[0], e.at[2]];
+    o.yaw = e.yaw;
+    o.fix = null;
     return;
   }
+  if (e.t === "go") { other(j, from).go = { ...e, steer: steerTo(e.to) }; return; }
   if (e.t === "wear") { const o = other(j, from); o.avatar = e.avatar; o.name = e.name; return; }
   if (e.t === "lesson") { other(j, from).lesson = e; return; }
   if (e.t === "on") other(j, from).held.add(`${e.track}:${e.midi}`);
   else if (e.t === "off") j.others.get(from)?.held.delete(`${e.track}:${e.midi}`);
+}
+
+/** How fast a trip's figure takes up the gap to their body: most of it in half a second. */
+const EASE = 4;
+
+/**
+ * One frame of everyone else's trips (a `go`): steered to the goal as the walker steers (walk.ts steer), round the
+ * same walls, turning to the way they asked on arriving; and eased toward each body they send on the way.
+ */
+export function walkOthers(j: Jam, dt: number) {
+  let all: Rect[] | null = null;
+  for (const o of j.others.values()) {
+    const g = o.go;
+    if ((!g && !o.fix) || o.seat) continue;
+    const solid = (all ??= solids(j.def));
+    const p = { x: o.at[0], z: o.at[1], yaw: o.yaw };
+    if (g) {
+      const w = steer(g.steer, p, dt);
+      if (!("end" in w)) walkOn(j.def, p, dt, { ...w, run: g.run }, solid);
+      else {
+        // there: on the spot, the way they asked; blocked here (not there): their next body puts them right
+        if (w.end === "there") { p.x = g.to[0]; p.z = g.to[1]; if (g.yaw !== undefined) p.yaw = g.yaw; }
+        o.go = null;
+      }
+    }
+    if (o.fix) {
+      const k = Math.min(1, EASE * dt), [fx, fz] = o.fix;
+      walkBy(p, fx * k, fz * k, RADIUS, () => pushOut(j.def, p, solid));
+      o.fix = Math.hypot(fx, fz) * (1 - k) < 0.01 ? null : [fx * (1 - k), fz * (1 - k)];
+    }
+    o.at = [p.x, p.z];
+    o.yaw = p.yaw;
+  }
 }
 
 /** They left: their avatar goes, and so do the notes they held. */

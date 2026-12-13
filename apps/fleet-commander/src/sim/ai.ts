@@ -3,7 +3,7 @@
 // doctrines from its temper and what you are doing: rake its world and a zealot throws hulls in the way, a
 // pragmatist turns every gun on your flagship. Foresight shows you its next call before it makes it.
 import * as dm from "@rustybuns/util/dmath";
-import { CRAFT, HOLD, alive, builds, phase, coverage, queueWing, flagship, gunRange, launchWings, nearestShip, onDeck, say, sees, setLayer, ship, type Doctrine, type Layer, type Push, type Ship, type Wing, type World } from "./world.ts";
+import { CRAFT, HOLD, YARD, alive, builds, callTender, phase, coverage, queueWing, flagship, gunRange, launchWings, nearestShip, onDeck, say, sees, setLayer, ship, type Doctrine, type Layer, type Push, type Ship, type Wing, type World } from "./world.ts";
 import { courier, holding, runPlay, wingsOf, zones, type PlayId } from "./plays.ts";
 import { captainDefense } from "./shape.ts";
 import type { Role } from "../names.ts";
@@ -245,8 +245,20 @@ export function rimYards(w: World) {
   for (const s of w.ships) if (s.side === "rim" && !s.queue.length && builds(w, s) && !s.core?.spool) queueWing(w, s, pick[(s.id + flying) % pick.length]);
 }
 
+/** Whether the Liberation started this battle with supply: a lesson starts with none, and calls no tenders. */
+const rimStock = new WeakMap<World, boolean>();
+
+/** The Liberation's supply line (#7706): every 2 s, short of the price of a Lancer wing with a yard left to feed and
+ *  no tender of its own on the way or afloat, it calls one in through the lane. */
+export function rimTenders(w: World) {
+  const stocked = rimStock.get(w) ?? rimStock.set(w, w.supply.rim > 0).get(w)!;
+  if (!stocked || Math.round(w.t * 10) % 20 !== 0 || w.tender.rim || w.supply.rim >= YARD.bomber.cost) return;
+  if (w.ships.some((s) => !s.dead && s.side === "rim" && s.kind === "tender")) return;
+  if (w.ships.some((s) => s.side === "rim" && builds(w, s))) callTender(w, "rim");
+}
+
 /** The brains a battle runs every tick: the Liberation side, and your captains when you have any. */
-export const brains = [courier, rimAdmiral, rimYards, rimCaptains, navyCaptains];
+export const brains = [courier, rimAdmiral, rimYards, rimTenders, rimCaptains, navyCaptains];
 
 
 /** What the plain commander and sharp micro build, in turn: torpedoes for their plays, fighters to cover them. */

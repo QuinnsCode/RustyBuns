@@ -2,23 +2,9 @@ import { expect, setDefaultTimeout, test } from "bun:test";
 import { CHUNK_CHARS, CHUNK_LINES, DocStore } from "../src/doc-store.ts";
 import { FileDurableObject } from "../src/file-do.ts";
 import { apply, empty, type Doc, type Op } from "../src/lines.ts";
+import { memory } from "./memory-storage.ts";
 
 setDefaultTimeout(30_000);
-
-/** DO storage's key/value shape over a Map, counting puts; values are cloned like the real thing. */
-function memory() {
-  const m = new Map<string, unknown>();
-  const s = {
-    m, puts: [] as string[],
-    async get(k: string) { return structuredClone(m.get(k)); },
-    async put(k: string, v: unknown) { s.puts.push(k); m.set(k, structuredClone(v)); },
-    async delete(k: string) { return m.delete(k); },
-    async list(o: { prefix?: string } = {}) {
-      return new Map([...m].filter(([k]) => k.startsWith(o.prefix ?? "")).sort(([a], [b]) => a < b ? -1 : 1).map(([k, v]) => [k, structuredClone(v)]));
-    },
-  };
-  return s;
-}
 
 function edit(doc: Doc, ops: Op[]) {
   const r = apply(doc, ops, "ryan");

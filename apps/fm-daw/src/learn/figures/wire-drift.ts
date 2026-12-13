@@ -1,7 +1,7 @@
 // A copper wire from a battery's − end to its + end: the free electrons jitter fast at random and drift slowly toward
 // +, while the push (the signal) sweeps the whole wire at once. The current arrow points the other way. Canvas 2D.
 import type { MountFigure } from "./index.ts";
-import { font } from "./figure-ui.ts";
+import { font, screenLoop } from "./figure-ui.ts";
 
 const GOLD = "#ffb000", PINE = "#2fb79c", INK = "#f4f1ea", DIM = "#8b9096", WIRE = "#3a2a1f";
 
@@ -16,7 +16,7 @@ export const mount: MountFigure = (el, { still }) => {
   let seed = 7;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const dots = Array.from({ length: 70 }, () => ({ x: rnd(), y: rnd(), a: rnd() * 6.28 }));
-  let w = 0, h = 0, raf = 0, t0 = performance.now();
+  let w = 0, h = 0, t0 = performance.now();
   const size = () => {
     const r = el.getBoundingClientRect(), k = Math.min(devicePixelRatio || 1, 2);
     w = Math.max(1, r.width); h = Math.max(1, r.height);
@@ -56,11 +56,12 @@ export const mount: MountFigure = (el, { still }) => {
     g.fillStyle = DIM; font(g, 12);
     g.fillText(still ? "The push crosses the wire at a large part of the speed of light" : "The glow is the push: it crosses the wire at once", w / 2, h - 8);
   };
-  const tick = (now: number) => { draw((now - t0) / 1000); raf = requestAnimationFrame(tick); };
+  const tick = (now: number) => draw((now - t0) / 1000);
   const ro = new ResizeObserver(() => { size(); if (still) draw(0); });
   ro.observe(el);
   size();
-  if (still) draw(0); else raf = requestAnimationFrame(tick);
+  const loop = still ? null : screenLoop(el, tick);
+  if (still) draw(0);
   el.dataset.figure = "on";
-  return () => { cancelAnimationFrame(raf); ro.disconnect(); canvas.remove(); t0 = 0; };
+  return () => { loop?.stop(); ro.disconnect(); canvas.remove(); t0 = 0; };
 };

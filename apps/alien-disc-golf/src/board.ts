@@ -143,7 +143,7 @@ export function routeMap(holes: RouteHole[], land: number[][][]): string {
     }
     return d;
   };
-  const coast = land.filter((r) => r.length > 8).map((r) => line(r, 2.2)).join("");
+  const coast = land.flatMap((r) => r.length > 8 ? [line(r, 2.2)] : []).join("");
   const grid = [-150, -120, -90, -60, -30, 0, 30, 60, 90, 120, 150].map((x) => `M${x} -84V58`).join("") + [-30, 0, 30, 60].map((l) => `M-180 ${y(l)}H180`).join("");
   const arcs = holes.map((h) => `<path d="${line(h.path)}"/>`).join("");
   const ends = holes.map((h) => {

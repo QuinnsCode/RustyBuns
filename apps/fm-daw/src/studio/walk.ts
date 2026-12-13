@@ -49,3 +49,36 @@ export function pushOut(p: { x: number; z: number }, solids: readonly Rect[], ha
   p.x = clamp(p.x, -halfW + radius, halfW - radius);
   p.z = clamp(p.z, -halfD + radius, halfD - radius);
 }
+
+/** Close enough to a goal, metres, and how many times a trip steps aside round something before it gives up. */
+export const ARRIVE = 0.25, SIDESTEPS = 6;
+/** A body steering itself to a point, frame by frame: how long it has gone, how far off it was last frame, how long
+ *  it has made no headway, the seconds left of a step aside and which way, and how many it has tried. */
+export interface Steer { to: readonly number[]; t: number; was: number; stuck: number; side: number; dir: number; tries: number }
+export const steerTo = (to: readonly number[]): Steer => ({ to, t: 0, was: Infinity, stuck: 0, side: 0, dir: 1, tries: 0 });
+export type Steered = { forward: number; right: number; left: number } | { end: "there" | "blocked"; left: number };
+
+/**
+ * One frame of a trip to `s.to`: turns `p` toward it and says which way to walk (forward and right, as a stick), or
+ * that it is there, or blocked. When something stops it half a second, it steps mostly sideways a moment, each way
+ * in turn. The walker (marks.ts trips) and everyone watching it (jam.ts walkOthers) steer with this, so they walk
+ * the same way round the same walls.
+ */
+export function steer(s: Steer, p: { x: number; z: number; yaw: number }, dt: number): Steered {
+  s.t += dt;
+  const dx = s.to[0]! - p.x, dz = s.to[1]! - p.z, d = Math.hypot(dx, dz);
+  if (d < ARRIVE) return { end: "there", left: d };
+  s.stuck = d > s.was - 0.002 ? s.stuck + dt : 0;
+  s.was = d;
+  if (s.side > 0) s.side -= dt;
+  else if (s.stuck > 0.5) {
+    if (++s.tries > SIDESTEPS) return { end: "blocked", left: d };
+    s.side = 0.4 + 0.2 * s.tries; s.dir = s.tries % 2 ? 1 : -1; s.stuck = 0;
+  }
+  // turn toward it as you go and walk at it; stepping aside, mostly sideways
+  const want = Math.atan2(-dx, -dz);
+  p.yaw += Math.atan2(Math.sin(want - p.yaw), Math.cos(want - p.yaw)) * Math.min(1, 8 * dt);
+  const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw), ux = dx / d, uz = dz / d;
+  const forward = ux * fx + uz * fz, right = -ux * fz + uz * fx;
+  return s.side > 0 ? { forward: forward * 0.3, right: s.dir, left: d } : { forward, right, left: d };
+}

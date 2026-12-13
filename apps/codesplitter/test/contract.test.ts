@@ -214,7 +214,7 @@ test("the routes that start work, on a stand-in machine: a deploy, its plan and 
   await until("deploy_plan_status", (v) => field(field(v, "run"), "done") === true);
   await ask("ana", "deploy_destroy", { ...at, body: { stage: "prod" } });
   await until("deploy_status", settled(2));
-  expect(ran.filter((l) => /rustybuns (deploy|plan|destroy)/.test(l)).map((l) => l.match(/rustybuns (\w+)/)![1])).toEqual(["deploy", "plan", "destroy"]);
+  expect(ran.flatMap((l) => (/rustybuns (deploy|plan|destroy)/.test(l) ? [l.match(/rustybuns (\w+)/)![1]] : []))).toEqual(["deploy", "plan", "destroy"]);
 
   await ask("ana", "run_checks", { ...at, body: { on: "desktop" } });
   await ask("ana", "import_github_checks", { ...at, body: {} });

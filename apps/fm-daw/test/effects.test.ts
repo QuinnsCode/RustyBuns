@@ -179,7 +179,8 @@ test("Q Boost's Tilt, Q Ring's Mix and Q Sustain's Tone turn their pot in place 
 });
 
 test("the Rust solver says which part it doesn't have yet", () => {
-  expect(() => encodeNetlist(pedal("trem").net(4))).toThrow("the Rust solver has no VarR yet");
+  expect(encodeNetlist(pedal("comp").net(4)).length).toBeGreaterThan(4); // VarR and its mods are in Rust (#7679)
+  expect(() => encodeNetlist(pedal("trem").net(4))).toThrow("rail-less op-amp"); // its LFO (#7934)
   expect(encodeNetlist(pedal("germ").net(4)).length).toBeGreaterThan(4); // transistors are in Rust (#4826)
   expect(() => encodeNetlist(pedal("phase").net(4))).toThrow("rail-less op-amp");
 });

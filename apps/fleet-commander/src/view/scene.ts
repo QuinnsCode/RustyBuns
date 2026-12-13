@@ -484,7 +484,7 @@ export class Bridge {
   private drawGlows(glows: Overlay["glows"]) {
     const sheets = glows.flatMap((g) => {
       const own = Math.round(g.alt);
-      return this.tall ? [-1, 0, 1].filter((l) => Math.abs(l - own) <= 1).map((l) => ({ g, l, half: l !== own })) : [{ g, l: 0, half: false }];
+      return this.tall ? [-1, 0, 1].flatMap((l) => Math.abs(l - own) <= 1 ? [{ g, l, half: l !== own }] : []) : [{ g, l: 0, half: false }];
     });
     while (this.glowMeshes.length < sheets.length) { const m = new THREE.Mesh(this.glowGeo, this.glowMat.navy[0]); this.glowMeshes.push(m); this.scene.add(m); }
     this.glowMeshes.forEach((m, i) => {

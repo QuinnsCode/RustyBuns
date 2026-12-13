@@ -40,7 +40,7 @@ export function workspaceGlobs(pkg: Record<string, any> | null, pnpmYaml: string
       if (m) out.push(m[1]!);
     }
   }
-  return [...new Set(out.filter((g) => !g.startsWith("!")).map((g) => g.replace(/^\.\//, "").replace(/\/+$/, "")).filter(Boolean))];
+  return [...new Set(out.flatMap((g) => { if (g.startsWith("!")) return []; const d = g.replace(/^\.\//, "").replace(/\/+$/, ""); return d ? [d] : []; }))];
 }
 
 /** Each glob one level deep: `apps/*` (or `apps/**`) is every folder in apps/, anything else is a folder itself. At most MAX_WORKSPACES. */

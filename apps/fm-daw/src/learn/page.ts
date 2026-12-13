@@ -129,7 +129,8 @@ function finishRow(id: string): HTMLElement {
 /** The lesson's head: the way back, its path and minutes, its title. */
 function header(path: string, minutes: number, title: string): HTMLElement {
   const head = el("header", "lc-head"), back = el("a", "lc-back");
-  back.href = DOOR; back.append(icon(BACK, 16), "Learn");
+  // back to the path's own page on the Learn board (learn-board.ts `?path=`)
+  back.href = learnPathOf(path) ? `${DOOR}?path=${encodeURIComponent(path)}#learn` : DOOR; back.append(icon(BACK, 16), "Learn");
   head.append(back, el("p", "lc-kicker", `${learnPathOf(path)?.name ?? "Learn"} · about ${minutes} min`), el("h1", undefined, title));
   return head;
 }

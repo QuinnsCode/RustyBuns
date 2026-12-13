@@ -8,16 +8,26 @@ import { chrome, hasChrome, noDraws, openTab, useBrowser, vite } from "./browser
 setDefaultTimeout(120_000); // slow: vite serves the page cold
 useBrowser("--autoplay-policy=no-user-gesture-required");
 
-/** Before the page loads: one interface in and out, its getUserMedia a 4-channel stream with a tone on channel 2 only. */
+/**
+ * Before the page loads: one interface in and out, its getUserMedia a 4-channel stream with a tone on channel 2 only.
+ * Like a real interface it is one card: one context and tone for the page, a new stream off it per call (callers stop
+ * their tracks), every node kept on `window`. A context per call, dropped by the fake, sometimes left the picker's
+ * stream silent for good (#7654).
+ */
 const FAKE_CARD = `(() => {
   const md = navigator.mediaDevices;
   const dev = (deviceId, kind, label) => ({ deviceId, kind, label, groupId: "card", toJSON() { return this; } });
   md.enumerateDevices = async () => [dev("card-in", "audioinput", "Test interface 4 in"), dev("card-out", "audiooutput", "Test interface out")];
+  let card = null;
   md.getUserMedia = async () => {
-    const c = new AudioContext();
+    if (!card) {
+      const c = new AudioContext(), m = new ChannelMergerNode(c, { numberOfInputs: 4 }), o = new OscillatorNode(c, { frequency: 220 });
+      o.connect(m, 0, 1); o.start();
+      card = window.__fakeCard = { c, m, o, outs: [] };
+    }
+    const { c, m } = card;
     const d = new MediaStreamAudioDestinationNode(c, { channelCount: 4, channelCountMode: "explicit", channelInterpretation: "discrete" });
-    const m = new ChannelMergerNode(c, { numberOfInputs: 4 }), o = new OscillatorNode(c, { frequency: 220 });
-    o.connect(m, 0, 1); m.connect(d); o.start(); await c.resume();
+    m.connect(d); card.outs.push(d); await c.resume();
     const t = d.stream.getAudioTracks()[0], own = t.getSettings.bind(t);
     t.getSettings = () => ({ ...own(), deviceId: "card-in", channelCount: 4 });
     return d.stream;
@@ -43,7 +53,8 @@ test.skipIf(!hasChrome)("picking input 2 of a multi-input interface hears input 
   await until(tab, "qsound.state().open && document.querySelectorAll('.qs-card-chs button').length === 4", "a meter per input");
   // the picker opens its own audio and the card's stream again: on a loaded runner its first sound reaches the meters
   // well after the buttons are drawn, so wait for the live jack's meter rather than read it once (#7407)
-  await until(tab, "qsound.state().levels[1] > 0.05", "input 2's meter moving"); // the jack that's live shows
+  // the jack that's live shows; red, it says the picker's context state, the channels and the card's own context
+  await until(tab, "(() => { const s = qsound.state(); return s.levels[1] > 0.05 || JSON.stringify({ ctx: s.ctx, channels: s.channels, levels: s.levels, card: window.__fakeCard?.c.state }); })()", "input 2's meter moving");
   expect(await loudest("qsound.state().levels[0]")).toBeLessThan(0.01);
 
   await page(`document.querySelector('.qs-card-chs button[data-ch="1"]').click()`);

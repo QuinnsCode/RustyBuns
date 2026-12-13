@@ -37,7 +37,7 @@ type App = {
 };
 
 import { shard } from "../apps/codesplitter/scripts/ester.ts";
-import { check, num, obj, opt, rec, str } from "../packages/util/src/guard.ts";
+import { check, num, obj, opt, raw, rec, str } from "../packages/util/src/guard.ts";
 import { readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { appDir, appDirs, appOf, upFrom } from "./app-dirs.ts";
@@ -238,7 +238,7 @@ const PackageJson = obj({ exports: opt(rec(str())) });
 // crate in its own workspace) that takes it as a path dependency, as Mythic Masters and Hippo Tycoon take rb_core.
 const CARGO_TOMLS = ["apps/*/*/Cargo.toml", "apps/*/*/crates/*/Cargo.toml"];
 export function crateUsers(changed: string[], root = join(import.meta.dir, "..")): string[] {
-  const crates = new Set(changed.filter((f) => !/\.md$/i.test(f)).map((f) => /^native\/crates\/([^/]+)\//.exec(f)?.[1]).filter((c): c is string => !!c));
+  const crates = new Set(changed.flatMap((f) => (/\.md$/i.test(f) ? [] : /^native\/crates\/([^/]+)\//.exec(f)?.[1] || [])));
   if (!crates.size) return [];
   const found = new Set<string>();
   for (const pattern of CARGO_TOMLS)
@@ -299,8 +299,8 @@ export function packageUsers(changed: string[], root = join(import.meta.dir, "..
     return false;
   };
   const code = (dir: string) => [...new Bun.Glob("**/*").scanSync({ cwd: join(root, dir) })].filter((f) => CODE.test(f) && !f.includes("node_modules/"));
-  return [...appDirs(root)].filter(([, dir]) => reaches(dir, packaged, code(dir)) || reaches(dir, scripts, scripts.size ? testFiles("bun test", join(root, dir)) : []))
-    .map(([id]) => id);
+  return appDirs(root).entries().filter(([, dir]) => reaches(dir, packaged, code(dir)) || reaches(dir, scripts, scripts.size ? testFiles("bun test", join(root, dir)) : []))
+    .map(([id]) => id).toArray();
 }
 
 // The app folders a test lane checks out (apps.yml's sparse checkout, #5509): its own, its `with` apps and the ones
@@ -338,9 +338,10 @@ export const GENERATED: RegExp[] = [
 export const generatedOnly = (changed: string[]) => changed.length > 0 && changed.every((f) => GENERATED.some((r) => r.test(f)));
 export const sharedCode = (f: string) => /^(packages\/|bun\.lock$|\.github\/workflows\/apps\.yml$)/.test(f) && !/\.md$/i.test(f);
 // The apps whose tests a changed file can break: the app whose folder it is in, and playground for a package's
-// package.json. playground's shelf.json is built from each package.json (its description and shelf field) and its apps
-// test checks the two match, so a stale shelf used to merge green and turn the hourly main run red (#5899).
-export const appsFor = (f: string) => [appOf(f), /^packages\/[^/]+\/package\.json$/.test(f) ? "playground" : undefined].filter((a): a is string => !!a);
+// package.json or an app's. playground's shelf.json is built from each package.json (its description and shelf field)
+// and each app's dependencies (usedBy), and its apps test checks they match, so a stale shelf used to merge green and
+// turn the hourly main run red (#5899, #7924: fm-daw took @rustybuns/terrain).
+export const appsFor = (f: string) => [...new Set([appOf(f), /^(packages|apps(\/frameworks)?)\/[^/]+\/package\.json$/.test(f) ? "playground" : undefined])].filter((a): a is string => !!a);
 // A PR that changes the drop pipeline (drop.ts, scripts/mac/, the workflow, this file's machinery) dry-runs one app per
 // build path, not every app: every app was up to about 70 jobs a push, 26 of them macOS drop jobs, and in the week to
 // 2026-11-21 that was two thirds of the runner time of apps.yml and typecheck.yml put together (notes/CI_STALL_2026-11-21.md, #4136).
@@ -350,7 +351,7 @@ export const appsFor = (f: string) => [appOf(f), /^packages\/[^/]+\/package\.jso
 export function dropSample(apps: Record<string, App>): string[] {
   const dropping = Object.keys(apps).filter((n) => apps[n]!.drop !== false);
   const paths = [(a: App) => !a.perOs && !a.build, (a: App) => !a.perOs && !!a.build, (a: App) => !!a.perOs];
-  return paths.map((is) => dropping.find((n) => is(apps[n]!))).filter((n): n is string => !!n);
+  return paths.flatMap((is) => dropping.find((n) => is(apps[n]!)) || []);
 }
 
 const out = (k: string, v: unknown) => console.log(`${k}=${JSON.stringify(v)}`);
@@ -377,7 +378,7 @@ async function rowChanges(base: string): Promise<Set<string> | "all"> {
 // Root package.json edits to its scripts or version can't break an app; anything else (dependencies,
 // overrides, patches, workspaces) can.
 async function rootDepsChanged(base: string): Promise<boolean> {
-  const strip = (txt: string) => { try { const { scripts, version, ...rest } = JSON.parse(txt); return JSON.stringify(rest); } catch { return txt; } };
+  const strip = (txt: string) => { try { const { scripts, version, ...rest } = check(rec(raw), JSON.parse(txt)) ?? {}; return JSON.stringify(rest); } catch { return txt; } };
   const mb = (await Bun.$`git merge-base ${base} HEAD`.quiet().nothrow().text()).trim() || base;
   const before = await Bun.$`git show ${mb}:package.json`.quiet().nothrow().text();
   return strip(before) !== strip(await Bun.file("package.json").text());
@@ -463,9 +464,9 @@ if (cmd === "drop") {
   for (const [i, t] of lanes.entries()) console.log(`${i + 1}/${Math.max(1, lanes.length)}  bun run builder run ${appDir(arg)} ${t}`);
 } else if (cmd === "smoke") {
   const smokes = Object.keys(APPS).filter((n) => APPS[n]!.smoke)
-    .flatMap((app) => RUNNERS.filter((r) => !r.target.startsWith("windows")).map((r) => ({ ...where(app), ...r, smoke: APPS[app]!.smoke })))
+    .flatMap((app) => RUNNERS.flatMap((r) => (r.target.startsWith("windows") ? [] : [{ ...where(app), ...r, smoke: APPS[app]!.smoke }])))
     .concat(Object.keys(APPS).filter((n) => APPS[n]!.bootOn).flatMap((app) =>
-      RUNNERS.filter((r) => APPS[app]!.bootOn!.includes(r.target)).map((r) => ({ ...where(app), ...r, smoke: `${buildCmd(app, APPS[app]!, [r.target])} && bun ${up(app)}scripts/boot.ts --bin ${binFile(app, r.target)}` }))));
+      RUNNERS.flatMap((r) => (APPS[app]!.bootOn!.includes(r.target) ? [{ ...where(app), ...r, smoke: `${buildCmd(app, APPS[app]!, [r.target])} && bun ${up(app)}scripts/boot.ts --bin ${binFile(app, r.target)}` }] : []))));
   out("smoke", { include: smokes });
   out("smokes", smokes.length > 0);
 } else if (import.meta.main) {

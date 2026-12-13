@@ -43,9 +43,8 @@ export const noSteam: Steam = {
 };
 
 function isBridge(v: unknown): v is Bridge {
-  if (typeof v !== "object" || v === null) return false;
-  const b = v as Partial<Record<keyof Bridge, unknown>>;
-  return typeof b.info === "function" && typeof b.achievement === "function" && typeof b.presence === "function" && typeof b.invite === "function";
+  return typeof v === "object" && v !== null && "info" in v && typeof v.info === "function" && "achievement" in v && typeof v.achievement === "function"
+    && "presence" in v && typeof v.presence === "function" && "invite" in v && typeof v.invite === "function";
 }
 
 /** Wrap a bridge so a missing answer reads as "off" rather than null. */

@@ -1,6 +1,6 @@
 // What the page keeps and how it talks to the engine: pure functions, no DOM, so the tests drive them directly.
 import { arr, bool, int, num as number, nul, obj, oneOf, or, str, type Guard } from "@rustybuns/util/guard";
-import type { Placed, Solution, Thing, V3 } from "./engine.ts";
+import { trio, type Placed, type Solution, type Thing, type V3 } from "./engine.ts";
 
 /** `inner` is what a product that opens (`holds`) has room for inside; null until it is typed, then half a unit of wall all round. */
 export interface Row { name: string; l: number; w: number; h: number; qty: number; holds: boolean; inner: V3 | null }
@@ -17,7 +17,7 @@ export interface State {
 }
 
 const Size = or(number(0, 1e6), 0);
-const Cavity: Guard<V3> = (v) => { const [l, w, h] = arr(number(0, 1e6), 3, { min: 3 })(v); return [l!, w!, h!]; };
+const Cavity = trio(0, 1e6);
 const SavedRow = obj({ name: or(str(200), ""), l: Size, w: Size, h: Size, qty: or(int(0, 1e6), 1), holds: or(bool(), false), inner: or(nul(Cavity), null) });
 /** The page as this browser kept it (localStorage): a field left out reads as the example's, a row that doesn't read is dropped. */
 export const Saved: Guard<State> = obj({

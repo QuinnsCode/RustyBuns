@@ -19,7 +19,7 @@
   "numbers": [
     { "what": "Open-loop gain, TL071", "value": "about 2 x 10^5", "note": "at low frequency" },
     { "what": "Gain-bandwidth, TL071 or TL072", "value": "3 MHz" },
-    { "what": "Slew rate, TL072", "value": "about 13 V/us" },
+    { "what": "Slew rate, TL072", "value": "about 13 to 20 V/us", "note": "13 on classic sheets, 20 typical on TI's current sheet" },
     { "what": "Input bias current, TL072", "value": "tens of picoamps", "note": "JFET inputs" },
     { "what": "Output swing, TL07x", "value": "about 1.5 V short of each rail" },
     { "what": "VREF in a 9 V pedal", "value": "4.5 V" },

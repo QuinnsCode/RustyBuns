@@ -24,6 +24,9 @@ export default defineConfig({
     LISTEN: { type: "durable_object", className: "Listen" },
     // Every sesh's groove, copied out of its World, so a reset Durable Object gets it back.
     BACKUP: { type: "r2", bucketName: "fm-daw-seshes", protect: true },
+    // The sampler's recorded instruments (src/sampler/library.ts, #7998), served at /samples/<library>/<file>.
+    // About 130 MB for the grand piano: inside R2's free 10 GB. Filled by scripts/grand-samples.ts --upload.
+    SAMPLES: { type: "r2", bucketName: "fm-daw-samples", protect: true },
     // Rooms open at once, seshes kept at all (the storage cap), and players in one room.
     // Past any of them, a visitor gets the sign-up list.
     MAX_ROOMS: { type: "var", value: "50" },

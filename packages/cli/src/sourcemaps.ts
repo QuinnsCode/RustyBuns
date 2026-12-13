@@ -11,6 +11,10 @@
 
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
+import { arr, isRecord, maybe, obj, opt, raw, str } from "@rustybuns/shell-bun/guard";
+
+/** The two fields of a source map this rewrites; the rest is kept as it came. */
+const SourceMap = obj({ sources: arr(raw, 1_000_000), sourceRoot: opt(str(10_000, { min: 0 })) });
 
 /** Each `.map` under `dir` (recursively), as its path relative to `dir`. */
 function mapsUnder(dir: string): string[] {
@@ -34,14 +38,14 @@ export function tidySourceMaps(appDir: string, builtMain: string): string[] {
   const done: string[] = [];
   for (const name of mapsUnder(root)) {
     const path = join(root, name);
-    const map = JSON.parse(readFileSync(path, "utf8"));
-    if (!Array.isArray(map.sources)) continue;
+    const whole: unknown = JSON.parse(readFileSync(path, "utf8"));
+    const map = maybe(SourceMap)(whole);
+    if (!map || !isRecord(whole)) continue;
     const base = resolve(dirname(path), map.sourceRoot ?? "");
-    map.file = name.slice(0, -".map".length);
-    map.sources = map.sources.map((s: unknown) => typeof s !== "string" || /^[a-z][\w+.-]*:/i.test(s)
+    const sources = map.sources.map((s) => typeof s !== "string" || /^[a-z][\w+.-]*:/i.test(s)
       ? s : clean(relative(appDir, resolve(base, s)).replaceAll("\\", "/")));
-    delete map.sourceRoot;
-    writeFileSync(path, JSON.stringify(map));
+    // Written back whole (names, mappings, sourcesContent), with file set and sourceRoot gone.
+    writeFileSync(path, JSON.stringify({ ...whole, file: name.slice(0, -".map".length), sources, sourceRoot: undefined }));
     done.push(name);
   }
   return done;

@@ -31,7 +31,7 @@ export function fakeGitHub(start: Tree) {
     if (a[0] === "repo" && a[1] === "view") return JSON.stringify({ nameWithOwner: R, squashMergeAllowed: true });
     if (a[0] === "pr" && a[1] === "list") {
       const want = a[a.indexOf("--state") + 1]!.toUpperCase();
-      return JSON.stringify([...prs].filter(([, p]) => p.state === want).map(([number, p]) => ({ number, title: `#${number}`, state: p.state, headRefOid: p.head })));
+      return JSON.stringify(prs.entries().filter(([, p]) => p.state === want).map(([number, p]) => ({ number, title: `#${number}`, state: p.state, headRefOid: p.head })).toArray());
     }
     if (a[0] === "pr") {
       const p = prs.get(Number(a[2]))!;

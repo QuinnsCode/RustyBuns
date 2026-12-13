@@ -31,6 +31,8 @@ export class Band {
   step(playing: boolean) { this.clock.step(this.now(), playing); }
 
   get synced() { return this.clock.source !== null; }
+  /** The shared clock's time now (ms), or null before it's known: what an edit's stamp is made at (src/stamps.ts). */
+  time(): number | null { return this.synced ? this.clock.leaderTime(this.now()) : null; }
   /** The beat heard here at `at` (this page's clock, default now): a note played now was played on it. */
   beat(at = this.now()) { return this.clock.heard(at, this.tempo().bpm); }
   /** A stamp for something you play now, or nothing before the clock is known. */

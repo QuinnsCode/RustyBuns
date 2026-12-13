@@ -51,7 +51,7 @@ test("every clip a race is given is in its model", async () => {
     const json = await glb(CAST[race].file);
     if (!json) return;
     const clips = new Set(json.animations.map((a: { name: string }) => bareClip(a.name)));
-    expect(roles.map((r) => clipName(race, r)).filter((c) => !clips.has(c)), race).toEqual([]);
+    expect(roles.flatMap((r) => { const c = clipName(race, r); return clips.has(c) ? [] : [c]; }), race).toEqual([]);
   }
 });
 

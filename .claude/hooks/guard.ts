@@ -301,7 +301,7 @@ function checkCommand(t: string[], cwd: string, branchOf: BranchOf): string | nu
     { const why = tokenGrab(c, t); if (why) return why; }
     if (t.slice(1).some((x) => /\.git\/hooks(\/|$)/.test(x))) return "change the shared git hooks";
     // Writes into the office's own data (its prompts, queue, worker list and the hook scripts other workers run): `> file`, tee, cp's target.
-    const outs = t.slice(1).filter((x, k) => x.startsWith(">") || t[k] === ">" || t[k] === ">>" || c === "tee" || (["cp", "mv", "ln", "install", "rsync"].includes(c) && k === t.length - 2)).map((x) => x.replace(/^>+/, ""));
+    const outs = t.slice(1).flatMap((x, k) => (x.startsWith(">") || t[k] === ">" || t[k] === ">>" || c === "tee" || (["cp", "mv", "ln", "install", "rsync"].includes(c) && k === t.length - 2) ? [x.replace(/^>+/, "")] : []));
     const o = outs.find((x) => x && !x.startsWith("-") && officeData(resolve(cwd, atHome(x))));
     if (o) return `write into the office's data (${o})`;
     const sharedConfig = (x: string) => x.endsWith(".git/config");
@@ -309,7 +309,7 @@ function checkCommand(t: string[], cwd: string, branchOf: BranchOf): string | nu
     // A reader's file arguments, and any `< file` redirect. The file may sit inside its word: curl's `-d@file` and
     // `-F x=@file`, grep's `--include=.env*`. A word with spaces is a script or a message; the rough split reads those.
     const named = (x: string) => x.replace(/^(--(include|glob|data[\w-]*)=|-[dFT](?=@)|[\w.-]+=(?=@))/, "").replace(/^[<@]+/, "");
-    const inputs = t.slice(1).filter((x, k) => READERS.has(c) || x.startsWith("<") || t[k] === "<").map(named);
+    const inputs = t.slice(1).flatMap((x, k) => (READERS.has(c) || x.startsWith("<") || t[k] === "<" ? [named(x)] : []));
     const f = inputs.find((x) => x && !x.startsWith("-") && !/\s/.test(x) && secretPath(x, cwd));
     if (f) return `read ${f}`;
     return null;

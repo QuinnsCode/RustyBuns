@@ -76,7 +76,7 @@ async function gitLines(env: Env, owner: string, repo: string, now: number): Pro
       const text = await blob.text();
       return text.includes("\u0000") ? 0 : text.replace(/\n$/, "").split("\n").length;
     };
-    const todo = [...new Set(blobs.map((b) => b.hash).filter((x) => !known.has(x)))];
+    const todo = [...new Set(blobs.flatMap((b) => (known.has(b.hash) ? [] : [b.hash])))];
     for (let i = 0; i < todo.length; i += 16) await Promise.all(todo.slice(i, i + 16).map(async (hash) => {
       const n = await count(hash);
       known.set(hash, n);

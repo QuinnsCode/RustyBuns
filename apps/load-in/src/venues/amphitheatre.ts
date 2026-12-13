@@ -422,8 +422,8 @@ const SEATS = seatsOf();
 /** What every seat hears in the show's air. */
 export function hear(w: World, air: Air = airOf(w)): Seat[] {
   const c = speedOfSound(air.tempC), a1 = airAbsorption(1000, air.tempC, air.humidity, KPA), a8 = airAbsorption(8000, air.tempC, air.humidity, KPA);
-  const hangs = POINTS.map((p) => ({ p, h: amp(w).hangs[p.key], boxes: hangSources(w, p) })).filter((x) => x.boxes.length);
-  const towers = ([-1, 1] as const).map((side) => towerSources(w, side)).filter((t) => t.length);
+  const hangs = POINTS.flatMap((p) => { const x = { p, h: amp(w).hangs[p.key], boxes: hangSources(w, p) }; return x.boxes.length ? [x] : []; });
+  const towers = ([-1, 1] as const).flatMap((side) => { const t = towerSources(w, side); return t.length ? [t] : []; });
   const lag = amp(w).delayMs;
   return SEATS.map((p) => {
     const row = rowAt(p.z), mids: number[] = [], highs: number[] = [], arrivals: (Arrival & { from: string })[] = [];
@@ -533,7 +533,7 @@ export function score(w: World, seats: Seat[] = hear(w)) {
     boom: gap === null ? 0 : ramp(gap, BOOM_GAP, 0),
   };
   const total = Math.round((Object.keys(WEIGHTS) as (keyof typeof WEIGHTS)[]).reduce((s, k) => s + WEIGHTS[k] * parts[k], 0));
-  const rowMid = (r: number) => avg(seats.filter((s) => s.row === r).map((s) => s.mid));
+  const rowMid = (r: number) => avg(seats.flatMap((s) => s.row === r ? [s.mid] : []));
   const deskOver = Number.isFinite(desk.mid) && desk.mid > DESK_LIMIT, houseOver = house.db > HOUSE_LIMIT;
   // Why it doesn't pass, in words a crew chief would say.
   const why: string[] = [];

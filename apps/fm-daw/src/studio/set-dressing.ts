@@ -69,7 +69,7 @@ function pile(k: Kit, items: Item[], x: number, z: number, y: number, n: number)
 }
 /** Tubes along each run of points, merged into one mesh. */
 function tubes(runs: THREE.Vector3[][], r: number, material: THREE.Material): THREE.Mesh | null {
-  const geos = runs.filter((p) => p.length > 1).map((p) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p), p.length * 6, r, 5));
+  const geos = runs.flatMap((p) => (p.length > 1 ? [new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p), p.length * 6, r, 5)] : []));
   if (!geos.length) return null;
   const merged = mergeGeometries(geos);
   for (const x of geos) x.dispose();

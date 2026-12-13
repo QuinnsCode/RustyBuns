@@ -67,7 +67,7 @@ test("the hourly sweep deletes week-old pen drawings and leaves replays alone", 
     ["index.json", new Date(now - 90 * day)],
   ]);
   const bucket: PenSweepStore = {
-    list: async ({ prefix }) => ({ objects: [...files].filter(([k]) => k.startsWith(prefix)).map(([key, uploaded]) => ({ key, uploaded })), truncated: false }),
+    list: async ({ prefix }) => ({ objects: files.entries().filter(([k]) => k.startsWith(prefix)).map(([key, uploaded]) => ({ key, uploaded })).toArray(), truncated: false }),
     delete: async (keys) => keys.forEach((k) => files.delete(k)),
   };
   expect(await sweepPens(bucket, now)).toBe(1);
@@ -78,7 +78,7 @@ test("an hour whose fight fails still expires old pen drawings", async () => {
   const now = Date.parse("2026-12-09T12:00:00Z"), day = 86_400_000;
   const files = new Map<string, Date>([["pens/p-old.json", new Date(now - 8 * day)], ["pens/p-new.json", new Date(now - day)]]);
   const bucket: PenSweepStore = {
-    list: async ({ prefix }) => ({ objects: [...files].filter(([k]) => k.startsWith(prefix)).map(([key, uploaded]) => ({ key, uploaded })), truncated: false }),
+    list: async ({ prefix }) => ({ objects: files.entries().filter(([k]) => k.startsWith(prefix)).map(([key, uploaded]) => ({ key, uploaded })).toArray(), truncated: false }),
     delete: async (keys) => keys.forEach((k) => files.delete(k)),
   };
   const fight = async () => { throw new Error("eqosys down"); };

@@ -24,7 +24,7 @@ test.skipIf(!hasChrome)("Green Room to the studio lobby: the logo stays in the s
   await load(chrome.cdp, tab, `${vite.url}${DOOR.slice(1)}`, 0);
   await tab.eval(SIGN_IN);
   await load(chrome.cdp, tab, `${vite.url}${DOOR.slice(1)}`, 0);
-  await waitFor(tab, "the Green Room", `!!window.qgreen && !!document.querySelector('.qs-settings .qs-cog') && ${SIGNED_IN}`, 60_000);
+  await waitFor(tab, "the Green Room", `!!window.qgreen && !!document.querySelector('.qs-shell #qs-you') && ${SIGNED_IN}`, 60_000);
   const green = await tab.eval<number[][]>(BOXES);
 
   await tab.eval(SIGN_IN);

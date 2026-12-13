@@ -34,5 +34,8 @@
     "tank": "Use me for the big hitters: I take the blows so the others need not.",
     "bruiser": "Use me for the stubborn ones: I hit hard enough to break a guard.",
     "swimmer": "And I carry you over water."
+  },
+  "ownUses": {
+    "jackalope": "Use me when they least expect it: I bound in sideways, kick twice, and I am back in the brush before they turn."
   }
 }

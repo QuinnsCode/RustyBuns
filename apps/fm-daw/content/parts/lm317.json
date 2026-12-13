@@ -11,7 +11,7 @@
     "Put a resistor R1 from output to adjust. It has 1.25 V across it, so a fixed current flows through it: 1.25 / R1. With R1 = 240 ohm that's about 5.2 mA. That current flows on through R2 from adjust to ground, raising the adjust pin by I R2. The output is the adjust pin plus 1.25 V, so Vout = 1.25 (1 + R2 / R1). A small current also leaves the adjust pin itself, about 50 uA, which adds a little more; for careful work include it.",
     "The chip's own working current flows out of the output pin, so the output needs some minimum load to stay in regulation: a few milliamps, up to 10 mA worst case. That's one reason R1 is small (120 to 240 ohm): the divider itself provides the minimum load.",
     "It needs headroom: the input should be about 3 V or more above the output at full current (the datasheet allows 3 to 40 V of input-to-output difference). Everything dropped across it turns to heat, so at 1 A a TO-220 needs a heatsink. It has current limiting and thermal shutdown built in, which make it hard, though not impossible, to destroy.",
-    "A 10 uF capacitor from the adjust pin to ground improves ripple rejection, typically to about 80 dB, because it stops ripple getting amplified by the divider. With that capacitor, and with large output caps, protection diodes are recommended so the caps can't discharge back through the chip when the input is shorted.",
+    "A 10 uF capacitor from the adjust pin to ground improves ripple rejection, typically to about 65 to 80 dB depending on the die, because it stops ripple getting amplified by the divider. With that capacitor, and with large output caps, protection diodes are recommended so the caps can't discharge back through the chip when the input is shorted.",
     "Drop R2 and connect the load from the adjust pin instead, with just a resistor R between output and adjust, and the chip holds 1.25 V across R. Now the current through R and the load is 1.25 / R whatever the load is: a constant-current source for LEDs or for charging cells. The LM337 is the negative-voltage twin."
   ],
   "numbers": [
@@ -20,7 +20,7 @@
     { "what": "Output current", "value": "up to 1.5 A", "note": "TO-220, with heat permitting" },
     { "what": "Adjust pin current", "value": "about 50 uA typical, 100 uA max" },
     { "what": "Minimum load current", "value": "about 3.5 mA typical, 10 mA max" },
-    { "what": "Ripple rejection with 10 uF on adjust", "value": "about 80 dB typical" }
+    { "what": "Ripple rejection with 10 uF on adjust", "value": "about 64 to 80 dB typical", "note": "TI's sheet lists two dies: 80 dB (66 min) and 64 dB (62 min)" }
   ],
   "maths": [
     { "name": "Output voltage", "formula": "Vout = 1.25 (1 + R2 / R1) + Iadj R2", "means": "R1 from output to adjust, R2 from adjust to ground. Iadj (about 50 uA) is often small enough to ignore." },

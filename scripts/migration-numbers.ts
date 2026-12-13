@@ -22,7 +22,7 @@ export function clashes(files: string[]): string[] {
     const n = /^(\d{1,7})_.*\.sql$/.exec(f)?.[1];
     if (n) seen.set(n, (seen.get(n) ?? 0) + 1);
   }
-  return [...seen].filter(([, c]) => c > 1).map(([n]) => n).sort();
+  return seen.entries().filter(([, c]) => c > 1).map(([n]) => n).toArray().sort();
 }
 
 function dirs(root: string): string[] {

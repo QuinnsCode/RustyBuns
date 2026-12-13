@@ -580,7 +580,7 @@ async function send(env: Env, r: Row, dir: string, net: Record<string, string>, 
  * is a clash, in that commit's files.
  */
 async function replay(dir: string, ours: string, not: (string | null)[], onto: string): Promise<{ tip: string } | { clash: string[] }> {
-  const commits = (await must(["rev-list", "--reverse", "--no-merges", ours, ...not.filter(Boolean).map((c) => `^${c}`)], dir)).split("\n").filter(Boolean);
+  const commits = (await must(["rev-list", "--reverse", "--no-merges", ours, ...not.flatMap((c) => (c ? [`^${c}`] : []))], dir)).split("\n").filter(Boolean);
   const tmp = join(tmpdir(), `codesplitter-replay-${crypto.randomUUID()}`), e = { GIT_INDEX_FILE: `${tmp}.index` };
   let tip = onto;
   try {

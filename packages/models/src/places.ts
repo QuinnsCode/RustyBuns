@@ -165,7 +165,7 @@ function prop(name: string, pieces: Piece[], data: PropData = {}, palette: Palet
 export function saltCrock(seed: number): THREE.Group {
   const r = mulberry32(seed), w = between(r, 0.15, 0.18), h = between(r, 0.36, 0.42), dip = h * between(r, 0.58, 0.66);
   const belly = (y: number) => w * (0.86 + 0.2 * Math.sin(Math.PI * Math.min(1, y / (h * 0.9))));
-  const ys = [0, 0.03, 0.2, 0.4, 0.55].map((t) => t * h).filter((y) => y < dip);
+  const ys = [0, 0.03, 0.2, 0.4, 0.55].flatMap((t) => (t * h < dip ? [t * h] : []));
   const pieces: Piece[] = [
     loft("crock", [...ys.map((y) => R(y, belly(y))), R(dip, belly(dip))], { seg: 14 }),
     loft("glaze", [R(dip, belly(dip) + 0.003), R(h * 0.8, belly(h * 0.8)), R(h * 0.93, w * 0.84), R(h * 0.95, w * 0.88), R(h, w * 0.88)], { seg: 14 }),

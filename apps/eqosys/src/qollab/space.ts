@@ -741,7 +741,7 @@ export class Space {
 
   /** The files `which` picks go: off R2, out of the space's count. */
   private async dropFiles(which: (f: Kept, id: string) => boolean) {
-    const gone = [...await this.ctx.storage.list<Kept>({ prefix: "f:" })].map(([k, f]) => ({ k, id: k.slice(2), f })).filter((x) => which(x.f, x.id));
+    const gone = (await this.ctx.storage.list<Kept>({ prefix: "f:" })).entries().map(([k, f]) => ({ k, id: k.slice(2), f })).filter((x) => which(x.f, x.id)).toArray();
     if (!gone.length) return;
     for (let i = 0; i < gone.length; i += 1000) await this.env.FILES?.delete(gone.slice(i, i + 1000).map((x) => x.f.key));
     for (const x of gone) await this.ctx.storage.delete(x.k);

@@ -276,7 +276,7 @@ export function drawPlanet(c: Campaign, id: string, me: Faction, st: SystemState
     const [ix0, iy0] = at(R1, a0), [ox0, oy0] = at(R2, a0), [ox1, oy1] = at(R2, a1), [ix1, iy1] = at(R1, a1), big = a1 - a0 > Math.PI ? 1 : 0;
     const d = `M${f2(ix0)} ${f2(iy0)}L${f2(ox0)} ${f2(oy0)}A${R2} ${R2} 0 ${big} 1 ${f2(ox1)} ${f2(oy1)}L${f2(ix1)} ${f2(iy1)}A${R1} ${R1} 0 ${big} 0 ${f2(ix0)} ${f2(iy0)}Z`;
     const place = st.sectors[i]!, [gx, gy] = at(23.5, mid), [px, py] = at(32.5, mid);
-    const armies = ([me, foe] as const).map((f) => ({ f, k: count(f, x) })).filter((p) => p.k);
+    const armies = ([me, foe] as const).flatMap((f) => { const k = count(f, x); return k ? [{ f, k }] : []; });
     const pieces = armies.map((p, j) => grow(px + (j - (armies.length - 1) / 2) * 8, py, armyPiece(0, 0, p.f, p.k))).join("");
     const [wx, wy] = at(43, mid), [sx0, sy0] = at(R2 + 2, a0), [sx1, sy1] = at(R2 + 2, a1);
     const storm = gale === i ? `<path d="${d}" fill="url(#board-gale)" class="board-gale"><title>The Gale is over it</title></path><g class="gale">${glyph("wind", wx - 2.4, wy - 2.4, 4.8)}</g>`

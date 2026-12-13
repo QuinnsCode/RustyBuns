@@ -16,7 +16,8 @@ test("commanded, the fleet burns the base; left alone, the flagship dies", () =>
     const led = battle({ seed: 8, kind: "assault", strength: 2, temper });
     run(led, 600, (w) => autoCommander(w));
     expect([temper, led.outcome]).toEqual([temper, "win"]);
-    expect(led.planet.base <= 0 || !led.ships.some((s) => s.side === "rim" && !s.dead)).toBe(true);
+    // Their tenders don't fight, so one left afloat doesn't count (#7706).
+    expect(led.planet.base <= 0 || !led.ships.some((s) => s.side === "rim" && !s.dead && s.kind !== "tender")).toBe(true);
 
     const idle = battle({ seed: 8, kind: "assault", strength: 2, temper });
     run(idle, 600);

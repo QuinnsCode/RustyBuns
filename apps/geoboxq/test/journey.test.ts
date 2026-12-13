@@ -157,6 +157,12 @@ test("Baxter learns the shapes packed, and suggests boxes for them once", async 
   // A box that already holds a group without much air quiets that suggestion.
   expect(suggest(mem.seen, [row(20, 15, 10)], "in").map((t) => t.size)).toEqual([[3, 2, 1], [10, 8, 4]]);
   expect(suggest([], [], "in")).toEqual([]);
+  // What this browser kept: a shape that doesn't read is dropped, the rest stays; not an object is nothing.
+  const { Memory } = await import("../src/baxter.ts");
+  expect(Memory({ on: true, seen: [{ d: [3, 2, 1], n: 2 }, { d: [3, 2], n: 1 }, "box", { d: [1, 1, 1], n: "lots" }] }))
+    .toEqual({ on: true, seen: [{ d: [3, 2, 1], n: 2 }] });
+  expect(Memory({ seen: "x" })).toEqual({ on: false, seen: [] });
+  expect(() => Memory([])).toThrow();
 });
 
 test("the shipper link: 501 until linked, then rates cheapest first through the Worker", async () => {

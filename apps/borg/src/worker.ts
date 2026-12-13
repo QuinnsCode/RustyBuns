@@ -3,6 +3,7 @@
 // on the local twins; src/suite.ts calls it from outside and compares.
 
 import { Sockets, type RoomCtx, type RoomSocket } from "@rustybuns/util/room";
+import { obj, opt, raw, str } from "@rustybuns/util/guard";
 
 interface Stmt { bind(...v: unknown[]): Stmt; all(): Promise<{ results: unknown[] }>; first(col?: string): Promise<unknown>; run(): Promise<unknown> }
 interface Env {
@@ -17,6 +18,9 @@ interface State extends RoomCtx {
 }
 /** What the probe's socket keeps across messages: the n it joined with. */
 type Joined = { joined: string | null };
+
+/** The probe's answer to a socket message: what came in, and the n its attachment kept. src/suite.ts reads it back. */
+export const Echo = obj({ echo: raw, joined: opt(str(64)) });
 
 export type Verdict = { ok: boolean; detail: string };
 /** A verdict read back from outside (src/suite.ts): anything else is a failed one that says what came. */

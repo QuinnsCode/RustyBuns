@@ -19,7 +19,7 @@ const plain = (line: string, vars: Record<string, string | undefined>) => line.r
 
 /** The games a stranger's first visit shows: ones that play in a browser with no account, in plain words. */
 export const WELCOME = ["park-hide-seek", "skate-tech-park", "alien-disc-golf", "two-fronts"]
-  .map(ourApp).filter((a): a is QApp => !!a && !!playOf(a));
+  .flatMap((id) => { const a = ourApp(id); return a && playOf(a) ? [a] : []; });
 
 const CSS = `
 body:has(.sky) main{display:grid;align-content:center}

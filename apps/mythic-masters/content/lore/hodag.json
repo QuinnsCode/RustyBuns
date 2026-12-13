@@ -38,6 +38,24 @@
       "text": "Surface lease, museum lot. Unit H-1 claimed. Prior inspection: wooden frame, hair, wire. Result: not a unit. Second inspection: floor warm. Stone plates below the frame. Horn marks on the plates. Request: remove frame. Request refused by the town. The frame is a mascot. Lease terms stand."
     },
     {
+      "id": "vale-plates",
+      "kind": "note",
+      "from": "institute",
+      "by": "Dr. Imogen Vale",
+      "title": "Specimen sheet: the museum floor",
+      "when": "Rhinelander, a wet March",
+      "text": "Four floor plates under the hodag frame. Each plate is worn to a hollow. Hollow depth 1 to 2 centimetres. Wear of this kind takes about forty years of weight. The plates are 3 degrees warmer than the floor around them. NOTE: The curator says the frame has stood here since 1896. The frame weighs 20 kilograms. Twenty kilograms does not wear stone. Something heavier stood here, and it stood here often."
+    },
+    {
+      "id": "ashby-run",
+      "kind": "log",
+      "from": "lamplighters",
+      "by": "Wren Ashby",
+      "title": "Night run, Highway 17",
+      "when": "The second night after the fair",
+      "text": "0210. Lamp lit at the Rhinelander turn. One answer from the museum basement, a candle, low. That is the Underkin sign for keep driving.\n0225. A company truck parked on Brown Street, lights off, two men in it. Deepcut.\n0240. The truck left. The candle went out. I did not stop. I wrote it here so somebody knows."
+    },
+    {
       "id": "frame-song",
       "kind": "song",
       "from": "underkin",

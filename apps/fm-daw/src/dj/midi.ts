@@ -40,7 +40,7 @@ const mixerControls = (mixer: readonly MixerSignal[]) => mixer.flatMap((s) => s.
 /** Every control on the two decks and the mixer, by its signal ("A: play", "mixer: ch2-fader"), wherever it sits. */
 function controlsIn(deck: readonly DeckSignal[], mixer: readonly MixerSignal[]): Control[] {
   return [
-    ...deck.filter((s) => s.el.matches(PICK)).map((s) => ({ id: `${deckName(s.side)}: ${s.signal}`, kind: kindOf(s.el), el: s.el, side: s.side })),
+    ...deck.flatMap((s) => (s.el.matches(PICK) ? [{ id: `${deckName(s.side)}: ${s.signal}`, kind: kindOf(s.el), el: s.el, side: s.side }] : [])),
     ...mixerControls(mixer).map((c) => ({ ...c, kind: kindOf(c.el), side: null })),
   ];
 }

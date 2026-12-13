@@ -22,6 +22,7 @@ export const FIGURES = {
   "toy-loud": () => import("./toy-loud.ts"),
   "toy-lamps": () => import("./toy-lamps.ts"),
   "toy-resist": () => import("./toy-resist.ts"),
+  "colour-code": () => import("./colour-code.ts"),
   "toy-swing": () => import("./toy-swing.ts"),
   // the making boards track (#7423), each on the real Q Dist board but toy-melt
   "toy-nets": () => import("./toy-nets.ts"),
@@ -88,6 +89,8 @@ export const FIGURES = {
   // the Tour (#7509): the repo's real history, an agents' floor, a PR going green and the engine, for "Built by a room full of agents"
   "agent-floor": () => import("./agent-floor.ts"),
   "opamp-seesaw": () => import("./opamp-seesaw.ts"),
+  // the chip catalog (#7685): one op-amp stage on 9 V and on a doubled 18 V rail
+  headroom: () => import("./headroom.ts"),
   "buffer-load": () => import("./buffer-load.ts"),
   "tone-bend": () => import("./tone-bend.ts"),
   "clip-hard-soft": () => import("./clip-hard-soft.ts"),

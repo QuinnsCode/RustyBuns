@@ -2,7 +2,7 @@
 // `drill.svg`), read into a parts list with the player's part swaps in it, a short build sheet in plain words, and
 // one zip of the lot. No DOM and no Vite here: the page (sheet.ts) and the tests hand in the kit's files as text.
 import { check, obj, str, type Of } from "@rustybuns/util/guard";
-import { CLIPPERS, isClipper, stepValue, STEPS, farads, ohms, sockets, type BoardId, type Swaps } from "../circuit/circuits.ts";
+import { CLIPPERS, chipPick, isClipper, stepValue, STEPS, farads, ohms, sockets, type BoardId, type Swaps } from "../circuit/circuits.ts";
 import type { Panel } from "../../circuits/wall-panels.ts";
 import { sourceOf } from "./parts.ts";
 import { zip } from "./zip.ts";
@@ -88,7 +88,7 @@ const kindOf = (ref: string, footprint: string, comment: string): string => {
 export const KIT_REFS: Partial<Record<BoardId, Record<string, string>>> = { drive: { R3: "R4" } };
 
 /**
- * The kit's parts with the player's swaps on `board` (Q Amp's `Swaps`): a swapped diode pair or capacitor carries
+ * The kit's parts with the player's swaps on `board` (Q Amp's `Swaps`): a swapped diode pair, op-amp or capacitor carries
  * the part they picked and is marked socketed and swapped; a resistor they changed carries its new value, soldered.
  * Parts on socket holes and the op-amp are socketed too. A change is a value in the same holes, so the board's
  * footprints, and its Gerbers, stay the stock board's.
@@ -111,10 +111,16 @@ export function partsOf(rows: BomRow[], board: BoardId | undefined, swaps: Swaps
     // A pot or an op-amp names itself in Comment ("TL071", "16mm 500k B"); a jack's pads say what goes on them.
     const jack = /^J\d/.test(r.Designator), part = jack ? (r.Comment || "Wire pads") : kindOf(r.Designator, r.Footprint, r.Comment);
     if (/^(J|U|RV|RT|LED|Q)/.test(r.Designator)) value = r.Comment || value;
+    // A swapped op-amp is the chip they picked; one of the other package rides an adapter board in the socket.
+    const chip = s?.kind === "opamp" ? chipPick(s, choice) : null;
+    if (s?.kind === "opamp" && chip) {
+      value = chip.adapter ? `${chip.chip} on a ${s.units === 1 ? "dual-to-single" : "single-to-dual"} DIP-8 adapter` : chip.chip;
+      swapped = true;
+    }
     // Socket holes are sized for machined-pin strips (`_id1.1mm`, `SOCKET` in circuits/q-drive.tsx); a DIP op-amp sits in a socket.
     const socketed = (swapped && s?.kind !== "res") || r.Footprint.includes("_id1.1mm") || (r.Designator.startsWith("U") && r.Footprint.startsWith("dip"));
     // A changed part is the player's pick, so the stock part's number isn't it: a new value is looked up as itself.
-    const src = !swapped ? sourceOf(r) : s?.kind === "clipper" ? null : sourceOf({ ...r, Value: value, Comment: r.Comment === r.Value ? value : r.Comment });
+    const src = !swapped ? sourceOf(r) : s?.kind === "clipper" ? null : chip ? sourceOf({ ...r, Comment: chip.chip }) : sourceOf({ ...r, Value: value, Comment: r.Comment === r.Value ? value : r.Comment });
     return { ref: r.Designator, part, value, footprint: r.Footprint.trim(), socketed, swapped, maker: src?.maker ?? "", mpn: src?.mpn ?? "" };
   });
 }

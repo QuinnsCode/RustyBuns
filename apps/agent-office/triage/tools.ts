@@ -85,7 +85,7 @@ export const TRIAGE_TOOLS = [
   },
 ] as const;
 
-export const TRIAGE_READ_ONLY = TRIAGE_TOOLS.filter((t) => t.annotations.readOnlyHint).map((t) => t.name);
+export const TRIAGE_READ_ONLY = TRIAGE_TOOLS.flatMap((t) => (t.annotations.readOnlyHint ? [t.name] : []));
 
 export const TRIAGE_NOTE =
   " When the office itself is slow or growing (yours to look into, or asked about), mem_stats, mem_history, take_cpu_profile, list_profiles, read_profile and heap_snapshots " +

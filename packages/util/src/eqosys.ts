@@ -452,7 +452,7 @@ export function guestId(key: string, o: { tab?: boolean } = {}): string {
 function stepClear(host: HTMLElement, t: HTMLElement): void {
   host.style.translate = "";
   const at = host.getBoundingClientRect(), left = at.left + t.offsetLeft, right = left + t.offsetWidth, gap = 8;
-  const inWay = [...document.querySelectorAll<HTMLElement>(".eq-chip, [data-eq-clear]")].map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0 && r.left < right && r.right > left);
+  const inWay = [...document.querySelectorAll<HTMLElement>(".eq-chip, [data-eq-clear]")].flatMap((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.left < right && r.right > left ? [r] : []; });
   let top = at.top;
   for (let pass = 0; pass < 4; pass++) {
     const hit = inWay.find((r) => r.top < top + at.height && r.bottom > top);

@@ -1,3 +1,4 @@
+@import "../room/desk-knob.css";
 /* Fonts are bundled (App.tsx): the desktop host is cross-origin isolated and may be offline. */
 
 /* Colours are the house's role tokens (studio/fonts.css, 80/15/5; a person's scheme overrides them on <html>): the
@@ -50,7 +51,7 @@ h2 { font: 600 calc(1.2 * var(--rem, 1rem))/1.1 var(--silk); margin: 0; }
    over the top), tracks | editor and panel | rail, from --qs-under; each starts its first box 16px in, at --qs-content. */
 .app { position: relative; display: grid; grid-template-rows: minmax(0, 1fr); height: 100dvh; padding-top: var(--qs-under); overflow: hidden; }
 
-/* ---- in the shared bar's slots: the page's name, the transport (the name slot), Master, the meter and Panic (sound) ---- */
+/* ---- in the shared bar's slots: the page's name, the transport (the name slot), Master, the meter and All off (sound) ---- */
 .qs-name:has(.transport) { flex: 1; }
 .qs-left:has(.transport) { flex: 1; min-width: 0; }
 .qs-name > .page-name { order: 0; }
@@ -206,6 +207,11 @@ body:has(.lesson-ask.lesson-float) .sesh { margin-bottom: calc(46 * var(--u, 1px
 .tl-ruler { position: relative; height: calc(16 * var(--u, 1px)); overflow: hidden; border-bottom: 1px solid var(--edge); font: 500 calc(.66 * var(--rem, 1rem))/calc(16 * var(--u, 1px)) var(--mono); color: var(--dim); }
 .tl-ruler .mark { position: absolute; top: 0; padding-left: calc(3 * var(--u, 1px)); border-left: 1px solid color-mix(in srgb, var(--edge) 70%, transparent); white-space: nowrap; }
 .tl-ruler .mark.major { color: var(--ink); border-left-color: var(--dim); }
+/* the stood-up roll: time runs down, so the ruler stands in a gutter down the left of the roll's area (Timeline sets its top and height) */
+.timeline.vertical { position: relative; padding-left: calc(34 * var(--u, 1px)); }
+.timeline.vertical .tl-ruler { position: absolute; left: 0; width: calc(32 * var(--u, 1px)); border-bottom: 0; border-right: 1px solid var(--edge); line-height: 1; }
+.timeline.vertical .tl-ruler .mark { left: 0; right: 0; padding: calc(2 * var(--u, 1px)) 0 0 calc(2 * var(--u, 1px)); border-left: 0; border-top: 1px solid color-mix(in srgb, var(--edge) 70%, transparent); }
+.timeline.vertical .tl-ruler .mark.major { border-top-color: var(--dim); }
 
 /* piano roll */
 .roll { --rows: 25; --row-h: calc(14 * var(--u, 1px)); display: grid; grid-template-columns: calc(44 * var(--u, 1px)) 1fr; background: var(--panel); border: 1px solid var(--edge); border-radius: calc(6 * var(--u, 1px)); padding: calc(8 * var(--u, 1px)); }
@@ -214,12 +220,32 @@ body:has(.lesson-ask.lesson-float) .sesh { margin-bottom: calc(46 * var(--u, 1px
 .rk.lane-name { font-size: calc(.72 * var(--rem, 1rem)); font-weight: 600; line-height: calc(30 * var(--u, 1px)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rk { font: 500 calc(.62 * var(--rem, 1rem))/calc(14 * var(--u, 1px)) var(--mono); color: var(--dim); padding-right: calc(6 * var(--u, 1px)); text-align: right; border-bottom: 1px solid color-mix(in srgb, var(--edge) 50%, transparent); }
 .rk.black { background: color-mix(in srgb, var(--bg) 60%, transparent); }
+/* Notes: bars and faint beats only, nothing to lock to. Quantize (.locked): every Grid line shows, beats firmer, the
+   bars in the track's colour, so the grid the notes lock to is the one you see. Turned, the lines run across. */
 .roll-area {
+  --along: 90deg; --bar-line: var(--edge); --beat-line: color-mix(in srgb, var(--edge) 45%, transparent); --step-line: transparent;
   position: relative; margin: calc(18 * var(--u, 1px)) 0; height: calc(var(--rows) * var(--row-h)); cursor: crosshair; touch-action: none; overflow: hidden;
   background:
-    repeating-linear-gradient(90deg, var(--edge) 0 1px, transparent 1px calc(100% / var(--cols) * var(--beat))),
-    repeating-linear-gradient(90deg, color-mix(in srgb, var(--edge) 40%, transparent) 0 1px, transparent 1px calc(100% / var(--cols)));
+    repeating-linear-gradient(var(--along), var(--bar-line) 0 1px, transparent 1px calc(100% / var(--cols) * var(--bar))),
+    repeating-linear-gradient(var(--along), var(--beat-line) 0 1px, transparent 1px calc(100% / var(--cols) * var(--beat))),
+    repeating-linear-gradient(var(--along), var(--step-line) 0 1px, transparent 1px calc(100% / var(--cols)));
 }
+.roll.locked .roll-area {
+  --bar-line: color-mix(in srgb, var(--track) 70%, transparent); --beat-line: var(--edge); --step-line: color-mix(in srgb, var(--edge) 55%, transparent);
+  background-color: color-mix(in srgb, var(--track) 4%, transparent);
+}
+.roll.locked .roll-snap { color: var(--track); }
+.roll-tools .spacer { flex: 1; }
+/* turned: keys along the top (low on the left), time running down, velocity as bars out to the right */
+.roll.vertical { grid-template-columns: 1fr calc(56 * var(--u, 1px)); column-gap: calc(8 * var(--u, 1px)); }
+.roll.vertical .roll-keys { grid-template-rows: none; grid-template-columns: repeat(var(--rows), 1fr); height: calc(34 * var(--u, 1px)); margin-top: calc(6 * var(--u, 1px)); }
+.roll.vertical .rk { padding: 0 0 calc(3 * var(--u, 1px)); text-align: center; align-self: stretch; display: flex; align-items: flex-end; justify-content: center; border-bottom: 0; border-right: 1px solid color-mix(in srgb, var(--edge) 50%, transparent); line-height: 1; }
+.roll.vertical .rk.lane-name { line-height: 1; overflow: hidden; }
+.roll.vertical .roll-area { --along: 180deg; margin: 0; height: calc(460 * var(--u, 1px)); }
+.roll.vertical .lane { top: 0; bottom: 0; right: auto; height: auto; width: calc(100% / var(--rows)); border-bottom: 0; border-right: 1px solid color-mix(in srgb, var(--edge) 35%, transparent); }
+.playhead.turned { top: auto; bottom: auto; left: calc(-3 * var(--u, 1px)); right: calc(-3 * var(--u, 1px)); width: auto; height: calc(2 * var(--u, 1px)); }
+.vel-lane.turned { height: auto; border-top: 0; border-left: 1px solid var(--edge); cursor: ew-resize; }
+.vel-lane.turned .vel { bottom: auto; left: 0; width: auto; height: calc(5 * var(--u, 1px)); min-height: 0; min-width: calc(2 * var(--u, 1px)); margin: calc(-2 * var(--u, 1px)) 0 0; border-radius: 0 calc(2 * var(--u, 1px)) calc(2 * var(--u, 1px)) 0; cursor: ew-resize; }
 .lane { position: absolute; left: 0; right: 0; height: calc(100% / var(--rows)); border-bottom: 1px solid color-mix(in srgb, var(--edge) 35%, transparent); pointer-events: none; }
 .lane.black { background: color-mix(in srgb, var(--bg) 45%, transparent); }
 .note { position: absolute; padding: 0; border: 1px solid color-mix(in srgb, var(--track) 60%, var(--qs-bg)); border-radius: calc(2 * var(--u, 1px)); background: var(--track); cursor: pointer; }
@@ -229,7 +255,9 @@ body:has(.lesson-ask.lesson-float) .sesh { margin-bottom: calc(46 * var(--u, 1px
 .note.held { filter: brightness(1.35); z-index: 1; }
 .roll-tools { grid-column: 1 / -1; display: flex; align-items: center; gap: calc(4 * var(--u, 1px)); margin-bottom: calc(2 * var(--u, 1px)); }
 .roll-tools button { display: inline-flex; align-items: center; justify-content: center; min-width: calc(28 * var(--u, 1px)); min-height: calc(28 * var(--u, 1px)); }
-.roll-snap { margin-left: calc(4 * var(--u, 1px)); white-space: nowrap; }
+/* on a phone the label gives way (ellipsis) so the octave and turn buttons stay on screen */
+.roll-snap { margin-left: calc(4 * var(--u, 1px)); white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.roll-tools > button { flex: none; }
 /* each tool's pointer: the pencil draws on empty space, the others act on notes */
 .tool-pencil .note { cursor: default; }
 .tool-eraser .roll-area, .tool-eraser .note { cursor: not-allowed; }
@@ -250,7 +278,8 @@ body:has(.lesson-ask.lesson-float) .sesh { margin-bottom: calc(46 * var(--u, 1px
 .vel { position: absolute; bottom: 0; width: calc(5 * var(--u, 1px)); min-height: calc(2 * var(--u, 1px)); margin-left: calc(-2 * var(--u, 1px)); padding: 0; border: 0; border-radius: calc(2 * var(--u, 1px)) calc(2 * var(--u, 1px)) 0 0; background: var(--track); cursor: ns-resize; }
 .vel:focus-visible { outline: calc(2 * var(--u, 1px)) solid var(--ink); outline-offset: 1px; }
 .view-switch { display: inline-flex; border: 1px solid var(--edge); border-radius: calc(6 * var(--u, 1px)); overflow: hidden; }
-.view-switch button { border: 0; border-radius: 0; padding: calc(2 * var(--u, 1px)) calc(10 * var(--u, 1px)); background: transparent; color: var(--dim); font-weight: 600; }
+.view-switch button { display: inline-flex; align-items: center; gap: calc(6 * var(--u, 1px)); border: 0; border-radius: 0; padding: calc(4 * var(--u, 1px)) calc(12 * var(--u, 1px)); background: transparent; color: var(--dim); font-weight: 600; white-space: nowrap; }
+.view-switch button:hover { color: var(--ink); }
 .view-switch button[aria-pressed="true"] { background: var(--qs-main); color: var(--qs-on-main); }
 .note.draft { opacity: .6; pointer-events: none; }
 
@@ -280,6 +309,11 @@ body:has(.lesson-ask.lesson-float) .sesh { margin-bottom: calc(46 * var(--u, 1px
 .fader output { font: 500 calc(.74 * var(--rem, 1rem)) var(--mono); text-align: right; color: var(--dim); white-space: nowrap; }
 .fader.learn { outline: 1px dashed var(--edge); outline-offset: calc(2 * var(--u, 1px)); border-radius: calc(4 * var(--u, 1px)); cursor: crosshair; }
 .fader.learn.armed { outline: calc(2 * var(--u, 1px)) solid var(--track); }
+/* the machine's knobs (PatchEditor's MachineKnobs): one box the panel's width, knobs side by side where they fit, the voice's name on one line */
+.voice.machine-knobs { grid-template-columns: minmax(0, 1fr); }
+.machine-knobs .op { grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(240 * var(--u, 1px))), 1fr)); column-gap: calc(16 * var(--u, 1px)); }
+.machine-knobs legend { flex-wrap: wrap; column-gap: calc(8 * var(--u, 1px)); row-gap: 0; }
+.machine-knobs legend .silk { white-space: nowrap; }
 .fader output.cc { color: color-mix(in srgb, var(--track) var(--track-text), var(--ink)); }
 .learn-map { display: flex; flex-wrap: wrap; gap: calc(4 * var(--u, 1px)); margin: 0; padding: 0; list-style: none; font: 500 calc(.72 * var(--rem, 1rem)) var(--mono); }
 .learn-map li { display: flex; align-items: center; gap: calc(4 * var(--u, 1px)); padding: 1px calc(4 * var(--u, 1px)) 1px calc(6 * var(--u, 1px)); background: var(--raised); border: 1px solid var(--edge); border-radius: calc(4 * var(--u, 1px)); }
@@ -333,6 +367,8 @@ body:has(.lesson-ask.lesson-float) .sesh { margin-bottom: calc(46 * var(--u, 1px
   background: var(--panel); border: 1px solid var(--edge); border-radius: calc(8 * var(--u, 1px)); box-shadow: 0 calc(12 * var(--u, 1px)) calc(40 * var(--u, 1px)) var(--shade); z-index: 9; }
 .first-try p { margin: 0; padding-right: calc(22 * var(--u, 1px)); }
 @media (pointer: coarse) { .first-try .keys-hint { display: none; } }
+/* with Perform open the start card sits top right over the editor, off the cards */
+@media (min-width: 761px) { body:has(.perform-view) .first-try { left: auto; right: calc(64 * var(--u, 1px)); top: calc(140 * var(--u, 1px)); bottom: auto; transform: none; } }
 .first-try .close { position: absolute; top: calc(6 * var(--u, 1px)); right: calc(6 * var(--u, 1px)); padding: calc(2 * var(--u, 1px)) calc(8 * var(--u, 1px)); font-size: calc(1.2 * var(--rem, 1rem)); }
 .play.big { font-size: calc(1.3 * var(--rem, 1rem)); padding: calc(16 * var(--u, 1px)); background: var(--ink); color: var(--panel); }
 
@@ -374,41 +410,67 @@ body:has(.lesson-ask.lesson-float) .sesh { margin-bottom: calc(46 * var(--u, 1px
 .song .pat.p7 { --pat: var(--qs-text); }
 .fader > .seg { grid-column: 2 / 4; justify-self: start; }
 .fader select { min-width: 0; padding: calc(2 * var(--u, 1px)) calc(4 * var(--u, 1px)); background: var(--raised); border: 1px solid var(--edge); border-radius: calc(4 * var(--u, 1px)); }
-.perform { display: grid; grid-template-columns: auto auto 1fr; gap: calc(12 * var(--u, 1px)) calc(18 * var(--u, 1px)); align-items: start; padding: calc(12 * var(--u, 1px)) calc(14 * var(--u, 1px)); background: var(--panel); border: 1px solid var(--edge); border-top: calc(3 * var(--u, 1px)) solid var(--track); border-radius: calc(6 * var(--u, 1px)); }
-.perform .col { display: grid; gap: calc(8 * var(--u, 1px)); align-content: start; }
-.perform .seg button { min-width: calc(44 * var(--u, 1px)); touch-action: none; user-select: none; }
-.perform .seg button kbd { margin-left: calc(4 * var(--u, 1px)); font-size: calc(.65 * var(--rem, 1rem)); }
-.xy { position: relative; width: calc(220 * var(--u, 1px)); height: calc(150 * var(--u, 1px)); border: 1px solid var(--edge); border-radius: calc(4 * var(--u, 1px)); touch-action: none; cursor: crosshair;
-  background: linear-gradient(0deg, color-mix(in srgb, var(--track) 18%, transparent), transparent), var(--cell); }
-.xy .puck { position: absolute; width: calc(16 * var(--u, 1px)); height: calc(16 * var(--u, 1px)); margin: calc(-8 * var(--u, 1px)) 0 0 calc(-8 * var(--u, 1px)); border-radius: 50%; background: var(--track); box-shadow: 0 0 calc(10 * var(--u, 1px)) var(--track); pointer-events: none; }
-.xy .axis { position: absolute; font: 600 calc(.66 * var(--rem, 1rem)) var(--silk); letter-spacing: .06em; text-transform: uppercase; color: var(--dim); pointer-events: none; }
-.bend { width: calc(220 * var(--u, 1px)); accent-color: var(--track); }
-/* Perform on many tracks: a column per track, six across, more scroll sideways */
-.perform-view { display: grid; gap: calc(12 * var(--u, 1px)); min-width: 0; }
-.perf-cols { --gap: calc(8 * var(--u, 1px)); display: grid; grid-auto-flow: column; grid-auto-columns: max(calc(150 * var(--u, 1px)), calc((100% - 5 * var(--gap)) / 6)); gap: var(--gap);
-  overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; padding-bottom: calc(4 * var(--u, 1px)); }
+/* Perform (Perform.tsx), three layers: the shared stutter bar, a card per track, the selected track's strip */
+.perform-view { display: grid; gap: calc(10 * var(--u, 1px)); min-width: 0; }
+.perf-stutter { display: flex; flex-wrap: wrap; align-items: center; gap: calc(8 * var(--u, 1px)) calc(14 * var(--u, 1px)); padding: calc(6 * var(--u, 1px)) calc(10 * var(--u, 1px)); background: var(--panel); border: 1px solid var(--edge); border-radius: calc(8 * var(--u, 1px)); }
+.perf-stutter-name { font: 600 calc(.85 * var(--rem, 1rem)) var(--silk); }
+.perf-stutter .seg button { min-width: calc(56 * var(--u, 1px)); touch-action: none; user-select: none; }
+.perf-stutter .seg button kbd { margin-left: calc(6 * var(--u, 1px)); font-size: calc(.65 * var(--rem, 1rem)); }
+.perf-stutter .seg button.on kbd { background: transparent; color: inherit; }
+.perf-armed { margin-left: auto; font-size: calc(.8 * var(--rem, 1rem)); }
+.perf-dot { flex: none; width: calc(10 * var(--u, 1px)); height: calc(10 * var(--u, 1px)); border-radius: 50%; background: var(--track); }
+/* a card per track, six across, more scroll sideways; every card the same size */
+.perf-cols { --gap: calc(8 * var(--u, 1px)); display: grid; grid-auto-flow: column; grid-auto-columns: max(calc(170 * var(--u, 1px)), calc((100% - 5 * var(--gap)) / 6)); gap: var(--gap);
+  overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; padding: calc(2 * var(--u, 1px)) calc(2 * var(--u, 1px)) calc(4 * var(--u, 1px)); }
 .perf-col { display: grid; gap: calc(8 * var(--u, 1px)); align-content: start; min-width: 0; padding: calc(8 * var(--u, 1px)); scroll-snap-align: start; background: var(--raised); border: 1px solid var(--edge); border-radius: calc(10 * var(--u, 1px)); }
-.perf-col.on { box-shadow: 0 0 0 calc(2 * var(--u, 1px)) var(--track); }
+.perf-col.on { box-shadow: 0 0 0 calc(2 * var(--u, 1px)) var(--hot); }
 .perf-head { display: flex; align-items: center; gap: calc(6 * var(--u, 1px)); min-width: 0; }
-.perf-name { flex: 1; min-width: 0; padding: calc(2 * var(--u, 1px)) 0; border: 0; background: none; color: var(--track); font: 400 calc(.85 * var(--rem, 1rem)) var(--display, inherit); text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.perf-col .arm { flex: none; width: calc(22 * var(--u, 1px)); height: calc(22 * var(--u, 1px)); padding: 0; border: 0; border-radius: 50%; background: radial-gradient(circle, var(--edge) 0 calc(5 * var(--u, 1px)), transparent calc(6 * var(--u, 1px))); }
+.perf-name { flex: 1; min-width: 0; padding: calc(2 * var(--u, 1px)) 0; border: 0; background: none; color: var(--ink); font: 600 calc(.85 * var(--rem, 1rem)) var(--silk); text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.perf-col .arm { flex: none; width: calc(22 * var(--u, 1px)); height: calc(22 * var(--u, 1px)); padding: 0; border: 0; border-radius: 50%; background: radial-gradient(circle, transparent 0 calc(4 * var(--u, 1px)), var(--dim) calc(4 * var(--u, 1px)) calc(5.5 * var(--u, 1px)), transparent calc(6 * var(--u, 1px))); }
 .perf-col .arm.takes { background: radial-gradient(circle, color-mix(in srgb, var(--hot) 45%, var(--edge)) 0 calc(5 * var(--u, 1px)), transparent calc(6 * var(--u, 1px))); }
 .perf-col .arm.on { background: radial-gradient(circle, var(--hot) 0 calc(5 * var(--u, 1px)), transparent calc(6 * var(--u, 1px))); }
-.perf-col .xy { width: 100%; height: calc(96 * var(--u, 1px)); }
-.knobs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: calc(4 * var(--u, 1px)); }
-.knob { display: grid; justify-items: center; gap: calc(2 * var(--u, 1px)); min-width: 0; }
-.knob .silk { max-width: 100%; overflow: hidden; font-size: calc(.6 * var(--rem, 1rem)); letter-spacing: .02em; white-space: nowrap; text-overflow: ellipsis; }
-.knob .dial { position: relative; width: calc(28 * var(--u, 1px)); height: calc(28 * var(--u, 1px)); border-radius: 50%; border: calc(2 * var(--u, 1px)) solid var(--edge); background: var(--panel); touch-action: none; cursor: ns-resize; transform: rotate(var(--turn)); }
-.knob .dial::after { content: ""; position: absolute; left: calc(11 * var(--u, 1px)); top: calc(2 * var(--u, 1px)); width: calc(2 * var(--u, 1px)); height: calc(9 * var(--u, 1px)); border-radius: 1px; background: var(--track); }
-.knob .dial:focus-visible { outline: calc(2 * var(--u, 1px)) solid var(--ink); outline-offset: calc(2 * var(--u, 1px)); }
-.knob.learn .dial { border-color: var(--dim); }
-.knob.learn.armed .dial { border-color: var(--hot); }
-.perf-col .stut { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: calc(3 * var(--u, 1px)); }
+/* the pad: words at its edges and faint centre lines say what up and across do */
+.xy { position: relative; width: 100%; height: calc(96 * var(--u, 1px)); border: 1px solid var(--edge); border-radius: calc(6 * var(--u, 1px)); touch-action: none; cursor: crosshair;
+  background: linear-gradient(90deg, transparent calc(50% - .5px), color-mix(in srgb, var(--dim) 35%, transparent) calc(50% - .5px) calc(50% + .5px), transparent calc(50% + .5px)),
+    linear-gradient(0deg, transparent calc(50% - .5px), color-mix(in srgb, var(--dim) 35%, transparent) calc(50% - .5px) calc(50% + .5px), transparent calc(50% + .5px)),
+    linear-gradient(0deg, color-mix(in srgb, var(--track) 18%, transparent), transparent), var(--cell); }
+.xy .puck { position: absolute; width: calc(16 * var(--u, 1px)); height: calc(16 * var(--u, 1px)); margin: calc(-8 * var(--u, 1px)) 0 0 calc(-8 * var(--u, 1px)); border-radius: 50%; background: var(--track); border: calc(2 * var(--u, 1px)) solid #f1e3c6; box-sizing: border-box; pointer-events: none; }
+.xy .axis { position: absolute; font: 600 calc(.6 * var(--rem, 1rem)) var(--silk); letter-spacing: .06em; text-transform: uppercase; color: var(--dim); pointer-events: none; }
+.xy .axis.up { left: calc(6 * var(--u, 1px)); top: calc(4 * var(--u, 1px)); }
+.xy .axis.across { right: calc(6 * var(--u, 1px)); bottom: calc(4 * var(--u, 1px)); }
+/* four studio knobs a card, the desk's (desk-knob.css) at card size */
+.perf-col .desk-knobs { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: calc(4 * var(--u, 1px)) calc(2 * var(--u, 1px)); }
+.perf-col .desk-dial { width: calc(36 * var(--u, 1px)); height: calc(36 * var(--u, 1px)); }
+.perf-col .desk-knob .desk-label, .perf-col .desk-knob .desk-val { font-size: calc(.62 * var(--rem, 1rem)); white-space: nowrap; }
+.perf-col .desk-knob .desk-val { color: var(--ink); font-variant-numeric: tabular-nums; }
+.desk-knob.learn .desk-dial .rim { stroke: var(--dim); }
+.desk-knob.learn.armed .desk-dial .rim { stroke: var(--hot); }
+.desk-dial:focus-visible { outline: calc(2 * var(--u, 1px)) solid var(--ink); outline-offset: 1px; border-radius: 50%; }
+.perf-col .stut { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; }
 .perf-col .stut button { min-width: 0; padding: calc(4 * var(--u, 1px)) 0; font-size: calc(.7 * var(--rem, 1rem)); touch-action: none; user-select: none; }
+/* the strip, named for the selected track */
+.perform { display: grid; grid-template-columns: auto auto auto 1fr auto; gap: calc(10 * var(--u, 1px)) calc(18 * var(--u, 1px)); align-items: start; padding: calc(10 * var(--u, 1px)) calc(14 * var(--u, 1px)); background: var(--panel); border: 1px solid var(--edge); border-radius: calc(10 * var(--u, 1px)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--hot) 55%, transparent); }
+.perform .col { display: grid; gap: calc(6 * var(--u, 1px)); align-content: start; min-width: 0; }
+.perform .seg button { min-width: calc(44 * var(--u, 1px)); touch-action: none; user-select: none; }
+.perf-strip-head { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0 calc(8 * var(--u, 1px)); align-self: center; }
+.perf-strip-head .perf-strip-name { font: 400 calc(1.05 * var(--rem, 1rem)) var(--display, inherit); }
+.perf-strip-head .dim { grid-column: 2; font-size: calc(.75 * var(--rem, 1rem)); }
+.perf-strip-head .perf-tip { grid-row: 1 / span 2; grid-column: 3; display: grid; place-items: center; padding: calc(6 * var(--u, 1px)); border-radius: 50%; color: var(--dim); }
+.perf-moves li { text-transform: capitalize; }
+/* the bend: a spring wheel, ridged, its grip riding up and down and back to the middle */
+.bend-wheel-wrap { display: grid; justify-items: center; gap: calc(4 * var(--u, 1px)); }
+.bend-wheel { position: relative; width: calc(30 * var(--u, 1px)); height: calc(76 * var(--u, 1px)); border-radius: calc(8 * var(--u, 1px)); border: 1px solid var(--edge); touch-action: none; cursor: ns-resize; overflow: hidden;
+  background: repeating-linear-gradient(0deg, color-mix(in srgb, var(--ink) 10%, transparent) 0 1px, transparent 1px calc(5 * var(--u, 1px))) 0 calc(var(--bend, 0) * -38 * var(--u, 1px)) / 100% calc(5 * var(--u, 1px)), linear-gradient(90deg, #2e1b12, #5b3a28 45%, #2e1b12); }
+.bend-wheel::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: color-mix(in srgb, #f1e3c6 45%, transparent); }
+.bend-grip { position: absolute; left: calc(3 * var(--u, 1px)); right: calc(3 * var(--u, 1px)); height: calc(10 * var(--u, 1px)); top: calc(50% - 5 * var(--u, 1px) - var(--bend, 0) * 30 * var(--u, 1px)); border-radius: calc(3 * var(--u, 1px)); background: #f1e3c6; pointer-events: none; }
+.bend-wheel:not(:active) .bend-grip { transition: top .12s ease-out; }
+.bend-wheel:focus-visible { outline: calc(2 * var(--u, 1px)) solid var(--ink); outline-offset: calc(2 * var(--u, 1px)); }
 .dev-card[data-dev="perform"] { flex-basis: min(calc(1100 * var(--u, 1px)), 95%); }
 @media (max-width: 760px) {
-  .perform { grid-template-columns: 1fr; }
-  .xy, .bend { width: 100%; }
+  .perform { grid-template-columns: auto 1fr; }
+  .perf-strip-head { grid-column: 1 / -1; }
+  .perform .col { grid-column: 2; }
+  .bend-wheel-wrap { grid-row: 2 / span 3; }
 }
 
 /* the sesh: other players' pointers, and the card when there's no room */
@@ -454,11 +516,18 @@ body:has(.lesson-ask.lesson-float) .sesh { margin-bottom: calc(46 * var(--u, 1px
 
 /* Shape: the master EQ */
 /* Shape's own look is src/ui/shape.css, which Shape.tsx brings wherever it opens */
-.people-wrap { position: relative; display: inline-flex; }
+/* People opens in the Session pop, on its own line under the row (an absolute panel there was clipped by the pop's scroll on a phone) */
+.people-wrap { display: contents; }
 .people-wrap > .ghost { display: inline-flex; align-items: center; gap: calc(4 * var(--u, 1px)); }
 .people-n { font-size: calc(.75 * var(--rem, 1rem)); }
-.people { position: absolute; bottom: calc(100% + calc(6 * var(--u, 1px))); left: 0; z-index: 20; display: grid; gap: calc(8 * var(--u, 1px)); min-width: 16em; max-width: calc(100vw - calc(32 * var(--u, 1px))); padding: calc(10 * var(--u, 1px)); background: var(--panel); border: 1px solid var(--edge); border-radius: calc(6 * var(--u, 1px)); }
+.people { order: 1; flex-basis: 100%; display: grid; gap: calc(8 * var(--u, 1px)); min-width: 16em; max-width: calc(100vw - calc(32 * var(--u, 1px))); padding: calc(10 * var(--u, 1px)); background: var(--panel); border: 1px solid var(--edge); border-radius: calc(6 * var(--u, 1px)); }
 .person { display: flex; flex-wrap: wrap; align-items: center; gap: calc(6 * var(--u, 1px)); }
+.person.over { outline: 1px dashed var(--edge); outline-offset: calc(2 * var(--u, 1px)); }
+.person-grip { cursor: grab; padding: 0 calc(2 * var(--u, 1px)); min-height: calc(28 * var(--u, 1px)); display: inline-flex; align-items: center; }
+.person-move { display: none; gap: calc(2 * var(--u, 1px)); }
+.person-move button { min-width: calc(32 * var(--u, 1px)); min-height: calc(32 * var(--u, 1px)); display: inline-flex; align-items: center; justify-content: center; }
+/* a touch screen steps with the buttons; the grip only drags with a mouse */
+@media (pointer: coarse) { .person-move { display: inline-flex; } .person-grip { display: none; } }
 .people-guests { width: min(26em, calc(100vw - calc(52 * var(--u, 1px)))); max-height: 60vh; overflow: auto; }
 .person-name { display: inline-flex; align-items: center; gap: calc(4 * var(--u, 1px)); flex: 1 1 8em; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .person-cans, .person-ask { display: inline-flex; flex-wrap: wrap; align-items: center; gap: calc(4 * var(--u, 1px)); }
@@ -529,6 +598,10 @@ body:has(.lesson-ask.lesson-float) .sesh { margin-bottom: calc(46 * var(--u, 1px
 /* the selected track's clips (src/ui/ClipLane.tsx), inside the Timeline: the lane sits under the editor's own
    area (Timeline sets --tl-left and --tl-width to it, as for the ruler) and its tools in the gutter beside it */
 .clip-lane { position: relative; min-width: 0; padding: calc(6 * var(--u, 1px)) 0; border-top: 1px solid var(--edge); }
+/* the Audio view: the lane is the editor, its own gutter for the tools (Timeline lines the ruler up with the box) */
+.clip-lane.tall { --tl-left: calc(44 * var(--u, 1px)); border-top: 0; padding-top: calc(10 * var(--u, 1px)); }
+.clip-lane.tall .clip-box { width: auto; }
+.audio-empty { margin: calc(40 * var(--u, 1px)) auto; max-width: calc(440 * var(--u, 1px)); text-align: center; line-height: 1.5; }
 .clip-tools { position: absolute; left: 0; top: calc(6 * var(--u, 1px)); bottom: calc(6 * var(--u, 1px)); width: var(--tl-left, calc(40 * var(--u, 1px))); display: flex; flex-direction: column; justify-content: center; align-items: center; gap: calc(3 * var(--u, 1px)); }
 .clip-tools .icon { display: grid; place-items: center; width: calc(32 * var(--u, 1px)); height: calc(26 * var(--u, 1px)); padding: 0; }
 .clip-tools .icon.on { color: color-mix(in srgb, var(--track) var(--track-text), var(--ink)); border-color: var(--track); }
@@ -584,4 +657,6 @@ body:has(.lesson-ask.lesson-float) .sesh { margin-bottom: calc(46 * var(--u, 1px
   /* the lesson button (studio/lesson-card.css) sits above the panel bar and the rail, not on them */
   body .lesson-ask.lesson-float { bottom: calc(calc(112 * var(--u, 1px)) + env(safe-area-inset-bottom)); }
   body .lesson-menu.lesson-float { bottom: calc(calc(164 * var(--u, 1px)) + env(safe-area-inset-bottom)); }
+  /* a rail popover (Feel and the rest) fills the bottom of a phone: the cap stands aside while one is open, not on its sliders */
+  body:has(.pop:not(.pop-rec)) :is(.lesson-ask, .lesson-menu).lesson-float { display: none; }
 }

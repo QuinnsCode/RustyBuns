@@ -52,7 +52,7 @@ export type Arrival = { db: number; ms: number };
 export function echoOf(arrivals: readonly Arrival[]): { db: number; ms: number } | null {
   if (!arrivals.length) return null;
   const top = Math.max(...arrivals.map((a) => a.db));
-  const first = Math.min(...arrivals.filter((a) => a.db >= top - 10).map((a) => a.ms));
+  const first = Math.min(...arrivals.flatMap((a) => (a.db >= top - 10 ? [a.ms] : [])));
   let worst: { db: number; ms: number } | null = null;
   for (const a of arrivals) if (a.ms - first > ECHO_MS && (!worst || a.db - top > worst.db)) worst = { db: a.db - top, ms: a.ms - first };
   return worst;

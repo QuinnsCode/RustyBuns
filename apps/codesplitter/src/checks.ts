@@ -76,7 +76,8 @@
 
 import { httpUrl, listOf, parseJson } from "./util.ts";
 import { fail, json, need, readBody, type Env } from "./env.ts";
-import { arr, bool, check, int, isRecord, maybe, nul, num, obj, oneOf, opt, rec, str, type Of } from "@rustybuns/util/guard";
+import { arr, bool, int, isRecord, nul, num, obj, oneOf, opt, str, type Of } from "@rustybuns/util/guard";
+import { manifestOf } from "./manifest.ts";
 import { repoRow } from "./repos.ts";
 import { githubToken, parseRepo } from "./github.ts";
 import { emit } from "./hooks.ts";
@@ -323,9 +324,8 @@ export interface Planned { name: string; command: string; paths?: string[] }
 const parse = (t: string | null) => { try { const v = t && JSON.parse(t); return isRecord(v) ? v : null; } catch { return null; } };
 const SCRIPTS = ["test", "typecheck"];
 /** package.json's scripts, each a command (anything else in it reads as no script). */
-const Scripts = obj({ scripts: opt(rec(maybe(str(Infinity, { min: 0 })))) });
 const scriptsOf = (pkg: string | null) => {
-  const s = check(Scripts, parse(pkg))?.scripts;
+  const s = manifestOf(pkg)?.scripts;
   return SCRIPTS.filter((n) => typeof s?.[n] === "string");
 };
 /** Files that, changed, can break any workspace: the root package.json and the lockfiles. */
@@ -334,9 +334,7 @@ const quote = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
 
 /** A package.json's workspace patterns (an array, or yarn's {packages}). */
 export function workspacePatterns(pkg: string | null): string[] {
-  const w = parse(pkg)?.workspaces as unknown;
-  const list = Array.isArray(w) ? w : Array.isArray((w as { packages?: unknown })?.packages) ? (w as { packages: unknown[] }).packages : [];
-  return list.filter((x): x is string => typeof x === "string" && !!x.trim()).map((x) => x.replace(/^\.\//, "").replace(/\/+$/, ""));
+  return (manifestOf(pkg)?.workspaces ?? []).filter((x) => x.trim()).map((x) => x.replace(/^\.\//, "").replace(/\/+$/, ""));
 }
 
 /**
@@ -367,7 +365,7 @@ export function planFrom(ci: string | null, pkg: string | null, workspaces: { di
     return { dir: w.dir, name: typeof j?.name === "string" ? j.name : null, deps, scripts: scriptsOf(w.pkg) };
   });
   if (own.some((w) => w.scripts.length)) {
-    const byName = new Map(own.filter((w) => w.name).map((w) => [w.name!, w]));
+    const byName = new Map(own.flatMap((w) => (w.name ? [[w.name, w] as const] : [])));
     // The workspaces `w` uses, and what they use in turn: a change in any of them can break it.
     const uses = (w: (typeof own)[number]) => {
       const seen = new Set<string>([w.dir]);
@@ -787,7 +785,7 @@ export function hungIn(log: string): string | undefined {
  */
 async function checkedAt(env: Env, owner: string, repo: string, sha: string, runs: Omit<CheckRun, "log" | "junit">[]) {
   if (!/^[0-9a-f]{40}$/.test(sha) && /@\d+$/.test(sha)) {
-    const started = runs.map((r) => r.started_at).filter((t): t is number => t !== null);
+    const started = runs.flatMap((r) => r.started_at ?? []);
     return started.length ? Math.min(...started) : null;
   }
   const w = await env.DB.prepare("SELECT until FROM check_watches WHERE owner = ? AND repo = ? AND sha = ?").bind(owner, repo, sha).first<{ until: number }>();

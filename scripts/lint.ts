@@ -1,4 +1,4 @@
-// Lint with oxlint (Rust, the whole repo in a few seconds): its correctness rules plus five vendored
+// Lint with oxlint (Rust, the whole repo in a few seconds): its correctness rules plus seven vendored
 // anti-slop rules that flag casts and copies (scripts/lint/anti-slop, config in .oxlintrc.json).
 // Today's findings are an allowance per file and rule in scripts/lint.allow.json; a new one fails.
 //
@@ -60,7 +60,7 @@ export function compare(now: Allowance, allowed: Allowance, all: Finding[]): str
     for (const rule of new Set([...Object.keys(now[file] ?? {}), ...Object.keys(allowed[file] ?? {})])) {
       const have = now[file]?.[rule] ?? 0, may = allowed[file]?.[rule] ?? 0;
       if (have > may) {
-        const lines = all.filter((f) => f.file === file && f.rule === rule).map((f) => `    ${f.line}  ${f.message}`);
+        const lines = all.flatMap((f) => (f.file === file && f.rule === rule ? [`    ${f.line}  ${f.message}`] : []));
         bad.push(`${file}: ${have} × ${rule}, ${may} allowed\n${lines.join("\n")}`);
       } else if (have < may) bad.push(`${file}: ${have} × ${rule} left, ${may} allowed: run bun run lint --update, so the allowance only goes down`);
     }

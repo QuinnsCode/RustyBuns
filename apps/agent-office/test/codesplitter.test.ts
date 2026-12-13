@@ -91,6 +91,8 @@ test("the dispatch hint: a queued task's text goes to codeSplitter and busy bran
   expect(msg.issue).toBe(7);
   expect(queueAdd(JSON.stringify({ t: "worker.prompt", prompt: "hi" }))).toBeUndefined();
   expect(queueAdd('{"t":"queue.add",')).toBeUndefined();
+  expect(queueAdd(JSON.stringify({ t: "queue.add", prompt: "hi", issue: "7" }))).toBeUndefined();
+  expect(queueAdd(JSON.stringify({ t: "queue.add", prompt: "hi", floor: "f1" }))?.floor).toBe("f1");
   expect(taskText(msg, "Fix the mirror\nsrc/mirror.ts drops a line")).toBe("#7 Fix the mirror\nWork on GitHub issue #7\nFix the mirror\nsrc/mirror.ts drops a line");
   expect(taskText(msg, "x".repeat(9000))).toHaveLength(4000);
 

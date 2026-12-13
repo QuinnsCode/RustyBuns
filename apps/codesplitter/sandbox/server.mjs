@@ -90,7 +90,7 @@ const SESSION_CHARS = 8_000_000;
 /** The folder claude keeps a directory's sessions in, under its config dir: every character but a letter or digit a dash. */
 export const projectDir = (cwd) => cwd.replace(/[^a-zA-Z0-9]/g, "-");
 /** The last session id a claude stream-json run printed (its init and result lines carry it). */
-export const sessionIdOf = (out) => [...out.matchAll(/"session_id"\s*:\s*"([^"]+)"/g)].map((m) => m[1]).filter((id) => SESSION_ID.test(id)).pop();
+export const sessionIdOf = (out) => [...out.matchAll(/"session_id"\s*:\s*"([^"]+)"/g)].flatMap((m) => (SESSION_ID.test(m[1]) ? [m[1]] : [])).pop();
 
 /**
  * One agent on one file. `notes` (a listening run's streamed body, #3711): what people say while it works, each

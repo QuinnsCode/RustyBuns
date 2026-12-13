@@ -41,6 +41,7 @@ import { BELIEVERS, CAMPS, campers, campOf, carrying, conventionHints, visit as 
 import { TRAILS } from "./world/trail.ts";
 import { mountAgent } from "./gallery-agent.ts";
 import { addCommands, howToPlay, wordsOf } from "@rustybuns/util/commands";
+import { creditsCommand } from "@rustybuns/util/credits";
 import { mountPalette } from "@rustybuns/util/palette";
 import { creatureModel } from "./model.ts";
 import { ALL_SKINS, fightSkin, REGIONS, type Region } from "./regions.ts";
@@ -55,6 +56,8 @@ import { tutorial } from "@rustybuns/util/tutorial";
 import { accountChip, achieve, achievements, canSignIn, finishSignIn, fresh, login, ready, reportButton } from "./account.ts";
 import { asCreature, atLevel, bind, boundLine, PARTY_MAX, downed, heal, hpOf, wound, bindBelow, bindChance, clearSection, cleared, shareXp, INK, loadJourney, moveUp, mythicOf, newJourney, nextUp, call, owns, OWN_MAX, PICKS, release, rest, roomLeft, SAVE_KEY, SECTIONS, sections, see, slots, STARTERS, TRAIL_REGIONS, toNext, bookSays, type Journey, mend, maul, contacted } from "./journey.ts";
 import { LORE } from "./lore.ts";
+import { Lore as LoreGuard, type Lore as LoreFile } from "./lore/corpus.ts";
+import { papersOf, sealedBy } from "./lore/papers.ts";
 import { Bout, circleLineOf, handOf, knownOf, PAGE_INK, poolOf, ribbonsOf, summon, type Summoned } from "./grimoire.ts";
 import { deckDemandOf, demandOf, menuLineOf, pageLineOf, reactionOf, settingsLineOf, SIGNATURE, thumbAt, worldLineOf, type Back, type MenuWord, type Outcome } from "./demand.ts";
 import { tierOf } from "./tiers.ts";
@@ -805,6 +808,8 @@ const world = worldView(scene, camera, {
       if (!director.beat) { const view = { x: p.x, y: world.groundAt(p.x, p.z) + 6, z: p.z }, k = journey.sights.length;
         director.play(memories.mark(lookout(p.name, world.here(), view, k), { id: `lookout:${p.id}`, scene: "lookout", title: p.name, sub: "Landmark", args: { name: p.name, k, vx: view.x, vy: view.y, vz: view.z } })); }
     },
+    // Down a cave: its mouth goes in the journey's sights, which opens that region's cave papers (lore/papers.ts sealedBy).
+    down: (p) => { if (journey && sight(journey, p)) saveJourney(); },
     // Travelling to a believers' camp sits you down with them too.
     travelled: (p) => { if (sitAtCamp(p.id)) return p.name; },
     sign: (h) => { saveJourney(); const s = journey && stageOf(journey, h.id); if (s != null) online?.hunt(h.id, s); },
@@ -884,17 +889,75 @@ function retitle() {
   btn?.setAttribute("title", `${t} (Tab)`); btn?.setAttribute("aria-label", t);
 }
 /** A line in the scribe's own hand, word by word (#7775 round 130): each word is its own span, so the pen can wander off
- *  the baseline (src/tome.css `.w`). The ink runs in dips (#7789 round 131): a word just after the pen is dipped is
- *  darkest, each word after is a little paler as the quill runs dry, and the next dip (every 5 to 9 words) is dark
- *  again. `--ink` is how much the word has faded. Escapes the text. */
-const DIPS = [7, 5, 9, 6, 8];
+ *  the baseline (src/tome.css `.w`). The ink runs in dips (#7789 round 131): the pen is dipped at the start of the line
+ *  and after each stop (`.`, `,`, `:`, `;`, `!`, `?`, a dash), never mid-phrase (#7811 round 133). The word just after a
+ *  dip is `.dip`, heavy with ink (#7796 round 132). Through the run the quill dries a little with every letter: each
+ *  letter carries `--ink`, how far it has faded, so the fade runs smoothly along the letters across the whole run, not
+ *  one flat tone per word. Letters, not a text-clipped gradient: Chromium drops that under the rotated `.w`.
+ *  Escapes the text. */
+const STEP = 0.05, DRY = 0.36;
+/** A pen never makes the same letter twice (#7839 round 135): the common letters (e, a, s, o, n, r) take one of three
+ *  forms by how many times they have come up in the passage, `.f1` or `.f2` in src/tome.css (the first stays plain).
+ *  Never t, whose altered forms read as a mark over it, nor an r before an n, which bent into "m" ("tum") (#7861 round 138). */
+const FORMS = /^[easonr]$/i;
+/** Only the open letters (e, a) borrow the other hand (#7855 round 137): a borrowed s, o, n or r brought its own side bearings and
+ *  split words ("s tone", "skirmishe r"), so those keep their own font and take only the bent third form. */
+const BORROW = /^[ea]$/i;
+let words = 0;
 const scrawl = (s: string) => {
-  let d = s.length % DIPS.length, run = 0, left = 0;
-  return esc(s).split(" ").map((w) => {
-    if (left === 0) { run = DIPS[d++ % DIPS.length]; left = run; }
-    const fade = (0.36 * (run - left--)) / (run - 1);
-    return `<span class="w" style="--ink:${fade.toFixed(2)}">${w}</span>`;
+  let i = 0;
+  const seen = new Map<string, number>();
+  // A pen never leaves a lone "I" or "a" at the end of a line (#7855 round 137): a one-letter word is written in one
+  // span with the next, joined by a no-break space (the browser breaks between the inline-block words whatever the space).
+  return s.split(" ").reduce<string[]>((all, w) => {
+    const last = all.at(-1);
+    if (last?.length === 1) all[all.length - 1] = `${last}\u00a0${w}`; else all.push(w);
+    return all;
+  }, []).map((w) => {
+    const dip = i === 0, letters = [...w];
+    const inked = letters.map((ch, j) => {
+      const ink = Math.min(DRY, STEP * (i + j / letters.length));
+      let form = "";
+      // The no-break space joining a one-letter word keeps a full word gap (round 138: "I hit" had none).
+      if (ch === "\u00a0") return `<span class="sp">\u00a0</span>`;
+      if (FORMS.test(ch) && !(/r/i.test(ch) && /n/i.test(letters[j + 1] ?? ""))) {
+        const k = ch.toLowerCase(), n = seen.get(k) ?? 0;
+        seen.set(k, n + 1);
+        if (n % 3 === 2 || (n % 3 === 1 && BORROW.test(ch))) form = ` class="f${n % 3}"`;
+      }
+      return `<span${form} style="--ink:${ink.toFixed(3)}">${esc(ch)}</span>`;
+    }).join("");
+    i = /[.,:;!?—-]$/.test(w) ? 0 : i + 1;
+    // The pen never spaces two words alike (#7849 round 136): each word's letters sit up to 0.04em looser or tighter.
+    const ls = 0.04 * wob(++words * 3.7);
+    return `<span class="w${dip ? " dip" : ""}" style="--ls:${ls.toFixed(3)}em">${inked}</span>`;
   }).join(" ");
+};
+/** Each written line keeps its own hand (#7823 round 134): the scribe's wrist sits a little differently on every line, so
+ *  a whole line rides a hair high or low (up to about 1.2px), climbs or sinks a little along its length (about 0.6°) and
+ *  leans its own way. Measured after layout, since only the browser knows where a line wraps: every `.w` word on the same
+ *  line gets that line's `--ly` (drift plus slope at its distance along) and `--lk` (lean), read by src/tome.css `.w`. */
+const wob = (n: number) => { const s = Math.sin(n * 12.9898) * 43758.5453; return (s - Math.floor(s)) * 2 - 1; };
+function hands(root: Element) {
+  root.querySelectorAll<HTMLElement>("ol.lineup .entry .prose, .book-says p, p.jot").forEach((p, pi) => {
+    let top = NaN, n = -1, x0 = 0, drift = 0, slope = 0, lean = 0;
+    for (const w of p.querySelectorAll<HTMLElement>(".w")) {
+      if (!(Math.abs(w.offsetTop - top) < 4)) {
+        top = w.offsetTop; x0 = w.offsetLeft; n++;
+        const k = pi * 31 + n * 7 + 1;
+        drift = 1.2 * wob(k); slope = Math.tan((0.6 * wob(k + 0.5) * Math.PI) / 180); lean = 1.2 * wob(k + 0.25);
+      }
+      w.style.setProperty("--ly", `${(drift + (w.offsetLeft - x0) * slope).toFixed(2)}px`);
+      w.style.setProperty("--lk", `${lean.toFixed(2)}deg`);
+    }
+  });
+}
+/** Lines only wrap once the page is laid out (and again when it is resized), so the hand is set then. */
+let handsOn: ResizeObserver | null = null;
+const handsLater = (root: Element) => {
+  handsOn ??= new ResizeObserver((all) => all.forEach((e) => hands(e.target)));
+  handsOn.observe(root);
+  requestAnimationFrame(() => hands(root));
 };
 function hand(ask: string, signed: boolean) { return `<span class="ask">${esc(ask)}</span>${signed ? `<span class="sig">${esc(SIGNATURE)}</span>` : ""}`; }
 /** The book's line on a result note, under its heading (src/demand.ts reactionOf). */
@@ -1326,7 +1389,7 @@ function drawJournal(edit = true) {
     front = null;
     const id = openFolio, known: Known = knownOf(j, id, tierOf(id)), c = creature(id);
     const owned = [...j.party, ...j.journal], at = owned.findIndex((mm) => mm.id === id), slot = j.party.findIndex((mm) => mm.id === id);
-    body.innerHTML = folio(c, known, { tier: tierOf(id), member: owned[at] ?? null, item: at + 1, rests: slot >= 0 ? `in the line-up, slot ${slot + 1}${slot ? "" : " (it leads)"}` : "in these pages", fol: ROSTER.indexOf(c) + 1, friends: contacted(j) ? friendsOf(c) : undefined });
+    body.innerHTML = folio(c, known, { tier: tierOf(id), member: owned[at] ?? null, item: at + 1, rests: slot >= 0 ? `in the line-up, slot ${slot + 1}${slot ? "" : " (it leads)"}` : "in these pages", fol: ROSTER.indexOf(c) + 1, friends: contacted(j) ? friendsOf(c) : undefined, papers: papersFor(id, known === "seen") });
     soak(body, edit);
     return;
   }
@@ -1347,11 +1410,13 @@ function drawJournal(edit = true) {
     body.innerHTML = spread(`<h2>Line-up · ${j.party.length} of ${slots(j)}</h2><ol class="lineup">${j.party.map(row).join("")}</ol><div class="book-says">${cryptidLines(j).map((l) => `<p>${scrawl(l)}</p>`).join("")}</div><p class="catch" aria-hidden="true">Drawn</p>`,
       // the line-up drawn from life across the facing leaf (#3671 round 90): each in its thorn ring, one that is down struck through
       `<h2>Drawn from life</h2><div class="drawn">${j.party.map((mm) => `<div>${notePlate(creature(mm.id), hpOf(mm) <= 0)}<p>${esc(creature(mm.id).name)}</p></div>`).join("")}</div>`
-      + `<h2>Resting in these pages · ${j.journal.length}</h2>${j.journal.length && !fire ? `<p class="dim">Sit at a lit campfire to call one up or let one go.</p>` : ""}`
+      + `<h2>Resting in these pages · ${j.journal.length}</h2>${j.journal.length && !fire ? `<p class="dim jot">${scrawl("Sit at a lit campfire to call one up or let one go.")}</p>` : ""}`
       + (j.journal.length ? `<ul class="resting">${j.journal.map((mm, e) => { const c = creature(mm.id); return `<li><span class="who">${dots(c)}<b>${esc(c.name)}</b><small>Lv ${mm.level}</small><small class="use">${esc(usesOf(c))}</small></span>
         <button data-act="call" data-e="${e}" title="${!fire ? "Only at a lit campfire" : j.party.length < slots(j) ? "Call it into the line-up" : `Swap it with ${esc(creature(j.party[picked >= 0 ? picked : j.party.length - 1]!.id).name)}`}" aria-label="Call it into the line-up"${fire ? "" : " disabled"}>${icon("arrow-left-right")}</button>
         ${letGo("journal", e, fire)}</li>`; }).join("")}</ul>`
-        : `<p class="dim">Nothing resting yet. Bind one when the line-up is full and the compendium keeps it.</p>`)
+        : `<p class="dim jot">${scrawl("Nothing resting yet. Bind one when the line-up is full and the compendium keeps it.")}</p>`
+          // the scribe ruled the blanks ahead of time (#7875 round 140), so the bare lower leaf reads as a page kept waiting
+          + `<ol class="blanks" aria-hidden="true">${["j", "ij", "iij", "iv"].map((n) => `<li><i>${n}.</i></li>`).join("")}</ol>`)
       // the letter you carry between the believers' fires (believers.ts `carrying`)
       + (carrying(j) ? `<h2 class="of-you">In your pack</h2><p class="spoken">${esc(carrying(j)!)}</p>` : "")
       // the Book's ledger on you, every note it has kept, newest first, in its own hand
@@ -1429,11 +1494,26 @@ function drawJournal(edit = true) {
   for (const p of body.querySelectorAll("[data-page]")) p.innerHTML = hand(said.ask, said.signed);
   drawDemand();
   soak(body, edit);
+  handsLater(body);
 }
 
 // --- the bestiary's folio, and a quill the d-pad walks over the entries (src/compendium.ts) ------------------------------
 /** The beast whose folio is open, and the entry the quill rests on. */
 let openFolio: string | null = null, cursor: string | null = null;
+// A cryptid's papers (content/lore, #7798 round 10), read when its folio first opens so the 79 files stay out of the first load.
+const LORE_FILES = import.meta.glob<unknown>("../content/lore/*.json", { import: "default" });
+const loreRead = new Map<string, LoreFile | null>();
+function papersFor(id: string, seen: boolean): string | undefined {
+  const l = loreRead.get(id);
+  if (l !== undefined) return l ? papersOf(l, seen, sealedBy(l, journey?.sights ?? [])) : undefined;
+  const load = LORE_FILES[`../content/lore/${id}.json`];
+  if (!load) { loreRead.set(id, null); return undefined; }
+  load().then((raw) => LoreGuard(raw), () => null).catch(() => null).then((got) => {
+    loreRead.set(id, got);
+    if (got && openFolio === id && journalOpen) drawJournal();
+  });
+  return undefined;
+}
 /** The entries you can open, in the book's order. */
 const knownIds = () => (journey ? ROSTER.filter((c) => knownOf(journey!, c.id, tierOf(c.id)) !== "unknown").map((c) => c.id) : []);
 function markCursor() {
@@ -3019,5 +3099,6 @@ addCommands([
     execute: (x) => { const v = arg(x, "open"); openJournal(typeof v === "boolean" ? v : undefined); } },
   { name: "mm_cards", title: "Open the bestiary cards", group: "Journey", description: "The bestiary of cards; open: false closes it.",
     inputSchema: { type: "object", properties: { open: { type: "boolean" } } }, execute: (x) => { showDeck(arg(x, "open") !== false); } },
+  { ...creditsCommand("baked/credits.json", "mm"), group: "Journey" },
 ]);
 mountPalette();

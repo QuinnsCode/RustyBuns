@@ -46,7 +46,7 @@ export async function listTags(env: Env, owner: string, repo: string): Promise<T
   const g = await remote(env, owner, repo, "read");
   if (!g) return [];
   const refs = await remoteRefs(g.remote, g.token);
-  return [...refs].filter(([ref]) => ref.startsWith("refs/tags/")).map(([ref, commit]) => ({ name: ref.slice(10), commit })).sort(byVersion);
+  return refs.entries().filter(([ref]) => ref.startsWith("refs/tags/")).map(([ref, commit]) => ({ name: ref.slice(10), commit })).toArray().sort(byVersion);
 }
 
 export async function tagRoutes(req: Request, env: Env, p: string[], owner: string, repo: string, user: string | null): Promise<Response | null> {

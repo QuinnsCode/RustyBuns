@@ -6,29 +6,36 @@
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png" />
 </head><body>
-<div class="top">
-  <button type="button" class="go" id="stage-plus" aria-haspopup="menu" title="Stage Builder: build a new show, or open an old order"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Stage Builder</button>
-  <label id="room-pick" title="The room you start from">Start from <select id="preset"></select></label>
-  <p id="about"></p>
-</div>
-<main>
-  <section id="plan-box">
+<main id="plan-box">
+  <div id="stage">
+    <canvas id="view" aria-label="Your studio in 3D, cut away so you can see in"></canvas>
+    <svg id="plan" role="img" aria-label="The room from above" hidden></svg>
+    <div id="orbit"></div>
+    <div id="measure" hidden></div>
+  </div>
+  <div class="top float">
+    <button type="button" class="go" id="stage-plus" aria-haspopup="menu" title="Stage Builder: build a new show, or open an old order"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Stage Builder</button>
     <div id="tools" role="toolbar" aria-label="Build tools"></div>
-    <div id="catalog" hidden></div>
-    <div id="stage">
-      <canvas id="view" aria-label="Your studio in 3D, cut away so you can see in"></canvas>
-      <svg id="plan" role="img" aria-label="The room from above" hidden></svg>
-      <div id="orbit"></div>
-      <div id="measure" hidden></div>
+  </div>
+  <div id="views" class="float" role="toolbar" aria-label="What the view shows"></div>
+  <nav id="panels" class="float" aria-label="Panels"></nav>
+  <div id="catalog" class="float" hidden></div>
+  <p id="why" class="float" role="status"></p>
+  <dialog id="side" aria-label="Plan the event">
+    <div class="sheet-head"><nav id="side-tabs" aria-label="Panels"></nav><button type="button" class="x" id="side-shut" aria-label="Close" title="Close (Esc)"></button></div>
+    <div class="sheet-body"><nav id="side-subs" aria-label="Sections"></nav>
+      <div id="info"><label id="room-pick" title="The room you start from">Start from <select id="preset"></select></label><p id="about"></p></div>
+      <div id="party"></div>
+      <div id="sound"></div>
+      <div id="pa"></div>
+      <div id="edit"></div>
     </div>
-    <p id="why" role="status"></p>
-  </section>
-  <aside id="side">
-    <div id="party"></div>
-    <div id="sound"></div>
-    <div id="pa"></div>
-    <div id="edit"></div>
-  </aside>
+  </dialog>
+  <dialog id="build-menu" aria-labelledby="build-title">
+    <div class="sheet-head"><h2 id="build-title">Add piece</h2><button type="button" class="x" id="build-shut" aria-label="Close" title="Close (Esc)"></button></div>
+    <h3>Build</h3>
+    <div id="build-tools"></div>
+  </dialog>
 </main>
 <script type="module" src="/src/studio/page.ts"></script>
 </body></html>

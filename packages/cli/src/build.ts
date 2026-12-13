@@ -5,7 +5,8 @@
 // Targets: current OS by default. Cross-OS is a CI matrix, not one machine.
 
 import { needDocker } from "./containers.ts";
-import { isRecord } from "@rustybuns/shell-bun/guard";
+import { field, isRecord } from "@rustybuns/shell-bun/guard";
+import { readManifest } from "./manifest.ts";
 import { $ } from "bun";
 import { mkdir } from "node:fs/promises";
 import { existsSync, statSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -26,14 +27,12 @@ export function resolveFileOrDir(base: string): string | null {
   for (const e of EXTS) if (isFile(base + e)) return base + e;
   try {
     if (statSync(base).isDirectory()) {
-      const pkg = join(base, "package.json");
-      if (isFile(pkg)) {
-        try {
-          const j = JSON.parse(readFileSync(pkg, "utf8"));
-          const main = typeof j.exports === "string" ? j.exports
-            : j.exports?.["."]?.import ?? j.exports?.["."]?.default ?? j.exports?.["."] ?? j.module ?? j.main;
-          if (typeof main === "string") { const m = resolveFileOrDir(join(base, main)); if (m) return m; }
-        } catch {}
+      const j = isFile(join(base, "package.json")) ? readManifest(base) : null;
+      if (j) {
+        const dot = field(j.exports, ".");
+        const main = typeof j.exports === "string" ? j.exports
+          : field(dot, "import") ?? field(dot, "default") ?? dot ?? j.module ?? j.main;
+        if (typeof main === "string") { const m = resolveFileOrDir(join(base, main)); if (m) return m; }
       }
       for (const e of EXTS) if (isFile(join(base, "index" + e))) return join(base, "index" + e);
       // Prisma 6 "prisma-client" generator emits client.ts; older ones index.js (handled above)
@@ -559,7 +558,7 @@ export function desktopEntry(c: RustyBunsConfig, host: HostKind = "desktop"): st
     switch (b.type) {
       case "d1":
         meters[name] = "d1";
-        bind.push(`  ${name}: local.d1(${[b.databaseName, b.renamedFrom].filter(Boolean).map((n) => JSON.stringify(n)).join(", ")}),`);
+        bind.push(`  ${name}: local.d1(${[b.databaseName, b.renamedFrom].flatMap((n) => (n ? [JSON.stringify(n)] : [])).join(", ")}),`);
         if (b.migrationsDir) migrations.push([name, b.migrationsDir]);
         break;
       case "kv": bind.push(`  ${name}: local.kv(${JSON.stringify(name)}),`); meters[name] = "kv"; break;
@@ -572,7 +571,7 @@ export function desktopEntry(c: RustyBunsConfig, host: HostKind = "desktop"): st
         break;
       case "images": bind.push(`  ${name}: local.images(),`); break;
       case "queue": {
-        const q = `local.queue(${[b.queueName, b.renamedFrom].filter(Boolean).map((n) => JSON.stringify(n)).join(", ")})`;
+        const q = `local.queue(${[b.queueName, b.renamedFrom].flatMap((n) => (n ? [JSON.stringify(n)] : [])).join(", ")})`;
         // Consumer-only: no env binding, the consumer reads the queue itself.
         if (b.producer !== false) { bind.push(`  ${name}: ${q},`); meters[name] = "queue"; }
         const dlq = b.consumer ? c.bindings[b.consumer.deadLetterQueue ?? ""] : undefined;
@@ -981,7 +980,7 @@ export async function buildDesktop(c: RustyBunsConfig, opts: BuildOpts = {}) {
   const { migrationDirs, mountDirs: projectMounts } = embeddedDirs(c);
   const mountDirs = [...projectMounts, ...(nativeTags.length ? [NATIVE_STAGE] : [])];
   // Embedded dirs are keyed by basename, so two mounts named the same collide.
-  const names = [assets, ...migrationDirs, ...mountDirs, ...(d.server ? [APP_SERVER_DIR] : [])].filter(Boolean).map((p) => basename(p!));
+  const names = [assets, ...migrationDirs, ...mountDirs, ...(d.server ? [APP_SERVER_DIR] : [])].flatMap((p) => (p ? [basename(p)] : []));
   if (new Set(names).size !== names.length) throw new Error(`embedded directories must have distinct basenames: ${names.join(", ")}`);
   // Entrypoints beside .rustybuns/<host>.ts, so the binary has them at $bunfs/root/workers/.
   const workerFiles = workers.size ? await bundleWorkers(".rustybuns", "none") : [];

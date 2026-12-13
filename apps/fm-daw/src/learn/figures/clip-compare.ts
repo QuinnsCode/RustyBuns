@@ -3,7 +3,7 @@
 // its first nine harmonics as bars in dB. One drive slider pushes both equally hard: in dB from each stage's own 1%
 // distortion point. 2D canvas, no three.js.
 import type { MountFigure } from "./index.ts";
-import { ELECTRON, figureFrame, font, HOLE, legendItem, note, setReadout, slider } from "./figure-ui.ts";
+import { ELECTRON, figureFrame, font, HOLE, legendItem, note, screenLoop, setReadout, slider } from "./figure-ui.ts";
 import { ONSET, STAGES, runStage, unit } from "./physics-c.ts";
 
 const SIDES = [
@@ -23,7 +23,7 @@ export const mount: MountFigure = (el, { still }) => {
   f.pic.classList.add("lf-fill");
   f.pic.append(canvas);
   const ctx = canvas.getContext("2d");
-  let drive = 6, runs = SIDES.map((s) => runStage(STAGES[s.id], ONSET[s.id] * 10 ** (drive / 20))), shift = 0, raf = 0;
+  let drive = 6, runs = SIDES.map((s) => runStage(STAGES[s.id], ONSET[s.id] * 10 ** (drive / 20))), shift = 0;
   const draw = () => {
     if (!ctx) return;
     const w = f.pic.clientWidth, h = f.pic.clientHeight, r = Math.min(devicePixelRatio || 1, 2);
@@ -80,11 +80,8 @@ export const mount: MountFigure = (el, { still }) => {
   };
   const ro = new ResizeObserver(draw);
   ro.observe(f.pic);
-  f.onDispose(() => { ro.disconnect(); cancelAnimationFrame(raf); });
-  if (!still) {
-    const tick = () => { shift = (shift + 0.6) % 96; draw(); raf = requestAnimationFrame(tick); };
-    raf = requestAnimationFrame(tick);
-  }
+  f.onDispose(() => ro.disconnect());
+  if (!still) f.onDispose(screenLoop(f.host, () => { shift = (shift + 0.6) % 96; draw(); }).stop);
   slider(f, { label: "Drive", min: -12, max: 24, step: 1, value: drive, show: (v) => `${v > 0 ? "+" : ""}${v} dB`, onInput: (v) => { drive = v; show(); } });
   note(f, "Drive is in dB from each stage's own 1% distortion point, so both are pushed equally hard (their input volts are in the readout). The bars are harmonics 1 to 9 of the 1 kHz note, in dB below the first. Both stages turn the wave upside down; it is drawn turned back. Simplification: the waves are scaled to fit, so read the true gain in the readout.");
   show();

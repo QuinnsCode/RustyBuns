@@ -66,15 +66,19 @@ export function clashOf(text: string, paths: string[], prs: OpenPr[], queued: Qu
   // what another piece of work shares: the same files
   const shared = (theirs: string[]) => [...new Set(theirs.filter((f) => want.has(f)))].sort();
   // a dependency bump is the lockfile and a package.json: rebuilt, not merged by hand
-  const hit = prs.filter((p) => !p.branch.startsWith("dependabot/"))
-    .map((p) => ({ pr: p.number, title: p.title, branch: p.branch, files: shared(p.files.filter(real)) }))
-    .filter((p) => p.files.length).sort((a, b) => b.files.length - a.files.length || a.branch.localeCompare(b.branch));
+  const hit = prs.flatMap((p) => {
+    if (p.branch.startsWith("dependabot/")) return [];
+    const files = shared(p.files.filter(real));
+    return files.length ? [{ pr: p.number, title: p.title, branch: p.branch, files }] : [];
+  }).sort((a, b) => b.files.length - a.files.length || a.branch.localeCompare(b.branch));
   const others = queued.map((t) => {
     const text = taskText(t, issues);
     return { id: t.id, title: t.title, files: shared(taskFiles(text, paths)) };
   });
-  const seated = workers.map(({ apps: _apps, ...w }) => ({ ...w, files: shared(w.files.filter(real)) }))
-    .filter((w) => w.files.length);
+  const seated = workers.flatMap(({ apps: _apps, ...w }) => {
+    const files = shared(w.files.filter(real));
+    return files.length ? [{ ...w, files }] : [];
+  });
   return { files, apps, prs: hit, queued: others.filter((o) => o.files.length), workers: seated };
 }
 
@@ -215,7 +219,7 @@ export function waitingOn(h: Pick<HeldTask, "branches" | "tasks"> & { workers?: 
   const after = tasks.filter((t) => h.tasks.includes(t.id));
   const branches = [...h.branches, ...after.flatMap((t) => (t.branch ? [t.branch] : []))];
   const open = stillBusy({ id: "", msg: { t: "queue.add", prompt: "" }, branches, at: 0 }, prs.map((p) => ({ name: p.branch, status: "open" }))) ?? branches;
-  return [...open, ...after.filter((t) => t.status !== "done").map((t) => t.id), ...(h.workers ?? []).filter(seated)];
+  return [...open, ...after.flatMap((t) => (t.status !== "done" ? [t.id] : [])), ...(h.workers ?? []).filter(seated)];
 }
 
 /** Queues every held task whose work has landed; one dropped after HOLD_DAYS. Returns how many it queued. */
@@ -237,7 +241,7 @@ export async function releaseHeld(exec: Run = run, now = Date.now()) {
 
 /** The tasks held now, for a floor (or all). */
 export const heldTasks = (floor?: string): HeldTask[] =>
-  [...held.values()].filter((h) => !floor || h.floor === floor).map(({ home: _, toast: __, ...h }) => h);
+  held.values().filter((h) => !floor || h.floor === floor).map(({ home: _, toast: __, ...h }) => h).toArray();
 
 /** Forgets every held task and the cache (tests). */
 export function resetOverlap() {

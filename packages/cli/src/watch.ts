@@ -24,7 +24,7 @@ const CLOCK_SLACK_MS = 1000;
 export function watchOutputs(c: RustyBunsConfig): string[] {
   const d = c.targets.desktop ?? {};
   const relativeDir = (p?: string) => p && !p.startsWith("~") && !p.startsWith("/") ? p.replace(/^\.\//, "").replace(/\/$/, "") : undefined;
-  return ["dist", "native/dist", d.clientDir, c.worker?.assets, d.dataDir].map(relativeDir).filter((p): p is string => !!p);
+  return ["dist", "native/dist", d.clientDir, c.worker?.assets, d.dataDir].flatMap((p) => { const dir = relativeDir(p); return dir ? [dir] : []; });
 }
 
 /** True for a changed path (relative to the project) that is not source: dependencies, dot dirs, build output, Vite's temp config. */

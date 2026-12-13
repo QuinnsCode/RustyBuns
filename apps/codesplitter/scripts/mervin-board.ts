@@ -62,7 +62,7 @@ import { describeBlast, load, rank } from "./blast.ts";
 import { debtLines, hold, hurtLines, insight, keep, kept, packagesChanged, report, rows, slowChecks, triage, waitLines } from "./ester.ts";
 import { fromJunit, hot, recall, recallLines, remember, resolve as resolveTest, withJunit } from "./ester-memory.ts";
 import { heal, layout } from "../layout.ts";
-import { arr, bool, check, int, nul, obj, oneOf, opt, raw, str, type Of } from "@rustybuns/util/guard";
+import { arr, bool, check, int, isRecord, nul, obj, oneOf, opt, raw, str, type Of } from "@rustybuns/util/guard";
 import { PIPELINE_FILE, Pipeline } from "../src/pipeline.ts";
 import type { Lane, LaneStep, Line } from "../src/mervin-replay.ts";
 import { sandbox, shadow, testRuns, testTree, writeTree } from "./shadow.ts";
@@ -307,7 +307,7 @@ function stampsIn(git: ReturnType<typeof gitIn>, main: string, perStage: { claim
 /** Oldest first (or narrowest blast radius first, with `risk` from blast.ts), each stacked PR moved to just after the PR it's built on (when that's on the board too). */
 export function order(prs: BoardPr[], given?: number[], risk?: number[]): BoardPr[] {
   const rank = (p: BoardPr) => (risk ? risk.indexOf(p.number) : 0);
-  const list = given ? given.map((n) => prs.find((p) => p.number === n)).filter((p): p is BoardPr => !!p) : [...prs].sort((a, b) => rank(a) - rank(b) || a.number - b.number);
+  const list = given ? given.flatMap((n) => prs.find((p) => p.number === n) ?? []) : [...prs].sort((a, b) => rank(a) - rank(b) || a.number - b.number);
   if (given) return list;
   const byHead = new Map(list.map((p) => [p.headRefName, p]));
   const out: BoardPr[] = [], seen = new Set<number>();
@@ -589,7 +589,7 @@ if (import.meta.main) {
       board.lanes = lanesOf(r.runs);
       writeFileSync(join(out, "board.json"), JSON.stringify(board, null, 2));
       const round = arg("round");
-      if (round) { const rec = JSON.parse(readFileSync(round, "utf8")); writeFileSync(round, JSON.stringify({ ...rec, lanes: board.lanes }, null, 2)); }
+      if (round) { const rec: unknown = JSON.parse(readFileSync(round, "utf8")); writeFileSync(round, JSON.stringify({ ...(isRecord(rec) ? rec : {}), lanes: board.lanes }, null, 2)); }
       for (const x of r.runs) console.log(`${x.ok ? "pass" : "FAIL"}  ${x.dir}: ${x.cmd}  ${(x.ms / 1000).toFixed(1)}s`);
       console.log(`${recallLines(recall(memory))[0]}  (bun scripts/ester-memory.ts recall)`);
       if (r.failed.length) {

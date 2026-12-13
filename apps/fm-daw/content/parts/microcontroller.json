@@ -16,7 +16,7 @@
   ],
   "numbers": [
     { "what": "ATmega328P", "value": "8-bit, 20 MHz max, 32 KB flash, 2 KB SRAM, 1 KB EEPROM", "note": "16 MHz on the Arduino Uno" },
-    { "what": "RP2040", "value": "2 x Cortex-M0+, 133 MHz, 264 KB SRAM", "note": "no internal flash; 30 GPIO" },
+    { "what": "RP2040", "value": "2 x Cortex-M0+, 133 MHz, 264 KB SRAM", "note": "no internal flash; 30 GPIO; validated at 200 MHz with a 1.15 V core since 2025" },
     { "what": "STM32F407", "value": "Cortex-M4F, 168 MHz, 1 MB flash, 192 KB SRAM" },
     { "what": "ATmega328P pin current", "value": "40 mA absolute max per pin", "note": "design for 20 mA or less" },
     { "what": "ATmega328P ADC", "value": "10-bit", "note": "6 inputs on the DIP, 8 on surface-mount packages" },

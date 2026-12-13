@@ -122,7 +122,7 @@ export type SurfaceOptions = {
 /** The texture files a surface loads, relative to `base` (for a service worker's or a bundler's list). */
 export function surfaceFiles(name: SurfaceName): string[] {
   const s: Spec = SURFACES[name];
-  return [s.color && "color", !s.hex && "normal", "rough", s.alpha && !s.hex && "alpha"].filter(Boolean).map((m) => `${s.dir ?? name}/${m}.jpg`);
+  return [s.color && "color", !s.hex && "normal", "rough", s.alpha && !s.hex && "alpha"].flatMap((m) => (m ? [`${s.dir ?? name}/${m}.jpg`] : []));
 }
 
 /** One surface as a material, and a promise that settles once its maps have loaded (at once for `low`). */

@@ -42,7 +42,7 @@ big-RTS way. Built so far, and what comes next:
 - **Reach (built).** Every hull shows its reach on the table: gun, point defence and (in the fog) sensor rings, faint
   for all, bright for the picked. Reach is the refit path between systems: each tier (I, II, III) grows the gun ring
   12% and costs a watch of their rally. A torpedo ring is still to come.
-- **The supply line (next).** A tender comes in through the lane when called, docks beside a hull, restocks
+- **The supply line (built, #7706).** A tender comes in through the lane when called, docks beside a hull, restocks
   torpedoes, rearms wings on the spot and patches shields; it carries supply. It is slow and soft, so guarding it is a
   play (escort), and killing theirs is one too.
 - **The yards (built, #7705).** Carriers and the flagship build wings from a queue (Dart, Maul, Warden, and Kite in the

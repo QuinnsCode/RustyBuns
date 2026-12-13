@@ -346,14 +346,14 @@ export function siliconCrystal(opts: CrystalOptions): CrystalModel {
   for (let x = 0; x <= M; x++) for (let y = 0; y <= M; y++) for (let z = 0; z <= M; z++) if (isSite(x, y, z)) { index.set(key(x, y, z), grid.length); grid.push([x, y, z]); }
   const neighbours = grid.map(([x, y, z]) => {
     const s = (x & 1) === 0 ? 1 : -1;
-    return TETRA.map(([dx, dy, dz]) => index.get(key(x + s * dx, y + s * dy, z + s * dz))).filter((i): i is number => i !== undefined);
+    return TETRA.flatMap(([dx, dy, dz]) => { const i = index.get(key(x + s * dx, y + s * dy, z + s * dz)); return i === undefined ? [] : [i]; });
   });
   const sites: CrystalSite[] = grid.map(([x, y, z], i) => ({ position: vec(x * q - half, y * q - half, z * q - half), kind: "Si", interior: neighbours[i]!.length === 4 }));
   const bonds: [number, number][] = [];
   grid.forEach(([x], i) => { if ((x & 1) === 0) for (const j of neighbours[i]!) bonds.push([i, j]); });
 
   // dopants: the asked-for sites, then seeded interior ones, never twice
-  const interior = sites.map((s, i) => (s.interior ? i : -1)).filter((i) => i >= 0), taken = new Set<number>();
+  const interior = sites.flatMap((s, i) => (s.interior ? [i] : [])), taken = new Set<number>();
   for (const d of opts.dopants ?? []) {
     let i = d.site;
     if (i === undefined) {
@@ -371,7 +371,7 @@ export function siliconCrystal(opts: CrystalOptions): CrystalModel {
   const ball = new THREE.IcosahedronGeometry(opts.atomRadius ?? 0.55, high ? 1 : 0);
   const colours: Record<CrystalSite["kind"], number> = { Si: c.graphite, P: c.teal, B: c.clay };
   for (const kind of ["Si", "P", "B"] as const) {
-    const mats = sites.filter((s) => s.kind === kind).map((s) => at(s.position));
+    const mats = sites.flatMap((s) => (s.kind === kind ? [at(s.position)] : []));
     if (mats.length || kind === "Si") group.add(instanced(`atoms-${kind.toLowerCase()}`, ball, solid(colours[kind]), mats));
   }
 
@@ -380,7 +380,7 @@ export function siliconCrystal(opts: CrystalOptions): CrystalModel {
   // each boron leaves one of its four bonds an electron short: that bond, picked from the seed
   const shortBond = new Map<number, number>();
   for (let i = 0; i < sites.length; i++) if (sites[i]!.kind === "B") {
-    const mine = bonds.map((b, k) => (b[0] === i || b[1] === i ? k : -1)).filter((k) => k >= 0);
+    const mine = bonds.flatMap((b, k) => (b[0] === i || b[1] === i ? [k] : []));
     if (mine.length) shortBond.set(mine[Math.floor(rnd() * mine.length)]!, i);
   }
   bonds.forEach(([i, j], k) => {

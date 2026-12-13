@@ -239,14 +239,14 @@ export async function follow(picked: { path: string; doc: Doc; ranges: [number, 
       if (f.keep.size !== before) changed = true;
     }
   }
-  return [...files.values()].filter((f) => f.keep.size).map((f) => ({ path: f.path, pulled: f.pulled, doc: { rev: f.doc.rev, nextId: f.doc.nextId, lines: f.doc.lines.filter((l) => f.keep.has(l.id)) } }));
+  return files.values().filter((f) => f.keep.size).map((f) => ({ path: f.path, pulled: f.pulled, doc: { rev: f.doc.rev, nextId: f.doc.nextId, lines: f.doc.lines.filter((l) => f.keep.has(l.id)) } })).toArray();
 }
 
 /** The picked lines plus the imports they use, in file order, ids and revs intact. */
 export function pick(lines: Line[], ranges: [number, number][]) {
   const want = new Set(ranges.flatMap(([a, b]) => lines.slice(a - 1, b).map((l) => l.id)));
   const stmts = imports(lines), inImport = new Set(stmts.flatMap((s) => s.ids));
-  const body = lines.filter((l) => want.has(l.id) && !inImport.has(l.id)).map((l) => l.text).join("\n");
+  const body = lines.flatMap((l) => (want.has(l.id) && !inImport.has(l.id) ? [l.text] : [])).join("\n");
   const uses = (n: string) => new RegExp(`(^|[^\\w$])${n.replace(/\$/g, "\\$")}($|[^\\w$])`).test(body);
   for (const s of stmts) if (!s.names.length || s.names.some(uses)) s.ids.forEach((id) => want.add(id));
   return lines.filter((l) => want.has(l.id));

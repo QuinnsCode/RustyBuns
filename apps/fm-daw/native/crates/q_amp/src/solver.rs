@@ -13,6 +13,8 @@ const GMIN: R = 1e-12;
 const OPAMP_A0: R = 2e5;
 const OPAMP_GBW: R = 3e6;
 const OPAMP_R0: R = 1e6;
+/// Slew rates (V/µs) at or above this aren't modelled (mna.ts `SLEW_AUDIBLE`).
+const SLEW_AUDIBLE: R = 2.0;
 const MU: R = 100.0;
 // f64 in both builds: the tube tables are made from them in f64.
 const EX: f64 = 1.4;
@@ -208,13 +210,17 @@ struct Inductor { a: usize, b: usize, gl: R, rw: R, g: R, v: R, i: R, ieq: R }
 struct Bjt { be: usize, bc: usize, is: R, bf: R, br: R, leak: R }
 struct Jfet { ds: usize, gs: usize, beta: R, vp: R, lambda: R }
 struct Ota { vd: usize, abc: usize, out: usize }
+struct Slew { vd: usize, out: usize, gm: R, imax: R }
 struct VRes { port: usize, g0: R, g: R }
 struct Pot { r1: usize, r2: usize, ohms: R, taper: R, at: R, to: R }
+/// A `VarR`: its `vres` index and control slot, swept on a log scale from `hi` (a switch: `hi` below 0.5, else `lo`).
+struct VarR { r: usize, slot: usize, ln_hi: R, ln_span: R, sw: bool, hi: R, lo: R }
 struct Ldr { r: usize, led: Option<usize>, la: usize, lk: usize, lamp: R, dark: R, lit: R, up: R, down: R, light: R }
 
 /// The parts with ports, for `currents` (split from `Circuit` so the solver's buffers can be borrowed beside them).
 #[derive(Default)]
-struct Ports { diodes: Vec<Diode>, triodes: Vec<Triode>, bjts: Vec<Bjt>, jfets: Vec<Jfet>, otas: Vec<Ota>, vres: Vec<VRes> }
+/// MOSFETs ride on `jfets` (the same square law, vp = −vth); `gates` are their gate ports, which carry nothing.
+struct Ports { diodes: Vec<Diode>, triodes: Vec<Triode>, bjts: Vec<Bjt>, jfets: Vec<Jfet>, gates: Vec<usize>, otas: Vec<Ota>, slews: Vec<Slew>, vres: Vec<VRes> }
 
 pub struct Circuit {
     size: usize,
@@ -242,6 +248,7 @@ pub struct Circuit {
     pots: Vec<Pot>,
     pot_glide: R,
     ldrs: Vec<Ldr>,
+    varrs: Vec<VarR>,
     i_now: Vec<R>,
     k: usize,
     ainv: Vec<R>,
@@ -270,7 +277,7 @@ impl Circuit {
         let mut branches = 1;
         for i in 0..parts {
             let k = part(i)[0] as u32;
-            if k > 11 { return None; }
+            if k > 12 && k != 14 { return None; }
             if k == 2 || k == 4 { branches += 1; }
         }
         let n = node_count + branches;
@@ -293,7 +300,7 @@ impl Circuit {
             base_dc: Vec::new(), x: vec![0.0; m], out: desc[2] as usize, in_row: 0,
             supplies: Vec::new(), caps: Vec::new(), hiss: Vec::new(),
             pa: Vec::new(), pb: Vec::new(), poff: Vec::new(), ports: Ports::default(), junctions: Vec::new(),
-            inds: Vec::new(), pots: Vec::new(), pot_glide: 1.0 - (-t / POT_GLIDE).exp(), ldrs: Vec::new(), i_now: Vec::new(),
+            inds: Vec::new(), pots: Vec::new(), pot_glide: 1.0 - (-t / POT_GLIDE).exp(), ldrs: Vec::new(), varrs: Vec::new(), i_now: Vec::new(),
             k: 0, ainv: Vec::new(), w: Vec::new(), h: Vec::new(), z: vec![0.0; m],
             v: Vec::new(), v_new: Vec::new(), ip: Vec::new(), j: Vec::new(), nz: Vec::new(), f: Vec::new(), jf: Vec::new(), p: Vec::new(),
         };
@@ -360,6 +367,13 @@ impl Circuit {
                     let gm = a0 / OPAMP_R0;
                     let c0 = a0 / (2.0 * PI * gbw * OPAMP_R0);
                     both(&mut tr, &mut dc, m, hid, plus, -gm); both(&mut tr, &mut dc, m, hid, minus, gm);
+                    // v3: slew rate (V/µs); 0 is a TL072's, too fast to model. Under SLEW_AUDIBLE the input stage is
+                    // Imax·tanh(gm·vd/Imax), Imax = SR·C0: the stamp above is its linear part, a port adds the rest.
+                    if p[8] > 0.0 && p[8] < SLEW_AUDIBLE {
+                        let vd = port(&mut c, plus, minus, 0.0);
+                        let out = port(&mut c, n, hid, 0.0);
+                        c.ports.slews.push(Slew { vd, out, gm, imax: p[8] * 1e6 * c0 });
+                    }
                     conductance(&mut tr, m, hid, n, 1.0 / OPAMP_R0 + (2.0 * c0) / t); conductance(&mut dc, m, hid, n, 1.0 / OPAMP_R0);
                     c.caps.push(Cap { a: hid, b: n, g: (2.0 * c0) / t, v: 0.0, i: 0.0, ieq: 0.0 });
                     let vr = p[5] - 0.5;
@@ -408,6 +422,18 @@ impl Circuit {
                     } else { Some(diode(&mut c, la, lk, 0.0, LED_IS, LED_N)) };
                     let r = moving(&mut c, &mut tr, &mut dc, m, a, b, 1.0 / (dark * lit).sqrt());
                     c.ldrs.push(Ldr { r, led, la, lk, lamp, dark, lit, up: 1.0 - (-t / rise).exp(), down: 1.0 - (-t / fall).exp(), light: 0.0 });
+                }
+                12 => {
+                    let (hi, lo) = (p[5], p[6]);
+                    let r = moving(&mut c, &mut tr, &mut dc, m, a, b, 1.0 / hi);
+                    c.varrs.push(VarR { r, slot: p[7] as usize, ln_hi: hi.ln(), ln_span: (lo / hi).ln(), sw: flag, hi, lo });
+                }
+                14 => {
+                    let (dr, gate, src) = (a, b, g(p[3])?);
+                    let gs = if flag { port(&mut c, src, gate, 0.0) } else { port(&mut c, gate, src, 0.0) };
+                    let ds = if flag { port(&mut c, src, dr, 0.0) } else { port(&mut c, dr, src, 0.0) };
+                    c.ports.gates.push(gs);
+                    c.ports.jfets.push(Jfet { ds, gs, beta: p[5], vp: -p[6], lambda: p[7] });
                 }
                 _ => {
                     let (out, abc) = (g(p[3])?, g(p[4])?);
@@ -525,6 +551,7 @@ impl Circuit {
             jm[f.ds * kk + f.ds] = (if rev { dg + dd } else { dd }) + GMIN;
             jm[f.ds * kk + f.gs] = if rev { -dg } else { dg };
         }
+        for &g in &ps.gates { i[g] = 0.0; }
         for o in &ps.otas {
             let ib = i[o.abc];
             let iabc = if ib > 0.0 { ib } else { 0.0 };
@@ -533,6 +560,12 @@ impl Circuit {
             i[o.out] = iabc * th;
             jm[o.out * kk + o.vd] = (iabc * (1.0 - th * th)) / (2.0 * VT);
             jm[o.out * kk + o.abc] = if ib > 0.0 { jm[o.abc * kk + o.abc] * th } else { 0.0 };
+        }
+        for o in &ps.slews {
+            let th = ((o.gm * v[o.vd]) / o.imax).tanh();
+            i[o.vd] = 0.0;
+            i[o.out] = o.imax * th - o.gm * v[o.vd];
+            jm[o.out * kk + o.vd] = -o.gm * th * th;
         }
         for r in &ps.vres {
             let dg = r.g - r.g0;
@@ -553,6 +586,16 @@ impl Circuit {
     pub fn shape(&self) -> (usize, usize) { (self.size, self.k) }
     /// The voltage on node `i` (`encodeNetlist`'s numbering) after the last step; 0 past the end.
     pub fn volts(&self, i: usize) -> R { if i < self.size { self.x[i] } else { 0.0 } }
+
+    /// Control `slot` (0 to 1) for the `VarR`s on it (mna.ts `setCtl`).
+    pub fn set_ctl(&mut self, slot: usize, value: R) {
+        for r in &self.varrs {
+            if r.slot != slot { continue; }
+            self.ports.vres[r.r].g = if r.sw { 1.0 / (if value < 0.5 { r.hi } else { r.lo }) } else { (-(r.ln_hi + value * r.ln_span)).exp() };
+        }
+    }
+    /// How many controls its `VarR`s listen to.
+    pub fn controls(&self) -> usize { self.varrs.iter().map(|r| r.slot + 1).max().unwrap_or(0) }
 
     pub fn set_pot(&mut self, i: usize, at: R) {
         if let Some(p) = self.pots.get_mut(i) { p.to = at.clamp(0.0, 1.0); }
@@ -852,10 +895,61 @@ impl Convolver {
     }
 }
 
+/// What moves one control of a link, once an output sample (rig.ts `ModRun`): an LFO (`hz`) or the link's own
+/// swing times `sens`, mapped onto `from`..`to`, raised to `pow`, then through each lag (rise, fall).
+struct ModRun { slot: usize, hz: R, sens: R, from: R, to: R, pow: R, coef: Vec<(R, R)>, ys: Vec<R>, phase: R }
+
+impl ModRun {
+    /// A link's mods from rig.ts `encodeMods` (empty for none); None if one is malformed or listens to no control.
+    fn parse(d: &[f64], sample_rate: R, controls: usize) -> Option<Vec<ModRun>> {
+        let Some(&count) = d.first() else { return Some(Vec::new()) };
+        let (mut at, mut out) = (1, Vec::new());
+        for _ in 0..count as usize {
+            let h = d.get(at..at + 7)?;
+            let lags = h[6] as usize;
+            let l = d.get(at + 7..at + 7 + 2 * lags)?;
+            let slot = h[0] as usize;
+            if slot >= controls { return None; }
+            let a = |sec: R| if sec > 0.0 { 1.0 - (-1.0 / (sec * sample_rate)).exp() } else { 1.0 };
+            let coef: Vec<(R, R)> = l.chunks(2).map(|c| (a(c[0] as R), a(c[1] as R))).collect();
+            let mut m = ModRun { slot, hz: h[1] as R, sens: h[2] as R, from: h[3] as R, to: h[4] as R, pow: h[5] as R, ys: Vec::new(), coef, phase: 0.0 };
+            m.ys = vec![m.shape(0.0); m.coef.len()];
+            out.push(m);
+            at += 7 + 2 * lags;
+        }
+        if at == d.len() { Some(out) } else { None }
+    }
+    fn shape(&self, raw: R) -> R {
+        let v = self.from + (self.to - self.from) * raw.max(0.0).min(1.0);
+        if self.pow == 1.0 { v } else { v.powf(self.pow) }
+    }
+    /// The value at rest, before a sample has run.
+    fn rest(&self) -> R { match self.ys.last() { Some(&y) => y, None => self.shape(0.0) } }
+    /// One output sample: `swing` is the link's biggest swing over the last one.
+    fn step(&mut self, swing: R, sample_rate: R) -> R {
+        let raw = if self.hz != 0.0 {
+            let r = 0.5 - 0.5 * self.phase.cos();
+            self.phase += (2.0 * PI * self.hz) / sample_rate;
+            if self.phase > 2.0 * PI { self.phase -= 2.0 * PI; }
+            r
+        } else { swing * self.sens };
+        let mut y = self.shape(raw);
+        for (k, &(up, down)) in self.coef.iter().enumerate() {
+            let prev = self.ys[k];
+            y = prev + (if y > prev { up } else { down }) * (y - prev);
+            self.ys[k] = y;
+        }
+        y
+    }
+}
+
 /// Circuits in a row, oversampled, then the power stage and the cabinet (rig.ts `Rig`).
 /// The power stage starts as power.ts `DEFAULT_POWER` until `set_output`; no cab until `set_cab`.
 pub struct Rig {
     circuits: Vec<Circuit>,
+    /// Each link's mods, and its biggest swing over the last output sample (what an envelope mod reads).
+    mods: Vec<Vec<ModRun>>,
+    swing: Vec<R>,
     gains: Vec<R>,
     rest: Vec<R>,
     peaks: Vec<R>,
@@ -882,7 +976,7 @@ impl Rig {
     pub fn new(sample_rate: R, oversample: usize, input_volts: R, power: R, noise: R) -> Rig {
         let hi = sample_rate * oversample as R;
         Rig {
-            circuits: Vec::new(), gains: Vec::new(), rest: Vec::new(), peaks: Vec::new(),
+            circuits: Vec::new(), mods: Vec::new(), swing: Vec::new(), gains: Vec::new(), rest: Vec::new(), peaks: Vec::new(),
             up: butter8(0.45 * sample_rate, hi), down: butter8(0.45 * sample_rate, hi),
             amp: PushPull::new(1.0, 120.0, 8.0, hi), cab: None,
             input_volts, power, noise, steps: 0, sample_rate, oversample,
@@ -890,26 +984,33 @@ impl Rig {
         }
     }
 
-    fn build(&self, desc: &[f64], i: usize) -> Option<(Circuit, R)> {
+    /// A link's circuit and mods (each control at rest, LFOs where `old`'s were), settled: rig.ts `setLink`'s order.
+    fn build(&self, desc: &[f64], mods: &[f64], i: usize, old: &[ModRun]) -> Option<(Circuit, Vec<ModRun>, R)> {
         let mut c = Circuit::new(desc, self.sample_rate * self.oversample as R)?;
         c.noise = self.noise;
+        let mut ms = ModRun::parse(mods, self.sample_rate, c.controls())?;
+        for (k, m) in ms.iter_mut().enumerate() {
+            c.set_ctl(m.slot, m.rest());
+            if let Some(o) = old.get(k) { m.phase = o.phase; }
+        }
         let r = c.settle(if i > 0 { self.rest[i - 1] } else { 0.0 })?;
-        Some((c, r))
+        Some((c, ms, r))
     }
 
-    /// Appends a link (a circuit with a volume pot ahead of it), resting on the last link's output. Its index, or None.
-    pub fn push(&mut self, desc: &[f64], gain: R) -> Option<usize> {
+    /// Appends a link (a circuit with a volume pot ahead of it, and `mods` from rig.ts `encodeMods` moving its
+    /// controls), resting on the last link's output. Its index, or None.
+    pub fn push(&mut self, desc: &[f64], mods: &[f64], gain: R) -> Option<usize> {
         let i = self.circuits.len();
-        let (c, r) = self.build(desc, i)?;
-        self.circuits.push(c); self.rest.push(r); self.gains.push(gain); self.peaks.push(0.0);
+        let (c, ms, r) = self.build(desc, mods, i, &[])?;
+        self.circuits.push(c); self.mods.push(ms); self.swing.push(0.0); self.rest.push(r); self.gains.push(gain); self.peaks.push(0.0);
         Some(i)
     }
 
-    /// Link `i` becomes a new circuit, starting from its rest state. False if `i` or the netlist is bad.
-    pub fn set_link(&mut self, i: usize, desc: &[f64]) -> bool {
+    /// Link `i` becomes a new circuit with new mods (their LFOs carry on), starting from its rest state. False if `i` or the netlist is bad.
+    pub fn set_link(&mut self, i: usize, desc: &[f64], mods: &[f64]) -> bool {
         if i >= self.circuits.len() { return false; }
-        match self.build(desc, i) {
-            Some((c, r)) => { self.rest[i] = r; self.circuits[i] = c; true }
+        match self.build(desc, mods, i, &self.mods[i]) {
+            Some((c, ms, r)) => { self.rest[i] = r; self.circuits[i] = c; self.mods[i] = ms; true }
             None => false,
         }
     }
@@ -956,8 +1057,13 @@ impl Rig {
         if self.circuits.is_empty() { return; }
         let last = self.rest.len() - 1;
         let os = self.oversample;
+        let sr = self.sample_rate;
         for s in 0..n {
             let mut acc = 0.0;
+            for i in 0..self.circuits.len() {
+                for m in &mut self.mods[i] { let v = m.step(self.swing[i], sr); self.circuits[i].set_ctl(m.slot, v); }
+                self.swing[i] = 0.0;
+            }
             for k in 0..os {
                 let mut x = chain(&mut self.up, if k == 0 { io[s] as R * self.input_volts * os as R } else { 0.0 });
                 for i in 0..self.circuits.len() {
@@ -965,6 +1071,7 @@ impl Rig {
                     x = self.circuits[i].step(r + (x - r) * self.gains[i]);
                     let swing = (x - self.rest[i]).abs();
                     if swing > self.peaks[i] { self.peaks[i] = swing; }
+                    if swing > self.swing[i] { self.swing[i] = swing; }
                 }
                 x -= self.rest[last];
                 if self.power > 0.0 { x = self.amp.step(x, self.power); }

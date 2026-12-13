@@ -77,7 +77,7 @@ export function learnset(c: Creature): { born: Move[]; taught: Move[] } {
   const all = Object.values(MOVES);
   const born = all.filter((m) => (c.fields.includes(m.field) && !isSignature(m)) || m.id === `${c.id}-signature` || c.moves.includes(m));
   const kin = new Set(c.fields.flatMap((f) => KIN[f]).filter((f) => !c.fields.includes(f)));
-  const cousins = new Set(ROSTER.filter((o) => o.id !== c.id && o.archetype === c.archetype && o.fields[0] === c.fields[0]).map((o) => `${o.id}-signature`));
+  const cousins = new Set(ROSTER.flatMap((o) => o.id !== c.id && o.archetype === c.archetype && o.fields[0] === c.fields[0] ? [`${o.id}-signature`] : []));
   const taught = all.filter((m) => !born.includes(m) && ((kin.has(m.field) && !isSignature(m)) || cousins.has(m.id)));
   return { born, taught };
 }

@@ -26,9 +26,9 @@ export function msPerMessage(reply: ReturnType<typeof Periodic>, names: Map<stri
     t.us += g.sum.activeTime; t.msgs += g.sum.inboundWebsocketMsgCount;
     by.set(g.dimensions.namespaceId, t);
   }
-  return [...by].filter(([, t]) => t.msgs >= min)
+  return by.entries().filter(([, t]) => t.msgs >= min)
     .map(([id, t]) => ({ ns: names.get(id) ?? id, msgs: t.msgs, ms: t.us / 1000 / t.msgs }))
-    .sort((a, b) => b.msgs - a.msgs);
+    .toArray().sort((a, b) => b.msgs - a.msgs);
 }
 
 if (import.meta.main) {

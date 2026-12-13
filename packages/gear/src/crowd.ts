@@ -109,7 +109,7 @@ export function crowdLoss(f: CrowdField, from: Vec3, to: Vec3, hz: number): numb
 
 /** Mids and highs at a point from every source playing them, each through the crowd at `hz`, summed as power. */
 export function levelThrough(sources: readonly Source[], f: CrowdField | null, p: Vec3, hz = 2000): number {
-  return sumPower(sources.filter((s) => s.speaker.highCut > 500).map((s) => splAt(s, p) - (f ? crowdLoss(f, s.pos, p, hz) : 0)));
+  return sumPower(sources.flatMap((s) => (s.speaker.highCut > 500 ? [splAt(s, p) - (f ? crowdLoss(f, s.pos, p, hz) : 0)] : [])));
 }
 
 /** The mids-and-highs coverage map as heard through the crowd at `hz` (the same grid as sound.ts `coverage`). */

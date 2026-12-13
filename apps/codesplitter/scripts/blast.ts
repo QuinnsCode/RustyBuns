@@ -5,6 +5,7 @@
 // and `flags` names a major bump with no migration notes and a bump two PRs make to different versions.
 //
 // The core is pure (`blast`, `rank`, `flags`); `load` is the only part that reads git.
+import { depsOf, manifestOf } from "../src/manifest.ts";
 import { help } from "../../../scripts/help.ts";
 
 help(import.meta.path);
@@ -52,7 +53,7 @@ export function bumpsOf(dir: string, before: Pkg | null, after: Pkg | null): Bum
  * `lock` marks a changed lockfile or root dependency (the whole repo).
  */
 export function blast(c: Change, pkgs: Pkg[], tree: string[], lock = false): Blast {
-  const all = pkgs.map((p) => p.dir).filter((d) => d !== ROOT);
+  const all = pkgs.flatMap((p) => (p.dir !== ROOT ? [p.dir] : []));
   const touched = new Set(c.files.map(workspaceOf));
   const shared = lock || c.files.some((f) => f === "bun.lock") || [...touched].some((d) => d.startsWith("packages/"));
   const reached = shared ? all : dependents(pkgs, [...touched]).filter((d) => d !== ROOT);
@@ -90,17 +91,15 @@ export const describeBlast = (b: Blast): string =>
 
 type Git = (...a: string[]) => string | null;
 const pkgAt = (git: Git, ref: string, dir: string): Pkg | null => {
-  try {
-    const j = JSON.parse(git("show", `${ref}:${dir === ROOT ? "" : `${dir}/`}package.json`) ?? "");
-    return { dir, name: j.name ?? dir, deps: { ...j.devDependencies, ...j.dependencies } };
-  } catch { return null; }
+  const j = manifestOf(git("show", `${ref}:${dir === ROOT ? "" : `${dir}/`}package.json`));
+  return j && { dir, name: j.name ?? dir, deps: depsOf(j, ["devDependencies", "dependencies"]) };
 };
 
 /** Reads git only: main's workspaces and paths, and each PR's changed files and package.json before and after. */
 export function load(git: Git, main: string, prs: { number: number; body?: string; headRefOid: string }[]) {
   const tree = (git("ls-tree", "-r", "--name-only", main) ?? "").split("\n").filter(Boolean);
   const dirs = [ROOT, ...new Set(tree.map(workspaceOf).filter((d) => d !== ROOT))];
-  const pkgs = dirs.map((d) => pkgAt(git, main, d)).filter((p): p is Pkg => !!p);
+  const pkgs = dirs.flatMap((d) => pkgAt(git, main, d) ?? []);
   const changes: Change[] = prs.map((p) => {
     const files = (git("diff", "--name-only", `${main}...${p.headRefOid}`) ?? "").split("\n").filter(Boolean);
     const manifests = files.filter((f) => /^((apps|packages)\/[^/]+\/)?package\.json$/.test(f))

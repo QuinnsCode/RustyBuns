@@ -1,0 +1,101 @@
+/* A cryptid's papers on its folio (src/lore/papers.ts, #7798 round 10): each group's paper laid into the Book as a loose
+   slip in its own hand, tucked in at a slight angle; the pictures pinned under them with their credits. */
+.folio .papers { min-width: 0; }
+.folio .papers .fate { font-size: 17px; margin: 0 0 10px; }
+.folio .papers .fate .cave { display: block; font-style: italic; color: var(--ink-faded); font-size: 15px; margin-top: 2px; }
+.folio .papers .filed { font-family: var(--f-hand); font-size: 19px; color: var(--ink-faded); margin: 16px 0 6px; }
+/* the slips come in two stacks (papersOf's leaves()): one on each leaf over two leaves wide, one under the other on a phone */
+.folio .papers .docs { display: grid; gap: 18px; align-items: start; }
+/* the slips overlap like papers dropped into a book: each one tucks its foot under the next, leans a little and sits a
+   hair off the last one's line (#7831 round 12) */
+.folio .papers .stack { display: grid; gap: 0; align-content: start; min-width: 0; }
+.folio .papers .stack > .doc + .doc { margin-top: -12px; }
+.folio .papers .stack > .doc:nth-of-type(even) { translate: 10px 0; }
+.folio .papers .stack > .doc:nth-of-type(odd):not(:first-of-type) { translate: -6px 0; }
+.folio .papers .stack:empty { display: none; }
+.folio .papers .stack > h3 { margin: 22px 0 8px; }
+/* period stock: aged in the sheet's own tint, browned toward the edges, with foxing (the rust spots old paper grows) */
+.folio .papers .doc { --stock: #ecdcb6; position: relative; margin: 0; padding: 16px 18px 22px; color: #2b2118;
+  transform: rotate(calc(var(--tilt, 0) * 0.55deg)); border-radius: 1px; font-size: 15px; line-height: 1.42;
+  background-color: var(--stock);
+  background-image: radial-gradient(circle at 86% 14%, rgba(140, 82, 30, 0.2) 0 2px, transparent 4px),
+    radial-gradient(circle at 12% 78%, rgba(140, 82, 30, 0.16) 0 3px, transparent 6px),
+    radial-gradient(circle at 64% 88%, rgba(150, 90, 34, 0.14) 0 1.5px, transparent 3.5px),
+    radial-gradient(ellipse 9px 6px at 30% 30%, rgba(150, 96, 40, 0.1), transparent),
+    radial-gradient(ellipse at 50% 45%, transparent 58%, rgba(128, 82, 28, 0.2) 100%);
+  box-shadow: inset 0 0 14px rgba(120, 76, 24, 0.22), 0 1px 0 rgba(60, 36, 14, 0.3), 0 8px 16px -8px rgba(40, 22, 8, 0.6); }
+.folio .papers .doc:nth-of-type(even) { background-position: 40% 20%, 70% -30%, -20% 10%, 60% 70%, 0 0; }
+.folio .papers .doc h4 { margin: 2px 0 2px; font-size: 18px; line-height: 1.15; }
+.folio .papers .doc .by { margin: 0 0 8px; font-size: 13.5px; color: var(--ink-faded); font-style: italic; }
+.folio .papers .doc header { display: flex; justify-content: space-between; gap: 10px; font-size: 11.5px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-faded); }
+.folio .papers .doc .text p { margin: 0 0 7px; }
+.folio .papers .doc .sources { margin: 8px 0 0; font-size: 13px; font-style: italic; color: var(--ink-faded); }
+/* the tale is the Book's own page, not a slip: set in its type, a drop cap, flat on the leaf */
+.folio .papers .doc.k-tale { background: none; box-shadow: none; transform: none; translate: none; padding: 0; font-size: 16px; }
+.folio .papers .doc.k-tale h4 { font-family: var(--f-title); font-size: 22px; }
+.folio .papers .doc.k-tale .text p:first-child::first-letter { float: left; font-family: var(--f-title); font-size: 50px; line-height: 0.8; margin: 4px 6px 0 0; color: #7b1d14; }
+/* typed papers strike their letters unevenly on a ribbon going dry (Special Elite, public/fonts/APACHE.txt) */
+.folio .papers .doc:is(.k-file, .k-memo, .k-tape) { font-family: var(--f-type); font-size: 14px; line-height: 1.5; color: #2a2520; text-shadow: 0 0 0.6px rgba(30, 24, 18, 0.55); }
+.folio .papers .doc:is(.k-file, .k-memo, .k-tape) :is(h4, .by) { font-family: var(--f-type); font-style: normal; }
+/* the Office types on grey government stock and stamps it */
+.folio .papers .doc.k-file { --stock: #dcd6c2; }
+.folio .papers .doc.k-file header { padding-right: 92px; font-family: var(--f-type); }
+.folio .papers .doc.k-file h4 { text-transform: uppercase; font-size: 15.5px; letter-spacing: 0.04em; }
+.folio .papers .doc.k-file::after { content: "FILED"; position: absolute; right: 12px; top: 22px; transform: rotate(-12deg); padding: 1px 8px; font: 400 16px/1.2 var(--f-type);
+  letter-spacing: 0.2em; color: rgba(150, 30, 24, 0.62); box-shadow: inset 0 0 0 2px rgba(150, 30, 24, 0.55); border-radius: 3px; mix-blend-mode: multiply; }
+/* the Institute's field note, inked on ruled squared paper */
+.folio .papers .doc.k-note { --stock: #efe7d0; font-family: var(--f-hand); font-size: 16px; line-height: 21.5px;
+  background-image: repeating-linear-gradient(0deg, transparent 0 20.5px, rgba(70, 110, 150, 0.2) 20.5px 21.5px),
+    radial-gradient(circle at 80% 70%, rgba(140, 82, 30, 0.16) 0 2px, transparent 4px), radial-gradient(ellipse at 50% 45%, transparent 58%, rgba(128, 82, 28, 0.2) 100%); }
+/* a Lamplighter log, pencilled in a trucker's notebook */
+.folio .papers .doc.k-log { --stock: #ecdcae; font-family: var(--f-hand); font-size: 16.5px; line-height: 1.35; color: #3a342c; }
+/* a Deepcut memo on company letterhead: the name set large between two rules, the office under it, then the memo typed */
+.folio .papers .doc.k-memo { --stock: #e6dfc9; }
+.folio .papers .doc.k-memo header { display: block; text-align: center; margin: 0 0 10px; padding: 0 0 6px; color: #3b2a1c;
+  border-bottom: 3px double rgba(59, 42, 28, 0.7); }
+.folio .papers .doc.k-memo header .org { display: block; font: 400 21px/1.1 var(--f-book); letter-spacing: 0.22em; }
+.folio .papers .doc.k-memo header .org::before, .folio .papers .doc.k-memo header .org::after { content: "\2726"; font-size: 12px; vertical-align: 4px; margin: 0 10px; color: #8a5a2a; }
+.folio .papers .doc.k-memo header .when { display: block; font: italic 400 13px/1.4 var(--f-book); text-transform: none; letter-spacing: 0.04em; margin-top: 3px; }
+.folio .papers .doc.k-memo h4 { font-size: 15px; text-transform: uppercase; }
+.folio .papers .doc.k-memo h4::before { content: "Re: "; text-transform: none; }
+/* an Underkin song: chalk-pale stone-paper, sung in the hand */
+.folio .papers .doc.k-song { --stock: #e4dcc8; font-family: var(--f-hand); font-size: 17px; line-height: 1.38; color: #31302a; }
+.folio .papers .doc.k-song .text { font-style: italic; }
+/* a letter, a clipping from a period press, Gary's tape transcribed */
+.folio .papers .doc.k-letter { --stock: #f0e2c0; font-family: var(--f-hand); font-size: 17px; line-height: 1.38; }
+.folio .papers .doc.k-clipping { --stock: #e2d8bd; font-family: var(--f-book); font-size: 15px; text-align: justify; hyphens: auto; }
+.folio .papers .doc.k-clipping h4 { font-family: var(--f-book); font-weight: 400; text-transform: uppercase; letter-spacing: 0.06em; font-size: 17px; text-align: center; }
+.folio .papers .doc.k-tape { --stock: #d9dacd; }
+.folio .papers .ties { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; font-size: 15.5px; }
+.folio .papers .ties b { font-family: var(--f-hand); font-weight: 400; font-size: 18px; margin-right: 4px; }
+.folio .papers .pins { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr)); gap: 16px; }
+.folio .papers .pin { margin: 0; padding: 8px 8px 6px; background: #f6efdc; box-shadow: 0 5px 12px -6px rgba(40, 22, 8, 0.6); transform: rotate(-1deg); }
+.folio .papers .pin:nth-child(even) { transform: rotate(1.2deg); }
+.folio .papers .pin img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; filter: sepia(0.35) contrast(1.05); background: rgba(90, 60, 30, 0.12); }
+.folio .papers .pin figcaption { font-size: 13.5px; line-height: 1.3; margin-top: 6px; }
+.folio .papers .pin small { display: block; color: var(--ink-faded); font-size: 12px; margin-top: 3px; overflow-wrap: anywhere; }
+.folio .papers .pin a { color: inherit; }
+@media (prefers-reduced-motion: reduce) { .folio .papers .doc, .folio .papers .pin { transform: none; } }
+.folio .papers .where h4 { font-family: var(--f-title); font-size: 19px; margin: 14px 0 6px; }
+/* over two leaves wide, the papers are the next opening: the tale on the left leaf, where it is and who wants it on the
+   right, then a stack of slips on each leaf, cut so both run about as long, the pictures under the right one */
+@media (min-width: 960px) {
+  .journal .leaf.folio-on .folio > .papers { grid-column: 1 / -1; grid-row: 5; display: grid; grid-template-columns: 1fr 1fr; column-gap: 72px; align-items: start; margin-top: 28px; }
+  .journal .leaf.folio-on .folio > .papers > .docs { grid-column: 1 / -1; }
+  .journal .leaf.folio-on .folio > .papers > :is(h3, .filed) { grid-column: 1; }
+  .journal .leaf.folio-on .folio > .papers .told { grid-column: 1; }
+  .journal .leaf.folio-on .folio > .papers .where { grid-column: 2; }
+  .journal .leaf.folio-on .folio > .papers .docs { grid-template-columns: 1fr 1fr; column-gap: 72px; }
+  .journal .leaf.folio-on .folio > .papers .stack.r { grid-column: 2; }
+  .journal .leaf.folio-on .folio > .papers .pins { grid-template-columns: 1fr 1fr; }
+}
+/* one leaf (a phone): a slip's head wraps, and the tilted slips and pins keep a hair inside the paper */
+@media (max-width: 959px) {
+  .folio .papers .doc header { flex-wrap: wrap; gap: 0 10px; }
+  .folio .papers :is(.stack, .pins) { padding-right: 6px; }
+  .folio .papers .stack > .doc:nth-of-type(n):nth-of-type(n) { translate: none; }
+  .folio .papers .stack.r > .doc + h3 { margin-top: 10px; }
+}
+/* an Underkin or Deepcut paper before you have been down its region's cave (#7700): folded shut, its head showing */
+.folio .papers .doc.sealed { filter: saturate(0.6); opacity: 0.82; }
+.folio .papers .doc.sealed .lock { margin: 4px 0 0; font-family: var(--f-hand); font-size: 16px; color: var(--ink-faded); }

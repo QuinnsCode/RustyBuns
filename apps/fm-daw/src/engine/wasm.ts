@@ -31,8 +31,8 @@ export interface Exports {
   fm_eq_process(q: number, buf: number, frames: number): void;
   fm_amp_new(sr: number, oversample: number, inputVolts: number, power: number, noise: number): number;
   fm_amp_free(r: number): void;
-  fm_amp_push(r: number, net: number, len: number, gain: number): number;
-  fm_amp_set_link(r: number, i: number, net: number, len: number): number;
+  fm_amp_push(r: number, net: number, len: number, mods: number, modsLen: number, gain: number): number;
+  fm_amp_set_link(r: number, i: number, net: number, len: number, mods: number, modsLen: number): number;
   fm_amp_set_gain(r: number, i: number, gain: number): void;
   fm_amp_set_pot(r: number, i: number, pot: number, at: number): void;
   fm_amp_set_power(r: number, power: number): void;

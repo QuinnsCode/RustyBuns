@@ -52,7 +52,7 @@ export function shapeZones(d: Defense, fighters: Wing[], axis: number): ZoneOrde
   const sl = slots(d.shape), bandOf = fighters.map((_, i) => sl[i % sl.length]);
   const cos = dm.cos(axis), sin = dm.sin(axis);
   return fighters.map((_, i) => {
-    const mates = bandOf.map((b, j) => (b === bandOf[i] ? j : -1)).filter((j) => j >= 0);
+    const mates = bandOf.flatMap((b, j) => (b === bandOf[i] ? [j] : []));
     const along = BAND[bandOf[i]] + BAND.line[d.line], across = (mates.indexOf(i) - (mates.length - 1) / 2) * BAND.wide;
     const x = cos * along - sin * across, z = sin * along + cos * across;
     return { k: "zone", a: dm.atan2(z, x), out: dm.hypot(x, z), axis, on: 0, press };

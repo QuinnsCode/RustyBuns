@@ -64,7 +64,7 @@ export function spreading(failures: Failure[], now = Date.now(), windowMs = WIND
       by.set(t.name, s);
     }
   }
-  return [...by.values()].filter((s) => s.prs.length >= 3 || (s.hourly && s.prs.length >= 1)).map((s) => ({ ...s, prs: s.prs.sort((a, b) => a - b) }));
+  return by.values().filter((s) => s.prs.length >= 3 || (s.hourly && s.prs.length >= 1)).map((s) => ({ ...s, prs: s.prs.sort((a, b) => a - b) })).toArray();
 }
 
 /** What the watch needs of a floor: its checkout, its task queue (as the CI loop has it) and its workers. */

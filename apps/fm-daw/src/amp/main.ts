@@ -29,6 +29,7 @@ import { benchSlot } from "./bench-slot.ts";
 import { analysePanel } from "./analyse-panel.ts";
 import { swapWontPlay } from "../circuit/bench.ts";
 import { changedJson } from "../circuit/edits.ts";
+import { isStockChip } from "../circuit/circuits.ts";
 import { DEFAULT_DRIVE, keepParts, onParts, partsLooks, readParts } from "./parts-store.ts";
 import { knob, type KnobEl } from "./knob.ts";
 import { startMidi } from "../ui/input.ts";
@@ -42,7 +43,7 @@ import { BUILD_LESSON, clipperNow } from "./build-lesson.ts";
 import { AMP_SLOT, freshOrder, grip, isMachine, loadChip, MACHINES, moveTo, tidyOrder, type MachineId } from "./pedalboard.ts";
 import { freshLoop, KnobsGuard, LoopGuard } from "./loop-state.ts";
 import { addCommands } from "@rustybuns/util/commands";
-import { mountShell, settingsMenu } from "../shell.ts";
+import { mountShell } from "../shell.ts";
 import { card, openInput, setCard, speakers, type CardInput } from "../sound-card.ts";
 import { mountWay } from "../way.ts";
 import { mountScope } from "../scope-button.ts";
@@ -52,6 +53,7 @@ import { rackCommands } from "../rack/commands.ts";
 import { RackClose } from "../rack/open.ts";
 import { myPedals } from "../kept-page.ts";
 import { idOf } from "../kept.ts";
+import { pacer, setText } from "../power-watch.ts";
 
 const KEY = "q-amp";
 const KNOB_NAMES: { key: keyof Knobs; label: string }[] = [
@@ -840,7 +842,7 @@ function swapPart(socket: string | null, choice: string | null): string[] {
   if (!S.pedal || !def) return [];
   const mine = { ...S.swaps[S.pedal] };
   if (socket === null) for (const k of Object.keys(mine)) delete mine[k];
-  else if (choice === null || choice === "silicon" || choice === "1") delete mine[socket];
+  else if (choice === null || choice === "silicon" || choice === "1" || isStockChip(def.board, socket, choice)) delete mine[socket];
   else mine[socket] = choice;
   const why = swapWontPlay(def, mine, changedJson(def.board, edits[def.id]));
   refused = why.join("; ");
@@ -929,11 +931,11 @@ const mute = iconButton("volume-2", "Mute the speakers", () => {
 mute.setAttribute("aria-label", "Mute");
 mute.setAttribute("aria-pressed", "false");
 qs.slot("sound").append(mute);
-settingsMenu(qs, [
-  { label: "Clean: 4× oversampling", run: () => setQuality("hq") },
-  { label: "Eco: 2×, half the work", run: () => setQuality("eco") },
-  { label: "Pedal rack", run: () => rack.open() },
-]);
+qs.you.add("sound",
+  { name: "Clean", line: () => "4× oversampling", run: () => setQuality("hq") },
+  { name: "Eco", line: () => "2×, half the work", run: () => setQuality("eco") },
+  { name: "Pedal rack", line: () => "Your pedals in order", run: () => { qs.you.close(); rack.open(); } },
+);
 // The same board in another window (a Q Amp tab beside the rack over Qollab Studio): its changes land here as they happen.
 window.addEventListener("storage", (e) => {
   if (e.key !== KEY || !e.newValue) return;
@@ -958,9 +960,17 @@ const glowOf = (swing: number) => Math.min(1, Math.log10(1 + swing) / Math.log10
 let db = new Float32Array(8192).fill(-Infinity), wave = new Float32Array(16384);
 let push = 0;
 let lessonTick = 0;
-function frame() {
-  rack.frame();
+// battery (power.ts): idle or on battery the screens, glows and stage draw less; busy only while sound comes out (silent,
+// the screens show a flat line and the tubes sit dark, so slower costs nothing you would see)
+const SILENT = 1e-4;
+const drawNow = pacer({ busy: () => ctx?.state === "running" && meter.out > SILENT });
+/** Sets a CSS variable only when its text changed: the same write every frame still costs a style pass. */
+const setVar = (el: HTMLElement, name: string, v: string) => { if (el.style.getPropertyValue(name) !== v) el.style.setProperty(name, v); };
+function frame(now: number) {
+  requestAnimationFrame(frame);
   if (++lessonTick % 10 === 0) lessonCard.frame(); // a few times a second: the steps read the knobs, the board and the cables
+  if (!drawNow(now)) return;
+  rack.frame();
   if (analyser) {
     if (db.length !== analyser.frequencyBinCount) { db = new Float32Array(analyser.frequencyBinCount); wave = new Float32Array(analyser.fftSize); }
     analyser.getFloatFrequencyData(db);
@@ -974,7 +984,7 @@ function frame() {
   for (const t of tubes) {
     const swing = t.classList.contains("pre") ? meter.levels[offset + pre++] ?? 0 : meter.out * 150;
     const glow = glowOf(swing);
-    t.style.setProperty("--glow", (0.25 + 0.75 * glow).toFixed(3));
+    setVar(t, "--glow", (0.25 + 0.75 * glow).toFixed(3));
   }
   // The board glows with its link: the pedal's swing (4 V is full), or V1's (150 V).
   if (S.board === 1 && ctx) {
@@ -982,24 +992,23 @@ function frame() {
     ui.board.glow(Math.min(1, Math.log10(1 + (v * 150) / full) / Math.log10(151)));
   }
   push += (meter.out - push) * 0.35;
-  for (const c of ui.cones) c.style.setProperty("--push", push.toFixed(3));
+  for (const c of ui.cones) setVar(c, "--push", push.toFixed(3));
   if (stage3d && S.stage && !rack.isOpen()) {
     const pre = ampOf(S.amp).stages.map((_, i) => glowOf(meter.levels[offset + i] ?? 0));
     stage3d.update({ pre, power: glowOf(meter.out * 150), push, ...(analyser ? lightLevels(db, fr.sampleRate) : { lowMid: 0, high: 0 }) });
     stage3d.render();
   }
   const loadText = ui.load.lastElementChild;
-  if (loadText) loadText.textContent = `${ctx ? `${Math.round(meter.load * 100)}%` : "--"} · ${S.quality === "eco" ? "2×" : "4×"}`;
+  if (loadText instanceof HTMLElement) setText(loadText, `${ctx ? `${Math.round(meter.load * 100)}%` : "--"} · ${S.quality === "eco" ? "2×" : "4×"}`);
   ui.load.classList.toggle("warn", meter.load > 0.7);
   ui.load.classList.toggle("hot", meter.load > 1);
   showHop(threads?.state() ?? null);
   // Each slot's share of the audio thread, on its tile (split across threads, the hop says each thread's).
   for (const [id, el] of ui.loadEls) {
     const i = chainIds.indexOf(id), v = i < 0 || !ctx ? null : meter.slots?.[i] ?? null;
-    el.textContent = v === null ? "--" : `${Math.round(v * 100)}%`;
+    setText(el, v === null ? "--" : `${Math.round(v * 100)}%`);
     el.classList.toggle("warn", (v ?? 0) > 0.3);
   }
-  requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 

@@ -31,8 +31,8 @@ export function helperAt(who: "ester" | "mervin", t: Timeline, ends: "green" | "
   const secs = Math.max(0, ((t.endedAt ?? now) - (t.startedAt ?? now)) / 1000);
   const red = t.phase === "red" || (t.phase === "running" && ends === "red");
   if (who === "mervin") return { phase: t.phase, lines: BOARD, hold: [], startedAt: t.startedAt, endedAt: t.endedAt };
-  const tests = TESTS.filter((x) => done || x.at <= secs).map((x) => (red && x.at === BREAK.at ? BREAK : x).line);
-  const stages = each ? [101, 102, 103].filter((_, i) => done || secs > 15 + i * 30).map((pr) => (red && pr === 103 ? `stage 3 #${pr}: the board breaks apps/repos: bun test` : `stage ${pr - 100} #${pr}: ok`)) : [];
+  const tests = TESTS.flatMap((x) => (done || x.at <= secs ? [(red && x.at === BREAK.at ? BREAK : x).line] : []));
+  const stages = each ? [101, 102, 103].flatMap((pr, i) => (done || secs > 15 + i * 30 ? [red && pr === 103 ? `stage 3 #${pr}: the board breaks apps/repos: bun test` : `stage ${pr - 100} #${pr}: ok`] : [])) : [];
   const verdict = done ? (red ? ["Ester says hold: #103"] : ["Ester says: the stack is green"]) : [];
   return { phase: t.phase, lines: [...BOARD, ...tests, ...stages, ...verdict], hold: done && red ? [103] : [], startedAt: t.startedAt, endedAt: t.endedAt };
 }

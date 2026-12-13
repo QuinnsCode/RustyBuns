@@ -222,7 +222,8 @@ async function lastTouched(tree: string): Promise<number> {
   const commit = Number(await run(["git", "-C", tree, "log", "-1", "--format=%ct"])) * 1000 || 0;
   const index = await run(["git", "-C", tree, "rev-parse", "--path-format=absolute", "--git-path", "index"]);
   const changed = (await run(["git", "-C", tree, "ls-files", "-m", "-o", "--exclude-standard"])).split("\n").filter(Boolean);
-  const times = await Promise.all([index, ...changed.map((f) => path.join(tree, f))].filter(Boolean).map(async (p) => { try { return (await lstat(p)).mtimeMs; } catch { return 0; } }));
+  const mtime = async (p: string) => { try { return (await lstat(p)).mtimeMs; } catch { return 0; } };
+  const times = await Promise.all([index, ...changed.map((f) => path.join(tree, f))].flatMap((p) => (p ? [mtime(p)] : [])));
   return Math.max(commit, ...times);
 }
 

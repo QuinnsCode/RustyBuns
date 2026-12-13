@@ -49,6 +49,7 @@
 import { fail, json, type Body, type Env, readBody } from "./env.ts";
 import { actingAs, queuedByToken } from "./identity.ts";
 import { TIERS, forgetTiers, multOf, tierById } from "./tiers.ts";
+import { field } from "@rustybuns/util/guard";
 
 export const ACTIONS = ["reject", "log", "flag", "queue"] as const;
 export type Action = (typeof ACTIONS)[number];
@@ -150,7 +151,7 @@ async function rules(env: Env) {
 /** Where `user` stands under each per-person rule in its current window. */
 export async function usage(env: Env, user: string) {
   const now = Date.now(), mult = await multOf(env, `@${user}`);
-  return Promise.all([...(await rules(env)).values()].filter((r) => r.per === "user").map(async (r) => {
+  return Promise.all((await rules(env)).values().filter((r) => r.per === "user").map(async (r) => {
     const span = r.window_s * 1000, win = Math.floor(now / span) * span;
     const row = await env.DB.prepare("SELECT count FROM limit_hits WHERE rule = ? AND who = ? AND win = ?").bind(r.name, `@${user}`, win).first<{ count: number }>();
     return { name: r.name, label: r.label, what: r.what, max: r.max * mult, window_s: r.window_s, on: r.enabled, used: row?.count ?? 0, resets_at: win + span };
@@ -378,7 +379,7 @@ function what(j: Pick<Job, "path" | "body">) {
   if (fork) return `fork of ${decodeURIComponent(fork[1])}`;
   const run = repoRun(j.path);
   if (run) return `${run[3] === "preview" ? "preview of" : "dependency check of"} ${decodeURIComponent(run[1])}/${decodeURIComponent(run[2])}`;
-  try { const b = JSON.parse(j.body ?? "{}"); if (typeof b.repo === "string") return b.repo; } catch {}
+  try { const repo = field(JSON.parse(j.body ?? "{}"), "repo"); if (typeof repo === "string") return repo; } catch {}
   return j.path.replace(/^\/api/, "");
 }
 

@@ -4,6 +4,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { arr, obj, opt, str } from "../packages/util/src/guard.ts";
+import { readManifest } from "../packages/cli/src/manifest.ts";
 
 export type Installed = { name: string; version: string; scripts: string[] };
 
@@ -46,7 +47,8 @@ export const USUAL_INSTALL = new Set(["esbuild", "workerd", "sharp", "@parcel/wa
 
 /** The app's own install scripts (it runs them on install too). */
 export function ownInstallScripts(dir: string): string[] {
-  try { const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")); return LIFECYCLE.filter((s) => pkg.scripts?.[s]); } catch { return []; }
+  const scripts = readManifest(dir)?.scripts ?? {};
+  return LIFECYCLE.filter((s) => scripts[s]);
 }
 
 /** Places under the real home worth a ⚠️ if anything tried to read them: logins, keys, browsers. */

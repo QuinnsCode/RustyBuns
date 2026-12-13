@@ -74,6 +74,8 @@ export function findings(text: string): [number, string, string][] {
     if (type && !promisesNothing(type)) return hit(`parsed value asserted as ${type.length > 50 ? type.slice(0, 50) + "…" : type}`);
     // `const x = await y.json();` with no annotation is `any`.
     if (/\b(const|let)\s+[\w{}, ]+\s*=\s*(await\s+)?[\w.()]+\.json\(\)\s*;?\s*$/.test(line) && !/:\s*[\w{]/.test(line.split("=")[0]!)) return hit("`.json()` kept as `any`");
+    // `const x = JSON.parse(…)` with no annotation and no cast is `any` too (not inside a string: a code patch).
+    if (/(?<!["'`])\b(?:const|let)\s+[^=:]+?\s*=\s*JSON\.parse\(/.test(line) && !asserted(line)) return hit("`JSON.parse` kept as `any`");
   });
   return out;
 }

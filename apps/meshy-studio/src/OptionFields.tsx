@@ -71,22 +71,24 @@ export function OptionFields({ source, value, base, onSet, disabled }: {
         </div>
         {groupFields("Model")}
       </section>
-      {groups.filter((g) => g !== "Model").map((g) => {
+      {groups.flatMap((g) => {
+        if (g === "Model") return [];
         const fields = groupFields(g);
-        return fields.length ? <section key={g} className="group"><h3>{g}</h3>{fields}</section> : null;
+        return fields.length ? [<section key={g} className="group"><h3>{g}</h3>{fields}</section>] : [];
       })}
     </div>
   );
 
   function groupFields(g: string) {
-    return OPTION_DEFS.filter((d) => d.group === g && (!d.when || d.when(merged, source))).map((d) => {
+    return OPTION_DEFS.flatMap((d) => {
+      if (d.group !== g || (d.when && !d.when(merged, source))) return [];
       const overridden = card && d.key in value;
       const own = value[d.key];
       const current = card ? (overridden ? own : undefined) : own;
       const sel = card && !overridden ? "inherit" : current === null || current === undefined ? "" : String(current);
       const parse = (v: string): unknown => v === "inherit" ? undefined : v === "" ? (card ? null : undefined)
         : d.kind === "bool" ? v === "true" : d.key === "decimation_mode" ? Number(v) : v;
-      return (
+      return [(
         <div className="field" key={d.key}>
           <span className="flabel">{d.label}{overridden && <span className="tag dim" title="Set on this card">card</span>}</span>
           <span className="fval">
@@ -110,7 +112,7 @@ export function OptionFields({ source, value, base, onSet, disabled }: {
             {d.hint && <span className="muted small hint">{d.hint}</span>}
           </span>
         </div>
-      );
+      )];
     });
   }
 }

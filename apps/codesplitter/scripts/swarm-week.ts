@@ -108,15 +108,15 @@ if (import.meta.main) {
   const at = (iso: string | null) => (iso ? Math.round((+new Date(iso) - start) / MIN) : null);
   const clip = (s: [number, number | null][], z: number | null): [number, number][] =>
     s.map(([a, b]): [number, number] => [Math.round((a - start) / MIN), Math.round(((b ?? (z !== null ? z * MIN + start : end)) - start) / MIN)])
-      .map(([a, b]): [number, number] => [a, z !== null ? Math.min(b, z) : b]).filter(([a, b]) => b > a);
-  const rows: (WeekRow & { f?: string[] })[] = [...detail.values()].filter((d) => nums.includes(d.number)).map((d) => {
+      .flatMap(([a, b]): [number, number][] => { const e = z !== null ? Math.min(b, z) : b; return e > a ? [[a, e]] : []; });
+  const rows: (WeekRow & { f?: string[] })[] = detail.values().filter((d) => nums.includes(d.number)).map((d) => {
     const opened = +new Date(d.createdAt), z = at(d.mergedAt ?? d.closedAt), f = files.get(d.number) ?? [];
     const commits = d.commits.nodes.map((c) => c.commit);
     const fixes = [
       ...commits.filter((c) => conflictCommits([c.messageHeadline])).map((c) => +new Date(c.committedDate)),
       ...d.timelineItems.nodes.map((n) => +new Date(n.createdAt)),
     ].filter((t) => t >= opened);
-    const under = moves.filter((m) => m.files.some((x) => f.includes(x))).map((m) => m.at);
+    const under = moves.flatMap((m) => (m.files.some((x) => f.includes(x)) ? [m.at] : []));
     let g = gitSpans(fixes, opened, under);
     if (z === null && d.mergeable === "CONFLICTING") g = [...g, [Math.max(opened, ...g.map(([, b]) => b)), end]];
     const last = Math.max(opened, ...commits.map((c) => +new Date(c.committedDate)));
@@ -126,7 +126,7 @@ if (import.meta.main) {
     };
     if (f.length) row.f = f;
     return row;
-  }).sort((a, b) => a.n - b.n);
+  }).toArray().sort((a, b) => a.n - b.n);
   // Only the shared files many PRs touched (the ones a crowd piles into) keep their names, as indexes into `hot`.
   const touched = new Map<string, number>();
   for (const r of rows) for (const f of r.f ?? []) touched.set(f, (touched.get(f) ?? 0) + 1);

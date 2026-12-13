@@ -173,7 +173,8 @@ export class TouchControls {
     const caps = f.seated ? f.caps : null;
     const key = caps ? JSON.stringify(caps.map((c) => [c.code, c.midi])) : "";
     if (key !== this.shown) { this.shown = key; this.draw(caps ?? []); }
-    const held = new Set([...f.held].filter((by) => by.startsWith("touch:")).map((by) => by.slice(6)));
+    const held = new Set<string>();
+    for (const by of f.held) if (by.startsWith("touch:")) held.add(by.slice(6));
     for (const [code, el] of this.keyEls) el.classList.toggle("on", held.has(code));
   }
 

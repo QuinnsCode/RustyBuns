@@ -161,7 +161,7 @@ export function mountSoundCard(into: HTMLElement): HTMLButtonElement {
         },
       },
     ]);
-    Object.assign(window, { qsound: { open: openSoundCard, close: closeSoundCard, card, state: () => ({ open: !!sheet && !sheet.hidden, card: card(), channels: live?.inp?.channels() ?? 0, levels: live?.inp?.levels() ?? [] }) } });
+    Object.assign(window, { qsound: { open: openSoundCard, close: closeSoundCard, card, state: () => ({ open: !!sheet && !sheet.hidden, card: card(), channels: live?.inp?.channels() ?? 0, levels: live?.inp?.levels() ?? [], ctx: live?.ctx.state ?? "none" }) } });
   }
   return b;
 }

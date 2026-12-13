@@ -42,9 +42,19 @@ dark and give themselves away when they fire.
 Dart 4 supply and 25 s, a Maul 6 and 35 s, a Warden 5 and 30 s, a Kite 3 and 20 s (Theater only). Pick the ship and its
 card grows a row: the queue (up to 5) as craft in progress rings, tap one to take it off with its supply back, and a
 button per wing. A finished wing waits on deck until you launch it. A quick battle, the Armada and every Chase battle
-start each side with 12 supply; the lessons start with none. Supply only comes in: held strongpoints, and (next)
+start each side with 12 supply; the lessons start with none. Supply only comes in: held strongpoints, and
 tenders. Code adds it through one door, `addSupply(w, side, n)` in `src/sim/world.ts`; a yard spends it with
 `queueWing` and gives it back with `cancelWing`. The Liberation's yards only replace what it loses (never more wings than it started with), and a carrier spooling its jump drive builds nothing. Hangar spares (`reserve`) still rebuild a wiped wing on top of that.
+
+**Tenders (the supply line):** **Shift+T** (or the parcel button, in any battle with supply) calls a Provender tender;
+it comes out of the lane 30 s later (astern of the flagship, or at the lane in the Theater). Calling is free, one on the
+way at a time. It has no guns, a thick point-defence screen and a soft hull, and makes for the flagship (else the
+nearest yard). Docked beside a slow hull (within 300 m, times the map's spread) it pays its 10 supply into the yards at
+1 a second, fills the racks of that hull's bombers within reach, sends wings that land there straight back up, and
+patches the hull's shields. The Liberation calls its own when it runs short of supply with a yard left; the comms call it
+out of the lane, and one killed before it docks is called out too. Its own tenders never keep a battle going: the win
+counts only their fighting hulls. Code: `TENDER`, `callTender`, `stepTenders` in `src/sim/world.ts`, `rimTenders` in
+`src/sim/ai.ts`; the hull is a placeholder on the sensor ship's build (`PROVENDER` in `src/view/sheets.ts`).
 
 **Chase to the Core (the campaign):** the Liberation is running down a chain of five systems to its Core. Each system is one
 battle in three phases: the **picket** (their scouts; leave them alive and the last phase knows you're coming), **the

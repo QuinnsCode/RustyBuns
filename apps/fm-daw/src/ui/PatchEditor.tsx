@@ -3,6 +3,7 @@
 import { ALGOS, OPS, P, LFO_DIV_LABELS } from "../engine/params.ts";
 import type { TrackDoc } from "../project.ts";
 import { SOUNDS, type Sound } from "../sounds.ts";
+import { machineVoice, type MachineVoice } from "../machine-knobs.ts";
 import { Slider } from "./Slider.tsx";
 
 export function PatchEditor(props: {
@@ -22,6 +23,7 @@ export function PatchEditor(props: {
   const p = t.params;
   const algo = ALGOS[p[P.ALGO] | 0];
   const analog = p[P.MODE] >= 0.5;
+  const machine = machineVoice(t);
   return (
     <section className="patch" style={{ "--track": props.color } as React.CSSProperties} aria-label={`${t.name} sound`}>
       <header className="patch-head">
@@ -47,6 +49,8 @@ export function PatchEditor(props: {
           <button className="ghost" onClick={props.onReset}>Reset</button>
         </div>
       </header>
+
+      {machine && <MachineKnobs voice={machine} p={p} onParam={onParam} />}
 
       {analog ? <AnalogVoice p={p} onParam={onParam} /> : <>
       <div className="algos" role="radiogroup" aria-label="Algorithm">
@@ -107,6 +111,32 @@ export function PatchEditor(props: {
         </fieldset>
       </div>
     </section>
+  );
+}
+
+/** The old machine's own knobs over the patch below (src/machine-knobs.ts): one move sets every value behind it. */
+function MachineKnobs({ voice, p, onParam }: { voice: MachineVoice; p: number[]; onParam(i: number, v: number): void }) {
+  const STEPS = 1000;
+  return (
+    <div className="voice machine-knobs">
+      <fieldset className="op carrier">
+        <legend><span className="silk">{voice.name}</span> <span className="role">machine knobs · accent is the step's velocity</span></legend>
+        {voice.knobs.map((k) => {
+          const toPos = (v: number) => k.log ? Math.log(v / k.min) / Math.log(k.max / k.min) : (v - k.min) / (k.max - k.min);
+          const fromPos = (x: number) => k.log ? k.min * Math.pow(k.max / k.min, x) : k.min + x * (k.max - k.min);
+          const v = k.get(p);
+          return (
+            <label key={k.label} className="fader" title={k.title}>
+              <span className="silk">{k.label}</span>
+              <input type="range" min={0} max={STEPS} step={1} aria-label={`${voice.name} ${k.label}`}
+                value={Math.round(Math.min(Math.max(toPos(v), 0), 1) * STEPS)}
+                onChange={(e) => { for (const [i, x] of k.set(p, fromPos(Number(e.currentTarget.value) / STEPS))) onParam(i, x); }} />
+              <output>{k.format(v)}</output>
+            </label>
+          );
+        })}
+      </fieldset>
+    </div>
   );
 }
 

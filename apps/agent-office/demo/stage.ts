@@ -15,7 +15,7 @@ import { cameraOf, logFile, record } from "../live/camera.ts";
 import { asksRoute, answerAsk, outboundRoute, pendingAsks } from "../live/floorguard.ts";
 import { checksWatch } from "../live/checks-done.ts";
 import { boxRoute } from "../sandbox/server.ts";
-import { fakeGitHub } from "./fake-github.ts";
+import { fakeGitHub, RED_LOG, type FakeChecks } from "./fake-github.ts";
 import { esc } from "@rustybuns/util";
 import { json } from "@rustybuns/util/http";
 import { RINGS, RUN_SECONDS, TALLY, helperAt, lineAt, type Timeline } from "./runs.ts";
@@ -35,6 +35,14 @@ interface World {
   queued: string[];
   helpers: Record<"ester" | "mervin", Timeline>;
   checks: ReturnType<typeof checksWatch>;
+  /** the stage's clock runs this far ahead of the wall's (POST /__stage/clock?add=ms) */
+  clock: { ahead: number };
+  /** the office's task queue, as the checks watch fills it */
+  tasks: { title?: string; status: string; prompt: string }[];
+  /** workers whose terminal a prompt doesn't reach (it is tried again on the next look) */
+  deaf: Set<string>;
+  /** the office restarts: a fresh watch, nothing remembered */
+  restart(): void;
 }
 
 const toast = () => {};
@@ -50,7 +58,8 @@ async function waiting(w: World): Promise<string[]> {
 async function build(name: string, now = Date.now()): Promise<World> {
   const sc = SCENARIOS[name]!;
   const dir = mkdtempSync(path.join(tmpdir(), "office-demo-"));
-  const gh = fakeGitHub(), secrets = fileSecrets(dir);
+  const clock = { ahead: 0 }, at = () => Date.now() + clock.ahead;
+  const gh = fakeGitHub(at), secrets = fileSecrets(dir);
   const setup = connections({ dir, clientId: sc.signIn ? "Iv1.demo" : "", secrets, fetch: (u, i) => fetch(u, i), web: gh.base, api: gh.base, wait: () => Bun.sleep(400) });
   // accounts are seeded the way a sign-in leaves them: the list on disk, the token in the (temp) secrets
   for (const a of sc.accounts) {
@@ -63,14 +72,31 @@ async function build(name: string, now = Date.now()): Promise<World> {
   const timeline = (r: (typeof sc)["ester"]): Timeline => r.phase === "idle" ? { phase: "idle" }
     : r.phase === "running" ? { phase: "running", startedAt: now - (r.age ?? 0) * 1000 }
     : { phase: r.phase, startedAt: now - RUN_SECONDS * 1000 - 5000, endedAt: now - 5000 };
-  // Ester's checks-done watch on the fake GitHub's GraphQL, every look let through (the office's waits 2 minutes between them)
-  const checks = checksWatch({ everyMs: 0, gql: (_d, query) => fetch(`${gh.base}/graphql`, { method: "POST", body: JSON.stringify({ query }) }).then((r) => r.text()),
-    log: async () => "apps 1/3\tbun test\t2026-12-05T10:00:00Z (fail) room setup > opens the door [5012ms]" });
-  const w: World = { name, dir, gh, setup, workers: sc.workers.map((x) => ({ ...x })), log: [], queued: [], helpers: { ester: timeline(sc.ester), mervin: timeline(sc.mervin) }, checks };
-  for (const x of sc.workers) if (x.pr) gh.checks(x.pr, "pending");
+  // the checks watch on the fake GitHub's GraphQL and the stage's clock, every look let through (the office's polls a minute
+  // apart); the desks' worktrees are where the stage says each worker sits, and a failed job's log names one test
+  let w!: World;
+  const watch = () => checksWatch({ everyMs: 0, nudgeMs: 0, now: at, gql: (_d, query) => fetch(`${gh.base}/graphql`, { method: "POST", body: JSON.stringify({ query }) }).then(async (r) => { if (!r.ok) throw new Error(`GitHub answered ${r.status}`); return r.text(); }),
+    log: async (_d, _run, job) => job === "2" ? RED_LOG : "", worktrees: async () => w.workers.map((x) => ({ path: deskOf(x), branch: x.branch ?? `office/${x.name.toLowerCase()}` })),
+    toast: (_f, m) => w.log.push(`Toast: ${m}`) });
+  const checks = watch();
+  w = { name, dir, gh, setup, workers: sc.workers.map((x) => ({ ...x })), log: [], queued: [], helpers: { ester: timeline(sc.ester), mervin: timeline(sc.mervin) }, checks, clock, tasks: [], deaf: new Set(), restart: () => { w.checks = watch(); } };
+  for (const x of sc.workers) if (x.pr) gh.checks(x.pr, "pending", { branch: x.branch });
   if (sc.ask) void push(w, sc.ask.who, sc.ask.command);
   if (sc.box) seedBox(w, sc.box, now);
   return w;
+}
+
+const isChecks = (s: string): s is FakeChecks => s === "pending" || s === "green" || s === "red" || s === "none";
+
+/** Where a demo worker's worktree is: the stage's `git worktree list` and its desk agree on it. */
+const deskOf = (x: DemoWorker) => `/demo/worktrees/${x.name.toLowerCase()}`;
+
+/** The floor the checks watch sees: the desks, their prompts landing in the log, and the task queue. */
+function floorOf(w: World) {
+  return { dir: w.dir,
+    workers: { list: () => w.workers.map((x) => ({ id: x.name, name: x.name, board: x.board, hiredAt: x.hiredAt, pr: x.pr ? { number: x.pr } : undefined, worktree: { path: deskOf(x) } })),
+      prompt: (id: string, text: string) => { if (w.deaf.has(id)) return "its terminal isn't up"; w.log.push(`${id} heard: ${text}`); return undefined; } },
+    queue: { state: () => ({ tasks: w.tasks }), add: (prompt: string, _by: string, title?: string) => { w.tasks.push({ title, status: "queued", prompt }); return undefined; } } };
 }
 
 const HOSTS = ["registry.npmjs.org:443", "api.anthropic.com:443", "github.com:443", "codeload.github.com:443"];
@@ -138,7 +164,7 @@ export async function startStage({ scenario, port = 0 }: { scenario: string; por
       const w = world, sc = SCENARIOS[w.name]!, now = Date.now();
       if (p === "/__stage/ws") return srv.upgrade(req, { data: { w } }) ? undefined : new Response("websocket", { status: 426 });
       if (p === "/__stage/state") return json({ scenario: w.name, about: sc.about, serves: sc.serves, scenarios: Object.fromEntries(names().map((n) => [n, { about: SCENARIOS[n]!.about, serves: SCENARIOS[n]!.serves }])),
-        workers: w.workers, log: w.log, queued: w.queued, waiting: (await waiting(w)).length > 0,
+        workers: w.workers, log: w.log, queued: w.queued, tasks: w.tasks.map((t) => t.title), waiting: (await waiting(w)).length > 0,
         screens: sc.screens, each: !!sc.each, keep: !!sc.keep, asking: pendingAsks().length });
       if (p === "/__stage/go" && m === "POST") {
         const n = url.searchParams.get("scenario") ?? "";
@@ -153,18 +179,38 @@ export async function startStage({ scenario, port = 0 }: { scenario: string; por
         return json({ ok: true });
       }
       if (p === "/__stage/checks" && m === "POST") {
-        // a PR's checks move on at the fake GitHub; then Ester looks, and whatever she tells a worker lands in the log
-        const pr = Number(url.searchParams.get("pr")), to = url.searchParams.get("to");
-        if (to !== "pending" && to !== "green" && to !== "red") return json({ error: "to is pending, green or red" }, 400);
-        if (!w.workers.some((x) => x.pr === pr)) return json({ error: `no worker has PR ${pr}` }, 400);
-        w.gh.checks(pr, to, url.searchParams.get("head") ?? undefined);
+        // a PR's checks move on at the fake GitHub (a new ?head= is a push, ?close=1 merges it); then a look or a nudge
+        // says it, and whatever the office tells a worker lands in the log
+        const q = url.searchParams, pr = Number(q.get("pr")), to = q.get("to") ?? "pending";
+        if (!Number.isInteger(pr) || pr < 1) return json({ error: "pr is a number" }, 400);
+        if (q.get("close") === "1") { w.gh.close(pr); return json({ ok: true }); }
+        if (!isChecks(to)) return json({ error: "to is pending, green, red or none" }, 400);
+        w.gh.checks(pr, to, { oid: q.get("head") ?? undefined, branch: q.get("branch") ?? undefined, title: q.get("title") ?? undefined, draft: q.has("draft") ? q.get("draft") === "1" : undefined });
         return json({ ok: true });
       }
-      if (p === "/__stage/look" && m === "POST") {
-        const workers = { list: () => w.workers.map((x) => ({ id: x.name, name: x.name, pr: x.pr ? { number: x.pr } : undefined })),
-          prompt: (id: string, text: string) => { w.log.push(`${id} heard: ${text}`); return undefined; } };
-        return json({ sent: await w.checks.pass([{ dir: w.dir, workers }]) });
+      if (p === "/__stage/restart" && m === "POST") { w.restart(); return json({ ok: true }); }
+      if (p === "/__stage/github" && m === "POST") { w.gh.down(url.searchParams.get("down") === "1"); return json({ ok: true }); }
+      if (p === "/__stage/clock" && m === "POST") {
+        w.clock.ahead += Number(url.searchParams.get("add")) || 0;
+        return json({ ahead: w.clock.ahead });
       }
+      if (p === "/__stage/seat" && m === "POST") {
+        // a worker sits down (a hire, a fixer), moves to a branch, goes deaf, or goes home
+        const q = url.searchParams, who = q.get("who") ?? "";
+        if (!who) return json({ error: "who" }, 400);
+        if (q.get("home") === "1") { w.workers = w.workers.filter((x) => x.name !== who); return json({ ok: true }); }
+        let x = w.workers.find((y) => y.name === who);
+        if (!x) w.workers.push(x = { name: who, state: "working", task: q.get("task") ?? "Fix a red PR", hiredAt: new Date(Date.now() + w.clock.ahead).toISOString() });
+        if (q.has("branch")) x.branch = q.get("branch")!;
+        if (q.has("pr")) x.pr = Number(q.get("pr")) || undefined;
+        if (q.get("rehire") === "1") x.hiredAt = new Date(Date.now() + w.clock.ahead + 1).toISOString();
+        if (q.has("deaf")) q.get("deaf") === "1" ? w.deaf.add(who) : w.deaf.delete(who);
+        return json({ ok: true });
+      }
+      // the backstop poll's look, and GitHub's webhook as the office's router takes it (live/checks-board.ts)
+      if (p === "/__stage/look" && m === "POST") return json({ sent: await w.checks.pass([floorOf(w)]) });
+      if (p === "/__rb/checks/nudge" && m === "POST") return json({ sent: await w.checks.nudge(() => [floorOf(w)]) }, 202);
+      if (p === "/__rb/checks" && m === "GET") { const h = w.checks.health(); return json({ running: true, alarms: w.checks.alarms(), lastPass: h.lastPass, lastError: h.lastError || undefined }); }
       if (p === "/__stage/type" && m === "POST") {
         // the person typing the code at github.com/login/device: the fake GitHub starts accepting it
         const code = (await waiting(w))[0];

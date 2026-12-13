@@ -31,7 +31,7 @@ export function memoryBucket(): Bucket {
     get: async (key) => { const b = all.get(key); return b ? { arrayBuffer: async () => b.slice().buffer } : null; },
     put: async (key, bytes) => { all.set(key, bytes.slice()); },
     delete: async (key) => { all.delete(key); },
-    list: async ({ prefix }) => ({ objects: [...all].filter(([k]) => k.startsWith(prefix)).map(([key, b]) => ({ key, size: b.length })) }),
+    list: async ({ prefix }) => ({ objects: all.entries().filter(([k]) => k.startsWith(prefix)).map(([key, b]) => ({ key, size: b.length })).toArray() }),
   };
 }
 

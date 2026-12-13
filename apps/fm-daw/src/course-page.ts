@@ -3,8 +3,7 @@
 // paths.ts's LESSON_GROUPS, the one the door's Learn card and each lesson's card read, so they never disagree.
 import "./brand.css";
 import { addCommands } from "@rustybuns/util/commands";
-import { mountShell, settingsMenu } from "./shell.ts";
-import { LOOKS } from "./ui/theme.ts";
+import { mountShell } from "./shell.ts";
 import { COURSE_MINUTES, ICON, iconSvg, LESSON_GROUPS, LESSONS, pathOf } from "./paths.ts";
 import { lessonsDone } from "./lessons-done.ts";
 
@@ -66,4 +65,4 @@ addCommands([
   { name: "qcourse_print", title: "Print the course", group: "Qollab Studio", description: "Opens the browser's print dialog for this page.", agent: false, execute: () => print() },
 ]);
 // the shared bar (shell.ts): the logo home (the old Front door link), the page's name, the look in settings; its search is Cmd+K
-settingsMenu(mountShell({ name: "The course", search: "Course…" }), LOOKS);
+mountShell({ name: "The course", search: "Course…" });

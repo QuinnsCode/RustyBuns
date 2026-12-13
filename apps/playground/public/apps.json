@@ -13,6 +13,7 @@
     "app": "codesplitter",
     "stage": 3,
     "best": ["desktop"],
+    "genre": "dev",
     "group": "gateway"
   },
   {
@@ -36,8 +37,10 @@
     "line": "A toy-soldier shooter fought in a codebase: the repo is the level, its files the buildings, up to 64 to a battle.",
     "play": "https://git-recon.notryanquinn.workers.dev",
     "app": "git-recon",
+    "font": "Permanent Marker",
     "stage": 2,
     "best": ["desktop", "gamepad"],
+    "genre": "shooter",
     "group": "games"
   },
   {
@@ -47,6 +50,8 @@
     "app": "two-fronts",
     "stage": 2,
     "best": ["desktop"],
+    "genre": "shooter",
+    "font": "Saira Stencil One",
     "group": "games"
   },
   {
@@ -54,9 +59,11 @@
     "line": "3D hide and seek in all 63 national parks, from Half Dome to Old Faithful; each player is sent only what they can see. Headed to the App Store first.",
     "play": "https://park-hide-seek.notryanquinn.workers.dev",
     "app": "park-hide-seek",
+    "font": "Lacquer",
     "download": "park-hide-seek-v",
     "stage": 3,
     "best": ["phone", "tablet", "desktop"],
+    "genre": "party",
     "group": "games"
   },
   {
@@ -64,8 +71,10 @@
     "line": "A giant riderless fingerboard on park terrain: vert, grinds and rails, or the rocket roadster skin whose jets fire with every trick.",
     "play": "https://skatetechpark.notryanquinn.workers.dev",
     "app": "skate-tech-park",
+    "font": "Rock 3D",
     "stage": 2,
     "best": ["desktop"],
+    "genre": "sports",
     "group": "games"
   },
   {
@@ -75,6 +84,7 @@
     "app": "alien-disc-golf",
     "stage": 2,
     "best": ["desktop", "gamepad"],
+    "genre": "sci-fi",
     "group": "games"
   },
   {
@@ -82,8 +92,11 @@
     "line": "The live multiplayer game Rusty Buns was first built for.",
     "play": "https://druids-curse-votv.notryanquinn.workers.dev",
     "image": "https://druids-curse-votv.notryanquinn.workers.dev/og/default.png",
+    "cover": "druids-curse",
+    "font": "Uncial Antiqua",
     "stage": 3,
     "best": ["desktop"],
+    "genre": "fantasy",
     "group": "games"
   },
   {
@@ -91,9 +104,11 @@
     "line": "A spy game in the dark: scan a Gaussian-splat room, run the missions in your dossier and find 100 things in the fewest shots.",
     "play": "https://supersplatspyshot.notryanquinn.workers.dev",
     "app": "splat-spray",
+    "font": "Bebas Neue",
     "download": "splat-spray-v",
     "stage": 2,
     "best": ["phone", "desktop"],
+    "genre": "spy",
     "group": "games"
   },
   {
@@ -103,6 +118,7 @@
     "app": "excalibrawl",
     "stage": 2,
     "best": ["phone", "tablet", "desktop"],
+    "genre": "fighter",
     "group": "games"
   },
   {
@@ -113,6 +129,8 @@
     "download": "hippo-tycoon-v",
     "stage": 2,
     "best": ["phone", "tablet", "desktop", "gamepad"],
+    "genre": "sim",
+    "font": "Playfair Display",
     "group": "games"
   },
   {
@@ -120,8 +138,10 @@
     "play": "https://mythic-masters.notryanquinn.workers.dev",
     "line": "A 3D arena brawler of 76 folklore beasts where mass and height are real, from a 6 kg jackalope to a tonne of lake monster.",
     "app": "mythic-masters",
+    "font": "Grenze Gotisch",
     "stage": 1,
     "best": ["desktop", "gamepad"],
+    "genre": "fighter",
     "group": "games"
   },
   {
@@ -131,6 +151,7 @@
     "app": "delayed-reaction",
     "stage": 1,
     "best": ["phone"],
+    "genre": "rhythm",
     "group": "games"
   },
   {
@@ -140,6 +161,7 @@
     "app": "splat-rooms",
     "stage": 2,
     "best": ["desktop"],
+    "genre": "puzzle",
     "group": "games"
   },
   {
@@ -149,6 +171,7 @@
     "app": "what-would-fantano-say",
     "stage": 2,
     "best": ["phone", "desktop"],
+    "genre": "quiz",
     "group": "games"
   },
   {
@@ -158,6 +181,7 @@
     "app": "auto-rig",
     "stage": 2,
     "best": ["desktop"],
+    "genre": "3d",
     "group": "apps"
   },
   {
@@ -166,6 +190,7 @@
     "app": "tscircuit-desktop",
     "stage": 2,
     "best": ["desktop"],
+    "genre": "dev",
     "group": "apps"
   },
   {
@@ -176,6 +201,8 @@
     "download": "fm-daw-v",
     "stage": 2,
     "best": ["desktop"],
+    "genre": "music",
+    "font": "Anton",
     "group": "apps"
   },
   {
@@ -192,6 +219,7 @@
     "app": "geoboxq",
     "stage": 3,
     "best": ["desktop", "tablet"],
+    "genre": "data",
     "group": "apps"
   },
   {
@@ -200,6 +228,7 @@
     "app": "motion-midi",
     "stage": 2,
     "best": ["desktop"],
+    "genre": "music",
     "group": "apps"
   },
   {
@@ -208,6 +237,7 @@
     "app": "at-lens",
     "stage": 2,
     "best": ["desktop", "tablet"],
+    "genre": "data",
     "group": "apps"
   },
   {
@@ -223,6 +253,7 @@
     "app": "sharesplat",
     "stage": 1,
     "best": ["phone", "desktop"],
+    "genre": "3d",
     "group": "apps"
   },
   {
@@ -239,6 +270,7 @@
     "app": "qcrm",
     "stage": 2,
     "best": ["desktop", "tablet"],
+    "genre": "business",
     "group": "apps"
   },
   {
@@ -255,6 +287,7 @@
     "note": "Inside every game here: press With friends",
     "stage": 3,
     "best": ["phone", "tablet", "desktop"],
+    "genre": "music",
     "group": "apps"
   },
   {
@@ -271,6 +304,7 @@
     "note": "Run it yourself, from source",
     "stage": 2,
     "best": ["desktop", "phone"],
+    "genre": "dev",
     "group": "apps"
   },
   {
@@ -287,6 +321,7 @@
     "note": "Runs on your own machine",
     "stage": 2,
     "best": ["desktop"],
+    "genre": "data",
     "group": "apps"
   },
   {
@@ -296,6 +331,7 @@
     "note": "Desktop only, from source",
     "stage": 2,
     "best": ["desktop"],
+    "genre": "3d",
     "group": "apps"
   },
   {
@@ -305,6 +341,7 @@
     "note": "Desktop only, from source",
     "stage": 2,
     "best": ["desktop"],
+    "genre": "3d",
     "group": "apps"
   },
   {
@@ -323,6 +360,7 @@
     "download": "agent-office",
     "stage": 3,
     "best": ["desktop"],
+    "genre": "dev",
     "group": "apps"
   },
   {
@@ -332,14 +370,17 @@
     "app": "hello-world",
     "stage": 4,
     "best": ["phone", "tablet", "desktop"],
+    "genre": "dev",
     "group": "apps"
   },
   {
     "name": "Sound Guy Simulator",
     "line": "A first-person sound-crew sim on real numbers: carry the gear at its real weight, roll out the cable, wire power and signal, and aim the speakers, from a garage to an arena.",
     "app": "load-in",
+    "font": "Metal Mania",
     "stage": 1,
     "best": ["desktop"],
+    "genre": "sim",
     "group": "games"
   },
   {
@@ -356,6 +397,7 @@
     "app": "qview3d",
     "stage": 1,
     "best": ["desktop", "phone"],
+    "genre": "3d",
     "group": "apps"
   },
   {
@@ -365,6 +407,7 @@
     "app": "brianfloresblitzing",
     "stage": 3,
     "best": ["phone", "tablet", "desktop"],
+    "genre": "sports",
     "group": "apps"
   }
 ]

@@ -312,7 +312,7 @@ async function index(pages: Page[]) {
 
 async function addFiles(files: File[]) {
   try {
-    const more = await Promise.all(files.filter((f) => f.type.startsWith("image/")).map(pageFromFile));
+    const more = await Promise.all(files.flatMap((f) => f.type.startsWith("image/") ? [pageFromFile(f)] : []));
     if (!more.length) return;
     await ensureFaces();
     state.page = 0;

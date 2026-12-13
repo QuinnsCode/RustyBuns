@@ -1,6 +1,7 @@
 // An agent in a Qollab Studio jam room from the CLI: an MCP server on stdio that joins a sesh as its own player,
 // with an avatar and a name, and serves the same studio_* tools as the jam page's WebMCP (src/studio/agent.ts):
 // look around, sit at a spot, play notes, ask to play, make an instrument. It follows the sesh's floor like a person.
+// The event_* tools (src/studio/event-tools.ts) walk it to the room's marks and run routines, here on your machine.
 //
 //   bun apps/fm-daw/scripts/studio-mcp.ts --sesh https://<fm-daw host>/sesh/<name> [--name Bot] [--code <code>]
 //
@@ -13,6 +14,7 @@ import { randomAvatar } from "@rustybuns/util/avatar";
 import { help } from "../../../scripts/help.ts";
 import { seshFromPath } from "../src/sesh.ts";
 import { remotePlayer, studioTools } from "../src/studio/agent.ts";
+import { eventTools } from "../src/studio/event-tools.ts";
 import { McpMessage, mcpAnswer } from "@rustybuns/util/mcp";
 import { ROOMS, LIVE_ROOM } from "../src/studio/rooms/index.ts";
 
@@ -38,7 +40,8 @@ setTimeout(pingLeader, 200).unref();
 sock.addEventListener("message", (e) => { if (typeof e.data === "string") seat.hear(e.data); });
 sock.addEventListener("close", (e) => { console.error(`the sesh closed the socket (${e.code} ${e.reason})`); process.exit(e.code === 1000 ? 0 : 1); });
 
-const tools = studioTools(seat.player);
+const studio = studioTools(seat.player);
+const tools = [...studio, ...eventTools(seat.player, studio)];
 // one call at a time, in order: a play answers when its last note ends
 let queue = Promise.resolve();
 for await (const line of console) {

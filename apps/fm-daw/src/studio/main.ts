@@ -19,6 +19,7 @@ import { mountWay } from "../way.ts";
 import { mountYou, type Section } from "../you-menu.ts";
 import { joinOnce, pickedDone, pickedFor } from "../join-flow.ts";
 import { loadYou, setYou, youOnAccount } from "../you-keep.ts";
+import { pokePower, powerNow, powerState, setText } from "../power-watch.ts";
 import { characterDialog } from "./character.ts";
 import { FOLLOW_MS, invitedWords, LiveParty, partyFollow, partyFrom } from "./party.ts";
 import { getJson } from "@rustybuns/util/http";
@@ -30,7 +31,7 @@ import { doorWords, turnedAway, follow, friendOrder, fromLink, inviteLink, invit
 import { sideways } from "./picker.ts";
 import { mountSettings, row } from "./settings.ts";
 import { apply, loopBeats, roomGain, TOPS, type Live, type Op, type Project, type Tops } from "../project.ts";
-import { demoProject } from "../presets.ts";
+import { newProject } from "../presets.ts";
 import { AudioOut, CALL_SENDS, START_DB, dbToGain } from "../ui/audio.ts";
 import { startMidi } from "../ui/input.ts";
 import { DeskFeed, loadMsg, type HeardPlayer } from "../ui/load.ts";
@@ -56,7 +57,9 @@ import { brickWall, peerCeilingSetting } from "./limiter.ts";
 import { openInput, type CardInput } from "../sound-card.ts";
 import { connect, roomName, savedCode, saveCode, type Net, type NetStatus } from "../ui/net.ts";
 import { localMe, myKey, saveLook, savedLook } from "../ui/me.ts";
-import { type Answer, BODY_HZ, DRUM_KEYS, SIT_REACH, sitter, blendShot, body, cameraPose, orbitPose, gone, hear, hop, keyNote, nearSpot, newJam, sit, snapshot, spotOf, stand, step, toggleCam, trackFor, walkTo } from "./jam.ts";
+import { type Answer, BODY_HZ, DRUM_KEYS, SIT_REACH, sitter, blendShot, body, cameraPose, orbitPose, gone, hear, hop, keyNote, nearSpot, newJam, sit, snapshot, spotOf, stand, step, toggleCam, trackFor, walkOthers, walkTo } from "./jam.ts";
+import { trips } from "./marks.ts";
+import { eventTools } from "./event-tools.ts";
 import { figure, handsOn, type Figure } from "./figure.ts";
 import type { Aim } from "./fingers.ts";
 import { floorAt, keysReach, stagesOf, thingBox, wallPieces, type Spot, type StudioDef } from "./room.ts";
@@ -121,6 +124,7 @@ import { crossoverPanel } from "@rustybuns/gear/crossover-panel";
 import { CROSSOVER_STEPS } from "@rustybuns/gear/crossover-lesson";
 import { playWalkSet } from "./walk-set.ts";
 import { stageModel } from "./stage-model.ts";
+import { placedModel } from "./model-files.ts";
 import { NightAir } from "./night-air.ts";
 import { turnWheels } from "@rustybuns/models/monosynth";
 import { crowdFront, Dancers } from "./dancers.ts";
@@ -245,7 +249,7 @@ const netWords = (s: NetStatus) => s.state === "online" ? `${s.peers} in the ses
 // the keys track sounds like the instrument at the keys seat (keys-voice.ts)
 // (the seat that plays the keys track: a room's violins or brass seats play their own)
 const keysSpot = def.spots.find((s) => s.kind === "keys" && !s.made && (s.id === "keys" || /keys/i.test(s.track ?? ""))) ?? def.spots.find((s) => s.kind === "keys" && !s.made);
-let project: Project = withKeysVoice(withMonoBass(demoProject(), def.bass), keysSpot ? keysKind(keysSpot, keysAsked, def.keys) : null);
+let project: Project = withKeysVoice(withMonoBass(newProject(), def.bass), keysSpot ? keysKind(keysSpot, keysAsked, def.keys) : null);
 const keys = new Set<string>();
 const pad = loadPad(CONTROLS, [{ id: "sit", label: "Sit / stand up", button: 0 }, { id: "cam", label: "Camera", button: 3 }, { id: "show", label: "Show me: a lesson's next step", button: 2 }, { id: "rec", label: "Jam / Record", button: 9 }, ...RUN_PAD]);
 
@@ -303,6 +307,8 @@ function buildRoom() {
   scene.add(doorways(def, h, { wallOf: (wl) => surface(wallSurface(wl.material ?? "drywall"), wl.material ? undefined : def.colors.walls), casing: surface("wood", def.colors.trim), leaf: surface("wood", "#6e5034"), lever: surface("metal", "#b9bcc0"), glass }));
   // the Stage Builder's stages (#6053, #6622), as they were placed
   for (const st of stagesOf(def)) scene.add(stageModel(st));
+  // models brought in from files (model-files.ts), where the Stage Builder set them
+  for (const m of def.models ?? []) scene.add(placedModel(m));
   // a seat on a riser stands on its deck, and so does what's played there
   for (const s of def.spots) { const t = thing(s); t.position.y = floorAt(def, s.at[0], s.at[1]); scene.add(t); }
   // the control room behind the glass: soffits with the main monitors, dark wood, a cloud and bass traps (control-room.ts)
@@ -559,7 +565,9 @@ if (here) { useKit(gearKit(loadQuality())); buildRoom(); }
 const venue = new VenueSplat(scene, renderer);
 if (here) void venue.show(def.venue);
 const gfx = loadGraphics();
-const picture = runningLook(!here ? doorLook(loadQuality()) : def.outdoor ? openAir(renderer, scene, camera, def, loadQuality(), gearKitLook(loadQuality())) : dress(renderer, scene, camera, def, gfx), renderer, gfx);
+// battery (power.ts): idle or on battery the picture draws less; `busyNow` (set each frame) says something moves you would watch
+let busyNow = false;
+const picture = runningLook(!here ? doorLook(loadQuality()) : def.outdoor ? openAir(renderer, scene, camera, def, loadQuality(), gearKitLook(loadQuality())) : dress(renderer, scene, camera, def, gfx), renderer, gfx, () => powerNow(busyNow));
 // music first (graphics.ts): the picture steps down while frames run slow or the audio clock falls behind, and back up
 const watch = watchPicture(gfx, (r, level) => picture.run(r, level));
 // the subs' cones pump on the beat while the band plays
@@ -1250,10 +1258,10 @@ function switches(who: string, name: string) {
   row.className = "cans"; row.setAttribute("role", "group"); row.setAttribute("aria-label", `What ${name} may do`);
   // someone on the guest list has their role's grants: the list changes them, not these switches
   if (rights.guests?.guests[who]) {
-    row.textContent = `On the guest list: ${SWITCHES.filter(([c]) => has(c)).map(([, w]) => w).join(", ") || "Listen only"}`;
+    row.textContent = `On the guest list: ${SWITCHES.flatMap(([c, w]) => (has(c) ? [w] : [])).join(", ") || "Listen only"}`;
     return row;
   }
-  const now = () => SWITCHES.map(([c]) => c).filter(has);
+  const now = () => SWITCHES.flatMap(([c]) => (has(c) ? [c] : []));
   for (const [c, word] of SWITCHES) row.append(symbol(c, word, () => net?.grant({ t: "grant", who, can: has(c) ? now().filter((x) => x !== c) : [...now(), c] }), has(c)));
   row.append(symbol("listen", "Listen only", () => net?.grant({ t: "grant", who, can: [] }), !now().length));
   return row;
@@ -1363,6 +1371,12 @@ function drawMade() {
 // ---- what the room has added to it (addables.ts, #7529): 3D gear and app screens, the sesh's, for everyone in it ----
 const addedGroup = new THREE.Group();
 scene.add(addedGroup);
+// the room's own things (the live room's Eurorack wall, eurorack-wall.ts), drawn once: no one takes them away
+const roomOwn = new THREE.Group();
+for (const a of def.added ?? []) roomOwn.add(addedThing(a));
+scene.add(roomOwn);
+/** Everything added that a click can land on: the room's own, then the sesh's. */
+const allAdded = (): readonly Added[] => [...(def.added ?? []), ...(project.added ?? [])];
 /** The video screens' players (video-screen.ts, #7569): YouTube laid over its screen, a file on it, at the room's second. */
 const videos = here ? new VideoScreens(canvas, scene) : null;
 let addedKey = "";
@@ -1425,7 +1439,7 @@ function nearestVideo(): Added | null {
 }
 /** A screen's middle on the page, px, or null when it's behind you, off the page or more than 12 m off. */
 function addedOnScreen(key: string): [number, number] | null {
-  const a = (project.added ?? []).find((x) => x.key === key);
+  const a = allAdded().find((x) => x.key === key);
   if (!a || Math.hypot(a.at[0] - jam.me.x, a.at[1] - jam.me.z) > 12) return null;
   const v = screenMiddle(a).project(camera);
   if (v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1) return null;
@@ -1434,8 +1448,8 @@ function addedOnScreen(key: string): [number, number] | null {
 /** The app or video screen a tap or click at (x, y) lands on (within its panel's size on the page), or null. */
 function screenAt(x: number, y: number): Added | null {
   let best: Added | null = null, bestD = Infinity;
-  for (const a of project.added ?? []) {
-    if (a.form !== "app" && !ADDABLES[a.id].video) continue;
+  for (const a of allAdded()) {
+    if (a.form !== "app" && !ADDABLES[a.id].video && !ADDABLES[a.id].opens) continue;
     const p = addedOnScreen(a.key);
     if (!p) continue;
     const far = Math.max(1, Math.hypot(a.at[0] - jam.me.x, a.at[1] - jam.me.z)), reach = Math.max(40, 0.6 * innerHeight / far);
@@ -1607,19 +1621,23 @@ addCommands([
 // ---- an agent in the browser plays here too: WebMCP tools (and the Cmd/Ctrl+K palette) named studio_* ----
 const rights: Rights = { floor: null, grants: null, me: null, asked: null, guests: null };
 const back = lookBack((ago) => net?.rewind(ago));
+// event_travel's trips (marks.ts), walked a frame at a time in frame(): the sesh hears a go and a body, not ten bodies a second
+const walker = trips(jam, (e) => live(e));
 const player: Player = {
   jam, base: def, name,
   project: () => project,
   rights: () => ({ ...rights, floor: status.floor ?? null }),
   live: (e) => live(e),
-  edit: (op: Op) => { net?.send(op); groove(apply(project, op)); },
+  edit: (raw: Op) => { const stamped = net?.stamp(raw) ?? raw; net?.send(stamped); groove(apply(project, stamped)); },
   ask: (can) => net?.grant({ t: "ask", can }),
   rewind: back.rewind,
   wait: (ms) => new Promise((r) => setTimeout(r, ms)),
   clock: () => ({ ...band.clock.state(), behindMs: band.behind() }),
   beat: () => (band.synced ? band.beat() : null),
+  trips: walker,
 };
-addCommands(studioTools(player).map((t) => ({ group: "Studio", ...t })));
+const studioCmds = studioTools(player).map((t) => ({ group: "Studio", ...t }));
+addCommands([...studioCmds, ...eventTools(player, studioCmds)]);
 addCommands(graphicsCommands(graphicsDeps));
 // the PA's crossover, as its amps' DSP has it (#6473): heard through the room's PA once the speakers are up. A move is
 // the sesh's (whoever has the desk makes it, everyone hears it), except in the lesson, which stays on this page.
@@ -1935,6 +1953,7 @@ if (here) net = connect({
   onTakeBytes(m) { if (takes.add(m)) syncTakes(project); },
   hello: () => ({ key: myKey(), name }),
   token,
+  now: () => band.time(),
 });
 
 // ---- input ----
@@ -2554,7 +2573,7 @@ function frame(now: number) {
   const dt = Math.min(0.05, (now - last) / 1000), t = now / 1000;
   last = now;
   const gp = pad.poll();
-  if (gp.raw.length) states.poke();
+  if (gp.raw.length) { states.poke(); pokePower(); }
   if (states.isAway) { if (gp.raw.length) { states.away(false); lock(); } }
   else if (states.paused) { const card = states.active; if (card && padCard(gp, card, card.querySelector(".rs-resume")) === "start") play(); }
   else if (phase === "play" && here && gp.raw.includes(9) && !panelOpen()) pauseRoom();
@@ -2577,11 +2596,14 @@ function frame(now: number) {
       jam.me.yaw -= drag.x * s * ctl.lookX;
       jam.me.pitch = clamp(jam.me.pitch - drag.y * s * ctl.lookY * (ctl.invertY ? -1 : 1), -1.2, 1.1);
     }
-    const goal = tapGoal ? towardGoal(dt) : null;
-    step(jam, dt, { forward: on("KeyW") - on("KeyS") || -gp.left.y || -thumb.y || (goal?.forward ?? 0), right: on("KeyD") - on("KeyA") || gp.left.x || thumb.x || (goal?.right ?? 0), turn: -gp.right.x * k * ctl.lookX, run: runHeld(keys, gp.held) || stickRuns(thumb) });
+    // your own hands (or a tapped spot) take over from an agent's trip
+    if (tapGoal || on("KeyW") || on("KeyS") || on("KeyA") || on("KeyD") || gp.left.x || gp.left.y || thumb.x || thumb.y) walker.stop("you took over");
+    const trip = tapGoal ? null : walker.input(dt), goal = tapGoal ? towardGoal(dt) : trip;
+    step(jam, dt, { forward: on("KeyW") - on("KeyS") || -gp.left.y || -thumb.y || (goal?.forward ?? 0), right: on("KeyD") - on("KeyA") || gp.left.x || thumb.x || (goal?.right ?? 0), turn: -gp.right.x * k * ctl.lookX, run: runHeld(keys, gp.held) || stickRuns(thumb) || !!trip?.run });
   }
   const beat = musicOn() && band.synced ? band.beat() : null;
   dancers?.tick(t, beat);
+  walkOthers(jam, dt);
   pumpSubs(beat);
   if (moving.length) tickProps(moving, t);
   // a drum machine on a table runs its chase in sixteenths while the band plays
@@ -2589,13 +2611,14 @@ function frame(now: number) {
   if (running !== shownStep && hasDrumMachine) { shownStep = running; chaseSteps(scene, running); }
   // your body, about 10 a second while it changes, and once a second regardless so a late arrival sees you
   const b = body(jam), bs = JSON.stringify(b);
-  if (now - sentAt > 1000 / BODY_HZ && (bs !== sentBody || now - sentAt > 1000)) { live(b); sentAt = now; sentBody = bs; }
+  if (now - sentAt > 1000 / (walker.now() ? 1 : BODY_HZ) && (bs !== sentBody || now - sentAt > 1000)) { live(b); sentAt = now; sentBody = bs; }
   // you: seen over your shoulder with no tag of your own, and not at all once a wall behind pulls the camera into your
   // head; in first person, your body and hands below you with no head, so you see where you'd press or strike
   // paused or flying back in, your figure stays drawn until the camera reaches first person
   const { c, settled } = view(t), first = jam.me.cam === "first" && settled;
   const player = holding.size > 0 ? [jam.me.x, jam.me.z] : [...jam.others.values()].find((o) => o.held.size > 0)?.at;
   watched = player ? new THREE.Vector3(player[0], 1, player[1]) : null;
+  busyNow = musicOn() || !!player || !settled || guideCam.on;
   if (c.boom > 0.7 || first) {
     drawPerson("me", look, null, jam.me.x, jam.me.z, jam.me.y, jam.me.yaw, spotOf(jam, jam.me.seat), holding.size > 0, dt, t, true);
     drawn.get("me")?.fig.fade(first ? 0 : c.head);
@@ -2631,7 +2654,7 @@ function frame(now: number) {
   camera.position.set(...shown.at);
   camera.rotation.set(shown.pitch, shown.yaw, 0);
   $("cross").hidden = jam.me.cam !== "first" && !atWall.wants(jam);
-  $("hint").textContent = now < flash.until ? flash.text : away() ? "Click to look around. Esc: pause" : roomTubes.note() ?? videos?.note() ?? hint();
+  setText($("hint"), now < flash.until ? flash.text : away() ? "Click to look around. Esc: pause" : roomTubes.note() ?? videos?.note() ?? hint());
   help.frame(phase === "play");
   seatBar.sync(phase === "play" && !desk.isOpen() && !decks?.isOpen() && !lane?.isOpen() && !help.isOpen());
   curated?.frame({ playing: phase === "play", seat: jam.me.seat ? spotOf(jam, jam.me.seat)?.label ?? null : null, busy: myGuitar !== null || seatBar.isOpen() }, now);
@@ -2640,8 +2663,9 @@ function frame(now: number) {
   watch.frame();
   const stepped = stepWords(watch.state().level);
   const hands = handsUp(lastGrants);
-  const playing = [...jam.others.values()].filter((o) => o.seat).map((o) => `${o.name || "Someone"} at ${spotOf(jam, o.seat)?.label ?? o.seat}`);
-  $("heard").textContent = `${netWords(status)}${playing.length ? `. ${playing.join(", ")}` : ""}${out ? "" : ". M brings the speakers up"}${walkSet ? ". Walk-through: the planned PA plays a test set, walk the site to hear it" : ""}${mutes.room ? ". The room is muted (N)" : ""}${rights.grants && isMuted(rights.grants, rights.me ?? undefined) ? ". The leader muted you: nobody hears your notes" : ""}${hands.length && iLead() ? `. ${hands.length} hand${hands.length > 1 ? "s" : ""} up: Esc to answer` : ""}${[...plugged.keys()].map((p) => `. ${lagWords(jam.others.get(p)?.name || "Someone", lags.get(p) ?? null, mics.has(p) ? "mic" : "guitar", band.listen === "now")}`).join("")}${myGuitar !== null ? `. Your ${myInput} is in (I)` : ""}${stepped ? `. ${stepped}` : ""}`;
+  const playing: string[] = [];
+  for (const o of jam.others.values()) if (o.seat) playing.push(`${o.name || "Someone"} at ${spotOf(jam, o.seat)?.label ?? o.seat}`);
+  setText($("heard"), `${netWords(status)}${playing.length ? `. ${playing.join(", ")}` : ""}${out ? "" : ". M brings the speakers up"}${walkSet ? ". Walk-through: the planned PA plays a test set, walk the site to hear it" : ""}${mutes.room ? ". The room is muted (N)" : ""}${rights.grants && isMuted(rights.grants, rights.me ?? undefined) ? ". The leader muted you: nobody hears your notes" : ""}${hands.length && iLead() ? `. ${hands.length} hand${hands.length > 1 ? "s" : ""} up: Esc to answer` : ""}${[...plugged.keys()].map((p) => `. ${lagWords(jam.others.get(p)?.name || "Someone", lags.get(p) ?? null, mics.has(p) ? "mic" : "guitar", band.listen === "now")}`).join("")}${myGuitar !== null ? `. Your ${myInput} is in (I)` : ""}${stepped ? `. ${stepped}` : ""}`);
   videos?.frame(roomNow(), camera);
   picture.render(camera);
   videos?.render(camera);
@@ -2661,7 +2685,7 @@ const harness = {
   show: () => show,
   state: () => ({ studio: { here: pick, sesh: project.studio ?? null }, door: { signedIn: signedIn(), name, room: here?.room ?? null, tier: session, look: lookFrom, rooms: loadRecent() }, me: { avatar: look, wearing: drawnLook("me") }, character: character.isOpen() ? character.picker()?.state() ?? "loading" : null, phase, net: status.state, peers: status.peers, octave, viewHeld, audio: !!out, picture: picture.state(), holding: [...holding.values()], clock: player.clock?.() ?? null, dust: boothGear.dust(), ...snapshot(jam, project),
     muted: { room: mutes.room, peers: [...mutes.peers], forEveryone: [...jam.others.keys()].filter(leaderMuted), you: !!rights.grants && isMuted(rights.grants, rights.me ?? undefined), lead: iLead() },
-    grants: { me: marksOf(rights.me ?? undefined), may: may(player), asked: rights.asked, others: Object.fromEntries([...jam.others.keys()].map((p) => [p, marksOf(peerIds[p])])), hands: handsUp(lastGrants), badges: [...badges].filter(([, b]) => b.sprite).map(([id]) => id) },
+    grants: { me: marksOf(rights.me ?? undefined), may: may(player), asked: rights.asked, others: Object.fromEntries([...jam.others.keys()].map((p) => [p, marksOf(peerIds[p])])), hands: handsUp(lastGrants), badges: [...badges].flatMap(([id, b]) => (b.sprite ? [id] : [])) },
     lights: project.lights ?? HOUSE_LIGHTS,
     gear: atWall.state(jam), lanterns: lit.state(jam), venue: venue.state, levels: harness.levels(),
     /** The PA as planned (the same boxes as the builder's qrooms.pa().sources), the walk-through, and each stack as heard here. */
@@ -2744,6 +2768,8 @@ const harness = {
   played: () => Object.fromEntries([...played].map(([id, p]) => [id, p.keys ? p.keys.down : p.kit?.rings()])),
   /** Play a note at your seat, as a key would (A, S, ... ; the kit's home row), for `ms` milliseconds. */
   play: (code: string, ms = 150) => { const n = keyNote(jam, project, code, octave); if (!n) return null; noteOn(`probe:${code}`, n, 0.8); setTimeout(() => noteOff(`probe:${code}`), ms); return n; },
+  /** Battery (power.ts): your pick, what the browser says, and the cap the picture draws under now. */
+  power: () => powerState(busyNow),
   /** A graphics preset (low, medium, high, ultra), kept for next time: the page loads again with it. */
   quality: (q: string) => { const p = PRESETS.find((x) => x === q); if (p) setGraphics(preset(p, gfx.priority)); },
   /** The look as it runs: its lights, shadows and post, the graphics settings, and how far music first stepped it down. */

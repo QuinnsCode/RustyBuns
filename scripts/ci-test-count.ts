@@ -110,10 +110,9 @@ export function reported(out: string): { seen: Set<string>; last?: string } {
 export function testFiles(cmd: string, cwd = process.cwd()): string[] {
   const words = cmd.split(/\s+/);
   const at = words.indexOf("test");
-  const args = at < 0 ? [] : words.slice(at + 1).filter((w) => w && !w.startsWith("-")).map((w) => w.replace(/^["']|["']$/g, ""));
+  const args = at < 0 ? [] : words.slice(at + 1).flatMap((w) => (w && !w.startsWith("-") ? [w.replace(/^["']|["']$/g, "")] : []));
   const under = (dir: string) => [...new Bun.Glob("**/*").scanSync({ cwd: `${cwd}/${dir}` })]
-    .filter((f) => TEST_FILE.test(f) && !/(^|\/)(node_modules|\.[^/]*)\//.test(f))
-    .map((f) => normalize(relative(cwd, `${cwd}/${dir}/${f}`)));
+    .flatMap((f) => (TEST_FILE.test(f) && !/(^|\/)(node_modules|\.[^/]*)\//.test(f) ? [normalize(relative(cwd, `${cwd}/${dir}/${f}`))] : []));
   const isPath = (a: string) => { try { return !!statSync(`${cwd}/${a}`); } catch { return false; } };
   const roots = args.filter(isPath), filters = args.filter((a) => !isPath(a));
   const files = new Set(roots.flatMap((r) => statSync(`${cwd}/${r}`).isDirectory() ? under(r) : [normalize(r)]));

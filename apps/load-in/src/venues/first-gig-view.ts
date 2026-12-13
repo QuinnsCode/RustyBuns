@@ -88,7 +88,7 @@ export function firstGigView(scene: THREE.Scene, hud: HTMLElement, getWorld: () 
         j.problems[0] ? `<small class="trip">${esc(j.problems[0].message)}</small>` : "",
         opened ? `<span class="${opened.pass ? "pass" : ""}">Show ${opened.score} / ${PASS} to pass, paid $${opened.pay} of $${opened.fee}</span>` : "<small>V 48 V at the desk, Enter doors</small>",
       ];
-      const html = lines.filter(Boolean).map((l) => `<div>${l}</div>`).join("");
+      const html = lines.flatMap((l) => l ? [`<div>${l}</div>`] : []).join("");
       if (html !== last) card.innerHTML = last = html;
       return j;
     },

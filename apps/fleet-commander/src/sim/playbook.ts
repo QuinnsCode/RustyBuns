@@ -112,7 +112,7 @@ export function trimToTarget(pts: Point[], t: Point): Point[] {
 export function armsFrom(t: Facing, route: Point[], roles: Role[], layer: LayerName = "level"): Arm[] {
   const step = Math.max(1, Math.ceil(route.length / MAX_POINTS));
   const pts = route.filter((_, i) => i % step === 0 || i === route.length - 1).slice(-MAX_POINTS).map((p) => toLocal(t, p));
-  return pts.length ? ARM_ROLES.filter((r) => roles.includes(r)).map((role) => ({ role, pts, layer })) : [];
+  return pts.length ? ARM_ROLES.flatMap((role) => roles.includes(role) ? [{ role, pts, layer }] : []) : [];
 }
 
 /** A card's arms as world routes on `t`. */

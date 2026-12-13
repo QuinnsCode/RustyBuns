@@ -13,7 +13,7 @@ import * as THREE from "three";
 import { Circuit } from "@rustybuns/gear/circuit";
 import { diode, type DiodeKind } from "@rustybuns/models/cutaways";
 import { DIODE_IDS, DIODES, diodeVoltage, si, type DiodeId } from "./figure-maths.ts";
-import { axisNames, choice, dataNumber, dataPick, figureCanvas, figureFrame, font, gridX, gridY, legendItem, palette, plotArea, setReadout, slider, type Canvas } from "./figure-ui.ts";
+import { axisNames, choice, dataNumber, dataPick, figureCanvas, figureFrame, font, gridX, gridY, legendItem, palette, plotArea, screenLoop, setReadout, slider, type Canvas } from "./figure-ui.ts";
 
 const P_LO = 0.1, P_HI = 4, R4 = 1000, NOTE_HZ = 220, PERIOD_S = 2.2, CYCLES = 2;
 const KIND: Record<DiodeId, DiodeKind> = { si: "silicon", ge: "germanium", led: "led", schottky: "schottky" };
@@ -148,7 +148,7 @@ export function mount(el: HTMLElement, opts: { still: boolean } & ClipPreset): (
   three?.resize();
   paint();
 
-  let raf = 0, last = performance.now(), since = 0;
+  let last = performance.now(), since = 0;
   const step = (now: number) => {
     const dt = Math.min((now - last) / 1000, 0.1);
     last = now;
@@ -163,10 +163,9 @@ export function mount(el: HTMLElement, opts: { still: boolean } & ClipPreset): (
     if (since > 0.2) { since = 0; read(); }
     redraw();
     paint();
-    raf = requestAnimationFrame(step);
   };
-  if (!opts.still) raf = requestAnimationFrame(step);
-  f.onDispose(() => { cancelAnimationFrame(raf); three?.dispose(); });
+  if (!opts.still) f.onDispose(screenLoop(f.host, step).stop);
+  f.onDispose(() => three?.dispose());
   return f.dispose;
 }
 

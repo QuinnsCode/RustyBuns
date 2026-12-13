@@ -28,7 +28,7 @@ export function doors(here: Here, search: string): { to: Here; href: string; lab
   const q = new URLSearchParams(search), keep = new URLSearchParams();
   for (const k of KEEP) { const v = q.get(k); if (v) keep.set(k, v); }
   const tail = keep.size ? `?${keep}` : "";
-  return ORDER.filter((p) => p !== here).map((to) => ({ to, href: to === "character" || to === "paths" ? PLACES[to].page : PLACES[to].page + tail, label: PLACES[to].label, title: PLACES[to].title }));
+  return ORDER.flatMap((to) => to === here ? [] : [{ to, href: to === "character" || to === "paths" ? PLACES[to].page : PLACES[to].page + tail, label: PLACES[to].label, title: PLACES[to].title }]);
 }
 
 /** One pill in the top-right corner (under a phone's notch): the place you're in, which drops the other rooms down

@@ -282,7 +282,7 @@ export function report(w: World, fleet: Fleet): PhaseReport {
 }
 
 /** The hulls of these that are still afloat, as prizes. */
-const afloat = (w: World, ids: number[]): Prize[] => ids.map((id) => ship(w, id)).filter((s): s is Ship => !!s).map((s) => ({ kind: s.kind, name: s.name, hull: s.hull / s.hullMax }));
+const afloat = (w: World, ids: number[]): Prize[] => ids.flatMap((id) => { const s = ship(w, id); return s ? [{ kind: s.kind, name: s.name, hull: s.hull / s.hullMax }] : []; });
 
 /** The fleet as it leaves: the flagship's hull and the wings' living craft, in the campaign's six slots. */
 function carry(w: World, before: Fleet): Fleet {

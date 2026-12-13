@@ -74,6 +74,8 @@ export interface FolioOpts {
   fol?: number;
   /** Who it was friends with, once the Book reads as its Contacts (#3279): written in the margin under its item. */
   friends?: readonly string[];
+  /** Its papers from the lore corpus (src/lore/papers.ts), laid in under the Background once they are read. */
+  papers?: string;
 }
 
 /** Who a beast was friends with, up to three (#3279): a trail's mythic knows the mythics either side of it on the
@@ -165,7 +167,7 @@ export function folio(c: Creature, known: Known, o: FolioOpts): string {
     <aside class="marginalia" aria-hidden="true">${marginalia(c.fields)}</aside>
     <header class="folio-head"><figure class="plate big">${img}${seen ? haze(c.id) : frame()}</figure>
       <div class="naming inks"><h1>${esc(c.name)}</h1><p class="aka">${aka}</p><p class="kinds">${kinds}</p></div></header>
-    <section class="ground inks">${ground}</section>
+    <section class="ground inks">${ground}</section>${o.papers ?? ""}
     <section class="ledger">${ledger}${kit}</section>
     <p class="demand margin"><span class="ask">${esc(marginOf(known, o.item, drying))}</span>${o.friends?.length ? `<span class="ask friends">Friends: ${esc(o.friends.join(", "))}.</span>` : ""}</p>
   </article>`;
@@ -251,7 +253,7 @@ export function regionChart(regions: readonly { n: number; done: number; walked:
   }).join("");
   // unknown country is fogged: a hatch over the land, cleared in a ring round every region you have walked
   const id = `mm-fog-${++chartN}`;
-  const clear = regions.filter((g) => g.walked).map((g) => { const [x, y] = place(g.n).at; return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="20" fill="url(#${id}-r)"/>`; }).join("");
+  const clear = regions.values().filter((g) => g.walked).map((g) => { const [x, y] = place(g.n).at; return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="20" fill="url(#${id}-r)"/>`; }).toArray().join("");
   const fog = `<defs><pattern id="${id}-p" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><path d="M0 0v3" stroke="#5e4630" stroke-width="0.6" opacity="0.32"/></pattern>`
     + `<radialGradient id="${id}-r"><stop offset="0.55" stop-color="#000"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>`
     + `<mask id="${id}-m"><rect width="230" height="112" fill="#fff"/>${clear}</mask></defs><path d="${COAST}" fill="url(#${id}-p)" mask="url(#${id}-m)" class="fog"/>`;

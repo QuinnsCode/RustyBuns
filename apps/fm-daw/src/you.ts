@@ -7,6 +7,7 @@ import { arr, check, num, obj, oneOf, str, type Guard, type Of } from "@rustybun
 import { Graphics } from "./studio/graphics.ts";
 import { INTERESTS, WHO } from "./join-picks.ts";
 import { ADDABLE_IDS } from "./studio/addables.ts";
+import { POWERS } from "./power.ts";
 
 export const THEMES = ["system", "light", "dark"] as const;
 export type Theme = (typeof THEMES)[number];
@@ -37,6 +38,8 @@ export const You = obj({
   ceiling: oneOf(PEER_STEPS, PEER_DEFAULT),
   /** The 3D rooms' graphics knobs, or null for the page's own pick (high, or low on a phone). */
   graphics,
+  /** Battery (power.ts): Auto draws less while idle or on battery, Saver always saves, Full power never does. */
+  power: oneOf(POWERS, "auto"),
   /** What you said you are into on the first-visit join (join-picks.ts), any number; editable in You > Interests. */
   interests: arr(oneOf(INTERESTS), INTERESTS.length, { drop: true }),
   /** Who you play with, or "" until you say. */
@@ -56,7 +59,7 @@ export type You = Of<typeof You>;
 
 /** Characters a saved record may take on the way in. */
 export const YOU_MAX = 2048;
-export const defaultYou = (): You => ({ show: "", theme: "system", font: DEFAULT_FONT, music: 1, crowd: 1, ceiling: PEER_DEFAULT, graphics: null, interests: [], who: "", joined: 0, gear: [], addSeen: 0, last: null, at: 0 });
+export const defaultYou = (): You => ({ show: "", theme: "system", font: DEFAULT_FONT, music: 1, crowd: 1, ceiling: PEER_DEFAULT, graphics: null, power: "auto", interests: [], who: "", joined: 0, gear: [], addSeen: 0, last: null, at: 0 });
 /** Whatever was stored or sent, whole: a missing or wrong field takes its default. */
 export const youOf = (v: unknown): You => check(You, v) ?? defaultYou();
 

@@ -33,8 +33,43 @@ export const LAYERS: readonly Layer[] = [
   { id: "board", name: "A Pedal's circuit board", line: "2 diodes in a circuit clip the sound wave distorting it tastefully.", across: 3e-2, drawn: "Copper drawn 6 times thicker", beats: 12 },
   { id: "pedal", name: "A Distortion pedal", line: "All inside one stomp box; the whole circuit underneath wakes it up.", across: 0.1, beats: 12 },
   { id: "player", name: "In the studio", line: "Your guitar, your pedal, Qollab apps, your live signal clipping right behind you.", across: 6, beats: 12, music: "swell" },
-  { id: "gathering", name: "Your Live Event", line: "From that electron. That distortion. That same pedal. A wall of speakers you setup, where a live crowd feels it.", across: 60, beats: 12, music: "wide" },
+  // the Event holds on while the ground spins round under the stage to bigger and wilder places (LOCALES)
+  { id: "gathering", name: "Your Live Event", line: "From that electron. That distortion. That same pedal. A wall of speakers you setup, where a live crowd feels it.", across: 60, beats: 12 + 3 * 8, music: "wide" },
 ];
+
+/** A place the Event stands in: real ground from a national park (@rustybuns/terrain's zones, the ground Skate Tech
+ *  Park rides), its colours, and its caption. The stage, the player and the crowd stay put while the ground turns
+ *  under them like a lazy susan and the next place comes round behind the stage, each one bigger and wilder. */
+export interface Locale {
+  /** The zone's id in @rustybuns/terrain. */
+  zone: string;
+  name: string;
+  line: string;
+  /** Beats into the Event that it starts turning in (the first is there from the start). */
+  at: number;
+  /** The ground low and high, the sky from the top down to the horizon. */
+  ground: [number, number];
+  sky: [number, number, number, number];
+}
+
+/** Beats the ground takes to turn one place round. */
+export const TURN = 3;
+
+/** The Event's places, in order: how wild the stage gets goes up one with each (more stacks, beams, lasers, fireworks). */
+export const LOCALES: readonly Locale[] = [
+  { zone: "joshua-tree", name: "Your Live Event", line: "", at: 0, ground: [0x5e4c3e, 0x8a7a66], sky: [0x0b0e14, 0x2a1d44, 0x6a3a5a, 0xc8644e] },
+  { zone: "great-sand-dunes", name: "Then the dunes", line: "Same stage, same people. The ground turns, the floor gets bigger, and the purple horn stacks come in.", at: 12, ground: [0xb08458, 0xd9b27c], sky: [0x121a33, 0x3b2f6b, 0xb0607a, 0xf2a65a] },
+  { zone: "grand-canyon", name: "Then the canyon rim", line: "Night on the edge of the canyon. More stacks, lasers over the crowd.", at: 20, ground: [0x6e3520, 0xb5653a], sky: [0x05060c, 0x101a3a, 0x2b2350, 0x5a2e4a] },
+  { zone: "haleakala", name: "Then the volcano", line: "Above the clouds on a crater's rim. As loud and as wild as it goes.", at: 28, ground: [0x2e2224, 0x6b3b2f], sky: [0x07040a, 0x2a0f1e, 0x7a1e1e, 0xff5a1f] },
+];
+
+/** Where the ground is at `into` beats into the Event: which place is behind the stage (0, 1, 2 ...), between two while
+ *  it turns. Pure time maths, so every frame of it is the same every time. */
+export function localeAt(into: number): number {
+  let p = 0;
+  for (const l of LOCALES.slice(1)) { const k = Math.min(1, Math.max(0, (into - l.at) / TURN)); p += k * k * (3 - 2 * k); }
+  return p;
+}
 
 export interface Cut {
   id: "out" | "in";

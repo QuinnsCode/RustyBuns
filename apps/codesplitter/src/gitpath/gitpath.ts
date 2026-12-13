@@ -154,7 +154,7 @@ export function topFiles(statusRaw: string, exists: (path: string) => boolean, l
     }
     for (const p of seen) if (!skip.test(p)) counts.set(p, (counts.get(p) ?? 0) + 1);
   }
-  return [...counts].filter(([p]) => exists(p)).map(([path, commits]) => ({ path, commits }))
+  return counts.entries().filter(([p]) => exists(p)).map(([path, commits]) => ({ path, commits })).toArray()
     .sort((x, y) => y.commits - x.commits || (x.path < y.path ? -1 : 1)).slice(0, limit);
 }
 
@@ -189,7 +189,7 @@ export function orderCommits(commits: Commit[]): Commit[] {
   const children = commits.map(() => [] as number[]);
   commits.forEach((c, i) => { for (const p of new Set(c.parents ?? [])) { const k = at.get(p); if (k !== undefined && k !== i) children[k]!.push(i); } });
   const before = (a: number, b: number) => t[a]! - t[b]! || b - a;
-  const ready = commits.map((_, i) => i).filter((i) => waiting[i] === 0);
+  const ready = commits.flatMap((_, i) => (waiting[i] === 0 ? [i] : []));
   const out: Commit[] = [], done = new Set<number>();
   while (ready.length) {
     let best = 0;
@@ -199,7 +199,7 @@ export function orderCommits(commits: Commit[]): Commit[] {
     for (const c of children[i]!) if (--waiting[c]! === 0) ready.push(c);
   }
   // A cycle (bad hand-made parents) leaves some behind: they go in date order at the end.
-  for (const i of commits.map((_, i) => i).filter((i) => !done.has(i)).sort(before)) out.push(commits[i]!);
+  for (const i of commits.flatMap((_, i) => (done.has(i) ? [] : [i])).sort(before)) out.push(commits[i]!);
   return out;
 }
 
@@ -261,7 +261,7 @@ export function buildNotes(commits: Commit[]): Note[] {
       size: changed === 0 ? 0 : Math.log1p(changed) / Math.log1p(top),
       addShare: changed === 0 ? 0.5 : c.added / changed,
       // A history with no parents at all (an older file, a hand-made list) reads as one line: each commit's parent is the one before.
-      parents: c.parents ? [...new Set(c.parents)].map((p) => at.get(p)).filter((k): k is number => k !== undefined && k < i) : i > 0 ? [i - 1] : [],
+      parents: c.parents ? [...new Set(c.parents)].flatMap((p) => { const k = at.get(p); return k !== undefined && k < i ? [k] : []; }) : i > 0 ? [i - 1] : [],
       refs: c.refs ?? [],
     };
   });
@@ -745,7 +745,7 @@ export function rideEvents(notes: Note[], lay: Layout): RideEvent[] {
       kind = "swarm"; side = sign(here, i);
     } else if (kids[i]! > 1) {
       kind = "fork";
-      const kid = notes.filter((k) => k.parents.includes(i)).map((k) => lay.slot[k.i]!).sort((a, b) => Math.abs(b) - Math.abs(a))[0]!;
+      const kid = notes.flatMap((k) => (k.parents.includes(i) ? [lay.slot[k.i]!] : [])).sort((a, b) => Math.abs(b) - Math.abs(a))[0]!;
       side = sign(kid - here, i);
     } else if (lay.lane[i]! > 0 && n.parents.length === 1 && lay.lane[n.parents[0]!]! !== lay.lane[i]) {
       kind = "branch"; side = sign(here, i);

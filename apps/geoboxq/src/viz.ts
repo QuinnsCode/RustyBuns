@@ -99,7 +99,7 @@ export function sceneSvg(box: V3, all: Part[], theme: Theme, shown = all.length)
   const u = 1;
   const colors = new Map<string, string>();
   const colorOf = (name: string) => colors.get(name) ?? (colors.set(name, theme.pieces[colors.size % theme.pieces.length]!), colors.get(name)!);
-  const indexed = all.map((p, i) => ({ p, i })).filter(({ i }) => i < shown);
+  const indexed = all.flatMap((p, i) => i < shown ? [{ p, i }] : []);
   for (const p of all) colorOf(p.name); // colours follow the order things first appear, however many are shown
   const depth = ({ p }: { p: Part }) => p.at[0] + p.size[0] / 2 + p.at[1] + p.size[1] / 2 + p.at[2] + p.size[2] / 2;
   const solids = indexed.filter(({ p }) => !p.holder).sort((a, b) => depth(a) - depth(b));

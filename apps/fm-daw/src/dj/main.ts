@@ -16,9 +16,9 @@ import { mySets } from "../kept-page.ts";
 import { eqosys } from "@rustybuns/util/eqosys";
 import { APP, EQOSYS, SIGN_IN_FROM } from "../account.ts";
 import { keepScheme } from "../scheme-client.ts";
-import { mountShell, settingsMenu } from "../shell.ts";
+import { mountShell } from "../shell.ts";
 import { mountScope } from "../scope-button.ts";
-import { followTheme, LOOKS } from "../ui/theme.ts";
+import { followTheme } from "../ui/theme.ts";
 
 /** On a narrow screen the decks are a carousel: which piece is in view (0 deck A, 1 the mixer, 2 deck B), or null when all three fit. */
 function carousel(): number | null {
@@ -43,9 +43,8 @@ const eq = eqosys({ app: APP, url: EQOSYS, from: SIGN_IN_FROM, prefix: "qollab-s
 // The shared bar (shell.ts), so the decks' corners are the Green Room's: the logo home (the old door button), the
 // sound card in sound, the look in settings, this page's sign-in in the account. The decks stand under it.
 followTheme();
-const qs = mountShell({ name: "QDJs", search: "Search the decks…", eq });
+mountShell({ name: "QDJs", search: "Search the decks…", eq });
 mountScope({ into: ".qs-tools" });
-settingsMenu(qs, LOOKS);
 const token = () => { const l = eq.login(); return l && eq.fresh(l, 5_000) ? l.token : null; };
 keepScheme({ token, ready: eq.ready }); // the picked colour scheme (src/scheme.ts) (#7370)
 

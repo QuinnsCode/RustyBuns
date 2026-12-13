@@ -95,7 +95,7 @@ export function search(all: Tool[], query: string, limit = 12): string {
     return [...groups].map(([g, names]) => `${g}: ${names.join(", ")}`).join("\n");
   }
   const score = (t: Tool) => words.reduce((n, w) => n + (t.name.includes(w) ? 3 : 0) + (t.title.toLowerCase().includes(w) ? 2 : 0) + (t.tag.toLowerCase().includes(w) ? 1 : 0) + (t.description.toLowerCase().includes(w) ? 1 : 0), 0);
-  const hits = all.map((t) => [t, score(t)] as const).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).slice(0, Math.max(1, Math.min(limit, 40)));
+  const hits = all.flatMap((t) => { const n = score(t); return n > 0 ? [[t, n] as const] : []; }).sort((a, b) => b[1] - a[1]).slice(0, Math.max(1, Math.min(limit, 40)));
   if (!hits.length) return `no tool matches "${query}": search with an empty query to see every name`;
   return hits.map(([t]) => `${signature(t)}  ${t.title}${t.risky ? " [risky: call_tool]" : ""}`).join("\n");
 }

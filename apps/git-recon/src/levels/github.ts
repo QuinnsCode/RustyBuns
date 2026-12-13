@@ -29,7 +29,7 @@ export type CheckRun = { name: string; conclusion: string | null };
 
 /** The names of the check runs that failed or timed out, once each and sorted. scripts/snapshot.ts uses it too. */
 export function failingChecks(runs: CheckRun[]): string[] {
-  return [...new Set(runs.filter((r) => r.conclusion === "failure" || r.conclusion === "timed_out").map((r) => r.name))].sort();
+  return [...new Set(runs.flatMap((r) => r.conclusion === "failure" || r.conclusion === "timed_out" ? [r.name] : []))].sort();
 }
 
 type Fetch = (url: string) => Promise<Response>;

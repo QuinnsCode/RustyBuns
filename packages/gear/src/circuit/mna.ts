@@ -18,7 +18,7 @@
 // Sources: Ho, Ruehli & Brennan (1975) for MNA; Nagel's SPICE2 thesis (1975)
 // for the junction limiting (pnjlim); Koren (1996) for the triode plate
 // current; Cohen & Helie (2010) for the triode grid current; Ebers & Moll (1954)
-// for the BJT; Shichman & Hodges (1968) for the JFET; the OTA is the bipolar
+// for the BJT; Shichman & Hodges (1968) for the JFET and the MOSFET; the OTA is the bipolar
 // differential pair's textbook law, Iabc·tanh(vd/2VT).
 
 /** One part. Node names are free text; "gnd" (or "GND", "0") is ground. */
@@ -46,9 +46,10 @@ export type Part =
   /**
    * A resistor something else moves: a light-dependent resistor under a lamp or LED, a JFET's channel
    * under its gate, a pot under a foot. Control `ctl` (0 to 1, set by `setCtl` or a rig's `Mod`)
-   * sweeps it from `hi` ohms at 0 to `lo` at 1, on a log scale.
+   * sweeps it from `hi` ohms at 0 to `lo` at 1, on a log scale. A `switch` (a CD4066's channel) doesn't sweep:
+   * it is `hi` below 0.5 (its control under half the supply) and `lo` from there up.
    */
-  | { kind: "VarR"; a: string; b: string; ctl: string; hi: number; lo: number }
+  | { kind: "VarR"; a: string; b: string; ctl: string; hi: number; lo: number; switch?: boolean }
   /** A triode: plate, grid, cathode. A 12AX7 unless `tube` says otherwise. */
   | { kind: "Triode"; p: string; g: string; k: string; tube?: TubeName }
   /** An inductor, with its wire's resistance (`ohms`, default 1) in series. */
@@ -63,6 +64,12 @@ export type Part =
    * pinch-off voltage (default 2 V), `idss` the drain current at vgs = 0 (3 mA).
    */
   | { kind: "JFET"; d: string; g: string; s: string; p?: boolean; idss?: number; vp?: number; lambda?: number }
+  /**
+   * An enhancement MOSFET (square law with λ and a triode region): N-channel unless `p`. Its gate draws no current.
+   * Past the overdrive it carries `beta`·(vgs − `vth`)²·(1 + λ·vds). `chip` (`MOSFETS`) gives the defaults
+   * and the channel; with none it is a BS170, or a BS250 with `p`. No body diode.
+   */
+  | { kind: "MOSFET"; d: string; g: string; s: string; p?: boolean; chip?: MosfetChip; beta?: number; vth?: number; lambda?: number }
   /** A pot, `a` to wiper `w` to `b`: `at` (0 to 1, default 0.5) is the wiper's travel from `a`. `Circuit.setPot` turns it. */
   | { kind: "Pot"; a: string; w: string; b: string; ohms: number; at?: number; taper?: Taper }
   /**
@@ -89,37 +96,78 @@ export const OPAMP_A0 = 2e5, OPAMP_GBW = 3e6, OPAMP_RAIL = 4;
 /**
  * The op-amps pedals use, by part number: open-loop gain `a0` and gain-bandwidth `gbw` (Hz), typical values from each
  * maker's datasheet. A high-gain stage's top end is the chip's: 1000 times on an LM308 rolls off near 1 kHz, on a
- * TL072 near 3 kHz. Slew rate (the LM308's 0.3 V/µs) isn't modelled yet.
+ * TL072 near 3 kHz. `slew` is the slew rate (V/µs): an LM308 at 0.3 turns a loud 10 kHz sine into a triangle.
  */
 export const OPAMPS = {
-  TL072: { a0: OPAMP_A0, gbw: OPAMP_GBW },
-  TL074: { a0: OPAMP_A0, gbw: OPAMP_GBW },
+  TL072: { a0: OPAMP_A0, gbw: OPAMP_GBW, slew: 13 },
+  TL074: { a0: OPAMP_A0, gbw: OPAMP_GBW, slew: 13 },
   // NJM4558 (JRC): 100 dB, 3 MHz. The RC4558 is the same die.
-  JRC4558: { a0: 1e5, gbw: 3e6 },
-  RC4558: { a0: 1e5, gbw: 3e6 },
-  NE5532: { a0: 1e5, gbw: 10e6 },
-  LM741: { a0: 2e5, gbw: 1e6 },
+  JRC4558: { a0: 1e5, gbw: 3e6, slew: 1 },
+  RC4558: { a0: 1e5, gbw: 3e6, slew: 1 },
+  NE5532: { a0: 1e5, gbw: 10e6, slew: 9 },
+  LM741: { a0: 2e5, gbw: 1e6, slew: 0.5 },
   // With the 30 pF compensation cap distortion pedals give it (the datasheet's open-loop curve).
-  LM308: { a0: 3e5, gbw: 1e6 },
-  LM358: { a0: 1e5, gbw: 1e6 },
-  LM324: { a0: 1e5, gbw: 1e6 },
-  OPA2134: { a0: 1e6, gbw: 8e6 },
-  TL071: { a0: OPAMP_A0, gbw: OPAMP_GBW },
-  LF353: { a0: 1e5, gbw: 4e6 },
+  LM308: { a0: 3e5, gbw: 1e6, slew: 0.3 },
+  LM358: { a0: 1e5, gbw: 1e6, slew: 0.3 },
+  LM324: { a0: 1e5, gbw: 1e6, slew: 0.5 },
+  OPA2134: { a0: 1e6, gbw: 8e6, slew: 20 },
+  TL071: { a0: OPAMP_A0, gbw: OPAMP_GBW, slew: 13 },
+  LF353: { a0: 1e5, gbw: 4e6, slew: 13 },
   // A dual 741.
-  MC1458: { a0: 2e5, gbw: 1e6 },
-  NE5534: { a0: 1e5, gbw: 10e6 },
-  NJM2068: { a0: 3e5, gbw: 27e6 },
-  OPA2604: { a0: 1e5, gbw: 20e6 },
+  MC1458: { a0: 2e5, gbw: 1e6, slew: 0.5 },
+  NE5534: { a0: 1e5, gbw: 10e6, slew: 13 },
+  NJM2068: { a0: 3e5, gbw: 27e6, slew: 6 },
+  OPA2604: { a0: 1e5, gbw: 20e6, slew: 25 },
   // Precision, slow: 0.6 MHz.
-  OP07: { a0: 4e5, gbw: 0.6e6 },
+  OP07: { a0: 4e5, gbw: 0.6e6, slew: 0.3 },
   // CMOS-input, uncompensated as pedals run it.
-  CA3130: { a0: 3e5, gbw: 15e6 },
-} satisfies Record<string, { a0: number; gbw: number }>;
+  CA3130: { a0: 3e5, gbw: 15e6, slew: 10 },
+  // A power amp, not an op-amp socket: 300 kHz at its ×20 (so 30 kHz at ×200). Its slew isn't on the datasheet; above
+  // SLEW_AUDIBLE, so it stays linear.
+  LM386: { a0: 1e5, gbw: 6e6, slew: 5 },
+} satisfies Record<string, { a0: number; gbw: number; slew: number }>;
+/**
+ * Slew rates (V/µs) at or above this one aren't modelled: a 20 kHz swing to ±9 V needs 1.1 V/µs, so a faster chip
+ * never slews in the audio band, and its op-amp stays linear (no Newton port, the sound it always had).
+ */
+export const SLEW_AUDIBLE = 2;
 export type OpampChip = keyof typeof OPAMPS;
 /** An op-amp part number the solver has a model for. */
 export const isOpampChip = (mpn: string | undefined): mpn is OpampChip => mpn !== undefined && Object.hasOwn(OPAMPS, mpn);
 const OPAMP_R0 = 1e6;
+/**
+ * MOSFETs by part number: `beta` (A/V², Id = beta·(vgs − vth)² in saturation) from the datasheet's typical forward
+ * transconductance (gfs² = 4·beta·Id), `vth` its typical threshold (a size; a P-channel's is negative on the sheet).
+ * BS170 and 2N7000: gfs 320 mS at 200 mA, vth 2.1 V. BS250: gfs 150 mS at 200 mA, vth 2 V (1 to 3.5).
+ */
+export const MOSFETS = {
+  BS170: { beta: 0.128, vth: 2.1, lambda: 0.01, p: false },
+  "2N7000": { beta: 0.128, vth: 2.1, lambda: 0.01, p: false },
+  BS250: { beta: 0.028, vth: 2, lambda: 0.01, p: true },
+} satisfies Record<string, { beta: number; vth: number; lambda: number; p: boolean }>;
+export type MosfetChip = keyof typeof MOSFETS;
+/** A MOSFET part number the solver has a model for. */
+export const isMosfetChip = (mpn: string | undefined): mpn is MosfetChip => mpn !== undefined && Object.hasOwn(MOSFETS, mpn);
+/** A MOSFET's constants, half of a CMOS inverter. */
+export interface MosfetModel { beta: number; vth: number; lambda: number }
+/**
+ * Unbuffered CMOS hex inverters (CD4069UB, CD4049UB) as linear amps: each gate is one P and one N MOSFET between VDD
+ * and VSS, drains on the output. `beta` comes from the datasheet's typical output current at VDD = 10 V with the
+ * output 0.5 V off its rail (4069UB: 2.6 mA either way; 4049UB: about 10 mA sinking, 1.3 mA sourcing, so it rests
+ * below half the supply); `vth` 1.5 V; λ is fitted so a gate with 1M feedback on 9 V gains about ×25 at its rest,
+ * the open-loop gain the CMOS-amp application notes give. A buffered CD4049 or CD4069 (three stages) is logic.
+ */
+export const CMOS_INVERTERS = {
+  CD4069UB: { n: { beta: 3.1e-4, vth: 1.5, lambda: 0.027 }, p: { beta: 3.1e-4, vth: 1.5, lambda: 0.027 } },
+  CD4049UB: { n: { beta: 1.2e-3, vth: 1.5, lambda: 0.027 }, p: { beta: 1.6e-4, vth: 1.5, lambda: 0.027 } },
+} satisfies Record<string, { n: MosfetModel; p: MosfetModel }>;
+export type CmosInverterChip = keyof typeof CMOS_INVERTERS;
+export const isCmosInverterChip = (mpn: string | undefined): mpn is CmosInverterChip => mpn !== undefined && Object.hasOwn(CMOS_INVERTERS, mpn);
+/** A MOSFET part's constants and channel, defaults filled in. */
+function mosfet(p: Extract<Part, { kind: "MOSFET" }>): MosfetModel & { p: boolean } {
+  const d = MOSFETS[p.chip ?? (p.p ? "BS250" : "BS170")];
+  return { beta: p.beta ?? d.beta, vth: Math.abs(p.vth ?? d.vth), lambda: p.lambda ?? d.lambda, p: p.p ?? d.p };
+}
 // 12AX7 (Koren): amplification, exponent, and fitted constants.
 /** Koren's constants for each tube: amplification, exponent, and the fitted kg1, kp, kvb. */
 export const TUBES = {
@@ -174,7 +222,7 @@ function legs(p: Part, opamp: number): string[] {
     case "Opamp": return [p.plus, p.minus, p.out, `~${opamp}`];
     case "Triode": return [p.p, p.g, p.k];
     case "BJT": return [p.c, p.b, p.e];
-    case "JFET": return [p.d, p.g, p.s];
+    case "JFET": case "MOSFET": return [p.d, p.g, p.s];
     case "Pot": return [p.a, p.w, p.b];
     case "LDR": return [p.a, p.b, p.la, p.lk];
     case "OTA": return [p.plus, p.minus, p.out, p.abc];
@@ -182,13 +230,13 @@ function legs(p: Part, opamp: number): string[] {
 }
 
 /** A part's kind number, values (defaults filled in) and flag, as the Rust layout carries them. */
-function values(p: Part): [number, number[], number] {
+function values(p: Part, slot = 0): [number, number[], number] {
   switch (p.kind) {
     case "R": return [0, [p.ohms], p.noisy ? 1 : 0];
     case "C": return [1, [p.farads], 0];
     case "V": return [2, [p.volts], 0];
     case "D": return p.bv ? [3, [p.is ?? 2.52e-9, p.n ?? 1.752, p.bv], p.pair ? 1 : 0] : [3, [p.is ?? 2.52e-9, p.n ?? 1.752], 0];
-    case "Opamp": { const o = OPAMPS[p.chip ?? "TL072"]; return [4, [p.rail ?? OPAMP_RAIL, o.a0, o.gbw], 0]; }
+    case "Opamp": { const o = OPAMPS[p.chip ?? "TL072"]; return [4, [p.rail ?? OPAMP_RAIL, o.a0, o.gbw, o.slew], 0]; }
     case "Triode": return [5, [], 0];
     case "L": return [6, [p.henries, Math.max(p.ohms ?? 1, 1e-3)], 0];
     case "BJT": { const d = p.ge ? GE : SI; return [7, [p.is ?? d.is, p.bf ?? d.bf, p.br ?? d.br, p.leak ?? d.leak], p.pnp ? 1 : 0]; }
@@ -196,8 +244,9 @@ function values(p: Part): [number, number[], number] {
     case "Pot": return [9, [p.ohms, Math.min(1, Math.max(0, p.at ?? 0.5)), Math.max(0, TAPERS.indexOf(p.taper ?? "lin"))], 0];
     case "LDR": return [10, [p.dark ?? 1e6, p.lit ?? 1e3, p.rise ?? 0.0025, p.fall ?? 0.035, p.lamp ?? 0], 0];
     case "OTA": return [11, [], 0];
-    case "VarR": return [12, [p.hi, p.lo], 0];
+    case "VarR": return [12, [p.hi, p.lo, slot], p.switch ? 1 : 0];
     case "I": return [13, [p.amps], 0];
+    case "MOSFET": { const q = mosfet(p); return [14, [q.beta, q.vth, q.lambda], q.p ? 1 : 0]; }
   }
 }
 
@@ -251,22 +300,29 @@ export function nodeNumbers(net: Netlist): Map<string, number> {
   return nodes;
 }
 
+/** Each control's slot, in the order its first `VarR` comes: how `Circuit` and `encodeNetlist` number them. */
+export function controlSlots(net: Netlist): Map<string, number> {
+  const slots = new Map<string, number>();
+  for (const p of net.parts) if (p.kind === "VarR" && !slots.has(p.ctl)) slots.set(p.ctl, slots.size);
+  return slots;
+}
+
 /**
  * A netlist as numbers for the Rust solver (native/crates/q_amp/src/solver.rs):
  * `[nodes, input, output, parts]`, then 12 per part, `[kind, n0, n1, n2, n3, v0 … v5, flag]`,
  * ground −1. Nodes are numbered in the order `Circuit` numbers them, defaults filled in.
  */
 export function encodeNetlist(net: Netlist): Float64Array {
-  const nodes = nodeNumbers(net);
+  const nodes = nodeNumbers(net), slots = controlSlots(net);
   const node = (name: string): number => nodes.get(name) ?? -1;
   const rows: number[][] = [];
   let opamps = 0;
   for (const p of net.parts) {
-    if (p.kind === "VarR" || p.kind === "I" || (p.kind === "Opamp" && p.rail === 0)) {
-      throw new Error(`the Rust solver has no ${p.kind === "Opamp" ? "rail-less op-amp" : p.kind === "I" ? "current source" : p.kind} yet`);
+    if (p.kind === "I" || (p.kind === "Opamp" && p.rail === 0)) {
+      throw new Error(`the Rust solver has no ${p.kind === "Opamp" ? "rail-less op-amp" : "current source"} yet`);
     }
     if (p.kind === "Triode" && (p.tube ?? "12AX7") !== "12AX7") throw new Error(`the Rust solver has only the 12AX7, not ${p.tube}`);
-    const ns = legs(p, opamps).map(node), [kind, vals, flag] = values(p);
+    const ns = legs(p, opamps).map(node), [kind, vals, flag] = values(p, p.kind === "VarR" ? slots.get(p.ctl) : 0);
     if (p.kind === "Opamp") opamps++;
     rows.push([kind, ...ns, ...Array(4 - ns.length).fill(0), ...vals, ...Array(6 - vals.length).fill(0), flag]);
   }
@@ -333,8 +389,11 @@ export class Circuit {
   private bjts: { be: number; bc: number; is: number; bf: number; br: number; leak: number }[] = [];
   /** JFETs, N-wise: \`ds\` carries the drain current, \`gs\` is the gate junction (and reads vgs). */
   private jfets: { ds: number; gs: number; beta: number; vp: number; lambda: number }[] = [];
+  /** MOSFETs ride on `jfets` (the same square law, with vp = −vth); their gate ports carry nothing. */
+  private gates: number[] = [];
   /** OTAs: \`vd\` reads the inputs, \`abc\` is the bias junction, \`out\` pushes the output current. */
   private otas: { vd: number; abc: number; out: number }[] = [];
+  private slews: { vd: number; out: number; gm: number; imax: number }[] = [];
   /** Resistances that move: \`g0\` sits in the inverted matrix, the port carries (g − g0)·v. */
   private vres: { port: number; g0: number; g: number }[] = [];
   private pots: { r1: number; r2: number; ohms: number; taper: number; at: number; to: number }[] = [];
@@ -343,9 +402,9 @@ export class Circuit {
   private ldrs: { r: number; led: number; la: number; lk: number; lamp: number; dark: number; lit: number; up: number; down: number; light: number }[] = [];
   /** Each port's current after the last step or settle (an LED's, for its LDR). */
   private iNow: Float64Array;
-  /** `VarR`s: their `vres` index and the control slot they listen to, swept on a log scale from `hi`. */
-  private varRs: { r: number; slot: number; lnHi: number; lnSpan: number }[] = [];
-  private ctlSlots = new Map<string, number>();
+  /** `VarR`s: their `vres` index and the control slot they listen to, swept on a log scale from `hi` (a switch: `hi` or `lo`). */
+  private varRs: { r: number; slot: number; lnHi: number; lnSpan: number; sw: boolean; hi: number; lo: number }[] = [];
+  private ctlSlots: Map<string, number>;
   private K = 0;
   // Port-space Newton: the inverted linear matrix (column-major), W = A⁻¹U and H = VᵀA⁻¹U.
   private Ainv: Float64Array;
@@ -408,10 +467,11 @@ export class Circuit {
     const T = 1 / sampleRate;
     this.potGlide = 1 - Math.exp(-T / POT_GLIDE);
     this.inRow = source(g(node(net.input)), n);
+    this.ctlSlots = controlSlots(net);
     opamps = 0;
     for (const p of net.parts) {
       const [a, b, c, d] = legs(p, opamps).map((l) => g(node(l)));
-      const [, v] = values(p);
+      const [, v] = values(p, p.kind === "VarR" ? this.ctlSlots.get(p.ctl) : 0);
       if (p.kind === "R") {
         conductance(tr, a, b, 1 / p.ohms); conductance(dc, a, b, 1 / p.ohms);
         // Johnson noise as a current beside the resistor: sqrt(4kT/R · bandwidth), bandwidth = half the rate.
@@ -438,9 +498,7 @@ export class Circuit {
           diode(b, a, p.bv - ZENER_OFF, is2, n2);
         }
       } else if (p.kind === "VarR") {
-        let slot = this.ctlSlots.get(p.ctl);
-        if (slot === undefined) { slot = this.ctlSlots.size; this.ctlSlots.set(p.ctl, slot); }
-        this.varRs.push({ r: moving(a, b, 1 / p.hi), slot, lnHi: Math.log(p.hi), lnSpan: Math.log(p.lo / p.hi) });
+        this.varRs.push({ r: moving(a, b, 1 / p.hi), slot: v[2], lnHi: Math.log(p.hi), lnSpan: Math.log(p.lo / p.hi), sw: !!p.switch, hi: p.hi, lo: p.lo });
       } else if (p.kind === "Opamp") {
         // Input stage: gm·(v+ − v−) into a hidden node with R0 and C0 to ground
         // (open-loop gain A0 = gm·R0, one pole at GBW/A0). Two diodes clamp it near
@@ -448,8 +506,11 @@ export class Circuit {
         // is also what keeps Newton calm: an ideal op-amp with a hard rail bounces.
         opamps++;
         const [plus, minus, out, hid] = [a, b, c, d];
-        const [, a0, gbw] = v, gm = a0 / OPAMP_R0, c0 = a0 / (2 * Math.PI * gbw * OPAMP_R0);
+        const [, a0, gbw, slew] = v, gm = a0 / OPAMP_R0, c0 = a0 / (2 * Math.PI * gbw * OPAMP_R0);
         both(hid, plus, -gm); both(hid, minus, gm);
+        // Slew: the input stage tops out at Imax = SR·C0, so it is Imax·tanh(gm·vd/Imax). The stamp above is its
+        // linear part; a port adds the rest (zero for a small vd). Fast chips skip it (`SLEW_AUDIBLE`).
+        if (slew < SLEW_AUDIBLE) this.slews.push({ vd: port(plus, minus, 0), out: port(n, hid, 0), gm, imax: slew * 1e6 * c0 });
         conductance(tr, hid, n, 1 / OPAMP_R0 + (2 * c0) / T); conductance(dc, hid, n, 1 / OPAMP_R0);
         this.caps.push({ a: hid, b: n, g: (2 * c0) / T, v: 0, i: 0, ieq: 0 });
         if (p.rail !== 0) {
@@ -475,6 +536,11 @@ export class Circuit {
         const gs = pch ? diode(src, gate, 0, JUNCTION_IS, 1) : diode(gate, src, 0, JUNCTION_IS, 1);
         const ds = pch ? port(src, dr, 0) : port(dr, src, 0);
         this.jfets.push({ ds, gs, beta: v[0] / (v[1] * v[1]), vp: v[1], lambda: v[2] });
+      } else if (p.kind === "MOSFET") {
+        const [dr, gate, src] = [a, b, c], pch = values(p)[2] === 1;
+        const gs = pch ? port(src, gate, 0) : port(gate, src, 0), ds = pch ? port(src, dr, 0) : port(dr, src, 0);
+        this.gates.push(gs);
+        this.jfets.push({ ds, gs, beta: v[0], vp: -v[1], lambda: v[2] });
       } else if (p.kind === "Pot") {
         const [ohms, at, tp] = v, t = taper(tp, at);
         const r1 = moving(a, b, 1 / Math.max(ohms * t, 1)), r2 = moving(b, c, 1 / Math.max(ohms * (1 - t), 1));
@@ -625,6 +691,7 @@ export class Circuit {
       J[f.ds * K + f.ds] = (rev ? dg + dd : dd) + GMIN;
       J[f.ds * K + f.gs] = rev ? -dg : dg;
     }
+    for (const g of this.gates) i[g] = 0;
     for (const o of this.otas) {
       // The bias junction's current (computed with the diodes above) sets the transconductance.
       const ib = i[o.abc], iabc = ib > 0 ? ib : 0, th = Math.tanh(v[o.vd] / (2 * VT));
@@ -632,6 +699,12 @@ export class Circuit {
       i[o.out] = iabc * th;
       J[o.out * K + o.vd] = (iabc * (1 - th * th)) / (2 * VT);
       J[o.out * K + o.abc] = ib > 0 ? J[o.abc * K + o.abc] * th : 0;
+    }
+    for (const o of this.slews) {
+      const th = Math.tanh((o.gm * v[o.vd]) / o.imax);
+      i[o.vd] = 0;
+      i[o.out] = o.imax * th - o.gm * v[o.vd];
+      J[o.out * K + o.vd] = -o.gm * th * th;
     }
     for (const r of this.vres) {
       const dg = r.g - r.g0;
@@ -655,7 +728,7 @@ export class Circuit {
   setCtl(name: string | number, value: number): void {
     const slot = typeof name === "number" ? name : this.ctlSlots.get(name);
     if (slot === undefined) return;
-    for (const r of this.varRs) if (r.slot === slot) this.vres[r.r].g = Math.exp(-(r.lnHi + value * r.lnSpan));
+    for (const r of this.varRs) if (r.slot === slot) this.vres[r.r].g = r.sw ? 1 / (value < 0.5 ? r.hi : r.lo) : Math.exp(-(r.lnHi + value * r.lnSpan));
   }
 
   /** A control's slot for `setCtl` in a hot loop (−1 if no part listens to it). */

@@ -1,3 +1,4 @@
+@import "./desk-knob.css";
 /* The gear room's and the jam room's cards (this, door.css, help.css): one set of tokens, dark and light (the pick in
    the room pill, theme.ts). The 3D room under them, and the words written over it (#hud), keep the dark look.
    Every colour is one of the house roles (brand.css, a person's scheme overrides them): graphite for the cards,
