@@ -224,6 +224,11 @@
         "line": "A small business site on the built-in CMS: its words and news posts are JSON files you edit as forms and translate, with no code to touch."
       },
       {
+        "app": "stage",
+        "name": "Stage",
+        "line": "A game's scene in its own renderer: scrub it, move a camera key or a light, and save it back to its JSON file."
+      },
+      {
         "app": "coffeelamp",
         "name": "Coffee Visualizer",
         "line": "Coffee and cream marbling live in dark oil-painting swirls across the whole screen. Roast it, pour in creamer, stir with a drag, or put it in a lava lamp."

@@ -75,3 +75,23 @@ test("a wrong file says where it is wrong", () => {
   // The schema comes from the same definition, so it names the same fields.
   expect(shotListSchema).toMatchObject({ type: "object", additionalProperties: false, required: ["id", "seconds", "cast", "takes"] });
 });
+
+test("a scene's look is data: its lights stand at points and follow them; a wrong look says where", () => {
+  const lit = { ...scene(), look: { sky: "#02040a", sun: { intensity: 1.6, from: [40, 80, 55] }, lights: [{ name: "chase", at: { on: "runner", offset: [0, 2, 0] }, color: "#ffd8a0", intensity: 40 }] } };
+  expect(problems(lit, stage)).toEqual([]);
+  const c = compile(lit, stage.resolve);
+  // The runner sets off when "go" fires at 4 s; the light rides 2 m over it.
+  const at = c.list.look?.lights?.[0]?.at;
+  if (!at) throw new Error("the light should survive compile");
+  expect(c.point(at, 0)).toEqual({ x: 0, y: 2, z: 0 });
+  expect(c.point(at, 6).x).toBeGreaterThan(0);
+  expect(c.list.look?.sun?.from).toEqual([40, 80, 55]);
+  // A file with no look still reads: the game keeps its own lights.
+  expect(compile(scene(), stage.resolve).list.look).toBeUndefined();
+
+  const wrong = (look: unknown) => problems({ ...scene(), look }, stage);
+  expect(wrong({ sky: "red" })[0]).toStartWith("look.sky:");
+  expect(wrong({ sunn: { intensity: 1, from: [0, 1, 0] } })[0]).toStartWith("look.sunn: not a field here");
+  expect(wrong({ lights: [{ name: "a", at: "yuo", color: "#ffffff", intensity: 1 }] })).toEqual(['look.lights.0.at: no cast name "yuo" (you, them, runner)']);
+  expect(shotListSchema).toMatchObject({ properties: { look: { type: "object", additionalProperties: false } } });
+});

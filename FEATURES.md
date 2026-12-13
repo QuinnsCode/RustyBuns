@@ -1118,6 +1118,22 @@ A scene that the game selects becomes a memory when it plays to its end. The gam
 
 </details>
 
+### Edit a game's scene in one window, and the edit is a file
+
+Stage opens a game's scene in the game's own renderer. You scrub it, move a camera key or a light, and save it back to its JSON file.
+
+<details><summary>More</summary>
+
+[Stage](apps/stage/README.md) is the studio window. The outliner lists the takes, the look and the cast. The inspector edits the open item, and the timeline has a track for the camera, each cast member, the lights, the lines and the cues. Drag the timeline to scrub on 30 Hz ticks. An edit that would break the scene is refused with its path, and the file stays as it was. Save writes `apps/<app>/scenes/<id>.json` through the dev server, in the file's own layout, so a PR shows only the lines that you changed. Fleet Commander is the first game in it.
+
+A scene's lights are data now. The optional `look` block in `@rustybuns/util/lab/shotlist` has the sky, fog, a sun, the sky's bounce, the exposure and point lights. A point light stands at a cast name and follows it. A file with no `look` keeps the game's own lights. The guard and the JSON Schema come from one definition, as for the takes.
+
+The eight scene tools (`stage_scenes_list`, `stage_scene_play`, `stage_scene_state`, `stage_scene_anchors`, `stage_scene_schema`, `stage_scene_check`, `stage_scene_try`, `stage_scene_cut`) are commands. An agent plays a scene, holds a second, and reads what the camera frames in words and numbers. It can also check a draft shot list and play it. `bun apps/stage/scripts/storyboard.ts <app>` draws every scene as panels and a top-down map of the camera's path.
+
+Two lab pieces came with it: `@rustybuns/util/lab/timeline` (lanes of regions over time, stacked by mask, with eased curves: the model under Stage's tracks and an animation mixer) and `@rustybuns/util/lab/profiler` (a nested per-frame profiler with baselines, watches and spike records; Stage's `stage_frame_report` reads it). All of this came from Druids' Curse.
+
+</details>
+
 ### Come back to a saved game and know what to do next
 
 Open a saved journey and the game recaps it: where you are, the last thing that happened and the one thing to do now. That one thing stays on screen while you play.

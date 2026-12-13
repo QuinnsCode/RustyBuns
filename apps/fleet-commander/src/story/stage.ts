@@ -5,7 +5,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
-import type { Compiled } from "@rustybuns/util/lab/shotlist";
+import type { Compiled, SceneLook } from "@rustybuns/util/lab/shotlist";
 import type { SceneShot } from "@rustybuns/util/director";
 import { arr, num, obj, oneOf, opt, rec, str } from "@rustybuns/util/guard";
 import ASSETS from "./assets.json";
@@ -240,6 +240,13 @@ function hologram(root: THREE.Object3D, color: string): void {
 
 interface Piece { root: THREE.Group; from: "glb" | "placeholder"; ready: Promise<void> }
 
+/** The lights a scene with no `look` block gets (the file's `look` overrides each part it names). */
+export const DEFAULT_LOOK = {
+  sky: "#02040a",
+  sun: { color: "#fff1dc", intensity: 1.6, from: [40, 80, 55] },
+  ambient: { sky: "#b8d4ff", ground: "#1a1410", intensity: 1.3 },
+} as const satisfies SceneLook;
+
 export class Stage {
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
@@ -248,15 +255,17 @@ export class Stage {
   /** Who fills each slot in the scene now loading or playing. */
   private slots: Slots = {};
   private loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  // The lights, set from the scene's `look` (DEFAULT_LOOK where it says nothing) on every draw.
+  private sky = new THREE.Color();
+  private ambient = new THREE.HemisphereLight();
+  private sun = new THREE.DirectionalLight();
+  private lamps: THREE.PointLight[] = [];
 
   constructor(private canvas: HTMLCanvasElement, private base: string) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     this.renderer.setPixelRatio(Math.min(2, devicePixelRatio));
-    this.scene.background = new THREE.Color("#02040a");
-    this.scene.add(new THREE.HemisphereLight("#b8d4ff", "#1a1410", 1.3));
-    const sun = new THREE.DirectionalLight("#fff1dc", 1.6);
-    sun.position.set(40, 80, 55);
-    this.scene.add(sun);
+    this.scene.background = this.sky;
+    this.scene.add(this.ambient, this.sun);
     const stars = new Float32Array(2400 * 3);
     for (let i = 0; i < 2400; i++) {
       const v = new THREE.Vector3(spread(i, 7), spread(i, 8), spread(i, 9)).normalize().multiplyScalar(4000);
@@ -306,6 +315,7 @@ export class Stage {
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / Math.max(1, h);
+    this.light(c, t);
     for (const p of this.pieces.values()) p.root.visible = false;
     for (const [id, anchor] of Object.entries(c.list.assets ?? {})) {
       const p = this.piece(id);
@@ -321,6 +331,41 @@ export class Stage {
     }
     this.camera.updateProjectionMatrix();
     this.renderer.render(this.scene, this.camera);
+  }
+
+  /** The scene's lights at second `t`: its `look`, DEFAULT_LOOK for each part it leaves out. A lamp follows its point. */
+  private light(c: Compiled, t: number): void {
+    const look = c.list.look, d = DEFAULT_LOOK;
+    this.sky.set(look?.sky ?? d.sky);
+    const sun = look?.sun ?? d.sun;
+    this.sun.color.set(sun.color ?? d.sun.color);
+    this.sun.intensity = sun.intensity;
+    const [sx, sy, sz] = sun.from;
+    this.sun.position.set(sx, sy, sz);
+    const amb = look?.ambient ?? d.ambient;
+    this.ambient.color.set(amb.sky ?? d.ambient.sky);
+    this.ambient.groundColor.set(amb.ground ?? d.ambient.ground);
+    this.ambient.intensity = amb.intensity;
+    const fog = look?.fog;
+    if (!fog) this.scene.fog = null;
+    else if (this.scene.fog instanceof THREE.Fog) { this.scene.fog.color.set(fog.color); this.scene.fog.near = fog.near; this.scene.fog.far = fog.far; }
+    else this.scene.fog = new THREE.Fog(fog.color, fog.near, fog.far);
+    // Tone mapping only when the scene asks for an exposure: switching it recompiles every material.
+    const tone = look?.exposure === undefined ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
+    if (this.renderer.toneMapping !== tone) this.renderer.toneMapping = tone;
+    this.renderer.toneMappingExposure = look?.exposure ?? 1;
+    const want = look?.lights ?? [];
+    while (this.lamps.length < want.length) { const l = new THREE.PointLight(); this.lamps.push(l); this.scene.add(l); }
+    this.lamps.forEach((l, i) => {
+      const g = want[i];
+      l.visible = g !== undefined;
+      if (!g) return;
+      const at = c.point(g.at, t);
+      l.position.set(at.x, at.y, at.z);
+      l.color.set(g.color);
+      l.intensity = g.intensity;
+      l.distance = g.range ?? 0;
+    });
   }
 
   /** One asset at second `t`, with what the cues do to it. Everything is set afresh, so any second can be asked for. */
