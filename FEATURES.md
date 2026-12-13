@@ -1093,6 +1093,18 @@ A game's cutscenes are director scenes. `?scene=<name>&t=<seconds>` holds any fr
 
 </details>
 
+### Bake a game's models smaller, with lower-detail copies and a credits list
+
+`bun run bake <app>` shrinks every GLB under the app's `public/` and makes two lower-detail copies of each. The originals are not changed. Mythic Masters' 124 models go from 31 MB to 17 MB.
+
+<details><summary>More</summary>
+
+Without `--go` it is a dry run that lists each file with its size before and after. `--go` writes `public/baked/<path>.glb` (meshopt compressed and quantised, the same shape), `<path>.lod1.glb` (about half the triangles) and `<path>.lod2.glb` (about a fifth). A page loads them with `GLTFLoader.setMeshoptDecoder`. `readModelFile` in `@rustybuns/models/glb` reads them as is.
+
+The run also writes `public/baked/credits.json`. Each credit comes from the GLB's own metadata: `asset.copyright`, `asset.extras` (title, author, license, source) or an XMP packet. `apps/<app>/credits.json` fills in or overrides a credit by file. The baked GLB carries its credit in `asset.copyright`. The run lists the files that have no credit. In the game, `creditsCommand` from `@rustybuns/util/credits` adds a Cmd+K "Credits" entry that shows the list. Mythic Masters has this entry. Textures are not changed yet (KTX2 comes later). Ported from Druids' Curse's `compress-models.sh` and `gen-credits.mjs`.
+
+</details>
+
 ### Cutscenes you can watch again, once you've seen them
 
 A scene that the game selects becomes a memory when it plays to its end. The game lists the memories, and you can play them again.

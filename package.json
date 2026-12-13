@@ -41,16 +41,21 @@
     "scene": "bun scripts/scene.ts",
     "wardrobe": "bun apps/fleet-commander/scripts/wardrobe.ts",
     "card-shots": "bun scripts/card-shots.ts",
+    "bake": "bun scripts/bake.ts",
     "outline": "bun scripts/outline.ts",
     "brief": "bun scripts/brief.ts",
     "publish:all": "bun scripts/check-release.ts && echo 'npm publishing runs in CI now (.github/workflows/npm-publish.yml): push the tag v<version> to publish.'",
     "deprecate:bad": "bun scripts/deprecate-bad.ts"
   },
   "devDependencies": {
+    "@gltf-transform/core": "4.5.1",
+    "@gltf-transform/extensions": "4.5.1",
+    "@gltf-transform/functions": "4.5.1",
     "@oxlint/plugins": "1.94.0",
     "@types/bun": "^1.4.0",
     "@typescript/native-preview": "7.0.0-dev.20260707.2",
     "knip": "6.45.1",
+    "meshoptimizer": "0.22.0",
     "oxlint": "1.94.0",
     "typescript": "^5.9.0"
   },
