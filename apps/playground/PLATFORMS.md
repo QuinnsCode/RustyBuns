@@ -58,6 +58,7 @@ Not checked yet: a real iPhone or Android phone. The numbers above are from emul
 
 ## News
 
+- 2026-12-13: No more 404s for pictures that don't exist. Most apps have no `-tall` key art, and the store and the flat wall each paid a round trip (about 150 ms on a slow line) before trying the wide picture: 21 404s on a landing load, now 0. `bun run small-shots` writes the list (shots.json for the store, the `/*shots*/` markers in index.html for the wall), and `bun run card-shots` runs it.
 - 2026-12-13: The owner's iPhone: "nearly no different, slow" after the tiers shipped. Found: the sky's clock (an inherited animated property on `body`) restyled the whole page every frame behind the store, and the walk bar's frosted blur was redone every frame. The sky now stops inside the store, the blur is off on touch screens; `?hud` added for real-device numbers.
 - 2026-12-12: Load path: small pictures on phones, landing aisle first, no waiting on fonts, JSON fetched at once. Throttled XR: covers in 4.5 s, was 9.7 s.
 - 2026-12-12: Tiers added. Phones went from about 756 draws a frame to 135 and stop drawing when still; covers are half size; flat shading on phones; walk buttons 48 px on touch screens.

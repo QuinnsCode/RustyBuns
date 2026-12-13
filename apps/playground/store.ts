@@ -11,6 +11,7 @@ import * as THREE from "three";
 import { arr, field, int, num, obj, opt, str } from "@rustybuns/util/guard";
 
 import { pick } from "./quality.ts";
+import shotFiles from "./shots.json";
 
 const App = obj({ name: str(80), app: opt(str(80)), image: opt(str(500)), cover: opt(str(80)), play: opt(str(500)), line: opt(str(400)), font: opt(str(60)), stage: int(1, 4) });
 const Section = obj({ id: str(60), sign: arr(str(40, { min: 0 }), 2), note: str(200), apps: arr(App, 200) });
@@ -245,6 +246,7 @@ const signFace = (w: number, h: number, sign: string[], bg: string, ink: [string
 });
 
 const hue = (s: string) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
+const shots = new Set<string>(shotFiles);
 const images = new Map<string, Promise<HTMLImageElement | null>>();
 // The rest of the catalog's pictures wait until the aisle you land in has its own (or two seconds, whichever comes first), so on a
 // slow line those few arrive in a fraction of the time instead of sharing it with forty others.
@@ -259,7 +261,8 @@ const picture = (a: App, tall = false, first = false) => {
     // `cover` names the shots of a game whose code lives elsewhere (Druids Curse): drawn key art, no folder here.
     // A phone loads the small copies (shots/sm/, `bun run small-shots`): a tenth of the bytes, and all it can show at half-size covers.
     const name = a.cover ?? (a.app !== "eqosys" ? a.app : undefined), shot = name ? `shots/${Q.shots === "small" ? "sm/" : ""}${name}` : "";
-    const srcs = [tall && shot ? `${shot}-tall.jpg` : "", shot && `${shot}.jpg`, a.image ?? ""].filter(Boolean);
+    // Only pictures that exist (shots.json, written by small-shots): a missing `-tall` would cost a 404 round trip first.
+    const srcs = [tall && name && shots.has(`${name}-tall.jpg`) ? `${shot}-tall.jpg` : "", name && shots.has(`${name}.jpg`) ? `${shot}.jpg` : "", a.image ?? ""].filter(Boolean);
     p = new Promise((done) => {
       const img = new Image();
       // Another site's picture must allow CORS, or drawing it would block the case's texture; one that refuses falls back to the plain cover.
