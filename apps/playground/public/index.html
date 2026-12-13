@@ -245,6 +245,12 @@ html[data-sky=system] .skyswitch [data-sky-pick=system],html[data-sky=day] .skys
   html.full main > header, html.full .side, html.full .store > :not(.walkin), html.full .fw, html.full .skyswitch { display: none; }
   html.full .walkin { position: fixed; inset: 0; z-index: 4; height: 100dvh; border: 0; }
   html.full .walkin canvas:focus-visible { outline: none; }
+  /* The sky's clock animates a property every element inherits, so it restyles the whole page every frame. The store covers the
+     sky, so in the store it stops and goes: on a phone that work was taken from every frame of the walk. */
+  html.full body { animation: none; }
+  html.full .sky { display: none; }
+  /* A frosted blur over the 3D view is redone on every frame the view draws; a touch screen gets a solid bar instead. */
+  @media (pointer: coarse) { .walk-ui, .to-classic { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(30,26,14,.92); } }
   /* On a phone the Cmd+K chip sits bottom right: the walk bar stands above it. */
   @media (max-width: 520px) { html.full .walk-ui { bottom: calc(68px + env(safe-area-inset-bottom)); } }
   .to-classic { position: absolute; top: max(10px, env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left)); padding: 6px 14px; border-radius: 99px;

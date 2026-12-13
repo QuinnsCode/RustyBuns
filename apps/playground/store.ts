@@ -758,7 +758,18 @@ if (ok && box && canvas) {
   new IntersectionObserver(([e]) => { visible = !!e?.isIntersecting; if (visible) { kick(); requestAnimationFrame(frame); } }).observe(canvas);
   const eye = new THREE.Vector3(G.pitch / 2, 1.6, WALKWAY), aim = new THREE.Vector3(G.pitch / 2, 1.3, 0);
   const wantEye = new THREE.Vector3(), wantAim = new THREE.Vector3(), out = new THREE.Vector3();
-  let last = 0, slow: number[] = [];
+  let last = 0, slow: number[] = [], drawnFrames = 0;
+  // `?hud`: the numbers on the screen itself (tier, frames a second, draws, pixel ratio, covers-in time), for a real phone
+  // where no devtools reach. PLATFORMS.md asks for these when someone reports a device.
+  if (new URLSearchParams(location.search).has("hud")) {
+    const hud = Object.assign(document.createElement("div"), { className: "hud" });
+    hud.style.cssText = "position:fixed;top:max(8px,env(safe-area-inset-top));right:8px;z-index:9;padding:6px 10px;border-radius:10px;background:#000c;color:#fff;font:600 12px/1.4 ui-monospace,monospace;pointer-events:none;white-space:pre";
+    document.body.append(hud);
+    setInterval(() => {
+      hud.textContent = `${Q.tier}  ${drawnFrames * 2} fps\ndraws ${host.dataset.calls ?? "-"}  ratio ${Math.min(devicePixelRatio, ratio)}\ncovers ${host.dataset.ready ?? "…"} ms`;
+      drawnFrames = 0;
+    }, 500);
+  }
   function frame() {
     if (!visible) return;
     // Nothing is drawn until the first stocking has placed you in the aisle, so the walkway never flashes up on load.
@@ -822,6 +833,7 @@ if (ok && box && canvas) {
     if (moving || dirty) {
       dirty = false;
       renderer.render(scene, camera);
+      drawnFrames++;
       const calls = String(renderer.info.render.calls);
       if (host.dataset.calls !== calls) host.dataset.calls = calls;
       // Frame pace while moving: a slow device drops its pixel ratio so the walk stays smooth.
