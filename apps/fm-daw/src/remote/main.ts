@@ -13,6 +13,7 @@ import { icon } from "../amp/icons.ts";
 import { ROOMS } from "../studio/rooms/index.ts";
 import { yours } from "../studio/builder.ts";
 import { P } from "../engine/params.ts";
+import { Band } from "../studio/band.ts";
 import { levelOp, masterOp, muteOp, myTrack, rights, spaceOp, strips, tone, toneOp, transport } from "./remote.ts";
 import { keepScheme } from "../scheme-client.ts";
 import { mountShell } from "../shell.ts";
@@ -51,11 +52,15 @@ const seats = new Map<number, string | null>();
 let picked: number | null = null;
 /** A finger is down: draw() moves only values, so the control under it stays the same element. */
 let dragging = false;
+/** The sesh's shared clock, kept like the jam room's, for the stamps on your edits. */
+const band = new Band(() => ({ bpm: project.bpm, loopBeats: 16 }), () => performance.timeOrigin + performance.now());
 
 /** An edit: yours at once, and the room's. Faders send at most one a frame, so a drag doesn't flood the World. */
 const pending = new Map<string, Op>();
 let flushing = false;
-function edit(key: string, op: Op) {
+function edit(key: string, raw: Op) {
+  // stamped as it's made (src/stamps.ts): a fader turned here and on the desk at once ends the same for everyone
+  const op = net.stamp(raw);
   project = apply(project, op);
   pending.set(key, op);
   if (!flushing) { flushing = true; requestAnimationFrame(() => { flushing = false; for (const o of pending.values()) net.send(o); pending.clear(); }); }
@@ -182,10 +187,20 @@ const net = connect({
   onChat(m) { if (m.t === "chat") { me = m.you; draw(); } },
   onGrants(m) { grants = m; draw(); },
   onTakeBytes() {},
+  onClock(m) { const r = band.onClock(m); if (r) net.clock(r); },
   hello: () => ({ key: myKey(), name }),
   token,
+  now: () => { band.step(false); return band.time(); },
 });
 draw();
+// the shared clock (src/clock.ts), only for the stamps on your edits: the remote plays nothing, so no beat or grid
+function pingLeader() {
+  band.leading(!!status.floor?.host);
+  const m = status.state === "online" ? band.ping() : null;
+  if (m) net.clock(m);
+  setTimeout(pingLeader, band.clock.every);
+}
+setTimeout(pingLeader, 200);
 
 // what a probe reads (bun run probe fm-daw /remote.html?room=<sesh> --js "qremote.state()")
 Object.assign(window, { qremote: {

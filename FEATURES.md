@@ -2146,7 +2146,8 @@ In a Qollab Studio sesh, two people can turn the same knob at the same moment. E
 
 - `src/stamps.ts`: each last-writer-wins edit (a knob, a global, a track's mute, solo or name, an EQ, a track's notes or automation) carries `{ at, rank }`. `apply` (src/project.ts) puts an edit on only if its stamp beats the one kept for that thing, so the World and every page agree whatever order the edits arrive in.
 - The queue order is `order` in the grants (src/grants.ts). The World puts a stamp's rank back to its maker's real place if the stamp claims a higher one. The World drops the stamps when the room empties, so the saved song does not grow.
-- Edits are stamped only after the page's clock has synced. Agents and the remote send no stamp, and their edits go on as before.
+- Edits are stamped only after the page's clock has synced. The desk, the jam room, the gear room's mixer, the phone remote and agents all stamp their own edits. The remote and the gear room keep the shared clock only for the stamps.
 - `test/world-fuzz.test.ts`: eight seeds with every player on one knob, and one where the maker reorders the queue mid-sesh.
+- `test/agent-stamps.test.ts`: an agent turns a knob first but its edit arrives last, and the World, the page and the agent all keep the page's later turn.
 
 </details>
