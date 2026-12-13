@@ -228,6 +228,9 @@ html[data-sky=system] .skyswitch [data-sky-pick=system],html[data-sky=day] .skys
   .walk-ui .walk-here { width: auto; min-width: 9em; padding: 0 12px; border-radius: 99px; background: none; box-shadow: none; color: inherit; font: 700 15px Brawler, Georgia, serif; white-space: nowrap; }
   .walk-ui .walk-here:hover { background: rgba(255,248,224,.12); }
   .walk-ui[data-at=shelf] > :not(.walk-in), .walk-ui[data-at=walkway] .walk-in { display: none; }
+  /* A shelf wider than the screen (a phone held upright): ‹ › come back either side of Look around and slide along it. */
+  .walk-ui[data-at=shelf][data-slide] > :is(#walk-left, #walk-right) { display: grid; }
+  .walk-ui button:disabled { opacity: .35; cursor: default; }
   .walk-ui button { display: grid; place-items: center; width: 42px; height: 42px; padding: 0; border: 0; border-radius: 50%; background: var(--acc); color: #fff; cursor: pointer; box-shadow: 0 2px 0 #c4500f; }
   .walk-ui .walk-in { width: auto; padding: 0 16px; white-space: nowrap; border-radius: 99px; font: 700 15px Brawler, Georgia, serif; background: #1f4bd1; box-shadow: 0 2px 0 #132f8c; }
   .walk-ui button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
@@ -235,11 +238,19 @@ html[data-sky=system] .skyswitch [data-sky-pick=system],html[data-sky=day] .skys
   .walk-hint { position: absolute; top: 10px; left: 50%; translate: -50% 0; margin: 0; padding: 4px 12px; border-radius: 99px; background: rgba(255,252,235,.8); color: #4a3d16;
     font-size: 13px; white-space: nowrap; pointer-events: none; }
   @media (max-width: 520px) { .walk-hint { display: none; } .walk-ui .walk-here { min-width: 6em; font-size: 14px; } }
+  /* A finger, not a pointer: the walk buttons grow past Apple's 44 pt touch target. */
+  @media (pointer: coarse) { .walk-ui button { width: 48px; height: 48px; } .walk-ui .walk-here, .walk-ui .walk-in { height: 48px; } }
   /* Landing: only the store, filling the window. Everything else is on the classic page (?classic); the box's back still opens over it. */
   html.full, html.full body { height: 100%; overflow: hidden; }
   html.full main > header, html.full .side, html.full .store > :not(.walkin), html.full .fw, html.full .skyswitch { display: none; }
   html.full .walkin { position: fixed; inset: 0; z-index: 4; height: 100dvh; border: 0; }
   html.full .walkin canvas:focus-visible { outline: none; }
+  /* The sky's clock animates a property every element inherits, so it restyles the whole page every frame. The store covers the
+     sky, so in the store it stops and goes: on a phone that work was taken from every frame of the walk. */
+  html.full body { animation: none; }
+  html.full .sky { display: none; }
+  /* A frosted blur over the 3D view is redone on every frame the view draws; a touch screen gets a solid bar instead. */
+  @media (pointer: coarse) { .walk-ui, .to-classic { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(30,26,14,.92); } }
   /* On a phone the Cmd+K chip sits bottom right: the walk bar stands above it. */
   @media (max-width: 520px) { html.full .walk-ui { bottom: calc(68px + env(safe-area-inset-bottom)); } }
   .to-classic { position: absolute; top: max(10px, env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left)); padding: 6px 14px; border-radius: 99px;
@@ -571,12 +582,10 @@ const best = (a, n) => el("span", { className: "best" }, ...a.best.map((d, k) =>
 }));
 const link = (text, href, kind, cls = "ui-btn") => el("a", { href, className: cls, rel: "noopener" }, icon(ICONS[kind]), text);
 
-const apps = await (await fetch("apps.json")).json();
+// All four at once: one after another cost a round trip each before the store could stock, most of a second on a slow phone line.
+const [apps, genres, fw, parts] = await Promise.all(["apps.json", "genres.json", "frameworks.json", "shelf.json"].map(async (f) => (await fetch(f)).json()));
 // A box's title face: the app's own font (`font`), else its genre's movie-poster face from genres.json. The store and the card read `font`.
-const genres = await (await fetch("genres.json")).json();
 for (const a of apps) a.font ??= genres[a.genre];
-const fw = await (await fetch("frameworks.json")).json();
-const parts = await (await fetch("shelf.json")).json();
 const partsBox = document.getElementById("parts");
 // Each entry's `group` says which shelf it stands on: staff picks (the gateway) on top, then the games, then the apps.
 // A product is an app with a pitch (`why`): it gets its own section above the games.
@@ -607,9 +616,12 @@ const linksOf = (a) => {
 };
 // Screenshots are eqosys's card art (`bun run card-shots` at the repo root writes both). Without one, the entry's `image` (its site's own og:image, say)
 // stands in; with neither, no picture.
+// The pictures that exist, written by `bun run small-shots`: asking for a missing one (most apps have no `-tall` key art) costs a 404 round trip.
+const SHOTS = new Set(/*shots*/["alien-disc-golf-tall.jpg","alien-disc-golf.jpg","at-lens.jpg","auto-rig.jpg","brianfloresblitzing.jpg","codesplitter.jpg","cron-swanson.jpg","delayed-reaction-tall.jpg","delayed-reaction.jpg","druids-curse-tall.jpg","eqosys.jpg","excalibrawl.jpg","fm-daw.jpg","geoboxq.jpg","git-recon-tall.jpg","git-recon.jpg","hello-world.jpg","hemyviz.jpg","hippo-tycoon-tall.jpg","hippo-tycoon.jpg","load-in-tall.jpg","load-in.jpg","meshy-studio.jpg","motion-midi.jpg","mythic-masters-tall.jpg","mythic-masters.jpg","park-hide-seek-tall.jpg","park-hide-seek.jpg","pixel-rag.jpg","playground.jpg","qcrm.jpg","qntbr.jpg","qollab.jpg","qview3d.jpg","sharesplat.jpg","skate-tech-park-tall.jpg","skate-tech-park.jpg","splat-rooms.jpg","splat-spray-tall.jpg","splat-spray.jpg","starter-game.jpg","two-fronts-tall.jpg","two-fronts.jpg","what-would-fantano-say.jpg"]/*/shots*/);
 const shotOf = (a, gone, tall = false) => {
-  const name = a.cover ?? a.app;
-  const srcs = [tall && name && `shots/${name}-tall.jpg`, name && `shots/${name}.jpg`, a.image].filter(Boolean);
+  const name = a.cover ?? a.app, has = (f) => name && SHOTS.has(f) && `shots/${f}`;
+  const srcs = [tall && has(`${name}-tall.jpg`), has(`${name}.jpg`), a.image].filter(Boolean);
+  if (!srcs.length) { const none = el("img", { className: "shot", alt: "" }); queueMicrotask(() => { none.remove(); gone?.(); }); return none; }
   const img = el("img", { className: "shot", src: srcs.shift(), alt: "", loading: "lazy", onerror() { if (srcs.length) img.src = srcs.shift(); else { img.remove(); gone?.(); } },
     onload() { img.classList.toggle("tall", img.src.endsWith("-tall.jpg")); } });
   return img;

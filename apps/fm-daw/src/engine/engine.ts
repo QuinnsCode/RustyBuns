@@ -68,6 +68,13 @@ const SS_PHASE = [0.11, 0.53, 0.29, 0, 0.83, 0.47, 0.67];
 const SS_CURVE = [10028.7312891634, -50818.8652045924, 111363.4808729368, -138150.6761080548, 106649.6679158292,
   -53046.9642751875, 17019.951858008, -3425.0836591318, 404.2703938388, -24.1878824391, 0.6717417634, 0.0030115596];
 const SAWS = 7;
+// Per-note drift (DRIFT): cents a note starts off by and wanders by, its wander's slowest rate and spread in Hz, and
+// how far its envelope's speed varies. Drawn from their own seeded generator, so the noise's stays as it was.
+const DRIFT_CENTS = 6, DRIFT_WANDER = 3, DRIFT_RATE = 0.1, DRIFT_RATE_SPAN = 0.23, DRIFT_ENV = 0.15;
+const DRIFT_SEED = 0x2545f491;
+// Stacked voices (STACK): each double's furthest detune, its level, and where the second's saws and operators start
+// (a quarter turn, so the two never start opposite and cancel).
+const STACK_CENTS = 20, STACK_GAIN = 0.75, STACK_PHASE = 0.25;
 
 // The plucked string (MODE 2), after Karplus and Strong (1983) as Jaffe and Smith extended it: a delay line one
 // period long, filled with a pick of filtered noise, read out at a fractional delay (so it tunes, bends and drops in
@@ -242,6 +249,13 @@ export class TsEngine implements FmEngine {
   private readonly barR = new Float64Array(TRACKS * BAR_MODES);
   private readonly barRr = new Float64Array(TRACKS * BAR_MODES);
   private readonly age = new Float64Array(TRACKS * VOICES);
+  // per-note drift: its start offset and envelope speed (-1..1), its wander's rate (Hz) and phase; the stack's pitch
+  private readonly dOff = new Float64Array(TRACKS * VOICES);
+  private readonly dEnv = new Float64Array(TRACKS * VOICES);
+  private readonly dRate = new Float64Array(TRACKS * VOICES);
+  private readonly dPh = new Float64Array(TRACKS * VOICES);
+  private readonly spread = new Float64Array(TRACKS * VOICES).fill(1);
+  private driftRng = DRIFT_SEED;
   // operators: [(track * VOICES + v) * OPS + op]
   private readonly phase = new Float64Array(TRACKS * VOICES * OPS);
   private readonly env = new Float64Array(TRACKS * VOICES * OPS);
@@ -388,6 +402,22 @@ export class TsEngine implements FmEngine {
   noteOn(track: number, id: number, midi: number, velocity: number) {
     if (!(track >= 0 && track < TRACKS) || !Number.isFinite(midi) || !Number.isFinite(velocity)) return;
     const t = track | 0;
+    const p = t * NPARAMS;
+    const vel = Math.min(Math.max(velocity, 0), 1);
+    const freq = 440 * Math.pow(2, (Math.min(Math.max(midi, 0), 127) - 69) / 12);
+    const from = this.glideCoef[t] > 0 && this.lastFreq[t] > 0 ? this.lastFreq[t] : freq;
+    this.lastFreq[t] = freq;
+    if (this.params[p + P.LFO_RETRIG] >= 0.5) this.lfoPhase[t] = 0;
+    const stack = this.params[p + P.STACK];
+    if (stack > 0) {
+      const up = Math.pow(2, (stack * STACK_CENTS) / 1200);
+      this.start(t, id, freq, from, vel, up, STACK_GAIN, 0);
+      this.start(t, id, freq, from, vel, 1 / up, STACK_GAIN, STACK_PHASE);
+    } else this.start(t, id, freq, from, vel, 1, 1, 0);
+  }
+
+  /** One voice of a note: `mul` its pitch against the note's, `gain` its level, `ph` where its saws and operators start. */
+  private start(t: number, id: number, freq: number, from: number, vel: number, mul: number, gain: number, ph: number) {
     let slot = 0, oldest = Infinity;
     for (let v = 0; v < VOICES; v++) {
       const k = t * VOICES + v;
@@ -395,27 +425,28 @@ export class TsEngine implements FmEngine {
       if (this.born[k] < oldest) { oldest = this.born[k]; slot = v; }
     }
     const k = t * VOICES + slot;
-    const p = t * NPARAMS;
-    const vel = Math.min(Math.max(velocity, 0), 1);
-    const vs = this.params[p + P.VEL];
+    const vs = this.params[t * NPARAMS + P.VEL];
     this.active[k] = 1; this.gate[k] = 1; this.vid[k] = id;
     this.born[k] = ++this.births;
-    this.freq[k] = 440 * Math.pow(2, (Math.min(Math.max(midi, 0), 127) - 69) / 12);
-    this.freqNow[k] = this.glideCoef[t] > 0 && this.lastFreq[t] > 0 ? this.lastFreq[t] : this.freq[k];
-    this.lastFreq[t] = this.freq[k];
-    this.saw1[k] = 0; this.saw2[k] = 0.5; this.subPh[k] = 0;
+    this.freq[k] = freq;
+    this.freqNow[k] = from;
+    this.spread[k] = mul;
+    this.dOff[k] = this.nextDrift() * 2 - 1;
+    this.dEnv[k] = this.nextDrift() * 2 - 1;
+    this.dRate[k] = DRIFT_RATE + DRIFT_RATE_SPAN * this.nextDrift();
+    this.dPh[k] = this.nextDrift();
+    this.saw1[k] = ph; this.saw2[k] = 0.5 + ph; this.subPh[k] = 0;
     for (let i = 0; i < SAWS; i++) this.ssPh[k * SAWS + i] = SS_PHASE[i];
     this.ic1[k] = 0; this.ic2[k] = 0; this.ic3[k] = 0; this.ic4[k] = 0; this.fEnv[k] = 0; this.fStage[k] = 0;
-    if (this.params[p + P.LFO_RETRIG] >= 0.5) this.lfoPhase[t] = 0;
-    this.amp[k] = 1 - vs + vs * vel;
+    this.amp[k] = (1 - vs + vs * vel) * gain;
     this.vel[k] = vel; this.age[k] = 0;
     this.pitchEnv[k] = 1; this.noiseEnv[k] = 1; this.noiseLp[k] = 0;
     this.fb1[k] = 0; this.fb2[k] = 0;
     for (let op = 0; op < OPS; op++) {
       const o = k * OPS + op;
-      this.phase[o] = 0; this.env[o] = 0; this.stage[o] = 0;
+      this.phase[o] = ph; this.env[o] = 0; this.stage[o] = 0;
     }
-    const mode = Math.round(this.params[p + P.MODE]);
+    const mode = Math.round(this.params[t * NPARAMS + P.MODE]);
     if (mode >= 2) {
       // the string or bar is its own envelope: op 1's env tracks its fundamental's fall, to tell when it's done
       this.env[k * OPS] = 1; this.stage[k * OPS] = 1;
@@ -463,6 +494,16 @@ export class TsEngine implements FmEngine {
     x = (x ^ (x << 5)) >>> 0;
     this.rng = x;
     return (x / 4294967296) * 2 - 1;
+  }
+
+  /** 0..1 from the drift's own generator (xorshift, as the noise's). */
+  private nextDrift(): number {
+    let x = this.driftRng;
+    x = (x ^ (x << 13)) >>> 0;
+    x = (x ^ (x >>> 17)) >>> 0;
+    x = (x ^ (x << 5)) >>> 0;
+    this.driftRng = x;
+    return x / 4294967296;
   }
 
   setTap(track: number, on: Tap) { if (track >= 0 && track < TRACKS) this.tapped[track | 0] = tapCode(on); }
@@ -519,11 +560,19 @@ export class TsEngine implements FmEngine {
           const kv = 0.5 - 0.4 * this.params[p + P.RES]; // vowel band-pass damping: Q 2 to 10
           const bend = this.bendMul[t];
           const fmWob = 1 + this.params[p + P.LFO_CUT] * lfo; // FM: the LFO moves modulation depth
+          const drift = this.params[p + P.DRIFT];
           let mono = 0;
           for (let v = 0; v < VOICES; v++) {
             const k = t * VOICES + v;
             if (!this.active[k]) continue;
-            const pm = pitchAmt > 0 ? Math.pow(2, (pitchAmt * this.pitchEnv[k]) / 12) : 1;
+            // the note's own pitch (the stack's detune, its drift) and how fast its envelope runs (1 as set)
+            let dm = this.spread[k], jit = 1;
+            if (drift > 0) {
+              dm *= Math.pow(2, (drift * (DRIFT_CENTS * this.dOff[k] + DRIFT_WANDER * Math.sin(TAU * this.dPh[k]))) / 1200);
+              let q = this.dPh[k] + this.dRate[k] / sr; q -= Math.floor(q); this.dPh[k] = q;
+              jit = 1 + drift * DRIFT_ENV * this.dEnv[k];
+            }
+            const pm = (pitchAmt > 0 ? Math.pow(2, (pitchAmt * this.pitchEnv[k]) / 12) : 1) * dm;
             this.pitchEnv[k] *= this.pitchCoef[t];
             if (vmode >= 2) {
               const oi = k * OPS, ti = t * OPS;
@@ -583,13 +632,13 @@ export class TsEngine implements FmEngine {
               const st = this.stage[oi];
               let attacking = false;
               if (st === 0) {
-                e += this.atkInc[ti];
+                e += this.atkInc[ti] * jit;
                 if (e >= 1) { e = 1; this.stage[oi] = 1; }
                 attacking = true;
               } else if (st === 1) {
                 const s = this.params[p + P.sustain(0)];
-                e = s + (e - s) * this.decCoef[ti];
-              } else e *= this.relCoef[ti];
+                e = s + (e - s) * (jit === 1 ? this.decCoef[ti] : 1 - (1 - this.decCoef[ti]) * jit);
+              } else e *= jit === 1 ? this.relCoef[ti] : 1 - (1 - this.relCoef[ti]) * jit;
               this.env[oi] = e;
               // filter envelope: attack, then decay to nothing
               let fe = this.fEnv[k];
@@ -710,13 +759,13 @@ export class TsEngine implements FmEngine {
               let e = this.env[oi];
               const st = this.stage[oi];
               if (st === 0) {
-                e += this.atkInc[ti];
+                e += this.atkInc[ti] * jit;
                 if (e >= 1) { e = 1; this.stage[oi] = 1; }
                 attacking = true;
               } else if (st === 1) {
                 const s = this.params[p + P.sustain(op)];
-                e = s + (e - s) * this.decCoef[ti];
-              } else e *= this.relCoef[ti];
+                e = s + (e - s) * (jit === 1 ? this.decCoef[ti] : 1 - (1 - this.decCoef[ti]) * jit);
+              } else e *= jit === 1 ? this.relCoef[ti] : 1 - (1 - this.relCoef[ti]) * jit;
               this.env[oi] = e;
               // modulation input for this operator
               let mod: number;

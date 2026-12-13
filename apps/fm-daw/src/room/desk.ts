@@ -77,17 +77,17 @@ function fader(label: string, min: number, max: number, step: number, v: number,
   return wrap;
 }
 /** A knob's travel, degrees either side of straight up. */
-const SWEEP = 135;
+export const SWEEP = 135;
 /** Pixels of drag from one end of a knob to the other. */
-const THROW = 160;
+export const THROW = 160;
 const svgEl = (tag: string, attrs: Record<string, string | number>) => {
   const e = document.createElementNS(SVG, tag);
   for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v));
   return e;
 };
 /** A point on a circle of radius `r` about the dial's middle, `deg` clockwise from straight up. */
-const on = (r: number, deg: number) => { const a = (deg - 90) * (Math.PI / 180); return [24 + r * Math.cos(a), 24 + r * Math.sin(a)] as const; };
-const arc = (r: number, a: number, b: number) => {
+export const on = (r: number, deg: number) => { const a = (deg - 90) * (Math.PI / 180); return [24 + r * Math.cos(a), 24 + r * Math.sin(a)] as const; };
+export const arc = (r: number, a: number, b: number) => {
   const [lo, hi] = a <= b ? [a, b] : [b, a], [x0, y0] = on(r, lo), [x1, y1] = on(r, hi);
   return `M${x0} ${y0}A${r} ${r} 0 ${hi - lo > 180 ? 1 : 0} 1 ${x1} ${y1}`;
 };

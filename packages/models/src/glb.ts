@@ -4,6 +4,8 @@
 //   number as mm and stand things on the XY plane. So 1 m here is 1000 there, and our up (+y) is their +z. SolidCraft
 //   opens both as mesh bodies to build on (extrude off a flat face, cut into it). Shape only.
 // Reading one back undoes the same: mm to metres, Z up to Y up, so a round trip lands where it left.
+// A GLB squeezed by `bun run bake` (EXT_meshopt_compression) reads back too; in a page, its KTX2 textures need
+// `gltfLoader(renderer)`, with three's Basis transcoder served by `basisTranscoder()` (@rustybuns/models/basis-vite).
 // three's GLTFExporter reads its binary chunk with the browser's FileReader, which Bun doesn't have, so a small one
 // stands in while it runs. STLExporter and OBJExporter write every mesh whether it's visible or not: pass `bare(o)`.
 import * as THREE from "three";
@@ -11,6 +13,8 @@ import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
 import { OBJExporter } from "three/examples/jsm/exporters/OBJExporter.js";
 import { STLExporter } from "three/examples/jsm/exporters/STLExporter.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { KTX2Loader } from "three/examples/jsm/loaders/KTX2Loader.js";
+import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { OBJLoader } from "three/examples/jsm/loaders/OBJLoader.js";
 import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
 
@@ -20,6 +24,26 @@ export type ModelIn = ModelFile | "gltf";
 const MIME: Record<ModelFile, string> = { glb: "model/gltf-binary", stl: "model/stl", obj: "model/obj" };
 /** The most a model file read in may weigh and draw: past these a page stalls. */
 export const MODEL_LIMITS = { bytes: 25 * 1024 * 1024, tris: 500_000 } as const;
+
+/** Where a page serves three's Basis transcoder (basis_transcoder.js and .wasm): basisTranscoder() puts them there. */
+export const TRANSCODER = "/basis/";
+
+/** A GLTFLoader for baked GLBs (`bun run bake`): meshopt geometry always; given the page's renderer, KTX2 textures too,
+ *  transcoded to whatever its GPU takes. Make one a page and share it: each KTX2Loader starts its own workers. */
+export function gltfLoader(renderer?: THREE.WebGLRenderer, transcoder = TRANSCODER): GLTFLoader {
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  if (renderer) loader.setKTX2Loader(new KTX2Loader().setTranscoderPath(transcoder).detectSupport(renderer));
+  return loader;
+}
+
+/** Bun has no GPU: a KTX2 texture comes back empty, so a baked GLB's shape still reads (scripts, tests). */
+class NoGpuTextures extends KTX2Loader {
+  override load(_url: string, onLoad?: (t: THREE.CompressedTexture) => void) {
+    onLoad?.(new THREE.CompressedTexture([], 1, 1));
+  }
+}
+/** A loader for baked GLBs where there is no renderer (under Bun): meshopt, with KTX2 textures left empty. */
+export const shapeLoader = (): GLTFLoader => gltfLoader().setKTX2Loader(new NoGpuTextures());
 
 class BlobReader {
   result: ArrayBuffer | null = null;
@@ -118,13 +142,13 @@ const trisOf = (o: THREE.Object3D) => {
 };
 
 /** Read a model file (`kind` from `kindOf`). Throws, in words a person reads, when it is too big, too detailed, empty,
- *  or not what its name says. */
-export async function readModelFile(bytes: ArrayBuffer, kind: ModelIn): Promise<ReadModel> {
+ *  or not what its name says. A baked GLB with KTX2 textures needs `gltfLoader(renderer)` passed as `loader`. */
+export async function readModelFile(bytes: ArrayBuffer, kind: ModelIn, loader: GLTFLoader = gltfLoader()): Promise<ReadModel> {
   if (bytes.byteLength > MODEL_LIMITS.bytes) throw new Error(`that file is ${(bytes.byteLength / 2 ** 20).toFixed(0)} MB; the most is ${MODEL_LIMITS.bytes / 2 ** 20} MB`);
   if (kind === "glb" && glbMagic(bytes) !== "glTF") throw new Error("that isn't a GLB file inside");
   let inner: THREE.Object3D;
   if (kind === "glb" || kind === "gltf") {
-    inner = (await new GLTFLoader().parseAsync(kind === "glb" ? bytes : new TextDecoder().decode(bytes), "")).scene;
+    inner = (await loader.parseAsync(kind === "glb" ? bytes : new TextDecoder().decode(bytes), "")).scene;
   } else {
     inner = kind === "stl"
       ? new THREE.Mesh(new STLLoader().parse(bytes), new THREE.MeshStandardMaterial({ color: 0xb8bcc4, roughness: 0.6 }))

@@ -104,8 +104,19 @@ export const P = {
   DUCK_FROM: 61,
   /** How far the sidechain ducks: 0 not at all, 1 to silence on the other track's loudest hits. */
   DUCK: 62,
+  /**
+   * Per-note drift, as a played instrument has: each note starts up to 6 cents off and wanders 3 more, slowly (a
+   * tenth to a third of a hertz), and its envelope runs up to 15% faster or slower. Seeded per note, not random:
+   * both engines draw the same notes. 0 holds every note exactly in tune, as before.
+   */
+  DRIFT: 63,
+  /**
+   * Stacked voices: above 0 each note plays twice, one up and one down by up to 20 cents, a little quieter each, so
+   * a single key sounds like a doubled part. Each note then takes two of the track's eight voices.
+   */
+  STACK: 64,
 } as const;
-export const NPARAMS = 63;
+export const NPARAMS = 65;
 
 const OP_RANGES: [number, number][] = [[0.25, 16], [0, 1], [0.0005, 4], [0.005, 8], [0, 1], [0.005, 8]];
 export const RANGES: [number, number][] = [
@@ -149,6 +160,8 @@ export const RANGES: [number, number][] = [
   [0, 1],        // send to aux 2
   [0, TRACKS],   // sidechain: 0 none, else the track (1-based) this one ducks under
   [0, 1],        // sidechain depth
+  [0, 1],        // per-note drift
+  [0, 1],        // stacked voices: 0 off, 1 two voices 20 cents either way
 ];
 
 /** Beats per LFO cycle for LFO_SYNC 1..8: 1 bar, 1/2, 1/4, 1/4T, 1/8, 1/8T, 1/16, 1/32. */

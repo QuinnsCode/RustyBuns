@@ -3,7 +3,7 @@
 // class is a Durable Object, so everyone in a room edits one groove live and hears
 // each other play, with a copy in an R2 bucket in case the Durable Object is reset.
 // A class with a Durable Object's shape and no base class.
-import { apply, decodeClient, lettingGo, sanitize, type Floor, type Full, type Project, type ServerMsg } from "../../src/project.ts";
+import { apply, decodeClient, lettingGo, sanitize, unstamped, type Floor, type Full, type Project, type ServerMsg } from "../../src/project.ts";
 import { decodeChatClient, empty, personId, rename, sanitizeChat, say, unsay, type Chat, type ChatClient, type ChatServer } from "../../src/chat.ts";
 import { applyStudio, boardsIn, decodeStudioClient, emptyStudio, letGo, sanitizeBoards, sanitizePatch, withBoard, type Board, type Studio, type StudioOp, type StudioServer } from "../../src/studio.ts";
 import { applyLantern, decodeLanternClient, dropLanterns, noLanterns, sanitizeLanterns, type LanternClient, type Lanterns, type LanternServer } from "../../src/lanterns.ts";
@@ -13,7 +13,7 @@ import { Sockets, type RoomCtx, type RoomSocket } from "@rustybuns/util/room";
 import { TokenBucket } from "@rustybuns/util/limits";
 import { arr, bool, check, int, maybe, num, obj, oneOf, opt, raw, rec, str } from "@rustybuns/util/guard";
 import { closesAt, Session, tier as tierRow, tierNamed, type Tier } from "../../src/tiers.ts";
-import { decodeGrantClient, floorCans, voice, grant, handOn, isMuted, mute, needs, noGrants, trackOf, sanitizeGrants, type Can, type GrantClient, type Grants, type GrantServer } from "../../src/grants.ts";
+import { decodeGrantClient, floorCans, voice, grant, handOn, isMuted, mute, needs, noGrants, queued, rankOf, reorder, trackOf, sanitizeGrants, type Can, type GrantClient, type Grants, type GrantServer } from "../../src/grants.ts";
 import { act, guestList, GuestList, type GuestAct } from "@rustybuns/util/guests";
 import { EventDoor } from "@rustybuns/util/events";
 import { EQOSYS } from "../../src/account.ts";
@@ -23,7 +23,8 @@ import { decodeGuestClient, eventCans, listFor, mayHere, STUDIO_ROLES, withNewPe
 import { applySpin, decodeSpinClient, leave as leaveSpin, mayDeck, noSpin, onNow, sanitizeSpin, stepUp, type Spin, type SpinOp, type SpinServer } from "../../src/spin.ts";
 import type { DeckPress, DeckSay, MixSay } from "../../src/dj/booth.ts";
 import { decodeRtcClient, type RtcClient, type RtcServer } from "../../src/guitar.ts";
-import { decodeClockClient, type ClockClient, type ClockServer } from "../../src/clock.ts";
+import { JUMP_MS, decodeClockClient, type ClockClient, type ClockServer } from "../../src/clock.ts";
+import { rankIn } from "../../src/stamps.ts";
 import { MAX_CHUNKS, MAX_TAKES, TakeBytesGuard, soundIds, type TakeBytes } from "../../src/take.ts";
 import { BackupLadder, LadderGuard, MAX_SNAPS, MINUTE, pick, thin, type Ladder, type Rung } from "../../src/rewind.ts";
 
@@ -39,6 +40,8 @@ export const CLOSE_RESUMED = 4010;
 // A page that names itself (?tab=) and drops is held this long before the room hears it left: a socket blip or a
 // hibernating room's wake-up keeps its peer number, so its PA call, its decks and its seat carry on through it.
 export const LEAVE_GRACE_MS = 20_000;
+/** Queue orders the World remembers back (src/stamps.ts): edits in flight over this many reorders at once are put at their maker's place now. */
+const WAS_ORDERS = 8;
 /** The page's own random name for itself, made once per page load (src/ui/net.ts). */
 const TAB = /^[A-Za-z0-9]{16,64}$/;
 /** A named page's peer number: the same on every reconnect, and after a deploy (no memory needed). */
@@ -87,6 +90,10 @@ const snapKey = (minute: number) => `snap:${minute}`;
 const MAX_STORED_TAKES = MAX_TAKES * 3;
 const takeKey = (id: string, i: number) => `take:${id}:${i}`;
 const TakeIndex = rec(int(1, MAX_CHUNKS), MAX_STORED_TAKES + MAX_SNAPS * MAX_TAKES);
+/** The leader's clock skew in storage, so a World woken from hibernation still reads guests' stamps on the leader's clock (#8052). */
+const LeaderSkew = obj({ peer: int(1, 2 ** 31), ms: num(-1e12, 1e12) });
+/** How far a fresh reading may wander from the stored skew before it is written again: well inside JUMP_MS. */
+const SKEW_SAVE_MS = JUMP_MS / 10;
 /** A whole take in the bucket, written once (a take never changes): its chunks in order. */
 const bucketTakeKey = (room: string, id: string) => `sesh/${room}/take/${id}.json`;
 const BucketTake = arr(str(Math.ceil((MAX_CHUNKS * 96 * 1024 * 4) / 3), { min: 1 }), MAX_CHUNKS, { min: 1 });
@@ -164,6 +171,10 @@ export default class World {
   /** Who the leader let do what (src/grants.ts), kept beside the groove; the raised hands only live while their people are in. */
   private grants: Grants = noGrants();
   private asks: Record<string, Can> = {};
+  /** The queue order before its last few changes (WAS_ORDERS): an edit made just before one still carries its maker's rank from then. */
+  private wasOrders: Grants["order"][] = [];
+  /** How far the leader's clock reads from the World's, from its last answer to a ping (onClock): which leader, and ms ahead. */
+  private leaderSkew: { peer: number; ms: number } | null = null;
   /** The guest list (src/guest-list.ts): who the maker (its owner) and their mods let in, as what, and who's blocked. Made at the maker's first hello. */
   private guests: GuestList | null = null;
   /** Who may spin (src/spin.ts): the decks' mode, moderators, refused people and lineup, kept beside the grants. */
@@ -224,6 +235,7 @@ export default class World {
       this.session = check(Session, await ctx.storage.get("session")) ?? null;
       this.takes = check(TakeIndex, await ctx.storage.get("takes")) ?? {};
       this.ladder = check(LadderGuard, await ctx.storage.get("ladder")) ?? this.ladder;
+      this.leaderSkew = check(LeaderSkew, await ctx.storage.get("leaderSkew")) ?? null;
       this.ladderTakes = this.offTracks(await this.ladderTakeIds());
     });
   }
@@ -562,17 +574,41 @@ export default class World {
     // a take (or a clip of one) goes on a track only once all of its sound is here
     const lands = msg.op.t === "take" ? (msg.op.take ? [msg.op.take] : []) : msg.op.t === "clips" ? msg.op.clips : [];
     if (lands.some((c) => !this.takes[c.id])) { this.sockets.send(ws, { t: "snapshot", project: this.project }); return; }
+    // a stamp may rank its maker no higher in the queue than they are (or were, before the last few changes): one that
+    // does is put at their place, and they get the groove back, as their screen set it on the higher one
+    const rank = Math.min(rankOf(this.grants, seat?.me), ...this.wasOrders.map((o) => rankIn(o, seat?.me)));
+    const over = "s" in msg.op && !!msg.op.s && msg.op.s.rank < rank;
+    // and a stamp may be no further ahead of the shared clock than its error (JUMP_MS): one that is is put at now, so
+    // a page can't hold a knob from the future; they get the groove back the same way (#8041)
+    const now = "s" in msg.op && msg.op.s ? this.leaderNow(seat) : null;
+    const ahead = now !== null && "s" in msg.op && !!msg.op.s && msg.op.s.at > now + JUMP_MS;
+    const edit = (over || ahead) && "s" in msg.op && msg.op.s
+      ? { ...msg.op, s: { at: ahead && now !== null ? now : msg.op.s.at, rank: Math.max(rank, msg.op.s.rank) } } : msg.op;
     const had = soundIds(this.project);
-    const next = apply(this.project, msg.op);
-    if (next === this.project) return;
-    this.capture(this.project);
-    this.project = next;
-    this.save();
-    // rebroadcast the sanitized result for replace, the op itself otherwise
-    const op = msg.op.t === "replace" ? { t: "replace" as const, project: next } : msg.op;
-    // an undo can bring back a take the others never heard: its sound goes before the edit
-    if (msg.op.t === "replace") void this.sendTakes(new Set([...soundIds(next)].filter((id) => !had.has(id))), this.sockets.open().filter((w) => w !== ws));
-    this.broadcast({ t: "op", op }, ws);
+    const next = apply(this.project, edit);
+    if (next !== this.project) {
+      this.capture(this.project);
+      this.project = next;
+      this.save();
+      // rebroadcast the sanitized result for replace, the op itself otherwise
+      const op = edit.t === "replace" ? { t: "replace" as const, project: next } : edit;
+      // an undo can bring back a take the others never heard: its sound goes before the edit
+      if (edit.t === "replace") void this.sendTakes(new Set([...soundIds(next)].filter((id) => !had.has(id))), this.sockets.open().filter((w) => w !== ws));
+      this.broadcast({ t: "op", op }, ws);
+    }
+    if (over || ahead) this.sockets.send(ws, { t: "snapshot", project: this.project });
+  }
+
+  /**
+   * The shared clock now, as the World sees it: the leader's last reading carried on by the World's own clock, or the
+   * World's clock when no leader is in (it answers the pings then). Null for the leader itself before anyone has
+   * pinged it: its own clock is the time, and the World can't read it yet.
+   */
+  private leaderNow(seat: Seat | null): number | null {
+    const leader = this.sockets.open().map((w) => this.sockets.who(w)).find((s) => s?.host && s.peer);
+    if (!leader) return Date.now();
+    if (this.leaderSkew?.peer === leader.peer) return Date.now() + this.leaderSkew.ms;
+    return seat?.host ? null : Date.now();
   }
 
   /**
@@ -714,6 +750,13 @@ export default class World {
     const seat = this.sockets.who(ws);
     if (!seat?.peer) return;
     if (m.t === "tock") {
+      // the leader's reading, as it reaches the World: late by its one-way trip at most, well inside JUMP_MS
+      if (seat.host) {
+        const was = this.leaderSkew, skew = { peer: seat.peer, ms: m.at - Date.now() };
+        this.leaderSkew = skew;
+        // kept across hibernation, written only when it moves: a tock comes every couple of seconds (#8052)
+        if (was?.peer !== skew.peer || Math.abs(was.ms - skew.ms) > SKEW_SAVE_MS) void this.ctx.storage.put("leaderSkew", skew);
+      }
       if (seat.host) this.sockets.broadcast({ t: "tock", n: m.n, sent: m.sent, at: m.at, by: "leader" } satisfies ClockServer, ws, (a) => a.peer === m.to);
       return;
     }
@@ -804,7 +847,10 @@ export default class World {
       this.sockets.send(ws, { t: "chat", lines, names, you: me, host: seat.host });
       if (this.chat.names !== was.names) this.broadcast({ t: "named", who: me, name: this.chat.names[me] }, ws);
       // the maker's key names the maker's person, who leads; everyone hears who may do what once they're named
-      if (seat.host && this.grants.maker !== me) await this.setGrants({ ...this.grants, maker: me });
+      // and they join the queue order (src/stamps.ts) at the bottom, the first time they come
+      const named = seat.host && this.grants.maker !== me ? { ...this.grants, maker: me } : this.grants;
+      const next = this.host ? queued(named, me, this.grantsMsg().here) : named;
+      if (next !== this.grants) await this.setGrants(next);
       else if (this.host) this.broadcast(this.grantsMsg());
       this.sockets.send(ws, { t: "spin", spin: this.spin });
       // someone new is in: everyone's strip lists them
@@ -912,6 +958,7 @@ export default class World {
       return;
     }
     if (!this.may(seat, "lead")) return;
+    if (m.t === "order") { await this.setGrants(reorder(this.grants, m.who)); return; }
     const { [m.who]: asked, ...rest } = this.asks;
     let next = this.grants;
     if (m.t === "grant") next = grant(next, m.who, m.can, m.tracks);
@@ -963,6 +1010,7 @@ export default class World {
 
   private async setGrants(g: Grants) {
     if (g !== this.grants) {
+      if (g.order !== this.grants.order) this.wasOrders = [...this.wasOrders, this.grants.order].slice(-WAS_ORDERS);
       this.grants = g;
       this.backupDirty = true;
       await this.ctx.storage.put("grants", g);
@@ -1046,6 +1094,8 @@ export default class World {
     this.broadcastPeers();
     if (this.sockets.open().some((w) => w !== ws)) return;
     // the last one out: save now, start the idle clock, and give the room's slot back
+    // and the stamps that settled who won each knob (src/stamps.ts) go: the saved song doesn't carry them
+    if (this.project?.stamps) { this.project = unstamped(this.project); this.save(); }
     if (this.session) { this.session = null; void this.ctx.storage.delete("session"); }
     void this.alarm(true);
     void this.release(seat.room);

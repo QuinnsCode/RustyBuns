@@ -209,7 +209,9 @@ test.skipIf(!hasChrome)("Q Phase: the scope on GATE moves with the Rate knob, an
     expect(await amp.eval<number>("qamp.state().drive")).toBe(0);
 
     expect(await afterLook(builder, "qbuilder", () => amp.eval<string[]>("qamp.swap('R1', null)"))).toEqual([]);
-    expect(await page<boolean>("'R1' in qbuilder.state().swaps")).toBe(false);
+    // a look can take the clear and a late `storage` event from the save above put R1 back until the next look, so
+    // wait for the builder's own state, not just its look (#8016)
+    await waitFor(builder, "the builder's R1 swap cleared", "!('R1' in qbuilder.state().swaps)", 60_000);
     expect((await state()).retest).toBeNull();
   } finally { await builder.close(); await amp.close(); }
 });

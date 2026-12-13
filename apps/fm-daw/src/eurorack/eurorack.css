@@ -1,0 +1,107 @@
+/* The Eurorack builder (/eurorack.html): modules and the demo wall left, the rack at true size in the middle, what it
+   needs from the case on the right. On a phone the three stack, the rack first. */
+:root { --edge: rgba(255, 255, 255, 0.14); --glass: rgba(255, 255, 255, 0.05); --mono: ui-monospace, "IBM Plex Mono", monospace; }
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; background: var(--qs-bg); color: var(--qs-text); font: 14px/1.45 var(--q-thin, system-ui, sans-serif); }
+button, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--qs-main-text); outline-offset: 2px; }
+[hidden] { display: none !important; }
+
+.rk { display: grid; grid-template-columns: 260px minmax(0, 1fr) 320px; gap: 14px; padding: var(--qs-content, 80px) var(--qs-inset, 16px) 24px; max-width: 1800px; margin: 0 auto; align-items: start; }
+.rk-left, .rk-side { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.rk-mid { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.rk-h { margin: 8px 0 2px; font: 600 12px/1 var(--q-thin, system-ui); letter-spacing: 0.08em; text-transform: uppercase; color: var(--qs-soft); }
+
+.rk-tools { display: flex; flex-wrap: wrap; gap: 8px; }
+.rk-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 8px 14px; border-radius: 12px; border: 1px solid var(--edge); background: var(--glass); cursor: pointer; font-weight: 600; }
+.rk-btn:hover { border-color: var(--qs-main); }
+.rk-btn.main { background: var(--qs-main); border-color: var(--qs-main); color: var(--qs-on-main); }
+.rk-btn.main.on { box-shadow: 0 0 0 3px color-mix(in srgb, var(--qs-main) 35%, transparent); }
+
+.rk-scroll { overflow: auto; border-radius: 18px; background: radial-gradient(120% 90% at 50% 10%, var(--qs-panel), var(--qs-bg) 75%); padding: 14px; }
+.rk-svg { display: block; width: 100%; min-width: 640px; height: auto; touch-action: none; user-select: none; }
+.rk-msg { margin: 0; min-height: 1.45em; color: var(--qs-soft); }
+
+/* the case, in millimetres: its cheeks, the bus's well, rails and HP ticks */
+.rk-case { fill: #6b4a2e; }
+.rk-well { fill: #121315; }
+.rk-rail { fill: #b9bdc3; }
+.rk-tick { fill: #8d9197; }
+.rk-rowno { fill: #f4f1ec; font: 700 5px system-ui, sans-serif; text-anchor: middle; dominant-baseline: middle; }
+.rk-module { cursor: grab; }
+.rk-module.moving { cursor: grabbing; opacity: 0.85; }
+.rk-panel { fill: #1d1f22; stroke: #00000066; stroke-width: 0.3; }
+.rk-module.blank .rk-panel { fill: #c9ccd0; }
+.rk-module.sel .rk-panel { stroke: var(--qs-main); stroke-width: 1; }
+.rk-module.bad .rk-panel { stroke: #d9534f; stroke-width: 1.2; }
+.rk-screw { fill: #9aa0a6; }
+.rk-name { fill: #f4f1ec; font: 700 3.6px system-ui, sans-serif; text-anchor: middle; dominant-baseline: middle; pointer-events: none; }
+.rk-label { fill: #c9ccd0; font: 500 2.3px system-ui, sans-serif; text-anchor: middle; dominant-baseline: middle; pointer-events: none; }
+.rk-knob { cursor: ns-resize; }
+.rk-cap { fill: #0b0c0d; stroke: #3a3d42; stroke-width: 0.4; }
+.rk-knob:hover .rk-cap { stroke: var(--qs-main); }
+.rk-pointer { stroke: #f4f1ec; stroke-width: 0.7; stroke-linecap: round; }
+.rk-jack { cursor: pointer; }
+.rk-outbox { fill: #e9e6df; }
+.rk-jack.out .rk-label { fill: #1d1f22; }
+.rk-nut { fill: #b9bdc3; }
+.rk-hole { fill: #050505; }
+.rk-jack:hover .rk-nut, .rk-jack.held .rk-nut { fill: var(--qs-main); }
+.rk-jack.held .rk-nut { stroke: #fff; stroke-width: 0.5; }
+.rk-cable { fill: none; stroke-width: 2; stroke-linecap: round; opacity: 0.9; pointer-events: none; }
+.rk-plug { pointer-events: none; }
+
+/* the module list and the demo wall */
+.rk-catalog { display: grid; gap: 6px; }
+.rk-mod { display: grid; gap: 2px; text-align: left; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--edge); background: var(--glass); cursor: pointer; }
+.rk-mod:hover { border-color: var(--qs-main); }
+.rk-mod span { color: var(--qs-soft); font-size: 12px; }
+.rk-mod.nofit { opacity: 0.45; }
+.rk-demos { display: grid; gap: 8px; }
+.rk-demo { display: grid; gap: 4px; text-align: left; padding: 8px; border-radius: 14px; border: 1px solid var(--edge); background: var(--glass); cursor: pointer; }
+.rk-demo:hover { border-color: var(--qs-main); }
+.rk-demo span { color: var(--qs-soft); font-size: 12px; }
+.rk-demo-pic { width: 100%; height: auto; border-radius: 6px; }
+
+/* what the rack needs */
+.rk-field { display: grid; gap: 4px; }
+.rk-field > span { font: 600 12px/1 var(--q-thin, system-ui); letter-spacing: 0.08em; text-transform: uppercase; color: var(--qs-soft); }
+.rk-select { background: var(--qs-bg); border: 1px solid var(--edge); border-radius: 10px; padding: 8px; min-height: 40px; }
+.rk-meters { display: grid; gap: 8px; }
+.rk-meter { display: grid; grid-template-columns: 4.2em 1fr; gap: 2px 8px; align-items: center; }
+.rk-meter span { grid-column: 2; font: 500 12px/1.2 var(--mono); color: var(--qs-soft); }
+.rk-bar { position: relative; height: 10px; border-radius: 999px; background: var(--glass); border: 1px solid var(--edge); overflow: hidden; }
+.rk-bar i { position: absolute; inset: 0 auto 0 0; background: #7cc36e; border-radius: 999px; }
+.rk-bar u { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--qs-text); opacity: 0.6; }
+.rk-meter.warn .rk-bar i { background: #e8b33c; }
+.rk-meter.over .rk-bar i { background: #d9534f; }
+.rk-facts { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 6px 0; font-size: 13px; }
+.rk-facts dt { color: var(--qs-soft); }
+.rk-facts dd { margin: 0; }
+.rk-problems { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 13px; }
+.rk-problems li { display: flex; gap: 6px; align-items: flex-start; }
+.rk-problems svg { flex: none; margin-top: 1px; }
+.rk-problems .bad svg { color: #d9534f; }
+.rk-problems .tip svg { color: #e8b33c; }
+.rk-problems .good svg { color: #7cc36e; }
+.rk-picked { padding: 10px 12px; border-radius: 14px; border: 1px solid var(--edge); background: var(--glass); display: grid; gap: 6px; }
+.rk-picked h3 { margin: 0; font: 700 18px/1.1 var(--q-thick, system-ui); }
+.rk-picked p { margin: 0; font-size: 13px; }
+.rk-hint, .rk-small { color: var(--qs-soft); }
+.rk-chips { display: flex; flex-wrap: wrap; gap: 4px; list-style: none; margin: 0; padding: 0; }
+.rk-chips li { font: 500 11px/1 var(--mono); padding: 4px 6px; border-radius: 6px; border: 1px solid var(--edge); cursor: help; }
+.rk-link { display: inline-flex; gap: 6px; align-items: center; color: var(--qs-main-text); font-size: 13px; }
+.rk-notes details { border-radius: 12px; border: 1px solid var(--edge); padding: 8px 10px; margin-top: 6px; }
+.rk-notes summary { cursor: pointer; font-weight: 600; }
+.rk-notes p { font-size: 13px; color: var(--qs-soft); }
+
+@media (max-width: 1100px) {
+  .rk { grid-template-columns: minmax(0, 1fr) 300px; }
+  .rk-left { grid-column: 1 / -1; order: 3; }
+  .rk-catalog, .rk-demos { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+}
+@media (max-width: 720px) {
+  .rk { grid-template-columns: minmax(0, 1fr); }
+  .rk-side { order: 2; }
+  .rk-svg { min-width: 560px; }
+}

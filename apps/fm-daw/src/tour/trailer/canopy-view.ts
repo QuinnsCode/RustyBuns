@@ -32,6 +32,8 @@ export async function showCanopy(host: HTMLElement, view: string | null): Promis
   const size = () => {
     renderer.setSize(host.clientWidth, host.clientHeight);
     camera.aspect = host.clientWidth / Math.max(1, host.clientHeight);
+    // on a phone held upright keep the canopy's width in view (as wide across as a square frame), not its 62° height
+    camera.fov = camera.aspect >= 1 ? 62 : Math.min(90, 2 * THREE.MathUtils.radToDeg(Math.atan(Math.tan(THREE.MathUtils.degToRad(31)) / camera.aspect)));
     camera.updateProjectionMatrix();
   };
   size();

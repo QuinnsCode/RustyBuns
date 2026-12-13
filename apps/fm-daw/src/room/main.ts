@@ -153,7 +153,7 @@ function playedDesk(): { desk: Desk; channel: string } {
 function setDesk(d: Desk) {
   const s = inSesh();
   drawn = "";
-  if (s) { for (const edit of deskOps(s.project, d)) { project = apply(project ?? s.project, edit); net?.send(edit); } return; }
+  if (s) { for (const raw of deskOps(s.project, d)) { const edit = net?.stamp(raw) ?? raw; project = apply(project ?? s.project, edit); net?.send(edit); } return; }
   ownDesk = d;
   try { localStorage.setItem(DESK, JSON.stringify(d)); } catch { /* not kept, fine */ }
 }
@@ -201,6 +201,8 @@ function sayBody(now: number) {
 // ---- what shows over the room once you are in: paused, away, the line lost (../room-states.ts) ----
 /** The sesh's line as it last stood (offline before any sesh: there is none). */
 let lineNow: NetStatus["state"] = "offline";
+/** You lead the sesh (the maker): your clock is everyone's. */
+let hostNow = false;
 const states = mountRoomStates({
   parent: document.body,
   items: () => [
@@ -232,6 +234,7 @@ if (sesh) {
     onStatus(s) {
       states.line(s);
       lineNow = s.state;
+      hostNow = !!s.floor?.host;
       if (s.state !== "online") asked = false; else if (!asked) { asked = true; net?.studio({ t: "drop" }); }
       if (s.state === "online" && s.peers > peersIn) wear();
       peersIn = s.state === "online" ? s.peers : 0;
@@ -240,8 +243,18 @@ if (sesh) {
     onLive,
     onGone(from) { left(room, from); far.gone(from); },
     onTakeBytes() {},
+    onClock(m) { const r = band.onClock(m); if (r) net?.clock(r); },
     hello: () => ({ key: myKey(), name: myName }),
+    now: () => { band.step(false); return band.time(); },
   });
+  // the shared clock (src/clock.ts), for the stamps on your desk edits
+  const pingLeader = () => {
+    band.leading(hostNow);
+    const m = lineNow === "online" ? band.ping() : null;
+    if (m) net?.clock(m);
+    setTimeout(pingLeader, band.clock.every);
+  };
+  setTimeout(pingLeader, 200);
 }
 
 // menu: the start card, once, on the way in; pause: the pause menu (Esc, a pad's Start, the pause button)
@@ -386,7 +399,7 @@ function openDeskShape(at: ShapeAt) {
       const s = inSesh();
       if (!s) { setDesk(withShape(ownDesk, at, eq)); return; }
       drawn = "";
-      for (const edit of shapeOps(s.project, s.players, at, eq)) { project = apply(project ?? s.project, edit); net?.send(edit); }
+      for (const raw of shapeOps(s.project, s.players, at, eq)) { const edit = net?.stamp(raw) ?? raw; project = apply(project ?? s.project, edit); net?.send(edit); }
     },
   });
 }

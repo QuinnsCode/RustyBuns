@@ -531,11 +531,13 @@ A listed game's tile and its page name its studio. A game saved with no card lin
 
 ### The Playground opens inside a 3D video store
 
-The Playground's front page is a 3D video store that fills the whole window. You start facing a full shelf of game cases, one per app: black boxes with colourful covers, each title in its game's own font.
+The Playground's front page is a 3D video store that fills the whole window. You start facing a full shelf of game cases, one per app: black boxes with colourful covers, each title in its game's own font. It holds still like a full-screen photo until your first click or move, then it comes alive.
 
 <details><summary>More</summary>
 
-Facing a shelf, Look around steps back to the walkway, where ‹ › walk between aisles and tapping an aisle's name goes down it, and a tap, or resting on a tape for a second, takes it off the shelf and turns it over in your hands: its back opens up close, with what the app does and where to play it. The Classic site link (top left, or `?classic`) opens the flat page: search, the menu, the shelves as a list, the guides for agents, the parts and the frameworks. A browser with no 3D gets the classic page.
+Facing a shelf, Look around steps back to the walkway, where ‹ › walk between aisles and tapping an aisle's name goes down it, and a tap, or resting on a tape for a second, takes it off the shelf and turns it over in your hands: its back opens up close, with what the app does and where to play it. On a phone or a tablet held upright, ‹ › beside Look around slide along the shelf a screenful at a time, on past its end to the shelf behind you, so every tape can be tapped. The Classic site link (top left, or `?classic`) opens the flat page: search, the menu, the shelves as a list, the guides for agents, the parts and the frameworks. A browser with no 3D gets the classic page.
+
+It runs lighter on a phone: flat shading, half-size covers, fewer pixels, about a fifth of the draws, and no drawing at all while you stand still. The walk buttons are 48 px on a touch screen. `apps/playground/PLATFORMS.md` lists what each kind of device gets, what works there and what doesn't, with dated news; `?quality=low|mid|high` forces a tier.
 
 </details>
 
@@ -1091,6 +1093,24 @@ A game's cutscenes are director scenes. `?scene=<name>&t=<seconds>` holds any fr
 
 </details>
 
+### Bake a game's models smaller, with lower-detail copies and a credits list
+
+`bun run bake <app>` shrinks every GLB under the app's `public/`, turns its textures into KTX2, and makes two lower-detail copies of each. The originals are not changed. Mythic Masters' 124 models go from 31 MB to 17 MB, and its beasts now load the baked copies, the lower-detail ones when far off.
+
+<details><summary>More</summary>
+
+Without `--go` it is a dry run that lists each file with its size before and after. `--go` writes `public/baked/<path>.glb` (meshopt compressed and quantised, the same shape), `<path>.lod1.glb` (about half the triangles) and `<path>.lod2.glb` (about a fifth).
+
+Textures become KTX2 (Basis Universal ETC1S) through the wasm encoder in `ktx2-encoder`, so there is no `toktx` to install. Colour maps are sRGB, and normal maps use Basis's normal-map mode at a higher quality. The download stays about the size of the JPEGs. The GPU keeps the textures compressed, an eighth to a quarter of the memory a decoded JPEG takes, and the page does not decode JPEGs. UASTC normal maps were tried and dropped: on Mythic's 512 px maps they came out three to four times the JPEG's size. The lower-detail copies reuse the full copy's KTX2 bytes.
+
+A page loads baked GLBs with `gltfLoader(renderer)` from `@rustybuns/models/glb`, which reads meshopt and transcodes KTX2 for that GPU. `basisTranscoder()` from `@rustybuns/models/basis-vite` serves three's transcoder at `/basis/` and writes it into the build. `readModelFile` takes the same loader; under Bun, `shapeLoader()` reads a baked GLB with its textures left empty.
+
+Mythic Masters loads `baked/models/<id>.glb` for every beast, and the bearer's baked copy too, once `main.ts` hands over its renderer. A wild one more than 30 m away swaps to `.lod1`, and past 70 m to `.lod2` (`src/baked.ts`, `Walker3d.far`). A beast's rig sidecar holds skin weights per vertex in the original's vertex order. `bun scripts/baked-rigs.ts` writes a sidecar for each baked copy: every baked vertex takes the weights of the nearest original vertex, and the sidecar keeps the original's box so a simplified copy stands in the same place. `test/baked.test.ts` fails when a beast's GLB changed after its bake. A beast rebuilt while the page is open loads its original. The flora keep their originals, because `flora.ts` moves their geometry in place and a baked copy's 16-bit positions would clip.
+
+The run also writes `public/baked/credits.json`. Each credit comes from the GLB's own metadata: `asset.copyright`, `asset.extras` (title, author, license, source) or an XMP packet. `apps/<app>/credits.json` fills in or overrides a credit by file. The baked GLB carries its credit in `asset.copyright`. The run lists the files that have no credit. In the game, `creditsCommand` from `@rustybuns/util/credits` adds a Cmd+K "Credits" entry that shows the list. Mythic Masters has this entry. All 124 of its models have a credit: each was built by its own scripts from a sheet in the repo. The bearer's licence is marked unknown, because its skeleton and clips came from Druids' Curse and their first source is not written down. Ported from Druids' Curse's `compress-models.sh` and `gen-credits.mjs`.
+
+</details>
+
 ### Cutscenes you can watch again, once you've seen them
 
 A scene that the game selects becomes a memory when it plays to its end. The game lists the memories, and you can play them again.
@@ -1101,6 +1121,22 @@ A scene that the game selects becomes a memory when it plays to its end. The gam
 
 - Mythic Masters lists the tapes, arrivals, landmarks, sightings and first bindings in the journal's Regions chapter, under "Remembered".
 - Git Recon's menu offers the newsreel and the credits after you roll them at the top of the climb. It also offers each in-level set piece that you have seen to its end: the insertion, the strike, the roadster jump, the hovercraft, the landing craft, the barrage, the extraction and the others. A set piece is live gameplay and has no scene of its own, so `src/sim/rewatch.ts` builds its level again, stages the beat there, and plays it with scripted input (`?scene=jump` plays one by name).
+
+</details>
+
+### Edit a game's scene in one window, and the edit is a file
+
+Stage opens a game's scene in the game's own renderer. You scrub it, move a camera key or a light, and save it back to its JSON file.
+
+<details><summary>More</summary>
+
+[Stage](apps/stage/README.md) is the studio window. The outliner lists the takes, the look and the cast. The inspector edits the open item, and the timeline has a track for the camera, each cast member, the lights, the lines and the cues. Drag the timeline to scrub on 30 Hz ticks. An edit that would break the scene is refused with its path, and the file stays as it was. Save writes `apps/<app>/scenes/<id>.json` through the dev server, in the file's own layout, so a PR shows only the lines that you changed. Fleet Commander is the first game in it.
+
+A scene's lights are data now. The optional `look` block in `@rustybuns/util/lab/shotlist` has the sky, fog, a sun, the sky's bounce, the exposure and point lights. A point light stands at a cast name and follows it. A file with no `look` keeps the game's own lights. The guard and the JSON Schema come from one definition, as for the takes.
+
+The eight scene tools (`stage_scenes_list`, `stage_scene_play`, `stage_scene_state`, `stage_scene_anchors`, `stage_scene_schema`, `stage_scene_check`, `stage_scene_try`, `stage_scene_cut`) are commands. An agent plays a scene, holds a second, and reads what the camera frames in words and numbers. It can also check a draft shot list and play it. `bun apps/stage/scripts/storyboard.ts <app>` draws every scene as panels and a top-down map of the camera's path.
+
+Two lab pieces came with it: `@rustybuns/util/lab/timeline` (lanes of regions over time, stacked by mask, with eased curves: the model under Stage's tracks and an animation mixer) and `@rustybuns/util/lab/profiler` (a nested per-frame profiler with baselines, watches and spike records; Stage's `stage_frame_report` reads it). All of this came from Druids' Curse.
 
 </details>
 
@@ -1153,6 +1189,31 @@ For someone who wants only the DAW. QDAW's Start card asks what you play: **Guit
 
 </details>
 
+### QDAW: Perform, in three layers
+
+Perform plays many tracks at once, and each control sits where it acts. On top, one stutter for the whole song, with its V B N M keys printed. Then a card per track: a pad labelled Wobble (up) and Bright (across), four studio knobs with their values, and a stutter for that track alone. At the bottom, a strip named for the selected track: a spring bend wheel, the wobble rate, the moves Rec kept and MIDI learn.
+
+<details><summary>More</summary>
+
+- On an FM voice the pad's across moves the track's low-pass, so it does something on every track (on an analog voice, the filter's cutoff).
+- The knobs are the Mixer tab's mocha knobs (`src/room/desk.ts` geometry, `desk-knob.css`). Cut and Thin stay two knobs for now.
+- The bend wheel springs back to the middle on release; half its height is an octave.
+- Built in `apps/fm-daw/src/ui/Perform.tsx`; the journey test is `apps/fm-daw/test/perform-columns-journey.test.ts`.
+
+</details>
+
+### QDAW: a sampled grand piano
+
+A track's **Plays** menu has **Grand piano (sampled)**: a real grand piano, recorded, in place of an FM voice. It has three loudness layers, so a harder hit sounds brighter as well as louder, and two takes of each, so a note played twice doesn't play the same recording twice. The recordings stream in when you pick it, the middle layer first, so every key plays early. The track's strip, Shape, bounce and the sesh's live line work as they do for any web plugin.
+
+<details><summary>More</summary>
+
+- The voices are `apps/fm-daw/src/sampler/core.ts`: nearest root, nearest loaded layer, the other take than last time, retuned by playback speed with 4-point Hermite interpolation, 48 voices, a 0.25 s damper on key up. They run on the audio thread as a built-in Web Audio Module (`src/wam/sampler.ts`, `builtin:grand`), and in Bun for renders.
+- The recordings are the Salamander Grand Piano V3 (Alexander Holm, CC BY 3.0, credited in `apps/fm-daw/SAMPLES.md`): 30 roots from A0 to C8, 180 files, about 130 MB. They're not in the repo: they sit in the `fm-daw-samples` R2 bucket, at `/samples/grand/<file>` (`src/worker.ts`), $0 a month inside R2's free tier. `scripts/grand-samples.ts` makes them (and `--upload` puts them in the bucket).
+- `scripts/sampler-renders.ts` renders the same parts on the bank's FM keys and on the grand, down the same strip and mix chain. `scripts/sampler-check.ts <dir>` plays it in the real desk in Chrome from local files. The test is `test/sampler.test.ts`.
+
+</details>
+
 ### QDAW: Warmth, a room and tape on every sound
 
 QDAW's **Feel** panel has a new **Warmth** knob beside Squash. It puts the whole mix through a small room, tape warmth, a wider stereo image and a gentle bus compressor, so the sounds stop playing dry and plain. Each track's **Send** says how far back in the room it stands: a bass on Send 0 stays dry, a pad on 0.6 sits behind the rest. New projects start at 50%. Every sound in the synth bank now also gets brighter the harder you play it.
@@ -1202,6 +1263,19 @@ A track can be a plucked string or a struck bar as well as FM or analog: **Strin
 - Both are written twice, in `apps/fm-daw/src/engine/engine.ts` and `native/crates/fm_daw/src/lib.rs`, and play the same to the sample (`test/engine.test.ts`). They're written from the published designs (Karplus and Strong's plucked string as Jaffe and Smith extended it; modal resonators for the bar), with no code copied.
 - They reuse the voice's knobs rather than add params (`MODE` in `src/engine/params.ts`): **Pick** or **Mallet** is how bright the hit is (it moves with velocity), **Top rings** sets nylon or steel, wood or metal, **Pick point** is where the string is plucked, the bar is **Tuned** (a marimba's) or **Free** (a glockenspiel's), and **Held** and **Let go** are how long it rings.
 - The string's lowest note is about 23 Hz at 48 kHz.
+
+</details>
+
+### QDAW: sounds that drift, move and double like played ones
+
+The keys, pads and leads no longer play every note exactly the same. Each note starts a few cents off and wanders a little, and its envelope runs a touch faster or slower. Pads, keys and leads that held still now open and close slowly. The analog poly, both electric pianos and the string machine play each key twice, a few cents apart, so one key sounds like a doubled part. The organs stay exact. Two new knobs on a patch's **Mix** row set it: **Drift** and **Stack**.
+
+<details><summary>More</summary>
+
+- Drift (param 63) and Stack (64) are in both engines, `apps/fm-daw/src/engine/engine.ts` and `native/crates/fm_daw`, and stay bit for bit the same. Drift is seeded per note from its own generator, so the noise's sounds are untouched. At 0 both play exactly as before, and a project saved before them loads at 0.
+- Drift at full: up to 6 cents off, 3 more of wander at 0.1 to 0.33 Hz, the envelope 15% either way. Stack at full: two voices 20 cents either way, each at 75%, the second a quarter turn later so they never cancel. A stacked note takes two of the track's eight voices.
+- The slow movement is the track's own LFO (a free sine under a third of a hertz on cutoff or FM depth), only on sounds whose LFO did nothing. The bank's amounts are `FEEL` in `src/sounds.ts`; the classic keys carry theirs in `src/studio/keys-voice.ts`.
+- The tests are in `test/engine.test.ts`.
 
 </details>
 
@@ -1742,12 +1816,13 @@ Every Qollab Studio page with the top bar has one chip in the top-right corner: 
 
 ### The 3D rooms draw less when you are still or on battery
 
-The jam room, the gear room and Speakers stop drawing every screen refresh when nothing needs it. After 8 seconds with no touch, key, mouse or pad, and nothing playing, a room draws 30 times a second (20 on battery). On battery it never draws more than 60 a second, which halves the work on a 120 Hz laptop screen, and it draws at most 1.25 pixels a point. Walking, the clock and the sound still run every frame, and the music is never slowed. Pick **You > Look > Battery**: **Auto** (the default), **Saver** (saves on the mains too) or **Full power** (never saves).
+The jam room, the gear room, Speakers, Q Amp, the DJ decks and the door's spinning scenes stop drawing every screen refresh when nothing needs it. After 8 seconds with no touch, key, mouse or pad, and nothing playing, a room draws 30 times a second (20 on battery). On battery it never draws more than 60 a second, which halves the work on a 120 Hz laptop screen, and it draws at most 1.25 pixels a point. Walking, the clock and the sound still run every frame, and the music is never slowed. Pick **You > Look > Battery**: **Auto** (the default), **Saver** (saves on the mains too) or **Full power** (never saves). A moving figure in a Learn lesson stops while it is scrolled out of view.
 
 <details><summary>More</summary>
 
 - The rule is `apps/fm-daw/src/power.ts` (pure). `src/power-watch.ts` feeds it on the page: your pick from the You record (`power`), the Battery Status API where the browser has it (Chrome; elsewhere Auto saves only while idle), and the last input. A page's own draw loop asks `pacer()`; the jam room's look (`runningLook` in `src/studio/look.ts`) takes the lower of music first's cap and this one.
-- Busy means the band or a PA plays, someone holds a note, the camera flies or a guide shows the way (jam room); a patch or the sound wall plays (gear room); the cabinet is being turned (Speakers).
+- Busy means the band or a PA plays, someone holds a note, the camera flies or a guide shows the way (jam room); a patch or the sound wall plays (gear room); the cabinet is being turned (Speakers); sound comes out of the amp (Q Amp); a deck plays, here or someone else's in the room, or a platter is held or coasting (DJ decks). The door's scenes are never busy, and they stay at 30 a second at most.
+- Learn figures run their loops through `screenLoop` (`src/learn/figures/figure-ui.ts`, an IntersectionObserver): off screen, no frames at all.
 - The room's status lines are written only when their words change: a write every frame cost a style pass every frame (`setText`).
 - `qjam.power()` reads the pick, the battery and the cap. `test/power.test.ts` covers the cases; `test/you-menu-journey.test.ts` picks Saver and Full power.
 
@@ -1930,6 +2005,20 @@ Q Amp's floor has three new pedals, each a well-known circuit drawn as a real bo
 - Q Ring's carrier oscillator is off its sim board, as Q Trem's LFO is. In the sim a JFET in a divider across the rails makes it, swept by the rig's sine (control `carrier`), so the carrier is about ±2.5 V.
 - The kits are `circuits/q-boost.tsx`, `q-ring.tsx` and `q-sustain.tsx`, each the sim board inside the shared box (`q-box.tsx`), rendered by `bun scripts/pcb.ts boost ring sustain` with 0 DRC errors on 58 × 68 mm. They are the first three-knob boards: `qBox({ mid })` puts a pot between the two the box always has, so the Level becomes RV3. Q Ring's kit has a real carrier: a triangle oscillator with a Rate pot (about 46 Hz to 1.3 kHz), rounded into a near-sine by two diodes. Q Boost's Gain is 10k plus a 250k audio pot, a little hotter at the top than the sim.
 - `test/bench.test.ts` puts each board on the bench at every knob down, centred and up. `test/effects.test.ts` plays the riff through Q Ring in Q Amp and checks it sounds different from the plain amp, and turns each second knob end to end: Tilt down lifts 110 Hz against 2.5 kHz. `test/rack-page.test.ts` turns Tilt on the rack while the riff plays and hears the lows and highs trade places (about 17 dB through Q Clean T, `qamp.balance()`: the output's lows over highs less the input's).
+
+</details>
+
+### Eurorack builder: plan a rack at true size, try the demo wall, hear it
+
+A Eurorack planner at `/eurorack.html` works like a music shop's try-it wall. Pick a case (a skiff with one row of 84 HP, the gear room's two rows of 84, a desk with three rows of 104, a wall case with two rows of 126) and a supply. Then put the sound wall's twelve modules, or blank panels, on its rows. Each panel is drawn at true size: rows 133.35 mm apart, 128.5 mm panels, 1 HP = 5.08 mm, rail screws where Doepfer's spec puts them. Knobs, jacks and labels sit where the boards put them. Drag a module along the HP grid, cable jack to jack, and turn the knobs. The side panel shows each row's HP and each rail's draw against the supply, with a mark at 80% for a fifth spare. It also shows the bus headers, the depth behind the panel, and in words anything that won't work. **Hear** plays the plan on the sound wall's own engine, so a patch sounds as it does in the gear room, and the letter row plays Q Keys. The **demo wall** has five cases that are patched and ready: First voice, Acid line, Echo and chorus, Random melody and Wobble drone. Three lessons teach planning a first skiff, patching a voice and budgeting a full case's power. The live room, the default studio, has the same wall at true size down its left wall. Any room can add it from the catalog, and a click on it opens the builder.
+
+<details><summary>More</summary>
+
+- The format, the cases and supplies, and each module's power, are in `apps/fm-daw/src/wall/eurorack.ts`. Power comes from each chip's datasheet supply current at ±12 V, typical and most, plus 1 mA a rail for bias, and a rack is planned on the most (`CHIP_DRAW` says where each number is from, and marks the estimates). The 10-pin and 16-pin header pinouts are there too. `check`, `addModule`, `addCable` and `toSpec` (the plan as the engine's `WallSpec`) are pure.
+- The demos are `src/wall/eurorack-demos.ts`. `test/eurorack.test.ts` plays every one through `renderWall` and checks that it fits and stays under its supply.
+- The page is `src/eurorack/main.ts`, the lessons `src/eurorack/lessons.ts` (`?lesson=rack-plan|rack-voice|rack-power`), and `?demo=acid-line` opens a demo. A rack goes in a link (Copy link) or a CSV. `window.qrack` and the `rack_*` commands drive it.
+- The studio's wall is `src/studio/eurorack-wall.ts`. It is the catalog's `eurorack-wall` (`opens`: a click on the model opens its app). The live room has it in its own `added`, which `roomWith` keeps next to the sesh's. Its cases are drawn by `src/eurorack/face.ts`, which the demo wall's pictures use too.
+- Licences: the modules are our own boards. The page's "Open source and licences" fold lists the open-hardware designs we read, with their licences (CC-BY-SA, MIT, CERN-OHL-S, public domain), and what reusing each would oblige.
 
 </details>
 
@@ -2121,5 +2210,20 @@ On `/rooms.html`, the 3D view (or the blueprint) fills the window under the bar.
 - The page is `apps/fm-daw/rooms.html` and `src/studio/page.ts` (`renderTools`, `renderPanels`, `sections`). A panel's sections are cut at its headings after each redraw, so the panels keep drawing their HTML as before.
 - The plan lesson's steps point at Add piece, at the PA button or at the right sub-tab while what they name is out of sight.
 - `test/rooms-full-view.test.ts` opens Add piece and both kinds of tabs at a laptop and a phone size.
+
+</details>
+
+### Two hands on one knob end on the same value for everyone
+
+In a Qollab Studio sesh, two people can turn the same knob at the same moment. Every screen now ends on the same value. The later turn wins, on the sesh's shared clock. For two turns at the same moment (within about 10 ms), the person higher in the room's **queue order** wins. The queue starts as the order people joined. The maker or a leader drags people up and down by the grip in the People panel (or uses the arrow keys on it). On a phone or tablet, where drag does not work on touch, each person has up and down buttons instead. The room keeps the order with its grants.
+
+<details><summary>More</summary>
+
+- `src/stamps.ts`: each last-writer-wins edit (a knob, a global, a track's mute, solo or name, an EQ, a track's notes or automation) carries `{ at, rank }`. `apply` (src/project.ts) puts an edit on only if its stamp beats the one kept for that thing, so the World and every page agree whatever order the edits arrive in.
+- The queue order is `order` in the grants (src/grants.ts). The World puts a stamp's rank back to its maker's real place if the stamp claims a higher one. The World drops the stamps when the room empties, so the saved song does not grow.
+- The World also puts a stamp's time back to now if it is more than a second (`JUMP_MS`, the clock's error) ahead of the shared clock, so a page can't hold a knob with a time from the future. The World reads the leader's clock from its last answer to a ping. With no leader in, it uses its own clock.
+- Edits are stamped only after the page's clock has synced. The desk, the jam room, the gear room's mixer, the phone remote and agents all stamp their own edits. The remote and the gear room keep the shared clock only for the stamps.
+- `test/world-fuzz.test.ts`: eight seeds with every player on one knob, and one where the maker reorders the queue mid-sesh.
+- `test/agent-stamps.test.ts`: an agent turns a knob first but its edit arrives last, and the World, the page and the agent all keep the page's later turn.
 
 </details>

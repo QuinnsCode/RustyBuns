@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Stage</title>
+  <meta name="description" content="A game's scene in one window: scrub it, move a camera key or a light, save it back to its file.">
+</head>
+<body>
+  <header class="bar">
+    <span class="logo">Stage</span>
+    <label class="pick"><span>Game</span><select id="game" aria-label="Game"></select></label>
+    <label class="pick"><span>Scene</span><select id="scene" aria-label="Scene"></select></label>
+    <span class="grow"></span>
+    <button id="play" type="button">Play</button>
+    <button id="lamp" type="button" class="ghost">Light</button>
+    <button id="undo" type="button" class="ghost">Undo</button>
+    <button id="save" type="button" class="main">Save</button>
+    <kbd title="Commands">⌘K</kbd>
+  </header>
+  <main class="studio">
+    <nav id="outline" class="panel outline" aria-label="Outliner"></nav>
+    <section class="view">
+      <canvas id="view" aria-label="The scene through its camera"></canvas>
+      <div id="cards" class="cards" aria-live="polite"></div>
+      <p id="line" class="line" hidden></p>
+      <p id="readout" class="readout qs-readout"></p>
+    </section>
+    <aside id="inspector" class="panel inspector" aria-label="Inspector"></aside>
+    <section id="timeline" class="timeline" aria-label="Timeline: drag to scrub"></section>
+  </main>
+  <p id="status" class="status" role="status" aria-live="polite"></p>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

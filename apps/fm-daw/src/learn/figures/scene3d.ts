@@ -2,7 +2,7 @@
 // points in the scene, a stream of electrons, and a loop that stops (or one still frame). Imported only by 3D figures.
 // stage3d.ts is the other 3D helper: it turns its camera round the middle when dragged, so it keeps its own canvas sizing.
 import * as THREE from "three";
-import { note, type Frame } from "./figure-ui.ts";
+import { note, screenLoop, type Frame } from "./figure-ui.ts";
 import { freeAll } from "./stage3d.ts";
 
 export interface Stage {
@@ -53,10 +53,10 @@ export function stage(f: Frame, still: boolean, noWebgl: string): Stage | null {
   };
   const ro = new ResizeObserver(() => { place(); render(); });
   ro.observe(f.pic);
-  let raf = 0;
+  let loop: { stop: () => void } | null = null;
   f.host.dataset.figure = "on";
   f.onDispose(() => {
-    cancelAnimationFrame(raf);
+    loop?.stop();
     ro.disconnect();
     freeAll(scene);
     renderer.dispose();
@@ -75,8 +75,8 @@ export function stage(f: Frame, still: boolean, noWebgl: string): Stage | null {
     loop: (tick) => {
       if (still) { tick(1.5); render(); return; }
       let last = performance.now();
-      const step = (now: number) => { tick(Math.min(0.1, (now - last) / 1000)); last = now; render(); raf = requestAnimationFrame(step); };
-      raf = requestAnimationFrame(step);
+      loop?.stop();
+      loop = screenLoop(f.host, (now) => { tick(Math.min(0.1, (now - last) / 1000)); last = now; render(); });
     },
   };
 }

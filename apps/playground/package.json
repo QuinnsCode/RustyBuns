@@ -12,7 +12,9 @@
     "fresh": "bun scripts/fresh.ts",
     "shelf": "bun scripts/shelf.ts",
     "llms": "bun scripts/llms.ts",
-    "ui": "bun scripts/ui.ts"
+    "ui": "bun scripts/ui.ts",
+    "platforms": "bun scripts/platforms.ts",
+    "small-shots": "bun scripts/small-shots.ts"
   },
   "dependencies": {
     "@rustybuns/util": "^0.1.12",

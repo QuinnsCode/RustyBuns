@@ -13,6 +13,7 @@ Already installed; rerun `bun install --frozen-lockfile` only if the lockfile mo
 - Run only test files you changed (`bun run builder run apps/<app> bun test test/<file>`). No whole suites, no repo-wide typecheck. If the builder isn't serving, push.
 - Don't rerun a passing test or loop on a flaky one; file an issue.
 - A new test should fail on the old code (`bun scripts/test-bites.ts`).
+- A correction you'd repeat goes in the strongest layer: types, then lint or CI, then a test, prose last. A fixed game bug keeps its seed as a test. Test locally; a project with no users never runs a cloud bill. Game feel, invariants, frame budgets: [notes/GAME_FEEL.md](notes/GAME_FEEL.md).
 - A feature gets one journey through the running app; units only for corner cases people actually hit. Test behaviour, never source text.
 - No native builds unless the change needs it.
 - Before `gh pr create`: commit, `bun scripts/preflight.ts`, paste its `Merge after #N` line. After pushing: `bun run pr <n> --no-wait`.

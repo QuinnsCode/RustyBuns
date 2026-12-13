@@ -5,19 +5,26 @@
 // materials for display and get their slice of the weights back.
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import type { Mesh as RawMesh } from "./samples.ts";
 
 export interface Part { geometry: THREE.BufferGeometry; material: THREE.Material | THREE.Material[]; start: number; count: number }
-export interface Model { name: string; parts: Part[]; positions: Float32Array; indices: Uint32Array; triangles: number; credit?: string }
+/** `bounds`: the model's box as it came in, before the fit (min xyz, max xyz). */
+export interface Model { name: string; parts: Part[]; positions: Float32Array; indices: Uint32Array; triangles: number; credit?: string; bounds: number[] }
 
-export async function loadGlb(data: ArrayBuffer, name: string, credit?: string): Promise<Model> {
-  const gltf = await new GLTFLoader().parseAsync(data, "");
+/** How a GLB comes in. `loader`: one with a KTX2 loader for baked textures (scripts/bake.ts); the default reads meshopt
+ *  geometry. `fitTo`: a box (as `bounds` gives it) to fit by instead of the model's own, so a lower-detail copy whose
+ *  outermost points were simplified away still lands where the full model does. */
+export interface GlbIn { loader?: GLTFLoader; fitTo?: readonly number[] }
+
+export async function loadGlb(data: ArrayBuffer, name: string, credit?: string, opts: GlbIn = {}): Promise<Model> {
+  const gltf = await (opts.loader ?? new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)).parseAsync(data, "");
   gltf.scene.updateMatrixWorld(true);
   const sources: THREE.Mesh[] = [];
   gltf.scene.traverse((o) => { if ((o as THREE.Mesh).isMesh && o.visible) sources.push(o as THREE.Mesh); });
   if (sources.length === 0) throw new Error("no meshes in this file");
   const baked = sources.map((m) => ({ geometry: bake(m), material: m.material }));
-  return finish(name, baked, credit);
+  return finish(name, baked, credit, opts.fitTo);
 }
 
 export function fromRaw(raw: RawMesh, name: string): Model {
@@ -27,6 +34,13 @@ export function fromRaw(raw: RawMesh, name: string): Model {
   g.computeVertexNormals();
   const material = new THREE.MeshStandardMaterial({ color: 0xc8874a, roughness: 0.75 });
   return finish(name, [{ geometry: g, material }]);
+}
+
+/** An attribute as plain floats: a baked GLB's are quantised and interleaved (meshopt), which clone() would warn about. */
+function flat(a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute): THREE.BufferAttribute {
+  const out = new Float32Array(a.count * a.itemSize);
+  for (let i = 0; i < a.count; i++) for (let c = 0; c < a.itemSize; c++) out[i * a.itemSize + c] = a.getComponent(i, c);
+  return new THREE.BufferAttribute(out, a.itemSize);
 }
 
 /** Positions as rendered right now (skinning and morphs applied), in world space. */
@@ -42,8 +56,7 @@ function bake(mesh: THREE.Mesh): THREE.BufferGeometry {
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-  if (src.attributes.uv) g.setAttribute("uv", src.attributes.uv.clone());
-  if (src.attributes.color) g.setAttribute("color", src.attributes.color.clone());
+  for (const k of ["uv", "color"] as const) { const a = src.getAttribute(k); if (a) g.setAttribute(k, flat(a)); }
   if (src.index) g.setIndex(new THREE.BufferAttribute(Uint32Array.from(src.index.array as ArrayLike<number>), 1));
   else g.setIndex(new THREE.BufferAttribute(Uint32Array.from({ length: n }, (_, i) => i), 1));
   for (const gr of src.groups) g.addGroup(gr.start, gr.count, gr.materialIndex);
@@ -51,10 +64,12 @@ function bake(mesh: THREE.Mesh): THREE.BufferGeometry {
   return g;
 }
 
-function finish(name: string, parts: { geometry: THREE.BufferGeometry; material: THREE.Material | THREE.Material[] }[], credit?: string): Model {
+function finish(name: string, parts: { geometry: THREE.BufferGeometry; material: THREE.Material | THREE.Material[] }[], credit?: string, fitTo?: readonly number[]): Model {
   // stand it on the ground, centered, with a bounding box diagonal of 2
-  const box = new THREE.Box3();
-  for (const p of parts) { p.geometry.computeBoundingBox(); box.union(p.geometry.boundingBox!); }
+  const own = new THREE.Box3();
+  for (const p of parts) { p.geometry.computeBoundingBox(); own.union(p.geometry.boundingBox!); }
+  const bounds = [...own.min.toArray(), ...own.max.toArray()];
+  const box = fitTo?.length === 6 ? new THREE.Box3().setFromArray(fitTo) : own;
   const size = box.getSize(new THREE.Vector3()), center = box.getCenter(new THREE.Vector3());
   const s = 2 / Math.max(size.length(), 1e-9);
   const fit = new THREE.Matrix4().makeScale(s, s, s).multiply(new THREE.Matrix4().makeTranslation(-center.x, -box.min.y, -center.z));
@@ -70,5 +85,5 @@ function finish(name: string, parts: { geometry: THREE.BufferGeometry; material:
     out.push({ geometry: p.geometry, material: p.material, start: v0, count: p.geometry.attributes.position.count });
     v0 += p.geometry.attributes.position.count; i0 += ia.length;
   }
-  return { name, parts: out, positions, indices, triangles: I / 3, credit };
+  return { name, parts: out, positions, indices, triangles: I / 3, credit, bounds };
 }
