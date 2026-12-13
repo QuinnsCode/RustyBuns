@@ -10,7 +10,7 @@ import { ROOM_M } from "../studio.ts";
 /** Every thing's id, the join's checklist ids (src/join-picks.ts PICKS). */
 export const ADDABLE_IDS = [
   "drum-machine", "sampler", "keys", "bass-synth", "kit", "decks", "speaker-stack", "amp-pedals", "synth-wall",
-  "mixing-desk", "monitors", "mic", "qdaw-screen", "qamps-screen", "qdjs-screen", "planner-screen", "cameras-lights", "video-screen", "video-wall",
+  "mixing-desk", "monitors", "mic", "qdaw-screen", "qamps-screen", "qdjs-screen", "planner-screen", "cameras-lights", "video-screen", "video-wall", "eurorack-wall",
 ] as const;
 export type AddableId = (typeof ADDABLE_IDS)[number];
 export const FORMS = ["3d", "app"] as const;
@@ -29,6 +29,8 @@ export interface Addable {
   app?: AppScreen;
   /** A screen that plays a video for the room (video-screen.ts, #7569): on a stand, or wall-size. */
   video?: "stand" | "wall";
+  /** A click on its 3D model opens its app too (the Eurorack wall opens the builder). */
+  opens?: true;
 }
 
 const QDAW: AppScreen = { name: "QDAW", path: "daw", href: "/desk" };
@@ -55,6 +57,7 @@ export const ADDABLES: Record<AddableId, Addable> = {
   "cameras-lights": { id: "cameras-lights", name: "Cameras and lights", icon: "camera", model: true },
   "video-screen": { id: "video-screen", name: "Video screen", icon: "monitor-play", model: true, video: "stand" },
   "video-wall": { id: "video-wall", name: "Video wall", icon: "tv", model: true, video: "wall" },
+  "eurorack-wall": { id: "eurorack-wall", name: "Eurorack wall", icon: "circuit-board", model: true, opens: true, app: { name: "Eurorack builder", href: "/eurorack.html" } },
 };
 
 /** A thing's forms, 3D first. */

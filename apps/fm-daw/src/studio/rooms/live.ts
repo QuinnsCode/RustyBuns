@@ -36,4 +36,6 @@ export const LIVE_ROOM: StudioDef = {
   keys: "wood-poly",
   // the gear wall in the front right corner: the rack on the brick, the pedal wall facing the band
   gear: { at: [3.25, 1.5], yaw: Math.PI },
+  // a shop's try-it wall of Eurorack cases down the left wall, facing the band (eurorack-wall.ts): a click opens the builder
+  added: [{ key: "eurorack-wall", id: "eurorack-wall", form: "3d", at: [-4.7, 0.45], yaw: Math.PI / 2 }],
 };

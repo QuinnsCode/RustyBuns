@@ -57,6 +57,19 @@ A module that switches (the clocks, the oscillators, the sample and hold) is rea
 
 All levels are Eurorack's: audio is ±5 V, pitch is 1 V an octave, and gates are 0 to 10 V. Between a mixer's send and the room's gear, the wall turns 5 V into a hot 1 V line and back again. That return comes back one block late (128 samples, 2.7 ms at 48 kHz), because Q Amp's rig runs a block at a time.
 
+## Planning a rack
+
+**The Eurorack builder, `/eurorack.html`:** plan a rack of these modules the way you would before buying a case, then hear it. The plan is a case, a supply, modules on rows at a left HP, and cables (`src/wall/eurorack.ts` `Rack`). It plays on the same engine as the room (`toSpec` makes the `WallSpec`), so a patch sounds the same here as on the wall.
+
+- **True size.** Rows stand 3 U apart (133.35 mm). Panels are 128.5 mm tall, with their rail screws 3 mm in from the top and bottom (122.5 mm apart) and 7.5 mm from the left. 1 HP is 5.08 mm. Each panel is drawn from `circuits/wall-panels.ts`, the file the boards and the drill templates read.
+- **Power.** Each module's draw is its chips' datasheet supply current at ±12 V, typical and most, plus 1 mA a rail for dividers and bias. Op-amps and OTAs draw from both rails; the 555, the 4000 logic and the regulators draw from +12 V. A rack is planned on the most, with a fifth of the supply spare. `CHIP_DRAW` gives each number's source and marks the estimates (the 555 at 12 V, the CMOS logic at its clock, the V3208D, the ATtiny). No module takes +5 V from the bus: Q Keys and Q Brigade make their own. None of it is measured on a built module yet.
+- **Depth.** About 27 mm behind the panel: the jacks hold the board about 10 mm off it, then the 1.6 mm board, the shrouded header (8.9 mm) and the ribbon's plug over it. This comes from the parts' drawings.
+- **Headers.** The 10-pin is −12 V, −12 V, six grounds, +12 V, +12 V, with pin 1 on the red stripe. The 16-pin adds +5 V, CV and Gate. Each powered module takes a header on the bus, and the check counts them.
+- **Cases and supplies** are our own round sizes, not any maker's. The two-row 84 HP case is the gear room's.
+- **The demo wall** (`src/wall/eurorack-demos.ts`): First voice, Acid line (Q Ladder with its resonance up), Echo and chorus (into Q Brigade), Random melody (Q Keys' clock into Q Hiss's sample and hold) and Wobble drone (Q Wobble on Q Filter's band-pass). `test/eurorack.test.ts` plays each one and checks it.
+- **Lessons:** `?lesson=rack-plan` (fit a voice and a sequencer in a skiff, then close the gaps with blanks), `?lesson=rack-voice` (patch the first voice and hear it) and `?lesson=rack-power` (a full desk case on a DIY kit's supply: pick one with a fifth spare, then add a voice).
+- **In the studio:** the live room has the demo wall at true size down its left wall (`src/studio/eurorack-wall.ts`), and any room can add it (the catalog's Eurorack wall). A click on it opens the builder.
+
 ## Where the circuits come from
 
 Each circuit is drawn from a textbook topology or a datasheet's application circuit, with our own values. That is the rule for every circuit here ([ANALOG.md](ANALOG.md)): no kit or product layout is copied.
@@ -184,6 +197,12 @@ The boards are made to be built, but none has been built yet. What a build takes
 | `test/wall-bbd.test.ts` | Q Brigade in a patch: a note's echo at the Time knob's delay and as loud as it went in, Repeats, Mod and Time CV. |
 | `test/wall-ladder.test.ts` | Q Ladder: its cutoff following Freq and CV, four poles off what is over it, Res ringing and singing, and the first voice with it in Q Filter's place. |
 | `bench/ladder.ts` | The transistor ladder's cost: in the solver, as its stage equations and as Q Ladder's sim, against Q Filter and in the first voice. |
+| `src/wall/eurorack.ts` | The format's measurements, the cases and supplies, each module's power and depth, and a planned rack checked (`check`) and played (`toSpec`). |
+| `src/wall/eurorack-demos.ts` | The demo wall: five cases patched and ready. |
+| `src/eurorack/` | The builder page (`main.ts`), its lessons (`lessons.ts`) and a rack's front drawn on a canvas (`face.ts`). |
+| `src/studio/eurorack-wall.ts` | The demo wall in 3D, at true size, for the studios. |
+| `test/eurorack.test.ts` | Every demo fits, stays under its supply and plays; a full row, an overloaded rail and a second cable into an input. |
+| `test/eurorack-journey.test.ts` | The builder in a browser at three sizes: a lesson's plan, a cable by clicking, and Hear playing it. |
 | `test/wall.test.ts` | The journey (patch a voice, hear it follow the sequencer, add a module, loop a send through the spring, lose a module's power), and each board doing what its panel says. |
 
 ## Next

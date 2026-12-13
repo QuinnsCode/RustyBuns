@@ -22,6 +22,7 @@ const FEET: Partial<Record<AddableId, readonly Foot[]>> = {
   monitors: [{ w: 0.45, d: 0.4, x: -0.7 }, { w: 0.45, d: 0.4, x: 0.7 }],
   mic: [{ w: 0.4, d: 0.4 }],
   "cameras-lights": [{ w: 0.8, d: 0.8, x: -0.5 }, { w: 0.4, d: 0.4, x: 0.6 }],
+  "eurorack-wall": [{ w: 2.4, d: 0.4 }],
 };
 /** A thing with no footprint of its own yet (a new catalog entry): a box about a stand's size. */
 const ANY: readonly Foot[] = [{ w: 0.8, d: 0.8 }];

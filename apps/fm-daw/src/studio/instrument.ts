@@ -18,7 +18,8 @@ export const MADE_THING = { w: 1.1, d: 0.45, h: 0.95, ahead: 0.5, color: "#2a2c3
 export function roomWith(def: StudioDef, p: Project | null): StudioDef {
   const made = p?.instruments ?? [], added = p?.added ?? [];
   if (!made.length && !added.length) return def;
-  return { ...def, spots: [...def.spots.filter((s) => !made.some((m) => m.id === s.id)), ...made.map(madeSpot)], ...(added.length ? { added } : {}) };
+  // the room's own things (the live room's Eurorack wall) stay, and the sesh's stand with them
+  return { ...def, spots: [...def.spots.filter((s) => !made.some((m) => m.id === s.id)), ...made.map(madeSpot)], ...(added.length ? { added: [...(def.added ?? []), ...added] } : {}) };
 }
 
 export const madeSpot = (m: Instrument): Spot => ({
