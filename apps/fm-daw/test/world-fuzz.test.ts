@@ -65,8 +65,9 @@ const tick = () => new Promise((r) => setTimeout(r, 2)); // sleep: past the leav
 async function fuzz(seed: number, { knob = false, reorder = false } = {}) {
   const rnd = mulberry32(seed);
   const room = await setup({ LEAVE_GRACE_MS: "1" }, reorder ? `fuzz-order-${seed}` : "");
-  // the shared clock: edits a few ms apart, so plenty land inside one tie window and the queue order picks
-  let now = 1_800_000_000_000;
+  // the shared clock: edits a few ms apart, so plenty land inside one tie window and the queue order picks; it starts
+  // a few seconds behind the World's, so its run of 400 edits never gets further ahead than the World lets one (#8041)
+  let now = Date.now() - 5_000;
   const pages = ["a", "b", "c", "d"].map((me, i) =>
     new Page(room, `fuzzpage${seed}x${i}`.padEnd(16, "0"), () => now, reorder ? me : undefined, reorder && i === 0 ? "a".repeat(32) : ""));
   for (const p of pages) await p.open();
@@ -108,3 +109,21 @@ for (const seed of [11, 12, 13, 14, 15, 16, 17, 18]) {
   test(`one knob, seed ${seed}: every player turns track 1's first knob, and every page ends on the same value`, () => fuzz(seed, { knob: true }));
 }
 test("one knob, seed 21: the maker reorders the queue mid-sesh, and every page still ends on the World's groove", () => fuzz(21, { knob: true, reorder: true }));
+
+test("a page that stamps a knob an hour ahead doesn't hold it: the next page's turn still goes on everywhere (#8041)", async () => {
+  const room = await setup({}, "");
+  const liar = new Page(room, "fuzzliar".padEnd(16, "0"), () => Date.now() + 3_600_000);
+  const honest = new Page(room, "fuzzhonest".padEnd(16, "0"), () => Date.now());
+  for (const p of [liar, honest]) { await p.open(); p.catchUp(); }
+  liar.edit({ t: "param", track: 0, i: 0, v: 7 });          // op 1's ratio: 0.25 to 16
+  honest.catchUp();
+  await new Promise((r) => setTimeout(r, 20));              // a turn a moment later, past one tie window (TIE_MS)
+  honest.edit({ t: "param", track: 0, i: 0, v: 3 });
+  for (const p of [liar, honest]) p.catchUp();
+  const fresh = new Page(room, "fuzzfresh8041".padEnd(16, "0"), () => Date.now());
+  await fresh.open();
+  fresh.catchUp();
+  expect(fresh.groove!.tracks[0].params[0]).toBe(3);
+  expect(liar.groove).toEqual(fresh.groove);
+  expect(honest.groove).toEqual(fresh.groove);
+});
