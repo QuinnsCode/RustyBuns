@@ -1371,6 +1371,12 @@ function drawMade() {
 // ---- what the room has added to it (addables.ts, #7529): 3D gear and app screens, the sesh's, for everyone in it ----
 const addedGroup = new THREE.Group();
 scene.add(addedGroup);
+// the room's own things (the live room's Eurorack wall, eurorack-wall.ts), drawn once: no one takes them away
+const roomOwn = new THREE.Group();
+for (const a of def.added ?? []) roomOwn.add(addedThing(a));
+scene.add(roomOwn);
+/** Everything added that a click can land on: the room's own, then the sesh's. */
+const allAdded = (): readonly Added[] => [...(def.added ?? []), ...(project.added ?? [])];
 /** The video screens' players (video-screen.ts, #7569): YouTube laid over its screen, a file on it, at the room's second. */
 const videos = here ? new VideoScreens(canvas, scene) : null;
 let addedKey = "";
@@ -1433,7 +1439,7 @@ function nearestVideo(): Added | null {
 }
 /** A screen's middle on the page, px, or null when it's behind you, off the page or more than 12 m off. */
 function addedOnScreen(key: string): [number, number] | null {
-  const a = (project.added ?? []).find((x) => x.key === key);
+  const a = allAdded().find((x) => x.key === key);
   if (!a || Math.hypot(a.at[0] - jam.me.x, a.at[1] - jam.me.z) > 12) return null;
   const v = screenMiddle(a).project(camera);
   if (v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1) return null;
@@ -1442,8 +1448,8 @@ function addedOnScreen(key: string): [number, number] | null {
 /** The app or video screen a tap or click at (x, y) lands on (within its panel's size on the page), or null. */
 function screenAt(x: number, y: number): Added | null {
   let best: Added | null = null, bestD = Infinity;
-  for (const a of project.added ?? []) {
-    if (a.form !== "app" && !ADDABLES[a.id].video) continue;
+  for (const a of allAdded()) {
+    if (a.form !== "app" && !ADDABLES[a.id].video && !ADDABLES[a.id].opens) continue;
     const p = addedOnScreen(a.key);
     if (!p) continue;
     const far = Math.max(1, Math.hypot(a.at[0] - jam.me.x, a.at[1] - jam.me.z)), reach = Math.max(40, 0.6 * innerHeight / far);

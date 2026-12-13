@@ -7,6 +7,7 @@ import { gear } from "@rustybuns/models/gear";
 import { ADDABLES, type Added } from "./addables.ts";
 import { bassSynth, keysSynth } from "./gear-models.ts";
 import { surface } from "./look.ts";
+import { EURO_WALL, eurorackWall } from "./eurorack-wall.ts";
 import { clubStack } from "./open-air.ts";
 import { prop } from "./props.ts";
 import type { Prop, Spot } from "./room.ts";
@@ -50,6 +51,7 @@ function model(a: Added): THREE.Group {
     case "mixing-desk": add(front({ kind: "console", w: 1.8, d: 0.8, h: 0.3, y: 0.8, color: "#5a3a22", seed: 31 })); add(table(1.9)); break;
     case "monitors": for (const side of [-1, 1]) add(front({ kind: "monitor", w: 0.45, d: 0.4, h: 1.3, color: "#1e1f22" }, side * 0.7)); break;
     case "mic": add(front({ kind: "micStand", w: 0.3, d: 0.6, h: 1.6, color: "#c8c8cc" })); break;
+    case "eurorack-wall": add(eurorackWall()); break;
     case "video-screen": case "video-wall": add(videoScreen(ADDABLES[a.id].video ?? "stand")); break;
     case "cameras-lights": {
       add(front({ kind: "camera", w: 0.8, d: 0.8, h: 1.45, color: "#6a6e74", seed: 7 }, -0.5));
@@ -121,8 +123,8 @@ export function addedThing(a: Added): THREE.Group {
   return g;
 }
 
-/** Where a screen's middle stands in the room, to see whether a tap or the crosshair lands on it. */
+/** Where a screen's middle (or the middle of a 3D thing a click opens) stands in the room, to see whether a tap or the crosshair lands on it. */
 export function screenMiddle(a: Added): THREE.Vector3 {
-  const v = ADDABLES[a.id].video;
-  return new THREE.Vector3(a.at[0], v ? VIDEO_SIZE[v].y : SCREEN.y, a.at[1]);
+  const v = ADDABLES[a.id].video, y = v ? VIDEO_SIZE[v].y : a.form === "3d" && ADDABLES[a.id].opens ? EURO_WALL.middle : SCREEN.y;
+  return new THREE.Vector3(a.at[0], y, a.at[1]);
 }

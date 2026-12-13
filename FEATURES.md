@@ -1947,6 +1947,20 @@ Q Amp's floor has three new pedals, each a well-known circuit drawn as a real bo
 
 </details>
 
+### Eurorack builder: plan a rack at true size, try the demo wall, hear it
+
+A Eurorack planner at `/eurorack.html` works like a music shop's try-it wall. Pick a case (a skiff with one row of 84 HP, the gear room's two rows of 84, a desk with three rows of 104, a wall case with two rows of 126) and a supply. Then put the sound wall's twelve modules, or blank panels, on its rows. Each panel is drawn at true size: rows 133.35 mm apart, 128.5 mm panels, 1 HP = 5.08 mm, rail screws where Doepfer's spec puts them. Knobs, jacks and labels sit where the boards put them. Drag a module along the HP grid, cable jack to jack, and turn the knobs. The side panel shows each row's HP and each rail's draw against the supply, with a mark at 80% for a fifth spare. It also shows the bus headers, the depth behind the panel, and in words anything that won't work. **Hear** plays the plan on the sound wall's own engine, so a patch sounds as it does in the gear room, and the letter row plays Q Keys. The **demo wall** has five cases that are patched and ready: First voice, Acid line, Echo and chorus, Random melody and Wobble drone. Three lessons teach planning a first skiff, patching a voice and budgeting a full case's power. The live room, the default studio, has the same wall at true size down its left wall. Any room can add it from the catalog, and a click on it opens the builder.
+
+<details><summary>More</summary>
+
+- The format, the cases and supplies, and each module's power, are in `apps/fm-daw/src/wall/eurorack.ts`. Power comes from each chip's datasheet supply current at ±12 V, typical and most, plus 1 mA a rail for bias, and a rack is planned on the most (`CHIP_DRAW` says where each number is from, and marks the estimates). The 10-pin and 16-pin header pinouts are there too. `check`, `addModule`, `addCable` and `toSpec` (the plan as the engine's `WallSpec`) are pure.
+- The demos are `src/wall/eurorack-demos.ts`. `test/eurorack.test.ts` plays every one through `renderWall` and checks that it fits and stays under its supply.
+- The page is `src/eurorack/main.ts`, the lessons `src/eurorack/lessons.ts` (`?lesson=rack-plan|rack-voice|rack-power`), and `?demo=acid-line` opens a demo. A rack goes in a link (Copy link) or a CSV. `window.qrack` and the `rack_*` commands drive it.
+- The studio's wall is `src/studio/eurorack-wall.ts`. It is the catalog's `eurorack-wall` (`opens`: a click on the model opens its app). The live room has it in its own `added`, which `roomWith` keeps next to the sesh's. Its cases are drawn by `src/eurorack/face.ts`, which the demo wall's pictures use too.
+- Licences: the modules are our own boards. The page's "Open source and licences" fold lists the open-hardware designs we read, with their licences (CC-BY-SA, MIT, CERN-OHL-S, public domain), and what reusing each would oblige.
+
+</details>
+
 ### Your sound card's inputs and outputs, on every Qollab Studio page
 
 Plug a guitar into input 2 of an 8-in interface and Qollab Studio hears it. Press the sound card button in the top bar of any page (the jam room, the studio, Q Amp, the decks, the desk). You see a meter for each input, and the one that moves is the jack that has signal. Press it, or pick a stereo pair. Then pick the output device and which of its output pairs to play out of. A Test button beeps from that pair. The browser keeps your choice, and every page follows it straight away, even while it plays.
