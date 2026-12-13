@@ -38,6 +38,8 @@ export interface PatchSpec {
   locut?: number;
   /** The track's low-pass (P.HICUT: 20 Hz * 2^(10 * (1 - x))), with locut a band-pass. */
   hicut?: number;
+  /** Per-note drift (P.DRIFT) and stacked, detuned doubles (P.STACK): a played instrument's unevenness. */
+  drift?: number; stack?: number;
   /** FM too: the LFO (rate, sync, shape) on modulation depth, for growls. */
   lfo?: { rate?: number; depth?: number; shape?: number; sync?: number; retrig?: boolean };
 }
@@ -87,10 +89,25 @@ export function patch(s: PatchSpec): number[] {
   p[P.HICUT] = s.hicut ?? 0;
   p[P.SUPER] = a ? s.supersaw ?? 0 : 0;
   p[P.FOLD] = a ? s.fold ?? 0 : 0;
+  p[P.DRIFT] = s.drift ?? 0;
+  p[P.STACK] = s.stack ?? 0;
   if (s.lfo && !a) {
     p[P.LFO_RATE] = s.lfo.rate ?? 1; p[P.LFO_CUT] = s.lfo.depth ?? 0; p[P.LFO_SHAPE] = s.lfo.shape ?? 0;
     p[P.LFO_SYNC] = s.lfo.sync ?? 0; p[P.LFO_RETRIG] = s.lfo.retrig ? 1 : 0;
   }
+  return p.map((v, i) => clampParam(i, v));
+}
+
+/** A played instrument's unevenness: per-note drift, stacked doubles, and slow movement (a free sine LFO, Hz and depth, on cutoff or FM depth). */
+export interface Feel { drift?: number; stack?: number; move?: [rate: number, depth: number] }
+
+/** `params` with `f` on it, for a patch already built. */
+export function feel(params: readonly number[], f: Feel | undefined): number[] {
+  const p = params.slice();
+  if (!f) return p;
+  if (f.drift !== undefined) p[P.DRIFT] = f.drift;
+  if (f.stack !== undefined) p[P.STACK] = f.stack;
+  if (f.move) { p[P.LFO_RATE] = f.move[0]; p[P.LFO_CUT] = f.move[1]; p[P.LFO_SHAPE] = 0; p[P.LFO_SYNC] = 0; p[P.LFO_RETRIG] = 0; }
   return p.map((v, i) => clampParam(i, v));
 }
 

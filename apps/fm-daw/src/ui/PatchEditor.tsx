@@ -104,6 +104,8 @@ export function PatchEditor(props: {
           <Slider label="Pan" index={P.PAN} value={p[P.PAN]} unit="pan" onChange={(v) => onParam(P.PAN, v)} />
           <Slider label="Velocity" index={P.VEL} value={p[P.VEL]} onChange={(v) => onParam(P.VEL, v)} />
           <Slider label="Vel tone" index={P.VEL_TONE} value={p[P.VEL_TONE]} onChange={(v) => onParam(P.VEL_TONE, v)} />
+          <Slider label="Drift" index={P.DRIFT} value={p[P.DRIFT]} onChange={(v) => onParam(P.DRIFT, v)} />
+          <Slider label="Stack" index={P.STACK} value={p[P.STACK]} onChange={(v) => onParam(P.STACK, v)} />
           <Slider label="Send" index={P.SEND} value={p[P.SEND]} onChange={(v) => onParam(P.SEND, v)} />
           {props.duck && <Duck p={p} {...props.duck} onParam={onParam} />}
           <Choice label="Mod" value={p[P.CHORUS] | 0} names={["Off", "I", "II", "I+II", "Flange", "Phase", "Rotary", "Tremolo"]} onPick={(v) => onParam(P.CHORUS, v)}

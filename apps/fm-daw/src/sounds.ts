@@ -3,13 +3,27 @@
 // patch on the same two voices (src/engine/params.ts), so they're this repo's
 // own and both engines play them alike. Loading one keeps the track's pan.
 import { P } from "./engine/params.ts";
-import { keepDuck, patch } from "./presets.ts";
+import { feel, keepDuck, patch, type Feel } from "./presets.ts";
 import { KEYS_VOICES } from "./studio/keys-voice.ts";
 import { BOX_BASS, MONO_BASS } from "./studio/mono-bass.ts";
 
 export interface Sound { name: string; group: "Bass" | "Lead" | "Keys and pads" | "Minimal"; params: number[] }
 
-const S = (name: string, group: Sound["group"], params: number[]): Sound => ({ name, group, params });
+// How each sound is played, on top of its patch: per-note drift (a few cents and a little envelope speed, a new draw
+// every note), and slow movement (a free sine under a third of a hertz on the cutoff, or the FM depth) on the keys,
+// pads and leads whose LFO did nothing. Wobbles, growls, the sub and the blip stay exact. The classic keys carry their
+// own, in keys-voice.ts.
+const FEEL: Record<string, Feel> = {
+  "808 bass": { drift: 0.1 }, Reese: { drift: 0.2 }, "Ladder bass": { drift: 0.15 }, "Acid line": { drift: 0.1 },
+  "Folded bass": { drift: 0.1 },
+  Screech: { drift: 0.2 }, "Supersaw lead": { drift: 0.3, move: [0.23, 0.03] }, "Ladder lead": { drift: 0.3 },
+  "Chorus pad": { drift: 0.35 }, "Supersaw pad": { drift: 0.3 }, "PWM strings": { drift: 0.35 },
+  "Poly brass": { drift: 0.35, move: [0.19, 0.04] }, "Jet pad": { drift: 0.3, move: [0.13, 0.04] },
+  "Phased keys": { drift: 0.3, move: [0.29, 0.035] }, "Chorus keys": { drift: 0.3, move: [0.25, 0.04] },
+  "Minimal stab": { drift: 0.15 }, "Dub chord": { drift: 0.25 },
+};
+
+const S = (name: string, group: Sound["group"], params: number[]): Sound => ({ name, group, params: feel(params, FEEL[name]) });
 
 export const SOUNDS: Sound[] = [
   // half-time bass: ladder or vowel filters on a tempo-locked LFO that restarts each note
