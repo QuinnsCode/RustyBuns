@@ -255,8 +255,9 @@ export const packageUsers = (changed: string[], root = join(import.meta.dir, "..
 // package with a changed file of its own, and each whose code reaches a changed package file by imports, as for apps.
 // A lockfile or root dependency bump runs none of them here; the hourly ring sweeps those, as it does for apps.
 export function packageTests(changed: string[], root = join(import.meta.dir, "..")): string[] {
-  const dirs = new Map(readdirSync(join(root, "packages"), { withFileTypes: true }).filter((e) => e.isDirectory() && existsSync(join(root, "packages", e.name, "package.json"))).map((e) => [e.name, `packages/${e.name}`]));
-  const own = [...dirs].filter(([, d]) => changed.some((f) => f.startsWith(`${d}/`))).map(([n]) => n);
+  const dirs = new Map(readdirSync(join(root, "packages"), { withFileTypes: true }).flatMap((e): [string, string][] =>
+    e.isDirectory() && existsSync(join(root, "packages", e.name, "package.json")) ? [[e.name, `packages/${e.name}`]] : []));
+  const own = [...dirs].flatMap(([n, d]) => changed.some((f) => f.startsWith(`${d}/`)) ? [n] : []);
   return [...new Set([...own, ...reachers(changed.filter((f) => f.startsWith("packages/")), dirs, root)])].sort().map((n) => `./packages/${n}`);
 }
 
