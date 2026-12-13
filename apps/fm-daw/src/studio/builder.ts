@@ -4,6 +4,7 @@
 // tool can send them like the room's other ops later.
 import { arr, Bad, bool, check, int, nul, num, obj, oneOf, opt, str, type Guard } from "@rustybuns/util/guard";
 import { inStage, onStage, stagesOf, PROP_KINDS, propBlocks, propBox, stageCorners, STAGE_SIZE, thingBox, type Prop, type Side, type Spot, type SpotKind, type ModelPiece, type StudioDef, type Venue, type Wall } from "./room.ts";
+import { AddedList } from "./addables.ts";
 import { footprint, inFootprint } from "./gear-wall.ts";
 import { SPLAT_FRAMES } from "./splat-frame.ts";
 import { MAX_LANTERNS } from "../lanterns.ts";
@@ -127,6 +128,8 @@ export const Studio: Guard<StudioDef> = obj({
   stages: opt(arr(STAGE, MAX_STAGES - 1)),
   models: opt(arr(MODEL, MAX_MODELS)),
   marks: opt(arr(MARK, MAX_MARKS)),
+  // the room's own things (the live room's Eurorack wall), kept when a party or a link carries the room
+  added: opt(AddedList),
   pa: opt(obj({ stacks: STACKS, rig: opt(oneOf(SYSTEM_IDS)), mono: opt(bool()) })),
   outdoor: opt(obj({
     stacks: STACKS,
