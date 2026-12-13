@@ -238,6 +238,8 @@ html[data-sky=system] .skyswitch [data-sky-pick=system],html[data-sky=day] .skys
   .walk-hint { position: absolute; top: 10px; left: 50%; translate: -50% 0; margin: 0; padding: 4px 12px; border-radius: 99px; background: rgba(255,252,235,.8); color: #4a3d16;
     font-size: 13px; white-space: nowrap; pointer-events: none; }
   @media (max-width: 520px) { .walk-hint { display: none; } .walk-ui .walk-here { min-width: 6em; font-size: 14px; } }
+  /* A finger, not a pointer: the walk buttons grow past Apple's 44 pt touch target. */
+  @media (pointer: coarse) { .walk-ui button { width: 48px; height: 48px; } .walk-ui .walk-here, .walk-ui .walk-in { height: 48px; } }
   /* Landing: only the store, filling the window. Everything else is on the classic page (?classic); the box's back still opens over it. */
   html.full, html.full body { height: 100%; overflow: hidden; }
   html.full main > header, html.full .side, html.full .store > :not(.walkin), html.full .fw, html.full .skyswitch { display: none; }
@@ -574,12 +576,10 @@ const best = (a, n) => el("span", { className: "best" }, ...a.best.map((d, k) =>
 }));
 const link = (text, href, kind, cls = "ui-btn") => el("a", { href, className: cls, rel: "noopener" }, icon(ICONS[kind]), text);
 
-const apps = await (await fetch("apps.json")).json();
+// All four at once: one after another cost a round trip each before the store could stock, most of a second on a slow phone line.
+const [apps, genres, fw, parts] = await Promise.all(["apps.json", "genres.json", "frameworks.json", "shelf.json"].map(async (f) => (await fetch(f)).json()));
 // A box's title face: the app's own font (`font`), else its genre's movie-poster face from genres.json. The store and the card read `font`.
-const genres = await (await fetch("genres.json")).json();
 for (const a of apps) a.font ??= genres[a.genre];
-const fw = await (await fetch("frameworks.json")).json();
-const parts = await (await fetch("shelf.json")).json();
 const partsBox = document.getElementById("parts");
 // Each entry's `group` says which shelf it stands on: staff picks (the gateway) on top, then the games, then the apps.
 // A product is an app with a pitch (`why`): it gets its own section above the games.
