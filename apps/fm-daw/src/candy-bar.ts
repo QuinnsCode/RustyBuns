@@ -15,7 +15,7 @@ export const CANDY_TONE: Record<PathId, string> = {
 };
 
 /** The short names the studio's menu prints (PATHS' names are the front door's, some longer). */
-const SHORT: Partial<Record<PathId, string>> = { learn: "Lessons" };
+const SHORT: Partial<Record<PathId, string>> = { learn: "Gear setup" };
 /** What each app does, in two or three words, for the card's bottom-right corner. */
 const DOES: Record<PathId, string> = {
   amps: "Amps as circuits", builder: "Pedal boards", daw: "Record and mix", instruments: "Decks and mixer",
