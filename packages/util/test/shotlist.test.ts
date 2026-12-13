@@ -81,8 +81,10 @@ test("a scene's look is data: its lights stand at points and follow them; a wron
   expect(problems(lit, stage)).toEqual([]);
   const c = compile(lit, stage.resolve);
   // The runner sets off when "go" fires at 4 s; the light rides 2 m over it.
-  expect(c.point(lit.look.lights[0]!.at, 0)).toEqual({ x: 0, y: 2, z: 0 });
-  expect(c.point(lit.look.lights[0]!.at, 6).x).toBeGreaterThan(0);
+  const at = c.list.look?.lights?.[0]?.at;
+  if (!at) throw new Error("the light should survive compile");
+  expect(c.point(at, 0)).toEqual({ x: 0, y: 2, z: 0 });
+  expect(c.point(at, 6).x).toBeGreaterThan(0);
   expect(c.list.look?.sun?.from).toEqual([40, 80, 55]);
   // A file with no look still reads: the game keeps its own lights.
   expect(compile(scene(), stage.resolve).list.look).toBeUndefined();
