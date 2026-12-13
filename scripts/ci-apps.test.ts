@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { APPS, appsFor, crateUsers, docRead, dropSample, generatedOnly, laneCommands, packageUsers, sharedCode, slowRun, sparseDirs, wideLanes } from "./ci-apps.ts";
+import { APPS, appsFor, crateUsers, docRead, dropSample, generatedOnly, laneCommands, packageTests, packageUsers, sharedCode, slowRun, sparseDirs, wideLanes } from "./ci-apps.ts";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -84,6 +84,13 @@ test("a change to a root script runs the apps whose tests import it", () => {
   expect(packageUsers(["scripts/ci-test-count.ts"])).toContain("agent-office");
   expect(packageUsers(["scripts/ci-test-count.ts"])).not.toContain("fm-daw"); // only its dev tools reach it
   expect(packageUsers(["scripts/README.md"])).toEqual([]);
+});
+
+// #8058 changed two packages and the root dependencies, and the packages job ran every package's tests (1,171).
+test("a package change runs the packages it reaches, not every package", () => {
+  expect(packageTests(["packages/models/src/glb.ts", "packages/util/src/credits.ts", "bun.lock", "package.json"])).toEqual(["./packages/models", "./packages/util"]);
+  expect(packageTests(["packages/util/src/guard.ts"])).toContain("./packages/shell-bun"); // imports the guard
+  expect(packageTests(["bun.lock"])).toEqual([]); // the hourly ring's sweep
 });
 
 // The issue's own check, on this repo.
