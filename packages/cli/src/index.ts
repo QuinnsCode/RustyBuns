@@ -87,7 +87,7 @@ import { infraGraph, infraText } from "./infra.ts";
 import { driftRepairQuestion, ephemeralProblem, environmentBanner, realDestroyProblem, realDestroyQuestion, realReasons } from "./environment.ts";
 import { estimate, formatEstimate, loadUsage, usageFlags } from "./usage-estimate.ts";
 import { callDrain, drainFlags, oldCodeNote } from "./drain.ts";
-import { ENV_SCHEMA, generateEnvSchema, schemaNeeds } from "./wheel.ts";
+import { ENV_SCHEMA, generateEnvSchema, schemaNeeds, unlockOnce } from "./wheel.ts";
 import { runTests, testFlags } from "./test-run.ts";
 import { PROF_SECRET, boxUrl, stateUrl, fetchHistory, fetchMem, fetchProfile, secretProblem, workerFromState, captureEdgeProfile } from "./prof.ts";
 import { formatProfileSummary, summarizeProfile } from "@rustybuns/shell-bun/profsummary";
@@ -1205,6 +1205,9 @@ const alchemy = (sub: string, rawArgs: string[]) => runScoped(Effect.gen(functio
   }
   // Cloudflare's login before any build, so a missing or refused one costs a second, not a build (#1170).
   const cf = sub !== "dev" && !offline && edgeOn(cfg) ? yield* step(() => cloudflareLogin(cfg, args)) : undefined;
+  // and 1Password's unlock with it: one prompt now, not one per secret after the build (unlockOnce).
+  if (sub !== "dev" && !offline && cfg.experimental?.wheel === "human" && existsSync(ENV_SCHEMA) && schemaNeeds(readFileSync(ENV_SCHEMA, "utf8")).opCli && Bun.which("op"))
+    yield* step(() => unlockOnce((a) => Bun.spawn(["op", ...a], { stdio: ["inherit", "ignore", "inherit"] }).exited, console.log));
   // Hetzner.Service and Railway.Service hash the box directory at plan time, so it has to exist first.
   if ((profiled || drifting) && cfg.targets.box) {
     console.log(`built ${yield* step(() => prof.step("build box", () => buildBox(cfg)))}`);

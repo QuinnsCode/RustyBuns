@@ -86,6 +86,21 @@ export function generateEnvSchema(c: RustyBunsConfig): string | null {
   return lines.join("\n") + "\n";
 }
 
+/**
+ * experimental.wheel "human": unlock the 1Password app once, before the build. Left to varlock, every op() in the
+ * schema asks at the same moment; the first raises the unlock prompt and the rest fail as "prompt dismissed", so the
+ * first plan of a session always failed and the second (app already unlocked) worked. One plain `op` call here asks
+ * once, up front; a dismissed prompt gets one more try. `run` is the op command, its exit code back.
+ */
+export async function unlockOnce(run: (args: string[]) => Promise<number>, say: (line: string) => void): Promise<void> {
+  const args = ["vault", "list", "--format=json"];
+  say("1Password: unlock it now (Touch ID) so the deploy's secrets can be read.");
+  if (await run(args) === 0) return;
+  say("1Password didn't unlock. Asking once more.");
+  if (await run(args) === 0) return;
+  throw new Error(`1Password stayed locked, so this stack's secrets can't be read. Unlock the 1Password app, check "Integrate with 1Password CLI" is on in its settings, then run this again.`);
+}
+
 /** What running under a schema needs from the machine. */
 export function schemaNeeds(text: string): { opToken: boolean; opCli: boolean } {
   return { opToken: text.includes("token=$OP_TOKEN"), opCli: text.includes("allowAppAuth=true") };
