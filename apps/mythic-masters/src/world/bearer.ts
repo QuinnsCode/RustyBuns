@@ -13,10 +13,10 @@
 // bearer` (blender/bearer.json is its look). One skinned mesh of three materials, shared by every figure; its disc is
 // one small plane whose waves are drawn by its shader, and its trail one mesh of a fixed ring of quads.
 import * as THREE from "three";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { clone as cloneRig } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { clamp } from "@rustybuns/util";
 import { hum, PALETTE } from "./hues.ts";
+import { gltfOf } from "../baked.ts";
 
 /** The figure is this tall (metres), hair to sole: a name tag sits a little over it. */
 export const HEIGHT = 1.96;
@@ -207,11 +207,11 @@ class Trail {
 /** The bearer (public/models/bearer.glb, built by `bun run bearer`): a lanky figure in black, the Book in one hand,
  *  skinned to a humanoid rig with its clips (idle, look, walk, run, cast). Loaded once; every figure is a clone
  *  sharing its geometry and materials. Null when it can't load (no page, no file): the figure is then not drawn. */
-export const MODEL_URL = "/models/bearer.glb";
+export const MODEL = "models/bearer.glb";
 type Model = { scene: THREE.Object3D; clips: THREE.AnimationClip[] };
 let modelP: Promise<Model | null> | null = null;
 export function bearerModel(): Promise<Model | null> {
-  return modelP ??= new GLTFLoader().loadAsync(MODEL_URL).then((g) => {
+  return modelP ??= gltfOf(MODEL).then((g) => {
     g.scene.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return;
       o.castShadow = true;

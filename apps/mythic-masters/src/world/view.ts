@@ -910,6 +910,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       if (r && r.c.id !== c.id) { r.b.dispose(); r = undefined; }
       if (!r) { const cr = creature(c.id); r = { b: new Walker3d(cr, group, cr.archetype === "flyer", shrouded(c.id)), c }; roamers.set(c.den, r); }
       r.c = c; r.b.visible = !calm.has(c.den); r.b.update(c.x, onFloor(c.x, c.z), c.z, c.heading, dt);
+      r.b.far(Math.hypot(c.x - me.x, c.z - me.z)); // far off, a lower-detail copy of its beast
       if (!calm.has(c.den) && (!nearest || Math.hypot(c.x - me.x, c.z - me.z) < Math.hypot(nearest.x - me.x, nearest.z - me.z))) nearest = c;
     }
     for (const [den, r] of roamers) if (!keep.has(den)) { r.b.dispose(); roamers.delete(den); }

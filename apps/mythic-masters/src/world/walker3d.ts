@@ -1,9 +1,10 @@
 // A creature walking the open world in its own beast (src/beasts.ts), the same rig the arena poses: you, and the
 // wild ones roaming their dens. The capsule stands in until the beast's files load. The puppet is driven by a
 // stand-in fighter whose position, speed and heading follow the walker, so its feet step and its head bobs the
-// way they do in a fight.
+// way they do in a fight. Far off it draws a lower-detail copy of its beast (`far`, baked.ts).
 import * as THREE from "three";
 import { loadBeast, Puppet } from "../beasts.ts";
+import { bakedLoader, detailAt, type Detail } from "../baked.ts";
 import { creatureModel } from "../model.ts";
 import type { Creature } from "../roster.ts";
 import { newMatch, type Fighter } from "../sim.ts";
@@ -32,32 +33,52 @@ export class Walker3d {
   private iterations = 6;
   private frame = 0;
   private owed = 0;
+  // the beast's copy: the one asked for by distance, and a count so a slow load that lost the race is dropped
+  private detail: Detail = 0;
+  private asked = 0;
 
   /** `fly`: a flyer roams on the wing, a couple of metres up. `shroud`: an unknown, a dark smoky shape with no colours to tell it by. */
-  constructor(readonly c: Creature, private readonly parent: THREE.Object3D, private readonly fly = false, shroud = false) {
+  constructor(readonly c: Creature, private readonly parent: THREE.Object3D, private readonly fly = false, private readonly shroud = false) {
     this.capsule = creatureModel(c);
     if (shroud) this.capsule.traverse((o) => { if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial) { o.material = o.material.clone(); darken(o.material); } });
     parent.add(this.capsule);
     this.f = newMatch(c, c).f[0];
     this.f.flying = fly;
     this.f.onGround = !fly;
-    void loadBeast(c.id).then(async (beast) => {
-      if (!beast || this.gone) return;
-      // a friend's line-up (lod every > 1) is a crowd: its beasts draw merged, one mesh each (#3796). Merging costs a few
-      // ms a beast and a party's arrive together, so they take turns, one a frame.
-      const merged = this.every > 1;
-      if (merged) { await (mergeLane = mergeLane.then(nextFrame)); if (this.gone) return; }
-      const puppet = new Puppet(beast, this.f.b, c.archetype, [], 1, { merged });
-      if (shroud) puppet.materials.forEach(darken);
-      // the capsule stands in a little longer, until the beast's shaders are ready
-      await warm(puppet.group).catch(() => {});
-      if (this.gone) return;
-      puppet.ikIterations = this.iterations;
-      this.puppet = puppet;
-      puppet.group.visible = this.capsule.visible;
-      this.capsule.removeFromParent();
-      parent.add(puppet.group);
-    });
+    void this.show(0);
+  }
+
+  /** Load the beast's copy at `detail` and swap it in for whatever stands now (the capsule, or another copy). */
+  private async show(detail: Detail) {
+    const ask = ++this.asked, c = this.c;
+    const beast = await loadBeast(c.id, "", detail);
+    if (!beast || this.gone || ask !== this.asked) return;
+    // a friend's line-up (lod every > 1) is a crowd: its beasts draw merged, one mesh each (#3796). Merging costs a few
+    // ms a beast and a party's arrive together, so they take turns, one a frame.
+    const merged = this.every > 1;
+    if (merged) { await (mergeLane = mergeLane.then(nextFrame)); if (this.gone || ask !== this.asked) return; }
+    const puppet = new Puppet(beast, this.f.b, c.archetype, [], 1, { merged });
+    if (this.shroud) puppet.materials.forEach(darken);
+    // the capsule (or the copy before) stands in a little longer, until the beast's shaders are ready
+    await warm(puppet.group).catch(() => {});
+    if (this.gone || ask !== this.asked) { puppet.dispose(); return; }
+    puppet.ikIterations = this.iterations;
+    const old = this.puppet;
+    this.puppet = puppet;
+    puppet.group.visible = this.capsule.visible;
+    // a new copy's feet start at its rest pose: the next update puts them down under the body, as after a teleport
+    if (old) { this.placed = false; puppet.follow(this.f); old.dispose(); } else this.capsule.removeFromParent();
+    this.parent.add(puppet.group);
+  }
+
+  /** How far (m) the walker is from the eye: past 30 m and 70 m it draws the beast's lower-detail copies (baked.ts
+   *  `detailAt`). Nothing changes until its beast has loaded, or on a page that can't read baked copies. */
+  far(d: number) {
+    if (!this.puppet || !bakedLoader()) return;
+    const next = detailAt(d, this.detail);
+    if (next === this.detail) return;
+    this.detail = next;
+    void this.show(next);
   }
 
   get loaded(): boolean { return this.puppet !== null; }

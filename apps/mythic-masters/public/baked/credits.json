@@ -1,0 +1,748 @@
+{
+ "files": [
+  {
+   "file": "models/afanc.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/afanc.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/agropelter.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/agropelter.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/ahuizotl.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/ahuizotl.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/bearer.glb",
+   "author": "RustyBuns (Mythic Masters); skeleton and clips from Druids' Curse's character Qoa",
+   "license": "unknown: the body is ours (Apache-2.0); where the skeleton and clips first came from is not written down",
+   "source": "apps/mythic-masters/blender/bearer.json and blender/bearer-rig.glb, built by scripts/bearer.ts"
+  },
+  {
+   "file": "models/beast-of-bray-road.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/beast-of-bray-road.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/black-shuck.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/black-shuck.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/boitata.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/boitata.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/bunyip.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/bunyip.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/cadejo.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/cadejo.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/camahueto.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/camahueto.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/champ.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/champ.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/chimera.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/chimera.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/chupacabra.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/chupacabra.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/curupira.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/curupira.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/dokkaebi.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/dokkaebi.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/dover-demon.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/dover-demon.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/drop-bear.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/drop-bear.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/emela-ntouka.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/emela-ntouka.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/flatwoods-monster.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/flatwoods-monster.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/flora/agave.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/flora/agave.json, grown in Blender by scripts/flora.ts"
+  },
+  {
+   "file": "models/flora/alpenrose.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/flora/alpenrose.json, grown in Blender by scripts/flora.ts"
+  },
+  {
+   "file": "models/flora/bald-cypress.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/flora/bald-cypress.json, grown in Blender by scripts/flora.ts"
+  },
+  {
+   "file": "models/flora/barrel-cactus.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/flora/barrel-cactus.json, grown in Blender by scripts/flora.ts"
+  },
+  {
+   "file": "models/flora/bigleaf-maple.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/flora/bigleaf-maple.json, grown in Blender by scripts/flora.ts"
+  },
+  {
+   "file": "models/flora/blueberry.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/flora/blueberry.json, grown in Blender by scripts/flora.ts"
+  },
+  {
+   "file": "models/flora/bluestem.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/flora/bluestem.json, grown in Blender by scripts/flora.ts"
+  },
+  {
+   "file": "models/flora/bracken.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/flora/bracken.json, grown in Blender by scripts/flora.ts"
+  },
+  {
+   "file": "models/flora/cattail.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/flora/cattail.json, grown in Blender by scripts/flora.ts"
+  },
+  {
+   "file": "models/flora/coconut-palm.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/flora/coconut-palm.json, grown in Blender by scripts/flora.ts"
+  },
+  {
+   "file": "models/flora/coneflower.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/flora/coneflower.json, grown in Blender by scripts/flora.ts"
+  },
+  {
+   "file": "models/flora/cypress-knees.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/flora/cypress-knees.json, grown in Blender by scripts/flora.ts"
+  },
+  {
+   "file": "models/flora/eastern-redcedar.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/flora/eastern-redcedar.json, grown in Blender by scripts/flora.ts"
+  },
+  {
+   "file": "models/flora/golden-larch.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/flora/golden-larch.json, grown in Blender by scripts/flora.ts"
+  },
+  {
+   "file": "models/flora/gorse.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/flora/gorse.json, grown in Blender by scripts/flora.ts"
+  },
+  {
+   "file": "models/flora/harakeke.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/flora/harakeke.json, grown in Blender by scripts/flora.ts"
+  },
+  {
+   "file": "models/flora/heather.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/flora/heather.json, grown in Blender by scripts/flora.ts"
+  },
+  {
+   "file": "models/flora/hemlock.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/flora/hemlock.json, grown in Blender by scripts/flora.ts"
+  },
+  {
+   "file": "models/flora/hibiscus.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/flora/hibiscus.json, grown in Blender by scripts/flora.ts"
+  },
+  {
+   "file": "models/flora/live-oak.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/flora/live-oak.json, grown in Blender by scripts/flora.ts"
+  },
+  {
+   "file": "models/flora/marram.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/flora/marram.json, grown in Blender by scripts/flora.ts"
+  },
+  {
+   "file": "models/flora/mountain-pine.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/flora/mountain-pine.json, grown in Blender by scripts/flora.ts"
+  },
+  {
+   "file": "models/flora/norway-spruce.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/flora/norway-spruce.json, grown in Blender by scripts/flora.ts"
+  },
+  {
+   "file": "models/flora/ocotillo.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/flora/ocotillo.json, grown in Blender by scripts/flora.ts"
+  },
+  {
+   "file": "models/flora/palmetto.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/flora/palmetto.json, grown in Blender by scripts/flora.ts"
+  },
+  {
+   "file": "models/flora/pandanus.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/flora/pandanus.json, grown in Blender by scripts/flora.ts"
+  },
+  {
+   "file": "models/flora/paper-birch.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/flora/paper-birch.json, grown in Blender by scripts/flora.ts"
+  },
+  {
+   "file": "models/flora/pitch-pine.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/flora/pitch-pine.json, grown in Blender by scripts/flora.ts"
+  },
+  {
+   "file": "models/flora/pitcher-plant.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/flora/pitcher-plant.json, grown in Blender by scripts/flora.ts"
+  },
+  {
+   "file": "models/flora/prickly-pear.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/flora/prickly-pear.json, grown in Blender by scripts/flora.ts"
+  },
+  {
+   "file": "models/flora/red-cedar.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/flora/red-cedar.json, grown in Blender by scripts/flora.ts"
+  },
+  {
+   "file": "models/flora/red-osier.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/flora/red-osier.json, grown in Blender by scripts/flora.ts"
+  },
+  {
+   "file": "models/flora/rhododendron.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/flora/rhododendron.json, grown in Blender by scripts/flora.ts"
+  },
+  {
+   "file": "models/flora/rowan.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/flora/rowan.json, grown in Blender by scripts/flora.ts"
+  },
+  {
+   "file": "models/flora/scots-pine.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/flora/scots-pine.json, grown in Blender by scripts/flora.ts"
+  },
+  {
+   "file": "models/flora/skunk-cabbage.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/flora/skunk-cabbage.json, grown in Blender by scripts/flora.ts"
+  },
+  {
+   "file": "models/flora/stone-pine.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/flora/stone-pine.json, grown in Blender by scripts/flora.ts"
+  },
+  {
+   "file": "models/flora/sugar-maple.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/flora/sugar-maple.json, grown in Blender by scripts/flora.ts"
+  },
+  {
+   "file": "models/flora/sumac.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/flora/sumac.json, grown in Blender by scripts/flora.ts"
+  },
+  {
+   "file": "models/flora/sword-fern.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/flora/sword-fern.json, grown in Blender by scripts/flora.ts"
+  },
+  {
+   "file": "models/flora/tamarack.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/flora/tamarack.json, grown in Blender by scripts/flora.ts"
+  },
+  {
+   "file": "models/flora/ti-plant.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/flora/ti-plant.json, grown in Blender by scripts/flora.ts"
+  },
+  {
+   "file": "models/flora/white-cedar.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/flora/white-cedar.json, grown in Blender by scripts/flora.ts"
+  },
+  {
+   "file": "models/flora/white-pine.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/flora/white-pine.json, grown in Blender by scripts/flora.ts"
+  },
+  {
+   "file": "models/fresno-nightcrawler.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/fresno-nightcrawler.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/fur-bearing-trout.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/fur-bearing-trout.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/gevaudan.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/gevaudan.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/grootslang.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/grootslang.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/gryla.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/packs/yule-isle/beasts/gryla.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/hidebehind.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/hidebehind.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/hodag.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/hodag.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/hoop-snake.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/hoop-snake.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/hydra.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/hydra.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/imugi.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/imugi.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/jackalope.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/jackalope.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/jersey-devil.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/jersey-devil.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/kallikantzaros.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/packs/yule-isle/beasts/kallikantzaros.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/kappa.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/kappa.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/kelpie.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/kelpie.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/kongamato.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/kongamato.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/krampus.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/packs/yule-isle/beasts/krampus.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/kyubi.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/kyubi.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/lambton-worm.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/lambton-worm.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/leshy.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/leshy.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/lizard-man.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/lizard-man.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/lobizon.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/lobizon.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/loveland-frogman.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/loveland-frogman.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/manticore.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/manticore.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/mapinguari.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/mapinguari.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/minotaur.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/minotaur.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/mokele-mbembe.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/mokele-mbembe.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/mothman.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/mothman.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/nessie.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/nessie.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/nian.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/nian.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/ninki-nanka.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/ninki-nanka.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/nue.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/nue.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/olgoi-khorkhoi.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/olgoi-khorkhoi.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/oni.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/oni.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/ozark-howler.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/ozark-howler.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/puca.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/puca.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/qilin.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/qilin.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/raiju.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/raiju.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/red-dragon.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/red-dragon.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/roc.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/roc.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/ropen.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/ropen.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/rougarou.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/rougarou.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/sasabonsam.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/sasabonsam.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/sasquatch.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/sasquatch.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/snallygaster.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/snallygaster.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/sphinx.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/sphinx.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/splintercat.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/splintercat.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/squonk.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/squonk.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/tanuki.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/tanuki.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/tarasque.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/tarasque.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/tatzelwurm.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/tatzelwurm.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/teakettler.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/teakettler.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/tengu.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/tengu.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/tikbalang.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/tikbalang.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/troll.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/troll.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/ushi-oni.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/ushi-oni.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/wampus-cat.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/wampus-cat.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/wolpertinger.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/wolpertinger.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/yeti.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/yeti.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/yule-cat.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/yule-cat.json, built in Blender by scripts/beasts.ts"
+  },
+  {
+   "file": "models/zmey.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/beasts/zmey.json, built in Blender by scripts/beasts.ts"
+  }
+ ]
+}

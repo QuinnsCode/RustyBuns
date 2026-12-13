@@ -10,13 +10,15 @@
 // (spikes, horns) follows its bones.
 import { Tile, type Pip } from "./tiles.ts";
 import * as THREE from "three";
+import type { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { arr, check, int, num, obj, str, type Of } from "@rustybuns/util/guard";
+import { arr, check, int, num, obj, opt, str, type Of } from "@rustybuns/util/guard";
 import { getJson } from "@rustybuns/util/http";
 import { clamp01 } from "@rustybuns/util";
 import { rigFromWire, type RigResult } from "@rustybuns/rig";
 import { DAMP, IkRig } from "@rustybuns/rig/ik";
 import { loadGlb, type Model } from "@rustybuns/rig/model";
+import { bakedLoader, bakedPath, DETAILS, type Detail } from "./baked.ts";
 import { pupils } from "./eyes.ts";
 import { Secondary } from "./secondary.ts";
 import { CARD_COLOR, CARD_FACE, CARD_FRAG_PARS, CARD_LIGHT, CARD_NORMAL, CARD_VERT, CARD_VERT_PARS, LOOSE_PARS, LooseLag, looseVert, cardParts, looseParts, reachOf, rootOf, tipOf } from "./loose.ts";
@@ -30,12 +32,14 @@ import { ARENA, frames, HANG, held, type Fighter } from "./sim.ts";
 
 const B64 = str(1 << 24, { min: 0, re: /^[A-Za-z0-9+/=]*$/ });
 /** The rig sidecar: auto-rig's result over the wire, plus which tips are feet. The model is normalized
- * (standing on y = 0, bounding box diagonal 2, facing +x), so `height` and `extent` are in that space. */
+ * (standing on y = 0, bounding box diagonal 2, facing +x), so `height` and `extent` are in that space. A baked copy's
+ * sidecar (scripts/baked-rigs.ts) adds the original's box to fit by (`fitTo`) and the original GLB's hash (`from`). */
 export const BeastRig = obj({
   joints: B64, parents: B64, skinIndex: B64, skinWeight: B64,
   grid: obj({ dims: arr(num(1, 4096), 3, { min: 3 }), h: num(0, 10), origin: arr(num(-10, 10), 3, { min: 3 }), solid: num(0, 1e9) }),
   timings: obj({ voxelize: num(0, 1e6), distance: num(0, 1e6), skeleton: num(0, 1e6), weights: num(0, 1e6) }),
   tips: arr(int(0, 1023), 64), feet: arr(int(0, 1023), 8), wings: arr(int(0, 1023), 8), height: num(0.01, 2), extent: num(0.01, 2),
+  fitTo: opt(arr(num(-1e4, 1e4), 6, { min: 6 })), from: opt(str(32)),
 });
 export type BeastRig = Of<typeof BeastRig>;
 
@@ -169,6 +173,7 @@ export const BEAST_CAP = 12;
 const cache = new Map<string, Promise<Beast | null>>();
 const settled = new Set<string>(); // ids whose load finished; a load in flight is never evicted
 const stale = new Set<string>();
+const rebuilt = new Set<string>(); // ids rebuilt since the page opened: their baked copies are older, so the originals load
 
 /** Each loose part's reach per vertex (loose.ts `reachOf`), worked out once per beast: how far out from the body (every
  * part that isn't loose) it sits. */
@@ -229,38 +234,61 @@ function release(b: Beast | null) {
     }
   }
 }
-function drop(id: string) {
-  const p = cache.get(id);
-  cache.delete(id); settled.delete(id);
+const sources = new Map<string, string>(); // each loaded beast's files, by cache key: its GLB's path
+function drop(key: string) {
+  const p = cache.get(key);
+  cache.delete(key); settled.delete(key); sources.delete(key);
   void p?.then(release);
 }
+const keyOf = (id: string, detail: Detail) => (detail ? `${id}.lod${detail}` : id);
 /** The ids loaded now, least recently used first (the test reads it to check the cap). */
 export const loadedBeasts = (): string[] => [...cache.keys()];
+/** Each loaded beast's GLB, by id (and `.lodN` for a lower-detail copy): baked/models/... or models/... (the probe reads it). */
+export const beastSources = (): Record<string, string> => Object.fromEntries(sources);
 
 /** Forget a beast so the next `loadBeast` fetches its files again (scripts/beasts.ts --watch rebuilt it). */
-export function forgetBeast(id: string) { drop(id); stale.add(id); }
+export function forgetBeast(id: string) { for (const d of DETAILS) drop(keyOf(id, d)); stale.add(id); rebuilt.add(id); }
 
-/** The beast's model and rig, fetched once per id (the last BEAST_CAP used stay); null when either file is missing. */
-export function loadBeast(id: string, bust = ""): Promise<Beast | null> {
-  let p = cache.get(id);
-  if (p) { cache.delete(id); cache.set(id, p); return p; }
+/** A beast's GLB and rig sidecar at `base` (a path without .glb or .rig.json); null when either is missing. */
+async function fetchBeast(id: string, base: string, q = "", loader?: GLTFLoader): Promise<Beast | null> {
+  const [glb, sheet] = await Promise.all([fetch(`/${base}.glb${q}`), getJson(`/${base}.rig.json${q}`, BeastRig)]);
+  if (!glb.ok || !sheet) return null;
+  const model = await loadGlb(await glb.arrayBuffer(), id, undefined, { loader, fitTo: sheet.fitTo });
+  smoothNormals(model.parts.map((p) => p.geometry));
+  const three = (a: number[]): [number, number, number] => [a[0]!, a[1]!, a[2]!];
+  const rig = rigFromWire({ ...sheet, grid: { ...sheet.grid, dims: three(sheet.grid.dims), origin: three(sheet.grid.origin) } });
+  return { model, rig, sheet };
+}
+
+/** The beast's model and rig, fetched once per id and detail (the last BEAST_CAP used stay); null when its files are
+ * missing. Once main.ts has handed over its renderer (baked.ts `useBaked`), the baked copy loads: `detail` 1 and 2 are
+ * the lower-detail ones. Before that, or for a beast rebuilt since the page opened, the original loads, and a lower
+ * detail is null. */
+export function loadBeast(id: string, bust = "", detail: Detail = 0): Promise<Beast | null> {
+  const key = keyOf(id, detail);
+  let p = cache.get(key);
+  if (p) { cache.delete(key); cache.set(key, p); return p; }
   p = (async () => {
     const fresh = stale.delete(id), q = bust || (fresh ? `?t=${Date.now()}` : "");
-    const [glb, sheet] = await Promise.all([fetch(`/models/${id}.glb${q}`), getJson(`/models/${id}.rig.json${q}`, BeastRig)]);
-    if (!glb.ok || !sheet) return null;
-    const model = await loadGlb(await glb.arrayBuffer(), id);
-    smoothNormals(model.parts.map((p) => p.geometry));
-    const three = (a: number[]): [number, number, number] => [a[0]!, a[1]!, a[2]!];
-    const rig = rigFromWire({ ...sheet, grid: { ...sheet.grid, dims: three(sheet.grid.dims), origin: three(sheet.grid.origin) } });
-    return { model, rig, sheet };
+    const loader = q || rebuilt.has(id) ? null : bakedLoader();
+    const from = async (base: string, q = "", l?: GLTFLoader) => {
+      const b = await fetchBeast(id, base, q, l);
+      if (b && cache.get(key) === p) sources.set(key, `${base}.glb`);
+      return b;
+    };
+    if (loader) {
+      const b = await from(bakedPath(id, detail), "", loader).catch((e) => { console.warn("[beasts] baked", id, detail, e); return null; });
+      if (b) return b;
+    }
+    return detail ? null : from(`models/${id}`, q);
   })().catch((e) => { console.warn("[beasts]", id, e); return null; });
-  cache.set(id, p);
+  cache.set(key, p);
   void p.then(() => {
-    if (cache.get(id) !== p) return; // forgotten or reloaded while it loaded
-    settled.add(id);
+    if (cache.get(key) !== p) return; // forgotten or reloaded while it loaded
+    settled.add(key);
     for (const old of cache.keys()) {
       if (cache.size <= BEAST_CAP) break;
-      if (old !== id && settled.has(old)) drop(old);
+      if (old !== key && settled.has(old)) drop(old);
     }
   });
   return p;
@@ -268,7 +296,8 @@ export function loadBeast(id: string, bust = ""): Promise<Beast | null> {
 
 /** Forget a beast's cached files and fetch them again past the browser cache (the dev server just rebuilt them). */
 export function reloadBeast(id: string): Promise<Beast | null> {
-  drop(id);
+  for (const d of DETAILS) drop(keyOf(id, d));
+  rebuilt.add(id);
   return loadBeast(id, `?v=${Date.now()}`);
 }
 
