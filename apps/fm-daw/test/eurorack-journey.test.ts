@@ -6,7 +6,7 @@ import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, until } from "../../../scripts/chrome.ts";
 import { chrome, hasChrome, openTab, useBrowser, warmPage, vite } from "./browser-kit.ts";
 
-setDefaultTimeout(180_000);
+setDefaultTimeout(120_000); // slow: boots vite and headless Chrome, plays the voice on the wall's audio thread at three sizes
 useBrowser("--autoplay-policy=no-user-gesture-required");
 warmPage("eurorack.html", "!!window.qrack");
 

@@ -7,7 +7,7 @@ import { MODULES, Rack, addCable, addModule, check, emptyRack, toSpec } from "..
 import { renderWall } from "../src/wall/wall.ts";
 import { check as guard } from "@rustybuns/util/guard";
 
-setDefaultTimeout(60_000);
+setDefaultTimeout(20_000);
 
 const rms = (x: Float32Array) => Math.sqrt(x.reduce((s, v) => s + v * v, 0) / x.length);
 
