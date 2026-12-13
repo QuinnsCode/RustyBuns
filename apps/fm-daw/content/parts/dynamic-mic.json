@@ -1,0 +1,48 @@
+{
+  "id": "dynamic-mic",
+  "name": "Dynamic microphone",
+  "kind": "component",
+  "unit": "transducers",
+  "level": "intro",
+  "nephew": "A dynamic mic is a tiny speaker working backwards. Your voice pushes a thin plastic drum skin back and forth, the skin drags a little coil of wire through a magnet, and moving wire through a magnet makes electricity: a copy of your voice in volts.",
+  "pitch": "The dynamic mic is Faraday's law of induction in a part every student has seen on a stage. It connects sound pressure to motion to voltage in three clean steps, introduces decibels and sensitivity, and explains why mic preamps need so much gain and why stage cables are balanced.",
+  "how": [
+    "Sound is a small, fast change in air pressure. It pushes on a light diaphragm, a dome of thin plastic film, which moves back and forth with it. Glued to the diaphragm is a coil of very fine wire that sits in the narrow gap of a strong permanent magnet. The whole moving part weighs a fraction of a gram.",
+    "As the coil moves through the magnetic field, the electrons in its wire feel a force along the wire, and a voltage appears across its ends. That is electromagnetic induction: the voltage is the field strength times the length of wire in the gap times the speed it moves, e = B l v. Faster motion, bigger voltage. The same coil and magnet, run the other way, is a loudspeaker.",
+    "The output is tiny. A loud voice at the mic, around 94 dB SPL, which is 1 pascal of pressure, gives only about 1.5 to 2 millivolts. So a mic preamp must add 40 to 60 dB of gain, a hundred to a thousand times, before the signal reaches line level. That is why mic preamp noise matters so much.",
+    "The coil has a low impedance, around 150 to 300 ohms, so the mic can drive long cables without losing treble. Pro mics send the signal balanced, on two wires in opposite polarity plus a shield, using an XLR connector. Hum picked up along the cable lands equally on both wires and cancels in the preamp's differential input.",
+    "The moving mass of coil and diaphragm limits the top end: it can't follow very fast pressure changes as well as a lighter condenser diaphragm, so dynamics roll off above about 15 kHz and sound a little less detailed. The flip side is toughness: no power needed, and they survive loud drums and guitar cabinets that would overload other mics.",
+    "Most stage mics are directional, usually cardioid: sound reaching the back of the diaphragm through vents is delayed so it cancels sound from behind. A side effect of every directional mic is the proximity effect: up close, the bass rises sharply, which singers use to sound fuller."
+  ],
+  "numbers": [
+    { "what": "1 pascal of sound pressure", "value": "94 dB SPL" },
+    { "what": "Typical dynamic sensitivity", "value": "1.5 to 2.5 mV/Pa" },
+    { "what": "Shure SM58 sensitivity", "value": "-54.5 dBV/Pa, about 1.85 mV/Pa" },
+    { "what": "Shure SM58 frequency range", "value": "50 Hz to 15 kHz" },
+    { "what": "Output impedance", "value": "about 150 to 300 ohms" },
+    { "what": "Preamp gain needed", "value": "40 to 60 dB" }
+  ],
+  "maths": [
+    { "name": "Motional EMF", "formula": "e = B l v", "means": "B is the magnetic field in the gap (tesla), l the length of wire in it (metres), v the coil's speed (m/s). Doubling the speed doubles the voltage." },
+    { "name": "Sound pressure level", "formula": "SPL = 20 log10(p / 20 uPa)", "means": "p is the RMS pressure. 20 micropascals is the threshold of hearing, 0 dB; 1 Pa is 94 dB." },
+    { "name": "Sensitivity in dBV", "formula": "S(dBV/Pa) = 20 log10(V / 1 V) at 1 Pa", "means": "-54.5 dBV/Pa is 10^(-54.5/20) = 1.88 mV for 1 Pa." },
+    { "name": "Preamp gain", "formula": "G(dB) = 20 log10(Vout / Vin)", "means": "Taking 2 mV to 1.2 V is a factor of 600, about 56 dB." }
+  ],
+  "sound": "The dynamic mic is the very first step from air to electrons for most live sound: vocals, snare, guitar cabinets. Its millivolts go down a balanced cable to a mixer's mic preamp, then into EQ, compression, the board's busses, the power amps and finally a speaker, which is the same coil-and-magnet machine run backwards.",
+  "lab": "Connect a cheap dynamic mic to a scope or a computer interface and speak at it from 5 cm, then 30 cm, and watch the level drop and the bass thin out (proximity effect). Then try it in reverse: plug a small 8 ohm speaker into a mic input and talk into it; you'll get a dull but working mic. With a meter on its most sensitive AC range, tap a mic's grille and see a few millivolts.",
+  "mistakes": [
+    "A dynamic mic needs no battery or phantom power; its voltage comes from motion in a magnetic field.",
+    "Phantom power won't harm a properly wired balanced dynamic mic, because the same voltage sits on both wires.",
+    "Low impedance doesn't mean low quality; it is what lets the signal travel long cables.",
+    "A cardioid mic still picks up some sound from the sides and a little from behind, and its pattern changes with frequency.",
+    "Mic level isn't line level: plugging a mic into a line input gives a whisper, because it's about 50 to 60 dB lower."
+  ],
+  "examples": ["Shure SM58", "Shure SM57", "Electro-Voice RE20", "Sennheiser MD 421", "Shure SM7B", "Audix i5"],
+  "needs": ["electromagnetic-induction", "connector-jack"],
+  "lessons": ["decibels", "buffers-gain", "ground-hum", "voltage-current"],
+  "sources": [
+    { "title": "Wikipedia: Microphone", "href": "https://en.wikipedia.org/wiki/Microphone" },
+    { "title": "OpenStax University Physics 2, chapter 13: Electromagnetic Induction", "href": "https://openstax.org/books/university-physics-volume-2/pages/13-introduction" },
+    { "title": "OpenStax University Physics 1, chapter 17: Sound", "href": "https://openstax.org/books/university-physics-volume-1/pages/17-introduction" }
+  ]
+}

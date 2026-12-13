@@ -112,10 +112,6 @@
 #settings[hidden] { display: none; }
 #settings header { display: flex; align-items: center; flex-wrap: wrap; gap: 14px 20px; }
 #settings header h2 { margin: 0; font: 700 44px/1 var(--qs-head), sans-serif; }
-#settings .tabs { display: flex; gap: 6px; padding: 5px; border-radius: 14px; background: rgba(var(--tint), 0.06); margin-right: auto; }
-#settings .tabs button { height: 42px; padding: 0 18px; border-radius: 10px; border: 0; cursor: pointer; font: 600 15px var(--qs-body), sans-serif; background: transparent; color: var(--soft); white-space: nowrap; }
-#settings .tabs button[aria-selected="true"] { background: var(--ink); color: var(--bg); }
-#settings .tabs button[hidden] { display: none; }
 #settings-done { height: 48px; padding: 0 26px; border-radius: 14px; border: 0; background: var(--hot); color: var(--qs-on-main); font: 700 24px var(--qs-head), sans-serif; cursor: pointer; }
 #settings .set-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 32px; }
 #settings .set-body[hidden] { display: none; }
@@ -127,66 +123,65 @@
 #settings p { margin: 0; }
 #settings .keys { color: var(--dim); font-size: 14px; line-height: 1.45; }
 #settings #set-studio-about { color: var(--soft); font-size: 15px; }
-#settings .set-chips { display: flex; flex-wrap: wrap; gap: 8px; font-size: 14px; }
-#settings .set-chips span { padding: 6px 12px; border-radius: 999px; background: rgba(var(--tint), 0.08); }
-#settings .set-chips span[hidden] { display: none; }
+:is(#settings, #qs-you-panel) .set-chips { display: flex; flex-wrap: wrap; gap: 8px; font-size: 14px; }
+:is(#settings, #qs-you-panel) .set-chips span { padding: 6px 12px; border-radius: 999px; background: rgba(var(--tint), 0.08); }
+:is(#settings, #qs-you-panel) .set-chips span[hidden] { display: none; }
 #settings .set-lock { display: flex; align-items: center; gap: 8px; font-size: 13px; }
 #settings .set-lists { min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: 20px 24px; }
-#settings .set-col { display: flex; flex-direction: column; gap: 8px; min-height: 0; min-width: 0; }
-#settings .set-col[hidden] { display: none; }
-#settings .set-wide { grid-column: 1 / -1; }
-#settings .set-list { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; padding-right: 4px; overscroll-behavior: contain; }
+:is(#settings, #qs-you-panel) .set-col { display: flex; flex-direction: column; gap: 8px; min-height: 0; min-width: 0; }
+:is(#settings, #qs-you-panel) .set-col[hidden] { display: none; }
+:is(#settings, #qs-you-panel) .set-wide { grid-column: 1 / -1; }
+:is(#settings, #qs-you-panel) .set-list { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; padding-right: 4px; overscroll-behavior: contain; }
 /* a picked row is filled and fully outlined, never a stripe down one side */
-#settings .set-row { box-sizing: border-box; width: 100%; flex: none; display: flex; flex-direction: column; gap: 2px; padding: 12px 16px; border-radius: 12px; text-align: left; cursor: pointer; color: var(--ink); background: rgba(var(--tint), 0.04); border: 2px solid transparent; font: inherit; }
-#settings .set-row b { font: 600 20px var(--qs-head), sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#settings .set-row small { font-size: 13px; color: var(--dim); }
-#settings .set-row[aria-pressed="true"] { background: color-mix(in srgb, var(--qs-main) 16%, transparent); border-color: var(--hot); }
-#settings .set-row:hover, #settings .set-row:focus-visible { border-color: rgba(var(--tint), 0.3); outline: none; }
-#settings .set-row[aria-pressed="true"]:hover, #settings .set-row[aria-pressed="true"]:focus-visible { border-color: var(--hot); box-shadow: 0 0 0 2px rgba(var(--tint), 0.5); }
-#settings .set-chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
-#settings .set-chip { height: 44px; padding: 0 16px; border-radius: 12px; cursor: pointer; font: 500 15px var(--qs-body), sans-serif; color: var(--ink); background: rgba(var(--tint), 0.05); border: 1px solid rgba(var(--tint), 0.14); white-space: nowrap; }
-#settings .set-gfx-knobs { grid-template-rows: none; align-content: start; overflow-y: auto; }
-#settings .set-chip[aria-pressed="true"] { background: var(--hot); border-color: var(--hot); color: var(--qs-on-main); }
-#settings .set-sample { box-sizing: border-box; padding: 22px; border-radius: 16px; background: rgba(var(--tint), 0.05); border: 1px solid rgba(var(--tint), 0.12); display: flex; flex-direction: column; gap: 12px; }
-#settings .set-sample .h { font: 700 44px/1.05 var(--qs-head), sans-serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#settings .set-sample span { font-size: 16px; color: var(--soft); }
-#settings .set-sample .accent { font: 600 22px var(--qs-head), sans-serif; color: var(--hot); }
-#settings .set-sound { display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-#settings .set-sound > * { flex: none; }
-#settings .set-sound[hidden] { display: none; }
-#settings .set-sound .levels { display: grid; grid-template-columns: 1fr; gap: 8px; }
-#settings .set-sound .level { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: var(--well); border: 1px solid var(--line); border-radius: 10px; }
-#settings .set-sound input[type="range"] { flex: 1 1 auto; min-width: 0; accent-color: var(--hot); }
-#settings .set-sound .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0; }
-#settings .set-sound button, #settings .set-sound select { font: 600 16px var(--qs-head), sans-serif; border-radius: 10px; padding: 8px 14px; min-height: 44px; background: transparent; color: var(--ink); border: 1px solid var(--line); cursor: pointer; white-space: nowrap; }
-#settings .set-sound select { background: var(--well); font: 400 15px var(--qs-body), sans-serif; }
-#settings .set-sound [hidden] { display: none !important; }
+:is(#settings, #qs-you-panel) .set-row { box-sizing: border-box; width: 100%; flex: none; display: flex; flex-direction: column; gap: 2px; padding: 12px 16px; border-radius: 12px; text-align: left; cursor: pointer; color: var(--ink); background: rgba(var(--tint), 0.04); border: 2px solid transparent; font: inherit; }
+:is(#settings, #qs-you-panel) .set-row b { font: 600 20px var(--qs-head), sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:is(#settings, #qs-you-panel) .set-row small { font-size: 13px; color: var(--dim); }
+:is(#settings, #qs-you-panel) .set-row[aria-pressed="true"] { background: color-mix(in srgb, var(--qs-main) 16%, transparent); border-color: var(--hot); }
+:is(#settings, #qs-you-panel) .set-row:hover, :is(#settings, #qs-you-panel) .set-row:focus-visible { border-color: rgba(var(--tint), 0.3); outline: none; }
+:is(#settings, #qs-you-panel) .set-row[aria-pressed="true"]:hover, :is(#settings, #qs-you-panel) .set-row[aria-pressed="true"]:focus-visible { border-color: var(--hot); box-shadow: 0 0 0 2px rgba(var(--tint), 0.5); }
+:is(#settings, #qs-you-panel) .set-chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
+:is(#settings, #qs-you-panel) .set-chip { height: 44px; padding: 0 16px; border-radius: 12px; cursor: pointer; font: 500 15px var(--qs-body), sans-serif; color: var(--ink); background: rgba(var(--tint), 0.05); border: 1px solid rgba(var(--tint), 0.14); white-space: nowrap; }
+:is(#settings, #qs-you-panel) .set-gfx-knobs { grid-template-rows: none; align-content: start; overflow-y: auto; }
+:is(#settings, #qs-you-panel) .set-chip[aria-pressed="true"] { background: var(--hot); border-color: var(--hot); color: var(--qs-on-main); }
+:is(#settings, #qs-you-panel) .set-sound { display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+:is(#settings, #qs-you-panel) .set-sound > * { flex: none; }
+:is(#settings, #qs-you-panel) .set-sound[hidden] { display: none; }
+:is(#settings, #qs-you-panel) .set-sound .levels { display: grid; grid-template-columns: 1fr; gap: 8px; }
+:is(#settings, #qs-you-panel) .set-sound .level { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: var(--well); border: 1px solid var(--line); border-radius: 10px; }
+:is(#settings, #qs-you-panel) .set-sound input[type="range"] { flex: 1 1 auto; min-width: 0; accent-color: var(--hot); }
+:is(#settings, #qs-you-panel) .set-sound .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0; }
+:is(#settings, #qs-you-panel) .set-sound button, :is(#settings, #qs-you-panel) .set-sound select { font: 600 16px var(--qs-head), sans-serif; border-radius: 10px; padding: 8px 14px; min-height: 44px; background: transparent; color: var(--ink); border: 1px solid var(--line); cursor: pointer; white-space: nowrap; }
+:is(#settings, #qs-you-panel) .set-sound select { background: var(--well); font: 400 15px var(--qs-body), sans-serif; }
+:is(#settings, #qs-you-panel) .set-sound [hidden] { display: none !important; }
 /* what each person may do (the leader's switches) and the light desk: a pressed one is filled. The name keeps room to be read */
-#settings #people li > span { flex: 1 1 120px; }
-#settings #people .cans { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 6px; font-size: 14px; }
-#settings .set-sound .cans button, #settings .set-sound .answer button { min-width: 40px; min-height: 40px; padding: 4px; display: grid; place-items: center; }
-#settings #people .answer { display: flex; align-items: center; gap: 6px; }
-#settings #people .answer > span { flex: none; display: flex; }
-#settings .set-sound .cans button[aria-pressed="true"], #settings .set-sound [id^="light-"] button[aria-pressed="true"] { background: var(--hot); color: var(--qs-on-main); border-color: var(--hot); }
-#settings #people { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-#settings #people li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 10px; background: var(--well); border: 1px solid var(--line); border-radius: 10px; }
-#settings #people span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#settings input.person-level { flex: 0 0 72px; }
+:is(#settings, #qs-you-panel) #people li > span { flex: 1 1 120px; }
+:is(#settings, #qs-you-panel) #people .cans { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 6px; font-size: 14px; }
+:is(#settings, #qs-you-panel) .set-sound .cans button, :is(#settings, #qs-you-panel) .set-sound .answer button { min-width: 40px; min-height: 40px; padding: 4px; display: grid; place-items: center; }
+:is(#settings, #qs-you-panel) #people .answer { display: flex; align-items: center; gap: 6px; }
+:is(#settings, #qs-you-panel) #people .answer > span { flex: none; display: flex; }
+:is(#settings, #qs-you-panel) .set-sound .cans button[aria-pressed="true"], :is(#settings, #qs-you-panel) .set-sound [id^="light-"] button[aria-pressed="true"] { background: var(--hot); color: var(--qs-on-main); border-color: var(--hot); }
+:is(#settings, #qs-you-panel) #people { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+:is(#settings, #qs-you-panel) #people li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 10px; background: var(--well); border: 1px solid var(--line); border-radius: 10px; }
+:is(#settings, #qs-you-panel) #people span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:is(#settings, #qs-you-panel) input.person-level { flex: 0 0 72px; }
+/* the You panel is narrow: the room's graphics knobs one under another, its notes small */
+#qs-you-panel .set-gfx-knobs { display: flex; flex-direction: column; gap: 14px; margin-top: 12px; }
+#qs-you-panel .keys { margin: 6px 0 0; color: var(--dim); font-size: 13px; line-height: 1.45; }
+#qs-you-panel .set-row b { font-size: 17px; }
 @media (max-width: 900px), (max-aspect-ratio: 1/1) {
   #settings { inset: calc(60px + env(safe-area-inset-top, 0px)) 12px calc(12px + env(safe-area-inset-bottom, 0px)); padding: 18px 16px; border-radius: 20px; gap: 16px; overflow-y: auto; }
   #settings header h2 { font-size: 34px; }
-  #settings .tabs { order: 3; margin-right: 0; }
   #settings .set-body, #settings .set-lists { display: flex; flex-direction: column; gap: 18px; flex: none; }
   #settings .set-pick { overflow: visible; }
   #settings .set-shot svg { height: 130px; }
-  #settings h3, #settings .set-sample .h { font-size: 32px; }
+  #settings h3 { font-size: 32px; }
   #settings .set-list { flex: none; max-height: 260px; }
 }
 @media (max-height: 520px) and (orientation: landscape) {
   #settings { inset: 52px 12px 8px; padding: 14px 18px; gap: 12px; }
   #settings header h2 { font-size: 30px; }
   #settings .set-shot svg { height: 110px; }
-  #settings h3, #settings .set-sample .h { font-size: 28px; }
+  #settings h3 { font-size: 28px; }
 }
 /* why an event's room turned this page away (door.ts turnedAway) */
 #menu .entry-why { margin: 4px 0 0; color: #f0c674; font-size: 15px; max-width: 46ch; }
@@ -201,7 +196,7 @@
 #room-clock.soon { color: #f0c674; }
 /* a phone: the way pill and the scope button beside it reach the middle of the top, so the clock takes the empty top-left (#6671) */
 @media (max-width: 640px) { #room-clock { left: calc(12px + env(safe-area-inset-left)); top: calc(12px + env(safe-area-inset-top)); transform: none; } }
-/* the room's password, asked on the entry panel only when the room has one (main.ts gated), and set in Settings */
+/* the room's password, asked on the entry panel only when the room has one (main.ts gated), and set in the owner's Room box */
 #menu .entry-code { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 4px 0 0; }
 #menu .entry-code[hidden] { display: none; }
 #menu .entry-code label { color: var(--soft); font-size: 15px; }

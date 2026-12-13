@@ -53,7 +53,7 @@ for (const r of results) {
   const h = (heat[r.job.sector] ??= Array.from({ length: 2 * BINS }, () => new Array<number>(GRID * GRID).fill(0)));
   r.heat.forEach((layer, l) => layer.forEach((c, i) => { h[l]![i]! += c; }));
 }
-const replays = results.filter((r) => r.frames).map((r) => ({ title: `${r.job.sector} seed ${r.job.seed}: ${r.job.attacker} attack${r.job.hero ? `, hero ${r.job.hero}` : ""}, ${r.winner} won at ${r.time}s`, sector: r.job.sector, half: r.half, posts: r.postsAt, frames: r.frames }));
+const replays = results.flatMap((r) => r.frames ? [{ title: `${r.job.sector} seed ${r.job.seed}: ${r.job.attacker} attack${r.job.hero ? `, hero ${r.job.hero}` : ""}, ${r.winner} won at ${r.time}s`, sector: r.job.sector, half: r.half, posts: r.postsAt, frames: r.frames }] : []);
 const report = { summary, heat, grid: GRID, bins: BINS, binSeconds: BIN_S, replays };
 
 mkdirSync(OUT, { recursive: true });

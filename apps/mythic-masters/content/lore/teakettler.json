@@ -1,0 +1,82 @@
+{
+  "id": "teakettler",
+  "fate": "hidden",
+  "cave": {
+    "region": "great-north-woods",
+    "how": "Kept in the Weeping House, where the cook-stove steams the jars. It walks the wrong way round the room."
+  },
+  "docs": [
+    {
+      "id": "cox-kettle",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Lumberjacks of the northern camps",
+      "title": "The beast that boils",
+      "when": "Told in camps, written down in 1910",
+      "text": "In the lumber camps they told of a small round animal called the teakettler. It walked backward and puffed steam from its nose like a kettle on the boil. It stayed where no one was looking and boiled up the whole way home. William Cox set it down in 1910 with the other fearsome creatures. It was a camp joke in the same way as the cook's second kettle, which did whistle when nobody was in the room.",
+      "sources": [
+        "William T. Cox, Fearsome Creatures of the Lumberwoods (1910)",
+        "Henry H. Tryon, Fearsome Critters (1939)"
+      ]
+    },
+    {
+      "id": "cooks-letter",
+      "kind": "letter",
+      "from": "salt-and-ember",
+      "by": "Cook Marta Vey",
+      "title": "Letter to the kitchen",
+      "when": "The coldest week",
+      "text": "The back-door plate came back with a ring of wet on the step. I think the kettle visits. I put the kettle on at four and it whistled. Nobody was in the room. I went to the door. A small round thing was going away backward and puffing. I put a bowl down. It took the bowl. We leave a warm bowl now."
+    },
+    {
+      "id": "lusk-boiler",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Dr. Hesper Lusk",
+      "title": "Unit T-1, boiler fault",
+      "when": "Week 6",
+      "text": "Unit T-1 sourced from the camp kitchen. Weight 12 kilograms. Walks backward. Emits steam from the nose. Boiler fault reported in pen 4. No boiler is in pen 4. Steam rises from the unit at night. Unit takes the pen warm and gives the pen steam. Request: second pen. Refused. The pen is warm enough."
+    },
+    {
+      "id": "kettle-song",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Granny Tallow",
+      "title": "The kettle at the door",
+      "when": "Hummed over the stove",
+      "text": "It goes backward so it can see where it has been.\nIt puffs a little steam so we know it is near.\nIt keeps the stove warm when the cook is away.\nWe set a bowl, we set a cup, we say you are welcome.\nWe gave it the house name Little Whistle.\nCount it hidden. Count it one. Keep the stove lit."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Teakettle MET 191874.jpg",
+      "what": "An old teakettle, the sort of kettle the beast is named for",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Teakettle_MET_191874.jpg",
+      "artist": "J. Dunn",
+      "license": "CC0"
+    },
+    {
+      "file": "File:The Great North Woods (4700058716).jpg",
+      "what": "The great north woods, where the lumber camps told the tale",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:The_Great_North_Woods_(4700058716).jpg",
+      "artist": "U. S. Fish and Wildlife Service - Northeast Region",
+      "license": "Public domain"
+    }
+  ],
+  "ties": [
+    {
+      "org": "salt-and-ember",
+      "how": "Cook Marta Vey leaves a warm bowl at the kitchen step for the kettle that visits."
+    },
+    {
+      "org": "underkin",
+      "how": "House name Little Whistle. It keeps the Weeping House stove warm."
+    },
+    {
+      "org": "deepcut",
+      "how": "Logged as unit T-1 with a boiler fault in a pen that has no boiler."
+    }
+  ]
+}

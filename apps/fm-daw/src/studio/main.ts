@@ -16,6 +16,10 @@ import { defaultAvatar, drawAvatar, type Avatar } from "@rustybuns/util/avatar";
 import { eqosys, hub, type HubView } from "@rustybuns/util/eqosys";
 import { APP, EQOSYS, SIGN_IN_FROM, eqosysAvatar, eqosysKept, saveEqosysAvatar } from "../account.ts";
 import { mountWay } from "../way.ts";
+import { mountYou, type Section } from "../you-menu.ts";
+import { joinOnce, pickedDone, pickedFor } from "../join-flow.ts";
+import { loadYou, setYou, youOnAccount } from "../you-keep.ts";
+import { pokePower, powerNow, powerState, setText } from "../power-watch.ts";
 import { characterDialog } from "./character.ts";
 import { FOLLOW_MS, invitedWords, LiveParty, partyFollow, partyFrom } from "./party.ts";
 import { getJson } from "@rustybuns/util/http";
@@ -25,9 +29,9 @@ import { endWait, keepDoor, NO_ROOMS, waiting } from "./door-wait.ts";
 import type { Session } from "../tiers.ts";
 import { doorWords, turnedAway, follow, friendOrder, fromLink, inviteLink, inviteNote, invitesIn, loadRecent, remember, roomId, saveRecent, studios } from "./door.ts";
 import { sideways } from "./picker.ts";
-import { mountSettings } from "./settings.ts";
+import { mountSettings, row } from "./settings.ts";
 import { apply, loopBeats, roomGain, TOPS, type Live, type Op, type Project, type Tops } from "../project.ts";
-import { demoProject } from "../presets.ts";
+import { newProject } from "../presets.ts";
 import { AudioOut, CALL_SENDS, START_DB, dbToGain } from "../ui/audio.ts";
 import { startMidi } from "../ui/input.ts";
 import { DeskFeed, loadMsg, type HeardPlayer } from "../ui/load.ts";
@@ -53,7 +57,9 @@ import { brickWall, peerCeilingSetting } from "./limiter.ts";
 import { openInput, type CardInput } from "../sound-card.ts";
 import { connect, roomName, savedCode, saveCode, type Net, type NetStatus } from "../ui/net.ts";
 import { localMe, myKey, saveLook, savedLook } from "../ui/me.ts";
-import { type Answer, BODY_HZ, DRUM_KEYS, SIT_REACH, sitter, blendShot, body, cameraPose, orbitPose, gone, hear, hop, keyNote, nearSpot, newJam, sit, snapshot, spotOf, stand, step, toggleCam, trackFor, walkTo } from "./jam.ts";
+import { type Answer, BODY_HZ, DRUM_KEYS, SIT_REACH, sitter, blendShot, body, cameraPose, orbitPose, gone, hear, hop, keyNote, nearSpot, newJam, sit, snapshot, spotOf, stand, step, toggleCam, trackFor, walkOthers, walkTo } from "./jam.ts";
+import { trips } from "./marks.ts";
+import { eventTools } from "./event-tools.ts";
 import { figure, handsOn, type Figure } from "./figure.ts";
 import type { Aim } from "./fingers.ts";
 import { floorAt, keysReach, stagesOf, thingBox, wallPieces, type Spot, type StudioDef } from "./room.ts";
@@ -63,7 +69,11 @@ import { ROOMS, LIVE_ROOM } from "./rooms/index.ts";
 import { fromBuilt, yours, Studio } from "./builder.ts";
 import { addCommands, buttonCommand } from "@rustybuns/util/commands";
 import { lookBack, may, studioTools, syncRoom, type Player, type Rights } from "./agent.ts";
-import { madeSpot } from "./instrument.ts";
+import { MADE_THING, madeSpot, place, roomWith } from "./instrument.ts";
+import { ADDABLE_IDS, ADDABLES, MAX_ADDED, addableNamed, firstForm, formsOf, FORMS, type Added, type AddableId, type Form, type ScreenVideo } from "./addables.ts";
+import { VideoScreens, mountVideoPanel, sourceOf, toggled } from "./video-screen.ts";
+import { addedThing, screenMiddle } from "./added-3d.ts";
+import { mountAddCard, mountAddPanel } from "./add-panel.ts";
 import { bassReach, bassSynth, keysKind, keysSynth, madeKind, seedOf } from "./gear-models.ts";
 import { mountSeatBar, type SeatState } from "./seat-bar.ts";
 import { designDesk } from "./design-desk.ts";
@@ -85,7 +95,7 @@ import { heard as heardAt, loadLevels, peerLevel, saveLevels, setPeer } from "./
 import { floorCans, isMuted, leaders, type Can, type GrantServer } from "../grants.ts";
 import { mayHere } from "../guest-list.ts";
 import { BEAM_WORDS, HOUSE_LIGHTS, LEVEL_GAIN, LIGHT_LEVELS, type StageLights } from "./stage-lights.ts";
-import { check } from "@rustybuns/util/guard";
+import { bool, check, obj, oneOf, opt, str } from "@rustybuns/util/guard";
 import { mayCue, runs as runsDecks, Spin, type SpinServer } from "../spin.ts";
 import { spinCard } from "./spin-card.ts";
 import { handsUp, marks, words, type Marks } from "./hands.ts";
@@ -96,14 +106,15 @@ import { cotton, drape, tabletop, tapestry } from "./tapestry.ts";
 import { doorways } from "./doors.ts";
 import { dress, loadGraphics, loadQuality, metreUV, paintFor, runningLook, saveGraphics, surface, useKit, wallSurface, type Look, type Quality } from "./look.ts";
 import { preset, PRESETS, stepWords, type Graphics } from "./graphics.ts";
-import { graphicsCommands, watchPicture } from "./graphics-panel.ts";
+import { graphicsCommands, renderGraphics, watchPicture } from "./graphics-panel.ts";
 import { mountShell } from "../shell.ts";
+import { appLink, clockShows, curateStudio } from "./curate.ts";
 import { gearKit, gearKitLook } from "./gear-kit.ts";
 import { Keys, Kit, lowC, partOf, type Part } from "./played.ts";
 import { drumKit } from "@rustybuns/models/drums";
 import { GuitarLine, askIce } from "./guitar-line.ts";
 import { openRack } from "../rack/open.ts";
-import { fadeSlice, mountTune } from "./hear.ts";
+import { fadeSlice, mountTune, stageMix, stageSpl } from "./hear.ts";
 import { mountSocial } from "./social.ts";
 import type { ToWorklet } from "../engine/messages.ts";
 import { PaLine } from "./pa-line.ts";
@@ -113,6 +124,7 @@ import { crossoverPanel } from "@rustybuns/gear/crossover-panel";
 import { CROSSOVER_STEPS } from "@rustybuns/gear/crossover-lesson";
 import { playWalkSet } from "./walk-set.ts";
 import { stageModel } from "./stage-model.ts";
+import { placedModel } from "./model-files.ts";
 import { NightAir } from "./night-air.ts";
 import { turnWheels } from "@rustybuns/models/monosynth";
 import { crowdFront, Dancers } from "./dancers.ts";
@@ -123,7 +135,7 @@ import { mountHelp } from "./help.ts";
 import { mountLessonCard } from "./lesson-card.ts";
 import { roomGuide } from "./lesson-guide.ts";
 import { GuideCam } from "../room/guide-cam.ts";
-import { type Mark, Lessons, bringsKit, markAt } from "./lessons.ts";
+import { type Mark, LESSON_GEAR, Lessons, bringsKit, markAt } from "./lessons.ts";
 import { mountRoomStates, padCard } from "../room-states.ts";
 import { classOf, lessonLine } from "./class.ts";
 import { mountClassCard } from "./class-card.ts";
@@ -165,7 +177,7 @@ const picked = (pick === "yours" ? fromBuilt(location.search) ?? seshBuilt() ?? 
 const rigAsked = new URLSearchParams(location.search).get("rig");
 // ?keys= tries another family at the keys seat (wood-poly, fm-slab, drawbar, tine-ep, combo, strings); the spot's id picks one otherwise
 const keysAsked = POLY_KINDS.find((k) => k === new URLSearchParams(location.search).get("keys"));
-// ?tops= stands the rig's tops on the subs, a pole or their own stands (the sesh's pick, Settings > The gathering)
+// ?tops= stands the rig's tops on the subs, a pole or their own stands (the sesh's pick, the owner's Room box)
 const topsAsked = TOPS.find((t) => t === new URLSearchParams(location.search).get("tops"));
 const def: StudioDef = picked.outdoor && (rigAsked || topsAsked)
   ? { ...picked, outdoor: { ...picked.outdoor, ...(rigAsked ? { rig: system(rigAsked).id, stacks: picked.outdoor.stacks.map(({ rows: _own, ...st }) => st) } : {}), ...(topsAsked ? { tops: topsAsked } : {}) } }
@@ -182,6 +194,8 @@ const signedIn = () => !!eq.login();
 const token = () => { const l = eq.login(); return l && eq.fresh(l, 5_000) ? l.token : null; };
 // your colour scheme (src/scheme.ts): the lanes' track colours and the house tokens
 keepScheme({ token });
+// your own settings, on your account when signed in (../you-menu.ts): its chip sits beside the room pill
+const you = mountYou({ token, ready: eq.ready, name: () => eq.login()?.name || localMe().name });
 const name = eq.login()?.name || localMe().name || "Someone";
 let look: Avatar = savedLook(name);
 /** Where your look came from: your eqosys account once it answers, else this browser's. */
@@ -202,9 +216,12 @@ const character = characterDialog({
   },
   wear: (a) => { look = a; wear(); door(); },
 });
-// the shared bar (shell.ts), see-through over the room: the room menu in its name slot, your room mute (N) in sound,
-// Controls in settings, so its corners are the Green Room's. Its search is the page's Cmd+K.
-const qs = mountShell({ see: true, slim: true, search: "Sit, stand, graphics…" });
+// the shared bar (shell.ts), see-through over the room, its logo the menu (#7512): the room switch in its name slot,
+// your room mute (N) in sound, Controls in settings, all in the logo's panel. Its search is the page's Cmd+K.
+const qs = mountShell({ see: true, slim: true, search: "Sit, stand, graphics…", menu: { word: "Studio", room: here?.name || def.name, keys: () => help.open() } });
+qs.menu?.onToggle((open) => { if (open) { releaseAll(); document.exitPointerLock?.(); } });
+/** The studio screen, curated (curate.ts): made once the room's own buttons are, in a room (not the lobby). */
+let curated: ReturnType<typeof curateStudio> | null = null;
 const way = mountWay("jam", { character: () => void character.open(), into: ".qs-name" });
 qs.slot("settings").append($("controls-host"));
 // lucide (ISC): volume-2, volume-x
@@ -232,7 +249,7 @@ const netWords = (s: NetStatus) => s.state === "online" ? `${s.peers} in the ses
 // the keys track sounds like the instrument at the keys seat (keys-voice.ts)
 // (the seat that plays the keys track: a room's violins or brass seats play their own)
 const keysSpot = def.spots.find((s) => s.kind === "keys" && !s.made && (s.id === "keys" || /keys/i.test(s.track ?? ""))) ?? def.spots.find((s) => s.kind === "keys" && !s.made);
-let project: Project = withKeysVoice(withMonoBass(demoProject(), def.bass), keysSpot ? keysKind(keysSpot, keysAsked, def.keys) : null);
+let project: Project = withKeysVoice(withMonoBass(newProject(), def.bass), keysSpot ? keysKind(keysSpot, keysAsked, def.keys) : null);
 const keys = new Set<string>();
 const pad = loadPad(CONTROLS, [{ id: "sit", label: "Sit / stand up", button: 0 }, { id: "cam", label: "Camera", button: 3 }, { id: "show", label: "Show me: a lesson's next step", button: 2 }, { id: "rec", label: "Jam / Record", button: 9 }, ...RUN_PAD]);
 
@@ -290,6 +307,8 @@ function buildRoom() {
   scene.add(doorways(def, h, { wallOf: (wl) => surface(wallSurface(wl.material ?? "drywall"), wl.material ? undefined : def.colors.walls), casing: surface("wood", def.colors.trim), leaf: surface("wood", "#6e5034"), lever: surface("metal", "#b9bcc0"), glass }));
   // the Stage Builder's stages (#6053, #6622), as they were placed
   for (const st of stagesOf(def)) scene.add(stageModel(st));
+  // models brought in from files (model-files.ts), where the Stage Builder set them
+  for (const m of def.models ?? []) scene.add(placedModel(m));
   // a seat on a riser stands on its deck, and so does what's played there
   for (const s of def.spots) { const t = thing(s); t.position.y = floorAt(def, s.at[0], s.at[1]); scene.add(t); }
   // the control room behind the glass: soffits with the main monitors, dark wood, a cloud and bass traps (control-room.ts)
@@ -313,8 +332,17 @@ const roomTubes = new RoomTubes();
  *  plays on the main one; out on grounds with several, the walk-through plays each its own test set (#6622). */
 const stagesPa = stagePas(def);
 const tubeSpeakers = paSpeakers(stagesPa[0]!);
+const stageSpeakers = stagesPa.map(paSpeakers);
 /** Tuned in to a stage (hear.ts): its set heard as from its floor's middle, wherever you stand, and the others silent. */
-const tune = mountTune(stagesPa.map(paSpeakers));
+const tune = mountTune(stageSpeakers);
+/** Out of tune on grounds with several stages, each stage's share of what you hear by its level where you stand (#7574). */
+let mixAt = { x: Infinity, z: Infinity, shares: stagesPa.map(() => 1) };
+/** Each stage's share at `me`: worked out again once you've moved half a metre, so standing still costs nothing. */
+function stageShares(me: { x: number; z: number }): number[] {
+  if (stagesPa.length < 2 || tune.on() !== null) return stagesPa.map(() => 1);
+  if (Math.hypot(me.x - mixAt.x, me.z - mixAt.z) >= 0.5) mixAt = { x: me.x, z: me.z, shares: stageMix(stageSpeakers.map((sp) => stageSpl(sp, me))).map((g, i) => (stageSpeakers[i]!.length ? g : 1)) }; // a stage with no stacks plays everywhere, as it always has
+  return mixAt.shares;
+}
 addEventListener("pointerdown", () => roomTubes.pressed(), true);
 addEventListener("keydown", () => roomTubes.pressed(), true);
 // a key brings a lesson guide's view straight home (guide-cam.ts)
@@ -537,7 +565,9 @@ if (here) { useKit(gearKit(loadQuality())); buildRoom(); }
 const venue = new VenueSplat(scene, renderer);
 if (here) void venue.show(def.venue);
 const gfx = loadGraphics();
-const picture = runningLook(!here ? doorLook(loadQuality()) : def.outdoor ? openAir(renderer, scene, camera, def, loadQuality(), gearKitLook(loadQuality())) : dress(renderer, scene, camera, def, gfx), renderer, gfx);
+// battery (power.ts): idle or on battery the picture draws less; `busyNow` (set each frame) says something moves you would watch
+let busyNow = false;
+const picture = runningLook(!here ? doorLook(loadQuality()) : def.outdoor ? openAir(renderer, scene, camera, def, loadQuality(), gearKitLook(loadQuality())) : dress(renderer, scene, camera, def, gfx), renderer, gfx, () => powerNow(busyNow));
 // music first (graphics.ts): the picture steps down while frames run slow or the audio clock falls behind, and back up
 const watch = watchPicture(gfx, (r, level) => picture.run(r, level));
 // the subs' cones pump on the beat while the band plays
@@ -843,9 +873,12 @@ let myCard: CardInput | null = null;
 /** Each guitar through its track's amp, at your mutes, where its player stands; you, where you are. */
 function hearGuitars() {
   // a set on the PA follows your mutes and the leader's, as a guitar does
+  const shares = stageShares(jam.me);
   [paRoom, ...farStages].forEach((r, i) => {
     const ears = tune.ears(jam.me, i);
-    r?.mute(!ears);
+    // the grounds is one sound field (#7574): the louder stage where you stand wins, the others bleed under it
+    r?.share(shares[i] ?? 1);
+    r?.mute(!ears || shares[i] === 0);
     if (ears) r?.listen(ears.x, ears.z, ears.yaw);
   });
   nightAir?.listen(jam.me.x, jam.me.z, mutes.room, musicOn());
@@ -898,8 +931,11 @@ function onLive(from: number, e: Live) {
   if (e.t === "press") {
     // whoever's at the table, their hand goes to it on every page
     if (e.press === "jog" ? e.touch : e.press !== "cueUp") boothGear.reached(e.side, e.press, performance.now() / 1000);
-    // a press on one of my decks: it plays here, and their fingers leave prints in the dust on it
-    if (e.to !== myPeer()) return;
+    // a press on one of my decks: it plays here, and their fingers leave prints in the dust on it. `to` names one of my
+    // seats, but my phone's remote is me too (one id, random peer numbers), so the deck held on this page is what says
+    // the press is mine, not which of my seats sorts first
+    const held = decks?.view(e.side);
+    if (peerIds[e.to] !== rights.me || !held?.name || held.who !== null) return;
     decks?.heard(from, e);
     if (e.press === "jog" ? e.touch : e.press !== "cueUp") boothGear.pressed(e.side, e.press);
     return;
@@ -1076,7 +1112,14 @@ let lessonTick = 0, lessonMark: Mark | null = null;
 /** Your lesson as the room last heard it (class.ts): said when it changes, and again when someone new comes in. */
 let myLine = lessonLine(null, []), saidLine = JSON.stringify(myLine);
 const classCard = mountClassCard($("hud"), () => classOf(jam, myLine));
+/** How many finished lessons have put their gear on your list (LESSON_GEAR, #7531). */
+let gearKept = 0;
 function sayLesson() {
+  if (lessons.finished.size > gearKept) {
+    gearKept = lessons.finished.size;
+    const add = [...lessons.finished].map((l) => LESSON_GEAR[l]);
+    void youOnAccount(token, eq.ready).then((ok) => { const was = loadYou().gear, gear = [...new Set([...was, ...add])]; if (ok && gear.length > was.length) setYou({ gear }); });
+  }
   myLine = lessonLine(lessons.state(), lessons.finished);
   const s = JSON.stringify(myLine);
   if (s !== saidLine) { saidLine = s; live(myLine); }
@@ -1215,10 +1258,10 @@ function switches(who: string, name: string) {
   row.className = "cans"; row.setAttribute("role", "group"); row.setAttribute("aria-label", `What ${name} may do`);
   // someone on the guest list has their role's grants: the list changes them, not these switches
   if (rights.guests?.guests[who]) {
-    row.textContent = `On the guest list: ${SWITCHES.filter(([c]) => has(c)).map(([, w]) => w).join(", ") || "Listen only"}`;
+    row.textContent = `On the guest list: ${SWITCHES.flatMap(([c, w]) => (has(c) ? [w] : [])).join(", ") || "Listen only"}`;
     return row;
   }
-  const now = () => SWITCHES.map(([c]) => c).filter(has);
+  const now = () => SWITCHES.flatMap(([c]) => (has(c) ? [c] : []));
   for (const [c, word] of SWITCHES) row.append(symbol(c, word, () => net?.grant({ t: "grant", who, can: has(c) ? now().filter((x) => x !== c) : [...now(), c] }), has(c)));
   row.append(symbol("listen", "Listen only", () => net?.grant({ t: "grant", who, can: [] }), !now().length));
   return row;
@@ -1281,6 +1324,7 @@ function people() {
   }
   $("people-none").hidden = jam.others.size > 0;
   social?.redraw();
+  curated?.faces([...jam.others.values()].map((o) => o.name || "Someone"));
   hereLine();
   const me = marksOf(rights.me ?? undefined);
   $("me-may").textContent = !lastGrants ? "" : me.lead ? "You lead" : me.listen ? (me.hand === "play" ? "Hand up" : me.as) : "You play";
@@ -1324,10 +1368,147 @@ function drawMade() {
     madeGroup.add(model, seat, leg);
   }
 }
+// ---- what the room has added to it (addables.ts, #7529): 3D gear and app screens, the sesh's, for everyone in it ----
+const addedGroup = new THREE.Group();
+scene.add(addedGroup);
+// the room's own things (the live room's Eurorack wall, eurorack-wall.ts), drawn once: no one takes them away
+const roomOwn = new THREE.Group();
+for (const a of def.added ?? []) roomOwn.add(addedThing(a));
+scene.add(roomOwn);
+/** Everything added that a click can land on: the room's own, then the sesh's. */
+const allAdded = (): readonly Added[] => [...(def.added ?? []), ...(project.added ?? [])];
+/** The video screens' players (video-screen.ts, #7569): YouTube laid over its screen, a file on it, at the room's second. */
+const videos = here ? new VideoScreens(canvas, scene) : null;
+let addedKey = "";
+let addPanel: ReturnType<typeof mountAddPanel> | null = null;
+function drawAdded() {
+  const key = JSON.stringify(project.added ?? []);
+  if (key === addedKey) return;
+  addedKey = key;
+  for (const c of [...addedGroup.children]) {
+    addedGroup.remove(c);
+    c.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); for (const mt of [o.material].flat()) { if (mt instanceof THREE.MeshBasicMaterial) mt.map?.dispose(); mt.dispose(); } } });
+  }
+  for (const a of project.added ?? []) addedGroup.add(addedThing(a));
+  videos?.sync(project.added ?? [], addedGroup);
+  addPanel?.refresh();
+  videoPanel?.refresh();
+}
+/** Put a thing in the room in front of you, as this form: clear of the walls, the seats and what's added already. */
+function addThing(id: AddableId, want?: Form): { ok: true; added: Added } | { ok: false; why: string } {
+  if (!here) return { ok: false, why: "Not in a room" };
+  if (!may(player).play) return { ok: false, why: "Listen only: the leader hasn't let you play" };
+  const a = ADDABLES[id], form = firstForm(a, want);
+  const fx = -Math.sin(jam.me.yaw), fz = -Math.cos(jam.me.yaw), ahead: [number, number] = [jam.me.x + fx * 1.8, jam.me.z + fz * 1.8];
+  const now = project.added ?? [];
+  // what's added already stands as a seat to keep clear of
+  const room = roomWith(def, project), kept = { ...room, spots: [...room.spots, ...now.map((x): Spot => ({ id: x.key, kind: "keys", label: "", at: [x.at[0], x.at[1]], yaw: x.yaw, thing: MADE_THING }))] };
+  const at = place(kept, ahead)?.at ?? ahead;
+  const yaw = Math.round(Math.atan2(jam.me.x - at[0], jam.me.z - at[1]) * 1000) / 1000;
+  const added: Added = { key: `${id.slice(0, 20)}-${Date.now().toString(36)}`, id, form, at: [at[0], at[1]], yaw };
+  player.edit({ t: "added", added: [...now, added].slice(-MAX_ADDED) });
+  return { ok: true, added };
+}
+function removeThing(key: string): string | null {
+  if (!may(player).play) return "Listen only: the leader hasn't let you play";
+  const now = project.added ?? [];
+  if (!now.some((x) => x.key === key)) return "That isn't in the room";
+  player.edit({ t: "added", added: now.filter((x) => x.key !== key) });
+  return null;
+}
+/** Change a video screen's video for everyone in the room: `change` gives the new one, or why not. */
+function editVideo(key: string, change: (v: ScreenVideo | undefined) => ScreenVideo | string): string | null {
+  if (!may(player).play) return "Listen only: the leader hasn't let you play";
+  const now = project.added ?? [], a = now.find((x) => x.key === key);
+  if (!a || !ADDABLES[a.id].video) return "That isn't a video screen in this room";
+  const v = change(a.video);
+  if (typeof v === "string") return v;
+  player.edit({ t: "added", added: now.map((x) => (x.key === key ? { ...x, video: v } : x)) });
+  return null;
+}
+/** Put a pasted YouTube link (or id) or a video file's address on a screen, playing from its start. */
+const setVideo = (key: string, text: string) => editVideo(key, () => {
+  const src = sourceOf(text);
+  return src ? { src: src.kind === "tube" ? src.id : src.url, from: Math.round(roomNow()) } : "Paste a YouTube link, or a video file's address (.mp4 or .webm)";
+});
+const playPauseVideo = (key: string) => editVideo(key, (v) => (v ? toggled(v, roomNow()) : "Pick a video for it first"));
+/** The video screen nearest you, or null. */
+function nearestVideo(): Added | null {
+  const all = (project.added ?? []).filter((a) => ADDABLES[a.id].video);
+  return all.sort((a, b) => Math.hypot(a.at[0] - jam.me.x, a.at[1] - jam.me.z) - Math.hypot(b.at[0] - jam.me.x, b.at[1] - jam.me.z))[0] ?? null;
+}
+/** A screen's middle on the page, px, or null when it's behind you, off the page or more than 12 m off. */
+function addedOnScreen(key: string): [number, number] | null {
+  const a = allAdded().find((x) => x.key === key);
+  if (!a || Math.hypot(a.at[0] - jam.me.x, a.at[1] - jam.me.z) > 12) return null;
+  const v = screenMiddle(a).project(camera);
+  if (v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1) return null;
+  return [Math.round((v.x + 1) / 2 * innerWidth), Math.round((1 - v.y) / 2 * innerHeight)];
+}
+/** The app or video screen a tap or click at (x, y) lands on (within its panel's size on the page), or null. */
+function screenAt(x: number, y: number): Added | null {
+  let best: Added | null = null, bestD = Infinity;
+  for (const a of allAdded()) {
+    if (a.form !== "app" && !ADDABLES[a.id].video && !ADDABLES[a.id].opens) continue;
+    const p = addedOnScreen(a.key);
+    if (!p) continue;
+    const far = Math.max(1, Math.hypot(a.at[0] - jam.me.x, a.at[1] - jam.me.z)), reach = Math.max(40, 0.6 * innerHeight / far);
+    const d = Math.hypot(p[0] - x, p[1] - y);
+    if (d < reach && d < bestD) { best = a; bestD = d; }
+  }
+  return best;
+}
+/** Open the app a screen shows, its full page (carrying the room along where the app does). */
+function openScreen(a: Added) {
+  if (ADDABLES[a.id].video) { document.exitPointerLock?.(); return videoPanel?.open(a.key); }
+  const app = ADDABLES[a.id].app;
+  if (!app) return;
+  document.exitPointerLock?.();
+  location.href = app.path ? appLink(app.path, app.href) : app.href;
+}
+const formWord = (f: Form) => (f === "3d" ? "in 3D" : "as a screen");
+// Cmd+K: "Add <thing>" (and, for one with both, "in 3D" and "as a screen"); an agent's studio_add and studio_remove
+addCommands([
+  ...ADDABLE_IDS.flatMap((id) => {
+    const a = ADDABLES[id], forms = formsOf(a);
+    return forms.map((f) => ({
+      group: "Add", name: `studio_add_${id.replace(/-/g, "_")}${forms.length > 1 ? `_${f}` : ""}`, agent: false, icon: a.icon,
+      title: forms.length > 1 ? `Add ${a.name} ${formWord(f)}` : `Add ${a.name}`,
+      description: `Put ${a.name} in the room in front of you ${formWord(f)}, for everyone in it.`,
+      execute: () => { const r = addThing(id, f); say(r.ok ? { ok: true } : r); return r; },
+    }));
+  }),
+  { group: "Add", name: "studio_add", palette: false, title: "Add to the room",
+    description: `Put a thing in the room in front of you, for everyone in it (needs play). thing: a catalog id (${ADDABLE_IDS.join(", ")}) or its name; form: "3d" (a model) or "app" (a screen that opens the app's page), left out its first. Answers with what went in, its key and where it stands.`,
+    inputSchema: { type: "object", properties: { thing: { type: "string" }, form: { type: "string", enum: [...FORMS] } }, required: ["thing"] },
+    execute: (args) => {
+      const g = check(obj({ thing: str(60), form: opt(oneOf(FORMS)) }), args);
+      const a = g && addableNamed(g.thing);
+      return a ? addThing(a.id, g.form) : { ok: false, why: `No such thing to add: try one of ${ADDABLE_IDS.join(", ")}` };
+    } },
+  { group: "Add", name: "studio_added", palette: false, annotations: { readOnlyHint: true }, title: "What's added to the room",
+    description: "What the room has added to it now: each thing's key, id, form (3d or app) and where it stands.", execute: () => project.added ?? [] },
+  { group: "Add", name: "studio_video", palette: false, title: "Play a video on a video screen",
+    description: "Put a YouTube link (or id) or a video file's address (.mp4, .webm) on a video screen, and play or pause it, for everyone in the room (needs play). key: the screen's (studio_added lists them), left out the nearest; link: what to play; playing: true or false to play or pause.",
+    inputSchema: { type: "object", properties: { key: { type: "string" }, link: { type: "string" }, playing: { type: "boolean" } } },
+    execute: (args) => {
+      const g = check(obj({ key: opt(str(32)), link: opt(str(400)), playing: opt(bool()) }), args);
+      if (!g) return { ok: false, why: "key, link: strings; playing: true or false" };
+      const key = g.key ?? nearestVideo()?.key;
+      if (!key) return { ok: false, why: "No video screen in the room: add one first (studio_add video-screen)" };
+      const why = (g.link !== undefined ? setVideo(key, g.link) : null)
+        ?? (g.playing !== undefined && g.playing !== ((project.added ?? []).find((x) => x.key === key)?.video?.paused === undefined) ? playPauseVideo(key) : null);
+      return why ? { ok: false, why } : { ok: true, key };
+    } },
+  { group: "Add", name: "studio_remove", palette: false, title: "Take a thing out of the room",
+    description: "Take an added thing away by its key (studio_added lists them), for everyone in the room (needs play).",
+    inputSchema: { type: "object", properties: { key: { type: "string" } }, required: ["key"] },
+    execute: (args) => { const g = check(obj({ key: str(32) }), args); const why = g ? removeThing(g.key) : "key: a string"; return why ? { ok: false, why } : { ok: true }; } },
+]);
 let lane: LaneModel | null = null;
 /** What you hear: the room's level (the remote's master fader, src/remote/) on the jam room's own. */
 const masterMsg = (p: Project) => ({ t: "master" as const, gain: dbToGain(START_DB) * roomGain(p) });
-function groove(p: Project) { const was = project.master; project = p; out?.send(loadMsg(p)); syncTakes(p); deskSync(); if (p.master !== was) out?.send(masterMsg(p)); drawMade(); dressKeys(); lane?.refresh(); keepBuilt(p); walkOver(p); rigOver(p); ampsOver(); lightRoom(); }
+function groove(p: Project) { const was = project.master; project = p; out?.send(loadMsg(p)); syncTakes(p); deskSync(); if (p.master !== was) out?.send(masterMsg(p)); drawMade(); drawAdded(); dressKeys(); lane?.refresh(); keepBuilt(p); walkOver(p); rigOver(p); ampsOver(); lightRoom(); }
 /** The sesh's built room: kept for this sesh, and walked into again when it isn't the one standing here. */
 function keepBuilt(p: Project) {
   if (!here) return;
@@ -1440,19 +1621,23 @@ addCommands([
 // ---- an agent in the browser plays here too: WebMCP tools (and the Cmd/Ctrl+K palette) named studio_* ----
 const rights: Rights = { floor: null, grants: null, me: null, asked: null, guests: null };
 const back = lookBack((ago) => net?.rewind(ago));
+// event_travel's trips (marks.ts), walked a frame at a time in frame(): the sesh hears a go and a body, not ten bodies a second
+const walker = trips(jam, (e) => live(e));
 const player: Player = {
   jam, base: def, name,
   project: () => project,
   rights: () => ({ ...rights, floor: status.floor ?? null }),
   live: (e) => live(e),
-  edit: (op: Op) => { net?.send(op); groove(apply(project, op)); },
+  edit: (raw: Op) => { const stamped = net?.stamp(raw) ?? raw; net?.send(stamped); groove(apply(project, stamped)); },
   ask: (can) => net?.grant({ t: "ask", can }),
   rewind: back.rewind,
   wait: (ms) => new Promise((r) => setTimeout(r, ms)),
   clock: () => ({ ...band.clock.state(), behindMs: band.behind() }),
   beat: () => (band.synced ? band.beat() : null),
+  trips: walker,
 };
-addCommands(studioTools(player).map((t) => ({ group: "Studio", ...t })));
+const studioCmds = studioTools(player).map((t) => ({ group: "Studio", ...t }));
+addCommands([...studioCmds, ...eventTools(player, studioCmds)]);
 addCommands(graphicsCommands(graphicsDeps));
 // the PA's crossover, as its amps' DSP has it (#6473): heard through the room's PA once the speakers are up. A move is
 // the sesh's (whoever has the desk makes it, everyone hears it), except in the lesson, which stays on this page.
@@ -1627,8 +1812,6 @@ function onSpin(m: SpinServer) {
 }
 /** The room's shared clock now, ms: where a deck is, everywhere, is worked out on it (src/clock.ts). */
 const roomNow = () => band.clock.leaderTime(wall());
-/** Your peer number on the live line, from the World's grants. */
-const myPeer = () => Number(Object.keys(peerIds).find((p) => peerIds[p] === rights.me) ?? 0);
 const mayPlayDecks = (who: string | undefined) => !!who && !!rights.grants && mayHere(rights.guests, rights.grants, status.floor?.state ?? "free", who, false, "play");
 /** Everyone in the room for the DJ list: you first, then each person, and whether they may play the decks. */
 function djList(): Dj[] {
@@ -1669,7 +1852,7 @@ decksBtn.addEventListener("click", () => void openDecks());
 // ? or the menu: what you can do here (help.ts, from actions.ts), and the key strip by the hint
 const help = mountHelp({
   parent: document.body, hint: $("hint"), seat: () => spotOf(jam, jam.me.seat)?.kind ?? null,
-  onToggle: (open) => { if (open) document.exitPointerLock?.(); else if (phase === "play") lock(); },
+  onToggle: (open) => { if (open) document.exitPointerLock?.(); else if (phase === "play") { lock(); addCardOnce(); } },
   learn: (id) => void learn(id),
 });
 settings = mountSettings({
@@ -1681,17 +1864,20 @@ settings = mountSettings({
   pickTops: (tops) => { if (owner()) { player.edit({ t: "setup", tops }); settings?.render(); } },
   // the World takes it from the room's maker only, and tells everyone in the new one so their reconnects still work
   setPassword: (code) => { if (owner()) net?.lock(code); },
-  // what the entry panel's old buttons did
-  mine: [
-    { name: "Character", line: () => "How you look", act: () => void character.open() },
-    { name: "Controls", line: () => "Keys, mouse, gamepad", act: () => help.open() },
-    { name: "Plug in", line: () => myGuitar === null ? "Your instrument" : "Plugged in: press to unplug", act: () => void guitar().then(() => settings?.render()) },
-    { name: "Sound", line: () => "Your volume and mic, who's here", act: () => { $("set-sound").hidden = !$("set-sound").hidden; } },
-  ],
-  graphics: graphicsDeps,
   onClose: () => menu(),
 });
 $("settings-open").addEventListener("click", () => { $("menu").hidden = true; settings?.open(); });
+// ---- the You menu (../you-menu.ts, #7385): your own settings, this room's part of each section ----
+you.add("sound", $("set-sound"));
+you.add("controls", { name: "Keys, mouse, gamepad", line: () => "What you can do here, and the keys for it", run: () => { you.close(); help.open(); } });
+you.add("look", $("you-gfx"));
+you.add("character", { name: "How you look", line: () => "Your character", run: () => { you.close(); void character.open(); } });
+you.add("plug", { name: "Your instrument", line: () => myGuitar === null ? "Plug in a guitar or a mic" : "Plugged in: press to unplug", run: () => void guitar().then(() => you.render()) });
+you.onToggle((open) => {
+  // the graphics as they stand now (a pick keeps them and loads the room again)
+  if (open) { renderGraphics($("set-gfx-presets"), $("set-gfx-knobs"), graphicsDeps, row); document.exitPointerLock?.(); }
+  else if (phase === "play") lock();
+});
 
 // ---- what shows over the room once you are in: paused, away, the line lost (../room-states.ts); the entry panel is the
 // arrival card alone, and Room and invites brings it back ----
@@ -1701,9 +1887,10 @@ const states = mountRoomStates({
     lessons.state()
       ? { id: "lesson", label: "Leave the lesson", icon: "graduation-cap", run: () => { lessons.leave(); lessonCard.frame(); play(); } }
       : { id: "lesson", label: "Lessons", icon: "graduation-cap", run: () => help.open() },
-    { id: "keys", label: "Keys", icon: "keyboard", run: () => help.open() },
-    { id: "settings", label: "Settings", icon: "settings", run: () => settings?.open() },
-    { id: "sound", label: "Sound", icon: "volume-2", run: () => { settings?.open("you"); $("set-sound").hidden = false; } },
+    // your own settings, one door: sound, controls, look, character, plug in
+    { id: "you", label: "You", icon: "user-round", run: () => you.open() },
+    // the room's setup is the owner's alone
+    ...(owner() ? [{ id: "room-setup", label: "Room setup", icon: "settings", run: () => { states.pause(false); $("menu").hidden = true; settings?.open(); } }] : []),
     { id: "room", label: "Room and invites", icon: "users", run: () => { states.pause(false); menu(); } },
     { id: "leave", label: "Leave room", icon: "log-out", run: () => { location.href = "/jam.html"; } },
   ],
@@ -1712,7 +1899,7 @@ const states = mountRoomStates({
   retry: () => net?.retry(),
   // song edits go through the socket's queue (net.ts send); gear wall moves are dropped offline and the World sends its own back
   safe: "The music here plays on. Song edits wait on this page and go to the room when it is back; gear wall moves made now are not kept.",
-  coveredBy: () => !!settings?.isOpen() || help.isOpen() || character.isOpen(),
+  coveredBy: () => !!settings?.isOpen() || help.isOpen() || character.isOpen() || you.isOpen(),
   canIdle: () => phase === "play" && !panelOpen(),
   onIdle: () => document.exitPointerLock?.(),
 });
@@ -1752,6 +1939,7 @@ if (here) net = connect({
     const gateWas = gated();
     status = s;
     enforce();
+    addPicked();
     // turned away from an event's room or by the room's tier (its seats, a guest's rooms), or sent out when its time is up: the entry panel says why
     const away = s.state === "full" && !!turnedAway(s.full, signedIn(), s.fullN);
     if (s.state === "full") session = null;
@@ -1765,6 +1953,7 @@ if (here) net = connect({
   onTakeBytes(m) { if (takes.add(m)) syncTakes(project); },
   hello: () => ({ key: myKey(), name }),
   token,
+  now: () => band.time(),
 });
 
 // ---- input ----
@@ -1818,6 +2007,8 @@ function tapRoom(x: number, y: number) {
   if (jam.me.seat) return; // seated, Stand gets you up
   if (atWall.wants(jam)) return void say(atWall.click(jam));
   if (lit.wants(jam)) return void say(lit.use(jam));
+  const scr = screenAt(x, y);
+  if (scr) return openScreen(scr);
   tapGoal = spotAt(x, y); goalWas = Infinity; goalStuck = 0;
 }
 /** One frame of walking to the tapped spot: the walk it takes (relative to where you look), or null when there's none. */
@@ -1852,12 +2043,14 @@ canvas.addEventListener("mousedown", (e) => {
   if (phase !== "play") return;
   if (lane?.isOpen()) return lane.close();
   if (desk.isOpen()) return desk.close();
-  if (!locked()) { if (e.button === 0 && touchDecks(e)) return; return lock(); }
+  if (!locked()) { if (e.button === 0 && touchDecks(e)) return; const scr = e.button === 0 ? screenAt(e.clientX, e.clientY) : null; if (scr) return openScreen(scr); return lock(); }
   if (e.button === 0 && touchDecks(e)) return;
   // at the gear wall a click is the gear's: right-click lets go of a cable
   if (e.button === 2 && !jam.me.seat) return void say(atWall.letGo());
   if (atWall.wants(jam)) return void say(atWall.click(jam));
   if (lit.wants(jam)) return void say(lit.use(jam));
+  const ahead = e.button === 0 ? screenAt(innerWidth / 2, innerHeight / 2) : null;
+  if (ahead) return openScreen(ahead);
   sitOrStand();
 });
 canvas.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -1924,6 +2117,7 @@ function keyDown(code: string, shift = false) {
 }
 document.addEventListener("keydown", (e) => {
   if (decks?.isOpen()) return; // the decks have the keys (src/dj/panel.ts)
+  if (you.isOpen()) return; // so does the You menu (a show name typed there walks nobody)
   // a source's panel or the list has the keys too: Tab closes it, and the rest are its own (a slider, a select)
   if (sources.isOpen() && e.code !== "Tab") return;
   if (e.code === "Space" || e.code === "Tab") e.preventDefault();
@@ -1945,7 +2139,7 @@ function openModules(open: boolean) {
 }
 $("modules-close").addEventListener("click", () => openModules(false));
 /** Something over the room has the mouse: a panel, the decks, the help card, the module list. */
-const panelOpen = () => viewHeld || !!settings?.isOpen() || character.isOpen() || !$("modules").hidden || !!lane?.isOpen() || help.isOpen() || desk.isOpen() || !!decks?.isOpen() || !!social?.isOpen() || sources.isOpen();
+const panelOpen = () => viewHeld || !!settings?.isOpen() || you.isOpen() || character.isOpen() || !$("modules").hidden || !!lane?.isOpen() || help.isOpen() || desk.isOpen() || !!decks?.isOpen() || !!social?.isOpen() || sources.isOpen();
 /** Esc in the menu takes you back into the room; out of it, Esc steps back out of whatever is over the room, one at a time. */
 document.addEventListener("keydown", (e) => {
   if (e.code !== "Escape" || e.repeat) return;
@@ -2019,8 +2213,8 @@ function hereLine() {
   const count = jam.others.size + 1;
   const line = `${ownerName ? `${ownerName}'s gathering · ` : ""}${count} here`;
   $("here-line").textContent = line;
-  $("set-sample-name").textContent = here ? here.name || here.room : def.name;
-  $("set-sample-line").textContent = line;
+  // the room's setup is the owner's: a guest's own settings are the You menu's
+  $("settings-open").hidden = !owner();
   const faces = [name, ...[...jam.others.values()].map((o) => o.name || "Someone")].slice(0, 4).map((n, i) => {
     const s = document.createElement("span");
     s.textContent = n.trim().charAt(0).toUpperCase() || "?";
@@ -2041,7 +2235,8 @@ function tierChip() {
   $("tier-people").textContent = session ? String(session.people) : "";
   $("tier-time").textContent = clock;
   $("sign-in-room").hidden = !more;
-  $("room-clock").hidden = !session || phase !== "play";
+  // hidden until the room's last 15 minutes (curate.ts)
+  $("room-clock").hidden = !clockShows(phase === "play", session ? left : null);
   $("room-clock-time").textContent = clock;
   $("room-clock").classList.toggle("soon", !!session && left < 5 * 60_000);
 }
@@ -2110,6 +2305,8 @@ $("make").addEventListener("submit", (e) => {
 const startAsked = new URLSearchParams(location.search).get("start");
 // a lesson's link from the door's Learn card (paths.ts LESSON_GROUPS, ?lesson=guitar) makes the same room and starts that lesson on Enter
 let lessonAsked = new URLSearchParams(location.search).get("lesson");
+// a new account at the bare door (no room, nothing asked) is asked what it's into first, and picks a room (../join-flow.ts)
+if (!here && !startAsked && !lessonAsked) void joinOnce({ token, ready: eq.ready });
 if (!here && (startAsked || lessonAsked)) {
   const room = roomId("My studio");
   saveRecent(remember(loadRecent(), { room, name: "My studio", studio: LIVE_ROOM.id, mine: true, at: Date.now() }));
@@ -2139,6 +2336,9 @@ $("invite").addEventListener("click", () => {
     () => { flash = { text: "Copy didn't work: the link is in the address bar", until: performance.now() + 2500 }; });
 });
 if (here) saveRecent(remember(loadRecent(), { room: here.room, name: here.name, studio: here.studio, mine: false, at: Date.now() }));
+// the room you're in goes on your account for the Green Room's "Back to" card (../green-room.ts, #7532); only once the
+// account has answered, so a fresh browser's blank settings never win over the ones kept there
+if (here) { const last = { room: here.room, studio: here.studio, name: here.name, at: Date.now() }; void youOnAccount(token, eq.ready).then((ok) => { if (ok) setYou({ last }); }); }
 // back from eqosys: the invite's room came along as `then`, so open it signed in (a fresh page, so the socket carries the token)
 void signInBack.then((back) => {
   if (back?.login) { if (back.then.startsWith("?")) location.replace(`${location.pathname}${back.then}`); else location.reload(); return; }
@@ -2220,6 +2420,44 @@ addCommands([
   buttonCommand("#social-open", { group: "Studio", name: "studio_people", title: "People: invite, chat, friends", description: "Open or close the social panel." }),
   buttonCommand("#tune-in", { group: "Studio", name: "studio_tune", title: "Tune in to the stage", description: "Hear the stage's set at full level wherever you stand, or from where you stand again." }),
 ]);
+// the logo menu holds Sources, the mixer and the decks; sat down, the dock holds the seat's buttons and the instrument's own
+const peopleBtn = document.getElementById("social-open");
+if (here) addPanel = mountAddPanel({
+  added: () => project.added ?? [],
+  add: (id, form) => { const r = addThing(id, form); return r.ok ? null : r.why; },
+  mine: () => loadYou().gear,
+  remove: removeThing,
+  onToggle: (open) => { if (open) { releaseAll(); keys.clear(); document.exitPointerLock?.(); } },
+});
+const addCard = here ? mountAddCard({ open: () => addPanel?.toggle(true) }) : null;
+const videoPanel = here ? mountVideoPanel({
+  video: (key) => (project.added ?? []).find((x) => x.key === key)?.video,
+  set: setVideo,
+  toggle: playPauseVideo,
+  onToggle: (open) => { if (open) { releaseAll(); keys.clear(); document.exitPointerLock?.(); } },
+}) : null;
+/** The join's checklist (../join-flow.ts, #7531): what it ticked for this room goes in through the Add path, once you're in and the room is live. */
+function addPicked() {
+  if (!here || phase !== "play" || status.state !== "online") return;
+  const items = pickedFor(here.room);
+  if (!items.length) return;
+  pickedDone();
+  for (const x of items) addThing(x.id, x.form);
+}
+/** The first time in a room after joining: "Add anything, any time", once ever (your You record keeps that it showed). */
+let addCardAsked = false;
+function addCardOnce() {
+  if (!addCard || addCardAsked || help.isOpen()) return;
+  addCardAsked = true;
+  // once the account has had its say (signed out, this browser's record): a fresh browser's blank record never joined
+  void youOnAccount(token, eq.ready).then(() => {
+    const y = loadYou();
+    if (!y.joined || y.addSeen) return;
+    setYou({ addSeen: Date.now() });
+    addCard.show();
+  });
+}
+if (here && peopleBtn) curated = curateStudio({ shell: qs, add: () => addPanel?.toggle(true), room: [$("sources-open"), $("desk-open"), decksBtn, states.button], plug: (input) => void guitar(input), take: takeBar.el, seat: $("seat"), main: $("source-near"), people: peopleBtn, heard: $("heard") });
 
 function menu() { if (phase !== "play") seatBar.sync(false); states.button.hidden = phase !== "play" || !here; social?.show(phase === "play"); tune.show(!!here && phase === "play"); decksBtn.hidden = phase !== "play"; way.fold(phase === "play"); $("menu").hidden = phase === "play" || !!settings?.isOpen() || states.paused; door(); people(); invites(); if (phase === "menu") void refreshHub(); }
 /** The room has a password and turned this page away for it (world.ts locked): the entry panel asks for it. */
@@ -2243,6 +2481,7 @@ function play() {
   const lesson = lessonAsked; lessonAsked = null;
   if (help.firstTime() && !spot && !lesson) help.open(); else lock();
   if (lesson) learnWhenReady(lesson);
+  addPicked(); addCardOnce();
   void startAudio();
   if (recAsked) { recAsked = false; recordMode(); const u = new URL(location.href); u.searchParams.delete("rec"); history.replaceState(null, "", u); }
 }
@@ -2260,6 +2499,7 @@ function resize() {
   picture.resize(w, h);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
+  videos?.resize(w, h);
 }
 addEventListener("resize", resize);
 resize();
@@ -2333,7 +2573,7 @@ function frame(now: number) {
   const dt = Math.min(0.05, (now - last) / 1000), t = now / 1000;
   last = now;
   const gp = pad.poll();
-  if (gp.raw.length) states.poke();
+  if (gp.raw.length) { states.poke(); pokePower(); }
   if (states.isAway) { if (gp.raw.length) { states.away(false); lock(); } }
   else if (states.paused) { const card = states.active; if (card && padCard(gp, card, card.querySelector(".rs-resume")) === "start") play(); }
   else if (phase === "play" && here && gp.raw.includes(9) && !panelOpen()) pauseRoom();
@@ -2356,11 +2596,14 @@ function frame(now: number) {
       jam.me.yaw -= drag.x * s * ctl.lookX;
       jam.me.pitch = clamp(jam.me.pitch - drag.y * s * ctl.lookY * (ctl.invertY ? -1 : 1), -1.2, 1.1);
     }
-    const goal = tapGoal ? towardGoal(dt) : null;
-    step(jam, dt, { forward: on("KeyW") - on("KeyS") || -gp.left.y || -thumb.y || (goal?.forward ?? 0), right: on("KeyD") - on("KeyA") || gp.left.x || thumb.x || (goal?.right ?? 0), turn: -gp.right.x * k * ctl.lookX, run: runHeld(keys, gp.held) || stickRuns(thumb) });
+    // your own hands (or a tapped spot) take over from an agent's trip
+    if (tapGoal || on("KeyW") || on("KeyS") || on("KeyA") || on("KeyD") || gp.left.x || gp.left.y || thumb.x || thumb.y) walker.stop("you took over");
+    const trip = tapGoal ? null : walker.input(dt), goal = tapGoal ? towardGoal(dt) : trip;
+    step(jam, dt, { forward: on("KeyW") - on("KeyS") || -gp.left.y || -thumb.y || (goal?.forward ?? 0), right: on("KeyD") - on("KeyA") || gp.left.x || thumb.x || (goal?.right ?? 0), turn: -gp.right.x * k * ctl.lookX, run: runHeld(keys, gp.held) || stickRuns(thumb) || !!trip?.run });
   }
   const beat = musicOn() && band.synced ? band.beat() : null;
   dancers?.tick(t, beat);
+  walkOthers(jam, dt);
   pumpSubs(beat);
   if (moving.length) tickProps(moving, t);
   // a drum machine on a table runs its chase in sixteenths while the band plays
@@ -2368,13 +2611,14 @@ function frame(now: number) {
   if (running !== shownStep && hasDrumMachine) { shownStep = running; chaseSteps(scene, running); }
   // your body, about 10 a second while it changes, and once a second regardless so a late arrival sees you
   const b = body(jam), bs = JSON.stringify(b);
-  if (now - sentAt > 1000 / BODY_HZ && (bs !== sentBody || now - sentAt > 1000)) { live(b); sentAt = now; sentBody = bs; }
+  if (now - sentAt > 1000 / (walker.now() ? 1 : BODY_HZ) && (bs !== sentBody || now - sentAt > 1000)) { live(b); sentAt = now; sentBody = bs; }
   // you: seen over your shoulder with no tag of your own, and not at all once a wall behind pulls the camera into your
   // head; in first person, your body and hands below you with no head, so you see where you'd press or strike
   // paused or flying back in, your figure stays drawn until the camera reaches first person
   const { c, settled } = view(t), first = jam.me.cam === "first" && settled;
   const player = holding.size > 0 ? [jam.me.x, jam.me.z] : [...jam.others.values()].find((o) => o.held.size > 0)?.at;
   watched = player ? new THREE.Vector3(player[0], 1, player[1]) : null;
+  busyNow = musicOn() || !!player || !settled || guideCam.on;
   if (c.boom > 0.7 || first) {
     drawPerson("me", look, null, jam.me.x, jam.me.z, jam.me.y, jam.me.yaw, spotOf(jam, jam.me.seat), holding.size > 0, dt, t, true);
     drawn.get("me")?.fig.fade(first ? 0 : c.head);
@@ -2410,17 +2654,21 @@ function frame(now: number) {
   camera.position.set(...shown.at);
   camera.rotation.set(shown.pitch, shown.yaw, 0);
   $("cross").hidden = jam.me.cam !== "first" && !atWall.wants(jam);
-  $("hint").textContent = now < flash.until ? flash.text : away() ? "Click to look around. Esc: pause" : roomTubes.note() ?? hint();
+  setText($("hint"), now < flash.until ? flash.text : away() ? "Click to look around. Esc: pause" : roomTubes.note() ?? videos?.note() ?? hint());
   help.frame(phase === "play");
   seatBar.sync(phase === "play" && !desk.isOpen() && !decks?.isOpen() && !lane?.isOpen() && !help.isOpen());
+  curated?.frame({ playing: phase === "play", seat: jam.me.seat ? spotOf(jam, jam.me.seat)?.label ?? null : null, busy: myGuitar !== null || seatBar.isOpen() }, now);
   if (++lessonTick % 6 === 0) { lessonCard.frame(); xoPanel.frame(); lessonMark = lessons.state()?.mark ?? null; sayLesson(); classCard.frame(); }   // a few times a second: the steps read the whole patch
   gearScene.mark(lessonMark && markAt(atWall.room, lessonMark), t, lessonMark?.from ? markAt(atWall.room, lessonMark.from) : null);   // every frame: it follows a box in your hands
   watch.frame();
   const stepped = stepWords(watch.state().level);
   const hands = handsUp(lastGrants);
-  const playing = [...jam.others.values()].filter((o) => o.seat).map((o) => `${o.name || "Someone"} at ${spotOf(jam, o.seat)?.label ?? o.seat}`);
-  $("heard").textContent = `${netWords(status)}${playing.length ? `. ${playing.join(", ")}` : ""}${out ? "" : ". M brings the speakers up"}${walkSet ? ". Walk-through: the planned PA plays a test set, walk the site to hear it" : ""}${mutes.room ? ". The room is muted (N)" : ""}${rights.grants && isMuted(rights.grants, rights.me ?? undefined) ? ". The leader muted you: nobody hears your notes" : ""}${hands.length && iLead() ? `. ${hands.length} hand${hands.length > 1 ? "s" : ""} up: Esc to answer` : ""}${[...plugged.keys()].map((p) => `. ${lagWords(jam.others.get(p)?.name || "Someone", lags.get(p) ?? null, mics.has(p) ? "mic" : "guitar", band.listen === "now")}`).join("")}${myGuitar !== null ? `. Your ${myInput} is in (I)` : ""}${stepped ? `. ${stepped}` : ""}`;
+  const playing: string[] = [];
+  for (const o of jam.others.values()) if (o.seat) playing.push(`${o.name || "Someone"} at ${spotOf(jam, o.seat)?.label ?? o.seat}`);
+  setText($("heard"), `${netWords(status)}${playing.length ? `. ${playing.join(", ")}` : ""}${out ? "" : ". M brings the speakers up"}${walkSet ? ". Walk-through: the planned PA plays a test set, walk the site to hear it" : ""}${mutes.room ? ". The room is muted (N)" : ""}${rights.grants && isMuted(rights.grants, rights.me ?? undefined) ? ". The leader muted you: nobody hears your notes" : ""}${hands.length && iLead() ? `. ${hands.length} hand${hands.length > 1 ? "s" : ""} up: Esc to answer` : ""}${[...plugged.keys()].map((p) => `. ${lagWords(jam.others.get(p)?.name || "Someone", lags.get(p) ?? null, mics.has(p) ? "mic" : "guitar", band.listen === "now")}`).join("")}${myGuitar !== null ? `. Your ${myInput} is in (I)` : ""}${stepped ? `. ${stepped}` : ""}`);
+  videos?.frame(roomNow(), camera);
   picture.render(camera);
+  videos?.render(camera);
   requestAnimationFrame(frame);
 }
 if (here) requestAnimationFrame(frame); // the front door has no room to draw or walk in
@@ -2437,13 +2685,14 @@ const harness = {
   show: () => show,
   state: () => ({ studio: { here: pick, sesh: project.studio ?? null }, door: { signedIn: signedIn(), name, room: here?.room ?? null, tier: session, look: lookFrom, rooms: loadRecent() }, me: { avatar: look, wearing: drawnLook("me") }, character: character.isOpen() ? character.picker()?.state() ?? "loading" : null, phase, net: status.state, peers: status.peers, octave, viewHeld, audio: !!out, picture: picture.state(), holding: [...holding.values()], clock: player.clock?.() ?? null, dust: boothGear.dust(), ...snapshot(jam, project),
     muted: { room: mutes.room, peers: [...mutes.peers], forEveryone: [...jam.others.keys()].filter(leaderMuted), you: !!rights.grants && isMuted(rights.grants, rights.me ?? undefined), lead: iLead() },
-    grants: { me: marksOf(rights.me ?? undefined), may: may(player), asked: rights.asked, others: Object.fromEntries([...jam.others.keys()].map((p) => [p, marksOf(peerIds[p])])), hands: handsUp(lastGrants), badges: [...badges].filter(([, b]) => b.sprite).map(([id]) => id) },
+    grants: { me: marksOf(rights.me ?? undefined), may: may(player), asked: rights.asked, others: Object.fromEntries([...jam.others.keys()].map((p) => [p, marksOf(peerIds[p])])), hands: handsUp(lastGrants), badges: [...badges].flatMap(([id, b]) => (b.sprite ? [id] : [])) },
     lights: project.lights ?? HOUSE_LIGHTS,
     gear: atWall.state(jam), lanterns: lit.state(jam), venue: venue.state, levels: harness.levels(),
     /** The PA as planned (the same boxes as the builder's qrooms.pa().sources), the walk-through, and each stack as heard here. */
     pa: { stacks: rigStacks(def), sources: paBoxes(def), walk: walking, testSet: !!walkSet, heard: paRoom?.state() ?? null,
-      /** Each stage's PA, the main one first (#6622): whether it's silent now (tuned in to another) and its stacks as heard here. */
-      stages: [paRoom, ...farStages].map((r) => ({ muted: r?.muted() ?? false, heard: r?.state() ?? null })), tuned: tune.on() } }),
+      /** Each stage's PA, the main one first (#6622): whether it's silent now (tuned in to another), its share of the
+       *  grounds here in dB (0 for the one you're tuned in to or alone; #7574) and its stacks as heard here. */
+      stages: [paRoom, ...farStages].map((r) => ({ muted: r?.muted() ?? false, mix: r ? +(20 * Math.log10(Math.max(r.shared(), 1e-6))).toFixed(1) : 0, heard: r?.state() ?? null })), tuned: tune.on() } }),
   /** What you hear (levels.ts): MUSIC and CROWD as set and as their buses play, each person's level, and each of their lines as heard now. */
   levels: () => {
     const ears = tune.ears(jam.me), at = ears ? roomLevel(tubeSpeakers, ears) : 0, peers = [...jam.others.keys()];
@@ -2519,6 +2768,8 @@ const harness = {
   played: () => Object.fromEntries([...played].map(([id, p]) => [id, p.keys ? p.keys.down : p.kit?.rings()])),
   /** Play a note at your seat, as a key would (A, S, ... ; the kit's home row), for `ms` milliseconds. */
   play: (code: string, ms = 150) => { const n = keyNote(jam, project, code, octave); if (!n) return null; noteOn(`probe:${code}`, n, 0.8); setTimeout(() => noteOff(`probe:${code}`), ms); return n; },
+  /** Battery (power.ts): your pick, what the browser says, and the cap the picture draws under now. */
+  power: () => powerState(busyNow),
   /** A graphics preset (low, medium, high, ultra), kept for next time: the page loads again with it. */
   quality: (q: string) => { const p = PRESETS.find((x) => x === q); if (p) setGraphics(preset(p, gfx.priority)); },
   /** The look as it runs: its lights, shadows and post, the graphics settings, and how far music first stepped it down. */
@@ -2591,6 +2842,14 @@ const harness = {
   jam: () => { jamMode(); return harness.take(); },
   record: () => { recordMode(); return harness.take(); },
   keep: () => { keepThat(); return harness.take(); },
+  /** The curated screen (curate.ts, #7512): the logo menu open, the dock up, the apps in the menu, the dock's label, faces, the status line faded. */
+  screen: () => curated?.state() ?? null,
+  /** What the room has added to it (addables.ts, #7529), and the Add panel open or not, and the join's one-time "add anything" card up or not (#7531). */
+  added: () => ({ added: project.added ?? [], drawn: addedGroup.children.length, panel: addPanel?.isOpen() ?? false, card: addCard?.isOpen() ?? false }),
+  /** An added screen's middle on the page (px), to tap or click it; null when it's off the page. */
+  addedOnScreen: (key: string) => addedOnScreen(key),
+  /** The video screens' players (video-screen.ts, #7569): each one's video, the room's second for it and the player's; and its panel open or not. */
+  videos: () => ({ screens: videos?.state(roomNow()) ?? [], panel: videoPanel?.isOpen() ?? false }),
   /** What Rec records now (null: nothing), and each track's take. */
   recording: () => ({ rec: recorder.state(), takes: project.tracks.map((t) => clipsOf(t)[0] ?? null) }),
   /** The shared clock: whose it is, your offset to it and round trip (ms), how you hear the band, and the beat here. */
@@ -2598,8 +2857,10 @@ const harness = {
   /** How you hear the others: "loop" (a loop late), "now", or (the leader) "desk"; then the clock. */
   listen: (l: Listen) => { setListen(l); return harness.clock(); },
   /** The studio: this page's and the sesh's, and every one the picker shows; with an id, the leader moves the sesh there. */
-  /** Settings (settings.ts): open it on a tab ("room" is the owner's), or with no tab just read it: the tabs this viewer sees, the font, the gathering's setup. */
-  settings: (tab?: "room" | "you" | "close") => { if (tab === "close") settings?.close(); else if (tab) { $("menu").hidden = true; settings?.open(tab); } return settings?.state() ?? null; },
+  /** The Room box (settings.ts, the owner's): "open" or "close" it, or with nothing just read it: open, owner, the gathering's setup. */
+  settings: (to?: "open" | "close") => { if (to === "close") settings?.close(); else if (to) { $("menu").hidden = true; settings?.open(); } return settings?.state() ?? null; },
+  /** The You menu (../you-menu.ts): open it on a section, close it, or with nothing just read it. */
+  you: (to?: Section | "close") => { if (to === "close") you.close(); else if (to) you.open(to); return you.state(); },
   studio: (id?: string) => ({ ...(id ? moveStudio(id) : {}), here: pick, sesh: project.studio ?? null, lead: iLead(), owner: owner(), studios: studios().map((x) => x.id), moving: movingTo }),
   /** The groove and its click on the shared beat, for everyone (P). */
   groove: (on: boolean) => { playGroove(on); return harness.clock(); },

@@ -1,0 +1,86 @@
+{
+  "id": "mokele-mbembe",
+  "fate": "hidden",
+  "cave": {
+    "region": "congo-basin",
+    "how": "Under the Likouala swamp forest, an old dredge cut runs into a limestone hollow that fills with the river every year. Deepcut wants it pumped for the seam. The Underkin keep the mokele-mbembe at the back, where the river comes in."
+  },
+  "docs": [
+    {
+      "id": "stops-rivers",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Fishers of the Likouala and Sangha rivers, and the travellers who heard them",
+      "title": "The one who stops the rivers",
+      "when": "Reported from 1909; told long before",
+      "text": "In the swamp forests of the northern Congo the river people tell of mokele-mbembe, the one who stops the flow of rivers. It lives in deep bends and pools, as big as an elephant or bigger, reddish brown, with a long neck, a small head and a long tail. It eats the plants of the riverbank, and it kills hippos and crocodiles that come into its pool, but it does not eat them. In 1909 the animal dealer Carl Hagenbeck wrote of a beast that travellers had heard about in the African interior, half elephant and half dragon. Expeditions have gone looking for it many times since, and none has found it. In some villages it is not an animal at all but a spirit of the river.",
+      "sources": [
+        "Carl Hagenbeck, Beasts and Men (1909)",
+        "Roy P. Mackal, A Living Dinosaur? In Search of Mokele-Mbembe (1987)"
+      ]
+    },
+    {
+      "id": "pump-order",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Site Director Orrin Slake",
+      "title": "Pumping order, Likouala hollow",
+      "when": "Low water",
+      "text": "Likouala hollow. Seam signal is the strongest outside the southern works. Pump the hollow at low water. Overburden: one unit, very large, in the back pool. The pumps ran for six days. On day seven the river stopped. The river came back on day eight, through the pump house. ACTION: Pumping is suspended. NOTE TO LEGAL: The river is not on our lease."
+    },
+    {
+      "id": "assay-request",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Dr. Hesper Lusk",
+      "title": "Request for a sample, unit L-1",
+      "when": "Low water, later",
+      "text": "Unit L-1. I request one scale, one hair or one footprint cast. Field crews report the unit is too large to pen. I do not want the unit penned. I want to know why the seam is warmer when the unit is in the pool. Is the unit warming the seam? Is the seam warming the unit? Crews returned with a cast. The cast shows three toes. The cast is warm."
+    },
+    {
+      "id": "big-quiet",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Granny Tallow",
+      "title": "The Big Quiet stops the river",
+      "when": "A counting song for the swamp road",
+      "text": "The Big Quiet sleeps at the back of the pool,\nher neck on the warm and her tail in the river.\nWhen the company pumps, she sits up.\nWhen she sits up, the river stops.\nThey say the river is not on their paper.\nThe river does not read.\nShe eats the leaves we bring, the ones with the white sap.\nCount her hidden. Count one. Count the river too."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Flooded forest along the Likouala-aux-Herbes River.jpg",
+      "what": "Flooded forest on the Likouala-aux-Herbes River, Republic of the Congo",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Flooded_forest_along_the_Likouala-aux-Herbes_River.jpg",
+      "artist": "JosepMGracia",
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "file": "File:Tropical rainforest along the Likouala-aux-Herbes River.jpg",
+      "what": "Rainforest along the Likouala-aux-Herbes River",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Tropical_rainforest_along_the_Likouala-aux-Herbes_River.jpg",
+      "artist": "JosepMGracia",
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "file": "File:Sunrise near Mossaka (Congo).JPG",
+      "what": "Sunrise on the river near Mossaka, Republic of the Congo",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Sunrise_near_Mossaka_(Congo).JPG",
+      "artist": "Bsm15",
+      "license": "CC BY-SA 3.0"
+    }
+  ],
+  "ties": [
+    {
+      "org": "deepcut",
+      "how": "Slake ordered the Likouala hollow pumped for the seam. The river stopped, then came back through the pump house. Dr. Lusk wants a sample, not a pen."
+    },
+    {
+      "org": "underkin",
+      "how": "Hidden at the back pool of the hollow. House name: the Big Quiet. Granny Tallow counts the river with her."
+    }
+  ]
+}

@@ -1,0 +1,91 @@
+{
+  "id": "afanc",
+  "fate": "moved",
+  "cave": {
+    "region": "wales",
+    "how": "Llyn yr Afanc, the beaver pool on the Conwy, sits over an old slate drift. Deepcut pumped the drift and the pool began to drain. The Underkin walked the afanc up the old road to the cold lake under Snowdon, where the tale says the oxen took it."
+  },
+  "docs": [
+    {
+      "id": "oxen-pull",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Welsh tellers of the Conwy valley",
+      "title": "The afanc and the oxen",
+      "when": "Told in the 1700s and 1800s",
+      "text": "A beast lived in a pool on the River Conwy and flooded the valley whenever it thrashed, so the fields drowned and the people starved. A young woman sat by the pool and sang until the afanc came out and fell asleep with its head in her lap. While it slept, the men bound it with chains. It woke and dived back into the pool, but they had the chains tied to a team of oxen, and the oxen dragged it out. One ox pulled so hard that its eye fell out. They hauled the afanc over the mountains to Llyn Ffynnon Las, the cold lake under Snowdon, and it has stayed there. The tale of the oxen that pulled it out is told in the Welsh Triads printed by Iolo Morganwg, who wrote some of the Triads himself, so it is not known how old it is. Afanc is now the Welsh word for a beaver.",
+      "sources": [
+        "John Rhys, Celtic Folklore: Welsh and Manx (1901)",
+        "The Welsh Triads as printed by Iolo Morganwg in The Myvyrian Archaiology of Wales (1801 to 1807), a doubtful source",
+        "Peredur son of Efrog, in the Mabinogion, for the addanc of the lake"
+      ]
+    },
+    {
+      "id": "pool-drain",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Foreman Ancel Grist",
+      "title": "Clearance report, Conwy drift",
+      "when": "The dry month",
+      "text": "Conwy drift. Pumps ran for six days. Pool level fell 1.5 metres. Overburden in the pool: one unit, heavy, flat-tailed, armoured. On day 7 the unit struck the bank. The river rose and flooded the drift to the roof. All pumps were lost. On day 8 the pool was empty. Drag marks lead uphill. Hoof prints of oxen lead uphill. There are no oxen in this valley. Clearance of the Conwy drift is complete. The drift is under water."
+    },
+    {
+      "id": "pull-together",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Burr",
+      "title": "Pull together",
+      "when": "A hauling song, sung uphill",
+      "text": "Sing first, the Old Dam likes a song.\nHe lays his head down and then we tie the knots,\nsoft knots, not the old chains.\nThe pumps came and his pool went thin.\nUp the mountain road, one, two, heave,\nthe cold lake does not have a lease on it.\nWe went slow. No one lost an eye.\nCount him moved. Count one. Count the oxen we did not have."
+    },
+    {
+      "id": "beaver-pool",
+      "kind": "letter",
+      "from": "wild-comb",
+      "by": "A beekeeper at Betws-y-Coed",
+      "title": "The honey jars at the pool",
+      "when": "Late summer",
+      "text": "To the Comb. You asked where the six jars of sleepy honey went. They went down to the beaver pool on the Conwy, at the Underkin's asking. A girl sang by the water while a runner spread the honey on the bank. Something came up out of the pool, very large, and lay down to eat. Then they walked away with it up the mountain road. I did not see the end. I heard it going, slow, and a song I did not know."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Gezicht op meer Llyn yr Afanc Llyn-ar-afranc or Beaver Pool (titel op object), RP-F-2001-7-72-3.jpg",
+      "what": "Llyn yr Afanc, the Beaver Pool on the Conwy, in an old photograph",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Gezicht_op_meer_Llyn_yr_Afanc_Llyn-ar-afranc_or_Beaver_Pool_(titel_op_object),_RP-F-2001-7-72-3.jpg",
+      "artist": "Rijksmuseum",
+      "license": "CC0"
+    },
+    {
+      "file": "File:Snowdon and Glaslyn (gcf01180).jpg",
+      "what": "Glaslyn, the cold lake under Snowdon where the afanc was taken",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Snowdon_and_Glaslyn_(gcf01180).jpg",
+      "artist": "David Hewitt",
+      "license": "Public domain"
+    },
+    {
+      "file": "File:American Beaver.jpg",
+      "what": "A beaver: afanc is now the Welsh word for one",
+      "kind": "kin",
+      "page": "https://commons.wikimedia.org/wiki/File:American_Beaver.jpg",
+      "artist": "Steve from Washington, DC, USA",
+      "license": "CC BY-SA 2.0"
+    }
+  ],
+  "ties": [
+    {
+      "org": "deepcut",
+      "how": "Grist's crews drained its pool on the Conwy for the slate drift. It flooded the drift and lost them every pump."
+    },
+    {
+      "org": "underkin",
+      "how": "Walked up the mountain road to the cold lake under Snowdon. House name: the Old Dam."
+    },
+    {
+      "org": "wild-comb",
+      "how": "Six jars of sleepy honey from Betws-y-Coed laid it down to be moved."
+    }
+  ]
+}

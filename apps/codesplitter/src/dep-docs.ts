@@ -5,7 +5,7 @@
 //   settleDeps              a package.json both sides bumped: the higher version when the docs call it safe, else a card
 //   mergeTable              Cargo.toml / pyproject.toml / go.mod dependency tables, merged by key like manifest.ts
 //   proveMerge              install and build the merged tree in a sandbox that is torn down whatever happens
-import { floor, higher, mergeManifest } from "./manifest.ts";
+import { floor, higher, manifestOf, mergeManifest } from "./manifest.ts";
 import { check, maybe, obj, opt, raw, rec, str } from "@rustybuns/util/guard";
 
 export type Ecosystem = "npm" | "cargo" | "python" | "go" | "ruby";
@@ -43,11 +43,7 @@ export function detectDependencyFiles(paths: string[], rootManifest?: string): D
       d = dirOf(d);
     }
   }
-  let globs: string[] = [];
-  try {
-    const w = JSON.parse(rootManifest ?? "{}").workspaces;
-    globs = Array.isArray(w) ? w : Array.isArray(w?.packages) ? w.packages : [];
-  } catch {}
+  const globs = manifestOf(rootManifest)?.workspaces ?? [];
   const res = globs.filter((g) => !g.startsWith("!")).map(globRe);
   for (const f of manifests) if (f.eco === "npm" && f.path !== "package.json" && res.some((re) => re.test(dirOf(f.path)))) f.member = "package.json";
   return out.sort((a, b) => a.path.localeCompare(b.path));

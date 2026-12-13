@@ -1,0 +1,46 @@
+{
+  "id": "potentiometer",
+  "name": "Potentiometer",
+  "kind": "component",
+  "unit": "passive",
+  "level": "intro",
+  "nephew": "A potentiometer is a knob that slides a little metal finger along a strip of resistor. Wherever the finger stops, it picks off part of the voltage, like choosing how far up a slide you sit.",
+  "pitch": "The pot is the knob on every amp, pedal and mixer, so it's the part students already know by feel. It teaches the voltage divider, loading and the difference between linear and logarithmic, which leads straight into decibels and how we hear loudness.",
+  "how": [
+    "Inside is a curved track of resistive material with a terminal at each end, and a springy metal wiper that rides along it, connected to the middle terminal. Across the two ends the resistance never changes. Between the wiper and either end, it's whatever fraction of the track lies between them.",
+    "Wired with all three legs, it's a voltage divider you can turn: put a voltage across the ends and the wiper gives you anything from zero to all of it. Wired with just the wiper and one end, it's a variable resistor, also called a rheostat. That's how a guitar's tone knob varies how much treble leaks to ground through a capacitor.",
+    "The divider only gives its neat fraction when the thing on the wiper draws little current. If the load's resistance is close to the pot's, the load sits in parallel with the bottom half and pulls the voltage down. Rule of thumb: the load should be at least ten times the pot's value. That's why a 250 kilohm volume pot feeds an amp input of 1 megohm.",
+    "The track's resistance can grow evenly with rotation (linear taper) or slowly at first and quickly at the end (audio or log taper). We hear loudness roughly logarithmically, so on a linear pot almost all the volume change happens in the first quarter turn. An audio taper fixes that. Most cheap audio tapers are really two straight sections joined, putting about 10 to 15 % of the resistance at the midpoint; it's an honest approximation of a log curve, not the real thing.",
+    "Track materials matter. Carbon is cheap and fine for knobs. Conductive plastic is smoother and lasts longer. Cermet is stable, used for small trimmers you set once with a screwdriver. Wirewound pots handle real power. A digital pot replaces the wiper with a ladder of resistors and switches set by a microcontroller.",
+    "Pots crackle for two common reasons: dirt or wear on the track, and DC voltage across the track. If a pot sits where there's a DC bias, every tiny jump of the wiper is a sudden voltage step you hear as a scratch. A coupling capacitor before the pot keeps DC off it, and a burst of contact cleaner deals with the dirt."
+  ],
+  "numbers": [
+    { "what": "Guitar volume and tone pots", "value": "250 kilohm or 500 kilohm", "note": "250 k usually with single coils, 500 k with humbuckers" },
+    { "what": "Audio taper at the middle of its turn", "value": "about 10 to 15 % of full resistance" },
+    { "what": "Typical rotation", "value": "about 270 to 300 degrees" },
+    { "what": "Load rule of thumb", "value": "load at least 10 x the pot value", "note": "then the divider is within about 10 % of unloaded" },
+    { "what": "Common pedal pot sizes", "value": "10 kilohm to 1 megohm" }
+  ],
+  "maths": [
+    { "name": "Unloaded divider", "formula": "Vout = Vin x", "means": "x is how far the wiper is along the track, from 0 to 1. With a linear pot at half-turn you get half the voltage." },
+    { "name": "Loaded divider", "formula": "Vout = Vin (Rb || RL) / (Ra + (Rb || RL))", "means": "Ra is the track above the wiper, Rb below, RL the load; || means in parallel. A heavy load pulls the output below the simple fraction." },
+    { "name": "Volume in decibels", "formula": "gain dB = 20 log10(Vout / Vin)", "means": "At the middle of a linear pot you're only 6 dB down; at the middle of an audio pot about 16 to 20 dB down, which sounds like half volume." }
+  ],
+  "sound": "Every gain, volume, tone, rate and depth knob is a pot. A guitar's volume pot divides the pickup signal; its tone pot sweeps a resistor against a capacitor; an amp's tone stack is three pots in a network; a synth's filter knob feeds a control voltage. Its taper decides whether a knob feels musical or all happens in one corner.",
+  "lab": "Put a 10 kilohm linear pot across a 9 V battery and a meter between the wiper and ground: turn it and watch 0 to 9 V. Load the wiper with a 1 kilohm resistor and see the middle reading sag from 4.5 V to about 1.3 V. Then put a 1 kilohm resistor in series with an LED and a pot used as a rheostat and dim it (the fixed resistor keeps the LED alive at zero). In Q Builder, swap a volume pot from A to B taper and listen to where the loudness changes.",
+  "mistakes": [
+    "The letters aren't universal: on most modern pots A means audio (log) and B means linear, but some older European parts used A for linear. Check the datasheet.",
+    "Using a pot as a rheostat with nothing in series lets you turn it to zero ohms and burn out the wiper or the part it feeds; add a fixed resistor.",
+    "A divider's fraction only holds with a light load; a load close to the pot's value changes both the level and the taper.",
+    "A scratchy pot isn't always worn out: DC across it makes noise too, and a coupling cap can fix it.",
+    "An audio taper isn't truly logarithmic; it's two straight lines that roughly follow a log curve."
+  ],
+  "examples": ["Alpha 16 mm A500K", "CTS 450G 500 kilohm audio", "Bourns 3296 multi-turn trimmer", "Bourns PTV09 panel pot", "Microchip MCP4131 digital pot"],
+  "needs": ["resistor"],
+  "lessons": ["ohms-law", "series-parallel", "tone-stack", "decibels"],
+  "sources": [
+    { "title": "Wikipedia: Potentiometer", "href": "https://en.wikipedia.org/wiki/Potentiometer" },
+    { "title": "SparkFun: Voltage Dividers", "href": "https://learn.sparkfun.com/tutorials/voltage-dividers" },
+    { "title": "All About Circuits, vol. 1: Voltage divider circuits", "href": "https://www.allaboutcircuits.com/textbook/direct-current/chpt-6/voltage-divider-circuits/" }
+  ]
+}

@@ -38,11 +38,12 @@ test("an app's .md counts as touching the app only when its code names that doc 
   for (const [file, runs] of cases) expect([file, docRead(file, root)]).toEqual([file, runs]);
 });
 
-test("a package's package.json runs playground's tests besides its own folder's", () => {
+test("a package's or an app's package.json runs playground's tests besides its own folder's", () => {
   const cases: [string, string[]][] = [
     ["packages/models/package.json", ["playground"]],
     ["packages/models/src/human.ts", []],
     ["apps/two-fronts/src/main.ts", ["two-fronts"]],
+    ["apps/fm-daw/package.json", ["fm-daw", "playground"]],
     ["package.json", []],
   ];
   for (const [file, apps] of cases) expect([file, appsFor(file)]).toEqual([file, apps]);
@@ -75,6 +76,14 @@ test("a packages/ change runs the apps whose imports reach the changed file, how
     ["apps/hunt/src/a.ts", []], // an app's own change is appsFor's
   ];
   for (const [file, users] of cases) expect([file, packageUsers([file], root).sort()]).toEqual([file, users]);
+});
+
+// #7481: a PR that changed scripts/ci-test-count.ts ran only codeSplitter's lanes, and agent-office's checks test,
+// which imports it, went red on main. A root script counts as shared code for the apps that import it.
+test("a change to a root script runs the apps whose tests import it", () => {
+  expect(packageUsers(["scripts/ci-test-count.ts"])).toContain("agent-office");
+  expect(packageUsers(["scripts/ci-test-count.ts"])).not.toContain("fm-daw"); // only its dev tools reach it
+  expect(packageUsers(["scripts/README.md"])).toEqual([]);
 });
 
 // The issue's own check, on this repo.
@@ -167,12 +176,14 @@ test("a full run puts every sub-minute suite with nothing to build or boot in a 
     }
   }
   // Every app with tests is in exactly one job or one set of lanes.
-  const grouped = groups.flatMap((g) => g.app.split("+")), alone = new Set(rows.filter((r) => !r.app.includes("+")).map((r) => r.app));
+  const grouped = groups.flatMap((g) => g.app.split("+")), alone = new Set(rows.flatMap((r) => (r.app.includes("+") ? [] : [r.app])));
   expect(new Set(grouped).size).toBe(grouped.length);
   for (const a of Object.keys(APPS).filter((n) => APPS[n]!.test || APPS[n]!.boot)) expect([a, grouped.includes(a) !== alone.has(a)]).toEqual([a, true]);
-  // Past the job ceiling a long suite gets a lane per ~7.5 min of tests (#6770); a tiny one with a native build gets one job, not three builds.
+  // Past the job ceiling a long suite gets a lane per QUEUE_MS of its recorded tests, up to its own shards (#6770); a tiny one
+  // with a native build gets one job, not three builds. How many of fm-daw's ten it fills follows its test-times.json
+  // (#7645's refresh fills all ten), so only the bounds are fixed here; wideLanes' own test has the arithmetic.
   const fm = rows.filter((r) => r.app === "fm-daw").length;
-  expect([fm > 1, fm < APPS["fm-daw"]!.shards!]).toEqual([true, true]);
+  expect([fm > 1, fm <= APPS["fm-daw"]!.shards!]).toEqual([true, true]);
   expect(rows.filter((r) => r.app === "auto-rig").length).toBe(1);
 });
 

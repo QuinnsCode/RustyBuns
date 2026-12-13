@@ -4,7 +4,7 @@
 // ones are drawn 6 times thicker so they show). three.js, loaded only when this figure is on screen.
 import * as THREE from "three";
 import { boardStack, type BoardStackModel } from "@rustybuns/models/cutaways";
-import { dataNumber, dataPick, figureFrame, LOOK, slider } from "./figure-ui.ts";
+import { dataNumber, dataPick, figureFrame, LOOK, screenLoop, slider } from "./figure-ui.ts";
 import type { MountFigure } from "./index.ts";
 import { freeAll } from "./stage3d.ts";
 
@@ -37,7 +37,7 @@ export const mount: MountFigure = (el, { still }) => {
   scene.add(pivot);
 
   // presets (a step can start it apart, or with four layers): data-explode (0 to 1), data-layers="2|4"
-  let model: BoardStackModel | null = null, explode = dataNumber(el, "explode", 0, 1) ?? (still ? 0.7 : 0.5), layers: 2 | 4 = dataPick(el, "layers", ["2", "4"] as const) === "4" ? 4 : 2, raf = 0;
+  let model: BoardStackModel | null = null, explode = dataNumber(el, "explode", 0, 1) ?? (still ? 0.7 : 0.5), layers: 2 | 4 = dataPick(el, "layers", ["2", "4"] as const) === "4" ? 4 : 2;
   const t0 = performance.now();
   const build = () => {
     if (model) { pivot.remove(model.group); freeAll(model.group); }
@@ -49,7 +49,7 @@ export const mount: MountFigure = (el, { still }) => {
       return li;
     }));
     const total = document.createElement("li");
-    total.style.color = LOOK.clayLit;
+    total.style.color = LOOK.goldLit;
     total.textContent = `board ${model.thickness} mm; thin layers drawn ${model.exaggeration}× thicker`;
     legend.append(total);
   };
@@ -67,12 +67,12 @@ export const mount: MountFigure = (el, { still }) => {
     camera.updateProjectionMatrix();
   };
   const render = () => renderer.render(scene, camera);
-  const tick = (now: number) => { pivot.rotation.y = Math.sin((now - t0) / 4000) * 0.6; render(); raf = requestAnimationFrame(tick); };
+  const tick = (now: number) => { pivot.rotation.y = Math.sin((now - t0) / 4000) * 0.6; render(); };
   const ro = new ResizeObserver(() => { size(); render(); });
   ro.observe(view);
   size();
   el.dataset.figure = "on";
-  if (still) { pivot.rotation.y = 0.35; render(); } else raf = requestAnimationFrame(tick);
-  f.onDispose(() => { cancelAnimationFrame(raf); ro.disconnect(); if (model) freeAll(model.group); renderer.dispose(); });
+  if (still) { pivot.rotation.y = 0.35; render(); } else f.onDispose(screenLoop(el, tick).stop);
+  f.onDispose(() => { ro.disconnect(); if (model) freeAll(model.group); renderer.dispose(); });
   return f.dispose;
 };

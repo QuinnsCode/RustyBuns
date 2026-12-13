@@ -2,8 +2,8 @@
 // sensor ship that see into them, an ambush in a rift you can't answer without them, wells that hurry a hull along, mines,
 // and strongpoints that pay for new wings. Seeded, so every run is the same system.
 import { expect, setDefaultTimeout, test } from "bun:test";
-import { BUY, requisition, sensors, theater, theaterBrains } from "../src/sim/theater.ts";
-import { alive, step, type Ship, type World } from "../src/sim/world.ts";
+import { sensors, theater, theaterBrains } from "../src/sim/theater.ts";
+import { YARD, alive, flagship, queueWing, step, type Ship, type World } from "../src/sim/world.ts";
 
 setDefaultTimeout(30_000);
 
@@ -110,21 +110,24 @@ test("a mine breaks on a hull; point defence clears the mines it can see", () =>
   expect(sv.hull).toBe(sv.hullMax);
 });
 
-test("hold a strongpoint and it pays: supply buys a wing, and the new wing launches", () => {
+test("hold a strongpoint and it pays: supply builds a wing, and the new wing launches", () => {
   const w = theater(5);
   run(w, 10);
   const vigil = named(w, "Vigil");
   const ostra = w.field!.points.find((p) => p.name === "Ostra Station")!;
   vigil.order = { k: "move", x: ostra.x, z: ostra.z };
   vigil.x = ostra.x - 200; vigil.z = ostra.z;
-  expect(requisition(w, "navy", "bomber")).toContain("Needs");
+  const had = w.supply.navy;
+  w.supply.navy = 0;
+  expect(queueWing(w, flagship(w)!, "bomber")).toContain("Needs");
+  w.supply.navy = had;
   run(w, 30);
   expect(ostra.owner).toBe("navy");
   run(w, 10);
-  expect(w.field!.supply.navy).toBeGreaterThanOrEqual(BUY.bomber);
+  expect(w.supply.navy).toBeGreaterThan(had);
   const wings = w.wings.filter((g) => g.side === "navy").length;
-  expect(requisition(w, "navy", "bomber")).toBe("");
-  run(w, 6);
+  expect(queueWing(w, flagship(w)!, "bomber")).toBe("");
+  run(w, YARD.bomber.time + 4);
   const fresh = w.wings.filter((g) => g.side === "navy");
   expect(fresh.length).toBe(wings + 1);
   expect(alive(fresh[fresh.length - 1]).length).toBeGreaterThan(0);

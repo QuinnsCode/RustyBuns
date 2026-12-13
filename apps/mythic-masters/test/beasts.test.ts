@@ -5,7 +5,7 @@ import { rigFromWire } from "@rustybuns/rig";
 import { int, obj, opt } from "@rustybuns/util/guard";
 import { loadGlb } from "@rustybuns/rig/model";
 import * as THREE from "three";
-import { BeastRig, bipedOf, feetPaired, headAndTail, Puppet, quadOf, wingsOf, type Beast } from "../src/beasts.ts";
+import { BeastRig, bipedOf, feetPaired, headAndTail, leglessOf, Puppet, quadOf, wingedOf, wingsOf, type Beast } from "../src/beasts.ts";
 import { body, ROSTER } from "../src/roster.ts";
 import { frames, newMatch, type Fighter } from "../src/sim.ts";
 
@@ -366,6 +366,27 @@ test("the sasquatch and the agropelter walk like apes, low and hunched, the arms
   expect(yeti!.lean).toBeGreaterThan(-0.06);
 }, 30_000);
 
+// #7198: the agropelter throws with its rubber-hose arm: the wind-up loops it up and back over the shoulder (the
+// owner's drawing), the strike whips it through to the front. Before, the arm only hung and trailed the body's coil.
+test("the agropelter winds its branch arm up behind its shoulder and whips it through", async () => {
+  const c = ROSTER.find((x) => x.id === "agropelter")!;
+  const p = new Puppet(await beast(c.id), body(c), c.archetype), f = newMatch(c, c).f[0];
+  f.pos = { x: 0, y: 0, z: 0 }; f.vel = { x: 0, y: 0, z: 0 }; f.yaw = 0; f.onGround = true;
+  let tick = 0;
+  for (let i = 0; i < 60; i++) p.update(f, 1 / 60, tick++);
+  const hand = () => p.limbsWorld().reduce((a, l) => (l.drawn.y > a.y ? l.drawn : a), new THREE.Vector3(0, -Infinity, 0)).clone();
+  const ahead = () => p.limbsWorld().reduce((a, l) => (l.drawn.x > a.x ? l.drawn : a), new THREE.Vector3(-Infinity, 0, 0)).clone();
+  const rest = hand(), front = ahead(), fr = frames(f.moves.heavy);
+  f.state = "attack"; f.act = { move: f.moves.heavy, hit: false, dive: false };
+  let up = rest;
+  for (let t = 0; t < Math.round(fr.startup * 0.7); t++) { f.t = t; p.update(f, 1 / 60, tick++); up = hand(); }
+  for (let t = Math.round(fr.startup * 0.7); t < fr.startup + fr.active; t++) { f.t = t; p.update(f, 1 / 60, tick++); }
+  const through = ahead();
+  expect(up.y - rest.y).toBeGreaterThan(0.3 * p.tall);    // the hand comes up off the ground to over the shoulder (CI: 0.38)
+  expect(up.x).toBeLessThan(rest.x);                       // and back behind where it hung
+  expect(through.x - front.x).toBeGreaterThan(0.1 * p.tall); // the strike flings it out ahead (CI: 0.18)
+}, 30_000);
+
 // #7224: four feet keep time. A walk lifts one foot at a time, the hind before the front on each side (left hind,
 // left front, right hind, right front, a quarter apart); a trot lifts the diagonal pairs together. The old stepping
 // moved both hinds, then both fronts, a hop at every pace.
@@ -510,4 +531,93 @@ test("a frogman hops on both feet and an oni steps; a lizard man strides pitched
     if (e.feet === 2 && !e.wings && !flyers.has(id) && !bipedOf(id)) left.push(id);
   }
   expect(left.sort()).toEqual(["agropelter", "sasquatch"]);
+}, 30_000);
+
+// #7352: the last families. The ushi-oni walks on two tripods (front and hind of one side with the middle of the other),
+// never both front feet at once; a serpent crawls in waves, yawing side to side, where a worm stretches long and bunches
+// short and never yaws; a roc beats its wings slower than a kongamato; and every beast but the apes, the trout and the
+// jackalope has a kind.
+test("the ushi-oni walks on tripods; a serpent waves and a worm pushes; a roc beats slower than a kongamato; every beast has a kind", async () => {
+  const setup = async (id: string) => {
+    const c = ROSTER.find((x) => x.id === id)!;
+    const p = new Puppet(await beast(c.id), body(c), c.archetype), f = newMatch(c, c).f[0];
+    f.pos = { x: 0, y: 0, z: 0 }; f.vel = { x: 0, y: 0, z: 0 }; f.yaw = 0; f.onGround = true;
+    for (let i = 0; i < 60; i++) p.update(f, 1 / 60, i);
+    return { p, f };
+  };
+  const crawl = async (id: string) => {
+    const { p, f } = await setup(id), v = 0.8 * p.tall, pivot = p.group.children[0]!;
+    const yaw: number[] = [], len: number[] = [], air = new Map<number, boolean>(), lifts: [number, number][] = [];
+    for (let i = 0; i < 240; i++) {
+      f.vel = { x: v, y: 0, z: 0 }; f.pos.x += v / 60;
+      p.update(f, 1 / 60, 60 + i);
+      if (i < 60) continue;
+      yaw.push(pivot.rotation.y); len.push(pivot.scale.x);
+      p.feetWorld().forEach((w, k) => { const up = w.y > 0.02 * p.tall; if (up && !air.get(k)) lifts.push([k, i]); air.set(k, up); });
+    }
+    const span = (a: number[]) => Math.max(...a) - Math.min(...a);
+    return { p, yaw: span(yaw), len: span(len), lifts };
+  };
+  const [six, snake, worm] = await Promise.all([crawl("ushi-oni"), crawl("imugi"), crawl("olgoi-khorkhoi")]);
+  // the two front feet (the furthest forward on each side) never lift within 3 frames of each other
+  const oni = await beast("ushi-oni");
+  const at = oni.sheet.feet.map((tip, k) => ({ k, x: oni.rig.joints[tip * 3]!, z: oni.rig.joints[tip * 3 + 2]! }));
+  const mid = at.reduce((a, o) => a + o.z, 0) / at.length;
+  const front = (side: boolean) => at.filter((o) => (o.z > mid) === side).sort((a, b) => b.x - a.x)[0]!.k;
+  const [fa, fb] = [front(true), front(false)];
+  const fronts = six.lifts.filter(([k]) => k === fa || k === fb);
+  expect(fronts.length).toBeGreaterThan(3);
+  expect(fronts.some(([k, t]) => fronts.some(([m, u]) => m !== k && Math.abs(t - u) <= 3))).toBe(false);
+  expect(snake.yaw).toBeGreaterThan(0.15);   // the body yaws with its waves
+  expect(worm.yaw).toBeLessThan(0.02);
+  expect(worm.len).toBeGreaterThan(0.15);    // long and thin, then short and fat
+  expect(snake.len).toBeLessThan(0.08);
+
+  // flying, the body heaves with each downstroke: count the strokes in four seconds
+  const beats = async (id: string) => {
+    const { p, f } = await setup(id), pivot = p.group.children[0]!;
+    f.onGround = false; f.flying = true; f.pos.y = 2;
+    let n = 0, last = 0, rising = false;
+    for (let i = 0; i < 240; i++) {
+      p.update(f, 1 / 60, 60 + i);
+      const y = pivot.rotation.z, up = y > last;
+      if (rising && !up && i > 30) n++;
+      rising = up; last = y;
+    }
+    return n;
+  };
+  const [roc, bat] = await Promise.all([beats("roc"), beats("kongamato")]);
+  expect(roc).toBeGreaterThan(3);
+  expect(bat).toBeGreaterThan(roc * 1.6);
+
+  const left: string[] = [];
+  for (const id of SHEETS.keys()) if (!quadOf(id) && !bipedOf(id) && !wingedOf(id) && !leglessOf(id) && id !== "ushi-oni") left.push(id);
+  expect(left.sort()).toEqual(["agropelter", "fur-bearing-trout", "jackalope", "sasquatch"]);
+}, 30_000);
+
+// #7222: feet were planted further ahead and behind than the leg reaches, so the solver dragged them along the ground.
+// The jackalope's legs all hang from one joint and hold a foot down in far less room than their bones' length says.
+test("a walking jackalope's feet stay put on the ground while they bear weight", async () => {
+  const c = ROSTER.find((x) => x.id === "jackalope")!;
+  const p = new Puppet(await beast(c.id), body(c), c.archetype);
+  const f = newMatch(c, c).f[0], h = body(c).height, v = f.b.topSpeed * 0.35;
+  f.pos = { x: 0, y: 0, z: 0 }; f.vel = { x: 0, y: 0, z: 0 }; f.yaw = 0; f.onGround = true;
+  for (let i = 0; i < 30; i++) p.update(f, 1 / 60, i);
+  f.vel = { x: v, y: 0, z: 0 };
+  // how far each foot travels along the ground from the frame after it touches down until it lifts
+  let worst = 0;
+  const down: (THREE.Vector3 | null)[] = p.feetWorld().map(() => null);
+  for (let i = 30; i < 330; i++) {
+    f.pos.x += v / 60;
+    p.update(f, 1 / 60, i);
+    if (i < 90) continue;
+    for (const [k, q] of p.feetWorld().entries()) {
+      if (q.y > 0.03 * h) { down[k] = null; continue; }
+      const at = down[k];
+      if (at) worst = Math.max(worst, Math.hypot(q.x - at.x, q.z - at.z));
+      else down[k] = q.clone();
+    }
+  }
+  // it was half its height; a little catch-up as a quick foot lands is left
+  expect(worst / h).toBeLessThan(0.25);
 }, 30_000);

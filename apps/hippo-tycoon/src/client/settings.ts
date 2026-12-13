@@ -1,6 +1,6 @@
 import { DEFAULT_ROUND_SECS, DIFFICULTIES, type Difficulty } from "../sim/rules.ts";
 import { fill } from "@rustybuns/util";
-import { bool, nul, num, oneOf, str, type Guard } from "@rustybuns/util/guard";
+import { bool, field, nul, num, oneOf, str, type Guard } from "@rustybuns/util/guard";
 import { guessQuality, sniffMachine } from "@rustybuns/util/quality";
 
 export type Quality = "low" | "medium" | "high";
@@ -35,10 +35,10 @@ const READ: { [K in keyof Settings]: Guard<Settings[K]> } = {
 
 /** Saved settings over the defaults; anything malformed falls back field by field. */
 export function parseSettings(raw: string | null): Settings {
-  let saved: Partial<Record<keyof Settings, unknown>> = {};
-  try { const v = JSON.parse(raw ?? "{}"); if (v && typeof v === "object") saved = v; } catch { /* corrupt: defaults */ }
+  let saved: unknown = null;
+  try { saved = JSON.parse(raw ?? "null"); } catch { /* corrupt: defaults */ }
   return fill<Settings>(READ, (k) => {
-    try { return READ[k](saved[k]); } catch { return DEFAULTS[k]; }
+    try { return READ[k](field(saved, k)); } catch { return DEFAULTS[k]; }
   });
 }
 

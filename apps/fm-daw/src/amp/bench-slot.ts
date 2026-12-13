@@ -17,6 +17,8 @@ export interface BenchSlot {
   net(): Netlist | null;
   /** Puts a board on the bench, as a drop or the file picker does. */
   load(json: unknown, name: string): Bench;
+  /** The board's circuit JSON as it was dropped, or null while the slot is empty or the board won't play (for Analyse). */
+  board(): unknown;
   /** Lights the slot's LED when the bench pedal is the one on. */
   light(on: boolean): void;
   state(): { name: string; ok: boolean; why: string[]; knobs: Record<string, number>; gear: unknown } | null;
@@ -96,6 +98,7 @@ export function benchSlot(floor: HTMLElement, o: { toggle: () => void; changed: 
       const k = kept;
       return result.pedal.net(Object.fromEntries(result.pedal.knobs.map((p) => [p.name, (k.knobs[p.name] ?? 5) / 10])));
     },
+    board: () => (kept && result?.ok ? kept.board : null),
     light: (on) => el.classList.toggle("lit", on),
     state: () => kept && result && {
       name: kept.name, ok: result.ok, why: result.ok ? [] : result.why, knobs: { ...kept.knobs }, gear: result.ok ? result.pedal.gear : null,

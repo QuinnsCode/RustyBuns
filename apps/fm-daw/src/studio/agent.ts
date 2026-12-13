@@ -20,6 +20,8 @@ import { MakeArgs, makeInstrument, roomWith } from "./instrument.ts";
 import type { StudioDef } from "./room.ts";
 import { decodeClockServer, type ClockClient, type ClockState } from "../clock.ts";
 import { Band } from "./band.ts";
+import { Stamper } from "../stamps.ts";
+import { trips, type Trips } from "./marks.ts";
 
 /** Who may do what, as the sesh last said: the floor, the leader's grants and who this player is (its person id). */
 export interface Rights { floor: FloorState | null; grants: Grants | null; me: string | null; asked: Can | null; guests?: GuestList | null }
@@ -44,6 +46,8 @@ export interface Player {
   clock?(): (ClockState & { behindMs: number }) | null;
   /** The beat on the shared clock now, or null before it is known: a note played now is stamped with it. */
   beat?(): number | null;
+  /** Its trips to the room's marks (marks.ts): a page walks them a frame at a time, the CLI's player by itself. */
+  trips?: Trips;
 }
 
 /** A player's look backs: `rewind` asks the sesh and waits up to 5 s for `answer`, the sesh's `rewound`. */
@@ -224,17 +228,28 @@ export function remotePlayer(o: {
   const wait = o.wait ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   const band = new Band(() => ({ bpm: project?.bpm ?? 120, loopBeats: project ? loopBeats(project) : 0 }), o.now ?? Date.now);
   const lead = () => band.leading(!!rights.floor?.host);
+  // who this player is and its place in the room's queue order, for its edits' stamps (src/stamps.ts), as a page keeps them
+  const stamper = new Stamper();
+  const stampTime = () => { lead(); band.step(false); return band.time(); };
   const player: Player = {
     jam, base: o.base, name: o.name,
     project: () => project, rights: () => rights,
     live: (e) => o.send({ t: "live", e }),
-    edit: (op) => { if (project) project = apply(project, op); o.send({ t: "op", op }); },
+    edit: (raw) => { const op = stamper.stamp(raw, stampTime()); if (project) project = apply(project, op); o.send({ t: "op", op }); },
     ask: (can) => o.send({ t: "ask", can }),
     rewind: back.rewind,
     wait,
     clock: () => { lead(); band.step(false); return { ...band.clock.state(), behindMs: band.behind() }; },
     beat: () => { lead(); band.step(false); return band.synced ? band.beat() : null; },
   };
+  // no frames here: a trip walks itself, ten steps a second, in this process (the sesh hears a go and a body)
+  const walk = trips(jam, player.live);
+  let driving = false;
+  player.trips = { ...walk, go: (g) => {
+    const end = walk.go(g);
+    if (!driving) { driving = true; void walk.drive(wait).finally(() => { driving = false; }); }
+    return end;
+  } };
   const ping = () => { lead(); const m = band.ping(); if (m) o.send(m); return band.clock.every; };
   const wear = () => { o.send({ t: "live", e: { t: "wear", avatar: o.avatar, name: o.name } }); o.send({ t: "live", e: body(jam) }); };
   o.send({ t: "hello", key, name: o.name });
@@ -243,13 +258,13 @@ export function remotePlayer(o: {
     let v = raw;
     if (typeof raw === "string") { try { v = JSON.parse(raw); } catch { return; } }
     const c = decodeChatServer(v);
-    if (c) { if (c.t === "chat") rights.me = c.you; return; }
+    if (c) { stamper.heard(c); if (c.t === "chat") rights.me = c.you; return; }
     const ck = decodeClockServer(v);
     if (ck) { lead(); const r = band.onClock(ck); if (r) o.send(r); return; }
     const gl = decodeGuestServer(v);
     if (gl) { if (gl.t === "guests") rights.guests = gl.list; return; }
     const g = decodeGrantServer(v);
-    if (g) { rights.grants = g.grants; rights.asked = (rights.me && g.asks[rights.me]) || null; return; }
+    if (g) { stamper.heard(g); rights.grants = g.grants; rights.asked = (rights.me && g.asks[rights.me]) || null; return; }
     const m = decodeServer(v);
     if (!m) return;
     if (m.t === "snapshot") project = m.project;

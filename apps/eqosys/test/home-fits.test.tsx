@@ -7,6 +7,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { chromeStartMs, launchChrome, load, openTab } from "../../../scripts/chrome.ts";
 import { Document } from "../src/app/Document.tsx";
 import { AppPage, Home } from "../src/app/pages.tsx";
+import { Login } from "../src/app/Login.tsx";
 import { APPS } from "../src/apps.ts";
 import type { Studio } from "../src/studios.ts";
 import type { Listing } from "../src/listings.ts";
@@ -17,7 +18,10 @@ const me = { id: "1", email: "a@example.com", name: "Ada" } as never;
 // A studio as the Studio tab shows it: a long name, a few people, and a shelf with every kind of door.
 const studios: Studio[] = [{ id: "qntbr", name: "QNTBR, a business with a long enough name to wrap", kind: "business", role: "owner", members: 3, space: null,
   people: [{ name: "Ada Lovelace-Byron", email: "ada@example.com", role: "owner" }, { name: "Bo", email: "bo@example.com", role: "admin" }, { name: "Cy", email: "cy@example.com", role: "maker" }],
-  apps: APPS.slice(0, 8).map((a, i) => ({ id: a.id, name: a.name, play: a.origins[0] ?? null, make: i % 2 ? "qntbr/repo" : null, ship: a.origins.length ? "live" : "not deployed", shipped: i === 0 ? { stage: "production", version: "0.0.1+abc1234", at: Date.UTC(2026, 10, 6, 14, 2) } : null })) }];
+  apps: [...APPS.slice(0, 8).map((a, i) => ({ id: a.id, name: a.name, play: a.origins[0] ?? null, make: i % 2 ? "qntbr/repo" : null, ship: a.origins.length ? "live" as const : "not deployed" as const, shipped: i === 0 ? { stage: "production", version: "0.0.1+abc1234", at: Date.UTC(2026, 10, 6, 14, 2) } : null })),
+    // A studio's own game, listed: its row says where players find it, with a link inside the sentence (#7122).
+    { id: "moon-hop", name: "Moon Hop", play: null, make: null, ship: "live" as const, shipped: null, state: "listed" as const,
+      draft: { studio: "qntbr", id: "moon-hop", name: "Moon Hop", genre: "Games", origins: ["https://moon-hop.example"] } }] }];
 // A studio's game listed yesterday, so the library shows its New in the Library shelf too.
 const fresh: Listing = { id: "moon-hop", name: "Moon Hop, a studio game with a long enough name to wrap", kind: "game", genre: "Games", origins: ["https://moon-hop.example"], starts: ["play"],
   maturity: "experimental", studio: { id: "moon", name: "Moonlight Games, a studio with a long name" }, state: "listed", note: "", at: Date.now() - 86_400_000 };
@@ -25,6 +29,7 @@ const page = (tab: "library" | "studio") => "<!doctype html>" + renderToStaticMa
 const game = () => "<!doctype html>" + renderToStaticMarkup(<Document><AppPage app={APPS.find((a) => a.shot) ?? APPS[0]!} mine={undefined} unlocks={new Map()} t0={0} /></Document>);
 const srv = Bun.serve({ port: 0, fetch: async (r) => {
   const p = new URL(r.url).pathname, file = Bun.file(join(import.meta.dir, "../public", p));
+  if (p === "/login") return new Response("<!doctype html>" + renderToStaticMarkup(<Document><Login ask={null} me={null} social={[]} t0={0} opens="new" game={APPS.find((a) => a.shot) ?? APPS[0]!} /></Document>), { headers: { "content-type": "text/html" } });
   if (p === "/app") return new Response(game(), { headers: { "content-type": "text/html" } });
   if (p === "/" || p === "/studio") return new Response(page(p === "/" ? "library" : "studio"), { headers: { "content-type": "text/html" } });
   return (await file.exists()) ? new Response(file) : new Response("", { status: 404 });
@@ -60,6 +65,23 @@ test("a game's page puts its picture beside the words on a wide window and above
       expect({ w, beside: at.beside, wide: at.shot > w * 0.45 }).toEqual({ w, beside: true, wide: true });
       expect(at.gutter).toBeGreaterThan(w * 0.04);
     }
+    await tab.close();
+  }
+});
+
+// The Studio row's next step and the sign-up page's game card (#7122). The Listed line was a flex row, so "its page" and its full stop
+// each took a line of their own; the card's 16:9 frame, meant for its picture, shaped its words too and left a tall empty box.
+test("the Listed line keeps its link inside the sentence and the sign-up card hugs its words, phone to desktop", async () => {
+  const together = `(() => { const a = [...document.querySelectorAll(".shelf .step a")].find((e) => e.textContent === "its page"), r = [...a.getClientRects()].at(-1),
+    dot = document.createRange(); dot.selectNode(a.nextSibling); const d = dot.getBoundingClientRect(); return Math.abs(d.left - r.right) < 2 && Math.abs(d.bottom - r.bottom) < 4; })()`;
+  const hugs = `(() => { const c = document.querySelector(".came"), h = (q) => c.querySelector(q)?.getBoundingClientRect().height ?? 0;
+    return c.getBoundingClientRect().height <= Math.max(h("img, svg"), h("b") + h("small")) + 20; })()`;
+  for (const [w, h, mobile] of [[1440, 900, false], [768, 1024, true], [390, 844, true]] as const) {
+    const tab = await openTab(chrome.cdp, { w, h }, mobile);
+    await load(chrome.cdp, tab, `http://127.0.0.1:${srv.port}/studio`, 500);
+    expect({ w, together: await tab.eval<boolean>(together) }).toEqual({ w, together: true });
+    await load(chrome.cdp, tab, `http://127.0.0.1:${srv.port}/login`, 500);
+    expect({ w, hugs: await tab.eval<boolean>(hugs) }).toEqual({ w, hugs: true });
     await tab.close();
   }
 });

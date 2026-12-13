@@ -19,6 +19,10 @@ export const splitFromRef = (branch: string) => `refs/folder-split/${branch}`;
 /** The upstream branch a folder mirror sends its work to. */
 /** The upstream root's lockfile and the workspace packages the folder depends on, kept as a read-only tree beside the folder. */
 export const depsRef = (branch: string) => `refs/folder-deps/${branch}`;
+/** The subject of the commit at depsRef, which names the folder: a deploy's clone reads it back (depsFolder) to lay the folder out at its path. */
+export const depsSubject = (path: string, source: string) => `workspace dependencies of ${path} at ${source.slice(0, 7)}`;
+/** The folder a depsRef commit's subject (in `text`) names, or null. */
+export const depsFolder = (text: string) => folderPath(/^workspace dependencies of (\S+) at [0-9a-f]{7,40}$/m.exec(text)?.[1]);
 export const sendBranch = (repo: string) => `codesplitter/${repo}`;
 const EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 

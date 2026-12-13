@@ -1,0 +1,49 @@
+{
+  "id": "push-pull-output",
+  "name": "Push-pull output stage",
+  "kind": "circuit",
+  "unit": "analog",
+  "level": "core",
+  "nephew": "Two people sawing a log with a long two-handled saw. One pulls the blade one way, then the other pulls it back. Each only works half the time, so neither gets worn out, and together they move the blade both ways. In an amplifier one transistor pushes the speaker out and the other pulls it back in.",
+  "pitch": "The push-pull stage is how amplifiers deliver real current to a load efficiently: op-amp outputs, headphone amps and every hi-fi and guitar power amp. It brings together the emitter follower, efficiency, crossover distortion, bias, thermal runaway and heat sinking, and it explains the class A, B and AB names on every amplifier spec sheet.",
+  "how": [
+    "A single emitter follower can push current up but only pull down through a resistor, which wastes power and limits the negative swing. Add a second follower of the opposite type below it: an NPN from the positive rail for the top half, a PNP to the negative rail for the bottom half, emitters joined at the output.",
+    "With the bases tied together and no bias, each transistor only conducts when the input is at least one Vbe (about 0.6 V) beyond zero. That is class B. Its idle current is zero and it is efficient, but there is a dead band of about plus or minus 0.6 V where neither conducts. Small signals and every zero crossing get a notch: crossover distortion, ugly and most audible at low volume.",
+    "Class AB fixes it with a small bias voltage between the two bases, roughly two Vbe, from two diodes or a transistor wired as a Vbe multiplier. Now both transistors carry a small idle current, tens of milliamps in a power amp, and hand over smoothly at zero.",
+    "Bias brings a danger. A transistor's Vbe for a given current falls by about 2 mV per degree. As the output devices warm, the same bias voltage makes more current, which warms them more: thermal runaway. Small emitter resistors (0.1 to 0.47 ohms) add local feedback, and the bias transistor is mounted on the heat sink so the bias falls as the devices warm.",
+    "Efficiency is the point. A class A stage, with current flowing all the time, can reach at most 25 % with a resistive load (50 % with a transformer). An ideal class B stage reaches pi / 4, about 78.5 %, at full output; real class AB amplifiers manage around 50 to 70 % near full power and much less at low levels.",
+    "Power into a speaker is Vpeak^2 / (2 R). With plus and minus 35 V rails and about 3 V lost in the devices, an 8 ohm speaker gets about 64 W. Halve the load to 4 ohms and the current doubles, which is why speaker impedance and the amplifier's current limits must match.",
+    "Valve amps do the same with two output tubes pulling on the two ends of an output transformer's centre-tapped winding. A phase inverter drives them in opposite directions, and the transformer adds their efforts into the speaker."
+  ],
+  "numbers": [
+    { "what": "Class B dead band", "value": "about plus or minus 0.6 V", "note": "one Vbe each side" },
+    { "what": "Max efficiency, class A, resistive load", "value": "25 %" },
+    { "what": "Max efficiency, ideal class B", "value": "about 78.5 %", "note": "pi / 4" },
+    { "what": "Vbe temperature coefficient", "value": "about minus 2 mV per degree C" },
+    { "what": "Emitter resistors in a power amp", "value": "0.1 to 0.47 ohm" },
+    { "what": "32 V peak into 8 ohms", "value": "64 W" }
+  ],
+  "maths": [
+    { "name": "Output power", "formula": "P = Vpeak^2 / (2 RL)", "means": "For a sine wave into a resistive load RL. Halving RL doubles the power if the supply can deliver the current." },
+    { "name": "Peak current", "formula": "Ipeak = Vpeak / RL", "means": "32 V into 8 ohms is 4 A, which the output devices and supply must handle." },
+    { "name": "Class B efficiency", "formula": "eta = (pi / 4) x (Vpeak / Vcc)", "means": "Reaches 78.5 % only at full swing; lower at lower volume." },
+    { "name": "Vbe multiplier", "formula": "Vbias = Vbe (1 + R1 / R2)", "means": "R1 from collector to base, R2 from base to emitter; a trimmer sets the idle current." }
+  ],
+  "sound": "This is the stage that moves the speaker. A solid-state guitar or hi-fi amp ends in a push-pull pair of emitter followers; the LM386 and every op-amp have a tiny one inside; a valve amp's pair of output tubes is the same idea through a transformer. Crossover distortion is the harsh fizz of a badly biased amp at low volume.",
+  "lab": "On plus and minus 9 V (two batteries), build a class B pair: TIP41C (NPN) collector to plus 9 V, TIP42C (PNP) collector to minus 9 V, emitters joined to a 33 ohm load, both bases driven from a TL072 follower. Feed a 1 V peak sine at 200 Hz and scope the output: flat notches at every zero crossing. Now split the bases with two 1N4148 diodes in series, fed by 4.7 kilohm from each rail, and drive the point between the diodes from the TL072: the notches vanish. Finally move the TL072's feedback to the output node and see feedback clean up the class B version too. Keep it brief: the transistors warm.",
+  "mistakes": [
+    "Class B is not cleaner because it idles at zero; it is more efficient but has crossover distortion unless biased into class AB.",
+    "More bias current is not always better; it warms the devices and can run away without emitter resistors and thermal tracking.",
+    "Rated watts depend on the load: an amplifier's 4 ohm figure can be nearly double its 8 ohm one, if its supply and devices allow.",
+    "The output transistors are followers: they give current gain, not voltage gain; the voltage swing is made by the stage before."
+  ],
+  "examples": ["TIP41C / TIP42C pair", "MJL3281A / MJL1302A audio pair", "LM386 output stage", "Op-amp output stage", "Pair of EL34 valves in push-pull"],
+  "needs": ["emitter-follower", "bjt", "diode", "negative-feedback"],
+  "lessons": ["power-amp-classes", "rails-heat", "tube-output-stage", "speaker-load", "bjt"],
+  "sources": [
+    { "title": "Wikipedia: Push-pull output", "href": "https://en.wikipedia.org/wiki/Push%E2%80%93pull_output" },
+    { "title": "Wikipedia: Crossover distortion", "href": "https://en.wikipedia.org/wiki/Crossover_distortion" },
+    { "title": "Wikipedia: Power amplifier classes", "href": "https://en.wikipedia.org/wiki/Power_amplifier_classes" },
+    { "title": "Texas Instruments: LM386 low-voltage audio power amplifier datasheet", "href": "https://www.ti.com/lit/ds/symlink/lm386.pdf" }
+  ]
+}

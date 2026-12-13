@@ -1,0 +1,46 @@
+{
+  "id": "relay",
+  "name": "Relay",
+  "kind": "component",
+  "unit": "passive",
+  "level": "core",
+  "nephew": "A relay is a switch flipped by a small electromagnet, so a tiny battery can open and close a big circuit, like using a doorbell button to ring a church bell.",
+  "pitch": "The relay joins two ideas students already have, the electromagnet and the switch, into the first part where a small signal controls a big one. It's how microcontrollers switch real loads, how amps protect speakers, and it sets up the transistor as the same idea with no moving parts, plus the inductive kickback lesson that saves many first projects.",
+  "how": [
+    "A relay has a coil wound on an iron core, a hinged iron armature held back by a spring, and a set of switch contacts moved by the armature. Current in the coil magnetises the core, the core pulls the armature in, and the contacts change over. Cut the current and the spring pulls them back.",
+    "The coil side and the contact side are not connected electrically, only through magnetism and a lever. So a 5 V microcontroller circuit can switch a separate 12 V lamp circuit, or even mains in a properly built product, with no shared wire between them.",
+    "The coil has a nominal voltage. A relay usually pulls in at around three quarters of that (the 'must operate' voltage) and only drops out at a much lower voltage, maybe a tenth. That gap, a kind of hysteresis, comes from the armature being closer to the core once it's pulled in. It takes a few milliseconds to move, and the contacts bounce as they land.",
+    "The coil is an inductor. Switch its current off and it tries to keep the current flowing, kicking its voltage to tens or hundreds of volts, enough to kill the transistor driving it. A diode across the coil, pointing back towards the supply, gives the current a path to circulate and die away safely. Forgetting this diode is one of the most common beginner failures.",
+    "A microcontroller pin can't usually supply the tens of milliamps a coil needs, so a transistor sits in between: the pin drives the base or gate, the transistor switches the coil. Signal relays with tiny coils and gold contacts switch audio; power relays with big silver-alloy contacts switch heaters and motors. Latching relays hold either position with no current. Solid-state relays do the same job with an LED, a light sensor and a semiconductor switch, silent and wear-free but with their own leakage and drop."
+  ],
+  "numbers": [
+    { "what": "Common 5 V hobby relay coil", "value": "about 70 ohm, 70 mA", "note": "Songle SRD-05VDC class" },
+    { "what": "Small 5 V signal relay coil", "value": "about 28 mA", "note": "Panasonic TQ2 class, 140 mW" },
+    { "what": "Must-operate voltage", "value": "about 75 % of nominal" },
+    { "what": "Operate time", "value": "about 5 to 15 ms" },
+    { "what": "Flyback diode", "value": "1N4148 or 1N4001", "note": "across the coil, cathode to the positive side" }
+  ],
+  "maths": [
+    { "name": "Coil current", "formula": "I = V / Rcoil", "means": "5 V across a 70 ohm coil draws about 71 mA, more than a microcontroller pin should give." },
+    { "name": "Coil power", "formula": "P = V^2 / Rcoil", "means": "That 70 ohm coil burns about 0.36 W while held on; signal relays use far less." },
+    { "name": "Kickback", "formula": "V = L dI/dt", "means": "Stopping the coil current in a microsecond makes a huge voltage; the diode keeps dI/dt small by letting the current circulate." },
+    { "name": "Base resistor", "formula": "Rb = (Vpin - 0.7) / Ib,  with Ib about Ic / 10", "means": "Drive the transistor hard on: for 70 mA of coil current aim for about 7 mA of base current, so about 560 ohm from a 5 V pin." }
+  ],
+  "sound": "Many modern pedals use relay bypass: a soft-touch footswitch tells a microcontroller to flip a small signal relay, giving a true-bypass path without a heavy clicky switch. Amps and powered speakers use a relay to connect the speaker a few seconds after switch-on, so you don't hear a thump, and to disconnect it if the output shows DC. Channel-switching amps route their preamps with relays.",
+  "lab": "Low voltage only, no mains on a breadboard. Drive a 5 V relay from a 5 V supply through a 2N3904 transistor (base through 560 ohm to a microcontroller pin or a pushbutton to 5 V), with a 1N4001 across the coil. Use the contacts to switch an LED and resistor from a separate 9 V battery: the two circuits share no wire. Listen to the click, measure the coil resistance, and find the voltage where it drops out by slowly lowering the supply.",
+  "mistakes": [
+    "A relay coil needs a flyback diode; without it the switching transistor gets hit by a spike every time it turns off.",
+    "A microcontroller pin can't drive most relay coils directly; it needs a transistor or a driver chip.",
+    "A contact rating for AC doesn't carry over to DC: DC arcs are harder to break, so the DC rating is much lower.",
+    "A relay doesn't release at the voltage it pulls in at; it holds on down to a much lower voltage.",
+    "Power relay contacts aren't good for tiny audio signals: they need some current to stay clean; use a signal relay with gold contacts."
+  ],
+  "examples": ["Songle SRD-05VDC-SL-C", "Panasonic TQ2-5V", "Omron G5V-2", "Omron G6K", "Omron G3MB solid-state relay"],
+  "needs": ["switch", "inductor", "bjt"],
+  "lessons": ["bjt", "inductors-impedance", "microcontroller", "pedal-floor"],
+  "sources": [
+    { "title": "All About Circuits, vol. 4: Relay construction", "href": "https://www.allaboutcircuits.com/textbook/digital/chpt-5/relay-construction/" },
+    { "title": "Wikipedia: Relay", "href": "https://en.wikipedia.org/wiki/Relay" },
+    { "title": "Wikipedia: Flyback diode", "href": "https://en.wikipedia.org/wiki/Flyback_diode" }
+  ]
+}

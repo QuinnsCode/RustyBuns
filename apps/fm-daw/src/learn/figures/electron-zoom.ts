@@ -5,14 +5,15 @@
 // (atoms.ts). Drawn here: the resistor and chip on the board (packages/models has none yet), and the last stop, one
 // electron's 2p cloud: the atom model draws whole shells, not one orbital (#7428).
 import * as THREE from "three";
-import { atom, ELEMENTS, meanRadius, siliconCrystal, slaterZeff } from "@rustybuns/models/atoms";
+import { atom, BOHR, ELEMENTS, meanRadius, orbital, siliconCrystal, slaterZeff, type CrystalOptions } from "@rustybuns/models/atoms";
 import { boardStack, diode, transistor } from "@rustybuns/models/cutaways";
 import { gearLook, STOMP_SIZE, stompbox } from "@rustybuns/models/gear";
+import { band, bandsFor } from "../../circuit/colour-code.ts";
 import { ICON, iconSvg } from "../../paths.ts";
-import { ELECTRON } from "./figure-ui.ts";
+import { ELECTRON, screenLoop } from "./figure-ui.ts";
 import type { MountFigure } from "./index.ts";
 
-const CLAY = 0xb5774a, PINE_LIT = 0x2fb79c, SKY = 0x0b0e14;
+export const GOLD = 0xffb000, PINE_LIT = 0x2fb79c, SKY = 0x0b0e14;
 /** The stops, in the order the zoom reaches them: what is on screen, how wide the view is there, and (`drawn`) what
  *  is not drawn to that scale, so the label never claims more than the picture shows. */
 export const STOPS: readonly { name: string; scale: string; drawn?: string }[] = [
@@ -28,13 +29,11 @@ const GROW = 9;
 /** Seconds each stop takes when it plays by itself. */
 const DWELL = 3.2;
 
-let seed = 11;
-const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 const std = (color: number, roughness = 0.6, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
 
-function pedal(): THREE.Group {
+export function pedal(): THREE.Group {
   const look = gearLook();
-  look.paint = std(CLAY, 0.5, 0.2);
+  look.paint = std(GOLD, 0.5, 0.2);
   const g = new THREE.Group(), p = stompbox(STOMP_SIZE, { look }), k = 1 / STOMP_SIZE[2];
   p.scale.setScalar(k);
   p.position.y = -STOMP_SIZE[1] * k * 0.5;
@@ -44,7 +43,7 @@ function pedal(): THREE.Group {
 }
 
 /** A model drawn in its own unit (mm, Å), scaled to `k` scene units per unit and moved so `centre` (its unit) is the origin. */
-function fitted(o: THREE.Object3D, k: number, centre = new THREE.Vector3()): THREE.Group {
+export function fitted(o: THREE.Object3D, k: number, centre = new THREE.Vector3()): THREE.Group {
   const g = new THREE.Group();
   o.position.sub(centre);
   g.add(o);
@@ -72,7 +71,7 @@ function lyingDiode(view: "whole" | "cutaway", lead: number): THREE.Group {
 }
 
 /** Scene units per mm, per Å: each stop fitted to its label, a view about 1.55 units across (the crystal's, #7427). */
-const VIEW = 1.55;
+export const VIEW = 1.55;
 const SOLDER = 0xc9ced4;
 
 /** A model part's legs, cut to end `to` mm below its origin (a model's legs are long, for a part held in the hand). */
@@ -88,7 +87,7 @@ function shortLegs(parts: Record<string, THREE.Object3D>, names: string[], to: n
 /** The pedal's board, 3 cm across: packages/models' piece of a two-layer board (20 × 12 mm: traces, mask, a part's
  *  outline in silkscreen) with real parts soldered on: the diode the zoom goes into, a transistor in the outline, a
  *  resistor and a small chip. Every lead ends in a copper pad and a fillet of solder. The diode's die is the origin. */
-function board(): THREE.Group {
+export function board(): THREE.Group {
   const b = boardStack({ seed: 4 }), parts = new THREE.Group();
   b.group.updateMatrixWorld(true);
   const T = new THREE.Box3().setFromObject(b.group).max.y, R = 0.9, D = new THREE.Vector3(-1.2, T + R, 1.2);
@@ -121,10 +120,10 @@ function board(): THREE.Group {
   const res = new THREE.Group(), rx = -4.6, rz = -3.9, rr = 0.8;
   const along = (m: THREE.Mesh) => { m.rotation.z = Math.PI / 2; return m; };
   res.add(along(new THREE.Mesh(new THREE.CylinderGeometry(rr, rr, 5.4, 20), std(0xd9c7a3, 0.6))));
-  [0x6b3d1f, 0x15171b, 0xd9772b, 0xc9a646].forEach((c, i) => {
-    const band = along(new THREE.Mesh(new THREE.CylinderGeometry(rr * 1.03, rr * 1.03, 0.45, 20), std(c, 0.5)));
-    band.position.x = -1.8 + i * (i === 3 ? 1.25 : 0.9);
-    res.add(band);
+  (bandsFor(1e4) ?? []).forEach((name, i) => {
+    const ring = along(new THREE.Mesh(new THREE.CylinderGeometry(rr * 1.03, rr * 1.03, 0.45, 20), std(band(name).hex, 0.5)));
+    ring.position.x = -1.8 + i * (i === 3 ? 1.25 : 0.9);
+    res.add(ring);
   });
   const leadGeo = new THREE.CylinderGeometry(0.25, 0.25, 1.4, 8), leadMat = std(0xa9adb3, 0.35, 0.45);
   for (const s of [-1, 1]) { const l = along(new THREE.Mesh(leadGeo, leadMat)); l.position.x = s * 3.3; res.add(l); joint(rx + s * 3.8, rz, rr); }
@@ -151,7 +150,7 @@ function board(): THREE.Group {
 /** The same diode up close, 3 mm across, cut open toward the camera in a three-quarter pose: the glass, the two metal
  *  slugs and the die between them, its N and P halves meeting at the junction the zoom goes into next. It rocks a
  *  little (`userData.rock`, the yaw it rocks about) instead of turning, so the cut never faces away. */
-function closeDiode(): THREE.Group {
+export function closeDiode(): THREE.Group {
   const d = lyingDiode("cutaway", 1.5);
   d.traverse((o) => {
     // the model's glass (0.28) is near invisible on the night sky: thicker here, so the body reads
@@ -164,43 +163,33 @@ function closeDiode(): THREE.Group {
 }
 
 /** packages/models' silicon: two cells of the diamond lattice each way, every atom bonded to its four neighbours,
- *  each bond's shared pair of electrons on it, in teal: electrons are teal in every figure. 1 Å is 0.42 / 5.431 units. */
-function crystal(): THREE.Group {
-  const c = siliconCrystal({ seed: 5, cells: 2, colors: { graphite: 0x9aa3b2, paper: new THREE.Color(ELECTRON).getHex() } });
+ *  each bond's shared pair of electrons on it, in teal: electrons are teal in every figure. 1 Å is 0.42 / 5.431 units.
+ *  `dopants`: sites swapped for phosphorus or boron (the Tour trailer shows one of each). */
+export function crystal(dopants: CrystalOptions["dopants"] = []): THREE.Group {
+  const c = siliconCrystal({ seed: 5, cells: 2, dopants, colors: { graphite: 0x9aa3b2, paper: new THREE.Color(ELECTRON).getHex() } });
   return fitted(c.group, 0.42 / c.a);
-}
-
-/** Points scattered as a density: `keep(x, y, z)` says how likely a point is there (0..1). */
-function cloud(count: number, reach: number, keep: (x: number, y: number, z: number) => number, color: number, size: number): THREE.Points {
-  const pos: number[] = [];
-  for (let tries = 0; pos.length < count * 3 && tries < count * 200; tries++) {
-    const x = (rnd() * 2 - 1) * reach, y = (rnd() * 2 - 1) * reach, z = (rnd() * 2 - 1) * reach;
-    if (rnd() < keep(x, y, z)) pos.push(x, y, z);
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  return new THREE.Points(geo, new THREE.PointsMaterial({ color, size, sizeAttenuation: true, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending }));
 }
 
 /** packages/models' silicon atom: its nucleus (14 protons, 14 neutrons) and its 14 electrons as probability clouds, one
  *  per shell, the outer four (the ones that bond) in the accent. Scaled so the outer shell's mean radius is 0.36 units. */
-function siAtom(): THREE.Group {
+export function siAtom(): THREE.Group {
   const k = 0.36 / meanRadius(3, 1, slaterZeff(ELEMENTS.Si, 3, 1));
   // a cloud point's size is in scene units whatever the group's scale: three.js doesn't scale a point with its object
   const a = atom({ element: "Si", seed: 6, pointsPerElectron: 700, nucleusRadius: 0.03 / k, pointSize: 0.01 });
   return fitted(a.group, k);
 }
 
-/** One electron's cloud (a 2p state, its lobes across the view): two lobes, dense where it is likely to be found, never a path. */
-function electronCloud(): THREE.Group {
-  const g = new THREE.Group();
-  g.add(new THREE.Mesh(new THREE.SphereGeometry(0.012, 12, 8), std(CLAY, 0.4)));
-  g.add(cloud(7000, 0.8, (x, y, z) => { const r = Math.hypot(x, y, z) / 0.11, c = r ? x / (r * 0.11) : 0; return r * r * Math.exp(-r) * c * c * 1.85; }, PINE_LIT, 0.014));
-  return g;
+/** packages/models' hydrogen 2p orbital (its lobes along x, across the view): one electron's cloud, dense where it is
+ *  likely to be found, never a path. One Bohr radius is 0.11 units; the cloud is cut off 0.8 units out, at the view's edge. */
+export function electronCloud(): THREE.Group {
+  const k = 0.11 / BOHR, g = new THREE.Group();
+  g.add(new THREE.Mesh(new THREE.SphereGeometry(0.012 / k, 12, 8), std(GOLD, 0.4)));
+  g.add(orbital({ n: 2, l: 1, m: 0, zeff: 1, seed: 11, points: 7000, reach: 0.8 / k, pointSize: 0.014, color: PINE_LIT, opacity: 0.8 }));
+  return fitted(g, k);
 }
 
 /** Every material of `g` its own, see-through, so a stop can fade without touching another's. */
-function own(g: THREE.Object3D): THREE.Material[] {
+export function own(g: THREE.Object3D): THREE.Material[] {
   const mats: THREE.Material[] = [];
   g.traverse((o) => {
     if (!(o instanceof THREE.Mesh || o instanceof THREE.Points)) return;
@@ -258,7 +247,7 @@ export const mount: MountFigure = (el, { still }) => {
     return { holder, inner: g, mats, rock };
   });
 
-  let at = 0, clock = 0, playing = !still, raf = 0, last = performance.now(), shown = -1;
+  let at = 0, clock = 0, playing = !still, last = performance.now(), shown = -1;
   const place = (t: number) => {
     const i = Math.min(STOPS.length - 1, Math.floor(t)), f = t - i, k = ease(f);
     stops.forEach((s, j) => {
@@ -283,13 +272,14 @@ export const mount: MountFigure = (el, { still }) => {
   };
   const render = () => renderer.render(scene, camera);
   const setPlay = (on: boolean) => {
+    const wasOn = playing;
     playing = on;
     play.innerHTML = iconSvg(on ? ICON.pause : ICON.play, 18);
     play.setAttribute("aria-label", on ? "Pause the zoom" : "Play the zoom");
-    if (on && !raf) { last = performance.now(); raf = requestAnimationFrame(tick); }
+    if (on && !wasOn) last = performance.now();
+    loop.run(on);
   };
   function tick(now: number) {
-    raf = 0;
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
     if (playing) {
       at += dt / DWELL;
@@ -301,8 +291,8 @@ export const mount: MountFigure = (el, { still }) => {
     for (const s of stops) s.inner.rotation.y = s.rock === null ? s.inner.rotation.y + dt * 0.25 : s.rock + Math.sin(clock * 0.7) * 0.26;
     place(Math.min(at, STOPS.length - 1));
     render();
-    if (playing) raf = requestAnimationFrame(tick);
   }
+  const loop = screenLoop(el, tick, false);
   scrub.addEventListener("input", () => {
     at = Number(scrub.value);
     if (playing) setPlay(false);
@@ -329,7 +319,7 @@ export const mount: MountFigure = (el, { still }) => {
   place(0); render();
 
   return () => {
-    cancelAnimationFrame(raf); raf = 0; playing = false;
+    loop.stop(); playing = false;
     ro.disconnect();
     scene.traverse((o) => {
       if (o instanceof THREE.Mesh || o instanceof THREE.Points) o.geometry.dispose();

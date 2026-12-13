@@ -1,0 +1,90 @@
+{
+  "id": "emela-ntouka",
+  "fate": "penned",
+  "cave": {
+    "region": "congo-basin",
+    "how": "Penned in a cut-off channel by the Likouala hollow's pump house, behind a boom of steel floats. The Underkin are working the boom loose one float at a time."
+  },
+  "docs": [
+    {
+      "id": "killer-of-elephants",
+      "kind": "tale",
+      "from": "folk",
+      "by": "River people of the northern Congo swamps, as told to travellers",
+      "title": "The killer of elephants",
+      "when": "Reported from the 1950s on",
+      "text": "In the Likouala swamps the fishers tell of emela-ntouka, the killer of elephants. It is bigger than a buffalo, heavy like a rhino, and lives half in the water. It has one long horn on its snout and a thick tail like a crocodile's. It eats the plants of the swamp, never meat, yet when an elephant comes to drink it charges and drives the horn up into the elephant's belly, and leaves it dead in the water. A French colonial official, Lucien Blancou, wrote down such an account in 1954. The American biologist Roy Mackal collected more in the 1980s while searching for mokele-mbembe, and wondered if the stories came from a surviving horned animal.",
+      "sources": [
+        "Lucien Blancou, report on the swamps of the northern Congo (1954), as cited by Mackal",
+        "Roy P. Mackal, A Living Dinosaur? In Search of Mokele-Mbembe (1987)"
+      ]
+    },
+    {
+      "id": "boom-channel",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Foreman Ancel Grist",
+      "title": "Holding report, channel pen",
+      "when": "After the pumping stopped",
+      "text": "Channel pen. Unit L-2 is held behind the float boom. Unit is horned, heavy, herbivore. Unit charged the boom on day one. The boom held. Unit has not charged since. Unit stands at the boom at night. CAUTION: One float is missing each morning. The floats are not cut. The floats are untied. ACTION: Replace floats daily. Order more floats."
+    },
+    {
+      "id": "one-horn",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Burr",
+      "title": "One float a night for the Horn",
+      "when": "Sung low, on the channel at night",
+      "text": "The Horn is in the company's channel,\nshe stands at the floats and does not push.\nShe pushed once. She knows now.\nOne float a night, we untie one knot.\nThey tie on a new one every day.\nWe are faster with knots than they are with floats.\nWhen there is a gap, she goes.\nCount her penned. Count one. Not for long."
+    },
+    {
+      "id": "night-train",
+      "kind": "letter",
+      "from": "unmarked-trains",
+      "by": "The guard on the river line",
+      "title": "We were asked to carry a crate",
+      "when": "The dry season",
+      "text": "To the yards. A company agent asked us to carry a long crate from the river to the coast, with air holes and a horn-shaped bulge at one end. He called it humming cargo. We said we do not carry what is not ours to carry. That is the third time a company man has asked. He wrote our engine's number down. We have painted over it. The pale ones in the last car say the crate is still empty, and they mean to keep it that way."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Flooded grassland along the Likouala-aux-Herbes River.jpg",
+      "what": "Flooded grassland on the Likouala-aux-Herbes River, Republic of the Congo",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Flooded_grassland_along_the_Likouala-aux-Herbes_River.jpg",
+      "artist": "JosepMGracia",
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "file": "File:Diceros bicornis (Etosha).jpg",
+      "what": "A black rhinoceros, the real animal it is most often likened to",
+      "kind": "kin",
+      "page": "https://commons.wikimedia.org/wiki/File:Diceros_bicornis_(Etosha).jpg",
+      "artist": "Yathin S Krishnappa",
+      "license": "CC BY-SA 3.0"
+    },
+    {
+      "file": "File:African forest elephant calf at Dzanga Bai.jpg",
+      "what": "A forest elephant calf at Dzanga Bai, in the same forests",
+      "kind": "kin",
+      "page": "https://commons.wikimedia.org/wiki/File:African_forest_elephant_calf_at_Dzanga_Bai.jpg",
+      "artist": "JosepMGracia",
+      "license": "CC BY-SA 4.0"
+    }
+  ],
+  "ties": [
+    {
+      "org": "deepcut",
+      "how": "Penned as unit L-2 in the channel by the Likouala pump house. Grist replaces a float on the boom every morning."
+    },
+    {
+      "org": "underkin",
+      "how": "They untie one float a night to open a gap for her. House name: the Horn."
+    },
+    {
+      "org": "unmarked-trains",
+      "how": "The river line refused to carry her crate to the coast, the third refusal of humming cargo."
+    }
+  ]
+}

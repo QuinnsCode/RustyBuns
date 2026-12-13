@@ -1,0 +1,49 @@
+{
+  "id": "boolean-algebra",
+  "name": "Boolean algebra",
+  "kind": "idea",
+  "unit": "digital",
+  "level": "core",
+  "nephew": "Boolean algebra is the grammar of yes and no. 'I'll go out if it's sunny AND my homework is done' is a Boolean rule, and the algebra lets you tidy rules up, like noticing that 'not (rainy or cold)' means exactly the same as 'not rainy and not cold'.",
+  "pitch": "Boolean algebra lets students turn a wordy rule into a formula, simplify it and build it with the fewest gates. De Morgan's laws, sum of products and Karnaugh maps are the standard toolkit of every digital design course, and the same ideas sit under every if-statement a programmer writes and every hardware description a synthesis tool compiles.",
+  "how": [
+    "George Boole wrote down an algebra of true and false in 1854, and Claude Shannon showed in his 1937 master's thesis that it describes switch and relay circuits exactly. Variables are 0 or 1. AND is written as a dot or just A B, OR as A + B, and NOT as A' or a bar over the letter. The rules look like ordinary algebra with a few surprises: A + A = A, A A = A, and A + 1 = 1.",
+    "Identities worth knowing: A + 0 = A and A 1 = A; A + A' = 1 and A A' = 0; A (B + C) = A B + A C, just like normal algebra; and the odd one, A + B C = (A + B)(A + C), where OR distributes over AND as well. Absorption, A + A B = A, says that if A alone already makes the output 1, the extra term adds nothing. It's the most common simplification in practice.",
+    "De Morgan's laws swap ANDs and ORs: NOT (A B) = A' + B', and NOT (A + B) = A' B'. In words, 'not both' means 'at least one is missing'. In circuits it means a NAND is the same as an OR with inverted inputs, so a schematic can be redrawn with the inversion bubbles moved around. This bubble-pushing is how engineers read active-low signals such as chip-select pins, and how a pile of mixed gates becomes all NAND.",
+    "Any truth table can be written straight down as a sum of products: for each row whose output is 1, AND together the inputs (inverted where they are 0), then OR all those terms. The result is always correct but often long. A 3-input majority vote starts as four terms (011, 101, 110, 111) and simplifies to A B + A C + B C.",
+    "A Karnaugh map lays the truth table out as a grid ordered in Gray code, so neighbouring cells differ in only one input. Circling blocks of 1s in sizes 1, 2, 4 or 8 shows which inputs don't matter inside each block, and each block becomes one short product term. It works well up to four or five inputs; beyond that, minimiser software or a synthesis tool does the job.",
+    "Fewer terms mean fewer gates, fewer transistors, less delay and less power. But fewest isn't always best. When one input changes, two paths through the logic can race, and the output can blip wrong for a few nanoseconds: a hazard, or glitch. Adding back a redundant term (the consensus term) can cover that gap. Real designs balance size, speed and glitch-free behaviour."
+  ],
+  "numbers": [
+    { "what": "Rows in a truth table", "value": "2^n for n inputs" },
+    { "what": "Different functions of n inputs", "value": "2^(2^n)", "note": "16 for two inputs, 256 for three" },
+    { "what": "Boole's 'Laws of Thought'", "value": "1854" },
+    { "what": "Shannon's switching-circuit thesis", "value": "1937" },
+    { "what": "Practical Karnaugh map size", "value": "up to 4 or 5 inputs" }
+  ],
+  "maths": [
+    { "name": "De Morgan (AND)", "formula": "NOT (A B) = A' + B'", "means": "Not both is the same as at least one missing. A NAND gate equals an OR gate with inverted inputs." },
+    { "name": "De Morgan (OR)", "formula": "NOT (A + B) = A' B'", "means": "Neither is the same as not this and not that. A NOR gate equals an AND gate with inverted inputs." },
+    { "name": "Absorption", "formula": "A + A B = A", "means": "If A alone makes the output 1, the term A B is already covered and can be dropped." },
+    { "name": "OR distributes over AND", "formula": "A + B C = (A + B)(A + C)", "means": "Unlike ordinary arithmetic, this works in Boolean algebra; check it with a truth table." },
+    { "name": "Majority vote", "formula": "M = A B + A C + B C", "means": "The output is 1 when at least two of the three inputs are 1." }
+  ],
+  "sound": "Boolean logic sits behind every rule a music machine follows: a sequencer step sounds when its switch is on AND the clock ticks AND the track isn't muted; a synth answers a MIDI note when the channel matches OR it's in omni mode. Simplifying those rules is what lets a drum machine's control logic fit in a few chips, or a few lines of firmware.",
+  "lab": "Take a rule: a light comes on when switch A is on and either B or C is on. Write its truth table, read off the sum of products, and simplify to A (B + C) = A B + A C. Build it twice on a breadboard: once with a 74HC08 AND and a 74HC32 OR, and once from three NAND gates of a single 74HC00, NAND(NAND(A, B), NAND(A, C)), which De Morgan says is the same thing. Check both against your table with three switches and an LED.",
+  "mistakes": [
+    "In Boolean algebra 1 + 1 = 1, not 2; the plus sign means OR here, not addition.",
+    "NOT (A AND B) is not NOT A AND NOT B; De Morgan says it becomes NOT A OR NOT B.",
+    "The shortest formula isn't always the best circuit; a redundant term can be there on purpose to stop a glitch.",
+    "XOR is not the same as OR; XOR gives 0 when both inputs are 1."
+  ],
+  "examples": ["74HC00 quad NAND", "74HC08 quad AND", "74HC32 quad OR", "74HC86 quad XOR", "ATF16V8 programmable logic"],
+  "needs": ["binary", "logic-gates"],
+  "lessons": ["firmware"],
+  "sources": [
+    { "title": "Wikipedia: Boolean algebra", "href": "https://en.wikipedia.org/wiki/Boolean_algebra" },
+    { "title": "Wikipedia: De Morgan's laws", "href": "https://en.wikipedia.org/wiki/De_Morgan%27s_laws" },
+    { "title": "Wikipedia: Karnaugh map", "href": "https://en.wikipedia.org/wiki/Karnaugh_map" },
+    { "title": "All About Circuits, Lessons in Electric Circuits vol. 4: Digital", "href": "https://www.allaboutcircuits.com/textbook/digital/" },
+    { "title": "MIT OCW 6.004 Computation Structures", "href": "https://ocw.mit.edu/courses/6-004-computation-structures-spring-2017/" }
+  ]
+}

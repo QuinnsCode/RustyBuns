@@ -1,12 +1,12 @@
 // The side-on bench's page (#7352), driven by scripts/bench.ts: a side camera that follows the body, a metre grid behind
 // it (light lines every 25 cm), the puppet driven at a steady pace. `window.bench(id, run, pace)` draws ten frames of a
-// walk, a heavy strike or a blow taken side by side into one strip and returns it as a PNG data URL.
+// walk, a heavy strike, a blow taken or a second on the wing (#7352) side by side into one strip and returns it as a PNG data URL.
 import * as THREE from "three";
 import { loadBeast, Puppet } from "../src/beasts.ts";
 import { body, ROSTER } from "../src/roster.ts";
 import { frames, newMatch } from "../src/sim.ts";
 
-export type Run = "walk" | "strike" | "hit";
+export type Run = "walk" | "strike" | "hit" | "fly";
 declare global { interface Window { bench: (id: string, run: Run, perHeight: number) => Promise<string> } }
 
 const W = 240, H = 240, N = 10;
@@ -35,10 +35,15 @@ window.bench = async (id, run, perHeight) => {
   const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(2, 5, 6); scene.add(sun);
   grid(scene);
   const p = new Puppet(b, body(c), c.archetype); scene.add(p.group);
+  const top = run === "walk" && p.feetWorld().length === 0;
   const f = newMatch(c, c).f[0];
   f.pos = { x: 0, y: 0, z: 0 }; f.vel = { x: 0, y: 0, z: 0 }; f.yaw = 0; f.onGround = true;
-  const half = p.tall * 0.62;
-  const cam = new THREE.OrthographicCamera(-half, half, half * 1.8, -half * 0.2, 0.1, 50);
+  // side on, the frame is a little over the height across, the ground near its foot; a legless body seen from above is
+  // framed on its own length, centred (#7352); a flyer's wings need more room above and below
+  p.group.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(p.group), long = box.max.x - box.min.x, mid = (box.max.x + box.min.x) / 2;
+  const half = top ? Math.max(long * 0.6, p.tall * 0.8) : p.tall * (run === "fly" ? 0.9 : 0.62);
+  const cam = top ? new THREE.OrthographicCamera(-half, half, half, -half, 0.1, 50) : new THREE.OrthographicCamera(-half, half, half * 1.8, -half * 0.2, 0.1, 50);
   const out = document.createElement("canvas"); out.width = W * N; out.height = H;
   const g = out.getContext("2d")!;
   let tick = 0;
@@ -51,6 +56,8 @@ window.bench = async (id, run, perHeight) => {
     for (let i = 0; i < 120; i++) { f.pos.x += v / 60; step(); }
     total = 60;
   }
+  // on the wing it hangs a height up, beating, and shows one second
+  if (run === "fly") { f.onGround = false; f.flying = true; f.pos.y = p.tall; for (let i = 0; i < 60; i++) step(); total = 60; }
   if (run === "strike") { const fr = frames(f.moves.heavy); total = fr.startup + fr.active + fr.recovery - 1; }
   const shots = Array.from({ length: N }, (_, k) => Math.round((k * total) / (run === "strike" ? N - 1 : N)));
   for (let i = 0, k = 0; i <= total && k < N; i++) {
@@ -59,8 +66,10 @@ window.bench = async (id, run, perHeight) => {
     if (run === "hit") { if (i === 0) { f.state = "stun"; f.stun = 22; } else { f.stun = Math.max(0, f.stun - 1); if (!f.stun) f.state = "free"; } }
     step();
     if (i !== shots[k]) continue;
-    const x = run === "walk" ? f.pos.x : 0;
-    cam.position.set(x, 0, 10); cam.lookAt(x, 0, 0);
+    const x = run === "walk" ? f.pos.x : 0, y = run === "fly" ? f.pos.y + p.tall * 0.45 - half * 0.8 : 0;
+    // a legless body's waves run side to side, so its crawl is drawn from above, head to the right
+    if (top) { cam.position.set(x + mid, 10, 0); cam.up.set(0, 0, -1); cam.lookAt(x + mid, 0, 0); }
+    else { cam.position.set(x, y, 10); cam.up.set(0, 1, 0); cam.lookAt(x, y, 0); }
     renderer.render(scene, cam);
     g.drawImage(renderer.domElement, k * W, 0);
     g.fillStyle = "#222"; g.font = "13px sans-serif"; g.fillText(`${(i / 60).toFixed(2)}s`, k * W + 6, H - 8);

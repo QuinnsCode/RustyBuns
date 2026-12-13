@@ -1,0 +1,9 @@
+// Coffee Visualizer: one static page as Worker assets, no Worker code, so it bills nothing beyond the free static tier. `bun run deploy` ships it.
+{
+  "name": "coffeelamp",
+  "compatibility_date": "2026-09-01",
+  "assets": { "directory": "public" },
+  // The Cmd/Ctrl+K menu (menu.ts) and the embeddable <coffee-visualizer> (coffee-visualizer.ts), bundled on dev and deploy; neither .js is committed.
+  "build": { "command": "bun run build", "watch_dir": ["menu.ts", "coffee-visualizer.ts"] },
+  "observability": { "enabled": true }
+}

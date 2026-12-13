@@ -1,0 +1,49 @@
+{
+  "id": "non-inverting-amp",
+  "name": "Non-inverting amplifier",
+  "kind": "circuit",
+  "unit": "analog",
+  "level": "core",
+  "nephew": "Imagine a helper who copies your dance moves but bigger, always the same way round. It watches you with very light attention (it barely touches you), and it checks itself in a shrinking mirror: it keeps growing its moves until the shrunk reflection matches yours exactly.",
+  "pitch": "The non-inverting amplifier is the stage in most pedals: very high input impedance, gain of 1 + Rf / Rg the right way up, and with Rf = 0 it becomes the voltage follower, the perfect buffer. It is the cleanest example of feedback dividing the output down, and with diodes added it is the classic soft-clipping overdrive.",
+  "how": [
+    "The signal goes straight into the plus input. The output feeds back to the minus input through a divider: Rf from output to minus, Rg from minus to the reference (ground or VREF).",
+    "With negative feedback the output moves until the minus input equals the plus input. The minus input sees the output divided by (Rf + Rg) / Rg. So the output must be (Rf + Rg) / Rg times the input: a gain of 1 + Rf / Rg, the right way up.",
+    "The input goes into an op-amp input and nothing else, so it draws almost no current. The input impedance is set by the bias resistor that ties the plus input to VREF, typically 1 megohm in a pedal, and that is light enough for a guitar pickup.",
+    "The gain can never be less than one: even with Rf = 0 the output equals the input. That case, output wired straight to the minus input, is the voltage follower, gain exactly one, with a very high input impedance and a low output impedance.",
+    "In a 9 V pedal, Rg usually goes to VREF through a capacitor, not directly. At DC the capacitor is open, so the DC gain is one and the output stays centred on 4.5 V; only the audio gets the full gain. The capacitor and Rg also form a high-pass: 4.7 kilohm with 47 nF passes the gain only above about 720 Hz, which tightens the bass before clipping.",
+    "Put two diodes, back to back, across Rf. Small signals see the full gain. As the output tries to swing more than about 0.6 V past the minus input, a diode conducts and shunts Rf, so the gain falls smoothly toward one. That is soft clipping, the classic two-diode overdrive. Because the clean signal still passes at gain one, some of the original note always remains.",
+    "Bandwidth is the gain-bandwidth product over the gain. With Rf = 99 kilohm and Rg = 1 kilohm the gain is 100, and a 3 MHz op-amp holds it to about 30 kHz. The resistors set the gain to within a few hundredths of a percent, as long as the op-amp's own gain is far bigger."
+  ],
+  "numbers": [
+    { "what": "Gain, Rf 99 kilohm and Rg 1 kilohm", "value": "100", "note": "40 dB" },
+    { "what": "Gain, Rf 47 kilohm and Rg 4.7 kilohm", "value": "11", "note": "about 20.8 dB" },
+    { "what": "Bandwidth at gain 100 on 3 MHz", "value": "about 30 kHz" },
+    { "what": "Real gain with A = 2 x 10^5, ideal 100", "value": "about 99.95" },
+    { "what": "Rg 4.7 kilohm with 47 nF to VREF", "value": "about 720 Hz corner" },
+    { "what": "Input bias resistor in a pedal", "value": "about 1 megohm" }
+  ],
+  "maths": [
+    { "name": "Gain", "formula": "G = 1 + Rf / Rg", "means": "Always 1 or more, and never upside down." },
+    { "name": "Feedback fraction", "formula": "beta = Rg / (Rf + Rg), G = 1 / beta", "means": "The share of the output fed back. The ideal gain is its inverse." },
+    { "name": "Real gain", "formula": "G = A / (1 + A beta)", "means": "With A = 2 x 10^5 and beta = 0.01, G = 99.95: the ideal rule is very close." },
+    { "name": "Bandwidth", "formula": "f-3dB = GBW / G", "means": "Gain times bandwidth is about constant." },
+    { "name": "Gain-leg corner", "formula": "fc = 1 / (2 pi Rg C)", "means": "Below this the cap in series with Rg lets the gain fall toward one." }
+  ],
+  "sound": "This is the stage in most overdrive and distortion pedals: a classic two-diode overdrive is a non-inverting op-amp with diodes across Rf and a drive pot as part of Rf. As a follower it is the input buffer that keeps a pickup's treble, and the stage that drives a cable or the next pedal.",
+  "lab": "On a TL072 with 9 V and a 4.5 V VREF, tie the plus input to VREF through 1 megohm and feed the signal in through 100 nF. Wire Rf = 100 kilohm from output to minus, and Rg = 1 kilohm in series with 10 uF from minus to VREF. Feed in 20 mV at 1 kHz: about 2 V comes out, the same way up. Now clip two 1N4148s, opposite ways, across Rf and turn the input up: the peaks round off near 0.6 V above and below VREF, softer than when the op-amp hits its rails. In Q Amp, sweep a drive pot in Rf and watch gain and bandwidth trade.",
+  "mistakes": [
+    "You cannot get a gain below one from a non-inverting stage; use an inverting stage or a divider first.",
+    "Without a DC path from the plus input to the reference, the input drifts and the output slams to a rail; the bias resistor is not optional.",
+    "Diodes across Rf clip the output to about Vin plus or minus 0.6 V, not to a fixed 0.6 V; the clean part still passes.",
+    "Raising the drive narrows the bandwidth; at a gain of 300 a 3 MHz op-amp is down 3 dB at 10 kHz."
+  ],
+  "examples": ["TL072 gain stage", "Classic two-diode overdrive", "Voltage follower buffer", "Q Dist gain stage (TL071)"],
+  "needs": ["op-amp", "negative-feedback", "voltage-divider", "diode"],
+  "lessons": ["op-amp", "buffers-gain", "soft-hard-clipping", "clipping", "pedal-floor"],
+  "sources": [
+    { "title": "All About Circuits, Lessons in Electric Circuits vol. 3: Divided feedback", "href": "https://www.allaboutcircuits.com/textbook/semiconductors/chpt-8/divided-feedback/" },
+    { "title": "Texas Instruments: TL07x datasheet", "href": "https://www.ti.com/lit/ds/symlink/tl072.pdf" },
+    { "title": "Wikipedia: Operational amplifier applications", "href": "https://en.wikipedia.org/wiki/Operational_amplifier_applications" }
+  ]
+}

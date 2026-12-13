@@ -1,0 +1,25 @@
+{
+  "id": "long-shadow",
+  "n": 6,
+  "section": 0,
+  "name": "The Lodge of the Long Shadow",
+  "want": "Sundial-makers who keep time for the things that come out when a shadow points toward the sun. They want those wrong-way hours kept short, and they write down every one.",
+  "disguise": { "kind": "sundial", "name": "A sundial's stone base" },
+  "sign": "On the dial's face, a shadow that falls toward the sun. At dawn it points at the west pillar, at noon the north pillar, at dusk the east.",
+  "pieces": [
+    { "id": "west", "kind": "mirror", "name": "The west mirror pillar", "at": { "x": -5, "z": 4 }, "says": "You turn the west mirror. A spot of sun lands on the dial, on the wrong side of the shadow." },
+    { "id": "north", "kind": "mirror", "name": "The north mirror pillar", "at": { "x": 0, "z": 6 }, "says": "The north mirror swings round. The dial's shadow creeps a little toward the sun." },
+    { "id": "east", "kind": "mirror", "name": "The east mirror pillar", "at": { "x": 5, "z": 4 }, "says": "You turn the east mirror. The shadow points straight at the sun, long and thin." }
+  ],
+  "order": ["west", "north", "east"],
+  "wrong": "The sun spots scatter and the shadow snaps back the right way. Start again, from dawn.",
+  "opened": "The long shadow touches the base, and the stone slides back on a stair down into the cool.",
+  "room": { "floor": "#8a6a4a", "wall": "#b08a60", "light": "#ffd080" },
+  "members": [
+    { "id": "dialwright", "who": "Dialwright Inez Ocampo", "at": { "x": -2.4, "z": -5.4 }, "line": "Most days the wrong-way hour lasts a minute. Since spring it has lasted ten, and something comes out of the sand every time." },
+    { "id": "clerk", "who": "Clerk Ruben, who writes the hours down", "at": { "x": 0, "z": -6.2 }, "line": "Every wrong-way hour this year, a dial somewhere in the desert hummed. One note. Same one each time." },
+    { "id": "glazier", "who": "Glazier Tess Whitlow", "at": { "x": 2.4, "z": -5.4 }, "line": "You followed the shadow from dawn to dusk, so you have the patience. Take the coin. Hold it to the sun and its shadow shows you where something hides." }
+  ],
+  "token": { "name": "The Shade Coin", "says": "A copper coin with a hole in it. Hold it up to the sun, and its shadow points where something hides." },
+  "quest": { "title": "Oil that hums", "step": "We melted the humming honey into lamp oil, and sold it on before we heard it. Someone in the bayou is burning it now. The Lamp-Oil Merchants sell from a tin-roofed shack on Lake Pontchartrain." }
+}

@@ -1,0 +1,48 @@
+{
+  "id": "electrolytic-capacitor",
+  "name": "Electrolytic capacitor",
+  "kind": "component",
+  "unit": "passive",
+  "level": "core",
+  "nephew": "An electrolytic is a capacitor that cheats to get huge: its insulating wall is a skin of metal oxide so thin that thousands would stack across a hair, so a small can holds a big bucket of charge. The catch is it only works one way round.",
+  "pitch": "Electrolytics are where capacitance gets big enough to smooth a power supply, and where real-part limits stop being footnotes: polarity, leakage, ESR, ripple current and a finite life. They're the part that most often fails in old amps, so the physics leads straight to practical repair skills.",
+  "how": [
+    "Capacitance grows with plate area and shrinks with the gap. An aluminium electrolytic wins on both. The positive plate is aluminium foil etched into a sponge of tiny tunnels, multiplying its surface area many times over. Its dielectric is a layer of aluminium oxide grown on that surface by electrochemistry, only about 1.4 nm thick for every volt it's built to hold.",
+    "The negative plate has to reach into all those tunnels, and no solid foil can. So the real negative plate is a liquid electrolyte soaked into paper, touching every nook of the oxide; a second plain foil just connects the electrolyte to the negative lead. That's the honest picture behind the name.",
+    "The oxide only behaves as an insulator in one direction. Reverse the voltage and current flows, the oxide is attacked, and the electrolyte breaks down into gas. The can heats, swells and can vent through the scored top. That's why electrolytics are polarised and the stripe marks the negative lead. Non-polar versions are two in series back to back, used in speaker crossovers.",
+    "They're not ideal. Tolerance is often plus or minus 20 %. They leak a small DC current, and datasheets often promise no more than 0.01 C V or 3 uA after a couple of minutes. They have series resistance (ESR), so the ripple current in a power supply heats them, and datasheets give a ripple current rating to keep that heat in check.",
+    "They wear out. The electrolyte slowly dries through the seal, faster when hot: a common rule says life doubles for every 10 C cooler. A part rated 2000 hours at 105 C might last tens of thousands of hours in a cool box. As it dries, capacitance falls and ESR rises, ripple grows, and an old amp starts to hum. Replacing them is called a recap.",
+    "Other kinds exist. Tantalum capacitors are smaller and stable but can fail short and burn if hit with a surge. Polymer types use a conductive polymer instead of liquid, giving much lower ESR and longer life, and they're common in switching supplies. Supercapacitors push the same idea to farads at a few volts."
+  ],
+  "numbers": [
+    { "what": "Oxide thickness", "value": "about 1.4 nm per volt", "note": "of the forming voltage" },
+    { "what": "Typical tolerance", "value": "+/- 20 %" },
+    { "what": "Leakage limit (common spec)", "value": "0.01 C V or 3 uA, whichever is larger", "note": "C in uF, V in volts, after 1 to 2 minutes" },
+    { "what": "Rated life", "value": "1000 to 10000 hours at 85 or 105 C" },
+    { "what": "Life rule of thumb", "value": "doubles every 10 C cooler" },
+    { "what": "Tube amp filter caps", "value": "20 to 100 uF at 450 to 500 V" }
+  ],
+  "maths": [
+    { "name": "Life estimate", "formula": "L = L0 x 2^((Tmax - T) / 10)", "means": "L0 is the rated life at Tmax. A 2000 h, 105 C cap run at 65 C: 2000 x 2^4 = 32000 h. A rule of thumb, not a promise." },
+    { "name": "Leakage", "formula": "I = 0.01 C V", "means": "C in microfarads, V in volts, I in microamps. A 100 uF 25 V part may leak up to 25 uA." },
+    { "name": "ESR heating", "formula": "P = Irms^2 x ESR", "means": "Ripple current times itself times the series resistance. 1 A rms through 0.1 ohm makes 0.1 W inside the can." },
+    { "name": "Supply ripple", "formula": "dV = I / (f C)", "means": "Peak-to-peak ripple for load current I, ripple frequency f (100 or 120 Hz after a full-wave rectifier) and capacitance C." }
+  ],
+  "sound": "Electrolytics hold up the rails every amp, mixer and pedal runs on: big ones smooth the rectified mains, and a 100 uF at a pedal's power jack soaks up noise from the supply. When they age, ripple at twice mains frequency leaks into the audio as hum. In tube amps the size of the filter caps also shapes 'sag', the soft compression when you hit a chord hard.",
+  "lab": "Low voltage only. Read a few cans: capacitance, voltage, temperature, and the stripe. Charge a 470 uF, 16 V or higher, from a 9 V battery through 1 kilohm, polarity right, and time it with a meter: about 63 % in half a second. Disconnect and watch the voltage creep down: that's leakage plus the meter's own load. Never reverse one or exceed its rating, and never open an amp to touch its filter caps: they hold lethal charge with the plug out.",
+  "mistakes": [
+    "The stripe on an aluminium electrolytic marks the negative lead; on many tantalums a mark shows the positive, so check each part.",
+    "A cap's voltage rating isn't what it charges to: it charges to whatever is across it, and the rating must stay above that with margin.",
+    "Swapping in a much bigger filter cap isn't always better: it raises the switch-on surge through the rectifier and fuse.",
+    "An old cap that measures the right capacitance can still be bad: high ESR or leakage doesn't show on a simple capacitance meter.",
+    "Polarised caps in a coupling position aren't wrong as long as the DC across them always pushes the right way."
+  ],
+  "examples": ["Nichicon UHE", "Panasonic FR", "Elna Silmic II", "Nichicon FG (Fine Gold)", "F&T 50+50 uF 500 V can", "KEMET T491 tantalum"],
+  "needs": ["capacitor"],
+  "lessons": ["capacitors-rc", "ground-hum", "rails-heat"],
+  "sources": [
+    { "title": "Wikipedia: Aluminum electrolytic capacitor", "href": "https://en.wikipedia.org/wiki/Aluminum_electrolytic_capacitor" },
+    { "title": "Wikipedia: Electrolytic capacitor", "href": "https://en.wikipedia.org/wiki/Electrolytic_capacitor" },
+    { "title": "All About Circuits, vol. 1: Practical considerations for capacitors", "href": "https://www.allaboutcircuits.com/textbook/direct-current/chpt-13/practical-considerations-capacitors/" }
+  ]
+}

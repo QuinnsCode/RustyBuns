@@ -1,0 +1,52 @@
+{
+  "id": "rc-filter",
+  "name": "RC filter",
+  "kind": "circuit",
+  "unit": "analog",
+  "level": "intro",
+  "nephew": "A resistor and a capacitor make a sieve for wiggles. The capacitor is a small bucket that needs time to fill. Slow wiggles have time to fill it and get through; fast ones change their mind before it fills, so they get lost. Swap the two parts and it's the other way round.",
+  "pitch": "The RC filter is the first circuit whose behaviour depends on frequency, and it introduces the cutoff frequency, decibels per octave and phase shift with only two parts. Every tone knob, coupling capacitor, anti-alias filter and smoothing network in the course is one of these, alone or stacked.",
+  "how": [
+    "A low-pass RC filter is a resistor in series with the signal and a capacitor from the output to ground. It is a voltage divider where the bottom leg is the capacitor's reactance, Xc = 1 / (2 pi f C), instead of a fixed resistor.",
+    "At low frequency Xc is huge compared with R, so the divider passes nearly all of the input. At high frequency Xc is tiny, so the capacitor shorts the output to ground. The crossover point, where Xc equals R, is the cutoff frequency fc = 1 / (2 pi R C).",
+    "At fc the output is not half: it is 1 over the square root of 2, about 70.7 % of the input, which is minus 3 dB. That is because the voltages across R and C are a quarter cycle out of step, so they add like the two short sides of a right triangle, not like plain numbers. The output also lags the input by 45 degrees there.",
+    "Well above fc the output halves every time the frequency doubles: minus 6 dB per octave, minus 20 dB per decade. This is a first-order slope, gentle compared with what the ear can notice, which is why single RC tone controls sound smooth rather than dramatic.",
+    "Swap the parts, capacitor in series and resistor to ground, and you have a high-pass filter. Same fc formula, mirror-image slope. The coupling capacitor at an amplifier's input is exactly this: with the stage's input resistance it blocks DC and sets how low the bass reaches.",
+    "Time and frequency are the same story. The time constant tau = R C sets how fast the capacitor charges, and fc = 1 / (2 pi tau). A step into a low-pass comes out as a curve that reaches 63 % in one tau. A filter that rounds off sharp edges is one that cuts treble.",
+    "Real filters are loaded. Whatever follows the capacitor is a resistor in parallel with it, and whatever drives the resistor adds its own source resistance in series. Two RC sections in a row interact, so the result is not simply the product of two ideal ones. A buffer between stages (an op-amp follower) removes the interaction, which is the first reason for active filters.",
+    "Simplification named: everything here assumes a sine wave. Music is many sines at once, and the filter treats each one by its own frequency. That is why it changes the tone of a chord without changing its pitch."
+  ],
+  "numbers": [
+    { "what": "Cutoff of 10 kilohm and 10 nF", "value": "about 1.6 kHz" },
+    { "what": "Level at the cutoff", "value": "minus 3 dB", "note": "70.7 % of the voltage, half the power" },
+    { "what": "Slope of one RC section", "value": "6 dB per octave", "note": "20 dB per decade" },
+    { "what": "Phase shift at the cutoff", "value": "45 degrees", "note": "lag for a low-pass, lead for a high-pass" },
+    { "what": "Pedal input: 47 nF into 1 megohm", "value": "about 3.4 Hz high-pass" },
+    { "what": "One decade above fc", "value": "about minus 20 dB" }
+  ],
+  "maths": [
+    { "name": "Cutoff", "formula": "fc = 1 / (2 pi R C)", "means": "R in ohms, C in farads. The frequency where the resistor and capacitor have equal opposition." },
+    { "name": "Low-pass gain", "formula": "|H| = 1 / sqrt(1 + (f / fc)^2)", "means": "1 well below fc, 0.707 at fc, about fc / f far above it." },
+    { "name": "High-pass gain", "formula": "|H| = (f / fc) / sqrt(1 + (f / fc)^2)", "means": "The mirror image: 0.707 at fc, 1 far above it, f / fc far below it." },
+    { "name": "Low-pass phase", "formula": "phase = - arctan(f / fc)", "means": "0 degrees at low frequency, minus 45 at fc, heading to minus 90 far above it." },
+    { "name": "Time constant", "formula": "tau = R C, fc = 1 / (2 pi tau)", "means": "The same pair of parts seen in time and in frequency." }
+  ],
+  "sound": "A guitar's tone knob is a variable resistor in series with a capacitor to ground, an RC low-pass that eats treble. The coupling cap into each pedal stage is an RC high-pass that sets how much bass gets in. After a DAC, an RC smooths the steps; before an ADC, one stops ultrasonic junk folding down into the audio band.",
+  "lab": "Feed a phone's headphone output through a 10 kilohm resistor into a small amp, with a 10 nF capacitor from the amp input to ground. Play music and switch the capacitor in and out: the cymbals dull, the bass stays. Change to 100 nF and the cut moves down to about 160 Hz, so now even voices go muffled. Swap the positions of R and C to hear the high-pass. With a scope and a square wave, watch the corners round off by tau = 0.1 ms. In Q Builder, sweep a tone pot and watch the response curve.",
+  "mistakes": [
+    "The cutoff is not where the sound stops; it is only 3 dB down there, and the slope past it is gentle.",
+    "Two identical RC sections in a row do not give minus 6 dB at fc with a clean 12 dB per octave; they load each other unless buffered.",
+    "A bigger resistor and a smaller capacitor give the same fc as the reverse, but change how hard the filter loads its source and how much noise it adds.",
+    "The output is not just a smaller copy of the input: it is also shifted in time, by 45 degrees at fc.",
+    "A filter cannot add what is not there; an RC high-pass cannot boost treble, only cut bass."
+  ],
+  "examples": ["Guitar tone pot and 22 nF cap", "Pedal input coupling cap", "DAC reconstruction RC", "Treble bleed cap on a volume pot", "RC snubber"],
+  "needs": ["resistor", "capacitor", "voltage-divider"],
+  "lessons": ["capacitors-rc", "decibels", "tone-stack"],
+  "sources": [
+    { "title": "All About Circuits, Lessons in Electric Circuits vol. 2: Low-pass filters", "href": "https://www.allaboutcircuits.com/textbook/alternating-current/chpt-8/low-pass-filters/" },
+    { "title": "OpenStax University Physics 2, 10.5: RC circuits", "href": "https://openstax.org/books/university-physics-volume-2/pages/10-5-rc-circuits" },
+    { "title": "Wikipedia: RC circuit", "href": "https://en.wikipedia.org/wiki/RC_circuit" },
+    { "title": "MIT OCW 6.002 Circuits and Electronics", "href": "https://ocw.mit.edu/courses/6-002-circuits-and-electronics-spring-2007/" }
+  ]
+}

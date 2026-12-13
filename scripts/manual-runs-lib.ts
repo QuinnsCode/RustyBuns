@@ -111,7 +111,7 @@ export type Tags = Of<typeof Tags>;
 export const cleanTag = (t: string) => t.trim().toLowerCase().replace(/^#+/, "").replace(/\s+/g, "-").replace(/[^\p{L}\p{N}._-]/gu, "").slice(0, 40);
 
 /** The tags list stored for one issue: cleaned, no blanks or repeats, sorted. */
-export const cleanTags = (tags: string[]) => [...new Set(tags.map(cleanTag).filter(Boolean))].sort().slice(0, 30);
+export const cleanTags = (tags: string[]) => [...new Set(tags.flatMap((t) => cleanTag(t) || []))].sort().slice(0, 30);
 
 /** `tags` holds the owner's tags; `labels` holds the issue's GitHub labels, without "manual run". */
 export interface Card extends Omit<Issue, "labels"> { app?: AppId; links: Link[]; labels: string[]; tags: string[] }
@@ -127,7 +127,7 @@ export function queue(issues: Issue[], tags: Tags = {}, runs: Record<number, Run
   }));
   const rank = (c: Card) => (c.app ? order.indexOf(c.app) : order.length);
   cards.sort((a, b) => rank(a) - rank(b) || b.number - a.number);
-  return { cards, parked: issues.filter((i) => i.number in parked).map((i) => ({ number: i.number, why: parked[i.number]! })) };
+  return { cards, parked: issues.flatMap((i) => (i.number in parked ? [{ number: i.number, why: parked[i.number]! }] : [])) };
 }
 
 /** The gh commands an answer runs: Yes comments and closes, No comments and leaves it open. */

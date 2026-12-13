@@ -1,0 +1,92 @@
+{
+  "id": "sphinx",
+  "fate": "free",
+  "cave": {
+    "region": "nile-valley",
+    "how": "No cave holds it. A seam runs under the Giza plateau, and Deepcut's lease office has filed for the rock under the paws three times. Each filing comes back with a question written on it."
+  },
+  "docs": [
+    {
+      "id": "dream-stele",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Egyptian and Greek tellers",
+      "title": "The prince who cleared the sand, and the riddle at Thebes",
+      "when": "Egypt, about 1400 BC. Greece, from the 700s BC",
+      "text": "In Egypt the great sphinx at Giza lay buried in sand to its neck. A young prince, Thutmose, went hunting in the desert and slept in its shade at noon. In a dream the sphinx spoke to him as a god and promised him the throne if he would clear the sand away. He cleared it, he became king, and he set up a stone between its paws to tell the story. The Greek sphinx is another creature: a winged lion with a woman's head, sent to sit on a rock outside Thebes. She asked every traveller one riddle and killed those who could not answer: what walks on four legs in the morning, two at noon and three in the evening? Oedipus answered, a human being, who crawls as a baby and walks with a stick when old. The sphinx threw herself from her rock.",
+      "sources": [
+        "The Dream Stele of Thutmose IV, Giza (about 1401 BC)",
+        "Hesiod, Theogony (about 700 BC)",
+        "Sophocles, Oedipus the King (about 429 BC)",
+        "Apollodorus, The Library, book 3"
+      ]
+    },
+    {
+      "id": "lease-giza",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Lease office, southern works",
+      "title": "Lease application G-3, returned",
+      "when": "The third filing",
+      "text": "Application G-3 is for the rock under the plateau. The seam signal is strong under the paws. The application was returned to this office unsigned. A question was written across the form in red sand. The question asks what we will be when we are old. Legal has no answer. CAUTION: Do not send a fourth application. Do not send a crew to ask in person. Two crews did not come back with an answer."
+    },
+    {
+      "id": "sand-song",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Mossback Ode",
+      "title": "The Old Question",
+      "when": "Sung where the long road passes under the plateau",
+      "text": "We do not hide the Old Question.\nShe is too big, and she does not want it.\nWe sweep the sand from her paws at night,\nthe way the young king did.\nThe company sends paper. She sends it back.\nShe asks us one thing every year.\nWe never answer. We only count.\nCount her free. Count one. Count yourself."
+    },
+    {
+      "id": "felucca",
+      "kind": "letter",
+      "from": "ship-graveyards",
+      "by": "A boat-keeper at the old river landing",
+      "title": "The men in clean hats on the river",
+      "when": "Flood season",
+      "text": "To the keepers on the lakes. A company boat has been up and down the river all month, with a drill on the deck that they never use. They stop below the plateau and point at it and argue. Last week one of them stood up to shout something at the old lion on the hill, and when he sat down he would not say what it shouted back. They turned for the sea the next morning. We did not see them go past again."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Great Sphinx of Giza (أبو الهول).jpg",
+      "what": "The Great Sphinx of Giza",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Great_Sphinx_of_Giza_(%D8%A3%D8%A8%D9%88_%D8%A7%D9%84%D9%87%D9%88%D9%84).jpg",
+      "artist": "Petar Milošević",
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "file": "File:Sphinx partially excavated2.jpg",
+      "what": "The Sphinx half buried in sand, photographed by the Bonfils studio in the 1800s",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Sphinx_partially_excavated2.jpg",
+      "artist": "Maison Bonfils (Beirut, Lebanon), photographers : Félix (1831-1885), his wife, Lydie (1837-1918) and his son, Adrien (1861-1929). Most possible done by Félix",
+      "license": "Public domain"
+    },
+    {
+      "file": "File:Jean-Auguste-Dominique Ingres (1780-1867) - Oedipus and the Sphinx - NG3290 - National Gallery.jpg",
+      "what": "Oedipus and the Sphinx, painted by Ingres",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Jean-Auguste-Dominique_Ingres_(1780-1867)_-_Oedipus_and_the_Sphinx_-_NG3290_-_National_Gallery.jpg",
+      "artist": "Jean-Auguste-Dominique Ingres",
+      "license": "Public domain"
+    }
+  ],
+  "ties": [
+    {
+      "org": "deepcut",
+      "how": "The seam under the plateau is on the lease office's list. Every application comes back with a question on it, and the office has stopped filing."
+    },
+    {
+      "org": "underkin",
+      "how": "The long road passes under her. They do not hide her. They sweep the sand from her paws, the way the young king did. House name: the Old Question."
+    },
+    {
+      "org": "ship-graveyards",
+      "how": "The river boat-keepers watch the company boats turn back below the plateau, and write to the lake keepers about it."
+    }
+  ]
+}

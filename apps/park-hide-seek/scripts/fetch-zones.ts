@@ -83,8 +83,10 @@ async function build(z: ZoneSpec): Promise<ZoneData> {
   // Park landmarks inside the zone, moved into zone metres (x east, y north from the centre).
   const [px, py] = project(z.lon, z.lat, park.center[0], park.center[1]);
   const fromPark = [...park.landmarks, park.start]
-    .map((m) => ({ ...m, x: Math.round((m.x - px) * 1000), y: Math.round((m.y - py) * 1000) }))
-    .filter((m) => Math.hypot(m.x, m.y) < REAL_RADIUS * 0.95);
+    .flatMap((m) => {
+      const at = { ...m, x: Math.round((m.x - px) * 1000), y: Math.round((m.y - py) * 1000) };
+      return Math.hypot(at.x, at.y) < REAL_RADIUS * 0.95 ? [at] : [];
+    });
   const near = (await namedFeatures(z)).map(({ lat, lon, ...m }) => ({ ...m, x: Math.round((lon - z.lon) * mPerDegLon), y: Math.round((lat - z.lat) * mPerDegLat) }));
   // The park's start is often a landmark in its own right (Old Faithful): keep what it is.
   for (const m of fromPark) if (m.kind === "start") m.kind = near.find((f) => f.name === m.name)?.kind ?? m.kind;

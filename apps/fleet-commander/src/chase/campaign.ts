@@ -6,6 +6,7 @@
 import * as dm from "@rustybuns/util/dmath";
 import { FULL_FLEET, type Fleet } from "../sim/scenarios.ts";
 import type { ShipKind } from "../names.ts";
+import { REACH } from "../sim/world.ts";
 
 export const CHAIN = ["Pyre", "Vael", "Corvanth", "Hollow", "The Core"] as const;
 export const CORE = CHAIN.length - 1;
@@ -66,6 +67,8 @@ export interface Chase {
   missionDone: boolean;
   /** Rally their convoy lost: the next wait gains them this much less. */
   cut: number;
+  /** Reach tiers bought at refits, by hull name (`buyReach`): each one grows that hull's guns next battle. */
+  reach: Record<string, number>;
   /** Set once the Director is dead. */
   ending: Ending | null;
   outcome: null | "won" | "lost";
@@ -75,7 +78,7 @@ export interface Chase {
 export function newChase(seed: number): Chase {
   return {
     seed, system: 0, phase: 0, clock: 0, waves: 0, fleet: structuredClone(FULL_FLEET), quarry: { ...WHOLE }, prizes: [], taken: [], rally: 0,
-    warned: false, unready: false, fallback: [], bonus: 0, between: false, last: null, record: [], slips: [], mission: null, missionDone: false, cut: 0, ending: null, outcome: null, log: ["The Liberation is running for the Core."],
+    warned: false, unready: false, fallback: [], bonus: 0, between: false, last: null, record: [], slips: [], mission: null, missionDone: false, cut: 0, reach: {}, ending: null, outcome: null, log: ["The Liberation is running for the Core."],
   };
 }
 
@@ -214,6 +217,27 @@ function finishMission(c: Chase, r: PhaseReport) {
     c.prizes.push(m.saved);
     c.log.unshift(`The ${m.saved.name} is ours again. She sails with you.`);
   } else c.log.unshift("The stray is lost.");
+}
+
+// ---------------------------------------------------------------- reach, the refit path between systems (#7704)
+
+/** The hulls that sail every battle of the chase: your destroyer and the Anchor (src/chase/phases.ts musters them). */
+export const OUR_HULLS = [{ name: "Relentless", kind: "destroyer" }, { name: "Anchor", kind: "frigate" }] as const satisfies readonly { name: string; kind: ShipKind }[];
+/** The hulls a refit can grow the reach of: ours, and every prize sailing with us. */
+export const refitHulls = (c: Chase): { name: string; kind: ShipKind }[] => [...OUR_HULLS, ...c.prizes.map((p) => ({ name: p.name, kind: p.kind }))];
+/** A hull's reach tier (0 to `REACH.top`). */
+export const reachTier = (c: Chase, name: string) => c.reach[name] ?? 0;
+/** Buy a hull its next reach tier between systems. It costs a watch on their clock: they rally, and patch the
+ *  carrier, as if you had waited one more. False when it can't be bought (not between systems, at the top, no hull). */
+export function buyReach(c: Chase, name: string) {
+  const tier = reachTier(c, name);
+  if (!c.between || c.outcome || c.mission || tier >= REACH.top || !refitHulls(c).some((h) => h.name === name)) return false;
+  c.reach[name] = tier + 1;
+  c.rally += RALLY;
+  const q = c.quarry;
+  c.quarry = { hull: Math.min(1, q.hull + REPAIR.hull), drive: Math.min(1, q.drive + REPAIR.drive), engine: Math.min(1, q.engine + REPAIR.engine) };
+  c.log.unshift(`The ${name}'s guns refit to reach ${"I".repeat(tier + 1)}. They get a watch.`);
+  return true;
 }
 
 /** Wait `t` watches, then jump after them. */

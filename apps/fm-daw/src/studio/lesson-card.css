@@ -7,19 +7,19 @@
 :root[data-theme="light"] :is(#lesson.lesson-float, .lesson-ask, .lesson-menu) {
   --ink: #17191c; --dim: #555c66; --soft: #3d434b; --hot: color-mix(in srgb, var(--qs-main) 70%, #000); --line: #b9bec4; --well: #eceef0; --card: rgba(246, 247, 248, 0.94); --tint: 0, 0, 0;
 }
-#lesson.lesson-float { position: fixed; top: auto; bottom: 64px; left: 12px; z-index: 40; max-height: calc(100vh - 128px); overflow: auto; }
-.lesson-ask { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--card); color: var(--hot); display: grid; place-items: center; cursor: pointer; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); }
-.lesson-ask.lesson-float { position: fixed; bottom: calc(10px + env(safe-area-inset-bottom)); left: calc(62px + env(safe-area-inset-left)); z-index: 40; }
+#lesson.lesson-float { position: fixed; top: auto; bottom: calc(64 * var(--u, 1px)); left: calc(12 * var(--u, 1px)); z-index: 40; max-height: calc(100vh - calc(128 * var(--u, 1px))); overflow: auto; }
+.lesson-ask { width: calc(44 * var(--u, 1px)); height: calc(44 * var(--u, 1px)); border-radius: 50%; border: 1px solid var(--line); background: var(--card); color: var(--hot); display: grid; place-items: center; cursor: pointer; box-shadow: 0 calc(2 * var(--u, 1px)) calc(8 * var(--u, 1px)) rgba(0, 0, 0, 0.35); }
+.lesson-ask.lesson-float { position: fixed; bottom: calc(calc(10 * var(--u, 1px)) + env(safe-area-inset-bottom)); left: calc(calc(62 * var(--u, 1px)) + env(safe-area-inset-left)); z-index: 40; }
 .lesson-ask[hidden] { display: none; }
 /* With more than one lesson on the page, the cap opens their list just above it. */
-.lesson-menu { display: flex; flex-direction: column; gap: 4px; padding: 6px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); }
-.lesson-menu.lesson-float { position: fixed; bottom: calc(62px + env(safe-area-inset-bottom)); left: calc(62px + env(safe-area-inset-left)); z-index: 41; }
-.lesson-menu button { text-align: left; padding: 8px 12px; border: 0; border-radius: 8px; background: transparent; color: var(--ink); font: inherit; cursor: pointer; white-space: nowrap; }
+.lesson-menu { display: flex; flex-direction: column; gap: calc(4 * var(--u, 1px)); padding: calc(6 * var(--u, 1px)); border-radius: calc(12 * var(--u, 1px)); border: 1px solid var(--line); background: var(--card); box-shadow: 0 calc(2 * var(--u, 1px)) calc(8 * var(--u, 1px)) rgba(0, 0, 0, 0.35); }
+.lesson-menu.lesson-float { position: fixed; bottom: calc(calc(62 * var(--u, 1px)) + env(safe-area-inset-bottom)); left: calc(calc(62 * var(--u, 1px)) + env(safe-area-inset-left)); z-index: 41; }
+.lesson-menu button { text-align: left; padding: calc(8 * var(--u, 1px)) calc(12 * var(--u, 1px)); border: 0; border-radius: calc(8 * var(--u, 1px)); background: transparent; color: var(--ink); font: inherit; cursor: pointer; white-space: nowrap; }
 .lesson-menu button:hover, .lesson-menu button:focus-visible { background: color-mix(in srgb, var(--qs-main) 16%, transparent); }
 .lesson-menu[hidden] { display: none; }
 /* A course lesson's "You will learn" points at the start, and its "You can now" and the next lesson at the end (paths.ts) */
-#lesson .lesson-learn { margin: 6px 0; font-size: 13px; line-height: 1.4; color: var(--soft, inherit); }
-#lesson .lesson-learn ul { display: block; margin: 4px 0 0; padding-left: 18px; list-style: disc; }
-#lesson .lesson-learn li { display: list-item; padding: 0; margin: 2px 0; border: 0; background: none; color: inherit; font-weight: 400; }
-#lesson .lesson-learn p { margin: 4px 0; }
-#lesson .lesson-next { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; font-weight: 700; color: inherit; }
+#lesson .lesson-learn { margin: calc(6 * var(--u, 1px)) 0; font-size: calc(13 * var(--u, 1px)); line-height: 1.4; color: var(--soft, inherit); }
+#lesson .lesson-learn ul { display: block; margin: calc(4 * var(--u, 1px)) 0 0; padding-left: calc(18 * var(--u, 1px)); list-style: disc; }
+#lesson .lesson-learn li { display: list-item; padding: 0; margin: calc(2 * var(--u, 1px)) 0; border: 0; background: none; color: inherit; font-weight: 400; }
+#lesson .lesson-learn p { margin: calc(4 * var(--u, 1px)) 0; }
+#lesson .lesson-next { display: inline-flex; align-items: center; gap: calc(4 * var(--u, 1px)); margin-top: calc(4 * var(--u, 1px)); font-weight: 700; color: inherit; }

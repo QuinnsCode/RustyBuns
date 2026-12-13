@@ -4,6 +4,9 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Bucket, Rate } from "../packages/util/src/github-rate.ts";
+import { check, num, obj, raw, type Guard } from "../packages/util/src/guard.ts";
+
+const Entry = obj({ at: num(0, Infinity), value: raw });
 
 export const DAY = 864e5;
 
@@ -14,15 +17,16 @@ export function cacheKey(kind: "search" | "meta" | "pkg", ...parts: (string | nu
   return `${kind}/${slug}-${hash}.json`;
 }
 
-/** JSON values on disk with the time they were written. `fresh` reads nothing but still writes. */
+/** JSON values on disk with the time they were written. `fresh` reads nothing but still writes. A value
+ *  that no longer fits `g` (an older run wrote another shape) reads as a miss. */
 export class Cache {
   constructor(readonly dir: string, readonly fresh = false, readonly now = () => Date.now()) {}
-  get<T>(key: string, ttlMs = Infinity): T | undefined {
+  get<T>(key: string, g: Guard<T>, ttlMs = Infinity): T | undefined {
     if (this.fresh) return undefined;
-    try {
-      const { at, value } = JSON.parse(readFileSync(join(this.dir, key), "utf8"));
-      return this.now() - at <= ttlMs ? value : undefined;
-    } catch { return undefined; }
+    let e;
+    try { e = check(Entry, JSON.parse(readFileSync(join(this.dir, key), "utf8"))); } catch { return undefined; }
+    if (!e || this.now() - e.at > ttlMs) return undefined;
+    try { return g(e.value); } catch { return undefined; }
   }
   set(key: string, value: unknown) {
     const f = join(this.dir, key);

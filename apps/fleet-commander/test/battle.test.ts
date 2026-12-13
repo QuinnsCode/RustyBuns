@@ -16,7 +16,8 @@ test("commanded, the fleet burns the base; left alone, the flagship dies", () =>
     const led = battle({ seed: 8, kind: "assault", strength: 2, temper });
     run(led, 600, (w) => autoCommander(w));
     expect([temper, led.outcome]).toEqual([temper, "win"]);
-    expect(led.planet.base <= 0 || !led.ships.some((s) => s.side === "rim" && !s.dead)).toBe(true);
+    // Their tenders don't fight, so one left afloat doesn't count (#7706).
+    expect(led.planet.base <= 0 || !led.ships.some((s) => s.side === "rim" && !s.dead && s.kind !== "tender")).toBe(true);
 
     const idle = battle({ seed: 8, kind: "assault", strength: 2, temper });
     run(idle, 600);
@@ -27,6 +28,8 @@ test("commanded, the fleet burns the base; left alone, the flagship dies", () =>
 test("a pincer holds both arms at the flanks, then both run in together and split the shields", () => {
   // Seed 2 holds both arms against every temper; on seed 3 a probing screen catches an arm at the flank (#6892).
   const w = battle({ seed: 2, kind: "assault", strength: 2, temper: "cagey" });
+  // The hold, not the yards: with its stock spent on fresh fighters the Liberation wipes an arm at the flank (#7728).
+  w.supply.rim = 0;
   run(w, 8);
   const carrier = rim(w, "carrier");
   const fl = flagship(w)!;

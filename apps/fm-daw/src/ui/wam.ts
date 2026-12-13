@@ -16,6 +16,8 @@ import { speakers } from "../sound-card.ts";
 /** The modules FM DAW carries itself: no site to trust, and there with no network. `effect`: one for a track's Insert. */
 export const BUILT_IN: Record<string, { name: string; effect?: boolean; load: () => Promise<unknown> }> = {
   "builtin:tone": { name: "Test Tone (web)", load: () => import("../wam/tone.ts") },
+  // recorded piano notes, streamed from /samples/ (#7998)
+  "builtin:grand": { name: "Grand piano (sampled)", load: () => import("../wam/sampler.ts") },
   "builtin:gain": { name: "Gain (web)", effect: true, load: () => import("../wam/gain.ts") },
 };
 const builtIns = (effect: boolean): PluginChoice[] => Object.entries(BUILT_IN).filter(([, b]) => !!b.effect === effect).map(([path, b]) => ({ path, index: 0, name: b.name, vendor: "FM DAW", web: true }));
@@ -46,10 +48,11 @@ export interface Fader { gain: { value: number; setTargetAtTime(v: number, at: n
 interface WamInstance { audioNode: WamNode; descriptor?: unknown; createGui?: () => Promise<unknown>; destroyGui?: (el: Element) => void }
 export interface WamClass { createInstance(groupId: string, ctx: unknown): Promise<unknown> }
 
-const has = <K extends string>(v: unknown, ...keys: K[]): v is { [P in K]: unknown } => (typeof v === "object" || typeof v === "function") && v !== null && keys.every((k) => k in v);
-const isClass = (v: unknown): v is WamClass => has(v, "createInstance") && typeof v.createInstance === "function";
+/** A WAM class: its static `createInstance`. */
+const isClass = (v: unknown): v is WamClass =>
+  (typeof v === "object" || typeof v === "function") && v !== null && "createInstance" in v && typeof v.createInstance === "function";
 const NODE = ["connect", "getParameterInfo", "getParameterValues", "setParameterValues", "scheduleEvents", "destroy"] as const;
-const isInstance = (v: unknown): v is WamInstance => has(v, "audioNode") && has(v.audioNode, ...NODE) && NODE.every((k) => typeof field(v.audioNode, k) === "function");
+const isInstance = (v: unknown): v is WamInstance => NODE.every((k) => typeof field(field(v, "audioNode"), k) === "function");
 
 /** A slider's number on the desk: a WAM names its sliders with text, a track keeps numbers (FNV-1a of the name). */
 export function paramId(name: string): number {
@@ -170,7 +173,7 @@ export class WamRack {
   /** The module's plugin class, or why the address isn't one. */
   private async module(url: string): Promise<WamClass | string> {
     const mod = await (BUILT_IN[url]?.load() ?? this.d.load(url));
-    const cls = has(mod, "default") ? mod.default : null;
+    const cls = field(mod, "default");
     return isClass(cls) ? cls : "that address isn't a Web Audio Module";
   }
 

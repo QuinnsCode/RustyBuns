@@ -2,8 +2,10 @@
 // gear you play in front of Q Amp's amp with its knobs, and the boards people get
 // wrong come back as reasons instead of noise.
 import { expect, setDefaultTimeout, test } from "bun:test";
-import { AMPS } from "../src/circuit/amps.ts";
-import { bench } from "../src/circuit/bench.ts";
+import { AMPS, PEDALS } from "../src/circuit/amps.ts";
+import { bench, swapWontPlay } from "../src/circuit/bench.ts";
+import { BOARDS } from "../src/circuit/circuits.ts";
+import { RING } from "../src/circuit/effects.ts";
 import { applySettings } from "../src/amp/live.ts";
 import board from "../circuits/bench-drive.circuit.json";
 
@@ -75,4 +77,18 @@ test.each([
   const b = bench(json, o);
   expect(b.ok).toBe(false);
   if (!b.ok) expect(b.why.join("\n")).toContain(why);
+});
+
+// Q Boost, Q Ring and Q Sustain (#7571): each board on the bench with every pot down, centred and up, and each pedal
+// in Q Amp with its knob at 0, 5 and 10: it settles, something reaches OUT, and nothing blows up.
+test.each([
+  ["boost", {}, ["RV2"]],
+  ["ring", RING, ["RV2"]],
+  ["sustain", { supplies: { V9: 9 } }, ["RV1", "RV2", "RV3"]],
+] as const)("Q %s plays on the bench at every knob, and in Q Amp at every turn of its own", (id, o, pots) => {
+  const b = bench(BOARDS[id], { ...o, name: id });
+  expect(b.ok ? b.pedal.knobs.map((k) => k.name) : b.why).toEqual([...pots]);
+  const def = PEDALS.find((p) => p.id === id);
+  if (!def) throw new Error(`no pedal ${id}`);
+  expect(swapWontPlay(def, {})).toEqual([]);
 });

@@ -40,3 +40,19 @@ test("a page that loads on the second try returns its view, still open", async (
   await openViewWith(make, "http://x/", 30, 2, restart);
   expect(made).toEqual({ views: 2, closed: 1, restarts: 1 });
 });
+
+test("the retry after a restart waits for the old browser to die, so its view isn't a tab in the killed one (#7744)", async () => {
+  // Like Bun.WebView.closeAll(): Chrome is killed now, and a view made before the next event-loop turn is in it.
+  let dying = false;
+  let n = 0;
+  const made = { views: 0, closed: 0, restarts: 0 };
+  const make = () => {
+    made.views++;
+    const inDying = dying;
+    const navigate = () => (inDying ? Promise.reject(new Error("Chrome killed by signal 9")) : ++n === 1 ? new Promise<void>(() => {}) : Promise.resolve());
+    return { navigate, close: () => { made.closed++; } } as unknown as InstanceType<typeof Bun.WebView>;
+  };
+  const restart = () => { made.restarts++; dying = true; setTimeout(() => { dying = false; }, 0); };
+  await openViewWith(make, "http://x/", 30, 2, restart);
+  expect(made).toEqual({ views: 2, closed: 1, restarts: 1 });
+});

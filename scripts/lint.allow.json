@@ -1,1 +1,140 @@
-{}
+{
+  "apps/agent-office/codesplitter/hint.ts": {
+    "anti-slop/no-unsafe-dictionary-type": 1
+  },
+  "apps/agent-office/live/brawl.ts": {
+    "anti-slop/no-unsafe-dictionary-type": 1
+  },
+  "apps/codesplitter/cli.ts": {
+    "anti-slop/no-unsafe-dictionary-type": 1
+  },
+  "apps/codesplitter/src/agent-routes.ts": {
+    "anti-slop/no-unsafe-dictionary-type": 1
+  },
+  "apps/codesplitter/src/cloudflare.d.ts": {
+    "anti-slop/no-unsafe-dictionary-type": 1
+  },
+  "apps/codesplitter/src/codemode.ts": {
+    "anti-slop/no-unsafe-dictionary-type": 1
+  },
+  "apps/codesplitter/src/deps.ts": {
+    "anti-slop/no-unsafe-dictionary-type": 7
+  },
+  "apps/codesplitter/src/fit.ts": {
+    "anti-slop/no-unsafe-dictionary-type": 3
+  },
+  "apps/codesplitter/src/gitpath/three.d.ts": {
+    "anti-slop/no-unsafe-dictionary-type": 28
+  },
+  "apps/codesplitter/src/insights.ts": {
+    "anti-slop/no-unsafe-dictionary-type": 1
+  },
+  "apps/codesplitter/src/mcp-tools.ts": {
+    "anti-slop/no-unsafe-dictionary-type": 2
+  },
+  "apps/codesplitter/src/privacy.ts": {
+    "anti-slop/no-unsafe-dictionary-type": 1
+  },
+  "apps/codesplitter/src/repos.ts": {
+    "anti-slop/no-unsafe-dictionary-type": 2
+  },
+  "apps/codesplitter/src/usage.ts": {
+    "anti-slop/no-unsafe-dictionary-type": 1
+  },
+  "apps/codesplitter/src/util.ts": {
+    "anti-slop/no-unsafe-dictionary-type": 1
+  },
+  "apps/codesplitter/src/watch.ts": {
+    "anti-slop/no-unsafe-dictionary-type": 1
+  },
+  "apps/eqosys/src/tools.ts": {
+    "anti-slop/no-unsafe-dictionary-type": 2
+  },
+  "apps/frameworks/elysia-conduit/rustybuns/cloudflare.d.ts": {
+    "anti-slop/no-unsafe-dictionary-type": 1
+  },
+  "apps/meshy-studio/engine/presets.ts": {
+    "anti-slop/no-unsafe-dictionary-type": 3
+  },
+  "apps/meshy-studio/engine/workspace.ts": {
+    "anti-slop/no-unsafe-dictionary-type": 1
+  },
+  "apps/meshy-studio/src/OptionFields.tsx": {
+    "anti-slop/no-unsafe-dictionary-type": 2
+  },
+  "apps/park-hide-seek/src/hunt/game.ts": {
+    "anti-slop/no-unsafe-dictionary-type": 2
+  },
+  "apps/park-hide-seek/src/weather.ts": {
+    "anti-slop/no-unsafe-dictionary-type": 1
+  },
+  "apps/qcrm/src/app/api-commands.ts": {
+    "anti-slop/no-unsafe-dictionary-type": 1
+  },
+  "apps/qcrm/src/app/Crm.tsx": {
+    "anti-slop/no-unsafe-dictionary-type": 3
+  },
+  "apps/qcrm/src/mcp-tools.ts": {
+    "anti-slop/no-unsafe-dictionary-type": 1
+  },
+  "apps/terraviz-demo/sphere/tours.ts": {
+    "anti-slop/no-unsafe-dictionary-type": 1
+  },
+  "apps/tscircuit-desktop/desktop/host.ts": {
+    "anti-slop/no-unsafe-dictionary-type": 2
+  },
+  "packages/cli/src/glue/fit.ts": {
+    "anti-slop/no-unsafe-dictionary-type": 1
+  },
+  "packages/cli/src/glue/port-vite.ts": {
+    "anti-slop/no-unsafe-dictionary-type": 1
+  },
+  "packages/cli/src/wrangler.ts": {
+    "anti-slop/no-unsafe-dictionary-type": 1
+  },
+  "packages/cms/src/index.ts": {
+    "anti-slop/no-unsafe-dictionary-type": 1
+  },
+  "packages/cms/src/locale.ts": {
+    "anti-slop/no-unsafe-dictionary-type": 4
+  },
+  "packages/ops/src/index.ts": {
+    "anti-slop/no-unsafe-dictionary-type": 1
+  },
+  "packages/ports/src/index.ts": {
+    "anti-slop/no-unsafe-dictionary-type": 1
+  },
+  "packages/shell-bun/src/bindings/worker-loader.ts": {
+    "anti-slop/no-unsafe-dictionary-type": 1
+  },
+  "packages/shell-bun/src/guard.ts": {
+    "anti-slop/no-unsafe-dictionary-type": 2
+  },
+  "packages/shell-bun/src/shims.ts": {
+    "anti-slop/no-unsafe-dictionary-type": 2
+  },
+  "packages/util/src/avatar.ts": {
+    "anti-slop/no-unsafe-dictionary-type": 1
+  },
+  "packages/util/src/codemode.ts": {
+    "anti-slop/no-unsafe-dictionary-type": 1
+  },
+  "packages/util/src/commands.ts": {
+    "anti-slop/no-unsafe-dictionary-type": 1
+  },
+  "packages/util/src/guard.ts": {
+    "anti-slop/no-unsafe-dictionary-type": 2
+  },
+  "packages/util/src/http.ts": {
+    "anti-slop/no-unsafe-dictionary-type": 3
+  },
+  "packages/util/src/index.ts": {
+    "anti-slop/no-unsafe-dictionary-type": 1
+  },
+  "scripts/cli-bad-inputs.ts": {
+    "anti-slop/no-unsafe-dictionary-type": 2
+  },
+  "scripts/site/codesplitter.ts": {
+    "anti-slop/no-unsafe-dictionary-type": 4
+  }
+}

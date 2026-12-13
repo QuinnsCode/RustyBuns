@@ -1,0 +1,47 @@
+{
+  "id": "uart",
+  "name": "UART (serial port)",
+  "kind": "idea",
+  "unit": "computer",
+  "level": "core",
+  "nephew": "A UART is like two friends flashing a torch across the street in a code they agreed on beforehand: 'I'll flash one bit every second, and I'll always start with a dark blink so you know a letter is coming.' There's no shared clock, just a shared speed and a start signal.",
+  "pitch": "The UART is the oldest and simplest serial link and still everywhere: it is the debug console of every microcontroller, the wire inside GPS modules and Bluetooth chips, and the physical layer of MIDI. It teaches asynchronous timing, framing and baud rate, and why two clocks that are 'almost the same' are good enough for a few bits.",
+  "how": [
+    "A UART sends bytes one bit at a time on a single wire (TX), and receives on another (RX). There's no clock wire. Instead both sides agree on a bit rate, the baud rate, such as 9600 or 115200 bits per second, and each uses its own clock to time the bits. That is what asynchronous means.",
+    "When idle the line sits high. A byte starts with a start bit, a low for one bit time, which gives the receiver a falling edge to sync to. Then come the data bits, usually 8, least significant first, then an optional parity bit, then one or more stop bits at high. The common setting '8N1' means 8 data bits, no parity, 1 stop bit: 10 bit times per byte.",
+    "The receiver watches for the falling edge of a start bit, waits half a bit time and checks the line is still low (so a spike isn't taken as a start), then samples once every bit time after that, in the middle of each bit. Real UARTs sample 16 times per bit and take a vote near the middle, which rejects noise.",
+    "Since the two clocks are independent, they drift. The receiver resyncs on every start bit, so errors only build up over one frame. By the last bit, the sampling point must still land inside it, so the two baud rates must match to within a few percent in total. That is why a UART runs from a crystal, and why some baud rates don't divide evenly from some clocks: 115200 from 16 MHz is off by about 2 %.",
+    "Inside the chip a UART is a shift register plus a baud-rate counter. To send, the CPU writes a byte to a register, and the hardware adds the start and stop bits and shifts it out; to receive, the shift register fills and raises a 'data ready' flag or interrupt. The CPU never times bits itself.",
+    "The logic levels vary. A microcontroller's UART pins use 0 V and 3.3 V or 5 V. Old RS-232 serial ports used about plus and minus 3 to 15 V, inverted, which needs a level shifter like a MAX232. MIDI sends the same 8N1 frames at 31,250 baud as a 5 mA current loop through an optocoupler, which keeps instruments' grounds apart and stops hum."
+  ],
+  "numbers": [
+    { "what": "8N1 frame", "value": "10 bits per byte", "note": "start + 8 data + stop" },
+    { "what": "115200 baud", "value": "11,520 bytes/s", "note": "8.68 us per bit" },
+    { "what": "MIDI rate", "value": "31,250 baud", "note": "32 us per bit, 320 us per byte" },
+    { "what": "MIDI note-on message", "value": "3 bytes, about 0.96 ms" },
+    { "what": "Total clock mismatch allowed", "value": "a few percent", "note": "keep each side under about 2 %" },
+    { "what": "RS-232 levels", "value": "+-3 to +-15 V", "note": "a 1 is negative" }
+  ],
+  "maths": [
+    { "name": "Byte rate", "formula": "bytes per second = baud / bits per frame", "means": "At 9600 baud with 8N1 frames: 9600 / 10 = 960 bytes a second." },
+    { "name": "Baud divisor (AVR)", "formula": "UBRR = f_clk / (16 x baud) - 1", "means": "For 9600 baud from 16 MHz: 16,000,000 / 153,600 - 1 = 103.2, round to 103, error about 0.2 %." },
+    { "name": "Baud error", "formula": "error = actual / wanted - 1", "means": "With UBRR = 8 at 16 MHz the actual rate is 111,111 against 115,200 wanted: about -3.5 %, which is why 115200 on a 16 MHz AVR uses double-speed mode (about +2.1 %)." }
+  ],
+  "sound": "MIDI is a UART. Every note from a classic 5-pin DIN keyboard is a few 8N1 bytes at 31,250 baud, received by a microcontroller UART through an optocoupler. That rate is why a chord's notes arrive slightly apart (about a millisecond each) and why dense controller data can make timing sloppy on old MIDI cables.",
+  "lab": "Connect an Arduino Uno to a computer and print to the serial monitor at 9600 baud; set the monitor to 4800 and see the garbage a baud mismatch makes. Put a logic analyser on TX and decode the frames: find the start bit, the LSB-first data and the stop bit. Then build a MIDI out: TX through a 220 ohm resistor to DIN pin 5, pin 4 through 220 ohms to 5 V, and send a note-on (0x90, 60, 100) at 31,250 baud to a synth.",
+  "mistakes": [
+    "UART data isn't sent most significant bit first; it goes out LSB first, which matters when you decode by eye.",
+    "TX connects to RX and RX to TX; wiring TX to TX is the most common reason two boards don't talk.",
+    "Baud isn't the same as bytes per second; each byte costs about 10 bit times with start and stop bits.",
+    "A PC's RS-232 port isn't safe to wire straight to a microcontroller pin; its levels are inverted and up to 15 V."
+  ],
+  "examples": ["ATmega328P USART0", "FT232RL USB-UART", "CH340G USB-UART", "CP2102 USB-UART", "MAX232 RS-232 driver", "16550 UART", "6N138 optocoupler (MIDI in)", "H11L1 optocoupler"],
+  "needs": ["shift-register", "microcontroller", "clock-and-timing", "optocoupler"],
+  "lessons": ["midi", "microcontroller", "firmware"],
+  "sources": [
+    { "title": "SparkFun: Serial Communication", "href": "https://learn.sparkfun.com/tutorials/serial-communication" },
+    { "title": "Wikipedia: Universal asynchronous receiver-transmitter", "href": "https://en.wikipedia.org/wiki/Universal_asynchronous_receiver-transmitter" },
+    { "title": "Wikipedia: MIDI", "href": "https://en.wikipedia.org/wiki/MIDI" },
+    { "title": "Microchip ATmega328P product page and datasheet", "href": "https://www.microchip.com/en-us/product/ATmega328P" }
+  ]
+}

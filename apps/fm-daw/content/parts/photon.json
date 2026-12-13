@@ -1,0 +1,47 @@
+{
+  "id": "photon",
+  "name": "Photon",
+  "kind": "idea",
+  "unit": "physics",
+  "level": "intro",
+  "nephew": "Light looks like a smooth stream, but it actually arrives in tiny packets, like rain that only ever falls in whole drops. Each drop of light is a photon, and its colour tells you how hard it hits: blue drops hit harder than red ones.",
+  "pitch": "The photon explains LEDs, photodiodes, solar cells, optocouplers and fibre links with one formula, E = h f. It is also the cleanest evidence students meet that the world is quantised, and they can measure Planck's constant themselves with a handful of LEDs and a meter.",
+  "how": [
+    "Light is an electromagnetic wave: electric and magnetic fields swinging back and forth, travelling at about 3 x 10^8 m/s. Its colour is its frequency. Red light swings about 460 trillion times a second, violet about 750 trillion. Radio, light and X-rays are all the same thing at different frequencies.",
+    "Around 1900 experiments showed that light gives up its energy in lumps. Shine dim ultraviolet on a clean metal and electrons pop out at once; shine bright red light and none come out at all, however bright. Brightness sets how many lumps arrive, but each lump's energy is fixed by the frequency. Einstein called the lumps light quanta; we call them photons.",
+    "The energy of one photon is E = h f, where h is Planck's constant. In handy units, E in electronvolts is about 1240 divided by the wavelength in nanometres. Red at 650 nm carries about 1.9 eV; blue at 450 nm about 2.75 eV. That is the same scale as the energy gaps in semiconductors, which is no coincidence.",
+    "An electron falling across an energy gap can give off a photon carrying that energy, and a photon carrying at least that energy can lift an electron across. An LED does the first: electrons fall across the gap of its semiconductor and the colour is set by the gap. A photodiode or solar cell does the second. Silicon's 1.12 eV gap means it only absorbs light shorter than about 1100 nm.",
+    "A photon has no mass but does carry momentum, p = h / lambda, so light can push gently on things. It is neither just a particle nor just a wave: it travels and interferes like a wave, and is absorbed one lump at a time like a particle. That two-sided behaviour is a simplification of quantum field theory, but it is enough for every circuit in this course.",
+    "Photons are why optical parts make such good isolators. An optocoupler sends a signal as light across a gap of plastic, so no current can flow between the two sides. Studio compressors use a light and a light-sensitive resistor to make gain changes smooth, and digital audio can travel as flashes of light down a fibre."
+  ],
+  "numbers": [
+    { "what": "Speed of light", "value": "2.998 x 10^8 m/s" },
+    { "what": "Photon energy rule of thumb", "value": "E (eV) = 1240 / wavelength (nm)" },
+    { "what": "Visible light", "value": "about 380 to 750 nm", "note": "about 3.3 eV at violet down to 1.65 eV at deep red" },
+    { "what": "Red LED forward voltage", "value": "about 1.8 to 2.1 V", "note": "close to its photon energy in eV" },
+    { "what": "Blue LED forward voltage", "value": "about 2.8 to 3.3 V" },
+    { "what": "Photons per second in 1 W of red light", "value": "about 3.3 x 10^18" }
+  ],
+  "maths": [
+    { "name": "Photon energy", "formula": "E = h f = h c / lambda", "means": "E in joules, h is Planck's constant, f the frequency, c the speed of light and lambda the wavelength. Shorter wavelength, more energy per photon." },
+    { "name": "Handy form", "formula": "E (eV) = 1240 / lambda (nm)", "means": "The same formula in electronics units. 620 nm is 2 eV." },
+    { "name": "Wave speed", "formula": "c = f lambda", "means": "Frequency times wavelength is always the speed of light in a vacuum." },
+    { "name": "Photon momentum", "formula": "p = h / lambda", "means": "Light carries momentum even with no mass, which is why it exerts a tiny pressure." }
+  ],
+  "sound": "Photons sit at the edges of the audio chain: the LED that lights a pedal's on switch, the light-and-photocell in an optical compressor, the optocouplers that keep MIDI gear from sharing grounds, and optical S/PDIF carrying digital audio between boxes as pulses of light.",
+  "lab": "Collect red, orange, green and blue LEDs. Put each in series with a 1 kilohm resistor on a 9 V battery and measure the voltage across the LED just as it starts to glow (or use the meter's diode test mode). Plot forward voltage against 1 / wavelength from the datasheet. The slope times the electron's charge, divided by the speed of light, gives a rough value of Planck's constant. Expect to be within 20 to 30 percent: real LEDs have extra losses.",
+  "mistakes": [
+    "Brighter light does not mean more energetic photons; it means more photons. Colour sets the energy of each one.",
+    "A photon is not a little ball of light with a size; it is a quantum of the field, absorbed at one spot but spread out like a wave in flight.",
+    "An LED's colour is not from a dye or filter; it comes from the energy gap of its semiconductor (white LEDs are blue chips with a yellow phosphor).",
+    "Radio waves and light are not different things; both are photons, radio ones just carry millions of times less energy each."
+  ],
+  "examples": ["Red 5 mm LED", "Blue 5 mm LED", "BPW34 photodiode", "6N138 optocoupler", "TOSLINK optical transmitter"],
+  "needs": ["quantum-levels"],
+  "lessons": ["electron", "bands"],
+  "sources": [
+    { "title": "OpenStax University Physics 3, chapter 6: Photons and Matter Waves", "href": "https://openstax.org/books/university-physics-volume-3/pages/6-introduction" },
+    { "title": "Wikipedia: Photon", "href": "https://en.wikipedia.org/wiki/Photon" },
+    { "title": "Wikipedia: Light-emitting diode", "href": "https://en.wikipedia.org/wiki/Light-emitting_diode" }
+  ]
+}

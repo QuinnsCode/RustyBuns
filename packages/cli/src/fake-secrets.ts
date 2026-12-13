@@ -2,6 +2,7 @@
 // and scripts/trial-github.ts: neither may ever use a real credential.
 import { readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { depsOf, readManifest } from "./manifest.ts";
 
 /** A plausible fake for a secret, by its name. Never real: enough for an app to boot logged-out. */
 export function fakeSecret(name: string): string | undefined {
@@ -45,8 +46,7 @@ export function declaredSecrets(dir: string): string[] {
   };
   walk(dir, 0);
   // SDKs that read their own variables, which the app's code never names
-  const pkg = (() => { try { return JSON.parse(readFileSync(join(dir, "package.json"), "utf8")); } catch { return {}; } })();
-  const deps = Object.keys({ ...pkg.dependencies, ...pkg.devDependencies });
+  const deps = Object.keys(depsOf(readManifest(dir) ?? {}));
   for (const [dep, vars] of Object.entries(IMPLICIT)) if (deps.some((d) => d === dep || d.startsWith(dep + "/"))) vars.forEach((v) => names.add(v));
   // `import.meta.env.VITE_${key}` reads a family of names, not one called VITE_
   return [...names].filter((n) => !n.endsWith("_")).sort();

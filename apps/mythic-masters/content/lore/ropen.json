@@ -1,0 +1,90 @@
+{
+  "id": "ropen",
+  "fate": "missing",
+  "cave": {
+    "region": "new-guinea-and-melanesia",
+    "how": "It roosted in the coral caves on the coast of Umboi Island. Deepcut's survey boat lit the cliffs one night. The next night there was a second light over the strait, and it did not come back."
+  },
+  "docs": [
+    {
+      "id": "umboi-tale",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Umboi Island tellers, as visitors reported them",
+      "title": "The light that crosses at night",
+      "when": "Told on Umboi; reported by visitors from the 1990s",
+      "text": "People on Umboi Island and around the Siassi islands off Papua New Guinea tell of the ropen, a flying creature seen at night as a light moving slowly over the water and the hills. Some say it eats fish, and some say it goes to graves. From the 1990s small expeditions from abroad went to the island to look for it. Some of them hoped it was a living pterosaur. They saw lights, or heard of them. No body or photograph has been found. Naturalists point to large night-flying animals of the region, such as flying foxes, and to seabirds like frigatebirds, which have long forked tails.",
+      "sources": [
+        "Jonathan Whitcomb, Searching for Ropens (2006)",
+        "Oral accounts from Umboi Island as reported by visitors; no early written source found"
+      ]
+    },
+    {
+      "id": "survey-lights",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Survey boat, Vitiaz Strait",
+      "title": "Night survey log, Umboi cliffs",
+      "when": "The wet season of the survey",
+      "text": "2100: cliff caves lit with the boat lamp for the seam survey. 2104: a light leaves cave 2. The light crosses the strait slowly. 2140: light returns to cave 2. Next night, 2100: two lights. One light is ours. One light is not on the manifest. 2300: second light last seen going east. Overburden in cave 2: none. Roost material in cave 2: none. CAUTION: The cargo boat to the works left at 2200 that night. Its lamp was not lit."
+    },
+    {
+      "id": "lantern-fare",
+      "kind": "log",
+      "from": "lamplighters",
+      "by": "Wren Ashby",
+      "title": "Radio log, the far lamps",
+      "when": "Two nights after",
+      "text": "Heard on the long band from a fisherman's set: a company boat with no lamp passed the islands going east. Something on deck glowed under a tarp. The fisherman says the glow was the colour of a lamp turned low. I have nobody out that far. Granny Tallow has nobody out that far. I am writing it down so somebody has."
+    },
+    {
+      "id": "missing-count",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Granny Tallow",
+      "title": "One light short",
+      "when": "Sung at the end of the counting song",
+      "text": "We had a name ready for it. Night Lamp.\nWe never got to give it.\nThe company lit the cliff, and then the cliff was dark.\nIf you see a slow light on the water, it is not a boat.\nTell the lamp people. Tell us.\nCount it missing. Count it one. Keep a candle in the window."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:UmboiNASA.jpg",
+      "what": "Umboi Island in the Vitiaz Strait, from the Space Shuttle",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:UmboiNASA.jpg",
+      "artist": "NASA Space Shuttle image STS50-99-748-47, http://eol.jsc.nasa.gov/",
+      "license": "Public domain"
+    },
+    {
+      "file": "File:Magnificent frigatebird tandem above Belize.jpg",
+      "what": "Frigatebirds in flight, long-winged with forked tails",
+      "kind": "kin",
+      "page": "https://commons.wikimedia.org/wiki/File:Magnificent_frigatebird_tandem_above_Belize.jpg",
+      "artist": "Virtual-Pano",
+      "license": "CC BY 4.0"
+    },
+    {
+      "file": "File:Polynesian flying fox (Pteropus tonganus) in flight Taveuni.jpg",
+      "what": "A Polynesian flying fox in flight, a large night flyer of the Pacific islands",
+      "kind": "kin",
+      "page": "https://commons.wikimedia.org/wiki/File:Polynesian_flying_fox_(Pteropus_tonganus)_in_flight_Taveuni.jpg",
+      "artist": "Charles J. Sharp",
+      "license": "CC BY-SA 4.0"
+    }
+  ],
+  "ties": [
+    {
+      "org": "deepcut",
+      "how": "Its survey boat lit the Umboi cliff caves, and a company cargo boat left with no lamp the night the roost went empty."
+    },
+    {
+      "org": "underkin",
+      "how": "Had the house name Night Lamp ready and never gave it. They count it missing."
+    },
+    {
+      "org": "lamplighters",
+      "how": "Wren Ashby logged a fisherman's report of a glow under a tarp on a company boat."
+    }
+  ]
+}

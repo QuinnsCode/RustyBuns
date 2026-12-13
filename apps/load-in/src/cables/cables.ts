@@ -561,8 +561,8 @@ export function plugged(w: World, c: Cables): { placed: Placed[]; runs: Cable[] 
 export function glowing(w: World, c: Cables): Vec[] {
   const h = inHand(c);
   if (!h || !assist("jackGlow")) return [];
-  const used = new Set(c.runs.flatMap((r) => [r.a, r.b].filter(isPlug).map((e) => e.plug.join(" "))));
-  return jacks(w).filter((j) => takes(w, h, j.owner, j.jack) && !used.has(`${j.owner} ${j.jack}`)).map((j) => j.at);
+  const used = new Set(c.runs.flatMap((r) => [r.a, r.b].flatMap((e) => isPlug(e) ? [e.plug.join(" ")] : [])));
+  return jacks(w).flatMap((j) => takes(w, h, j.owner, j.jack) && !used.has(`${j.owner} ${j.jack}`) ? [j.at] : []);
 }
 
 /** A breaker nothing in a small venue can trip, for the stops where breakers don't. */

@@ -1,0 +1,94 @@
+{
+  "id": "rougarou",
+  "fate": "missing",
+  "cave": {
+    "region": "bayou-and-everglades",
+    "how": "The drowned sinkhole. Deepcut drilled into the salt dome under the lake and the lake came in on top of them. The rougarou was in the drill crew's pen when the water came."
+  },
+  "docs": [
+    {
+      "id": "lent-tale",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Cajun and Creole tellers",
+      "title": "The loup-garou who keeps Lent",
+      "when": "Told since French Louisiana",
+      "text": "The rougarou is the Cajun loup-garou: a man with a wolf's head, or a wolf with a man's eyes, that walks the bayous at night. In many tellings it hunts Catholics who break Lent. A person becomes one through a curse, and the curse passes to whoever draws the rougarou's blood. The new one must keep the secret for a set time or the curse holds. Parents used it to keep children in after dark.",
+      "sources": [
+        "Barry Jean Ancelet, Cajun and Creole Folktales (1994)"
+      ]
+    },
+    {
+      "id": "grant-review",
+      "kind": "note",
+      "from": "institute",
+      "by": "Dr. Imogen Vale",
+      "title": "Grant review, the rougarou tag",
+      "when": "At Okeechobee",
+      "text": "Ms. Carrow requires the rougarou tagged by Friday. The second funder requires the rougarou delivered by Friday. These are different words. I asked Ms. Carrow which one is in the grant. She showed me a page I have not seen before. The page has the second funder's name on it. The name is Deepcut. I have stopped the tag. I have told Toby to go."
+    },
+    {
+      "id": "sinkhole-memo",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Site office, Seam 7",
+      "title": "Incident report, Seam 7",
+      "when": "The night the lake drained",
+      "text": "Drill reached the salt dome at 0412. Drill went through the roof of an old salt room. Lake water entered the room. The lake drained into the dome in three hours. Crew evacuated by the barge channel. Pen 7 was not evacuated. Pen 7 held one unit, wolf-headed, sedated. Pen 7 is under the new lake. Unit status: missing. NOTE: A crew member drew blood from the unit at intake. The crew member has asked for leave."
+    },
+    {
+      "id": "pirogue-song",
+      "kind": "song",
+      "from": "underkin",
+      "by": "The Wicks",
+      "title": "Who rides the flood",
+      "when": "Sung in pirogues",
+      "text": "The lake fell down the company's hole,\nthe barges went with it and came back up as bubbles.\nWe pole the sinkhole by the oil-lamp light,\nwe look for a wolf with a man's eyes, and we look for the man.\nThe Wicks say leave it. The Wicks say it bit the company.\nGranny says count it, so we count it: one, missing.\nAnd one more, a crew man, who will not come out of his house."
+    },
+    {
+      "id": "boudreaux-letter",
+      "kind": "letter",
+      "from": "lamp-oil",
+      "by": "Merchant Delphine Boudreaux",
+      "title": "To the Hatters, about the oil",
+      "when": "The week after",
+      "text": "The company bought forty drums of fish oil and paid in scrip. Scrip is no good in my shack, so they will pay again in money or they will burn in the dark. Then the lake fell into the ground. My lamps in the sinkhole stay lit for the cave people's boats. Last night one lamp went out and came back on by itself. Something on four feet, then two, went by it. It did not touch the oil. It looked at me like a man would."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Honey Island Swamp Tour, Louisiana July 2023 - 9.jpg",
+      "what": "Honey Island Swamp, Louisiana",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Honey_Island_Swamp_Tour,_Louisiana_July_2023_-_9.jpg",
+      "artist": "Daniel Lobo",
+      "license": "CC0"
+    },
+    {
+      "file": "File:Avery Island, Louisiana Salt Mine, USGS, 1933.jpg",
+      "what": "The salt mine under Avery Island, one of Louisiana's salt domes, in 1933",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Avery_Island,_Louisiana_Salt_Mine,_USGS,_1933.jpg",
+      "artist": "United States Department of the Interior",
+      "license": "Public domain"
+    }
+  ],
+  "ties": [
+    {
+      "org": "deepcut",
+      "how": "Held in Pen 7 when the drill broke into the salt dome. Now missing, and a crew man has its curse."
+    },
+    {
+      "org": "institute",
+      "how": "The grant review where Dr. Vale finds Deepcut's name on the grant."
+    },
+    {
+      "org": "underkin",
+      "how": "The Wicks pole the drowned sinkhole looking for it, and for the man."
+    },
+    {
+      "org": "lamp-oil",
+      "how": "Delphine Boudreaux keeps the sinkhole's lamps lit, and sees it go by."
+    }
+  ]
+}

@@ -162,10 +162,12 @@ const HELD_LISTED = 40;
 
 export function taskPrompt(path: string, task: string, conflicts: Conflict[] = [], notes: string[] = [], held: HeldLine[] = [], also: string[] = []): string {
   // With other files in front of it, each line says which file it's in.
-  const moved = conflicts.filter((c) => !c.held).map(({ op, now, path: p }) => {
+  const moved = conflicts.flatMap((c) => {
+    if (c.held) return [];
+    const { op, now, path: p } = c;
     const at = also.length ? ` in ${p ?? path}` : "";
-    return now === null ? `- a line you ${op.kind === "insert" ? "anchored an insert to" : "changed"}${at} was deleted by someone else`
-      : `- ${JSON.stringify(now.text)}${at} (changed by ${now.by}; you had ${op.kind === "set" ? JSON.stringify(op.text) : op.kind === "delete" ? "deleted it" : `inserted ${JSON.stringify(op.text)} after it`})`;
+    return [now === null ? `- a line you ${op.kind === "insert" ? "anchored an insert to" : "changed"}${at} was deleted by someone else`
+      : `- ${JSON.stringify(now.text)}${at} (changed by ${now.by}; you had ${op.kind === "set" ? JSON.stringify(op.text) : op.kind === "delete" ? "deleted it" : `inserted ${JSON.stringify(op.text)} after it`})`];
   });
   return [
     also.length ? `You are editing ${path}, and may edit ${also.join(", ")} too, in the current directory.` : `You are editing one file, ${path}, in the current directory.`,

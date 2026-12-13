@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { local as boot } from "./app-kit.ts";
 import { review } from "../src/deploy-review.ts";
-import { CONFIG_READ, KEEP, logStart, loginNote, preview, urlIn, type Run, type Runner } from "../src/preview.ts";
+import { CONFIG_READ, KEEP, logStart, loginNote, preview, STEPS, urlIn, type Run, type Runner } from "../src/preview.ts";
 
 // These run the app end to end (real git, password hashes, in-process D1): fine alone,
 // but a full run on a busy machine can stretch one past bun's 5s default.
@@ -249,4 +249,55 @@ test("over the preview limit, one queues: the replay starts the run, and the pag
   // The profile's list names it, and links to the repo whose page follows the run.
   const { jobs } = (await (await call("ryan", "/api/jobs")).json()) as any;
   expect(jobs[0]).toMatchObject({ what: "preview of ryan/lab", result: { owner: "ryan", name: "lab" } });
+});
+
+test("a folder mirror's deploy installs with the monorepo's workspace packages laid out around the folder (#3392)", async () => {
+  const fs = await import("node:fs"), { join } = await import("node:path"), os = await import("node:os");
+  const tmp = fs.mkdtempSync(join(os.tmpdir(), "folder-deploy-"));
+  const sh = async (cmd: string[], cwd = tmp) => {
+    const p = Bun.spawn(cmd, { cwd, stdout: "pipe", stderr: "pipe", env: { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" } });
+    const [code, out] = await Promise.all([p.exited, new Response(p.stdout).text()]);
+    if (code) throw new Error(`${cmd.join(" ")} failed`);
+    return out.trim();
+  };
+  // The mirror: the folder alone on main, and its workspace package beside it at refs/folder-deps/main, as mirror.ts keeps them.
+  const remote = join(tmp, "remote.git"), work = join(tmp, "work");
+  await sh(["git", "init", "--quiet", "--bare", "-b", "main", remote]);
+  fs.mkdirSync(work);
+  await sh(["git", "init", "--quiet", "-b", "main"], work);
+  fs.writeFileSync(join(work, "package.json"), '{"dependencies":{"@x/a":"workspace:*"}}');
+  await sh(["git", "add", "."], work);
+  await sh(["git", "commit", "--quiet", "-m", "app"], work);
+  fs.rmSync(join(work, "package.json"));
+  fs.mkdirSync(join(work, "packages/a"), { recursive: true });
+  fs.writeFileSync(join(work, "packages/a/package.json"), '{"name":"@x/a"}');
+  fs.writeFileSync(join(work, "package.json"), '{"workspaces":["packages/*","apps/*"]}');
+  await sh(["git", "add", "-A"], work);
+  const tree = await sh(["git", "write-tree"], work);
+  const deps = await sh(["git", "commit-tree", tree, "-m", "workspace dependencies of apps/park at abc1234"], work);
+  await sh(["git", "push", "--quiet", remote, "main", `${deps}:refs/folder-deps/main`], work);
+
+  // Git, mv and tar run for real; bun and the deploy are faked, and say where install ran and what it saw.
+  let installedIn = "";
+  const runner: Runner = {
+    workdir: join(tmp, "run"),
+    exec: async (cmd, cwd, out) => {
+      if (cmd[0] === "bun" && cmd[1] === "install") { installedIn = cwd; return 0; }
+      if (cmd[0] === "bun" && cmd[1] === "-e") { out(CONFIG); return 0; }
+      if (cmd[0] === "bun") { out('{ url: "https://park.workers.dev" }\n'); return 0; }
+      const p = Bun.spawn(cmd, { cwd, stdout: "pipe", stderr: "pipe" });
+      const [code, o, e] = await Promise.all([p.exited, new Response(p.stdout).text(), new Response(p.stderr).text()]);
+      out(o + e);
+      return code;
+    },
+    fetch: async () => ({ status: 200 }),
+  };
+  fs.mkdirSync(runner.workdir!);
+  const run: Run = { id: "f", at: 0, stage: "preview-f", steps: STEPS.map((key) => ({ key, status: "waiting" as const, out: "" })), done: false };
+  await preview(runner, remote, run);
+  expect(run.steps[0]!.status).toBe("done");
+  expect(installedIn).toBe(join(tmp, "run/repo/apps/park"));
+  expect(fs.existsSync(join(tmp, "run/repo/packages/a/package.json"))).toBe(true);
+  expect(fs.readFileSync(join(tmp, "run/repo/package.json"), "utf8")).toContain("workspaces");
+  fs.rmSync(tmp, { recursive: true, force: true });
 });

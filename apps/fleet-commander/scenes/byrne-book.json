@@ -1,0 +1,21 @@
+{
+  "id": "byrne-book",
+  "about": "The second system. Fleet Admiral Brann fights by the book and the book loses a destroyer; you, a recruit at the table's side, read why out loud.",
+  "seconds": 13,
+  "order": 30,
+  "cast": { "admiral": "bridge.commander", "you": "bridge.aside", "tactical": "pit.tactical", "table": "bridge.table" },
+  "assets": { "set.bridge": "bridge.floor", "prop.holotable": "bridge.table", "cast.admiral": "bridge.commander", "cast.commander": "bridge.aside", "cast.officer.tactical": "pit.tactical", "prop.console": "pit.tactical.screen" },
+  "takes": [
+    { "shot": "push", "seconds": 3.2, "subject": "tactical", "far": 3, "near": 2, "toward": -2.4, "height": 1.7, "look": 1.4, "lens": 40 },
+    { "shot": "overShoulder", "seconds": 3, "subject": "you", "look": "admiral" },
+    { "shot": "push", "seconds": 3.6, "subject": "you", "far": 2.6, "near": 1.4, "toward": 0, "height": 1.66, "look": 1.6, "lens": [ 36, 30 ], "slow": 0.8 },
+    { "shot": "push", "seconds": 3.2, "subject": "admiral", "far": 2.4, "near": 1.8, "toward": 0, "height": 1.7, "look": 1.6, "lens": 34 }
+  ],
+  "events": [
+    { "at": 0.2, "card": { "text": "Lost: the Calder", "sub": "Lance-class destroyer · shields split bow and stern" }, "seconds": 2.8 },
+    { "at": 0.6, "line": { "who": "Tactical", "text": "The Calder is gone, Admiral. Hit at both ends inside four seconds." }, "seconds": 2.6 },
+    { "at": 3.4, "line": { "who": "Fleet Admiral Brann", "text": "Close the line on her gap. By the book." }, "seconds": 2.6 },
+    { "at": 6.4, "line": { "who": "Recruit Arvale", "text": "They split her from both ends, sir. Close the line and they split the next one the same way." }, "seconds": 3.4 },
+    { "at": 10, "line": { "who": "Fleet Admiral Brann", "text": "Noted, Recruit. Close the line." }, "seconds": 2.8 }
+  ]
+}

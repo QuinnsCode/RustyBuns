@@ -25,7 +25,10 @@ export const UNCHECKED = "no page is open: saved, but not run, so errors can't b
 const Holds = arr(obj({ id: str(64), at: int(0, Number.MAX_SAFE_INTEGER) }), 8, { drop: true });
 const HELD_MAX = 2;
 
-const HEARD = "h:heard", AFTER = "h:after", HELD = "h:held";
+const HEARD = "h:heard", AFTER = "h:after", HELD = "h:held", BACK = "h:back";
+/** Where the last Undo with no page open went back to: the world it left (`after`) and the repo commit it read. */
+const Back = obj({ after: str(64), commit: str(64) });
+const UNDO = "page_undo";
 const hashOf = (page: Page) => sha256(JSON.stringify([page.backdrop ?? "", Object.entries(page.files).sort(([a], [b]) => (a < b ? -1 : 1))]));
 
 export type Done = { ok: true; result: unknown } | { ok: false; error: string; status: number };
@@ -36,7 +39,7 @@ export class Home {
   // A bot or a script: a burst of 20 changes, then one every two seconds.
   private bucket: TokenBucket;
   readonly uploads = fileBucket();
-  /** The world before the last build made here, for one Undo. */
+  /** The world before the last build made here, for one Undo when the room's repo can't say (see `back`). */
   private before: Saved;
 
   constructor(private kv: Kv, private saved: Saved, private room: string, readonly models: Models | null, private now = Date.now) {
@@ -111,24 +114,40 @@ export class Home {
     const reads = name === READ.name || name === READ_FILE.name;
     if (!reads && name !== "page_status" && !this.bucket.take(this.now())) return { ok: false, status: 429, error: "too many builds with no page open: wait a few seconds" };
     const page = (await this.saved.read()) ?? starter;
-    // Only a build made here can be taken back here: a page's own changes since are its own to undo.
-    const mine = (await this.kv.get([AFTER])).get(AFTER) === (await hashOf(page));
-    const previous = mine ? await this.before.read() : null;
+    const undo = name === UNDO, back = undo ? await this.back(page) : null;
     let a: ReturnType<typeof answer>;
-    try { a = answer({ page, past: previous ? [previous] : [] }, name, args, [UNCHECKED]); }
+    try { a = answer({ page, past: back ? [back.page] : [] }, name, args, [UNCHECKED]); }
     catch (e) { return { ok: false, status: 422, error: e instanceof Error ? e.message : String(e) }; }
     if (!a.ok) return { ok: false, status: 422, error: a.error ?? "refused" };
     const next = a.model.page;
     if (next !== page) {
       const refused = await this.saved.write(next, this.room);
       if (refused) return { ok: false, status: 507, error: refused };
-      await this.before.write(page);
-      await this.kv.put({ [FRESH]: true, [PICTURE_DUE]: true, [AFTER]: await hashOf(next) });
+      // An Undo moves no Undo point of its own: the next one goes on back from where it went, never forward again.
+      if (undo) await this.kv.put({ [FRESH]: true, [PICTURE_DUE]: true, ...(back?.commit ? { [BACK]: { after: await hashOf(next), commit: back.commit } } : {}) });
+      else {
+        await this.before.write(page);
+        await this.kv.put({ [FRESH]: true, [PICTURE_DUE]: true, [AFTER]: await hashOf(next) });
+      }
     }
     const result = typeof a.result === "object" && a.result !== null ? a.result : {};
     // A world_build or world_edit that couldn't be done says why in its errors: nothing was saved to note.
     const failed = next === page && BUILD_TOOLS.some((t) => t.name === name) && "ok" in result && result.ok === false;
     return { ok: true, result: reads || failed ? result : { ...result, note: name === "page_status" ? "no page is open: nobody sees this" : UNCHECKED } };
+  }
+
+  /** What an Undo with no page open goes back to. The room's repo keeps every version, so it reads the one before
+   *  from there (#6758), going on back from the last Undo's commit while the world is still what that Undo left.
+   *  Without a repo (or a world the repo never had) only a build made here can be taken back, one step. */
+  private async back(page: Page): Promise<{ page: Page; commit: string | null } | null> {
+    const hash = await hashOf(page), s = await this.kv.get([AFTER, BACK]);
+    const last = check(Back, s.get(BACK));
+    let kept = await this.saved.older(this.room, last?.after === hash ? last.commit : null);
+    // A change the repo was sent but didn't keep (the same world again): the tip is this world, so one more back.
+    if (kept && (await hashOf(kept.page)) === hash) kept = await this.saved.older(this.room, kept.commit);
+    if (kept) return kept;
+    const before = s.get(AFTER) === hash ? await this.before.read() : null;
+    return before && { page: before, commit: null };
   }
 
   /** `world_files`: the models beside the world. */

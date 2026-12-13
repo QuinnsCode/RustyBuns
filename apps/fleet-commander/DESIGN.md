@@ -28,6 +28,39 @@ This replaces the 2026-11-30 carrier-war ruling that both sides launch at the st
 - The wing is the unit. This is the loop of every battle, not a mode: on now in the quick battle and the Armada
   (`World.hunt`). The Chase, the lessons and the Theater still launch at the start.
 
+## The owner's turn (2026-12-09): the bridge, the reach, the supply line, the yards
+
+The owner: a cold, patient strategist on the bridge, officers at their screens, and orders that pop up as cutscenes at
+each turn of a battle and after it; ranges you can see and grow; resupply ships brought in; and unit production the
+big-RTS way. Built so far, and what comes next:
+
+- **The bridge at its orders (built).** Short scenes at battle stations, the Chase's line, their first shields
+  down, our hull at half, our first wing lost, and the debrief (`scenes/orders-*.json`, `debrief-*.json`). An officer
+  asks the obvious thing; the Commander answers with the cold one; the order goes out on a console card. The voice:
+  never raised, never thanks anyone mid-battle, reads the enemy's next move out loud, spends losses as openings, and
+  keeps the log by name afterwards.
+- **Reach (built).** Every hull shows its reach on the table: gun, point defence and (in the fog) sensor rings, faint
+  for all, bright for the picked. Reach is the refit path between systems: each tier (I, II, III) grows the gun ring
+  12% and costs a watch of their rally. A torpedo ring is still to come.
+- **The supply line (built, #7706).** A tender comes in through the lane when called, docks beside a hull, restocks
+  torpedoes, rearms wings on the spot and patches shields; it carries supply. It is slow and soft, so guarding it is a
+  play (escort), and killing theirs is one too.
+- **The yards (built, #7705).** Carriers and the flagship build wings from a queue (Dart, Maul, Warden, and Kite in the
+  Theater), each with a cost in supply and a build time, shown on the ship's card; with one picked, 1 2 3 queue. Up to 5
+  queued; a finished wing waits on deck. Supply is `World.supply` in every battle (12 a side to start a quick battle,
+  the Armada or the Chase; none in the lessons), and the Liberation's yards queue by temper (`TEMPER_YARD`) to replace what they lose, never past the wings they started with, and not on a carrier spooling its jump. The plain commander (`autoCommander`) keeps the flagship's yard busy too, Mauls and Darts in turn. Supply comes only from tenders and held strongpoints:
+  there is still no mining. This supersedes the 2026-12-02 "no economy" ruling: the owner asked for production, and a
+  supply line you have to guard is the economy.
+
+**The story, system by system** (the Chase, Alkatra to Evercore): Alkatra, you stand at the table as a Recruit while
+Fleet Admiral Brann fights by the book; Byrne, his book loses a ship and your read would have saved it; Corvanth, the
+Director gives you the flag destroyer and a flag captain who has served under three commanders and trusts none of
+them; Datrino, the Vox of Lumaria speaks to every ship in the system and you answer with a battle, not a speech, and
+the flag captain starts reading the enemy the way you do; Evercore, the Sovereign, the pass, and the order that ends
+the chase. Each system adds its own `orders-*` scenes over the shared ones. Built (#7708): `byrne-book`, `corvanth-question`,
+`datrino-broadcast`, `datrino-right-call` and `last-order`; the flag captain is Captain Ilse Marrow (`cast.flagcaptain`),
+a name the owner may change.
+
 ## Pillars
 
 1. **You are the admiral, not the pilot.** You never fly a fighter. You watch wings go out like sparks and you choose
@@ -70,7 +103,8 @@ These are the bones. Every taste option below changes how they look or are named
 | Sensors and the fog | Every hull and wing sees so far (`SENSOR`), and a held strongpoint listens. Rifts hide what is in them from all but scouts and the sensor ship; the star's heat shear from all but the sensor ship. Point blank, anything shows; firing gives a ship away for 4 s, except in a rift, which swallows the flash. An ambusher sees into the veil it hides in, a mine in a veil shows only to an eye that sees into it, and guns the target can't see hit harder and mostly past its shields (`DARK`): go into a rift blind and you are shot from the dark. What you lost sight of stays as a last-known ring. | `sensors`, `Veil`, `Field.sees`, `Field.known` |
 | Ping | The sensor ship lights up everything within 4.2k for 8 s, veils and mines too; the Liberation hears it from anywhere for 15 s. Every 35 s. | `ping` |
 | Mines | The Liberation sows them round what it holds; a hull that touches one takes 520 (much of it past the shields). Point defence clears the ones its side can see. | `Mine`, `mines` |
-| Strongpoint and supply | Hulls inside, none of theirs: the hold swings your way in 20 s. Held, it pays 0.25 supply a second. Supply buys a wing from the flagship's hangar, or thermal sensors (+1 to every sensor). Hold all four for 60 s and the system falls. | `Strongpoint`, `requisition` |
+| Strongpoint and supply | Hulls inside, none of theirs: the hold swings your way in 20 s. Held, it pays 0.25 supply a second. Supply builds wings in the yards, or buys thermal sensors (+1 to every sensor). Hold all four for 60 s and the system falls. | `Strongpoint`, `addSupply`, `fitSensors` |
+| Yard | A carrier, a station or the flagship builds wings from a queue of up to 5, each paid in supply when queued and built over its time; done, it waits on deck in the hunt. Every battle has supply; the lessons start with none. | `YARD`, `queueWing`, `cancelWing`, `Ship.queue` |
 
 ## The Theater (the owner's turn, 2026-11-23)
 

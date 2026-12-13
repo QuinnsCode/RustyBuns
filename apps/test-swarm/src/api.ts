@@ -7,13 +7,17 @@ export const Sha = str(40, { min: 40, re: /^[0-9a-f]{40}$/ });
 /** One row of what scripts/ci-apps.ts lists: "typecheck", an app ("codesplitter"), or an app's shard ("codesplitter:2/3"). */
 export const Suite = str(80, { re: /^[a-z0-9][a-z0-9:/._-]*$/ });
 
+/** A branch of the repo itself (refs/heads/<it>): a runner fetches only this, so a fork's commit (GitHub serves those
+ *  under refs/pull/) can't be run by naming its SHA. No leading dash, no "..", no spaces or ref-special characters. */
+export const Branch = str(200, { min: 1, re: /^(?!-)(?!.*\.\.)(?!.*\/\/)[A-Za-z0-9._/-]+(?<![./])$/ });
+
 /** POST /enqueue: every suite this SHA needs green. Enqueuing a SHA again adds suites and reruns the ones named. */
-export const Enqueue = obj({ sha: Sha, branch: str(200, { min: 1 }), suites: arr(Suite, 200, { min: 1 }) });
+export const Enqueue = obj({ sha: Sha, branch: Branch, suites: arr(Suite, 200, { min: 1 }) });
 export type Enqueue = Of<typeof Enqueue>;
 
 /** POST /lease: a runner checks in for one job, held for `seconds` unless it reports or extends first. */
 export const LeaseAsk = obj({ runner: str(80, { min: 1 }), seconds: opt(int(1, 3600)) });
-export const Job = obj({ id: int(1, Number.MAX_SAFE_INTEGER), sha: Sha, branch: str(200), suite: Suite, lease: str(64), until: int(0, Number.MAX_SAFE_INTEGER) });
+export const Job = obj({ id: int(1, Number.MAX_SAFE_INTEGER), sha: Sha, branch: Branch, suite: Suite, lease: str(64), until: int(0, Number.MAX_SAFE_INTEGER) });
 export type Job = Of<typeof Job>;
 export const LeaseReply = obj({ job: nul(Job) });
 export type LeaseReply = Of<typeof LeaseReply>;

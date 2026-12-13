@@ -1,14 +1,15 @@
 // Who's in the sesh and what each may do. A leader toggles each person's play, edit, mix and lead, answers a
 // raised hand Yes or No, and can hand the lead on. Everyone else sees their own grants and raises a hand for
 // what they don't have. The World checks every grant (src/grants.ts); this only shows them and asks.
+// The list runs in the room's queue order (src/stamps.ts: who wins two edits made at once); a leader drags people up and down by the grip (arrow keys on it too), or on a touch screen steps them with its up and down buttons.
 // Guest list opens the sesh's guest list (@rustybuns/util/guest-panel, src/guest-list.ts): invites, roles, blocks and its log.
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { guestPanel, type GuestPanel } from "@rustybuns/util/guest-panel";
 import { can as listCan, type Acted, type GuestAct, type GuestList } from "@rustybuns/util/guests";
 import { mayHere, SKIN, STUDIO_PERMS } from "../guest-list.ts";
 import { nameOf, type ChatView } from "../chat.ts";
 import { TRACKS } from "../engine/params.ts";
-import { CANS, leaders, playTracks, type Can, type GrantClient, type GrantServer } from "../grants.ts";
+import { CANS, leaders, playTracks, rankOf, type Can, type GrantClient, type GrantServer } from "../grants.ts";
 import type { Floor } from "../project.ts";
 import { Icon } from "./Chat.tsx";
 
@@ -24,16 +25,9 @@ export function People(props: {
 }) {
   const [open, setOpen] = useState(false);
   const [list, setList] = useState(false);
-  // the panel opens from the button; where the status bar wraps the button far right on a phone, slide it back on screen
-  const panel = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const el = panel.current;
-    if (!el) return;
-    el.style.left = "0px";
-    const r = el.getBoundingClientRect(), gutter = 16;
-    const over = r.right - (innerWidth - gutter);
-    if (over > 0) el.style.left = `${-Math.min(over, r.left - gutter)}px`;
-  });
+  // the person being dragged by their grip, and the row it's over
+  const [dragged, setDragged] = useState<string | null>(null);
+  const [over, setOver] = useState<string | null>(null);
   const { grants, asks, here } = props.grants;
   const you = props.chat.you ?? undefined;
   const lead = mayHere(props.guests, grants, props.floor, you, props.maker, "lead");
@@ -41,6 +35,17 @@ export function People(props: {
   const heads = leaders(grants);
   const hands = Object.keys(asks).filter((id) => here.includes(id)).length;
   const can = (id: string, c: Can) => mayHere(props.guests, grants, props.floor, id, false, c);
+  // who's in, highest in the queue first; a leader moves someone to where another stands
+  const order = grants.order ?? [];
+  const rows = [...here].sort((a, b) => rankOf(grants, a) - rankOf(grants, b));
+  const place = (id: string, to: string) => {
+    const at = order.indexOf(to);
+    if (id === to || at < 0 || !order.includes(id)) return;
+    const next = order.filter((x) => x !== id);
+    next.splice(at, 0, id);
+    props.onGrant({ t: "order", who: next });
+  };
+  const sorts = lead && rows.length > 1;
   return (
     <span className="people-wrap">
       <button className={hands && lead ? "ghost on" : "ghost"} onClick={() => setOpen(!open)} aria-expanded={open}
@@ -48,16 +53,33 @@ export function People(props: {
         <Icon name="users" />{hands > 0 && lead ? <span className="people-n">{hands}</span> : null}
       </button>
       {open && (
-        <div className="people" ref={panel} role="dialog" aria-label="People in this sesh">
+        <div className="people" role="dialog" aria-label="People in this sesh">
           {props.guests && you && <button className={list ? "ghost tiny on" : "ghost tiny"} aria-pressed={list} onClick={() => setList(!list)}
             title="The guest list: invite people in as a role, take them off, block them, and see who did what">Guest list</button>}
           {list && props.guests && you && <GuestBox me={you} list={props.guests} send={props.onGuest} />}
-          {here.map((id) => {
+          {rows.map((id, row) => {
             const mine = id === you, isLead = heads.includes(id), asked = asks[id];
             // someone on the guest list has their role's grants: the list changes them, not these toggles
             const listed = !!props.guests?.guests[id];
             return (
-              <div className="person" key={id}>
+              <div className={over === id && dragged && dragged !== id ? "person over" : "person"} key={id} data-who={id}
+                onDragOver={sorts ? (e) => { if (dragged) { e.preventDefault(); setOver(id); } } : undefined}
+                onDrop={sorts ? (e) => { e.preventDefault(); if (dragged) place(dragged, id); setDragged(null); setOver(null); } : undefined}>
+                {sorts && <span className="person-grip" role="button" tabIndex={0} draggable aria-label={`Move ${nameOf(props.chat, id)} in the queue order`}
+                  title="Queue order: drag up or down (or arrow keys). Two edits made at the same moment, the one higher up wins"
+                  onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", id); setDragged(id); }}
+                  onDragEnd={() => { setDragged(null); setOver(null); }}
+                  onKeyDown={(e) => {
+                    const to = e.key === "ArrowUp" ? rows[row - 1] : e.key === "ArrowDown" ? rows[row + 1] : undefined;
+                    if (to) { e.preventDefault(); place(id, to); }
+                  }}><Icon name="grip" /></span>}
+                {/* touch doesn't fire HTML5 drag and has no arrow keys: a step up or down instead (shown on touch screens, app.css) */}
+                {sorts && <span className="person-move">
+                  <button className="ghost tiny" disabled={row === 0} aria-label={`Move ${nameOf(props.chat, id)} up the queue order`} title="Up the queue order"
+                    onClick={() => place(id, rows[row - 1])}><Icon name="up" /></button>
+                  <button className="ghost tiny" disabled={row === rows.length - 1} aria-label={`Move ${nameOf(props.chat, id)} down the queue order`} title="Down the queue order"
+                    onClick={() => place(id, rows[row + 1])}><Icon name="down" /></button>
+                </span>}
                 <span className="person-name">
                   {isLead && <span title="Leads this sesh"><Icon name="lead" /></span>}
                   {nameOf(props.chat, id)}{mine ? " (you)" : ""}

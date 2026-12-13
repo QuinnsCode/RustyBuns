@@ -11,7 +11,7 @@ export const lesson: ExploreLesson = {
   steps: [
     { say: "Two words do most of the work in circuits. Voltage is the push. Current is the flow it drives. Through the same loop, a bigger push drives a bigger current, and the lamp glows brighter.", figure: "toy-swing", set: { push: "9" },
       term: { word: "voltage", means: "the push on the electrons between two points, such as the two ends of a battery, measured in volts (V)." } },
-    { say: "Current is counted from + round to −. Electrons carry − charge, so they really go the other way, from − round to +. The two arrows show one flow: clay for the way it is counted, teal for the way the electrons go.", figure: "toy-swing",
+    { say: "Current is counted from + round to −. Electrons carry − charge, so they really go the other way, from − round to +. The two arrows show one flow: gold for the way it is counted, teal for the way the electrons go.", figure: "toy-swing",
       term: { word: "current", means: "the amount of charge flowing by each second, measured in amps (A)." } },
     { say: "A battery gives a steady push. Its + end stays +, so the current always goes the same way round the loop.", figure: "toy-swing", set: { kind: "steady" },
       term: { word: "DC", means: "direct current: a flow that always goes the same way." } },

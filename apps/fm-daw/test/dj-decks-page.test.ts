@@ -57,12 +57,11 @@ test.skipIf(!hasChrome)("deck A: loop in and out, the jog stretching the loop, m
   expect((await a()).rate).toBeCloseTo(1.08, 3);
   expect(await loudest()).toBeGreaterThan(0.05);
 
-  // filter 1's LFO follows deck A: its tempo, and a round starts on a downbeat (4 beats a round)
+  // filter 1's LFO follows deck A: its tempo, and a round starts on a downbeat (4 beats a round).
+  // The LFO steps back onto the beat on the next frame after a tempo change, so wait for that frame, not the runner's speed.
   const lfo = await page<{ deck: Deck; lfo: { phase: number; bpm: number }[] }>("({ deck: qdecks.state().decks[0], lfo: qdecks.lfo() })");
-  const g = lfo.deck.grid!;
-  expect(lfo.lfo[0]!.bpm).toBeCloseTo(g.bpm * 1.08, 1);
-  const want = ((((lfo.deck.pos - g.offset) * g.bpm) / 60 / 4) % 1 + 1) % 1;
-  expect(Math.abs(((lfo.lfo[0]!.phase - want + 1.5) % 1) - 0.5)).toBeLessThan(0.05);
+  expect(lfo.lfo[0]!.bpm).toBeCloseTo(lfo.deck.grid!.bpm * 1.08, 1);
+  await until("LFO 1 on deck A's beat", "(() => { const d = qdecks.state().decks[0], l = qdecks.lfo()[0], g = d.grid; const want = ((((d.pos - g.offset) * g.bpm) / 60 / 4) % 1 + 1) % 1; return Math.abs(((l.phase - want + 1.5) % 1) - 0.5) < 0.05; })()", 3000);
 
   // the BRAKE knob halfway is a 1 s brake: pause, and the record coasts on, slowing, to a stop
   await page(`qdecks.ramp(0, "brake", 0.5)`);

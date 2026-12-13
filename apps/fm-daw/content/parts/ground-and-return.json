@@ -1,0 +1,45 @@
+{
+  "id": "ground-and-return",
+  "name": "Ground and return paths",
+  "kind": "idea",
+  "unit": "power",
+  "level": "core",
+  "nephew": "Every bit of current that leaves the battery has to get home again, like cars on a loop road. Ground is the road home, and if it's narrow or shared, the traffic from one circuit bumps into the next.",
+  "pitch": "Ground is the most misunderstood word in electronics and the cause of most hum, buzz and mystery noise. Teaching that current always flows in loops, that 'ground' is just a reference node with real resistance and inductance, and that loop area picks up fields, gives students the tools to build quiet pedals, boards and stage rigs.",
+  "how": [
+    "Current flows in complete loops. Every amp that leaves a supply's positive terminal comes back to its negative one. 'Ground' is just the name we give to the return node we measure voltages from. It isn't a sink that swallows current, and it isn't one perfect point: it's copper, with resistance and inductance like any other wire.",
+    "So return currents make voltages. If a power amp's 2 A speaker return shares a wire with a preamp's input ground, a few milliohms of shared copper turns that current into millivolts riding on the preamp's 'zero'. The preamp amplifies it. This is common-impedance coupling, and the cure is to keep big return currents from sharing copper with small signals, for example with a star ground where each return has its own path to one point.",
+    "At high frequencies return current doesn't take the shortest path; it takes the path of least inductance, which is right underneath its signal trace, hugging it to keep the loop small. That's why boards use a solid ground plane, and why cutting a slot in the plane under a fast trace makes the return detour and radiate.",
+    "Any loop is also an antenna. A changing magnetic field through the loop, such as from a transformer or mains wiring, induces a voltage in proportion to its area. Keeping each signal and its return close together, or twisted, shrinks the loop and the hum.",
+    "A ground loop is a big accidental loop. Plug an amp and a mixer into different sockets, both with safety earths, and join them with a shielded cable: the shield and the mains earth make a loop that can be metres across, and small voltage differences between the earths push current through the shield. That current flows in the signal's own ground, and you hear hum at mains frequency and its harmonics.",
+    "The fixes are to break the loop for the signal, not the safety earth: balanced connections that ignore ground differences, transformer isolation (a DI box with a ground lift), or isolated outputs on a pedal power supply. Never cut a mains safety earth; it's there so a fault blows a fuse instead of electrifying the chassis."
+  ],
+  "numbers": [
+    { "what": "1 oz copper (35 um) trace", "value": "about 0.5 milliohm per square", "note": "a 1 mm wide trace is about 0.5 milliohm per mm" },
+    { "what": "Drop on 100 mm of 1 mm trace at 1 A", "value": "about 50 mV" },
+    { "what": "Hum frequencies", "value": "50 or 60 Hz and harmonics", "note": "100 or 120 Hz from rectifier ripple" },
+    { "what": "Dynamic mic signal", "value": "around 1 to 10 mV", "note": "so millivolts of ground noise matter" }
+  ],
+  "maths": [
+    { "name": "Shared ground drop", "formula": "Vnoise = Ireturn x Rshared", "means": "1 A through 10 milliohm of shared ground puts 10 mV on every circuit that uses it as zero." },
+    { "name": "Loop pickup", "formula": "V = A dB/dt", "means": "Induced voltage grows with loop area A; halve the area, halve the hum." },
+    { "name": "How loud the noise is", "formula": "dB = 20 log10(Vnoise / Vsignal)", "means": "10 mV of hum under a 1 V line signal is 40 dB down; under a 10 mV mic, it's as loud as the voice." }
+  ],
+  "sound": "Hum is almost always a ground problem: a pedalboard daisy-chained from one adapter, a laptop on USB feeding a powered speaker, an amp with a tired star ground, or a mixer joined to stage gear on another circuit. Balanced lines, DI boxes with ground lift, isolated pedal supplies and careful star grounding in amps exist because of the ideas here.",
+  "lab": "Low voltage only, and never lift a mains safety earth. Run a 6 V torch bulb from four AA cells through a metre of thin wire on each side. With a meter in millivolts, measure between the battery's negative terminal and the bulb's negative terminal: the 'same' ground differs by tens of millivolts. Then connect a laptop's headphone output to a powered speaker while it charges, hear any buzz, and try a ground-loop isolator or running on battery.",
+  "mistakes": [
+    "Ground isn't a sink where current disappears; every amp that goes out comes back along some path.",
+    "Ground isn't the same voltage everywhere; current through its resistance and inductance makes differences.",
+    "Never cure hum by removing a mains safety earth; break the signal loop with a balanced line, transformer or lift switch instead.",
+    "At high frequency the return current doesn't take the shortest route; it follows the signal trace above it.",
+    "A shield isn't a magic ground: shield current from a ground loop is exactly what puts hum in the signal."
+  ],
+  "examples": ["Star ground lug in a tube amp", "Radial JDI DI box with ground lift", "Voodoo Lab Pedal Power 2 Plus isolated supply", "3.5 mm ground-loop isolator", "Four-layer PCB with a solid ground plane"],
+  "needs": ["wire-and-cable", "resistor", "transformer"],
+  "lessons": ["ground-hum", "ground-planes", "layout-routing", "wire-a-stack"],
+  "sources": [
+    { "title": "Analog Devices MT-031: Grounding Data Converters", "href": "https://www.analog.com/media/en/training-seminars/tutorials/MT-031.pdf" },
+    { "title": "Wikipedia: Ground loop (electricity)", "href": "https://en.wikipedia.org/wiki/Ground_loop_(electricity)" },
+    { "title": "Wikipedia: Ground (electricity)", "href": "https://en.wikipedia.org/wiki/Ground_(electricity)" }
+  ]
+}

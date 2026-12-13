@@ -1,0 +1,82 @@
+{
+  "id": "cadejo",
+  "fate": "free",
+  "cave": {
+    "region": "central-american-highlands",
+    "how": "The lava tubes under the Volcán de Agua. Deepcut cut a lease road to them. The white dog walks the Underkin up and down it at night, and the black one walks the crews off it."
+  },
+  "docs": [
+    {
+      "id": "two-dogs-tale",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Night walkers of Guatemala, El Salvador, Honduras and Nicaragua",
+      "title": "The white dog and the black dog",
+      "when": "Told from colonial times to now",
+      "text": "A man walking home late, often drunk, hears hooves behind him and sees a big dog with burning red eyes. Some say it has goat's hooves and drags a chain. If it is the white cadejo, it walks beside him to his door and keeps him from harm, and he must not thank it or look at it too long. If it is the black cadejo, it follows him off the road, and those it catches are found in the morning dazed, or do not come home. In many tellings the two dogs fight over the walker all night. The story changes from town to town and is still told.",
+      "sources": [
+        "Oral tradition of Central America, told in each country's national folklore collections",
+        "Miguel Ángel Asturias, Leyendas de Guatemala (1930), 'Leyenda del Cadejo', a literary retelling"
+      ]
+    },
+    {
+      "id": "lease-road",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Foreman Ancel Grist",
+      "title": "Shift report, lease road 4",
+      "when": "Three weeks into the dry season",
+      "text": "Lease road 4 to the tube mouth. Night shift walked 6 kilometres. Night shift arrived at the river. The road does not go to the river. Crew lead reports a black dog with red eyes. The crew followed it. The crew lost three hours. No unit was cleared. Day shift found Underkin candle wax at the tube mouth. ACTION: Night shift is cancelled on lease road 4. Dogs are not overburden until caught."
+    },
+    {
+      "id": "walk-home",
+      "kind": "letter",
+      "from": "believers",
+      "by": "A coffee picker, written to the campfire at Antigua",
+      "title": "Do not thank it",
+      "when": "After the harvest",
+      "text": "You asked who walks me home. I will tell you once. I was coming down from the finca after the pay party and I was not steady. A white dog came out of the coffee and walked on my left the whole way. It had a chain but the chain made no sound. At the corner there was another one, black, and they stood nose to nose a long time. My grandmother said never thank the white one or it leaves you. I did not thank it. I am thanking it now, on paper, because it is far away."
+    },
+    {
+      "id": "white-dog-song",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Mossback Ode",
+      "title": "The volcano road",
+      "when": "Sung on the lease road at night",
+      "text": "Do not run on the black rock, the tube is hollow, it hears you.\nWalk on the left of the White Gentleman and never say thank you.\nThe Other Gentleman takes the company the long way to the river.\nThey cannot pen a dog that is two dogs.\nThey cannot clear a road that walks.\nWe carry the candle and the gentlemen carry us.\nCount them free. Count two. Count them as one."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Vista hacia Volcan de Agua - Antigua Guatemala 2022.jpg",
+      "what": "The Volcán de Agua over Antigua, Guatemala, where night walkers still tell of the cadejo",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Vista_hacia_Volcan_de_Agua_-_Antigua_Guatemala_2022.jpg",
+      "artist": "Erik Cleves Kristensen",
+      "license": "CC BY 2.0"
+    },
+    {
+      "file": "File:Antigua Guatemala 2023-02-24 - Volcán de Agua.jpg",
+      "what": "The road toward the Volcán de Agua",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Antigua_Guatemala_2023-02-24_-_Volc%C3%A1n_de_Agua.jpg",
+      "artist": "amslerPIX",
+      "license": "CC BY 2.0"
+    }
+  ],
+  "ties": [
+    {
+      "org": "deepcut",
+      "how": "Grist's night crews on lease road 4 follow the black dog to the river and clear nothing."
+    },
+    {
+      "org": "underkin",
+      "how": "The white dog walks their candles up the volcano road. House names: the White Gentleman and the Other Gentleman."
+    },
+    {
+      "org": "believers",
+      "how": "A coffee picker writes to the Antigua campfire about the night it walked him home."
+    }
+  ]
+}

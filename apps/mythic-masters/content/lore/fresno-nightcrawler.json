@@ -1,0 +1,82 @@
+{
+  "id": "fresno-nightcrawler",
+  "fate": "free",
+  "cave": {
+    "region": "southwest-desert",
+    "how": "It walks the dry under-roads of the Assay's canyon at night, over the Deepcut pens, and no pen has held it. The Underkin say it knows the way out of every room."
+  },
+  "docs": [
+    {
+      "id": "camera-tale",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Home camera footage, Fresno and Yosemite",
+      "title": "The walking legs",
+      "when": "2007 and 2011",
+      "text": "In 2007 a home security camera in Fresno, California, recorded two pale, trouser-like shapes with no visible upper body, walking across a lawn at night with a long, stiff stride. A second clip, from Yosemite National Park in 2011, showed a similar shape crossing a meadow. Viewers called them nightcrawlers. Skeptics point to low frame rates and to people in white clothes or on stilts. There is no book source I can confirm, only the clips and what was said about them online.",
+      "sources": [
+        "Fresno home security camera video, 2007",
+        "Yosemite National Park visitor video, 2011"
+      ]
+    },
+    {
+      "id": "assay-camera",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Site office, Assay",
+      "title": "Camera log, corridor 3",
+      "when": "Night shift, week 33",
+      "text": "Camera 3 shows a pale shape in corridor 3 at 0214. The shape has two legs and no upper body. The shape walks to the pen door. The pen door opens. The shape walks through. The shape does not use the key card. All doors on the corridor were locked. Pen 14 is empty. Pen 14 was empty before the shape arrived. No unit was removed. The shape left by the way it came."
+    },
+    {
+      "id": "stilts-note",
+      "kind": "note",
+      "from": "institute",
+      "by": "Dr. Imogen Vale",
+      "title": "Protocol note, the walking legs",
+      "when": "Review of the clips",
+      "text": "We reviewed both clips frame by frame. The stride is 1.3 metres. A person of that leg length would be about two metres tall. The shape shows no upper body in either clip. Our first idea was a person on stilts. Stilts do not swing like that. We do not have a second idea. NOTE: Toby asks if we may say we do not know. I said we may say that. We wrote it down."
+    },
+    {
+      "id": "walking-song",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Mossback Ode",
+      "title": "Long Stride",
+      "when": "Hummed in the dry roads",
+      "text": "Long Stride walks the dry roads and does not stop,\nhe has no use for a door or a key.\nHe goes above the pens in the night to look,\nand the pens are quiet when he has gone by.\nWe do not feed him. We do not name his road.\nWe leave a candle where the road forks, and it is gone.\nCount him free. Count him one. Do not follow him."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Fresno county courthouse.jpg",
+      "what": "The Fresno County courthouse in California, near where the first clip was filmed",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Fresno_county_courthouse.jpg",
+      "artist": "Mfield , Matthew Field, http://www.photography.mattfield.com",
+      "license": "CC BY-SA 3.0"
+    },
+    {
+      "file": "File:Tunnel View, Yosemite Valley, Yosemite NP - Diliff.jpg",
+      "what": "Yosemite Valley, where the second clip was filmed",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Tunnel_View,_Yosemite_Valley,_Yosemite_NP_-_Diliff.jpg",
+      "artist": "Diliff",
+      "license": "CC BY-SA 3.0"
+    }
+  ],
+  "ties": [
+    {
+      "org": "deepcut",
+      "how": "Its night walk through corridor 3 of the Assay opens a pen door and leaves the pen empty. No key card is used."
+    },
+    {
+      "org": "underkin",
+      "how": "Their house name is Long Stride. They leave a candle at the fork of the dry roads and never follow."
+    },
+    {
+      "org": "institute",
+      "how": "Dr. Vale measures the stride at 1.3 metres, rules out stilts and writes that she does not know."
+    }
+  ]
+}

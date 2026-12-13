@@ -1,0 +1,47 @@
+{
+  "id": "optocoupler",
+  "name": "Optocoupler (opto-isolator)",
+  "kind": "component",
+  "unit": "semis",
+  "level": "core",
+  "nephew": "An optocoupler is two people passing messages by flashlight across a gap they can't step over. One side blinks an LED, the other side has a light sensor, and nothing but light crosses between them, so a nasty spark on one side can't jump to the other.",
+  "pitch": "The optocoupler ties the LED and the photodetector into a practical tool for isolation: sending a signal between two circuits that must not share a wire. It explains why MIDI inputs never hum, how switch-mode supplies keep the mains side apart from your hands, and how vactrols give optical compressors and tremolos their smooth feel.",
+  "how": [
+    "Inside one package an infrared LED faces a light detector across a small gap filled with clear insulating plastic. Current through the LED makes light; light on the detector makes current. The two sides share no conductor, so their grounds can sit at very different voltages, and the plastic is rated to hold off thousands of volts between them.",
+    "The detector varies. The common 4N35 and PC817 use a phototransistor: a BJT whose base region is exposed to the light, so the photocurrent acts as base current and gets multiplied by the transistor's gain. Others use a photodiode with an amplifier (6N137, fast enough for megabits per second), a Darlington (6N138, sensitive enough for small input currents), a Schmitt trigger for clean digital edges (H11L1), or a light-triggered triac for switching mains loads (MOC3021).",
+    "The key number is the current transfer ratio, CTR: output current divided by LED current. A 4N35 guarantees at least 100 % at 10 mA in, and a PC817 is sold in grades spanning 50 % to 600 %. CTR varies widely between parts, falls with temperature, and drops slowly over years as the LED ages, so designs leave a wide margin.",
+    "Phototransistor optos are slow, typically switching in microseconds, because the large base region of the phototransistor is a capacitor that the small photocurrent has to charge. That is fine for MIDI's 31.25 kbit/s and for feedback in power supplies, and it's why fast data links use photodiode types instead.",
+    "Isolation is the point. A switch-mode supply sends its feedback from the low-voltage output back to the mains-side controller through an optocoupler, so no copper connects the two. MIDI's standard puts an opto at every input, so two instruments plugged together never share a ground loop through the MIDI cable.",
+    "A vactrol is a close cousin: an LED or small lamp facing a light-dependent resistor in a sealed tube. The LDR's resistance follows the light, with a smooth, slightly lagging response that musicians like. It is used as a voltage-controlled resistor in compressors, tremolos and synth low-pass gates."
+  ],
+  "numbers": [
+    { "what": "4N35 current transfer ratio", "value": "100 % minimum", "note": "at 10 mA LED current" },
+    { "what": "PC817 CTR range", "value": "50 to 600 %", "note": "sold in graded bins" },
+    { "what": "Isolation rating, typical", "value": "about 5 kV", "note": "for one minute; check the datasheet" },
+    { "what": "MIDI current loop", "value": "about 5 mA", "note": "at 31.25 kbit/s" },
+    { "what": "6N137 data rate", "value": "10 Mbit/s" },
+    { "what": "LED forward voltage", "value": "about 1.2 V", "note": "infrared GaAs LED" }
+  ],
+  "maths": [
+    { "name": "Current transfer ratio", "formula": "CTR = IC / IF x 100 %", "means": "IC is output transistor current, IF the LED current. At 100 %, 10 mA in allows up to 10 mA out." },
+    { "name": "LED resistor", "formula": "R = (Vin - VF) / IF", "means": "From 5 V with a 1.2 V infrared LED at 10 mA: 380 ohms, so 390 ohms." },
+    { "name": "Pull-up for a clean low", "formula": "R >= (Vcc - 0.4) / (CTR IF)", "means": "The resistor must be large enough that the transistor can pull the output fully low with the current it can sink." }
+  ],
+  "sound": "Every MIDI IN jack has an optocoupler behind it, so a synth and a computer share no ground through the cable and the audio doesn't pick up hum. Optical compressors use a vactrol or a glowing cell and an LDR to turn gain down smoothly, the vactrol is the heart of many tremolos and of a modular synth's low-pass gate, and every switch-mode adapter that powers a pedalboard uses an opto to keep you isolated from the mains.",
+  "lab": "On a 5 V supply, drive a 4N35's LED through 390 ohms from a pushbutton, and connect the output transistor's collector to 5 V through a 1 kilohm resistor with an LED and resistor or meter to watch it. Use a separate 9 V battery for the output side to show the grounds need not be joined. Then measure output current at several LED currents and work out the CTR. If you have a MIDI keyboard, look up the standard MIDI IN circuit and build it with a 6N138.",
+  "mistakes": [
+    "An optocoupler isolates signals, not power; each side still needs its own supply.",
+    "CTR is not fixed: it varies several times between parts and falls with heat and age, so design for the worst case.",
+    "A phototransistor opto is not fast; plain 4N35s smear edges above a few tens of kilohertz.",
+    "Breadboards defeat the isolation rating: the gap between rows is far smaller than the package's creepage distance.",
+    "A vactrol is not an opto-isolator for data; its LDR responds in milliseconds, which is exactly why it suits compressors."
+  ],
+  "examples": ["4N35", "PC817", "6N137", "6N138", "H11L1", "TLP521", "MOC3021 (triac output)", "VTL5C3 (vactrol)"],
+  "needs": ["led", "photodiode", "bjt"],
+  "lessons": ["ground-hum", "midi", "pn-junction", "microcontroller"],
+  "sources": [
+    { "title": "onsemi 4N35 series datasheet", "href": "https://www.onsemi.com/pdf/datasheet/4n35-d.pdf" },
+    { "title": "onsemi H11L1M Schmitt-trigger optocoupler datasheet", "href": "https://www.onsemi.com/pdf/datasheet/h11l1m-d.pdf" },
+    { "title": "Wikipedia: Opto-isolator", "href": "https://en.wikipedia.org/wiki/Opto-isolator" }
+  ]
+}

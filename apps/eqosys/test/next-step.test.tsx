@@ -59,7 +59,7 @@ test("a deployed draft says Send it to review on its row and then waits; Play on
   const play = await call("/app/comet-cup/signin");
   const page = await signUp(play.cookie);
   expect(page).toContain("Sign up to play Comet Cup.");
-  expect(page).toContain("One account for every Q app, starting with <b>Comet Cup</b>.");
+  expect(page).toContain("One account for every QNTBR app, starting with <b>Comet Cup</b>.");
   expect(page).toMatch(/<a class="came" href="\/app\/comet-cup" aria-label="The game you came for: Comet Cup">/);
   expect(page).not.toContain('aria-label="What eqosys is"');
   // Someone who came to eqosys itself still gets the house games to play first.

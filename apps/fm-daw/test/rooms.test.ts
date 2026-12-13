@@ -152,6 +152,7 @@ test("every room can be built, loads in /jam.html, and rings as it says", () => 
     "live-room": ["tight", "booth", "dead"], "scoring-hall": ["big", "desk", "warm"], basement: ["warm", "drums", "dead"],
     "stone-room": ["huge", "vocal", "huge"], barn: ["live", "vocal", "dead"], "desk-concert": ["tight", "vocal", "tight"], "orchestra-room": ["big", "piano", "big"], "console-room": ["tight", "vocal", "tight"],
     "sound-stage": ["tight", "vocal", "tight"],
+    "mixing-room": ["tight", "couch", "tight"],
     // out on the sand under open sky only the ground throws anything back: short and dry
     "desert-gathering": ["tight", "dj", "tight"],
   };
@@ -190,7 +191,7 @@ function walkUpTo(j: Jam, id: string) {
 
 test("the new studios: walk in at the door, round the furniture to every seat, sit and play", () => {
   const groove = demoProject();
-  for (const id of ["desk-concert", "orchestra-room", "console-room", "sound-stage", "desert-gathering"]) {
+  for (const id of ["desk-concert", "orchestra-room", "console-room", "sound-stage", "desert-gathering", "mixing-room"]) {
     const room = ROOMS[id], j = newJam(room);
     for (const s of room.spots) {
       expect({ id, seat: s.id, reached: walkUpTo(j, s.id) }).toEqual({ id, seat: s.id, reached: true });

@@ -53,7 +53,7 @@ function at(z: number): Station {
 /** One cross-section, left to right: sill, rocker, chine, shoulder and roof on each side. */
 function section([, sill, flank, chine, shoulder, shY, roof, roofY]: Station, z: number): [number, number][] {
   // over a wheel the underside rises into an arch round it
-  const lift = (y: number) => Math.max(y, ...WHEELS.filter(([, wz]) => Math.abs(z - wz) < ARCH_R).map(([, wz]) => WHEEL_R + Math.sqrt(ARCH_R ** 2 - (z - wz) ** 2)));
+  const lift = (y: number) => Math.max(y, ...WHEELS.flatMap(([, wz]) => Math.abs(z - wz) < ARCH_R ? [WHEEL_R + Math.sqrt(ARCH_R ** 2 - (z - wz) ** 2)] : []));
   const half: [number, number][] = [[flank - 0.1, lift(sill)], [flank - 0.04, lift(0.44)], [flank, lift(chine)], [shoulder, shY], [roof, roofY]];
   return [...half.map(([x, y]): [number, number] => [-x, y]), ...[...half].reverse()];
 }

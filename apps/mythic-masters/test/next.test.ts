@@ -43,4 +43,6 @@ test("the trail's corners: a flat line-up, the mythic, the gorge that wants a fl
   expect(n.n).not.toBe(1);
   if (n.kind === "flier") expect(n.line).toContain(REGIONS[1]!.name);
   expect(usesOf(creature("champ"))).toContain("water");
+  // two starters of one archetype on one page each write their own note
+  expect(usesOf(creature("jackalope"))).not.toBe(usesOf(creature("squonk")));
 });

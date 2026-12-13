@@ -1,0 +1,48 @@
+{
+  "id": "charge-pump",
+  "name": "Charge pump",
+  "kind": "circuit",
+  "unit": "power",
+  "level": "core",
+  "nephew": "A charge pump moves electricity with buckets: it fills a small capacitor from the battery, then quickly carries it over and either stacks it on top of the battery for double the voltage, or flips it upside down to make a negative one.",
+  "pitch": "The charge pump makes new supply voltages with only switches and capacitors, no coils, which makes it the friendliest introduction to switched-mode power. It's why a 9 V pedal can run its op-amps from plus and minus 9 V or from 18 V, and it shows students that output impedance and ripple are the price of switching.",
+  "how": [
+    "Start with one capacitor, the flying capacitor, and four switches (MOSFETs inside a chip). In the first half of each cycle, two switches connect it across the input supply and it charges to Vin. In the second half, those open and the other two connect it somewhere else. Where you connect it decides what you make.",
+    "Inverter: in the second half, connect the flying cap's positive side to ground. Its negative side is now Vin below ground, and it tops up a second capacitor, the reservoir, which feeds the load. Repeat thousands of times a second and the reservoir sits near minus Vin. From 9 V you get about minus 9 V.",
+    "Doubler: instead, stack the charged cap on top of the input, so its bottom sits at Vin and its top at 2 Vin, and let it top up the reservoir. From 9 V you get nearly 18 V. Chains of capacitors and diodes (a Dickson or Cockcroft-Walton multiplier) push this further, which is how flash memory chips make their programming voltages and old TVs made kilovolts.",
+    "Energy is conserved. A doubler delivering 10 mA at 18 V draws a bit over 20 mA from 9 V. Each transfer also loses a little, because the switches have resistance and a capacitor only hands over part of its charge per cycle. Together these behave like a resistor in series with the output, often tens of ohms, so the voltage sags as load grows. Faster switching and bigger caps lower it.",
+    "The output also has ripple at the switching frequency: the reservoir droops between top-ups. Simple charge pumps switch at around 10 kHz, which is in the audio band, and if their ripple leaks into a signal path you hear a whine. Better chips run faster, at tens or hundreds of kHz, where the ripple is easy to filter and above hearing. Charge pumps also aren't regulated unless the chip adds a regulator; the output follows the input.",
+    "Because there are no inductors, charge pumps are tiny, cheap and quiet in the magnetic sense. They suit small currents, up to around 100 mA for common parts. For more current, an inductor-based converter (buck or boost) is the better tool."
+  ],
+  "numbers": [
+    { "what": "ICL7660 oscillator", "value": "about 10 kHz", "note": "inside the audio band; whine risk" },
+    { "what": "LT1054 oscillator", "value": "about 25 kHz", "note": "up to 100 mA output" },
+    { "what": "Typical output resistance", "value": "tens of ohms" },
+    { "what": "Typical flying and reservoir caps", "value": "10 uF each" },
+    { "what": "9 V doubler output", "value": "about 17 to 18 V", "note": "falls with load" }
+  ],
+  "maths": [
+    { "name": "Ideal outputs", "formula": "inverter: Vout = -Vin;  doubler: Vout = 2 Vin", "means": "Before any losses or load." },
+    { "name": "Output under load", "formula": "Vout = Videal - Iout Rout", "means": "Rout is the chip's effective output resistance; 20 mA through 50 ohm loses 1 V." },
+    { "name": "Switching resistance", "formula": "Rout is about 1 / (f C) plus a few times Rswitch", "means": "f the switching frequency, C the flying cap. Raise f or C and the first part shrinks until the switches dominate." },
+    { "name": "Ripple", "formula": "dV is about Iout / (f Cres)", "means": "Roughly, a 10 mA load at 10 kHz on 10 uF ripples about 0.1 V; treat it as an upper estimate." },
+    { "name": "Input current", "formula": "Iin is about 2 Iout (doubler)", "means": "Power out can't beat power in: doubling the voltage at least doubles the current drawn." }
+  ],
+  "sound": "Many pedals and small audio boards use a charge pump to give op-amps a split supply from one 9 V adapter, or to double 9 V to 18 V for more headroom before clipping. Choose a part that switches well above 20 kHz, or filter its output, or you'll hear its whine; a clean layout keeps its switching spikes out of the audio ground.",
+  "lab": "On a breadboard, run a TC1044S or LT1054 from a 9 V battery as an inverter: two 10 uF electrolytics, flying cap and reservoir, with the reservoir's positive lead to ground. Measure close to minus 9 V with no load, then add 1 kilohm and see it sag a little. Rewire it as a doubler following the datasheet and measure near 17 V. Feed the output, through a 10 uF cap, into a small amp at low volume to hear the switching whine.",
+  "mistakes": [
+    "A charge pump doesn't make free energy: double the voltage and at least double the current from the input.",
+    "Its output isn't regulated: it follows the input and sags with load.",
+    "In an inverter the reservoir cap's positive lead goes to ground, because its other side is negative; reversed, it fails.",
+    "A switching frequency near 10 kHz isn't silent: ripple there is audible if it gets into the signal.",
+    "It's not the tool for big currents: common charge pumps give up past about 100 mA."
+  ],
+  "examples": ["ICL7660", "Microchip TC1044S", "Analog Devices LT1054", "Analog Devices MAX1044", "TI TPS60400", "TI LM2776"],
+  "needs": ["capacitor", "mosfet", "switch"],
+  "lessons": ["capacitors-rc", "op-amp", "pedal-floor", "rails-heat"],
+  "sources": [
+    { "title": "Wikipedia: Charge pump", "href": "https://en.wikipedia.org/wiki/Charge_pump" },
+    { "title": "Analog Devices LT1054 product page", "href": "https://www.analog.com/en/products/lt1054.html" },
+    { "title": "Texas Instruments TPS60400 product page", "href": "https://www.ti.com/product/TPS60400" }
+  ]
+}

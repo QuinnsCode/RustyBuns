@@ -1,0 +1,48 @@
+{
+  "id": "energy-bands",
+  "name": "Energy bands and the band gap",
+  "kind": "idea",
+  "unit": "physics",
+  "level": "core",
+  "nephew": "Picture a car park with two floors. The ground floor is packed bumper to bumper, so no car can move. The upper floor is empty, so a car up there can drive anywhere. The band gap is the ramp between them: how hard it is to get a car upstairs decides if a material conducts.",
+  "pitch": "Band theory is the one idea that explains conductors, insulators and semiconductors together, and it sets the numbers students will use for the rest of the course: silicon's 1.12 eV gap, the 0.6 V diode drop, LED colours. It turns 'silicon is a semiconductor' from a fact to memorise into something they can reason about.",
+  "how": [
+    "One atom has sharp energy levels. Bring two atoms close and each level splits in two, because the electrons' waves overlap and Pauli exclusion won't let them share a state. Bring a crystal's worth together, around 10^22 atoms in a cubic centimetre, and each level splits into that many levels packed so close they act like a continuous band.",
+    "Between bands there can be ranges of energy with no allowed states at all. That range is the band gap, Eg. The highest band that is full at absolute zero is the valence band; the next one up is the conduction band.",
+    "To carry current, electrons must be able to pick up a little energy from an applied field and move into a slightly higher state. In a full band there is no empty state to move into, so a full band carries no current, however many electrons it holds. Current needs a partly filled band.",
+    "In a metal the highest band is only partly full, or two bands overlap, so there are empty states just above the filled ones. A tiny field is enough to move electrons, and the metal conducts well. In an insulator the valence band is full and the gap is large (diamond about 5.5 eV, glass about 9 eV), so essentially nothing gets across.",
+    "A semiconductor is an insulator with a small gap. Heat jiggles the crystal with energy around kT, about 0.026 eV at room temperature, and now and then an electron gets enough to jump silicon's 1.12 eV gap. It leaves a hole behind in the valence band, which acts like a positive carrier. The number of jumpers rises steeply with temperature, which is why semiconductors conduct better when warm, the opposite of metals.",
+    "The gap also sets how a material treats light. A photon with more energy than the gap can lift an electron across; one with less passes through. That is why silicon is opaque to visible light but clear to infrared past about 1.1 um, and why an LED's colour is fixed by its gap. Doping adds a few extra states right at the edge of the bands, which is the trick the next units build on.",
+    "The Fermi level is the energy where a state has a 50 percent chance of being filled. In a metal it sits inside a band; in pure silicon it sits near the middle of the gap. Where the Fermi level sits, and how it lines up when two materials touch, is the language used to explain every pn junction."
+  ],
+  "numbers": [
+    { "what": "Silicon band gap", "value": "1.12 eV at 300 K" },
+    { "what": "Germanium band gap", "value": "0.66 eV", "note": "why germanium fuzz transistors leak and drift with heat" },
+    { "what": "Gallium arsenide band gap", "value": "1.42 eV" },
+    { "what": "Diamond band gap", "value": "about 5.5 eV" },
+    { "what": "Thermal energy kT at room temperature", "value": "about 0.026 eV" },
+    { "what": "Free carriers in pure silicon", "value": "about 10^10 per cm^3", "note": "out of about 5 x 10^22 atoms per cm^3" }
+  ],
+  "maths": [
+    { "name": "Intrinsic carriers (simplified)", "formula": "n is proportional to exp(-Eg / (2 k T))", "means": "The number of electrons thermally lifted across the gap. Because Eg is in the exponent, a small change in gap or temperature makes a huge change in carriers." },
+    { "name": "Cutoff wavelength", "formula": "lambda max (nm) = 1240 / Eg (eV)", "means": "Light longer than this can't cross the gap. Silicon: about 1100 nm." },
+    { "name": "Thermal energy", "formula": "kT = 8.617 x 10^-5 eV/K times T", "means": "The typical energy of thermal jiggling. At 300 K it is about 0.026 eV, much smaller than silicon's gap." }
+  ],
+  "sound": "The band gap is why a silicon diode drops about 0.6 V and a germanium one about 0.3 V, which is the difference between the harder and softer clipping guitarists hear in distortion pedals. It is also why vintage germanium fuzzes change sound on a hot stage: their small gap lets leakage rise fast with temperature.",
+  "lab": "Put a 1N4148 diode in series with a 10 kilohm resistor across a 9 V battery and measure the voltage across the diode: about 0.6 V. Now warm the diode between your fingers or with a hairdryer and watch the voltage fall by roughly 2 mV for every degree. More heat lifts more electrons across the gap, so the diode needs less push to conduct. If you have a germanium diode such as a 1N34A, compare its lower drop.",
+  "mistakes": [
+    "Electrons in the band gap don't move slowly; in a pure crystal there are simply no states there for them to be in.",
+    "A full band is not full of current; it carries none, because no electron can change state.",
+    "Holes are not just missing atoms or a bookkeeping trick; they move and carry current like positive particles, and their effects can be measured directly.",
+    "A semiconductor is not 'halfway between' a metal and an insulator in some vague way; it is an insulator whose gap is small enough for heat, light or doping to put carriers in."
+  ],
+  "examples": ["1N4148 silicon diode", "1N34A germanium diode"],
+  "needs": ["pauli-and-shells", "quantum-levels"],
+  "lessons": ["bands", "silicon", "diode-drop"],
+  "sources": [
+    { "title": "OpenStax University Physics 3, chapter 9: Condensed Matter Physics", "href": "https://openstax.org/books/university-physics-volume-3/pages/9-introduction" },
+    { "title": "All About Circuits, Lessons in Electric Circuits vol. 3: Band theory of solids", "href": "https://www.allaboutcircuits.com/textbook/semiconductors/chpt-2/band-theory-of-solids/" },
+    { "title": "MIT OCW 6.012 Microelectronic Devices and Circuits", "href": "https://ocw.mit.edu/courses/6-012-microelectronic-devices-and-circuits-fall-2005/" },
+    { "title": "Wikipedia: Electronic band structure", "href": "https://en.wikipedia.org/wiki/Electronic_band_structure" }
+  ]
+}

@@ -1,5 +1,5 @@
 // The silicon lesson's wonder: the diamond lattice, each atom bonded to four, turning in the hand. Warm it and bonds
-// break: each break frees an electron (teal) that wanders and leaves a hole (clay) that hops from bond to bond. The
+// break: each break frees an electron (teal) that wanders and leaves a hole (gold) that hops from bond to bond. The
 // crystal is packages/models' `siliconCrystal`; how many pairs show grows with the real n_i, but far more than the
 // real share (one atom in about 5 × 10¹² at 300 K), so the picture says so.
 import * as THREE from "three";

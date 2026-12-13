@@ -229,7 +229,7 @@ export async function embedDue(env: Env, budget = 200) {
     if (embedded >= budget) break;
     embedded += await embedRepo(env, r.owner, r.repo, Math.min(50, budget - embedded)).catch(() => 0);
   }
-  const left = await env.DB.prepare("SELECT COALESCE(SUM(stale), 0) AS n FROM repo_search").first();
+  const left = await env.DB.prepare("SELECT COALESCE(SUM(stale), 0) AS n FROM repo_search").first<{ n: number }>();
   return { embedded, left: Number(left?.n ?? 0) };
 }
 

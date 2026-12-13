@@ -56,12 +56,36 @@ const NAMED: [RegExp, Source][] = [
   [/^SA571$/, { maker: "onsemi", mpn: "SA571DR2G", what: "dual compander, SOIC-16 wide" }],
   [/^CD4046$/, { maker: "Texas Instruments", mpn: "CD4046BM96", what: "PLL (its VCO), SOIC-16" }],
   [/^CD4013$/, { maker: "Texas Instruments", mpn: "CD4013BM96", what: "dual D flip-flop, SOIC-14" }],
+  // Transistor arrays still made (#7678): THAT's 340 (two NPN, two PNP) and ADI's SSM2212 matched NPN pair. The
+  // CA3046/CA3086, LM394 and SSM2210 read off a board but aren't listed: no current maker sells them.
+  [/^THAT340/, { maker: "THAT Corporation", mpn: "THAT340S14-U", what: "matched NPN/PNP transistor array, SOIC-14" }],
+  [/^SSM2212/, { maker: "Analog Devices", mpn: "SSM2212RZ", what: "matched NPN pair, SOIC-8" }],
+  // Analog switches (#7679): a chopper, a soft-touch bypass, a stutter.
+  [/^CD4066/, { maker: "Texas Instruments", mpn: "CD4066BM96", what: "quad analog switch, SOIC-14" }],
+  [/^CD4053/, { maker: "Texas Instruments", mpn: "CD4053BM96", what: "triple 2-channel analog switch, SOIC-16" }],
+  // The LM386 power amp (#7680): a practice amp, a headphone amp, the overdrive that is one cranked. DIP-8, socketed.
+  [/^LM386/, { maker: "Texas Instruments", mpn: "LM386N-1/NOPB", what: "low-voltage audio power amp, DIP-8" }],
+  // The PT2399 echo chip (#7682): the delay is the resistor on its pin 6. DIP-16, socketed.
+  [/^PT2399/, { maker: "Princeton Technology", mpn: "PT2399", what: "echo processor, DIP-16 (with a 16-pin socket)" }],
   [/^CD4049UB$/, { maker: "Texas Instruments", mpn: "CD4049UBM96", what: "hex inverting buffer, SOIC-16" }],
   [/^LM78L09$/, { maker: "Texas Instruments", mpn: "LM78L09ACMX/NOPB", what: "9 V regulator, SOIC-8" }],
   [/^(MIDI in|UPDI):/, { maker: "Würth", mpn: "61300311121", what: "1×3 pin header 2.54 mm" }],
   [/^PJ398SM$/, { maker: "Thonk", mpn: "PJ398SM", what: "3.5 mm mono jack (Thonkiconn), through-hole" }],
   [/^2x5 shrouded header$/, { maker: "Würth", mpn: "61201021621", what: "2×5 shrouded header 2.54 mm, Eurorack power" }],
 ];
+
+/**
+ * The op-amps a Q pedal's DIP-8 socket takes (circuits.ts `CHIPS`), through-hole, so a swapped chip is the one you
+ * order. Read before `NAMED`, whose TL072 is the SOIC the surface-mount boards use.
+ */
+const DIP8: Record<string, Source> = {
+  TL071: { maker: "Texas Instruments", mpn: "TL071CP", what: "single op-amp, DIP-8 (with an 8-pin socket)" },
+  TL072: { maker: "Texas Instruments", mpn: "TL072CP", what: "dual op-amp, DIP-8 (with an 8-pin socket)" },
+  JRC4558: { maker: "Nisshinbo (JRC)", mpn: "NJM4558D", what: "dual op-amp, DIP-8 (with an 8-pin socket)" },
+  LM308: { maker: "Texas Instruments", mpn: "LM308N/NOPB", what: "single op-amp, DIP-8 (with an 8-pin socket; 30 pF from pin 1 to pin 8)" },
+  NE5532: { maker: "Texas Instruments", mpn: "NE5532P", what: "dual low-noise op-amp, DIP-8 (with an 8-pin socket)" },
+  OPA2134: { maker: "Texas Instruments", mpn: "OPA2134PA", what: "dual audio op-amp, DIP-8 (with an 8-pin socket)" },
+};
 
 /** A pot's Comment as wall-kit.tsx writes it: `Alpha RD901F 100k B`. */
 const POT = /^Alpha RD901F (\d+(?:\.\d+)?[kM]?) ([ABC])$/;
@@ -92,5 +116,6 @@ export function sourceOf(r: BomRow): Source | null {
     const [, v, taper] = pot;
     return { maker: "Alpha", mpn: `RD901F-40-15R1-${taper}${v.toUpperCase()}-00DL1`, what: `9 mm vertical pot ${v} ${taper === "B" ? "linear" : taper === "A" ? "audio" : "reverse audio"}` };
   }
+  if (fp.startsWith("dip8") && Object.hasOwn(DIP8, r.Comment)) return DIP8[r.Comment];
   return NAMED.find(([re]) => re.test(r.Comment))?.[1] ?? null;
 }

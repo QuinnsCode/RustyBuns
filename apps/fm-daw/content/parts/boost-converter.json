@@ -1,0 +1,47 @@
+{
+  "id": "boost-converter",
+  "name": "Boost converter",
+  "kind": "circuit",
+  "unit": "power",
+  "level": "core",
+  "nephew": "A boost converter raises voltage with a coil: let current build up through the coil, then suddenly block its path, and the coil shoves the current onward at a higher voltage into a storage capacitor, like water slamming into a shut tap.",
+  "pitch": "The boost converter makes higher voltage from lower using the inductor's refusal to let its current stop, the same kickback students learned to fear in relays, now put to work. It powers USB power banks, LED strings and battery instruments, and it's a clean test of energy conservation: more volts out always means more amps in.",
+  "how": [
+    "The parts are the buck's, rearranged: an inductor from the input to a switch node, a MOSFET from that node to ground, and a diode from the node to an output capacitor. While the switch is on, the inductor sits across Vin and its current ramps up, storing energy.",
+    "When the switch turns off, the inductor's current must keep flowing. The only path left is through the diode into the output. The inductor's voltage flips to whatever it takes to push its current there, so it adds on top of the input. The output capacitor collects these pulses and holds up the load while the switch is on again.",
+    "In steady state the inductor's average voltage is zero over a cycle, which gives Vout = Vin / (1 - D). At D = 0.5 the output is twice the input; at 0.75, four times. In practice losses limit useful ratios to roughly five to ten times; past that, a transformer-based flyback is better.",
+    "Power in is about power out, so the input current is larger than the output current by the boost ratio, plus losses. A 3.7 V lithium cell making 5 V at 1 A draws about 1.5 A. Batteries with high internal resistance struggle to feed a boost converter at full load.",
+    "A boost converter can't turn off its output the way a buck can: even with the switch idle, the input flows through the inductor and diode, so the output sits at Vin minus a diode drop. It also has no natural short-circuit protection, because a short on the output is a short through the inductor and diode to the input. Better chips add a disconnect switch for both problems.",
+    "Its control loop is trickier than a buck's (when D rises, the output first dips before it rises, a behaviour called a right-half-plane zero), which is why boost chips come with recommended compensation parts. As always with switchers, keep the loop of switch, diode and output capacitor small on the board."
+  ],
+  "numbers": [
+    { "what": "Efficiency", "value": "about 80 to 95 %" },
+    { "what": "Practical boost ratio", "value": "up to about 5 to 10 times" },
+    { "what": "MT3608 module", "value": "about 1.2 MHz, up to about 28 V out", "note": "a common cheap module" },
+    { "what": "Power bank", "value": "3.7 V Li-ion to 5 V USB" },
+    { "what": "Output when idle", "value": "Vin minus one diode drop" }
+  ],
+  "maths": [
+    { "name": "Boost ratio", "formula": "Vout = Vin / (1 - D)", "means": "Ideal, continuous conduction. 3 V to 9 V needs D = 2/3, on for two thirds of each cycle." },
+    { "name": "Input current", "formula": "Iin = Vout Iout / (Vin eta)", "means": "9 V at 30 mA from 3 V at 85 % draws about 106 mA." },
+    { "name": "Inductor ripple", "formula": "dI = Vin D / (L f)", "means": "Ramp during the on time. Bigger L or faster f, smaller ripple." },
+    { "name": "Stored energy per cycle", "formula": "E = 1/2 L I^2", "means": "What the inductor carries from input to output each time it's charged and released." }
+  ],
+  "sound": "Boost converters let battery gear behave like mains gear: a portable speaker or a phone dock lifts a lithium cell to the rail its amp needs, a pedal can lift 9 V to 18 or 24 V for more headroom, and some battery tube preamps boost 12 V to the couple of hundred volts a tube wants. Their switching noise needs the same care as a buck's to stay out of the audio.",
+  "lab": "Get an MT3608 boost module. Feed it from two AA cells (3 V), set its trimmer for 9 V with no load, then power a simple fuzz or overdrive pedal from it. Measure the current in from the cells and out to the pedal, and check that more current comes in than goes out. Then note the output with the module's input just connected but the pedal off. Keep the output at 12 V or below for these tests.",
+  "mistakes": [
+    "A boost converter doesn't create energy: the input current is larger than the output current, plus losses.",
+    "It can't make a voltage lower than its input; that needs a buck or a buck-boost.",
+    "'Off' isn't zero: the input passes through the inductor and diode, so the output sits just below Vin.",
+    "A short on its output isn't limited by the switch; it's a short to the input through the coil and diode.",
+    "High-voltage boosts for tubes or nixies are dangerous to touch, even when run from a small battery."
+  ],
+  "examples": ["MT3608 module", "TI TPS61023", "TI LM2577", "XL6009 module", "onsemi MC34063", "TI TPS61040 LED driver"],
+  "needs": ["inductor", "buck-converter", "schottky-diode", "mosfet"],
+  "lessons": ["inductors-impedance", "rails-heat", "layout-routing", "pedal-floor"],
+  "sources": [
+    { "title": "Wikipedia: Boost converter", "href": "https://en.wikipedia.org/wiki/Boost_converter" },
+    { "title": "Texas Instruments TPS61023 product page", "href": "https://www.ti.com/product/TPS61023" },
+    { "title": "MIT OCW 6.334 Power Electronics", "href": "https://ocw.mit.edu/courses/6-334-power-electronics-spring-2007/" }
+  ]
+}

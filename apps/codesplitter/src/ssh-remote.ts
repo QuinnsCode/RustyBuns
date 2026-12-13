@@ -14,13 +14,14 @@
 // (landBranches), so they're turned away at the door: open a branch in the app. On the desktop the push is heard as
 // it lands (hearPushes). Cloudflare Artifacts tells the Worker of no push made outside it (#5699), so git-serve.sh
 // says so once git-receive-pack is done: POST /api/ssh/pushed {user, repo}, the same bearer, read through SshPushed
-// (ssh-key.ts). A notice that went missing lands at the next write lookup, as the owner's: who pushed it is lost.
-// Before a push goes on, git-serve.sh's pre-receive hook asks POST /api/ssh/refusals the questions an http push is
-// asked (#7082), so a push over a branch edited here is turned away at the door with why, whichever door.
+// (ssh-key.ts). Before a push goes on, git-serve.sh's pre-receive hook asks POST /api/ssh/refusals the questions an
+// http push is asked (#7082), so a push over a branch edited here is turned away at the door with why, whichever
+// door. A push to main it lets in is noted with its pusher (mirror.ts notePusher, #7321), so one whose notice went
+// missing still lands as the pusher's, at the next write lookup or whatever lands pushes first.
 
 import { access as artifactAccess, handleFor } from "./archive.ts";
 import { json, readBody, type Env } from "./env.ts";
-import { branchPushRefusals, landPushes, localGit, refuseForcedPushes, seeGit } from "./mirror.ts";
+import { branchPushRefusals, landPushes, localGit, notePusher, refuseForcedPushes, seeGit } from "./mirror.ts";
 import { mainClosed } from "./protect.ts";
 import { repoRow } from "./repos.ts";
 import { handOut } from "./share-tokens.ts";
@@ -102,14 +103,18 @@ async function refusals(req: Request, env: Env, url: URL, access: Access) {
   if (!HANDLE.test(user) || !NAME.test(owner) || !NAME.test(repo) || extra !== undefined) return say(400, "the question takes user and repo (owner/name)");
   if (!(await access(owner, repo, user)).write) return say(403, "you can read it but not push to it");
   const updates = (await req.text()).split("\n").map((l) => /^([0-9a-f]{40,64}) ([0-9a-f]{40,64}) (refs\/\S+)$/.exec(l.trim())).filter((m) => m !== null).map(([, old = "", next = "", ref = ""]) => ({ ref, old, new: next }));
+  const main = `refs/heads/${(await repoRow<{ branch: string | null }>(env, owner, repo, "branch"))?.branch ?? "main"}`;
   if (user !== owner) {
     // The crew push main alone, while it's open to them (the write lookup asked, but protection may have come on since).
-    const main = `refs/heads/${(await repoRow<{ branch: string | null }>(env, owner, repo, "branch"))?.branch ?? "main"}`;
     const closed = !!(await mainClosed(env, owner, repo, user));
     const crew = updates.filter((u) => u.ref !== main || closed).map((u) => ({ ref: u.ref, why: u.ref === main ? MAIN_CLOSED : CREW_BRANCH }));
     if (crew.length) return said(crew);
   }
-  return said(await branchPushRefusals(env, owner, repo, updates));
+  const no = await branchPushRefusals(env, owner, repo, updates);
+  // Let in: main's new tip is this user's, should the notice after it go missing (#7321).
+  const tip = no.length ? undefined : updates.find((u) => u.ref === main && !/^0+$/.test(u.new));
+  if (tip) await notePusher(env, owner, repo, tip.new, user);
+  return said(no);
 }
 
 const MAIN_CLOSED = "main is protected: edit on a branch in the app, and the owner merges it";

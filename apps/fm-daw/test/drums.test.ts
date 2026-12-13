@@ -12,6 +12,8 @@ import { TsEngine } from "../src/engine/engine.ts";
 import { Space } from "../src/engine/space.ts";
 import { CEILING } from "../src/engine/params.ts";
 import { renderProject } from "../src/engine/offline.ts";
+import { machineVoice } from "../src/machine-knobs.ts";
+import { SOUNDS } from "../src/sounds.ts";
 
 setDefaultTimeout(30_000);
 
@@ -30,6 +32,32 @@ test("applying a groove and a kit is one project; the kit keeps the pattern", ()
   expect(k.tracks[0].notes.map((n) => n.s)).toEqual(p.tracks[0].notes.map((n) => n.s));
   expect(k.tracks[0].notes.every((n) => n.m === k.tracks[0].root)).toBe(true);
   expect(k.tracks[5]).toEqual(p.tracks[5]); // synths untouched
+});
+
+/** One hit of a drum on a warmed-up engine: its pitch 40 to 140 ms in and when it's 60 dB down. */
+function hit(params: number[], midi: number) {
+  const sr = 48000, e = new TsEngine(sr), out = new Float32Array(sr * 6);
+  params.forEach((v, i) => e.setParam(0, i, v));
+  e.render(out, sr / 4);
+  e.noteOn(0, 1, midi, 1);
+  e.render(out, 6000); e.noteOff(0, 1); e.render(out.subarray(12000), sr * 2.5 - 6000);
+  const x = Array.from({ length: sr * 2.5 }, (_, i) => out[i * 2]);
+  const peak = Math.max(...x.map(Math.abs));
+  const ups = x.flatMap((v, i) => (i > 0.04 * sr && i < 0.14 * sr && x[i - 1] < 0 && v >= 0 ? [i] : []));
+  return { hz: ((ups.length - 1) * sr) / (ups.at(-1)! - ups[0]), ring: x.findLastIndex((v) => Math.abs(v) > peak / 1000) / sr };
+}
+
+test("the 808 kick rings near 49 Hz for most of a second, the boom for two, the 909's sweeps down and stops sooner", () => {
+  const kit = (name: string) => KITS.find((k) => k.name === name)!.drums;
+  const k808 = hit(kit("808")[0].params, kit("808")[0].root), boom = hit(kit("808 boom")[0].params, 31), k909 = hit(kit("909")[0].params, 33);
+  expect(k808.hz).toBeCloseTo(49, -1);
+  expect(k808.ring).toBeGreaterThan(0.7);
+  expect(boom.ring).toBeGreaterThan(1.6);
+  expect(k909.hz).toBeCloseTo(55, -1);
+  expect(k909.ring).toBeLessThan(k808.ring);
+  const p = applyKit(applyGroove({ ...demoProject(), bars: 2 }, GROOVES.find((g) => g.name === "Trap")!), KITS.find((k) => k.name === "808 boom")!);
+  const saved = sanitize(JSON.parse(JSON.stringify(p)))!;
+  expect(saved.tracks.map((t) => t.params)).toEqual(p.tracks.map((t) => t.params)); // the kit's filters survive a save
 });
 
 test("space is part of the project and survives the world's sanitizer", () => {
@@ -119,4 +147,26 @@ test("Long Trail: ten minutes that fit the project limits, and its opening plays
   expect(finite).toBe(true);
   expect(peak).toBeLessThanOrEqual(CEILING);
   expect(peak).toBeGreaterThan(0.05);
+});
+
+test("on the 808 kit the kick wears the machine's knobs: turning Decay up makes it ring longer, Tune moves its pitch", () => {
+  let p = applyKit(applyGroove({ ...demoProject(), bars: 2 }, GROOVES.find((g) => g.name === "Trap")!), KITS.find((k) => k.name === "808")!);
+  const kick = machineVoice(p.tracks[0])!;
+  expect(kick.knobs.map((k) => k.label)).toEqual(["Tune", "Decay", "Tone"]);
+  expect(machineVoice(p.tracks[1])!.knobs.map((k) => k.label)).toEqual(["Tune", "Tone", "Snappy"]);
+  const turn = (label: string, v: number) => {
+    for (const [i, x] of kick.knobs.find((k) => k.label === label)!.set(p.tracks[0].params, v)) p = apply(p, { t: "param", track: 0, i, v: x });
+  };
+  const before = hit(p.tracks[0].params, p.tracks[0].root);
+  turn("Decay", 2.5);
+  const after = hit(p.tracks[0].params, p.tracks[0].root);
+  expect(after.ring).toBeGreaterThan(before.ring + 0.8);
+  turn("Tune", 12);
+  expect(hit(p.tracks[0].params, p.tracks[0].root).hz).toBeCloseTo(before.hz * 2, -1);
+  expect(machineVoice(demoProject().tracks[0])).toBeNull(); // the FM classic kick keeps only its patch editor
+});
+
+test("a loaded 808 glide gets Length, Glide and Drive whatever its track is called", () => {
+  const glide = SOUNDS.find((s) => s.name === "808 glide")!;
+  expect(machineVoice({ name: "Bass", params: glide.params })!.knobs.map((k) => k.label)).toEqual(["Length", "Glide", "Drive"]);
 });

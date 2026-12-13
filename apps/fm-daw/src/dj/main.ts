@@ -13,10 +13,12 @@ import { mountLessonCard } from "../studio/lesson-card.ts";
 import { askedFor, PageLesson } from "../studio/page-lesson.ts";
 import { loadShelf, onShelfSaved, saveShelf, shelveTube } from "./youtube.ts";
 import { mySets } from "../kept-page.ts";
-import { mountSoundCard } from "../sound-card-panel.ts";
 import { eqosys } from "@rustybuns/util/eqosys";
 import { APP, EQOSYS, SIGN_IN_FROM } from "../account.ts";
 import { keepScheme } from "../scheme-client.ts";
+import { mountShell } from "../shell.ts";
+import { mountScope } from "../scope-button.ts";
+import { followTheme } from "../ui/theme.ts";
 
 /** On a narrow screen the decks are a carousel: which piece is in view (0 deck A, 1 the mixer, 2 deck B), or null when all three fit. */
 function carousel(): number | null {
@@ -38,6 +40,11 @@ if (askedSet) void mine.list().then((list) => {
 
 // signed in, your deck layout (Edit layout on each deck) is kept on your account, so it follows you to any device
 const eq = eqosys({ app: APP, url: EQOSYS, from: SIGN_IN_FROM, prefix: "qollab-studio" });
+// The shared bar (shell.ts), so the decks' corners are the Green Room's: the logo home (the old door button), the
+// sound card in sound, the look in settings, this page's sign-in in the account. The decks stand under it.
+followTheme();
+mountShell({ name: "QDJs", search: "Search the decks…", eq });
+mountScope({ into: ".qs-tools" });
 const token = () => { const l = eq.login(); return l && eq.fresh(l, 5_000) ? l.token : null; };
 keepScheme({ token, ready: eq.ready }); // the picked colour scheme (src/scheme.ts) (#7370)
 
@@ -51,12 +58,8 @@ function start(): DecksPanel {
   // the lesson's cap button: one more in the header now, not over deck A's CUE
   const cap = document.querySelector(".lesson-ask");
   if (cap) { cap.classList.remove("lesson-float"); document.querySelector("#dj .dj-head-tools")?.prepend(cap); }
-  // the sound card button moves from beside the start button into the decks' header
-  document.querySelector("#dj .dj-head-tools")?.append(cardButton);
   return panel;
 }
-// the shared sound card picker (../sound-card-panel.ts): this page wears no shared bar, so it sits by the start button
-const cardButton = mountSoundCard(document.getElementById("start") ?? document.body);
 document.querySelector("#start button")?.addEventListener("click", () => void start());
 
 /** Q Instruments' lesson (lesson.ts), read from the decks' own state a few times a second; the cap button in the corner
@@ -146,6 +149,10 @@ const harness = {
   layout: () => panel?.layout.now() ?? null,
   /** Edit layout on deck `side`, on or off: whether it is now. */
   editLayout: (side: Side, on?: boolean) => panel?.editLayout(side, on) ?? false,
+  /** The mixer's layout (src/dj/mixer-surface.ts): each signal's x, y, w, h in mixer px. */
+  mixerLayout: () => panel?.mixerLayout.now() ?? null,
+  /** Edit layout on the mixer, on or off: whether it is now. */
+  editMixer: (on?: boolean) => panel?.editMixer(on) ?? false,
   /** Press cue down or let it go (the big CUE button). */
   cue: (side: Side, down: boolean) => panel?.press(side, down ? "cueDown" : "cueUp"),
   /** A knob on deck `side`'s own channel (A is channel 2, B channel 3). */

@@ -3,29 +3,33 @@
 // the guard: a layout of the wrong shape is the owner's default, never a broken deck.
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { load } from "../../../scripts/chrome.ts";
-import { chrome, hasChrome, openTab, useBrowser, vite, waitFor } from "./browser-kit.ts";
+import { chrome, hasChrome, openTab, useBrowser, vite, waitFor, warmPage } from "./browser-kit.ts";
 import { DEFAULT_DECK_LAYOUT, deckLayoutOf } from "../src/dj/surface.ts";
 
 setDefaultTimeout(30_000); // the decks page twice, as test/dj-midi-page.test.ts opens it
 useBrowser("--autoplay-policy=no-user-gesture-required");
+warmPage("decks.html", "!!window.qdecks");
 
 type Box = { x: number; y: number; w: number; h: number };
 
 test.skipIf(!hasChrome)("move PLAY in Edit layout, reload: it stays where it was put, on both decks, and still plays", async () => {
   const tab = await openTab(chrome.cdp, { w: 1440, h: 900 });
   const page = <T>(expr: string) => tab.eval<T>(`(async () => (${expr}))()`);
-  const until = (what: string, expr: string, ms?: number) => waitFor(tab, what, expr, ms);
+  // each wait gets its own short limit, well under the test's 30 s, so a stall fails naming its step instead of eating
+  // the whole budget (#7504: load waits 60 s and waitFor 30 s by default, so one slow step timed the test out unnamed)
+  const STEP = 10_000; // vite compiled the page before the test (warmPage)
+  const until = (what: string, expr: string, ms = STEP) => waitFor(tab, what, expr, ms);
   const mouse = (type: string, x: number, y: number) => tab.call("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1 });
   const box = (sel: string) => page<Box>(`(() => { const b = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height }; })()`);
   const click = async (sel: string) => { const b = await box(sel); await mouse("mousePressed", b.x + b.w / 2, b.y + b.h / 2); await mouse("mouseReleased", b.x + b.w / 2, b.y + b.h / 2); };
   const open = async () => {
-    await load(chrome.cdp, tab, `${vite.url}/decks.html`, 0);
+    await load(chrome.cdp, tab, `${vite.url}/decks.html`, 0, STEP);
     await until("the decks", "!!window.qdecks");
     await page("qdecks.start()");
     await until("the demo tracks on", "qdecks.state().decks.every((d) => d.name)");
   };
 
-  await load(chrome.cdp, tab, `${vite.url}/decks.html`, 0);
+  await load(chrome.cdp, tab, `${vite.url}/decks.html`, 0, STEP);
   await page("localStorage.removeItem('qdj.deck-layout')");
   await open();
   const was = await box(".dj-a .dj-play");

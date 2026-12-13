@@ -1,18 +1,20 @@
 // codeSplitter's dispatch hint (#1187), the pure part: which socket message queues a task, and the text codeSplitter
 // guesses its files from. The card is in index.ts.
 
-import { arr, obj, str } from "@rustybuns/util/guard";
+import { arr, check, int, isRecord, obj, oneOf, opt, str, type Of } from "@rustybuns/util/guard";
 
 /** The office client's message putting a task on the queue (📋 Add to queue, or an issue dropped on the queue). */
-export interface QueueAdd { t: "queue.add"; prompt: string; title?: string; issue?: number; [k: string]: unknown }
+export type QueueAdd = Of<typeof QueueHead> & { [k: string]: unknown };
+/** The fields of a queue.add the hint reads; the rest of the message goes on to the office as it came. */
+const QueueHead = obj({ t: oneOf(["queue.add"]), prompt: str(Infinity, { min: 0 }), title: opt(str(Infinity, { min: 0 })), issue: opt(int(1, 1e9)) });
 /** codeSplitter's GET .../dispatch-hint, its guard shared with the scripts that read it while GitHub is down (#7067). */
 export { Hint } from "@rustybuns/util/codesplitter";
 
 export function queueAdd(data: unknown): QueueAdd | undefined {
   if (typeof data !== "string" || !data.startsWith('{"t":"queue.add"')) return;
   try {
-    const msg = JSON.parse(data);
-    return msg?.t === "queue.add" && typeof msg.prompt === "string" ? msg : undefined;
+    const msg: unknown = JSON.parse(data), head = check(QueueHead, msg);
+    return head && isRecord(msg) ? { ...msg, ...head } : undefined;
   } catch {
     return;
   }

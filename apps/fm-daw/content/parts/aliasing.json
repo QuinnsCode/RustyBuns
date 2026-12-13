@@ -1,0 +1,47 @@
+{
+  "id": "aliasing",
+  "name": "Aliasing",
+  "kind": "idea",
+  "unit": "signals",
+  "level": "core",
+  "nephew": "Aliasing is the wagon-wheel trick in films: a wheel spinning fast forwards can look as if it's turning slowly backwards, because the camera only takes so many pictures a second. In digital sound, a pitch too high for the sample rate shows up in disguise as a different, lower pitch.",
+  "pitch": "Aliasing is the main way digital audio goes wrong, and it's audible, easy to demonstrate and tied directly to the sampling theorem. Understanding it explains anti-aliasing filters, why naive digital oscillators and distortion plugins sound harsh, and why plugins oversample, a perfect bridge from theory to the sound of real products.",
+  "how": [
+    "When you sample at fs, frequencies above the Nyquist frequency, fs / 2, can't be represented. They don't vanish: they fold back. A tone at f appears at its distance from the nearest multiple of fs. At 44.1 kHz, a 30 kHz tone appears at 44.1 - 30 = 14.1 kHz, and a 25 kHz tone at 19.1 kHz. Picture the frequency axis folded like a paper fan at every multiple of fs / 2.",
+    "The samples of a 30 kHz sine taken at 44.1 kHz are exactly the same numbers as the samples of a 14.1 kHz sine with its phase flipped. Once the numbers are stored, nothing can tell the two apart, so the DAC plays the lower one. That's why aliasing has to be prevented before sampling, not fixed afterwards.",
+    "Aliasing sounds bad because it isn't musical. The harmonics of a note sit at whole multiples of its fundamental; their aliases land wherever the folding puts them, unrelated to the note. Play a rising note and the aliases may fall, a give-away sweep in the wrong direction. A 5 kHz sawtooth at 44.1 kHz has harmonics at 25, 30 and 35 kHz that fold down to 19.1, 14.1 and 9.1 kHz.",
+    "In an ADC, the analog anti-aliasing filter in front of the converter removes everything above Nyquist before sampling. Sigma-delta converters make this easy: they sample at 64 times the output rate or more, so the analog filter only has to stop the megahertz region, and the steep cut between 20 and 24 kHz is done digitally before the rate is reduced.",
+    "Aliasing also happens entirely inside the computer whenever new high frequencies are created. A naive digital sawtooth, a ramp that jumps from +1 back to -1 every period, has harmonics far above Nyquist, and they all fold back. Distortion plugins create harmonics too: clipping a 5 kHz tone adds 15, 25, 35 kHz and more. The fixes are band-limited oscillators (wavetables, or BLEP and PolyBLEP tricks that smooth each jump) and oversampling, running the nonlinear part at 4 or 8 times the rate and filtering before coming back down.",
+    "Reducing a sample rate, say 96 kHz to 48 kHz, needs a low-pass filter first, or everything between 24 and 48 kHz folds into the audio. A bitcrusher or sample-rate reducer skips that filter on purpose to get the metallic grit of early samplers, which shows that aliasing can be a sound as well as a bug."
+  ],
+  "numbers": [
+    { "what": "30 kHz sampled at 44.1 kHz", "value": "heard at 14.1 kHz" },
+    { "what": "25 kHz sampled at 44.1 kHz", "value": "heard at 19.1 kHz" },
+    { "what": "CD anti-alias transition band", "value": "20 to 22.05 kHz" },
+    { "what": "Plugin oversampling", "value": "typically 2x to 16x" },
+    { "what": "Sigma-delta ADC input sampling", "value": "64x the output rate or more" }
+  ],
+  "maths": [
+    { "name": "Alias frequency", "formula": "f_a = | f - k fs |, with k the whole number that puts f_a between 0 and fs / 2", "means": "Where a tone at f really appears after sampling at fs." },
+    { "name": "Example", "formula": "| 30 kHz - 1 x 44.1 kHz | = 14.1 kHz", "means": "A 30 kHz tone sampled for CD lands at 14.1 kHz, well inside hearing." },
+    { "name": "Harmonics that fit", "formula": "n_max = floor((fs / 2) / f0)", "means": "A band-limited oscillator stops at this harmonic. A 1 kHz sawtooth at 48 kHz can keep 24." }
+  ],
+  "sound": "Aliasing is the harsh, inharmonic fizz in cheap digital synth oscillators, low-quality amp simulators, distortion plugins and pitch shifters. It's why every audio interface's ADC has a sharp filter at its front door, and why DAW plugins offer oversampling switches. Used on purpose, it's the crunch of bitcrushers and lo-fi samplers.",
+  "lab": "In a browser, fill a Web Audio buffer at the context's sample rate with a naive sawtooth at 4 kHz (a ramp from -1 to 1 that jumps back) and play it next to an OscillatorNode of type 'sawtooth' at the same pitch, which is band-limited. The naive one has extra, unmusical tones. Sweep both from 1 kHz to 8 kHz: in the naive one, faint tones slide down while the note goes up. Look at both with an AnalyserNode: the aliases are the spikes that aren't at multiples of the note.",
+  "mistakes": [
+    "Aliasing doesn't just lose the high notes; energy above Nyquist comes back as new, wrong frequencies in the audible band.",
+    "Aliasing can't be filtered out after sampling, because the alias sits at the same frequency as real content.",
+    "Raising the project sample rate isn't the only fix; band-limited oscillators and oversampling inside one plugin are more targeted.",
+    "Oversampling only helps if the plugin filters before it comes back down; otherwise the harmonics fold anyway.",
+    "Aliasing isn't only an audio problem; it's also the moire on photos of screens and the backwards wheels in films."
+  ],
+  "examples": ["Web Audio OscillatorNode (band-limited)", "PCM1808 ADC (on-chip digital anti-alias filter)", "CS5381 ADC"],
+  "needs": ["sampling-nyquist", "frequency-and-spectrum"],
+  "lessons": ["adc-dac", "clipping", "soft-hard-clipping"],
+  "sources": [
+    { "title": "Wikipedia: Aliasing", "href": "https://en.wikipedia.org/wiki/Aliasing" },
+    { "title": "Analog Devices MT-002: What the Nyquist criterion means to your sampled data system", "href": "https://www.analog.com/media/en/training-seminars/tutorials/MT-002.pdf" },
+    { "title": "The Scientist and Engineer's Guide to DSP, chapter 3: ADC and DAC", "href": "https://www.dspguide.com/ch3.htm" },
+    { "title": "MIT OCW 6.003 Signals and Systems", "href": "https://ocw.mit.edu/courses/6-003-signals-and-systems-fall-2011/" }
+  ]
+}

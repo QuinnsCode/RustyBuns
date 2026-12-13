@@ -9,6 +9,7 @@ import { Delay, LinearEq } from "./linear.ts";
 import { BEND, REPEAT, Sequencer } from "./sequencer.ts";
 import { Space } from "./space.ts";
 import { Squash } from "./squash.ts";
+import { Warmth } from "./warmth.ts";
 import { TRACKS, NPARAMS, P } from "./params.ts";
 import { PluginRoute } from "./plugin-route.ts";
 import { InsertReturns } from "./insert-return.ts";
@@ -40,6 +41,7 @@ class FmProcessor extends AudioWorkletProcessor {
   private seq = new Sequencer(this.wrapped(this.engine), sampleRate);
   private space = new Space(sampleRate);
   private squash = new Squash(sampleRate);
+  private warmth = new Warmth(sampleRate);
   /** The EQ as saved, and as it plays right now (with its automation on). */
   private eqDoc: EqDoc = flatEq();
   private eqPlayed: EqDoc = this.eqDoc;
@@ -167,6 +169,7 @@ class FmProcessor extends AudioWorkletProcessor {
         s.setVoiceless(m.voiceless);
         this.space.setTempo(m.bpm); this.space.setAmount(m.space);
         this.squash.setAmount(m.squash);
+        this.warmth.setAmount(m.warmth);
         this.setEq(m.eq, m.eqAuto);
         m.trackEq.forEach((d, t) => this.setTrackEq(t, d));
         this.setLinear(m.eqLinear);
@@ -188,6 +191,7 @@ class FmProcessor extends AudioWorkletProcessor {
       case "tempo": s.bpm = m.bpm; s.setSwing(m.swing); s.setLoopBeats(m.loopBeats); this.space.setTempo(m.bpm); break;
       case "space": this.space.setAmount(m.amount); break;
       case "squash": this.squash.setAmount(m.amount); break;
+      case "warmth": this.warmth.setAmount(m.amount); break;
       case "eq": this.setEq(m.bands, m.lanes); break;
       case "trackEq": this.setTrackEq(m.track, m.bands); break;
       case "eqListen": this.listening = m.band; this.eq.listen(m.band); break;
@@ -204,7 +208,7 @@ class FmProcessor extends AudioWorkletProcessor {
       case "latency": this.outLatency = m.seconds; this.setLatency(); break;
       case "on": s.liveOn(m.track, m.midi, m.vel, m.rec ?? true); break;
       case "off": s.liveOff(m.track, m.midi); break;
-      case "panic": s.stop(); s.stopRepeats(); this.engine.panic(); this.ducks.reset(); this.plugins.allOff(); this.space.reset(); this.squash.reset(); this.eq.reset(); this.sendDelay?.reset(); break;
+      case "panic": s.stop(); s.stopRepeats(); this.engine.panic(); this.ducks.reset(); this.plugins.allOff(); this.space.reset(); this.squash.reset(); this.warmth.reset(); this.eq.reset(); this.sendDelay?.reset(); break;
       case "bend": s.liveBend(m.track, m.semis); break;
       case "repeat": s.setRepeat(m.beats, m.track); break;
       case "move": s.move(m.track, m.i, m.v, m.was); break;
@@ -572,6 +576,7 @@ class FmProcessor extends AudioWorkletProcessor {
       if (playing && this.seq.recording && this.armed >= 0) this.record(inputs[0], frames, pos);
       this.eq.process(this.buf, frames);
       this.sendDelay?.process(this.send, frames);
+      this.warmth.process(this.buf, this.send, frames);
       this.squash.process(this.buf, frames);
       this.space.process(this.buf, this.send, frames, this.spaceEq, this.listenSpace ? this.heard : undefined);
       // a track's tap is (L+R)/√2 before the master; heard as the desk's channels are, (L+R)/2 after it

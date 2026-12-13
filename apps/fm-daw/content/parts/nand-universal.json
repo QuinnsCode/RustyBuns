@@ -1,0 +1,50 @@
+{
+  "id": "nand-universal",
+  "name": "NAND is universal",
+  "kind": "idea",
+  "unit": "digital",
+  "level": "core",
+  "nephew": "NAND is the one brick that can build anything. Give someone a huge pile of identical toy bricks and they can make a house, a car or a castle; give an engineer enough NAND gates and they can make every other gate, then a calculator, then a whole computer.",
+  "pitch": "Showing that one gate can build everything is a turning point: it makes 'a computer is just switches' feel true instead of taken on faith. It also explains real choices, from why CMOS libraries centre on NAND and NOR to why NAND flash has its name, and it is the spine of free courses such as NandGame and Nand2Tetris.",
+  "how": [
+    "A set of gates is universal (functionally complete) if it can build every possible truth table. AND, OR and NOT together are universal, because a sum of products can write down any table. So to show NAND alone is universal, it's enough to build NOT, AND and OR out of NANDs.",
+    "NOT: join both inputs of a NAND. NOT (A AND A) = NOT A. AND: follow a NAND with a second NAND wired as NOT. OR: invert each input with a NAND, then NAND the results; by De Morgan, NOT (A' B') = A + B. That's one NAND for NOT, two for AND and three for OR.",
+    "XOR takes four NANDs in the classic layout: first M = NAND(A, B); then NAND(A, M) and NAND(B, M); then NAND those two. A half adder is that XOR plus one more NAND, used as NOT on M, for the carry. A full adder takes nine NANDs. From adders come ALUs; from two cross-coupled NANDs comes a latch, so memory falls out of the same brick.",
+    "NOR is universal too, by the mirror-image argument. The Apollo Guidance Computer that flew to the Moon was built almost entirely from one chip type holding two 3-input NOR gates. Buying one proven part in bulk made it easier to guarantee reliability.",
+    "Why NAND over NOR in CMOS? A NAND puts its N-channel transistors in series and its P-channel ones in parallel; a NOR does the opposite. In silicon, electrons move roughly two to three times more easily than holes, so N-channel transistors carry more current for their size. Stacking the Ns in series costs less speed than stacking the slower Ps, so NAND is usually the faster, smaller choice.",
+    "Universal doesn't mean efficient. Building everything from NAND usually takes more gates and more delay than using the right mix, and real chips use many cell types (AND-OR-INVERT, full-adder cells, multiplexers) built straight from transistors. The NAND exercise is about understanding, and about a guarantee: if you can make one good NAND, nothing digital is out of reach.",
+    "NAND flash memory borrows the name from the same picture. Its memory cells are chained in series like the N-channel stack of a NAND gate, which packs them very densely. NOR flash connects cells in parallel, like a NOR's pull-down network, so each one can be read directly and quickly, which suits code that runs straight from the chip."
+  ],
+  "numbers": [
+    { "what": "NANDs to make NOT / AND / OR", "value": "1 / 2 / 3" },
+    { "what": "NANDs to make XOR", "value": "4" },
+    { "what": "NANDs in a full adder", "value": "9" },
+    { "what": "Transistors in a CMOS 2-input NAND", "value": "4" },
+    { "what": "Electron vs hole mobility in silicon", "value": "about 2 to 3 times", "note": "why N-channel transistors are stronger for their size" },
+    { "what": "Gate delays deep, NAND-only XOR", "value": "3" }
+  ],
+  "maths": [
+    { "name": "NOT from NAND", "formula": "NOT A = NAND(A, A)", "means": "Join the two inputs and the NAND becomes an inverter." },
+    { "name": "AND from NAND", "formula": "A AND B = NAND(NAND(A, B), NAND(A, B))", "means": "A NAND followed by a NAND used as NOT." },
+    { "name": "OR from NAND", "formula": "A OR B = NAND(NAND(A, A), NAND(B, B))", "means": "Invert both inputs, then NAND them; De Morgan turns this into OR." },
+    { "name": "XOR from NAND", "formula": "M = NAND(A, B); XOR = NAND(NAND(A, M), NAND(B, M))", "means": "Four gates; M is also the inverted carry of a half adder." }
+  ],
+  "sound": "Every digital sound machine, from an early drum machine's logic board to the DSP inside an audio interface, could in principle be rebuilt from NAND gates alone. Chip designers don't do it literally, but the tools that turn a filter or reverb design into silicon map it onto a small library of cells in which NAND, NOR and inverters do most of the work.",
+  "lab": "With one 74HC00 (four NANDs), build NOT, then AND, then OR on a breadboard, checking each with two switches and an LED. Then use all four gates of the same chip to build XOR and confirm its truth table. If you'd rather stay on screen, NandGame in the browser walks the same road from one NAND to adders, memory and a working CPU.",
+  "mistakes": [
+    "NAND isn't magic; NOR is universal too, and so is any gate set that can make NOT plus AND or OR.",
+    "Real processors aren't literally built only from NANDs; designers use a library of many cell types, of which NAND is the most common.",
+    "AND isn't simpler than NAND in CMOS; it is a NAND plus an inverter, so it needs more transistors.",
+    "Universal doesn't mean fast: a NAND-only XOR is three gate delays deep, where a dedicated XOR cell is shallower."
+  ],
+  "examples": ["74HC00 quad NAND", "CD4011 quad NAND", "74HC10 triple 3-input NAND", "74HC02 quad NOR", "CD4001 quad NOR"],
+  "needs": ["logic-gates", "boolean-algebra", "cmos"],
+  "lessons": ["fet"],
+  "sources": [
+    { "title": "NandGame: build a computer from NAND gates", "href": "https://nandgame.com/" },
+    { "title": "Nand2Tetris: The Elements of Computing Systems course", "href": "https://www.nand2tetris.org/" },
+    { "title": "Wikipedia: NAND logic", "href": "https://en.wikipedia.org/wiki/NAND_logic" },
+    { "title": "Wikipedia: Functional completeness", "href": "https://en.wikipedia.org/wiki/Functional_completeness" },
+    { "title": "Wikipedia: Apollo Guidance Computer", "href": "https://en.wikipedia.org/wiki/Apollo_Guidance_Computer" }
+  ]
+}

@@ -91,9 +91,9 @@ export class Cinematic {
 
   start(scores: number[], slides: number[], now: number, opts: CineOpts = {}) {
     const top = Math.max(...scores);
-    const winners = scores.map((s, i) => (s === top ? i : -1)).filter((i) => i >= 0);
+    const winners = scores.flatMap((s, i) => (s === top ? [i] : []));
     const offset = scores.reduce((a, b) => a + b, 0) % EARLY.length;
-    const losers = scores.map((s, i) => ({ s, i })).filter((x) => x.s < top).sort((a, b) => a.s - b.s || b.i - a.i)
+    const losers = scores.flatMap((s, i) => (s < top ? [{ s, i }] : [])).sort((a, b) => a.s - b.s || b.i - a.i)
       .map((x, k, all) => ({ seat: x.i, style: opts.styles?.[k] ?? (k === all.length - 1 ? "star" as Style : EARLY[(offset + k) % EARLY.length]!) }));
     const home = Array.from({ length: SEATS }, (_, i) => { const p = hippoPoint(i, slides[i] ?? 0, 0); return at(p.x, p.y, 0); });
     const yaw = Array.from({ length: SEATS }, (_, i) => this.rigs[i]!.group.rotation.y);

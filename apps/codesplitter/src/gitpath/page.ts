@@ -9,6 +9,7 @@ import {
 } from "./gitpath.ts";
 import { createScene } from "./scene.ts";
 import { esc } from "../util.ts";
+import { check, obj, str, type Of } from "@rustybuns/util/guard";
 
 declare const lucide: { createIcons(): void } | undefined;
 
@@ -61,9 +62,11 @@ let tapFlash = { at: -1e9, side: 1 as Side, grade: 0 };
 // The line the board shouts as an event reaches the rider, and the weather the history is making.
 let shout = { text: "", at: -1e9, kind: "" };
 let weather: Weather = weatherAt([], 0);
-let binds: { l: string; r: string } = { l: "z", r: "m" };
+/** The two keys a player rebound, as saved. */
+const Binds = obj({ l: str(), r: str() });
+let binds: Of<typeof Binds> = { l: "z", r: "m" };
 let rebinding: "l" | "r" | null = null;
-try { const k = JSON.parse(localStorage.getItem(KEYS_KEY) ?? "null"); if (k && typeof k.l === "string" && typeof k.r === "string" && k.l !== k.r) binds = { l: k.l, r: k.r }; } catch {}
+try { const k = check(Binds, JSON.parse(localStorage.getItem(KEYS_KEY) ?? "null")); if (k && k.l !== k.r) binds = k; } catch {}
 
 // -- loading ---------------------------------------------------------------------------------------
 

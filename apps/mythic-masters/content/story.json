@@ -817,6 +817,91 @@
           "status": "idea"
         }
       ]
+    },
+    {
+      "id": "under-roads",
+      "kind": "sub",
+      "title": "The under-roads",
+      "pitch": "Under every cave on the road the Underkin hide cryptids, and the Deepcut Company is buying the caves out from under them to clear the cryptids off a humming seam. Each region's cave is a pen to empty and a lease to break, and the last cave opens a road south that no faction follows. Bible: docs/UNDERGROUND.md.",
+      "beats": [
+        {
+          "id": "under-candle-shop",
+          "title": "The candle shop under Batsto",
+          "text": "A candle stub burning at the back of the bog-iron mine leads to Granny Tallow's shop, the first Underkin house. She counts the Book's three as 'safe for now' and pulls a Deepcut surveyor's stake from the mouth. She calls you Upstairs.",
+          "at": "region:pine-barrens",
+          "status": "idea"
+        },
+        {
+          "id": "under-seam-two",
+          "title": "Seam 2",
+          "text": "The played-out coal seam is Deepcut's first clearance site: carts of sedative going down, crates coming up, a lamp tower that glows like the Flatwoods light. Beat the clearance crew at the bottom and the Underkin walk what is left in the pens down the river road, the way they walked Old Brights.",
+          "at": "region:appalachian-hollows",
+          "needs": [
+            "under-candle-shop"
+          ],
+          "status": "idea"
+        },
+        {
+          "id": "under-weeping-house",
+          "title": "The Weeping House",
+          "text": "In the talus cave, shelves of sealed jars of squonk tears keep Deepcut's dogs off the trail. A dog handler waits at the bottom. Win, and Granny's count of the hidden ones goes up by one.",
+          "at": "region:great-north-woods",
+          "needs": [
+            "under-seam-two"
+          ],
+          "status": "idea"
+        },
+        {
+          "id": "under-wreck",
+          "title": "The house under the keel",
+          "text": "The wreck in the sea cave is a shared house for the Ship Graveyards and the Underkin, and Champ's young sleep against its warm barrels. Pruitt the surveyor is down there asking what it carried in 1871. Beat his escort and he gives you a page of his second map.",
+          "at": "region:great-lakes-and-lake-champlain",
+          "needs": [
+            "under-weeping-house"
+          ],
+          "status": "idea"
+        },
+        {
+          "id": "under-skylight",
+          "title": "Tall Aunt's skylight",
+          "text": "The lava tube: Deepcut has blasted the lower tube shut and a Sasquatch holds the skylight of the upper. A larger crew is coming for it. Turn them back at the bottom; whether you bind the giant decides whether the company walks in the next morning.",
+          "at": "region:pacific-northwest-rainforest",
+          "needs": [
+            "under-wreck"
+          ],
+          "status": "idea"
+        },
+        {
+          "id": "under-assay",
+          "title": "The Assay",
+          "text": "Behind Annex 9's second door, Dr. Lusk's pens hold thirty-four chupacabras. The Lamplighters' raid carried six. Beat Lusk's team at the bottom of the slot canyon mine and the Underkin take the rest down the road; 'in transfer' on an Office form now means somewhere safe.",
+          "at": "region:southwest-desert",
+          "needs": [
+            "under-skylight"
+          ],
+          "status": "idea"
+        },
+        {
+          "id": "under-drowned-pen",
+          "title": "The drowned pen",
+          "text": "Deepcut drilled into a salt dome and the lake fell in. The Wicks pole the drowned sinkhole by the Lamp-Oil Merchants' lamps, looking for the rougarou from Pen 7, and for the crew man who drew its blood.",
+          "at": "region:bayou-and-everglades",
+          "needs": [
+            "under-assay"
+          ],
+          "status": "idea"
+        },
+        {
+          "id": "under-behind-the-rope",
+          "title": "Behind the rope",
+          "text": "The show cave is the head office's front door: tours by day, clearance by night, and the Ozark Howler chained in the last chamber so the tours can hear it. Beat Foreman Grist's crew past the No Entry rope and the road south opens, under the ground, where no faction follows.",
+          "at": "region:ozarks-and-the-southern-plains",
+          "needs": [
+            "under-drowned-pen"
+          ],
+          "status": "idea"
+        }
+      ]
     }
   ],
   "areas": [

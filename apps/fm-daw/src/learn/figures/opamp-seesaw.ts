@@ -1,5 +1,5 @@
 // Figure `opamp-seesaw` (the op-amp lesson's wonder): an op-amp as a seesaw with a huge lever. Its two inputs are two
-// heights (clay +, teal −) joined by a short beam; the op-amp's open-loop gain makes the beam's tiny tilt a long
+// heights (gold +, teal −) joined by a short beam; the op-amp's open-loop gain makes the beam's tiny tilt a long
 // lever, whose tip is the output. The feedback resistors feed a share of the output back to the − input, so the
 // output moves until the two inputs are level. Below, the input and output waves on our solver (packages/gear: its
 // op-amp has A = 2 × 10⁵, 3 MHz and ±4 V rails), with the rails dashed. Sliders: Rf, Rg (Rin when inverting), the

@@ -11,7 +11,7 @@ import "./speakers.css";
 import * as THREE from "three";
 import { BoxFilter, GEAR_IDS, MATERIALS, PLANS, curveOf, cutList, design, encodePlan, gear as gearSpec, logFreqs, lowCut, material, netVolume, specDesign, type Design, type Plan, type SpeakerSpec } from "@rustybuns/gear";
 import { GEAR_SIZES, gear as gearModel, gearLook, type GearId } from "@rustybuns/models/gear";
-import { cabinet, cabinetParts } from "@rustybuns/models/speaker";
+import { cabinet, cabinetParts, solidcraftScript } from "@rustybuns/models/speaker";
 import { h, iconButton } from "../amp/dom.ts";
 import { myStacks, signIn } from "../kept-page.ts";
 import { keepScheme } from "../scheme-client.ts";
@@ -20,7 +20,16 @@ import { icon } from "../amp/icons.ts";
 import { fetchWasm } from "../ui/audio.ts";
 import { instantiateFm, type Exports } from "../engine/wasm.ts";
 import { RustBox, rustCurve } from "./rust.ts";
+import { mountShell } from "../shell.ts";
+import { mountWay } from "../way.ts";
+import { mountScope } from "../scope-button.ts";
+import { pacer } from "../power-watch.ts";
 
+// The shared bar (shell.ts) first, so its account chip reads the login before the page's own sign-in (kept-page.ts)
+// takes an older page's one out of storage: the room pill in its name slot, the scope in tools, the look in settings.
+mountShell({ search: "Pick a speaker, a plan, a wall…" });
+mountWay("speakers", { into: ".qs-name" });
+mountScope({ into: ".qs-tools" });
 keepScheme(signIn()); // the picked colour scheme (src/scheme.ts), as on every Qollab Studio page (#7370)
 const FREQS = logFreqs(10, 2000, 240);
 const LO = 10, HI = 2000, TOP = 10, BOTTOM = -40;
@@ -71,8 +80,12 @@ const listenBtn = h("button", "sp-btn", icon("play"), "Listen");
 const flatBtn = h("button", "sp-btn ghost", icon("waves"), "No box");
 const knockBtn = h("button", "sp-btn ghost", icon("hand"), "Knock");
 const glbBtn = h("button", "sp-btn ghost", icon("download"), "GLB");
-for (const b of [listenBtn, flatBtn, knockBtn, glbBtn]) b.type = "button";
+const stlBtn = h("button", "sp-btn ghost", icon("download"), "STL");
+const cadBtn = h("button", "sp-btn ghost", icon("box"), "SolidCraft");
+for (const b of [listenBtn, flatBtn, knockBtn, glbBtn, stlBtn, cadBtn]) b.type = "button";
 glbBtn.title = "Download this cabinet as it stands (apart or assembled) as a GLB, to open in Blender or any 3D tool";
+stlBtn.title = "Download this cabinet as an STL in millimetres, to keep building it in a CAD tool such as SolidCraft or FreeCAD";
+cadBtn.title = "Download this cabinet as a SolidCraft script: every panel a box you can edit, the holes cut. Run it with solidcraft-cli run <file> --out cabinet.sc";
 listenBtn.title = "A bass loop through this box"; flatBtn.title = "The same loop with no box: what the box takes away"; knockBtn.title = "Knock on the walls: each one rings at its own mode";
 
 const label = (text: string, ...kids: Node[]) => h("label", "sp-field", h("span", "", text), ...kids);
@@ -81,7 +94,7 @@ tools.append(
   label("Braces", iconButton("minus", "One brace fewer", () => setBraces(braces - 1)), braceOut, iconButton("plus", "One more brace", () => setBraces(braces + 1))),
   label("Apart", icon("box", 16), explodeIn),
 );
-const sound = h("div", "sp-sound", listenBtn, flatBtn, knockBtn, glbBtn, engineChip);
+const sound = h("div", "sp-sound", listenBtn, flatBtn, knockBtn, glbBtn, stlBtn, cadBtn, engineChip);
 view.append(canvas, tools);
 const wallsHead = h("h2", "", "Walls"), cutsHead = h("h2", "", "Cut list");
 side.append(title, what, sound, chart, facts, wallsHead, walls, cutsHead, cuts, from);
@@ -117,6 +130,8 @@ floor.rotation.x = -Math.PI / 2;
 scene.add(floor);
 let model: THREE.Group | null = null;
 let yaw = 0.6, pitch = 0.25, dragging = false, lastX = 0, lastY = 0, idle = true;
+// battery (power.ts): idle or on battery the cabinet draws less, never while it is being turned
+const drawNow = pacer({ busy: () => dragging, ratio: { max: 2, set: (r) => renderer.setPixelRatio(r) } });
 
 function dispose(o: THREE.Object3D) {
   o.traverse((c) => { if (c instanceof THREE.Mesh) c.geometry.dispose(); });
@@ -130,10 +145,12 @@ function rebuild() {
     const b = new THREE.Box3().setFromObject(model);
     model.position.set(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2);
   } else model = cabinet(plan(), { color: material(mat).color, explode });
+  // a rig's box is drawn from its maker's shape, not a plan's panels: it has no SolidCraft script
+  cadBtn.hidden = !!box;
   scene.add(model);
 }
 
-function frame() {
+function frame(now: number) {
   const w = canvas.clientWidth, hh = canvas.clientHeight;
   if (canvas.width !== Math.round(w * renderer.getPixelRatio()) || canvas.height !== Math.round(hh * renderer.getPixelRatio())) {
     renderer.setSize(w, hh, false);
@@ -145,7 +162,7 @@ function frame() {
   const [sw, sh, sd] = size(), r = (Math.max(sw, sh, sd) * (2.6 + explode * 1.2)) / Math.min(1, camera.aspect), y = sh / 2;
   camera.position.set(Math.sin(yaw) * Math.cos(pitch) * r, y + Math.sin(pitch) * r, Math.cos(yaw) * Math.cos(pitch) * r);
   camera.lookAt(0, y, 0);
-  renderer.render(scene, camera);
+  if (drawNow(now)) renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
 canvas.addEventListener("pointerdown", (e) => { dragging = true; idle = false; lastX = e.clientX; lastY = e.clientY; canvas.setPointerCapture(e.pointerId); });
@@ -319,24 +336,28 @@ flatBtn.addEventListener("click", () => void play("flat"));
 knockBtn.addEventListener("click", () => void play("knock"));
 matSel.addEventListener("change", () => setMaterial(matSel.value));
 explodeIn.addEventListener("input", () => setExplode(Number(explodeIn.value)));
-glbBtn.addEventListener("click", () => void download());
+glbBtn.addEventListener("click", () => void download("glb"));
+stlBtn.addEventListener("click", () => void download("stl"));
+cadBtn.addEventListener("click", () => void saveScript());
 
-/** The cabinet as it stands, as GLB bytes: three's exporter, loaded only when asked. */
-async function glb(): Promise<ArrayBuffer> {
-  if (!model) throw new Error("no cabinet yet");
-  const { GLTFExporter } = await import("three/examples/jsm/exporters/GLTFExporter.js");
-  const out = await new GLTFExporter().parseAsync(model, { binary: true });
-  if (!(out instanceof ArrayBuffer)) throw new Error("the exporter gave JSON, not a GLB");
-  return out;
+/** The cabinet as a SolidCraft script (@rustybuns/models/speaker solidcraftScript): saved unless `save` is false. */
+async function saveScript(save = true) {
+  const script = solidcraftScript(plan()), text = JSON.stringify(script, null, 1), name = `${current.id}-${mat}.solidcraft.json`;
+  if (save) (await import("@rustybuns/models/glb")).saveFile(text, name, "application/json");
+  return { name, script };
 }
 
-async function download() {
-  const bytes = await glb(), a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([bytes], { type: "model/gltf-binary" }));
-  a.download = box ? `${box}.glb` : `${current.id}-${mat}${explode > 0 ? "-apart" : ""}.glb`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  return { name: a.download, bytes: bytes.byteLength };
+/** The cabinet as it stands, as GLB bytes: three's exporter (@rustybuns/models/glb), loaded only when asked. */
+async function glb(): Promise<ArrayBuffer> {
+  if (!model) throw new Error("no cabinet yet");
+  return (await import("@rustybuns/models/glb")).toGlb(model);
+}
+
+async function download(kind: "glb" | "stl" = "glb") {
+  if (!model) throw new Error("no cabinet yet");
+  const { saveModel } = await import("@rustybuns/models/glb");
+  const out = await saveModel(model, box ?? `${current.id}-${mat}${explode > 0 ? "-apart" : ""}`, kind);
+  return { name: out.name, bytes: out.bytes.byteLength };
 }
 
 // --- your stacks (#6741): signed in, the stack you set up is on your Profile, and ?stack=<id> opens one ---
@@ -406,7 +427,9 @@ function parity() {
 const api = {
   state, pick, material: setMaterial, braces: setBraces, explode: setExplode, parity,
   /** The cabinet as a GLB: its size in bytes and the meshes in it (no download). */
-  glb: async () => { const b = await glb(); return { bytes: b.byteLength, glb: new TextDecoder().decode(new Uint8Array(b, 0, 4)) }; },
+  glb: async () => { const b = await glb(); return { bytes: b.byteLength, glb: (await import("@rustybuns/models/glb")).glbMagic(b) }; },
+  /** The cabinet as the SolidCraft button saves it (no download): its file name, and each command's name and what it cuts. */
+  solidcraft: async () => { const { name, script } = await saveScript(false); return { name, parts: script.commands.map((c) => ({ name: String(c.params.name), cuts: c.params.targets ?? null })) }; },
   /** Plays (or stops) the loop through the box, with no box, or the knock; what was rendered, and whether the audio runs. */
   listen: (kind: "box" | "flat" | "knock" = "box") => play(kind),
   /** Renders without playing: peak and rms of the loop through the box (or flat, or the knock). */

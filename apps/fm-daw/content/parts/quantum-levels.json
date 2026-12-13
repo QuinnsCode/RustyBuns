@@ -1,0 +1,47 @@
+{
+  "id": "quantum-levels",
+  "name": "Quantum energy levels",
+  "kind": "idea",
+  "unit": "physics",
+  "level": "core",
+  "nephew": "A guitar string can only ring at certain notes, set by its length. An electron stuck to an atom is the same: it can only sit at certain energies, like rungs on a ladder, never in between. When it jumps down a rung, it throws out a flash of light of one exact colour.",
+  "pitch": "Energy levels are where the course turns from classical to quantum, and they explain the colours of LEDs, why silicon has a band gap, and why atoms are stable at all. The standing-wave picture ties straight back to strings and pipes, so students who play an instrument already have the intuition.",
+  "how": [
+    "Classical physics has a problem with atoms. An electron circling a nucleus is accelerating, and accelerating charges radiate energy, so it should spiral in within a tiny fraction of a second. Atoms obviously don't collapse, and hot gases glow only at certain sharp colours. Both facts say the classical picture is wrong at this scale.",
+    "Quantum mechanics says an electron also behaves like a wave, with a wavelength set by its momentum: lambda = h / p. A wave trapped in a space can only settle into patterns that fit, just like a string fixed at both ends can only ring at its fundamental and harmonics. Each allowed pattern has its own energy. Those are the levels.",
+    "For hydrogen the levels work out to En = -13.6 eV / n^2, with n = 1, 2, 3 and so on. The minus sign means the electron is bound: you'd need to give it 13.6 eV to pull it free from the ground state. The levels crowd together as n grows, approaching zero, the point where the electron escapes.",
+    "An electron can jump between levels by absorbing or giving off exactly the energy difference, usually as a photon. Falling from n = 3 to n = 2 in hydrogen releases 1.89 eV, a red photon at 656 nm. Every element has its own ladder, so each one has its own fingerprint of colours. That is how we know what distant stars are made of.",
+    "The Bohr model (circular orbits with fixed sizes) gets hydrogen's energies right but is a simplification. The real picture is a cloud of probability called an orbital, labelled by quantum numbers, and its shape matters as much as its energy. For atoms with many electrons the levels shift because electrons shield each other, but the idea of fixed rungs stays.",
+    "Put many atoms close together, as in a crystal, and their ladders interact. Each level splits into a huge number of very close levels, which blur into bands. That step, from sharp levels to bands, is what decides whether a material conducts, and it is the bridge from this entry to semiconductors."
+  ],
+  "numbers": [
+    { "what": "Hydrogen ground state", "value": "-13.6 eV", "note": "energy to free the electron from n = 1" },
+    { "what": "Hydrogen red line (n = 3 to 2)", "value": "656 nm, 1.89 eV" },
+    { "what": "One electronvolt", "value": "1.602 x 10^-19 J" },
+    { "what": "Planck's constant h", "value": "6.626 x 10^-34 J s" },
+    { "what": "Bohr radius", "value": "0.0529 nm", "note": "the size of a hydrogen atom in its ground state" }
+  ],
+  "maths": [
+    { "name": "Matter wavelength", "formula": "lambda = h / p", "means": "Any particle with momentum p acts like a wave of wavelength lambda. For electrons in atoms it comes out around an atom's size, which is why quantum effects rule there." },
+    { "name": "Hydrogen levels", "formula": "En = -13.6 eV / n^2", "means": "The energy of level n. n = 1 is the ground state; higher n is less tightly bound." },
+    { "name": "Photon from a jump", "formula": "E photon = E upper - E lower = h f", "means": "The light given off carries exactly the drop in energy, so its frequency f, and colour, is fixed by the two levels." },
+    { "name": "Standing wave on a string", "formula": "L = n lambda / 2", "means": "Only wavelengths that fit a whole number of half-waves into length L are allowed. Atomic levels follow the same rule in three dimensions." }
+  ],
+  "sound": "The same fitting rule that gives a guitar string its harmonics gives atoms their levels, and the levels give silicon its band gap and every LED its colour. Further along the path, the energy of those jumps decides each diode's 0.6 V drop and how a clipping pedal's diodes squash the waveform.",
+  "lab": "Get a cheap diffraction grating (or use the shiny side of an old CD). Look at an old-style filament bulb: you see a smooth rainbow. Now look at a fluorescent tube, a neon sign or a sodium street lamp: you see bright separate lines. Each line is one jump between two rungs of an atom's ladder. Sketch the lines and match the brightest ones against a published mercury or neon spectrum.",
+  "mistakes": [
+    "Electrons are not tiny planets on fixed orbits; the Bohr orbits are a stepping-stone model, and the real states are probability clouds.",
+    "Quantum does not mean small and random only; levels are perfectly sharp and repeatable, which is why spectral lines can be measured to many digits.",
+    "An electron does not travel through the space between levels; it is in one state, then the other, with the energy difference carried by a photon.",
+    "Higher n is not lower energy because of the minus sign; -1.5 eV is higher than -13.6 eV, so outer levels are less tightly bound."
+  ],
+  "examples": [],
+  "needs": ["charge-and-field"],
+  "lessons": ["electron", "atoms"],
+  "sources": [
+    { "title": "OpenStax University Physics 3, 6.4: Bohr's Model of the Hydrogen Atom", "href": "https://openstax.org/books/university-physics-volume-3/pages/6-4-bohrs-model-of-the-hydrogen-atom" },
+    { "title": "OpenStax University Physics 3, chapter 8: Atomic Structure", "href": "https://openstax.org/books/university-physics-volume-3/pages/8-introduction" },
+    { "title": "MIT OCW 8.04 Quantum Physics I", "href": "https://ocw.mit.edu/courses/8-04-quantum-physics-i-spring-2016/" },
+    { "title": "Wikipedia: Bohr model", "href": "https://en.wikipedia.org/wiki/Bohr_model" }
+  ]
+}

@@ -29,7 +29,7 @@ const all = async (env: Env, sql: string, ...args: unknown[]) => (await env.DB.p
 
 /** The Better Auth account behind a handle, or null in alias mode. */
 async function authUser(env: Env, handle: string) {
-  const row = await env.DB.prepare("SELECT auth_id FROM users WHERE name = ?").bind(handle).first();
+  const row = await env.DB.prepare("SELECT auth_id FROM users WHERE name = ?").bind(handle).first<{ auth_id: string | null }>();
   if (!row?.auth_id) return null;
   return env.DB.prepare(`SELECT id, name, email, "emailVerified", image, "createdAt", "updatedAt" FROM "user" WHERE id = ?`).bind(row.auth_id).first()
     .catch(() => null) as Promise<{ id: string; email: string } | null>;
@@ -83,7 +83,7 @@ export async function exportFor(env: Env, handle: string) {
     // The rev of each file you last saw (seen.ts).
     last_seen: await all(env, "SELECT key, rev, at FROM last_seen WHERE name = ? ORDER BY at DESC", handle),
     // What you agreed to share about how your merge conflicts go (usage.ts): no paths, no code.
-    shared_usage: { opted_in: (await env.DB.prepare("SELECT share_usage FROM users WHERE name = ?").bind(handle).first())?.share_usage ?? null, conflicts: await all(env, "SELECT at, ext, round, who, harness, ok, tests FROM conflict_outcomes WHERE name = ?", handle) },
+    shared_usage: { opted_in: (await env.DB.prepare("SELECT share_usage FROM users WHERE name = ?").bind(handle).first<{ share_usage: number | null }>())?.share_usage ?? null, conflicts: await all(env, "SELECT at, ext, round, who, harness, ok, tests FROM conflict_outcomes WHERE name = ?", handle) },
     // Your settings (settings.ts), from the Durable Object near you.
     settings: await settingsStub(env, handle).fetch(new Request("https://settings/")).then((r) => r.json()).catch(() => null),
     feed_digest: await env.DB.prepare("SELECT harness, status, since, through, text, at FROM feed_digests WHERE name = ?").bind(handle).first(),
@@ -144,9 +144,9 @@ async function touched(env: Env, handle: string): Promise<[string, string][]> {
  * come from what the delete noted (retired_handles) and the rows still naming it.
  */
 export async function scrubHandle(env: Env, handle: string) {
-  const noted = await env.DB.prepare("SELECT repos FROM retired_handles WHERE handle = ?").bind(handle).first();
+  const noted = await env.DB.prepare("SELECT repos FROM retired_handles WHERE handle = ?").bind(handle).first<{ repos: string }>();
   const repos = new Map<string, [string, string]>();
-  for (const r of [...JSON.parse((noted?.repos as string) ?? "[]") as [string, string][], ...await touched(env, handle)]) repos.set(r.join("/"), r);
+  for (const r of [...JSON.parse(noted?.repos ?? "[]") as [string, string][], ...await touched(env, handle)]) repos.set(r.join("/"), r);
   let files = 0;
   for (const [owner, repo] of repos.values()) {
     const list = await all(env, "SELECT path, NULL AS branch FROM files WHERE owner = ?1 AND repo = ?2 UNION ALL SELECT path, branch FROM branch_files WHERE owner = ?1 AND repo = ?2", owner, repo) as { path: string; branch: string | null }[];
@@ -297,7 +297,7 @@ export async function scrubRoutes(req: Request, env: Env, p: string[], admin: bo
     return json(await backfillAuthors(env, cursor as BackfillCursor | null));
   }
   const b = await readBody<"handle">(req), handle = typeof b.handle === "string" ? b.handle : "";
-  const grant = await env.DB.prepare("SELECT email FROM handle_grants WHERE handle = ?").bind(handle).first();
+  const grant = await env.DB.prepare("SELECT email FROM handle_grants WHERE handle = ?").bind(handle).first<{ email: string }>();
   if (handle === GHOST || grant?.email !== `retired:${handle}`) return fail("NoDeletedHandle", `@${handle} isn't a deleted account's handle`);
   return json(await scrubHandle(env, handle));
 }

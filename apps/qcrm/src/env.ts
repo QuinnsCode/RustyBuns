@@ -3,8 +3,12 @@
 import type { WorkerLoaderLike } from "@rustybuns/util/codemode";
 import type { MailBinding } from "@rustybuns/util/mail";
 
-/** A table row, or an entity's fields before `validate` (crm.ts) checks them against ENTITIES: the one shapeless bag the app passes around. */
-export type Row = Record<string, unknown>;
+/** One value D1 hands back: SQLite has text, integers, reals and NULL (no blobs in this schema). */
+export type Cell = string | number | null;
+/** A table row as D1 hands it back. Fields on their way in are `unknown` until `validate` (crm.ts) checks them against ENTITIES. */
+export type Row = { [col: string]: Cell };
+/** A row as the API shows it: `shape` (crm.ts) has parsed its tags. */
+export type Shown = { [col: string]: Cell | string[] };
 export interface D1Result<T = Row> { results: T[]; success: boolean; meta: { changes: number; last_row_id: number } }
 export interface D1Statement {
   bind(...values: unknown[]): D1Statement;
@@ -80,7 +84,7 @@ export { esc };
 export const NAME ="qCRM";
 export const VERSION = "0.1.4";
 
-import { arr, Bad, check, isRecord, obj, str, type Guard } from "@rustybuns/util/guard";
+import { arr, Bad, check, isRecord, obj, rec, str, type Guard } from "@rustybuns/util/guard";
 /** A JSON response. Private by default: CRM rows never sit in a shared cache. */
 import { privateJson as json } from "@rustybuns/util/http";
 export { json };
@@ -106,7 +110,7 @@ export function parseJson<T>(s: unknown, fallback: T, g?: Guard<T>): unknown {
 export const Strings = arr(str(Infinity, { min: 0 }), 10_000);
 
 /** The request's JSON body when it is an object, its fields still to be checked (`need` below does both); null otherwise. */
-export const readBody = async (req: Request): Promise<Row | null> => {
+export const readBody = async (req: Request) => {
   try { const v: unknown = await req.json(); return isRecord(v) ? v : null; } catch { return null; }
 };
 
@@ -124,3 +128,7 @@ export const named = (max: number, why: string): Guard<string> => (v) => {
   if (!s) throw new Bad(why);
   return s;
 };
+
+/** A stored row read back from outside D1 (the demo snapshot): each value a `Cell`. */
+const cell: Guard<Cell> = (v) => { if (v === null || typeof v === "string" || typeof v === "number") return v; throw new Bad("text, a number or null"); };
+export const RowIn: Guard<Row> = rec(cell);

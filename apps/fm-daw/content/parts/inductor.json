@@ -1,0 +1,49 @@
+{
+  "id": "inductor",
+  "name": "Inductor",
+  "kind": "component",
+  "unit": "passive",
+  "level": "core",
+  "nephew": "An inductor is a coil of wire that acts like a heavy flywheel for current: it's hard to get the current going, and once it's going it really doesn't want to stop.",
+  "pitch": "The inductor is the capacitor's mirror: it stores energy in a magnetic field and fights changes in current rather than voltage. With it students meet Faraday's law, reactance that rises with frequency, resonance and the voltage spike that kills transistors, and it's the root of transformers, switching supplies, pickups and speakers.",
+  "how": [
+    "Current through a wire makes a magnetic field around it. Wind the wire into a coil and the fields of every turn add up inside, and wrapping it round iron or ferrite multiplies it again, because the core's own tiny magnets line up with it.",
+    "Faraday's law says a changing magnetic field through a loop makes a voltage around it. In a coil, the field comes from the coil's own current. So when that current changes, the coil makes a voltage that opposes the change (Lenz's law): V = L dI/dt. L, the inductance in henries, says how many volts you get per amp-per-second of change.",
+    "So an inductor passes steady DC easily (only its wire resistance gets in the way) but resists change. Connect it to a battery through a resistor and the current ramps up over a time constant L/R. Try to stop the current suddenly by opening a switch and dI/dt is huge, so the voltage is huge: that's the spark at a switch and the spike that a 'flyback' diode across a relay coil soaks up.",
+    "For a sine wave, the opposition (reactance) is XL = 2 pi f L, which rises with frequency, the opposite of a capacitor. A coil in series with a speaker blocks treble, so it's how a crossover keeps highs out of the woofer. Put an inductor and a capacitor together and their reactances cancel at one frequency, giving a resonance: the basis of tuned filters and a wah pedal's peak.",
+    "Inductance grows with the square of the number of turns and with the core's permeability and cross-section. But a core can only hold so much field: past saturation, permeability collapses and so does L, so current rises sharply. Power inductors are rated for the current where that starts. The energy is stored in the field, 1/2 L I^2, which is what switching converters move from input to output each cycle.",
+    "Real inductors are far from ideal. The wire has resistance, the core loses energy every cycle (hysteresis and eddy currents, which is why iron cores are laminated), and the turns have capacitance between them, so every coil resonates on its own at some high frequency. Inductors also leak field and pick it up, so they hum near transformers. That's why designers avoid them where a capacitor and op-amp can do the job."
+  ],
+  "numbers": [
+    { "what": "Wah pedal inductor", "value": "about 500 mH" },
+    { "what": "Guitar pickup inductance", "value": "about 2 to 8 H", "note": "single coils at the low end, humbuckers higher" },
+    { "what": "Speaker crossover coils", "value": "about 0.2 to 5 mH" },
+    { "what": "Buck converter inductor", "value": "about 1 to 100 uH" },
+    { "what": "RL time constant", "value": "tau = L / R", "note": "10 mH with 10 ohm gives 1 ms" }
+  ],
+  "maths": [
+    { "name": "Inductor law", "formula": "V = L dI/dt", "means": "Voltage appears only while current is changing. 1 H with current rising at 1 A per second gives 1 V." },
+    { "name": "Reactance", "formula": "XL = 2 pi f L", "means": "Ohms of AC opposition at frequency f. It doubles each time the frequency doubles." },
+    { "name": "Energy", "formula": "E = 1/2 L I^2", "means": "Joules stored in the field. 100 uH at 2 A holds 0.2 mJ." },
+    { "name": "Solenoid", "formula": "L = mu0 mur N^2 A / l", "means": "N turns, area A, length l, core relative permeability mur. Double the turns, four times the inductance." },
+    { "name": "LC resonance", "formula": "f = 1 / (2 pi sqrt(L C))", "means": "Where the coil's and capacitor's reactances are equal and cancel. 500 mH with 10 nF resonates near 2.25 kHz." }
+  ],
+  "sound": "A guitar pickup is an inductor that a vibrating string's magnetism drives; its inductance with the cable's capacitance sets the pickup's treble peak. The classic wah is an inductor and capacitor whose resonant peak you sweep with your foot. Passive crossovers use coils to keep bass in the woofer, a speaker's voice coil inductance makes its impedance rise with frequency, and switching supplies run on inductors.",
+  "lab": "Wind 100 turns of thin enamelled wire on an iron nail and connect it briefly to an AA cell through a 10 ohm resistor: it picks up paper clips and moves a compass. Then take a 9 V relay coil, connect a red LED across it backwards (cathode to the battery's plus side), power the coil from a 9 V battery and break the circuit: the LED flashes from the kick. Measure a guitar pickup's DC resistance (about 6 to 16 kilohm): that's its wire, not its inductance.",
+  "mistakes": [
+    "A coil's DC resistance isn't its inductance: a meter's ohms range sees only the wire.",
+    "The energy isn't stored in the wire but in the magnetic field around and inside it.",
+    "Breaking an inductor's current suddenly doesn't just stop it: the voltage leaps until something arcs or a diode catches it.",
+    "More turns on a ferrite core don't keep adding inductance forever; the core saturates and L collapses at high current.",
+    "Inductance is in henries, not ohms; ohms of reactance depend on the frequency too."
+  ],
+  "examples": ["Fasel wah inductor (500 mH)", "Bourns SRR1260 power inductor", "Coilcraft XAL4020", "Jantzen air-core crossover coil", "Murata LQH chip inductor"],
+  "needs": ["electromagnetic-induction", "resistor", "capacitor"],
+  "lessons": ["inductors-impedance", "speaker-load", "tone-stack"],
+  "sources": [
+    { "title": "OpenStax University Physics 2, chapter 14: Inductance", "href": "https://openstax.org/books/university-physics-volume-2/pages/14-introduction" },
+    { "title": "All About Circuits, vol. 1: Magnetic fields and inductance", "href": "https://www.allaboutcircuits.com/textbook/direct-current/chpt-15/magnetic-fields-and-inductance/" },
+    { "title": "MIT OCW 6.002 Circuits and Electronics", "href": "https://ocw.mit.edu/courses/6-002-circuits-and-electronics-spring-2007/" },
+    { "title": "Wikipedia: Inductor", "href": "https://en.wikipedia.org/wiki/Inductor" }
+  ]
+}

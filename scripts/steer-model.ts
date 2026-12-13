@@ -132,7 +132,7 @@ export function auc(scores: number[], ys: number[]): number {
 }
 
 function grade(held: Row[], call: (r: Row) => { p: number; steers: number; risky: boolean }): Score {
-  const calls = held.map(call), run = held.map((r, i) => [r, calls[i]!] as const).filter(([r]) => r.steers !== undefined);
+  const calls = held.map(call), run = held.flatMap((r, i) => (r.steers !== undefined ? [[r, calls[i]!] as const] : []));
   const right = held.filter((r, i) => (calls[i]!.p >= 0.6 ? 1 : 0) === r.merged).length, acc = right / Math.max(1, held.length);
   const mae = run.reduce((a, [r, c]) => a + Math.abs(c.steers - r.steers!), 0) / Math.max(1, run.length);
   const steered = run.filter(([r]) => r.steers! >= HEAVY), flagged = run.filter(([, c]) => c.risky);

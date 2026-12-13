@@ -1,0 +1,90 @@
+{
+  "id": "loveland-frogman",
+  "fate": "moved",
+  "cave": {
+    "region": "great-lakes-and-lake-champlain",
+    "how": "A culvert under the Little Miami River road that joins an Underkin under-road. It was moved north to the sea cave after Deepcut's survey stakes appeared at the river bank."
+  },
+  "docs": [
+    {
+      "id": "loveland-tale",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Motorists and police officers of Loveland, Ohio",
+      "title": "The frog on the river road",
+      "when": "1955 and March 1972",
+      "text": "In 1955 a businessman driving near Loveland said he saw three small figures, three or four feet tall, with leathery skin and frog faces. One held a wand that threw sparks. In March 1972 a police officer, Ray Shockey, saw a creature of the same size cross the road near the Little Miami River. A second officer, Mark Matthews, saw it later and years afterward said it was most likely a large lizard, perhaps a pet that had escaped. The town kept the frog and put it on its flag.",
+      "sources": [
+        "Loren Coleman, Mysterious America (1983)",
+        "Loveland police reports, March 1972"
+      ]
+    },
+    {
+      "id": "survey-stakes",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Pruitt, surveyor",
+      "title": "Survey note, river parcel 12",
+      "when": "Two seasons before the lease",
+      "text": "Parcel 12 runs along the river road. Stakes are set at 50 metre spacing. Culvert at stake 9 is dry. The culvert floor is warm. A bright seam is under it. NOTE: At stake 9 the stakes are moved each night. They are moved one metre to the east. No tracks. No crew was on site. Pruitt keeps a second map of this parcel. The second map shows the culvert as a door."
+    },
+    {
+      "id": "frog-file",
+      "kind": "file",
+      "from": "office",
+      "by": "Agent Pell",
+      "title": "Form 12-F, amphibian, reported",
+      "when": "After the second officer's statement",
+      "text": "Witness: police officer. Subject: frog, upright, 1 metre. Statement changed in 1974. Officer now says iguana. Agent Quist asks why an iguana holds a wand. Officer says he did not say wand. Another witness did. The other witness has moved. The forwarding address is a culvert. This is a joke. Agent Quist did not laugh. File closed as lizard. File open as frog."
+    },
+    {
+      "id": "culvert-song",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Granny Tallow",
+      "title": "Greenback, up the culvert",
+      "when": "Hummed at the river bridge",
+      "text": "Greenback has a stick that makes small sparks,\nhe uses it to see the way in the culvert dark.\nThe company moved his stakes one metre every night,\nno, Greenback moved them, he is cross about the stakes.\nWe took him north in a cart, with a cloth over the lamp.\nCount him moved. Count him one. He still has the stick."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Loveland frog.png",
+      "what": "The Loveland Frogman, drawn from the officers' accounts",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Loveland_frog.png",
+      "artist": "Tim Bertelink",
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "file": "File:Little Miami River at Nisbet Park, Loveland, Ohio, September 2015.jpg",
+      "what": "The Little Miami River at Loveland, Ohio",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Little_Miami_River_at_Nisbet_Park,_Loveland,_Ohio,_September_2015.jpg",
+      "artist": "Minh Nguyen",
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "file": "File:North-American-bullfrog1.jpg",
+      "what": "A North American bullfrog, the real animal nearest the tale",
+      "kind": "kin",
+      "page": "https://commons.wikimedia.org/wiki/File:North-American-bullfrog1.jpg",
+      "artist": "Carl D. Howe",
+      "license": "CC BY-SA 2.5"
+    }
+  ],
+  "ties": [
+    {
+      "org": "deepcut",
+      "how": "Pruitt's survey of parcel 12 finds a warm culvert on a bright seam, and a stake that is moved one metre east every night."
+    },
+    {
+      "org": "underkin",
+      "how": "Granny Tallow's house name is Greenback. The Underkin took it north by cart after the stakes went in."
+    },
+    {
+      "org": "office",
+      "how": "Agent Pell closes the file as lizard while Agent Quist keeps it open as frog."
+    }
+  ]
+}

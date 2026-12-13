@@ -3,7 +3,7 @@
 // slot, the scope in tools, and the mute in sound silences the speakers.
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { load } from "../../../scripts/chrome.ts";
-import { chrome, hasChrome, noDraws, openTab, useBrowser, vite, waitFor } from "./browser-kit.ts";
+import { chrome, hasChrome, noDraws, openTab, useBrowser, vite, waitFor, SHELL_BOXES } from "./browser-kit.ts";
 import { DOOR } from "../src/paths.ts";
 
 setDefaultTimeout(180_000); // slow: vite serves both pages cold
@@ -11,25 +11,24 @@ useBrowser();
 
 const LOGIN = JSON.stringify({ name: "Ada", email: "ada@b.test", token: "x" });
 const SIGN_IN = `localStorage.setItem("qollab-studio.eqosys", "http://127.0.0.1:9"); localStorage.setItem("qollab-studio.login", ${JSON.stringify(LOGIN)})`;
-const BOXES = `[".qs-logo", ".qs-settings", ".qs-account", ".qs-shell"].map((q) => { const r = document.querySelector(q).getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round); })`;
 const SIGNED_IN = "!!document.querySelector('.qs-account .eq-who')";
 
-test.skipIf(!hasChrome)("Green Room to Q Amp: the logo, settings and account stay in the same place", async () => {
+test.skipIf(!hasChrome)("Green Room to Q Amp: the logo and the You chip stay in the same place", async () => {
   const tab = await openTab(chrome.cdp, { w: 1280, h: 800 }, false);
   await noDraws(tab);
   await load(chrome.cdp, tab, `${vite.url}${DOOR.slice(1)}`, 0);
   await tab.eval(SIGN_IN);
   await load(chrome.cdp, tab, `${vite.url}${DOOR.slice(1)}`, 0);
-  await waitFor(tab, "the Green Room", `!!window.qgreen && !!document.querySelector('.qs-settings .qs-cog') && ${SIGNED_IN}`, 60_000);
-  const green = await tab.eval<number[][]>(BOXES);
+  await waitFor(tab, "the Green Room", `!!window.qgreen && !!document.querySelector('.qs-shell #qs-you') && ${SIGNED_IN}`, 60_000);
+  const green = await tab.eval<number[][]>(SHELL_BOXES);
 
   await tab.eval(SIGN_IN);
   await load(chrome.cdp, tab, `${vite.url}amp.html`, 0);
-  await waitFor(tab, "Q Amp", `!!window.qamp && !!document.querySelector('.qs-settings .qs-cog') && !!document.querySelector('.qs-name #qs-way') && !!document.querySelector('.qs-tools #q-scope') && ${SIGNED_IN}`, 60_000);
-  const amp = await tab.eval<number[][]>(BOXES);
+  await waitFor(tab, "Q Amp", `!!window.qamp && !!document.querySelector('.qs-shell #qs-you') && !!document.querySelector('.qs-name #qs-way') && !!document.querySelector('.qs-tools #q-scope') && ${SIGNED_IN}`, 60_000);
+  const amp = await tab.eval<number[][]>(SHELL_BOXES);
   const off = green.map((b, i) => Math.max(...b.map((v, j) => Math.abs(v - amp[i]![j]!))));
   expect(Math.max(...off), JSON.stringify({ green, amp })).toBeLessThanOrEqual(1);
-  expect(amp[3]![3]).toBe(64);
+  expect(amp[2]![3]).toBe(64);
   // the amp's own bar starts under the shared one
   expect(await tab.eval<number>(`Math.round(document.querySelector('header.bar').getBoundingClientRect().top)`)).toBeGreaterThanOrEqual(64);
   // the mute in the sound slot

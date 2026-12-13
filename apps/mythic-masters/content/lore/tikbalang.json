@@ -1,0 +1,90 @@
+{
+  "id": "tikbalang",
+  "fate": "moved",
+  "cave": {
+    "region": "indonesia-and-the-philippines",
+    "how": "It led travellers round the limestone caves of Biak-na-Bato in the Bulacan hills. Deepcut's surveyors were led round them three times. The Underkin took it out by the river cave when the lease was signed."
+  },
+  "docs": [
+    {
+      "id": "lost-path-tale",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Tagalog and other Philippine tellers",
+      "title": "The horse-headed one on the path",
+      "when": "Told in the Philippines; written down from the 1900s",
+      "text": "The tikbalang lives in the forest and the hills, often in a big balete or bamboo tree. It is very tall and bony, with a horse's head and hooves, and its knees rise above its head when it sits. It plays tricks on travellers and leads them round and round on a path they know, until they are lost. To break the trick you turn your shirt inside out. People passing a tree or a mound ask leave of whoever lives there, saying tabi tabi po. Rain falling while the sun shines means a tikbalang is getting married. Some tellings say that if you jump on its back and pull out the three golden hairs of its mane, it will serve you.",
+      "sources": [
+        "Maximo D. Ramos, The Creatures of Philippine Lower Mythology (1971)",
+        "Damiana L. Eugenio, Philippine Folk Literature: The Legends (2001)"
+      ]
+    },
+    {
+      "id": "survey-loop",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Pruitt, surveyor",
+      "title": "Survey time sheet, Biak-na-Bato",
+      "when": "The dry season of the lease",
+      "text": "Day 1: survey party left the road at 0700. Party returned to the road at 0700. The watches agree. Day 2: same. Day 3: same, in rain, in sun. One crew member wore his shirt inside out for heat. He reached the cave. Day 4: all crew wear shirts inside out. All crew reach the cave. Overburden: one unit, tall, seen sitting with its knees above its head. Unit not found on day 5. NOTE: My second map shows the path as a loop. It is not a loop."
+    },
+    {
+      "id": "three-hairs",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Burr",
+      "title": "Three hairs, and leave",
+      "when": "Sung at the river cave",
+      "text": "We said tabi tabi at the tree and it let us by.\nIt had led the company round all week. It was tired.\nWe did not pull its hairs. We asked.\nIt walked out with us on the river road, knees up to its ears.\nHouse name: Long Knees. It laughed at that.\nCount it moved. Count it one. Wear your shirt the right way."
+    },
+    {
+      "id": "sun-shower",
+      "kind": "letter",
+      "from": "believers",
+      "by": "A believers' camp in Bulacan",
+      "title": "To the camps up the road",
+      "when": "A sun shower in March",
+      "text": "It rained in the sun the week after the company left. Our grandmothers say that is a wedding. We think it means Long Knees is safe and somebody is happy. Some company men are still walking in circles on the old path. We gave them water and told them about their shirts."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Tikbalang The Philippine Demon Horse Commons.jpg",
+      "what": "A drawing of a tikbalang, horse-headed and long-limbed",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Tikbalang_The_Philippine_Demon_Horse_Commons.jpg",
+      "artist": "Rodsan18",
+      "license": "CC BY 2.5"
+    },
+    {
+      "file": "File:JPEG 20250622 160526 788128919129838537 02 (The Mysterious BALETE TREE).jpg",
+      "what": "A balete tree, where the tikbalang is said to live",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:JPEG_20250622_160526_788128919129838537_02_(The_Mysterious_BALETE_TREE).jpg",
+      "artist": "Lara Marie Firaza Copino",
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "file": "File:01177jfBiaknaBato National Park Road Monument Pact Bridge San Miguel Bulacanfvf 09.JPG",
+      "what": "The forest road at Biak-na-Bato National Park in Bulacan",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:01177jfBiaknaBato_National_Park_Road_Monument_Pact_Bridge_San_Miguel_Bulacanfvf_09.JPG",
+      "artist": "Judgefloro",
+      "license": "Public domain"
+    }
+  ],
+  "ties": [
+    {
+      "org": "deepcut",
+      "how": "It led Pruitt's survey party round the Biak-na-Bato path for four days, until the crew turned their shirts inside out."
+    },
+    {
+      "org": "underkin",
+      "how": "Asked its leave and walked it out by the river cave. House name: Long Knees."
+    },
+    {
+      "org": "believers",
+      "how": "A Bulacan camp read the sun shower after the company left as a sign it is safe."
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "id": "usb",
+  "name": "USB",
+  "kind": "idea",
+  "unit": "computer",
+  "level": "advanced",
+  "nephew": "USB is like a very polite teacher with a class. The computer is the teacher and does all the asking: 'Who are you? What can you do?' Each gadget answers with its name tag, and from then on only speaks when asked. That's why you can plug in a keyboard, a mic or a MIDI controller and they just work.",
+  "pitch": "USB is the link nearly every student plugs in daily, and it packs a whole networking course into one cable: differential signalling, clock recovery, packets, error checks and a self-describing device model. Its class drivers are why a microcontroller can become a MIDI controller or a sound card with no driver install.",
+  "how": [
+    "A USB 2.0 cable has four wires: VBUS (5 V power), ground, and a twisted pair called D+ and D-. Data is sent as a difference between D+ and D-: when one goes up the other goes down. Noise picked up along the cable hits both wires equally and cancels out at the receiver, which is why a cheap twisted pair can carry 480 Mbit/s.",
+    "There's no clock wire. Bits are encoded with NRZI: a 0 is a change in the line, a 1 is no change. The receiver locks its own clock onto the changes. A long run of 1s would have no changes, so the sender inserts a 0 after every six 1s (bit stuffing) and the receiver strips it out. Each packet starts with a sync pattern for the receiver to lock on to.",
+    "USB is entirely host-driven. The host schedules all traffic into frames, one every millisecond at full speed and microframes of 125 microseconds at high speed, and devices only answer when asked. Every transaction is packets: a token saying who and what, a data packet with a CRC check, and a handshake. A device signals it has arrived by pulling one data line high through a 1.5 kilohm resistor.",
+    "When a device is plugged in, the host enumerates it: resets it, gives it an address, and reads its descriptors, tables of numbers that say who made it, what it is and which endpoints (data pipes) it has. If the descriptors say 'audio class' or 'MIDI class' or 'keyboard', the operating system's built-in class driver takes over. That's why a class-compliant device needs no driver install.",
+    "Data travels by four kinds of transfer. Control transfers set things up. Bulk moves big data when there's spare time, with retries (flash drives). Interrupt transfers are small and polled on a schedule (keyboards, MIDI). Isochronous transfers get a guaranteed slot every frame but no retries, which suits audio: a late sample is useless, so it's better to lose one than to wait.",
+    "The speeds grew in steps: 1.5 Mbit/s low speed and 12 Mbit/s full speed in USB 1.x, 480 Mbit/s high speed in USB 2.0, then 5, 10 and 20 Gbit/s in USB 3.x over extra wire pairs, and 40 or 80 in USB4. The USB-C connector is just the plug shape; it can carry any of these, and with USB Power Delivery it negotiates up to 240 W."
+  ],
+  "numbers": [
+    { "what": "Full speed", "value": "12 Mbit/s", "note": "RP2040, ATmega32U4, most microcontrollers" },
+    { "what": "High speed", "value": "480 Mbit/s", "note": "USB 2.0" },
+    { "what": "USB 3.2 Gen 1", "value": "5 Gbit/s" },
+    { "what": "Frame period", "value": "1 ms full speed, 125 us high speed" },
+    { "what": "USB 2.0 port current", "value": "500 mA at 5 V", "note": "100 mA before the device is configured" },
+    { "what": "Differential impedance", "value": "90 ohms" },
+    { "what": "USB Power Delivery max", "value": "240 W (48 V, 5 A)" }
+  ],
+  "maths": [
+    { "name": "Audio bandwidth", "formula": "rate = fs x channels x bytes per sample", "means": "48 kHz stereo with 24-bit samples packed in 3 bytes is 288,000 bytes a second, about 2.3 Mbit/s: fits in full speed." },
+    { "name": "Bytes per frame", "formula": "bytes = rate x frame period", "means": "At 288,000 bytes a second and a 1 ms frame, each isochronous packet carries 288 bytes, 48 stereo samples." },
+    { "name": "Bit stuffing worst case", "formula": "overhead = 1 / 6", "means": "A stream of all 1s gets one extra bit per six, about 17 % extra; real data averages far less." }
+  ],
+  "sound": "USB is how sound and notes reach a computer today. A class-compliant MIDI controller sends each note as a 4-byte USB-MIDI packet; an audio interface streams samples isochronously using the USB Audio Class (UAC1 fits in full speed, UAC2 uses high speed for more channels and higher rates). A microcontroller like the RP2040 can be either with open-source firmware such as TinyUSB.",
+  "lab": "On a Raspberry Pi Pico, load a TinyUSB MIDI example (or use an Arduino Leonardo with the MIDIUSB library) and wire a pot to an ADC pin: it shows up in your music software as a MIDI device with no driver. Look at the device descriptor with a USB viewer on your computer. A logic analyser fast enough for 12 Mbit/s with a USB decoder (or a software USB sniffer) shows the token, data and handshake packets.",
+  "mistakes": [
+    "A device can't start talking on its own; the host polls everything, even a keyboard key press waits for its turn.",
+    "USB-C doesn't mean fast; the plug can carry plain 12 Mbit/s USB 2.0, and many cables only do that.",
+    "Isochronous audio doesn't retry lost packets; a bad cable gives clicks and dropouts, not slowdowns.",
+    "A USB port doesn't hand out unlimited power; a USB 2.0 port promises 500 mA, and drawing more without negotiating can trip it."
+  ],
+  "examples": ["RP2040 (full-speed device and host)", "ATmega32U4 (Arduino Leonardo)", "STM32F407 (OTG full and high speed)", "FT232RL USB-UART", "CH340G USB-UART", "PCM2704 USB DAC", "TinyUSB stack"],
+  "needs": ["uart", "microcontroller", "clock-and-timing", "bus"],
+  "lessons": ["midi", "microcontroller", "firmware"],
+  "sources": [
+    { "title": "USB Implementers Forum: USB 2.0 specification", "href": "https://www.usb.org/document-library/usb-20-specification" },
+    { "title": "Wikipedia: USB", "href": "https://en.wikipedia.org/wiki/USB" },
+    { "title": "Wikipedia: USB communications", "href": "https://en.wikipedia.org/wiki/USB_communications" },
+    { "title": "Raspberry Pi RP2040 datasheet", "href": "https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf" }
+  ]
+}

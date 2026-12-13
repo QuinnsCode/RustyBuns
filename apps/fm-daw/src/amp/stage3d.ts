@@ -12,6 +12,7 @@
 // resize; it returns null when the browser has no WebGL, and the page stays 2D.
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { stompbox, stompLook } from "@rustybuns/models/gear";
 
 /** What the stage shows this frame, each 0 to 1. */
 export interface StageFrame {
@@ -193,7 +194,7 @@ export function buildStage(amp: StageAmp): Stage {
   const filGeo = keep(new THREE.CylinderGeometry(0.003, 0.003, 0.045, 6));
   const preGlass = keep(new THREE.CylinderGeometry(0.011, 0.011, 0.075, 20));
   const powGlass = keep(new THREE.CylinderGeometry(0.018, 0.016, 0.12, 24));
-  const boardGeo = box(1, 0.03, 0.32), pedalGeo = box(0.09, 0.045, 0.13);
+  const boardGeo = box(1, 0.03, 0.32);
   const tube = (x: number, power: boolean) => {
     const t = new THREE.Group(), hh = power ? 0.12 : 0.075;
     // A filament's own material, disposed with its tube (clearTubes), not with the stage.
@@ -222,8 +223,10 @@ export function buildStage(amp: StageAmp): Stage {
     const plank = mesh(boardGeo, black);
     plank.scale.x = bw;
     board.add(plank);
+    // each a die-cast stompbox in its colour (its look shared, kept for the page: nothing to dispose)
     pedalIds.forEach((id, i) => {
-      const p = mesh(pedalGeo, new THREE.MeshStandardMaterial({ color: PEDAL_COLOURS[id] ?? 0x666b72, roughness: 0.45, metalness: 0.3 }), -bw / 2 + 0.095 + i * 0.13, 0.037, 0);
+      const p = stompbox([0.09, 0.05, 0.13], { look: stompLook(PEDAL_COLOURS[id] ?? 0x666b72, { finish: id === "fuzz" ? "sparkle" : "powder" }) });
+      p.position.set(-bw / 2 + 0.095 + i * 0.13, 0.015, 0);
       board.add(p);
     });
   };

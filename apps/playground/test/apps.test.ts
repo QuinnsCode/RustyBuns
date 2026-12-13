@@ -3,8 +3,14 @@ import { existsSync } from "node:fs";
 
 import { freshness } from "../public/fresh.js";
 
-type Entry = { name: string; line: string; play?: string; app?: string; download?: string; note?: string; soon?: boolean; credit?: { by: string; links: [string, string][] }; stage: number; best: string[]; store?: string; image?: string; group: string };
+type Entry = { name: string; line: string; play?: string; app?: string; download?: string; note?: string; soon?: boolean; credit?: { by: string; links: [string, string][] }; stage: number; best: string[]; store?: string; image?: string; group: string; genre?: string; font?: string };
 const apps: Entry[] = await Bun.file(`${import.meta.dir}/../public/apps.json`).json();
+
+// A genre missing from genres.json would quietly leave its boxes in the store's plain face.
+test("every app's genre has a face in genres.json", async () => {
+  const genres: Record<string, string> = await Bun.file(`${import.meta.dir}/../public/genres.json`).json();
+  for (const a of apps) if (a.genre) expect(Object.keys(genres)).toContain(a.genre);
+});
 
 test("every entry with a source link names an app folder that exists", () => {
   for (const a of apps) if (a.app) expect(existsSync(`${import.meta.dir}/../../${a.app}`)).toBe(true);
@@ -17,7 +23,7 @@ test("play and credit links are https and names are unique", () => {
 });
 
 test("every app says how far along it is, the systems it plays best on, and its group; codeSplitter and eqosys are the gateway", () => {
-  expect(apps.filter((a) => a.group === "gateway").map((a) => a.app).sort()).toEqual(["codesplitter", "eqosys"]);
+  expect(apps.flatMap((a) => a.group === "gateway" ? [a.app] : []).sort()).toEqual(["codesplitter", "eqosys"]);
   for (const a of apps) {
     expect(["gateway", "games", "apps"]).toContain(a.group);
     expect([1, 2, 3, 4]).toContain(a.stage);

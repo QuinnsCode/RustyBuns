@@ -1,0 +1,18 @@
+{
+  "id": "debrief-won",
+  "about": "The last contact goes dark. No one cheers. The Commander gives the order that comes after a win.",
+  "seconds": 11,
+  "order": 25,
+  "cast": { "commander": "bridge.commander", "tactical": "pit.tactical", "table": "bridge.table" },
+  "assets": { "set.bridge": "bridge.floor", "prop.holotable": "bridge.table", "cast.commander": "bridge.commander", "cast.officer.tactical": "pit.tactical", "prop.console": "pit.tactical.screen" },
+  "takes": [
+    { "shot": "still", "seconds": 3, "from": [ 0, 3.2, 9 ], "at": "table", "lens": 32 },
+    { "shot": "overShoulder", "seconds": 3.6, "subject": "tactical", "look": "commander" },
+    { "shot": "push", "seconds": 4.4, "subject": "commander", "far": 2.6, "near": 1.4, "toward": 0, "height": 1.66, "look": 1.6, "lens": [ 34, 28 ], "slow": 0.7 }
+  ],
+  "events": [
+    { "at": 0.5, "line": { "who": "Tactical", "text": "Last contact is down, Commander." }, "seconds": 2.4 },
+    { "at": 3.4, "line": { "who": "Commander", "text": "Log our losses by name, and what each one bought. Then refit." }, "seconds": 3.4 },
+    { "at": 7.2, "card": { "text": "Debrief", "sub": "Refit by the hour, not the day. They are still running.", "kind": "order" }, "seconds": 3.6 }
+  ]
+}

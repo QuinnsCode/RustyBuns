@@ -1,0 +1,44 @@
+{
+  "id": "thyristor",
+  "name": "Thyristor (SCR and triac)",
+  "kind": "component",
+  "unit": "semis",
+  "level": "core",
+  "nephew": "A thyristor is like a mousetrap. A tiny nudge on the trigger snaps it shut, and once it's sprung it stays sprung, no matter what you do to the trigger, until the current through it stops. It's how a light dimmer chops up the power.",
+  "pitch": "The thyristor shows positive feedback inside a single piece of silicon: two transistors that keep each other on. It teaches latching, holding current and phase control, it explains light dimmers, crowbar protection and the latch-up that can kill chips, and it's a gateway to how power is controlled before it reaches an amplifier.",
+  "how": [
+    "A silicon-controlled rectifier, SCR, has four layers: p, n, p, n. Its terminals are the anode (outer p), the cathode (outer n) and the gate (on the inner p layer). With the anode positive and no gate current, the middle junction is reverse biased and blocks; almost nothing flows.",
+    "The easiest way to understand it is to split the four layers into two overlapping transistors: a PNP made of the top three layers and an NPN made of the bottom three. Each transistor's collector feeds the other's base. Push a little current into the gate and the NPN turns on, which pulls base current from the PNP, which turns on and feeds more current into the NPN's base. The loop runs away and both slam fully on.",
+    "Once on, the SCR keeps itself on: the gate is no longer needed, and removing the gate current does nothing. It turns off only when the anode current falls below a holding current, usually a few milliamps to tens of milliamps. On AC that happens by itself at every zero crossing, which is why thyristors suit mains control.",
+    "When on, it drops about 1 to 2 V, like a diode with a bit extra, and it can carry huge currents: big SCRs handle thousands of amps. It also has failure modes worth knowing. Raising the voltage too fast (high dV/dt) can couple enough charge through the junction capacitance to trigger it without a gate signal, and so can too much heat.",
+    "A triac is two SCRs in reverse parallel on one chip with one gate, so it conducts both ways and controls AC directly. A light dimmer triggers it at an adjustable point in each half-cycle, often through a diac, a trigger diode that snaps on around 30 V. Turning it on later in each half-cycle cuts off more of the wave and dims the lamp. This is phase control.",
+    "The parasitic version matters to every chip designer. Any CMOS chip contains p and n regions arranged as a hidden four-layer thyristor between its supply rails. A voltage spike on a pin can trigger it, shorting the rails until power is removed: latch-up. Chips are laid out with guard rings to stop it."
+  ],
+  "numbers": [
+    { "what": "On-state voltage", "value": "about 1 to 2 V" },
+    { "what": "2N6504 rating", "value": "25 A RMS, 50 V", "note": "2N6509 is the 800 V version" },
+    { "what": "BT136 triac rating", "value": "4 A RMS, 600 V" },
+    { "what": "DB3 diac breakover", "value": "about 32 V" },
+    { "what": "Sensitive-gate trigger current", "value": "under 0.2 mA", "note": "standard parts need several to tens of mA" }
+  ],
+  "maths": [
+    { "name": "Two-transistor latch condition", "formula": "alpha1 + alpha2 >= 1", "means": "alpha is each transistor's collector-to-emitter current ratio (just under 1 at high current). Once their sum reaches 1, the loop sustains itself and the SCR latches." },
+    { "name": "Phase-control power (resistive load)", "formula": "P = (V^2 / R) (1 - a/pi + sin(2a) / (2 pi))", "means": "V is the RMS supply voltage and a the firing angle in radians after each zero crossing. At a = 0 you get full power, at a = pi/2 half, at a = pi none." }
+  ],
+  "sound": "Triac light dimmers are notorious on stage: each time they fire they make a sharp edge that radiates buzz into guitar pickups and unbalanced cables, the classic dimmer buzz. SCRs also protect amplifiers and supplies as crowbars, shorting the rail and blowing a fuse if the voltage climbs dangerously. And latch-up is why a hot-plugged pedal chip sometimes needs a power cycle.",
+  "lab": "Low voltage only: on a 9 V battery, wire an LED and 1 kilohm resistor from + to the anode of a sensitive-gate SCR like a C106 or 2N5060, cathode to ground. Connect the gate to + through 10 kilohms via a pushbutton. Tap the button: the LED latches on and stays on. Now break the anode circuit with a second button to reset it. Measure the anode-to-cathode voltage when on. Never build mains dimmers as a student lab.",
+  "mistakes": [
+    "Removing the gate signal does not turn an SCR off; only dropping its current below the holding current does.",
+    "A thyristor on DC stays on forever once triggered, which is why DC circuits need a way to interrupt it.",
+    "A triac is not just a bidirectional SCR in behaviour: its gate sensitivity differs in each of four quadrants.",
+    "Dimmer buzz isn't from the lamp; it's the fast edge each time the triac fires, radiating into nearby wiring."
+  ],
+  "examples": ["2N6504 (SCR)", "C106 (sensitive gate SCR)", "2N5060 (sensitive gate SCR)", "BT151 (SCR)", "BT136 (triac)", "BTA16-600B (triac)", "DB3 (diac)", "MOC3021 (opto-triac driver)"],
+  "needs": ["bjt", "diode"],
+  "lessons": ["bjt", "pn-junction", "ground-hum"],
+  "sources": [
+    { "title": "onsemi 2N6504 series SCR datasheet", "href": "https://www.onsemi.com/pdf/datasheet/2n6504-d.pdf" },
+    { "title": "Wikipedia: Thyristor", "href": "https://en.wikipedia.org/wiki/Thyristor" },
+    { "title": "MIT OCW 6.012 Microelectronic Devices and Circuits", "href": "https://ocw.mit.edu/courses/6-012-microelectronic-devices-and-circuits-fall-2005/" }
+  ]
+}

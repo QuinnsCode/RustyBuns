@@ -1,6 +1,8 @@
 // The slim borg suite: every check, run from outside against one URL. The local test points
 // it at the desktop host; `bun borg.ts <url>` points it at a deploy. Same checks, same verdicts.
-import { type Verdict, verdictOf } from "./worker.ts";
+import { check } from "@rustybuns/util/guard";
+import { parseJson } from "@rustybuns/util/http";
+import { Echo, type Verdict, verdictOf } from "./worker.ts";
 
 export type Result = Verdict & { check: string; ms: number };
 export interface Target {
@@ -12,7 +14,7 @@ export interface Target {
 }
 
 const get = async (t: Target, path: string): Promise<Verdict> => {
-  const r = await fetch(t.url + path, { headers: t.headers });
+  const r = await fetch(t.url + path, { headers: t.headers } as any);
   if (!r.ok) return { ok: false, detail: `HTTP ${r.status}` };
   return verdictOf(await r.json().catch(() => null));
 };
@@ -27,8 +29,9 @@ async function ws(t: Target): Promise<Verdict> {
     sock.onopen = () => sock.send("ping");
     sock.onerror = () => done({ ok: false, detail: "socket error" });
     sock.onmessage = (m) => {
-      const { echo, joined } = JSON.parse(String(m.data));
-      done({ ok: echo === "ping" && joined === n, detail: `echo=${echo} attachment=${joined === n ? "kept" : joined}` });
+      const e = check(Echo, parseJson(String(m.data)));
+      if (!e) return done({ ok: false, detail: `not an echo: ${String(m.data).slice(0, 200)}` });
+      done({ ok: e.echo === "ping" && e.joined === n, detail: `echo=${String(e.echo)} attachment=${e.joined === n ? "kept" : e.joined}` });
     };
   });
 }
@@ -58,7 +61,7 @@ export const CHECKS: Record<string, (t: Target) => Promise<Verdict>> = {
 // refused, as the edge does; a twin that accepts is looser than the edge. The edge kills a
 // request over memory or CPU, so an HTTP error counts as refused.
 const over = async (t: Target, name: string): Promise<Verdict> => {
-  const r = await fetch(`${t.url}/borg/limit/${name}`, { headers: t.headers });
+  const r = await fetch(`${t.url}/borg/limit/${name}`, { headers: t.headers } as any);
   return r.ok ? verdictOf(await r.json().catch(() => null)) : { ok: true, detail: `refused: HTTP ${r.status}` };
 };
 export const LIMITS: Record<string, (t: Target) => Promise<Verdict>> = Object.fromEntries(

@@ -1,0 +1,49 @@
+{
+  "id": "dither",
+  "name": "Dither",
+  "kind": "idea",
+  "unit": "signals",
+  "level": "core",
+  "nephew": "Dither is adding a tiny, soft hiss on purpose so quiet sounds don't turn into a buzzy staircase. It's like a picture of a sunset sky: painted in a few flat stripes of colour it looks blocky, but sprinkle in some fine grain and it looks smooth again.",
+  "pitch": "Dither is the surprising lesson that adding noise can make a signal better. It shows how rounding errors turn into distortion at low levels and how randomness removes it, and it's a practical skill: a master going to 16 bits should be dithered once. The idea carries over to images, sensors and control systems.",
+  "how": [
+    "When a signal is rounded to a fixed number of bits, the quiet parts suffer. A sine only a couple of steps tall becomes a blocky shape whose error repeats on every cycle, which is harmonic distortion. A fading reverb tail or a decaying piano note gets grainy, then buzzy, then drops to dead silence once it falls below one step.",
+    "Dither adds a small random signal before rounding. Now whether a sample rounds up or down depends partly on chance, and the odds depend smoothly on where the true value sits between steps. On average, the rounded output follows the original, even below one step. The error stops being tied to the signal and becomes a steady, signal-independent hiss, which the ear tolerates far better than distortion.",
+    "The standard choice is TPDF dither: the sum of two independent random values, each spread evenly over plus or minus half a step, giving a triangular distribution over plus or minus one step. It makes both the average error and the error's power independent of the signal, so there's no distortion and no noise that pumps with the music. The cost is a higher floor: total noise power is three times the undithered quantisation noise, about 4.8 dB more.",
+    "Noise-shaped dither filters the error so less of it lands where hearing is most sensitive, roughly 2 to 5 kHz, and more is pushed up above about 15 kHz. The total noise is higher, but it sounds quieter, worth perhaps a few bits of perceived range on a 16-bit master. It's best applied once, at the very end, because its high-frequency noise can build up if the file is processed again.",
+    "Dither whenever you reduce word length: a 24-bit or 32-bit float mix going to a 16-bit file for CD, or any bounce to fewer bits. Don't dither again and again at every step. Inside a DAW working in 32-bit float, rounding between plugins is so fine that it doesn't need dither; the step that matters is the final export.",
+    "Real recordings are usually dithered by nature: the thermal noise of a mic preamp and the converter's own front end is larger than one 24-bit step, so the signal arrives self-dithered. Truncation problems show up mostly when a file is cut down to 16 bits, or when synthetic sounds, such as a pure sine made in software, go straight to a low bit depth.",
+    "The same trick works well beyond audio. It makes smooth gradients on 8-bit screens, lets a cheap ADC measure finer than its step by averaging many dithered readings, and helps sigma-delta modulators by breaking up idle tones."
+  ],
+  "numbers": [
+    { "what": "TPDF dither size", "value": "plus or minus 1 step (LSB) peak", "note": "the sum of two uniform values of plus or minus half a step" },
+    { "what": "Noise cost of TPDF", "value": "about 4.8 dB", "note": "3 times the undithered quantisation noise power" },
+    { "what": "Dithered 16-bit SNR", "value": "about 93 dB", "note": "98.1 dB minus 4.8 dB, unweighted, full-scale sine" },
+    { "what": "Where ears are most sensitive", "value": "roughly 2 to 5 kHz" },
+    { "what": "When to dither", "value": "once, at the last word-length reduction" }
+  ],
+  "maths": [
+    { "name": "Undithered quantisation noise", "formula": "P_q = q^2 / 12", "means": "q is the step size; the error is spread evenly over one step." },
+    { "name": "TPDF dither power", "formula": "P_d = q^2 / 6", "means": "Two independent uniform values, each with power q^2 / 12." },
+    { "name": "Total noise", "formula": "P = q^2 / 12 + q^2 / 6 = q^2 / 4", "means": "Three times the undithered power: 10 log10(3) = 4.8 dB more noise, but no distortion." },
+    { "name": "Making TPDF dither", "formula": "d = (r1 + r2 - 1) x q, with r1 and r2 random from 0 to 1", "means": "Add d before rounding. In JavaScript, (Math.random() + Math.random() - 1) gives the triangular shape in steps." }
+  ],
+  "sound": "Dither lives in the last step of mastering, the bounce to 16 or 24 bits, and in the DSP of converters and digital mixers wherever they shorten word length. It's what lets a fade-out on a CD sink smoothly into a faint hiss instead of crumbling into buzz.",
+  "lab": "In a browser, make a 440 Hz sine at -80 dBFS (amplitude 0.0001) in a Web Audio buffer, round it to 16 bits with Math.round(x * 32768) / 32768, then multiply by 1000 (60 dB) so you can hear it: a buzzy, square-ish tone. Now add TPDF dither, (Math.random() + Math.random() - 1) / 32768, before rounding, and amplify again: a clean, faint sine in soft hiss. In any DAW, export a fade-out at 16 bits with and without dither and listen to the tail with the gain turned up.",
+  "mistakes": [
+    "Dither doesn't add distortion or hide detail; it removes quantisation distortion and lets detail below one step be heard through the noise.",
+    "Dither isn't needed at every stage; apply it once when reducing word length, usually at the final 16-bit export.",
+    "Noise-shaped dither isn't quieter in total power; it's louder overall but placed where ears are less sensitive.",
+    "Truncating without dither isn't 'cleaner'; at low levels it creates harmonics and gating that real noise would have hidden.",
+    "A 24-bit recording from a real microphone is already self-dithered by analog noise; the risk is mostly at 16 bits and with synthetic signals."
+  ],
+  "examples": ["TPDF dither in a DAW's export settings", "16-bit CD master"],
+  "needs": ["quantisation", "sampling-nyquist"],
+  "lessons": ["decibels", "adc-dac"],
+  "sources": [
+    { "title": "Wikipedia: Dither", "href": "https://en.wikipedia.org/wiki/Dither" },
+    { "title": "Wikipedia: Audio bit depth", "href": "https://en.wikipedia.org/wiki/Audio_bit_depth" },
+    { "title": "Analog Devices MT-001: Taking the mystery out of SNR = 6.02N + 1.76 dB", "href": "https://www.analog.com/media/en/training-seminars/tutorials/MT-001.pdf" },
+    { "title": "The Scientist and Engineer's Guide to DSP, chapter 3: ADC and DAC", "href": "https://www.dspguide.com/ch3.htm" }
+  ]
+}

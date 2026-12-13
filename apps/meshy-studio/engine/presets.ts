@@ -223,7 +223,7 @@ const PREVIEW_KEYS = ["model_type", "ai_model", "geometry_resolution", "should_r
 export function textPreviewBody(prompt: string, preset: SizeFields) {
   const o = effectiveOptions(preset.options, { draft: true }, "text");
   if (isT2(o)) delete o.topology; // smart topology is triangles only here
-  const picked = Object.fromEntries(PREVIEW_KEYS.filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));
+  const picked = Object.fromEntries(PREVIEW_KEYS.flatMap((k) => o[k] === undefined ? [] : [[k, o[k]]]));
   return { mode: "preview", prompt: prompt.slice(0, 800), ...picked, ...sizeFields(preset), target_formats: formatList(preset) };
 }
 

@@ -2,6 +2,7 @@
 // drums lean on the pitch envelope and noise, synths on the algorithm.
 import { NPARAMS, OPS, P, clampParam } from "./engine/params.ts";
 import { flatEq } from "./engine/eq.ts";
+import { WARMTH } from "./engine/warmth.ts";
 import type { Note, Project, TrackDoc } from "./project.ts";
 
 export type OpSpec = [ratio: number, level: number, attack: number, decay: number, sustain: number, release: number];
@@ -33,6 +34,10 @@ export interface PatchSpec {
   fold?: number;
   /** Chorus mode: 0 off, 1, 2, 3 both; 4 flanger, 5 phaser. */
   chorus?: number;
+  /** The track's high-pass (P.LOCUT: 20 Hz * 2^(10 * x)), for hats and cymbals that live up top. */
+  locut?: number;
+  /** The track's low-pass (P.HICUT: 20 Hz * 2^(10 * (1 - x))), with locut a band-pass. */
+  hicut?: number;
   /** FM too: the LFO (rate, sync, shape) on modulation depth, for growls. */
   lfo?: { rate?: number; depth?: number; shape?: number; sync?: number; retrig?: boolean };
 }
@@ -78,6 +83,8 @@ export function patch(s: PatchSpec): number[] {
   p[P.LFO_SYNC] = a?.sync ?? 0;
   p[P.LFO_RETRIG] = a?.retrig ? 1 : 0;
   p[P.CHORUS] = s.chorus ?? 0;
+  p[P.LOCUT] = s.locut ?? 0;
+  p[P.HICUT] = s.hicut ?? 0;
   p[P.SUPER] = a ? s.supersaw ?? 0 : 0;
   p[P.FOLD] = a ? s.fold ?? 0 : 0;
   if (s.lfo && !a) {
@@ -150,6 +157,9 @@ export function demoProject(): Project {
   }));
   return { v: 1, bpm: 118, swing: 0.12, space: 0.15, squash: 0, eq: flatEq(), bars, tracks };
 }
+
+/** What the app opens on: the demo through the mix chain (#7985). Tests build on demoProject, which has none. */
+export const newProject = (): Project => ({ ...demoProject(), warmth: WARMTH });
 
 /** Random but tame: levels and feedback capped, envelopes short-ish, gain and the sidechain kept (where it sits in the mix). */
 export function randomPatch(kind: "drum" | "synth", keep: number[], rnd: () => number = Math.random): number[] {

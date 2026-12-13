@@ -1,6 +1,7 @@
 // The maths under Learn's figures (#7381), apart from the drawing so a test can check it: a diode's I-V curve
 // (Shockley), the bands of a PN junction under bias, and an RC filter's response. Closed-form equations only; the
 // circuits themselves are Q Amp's solver's (packages/gear/src/circuit/mna.ts), not here.
+import { LED_JUNCTION, SCHOTTKY_JUNCTION } from "../../circuit/tscircuit.ts";
 
 /** Boltzmann's constant over the electron's charge, volts per kelvin. */
 export const K_OVER_Q = 8.617333e-5;
@@ -24,8 +25,8 @@ export interface DiodePart {
 export const DIODES = {
   si: { name: "Silicon", part: "1N4148", is: 2.52e-9, n: 1.752, from: "packages/gear/src/circuit/mna.ts, the solver's default diode (and apps/fm-daw/src/circuit/tscircuit.ts, 1N4148)" },
   ge: { name: "Germanium", part: "1N34A", is: 1.4e-7, n: 1.3, from: "apps/fm-daw/src/circuit/tscircuit.ts, 1N34A" },
-  led: { name: "Red LED", part: "3 mm red LED", is: 1e-18, n: 2, from: "packages/gear/src/circuit/mna.ts, LED_IS and LED_N" },
-  schottky: { name: "Schottky", part: "B5819W", is: 1e-6, n: 1.05, from: "apps/fm-daw/src/circuit/tscircuit.ts, SCHOTTKY_JUNCTION" },
+  led: { name: "Red LED", part: "3 mm red LED", ...LED_JUNCTION, from: "apps/fm-daw/src/circuit/tscircuit.ts, LED_JUNCTION (LED-RED-3MM, and mna.ts LED_IS and LED_N)" },
+  schottky: { name: "Schottky", part: "B5819W", ...SCHOTTKY_JUNCTION, from: "apps/fm-daw/src/circuit/tscircuit.ts, SCHOTTKY_JUNCTION" },
 } as const satisfies Record<string, DiodePart>;
 export type DiodeId = keyof typeof DIODES;
 export const DIODE_IDS = ["si", "ge", "led", "schottky"] as const satisfies readonly DiodeId[];

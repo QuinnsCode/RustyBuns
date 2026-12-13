@@ -71,8 +71,8 @@ describe("a den's creature and level, from the world's seed", () => {
     const all = [...openRegions(new Set(REGIONS.map((r) => r.n)))], fresh = [...openRegions(new Set())];
     expect(fresh).toEqual([1]);
     const at = (s: (typeof spots)[number]) => pose(s.x, s.z);
-    expect(spots.filter((s) => !landing(at(s), all)).map((s) => `${s.n}:${s.x},${s.z}`)).toEqual([]);
-    expect(spots.filter((s) => s.n !== 1 && landing(at(s), fresh)).map((s) => `${s.n}:${s.x},${s.z}`)).toEqual([]);
+    expect(spots.flatMap((s) => landing(at(s), all) ? [] : [`${s.n}:${s.x},${s.z}`])).toEqual([]);
+    expect(spots.flatMap((s) => s.n !== 1 && landing(at(s), fresh) ? [`${s.n}:${s.x},${s.z}`] : [])).toEqual([]);
     expect(landing(pose(stone.x + 300, stone.z), all)).toBe(false); // out on the trail (a trailhead is a few metres short of its stone)
   });
 

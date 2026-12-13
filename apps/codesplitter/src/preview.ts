@@ -21,11 +21,12 @@
 //   GET  /api/repos/:o/:r/preview     the current or last run, and the last 20 logged (owner only)
 //   POST /api/repos/:o/:r/preview     start one
 
-import { arr, Bad, bool, check, int, nul, num, obj, oneOf, opt, raw, str, type Guard, type Of } from "@rustybuns/util/guard";
+import { arr, Bad, bool, check, int, nul, num, obj, oneOf, opt, or, raw, str, type Guard, type Of } from "@rustybuns/util/guard";
 import { access as artifactAccess, handleFor } from "./archive.ts";
 import { settings } from "./deploy.ts";
 import { isCleared, review, waitingNote } from "./deploy-review.ts";
 import { fail, json, type Env } from "./env.ts";
+import { depsFolder } from "./folder-mirror.ts";
 import { repoRow } from "./repos.ts";
 
 // A run is one wire shape: the deploy runner (deploy-runner.ts) answers it, deploy.ts reads it, both through these guards.
@@ -243,6 +244,12 @@ if (b && b.provider !== "railway" && n !== false && fs.existsSync("native/Cargo.
 }
 console.log("RB " + JSON.stringify({ adopt: !!c.targets?.edge?.adopt, edge: !!c.targets?.edge, box: !!b, native }));`;
 
+/** The `RB {…}` line CONFIG_READ prints. A target it leaves out reads as none. */
+const ConfigRead = obj({
+  adopt: or(bool(), false), edge: or(bool(), false), box: or(bool(), false),
+  native: opt(obj({ arch: str(), crates: arr(str(), Infinity) })),
+});
+
 /**
  * Clone, install, deploy and check `run.stage`; then destroy it, unless this is
  * a real deploy (`keep`, see deploy.ts), whose run has no destroy step. A real
@@ -258,7 +265,10 @@ console.log("RB " + JSON.stringify({ adopt: !!c.targets?.edge?.adopt, edge: !!c.
 export async function preview(runner: Runner, remote: string, run: Run, opts: { keep?: boolean; allowAdopt?: boolean; allowDelete?: boolean; force?: boolean; dir?: string; expect?: string; files?: Record<string, string>; only?: "plan" | "destroy"; commit?: string } = {}) {
   const fs = runner.workdir ? null : await import("node:fs");
   const dir = runner.workdir ?? fs!.mkdtempSync((await import("node:path")).join((await import("node:os")).tmpdir(), "codesplitter-preview-"));
-  const app = opts.dir ? `${dir}/repo/${opts.dir}` : `${dir}/repo`;
+  // The repo's own root: `repo`, or the folder's place in its monorepo for a folder mirror (below).
+  let root = `${dir}/repo`;
+  const appIn = (r: string) => opts.dir ? `${r}/${opts.dir}` : r;
+  let app = appIn(root);
   const step = (k: StepKey) => run.steps.find((s) => s.key === k)!;
   const scrub = (s: string) => s.split(remote).join("<remote>");
   /** Run one step's commands; false when one fails. */
@@ -293,6 +303,37 @@ export async function preview(runner: Runner, remote: string, run: Run, opts: { 
       run.note = `the code changed after it was checked (${opts.expect.slice(0, 7)}, now ${run.commit?.slice(0, 7) ?? "?"}): deploy again`;
       return skip("install", "deploy", "check", "destroy");
     }
+    // A folder mirror is one folder of a monorepo, and the workspace packages it uses stay upstream's, at refs/folder-deps/<branch>
+    // (folder-mirror.ts). Its clone alone can't install, so they're laid out around it as the monorepo has them, the folder at its path.
+    const seen = step("clone").out.length;
+    if (!(await go("clone", [{ cmd: ["git", "-C", "repo", "ls-remote", "origin", "refs/folder-deps/*"], cwd: dir }]))) {
+      run.note = "couldn't get this repo's code, so nothing went online. Try again in a minute; if it fails again, press Fix it with your agent";
+      return skip("install", "deploy", "check", "destroy");
+    }
+    const depsRef = /^[0-9a-f]{40}\t(refs\/folder-deps\/\S+)$/m.exec(step("clone").out.slice(seen))?.[1];
+    if (depsRef) {
+      const at = step("clone").out.length;
+      const got = await go("clone", [
+        { cmd: ["git", "-C", "repo", "fetch", "--quiet", "--depth", "1", "origin", depsRef], cwd: dir },
+        { cmd: ["git", "-C", "repo", "log", "-1", "--format=%s", "FETCH_HEAD"], cwd: dir },
+      ]);
+      const path = got ? depsFolder(step("clone").out.slice(at)) : null;
+      const parent = path?.split("/").slice(0, -1).join("/");
+      if (!path || !(await go("clone", [
+        { cmd: ["git", "-C", "repo", "archive", "--format=tar", "-o", `${dir}/deps.tar`, "FETCH_HEAD"], cwd: dir },
+        { cmd: ["mv", "repo", "folder"], cwd: dir },
+        { cmd: ["mkdir", "-p", parent ? `repo/${parent}` : "repo"], cwd: dir },
+        { cmd: ["mv", "folder", `repo/${path}`], cwd: dir },
+        { cmd: ["tar", "-xf", "deps.tar", "-C", "repo"], cwd: dir },
+      ]))) {
+        step("clone").status = "failed";
+        run.note = "couldn't get the shared packages this folder uses from its monorepo, so nothing went online. Sync the mirror and try again";
+        return skip("install", "deploy", "check", "destroy");
+      }
+      root = `${dir}/repo/${path}`;
+      app = appIn(root);
+      step("clone").out += `laid this folder at ${path} beside the workspace packages it uses, as its monorepo has them\n`;
+    }
     if (opts.files) {
       const c = step("clone"), paths = Object.keys(opts.files);
       // A runner with a workdir of its own is a container: it writes through `write`, or not at all.
@@ -300,16 +341,16 @@ export async function preview(runner: Runner, remote: string, run: Run, opts: { 
       const bad = !fs && !runner.write ? "this runner can't lay files over its clone" : outside ? `${outside} is outside the repo` : null;
       if (bad) { c.status = "failed"; c.out += bad + "\n"; return skip("install", "deploy", "check", "destroy"); }
       if (!fs) {
-        const wrote = await runner.write!(`${dir}/repo`, opts.files).then(() => null, (e: Error) => e.message);
+        const wrote = await runner.write!(root, opts.files).then(() => null, (e: Error) => e.message);
         if (wrote) { c.status = "failed"; c.out += `laying the changed files over the clone: ${wrote}\n`; return skip("install", "deploy", "check", "destroy"); }
       } else {
         const { dirname, join } = await import("node:path");
-        for (const p of paths) { fs.mkdirSync(dirname(join(dir, "repo", p)), { recursive: true }); fs.writeFileSync(join(dir, "repo", p), opts.files[p]!); }
+        for (const p of paths) { fs.mkdirSync(dirname(join(root, p)), { recursive: true }); fs.writeFileSync(join(root, p), opts.files[p]!); }
       }
       c.out += `laid ${paths.length} changed file${paths.length === 1 ? "" : "s"} over the clone: ${paths.join(", ")}\n`;
     }
     // A folder that isn't there says so, rather than failing to start bun in it.
-    const has = opts.dir ? [{ cmd: ["test", "-d", opts.dir], cwd: `${dir}/repo` }] : [];
+    const has = opts.dir ? [{ cmd: ["test", "-d", opts.dir], cwd: root }] : [];
     if (!(await go("install", [...has, { cmd: ["bun", "install"], cwd: app }, { cmd: ["bun", "-e", CONFIG_READ], cwd: app }]))) {
       const where = opts.dir ? `${opts.dir} in this repo` : "this repo";
       if (opts.dir && !step("install").out.includes("bun install")) run.note = `this repo has no folder ${opts.dir}: fix the folder in the deploy settings`;
@@ -317,7 +358,7 @@ export async function preview(runner: Runner, remote: string, run: Run, opts: { 
       else run.note = `bun install failed in ${where}: open Details for a developer under the install step, fix what it names (often package.json or the lockfile), save it and try again`;
       return skip("deploy", "check", "destroy");
     }
-    const cfg = JSON.parse(/RB (\{.*\})/.exec(step("install").out)?.[1] ?? "{}");
+    const cfg = check(ConfigRead, JSON.parse(/RB (\{.*\})/.exec(step("install").out)?.[1] ?? "{}")) ?? ConfigRead({});
     if (!cfg.edge && !cfg.box) { run.note = "no edge or box target to deploy to"; return skip("deploy", "check", "destroy"); }
     if (opts.only) {
       // A plan changes nothing, so adopt can't hurt it; a teardown of an adopting stack is the owner's Real call.
@@ -345,7 +386,7 @@ export async function preview(runner: Runner, remote: string, run: Run, opts: { 
       return skip("check", "destroy");
     }
     if (cfg.native && runner.nativeArches && !runner.nativeArches.includes(cfg.native.arch)) {
-      const { arch, crates } = cfg.native as { arch: string; crates: string[] };
+      const { arch, crates } = cfg.native;
       step("deploy").status = "failed";
       step("deploy").out = `refused: targets.box would compile native/ crates (${crates.join(", ")}) for ${arch}, and the hosted deploy container builds them for ${runner.nativeArches.join(", ")} only (it has no Docker).\n`
         + `Commit their native/dist/<crate>/${arch}/ builds, pick an x86 server type, or deploy this one from the desktop app.\n`;

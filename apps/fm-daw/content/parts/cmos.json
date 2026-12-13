@@ -1,0 +1,47 @@
+{
+  "id": "cmos",
+  "name": "CMOS (complementary MOS)",
+  "kind": "idea",
+  "unit": "semis",
+  "level": "core",
+  "nephew": "CMOS is a pair of doors on a seesaw: when one opens, the other shuts. One door connects the output to the plus side, the other to ground, and they are never both open, so almost no electricity leaks through when nothing is changing. That's why your phone's battery lasts all day.",
+  "pitch": "CMOS is the circuit idea behind nearly every digital chip made today, from microcontrollers to processors to audio codecs. The inverter is simple enough to analyse completely, and it explains logic levels, power use (C V^2 f), speed, and why chips need decoupling. It also shows up in a classic audio trick: unbuffered CMOS inverters used as overdrive amplifiers.",
+  "how": [
+    "There are two kinds of enhancement MOSFET. An n-channel one turns on when its gate is high, relative to its source at ground. A p-channel one, made in n-type silicon, turns on when its gate is low, relative to its source at the supply. Complementary MOS puts one of each together.",
+    "The CMOS inverter is the basic cell: a p-channel MOSFET from the supply to the output, an n-channel one from the output to ground, and both gates tied together as the input. Input high: the n-channel is on, the p-channel off, the output is pulled to ground. Input low: the reverse, the output is pulled to the supply. Every other gate, NAND and NOR, is made by putting more of these in series and parallel.",
+    "In either steady state one transistor is fully off, so there is no path from supply to ground, and the only current is leakage, nanoamps or less in older processes. Power is spent mainly when the output switches: each switch charges or discharges the capacitance of the wires and gates it drives, costing about C V^2 per cycle. That gives the famous dynamic power law, P = alpha C V^2 f.",
+    "This is why lowering the supply voltage was so important. Halving V cuts switching power by four. Chips went from 5 V logic to 3.3 V, then to around 1 V in modern processors. But very low voltages and very thin gates let more current leak even when the transistor is meant to be off, so leakage is now a large share of a chip's power.",
+    "The output swings almost exactly from rail to rail, and the switching point sits near half the supply, which gives CMOS wide noise margins. Inputs are MOSFET gates: they draw no steady current but are fragile, so every pin has protection diodes to the rails. Inputs must never be left floating, because they will drift to the middle and both transistors will partly conduct.",
+    "Biased in the middle with a feedback resistor from output to input, an unbuffered CMOS inverter becomes a high-gain analogue amplifier, a crude op-amp with soft, asymmetric clipping. The CD4049UBE and CD4007UB have been used this way in many fuzz and overdrive designs. The CMOS image sensor in every phone camera uses the same process with photodiodes added."
+  ],
+  "numbers": [
+    { "what": "4000-series supply range", "value": "3 to 18 V" },
+    { "what": "74HC-series supply range", "value": "2 to 6 V" },
+    { "what": "Static supply current (small logic)", "value": "nanoamps to a few microamps" },
+    { "what": "Switching point", "value": "about half the supply" },
+    { "what": "Modern processor core supply", "value": "around 0.7 to 1.2 V" }
+  ],
+  "maths": [
+    { "name": "Dynamic power", "formula": "P = alpha C V^2 f", "means": "alpha is the fraction of nodes switching each cycle, C the switched capacitance, V the supply, f the clock. Halving V quarters P." },
+    { "name": "Energy per switch", "formula": "E = C V^2", "means": "Per full charge and discharge cycle; half is lost in the p-channel transistor charging the node, half in the n-channel emptying it." },
+    { "name": "Gate delay, roughly", "formula": "t = C V / I", "means": "The time to swing a load C through V with drive current I. More current or less capacitance means faster logic." }
+  ],
+  "sound": "Every digital audio chip, from the ADC in an audio interface to a pedal's delay or DSP chip to the microcontroller reading a synth's knobs, is CMOS. A CMOS clock line switching sharply is also a source of whine that leaks into analog audio without good decoupling and ground planes. And CD4049UBE inverters biased as amplifiers give some well-loved fuzz and overdrive circuits their sound.",
+  "lab": "Wire one gate of a CD4049UBE on 9 V (pin 1 to 9 V, pin 8 to ground, tie the unused inputs to ground). Put a pot across the supply into one input and a meter on its output: turn slowly and find the switching point, near 4.5 V. Measure the chip's supply current while it sits high or low, then with the input near the middle. Finally add a 1 megohm feedback resistor and 100 nF input cap, play a guitar through it, and hear CMOS overdrive.",
+  "mistakes": [
+    "CMOS doesn't use zero power: it uses power every time it switches, and modern chips leak too.",
+    "Unused CMOS inputs must be tied high or low, never left floating.",
+    "A buffered chip like the CD4049B has three stages per gate and is a poor choice for an analogue amp; use the unbuffered UB version.",
+    "CMOS logic levels aren't a fixed 5 V: they scale with whatever supply the chip runs on.",
+    "Driving a pin above the supply or below ground can trigger latch-up and short the chip's rails."
+  ],
+  "examples": ["CD4049UBE", "CD4007UB", "CD4069UB", "CD4013 (flip-flop)", "74HC00", "74HC04", "74LVC1G04", "ATmega328P (CMOS microcontroller)"],
+  "needs": ["mosfet", "integrated-circuit"],
+  "lessons": ["fet", "soft-hard-clipping", "microcontroller", "ground-planes"],
+  "sources": [
+    { "title": "All About Circuits, Digital: CMOS Gate Circuitry", "href": "https://www.allaboutcircuits.com/textbook/digital/chpt-3/cmos-gate-circuitry/" },
+    { "title": "Texas Instruments CD4007UB datasheet", "href": "https://www.ti.com/lit/ds/symlink/cd4007ub.pdf" },
+    { "title": "MIT OCW 6.004 Computation Structures", "href": "https://ocw.mit.edu/courses/6-004-computation-structures-spring-2017/" },
+    { "title": "Wikipedia: CMOS", "href": "https://en.wikipedia.org/wiki/CMOS" }
+  ]
+}

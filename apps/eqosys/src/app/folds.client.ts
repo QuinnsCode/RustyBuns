@@ -6,7 +6,7 @@
 export function mountFolds(doc: Document, post: (body: FormData) => Promise<unknown> = (body) => fetch("/do/fold", { method: "POST", credentials: "same-origin", body })) {
   const rows = [...doc.querySelectorAll<HTMLDetailsElement>("details[data-row]")];
   // A browser fires toggle for a row drawn open too, once the page loads: only a real change posts.
-  const folded = () => rows.filter((d) => !d.open).map((d) => d.dataset.row!);
+  const folded = () => rows.flatMap((d) => d.open ? [] : [d.dataset.row!]);
   let sent = folded().join("\n");
   const save = () => {
     const now = folded();

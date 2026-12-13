@@ -3,10 +3,10 @@
 // builds one `figureFrame` and returns its `dispose`, which takes every node, listener and loop away again.
 import { token } from "../../tokens.ts";
 
-/** Teal is negative charge (electrons), clay positive (holes): the colours of the 3D models (LEARN_COLORS in
+/** Teal is negative charge (electrons), gold positive (holes): the colours of the 3D models (LEARN_COLORS in
  *  packages/models/src/atoms.ts), so a 2D figure and a 3D one agree. */
 export const ELECTRON = "#2fbf9f";
-export const HOLE = "#b5774a";
+export const HOLE = "#ffb000";
 /** Electrons as dots: a lighter teal, so they read over the teal N-type silicon they cross. */
 export const SPARK = "#a6f7e3";
 /** A lit lamp's warm light (the Explore toys). */
@@ -23,7 +23,7 @@ const CSS = `
   border: 1px solid var(--qs-line, #2a2f33); border-radius: 14px; padding: 12px; display: grid; gap: 10px; min-width: 0; max-width: 100%; box-sizing: border-box; }
 .lf-pic { position: relative; width: 100%; min-width: 0; }
 .lf-pic canvas { display: block; width: 100%; touch-action: none; border-radius: 10px; background: var(--qs-bg, #111315); }
-.lf-pic canvas:focus-visible { outline: 2px solid var(--qs-main, #b5774a); outline-offset: 2px; }
+.lf-pic canvas:focus-visible { outline: 2px solid var(--qs-main, #ffb000); outline-offset: 2px; }
 .lf-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--qs-soft, #99a2a7); margin: 0; padding: 0; list-style: none; }
 .lf-legend li { display: flex; align-items: center; gap: 6px; border: 0; padding: 0; margin: 0; background: none; }
 .lf-legend li::before, .lf-legend li::after { content: none; }
@@ -35,13 +35,13 @@ const CSS = `
 .lf-row { display: grid; grid-template-columns: minmax(84px, max-content) 1fr minmax(72px, max-content); align-items: center; gap: 10px; }
 .lf-row label { font-weight: 600; font-size: 13px; }
 .lf-row output { font-variant-numeric: tabular-nums; font-size: 13px; text-align: right; }
-.lf-row input[type=range] { width: 100%; min-width: 0; accent-color: var(--qs-main, #b5774a); }
+.lf-row input[type=range] { width: 100%; min-width: 0; accent-color: var(--qs-main, #ffb000); }
 .lf-seg { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .lf-seg > span { font-weight: 600; font-size: 13px; margin-right: 4px; }
 .lf button { font: 600 13px var(--q-thin, system-ui, sans-serif); color: var(--qs-text, #eef1f2); background: var(--qs-bg, #111315);
   border: 1px solid var(--qs-line, #2a2f33); border-radius: 999px; padding: 5px 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
-.lf button[aria-pressed=true] { background: var(--qs-main, #b5774a); color: var(--qs-on-main, #111315); border-color: var(--qs-main, #b5774a); }
-.lf button:focus-visible { outline: 2px solid var(--qs-main, #b5774a); outline-offset: 2px; }
+.lf button[aria-pressed=true] { background: var(--qs-main, #ffb000); color: var(--qs-on-main, #111315); border-color: var(--qs-main, #ffb000); }
+.lf button:focus-visible { outline: 2px solid var(--qs-main, #ffb000); outline-offset: 2px; }
 .lf [hidden] { display: none !important; }
 .lf-note { font-size: 12px; color: var(--qs-soft, #99a2a7); margin: 0; }
 .lf-fill { height: clamp(240px, 56vw, 440px); border-radius: 10px; overflow: hidden; background: #0b0e14; }
@@ -244,18 +244,34 @@ export function figureCanvas(f: Frame, label: string, aspect: (w: number) => num
   return { c, redraw };
 }
 
-/** A frame loop calling `tick(seconds since the last)` until dispose; none at all when `still`. */
+/**
+ * Calls `step(now)` every animation frame while `el` is on screen and `run` last said true; `stop()` ends it for good.
+ * Battery: a figure scrolled out of view draws nothing until it comes back. Without IntersectionObserver it is on screen.
+ */
+export function screenLoop(el: Element, step: (now: number) => void, on = true): { run: (on: boolean) => void; stop: () => void } {
+  let raf = 0, seen = typeof IntersectionObserver === "undefined", done = false;
+  const sync = () => {
+    const want = on && seen && !done;
+    if (want && !raf) raf = requestAnimationFrame(go);
+    else if (!want && raf) { cancelAnimationFrame(raf); raf = 0; }
+  };
+  const go = (now: number) => { raf = 0; step(now); sync(); };
+  const io = seen ? null : new IntersectionObserver((es) => { seen = es[es.length - 1]?.isIntersecting ?? seen; sync(); });
+  io?.observe(el);
+  sync();
+  return { run: (o) => { on = o; sync(); }, stop: () => { done = true; io?.disconnect(); sync(); } };
+}
+
+/** A frame loop calling `tick(seconds since the last)` while on screen, until dispose; none at all when `still`. */
 export function frameLoop(f: Frame, still: boolean, tick: (dt: number) => void) {
   if (still) return;
-  let raf = 0, last = performance.now();
-  const step = (now: number) => {
-    // a frame can be stamped a little before the loop began, so a step is never below 0
+  let last = performance.now();
+  const loop = screenLoop(f.host, (now) => {
+    // a frame can be stamped a little before the loop began, so a step is never below 0; back on screen, at most 0.1 s
     tick(Math.min(Math.max(0, (now - last) / 1000), 0.1));
     last = now;
-    raf = requestAnimationFrame(step);
-  };
-  raf = requestAnimationFrame(step);
-  f.onDispose(() => cancelAnimationFrame(raf));
+  });
+  f.onDispose(loop.stop);
 }
 
 /** A number from a data attribute, or undefined if it is missing or not a number from `lo` to `hi`. */
@@ -398,7 +414,7 @@ export function drawnFigure(el: HTMLElement, o: { label: string; controls: reado
 /** The board lessons' colours: the night sky, board green, ink, copper on each side, silkscreen and a drilled hole. */
 export const LOOK = {
   sky: "#0b0e14", board: "#15382b", ink: "#f4f1ea", dim: "#8b9096", line: "#2a3038",
-  clay: "#b5774a", clayLit: "#e0a476", pine: "#2fb79c", top: "#c98a4b", bottom: "#5b8fd6", silk: "#f3f1e8", hole: "#05070a",
+  gold: "#ffb000", goldLit: "#ffd23f", pine: "#2fb79c", top: "#c98a4b", bottom: "#5b8fd6", silk: "#f3f1e8", hole: "#05070a",
   /** A pad's tinned copper, the board's cut edge and a hole to drill, as the fab-file figures draw them. */
   pad: "#d8b25c", edge: "#e8d9a8", drill: "#ff8f6b",
 };

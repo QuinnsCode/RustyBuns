@@ -1,0 +1,45 @@
+{
+  "id": "ldr",
+  "name": "Light-dependent resistor (LDR)",
+  "kind": "component",
+  "unit": "passive",
+  "level": "intro",
+  "nephew": "An LDR is a resistor that wakes up in light. In the dark it's like a door that's nearly shut to electricity; shine a torch on it and the door swings open.",
+  "pitch": "The LDR turns light into a resistance students can see change on a meter, and it's a hands-on case of photons lifting electrons across a band gap. It's also a real audio part: paired with a lamp or LED it makes the smooth, slightly lazy volume control behind classic tremolos and optical compressors.",
+  "how": [
+    "The squiggly track on top of an LDR is a film of cadmium sulfide (CdS), a semiconductor, laid between two interlocking metal combs. In the dark it has very few free electrons, so it's a poor conductor: often a megohm or more.",
+    "Light comes in packets, photons. A photon with more energy than the material's band gap can lift an electron out of its bond and into the conduction band, leaving a hole behind. Both can now carry current. More light means more free carriers and lower resistance. CdS has a band gap of about 2.4 eV, which suits green-yellow light, so its response roughly matches the human eye's.",
+    "The response isn't linear: resistance falls roughly as a power of the light level, so ten times brighter might give four to six times less resistance. Datasheets quote this slope as gamma. Each part also varies a lot from the next, so LDRs are for sensing 'brighter or darker', not for measuring lux precisely.",
+    "LDRs are slow. Carriers linger before they recombine, so the resistance takes tens of milliseconds to fall and longer to climb back up after the light goes off, and the part 'remembers' how long it sat in the dark. In audio that slowness is a feature: it smooths out clicks and gives a gentle, musical attack and release.",
+    "Put an LED or a small lamp facing an LDR inside a light-tight sleeve and you have an optocoupler with a resistor output, often called a vactrol. Drive the light with a control signal and the LDR becomes a voltage-controlled resistor that's completely isolated from it, with no DC or distortion leaking across.",
+    "Cadmium is toxic, and rules like the EU's RoHS restrict it, so CdS cells are getting harder to use in new products. Photodiodes and phototransistors are faster and more linear replacements for sensing, though they don't act as a simple variable resistor in a signal path."
+  ],
+  "numbers": [
+    { "what": "Dark resistance (GL5528 class)", "value": "about 1 megohm or more" },
+    { "what": "Resistance at 10 lux (GL5528)", "value": "about 10 to 20 kilohm" },
+    { "what": "Peak sensitivity", "value": "about 540 nm", "note": "green-yellow, close to the eye's peak" },
+    { "what": "CdS band gap", "value": "about 2.4 eV" },
+    { "what": "Response time", "value": "tens of ms to fall, longer to recover", "note": "GL5528 sheets give about 20 ms rise and 30 ms decay" }
+  ],
+  "maths": [
+    { "name": "Light law", "formula": "R = R10 (E / 10)^(-gamma)", "means": "R10 is the resistance at 10 lux, E the light level in lux, gamma the slope (often 0.6 to 0.8). Ten times the light divides R by about 4 to 6." },
+    { "name": "Photon energy", "formula": "E(eV) = 1240 / wavelength(nm)", "means": "A 520 nm green photon carries about 2.4 eV, just enough to cross the CdS band gap; deep red light at 700 nm does much less." },
+    { "name": "Divider reading", "formula": "Vout = Vin R / (R + Rldr)", "means": "With a fixed R on the bottom, the output rises as light falls on the LDR." }
+  ],
+  "sound": "Put an LDR in a guitar amp's signal path and flash a lamp at it and you have tremolo: some vintage amps did exactly that with a neon bulb and an LDR in one little package. Optical compressors light a cell with the signal itself so loud notes turn themselves down, and the slow, smooth release is the sound. Synth low-pass gates use vactrols for their soft, plucky decay.",
+  "lab": "Wire an LDR and a 10 kilohm resistor in series across a 9 V battery and put a meter across the resistor: cover the LDR with your hand, then shine a phone torch on it, and watch the voltage swing. Then build a homemade vactrol: an LED and an LDR facing each other inside a short piece of black heat-shrink. Drive the LED through 1 kilohm from a second battery and measure the LDR's resistance as you vary the LED with a pot; feel how slowly it recovers when you switch off.",
+  "mistakes": [
+    "An LDR doesn't make electricity like a solar cell or a photodiode; it only changes resistance, so it needs a supply.",
+    "It isn't fast: it takes tens of milliseconds or more to respond, and remembers recent darkness.",
+    "Its response isn't linear and varies a lot part to part, so it can't stand in for a calibrated light meter.",
+    "Colour matters: an LDR is most sensitive to green-yellow and responds weakly to infrared, so an IR remote barely moves it."
+  ],
+  "examples": ["GL5528 CdS cell", "GL5516 CdS cell", "Excelitas VTL5C1 vactrol", "Advanced Photonix NSL-32 optocoupler"],
+  "needs": ["resistor", "photon", "energy-bands"],
+  "lessons": ["bands", "ohms-law", "series-parallel"],
+  "sources": [
+    { "title": "Wikipedia: Photoresistor", "href": "https://en.wikipedia.org/wiki/Photoresistor" },
+    { "title": "SparkFun: Photocell Hookup Guide", "href": "https://learn.sparkfun.com/tutorials/photocell-hookup-guide" },
+    { "title": "OpenStax University Physics 3, chapter 6: Photons and Matter Waves", "href": "https://openstax.org/books/university-physics-volume-3/pages/6-introduction" }
+  ]
+}

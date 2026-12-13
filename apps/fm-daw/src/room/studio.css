@@ -1,7 +1,8 @@
+@import "./desk-knob.css";
 /* The gear room's and the jam room's cards (this, door.css, help.css): one set of tokens, dark and light (the pick in
    the room pill, theme.ts). The 3D room under them, and the words written over it (#hud), keep the dark look.
    Every colour is one of the house roles (brand.css, a person's scheme overrides them): graphite for the cards,
-   --hot the main colour (clay) as a fill and --hot-ink as words, --qs-accent only on Enter, the one thing to press now. */
+   --hot the main colour (gold) as a fill and --hot-ink as words, --qs-accent only on Enter, the one thing to press now. */
 :root {
   --bg: var(--qs-bg); --ink: var(--qs-text); --dim: var(--qs-soft); --soft: color-mix(in srgb, var(--qs-text) 75%, var(--qs-soft));
   --hot: var(--qs-main); --hot-ink: var(--qs-main-text); --line: var(--qs-line); --well: var(--qs-panel);
@@ -130,7 +131,7 @@ body > #desk { position: fixed; z-index: 32; max-height: calc(100% - 72px); }
 /* every sound source (src/studio/source-apps.ts): the list's button and sidebar, the button by a source, and its panel */
 #sources-open { position: fixed; left: 16px; bottom: 160px; z-index: 30; display: flex; align-items: center; gap: 6px; padding: 8px 12px; background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; font: 600 15px var(--qs-head, var(--q-thin)), sans-serif; cursor: pointer; }
 #source-near { position: fixed; left: 50%; transform: translateX(-50%); bottom: 112px; z-index: 30; display: flex; align-items: center; gap: 8px; padding: 8px 14px; background: var(--card); color: var(--ink); border: 1px solid var(--hot); border-radius: 999px; font: 600 15px var(--qs-head, var(--q-thin)), sans-serif; cursor: pointer; white-space: nowrap; }
-#source-near kbd { font: 600 12px monospace; padding: 1px 6px; border: 1px solid var(--line); border-radius: 5px; }
+#source-near kbd { font: 600 12px monospace; padding: 1px 6px; box-shadow: inset 0 0 0 1px var(--line); border-radius: 5px; }
 #sources, #source-app { position: fixed; z-index: 33; background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 18px 50px color-mix(in srgb, var(--qs-bg) 40%, transparent); font: 14px var(--q-thin), sans-serif; overflow: auto; }
 #sources { top: var(--qs-content); bottom: 16px; left: 16px; width: min(300px, calc(100% - 32px)); padding: 12px; }
 #source-app { top: var(--qs-content); right: 16px; width: min(360px, calc(100% - 32px)); max-height: calc(100% - var(--qs-content) - 16px); padding: 14px; }

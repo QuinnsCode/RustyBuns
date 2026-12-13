@@ -1,0 +1,47 @@
+{
+  "id": "thermocouple",
+  "name": "Thermocouple",
+  "kind": "component",
+  "unit": "transducers",
+  "level": "core",
+  "nephew": "A thermocouple is two different metal wires twisted together at the tip. Heat the tip and the electrons in each metal rush away from the heat by different amounts, like two crowds fleeing a bonfire at different speeds, and the difference shows up as a tiny voltage you can measure.",
+  "pitch": "The thermocouple shows that heat can push electrons directly, the Seebeck effect, and it's the standard way to measure high temperatures from kilns to engines to soldering irons. It's a great lesson in small signals: microvolts per degree, the hidden second junction that needs compensating, and why you need an amplifier and an ADC to read it.",
+  "how": [
+    "In a metal, the free electrons at the hot end of a wire have more energy and spread toward the cold end faster than cold electrons spread back. Charge builds up until an electric field stops the net flow. So a temperature difference along any wire makes a small voltage along it. How much depends on the metal: its Seebeck coefficient.",
+    "You can't measure that voltage with a single wire, because the meter's own leads, going back across the same temperature difference, cancel it. Join two different metals at the hot end and bring both back to the meter, and the two wires make different voltages over the same temperature drop. Their difference is what you read. The voltage comes from the temperature gradient along the wires, not from the junction itself, a point many books get wrong.",
+    "Type K, chromel against alumel, is the common one: about 41 microvolts per degree Celsius, usable from about -200 C to over 1200 C. Type J (iron and constantan) gives about 52 uV per C at lower temperatures; type T (copper and constantan) suits cold work. The output isn't perfectly linear, so precise readings use standard tables or polynomials.",
+    "A thermocouple measures a difference: between the hot tip and the place where its wires meet the copper of the meter, the cold junction. To get the actual tip temperature, you must know the cold junction's temperature and add the voltage it would make. This is cold-junction compensation. Chips like the MAX31855 do it with an on-chip temperature sensor, then amplify and digitise the result.",
+    "The signal is small, a few millivolts at hundreds of degrees, and the wires are often long, so noise matters: twisted wires, filtering, and an amplifier with low offset. Thermocouples are rugged, cheap, fast with a fine tip, and survive heat that would destroy any semiconductor sensor, but they aren't very accurate, typically plus or minus 1 to 2 C.",
+    "The effect runs backwards too: pass current through a junction of two different materials and it pumps heat, the Peltier effect, used in small thermoelectric coolers."
+  ],
+  "numbers": [
+    { "what": "Type K sensitivity", "value": "about 41 uV per C" },
+    { "what": "Type K range", "value": "about -200 to 1250 C" },
+    { "what": "Type J sensitivity", "value": "about 52 uV per C" },
+    { "what": "Type K at 100 C (cold junction 0 C)", "value": "about 4.1 mV" },
+    { "what": "Standard accuracy, type K", "value": "about plus or minus 2.2 C or 0.75 %", "note": "whichever is larger" },
+    { "what": "MAX31855 resolution", "value": "0.25 C, 14 bits" }
+  ],
+  "maths": [
+    { "name": "Seebeck voltage", "formula": "V = S (T_hot - T_cold)", "means": "S is the pair's Seebeck coefficient, about 41 uV per C for type K. A 300 C difference gives about 12 mV." },
+    { "name": "Cold-junction compensation", "formula": "T_hot = T_cold + V / S", "means": "Measure the cold-junction temperature separately and add what the voltage says. A linear approximation; real tables are curves." },
+    { "name": "Amplifier gain needed", "formula": "G = V_adc_range / V_tc_max", "means": "To use a 3.3 V ADC for type K up to 800 C (about 33 mV), you need a gain near 100." }
+  ],
+  "sound": "Thermocouples sit at the workbench end of audio: the soldering station that builds every pedal holds its tip temperature with a thermocouple or a similar sensor, and kilns and reflow ovens that make boards and speaker parts use them. Measuring how hot a power amp's heatsink or a tube's glass runs is how a designer knows the parts will last.",
+  "lab": "Many multimeters have a type K thermocouple input and a bead probe. Read room temperature, then hold the bead in your hand, dip it in ice water and in hot tap water. Next, connect a bare type K probe to the meter's millivolt range and see the raw output: about 1.5 mV for a 37 C hand over a 0 C ice-bath reference, or less against a warm room. Then hook a MAX31855 module to a microcontroller and log a cup of tea cooling.",
+  "mistakes": [
+    "The voltage isn't made at the junction; it comes from the temperature gradient along both wires.",
+    "A thermocouple doesn't read temperature directly; it reads the difference to its cold junction.",
+    "Ordinary copper wire can't extend a thermocouple; use matching extension wire or you create new junctions.",
+    "More microvolts per degree doesn't mean more accurate; type K is chosen for range and ruggedness.",
+    "Thermocouple wires are polarised; reversing them makes readings move the wrong way."
+  ],
+  "examples": ["Type K bead probe", "Type J", "Type T", "MAX31855K (digital interface)", "MAX6675 (older, 12-bit)", "AD8495 (amplifier, 5 mV per C)"],
+  "needs": ["charge-and-field", "conductors-insulators"],
+  "lessons": ["voltage-current", "adc-dac", "op-amp", "soldering", "microcontroller"],
+  "sources": [
+    { "title": "Wikipedia: Thermocouple", "href": "https://en.wikipedia.org/wiki/Thermocouple" },
+    { "title": "All About Circuits, DC: Thermocouples", "href": "https://www.allaboutcircuits.com/textbook/direct-current/chpt-9/thermocouples/" },
+    { "title": "Wikipedia: Thermoelectric effect", "href": "https://en.wikipedia.org/wiki/Thermoelectric_effect" }
+  ]
+}

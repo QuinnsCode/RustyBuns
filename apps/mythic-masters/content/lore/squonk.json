@@ -1,0 +1,94 @@
+{
+  "id": "squonk",
+  "fate": "hidden",
+  "cave": {
+    "region": "great-north-woods",
+    "how": "The Weeping House in the talus cave. The Underkin hide the squonks there and save their tears in jars, so Deepcut's dogs cannot follow the smell."
+  },
+  "docs": [
+    {
+      "id": "cox-tale",
+      "kind": "tale",
+      "from": "folk",
+      "by": "William T. Cox",
+      "title": "The squonk, from the lumberwoods",
+      "when": "1910",
+      "text": "In the hemlock country of Pennsylvania lives the squonk, whose skin is so ill-fitting and so covered in warts and moles that it spends its life hiding and weeping. Hunters follow it by its trail of tears on frosty nights. A man named J. P. Wentling once caught one near Mont Alto by mimicking its cry and making it hop into a sack. On the walk home the sack went light. When he looked inside there was nothing but tears and bubbles. The squonk had wept itself away.",
+      "sources": [
+        "William T. Cox, Fearsome Creatures of the Lumberwoods (1910)"
+      ]
+    },
+    {
+      "id": "toby-sheet",
+      "kind": "note",
+      "from": "institute",
+      "by": "Toby Reyes",
+      "title": "Specimen sheet, squonk tears, sample 3",
+      "when": "The field guide stop",
+      "text": "Sample 3. Squonk tears, 40 ml, from a jar at the talus cave mouth. The jar was not ours. Somebody labels them by hand: the Weeping One, Tuesday. Salt: high. Dr. Vale wants a live squonk for the protocol. I do not want a live squonk for the protocol. Squonks dissolve when you bag them. NOTE: I left two ration packs at the mouth. The packs were gone in the morning. A jar of honey was there instead."
+    },
+    {
+      "id": "weeping-house",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Granny Tallow",
+      "title": "The counting at the Weeping House",
+      "when": "Every evening",
+      "text": "One for the Weeping One, two for her sister,\nthree for the small one that cried at the moon.\nJars on the shelf and the lids screwed tight,\nthe dogs on the ridge can smell sorrow a mile.\nNever say ugly. Never hold up a mirror.\nSay: you are lovely, and mean it, and blow out the light.\nCount them hidden. Count them seven."
+    },
+    {
+      "id": "dog-report",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Site office, Seam 3",
+      "title": "Shift report: tracking dogs",
+      "when": "Third week of the lease",
+      "text": "Dogs tracked a salt trail to the talus cave. The trail stopped at the mouth. Inside: shelves of sealed jars and one candle. The dogs would not go past the jars. Dr. Lusk requests six jars for the Assay. Tears dissolve the units when bagged. CAUTION: Do not bag. Sedate in place, then crate wet. Overburden count at Seam 3: estimated seven, not found."
+    },
+    {
+      "id": "dutch-code",
+      "kind": "log",
+      "from": "lamplighters",
+      "by": "Old Dutch",
+      "title": "Radio log, Long Haul",
+      "when": "A Thursday",
+      "text": "Long Haul to Sparrow. The camp tale holds. Repeat, the weeper is in the book of tales, so nobody up top believes in it. Good. Hand-off at the talus cave went fine. A kid with a candle took the jars. He says to tell Lamp One the company has dogs now. Out."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Squonk.png",
+      "what": "Coert Du Bois's drawing of the squonk for Cox's Fearsome Creatures of the Lumberwoods (1910)",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Squonk.png",
+      "artist": "Coert Du Bois and by William T. Cox;",
+      "license": "Public domain"
+    },
+    {
+      "file": "File:Fearsome Creatures of the Lumberwoods, with a Few Desert and Mountain Beasts (page 36 crop).jpg",
+      "what": "The squonk's page in Cox's 1910 book",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Fearsome_Creatures_of_the_Lumberwoods,_with_a_Few_Desert_and_Mountain_Beasts_(page_36_crop).jpg",
+      "artist": "William T. Cox / George Bishop Sudworth",
+      "license": "Public domain"
+    }
+  ],
+  "ties": [
+    {
+      "org": "underkin",
+      "how": "Seven squonks hidden in the Weeping House, their tears saved in jars."
+    },
+    {
+      "org": "deepcut",
+      "how": "Lost their trail at the jars. Dr. Lusk wants tears for the Assay."
+    },
+    {
+      "org": "institute",
+      "how": "Dr. Vale wants a live one for the field-guide protocol; Toby leaves rations instead."
+    },
+    {
+      "org": "lamplighters",
+      "how": "The tall tale is the Lamplighters' cover: nobody believes in a crying beast."
+    }
+  ]
+}

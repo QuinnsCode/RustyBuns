@@ -1,0 +1,47 @@
+{
+  "id": "cpu-fetch-execute",
+  "name": "CPU fetch-execute cycle",
+  "kind": "idea",
+  "unit": "computer",
+  "level": "core",
+  "nephew": "A CPU is a cook following a recipe card by card, very fast and very literally. Read the card at your bookmark, do exactly what it says, move the bookmark to the next card, and repeat. Some cards say 'go back to card 3', which is how it does things over and over.",
+  "pitch": "The fetch-execute cycle is the payoff of the whole unit: adders, an ALU, a register file, memory and a clock wired together become a machine that runs a program. It shows that instructions are just numbers in memory, and it is the frame for pipelining, the iron law of performance and the tradeoffs every processor makes.",
+  "how": [
+    "A program is a list of numbers in memory, each one an instruction. A register called the program counter (PC) holds the address of the next one. Fetch: the PC's value goes out on the address bus, memory returns the instruction, and it lands in the instruction register. Then the PC steps on to the next instruction, often by adding 4 for 32-bit instructions.",
+    "Decode: the instruction's bits are split into fields. Some say what to do (the opcode), others name registers or hold a small number. Control logic, a decoder or a lookup table, turns the opcode into the dozens of control wires the rest of the chip needs: which ALU operation, whether to write a register, whether to touch memory.",
+    "Execute: the register file reads the two source registers onto its two ports, and the ALU combines them. For a load or store, the ALU instead adds a register and an offset to make a memory address. Memory: loads read that address and stores write it. Write-back: the result goes into the destination register on the next clock edge.",
+    "A branch is an instruction that changes the PC. The ALU compares two values or the flags are checked, and if the condition holds, the PC is loaded with a new address instead of the next one. Loops and if-statements are nothing more than this. A jump that saves the return address in a register is how functions are called.",
+    "Doing all of that in one long clock cycle is simple but slow. Pipelining splits it into stages, often fetch, decode, execute, memory and write-back, with registers between them, so five instructions are in flight at once, like a laundry line. The catch is hazards: an instruction may need a result that isn't written yet (fixed by forwarding it early) or a branch may change the PC after the next instructions are already fetched.",
+    "The 'iron law' ties it together: time = instructions x cycles per instruction x clock period. A design can lower any one term, but usually at the cost of another. Small microcontroller cores pick short pipelines: the AVR in an ATmega328P fetches the next instruction while running this one and does most in one cycle; Cortex-M0+ has a two-stage pipeline and Cortex-M4 a three-stage one."
+  ],
+  "numbers": [
+    { "what": "Classic pipeline stages", "value": "5", "note": "fetch, decode, execute, memory, write-back" },
+    { "what": "Cortex-M0+ pipeline", "value": "2 stages", "note": "RP2040" },
+    { "what": "Cortex-M4 pipeline", "value": "3 stages", "note": "STM32F4" },
+    { "what": "AVR instructions", "value": "mostly 1 cycle", "note": "about 16 million a second on a 16 MHz Uno" },
+    { "what": "RISC-V base instruction size", "value": "32 bits", "note": "16-bit compressed forms are optional" },
+    { "what": "6502 transistor count", "value": "about 3,500" }
+  ],
+  "maths": [
+    { "name": "Iron law of performance", "formula": "time = N x CPI x T", "means": "N instructions, CPI average cycles per instruction, T the clock period. Halve any one and the program takes half the time." },
+    { "name": "Ideal pipeline speed-up", "formula": "speed-up = k (at best)", "means": "A k-stage pipeline can finish one instruction per cycle with a clock up to k times faster, but hazards and stage imbalance always take some back." },
+    { "name": "Instructions per second", "formula": "IPS = f / CPI", "means": "A 16 MHz core averaging 1.25 cycles per instruction runs about 12.8 million instructions a second." }
+  ],
+  "sound": "A digital effect is a small program the CPU runs once per sample or once per block of samples. At 48 kHz there are about 20.8 microseconds per sample, so a 133 MHz RP2040 core has roughly 2,770 clock cycles for each one. Counting instructions in the inner loop of a filter or delay tells you whether the effect will run or drop out.",
+  "lab": "Play with a breadboard computer design or a browser CPU simulator and single-step it: watch the PC, the instruction register and the bus as each instruction fetches. On an Arduino Uno, write a tight loop that toggles a pin and look at it with a logic analyser; read the compiled assembly (avr-objdump -d) and count cycles to match the period you see. nandgame's later levels build the same machine gate by gate.",
+  "mistakes": [
+    "A CPU doesn't understand a program as a whole; it only ever runs the one instruction the PC points at.",
+    "Instructions and data aren't different kinds of thing in memory; both are numbers, and only how the CPU uses them differs.",
+    "A pipelined CPU doesn't run each instruction faster; it overlaps several, so throughput goes up while each one still takes several stages.",
+    "Clock speed alone doesn't compare two different CPUs; cycles per instruction and work per instruction matter just as much."
+  ],
+  "examples": ["W65C02S (6502)", "Z80", "ATmega328P AVR core", "ARM Cortex-M0+ (RP2040)", "ARM Cortex-M4 (STM32F407)", "RISC-V RV32I", "Intel 4004"],
+  "needs": ["alu", "register-file", "bus", "clock-and-timing", "sram"],
+  "lessons": ["microcontroller", "firmware"],
+  "sources": [
+    { "title": "MIT OCW 6.004 Computation Structures", "href": "https://ocw.mit.edu/courses/6-004-computation-structures-spring-2017/" },
+    { "title": "Computation Structures course site", "href": "https://computationstructures.org/" },
+    { "title": "Wikipedia: Instruction cycle", "href": "https://en.wikipedia.org/wiki/Instruction_cycle" },
+    { "title": "NandGame: build a computer from NAND gates", "href": "https://nandgame.com/" }
+  ]
+}

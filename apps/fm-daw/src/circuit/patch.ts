@@ -190,7 +190,10 @@ export function compile(patch: Patch, gear: Record<string, Gear> = GEAR): Compil
     if (path.includes(n)) return;
     const here = [...path, n], g = items.get(itemOf(n));
     if (g && !g.jacks.some((j) => j.dir === "out")) {
-      chains.push(here.map(itemOf).filter((id, i, all) => id !== all[i - 1]));
+      // gear in a row, each once: a way through one box's jacks names that box once
+      const chain: string[] = [];
+      for (const id of here.map(itemOf)) if (id !== chain.at(-1)) chain.push(id);
+      chains.push(chain);
       return;
     }
     for (const m of next.get(n) ?? []) walk(m, here);

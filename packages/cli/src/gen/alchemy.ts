@@ -380,7 +380,8 @@ export function generateAlchemy(c: RustyBunsConfig, guests: readonly BoxGuest[] 
     else if (domain) wb.push(`  domain: ${JSON.stringify({ name: domain[0], ...(domain.length > 1 ? { aliases: domain.slice(1) } : {}) })},`);
     const routes = edgeRoutes(c.targets.edge);
     if (routes.length) wb.push(`  routes: ${JSON.stringify(routes)},`);
-    const dev = JSON.parse(JSON.stringify({ enabled: c.targets.edge?.workersDev, previewsEnabled: c.targets.edge?.previewUrls }));
+    const edge = c.targets.edge;
+    const dev = { ...(edge?.workersDev === undefined ? {} : { enabled: edge.workersDev }), ...(edge?.previewUrls === undefined ? {} : { previewsEnabled: edge.previewUrls }) };
     if (Object.keys(dev).length) wb.push(`  workersDev: ${JSON.stringify(dev)},  // targets.edge.workersDev / previewUrls`);
     wb.push(`  env: { ${envEntries.join(", ")} },`);
     // A wrangler-made Worker has no Alchemy tags, so plan and deploy refuse it as

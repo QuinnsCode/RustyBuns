@@ -75,30 +75,30 @@ export const mount: MountFigure = (el, { still }) => {
     g.fillStyle = LOOK.board; g.beginPath(); g.roundRect(X(board.box[0]), Y(board.box[3]), (board.box[2] - board.box[0]) * bf.s, (board.box[3] - board.box[1]) * bf.s, 6); g.fill();
     board.traces.forEach((tr, i) => {
       const on = traceNet[i] === s.i;
-      g.strokeStyle = on ? LOOK.clayLit : tr.layer === "top" ? "rgba(201,138,75,.4)" : "rgba(91,143,214,.35)";
+      g.strokeStyle = on ? LOOK.goldLit : tr.layer === "top" ? "rgba(201,138,75,.4)" : "rgba(91,143,214,.35)";
       g.lineWidth = Math.max(on ? 2.4 : 1, tr.w * bf.s); g.lineCap = "round";
       g.beginPath(); tr.pts.forEach(([x, y], j) => (j ? g.lineTo(X(x), Y(y)) : g.moveTo(X(x), Y(y)))); g.stroke();
     });
     const lit = new Set(s.n.pins);
     for (const p of board.pads) {
       const on = lit.has(p.name), pw = Math.max(3, p.w * bf.s), ph = Math.max(3, p.h * bf.s);
-      g.fillStyle = on ? LOOK.clayLit : LOOK.top;
+      g.fillStyle = on ? LOOK.goldLit : LOOK.top;
       if (p.square) g.fillRect(X(p.x) - pw / 2, Y(p.y) - ph / 2, pw, ph); else { g.beginPath(); g.arc(X(p.x), Y(p.y), pw / 2, 0, 7); g.fill(); }
       g.fillStyle = LOOK.hole; g.beginPath(); g.arc(X(p.x), Y(p.y), Math.max(1, (p.drill * bf.s) / 2), 0, 7); g.fill();
     }
     // the meter, top left, and its leads to the probe tips
     const mx = 12, my = 8, mw = Math.min(w - 24, 430), mh = top - 16;
     const lead = (px: number, py: number, color: string) => {
-      g.strokeStyle = color; g.lineWidth = 2; g.beginPath(); g.moveTo(mx + mw * (color === LOOK.clay ? 0.7 : 0.85), my + mh);
+      g.strokeStyle = color; g.lineWidth = 2; g.beginPath(); g.moveTo(mx + mw * (color === LOOK.gold ? 0.7 : 0.85), my + mh);
       g.quadraticCurveTo(X(px) + 30, (my + mh + Y(py)) / 2, X(px), Y(py)); g.stroke();
       g.fillStyle = color; g.beginPath(); g.arc(X(px), Y(py), 5, 0, 7); g.fill();
     };
-    lead(black.x, black.y, ELECTRON); lead(red.x, red.y, LOOK.clay);
+    lead(black.x, black.y, ELECTRON); lead(red.x, red.y, LOOK.gold);
     g.fillStyle = "#1d2229"; g.strokeStyle = LOOK.line; g.lineWidth = 1; g.beginPath(); g.roundRect(mx, my, mw, mh, 8); g.fill(); g.stroke();
     const [v, why] = VOLTS[s.n.name] ?? [null, "no DC path"];
     const mohm = squares.get(s.i) ?? 0;
     const reading = volts ? (v === null ? "floats" : `${v.toFixed(2)} V DC`) : `${mohm < 1 ? "< 1" : mohm.toFixed(0)} mΩ: beep`;
-    g.fillStyle = LOOK.clayLit; font(g, narrow ? 15 : 17, 700); g.textAlign = "left"; g.textBaseline = "middle";
+    g.fillStyle = LOOK.goldLit; font(g, narrow ? 15 : 17, 700); g.textAlign = "left"; g.textBaseline = "middle";
     g.fillText(reading, mx + 10, my + 14);
     g.fillStyle = LOOK.dim; font(g, 12, 500);
     const label = volts ? why : `${s.n.named ? s.n.name : s.n.pins.slice(0, 2).join(", ")}: same net`;
@@ -116,8 +116,8 @@ export const mount: MountFigure = (el, { still }) => {
       { label: "Meter", min: 0, max: 1, step: 1, value: still ? 1 : 0, show: (m) => (m >= 0.5 ? "volts, 9 V in" : "continuity, power off") },
     ],
     legend: [
-      { color: LOOK.clayLit, text: "the net under test", mark: "band" },
-      { color: LOOK.clay, text: "red probe (+)", mark: "line" },
+      { color: LOOK.goldLit, text: "the net under test", mark: "band" },
+      { color: LOOK.gold, text: "red probe (+)", mark: "line" },
       { color: ELECTRON, text: "black probe (COM, −)", mark: "line" },
       { color: LOOK.top, text: "top copper", mark: "band" },
       { color: LOOK.bottom, text: "bottom copper", mark: "band" },

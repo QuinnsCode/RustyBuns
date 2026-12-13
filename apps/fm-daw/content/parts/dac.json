@@ -1,0 +1,51 @@
+{
+  "id": "dac",
+  "name": "Digital-to-analog converter (DAC)",
+  "kind": "circuit",
+  "unit": "signals",
+  "level": "core",
+  "nephew": "A DAC turns a list of numbers back into a wiggle. It's like a player piano reading the holes in its paper roll: each number says how hard to push at that moment, and all the pushes, smoothed together, become the sound.",
+  "pitch": "The digital-to-analog converter closes the loop: every sound from a computer, phone, synth or interface reaches the speaker through one. R-2R ladders show how binary place values become voltages using only resistors, while reconstruction filters and oversampling show why a good DAC is as much DSP as analog design.",
+  "how": [
+    "A DAC takes an N-bit code and outputs a voltage (or current) proportional to it: Vout = Vref x code / 2^N. Each bit adds its own weight, the top bit half of full scale, the next a quarter, and so on, exactly like binary place values.",
+    "The obvious build gives each bit its own resistor into a summing op-amp, with values R, 2R, 4R, 8R and so on. That works for a few bits but fails for 16: the resistors would span a range of 32,768 to 1 and would need matching to a few parts per million. The R-2R ladder needs only two values. Every node of the ladder looks into the same resistance on either side, so the current halves at each stage, giving binary weights from identical parts that can be trimmed together.",
+    "A DAC holds each value until the next one arrives, so its raw output is a staircase. That isn't the signal. The steps add images, copies of the spectrum around 48 kHz, 96 kHz and so on, and the hold itself tilts the response with a sinc shape that is about 3.9 dB down at the Nyquist frequency. A reconstruction low-pass filter after the DAC removes the images and leaves the smooth wave the samples describe.",
+    "Ladder DACs struggle at major transitions. Going from 0111 1111 to 1000 0000 every bit changes at once, and if the top bit switches a few nanoseconds before the rest, the output spikes: a glitch. Each resistor's tolerance also makes some steps bigger than others (differential nonlinearity), which shows up as distortion on quiet signals. Early high-end CD players used carefully trimmed 16 to 20-bit ladder DACs to fight exactly this.",
+    "Most audio DACs today, such as the PCM5102A on many small boards, are sigma-delta. Digital filters first upsample the audio by 8 times or more, then a modulator turns it into a very fast stream of a few levels whose average follows the signal, with the quantisation noise shaped up above hearing. A simple analog filter removes that noise. With no precision ladder to trim, they are cheap and very linear; the PCM5102A quotes 112 dB of dynamic range.",
+    "The analog side still shapes the sound. The output stage sets the level (consumer line level is about 0.32 V RMS, while the PCM5102A puts out 2.1 V RMS full scale centred on ground, thanks to a built-in charge pump), drives the cable, and keeps clock jitter and supply noise out. Jitter moves the instants at which samples are turned into voltage, and that error grows with signal frequency.",
+    "Synths use DACs for control voltages too. With the common 1 volt per octave standard, a semitone is 83.3 mV and a cent is 0.83 mV, so a 12-bit DAC spanning 10 V, with 2.44 mV steps, can't land every note exactly in tune. 16-bit DACs are usual for pitch CV."
+  ],
+  "numbers": [
+    { "what": "Resistor values in an R-2R ladder", "value": "2: R and 2R" },
+    { "what": "Zero-order-hold droop at Nyquist", "value": "about -3.9 dB" },
+    { "what": "PCM5102A dynamic range", "value": "112 dB", "note": "accepts up to 32-bit words at up to 384 kHz" },
+    { "what": "PCM5102A output", "value": "2.1 V RMS full scale, ground-centred" },
+    { "what": "Consumer line level", "value": "-10 dBV, about 0.32 V RMS" },
+    { "what": "1 V/oct semitone", "value": "83.3 mV" },
+    { "what": "12-bit step over 10 V", "value": "2.44 mV", "note": "about 2.9 cents at 1 V/oct" }
+  ],
+  "maths": [
+    { "name": "Ideal output", "formula": "Vout = Vref x code / 2^N", "means": "Each bit adds a binary-weighted share of the reference." },
+    { "name": "Zero-order-hold response", "formula": "H(f) = sin(pi f / fs) / (pi f / fs)", "means": "The staircase's built-in roll-off: 0.637 (about -3.9 dB) at f = fs / 2." },
+    { "name": "Pitch CV", "formula": "semitone = 1 V / 12 = 83.3 mV", "means": "On a 1 V per octave synth, each semitone is a twelfth of a volt." },
+    { "name": "Jitter limit", "formula": "SNR = -20 log10(2 pi f t_j)", "means": "f is the signal frequency, t_j the RMS clock jitter. 1 ns of jitter on a 10 kHz tone limits SNR to about 84 dB." }
+  ],
+  "sound": "The DAC is the last digital step before you hear anything: it's in every audio interface's outputs, headphone jack, phone, wireless earbud, digital pedal and drum machine. In modular and hybrid synths, DACs also make the pitch and envelope control voltages that a microcontroller sends to analog oscillators and filters.",
+  "lab": "Build a 4-bit R-2R ladder from 10 kilohm resistors (two in series make each 20 kilohm), driven by the outputs of a 74HC161 counter. Step the counter by hand and measure each of the 16 levels: about 5 V / 16 = 0.31 V apart. Clock the counter at a few kilohertz and listen through a small amp: a buzzy sawtooth, the staircase made audible. Add an RC low-pass near 1 kHz and hear it soften. A PCM5102A breakout on a microcontroller's I2S pins does the same job at 32 bits.",
+  "mistakes": [
+    "The staircase on a scope isn't what you hear from a proper DAC; the reconstruction filter turns the steps into a smooth wave.",
+    "More bits on the spec sheet don't guarantee better sound; the analog output stage, clock and filter often matter more.",
+    "A 32-bit DAC doesn't resolve 32 bits; its analog noise floor sits around 18 to 21 bits down at best.",
+    "Sigma-delta DACs aren't a cheap 'fake'; with oversampling and noise shaping they beat most ladder DACs on linearity.",
+    "R-2R resistors must match closely; 1 % parts make a usable 6 to 8-bit DAC, not a 16-bit one."
+  ],
+  "examples": ["PCM5102A", "CS4272 codec", "AK4493", "PCM1704 (R-2R)", "MCP4725 12-bit", "MCP4922 12-bit dual", "DAC8552 16-bit dual"],
+  "needs": ["binary", "op-amp", "sampling-nyquist", "quantisation"],
+  "lessons": ["adc-dac", "op-amp", "microcontroller"],
+  "sources": [
+    { "title": "TI PCM5102A 32-bit audio stereo DAC", "href": "https://www.ti.com/product/PCM5102A" },
+    { "title": "The Scientist and Engineer's Guide to DSP, chapter 3: ADC and DAC", "href": "https://www.dspguide.com/ch3.htm" },
+    { "title": "Analog Devices MT-015: Basic DAC architectures II, binary DACs", "href": "https://www.analog.com/media/en/training-seminars/tutorials/MT-015.pdf" },
+    { "title": "Wikipedia: Digital-to-analog converter", "href": "https://en.wikipedia.org/wiki/Digital-to-analog_converter" }
+  ]
+}

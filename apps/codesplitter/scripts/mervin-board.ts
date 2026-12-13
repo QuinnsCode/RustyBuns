@@ -62,7 +62,7 @@ import { describeBlast, load, rank } from "./blast.ts";
 import { debtLines, hold, hurtLines, insight, keep, kept, packagesChanged, report, rows, slowChecks, triage, waitLines } from "./ester.ts";
 import { fromJunit, hot, recall, recallLines, remember, resolve as resolveTest, withJunit } from "./ester-memory.ts";
 import { heal, layout } from "../layout.ts";
-import { arr, check, int, nul, obj, oneOf, opt, raw, str, type Of } from "@rustybuns/util/guard";
+import { arr, bool, check, int, isRecord, nul, obj, oneOf, opt, raw, str, type Of } from "@rustybuns/util/guard";
 import { PIPELINE_FILE, Pipeline } from "../src/pipeline.ts";
 import type { Lane, LaneStep, Line } from "../src/mervin-replay.ts";
 import { sandbox, shadow, testRuns, testTree, writeTree } from "./shadow.ts";
@@ -97,11 +97,14 @@ export const TIERS = ["certain", "agree", "mervin", "differ", "card"] as const s
 /** One open PR as `gh pr list --json` writes it: Mervin's board, live board and merge train all read it through this. */
 export const BoardPr = obj({
   number: int(1, 1e9), title: opt(str(1000)), body: opt(str(70_000)), headRefOid: str(64), headRefName: opt(str(1000)), baseRefName: opt(str(1000)),
-  autoMergeRequest: opt(raw),
+  autoMergeRequest: opt(raw), isCrossRepository: opt(bool()),
   statusCheckRollup: opt(arr(obj({ name: opt(str(1000)), workflowName: opt(str(1000)), conclusion: opt(nul(str(100, { min: 0 }))), status: opt(str(100, { min: 0 })), startedAt: opt(str(100)), completedAt: opt(str(100)) }), 1000)),
 });
 export type BoardPr = Of<typeof BoardPr>;
 export const BoardPrs = arr(BoardPr, 1000);
+/** The PRs from this repository's own branches, plus any named: a fork's head is a stranger's code, and --check runs
+ *  a PR's install and tests on this Mac. A list without the field (an old --from file) counts as a fork's. */
+export const ownPrs = (prs: BoardPr[], named: number[] = []) => prs.filter((p) => p.isCrossRepository === false || named.includes(p.number));
 /** The PR's own CI: red on its own means a failure in the merged tree may be the PR's, not the merge's. */
 /** One CI check on a PR: how long it ran (0 when GitHub gave no times) and whether it has finished. */
 export interface CheckTime { name: string; secs: number; done: boolean }
@@ -304,7 +307,7 @@ function stampsIn(git: ReturnType<typeof gitIn>, main: string, perStage: { claim
 /** Oldest first (or narrowest blast radius first, with `risk` from blast.ts), each stacked PR moved to just after the PR it's built on (when that's on the board too). */
 export function order(prs: BoardPr[], given?: number[], risk?: number[]): BoardPr[] {
   const rank = (p: BoardPr) => (risk ? risk.indexOf(p.number) : 0);
-  const list = given ? given.map((n) => prs.find((p) => p.number === n)).filter((p): p is BoardPr => !!p) : [...prs].sort((a, b) => rank(a) - rank(b) || a.number - b.number);
+  const list = given ? given.flatMap((n) => prs.find((p) => p.number === n) ?? []) : [...prs].sort((a, b) => rank(a) - rank(b) || a.number - b.number);
   if (given) return list;
   const byHead = new Map(list.map((p) => [p.headRefName, p]));
   const out: BoardPr[] = [], seen = new Set<number>();
@@ -496,7 +499,7 @@ if (import.meta.main) {
   const given = args.filter((a, i) => /^\d+$/.test(a) && !args[i - 1]?.startsWith("--")).map(Number);
   const from = arg("from");
   const prs = BoardPrs(JSON.parse(from ? readFileSync(from, "utf8")
-    : Bun.spawnSync(["gh", "pr", "list", "--state", "open", "--limit", "200", "--json", "number,title,body,headRefOid,headRefName,baseRefName,statusCheckRollup"], { cwd: top }).stdout.toString() || "[]"));
+    : Bun.spawnSync(["gh", "pr", "list", "--state", "open", "--limit", "200", "--json", "number,title,body,headRefOid,headRefName,baseRefName,statusCheckRollup,isCrossRepository"], { cwd: top }).stdout.toString() || "[]")).filter((p, _, all) => from || ownPrs(all, given).includes(p)); // a --from file is taken as written
   const main = gitIn(top)("rev-parse", arg("main") ?? "origin/main")!.trim();
   const out = arg("out") ? resolve(arg("out")!) : mkdtempSync(join(tmpdir(), "mervin-board-"));
   if (arg("out")) { if (existsSync(out)) throw new Error(`${out} exists: pick a new folder`); mkdirSync(out, { recursive: true }); }
@@ -586,7 +589,7 @@ if (import.meta.main) {
       board.lanes = lanesOf(r.runs);
       writeFileSync(join(out, "board.json"), JSON.stringify(board, null, 2));
       const round = arg("round");
-      if (round) { const rec = JSON.parse(readFileSync(round, "utf8")); writeFileSync(round, JSON.stringify({ ...rec, lanes: board.lanes }, null, 2)); }
+      if (round) { const rec: unknown = JSON.parse(readFileSync(round, "utf8")); writeFileSync(round, JSON.stringify({ ...(isRecord(rec) ? rec : {}), lanes: board.lanes }, null, 2)); }
       for (const x of r.runs) console.log(`${x.ok ? "pass" : "FAIL"}  ${x.dir}: ${x.cmd}  ${(x.ms / 1000).toFixed(1)}s`);
       console.log(`${recallLines(recall(memory))[0]}  (bun scripts/ester-memory.ts recall)`);
       if (r.failed.length) {

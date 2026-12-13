@@ -1,0 +1,51 @@
+{
+  "id": "active-filter",
+  "name": "Active filter",
+  "kind": "circuit",
+  "unit": "analog",
+  "level": "core",
+  "nephew": "A plain RC filter is a gentle ramp: sounds above the cutoff fade slowly. An active filter adds a helper that pushes back at just the right moment, so the ramp can become a cliff, or even a little hill right at the edge that makes the cutoff note ring out, like the 'wow' of a synth sweep.",
+  "pitch": "Active filters put op-amps around resistors and capacitors to get steep, shaped responses without inductors. They introduce second-order systems, Q and the classic response families (Butterworth, Bessel, Chebyshev), and they are everywhere in audio: crossovers, anti-alias filters, equalisers, wah and synth filters.",
+  "how": [
+    "One RC section gives a first-order slope of 6 dB per octave. Stacking passive sections gets steeper, but each loads the one before and the corner gets soft. Inductors could help (an LC filter is second order), but audio-frequency inductors are big, heavy, pick up hum and are not ideal.",
+    "An op-amp fixes both problems. As a buffer it stops sections loading each other, so they can be cascaded. Used with positive feedback through a capacitor, it can make a second-order RC network behave like an LC circuit, with a resonant peak whose height is set by the circuit's Q.",
+    "The Sallen-Key low-pass is the classic: two resistors in series, a capacitor C2 from the second to ground into the op-amp's plus input, and a capacitor C1 from the junction of the resistors back to the op-amp's output, wired as a follower. Near the corner, C1 feeds some of the output back in phase, propping up the response just before it falls.",
+    "A second-order section rolls off at 12 dB per octave. Its shape near the corner is set by Q. At Q = 0.707 it is Butterworth, the flattest passband with no peak. Lower Q (Bessel, about 0.58) gives a gentler corner but keeps the shape of sharp edges. Higher Q makes a peak at the corner, and for a second-order low-pass the gain at f0 equals Q.",
+    "For a unity-gain Sallen-Key with equal resistors R, f0 = 1 / (2 pi R sqrt(C1 C2)) and Q = (1/2) sqrt(C1 / C2). For Butterworth, C1 is twice C2. With R = 10 kilohm, C1 = 22 nF and C2 = 10 nF, f0 is about 1.07 kHz and Q about 0.74, close to Butterworth with standard parts.",
+    "Steeper filters are made by cascading sections, each with its own Q, from published tables. A fourth-order Butterworth is two second-order sections with Q of about 0.54 and 1.31, giving 24 dB per octave.",
+    "Other topologies trade differently. The multiple-feedback (MFB) filter inverts and is less sensitive to op-amp limits at high frequency. The state-variable filter uses two integrators and gives low-pass, band-pass and high-pass at once, with Q and frequency adjustable separately, which is why synths and parametric equalisers use it.",
+    "Simplification named: the formulas assume an ideal op-amp. Near the op-amp's gain-bandwidth limit, or with high Q, real parts and tolerances shift f0 and Q; filter design tools model that."
+  ],
+  "numbers": [
+    { "what": "Slope per second-order section", "value": "12 dB per octave", "note": "40 dB per decade" },
+    { "what": "Butterworth Q", "value": "0.707", "note": "flattest, minus 3 dB at f0" },
+    { "what": "Bessel Q, second order", "value": "about 0.58" },
+    { "what": "Sallen-Key, R 10 kilohm, C1 22 nF, C2 10 nF", "value": "about 1.07 kHz, Q about 0.74" },
+    { "what": "Fourth-order Butterworth section Qs", "value": "about 0.54 and 1.31" },
+    { "what": "Gain at f0, second-order low-pass", "value": "equal to Q" }
+  ],
+  "maths": [
+    { "name": "Sallen-Key frequency", "formula": "f0 = 1 / (2 pi sqrt(R1 R2 C1 C2))", "means": "With equal resistors, f0 = 1 / (2 pi R sqrt(C1 C2))." },
+    { "name": "Sallen-Key Q, unity gain, equal R", "formula": "Q = (1/2) sqrt(C1 / C2)", "means": "C1 goes to the output, C2 to ground. C1 = 2 C2 gives Butterworth." },
+    { "name": "Slope", "formula": "slope = 6 n dB per octave", "means": "n is the filter order: the number of capacitors that matter." },
+    { "name": "Peak at the corner", "formula": "|H(f0)| = Q", "means": "For a second-order low-pass: Q of 2 is a 6 dB bump at f0." },
+    { "name": "Bandwidth of a band-pass", "formula": "BW = f0 / Q", "means": "A higher Q band-pass is narrower and rings longer." }
+  ],
+  "sound": "Synth filters are active filters whose f0 is swept by a control voltage and whose resonance knob is Q. A wah is a resonant band-pass rocked by the foot. Active crossovers split bands before the power amps, mixers' equalisers are active filters, and every ADC in an audio interface has an anti-alias filter in front of it.",
+  "lab": "On a TL072 with 9 V and VREF, build a unity-gain Sallen-Key low-pass: two 10 kilohm resistors in series to the plus input, 10 nF from the plus input to VREF, 22 nF from the resistors' junction to the output, output wired to minus. Feed a sweep or pink noise through a 1 uF cap and listen: the top end falls away above about 1 kHz much faster than with a single RC. Swap 22 nF for 100 nF and hear a resonant bump appear at a lower corner (about 500 Hz, Q about 1.6). In Q Builder, plot both responses side by side.",
+  "mistakes": [
+    "Higher order does not just mean more cut; it also means more phase shift and more ringing on transients.",
+    "Q above 0.707 is not wrong; it is a choice, and synth filters use Q far higher on purpose.",
+    "Cascading two Butterworth second-order sections does not give a fourth-order Butterworth; each section needs its own Q from a table.",
+    "The Sallen-Key's capacitor to the output is positive feedback; the circuit is stable only while the gain and Q stay within limits."
+  ],
+  "examples": ["Sallen-Key low-pass", "Multiple-feedback band-pass", "State-variable filter (UAF42)", "Synth VCF", "Active crossover", "ADC anti-alias filter"],
+  "needs": ["rc-filter", "lc-resonance", "op-amp", "non-inverting-amp", "integrator"],
+  "lessons": ["op-amp", "capacitors-rc", "tone-stack", "adc-dac"],
+  "sources": [
+    { "title": "Texas Instruments: Active low-pass filter design (SLOA049)", "href": "https://www.ti.com/lit/an/sloa049b/sloa049b.pdf" },
+    { "title": "Wikipedia: Sallen-Key topology", "href": "https://en.wikipedia.org/wiki/Sallen%E2%80%93Key_topology" },
+    { "title": "Wikipedia: Butterworth filter", "href": "https://en.wikipedia.org/wiki/Butterworth_filter" },
+    { "title": "All About Circuits, Lessons in Electric Circuits vol. 2: Filters", "href": "https://www.allaboutcircuits.com/textbook/alternating-current/chpt-8/" }
+  ]
+}

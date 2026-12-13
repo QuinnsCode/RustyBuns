@@ -1,0 +1,52 @@
+{
+  "id": "audio-codec",
+  "name": "Audio codec (stereo ADC plus DAC)",
+  "kind": "chip",
+  "unit": "audio-chips",
+  "level": "core",
+  "nephew": "An audio codec is a translator chip. One half listens to sound as a wiggling voltage and writes it down as numbers, tens of thousands of times a second; the other half reads numbers back and turns them into a wiggle again, so a computer can hear and speak.",
+  "pitch": "Every audio interface, digital pedal, synth and phone has a codec where the analog world meets the digital one. Studying one real chip ties together sampling, quantisation, sigma-delta conversion, digital filters, clocks and serial buses, and its datasheet's dynamic-range figure gives decibels and bits a concrete meaning.",
+  "how": [
+    "A codec, short for coder-decoder, puts an analog-to-digital converter (ADC) and a digital-to-analog converter (DAC) in one package, usually both stereo, sharing one clock. Many add input gain, a microphone preamp, a headphone amplifier or volume control, set over a small control bus.",
+    "Almost all audio codecs are sigma-delta converters. Instead of measuring each sample to 24 bits at once, the ADC compares the input with a crude 1-bit (or few-bit) guess millions of times a second, and feeds the error back so it averages out. A digital filter then turns that fast, coarse stream into slower, fine samples at 44.1 or 48 kHz, and pushes the leftover noise up above hearing. The DAC does the same in reverse.",
+    "That built-in oversampling is why a codec needs only a simple RC filter on its analog pins, not a steep analog anti-aliasing filter: the sharp filter is digital, inside. The datasheet's group delay and passband ripple figures describe that filter.",
+    "Audio data moves over I2S, a three- or four-wire serial bus: a bit clock, a word clock (left-right clock) that ticks once per sample and says which channel is being sent, and a data line in each direction. A master clock, often 256 times the sample rate (12.288 MHz for 48 kHz), runs the converters. Settings go over a separate I2C or SPI bus, or on some parts are set by pins.",
+    "The pins that matter: the analog inputs and outputs, a reference or VCOM pin that needs a capacitor (the analog half's 'ground' sits there, as in a 9 V pedal), the I2S clock and data pins, the control bus, and separate analog and digital supplies. Real codecs are fussy about layout: digital clocks near the analog pins add whine and spurs.",
+    "How a codec sounds is mostly set by the circuit around it. The analog stages before the ADC decide noise and headroom, the reference capacitor and supply decide hum and hiss, and the clock's jitter smears high frequencies. A good codec is transparent: its dynamic range, about 100 dB in a basic part and up to about 114 dB in better ones, is wider than most rooms are quiet.",
+    "Limits: the full scale is small, often around 1 to 2 V rms, so line signals may need attenuating and guitar signals buffering; exceeding full scale clips hard, with no soft knee; the digital filters add a little latency; and nominal bits are not real bits, since dynamic range of 100 dB is only about 16.6 bits of real resolution, whatever the word length."
+  ],
+  "numbers": [
+    { "what": "Word length", "value": "16 to 24 bits (some 32)" },
+    { "what": "Sample rates", "value": "8 to 192 kHz typical", "note": "44.1 and 48 kHz most used" },
+    { "what": "PCM3060 dynamic range", "value": "ADC 99 dB, DAC 104 dB typ", "note": "48 kHz; 5 V analog, 3.3 V digital" },
+    { "what": "PCM3060 sample rates", "value": "ADC 16 to 96 kHz, DAC 16 to 192 kHz" },
+    { "what": "Master clock", "value": "usually 256 x fs", "note": "12.288 MHz at 48 kHz" },
+    { "what": "Ideal dynamic range per bit", "value": "about 6.02 dB per bit", "note": "16 bits: 98 dB; 24 bits: 146 dB in theory" },
+    { "what": "Full-scale level", "value": "around 1 to 2 V rms", "note": "varies by part and supply" }
+  ],
+  "maths": [
+    { "name": "Dynamic range of N bits", "formula": "DR = 6.02 N + 1.76 dB", "means": "For a full-scale sine and perfect quantisation. 16 bits gives about 98 dB, 24 bits about 146 dB, more than any real analog circuit can reach." },
+    { "name": "Effective bits", "formula": "ENOB = (DR - 1.76) / 6.02", "means": "Turns a measured dynamic range back into bits. A 99 dB ADC is worth about 16.2 real bits." },
+    { "name": "Nyquist", "formula": "f max = fs / 2", "means": "At 48 kHz sampling, the highest frequency is 24 kHz; the digital filter cuts in just below." },
+    { "name": "Data rate", "formula": "bit clock = fs x bits x channels", "means": "48 kHz x 32-bit slots x 2 channels = 3.072 MHz on the I2S bit clock." },
+    { "name": "Latency of a buffer", "formula": "t = samples / fs", "means": "64 samples at 48 kHz is 1.33 ms; the codec's own filters add a fraction of a millisecond more." }
+  ],
+  "sound": "A codec sits at both ends of every digital effect: in digital delay and reverb pedals, multi-effects units, digital mixers, USB audio interfaces, synths with digital oscillators or effects, and hobby audio boards on microcontrollers. Its input follows the analog preamp or buffer, and its output feeds the final analog stage and the output jack.",
+  "lab": "Use a microcontroller audio board with a codec (a WM8731 or SGTL5000 board, for example) powered over USB. Load a pass-through program, plug in a phone and headphones, and listen: it should be transparent. Then turn the phone up until the codec clips and hear how hard it breaks compared with an op-amp stage. Change the program's sample rate down to 8 kHz and hear the top end vanish. Measure the latency by tapping a mic into both the dry and processed channels of a recording.",
+  "mistakes": [
+    "24 bits doesn't mean 146 dB of real dynamic range: analog noise limits real codecs to about 95 to 120 dB.",
+    "A codec is not a data compression format here: in hardware the word means a chip that both converts in and converts out.",
+    "Higher sample rates don't automatically sound better; they cost power and data, and 48 kHz already covers hearing.",
+    "A codec's input can't take a guitar directly: it needs a high-impedance buffer and the right level first.",
+    "Digital clipping is not like analog clipping: past full scale the wave is flattened instantly and harshly."
+  ],
+  "examples": ["WM8731", "PCM3060", "CS4272", "AK4558", "SGTL5000", "CS4270", "TLV320AIC3204", "ADAU1761", "ES8388"],
+  "needs": ["adc", "dac", "sigma-delta", "sampling-nyquist", "quantisation", "i2c"],
+  "lessons": ["adc-dac", "decibels", "firmware", "microcontroller"],
+  "sources": [
+    { "title": "Texas Instruments: PCM3060 24-bit stereo audio codec product page and datasheet", "href": "https://www.ti.com/product/PCM3060" },
+    { "title": "Wikipedia: Audio codec", "href": "https://en.wikipedia.org/wiki/Audio_codec" },
+    { "title": "Wikipedia: Delta-sigma modulation", "href": "https://en.wikipedia.org/wiki/Delta-sigma_modulation" },
+    { "title": "Wikipedia: I2S", "href": "https://en.wikipedia.org/wiki/I%C2%B2S" }
+  ]
+}

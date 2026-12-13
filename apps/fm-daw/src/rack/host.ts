@@ -1,6 +1,6 @@
 // What the rack does to Q Amp's board: every change goes through the page's own footswitch, grip and knobs
 // (../amp/main.ts), so the rack, the flat board and the 3D one are one board. The page hands over what it keeps.
-import { AMPS, PEDALS, type AmpDef, type Knobs } from "../circuit/amps.ts";
+import { AMPS, PEDALS, turnKey, type AmpDef, type Knobs } from "../circuit/amps.ts";
 import { freshLoop, type Loop } from "../amp/loop-state.ts";
 import { AMP_SLOT, isMachine, MACHINES, tidyOrder, type MachineId } from "../amp/pedalboard.ts";
 import { allPresets, dropPreset, isFactory, savePreset, stepName, type RackPreset } from "./presets.ts";
@@ -25,7 +25,7 @@ export interface BoardState {
 /** The page's side of it. */
 export interface RackPage {
   state: BoardState;
-  /** A pedal's or the bench's footswitch. */
+  /** A pedal's, the bench's or a loop machine's footswitch. */
   footswitch(id: string, on: boolean): void;
   /** A tile to place `to` on the whole board. */
   move(id: string, to: number): void;
@@ -88,11 +88,14 @@ export function rackHost(page: RackPage, keeps?: RackKeeps) {
   function knobsOf(id: string): RackKnob[] {
     if (id === AMP_SLOT) {
       const amp = ampDef(), k = S.knobs[amp.id] ?? amp.knobs;
-      return AMP_KNOBS.filter(([key]) => amp.trem || (key !== "rate" && key !== "depth")).map(([key, label]) => ({ key, label, value: k[key], dflt: amp.knobs[key] }));
+      return AMP_KNOBS.flatMap(([key, label]) => (amp.trem || (key !== "rate" && key !== "depth") ? [{ key, label, value: k[key], dflt: amp.knobs[key] }] : []));
     }
     if (isMachine(id)) return MACHINE_KNOBS[id].map(([key, label, dflt]) => ({ key, label, value: machineKnob(id, key) ?? dflt, dflt }));
     const def = PEDALS.find((p) => p.id === id);
-    return def ? [{ key: "drive", label: def.knob ?? "Drive", value: S.drive[id] ?? 5, dflt: 5 }] : [];
+    if (!def) return [];
+    // its other knobs (Q Boost's Tilt...) beside the first, in the page's knob map under `turnKey`
+    const more = (def.more ?? []).map((k) => ({ key: k.key, label: k.name, value: S.drive[turnKey(id, k.key)] ?? k.dflt, dflt: k.dflt }));
+    return [{ key: "drive", label: def.knob ?? "Drive", value: S.drive[id] ?? 5, dflt: 5 }, ...more];
   }
   const cab = (): RackKnob[] => [{ key: "mic", label: "Mic", value: S.micAt, dflt: 3 }, { key: "angle", label: "Angle", value: S.micAngle, dflt: 0 }];
 
@@ -100,7 +103,7 @@ export function rackHost(page: RackPage, keeps?: RackKeeps) {
   function toggle(id: string, on = !isOn(id)): boolean {
     if (id === AMP_SLOT || !nameOf(id)) return false;
     if (!S.racked.includes(id)) S.racked.push(id);
-    if (isMachine(id)) { loop()[id].on = on ? 1 : 0; page.redraw(); } else page.footswitch(id, on);
+    page.footswitch(id, on);
     return isOn(id) === on;
   }
   function remove(id: string): boolean {
@@ -129,7 +132,7 @@ export function rackHost(page: RackPage, keeps?: RackKeeps) {
       const k = AMP_KNOBS.find(([name]) => name === key);
       if (k) (S.knobs[S.amp] ??= { ...ampDef().knobs })[k[0]] = at;
     } else if (isMachine(id)) machineKnob(id, key, at);
-    else S.drive[id] = at;
+    else S.drive[key === "drive" ? id : turnKey(id, key)] = at;
     page.redraw();
     return true;
   }
@@ -143,7 +146,8 @@ export function rackHost(page: RackPage, keeps?: RackKeeps) {
   /** The board as it stands, under `name`. */
   const snapshot = (name: string): RackPreset => ({
     name, amp: S.amp, knobs: { ...(S.knobs[S.amp] ?? ampDef().knobs) }, order: [...S.order], lit: [...S.lit], racked: rackIds().filter((id) => id !== AMP_SLOT),
-    drive: Object.fromEntries(S.lit.concat(S.racked).flatMap((id) => (S.drive[id] === undefined ? [] : [[id, S.drive[id]]]))), loop: structuredClone(loop()),
+    drive: Object.fromEntries(S.lit.concat(S.racked).flatMap((id) => [id, ...(PEDALS.find((p) => p.id === id)?.more ?? []).map((k) => turnKey(id, k.key))])
+      .flatMap((key) => (S.drive[key] === undefined ? [] : [[key, S.drive[key]]]))), loop: structuredClone(loop()),
   });
   function load(name: string): boolean {
     const p = allPresets().find((x) => x.name.toLowerCase() === name.trim().toLowerCase());

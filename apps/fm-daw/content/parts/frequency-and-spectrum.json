@@ -1,0 +1,50 @@
+{
+  "id": "frequency-and-spectrum",
+  "name": "Frequency and spectrum",
+  "kind": "idea",
+  "unit": "signals",
+  "level": "intro",
+  "nephew": "Frequency is how many times something wiggles each second. A big drum wobbles a few dozen times a second and sounds low; a cymbal shimmers thousands of times a second and sounds high. A spectrum lists every wiggle speed mixed into one sound, like the ingredients on a cereal box.",
+  "pitch": "Frequency is the shared language of physics, electronics and music: hertz on a datasheet, notes on a keyboard and bands on an EQ are the same idea. Seeing sound as a spectrum lets students reason about filters, timbre, sampling and noise, and it's the doorway into Fourier analysis and DSP.",
+  "how": [
+    "Sound is air pressure going up and down. If the pattern repeats, the time for one repeat is the period T, and the number of repeats per second is the frequency f = 1 / T, in hertz. Concert A is 440 Hz: the air at your ear pushes and pulls 440 times a second, each cycle lasting about 2.27 ms.",
+    "Young ears hear roughly 20 Hz to 20 kHz, and the top end falls with age; by middle age 14 to 16 kHz is common. We hear pitch as ratios: every doubling of frequency is an octave, and in equal temperament each of the 12 semitones multiplies frequency by the twelfth root of 2, about 1.0595. A guitar's low E is about 82.4 Hz; a piano's fundamentals run from 27.5 Hz to about 4186 Hz, though its overtones go much higher.",
+    "The purest sound is a sine wave: one frequency and nothing else, close to what a tuning fork or a soft whistle makes. Real instruments make many frequencies at once. A plucked string vibrates at its fundamental and also at 2, 3, 4 times it, the harmonics, and the balance of their strengths is most of what makes a guitar sound different from a flute playing the same note.",
+    "A spectrum is a graph of how much of each frequency a sound contains: frequency across, level (usually in dB) up. A steady note shows as a row of spikes at the fundamental and its harmonics. A sawtooth has every harmonic, falling as 1/n; a square wave has only the odd ones, also falling as 1/n. Noise has no spikes, just a spread: white noise has equal power per hertz, pink noise equal power per octave, which sounds more even to us.",
+    "In air at 20 C sound travels about 343 m/s, so its wavelength is 343 / f metres. A 20 Hz wave is about 17 m long and a 20 kHz wave about 17 mm. That thousandfold range explains a lot: why bass needs big woofers, why tweeters beam their sound forward, why bass piles up in room corners while a curtain soaks up treble.",
+    "Electrical signals have spectra too, and every circuit treats frequencies differently: a capacitor's reactance falls as frequency rises, an amplifier runs out of gain at high frequencies, a power supply hums at 50 or 60 Hz and its harmonics. Thinking in frequency is how engineers describe filters, EQ, crossovers and bandwidth, and why an audio chain is specified as flat from 20 Hz to 20 kHz."
+  ],
+  "numbers": [
+    { "what": "Human hearing", "value": "about 20 Hz to 20 kHz", "note": "the top falls with age" },
+    { "what": "Concert A (A4)", "value": "440 Hz" },
+    { "what": "Semitone ratio", "value": "about 1.0595", "note": "the twelfth root of 2" },
+    { "what": "Octave", "value": "frequency x 2" },
+    { "what": "Speed of sound in air", "value": "about 343 m/s at 20 C" },
+    { "what": "Guitar low E", "value": "82.41 Hz" },
+    { "what": "Piano fundamentals", "value": "27.5 Hz to 4186 Hz" },
+    { "what": "Mains hum", "value": "50 or 60 Hz", "note": "plus harmonics, and 100 or 120 Hz from rectifiers" }
+  ],
+  "maths": [
+    { "name": "Frequency and period", "formula": "f = 1 / T", "means": "T in seconds, f in hertz. A 2.27 ms period is 440 Hz." },
+    { "name": "Wavelength", "formula": "wavelength = c / f", "means": "c is the speed of sound, about 343 m/s in air. 343 Hz has a 1 m wavelength." },
+    { "name": "MIDI note to frequency", "formula": "f = 440 x 2^((n - 69) / 12)", "means": "n is the MIDI note number; 69 is A4. Each step of 12 doubles the frequency." },
+    { "name": "Cents", "formula": "cents = 1200 x log2(f2 / f1)", "means": "The pitch difference between two frequencies; 100 cents is one semitone." }
+  ],
+  "sound": "Frequency is the axis everything in audio is plotted on. EQs boost and cut bands of it, crossovers split it between woofer and tweeter, a synth's oscillator sets it and its filter carves the spectrum, and a DAW's analyser shows it live. Sample rates, speaker sizes and microphone choices all come back to which frequencies need to get through.",
+  "lab": "In a browser console, after clicking the page once, run: a = new AudioContext(); o = a.createOscillator(); o.connect(a.destination); o.start(). Set o.frequency.value to 440, 880 and 220 to hear octaves. Set o.type to 'square' and 'sawtooth' to hear harmonics added. At low volume, sweep upward to find where your hearing stops. Then open a phone spectrum-analyser app next to a guitar or your voice and find the fundamental and its harmonics.",
+  "mistakes": [
+    "Louder isn't higher: frequency sets pitch and amplitude sets loudness, though how loud we hear a sound does depend on its frequency.",
+    "A musical note isn't one frequency; real instruments make a fundamental plus harmonics, and their mix is the timbre.",
+    "The top of human hearing isn't a fixed 20 kHz; it differs between people and falls with age.",
+    "White noise doesn't sound balanced to us; it sounds hissy because each octave up holds twice as much power as the one below."
+  ],
+  "examples": ["440 Hz tuning fork", "XR2206 function generator chip", "Web Audio OscillatorNode", "Web Audio AnalyserNode"],
+  "needs": ["rc-filter"],
+  "lessons": ["decibels", "capacitors-rc", "tone-stack"],
+  "sources": [
+    { "title": "MIT OCW 6.003 Signals and Systems", "href": "https://ocw.mit.edu/courses/6-003-signals-and-systems-fall-2011/" },
+    { "title": "Wikipedia: Frequency", "href": "https://en.wikipedia.org/wiki/Frequency" },
+    { "title": "Wikipedia: Harmonic series (music)", "href": "https://en.wikipedia.org/wiki/Harmonic_series_(music)" },
+    { "title": "Wikipedia: Hearing range", "href": "https://en.wikipedia.org/wiki/Hearing_range" }
+  ]
+}

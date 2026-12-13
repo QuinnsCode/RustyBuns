@@ -7,8 +7,8 @@ import type { Role, ShipKind } from "../names.ts";
 import { brains, sharpMicro, strikeIn } from "../sim/ai.ts";
 import { runPlay, wingsOf, type PlayId } from "../sim/plays.ts";
 import type { Fleet } from "../sim/scenarios.ts";
-import { CHASE_MAP, HULL, addShip, addWing, alive, boardable, emptyWorld, flagship, fx, hitCraft, hitShip, nextCall, say, ship, spool, step, type Brain, type Ship, type Wave, type World } from "../sim/world.ts";
-import { CORE, CHAIN, finishPhase, phasesAt, type Chase, type PhaseId, type PhaseReport, type Prize, type Quarry } from "./campaign.ts";
+import { CHASE_MAP, HULL, START_SUPPLY, addShip, addWing, alive, boardable, emptyWorld, flagship, fx, hitCraft, hitShip, nextCall, reachAt, say, ship, spool, step, type Brain, type Ship, type Wave, type World } from "../sim/world.ts";
+import { CORE, CHAIN, OUR_HULLS, finishPhase, reachTier, phasesAt, type Chase, type PhaseId, type PhaseReport, type Prize, type Quarry } from "./campaign.ts";
 import { coreRules, directorPhase, passOf, type CoreState } from "./core.ts";
 import { missionReport, missionRules, missionSetup, type MissionState } from "./mission.ts";
 
@@ -92,16 +92,18 @@ export function phaseWorld(c: Chase): World {
   // The hunt (#6901): decks hold until launched and open space wears a wave, as on every big-map battle.
   w.hunt = true;
   w.limit = spec.limit + 60;
+  w.supply = { navy: START_SUPPLY, rim: START_SUPPLY };
   const redoubt = { x: 2100, z: -150 };
   // The planet is only scenery here, and the point their captains fall back round: it has no base worth raking.
   w.planet = { name: CHAIN[c.system], x: 2900 * K, z: -300 * K, r: 420, base: 1e9, baseMax: 1e9 };
   w.lane = { x: -150 * K, z: 1250 * K };
   w.focus = Math.min(100, w.focus + c.bonus);
-  muster(w, c.fleet, core && id === "anchorage" ? DROP.speaker : DROP.out);
+  muster(w, c, core && id === "anchorage" ? DROP.speaker : DROP.out);
   // Your prizes: low in the water and no hangar, they keep station on the flagship.
   const prizes = c.prizes.map((z, i) => {
     const s = addShip(w, "navy", z.kind, z.name, -1200 * K, (-340 - i * 220) * K, 0, false);
     s.hull = s.hullMax * z.hull;
+    s.reach = reachAt(reachTier(c, z.name));
     s.order = { k: "guard", target: w.flagship };
     return s.id;
   });
@@ -166,15 +168,19 @@ export function phaseWorld(c: Chase): World {
   return w;
 }
 
-/** Your destroyer, the Anchor and the wings the campaign still has, `out` west of the middle of the chart. */
-function muster(w: World, fleet: Fleet, out: number) {
-  const fl = addShip(w, "navy", "destroyer", "Relentless", -out * K, 0, 0, false);
+/** Your destroyer, the Anchor and the wings the campaign still has, `out` west of the middle of the chart, each hull
+ *  at the reach its refits bought. */
+function muster(w: World, c: Chase, out: number) {
+  const fleet = c.fleet, [flag, anc] = OUR_HULLS;
+  const fl = addShip(w, "navy", flag.kind, flag.name, -out * K, 0, 0, false);
+  fl.reach = reachAt(reachTier(c, flag.name));
   fl.hull = fl.hullMax * fleet.hull;
   fl.reserve = fleet.reserve;
   // Stripped for a pursuit: no bombardment stores, heavier shield banks.
   fl.shield = fl.shieldMax *= 1.7;
   w.flagship = fl.id;
-  const anchor = addShip(w, "navy", "frigate", "Anchor", (50 - out) * K, 320 * K, 0, false);
+  const anchor = addShip(w, "navy", anc.kind, anc.name, (50 - out) * K, 320 * K, 0, false);
+  anchor.reach = reachAt(reachTier(c, anc.name));
   anchor.order = { k: "hold" };
   fleet.wings.forEach((g, i) => { if (g.craft > 0) addWing(w, fl, g.role, nextCall(w, "navy"), g.craft, 1 + i * 1.5); });
 }
@@ -276,7 +282,7 @@ export function report(w: World, fleet: Fleet): PhaseReport {
 }
 
 /** The hulls of these that are still afloat, as prizes. */
-const afloat = (w: World, ids: number[]): Prize[] => ids.map((id) => ship(w, id)).filter((s): s is Ship => !!s).map((s) => ({ kind: s.kind, name: s.name, hull: s.hull / s.hullMax }));
+const afloat = (w: World, ids: number[]): Prize[] => ids.flatMap((id) => { const s = ship(w, id); return s ? [{ kind: s.kind, name: s.name, hull: s.hull / s.hullMax }] : []; });
 
 /** The fleet as it leaves: the flagship's hull and the wings' living craft, in the campaign's six slots. */
 function carry(w: World, before: Fleet): Fleet {

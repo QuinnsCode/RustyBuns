@@ -1,0 +1,44 @@
+{
+  "id": "schottky-diode",
+  "name": "Schottky diode",
+  "kind": "component",
+  "unit": "semis",
+  "level": "core",
+  "nephew": "A Schottky diode is a one-way door with a much lighter spring. A normal silicon diode needs a firm push of about two thirds of a volt to open; a Schottky swings open with about half that, and it snaps shut again faster too.",
+  "pitch": "The Schottky shows that a junction doesn't need two kinds of silicon: a metal touching a semiconductor makes a barrier too. It explains why some diodes are low-drop and fast, which matters for power supplies, battery protection and the softer clipping some pedals use, and it ties straight back to work functions and band diagrams.",
+  "how": [
+    "Put a metal in contact with lightly doped n-type silicon. Electrons in the silicon sit at a higher energy than the metal's sea of electrons, so some spill into the metal until the two levels line up. That leaves a thin depletion region in the silicon with a barrier, the Schottky barrier, whose height depends on the metal and the semiconductor. It is usually lower than a silicon pn junction's barrier.",
+    "Forward bias lowers the barrier, and electrons from the silicon pour over it into the metal. As in a pn diode the current grows exponentially with voltage, but because the barrier is lower and the saturation current far larger, the same current arrives at a smaller voltage: often 0.15 to 0.45 V instead of 0.6 to 0.7 V.",
+    "The bigger difference is that a Schottky carries current with only one kind of carrier, electrons, which land in a metal where they are instantly at home. A pn diode, by contrast, floods each side with minority carriers that must be swept out or recombine before it can switch off. With no stored charge to clear, a Schottky switches off almost instantly. That makes it the default in switch-mode power supplies running at hundreds of kilohertz.",
+    "There is a price. The same low barrier lets much more reverse leakage through, and that leakage climbs steeply with heat. Reverse voltage ratings are usually lower too: tens of volts is common, 100 V is high for a small part, and silicon carbide Schottkys are what you reach for at hundreds of volts.",
+    "Not every metal-semiconductor contact is a diode. With heavy doping the barrier becomes thin enough to tunnel straight through, giving an ohmic contact. Every chip and transistor uses ohmic contacts to connect metal wires to silicon without adding a diode drop; a Schottky is the deliberate, lightly doped version."
+  ],
+  "numbers": [
+    { "what": "Forward drop", "value": "0.15 to 0.45 V", "note": "at modest currents; rises with current" },
+    { "what": "1N5817 forward drop", "value": "0.45 V max at 1 A", "note": "20 V reverse rating" },
+    { "what": "1N5819 rating", "value": "1 A, 40 V" },
+    { "what": "BAT46 rating", "value": "100 V reverse, 150 mA", "note": "small-signal, glass package" },
+    { "what": "Reverse recovery", "value": "effectively none", "note": "only junction capacitance to charge" }
+  ],
+  "maths": [
+    { "name": "Thermionic emission over the barrier", "formula": "I = A A* T^2 e^(-q phiB / (k T)) (e^(q V / (k T)) - 1)", "means": "A is the contact area, A* the Richardson constant, phiB the barrier height. A lower barrier means far more current at the same V, which is the low forward drop." },
+    { "name": "Power saved", "formula": "P = I Vf", "means": "At 2 A, a Schottky at 0.4 V wastes 0.8 W where a silicon rectifier at 1 V wastes 2 W." }
+  ],
+  "sound": "In a 9 V pedal, a Schottky in series with the power jack stops a reversed adapter from damaging the circuit while costing only a few tenths of a volt of headroom. Some overdrives use Schottkys like the BAT46 as clipping diodes: they clip earlier and lower than silicon, a little like germanium but more consistent. Every switching supply, class-D amp and USB-powered audio device leans on them too.",
+  "lab": "With a meter on diode test, compare a 1N5817 or BAT46 with a 1N4148: the Schottky reads about 0.15 to 0.3, the silicon about 0.6. Then put each in series with a 1 kilohm resistor and an LED on a 9 V battery and measure how much voltage each leaves for the LED. Finally, warm the Schottky gently in your fingers while measuring its reverse leakage on a microamp range: it moves far more than the silicon diode does.",
+  "mistakes": [
+    "A Schottky is not a germanium diode; it is a metal on silicon, and it sounds and leaks differently.",
+    "A Schottky's low drop comes with high leakage, so it is a poor choice for sample-and-hold or very low-current circuits.",
+    "It is not 'faster because it's smaller'; it is fast because it stores no minority charge.",
+    "The low forward drop shrinks at high temperature, which can lead to thermal runaway if leakage gets large in a hot supply."
+  ],
+  "examples": ["1N5817", "1N5819", "1N5822 (3 A)", "BAT46", "BAT54", "BAT85", "SS14 (SMD, 1 A)", "SB560 (5 A)"],
+  "needs": ["diode", "energy-bands"],
+  "lessons": ["pn-junction", "diode-drop", "clipping", "pedal-floor"],
+  "sources": [
+    { "title": "onsemi 1N5817, 1N5818, 1N5819 datasheet", "href": "https://www.onsemi.com/pdf/datasheet/1n5817-d.pdf" },
+    { "title": "Wikipedia: Schottky diode", "href": "https://en.wikipedia.org/wiki/Schottky_diode" },
+    { "title": "All About Circuits, Semiconductors: Special-Purpose Diodes", "href": "https://www.allaboutcircuits.com/textbook/semiconductors/chpt-3/special-purpose-diodes/" },
+    { "title": "MIT OCW 6.012 Microelectronic Devices and Circuits", "href": "https://ocw.mit.edu/courses/6-012-microelectronic-devices-and-circuits-fall-2005/" }
+  ]
+}

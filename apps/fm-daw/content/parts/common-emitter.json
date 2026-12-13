@@ -1,0 +1,52 @@
+{
+  "id": "common-emitter",
+  "name": "Common-emitter amplifier",
+  "kind": "circuit",
+  "unit": "analog",
+  "level": "core",
+  "nephew": "A transistor is like a tap on a garden hose, and the base is the handle. A tiny wiggle on the handle makes a big wiggle in the water flow. Put a resistor in the way of that flow and the big wiggle becomes a big voltage wiggle: your small signal, made much bigger (and upside down).",
+  "pitch": "The common-emitter stage is the basic transistor amplifier and the first place students design for gain, bias and headroom at once. It teaches transconductance, the trade between gain and linearity, why feedback (emitter degeneration) is used, and it is the heart of fuzz pedals, treble boosters and the inside of every op-amp.",
+  "how": [
+    "A bipolar transistor's collector current is set by the voltage between base and emitter, and very steeply: Ic = Is exp(Vbe / VT), where VT = kT / q is about 26 mV at room temperature. Every extra 18 mV on the base doubles the current; every 60 mV multiplies it by ten. Base current is a small side effect, about Ic / beta.",
+    "In a common-emitter stage the emitter goes to ground (directly or through a resistor), the input drives the base, and the collector connects to the supply through a resistor Rc. As the base voltage wiggles up, the collector current rises, the drop across Rc grows, and the collector voltage falls. The output is an inverted, bigger copy of the input.",
+    "How much bigger? The slope of the exponential is the transconductance gm = Ic / VT: about 38 mA per volt at 1 mA. A small input v makes a current change gm v, which through Rc gives an output of minus gm Rc v. At 1 mA with 4.7 kilohms that is a gain of about 180.",
+    "That gain is large but unruly. It depends on Ic, which changes with temperature and with the signal itself, so big swings are amplified unevenly: the exponential bends the wave. An unbypassed stage with millivolts in is fairly clean; with tens of millivolts in it distorts, which is exactly what a fuzz circuit exploits.",
+    "Add a resistor Re in the emitter and the stage tames itself. Any rise in current raises the emitter voltage, which reduces Vbe and pushes back: local negative feedback. The gain becomes about minus Rc / (Re + re), where re = 1 / gm is about 26 ohms at 1 mA. With Re = 1 kilohm and Rc = 4.7 kilohms the gain is about 4.6, nearly independent of the transistor.",
+    "Bias comes first. A divider sets the base about 0.65 V above the emitter's target, Re sets the current (Ic is close to Ve / Re), and Rc is chosen to put the collector near the middle of its swing so the wave can go both ways. A capacitor across Re can restore high gain for audio while keeping the DC bias stable.",
+    "The input impedance looks into the base: about beta times (re + Re), in parallel with the bias divider. The output impedance is about Rc. A heavy load across Rc lowers the gain, so a common-emitter stage is often followed by an emitter follower.",
+    "Simplification named: we have ignored the Early effect (the collector current creeping up with collector voltage) and the base-collector capacitance, which the gain multiplies (the Miller effect) and which rolls off the treble in a high-gain stage."
+  ],
+  "numbers": [
+    { "what": "Thermal voltage VT", "value": "about 26 mV", "note": "at room temperature" },
+    { "what": "Base-emitter drop when on", "value": "0.6 to 0.7 V", "note": "silicon; about 0.2 to 0.3 V for germanium" },
+    { "what": "Transconductance at 1 mA", "value": "about 38 mA/V" },
+    { "what": "Current gain beta", "value": "100 to 800", "note": "varies widely by part, grade and current" },
+    { "what": "Gain, 4.7 kilohm Rc, bypassed emitter, 1 mA", "value": "about minus 180" },
+    { "what": "Gain with 1 kilohm Re unbypassed", "value": "about minus 4.6" }
+  ],
+  "maths": [
+    { "name": "Transistor law", "formula": "Ic = Is exp(Vbe / VT)", "means": "Is is a tiny constant of the device. 18 mV more Vbe doubles Ic; 60 mV more multiplies it by ten." },
+    { "name": "Transconductance", "formula": "gm = Ic / VT", "means": "How many amps of collector change per volt on the base, at the bias current Ic." },
+    { "name": "Gain, grounded emitter", "formula": "Av = - gm Rc", "means": "The minus sign is the inversion. Big but dependent on Ic and temperature." },
+    { "name": "Gain, degenerated", "formula": "Av = - Rc / (Re + re), re = VT / Ic", "means": "Emitter resistor Re makes the gain a ratio of resistors, steady and more linear." },
+    { "name": "Input impedance", "formula": "Zin = beta (re + Re) || Rbias", "means": "Looking into the base, in parallel with the bias divider." }
+  ],
+  "sound": "A single common-emitter stage with a small input capacitor is the classic germanium treble booster in front of a valve amp. Two of them in a loop make the classic two-transistor fuzz. Inside every op-amp, the middle gain stage is a common-emitter. And the tube equivalent, the common-cathode triode, is every preamp stage in a valve amp.",
+  "lab": "On a breadboard with a 9 V battery, bias a 2N3904: 82 kilohm and 18 kilohm divider to the base, 1 kilohm emitter resistor, 4.7 kilohm collector resistor. Measure: base about 1.55 V, emitter about 0.9 V (so about 0.9 mA), collector about 4.5 to 5 V. Feed in a 1 kHz sine of 100 mV through a 1 uF capacitor and scope the collector: about 0.46 V, upside down. Now put a 47 uF cap across the 1 kilohm emitter resistor and drop the input to 10 mV: the gain jumps to around 150 or more and, as you turn the input up, the wave bends long before it clips. That bend is fuzz. In Q Amp, sweep the bias and watch where the wave clips first.",
+  "mistakes": [
+    "The gain is not beta. Beta relates base to collector current; voltage gain is set by gm and the collector resistor.",
+    "It is more useful to think of Vbe controlling Ic than of base current controlling it; good designs work whatever beta turns out to be.",
+    "A collector biased near the supply or near ground has no room to swing one way; aim for roughly the middle of the available range.",
+    "The bypass capacitor does not just add gain: it also makes the gain depend on the current, so distortion rises with it.",
+    "The output is inverted; mixing it back with the input cancels instead of adding."
+  ],
+  "examples": ["2N3904", "BC549C", "2N5088", "AC128 germanium treble booster", "12AX7 common-cathode stage (the tube version)"],
+  "needs": ["bjt", "voltage-divider", "capacitor", "rc-filter"],
+  "lessons": ["bjt", "buffers-gain", "soft-hard-clipping", "clipping"],
+  "sources": [
+    { "title": "All About Circuits, Lessons in Electric Circuits vol. 3: The common-emitter amplifier", "href": "https://www.allaboutcircuits.com/textbook/semiconductors/chpt-4/common-emitter-amplifier/" },
+    { "title": "All About Circuits, Lessons in Electric Circuits vol. 3: Biasing calculations", "href": "https://www.allaboutcircuits.com/textbook/semiconductors/chpt-4/biasing-calculations/" },
+    { "title": "Wikipedia: Common emitter", "href": "https://en.wikipedia.org/wiki/Common_emitter" },
+    { "title": "MIT OCW 6.012 Microelectronic Devices and Circuits", "href": "https://ocw.mit.edu/courses/6-012-microelectronic-devices-and-circuits-fall-2009/" }
+  ]
+}

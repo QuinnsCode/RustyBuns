@@ -1,0 +1,82 @@
+{
+  "id": "kappa",
+  "fate": "hidden",
+  "cave": {
+    "region": "tohoku",
+    "how": "The pool under the Kappa-buchi stream at Tōno runs into a flooded copper drift. Deepcut pumped the drift for its seam. The Underkin keep the kappa in the upper pool, where the pumps do not reach."
+  },
+  "docs": [
+    {
+      "id": "horse-pool-tale",
+      "kind": "tale",
+      "from": "folk",
+      "by": "The tellers of Tōno, written down by Yanagita Kunio",
+      "title": "The kappa that pulled at the horse",
+      "when": "Told in Tōno, printed 1910",
+      "text": "A boy left a horse to cool in the river by the pool. A kappa came out and tried to drag the horse into the water, but the horse was stronger and ran back to its stable with the kappa hanging from its rope. The kappa hid under the feed tub. The family found a hand sticking out, lifted the tub and caught it. The village argued about killing it, but the kappa begged and swore it would never trouble the village's horses again, and they let it go back to the river. In the same book the people of Tōno say kappa have red faces there, and that a kappa's child was once born in a house by the river. Elsewhere in Japan the kappa has a dish of water on its head: bow to it, it bows back, the water spills and it loses its strength. People still leave cucumbers at the water for it.",
+      "sources": [
+        "Yanagita Kunio, Tōno Monogatari (The Legends of Tōno, 1910), tales 55 to 59",
+        "Terajima Ryōan, Wakan Sansai Zue (1712), the entry for the kawatarō"
+      ]
+    },
+    {
+      "id": "drift-pump",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Foreman Ancel Grist",
+      "title": "Pump log, Tōno drift",
+      "when": "The month the river ran low",
+      "text": "Tōno drift. Pumps 1 to 3 ran for nine days. Water in the drift went down 2 metres. Water in the upper pool did not go down. Overburden in the pool: one unit, small, green, shelled. CAUTION: The unit pulls. One crew member was pulled into the pool by the boot. He came out dry. Cucumbers were found on the pump housing each morning. The crew did not put them there. ACTION: Pumps stop at the upper pool. Clearance is held until the pool is dry."
+    },
+    {
+      "id": "bow-first",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Mossback Ode",
+      "title": "Bow first",
+      "when": "Sung at the upper pool",
+      "text": "Bow at the water and the water bows back.\nKeep your head low and your cucumbers sliced.\nThe Little Abbot holds the dish on his crown,\nwe never tip it, we pour it full.\nThe company pumps and the pool stays high.\nThe Little Abbot drinks the company's water and gives it back to the river.\nCount him hidden. Count one. Count him full."
+    },
+    {
+      "id": "cucumber-plates",
+      "kind": "letter",
+      "from": "salt-and-ember",
+      "by": "A cook at the Tōno inn",
+      "title": "The plates by the river",
+      "when": "Late summer",
+      "text": "To the kitchen at the river landing. You asked why we send so many cucumbers north. We leave a plate at the stream behind the temple every night, the way my mother did. For twenty years the plate came back empty. This summer men in clean hats put up a fence and a pump, and for nine nights the plate came back full. On the tenth night it was empty again, and the fence had a hole in it the size of a child. Send more cucumbers. Send salt for the pump men too. They look cold."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Kappa jap myth.jpg",
+      "what": "A kappa drawn by Toriyama Sekien in the 18th century",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Kappa_jap_myth.jpg",
+      "artist": "Toriyama Sekien",
+      "license": "Public domain"
+    },
+    {
+      "file": "File:Kappa-buchi03s3872.jpg",
+      "what": "The Kappa-buchi stream at Tōno, Iwate, where the kappa is said to live",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Kappa-buchi03s3872.jpg",
+      "artist": "663highland",
+      "license": "CC BY 2.5"
+    }
+  ],
+  "ties": [
+    {
+      "org": "deepcut",
+      "how": "Grist pumped the Tōno copper drift for its seam. The upper pool stayed full and the clearance is on hold."
+    },
+    {
+      "org": "underkin",
+      "how": "They keep the kappa in the upper pool and keep its dish full. House name: the Little Abbot."
+    },
+    {
+      "org": "salt-and-ember",
+      "how": "The Tōno inn's cucumber plate came back full for nine nights while the pumps ran."
+    }
+  ]
+}

@@ -1,0 +1,47 @@
+{
+  "id": "i2c",
+  "name": "I2C bus",
+  "kind": "idea",
+  "unit": "computer",
+  "level": "core",
+  "nephew": "I2C is like a teacher calling the register with a whistle. There is one whistle for keeping time and one rope that anyone can tug down. The teacher calls a number, only that kid answers with a tug, and everyone else stays quiet. Two wires can reach a whole class of chips.",
+  "pitch": "I2C connects dozens of small chips with just two wires, and its open-drain design is a lovely lesson in how wired-AND logic, pull-up resistors and capacitance set a bus's speed. It is how a microcontroller configures an audio codec, reads a sensor or drives a small display, so students will meet it in nearly every project.",
+  "how": [
+    "I2C uses two wires shared by every chip: SCL, the clock, and SDA, the data. Both have a pull-up resistor to the supply. No chip ever drives either line high; each chip can only pull a line low through an open-drain transistor, or let go. So a line is high only when nobody is pulling it down: a wired-AND. Two chips 'talking at once' can't short anything out.",
+    "The controller (master) runs the clock. Data on SDA may only change while SCL is low and is read while SCL is high. Two special moves break that rule on purpose to mark a message: SDA falling while SCL is high is a START, SDA rising while SCL is high is a STOP. Every chip watches for them.",
+    "After a START, the controller sends a 7-bit address and one read-or-write bit. Each target chip has its own address, often with one or two pins to pick between a few, so several of the same chip can share a bus. On the ninth clock the controller lets go of SDA, and the addressed chip pulls it low: the acknowledge (ACK). No ACK means nobody is there. Then data bytes follow, each with its own ACK.",
+    "A slow target may hold SCL low after a byte to say 'wait': clock stretching, which works because the line is wired-AND. Two controllers can even share the bus: each checks SDA as it sends, and one that sends a 1 but sees a 0 knows the other is talking, and backs off. That arbitration costs nothing because nobody's data is corrupted.",
+    "The pull-ups set the speed. A pulling transistor brings a line low fast, but the rise back up is just the pull-up resistor charging the bus capacitance (wires plus every pin on it): an RC curve. Smaller resistors give faster edges but more current when low. The spec limits bus capacitance to 400 pF and sets the maximum rise time for each speed: 1000 ns at 100 kHz, 300 ns at 400 kHz.",
+    "I2C is built for control, not for heavy data. At 400 kHz a byte with its ACK takes 9 clocks, about 22 microseconds. That's fine for setting a codec's volume or reading a temperature, but far too slow and too jittery for the audio itself, which uses a separate serial audio link (I2S) with its own clocks."
+  ],
+  "numbers": [
+    { "what": "Standard mode", "value": "100 kbit/s" },
+    { "what": "Fast mode", "value": "400 kbit/s" },
+    { "what": "Fast mode plus", "value": "1 Mbit/s" },
+    { "what": "High-speed mode", "value": "3.4 Mbit/s" },
+    { "what": "Address size", "value": "7 bits", "note": "112 usable after reserved addresses; 10-bit addressing exists" },
+    { "what": "Max bus capacitance", "value": "400 pF" },
+    { "what": "Common pull-ups", "value": "4.7 kilohm (100 kHz) to 2.2 kilohm (400 kHz)" }
+  ],
+  "maths": [
+    { "name": "Rise time", "formula": "tr = 0.8473 x Rp x Cb", "means": "Time for the line to rise from 30 % to 70 % of the supply through pull-up Rp into bus capacitance Cb. With 4.7 kilohm and 200 pF it is about 800 ns: fine at 100 kHz, too slow for 400 kHz." },
+    { "name": "Largest pull-up", "formula": "Rp(max) = tr(max) / (0.8473 x Cb)", "means": "For 400 kHz (300 ns) on a 100 pF bus, the pull-up must be 3.5 kilohm or less." },
+    { "name": "Smallest pull-up", "formula": "Rp(min) = (Vdd - 0.4 V) / 3 mA", "means": "A pin only has to sink 3 mA at 0.4 V in standard and fast modes, so on 3.3 V the pull-up should be at least about 970 ohms." }
+  ],
+  "sound": "I2C is the knob behind the knob. A microcontroller in a pedal or an interface sets up its audio codec over I2C (sample format, input gain, headphone volume), while the samples themselves flow over I2S. MIDI controllers use I2C for small OLED screens, port expanders that read extra buttons, and EEPROMs that hold presets.",
+  "lab": "Wire an SSD1306 128 x 64 OLED or a 24LC256 EEPROM to an Arduino's SDA and SCL (A4 and A5 on the Uno) or a Pico's I2C pins, with 4.7 kilohm pull-ups to the chip's supply. Run an I2C scanner sketch: it tries every address and lists the ones that ACK. Put a logic analyser with an I2C decoder on the two lines to see the START, the address, the ACKs and the STOP. Then swap the pull-ups for 47 kilohm and watch the rising edges go lazy.",
+  "mistakes": [
+    "I2C lines aren't driven high by the chips; without pull-up resistors the bus never returns to 1 and nothing works.",
+    "The address in a datasheet may already be shifted left with the R/W bit included (0xA0 instead of 0x50); check which form your library wants.",
+    "I2C doesn't carry audio samples to a codec; it configures the codec, and I2S carries the audio.",
+    "Long I2C wires aren't free: every centimetre adds capacitance, so off-board runs need slower clocks, stronger pull-ups or a bus buffer."
+  ],
+  "examples": ["24LC256 EEPROM (0x50)", "SSD1306 OLED (0x3C)", "WM8731 codec (0x1A)", "SGTL5000 codec (0x0A)", "MCP23017 port expander (0x20)", "DS3231 real-time clock (0x68)", "PCA9685 PWM driver (0x40)"],
+  "needs": ["bus", "microcontroller", "mosfet", "rc-filter"],
+  "lessons": ["microcontroller", "firmware", "capacitors-rc"],
+  "sources": [
+    { "title": "Texas Instruments SLVA704: Understanding the I2C bus", "href": "https://www.ti.com/lit/an/slva704/slva704.pdf" },
+    { "title": "SparkFun: I2C tutorial", "href": "https://learn.sparkfun.com/tutorials/i2c" },
+    { "title": "Wikipedia: I2C", "href": "https://en.wikipedia.org/wiki/I%C2%B2C" }
+  ]
+}

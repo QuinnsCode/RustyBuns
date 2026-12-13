@@ -1,0 +1,91 @@
+{
+  "id": "troll",
+  "fate": "hidden",
+  "cave": {
+    "region": "norway-and-sweden",
+    "how": "An old copper drift runs under a fell above a fjord. Deepcut holds the lease. The Underkin keep the troll in the deepest stope, where no daylight has ever come, so it never turns to stone."
+  },
+  "docs": [
+    {
+      "id": "under-the-fell",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Norwegian tellers",
+      "title": "The ones who live inside the mountain",
+      "when": "Told in Norway and Sweden; written down in the 1840s",
+      "text": "Trolls live inside the mountains and under the bridges, and they are old, big and slow. Some have one head and some have three, or six, or nine. They have long noses, and moss and fir trees grow on their backs. They hate the sound of church bells and they smell the blood of Christian folk. A troll who is out when the sun comes up bursts or turns to stone, and the grey boulders on the fells are trolls who stayed out too late. The Ash Lad beats them by being clever, never by being strong. The three billy goats beat the one under the bridge by sending the biggest goat last.",
+      "sources": [
+        "Peter Christen Asbjørnsen and Jørgen Moe, Norske Folkeeventyr (1841 to 1844)",
+        "Peter Christen Asbjørnsen and Jørgen Moe, De tre bukkene Bruse, in Norske Folkeeventyr",
+        "John Bauer's pictures for Bland tomtar och troll (from 1907)"
+      ]
+    },
+    {
+      "id": "drift-lease",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Foreman Ancel Grist",
+      "title": "Shift report, fell drift, stope 9",
+      "when": "The dark months, week six",
+      "text": "Fell drift. Stope 9. Seam signal is strong under the stope floor. Overburden: one unit, very large, slow. The unit does not leave the stope. Lamps were brought in to clear the unit. The lamps went out. The lamps were found outside the drift mouth in a neat row. ACTION: Request daylight lamps from Surface. Request denied. Surface states daylight lamps are not stock. Stope 9 is closed until the sun comes back. The sun does not come back here until February."
+    },
+    {
+      "id": "grey-uncle",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Mossback Ode",
+      "title": "Keep the Grey Uncle dark",
+      "when": "A counting song for the fell drift",
+      "text": "Grey Uncle sleeps in the ninth room down,\nwhere the copper went green and the sun never came.\nWe take the company lamps at night\nand set them out in a row by the door.\nNo daylight in, no daylight in,\nor Grey Uncle goes to stone.\nHe hums with the warm. He snores like a rockfall.\nCount him hidden. Count one."
+    },
+    {
+      "id": "bell-ban",
+      "kind": "letter",
+      "from": "bell-founders",
+      "by": "The bell-founders' hall at the head of the fjord",
+      "title": "Do not ring the fell church bell",
+      "when": "Midwinter",
+      "text": "To all our ringers. The old ones say a troll cannot bear a church bell. We now think it is truer that a troll cannot sleep through one. The cave folk have asked us, with a candle and a knot, to keep the fell church quiet this winter. We agree. Ring the hand bells in the valley if you must. Let the big bell rest. The company men asked us to ring it at dawn, every dawn, and offered good money. We said no."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Theodor Kittelsen - Skogtroll, 1906 (Forest Troll).jpg",
+      "what": "Theodor Kittelsen's forest troll, 1906, the troll as a mossy hill with a face",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Theodor_Kittelsen_-_Skogtroll,_1906_(Forest_Troll).jpg",
+      "artist": "Theodor Kittelsen",
+      "license": "Public domain"
+    },
+    {
+      "file": "File:Theodor Kittelsen - The Ash Lad and the Troll - Google Art Project.jpg",
+      "what": "Theodor Kittelsen's Ash Lad and the troll, from the Asbjørnsen and Moe tales",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Theodor_Kittelsen_-_The_Ash_Lad_and_the_Troll_-_Google_Art_Project.jpg",
+      "artist": "Theodor Kittelsen",
+      "license": "Public domain"
+    },
+    {
+      "file": "File:Trollstigen (11).jpg",
+      "what": "Trollstigen, the Trolls' Ladder road, in the Norwegian fells",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Trollstigen_(11).jpg",
+      "artist": "Edoderoo",
+      "license": "CC BY-SA 4.0"
+    }
+  ],
+  "ties": [
+    {
+      "org": "deepcut",
+      "how": "The fell drift's seam lies under stope 9. Grist cannot clear the unit because every lamp brought in ends up in a row outside the drift mouth."
+    },
+    {
+      "org": "underkin",
+      "how": "Hidden in the deepest stope, where daylight never reaches. House name: Grey Uncle. They keep the lamps out so he does not turn to stone."
+    },
+    {
+      "org": "bell-founders",
+      "how": "The fjord's bell-founders keep the fell church bell quiet all winter so the troll can sleep, and turned down Deepcut's money to ring it."
+    }
+  ]
+}

@@ -1,0 +1,103 @@
+{
+  "id": "ozark-howler",
+  "fate": "penned",
+  "cave": {
+    "region": "ozarks-and-the-southern-plains",
+    "how": "Kept in the last chamber of the show cave, the head office's front door, so the day tours can hear it howl. Behind the No Entry rope the under-roads go south."
+  },
+  "docs": [
+    {
+      "id": "howler-tale",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Ozark and Arkansas tellers",
+      "title": "The howler",
+      "when": "The late 1990s on",
+      "text": "The Ozark howler is a bear-sized black cat with horns and glowing eyes, and a cry that sounds like a wolf and an elk at once. It is said to haunt the hills of Arkansas, Missouri and Oklahoma. It is a young legend: we found no record of it before the late 1990s, and many in the Ozarks hold it to be a modern hoax. Nearby Fouke, Arkansas has the older tale of the Boggy Creek monster, from 1971.",
+      "sources": [
+        "Texarkana Gazette, May 1971 (the Fouke reports)",
+        "The howler's own story: no record before the late 1990s"
+      ]
+    },
+    {
+      "id": "tour-script",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Site Director Orrin Slake",
+      "title": "Tour script, stop 9",
+      "when": "Current season",
+      "text": "Stop 9. Guide turns lamps down. Guide says: Folks, listen. Pause for the howl. Guide says: That is the wind in the lower passages. NOTE: It is not the wind. Do not let guests past the rope. Do not let guests count the eyes. The howl keeps tourists coming and squatters away. Overburden in the last chamber is not to be cleared. It is to be kept."
+    },
+    {
+      "id": "behind-the-rope",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Burr",
+      "title": "Behind the rope",
+      "when": "Burr's first long road",
+      "text": "Past the gift shop, past the fudge, past the rope that says No,\nthe Howler is chained in a room full of wet stone.\nIt howls when the tours come and it howls when they go,\nand under its howl the company moves things south.\nI went past the rope. I went down the road behind.\nIt goes and goes. It goes under the sea.\nCount it penned. Count it one. Count the road open."
+    },
+    {
+      "id": "dutch-route66",
+      "kind": "log",
+      "from": "lamplighters",
+      "by": "Old Dutch",
+      "title": "Radio log, the long haul",
+      "when": "On Route 66",
+      "text": "Long Haul to Lamp One. The lamps stop here. I said it a hundred times and I will say it now: past the Ozarks we have no lamps, no road, no friends. Except the candle kid says there is a road. Under. Behind the show cave. The kid says the company trucks go in at the cave and come out nowhere. I believe the kid. I do not like believing the kid."
+    },
+    {
+      "id": "brandt-two-forms",
+      "kind": "file",
+      "from": "office",
+      "by": "Section Chief Brandt",
+      "title": "Lease renewal, show cave, two forms",
+      "when": "At Texarkana",
+      "text": "The show cave lease crosses a state line. The lease needs two forms. Form 1 renews the contractor's lease for the tours. Form 2 renews the contractor's lease for the lower passages. I sign both. NOTE: The lower passages do not appear on any state map. The Office does not need them to appear. Agent Quist is not to see Form 2."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Marvel Cave.JPG",
+      "what": "Marvel Cave, a show cave in the Missouri Ozarks",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Marvel_Cave.JPG",
+      "artist": "Rklawton",
+      "license": "CC BY-SA 2.5"
+    },
+    {
+      "file": "File:Meramec Caverns, 2016-07-01.jpg",
+      "what": "Meramec Caverns, a show cave on Route 66 in Missouri",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Meramec_Caverns,_2016-07-01.jpg",
+      "artist": "Lewis Hulbert",
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "file": "File:Cave regions of the Ozarks and Black Hills (1898) (14595616957) copy.jpg",
+      "what": "A plate from Cave Regions of the Ozarks and Black Hills (1898)",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Cave_regions_of_the_Ozarks_and_Black_Hills_(1898)_(14595616957)_copy.jpg",
+      "artist": "S. Fred Prince",
+      "license": "Public domain"
+    }
+  ],
+  "ties": [
+    {
+      "org": "deepcut",
+      "how": "Kept, not cleared, in the show cave's last chamber: its howl covers the head office's traffic south."
+    },
+    {
+      "org": "underkin",
+      "how": "Burr walked the road behind its chamber and found it goes south, and under the sea."
+    },
+    {
+      "org": "office",
+      "how": "Section Chief Brandt signs the show cave's two leases, one for passages on no map."
+    },
+    {
+      "org": "lamplighters",
+      "how": "Old Dutch's lamps stop at the Ozarks; the road under its chamber does not."
+    }
+  ]
+}

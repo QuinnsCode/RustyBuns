@@ -12,7 +12,7 @@
 //     the sound follows. Q Keys' microcontroller is its firmware's logic (notes, the MIDI clock) into the board's gains.
 // Volts in and volts out, Eurorack's levels: audio +-5 V, 1 V an octave, gates 0 to 10 V.
 import { clamp, mulberry32 } from "@rustybuns/util";
-import { Biquad, Brigade, Circuit, fixPots, gains, potShare, type Gains, type Netlist, type Part } from "@rustybuns/gear/circuit";
+import { astable555, BBD_CHIPS, Biquad, Brigade, CellHalf, Circuit, COMPANDER_CHIPS, Clock, Decade, Edge, fixPots, gains, potShare, type Gains, type Netlist, type Part } from "@rustybuns/gear/circuit";
 import { SCHOTTKY_JUNCTION, netlistOf, readBoard, type Board, type BoardOptions, type BoardPart } from "../circuit/tscircuit.ts";
 import { panel } from "../../circuits/wall-panels.ts";
 import seqBoard from "../../circuits/wall-seq.circuit.json";
@@ -294,13 +294,12 @@ class Seq implements Sim {
   readonly ins = ["clock"];
   readonly outs = ["gate", "cv"];
   private readonly b = board("seq");
-  private hz = 1;
-  private duty = 0.5;
-  private phase = 0;
-  private at = 0;
+  /** U1, the 555 clock, and U2, the 4017, reset by Q8: eight steps. */
+  private readonly clock = new Clock();
+  private readonly counter = new Decade(8);
+  private readonly edge: Edge;
   private cvs: number[] = [];
   private external = false;
-  private high = false;
   /** The sesh's tempo while it follows the band's beat, else 0 (its own 555); the beat it is on, and its steps a beat. */
   private bpm = 0;
   private beat = 0;
@@ -309,14 +308,14 @@ class Seq implements Sim {
   constructor(private readonly sampleRate: number, k: Record<string, number>) {
     const r = (n: string) => value(this.b, n);
     this.threshold = (VBE * (r("R8") + r("R9"))) / r("R9");
+    // Q1 has some hysteresis in practice; a tenth of a volt keeps a slow edge from counting twice.
+    this.edge = new Edge(this.threshold, 0.1);
     this.knobs(k);
   }
   plugged(ins: boolean[]) { this.external = ins[0]; }
   knobs(k: Record<string, number>) {
     const b = turned("seq", this.b, { ...knobsOf("seq"), ...k }), r = (n: string) => value(b, n);
-    const rb = r("R2") + rheostat(b, "RV9"), ra = r("R1");
-    this.hz = 1.44 / ((ra + 2 * rb) * r("C1"));
-    this.duty = (ra + rb) / (ra + 2 * rb);
+    Object.assign(this.clock, astable555(r("R1"), r("R2") + rheostat(b, "RV9"), r("C1")));
     this.divide();
     const down = r("R5") / (r("R4") + r("R5"));
     this.cvs = Array.from({ length: 8 }, (_, i) => {
@@ -326,26 +325,20 @@ class Seq implements Sim {
   }
   step(x: Float64Array, y: Float64Array) {
     if (this.external) {
-      // Q1 has some hysteresis in practice; a tenth of a volt keeps a slow edge from counting twice.
-      const v = x[0], high = this.high ? v > this.threshold - 0.1 : v > this.threshold;
-      if (high && !this.high) this.at = (this.at + 1) % 8;
-      this.high = high;
-      y[0] = v;
+      if (this.edge.rise(x[0])) this.counter.clock();
+      y[0] = x[0];
     } else {
       if (this.bpm) {
         this.beat += this.bpm / 60 / this.sampleRate;
         const t = this.beat * this.perBeat, w = Math.floor(t);
-        this.at = ((w % 8) + 8) % 8; this.phase = t - w;
-      } else {
-        this.phase += this.hz / this.sampleRate;
-        if (this.phase >= 1) { this.phase -= 1; this.at = (this.at + 1) % 8; }
-      }
-      y[0] = this.phase < this.duty ? GATE_HIGH : 0;
+        this.counter.set(w); this.clock.phase = t - w;
+      } else if (this.clock.tick(1 / this.sampleRate)) this.counter.clock();
+      y[0] = this.clock.high ? GATE_HIGH : 0;
     }
-    y[1] = this.cvs[this.at];
+    y[1] = this.cvs[this.counter.at];
   }
   /** Steps a beat: the 555's rate to the nearest power of two of the sesh's beats, an eighth to 16. */
-  private divide() { if (this.bpm) this.perBeat = 2 ** clamp(Math.round(Math.log2((this.hz * 60) / this.bpm)), -3, 4); }
+  private divide() { if (this.bpm) this.perBeat = 2 ** clamp(Math.round(Math.log2((this.clock.hz * 60) / this.bpm)), -3, 4); }
   tempo(bpm: number, beat: number | null) {
     if (beat === null || !(bpm > 0)) { this.bpm = 0; return; }
     this.bpm = bpm;
@@ -353,7 +346,7 @@ class Seq implements Sim {
     // onto the band's beat only when it is off by more than a fiftieth of one, so a message's jitter never moves a gate
     if (Math.abs(beat - this.beat) > 0.02) this.beat = beat;
   }
-  read() { return { hz: this.external ? 0 : this.bpm ? (this.perBeat * this.bpm) / 60 : this.hz, step: this.at + 1, cv: this.cvs[this.at], threshold: this.threshold }; }
+  read() { return { hz: this.external ? 0 : this.bpm ? (this.perBeat * this.bpm) / 60 : this.clock.hz, step: this.counter.at + 1, cv: this.cvs[this.counter.at], threshold: this.threshold }; }
 }
 
 /** A module whose board runs in the solver: built again (carrying its state on) when a knob on its signal path moves. */
@@ -575,16 +568,12 @@ class Keys implements Sim {
   read() { return { note: this.held.at(-1) ?? -1, dacA: this.code, dacB: this.velCode, pitch: this.pitch(this.code * DAC_STEP), bpm: this.bpm, div: this.div, beat: this.beat }; }
 }
 
-/** The SA571's own parts (onsemi's datasheet): R1 into the rectifier, R2 into the gain cell, R3, and the cell's bias. */
-const SA571 = { r1: 10e3, r2: 20e3, r3: 20e3, ib: 140e-6 };
-/** Its unity-gain level: the rectified average at which the compressor and the expander pass a signal as it is. */
-const COMPANDER_UNITY = (SA571.r1 * SA571.r2 * SA571.ib) / (2 * SA571.r3);
-/** The least average its rectifier sees: its bias current (under 0.1 uA, the datasheet) through R1. */
-const RECT_FLOOR = 0.1e-6 * SA571.r1;
+/** Q Brigade's compander, U2: an SA571 from gear's compander table (its datasheet's R1, R2, R3 and the cell's bias). */
+const SA571 = COMPANDER_CHIPS.SA571;
 /** Its output's swing about where it rests (5.8 V and 3 V on 12 V): from a volt over ground to a volt under 12. */
-const COMP_SWING = 4.8, EXP_LOW = -2, EXP_HIGH = 8;
-/** The V3208D (Coolaudio's datasheet): 2048 stages; 2.5% distortion at 0.36 V rms, which is a tanh knee at 0.93 V. */
-const BBD_STAGES = 2048, BBD_KNEE = 0.93;
+const COMP_SWING: [number, number] = [-4.8, 4.8], EXP_SWING: [number, number] = [-2, 8];
+/** Q Brigade's chip, the V3208D: its stages and its tanh knee from gear's chip table (2.5% distortion at 0.36 V rms). */
+const BBD_CHIP = BBD_CHIPS.V3208D, BBD_STAGES = BBD_CHIP.stages, BBD_KNEE = BBD_CHIP.knee;
 /** Q Brigade's own rail (U5, an LM78L09) and the CD4046 VCO's stray capacitance, which adds to C20. */
 const V9 = 9, VCO_STRAY = 32e-12;
 
@@ -609,12 +598,12 @@ class Bbd implements Sim {
   readonly ins = ["in", "cv"];
   readonly outs = ["out"];
   private readonly b = board("bbd");
-  private readonly chip = new Brigade(BBD_STAGES / 2);
+  private readonly chip = Brigade.of(BBD_CHIP);
   private readonly aa: Biquad;
   private readonly recon: Biquad;
   private readonly dcBlock: number;
-  private readonly compAvg: number;
-  private readonly expAvg: number;
+  private readonly compressor: CellHalf;
+  private readonly expander: CellHalf;
   private readonly vcoAvg: number;
   private readonly fMin: number;
   private readonly fSpan: number;
@@ -626,8 +615,6 @@ class Bbd implements Sim {
   private mix = (_i: number, _w: number) => 0;
   private hz = 1;
   private phase = 0;
-  private envC = RECT_FLOOR;
-  private envE = RECT_FLOOR;
   private comp = 0;
   private dc = 0;
   private vcoIn = 0;
@@ -639,8 +626,8 @@ class Bbd implements Sim {
     this.recon = sallenKey(r("R17"), r("R18"), r("C12"), r("C13"), sampleRate);
     this.dcBlock = pole(SA571.r3 * r("C1"), sampleRate);
     // Each SA571 rectifier averages through its own 10k into its capacitor.
-    this.compAvg = pole(SA571.r1 * r("C4"), sampleRate);
-    this.expAvg = pole(SA571.r1 * r("C16"), sampleRate);
+    this.compressor = new CellHalf(SA571, "compress", r("C4"), sampleRate, COMP_SWING);
+    this.expander = new CellHalf(SA571, "expand", r("C16"), sampleRate, EXP_SWING);
     this.vcoAvg = pole(r("R29") * r("C19"), sampleRate);
     const c = r("C20") + VCO_STRAY;
     this.fMin = 1 / (r("R31") * c);
@@ -674,16 +661,14 @@ class Bbd implements Sim {
     const sum = clamp(this.sum(x[0], this.wet), -RAIL, RAIL);
     this.dc += this.dcBlock * (sum - this.dc);
     const u = sum - this.dc;
-    const c = clamp((-u * COMPANDER_UNITY) / Math.max(this.envC, RECT_FLOOR), -COMP_SWING, COMP_SWING);
-    this.envC += this.compAvg * (Math.abs(c) - this.envC);
+    const c = this.compressor.run(u);
     this.comp = c;
     // Through the chip, bent where it runs out of swing.
     const into = this.aa.run(c);
     const held = this.chip.run(BBD_KNEE * Math.tanh(into / BBD_KNEE), this.clock / this.sampleRate);
     const back = this.recon.run(held * this.outShare);
     // The expander: out = in x average(in) / unity, inverting.
-    this.envE += this.expAvg * (Math.abs(back) - this.envE);
-    const e = clamp((-back * Math.max(this.envE, RECT_FLOOR)) / COMPANDER_UNITY, EXP_LOW, EXP_HIGH);
+    const e = this.expander.run(back);
     this.wet = clamp(this.wetGain * e, -RAIL, RAIL);
     y[0] = clamp(this.mix(x[0], this.wet), -RAIL, RAIL);
   }

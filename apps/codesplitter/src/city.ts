@@ -76,7 +76,7 @@ async function gitLines(env: Env, owner: string, repo: string, now: number): Pro
       const text = await blob.text();
       return text.includes("\u0000") ? 0 : text.replace(/\n$/, "").split("\n").length;
     };
-    const todo = [...new Set(blobs.map((b) => b.hash).filter((x) => !known.has(x)))];
+    const todo = [...new Set(blobs.flatMap((b) => (known.has(b.hash) ? [] : [b.hash])))];
     for (let i = 0; i < todo.length; i += 16) await Promise.all(todo.slice(i, i + 16).map(async (hash) => {
       const n = await count(hash);
       known.set(hash, n);
@@ -187,7 +187,7 @@ const KEEP_MS = 60_000;
 
 /** The person `name`, if `viewer` may see their city (it's public, or it's theirs). */
 async function visible(env: Env, name: string, viewer: string | null) {
-  const u = await env.DB.prepare("SELECT name, city_public FROM users WHERE name = ?").bind(name).first();
+  const u = await env.DB.prepare("SELECT name, city_public FROM users WHERE name = ?").bind(name).first<{ name: string; city_public: number }>();
   return !u || (!u.city_public && viewer !== name) ? null : { public: !!u.city_public };
 }
 

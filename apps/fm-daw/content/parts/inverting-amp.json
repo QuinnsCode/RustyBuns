@@ -1,0 +1,50 @@
+{
+  "id": "inverting-amp",
+  "name": "Inverting amplifier",
+  "kind": "circuit",
+  "unit": "analog",
+  "level": "core",
+  "nephew": "Picture a seesaw with the pivot held perfectly still. Push your end down a little and the far end goes up, further if that side is longer. The inverting amp is that seesaw: the two resistors are the two arms, and the output moves the opposite way to the input, by their ratio.",
+  "pitch": "The inverting amplifier is the clearest place to use the golden rules and meet the virtual ground. Its gain is a simple resistor ratio that can be above or below one, its input impedance is set by a single resistor, and it is the parent of the summing mixer, the integrator, the active tone control and the current-to-voltage converter.",
+  "how": [
+    "The signal goes through Rin into the op-amp's minus input. Rf connects the output back to that same minus input. The plus input sits on the reference: ground on a split supply, VREF (4.5 V) in a 9 V pedal.",
+    "With negative feedback, the output makes the two inputs equal (golden rule two). The plus input is at the reference, so the minus input is held there too, even though nothing ties it there directly. This held point is called a virtual ground.",
+    "Since the minus input sits at the reference, the current through Rin is simply Vin / Rin. No current goes into the op-amp (golden rule one), so all of it must go on through Rf. To pull that current through Rf, the output must sit at minus Vin Rf / Rin. That is the gain: minus Rf over Rin.",
+    "The minus sign means the wave comes out upside down, a 180 degree flip. For a single stage that is inaudible; it matters when a signal is mixed with an un-flipped copy of itself, where the two cancel instead of adding.",
+    "Because the input end of Rin always sees the virtual ground, the source sees exactly Rin as its load. That makes the input impedance easy to set, but also limits it: a 10 kilohm Rin is too low for a guitar pickup, which is why a pedal usually puts a buffer or a non-inverting stage first.",
+    "The gain can be less than one: Rf = 4.7 kilohm with Rin = 10 kilohm gives minus 0.47, a clean attenuator with a low output impedance. The non-inverting stage cannot go below one.",
+    "Bandwidth is set by the noise gain, which is 1 + Rf / Rin, not the signal gain. A gain of minus 1 still has a noise gain of 2, so a 3 MHz op-amp holds it to 1.5 MHz, and a gain of minus 10 to about 270 kHz.",
+    "In a single-supply circuit the input needs a coupling capacitor, so that Rin carries only the audio and not the DC difference between the source and VREF. With Rin = 10 kilohm, a 1 uF coupling capacitor puts the bass corner at about 16 Hz."
+  ],
+  "numbers": [
+    { "what": "Gain with Rin 10 kilohm, Rf 100 kilohm", "value": "minus 10", "note": "20 dB, upside down" },
+    { "what": "Input impedance", "value": "Rin", "note": "10 kilohm in that example" },
+    { "what": "Bandwidth of that stage on a 3 MHz op-amp", "value": "about 270 kHz", "note": "GBW divided by noise gain 11" },
+    { "what": "Unity-gain inverter bandwidth on 3 MHz", "value": "about 1.5 MHz" },
+    { "what": "Input current, 0.1 V into 10 kilohm", "value": "10 uA" }
+  ],
+  "maths": [
+    { "name": "Gain", "formula": "G = - Rf / Rin", "means": "The output is the input times the resistor ratio, upside down." },
+    { "name": "Input current", "formula": "I = Vin / Rin", "means": "It all flows on through Rf, because none can enter the op-amp." },
+    { "name": "Input impedance", "formula": "Zin = Rin", "means": "The input sees Rin to a virtual ground." },
+    { "name": "Noise gain and bandwidth", "formula": "f-3dB = GBW / (1 + Rf / Rin)", "means": "Bandwidth depends on 1 + Rf/Rin, not on Rf/Rin." },
+    { "name": "Gain in decibels", "formula": "dB = 20 log10(Rf / Rin)", "means": "A ratio of 10 is 20 dB; the inversion does not change the size." }
+  ],
+  "sound": "Active tone controls in amps and mixers put their bass and treble network around an inverting stage, so a knob can boost or cut. A mixer's summing bus is an inverting stage with many inputs. In synths, inverting stages scale and flip control voltages, for example to turn an envelope upside down.",
+  "lab": "On a TL072 with 9 V and a 4.5 V VREF on the plus input, feed a 1 kHz sine of 0.1 V peak through a 1 uF cap and a 10 kilohm Rin into the minus input, with 100 kilohm from output to minus. Scope input and output together: 1 V peak out, flipped. Measure the minus input with a meter: it sits at 4.5 V with no wire putting it there. Swap Rf to 4.7 kilohm: now the output is smaller than the input. In Q Builder, try the same stage and read its gain.",
+  "mistakes": [
+    "The virtual ground is not a real connection; it only exists while the op-amp has negative feedback and is not clipping.",
+    "The inverting amp's input impedance is not high: it equals Rin, so it loads a weak source like a pickup.",
+    "Bandwidth is GBW over the noise gain 1 + Rf / Rin, not over Rf / Rin; a unity inverter is half as fast as a follower.",
+    "The minus sign does not mean a negative voltage on a 9 V pedal; it means the wave flips around VREF."
+  ],
+  "examples": ["TL072 inverting stage", "Active (Baxandall-style) tone control", "Mixer summing bus", "Photodiode current-to-voltage converter"],
+  "needs": ["op-amp", "negative-feedback", "voltage-divider"],
+  "lessons": ["op-amp", "buffers-gain", "decibels"],
+  "sources": [
+    { "title": "All About Circuits, Lessons in Electric Circuits vol. 3: Divided feedback", "href": "https://www.allaboutcircuits.com/textbook/semiconductors/chpt-8/divided-feedback/" },
+    { "title": "Wikipedia: Operational amplifier applications", "href": "https://en.wikipedia.org/wiki/Operational_amplifier_applications" },
+    { "title": "Wikipedia: Virtual ground", "href": "https://en.wikipedia.org/wiki/Virtual_ground" },
+    { "title": "Texas Instruments: Understanding basic analog, ideal op amps (SLOA011)", "href": "https://www.ti.com/lit/an/sloa011b/sloa011b.pdf" }
+  ]
+}

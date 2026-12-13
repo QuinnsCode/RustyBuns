@@ -18,7 +18,8 @@ const HEADS = join(APP, "src/learn/heads.ts");
 export function lessonMarks(heads = readFileSync(HEADS, "utf8")): { file: string; mark: string }[] {
   const files = [...heads.matchAll(/import\("\.\/([^"]+\.ts)"\)/g)].map((m) => m[1]);
   return files.map((file) => {
-    const src = readFileSync(join(APP, "src/learn", file), "utf8");
+    // Transpiled first, so a quote in a comment is never the mark: the minifier drops comments.
+    const src = new Bun.Transpiler({ loader: "ts" }).transformSync(readFileSync(join(APP, "src/learn", file), "utf8"));
     // Plain words only: a minifier may change quotes and escapes, never letters, spaces, commas or full stops.
     const strings = [...src.matchAll(/"((?:\\.|[^"\\\n])*)"|`((?:\\.|[^`\\])*)`/g)].map((m) => m[1] ?? m[2]);
     const runs = strings.flatMap((s) => s.match(/[A-Za-z][A-Za-z ,.]{39,}/g) ?? []).map((r) => r.trim());
@@ -31,10 +32,11 @@ export function lessonMarks(heads = readFileSync(HEADS, "utf8")): { file: string
 /** What each built page loads up front: its module scripts and modulepreload links, as asset paths. */
 export function upFront(html: string): string[] {
   const tags = [...html.matchAll(/<(script|link)\b[^>]*>/g)].map((m) => m[0]);
-  return tags
-    .filter((t) => t.startsWith("<script") ? /type="module"/.test(t) : /rel="modulepreload"/.test(t))
-    .map((t) => /(?:src|href)="\/?([^"]+\.js)"/.exec(t)?.[1])
-    .filter((p): p is string => !!p);
+  return tags.flatMap((t) => {
+    const wanted = t.startsWith("<script") ? /type="module"/.test(t) : /rel="modulepreload"/.test(t);
+    const p = wanted ? /(?:src|href)="\/?([^"]+\.js)"/.exec(t)?.[1] : undefined;
+    return p ? [p] : [];
+  });
 }
 
 export interface Found { problems: string[]; chunks: number }
@@ -58,7 +60,7 @@ export function check(dist: string, marks: { file: string; mark: string }[], wor
   if (!pages.length) problems.push(`${dist}: no built pages`);
   const owner = new Map<string, string>();
   for (const { file, mark } of marks) {
-    const holders = [...js].filter(([, text]) => text.includes(mark)).map(([p]) => p);
+    const holders = [...js].flatMap(([p, text]) => (text.includes(mark) ? [p] : []));
     if (!holders.length) problems.push(`${file}: its text is in no chunk ("${mark.slice(0, 40)}...")`);
     for (const h of holders) {
       const pagesOf = eager.get(h);

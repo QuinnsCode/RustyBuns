@@ -8,6 +8,7 @@ import { gitHttp, LocalArtifacts } from "../../../packages/shell-bun/src/binding
 import { Budget, freeAt, PUSH_BYTES, spendAt } from "../src/budget.ts";
 import { fileBucket, filesHttp, memoryBucket } from "../src/files.ts";
 import { memoryKv } from "../src/galaxy.ts";
+import { Home } from "../src/home.ts";
 import { keepFile } from "../src/keep.ts";
 import type { Page } from "../src/page.ts";
 import { Saved } from "../src/saved.ts";
@@ -107,5 +108,32 @@ describe("what every room together may store", () => {
   test("a model taken away gives its bytes back, so the full store takes another", async () => {
     expect((await put("budgetroom01", "DELETE")).status).toBe(200);
     expect((await put("budgetroom04")).status).toBe(200);
+  });
+});
+
+describe("Undo with the page closed (#6758)", () => {
+  test("goes back through the versions the room's repo keeps, one more each time, never forward again", async () => {
+    const room = "undoroom0001", kv = memoryKv();
+    const saved = new Saved(kv, { repos, spend: new Budget(memoryKv()).spend, later: () => {} });
+    const home = new Home(kv, saved, room, null);
+    const world = async () => (await saved.read())?.files["world.js"];
+    const build = async (text: string) => {
+      expect(await home.alone("page_write_file", { path: "world.js", text })).toMatchObject({ ok: true });
+      await saved.keep();
+    };
+    for (const text of ["// one", "// two", "// three"]) await build(text);
+    // A change not pushed yet: the repo's tip is already the world before it.
+    expect(await home.alone("page_write_file", { path: "world.js", text: "// four" })).toMatchObject({ ok: true });
+    const undo = async () => { const done = await home.alone("page_undo", {}); await saved.keep(); return done; };
+    for (const back of ["// three", "// two", "// one"]) {
+      expect(await undo()).toMatchObject({ ok: true });
+      expect(await world()).toBe(back);
+    }
+    expect(await undo()).toMatchObject({ ok: false, error: expect.stringContaining("nothing to undo") });
+    expect(await world()).toBe("// one");
+    // A build after the Undos starts over from the tip: one Undo takes just it back.
+    await build("// five");
+    expect(await undo()).toMatchObject({ ok: true });
+    expect(await world()).toBe("// one");
   });
 });

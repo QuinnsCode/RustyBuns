@@ -35,8 +35,10 @@ test.skipIf(!hasChrome)("quantize, undo and mute through the desk's commands and
     await run("desk_undo");
     expect((await state()).notes).toEqual(before);
 
-    // the toolbar's Quantize button is the same function
-    await page(`[...document.querySelectorAll(".toolbar button")].find((b) => b.textContent === "Quantize").click()`);
+    // the toolbar's Quantize button (on the Quantize view, beside the Grid choice) is the same function
+    await page(`document.querySelector('.view-switch [data-view="quantize"]').click()`);
+    await waitFor(tab, "the Quantize tools", `!!document.querySelector('.toolbar [aria-label="Quantize"] button')`);
+    await page(`document.querySelector('.toolbar [aria-label="Quantize"] button').click()`);
     await waitFor(tab, "the button's quantize", `fmdaw.desk().state().notes.every((n) => n.s % 1 === 0)`);
     expect((await state()).notes).toEqual(snapped);
 

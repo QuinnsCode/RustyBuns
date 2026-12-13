@@ -56,7 +56,9 @@ const ampGear = (a: (typeof AMPS)[number]): GearDef => ({
 const pedalGear = (p: (typeof PEDALS)[number]): GearDef => ({
   id: `pedal-${p.id}`, name: p.name, kind: "pedal", size: [0.12, 0.06, 0.2], kg: 0.5, circuit: p.id,
   jacks: [{ name: "in", dir: "in", at: [0.06, 0.035, -0.04], face: "right" }, { name: "out", dir: "out", at: [-0.06, 0.035, -0.04], face: "left" }],
-  knobs: [{ name: "drive", label: p.knob ?? "Drive", at: [0, 0.06, -0.05], face: "top", dflt: (PEDAL_DRIVE[p.id] ?? 5) / 10 }],
+  // A pedal with more knobs (Q Boost's Tilt...) has them in a row across the lid, its first on the left.
+  knobs: [{ name: "drive", label: p.knob ?? "Drive", dflt: (PEDAL_DRIVE[p.id] ?? 5) / 10 }, ...(p.more ?? []).map((k) => ({ name: k.key, label: k.name, dflt: k.dflt / 10 }))]
+    .map((k, i, all): KnobDef => ({ ...k, at: [(i - (all.length - 1) / 2) * 0.04, 0.06, -0.05], face: "top" })),
 });
 
 /** A loop machine as a box on the floor: line in and out on the front, its knobs on top (Q Amp's loop pedals). */
@@ -280,6 +282,8 @@ const at = (x: number, y: number, z: number) => [x, y, z];
 const rackZ = (RACK.z0 + RACK.z1) / 2, wallX = (PEDAL_WALL.x0 + PEDAL_WALL.x1) / 2, facing = Math.PI / 2;
 /** The pedals on the pedal wall's top ledge: every one the amp plays that isn't on the lower ledge (where the four first ones and Q Split always stood). */
 const UPPER_PEDALS = PEDALS.map((p) => p.id).filter((id) => !["drive", "fuzz", "dist", "comp"].includes(id));
+/** Their spacing along the ledge: 24 cm apart while they fit, closer as more come, the last one still on the wall (a pedal is 12 cm across). */
+const UPPER_STEP = Math.min(0.24, (PEDAL_WALL.z1 - 0.1 - -2.3) / Math.max(1, UPPER_PEDALS.length - 1));
 /** The room as it starts: the pedals on the pedal wall, the amps and machines on the rack, the cab and the desk on the floor, the guitar on its stand, no cables. */
 export function startPatch(): Patch {
   return {
@@ -290,7 +294,7 @@ export function startPatch(): Patch {
       { id: "comp", gear: "pedal-comp", at: at(wallX, PEDAL_WALL.shelves[0], -1.2), turn: facing },
       { id: "split", gear: "split", at: at(wallX, PEDAL_WALL.shelves[0], -0.85), turn: facing },
       // the rest of the pedals the amp plays, on the top ledge at eye height
-      ...UPPER_PEDALS.map((id, i) => ({ id, gear: `pedal-${id}`, at: at(wallX, PEDAL_WALL.shelves[1], -2.3 + i * 0.24), turn: facing })),
+      ...UPPER_PEDALS.map((id, i) => ({ id, gear: `pedal-${id}`, at: at(wallX, PEDAL_WALL.shelves[1], -2.3 + i * UPPER_STEP), turn: facing })),
       { id: "bucket", gear: "machine-bbd", at: at(-0.7, RACK.shelves[0], rackZ), turn: 0 },
       { id: "tape", gear: "machine-tape", at: at(-0.1, RACK.shelves[0], rackZ), turn: 0 },
       { id: "spring", gear: "machine-spring", at: at(0.65, RACK.shelves[0], rackZ), turn: 0 },
@@ -950,7 +954,10 @@ export function listen(patch: Patch, oversample: 2 | 4 = 4): Heard {
     const pedalOf = (id: string): BoardPedal => {
       const g = kind(id), at = byId.get(id);
       if (g?.circuit === "bench" && at) return { pedal: "bench", drive: 0, bench: benchNet(patch, at) };
-      return { pedal: g?.circuit ?? "", drive: (patch.knobs[id]?.drive ?? g?.knobs[0]?.dflt ?? 0.5) * 10 };
+      const drive = (patch.knobs[id]?.drive ?? g?.knobs[0]?.dflt ?? 0.5) * 10;
+      // its other knobs (Q Boost's Tilt...) by key, 0 to 10; an old pedal has none and plays as it did
+      const more = g?.kind === "pedal" ? g.knobs.slice(1) : [];
+      return { pedal: g?.circuit ?? "", drive, ...(more.length ? { turns: Object.fromEntries(more.map((k) => [k.name, knobValue(patch, id, k) * 10])) } : {}) };
     };
     const board: BoardStep[] = fronts.map((id) => {
       const s = sides.get(id);

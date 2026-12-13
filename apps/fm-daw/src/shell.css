@@ -9,8 +9,12 @@
   padding: env(safe-area-inset-top, 0px) calc(var(--qs-inset) + env(safe-area-inset-right, 0px)) 0 calc(var(--qs-inset) + env(safe-area-inset-left, 0px));
   display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(0, 480px) minmax(max-content, 1fr); align-items: center; gap: var(--qs-gap);
   background: var(--qs-bg); border-bottom: 1px solid var(--qs-line); color: var(--qs-text); font: 600 14px/1.2 var(--qs-body), system-ui, sans-serif; }
+/* the lair's edge (brand.css): one starberry hairline along the bar's foot, brightest in the middle */
+.qs-shell::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; pointer-events: none;
+  background: var(--qs-fire); -webkit-mask-image: linear-gradient(90deg, transparent, #000 20%, #000 80%, transparent); mask-image: linear-gradient(90deg, transparent, #000 20%, #000 80%, transparent); opacity: .8; }
 /* over a 3D room: no bar, only its controls, and clicks between them reach the room */
 .qs-shell.see { background: none; border-bottom-color: transparent; pointer-events: none; }
+.qs-shell.see::after { display: none; }
 .qs-shell.see :is(.qs-left, .qs-search, .qs-right) > * { pointer-events: auto; }
 
 .qs-left, .qs-right, .qs-slot { display: flex; align-items: center; gap: var(--qs-gap); min-width: 0; height: var(--qs-ctl); }
@@ -29,8 +33,7 @@
 .qs-shell .qs-slot .gc-cog { width: var(--qs-ctl); height: var(--qs-ctl); border-radius: var(--qs-r); border: 1px solid var(--qs-line); background: var(--qs-panel); color: var(--qs-text); }
 .qs-shell .qs-slot .gc-cog:hover { border-color: var(--qs-soft); background: var(--qs-panel); }
 .qs-shell :focus-visible { outline: 2px solid var(--qs-main-text); outline-offset: 2px; }
-.qs-logo { background: var(--qs-main); border-color: var(--qs-main); }
-/* the logo: the snare Q (public/brand/qollab-mark.svg), graphite on the clay tile */
+/* the logo: the Q Builder chip, gold lines with no tile of their own (public/brand/qollab-mark.svg, owner 2026-12-10) */
 .qs-logo img { display: block; width: 34px; height: 34px; }
 
 .qs-name { font: 400 18px/1.1 var(--qs-head), sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; line-height: var(--qs-ctl); }
@@ -40,19 +43,22 @@
 .qs-where { box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100%; height: var(--qs-ctl); padding: 0 14px; border-radius: var(--qs-r);
   border: 1px solid var(--qs-line); background: var(--qs-panel); color: var(--qs-soft); font: 400 14px var(--qs-body), system-ui, sans-serif; text-align: left; cursor: pointer; }
 .qs-where span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* the lair's cursor: a block caret blinking after the words, like a terminal waiting (still for reduced motion) */
+.qs-where span::after { content: ""; display: inline-block; width: 7px; height: 14px; margin-left: 4px; vertical-align: -2px; background: var(--qs-main); animation: qs-caret 1.1s steps(1) infinite; }
+@keyframes qs-caret { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .qs-where span::after { animation: none; opacity: .7; } }
 .qs-where kbd { font: inherit; font-size: 12px; border: 1px solid var(--qs-line); border-radius: 6px; padding: 1px 6px; }
 .qs-where:hover { border-color: var(--qs-soft); color: var(--qs-text); }
 
 /* the account chip (eqosys) stands as tall as a control */
 .qs-account .eq-chip { box-sizing: border-box; min-height: var(--qs-ctl); }
+/* the name and its Sign out in the bar's own shipped font, not the skin's system-ui: that one is whatever the machine
+   has, and a Linux browser drew "Ada" 4 px and the chip 9 px wider on one page than the next, moving the corner
+   (#7502, #7606, #7872). The chip is often the .qs-account slot itself, so the rule also names .qs-account.eq-chip */
+.qs-account.eq-chip, .qs-account .eq-chip, .qs-account .eq-who { font-family: var(--qs-body), system-ui, sans-serif; }
 
-/* the settings list and the phone's sound menu, under their buttons */
+/* the phone's sound menu, under its button */
 .qs-settings, .qs-right { position: relative; }
-.qs-menu { position: absolute; top: calc(100% + 6px); right: 0; z-index: 41; display: flex; flex-direction: column; min-width: 180px; padding: 4px;
-  border-radius: var(--qs-r); border: 1px solid var(--qs-line); background: var(--qs-panel); box-shadow: 0 8px 24px color-mix(in srgb, var(--qs-bg) 70%, transparent); }
-.qs-menu[hidden] { display: none; }
-.qs-menu > :is(a, button) { min-height: var(--qs-ctl); display: flex; align-items: center; padding: 0 12px; border: 0; border-radius: 8px; background: none; color: var(--qs-text); font: 600 14px var(--qs-body), system-ui, sans-serif; text-align: left; text-decoration: none; cursor: pointer; white-space: nowrap; }
-.qs-menu > :is(a, button):is(:hover, :focus-visible) { background: var(--qs-line); outline: none; }
 /* a laptop: tools and sound are slots in the row; the sound button is the phone's */
 .qs-drop { display: contents; }
 .qs-card-at { display: contents; }
@@ -74,7 +80,6 @@
     border-radius: var(--qs-r); border: 1px solid var(--qs-line); background: var(--qs-panel); box-shadow: 0 8px 24px color-mix(in srgb, var(--qs-bg) 70%, transparent); }
   .qs-right.open .qs-drop { visibility: visible; }
   .qs-drop .qs-tools:empty { margin: 0; }
-  .qs-account .eq-who { display: none; }
   .qs-name #qs-way, .qs-name #qs-way > button { min-width: 0; max-width: 100%; }
   .qs-name #qs-way > button { overflow: hidden; text-overflow: ellipsis; }
 }
@@ -89,3 +94,42 @@
 /* in the bar a hidden busy chip takes no room (it keeps its box only off the bar, scope-button.css), so the scope sits
    one gap from the logo in the name slot and the tools slot is the 44px button alone (#7295) */
 .qs-shell #q-load:not([data-show]) { display: none; }
+
+/* the logo menu (#7512, `menu`): the logo, the menu's word over the room's name and a chevron, as one button; under it
+   one panel holds every menu. The bar keeps only that button at the left and the faces and You chip at the right. */
+.qs-shell.has-menu { grid-template-columns: minmax(0, 1fr) auto; }
+.qs-logo-menu { display: flex; align-items: center; gap: 10px; min-width: 0; height: var(--qs-ctl); padding: 0 12px 0 0; border: 0; border-radius: var(--qs-r);
+  background: color-mix(in srgb, var(--qs-bg) 72%, transparent); color: var(--qs-text); font: inherit; text-align: left; cursor: pointer;
+  box-shadow: inset 0 0 0 1px var(--qs-line); }
+.qs-logo-menu:hover, .qs-logo-menu[aria-expanded="true"] { box-shadow: inset 0 0 0 1px var(--qs-soft); }
+.qs-logo-menu .qs-logo { cursor: inherit; }
+.qs-lm-words { display: grid; min-width: 0; line-height: 1.1; }
+.qs-lm-words small { font: 600 11px var(--q-thin, sans-serif); color: var(--qs-soft); letter-spacing: .04em; text-transform: uppercase; }
+.qs-lm-words b { font: 400 15px var(--qs-head, var(--q-thick)), sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40vw; }
+.qs-logo-menu > svg { flex: none; color: var(--qs-soft); transition: transform .15s; }
+.qs-logo-menu[aria-expanded="true"] > svg { transform: rotate(180deg); }
+.qs-left:has(> .qs-logo-menu) { position: relative; }
+.qs-panel { position: absolute; z-index: 45; top: calc(100% + 8px); left: 0; box-sizing: border-box; width: min(460px, calc(100vw - 2 * var(--qs-inset)));
+  max-height: calc(100dvh - var(--qs-under) - 16px); overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 14px;
+  border-radius: 16px; background: var(--qs-panel); color: var(--qs-text); box-shadow: inset 0 0 0 1px var(--qs-line), 0 20px 44px -12px rgba(0, 0, 0, .65); }
+.qs-panel[hidden] { display: none; }
+.qs-pm-body { display: flex; flex-direction: column; gap: 14px; }
+.qs-pm-sec { display: flex; flex-direction: column; gap: 8px; }
+.qs-pm-sec > h3 { margin: 0; font: 600 12px var(--q-thin, sans-serif); color: var(--qs-soft); letter-spacing: .05em; text-transform: uppercase; }
+.qs-pm-room, .qs-pm-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--qs-gap); padding-top: 12px; box-shadow: inset 0 1px 0 var(--qs-line); }
+.qs-pm-room .qs-name { flex: none; height: var(--qs-ctl); }
+.qs-pm-green, .qs-pm-find { box-sizing: border-box; display: inline-flex; align-items: center; gap: 8px; height: var(--qs-ctl); padding: 0 14px; border: 0; border-radius: var(--qs-r);
+  background: var(--qs-bg); color: var(--qs-text); box-shadow: inset 0 0 0 1px var(--qs-line); font: 600 14px var(--qs-body, var(--q-thin)), sans-serif; text-decoration: none; cursor: pointer; }
+.qs-pm-green:hover, .qs-pm-find:hover { box-shadow: inset 0 0 0 1px var(--qs-soft); }
+.qs-pm-find kbd { font: inherit; font-size: 12px; color: var(--qs-soft); padding: 1px 6px; border-radius: 6px; box-shadow: inset 0 0 0 1px var(--qs-line); }
+.qs-pm-foot .qs-drop { display: contents; position: static; visibility: visible; }
+.qs-pm-foot .qs-slot { position: relative; }
+/* the account in You > Character: its chip as a row */
+.qs-you-account { display: flex; height: auto; margin-top: 10px; }
+.qs-you-account:empty { display: none; }
+@media (max-width: 720px) {
+  .qs-shell.has-menu { grid-template-columns: minmax(0, 1fr) auto; }
+  .qs-pm-foot .qs-drop { display: contents; position: static; visibility: visible; padding: 0; box-shadow: none; }
+  .qs-lm-words b { max-width: 34vw; }
+}
+@media (max-width: 420px) { .qs-lm-words b { max-width: 30vw; font-size: 14px; } .qs-logo-menu { padding-right: 8px; gap: 8px; } }

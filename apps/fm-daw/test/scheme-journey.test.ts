@@ -20,8 +20,8 @@ test.skipIf(!hasChrome)("pick a colour scheme in QDAW, reload, and it's kept", a
   };
 
   await openSession();
-  expect(await page<string>(`document.querySelector('.qs-preset[aria-pressed="true"]').dataset.preset`)).toBe("clay");
-  expect(await page<string>(firstTrack)).toBe("#b5774a");
+  expect(await page<string>(`document.querySelector('.qs-preset[aria-pressed="true"]').dataset.preset`)).toBe("starberry");
+  expect(await page<string>(firstTrack)).toBe("#ffb000");
 
   await page(`document.querySelector('.qs-preset[data-preset="slate"]').click()`);
   await until("the tracks in slate", `${firstTrack} === "#4e6e8e"`);

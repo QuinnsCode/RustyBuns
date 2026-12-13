@@ -1,0 +1,48 @@
+{
+  "id": "led",
+  "name": "LED (light-emitting diode)",
+  "kind": "component",
+  "unit": "semis",
+  "level": "intro",
+  "nephew": "An LED is a tiny waterfall for electrons. Each one tumbles down a step inside the crystal, and the energy of the fall comes out as a flash of light. A small step gives red light, a big step gives blue, and the step size is baked into what the crystal is made of.",
+  "pitch": "The LED makes the band gap visible: the colour is the gap, so students can read quantum mechanics off a part that costs a few cents. It also teaches current limiting, the most common beginner mistake, and shows up in every pedal and mixer as an indicator, a clipping diode and an opto-isolator.",
+  "how": [
+    "An LED is a pn junction made from a semiconductor with a direct band gap, such as gallium arsenide phosphide, aluminium gallium indium phosphide or indium gallium nitride. Forward bias pushes electrons from the n side and holes from the p side into the junction, where they meet and recombine. Each recombination releases the band-gap energy.",
+    "In silicon, which has an indirect band gap, that energy almost always goes into lattice vibrations, which is heat. To emit a photon, an electron also has to give up momentum, and in silicon the lowest conduction state and highest valence state sit at different momenta. In direct-gap materials they line up, so an electron can drop straight down and emit light. That is why LEDs aren't made of plain silicon.",
+    "The photon's energy is close to the band gap, so the colour follows from the material: E = h f, or in handy units, wavelength in nanometres is about 1240 divided by the energy in electron-volts. A red LED near 630 nm has a gap of about 2 eV; a blue one near 460 nm needs about 2.7 eV. Blue was hard to make until gallium nitride growth was cracked in the early 1990s, work that won the 2014 Nobel Prize in Physics.",
+    "The forward voltage tracks the band gap: about 1.8 to 2.2 V for red, yellow and older greens, and about 2.8 to 3.4 V for blue, white and bright greens. Because it is still a diode with an exponential curve, a small change in voltage gives a huge change in current, so LEDs are driven at a set current with a series resistor or a current source, never straight from a voltage.",
+    "White LEDs are blue LEDs coated with a yellow phosphor that absorbs some of the blue and glows yellow; the mix looks white. Brightness rises with current, but so does heat, and heat both dims the LED and shifts its colour. LEDs are dimmed with PWM, switching fully on and off faster than the eye can see, which keeps the colour steady.",
+    "LEDs also work backwards, weakly: light on the junction makes a small current, like a photodiode. And their reverse voltage rating is low, often only 5 V, so they need protecting from reverse voltage in some circuits."
+  ],
+  "numbers": [
+    { "what": "Red LED forward voltage", "value": "1.8 to 2.2 V" },
+    { "what": "Blue or white forward voltage", "value": "2.8 to 3.4 V" },
+    { "what": "Indicator current", "value": "2 to 20 mA", "note": "modern high-brightness ones are bright at 1 to 2 mA" },
+    { "what": "Typical max reverse voltage", "value": "5 V" },
+    { "what": "Photon energy to wavelength", "value": "lambda in nm = 1240 / E in eV" },
+    { "what": "Red, about 630 nm", "value": "about 2.0 eV" }
+  ],
+  "maths": [
+    { "name": "Series resistor", "formula": "R = (Vsupply - Vf) / I", "means": "From 9 V with a 2 V red LED at 5 mA: R = 7 / 0.005 = 1400 ohms, so use 1.5 kilohms." },
+    { "name": "Photon energy", "formula": "E = h c / lambda", "means": "h is Planck's constant, c the speed of light, lambda the wavelength. Shorter wavelength means more energy per photon, which needs a bigger band gap." },
+    { "name": "Resistor power", "formula": "P = I^2 R", "means": "At 20 mA through 470 ohms, 0.19 W: a quarter-watt resistor is just enough." }
+  ],
+  "sound": "Every pedal's on light is an LED, but LEDs also shape sound: a pair of red LEDs back to back clip at about 1.7 to 2 V, louder and harder than silicon diodes, a classic overdrive mod. Paired with a light-dependent resistor, an LED makes the vactrols inside optical compressors, tremolos and the low-pass gates of modular synths, and an LED shines the light in an optical S/PDIF cable.",
+  "lab": "Wire a red LED and a 1 kilohm resistor in series to a 9 V battery and measure the voltage across the LED; then do the same with a blue or white one and compare. Divide 1240 by the red reading to estimate its wavelength. Now put a pair of red LEDs back to back as the clipping pair in a breadboard overdrive or in Q Builder, and hear it get louder and harder than with 1N4148s.",
+  "mistakes": [
+    "An LED needs a resistor or current source; connecting it straight across a battery will burn it out or flatten the battery.",
+    "The long leg is the anode (positive); the flat edge on the rim marks the cathode.",
+    "Higher forward voltage doesn't mean a brighter LED; it means a bigger band gap, which is a bluer colour.",
+    "White LEDs aren't white emitters; they are blue chips under a yellow phosphor.",
+    "LEDs don't last forever: heat from too much current dims them years early."
+  ],
+  "examples": ["5 mm red LED (about 2 V)", "5 mm blue LED (about 3 V)", "3 mm green indicator", "WS2812B (addressable RGB)", "TLHR5400 (Vishay red)", "IR LED, 940 nm"],
+  "needs": ["diode", "photon", "energy-bands"],
+  "lessons": ["bands", "pn-junction", "diode-drop", "clipping", "ohms-law"],
+  "sources": [
+    { "title": "SparkFun: Light-Emitting Diodes (LEDs)", "href": "https://learn.sparkfun.com/tutorials/light-emitting-diodes-leds" },
+    { "title": "Wikipedia: Light-emitting diode", "href": "https://en.wikipedia.org/wiki/Light-emitting_diode" },
+    { "title": "OpenStax University Physics 3, 9.7 Semiconductor Devices", "href": "https://openstax.org/books/university-physics-volume-3/pages/9-7-semiconductor-devices" },
+    { "title": "OpenStax University Physics 3, 6.2 Photoelectric Effect", "href": "https://openstax.org/books/university-physics-volume-3/pages/6-2-photoelectric-effect" }
+  ]
+}

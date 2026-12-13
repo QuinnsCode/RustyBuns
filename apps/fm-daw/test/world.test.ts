@@ -25,7 +25,7 @@ import { seshDesk } from "../src/mixer.ts";
 import { randomAvatar, type Avatar } from "@rustybuns/util/avatar";
 import { mulberry32 } from "@rustybuns/util";
 import { may, remotePlayer, studioTools } from "../src/studio/agent.ts";
-import { mcpAnswer } from "../src/studio/mcp.ts";
+import { mcpAnswer } from "@rustybuns/util/mcp";
 import { roomWith } from "../src/studio/instrument.ts";
 import { facing, mutePeer, muteRoom, noMutes, sounds } from "../src/studio/mute.ts";
 import { handsUp, marks, words } from "../src/studio/hands.ts";
@@ -630,8 +630,10 @@ test("jam room: whoever sits at the keys has their palms on the keys, short arms
 test("jam room: people are the realistic human body, a head about an eighth of their height on a real neck, sat on the stool and standing to their full height", () => {
   for (const seed of [1, 2, 3]) {
     const fig = figure(randomAvatar(mulberry32(seed)), null), head = new THREE.Vector3();
-    // one skinned body with a head bone (the real hands are skinned meshes of their own)
-    const bodies = fig.group.getObjectsByProperty("type", "SkinnedMesh").filter((m) => m instanceof THREE.SkinnedMesh && m.skeleton.getBoneByName("head"));
+    // one skinned body with a head bone (the real hands are skinned meshes of their own, and the painted look's ink line
+    // is the body again on the same bones)
+    const bodies = fig.group.getObjectsByProperty("type", "SkinnedMesh").filter((m) => m instanceof THREE.SkinnedMesh && m.name !== "ink" && m.skeleton.getBoneByName("head"));
+    expect(fig.group.getObjectByName("ink")).toBeInstanceOf(THREE.SkinnedMesh);
     expect(bodies.length).toBe(1);
     const top = () => { fig.group.updateMatrixWorld(true); return new THREE.Box3().setFromObject(bodies[0]!, true); };
     fig.pose({ speed: 0, seated: false, play: null, note: false, t: 1 });
@@ -660,7 +662,8 @@ test("grants: the leader lets one play, another plays one track only, another as
   }
   const [leadId, amyId, boId] = ids;
   const lastGrants = (ws: Sock) => ws.sent.filter((m) => m.t === "grants").at(-1);
-  expect(lastGrants(bo)).toEqual({ t: "grants", grants: { who: {}, maker: leadId }, asks: {}, here: [leadId, amyId, boId], peers: expect.any(Object) });
+  // each joins the queue order (src/stamps.ts) at the bottom, as they say hello
+  expect(lastGrants(bo)).toEqual({ t: "grants", grants: { who: {}, maker: leadId, order: [leadId, amyId, boId] }, asks: {}, here: [leadId, amyId, boId], peers: expect.any(Object) });
   expect(Object.values(lastGrants(bo).peers).sort()).toEqual([leadId, amyId, boId].sort());   // each live-line peer's person
   said(lead, { t: "init", project });
   said(lead, { t: "floor", state: "held" });                       // Hold: only the leader, until they grant
@@ -715,7 +718,8 @@ test("grants: the leader lets one play, another plays one track only, another as
   // the grants go to the bucket with the groove and come back after a reset
   for (const ws of [amy, bo, lead]) first.leave(ws);
   await settle();
-  expect(JSON.parse(bucket.get(`sesh/${room}.json`)!).grants).toEqual({ who: { [amyId]: ["play", "mix"] }, maker: leadId });
+  // the backup keeps the queue order beside the grants
+  expect(JSON.parse(bucket.get(`sesh/${room}.json`)!).grants).toEqual({ who: { [amyId]: ["play", "mix"] }, maker: leadId, order: [leadId, amyId, boId] });
   const fresh = await setup(worldEnv, room);
   const back = (await fresh.join({}, "c".repeat(32))).ws;
   fresh.world.webSocketMessage(back, JSON.stringify({ t: "hello", key: "c".repeat(48), name: "" }));
@@ -908,7 +912,7 @@ test("jam room agent: no grant, it raises its hand; the leader says yes, and it 
   pump();
   const tools = studioTools(bot.player);
   const call = async (name: string, args: object = {}) => {
-    const r = await mcpAnswer(tools, { id: 1, method: "tools/call", params: { name, arguments: args } });
+    const r = await mcpAnswer(tools, { id: 1, method: "tools/call", params: { name, arguments: args } }, { name: "qollab-studio", version: "0.1.0" });
     pump();
     return JSON.parse((r as { result: { content: { text: string }[] } }).result.content[0].text);
   };

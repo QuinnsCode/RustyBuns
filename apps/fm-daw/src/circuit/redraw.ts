@@ -78,7 +78,7 @@ function points(el: string, u: number): Pt[] {
 function segments(el: string): Seg[] {
   const d = /class="sch-trace-path" d="([^"]*)"/.exec(el)?.[1] ?? "";
   const pts = [...d.matchAll(/[ML]\s*(-?[\d.]+)[ ,](-?[\d.]+)/g)].map((m) => ({ x: Number(m[1]), y: Number(m[2]) }));
-  return pts.slice(1).map((p, i): Seg => [pts[i], p]).filter(([a, b]) => !near(a, b));
+  return pts.slice(1).flatMap((p, i): Seg[] => (near(pts[i], p) ? [] : [[pts[i], p]]));
 }
 
 /** One net's wires as a graph: segments cut wherever another's end or a pin sits on them, each stretch once. */
@@ -223,8 +223,8 @@ function straighten(path: Pt[]): Seg[] {
 export function redraw(svg: string, board: BoardId, edits: readonly Edit[]): string {
   if (!edits.length || !svg) return svg;
   const stock: unknown[] = Array.isArray(BOARDS[board]) ? BOARDS[board] : [], now = editedJson(board, edits);
-  const ports = (els: unknown[]) => els.map((e) => check(Port, e)).filter((p) => p !== null);
-  const comps = (els: unknown[]) => els.map((e) => check(Component, e)).filter((c) => c !== null);
+  const ports = (els: unknown[]) => els.flatMap((e) => check(Port, e) ?? []);
+  const comps = (els: unknown[]) => els.flatMap((e) => check(Component, e) ?? []);
   const grounds = new Set(now.flatMap((e) => { const n = check(Net, e); return n?.is_ground ? [n.subcircuit_connectivity_map_key] : []; }));
   const before = ports(stock), after = ports(now), keyNow = new Map(after.map((p) => [p.source_port_id, p.subcircuit_connectivity_map_key]));
 
@@ -269,7 +269,7 @@ export function redraw(svg: string, board: BoardId, edits: readonly Edit[]): str
 
   // A net label or ground symbol that sat only on wire now gone goes with it, and so does a pin's name beside it.
   const live = [...wires.values()].flat(), alive = [...keptPins, ...live.flat()];
-  const orphaned = new Set(boxes.filter((b) => dead.some((p) => inside(p, b, 1)) && !alive.some((p) => inside(p, b, 1))).map((b) => b.id));
+  const orphaned = new Set(boxes.flatMap((b) => (dead.some((p) => inside(p, b, 1)) && !alive.some((p) => inside(p, b, 1)) ? [b.id] : [])));
   const beside = (p: Pt, segs: Seg[]) => segs.some((x) => dist(p, onto(p, x)) < 2 * step);
   const unnamed = (el: string) => {
     if (!el.startsWith("<text class=\"sch-text\"") || attr(el, "fill") !== RED) return false;
@@ -284,9 +284,9 @@ export function redraw(svg: string, board: BoardId, edits: readonly Edit[]): str
     if (unnamed(el)) return false;
     return !(k && rewritten.has(k)) && !(part && erased.has(part)) && !(port && gonePorts.has(port)) && !orphaned.has(labelId(el) ?? "");
   });
-  const added: string[] = [...rewritten].filter((k) => wires.get(k)!.length).map((k) => {
+  const added: string[] = [...rewritten].flatMap((k) => {
     const segs = wires.get(k)!;
-    return trace(k, segs, segs.flat().filter((p, i, all) => all.findIndex((q) => near(p, q)) === i && degree(segs, p) > 2), u);
+    return segs.length ? [trace(k, segs, segs.flat().filter((p, i, all) => all.findIndex((q) => near(p, q)) === i && degree(segs, p) > 2), u)] : [];
   });
 
   // What is in the way, and where each net can be joined: its wires and its pins that are still on it.

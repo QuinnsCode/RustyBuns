@@ -1,0 +1,41 @@
+{
+  "id": "breadboard",
+  "name": "Solderless breadboard",
+  "kind": "component",
+  "unit": "making",
+  "level": "intro",
+  "nephew": "A breadboard is like a LEGO baseplate for circuits. Under the holes are hidden metal strips that join some holes together, so you push parts and wires in and they connect, and you can pull them out and try again as many times as you like. No glue, no heat.",
+  "pitch": "The breadboard is where students first turn a schematic into something that works, and it lets them fail cheaply and fast. Knowing exactly which holes are joined, and where breadboards stop being trustworthy, saves hours of confused debugging and is the first practical skill in the making unit.",
+  "how": [
+    "A breadboard is a plastic block with a grid of holes 0.1 inch (2.54 mm) apart, the same spacing as the legs of most through-hole chips and parts. Under each group of holes is a springy metal clip, usually nickel-plated phosphor bronze, that grips a lead pushed in and connects it to the others in that clip.",
+    "In the main area, each short row of five holes is one connection, called a node. A gap runs down the middle so a chip in a DIP package can straddle it, with each leg landing in its own five-hole row. Along the long edges are power rails: long strips marked red and blue, meant for the positive supply and ground.",
+    "The rails on some full-size boards are split halfway along, so the left half and right half aren't joined. A gap in the red or blue line is the hint. Many first circuits 'don't work' because power only reaches half the board; check with a meter or add a jumper across the split.",
+    "Building well is mostly tidiness. Use solid 22 AWG wire (stranded wire frays in the clips), cut jumpers to length so they lie flat, and use colours by meaning: red for positive, black or blue for ground. Put a 100 nF capacitor across the supply right next to each chip. Lay the circuit out like its schematic, so you can check one against the other.",
+    "Breadboards have limits. Each clip has a few milliohms to tens of milliohms of contact resistance, adjacent rows have a few picofarads of capacitance between them, and long jumpers add inductance. That is fine for audio and slow logic, but above a few megahertz, or with fast switching edges, it causes ringing and odd behaviour. Most boards are rated around 1 A and a few tens of volts.",
+    "Contacts wear out and get loose, especially after thick leads have been pushed in. An intermittent fault that comes and goes when you press the board is often a tired clip. Move the part one row over. When a design works and needs to last, move it to stripboard or a printed circuit board."
+  ],
+  "numbers": [
+    { "what": "Hole pitch", "value": "2.54 mm (0.1 inch)" },
+    { "what": "Holes joined per terminal strip", "value": "5" },
+    { "what": "Common sizes", "value": "400 and 830 tie points", "note": "half and full size" },
+    { "what": "Wire that fits best", "value": "22 AWG solid", "note": "about 0.64 mm diameter" },
+    { "what": "Capacitance between neighbouring rows", "value": "a few pF" },
+    { "what": "Typical current rating", "value": "about 1 A per contact" }
+  ],
+  "maths": [],
+  "sound": "Most pedal and synth ideas start on a breadboard: a fuzz, an op-amp boost or a 555 oscillator can be tried and retuned in minutes by swapping resistors and capacitors. Long loose wires can pick up hum and radio, so a noisy breadboard build isn't always a sign the circuit is noisy.",
+  "lab": "Take a meter in continuity (beep) mode and probe the board: find which holes beep together in the middle area, down the rails, and whether the rails are split halfway. Draw a map. Then build an LED with a 1 kilohm resistor from a 9 V battery, then a TL072 buffer that passes a phone's audio to headphones. Before powering, trace every wire against the schematic with your finger. In Q Builder, lay the same circuit out first and compare.",
+  "mistakes": [
+    "Holes in a row are not all joined across the centre gap; each side is its own five-hole strip.",
+    "Power rails don't always run the full length; check for a split halfway on long boards.",
+    "Putting both legs of a part into the same five-hole row shorts it out; the part does nothing.",
+    "A circuit that works on a breadboard can fail at high frequency on it; the board's stray capacitance and loose contacts are part of the circuit."
+  ],
+  "examples": ["830 tie-point breadboard", "400 tie-point half breadboard", "22 AWG solid jumper wire kit"],
+  "needs": ["schematic-reading"],
+  "lessons": ["series-parallel", "pedal-floor"],
+  "sources": [
+    { "title": "SparkFun: How to Use a Breadboard", "href": "https://learn.sparkfun.com/tutorials/how-to-use-a-breadboard" },
+    { "title": "Wikipedia: Breadboard", "href": "https://en.wikipedia.org/wiki/Breadboard" }
+  ]
+}

@@ -1,8 +1,14 @@
 // What the queue's search box matches on. Pure, so it's tested without a DOM.
 
+import { arr, check, field, int, maybe, obj, opt, str, type Of } from "@rustybuns/util/guard";
+
 // the bits of a GitHub issue the office sends its pages (the Issues board's own list)
 // (the office trims each body to 4000 characters and sends no comments)
-export type Issue = { number: number; title?: string; body?: string; labels?: { name: string }[] };
+const text = opt(str(Infinity, { min: 0 }));
+export const Issue = obj({ number: int(1, 1e9), title: text, body: text, labels: opt(arr(obj({ name: str(Infinity, { min: 0 }) }), 1000, { drop: true })) });
+export type Issue = Of<typeof Issue>;
+// a list, or none (a board still loading); a wrong-shaped issue in it is left out
+const Items = obj({ items: arr(maybe(Issue), 100_000) });
 
 // one issue's searchable text: its title, body and labels
 export function issueText(i: Issue): string {
@@ -28,9 +34,8 @@ const ISSUES_MSG = /^\{"t":"(?:welcome|floor\.enter|gh\.issues)"/;
 export function issuesIn(data: unknown): Issue[] | undefined {
   if (typeof data !== "string" || !ISSUES_MSG.test(data)) return;
   try {
-    const msg = JSON.parse(data);
-    const items = (msg.t === "gh.issues" ? msg.state : msg.issues)?.items;
-    return Array.isArray(items) ? items : undefined;
+    const msg: unknown = JSON.parse(data);
+    return check(Items, field(msg, field(msg, "t") === "gh.issues" ? "state" : "issues"))?.items.filter((i) => i !== undefined);
   } catch {
     return;
   }

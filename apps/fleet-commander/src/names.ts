@@ -3,7 +3,7 @@
 // Our own setting: a navy of wedge destroyers against a ragged frontier rising. No borrowed names.
 
 export type Side = "navy" | "rim";
-export type ShipKind = "dreadnought" | "destroyer" | "frigate" | "sensor" | "corvette" | "cruiser" | "carrier" | "station" | "bulwark" | "minelayer";
+export type ShipKind = "dreadnought" | "destroyer" | "frigate" | "sensor" | "corvette" | "cruiser" | "carrier" | "station" | "bulwark" | "minelayer" | "tender";
 export type Role = "interceptor" | "bomber" | "escort" | "scout";
 
 export const SIDE_NAME: Record<Side, string> = { navy: "The Duskwing Fleet", rim: "The Lumidian Liberation" };
@@ -19,7 +19,11 @@ export const SHIP_NAME: Record<ShipKind, string> = {
   station: "Orbital bastion",
   bulwark: "Tidewall bulwark",
   minelayer: "Sower minelayer",
+  tender: "Provender tender",
 };
+
+/** The navy's tenders, named as they are called in (`callTender`). The Liberation's take its ship names. */
+export const TENDER_NAMES = ["Patience", "Long Haul", "Larder", "Quiet Hand", "Wellspring", "Ballast"] as const;
 
 /** The Liberation captain holding each system of the chase (CHAIN, src/chase/campaign.ts), who hails you before its
  *  anchorage. Invented names, one a system. */

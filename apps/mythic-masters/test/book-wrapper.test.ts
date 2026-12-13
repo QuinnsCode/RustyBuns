@@ -40,6 +40,7 @@ test.skipIf(!chromePath())("pause, the field chart and the line-up all open in t
 
       await sees("the walk", "!!mythicMasters.journey.state() && !document.querySelector('#worldHud')?.hidden");
       expect((await ink()).pages).toEqual([]); // walking, no page is open
+      await tab.eval("mythicMasters.world.peace(true)"); // no wild one walks up and starts a fight while the Book is tested
 
       // pause: the cog over the walk opens Settings as a page of the Book
       await click(tab, ".controls-host .gc-cog");
@@ -59,6 +60,18 @@ test.skipIf(!chromePath())("pause, the field chart and the line-up all open in t
       for (let i = 0; i < 10 && !(await tab.eval<boolean>(JOURNAL)); i++) { await tabKey(); for (let k = 0; k < 20 && !(await tab.eval<boolean>(JOURNAL)); k++) await Bun.sleep(150); }
       await onPage("the line-up", "journal");
       expect(await tab.eval<boolean>("!!document.querySelector('#journalBody .lineup')")).toBe(true);
+
+      // a bound beast's folio on the same leaf: its column is the paper's width, not its longest line's (#7814)
+      await tab.eval("mythicMasters.journey.tab('bestiary'); mythicMasters.journey.folio('hodag')");
+      await sees("the hodag's folio", "!!document.querySelector('#journalBody .folio')");
+      await onPage("the hodag's folio", "journal");
+
+      // shut mid-turn: a chapter's leaf is still swinging when the book closes, and the page that turns away carries
+      // none of it (#7920: its frozen strips hung on the closing sheet as fifteen more tomes)
+      const stuck = await tab.eval<number>("document.querySelector('#journalTabs [data-tab=lineup]').click(); mythicMasters.journey.journal(false); document.querySelectorAll('.turning-page .turning').length");
+      expect({ size: size.name, stuck }).toEqual({ size: size.name, stuck: 0 });
+      await tab.eval("mythicMasters.journey.journal(true)");
+      await sees("the book again", JOURNAL);
 
       // back to play: Tab closes the Book on the walk
       await tabKey();

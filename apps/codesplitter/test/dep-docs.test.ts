@@ -20,6 +20,11 @@ test("detects manifests in a polyglot repo and workspace members, with lockfiles
   expect(by["README.md"]).toBeUndefined();
 });
 
+test("a root package.json with a non-text workspace entry still marks the members its text entries name", () => {
+  const files = detectDependencyFiles(["package.json", "packages/a/package.json"], pkg({ workspaces: [1, "packages/*"] }));
+  expect(files.find((f) => f.path === "packages/a/package.json")!.member).toBe("package.json");
+});
+
 const base = pkg({ dependencies: { x: "^1.0.0", y: "^1.0.0" } });
 const main = pkg({ dependencies: { x: "^1.3.0", y: "^1.1.0" } });
 const branch = pkg({ dependencies: { x: "^2.0.0", y: "^1.2.0" } });

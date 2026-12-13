@@ -24,7 +24,7 @@ const MIN_SECRET = 16;
 const MIN_HIDDEN = 6;
 
 /** The private lines' texts long enough to look for. */
-const quotable = (hidden: Iterable<string>) => new Set([...hidden].map((h) => h.trim()).filter((h) => h.length >= MIN_HIDDEN));
+const quotable = (hidden: Iterable<string>) => new Set(Iterator.from(hidden).map((h) => h.trim()).filter((h) => h.length >= MIN_HIDDEN));
 
 /**
  * `text` without the lines that quote a private line the run read (#3637): an agent's reply goes into

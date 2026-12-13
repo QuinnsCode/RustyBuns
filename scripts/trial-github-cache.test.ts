@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { int, nul, obj, str } from "../packages/util/src/guard.ts";
 import { Cache, cacheKey, DAY, overBudget, parseRate, rateLine } from "./trial-github-cache.ts";
 
 test("cache keys: readable, stable, and apart for any differing part", () => {
@@ -18,20 +19,26 @@ test("cache keys: readable, stable, and apart for any differing part", () => {
   expect(cacheKey("search", "../../etc/passwd")).not.toContain("..");
 });
 
-test("cache: TTL, null kept apart from a miss, --fresh reads nothing", () => {
+const Stars = obj({ stars: int(0, 1e9) });
+const Pkg = nul(obj({ name: str() }));
+
+test("cache: TTL, null kept apart from a miss, a value of another shape is a miss, --fresh reads nothing", () => {
   const dir = mkdtempSync(join(tmpdir(), "trial-cache-"));
   let now = 1_000_000;
   const c = new Cache(dir, false, () => now);
   c.set("meta/x.json", { stars: 3 });
   c.set("pkg/y.json", null);
   now += DAY - 1;
-  expect(c.get<{ stars: number }>("meta/x.json", DAY)).toEqual({ stars: 3 });
-  expect(c.get("pkg/y.json")).toBeNull();
-  expect(c.get("pkg/missing.json")).toBeUndefined();
+  expect(c.get("meta/x.json", Stars, DAY)).toEqual({ stars: 3 });
+  expect(c.get("pkg/y.json", Pkg)).toBeNull();
+  expect(c.get("pkg/missing.json", Pkg)).toBeUndefined();
+  // an older run wrote another shape under the key: asked again, never handed on
+  expect(c.get("meta/x.json", obj({ stars: str() }), DAY)).toBeUndefined();
+  expect(c.get("pkg/y.json", Stars)).toBeUndefined();
   now += 2;
-  expect(c.get<{ stars: number }>("meta/x.json", DAY)).toBeUndefined();
-  expect(c.get<{ stars: number }>("meta/x.json")).toEqual({ stars: 3 }); // no TTL: keyed by pushed_at instead
-  expect(new Cache(dir, true, () => now).get("pkg/y.json")).toBeUndefined();
+  expect(c.get("meta/x.json", Stars, DAY)).toBeUndefined();
+  expect(c.get("meta/x.json", Stars)).toEqual({ stars: 3 }); // no TTL: keyed by pushed_at instead
+  expect(new Cache(dir, true, () => now).get("pkg/y.json", Pkg)).toBeUndefined();
 });
 
 const bucket = (remaining: number) => ({ limit: 5000, used: 5000 - remaining, remaining, reset: Date.UTC(2026, 9, 12, 13, 28) / 1000 });

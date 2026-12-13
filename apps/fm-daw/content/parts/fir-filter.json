@@ -1,0 +1,48 @@
+{
+  "id": "fir-filter",
+  "name": "FIR filter",
+  "kind": "circuit",
+  "unit": "signals",
+  "level": "core",
+  "nephew": "An FIR filter is a recipe for blending the last few moments of sound: take a bit of right now, a bit of a moment ago, a bit of the moment before that, and add them up. Averaging the last ten samples, like averaging your last ten test scores, smooths out sudden jumps, and that's a simple treble cut.",
+  "pitch": "The finite impulse response filter is the most direct link between an equation and a sound: a list of numbers multiplied against the last few samples. It introduces convolution, impulse responses and linear phase, it can never go unstable, and the same structure scales from a five-tap smoother in a microcontroller to convolution reverbs with a hundred thousand taps.",
+  "how": [
+    "An FIR filter computes each output sample as a weighted sum of the current and recent input samples: y[n] = b0 x[n] + b1 x[n-1] + ... + b(N-1) x[n-N+1]. The weights are the coefficients, or taps, and N is the number of taps. There's no feedback: outputs never feed back in. A filter like this is described completely by its list of coefficients.",
+    "Feed in a single 1 followed by zeros, an impulse, and the output is exactly the coefficient list, then zeros for ever. Hence finite impulse response. Any input is a sum of scaled, delayed impulses, so the output is a sum of scaled, delayed copies of the coefficient list. That operation is convolution: the filter convolves the input with its impulse response.",
+    "The simplest FIR is the moving average: N taps all equal to 1/N. It's a low-pass, since fast wiggles average out and slow ones pass. It's excellent in the time domain, reducing random noise while keeping a step's edge sharp, but a poor frequency filter: a slow roll-off with big ripples and complete nulls at multiples of fs / N. A 48-tap average at 48 kHz has nulls at 1 kHz, 2 kHz, 3 kHz and so on.",
+    "For a sharp low-pass you'd want the impulse response of an ideal one, a sinc, but that's infinitely long. Windowed-sinc design cuts it to N taps and tapers the ends with a window such as Hann or Blackman to tame the ripples. More taps give a steeper transition: with a Blackman window the transition is roughly 4 fs / N wide, so a 1 kHz transition at 48 kHz takes about 200 taps. The Parks-McClellan method finds optimal coefficients for a given spec.",
+    "If the coefficients are symmetric, the filter delays every frequency by the same amount, (N - 1) / 2 samples. That's linear phase: the waveform's shape is kept, only shifted in time. Analog and IIR filters can't do this. Linear-phase EQs and crossovers in DAWs and speaker processors use it, at the price of latency and, for steep low-frequency filters, audible pre-ringing before transients.",
+    "The cost is arithmetic: N multiply-adds per output sample. A 200-tap filter at 48 kHz is 9.6 million a second per channel, easy for a modern CPU or DSP, which have single-cycle multiply-accumulate instructions for exactly this. Very long filters, like a two-second reverb impulse response (96,000 taps at 48 kHz), use FFT-based fast convolution instead, which turns the work into multiplying spectra block by block."
+  ],
+  "numbers": [
+    { "what": "Delay of a symmetric FIR", "value": "(N - 1) / 2 samples", "note": "the same for every frequency" },
+    { "what": "Moving-average nulls", "value": "every multiple of fs / N" },
+    { "what": "Taps for a 1 kHz transition at 48 kHz", "value": "about 200", "note": "Blackman window" },
+    { "what": "200 taps at 48 kHz", "value": "9.6 million multiply-adds per second" },
+    { "what": "2 s reverb impulse at 48 kHz", "value": "96,000 taps" }
+  ],
+  "maths": [
+    { "name": "FIR equation", "formula": "y[n] = sum from k = 0 to N-1 of b[k] x[n - k]", "means": "Each output is the last N inputs weighted by the N coefficients." },
+    { "name": "Moving average", "formula": "b[k] = 1 / N for every k", "means": "The plainest low-pass; nulls at fs / N and its multiples." },
+    { "name": "Linear-phase delay", "formula": "delay = (N - 1) / 2 samples", "means": "For symmetric coefficients every frequency is delayed by this same amount." },
+    { "name": "Rough tap count", "formula": "N is about 4 fs / transition width", "means": "For a Blackman-windowed sinc. A sharper filter needs proportionally more taps." }
+  ],
+  "sound": "FIR filters live inside every sigma-delta converter's decimation and interpolation stages, in linear-phase EQs and crossovers, in speaker and room correction, and in convolution reverbs and guitar-cabinet simulators, where a recorded impulse response of a room or a speaker cabinet becomes a filter that makes any sound seem to be played there.",
+  "lab": "In a browser, load a short sound into a Web Audio buffer and write a loop that replaces each sample with the average of the last 8. Listen: duller. Try 32 and 128 taps and hear it darken, then play a slow sine sweep through it and find the nulls at fs / N. For the big version, use a ConvolverNode: record a hand clap in a stairwell on your phone, trim it, load it as the node's buffer and play your voice through it. You've built a convolution reverb, a FIR with tens of thousands of taps.",
+  "mistakes": [
+    "An FIR filter isn't always linear phase; only symmetric (or antisymmetric) coefficients give that.",
+    "A moving average isn't a good frequency filter; it smooths time well but has weak stop-band rejection and fixed nulls.",
+    "Linear phase isn't automatically better-sounding; it adds latency and pre-ringing that can smear transients before they happen.",
+    "More taps can't make an FIR unstable; with no feedback it can't blow up, it only costs more processing.",
+    "Convolution reverb doesn't simulate a room's physics; it replays one measured response, fixed for that source and mic position."
+  ],
+  "examples": ["Web Audio ConvolverNode", "ADAU1701 SigmaDSP", "CMSIS-DSP arm_fir_f32"],
+  "needs": ["sampling-nyquist", "frequency-and-spectrum", "fourier"],
+  "lessons": ["tone-stack", "firmware"],
+  "sources": [
+    { "title": "The Scientist and Engineer's Guide to DSP, chapter 15: Moving average filters", "href": "https://www.dspguide.com/ch15.htm" },
+    { "title": "The Scientist and Engineer's Guide to DSP, chapter 16: Windowed-sinc filters", "href": "https://www.dspguide.com/ch16.htm" },
+    { "title": "Wikipedia: Finite impulse response", "href": "https://en.wikipedia.org/wiki/Finite_impulse_response" },
+    { "title": "MDN: ConvolverNode", "href": "https://developer.mozilla.org/en-US/docs/Web/API/ConvolverNode" }
+  ]
+}

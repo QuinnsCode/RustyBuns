@@ -1,0 +1,83 @@
+{
+  "id": "kyubi",
+  "fate": "free",
+  "cave": {
+    "region": "kanto-and-nasu",
+    "how": "Under the sulphur field at Nasu, below the killing stone. Deepcut asked for a lease on the field. The stone split in two the week the survey stakes went in, and the fox went out through the crack."
+  },
+  "docs": [
+    {
+      "id": "tamamo-tale",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Medieval storytellers and the Noh stage",
+      "title": "Tamamo-no-Mae and the killing stone",
+      "when": "Written down from the 14th and 15th centuries",
+      "text": "A court lady called Tamamo-no-Mae came to the court of the retired Emperor Toba. She was the most beautiful and the most learned woman in the palace, and the emperor loved her. Then he fell ill and no doctor could help. The court diviner, Abe no Yasunari, saw that she was a fox with nine tails, the same fox that had ruined kings in India and China. Unmasked, she fled east to the plain of Nasu. Warriors chased her there and brought her down, and her spirit went into a great stone that killed any bird or beast that came near it. Years later the monk Gennō spoke to the stone and broke it, and the spirit was at peace. The stone, the Sesshō-seki, still lies among the sulphur vents at Nasu. In March 2022 it was found split in two.",
+      "sources": [
+        "Tamamo no Mae sōshi, a Muromachi-period illustrated tale (otogizōshi)",
+        "Sesshōseki (The Killing Stone), a Noh play, 15th century",
+        "Shanhai jing (Classic of Mountains and Seas), for the older Chinese nine-tailed fox"
+      ]
+    },
+    {
+      "id": "nasu-lease",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Pruitt, surveyor",
+      "title": "Survey note, Nasu sulphur field",
+      "when": "Early spring",
+      "text": "Nasu field. Seam reading under the large stone is high. Hum at 41 cycles a second. Gas at the vents is above limits. Birds do not land on the stone. Stakes 1 to 9 placed on Monday. On Thursday the stone was in two pieces. No charge was used. Shrine staff say the stone is old and cracks are natural. Second map shows fox prints going north from the crack. Nine trails, then one. NOTE: Lease request withdrawn. The second map is not filed."
+    },
+    {
+      "id": "stone-song",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Granny Tallow",
+      "title": "When the stone opens",
+      "when": "Sung at the north road",
+      "text": "The stone was a door and the door was shut.\nThe company tapped it and the door went wide.\nWe did not let her out. Nobody lets her out.\nShe walked past our candles and the candles bent.\nNine tails on the snow, then one, then none.\nWe call her the Lady and we do not follow.\nCount her free. Count one. Count her gone."
+    },
+    {
+      "id": "split-stone-clipping",
+      "kind": "clipping",
+      "from": "believers",
+      "by": "Cut from a Tochigi paper, pinned at a campfire",
+      "title": "Legendary stone found split",
+      "when": "March 2022",
+      "text": "Visitors to the Sesshō-seki at Nasu found the famous killing stone broken in two this week. Local officials say rain and cold had widened a crack that had been there for years. Some online said the fox had come out. A believer at the campfire wrote under it in pencil: the cracks are natural, they told us. Ask them who staked the field."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Sangoku yoko zue 三国妖狐図会 (The Magic Fox of Three Countries) (BM 2008,3037.07005 1).jpg",
+      "what": "A scene from The Magic Fox of Three Countries, Utagawa Kuniyoshi's print series on the nine-tailed fox's story",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Sangoku_yoko_zue_%E4%B8%89%E5%9B%BD%E5%A6%96%E7%8B%90%E5%9B%B3%E4%BC%9A_(The_Magic_Fox_of_Three_Countries)_(BM_2008,3037.07005_1).jpg",
+      "artist": "Print artist: Utagawa Kuniyoshi (歌川国芳) Published by: Iseya Chusuke Published by: Echizenya Hachiemon",
+      "license": "Public domain"
+    },
+    {
+      "file": "File:Splited Sessho-Seki.jpg",
+      "what": "The Sesshō-seki at Nasu, Tochigi, after it split in 2022",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Splited_Sessho-Seki.jpg",
+      "artist": "Miyuki Meinaka",
+      "license": "CC BY-SA 4.0"
+    }
+  ],
+  "ties": [
+    {
+      "org": "deepcut",
+      "how": "Pruitt staked the Nasu field for a lease. The stone split and he kept the fox trails off the filed map."
+    },
+    {
+      "org": "underkin",
+      "how": "They watched her walk past their candles on the north road and did not follow. House name: the Lady."
+    },
+    {
+      "org": "believers",
+      "how": "A campfire keeps the newspaper cutting of the split stone, with a question pencilled under it."
+    }
+  ]
+}

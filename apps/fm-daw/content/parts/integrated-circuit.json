@@ -1,0 +1,48 @@
+{
+  "id": "integrated-circuit",
+  "name": "Integrated circuit (how a chip is made)",
+  "kind": "component",
+  "unit": "semis",
+  "level": "intro",
+  "nephew": "A chip is a whole city of tiny switches and wires printed onto a fingernail of silicon, the way a photo is printed onto paper. Instead of building each switch by hand, you print millions or billions at once, layer by layer, with light.",
+  "pitch": "The integrated circuit is the reason electronics became cheap, small and everywhere. Teaching how a chip is made, from sand to wafer to photolithography to package, links the doping and junction physics of the course to the op-amps, timers and processors students will use. It also explains why a chip has the limits it has: voltages, static sensitivity and heat.",
+  "how": [
+    "It starts with sand, silicon dioxide. It's refined into silicon so pure that impurities are below a part in a billion, melted, and grown into a single crystal by slowly pulling a seed out of the melt. The crystal is sliced into wafers, today mostly 300 mm across and under a millimetre thick, and polished to a mirror finish.",
+    "The key step is photolithography. The wafer is coated with a light-sensitive resist, and light is shone through a mask carrying the pattern of one layer. Where the light hits, the resist changes and can be washed away. The exposed silicon can then be etched, oxidised, or doped by firing ions into it. The resist is stripped and the next layer begins. Modern chips take dozens of mask layers and hundreds of steps over a few months.",
+    "Every part is made from the same few materials. Doping makes the transistors' n and p regions and resistors. Thin silicon dioxide makes MOSFET gates and capacitors. Layers of copper or aluminium wiring, separated by insulating glass, connect everything above the transistors: a modern processor can have more than ten such wiring layers.",
+    "Smaller features mean more transistors, faster switching and lower power per switch, which drove Moore's observation that transistor counts double about every two years. The first microprocessor, the Intel 4004 of 1971, had about 2300 transistors; large chips today have tens of billions. The smallest patterns are now printed with extreme ultraviolet light at 13.5 nm.",
+    "Finally the wafer is tested, sawn into dies, and each good die is glued into a package, with fine wires or solder bumps connecting its pads to the pins. The package carries heat away and protects the die. Analog chips like the TL072 or NE555 are made on older, larger processes because they need higher voltages and matched parts, not tiny ones.",
+    "The first integrated circuits were made in 1958 by Jack Kilby at Texas Instruments, in germanium with hand-attached wires, and in 1959 by Robert Noyce at Fairchild, in silicon with flat printed wiring using the planar process. Noyce's planar approach is the one every chip still follows."
+  ],
+  "numbers": [
+    { "what": "Modern wafer diameter", "value": "300 mm" },
+    { "what": "Intel 4004 (1971) transistors", "value": "about 2300" },
+    { "what": "Large modern chips", "value": "tens of billions of transistors" },
+    { "what": "EUV lithography wavelength", "value": "13.5 nm" },
+    { "what": "Moore's law pace", "value": "doubling about every 2 years", "note": "historical trend, slowing" },
+    { "what": "NE555 timer", "value": "about 25 transistors" }
+  ],
+  "maths": [
+    { "name": "Moore's law", "formula": "N(t) = N0 2^(t / 2)", "means": "N0 is the transistor count in a starting year, t the years since. From 2300 in 1971, fifty years at that pace gives about 77 billion." },
+    { "name": "Smallest printable feature", "formula": "CD = k1 lambda / NA", "means": "Rayleigh's criterion for lithography: lambda is the light wavelength, NA the lens's numerical aperture, k1 a process factor. Shorter light and wider lenses print smaller lines." },
+    { "name": "Dies per wafer, roughly", "formula": "N = pi r^2 / A", "means": "r is wafer radius, A the die area; edges waste a little more. A 300 mm wafer holds about 700 dies of 100 mm^2." }
+  ],
+  "sound": "Almost every box in a signal chain is mostly chips: op-amps like the TL072 and NE5532 in pedals and mixers, delay chips like the PT2399, power amp chips like the LM386 and TDA7297, and the codecs, DSPs and microcontrollers that turn sound into numbers and back. A chip's process sets its noise, its supply voltage, and therefore its headroom.",
+  "lab": "Look at chips with a cheap USB microscope or a phone macro lens: read the markings on a TL072 or NE555 and find its datasheet. If you can, see an old EPROM with a quartz window, where the die is visible. Then build an NE555 blinker from its datasheet on a breadboard, and in Q Builder open the inside of an op-amp to see the transistors the package hides.",
+  "mistakes": [
+    "Chips are not made one transistor at a time; every transistor on a layer is printed at once.",
+    "Smaller isn't always better: power and audio chips use larger processes for higher voltages and lower noise.",
+    "The package is not the chip; the die inside is often a few millimetres across.",
+    "The node name, like '3 nm', is now a marketing label rather than the size of any actual feature.",
+    "Chips can be killed by static without any visible damage; handle them grounded."
+  ],
+  "examples": ["NE555", "TL072", "NE5532", "LM386", "CD4049UBE", "74HC00", "PT2399", "ATmega328P", "RP2040"],
+  "needs": ["diode", "bjt", "mosfet"],
+  "lessons": ["silicon", "doping", "pn-junction", "op-amp", "microcontroller"],
+  "sources": [
+    { "title": "Wikipedia: Integrated circuit", "href": "https://en.wikipedia.org/wiki/Integrated_circuit" },
+    { "title": "SparkFun: Integrated Circuits", "href": "https://learn.sparkfun.com/tutorials/integrated-circuits" },
+    { "title": "MIT OCW 6.012 Microelectronic Devices and Circuits", "href": "https://ocw.mit.edu/courses/6-012-microelectronic-devices-and-circuits-fall-2005/" },
+    { "title": "OpenStax University Physics 3, 9.6 Semiconductors and Doping", "href": "https://openstax.org/books/university-physics-volume-3/pages/9-6-semiconductors-and-doping" }
+  ]
+}

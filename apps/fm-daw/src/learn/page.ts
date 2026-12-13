@@ -12,7 +12,7 @@ import { DOOR, ICON, iconSvg, learnPathOf } from "../paths.ts";
 import { conceptHref, type ConceptLesson, type ConceptPath, type LessonHead } from "./concept.ts";
 import type { ExploreLesson } from "./explore.ts";
 import { CONCEPT_HEADS, EXPLORE_HEADS } from "./heads.ts";
-import { FIGURES, type FigureId } from "./figures/index.ts";
+import { figureHosts, still } from "./figure-host.ts";
 
 // lucide (ISC): arrow-down-to-dot, wrench, sparkles, book-open, arrow-left, external-link, circle-help, rotate-ccw
 const DOWN = '<path d="M12 2v14"/><path d="m19 9-7 7-7-7"/><circle cx="12" cy="21" r="1"/>';
@@ -41,27 +41,8 @@ const formula = (f: { mathml: string }) => { const d = el("div", "lc-formula"); 
 /** A concept lesson's head, for a link to it: its title, not its body. */
 const headOf = (id: string) => CONCEPT_HEADS.find((h) => h.id === id) ?? null;
 
-// ---- figures: loaded when on screen, freed when off ----
-const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const live = new Map<HTMLElement, { id: FigureId; dispose: (() => void) | null; want: boolean }>();
-const watch = new IntersectionObserver((seen) => {
-  for (const e of seen) {
-    const host = e.target instanceof HTMLElement ? e.target : null, f = host && live.get(host);
-    if (!host || !f) continue;
-    f.want = e.isIntersecting;
-    if (f.want && !f.dispose) void FIGURES[f.id]().then((m) => { if (f.want && !f.dispose) f.dispose = m.mount(host, { still }); });
-    else if (!f.want && f.dispose) { f.dispose(); f.dispose = null; host.dataset.figure = "off"; }
-  }
-}, { rootMargin: "120px" });
-function figure(id: FigureId, cls: string, presets: Readonly<Record<string, string>> = {}): HTMLElement {
-  const host = el("div", `lc-figure ${cls}`);
-  // a figure's presets are its data attributes (the top of each figure file says which it reads)
-  for (const [k, v] of Object.entries(presets)) host.dataset[k] = v;
-  host.dataset.figureId = id; host.dataset.figure = "off";
-  live.set(host, { id, dispose: null, want: false });
-  watch.observe(host);
-  return host;
-}
+// ---- figures: loaded when on screen, freed when off (figure-host.ts) ----
+const { figure, live } = figureHosts();
 
 // ---- the lesson ----
 function draw(l: ConceptLesson): HTMLElement {
@@ -148,7 +129,8 @@ function finishRow(id: string): HTMLElement {
 /** The lesson's head: the way back, its path and minutes, its title. */
 function header(path: string, minutes: number, title: string): HTMLElement {
   const head = el("header", "lc-head"), back = el("a", "lc-back");
-  back.href = DOOR; back.append(icon(BACK, 16), "Learn");
+  // back to the path's own page on the Learn board (learn-board.ts `?path=`)
+  back.href = learnPathOf(path) ? `${DOOR}?path=${encodeURIComponent(path)}#learn` : DOOR; back.append(icon(BACK, 16), "Learn");
   head.append(back, el("p", "lc-kicker", `${learnPathOf(path)?.name ?? "Learn"} · about ${minutes} min`), el("h1", undefined, title));
   return head;
 }

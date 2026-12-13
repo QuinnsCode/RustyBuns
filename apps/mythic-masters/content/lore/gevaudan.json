@@ -1,0 +1,91 @@
+{
+  "id": "gevaudan",
+  "fate": "unknown",
+  "cave": {
+    "region": "france",
+    "how": "Under the granite of the Margeride runs an old lead and silver working. Deepcut reopened it. Something in the deep drifts walks the roads at night, and neither the company nor the Underkin will say they have it."
+  },
+  "docs": [
+    {
+      "id": "la-bete",
+      "kind": "tale",
+      "from": "folk",
+      "by": "The people of the Gévaudan, and the papers of the day",
+      "title": "La Bête",
+      "when": "June 1764 to June 1767",
+      "text": "From the summer of 1764 a beast attacked people in the Gévaudan, in the high Margeride hills of south-central France. Most of the people it took were children and young women who kept cattle and sheep in the fields. The witnesses said it was like a wolf but much bigger, reddish, with a black stripe down its back, a huge head and a long tail. Peasants with pikes drove it off more than once. In 1765 Marie-Jeanne Vallet drove it off with a spear she had made. The king sent hunters, and the papers of Europe printed the story every week. The attacks stopped in June 1767. People still argue over whether it was wolves, a cross-bred dog or something else.",
+      "sources": [
+        "Jay M. Smith, Monsters of the Gévaudan: The Making of a Beast (2011)",
+        "Robert Louis Stevenson, Travels with a Donkey in the Cévennes (1879)",
+        "The Gazette de France and the Courrier d'Avignon, 1764 to 1767"
+      ]
+    },
+    {
+      "id": "night-roads",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Foreman Ancel Grist",
+      "title": "Shift report, Margeride drift",
+      "when": "Late autumn",
+      "text": "Margeride drift. Seam signal is strong at the deep end. Overburden: unconfirmed. Tracks were found in the deep drift. The tracks are large and canine. No unit was seen. Night crew will not walk the road to the drift alone. Night crew now walks in groups of four. The village people say the tracks are old. The village people say this every time. ACTION: None. A unit that is not seen cannot go on the form."
+    },
+    {
+      "id": "the-red-question",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Burr",
+      "title": "We do not know the Red Question",
+      "when": "A road song that ends with no count",
+      "text": "There is a road under the Margeride\nwe do not walk at night.\nSomething red goes by on it,\nlow and long, with a black stripe.\nIt does not knock. It does not eat our bread.\nGranny will not give it a house name.\nSo we call it the Red Question.\nWe keep no count of it. Count none."
+    },
+    {
+      "id": "shepherds",
+      "kind": "letter",
+      "from": "believers",
+      "by": "A believer from the Margeride campfire",
+      "title": "Do not make it a story for the tourists",
+      "when": "Summer, after the festival",
+      "text": "To the campfire. Every summer the towns here put up statues and sell little beast toys. That is fine. But the old shepherd at our fire lost a great-great-aunt to it, and he says we forget too easily who it took. Children with cattle. Girls with sheep. He wants that told first. He also says the company men are walking at night again, in fours, and that he has not seen that since his grandfather's time. I write it down for him."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Représentation de la Bête du Gévaudan à Marvejols.jpg",
+      "what": "The statue of the beast at Marvejols, in the Gévaudan",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Repr%C3%A9sentation_de_la_B%C3%AAte_du_G%C3%A9vaudan_%C3%A0_Marvejols.jpg",
+      "artist": "Daniel CULSAN",
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "file": "File:Gevaudanwolf.jpg",
+      "what": "The beast as the London Magazine drew it in the 1760s",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Gevaudanwolf.jpg",
+      "artist": "\"AF\"",
+      "license": "Public domain"
+    },
+    {
+      "file": "File:Ruynes-en-Margeride-01.jpg",
+      "what": "Ruynes-en-Margeride, a village in the hills where the beast was hunted",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Ruynes-en-Margeride-01.jpg",
+      "artist": "Wayne77",
+      "license": "CC BY-SA 4.0"
+    }
+  ],
+  "ties": [
+    {
+      "org": "deepcut",
+      "how": "Large canine tracks in the Margeride drift. Grist cannot put it on a form because no crew has seen it, and night crews now walk in fours."
+    },
+    {
+      "org": "underkin",
+      "how": "They do not hide it and do not walk its road at night. Granny Tallow will not give it a house name. Burr calls it the Red Question."
+    },
+    {
+      "org": "believers",
+      "how": "The Margeride campfire keeps the shepherds' memory of the children it took, and noticed the company men walking at night again."
+    }
+  ]
+}

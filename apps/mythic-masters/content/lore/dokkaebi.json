@@ -1,0 +1,82 @@
+{
+  "id": "dokkaebi",
+  "fate": "hidden",
+  "cave": {
+    "region": "korea",
+    "how": "Deepcut leased the back passages of a limestone show cave in the Danyang hills. The goblins went in under the tourist lights, and the Underkin keep them in the wet galleries the guides never open."
+  },
+  "docs": [
+    {
+      "id": "lump-tale",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Korean village tellers",
+      "title": "The old man with the lump, and the club",
+      "when": "Told for centuries; written down in the twentieth",
+      "text": "A kind old man with a lump on his cheek sheltered for the night in an empty house in the hills. To keep his courage up he sang. A crowd of dokkaebi came in to listen and asked where such a voice came from. He said it came from the lump. They took the lump off without pain and paid him for it in gold, knocked out of the ground with a club. His greedy neighbour, who had a lump too, went to the same house and sang. The dokkaebi said they had been cheated once, stuck the first lump on his other cheek and sent him home with two. In a second tale a poor boy cracks hazelnuts in the dark, the goblins take the noise for the roof falling and run, and he carries off their club. The dokkaebi of these tales are made from old brooms and things thrown away. They love wrestling, play tricks on the greedy and reward the good.",
+      "sources": [
+        "Zong In-Sob, Folk Tales from Korea (1952)",
+        "James S. Gale, Korean Folk Tales: Imps, Ghosts and Fairies (1913), translating Im Bang and Yi Ryuk"
+      ]
+    },
+    {
+      "id": "broom-count",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Site office, Danyang works",
+      "title": "Stores loss report, week 6",
+      "when": "The first winter of the lease",
+      "text": "Stores loss, week 6. Brooms: 31 issued, 31 not returned. Hard hats: 4 found on the wrong crew. Charge wire: cut and tied in bows. CAUTION: Night crew report wrestling noises in gallery 3. Night crew report losing at wrestling. Overburden count in gallery 3: not possible. The units do not stay one shape. Foreman Grist requests no more brooms be sent to this site."
+    },
+    {
+      "id": "wrestling-night",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Burr",
+      "title": "Who won in gallery 3",
+      "when": "Sung on the walk back",
+      "text": "The company sent brooms, so we got more cousins.\nOld Lumpkeeper wrestled the night man and let him win once.\nThen not again.\nThe club knocks out rice when we are hungry\nand knocks out nothing when the company asks.\nWe gave them house names, one each, they swap them.\nCount them hidden. Count them eleven. Or twelve."
+    },
+    {
+      "id": "wrestling-letter",
+      "kind": "letter",
+      "from": "salt-and-ember",
+      "by": "The cooks of the Danyang inn",
+      "title": "To the kitchen down the road",
+      "when": "Lunar New Year",
+      "text": "Our back-door plate comes back empty and scrubbed, with a buckwheat jelly we did not make. Someone underneath knows our recipes better than we do. We left a pot of millet porridge out for the old ones on the festival night, as our grandmothers did. In the morning there was a gold ring in the pot and a dent in the kitchen floor where something wrestled the table. Please send more millet."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Korea-Mountain-Jirisan-07.jpg",
+      "what": "Jirisan, the southern mountains where the goblins meet travellers at night",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Korea-Mountain-Jirisan-07.jpg",
+      "artist": "by eimoberg",
+      "license": "CC BY 2.0"
+    },
+    {
+      "file": "File:Bukhansan Spring in Korea.jpg",
+      "what": "The granite peaks of Bukhansan above Seoul in spring",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Bukhansan_Spring_in_Korea.jpg",
+      "artist": "Jo Hanshin",
+      "license": "CC0"
+    }
+  ],
+  "ties": [
+    {
+      "org": "deepcut",
+      "how": "Its brooms go missing at the Danyang works, and its night crews lose at wrestling in gallery 3."
+    },
+    {
+      "org": "underkin",
+      "how": "Hidden in the wet galleries behind the show cave. House names: Old Lumpkeeper and his cousins, who swap them."
+    },
+    {
+      "org": "salt-and-ember",
+      "how": "The inn cooks leave millet porridge on the festival night and get gold rings back."
+    }
+  ]
+}

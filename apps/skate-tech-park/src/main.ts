@@ -337,7 +337,7 @@ swapBtn.addEventListener("click", () => { swap(); swapBtn.blur(); });
 // The same tools are the Cmd/Ctrl+K palette's commands for a person.
 // How to play, for an agent: the page's own description, the "?" controls tip, the touch buttons and the coach card's steps.
 addCommands([howToPlay("skate", () => {
-  const steps = coach.steps(), holds = [...document.querySelectorAll(".touch [aria-label]")].map((b) => b.getAttribute("aria-label")).filter(Boolean);
+  const steps = coach.steps(), holds = [...document.querySelectorAll(".touch [aria-label]")].flatMap((b) => b.getAttribute("aria-label") || []);
   return {
     goal: document.querySelector<HTMLMetaElement>("meta[name=description]")?.content ?? "", desktop: wordsOf($("tip")),
     phone: `The thumb stick steers and pushes; flick the other half of the screen for tricks.${holds.length ? ` Hold buttons: ${holds.join(", ")}.` : ""}`,

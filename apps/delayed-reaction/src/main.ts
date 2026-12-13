@@ -6,7 +6,7 @@ import { Music } from "./audio.ts";
 import { accountChip, achieve, achievements, finishSignIn, reportButton } from "./eqosys.ts";
 import { burst, drawTunnel, echoBursts, LANE_X, sway, view, type Burst } from "./hallway.ts";
 import { drawRunner } from "./runner.ts";
-import { backplate, bandScale, brushed, latchOpen, latchShut, readoutGlass, faderCap, faderPlate, faderSlot, swayScale, volumeScale, fibre, screwAt, toggleOff, toggleOn, switchKnob, switchLit, grille, HI, knob, LANE_COLOURS, LO, needleAt, RESET_TAKES, screw, tear, tuningScale, vuMeter, vuTurn } from "./fascia.ts";
+import { backplate, bandScale, brushed, footPlate, latchOpen, latchShut, readoutGlass, faderCap, faderPlate, faderSlot, swayScale, volumeScale, fibre, screwAt, toggleOff, toggleOn, switchKnob, switchLit, grille, HI, knob, LANE_COLOURS, LO, needleAt, RESET_TAKES, screw, tear, tuningScale, vuMeter, vuTurn } from "./fascia.ts";
 import { SETUP_NAMES, SETUPS } from "./dub.ts";
 import { fromSearch, runOf, Scenario, setupOf, toSearch } from "./scenario.ts";
 import { addCommands, howToPlay, wordsOf } from "@rustybuns/util/commands";
@@ -278,18 +278,11 @@ const sheet = document.querySelector<HTMLElement>("body > .gc-dialog")!;
   monitor.innerHTML = `<div class="display tuner">${tuningScale(60, 16)}${tuningScale(80, 17)}</div><figure class="live">${vuMeter("MUSIC")}</figure>`;
   monitor.style.setProperty("--grille", grille);
   sheet.querySelector(".gc-head")?.after(monitor);
-  // On a touch screen there is no keyboard to learn, so the Keyboard section starts folded and the faders come first,
-  // until the player folds or opens sections themselves (the panel remembers that).
-  if (matchMedia("(pointer: coarse)").matches && localStorage.getItem("delayed-reaction.controls.fold") === null) {
-    const keys = sheet.querySelector<HTMLElement>('.gc-sec[data-sec="keys"]');
-    keys?.classList.add("shut");
-    keys?.querySelector(".gc-sec-h")?.setAttribute("aria-expanded", "false");
-  }
   // The rows' hardware: the faders' printed scale, the bat-handle toggle, and the brushed plate each section's rows sit on.
   sheet.style.setProperty("--scale-x", swayScale());
-  sheet.style.setProperty("--scale-x-lg", swayScale(11));
+  sheet.style.setProperty("--scale-x-lg", swayScale(12));
   sheet.style.setProperty("--scale-pct", volumeScale());
-  sheet.style.setProperty("--scale-pct-lg", volumeScale(11));
+  sheet.style.setProperty("--scale-pct-lg", volumeScale(12));
   const keys = sheet.querySelector<HTMLElement>(".gc-keys");
   if (keys) keyStrip(keys);
   // Each read-out in a lit window, and the preset keys under a band window whose pointer stands over the key in use.
@@ -300,6 +293,11 @@ const sheet = document.querySelector<HTMLElement>("body > .gc-dialog")!;
   sheet.style.setProperty("--toggle-on", toggleOn);
   sheet.style.setProperty("--plate", [screwAt("left 5px top 5px", 30), screwAt("right 5px top 5px", 110), screwAt("left 5px bottom 5px", 70), screwAt("right 5px bottom 5px", 150),
     `${brushed} 0 0 / 240px 60px`, "linear-gradient(#1b1e24, #101216)"].join(", "));
+  // The cabinet's foot rail on a phone held upright: a strip of the bezel's metal, a lit lip over a shadow line on its top
+  // edge, carrying the lanes' badge and the engraved serial line between two screws set in from the rounded corners. It
+  // lies over the backplate's own bottom screws.
+  sheet.style.setProperty("--foot-rail", [screwAt("left 30px bottom 8px", 45), screwAt("right 30px bottom 8px", 125), `${footPlate} center bottom 4px / 264px 16px no-repeat`,
+    "linear-gradient(#ffffff1c 0 1px, #000 1px 2px, #1a1d23 2px) left bottom / 100% 24px no-repeat"].join(", "));
   // Each section's header is its own screwed strip of the same metal, the tape on it and a flight-case latch at its end.
   sheet.style.setProperty("--head-plate", [screwAt("left 6px center", 20), screwAt("right 6px center", 95), `${brushed} 0 0 / 240px 60px`, "linear-gradient(#20232a, #121419)"].join(", "));
   sheet.style.setProperty("--latch-open", latchOpen);
@@ -308,6 +306,18 @@ const sheet = document.querySelector<HTMLElement>("body > .gc-dialog")!;
   const strips = [sheet.querySelector<HTMLElement>(".gc-head h2"), ...sheet.querySelectorAll<HTMLElement>(".gc-sec-h > span:not(.gc-chev)")];
   strips.forEach((s, i) => { if (s) taped(s, 40 + i); });
   resetHardware(sheet);
+  makerPlate(sheet);
+}
+
+/** The radio's maker plate, stamped aluminium riveted to the sheet's front, so the plates read as one set's faceplate: the
+ * name, the model and its band. Art only (hidden from screen readers); where it sits is up to the layout (`.dr-maker`). */
+function makerPlate(sheet: HTMLElement) {
+  const plate = Object.assign(document.createElement("div"), { className: "dr-maker", ariaHidden: "true" });
+  plate.innerHTML = `<i class="mark">${LANE_COLOURS.map((c) => `<b style="background:${c}"></b>`).join("")}</i>`
+    + `<strong>Delayed Reaction</strong><span>Dub radio receiver · Model DR-4</span><span>4 band · ${LO}–${HI} BPM · No. 0724</span>`;
+  plate.style.setProperty("--maker-plate", [screwAt("left 6px top 6px", 60), screwAt("right 6px top 6px", 140), screwAt("left 6px bottom 6px", 100), screwAt("right 6px bottom 6px", 20),
+    `${brushed} 0 0 / 240px 60px`, "linear-gradient(#c3c8d0, #8e949e)"].join(", "));
+  sheet.querySelector(".gc-reset")?.after(plate);
 }
 
 /** Reset to defaults as desk hardware on its own screwed plate: the word engraved at the left, the piece at the right. The

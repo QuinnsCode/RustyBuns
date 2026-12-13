@@ -35,7 +35,7 @@
 
 import { appendFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { run, order, ciOf, type Board, type BoardPr, BoardPrs } from "./mervin-board.ts";
+import { run, order, ciOf, ownPrs, type Board, type BoardPr, BoardPrs } from "./mervin-board.ts";
 import { events, FEED, PAUSE, costOf, type Ev, type Round } from "../src/mervin-replay.ts";
 import { ghTrain, Train } from "@rustybuns/util/train";
 import { help } from "../../../scripts/help.ts";
@@ -51,8 +51,8 @@ export const REQUIRED_CHECKS = ["typecheck", "apps"];
 export function decide(board: Board, prs: BoardPr[], mainRed: string[] = []): Verdict[] {
   const byNum = new Map(prs.map((p) => [p.number, p]));
   const open = board.clashes.filter((c) => !c.settled);
-  const heads = new Set(prs.map((p) => p.headRefName).filter(Boolean));
-  const bases = new Set(prs.map((p) => p.baseRefName).filter(Boolean));
+  const heads = new Set(prs.flatMap((p) => p.headRefName || []));
+  const bases = new Set(prs.flatMap((p) => p.baseRefName || []));
   const clashing = new Set(open.flatMap((c) => c.prs));
   const out = new Map<number, Verdict>();
   for (const s of board.stages) {
@@ -113,7 +113,7 @@ export async function settleMergeable(get: (pr: number) => Promise<string>, prs:
 }
 
 /** The checks red on main, read from main's own check runs. */
-export const redOn = (runs: { name: string; conclusion: string | null }[]) => [...new Set(runs.filter((r) => ["failure", "timed_out", "cancelled"].includes(r.conclusion ?? "")).map((r) => r.name))];
+export const redOn = (runs: { name: string; conclusion: string | null }[]) => [...new Set(runs.flatMap((r) => (["failure", "timed_out", "cancelled"].includes(r.conclusion ?? "") ? [r.name] : [])))];
 
 /**
  * Held-for-CI PRs worth a rerun: every failing check finished before main's head commit landed and main is green on it now,
@@ -121,7 +121,7 @@ export const redOn = (runs: { name: string; conclusion: string | null }[]) => [.
  */
 export function rerunnable(prs: BoardPr[], verdicts: Verdict[], mainGreen: string[], mainAt: string): number[] {
   const green = new Set(mainGreen);
-  return verdicts.filter((v) => !v.go && v.why.startsWith("CI failed")).map((v) => v.pr).filter((n) => {
+  return verdicts.flatMap((v) => (!v.go && v.why.startsWith("CI failed") ? [v.pr] : [])).filter((n) => {
     const bad = (prs.find((p) => p.number === n)?.statusCheckRollup ?? []).filter((c) => ["FAILURE", "TIMED_OUT", "CANCELLED", "ERROR"].includes(c.conclusion ?? ""));
     return bad.length > 0 && bad.every((c) => green.has(c.name ?? "") && c.completedAt && Date.parse(c.completedAt) < Date.parse(mainAt));
   });
@@ -129,7 +129,7 @@ export function rerunnable(prs: BoardPr[], verdicts: Verdict[], mainGreen: strin
 
 /** Merging a wave 1 PR makes a PR behind it conflict when it shares a file Mervin couldn't carry (card) or the engines disagreed on. */
 export function conflictWarnings(board: Board, verdicts: Verdict[]): string[] {
-  const now = new Set(verdicts.filter((v) => v.go && v.wave === 1).map((v) => v.pr));
+  const now = new Set(verdicts.flatMap((v) => (v.go && v.wave === 1 ? [v.pr] : [])));
   const out: string[] = [];
   for (const s of board.stages) for (const f of s.files) {
     if (f.tier !== "card" && f.tier !== "differ") continue;
@@ -146,13 +146,13 @@ export function relandOf(pr: Pick<BoardPr, "title" | "body">): number | undefine
 
 /** PRs with auto-merge already on (by hand) whose base is dead or whose parent hasn't landed: merging them strands the commit (#1545). */
 export function strayAutoMerges(prs: BoardPr[], verdicts: Verdict[]): number[] {
-  const auto = new Set(prs.filter((p) => p.autoMergeRequest).map((p) => p.number));
-  return verdicts.filter((v) => !v.go && auto.has(v.pr) && (v.why.includes("retarget to main") || v.why.startsWith("stacked on"))).map((v) => v.pr);
+  const auto = new Set(prs.flatMap((p) => (p.autoMergeRequest ? [p.number] : [])));
+  return verdicts.flatMap((v) => (!v.go && auto.has(v.pr) && (v.why.includes("retarget to main") || v.why.startsWith("stacked on")) ? [v.pr] : []));
 }
 
 /** The PRs worth stacking: clear to go, and every file needed no merge logic or both engines agreed. */
 export function stackable(board: Board, verdicts: Verdict[]): number[] {
-  const go = new Set(verdicts.filter((v) => v.go).map((v) => v.pr));
+  const go = new Set(verdicts.flatMap((v) => (v.go ? [v.pr] : [])));
   return board.stages.filter((s) => go.has(s.pr) && s.files.every((f) => f.tier === "certain" || f.tier === "agree")).map((s) => s.pr);
 }
 
@@ -237,9 +237,11 @@ if (import.meta.main) {
   const rec = replay ? JSON.parse(await Bun.file(replay).text()) : undefined;
   const from = arg("from");
   const prs = BoardPrs(rec ? rec.prs : JSON.parse(from ? await Bun.file(from).text()
-    : Bun.spawnSync(["gh", "pr", "list", "--state", "open", "--limit", "200", "--json", "number,title,body,headRefOid,headRefName,baseRefName,autoMergeRequest,statusCheckRollup"], { cwd: top }).stdout.toString() || "[]"));
+    : Bun.spawnSync(["gh", "pr", "list", "--state", "open", "--limit", "200", "--json", "number,title,body,headRefOid,headRefName,baseRefName,autoMergeRequest,statusCheckRollup,isCrossRepository"], { cwd: top }).stdout.toString() || "[]"));
   const main: string = rec ? rec.main : Bun.spawnSync(["git", "rev-parse", "origin/main"], { cwd: top }).stdout.toString().trim();
   const given = args.filter((a, i) => /^\d+$/.test(a) && !args[i - 1]?.startsWith("--")).map(Number);
+  // A replay's or a --from file's PRs are taken as written; a live list keeps only this repository's own branches.
+  if (!rec && !from) prs.splice(0, prs.length, ...ownPrs(prs, given));
   say(`reading ${prs.length} open PRs against main ${main.slice(0, 9)}`);
   const { board } = run(top, main, order(prs, given.length ? given : undefined));
   const sh = (...a: string[]) => Bun.spawnSync(a, { cwd: top, stderr: "pipe" }).stdout.toString().trim();

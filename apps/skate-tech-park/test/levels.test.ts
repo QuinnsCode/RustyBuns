@@ -14,10 +14,13 @@ const parks = (await Promise.all(ids.map((id) => level(id)))) as ParkLevel[];
 const park = (id: string) => parks.find((l) => l.id === id)!;
 
 test("El Capitan's talus is a quarter pipe: driving at the wall climbs it", () => {
-  const l = park("el-capitan"), { s, run } = drive(l, "wall view", 16); // across the meadow, three times as wide as it was
+  const l = park("el-capitan"), sp = l.spawns.find((p) => p.name === "wall view")!;
+  // across the meadow, three times as wide as it was, holding the spawn's heading as a player would: a rider who lets the cross
+  // slope drift them a metre or two either way meets the side of the spine beside the line, which stops a board as it should
+  const ahead = { x: sp.x + Math.sin(sp.yaw) * 1000, z: sp.z + Math.cos(sp.yaw) * 1000 };
+  const { s, run } = drive(l, "wall view", 16, undefined, 27, ahead);
   const goal = l.goals.find((g) => g.kind === "climb")!;
   expect(run.done(goal)).toBe(true);
-  const sp = l.spawns.find((p) => p.name === "wall view")!;
   expect(s.y).toBeGreaterThan(l.height(sp.x, sp.z) + 20);
 });
 

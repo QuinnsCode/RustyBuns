@@ -1,0 +1,90 @@
+{
+  "id": "kallikantzaros",
+  "fate": "moved",
+  "cave": {
+    "region": "greece-and-the-aegean",
+    "how": "The tale puts the kallikantzaroi under the earth all year, sawing at the tree that holds the world up. In the game they share the Underkin's deepest roads in the Greek mountains, and the Underkin moved them away from the company's drills."
+  },
+  "docs": [
+    {
+      "id": "twelve-days",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Greek village tellers",
+      "title": "The twelve days of the kallikantzaroi",
+      "when": "Written down by Allatius (1645) and Lawson (1910)",
+      "text": "All year the kallikantzaroi live under the earth and saw at the great tree that holds up the world. By Christmas they have nearly cut it through. Then the twelve days begin, and they climb up to the world above. They come down chimneys, foul the food and the water, put out the fire, and ride people through the night. While they are away, the tree grows whole again. At Epiphany the priest blesses the waters and sprinkles the houses, and the kallikantzaroi run back under the ground to start sawing again. People kept a fire burning on the hearth through the twelve nights so they could not come down the chimney. A child born in those days was said to be in danger of becoming one.",
+      "sources": [
+        "Leo Allatius, De Graecorum hodie quorundam opinationibus (1645)",
+        "John Cuthbert Lawson, Modern Greek Folklore and Ancient Greek Religion (1910)"
+      ]
+    },
+    {
+      "id": "sawyers",
+      "kind": "song",
+      "from": "underkin",
+      "by": "The Wicks",
+      "title": "The Sawyers go down the road",
+      "when": "Sung on the twelfth night, quietly",
+      "text": "Saw, saw, all year at the root,\nthe Sawyers are rude and we like them anyway.\nThey ride the Wicks' boy round the cave twice\nand put our candles out for a joke.\nThe company drills came up the root this year.\nThe Sawyers stopped sawing to listen.\nWe walked them east, to a root nobody leases.\nCount forty-one. Count them sawing again."
+    },
+    {
+      "id": "noise-complaint",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Site Director Orrin Slake",
+      "title": "Notice to crews, Greek mountain leases",
+      "when": "Twelve days after Christmas",
+      "text": "Surface. Crews report sawing in the rock at level 6. The sawing stops when the drills run. The sawing starts when the drills stop. Crews report candles out and tools moved. Crews report one foreman carried round the gallery at night. The foreman is not hurt. The foreman will not go back down. Level 6 is closed until the twelve nights are over. Do not bless the water. That is not a company procedure."
+    },
+    {
+      "id": "fire-on",
+      "kind": "letter",
+      "from": "salt-and-ember",
+      "by": "The Salt and Ember kitchen in the mountain village",
+      "title": "Keep the hearth lit",
+      "when": "Christmas Eve",
+      "text": "To the cooks down the valley. Keep the fire in all twelve nights, as your grandmothers did. Leave a plate of fried dough on the roof, as some still do, and the little ones will eat it and leave the pots alone. This year we left two plates. The first was eaten. The second was eaten too, by someone who left a candle stub and a thank-you scratched in the tile."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Kallikatzaros.jpg",
+      "what": "A kallikantzaros, from a Greek school book of 1961",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Kallikatzaros.jpg",
+      "artist": "ΟΕΔΒ 1961",
+      "license": "Public domain"
+    },
+    {
+      "file": "File:Matrakoukos, the chief of Kallikatzaroi.jpg",
+      "what": "Matrakoukos, the chief of the kallikantzaroi, from the same book",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Matrakoukos,_the_chief_of_Kallikatzaroi.jpg",
+      "artist": "ΟΕΔΒ 1961",
+      "license": "Public domain"
+    },
+    {
+      "file": "File:Illustration of a kallikantzaros.jpg",
+      "what": "A modern drawing of a kallikantzaros",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Illustration_of_a_kallikantzaros.jpg",
+      "artist": "Katolophyromai",
+      "license": "CC BY-SA 4.0"
+    }
+  ],
+  "ties": [
+    {
+      "org": "underkin",
+      "how": "They share the deep roots with the Underkin, who walked forty-one of them east, away from the drills. House name: the Sawyers."
+    },
+    {
+      "org": "deepcut",
+      "how": "Slake closed level 6 of the Greek leases for the twelve nights after the sawyers carried a foreman round the gallery."
+    },
+    {
+      "org": "salt-and-ember",
+      "how": "The mountain kitchen keeps the old custom of a plate on the roof for the twelve nights."
+    }
+  ]
+}

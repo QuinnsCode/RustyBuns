@@ -1,0 +1,90 @@
+{
+  "id": "yeti",
+  "fate": "free",
+  "cave": {
+    "region": "tibet-and-the-himalaya",
+    "how": "Nobody under the ground goes this high. Deepcut's survey stopped at the snow line. The Underkin say the cold has its own roads and its own keepers."
+  },
+  "docs": [
+    {
+      "id": "khumbu-tale",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Sherpa and Tibetan tellers",
+      "title": "The meh-teh of the high snows",
+      "when": "Told in the Khumbu; written down from the 1920s",
+      "text": "Sherpa and Tibetan people of the high valleys tell of the yeti, or meh-teh: a wild man of the mountains, covered in hair, with a pointed head, a high whistle and a habit of throwing stones. Parents warn children not to wander above the yak pastures. Western climbers made it famous. In 1951 Eric Shipton photographed a large footprint in the snow on the Menlung glacier, and the picture set off expeditions. In 1954 a newspaper expedition went to look and found more tracks. In 1960 Edmund Hillary took a scalp kept at the monastery at Khumjung to be studied. Scientists said it was made from the skin of a serow, a wild goat-antelope. The monastery still keeps it.",
+      "sources": [
+        "Ralph Izzard, The Abominable Snowman Adventure (1955)",
+        "Edmund Hillary and Desmond Doig, High in the Thin Cold Air (1962)"
+      ]
+    },
+    {
+      "id": "snowline-survey",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Pruitt, surveyor",
+      "title": "Survey stop, Khumbu",
+      "when": "The autumn of the survey",
+      "text": "Survey line ends at 5,200 metres. The seam goes on up. The crew does not. Reason for the stop: stones fell on the line from above, one at a time, in a row. Each stone fell where the next stake was to go. A whistle was heard before each stone. Overburden: not seen. NOTE: This page is for my second map. The first map says the survey ended for weather. The weather was clear."
+    },
+    {
+      "id": "cold-roads",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Mossback Ode",
+      "title": "Above the yaks",
+      "when": "Sung to keep children low",
+      "text": "There are roads in the cold that we do not walk.\nThe big one whistles, and that means go home.\nIt has keepers up there with butter lamps and drums.\nThey do not need our candles. We do not ask.\nWe have no house name for it. It is not in our house.\nCount nothing. Go home before the stones."
+    },
+    {
+      "id": "cold-block",
+      "kind": "letter",
+      "from": "ice-cutters",
+      "by": "The Ice-Cutters, high camp",
+      "title": "Refused, with thanks",
+      "when": "The spring of the high price",
+      "text": "The company offered to buy a block cut from above the Khumbu icefall. They said they would pay four times the price if it had a footprint in it. We do not cut ice from there. The guides do not take money for it either. We told the company the block was gone. The block was never cut. The footprint is still in the snow, and the snow can keep it."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Purported Yeti scalp at Khumjung monastery 1998.jpg",
+      "what": "The scalp said to be a yeti's, kept at the monastery at Khumjung, in 1998",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Purported_Yeti_scalp_at_Khumjung_monastery_1998.jpg",
+      "artist": "Jaan Künnap",
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "file": "File:Pangboche Gompa, Nepal.jpg",
+      "what": "The monastery at Pangboche in the Khumbu",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Pangboche_Gompa,_Nepal.jpg",
+      "artist": "Vyacheslav Argenberg",
+      "license": "CC BY 4.0"
+    },
+    {
+      "file": "File:Everest, Nuptse, Khumbu Glacier, Nepal, Himalayas.jpg",
+      "what": "The Khumbu glacier below Everest and Nuptse",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Everest,_Nuptse,_Khumbu_Glacier,_Nepal,_Himalayas.jpg",
+      "artist": "Vyacheslav Argenberg",
+      "license": "CC BY 4.0"
+    }
+  ],
+  "ties": [
+    {
+      "org": "deepcut",
+      "how": "Pruitt's survey of the seam stopped at 5,200 metres when stones fell on each next stake. His second map says why."
+    },
+    {
+      "org": "underkin",
+      "how": "They do not go above the yaks. They have no house name for it and say it has keepers of its own."
+    },
+    {
+      "org": "ice-cutters",
+      "how": "They refused to cut the company a block with a footprint in it."
+    }
+  ]
+}

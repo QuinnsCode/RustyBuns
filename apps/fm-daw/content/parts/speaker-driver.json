@@ -1,0 +1,49 @@
+{
+  "id": "speaker-driver",
+  "name": "Loudspeaker driver",
+  "kind": "component",
+  "unit": "transducers",
+  "level": "intro",
+  "nephew": "A speaker is an electric push-pull pump for air. Music current flows through a coil sitting in a magnet, the magnet shoves the coil in and out, and the coil drags a paper cone that slaps the air into the pressure waves your ears hear as sound.",
+  "pitch": "The speaker is the end of the line from electron to ear, and it turns the course's electricity back into physics: force on a current in a magnetic field, mass, springs, resonance and sound waves. It explains why amps are rated into ohms, why speakers are so inefficient, and why boxes and crossovers exist.",
+  "how": [
+    "A coil of wire, the voice coil, sits in the narrow gap of a strong permanent magnet, the same layout as a dynamic mic but bigger. Current in a wire in a magnetic field feels a force at right angles to both: F = B l i. As the amplifier's current swings positive and negative, the coil is pushed out and pulled in, following the music.",
+    "The coil is glued to a cone or dome. A flexible surround at the outer edge and a corrugated spider behind the cone act as springs that centre the coil and pull it back. Cone, coil and air load together are a mass on a spring, so the driver has a resonant frequency, fs, where it moves most easily. Below it, output falls away fast.",
+    "Moving the coil through the field also makes a voltage, just like a microphone: back EMF. It opposes the amplifier's current most strongly at resonance, which is why a speaker's impedance has a big peak at fs. An '8 ohm' speaker is only 8 ohms over part of its range: its DC resistance is about 6 ohms, it peaks at resonance, and it rises at high frequencies because the coil is an inductor.",
+    "Speakers are very inefficient: typical home and PA drivers turn only about 0.5 to 2 % of the electrical power into sound, the rest into heat in the voice coil. Sensitivity is quoted as the sound level 1 metre away with 1 watt in. Each 3 dB more is twice the efficiency, so a 100 dB guitar speaker on a 20 W amp can be as loud as a 90 dB hi-fi speaker on 200 W.",
+    "One cone can't do everything. A big, heavy cone can push the large volume of air that bass needs but can't move fast enough for treble, and beams its highs into a narrow spot. A small, light dome is fast but can't move enough air for bass. So systems split the range between woofers and tweeters with a crossover.",
+    "A bare driver also cancels its own bass: the back of the cone pushes air the opposite way, and at long wavelengths it wraps around and meets the front. A box or baffle separates front from back. Engineers design boxes using the driver's Thiele-Small parameters, such as fs, Qts and Vas, which describe its mass, springs and motor in numbers."
+  ],
+  "numbers": [
+    { "what": "Typical efficiency", "value": "about 0.5 to 2 %" },
+    { "what": "Sensitivity, hi-fi to PA", "value": "about 84 to 100 dB at 1 W, 1 m" },
+    { "what": "Celestion Vintage 30", "value": "100 dB, 60 W", "note": "8 or 16 ohm guitar speaker" },
+    { "what": "DC resistance of an 8 ohm driver", "value": "about 5.5 to 7 ohms" },
+    { "what": "Each doubling of power", "value": "+3 dB" },
+    { "what": "Each doubling of distance", "value": "-6 dB", "note": "in open space" }
+  ],
+  "maths": [
+    { "name": "Motor force", "formula": "F = B l i", "means": "B is the gap field (tesla), l the wire length in the gap (metres), i the current (amps). The product Bl, in tesla-metres, is a driver's motor strength." },
+    { "name": "Resonance", "formula": "fs = 1 / (2 pi sqrt(Mms Cms))", "means": "Mms is the moving mass including air load, Cms the suspension's compliance (springiness). Heavier cones and softer springs mean deeper bass resonance." },
+    { "name": "Loudness from power", "formula": "SPL = S + 10 log10(P) - 20 log10(r)", "means": "S is sensitivity at 1 W, 1 m; P watts; r metres. A 96 dB speaker on 100 W at 4 m is about 96 + 20 - 12 = 104 dB." },
+    { "name": "Power into a load", "formula": "P = V^2 / R", "means": "20 V RMS into 8 ohms is 50 W; into 4 ohms, 100 W, if the amp can supply the current." }
+  ],
+  "sound": "This is the final step: the power amp's volts become the coil's current, the cone moves, and air carries the sound to the ear. A guitar speaker is part of the instrument, its cone break-up giving the mids their bite, while hi-fi and studio monitors try to stay out of the way. The speaker's impedance also loads the amp, which matters most for tube amps and their output transformers.",
+  "lab": "Measure a speaker's DC resistance with a meter. Then touch a 1.5 V cell across it briefly and watch the cone jump out or in: that shows its polarity. Drive it from a small amp with a sine sweep from an app and find the resonance, where the cone flaps most for the least input; feel the air move. Hold the bare driver up, then put it in a hole in a board, and hear the bass come back. Q Amp shows a speaker's impedance curve.",
+  "mistakes": [
+    "An 8 ohm speaker is not 8 ohms at every frequency; its impedance swings with resonance and coil inductance.",
+    "A speaker's watt rating is how much heat it survives, not how loud it is; sensitivity says how loud.",
+    "Doubling the power doesn't double the loudness; it adds 3 dB, and it takes about 10 dB to sound twice as loud.",
+    "Speakers are usually killed by clipped amps or too much bass excursion, not just by too many watts.",
+    "Wiring two 8 ohm speakers in parallel gives 4 ohms, which some amps can't drive safely."
+  ],
+  "examples": ["Celestion Vintage 30", "Celestion G12M Greenback", "Jensen P12R", "Eminence Legend 1258", "JBL 2226H (15 inch PA)", "Dayton Audio RS180 (woofer)", "Seas or Vifa 25 mm dome tweeter"],
+  "needs": ["electromagnetic-induction", "dynamic-mic", "inductor"],
+  "lessons": ["speaker-load", "wire-a-stack", "decibels", "power-amp-classes", "inductors-impedance"],
+  "sources": [
+    { "title": "Wikipedia: Loudspeaker", "href": "https://en.wikipedia.org/wiki/Loudspeaker" },
+    { "title": "Wikipedia: Thiele/Small parameters", "href": "https://en.wikipedia.org/wiki/Thiele/Small_parameters" },
+    { "title": "OpenStax University Physics 2, chapter 11: Magnetic Forces and Fields", "href": "https://openstax.org/books/university-physics-volume-2/pages/11-introduction" },
+    { "title": "OpenStax University Physics 1, chapter 17: Sound", "href": "https://openstax.org/books/university-physics-volume-1/pages/17-introduction" }
+  ]
+}

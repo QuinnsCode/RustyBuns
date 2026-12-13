@@ -74,3 +74,29 @@ export function relay(order: readonly string[], cables: readonly Cable[]): Cable
 /** The tiles in the order the cables run them (the amp's tile for the head), each once. */
 export const cabledOrder = (chains: readonly string[][], tiles: ReadonlySet<string>): string[] =>
   [...new Set(chains.flat().map((id) => (id === HEAD ? AMP : id)))].filter((id) => tiles.has(id));
+
+/**
+ * The cables with tile `id` spliced in at its place in `order` (#7613), every other cable kept as it is, hand-made
+ * ones too. The cable into the next tile the speakers hear on its side of the amp (else the amp's input, or its
+ * return in the loop) is cut, and the tile cabled between that cable's two ends; an empty amp loop gets Send > tile >
+ * Return. Null when there's no one place to put it: the amp unheard, the tile's own jacks already cabled, or more
+ * than one cable (or none) into the next tile. The caller lays the board out in a row then.
+ */
+export function spliceIn(id: string, order: readonly string[], chains: readonly string[][], cables: readonly Cable[]): Cable[] | null {
+  const heard = new Set(chains.flat().map((x) => (x === HEAD ? AMP : x)));
+  const amp = order.indexOf(AMP), at = order.indexOf(id);
+  if (amp < 0 || at < 0 || !heard.has(AMP) || heard.has(id)) return null;
+  const same = (a: End, b: End) => a[0] === b[0] && a[1] === b[1];
+  const touches = (c: Cable, e: End | string) => [c.from, c.to].some((x) => (typeof e === "string" ? x[0] === e : same(x, e)));
+  if (cables.some((c) => touches(c, id))) return null;
+  const front = at < amp, next = order.slice(at + 1, front ? amp : undefined).find((t) => heard.has(t));
+  const into: End = next ? [next, "in"] : front ? [HEAD, "in"] : [HEAD, "return"];
+  const fed = cables.filter((c) => touches(c, into));
+  if (fed.length === 1) {
+    const [cut] = fed, from = same(cut.to, into) ? cut.from : cut.to, kind = cut.kind ?? "instrument";
+    return cables.flatMap((c): Cable[] => (c === cut ? [{ from, to: [id, "in"], kind }, { from: [id, "out"], to: into, kind }] : [c]));
+  }
+  const send: End = [HEAD, "send"];
+  if (!fed.length && !front && !cables.some((c) => touches(c, send))) return [...cables, { from: send, to: [id, "in"], kind: "instrument" }, { from: [id, "out"], to: into, kind: "instrument" }];
+  return null;
+}

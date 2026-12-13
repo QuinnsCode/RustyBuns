@@ -20,6 +20,9 @@ import { hostVault, idbVault, memoryVault, type Kept, type Vault } from "./vault
 import { PartyRules } from "./party-rules.ts";
 import { board } from "./board.ts";
 
+/** A hostname on this machine. */
+const LOOPBACK = /^(localhost|127(\.\d{1,3}){3}|\[::1\]|[\w-]+\.localhost)$/;
+
 export type { Skin } from "./skin.ts";
 
 /** What the page keeps of a sign-in (declared in ./token so a desktop app's Bun side keeps the same shape). */
@@ -87,9 +90,9 @@ export function eqosys({ app, url, from, prefix, skin, vault: given }: EqosysCon
   const named = (l: Login | null) => kept.put("who", l ? JSON.stringify({ name: l.name, email: l.email }) : "");
   try { const w = check(Who, JSON.parse(kept.get("who") || "null")); if (w) signedIn = { ...w, token: "" }; } catch { /* no name kept */ }
   const keptLogin = (l: Login | null): Kept["login"] => l && { name: l.name, email: l.email, ...(l.refresh ? { refresh: l.refresh } : {}) };
-  /** One change to the vault at a time, in order. */
-  let saving: Promise<void> = Promise.resolve();
-  const save = () => (saving = saving.then(() => vault.save({ key: pair, login: keptLogin(signedIn) })).catch(() => {}));
+  /** One change to the vault at a time, in order. True once the vault has it. */
+  let saving: Promise<boolean> = Promise.resolve(true);
+  const save = () => (saving = saving.then(() => vault.save({ key: pair, login: keptLogin(signedIn) }).then(() => true, () => false)));
   /** The page's other tabs hear of a new login (or a sign-out) at once, token included, so they don't renew it again. */
   const tabs = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(`${prefix}.eq.login`);
   const Told = obj({ login: nul(obj({ name: str(200), email: str(320), token: str(8192, { min: 0 }), refresh: opt(str(100)) })) });
@@ -99,7 +102,7 @@ export function eqosys({ app, url, from, prefix, skin, vault: given }: EqosysCon
     named(l);
     tabs?.postMessage({ login: l } satisfies Of<typeof Told>);
     plan();
-    return save();
+    return save().then(() => {});
   };
   /** One at a time across this page's tabs, where the browser can say so. */
   const locked = <T>(name: string, f: () => Promise<T>): Promise<T> =>
@@ -118,10 +121,18 @@ export function eqosys({ app, url, from, prefix, skin, vault: given }: EqosysCon
     return send(true).catch(() => (proof ? send(false) : null)).catch(() => null);
   };
 
-  /** Where eqosys is for this page: the live one, or the `<prefix>.eqosys` setting (a local eqosys, `bun run dev` there with loopback returns on). */
-  const eqosysUrl = () => (kept.get("eqosys") || url).replace(/\/$/, "");
+  /** The `<prefix>.eqosys` setting, a local eqosys: taken only when it points at this machine. Anything else, one
+   *  script run on the game's site could leave set, and every later sign-in (and the refresh token) would go to that
+   *  script's server. */
+  const localEqosys = () => {
+    const v = kept.get("eqosys");
+    if (!v) return null;
+    try { return LOOPBACK.test(new URL(v).hostname) ? v : null; } catch { return null; }
+  };
+  /** Where eqosys is for this page: the live one, or a local eqosys (`bun run dev` there with loopback returns on). */
+  const eqosysUrl = () => (localEqosys() || url).replace(/\/$/, "");
   /** Whether eqosys would send a player back here: the online game, or a local eqosys for a page on this machine. */
-  const canSignIn = () => from.includes(location.origin) || !!kept.get("eqosys");
+  const canSignIn = () => from.includes(location.origin) || !!localEqosys();
   /** The page without its query, where eqosys sends the player back. It must be one of the app's `returns` in eqosys's APPS
    * (each origin's root unless it says otherwise), so sign in from that page. Its query and hash are kept here and put back. */
   const here = () => `${location.origin}${location.pathname}`;
@@ -254,19 +265,21 @@ export function eqosys({ app, url, from, prefix, skin, vault: given }: EqosysCon
 
   /**
    * The kept login back from the vault, with a fresh token when it has a refresh token and eqosys answers. Until then
-   * `login()` names the player only (`<prefix>.who`). A login an older page kept in localStorage (`<prefix>.login`) is
-   * taken out of it at once, before anything waits, so only the login this page read leaves, and it moves into the vault.
+   * `login()` names the player only (`<prefix>.who`). A login an older page kept in localStorage (`<prefix>.login`) moves
+   * into the vault, and leaves localStorage only once the vault has it (#7443): a vault that never answers, or a page
+   * left mid-save, keeps it for the next page, and every client on this page reads it. Only the login read here leaves.
    */
+  const handed = kept.get("login");
   let old: Login | null = null;
-  try { old = check(Login, JSON.parse(kept.get("login") || "null")); } catch { /* not a login */ }
-  if (kept.get("login")) kept.put("login", "");
-  if (old) signedIn = old;
+  try { old = check(Login, JSON.parse(handed || "null")); } catch { /* not a login */ }
+  if (handed && !old) kept.put("login", "");
+  if (old) { signedIn = old; named(old); }
   const ready: Promise<void> = (async () => {
     const got = await vault.load().catch((): Kept => ({ key: null, login: null }));
     pair = got.key;
     signedIn = old ?? (got.login && { ...got.login, token: "" });
     named(signedIn);
-    if (old) await save();
+    if (old && await save() && kept.get("login") === handed) kept.put("login", "");
     plan();
     if (signedIn?.refresh && !fresh(signedIn)) await renew();
   })().finally(() => { settled = true; });
@@ -439,7 +452,7 @@ export function guestId(key: string, o: { tab?: boolean } = {}): string {
 function stepClear(host: HTMLElement, t: HTMLElement): void {
   host.style.translate = "";
   const at = host.getBoundingClientRect(), left = at.left + t.offsetLeft, right = left + t.offsetWidth, gap = 8;
-  const inWay = [...document.querySelectorAll<HTMLElement>(".eq-chip, [data-eq-clear]")].map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0 && r.left < right && r.right > left);
+  const inWay = [...document.querySelectorAll<HTMLElement>(".eq-chip, [data-eq-clear]")].flatMap((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.left < right && r.right > left ? [r] : []; });
   let top = at.top;
   for (let pass = 0; pass < 4; pass++) {
     const hit = inWay.find((r) => r.top < top + at.height && r.bottom > top);

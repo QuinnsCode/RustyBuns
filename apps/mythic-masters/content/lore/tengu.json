@@ -1,0 +1,90 @@
+{
+  "id": "tengu",
+  "fate": "free",
+  "cave": {
+    "region": "kyoto-and-kansai",
+    "how": "No cave holds it. Deepcut's survey line ran up the cedar slope of Mount Kurama toward a seam under the ridge. The line keeps getting moved back down the mountain overnight, and the Underkin leave it alone."
+  },
+  "docs": [
+    {
+      "id": "kurama-tale",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Medieval chroniclers and the Noh stage",
+      "title": "Sōjōbō and the boy on Mount Kurama",
+      "when": "Late 12th century, written down in the 14th and 15th",
+      "text": "After his father was killed in the wars, the boy Ushiwaka, who would become the general Minamoto no Yoshitsune, was sent to the temple on Mount Kurama north of Kyoto to become a monk. At night he slipped out to the Valley of the Monks' Graves deep in the cedars. There Sōjōbō, the great king of the tengu, a long-nosed mountain spirit with wings and a feather fan, taught him to fight and to move as lightly as a bird. In the stories Yoshitsune later won his battles with what the tengu taught him. Tengu were feared as proud spirits who led monks astray, and honoured as guardians of the mountains. They are still honoured at Kurama and on Mount Takao, where people leave offerings at their statues.",
+      "sources": [
+        "Gikeiki (The Chronicle of Yoshitsune), 14th century",
+        "Kurama Tengu, a Noh play, 15th century"
+      ]
+    },
+    {
+      "id": "survey-line",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Pruitt, surveyor",
+      "title": "Survey line K, Mount Kurama",
+      "when": "Third attempt",
+      "text": "Line K was set from the valley to the ridge on Monday. On Tuesday every stake was at the valley floor, in a neat row. Line K was set again. On Wednesday the stakes were at the valley floor again. A feather was tied to each one. No crew saw anyone. Wind is light on this slope. Temple staff say the mountain is not for sale. ACTION: Line K is withdrawn. I recommend no more attempts. I keep the feathers."
+    },
+    {
+      "id": "pilgrim-letter",
+      "kind": "letter",
+      "from": "believers",
+      "by": "A pilgrim on the Kurama path, writing to the campfire",
+      "title": "Somebody moved the stakes",
+      "when": "Autumn",
+      "text": "You will want to know about the stakes. Coming down from the inner shrine I found a row of orange survey stakes laid in the moss like pencils on a desk, each with a black feather tied on. A man in a clean hat was photographing them and not smiling. I asked if the mountain was being sold. He said no, not any more. I did not see anyone with wings. I left a rice ball at the tengu statue on the way down, the same as I always do, and the same as everyone always does."
+    },
+    {
+      "id": "cedar-song",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Mossback Ode",
+      "title": "We do not go up Kurama",
+      "when": "Sung at the foot of the mountain",
+      "text": "Some roads go down and some go up,\nand the up road on Kurama is not ours.\nThe Long Noses keep it, and they keep it well.\nThey carry the company's sticks back down like a broom.\nWe leave a candle at the bottom, that is manners.\nThey leave a feather on it, that is answer.\nCount them free. Count none, they are not ours to count."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:SekienTengu.jpg",
+      "what": "A tengu drawn by Toriyama Sekien in the 18th century",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:SekienTengu.jpg",
+      "artist": "Unknown",
+      "license": "Public domain"
+    },
+    {
+      "file": "File:Mount Kurama, Okunoin Maoden shrine.jpg",
+      "what": "The inner shrine on Mount Kurama, north of Kyoto",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Mount_Kurama,_Okunoin_Maoden_shrine.jpg",
+      "artist": "Thomas Roessler",
+      "license": "CC BY-SA 3.0"
+    },
+    {
+      "file": "File:Tengu @ Shinto shrine @ Mount Takao (9876464715).jpg",
+      "what": "A tengu statue at a shrine on Mount Takao, where tengu are still honoured",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Tengu_@_Shinto_shrine_@_Mount_Takao_(9876464715).jpg",
+      "artist": "Guilhem Vellut from Annecy, France",
+      "license": "CC BY 2.0"
+    }
+  ],
+  "ties": [
+    {
+      "org": "deepcut",
+      "how": "Pruitt's survey line up Kurama was carried back down three nights running, each stake tied with a feather."
+    },
+    {
+      "org": "underkin",
+      "how": "They keep off the up road and leave a candle at the foot as manners. House name: the Long Noses."
+    },
+    {
+      "org": "believers",
+      "how": "A pilgrim finds the stakes laid in the moss and leaves the usual rice ball at the statue."
+    }
+  ]
+}

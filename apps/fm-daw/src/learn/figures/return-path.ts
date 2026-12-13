@@ -87,7 +87,7 @@ export const mount: MountFigure = (el, { still }) => {
       }
     }
     // the trace on top
-    g.strokeStyle = LOOK.clay; g.lineWidth = Math.max(3, 0.6 * bf.s); g.lineJoin = "round"; g.lineCap = "round";
+    g.strokeStyle = LOOK.gold; g.lineWidth = Math.max(3, 0.6 * bf.s); g.lineJoin = "round"; g.lineCap = "round";
     g.beginPath(); TRACE.map(at).forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke();
     for (const [p, say] of [[S, "chip"], [L, "load"]] as const) {
       const [x, y] = at(p);
@@ -105,7 +105,7 @@ export const mount: MountFigure = (el, { still }) => {
     const two = narrow && g.measureText(head).width > w - 24, cut = head.indexOf(": ");
     g.fillText(two ? head.slice(0, cut + 1) : head, 12, 15);
     if (two) g.fillText(head.slice(cut + 2), 12, 31);
-    g.fillStyle = LOOK.clayLit; font(g, 12, 600);
+    g.fillStyle = LOOK.goldLit; font(g, 12, 600);
     const loop = `loop ${Math.round(loopArea(hz, slot))} mm²`;
     if (narrow && !two) g.fillText(loop, 12, 31);
     else { g.textAlign = "right"; g.fillText(loop, w - 12, 15); }
@@ -118,7 +118,7 @@ export const mount: MountFigure = (el, { still }) => {
       { label: "Slot in the plane", min: 0, max: 30, step: 1, value: 0, show: (v) => `${v} mm` },
     ],
     legend: [
-      { color: LOOK.clay, text: "trace (top copper)", mark: "line" },
+      { color: LOOK.gold, text: "trace (top copper)", mark: "line" },
       { color: LOOK.pine, text: "return current in the plane", mark: "band" },
       { color: "#1d3a2f", text: "ground plane (bottom copper)", mark: "band" },
       { color: LOOK.sky, text: "slot: no copper", mark: "band" },

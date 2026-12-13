@@ -40,7 +40,7 @@ function pupil(who: "me" | number, name: string, l: LessonLine | null): Pupil {
  * with something in their way first of all (that's who a teacher walks over to), then by how far they've got.
  */
 export function classOf(j: Jam, mine: LessonLine): Pupil[] {
-  const all = [...[...j.others].filter(([, o]) => o.name || o.avatar || o.lesson).map(([peer, o]) => pupil(peer, o.name, o.lesson)), pupil("me", "You", mine)];
+  const all = [...[...j.others].flatMap(([peer, o]) => (o.name || o.avatar || o.lesson ? [pupil(peer, o.name, o.lesson)] : [])), pupil("me", "You", mine)];
   const rank = (p: Pupil) => (p.lesson ? (p.why ? 0 : 1) : 2);
   return all.sort((a, b) => rank(a) - rank(b) || (a.of ? a.done / a.of : 0) - (b.of ? b.done / b.of : 0));
 }

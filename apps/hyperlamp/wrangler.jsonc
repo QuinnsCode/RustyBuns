@@ -1,6 +1,8 @@
-// The hyperlamp in the browser: the built page as static assets, no Worker code. `bun run deploy` ships it.
+// The hyperlamp in the browser: the built page as static assets, and a few lines of Worker (src/worker.ts) that run only
+// for the page itself, to put a random share card in its head. `bun run deploy` ships it.
 {
   "name": "hyperlamp",
+  "main": "src/worker.ts",
   "compatibility_date": "2026-09-01",
-  "assets": { "directory": "dist/ui" }
+  "assets": { "binding": "ASSETS", "directory": "dist/ui", "run_worker_first": ["/", "/index.html"] }
 }

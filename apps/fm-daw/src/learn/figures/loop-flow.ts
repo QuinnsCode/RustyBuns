@@ -16,7 +16,7 @@ export const mount: MountFigure = (el, { still }) => {
     still,
     height: (w) => (w < 520 ? 340 : 400),
     label: "A loop with a source and a 1 kΩ resistor. Electrons go round it one way, the conventional current arrow points the other way, and a trace shows the voltage over time.",
-    legend: [{ color: COLOR.pine, text: "electrons" }, { color: COLOR.clay, text: "conventional current (+ to −)" }, { color: COLOR.ink, text: "voltage of the source" }],
+    legend: [{ color: COLOR.pine, text: "electrons" }, { color: COLOR.gold, text: "conventional current (+ to −)" }, { color: COLOR.ink, text: "voltage of the source" }],
     controls: [
       { name: "Peak voltage", min: 0, max: 9, step: 0.1, value: 4.5, show: (x) => `${x.toFixed(1)} V` },
       { name: "Swing (slowed)", min: 0, max: 2, step: 0.05, value: 0.5, show: (x) => (x === 0 ? "DC" : `${x.toFixed(2)} /s`) },
@@ -41,7 +41,7 @@ export const mount: MountFigure = (el, { still }) => {
         if (d < lw) return [x1 - d, y1]; d -= lw;
         return [x0, y1 - d];
       };
-      g.strokeStyle = COLOR.clay; g.lineWidth = 3;
+      g.strokeStyle = COLOR.gold; g.lineWidth = 3;
       g.strokeRect(x0, y0, lw, lh);
       // the electrons
       g.fillStyle = COLOR.pine;
@@ -66,7 +66,7 @@ export const mount: MountFigure = (el, { still }) => {
       text(g, "1 kΩ", x1 - 14, my + 4, { align: "right", size: 12 });
       // the conventional current: clockwise when the top terminal is +, the other way when it swings negative
       const cy = y0 - 14, mid = (x0 + x1) / 2, len = Math.min(lw * 0.3, 90) * Math.min(1, Math.abs(amps) / 0.009 + 0.25);
-      if (Math.abs(amps) > 1e-6) { const s = Math.sign(amps); arrow(g, mid - (s * len) / 2, cy, mid + (s * len) / 2, cy, COLOR.clay); }
+      if (Math.abs(amps) > 1e-6) { const s = Math.sign(amps); arrow(g, mid - (s * len) / 2, cy, mid + (s * len) / 2, cy, COLOR.gold); }
       text(g, `V = ${vNow.toFixed(2)} V   I = V / R = ${si(amps, "A")}`.replaceAll("-", "−"), mid, y1 + 22, { size: 13 });
 
       // the trace: the source's voltage over the last 2 s

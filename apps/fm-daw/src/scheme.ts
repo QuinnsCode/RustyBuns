@@ -1,12 +1,13 @@
-// A person's colour scheme for Qollab Studio: one of the presets below (one, two or three hand-picked, soft, mineral
-// colours that sit on graphite), plus their own main colour and any single track's colour if they changed those. The main
-// colour is the 15% (logo tile, active tab, progress, main button); pine teal is the 5% accent (the one thing to press
-// now). Tracks take the scheme's colours in turn, then lighter and darker shades of them: never a rainbow.
+// A person's colour scheme for Qollab Studio: one of the presets below (one, two or three hand-picked colours that sit
+// on graphite), plus their own main colour and any single track's colour if they changed those. The main colour is the
+// 15% (logo tile, active tab, progress, main button); starberry red is the 5% accent (the one thing to press now).
+// Tracks take the scheme's colours in turn, then lighter and darker shades of them: never a rainbow.
 // Kept on their account (/scheme, src/layout-store.ts) and in this browser. One guard for the page and the Worker. Pure.
 import { arr, check, int, obj, oneOf, or, str, type Of } from "@rustybuns/util/guard";
 
 export type Preset = { id: string; name: string; colors: readonly string[] };
-/** The presets in the order the picker shows them: one colour, then two, then three. Clay is the default (owner, 2026-12-06). */
+/** The presets in the order the picker shows them: one colour, then two, then three. Golden starberry is the default
+ *  (owner, 2026-12-09: gold leads, the sunrise from orange to berry red behind it); clay stays for anyone who liked it. */
 export const PRESETS = [
   { id: "clay", name: "Clay", colors: ["#b5774a"] },
   { id: "pine", name: "Pine", colors: ["#0b7d68"] },
@@ -14,16 +15,17 @@ export const PRESETS = [
   { id: "pine-straw", name: "Pine and straw", colors: ["#0b7d68", "#c9a75a"] },
   { id: "indigo-persimmon", name: "Indigo and persimmon", colors: ["#3f5a85", "#d0765a"] },
   { id: "moss-rose", name: "Moss and rose", colors: ["#74874a", "#c48a8f"] },
+  { id: "starberry", name: "Golden starberry", colors: ["#ffb000", "#ff5a2a", "#d92d5a"] },
   { id: "pine-straw-brick", name: "Pine, straw, brick", colors: ["#0b7d68", "#c9a75a", "#a9523f"] },
   { id: "slate-sage-apricot", name: "Slate, sage, apricot", colors: ["#4e6e8e", "#8fa27c", "#dc9a6a"] },
   { id: "plum-mustard-sea", name: "Plum, mustard, sea grey", colors: ["#7a5072", "#c6a23e", "#5e8f8c"] },
 ] as const satisfies readonly Preset[];
 export type PresetId = (typeof PRESETS)[number]["id"];
 const IDS = PRESETS.map((p) => p.id);
-export const DEFAULT_PRESET: PresetId = "clay";
-/** The 5% accent (--qs-accent): pine teal, or clay when the main colour is pine teal itself. */
-export const ACCENT = "#0b7d68";
-const ACCENT_ALT = "#b5774a";
+export const DEFAULT_PRESET: PresetId = "starberry";
+/** The 5% accent (--qs-accent): starberry red, or gold when the main colour is that red itself. */
+export const ACCENT = "#d92d5a";
+const ACCENT_ALT = "#ffb000";
 /** The graphite every colour sits on. */
 export const GRAPHITE = "#111315";
 /** How many tracks a person can give their own colour. */

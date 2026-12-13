@@ -26,7 +26,7 @@ export async function tierOf(env: Env, name: string | null): Promise<Tier | null
   if (!name) return null;
   const hit = seen.get(name);
   if (hit && Date.now() - hit.at < 30_000) return hit.tier;
-  const row = await env.DB.prepare("SELECT tier FROM users WHERE name = ?").bind(name).first();
+  const row = await env.DB.prepare("SELECT tier FROM users WHERE name = ?").bind(name).first<{ tier: string | null }>();
   const tier = tierById(row?.tier);
   seen.set(name, { at: Date.now(), tier });
   return tier;

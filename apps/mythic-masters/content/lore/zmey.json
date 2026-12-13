@@ -1,0 +1,90 @@
+{
+  "id": "zmey",
+  "fate": "free",
+  "cave": {
+    "region": "the-balkans",
+    "how": "In the byliny the dragon lives in caves in the Sorochinsky hills, where it keeps its captives. In the game a cave in the Balkan mountains is its den. Deepcut tried to lease it, and the Zmey flew the lease team off the mountain."
+  },
+  "docs": [
+    {
+      "id": "dobrynya",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Russian singers of byliny",
+      "title": "Dobrynya and the Dragon",
+      "when": "Sung in the Russian north; written down in the 1800s",
+      "text": "Dobrynya Nikitich's mother told him never to bathe in the river Puchai. He went and bathed there anyway. A dragon came flying with fire and smoke, and it had many heads. Dobrynya had no weapon with him, so he struck it down with his heavy hat full of sand. The dragon begged for its life and promised never to come to Holy Russia again, and Dobrynya let it go. The dragon broke its word at once. It flew over Kiev and carried off Zabava, the niece of Prince Vladimir. Dobrynya rode to the dragon's caves, fought it for three days and freed Zabava and the many captives held in its caves.",
+      "sources": [
+        "Alexander Hilferding, Onezhskie byliny (Onega Byliny) (1873)",
+        "N. Kershaw Chadwick, Russian Heroic Poetry (1932)"
+      ]
+    },
+    {
+      "id": "lease-refused",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Pruitt",
+      "title": "Lease survey, Balkan cave 9",
+      "when": "The storm week",
+      "text": "Site: cave 9. Survey team: 4. Overburden in the cave: one unit, three heads, winged. The unit flew out with a storm behind it. The team came down the mountain on foot. Nobody is hurt. The tent is on the next mountain. The unit did not touch the seam. The unit sat on the seam. Recommendation: no lease. NOTE: Director Slake sent the lease back with one word. The word was again."
+    },
+    {
+      "id": "three-heads-song",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Mossback Ode",
+      "title": "Old Thunder keeps his own door",
+      "when": "Sung loud, because he likes it loud",
+      "text": "Old Thunder needs no road from us.\nHe keeps his own cave and his own weather.\nWe bring him news, and he brings us a storm to walk under.\nThe company climbed up twice.\nTwice we watched their tent go over the next hill.\nHe broke his word to the hero, so they say.\nHe keeps his word to us.\nCount him one. Count him free. Count the tents three."
+    },
+    {
+      "id": "bell-note",
+      "kind": "letter",
+      "from": "bell-founders",
+      "by": "The Bell-Founders of the monastery foundry",
+      "title": "The storm and the bell",
+      "when": "After the second storm",
+      "text": "To all foundries. Our great bell rang on its own the night the storm came off the mountain. It rang the same note the Seam 2 charge made, the note we wrote to you about. The monks say the dragon of the old songs came down the valley with the storm. We do not say that. We say the bell answered something, and it was not a company charge this time."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Змей-Горыныч, или Бой Добрыни Никитича с семиглавым Змеем-Горынычем.jpg",
+      "what": "Viktor Vasnetsov's Dobrynya Nikitich fighting the seven-headed Zmey Gorynych",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:%D0%97%D0%BC%D0%B5%D0%B9-%D0%93%D0%BE%D1%80%D1%8B%D0%BD%D1%8B%D1%87,_%D0%B8%D0%BB%D0%B8_%D0%91%D0%BE%D0%B9_%D0%94%D0%BE%D0%B1%D1%80%D1%8B%D0%BD%D0%B8_%D0%9D%D0%B8%D0%BA%D0%B8%D1%82%D0%B8%D1%87%D0%B0_%D1%81_%D1%81%D0%B5%D0%BC%D0%B8%D0%B3%D0%BB%D0%B0%D0%B2%D1%8B%D0%BC_%D0%97%D0%BC%D0%B5%D0%B5%D0%BC-%D0%93%D0%BE%D1%80%D1%8B%D0%BD%D1%8B%D1%87%D0%B5%D0%BC.jpg",
+      "artist": "Viktor Vasnetsov",
+      "license": "Public domain"
+    },
+    {
+      "file": "File:Ivan Bilibin - zmey-gorynych-1912.jpg",
+      "what": "Ivan Bilibin's Zmey Gorynych, 1912",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Ivan_Bilibin_-_zmey-gorynych-1912.jpg",
+      "artist": "Ivan Bilibin",
+      "license": "Public domain"
+    },
+    {
+      "file": "File:Ivan Bilibin - illustration-for-the-epic-dobrynya-nikitich-and-zmey-gorynych-19411.jpg",
+      "what": "Ivan Bilibin's Dobrynya Nikitich and Zmey Gorynych",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Ivan_Bilibin_-_illustration-for-the-epic-dobrynya-nikitich-and-zmey-gorynych-19411.jpg",
+      "artist": "Ivan Bilibin",
+      "license": "Public domain"
+    }
+  ],
+  "ties": [
+    {
+      "org": "deepcut",
+      "how": "Pruitt's lease team for Balkan cave 9 was flown off the mountain twice. Slake sent the lease back with the word again."
+    },
+    {
+      "org": "underkin",
+      "how": "He keeps his own cave and needs no road. They bring him news. House name: Old Thunder."
+    },
+    {
+      "org": "bell-founders",
+      "how": "The monastery bell rang on its own the night he came down the valley, at the waking bell's note."
+    }
+  ]
+}

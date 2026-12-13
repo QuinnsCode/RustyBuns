@@ -1,0 +1,48 @@
+{
+  "id": "zener-diode",
+  "name": "Zener diode",
+  "kind": "component",
+  "unit": "semis",
+  "level": "core",
+  "nephew": "A Zener diode is like the overflow hole near the top of a bathtub. Below that line it does nothing, but once the water reaches it, any extra drains away, so the level never goes higher. A Zener does that with voltage.",
+  "pitch": "The Zener turns junction breakdown, which students first meet as a way to destroy a diode, into a useful tool: a cheap, fixed voltage reference. It teaches two different quantum and collision mechanisms in one part, and it sits in real supplies, protection circuits and reference circuits students will build.",
+  "how": [
+    "Every pn junction breaks down if you push hard enough in reverse. A Zener diode is doped so that this happens at a chosen, repeatable voltage, from about 2.4 V to well over 100 V, and it is built to survive running there. On its forward side it is just an ordinary silicon diode with a 0.7 V drop.",
+    "Two mechanisms do the work. In heavily doped junctions the depletion region is very thin, only a few tens of nanometres, and the field across it is huge. Electrons in the valence band on the p side can then tunnel straight through the thin barrier into empty states in the conduction band on the n side. This is true Zener breakdown, a quantum effect, and it dominates below about 5 V.",
+    "In more lightly doped junctions the depletion region is wider. A carrier crossing it is accelerated by the field and gains enough energy to knock a new electron-hole pair loose when it hits the lattice. Each new carrier does the same, and the current multiplies like an avalanche. This dominates above about 6 V. Both kinds are sold as 'Zener diodes'.",
+    "The two mechanisms drift in opposite directions with temperature. Tunnelling gets easier as the part warms, so low-voltage Zeners have a falling breakdown voltage; avalanche gets harder because hotter lattices scatter carriers before they gain enough energy, so high-voltage ones rise. Near 5 to 6 V the effects nearly cancel, which is why 5.6 V and 6.2 V Zeners make the steadiest simple references.",
+    "In use, a Zener always needs a series resistor. The resistor drops whatever voltage the supply has above the Zener voltage, and the Zener sinks just enough current to hold its own voltage. Its knee is not perfectly sharp, especially below 5 V, and it has a small dynamic resistance, so the voltage still moves a little with current. It is also noisy: avalanche breakdown is a source of random noise, which analogue synth designers once used on purpose to make white noise.",
+    "A Zener is not a precision part. A plain 1N4733A is a 5.1 V part with a 5 % tolerance. For a stable reference designers move on to bandgap references or shunt regulators like the TL431, and for real power they use a linear regulator, which wraps a reference in a feedback loop with a transistor."
+  ],
+  "numbers": [
+    { "what": "Available Zener voltages", "value": "about 2.4 V to 200 V", "note": "standard E24-style steps" },
+    { "what": "Tunnelling dominates", "value": "below about 5 V" },
+    { "what": "Avalanche dominates", "value": "above about 6 V" },
+    { "what": "Lowest temperature drift", "value": "around 5.6 to 6.2 V" },
+    { "what": "Common tolerance", "value": "5 %", "note": "the A suffix on 1N47xxA parts" },
+    { "what": "1N47xx series power", "value": "1 W", "note": "1N52xx series is 500 mW" }
+  ],
+  "maths": [
+    { "name": "Series resistor", "formula": "R = (Vin - Vz) / (Iz + Iload)", "means": "Pick R so that even at the lowest input voltage and highest load current the Zener still gets a few milliamps to stay in breakdown." },
+    { "name": "Zener power", "formula": "P = Vz Iz", "means": "The heat in the Zener; worst when the load is unplugged and all the current goes through it." },
+    { "name": "Dynamic resistance", "formula": "delta Vz = rz delta Iz", "means": "rz is a few ohms to tens of ohms; it says how much the voltage still wiggles as current changes." }
+  ],
+  "sound": "Zeners guard pedal and synth inputs against overvoltage, set the rails in simple supplies, and protect against a 18 V adapter on a 9 V pedal. Some fuzz and overdrive circuits use Zeners or LEDs for harder clipping at higher levels, and a reverse-biased transistor junction in avalanche is the classic noise source behind a synth's white-noise generator.",
+  "lab": "On a 9 V battery, wire a 1 kilohm resistor in series with a 1N4733A (5.1 V), stripe toward the positive side. Measure about 5.1 V across it. Now load it with a 1 kilohm resistor and then a 470 ohm one and watch the voltage hold, then collapse once the load takes more current than the resistor can feed. Turn the Zener around and read about 0.7 V: forward it is just a diode.",
+  "mistakes": [
+    "A Zener needs a current-limiting resistor; on a supply directly it will draw as much as it can and burn.",
+    "It works in reverse: the stripe goes toward the more positive voltage for regulation.",
+    "Not every 'Zener' uses the Zener effect; above about 6 V the mechanism is avalanche.",
+    "A Zener is not a regulator you can draw lots of current from; it can only shunt what its series resistor supplies.",
+    "Low-voltage Zeners have soft knees, so a 2.7 V part may start conducting well below 2.7 V."
+  ],
+  "examples": ["1N4733A (5.1 V, 1 W)", "1N4742A (12 V, 1 W)", "1N4728A (3.3 V, 1 W)", "1N5231B (5.1 V, 500 mW)", "1N5221B (2.4 V, 500 mW)", "BZX55C5V6 (5.6 V)", "BZX84C6V2 (SMD)"],
+  "needs": ["diode", "quantum-tunnelling"],
+  "lessons": ["pn-junction", "breakdown", "diode-drop", "rails-heat"],
+  "sources": [
+    { "title": "All About Circuits, Semiconductors: Zener Diodes", "href": "https://www.allaboutcircuits.com/textbook/semiconductors/chpt-3/zener-diodes/" },
+    { "title": "onsemi 1N5221B series Zener datasheet", "href": "https://www.onsemi.com/pdf/datasheet/1n5221b-d.pdf" },
+    { "title": "Wikipedia: Zener diode", "href": "https://en.wikipedia.org/wiki/Zener_diode" },
+    { "title": "OpenStax University Physics 3, 9.7 Semiconductor Devices", "href": "https://openstax.org/books/university-physics-volume-3/pages/9-7-semiconductor-devices" }
+  ]
+}

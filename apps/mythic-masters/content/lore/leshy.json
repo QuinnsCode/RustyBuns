@@ -1,0 +1,91 @@
+{
+  "id": "leshy",
+  "fate": "free",
+  "cave": {
+    "region": "slavic-forests",
+    "how": "The leshy has no cave. It is the forest. Deepcut's survey lines for a seam under the old forest kept turning back on themselves, and the Underkin roads there run only where the leshy lets them."
+  },
+  "docs": [
+    {
+      "id": "lord-of-the-wood",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Russian and other East Slavic villagers",
+      "title": "The master of the forest",
+      "when": "Written down by Afanasyev in the 1860s and Ralston in 1872",
+      "text": "Every forest has its leshy, its master. He can be as tall as the tallest tree, or as small as a blade of grass when he walks in a meadow. He may look like an old man or a peasant, but his coat is buttoned the wrong way, his left shoe is on his right foot, and he casts no shadow. He leads people off the path and round in circles until they are lost. To break his spell, a lost traveller turns his clothes inside out and puts his shoes on the wrong feet. Herdsmen made bargains with the leshy to keep their cattle safe in the woods. In autumn, people said, the leshy dies or sleeps, and the woods roar with his going.",
+      "sources": [
+        "Alexander Afanasyev, Poeticheskie vozzreniia slavian na prirodu (The Slavs' Poetic Views of Nature) (1865 to 1869)",
+        "W. R. S. Ralston, The Songs of the Russian People (1872)",
+        "Linda J. Ivanits, Russian Folk Belief (1989)"
+      ]
+    },
+    {
+      "id": "survey-loop",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Pruitt",
+      "title": "Survey report, forest lease, line 1",
+      "when": "Day 3 of a 1-day survey",
+      "text": "Line 1. Planned length: 4 kilometres, straight. Walked length: 19 kilometres. End point: start point. Line 2: the same. Compass is good. Map is good. My boots were on the wrong feet at the end of day 2. I do not know when that happened. The seam hums under the whole forest. Recommendation: no lease. The forest does not agree to a lease."
+    },
+    {
+      "id": "coat-wrong-way",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Burr",
+      "title": "Ask the Tall Coat first",
+      "when": "A road song, sung at the edge of the trees",
+      "text": "Coat inside out, left boot right,\nknock on the first oak, say who you are.\nThe Tall Coat lets us through if we ask.\nThe company does not ask. The company walks in rings.\nWe walked past their tent three times in one night.\nThey waved the first time. Not the third.\nThe Tall Coat is not ours. We are his.\nCount him free. Count us let through."
+    },
+    {
+      "id": "lost-crew",
+      "kind": "file",
+      "from": "office",
+      "by": "Agent Pell",
+      "title": "Search request, forest lease",
+      "when": "Forwarded from a lessee",
+      "text": "Request: find a survey crew of 4 in a forest lease. The crew is not lost. The crew says the crew is lost. The crew calls on the radio from the same clearing each night. The Office does not search forests outside the region. NOTE: Agent Quist says to turn their coats inside out. Agent Quist did not say this on the record."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Lesovik (Bakst).jpg",
+      "what": "Léon Bakst's Lesovik, the forest spirit",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Lesovik_(Bakst).jpg",
+      "artist": "Léon Bakst",
+      "license": "Public domain"
+    },
+    {
+      "file": "File:Girl and Leshy (Yakunchikova).jpg",
+      "what": "Maria Yakunchikova's Girl and Leshy",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Girl_and_Leshy_(Yakunchikova).jpg",
+      "artist": "Maria Yakunchikova",
+      "license": "Public domain"
+    },
+    {
+      "file": "File:Bialowieza bor mieszany 2007 001.jpg",
+      "what": "Old mixed forest at Białowieża, one of the last great forests of the Slavic plain",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Bialowieza_bor_mieszany_2007_001.jpg",
+      "artist": "Agnieszka Kwiecień",
+      "license": "CC BY 2.5"
+    }
+  ],
+  "ties": [
+    {
+      "org": "deepcut",
+      "how": "Pruitt's survey lines under the old forest walked back to the start, and his boots ended on the wrong feet. No lease."
+    },
+    {
+      "org": "underkin",
+      "how": "They ask before they walk his roads, coats inside out. He is not theirs, they are his. House name: the Tall Coat."
+    },
+    {
+      "org": "office",
+      "how": "Agent Pell refused to search for the lost survey crew. Quist told them, off the record, to turn their coats inside out."
+    }
+  ]
+}

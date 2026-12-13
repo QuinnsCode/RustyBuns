@@ -1,0 +1,25 @@
+{
+  "id": "salt-and-ember",
+  "n": 1,
+  "section": 0,
+  "name": "The Salt and Ember Society",
+  "want": "Inn cooks who leave food at the back door for things that are not dogs. They want every one of those things fed, so none of them goes hungry enough to come in.",
+  "disguise": { "kind": "cellar", "name": "A boarded root cellar" },
+  "sign": "Burned into the cellar boards: a pinch of salt, a coal, a plate. Salt first, always.",
+  "pieces": [
+    { "id": "salt", "kind": "crock", "name": "The salt crock", "at": { "x": -5, "z": 4 }, "says": "You throw a pinch of salt across the step." },
+    { "id": "ember", "kind": "brazier", "name": "The ember pot", "at": { "x": 5, "z": 4 }, "says": "You blow on the coals. They come up red." },
+    { "id": "plate", "kind": "plate", "name": "The back-door plate", "at": { "x": 0, "z": -4 }, "says": "You set the plate out, crust side up." }
+  ],
+  "order": ["salt", "ember", "plate"],
+  "wrong": "The coals hiss out and the salt blows away. Start again, salt first.",
+  "opened": "Under the boards a bolt slides back. The cellar door lifts an inch, and woodsmoke comes up.",
+  "room": { "floor": "#4a3a2c", "wall": "#7a5a40", "light": "#ffb066" },
+  "members": [
+    { "id": "head-cook", "who": "Head cook Ada Brill", "at": { "x": -2.4, "z": -5.4 }, "line": "Salt so it can't come in, embers so it can find the plate, and the plate so it doesn't need to. Three hundred years and nobody eaten." },
+    { "id": "pot-boy", "who": "Pot boy Nate", "at": { "x": 0, "z": -6.2 }, "line": "I took the plate out last night. Something took it off me before I set it down. Very polite about it." },
+    { "id": "innkeeper", "who": "Innkeeper Rosa Vann", "at": { "x": 2.4, "z": -5.4 }, "line": "You lit the coals right, so you can cook for us. Take a spoon. Any inn on the road feeds the one who carries it." }
+  ],
+  "token": { "name": "The Ember Spoon", "says": "A blackened tin spoon, still warm. Any inn cook on the road will feed you for it." },
+  "quest": { "title": "A bell owed", "step": "The Bell-Founders keep an old well by Harpers Ferry, in the hollows. They owe the Society a bell. Ring at their well and say who sent you." }
+}

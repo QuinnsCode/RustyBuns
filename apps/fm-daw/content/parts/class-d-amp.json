@@ -1,0 +1,49 @@
+{
+  "id": "class-d-amp",
+  "name": "Class-D amplifier",
+  "kind": "circuit",
+  "unit": "analog",
+  "level": "core",
+  "nephew": "Flick a light switch on and off really fast. Leave it on longer each time and the room looks brighter, because your eyes only notice the average. A class-D amp flicks the speaker's power on and off hundreds of thousands of times a second, and the speaker only feels the average: the music.",
+  "pitch": "Class D is how most modern amplifiers work, from phone speakers and smart speakers to large PA and bass amps: about 90 % efficient where class AB wastes much of its power as heat. It ties together comparators, PWM, MOSFET switches, LC filters and sampling ideas, which makes it a capstone that links analog, power and digital units.",
+  "how": [
+    "A linear amplifier's output transistors sit partway on, with voltage across them and current through them at the same time, so they burn power as heat. A switch that is fully on (current, almost no voltage) or fully off (voltage, no current) burns almost nothing. Class D uses its transistors only as switches.",
+    "The audio is turned into pulses. A comparator compares the audio with a fast triangle wave, a few hundred kilohertz. Where the audio is above the triangle the output is high; where below, low. The result is a square wave whose duty cycle, the share of time it is high, follows the audio: pulse-width modulation.",
+    "The pulses drive a pair of MOSFETs, one to the positive supply and one to ground or the negative supply (a half bridge), or two pairs driving each end of the speaker (a bridge, BTL). The output is a rail-to-rail square wave carrying amps of current, switched in tens of nanoseconds.",
+    "An LC low-pass filter between the switches and the speaker removes the switching frequency and keeps the audio average. The inductor resists the fast changes; the capacitor shorts what gets past. A 10 uH inductor with 680 nF corners at about 61 kHz, well above audio and well below a 400 kHz switching rate. Some small amps skip the filter and let the speaker's own inductance do the job.",
+    "The two switches in a leg must never be on together, or they short the supply (shoot-through). The driver adds a short dead time, tens of nanoseconds, where both are off. Too little risks shoot-through; too much adds distortion. Feedback around the whole amp corrects much of what remains.",
+    "Efficiency is the payoff. At 100 W out, a 90 % class-D amp turns about 11 W into heat; a 60 % class AB amp about 67 W. That is the difference between a small board and a big heat sink, and between hours and minutes of battery life.",
+    "The costs: the switching edges radiate radio-frequency noise, so layout and filtering matter, and the output filter's response depends on the speaker load. Simplification named: real chips use variations of PWM, and some use sigma-delta or self-oscillating loops, but the idea is the same: switch fast, filter to the average."
+  ],
+  "numbers": [
+    { "what": "Switching frequency", "value": "a few hundred kHz to about 1 MHz" },
+    { "what": "Efficiency at full power", "value": "around 85 to 95 %" },
+    { "what": "Output filter, 10 uH and 680 nF", "value": "corner about 61 kHz" },
+    { "what": "Heat at 100 W out, 90 % efficient", "value": "about 11 W" },
+    { "what": "Heat at 100 W out, 60 % efficient class AB", "value": "about 67 W" },
+    { "what": "Dead time", "value": "tens of ns" }
+  ],
+  "maths": [
+    { "name": "Half-bridge average", "formula": "Vavg = D x Vsupply", "means": "D is the duty cycle from 0 to 1. Half duty gives half the supply: silence, centred." },
+    { "name": "Full-bridge average", "formula": "Vavg = (2 D - 1) x Vsupply", "means": "Across the speaker in a bridge: D = 0.5 gives zero, 1 gives the full supply one way, 0 the other." },
+    { "name": "Output filter corner", "formula": "fc = 1 / (2 pi sqrt(L C))", "means": "Set well above 20 kHz and well below the switching frequency." },
+    { "name": "Heat", "formula": "Pheat = Pout (1 / eta - 1)", "means": "eta is the efficiency. 100 W at 90 % is about 11 W of heat." }
+  ],
+  "sound": "Class D drives most powered speakers, soundbars, phone and laptop speakers, compact bass amps and many PA power amps. It is the last stage between the audio and the speaker cone, and its output filter and feedback decide how flat and clean it sounds across different speaker loads.",
+  "lab": "Make PWM you can see: on an LM393, feed a 1 kHz triangle (from a TL072 relaxation oscillator) into one input and a 10 kilohm pot's wiper into the other. Scope the output and turn the pot: the pulse width follows it, wide at one end, thin at the other. A sine of a few tens of hertz in place of the pot makes the width breathe. Then put a cheap PAM8403 or TPA3110D2 board on a speaker, and feel how cool it stays compared with an LM386 at the same loudness. Scope its output: a fuzzy square wave whose average is the music.",
+  "mistakes": [
+    "Class D does not mean digital; the D is just the next letter, and the core is an analog comparator and switches.",
+    "Efficiency is not free of noise; fast switching radiates, so the board layout and output filter matter.",
+    "The speaker is not seeing pulses if there is a filter; it sees the smooth average, and without a filter its own inductance does part of the filtering.",
+    "A class-D amp's frequency response can change with the speaker, because the speaker loads the output filter."
+  ],
+  "examples": ["TPA3116D2", "TPA3110D2", "PAM8403", "TDA7492", "IRS2092 class-D driver"],
+  "needs": ["comparator", "push-pull-output", "lc-resonance", "mosfet", "pwm"],
+  "lessons": ["power-amp-classes", "rails-heat", "speaker-load", "adc-dac"],
+  "sources": [
+    { "title": "Wikipedia: Class-D amplifier", "href": "https://en.wikipedia.org/wiki/Class-D_amplifier" },
+    { "title": "Texas Instruments: TPA3116D2 class-D amplifier datasheet", "href": "https://www.ti.com/lit/ds/symlink/tpa3116d2.pdf" },
+    { "title": "Wikipedia: Pulse-width modulation", "href": "https://en.wikipedia.org/wiki/Pulse-width_modulation" },
+    { "title": "Wikipedia: Power amplifier classes", "href": "https://en.wikipedia.org/wiki/Power_amplifier_classes" }
+  ]
+}

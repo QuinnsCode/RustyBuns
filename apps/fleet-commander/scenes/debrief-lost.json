@@ -1,0 +1,18 @@
+{
+  "id": "debrief-lost",
+  "about": "The battle is lost or they got away. The Commander is already plotting the next one.",
+  "seconds": 11,
+  "order": 26,
+  "cast": { "commander": "bridge.commander", "sensors": "pit.sensors", "table": "bridge.table" },
+  "assets": { "set.bridge": "bridge.floor", "prop.holotable": "bridge.table", "cast.commander": "bridge.commander", "cast.officer.sensors": "pit.sensors", "prop.console": "pit.sensors.screen" },
+  "takes": [
+    { "shot": "push", "seconds": 3.4, "subject": "sensors", "far": 3, "near": 2.2, "toward": 2.6, "height": 1.6, "look": 1.4, "lens": 40 },
+    { "shot": "overShoulder", "seconds": 3.4, "subject": "sensors", "look": "commander" },
+    { "shot": "push", "seconds": 4.2, "subject": "commander", "far": 2.4, "near": 1.2, "toward": 0, "height": 1.66, "look": 1.6, "lens": [ 34, 28 ], "slow": 0.8 }
+  ],
+  "events": [
+    { "at": 0.5, "line": { "who": "Sensors", "text": "We have lost them, Commander." }, "seconds": 2.4 },
+    { "at": 3.6, "line": { "who": "Commander", "text": "No. We have lost this battle. A fleet that runs has somewhere to run to." }, "seconds": 3.6 },
+    { "at": 7.6, "card": { "text": "Order 07", "sub": "Plot every jump from here. We follow.", "kind": "order" }, "seconds": 3.4 }
+  ]
+}

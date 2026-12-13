@@ -1,0 +1,30 @@
+/* The decks' remote (surface.html): the deck's face under the shared bar, phone first. On a phone the face takes the
+   width and the page scrolls; wider, it takes the height that's left. Colours are the role tokens (brand.css). */
+:root { color-scheme: dark; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--qs-bg); color: var(--qs-text); font: 400 15px/1.3 var(--q-thin); }
+body { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+#surface { max-width: 760px; min-height: 100dvh; margin: 0 auto; padding: var(--qs-content) 12px calc(16px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 10px; }
+@media (min-width: 900px) { #surface { height: 100dvh; } }
+.dot { width: 12px; height: 12px; border-radius: 50%; background: var(--qs-soft); flex: none; margin-left: 10px; }
+.dot.online { background: var(--qs-accent); }
+.dot.offline, .dot.full { background: var(--qs-main); }
+.why { margin: 0; color: var(--qs-soft); font-size: 14px; }
+
+#surface button { font: 600 16px var(--q-thin); letter-spacing: 0.04em; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; min-width: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--qs-line); background: var(--qs-panel); color: var(--qs-text); cursor: pointer; user-select: none; }
+#surface button.on { background: var(--qs-main); border-color: var(--qs-main); color: var(--qs-on-main); }
+#surface button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+#pick { display: flex; gap: 8px; }
+#pick .sf-side { flex: 1; }
+
+.dj-deck { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+#surface .dj-slot > .sf-pad { border-radius: 14px; font-size: 22px; touch-action: none; }
+#surface .dj-slot > .sf-pad.down { background: color-mix(in srgb, var(--qs-main) 55%, var(--qs-panel)); }
+#surface .dj-slot > .sf-cue { font: 600 30px var(--q-thick); }
+#surface .dj-slot > .sf-sync { font-size: 18px; }
+.dj-slot > .dj-name { font: 600 20px/1 var(--q-thick); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; align-content: center; }
+.dj-slot > .dj-info { color: var(--qs-soft); font-size: 15px; font-variant-numeric: tabular-nums; }
+.dj-slot > .dj-times { justify-content: flex-start; }
+.sf-wave { --sf-wave: color-mix(in srgb, var(--qs-main) 70%, var(--qs-soft)); --sf-head: var(--qs-text); border-radius: 8px; background: var(--qs-panel); cursor: pointer; }
+main#surface .dj-face-bar button { min-height: 40px; min-width: 40px; font-size: 14px; }

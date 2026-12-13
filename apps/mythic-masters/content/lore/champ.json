@@ -1,0 +1,95 @@
+{
+  "id": "champ",
+  "fate": "hidden",
+  "cave": {
+    "region": "great-lakes-and-lake-champlain",
+    "how": "Its young come in under the wreck in the sea cave to sleep. The Ship Graveyards and the Underkin share the wreck as a house, and the cargo in its hold stays down."
+  },
+  "docs": [
+    {
+      "id": "mansi-tale",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Lake Champlain shore folk",
+      "title": "Champ and the 1977 photograph",
+      "when": "The 1800s to now",
+      "text": "People on the New York, Vermont and Quebec shores of Lake Champlain have reported a long-necked animal in the lake since the 1800s, and towns along the shore put up signs listing sightings. In 1977 Sandra Mansi took a photograph of what looks like a hump and a raised head and neck in the water, and it is still the best-known picture of Champ. The tale that Samuel de Champlain saw it in 1609 is a misreading: his journal describes a large fish.",
+      "sources": [
+        "Joseph W. Zarzynski, Champ: Beyond the Legend (1984)",
+        "The Mansi photograph (1977), published 1981"
+      ]
+    },
+    {
+      "id": "wreck-ledger",
+      "kind": "letter",
+      "from": "ship-graveyards",
+      "by": "Keeper of the wreck in the sea cave",
+      "title": "To the Underkin, about the house",
+      "when": "Late autumn",
+      "text": "Friends below. The young ones came in under the keel again last night, three of them, curled in the hold where it is dry. We moved the barrels so they have room. The barrels stay. You know which barrels. A man in a clean hard hat came to the boathouse asking what the wreck carried in 1871. We told him timber. He wrote 'timber' and underlined it twice. He knows. Keep the young ones deep."
+    },
+    {
+      "id": "hold-song",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Mossback Ode",
+      "title": "Under the keel",
+      "when": "A lullaby",
+      "text": "Long neck, long neck, fold it like rope,\nthe keel is a roof and the barrels are walls.\nYour mother is out where the lake goes black,\nshe sings in the low note the bells cannot ring.\nThe barrels hum and you sleep against them,\nwarm as a stove, and nobody knows why.\nCount them hidden. Count three."
+    },
+    {
+      "id": "carrow-count",
+      "kind": "note",
+      "from": "institute",
+      "by": "Ms. Carrow",
+      "title": "Deliverables, line 9",
+      "when": "The count at Isle Royale",
+      "text": "Line 9: one juvenile lake serpent, live. Status: not delivered. The second funder has asked for line 9 by name. The second funder has offered to send a crew. NOTE: Dr. Vale is not to see the second funder's letter. Toby is not to see anything."
+    },
+    {
+      "id": "seam-5-cargo",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Pruitt, surveyor",
+      "title": "Seam 5: the first cargo",
+      "when": "Copied from the company's oldest ledger",
+      "text": "1871. The company's first shipment, raised from Seam 1 and sent by lake. Twelve barrels. Contents: seam ore, crushed. The ship went down in a squall that came out of a clear sky. The barrels were not recovered. Survey this year: the barrels are still warm. Juvenile overburden sleeps against them. NOTE to myself: the squall in 1871 came out of the lake, not the sky."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Valcour Island and Lake Champlain from Au Sable Marsh, Peru, NY.jpg",
+      "what": "Lake Champlain and Valcour Island from the New York shore",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Valcour_Island_and_Lake_Champlain_from_Au_Sable_Marsh,_Peru,_NY.jpg",
+      "artist": "Daniel Case",
+      "license": "CC BY-SA 3.0"
+    },
+    {
+      "file": "File:Bluff Point Light on Valcour Island.jpg",
+      "what": "The Bluff Point lighthouse on Valcour Island, Lake Champlain",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Bluff_Point_Light_on_Valcour_Island.jpg",
+      "artist": "Mwanner",
+      "license": "CC BY-SA 3.0"
+    }
+  ],
+  "ties": [
+    {
+      "org": "ship-graveyards",
+      "how": "Its young sleep in the hold of the wreck the keepers guard."
+    },
+    {
+      "org": "underkin",
+      "how": "Share the wreck as a house and sing the young ones down."
+    },
+    {
+      "org": "deepcut",
+      "how": "The wreck carried the company's first cargo of seam ore in 1871, and the company wants it back."
+    },
+    {
+      "org": "institute",
+      "how": "Line 9 of Ms. Carrow's deliverables, asked for by the second funder."
+    }
+  ]
+}

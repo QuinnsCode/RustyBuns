@@ -44,12 +44,12 @@ test("Q Brit 3's stack at 5, 5, 5 scoops about 11.7 dB near 740 Hz and costs abo
   expect(scoop(fr, toneResponse(toneOf("triple", 7, 2, 7), fr)).db).toBeCloseTo(-20.4, 0);
 });
 
-test("50 mV at a gain of 100 asks for 5 V and gets about 0.64 V at silicon diodes; germanium is about half, an LED about 1.75 V; two matched diodes leave no even harmonics", () => {
+test("50 mV at a gain of 100 asks for 5 V and gets about 0.64 V at silicon diodes; germanium is about half, an LED about 1.83 V (the lesson's red LED); two matched diodes leave no even harmonics", () => {
   const clip = (d: "si" | "ge" | "led") => { const n = distNet(4.45, d); return analyse(runNodes(n, 0.05, [stageNodes(n).clip])[0]!); };
   const at = (d: "si" | "ge" | "led") => clip(d).peak;
   expect(at("si")).toBeCloseTo(0.64, 1);
   expect(at("ge")).toBeCloseTo(0.34, 1);
-  expect(at("led")).toBeCloseTo(1.75, 1);
+  expect(at("led")).toBeCloseTo(1.83, 1);
   const si = clip("si").db;
   expect(si[1]!).toBeLessThan(-80);
   expect(si[2]!).toBeGreaterThan(-15);

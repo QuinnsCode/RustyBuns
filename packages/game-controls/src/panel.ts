@@ -117,7 +117,7 @@ export function mountControls(o: Opts) {
   const foldKey = `${o.key}.fold`;
   const shut = (sc: Sec) => sc.el.classList.contains("shut");
   const fold = (sc: Sec, on: boolean) => { sc.el.classList.toggle("shut", !on); sc.head.setAttribute("aria-expanded", String(on)); };
-  const saveFold = () => { try { localStorage.setItem(foldKey, JSON.stringify(secs.filter(shut).map((x) => x.id))); } catch {} };
+  const saveFold = () => { try { localStorage.setItem(foldKey, JSON.stringify(secs.flatMap((x) => (shut(x) ? [x.id] : [])))); } catch {} };
   const foldAll = (on: boolean) => { secs.forEach((x) => fold(x, on)); saveFold(); };
   const foldBar = () => {
     const bar = Object.assign(document.createElement("div"), { className: "gc-fold" });

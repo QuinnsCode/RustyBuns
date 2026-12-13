@@ -2,20 +2,20 @@
 // orders: pick wings or ships, mark a Lumidian ship, call a play, set how hard and the formation, order the flagship to
 // broadside or rake. `window.fleetCommander` is the harness (scripts/probe.ts HANDLES): state() says what is on the
 // table, and its moves play the game without a mouse.
-import { ArrowDownToLine, ArrowUpToLine, ChevronsDown, ChevronsUp, Star, Check, Crosshair, Eye, Sparkles, Megaphone, PenLine, LogOut, Layers, Shield, Swords, Scale, Triangle, Rows3, Shuffle, Flame, Magnet, Anchor, Target, Split, Rocket, CircleDashed, Footprints, Flag, Telescope, RadioTower, Thermometer, NotebookPen, ArrowLeft, CircleHelp, Hourglass, House, ListOrdered, Map as MapIcon, MoveRight, Orbit, Navigation, Pause, PlaneLanding, PlaneTakeoff, Radio, Route, Ship as ShipGlyph, ShieldHalf, ShieldOff, Timer, Warehouse, HandGrab, Turtle, Zap, type IconNode } from "lucide";
+import { Plus, Package, ArrowDownToLine, ArrowUpToLine, ChevronsDown, ChevronsUp, Star, Check, Crosshair, Eye, Sparkles, Megaphone, PenLine, LogOut, Layers, Shield, Swords, Scale, Triangle, Rows3, Shuffle, Flame, Magnet, Anchor, Target, Split, Rocket, CircleDashed, Footprints, Flag, Telescope, RadioTower, Thermometer, NotebookPen, ArrowLeft, CircleHelp, Hourglass, House, ListOrdered, Map as MapIcon, MoveRight, Orbit, Navigation, Pause, PlaneLanding, PlaneTakeoff, Radio, Route, Ship as ShipGlyph, ShieldHalf, ShieldOff, Timer, Warehouse, HandGrab, Turtle, Zap, type IconNode } from "lucide";
 import { addCommands, howToPlay } from "@rustybuns/util/commands";
 import { field } from "@rustybuns/util/guard";
 import { mountPalette } from "@rustybuns/util/palette";
 import { esc } from "@rustybuns/util";
 import { accountChip, finishSignIn } from "./eqosys.ts";
 import { careerAt, CRAFT_NAME, POWER_NAME, RIVAL_CAPTAIN, SHIP_NAME, type CareerStep, type Role } from "./names.ts";
-import { BOARD, COMMS_LAG, DT, FOCUS, HULL, LAYER, PUSH, PUSHES, alive, board, flagship, layerName, onDeck, shiftLayer, ship, spooling, step, usePower, wing, boardable, zoneGlow, type Doctrine, type Formation, type Power, type Push, type Ship, type Wing, type WingOrder, type World } from "./sim/world.ts";
+import { BOARD, COMMS_LAG, DT, FOCUS, HULL, LAYER, PUSH, PUSHES, QUEUE_MAX, TENDER, YARD, alive, board, builds, callTender, cancelWing, queueWing, yardRoles, flagship, layerName, onDeck, shiftLayer, ship, spooling, step, usePower, wing, boardable, zoneGlow, type Doctrine, type Formation, type Power, type Push, type Ship, type Wing, type WingOrder, type World } from "./sim/world.ts";
 import { PLAYS, landsAt, playById, send, wingsOf, type PlayId, type PlayTarget } from "./sim/plays.ts";
 import { autoCommander, brains } from "./sim/ai.ts";
 import { armada, quick } from "./sim/scenarios.ts";
 import { LEVELS, startLevel } from "./sim/levels.ts";
-import { BUY, PING, eyes, ping, requisition, theater, theaterBrains, type Buy } from "./sim/theater.ts";
-import { Bridge, shipAt as anyShipAt, type Look, type Overlay } from "./view/scene.ts";
+import { PING, SENSORS_COST, eyes, fitSensors, ping, theater, theaterBrains } from "./sim/theater.ts";
+import { Bridge, reachRings, shipAt as anyShipAt, type Look, type Overlay } from "./view/scene.ts";
 import { Minimap, mapBounds } from "./view/minimap.ts";
 import { mountStory } from "./story/mount.ts";
 import { dressOf, personOf, wardrobe } from "./story/wardrobe.ts";
@@ -24,12 +24,14 @@ import { control, dress, icon, label, mountTips, put, retip, tip } from "./view/
 import { goalLine } from "./view/goal.ts";
 import { arranged, lifted, moveRow, mountRoster } from "./view/roster.ts";
 import { brainsFor, drawOver, mountChase, type Chasing } from "./chase/page.ts";
-import { phaseOf } from "./chase/phases.ts";
+import { PHASE, phaseOf } from "./chase/phases.ts";
+import { CORE } from "./chase/campaign.ts";
 import { HAND_KEYS, MAX_ARMS, Card, armsFrom, callCard, fresh, handCards, routesOn, thinRoute, trimToTarget, type Arm } from "./sim/playbook.ts";
 import { ARM_COLOR, keepCard, loadBook, showTable, sketchList, tableState, testCard, thumb } from "./view/table.ts";
 import { CANCEL_PX, HOLD_MS, alongLine, crossedWings, endOf, orderGoal, type Pt } from "./view/drag.ts";
 import { PLAY_ICON, allOpen, clearLevel, cleared, earnCard, openNow, opener, playKey, setAllOpen } from "./view/earned.ts";
 import { newOn, type Open } from "./sim/earned.ts";
+import { suggest, turns, type Call, type Turn } from "./sim/huddle.ts";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const params = new URLSearchParams(location.search);
@@ -86,6 +88,11 @@ const ui = {
   aim: null as { k: "play"; id: PlayId; name: string } | { k: "card"; id: string; name: string } | null,
   /** How hard the next order goes at it (#6866): every order you give carries it. */
   push: "steady" as Push,
+  /** The huddle (#7707): the play-call sheet open now (its three calls, why it opened, when it closes), the turns
+   *  waiting for it (a story scene holds them), and the turns this battle has had. */
+  huddle: null as { calls: Call[]; why: string; until: number } | null,
+  huddleWaits: [] as string[],
+  huddleSeen: new Set<Turn>(),
 };
 
 // ---------------------------------------------------------------- battles
@@ -97,6 +104,7 @@ const rideHome = (w: World) => ({ dx: (innerHeight > innerWidth ? 350 : 700) * b
 
 function startBattle(w: World, kind: typeof ui.kind) {
   ui.w = w; ui.kind = kind; ui.sel.clear(); ui.target = 0; ui.paused = false; ui.acc = 0; ui.aim = null; gesture = null;
+  closeHuddle(); ui.huddleWaits = []; ui.huddleSeen = new Set();
   // The lessons are flat: their Lumidian keeps every wing level. Everywhere else it flies the layers as you can.
   if (kind !== "level") w.layers = true;
   const book = loadBook();
@@ -133,6 +141,42 @@ function startBattle(w: World, kind: typeof ui.kind) {
   // Before an anchorage, its captain hails you; a battle with a carrier in it opens on her launch.
   if (phaseOf(w)?.id === "anchorage") story.beat("hail", { "Lumidian captain": RIVAL_CAPTAIN[chase.state()?.system ?? 0] }, { "cast.captain": `cast.${w.rimTemper}` });
   if (w.ships.some((s) => s.side === "rim" && s.kind === "carrier")) story.beat("launch-reveal");
+  // The bridge at its orders (scenes/orders-*.json): the Chase's line opens on what a line is for, and a battle no
+  // other scene opened on opens at battle stations. A lesson stays on its lesson.
+  if (kind !== "level") { if (phaseOf(w)?.id === "line") story.beat("orders-line"); story.beat("orders-open"); }
+  // A Chase phase opens on the huddle, once its scenes have played.
+  const ph = kind === "campaign" ? phaseOf(w) : undefined;
+  if (ph) ui.huddleWaits.push(`${PHASE[ph.id].name} opens.`);
+}
+
+// ---------------------------------------------------------------- the huddle (#7707)
+
+const TURN_WHY: Record<Turn, string> = { launch: "Their wave is off the deck.", shields: "Their shields are down." };
+/** How long the sheet stays up: the battle runs on under it (taste call T2, no pause). */
+const HUDDLE_MS = 6000;
+
+/** Open the play-call sheet: three plays the officers suggest from the read, each its card and one line. */
+function openHuddle(why: string) {
+  const w = ui.w; if (!w) return;
+  const calls = suggest(w, "navy", { can: (id) => ui.open.plays.has(id), mark: ui.target });
+  if (!calls.length) return;
+  ui.huddle = { calls, why, until: performance.now() + HUDDLE_MS };
+  const el = $("huddle");
+  el.innerHTML = `<p class="why">${esc(why)}</p>` + calls.map((c, i) => {
+    const p = playById(c.play);
+    return `<button type="button" class="call" data-call="${i}" ${tip(p.name, p.steps, String(i + 1))}>${icon(PLAY_ICON[c.play], 30)}<b>${esc(p.name)}</b><span>${esc(c.line)}</span><kbd aria-hidden="true">${i + 1}</kbd></button>`;
+  }).join("") + '<i class="fuse" aria-hidden="true"></i>';
+  el.style.setProperty("--fuse", `${HUDDLE_MS}ms`);
+  el.hidden = false;
+}
+
+function closeHuddle() { ui.huddle = null; const el = document.getElementById("huddle"); if (el) el.hidden = true; }
+
+/** A call picked (its card, or 1 2 3): the play goes out at once on the picked wings, on the ship it names. */
+function callHuddle(i: number) {
+  const c = ui.huddle?.calls[i]; if (!c) return;
+  closeHuddle();
+  firePlay(c.play, c.target || ui.target);
 }
 
 // ---------------------------------------------------------------- the story's beats in a battle
@@ -158,6 +202,24 @@ function battleBeats(w: World): boolean {
   if (k?.arrived && !coreSeen.arrived) started = story.beat("core-arrival") || started;
   if (k?.lostAt && !coreSeen.lost) started = story.beat("the-pass") || started;
   coreSeen = { arrived: !!k?.arrived, lost: !!k?.lostAt };
+  // The bridge at its orders, outside the lessons: their first shields down, our flagship at half hull, our first
+  // wing gone. Each plays once a run (a scene already up holds the next until it ends).
+  if (ui.kind !== "level") {
+    const fl = w.ships.find((s) => s.id === w.flagship && s.side === "navy" && !s.dead);
+    if (w.ships.some((s) => s.side === "rim" && s.core && !s.dead && s.shieldMax > 0 && s.shield <= 0)) started = story.beat("orders-shields") || started;
+    if (fl && fl.hull <= fl.hullMax / 2) started = story.beat("orders-hurt") || started;
+    if (w.wings.some((g) => g.side === "navy" && g.wipedAt > 0)) started = story.beat("orders-wing-lost") || started;
+    for (const t of turns(w, ui.huddleSeen)) ui.huddleWaits.push(TURN_WHY[t]);
+  }
+  // The story by system (DESIGN.md "The owner's turn (2026-12-09)"), in the chase only: the second system's first
+  // destroyer lost by Brann's book, Corvanth's flag captain asking ten seconds in, and the fourth system's first
+  // Liberation wing down, when the flag captain makes the right call.
+  if (ui.kind === "campaign") {
+    const at = chase.state()?.system;
+    if (at === 1 && w.ships.some((s) => s.side === "navy" && s.dead)) started = story.beat("byrne-book") || started;
+    if (at === 2 && w.t >= 10) started = story.beat("corvanth-question") || started;
+    if (at === 3 && w.wings.some((g) => g.side === "rim" && g.wipedAt > 0)) started = story.beat("datrino-right-call") || started;
+  }
   return started;
 }
 
@@ -202,6 +264,10 @@ function flash(text: string, ms = 4500) { ui.banner = { text, until: performance
 
 function endBattle(w: World) {
   const o = w.outcome!;
+  // After the battle, the Commander's next order, over the debrief (a lesson has its own).
+  // The Core's end is the chase's: the last order, once a run, over the debrief's own.
+  const last = ui.kind === "campaign" && chase.state()?.system === CORE && story.beat("last-order");
+  if (!last && ui.kind !== "level" && o !== "draw") story.beat(o === "win" ? "debrief-won" : "debrief-lost");
   $("report-title").textContent = o === "win" ? "Victory" : o === "loss" ? "Defeat" : "No decision";
   $("report-why").textContent = w.why;
   // A chase's debrief says where your career stands: the rank, and the uniform it wears.
@@ -320,8 +386,8 @@ function remember(t: Ship, route: { x: number; z: number }[], wings: Wing[], gro
 
 // ---------------------------------------------------------------- selection and orders
 
-const selWings = (w: World) => [...ui.sel].map((id) => wing(w, id)).filter((g): g is Wing => !!g && g.side === "navy");
-const selShips = (w: World) => [...ui.sel].map((id) => ship(w, id)).filter((s): s is Ship => !!s && s.side === "navy");
+const selWings = (w: World) => ui.sel.values().map((id) => wing(w, id)).filter((g): g is Wing => !!g && g.side === "navy").toArray();
+const selShips = (w: World) => ui.sel.values().map((id) => ship(w, id)).filter((s): s is Ship => !!s && s.side === "navy").toArray();
 
 /** Step the line deeper or higher, over the radio like any order. */
 function callLine(by: -1 | 1) {
@@ -554,10 +620,31 @@ function doPing() {
   flash(why || "Ping. The Liberation heard it.");
 }
 
-function buy(what: Buy) {
+/** Call a tender in through the lane (⇧T), and say so or why not. */
+function tenderCall() {
   const w = ui.w; if (!w) return;
-  const why = w.field && !w.field.points.length ? "Nothing to requisition here." : requisition(w, "navy", what);
-  flash(why || (what === "sensors" ? "Thermal sensors fitted." : `A ${CRAFT_NAME.navy[what as Role]} wing is on the deck.`));
+  const why = callTender(w, "navy");
+  if (why) flash(why);
+}
+
+function buySensors() {
+  const w = ui.w; if (!w) return;
+  flash(fitSensors(w, "navy") || "Thermal sensors fitted.");
+}
+
+/** Queue a wing on a yard, or take one off it, and say so. */
+function yard(id: number, role: Role) {
+  const w = ui.w, s = w && ship(w, id); if (!w || !s) return;
+  flash(queueWing(w, s, role) || `${CRAFT_NAME.navy[role]} wing queued on the ${s.name}: ${YARD[role].time} s.`);
+}
+function unqueue(id: number, i: number) {
+  const w = ui.w, s = w && ship(w, id); if (!w || !s) return;
+  flash(cancelWing(w, s, i) || "Taken off the queue; its supply is back.");
+}
+/** The yard picked on its own (a carrier or the flagship), for the number keys. */
+function pickedYard(w: World) {
+  const s = ui.sel.size === 1 ? ship(w, [...ui.sel][0]) : undefined;
+  return s && s.side === "navy" && builds(w, s) ? s : undefined;
 }
 
 // ---------------------------------------------------------------- input
@@ -774,21 +861,25 @@ document.addEventListener("keydown", (e) => {
   if (VIEW_KEYS.has(e.code)) { held.add(e.code); return; }
   if (e.code.startsWith("Arrow")) held.add(e.code);
   const n = Number(e.key);
+  // The huddle's sheet takes 1 2 3 and Esc while it is up; the rest of the keys work as ever under it.
+  if (ui.huddle && n >= 1 && n <= ui.huddle.calls.length) { callHuddle(n - 1); return; }
+  if (ui.huddle && key === "escape") { e.preventDefault(); closeHuddle(); return; }
+  // Shift+T calls a tender: T alone is a play.
+  if (e.shiftKey && key === "t") { tenderCall(); return; }
   // 7 8 9 0 call the cards in your hand; an empty place leaves the key picking, as before.
   const card = ui.w?.hand?.[HAND_KEYS.indexOf(key)];
   if (card) { pickCard(card.id); return; }
+  // A yard picked on its own: 1 2 3 (4 in the theater) queue Darts, Mauls, Wardens (Kites), the big-RTS habit.
+  const yd = ui.w && pickedYard(ui.w), role = yd && ui.w ? yardRoles(ui.w)[n - 1] : undefined;
+  if (yd && role && !e.shiftKey) { yard(yd.id, role); return; }
   if (n >= 1 && n <= 9) { selectIndex(n - 1, e.shiftKey); return; }
   const play = PLAYS.find((p) => p.key.toLowerCase() === key);
   if (play && play.id !== "recall") { if (ui.open.plays.has(play.id)) callPlay(play.id); else flash(`${play.name}: win ${opener({ k: "play", id: play.id })} to open it.`); return; }
   switch (key) {
     // Taken here: leaving can change the screen, and the next listener would press that screen's Esc too.
     case "escape": e.preventDefault(); if (gesture) dropGesture(); else if (ui.aim) { ui.aim = null; ghost(""); flash("Never mind.", 1500); } else if (ui.pen) togglePen(); else if (performance.now() < leaveUntil) leave(); else { leaveUntil = performance.now() + 3000; flash("Esc again to leave."); } break;
-    case "j": buy("sensors"); break;
+    case "j": buySensors(); break;
     case "enter": e.preventDefault(); launchOrder(); break;
-    case "[": buy("scout"); break;
-    case "]": buy("interceptor"); break;
-    case ";": buy("bomber"); break;
-    case "'": buy("escort"); break;
     case "h": callPlay("recall"); break;
     case "-": case "_": callLine(-1); break;
     case "=": case "+": callLine(1); break;
@@ -845,8 +936,6 @@ const LAYER_WORD = { high: "high", level: "level", low: "low" } as const;
 const LAYER_ICON = { high: ChevronsUp, low: ChevronsDown } as const;
 /** The word under each play button. */
 const PLAY_WORD: Record<PlayId, string> = { "torpedo-run": "Torpedo", pincer: "Pincer", "hammer-anvil": "Hammer", screen: "Screen", hunt: "Hunt", feint: "Feint", zone: "Zone", man: "Man", recall: "Recall" };
-/** The keys that requisition, in the theater. */
-const BUY_KEY: Record<Buy, string> = { scout: "[", interceptor: "]", bomber: ";", escort: "'", sensors: "J" };
 
 const group = (...buttons: string[]) => `<div class="grp">${buttons.join("")}</div>`;
 
@@ -862,16 +951,16 @@ function buildPlays() {
     control({ glyph: Anchor, name: "Broadside", word: "Guns", more: "The flagship turns its guns on the marked ship.", key: "B", attrs: `data-ship="broadside"`, cls: "ord" }),
     control({ glyph: Flame, name: "Rake", word: "Rake", more: "The flagship rakes the world's base from low orbit. Guns on the land are not on ships.", key: "V", attrs: `data-ship="rake"`, cls: "ord" }),
     control({ glyph: HandGrab, name: "Board", word: "Board", more: `Shuttles at the marked ship, once she's dead in the water. Clear her fighters first: the marines need ${BOARD.clock} s aboard. Taken, she sails with you.`, key: "O", attrs: `data-ship="board"`, cls: "ord" }).replace("</button>", `<small class="num" data-shuttles></small></button>`),
+    ...(w?.hunt || w?.field ? [control({ glyph: Package, name: "Call a tender", word: "Tender", more: `A supply ship out of the lane in ${TENDER.lead} s. Docked beside a slow hull it pays ${TENDER.load} supply into the yards, fills its bombers' racks, rearms wings coming home on the spot and patches shields. No guns: guard it. One on the way at a time.`, key: "⇧T", attrs: `data-act="tender"`, cls: "ord" }).replace("</button>", `<small class="num" data-tender></small></button>`)] : []),
     control({ glyph: Magnet, name: "Hold the lane", word: "Lane", more: "The Anchor interdictor sits on the hyperspace lane. Reinforcements are dragged out on top of it, shields down.", key: "⇧G", attrs: `data-ship="lane"`, cls: "ord" }),
   ];
   const pen = control({ glyph: PenLine, name: "Draw a play", word: "Draw", more: "Drag a route for the picked wings (or right-drag) and end it on a ship to attack. Shift adds an arm that strikes with the last.", key: "P", attrs: `id="pen"`, cls: ui.pen ? "ord on" : "ord" });
-  const buys = (["scout", "interceptor", "bomber", "escort"] as const).map((r) => control({ glyph: ROLE_ICON[r], name: `Requisition ${CRAFT_NAME.navy[r]}s`, word: CRAFT_NAME.navy[r], more: `A ${r} wing from the flagship's hangar: ${BUY[r]} supply.`, key: BUY_KEY[r], attrs: `data-buy="${r}"`, cls: "ord buy" }).replace("</button>", `<small class="num">${BUY[r]}</small></button>`));
-  // Supply comes from strongpoints: with none on the board there is nothing to buy.
+  // Supply comes from strongpoints: with none on the board there are no sensors to buy.
   const paid = !!w?.field?.points.length;
   const field = w?.field ? group(
     control({ glyph: RadioTower, name: "Ping", word: "Ping", more: `Sensor ship: everything within ${PING.reach / 1000}k shows for ${PING.lasts} s, rifts, heat shear and mines too; the Liberation hears it for ${PING.loud} s. Every ${PING.every} s.`, key: "K", attrs: `data-act="ping"`, cls: "ord" }),
-    ...(paid ? [control({ glyph: Thermometer, name: "Thermal sensors", word: "Thermal", more: `Every ship sees into the rifts, and scouts into the star's heat shear: ${BUY.sensors} supply.`, key: BUY_KEY.sensors, attrs: `data-buy="sensors"`, cls: "ord buy" }).replace("</button>", `<small class="num">${BUY.sensors}</small></button>`)] : []),
-  ) + (paid ? group(...buys) : "") : "";
+    ...(paid ? [control({ glyph: Thermometer, name: "Thermal sensors", word: "Thermal", more: `Every ship sees into the rifts, and scouts into the star's heat shear: ${SENSORS_COST} supply.`, key: "J", attrs: `data-buy="sensors"`, cls: "ord buy" }).replace("</button>", `<small class="num">${SENSORS_COST}</small></button>`)] : []),
+  ) : "";
   const layer = group(
     control({ glyph: ChevronsUp, name: "Climb", word: "Climb", more: `The picked wings climb a layer (${LAYER.shift} s). High sees further. Craft only fight in their own layer, or one apart at half.`, key: "/", attrs: `data-layer="up"`, cls: "ord" }),
     control({ glyph: ChevronsDown, name: "Dive", word: "Dive", more: "The picked wings dive a layer. A torpedo run from low slips under half a carrier's point defence. A zone covers its layer, and half the next.", key: ",", attrs: `data-layer="down"`, cls: "ord" }),
@@ -901,7 +990,8 @@ document.addEventListener("click", (e) => {
   if (b.id === "pen") togglePen();
   if (b.dataset.act === "ping") doPing();
   if (b.dataset.act === "launch") launchOrder();
-  if (b.dataset.buy) buy(b.dataset.buy as Buy);
+  if (b.dataset.act === "tender") tenderCall();
+  if (b.dataset.buy) buySensors();
 });
 
 const bar = (v: number, cls: string) => `<span class="meter ${cls}"><i style="width:${Math.round(Math.max(0, Math.min(1, v)) * 100)}%"></i></span>`;
@@ -925,6 +1015,7 @@ function wingDoing(w: World, g: Wing): [IconNode, string] {
 
 function shipDoing(w: World, s: Ship): [IconNode, string] {
   const o = s.order;
+  if (s.kind === "tender") return [Package, `${s.docked ? "docked beside" : "making for"} ${ship(w, s.boss)?.name ?? ""}, ${Math.round(s.load ?? 0)} supply aboard`];
   if (o.k === "engage") return [o.broadside ? Anchor : Crosshair, `${o.broadside ? "broadside" : "engaging"} ${ship(w, o.target)?.name ?? ""}`];
   if (o.k === "flank") return [Navigation, o.reached ? `flank attack on ${ship(w, o.target)?.name ?? ""}` : "swinging to the flank"];
   if (o.k === "rake") return [Flame, "raking the world"];
@@ -939,7 +1030,23 @@ function shipCard(w: World, s: Ship, key: string, slot = false) {
   const sel = (ui.sel.has(s.id) ? " sel" : "") + (s.hull < s.hullMax / 2 ? " hurt" : "") + (lifted === s.id ? " lift" : "");
   const [glyph, word] = s.dead ? [ShieldOff, "lost"] as const : shipDoing(w, s);
   const more = [SHIP_NAME[s.kind], ...(s.auto ? [s.doctrine] : []), word].join(" · ");
-  return `<button type="button" class="card ship${sel}${s.dead ? " dead" : ""}" data-pick="${s.id}"${slot ? " data-slot" : ""} ${tip(s.name, more, key)}><kbd>${key}</kbd><span class="ri">${icon(ShipGlyph, 15)}</span><b>${esc(s.name)}</b><span class="doing">${icon(glyph, 14)}</span>${bar(s.shield / s.shieldMax, "sh")}${bar(s.hull / s.hullMax, "hl")}</button>`;
+  return `<button type="button" class="card ship${sel}${s.dead ? " dead" : ""}" data-pick="${s.id}"${slot ? " data-slot" : ""} ${tip(s.name, more, key)}><kbd>${key}</kbd><span class="ri">${icon(ShipGlyph, 15)}</span><b>${esc(s.name)}</b><span class="doing">${icon(glyph, 14)}</span>${bar(s.shield / s.shieldMax, "sh")}${bar(s.hull / s.hullMax, "hl")}</button>` + yardRow(w, s);
+}
+
+/** A yard's row under its card: the queue as craft icons, the first ringed with its progress (tap one to take it
+ *  off, supply back), and while the ship is picked a button per wing it builds. Nothing on an idle yard not picked. */
+function yardRow(w: World, s: Ship) {
+  if (s.side !== "navy" || !builds(w, s)) return "";
+  const picked = ui.sel.has(s.id);
+  if (!picked && !s.queue.length) return "";
+  const q = s.queue.map((b, i) => {
+    // In twentieths, so the row is redrawn (and a press on it lost) a few times a build, not every tick.
+    const done = i ? 0 : Math.floor((1 - b.left / YARD[b.role].time) * 20) / 20;
+    return `<button type="button" class="yq" data-cancel="${s.id}:${i}" style="--p:${done}" ${tip(`${CRAFT_NAME.navy[b.role]} wing`, `${i ? "Queued" : `${Math.round(done * 100)}% built`}. Tap to take it off, supply back.`)}>${icon(ROLE_ICON[b.role], 14)}</button>`;
+  }).join("");
+  const full = s.queue.length >= QUEUE_MAX;
+  const add = picked ? yardRoles(w).map((r, i) => `<button type="button" class="ya" data-yard="${s.id}:${r}"${w.supply.navy < YARD[r].cost || full ? " disabled" : ""} ${tip(`Build a ${CRAFT_NAME.navy[r]} wing`, `${YARD[r].cost} supply, ${YARD[r].time} s. It waits on deck until launched.`, String(i + 1))}>${icon(Plus, 11)}${icon(ROLE_ICON[r], 14)}<small class="num">${YARD[r].cost}</small></button>`).join("") : "";
+  return `<div class="yard">${q}${add ? `<span class="ys">${add}</span>` : ""}</div>`;
 }
 
 function wingCard(w: World, g: Wing, key: string) {
@@ -998,13 +1105,18 @@ function drawHud(w: World) {
   let html = shipCard(w, fl, "F");
   const fr = w.ships.find((s) => s.side === "navy" && s.kind === "frigate");
   if (fr) html += shipCard(w, fr, "G");
+  for (const t of w.ships) if (t.side === "navy" && t.kind === "tender" && !t.dead) html += shipCard(w, t, "⇧T");
   html += list.map((it, i) => (it.kind === "ship" ? shipCard(w, w.ships.find((s) => s.id === it.id)!, String(i + 1), true) : wingCard(w, w.wings.find((g) => g.id === it.id)!, String(i + 1)))).join("");
   // The planet's base, and the marked target.
   const f = w.field;
-  $("supply").hidden = !f?.points.length;
+  // Supply wherever there is any to spend or a strongpoint to earn it: a lesson starts with none and hides it.
+  $("supply").hidden = !f?.points.length && w.supply.navy <= 0 && !fl.queue.length;
+  $("supply").textContent = `Supply ${Math.floor(w.supply.navy)}`;
+  // The tender's button counts down the one on its way, and can't call another until it is out.
+  const tb = document.querySelector<HTMLButtonElement>('#orders [data-act="tender"]');
+  if (tb) { tb.disabled = !!w.tender.navy; tb.querySelector("[data-tender]")!.textContent = w.tender.navy ? String(Math.ceil(w.tender.navy - w.t)) : ""; }
   if (f) {
-    $("supply").textContent = `Supply ${Math.floor(f.supply.navy)}`;
-    for (const b of document.querySelectorAll<HTMLButtonElement>("#orders [data-buy]")) b.disabled = f.supply.navy < BUY[b.dataset.buy as Buy] || (b.dataset.buy === "sensors" && f.tier.navy > 0);
+    for (const b of document.querySelectorAll<HTMLButtonElement>("#orders [data-buy]")) b.disabled = w.supply.navy < SENSORS_COST || f.tier.navy > 0;
     const pb = document.querySelector<HTMLButtonElement>('#orders [data-act="ping"]');
     if (pb) pb.disabled = w.t < f.ping.ready || !w.ships.some((s) => !s.dead && s.side === "navy" && s.kind === "sensor");
     if (f.points.length) html += `<div class="card points">${f.points.map((p) => `<span class="pt ${p.owner ?? "none"}" ${tip(p.name, p.owner === "navy" ? "Ours" : p.owner === "rim" ? "The Liberation's" : "Nobody's")}>${icon(Flag, 13)}${bar((p.hold + 1) / 2, "hold")}</span>`).join("")}${f.heldSince ? `<span class="count" ${tip("All held", "Hold them this long to win.")}>${icon(Timer, 13)}<b class="num">${Math.max(0, Math.ceil(60 - (w.t - f.heldSince)))}</b></span>` : ""}</div>`;
@@ -1049,6 +1161,8 @@ function dragLines(w: World, g: Gesture, pv: Preview, o: Overlay, path: (pts: Pt
 
 function overlay(w: World): Overlay {
   const o: Overlay = { selected: ui.sel, target: visible(w, "rim", ui.target) ? ui.target : 0, lines: [], rings: [], glows: [], sees: w.field?.sees.navy };
+  // Every hull's reach: gun, point defence and sensor rings, faint, and bright on what you have picked.
+  o.rings.push(...reachRings(w, ui.sel, o.sees));
   // Every zone as a faint glow on the table, no edge to it: yours blue, the Liberation's orange where your sensors see them.
   for (const g of w.wings) if (g.state === "out" && g.order.k === "zone" && alive(g).length && visible(w, g.side, g.id)) o.glows.push({ ...zoneGlow(w, g, g.order), side: g.side });
   const pushC: Record<Push, number> = { allin: 0xff6a4a, steady: 0x9fd8ff, probe: 0x7dffb0 };
@@ -1066,7 +1180,6 @@ function overlay(w: World): Overlay {
     const s = ship(w, id);
     if (s) {
       o.rings.push({ x: s.x, z: s.z, r: HULL[s.kind].r * 1.3, color: 0x9fd8ff });
-      o.rings.push({ x: s.x, z: s.z, r: HULL[s.kind].range, color: 0x1f3f55 });
       const t = s.order.k === "engage" || s.order.k === "flank" ? ship(w, s.order.target) : null;
       if (t) o.lines.push({ x1: s.x, z1: s.z, x2: t.x, z2: t.z, color: 0xffb070 });
       if (s.order.k === "flank" && !s.order.reached) o.lines.push({ x1: s.x, z1: s.z, x2: s.order.wx, z2: s.order.wz, color: 0x9fd8ff });
@@ -1161,6 +1274,9 @@ function frame(now: number) {
     const fl = flagship(w);
     if (ui.ride.on && fl) { const k = Math.min(1, real * 3); bridge.view.x += (fl.x + ui.ride.dx - bridge.view.x) * k; bridge.view.z += (fl.z + ui.ride.dz - bridge.view.z) * k; }
     if (now - ui.hudAt > 120) { ui.hudAt = now; drawHud(w); chase.hud(w); }
+    // The huddle opens when no scene is up, and closes on its own (the harness's pause holds it, for a shot).
+    if (ui.huddle && !ui.paused && now > ui.huddle.until) closeHuddle();
+    if (!ui.huddle && ui.huddleWaits.length && !story.busy && !w.outcome) openHuddle(ui.huddleWaits.shift()!);
     if (w.outcome && !ui.paused) { ui.paused = true; setTimeout(() => w.outcome && ui.screen === "battle" && endBattle(w), 2500); }
   }
   // Behind the menu, a battle plays itself under a slow drifting camera.
@@ -1203,8 +1319,8 @@ window.addEventListener("resize", fit);
 // ---------------------------------------------------------------- the harness
 
 declare global { interface Window { fleetCommander: typeof harness } }
-const shipState = (w: World, s: Ship) => ({ id: s.id, side: s.side, kind: s.kind, name: s.name, x: Math.round(s.x), z: Math.round(s.z), hull: Math.round(s.hull), shield: Math.round(s.shield), order: shipDoing(w, s)[1], doctrine: s.auto ? s.doctrine : null, dead: s.dead, core: s.core ? { drive: Math.round(s.core.drive), engine: Math.round(s.core.engine), spool: s.core.spool, spooled: Math.round(s.core.spooled), jumped: s.core.jumped, cornered: !!s.core.diesAt, boardable: boardable(s) } : null });
-const wingState = (w: World, g: Wing) => ({ id: g.id, side: g.side, role: g.role, name: g.name, x: Math.round(g.x), z: Math.round(g.z), craft: alive(g).length, of: g.size, state: g.state, push: g.push, formation: g.formation, attacks: g.order.k === "attack" ? g.order.target : 0, approach: g.approach, layer: layerName(g.layer), alt: Math.round(g.alt * 100) / 100, order: wingDoing(w, g)[1] });
+const shipState = (w: World, s: Ship) => ({ id: s.id, side: s.side, kind: s.kind, name: s.name, x: Math.round(s.x), z: Math.round(s.z), hull: Math.round(s.hull), shield: Math.round(s.shield), order: shipDoing(w, s)[1], doctrine: s.auto ? s.doctrine : null, dead: s.dead, ...(s.kind === "tender" ? { load: Math.round(s.load ?? 0), docked: !!s.docked } : {}), queue: s.queue.map((b) => ({ role: b.role, left: Math.ceil(b.left) })), core: s.core ? { drive: Math.round(s.core.drive), engine: Math.round(s.core.engine), spool: s.core.spool, spooled: Math.round(s.core.spooled), jumped: s.core.jumped, cornered: !!s.core.diesAt, boardable: boardable(s) } : null });
+const wingState = (w: World, g: Wing) => ({ id: g.id, side: g.side, role: g.role, name: g.name, x: Math.round(g.x), z: Math.round(g.z), craft: alive(g).length, of: g.size, torps: alive(g).reduce((n, c) => n + c.torps, 0), state: g.state, push: g.push, formation: g.formation, attacks: g.order.k === "attack" ? g.order.target : 0, approach: g.approach, layer: layerName(g.layer), alt: Math.round(g.alt * 100) / 100, order: wingDoing(w, g)[1] });
 /** The harness (scripts/probe.ts HANDLES): what is on the table, and moves that play without a mouse. */
 const harness = {
   state: () => {
@@ -1217,13 +1333,15 @@ const harness = {
         t: w.t, mode: w.mode, outcome: w.outcome, why: w.why, focus: Math.round(w.focus), foresight: w.t < w.foresightUntil, trance: w.t < w.tranceUntil, voice: w.t < w.voiceUntil, radio: w.pending.length,
         planet: { name: w.planet.name, base: Math.round(w.planet.base), of: Math.round(w.planet.baseMax) },
         rim: { temper: w.rimTemper, doctrine: w.rimDoctrine, intent: w.rimIntent },
+        supply: Math.floor(w.supply.navy),
         selected: [...ui.sel], target: ui.target,
         // A play or card waiting for its target, and what the drag in hand would order if let go now.
-        aim: ui.aim?.name ?? null, drag: gesture ? previewWords(w, previewOf(w, gesture)) || null : null,
+        aim: ui.aim?.name ?? null,
+        huddle: ui.huddle ? { why: ui.huddle.why, calls: ui.huddle.calls.map((c) => ({ play: c.play, line: c.line, target: c.target })) } : null, drag: gesture ? previewWords(w, previewOf(w, gesture)) || null : null,
         ships: w.ships.map((s) => shipState(w, s)), wings: w.wings.map((g) => wingState(w, g)),
         torps: w.torps.length, stats: w.stats, comms: w.comms.slice(-5),
         field: w.field ? {
-          supply: Math.floor(w.field.supply.navy), sensors: w.field.tier.navy, pingReady: Math.max(0, Math.ceil(w.field.ping.ready - w.t)), heldSince: w.field.heldSince,
+          supply: Math.floor(w.supply.navy), sensors: w.field.tier.navy, pingReady: Math.max(0, Math.ceil(w.field.ping.ready - w.t)), heldSince: w.field.heldSince,
           points: w.field.points.map((p) => ({ name: p.name, owner: p.owner, hold: Math.round(p.hold * 100) / 100 })),
           sees: [...w.field.sees.navy], known: [...w.field.known.navy.keys()], mines: { all: w.field.mines.length, seen: w.field.mines.filter((m) => w.field!.sees.navy.has(m.id)).length },
         } : null,
@@ -1263,8 +1381,14 @@ const harness = {
   theater: (seed = 1) => { startTheater(seed); return harness.state(); },
   /** The sensor ship's ping (K). Answers why not, or "". */
   ping: () => { const w = ui.w; return w ? ping(w) : "no battle"; },
-  /** Spend supply: a wing (scout | interceptor | bomber | escort) or thermal sensors. Answers why not, or "". */
-  buy: (what: Buy) => { const w = ui.w; return w ? requisition(w, "navy", what) : "no battle"; },
+  /** Call a tender in through the lane (⇧T). Answers why not, or "". */
+  tender: () => { const w = ui.w; return w ? callTender(w, "navy") : "no battle"; },
+  /** Spend supply on thermal sensors (J), in the theater. Answers why not, or "". */
+  buy: () => { const w = ui.w; return w ? fitSensors(w, "navy") : "no battle"; },
+  /** Queue a wing (interceptor | bomber | escort, scout in the theater) on one of your yards (the flagship by default). Answers why not, or "". */
+  queue: (role: Role, id?: number) => { const w = ui.w, s = w && (id ? ship(w, id) : flagship(w)); return w && s ? queueWing(w, s, role) : "no battle"; },
+  /** Take a wing off a yard's queue (the last by default), its supply back. Answers why not, or "". */
+  unqueue: (id?: number, i?: number) => { const w = ui.w, s = w && (id ? ship(w, id) : flagship(w)); return w && s ? cancelWing(w, s, i) : "no battle"; },
   /** Pick what a drag box over these screen pixels would. */
   box: (x1: number, y1: number, x2: number, y2: number) => { boxSelect(x1, y1, x2, y2, false); return [...ui.sel]; },
   /** A new chase to the Core, on its screen. */
@@ -1317,6 +1441,8 @@ const harness = {
   scenes: (on?: boolean) => { if (on !== undefined) story.on = on; return story.state(); },
   look: (l: Look) => bridge.setLook(l),
   pause: (on = true) => { ui.paused = on; },
+  /** Open the huddle's sheet now, as a turn of the battle does (#7707). Answers its calls. */
+  huddle: (why = "The bridge reads the battle.") => { openHuddle(why); return harness.state().battle?.huddle ?? null; },
   /** Point the camera at a sim point, `dist` out. */
   camera: (x: number, z: number, dist?: number, yaw?: number) => { ui.ride.on = false; bridge.view.x = x; bridge.view.z = z; if (yaw !== undefined) bridge.view.yaw = yaw; if (dist) bridge.view.dist = clampDist(dist); return { ...bridge.view }; },
 };
@@ -1377,6 +1503,14 @@ async function boot() {
   accountChip($("account"), {});
   mountTips();
   buildMenu();
+  // The yard row: a press queues or cancels at once (the row is redrawn as a build goes, which would lose a click).
+  $("roster").addEventListener("pointerdown", (e) => {
+    const b = e.target instanceof Element ? e.target.closest<HTMLButtonElement>("[data-yard], [data-cancel]") : null;
+    if (!b || b.disabled || e.button !== 0) return;
+    e.preventDefault();
+    const [id, what] = (b.dataset.yard ?? b.dataset.cancel ?? "").split(":");
+    if (b.dataset.yard) yard(Number(id), what as Role); else unqueue(Number(id), Number(what));
+  });
   mountRoster($("roster"), {
     pick: (id, add) => { if (!add) ui.sel.clear(); if (add && ui.sel.has(id)) ui.sel.delete(id); else ui.sel.add(id); },
     move: (id, onto) => { const w = ui.w; if (w) moveRow(w, rosterList(w).map((it) => it.id), id, onto); },
@@ -1391,8 +1525,8 @@ async function boot() {
     show: () => show("sector"),
     // A new chase is a new run: every scene may play once more, the bridge first.
     opened: () => { story.newRun(); story.dressed = { "cast.commander": careerAt(0).person }; story.beat("bridge-establish"); },
-    // The Director calls you in between the second system and the third.
-    jumped: (from, to) => { story.dressed = { "cast.commander": careerAt(to).person }; if (from < 2 && to >= 2) story.beat("director-audience"); },
+    // The Director calls you in between the second system and the third; the Vox of Lumaria hails the fourth.
+    jumped: (from, to) => { story.dressed = { "cast.commander": careerAt(to).person }; if (from < 2 && to >= 2) story.beat("director-audience"); if (from < 3 && to === 3) story.beat("datrino-broadcast", {}, { "cast.captain": "cast.speaker" }); },
   });
   $("play").addEventListener("click", () => startQuick(Date.now() >>> 0));
   $("armada").addEventListener("click", () => startArmada(Date.now() >>> 0));
@@ -1402,6 +1536,7 @@ async function boot() {
   $("open-table").addEventListener("click", () => openTable("menu"));
   $("hand").addEventListener("pointerover", (e) => { const b = e.pointerType === "mouse" && e.target instanceof Element ? e.target.closest<HTMLElement>("[data-card]") : null; if (b) ghost(b.dataset.card!); });
   $("hand").addEventListener("pointerout", (e) => { if (e.pointerType === "mouse") ghost(ui.aim?.k === "card" ? ui.aim.id : ""); });
+  $("huddle").addEventListener("click", (e) => { const b = e.target instanceof Element ? e.target.closest<HTMLElement>("[data-call]") : null; if (b) callHuddle(Number(b.dataset.call)); });
   $("levels-back").addEventListener("click", () => show("menu"));
   $("level-rows").addEventListener("click", (e) => { const b = e.target instanceof Element ? e.target.closest<HTMLElement>("[data-level]") : null; if (b) playLevel(Number(b.dataset.level), 1); });
   $("again").addEventListener("click", () => openTable("report"));

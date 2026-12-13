@@ -1,0 +1,47 @@
+{
+  "id": "thermistor",
+  "name": "Thermistor",
+  "kind": "component",
+  "unit": "passive",
+  "level": "intro",
+  "nephew": "A thermistor is a resistor that feels temperature. Hold it between your fingers and its value changes, so a circuit can read it like a thermometer, or use it to tell a heater when to stop.",
+  "pitch": "The thermistor is the simplest sensor in the course and a direct window onto band theory: heat frees charge carriers and the resistance falls. It brings in exponential curves, calibration and reading an analog sensor with an ADC, all with a part that costs a few cents.",
+  "how": [
+    "The common kind, an NTC (negative temperature coefficient) thermistor, is a sintered bead or disc of metal oxides, such as manganese, nickel and cobalt oxides, that behaves like a semiconductor. Few of its electrons are free to move at room temperature. Warm it and heat kicks more of them loose, so more carriers are available and the resistance drops.",
+    "Because the number of freed carriers rises roughly exponentially with temperature, so does the fall in resistance. Near room temperature a typical NTC loses about 4 % of its resistance for each degree warmer. That's much more sensitive than a metal, whose resistance rises by only about 0.4 % per degree.",
+    "The usual way to describe one is the beta model: give its resistance at 25 C (often 10 kilohm) and a constant B (often around 3950 K). It's a good fit over a few tens of degrees. For better accuracy over a wide range, the Steinhart-Hart equation adds terms fitted from three calibration points. Both use kelvin, never Celsius.",
+    "PTC (positive temperature coefficient) thermistors do the opposite and usually very sharply: their resistance jumps by orders of magnitude above a switching temperature. Polymer PTCs are the resettable fuses on USB ports and pedal power supplies; ceramic ones start motors and degauss old TV tubes.",
+    "To read a thermistor you put it in a voltage divider with a fixed resistor and measure the middle with a meter or an ADC. The measuring current warms it, which shifts the reading; this self-heating is why sensor circuits keep the current small, often well under a milliamp. A big NTC in series with a power supply is used on purpose for the opposite: cold, it limits the switch-on surge; warm, it gets out of the way.",
+    "In old audio gear, a small thermistor or lamp did a clever job: in a Wien-bridge oscillator it sits in the feedback loop and its resistance shifts as the signal heats it, settling the amplitude so the sine wave neither dies nor clips. It's an early example of a self-adjusting control loop."
+  ],
+  "numbers": [
+    { "what": "Common NTC value", "value": "10 kilohm at 25 C" },
+    { "what": "Common beta constant", "value": "3950 K", "note": "specified between two temperatures, often 25 and 50 C or 25 and 85 C" },
+    { "what": "NTC sensitivity near room temperature", "value": "about -4 % per degree C" },
+    { "what": "Copper, for comparison", "value": "about +0.39 % per degree C" },
+    { "what": "Typical self-heating constant (small bead)", "value": "a few mW per degree C", "note": "1 mW in the part warms it by a fraction of a degree or more" }
+  ],
+  "maths": [
+    { "name": "Beta model", "formula": "R = R0 exp(B (1/T - 1/T0))", "means": "R0 is the resistance at T0 (usually 298.15 K, which is 25 C), B the beta constant, T in kelvin. Warmer T gives a smaller R." },
+    { "name": "Temperature from resistance", "formula": "1/T = 1/T0 + ln(R/R0) / B", "means": "The beta model turned round: measure R, get T in kelvin, then subtract 273.15 for Celsius." },
+    { "name": "Steinhart-Hart", "formula": "1/T = A + B ln(R) + C (ln R)^3", "means": "Three constants fitted from three known temperatures; accurate to a small fraction of a degree over a wide range." },
+    { "name": "Sensitivity", "formula": "alpha = -B / T^2", "means": "Fractional change per kelvin. With B = 3950 K at 298 K it's about -0.044, so -4.4 % per degree." }
+  ],
+  "sound": "Thermistors mostly look after the gear: inrush limiters in amp and mixer supplies, resettable fuses in pedal power bricks, and the sensors that throttle a class-D amp or a laptop before it overheats. Inside a Wien-bridge oscillator a heat-sensitive resistor can hold a test tone's level steady, which is how early audio oscillators made clean sine waves.",
+  "lab": "Put a 10 kilohm NTC and a 10 kilohm fixed resistor in series across a 9 V battery and put a meter on the middle: at room temperature it reads close to 4.5 V. Pinch the thermistor and watch it move within seconds; dip it (in a sealed bag) in ice water and in warm water. Use the beta formula to turn your readings into degrees and compare with a kitchen thermometer. With a microcontroller, read the divider on an ADC pin and print the temperature.",
+  "mistakes": [
+    "The formulas need kelvin; putting 25 in for 25 C gives wildly wrong answers.",
+    "A thermistor isn't linear: equal steps in temperature don't give equal steps in resistance.",
+    "Pushing more current through it for a bigger signal makes it heat itself and read high.",
+    "Beta isn't a single exact constant; it's quoted between two temperatures and drifts outside that range.",
+    "NTC and PTC aren't interchangeable: one falls with heat, the other climbs, often sharply."
+  ],
+  "examples": ["Vishay NTCLE100E3103 (10 kilohm NTC)", "TDK B57164 NTC disc", "Murata NCP18XH103 SMD NTC", "Bourns MF-R resettable PTC fuse", "Ametherm SL10 inrush limiter"],
+  "needs": ["resistor", "energy-bands"],
+  "lessons": ["bands", "ohms-law", "series-parallel", "adc-dac"],
+  "sources": [
+    { "title": "Wikipedia: Thermistor", "href": "https://en.wikipedia.org/wiki/Thermistor" },
+    { "title": "Wikipedia: Steinhart-Hart equation", "href": "https://en.wikipedia.org/wiki/Steinhart%E2%80%93Hart_equation" },
+    { "title": "OpenStax University Physics 2, 9.3: Resistivity and Resistance", "href": "https://openstax.org/books/university-physics-volume-2/pages/9-3-resistivity-and-resistance" }
+  ]
+}

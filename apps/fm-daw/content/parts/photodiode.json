@@ -1,0 +1,46 @@
+{
+  "id": "photodiode",
+  "name": "Photodiode",
+  "kind": "component",
+  "unit": "semis",
+  "level": "core",
+  "nephew": "A photodiode is an LED running backwards. Instead of electrons falling down a step and throwing out light, light comes in and kicks electrons up the step, and those freed electrons flow out as a tiny current. More light, more current, like rain filling a gutter.",
+  "pitch": "The photodiode is the photoelectric effect students can hold: one photon frees one electron, and the current counts the photons. It is the sensor inside cameras, CD and Blu-ray players, optical audio links, light meters and opto-isolators, and it leads straight into the transimpedance amplifier, a key op-amp circuit.",
+  "how": [
+    "A photon with more energy than the band gap can be absorbed in the silicon and lift an electron from the valence band into the conduction band, leaving a hole. For silicon, with a 1.12 eV gap, that means light shorter than about 1100 nm: all visible light and the near infrared. Longer wavelengths pass straight through, which is why silicon looks opaque to us but is clear to some infrared.",
+    "If the pair is made inside or near the depletion region of a pn junction, the built-in field pulls them apart before they can recombine: the electron to the n side, the hole to the p side. That separation is the photocurrent. It flows in the reverse direction, from cathode to anode inside the diode, and it is directly proportional to the light power.",
+    "A good silicon photodiode turns roughly 0.5 to 0.6 amps out per watt of light in at its best wavelength, near 850 to 950 nm. That is its responsivity, and it means a quantum efficiency well above half: most photons that arrive free an electron that gets collected.",
+    "There are two ways to use it. In photovoltaic mode the diode sits at zero volts and drives an op-amp's virtual ground; this has the least noise and no dark current, which suits light meters and precise sensing. In photoconductive mode it is reverse biased: the wider depletion region lowers the junction capacitance and catches more carriers, so it is much faster, at the cost of a small dark current that flows even in the dark.",
+    "PIN photodiodes put a thick layer of undoped (intrinsic) silicon between the p and n layers. That makes the depletion region wide and the capacitance small, so most light is absorbed where the field can sweep the carriers out quickly. Avalanche photodiodes go further and run near breakdown, so each carrier knocks loose many more, for very weak light.",
+    "The output is a current of nanoamps to microamps, so it needs a transimpedance amplifier: an op-amp with a large feedback resistor turns the current into a voltage, Vout = I Rf. A camera sensor is millions of tiny photodiodes, each collecting charge for one pixel."
+  ],
+  "numbers": [
+    { "what": "Silicon cutoff wavelength", "value": "about 1100 nm", "note": "from the 1.12 eV band gap" },
+    { "what": "Peak responsivity, silicon", "value": "about 0.5 to 0.6 A/W", "note": "near 850 to 950 nm" },
+    { "what": "Dark current, small PIN diode", "value": "nanoamps", "note": "rises with reverse bias and heat" },
+    { "what": "CD laser wavelength", "value": "780 nm" },
+    { "what": "Optical audio (TOSLINK) light", "value": "about 650 nm red" }
+  ],
+  "maths": [
+    { "name": "Photocurrent", "formula": "I = R P", "means": "R is the responsivity in amps per watt, P the light power hitting the diode. 10 uW of light at 0.5 A/W gives 5 uA." },
+    { "name": "Responsivity from quantum efficiency", "formula": "R = eta q lambda / (h c), about eta lambda / 1240 with lambda in nm", "means": "eta is the fraction of photons that free a collected electron. At 900 nm with eta = 0.8, R is about 0.58 A/W." },
+    { "name": "Transimpedance amp", "formula": "Vout = I Rf", "means": "A 1 megohm feedback resistor turns 1 uA of photocurrent into 1 V." }
+  ],
+  "sound": "Photodiodes read the pits on a CD, receive the light pulses of an optical S/PDIF cable carrying digital audio between a player and a receiver, and sit on the output side of opto-isolators that keep MIDI and digital grounds apart. They are the 'ear' end of any light-based link in a studio.",
+  "lab": "Connect a BPW34 or any small photodiode straight to a meter on its microamp range: point it at a lamp, cover it, and watch the current follow the light. Then build a transimpedance amp from a TL072 with a 1 megohm feedback resistor on a 9 V supply with a split rail, and point it at a lamp powered by a dimmer or an LED driven by PWM: the scope or a small amp will reveal the flicker you can't see.",
+  "mistakes": [
+    "A photodiode's useful output is a current, not a voltage; measuring the open-circuit voltage gives a reading that grows only logarithmically with light.",
+    "Photocurrent flows backwards through the diode, cathode to anode inside, even in photovoltaic mode with no bias.",
+    "Brighter colours don't make more current per watt; near-infrared photons often give the most current per watt in silicon.",
+    "A photodiode and a light-dependent resistor are different: the LDR is a slow photoconductor with no junction."
+  ],
+  "examples": ["BPW34 (PIN)", "SFH 203", "BPW21 (with filter for eye response)", "OPT101 (photodiode plus amp)", "TSL257 (light to voltage)"],
+  "needs": ["diode", "photon", "energy-bands"],
+  "lessons": ["bands", "pn-junction", "op-amp", "adc-dac"],
+  "sources": [
+    { "title": "Wikipedia: Photodiode", "href": "https://en.wikipedia.org/wiki/Photodiode" },
+    { "title": "OpenStax University Physics 3, 6.2 Photoelectric Effect", "href": "https://openstax.org/books/university-physics-volume-3/pages/6-2-photoelectric-effect" },
+    { "title": "OpenStax University Physics 3, 9.7 Semiconductor Devices", "href": "https://openstax.org/books/university-physics-volume-3/pages/9-7-semiconductor-devices" },
+    { "title": "MIT OCW 6.012 Microelectronic Devices and Circuits", "href": "https://ocw.mit.edu/courses/6-012-microelectronic-devices-and-circuits-fall-2005/" }
+  ]
+}

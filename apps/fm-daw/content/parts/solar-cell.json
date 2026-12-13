@@ -1,0 +1,47 @@
+{
+  "id": "solar-cell",
+  "name": "Solar cell",
+  "kind": "component",
+  "unit": "semis",
+  "level": "intro",
+  "nephew": "A solar cell is a very wide, flat photodiode that sunlight pumps like a water wheel. Light knocks electrons loose, a slope built into the silicon rolls them all one way, and they come out the wire as electricity with nothing moving at all.",
+  "pitch": "The solar cell joins the photoelectric effect, the pn junction and energy conservation in one familiar object, and it raises real engineering questions about efficiency limits, maximum power and why panels are wired the way they are. It's a natural bridge from physics to power electronics.",
+  "how": [
+    "A solar cell is a large pn junction, usually a thin n-type layer on a p-type silicon wafer, with a metal grid on top and metal on the back. Sunlight is absorbed in the silicon, making electron-hole pairs. Pairs that reach the junction are separated by its built-in field: electrons to the n side, holes to the p side. That pile-up of charge is a voltage, and a load lets it flow as current.",
+    "It is the same physics as a photodiode in photovoltaic mode, scaled up and tuned for power. The front is textured and coated so it reflects little light, which is why cells look dark blue or black. The junction is shallow so most light is absorbed close to it.",
+    "A silicon cell gives about 0.6 to 0.7 V open circuit, whatever its size, because that voltage is set by the junction, not the area. Current scales with area and light: a full-size cell in strong sunlight gives several amps. Panels wire cells in series to reach useful voltages: a classic '12 V' panel has 36 cells and gives about 18 V at its best operating point.",
+    "Only part of sunlight's energy can come out. Photons below the 1.12 eV gap pass through. Photons well above it free an electron, but the extra energy is lost as heat as it falls to the band edge. Balancing those two losses gives the Shockley-Queisser limit, about 33 % for the best possible single gap and around 30 % for silicon. Real panels sold today reach roughly 20 to 23 %.",
+    "A cell's output depends on the load. Short it and you get the most current at zero volts; leave it open and you get the most voltage at zero current; both give zero power. In between is a maximum power point, where voltage times current peaks. Charge controllers with maximum power point tracking hunt for it constantly as light and temperature change.",
+    "Heat lowers the voltage, by about 2 mV per degree per cell, just as with any silicon diode, so panels make less power on hot days. Shading one cell in a series string blocks the current for all of them, which is why panels include bypass diodes."
+  ],
+  "numbers": [
+    { "what": "Open-circuit voltage per silicon cell", "value": "about 0.6 to 0.7 V" },
+    { "what": "Standard test sunlight", "value": "1000 W per m^2", "note": "at 25 C cell temperature" },
+    { "what": "Commercial panel efficiency", "value": "about 20 to 23 %" },
+    { "what": "Single-junction limit", "value": "about 33 %", "note": "Shockley-Queisser, at the best band gap" },
+    { "what": "36-cell panel, max power voltage", "value": "about 17 to 18 V" },
+    { "what": "Voltage temperature drift", "value": "about -2 mV per C per cell" }
+  ],
+  "maths": [
+    { "name": "Cell equation", "formula": "I = Iph - Is (e^(V / (n VT)) - 1)", "means": "The light current Iph minus the diode's own forward current. The cell is a current source in parallel with a diode." },
+    { "name": "Power", "formula": "P = V I", "means": "Zero at both short circuit and open circuit; peaks at the maximum power point." },
+    { "name": "Efficiency", "formula": "eta = Pout / (G A)", "means": "G is sunlight in W per m^2, A the cell area. A 1.6 m^2 panel making 340 W in 1000 W per m^2 is about 21 % efficient." },
+    { "name": "Fill factor", "formula": "FF = Pmax / (Voc Isc)", "means": "How square the I-V curve is; good silicon cells reach about 0.75 to 0.85." }
+  ],
+  "sound": "Solar panels power off-grid stages, field recorders and battery packs for busking amps through a charge controller. Their link to sound is power: a clean, quiet DC source with no mains hum, but one that needs a switch-mode converter whose noise has to be kept out of the audio.",
+  "lab": "Take a small 5 V or 6 V garden solar panel outside. Measure open-circuit voltage, then short-circuit current with the meter on its amp range. Then load it with resistors from 10 ohms to 1 kilohm, record V and I each time, and plot power against resistance to find the maximum power point. Cover one cell with your hand and watch how much the whole panel's current drops.",
+  "mistakes": [
+    "A bigger cell doesn't give more voltage, only more current; voltage comes from cells in series.",
+    "Panels give less power on hot sunny days than on cold sunny days, because heat lowers the voltage.",
+    "The open-circuit voltage isn't the working voltage; at the maximum power point it is about 80 % of it.",
+    "Cells don't stop working in shade; they make far less current, and in a series string one shaded cell can limit them all."
+  ],
+  "examples": ["Monocrystalline PERC silicon cell", "Polycrystalline silicon cell", "Amorphous silicon calculator cell", "5 V 1 W garden panel", "36-cell 100 W panel"],
+  "needs": ["photodiode", "diode", "photon"],
+  "lessons": ["bands", "pn-junction", "voltage-current", "series-parallel"],
+  "sources": [
+    { "title": "Wikipedia: Solar cell", "href": "https://en.wikipedia.org/wiki/Solar_cell" },
+    { "title": "OpenStax University Physics 3, 9.7 Semiconductor Devices", "href": "https://openstax.org/books/university-physics-volume-3/pages/9-7-semiconductor-devices" },
+    { "title": "OpenStax University Physics 3, 6.2 Photoelectric Effect", "href": "https://openstax.org/books/university-physics-volume-3/pages/6-2-photoelectric-effect" }
+  ]
+}

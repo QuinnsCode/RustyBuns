@@ -1,3 +1,14 @@
+| `orders-open` | a battle (not a lesson) that no other scene opened on: battle stations, and the first order on a screen |
+| `orders-line` | the Chase's line phase opens |
+| `orders-shields` | a Lumidian capital ship's shields first fall |
+| `orders-hurt` | your flagship at half hull |
+| `orders-wing-lost` | your first wing wiped out |
+| `debrief-won`, `debrief-lost` | a battle (not a lesson) won or lost, over the debrief |
+
+**The bridge at its orders:** the `orders-*` and `debrief-*` scenes are the Commander on the bridge: an officer reads
+their screen, asks the obvious thing, and the Commander answers with the cold one; the order goes out as a card of kind
+`order` (an officer's console, `src/story/story.css`). The officers stand in pits down the bridge's sides
+(`pit.*` in `src/story/anchors.ts`). Lessons play none of them.
 # Fleet Commander: Chase to the Core
 
 > **What it proves:** a real-time fleet battle in three.js from one seeded sim with no DOM in it, where the player
@@ -22,10 +33,28 @@ Press **3** to pick your scouts and right-click into the black to send them (the
 ship, or thermal sensors, sees into the star's heat). Drag a box round your ships and right-click to move or attack, or
 right-drag a route that curves round a planet or the star: a hull going round a gravity well low down moves faster, so the
 long way round a planet's rim is the quick way. **K** pings with the sensor ship: everything near shows for a few seconds,
-mines too, but the Liberation hears it. Park hulls on a strongpoint to take it; each one you hold pays supply, which buys
-wings and thermal sensors (the buttons at the right of the bar). Hold all four for a minute, burn the base on Hollow,
+mines too, but the Liberation hears it. Park hulls on a strongpoint to take it; each one you hold pays supply, which builds
+wings on your flagship's yard and buys thermal sensors (the button at the right of the bar). Hold all four for a minute, burn the base on Hollow,
 or break every Lumidian hull to win. Watch for mines round what the Liberation holds, and for ambushers that wait in the
 dark and give themselves away when they fire.
+
+**The yards:** your flagship and carriers (and the Liberation's carriers and stations) build wings from supply: a
+Dart 4 supply and 25 s, a Maul 6 and 35 s, a Warden 5 and 30 s, a Kite 3 and 20 s (Theater only). Pick the ship and its
+card grows a row: the queue (up to 5) as craft in progress rings, tap one to take it off with its supply back, and a
+button per wing. A finished wing waits on deck until you launch it. A quick battle, the Armada and every Chase battle
+start each side with 12 supply; the lessons start with none. Supply only comes in: held strongpoints, and
+tenders. Code adds it through one door, `addSupply(w, side, n)` in `src/sim/world.ts`; a yard spends it with
+`queueWing` and gives it back with `cancelWing`. The Liberation's yards only replace what it loses (never more wings than it started with), and a carrier spooling its jump drive builds nothing. Hangar spares (`reserve`) still rebuild a wiped wing on top of that.
+
+**Tenders (the supply line):** **Shift+T** (or the parcel button, in any battle with supply) calls a Provender tender;
+it comes out of the lane 30 s later (astern of the flagship, or at the lane in the Theater). Calling is free, one on the
+way at a time. It has no guns, a thick point-defence screen and a soft hull, and makes for the flagship (else the
+nearest yard). Docked beside a slow hull (within 300 m, times the map's spread) it pays its 10 supply into the yards at
+1 a second, fills the racks of that hull's bombers within reach, sends wings that land there straight back up, and
+patches the hull's shields. The Liberation calls its own when it runs short of supply with a yard left; the comms call it
+out of the lane, and one killed before it docks is called out too. Its own tenders never keep a battle going: the win
+counts only their fighting hulls. Code: `TENDER`, `callTender`, `stepTenders` in `src/sim/world.ts`, `rimTenders` in
+`src/sim/ai.ts`; the hull is a placeholder on the sensor ship's build (`PROVENDER` in `src/view/sheets.ts`).
 
 **Chase to the Core (the campaign):** the Liberation is running down a chain of five systems to its Core. Each system is one
 battle in three phases: the **picket** (their scouts; leave them alive and the last phase knows you're coming), **the
@@ -43,6 +72,13 @@ and their rally rises without limit. Jump in before the mark. A chase isn't save
 watch off their rally on the next wait) or **rescue the Steadfast** (a destroyer of yours, adrift with her guns and
 engines out, and four Lumidian corvettes closing; break them and she sails with you from the next system on, at the hull
 she has left). About two minutes each, seeded. `src/chase/mission.ts`; test: `test/mission.test.ts`.
+
+**Reach:** every hull wears its reach on the table as thin rings in its side's fire colour: its guns (`gunRange`), its
+point defence and, in the fog, its sensors; faint on every hull, bright on the ones you pick, and a picked wing shows
+its guns' reach (`reachRings` in `src/view/scene.ts`). Between systems the refit screen has a sight per hull (the
+Relentless, the Anchor and every prize) with three pips: each press buys a reach tier, 12% more gun range from the next
+battle on (`REACH`, `Ship.reach`, `buyReach` in `src/chase/campaign.ts`), and costs a watch on their clock (they rally
+and patch the carrier, as if you had waited one more). Test: `test/reach.test.ts`.
 
 **The Core** is the last system, and its own three phases: **the line** (thrown up in a hurry, with no picket to warn
 it), **the Speaker** (the Speaker's flagship in an anchorage: not caught, the chase is lost) and **the Director**. Mid
@@ -211,6 +247,14 @@ the back out), a line (**-** deep, **=** high), press triggers (**4** bombers in
 launch off their carrier: a wing chases it a few seconds, then goes back) and **D** the danger man, one wing on their
 bombers all the time. Zone (**U**) puts it out; a card you keep carries it, and calling the card sets it.
 
+**The huddle** (#7707): at each turn of a battle (a Chase phase opening, the hunt's first wave off their deck, their
+first capital ship's shields down) a small sheet over the deck shows three plays the officers suggest from the read:
+their temper, what is flying, the ship you go for. Each is its play card and one line. Click one or press **1 2 3**
+and it goes out at once on the picked wings (`firePlay`); **Esc** waves it off, and it burns down by itself after 6 s.
+The battle never stops under it, and the lessons have none. The read is one pure function, `suggest(world, side)` in
+`src/sim/huddle.ts`, which a captain AI can ask too; it offers only plays you have opened.
+`fleetCommander.huddle(why)` opens it for a probe. Tests: `test/huddle.test.ts`, `test/huddle-journey.test.ts`.
+
 **Earned plays:** a new save has torpedo run, screen, zone and recall, and the plain ring. Each level won opens what it
 taught: Hold the Zone the `2-1` shape, Shadow man and hunt, Drive First hammer and anvil, Cornered Cat `1-2`, The Press
 `1-1-1` and the press triggers, Split Shields the pincer, Into the Rift the feint (`EARNS` in `src/sim/earned.ts`). A level
@@ -232,8 +276,9 @@ for what it is doing. "Fleet Commander" alone is the battle system: drawing play
 **Menu keys:** **1-6** pick a mode, **?** how to play. In the level list **1-9, 0**, then **R T Y U I O P** and on along the letters (skipping the battle's Q W E, A S D and Z X C) start a level and **Esc**
 goes back. On the chase screen **Enter** is the big button (Engage, Jump, New chase), **← →** set the wait and **Esc**
 goes to the menu. At the debrief **Enter** goes to the Table and **Esc** to the menu. At the Table **1-3** pick who draws, **P**
-pen, **Backspace** take back, **C** wipe, **Enter** keep, **T** test, **G** fight. In battle **Esc** twice leaves; in the
-Theater **[ ] ; '** requisition a wing and **J** buys thermal sensors.
+pen, **Backspace** take back, **C** wipe, **Enter** keep, **T** test, **G** fight. In battle **Esc** twice leaves; with the
+flagship or a carrier picked on its own, **1 2 3** queue a Dart, Maul or Warden wing on its yard (**4** a Kite, in the Theater),
+and in the Theater **J** buys thermal sensors.
 
 **Account:** not needed.
 
@@ -274,6 +319,11 @@ People are dressed from `src/story/wardrobe.json`, one uniform per rank per side
 | `drill-lesson` | your first battle as a Recruit (systems 1 and 2): Chief Dane, your drill instructor |
 | `leapfrog` | your first battle as an Instructor in training (systems 3 and 4): you outrank Chief Dane now |
 | `blackwing` | your first battle at the Core: Fleet Admiral Brann makes you a Blackwing strategist |
+| `byrne-book` | the second system: your first destroyer lost, Fleet Admiral Brann fighting by the book |
+| `corvanth-question` | Corvanth, ten seconds into your first battle there: Captain Ilse Marrow, your flag captain, asks what you see |
+| `datrino-broadcast` | the jump into the fourth system: the Vox of Lumaria (the Speaker's wardrobe) to every ship |
+| `datrino-right-call` | the fourth system, their first wing down: the flag captain calls the carrier's next move |
+| `last-order` | the end of the battle at the Core, in place of the debrief: the order that ends the chase |
 
 **Your career:** one step per stretch of the chase (`CAREER` in `src/names.ts`): Recruit, Instructor in training
 (combat engineer school), Blackwing strategist. Each step is a person in the wardrobe (`cast.recruit`, `cast.engineer`,
@@ -307,7 +357,7 @@ character, set and ship is a placeholder until a GLB named after its id lands in
 | `src/sim/ai.ts` | the Liberation admiral and its tempers, the captains that run a ship and its wings (the Liberation's in their temper's shape), and `autoCommander` (a by-the-book player for tests, the menu and an empty seat) |
 | `src/sim/earned.ts`, `src/view/earned.ts` | earned plays: what each level opens and lends, the save, and each play as a card (open, locked, new) |
 | `src/sim/levels.ts` | the levels: each one a battle built as data, the line it teaches, and its intended play as a brain (the test plays it to a win, and a fleet with no orders to a loss) |
-| `src/sim/theater.ts` | the Theater: sensors and the fog (rifts, heat shear, pings, firing gives you away outside a rift), mines, strongpoints and supply, requisitions, the Pyre system. Gravity wells are `wellAt` in `world.ts`. |
+| `src/sim/theater.ts` | the Theater: sensors and the fog (rifts, heat shear, pings, firing gives you away outside a rift), mines, strongpoints paying supply, thermal sensors, the Pyre system. Gravity wells are `wellAt` in `world.ts`. |
 | `src/view/fog.ts`, `minimap.ts` | the fog of war over the table (explored, seen, the veils) and the minimap |
 | `src/sim/scenarios.ts` | the battles: the assault on a base, a picket, a strike on a half-built base, the Armada |
 | `src/chase/campaign.ts` | Chase to the Core between battles: the chain of systems, caught, crippled and escaped, what carries over, and the race (`refitAt`, `rallyAt`, `mark`). Plain data |
@@ -327,9 +377,9 @@ character, set and ship is a placeholder until a GLB named after its id lands in
 
 `window.fleetCommander.state()` returns the screen, the battle (time, outcome, focus, the base, every ship and wing
 with its order, the Liberation admiral's temper and doctrine) and the campaign chase. `quick(seed)`, `armada(seed)`, `campaign(seed)`,
-`engage()` (fight the phase), `jump(watches)` (between systems) and `pass('obey' | 'cover' | 'refuse')` (the Director's order at the Core) start things, and `theater(seed)` the Theater (`ping()`, `buy(what)`, `box(x1, y1, x2, y2)` there; its state
-has `field`: supply, strongpoints, what you see and last saw); `select(...ids)`, `mark(id)`, `play(id)`, `push(p)`, `formation(f)`,
+`engage()` (fight the phase), `jump(watches)` (between systems) and `pass('obey' | 'cover' | 'refuse')` (the Director's order at the Core) start things, and `theater(seed)` the Theater (`ping()`, `buy()` (thermal sensors), `box(x1, y1, x2, y2)` there; its state
+has `field`: strongpoints, what you see and last saw); `select(...ids)`, `mark(id)`, `play(id)`, `push(p)`, `formation(f)`,
 `flagship('broadside' | 'rake' | 'hold')`, `board(id)` (the shuttles, at a ship dead in the water), `lane()`, `orderAt(x, z)`, `power(p)` command; for cards, `table()`, `cards()`,
 `save(name, arms)` (arms: `{role, pts: [toBow, toStarboard][]}`), `call(card, target?)` and `test(card)`; `earned()` and `unlockAll(on)` for earned plays (`play(id)` is never
-refused); `launch()` presses Launch, `run(seconds, plan?)` plays the battle ahead at once, with a level's own plan flying it when `plan` is true. In the Rusty Buns repo, `bun run probe fleet-commander "/?battle=quick"` reads it from headless
+refused); `queue(role, id?)` and `unqueue(id?, i?)` work a yard (the flagship's by default; the battle's `supply` and each ship's `queue` are in its state), `launch()` presses Launch, `run(seconds, plan?)` plays the battle ahead at once, with a level's own plan flying it when `plan` is true. In the Rusty Buns repo, `bun run probe fleet-commander "/?battle=quick"` reads it from headless
 Chrome.

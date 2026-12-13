@@ -1,0 +1,49 @@
+{
+  "id": "differential-pair",
+  "name": "Differential pair",
+  "kind": "circuit",
+  "unit": "analog",
+  "level": "core",
+  "nephew": "Two kids share one bag of sweets that always holds the same amount. Whoever is a little taller gets more, and the other gets less. If both stand on a box together, nothing changes: the pair only cares about the difference between them, not how high they both are.",
+  "pitch": "The differential pair is the input of every op-amp and comparator, the core of transconductance amplifiers, analog multipliers and transistor-ladder synth filters. It teaches common-mode rejection, the tanh limiting curve and how a fixed tail current turns two transistors into a balance, which is the bridge from single transistors to integrated analog design.",
+  "how": [
+    "Two matched transistors share their emitters, and a tail below them draws a fixed current I from that shared point. Each base is an input. The collectors are the outputs, each through a load resistor or into a current mirror.",
+    "Because the tail current is fixed, the two collector currents must always add up to I. All the inputs can do is decide how I is shared. With equal base voltages each side carries I / 2.",
+    "Raise one base slightly and its transistor's Vbe grows. Since current depends on Vbe exponentially, it grabs a bigger share, and the other side gets less. The split follows a tanh curve of the difference: Ic1 - Ic2 = I tanh(Vd / (2 VT)), with VT about 26 mV. For differences of a few millivolts it is a straight line; by about 100 mV nearly all the current has moved to one side.",
+    "Raise both bases together and nothing changes: the shared emitter just rises with them and the split stays even. This is common-mode rejection. Hum or noise that lands equally on both inputs is ignored, while the difference between them is amplified. With a real resistor as the tail the rejection is good; with a transistor current source as the tail it is much better.",
+    "For small signals each transistor has gm = (I / 2) / VT. With collector resistors Rc, the voltage between the two collectors is gm Rc times the input difference; taking only one collector gives half that. Replacing the resistors with a current mirror gives the full difference at one output and a much larger gain, which is what an op-amp's first stage does.",
+    "The tanh curve is also a gift. Drive the pair hard and it limits smoothly and symmetrically, with no sudden corner. Change the tail current and you change gm, so the gain is set by a current: that is the operational transconductance amplifier, the voltage-controlled gain element in classic synth filters and VCAs.",
+    "Simplification named: the transistors must be matched and at the same temperature. A Vbe mismatch of a millivolt or two acts like an input signal (the offset voltage), which is why precision pairs are made side by side on one chip."
+  ],
+  "numbers": [
+    { "what": "Range where the split is nearly linear", "value": "a few tens of mV", "note": "for low distortion, keep it to about plus or minus 10 to 20 mV" },
+    { "what": "Fully steered", "value": "about plus or minus 100 mV", "note": "tanh(2) is 0.96" },
+    { "what": "gm per side at 1 mA tail", "value": "about 19 mA/V" },
+    { "what": "LM13700 transconductance", "value": "about 19.2 mS per mA of bias", "note": "gm = I_ABC / (2 VT)" },
+    { "what": "TL072 common-mode rejection", "value": "about 86 dB typical" }
+  ],
+  "maths": [
+    { "name": "Current split", "formula": "Ic1 - Ic2 = I tanh(Vd / (2 VT))", "means": "I is the tail current, Vd the input difference, VT about 26 mV. Linear for small Vd, limits smoothly at about plus or minus I." },
+    { "name": "Transconductance", "formula": "gm = (I / 2) / VT", "means": "Each side's gm at balance. The tail current sets it, so a current controls the gain." },
+    { "name": "Differential gain", "formula": "Ad = gm Rc", "means": "Output taken between the two collectors. Half of this from one collector alone." },
+    { "name": "Common-mode gain", "formula": "Acm = - Rc / (2 Rtail)", "means": "Rtail is the tail's resistance. A current-source tail makes Rtail huge and Acm tiny." },
+    { "name": "Rejection", "formula": "CMRR = Ad / Acm, in dB 20 log10(Ad / Acm)", "means": "How much more the pair amplifies a difference than a shared signal." }
+  ],
+  "sound": "Every op-amp in a pedal starts with a differential pair (a JFET pair in a TL072). Balanced microphone inputs rely on it to cancel hum picked up equally on both wires. In synthesizers, the transistor-ladder filter and the OTA filters and VCAs are differential pairs whose tail current is swept by the control voltage, and their tanh limiting is part of their sound.",
+  "lab": "With two 2N3904s, emitters joined, a 4.7 kilohm resistor from the emitters to ground as the tail, and 4.7 kilohm collector resistors to 9 V, tie one base to a divider at about 3 V and the other to a pot near the same voltage. Measure both collectors as you turn the pot a few tens of millivolts each way: one rises as the other falls, and by about 100 mV of difference one side has taken nearly all the current. Then move both bases up together by 0.5 V: the collectors hardly move.",
+  "mistakes": [
+    "A differential pair does not amplify each input separately; it amplifies only their difference.",
+    "Its linear range is tiny, tens of millivolts; beyond that it limits, which is why op-amps need negative feedback to be linear.",
+    "Two loose transistors from a bag are not a matched pair; mismatch in Vbe shows up as offset and drift with temperature.",
+    "Common-mode rejection is not perfect; it is only as good as the matching and the tail's resistance."
+  ],
+  "examples": ["TL072 JFET input pair", "LM13700 OTA", "CA3080 OTA", "THAT340 matched transistor array", "Transistor-ladder synth filter"],
+  "needs": ["bjt", "common-emitter", "emitter-follower"],
+  "lessons": ["bjt", "op-amp"],
+  "sources": [
+    { "title": "Wikipedia: Differential amplifier", "href": "https://en.wikipedia.org/wiki/Differential_amplifier" },
+    { "title": "Wikipedia: Long-tailed pair", "href": "https://en.wikipedia.org/wiki/Long-tailed_pair" },
+    { "title": "Texas Instruments: LM13700 dual operational transconductance amplifier datasheet", "href": "https://www.ti.com/lit/ds/symlink/lm13700.pdf" },
+    { "title": "MIT OCW 6.012 Microelectronic Devices and Circuits", "href": "https://ocw.mit.edu/courses/6-012-microelectronic-devices-and-circuits-fall-2009/" }
+  ]
+}

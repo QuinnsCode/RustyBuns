@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { serve } from "@rustybuns/shell-bun";
 import worker from "../src/worker.ts";
 import { local } from "../src/local.ts";
+import { field } from "@rustybuns/util/guard";
 import { help } from "../../../scripts/help.ts";
 import { chromePath, dieWith } from "../../../scripts/chrome.ts";
 
@@ -52,8 +53,8 @@ const port = new URL(wsUrl).port;
 const target = (await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: "PUT" })).json()) as { webSocketDebuggerUrl: string };
 const ws = new WebSocket(target.webSocketDebuggerUrl);
 await new Promise((r) => (ws.onopen = r));
-let id = 0; const waiting = new Map<number, (m: any) => void>();
-ws.onmessage = (e) => { const m = JSON.parse(String(e.data)); waiting.get(m.id)?.(m); };
+let id = 0; const waiting = new Map<number, (m: unknown) => void>();
+ws.onmessage = (e) => { const m: unknown = JSON.parse(String(e.data)), n = field(m, "id"); if (typeof n === "number") waiting.get(n)?.(m); };
 const cdp = (method: string, params: object = {}) => new Promise<any>((res) => { const n = ++id; waiting.set(n, res); ws.send(JSON.stringify({ id: n, method, params })); });
 /** Evaluate in the page (awaiting promises) and hand back the JSON value. */
 const page = async <T = any>(expr: string): Promise<T> => {

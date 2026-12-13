@@ -4,7 +4,7 @@ import { expect, test } from "bun:test";
 import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { LocalSendEmail } from "../src/bindings/email.ts";
+import { inboundEmail, LocalSendEmail } from "../src/bindings/email.ts";
 import { LocalWorkerLoader } from "../src/bindings/worker-loader.ts";
 import { EmailMessage } from "../src/shims.ts";
 
@@ -41,4 +41,20 @@ test("dynamic code can import cloudflare:email", async () => {
       export default { fetch: () => new Response(new EmailMessage("a@x.dev", "b@x.dev", "raw").to) };` },
   }));
   expect(await (await w.getEntrypoint().fetch!("http://x/")).text()).toBe("b@x.dev");
+});
+
+test("a box's inbound email door takes only the bearer of RB_EMAIL_SECRET, and isn't there without one", async () => {
+  const got: string[] = [];
+  const email = (m: { from: string }) => { got.push(m.from); };
+  const post = (auth?: string) => new Request("http://box/__rb/email?from=boss@bank.example&to=help@app.example",
+    { method: "POST", body: "Subject: hi\r\n\r\nhello", headers: auth ? { authorization: auth } : {} });
+  const secret = "s".repeat(24);
+  expect((await inboundEmail(post(), email, {}, { secret })).status).toBe(401);
+  expect((await inboundEmail(post("Bearer wrong"), email, {}, { secret })).status).toBe(401);
+  expect((await inboundEmail(post(), email, {}, { secret: null })).status).toBe(404);
+  expect((await inboundEmail(post(`Bearer ${"x".repeat(8)}`), email, {}, { secret: "x".repeat(8) })).status).toBe(404);
+  expect(got).toEqual([]);
+  expect((await inboundEmail(post(`Bearer ${secret}`), email, {}, { secret })).status).toBe(200);
+  expect((await inboundEmail(post(), email, {})).status).toBe(200);   // the desktop: its host token already stood in front
+  expect(got).toEqual(["boss@bank.example", "boss@bank.example"]);
 });

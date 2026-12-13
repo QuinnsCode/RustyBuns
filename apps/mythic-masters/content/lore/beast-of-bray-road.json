@@ -1,0 +1,82 @@
+{
+  "id": "beast-of-bray-road",
+  "fate": "free",
+  "cave": {
+    "region": "great-north-woods",
+    "how": "Seen on the farm roads over the talus cave. The Underkin say it keeps the road, not the cave."
+  },
+  "docs": [
+    {
+      "id": "godfrey-tale",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Drivers and farmers near Elkhorn, Wisconsin",
+      "title": "The wolf that stood up",
+      "when": "From the late 1980s",
+      "text": "From the late 1980s, drivers and farm families on the roads near Elkhorn, Wisconsin, said they met a big wolf-like animal with amber eyes that ran on all fours and then stood on its hind legs. A newspaper reporter, Linda Godfrey, wrote about it in the early 1990s and later collected the reports in a book. Skeptics point to large dogs, wolves and coyotes seen at night. The sightings are mostly near one stretch of road and a few farms.",
+      "sources": [
+        "Linda S. Godfrey, The Beast of Bray Road: Tailing Wisconsin's Werewolf (2003)",
+        "Walworth County Week newspaper, early 1990s"
+      ]
+    },
+    {
+      "id": "quist-road",
+      "kind": "file",
+      "from": "office",
+      "by": "Agent Quist",
+      "title": "Form 91-D, Bray Road",
+      "when": "After the harvest",
+      "text": "Form 91-D. Bray Road, south of Elkhorn. Four farmers gave the same account. A large grey-brown canid. It stood at the road edge and watched the car. It did not charge. It crossed. Agent Pell says large dogs do that. I asked which dog stands up. Agent Pell said a trained one. Nobody trains dogs on Bray Road."
+    },
+    {
+      "id": "road-letter",
+      "kind": "letter",
+      "from": "believers",
+      "by": "The campfire at Delavan",
+      "title": "Letter to the Book",
+      "when": "A wet spring",
+      "text": "We saw it on the road tonight. It was not a dog. We stopped the truck and it looked at us for one minute. We did not run. We did not take a picture. We think it asked us to go home. We went. We do not know what it was. We know it was kind. Please leave it be."
+    },
+    {
+      "id": "road-song",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Mossback Ode",
+      "title": "The road keeper",
+      "when": "Hummed on the long road",
+      "text": "It stands up on the road to see who goes by.\nIt does not howl for hate, it howls for the lonesome.\nIt walks the farm road down to the cave mouth and back.\nWe leave a bone at the culvert and it takes the bone.\nWe gave it the house name Road Warden.\nCount it free. Count it one. It keeps the road for us."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Elkhorn Wisconsin Town Square.jpg",
+      "what": "The town square of Elkhorn, Wisconsin",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Elkhorn_Wisconsin_Town_Square.jpg",
+      "artist": "I, the copyright holder of this work, hereby publish it under the following license:",
+      "license": "CC BY-SA 3.0"
+    },
+    {
+      "file": "File:Front view of a resting Canis lupus ssp.jpg",
+      "what": "A gray wolf, one of the real animals people may have seen",
+      "kind": "kin",
+      "page": "https://commons.wikimedia.org/wiki/File:Front_view_of_a_resting_Canis_lupus_ssp.jpg",
+      "artist": "Gary Kramer",
+      "license": "Public domain"
+    }
+  ],
+  "ties": [
+    {
+      "org": "underkin",
+      "how": "House name Road Warden. They leave a bone at the culvert on the farm road."
+    },
+    {
+      "org": "believers",
+      "how": "The Delavan campfire writes that it was kind and asks the Book to leave it be."
+    },
+    {
+      "org": "office",
+      "how": "Agent Quist could not find anyone who trains dogs on Bray Road."
+    }
+  ]
+}

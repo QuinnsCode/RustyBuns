@@ -46,7 +46,7 @@ jobs:
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with: { bun-version: "1.4.3" }
       - if: steps.v.outputs.ship == 'true'
-        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master; the toolchain is the input below
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master; the toolchain is the input below
         with: { toolchain: stable, targets: "aarch64-apple-darwin,x86_64-apple-darwin" }
       - if: steps.v.outputs.ship == 'true'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
@@ -90,7 +90,9 @@ jobs:
           fi
           for pair in aarch64-apple-darwin:darwin-aarch64 x86_64-apple-darwin:darwin-x86_64; do
             triple="${pair%%:*}"; platform="${pair##*:}"
-            bunx --bun @tauri-apps/cli@2.9.0 build --target "$triple" --bundles app --config "$cfg"
+            # --locked: the crates in the committed Cargo.lock only. This step holds the signing keys, and every crate's build.rs
+            # runs in it, so a newly published patch release of any of them must not be picked up here unreviewed.
+            bunx --bun @tauri-apps/cli@2.9.0 build --target "$triple" --bundles app --config "$cfg" -- --locked
             bundle="target/$triple/release/bundle/macos"
             [[ "$GITHUB_EVENT_NAME" == pull_request ]] && { test -d "$bundle/Agent Office.app"; continue; }
             cp "$bundle/Agent Office.app.tar.gz"     "../out/agent-office-$platform.app.tar.gz"

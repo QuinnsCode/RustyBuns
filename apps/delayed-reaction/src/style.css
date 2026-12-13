@@ -361,6 +361,18 @@ body > .gc-dialog[data-menu=guard] .dr-hw::after { content: "DEFAULTS" / ""; pos
   /* Here DEFAULTS sits beside the guard, so the strip stays one row high. */
   body > .gc-dialog[data-menu=guard] .dr-hw::after { top: 50%; left: auto; right: 100%; margin: 0 10px 0 0; transform: translateY(-50%); }
 }
+/* A touch screen has no keys to learn, so the Keyboard channel is left off the sheet: on a phone held upright Reset comes
+   up a row sooner. On a phone on its side the channels pair up level, Sway beside Tilt, then Music beside Reset, the
+   guard in the middle of its plate, so neither column ends short. */
+@media (pointer: coarse) {
+  body > .gc-dialog .gc-sec[data-sec="keys"] { display: none; }
+}
+@media (pointer: coarse) and (max-height: 480px) and (min-width: 700px) {
+  body > .gc-dialog .gc-card { grid-template-areas: "head head" "pre mon" "sway tilt" "music reset"; }
+  body > .gc-dialog .gc-sec[data-sec="lookX"], body > .gc-dialog .gc-sec[data-sec="lookY"] { display: flex; flex-direction: column; align-self: stretch; }
+  body > .gc-dialog .gc-sec[data-sec="lookX"] .gc-sec-b, body > .gc-dialog .gc-sec[data-sec="lookY"] .gc-sec-b { flex: 1; align-content: center; }
+  body > .gc-dialog .gc-reset { align-self: stretch; justify-content: center; }
+}
 /* Desktop and tablet: the sheet goes two columns as on a phone on its side, so it shows down to Reset without a scroll.
    The station display and VU run across the top like a radio's dial window with the preset keys beside it; then the
    channels read like a page, CH 01 Keyboard and CH 02 Sway, then CH 03 Tilt and CH 04 Music, each pair of plates ending
@@ -392,4 +404,75 @@ body > .gc-dialog[data-menu=guard] .dr-hw::after { content: "DEFAULTS" / ""; pos
     /* The lip: a machined ledge under the header, so the plates slide under it rather than being cut. */
     border-bottom: 3px solid #23262e; box-shadow: inset 0 -1px 0 #ffffff1f, 0 1px 0 #000, 0 2px 0 #ffffff0d, 0 8px 12px -6px #000e; }
   body > .gc-dialog .gc-reset { min-height: 0; padding-top: 8px; padding-bottom: 8px; }
+  /* One plate a channel: the tape, CH 0x and the latch ride the top edge of the channel's own plate, cut off from its rows
+     by one engraved line, so each channel is a single piece of metal with four screws, not a strip over a plate. */
+  body > .gc-dialog .gc-sec { border: 1px solid #000; border-radius: 6px; background: var(--plate); box-shadow: inset 0 1px 0 #ffffff1f, inset 0 -1px 0 #0008, 0 2px 0 #0006; }
+  body > .gc-dialog .gc-sec-h, body > .gc-dialog .gc-sec-h:hover { min-height: 34px; padding: 0 16px 0 20px; border: 0; border-radius: 6px 6px 0 0; background: none; box-shadow: none; }
+  body > .gc-dialog .gc-sec:not(.shut) .gc-sec-h { border-bottom: 1px solid #000; border-radius: 6px 6px 0 0; box-shadow: 0 1px 0 #ffffff24; }
+  body > .gc-dialog[data-menu=guard] .dr-hw { width: calc(var(--hw-w) * 0.8); height: calc(var(--hw-h) * 0.8); }
+  body > .gc-dialog .gc-reset { padding-top: 4px; padding-bottom: 4px; }
+  body > .gc-dialog .gc-sec-b { margin: 0; border: 0; border-radius: 0 0 6px 6px; background: none; box-shadow: none; }
+  /* The chassis: the sheet stands clear of the screen's edges as one cabinet, a raised bezel of darker metal round it (a
+     ridge, its lit lip and a shadow line) with a screw in each corner, as the fascia and the phone-side sheet have. */
+  body > .gc-dialog.ui-house { padding: max(4px, env(safe-area-inset-top)) 5px max(4px, env(safe-area-inset-bottom)); }
+  body > .gc-dialog .gc-card { gap: 6px; padding: 20px 16px 13px; border: 1px solid #e9ecf238; border-radius: 16px;
+    box-shadow: inset 0 0 0 5px #1a1d23, inset 0 0 0 6px #000, inset 0 1px 0 6px #ffffff14, 0 0 0 1px #000, 0 0 24px #cfe6ff14; }
+  /* The CONTROLS header on its own plate: a screwed strip of brushed metal set in the bezel's top, the tape and the close
+     key on it, still pinned while the rows scroll under. The header's own fill is the bezel, so its top corners carry on
+     the sheet's rim. */
+  body > .gc-dialog .gc-head { margin: -20px -16px 0; padding: 12px 22px 8px 36px; border-radius: 15px 15px 0 0; background: #1a1d23;
+    box-shadow: inset 0 0 0 5px #1a1d23, inset 0 -1px 0 #000, 0 1px 0 #ffffff12, 0 8px 12px -6px #000e; border-bottom: 0; }
+  body > .gc-dialog .gc-head::before { content: ""; position: absolute; inset: 6px 6px 4px; z-index: -1; border: 1px solid #000; border-radius: 10px 10px 6px 6px;
+    background: var(--head-plate); box-shadow: inset 0 1px 0 #ffffff24, inset 0 -1px 0 #0008, 0 2px 0 #0006; }
+  body > .gc-dialog .gc-head .gc-close { margin-right: 12px; }
+  /* Seated: the cabinet runs the screen's full height on a black case, so nothing of the menu shows under it, and its foot
+     is a rail of the bezel's metal (a lit lip over a shadow line) that carries the two bottom corner screws, so the maker
+     plate's screws stand clear above it. */
+  body > .gc-dialog.ui-house { grid-template-rows: minmax(0, 1fr); padding-bottom: env(safe-area-inset-bottom); background: #000; }
+  body > .gc-dialog .gc-card { align-self: stretch; grid-auto-rows: max-content; gap: 5px; padding-top: 19px; padding-bottom: 26px; border-radius: 16px 16px 12px 12px; background: var(--foot-rail), var(--ui-panel); }
+  body > .gc-dialog .gc-head { top: -19px; }
+  body > .gc-dialog .dr-maker { padding-top: 7px; padding-bottom: 6px; }
+}
+/* The maker plate: stamped aluminium riveted to the front, the set's name, model and band pressed in, the four lanes' colours
+   as its badge. On a phone held upright it closes the sheet; on a phone on its side it sits over Reset beside Music; on a
+   desktop or tablet it shares Reset's row. Light metal among the dark plates, so the sheet reads as one radio's front. */
+body > .gc-dialog .dr-maker { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto auto; column-gap: 14px; row-gap: 3px; align-content: center;
+  padding: 10px 22px; border: 1px solid #000; border-radius: 6px; background: var(--maker-plate); color: #15181e;
+  box-shadow: inset 0 1px 0 #ffffffa6, inset 0 -1px 0 #0007, 0 2px 0 #0008; font: 700 10px/1.2 ui-monospace, Menlo, monospace; letter-spacing: 0.12em;
+  text-transform: uppercase; text-shadow: 0 1px 0 #ffffff8c, 0 -1px 0 #00000040; }
+body > .gc-dialog .dr-maker .mark { grid-row: 1 / 4; align-self: center; display: flex; gap: 3px; padding: 4px; border-radius: 4px; background: #15181e;
+  box-shadow: inset 0 1px 2px #000, 0 1px 0 #ffffff8c; }
+body > .gc-dialog .dr-maker .mark b { width: 6px; height: 28px; border-radius: 1px; box-shadow: inset 0 -6px 4px #0006; }
+body > .gc-dialog .dr-maker strong { font-size: 15px; letter-spacing: 0.2em; }
+body > .gc-dialog .dr-maker span { color: #262a32; }
+/* A phone on its side with a mouse keeps its Keyboard channel and has no cell for the plate. */
+@media (max-height: 480px) and (min-width: 700px) { body > .gc-dialog .dr-maker { display: none; } }
+/* A phone on its side, touch: the right column under Tilt is the maker plate, then Reset as one switch, the guard sized up
+   with DEFAULTS stamped under it; Music runs beside both. */
+@media (pointer: coarse) and (max-height: 480px) and (min-width: 700px) {
+  body > .gc-dialog .gc-card { grid-template-areas: "head head" "pre mon" "sway tilt" "music maker" "music reset"; }
+  body > .gc-dialog .dr-maker { display: grid; grid-area: maker; padding: 6px 20px; }
+  body > .gc-dialog .gc-reset { justify-content: space-between; padding: 4px 26px 4px 30px; }
+  body > .gc-dialog[data-menu=guard] .dr-hw { width: calc(var(--hw-w) * 0.8); height: calc(var(--hw-h) * 0.8); margin: 0 0 16px; }
+  body > .gc-dialog[data-menu=guard] .dr-hw::after { top: 100%; left: 50%; right: auto; margin: 3px 0 0; transform: translateX(-50%); }
+}
+/* Desktop and tablet: the plate takes the left of Reset's row, the switch the right. */
+@media (min-width: 700px) and (min-height: 481px) {
+  body > .gc-dialog .gc-card { grid-template-areas: "head head" "mon pre" "keys sway" "tilt music" "maker reset"; }
+  body > .gc-dialog .dr-maker { grid-area: maker; }
+  /* The small print at arm's length: every caption, channel mark and scale number 12 px or more in a near-white ink, and
+     the sheet seated on a black case, so nothing of the menu shows round it. */
+  body > .gc-dialog.ui-house { background: radial-gradient(ellipse at 50% 45%, #0b0d12 0, #000 70%); }
+  body > .gc-dialog .gc-sec-h::after { font-size: 12px; color: #e3e7ee; }
+  body > .gc-dialog .gc-sec.shut .gc-sec-h::after { color: #b8bec9; }
+  body > .gc-dialog .dr-keys dd { font-size: 12px; letter-spacing: 0.12em; color: #eef1f5; }
+  body > .gc-dialog .dr-keys kbd.wide { font-size: 12px; }
+  body > .gc-dialog[data-menu=guard] .dr-hw::after { font-size: 12px; color: #e3e7ee; }
+  body > .gc-dialog .dr-maker { font-size: 12px; letter-spacing: 0.1em; row-gap: 4px; }
+  body > .gc-dialog .dr-maker strong { font-size: 16px; }
+  body > .gc-dialog .dr-maker span { color: #111318; }
+}
+/* A touch tablet has no Keyboard channel: Sway and Tilt pair up level and Music runs the full width, so no cell stands empty. */
+@media (pointer: coarse) and (min-width: 700px) and (min-height: 481px) {
+  body > .gc-dialog .gc-card { grid-template-areas: "head head" "mon pre" "sway tilt" "music music" "maker reset"; }
 }

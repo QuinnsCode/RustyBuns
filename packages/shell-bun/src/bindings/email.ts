@@ -3,6 +3,7 @@
 // receipt the app mails is still there to read. Same sender check as the edge's
 // allowed_sender_addresses.
 
+import { timingSafeEqual } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { EmailMessage } from "../shims.ts";
@@ -88,8 +89,17 @@ function rawHeaders(eml: string): Headers {
  * Email Routing off the edge: `POST /__rb/email?from=a@x&to=b@y` with the raw message as its body runs the Worker's
  * email() as a routing rule would. 200 when it was taken, 422 with the reason when the Worker refused it
  * (setReject), 400 for a request with no envelope.
+ *
+ * `o.secret` is for a public host (a box), which has no host token: then the request must carry
+ * `Authorization: Bearer <secret>`, and with no secret set (or one under 16 characters) the door isn't there (404). On the
+ * edge only Email Routing can call email(); without this anyone online could hand the Worker a message "from" anyone.
  */
-export async function inboundEmail(req: Request, email: ((m: LocalInbound, env: any, ctx: any) => unknown) | undefined, env: unknown): Promise<Response> {
+export async function inboundEmail(req: Request, email: ((m: LocalInbound, env: any, ctx: any) => unknown) | undefined, env: unknown, o: { secret?: string | null } = {}): Promise<Response> {
+  if (o.secret !== undefined) {
+    if (!o.secret || o.secret.length < 16) return new Response("not found", { status: 404 });
+    const got = Buffer.from(req.headers.get("authorization") ?? ""), want = Buffer.from(`Bearer ${o.secret}`);
+    if (got.length !== want.length || !timingSafeEqual(got, want)) return new Response("Authorization: Bearer $RB_EMAIL_SECRET", { status: 401 });
+  }
   if (req.method !== "POST") return new Response("POST the raw message, with ?from=&to=", { status: 405 });
   const q = new URL(req.url).searchParams, from = q.get("from") ?? "", to = q.get("to") ?? "";
   if (!from.includes("@") || !to.includes("@")) return new Response("from and to (?from=&to=) are the envelope, both addresses", { status: 400 });

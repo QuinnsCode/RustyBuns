@@ -10,8 +10,8 @@
 // Times are stored as built and moved forward a whole day at a time on load: the data never looks
 // old, and a day's pages stay put.
 
-import { arr, check, num, obj, raw, rec } from "@rustybuns/util/guard";
-import type { Env, Row } from "./env.ts";
+import { arr, check, num, obj } from "@rustybuns/util/guard";
+import { RowIn, type Env, type Row } from "./env.ts";
 import { seedRows } from "./seed-data.ts";
 
 export const DEMO_CONTACTS = 10_000;
@@ -25,7 +25,7 @@ export const isTable = (t: string): t is Table => (TABLES as readonly string[]).
 /** Columns seedRows leaves out, as D1 would hand them back. */
 const BLANK: Record<Table, Row> = { companies: { deleted_at: null }, contacts: { owner_user_id: null, deleted_at: null }, deals: { deleted_at: null }, activities: { actor_user_id: null, deleted_at: null } };
 
-const Rows = arr(rec(raw), Infinity);
+const Rows = arr(RowIn, Infinity);
 const Snapshot = obj({ built_at: num(0, Infinity), companies: Rows, contacts: Rows, deals: Rows, activities: Rows });
 export type Snapshot = { built_at: number } & Record<Table, Row[]>;
 

@@ -22,7 +22,8 @@ test.skipIf(!hasChrome)("open the electron lesson from its path, walk it to the 
     await page(`document.querySelector(".lb-skip").click()`);
     // the physics path is a path with lessons now, not "coming soon", and the electron lesson is a card in it
     await until("the physics path", `!!document.querySelector('.lb-path[data-path="physics"]:not(.soon)')`);
-    const href = await page<string>(`(() => { const d = document.querySelector('.lb-path[data-path="physics"]'); d.open = true; return d.querySelector('a[data-lesson="electron"]').getAttribute("href"); })()`);
+    await page(`document.querySelector('.lb-path[data-path="physics"]').click()`);
+    const href = await page<string>(`document.querySelector('.lb-volume[data-path="physics"] a[data-lesson="electron"]').getAttribute("href")`);
     expect(href).toBe("/learn.html?lesson=electron");
     await load(chrome.cdp, tab, `${vite.url}${href.slice(1)}`, 0);
     await until("the lesson page", "!!window.qlearn?.state().ready && window.qlearn.state().lesson === 'electron'");
@@ -44,9 +45,9 @@ test.skipIf(!hasChrome)("open the electron lesson from its path, walk it to the 
     await page(`document.querySelector("[data-finish]").click()`);
     expect((await page<{ done: boolean }>("qlearn.state()")).done).toBe(true);
     // back on the board it wears its tick; the course's count of 13 is untouched
-    await load(chrome.cdp, tab, `${vite.url}door.html`, 0);
-    await until("the board", `!!document.querySelector('.lb-path[data-path="physics"]')`);
-    expect(await page<boolean>(`!!document.querySelector('.lb-path[data-path="physics"] li.done a[data-lesson="electron"]')`)).toBe(true);
+    await load(chrome.cdp, tab, `${vite.url}door.html?path=physics`, 0);
+    await until("the physics page", `!!document.querySelector('.lb-volume[data-path="physics"]')`);
+    expect(await page<boolean>(`!!document.querySelector('.lb-volume[data-path="physics"] li.done a[data-lesson="electron"]')`)).toBe(true);
     expect(await page<boolean>(`!!document.querySelector("a[data-course]")?.textContent.includes("of 13 done")`)).toBe(false);
   } finally { await tab.close(); }
 });
@@ -73,8 +74,9 @@ test.skipIf(!hasChrome)("on a 360 px touch phone the physics path never scrolls 
     await load(chrome.cdp, tab, `${vite.url}door.html`, 0);
     await waitFor(tab, "the Learn board's quiz", "!!document.querySelector('.sector[data-sector=learn] .lb-skip')", 30_000, undefined, 100);
     await page(`document.querySelector(".lb-skip").click()`);
-    await waitFor(tab, "the physics path", `!!document.querySelector('.lb-path[data-path="physics"] a[data-lesson]')`, 30_000, undefined, 100);
-    const lessons = await page<string[]>(`[...document.querySelectorAll('.lb-path[data-path="physics"] a[data-lesson]')].map((a) => a.dataset.lesson)`);
+    await page(`document.querySelector('.lb-path[data-path="physics"]').click()`);
+    await waitFor(tab, "the physics path", `!!document.querySelector('.lb-volume[data-path="physics"] a[data-lesson]')`, 30_000, undefined, 100);
+    const lessons = await page<string[]>(`[...document.querySelectorAll('.lb-volume[data-path="physics"] .lb-lessons a[data-lesson]')].map((a) => a.dataset.lesson)`);
     expect(lessons.length).toBeGreaterThanOrEqual(12);
     const wide: string[] = [];
     for (const id of lessons) {
@@ -157,5 +159,34 @@ test.skipIf(!hasChrome)("a lesson whose text doesn't arrive says so, keeps Cmd+K
     await page(`document.querySelector("[data-retry]").click()`);
     await waitFor(tab, "the lesson after Try again", "!!window.qlearn?.state().ready && window.qlearn.state().lesson === 'ohms-law'", 30_000, undefined, 100);
     expect((await page<{ parts: string[] }>("qlearn.state()")).parts[0]).toBe("wonder");
+  } finally { await tab.close(); }
+});
+
+test.skipIf(!hasChrome)("on a phone the Cmd+K button gets off the lesson text while you read down, and comes back going up (#7445)", async () => {
+  const tab = await openTab(chrome.cdp, { w: 360, h: 740 }, true);
+  const page = <T>(expr: string) => tab.eval<T>(`(async () => (${expr}))()`);
+  // a failure says where the page and the button were, not just "false"
+  const seen = `(() => { const b = document.querySelector(".rb-pal-btn"); return { y: scrollY, away: b?.classList.contains("away"), left: b && Math.round(b.getBoundingClientRect().left), opacity: b && getComputedStyle(b).opacity }; })()`;
+  // A loaded CI tab can skip the frames that fire `scroll` and run the button's 0.2 s slide (#7525, #7533), so each
+  // look sends the scroll event the page would have had, and slides are off: the look sees where the button ends up.
+  const until = (what: string, expr: string) => waitFor(tab, what, `(dispatchEvent(new Event("scroll")), ${expr})`, 30_000, seen, 100);
+  // the button is on screen when nothing under it is hidden: fully past the right edge, or not there to tap
+  const clear = `(() => { const b = document.querySelector(".rb-pal-btn"); const r = b.getBoundingClientRect(); return r.left >= innerWidth || getComputedStyle(b).pointerEvents === "none" && getComputedStyle(b).opacity === "0"; })()`;
+  const frames = `new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))`;
+  try {
+    await load(chrome.cdp, tab, `${vite.url}learn.html?lesson=bands`, 0);
+    await until("the bands lesson", "!!window.qlearn?.state().ready && window.qlearn.state().lesson === 'bands' && !!document.querySelector('[data-part=problems]') && !!document.querySelector('.rb-pal-btn')");
+    await page(`(document.head.append(Object.assign(document.createElement("style"), { textContent: ".rb-pal-btn { transition: none !important; }" })), 0)`);
+    expect(await page<boolean>(clear)).toBe(false);
+    await page(`document.querySelector('[data-part="problems"]').scrollIntoView()`);
+    await until("the button off the problems' text", clear);
+    // the page getting shorter above you (a figure freed off screen) pulls scrollY up; that isn't you going up (#7533)
+    const y = await page<number>("scrollY");
+    await page(`(document.querySelector('[data-part="wonder"]').style.display = "none", 0)`);
+    await until("the page shorter above the reader", `scrollY < ${y} - 8`);
+    await page(frames);
+    expect(await page<boolean>(clear)).toBe(true);
+    await page(`scrollBy(0, -200)`);
+    await until("the button back on the way up", `!(${clear})`);
   } finally { await tab.close(); }
 });

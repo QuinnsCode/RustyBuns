@@ -1,0 +1,90 @@
+{
+  "id": "lambton-worm",
+  "fate": "penned",
+  "cave": {
+    "region": "england-and-cornwall",
+    "how": "The Durham coalfield runs under the River Wear and Worm Hill. Deepcut reopened a drowned pit by the river and found the worm in the old well shaft, grown again. It is in a pen on the bottom level, and it outgrows each pen."
+  },
+  "docs": [
+    {
+      "id": "well-worm",
+      "kind": "tale",
+      "from": "folk",
+      "by": "County Durham tellers, and the 1867 song",
+      "title": "The worm in the well",
+      "when": "Written down in 1820 and sung from 1867",
+      "text": "Young John Lambton skipped church one Sunday to fish the River Wear, and all he caught was a small black worm with nine holes down each side of its head. An old man told him it meant no good. John threw it down a well and forgot it. He went away to fight in the Crusades. The worm grew until it left the well and wrapped itself three times round a hill. It took the village's sheep and the cows' milk, and every knight who cut it found it joined together again. Seven years later John came home. A wise woman told him to wear armour studded with blades and fight it in the river, so the water would carry the pieces away before they could join. But he must kill the first living thing he met after, or nine generations of Lambtons would not die in their beds. He won. His father ran out to greet him first, and John could not do it, so the curse fell.",
+      "sources": [
+        "Robert Surtees, The History and Antiquities of the County Palatine of Durham (1820)",
+        "C. M. Leumane, The Lambton Worm (song, 1867)"
+      ]
+    },
+    {
+      "id": "pen-sheet",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Dr. Hesper Lusk",
+      "title": "Assay sheet, unit W-9",
+      "when": "The seventh month of the lease",
+      "text": "Unit W-9. Found in the old well shaft at the Wear pit. Length on intake: 4 metres. Length now: 31 metres. Pen 1 is too small. Pen 2 is too small. Pen 3 is the bottom level. The unit grows faster near the seam. Question: Does the seam feed the unit? I know the answer. Feed: milk, 90 litres a day. NOTE: The unit does not attack crew. The unit watches the stair. Foreman Grist asks for a transfer."
+    },
+    {
+      "id": "nine-holes",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Granny Tallow",
+      "title": "The milk for the Long Coil",
+      "when": "Sung at the pit head",
+      "text": "Nine holes a side and a hill in its arms,\nthe Long Coil was small once, a thing in a bucket.\nThe company found it where the boy threw it.\nThey pen it and it grows, they pen it again.\nWe bring the milk down in the night carts,\nthe warm milk, not the company's tin.\nIt knows our feet on the stair. It waits.\nCount it penned. Count one. Count it not for long."
+    },
+    {
+      "id": "pit-plates",
+      "kind": "letter",
+      "from": "salt-and-ember",
+      "by": "A cook at a pit village kitchen",
+      "title": "Ninety litres",
+      "when": "Winter",
+      "text": "To the kitchens. The company asked our dairy for ninety litres of milk a day, delivered to the reopened pit by the river. My grandmother sang us the song about the worm and the milk trough. I did not think much of it. Then the Underkin came to our back door and asked for milk too, warm, in plain cans, and asked us not to tell the company. I gave them the cream off the top. Whatever is down there, it should have the good milk."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Lambton Worm.jpg",
+      "what": "An old drawing of John Lambton fighting the worm",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Lambton_Worm.jpg",
+      "artist": "Unknown",
+      "license": "Public domain"
+    },
+    {
+      "file": "File:The Lambton Worm - geograph.org.uk - 5093934.jpg",
+      "what": "The Lambton Worm, a long coiled earthwork on the railway path in County Durham, now grown over",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:The_Lambton_Worm_-_geograph.org.uk_-_141448.jpg",
+      "artist": "Oliver Dixon",
+      "license": "CC BY-SA 2.0"
+    },
+    {
+      "file": "File:Penshaw Hill (cropped).jpg",
+      "what": "Penshaw Hill by the Wear, one of the hills the worm is said to have coiled round",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Penshaw_Hill_(cropped).jpg",
+      "artist": "FTMSuperfly",
+      "license": "Public domain"
+    }
+  ],
+  "ties": [
+    {
+      "org": "deepcut",
+      "how": "Found in the old well shaft of the reopened Wear pit and penned on the bottom level as unit W-9. Dr. Lusk says it grows faster near the seam."
+    },
+    {
+      "org": "underkin",
+      "how": "They bring it warm milk down the night carts and plan to walk it out. House name: the Long Coil."
+    },
+    {
+      "org": "salt-and-ember",
+      "how": "A pit village kitchen gives the Underkin its cream, and the company its ninety litres."
+    }
+  ]
+}

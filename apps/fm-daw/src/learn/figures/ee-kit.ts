@@ -2,7 +2,7 @@
 // canvas 240 to 380 px tall), plus the two canvas helpers these figures use: text and an arrow.
 import { ELECTRON, drawnFigure, font } from "./figure-ui.ts";
 
-export const COLOR = { clay: "#b5774a", pine: ELECTRON, ink: "#f4f1ea", dim: "#8b9096", line: "rgba(244,241,234,.16)" } as const;
+export const COLOR = { gold: "#ffb000", pine: ELECTRON, ink: "#f4f1ea", dim: "#8b9096", line: "rgba(244,241,234,.16)" } as const;
 
 export interface Control { name: string; min: number; max: number; step: number; value: number; show: (v: number) => string }
 export interface LegendItem { color: string; text: string }

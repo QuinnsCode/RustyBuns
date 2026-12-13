@@ -133,7 +133,7 @@ export function bandNightView(scene: THREE.Scene, hud: HTMLElement, getWorld: ()
         n.last ? `<small class="${n.last.ok ? "pass" : "trip"}">${esc(n.last.why ?? `${n.last.what}: on ${n.last.on}, clean`)}</small>` : "",
         opened ? `<span class="${opened.pass ? "pass" : ""}">Show ${opened.score} / ${PASS} to pass, paid $${opened.pay} of $${opened.fee}</span>` : "<small>L line check, V 48 V at the desk; K lift at the DI; Enter doors</small>",
       ];
-      const html = lines.filter(Boolean).map((l) => `<div>${l}</div>`).join("");
+      const html = lines.flatMap((l) => l ? [`<div>${l}</div>`] : []).join("");
       if (html !== last) card.innerHTML = last = html;
       return j;
     },

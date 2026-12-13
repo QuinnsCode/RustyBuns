@@ -1,10 +1,15 @@
 // Baxter the Boxer: opt-in, and he lives in the browser. He remembers the shapes you pack (in cm, turned so the
 // longest side comes first) and suggests box sizes for them. What he learned is never sent anywhere.
+import { arr, bool, int, obj, or, type Of } from "@rustybuns/util/guard";
+import { trio } from "./engine.ts";
 import type { Row, State } from "./model.ts";
 
-export interface Memory { on: boolean; seen: Seen[] }
 /** A product shape he has met, longest side first, in cm, and how many of it went through. */
-export interface Seen { d: [number, number, number]; n: number }
+const Seen = obj({ d: trio(0, 1e7), n: int(1, 1e9) });
+export type Seen = Of<typeof Seen>;
+/** What he keeps in this browser: a shape that doesn't read is dropped, the rest stays. */
+export const Memory = obj({ on: or(bool(), false), seen: arr(Seen, 10_000, { drop: true }) });
+export type Memory = Of<typeof Memory>;
 export interface Suggestion { name: string; size: [number, number, number]; covers: number }
 
 export const CM = (unit: State["unit"]) => (unit === "in" ? 2.54 : 1);
@@ -44,7 +49,7 @@ export function suggest(seen: Seen[], boxes: Row[], unit: State["unit"], k = 3):
     groups.at(-1)!.push(s);
     run += s.n;
   }
-  const have = boxes.filter((b) => b.l > 0 && b.w > 0 && b.h > 0).map(sorted);
+  const have = boxes.flatMap((b) => b.l > 0 && b.w > 0 && b.h > 0 ? [sorted(b)] : []);
   const out: Suggestion[] = [];
   for (const g of groups) {
     const size = [0, 1, 2].map((a) => round(Math.max(...g.map((s) => s.d[a]!)) / CM(unit))) as Suggestion["size"];

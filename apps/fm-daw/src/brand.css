@@ -5,11 +5,38 @@
 @font-face { font-family: "Russo One"; font-style: normal; font-weight: 100 900; font-display: swap; src: url("/fonts/russo-one-400.woff2") format("woff2"); }
 @font-face { font-family: "Exo 2"; font-style: normal; font-weight: 100 900; font-display: swap; src: url("/fonts/exo-2-var.woff2") format("woff2"); }
 :root { --q-thick: "Russo One", "Arial Black", sans-serif; --q-thin: "Exo 2", system-ui, sans-serif; }
-/* The house colours, 80/15/5 (owner, 2026-12-06), by role: 80% neutral graphite; 15% --qs-main (clay) on the logo tile,
+/* The house colours, 80/15/5, by role: 80% neutral graphite; 15% --qs-main (gold, owner 2026-12-09) on the logo tile,
    the active tab or row, progress bars and the main button (--qs-on-main text on it), --qs-main-text where text itself
-   is the main colour on the dark; 5% --qs-accent (pine teal) only on the one thing to press now. A person's colour
-   scheme (src/scheme.ts, worn by src/scheme-client.ts) overrides these on <html>; these are the Clay defaults.
+   is the main colour on the dark; 5% --qs-accent (starberry red) only on the one thing to press now. A person's colour
+   scheme (src/scheme.ts, worn by src/scheme-client.ts) overrides these on <html>; these are the Golden starberry defaults.
    Every fm-daw page loads this file; canvas and WebGL read the tokens through src/tokens.ts. */
 :root { --qs-bg: #111315; --qs-panel: #191c1f; --qs-line: #2a2f33; --qs-text: #eef1f2; --qs-soft: #99a2a7;
-  --qs-main: #b5774a; --qs-on-main: #111315; --qs-main-text: color-mix(in srgb, #b5774a 75%, #fff);
-  --qs-accent: #0b7d68; --qs-on-accent: #fff; }
+  --qs-main: #ffb000; --qs-on-main: #111315; --qs-main-text: color-mix(in srgb, #ffb000 75%, #fff);
+  --qs-accent: #d92d5a; --qs-on-accent: #fff; }
+/* The studio lair: quiet wireframe detail layered on the graphite. --qs-fire is the starberry sunrise (berry, orange,
+   gold) for hairlines and glows only, never a fill under words; --qs-wire is the faint grid line in the main colour;
+   --qs-grid is the 48px wire grid a page lays under its own background (`background: var(--qs-grid), var(--qs-bg)`). */
+:root { --qs-fire: linear-gradient(90deg, #d92d5a, #ff5a2a 35%, #ffa51a 65%, #ffd23f);
+  --qs-wire: color-mix(in srgb, var(--qs-main) 6%, transparent);
+  --qs-grid: linear-gradient(var(--qs-wire) 1px, transparent 1px) 0 0 / 48px 48px, linear-gradient(90deg, var(--qs-wire) 1px, transparent 1px) 0 0 / 48px 48px; }
+/* The lair's detail kit, one of each per page at most. .qs-lock: gold L corners just outside a box, like a target lock
+   (the host is positioned; --lock recolours them; .qs-lock-hover shows them only when pointed at, focused or current).
+   .qs-ruler: tick marks fading out along a box's foot, 10px under it. .qs-readout: a small console readout in a
+   monospace face. Corners and ticks are gradients, never borders, so no rounded box grows a fingernail. */
+.qs-lock::before { content: ""; position: absolute; inset: -7px; z-index: 1; pointer-events: none; --c: var(--lock, var(--qs-main)); --l: 16px; --w: 2px;
+  background: linear-gradient(var(--c) 0 0) top left / var(--l) var(--w), linear-gradient(var(--c) 0 0) top left / var(--w) var(--l),
+    linear-gradient(var(--c) 0 0) top right / var(--l) var(--w), linear-gradient(var(--c) 0 0) top right / var(--w) var(--l),
+    linear-gradient(var(--c) 0 0) bottom left / var(--l) var(--w), linear-gradient(var(--c) 0 0) bottom left / var(--w) var(--l),
+    linear-gradient(var(--c) 0 0) bottom right / var(--l) var(--w), linear-gradient(var(--c) 0 0) bottom right / var(--w) var(--l);
+  background-repeat: no-repeat; opacity: .9; transition: opacity .2s, inset .2s; }
+.qs-lock-hover::before { opacity: 0; inset: -14px; }
+.qs-lock-hover:is(:hover, :focus-within, [aria-current="true"])::before { opacity: .9; inset: -7px; }
+.qs-ruler { position: relative; }
+.qs-ruler::after { content: ""; position: absolute; left: 0; right: 0; bottom: -10px; height: 5px; pointer-events: none;
+  background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--qs-main) 55%, transparent) 0 1px, transparent 1px 10px);
+  -webkit-mask-image: linear-gradient(90deg, #000, transparent 70%); mask-image: linear-gradient(90deg, #000, transparent 70%); }
+.qs-readout { font: 500 11px/1 ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: .12em; text-transform: uppercase; color: var(--qs-main-text); font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { .qs-lock::before { transition: none; } }
+/* the lair's pointer: a graphite arrow with a gold edge on every page; fields keep their text cursor */
+html { cursor: url("/brand/pointer.svg") 4 3, default; }
+:is(input:not([type=range], [type=checkbox], [type=radio], [type=color], [type=button], [type=submit]), textarea, [contenteditable="true"]) { cursor: text; }

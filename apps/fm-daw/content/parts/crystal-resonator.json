@@ -1,0 +1,46 @@
+{
+  "id": "crystal-resonator",
+  "name": "Crystal resonator",
+  "kind": "component",
+  "unit": "passive",
+  "level": "core",
+  "nephew": "A crystal resonator is a tiny tuning fork made of quartz. Tap it with electricity and it rings at one exact pitch, so steady that watches, computers and digital audio use it to count time.",
+  "pitch": "The crystal is where mechanics and electronics meet: a vibrating stone that behaves like an almost perfect LC circuit. It's the heartbeat of every microcontroller, clock and sample-rate converter, and it introduces resonance, Q factor and parts-per-million accuracy in one small can.",
+  "how": [
+    "Quartz is piezoelectric: squeeze it and charge appears on its faces; put a voltage across it and it bends a tiny amount. Cut a thin slab, put metal electrodes on both sides, and an AC voltage makes it flex. At the frequency where the slab's own mechanical vibration fits, it rings strongly, like a glass when you hit its note.",
+    "That frequency is set by size and cut. A thin AT-cut slab vibrates in thickness-shear; the thinner it is, the higher it rings, up to a few tens of MHz in its fundamental mode. Higher crystals use an overtone. Watch crystals are tiny tuning forks at 32.768 kHz, chosen because it's 2^15: halve it fifteen times with a counter and you get exactly one pulse a second.",
+    "Electrically, a crystal acts like a series inductor, capacitor and resistor (the motion of the quartz), all in parallel with the small capacitance of its electrodes. The motional inductance is huge and the resistance tiny, so the Q factor is often tens of thousands or more. High Q means the resonance is extremely narrow, so the oscillator can't drift far from it.",
+    "A crystal never oscillates on its own; it needs an amplifier to keep topping up the energy it loses. The usual circuit is a Pierce oscillator: an inverting gate with the crystal across it and a small capacitor from each end to ground. Microcontrollers have that inverter built in. The capacitors must add up to the crystal's specified load capacitance, or it runs slightly off frequency.",
+    "Accuracy is quoted in parts per million (ppm). A cheap crystal is within about 20 to 50 ppm of its mark and drifts with temperature and age. 20 ppm sounds tiny but is almost 2 seconds a day. A temperature-compensated oscillator (TCXO) does about ten times better. Ceramic resonators are a cheaper cousin, good to about half a percent, fine for many microcontrollers but not for clocks."
+  ],
+  "numbers": [
+    { "what": "Watch crystal", "value": "32.768 kHz", "note": "2^15 Hz" },
+    { "what": "Audio master clocks", "value": "12.288 MHz and 11.2896 MHz", "note": "256 x 48 kHz and 256 x 44.1 kHz" },
+    { "what": "Typical tolerance", "value": "+/- 10 to 50 ppm" },
+    { "what": "20 ppm in a day", "value": "about 1.7 s" },
+    { "what": "Q factor", "value": "about 10^4 to 10^6" },
+    { "what": "Common load capacitance", "value": "about 8 to 20 pF" }
+  ],
+  "maths": [
+    { "name": "Series resonance", "formula": "fs = 1 / (2 pi sqrt(Lm Cm))", "means": "Lm and Cm are the motional inductance and capacitance of the vibrating quartz." },
+    { "name": "Load capacitance", "formula": "CL = C1 C2 / (C1 + C2) + Cstray", "means": "The two Pierce caps in series plus a few pF of board stray. Two 18 pF caps with 3 pF stray give 12 pF." },
+    { "name": "Clock error", "formula": "seconds per day = ppm x 86400 / 10^6", "means": "Turns a ppm figure into how far a clock wanders in a day." },
+    { "name": "Divide to one second", "formula": "32768 / 2^15 = 1 Hz", "means": "Fifteen divide-by-two stages turn a watch crystal into a one-second tick." }
+  ],
+  "sound": "Digital audio is only as steady as its clock. A crystal sets the sample rate of every ADC and DAC: a master clock of 256 times the sample rate is common. Wobble in that clock (jitter) becomes noise and distortion, and two devices with separate crystals slowly drift apart, which is why studios sync to one word clock. MIDI's 31250 baud and every digital synth's tuning come from a crystal too.",
+  "lab": "Build a CD4060 counter with a 32.768 kHz watch crystal, a 10 megohm resistor across the inverter, two 22 pF caps and a 100 kilohm series resistor, all from a 9 V battery. Its last output, Q14, is a 2 Hz square wave: drive an LED through 1 kilohm and check you count 120 flashes in a minute against a phone. Or log a microcontroller's millis() against a phone's network time for a day and work out its ppm error.",
+  "mistakes": [
+    "A crystal doesn't oscillate by itself; it needs an amplifier, and the right load capacitors to sit on frequency.",
+    "The frequency printed on the can assumes the specified load capacitance; different caps pull it off by tens of ppm.",
+    "A crystal isn't perfectly accurate: 20 ppm is nearly two seconds a day, and temperature moves it further.",
+    "A crystal above about 30 MHz is often an overtone part; in the wrong circuit it may run at a third of its marked frequency."
+  ],
+  "examples": ["Abracon ABS07 32.768 kHz", "16 MHz HC-49 crystal", "12.288 MHz audio clock crystal", "Murata CSTCE ceramic resonator", "CD4060 oscillator and divider"],
+  "needs": ["capacitor", "inductor", "lc-resonance"],
+  "lessons": ["microcontroller", "adc-dac", "midi"],
+  "sources": [
+    { "title": "Wikipedia: Crystal oscillator", "href": "https://en.wikipedia.org/wiki/Crystal_oscillator" },
+    { "title": "Wikipedia: Pierce oscillator", "href": "https://en.wikipedia.org/wiki/Pierce_oscillator" },
+    { "title": "Wikipedia: Piezoelectricity", "href": "https://en.wikipedia.org/wiki/Piezoelectricity" }
+  ]
+}

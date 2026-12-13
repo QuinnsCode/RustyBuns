@@ -50,21 +50,20 @@ export interface R2Like {
   delete(keys: string | string[]): Promise<void>;
 }
 
-/** A row as D1 hands it over: name the columns you selected with `first<Row>()` / `all<Row>()`. */
-export type Row = Record<string, unknown>;
-export interface D1Result<T = Row> { results: T[]; success: boolean; meta: { changes: number; last_row_id: number; rows_read?: number; rows_written?: number; duration?: number } }
+/** A row is `unknown` until you name the columns you selected: `first<{ n: number }>()`, `all<{ id: number; name: string }>()`. */
+export interface D1Result<T = unknown> { results: T[]; success: boolean; meta: { changes: number; last_row_id: number; rows_read?: number; rows_written?: number; duration?: number } }
 export interface D1Statement {
   bind(...params: unknown[]): D1Statement;
-  first<T = Row>(): Promise<T | null>;
+  first<T = unknown>(): Promise<T | null>;
   first<T = unknown>(column: string): Promise<T | null>;
-  all<T = Row>(): Promise<D1Result<T>>;
-  run<T = Row>(): Promise<D1Result<T>>;
+  all<T = unknown>(): Promise<D1Result<T>>;
+  run<T = unknown>(): Promise<D1Result<T>>;
   raw<T = unknown[]>(opts?: { columnNames?: boolean }): Promise<T[]>;
 }
 /** The D1 binding (Cloudflare's in production, shell-bun's SQLite in tests and on the desktop): the part of its API this app calls. */
 export interface D1 {
   prepare(sql: string): D1Statement;
-  batch<T = Row>(stmts: D1Statement[]): Promise<D1Result<T>[]>;
+  batch<T = unknown>(stmts: D1Statement[]): Promise<D1Result<T>[]>;
   exec(sql: string): Promise<{ count: number; duration: number }>;
 }
 

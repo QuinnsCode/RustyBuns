@@ -6,6 +6,7 @@ import { conceptHref, type ConceptPath, type LessonHead } from "./learn/concept.
 import type { ExploreLesson } from "./learn/explore.ts";
 import { CONCEPT_HEADS, EXPLORE_HEADS } from "./learn/heads.ts";
 import { APP_SECTORS } from "./green-room-layout.ts";
+import { quickHref } from "./quick-start.ts";
 
 export type SectorId = "learn" | "studio" | "event";
 export interface Sector {
@@ -99,6 +100,8 @@ export const nextLesson = (id: string) => LESSONS[LESSONS.findIndex((l) => l.id 
 export const COURSE_MINUTES = LESSONS.reduce((n, l) => n + l.minutes, 0);
 /** The teacher's page: every lesson, its minutes and what it teaches, to print. */
 export const COURSE_PAGE = "/course.html";
+/** The Tour (src/tour/): marketing pages, one per offering, live demos inside; this address is its index. */
+export const TOUR_PAGE = "/tour.html";
 
 /** What a Learn path is about: the gear set-up course, the circuitry, the physics of the parts, or making the boards. */
 export type Subject = "setup" | "ee" | "physics" | "boards";
@@ -107,7 +110,9 @@ export type PathLevel = "path" | "explore";
 export type LessonGroup = { say: string; lessons: readonly Lesson[] };
 /** One of Learn's paths: its lessons in groups, like the course's. A path with no lessons yet is a "coming soon" card;
  *  the content PRs (#7358 to #7361) only fill in `groups`. The tune-your-view quiz (src/learn-view.ts) orders them. */
-export interface LearnPath { id: string; name: string; why: string; level: PathLevel; subject: Subject; groups: readonly LessonGroup[] }
+/** `sits` places the path on Learn's map (src/learn-map.ts), 0 to 1: `hard` across (first steps to deep), `maths` up (hands-on
+ *  and setup to maths and engineering). Set by hand, so a new path says where it sits. */
+export interface LearnPath { id: string; name: string; why: string; level: PathLevel; subject: Subject; groups: readonly LessonGroup[]; sits: { hard: number; maths: number } }
 /** A Learn lesson's head (src/learn/heads.ts: never its body, #7441) as an ordinary lesson card: it opens on /learn.html. */
 const card = (l: LessonHead<ConceptPath, unknown>): Lesson => ({
   id: l.id, name: l.title, does: l.does, href: conceptHref(l.id), on: "learn", signIn: false, minutes: l.minutes,
@@ -125,14 +130,14 @@ function exploreGroups(path: ExploreLesson["path"]): LessonGroup[] {
   return lessons.length ? [{ say: "Each with a toy to play with", lessons }] : [];
 }
 export const LEARN_PATHS: readonly LearnPath[] = [
-  { id: "setup", name: "Set up the gear", why: "Plug in, set levels and run a PA, checked on the real gear as you go.", level: "path", subject: "setup", groups: LESSON_GROUPS },
-  { id: "ee", name: "Electrical engineering", why: "The circuits: from one part to a 100 W power stage.", level: "path", subject: "ee", groups: conceptGroups("ee") },
-  { id: "physics", name: "Solid-state physics", why: "Why a diode does what it does: atoms, bands and junctions.", level: "path", subject: "physics", groups: conceptGroups("physics") },
-  { id: "boards", name: "Computer engineering", why: "Make the boards: schematic, layout, fab files and solder.", level: "path", subject: "boards", groups: conceptGroups("boards") },
-  { id: "explore-setup", name: "Make it loud", why: "Plug things in and hear what each box does.", level: "explore", subject: "setup", groups: exploreGroups("explore-setup") },
-  { id: "explore-ee", name: "Circuits", why: "Light an LED, make a speaker buzz.", level: "explore", subject: "ee", groups: exploreGroups("explore-ee") },
-  { id: "explore-physics", name: "What's inside a part", why: "See what is inside a diode, and why it squashes a wave.", level: "explore", subject: "physics", groups: exploreGroups("explore-physics") },
-  { id: "explore-boards", name: "Make a board", why: "Draw a circuit and see it become a real board.", level: "explore", subject: "boards", groups: exploreGroups("explore-boards") },
+  { id: "setup", name: "Set up the gear", why: "Plug in, set levels and run a PA, checked on the real gear as you go.", level: "path", subject: "setup", groups: LESSON_GROUPS, sits: { hard: .45, maths: .18 } },
+  { id: "ee", name: "Electrical engineering", why: "The circuits: from one part to a 100 W power stage.", level: "path", subject: "ee", groups: conceptGroups("ee"), sits: { hard: .78, maths: .7 } },
+  { id: "physics", name: "Solid-state physics", why: "Why a diode does what it does: atoms, bands and junctions.", level: "path", subject: "physics", groups: conceptGroups("physics"), sits: { hard: .92, maths: .9 } },
+  { id: "boards", name: "Computer engineering", why: "Make the boards: schematic, layout, fab files and solder.", level: "path", subject: "boards", groups: conceptGroups("boards"), sits: { hard: .62, maths: .45 } },
+  { id: "explore-setup", name: "Make it loud", why: "Plug things in and hear what each box does.", level: "explore", subject: "setup", groups: exploreGroups("explore-setup"), sits: { hard: .06, maths: .1 } },
+  { id: "explore-ee", name: "Circuits", why: "Light an LED, make a speaker buzz.", level: "explore", subject: "ee", groups: exploreGroups("explore-ee"), sits: { hard: .18, maths: .52 } },
+  { id: "explore-physics", name: "What's inside a part", why: "See what is inside a diode, and why it squashes a wave.", level: "explore", subject: "physics", groups: exploreGroups("explore-physics"), sits: { hard: .32, maths: .74 } },
+  { id: "explore-boards", name: "Make a board", why: "Draw a circuit and see it become a real board.", level: "explore", subject: "boards", groups: exploreGroups("explore-boards"), sits: { hard: .22, maths: .32 } },
 ];
 export const learnPathOf = (id: string) => LEARN_PATHS.find((p) => p.id === id) ?? null;
 /** A Learn path's lessons, first to last. */
@@ -143,9 +148,8 @@ const ladder = (p: LearnPath) => { const first = pathLessons(p)[0]; return CONCE
  *  the Explore tracks in LEARN_PATHS order. A path whose first lesson lands tomorrow shows up by itself. */
 export const HOW_IT_WORKS: readonly LearnPath[] = LEARN_PATHS
   .filter((p) => p.id !== "setup" && pathLessons(p).length > 0)
-  .map((p, i) => ({ p, i }))
-  .sort((a, b) => (a.p.level === b.p.level ? (a.p.level === "path" ? ladder(a.p) - ladder(b.p) : a.i - b.i) : a.p.level === "path" ? -1 : 1))
-  .map(({ p }) => p);
+  // sort is stable: Explore tracks keep their LEARN_PATHS order
+  .sort((a, b) => (a.level === b.level ? (a.level === "path" ? ladder(a) - ladder(b) : 0) : a.level === "path" ? -1 : 1));
 
 export type PathId = "learn" | "planner" | "daw" | "instruments" | "amps" | "builder" | "speakers" | "playground" | "event";
 export interface Path {
@@ -232,6 +236,12 @@ export const DOOR_OPEN = '<path d="M10 21H2"/><path d="M10 3H7a2 2 0 0 0-2 2v16"
  *  a real first step (its page, a lesson, a seat in your studio); `does` is its hover tip and what an agent reads. */
 export interface Flow { id: string; who: string; icon: PathId; steps: readonly { say: string; does: string; path: PathId; href?: string }[] }
 export const FLOWS: readonly Flow[] = [
+  // the DAW and nothing else (src/quick-start.ts): a new sesh, its link the invite, on a free track ready to record
+  { id: "record", who: "Just record", icon: "daw", steps: [
+    { say: "Guitar", does: "Plug in a guitar or a mic, hear it through an amp, and record over the loop.", path: "daw", href: quickHref("guitar") },
+    { say: "Synth", does: "Play a synth on your letter keys and record what you play.", path: "daw", href: quickHref("synth") },
+    { say: "MIDI", does: "Plug in a MIDI keyboard and record what you play.", path: "daw", href: quickHref("midi") },
+  ] },
   { id: "scratch", who: "From scratch", icon: "builder", steps: [
     { say: "Circuit", does: "Swap the parts on a pedal's board and hear why it changes.", path: "builder" },
     { say: "Signal", does: "Plug in and play it through an amp, solved as a circuit.", path: "amps" },

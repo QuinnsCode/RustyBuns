@@ -55,6 +55,34 @@ export function newArena(a: Arena): StudioDef {
 export const SNAP = 0.5, TURN = Math.PI / 12;
 export const snap = (v: number) => Math.round(v / SNAP) * SNAP;
 
+/** `yaw` turned to the nearest 45° from `to` (the stage's facing): square to it, or on its diagonal. */
+export function square(yaw: number, to = 0): number {
+  const a = to + Math.round((yaw - to) / (Math.PI / 4)) * (Math.PI / 4);
+  return Math.atan2(Math.sin(a), Math.cos(a));
+}
+/** A frame to line things up in: the stage's middle and facing, or the arena's. */
+export type Frame = { at: readonly [number, number]; yaw: number };
+export type Guide = [[number, number], [number, number]];
+const inFrame = (f: Frame, x: number, z: number): [number, number] => {
+  const dx = x - f.at[0], dz = z - f.at[1], c = Math.cos(f.yaw), s = Math.sin(f.yaw);
+  return [dx * c - dz * s, dx * s + dz * c];
+};
+const mm = (v: number) => Math.round(v * 1000) / 1000;
+/** Line `at` up with `marks` (the other pieces and the frame's middle), across and along `f`: an axis within `reach`
+ *  of a mark's snaps onto it. Where it ends up, and a guide from each mark it is lined up with to it. */
+export function lineUp(at: readonly [number, number], marks: readonly (readonly [number, number])[], f: Frame, reach = SNAP): { at: [number, number]; guides: Guide[] } {
+  const local = marks.map((m) => inFrame(f, m[0], m[1])), here = inFrame(f, at[0], at[1]);
+  for (const i of [0, 1] as const) {
+    const was = here[i];
+    let best = reach + 1e-6;
+    for (const m of local) { const d = Math.abs(m[i] - was); if (d < best) { best = d; here[i] = m[i]; } }
+  }
+  const c = Math.cos(f.yaw), s = Math.sin(f.yaw), [lx, lz] = here;
+  const to: [number, number] = reach ? [mm(f.at[0] + lx * c + lz * s), mm(f.at[1] - lx * s + lz * c)] : [at[0], at[1]];
+  const guides = marks.flatMap((m, i): Guide[] => (Math.abs(local[i]![0] - lx) < 2e-3 || Math.abs(local[i]![1] - lz) < 2e-3) && Math.hypot(m[0] - to[0], m[1] - to[1]) > 0.05 ? [[[m[0], m[1]], to]] : []);
+  return { at: to, guides };
+}
+
 /** Where a stage starts out: against the back of the arena, facing the floor. */
 export const stageStart = (def: StudioDef, d: number): [number, number] => [0, snap(-def.size.d / 2 + d / 2 + SNAP)];
 /** Where the next stack starts out: beside the stage's front corners, left then right, then further out. */

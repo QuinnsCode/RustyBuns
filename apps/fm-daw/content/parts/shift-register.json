@@ -1,0 +1,48 @@
+{
+  "id": "shift-register",
+  "name": "Shift register",
+  "kind": "chip",
+  "unit": "digital",
+  "level": "core",
+  "nephew": "A shift register is a row of chairs where, every time a whistle blows, everyone moves one seat along and a new person sits in the first chair. Send people in one at a time, and after eight whistles the whole row is full.",
+  "pitch": "Shift registers turn one wire into many and many into one, which is how microcontrollers drive dozens of LEDs from three pins and how almost every chip talks over serial links such as SPI and I2S. They're easy to build from flip-flops and students will use a 74HC595 for years. Fed back on themselves, they also make noise generators and pseudo-random sequences.",
+  "how": [
+    "Chain D flip-flops so each one's output feeds the next one's input, and clock them all together. On each edge every bit moves one place along and the first flip-flop takes a new bit from the serial input. After eight clocks, eight bits that arrived one after another sit side by side on eight outputs: serial in, parallel out.",
+    "The 74HC595 adds a second row of eight flip-flops, the storage register, between the shifting stages and the output pins. You shift data in with SER and SRCLK while the outputs stay still, then pulse RCLK once to copy all eight bits to the outputs at the same moment. Without that latch, LEDs would visibly flicker as bits shifted past. The QH' pin carries the bit falling off the end, so chips can be chained: three wires can drive 8, 16 or 80 outputs.",
+    "The opposite chip, the 74HC165, loads eight inputs at once (say, eight buttons) and then shifts them out one at a time on a single wire. Pair a 595 for lights with a 165 for buttons and a microcontroller with only a few spare pins can run a whole step-sequencer front panel.",
+    "Almost every chip-to-chip link has a shift register at each end. SPI is a 595-style shift: a clock, a data line each way and a select line. I2S, the bus between a processor and an audio DAC such as the PCM5102A, shifts each sample out one bit per bit-clock, left channel then right, framed by a word-select clock at the sample rate. At 48 kHz with two 32-bit slots, the bit clock is 48,000 x 64 = 3.072 MHz.",
+    "Feed some bits back through XOR gates into the input and the register becomes a linear-feedback shift register (LFSR). With the right taps, an n-bit LFSR walks through all 2^n - 1 nonzero states before repeating, in an order that looks random. Clock it fast and play one bit as audio and you hear noise; clock it slowly and you get random stepped voltages. Many digital sound chips and drum machines made their hiss and cymbal noise this way.",
+    "Because they're clocked, shift registers obey flip-flop limits: setup and hold times, and a top clock rate. A 74HC595 runs at tens of megahertz at 5 V, far faster than a microcontroller usually toggles it in software. On long ribbon cables the clock edge can ring and count twice, so a small series resistor near the driver, or slower edges, helps."
+  ],
+  "numbers": [
+    { "what": "Outputs per 74HC595", "value": "8", "note": "chain more through QH'" },
+    { "what": "Wires to drive a 595 chain", "value": "3", "note": "SER, SRCLK, RCLK; /OE and /SRCLR can be tied" },
+    { "what": "74HC595 total supply current limit", "value": "70 mA", "note": "spread across all eight outputs" },
+    { "what": "Longest LFSR sequence", "value": "2^n - 1 states", "note": "65,535 for 16 bits" },
+    { "what": "I2S bit clock, 48 kHz stereo, 32-bit slots", "value": "3.072 MHz" },
+    { "what": "74HC595 supply", "value": "2 to 6 V" }
+  ],
+  "maths": [
+    { "name": "Outputs from a chain", "formula": "outputs = 8 x chips", "means": "Each 74HC595 in a daisy chain adds eight outputs while the wire count stays at three." },
+    { "name": "Load time", "formula": "t = bits / f_clock", "means": "Bits move one per clock, so a longer chain or slower clock takes proportionally longer to update." },
+    { "name": "LFSR period", "formula": "period = 2^n - 1", "means": "A maximal-length n-bit LFSR visits every state except all zeros, which would stick." },
+    { "name": "I2S bit clock", "formula": "BCLK = fs x channels x bits per slot", "means": "fs is the sample rate. 48 kHz x 2 x 32 = 3.072 MHz." }
+  ],
+  "sound": "Shift registers carry nearly every digital sample you hear: the I2S link from a DSP or microcontroller to the DAC in an audio interface or digital pedal is a shift register pair running at a few megahertz. LFSRs make the noise in drum machines and old sound chips, and the front panels of synths and sequencers light their step LEDs and read their buttons through 595s and 165s.",
+  "lab": "Connect a 74HC595 to a microcontroller: SER, SRCLK and RCLK to three pins, /OE to ground, /SRCLR to 5 V, and eight LEDs with 1 kilohm resistors on QA to QH. Use shiftOut() followed by an RCLK pulse to send patterns, then walk one lit LED along like a sequencer step. Then in a browser, write a 15-bit LFSR in JavaScript (XOR bits 0 and 1, shift right, put the result in at the top), fill a Web Audio buffer with plus or minus one from its output bit, and listen to chip-style noise.",
+  "mistakes": [
+    "Without the storage latch, outputs change while bits pass through; the 595's RCLK is what makes the update look instant.",
+    "SPI and shift registers don't move a byte all at once; bits travel one per clock, so a longer chain takes longer.",
+    "An LFSR isn't truly random; it repeats exactly after 2^n - 1 steps, and an all-zero register gets stuck.",
+    "A 74HC595 isn't a power driver; keep each LED to a few milliamps and the whole chip within about 70 mA."
+  ],
+  "examples": ["74HC595", "74HC165", "74HC164", "CD4094", "CD4021", "TPIC6B595 power shift register"],
+  "needs": ["flip-flop", "binary"],
+  "lessons": ["microcontroller", "firmware"],
+  "sources": [
+    { "title": "TI SN74HC595 8-bit shift register with output latches", "href": "https://www.ti.com/product/SN74HC595" },
+    { "title": "SparkFun: Shift registers", "href": "https://learn.sparkfun.com/tutorials/shift-registers" },
+    { "title": "Wikipedia: Linear-feedback shift register", "href": "https://en.wikipedia.org/wiki/Linear-feedback_shift_register" },
+    { "title": "Wikipedia: I2S", "href": "https://en.wikipedia.org/wiki/I%C2%B2S" }
+  ]
+}

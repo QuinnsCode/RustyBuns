@@ -153,7 +153,7 @@ function bucket() {
     store,
     put: async (k: string, bytes: Uint8Array) => void store.set(k, { bytes, uploaded: new Date(++puts) }),
     get: async (k: string) => (store.has(k) ? { arrayBuffer: async () => store.get(k)!.bytes.buffer } : null),
-    list: async ({ prefix }: { prefix: string }) => ({ objects: [...store].filter(([k]) => k.startsWith(prefix)).map(([key, v]) => ({ key, uploaded: v.uploaded })), truncated: false }),
+    list: async ({ prefix }: { prefix: string }) => ({ objects: store.entries().filter(([k]) => k.startsWith(prefix)).map(([key, v]) => ({ key, uploaded: v.uploaded })).toArray(), truncated: false }),
     delete: async (keys: string[]) => keys.forEach((k) => store.delete(k)),
   };
 }

@@ -1,0 +1,52 @@
+{
+  "id": "bucket-brigade",
+  "name": "Bucket-brigade delay chip (BBD)",
+  "kind": "chip",
+  "unit": "audio-chips",
+  "level": "core",
+  "nephew": "Picture a line of people passing buckets of water from hand to hand to put out a fire. A bucket-brigade chip does that with tiny scoops of electric charge: each tick of a clock, every scoop moves one person down the line, so the sound comes out the far end a moment later.",
+  "pitch": "The bucket brigade is a delay line with no digits in it: the signal is sampled in time but never turned into numbers. It lets students meet sampling, aliasing, clocks and filters in analog form, and it is the classic heart of warm analog chorus, flanger and echo effects, so the theory comes with a sound they already know.",
+  "how": [
+    "Inside is a long chain of small capacitors, hundreds to thousands of them, each joined to the next by a MOSFET switch. A clock with two opposite phases opens every other switch in turn. On one phase each odd capacitor hands its charge to the next; on the other phase each even one does. So a sample moves one stage every half clock cycle: two stages per full cycle.",
+    "At the input, the audio voltage is sampled onto the first capacitor each clock cycle. At the output, the voltage on the last capacitor is read out. In between, nothing is measured or turned into numbers; it is the same charge, passed along. So the delay is simply how many stages there are divided by how fast they are clocked.",
+    "Because it samples, the clock sets a speed limit. Anything above half the clock rate folds back down as a false tone, called aliasing. So a BBD sits between two low-pass filters: an anti-aliasing filter before it and a reconstruction filter after it that also removes the clock's own whine. At long delays the clock is slow, so the filters must cut lower, and the echo turns dark.",
+    "Each transfer loses a little charge and adds a little noise, and the MOSFETs are not perfect switches. That is why BBDs hiss and distort softly. Most circuits wrap the chip in a compander: a compressor that raises quiet parts before the chip, and an expander after it that pushes them back down, taking the hiss down with them. The compander's breathing and the soft treble loss are part of the sound.",
+    "A typical modern part, Coolaudio's V3208D used in our Q Brigade module, has 2048 stages in an 8-pin package: ground on pin 1, the two clock phases on 2 and 6, input on 3, a gate bias VGG on 4 (about 14/15 of the supply), the supply VDD on 5, and two outputs on 7 and 8. The two outputs are half a clock apart; mixing them cancels most of the clock.",
+    "The clock usually comes from a separate driver or a CMOS oscillator. Hold it steady and you get an echo. Sweep it slowly with an LFO and the delay wobbles a few milliseconds, which bends the pitch up and down: mixed with the dry signal, that is chorus. Sweep a very short delay and feed some back and you get a flanger's jet sweep.",
+    "Limits: the signal must stay small, around a few hundred millivolts, or it distorts; noise is around 70 dB below full scale at best; long delays cost bandwidth; and the old parts are hard to find. Digital delay chips replaced BBDs in cheap gear, but many players still prefer the BBD's soft, darkening repeats."
+  ],
+  "numbers": [
+    { "what": "Stages", "value": "512 to 4096", "note": "MN3007/MN3207: 1024; V3208D/MN3208: 2048; MN3005/MN3205: 4096" },
+    { "what": "Delay", "value": "t = N / (2 f clock)", "note": "1024 stages at 10 to 100 kHz: 51.2 to 5.12 ms" },
+    { "what": "V3208D delay range", "value": "about 10 to 102 ms", "note": "2048 stages, 100 to 10 kHz clock" },
+    { "what": "Supply (V3208D, MN3207)", "value": "4 to 10 V", "note": "older MN30xx parts ran on about 15 V" },
+    { "what": "Clock range (V3208D)", "value": "10 to 100 kHz, two phases" },
+    { "what": "Gate bias VGG", "value": "about 14/15 of VDD" },
+    { "what": "Signal-to-noise", "value": "about 70 dB", "note": "MN3208 quoted near 71 dB, before companding" },
+    { "what": "Distortion", "value": "about 2.5 % at 0.36 V rms in", "note": "V3208D datasheet; less at lower levels" }
+  ],
+  "maths": [
+    { "name": "Delay time", "formula": "t = N / (2 f)", "means": "N is the number of stages and f the clock frequency. Each phase of the clock moves the charge one stage, and there are two phases per cycle, hence the 2. 2048 stages at 10 kHz: about 102 ms." },
+    { "name": "Nyquist limit", "formula": "f audio max < f clock / 2", "means": "The highest frequency the chain can carry without aliasing. At a 10 kHz clock that is 5 kHz, so long delays sound dark." },
+    { "name": "Chorus pitch bend", "formula": "pitch ratio = 1 - (change in delay / time it takes)", "means": "While the delay grows, the sound comes out slower and flatter; while it shrinks, sharper. A delay growing 2 ms in a quarter second gives a ratio of 1 - 0.008: about 0.8 % flat." },
+    { "name": "Compander", "formula": "dB out of compressor = dB in / 2; expander doubles it back", "means": "A 2:1 compressor halves the level range in decibels before the chip, and a 1:2 expander restores it after, pushing the chip's hiss down when the music is quiet." }
+  ],
+  "sound": "BBDs are the heart of analog chorus, flanger, vibrato and short echo pedals, of the ensemble and chorus circuits in many 1970s and 80s polysynths and string machines, and of some organ vibrato effects. A typical pedal is an input buffer, anti-alias filter, compressor, the BBD and its clock with an LFO, reconstruction filter, expander and a dry/wet mixer. Our Q Brigade module and Q Bucket pedal are built and simulated this way.",
+  "lab": "A BBD needs a clock and filters, so start in Q Builder: open Q Brigade, play a note and turn Time and watch the delay follow the clock. Then on a breadboard, if you have a V3208D or MN3207 and its clock chip, wire the datasheet circuit on 9 V with a 4.7 kilohm divider and trimmer for input bias, feed a phone's audio through a 100 nF cap and a simple RC low-pass, and listen to OUT1 and OUT2 mixed through 10 kilohms each. Slow the clock and hear the echo darken and the clock whine appear.",
+  "mistakes": [
+    "A BBD is not digital: the signal is sampled in time but stays analog, a charge on a capacitor, the whole way.",
+    "A longer delay is not free: the same number of stages at a slower clock means less bandwidth and more aliasing.",
+    "The clock whine isn't a fault in the chip: it is the sampling, removed by the output filter and by mixing the two outputs.",
+    "The compander is not optional decoration: without it a BBD's hiss is plainly audible behind quiet playing.",
+    "A steady clock doesn't change an echo's pitch: only a clock that is changing bends the pitch, which is what chorus uses."
+  ],
+  "examples": ["MN3007", "MN3207", "MN3005", "MN3205", "MN3008", "V3207", "V3208D", "V3205", "BL3207", "SAD1024", "TDA1022", "MN3101/MN3102 (clock drivers)"],
+  "needs": ["capacitor", "mosfet", "sampling-nyquist", "aliasing", "active-filter"],
+  "lessons": ["capacitors-rc", "fet", "adc-dac", "pedal-floor"],
+  "sources": [
+    { "title": "Wikipedia: Bucket-brigade device", "href": "https://en.wikipedia.org/wiki/Bucket-brigade_device" },
+    { "title": "Coolaudio: V3208D 2048-stage BBD product page and datasheet", "href": "https://www.coolaudio.com/en/products/V3208D" },
+    { "title": "ElectroSmash: analysis of a BBD chorus pedal (MN3007 and MN3101)", "href": "https://www.electrosmash.com/posts/boss-ce2-analysis/" },
+    { "title": "onsemi: SA571 compander product page", "href": "https://www.onsemi.com/products/signal-conditioning-control/audio-video-asics/sa571" }
+  ]
+}

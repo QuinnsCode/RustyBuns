@@ -22,6 +22,7 @@ export const FIGURES = {
   "toy-loud": () => import("./toy-loud.ts"),
   "toy-lamps": () => import("./toy-lamps.ts"),
   "toy-resist": () => import("./toy-resist.ts"),
+  "colour-code": () => import("./colour-code.ts"),
   "toy-swing": () => import("./toy-swing.ts"),
   // the making boards track (#7423), each on the real Q Dist board but toy-melt
   "toy-nets": () => import("./toy-nets.ts"),
@@ -29,12 +30,18 @@ export const FIGURES = {
   "toy-layers": () => import("./toy-layers.ts"),
   "toy-films": () => import("./toy-films.ts"),
   "toy-melt": () => import("./toy-melt.ts"),
+  "toy-beep": () => import("./toy-beep.ts"),
   // the sound and signals track (#7422)
   "toy-air": () => import("./toy-air.ts"),
   "toy-mic": () => import("./toy-mic.ts"),
   "toy-gain": () => import("./toy-gain.ts"),
   "toy-hum": () => import("./toy-hum.ts"),
   "toy-filter": () => import("./toy-filter.ts"),
+  // the Tour (#7509): one riff seen five ways, for "Every dimension"
+  "riff-five": () => import("./riff-five.ts"),
+  // the Tour (#7509): Q Dist to stomp and hear, and its parts list on the board, for "Build the pedal you played"
+  "pedal-play": () => import("./pedal-play.ts"),
+  "pedal-parts": () => import("./pedal-parts.ts"),
   "atom-shells": () => import("./atom-shells.ts"),
   "hydrogen-levels": () => import("./hydrogen-levels.ts"),
   "level-splitting": () => import("./level-splitting.ts"),
@@ -68,15 +75,40 @@ export const FIGURES = {
   "tube-push-pull": () => import("./tube-push-pull.ts"),
   "speaker-impedance": () => import("./speaker-impedance.ts"),
   "stack-wiring": () => import("./stack-wiring.ts"),
+  // the Tour (#7509): the stack you wired, on a stage, heard from where you stand, for "Stack it"
+  "stack-stage": () => import("./stack-stage.ts"),
+  // the Tour (#7509): a robot drummer (the desk's drum machine), a friend on bass and your pads, for "Wait, is that your robot?"
+  "bot-jam": () => import("./bot-jam.ts"),
+  // the Tour (#7509): every door you can walk into, and the Green Room's column on two screens, for "One account, every room."
+  // the Tour (#7509): four friends from four places on the jam room's shared clock, for "Practice room"
+  // the Tour (#7509): one song in a bedroom, the live room, the sound stage and a festival field, for "Bedroom to the big stage"
+  "room-map": () => import("./room-map.ts"),
+  "green-column": () => import("./green-column.ts"),
+  "jam-clock": () => import("./jam-clock.ts"),
+  "room-hear": () => import("./room-hear.ts"),
+  // the Tour (#7509): the repo's real history, an agents' floor, a PR going green and the engine, for "Built by a room full of agents"
+  "agent-floor": () => import("./agent-floor.ts"),
   "opamp-seesaw": () => import("./opamp-seesaw.ts"),
+  // the chip catalog (#7685): one op-amp stage on 9 V and on a doubled 18 V rail
+  headroom: () => import("./headroom.ts"),
   "buffer-load": () => import("./buffer-load.ts"),
   "tone-bend": () => import("./tone-bend.ts"),
   "clip-hard-soft": () => import("./clip-hard-soft.ts"),
+  // the Tour (#7509): a riff through a real Q Amp head, for "Why it sounds like that"
+  "amp-hear": () => import("./amp-hear.ts"),
+  // the Tour (#7509): two decks and a mixer on QDJs' own parts, for "Decks"
+  "deck-mix": () => import("./deck-mix.ts"),
+  // the Tour (#7509): an electron at a wall, each one through a click, for "Quantum, honestly."
+  "tunnel-hear": () => import("./tunnel-hear.ts"),
+  // the Tour (#7509): one zoomable map from the electron to the crowd, every Tour page and lesson at its stop, for "The whole chain on one page"
+  "chain-map": () => import("./chain-map.ts"),
   "pedal-flow": () => import("./pedal-flow.ts"),
   "solder-joint": () => import("./solder-joint.ts"),
   "board-probe": () => import("./board-probe.ts"),
   "mcu-inside": () => import("./mcu-inside.ts"),
   "sample-steps": () => import("./sample-steps.ts"),
+  // the Tour (#7509): the riff turned into numbers and back, for "What is a sound?"
+  "sample-hear": () => import("./sample-hear.ts"),
   "key-to-note": () => import("./key-to-note.ts"),
   "midi-wire": () => import("./midi-wire.ts"),
 } satisfies Record<string, () => Promise<{ mount: MountFigure }>>;

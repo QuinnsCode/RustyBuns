@@ -183,7 +183,7 @@ test("a bounce renders a web plugin track on an offline context of its own, and 
   const { sound, missed } = await bouncePlugins(project(ours), SR, frames, undefined, rack);
   expect(missed).toEqual([]);
   // the track's note, at its beat on the offline context's clock
-  expect(told.filter((e) => e.type === "wam-midi").map((e) => [e.data.bytes, Math.round(e.time / beat)])).toEqual([[[0x90, 69, 127], 1], [[0x80, 69, 0], 2]]);
+  expect(told.flatMap((e) => e.type === "wam-midi" ? [[e.data.bytes, Math.round(e.time / beat)]] : [])).toEqual([[[0x90, 69, 127], 1], [[0x80, 69, 0], 2]]);
   const out = renderProject(new TsEngine(SR), project(ours), SR, secs, 0.5, undefined, (t) => sound.get(t));
   const loudest = (a: Float32Array) => a.reduce((m, x) => Math.max(m, Math.abs(x)), 0);
   expect(loudest(out.subarray(0, 2 * Math.floor(beat * SR) - 128))).toBe(0);

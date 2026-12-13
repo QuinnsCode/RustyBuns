@@ -34,7 +34,7 @@ const Icon = ({ name }: { name: "sliders" | "x" }) => (
 // FM DAW's sheet has a .lane of its own (the piano roll's rows), so these are .jam-lane and .jl-*
 const LANE_CSS = `
 :host { all: initial; }
-.jl-btn { position: fixed; right: 16px; bottom: var(--jl-btn-bottom, 64px); z-index: 30; display: flex; align-items: center; gap: 6px; padding: 8px 12px;
+.jl-btn { position: fixed; right: 16px; bottom: var(--jl-btn-bottom, 64px); z-index: 30; display: var(--jl-btn-display, flex); align-items: center; gap: 6px; padding: 8px 12px;
   background: rgba(21,23,27,.82); color: #f4f1ea; border: 1px solid #3a3f47; border-radius: 10px; font: 600 15px var(--silk); }
 .jl-btn:hover { background: rgba(38,41,48,.92); }
 .jam-lane { position: fixed; top: 60px; right: 12px; bottom: 12px; width: min(720px, calc(100vw - 24px)); z-index: 31; display: flex; flex-direction: column;

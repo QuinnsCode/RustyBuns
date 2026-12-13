@@ -46,7 +46,7 @@ export const lesson: ConceptLesson = {
       { say: "The voltage that current needs:", formula: math(v("V"), o("="), n("45.3"), u("mV"), o("×"), v("ln"), frac(sci("3.4", -3), sci("2.52", -9)), o("="), n("45.3"), u("mV"), o("×"), n("14.12"), o("≈"), n("0.639"), u("V")) },
       { say: "Put that back in: I = (4 − 0.639) / 1000 = 3.36 mA, and the voltage moves by less than a millivolt:", formula: math(v("V"), o("="), n("45.3"), u("mV"), o("×"), v("ln"), frac(sci("3.36", -3), sci("2.52", -9)), o("≈"), n("0.639"), u("V")) },
     ],
-    answer: "The top is cut at about 0.64 V, and the bottom at −0.64 V. Q Amp's solver gives 0.639 V for the same circuit, and 0.224 V with the Schottky swapped into D1. With 3.4 mA in the diode, the cut sits above the \"0.6 V\" rule of thumb. Swapped for germanium the same sum gives about 0.34 V, for red LEDs 1.83 V (Q Amp's LED swap is a different red LED, with five times the Is, so it cuts at 1.74 V), and for Schottkys 0.22 V.",
+    answer: "The top is cut at about 0.64 V, and the bottom at −0.64 V. Q Amp's solver gives 0.639 V for the same circuit, and 0.224 V with the Schottky swapped into D1. With 3.4 mA in the diode, the cut sits above the \"0.6 V\" rule of thumb. Swapped for germanium the same sum gives about 0.34 V, for red LEDs 1.83 V (the same red LED as Q Amp's LED swap), and for Schottkys 0.22 V.",
   },
   problems: [
     { ask: "An ideal diode (n = 1) passes 1 mA at 0.600 V. About how much does it pass at 0.660 V?", answer: "60 mV is just over one decade (59.6 mV), so about ten times more: 10^(60 / 59.6) ≈ 10.2 mA." },
@@ -58,7 +58,7 @@ export const lesson: ConceptLesson = {
   ],
   check: { say: "Open Q Amp and switch on Q Drive, then open its board. Click D1 (the pair drawn pointing both ways) and swap it from silicon to Schottky, then germanium, then LED, and play the riff each time. The card reads out each peak: the Schottky lowest, then germanium, silicon, and LEDs highest and most open. Those are the forward drops of this lesson.", href: "/amp.html" },
   why: { say: "Why does the current grow exponentially as the barrier falls? That is the PN junction: the barrier is q(Vbi − V), and only the carriers with enough energy from heat get over it. One stop down.", lesson: "pn-junction" },
-  gear: { say: "Q Dist's clipper: D1 and D2 after R4 cut the wave at their forward drop. In Q Amp's clipper sockets the swaps are silicon (1N4148), germanium (1N34A), Schottky (B5819W), red LED and MOSFET. Put the Schottky in D1 and the cut drops to about 0.22 V, the lowest of them all.", href: "/amp.html" },
+  gear: { say: "Q Dist's clipper: D1 and D2 after R4 cut the wave at their forward drop. In Q Amp's clipper sockets the swaps are silicon (1N4148), germanium (1N34A), Schottky (B5819W), red LED, MOSFET and a Zener pair (that one cuts at its breakdown, not its forward drop). Put the Schottky in D1 and the cut drops to about 0.22 V, the lowest of them all.", href: "/amp.html" },
   canNow: "use Shockley's equation to find a diode's drop, its slope resistance and where a clipper cuts the wave",
   readMore: [
     { name: "MIT OpenCourseWare 6.012: Microelectronic Devices and Circuits (the diode's I-V)", href: "https://ocw.mit.edu/courses/6-012-microelectronic-devices-and-circuits-fall-2005/" },

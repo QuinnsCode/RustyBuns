@@ -4,6 +4,8 @@
 // With no world (plain `vite dev`), the app still works; it just doesn't save.
 import { connectSocket } from "@rustybuns/util/socket";
 import { seshFromPath } from "../sesh.ts";
+import { HeldEdits } from "../held-edits.ts";
+import { Stamper } from "../stamps.ts";
 import { decodeServer, type ClientMsg, type Floor, type Full, type Live, type Op, type Project, type ServerMsg } from "../project.ts";
 import type { TakeBytes } from "../take.ts";
 import type { Session } from "../tiers.ts";
@@ -26,6 +28,8 @@ export type NetStatus = { state: "connecting" | "online" | "offline" | "full"; p
 export type FloorState = { state: Floor; host: boolean };
 
 export interface Net {
+  /** This page's own edit stamped (src/stamps.ts), to put on its screen and send: two hands on one knob end the same everywhere. */
+  stamp(op: Op): Op;
   send(op: Op): void;
   /** Seed an empty world with this project. */
   init(project: Project): void;
@@ -143,6 +147,8 @@ export function connect(opts: {
   hello(): { key: string; name: string };
   /** An eqosys token, asked on every try (it lasts minutes): the Worker seats you under your eqosys id. Null plays as a guest. */
   token?: () => string | null;
+  /** The sesh's shared clock (src/clock.ts) now, ms, or null while it isn't known yet: edits go unstamped till then. */
+  now?: () => number | null;
 }): Net {
   const room = roomName();
   const url = new URL(`ws${location.protocol === "https:" ? "s" : ""}://${location.host}/ws`);
@@ -160,6 +166,10 @@ export function connect(opts: {
   if (event) url.searchParams.set("event", event.slice(0, 40));
   // the World answers each guest act in the order it came
   const asked: ((r: Acted) => void)[] = [];
+  // edits made while the line is down wait for the way back in, and go on top of the room's snapshot (held-edits.ts)
+  const held = new HeldEdits<Op>();
+  // who this page is and where it stands in the room's queue order, for its edits' stamps
+  const stamper = new Stamper();
   let peers = 0;
   let floor: FloorState | undefined;
   let locked = false;
@@ -176,7 +186,12 @@ export function connect(opts: {
   }, {
     decode: (v) => decodeServer(v) ?? decodeChatServer(v) ?? decodeGrantServer(v) ?? decodeSpinServer(v) ?? decodeRtcServer(v) ?? decodeClockServer(v) ?? decodeStudioServer(v) ?? decodeLanternServer(v) ?? decodeGuestServer(v) ?? decodeDesignServer(v) ?? decodeOnTrackServer(v), queue: 200,
     onMessage: (m) => {
-      if (m.t === "snapshot") { opts.onSnapshot(m.project); opts.onStatus({ state: "online", peers, floor, locked }); }
+      if (m.t === "chat" || m.t === "grants") stamper.heard(m);
+      if (m.t === "snapshot") {
+        opts.onSnapshot(m.project);
+        for (const op of held.snapshot()) { opts.onOp(op); link.send({ t: "op", op }); }
+        opts.onStatus({ state: "online", peers, floor, locked });
+      }
       else if (m.t === "op") opts.onOp(m.op);
       else if (m.t === "live") opts.onLive(m.from, m.e);
       else if (m.t === "gone") opts.onGone(m.from);
@@ -205,6 +220,7 @@ export function connect(opts: {
       else opts.onChat(m);
     },
     onClose: (e) => {
+      held.down();
       for (const r of asked.splice(0)) r({ ok: false, why: "The connection dropped: try again." });
       // turned away: stay closed until the player asks again
       if (full) { opts.onStatus({ state: "full", peers: 0, full, fullN }); return null; }
@@ -217,7 +233,8 @@ export function connect(opts: {
     onOpen: () => { opts.onStatus({ state: "connecting", peers, floor }); link.send({ t: "hello", ...opts.hello() }); if (onTrack !== undefined) link.send({ t: "on-track", track: onTrack }); },
   });
   return {
-    send: (op) => { link.send({ t: "op", op }); },
+    stamp: (op) => stamper.stamp(op, opts.now?.() ?? null),
+    send: (op) => { if (held.edit(op)) link.send({ t: "op", op }); },
     init: (project) => { link.send({ t: "init", project }); },
     live: (e) => { if (link.open) link.send({ t: "live", e }); },
     chat: (m) => { if (link.open) link.send(m); },

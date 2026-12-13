@@ -167,9 +167,8 @@ export function planRound(scene: Pick<SceneDetail, "objects" | "structure">, opt
 
   const order = opts.targetId
     ? all.filter((c) => c.ins_id === opts.targetId)
-    : [...all]
-        .filter((c) => (counts.get(c.label) ?? 0) <= 3)
-        .map((c) => ({ c, k: rand() }))
+    : all
+        .flatMap((c) => ((counts.get(c.label) ?? 0) <= 3 ? [{ c, k: rand() }] : []))
         .sort((a, b) => a.k - b.k)
         .map((x) => x.c);
   if (!order.length) return null;

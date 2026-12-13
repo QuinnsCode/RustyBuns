@@ -1,0 +1,50 @@
+{
+  "id": "envelope-follower",
+  "name": "Envelope follower",
+  "kind": "circuit",
+  "unit": "analog",
+  "level": "core",
+  "nephew": "Watch a skipping rope from far away: you can't follow every turn, but you can see how high it's swinging, big when they start and smaller as they tire. An envelope follower does that with sound. It ignores each fast wiggle and traces the outline: loud, quieter, quiet.",
+  "pitch": "The envelope follower turns a sound into a control signal that says how loud it is right now. It combines rectifiers and RC filters, shows the trade-off between speed and ripple, and introduces the precision rectifier. It is the detector inside compressors, noise gates, auto-wahs, level meters and AM radio.",
+  "how": [
+    "Audio swings above and below its centre line, so its average is zero. To measure how big it is, first rectify it: keep only one side (half-wave) or flip the negative half up (full-wave). A diode does this.",
+    "Then smooth it. A capacitor after the diode charges up to the peaks, and a resistor across the capacitor lets it slowly discharge. The capacitor voltage now rides along the tops of the wave: that is the envelope.",
+    "Two times decide the character. Attack is how fast the capacitor charges, set by the charging resistance and C. Release is how fast it falls, set by the discharge resistor and C. A fast attack catches the pluck of a note; a slow release keeps the envelope from rippling at the audio frequency.",
+    "That release is a compromise. A low E string is about 82 Hz, a cycle every 12 ms; if the release time is not much longer than that, the envelope wobbles with each cycle (ripple). If it is far longer, it cannot follow fast changes in loudness. Many detectors use about 50 to 200 ms of release for guitar.",
+    "A plain silicon diode drops about 0.6 V before it conducts, and a guitar's signal is often smaller than that: it would see nothing. Put the diode inside an op-amp's feedback loop and the op-amp drives it until its output is right: the effective drop is divided by the op-amp's gain, down to microvolts. This is the precision rectifier, sometimes called a superdiode.",
+    "What it measures matters. A peak detector follows the tops. An averaging detector follows the rectified average, 0.637 of the peak for a sine. An RMS detector measures the power, 0.707 of the peak for a sine, which matches how loud things sound better and is used in good compressors.",
+    "The envelope is then used. In an auto-wah it sweeps a filter's frequency, so harder picking opens the filter. In a compressor it turns down a VCA as the level rises. In a noise gate it closes the signal when the envelope falls below a threshold, often through a comparator. In an AM radio, the envelope of the radio wave is the sound itself."
+  ],
+  "numbers": [
+    { "what": "Silicon diode drop", "value": "about 0.6 V", "note": "too big for a raw guitar signal" },
+    { "what": "Germanium diode drop", "value": "about 0.2 to 0.3 V" },
+    { "what": "Attack, 1 kilohm and 1 uF", "value": "1 ms" },
+    { "what": "Release, 100 kilohm and 1 uF", "value": "100 ms" },
+    { "what": "Rectified average of a sine", "value": "0.637 x peak" },
+    { "what": "RMS of a sine", "value": "0.707 x peak" }
+  ],
+  "maths": [
+    { "name": "Attack time constant", "formula": "tau_a = Rcharge x C", "means": "Rcharge is the source plus any series resistor. 63 % of the way up in one tau." },
+    { "name": "Release time constant", "formula": "tau_r = Rdischarge x C", "means": "How fast the envelope falls when the sound stops." },
+    { "name": "Ripple, full-wave", "formula": "dV is about Vpeak / (2 f Rdischarge C)", "means": "f is the audio frequency. Longer release, less ripple, slower response." },
+    { "name": "Precision rectifier drop", "formula": "Veff = Vdiode / A", "means": "Inside a loop with gain A, a 0.6 V diode behaves as if it dropped microvolts." },
+    { "name": "Sine measures", "formula": "Vavg = (2 / pi) Vpk, Vrms = Vpk / sqrt(2)", "means": "Average and RMS of a full-wave rectified sine." }
+  ],
+  "sound": "An auto-wah's quack follows the picking because an envelope follower drives its filter. Compressors and limiters in pedals, mixers and mastering chains use one to decide how much to turn down; noise gates use one to decide when to close; level meters and VU needles show one. In a synth, an envelope follower lets a guitar or voice open a filter.",
+  "lab": "On a TL072 with 9 V and VREF, build a precision half-wave rectifier: signal into the plus input through 100 nF with 1 megohm to VREF, a 1N4148 from the op-amp output to the minus input (anode at the output), and the minus input to a 1 uF capacitor and a 100 kilohm resistor to VREF. Scope the capacitor while playing a guitar: it jumps on each pick and slides down as the note dies. Swap 100 kilohm for 10 kilohm and see the ripple appear; swap for 1 megohm and see it stop following quick notes. Try a plain diode with no op-amp and watch soft notes vanish.",
+  "mistakes": [
+    "A single diode and capacitor do not work on small signals; the diode's 0.6 V drop hides anything smaller, which is why a precision rectifier is used.",
+    "A longer release is not simply smoother and better; it also makes the follower slow to notice the sound getting quieter.",
+    "Peak, average and RMS are different numbers for the same signal; a meter or compressor built on one reads differently from one built on another.",
+    "The envelope is not the sound; it is a slow control signal, usually below about 50 Hz, that drives something else."
+  ],
+  "examples": ["Classic envelope-controlled filter (auto-wah)", "THAT2252 RMS detector", "1N4148 peak detector", "VU meter", "1N34A germanium detector in a crystal radio", "Op-amp precision rectifier (TL072)"],
+  "needs": ["diode", "rc-filter", "op-amp", "comparator"],
+  "lessons": ["diode-drop", "capacitors-rc", "op-amp", "decibels"],
+  "sources": [
+    { "title": "Wikipedia: Envelope detector", "href": "https://en.wikipedia.org/wiki/Envelope_detector" },
+    { "title": "Wikipedia: Precision rectifier", "href": "https://en.wikipedia.org/wiki/Precision_rectifier" },
+    { "title": "Wikipedia: Dynamic range compression", "href": "https://en.wikipedia.org/wiki/Dynamic_range_compression" },
+    { "title": "Texas Instruments: TL07x datasheet", "href": "https://www.ti.com/lit/ds/symlink/tl072.pdf" }
+  ]
+}

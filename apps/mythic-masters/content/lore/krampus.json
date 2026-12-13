@@ -1,0 +1,90 @@
+{
+  "id": "krampus",
+  "fate": "free",
+  "cave": {
+    "region": "the-alps",
+    "how": "Behind a village in the Salzburg mountains an old iron adit goes into the hill. Deepcut wants the seam under it. On the night of 5 December the Krampus comes down through that adit, with his chains, and nobody stops him."
+  },
+  "docs": [
+    {
+      "id": "krampusnacht",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Alpine tellers",
+      "title": "The one who walks behind Saint Nicholas",
+      "when": "Austria, Bavaria and South Tyrol; written from the 1800s",
+      "text": "On the night of 5 December, Saint Nicholas goes from house to house in his bishop's robes and gives the good children apples, nuts and sweets. Behind him walks the Krampus. He is shaggy and black, with long goat horns, a long red tongue, one cloven hoof and one human foot. He rattles chains and bells and carries a bundle of birch switches. The bad children get a swat of the switches, or a lump of coal, or are told he will put them in the basket on his back. On Krampus night the young men of the village put on carved wooden masks and fur and run through the streets with bells.",
+      "sources": [
+        "Maurice Bruce, The Krampus in Styria, Folklore, volume 69 (1958)",
+        "Oral tradition and the Krampuslauf processions of Austria and Bavaria"
+      ]
+    },
+    {
+      "id": "night-restriction",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Foreman Ancel Grist",
+      "title": "Site restriction, iron adit, 5 December",
+      "when": "The first week of Advent",
+      "text": "Iron adit. Seam signal is good below the third level. Overburden: one unit, horned, seen once a year. Unit uses the adit as a road on the night of 5 December. Last year a crew was put across the adit with a barrier. The barrier was found the next morning in the village square. It was hung with bells. Each crew member had a birch switch in his locker. NOTICE: No crew in the adit on 5 December. This is not a safety rule. This is a staff request."
+    },
+    {
+      "id": "the-bell-walker",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Granny Tallow",
+      "title": "Stand aside for the Bell Walker",
+      "when": "A song for Krampus night",
+      "text": "Hear the chains come down the adit,\nthe Bell Walker, the Bell Walker.\nHe goes behind the bishop, he goes where he is sent.\nWe stand aside and hold the candles.\nHe looks in the basket and finds it empty.\nHe gives Burr a little swat for luck.\nHe was never ours to hide.\nCount him free. Count one."
+    },
+    {
+      "id": "cowbells",
+      "kind": "letter",
+      "from": "bell-founders",
+      "by": "The bell-founders of the Salzburg valleys",
+      "title": "An order for heavy bells",
+      "when": "November",
+      "text": "To the hall in the north. Every year we cast the big cowbells for the masked runners on Krampus night. This year an order came for twelve more, heavier than any runner can carry. It was left on our anvil with no name and paid in old silver coins. We cast them. On the night of 5 December they rang from the hill above the iron adit, all twelve at once. The company men in the canteen put their hands over their ears. The children laughed."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Krampus 1900s 4.jpg",
+      "what": "A Krampus postcard from the early 1900s",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Krampus_1900s_4.jpg",
+      "artist": "Unknown",
+      "license": "Public domain"
+    },
+    {
+      "file": "File:Nikolaus krampus.jpg",
+      "what": "An old picture of Saint Nicholas and the Krampus",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Nikolaus_krampus.jpg",
+      "artist": "unknown, unreadable signature on bottom right hand side",
+      "license": "Public domain"
+    },
+    {
+      "file": "File:Krampus Salzburg 5.jpg",
+      "what": "A Krampus runner in a carved mask at a Krampuslauf in Salzburg",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Krampus_Salzburg_5.jpg",
+      "artist": "MatthiasKabel",
+      "license": "CC BY 2.5"
+    }
+  ],
+  "ties": [
+    {
+      "org": "deepcut",
+      "how": "The iron adit is his road on 5 December. Grist's barrier ended up in the village square hung with bells, and crews now ask to stay out that night."
+    },
+    {
+      "org": "underkin",
+      "how": "House name: the Bell Walker. They do not hide him. They stand aside with candles when he comes down the adit."
+    },
+    {
+      "org": "bell-founders",
+      "how": "The Salzburg founders cast twelve heavy bells for an order paid in old silver, and they rang over the adit on Krampus night."
+    }
+  ]
+}

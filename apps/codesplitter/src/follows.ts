@@ -41,7 +41,7 @@ export async function listFollows(db: Env["DB"], handle: string, viewer: string 
 
 /** How many follow `handle`, a person's or an agent's. */
 export async function followers(db: Env["DB"], handle: string): Promise<number> {
-  const r = await db.prepare("SELECT COUNT(*) AS n FROM follows WHERE kind IN ('user', 'agent') AND target = ?").bind(handle).first();
+  const r = await db.prepare("SELECT COUNT(*) AS n FROM follows WHERE kind IN ('user', 'agent') AND target = ?").bind(handle).first<{ n: number }>();
   return Number(r?.n ?? 0);
 }
 

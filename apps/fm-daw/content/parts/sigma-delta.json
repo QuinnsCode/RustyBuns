@@ -1,0 +1,50 @@
+{
+  "id": "sigma-delta",
+  "name": "Sigma-delta conversion",
+  "kind": "circuit",
+  "unit": "signals",
+  "level": "advanced",
+  "nephew": "Imagine filling a glass exactly half full with a tap that is only fully on or fully off. You flick it fast, check the level, and make up for any mistake on the next flick. Clumsy hand, exact water level. A sigma-delta converter does that with voltages, millions of times a second.",
+  "pitch": "Sigma-delta modulation is how nearly every audio ADC and DAC actually works, and it's a beautiful lesson in trading speed for precision. It pulls together feedback, integrators, oversampling, noise shaping and digital filtering, and shows that a 1-bit circuit plus maths can beat a carefully trimmed 20-bit ladder.",
+  "how": [
+    "Precise analog parts are expensive; fast digital switching is cheap. Sigma-delta converters exploit that. Instead of measuring each sample once to 24 bits, they measure very roughly, often to just 1 bit, but very often, millions of times a second, and use feedback so that the average of the rough answers tracks the input exactly.",
+    "A first-order modulator has three parts: a subtractor (the delta), an integrator (the sigma), and a 1-bit quantiser, which is just a comparator. Each clock, the comparator outputs +1 or -1 depending on the integrator's sign; a 1-bit DAC feeds that back to be subtracted from the input. The integrator keeps a running total of the error, so any shortfall now is made up later. For a steady input at 0.25 of full scale, the output settles into a pattern with 62.5 % ones, whose average is exactly 0.25.",
+    "Oversampling alone helps a little: spreading the same quantisation noise over a band OSR times wider lowers the in-band part by 10 log10(OSR) dB, about 3 dB, or half a bit, per doubling. That's not nearly enough: a 1-bit converter would need absurd rates to reach 16 bits that way.",
+    "The feedback loop does something much better, noise shaping. The signal passes through to the output unchanged, but the quantisation error is differenced, so its spectrum is tilted: very little noise at low frequencies, lots near the modulator's own Nyquist frequency. A first-order loop gains about 9 dB per doubling of the oversampling ratio, a second-order loop about 15 dB, and in general an L-th order loop about 6L + 3 dB. Audio modulators use fourth or fifth-order loops, often with a few-bit quantiser, at 64 to 256 times the sample rate.",
+    "In an ADC the modulator's fast bitstream goes into a digital decimation filter: a sharp low-pass that removes the shaped noise above 20 kHz, then keeps only every 64th or 128th result, as 24-bit words. In a DAC the chain runs backwards: interpolation filters raise the rate, a digital modulator makes the bitstream, and a few switched elements plus a gentle analog filter turn it into a voltage. With no precision ladder, linearity is excellent, and the analog anti-alias filter can be a simple RC.",
+    "The costs: the steep digital filters add latency, typically tens of samples, which is under a millisecond at 48 kHz but adds up on an interface's round trip. High-order loops can go unstable if overdriven, so converters limit their input range. Low-order modulators can produce idle tones, faint whistles from repeating bit patterns on nearly constant inputs, which designers break up with dither. The same idea underlies DSD, the 1-bit format of SACD, at 2.8224 MHz."
+  ],
+  "numbers": [
+    { "what": "Oversampling alone", "value": "3 dB per doubling", "note": "half a bit" },
+    { "what": "First-order noise shaping", "value": "about 9 dB per doubling" },
+    { "what": "Second-order noise shaping", "value": "about 15 dB per doubling" },
+    { "what": "Typical audio oversampling ratio", "value": "64 to 256", "note": "a 128x modulator for 48 kHz runs at 6.144 MHz" },
+    { "what": "DSD rate", "value": "2.8224 MHz", "note": "64 x 44.1 kHz, 1 bit" },
+    { "what": "ADS1115", "value": "16-bit sigma-delta, up to 860 samples per second" }
+  ],
+  "maths": [
+    { "name": "Oversampling ratio", "formula": "OSR = f_mod / (2 f_B)", "means": "f_mod is the modulator clock, f_B the signal bandwidth. 6.144 MHz over 2 x 24 kHz gives 128." },
+    { "name": "Gain from oversampling alone", "formula": "gain = 10 log10(OSR) dB", "means": "Spreading fixed noise power over a wider band leaves less in the audio band: 3 dB per doubling." },
+    { "name": "Noise-shaping gain", "formula": "about (6 L + 3) dB per doubling of OSR", "means": "L is the loop order. A 4th-order loop gains about 27 dB, four and a half bits, each time the OSR doubles." },
+    { "name": "First-order noise transfer", "formula": "NTF(z) = 1 - z^-1", "means": "The error is differenced: zero gain at DC, rising to double at the modulator's Nyquist frequency." },
+    { "name": "Average of the bitstream", "formula": "mean output = input / full scale", "means": "With +1 and -1 levels, a fraction p of ones averages 2p - 1. Input 0.25 gives p = 0.625." }
+  ],
+  "sound": "Sigma-delta converters are the ADCs and DACs in nearly every audio interface, phone, laptop, digital mixer and digital pedal, in chips such as the PCM1808, CS5381 and PCM5102A. Some class-D amplifiers use the same modulator idea to drive their output switches, and SACD stored music directly as a 1-bit sigma-delta stream.",
+  "lab": "Write a first-order modulator in a browser in a few lines: keep an integrator, add (input - lastOutput) each step, output +1 if the integrator is positive, else -1. Feed it a slow sine and plot the bits: dense ones at the peaks, dense minus-ones in the troughs. Average each run of 64 bits, a crude decimator, and the sine comes back. Then run it at 48 kHz on a 100 Hz sine, play the raw bits through Web Audio, and hear the hiss pile up at the top; a BiquadFilterNode low-pass at 2 kHz pulls the tone back out of the hiss.",
+  "mistakes": [
+    "A 1-bit converter isn't 1-bit quality; feedback and oversampling make the bits' average as precise as 20 or more bits in the audio band.",
+    "Noise shaping doesn't remove the noise, it moves it; it still has to be filtered out above the audio band.",
+    "Sigma-delta and delta-sigma are the same thing; both names are in use.",
+    "Oversampling alone doesn't give the big gains; noise shaping in the feedback loop does most of the work.",
+    "Sigma-delta isn't best for everything; its latency and settling make it a poor fit for fast multiplexed scanning, where SAR ADCs win."
+  ],
+  "examples": ["PCM1808", "CS5381", "CS4272 codec", "PCM5102A", "AK4493", "ADS1115"],
+  "needs": ["adc", "dac", "quantisation", "integrator", "comparator"],
+  "lessons": ["adc-dac", "op-amp"],
+  "sources": [
+    { "title": "Analog Devices MT-022: Sigma-delta ADC basics", "href": "https://www.analog.com/media/en/training-seminars/tutorials/MT-022.pdf" },
+    { "title": "Wikipedia: Delta-sigma modulation", "href": "https://en.wikipedia.org/wiki/Delta-sigma_modulation" },
+    { "title": "TI PCM1808 24-bit stereo audio ADC", "href": "https://www.ti.com/product/PCM1808" },
+    { "title": "Analog Devices MT-001: Taking the mystery out of SNR = 6.02N + 1.76 dB", "href": "https://www.analog.com/media/en/training-seminars/tutorials/MT-001.pdf" }
+  ]
+}

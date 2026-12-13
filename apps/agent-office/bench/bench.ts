@@ -7,6 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { $ } from "bun";
+import { check, obj, opt, str } from "@rustybuns/util/guard";
 
 const arg = (k: string, d: number) => { const i = process.argv.indexOf(k); return i > 0 ? Number(process.argv[i + 1]) : d; };
 const RUNS = arg("--runs", 5), MB = arg("--mb", 20);
@@ -63,6 +64,8 @@ const workload = path.join(tmp, "ansi.txt");
   while (size < MB * 1e6) { const l = line(n++); chunks.push(l); size += Buffer.byteLength(l); }
   await Bun.write(workload, chunks.join(""));
 }
+/** A line ptyhost sends: ready, data (with the bytes) or exit. */
+const PtyLine = obj({ t: str(40), data: opt(str(Infinity, { min: 0 })) });
 async function throughput(v: V, i: number) {
   const dir = mkdtempSync(path.join(tmp, `pt-${v}-${i}-`));
   const sock = path.join(dir, "s.sock"), info = path.join(dir, "info.json");
@@ -78,10 +81,10 @@ async function throughput(v: V, i: number) {
     c.on("data", (d: string) => {
       buf += d; let j;
       while ((j = buf.indexOf("\n")) >= 0) {
-        const m = JSON.parse(buf.slice(0, j)); buf = buf.slice(j + 1);
-        if (m.t === "ready") { t0 = performance.now(); c.write(JSON.stringify({ t: "spawn", id: "w", opts: { file: "/bin/cat", args: [workload], cols: 120, rows: 40, cwd: os.homedir(), env: process.env } }) + "\n"); }
-        if (m.t === "data") bytes += Buffer.byteLength(m.data);
-        if (m.t === "exit") { const ms = performance.now() - t0; cpuSec(host.pid).then((c1) => { cpu = c1 - cpu0; resolve({ ms, bytes }); c.end(); }); }
+        const m = check(PtyLine, JSON.parse(buf.slice(0, j))); buf = buf.slice(j + 1);
+        if (m?.t === "ready") { t0 = performance.now(); c.write(JSON.stringify({ t: "spawn", id: "w", opts: { file: "/bin/cat", args: [workload], cols: 120, rows: 40, cwd: os.homedir(), env: process.env } }) + "\n"); }
+        if (m?.t === "data") bytes += Buffer.byteLength(m.data ?? "");
+        if (m?.t === "exit") { const ms = performance.now() - t0; cpuSec(host.pid).then((c1) => { cpu = c1 - cpu0; resolve({ ms, bytes }); c.end(); }); }
       }
     });
     c.on("connect", () => c.write(JSON.stringify({ t: "hello", token: "t" }) + "\n"));

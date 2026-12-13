@@ -3,6 +3,7 @@
 // may face the internet on the edge, so everything that arrives is sanitized.
 import { readChannels, type ChannelDsp } from "@rustybuns/gear/crossover";
 import { arr, Bad, bool, check, int, maybe, nul, num, obj, oneOf, opt, raw, str, type Guard } from "@rustybuns/util/guard";
+import { beats as stampBeats, Stamp, Stamps, stampKeys } from "./stamps.ts";
 import { EQ_LANES, clampEqLane, eqLaneBand, sanitizeEq, type EqDoc } from "./engine/eq.ts";
 import { TrackAmp } from "./amp/track-amp.ts";
 import { BoardRig } from "./amp/board-rig.ts";
@@ -13,9 +14,10 @@ import { ClipGuard, MAX_CLIPS, MAX_TAKES, MIN_CLIP_FRAMES, TAKE_RATE, TakeBytesG
 import { ROOM_M } from "./studio.ts";
 import { TierNameGuard, type Session } from "./tiers.ts";
 import { Instrument, MAX_MADE } from "./studio/made.ts";
+import { Added, AddedList } from "./studio/addables.ts";
 import { cleanAvatar, type Avatar } from "@rustybuns/util/avatar";
 import { SYSTEM_IDS, TOPS_ON, type SystemId, type TopsOn } from "@rustybuns/gear";
-import { Studio } from "./studio/builder.ts";
+import { FIELD_M, Studio } from "./studio/builder.ts";
 import { sameLights, StageLights } from "./studio/stage-lights.ts";
 import type { StudioDef } from "./studio/room.ts";
 import { RUNG, type Rung } from "./rewind.ts";
@@ -63,6 +65,8 @@ export interface TrackDoc {
 /**
  * space: the reverb and delay send after the engine, 0 dry to 1 drenched (src/engine/space.ts).
  * squash: the multiband up/down compressor on the master, 0 off to 1 over the top (src/engine/squash.ts).
+ * warmth: the mix chain before it (room on the sends, tape, width, glue; src/engine/warmth.ts), 0 off to 1; only there above 0.
+ *   A new project from the app starts at WARMTH (newProject); one saved before it has none, and plays as it did.
  * eq: Shape, the master EQ before it: a slot per band, null when empty (src/engine/eq.ts).
  * eqAuto: its automation, a lane per band and setting (eqLane), only on bands that are there.
  * eqLinear: Shape in linear phase (src/engine/linear.ts), only there when on.
@@ -74,19 +78,21 @@ export interface TrackDoc {
  * tops: what the rig's tops sit on (the subs, a pole over the subs, their own stands): the event's (Stage Builder, #6053), which the owner edits in the jam room's Settings; only there once set.
  * master: the room's level, dB (MASTER_MIN to 0), on top of each listener's own; set from the remote (src/remote/), only there below 0. A bounce leaves it out.
  * song: song mode (src/song.ts), the loop as a chain of patterns, bars × chain slots long; only there when on.
+ * stamps: the stamp that set each last-writer-wins thing (src/stamps.ts), while a sesh is on; the World drops them when the room empties.
  */
-export interface Project { v: 1; bpm: number; swing: number; space: number; squash: number; master?: number; eq: EqDoc; eqAuto?: Lane[]; eqLinear?: boolean; bars: number; tracks: TrackDoc[]; instruments?: Instrument[]; desk?: SeshDesk; studio?: string; rig?: SystemId; tops?: Tops; crossover?: Amps; built?: StudioDef; lights?: StageLights; song?: Song }
+export interface Project { v: 1; bpm: number; swing: number; space: number; squash: number; warmth?: number; master?: number; eq: EqDoc; eqAuto?: Lane[]; eqLinear?: boolean; bars: number; tracks: TrackDoc[]; instruments?: Instrument[]; desk?: SeshDesk; studio?: string; rig?: SystemId; tops?: Tops; crossover?: Amps; built?: StudioDef; lights?: StageLights; song?: Song; added?: Added[]; stamps?: Record<string, Stamp> }
 /** The PA's amp channels as set, and which boxes' they are. */
 export type Amps = { rig: string; bands: ChannelDsp[] };
 
 export type Op =
-  | { t: "param"; track: number; i: number; v: number }
-  | { t: "notes"; track: number; notes: Note[] }
-  | { t: "auto"; track: number; lanes: Lane[] }
-  | { t: "track"; track: number; mute?: boolean; solo?: boolean; name?: string }
-  | { t: "global"; bpm?: number; swing?: number; space?: number; squash?: number; bars?: number; master?: number }
+  // `s`: when and by whose place in the queue a last-writer-wins edit was made (src/stamps.ts); it goes on only if that beats the groove's
+  | { t: "param"; track: number; i: number; v: number; s?: Stamp }
+  | { t: "notes"; track: number; notes: Note[]; s?: Stamp }
+  | { t: "auto"; track: number; lanes: Lane[]; s?: Stamp }
+  | { t: "track"; track: number; mute?: boolean; solo?: boolean; name?: string; s?: Stamp }
+  | { t: "global"; bpm?: number; swing?: number; space?: number; squash?: number; warmth?: number; bars?: number; master?: number; s?: Stamp }
   /** Shape on the master, or with `track` that track's own. */
-  | { t: "eq"; bands: EqDoc; track?: number }
+  | { t: "eq"; bands: EqDoc; track?: number; s?: Stamp }
   | { t: "eqAuto"; lanes: Lane[] }
   | { t: "eqPhase"; linear: boolean }
   /** A recorded take onto a track (its chunks went first), or null to take it off. */
@@ -115,6 +121,8 @@ export type Op =
   | { t: "setup"; tops: Tops }
   /** The room's light desk as it's set now (src/studio/stage-lights.ts): for whoever holds the lights grant. */
   | { t: "lights"; lights: StageLights }
+  /** What the room has added to it (studio/addables.ts) as it is now: a thing put in, or one taken away. */
+  | { t: "added"; added: Added[] }
   /** The PA's amp channels (an amp's DSP moved, mix), or null to put them back to the preset. */
   | { t: "crossover"; amps: Amps | null }
   /** Song mode: the patterns each slot plays (the first time, the loop as it is becomes pattern A), or null to leave it (the notes stay). */
@@ -225,13 +233,14 @@ const bad = (why: string): never => { throw new Bad(why); };
 const CHANNELS = (v: unknown): ChannelDsp[] => readChannels(v) ?? bad("amp channels");
 const AMPS = obj({ rig: str(200), bands: CHANNELS });
 const ampsOf = (v: unknown): { crossover?: Amps } => { const a = check(AMPS, v); return a ? { crossover: a } : {}; };
-const PROJECT = obj({ crossover: raw, tracks: arr(raw, TRACKS, { min: 1 }), bars: raw, bpm: num(40, 240, 120), swing: num(0, 0.6, 0), space: num(0, 1, 0), squash: num(0, 1, 0), master: num(MASTER_MIN, 0, 0), eq: raw, eqAuto: raw, eqLinear: bool(false), instruments: raw, desk: raw, studio: raw, rig: raw, tops: raw, built: raw, lights: raw, song: raw });
+const PROJECT = obj({ crossover: raw, tracks: arr(raw, TRACKS, { min: 1 }), bars: raw, bpm: num(40, 240, 120), swing: num(0, 0.6, 0), space: num(0, 1, 0), squash: num(0, 1, 0), warmth: num(0, 1, 0), master: num(MASTER_MIN, 0, 0), eq: raw, eqAuto: raw, eqLinear: bool(false), instruments: raw, desk: raw, studio: raw, rig: raw, tops: raw, built: raw, lights: raw, song: raw, added: raw, stamps: raw });
 /** A studio's id, as the rooms name them. */
 const STUDIO_ID = (v: unknown) => (typeof v === "string" && /^[a-z0-9-]{1,64}$/.test(v) ? v : bad("a studio id"));
 const studioOf = (v: unknown): { studio?: string } => { const id = check(STUDIO_ID, v); return id ? { studio: id } : {}; };
 const builtOf = (v: unknown): { built?: StudioDef } => { const b = check(Studio, v); return b ? { built: b } : {}; };
 const rigOf = (v: unknown): { rig?: SystemId } => { const id = check(oneOf(SYSTEM_IDS), v); return id ? { rig: id } : {}; };
 const lightsOf = (v: unknown): { lights?: StageLights } => { const l = check(StageLights, v); return l ? { lights: l } : {}; };
+const addedOf = (v: unknown): { added?: Added[] } => { const a = check(AddedList, v ?? []); return a?.length ? { added: a } : {}; };
 const setupOf = (v: { tops?: unknown }): { tops?: Tops } => { const t = check(oneOf(TOPS), v.tops); return t ? { tops: t } : {}; };
 
 export function sanitize(x: unknown): Project | null {
@@ -242,7 +251,7 @@ export function sanitize(x: unknown): Project | null {
   const tracks = [...p.tracks, ...Array.from({ length: TRACKS - p.tracks.length }, () => ({ kind: "synth" }))];
   const eq = sanitizeEq(p.eq);
   const song = songOf(p.song, bars).song;
-  const out: Project = { v: 1, bpm: p.bpm, swing: p.swing, space: p.space, squash: p.squash, ...masterOf(p.master), eq, ...eqAutoOf(sanitizeEqAuto(p.eqAuto, beats, eq)), ...linearOf(p.eqLinear), bars, tracks: fitTakes(tracks.map((v, ti) => track(v, ti, beats))), ...madeOf(arr(Instrument, MAX_MADE, { drop: true })(p.instruments ?? [])), ...deskOf(check(SeshDesk, p.desk) ?? emptySeshDesk()), ...studioOf(p.studio), ...rigOf(p.rig), ...setupOf(p), ...ampsOf(p.crossover), ...builtOf(p.built), ...lightsOf(p.lights), ...songOf(p.song, bars) };
+  const out: Project = { v: 1, bpm: p.bpm, swing: p.swing, space: p.space, squash: p.squash, ...warmthOf(p.warmth), ...masterOf(p.master), eq, ...eqAutoOf(sanitizeEqAuto(p.eqAuto, beats, eq)), ...linearOf(p.eqLinear), bars, tracks: fitTakes(tracks.map((v, ti) => track(v, ti, beats))), ...madeOf(arr(Instrument, MAX_MADE, { drop: true })(p.instruments ?? [])), ...deskOf(check(SeshDesk, p.desk) ?? emptySeshDesk()), ...studioOf(p.studio), ...rigOf(p.rig), ...setupOf(p), ...ampsOf(p.crossover), ...builtOf(p.built), ...lightsOf(p.lights), ...addedOf(p.added), ...songOf(p.song, bars), ...stampsOf(p.stamps) };
   return song ? laidOut(out, song, song) : out;
 }
 
@@ -264,6 +273,7 @@ const deskOf = (d: SeshDesk): { desk?: SeshDesk } => (plainSeshDesk(d) ? {} : { 
 
 /** The room's level only below 0 dB, so a groove nobody turned down reads as before it had the field. */
 const masterOf = (db: number): { master?: number } => (db < 0 ? { master: db } : {});
+const warmthOf = (w: number | undefined): { warmth?: number } => (w ? { warmth: w } : {});
 
 /** instruments only when there are some, so a groove nobody made one in reads as it did, one per track. */
 function madeOf(list: Instrument[]): { instruments?: Instrument[] } {
@@ -361,12 +371,12 @@ const TRACK = int(0, TRACKS - 1), real = num(-Infinity, Infinity);
 const PROJ = (v: unknown) => sanitize(v) ?? bad("a project");
 // An edit off the wire: each field its type; apply() still fits values to the project (loop length, param ranges).
 const OPS: Guard<Op>[] = [
-  obj({ t: tag("param"), track: TRACK, i: int(0, NPARAMS - 1), v: real }),
-  obj({ t: tag("notes"), track: TRACK, notes: (v: unknown) => sanitizeNotes(v, MAX_BARS * BEATS_PER_BAR) }),
-  obj({ t: tag("auto"), track: TRACK, lanes: (v: unknown) => sanitizeLanes(v, MAX_BARS * BEATS_PER_BAR) }),
-  obj({ t: tag("track"), track: TRACK, mute: maybe(bool()), solo: maybe(bool()), name: maybe(str(Infinity, { min: 0 })) }),
-  obj({ t: tag("global"), bpm: maybe(real), swing: maybe(real), space: maybe(real), squash: maybe(real), bars: maybe(BARS), master: maybe(real) }),
-  obj({ t: tag("eq"), bands: sanitizeEq, track: maybe(TRACK) }),
+  obj({ t: tag("param"), track: TRACK, i: int(0, NPARAMS - 1), v: real, s: opt(Stamp) }),
+  obj({ t: tag("notes"), track: TRACK, notes: (v: unknown) => sanitizeNotes(v, MAX_BARS * BEATS_PER_BAR), s: opt(Stamp) }),
+  obj({ t: tag("auto"), track: TRACK, lanes: (v: unknown) => sanitizeLanes(v, MAX_BARS * BEATS_PER_BAR), s: opt(Stamp) }),
+  obj({ t: tag("track"), track: TRACK, mute: maybe(bool()), solo: maybe(bool()), name: maybe(str(Infinity, { min: 0 })), s: opt(Stamp) }),
+  obj({ t: tag("global"), bpm: maybe(real), swing: maybe(real), space: maybe(real), squash: maybe(real), warmth: maybe(real), bars: maybe(BARS), master: maybe(real), s: opt(Stamp) }),
+  obj({ t: tag("eq"), bands: sanitizeEq, track: maybe(TRACK), s: opt(Stamp) }),
   obj({ t: tag("eqAuto"), lanes: (v: unknown) => sanitizeLanes(v, MAX_BARS * BEATS_PER_BAR, EQ_AUTO) }),
   obj({ t: tag("eqPhase"), linear: bool() }),
   obj({ t: tag("take"), track: TRACK, take: nul(takeRef(MAX_BARS * BEATS_PER_BAR)) }),
@@ -382,6 +392,7 @@ const OPS: Guard<Op>[] = [
   obj({ t: tag("rig"), id: oneOf(SYSTEM_IDS) }),
   obj({ t: tag("setup"), tops: oneOf(TOPS) }),
   obj({ t: tag("lights"), lights: StageLights }),
+  obj({ t: tag("added"), added: AddedList }),
   obj({ t: tag("crossover"), amps: nul((v: unknown) => AMPS(v)) }),
   obj({ t: tag("song"), chain: nul(Chain) }),
   obj({ t: tag("replace"), project: PROJ }),
@@ -412,6 +423,11 @@ export type Live =
   | { t: "body"; at: number[]; yaw: number; seat?: string; room?: "gear" }
   /** Who they look like in the jam room: their eqosys avatar and name, said on joining and when someone new comes in. */
   | { t: "wear"; avatar: Avatar; name: string }
+  /**
+   * They set off walking to (x, z) (src/studio/marks.ts): everyone walks them there on their own screen, so a trip is one
+   * message, not ten a second. `yaw`: the way they face on arriving. Their body follows when they get there (or stop).
+   */
+  | { t: "go"; to: number[]; yaw?: number; run?: boolean }
   /**
    * Their guitar is plugged into this track (-1: straight in, no amp), or unplugged (null): its sound comes by WebRTC
    * (src/guitar.ts). `mic`: it's their voice, from the vocal booth's mic, straight in.
@@ -451,6 +467,12 @@ const MIDI = int(0, 127);
 const STAMP = num(0, 1e13);
 const LESSON_ID = str(24, { re: /^[a-z]+$/ });
 const SOUND_CHARS =Math.ceil((SOUND_MAX_FRAMES * 2 * 4) / 3);
+const BODY_ON = obj({ t: tag("body"), at: arr(num(-FIELD_M, FIELD_M), 3, { min: 3 }), yaw: num(-Math.PI * 2, Math.PI * 2), seat: opt(str(24, { re: /^[a-z0-9-]+$/ })), room: opt(oneOf(["gear"])) });
+/** A body reaches the biggest field a studio can be built on; one in the gear room stays inside that room's walls. */
+const BODY = (v: unknown) => {
+  const b = BODY_ON(v);
+  return b.room === "gear" && b.at.some((n) => Math.abs(n) > ROOM_M) ? bad("a spot inside the gear room") : b;
+};
 const LIVE: Guard<Exclude<Live, DeckSay | DeckPress | MixSay>>[] = [
   obj({ t: tag("on"), track: TRACK, midi: MIDI, vel: num(0, 1, 0.8), b: opt(STAMP) }),
   obj({ t: tag("off"), track: TRACK, midi: MIDI, b: opt(STAMP) }),
@@ -458,7 +480,8 @@ const LIVE: Guard<Exclude<Live, DeckSay | DeckPress | MixSay>>[] = [
   obj({ t: tag("repeat"), beats: num(0, BEATS_PER_BAR, 0), b: opt(STAMP) }),
   obj({ t: tag("play") }), obj({ t: tag("stop") }),
   obj({ t: tag("cursor"), x: num(0, 1, 0), y: num(0, 1, 0) }),
-  obj({ t: tag("body"), at: arr(num(-ROOM_M, ROOM_M), 3, { min: 3 }), yaw: num(-Math.PI * 2, Math.PI * 2), seat: opt(str(24, { re: /^[a-z0-9-]+$/ })), room: opt(oneOf(["gear"])) }),
+  BODY,
+  obj({ t: tag("go"), to: arr(num(-FIELD_M, FIELD_M), 2, { min: 2 }), yaw: opt(num(-Math.PI * 2, Math.PI * 2)), run: opt(bool()) }),
   obj({ t: tag("wear"), avatar: (v: unknown) => cleanAvatar(v) ?? bad("an avatar"), name: str(40, { min: 0, dflt: "" }) }),
   obj({ t: tag("guitar"), track: nul(int(-1, TRACKS - 1)), mic: opt(bool()), rig: opt(BoardRig) }),
   obj({ t: tag("plugin"), track: TRACK, name: nul(str(500)) }),
@@ -471,7 +494,7 @@ const LIVE_EVENT = (v: unknown): Live => LIVE.reduce<Live | null>((got, g) => go
 
 /** A held room still passes these, so a guest's notes, stutter and bend are let go everywhere. */
 export const lettingGo = (e: Live) =>
-  e.t === "off" || (e.t === "guitar" && e.track === null) || (e.t === "plugin" && e.name === null) || (e.t === "pa" && !e.on) || (e.t === "rec" && !e.on) || e.t === "cursor" || e.t === "body" || e.t === "wear" || e.t === "lesson" || (e.t === "repeat" && e.beats === 0) || (e.t === "bend" && e.semis === 0);
+  e.t === "off" || (e.t === "guitar" && e.track === null) || (e.t === "plugin" && e.name === null) || (e.t === "pa" && !e.on) || (e.t === "rec" && !e.on) || e.t === "cursor" || e.t === "body" || e.t === "go" || e.t === "wear" || e.t === "lesson" || (e.t === "repeat" && e.beats === 0) || (e.t === "bend" && e.semis === 0);
 
 /**
  * Who may change a sesh. Whoever made it is its maker (a key kept in their browser). Free, the
@@ -528,8 +551,36 @@ const SERVER: Guard<ServerMsg>[] = [
 export const decodeClient = (v: unknown): ClientMsg | null => CLIENT.reduce<ClientMsg | null>((got, g) => got ?? check(g, v), null);
 export const decodeServer = (v: unknown): ServerMsg | null => SERVER.reduce<ServerMsg | null>((got, g) => got ?? check(g, v), null);
 
-/** Pure: returns a new project, or the same one if the op is invalid. */
+/**
+ * Pure: returns a new project, or the same one if the op is invalid. A stamped edit (src/stamps.ts) sets only what
+ * its stamp beats the groove's on, and keeps its stamp there; one that beats nothing is the same project back. An
+ * unstamped one (an agent, an older page, a page whose clock isn't known yet) goes on as ever and clears the stamps it covers.
+ */
 export function apply(p: Project, op: Op): Project {
+  if (op.t !== "param" && op.t !== "global" && op.t !== "track" && op.t !== "eq" && op.t !== "notes" && op.t !== "auto") return applyOp(p, op);
+  const { s, ...bare } = op;
+  const keys = stampKeys(bare), had = p.stamps ?? {};
+  const won = s ? keys.filter((k) => stampBeats(s, had[k.key])) : keys;
+  if (!won.length) return keys.length ? p : applyOp(p, bare);
+  const next = applyOp(p, won.length === keys.length ? bare : only(bare, new Set(won.map((k) => k.field)))), stamps = { ...had };
+  for (const k of won) if (s) stamps[k.key] = s; else delete stamps[k.key];
+  return { ...unstamped(next), ...stampsOf(stamps) };
+}
+
+/** A global or track edit with only the fields it won. */
+function only(op: Op, fields: Set<string | undefined>): Op {
+  const keep = <T extends object>(o: T) => Object.fromEntries(Object.entries(o).filter(([f]) => fields.has(f)));
+  if (op.t === "global") { const { t, ...rest } = op; return { t, ...keep(rest) }; }
+  if (op.t === "track") { const { t, track, ...rest } = op; return { t, track, ...keep(rest) }; }
+  return op;
+}
+
+/** Stamps only while there are some, so a groove nobody edited in a sesh reads as it did. */
+const stampsOf = (v: unknown): { stamps?: Record<string, Stamp> } => { const s = check(Stamps, v) ?? {}; return Object.keys(s).length ? { stamps: s } : {}; };
+/** The groove without its stamps: what the World keeps once the room is empty. */
+export const unstamped = (p: Project): Project => { const { stamps: _, ...rest } = p; return rest; };
+
+function applyOp(p: Project, op: Op): Project {
   switch (op.t) {
     case "param": {
       return withTrack(p, op.track, (t) => {
@@ -571,6 +622,7 @@ export function apply(p: Project, op: Op): Project {
         bars,
       };
       if (op.master !== undefined) { delete next.master; Object.assign(next, masterOf(num(MASTER_MIN, 0, p.master ?? 0)(op.master))); }
+      if (op.warmth !== undefined) { delete next.warmth; Object.assign(next, warmthOf(num(0, 1, p.warmth ?? 0)(op.warmth))); }
       // shrinking the loop drops notes past the new end
       return bars < p.bars ? { ...next, tracks: fitTakes(next.tracks.map((t) => ({ ...t, notes: sanitizeNotes(t.notes, bars * BEATS_PER_BAR) })), bars * BEATS_PER_BAR) } : next;
     }
@@ -634,6 +686,10 @@ export function apply(p: Project, op: Op): Project {
     case "lights": {
       return sameLights(p.lights, op.lights) ? p : { ...p, lights: op.lights };
     }
+    case "added": {
+      const { added: _, ...rest } = p;
+      return { ...rest, ...addedOf(op.added) };
+    }
     case "crossover": {
       const { crossover: _, ...rest } = p;
       return { ...rest, ...ampsOf(op.amps) };
@@ -643,8 +699,8 @@ export function apply(p: Project, op: Op): Project {
       const next = sanitize(op.project);
       if (!next) return p;
       // the amps' DSP is the desk's, not the groove's: an undo leaves it too
-      const { studio: _, rig: __, built: ___, tops: _t, crossover: _x, lights: _l, ...rest } = next;
-      return { ...rest, ...studioOf(p.studio), ...rigOf(p.rig), ...setupOf(p), ...ampsOf(p.crossover), ...builtOf(p.built), ...lightsOf(p.lights) };
+      const { studio: _, rig: __, built: ___, tops: _t, crossover: _x, lights: _l, added: _a, ...rest } = next;
+      return { ...rest, ...studioOf(p.studio), ...rigOf(p.rig), ...setupOf(p), ...ampsOf(p.crossover), ...builtOf(p.built), ...lightsOf(p.lights), ...addedOf(p.added) };
     }
     case "song": {
       if (!op.chain) { const { song: _, ...rest } = p; return rest; }

@@ -1,0 +1,46 @@
+{
+  "id": "oscilloscope",
+  "name": "Oscilloscope",
+  "kind": "component",
+  "unit": "making",
+  "level": "intro",
+  "nephew": "A multimeter tells you one number. An oscilloscope draws a picture: it shows how the voltage goes up and down over time, like a heart monitor in a hospital show, but fast enough to draw every wiggle of a guitar note. You can actually see sound.",
+  "pitch": "The oscilloscope turns invisible signals into pictures, which is the moment many students first understand frequency, amplitude, clipping and noise. It is essential for audio work and digital debugging, and learning its settings teaches sampling, bandwidth and grounding in a hands-on way.",
+  "how": [
+    "A scope plots voltage up the screen against time across it. Two knobs do most of the work: volts per division sets the vertical scale, and time per division sets how much time fits across the screen. Most screens are 10 divisions wide and 8 tall.",
+    "The trigger is what makes a repeating wave stand still. The scope waits until the signal crosses a chosen level in a chosen direction, then draws, so each sweep starts at the same point in the wave. A jumping, smeared picture almost always means the trigger level is outside the signal or on the wrong channel.",
+    "A modern digital scope samples the input with a fast ADC, stores the samples and draws them. Bandwidth is the frequency where the scope's front end has dropped a signal by 3 dB; a rule of thumb is to buy five times the highest frequency you care about. Rise time is about 0.35 divided by the bandwidth. Sample rate must be well above twice the bandwidth, and deep memory lets you keep that rate on long time scales.",
+    "The probe matters as much as the scope. A 10x probe divides the signal by ten and presents about 10 megohms in parallel with around 10 to 15 picofarads, so it barely loads the circuit. A 1x setting loads it with far more capacitance and cuts bandwidth to a few megahertz. A 10x probe has a small trimmer that must be adjusted on the scope's square-wave test output so corners are square.",
+    "The ground clip of an ordinary probe is connected through the scope's power cord to mains earth. Clip it to a point that isn't at earth potential and you make a short circuit through the probe. This can destroy the probe, the circuit or the scope, and on mains-connected gear it is dangerous. Use a differential probe or an isolated scope instead; never lift the scope's earth.",
+    "Useful features: AC coupling removes the DC so you can zoom on small ripple; cursors and automatic measurements read frequency, peak-to-peak and RMS; math modes subtract channels or show an FFT, a frequency spectrum that turns the scope into a crude spectrum analyser. For audio, keep the bandwidth limit on (often 20 MHz) to hide radio noise."
+  ],
+  "numbers": [
+    { "what": "Screen", "value": "10 divisions wide, 8 tall (typical)" },
+    { "what": "Bandwidth rule of thumb", "value": "5 x the highest frequency of interest" },
+    { "what": "Rise time from bandwidth", "value": "tr = 0.35 / BW", "note": "a 50 MHz scope sees edges no faster than about 7 ns" },
+    { "what": "10x probe loading", "value": "about 10 megohms with 10 to 15 pF" },
+    { "what": "Scope input", "value": "1 megohm in parallel with about 15 to 20 pF" },
+    { "what": "Entry-level bench scope", "value": "50 to 100 MHz, 4 channels, 1 GSa/s" }
+  ],
+  "maths": [
+    { "name": "Frequency from the screen", "formula": "f = 1 / T", "means": "Count the divisions for one cycle, multiply by time per division to get the period T, then invert." },
+    { "name": "Rise time", "formula": "tr = 0.35 / BW", "means": "The fastest edge the scope can show for its bandwidth BW in hertz." },
+    { "name": "Peak to RMS of a sine", "formula": "V rms = Vpp / (2 sqrt(2))", "means": "A sine reading 2.83 V peak to peak is 1 V RMS." }
+  ],
+  "sound": "On a scope you can watch a guitar note decay, see a distortion pedal flatten the tops of a sine wave into clipping, measure a power amp's maximum clean output, spot hum riding on a signal, check a PWM or class-D switching waveform, and read the bits of a MIDI or I2S signal.",
+  "lab": "Connect a 10x probe to the scope's test output and adjust the probe trimmer until the square wave's corners are flat. Then feed a 1 kHz sine from a phone tone generator (through a 3.5 mm breakout) and measure its period, frequency and peak-to-peak voltage. Run it through a simple diode clipper (two 1N4148s back to back with a 4.7 kilohm resistor) and watch the tops flatten as you turn up the volume. Try the FFT mode and see the new harmonics appear.",
+  "mistakes": [
+    "The probe ground clip is not a floating connection; it is tied to mains earth, so clipping it to a live or floating point causes a short.",
+    "A 100 MHz scope does not show 100 MHz signals accurately; they are already 3 dB down (about 30 percent) and their edges are rounded.",
+    "A wobbling picture is usually a trigger setting, not a faulty circuit.",
+    "Forgetting the 10x setting makes every reading ten times wrong; match the scope's probe setting to the probe switch."
+  ],
+  "examples": ["Rigol DS1054Z", "Siglent SDS1104X-E", "Tektronix TBS1052C", "10x passive probe"],
+  "needs": ["multimeter"],
+  "lessons": ["clipping", "soft-hard-clipping", "board-test", "adc-dac"],
+  "sources": [
+    { "title": "SparkFun: How to Use an Oscilloscope", "href": "https://learn.sparkfun.com/tutorials/how-to-use-an-oscilloscope" },
+    { "title": "Wikipedia: Oscilloscope", "href": "https://en.wikipedia.org/wiki/Oscilloscope" },
+    { "title": "MIT OCW 6.002 Circuits and Electronics", "href": "https://ocw.mit.edu/courses/6-002-circuits-and-electronics-spring-2007/" }
+  ]
+}

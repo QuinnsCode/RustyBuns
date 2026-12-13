@@ -90,7 +90,7 @@ const count = (cs: Control[]) => {
 /** The labelled controls the laptop page shows that the phone shows fewer of. */
 export function missingVsLaptop(phone: Audit, ref: Audit) {
   const have = count(phone.controls);
-  return [...count(ref.controls)].map(([label, n]) => ({ label, n, got: have.get(label) ?? 0 })).filter((m) => m.got < m.n);
+  return count(ref.controls).entries().map(([label, n]) => ({ label, n, got: have.get(label) ?? 0 })).filter((m) => m.got < m.n).toArray();
 }
 
 /** Looks at the page until it shows every control the laptop page did, or `waitMs` runs out, and returns the last look.

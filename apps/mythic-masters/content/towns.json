@@ -1,0 +1,76 @@
+{
+  "kits": [
+    {
+      "n": 1,
+      "rooms": ["The gas station", "The diner", "The motel office"],
+      "staff": [
+        { "id": "clerk", "who": "Clerk", "line": "Gas is gas, the maps are free. Whatever's out by {town}, it doesn't buy jerky." },
+        { "id": "cook", "who": "Diner cook", "line": "Coffee's on. If you're here about the sightings, the board's past the end of the counter.", "taken": "Eat something before you go back out. Nobody ever does." },
+        { "id": "manager", "who": "Night manager", "line": "Rooms by the week. Nobody's checked out early since the sightings. Nobody's checked in, either.", "done": "Folks are checking in again. Word gets round when something's been seen to." }
+      ]
+    },
+    {
+      "n": 2,
+      "rooms": ["The company store", "The union hall", "The boarding house"],
+      "staff": [
+        { "id": "clerk", "who": "Store clerk", "line": "Scrip or cash, don't matter to me no more. Whatever's up the hollow past {town}, it ain't been in to settle its tab." },
+        { "id": "cook", "who": "Union steward", "line": "Meeting's over, coffee's still hot. The sightings go on the board by the window, same as the shift notices.", "taken": "You watch yourself up that hollow. We count heads in this hall, and we'd count yours." },
+        { "id": "manager", "who": "Landlady", "line": "Supper's at six and I lock the door at nine. Since that thing started, nobody's argued about the nine.", "done": "The boys are sitting out on the porch again of an evening. I reckon that's your doing." }
+      ]
+    },
+    {
+      "n": 3,
+      "rooms": ["The outfitter", "The cookhouse", "The bunkhouse"],
+      "staff": [
+        { "id": "clerk", "who": "Outfitter", "line": "Wool socks, bug dope, a paddle if you need one. Out past {town} you'll want all three and a fourth thing I don't sell." },
+        { "id": "cook", "who": "Camp cook", "line": "Beans and biscuits, sit where there's room. The board's down the end by the woodbox, where the crew reads it.", "taken": "Take a biscuit for your pocket. The woods don't feed you, and that thing out there sure won't." },
+        { "id": "manager", "who": "Bunkhouse boss", "line": "Bunks are first come. Lately nobody wants the one by the door, and they won't say why.", "done": "Crew's sleeping through the night again. First time since the frost. Somebody owes you a beer." }
+      ]
+    },
+    {
+      "n": 4,
+      "rooms": ["The bait shop", "The chowder house", "The ferry office"],
+      "staff": [
+        { "id": "clerk", "who": "Bait seller", "line": "Herring's fresh, the coffee isn't. Whatever's in the timber past {town}, it doesn't come in for either." },
+        { "id": "cook", "who": "Chowder cook", "line": "Clam or salmon, bread bowl's extra. The board's past the end of the counter, under the tide table.", "taken": "Take a cup for the road. It's wet out there, and it's wetter where you're going." },
+        { "id": "manager", "who": "Ferry agent", "line": "Boats run on the hour if the fog lets them. Nobody's waited out on the dock after dark since the sightings.", "done": "Folks are waiting out on the dock again. The fog's just fog now." }
+      ]
+    },
+    {
+      "n": 5,
+      "rooms": ["The tackle shop", "The keeper's kitchen", "The boathouse"],
+      "staff": [
+        { "id": "clerk", "who": "Tackle shop owner", "line": "Walleye's biting off the point. Whatever's been on the shore past {town}, it took a whole stringer and left the hook." },
+        { "id": "cook", "who": "Lighthouse keeper", "line": "Kettle's on, the lamp's lit. The board's on the wall by the stove, where the weather goes.", "taken": "I'll keep the light turned your way tonight. Watch for it when you come back in." },
+        { "id": "manager", "who": "Boat builder", "line": "Hulls in for the winter. Something's been scratching at the big door at night, and it isn't the wind.", "done": "Big door's quiet. I'm sleeping in the loft again, not by it with a pike pole." }
+      ]
+    },
+    {
+      "n": 6,
+      "rooms": ["The rock shop", "The roadside cafe", "The motor court office"],
+      "staff": [
+        { "id": "clerk", "who": "Rockhound", "line": "Geodes a dollar, crack your own. Whatever's walking the wash past {town}, it leaves prints I can't place in any book I've got." },
+        { "id": "cook", "who": "Cafe cook", "line": "Pie's cherry, coffee's free with it. Sightings go on the board by the end of the counter, past the sugar.", "taken": "Fill your water at the tap out back. Twice. The desert doesn't care what you're hunting." },
+        { "id": "manager", "who": "Court manager", "line": "Twelve units and the sign's still lit. Folks pull in, hear the talk, and pull back out.", "done": "No vacancy tonight. First time all year. Guess the talk changed." }
+      ]
+    },
+    {
+      "n": 7,
+      "rooms": ["The bait and ice", "The crawfish shack", "The dance hall"],
+      "staff": [
+        { "id": "clerk", "who": "Bait-and-ice man", "line": "Ice by the bag, crickets by the scoop. Whatever's out in the cypress past {town}, it took a whole cooler and closed the lid after." },
+        { "id": "cook", "who": "Boil cook", "line": "Pot's on, mudbugs and corn. The board's on the back wall, cher, mind the newspaper.", "taken": "Eat first, then go. Nobody chases nothing in that swamp on an empty belly." },
+        { "id": "manager", "who": "Accordion player", "line": "Band plays Saturdays. Last two, half the room went home before the waltz.", "done": "Whole room stayed for the waltz Saturday. They were talking about you between songs." }
+      ]
+    },
+    {
+      "n": 8,
+      "rooms": ["The general store", "The fiddle hall", "The float outfitter"],
+      "staff": [
+        { "id": "clerk", "who": "Storekeeper", "line": "Flour, nails, night crawlers, the mail. Whatever's up the holler past {town}, it got into the smokehouse and didn't pay." },
+        { "id": "cook", "who": "Fiddler", "line": "Pull up a bench, we play till the strings give out. The board's on the back wall, the far side from the bandstand.", "taken": "I'll play one slow for you tonight. Come back and hear the fast one." },
+        { "id": "manager", "who": "Float outfitter", "line": "Canoes by the day. Folks have been coming off the river early, and they won't say what they heard.", "done": "Every canoe's out on the river today. That's a good sign round here." }
+      ]
+    }
+  ]
+}

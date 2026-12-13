@@ -17,7 +17,9 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import type { BunPlugin } from "bun";
+import { arr, check, field, maybe, num, obj, rec, str, type Guard, type Of } from "@rustybuns/shell-bun/guard";
 import type { DesktopOs } from "./config.ts";
+import { readManifest } from "./manifest.ts";
 
 /** Which OS-arch a .node file loads on, from its header; [] when it isn't a binary we know. */
 export function addonPlatforms(bytes: Uint8Array): DesktopOs[] {
@@ -74,7 +76,7 @@ function nativeFiles(dir: string, depth = 0): string[] {
 }
 
 const LOOKUP_NS = "rb-addon-";
-const pkgName = (dir: string) => { try { const { name } = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")); return typeof name === "string" ? name : basename(dir); } catch { return basename(dir); } };
+const pkgName = (dir: string) => readManifest(dir)?.name ?? basename(dir);
 const headerOf = (f: string) => { try { return addonPlatforms(readFileSync(f)); } catch { return []; } };
 /** A DesktopOs as Node names it (process.platform-process.arch), as prebuilds/ dirs are named. */
 const nodeTag = (t: DesktopOs) => t.replace(/^windows-/, "win32-");
@@ -89,15 +91,29 @@ export interface TargetLookup { pkg: string; files: string[]; missing: DesktopOs
 /** Where fetched prebuilds are kept between builds. */
 const DEFAULT_CACHE = "node_modules/.cache/rustybuns/addons";
 
-/** A .tar.gz at `url`, unpacked into `dest` (cached: a second build doesn't fetch it); null when it isn't there. */
-export async function fetchTarball(url: string, dest: string, strip = 0): Promise<string | null> {
+/** The bytes' Subresource Integrity string in `want`'s algorithm (sha512 by default), as npm and bun.lock write it. */
+export function sri(bytes: Uint8Array, want = "sha512-"): string {
+  const alg = /^sha(256|384|512)-/.exec(want)?.[1] ?? "512";
+  return `sha${alg}-${new Bun.CryptoHasher(`sha${alg}` as "sha512").update(bytes).digest("base64")}`;
+}
+
+/**
+ * A .tar.gz at `url`, unpacked into `dest` (cached: a second build doesn't fetch it); null when it isn't there.
+ * `integrity` is what the bytes must hash to (an SRI string): anything else is refused before tar reads it.
+ * With a function, it's asked once the bytes are in, with their hash (a pin file records the first one).
+ */
+export async function fetchTarball(url: string, dest: string, strip = 0, integrity?: string | ((got: string) => string | null)): Promise<string | null> {
   if (existsSync(join(dest, ".rb-fetched"))) return dest;
   const r = await fetch(url).catch(() => null);
   if (!r?.ok) return null;
+  const bytes = new Uint8Array(await r.arrayBuffer());
+  const want = typeof integrity === "function" ? integrity(sri(bytes)) : integrity;
+  if (!want) throw new Error(`fetching ${url}: nothing to check it against, so it isn't unpacked`);
+  if (sri(bytes, want) !== want) throw new Error(`fetching ${url}: its hash isn't ${want}, so it isn't unpacked (a changed release, or a bad mirror)`);
   rmSync(dest, { recursive: true, force: true });
   mkdirSync(dest, { recursive: true });
   const tgz = dest + ".tgz";
-  writeFileSync(tgz, new Uint8Array(await r.arrayBuffer()));
+  writeFileSync(tgz, bytes);
   const x = Bun.spawnSync(["tar", "-xzf", tgz, "-C", dest, ...(strip ? [`--strip-components=${strip}`] : [])], { stdout: "ignore", stderr: "pipe" });
   rmSync(tgz, { force: true });
   if (x.exitCode !== 0) { rmSync(dest, { recursive: true, force: true }); throw new Error(`unpacking ${url}: ${x.stderr.toString().trim()}`); }
@@ -105,7 +121,20 @@ export async function fetchTarball(url: string, dest: string, strip = 0): Promis
   return dest;
 }
 
-const readPkg = (dir: string): Record<string, any> => { try { return JSON.parse(readFileSync(join(dir, "package.json"), "utf8")); } catch { return {}; } };
+const text = str(Infinity, { min: 0 });
+/** `repository` as its URL: npm takes a bare string or `{ url }`. */
+const repoUrl: Guard<string> = (v) => (typeof v === "string" ? v : text(field(v, "url")));
+/** The package.json fields the addon lookups read; a field of the wrong shape reads as left out. */
+const PackageJson = obj({
+  name: maybe(text), version: maybe(text), repository: maybe(repoUrl),
+  binary: maybe(obj({ host: maybe(text), remote_path: maybe(text), package_name: maybe(text), napi_versions: maybe(arr(num(0, Infinity), Infinity, { drop: true })) })),
+  scripts: maybe(obj({ install: maybe(text) })),
+  dependencies: maybe(rec(text)), optionalDependencies: maybe(rec(text)),
+});
+type PackageJson = Of<typeof PackageJson>;
+const packageJson = (v: unknown): PackageJson => check(PackageJson, v) ?? {};
+
+const readPkg = (dir: string): PackageJson => { try { return packageJson(JSON.parse(readFileSync(join(dir, "package.json"), "utf8"))); } catch { return {}; } };
 
 /** A package `name` as node would find it from `from`: in a node_modules dir at or above it. */
 function findPackage(from: string, name: string): string | null {
@@ -116,10 +145,52 @@ function findPackage(from: string, name: string): string | null {
   }
 }
 
-/** An npm package's tarball, from the registry npm uses (npm_config_registry), unpacked into the cache. */
-function fetchNpm(name: string, version: string, cache: string) {
+/** The registry's record of one version: only its tarball's hash is read. */
+const NPM_VERSION = obj({ dist: obj({ integrity: str(200, { re: /^sha(256|384|512)-[A-Za-z0-9+/=]+$/ }) }) });
+const PINS = rec(str(200), 10_000);
+
+/** `name@version`'s integrity in the nearest bun.lock at or above `from` (bun locks every platform's optional package), or null. */
+export function lockedIntegrity(from: string, name: string, version: string): string | null {
+  const entry = new RegExp(`\\[\\s*${JSON.stringify(`${name}@${version}`).replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")},[^\\n]*"(sha512-[A-Za-z0-9+/=]+)"\\s*\\]`);
+  for (let d = resolve(from); ; d = dirname(d)) {
+    if (existsSync(join(d, "bun.lock"))) { const m = entry.exec(readFileSync(join(d, "bun.lock"), "utf8")); if (m) return m[1]!; }
+    if (dirname(d) === d) return null;
+  }
+}
+
+/** An npm package's tarball, from the registry npm uses (npm_config_registry), unpacked into the cache once its hash
+ *  matches bun.lock's, or else the registry's own record of it. */
+async function fetchNpm(name: string, version: string, cache: string, from: string) {
   const registry = (process.env.npm_config_registry || "https://registry.npmjs.org").replace(/\/$/, "");
-  return fetchTarball(`${registry}/${name}/-/${name.split("/").pop()}-${version}.tgz`, join(cache, "npm", `${name}@${version}`), 1);
+  const dest = join(cache, "npm", `${name}@${version}`);
+  if (existsSync(join(dest, ".rb-fetched"))) return dest;     // checked when it was fetched: no registry call
+  let want = lockedIntegrity(from, name, version);
+  if (!want) {
+    const meta: unknown = await fetch(`${registry}/${name.replace("/", "%2f")}/${version}`).then((r) => r.ok ? r.json() : null, () => null);
+    want = check(NPM_VERSION, meta)?.dist.integrity ?? null;
+  }
+  return fetchTarball(`${registry}/${name}/-/${name.split("/").pop()}-${version}.tgz`, dest, 1, want ?? undefined);
+}
+
+/** Where a build pins the hash of each prebuilt it fetched, beside the app like a lockfile: commit it. */
+export const ADDON_PINS = "rustybuns-addons.lock.json";
+
+/** The pin for `url` in `file`, recorded as `got` the first time (trust on first fetch, then held to it). */
+export function pinned(file: string, url: string, got: string): string {
+  let text: string | null = null;
+  try { text = readFileSync(file, "utf8"); } catch {}
+  let pins: Record<string, string> = {};
+  if (text !== null) {
+    let v: unknown = null;
+    try { v = JSON.parse(text); } catch {}
+    const ok = check(PINS, v);
+    if (!ok) throw new Error(`${file} isn't a map of URL to hash: fix or delete it`);
+    pins = ok;
+  }
+  if (pins[url]) return pins[url]!;
+  pins[url] = got;
+  writeFileSync(file, JSON.stringify(Object.fromEntries(Object.entries(pins).sort(([a], [b]) => a.localeCompare(b))), null, 2) + "\n");
+  return got;
 }
 
 /**
@@ -127,30 +198,31 @@ function fetchNpm(name: string, version: string, cache: string) {
  * npm_config_<name>_binary_host(_mirror) mirror, else the package's binary.host, else its GitHub
  * release. The ABI is the building Bun's, which is the one the binary runs.
  */
-export function prebuildUrl(pkg: Record<string, any>, t: DesktopOs): string | null {
+export function prebuildUrl(json: unknown, t: DesktopOs): string | null {
+  const pkg = packageJson(json);
   const name = String(pkg.name).replace(/^@[^/]+\//, ""), [platform, arch] = nodeTag(t).split("-") as [string, string];
   const file = "{name}-v{version}-{runtime}-v{abi}-{platform}{libc}-{arch}.tar.gz";
   const key = String(pkg.name).replace(/[^a-zA-Z0-9]+/g, "_");
   const mirror = process.env[`npm_config_${key}_binary_host_mirror`] || process.env[`npm_config_${key}_binary_host`];
   let template: string;
   if (mirror) template = `${mirror.replace(/\/$/, "")}/{tag_prefix}{version}/${file}`;
-  else if (pkg.binary?.host) template = [pkg.binary.host, pkg.binary.remote_path, pkg.binary.package_name || file].filter(Boolean).map((s: string) => s.replace(/\/$/, "")).join("/");
+  else if (pkg.binary?.host) template = [pkg.binary.host, pkg.binary.remote_path, pkg.binary.package_name || file].flatMap((s) => (s ? [s.replace(/\/$/, "")] : [])).join("/");
   else {
-    const repo = typeof pkg.repository === "string" ? pkg.repository : pkg.repository?.url;
+    const repo = pkg.repository;
     const m = repo && /github(?:\.com[/:]|:)([^/]+\/[^/#]+?)(?:\.git)?(?:#.*)?$/.exec(repo);
     if (!m) return null;
     template = `https://github.com/${m[1]}/releases/download/{tag_prefix}{version}/${file}`;
   }
   // `prebuild-install -r napi` (sqlite3): an N-API build, the newest of binary.napi_versions Bun has.
-  const napis: number[] = (pkg.binary?.napi_versions ?? []).filter((v: number) => v <= Number(process.versions.napi));
+  const napis = (pkg.binary?.napi_versions ?? []).filter((v) => v <= Number(process.versions.napi));
   const napi = /(-r|--runtime)[ =]napi\b/.test(pkg.scripts?.install ?? "") ? (napis.length ? Math.max(...napis) : Number(process.versions.napi)) : null;
-  const vars: Record<string, string> = { name, package_name: name, version: pkg.version, runtime: napi ? "napi" : "node", abi: String(napi ?? process.versions.modules),
+  const vars: Record<string, string> = { name, package_name: name, version: pkg.version ?? "", runtime: napi ? "napi" : "node", abi: String(napi ?? process.versions.modules),
     platform, libc: "", arch, tag_prefix: "v", configuration: "Release" };
   return template.replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? "");
 }
 
 /** Whether a package gets its addon from prebuild-install at install time. */
-const usesPrebuildInstall = (pkg: Record<string, any>) => !!(pkg.dependencies?.["prebuild-install"] || /prebuild-install/.test(pkg.scripts?.install ?? ""));
+const usesPrebuildInstall = (pkg: PackageJson) => !!(pkg.dependencies?.["prebuild-install"] || /prebuild-install/.test(pkg.scripts?.install ?? ""));
 
 /**
  * sharp's addon for each target: @img/sharp-<os>-<arch>'s lib/ (the .node, and on Windows its
@@ -164,7 +236,7 @@ export async function sharpFiles(sharpDir: string, targets: DesktopOs[], cache: 
   const libs = (dir: string) => { try { return readdirSync(dir).filter((n) => !/\.(js|json|h)$/.test(n) && statSync(join(dir, n)).isFile()); } catch { return []; } };
   for (const t of targets) {
     const plat = nodeTag(t), addon = `@img/sharp-${plat}`, vips = `@img/sharp-libvips-${plat}`;
-    const get = async (n: string) => findPackage(sharpDir, n) ?? (pins[n] ? await fetchNpm(n, pins[n]!, cache) : null);
+    const get = async (n: string) => findPackage(sharpDir, n) ?? (pins[n] ? await fetchNpm(n, pins[n]!, cache, sharpDir) : null);
     const a = await get(addon), f = a && libs(join(a, "lib")).find((n) => n.endsWith(".node"));
     if (!a || !f || !headerOf(join(a, "lib", f)).includes(t)) { missing.push(t); continue; }
     const v = pins[vips] ? await get(vips) : null;              // Windows has none: the DLLs are in the addon's own lib/
@@ -230,8 +302,8 @@ function packageDir(file: string): string {
  * one file per target and chooses by process.platform-process.arch when it runs; each lookup it
  * writes goes in `found`, with the targets it found no file for.
  */
-export function addonLookups(targets: DesktopOs[], found: TargetLookup[] = [], o: { tree?: string; cache?: string } = {}): BunPlugin {
-  const treeDir = o.tree ?? "native", cache = resolve(o.cache ?? DEFAULT_CACHE);
+export function addonLookups(targets: DesktopOs[], found: TargetLookup[] = [], o: { tree?: string; cache?: string; pins?: string } = {}): BunPlugin {
+  const treeDir = o.tree ?? "native", cache = resolve(o.cache ?? DEFAULT_CACHE), pinFile = resolve(o.pins ?? ADDON_PINS);
   const req = (f: string) => `() => require(${JSON.stringify(f)})`;
   return {
     name: "rustybuns-addon-lookups",
@@ -254,7 +326,7 @@ module.exports = function bindings(o) {
       b.onLoad({ filter: /.*/, namespace: LOOKUP_NS + "node-gyp-build" }, (a) => {
         const pick = targets.map((t) => [t, gypBuildFile(a.path, t)] as const);
         const has = pick.filter((p): p is readonly [DesktopOs, string] => !!p[1]);
-        found.push({ pkg: pkgName(a.path), files: [...new Set(has.map((p) => p[1]))], missing: pick.filter((p) => !p[1]).map((p) => p[0]) });
+        found.push({ pkg: pkgName(a.path), files: [...new Set(has.map((p) => p[1]))], missing: pick.flatMap(([t, f]) => (f ? [] : [t])) });
         return { loader: "js", contents: `const files = {\n${has.map(([t, f]) => `  ${JSON.stringify(nodeTag(t))}: ${req(f)},`).join("\n")}\n};
 module.exports = function load() {
   const k = process.platform + "-" + process.arch;
@@ -270,7 +342,7 @@ module.exports = function load() {
         const dir = dirname(dirname(a.path)), pick = targets.map((t) => [t, [join(dir, "prebuilds", `${nodeTag(t)}.node`), join(dir, "build/Release/better_sqlite3.node")]
           .find((f) => existsSync(f) && headerOf(f).includes(t))] as const);
         const has = pick.filter((p): p is readonly [DesktopOs, string] => !!p[1]);
-        found.push({ pkg: pkgName(dir), files: [...new Set(has.map((p) => p[1]))], missing: pick.filter((p) => !p[1]).map((p) => p[0]), why: "better-sqlite3 looks in prebuilds/<os>-<arch>.node and build/Release" });
+        found.push({ pkg: pkgName(dir), files: [...new Set(has.map((p) => p[1]))], missing: pick.flatMap(([t, f]) => (f ? [] : [t])), why: "better-sqlite3 looks in prebuilds/<os>-<arch>.node and build/Release" });
         return { loader: "js", contents: `const path = require("path");
 const files = {\n${has.map(([t, f]) => `  ${JSON.stringify(nodeTag(t))}: ${req(f)},`).join("\n")}\n};
 let DEFAULT_ADDON;
@@ -308,11 +380,11 @@ const sharp = require(import.meta.dir + "/" + files[k]);
    * installed file was fetched for the Node that ran the install, whose ABI Bun refuses, so it's
    * only the fallback, on the targets it loads on.
    */
-  async function prebuildLookup(dir: string, pkg: Record<string, any>) {
+  async function prebuildLookup(dir: string, pkg: PackageJson) {
     const names = Object.entries(bindingsFiles(dir)), files: Record<string, Partial<Record<DesktopOs, string>>> = {}, missing = new Set<DesktopOs>();
     for (const t of targets) {
       const url = prebuildUrl(pkg, t);
-      const got = url ? await fetchTarball(url, join(cache, "prebuild", basename(url, ".tar.gz"))) : null;
+      const got = url ? await fetchTarball(url, join(cache, "prebuild", basename(url, ".tar.gz")), 0, (h) => pinned(pinFile, url, h)) : null;
       for (const [n, installed] of names) {
         const f = [got && join(got, "build/Release", n), installed].find((f) => f && existsSync(f) && headerOf(f).includes(t));
         if (f) (files[n] ??= {})[t] = f;
@@ -362,7 +434,7 @@ export interface ServerAddons {
  * The addons of one server's bundle, from Bun.build's result (`metafile: true`): the ones it
  * carried, and the packages in it whose addon it couldn't (no carried .node file came from them).
  */
-export function serverAddons(r: { outputs: { path: string }[]; metafile?: { inputs: Record<string, object> } }, perTarget: TargetLookup[] = [], cwd = process.cwd()): ServerAddons {
+export function serverAddons(r: { outputs: { path: string }[]; metafile?: { inputs: Record<string, { bytes: number }> } }, perTarget: TargetLookup[] = [], cwd = process.cwd()): ServerAddons {
   const inputs = Object.keys(r.metafile?.inputs ?? {});
   const carried = r.outputs.map((o) => o.path).filter((p) => p.endsWith(".node")).map((p) => basename(p));
   const carriedFrom = inputs.filter((f) => f.endsWith(".node")).map((f) => resolve(cwd, f).split(sep).join("/"));

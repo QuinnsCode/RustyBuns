@@ -33,7 +33,7 @@ function step(j: Joint, t: number, dt: number, iron: number, melt: number, both:
 export const mount: MountFigure = (el, { still }) => {
   const f = figureFrame(el, "A solder joint in cross-section: a good joint where the iron heats pad and leg together, and a cold joint where it heats only the leg");
   const pal = palette();
-  // every colour from the palette: copper is clay, solder grey, the board a panel, heat a pale glow
+  // every colour from the palette: copper is gold, solder grey, the board a panel, heat a pale glow
   const COPPER = HOLE, SOLDER = pal.soft, FLUX = pal.text, OXIDE = pal.line, BOARD = pal.panel, GLOW = pal.text;
   let iron = 330, alloy: "snpb" | "sac" = "sac", t = still ? 7.5 : 0;
   let good = fresh(), cold = fresh();

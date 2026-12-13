@@ -45,7 +45,7 @@ const SHARED = [/^packages\//, /^scripts\//, /^package\.json$/, /(^|\/)bun\.lock
 const DOCS = [/\.md$/, /^notes\//];
 
 /** The apps `files` touch, sorted. */
-export const appsOf = (files: string[]) => [...new Set(files.map(appOf).filter((a): a is string => !!a))].sort();
+export const appsOf = (files: string[]) => [...new Set(files.flatMap((f) => appOf(f) || []))].sort();
 
 /** The score (0 to 100), its lane and the parts that made it, from `facts`. */
 export function score(facts: Facts): { score: number; lane: Lane; wiring: boolean; parts: string[] } {

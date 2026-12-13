@@ -1,0 +1,31 @@
+// What's added to a room (src/studio/addables.ts) off the wire: the `added` edit takes the catalog's things and
+// refuses anything else, a saved room keeps them, an undo leaves them standing, and Cmd+K's words find the thing.
+import { expect, test } from "bun:test";
+import { addableNamed, ADDABLE_IDS, type Added } from "../src/studio/addables.ts";
+import { PICKS } from "../src/join-picks.ts";
+import { apply, decodeOp, sanitize } from "../src/project.ts";
+import { demoProject } from "../src/presets.ts";
+
+const drum: Added = { key: "drum-machine-1", id: "drum-machine", form: "3d", at: [1, -2], yaw: 0.5 };
+
+test("the added edit takes a catalog thing and refuses the wrong shape", () => {
+  expect(decodeOp({ t: "added", added: [drum] })).toEqual({ t: "added", added: [drum] });
+  // not in the catalog, a form that isn't one, a key with spaces: each dropped, never applied
+  const bad = [{ ...drum, id: "flamethrower" }, { ...drum, form: "hologram" }, { ...drum, key: "no spaces here" }, { ...drum, at: [1] }];
+  expect(decodeOp({ t: "added", added: bad })).toEqual({ t: "added", added: [] });
+});
+
+test("a saved room keeps what's added, and an undo leaves it standing", () => {
+  const p = apply(demoProject(), { t: "added", added: [drum] });
+  expect(sanitize(JSON.parse(JSON.stringify(p)))?.added).toEqual([drum]);
+  expect(apply(p, { t: "replace", project: demoProject() }).added).toEqual([drum]);
+  expect(apply(p, { t: "added", added: [] }).added).toBeUndefined();
+});
+
+test("every join pick names a catalog thing, and Cmd+K's words find them", () => {
+  for (const pick of Object.values(PICKS)) for (const id of pick.items) expect(new Set<string>(ADDABLE_IDS).has(id), id).toBe(true);
+  expect(addableNamed("add drum machine")?.id).toBe("drum-machine");
+  expect(addableNamed("QDAW")?.id).toBe("qdaw-screen");
+  expect(addableNamed("add the kit")?.id).toBe("kit");
+  expect(addableNamed("nothing like it")).toBeNull();
+});

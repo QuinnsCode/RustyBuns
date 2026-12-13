@@ -1,0 +1,47 @@
+{
+  "id": "guitar-pickup",
+  "name": "Guitar pickup",
+  "kind": "component",
+  "unit": "transducers",
+  "level": "intro",
+  "nephew": "A guitar pickup is a magnet wrapped in thousands of turns of hair-thin wire. The steel string sits in the magnet's invisible field, and when it wiggles, it stirs the field like a spoon in tea. That stirring makes a small electric current in the coil that copies the string's wiggle.",
+  "pitch": "The pickup is Faraday's law with a guitar string in it, and it shows how a part's inductance and a cable's capacitance shape tone. Students learn why nylon strings don't work, why humbuckers cancel hum, and why volume and tone pots and cable length change the sound. It's the first part on the way from a string to a speaker.",
+  "how": [
+    "Under each string sits a magnetised pole piece, or a steel pole touching a magnet. The steel string near it becomes magnetised too and becomes part of the magnetic path. When the string vibrates, the distance between string and pole changes, so the amount of magnetic flux passing through the coil changes in step with the string.",
+    "A coil of thousands of turns, typically 42-gauge enamelled copper about 0.06 mm thick, is wound around the poles. Faraday's law says a changing flux through a coil makes a voltage equal to the number of turns times the rate of change of the flux. More turns, a stronger magnet, or a string closer to the pole means more output, roughly a few hundred millivolts on hard strums.",
+    "That's why a pickup needs steel strings: nylon isn't magnetic and doesn't change the flux. It's also why a single-coil pickup hums: its coil is also an antenna for the changing magnetic fields from mains wiring and transformers.",
+    "A humbucker uses two coils side by side, wound in opposite directions and with magnets of opposite polarity. Outside hum hits both coils almost equally and, because they're wound oppositely, cancels. The string's signal, though, is reversed twice, by the winding and by the magnet, so it adds. The result is louder and quiet, with less treble because the two coils sample the string at two points.",
+    "Electrically, a pickup is a voltage source in series with a large inductance, a few henries, and several kilohms of wire resistance. Together with the cable's capacitance, a few hundred to over a thousand picofarads, and the pots, it forms a resonant low-pass filter with a peak somewhere around 2 to 5 kHz. Longer cables add capacitance and move the peak down, which is why a long cable dulls a guitar, and why a buffer near the guitar helps.",
+    "Active pickups put a small battery-powered preamp inside the guitar, using a low-output coil, so the signal leaves at low impedance and the cable stops affecting the tone."
+  ],
+  "numbers": [
+    { "what": "Turns on a single coil", "value": "about 7000 to 8000", "note": "42 AWG wire" },
+    { "what": "Single-coil DC resistance", "value": "about 5.5 to 7 kilohms" },
+    { "what": "Humbucker DC resistance", "value": "about 7.5 to 16 kilohms" },
+    { "what": "Inductance", "value": "about 2 to 3 H single coil, 4 to 8 H humbucker" },
+    { "what": "Guitar cable capacitance", "value": "about 60 to 150 pF per metre" },
+    { "what": "Loaded resonant peak", "value": "about 2 to 5 kHz" }
+  ],
+  "maths": [
+    { "name": "Faraday's law", "formula": "e = -N dPhi / dt", "means": "N is turns, Phi the magnetic flux through the coil. The voltage follows how fast the flux changes, not how big it is." },
+    { "name": "Loaded resonance", "formula": "f = 1 / (2 pi sqrt(L C))", "means": "L is pickup inductance, C the cable and input capacitance. 2.5 H with 700 pF peaks near 3.8 kHz." },
+    { "name": "Cable capacitance", "formula": "C = c x length", "means": "6 m of 100 pF per metre cable adds 600 pF, enough to pull the peak down noticeably." }
+  ],
+  "sound": "The pickup is where a guitar becomes electrical: its few hundred millivolts go through the guitar's volume and tone pots, down the cable into the first pedal or amp input, which should be about 1 megohm. Everything a guitarist hears, from clean chime to high-gain fuzz, starts with this coil's output and the treble peak the cable leaves it.",
+  "lab": "Measure a pickup's DC resistance with a meter at the jack (volume up). Then bring a steel screwdriver near a pole while watching the meter on its most sensitive AC millivolt range, or record into a computer: the tool moving makes a signal. Compare a 3 m and a 10 m cable on the same guitar into an amp and hear the top end change. In Q Amp, sweep the cable capacitance and watch the pickup's peak move.",
+  "mistakes": [
+    "A pickup is not a microphone; it senses steel moving in a magnetic field, not sound in the air.",
+    "DC resistance isn't output; turns and magnet strength set output, and resistance also depends on wire thickness.",
+    "Humbuckers don't cancel all noise; they cancel hum from magnetic fields, not noise picked up by unshielded wiring.",
+    "Nylon strings won't work with magnetic pickups, however loud you play.",
+    "Cables are not neutral: their capacitance is part of the guitar's tone circuit."
+  ],
+  "examples": ["Fender-style single coil", "Gibson PAF-style humbucker", "P-90", "Seymour Duncan SH-4 JB", "DiMarzio Super Distortion DP100", "EMG 81 (active)", "Lace Sensor"],
+  "needs": ["electromagnetic-induction", "inductor", "potentiometer"],
+  "lessons": ["inductors-impedance", "tone-stack", "ground-hum", "buffers-gain", "pedal-floor"],
+  "sources": [
+    { "title": "Wikipedia: Pickup (music technology)", "href": "https://en.wikipedia.org/wiki/Pickup_(music_technology)" },
+    { "title": "OpenStax University Physics 2, chapter 13: Electromagnetic Induction", "href": "https://openstax.org/books/university-physics-volume-2/pages/13-introduction" },
+    { "title": "All About Circuits, DC: Electromagnetic Induction", "href": "https://www.allaboutcircuits.com/textbook/direct-current/chpt-14/electromagnetic-induction/" }
+  ]
+}

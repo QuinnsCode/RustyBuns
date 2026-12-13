@@ -1,0 +1,45 @@
+{
+  "id": "pauli-and-shells",
+  "name": "Pauli exclusion and electron shells",
+  "kind": "idea",
+  "unit": "physics",
+  "level": "core",
+  "nephew": "Think of a cinema where every seat takes only one person and people fill the front rows first. Electrons in an atom do the same: no two may share a seat, so they fill up row after row. The people in the back row, the outer electrons, decide how the atom behaves.",
+  "pitch": "The exclusion principle explains the periodic table, why atoms take up space, and why silicon has exactly four electrons to share with its neighbours. It is the step between energy levels and bands, and without it students can't see why copper conducts while silicon only half-conducts.",
+  "how": [
+    "Each electron state in an atom is labelled by four quantum numbers: n for the shell (roughly the size and energy), l for the shape of the orbital, m for its direction, and s for spin, which can only be up or down. A state is one full set of the four.",
+    "The Pauli exclusion principle says no two electrons in the same atom can have the same four numbers. Electrons belong to a family of particles called fermions, and that is the rule that family follows. It is not a force; it comes from how identical particles behave in quantum mechanics.",
+    "Because each state holds only one electron, adding electrons fills states from the lowest energy up. Shell n can hold 2 n^2 electrons: 2 in the first, 8 in the second, 18 in the third. Within a shell, the sub-shells are named s, p, d and f and hold 2, 6, 10 and 14. The real filling order has twists (4s fills before 3d) because outer electrons are shielded unevenly, a detail the simple 2 n^2 rule hides.",
+    "The outermost electrons, called valence electrons, do the chemistry and the electronics. Copper has one loosely held electron in its outer 4s state, which it gives up easily, so a lump of copper has a sea of free electrons. Silicon has four valence electrons, so in a crystal each atom shares one with each of four neighbours and none are left free at low temperature.",
+    "The columns of the periodic table are atoms with the same outer arrangement. That is why boron and phosphorus, one column either side of silicon, are the dopants used to make p-type and n-type silicon: they bring one electron too few or one too many for silicon's four-way bonds.",
+    "Pauli also explains why solid things don't pass through each other. Squeeze two atoms together and their electrons would have to share states, which isn't allowed, so their energy rises sharply. In a crystal the same rule forces each atomic level to split into many slightly different levels, which is where energy bands come from."
+  ],
+  "numbers": [
+    { "what": "Electrons per shell", "value": "2 n^2", "note": "2, 8, 18, 32" },
+    { "what": "Electrons per sub-shell s, p, d, f", "value": "2, 6, 10, 14" },
+    { "what": "Silicon (14 electrons)", "value": "1s2 2s2 2p6 3s2 3p2", "note": "4 valence electrons" },
+    { "what": "Copper (29 electrons)", "value": "[Ar] 3d10 4s1", "note": "1 loosely held valence electron" },
+    { "what": "Spin states per orbital", "value": "2", "note": "up and down" }
+  ],
+  "maths": [
+    { "name": "Shell capacity", "formula": "N max = 2 n^2", "means": "Shell n holds at most 2 n^2 electrons: n^2 orbitals, two spins each." },
+    { "name": "Sub-shell capacity", "formula": "N = 2 (2 l + 1)", "means": "Sub-shell l (0 for s, 1 for p, 2 for d, 3 for f) has 2 l + 1 orbitals, each holding two electrons." }
+  ],
+  "sound": "Shells decide which atoms make good wires and which make good switches. Copper's lone outer electron makes the cables and voice coils; silicon's four make the transistors in every op-amp; boron and phosphorus, chosen by their outer shells, make the p and n sides of the diodes in a fuzz pedal.",
+  "lab": "Do a flame test with care (an adult and a gas stove or a lighter, outdoors): sprinkle a pinch of table salt into the flame and see the strong yellow of sodium. Look at it through a diffraction grating and you'll see it is one narrow yellow line, not a rainbow. Then on paper, fill the shells for hydrogen, carbon, silicon, phosphorus, boron and copper using the 2, 8, 18 rule and the 4s-before-3d twist, and circle the outer electrons. Predict which ones are metals before checking a periodic table.",
+  "mistakes": [
+    "Electrons are not kept apart by their charges alone; Pauli exclusion applies even if you could switch off the repulsion.",
+    "Shells are not hard spherical layers; they are groups of states with similar energy, and their clouds overlap in space.",
+    "The order is not always the simple 2, 8, 18 one row after another; 4s fills before 3d, so potassium starts a new row with only 8 in its third shell.",
+    "Spin is not literally the electron spinning like a top; it is an internal property with two values that happens to act like a tiny magnet."
+  ],
+  "examples": [],
+  "needs": ["quantum-levels"],
+  "lessons": ["atoms", "silicon", "doping"],
+  "sources": [
+    { "title": "OpenStax University Physics 3, 8.4: The Exclusion Principle and the Periodic Table", "href": "https://openstax.org/books/university-physics-volume-3/pages/8-4-the-exclusion-principle-and-the-periodic-table" },
+    { "title": "MIT OCW 3.091 Introduction to Solid State Chemistry", "href": "https://ocw.mit.edu/courses/3-091-introduction-to-solid-state-chemistry-fall-2018/" },
+    { "title": "Wikipedia: Pauli exclusion principle", "href": "https://en.wikipedia.org/wiki/Pauli_exclusion_principle" },
+    { "title": "Wikipedia: Electron shell", "href": "https://en.wikipedia.org/wiki/Electron_shell" }
+  ]
+}

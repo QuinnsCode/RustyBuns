@@ -1,0 +1,50 @@
+{
+  "id": "quantisation",
+  "name": "Quantisation and bit depth",
+  "kind": "idea",
+  "unit": "signals",
+  "level": "core",
+  "nephew": "Quantisation is rounding. A ruler marked only in whole centimetres makes you round every length to the nearest mark; a digital recording has to round every instant of sound to the nearest step, and more bits means a ruler with much finer marks.",
+  "pitch": "Quantisation explains what 16-bit and 24-bit actually buy you and where the 6 dB-per-bit rule comes from. It links number formats to noise in decibels, sets up dither and noise shaping, and teaches the habit of modelling an error as noise, which runs right through engineering.",
+  "how": [
+    "After sampling, each sample is still an exact voltage. To store it, the converter rounds it to one of 2^N levels. With N bits across a full-scale range, the step size is q = range / 2^N. A 16-bit converter with a 2 V range has steps of about 30.5 microvolts, and each sample is off by up to half a step.",
+    "For a busy signal that crosses many steps, the rounding error jumps about between -q/2 and +q/2, spread evenly. That's a uniform random variable with an RMS value of q / sqrt(12). So it's modelled as noise added to the signal, quantisation noise, spread flat from 0 to the Nyquist frequency.",
+    "Compare a full-scale sine with that noise and the signal-to-noise ratio is SNR = 6.02 N + 1.76 dB. Each extra bit halves the step and so the noise amplitude: 6.02 dB. 16 bits give about 98 dB and 24 bits about 146 dB. No real 24-bit converter gets near 146 dB: thermal noise in the analog circuitry sets a floor around 110 to 125 dB, so the lowest few bits of a 24-bit recording are just noise.",
+    "The noise model breaks down for quiet or simple signals. A sine only a few steps tall is rounded into a blocky shape, and its error repeats with every cycle: that's distortion, harmonics locked to the note, not a steady hiss. A reverb tail rounded to 16 bits can turn grainy and buzzy as it fades, then cut to silence. Dither, a little added noise before rounding, fixes this by making the error random again.",
+    "Fixed-point formats have a hard ceiling: anything above full scale clips. That's why recording levels peaking around -12 to -18 dBFS at 24 bits are sensible: there's so much resolution that headroom costs nothing audible. Inside a DAW, samples are usually 32-bit floating point, with a 24-bit mantissa plus an exponent. Its relative precision is the same at any level, so a mix bus can go well above 0 dBFS without clipping until it reaches a fixed-point output.",
+    "Quantisation noise power is set by the step size but spread from 0 to fs / 2. Sample four times faster and the same noise spreads over four times the bandwidth, so the part left in the audio band drops by 6 dB, one bit's worth. Trading speed for resolution like this, pushed much further with noise shaping, is how sigma-delta converters get 24-bit-class audio from a 1-bit or few-bit quantiser."
+  ],
+  "numbers": [
+    { "what": "16-bit theoretical SNR", "value": "about 98 dB" },
+    { "what": "24-bit theoretical SNR", "value": "about 146 dB" },
+    { "what": "Real 24-bit converters", "value": "about 110 to 125 dB", "note": "limited by analog noise: roughly 18 to 20 effective bits" },
+    { "what": "Gain per bit", "value": "6.02 dB" },
+    { "what": "16-bit step across 2 V", "value": "about 30.5 uV" },
+    { "what": "32-bit float precision", "value": "24-bit mantissa", "note": "plus an exponent, so precision scales with level" }
+  ],
+  "maths": [
+    { "name": "Step size", "formula": "q = range / 2^N", "means": "N is the number of bits. Each extra bit halves the step." },
+    { "name": "Quantisation noise", "formula": "e_rms = q / sqrt(12)", "means": "The RMS of an error spread evenly between -q/2 and +q/2." },
+    { "name": "Ideal SNR", "formula": "SNR = 6.02 N + 1.76 dB", "means": "For a full-scale sine and a busy signal. 16 bits: 98.1 dB. 24 bits: 146.2 dB." },
+    { "name": "Effective bits", "formula": "ENOB = (SINAD - 1.76) / 6.02", "means": "Turns a measured signal-to-noise-and-distortion figure back into the number of bits it is worth." },
+    { "name": "Oversampling gain", "formula": "gain = 10 log10(OSR) dB", "means": "OSR is how many times faster than needed you sample. 4x gives 6 dB, one bit, without noise shaping." }
+  ],
+  "sound": "Quantisation is the 'bits' in bit depth: the ADC of an audio interface rounds each sample to 24 bits, a CD stores 16, and a bitcrusher effect deliberately drops to 4 or 8 bits for that gritty early-sampler sound. Mixing and plugins work in floating point, and the last rounding happens when a DAW exports to a 16 or 24-bit file.",
+  "lab": "In a browser, fill a Web Audio buffer with a 440 Hz sine at amplitude 0.5, then round each sample to N bits with Math.round(x * 2 ** (N - 1)) / 2 ** (N - 1) and play it for N = 16, 8, 4 and 2. At 8 bits you hear hiss; at 4 bits, harsh buzz. Make the sine ten times quieter and the buzz gets worse relative to it. Then subtract the rounded signal from the original and play just the difference: that's the quantisation error by itself.",
+  "mistakes": [
+    "24-bit isn't 'half as good again' as 16-bit; it has 256 times finer steps and about 48 dB less quantisation noise.",
+    "Quantisation noise isn't always noise; on quiet, simple signals it becomes distortion locked to the music unless you dither.",
+    "A 24-bit converter doesn't deliver 24 real bits; analog noise limits real parts to roughly 18 to 20 effective bits.",
+    "Tracking at 24 bits with peaks around -18 dBFS doesn't lose audible resolution; the noise floor is still about 100 dB below the signal.",
+    "Floating point isn't infinitely precise; it has a 24-bit mantissa, but its precision scales with level, so headroom is effectively unlimited."
+  ],
+  "examples": ["16-bit CD audio", "24-bit WAV", "32-bit float WAV", "PCM1808 24-bit ADC", "CS5381 24-bit ADC", "ATmega328P 10-bit ADC"],
+  "needs": ["binary", "sampling-nyquist"],
+  "lessons": ["adc-dac", "decibels"],
+  "sources": [
+    { "title": "Analog Devices MT-001: Taking the mystery out of SNR = 6.02N + 1.76 dB", "href": "https://www.analog.com/media/en/training-seminars/tutorials/MT-001.pdf" },
+    { "title": "Wikipedia: Quantization (signal processing)", "href": "https://en.wikipedia.org/wiki/Quantization_(signal_processing)" },
+    { "title": "Wikipedia: Audio bit depth", "href": "https://en.wikipedia.org/wiki/Audio_bit_depth" },
+    { "title": "The Scientist and Engineer's Guide to DSP, chapter 3: ADC and DAC", "href": "https://www.dspguide.com/ch3.htm" }
+  ]
+}

@@ -4,7 +4,7 @@
 import { afterAll, afterEach, beforeAll } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { chromePath, chromeStartMs, launchChrome, openTab as open, startVite, type Tab } from "../../../scripts/chrome.ts";
+import { chromePath, chromeStartMs, launchChrome, load, openTab as open, startVite, waitFor, type Tab } from "../../../scripts/chrome.ts";
 export { waitFor } from "../../../scripts/chrome.ts";
 
 export const hasChrome = !!chromePath();
@@ -31,12 +31,32 @@ export function useBrowser(...flags: string[]) {
 }
 
 /**
+ * `page` (such as "decks.html") loaded once before the file's tests, until `ready` is true in it: vite compiles a page
+ * and its modules on its first load, which on a slow CI runner took most of a 30 s test (#7504). Call after `useBrowser`.
+ */
+export function warmPage(page: string, ready = "true") {
+  beforeAll(async () => {
+    if (!hasChrome) return;
+    const tab = await open(chrome.cdp, { w: 1280, h: 800 });
+    try { await load(chrome.cdp, tab, `${vite.url}${page}`, 0); await waitFor(tab, `${page} up`, ready, 60_000); } finally { await tab.close(); }
+  }, 130_000);
+}
+
+/**
  * Before `tab`'s next page load, WebGL's draw calls do nothing: the scene still builds, ticks and answers its harness,
  * but software GL on a CI runner no longer spends seconds a frame filling pixels no test reads. For a journey that
  * checks state, not pictures, whose page work runs on its frames (a meter's fall, a poll on a busy main thread).
  */
 export const noDraws = (tab: Tab) =>
   tab.call("Page.addScriptToEvaluateOnNewDocument", { source: "for (const f of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) WebGL2RenderingContext.prototype[f] = () => {};" });
+
+/**
+ * The shared bar's corner boxes, [left, top, width, height] for the logo, the You chip and the bar, once the
+ * words in the account chip (the name, Sign out) and the You chip are drawn in their own font (a fallback draws them a few px off, #7502, #7872).
+ */
+export const SHELL_BOXES = `(async () => { for (const q of [".qs-account .eq-who", ".qs-account .eq-btn", "#qs-you .nm"]) { const e = document.querySelector(q); if (e?.textContent) await document.fonts.load(getComputedStyle(e).font, e.textContent); } await document.fonts.ready; return [".qs-logo", "#qs-you", ".qs-shell"].map((q) => { const r = document.querySelector(q).getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round); }); })()`;
+/** Whether the names and the chip's Sign out are in a font the app ships and has loaded, not whatever `system-ui` is on this machine (#7606, #7872). */
+export const NAMES_SHIPPED = `[".qs-account .eq-who", ".qs-account .eq-btn", "#qs-you .nm"].every((q) => { const e = document.querySelector(q); if (!e) return true; const family = getComputedStyle(e).fontFamily.split(",")[0].trim().replace(/^["']|["']$/g, ""); return [...document.fonts].some((f) => f.family.replace(/^["']|["']$/g, "") === family && f.status === "loaded"); })`;
 
 const opened: Tab[] = [];
 /** scripts/chrome.ts's `openTab`, kept on a list that `closeTabs` empties: a failed test leaves no tab drawing into the next. */

@@ -1,0 +1,47 @@
+{
+  "id": "flash-memory",
+  "name": "Flash memory",
+  "kind": "circuit",
+  "unit": "computer",
+  "level": "core",
+  "nephew": "A flash bit is a tiny sealed box inside a switch. You fire electrons into the box through its glass wall, and once inside they're trapped for years, even with the power off. Electrons in the box keep the switch from turning on, so the chip can tell full boxes from empty ones.",
+  "pitch": "Flash is where quantum mechanics shows up in a part every student owns: data is written by electrons tunnelling through an insulator that classical physics says they cannot cross. It explains why a USB stick or a microcontroller keeps its program with no power, why flash wears out, and why it must be erased in blocks.",
+  "how": [
+    "Start with a MOSFET. Its gate sits on a thin layer of oxide over the channel; a high enough gate voltage pulls electrons up into the channel and the transistor conducts. A flash cell adds a second gate, the floating gate, buried in the oxide between the control gate and the channel. It is wrapped in insulator on all sides, with no wire to it.",
+    "Electrons put on the floating gate stay there, because the oxide around it is a high energy wall. Their negative charge partly cancels the control gate's pull, so the transistor now needs a higher gate voltage to turn on: its threshold voltage has moved up. To read, the chip applies a voltage between the 'empty' and 'full' thresholds. If the cell conducts, the gate is empty; if not, it holds charge.",
+    "Getting electrons through the wall uses physics from the first unit. With a large voltage, around 15 to 20 V made by an on-chip charge pump, across a tunnel oxide only about 8 to 10 nm thick, the barrier becomes thin enough at its top that electrons quantum-tunnel through it (Fowler-Nordheim tunnelling). NOR flash usually programs by a second trick, hot-electron injection: electrons sped up along the channel gain enough energy to jump the barrier.",
+    "Erasing pulls the electrons back off, again by tunnelling, with the voltage reversed. Erase circuits are shared by a whole block of cells to save area, so a block is wiped in one go, in a flash, which is where the name comes from. Programming can only change bits from 1 to 0; to turn a 0 back into 1 you must erase the whole sector or block.",
+    "Each trip through the oxide damages it a little, trapping stray charge that shifts thresholds and lets stored charge leak. So flash wears out: a cell storing one bit (SLC) lasts around 100,000 program and erase cycles, and cells that pack 2, 3 or 4 bits by storing finer charge levels last far fewer. Controllers spread writes across the chip (wear levelling) and keep spare blocks and error correction.",
+    "NOR flash wires cells in parallel, so any byte can be read directly, fast enough for a microcontroller to run code straight out of it. NAND flash wires cells in series strings, which is denser and cheaper but read a page at a time, and is used for SD cards and SSDs. Modern NAND stacks over 200 layers of cells vertically and stores charge in a silicon nitride trap layer instead of a conducting floating gate."
+  ],
+  "numbers": [
+    { "what": "W25Q128JV capacity", "value": "128 Mbit (16 MB)", "note": "SPI, up to 133 MHz" },
+    { "what": "W25Q page and sector", "value": "256 B program, 4 KB erase" },
+    { "what": "W25Q endurance and retention", "value": "100,000 cycles, 20 years", "note": "datasheet minimums" },
+    { "what": "ATmega328P flash endurance", "value": "10,000 cycles", "note": "its EEPROM is rated 100,000" },
+    { "what": "Tunnel oxide", "value": "about 8 to 10 nm" },
+    { "what": "Program and erase voltage", "value": "about 15 to 20 V", "note": "made on chip by a charge pump from a 3.3 V supply" }
+  ],
+  "maths": [
+    { "name": "Threshold shift", "formula": "dVt = - Q_fg / C_cg", "means": "Q_fg is the (negative) charge on the floating gate and C_cg the capacitance between floating and control gate. More trapped electrons raise the threshold more." },
+    { "name": "Bits per cell", "formula": "levels = 2^b", "means": "To store b bits a cell must hold 2^b distinguishable charge levels: 2 for SLC, 8 for TLC, 16 for QLC, which is why denser flash is touchier." },
+    { "name": "Lifetime writes", "formula": "total writes = capacity x endurance / write amplification", "means": "With good wear levelling, a 16 MB flash rated 100,000 cycles can absorb roughly 1.6 TB of writes before cells wear out." }
+  ],
+  "sound": "Flash is where an instrument's brain and memory live with the power off: the firmware of a MIDI controller or digital pedal, the presets you saved, the sample sets of a drum machine, the wavetables of a synth. A microcontroller like the RP2040 runs its code straight out of an external SPI flash chip, and an FPGA synth loads its whole design from one at power-up.",
+  "lab": "On a Raspberry Pi Pico, the RP2040 reads its program from a 2 MB W25Q-family flash chip. Write a sketch that stores a counter in the last flash sector: erase the 4 KB sector, program a 256-byte page, read it back, power-cycle and read again. Try programming a byte twice without erasing and see that bits only ever go from 1 to 0. Time an erase against a program with a logic analyser on a GPIO you toggle around each.",
+  "mistakes": [
+    "Flash can't overwrite a byte in place; programming only clears bits to 0, and setting any back to 1 needs a sector or block erase.",
+    "Flash doesn't last forever; every program and erase wears the oxide, so log files written in a tight loop can kill a chip.",
+    "Data in flash isn't held by power or a battery; it is charge trapped behind an insulator, which slowly leaks over years, faster when hot.",
+    "Electrons don't drill through the oxide; they tunnel, a quantum effect that only becomes likely when the barrier is very thin and the field very strong."
+  ],
+  "examples": ["W25Q128JV SPI NOR flash", "W25Q16JV (on the Raspberry Pi Pico)", "SST39SF010A parallel NOR", "AT25SF081", "MT29F NAND", "24LC256 EEPROM"],
+  "needs": ["mosfet", "quantum-tunnelling", "capacitor", "charge-pump", "sram"],
+  "lessons": ["fet", "bands", "firmware"],
+  "sources": [
+    { "title": "Wikipedia: Flash memory", "href": "https://en.wikipedia.org/wiki/Flash_memory" },
+    { "title": "Wikipedia: Floating-gate MOSFET", "href": "https://en.wikipedia.org/wiki/Floating-gate_MOSFET" },
+    { "title": "Raspberry Pi RP2040 datasheet", "href": "https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf" },
+    { "title": "MIT OCW 6.004 Computation Structures", "href": "https://ocw.mit.edu/courses/6-004-computation-structures-spring-2017/" }
+  ]
+}

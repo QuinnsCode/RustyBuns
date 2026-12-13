@@ -2,23 +2,9 @@ import { expect, setDefaultTimeout, test } from "bun:test";
 import { CHUNK_CHARS, CHUNK_LINES, DocStore } from "../src/doc-store.ts";
 import { FileDurableObject } from "../src/file-do.ts";
 import { apply, empty, type Doc, type Op } from "../src/lines.ts";
+import { memory } from "./memory-storage.ts";
 
 setDefaultTimeout(30_000);
-
-/** DO storage's key/value shape over a Map, counting puts; values are cloned like the real thing. */
-function memory() {
-  const m = new Map<string, unknown>();
-  const s = {
-    m, puts: [] as string[],
-    async get(k: string) { return structuredClone(m.get(k)); },
-    async put(k: string, v: unknown) { s.puts.push(k); m.set(k, structuredClone(v)); },
-    async delete(k: string) { return m.delete(k); },
-    async list(o: { prefix?: string } = {}) {
-      return new Map([...m].filter(([k]) => k.startsWith(o.prefix ?? "")).sort(([a], [b]) => a < b ? -1 : 1).map(([k, v]) => [k, structuredClone(v)]));
-    },
-  };
-  return s;
-}
 
 function edit(doc: Doc, ops: Op[]) {
   const r = apply(doc, ops, "ryan");
@@ -116,7 +102,7 @@ test("a doc stored the old way, in one key, loads and is rewritten in chunks", a
 
 test("a file past the old 2 MB key saves, reloads, and forks into a branch", async () => {
   const s = memory();
-  const ctx = { storage: s, blockConcurrencyWhile: (f: () => Promise<void>) => { ready = f(); }, getWebSockets: () => [] };
+  const ctx = { storage: s, blockConcurrencyWhile: <T>(f: () => Promise<T>) => { const p = f(); ready = p.then(() => {}); return p; }, acceptWebSocket: () => {}, getWebSockets: () => [] };
   let ready: Promise<void> = Promise.resolve();
   const call = (o: FileDurableObject, route: string, body?: unknown) =>
     o.fetch(new Request(`http://do/${route}`, body === undefined ? {} : { method: "POST", body: JSON.stringify(body) })).then((r) => r.json() as Promise<any>);

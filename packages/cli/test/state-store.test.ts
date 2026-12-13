@@ -1,7 +1,7 @@
 // Where Alchemy state lives (#2237): the one guard, the stack it generates for each store, the .env.schema line,
 // whose lock a deploy takes, and `rustybuns state export|import` moving state between two real stores.
 import { expect, setDefaultTimeout, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { Effect } from "effect";
@@ -73,11 +73,16 @@ test("our lock is for the shared local store only: postgres takes its own adviso
   expect(ownLock(StateStore("postgres"))).toBe(false);
 });
 
-// Two real local stores: projects beside apps/example's installed Alchemy, each with its own .alchemy/state.
-const example = resolve(import.meta.dir, "../../../apps/example/node_modules");
+// Two real local stores: projects beside this package's own Alchemy (its devDependencies), each with its own .alchemy/state.
+// Their node_modules is this package's, plus @rustybuns/cli itself (the move script imports it, as an app's would).
+const pkg = resolve(import.meta.dir, ".."), deps = join(pkg, "node_modules");
 function project() {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "rb-state-move-")));
-  symlinkSync(example, join(dir, "node_modules"), "dir");
+  const nm = join(dir, "node_modules");
+  mkdirSync(join(nm, "@rustybuns"), { recursive: true });
+  for (const name of readdirSync(deps)) if (name !== "@rustybuns") symlinkSync(join(deps, name), join(nm, name), "dir");
+  for (const name of readdirSync(join(deps, "@rustybuns"))) symlinkSync(join(deps, "@rustybuns", name), join(nm, "@rustybuns", name), "dir");
+  symlinkSync(pkg, join(nm, "@rustybuns", "cli"), "dir");
   mkdirSync(join(dir, ".rustybuns"));
   return dir;
 }
@@ -103,7 +108,7 @@ await Effect.runPromise(Effect.gen(function* () {
 }).pipe(Effect.provide(Alchemy.localState()), Effect.provide(NodeServices.layer)));
 `;
 
-test.skipIf(!existsSync(join(example, "alchemy")))("state export then import moves one app's state, secrets and stack outputs included, into another store", () => {
+test("state export then import moves one app's state, secrets and stack outputs included, into another store", () => {
   const from = project(), to = project();
   expect(run(from, SEED).code).toBe(0);
   const local = StateStore("shared");
@@ -136,11 +141,11 @@ test.skipIf(!existsSync(join(example, "alchemy")))("state export then import mov
   expect(bad.out).toContain("resources.0.fqn");
 });
 
-// Postgres's advisory lock, on a throwaway cluster: needs a Postgres server binary and @effect/sql-pg beside Alchemy.
+// Postgres's advisory lock, on a throwaway cluster from the Postgres server binary (ubuntu-latest has one, so CI never skips it).
 const initdb = Bun.which("initdb") ?? [...new Bun.Glob("/usr/lib/postgresql/*/bin/initdb").scanSync()].at(-1) ?? null;
-const sqlPg = existsSync(join(example, "@effect/sql-pg")) && existsSync(join(example, "@alchemy.run/sql"));
-test.skipIf(!initdb || !sqlPg)("two deploys of one (stack, stage) on postgres state cannot both hold it", async () => {
-  const bin = resolve(initdb!, "..");
+test.skipIf(!initdb && !process.env.CI)("two deploys of one (stack, stage) on postgres state cannot both hold it", async () => {
+  if (!initdb) throw new Error("no Postgres server binary (initdb) on this runner: CI must have one, or this test never runs");
+  const bin = resolve(initdb, "..");
   const data = mkdtempSync(join(tmpdir(), "rb-pg-")), port = 20000 + Math.floor(Math.random() * 20000);
   expect(Bun.spawnSync([join(bin, "initdb"), "-D", data, "-U", "postgres", "--auth=trust"], { stdout: "ignore", stderr: "pipe" }).exitCode).toBe(0);
   expect(Bun.spawnSync([join(bin, "pg_ctl"), "-D", data, "-w", "-o", `-p ${port} -k ${data} -c listen_addresses=127.0.0.1`, "start"], { stdout: "ignore", stderr: "pipe" }).exitCode).toBe(0);

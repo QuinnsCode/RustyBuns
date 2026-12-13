@@ -32,7 +32,7 @@ export const stackable = (tier: Tier) => tier <= 2;
 /** Mervin's test runs for a set of PRs: every stackable one shares the first run, and each tier 3 or 4 PR gets a run of its own, so a broken dev dep is blamed on the dep. */
 export function testWaves<T>(prs: T[], files: (pr: T) => string[]): T[][] {
   const shared = prs.filter((p) => stackable(classify(files(p))));
-  return [...(shared.length ? [shared] : []), ...prs.filter((p) => !shared.includes(p)).map((p) => [p])];
+  return [...(shared.length ? [shared] : []), ...prs.flatMap((p) => (shared.includes(p) ? [] : [[p]]))];
 }
 
 /**

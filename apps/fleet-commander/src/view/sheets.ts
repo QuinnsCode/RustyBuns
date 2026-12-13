@@ -172,6 +172,28 @@ export const ARGUS: SensorSheet = {
   lights: { count: 30, size: 4 },
 };
 
+/** The Provender tender's sheet, a placeholder (#7706) on the sensor ship's frame: a short, broad wedge with cargo
+ *  arms out either side where the Argus has receiver booms, a small comms dish, and no probe whiskers to speak of. */
+export const PROVENDER: SensorSheet = {
+  id: "tender",
+  title: "Provender tender",
+  side: "navy",
+  length: 640, beam: 520, height: 180,
+  gameLength: 120,
+  seed: 0x7e0,
+  plan: [[260, 0], [40, 120], [-260, 150], [-320, 120], [-320, 0]],
+  edge: 18, roof: 44, keel: 40, roofFullAt: 40,
+  dish: { x: -200, lift: 40, radius: 40, tilt: 0.6 },
+  booms: { x: -80, span: 260, plates: 6, plate: 40 },
+  aerials: { from: 160, to: 60, count: 3, tall: 40 },
+  whiskers: { length: 30 },
+  drives: { block: [40, 160, 46], bells: [[-50, 40, 30], [50, 40, 30]], depth: 10 },
+  turrets: { at: [[-250, 0.35]], base: 22, barrel: 8 },
+  pointDefence: { pitch: 70, size: 9 },
+  panels: { count: 16, size: 60 },
+  lights: { count: 24, size: 4 },
+};
+
 /** The Bastion cruiser's sheet: the Liberation builds round a girder. A square truss keel runs stern to prow, rib frames
  *  are welded across it, an armoured ram sits on the front, and whatever plate and tankage the yard had is bolted on
  *  between the ribs. One big drive cylinder and two small ones burn orange at the back. */
@@ -383,5 +405,5 @@ export const ORBITAL: StationSheet = {
 /** Every hull's sheet, by ship kind. */
 export const SHEETS = {
   dreadnought: SOVEREIGN, destroyer: LANCE, frigate: WARDEN, sensor: ARGUS,
-  corvette: CORVETTE, cruiser: BASTION, carrier: HIVE, station: ORBITAL, bulwark: TIDEWALL, minelayer: SOWER,
+  corvette: CORVETTE, cruiser: BASTION, carrier: HIVE, station: ORBITAL, bulwark: TIDEWALL, minelayer: SOWER, tender: PROVENDER,
 } as const satisfies Record<ShipKind, HullSheet>;

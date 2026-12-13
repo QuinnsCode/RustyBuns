@@ -3,7 +3,7 @@
 import { test, expect, afterAll } from "bun:test";
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { addonLookups, addonName, addonPlatforms, addonProblems, copyTrees, gypBuildFile, prebuildUrl, serverAddons, type TargetLookup } from "../src/addons.ts";
+import { addonLookups, addonName, addonPlatforms, addonProblems, copyTrees, gypBuildFile, prebuildUrl, serverAddons, sri, type TargetLookup } from "../src/addons.ts";
 import type { DesktopOs } from "../src/config.ts";
 
 const root = mkdtempSync(join(import.meta.dir, ".e2e-addons-"));
@@ -170,7 +170,8 @@ test("an addon with a prebuilt per OS needs one build per target, not every buil
   expect(err).toContain("bcrypt.node is built for darwin-arm64, linux-x64, so it won't load on windows-x64");
 });
 
-// A registry and release host for the fetches below: tarballs by path, and the paths asked for.
+// A registry and release host for the fetches below: tarballs by path, and the paths asked for. An npm tarball's
+// version record (/<name>/<version>, the scope's slash as %2f) gives its integrity, as the registry's does.
 function tarballServer(files: Record<string, Record<string, Uint8Array>>) {
   const asked: string[] = [], dir = join(root, "served-" + Object.keys(files).length + "-" + Math.random().toString(36).slice(2));
   const tgz: Record<string, Uint8Array> = {};
@@ -180,9 +181,15 @@ function tarballServer(files: Record<string, Record<string, Uint8Array>>) {
     expect(Bun.spawnSync(["tar", "-czf", src + ".tgz", "-C", src, ...Object.keys(entries)]).exitCode).toBe(0);
     tgz[path] = readFileSync(src + ".tgz");
   }
+  const meta: Record<string, string> = {};
+  for (const [path, bytes] of Object.entries(tgz)) {
+    const m = /^\/(.+)\/-\/.+-(\d[^/]*)\.tgz$/.exec(path);
+    if (m) meta[`/${m[1]!.replace("/", "%2f")}/${m[2]}`] = sri(bytes);
+  }
   const server = Bun.serve({ port: 0, fetch(req) {
     const p = new URL(req.url).pathname;
     asked.push(p);
+    if (meta[p]) return Response.json({ dist: { integrity: meta[p] } });
     return tgz[p] ? new Response(tgz[p] as Uint8Array<ArrayBuffer>) : new Response("not found", { status: 404 });
   } });
   return { url: `http://127.0.0.1:${server.port}`, asked, stop: () => server.stop(true) };
@@ -199,17 +206,17 @@ async function withEnv<T>(vars: Record<string, string>, f: () => Promise<T>): Pr
 function sharpish(dir: string) {
   const nm = join(dir, "node_modules");
   mkdirSync(join(nm, "sharp/lib"), { recursive: true });
-  writeFileSync(join(nm, "sharp/package.json"), JSON.stringify({ name: "sharp", version: "0.34.5", main: "lib/index.js", optionalDependencies: {
-    "@img/sharp-darwin-arm64": "0.34.5", "@img/sharp-libvips-darwin-arm64": "1.2.4",
-    "@img/sharp-linux-x64": "0.34.5", "@img/sharp-libvips-linux-x64": "1.2.4", "@img/sharp-win32-x64": "0.34.5" } }));
+  writeFileSync(join(nm, "sharp/package.json"), JSON.stringify({ name: "sharp", version: "9.9.9-test", main: "lib/index.js", optionalDependencies: {
+    "@img/sharp-darwin-arm64": "9.9.9-test", "@img/sharp-libvips-darwin-arm64": "9.9.9-vips",
+    "@img/sharp-linux-x64": "9.9.9-test", "@img/sharp-libvips-linux-x64": "9.9.9-vips", "@img/sharp-win32-x64": "9.9.9-test" } }));
   writeFileSync(join(nm, "sharp/binding.gyp"), "{}");
   writeFileSync(join(nm, "sharp/lib/index.js"), 'module.exports = require("./sharp.js");');
   writeFileSync(join(nm, "sharp/lib/sharp.js"), 'const p = process.platform + "-" + process.arch;\nmodule.exports = require(`@img/sharp-${p}/sharp.node`);');
   mkdirSync(join(nm, "@img/sharp-darwin-arm64/lib"), { recursive: true });
-  writeFileSync(join(nm, "@img/sharp-darwin-arm64/package.json"), '{"name":"@img/sharp-darwin-arm64","version":"0.34.5"}');
+  writeFileSync(join(nm, "@img/sharp-darwin-arm64/package.json"), '{"name":"@img/sharp-darwin-arm64","version":"9.9.9-test"}');
   writeFileSync(join(nm, "@img/sharp-darwin-arm64/lib/sharp-darwin-arm64.node"), MACHO_ARM64);
   mkdirSync(join(nm, "@img/sharp-libvips-darwin-arm64/lib/glib-2.0"), { recursive: true });
-  writeFileSync(join(nm, "@img/sharp-libvips-darwin-arm64/package.json"), '{"name":"@img/sharp-libvips-darwin-arm64","version":"1.2.4"}');
+  writeFileSync(join(nm, "@img/sharp-libvips-darwin-arm64/package.json"), '{"name":"@img/sharp-libvips-darwin-arm64","version":"9.9.9-vips"}');
   writeFileSync(join(nm, "@img/sharp-libvips-darwin-arm64/lib/index.js"), "module.exports = __dirname;");
   writeFileSync(join(nm, "@img/sharp-libvips-darwin-arm64/lib/libvips-cpp.8.17.3.dylib"), MACHO_ARM64);
   writeFileSync(join(dir, "server.js"), 'import sharp from "sharp";\nconsole.log(sharp);\n');
@@ -219,8 +226,8 @@ test("sharp's addon and libvips go in a tree per target, the ones npm skipped fe
   const dir = join(root, "sharp"), cache = join(dir, "cache");
   sharpish(dir);
   const reg = tarballServer({
-    "/@img/sharp-linux-x64/-/sharp-linux-x64-0.34.5.tgz": { "package/package.json": new TextEncoder().encode("{}"), "package/lib/sharp-linux-x64.node": ELF_X64 },
-    "/@img/sharp-libvips-linux-x64/-/sharp-libvips-linux-x64-1.2.4.tgz": { "package/lib/libvips-cpp.so.8.17.3": ELF_X64, "package/lib/index.js": new Uint8Array(1) },
+    "/@img/sharp-linux-x64/-/sharp-linux-x64-9.9.9-test.tgz": { "package/package.json": new TextEncoder().encode("{}"), "package/lib/sharp-linux-x64.node": ELF_X64 },
+    "/@img/sharp-libvips-linux-x64/-/sharp-libvips-linux-x64-9.9.9-vips.tgz": { "package/lib/libvips-cpp.so.8.17.3": ELF_X64, "package/lib/index.js": new Uint8Array(1) },
   });
   const targets: DesktopOs[] = ["darwin-arm64", "linux-x64", "windows-x64"];
   try {
@@ -248,7 +255,7 @@ test("sharp's addon and libvips go in a tree per target, the ones npm skipped fe
     // A second build reads the cache; only the target with nothing to fetch asks again.
     const asked = reg.asked.length;
     await build();
-    expect(reg.asked.slice(asked)).toEqual(["/@img/sharp-win32-x64/-/sharp-win32-x64-0.34.5.tgz"]);
+    expect(reg.asked.slice(asked)).toEqual(["/@img%2fsharp-win32-x64/9.9.9-test", "/@img/sharp-win32-x64/-/sharp-win32-x64-9.9.9-test.tgz"]);
   } finally { reg.stop(); }
 });
 
@@ -287,7 +294,7 @@ test("a prebuild-install package gets each other target's prebuild from its rele
   try {
     await withEnv({ npm_config_sqlite_ish_binary_host_mirror: rel.url }, async () => {
       const outdir = join(dir, "out"), perTarget: TargetLookup[] = [];
-      const r = await Bun.build({ entrypoints: [join(dir, "server.js")], outdir, naming: { entry: "server-0.[ext]", asset: "server-0-[name]-[hash].[ext]" }, target: "bun", metafile: true, plugins: [addonLookups(targets, perTarget, { cache: join(dir, "cache") })], throw: false } as any);
+      const r = await Bun.build({ entrypoints: [join(dir, "server.js")], outdir, naming: { entry: "server-0.[ext]", asset: "server-0-[name]-[hash].[ext]" }, target: "bun", metafile: true, plugins: [addonLookups(targets, perTarget, { cache: join(dir, "cache"), pins: join(dir, "pins.json") })], throw: false } as any);
       expect(r.success).toBe(true);
       const addons = serverAddons(r as any, perTarget);
       // Fetched for Bun's ABI where the release has one; the installed (the installing Node's) only where it hasn't.
@@ -331,4 +338,27 @@ test("better-sqlite3's own loader gets each target's prebuild by a static path",
   // A binding passed in is still used as is, without loading the carried one.
   const { getBinding } = await import(join(outdir, "server-0.js"));
   expect(getBinding({ mine: true })).toEqual({ mine: true });
+});
+
+test("a fetched prebuild is pinned on first fetch, and a changed release isn't unpacked", async () => {
+  const { fetchTarball, pinned, lockedIntegrity, sri } = await import("../src/addons.ts");
+  const dir = join(root, "fetch"), src = join(dir, "src");
+  mkdirSync(join(src, "build/Release"), { recursive: true });
+  writeFileSync(join(src, "build/Release/a.node"), "one");
+  const tgz = (into: string) => { Bun.spawnSync(["tar", "-czf", into, "-C", src, "build"]); return new Uint8Array(readFileSync(into)); };
+  let body = tgz(join(dir, "1.tgz"));
+  const server = Bun.serve({ port: 0, fetch: () => new Response(body) });
+  try {
+    const url = `http://localhost:${server.port}/x-v1.tar.gz`, pins = join(dir, "pins.json");
+    expect(await fetchTarball(url, join(dir, "c1"), 0, (h) => pinned(pins, url, h))).toBe(join(dir, "c1"));
+    expect(JSON.parse(readFileSync(pins, "utf8"))[url]).toBe(sri(body));
+    writeFileSync(join(src, "build/Release/a.node"), "swapped");
+    body = tgz(join(dir, "2.tgz"));
+    await expect(fetchTarball(url, join(dir, "c2"), 0, (h) => pinned(pins, url, h))).rejects.toThrow(/isn't sha512-/);
+    expect(readdirSync(dir)).not.toContain("c2");
+    await expect(fetchTarball(url, join(dir, "c3"), 0, sri(new Uint8Array([1])))).rejects.toThrow(/isn't sha512-/);
+  } finally { server.stop(true); }
+  writeFileSync(join(dir, "bun.lock"), `{\n  "packages": {\n    "@img/sharp-x": ["@img/sharp-x@1.2.3", "", { "os": "linux" }, "sha512-AbC+/="],\n  }\n}\n`);
+  expect(lockedIntegrity(join(dir, "src"), "@img/sharp-x", "1.2.3")).toBe("sha512-AbC+/=");
+  expect(lockedIntegrity(join(dir, "src"), "@img/sharp-x", "1.2.4")).toBeNull();
 });

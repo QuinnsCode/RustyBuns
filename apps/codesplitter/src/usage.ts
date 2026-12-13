@@ -44,8 +44,8 @@ export const sweepConflicts = (env: Env, now = Date.now()) => env.DB.prepare("DE
 export async function conflictStats(env: Env) {
   const all = async (sql: string) => (await env.DB.prepare(sql).all<Record<string, any>>()).results;
   return {
-    people: Number((await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE share_usage = 1").first())?.n ?? 0),
-    asked: Number((await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE share_usage IS NOT NULL").first())?.n ?? 0),
+    people: Number((await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE share_usage = 1").first<{ n: number }>())?.n ?? 0),
+    asked: Number((await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE share_usage IS NOT NULL").first<{ n: number }>())?.n ?? 0),
     by_ext: await all("SELECT ext, COUNT(*) AS n, SUM(ok = 1) AS held, SUM(who = 'escalate') AS to_person FROM conflict_outcomes GROUP BY ext ORDER BY n DESC LIMIT 12"),
     by_round: await all("SELECT MIN(round, 4) AS round, COUNT(*) AS n, SUM(ok = 1) AS held, SUM(who = 'escalate') AS to_person FROM conflict_outcomes GROUP BY MIN(round, 4) ORDER BY round"),
     // A week by hour of day, for the heatmap: when conflicts happen.

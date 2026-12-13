@@ -1,0 +1,39 @@
+{
+  "id": "schematic-reading",
+  "name": "Reading a schematic",
+  "kind": "idea",
+  "unit": "making",
+  "level": "intro",
+  "nephew": "A schematic is a map of a circuit, like the tube map of a city. It doesn't show where things really sit or how long the wires are; it shows what joins to what. Once you know the little symbols, you can read how any gadget works, just like reading which train goes where.",
+  "pitch": "Schematics are the language of electronics: every datasheet, kit, repair manual and design review is written in them. Reading them fluently lets students learn from thousands of published circuits, and it trains the key idea that a circuit is a set of connections, not a picture of parts.",
+  "how": [
+    "Each part has a symbol: a zigzag or a small box for a resistor, two parallel lines for a capacitor (one curved or marked + for an electrolytic), a coil for an inductor, a triangle with a bar for a diode, a triangle for an op-amp. Each symbol carries a reference designator (R1, C3, U2, Q1) and a value (10k, 100n, TL072).",
+    "Lines are wires, and the only thing a line means is 'these points are the same node'. Its length and route mean nothing. Where wires join, there is a dot. Where two lines cross with no dot, they don't connect. Older drawings sometimes show a small hump where wires cross without joining.",
+    "To keep drawings clean, some connections are made by name instead of by line. A ground symbol anywhere means all ground symbols are joined. Supply symbols like +9V or VCC work the same way, and net labels with the same name are connected even on different sheets. Chips often have their power pins left off the main drawing and listed separately.",
+    "Values use short codes: 4k7 means 4.7 kilohms, 100n is 100 nF, 2R2 is 2.2 ohms. The letter replaces the decimal point so a speck of dirt on a printout can't move it. Unmarked resistor values are in ohms, and a capacitor marked just '22' is usually 22 pF.",
+    "Good schematics flow left to right: input on the left, output on the right, positive supply at the top and ground at the bottom. Read them in blocks: find the input, the power supply, the output, then work out each stage in between (a buffer, a gain stage, a tone control, a clipper). Recognising common blocks is most of the skill.",
+    "In design tools the schematic isn't just a drawing; it generates a netlist, the list of which pins connect to which nodes, which the board layout then follows. A mistake in the schematic becomes a mistake on the board, which is why checking it carefully is the cheapest debugging there is."
+  ],
+  "numbers": [
+    { "what": "Value code 4k7", "value": "4.7 kilohms" },
+    { "what": "Value code 100n", "value": "100 nF (0.1 uF)" },
+    { "what": "Value code 2R2", "value": "2.2 ohms" },
+    { "what": "Common reference letters", "value": "R, C, L, D, Q, U, J, SW", "note": "resistor, capacitor, inductor, diode, transistor, chip, connector, switch" }
+  ],
+  "maths": [],
+  "sound": "Every pedal, amp and synth circuit you'll study arrives as a schematic: a fuzz is a few transistors, a tone stack is a handful of R and C symbols, and a power amp's output stage is two transistors pushing a speaker symbol. Reading them is how you tell what a famous circuit actually does.",
+  "lab": "Print the schematic of a simple circuit, such as a one-transistor boost or an LM386 mini amp from its datasheet. Colour each node a different colour with highlighters, so every wire joined at a dot is the same colour. Label the input, output, supply and each stage. Then build it on a breadboard, ticking off each connection on the printout as you make it. Import the same circuit into Q Builder and compare its netlist with your colours.",
+  "mistakes": [
+    "Wires crossing without a dot are not connected; a dot marks a real junction.",
+    "The layout of a schematic is not the layout of the board; parts close on paper can be far apart on the PCB.",
+    "All ground symbols are joined even though no line is drawn between them.",
+    "A missing power connection on an op-amp symbol doesn't mean it has no power; supply pins are often drawn separately."
+  ],
+  "examples": ["LM386 datasheet application circuit", "KiCad Eeschema"],
+  "needs": [],
+  "lessons": ["schematic-netlist", "series-parallel"],
+  "sources": [
+    { "title": "SparkFun: How to Read a Schematic", "href": "https://learn.sparkfun.com/tutorials/how-to-read-a-schematic" },
+    { "title": "Wikipedia: Circuit diagram", "href": "https://en.wikipedia.org/wiki/Circuit_diagram" }
+  ]
+}

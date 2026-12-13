@@ -149,8 +149,8 @@ export function lifeView(group: THREE.Group, w: World) {
     drain(): LifeEvent[] { const out = outbox; outbox = []; return out; },
     /** The patches picked lately (still bare) and the flocks up now, with their times on the clock: for a friend who just arrived. */
     recent: () => ({
-      picks: [...picked].filter(([, at]) => clock - at < REGROW && at >= 0).map(([id, at]) => ({ id, at: Math.round(at * 10) / 10 })).slice(-30),
-      flown: [...flown].filter(([, f]) => f.at >= 0).map(([id, f]) => ({ id, at: Math.round(f.at * 10) / 10, h: Math.round(f.heading * 1000) / 1000 })).slice(-30),
+      picks: picked.entries().filter(([, at]) => clock - at < REGROW && at >= 0).map(([id, at]) => ({ id, at: Math.round(at * 10) / 10 })).toArray().slice(-30),
+      flown: flown.entries().filter(([, f]) => f.at >= 0).map(([id, f]) => ({ id, at: Math.round(f.at * 10) / 10, h: Math.round(f.heading * 1000) / 1000 })).toArray().slice(-30),
       roost: [...roost].map(([id, r]) => ({ id, x: Math.round(r.x * 10) / 10, z: Math.round(r.z * 10) / 10 })).slice(-30),
     }),
     /** Flocks a friend saw land somewhere new. */

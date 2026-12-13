@@ -1,0 +1,82 @@
+{
+  "id": "nessie",
+  "fate": "hidden",
+  "cave": {
+    "region": "scottish-highlands",
+    "how": "Loch Ness is deep and cold to the bottom. Deepcut sank a bore on the shore to reach the seam under the loch bed. The Underkin keep the beast below the bore's reach, in the deep trench."
+  },
+  "docs": [
+    {
+      "id": "columba-ness",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Adomnán of Iona",
+      "title": "Saint Columba and the beast of the River Ness",
+      "when": "Written about 700, of the year 565",
+      "text": "Columba came to the River Ness and found people burying a man the water beast had taken while he swam. Columba told one of his own men, Luigne, to swim across and bring back a boat from the far bank. The beast rose and came at the swimmer with a great roar and its mouth open. Columba raised his hand, made the sign of the cross and told it to go back and touch the man no more. The beast fled as if pulled back with ropes. Thirteen centuries later, in May 1933, a couple driving the new road along the loch shore said they saw a great animal rolling in the water, and the Inverness Courier printed it. The modern monster, with its humps and its long neck, starts there.",
+      "sources": [
+        "Adomnán, Life of Saint Columba (about 700), book 2, chapter 27",
+        "Inverness Courier, 2 May 1933, the report of the Mackay sighting"
+      ]
+    },
+    {
+      "id": "bore-log",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Dr. Hesper Lusk",
+      "title": "Assay request, loch bore",
+      "when": "The summer of the sonar boats",
+      "text": "Loch bore. Depth to seam: 230 metres. Sonar contact at 180 metres. Contact is large and slow. Contact follows the bore head. Contact is not in the record. Question: Is the contact one unit or several? I know the answer. Request: one live sample for the Assay. Note from Site office: Request refused. Too many cameras on the shore. Too many boats. A unit this size cannot leave the loch without a photograph."
+    },
+    {
+      "id": "deep-trench",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Mossback Ode",
+      "title": "The deep trench",
+      "when": "Sung at the bottom of the loch stair",
+      "text": "Let them take their pictures, upstairs loves a picture.\nA hat, a stick, a toy with a neck on it.\nEvery false one is a blanket on the true one.\nThe Old Swimmer lies where the cold is thickest,\nwhere the company bore cannot bend.\nShe was old when the saint shouted at her.\nShe is older now and she does not mind shouting.\nCount her hidden. Count one. Count her patient."
+    },
+    {
+      "id": "shore-camp",
+      "kind": "letter",
+      "from": "believers",
+      "by": "A watcher at the shore camp",
+      "title": "Thirty-one summers on the shore",
+      "when": "The last week of August",
+      "text": "Dear camp. I have watched this loch for thirty-one summers and I have three good photographs of nothing. This year there is a drilling rig on the north shore with no name on it. The men wear clean hats and say it is a survey. Their boat runs sonar at night with the lights off. Last night I saw a wake that no boat made, going away from their rig, fast. I did not take a picture. I do not know why. I think I did not want them to have it."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Hugh William Williams (1773-1829) - Castle Urquhart, Loch Ness - NG 371 - National Galleries of Scotland.jpg",
+      "what": "Castle Urquhart on Loch Ness, painted by Hugh William Williams",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Hugh_William_Williams_(1773-1829)_-_Castle_Urquhart,_Loch_Ness_-_NG_371_-_National_Galleries_of_Scotland.jpg",
+      "artist": "Hugh William Williams",
+      "license": "Public domain"
+    },
+    {
+      "file": "File:Urquhart Castle on Loch Ness.jpg",
+      "what": "Urquhart Castle and Loch Ness today, where many sightings are made",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Urquhart_Castle_on_Loch_Ness.jpg",
+      "artist": "BIG ALBERT",
+      "license": "CC0"
+    }
+  ],
+  "ties": [
+    {
+      "org": "deepcut",
+      "how": "A bore on the north shore reaches for the seam under the loch bed. Dr. Lusk asked for a sample and Site office refused: too many cameras."
+    },
+    {
+      "org": "underkin",
+      "how": "Kept in the deep trench below the bore's reach. House name: the Old Swimmer. Every hoax photo is a blanket on her."
+    },
+    {
+      "org": "believers",
+      "how": "The shore camp watched the company's dark sonar boat, and chose not to photograph the wake."
+    }
+  ]
+}

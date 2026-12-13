@@ -17,14 +17,14 @@ import { keepScheme } from "./scheme-client.ts";
 import { SKIN } from "./guest-list.ts";
 import { lessonsDone } from "./lessons-done.ts";
 import { mountLearnBoard } from "./learn-board.ts";
-import { COURSE_PAGE, DEMOS, DOOR, FLOWS, ICON, iconSvg, LESSON_GROUPS, LESSONS, PATHS, pathOf, SECTORS, STUDIO_RECORD, stepHref, TONES, type Newest, type PathId, type Sector, type SectorId } from "./paths.ts";
+import { COURSE_PAGE, DEMOS, DOOR, FLOWS, ICON, iconSvg, LESSON_GROUPS, LESSONS, PATHS, pathOf, SECTORS, STUDIO_RECORD, stepHref, TONES, TOUR_PAGE, type Newest, type PathId, type Sector, type SectorId } from "./paths.ts";
 import { myDesigns } from "./studio/my-designs.ts";
 import { newest } from "./studio/designs.ts";
 import { keptClient } from "./kept-client.ts";
 import { newestOf, PedalsReply, SetsReply, StacksReply } from "./kept.ts";
 import { joinDialog } from "./join-dialog.ts";
 import { addCommands } from "@rustybuns/util/commands";
-import { mountPalette } from "@rustybuns/util/palette";
+import { mountShell } from "./shell.ts";
 import { check, obj, str } from "@rustybuns/util/guard";
 import { followTheme } from "./ui/theme.ts";
 import { loadFont, wearFont } from "./studio/font-pick.ts";
@@ -38,7 +38,7 @@ const ITEMS: Record<PathId, ShelfItem> = { learn: "guitar", planner: "stack", da
 const isSector = (v: string): v is SectorId => SECTORS.some((s) => s.id === v);
 
 followTheme();
-// headings and buttons in this viewer's Settings > You pick, again on a page the back button brings back
+// headings and buttons in this viewer's You > Look pick, again on a page the back button brings back
 wearFont(loadFont(), false);
 addEventListener("pageshow", () => wearFont(loadFont(), false));
 /** A lane's line: plain, with its weighed word strong, or as the console prompt whose last word rolls (door.html .roll). */
@@ -245,10 +245,13 @@ for (const s of SECTORS) {
   col.append(word, row); live.append(col);
 }
 
-// sign in with eqosys, top right on the field and at the end of the tabs: the jam room's own client (studio/page.ts), so
-// one sign-in here is the same session there. Sign in opens eqosys beside the page; both chips redraw on the way back.
+// sign in with eqosys, top right in the shared bar: the jam room's own client (studio/page.ts), so one sign-in here is the
+// same session there. Sign in opens eqosys beside the page; the chip redraws on the way back.
 const eq = eqosys({ app: APP, url: EQOSYS, from: SIGN_IN_FROM, prefix: "qollab-studio", skin: SKIN });
-const chips = [...document.querySelectorAll<HTMLElement>(".account")];
+// the shared bar (shell.ts): see-through over the field, solid once you have scrolled off it (door.html), the logo,
+// the look in settings, You and the account where every page has them; the chip is the door's own, in the bar's slot
+const qs = mountShell({ see: true, eq, account: false, search: "Learn, Studio, Event…" });
+const chips = [qs.slot("account")];
 // once signed in, the door is the Green Room (src/green-room.ts); the full map (?map=1) stays where it is
 const toGreenRoom = () => { if (eq.login() && new URLSearchParams(location.search).get("map") !== "1") location.replace(DOOR); };
 const drawChips = (note?: string) => { for (const c of chips) eq.accountChip(c, { ...(note ? { note } : {}), onSignIn: toGreenRoom, onSignOut: () => drawChips() }); };
@@ -306,9 +309,9 @@ addCommands([
   { name: "qdoor_demo", title: "Not sure? Try a demo", group: "Qollab Studio", description: "Opens the demo picker a person sees: four things that make a sound in one click.", agent: false, execute: () => demo.showModal() },
   { name: "qdoor_join", title: "Join with a code or link", group: "Start", ask: "the code or link you were sent", description: "Join an event or a room as a guest: `entry` is the link you were sent (a room's or a listen page's) or the room's code (words joined by dashes). Goes there, or says why it can't.", inputSchema: { type: "object", properties: { entry: { type: "string" } }, required: ["entry"] }, execute: (args: unknown) => { const e = check(Entry, args); if (!e) { joining.ask(); return { ok: false, why: "Give an entry: the code or the link." }; } return joining.go(e.entry); } },
   { name: "qdoor_studio_record", title: "Studio: walk in recording", group: "Start", description: "Studio's way in, already in Record: a room of your own, sat at the keys, counting in to record what you play (Jam is one press away).", execute: () => { location.assign(STUDIO_RECORD); return { ok: true, href: STUDIO_RECORD }; } },
+  { name: "qdoor_tour", title: "Take the Tour", group: "Start", description: "The Tour: marketing pages for someone new, one per thing Qollab Studio offers, from an electron to a band in a room, with live demos inside.", execute: () => { location.assign(TOUR_PAGE); return { ok: true, href: TOUR_PAGE }; } },
   ...SECTORS.map((s) => ({ name: `qdoor_${s.id}`, title: `${s.word}: ${s.start.say.toLowerCase()}`, group: "Start", description: `${s.word}'s way in.`, agent: false, execute: () => location.assign(s.start.href) })),
 ]);
-mountPalette({ button: true, placeholder: "Learn, Studio, Event…" });
 
 declare global { interface Window { qdoor: typeof harness } }
 const harness = {
@@ -331,11 +334,16 @@ const harness = {
     /** The lane that is open on the field, or null. */
     lane: hero.state().lane,
     overflowX: document.documentElement.scrollWidth > innerWidth,
-    /** The account chips, where each sits (field or tabs), whether it is on the screen, its words, and its box. */
+    /** The account chip: where it lives (in the You menu since #7936, else the bar), whether it is on the screen, its words, and its box. */
     account: chips.map((c) => {
       const r = c.getBoundingClientRect();
-      return { at: c.dataset.at, shown: c.getClientRects().length > 0 && r.width > 0, text: c.textContent?.trim() ?? "", left: Math.round(r.left), right: Math.round(r.right), top: Math.round(r.top) };
+      return { at: c.closest("#qs-you-panel") ? "you" : "bar", shown: c.getClientRects().length > 0 && r.width > 0, text: c.textContent?.trim() ?? "", left: Math.round(r.left), right: Math.round(r.right), top: Math.round(r.top) };
     }),
+    /** The You chip, the bar's one menu top right: on the screen or not, and its box. */
+    you: (() => {
+      const c = qs.you.chip, r = c.getBoundingClientRect();
+      return { shown: c.getClientRects().length > 0 && r.width > 0, left: Math.round(r.left), right: Math.round(r.right), top: Math.round(r.top) };
+    })(),
   }),
   /** Scrolls to a lane's shelf (learn, studio or event), or back up to the field with null, as its button or tab does. */
   lane: (id: SectorId | null) => go(id),

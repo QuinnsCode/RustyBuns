@@ -117,7 +117,7 @@ export function lamp(g: CanvasRenderingContext2D, pal: Palette, x: number, y: nu
   if (name) say(g, name, x, y - r - 12, { color: pal.text });
 }
 
-/** A battery standing up at x from `top` to `bottom`: + (clay) on top, − (teal) below (the other way when `flip`),
+/** A battery standing up at x from `top` to `bottom`: + (gold) on top, − (teal) below (the other way when `flip`),
  *  `words` to its right. */
 export function battery(g: CanvasRenderingContext2D, pal: Palette, x: number, top: number, bottom: number, words: string, flip = false) {
   const bw = 26, mid = (top + bottom) / 2;
@@ -132,7 +132,7 @@ export function battery(g: CanvasRenderingContext2D, pal: Palette, x: number, to
   if (words) say(g, words, x + bw / 2 + 8, mid, { color: pal.text, align: "left" });
 }
 
-/** A resistor lying along a wire at (x, y), `w` wide: a zigzag in a rounded body, warm (clay) as `heat` goes from 0
+/** A resistor lying along a wire at (x, y), `w` wide: a zigzag in a rounded body, warm (gold) as `heat` goes from 0
  *  to 1, with `words` above it. */
 export function resistor(g: CanvasRenderingContext2D, pal: Palette, x: number, y: number, w: number, heat: number, words: string) {
   g.fillStyle = pal.panel; g.strokeStyle = pal.soft; g.lineWidth = 2;

@@ -8,6 +8,7 @@
 import { arr, bool, check, int, obj, oneOf, opt, rec, str, type Guard, type Of } from "@rustybuns/util/guard";
 import { P, TRACKS } from "./engine/params.ts";
 import type { ClientMsg, Floor, Op } from "./project.ts";
+import { MAX_ORDER, rankIn } from "./stamps.ts";
 
 export const CANS = ["play", "edit", "mix", "lights", "speak", "lead"] as const;
 export type Can = (typeof CANS)[number];
@@ -26,10 +27,12 @@ const ids = <T>(of: Guard<T>, max: number): Guard<Record<string, T>> => (v) =>
  * maker's person id, once they said hello. `handed`: the maker handed the lead on, so leading is the granted ones'.
  * `muted`: the people the leader muted for everyone: the World passes on none of their notes.
  * `tracks`: the people who may play only some tracks (by number), not the whole seat; set beside a grant without play.
+ * `order`: the room's queue order (src/stamps.ts): who wins two edits made at the same time, higher first. People join it at the
+ * bottom as they first say hello; the leader drags them up and down.
  */
 export const Grants = obj({
   who: ids(arr(CAN, CANS.length), MAX_GRANTED), maker: opt(ID), handed: opt(bool()), muted: opt(arr(ID, MAX_GRANTED)),
-  tracks: opt(ids(TRACK_LIST, MAX_GRANTED)),
+  tracks: opt(ids(TRACK_LIST, MAX_GRANTED)), order: opt(arr(ID, MAX_ORDER)),
 });
 export type Grants = Of<typeof Grants>;
 export const noGrants = (): Grants => ({ who: {} });
@@ -99,6 +102,33 @@ export function mute(g: Grants, who: string, on: boolean): Grants {
 }
 export const isMuted = (g: Grants, who: string | undefined) => !!who && !!g.muted?.includes(who);
 
+/** Where this person stands in the queue order: 0 is the top; NO_RANK when they're not in it. */
+export const rankOf = (g: Grants, who: string | undefined) => rankIn(g.order, who);
+
+/**
+ * This person in the queue order, at the bottom when they're new. Full, the lowest one not `here` makes room; all
+ * here, they stay out of it (and rank below everyone).
+ */
+export function queued(g: Grants, who: string, here: readonly string[]): Grants {
+  const order = g.order ?? [];
+  if (order.includes(who)) return g;
+  let kept = order;
+  if (kept.length >= MAX_ORDER) {
+    const out = kept.findLastIndex((id) => !here.includes(id));
+    if (out < 0) return g;
+    kept = kept.filter((_, i) => i !== out);
+  }
+  return { ...g, order: [...kept, who] };
+}
+
+/** The leader's new queue order: the people named, in that order, who were in it; anyone left out keeps their order below them. */
+export function reorder(g: Grants, ids: readonly string[]): Grants {
+  const was = g.order ?? [];
+  const top = [...new Set(ids)].filter((id) => was.includes(id));
+  const order = [...top, ...was.filter((id) => !top.includes(id))];
+  return order.every((id, i) => id === was[i]) ? g : { ...g, order };
+}
+
 /** A track's params that belong to the desk, not the patch: its level, pan, sends, its own hi- and low-cut and its sidechain. */
 export const MIX_PARAMS: readonly number[] = [P.GAIN, P.PAN, P.SEND, P.SEND2, P.HICUT, P.LOCUT, P.DUCK_FROM, P.DUCK];
 
@@ -107,6 +137,8 @@ export function opNeeds(op: Op): Can {
   // the studio moves everyone in the sesh: the leader's call
   if (op.t === "studio" || op.t === "rig" || op.t === "setup") return "lead";
   if (op.t === "lights") return "lights";
+  // what stands in the room (studio/addables.ts): anyone playing may put a thing in or take one away
+  if (op.t === "added") return "play";
   if (op.t === "param" && MIX_PARAMS.includes(op.i)) return "mix";
   if (op.t === "track" || op.t === "eq" || op.t === "eqAuto" || op.t === "eqPhase" || op.t === "amp" || op.t === "desk" || op.t === "crossover") return "mix";
   if (op.t === "global" && op.bpm === undefined && op.swing === undefined && op.bars === undefined) return "mix";
@@ -132,10 +164,10 @@ export function needs(m: ClientMsg): Can | null {
   return "play";
 }
 
-/** Page to World: the leader grants (null: back to the floor's), hands on the lead or mutes someone; anyone asks; the leader answers. */
+/** Page to World: the leader grants (null: back to the floor's), hands on the lead or mutes someone, or sets the queue order; anyone asks; the leader answers. */
 export type GrantClient =
   | { t: "grant"; who: string; can: Can[] | null; tracks?: number[] } | { t: "handOn"; who: string } | { t: "mute"; who: string; on: boolean }
-  | { t: "ask"; can: Can } | { t: "answer"; who: string; yes: boolean };
+  | { t: "ask"; can: Can } | { t: "answer"; who: string; yes: boolean } | { t: "order"; who: string[] };
 /**
  * World to page: the grants, who has a hand up for what, who's in (person ids), and which person each live-line peer
  * number is (`peers`, so a page can name the person behind a note). Sent when anyone says hello or leaves, and on every change.
@@ -149,6 +181,7 @@ const CLIENT: Guard<GrantClient>[] = [
   obj({ t: oneOf(["mute"]), who: ID, on: bool() }),
   obj({ t: oneOf(["ask"]), can: CAN }),
   obj({ t: oneOf(["answer"]), who: ID, yes: bool() }),
+  obj({ t: oneOf(["order"]), who: arr(ID, MAX_ORDER) }),
 ];
 export const decodeGrantClient = (v: unknown): GrantClient | null => CLIENT.reduce<GrantClient | null>((got, g) => got ?? check(g, v), null);
 export const decodeGrantServer = (v: unknown): GrantServer | null => check(GrantsMsg, v);

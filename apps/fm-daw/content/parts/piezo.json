@@ -1,0 +1,47 @@
+{
+  "id": "piezo",
+  "name": "Piezoelectric transducer",
+  "kind": "component",
+  "unit": "transducers",
+  "level": "intro",
+  "nephew": "A piezo is a crystal that sparks when you squeeze it. Press it and a voltage pops out; put a voltage on it and it bends a tiny bit. That's how a gas lighter clicks a spark with no battery, and how a birthday card's buzzer sings.",
+  "pitch": "Piezoelectricity links crystal structure to electricity in one experiment students can do with a cheap buzzer disc. It explains contact pickups, buzzers, ultrasound, drum triggers and the quartz crystal that keeps every computer and audio interface on time. It also teaches loading: why a high-impedance source needs a buffer.",
+  "how": [
+    "In some crystals the positive and negative ions are arranged so that the centres of positive and negative charge sit in the same place only when the crystal is relaxed. Squeeze it and the lattice shifts, the centres separate, and each unit cell becomes a tiny electric dipole. Summed over the whole crystal, that puts opposite charges on two faces: a voltage.",
+    "It works both ways. Apply a voltage and the field pulls the ions slightly, so the crystal changes shape. The direct effect makes sensors and pickups, the converse effect makes buzzers, ultrasound emitters and the tiny motors that focus some camera lenses.",
+    "Quartz is a natural piezoelectric: weak but extremely stable. Most cheap transducers use a ceramic, lead zirconate titanate (PZT), which is a hundred times or more stronger but has to be 'poled' in a strong field while hot to line up its domains. A buzzer disc is a thin PZT layer glued to a brass disc.",
+    "Electrically, a piezo is a charge source in parallel with a capacitance, often tens of nanofarads for a buzzer disc and far less for a thin under-saddle strip. That makes it a high-impedance source: a load resistor drains the charge and acts as a high-pass filter with the capacitance. Plug a piezo into a typical 10 kilohm input and the bass disappears, so it needs a buffer with an input of 1 to 10 megohms.",
+    "Every piezo has a mechanical resonance, where a small drive makes a big motion. Buzzers are driven at their resonance, a few kilohertz, to be loud from a small voltage. Quartz crystals are cut so their resonance is extremely sharp and stable, which turns them into timekeepers: a 32.768 kHz crystal in a watch, or a 12 or 24 MHz one clocking a microcontroller or an audio interface.",
+    "Piezos can make large voltages: a sharp tap on a disc can give tens of volts, and a lighter's spring-loaded hammer makes thousands. A circuit reading one needs protection diodes on its input."
+  ],
+  "numbers": [
+    { "what": "PZT charge coefficient d33", "value": "about 300 to 600 pC/N" },
+    { "what": "Quartz charge coefficient d11", "value": "about 2.3 pC/N" },
+    { "what": "27 mm buzzer disc capacitance", "value": "about 10 to 30 nF" },
+    { "what": "Buzzer resonance", "value": "a few kHz", "note": "about 4 to 5 kHz for a 27 mm disc" },
+    { "what": "Watch crystal", "value": "32.768 kHz", "note": "2^15 Hz, halved 15 times to make 1 Hz" },
+    { "what": "Pickup buffer input", "value": "1 to 10 megohms" }
+  ],
+  "maths": [
+    { "name": "Charge from force", "formula": "Q = d F", "means": "d is the charge coefficient (C/N), F the force. 1 N on PZT at 400 pC/N gives 400 pC." },
+    { "name": "Open-circuit voltage", "formula": "V = Q / C", "means": "400 pC on 20 nF is 20 mV; on a tiny 100 pF element the same charge is 4 V." },
+    { "name": "Loading cutoff", "formula": "fc = 1 / (2 pi R C)", "means": "A 1 nF pickup into 1 megohm is cut below about 160 Hz; into 10 megohms, below 16 Hz." }
+  ],
+  "sound": "Piezos are the contact pickups on acoustic guitars, violins and cajons, the triggers inside electronic drum pads, and the clip-on tuners that hear a guitar's body vibrate. Driven the other way, they're buzzers and tweeters. And a quartz crystal clocks every digital audio device, so its stability decides how cleanly samples are timed.",
+  "lab": "Clip a meter on volts to a 27 mm buzzer disc and press it: watch the reading jump and fade as the charge leaks into the meter's 10 megohms. Then tape the disc to a guitar or a table, plug it straight into a computer line input and listen: thin and tinny. Add a JFET buffer with a 1 megohm or larger gate resistor and hear the bass come back. Finally drive the disc from a function generator or a 555 at 1 to 6 kHz to find its loudest pitch.",
+  "mistakes": [
+    "A piezo doesn't make a steady DC voltage from steady pressure; the charge leaks away, so it senses changes.",
+    "Loading a piezo with a low input impedance doesn't just make it quieter; it strips the bass.",
+    "A buzzer disc isn't a magnetic speaker; it bends a ceramic layer, not a coil in a magnet.",
+    "Plain buzzers with built-in oscillators need DC; bare piezo discs need an AC signal to make sound.",
+    "Hard taps can give tens of volts: protect the input of the circuit reading it."
+  ],
+  "examples": ["27 mm piezo buzzer disc", "Murata 7BB-27-4", "Fishman under-saddle pickup", "K&K contact pickup", "32.768 kHz quartz crystal", "12 MHz HC-49 crystal"],
+  "needs": ["charge-and-field", "capacitor", "crystal-resonator"],
+  "lessons": ["capacitors-rc", "buffers-gain", "fet"],
+  "sources": [
+    { "title": "Wikipedia: Piezoelectricity", "href": "https://en.wikipedia.org/wiki/Piezoelectricity" },
+    { "title": "OpenStax University Physics 2, chapter 8: Capacitance", "href": "https://openstax.org/books/university-physics-volume-2/pages/8-introduction" },
+    { "title": "OpenStax University Physics 1, chapter 17: Sound", "href": "https://openstax.org/books/university-physics-volume-1/pages/17-introduction" }
+  ]
+}

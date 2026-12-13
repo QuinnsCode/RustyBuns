@@ -1,0 +1,91 @@
+{
+  "id": "tarasque",
+  "fate": "hidden",
+  "cave": {
+    "region": "france",
+    "how": "Under the rock of Tarascon, by the Rhône, an old quarry gallery floods each spring. Deepcut wants the seam under the river. The Underkin keep the Tarasque in the flooded gallery, where she sleeps in the cool water."
+  },
+  "docs": [
+    {
+      "id": "saint-martha",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Provençal tellers",
+      "title": "The beast of the Rhône and the woman with the hymn",
+      "when": "Written down in the 1260s; the town feast since 1474",
+      "text": "In the woods by the Rhône, between Arles and Avignon, lived a dragon that was half beast and half fish. It was bigger than an ox and longer than a horse, with sharp teeth like swords. It hid in the river and sank the boats that crossed. Martha came to the town, prayed and sprinkled the beast with holy water, and it became as gentle as a lamb. She tied her girdle round its neck and led it into the town. The town took its name, Tarascon, from the beast. Every year since King René started the feast in 1474, a great Tarasque made of wood and cloth is walked through the streets.",
+      "sources": [
+        "Jacobus de Voragine, The Golden Legend (about 1260), the life of Saint Martha",
+        "Louis Dumont, La Tarasque (1951)",
+        "UNESCO, Processional giants and dragons in Belgium and France (2005)"
+      ]
+    },
+    {
+      "id": "river-gallery",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Site Director Orrin Slake",
+      "title": "Lease review, river gallery under the rock",
+      "when": "Spring flood",
+      "text": "Surface. River gallery. Seam signal runs under the Rhône. Overburden: one unit, very large, shelled. The unit is the emblem of the town above. A clearance would be seen. The town walks a copy of the unit through its streets every summer. Ten thousand people watch. DECISION: No clearance. No pen. The lease stays on file. The crews may pump the gallery when the unit is out. The unit has not been out since the lease was signed."
+    },
+    {
+      "id": "the-gentle-lady",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Mossback Ode",
+      "title": "Hush for the Gentle Lady",
+      "when": "A slow song for the river gallery",
+      "text": "The Gentle Lady sleeps in the flood,\nsix legs folded, the shell all spikes.\nUp top they carry the wood one round,\nand the drums go, and the children shout.\nWe sing her the old hymn, one verse, no more,\nand she puts her head down in the cool.\nNobody leads her now but the river.\nCount her hidden. Count one."
+    },
+    {
+      "id": "procession-boats",
+      "kind": "letter",
+      "from": "ship-graveyards",
+      "by": "The wreck-keepers of the lower Rhône",
+      "title": "The boats she sank",
+      "when": "After the summer feast",
+      "text": "To the cave folk. We keep the old boats on the river bottom by Tarascon. People say she sank them all. Some were hers, long ago. The rest were floods and bad pilots. We say so, when anyone asks. This year the company sent a diver into our yard to count the hulls and look for a way under the rock. Our boats would not let him by. He came up with nothing but a length of old girdle cloth."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Tarasque in Tarascon 01.jpg",
+      "what": "The Tarasque carried in the streets of Tarascon at the feast",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Tarasque_in_Tarascon_01.jpg",
+      "artist": "Olivier",
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "file": "File:Tarasque médiévale.jpg",
+      "what": "A medieval carving of the Tarasque",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Tarasque_m%C3%A9di%C3%A9vale.jpg",
+      "artist": "Gilbert Chalençon",
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "file": "File:Faillon(1818)-t1p1009-marthe&tarasque-eglise-tarascon.png",
+      "what": "Saint Martha and the Tarasque, from the church at Tarascon",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Faillon(1818)-t1p1009-marthe%26tarasque-eglise-tarascon.png",
+      "artist": "Unknown",
+      "license": "Public domain"
+    }
+  ],
+  "ties": [
+    {
+      "org": "deepcut",
+      "how": "The river gallery's seam runs under the Rhône. Slake will not clear her because the whole town walks her likeness each summer, so the lease sits on file."
+    },
+    {
+      "org": "underkin",
+      "how": "Hidden in the flooded quarry gallery under the rock of Tarascon. House name: the Gentle Lady. Mossback Ode sings her one verse of the old hymn."
+    },
+    {
+      "org": "ship-graveyards",
+      "how": "The Rhône wreck-keepers turned back a company diver who came through their yard looking for the way under the rock."
+    }
+  ]
+}

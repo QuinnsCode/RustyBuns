@@ -1,0 +1,52 @@
+{
+  "id": "diode",
+  "name": "Diode",
+  "kind": "component",
+  "unit": "semis",
+  "level": "intro",
+  "nephew": "A diode is a one-way door for electricity, like the turnstile at a stadium that lets you through going in but locks if you try to walk back out. It even takes a small shove to get through: about two thirds of a volt for a silicon one.",
+  "pitch": "The diode is the first semiconductor students meet and the cleanest window into the pn junction, which every transistor, LED, solar cell and chip is built from. It also earns its place in real circuits at once: rectifiers, protection, and the clipping diodes that make a distortion pedal sound the way it does.",
+  "how": [
+    "Pure silicon is a poor conductor. Each atom shares its four outer electrons with four neighbours, and at room temperature only about one atom in several trillion has an electron with enough energy to jump the 1.12 eV band gap into the conduction band and move freely. Doping changes that: add a few phosphorus atoms (five outer electrons) and each brings a spare electron, making n-type silicon. Add boron (three outer electrons) and each leaves a missing electron, a hole, that behaves like a positive carrier, making p-type silicon.",
+    "A diode is p-type and n-type silicon grown in one crystal. Right at the boundary, electrons from the n side wander across and fill holes on the p side. That leaves a thin strip with no free carriers, the depletion region, holding fixed charged atoms: positive on the n side, negative on the p side. Their field pushes back on any more carriers trying to cross. In silicon this built-in barrier is about 0.7 V high.",
+    "Forward bias means p side positive. The outside voltage lowers the barrier, and the number of carriers with enough energy to climb it grows exponentially, because their energies follow the Boltzmann distribution. That is why current is tiny at 0.4 V and large at 0.7 V: every extra 60 mV or so multiplies the current by ten at room temperature. The 'diode drop' of 0.6 to 0.7 V is just where that exponential reaches the milliamps a circuit cares about; it isn't a fixed wall.",
+    "Reverse bias means p side negative. Now the barrier grows, the depletion region widens, and only a tiny leakage current flows from the few minority carriers that heat makes near the junction. Push the reverse voltage far enough and the junction breaks down, either by tunnelling or by avalanche; ordinary diodes are rated to stay well short of that (50 V for a 1N4001, 1000 V for a 1N4007), while Zener diodes are built to use it.",
+    "The simple model students use first is 'a switch with a 0.7 V battery in series'. It is a good simplification for working out rectifiers and biasing, but it hides the exponential curve, the drop that falls about 2 mV for every degree Celsius of warming, and the small capacitance of the junction. Those details decide how a diode sounds in a pedal and how fast it can switch: a small-signal 1N4148 recovers in about 4 ns, while a power 1N4001 is far slower.",
+    "Germanium diodes, like the 1N34A, have a smaller band gap (0.67 eV), so they conduct from about 0.3 V. They also leak more and their curve bends more gently, which is part of why vintage fuzz and some overdrives use them."
+  ],
+  "numbers": [
+    { "what": "Silicon forward drop", "value": "0.6 to 0.7 V", "note": "at a few milliamps; higher at large currents" },
+    { "what": "Germanium forward drop", "value": "0.2 to 0.3 V" },
+    { "what": "Silicon band gap", "value": "1.12 eV", "note": "at room temperature" },
+    { "what": "Thermal voltage kT/q", "value": "about 26 mV", "note": "at 300 K (27 C)" },
+    { "what": "Current per 60 mV more", "value": "10 times", "note": "ideal diode at room temperature" },
+    { "what": "Drop temperature drift", "value": "about -2 mV per C" },
+    { "what": "1N4001 rating", "value": "1 A, 50 V reverse", "note": "1N4007 is the same at 1000 V" },
+    { "what": "1N4148 reverse recovery", "value": "4 ns" }
+  ],
+  "maths": [
+    { "name": "Shockley diode equation", "formula": "I = Is (e^(V / (n VT)) - 1)", "means": "I is the diode current, Is the tiny saturation current (around a nanoamp or far less), V the voltage across it, VT = kT/q about 26 mV, and n an ideality factor between 1 and 2. The current grows exponentially with voltage." },
+    { "name": "Thermal voltage", "formula": "VT = k T / q", "means": "k is Boltzmann's constant, T the temperature in kelvin, q the electron charge. It sets how steep the diode curve is, and it rises as the part warms." },
+    { "name": "Decade rule", "formula": "delta V = n VT ln(10), about 60 mV for n = 1", "means": "Each tenfold rise in current needs only about 60 mV more across an ideal silicon junction at room temperature." },
+    { "name": "Small-signal resistance", "formula": "rd = n VT / I", "means": "For small wiggles around a bias current I, the diode acts like a resistor: 26 ohms at 1 mA, 2.6 ohms at 10 mA." }
+  ],
+  "sound": "Diodes sit at both ends of the sound chain. In the power supply, four of them turn the transformer's AC into DC for the amp's rails. In the signal path, a pair of 1N4148s back to back to ground clips a pedal's signal at about 0.6 V either way, squaring off the peaks into distortion, and the soft knee of the exponential curve is what makes that clipping sound warm rather than harsh. Diodes also guard inputs and stop a reversed 9 V plug from killing a pedal.",
+  "lab": "Set a multimeter to its diode test: it reads about 0.55 to 0.7 for a 1N4148 or 1N4001 one way and OL the other way. Then build 9 V, a 1 kilohm resistor and a 1N4148 in series and measure the drop; swap to 10 kilohms and watch the drop fall only about 60 mV while the current fell ten times. Warm the diode between your fingers and see the drop sink. In Q Builder, swap a pedal's silicon clipping pair for germanium and compare the output level and the shape of the peaks.",
+  "mistakes": [
+    "There is no fixed 0.7 V wall: a diode conducts a little below it and a lot above it, following an exponential curve.",
+    "The stripe on the case marks the cathode, the n side, which is where conventional current flows out.",
+    "Reverse current is not zero, just tiny; it roughly doubles for every 10 C of warming.",
+    "A diode does not 'use up' 0.7 V like a resistor burns power in proportion to current; its drop barely changes as current rises tenfold.",
+    "Holes are not particles of their own; they are a missing electron in the bonds, and electrons hopping into the gap make the hole move the other way."
+  ],
+  "examples": ["1N4148", "1N914", "1N4001", "1N4007", "1N5408", "1N34A (germanium)", "BAV99 (dual, SMD)", "W04 bridge rectifier"],
+  "needs": ["energy-bands", "conductors-insulators"],
+  "lessons": ["silicon", "doping", "pn-junction", "diode-drop", "clipping", "soft-hard-clipping"],
+  "sources": [
+    { "title": "OpenStax University Physics 3, 9.7 Semiconductor Devices", "href": "https://openstax.org/books/university-physics-volume-3/pages/9-7-semiconductor-devices" },
+    { "title": "All About Circuits, Semiconductors: Introduction to Diodes and Rectifiers", "href": "https://www.allaboutcircuits.com/textbook/semiconductors/chpt-3/introduction-to-diodes-and-rectifiers/" },
+    { "title": "MIT OCW 6.012 Microelectronic Devices and Circuits", "href": "https://ocw.mit.edu/courses/6-012-microelectronic-devices-and-circuits-fall-2005/" },
+    { "title": "onsemi 1N4001 to 1N4007 datasheet", "href": "https://www.onsemi.com/pdf/datasheet/1n4001-d.pdf" },
+    { "title": "Wikipedia: Shockley diode equation", "href": "https://en.wikipedia.org/wiki/Shockley_diode_equation" }
+  ]
+}

@@ -1,0 +1,91 @@
+{
+  "id": "skin-effect",
+  "name": "Skin effect",
+  "kind": "idea",
+  "unit": "physics",
+  "level": "core",
+  "nephew": "Slow electricity uses the whole wire, like a slow crowd spreading across a wide road. Very fast, back-and-forth electricity gets pushed out to the edges and only uses a thin outer skin, like a crowd squeezed onto the pavements. Less road used means more resistance.",
+  "pitch": "The skin effect shows students that resistance depends on frequency, not just on material and size, and it is a direct consequence of induction inside a single conductor. It explains litz wire, hollow radio tubing, PCB trace losses at high speed and, just as usefully, why it barely matters for audio cables.",
+  "how": [
+    "At DC the current spreads evenly across a wire. With AC, the changing current makes a changing magnetic field inside the wire itself. By induction that field drives small circulating eddy currents, and Lenz's law says they oppose the change. Near the centre they push against the main current; near the surface they add to it.",
+    "The result is that AC current crowds toward the outside of the conductor. The current density falls off roughly exponentially going inward, and the distance over which it drops to about 37 percent (1/e) is called the skin depth, delta.",
+    "The skin depth is delta = sqrt(rho / (pi f mu)), with rho the resistivity, f the frequency and mu the magnetic permeability. For copper this comes to about 65 mm divided by the square root of frequency in hertz: about 8.5 mm at 60 Hz, 0.46 mm at 20 kHz, 65 um at 1 MHz and about 2 um at 1 GHz.",
+    "When the skin depth is much smaller than the wire radius, the wire behaves roughly like a hollow tube one skin depth thick, so its AC resistance is much higher than its DC resistance. This is a simplification: the real profile is a smooth fade, and nearby wires make it worse by pushing current to one side, the proximity effect, which often matters more than skin effect in coils.",
+    "Engineers have several tricks. Litz wire is many fine, individually insulated strands woven so each spends equal time at the outside, used in switch-mode transformers and induction cooktops. Radio transmitters use hollow copper tubing or silver plating, since only the skin carries current. High-speed PCB traces lose signal partly through skin effect, which is why surface roughness of the copper is specified for multi-gigahertz boards.",
+    "For audio the numbers are reassuring. At 20 kHz the skin depth in copper is about 0.46 mm, close to the radius of a typical speaker cable conductor, so the AC resistance rises by only a few percent for thin cable and by a quarter or so for very thick cable, and only at the top of the hearing range. A few metres of cable is still only tens of milliohms against an 8 ohm speaker, so the change in level is around a hundredth of a dB. The cable's plain DC resistance matters far more, and it is fixed by using thicker, shorter cable."
+  ],
+  "numbers": [
+    {
+      "what": "Skin depth in copper",
+      "value": "about 65 mm / sqrt(f in Hz)"
+    },
+    {
+      "what": "Copper at 50 Hz / 60 Hz",
+      "value": "about 9.2 mm / 8.4 mm",
+      "note": "why very thick mains busbars are often flat strips"
+    },
+    {
+      "what": "Copper at 20 kHz",
+      "value": "about 0.46 mm"
+    },
+    {
+      "what": "Copper at 1 MHz",
+      "value": "about 65 um"
+    },
+    {
+      "what": "Copper at 1 GHz",
+      "value": "about 2 um"
+    }
+  ],
+  "maths": [
+    {
+      "name": "Skin depth",
+      "formula": "delta = sqrt(rho / (pi f mu))",
+      "means": "delta in metres; rho resistivity, f frequency, mu permeability (mu0 = 4 pi x 10^-7 H/m for copper). Quadruple the frequency and the skin halves."
+    },
+    {
+      "name": "Rough AC resistance of a thick round wire",
+      "formula": "R ac = rho L / (pi D delta)",
+      "means": "When delta is much smaller than the diameter D, only a ring about delta thick carries current, so resistance is length over that ring's area times rho."
+    }
+  ],
+  "sound": "Skin effect is mostly a story for switch-mode power supplies, class-D amp output filters and radio, not for the audio signal itself. It is still worth knowing because it is often used to sell exotic speaker cables; the honest calculation shows that at 20 kHz copper's skin is thicker than most of the wire it would affect.",
+  "lab": "With a cheap LCR meter that measures at several test frequencies (100 Hz, 1 kHz, 10 kHz, 100 kHz), wind two coils of about 2 m each: one from thick 1.5 mm^2 solid wire, one from several thin insulated strands twisted together. Measure each coil's series resistance at every frequency. The thick-wire coil's resistance climbs at 100 kHz from skin and proximity effect; the stranded one climbs less. Then work out the skin depth at each test frequency and compare it with the wire radius.",
+  "mistakes": [
+    "The skin effect doesn't make speaker cable sound different; at 20 kHz current still uses most of a typical conductor, and the extra loss is around a hundredth of a dB.",
+    "Ordinary stranded wire isn't litz wire; its strands touch each other, so current still crowds to the outside of the bundle.",
+    "Skin depth isn't a hard edge; current fades smoothly, falling to about 37 percent at one skin depth.",
+    "Proximity effect is not the same thing; it comes from neighbouring conductors and can dominate in tightly wound coils."
+  ],
+  "examples": [
+    "Litz wire",
+    "Silver-plated copper RF wire",
+    "Hollow copper RF tubing"
+  ],
+  "needs": [
+    "electromagnetic-induction",
+    "conductors-insulators"
+  ],
+  "lessons": [
+    "inductors-impedance",
+    "speaker-load"
+  ],
+  "sources": [
+    {
+      "title": "Wikipedia: Skin effect",
+      "href": "https://en.wikipedia.org/wiki/Skin_effect"
+    },
+    {
+      "title": "All About Circuits, Lessons in Electric Circuits vol. 2: More on the skin effect",
+      "href": "https://www.allaboutcircuits.com/textbook/alternating-current/chpt-3/more-on-the-skin-effect/"
+    },
+    {
+      "title": "Wikipedia: Litz wire",
+      "href": "https://en.wikipedia.org/wiki/Litz_wire"
+    },
+    {
+      "title": "MIT OCW 8.02 Physics II: Electricity and Magnetism",
+      "href": "https://ocw.mit.edu/courses/8-02-physics-ii-electricity-and-magnetism-spring-2007/"
+    }
+  ]
+}

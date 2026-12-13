@@ -1,0 +1,90 @@
+{
+  "id": "splintercat",
+  "fate": "penned",
+  "cave": {
+    "region": "pacific-northwest-rainforest",
+    "how": "The lower tube of the lava cave, behind Deepcut's blast door. The upper tube is Underkin ground, and the cat's old scratch trees stand in the forest over both."
+  },
+  "docs": [
+    {
+      "id": "cox-splintercat",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Lumberjacks of the northern woods",
+      "title": "The cat that splits trees",
+      "when": "Logging camp tale, written down in 1910",
+      "text": "Loggers told of the splintercat, a lean cat with a skull as hard as seasoned oak. It hunted bees and raccoons that lived in hollow trees. It never climbed. It ran at the trunk at full speed and split the tree to kindling with its head, then ate what fell out. Old hands said a woodlot full of toothpicks meant a splintercat had been through. It is a camp tall tale, told to scare new men in the bunkhouse. No one wrote down a real sighting.",
+      "sources": [
+        "William T. Cox, Fearsome Creatures of the Lumberwoods (1910)",
+        "Henry H. Tryon, Fearsome Critters (1939)"
+      ]
+    },
+    {
+      "id": "timber-test",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Dr. Hesper Lusk",
+      "title": "Assay sheet, unit T-3, timber test",
+      "when": "Week 12",
+      "text": "Unit T-3. Source: lower lava tube, overburden. Condition at intake: lean, quick, sedated. Test: one post of fir, oak and iron. Unit goes through fir in 3 runs. Unit goes through oak in 9 runs. Unit does not go at iron. NOTE: Unit stops at the iron post and sits down. Unit looks at the crew. Request for a softer test post is declined. Unit remains in Pen 6 until the lease clears."
+    },
+    {
+      "id": "vale-woodlot",
+      "kind": "note",
+      "from": "institute",
+      "by": "Dr. Imogen Vale",
+      "title": "Field note, the toothpick woodlot",
+      "when": "Third week on the coast",
+      "text": "We found a stand of fir with split trunks. The splits run along the grain. A bobcat cannot make them. Toby counted 31 trees in one night. Nothing in our book says how. The marks start at 40 centimetres from the ground. The marks match no tool. I would like to say a storm did it. There was no storm. NOTE: Ms. Carrow asks us not to publish the site."
+    },
+    {
+      "id": "hard-heads",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Mossback Ode",
+      "title": "Knock before you split",
+      "when": "Sung in the upper tube",
+      "text": "Old Splinters has a hard head and a soft heart,\nhe knocks on the trunk to ask if the bees are home.\nWe give him honey in a log we hollowed ourselves,\nso he need not break the good trees for his supper.\nThe company has him behind the iron door.\nHe sits by the iron. He will not break iron.\nCount him penned. Count him one. Keep the honey warm."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Splintercat.png",
+      "what": "The splintercat, as a lumberwoods artist drew it",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Splintercat.png",
+      "artist": "Coert DuBois",
+      "license": "Public domain"
+    },
+    {
+      "file": "File:Ape Cave Lava Tube (4100917201).jpg",
+      "what": "A lava tube on Mount St. Helens, the cave this cat is kept under",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Ape_Cave_Lava_Tube_(4100917201).jpg",
+      "artist": "Greg Willis from Denver, CO, usa",
+      "license": "CC BY-SA 2.0"
+    },
+    {
+      "file": "File:Bobcat (Lynx rufus).jpg",
+      "what": "A bobcat, the real animal the tale is built on",
+      "kind": "kin",
+      "page": "https://commons.wikimedia.org/wiki/File:Bobcat_(Lynx_rufus).jpg",
+      "artist": "mandarinblues",
+      "license": "CC0"
+    }
+  ],
+  "ties": [
+    {
+      "org": "deepcut",
+      "how": "Dr. Lusk keeps it in Pen 6 of the lower tube and tests its skull on posts. Iron is the one post it will not go at."
+    },
+    {
+      "org": "underkin",
+      "how": "Their house name for it is Old Splinters. They leave honey in hollow logs so it need not split the good trees."
+    },
+    {
+      "org": "institute",
+      "how": "Dr. Vale finds the split woodlot and cannot name a tool or an animal. Ms. Carrow asks her to keep the site quiet."
+    }
+  ]
+}

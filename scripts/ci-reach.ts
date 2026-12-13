@@ -27,7 +27,7 @@ export function appsUsing(root = ROOT): Map<string, Set<string>> {
   for (const dir of pkgs.keys()) {
     const hit = new Set([nameOf(dir)]);
     for (let grew = true; grew;) { grew = false; for (const [d, ds] of pkgs) if (!hit.has(nameOf(d)) && ds.some((x) => hit.has(x))) { hit.add(nameOf(d)); grew = true; } }
-    out.set(dir, new Set([...apps].filter(([, ds]) => ds.some((x) => hit.has(x))).map(([a]) => a)));
+    out.set(dir, new Set(apps.entries().filter(([, ds]) => ds.some((x) => hit.has(x))).map(([a]) => a)));
   }
   return out;
 }

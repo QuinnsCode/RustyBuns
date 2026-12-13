@@ -76,7 +76,7 @@ const dirOf = (id: string) => (id === "rustybuns" ? "packages" : appDir(id, root
 // ci-apps.ts runs its CLI when imported, so its table is read as text: an app CI knows and doesn't mark `drop: false` ships desktop binaries.
 function drops(): Set<string> {
   const text = readFileSync(join(root, "scripts/ci-apps.ts"), "utf8");
-  return new Set([...text.matchAll(/^\s*"([\w-]+)":\s*\{(.*)\},/gm)].filter((m) => !(m[2] ?? "").includes("drop: false")).map((m) => m[1] ?? ""));
+  return new Set(text.matchAll(/^\s*"([\w-]+)":\s*\{(.*)\},/gm).filter((m) => !(m[2] ?? "").includes("drop: false")).map((m) => m[1] ?? ""));
 }
 const read = (p: string) => { try { return readFileSync(join(root, p), "utf8"); } catch { return null; } };
 

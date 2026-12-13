@@ -58,9 +58,9 @@ export async function rollbackFix(env: Env, owner: string, repo: string, shipped
 
 /** The deploy live when the app broke (the last real one to finish by `at`), its commit, and the branch merged last before it. */
 export async function shippedBy(env: Env, owner: string, repo: string, at: number) {
-  const d = await env.DB.prepare("SELECT id, commit_hash, at FROM deploys WHERE owner = ? AND repo = ? AND trigger != 'preview' AND status = 'done' AND at <= ? ORDER BY at DESC LIMIT 1").bind(owner, repo, at).first();
-  const b = d && await env.DB.prepare("SELECT name FROM branches WHERE owner = ? AND repo = ? AND status = 'merged' AND merged_at <= ? ORDER BY merged_at DESC LIMIT 1").bind(owner, repo, d.at as number).first();
-  return { deploy: (d?.id as string) ?? null, commit: (d?.commit_hash as string) ?? null, branch: (b?.name as string) ?? null };
+  const d = await env.DB.prepare("SELECT id, commit_hash, at FROM deploys WHERE owner = ? AND repo = ? AND trigger != 'preview' AND status = 'done' AND at <= ? ORDER BY at DESC LIMIT 1").bind(owner, repo, at).first<{ id: string; commit_hash: string | null; at: number }>();
+  const b = d && await env.DB.prepare("SELECT name FROM branches WHERE owner = ? AND repo = ? AND status = 'merged' AND merged_at <= ? ORDER BY merged_at DESC LIMIT 1").bind(owner, repo, d.at).first<{ name: string }>();
+  return { deploy: d?.id ?? null, commit: d?.commit_hash ?? null, branch: b?.name ?? null };
 }
 
 /** A repo's last rollbacks, newest first (for its deploy panel). */

@@ -50,7 +50,7 @@ export function copyOfficeClient(office: string, to: string) {
     for (const h of hit) hits.set(h, (hits.get(h) ?? 0) + 1);
     if (body !== before) writeFileSync(f, body);
   }
-  const missed = REWRITES.filter((r) => (hits.get(r.name) ?? 0) < r.need).map((r) => r.name);
+  const missed = REWRITES.flatMap((r) => ((hits.get(r.name) ?? 0) < r.need ? [r.name] : []));
   if (missed.length) throw new Error(`the office client moved: no file had the ${missed.join(", ")} path to rewrite (src/office-client.ts)`);
   // MIT asks for the notice to travel with the code.
   cpSync(path.join(office, "LICENSE"), path.join(to, "LICENSE.txt"));

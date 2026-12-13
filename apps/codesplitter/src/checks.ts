@@ -76,7 +76,8 @@
 
 import { httpUrl, listOf, parseJson } from "./util.ts";
 import { fail, json, need, readBody, type Env } from "./env.ts";
-import { arr, bool, check, int, isRecord, maybe, nul, num, obj, oneOf, opt, rec, str, type Of } from "@rustybuns/util/guard";
+import { arr, bool, int, isRecord, nul, num, obj, oneOf, opt, str, type Of } from "@rustybuns/util/guard";
+import { manifestOf } from "./manifest.ts";
 import { repoRow } from "./repos.ts";
 import { githubToken, parseRepo } from "./github.ts";
 import { emit } from "./hooks.ts";
@@ -151,9 +152,9 @@ async function githubOf(env: Env, owner: string, repo: string) {
 }
 
 export async function checkSettings(env: Env, owner: string, repo: string) {
-  const s = await env.DB.prepare("SELECT run_where, required, post_statuses, pinned, fresh_main FROM check_settings WHERE owner = ? AND repo = ?").bind(owner, repo).first();
+  const s = await env.DB.prepare("SELECT run_where, required, post_statuses, pinned, fresh_main FROM check_settings WHERE owner = ? AND repo = ?").bind(owner, repo).first<{ run_where: Where | null; required: string | null; post_statuses: number; pinned: number; fresh_main: number }>();
   const github = await githubOf(env, owner, repo);
-  const where = (s?.run_where as Where | null) ?? (github ? "github" : null);
+  const where = s?.run_where ?? (github ? "github" : null);
   // The mirror couldn't reach GitHub last time it tried: GitHub's checks can't run, so ours stand in.
   const m = github ? await repoRow(env, owner, repo, "mirror_state, mirror_down_since") : null;
   const offline = m?.mirror_state === "down";
@@ -237,8 +238,8 @@ export async function recordRun(env: Env, r: { owner: string; repo: string; ref:
   const now = Date.now(), status = r.status ?? "queued";
   const started = r.started_at ?? (status === "queued" ? null : now), finished = r.finished_at ?? (DONE.has(status) ? now : null);
   const res = await env.DB.prepare("INSERT INTO check_runs (owner, repo, ref, sha, name, runner, status, started_at, finished_at, url, external_id, created_at, runner_label, command) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id")
-    .bind(r.owner, r.repo, r.ref, r.sha, r.name, r.runner, status, started, finished, r.url ?? null, r.external_id ?? null, now, r.runner_label ?? null, r.command ?? null).first();
-  const run = (await get(env, res!.id as number))!;
+    .bind(r.owner, r.repo, r.ref, r.sha, r.name, r.runner, status, started, finished, r.url ?? null, r.external_id ?? null, now, r.runner_label ?? null, r.command ?? null).first<{ id: number }>();
+  const run = (await get(env, res!.id))!;
   await told(env, run, "created", by);
   if (DONE.has(status)) await told(env, run, "completed", by);
   return run;
@@ -310,7 +311,7 @@ export async function upstreamTaken(env: Env, owner: string, repo: string, ref: 
 /** A file's text on `ref` (the branch's copy when it has one, else main's), or null when there's none. */
 export async function readAt(env: Env, owner: string, repo: string, ref: string, path: string) {
   const { docIn, materialize, toFile } = await import("./archive.ts");
-  const own = ref === "main" ? null : await env.DB.prepare("SELECT deleted FROM branch_files WHERE owner = ? AND repo = ? AND branch = ? AND path = ? AND merged = 0").bind(owner, repo, ref, path).first();
+  const own = ref === "main" ? null : await env.DB.prepare("SELECT deleted FROM branch_files WHERE owner = ? AND repo = ? AND branch = ? AND path = ? AND merged = 0").bind(owner, repo, ref, path).first<{ deleted: number }>();
   if (own?.deleted) return null;
   if (!own && "error" in await materialize(env, owner, repo, path)) return null;
   const res = await toFile(env, owner, repo, path, "upstream", "file", {}, "", own ? ref : undefined);
@@ -323,9 +324,8 @@ export interface Planned { name: string; command: string; paths?: string[] }
 const parse = (t: string | null) => { try { const v = t && JSON.parse(t); return isRecord(v) ? v : null; } catch { return null; } };
 const SCRIPTS = ["test", "typecheck"];
 /** package.json's scripts, each a command (anything else in it reads as no script). */
-const Scripts = obj({ scripts: opt(rec(maybe(str(Infinity, { min: 0 })))) });
 const scriptsOf = (pkg: string | null) => {
-  const s = check(Scripts, parse(pkg))?.scripts;
+  const s = manifestOf(pkg)?.scripts;
   return SCRIPTS.filter((n) => typeof s?.[n] === "string");
 };
 /** Files that, changed, can break any workspace: the root package.json and the lockfiles. */
@@ -334,9 +334,7 @@ const quote = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
 
 /** A package.json's workspace patterns (an array, or yarn's {packages}). */
 export function workspacePatterns(pkg: string | null): string[] {
-  const w = parse(pkg)?.workspaces as unknown;
-  const list = Array.isArray(w) ? w : Array.isArray((w as { packages?: unknown })?.packages) ? (w as { packages: unknown[] }).packages : [];
-  return list.filter((x): x is string => typeof x === "string" && !!x.trim()).map((x) => x.replace(/^\.\//, "").replace(/\/+$/, ""));
+  return (manifestOf(pkg)?.workspaces ?? []).filter((x) => x.trim()).map((x) => x.replace(/^\.\//, "").replace(/\/+$/, ""));
 }
 
 /**
@@ -367,7 +365,7 @@ export function planFrom(ci: string | null, pkg: string | null, workspaces: { di
     return { dir: w.dir, name: typeof j?.name === "string" ? j.name : null, deps, scripts: scriptsOf(w.pkg) };
   });
   if (own.some((w) => w.scripts.length)) {
-    const byName = new Map(own.filter((w) => w.name).map((w) => [w.name!, w]));
+    const byName = new Map(own.flatMap((w) => (w.name ? [[w.name, w] as const] : [])));
     // The workspaces `w` uses, and what they use in turn: a change in any of them can break it.
     const uses = (w: (typeof own)[number]) => {
       const seen = new Set<string>([w.dir]);
@@ -723,8 +721,8 @@ export async function refChecks(env: Env, owner: string, repo: string, ref: stri
   // A merge-train car the branch rides in, with nothing moved under it: its runs stand in for the branch's own (train.ts).
   const car = branch ? await (await import("./train.ts")).carFor(env, owner, repo, ref) : null;
   const from = car?.ref ?? ref;
-  const head = await env.DB.prepare("SELECT sha FROM check_runs WHERE owner = ? AND repo = ? AND ref = ? ORDER BY id DESC LIMIT 1").bind(owner, repo, from).first();
-  const sha = (head?.sha as string | undefined) ?? null;
+  const head = await env.DB.prepare("SELECT sha FROM check_runs WHERE owner = ? AND repo = ? AND ref = ? ORDER BY id DESC LIMIT 1").bind(owner, repo, from).first<{ sha: string }>();
+  const sha = head?.sha ?? null;
   const { results } = sha
     ? await env.DB.prepare(`SELECT ${COLUMNS} FROM check_runs WHERE owner = ? AND repo = ? AND ref = ? AND sha = ? ORDER BY id`).bind(owner, repo, from, sha).all<CheckRun>()
     : { results: [] };
@@ -787,11 +785,11 @@ export function hungIn(log: string): string | undefined {
  */
 async function checkedAt(env: Env, owner: string, repo: string, sha: string, runs: Omit<CheckRun, "log" | "junit">[]) {
   if (!/^[0-9a-f]{40}$/.test(sha) && /@\d+$/.test(sha)) {
-    const started = runs.map((r) => r.started_at).filter((t): t is number => t !== null);
+    const started = runs.flatMap((r) => r.started_at ?? []);
     return started.length ? Math.min(...started) : null;
   }
-  const w = await env.DB.prepare("SELECT until FROM check_watches WHERE owner = ? AND repo = ? AND sha = ?").bind(owner, repo, sha).first();
-  return Math.min(...runs.map((r) => r.created_at), ...(w ? [(w.until as number) - WATCH] : []));
+  const w = await env.DB.prepare("SELECT until FROM check_watches WHERE owner = ? AND repo = ? AND sha = ?").bind(owner, repo, sha).first<{ until: number }>();
+  return Math.min(...runs.map((r) => r.created_at), ...(w ? [w.until - WATCH] : []));
 }
 
 /** Why a merge of `ref` has to wait for its checks, or null when it doesn't. */
@@ -815,9 +813,9 @@ export async function headOf(env: Env, owner: string, repo: string, ref: string)
     const listing = h && await listDir(env, h.handle, h.branch, "").catch(() => null);
     return listing?.commit?.hash ?? (r?.upstream_commit as string | null) ?? "";
   }
-  const pushed = await env.DB.prepare("SELECT sha FROM check_watches WHERE owner = ? AND repo = ? AND ref = ? ORDER BY until DESC LIMIT 1").bind(owner, repo, ref).first();
+  const pushed = await env.DB.prepare("SELECT sha FROM check_watches WHERE owner = ? AND repo = ? AND ref = ? ORDER BY until DESC LIMIT 1").bind(owner, repo, ref).first<{ sha: string }>();
   // A branch that hasn't gone up as a git commit is checked as it is here, at this moment.
-  return (pushed?.sha as string | undefined) ?? `${ref}@${Date.now()}`;
+  return pushed?.sha ?? `${ref}@${Date.now()}`;
 }
 
 interface Access { read: boolean; write: boolean }
@@ -880,7 +878,7 @@ export async function checkRoutes(req: Request, env: Env, p: string[], url: URL,
     if (b instanceof Response) return b;
     const { where, required } = b;
     const now = await checkSettings(env, owner, repo);
-    const had = await env.DB.prepare("SELECT run_where FROM check_settings WHERE owner = ? AND repo = ?").bind(owner, repo).first();
+    const had = await env.DB.prepare("SELECT run_where FROM check_settings WHERE owner = ? AND repo = ?").bind(owner, repo).first<{ run_where: string | null }>();
     await env.DB.prepare("INSERT INTO check_settings (owner, repo, run_where, required, post_statuses, pinned, fresh_main) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (owner, repo) DO UPDATE SET run_where = excluded.run_where, required = excluded.required, post_statuses = excluded.post_statuses, pinned = excluded.pinned, fresh_main = excluded.fresh_main")
       .bind(owner, repo, raw.where !== undefined ? (where ?? null) : (had?.run_where ?? null), JSON.stringify((required ?? now.required).map((r) => ({
         name: r.name.trim(), ...(r.paths?.length && { paths: r.paths.map((x) => x.trim()) }), ...(r.command && { command: r.command }),

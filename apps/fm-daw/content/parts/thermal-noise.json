@@ -1,0 +1,48 @@
+{
+  "id": "thermal-noise",
+  "name": "Thermal (Johnson) noise",
+  "kind": "idea",
+  "unit": "physics",
+  "level": "core",
+  "nephew": "The electrons in a wire never sit still; heat makes them jiggle like a crowd fidgeting in a queue. Those tiny random shoves make a tiny random voltage. Turn a speaker up loud with nothing playing and that faint hiss you hear is partly the warmth of the parts themselves.",
+  "pitch": "Thermal noise sets a hard floor under every analog circuit, and it can be calculated exactly from temperature and resistance. Teaching it gives students the first real limit they can't design away, and explains why mic preamps use low resistances, why recordings hiss, and how to read the noise lines on an op-amp datasheet.",
+  "how": [
+    "Any resistor at a temperature above absolute zero has electrons bouncing around randomly. At each instant slightly more may be moving one way than the other, so a small, random voltage appears across the resistor even with nothing connected. John B. Johnson measured it in 1926 and Harry Nyquist explained it the same year.",
+    "The noise is spread evenly across all frequencies that matter in electronics, so it is called white noise. Its size is measured as a voltage per square root of hertz, because noise power adds up with bandwidth: the wider the range of frequencies you listen to, the more noise you collect.",
+    "The total is Vn = sqrt(4 k T R B), with k Boltzmann's constant, T the temperature in kelvin, R the resistance and B the bandwidth in hertz. A 1 kilohm resistor at room temperature makes about 4 nV per root hertz. Over the 20 kHz audio band that is about 0.57 uV RMS: tiny, but a mic preamp with 60 dB of gain makes it 0.57 mV.",
+    "Noise grows with the square root of resistance, so low-value resistors are quieter. That is why low-noise audio inputs avoid huge resistors in the signal path, and why a dynamic mic's 150 to 300 ohm coil is a gift: its own noise is very low. The theoretical floor for a 150 ohm source over 20 kHz is about -131 dBu, and a good mic preamp's equivalent input noise gets within a couple of dB of it.",
+    "Only resistance makes thermal noise. An ideal capacitor or inductor makes none, though an RC network does have a total noise of sqrt(k T / C) set by the capacitor, which limits sampling circuits and ADCs. Real parts add other noises too: shot noise from current crossing a junction, and 1/f (flicker) noise that grows at low frequencies. Thick-film and carbon resistors add extra 'excess' noise when DC flows through them; metal film is quieter.",
+    "You can only reduce thermal noise by lowering the resistance, the temperature or the bandwidth. Radio telescopes cool their first amplifiers to a few kelvin. Audio designers do the practical versions: keep impedances low, filter away bandwidth you don't need, and put the gain early so later stages' noise matters less."
+  ],
+  "numbers": [
+    { "what": "Boltzmann's constant k", "value": "1.381 x 10^-23 J/K" },
+    { "what": "1 kilohm at 300 K", "value": "about 4.1 nV per root Hz" },
+    { "what": "10 kilohm at 300 K", "value": "about 12.9 nV per root Hz" },
+    { "what": "1 kilohm over 20 kHz", "value": "about 0.57 uV RMS" },
+    { "what": "Noise floor, 150 ohm source, 20 kHz", "value": "about -131 dBu", "note": "the best any mic preamp could do" },
+    { "what": "NE5532 input voltage noise", "value": "5 nV per root Hz typical at 1 kHz", "note": "TL072: about 18" }
+  ],
+  "maths": [
+    { "name": "Johnson noise voltage", "formula": "Vn = sqrt(4 k T R B)", "means": "Vn is the RMS noise in volts, k Boltzmann's constant, T kelvin, R ohms and B bandwidth in hertz. Four times the resistance doubles the noise." },
+    { "name": "Noise density", "formula": "en = sqrt(4 k T R)", "means": "The same per root hertz. Multiply by sqrt(B) for a total." },
+    { "name": "Adding noise sources", "formula": "Vtotal = sqrt(V1^2 + V2^2)", "means": "Independent noises add as powers, not as voltages, so the biggest one dominates." },
+    { "name": "kT/C noise", "formula": "Vn = sqrt(k T / C)", "means": "The noise left on a capacitor charged through any resistor. 1 pF gives about 64 uV; bigger caps are quieter." }
+  ],
+  "sound": "Thermal noise is the hiss under every quiet recording, the floor a mixer's channel strip fights against, and the reason mic preamps, phono stages and guitar pickups (whose several kilohm coil makes noise too) are designed around low resistance. In digital audio, the analog noise ahead of the ADC usually sets the real dynamic range, not the bit depth.",
+  "lab": "On a mixer or audio interface, turn a mic channel's gain to maximum with nothing plugged in and listen on headphones at a safe level. Now plug in a jack with its tip shorted to ground: the hiss drops. Then put a 10 kilohm resistor across the input instead and it rises again. If you have Q Amp, set a preamp's source resistance to 150 ohms, then 10 kilohms, and compare the noise reading with sqrt(4 k T R B).",
+  "mistakes": [
+    "Thermal noise isn't caused by bad parts; a perfect resistor still makes it, set only by its resistance and temperature.",
+    "A shorted input is not noise free; the amplifier's own transistors still add noise.",
+    "Noise voltages don't add like ordinary voltages; uncorrelated sources add as the square root of the sum of squares.",
+    "A bigger resistor doesn't always mean more noise at the output; what matters is how the noise is divided, filtered and amplified by the rest of the circuit."
+  ],
+  "examples": ["NE5532", "TL072", "Metal film resistor", "INA217 mic preamp"],
+  "needs": ["conductors-insulators", "charge-and-field"],
+  "lessons": ["decibels", "op-amp", "buffers-gain"],
+  "sources": [
+    { "title": "Wikipedia: Johnson-Nyquist noise", "href": "https://en.wikipedia.org/wiki/Johnson%E2%80%93Nyquist_noise" },
+    { "title": "Texas Instruments NE5532 datasheet", "href": "https://www.ti.com/lit/ds/symlink/ne5532.pdf" },
+    { "title": "MIT OCW 6.002 Circuits and Electronics", "href": "https://ocw.mit.edu/courses/6-002-circuits-and-electronics-spring-2007/" },
+    { "title": "Wikipedia: Shot noise", "href": "https://en.wikipedia.org/wiki/Shot_noise" }
+  ]
+}

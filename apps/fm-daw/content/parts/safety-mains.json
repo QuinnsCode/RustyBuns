@@ -1,0 +1,48 @@
+{
+  "id": "safety-mains",
+  "name": "Mains and high-voltage safety",
+  "kind": "idea",
+  "unit": "making",
+  "level": "intro",
+  "nephew": "A 9 V battery is like a garden hose: you can splash about safely. The wall socket is like a fire hose that can knock you flat, and it can stop your heart. That is why we only build with batteries and safe plug-in adapters, and leave the wall wiring to grown-up experts.",
+  "pitch": "Students will eventually open amps, power supplies and old gear, and mains and tube-amp voltages can kill. Teaching why current through the body is dangerous, how earth, fuses and RCDs protect you, and that capacitors stay charged after unplugging, prevents real injuries and belongs before any project with a plug on it.",
+  "how": [
+    "It is current through the body that does harm, but voltage is what drives it. Dry skin has a resistance of tens of kilohms or more, which is why 9 V does nothing. At mains voltages, and especially with wet or broken skin, enough current flows to matter. Around 1 mA you feel a tingle; around 10 mA your muscles lock and you may not be able to let go; a few tens of milliamps across the chest for a second or so can throw the heart out of rhythm (ventricular fibrillation).",
+    "Mains is 230 V at 50 Hz in Europe, the UK and much of the world, and 120 V at 60 Hz in North America. Those are RMS values: the peaks are about 325 V and 170 V. Inside tube amps the high-voltage DC supply, B+, is often 300 to 500 V, and the big filter capacitors can hold that charge for minutes or longer after the amp is unplugged.",
+    "The protection layers work together. The earth wire connects metal cases to the ground, so a fault makes a big current that blows the fuse or trips the breaker instead of leaving the case live. A residual-current device (RCD, called GFCI in North America) compares current in the live and neutral wires and trips in a fraction of a second if a few milliamps go missing, for example through a person.",
+    "Some rules come straight from that physics. Never remove or defeat the earth pin to cure hum: the earth is what makes a faulty case safe. Work on gear unplugged, then discharge and measure the filter capacitors before touching anything. Where you must probe live gear, keep one hand away from the chassis (so current can't cross your chest) and use a meter rated CAT II or better.",
+    "An isolation transformer can make some live work safer, but it also defeats the RCD, so it is a tool for trained people with a reason. A variac lets you bring up an old amp slowly, but it is not isolated. Neither replaces training and supervision.",
+    "For this course: build on batteries or on wall adapters that give 9 to 24 V low-voltage outputs, made and certified for the job. Opening mains-powered gear, building anything that plugs into the wall, or working on tube amps belongs with a qualified adult present and the gear unplugged and discharged."
+  ],
+  "numbers": [
+    { "what": "Mains (Europe, UK)", "value": "230 V RMS, 50 Hz", "note": "about 325 V peak" },
+    { "what": "Mains (North America)", "value": "120 V RMS, 60 Hz", "note": "about 170 V peak" },
+    { "what": "Perception threshold (AC)", "value": "about 1 mA" },
+    { "what": "Let-go threshold (AC)", "value": "about 10 mA" },
+    { "what": "RCD trip current", "value": "30 mA (UK/EU personal protection); GFCI about 5 mA (US)" },
+    { "what": "Tube amp B+", "value": "about 300 to 500 V DC" },
+    { "what": "Safe extra-low voltage", "value": "under about 50 V AC or 120 V DC", "note": "IEC ELV limits; damp conditions are stricter" }
+  ],
+  "maths": [
+    { "name": "Body current", "formula": "I = V / R body", "means": "230 V across about 1 kilohm (wet skin, hand to hand) would drive about 230 mA, far into the danger zone." },
+    { "name": "Capacitor discharge", "formula": "V(t) = V0 exp(-t / (R C))", "means": "With a 220 kilohm bleeder across 100 uF, R C is 22 s, so it takes about 2 minutes to fall to under 1 percent. With no bleeder it can hold for much longer." },
+    { "name": "Stored energy", "formula": "E = 1/2 C V^2", "means": "100 uF at 450 V holds about 10 J, enough to injure." }
+  ],
+  "sound": "Every amp, powered speaker, mixer and mains-powered pedal supply has mains inside. Tube amps are the most dangerous common audio gear because of their high B+ and big capacitors. Hum problems tempt people to lift the earth; the right fixes are ground-loop isolators on the signal, not on the power.",
+  "lab": "No mains work in this lab. Instead, with a battery and resistors, measure how a 1 megohm 'skin' and a 1 kilohm 'wet skin' resistor change the current from a 9 V battery and scale it up on paper to 230 V. Then, with an adult, look inside the plug of an unplugged appliance and identify live, neutral, earth and the fuse. Simulate a tube amp's filter capacitor and bleeder resistor in Q Builder and time how long it takes to fall to a safe voltage.",
+  "mistakes": [
+    "'It's the current, not the voltage, that kills' is half true; voltage is what drives a dangerous current through skin.",
+    "Unplugged gear isn't automatically safe; filter capacitors in amps and power supplies can stay charged for minutes or more.",
+    "Lifting the earth to stop hum removes the protection that makes a faulty metal case safe; never do it.",
+    "A fuse protects the wiring from fire, not you from shock; it needs amps to blow, and milliamps are enough to hurt you.",
+    "Low frequency isn't gentler; 50 and 60 Hz are among the most dangerous frequencies for the heart."
+  ],
+  "examples": ["RCD / GFCI outlet", "IEC C14 inlet with fuse", "CAT III rated multimeter"],
+  "needs": ["multimeter", "charge-and-field"],
+  "lessons": ["ground-hum", "rails-heat", "tube-output-stage"],
+  "sources": [
+    { "title": "All About Circuits, Lessons in Electric Circuits vol. 1: Shock current path", "href": "https://www.allaboutcircuits.com/textbook/direct-current/chpt-3/shock-current-path/" },
+    { "title": "Wikipedia: Electric shock", "href": "https://en.wikipedia.org/wiki/Electric_shock" },
+    { "title": "Wikipedia: Residual-current device", "href": "https://en.wikipedia.org/wiki/Residual-current_device" }
+  ]
+}

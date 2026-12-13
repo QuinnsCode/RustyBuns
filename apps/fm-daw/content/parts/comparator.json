@@ -1,0 +1,47 @@
+{
+  "id": "comparator",
+  "name": "Comparator",
+  "kind": "circuit",
+  "unit": "analog",
+  "level": "core",
+  "nephew": "A comparator is a judge at a high-jump bar. It watches one thing, the jumper, and one fixed height, the bar. Over the bar: it shouts YES. Under: NO. It never says 'nearly'. That is how a wobbly analog signal gets turned into a clean on or off a computer can understand.",
+  "pitch": "The comparator is the bridge from analog to digital: one bit from a voltage. It is the simplest open-loop op-amp circuit, and it leads to level meters, PWM and class-D amplifiers, flash ADCs, oscillators and zero-crossing detectors. It also teaches why a dedicated comparator chip differs from an op-amp and why noise forces the Schmitt trigger.",
+  "how": [
+    "A comparator has two inputs and one output. If the plus input is above the minus input, the output goes high; if below, it goes low. Usually one input is a fixed reference from a voltage divider and the other is the signal being watched.",
+    "An op-amp with no feedback is already a comparator: its gain of hundreds of thousands means a millivolt of difference drives the output into a rail. But op-amps are built for feedback. Driven hard into a rail they can be slow to come back out, and some misbehave when the inputs are far apart.",
+    "A dedicated comparator is designed for this job: it recovers quickly from either side and often has an open-collector (or open-drain) output. The LM393's output transistor can only pull down; a pull-up resistor to any supply you like makes the high level, which lets a comparator on 9 V talk to a 3.3 V microcontroller.",
+    "The open-collector output has its own speed limit: the pull-up resistor charges the wiring and input capacitance. A 10 kilohm pull-up into 20 pF has a time constant of 200 ns. Smaller pull-ups are faster but waste current while the output is low.",
+    "Comparators make many familiar circuits. A ladder of dividers and ten comparators lights a bar of LEDs as the level rises. A comparator fed audio on one input and a fast triangle on the other gives a pulse-width-modulated square wave, the heart of a class-D amplifier. A comparator on a capacitor's voltage resets an integrator in a VCO. A row of 2^n - 1 comparators, each on its own tap of a resistor ladder, is a flash ADC.",
+    "Noise is the comparator's enemy. If a slow signal sits near the threshold, any hiss crossing back and forth makes the output chatter: many edges where you wanted one. The fix is a little positive feedback to make two thresholds, the Schmitt trigger.",
+    "Simplification named: a real comparator has input offset (a few millivolts), so the threshold is not exactly the reference, and a response time that depends on how far past the threshold the input goes (the overdrive)."
+  ],
+  "numbers": [
+    { "what": "LM393 supply range", "value": "about 2 to 36 V" },
+    { "what": "LM393 response time", "value": "around 1 us", "note": "faster with more overdrive" },
+    { "what": "Pull-up time constant, 10 kilohm into 20 pF", "value": "200 ns" },
+    { "what": "Flash ADC of 8 bits", "value": "255 comparators" },
+    { "what": "Input offset, general-purpose comparator", "value": "a few mV" }
+  ],
+  "maths": [
+    { "name": "Decision", "formula": "Vout = high if Vin > Vref, low if Vin < Vref", "means": "Swap the inputs to swap the sense." },
+    { "name": "Reference from a divider", "formula": "Vref = Vcc R2 / (R1 + R2)", "means": "The threshold is set by two resistors, or a pot for an adjustable trip point." },
+    { "name": "Pull-up rise time", "formula": "tau = Rpull x Cload", "means": "Open-collector outputs rise only as fast as the pull-up can charge what they drive." },
+    { "name": "Flash ADC size", "formula": "comparators = 2^n - 1", "means": "n bits need one comparator per threshold; 8 bits need 255." }
+  ],
+  "sound": "Comparators turn audio into decisions: a level meter's LEDs, a noise gate's open or shut, a fuzz that squares a guitar wave into pulses, the PWM stage of a class-D amp, the trigger and gate outputs of a synth, and the square-wave output of many oscillators.",
+  "lab": "On an LM393 with 9 V, make a reference of 4.5 V with two 10 kilohm resistors to the minus input. Put a 10 kilohm pot across the battery with its wiper to the plus input. Wire a 4.7 kilohm pull-up from the output to 9 V and an LED with 1 kilohm from 9 V to the output (it lights when the output pulls low). Turn the pot slowly: the output snaps between states as the wiper passes 4.5 V. Now feed a slow, noisy signal (a guitar note dying away) and scope the output: see the chatter at the crossing, the reason for the next entry, the Schmitt trigger.",
+  "mistakes": [
+    "An open-collector comparator output does not go high on its own; it needs a pull-up resistor.",
+    "An op-amp is not always a good comparator: it can be slow out of saturation and some have trouble with inputs far apart.",
+    "A comparator is not linear; adding negative feedback to it turns it into a poor op-amp, not a better comparator.",
+    "A slow noisy input does not give one clean edge; without hysteresis the output chatters."
+  ],
+  "examples": ["LM393", "LM339", "LM311", "TLV3201", "LM3914 bar-graph driver"],
+  "needs": ["op-amp", "voltage-divider"],
+  "lessons": ["op-amp", "adc-dac", "microcontroller"],
+  "sources": [
+    { "title": "Texas Instruments: LM393 dual comparator datasheet", "href": "https://www.ti.com/lit/ds/symlink/lm393.pdf" },
+    { "title": "Texas Instruments: LM3914 dot/bar display driver datasheet", "href": "https://www.ti.com/lit/ds/symlink/lm3914.pdf" },
+    { "title": "Wikipedia: Comparator", "href": "https://en.wikipedia.org/wiki/Comparator" }
+  ]
+}

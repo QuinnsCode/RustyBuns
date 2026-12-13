@@ -26,8 +26,9 @@ export const PACE: Record<Exclude<Chatter, "off">, { steps: number; gap: number;
 
 /** What holds the Book quiet, and for how many seconds after it ends. "foe" is a beast close enough to start a fight,
  *  which covers the seconds before a fight. "menu" covers a menu, the Compendium, a talk or a duel. */
-export type Hold = "fight" | "foe" | "beat" | "arrival" | "lookout" | "menu";
-export const BUFFER: Record<Hold, number> = { fight: 20, foe: 10, beat: 15, arrival: 12, lookout: 12, menu: 3 };
+export type Hold = "fight" | "foe" | "beat" | "arrival" | "lookout" | "menu" | "guide";
+/** "guide" is a guide step on screen (src/guides.ts): the chatter keeps off it while it is read. */
+export const BUFFER: Record<Hold, number> = { fight: 20, foe: 10, beat: 15, arrival: 12, lookout: 12, menu: 3, guide: 12 };
 /** How often a guide line comes up when there is an objective to give. */
 export const GUIDE_ODDS = 0.4;
 

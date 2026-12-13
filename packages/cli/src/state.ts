@@ -12,7 +12,7 @@ import { closeSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync, re
 import { dirname, join, relative, resolve } from "node:path";
 import { workerName, type RustyBunsConfig } from "./config.ts";
 import { UsageError } from "./errors.ts";
-import { check, int, isRecord, maybe, obj, str } from "@rustybuns/shell-bun/guard";
+import { check, field, int, isRecord, maybe, obj, str } from "@rustybuns/shell-bun/guard";
 
 const pid = maybe(int(1, 2 ** 31));
 /** The lock file a deploy holds, ours: who holds it. A field that's wrong reads as missing, a bad file as stale. */
@@ -63,8 +63,8 @@ export function linkSharedState(projectDir: string): string | null {
 export function noteChild(base: string, pid: number) {
   const file = join(base, "lock");
   try {
-    const held = JSON.parse(readFileSync(file, "utf8"));
-    if (held.pid === process.pid) writeFileSync(file, JSON.stringify({ ...held, child: pid }));
+    const held: unknown = JSON.parse(readFileSync(file, "utf8"));
+    if (isRecord(held) && field(held, "pid") === process.pid) writeFileSync(file, JSON.stringify({ ...held, child: pid }));
   } catch { /* no lock: nothing to note */ }
 }
 

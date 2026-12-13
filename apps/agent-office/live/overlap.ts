@@ -13,7 +13,7 @@
 
 import { execFile } from "node:child_process";
 import path from "node:path";
-import { arr, check, field, int, maybe, obj, raw, str } from "@rustybuns/util/guard";
+import { arr, bool, check, field, int, maybe, obj, opt, raw, str } from "@rustybuns/util/guard";
 import { GENERATED, taskFiles } from "@rustybuns/util/overlap";
 import { stillBusy } from "../codesplitter/hint.ts";
 import { every } from "./every.ts";
@@ -66,15 +66,19 @@ export function clashOf(text: string, paths: string[], prs: OpenPr[], queued: Qu
   // what another piece of work shares: the same files
   const shared = (theirs: string[]) => [...new Set(theirs.filter((f) => want.has(f)))].sort();
   // a dependency bump is the lockfile and a package.json: rebuilt, not merged by hand
-  const hit = prs.filter((p) => !p.branch.startsWith("dependabot/"))
-    .map((p) => ({ pr: p.number, title: p.title, branch: p.branch, files: shared(p.files.filter(real)) }))
-    .filter((p) => p.files.length).sort((a, b) => b.files.length - a.files.length || a.branch.localeCompare(b.branch));
+  const hit = prs.flatMap((p) => {
+    if (p.branch.startsWith("dependabot/")) return [];
+    const files = shared(p.files.filter(real));
+    return files.length ? [{ pr: p.number, title: p.title, branch: p.branch, files }] : [];
+  }).sort((a, b) => b.files.length - a.files.length || a.branch.localeCompare(b.branch));
   const others = queued.map((t) => {
     const text = taskText(t, issues);
     return { id: t.id, title: t.title, files: shared(taskFiles(text, paths)) };
   });
-  const seated = workers.map(({ apps: _apps, ...w }) => ({ ...w, files: shared(w.files.filter(real)) }))
-    .filter((w) => w.files.length);
+  const seated = workers.flatMap(({ apps: _apps, ...w }) => {
+    const files = shared(w.files.filter(real));
+    return files.length ? [{ ...w, files }] : [];
+  });
   return { files, apps, prs: hit, queued: others.filter((o) => o.files.length), workers: seated };
 }
 
@@ -108,7 +112,7 @@ export function look(dir: string, exec: Run = run, now = Date.now()) {
   const hit = seen.get(dir);
   if (hit && now - hit.at < FRESH_MS) return hit;
   const paths = exec("git", ["ls-files"], dir).then((o) => o.split("\n").filter(Boolean));
-  const prs = exec("gh", ["pr", "list", "--state", "open", "--limit", "100", "--json", "number,title,headRefName,files"], dir).then(parsePrs);
+  const prs = exec("gh", ["pr", "list", "--state", "open", "--limit", "100", "--json", "number,title,headRefName,files,isCrossRepository"], dir).then(parsePrs);
   const fresh: { at: number; paths: Promise<string[]>; prs: Promise<OpenPr[]>; ready?: Snapshot } = { at: now, paths, prs, ready: hit?.ready };
   seen.set(dir, fresh);
   void Promise.all([paths, prs]).then(([p, r]) => { fresh.ready = { paths: p, prs: r }; }, () => {});
@@ -117,11 +121,12 @@ export function look(dir: string, exec: Run = run, now = Date.now()) {
   return fresh;
 }
 
-const PrRow = obj({ number: int(1, Infinity), title: str(Infinity, { min: 0, dflt: "" }), headRefName: str(Infinity), files: arr(obj({ path: str(Infinity) }), Infinity, { drop: true }) });
+const PrRow = obj({ isCrossRepository: opt(bool()), number: int(1, Infinity), title: str(Infinity, { min: 0, dflt: "" }), headRefName: str(Infinity), files: arr(obj({ path: str(Infinity) }), Infinity, { drop: true }) });
 
-/** `gh pr list --json number,title,headRefName,files`, each row checked; rows of another shape are dropped. */
+/** `gh pr list --json number,title,headRefName,files,isCrossRepository`, each row checked; rows of another shape are
+ *  dropped, and so is a fork's PR: a stranger's PR can't hold up a hire or put its branch name in front of an agent. */
 export function parsePrs(out: string): OpenPr[] {
-  return (check(arr(PrRow, Infinity, { drop: true }), JSON.parse(out)) ?? [])
+  return (check(arr(PrRow, Infinity, { drop: true }), JSON.parse(out)) ?? []).filter((r) => r.isCrossRepository !== true)
     .map((r) => ({ number: r.number, title: r.title, branch: r.headRefName, files: r.files.map((f) => f.path) }));
 }
 
@@ -214,7 +219,7 @@ export function waitingOn(h: Pick<HeldTask, "branches" | "tasks"> & { workers?: 
   const after = tasks.filter((t) => h.tasks.includes(t.id));
   const branches = [...h.branches, ...after.flatMap((t) => (t.branch ? [t.branch] : []))];
   const open = stillBusy({ id: "", msg: { t: "queue.add", prompt: "" }, branches, at: 0 }, prs.map((p) => ({ name: p.branch, status: "open" }))) ?? branches;
-  return [...open, ...after.filter((t) => t.status !== "done").map((t) => t.id), ...(h.workers ?? []).filter(seated)];
+  return [...open, ...after.flatMap((t) => (t.status !== "done" ? [t.id] : [])), ...(h.workers ?? []).filter(seated)];
 }
 
 /** Queues every held task whose work has landed; one dropped after HOLD_DAYS. Returns how many it queued. */
@@ -236,7 +241,7 @@ export async function releaseHeld(exec: Run = run, now = Date.now()) {
 
 /** The tasks held now, for a floor (or all). */
 export const heldTasks = (floor?: string): HeldTask[] =>
-  [...held.values()].filter((h) => !floor || h.floor === floor).map(({ home: _, toast: __, ...h }) => h);
+  held.values().filter((h) => !floor || h.floor === floor).map(({ home: _, toast: __, ...h }) => h).toArray();
 
 /** Forgets every held task and the cache (tests). */
 export function resetOverlap() {

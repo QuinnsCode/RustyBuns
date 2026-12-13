@@ -5,33 +5,33 @@
   "inTheSaucer": [
     {
       "at": 2.2,
-      "say": "Grey: Oh no. The human is awake! We grabbed the wrong human."
+      "say": "Grey: Oh no. The human is awake! We grabbed the wrong one."
     },
     {
       "at": 5.4,
-      "say": "Other grey: Too late now. It gets the book. Put it back to sleep!"
+      "say": "Other grey: Too late now. We need to give them the book. Put it back to sleep either way, man!"
     },
     {
       "at": 10.4,
-      "say": "Narrator: Some time later. You are home, in the pines. Mostly in one piece."
+      "say": "Narrator: Some time later. You are home, in the pines. In one piece, at least you think one piece."
     }
   ],
   "inThePines": [
     {
       "at": 16.4,
-      "say": "Grey: Hey. Wake up, human. Listen. This is the Book. It is yours now."
+      "say": "Grey: Hey. Hey. Wake up, human. Listen. This is the Book. It is yours now."
     },
     {
       "at": 19.8,
-      "say": "Other grey: Your woods are full of cryptids. Big ones, hairy ones. They are real, and something is waking them up."
+      "say": "Other grey: Your woods are full of cryptids. Big ones, hairy ones, spooky ones. We are here to tell you they are real, and something is waking them up."
     },
     {
       "at": 23.6,
-      "say": "Grey: The Book wants every one of them. You catch them, the Book holds them. Do what it says."
+      "say": "Grey: This Book here, well it wants maybe even demands every one of them. You catch them, the Book holds them. We recommend doing what it says."
     },
     {
       "at": 27.4,
-      "say": "Other grey: Or the thing waking them up wakes all the way up. Bad, bad, BAD. We never say bad three times."
+      "say": "Other grey: Either you catch them all or they wake up whatever is doing this ALL the way and you do not want that!"
     },
     {
       "at": 30.6,
@@ -39,11 +39,11 @@
     },
     {
       "at": 36.6,
-      "say": "Narrator: You wake alone in the pines. The Book is on your chest. It is warm."
+      "say": "Narrator: You wake up alone in the pines. The Book is there on your chest."
     },
     {
       "at": 38.8,
-      "say": "Book: Open me. I will explain. Slowly."
+      "say": "Book: Openn meeeee."
     }
   ]
 }

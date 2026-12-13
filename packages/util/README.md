@@ -45,10 +45,12 @@ A PR that deletes more than it adds is the goal. codeSplitter's own helpers are 
 
 - Every app with a page has a Cmd+K menu (owner, 2026-11-27): `mountPalette({ button: true })` from `@rustybuns/util/palette`,
   over the same `addCommands` list its WebMCP tools use, so what an agent can call a person can press. A new app
-  starts with one. A command that is a button the page has is `buttonCommand(selector, ...)` from
+  starts with one. On a phone the corner button slides away while the page scrolls down and comes back going up. A command that is a button the page has is `buttonCommand(selector, ...)` from
   `@rustybuns/util/commands`: listed while that button is on screen. Agent Office keeps its own Cmd+K. The framework
   samples (`apps/frameworks/*`) have no menu, on purpose (owner, 2026-11-27): don't add one. The parked
   tscircuit-desktop gets one when it is brought back.
+- A game's model credits (the `public/baked/credits.json` that `bun run bake <app> --go` writes) are a Cmd+K "Credits"
+  entry from `creditsCommand()` in `@rustybuns/util/credits`; `isCredits` is the one guard for both ends.
 - `clamp`, `clamp01`, `lerp`, `esc`, `mulberry32` and `nextRandom` (a seeded stream kept on a sim's own state) are in
   `@rustybuns/util`: import them. A seeded sim that must play the same on every machine does its trig through
   `@rustybuns/util/dmath` (`sin`, `cos`, `atan2`, `exp`, `log`, `pow`, `hypot`: fdlibm in plain arithmetic), never `Math`,
@@ -74,3 +76,6 @@ A PR that deletes more than it adds is the goal. codeSplitter's own helpers are 
 - What a route answers is one guard that both the server and the page import (`apps/park-hide-seek/src/api.ts`,
   `CheckoutReply` in skate-tech-park's `shop.ts`): the server writes `json(x satisfies Reply)`, the page reads
   `getJson(url, Reply)`. Never a `Record<string, unknown>` or an `as { ... }` on each side of the wire.
+- An MCP server over a list of commands is `mcpAnswer(tools, msg, server)` in `@rustybuns/util/mcp`, with `McpMessage` the
+  guard for what comes in: initialize, ping, tools/list, tools/call. The app keeps only its transport (a stdio line in
+  fm-daw's `scripts/studio-mcp.ts`, one POST in Excalibrawl's `/api/mcp`).

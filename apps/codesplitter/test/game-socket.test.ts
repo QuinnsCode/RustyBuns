@@ -5,12 +5,12 @@ import { GameRoom, vec } from "../src/game-do.ts";
 const sock = (user: string, id: string) => {
   let att: unknown = { id, user, ready: false, alive: true, score: 0, wave: 0, seen: Date.now() };
   const sent: any[] = [];
-  return { sent, send: (s: string) => sent.push(JSON.parse(s)), serializeAttachment: (a: unknown) => (att = a), deserializeAttachment: () => att };
+  return { sent, send: (s: string) => sent.push(JSON.parse(s)), close: () => {}, serializeAttachment: (a: unknown) => (att = a), deserializeAttachment: () => att };
 };
 
 test("a player's position and bop reach the others only as numbers", async () => {
   const a = sock("ana", "a"), b = sock("bo", "b");
-  const room = new GameRoom({ getWebSockets: () => [a, b], storage: { get: async () => undefined, put: async () => {} } }, {});
+  const room = new GameRoom({ acceptWebSocket: () => {}, getWebSockets: () => [a, b], storage: { get: async <T,>(): Promise<T | undefined> => undefined, put: async () => {} } }, {});
   const say = (m: unknown) => room.webSocketMessage(a, JSON.stringify(m));
 
   await say({ t: "pos", p: [1, 2, 3], yaw: 0.5, room: "src", swing: true });

@@ -2,11 +2,11 @@
   "title": {
     "imprintHead": "Cryptid Compendium",
     "name": "Mythic Masters",
-    "subtitle": "Aliens dropped a book on you. It wants every cryptid on Earth. Catch them.",
-    "tagline": "Explore a big open world, built from real places.\nFind each region's cryptids where they really live.\nBeat each region's boss to open the next one.\nTrain your team. Take on bigger, rarer cryptids in arcade-style fights.\nBecome the best cryptid collector there is.",
+    "subtitle": "The Book demands you catch every cryptid on Earth",
+    "tagline": "Explore an open world based on real places.\nFind each region's cryptids.\nBeat the region's boss to open more regions!\nTrain your team to take on bigger, rarer cryptids in arcade-style fights.\nCatch each one or face destruction!",
     "continue": "Continue · {name} Lv {level}",
-    "newJourney": "New game",
-    "startOver": "Burn the book and start over? Click again",
+    "newJourney": "Start New Game",
+    "startOver": "Start over? Click again",
     "duel": "Fight a friend",
     "versus": "Versus",
     "imprint": [
@@ -15,16 +15,16 @@
     "plateCaption": "The Book. It holds every cryptid you catch. Open it to call them out to fight."
   },
   "starters": {
-    "heading": "The Book’s five",
-    "says": "I caught these five long ago, before the little grey men lost me. They are yours now. Take three. They fight for you while you catch the rest.",
+    "heading": "Choose your starting cryptid lineup",
+    "says": "I caught these five long ago, before the little grey men lost me.\nTake three of the five. They can fight for you while you catch the rest.",
     "after": "Then follow the dashed trail. Beat the keeper on the lit stone. That one comes into me.",
     "hodag": "A hodag pup. I caught it in the north woods. Hot inside, hard as rock outside. Slow to turn, and slower to fall.",
-    "squonk": "A squonk. I caught it crying, which is how they are always caught. Its tears are a tide that puts out any fire.",
+    "squonk": "A squonk. I caught it crying, but that is how they are always caught. Its tears are a tide that puts out any fire.",
     "agropelter": "An agropelter. I caught it in a hollow tree. It throws branches, and it holds a grudge.",
     "jackalope": "A jackalope. Six kilos of antlers and attitude. It took me a week to catch. Faster than anything in these pines.",
-    "tatzelwurm": "A tatzelwurm, down from the Alps, cat-faced and four-legged. Its bite is poison and its breath is frost. I caught it in the snow.",
+    "tatzelwurm": "A tatzelwurm, down from the Alps, cat-faced and four-legged. Its bite is poison and its breath is frost. I caught it in the snow of course.",
     "chooseMore": "Choose {n} more",
-    "setOut": "Set out"
+    "setOut": "Venture forth"
   },
   "world": {
     "goal": "Follow the dashed trail. Beat the keeper on the lit stone."

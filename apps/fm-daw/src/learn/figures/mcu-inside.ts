@@ -113,7 +113,7 @@ export const mount: MountFigure = (el, { still }) => {
     font(g, 11); g.fillStyle = pal.soft;
     for (let r = 0; r < N; r++) g.fillText(`R${r}`, mx, cyy(r) + 4);
   });
-  legendItem(f, HOLE, "band", "clay: high, a key held, the step now");
+  legendItem(f, HOLE, "band", "gold: high, a key held, the step now");
   legendItem(f, ELECTRON, "line", "teal: low, a FET conducting, the driven row");
   legendItem(f, pal.text, "box", "a ghost: read as down, not held");
   legendItem(f, pal.main, "dash", "the ghost current's path");

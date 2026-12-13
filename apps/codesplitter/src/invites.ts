@@ -93,8 +93,8 @@ export async function repoInviteRoutes(req: Request, env: Env, p: string[], owne
   }
   if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return fail("BadInput", "that doesn't look like an email");
   const now = Date.now();
-  const n = await env.DB.prepare(`SELECT COUNT(*) AS n FROM invites WHERE owner = ? AND repo = ? AND ${pendingWhere}`).bind(owner, repo, now).first();
-  if ((n?.n as number ?? 0) >= MAX_PENDING) return fail("TooManyInvites", `at most ${MAX_PENDING} pending invites: revoke some first`);
+  const n = await env.DB.prepare(`SELECT COUNT(*) AS n FROM invites WHERE owner = ? AND repo = ? AND ${pendingWhere}`).bind(owner, repo, now).first<{ n: number }>();
+  if ((n?.n ?? 0) >= MAX_PENDING) return fail("TooManyInvites", `at most ${MAX_PENDING} pending invites: revoke some first`);
   const token = "csi_" + b64url(crypto.getRandomValues(new Uint8Array(18)));
   const i: Invite = {
     id: crypto.randomUUID().slice(0, 8), last4: token.slice(-4), owner, repo, by: owner,

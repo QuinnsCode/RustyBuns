@@ -277,7 +277,7 @@ export function score(w: World, seats: Seat[] = bowl(w)): Score {
   const covered = {} as Record<Part, number>, level = {} as Record<Part, number | null>;
   let s = 0;
   for (const part of Object.keys(WEIGHTS) as Part[]) {
-    const dbs = seats.filter((c) => c.part === part).map((c) => c.db), m = mean(dbs);
+    const dbs = seats.flatMap((c) => c.part === part ? [c.db] : []), m = mean(dbs);
     covered[part] = r2(dbs.filter((d) => Math.abs(d - TARGET) <= WINDOW).length / Math.max(1, dbs.length));
     level[part] = Number.isFinite(m) ? Math.round(m * 10) / 10 : null;
     s += WEIGHTS[part] * covered[part];
@@ -316,7 +316,7 @@ export function scores(w: World) {
 /** The crowd for the harness: how many, each part of the floor's people, dB at soundcheck and full, and mood; the hall's reverb empty and full. */
 export function crowdState(w: World, s = scores(w)) {
   const c = crowdOf(w);
-  const level = (seats: Seat[]) => (z: Zone) => { const v = mean(seats.filter((p) => p.x >= z.x0 && p.x <= z.x1 && p.z >= z.z0 && p.z <= z.z1).map((p) => p.db)); return Number.isFinite(v) ? Math.round(v * 10) / 10 : null; };
+  const level = (seats: Seat[]) => (z: Zone) => { const v = mean(seats.flatMap((p) => p.x >= z.x0 && p.x <= z.x1 && p.z >= z.z0 && p.z <= z.z1 ? [p.db] : [])); return Number.isFinite(v) ? Math.round(v * 10) / 10 : null; };
   return {
     in: !!c, count: c?.people ?? 0, expected: comingTonight(w, CROWD),
     empty: roomWith(CROWD, 0), full: roomWith(CROWD, c?.people ?? comingTonight(w, CROWD)),

@@ -2,7 +2,7 @@
 // the real diamond lattice and stays cheap, and the junction's depletion region follows its bias.
 import { expect, test } from "bun:test";
 import * as THREE from "three";
-import { ELEMENTS, atom, pnJunction, siliconCrystal, type ElementSymbol } from "../src/atoms.ts";
+import { BOHR, ELEMENTS, atom, orbital, pnJunction, siliconCrystal, type ElementSymbol } from "../src/atoms.ts";
 
 /** Draws and triangles as the GPU sees them: an instanced mesh's triangles times its instances. */
 function cost(o: THREE.Object3D) {
@@ -106,4 +106,21 @@ test("the junction: the depletion width follows the bias, ions only inside it, c
   expect(wide.donors).toBeGreaterThan(narrow.donors);
   expect(wide.electrons).toBeLessThan(narrow.electrons);
   for (const name of ["n", "p", "depletion", "contacts", "carriers"]) expect(j.group.getObjectByName(name)).toBeDefined();
+});
+
+test("one orbital: a 2p_x cloud's lobes lie along x, inside its reach, with a node at the nucleus' plane", () => {
+  const pos = orbital({ n: 2, l: 1, m: 0, zeff: 1, seed: 3, points: 3000, reach: 8 * BOHR }).geometry.attributes.position!.array;
+  let xx = 0, yy = 0, zz = 0, far = 0, flat = 0;
+  for (let i = 0; i < pos.length; i += 3) {
+    const x = pos[i]!, y = pos[i + 1]!, z = pos[i + 2]!, r = Math.hypot(x, y, z);
+    xx += x * x; yy += y * y; zz += z * z;
+    if (r > 8 * BOHR + 1e-6) far++;
+    if (Math.abs(x) < 0.05 * r) flat++; // a thin slab about the nodal plane x = 0
+  }
+  expect(pos.length).toBe(9000);
+  expect(far).toBe(0);
+  expect(xx).toBeGreaterThan(2.5 * yy); // |2p_x|² ∝ x², so <x²> = 3<y²> = 3<z²>
+  expect(xx).toBeGreaterThan(2.5 * zz);
+  expect(flat / 3000).toBeLessThan(0.01);
+  expect(() => orbital({ n: 1, l: 1, m: 0, zeff: 1, seed: 1 })).toThrow(RangeError);
 });

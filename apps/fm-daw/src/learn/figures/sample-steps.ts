@@ -1,4 +1,4 @@
-// The adc-dac lesson's wonder (#7360): a smooth tone sampled into steps. Each dot is one sample; the clay staircase is
+// The adc-dac lesson's wonder (#7360): a smooth tone sampled into steps. Each dot is one sample; the gold staircase is
 // each sample rounded to one of 2^N levels and held until the next, as a DAC puts it out before its smoothing filter.
 // Drag the sample rate, the tone and the bit depth: count the steps, and push the tone above half the sample rate to
 // watch it fold down. The dashed line is the tone the samples really describe: the alias. Time is slowed: the picture

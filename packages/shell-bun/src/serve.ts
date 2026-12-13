@@ -91,8 +91,8 @@ function applyHeaders(rules: HeaderRule[], pathname: string, res: Response): Res
  */
 export function runWorkerFirstMatcher(patterns: string[]): (path: string) => boolean {
   const re = (p: string) => new RegExp("^" + p.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*") + "$");
-  const yes = patterns.filter((p) => !p.startsWith("!")).map(re);
-  const no = patterns.filter((p) => p.startsWith("!")).map((p) => re(p.slice(1)));
+  const yes: RegExp[] = [], no: RegExp[] = [];
+  for (const p of patterns) if (p.startsWith("!")) no.push(re(p.slice(1))); else yes.push(re(p));
   return (path) => yes.some((r) => r.test(path)) && !no.some((r) => r.test(path));
 }
 

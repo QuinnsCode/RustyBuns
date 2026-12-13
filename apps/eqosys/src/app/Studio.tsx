@@ -27,7 +27,7 @@ export const STUDIO_CSS = `
 .home .people>span.asked{border-style:dashed}
 .home .people b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.home .people span span{font-size:.72rem;color:var(--mut)}
 .home .shelf{display:grid;gap:.35rem}
-.home .shelf>div{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .6rem;padding:.5rem 0;border-top:1px solid var(--rim)}
+.home .shelf>div{display:flex;flex-wrap:wrap;align-items:center;align-content:flex-start;gap:.4rem .6rem;padding:.5rem 0;border-top:1px solid var(--rim)}
 .home .shelf>div>b{flex:1 1 10rem;min-width:0;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .home .doors{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem}
 .home .shelf .note{flex:1 1 100%;font-size:.78rem;color:var(--mut)}
@@ -49,7 +49,7 @@ export const STUDIO_CSS = `
 .home .studio .shipit textarea{padding:.68rem .85rem;border-radius:12px;background:var(--field);border:1px solid var(--rim);color:var(--ink)}
 .home .studio .shipit fieldset{display:flex;flex-wrap:wrap;gap:.7rem;margin:0;padding:0;border:0;font-size:.82rem}.home .studio .shipit fieldset input{flex:none}
 .home .shipit .said{flex:1 1 100%;margin:0;font-size:.82rem}
-.home .shelf .step{flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .7rem;margin:0;font-size:.82rem}.home .shelf .step form{display:contents}.home .shelf .step a{color:var(--ink)}
+.home .shelf .step{flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .7rem;margin:0;font-size:.82rem}.home .shelf p.step{display:block}.home .shelf .step form{display:contents}.home .shelf .step a{color:var(--ink)}
 .home .nextstep{flex:1 1 100%;display:flex;align-items:center;justify-content:space-between;gap:.6rem;font-size:.82rem}.home .nextstep[hidden]{display:none}
 .home .nextstep a{color:var(--ink)}
 .home .nextstep button{display:inline-grid;place-items:center;flex:none;width:1.6rem;height:1.6rem;padding:0;border:0;border-radius:999px;background:none;color:var(--mut);cursor:pointer}

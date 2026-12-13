@@ -8,7 +8,7 @@
 // Preset: data-bias="-2" on the element, or mount(el, { still, bias: -2 }): volts, −5 to 0.65 (default 0).
 import * as THREE from "three";
 import { pnJunction } from "@rustybuns/models/atoms";
-import { dataNumber, figureFrame, legendItem, note, palette, setReadout, slider } from "./figure-ui.ts";
+import { dataNumber, figureFrame, legendItem, note, palette, screenLoop, setReadout, slider } from "./figure-ui.ts";
 
 const B_LO = -5, B_HI = 0.65;
 
@@ -117,21 +117,19 @@ export function mount(el: HTMLElement, opts: { still: boolean } & JunctionPreset
   slider(f, { label: "Bias", min: B_LO, max: B_HI, step: 0.05, value: bias, show: (v) => `${v >= 0 ? "+" : ""}${v.toFixed(2)} V`, onInput: (v) => { bias = v; read(); render(); } });
   note(f, "Reverse bias (below 0) pulls carriers away and widens the region; forward bias pushes them in and narrows it.");
 
-  let raf = 0, last = performance.now();
+  let last = performance.now();
   const step = (now: number) => {
     angle += Math.min((now - last) / 1000, 0.1) * 0.25;
     last = now;
     render();
-    raf = requestAnimationFrame(step);
   };
   read();
   resize();
   angle = 0.9; // the still, and where the orbit starts: turned enough to see the cut face and the depth
   render();
-  if (!opts.still) raf = requestAnimationFrame(step);
+  if (!opts.still) f.onDispose(screenLoop(f.host, step).stop);
 
   f.onDispose(() => {
-    cancelAnimationFrame(raf);
     ro.disconnect();
     scene.traverse((o) => {
       if (o instanceof THREE.Mesh || o instanceof THREE.LineSegments || o instanceof THREE.InstancedMesh) {

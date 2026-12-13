@@ -403,7 +403,7 @@ async function formIn(req: Request, env: Env, row: PluginRow, text: string): Pro
   if (!first && !last && f.name) { const [a, ...rest] = f.name.split(/\s+/); first = a; last = rest.join(" ") || undefined; }
   const org = row.org_id;
   const known = email ? await contactByEmail(env, org, email) : await contactByPhone(env, org, f.phone!);
-  const data: Row = { first_name: first, last_name: last, email, phone: f.phone, company_id: f.company ? await companyId(env, org, f.company) : undefined };
+  const data = { first_name: first, last_name: last, email, phone: f.phone, company_id: f.company ? await companyId(env, org, f.company) : undefined };
   const contact = known ? await updateRow(env, org, "contacts", String(known.id), data, null) : await createRow(env, org, "contacts", { ...data, tags: ["form"] }, null);
   if (typeof contact === "string") return error(400, contact);
   if (!contact) return error(404, "not found");

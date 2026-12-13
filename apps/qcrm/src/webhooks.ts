@@ -18,7 +18,7 @@
 // http:// the app runs on someone's own machine (the desktop, tests), and there http and
 // loopback are allowed: the receiver is the same machine.
 
-import { error, hex, hmacHex, json, need, parseJson, Strings, type Env, type HookMessage, type Row } from "./env.ts";
+import { error, hex, hmacHex, json, need, parseJson, Strings, type Env, type HookMessage, type Shown } from "./env.ts";
 import { arr, Bad, bool, maybe, obj, oneOf, opt, or, raw, rec, said, str, type Guard } from "@rustybuns/util/guard";
 import type { Ctx } from "./orgs.ts";
 
@@ -57,7 +57,7 @@ function checkUrl(env: Env, u: unknown) {
 }
 
 /** Something happened in `org`: a delivery row per hook that listens, and its first try on the queue. */
-export async function emit(env: Env, org: string, event: Event, data: Row) {
+export async function emit(env: Env, org: string, event: Event, data: Shown) {
   try {
     const { results } = await env.DB.prepare("SELECT id, events FROM webhooks WHERE org_id = ? AND disabled = 0").bind(org).all<{ id: string; events: string }>();
     const hooks = results.filter((h) => parseJson(h.events, [], Strings).includes(event));

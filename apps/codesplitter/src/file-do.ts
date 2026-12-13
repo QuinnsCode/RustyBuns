@@ -39,14 +39,23 @@ import { DocStore } from "./doc-store.ts";
 import { sha256 as sha } from "./util.ts";
 import { apply, empty, MAX_OPS, MERGE_ASK, mergeWords, parseOps, PROTOCOL, replay, text, type Applied, type Doc, type Line, FileGitAsk, type FileCommit, type FileCommitted, type FileTexts, type MergeReply, type Op } from "./lines.ts";
 import type { Live } from "./policy.ts";
-import { pad10 } from "./util.ts";
+import { pad10, type Alarms, type Storage } from "./util.ts";
+import { Sockets, type RoomCtx, type RoomSocket } from "@rustybuns/util/room";
 import { FileLine, FileReply } from "./reply-shapes.ts";
 export { FileLine, FileReply };
 
 /** `writers`: everyone whose edits since the file's last commit this one carries (a hosted deploy asks about others', deploy.ts). */
 type Commit = FileCommit;
 
-declare const WebSocketPair: { new (): Record<0 | 1, unknown> };
+/**
+ * What a socket carries across hibernation, from the upgrade: who this is and whether they may write,
+ * how the path takes live edits, who its edits count as under the edit limit (if they're counted),
+ * and whose "wrote code" step its first edit is (insights.ts), if anyone's.
+ */
+interface Who { user: string; write: boolean; live?: Live; limitAs: string | null; stepAs: string | null }
+
+/** The object's state as the file uses it: its sockets, plus storage and the startup lock. */
+type FileCtx = RoomCtx & { storage: Storage & Alarms; blockConcurrencyWhile<T>(f: () => Promise<T>): Promise<T> };
 
 /** One read of the log takes this many ops at most, so no read holds the whole log in memory. */
 /** Texts of deleted private lines a file remembers, newest kept. */
@@ -182,7 +191,7 @@ export class FileDurableObject {
   /** When the alarm that lets lapsed claims go is set for, as far as this instance knows. */
   alarmAt: number | null = null;
   presenceTimer: ReturnType<typeof setTimeout> | null = null;
-  leaving = new Set<unknown>();
+  leaving = new Set<RoomSocket>();
   /** Main's copy knows where it lives (the Worker says so), so its edits go into the feed's line events. */
   where: [string, string, string] | null = null;
   /** A branch's copy knows which branch it is, so an edit marks the branch changed since its checks. */
@@ -205,34 +214,37 @@ export class FileDurableObject {
   /** Handles D1's authors has for this file's repo; null until this copy has noted its lines' (#748). */
   authors: Set<string> | null = null;
 
-  constructor(private ctx: any, private env: Env) {
+  private room: Sockets<Who>;
+
+  constructor(private ctx: FileCtx, private env: Env) {
+    this.room = new Sockets<Who>(ctx);
     this.edits = new Tally(env, "edit");
     this.saved = new ConflictSavedCounter(env);
     this.docs = new DocStore(ctx.storage, "doc");
     this.bases = new DocStore(ctx.storage, "base");
     ctx.blockConcurrencyWhile(async () => {
       this.doc = (await this.docs.load()) ?? empty();
-      this.commits = (await ctx.storage.get("commits")) ?? 0;
+      this.commits = (await ctx.storage.get<number>("commits")) ?? 0;
       this.base = await this.bases.load();
-      this.secret = new Set((await ctx.storage.get("private")) ?? []);
-      this.gone = (await ctx.storage.get("private-gone")) ?? [];
-      this.where = (await ctx.storage.get("where")) ?? null;
-      this.onBranch = (await ctx.storage.get("branch")) ?? null;
-      this.snaps = (await ctx.storage.get("snaps")) ?? [];
-      this.trimmed = (await ctx.storage.get("trimmed")) ?? 0;
-      const authors: string[] | undefined = await ctx.storage.get("authors");
+      this.secret = new Set((await ctx.storage.get<string[]>("private")) ?? []);
+      this.gone = (await ctx.storage.get<string[]>("private-gone")) ?? [];
+      this.where = (await ctx.storage.get<[string, string, string]>("where")) ?? null;
+      this.onBranch = (await ctx.storage.get<[string, string, string]>("branch")) ?? null;
+      this.snaps = (await ctx.storage.get<number[]>("snaps")) ?? [];
+      this.trimmed = (await ctx.storage.get<number>("trimmed")) ?? 0;
+      const authors = await ctx.storage.get<string[]>("authors");
       this.authors = authors ? new Set(authors) : null;
       // A sweep the object was evicted in the middle of picks up where it stopped.
       if (this.trimmed) this.sweeping = this.sweep().catch(() => {});
-      for (const c of ((await ctx.storage.list({ prefix: "claim:" })) as Map<string, Claim>).values()) {
+      for (const c of (await ctx.storage.list<Claim>({ prefix: "claim:" })).values()) {
         // A grant window the restart cut short starts again: the waiter never had its turn to take the lines.
         if (c.grant && c.until !== null && c.until < Date.now() + GRANT_MS) { c.until = Date.now() + GRANT_MS; await ctx.storage.put("claim:" + c.id, c); }
         this.index(c);
       }
-      this.rests = new Map([...((await ctx.storage.list({ prefix: "rest:" })) as Map<string, Rest>)].map(([k, r]) => [k.slice(5), r]));
+      this.rests = new Map([...await ctx.storage.list<Rest>({ prefix: "rest:" })].map(([k, r]) => [k.slice(5), r]));
       // Each waiter gets WAIT_KEEP_MS from now to ask again; it's been asking all along, as far as it knows.
       const now = Date.now();
-      this.waits = [...((await ctx.storage.list({ prefix: "wait:" })) as Map<string, Waiter>).values()].sort((a, b) => a.at - b.at).map((w) => ({ ...w, seen: now }));
+      this.waits = [...(await ctx.storage.list<Waiter>({ prefix: "wait:" })).values()].sort((a, b) => a.at - b.at).map((w) => ({ ...w, seen: now }));
       // Cloudflare keeps an alarm through eviction; the desktop and a box lose theirs on restart (a
       // setTimeout), so it's set again from the claims themselves.
       this.alarmAt = (await ctx.storage.getAlarm?.()) ?? null;
@@ -286,15 +298,10 @@ export class FileDurableObject {
     if (!this.authors) this.noteAuthors([...this.doc.lines, ...this.base?.lines ?? []].map((l) => l.by));
 
     if (req.headers.get("upgrade")?.toLowerCase() === "websocket") {
-      // The Worker vouches for who this is and whether they may write; the
-      // socket carries that across hibernation.
-      const [client, server] = Object.values(new WebSocketPair()) as [unknown, any];
-      this.ctx.acceptWebSocket(server);
-      // and who its edits count as under the edit limit, if they're counted at all,
-      // and whose "wrote code" step its first edit is (insights.ts), if anyone's.
-      server.serializeAttachment({ user: by, write: req.headers.get("x-codesplitter-write") === "1", live, limitAs: req.headers.get("x-codesplitter-limit-as"), stepAs: req.headers.get("x-codesplitter-step-as") });
+      // The Worker vouches for who this is and whether they may write; the socket carries it (Who).
+      const { response } = this.room.upgrade({ user: by, write: req.headers.get("x-codesplitter-write") === "1", live, limitAs: req.headers.get("x-codesplitter-limit-as"), stepAs: req.headers.get("x-codesplitter-step-as") });
       this.presence();
-      return new Response(null, { status: 101, webSocket: client } as ResponseInit);
+      return response;
     }
     if (req.method === "GET" && route === "file") return json(window(this.shown(this.doc, crew), url.searchParams.get("from"), url.searchParams.get("limit")));
     if (req.method === "POST" && route === "ops") {
@@ -345,7 +352,7 @@ export class FileDurableObject {
       // of that commit with them blank (null when there is nothing to take out).
       const { lines } = (await req.json().catch(() => ({}))) as { lines?: unknown };
       if (!isIds(lines) || !this.commits) return json(null);
-      const last: Commit | undefined = await this.ctx.storage.get("commit:" + pad10(this.commits));
+      const last = await this.ctx.storage.get<Commit>("commit:" + pad10(this.commits));
       if (!last) return json(null);
       const doc = await this.at(last.rev), ids = new Set(lines);
       if (!doc.lines.some((l) => ids.has(l.id) && l.text)) return json(null);
@@ -391,7 +398,7 @@ export class FileDurableObject {
       const user = url.searchParams.get("user"), keep = new Set((url.searchParams.get("keep") ?? "").split(",").filter(Boolean));
       let closed = 0;
       for (const ws of this.ctx.getWebSockets()) {
-        const who = ws.deserializeAttachment?.()?.user ?? "anon";
+        const who = this.room.who(ws)?.user ?? "anon";
         if (user !== null ? who !== user : keep.has(who)) continue;
         try { ws.close(1008, "access removed"); closed++; } catch {}
         this.presence(ws);
@@ -405,7 +412,7 @@ export class FileDurableObject {
     }
     if (req.method === "POST" && route === "wipe") {
       // Its repo was evicted: forget everything.
-      const all: Map<string, unknown> = await this.ctx.storage.list();
+      const all = await this.ctx.storage.list<unknown>();
       await Promise.all([...all.keys()].map((k) => this.ctx.storage.delete(k)));
       [this.doc, this.base, this.commits, this.secret, this.where, this.onBranch, this.snaps, this.trimmed, this.authors] = [empty(), null, 0, new Set(), null, null, [], 0, new Set()];
       this.gone = [];
@@ -479,7 +486,7 @@ export class FileDurableObject {
       return json({ ok: await done });
     }
     if (req.method === "GET" && route === "commits") {
-      const m: Map<string, Commit> = await this.ctx.storage.list({ prefix: "commit:" });
+      const m = await this.ctx.storage.list<Commit>({ prefix: "commit:" });
       return json([...m.values()].reverse());
     }
     return fail("NoSuchRoute", "not found");
@@ -488,7 +495,7 @@ export class FileDurableObject {
   /** Mark the commit with codeSplitter's id `sha` (or, without one, the newest still waiting) as carried by git's `git`. */
   async learnGit(git: string, sha?: string) {
     for (let n = this.commits; n > 0; n--) {
-      const key = "commit:" + pad10(n), c: Commit | undefined = await this.ctx.storage.get(key);
+      const key = "commit:" + pad10(n), c = await this.ctx.storage.get<Commit>(key);
       if (!c || (!sha && c.git)) return false;
       if (sha && c.sha !== sha) continue;
       await this.ctx.storage.put(key, { ...c, git } satisfies Commit);
@@ -500,7 +507,7 @@ export class FileDurableObject {
 
   async commit(by: string, message?: string) {
     const content = text(this.doc);
-    const prev: Commit | undefined = this.commits ? await this.ctx.storage.get("commit:" + pad10(this.commits)) : undefined;
+    const prev = this.commits ? await this.ctx.storage.get<Commit>("commit:" + pad10(this.commits)) : undefined;
     const commit: Commit = {
       n: this.commits + 1, sha: await sha((prev?.sha ?? "") + "\n" + content), parent: prev?.sha ?? null,
       rev: this.doc.rev, by, at: Date.now(), message: message || "commit",
@@ -549,9 +556,9 @@ export class FileDurableObject {
     this.noteAuthors(r.applied.map((a) => a.by));
     await Promise.all([...this.docs.save(this.doc, r.applied.map((a) => a.line)), ...r.applied.map((a) => this.ctx.storage.put("op:" + pad10(a.rev), a))]);
     if (this.doc.rev - (this.snaps.at(-1) ?? this.base?.rev ?? 0) >= SNAP_EVERY) await this.snapshot();
-    const msg = (crew: boolean) => JSON.stringify({ type: "ops", rev: this.doc.rev, applied: this.hide(r.applied, crew) });
-    const [toCrew, toOthers] = [msg(true), msg(false)];
-    for (const ws of this.ctx.getWebSockets()) try { ws.send(ws.deserializeAttachment?.()?.write ? toCrew : toOthers); } catch {}
+    const msg = (crew: boolean) => ({ type: "ops", rev: this.doc.rev, applied: this.hide(r.applied, crew) });
+    this.room.broadcast(msg(true), undefined, (w) => w.write);
+    this.room.broadcast(msg(false), undefined, (w) => !w.write);
     this.saved.add("do-save", rebased);
     // Into the feed, after the edit has landed and gone out: an edit never waits on it, and a failed write loses an event, not the edit.
     if (this.where) {
@@ -584,7 +591,7 @@ export class FileDurableObject {
     };
     let changed = 0, start: string | undefined;
     for (;;) {
-      const m: Map<string, unknown> = await this.ctx.storage.list({ start, limit: OP_PAGE });
+      const m = await this.ctx.storage.list<unknown>({ start, limit: OP_PAGE });
       const hits = [...m].filter(([, v]) => swap(v));
       await Promise.all(hits.map(([k, v]) => this.ctx.storage.put(k, v)));
       changed += hits.length;
@@ -599,7 +606,7 @@ export class FileDurableObject {
     this.doc = (await this.docs.load()) ?? empty();
     this.base = await this.bases.load();
     this.claims.clear(); this.claimOf.clear();
-    for (const c of ((await this.ctx.storage.list({ prefix: "claim:" })) as Map<string, Claim>).values()) this.index(c);
+    for (const c of (await this.ctx.storage.list<Claim>({ prefix: "claim:" })).values()) this.index(c);
     for (const w of this.waits) if (w.who === from) w.who = to;
     return changed;
   }
@@ -742,35 +749,32 @@ export class FileDurableObject {
     return log.map((a) => this.secret.has(a.line) && a.op.kind !== "delete" ? { ...a, op: { ...a.op, text: "" } } : a);
   }
 
-  broadcast(msg: unknown) {
-    const s = JSON.stringify(msg);
-    for (const ws of this.ctx.getWebSockets()) try { ws.send(s); } catch {}
-  }
+  broadcast(msg: unknown) { this.room.broadcast(msg); }
 
   /**
    * Edits over the socket: {type:"ops", id, ops, ifRev?} -> {type:"ack"|"nack", id, ...}.
    * Every ops message gets one or the other, even when something throws, so a page never
    * waits on an edit that went nowhere (#659).
    */
-  async webSocketMessage(ws: any, raw: string | ArrayBuffer) {
+  async webSocketMessage(ws: RoomSocket, raw: string | ArrayBuffer) {
     let msg: { type?: unknown; id?: unknown; ops?: unknown; ifRev?: unknown; claim?: unknown; proto?: unknown };
     try { msg = JSON.parse(typeof raw === "string" ? raw : new TextDecoder().decode(raw)); } catch { return; }
     if (!msg || msg.type !== "ops") return;
-    const answer = <M extends { type: "ack" | "nack" }>(m: M) => { try { ws.send(JSON.stringify({ ...m, id: msg.id })); } catch {} };
+    const answer = <M extends { type: "ack" | "nack" }>(m: M) => this.room.send(ws, { ...m, id: msg.id });
     if (msg.proto !== undefined && msg.proto !== PROTOCOL) return answer({ type: "nack", rev: this.doc.rev, ...this.stale() });
     const ops = parseOps(msg.ops);
     if (typeof ops === "string") return answer({ type: "nack", rev: this.doc.rev, error: ops });
     const ifRev = Number.isInteger(msg.ifRev) ? (msg.ifRev as number) : undefined, claim = typeof msg.claim === "string" ? msg.claim : undefined;
     try {
-      const who = (ws.deserializeAttachment() ?? {}) as { user?: string; write?: boolean; live?: Live; limitAs?: string | null; stepAs?: string | null };
-      if (!who.write) return answer({ type: "nack", error: "no write access" });
+      const who = this.room.who(ws);
+      if (!who?.write) return answer({ type: "nack", error: "no write access" });
       // The limit reads its rules from D1: if that fails, the edit goes through rather than nowhere.
       const over = who.limitAs ? await this.edits.hit(who.limitAs).catch(() => null) : null;
       if (over) return answer({ type: "nack", error: over.error, retryAfter: over.wait });
-      const r = await this.edit(who.user ?? "anon", ops, ifRev, claim, who.live);
+      const r = await this.edit(who.user, ops, ifRev, claim, who.live);
       answer(r.ok ? { type: "ack", rev: r.rev } : { type: "nack", ...refused(r) });
       if (r.ok && who.stepAs) {
-        ws.serializeAttachment({ ...who, stepAs: null });
+        this.room.attach(ws, { ...who, stepAs: null });
         await noteStep(this.env, who.stepAs, "code");
       }
     } catch (e) {
@@ -778,11 +782,11 @@ export class FileDurableObject {
       answer({ type: "nack", rev: this.doc.rev, error: `the file couldn't take it: ${(e as Error)?.message ?? e}` });
     }
   }
-  webSocketClose(ws: any) { try { ws.close(); } catch {} this.presence(ws); }
-  webSocketError(ws: any) { this.presence(ws); }
+  webSocketClose(ws: RoomSocket) { try { ws.close(); } catch {} this.presence(ws); }
+  webSocketError(ws: RoomSocket) { this.presence(ws); }
 
   /** Who has this file open, sent to everyone in it, at most every PRESENCE_MS. */
-  presence(leaving?: unknown) {
+  presence(leaving?: RoomSocket) {
     if (leaving) this.leaving.add(leaving);
     if (this.presenceTimer) return;
     this.presenceTimer = setTimeout(() => {
@@ -800,7 +804,7 @@ export class FileDurableObject {
   /** Who has this file open, sorted, leaving out sockets that are closing. */
   here(): string[] {
     const who = new Set<string>();
-    for (const ws of this.ctx.getWebSockets()) if (!this.leaving.has(ws)) who.add((ws.deserializeAttachment?.() ?? {}).user ?? "anon");
+    for (const ws of this.ctx.getWebSockets()) if (!this.leaving.has(ws)) who.add(this.room.who(ws)?.user ?? "anon");
     return [...who].sort();
   }
 
@@ -863,7 +867,7 @@ export class FileDurableObject {
     const rest = old || soft ? undefined : [...this.rests.values()].filter((r) => r.who === by && r.lines.some((id) => want.has(id))).sort((a, b) => b.until - a.until)[0];
     if (rest) return fail("TakeTurns", `@${by} just held these lines for ${LEASE_CAP_MS / 60_000} minutes: others get a turn first`, { retryAfter: Math.max(1, Math.ceil((rest.until - now) / 1000)) });
     if (!soft) {
-      const clash = [...new Set(lines.map((id) => this.claimOf.get(id)).filter((c) => c && c !== old))] as Claim[];
+      const clash = [...new Set(lines.flatMap((id) => { const c = this.claimOf.get(id); return c && c !== old ? [c] : []; }))];
       // People steer agents: a person's hold doesn't wait behind agents in line for free lines.
       // Lines it already holds (a grant it takes by id, a renewal) are its: those behind it wait for them, not it.
       const fresh = old ? new Set(lines.filter((id) => this.claimOf.get(id) !== old)) : want;
@@ -1084,7 +1088,7 @@ export class FileDurableObject {
     const out = new Map<string, string>();
     for (const op of ops) {
       if (op.kind !== "set" || this.doc.lines.find((l) => l.id === op.line)?.rev === op.base) continue;
-      const a: Applied | undefined = op.base > this.trimmed ? await this.ctx.storage.get("op:" + pad10(op.base)) : undefined;
+      const a = op.base > this.trimmed ? await this.ctx.storage.get<Applied>("op:" + pad10(op.base)) : undefined;
       const was = a?.line === op.line && a.op.kind !== "delete" ? a.op.text : this.base?.lines.find((l) => l.id === op.line && l.rev === op.base)?.text;
       if (was !== undefined) out.set(`${op.line}@${op.base}`, was);
     }
@@ -1189,7 +1193,7 @@ const LOCKED = "this file is locked (codesplitter-live=locked): regenerate it or
 
 /** Seconds till the first of these claims lapses, at least 1; null when they're all people's holds, which stand till lifted. */
 function retryAfter(claims: Claim[]): number | null {
-  const until = claims.map((c) => c.until).filter((u): u is number => u !== null);
+  const until = claims.flatMap((c) => c.until ?? []);
   return until.length ? Math.max(1, Math.ceil((Math.min(...until) - Date.now()) / 1000)) : null;
 }
 

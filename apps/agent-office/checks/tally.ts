@@ -62,9 +62,9 @@ export const testTotal = (t: Tally) => t.tests ? t.tests.pass + t.tests.fail + t
 export function describe(t: Tally, now = Date.now()): string {
   const n = t.pass + t.fail + t.pending + t.skip;
   const parts = [[t.pass, "passed"], [t.fail, "failed"], [t.pending, "running"], [t.skip, "skipped"]]
-    .filter(([k]) => k).map(([k, w]) => `${k} ${w}`);
+    .flatMap(([k, w]) => (k ? [`${k} ${w}`] : []));
   const time = took(t, now);
-  const k = testTotal(t), off = t.tests && [[t.tests.fail, "failed"], [t.tests.skip, "skipped"]].filter(([x]) => x).map(([x, w]) => `${x} ${w}`);
+  const k = testTotal(t), off = t.tests && [[t.tests.fail, "failed"], [t.tests.skip, "skipped"]].flatMap(([x, w]) => (x ? [`${x} ${w}`] : []));
   const tests = k ? `, ${k} test${k === 1 ? "" : "s"}${off?.length ? ` (${off.join(", ")})` : ""}` : "";
   const hung = t.hung?.length ? ` · hung in ${t.hung.join(", ")}` : "";
   return `${n} check${n === 1 ? "" : "s"}${tests}: ${parts.join(", ")}${time ? ` · ${time}${t.completedAt ? "" : " so far"}` : ""}${hung}`;

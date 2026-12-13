@@ -13,7 +13,7 @@ export const mount: MountFigure = (el, { still }) => {
   const pal = palette();
   let watts = dataNumber(el, "watts", 0, 60) ?? 20, sa = 1.2, air = 40, t = 0, devices: 1 | 2 = 1;
   const temps = () => temperatures(watts, air, { jc: JC, cs: CS, sa }, devices * watts);
-  legendItem(f, pal.hole, "dot", "heat flowing out (clay: hot)");
+  legendItem(f, pal.hole, "dot", "heat flowing out (gold: hot)");
   legendItem(f, pal.electron, "band", "cool, near the air's temperature (teal)");
   legendItem(f, pal.soft, "box", "a thermal resistance, °C/W");
 

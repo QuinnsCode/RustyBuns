@@ -1,0 +1,90 @@
+{
+  "id": "jackalope",
+  "fate": "tested",
+  "cave": {
+    "region": "southwest-desert",
+    "how": "Rabbit hutches on the third level of the Assay, near the sedative store. Dr. Lusk tests how its antlers grow on and off the bright seam."
+  },
+  "docs": [
+    {
+      "id": "douglas-tale",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Douglas Herrick of Douglas, Wyoming",
+      "title": "The horned rabbit",
+      "when": "About 1932",
+      "text": "The story goes that Douglas Herrick and his brother Ralph, hunters and taxidermists of Douglas, Wyoming, saw a dead jackrabbit lying near antlers and mounted the two together as a joke. The mount sold, and the town put a jackalope on its signs. Tellers say it is hard to catch, sings in a cowboy's voice around the camp fire and can be lured with whiskey. Real rabbits do grow horn-like lumps, caused by a papilloma virus that Richard Shope described in 1932.",
+      "sources": [
+        "Richard E. Shope, A Transmissible Tumor-Like Condition in Rabbits, Journal of Experimental Medicine (1932)",
+        "Douglas, Wyoming, local accounts of the Herrick family mounts"
+      ]
+    },
+    {
+      "id": "hutch-sheet",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Dr. Hesper Lusk",
+      "title": "Assay sheet, units J-1 to J-6",
+      "when": "Week 24",
+      "text": "Units J-1 to J-6. Source: dry canyon, overburden. Condition at intake: lean, quick, hungry. Test: one day on the bright seam. Antlers grow by 4 centimetres on the seam. Antlers drop off the seam. NOTE: Unit J-4 learned the crew's voices. J-4 now says short words in the voice of Foreman Grist. The crews ask that J-4 is moved. Request declined. Unit J-4 repeats the word Surface."
+    },
+    {
+      "id": "pell-whiskey",
+      "kind": "file",
+      "from": "office",
+      "by": "Agent Pell",
+      "title": "Form 8-J, expense claim, denied",
+      "when": "At the end of the trip",
+      "text": "Claim: one bottle of whiskey, for bait. Claim denied. Agent Quist says the bait worked. Agent Quist says the animal drank the whiskey, took the claim form and went. I have no form for that. NOTE: The animal said thank you in a voice like Section Chief Brandt. Section Chief Brandt says he was not there. The claim is denied. The whiskey is on my own account."
+    },
+    {
+      "id": "hutch-song",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Burr",
+      "title": "Antler Hop",
+      "when": "Counted on the fingers",
+      "text": "Antler Hop has horns that come and go,\nthey come when the warm is near and go when it is not.\nHe says the company's words in the company's voice,\nso we taught him one of ours: knock before you open.\nHe sits in the hutch and says it all night.\nCount him tested. Count him six. We will take the hutch door off."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Jackalope 101.jpg",
+      "what": "A mounted jackalope, the kind first sold in Douglas, Wyoming",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Jackalope_101.jpg",
+      "artist": "SedesGobhani",
+      "license": "Public domain"
+    },
+    {
+      "file": "File:Douglas, Wyoming 09.jpg",
+      "what": "Douglas, Wyoming, the town of the jackalope",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Douglas,_Wyoming_09.jpg",
+      "artist": "Montanabw",
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "file": "File:Antilocapra americana.jpg",
+      "what": "A pronghorn, the antelope the jackalope borrows its horns from",
+      "kind": "kin",
+      "page": "https://commons.wikimedia.org/wiki/File:Antilocapra_americana.jpg",
+      "artist": "www.naturespicsonline.com",
+      "license": "CC BY-SA 3.0"
+    }
+  ],
+  "ties": [
+    {
+      "org": "deepcut",
+      "how": "Dr. Lusk grows its antlers on the bright seam and drops them off it. One unit has learned Foreman Grist's voice."
+    },
+    {
+      "org": "underkin",
+      "how": "Burr's house name is Antler Hop. The Underkin plan to take the hutch door off."
+    },
+    {
+      "org": "office",
+      "how": "Agent Pell's expense claim for whiskey bait is denied, though Agent Quist says the bait worked."
+    }
+  ]
+}

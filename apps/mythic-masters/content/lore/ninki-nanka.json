@@ -1,0 +1,90 @@
+{
+  "id": "ninki-nanka",
+  "fate": "hidden",
+  "cave": {
+    "region": "senegambia",
+    "how": "A flooded laterite pit lies in the mangroves of a creek off the Gambia River. Deepcut dug it for the seam and the tide took it back. The Underkin keep the ninki nanka in the drowned end and come in by pirogue."
+  },
+  "docs": [
+    {
+      "id": "mangrove-tale",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Mandinka tellers of the Gambia",
+      "title": "Do not look at the dragon of the swamp",
+      "when": "Told along the Gambia River today",
+      "text": "In the mangrove swamps of the Gambia River lives the ninki nanka. It is huge and long, like a crocodile with a neck like a giraffe's, its scales shine like mirrors, and it wears a crest on its head like a crown. Children are told to keep out of the swamps, because the ninki nanka takes those who wander in. It is worse to see it than to be caught: whoever looks on the ninki nanka falls sick with a fever and dies soon after. So the people who say they have seen it tell the story from far away, or tell it of a friend. We found no early written source. Foreign monster hunters went to the Gambia looking for it in 2006 and came home with stories, not the beast.",
+      "sources": [
+        "Mandinka oral tradition of the Gambia and Senegal; no early written source found",
+        "Richard Freeman and the Centre for Fortean Zoology, expedition to the Gambia (2006)"
+      ]
+    },
+    {
+      "id": "pit-shift",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Site office, creek pit",
+      "title": "Shift report, creek pit",
+      "when": "Spring tides",
+      "text": "Creek pit. Seam signal is strong at the drowned end. Overburden: one unit, long, crested, in the flood. Crew member 14 looked at the unit. Crew member 14 has a fever. Crew member 9 looked at the unit. Crew member 9 has a fever. ACTION: Crews will not look at the unit. Clearance will be done with eyes shut. NOTE: Clearance was not done."
+    },
+    {
+      "id": "crown-song",
+      "kind": "song",
+      "from": "underkin",
+      "by": "The Wicks",
+      "title": "Shut your eyes for the Crown",
+      "when": "Sung in the pirogue, coming in on the tide",
+      "text": "Paddle in with your eyes shut,\nthe Crown is in the drowned end.\nHer scales are mirrors, do not look,\nlook at your hands, look at the water.\nThe company man looked. He is hot now.\nWe brought him cold blocks and a wet cloth.\nWe do not look. We never look.\nCount her hidden. Count one, with your eyes shut."
+    },
+    {
+      "id": "cold-blocks",
+      "kind": "letter",
+      "from": "ice-cutters",
+      "by": "The ice house at the river port",
+      "title": "Blocks to the creek",
+      "when": "The hot months",
+      "text": "To the cutters up north. The pale ones from the creek ask for blocks every week now, for company men with a fever they will not explain. We send them. Last week a company buyer came and asked for a block with something frozen inside, any size, and paid double. We said our ice has only river water in it. He asked if we had ever seen a crown in the swamp. We said nobody here looks, and that is why we are all well."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Sun setting over the mangrove swamps along Bintang Bolong, The Gambia.jpg",
+      "what": "Sunset over the mangrove swamps of Bintang Bolong, the Gambia",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Sun_setting_over_the_mangrove_swamps_along_Bintang_Bolong,_The_Gambia.jpg",
+      "artist": "Katim Seringe Touray",
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "file": "File:River Gambia (382905872).jpg",
+      "what": "The Gambia River",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:River_Gambia_(382905872).jpg",
+      "artist": "Hugh Lunnon from Brighton, UK",
+      "license": "CC BY-SA 2.0"
+    },
+    {
+      "file": "File:Mangroves in Southern Gambia (4382787925).jpg",
+      "what": "Mangroves in the south of the Gambia",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Mangroves_in_Southern_Gambia_(4382787925).jpg",
+      "artist": "Leonora (Ellie) Enking from East Preston, United Kingdom",
+      "license": "CC BY-SA 2.0"
+    }
+  ],
+  "ties": [
+    {
+      "org": "deepcut",
+      "how": "The creek pit was dug for the seam and drowned by the tide. Every crew member who looks at the unit gets a fever, so clearance stops."
+    },
+    {
+      "org": "underkin",
+      "how": "Hidden in the drowned end of the creek pit. House name: the Crown. They paddle in with their eyes shut, and nurse the company's sick."
+    },
+    {
+      "org": "ice-cutters",
+      "how": "The river-port ice house sends blocks to the creek for the fevers, and refuses the company buyer who wants something frozen."
+    }
+  ]
+}

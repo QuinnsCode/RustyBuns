@@ -1,0 +1,46 @@
+{
+  "id": "crossover",
+  "name": "Speaker crossover",
+  "kind": "circuit",
+  "unit": "transducers",
+  "level": "core",
+  "nephew": "A crossover is a mail sorter for sound. Low notes go into the big bass speaker's slot and high notes into the little tweeter's slot, because a big cone is good at slow, heavy pushes and a tiny dome is good at fast, light flicks. Neither has to do the job it's bad at.",
+  "pitch": "The crossover takes the RC filter and the inductor out of the textbook and into every speaker cabinet. It's a perfect applied problem: pick frequencies, compute L and C, discover that real speakers aren't resistors, and learn about slopes, phase and summing. It connects passive parts, filters, power amps and transducers.",
+  "how": [
+    "A capacitor's reactance falls as frequency rises, so a capacitor in series with a tweeter passes treble and blocks bass. An inductor's reactance rises with frequency, so an inductor in series with a woofer passes bass and blocks treble. That's a first-order crossover: one part per driver, and each side falls by 6 dB per octave beyond the crossover frequency.",
+    "At the crossover frequency each part's reactance equals the driver's resistance, so each driver gets half the power, 3 dB down, and in a first-order design the two outputs add back to a flat total. But 6 dB per octave is gentle: the tweeter still gets a fair amount of bass energy, which can damage it, and both drivers play together over a wide range.",
+    "Steeper filters use more parts. A second-order filter adds a capacitor across the woofer and an inductor across the tweeter, for 12 dB per octave. The Linkwitz-Riley alignment, two Butterworth filters in cascade, puts each output 6 dB down at the crossover so the two sum flat; its fourth-order form, at 24 dB per octave, is the standard for active crossovers in PA systems.",
+    "Real drivers aren't resistors. A woofer's voice coil is an inductor, so its impedance climbs with frequency, and a tweeter has its own resonance peak. A filter designed for a fixed 8 ohms lands in the wrong place. Designers add a Zobel network (a resistor and capacitor across the woofer) to flatten its impedance, and attenuate the more sensitive tweeter with an L-pad. Good crossover design is done with measured data, not just formulas.",
+    "A passive crossover sits between one amp and the drivers and must carry the full power, so it uses big air-core inductors and film capacitors. An active crossover filters the line-level signal first and feeds each band to its own power amp, called bi-amping. That wastes no power in the filter, allows any slope, and is how almost all live PA systems and subwoofers are run, increasingly with DSP."
+  ],
+  "numbers": [
+    { "what": "First-order slope", "value": "6 dB per octave" },
+    { "what": "Fourth-order Linkwitz-Riley slope", "value": "24 dB per octave", "note": "each side -6 dB at crossover, sums flat" },
+    { "what": "Two-way crossover point", "value": "about 1.5 to 3 kHz" },
+    { "what": "Subwoofer crossover", "value": "about 80 to 120 Hz" },
+    { "what": "First order, 8 ohms, 2.5 kHz", "value": "C = 8 uF, L = 0.51 mH" }
+  ],
+  "maths": [
+    { "name": "First-order high-pass capacitor", "formula": "C = 1 / (2 pi f R)", "means": "For an 8 ohm tweeter at 2.5 kHz, C = 1 / (2 pi x 2500 x 8) = 7.96 uF." },
+    { "name": "First-order low-pass inductor", "formula": "L = R / (2 pi f)", "means": "For an 8 ohm woofer at 2.5 kHz, L = 8 / (2 pi x 2500) = 0.51 mH." },
+    { "name": "Second-order Linkwitz-Riley", "formula": "C = 1 / (4 pi f R), L = R / (pi f)", "means": "The same values for both the high and low sides. At 8 ohms and 2.5 kHz: C = 3.98 uF, L = 1.02 mH." },
+    { "name": "Octaves and slope", "formula": "attenuation = slope x log2(f / fc)", "means": "One octave past the crossover a 24 dB per octave filter is down 24 dB more; two octaves, 48 dB." }
+  ],
+  "sound": "The crossover is the last circuit before air. In a hi-fi or studio monitor, a passive network inside the box splits the power amp's output; in a PA stack, an active or DSP crossover splits the line-level mix and sends subs, mids and highs to separate amps. Get it wrong and you hear a hole or a hump at the crossover, or a tweeter dies.",
+  "lab": "With a small amp at low volume, wire a 3.3 to 4.7 uF film cap in series with a small tweeter or a 2 to 3 inch speaker and play a sine sweep: hear the low notes vanish below a few kilohertz. Then wire a 1 mH inductor in series with a woofer and hear the treble go. Measure each driver's impedance at several frequencies with a meter's AC range and a series resistor. In Q Amp or a stack wiring tool, compare 6 and 24 dB per octave crossovers.",
+  "mistakes": [
+    "Crossover formulas assume the driver is a resistor; real woofers and tweeters aren't, so measure.",
+    "A crossover doesn't stop at its frequency; it slopes, and both drivers play near it.",
+    "Electrolytic polarised caps are wrong for a passive crossover; use film or bipolar types.",
+    "Inductors near each other or near a magnet couple and shift; mount them apart and at right angles.",
+    "Adding the outputs of two Butterworth filters doesn't give flat: second-order Butterworth sums with a 3 dB bump."
+  ],
+  "examples": ["Air-core 1.0 mH inductor, 18 AWG", "Polypropylene film capacitor 4.7 uF", "L-pad 8 ohm", "Behringer CX2310 (active)", "dbx 234xs (active)", "miniDSP 2x4 HD (DSP)"],
+  "needs": ["capacitor", "inductor", "rc-filter", "speaker-driver"],
+  "lessons": ["capacitors-rc", "inductors-impedance", "speaker-load", "wire-a-stack", "decibels"],
+  "sources": [
+    { "title": "Wikipedia: Audio crossover", "href": "https://en.wikipedia.org/wiki/Audio_crossover" },
+    { "title": "MIT OCW 6.002 Circuits and Electronics", "href": "https://ocw.mit.edu/courses/6-002-circuits-and-electronics-spring-2007/" },
+    { "title": "OpenStax University Physics 2, chapter 15: Alternating-Current Circuits", "href": "https://openstax.org/books/university-physics-volume-2/pages/15-introduction" }
+  ]
+}

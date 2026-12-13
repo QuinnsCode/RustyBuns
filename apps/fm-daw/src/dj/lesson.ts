@@ -91,7 +91,7 @@ const STEPS: GuidedStep<DecksAt>[] = [
   {
     job: "Press B's cue, then play B on A's kick: cue plays B in your headphones only",
     done: (s) => (s.b.playing && !!s.bStart && !s.bStart.floor && (s.bStart.phones || s.cueB) && together(s)) || (over(s) && together(s)),
-    at: (s) => (s.cueB ? ".dj-b .dj-play" : '.mx-strip[data-deck="b"] .mx-cue'),
+    at: (s) => (s.cueB ? ".dj-b .dj-play" : '.mx-cue[data-deck="b"]'),
     why: (s) => {
       if (!s.b.playing) return s.roomB >= HEARD ? "The room can hear deck B as it stands: slide the crossfader over to A before you start B" : null;
       if (s.bStart?.floor) return "B started where the room could hear it. Stop B, slide the crossfader to A, press B's cue and start again";

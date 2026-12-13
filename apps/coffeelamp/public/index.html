@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Coffee Visualizer</title>
+<meta name="description" content="Coffee and cream marbling live in dark oil-painting swirls across the whole screen. Roast it light or dark, pour in creamer, stir it with a drag, or put it in a lava lamp.">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Coffee Visualizer"><meta property="og:title" content="Coffee Visualizer"><meta property="og:description" content="Coffee and cream marbling live in dark oil-painting swirls across the whole screen. Roast it light or dark, pour in creamer, stir it with a drag, or put it in a lava lamp."><meta property="og:url" content="https://coffeelamp.notryanquinn.workers.dev/">
+<meta property="og:image" content="https://coffeelamp.notryanquinn.workers.dev/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Coffee and cream marbling in dark oil-painting swirls, with the name Coffee Visualizer in dark brown">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="Coffee Visualizer"><meta name="twitter:description" content="Coffee and cream marbling live in dark oil-painting swirls across the whole screen. Roast it light or dark, pour in creamer, stir it with a drag, or put it in a lava lamp."><meta name="twitter:image" content="https://coffeelamp.notryanquinn.workers.dev/og.png"><meta name="twitter:image:alt" content="Coffee and cream marbling in dark oil-painting swirls, with the name Coffee Visualizer in dark brown">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M12 3h8l1 6H11z' fill='%23d9a54e'/%3E%3Cpath d='M11 9h10c3 6 3 12-1 15h-8c-4-3-4-9-1-15z' fill='%233a1d0e'/%3E%3Cpath d='M13 14c3 1 4 4 2 7' stroke='%23e8cfa6' stroke-width='1.5' fill='none'/%3E%3Cpath d='M10 24h12l2 6H8z' fill='%23d9a54e'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Russo+One&family=Exo+2:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--ink:#f3e6d3;--dim:#b9a58c;--gold:#e0b25c;--mallow:#f7efe2;--mallow-ink:#3a2214}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#0e0806;color:var(--ink);font:16px/1.5 "Exo 2",system-ui,sans-serif;overflow:hidden}
+coffee-visualizer{position:fixed;inset:0}
+body.asleep coffee-visualizer{cursor:none}
+header{position:fixed;left:16px;top:14px;right:16px;pointer-events:none;transition:opacity .6s}
+h1{font:400 clamp(26px,4vw,40px)/1.05 "Russo One",sans-serif;margin:0;letter-spacing:.01em}
+header p{margin:4px 0 0;color:var(--dim);font-size:15px}
+body.asleep header{opacity:0}body.asleep header nav{pointer-events:none}
+/* GitHub and the embed: small marshmallow pills under the title. */
+header nav{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;pointer-events:auto}
+.pill{display:inline-flex;align-items:center;gap:7px;min-height:38px;padding:0 15px;border:0;border-radius:19px;cursor:pointer;text-decoration:none;
+  font:600 14px/1 "Exo 2",system-ui,sans-serif;color:var(--mallow-ink);background:radial-gradient(120% 160% at 30% 15%,#fffaf2,var(--mallow) 60%,#e9dcc8);
+  box-shadow:inset 0 -3px 6px rgba(160,120,80,.25),0 4px 10px rgba(0,0,0,.35)}
+.pill svg{flex:none;width:16px;height:16px}
+.pill.star svg{color:#b5774a}
+#embed{width:min(560px,calc(100% - 32px));margin:auto;border:0;border-radius:26px;padding:22px 24px;color:var(--mallow-ink);
+  background:radial-gradient(120% 140% at 30% 15%,#fffaf2,var(--mallow) 55%,#e9dcc8);box-shadow:0 24px 60px rgba(0,0,0,.6)}
+#embed::backdrop{background:rgba(14,8,6,.55)}
+#embed h2{font:400 26px/1.1 "Russo One",sans-serif;margin:0 0 6px}
+#embed p{margin:0 0 12px;font-size:15px}
+#embed pre{margin:0 0 12px;padding:14px 16px;border-radius:16px;background:#2b160b;color:#f3e6d3;font:13px/1.5 ui-monospace,Menlo,monospace;overflow-x:auto;white-space:pre}
+#embed .row{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+#embed .pill.dark{color:var(--mallow);background:radial-gradient(circle at 35% 30%,#7a4a2a,#3a1d0e)}
+/* The controls are a marshmallow: soft and pale, they sink out of sight when you leave them be and bob back up when you move. */
+.desk{position:fixed;left:50%;bottom:16px;width:min(620px,calc(100% - 32px));display:flex;align-items:center;gap:20px;padding:12px 16px 12px 22px;
+  border-radius:28px;color:var(--mallow-ink);background:radial-gradient(120% 140% at 30% 15%,#fffaf2,var(--mallow) 55%,#e9dcc8);
+  box-shadow:inset 0 -6px 12px rgba(160,120,80,.25),inset 0 3px 6px rgba(255,255,255,.8),0 14px 30px rgba(0,0,0,.45);
+  transform:translate(-50%,0);transition:transform .7s cubic-bezier(.5,0,.8,.4),opacity .7s}
+.desk.up{animation:bubble .95s cubic-bezier(.3,1.3,.5,1) both,bob 3.4s ease-in-out .95s infinite}
+.desk.down{transform:translate(-50%,140%) scale(.88,.72);opacity:0;pointer-events:none}
+@keyframes bubble{0%{transform:translate(-50%,140%) scale(.82,.6);opacity:0}45%{opacity:1}60%{transform:translate(-50%,-12%) scale(1.07,.92)}
+  80%{transform:translate(-50%,4%) scale(.97,1.04)}100%{transform:translate(-50%,0) scale(1)}}
+@keyframes bob{0%,100%{transform:translate(-50%,0)}50%{transform:translate(-50%,-4px) rotate(-.4deg)}}
+label{flex:1;display:grid;gap:0;font-weight:600;font-size:14px}
+label span{display:flex;justify-content:space-between;color:#7a5a44;font-weight:400;font-size:12.5px;font-style:italic}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:40px;background:transparent;margin:0;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:8px;background:var(--track);box-shadow:inset 0 1px 2px rgba(0,0,0,.35)}
+input[type=range]::-moz-range-track{height:8px;border-radius:8px;background:var(--track)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-9px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3d6,var(--gold) 55%,#8a6420);box-shadow:0 2px 5px rgba(0,0,0,.45)}
+input[type=range]::-moz-range-thumb{width:26px;height:26px;border:0;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3d6,var(--gold) 55%,#8a6420)}
+input:focus-visible,button:focus-visible{outline:2px solid #b5774a;outline-offset:3px;border-radius:10px}
+#roast{--track:linear-gradient(90deg,#c58a3e,#6b3a17,#1a0b05)}
+#cream{--track:linear-gradient(90deg,#2a160b,#8f6a48,#efdcbc)}
+#fill,#sound{flex:none;display:grid;place-items:center;width:48px;height:48px;border:0;border-radius:50%;cursor:pointer;color:var(--mallow);
+  background:radial-gradient(circle at 35% 30%,#7a4a2a,#3a1d0e);box-shadow:inset 0 2px 3px rgba(255,255,255,.2),0 3px 6px rgba(0,0,0,.35)}
+/* Both icons sit in the one grid cell, centred on the button's middle, so swapping them never moves anything. */
+#fill svg{grid-area:1/1;display:block;width:22px;height:22px;transition:opacity .2s,transform .2s}
+#fill .out,body.full #fill .in{opacity:0;transform:scale(.6)}body.full #fill .out{opacity:1;transform:none}
+/* The music: headphones with coffee beans for ear cups and a bent steel spoon handle over the top; a slash while it's off. */
+#sound{margin-left:-10px}
+#sound svg{grid-area:1/1;display:block;width:28px;height:25px}
+#sound .mute{transition:opacity .2s}#sound[aria-pressed=true] .mute{opacity:0}
+#sound[aria-pressed=true]{box-shadow:inset 0 2px 3px rgba(255,255,255,.2),0 0 0 3px rgba(224,178,92,.55),0 3px 6px rgba(0,0,0,.35)}
+@media(max-width:600px){.desk{bottom:80px}}
+@media(max-width:480px){.desk{gap:12px;padding:10px 12px 10px 16px}}
+@media(prefers-reduced-motion:reduce){.desk.up{animation:none}.desk{transition:opacity .3s}.desk.down{transform:translate(-50%,0)}}
+</style></head><body>
+<coffee-visualizer id="v" role="img" aria-label="Dark marbled coffee and cream, swirling like an oil painting"></coffee-visualizer>
+<header><h1>Coffee Visualizer</h1><p>Drag across the coffee to stir. Raise the creamer to pour some in.</p>
+<nav aria-label="More">
+  <a class="pill star" href="https://github.com/QuinnsCode/RustyBuns" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>Star us on GitHub</a>
+  <a class="pill" href="https://github.com/QuinnsCode/RustyBuns/tree/main/apps/coffeelamp" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></svg>The code</a>
+  <button class="pill" type="button" popovertarget="embed"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>Add it to your site</button>
+</nav></header>
+<div id="embed" popover>
+  <h2>Put the coffee on your page</h2>
+  <p>Two lines, no build step. It fills whatever box you give it. Set <b>roast</b> and <b>cream</b> from 0 to 100, and <b>view</b> to <b>full</b> or <b>lamp</b>.</p>
+  <pre id="snippet">&lt;script type="module" src="https://coffeelamp.notryanquinn.workers.dev/coffee-visualizer.js"&gt;&lt;/script&gt;
+&lt;coffee-visualizer roast="50" cream="50" style="height:400px"&gt;&lt;/coffee-visualizer&gt;</pre>
+  <div class="row"><button class="pill" type="button" popovertarget="embed" popovertargetaction="hide">Close</button><button class="pill dark" id="copy" type="button">Copy</button></div>
+</div>
+<div class="desk up" id="desk">
+  <label for="roast">Roast<input id="roast" type="range" min="0" max="100" value="70"><span><i>Light</i><i>Dark</i></span></label>
+  <label for="cream">Creamer<input id="cream" type="range" min="0" max="100" value="0"><span><i>Black</i><i>Lots</i></span></label>
+  <button id="fill" type="button" aria-pressed="false" aria-label="Fill the screen with coffee" title="Fill the screen (F)">
+    <svg class="in" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+    <svg class="out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 2.5h5l1 3.5h-7z"/><path d="M8.5 6 6.5 16h11l-2-10"/><path d="M6.5 16 5 21.5h14L17.5 16"/><circle cx="11" cy="10" r="1.3" fill="currentColor" stroke="none"/><ellipse cx="13" cy="13" rx="1.6" ry="1.3" fill="currentColor" stroke="none"/></svg>
+  </button>
+  <button id="sound" type="button" aria-pressed="false" aria-label="Music on" title="Music">
+    <svg viewBox="2.2 3.4 19.6 17.4" aria-hidden="true">
+      <defs><linearGradient id="steel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4f6f8"/><stop offset=".5" stop-color="#a9b0b7"/><stop offset="1" stop-color="#e2e6ea"/></linearGradient></defs>
+      <path d="M5.5 13.5V11a6.5 6.5 0 0 1 13 0v2.5" fill="none" stroke="url(#steel)" stroke-width="2.2" stroke-linecap="round"/>
+      <ellipse cx="12" cy="4.6" rx="1.6" ry=".9" fill="#e2e6ea"/>
+      <g fill="#c58a3e" stroke="#2a140a" stroke-width=".6"><ellipse cx="5.5" cy="16.5" rx="2.9" ry="3.9" transform="rotate(-12 5.5 16.5)"/><ellipse cx="18.5" cy="16.5" rx="2.9" ry="3.9" transform="rotate(12 18.5 16.5)"/></g>
+      <g fill="none" stroke="#3a1d0e" stroke-width="1" stroke-linecap="round"><path d="M5.9 13.1c-1 1.3.6 2.3-.2 3.6s.4 2.4-.2 3.4"/><path d="M18.1 13.1c1 1.3-.6 2.3.2 3.6s-.4 2.4.2 3.4"/></g>
+      <line class="mute" x1="4" y1="4" x2="20" y2="20" stroke="#f7efe2" stroke-width="2" stroke-linecap="round"/>
+    </svg>
+  </button>
+</div>
+<script>{
+// The page is a frame around <coffee-visualizer> (coffee-visualizer.ts, the same element other sites embed): the faders,
+// the lamp button and the music move it through its attributes.
+const v = document.getElementById("v");
+const roastIn = document.getElementById("roast"), creamIn = document.getElementById("cream"), fillBtn = document.getElementById("fill"), desk = document.getElementById("desk");
+
+// The faders and the fill, remembered in this browser.
+try { const s = JSON.parse(localStorage.getItem("coffee-lamp") || "{}"); if (s.roast != null) roastIn.value = s.roast; if (s.cream != null) creamIn.value = s.cream; } catch {}
+const save = () => { try { localStorage.setItem("coffee-lamp", JSON.stringify({ roast: +roastIn.value, cream: +creamIn.value })); } catch {} };
+roastIn.addEventListener("input", save); creamIn.addEventListener("input", save);
+
+// Fill: the coffee takes the whole screen, which is where the page starts. The button puts it in the lava lamp and back;
+// going back from the lamp also takes the browser full screen where it allows, and leaving full screen (Esc) leaves the fill.
+let full = false;
+const fill = (on, browser = true) => {
+  full = on; v.setAttribute("view", on ? "full" : "lamp");
+  document.body.classList.toggle("full", on); fillBtn.setAttribute("aria-pressed", String(on));
+  fillBtn.setAttribute("aria-label", on ? "Put the coffee in a lava lamp" : "Fill the screen with coffee");
+  fillBtn.title = on ? "Lava lamp (F)" : "Fill the screen (F)";
+  if (!browser) return;
+  try { if (on && !document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {}); else if (!on && document.fullscreenElement) document.exitFullscreen?.().catch(() => {}); } catch {}
+};
+fill(true, false); // a page can't go browser full screen before a tap, so it opens filled within the window
+fillBtn.addEventListener("click", () => fill(!full));
+document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && full) fill(false); });
+addEventListener("keydown", (e) => { if ((e.key === "f" || e.key === "F") && !e.metaKey && !e.ctrlKey && !(e.target instanceof HTMLInputElement && e.target.type === "text")) fill(!full); });
+
+// The controls sink after a few still seconds and bubble back up on any move, tap or key. Not while a hand is on them.
+let idle = 0, onDesk = false, first = true; // the first look stays up longer, so people see the faders are there
+const wake = () => {
+  clearTimeout(idle);
+  if (desk.classList.contains("down")) { desk.classList.remove("down"); void desk.offsetWidth; desk.classList.add("up"); document.body.classList.remove("asleep"); }
+  idle = setTimeout(sleep, first ? 6000 : 2600); first = false;
+};
+const sleep = () => {
+  if (onDesk || desk.querySelector(":focus-visible")) { idle = setTimeout(sleep, 2600); return; }
+  desk.classList.remove("up"); desk.classList.add("down"); document.body.classList.add("asleep");
+};
+desk.addEventListener("pointerenter", () => { onDesk = true; }); desk.addEventListener("pointerleave", () => { onDesk = false; });
+for (const ev of ["pointermove", "pointerdown", "keydown", "wheel"]) addEventListener(ev, wake, { passive: true });
+wake();
+
+const push = () => { v.setAttribute("roast", roastIn.value); v.setAttribute("cream", creamIn.value); };
+push(); roastIn.addEventListener("input", push); creamIn.addEventListener("input", push);
+v.addEventListener("coffee-no-webgl", () => { document.querySelector("header p").textContent = "This browser has no WebGL, so the coffee can't swirl."; });
+
+// The music: the trailer's score on a loop, off until asked (a browser only plays sound after a tap anyway).
+const music = new Audio("music.mp3"), soundBtn = document.getElementById("sound");
+music.loop = true; music.volume = .7; music.preload = "none";
+const sound = (on) => {
+  soundBtn.setAttribute("aria-pressed", String(on)); soundBtn.setAttribute("aria-label", on ? "Music off" : "Music on");
+  if (on) music.play().catch(() => sound(false)); else music.pause();
+};
+soundBtn.addEventListener("click", () => sound(music.paused));
+
+// Add it to your site: the two lines, copied with one tap.
+document.getElementById("copy").addEventListener("click", async (e) => {
+  const b = e.currentTarget;
+  try { await navigator.clipboard.writeText(document.getElementById("snippet").textContent); b.textContent = "Copied"; } catch { b.textContent = "Select and copy"; }
+});
+
+// A handle for probes and agents: move the faders, fill the screen, play the music, read where things are.
+window.coffeeLamp = {
+  set({ roast, cream } = {}) { for (const [el, x] of [[roastIn, roast], [creamIn, cream]]) if (typeof x === "number" && x >= 0 && x <= 100) { el.value = String(x); el.dispatchEvent(new Event("input", { bubbles: true })); } },
+  fill, wake, sound,
+  state: () => { const s = v.state ? v.state() : {}; return { roast: +roastIn.value, cream: +creamIn.value, inGlass: s.inGlass ?? 0, mixed: s.mixed ?? 0, pouring: s.pouring ?? false, full, music: !music.paused }; },
+};
+}</script>
+<script type="module" src="coffee-visualizer.js"></script>
+<script type="module" src="menu.js"></script>
+</body></html>

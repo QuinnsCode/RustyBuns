@@ -41,6 +41,10 @@ const iceGate = new RoomMintGate(6);
 // Listen links one address goes live on a minute (one per DJ; a few for a DJ trying tabs), and listeners it opens.
 const liveGate = new RoomMintGate(3);
 const earGate = new RoomMintGate(30);
+// Sample files one address fetches a minute, each fetch counted: a sampled instrument is about 180 files, once (the browser keeps them).
+const sampleGate = new RoomMintGate(600);
+/** A sampler zone's address: /samples/<library>/<file> (src/sampler/library.ts `zoneUrl`). */
+const SAMPLE_PATH = /^\/samples\/([a-z0-9-]{1,32})\/([A-Za-z0-9-]{1,40}\.wav)$/;
 /** How long a relay pass lasts. A call set up on it stays up; a page asks again before it runs out. */
 export const ICE_TTL_S = 86_400;
 
@@ -57,6 +61,8 @@ interface Env extends WorldEnv {
   /** Cloudflare Realtime's TURN key: its id and API token. Unset, a call gets STUN alone. */
   TURN_KEY_ID?: string;
   TURN_KEY_API_TOKEN?: string;
+  /** The sampler's recordings (src/sampler/library.ts). Unset (local dev without the bucket), /samples/ is a 404. */
+  SAMPLES?: { get(key: string): Promise<{ body: ReadableStream; httpEtag: string } | null> };
 }
 
 /** The servers a guitar call may use: a TURN pass from Cloudflare when the key is set and answers, else STUN alone. */
@@ -126,6 +132,9 @@ export default {
       // the jam room's Open in QDAW (src/studio/jam-take.ts) brings its way back along
       const back = url.searchParams.get("back");
       if (back) to.searchParams.set("back", back);
+      // the front door's "Just record" picks (src/quick-start.ts): what you play comes along to the new sesh's Start card
+      const play = url.searchParams.get("play");
+      if (play && /^[a-z]{1,12}$/.test(play)) to.searchParams.set("play", play);
       return Response.redirect(to.href, 302);
     }
     if (url.pathname === "/paths" && req.method === "GET") return Response.redirect(new URL(DOOR, url).href, 302);
@@ -190,6 +199,14 @@ export default {
       // each ask its own key, so a burst in one millisecond counts every one
       if (ip && !iceGate.allow(ip, crypto.randomUUID(), Date.now())) return new Response("try again in a minute", { status: 429, headers: { "Retry-After": "60" } });
       return privateJson(await iceServers(env));
+    }
+    const sample = SAMPLE_PATH.exec(url.pathname);
+    if (sample && req.method === "GET") {
+      if (ip && !sampleGate.allow(ip, crypto.randomUUID(), Date.now())) return new Response("try again in a minute", { status: 429, headers: { "Retry-After": "60" } });
+      const got = await env.SAMPLES?.get(`${sample[1]}/${sample[2]}`);
+      if (!got) return new Response("not found", { status: 404 });
+      // a recording never changes under its name: the browser keeps it
+      return new Response(got.body, { headers: { "Content-Type": "audio/wav", "Cache-Control": "public, max-age=31536000, immutable", ETag: got.httpEtag } });
     }
     if (url.pathname === "/rooms" && req.method === "GET") return lobby().fetch("https://lobby/status");
     if (url.pathname === "/signup" && req.method === "POST") {

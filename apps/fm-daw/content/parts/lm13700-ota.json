@@ -1,0 +1,53 @@
+{
+  "id": "lm13700-ota",
+  "name": "LM13700 dual OTA (operational transconductance amplifier)",
+  "kind": "chip",
+  "unit": "audio-chips",
+  "level": "advanced",
+  "nephew": "An OTA is a tap whose handle is turned by electricity instead of your hand. Feed a little current into its control pin and the tap opens; take it away and it closes. That is how a synth makes a note swell in and fade out, or a filter sweep 'wow'.",
+  "pitch": "The OTA is where students first meet an amplifier whose gain is a control input, the idea behind voltage-controlled amplifiers, filters and oscillators in analog synths. The LM13700 is still made and well documented, and its core is just a differential pair and current mirrors, so it ties the bipolar transistor's exponential law straight to a sound you can hear sweep.",
+  "how": [
+    "An ordinary op-amp turns a voltage difference into a voltage. An OTA turns a voltage difference into a current. The heart is a differential pair of NPN transistors whose emitters share one tail current, IABC, the amplifier bias current, fed in from the bias pin. Current mirrors then copy the two collector currents and subtract them, so the output pin sources or sinks their difference.",
+    "Because a transistor's current is exponential in its base voltage, the pair splits IABC by a tanh curve: the output current is IABC times tanh of the input voltage over twice the thermal voltage, about 52 mV. For small inputs that is a straight line with slope gm = IABC / (2 VT), about 19.2 millisiemens per milliamp at room temperature. Double IABC and you double the gain. That one fact is the whole voltage-controlled amplifier.",
+    "Only small inputs are linear: a few tens of millivolts. Beyond that the tanh curve bends and the OTA distorts softly, a warm rounding that some filters lean on. The LM13700 adds a pair of linearising diodes at each input. Driven with a current instead of a voltage, the diodes pre-distort the signal with the opposite curve, so the input range grows; TI says keep it under about 60 mV peak to peak for under 0.1 % distortion.",
+    "The pins, for the dual in a 16-pin package: amplifier bias inputs on 1 and 16, linearising diode bias on 2 and 15, + inputs on 3 and 14, - inputs on 4 and 13, current outputs on 5 and 12, buffer inputs on 7 and 10, buffer outputs on 8 and 9, V+ on 11 and V- on 6. The bias pin sits two diode drops above V-, so a resistor from a control voltage to it sets IABC.",
+    "Used as a VCA: the signal goes in through a divider so only tens of millivolts reach the inputs, the output current flows into a resistor (or an op-amp's virtual ground) to become a voltage, and an envelope drives IABC. Used as a filter: the OTA's output current charges a capacitor, making an integrator whose speed is set by IABC. Two of these with an op-amp make a state-variable filter whose cutoff tracks the control current, exactly how our Q Filter module is built.",
+    "The Darlington buffers on the chip let the capacitor voltage be read without loading it, though they add an offset of about two diode drops; many designs, including our Q Level and Q Filter, use an op-amp buffer instead. To make the control voltage exponential, so that each volt is an octave, a separate matched transistor pair converts volts to IABC before it reaches the bias pin.",
+    "Its limits: gm drifts with temperature through VT, so filters drift unless compensated; IABC must stay under 2 mA; the inputs must stay small, so noise floor matters; and control feedthrough, a little of the control signal leaking to the output as a thump, needs a trimmed input offset to minimise."
+  ],
+  "numbers": [
+    { "what": "Transconductance", "value": "gm = 19.2 x IABC at 25 C", "note": "about 9.6 mS at IABC = 500 uA" },
+    { "what": "gm range", "value": "adjustable over 6 decades", "note": "by IABC from under a microamp to 2 mA" },
+    { "what": "Amplifier bias current", "value": "2 mA absolute maximum" },
+    { "what": "Supply", "value": "up to 36 V total or plus or minus 18 V", "note": "datasheet specs at plus or minus 15 V" },
+    { "what": "Linear input with diodes", "value": "under about 60 mV p-p for under 0.1 % THD" },
+    { "what": "Slew rate", "value": "about 50 V/us" },
+    { "what": "Open-loop bandwidth", "value": "about 2 MHz" },
+    { "what": "Bias pin voltage", "value": "V- plus two diode drops", "note": "about 1.2 V above V-" },
+    { "what": "Package", "value": "16-pin DIP or SOIC, two OTAs" }
+  ],
+  "maths": [
+    { "name": "Small-signal gain", "formula": "Iout = gm x Vin, with gm = IABC / (2 VT)", "means": "VT = kT/q, about 26 mV at room temperature, so gm is about 19.2 mS for each mA of IABC." },
+    { "name": "Large-signal law", "formula": "Iout = IABC x tanh(Vin / (2 VT))", "means": "The pair can never give more than IABC; past about 50 mV it saturates softly, which is the OTA's warm clipping." },
+    { "name": "Voltage gain into a load", "formula": "Av = gm x RL", "means": "With IABC = 1 mA and RL = 10 kilohms, Av is about 192. With IABC = 10 uA it is about 1.9." },
+    { "name": "OTA integrator cutoff", "formula": "fc = gm / (2 pi C)", "means": "An OTA charging capacitor C makes a filter pole that moves with IABC; with dividers around it the real fc is gm times the divider ratio over 2 pi C." },
+    { "name": "Bias current from a control voltage", "formula": "IABC = (Vc - (V- + 1.2 V)) / R", "means": "A resistor R from the control voltage to the bias pin, which sits about 1.2 V above V-." }
+  ],
+  "sound": "OTAs are the voltage-controlled amplifiers and filter cores of many classic and modern analog synthesizers and Eurorack modules, the gain cells in envelope-controlled filters and some compressors and tremolos in pedals, and the variable element in some phasers. In our gear, Q Level is one LM13700 as a VCA and Q Filter is two of them as a state-variable VCF.",
+  "lab": "On plus or minus 9 V (two batteries), wire one half as a VCA: signal through 10 kilohms then 220 ohms to ground, the junction into the + input, - input through 220 ohms to ground, output into an op-amp current-to-voltage stage with 10 kilohms feedback. Feed the bias pin through 22 kilohms from the wiper of a 10 kilohm pot wired across both batteries. Play a phone's audio in and turn the pot: the volume rises smoothly from silence. Turn up the input to hear the soft tanh clipping. Q Builder's Q Level shows the same circuit with its scope.",
+  "mistakes": [
+    "An OTA's output is a current, not a voltage: it needs a resistor or a virtual ground to become a voltage you can use.",
+    "The inputs are not line-level inputs: a volt on them clips hard; attenuate to tens of millivolts first.",
+    "The bias pin is not a voltage input: it is a current input sitting at a fixed voltage, so always feed it through a resistor.",
+    "gm does not stay put when the room warms up: it falls as 1 over absolute temperature, which is why synth filters need warm-up or compensation.",
+    "The on-chip buffers are not offset-free: their output sits about two diode drops below their input."
+  ],
+  "examples": ["LM13700", "LM13600", "NE5517", "AU5517", "CA3080 (single)", "CA3280", "AS3280", "LM13700M (SOIC)"],
+  "needs": ["differential-pair", "current-mirror", "bjt", "op-amp", "integrator"],
+  "lessons": ["bjt", "op-amp", "buffers-gain", "capacitors-rc"],
+  "sources": [
+    { "title": "Texas Instruments: LM13700 product page and datasheet", "href": "https://www.ti.com/product/LM13700" },
+    { "title": "Wikipedia: Operational transconductance amplifier", "href": "https://en.wikipedia.org/wiki/Operational_transconductance_amplifier" },
+    { "title": "Wikipedia: Variable-gain amplifier", "href": "https://en.wikipedia.org/wiki/Variable-gain_amplifier" }
+  ]
+}

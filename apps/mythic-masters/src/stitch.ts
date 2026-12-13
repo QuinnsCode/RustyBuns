@@ -102,7 +102,16 @@ function quill(rnd: () => number): string {
   ].join("");
 }
 
-const SEWN = { bestiary: beast, regions: chart, factions: shield, lineup: quill } as const;
+/** A signpost, for the Guides: a cream post, two gold boards pointing opposite ways, their tips inked. */
+function signpost(rnd: () => number): string {
+  return [
+    sew(satin(line([12, 3.4], [12, 21.4]), () => 1.6, rnd, 0, 0.55), ...CREAM),
+    sew(satin(line([5.4, 7.4], [18.2, 7.4]), () => 3.4, rnd, 0.5, 0.6), ...GOLD), sew(satin(line([5.8, 13.6], [18.6, 13.6]), () => 3.4, rnd, -0.5, 0.6), ...GOLD),
+    `<path d="M18.2 5.7 20.2 7.4 18.2 9.1M5.8 11.9 3.8 13.6 5.8 15.3" stroke="${DARK}" stroke-width="1" stroke-linejoin="round"/>`, knot(12, 3.4, 0.75),
+  ].join("");
+}
+
+const SEWN = { bestiary: beast, regions: chart, factions: shield, lineup: quill, guides: signpost } as const;
 export type Emblem = keyof typeof SEWN;
 const urls = new Map<Emblem, string>();
 /** The ribbon's emblem as a CSS url(), sewn once and kept. */

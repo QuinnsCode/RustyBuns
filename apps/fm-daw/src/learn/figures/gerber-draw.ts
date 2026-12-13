@@ -24,7 +24,7 @@ const FILES: File[] = [
 /** Each file cut into the commands a reader takes one at a time: a Gerber's words end in * (or sit between % signs),
  *  a drill file's are its lines. `end` is where the command ends in the text. */
 const words = (f: File) => f.drill
-  ? [...f.text.matchAll(/[^\n]+\n?/g)].map((m) => ({ text: m[0].trim(), end: (m.index ?? 0) + m[0].length })).filter((w) => w.text)
+  ? [...f.text.matchAll(/[^\n]+\n?/g)].flatMap((m) => { const text = m[0].trim(); return text ? [{ text, end: (m.index ?? 0) + m[0].length }] : []; })
   : [...f.text.matchAll(/%[^%]*%|[^%*\n]+\*/g)].map((m) => ({ text: m[0].replace(/\s+/g, " ").trim(), end: (m.index ?? 0) + m[0].length }));
 const WORDS = FILES.map(words);
 const box = outline(readGerber(edge)) ?? [-29, -34, 29, 34];
@@ -79,7 +79,7 @@ export const mount: MountFigure = (el, { still }) => {
       const k = upto - 1 - mid + r;
       if (k < 0 || k >= all) continue;
       const s = WORDS[fi][k].text, max = Math.floor((textW - 16) / 6.7);
-      g.fillStyle = r === mid ? LOOK.clayLit : LOOK.dim;
+      g.fillStyle = r === mid ? LOOK.goldLit : LOOK.dim;
       g.fillText(s.length > max ? `${s.slice(0, max - 1)}…` : s, tx + 8, ty + 16 + r * lh);
     }
     g.textAlign = "right"; g.fillStyle = LOOK.dim; font(g, 11, 500);

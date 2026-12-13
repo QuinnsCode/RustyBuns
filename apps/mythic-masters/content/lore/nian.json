@@ -1,0 +1,90 @@
+{
+  "id": "nian",
+  "fate": "moved",
+  "cave": {
+    "region": "yellow-river-and-the-yangtze",
+    "how": "It sleeps the year away in a karst cave above the Yangtze. Deepcut fires its charges on New Year's Eve, under the firecrackers. The Underkin moved it before the second year's charges."
+  },
+  "docs": [
+    {
+      "id": "red-paper-tale",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Chinese tellers",
+      "title": "How the Nian was driven off",
+      "when": "Told at every New Year",
+      "text": "Long ago a beast called the Nian lived in the sea or in the mountains. On the last night of the year it came to the villages to eat the crops, the animals and the children. Every year the villagers ran to the hills. One year an old beggar came to a village and would not run. He hung red paper on an old woman's door, lit a fire and set off bamboo that cracked and banged. When the Nian came it saw the red, heard the bangs and ran. So people still hang red couplets on their doors, wear red, light firecrackers and stay up on New Year's Eve. The beggar story is a recent telling. Much older books record bamboo thrown on the fire at New Year to scare off a mountain demon.",
+      "sources": [
+        "Zong Lin, Jingchu suishi ji (6th century), for bamboo burned at New Year against the mountain demon",
+        "Oral tradition for the Nian and the beggar; no early written source found for this telling"
+      ]
+    },
+    {
+      "id": "new-year-charge",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Foreman Ancel Grist",
+      "title": "Blasting schedule, Yangtze karst",
+      "when": "The first New Year of the lease",
+      "text": "All charges fire at midnight on New Year's Eve. The town noise covers the charges. No complaints are expected. Overburden in the karst: one unit, large, horned, asleep since spring. CAUTION: The unit wakes at the new year. The unit avoids red. Crews will not wear red. Crews will wear grey. Result: charges fired. Unit woke. Unit went out the top of the hill toward the town. Town was loud. Unit came back. Unit was not in the cave at dawn."
+    },
+    {
+      "id": "red-road",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Granny Tallow",
+      "title": "The road with no red on it",
+      "when": "Sung in the quiet week after New Year",
+      "text": "It is not bad, it is hungry, and it hates a noise.\nThe company made noise in its bed, so we walked it out.\nWe took the road with no red on it and no bangs.\nWe wore grey like the company. That was a joke.\nWe call it Old Year. It sleeps on the warm now, far down.\nCount it moved. Count it one. Light nothing near it."
+    },
+    {
+      "id": "wrong-hour",
+      "kind": "letter",
+      "from": "long-shadow",
+      "by": "The Long Shadow, river watch",
+      "title": "To all watches: the loud hour",
+      "when": "The first day of the year",
+      "text": "We told you the company blasts in the wrong-way hours so nobody hears. On the river they found a better hour. They blast in the loudest hour of the year, when the whole country is lighting firecrackers. Nobody hears that either. Check every cave you watch against the festival nights of its own country."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Firecrackers on Chinese New Year in Chinatown.jpg",
+      "what": "Firecrackers at the New Year, the noise the tale says drove the Nian away",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Firecrackers_on_Chinese_New_Year_in_Chinatown.jpg",
+      "artist": "Tony Ng",
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "file": "File:Chunlian.jpg",
+      "what": "Red New Year couplets on a door, the red paper the Nian fears",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Chunlian.jpg",
+      "artist": "Aaaatu",
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "file": "File:Chinese New Year Lion Dance.jpg",
+      "what": "A New Year lion dance, with drums and red",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Chinese_New_Year_Lion_Dance.jpg",
+      "artist": "Bob Jagendorf from Manalapan, NJ, USA.",
+      "license": "CC BY 2.0"
+    }
+  ],
+  "ties": [
+    {
+      "org": "deepcut",
+      "how": "Grist's crews fired the Yangtze karst charges at midnight on New Year's Eve, under the firecrackers, and woke it."
+    },
+    {
+      "org": "underkin",
+      "how": "Walked it out on the road with no red on it. House name: Old Year."
+    },
+    {
+      "org": "long-shadow",
+      "how": "They found out the company blasts in the loudest hour of the year, not only the wrong-way ones."
+    }
+  ]
+}

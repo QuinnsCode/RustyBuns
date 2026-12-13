@@ -1,0 +1,90 @@
+{
+  "id": "dover-demon",
+  "fate": "hidden",
+  "cave": {
+    "region": "great-lakes-and-lake-champlain",
+    "how": "The Underkin walk it west along the under-roads to the sea cave and the shared wreck, where it sleeps in the stern with Champ's young."
+  },
+  "docs": [
+    {
+      "id": "dover-1977",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Three teenagers of Dover, Massachusetts",
+      "title": "The thing on the stone wall",
+      "when": "21 and 22 April 1977",
+      "text": "On the night of 21 April 1977 a seventeen-year-old, Bill Bartlett, was driving on Farm Street in Dover when his headlights caught a small figure on a stone wall. It had a large, oval head, thin limbs and no clear nose or mouth, and it looked back at him with glowing eyes. Later that night a fifteen-year-old, John Baxter, saw a similar figure on a path, and the next evening another teenager, Abby Brabham, saw one by a road. Bartlett drew what he saw. No one has found a better explanation, and the sightings stopped within days.",
+      "sources": [
+        "Loren Coleman, Mysterious America (1983)",
+        "Bill Bartlett's own drawing, April 1977"
+      ]
+    },
+    {
+      "id": "quist-wall",
+      "kind": "file",
+      "from": "office",
+      "by": "Agent Quist",
+      "title": "Form 4-D, juvenile witnesses",
+      "when": "A week after the tape",
+      "text": "Three witnesses. Ages 15 to 17. Three places. One night and one evening. All three drew a head too big for the body. All three drew eyes. The drawings do not match in any other way. Agent Pell says teenagers invent things. I asked each witness to draw it again a day later. The head is the same size each time. NOTE: I do not think they met before the drawings."
+    },
+    {
+      "id": "wall-lamp",
+      "kind": "log",
+      "from": "lamplighters",
+      "by": "Wren Ashby",
+      "title": "Night boat log, east shore",
+      "when": "Two nights after the stone wall",
+      "text": "Lamp One reports a small passenger at the Dover wall. It would not come to the lamp. It watched the lamp from the trees and kept the wall between us. We put a blanket on the wall and a candle by it. The Underkin runner took it before dawn. Burr, twelve, bowed to the wall. We have not met the passenger. We do not need to. We know it is safe."
+    },
+    {
+      "id": "big-head-song",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Burr",
+      "title": "Round Head on the wall",
+      "when": "Sung by the runners at the sea cave",
+      "text": "Round Head sat on the wall to look at the cars,\nhe had never seen lights that came so fast.\nHe is shy and his eyes are like two small lamps.\nWe walked him west in the dark, the road is long.\nHe sleeps in the stern of the wreck, in a blanket.\nChamp's little ones sleep with their heads on his feet.\nCount him hidden. Count him one. The wall was only a wall."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Dover Demon.png",
+      "what": "The Dover Demon, drawn from the witnesses' accounts",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Dover_Demon.png",
+      "artist": "Di",
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "file": "File:Springdale Field, Dover MA.jpg",
+      "what": "A field in Dover, Massachusetts, where the sightings happened",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Springdale_Field,_Dover_MA.jpg",
+      "artist": "John Phelan",
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "file": "File:Charles River, Peters Reservation, Dover MA.jpg",
+      "what": "The Charles River in Dover, Massachusetts",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Charles_River,_Peters_Reservation,_Dover_MA.jpg",
+      "artist": "John Phelan",
+      "license": "CC BY-SA 3.0"
+    }
+  ],
+  "ties": [
+    {
+      "org": "underkin",
+      "how": "The runners walk it west to the sea cave. House name: Round Head. It sleeps in the wreck with Champ's young."
+    },
+    {
+      "org": "lamplighters",
+      "how": "Wren Ashby leaves a blanket and a candle on the wall, and the Underkin runner Burr takes it before dawn."
+    },
+    {
+      "org": "office",
+      "how": "Agent Quist asks the witnesses to draw it twice. The heads match each time."
+    }
+  ]
+}

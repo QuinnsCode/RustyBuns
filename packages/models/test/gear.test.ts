@@ -2,7 +2,7 @@
 // sound and power math wires up (each on the outside, facing out) and a grab point, and stays cheap to draw.
 import { expect, test } from "bun:test";
 import * as THREE from "three";
-import { GEAR_IDS, GEAR_SIZES, RIG_IDS, RIG_SIZES, STOMP_SIZE, type GearId, gear, gearJacks, gearParts, gearPieces, rigging, stompbox } from "../src/gear.ts";
+import { GEAR_IDS, GEAR_SIZES, RIG_IDS, RIG_SIZES, STOMP_SIZE, type GearId, gear, gearJacks, gearParts, gearPieces, rigging, STOMP_FINISHES, stompbox, stompLook, stompReflections } from "../src/gear.ts";
 import { triangles } from "../src/index.ts";
 import { LINEUP } from "../src/lineup.ts";
 import { GEAR_IDS as catalogIds, gear as catalogGear, jackNames } from "../../gear/src/catalog.ts";
@@ -163,6 +163,21 @@ test("a stompbox builds at the size asked, its jacks out of each end and its foo
     expect(g.getObjectByName("switch")!.position.y).toBeGreaterThan(size[1] - 0.012);
     expect(triangles(g)).toBeLessThan(2000);
   }
+});
+
+test("a stompbox wears its finish under a clear coat, relief for all but gloss, and chrome that gives back the bench's softboxes", () => {
+  for (const finish of STOMP_FINISHES) {
+    const { paint, chrome } = stompLook(0x2f8a4e, { finish });
+    if (!(paint instanceof THREE.MeshPhysicalMaterial) || !(chrome instanceof THREE.MeshStandardMaterial)) throw new Error(`${finish}: not a coated paint and a metal`);
+    expect(paint.color.getHex()).toBe(0x2f8a4e);
+    expect(paint.clearcoat).toBeGreaterThan(0);
+    expect(paint.normalMap !== null).toBe(finish !== "gloss");
+    expect(chrome.envMap).toBe(stompReflections());
+    expect(chrome.metalness).toBe(1);
+  }
+  // one look per colour and finish, so a board of the same pedal shares its materials
+  expect(stompLook(0x2f8a4e)).toBe(stompLook(0x2f8a4e));
+  expect(stompLook(0x2f8a4e).chrome).toBe(stompLook(0xc4512a, { finish: "sparkle" }).chrome);
 });
 
 test("the club pair moves as a DJ plays it: the mixer's faders, meters, crossfader and filters, the player's platter and ring apart", () => {

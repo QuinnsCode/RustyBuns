@@ -529,6 +529,18 @@ A listed game's tile and its page name its studio. A game saved with no card lin
 
 </details>
 
+### The Playground opens inside a 3D video store
+
+The Playground's front page is a 3D video store that fills the whole window. You start facing a full shelf of game cases, one per app: black boxes with colourful covers, each title in its game's own font. It holds still like a full-screen photo until your first click or move, then it comes alive.
+
+<details><summary>More</summary>
+
+Facing a shelf, Look around steps back to the walkway, where ‹ › walk between aisles and tapping an aisle's name goes down it, and a tap, or resting on a tape for a second, takes it off the shelf and turns it over in your hands: its back opens up close, with what the app does and where to play it. On a phone or a tablet held upright, ‹ › beside Look around slide along the shelf a screenful at a time, on past its end to the shelf behind you, so every tape can be tapped. The Classic site link (top left, or `?classic`) opens the flat page: search, the menu, the shelves as a list, the guides for agents, the parts and the frameworks. A browser with no 3D gets the classic page.
+
+It runs lighter on a phone: flat shading, half-size covers, fewer pixels, about a fifth of the draws, and no drawing at all while you stand still. The walk buttons are 48 px on a touch screen. `apps/playground/PLATFORMS.md` lists what each kind of device gets, what works there and what doesn't, with dated news; `?quality=low|mid|high` forces a tier.
+
+</details>
+
 ### Real visitors, told from agents and bots, across the Q sites
 
 The eqosys super admin sees who came to eqosys, the Playground and each app that calls eqosys. People who tapped or scrolled are counted apart from scripts, headless browsers and crawlers.
@@ -914,7 +926,7 @@ When many agents change the same files, Mervin settles the merges and Ester tell
 In one week this repo merged 966 pull requests, built by many agents at once. The thing that ran short was not the agents' intelligence. It was git: two agents add a line to the same list, two migrations get the same number, a red check that nobody can tell is theirs. Each one cost an agent a turn and tokens that bought no new work.
 
 - **Mervin** merges by meaning, not by line. Two additions to one list both go in. A case that a person must choose becomes a card, not a conflict marker. A merge that settled every line but no longer parses (TypeScript, JavaScript, Rust or Python) becomes a card too. In Python, two different additions at one spot become a card, because the indentation decides which block each line belongs to. A file one side rewrote while the other side edited it becomes one card for the whole file. The merge train takes one PR at a time onto a green `main` (when GitHub's hourly budget runs out it waits for the reset, and every PR keeps its place), and `bun scripts/preflight.ts` asks Mervin before you open a PR (below).
-- **Ester** sorts red checks: caused by this PR, already red on `main`, or flaky. Thus an agent does not fix what it did not break. In Agent Office she also watches each seated worker's open PR, and when its checks all finish she tells that worker once: "green" or "red: <job> › <test>", and for each red test whether it is theirs. A test is "not yours" when the PR changed nothing that test checks, or it is red on other PRs or the hourly run too. So no agent spends turns polling checks, or fixing what it did not break.
+- **Ester** sorts red checks: caused by this PR, already red on `main`, or flaky. Thus an agent does not fix what it did not break. In Agent Office she watches every open PR, head by head, as office code, not as a rule an agent must remember. A red head is told to whoever sits on its branch and to the PR agent, naming the failing test; a red office PR nobody sits on gets a fixer on the task queue. A green head tells the PR agent "merge" (never a draft or a held title; the office itself never merges). A push with no typecheck or apps run after 3 minutes is told with its fix, `bun run kick N`. A PR red for 15 minutes with no new push, and a watch that stopped looking or can't read GitHub, become alarms across the top of the office. A GitHub webhook relayed to the office makes her look at once; a poll every minute is the backstop, and a head is never told twice to the same seat. Each red test also says whether it is theirs. A test is "not yours" when the PR changed nothing that test checks, or it is red on other PRs or the hourly run too. So no agent spends turns polling checks, or fixing what it did not break.
 - **Dexter** reads the agents' session transcripts and names the chores that they do by hand, which became the one-call tools below.
 
 They are part of [codeSplitter](apps/codesplitter/README.md). The full story, with the numbers, is in [Mervin and Ester](apps/codesplitter/docs/mervin-and-ester.md).
@@ -1081,6 +1093,18 @@ A game's cutscenes are director scenes. `?scene=<name>&t=<seconds>` holds any fr
 
 </details>
 
+### Bake a game's models smaller, with lower-detail copies and a credits list
+
+`bun run bake <app>` shrinks every GLB under the app's `public/` and makes two lower-detail copies of each. The originals are not changed. Mythic Masters' 124 models go from 31 MB to 17 MB.
+
+<details><summary>More</summary>
+
+Without `--go` it is a dry run that lists each file with its size before and after. `--go` writes `public/baked/<path>.glb` (meshopt compressed and quantised, the same shape), `<path>.lod1.glb` (about half the triangles) and `<path>.lod2.glb` (about a fifth). A page loads them with `GLTFLoader.setMeshoptDecoder`. `readModelFile` in `@rustybuns/models/glb` reads them as is.
+
+The run also writes `public/baked/credits.json`. Each credit comes from the GLB's own metadata: `asset.copyright`, `asset.extras` (title, author, license, source) or an XMP packet. `apps/<app>/credits.json` fills in or overrides a credit by file. The baked GLB carries its credit in `asset.copyright`. The run lists the files that have no credit. In the game, `creditsCommand` from `@rustybuns/util/credits` adds a Cmd+K "Credits" entry that shows the list. Mythic Masters has this entry. Textures are not changed yet (KTX2 comes later). Ported from Druids' Curse's `compress-models.sh` and `gen-credits.mjs`.
+
+</details>
+
 ### Cutscenes you can watch again, once you've seen them
 
 A scene that the game selects becomes a memory when it plays to its end. The game lists the memories, and you can play them again.
@@ -1106,13 +1130,321 @@ Open a saved journey and the game recaps it: where you are, the last thing that 
 
 ### Learn paths, tuned to you with three taps
 
-Qollab Studio's Learn shows paths: Set up the gear (the 13-lesson course), Electrical engineering, Solid-state physics and Computer engineering, and an Explore track of each for kids to high school. On the first visit, three one-tap questions (what you want to do, your age, how much gear you have set up) put the paths that fit on top. "See everything" shows them all, and "Tune my view again" asks again. No account needed.
+Qollab Studio's Learn shows paths: Set up the gear (the 13-lesson course), Electrical engineering, Solid-state physics and Computer engineering, and an Explore track of each for kids to high school. On the first visit, three one-tap questions (what you want to do, your age, how much gear you have set up) put the paths that fit on top. "See everything" shows them all, and "Tune my view again" asks again. Finish a path for its "Qollab Studio Certified" certificate, and every path for "Knowledge Wizard". No account needed.
 
 <details><summary>More</summary>
 
-- A path is data next to the course (`LEARN_PATHS` in `apps/fm-daw/src/paths.ts`): name, one-line why, level, subject and lesson groups. A path with no lessons yet shows as a "coming soon" card, so a content PR only adds lessons.
+- The paths read like an illustrated book: a shelf of spines on top, each lesson a card with a drawn plate, its figure number and minutes, in rows that scroll sideways. A path you finish leaves the shelf for Finished at the bottom.
+- Two pages ([#7940](https://github.com/QuinnsCode/RustyBuns/issues/7940)): the shelf and the path cards first; a card or a spine goes to that path's own page, with its lessons (the Green Room's trail of stops there) and one Start or Carry on button to the next lesson. "All paths" or the browser's Back returns, since the path is in the URL (`?path=ee`). A lesson's "Learn" link goes back to its path's page.
+- Under the cards, a map of where each path sits: across, how deep it goes; up, how much maths and engineering against hands-on setup (`src/learn-map.ts`). A dot goes to the path's page. On a narrow screen the dots show numbers and a key names them.
+- Certificates (`src/learn-certs.ts`): every lesson of a path finished earns "Qollab Studio Certified" for it, and every path earns "Knowledge Wizard". They are read from the lessons done, so nothing extra is kept. An earned one opens full size with the house logo, your name (signed in) and the date, and prints or saves as a PDF on its own. Each path's page shows its certificate too. On screen it is a 3D card the size of a credit card (`src/learn-cert-3d.ts`): slow oil marbling with thin sand-picture bands under foil letters, a metal edge, and a signature strip with your name on the back. Point to tilt it; drag, press or Turn over to flip it. Graphite with clay and teal; Knowledge Wizard is black and gold. With reduced motion the oil stands still. Print still gives the paper, which also stands in with no WebGL. three.js loads only when a certificate opens.
+- The plates are small SVG drawings per lesson (`PLATE` in `apps/fm-daw/src/learn/plates.ts`), stand-ins until each is a still of the lesson's own figure. A path counts as finished when every lesson is in `lessons-done.ts`.
+- A path is data next to the course (`LEARN_PATHS` in `apps/fm-daw/src/paths.ts`): name, one-line why, level, subject, lesson groups, and `sits` (its place on the map, set by hand). A path with no lessons yet shows as a "coming soon" card, so a content PR only adds lessons.
 - The answers and the switch stay in the browser (`src/learn-view.ts`, read through a guard). `arrange()` ranks the paths and opens the best fit that has lessons. The board (`src/learn-board.ts`) is on the door's Learn shelf and the Green Room's Learn tab. The journey test is `test/learn-paths-journey.test.ts`.
 - The level select's Learn landing (`/door.html?menu=1#learn`) shows How it works too: a tile for each path with lessons (Solid-state physics, Electrical engineering, Computer engineering) and for each Explore track, each opening its first lesson with its lesson count. A concept lesson a flow step links to gets a tile under Stops on the walks. Cmd+K finds each path by name. The list is `HOW_IT_WORKS` in `apps/fm-daw/src/paths.ts`; the journey test is `test/door-how-it-works.test.ts`.
+
+</details>
+
+### The parts library: a course from quantum to sound
+
+Behind the Learn lessons is a library of electronics and computer engineering: one entry per part, chip, circuit or idea, from the electron up to a CPU and a speaker, in 11 units a school could teach in order. Each entry starts with how you'd explain it to a 12-year-old. Then comes why it belongs in a course, and then the deep dive: how it works, the numbers to know, the maths, where it sits on the way to a sound, a hands-on lab, common mistakes, real part numbers and free sources. The catalogue is `apps/fm-daw/docs/PARTS.md`.
+
+<details><summary>More</summary>
+
+- One file per entry, `apps/fm-daw/content/parts/<id>.json`. The shape and the plan of the whole course (every id, by unit) are in `apps/fm-daw/src/learn/parts/corpus.ts`. `bun apps/fm-daw/scripts/parts.ts` checks every file (shape, file name, links to other entries and to concept lessons) and writes the catalogue. `test/parts-library.test.ts` fails when the catalogue is out of date.
+- It's reading, not pages yet: new concept lessons are written from it.
+
+</details>
+
+### QDAW: just record
+
+For someone who wants only the DAW. QDAW's Start card asks what you play: **Guitar or mic**, **Synth** or **MIDI keyboard**. One press turns the sound on and puts you on a free track, ready to record. A guitar's input opens and you hear it through the track's amp. A synth plays on the letter keys, and a MIDI keyboard plays as soon as it is plugged in. R records. Every desk is a shared sesh, so **Copy the link** brings friends in to play along live. The front door's **Just record** row (and the Studio level's) opens a new sesh with that pick ready.
+
+<details><summary>More</summary>
+
+- The picks and the track choice are `apps/fm-daw/src/quick-start.ts`: the first synth track with no notes, no audio and no plugin (a guitar takes the last one, and is named Guitar), so a take never lands over the groove. With no free track, the selected one.
+- `/desk?play=guitar` (or `synth`, `midi`) carries the pick through the Worker's new-sesh redirect and puts that button first. `fmdaw.quick("synth")` presses one; `fmdaw.state().quick` reads which. The test is `test/quick-start.test.ts`.
+
+</details>
+
+### QDAW: Perform, in three layers
+
+Perform plays many tracks at once, and each control sits where it acts. On top, one stutter for the whole song, with its V B N M keys printed. Then a card per track: a pad labelled Wobble (up) and Bright (across), four studio knobs with their values, and a stutter for that track alone. At the bottom, a strip named for the selected track: a spring bend wheel, the wobble rate, the moves Rec kept and MIDI learn.
+
+<details><summary>More</summary>
+
+- On an FM voice the pad's across moves the track's low-pass, so it does something on every track (on an analog voice, the filter's cutoff).
+- The knobs are the Mixer tab's mocha knobs (`src/room/desk.ts` geometry, `desk-knob.css`). Cut and Thin stay two knobs for now.
+- The bend wheel springs back to the middle on release; half its height is an octave.
+- Built in `apps/fm-daw/src/ui/Perform.tsx`; the journey test is `apps/fm-daw/test/perform-columns-journey.test.ts`.
+
+</details>
+
+### QDAW: a sampled grand piano
+
+A track's **Plays** menu has **Grand piano (sampled)**: a real grand piano, recorded, in place of an FM voice. It has three loudness layers, so a harder hit sounds brighter as well as louder, and two takes of each, so a note played twice doesn't play the same recording twice. The recordings stream in when you pick it, the middle layer first, so every key plays early. The track's strip, Shape, bounce and the sesh's live line work as they do for any web plugin.
+
+<details><summary>More</summary>
+
+- The voices are `apps/fm-daw/src/sampler/core.ts`: nearest root, nearest loaded layer, the other take than last time, retuned by playback speed with 4-point Hermite interpolation, 48 voices, a 0.25 s damper on key up. They run on the audio thread as a built-in Web Audio Module (`src/wam/sampler.ts`, `builtin:grand`), and in Bun for renders.
+- The recordings are the Salamander Grand Piano V3 (Alexander Holm, CC BY 3.0, credited in `apps/fm-daw/SAMPLES.md`): 30 roots from A0 to C8, 180 files, about 130 MB. They're not in the repo: they sit in the `fm-daw-samples` R2 bucket, at `/samples/grand/<file>` (`src/worker.ts`), $0 a month inside R2's free tier. `scripts/grand-samples.ts` makes them (and `--upload` puts them in the bucket).
+- `scripts/sampler-renders.ts` renders the same parts on the bank's FM keys and on the grand, down the same strip and mix chain. `scripts/sampler-check.ts <dir>` plays it in the real desk in Chrome from local files. The test is `test/sampler.test.ts`.
+
+</details>
+
+### QDAW: Warmth, a room and tape on every sound
+
+QDAW's **Feel** panel has a new **Warmth** knob beside Squash. It puts the whole mix through a small room, tape warmth, a wider stereo image and a gentle bus compressor, so the sounds stop playing dry and plain. Each track's **Send** says how far back in the room it stands: a bass on Send 0 stays dry, a pad on 0.6 sits behind the rest. New projects start at 50%. Every sound in the synth bank now also gets brighter the harder you play it.
+
+<details><summary>More</summary>
+
+- The chain is `apps/fm-daw/src/engine/warmth.ts`, after either engine and before Squash and Space, live and in a bounce alike, so the Rust and TypeScript engines stay bit for bit the same. In order: a 4-line room (about 0.55 s) on the send bus, a soft lopsided saturator, the sides widened above 180 Hz and folded to mono below it, and a 2:1 soft-knee compressor with a little makeup. It ends in a limiter at the ceiling. At 0 it is off and costs nothing.
+- A project keeps `warmth` only above 0. A project saved before it has none and plays as it did; turn the knob to add it.
+- `bun apps/fm-daw/scripts/instrument-renders.ts <dir> [sound...]` renders every bank sound playing a phrase for its kind, and the demo groove, with Warmth off and on, and prints each one's peak, level and stereo width.
+- The test is `test/warmth.test.ts`.
+
+</details>
+
+### QDAW: 808 and 909 drum machines
+
+QDAW's **Kit** menu has three new kits: **808** (kick, snare, hat, clap, cowbell), **808 boom** (the two-second trap kick with an open hat) and **909** (kick, snare, hat, clap, ride). **Groove** has four beats to play them with: **Boom bap**, **Trap**, **Electro** and **Techno**. The synth sounds have **808 bass**, a ringing sine you play in tune, and **808 glide**, a driven sub that slides from note to note.
+
+<details><summary>More</summary>
+
+- The kits are `apps/fm-daw/src/drum-machines.ts`, made on the desk's own 4-op voice from the old machines' circuit numbers: an 808 kick near 49 Hz that rings for most of a second, a snare of two tones near 185 and 330 Hz, hats and cowbell from six square waves (205 to 800 Hz) high-passed, a clap of three bursts and a tail. The voice plays no samples, so these are synthesized, not recordings. A patch can now set the track's high-pass and low-pass (`locut`, `hicut` in `src/presets.ts`).
+- `bun apps/fm-daw/scripts/drum-samples.ts <dir> [kit...]` renders every kit's hits and the 808 basses to one-shot WAVs and prints each one's pitch, ring time and brightness.
+- **808 glide** uses the analog voice's sub, so it sounds an octave under the key you play.
+- The test is in `test/drums.test.ts`.
+
+</details>
+
+### QDAW: 808 knobs on the 808 and 909 sounds
+
+A drum track with an 808 or 909 drum has the old machine's knobs above its patch. The kick has **Tune**, **Decay** and **Tone** (the click). The snare has **Tune**, **Tone** and **Snappy**. The hats and the ride have **Decay** and **Tone**. **808 bass** has **Tune**, **Length** and **Drive**. **808 glide** has **Length**, **Glide** and **Drive**. Accent is the step's velocity (X in the groove).
+
+<details><summary>More</summary>
+
+- The knobs are `apps/fm-daw/src/machine-knobs.ts`. A knob is not a new engine param. It reads one patch value and moves the values behind it together: Tune scales every operator's ratio, Decay scales the decays and releases. The patch editor below shows the values it set.
+- A drum gets its knobs from its track's name, which the kit gives it. A bass gets its knobs when its patch still matches the loaded 808 bass or 808 glide, whatever the track is called.
+- The FM voice cannot glide, so **808 bass** has no Glide. The analog voice plays the note's own pitch, so **808 glide** has no Tune.
+- Each value a knob moves is its own undo step.
+- The test is in `test/drums.test.ts`.
+
+</details>
+
+### QDAW: Notes, Quantize and Audio, and studio knobs on the mixer
+
+QDAW's editor has three tabs over it. **Notes** is the piano roll: a note goes exactly where you put it. **Quantize** is the same roll with the grid showing, and every note you draw or move locks to it. **Audio** is the track's recorded sound as clips. Switching tabs never moves a note. A button on the roll stands it up, with the keys along the top and time running down. The Mixer's EQ, pan, gain and send controls are studio knobs. Zero is straight up: turn left to cut and right to boost. A double click sets a knob back to zero.
+
+<details><summary>More</summary>
+
+- The tabs are `EDIT_VIEWS` in `apps/fm-daw/src/ui/App.tsx`. The roll's `lock` and `vertical` are in `src/ui/PianoRoll.tsx`, and a Quantize note's end lands on a line through `drawNote(..., whole)` in `src/roll.ts`. The step grid is gone from the desk: the grid is now the Quantize view of the one roll.
+- The knob is `knob` in `src/room/desk.ts`, styled by `src/room/desk-knob.css`, the same on the desk and in the gear room. A range input under each knob keeps the keys, the label and probes working.
+- The test is `test/editor-views-journey.test.ts`.
+
+</details>
+
+### Qollab people are painted, and never stand still
+
+The people in Qollab Studio's rooms, the trailer and the menu are drawn like a comic over their real shapes: flat bands of light, cool violet shade, a warm line on skin where light turns, halftone in the dark and an ink line round them. Standing about, they breathe, look around and shift their weight.
+
+<details><summary>More</summary>
+
+- `paintedLook(h)` in `packages/models/src/human.ts` swaps in the painted material and adds the ink line (a second skinned mesh on the same bones). The bands go by how much of the light comes straight from a lamp, so they hold in a dim room and a bright one. Other apps' people (park hide and seek) keep the plain look unless they call it.
+- The idle life is in the walk (`Gait`) for every human: it fades out as the figure walks, crouches or sits, and it is seeded, so a still for a picture is the same each time. The test is `packages/models/test/human-alive.test.ts`.
+
+</details>
+
+### The Qollab Studio Tour: Quantum to stage
+
+The Tour is a set of pages that show Qollab Studio to someone new, one page for each thing it offers, with live demos inside. The first page, "Quantum to stage", goes from one electron to a band in a room in one scroll: the zoom from a pedal down to one electron, an electron drifting in a wire, an atom's shells, doped silicon, a PN junction you bias, a transistor that amplifies, a gain stage you turn up until it clips (Play to hear it), Q Dist block by block, and a speaker cone pushing air. Each stop says what you see and why it matters, and links to its lesson. The page ends with who it's for and "Walk in and play" into the studio. Open it from "Take the Tour" on the Learn board or Cmd+K on the front door. Under the hero, a trailer zooms from one electron out to a player in the studio and on to a festival-size live stage at the Desert Gathering. Then the stage, the player and the crowd stay put while the ground turns under them like a lazy susan, through real national park ground (dunes, a canyon rim, a volcano's crater), and each place is bigger and wilder. It is scored with Qollab Studio's own instruments: tap Play to hear it.
+
+<details><summary>More</summary>
+
+- A Tour page is data, one file in `apps/fm-daw/src/tour/pages/<id>.ts` exporting `page: TourPage` (`src/tour/tour.ts`). The index finds the files with `import.meta.glob`, so a new page adds only its own file. One script (`src/tour/page.ts`) draws `/tour.html` (the index) and `/tour.html?page=<id>`.
+- The demos are Learn's figures, placed by `src/learn/figure-host.ts` (shared with the lesson page): each loads when it comes on screen and is freed when it goes off. Sound plays only after a tap on a figure's Play.
+- The trailer has two cuts: Zoom out (electron, atom, crystal, PN junction, diode, board, pedal, a guitarist in the studio with the apps and the clipped wave behind them, a festival-size live stage at the Desert Gathering: a roofed stage, line arrays, a big screen, beams, speaker walls and thousands in the crowd) and Zoom in (the guitarist down to the electron). A readout shows the view's real width, 100 pm to 60 m, in feet and inches too from the pedal up. The music adds one voice per layer over drones, swells at the studio and turns to a major key at the Desert Gathering. In Zoom out the camera lifts off the stage like a drone with a small wobble as the studio pulls away, hovers over the crowd on the drop, then flies over the crowd toward the stage; fireworks go off over the stage on the drop and on the closing chord. After the drop the ground turns three times (`LOCALES` in scenes.ts), each a place from `@rustybuns/terrain`'s park zones (the ground Skate Tech Park rides) with its own sky, floor and caption. Each turn raises more out of the floor: purple horn stacks and a second row of beams, then sculpted arrays and lasers, then more stacks and side beams, a bigger fireworks volley each time, and a crowd that jumps higher. The crowd up front wears the painted look. Zoom out's words are the owner's script. Nothing loads or sounds until Play is tapped.
+- The trailer is code: one scene list (`src/tour/trailer/scenes.ts`) holds the layers, their widths, captions, lengths in beats and music cues. `src/tour/trailer/zoom.ts` draws any moment of a cut from it with the real models (the electron zoom figure's, packages/models' PN junction and gear, the studio's own figure with a guitar), and `src/tour/trailer/score.ts` writes the music from the same cues as a project that fm-daw's own engine renders offline. The score is the 1:49 one (#7643): each layer brings in a voice (`VOICES`), a horn takes up the theme, very wide strings and an airy build swell in the studio, and the Event opens into D major with a brass fanfare. It also opens in the desk as a song, `?song=trailer`, to play and change. `bun scripts/zoom-trailer.ts` renders both cuts to `public/tour/trailer/quantum-{out,in}.mp4` with posters (`--audio-only` writes just the scores to listen to first), stepping `/trailer.html?cut=out` (dev only) frame by frame in headless Chrome. Change a layer, rerun it: the picture and the music move together.
+- The share card is `public/tour/share.png` (1200 × 630, the page's own hero). Each page sets its title and description when it loads. `window.qtour` (`bun run probe fm-daw /tour.html`) gives the page, its parts and figures. The journey test is `test/tour-journey.test.ts`.
+
+</details>
+
+### The Qollab Studio Tour: Every dimension
+
+The Tour page "Every dimension" plays one guitar riff and shows it five ways at once: the wave on a scope, its pitches as bars, the current through a distortion pedal's clipping diodes, a 3D room where a speaker pushes rings of air, and two avatars, you on guitar and a friend nodding to the beat. Each view has a switch. Turn up Drive and watch all five change on the same note; tap Play the riff to hear it. Below the hero, one stop goes deeper on each view with a Learn toy and a link to its lesson, and the page ends in the jam room.
+
+<details><summary>More</summary>
+
+- The page is `apps/fm-daw/src/tour/pages/every-dimension.ts`. The hero is the Learn figure `riff-five` (`src/learn/figures/riff-five.ts`): sixteen notes at 112 BPM through Q Dist's clipper, 1 kΩ into two 1N4148s solved with the solver's own diode. The sound is the same curve as a WaveShaper. Presets: `data-views` and `data-drive`.
+- The room and avatars (`riff-room.ts`) load only when Room or Players is on. The bodies are the studio's own (`src/studio/figure.ts`). The journey test is `test/tour-every-dimension.test.ts`.
+
+</details>
+
+### The Qollab Studio Tour: Stack it
+
+The Tour page "Stack it" lets you wire a speaker stack and then stand in front of it. Pick a box, one to four of them, series or parallel, on the tube head or the rack amp. The load, the watts, each box's share, the power from the wall and the heat change as you wire it, and a wrong load goes quiet with a warning. Turn the master, slide where you stand from 1 m to 40 m, and tap Play the riff: the level at your spot, how late the sound arrives and how long your ears would last there change as you walk back. The stops between go through the speaker as a load, wiring a stack, the tube output stage, power amp classes, and rails and heat, each a Learn figure with its lesson. The page ends in the Event Planner.
+
+<details><summary>More</summary>
+
+- The page is `apps/fm-daw/src/tour/pages/stack-it.ts`. The hero and the last stop are the Learn figure `stack-stage` (`src/learn/figures/stack-stage.ts`). It builds on `stackLoad` from `stack-wiring.ts`, the gear package's own sums. The level is the catalog's sensitivity plus 10·log10 of each box's watts and of the box count, minus 20·log10 of the distance, held at maxSpl. The wall draw is the catalog's idle draw plus the speakers' watts over a typical efficiency (½ for the tube head, ⅘ for the rack amp). The 3D boxes and amps are `@rustybuns/models/gear`.
+- Presets: `data-box`, `data-count`, `data-wiring`, `data-amp`, `data-master` and `data-stand`. `data-state` on the host reads them back. The journey test is `test/tour-stack-it.test.ts`.
+
+</details>
+
+### The Qollab Studio Tour: Decks
+
+The Tour page "Decks" shows how a DJ mix works, with two decks you drive on the page. Each deck plays one of the studio decks' demo tracks, and the beat finder hears 124 and 128 BPM. Both tracks scroll past one playhead with their beats marked, so you can see them drift apart. Move B's tempo fader, nudge it, or press Sync B to A, and the middle shows how many milliseconds apart the kicks land. Slide the crossfader (Smooth or Cut), swap the lows and highs between decks, and jump on B's hot cues at bars 1, 5 and 9 without losing the beat. Nothing plays until you tap Play the decks. The page ends in the decks' guided "Mix two tracks" lesson.
+
+<details><summary>More</summary>
+
+- The page is `apps/fm-daw/src/tour/pages/decks.ts`. Every demo is the Learn figure `deck-mix` (`src/learn/figures/deck-mix.ts`), built on the decks' own parts: `demoTrack`, `detectGrid` (scanned at 48 kHz, where its 10 ms hops come out whole), `syncRate`, `phaseJump`, `snap`, `crossfade` and the mixer's `BANDS` and `bandDb` shelves. The tempo fader is a playback rate, so the pitch moves with it, as on a turntable.
+- Presets: `data-show` (all, tempo, match, xf, eq, cue), `data-pitch`, `data-sync`, `data-xf`, `data-curve`, `data-a-low` and `data-b-low`. `data-state` reads them back, and `data-apart` gives B's beat against A's in ms. The journey test is `test/tour-decks.test.ts`.
+
+</details>
+
+### Tour: Why it sounds like that
+
+A Tour page about an amp's voice: soft and hard clipping, the tone stack, and the tube output stage. For each one you bend a curve with a knob, then hear it on a real tube amp. The amp is Q Amp's own Q Brit 3 or Q Triple head, worked out sample by sample: a guitar riff goes through its tubes, tone stack, power tubes and cabinet. Tap Play, turn Gain, and the held note grows corners and its overtones climb. Turn Bass, Mid or Treble and the bars bend the way the tone curve did. Turn up Master at low gain and the level stops climbing as the power tubes run out of swing. It ends with "Open Q Amp". Open it at `/tour.html?page=why-it-sounds` or from the Tour's index.
+
+<details><summary>More</summary>
+
+- The page is `apps/fm-daw/src/tour/pages/why-it-sounds.ts`. Its curves are the lessons' figures (`clip-hard-soft`, `clip-compare`, `tone-bend`, `tube-push-pull`).
+- The new figure `amp-hear` (`src/learn/figures/amp-hear.ts`) runs the riff (`circuit/riff.ts`) through `headRig` in a worker (`amp-bake-worker.ts`, shapes in `amp-bake.ts`). A bake takes about 1.5 s, the newest turn wins, and a new bake crossfades into the loop while it plays. Presets: `data-knobs="gain|tone|master"`, `data-head`, and a number for each knob.
+- The journey test is `test/tour-why-it-sounds.test.ts`.
+
+</details>
+
+### The Qollab Studio Tour: Build the pedal you played
+
+The Tour page "Build the pedal you played" starts with Q Dist as a pedal on the floor: two knobs, an LED and a footswitch, with a scope of the guitar going in and the sound coming out. Tap Play the riff, stomp it on and off, and turn Drive up until the tops go flat. Then the page opens the same pedal: its schematic turning into a netlist and a board, the signal traced block by block, the copper laid net by net, the parts list lit on the board, the factory files drawn one command at a time, and a meter checking the board before power. It ends in Q Builder, where you can change Q Dist and download its kit.
+
+<details><summary>More</summary>
+
+- The page is `apps/fm-daw/src/tour/pages/build-the-pedal.ts`. Two new Learn figures: `pedal-play` (`src/learn/figures/pedal-play.ts`), riff-five's riff through Q Dist's gain, diodes, one-pole tone (R5, C3) and log Level pot, or straight through in bypass, with presets `data-on`, `data-drive` and `data-level`; and `pedal-parts` (`pedal-parts.ts`), the kit's own `bom.csv` read as Q Builder's build sheet reads it, with preset `data-kind`.
+- The journey test is `test/tour-build-the-pedal.test.ts`.
+
+</details>
+
+### Q Amp: Analyse any pedal
+
+Every pedal on Q Amp's floor, and the bench pedal, has an Analyse button above it. It opens four plots of that pedal, with its knob as you set it and your part changes in. The frequency response shows the gain and phase from 20 Hz to 20 kHz. On a pedal with an LFO or an envelope (Q Phase, Q Vibe, Q Trem, Q Envelope, Q Squeeze) it draws three gain lines, at rest, halfway and at full sweep, from pale to deep clay, so you can see the notch or the peak move. The transfer curve plots the output against the input for a 5 V swing, so you can see where it clips and how hard. The harmonics plot shows the first ten harmonics of a 1 kHz tone at a level you pick, and its THD. The last plot shows THD against input level, so you can see where the pedal starts to break up. Turn the pedal's knob while the panel is open and the plots update. The amp's tile has the button too: it plots the head's tone stack at its Bass, Mid and Treble, so you can see the mid scoop move as you turn them. The Learn lessons on the tone stack and on clipping link straight to the panel.
+
+<details><summary>More</summary>
+
+- The numbers are Q Amp's own circuit solver (`Circuit`, `@rustybuns/gear/circuit`), run on the pedal's netlist in a worker, never on the audio thread: `apps/fm-daw/src/circuit/analyse.ts`. The panel is `src/amp/analyse-panel.ts`, and the worker is `src/amp/analyse-worker.ts`. The messages are read through the guards in `src/amp/analyse-ask.ts`, and runs are cached by pedal, knob, parts and level.
+- The response comes from a tiny click and the one second of echo after it. The transfer curve uses a slow sine in the pedal's passband, not a DC ramp, because every pedal is AC coupled. The input is read at the output's phase, so the curve is a line and not a loop. Pedals with an LFO or envelope (phase, vibe, trem, envelope, squeeze) are analysed with it held at rest. The response is also read at 0.5 and 1 of the sweep, each of the pedal's `mods` controls held still there through its own range and curve (`sweep` in `analyse.ts`, #7615). Each extra point costs about one more response, so there are three points, not five, to keep a run under twice the cost.
+- The amp tile's ask (`pedal: "amp"`) carries the head and its three tone knobs, and the worker builds `toneStack` with that head's caps and slope resistor. The rest of the head (tubes, power stage, cab) isn't in it.
+- Deep link: `/amp.html?analyse=<id>` opens the panel on load, for a pedal id, `bench` or `amp` (#7582).
+- Probe handle: `qamp.analyse("dist")` (or `"amp"`) opens the panel and returns what it drew. `qamp.analysed()` reads the panel. The tests are `test/analyse.test.ts` (the tone stack's mid scoop, the amp tile's ask, Q Dist's ±0.6 V clipping, the guards, and Q Phase's notch moving across its sweep) and `test/amp-analyse-journey.test.ts`.
+
+</details>
+
+### Pedals that look like real stomp boxes
+
+Every pedal in Qollab Studio is built like a die-cast stomp box. The case has rounded corners and slightly sloped sides, and sits on a bottom plate with a seam and rubber feet. On top is a chrome footswitch on its hex nut and an LED in a chrome ring. The jacks on each end have their own nuts, and there is a 9 V jack on the back. The knobs are fluted, with skirts and a white pointer line. Each pedal's name is printed on its lid. The paint has a finish: powder coat, hammertone (Q Comp, Q Sustain, Q Split), metal flake (Q Fuzz, Q Octave, Q Ring, Q Bucket) or gloss (Q Boost, Q Germ, Q Vibe), all under a clear coat. The chrome and the clear coat reflect two softboxes over a bench, so the metal looks like metal in any room. The pedals look like this on the gear room's pedal wall, on Q Amp's 3D stage board and on the studios' pedalboards. The collector's shelves in the pedal room get the same clear coat and chrome.
+
+<details><summary>How it works</summary>
+
+- The model is `stompbox()` in `packages/models/src/gear.ts`. Its look is `stompLook(colour, { finish, led })`, which makes one look per colour and finish; every pedal shares the same hardware materials. The knob is `stompKnob()`. The finish maps are normal maps made in code (`finishRelief`), tileable and the same on every run. The reflections are `stompReflections()`, a small half-float equirect map that three.js turns into a PMREM.
+- The gear room uses it in `apps/fm-daw/src/room/models.ts`, which also prints the name (`nameDecal`). Q Amp's stage uses it in `src/amp/stage3d.ts`, and the studio pedalboard in `src/studio/look.ts`.
+- Test: `packages/models/test/gear.test.ts` (the stompbox's size, jacks and footswitch; each finish's coat and the shared chrome).
+
+</details>
+
+### The Qollab Studio Tour: Wait, is that your robot?
+
+The Tour page "Wait, is that your robot?" is a jam with a robot drummer, a friend on bass and you. The robot is the desk's own drum machine: pick one of its six grooves and the beat and the tempo change. Tap Play with the band, then tap five pads along with it. Each tap is kept, and from the next time round the robot plays your phrase back, pulled onto its beat by the desk's own Quantize as hard as the Pull slider says. The picture shows each note where you played it and where the robot plays it, and the readout says how far off the beat it was before and after, in milliseconds. Every seat is a switch, so you can hear what each player adds. The stops go through the robot's grooves, the pull on a loose phrase someone already played, you and a friend without the robot, the studio's avatars in a 3D room, and the notes a robot plays as MIDI. The robot has no body in the room yet: a robot avatar look is #7544. The page ends at the desk.
+
+<details><summary>More</summary>
+
+- The page is `apps/fm-daw/src/tour/pages/your-robot.ts`. The hero and three stops are the Learn figure `bot-jam` (`src/learn/figures/bot-jam.ts`). Its band is `bot-band.ts`: the demo beat with a groove from `drums.ts` on its drums, rendered one loop a seat by the desk's engine (`TsEngine` through `renderProject`) in a worker (`bot-jam-worker.ts`), so the page doesn't stall. Your notes are a guitar-like tone; the playback uses `quantizeNote` from `quantize.ts`.
+- Presets: `data-seats`, `data-groove`, `data-pull`, `data-grid` and `data-demo`. `data-state` on the host reads them back with the count of kept notes, and `data-band` says `off`, `baking` or `on`. The journey test is `test/tour-your-robot.test.ts`.
+
+</details>
+
+### The Qollab Studio Tour: One account, every room.
+
+The Tour page "One account, every room." is a map of every place in Qollab Studio you can walk into: each app and each How it works path, as doors under Learn, Studio and Event. Tap a door to read what's behind it and open it. Play the map walks every door with a note each. Most doors open signed out. The two rooms you share with other people, the Playground and The Event, show a lock, and Show signed in opens both at once, as one eqosys sign-in does. Next, the Green Room's column is shown on a phone and a laptop: open or star an app on one, and the other follows, because the layout is kept on your account. Then the page walks into a jam (the 3D room), a lesson (the amp, heard as you turn its gain) and an event (a stack on a stage). It ends at the front door.
+
+<details><summary>More</summary>
+
+- The page is `apps/fm-daw/src/tour/pages/one-account.ts`. The map is the Learn figure `room-map` (`src/learn/figures/room-map.ts`): its doors are `PATHS` and `HOW_IT_WORKS` from `src/paths.ts`, each app with its Green Room rune (`src/runes.ts`), and the locks are each path's `signIn`. Show signed in is a demo: it does not sign you in. Presets: `data-lane="all|learn|studio|event|locked"` and `data-signed="1"`. The host's `data-signed` and `data-picked` read the state back.
+- The column is the Learn figure `green-column` (`src/learn/figures/green-column.ts`), on the Green Room's own `appsIn`, `opened`, `starred` and `layoutOf` (`src/green-room-layout.ts`). The trip between the two screens stays in the page; the real one goes through `/layout`. Presets: `data-mode="open|star"` and `data-start`. The host's `data-recent` and `data-favorites` read the state back.
+- The jam, lesson and event stops reuse `riff-five`, `amp-hear` and `stack-stage`. The journey test is `test/tour-one-account.test.ts`.
+
+</details>
+
+### The Qollab Studio Tour: What is a sound?
+
+The Tour page "What is a sound?" follows a sound from the air into a computer and back out. A speaker cone pushes the air into waves. A microphone turns the air into a voltage, and a speaker turns it back. Your ear hears loudness in steps of ten. A converter measures the sound many times a second and rounds each measurement to a level. At the top, tap Play the riff and you hear a guitar riff stored as 48,000 numbers a second at 16 bits. Drag Sample rate and Bits down and it turns harsh, out of tune, then gritty. Later stops let you hear too few bits on their own, and smoothing the steps on the way back out. It ends in the Explore sound lessons. Open it at `/tour.html?page=what-is-a-sound` or from the Tour's index.
+
+<details><summary>More</summary>
+
+- The page is `apps/fm-daw/src/tour/pages/what-is-a-sound.ts`. Its other demos are the Explore toys `toy-air`, `toy-mic` and `toy-loud`, and the adc-dac lesson's `sample-steps`.
+- The new figure `sample-hear` (`src/learn/figures/sample-hear.ts`) samples Q Builder's dry riff (`circuit/riff.ts`) at 48,000 down to 1,000 a second with no filter in front, so high pitches fold down. It rounds each sample with the lesson's own `quantise` (16 bits down to 1) and holds it until the next. It can smooth the steps through three `rcIir` stages at 0.4 × the rate. A change crossfades into the loop while it plays. Presets: `data-rate`, `data-bits`, `data-smooth="on|off"`, `data-knobs` (a comma list of rate, bits, smooth).
+- The journey test is `test/tour-what-is-a-sound.test.ts`.
+
+</details>
+
+### The Qollab Studio Tour: Built by a room full of agents
+
+The Tour page "Built by a room full of agents." shows how Qollab Studio is made: AI agents at desks, one pull request each, from the repo's real history. Watch the day the Tour was built on the office floor: a seat is taken when its PR opens, and the desk lights and drops onto main when it merges. Watch one real PR (#7546, the robot page) go green, check by check, until it merges at 9:39. Then see the engine under it all, the app on RustyBuns' packages on Bun and Vite, with real file counts. Drag the clock to any moment, or tap Hear it and the history plays as a tune: a tap for each PR that opens, a note for each check that passes, a chord for each merge. Then play what that PR shipped (the robot drummer) and the amp every room shares. The page ends at the public repo.
+
+<details><summary>More</summary>
+
+- The page is `apps/fm-daw/src/tour/pages/room-of-agents.ts`. Its new Learn figure is `agent-floor` (`src/learn/figures/agent-floor.ts`). It holds a snapshot of the Tour PRs (workers, branches, open and merge times, lines, files) and #7546's check timings, read from GitHub on 2026-12-08, and the stack's file counts from `git ls-files` that day. Refresh them there when they get stale. Two stops are other figures: `bot-jam` and `amp-hear`.
+- Presets: `data-view="floor|checks|stack"` and `data-at` (the clock, 0 to 1). `data-state` reads `<view> <done>/<all>`. The journey test is `test/tour-room-of-agents.test.ts`.
+
+</details>
+
+### The Qollab Studio Tour: Practice room
+
+The Tour page "Practice room." is four friends in one room from four places for an hour, with the jam room's shared clock shown live. You make the room, so your computer keeps the beat. Three friends walk in from across town, two cities over and over the sea, and each one's computer clock starts seconds off. You watch their pings travel and their error fall to a few milliseconds. Then a bar of clicks counts you in and the band plays. You pick how you hear the others: a loop late (on the beat, one loop behind), at the desk (the whole band lined up 150 ms behind) or as it comes (the far friend late). With the shared clock off, each friend counts from their own computer's time and the count-in lights scatter. The stops go through the invite link, joining, the count-in with and without the clock, the three ways to listen, and the studio's 3D room. The page ends in a practice room of your own, with no sign-in.
+
+<details><summary>More</summary>
+
+- The page is `apps/fm-daw/src/tour/pages/practice-room.ts`. The hero and four stops are the Learn figure `jam-clock` (`src/learn/figures/jam-clock.ts`). Each friend runs a real `Clock` from `src/clock.ts` that pings yours over a pretend network (each place has its own trip time and wobble). How you hear them is `playAt`, `LISTENS` and `DESK_MS` from the same file. The seats and the hour are the guest tier's (`src/tiers.ts`), the count-in is `COUNT_IN` (`src/studio/jam-take.ts`), and the link is the door's own `roomId` and `inviteLink` (`src/studio/door.ts`). The last stop is `riff-five`.
+- Presets: `data-step` (`invite`, `join` or `play`), `data-listen` and `data-clock="off"`. `data-state` on the host reads back the step, the listening mode, the clock and the people in. `data-clock` says `alone`, `settling` or `settled`. The journey test is `test/tour-practice-room.test.ts`.
+
+</details>
+
+### The Qollab Studio Tour: Bedroom to the big stage
+
+The Tour page "Bedroom to the big stage" plays one song in four of the studio's rooms: a small carpeted room for a bedroom, the live room, the TV sound stage and an open-air festival field. Tap Play the song and switch rooms while it plays. You see the room from above with the band, the speakers, the crowd and you, plus bars for how long the room keeps ringing. Slide where you stand and how many people are in. Indoors the walls hold the level up wherever you stand. Outside there are no walls, so you hear only the stacks, and the level falls 6 dB each time you double the distance. A crowd soaks up sound, so a full room rings shorter, and you hear them talk. The live room, sound stage and festival stops each link into that room in the studio. The last stop is "Stack it"'s stage, for how loud it is at the back. The page ends in the studio builder.
+
+<details><summary>More</summary>
+
+- The page is `apps/fm-daw/src/tour/pages/bedroom-to-stage.ts`. Every room stop is the new Learn figure `room-hear` (`src/learn/figures/room-hear.ts`).
+- The song is `bot-jam`'s band: the desk's drum machine and the demo bass line, rendered by the desk's engine in `bot-jam-worker.ts`. The rooms are `src/studio/rooms` (desk concert, live room, sound stage, Desert Gathering). How each one rings is `studio/sound.ts` (`acoustics`, `impulse`), the same impulse response the jam room plays.
+- The speakers are the gear list's (`fill-8-powered`, `top-12-powered`, `top-15-passive`, the horn stack's `stack-mid-high` over `horn-sub-21`). Their sensitivity and watts set the level; their low and high cut set the band you hear.
+- The direct sound from each box is mixed against the room's sound, which is level everywhere (the room constant). Outdoors only the ground's share of the surface sends any sound back. People add the gear package's `PERSON_SABINS`, which shortens the ring. A crowd's talk is shaped noise at about 60 dB a person.
+- Level steps play at half size (each real 2 dB as 1 dB), so the bedroom is still audible on a laptop.
+- Presets: `data-room` (bedroom, live, stage, field), `data-stand`, `data-crowd` and `data-rooms`. `data-state` on the host reads back the room, where you stand and the crowd; `data-db`, `data-share` and `data-rt` read back the level, the room's share and the ring time. The journey test is `test/tour-bedroom-to-stage.test.ts`.
+
+</details>
+
+### The Qollab Studio Tour: Quantum, honestly.
+
+The Tour page "Quantum, honestly." is for the curious: the quantum rules under every pedal, each with a live picture and an honest "okay, but why?" answer. The hero is an electron at a wall it can't climb. Tap Listen and 400 electrons a second hit the wall, and each one that tunnels through is a click. Make the wall 0.5 nm thicker and the crackle drops to almost nothing, because the chance falls exponentially. The stops cover levels splitting into bands, the gap in a metal, silicon and diamond, why chips are silicon and not copper, tunnelling, and a Zener diode breaking down. The page ends at the energy bands lesson. Open it at `/tour.html?page=quantum-honestly` or from the Tour's index.
+
+<details><summary>More</summary>
+
+- The page is `apps/fm-daw/src/tour/pages/quantum-honestly.ts`. The stops are Learn figures that already exist: `level-splitting`, `band-diagram` (materials), `toy-conduct` and `avalanche`.
+- The new figure is `tunnel-hear` (`src/learn/figures/tunnel-hear.ts`). It uses the exact chance for a square barrier, T = 1 / (1 + V₀² sinh²(κa) / (4E(V₀ − E))), for an electron with 1 eV. The wave is drawn by its size, which shrinks exponentially inside the wall. The picture fires five electrons a second, slowed down, and the note under it says so. The sound is a Poisson stream of short clicks at 400 × T a second, through `toySound`, so nothing plays before the tap.
+- Presets: `data-width` (nm, 0.1 to 2) and `data-height` (eV above the electron, 0.2 to 5, default 1.12). `data-state` reads back `<width> <height> <chance>`. The journey test is `test/tour-quantum-honestly.test.ts`.
+
+</details>
+
+### The Qollab Studio Tour: The whole chain on one page
+
+The Tour page "The whole chain on one page" is the front door of the Tour: one zoomable map from a single electron to a crowd at a festival. It has eleven stops along the way: an electron, an atom, silicon, a junction, a transistor, a circuit, a board, a pedal, an amp and a stack, a room, and the crowd. Each stop holds every Tour page and every Learn lesson about that size of thing, and each one is a link. Drag the map, pinch it or use the buttons to zoom, and tap a stop's name to fly into it. Zoomed out, a stop shows its name and how many pages and lessons it holds. An electron runs along the path, and Play the chain makes a note at each stop as it passes. The note starts as a plain tone at the electron and grows richer up to the crowd, where a cheer joins in. Nothing plays before that tap. Below the map, five stops show the same chain live: the zoom down to one electron, the pedal you stomp, one riff seen five ways, a song in a bedroom and on a festival field, and every door one account opens. The page ends at "Quantum to stage". Open it at `/tour.html?page=whole-chain` or as the first card on the Tour's index.
+
+<details><summary>More</summary>
+
+- The page is `apps/fm-daw/src/tour/pages/whole-chain.ts` (order −1, so it comes first on the index). Its stops are figures that already exist: `electron-zoom`, `pedal-play`, `riff-five`, `room-hear` and `room-map`, each linking to the Tour page it comes from.
+- The new figure is `chain-map` (`src/learn/figures/chain-map.ts`). Nothing on it is a hand-copied list. The Tour pages come from `TOUR` (the Tour's own `import.meta.glob`), and the lessons come from every `LEARN_PATHS` path (the set-up course, How it works and Explore). A page or lesson added later shows up by itself. `stopOf` places each one by the words in its title (counted three times) and its description, against each stop's word list. A short `PLACED` list covers the few titles that point two ways.
+- Presets: `data-stop="<stop id>"` starts flown into that stop. The host's `data-zoom`, `data-stop`, `data-far` and `data-sound` give the state. A plain mouse wheel scrolls the page; Ctrl or a trackpad pinch zooms. The map's keys are + and −, the arrows and 0 (whole chain), and tabbing to a link flies to its stop.
+- The journey test is `test/tour-whole-chain.test.ts`.
 
 </details>
 
@@ -1130,23 +1462,24 @@ Learn's first Explore track, for kids to high school: five short lessons, each b
 
 ### Learn Explore: Circuits
 
-Learn's second Explore track: six short lessons on circuits, each with a toy. Give a lamp a steady push or a swinging one, and see which way the electrons go and which way current is counted. Pick a resistor and read the meter. Put two lamps in a row or side by side. Fill a capacitor and empty it again, at the real speed for its parts. Turn a tone up 10 dB at a time and hear it, with the power drawn as squares ten times bigger each step. Make a speaker's cone move, and hear the click of a steady push and the buzz of a swinging one. Each ends with "Want the real version?", a link to the Electrical engineering lesson it is the young twin of.
+Learn's second Explore track: six short lessons on circuits, each with a toy. Give a lamp a steady push or a swinging one, and see which way the electrons go and which way current is counted. Pick a resistor and read the meter. Read its value off its colour stripes, every stripe named in words above it (for anyone who can't tell red from brown), with the whole colour code chart under it. Put two lamps in a row or side by side. Fill a capacitor and empty it again, at the real speed for its parts. Turn a tone up 10 dB at a time and hear it, with the power drawn as squares ten times bigger each step. Make a speaker's cone move, and hear the click of a steady push and the buzz of a swinging one. Each ends with "Want the real version?", a link to the Electrical engineering lesson it is the young twin of.
 
 <details><summary>More</summary>
 
 - The lessons are `apps/fm-daw/src/learn/explore/{push-flow,resistor,row-side,capacitor,decibels,speaker}.ts`, on the `explore-ee` card, and their toys are `toy-swing`, `toy-resist`, `toy-lamps`, `toy-fill`, `toy-loud` and `toy-buzz`. Lamps, wires, batteries, flowing electrons, traces and the Play button come from `toy-kit.ts`.
 - The tone and the buzz start only on a click, peak at 0.3 or less, and close their audio when the page leaves.
+- The colour code chart is the `colour-code` figure (`src/learn/figures/colour-code.ts`), the resistor lesson's last step: an E24 value from 1 Ω to 10 MΩ, 4 or 5 bands (a beige carbon-film body or a blue metal-film one), and a tolerance. The bands come from `bandsFor` and `readBands` in `apps/fm-daw/src/circuit/colour-code.ts`, which the electron zoom's 3D resistor paints from too.
 - The journey test (`test/explore-journey.test.ts`) walks back to the board, opens the Circuits card and plays the resistor toy.
 
 </details>
 
 ### Learn Explore: Make a board
 
-Learn's Explore track for making boards, for kids to high school: five short lessons on Q Dist, our real distortion pedal board. Pick a net and see which pins it joins, then the copper that really joins them. Lay the board's own copper one net at a time and watch the dashed "still to join" lines go. Show the top or bottom copper, turn the board over and find its vias. Take the board apart into the files a factory gets: the outline, each copper layer and the holes. Heat a solder joint past its melting point and watch the solder flow round the leg, then set solid. The soldering lesson starts with the safety lines, and it explains rather than sends anyone to an iron. Each lesson ends with a Try it in Q Builder and "Want the real version?", a link to its Computer engineering lesson. No account needed.
+Learn's Explore track for making boards, for kids to high school: six short lessons on Q Dist, our real distortion pedal board. Pick a net and see which pins it joins, then the copper that really joins them. Lay the board's own copper one net at a time and watch the dashed "still to join" lines go. Show the top or bottom copper, turn the board over and find its vias. Take the board apart into the files a factory gets: the outline, each copper layer and the holes. Heat a solder joint past its melting point and watch the solder flow round the leg, then set solid. The soldering lesson starts with the safety lines, and it explains rather than sends anyone to an iron. Then test the board with the power off: put a meter's two probes on two pads and it beeps when copper joins them, and a blob of solder across two pads makes 9 V to ground beep where it never should. Each lesson ends with a Try it in Q Builder and "Want the real version?", a link to its Computer engineering lesson. No account needed.
 
 <details><summary>More</summary>
 
-- The lessons are `src/learn/explore/schematic.ts`, `route.ts`, `layers.ts`, `fab.ts` and `solder.ts` in `apps/fm-daw`, on the `explore-boards` card. Their toys are `toy-nets`, `toy-route`, `toy-layers`, `toy-films` and `toy-melt`. The four board toys draw Q Dist's kit files through the board lessons' reader (`q-dist.ts`), with `boardView` in `toy-kit.ts`.
+- The lessons are `src/learn/explore/schematic.ts`, `route.ts`, `layers.ts`, `fab.ts`, `solder.ts` and `test.ts` in `apps/fm-daw`, on the `explore-boards` card. Their toys are `toy-nets`, `toy-route`, `toy-layers`, `toy-films`, `toy-melt` and `toy-beep`. The five board toys draw Q Dist's kit files through the board lessons' reader (`q-dist.ts`), with `boardView` in `toy-kit.ts`.
 - The journey test walks the first lesson from the card: `test/explore-journey.test.ts`.
 
 </details>
@@ -1302,6 +1635,41 @@ The clipping diodes of Q Dist and Q Drive take a Schottky now, next to silicon, 
 
 </details>
 
+### Slow op-amps slew like their datasheets
+
+An op-amp chip now has a top speed, its slew rate, from the maker's datasheet: an LM308 swings 0.3 V a microsecond, a JRC4558 1, a TL072 13. Pushed harder than that, a slow chip's output ramps instead of following: a loud 10 kHz sine through an LM308 comes out a triangle, the edge that makes its distortion sound the way it does. A TL072 or NE5532 is too fast to slew in the audio band, so they sound as they did.
+
+<details><summary>More</summary>
+
+- `OPAMPS` in `packages/gear/src/circuit/mna.ts` has `slew` (V/µs) for every chip. Under `SLEW_AUDIBLE` (2 V/µs) the op-amp's input stage is `Imax·tanh(gm·vd/Imax)`, `Imax = SR·C0`, as a Newton port beside the linear stamp; the Rust solver (`apps/fm-daw/native/crates/q_amp/src/solver.rs`) does the same.
+- `apps/fm-daw/test/opamp-chips.test.ts` puts the 10 kHz sine through each; the rust/ts parity test in `test/circuit.test.ts` plays an LM308 driven into its rails.
+
+</details>
+
+### Hear a Zener's breakdown in Q Dist and Q Drive
+
+The clipping diodes of Q Dist and Q Drive take a Zener pair too: two 2.7 V Zeners back to back in each socket. One breaks down while the other conducts forward, so the cut sits at about 3.2 V with 4 V in, just under the op-amp's own 4 V. It is the breakdown lesson's Zener, in a pedal you can play.
+
+<details><summary>More</summary>
+
+- The circuit solver (`packages/gear/src/circuit/mna.ts`) has a Zener now: a "D" part with `bv` (and `pair` for two back to back). It is built from the solver's offset diode, so the Newton loop has no new code and a board without a Zener plays and costs the same as before. A pair is two ports, not four: two junctions in series with the same current are one junction. The costs are on #7403.
+- The part is a BZB84-C2V7 dual Zener (`DIODE_PARTS` in `apps/fm-daw/src/circuit/tscircuit.ts`), `zener` in `CLIPPERS`. `qamp.swap("D1", "zener")` does it from a probe. The Rust solver has no Zener yet: `encodeNetlist` says so.
+- `packages/gear/test/zener.test.ts` clamps a Zener and a pair in a divider; `test/clipper-swaps.test.ts` checks the swap's cut and that stock Q Dist and Q Drive play as they did.
+
+</details>
+
+### Swap the op-amp in Q Dist, Q Drive, Q Fuzz and Q Boost
+
+The op-amp on these pedals' boards is a socket now, like the clipping diodes. Pick a TL071 (stock), TL072, JRC4558, LM308, NE5532 or OPA2134, and the pedal plays that chip's gain and bandwidth. An LM308 at full Drive in Q Dist is darker: about 1.6 dB down at 3.6 kHz. Your chip goes into the kit's parts list and Q Builder's remade board.
+
+<details><summary>More</summary>
+
+- `CHIPS`, `chipChoices` and `chipPick` are in `apps/fm-daw/src/circuit/circuits.ts`. `swapOptions` returns `chips`, and `BoardOptions.chips` in `src/circuit/tscircuit.ts` gives an op-amp its chip. The chips' numbers are gear's `OPAMPS`.
+- The pedals' socket is a single (TL071 pinout), so the LM308 goes in as it is. A dual goes in on a dual-to-single DIP-8 adapter, and the kit's `bom.csv` says so. A board that uses both units of a dual is never offered a single. The effects' boards have no op-amp socket: their kits use one TL074 quad.
+- The DIP-8 parts you order are `DIP8` in `src/kit/parts.ts`. `qamp.swap("U1", "LM308")` puts one in. `test/kit.test.ts` checks the sound, the remake and the kit.
+
+</details>
+
 ### Learn how it works: op-amps, buffers, tone stacks, clipping and the pedal floor
 
 The Electrical engineering path reaches the gear you play, with five lessons: what an op-amp does, why pedals have buffers and how gain adds up, how a tone stack shapes the sound, where a pedal clips and why it sounds the way it does, and why the order of pedals matters. Each opens on a picture you can play with. An op-amp is a seesaw with a huge lever: its feedback holds the two inputs level while the output wave grows. A pickup sags under a load and goes dull on a long cable, then stands back up behind a buffer. Q Brit 3's tone stack bends under its real Bass, Mid and Treble knobs. One sine rises into Q Dist's diodes and Q Drive's, hard against soft, with the harmonics beside each. And Q Dist's blocks light up in turn, with the wave after each. The worked examples use our own boards' part values: Q Dist's gain of 100, its diodes' 0.64 V, the tone stack's 11.7 dB scoop, and 3.32 mA for each of our pedals.
@@ -1324,9 +1692,29 @@ After you have walked a while, the Book speaks unasked, in blood ink that bleeds
 
 </details>
 
+### The Book teaches one thing at a time
+
+The first time something matters, the Book shows one short card about it: walking and running, the corner map, lit fires, the bog-light curtain, water and gorges, then moving and facing in a fight, the attack and the heavy, guarding, binding a worn-down beast, and what happens when your lead falls. Later it explains the line-up, sighting boards and letting a cryptid go. Each card shows once per journey. "Show me" rings the key or button, or turns the camera to the keeper. On a phone it rings the touch control instead: the move stick or the matching button. A step with nothing on screen to ring shows no "Show me". The Book's Guides chapter lists every step and shows any you have seen again.
+
+<details><summary>More</summary>
+
+- Mythic Masters keeps the steps in `content/guides.json` (checked by `GuideBook`) and picks the step with a pure `due` in `src/guides.ts`. The steps the journey has seen are on the save (`Journey.guides`). A card waits while the Book's chatter is speaking or the first fight's coach is up, and it holds the chatter off while you read. Settings > Controls > Book's guides turns them off.
+
+</details>
+
+### Towns that fit their region
+
+Each region's sighting-board towns are built from that region's own buildings. The Pine Barrens keep the gas station, the diner and the motel. A hollow has a company store, a union hall and a boarding house. The north woods have an outfitter, a logging-camp cookhouse and a bunkhouse. The Pacific coast has a bait shop, a chowder house and a ferry office. The Great Lakes have a tackle shop, a lighthouse keeper's kitchen and a boathouse. The desert has a rock shop, a roadside cafe and a motor court. The bayou has bait and ice, a crawfish shack and a dance hall. The Ozarks have a general store, a fiddle hall and a float outfitter. From the street, each row has its own colours and roofs, and each building has a lit sign with a picture of what it is: a fuel pump, a plate with a fork and knife, a bed, a hook. The lighthouse stands on its own base against the keeper's kitchen, and docks reach out behind, on the water side. Everyone inside talks the way people there do.
+
+<details><summary>More</summary>
+
+- Mythic Masters keeps one building kit per region in `src/world/town-kits.ts`: the rooms, the furniture, the board, where the staff stand, and the look of the fronts. The room names and the staff's lines are in `content/towns.json`. The factions' rumours are passed on by whoever holds the same job in that town. A test walks every kit's floor and checks that the board, every person and the door can be reached.
+
+</details>
+
 ### Beasts that walk their own way
 
-An ape-like beast walks like an ape: low on bent knees, pitched forward, rolling side to side, its arms hanging to the ground ahead and swinging with its steps. The agropelter's long arms flop and trail like rubber hoses. A four-legged beast walks one foot at a time, trots on the diagonals when it speeds up, and gallops faster still. Each moves like the animal its legend draws on: a dog trots light and springy, a cat slinks low, a horse walks level with its head up, a heavy beast rolls onto each leg and rocks as it stands, and a dragon swings its spine side to side, its belly low. They fight that way too: a cat gathers low and pounces, a horse rears to strike down, a heavy beast's weight carries on past its blow and it gets up slowly, and a dragon's tail whips round against its bite. The jackalope and the wolpertinger bound like hares. Two-legged beasts move one of three ways: an upright one walks like a person, its shoulders turning against its hips and its arms swinging; a frog-like hopper pushes off and lands on both feet at once and springs from a deep crouch; and a long-legged one strides pitched forward and rears up to kick.
+An ape-like beast walks like an ape: low on bent knees, pitched forward, rolling side to side, its arms hanging to the ground ahead and swinging with its steps. The agropelter's long arms flop and trail like rubber hoses. A four-legged beast walks one foot at a time, trots on the diagonals when it speeds up, and gallops faster still. Each moves like the animal its legend draws on: a dog trots light and springy, a cat slinks low, a horse walks level with its head up, a heavy beast rolls onto each leg and rocks as it stands, and a dragon swings its spine side to side, its belly low. They fight that way too: a cat gathers low and pounces, a horse rears to strike down, a heavy beast's weight carries on past its blow and it gets up slowly, and a dragon's tail whips round against its bite. The jackalope and the wolpertinger bound like hares. Two-legged beasts move one of three ways: an upright one walks like a person, its shoulders turning against its hips and its arms swinging; a frog-like hopper pushes off and lands on both feet at once and springs from a deep crouch; and a long-legged one strides pitched forward and rears up to kick. Winged beasts beat their wings their own way: a bat-winged one fast and deep, folding close on the upstroke; a bird steadily; the roc slowly, each stroke heaving its body up. Legless beasts crawl: a serpent in side-to-side waves, a worm stretching long and bunching short, the Lambton worm in folds. The six-legged ushi-oni walks on two tripods, three feet down at a time.
 
 <details><summary>More</summary>
 
@@ -1336,9 +1724,21 @@ An ape-like beast walks like an ape: low on bent knees, pitched forward, rolling
 
 - Two-legged kinds (`BIPEDS`, `bipedOf` in `src/beasts.ts`): upright, hopper and long-legged (`birdleg`), each a walk, a stand, a strike and a hit, checked beside Muybridge's man walking (plate 44), men boxing (340), kangaroo (752), ostrich (772) and goat (676). Every two-footed walker has one except the two apes; the flyers are their own family. Hoppers lift both feet on one beat.
 
-- Footfall patterns (`FOOTFALL` in `src/beasts.ts`): walk, trot and gallop, each foot lifting at its own point on a stride clock, checked against Muybridge's lion (plate 722) and horse (plate 574). The pace follows speed per body height. Two-legged beasts alternate left and right; six legs alternate in two sets.
+- Winged, legless and six-legged kinds (`WINGED`, `LEGLESS`, `SIX` in `src/beasts.ts`): bat, bird and soarer each a wingbeat (`Flap`: rate, stroke, fold, heave) and a ground walk, checked beside Muybridge's pigeon (755), cockatoo (759) and vulture (765); serpentine, concertina and worm each a crawl (`Crawl`) on a clock run by the ground covered. Every beast has a kind but the apes, the jackalope and the fur-bearing trout. `bun scripts/bench.ts <ids> --fly` draws the strips; legless crawls from above.
+
+- Footfall patterns (`FOOTFALL` in `src/beasts.ts`): walk, trot and gallop, each foot lifting at its own point on a stride clock, checked against Muybridge's lion (plate 722) and horse (plate 574). The pace follows speed per body height. Two-legged beasts alternate left and right; six legs alternate in two tripods, by row along each side.
 
 - Mythic Masters keeps a table of gaits in `src/beasts.ts` (`gaitOf`), checked frame by frame against Muybridge's baboon walk (plate 747). The sasquatch and the agropelter walk as apes; every other beast keeps the plain walk. Only the drawn puppet changes; the fight sim doesn't.
+
+</details>
+
+### Secret society lodges behind small puzzles
+
+In Mythic Masters, a secret society keeps a hidden lodge beside a landmark in every region. From outside it looks like nothing much: a boarded root cellar in the Pine Barrens, an old well in the hollows, an ice house on a north woods lake, a hollow stump in the rainforest, a boathouse on stilts by Niagara, a sundial in the desert, a tin-roofed oil shack in the bayou, a rail switch stand in the Ozarks. Each quest step points to the next region's lodge. Use the things around it in the order its carved sign shows, and it opens. Inside, the members each say a line. The first one you talk to gives you the society's token and a quest step. The Compendium keeps both in its Factions chapter.
+
+<details><summary>More</summary>
+
+Each society is a file, `content/society-<id>.json`, with its name, what it wants, its puzzle pieces and their order, the room's colours, its members' lines, its token and its quest step. A guard checks the file. It must use every piece once, keep the members at the back of the room, and have no faiths, temples or priests. `src/world/lodges.ts` is the pure logic and `src/world/lodge-view.ts` draws it. The room is a pocket like a town's. A new region's society is one more file. Agents use `world.lodges()`, `enterLodge(id)`, `standLodge(x, z)`, `leaveLodge()` and `state().lodge`.
 
 </details>
 
@@ -1350,6 +1750,228 @@ While the jam room works out who you are, the card already shows the panel you a
 
 - `apps/fm-daw/src/studio/door-wait.ts` picks the panel (`waitFor`); `door()` in `main.ts` ends the wait and keeps what it showed.
 - The wave moves only `transform`, so the compositor draws it. It stops with reduced motion.
+
+</details>
+
+### Your own settings in one You menu, on your account
+
+Every Qollab Studio page with the top bar has one chip in the top-right corner: your initial and a short show name. Press it to open your own settings in six sections: Sound, Controls, Look, Character, Interests and Plug in. Each section has its own name as its title. The pause menu in the jam room has one **You** entry for it. The room's setup (studio, speakers, tops, password) is the owner's alone. It stays in the room's **Room** box.
+
+<details><summary>More</summary>
+
+- Your choices are kept in one place. When you are signed in, they are kept on your eqosys account, so they follow you to another computer. When you are not signed in, they are kept in this browser. Your sound card and MIDI ports stay in each browser, because they are that computer's hardware.
+- The record is `apps/fm-daw/src/you.ts`. Its guard is shared by the page and the Worker. The page keeps it with `src/you-keep.ts`, and the account keeps it at `/you` (`src/layout-store.ts`). When the two differ, the newer change wins.
+- The show name has 3 to 8 letters. Until you pick one, the chip shows the first 8 letters of your name. On a phone, the chip shows only your initial.
+- The settings that had their own keys before (light or dark, font, music and crowd levels, voice ceiling, graphics) are read in once and then deleted.
+- `qjam.you()` reads or opens the menu. `test/you-menu-journey.test.ts` opens it, moves the music level, reloads, and checks that the level is still set.
+
+</details>
+
+### The 3D rooms draw less when you are still or on battery
+
+The jam room, the gear room, Speakers, Q Amp, the DJ decks and the door's spinning scenes stop drawing every screen refresh when nothing needs it. After 8 seconds with no touch, key, mouse or pad, and nothing playing, a room draws 30 times a second (20 on battery). On battery it never draws more than 60 a second, which halves the work on a 120 Hz laptop screen, and it draws at most 1.25 pixels a point. Walking, the clock and the sound still run every frame, and the music is never slowed. Pick **You > Look > Battery**: **Auto** (the default), **Saver** (saves on the mains too) or **Full power** (never saves). A moving figure in a Learn lesson stops while it is scrolled out of view.
+
+<details><summary>More</summary>
+
+- The rule is `apps/fm-daw/src/power.ts` (pure). `src/power-watch.ts` feeds it on the page: your pick from the You record (`power`), the Battery Status API where the browser has it (Chrome; elsewhere Auto saves only while idle), and the last input. A page's own draw loop asks `pacer()`; the jam room's look (`runningLook` in `src/studio/look.ts`) takes the lower of music first's cap and this one.
+- Busy means the band or a PA plays, someone holds a note, the camera flies or a guide shows the way (jam room); a patch or the sound wall plays (gear room); the cabinet is being turned (Speakers); sound comes out of the amp (Q Amp); a deck plays, here or someone else's in the room, or a platter is held or coasting (DJ decks). The door's scenes are never busy, and they stay at 30 a second at most.
+- Learn figures run their loops through `screenLoop` (`src/learn/figures/figure-ui.ts`, an IntersectionObserver): off screen, no frames at all.
+- The room's status lines are written only when their words change: a write every frame cost a style pass every frame (`setText`).
+- `qjam.power()` reads the pick, the battery and the cap. `test/power.test.ts` covers the cases; `test/you-menu-journey.test.ts` picks Saver and Full power.
+
+</details>
+
+### A new account says what it's into and walks into a room that fits
+
+The first time a new account opens the Green Room or the studio door, Qollab Studio asks two short questions before anything else. **What are you into?** (Make beats, Mix, DJ, Play in a band, Sing, Guitar and pedals, Learn the gear, Host nights, Stream a show: any number) and **Who with?** (Just me, Friends, A class, A crowd: one). Then **Rooms for you** shows two or three ready-made rooms that fit, each with its picture and what's in it, and **See all**. Pick one and **Add to your room** lists the gear that fits what you picked, already ticked, each as **3D** gear or as its **App** on a screen. Untick what you don't want, press **Add and walk in**, and you walk into a room of your own there with those things standing in it. The first time in, a card says you can add anything, any time: logo menu > **Add**, or Cmd+K "add". It shows once. **Skip** on the first question closes it for good. Change your answers any time in **You > Interests**, or Cmd+K **Change my interests**.
+
+<details><summary>More</summary>
+
+- Which rooms, things to add and lesson each interest leads to is one table, `apps/fm-daw/src/join-picks.ts`: beats to the console room; mix to the mixing room (the console room until #7530 adds it, `MIX_ROOM`); DJ to the desert; band and sing to the live room and the desk concert; guitar to the live room and the gear room; learn to the gear room and lesson 1; host to the desert and the orchestra room; stream to the sound stage. Who with breaks a tie. The things to add are the Add catalog's ids (`drum-machine`, `decks`, `qdaw-screen`...), which `src/studio/addables.ts` names.
+- The answers (`interests`, `who`, and `joined`, when you answered or skipped) are in your You record (`src/you.ts`), on your account. It asks only when your account has answered and says you never have, so a second computer doesn't ask again.
+- What you tick is your gear list (`gear` in the You record, #7531), and the Add panel puts it first, marked **Your list**. Finishing a setup lesson in a studio room adds that lesson's gear to the list too (`LESSON_GEAR` in `src/studio/lessons.ts`). The ticked things wait in this browser for that one room, and the room adds them through the Add path when you press Enter and it is online. `addSeen` keeps that the card has shown.
+- The flow is `src/join-flow.ts`; `qjoin.state()` and `qjoin.open()` are its probe handle. `test/join-journey.test.ts` picks, sees the rooms and the checklist, walks in and skips, at phone, tablet and laptop sizes; at laptop size it opens the room, finds the ticked things and the card, and sees no card the next time.
+
+</details>
+
+### Coming back opens on the room you were last in
+
+When you come back to the Green Room, you get no questions. Under Featured, your feed on Home opens on one big **Back to** card with the room you were last in, its picture and **Go in**. Under it, at most three short lines say what changed since you were last there: a friend who asked you into a room, or a new ready-made room. The rest of Home stays under it.
+
+<details><summary>More</summary>
+
+- The jam room keeps the room you are in as `last` in your You record (`apps/fm-daw/src/you.ts`), on your account, so the card follows you to another computer. It writes it only after your account has answered, so a fresh browser never overwrites your settings.
+- The lines come from `src/since.ts`: your eqosys friends' invites, and `ROOMS_ADDED` (a new ready-made room goes on top of that list with the day it came). Takes kept by someone and events you RSVPed to need a feed from the account first (#7541).
+- `qgreen.state().back` is the probe handle. `test/back-to-journey.test.ts` makes a first visit, walks into a room, and comes back to the card.
+
+</details>
+
+### The Green Room shows the whole sound world at a glance
+
+The Green Room now opens like a console home screen. Along the top are five big destinations: **Home**, **Learn**, **Studio**, **Build** and **Event**. Each says in one line what you do there. The one you are in is lit and says **You are here**, and the title under it reads Green Room / where you are. Home shows **Featured** first (a night out, Q Amps, Speakers, the decks), then **Your feed**: back to your last room, your studio and pinned places, the next lesson and who's on. The new **Studio** tab lists every studio tool with what it has in it. **Where next**, under every tab, points at the other four.
+
+<details><summary>More</summary>
+
+- `apps/fm-daw/src/green-room.ts`: `TAB_SAY` holds each destination's word, rune, title and line; `FEATURED` is the Featured list. `TABS` in `src/green-room-layout.ts` gained `studio`, so Studio can be the tab you land on.
+- On a phone the five stay in one row as icons and words, and the lines hide.
+- `qgreen.state()` gives `destinations`, `here`, `next`, `featured` and `tools`. `test/green-room.test.ts` checks them.
+
+</details>
+
+### Add anything to a studio room, as 3D gear or as its app on a screen
+
+In a studio room, press the logo, then **Add**, or type "add" in Cmd+K. The panel lists everything you can put in the room: a drum machine, sampler, keys, bass synth, drum kit, decks, speaker stack, guitar amp and pedals, synth wall, mixing desk, monitors, mic, cameras and lights, screens for QDAW, Q Amps, QDJs and the Event Planner, and a video screen or wall. Press the thing (or **3D** or **App** when it comes both ways) and it stands on the floor in front of you, facing you. A screen opens that app's full page when you click or tap it. Everyone in the room sees what you add, and it stays with the room. Take something away with its bin under **In this room**. Everything is open to everyone for now.
+
+<details><summary>More</summary>
+
+- The catalog is `apps/fm-daw/src/studio/addables.ts`: each thing's id (the join's checklist ids, `src/join-picks.ts`), name, icon, forms (`3d`, `app`) and the page its screen opens. The 3D forms are built from the gear the rooms already stand (`src/studio/added-3d.ts`); the panel is `src/studio/add-panel.ts`, behind the logo menu's Add tile (`src/studio/curate.ts`).
+- What's added rides the sesh as one list, `added` on the project, changed by the `added` edit (24 things at most, needs play), so the World keeps it with the room's other edits and an undo leaves it standing. A new thing takes the nearest clear floor in front of you (`place` in `src/studio/instrument.ts`).
+- Agents use `studio_add` (`thing`, `form`), `studio_added` and `studio_remove`. `qjam.added()` reads the list and how many are drawn, `qjam.addedOnScreen(key)` gives a screen's place on the page. `test/add-to-room-journey.test.ts` adds a drum machine in 3D and a QDAW screen and clicks the screen into QDAW, at phone, tablet and laptop sizes.
+
+</details>
+
+### Move a piece with the keys, or right-click it for its actions
+
+On `/rooms.html`, open a Stage Builder build and click a stack, a model or the stage. It lifts into a green outline with a ring on the floor round it. **W A S D** or the arrows move it 0.5 m up, down, left or right on the screen, whichever way the view is turned (**Shift** for 2 m). **Q** and **E** turn it, **F** squares it to the nearest 45° from the stage's facing, **Enter** sets it, **Esc** puts it back and **Delete** removes it. Carried near another stack's or model's line, or the stage's middle, across or along the stage, a thin gold guide shows and the piece snaps onto that line within 0.5 m; hold **Alt** to place it freely. Right-click a piece for a small menu: Turn left, Turn right, Square it, Set it here, Duplicate, Put it back and Remove. Cmd+K has the same actions while a piece is picked up, and every other button of the builder whenever it is on screen: New build, Old builds, Carry on, Add a stack, Undo, History, Files, Save as GLB, STL or OBJ, Test it, End the test, Listen here, Stop listening, Measure, Lock in, Open the last order as The Event, Zoom in and out, Turn the view and Close the builder. The first time you pick something up, the keys show under the view.
+
+<details><summary>More</summary>
+
+- The keys, the menu, the bar under the view and Cmd+K all run the same actions. They are one list, `PIECE` in `apps/fm-daw/src/studio/stage-page.ts`, and adding an action there puts it in all of them. The bar's buttons are a second list, `BUILD` in the same file, each with the moment it shows in Cmd+K.
+- Once a key has moved a piece, the mouse stops carrying it, so a click or **Enter** sets it where the keys left it. A key typed into a text field or the palette moves nothing.
+- The guides and the squaring are `lineUp` and `square` in `apps/fm-daw/src/studio/stage-build.ts`, drawn by `BuildView.guides`. The keys show guides when a piece lands on a line but never snap, so a key can always step a piece off one.
+- Agents call `stage_turn_left`, `stage_turn_right`, `stage_square`, `stage_set`, `stage_copy`, `stage_done`, `stage_remove` and `stage_nudge` (`way`, `steps`). `test/stage-page.test.ts` picks a stack up, moves it with D, sets it with Enter, removes the other one from its right-click menu, squares a turned stack with F, and carries it half a metre off the other's line to see it snap on, and with Alt not.
+
+</details>
+
+### Send your agent round the event by name: marks, travel, routines
+
+In a Qollab Studio room or festival field, your agent moves your person with a few cheap calls. `event_marks` lists the places to go: the door, every seat, each stage and the crowd in front of it, each speaker stack, and the places the host named. `event_travel({ to: "crowd" })` walks there round what is in the way and turns to face the stage. `event_routine` takes a list of steps (any `event_*` or `studio_*` tool, and waits) and runs it here, laps and all, from one call. Your keys or a tap take over from the agent at once.
+
+<details><summary>More</summary>
+
+- Marks are anchors in 3D: a place to stand and a way to face. The room fills most of them in (`marksOf` in `apps/fm-daw/src/studio/marks.ts`). A host names more in the Stage Builder: the `mark` and `unmark` edits (`builder.ts`, 24 a build), which `stage_build` takes in a batch of up to 40 builder edits in one call.
+- It costs us almost nothing. The tools run in your browser (WebMCP on `/jam.html`) or on your machine (`scripts/studio-mcp.ts`). A trip sends the sesh one `go` (project.ts `Live`) and a body when it ends, one a second on the way, where walking by hand sends ten. Other pages walk you there themselves (`walkOthers` in `jam.ts`).
+- Also: `event_face`, `event_stop`, `event_state` (where you are, the trip, the routine's last lines, who is near what). You can travel to a person by name. `test/event-agent.test.ts` walks a bot to a host's mark, checks the sesh heard one `go`, walks it there again on a second page from that `go` alone, and runs a four-step routine.
+
+</details>
+
+### Models in and out: Blender, CAD (SolidCraft, FreeCAD) and VR viewers, and back into your build
+
+On `/rooms.html`, open a Stage Builder build and press **Files**. Bring in a model from Blender, SolidCraft or FreeCAD (GLB, glTF, STL or OBJ, or drop it on the view) and place it like a stack. Or save the build as GLB for Blender and VR viewers, or as STL or OBJ for CAD. On the speaker page, **GLB**, **STL** and **SolidCraft** save one cabinet; the SolidCraft script opens as a design you can edit.
+
+<details><summary>More</summary>
+
+- A model brought in arrives at its real size, standing up. It snaps to 0.5 m and turns in 15° steps; press it later to move it or take it away. It's in History and Undo, and in The Event, where people walk round it.
+- Out: GLB is metres and keeps colours; STL and OBJ are millimetres with Z up, shape only. The builder's grid, outlines, crowd floor and coverage map stay out. The SolidCraft script makes every panel a box and cuts the driver and vent holes.
+- One module for all of it: `@rustybuns/models/glb` (`saveModel`, `modelFile`, `toGlb`, `toStl`, `toObj`, `bare`, `kindOf`, `readModelFile`, `saveFile`); `solidcraftScript` in `@rustybuns/models/speaker`. Its README has the table of which file opens where and why STL/OBJ are mm and Z up.
+- A model brought in is kept by its file's hash in this browser's IndexedDB (`apps/fm-daw/src/studio/model-files.ts`). The build holds only the hash, name, place and size (`models` on the studio, guarded in `builder.ts`; edits `model`, `moveModel`, `unmodel`; 16 a build). Signed in on another device, the build comes along, but the file doesn't: a grey box its size stands in. Files over 25 MB or 500 000 triangles are turned away in words.
+- SolidCraft opens STL and OBJ as mesh bodies. Its app can't open a script directly yet: run `solidcraft-cli run <file>.solidcraft.json --out cabinet.sc`, then open the `.sc`. Its MCP server's `batch` takes the file too.
+- `qstage.glb()`, `qstage.stl()` and `qstage.bringIn(name, bytes)` drive Files without a download or a file picker. `test/stage-page.test.ts` checks the GLB has no lines and the field's STL is in mm, then brings in a cabinet STL made the way SolidCraft writes one (mm, Z up) and checks it lands standing at 0.6 × 1.2 × 0.5 m. `qspeakers.solidcraft()` lists the script's parts (`test/enclosure.test.ts`), and `packages/models/test/solidcraft.test.ts` checks each panel against the model you see.
+
+</details>
+
+### Measure the PA you built: a mic on the floor, pink noise, the subs lined up
+
+On `/rooms.html`, open a Stage Builder build, press **Test it**, then **Measure**. Press or drag on the floor to set the measurement mic down on its tripod, and press **Pink noise** to play it through the build's own PA. **RTA** shows what the mic hears in 1/3-octave bands. **Transfer** shows the desk's send against the mic: level, coherence and phase. **Subs vs tops** shows the two phase traces and where they cross. The sub channel starts at 0 ms, so the subs land early and the low end is thin. Step **Subs later** until the traces meet: the line says "Subs and tops lined up", and the summed level at the crossover comes up.
+
+<details><summary>More</summary>
+
+- The maths is `@rustybuns/gear/measure` (Sound Guy Simulator's tune step uses it too). The panel is `apps/fm-daw/src/studio/stage-measure.ts`. It reads the boxes from where the stacks stand (`paSources`), the amp channels from `roomCrossover`, and the room's critical distance from its volume and reverb time (`acoustics`). Out of doors there is no reverberant field.
+- It measures when the mic or the delay moves, never per frame and never in the audio thread. The pink noise plays through the build's `PaRoom`, with the sub delay as set.
+- `qstage.state().test.measure` reads the mic, the delay and the alignment. `test/stage-page.test.ts` drags the mic out front, steps the sub delay and checks the sum comes up.
+
+</details>
+
+### A Video screen in a studio room plays the same video for everyone
+
+In a studio room, add a **Video screen** (on a stand) or a **Video wall** (wall-size) from **Add**. Click or tap it, paste a YouTube link or a video file's address, and press **Show it**. Everyone in the room sees the same video at the same second, and someone who comes in later starts at the right spot. **Pause for everyone** stops it for the whole room, and **Play for everyone** starts it again from there. The sound comes from the screen and gets quieter as you walk away. Nothing makes a sound until you have clicked or pressed a key on the page.
+
+<details><summary>More</summary>
+
+- `src/studio/video-screen.ts`. What a screen plays rides the `added` list (`Added.video` in `src/studio/addables.ts`): the source, the room's clock (ms) at the video's second 0, and the second it stopped at when paused. Each page works out the second from the shared clock (`band.clock`) and seeks when it drifts more than 0.35 s.
+- A YouTube frame cannot be a WebGL texture, so its player (`src/dj/youtube.ts`) is laid over the screen with three.js's `CSS3DRenderer` and hidden when the screen faces away, is out of view or is blocked. A video file (.mp4, .webm, https or this site's own path) plays as a `VideoTexture` on the screen and loops. It plays muted until your first press. YouTube waits for that press. Volume is full within 3 m and falls to nothing at 20 m.
+- Agents use `studio_video` (`key`, `link`, `playing`). `qjam.videos()` gives each screen's source, the room's second and the player's. `test/video-screen-journey.test.ts` adds a screen at a laptop's size, puts the fixture clip on it, and checks that a phone-sized page that comes in later plays it at the same second, and that pause stops it on both.
+
+</details>
+
+### The room builder shows where the bass builds up
+
+In the room builder (`/rooms.html`), the **What it sounds like** panel now shows the room's low notes. Each mode is a tick from 20 to 300 Hz: wall to wall in clay, round a corner in grey. Shading marks two sizes that ring at one pitch, and a dashed line marks a stretch where nothing rings. A dashed upright line marks where the modes give way to reverb. Under the chart, eight bars show how loud the lowest eight modes are at the picked seat, with grey stubs for nulls. Pick a seat off the middle of a wall and you get fewer nulls. One line says what to do about it, for example "Your 3.0 × 3.0 m floor stacks two modes at 57 Hz: make one wall longer, or a bass trap in a corner."
+
+<details><summary>More</summary>
+
+- The maths is pure, in `apps/fm-daw/src/studio/sound.ts` next to `acoustics`. `roomModes` gives the axial modes, plus the tangential ones with up to two half waves a side, of the box that the picked spot's space fits in (`spaceAt`). `modeClusters` marks axial modes from two sizes within 5% of each other. `modeGaps` marks neighbours more than 20% apart. `schroeder` is 2000·√(RT60 / V), from the 125 Hz band. `modeLevel` is the cosine product at the seat (ears 1.2 m up), and `modeHint` writes the line. `bass(def, spot)` puts them together. The view is `src/studio/bass-view.ts`, and open-air rooms don't show it. It doesn't change the impulse response.
+- `test/room-modes.test.ts` checks the numbers (34.3, 42.9 and 57.2 Hz for 5 × 4 × 3 m, a cube's stack, 163 Hz for 0.4 s in 60 m³). It also opens the panel at phone size and checks that the keys, off the middle, have fewer nulls than the bass synth near it.
+
+</details>
+
+### The studio room shows one thing at a time; the logo holds the menus
+
+In the studio room, walking around shows only the Qollab logo at the top left, the faces of who is here and your You chip at the top right, and one prompt at the bottom ("E or click: sit at the bass synth"). Press the logo to open one panel with everything else: the apps as candy bars, this room's tools (Add, Sources, Mixer, Decks, Mic, Guitar), Keep that and Record, the room switch, the Green Room and search, then Sound, Settings and Keys. Esc or a click on the room closes it. Sit at an instrument and a small dock comes up at the bottom with the instrument's name, your mic and guitar, the instrument's own button and Keep that / Record. Stand up and it goes.
+
+<details><summary>More</summary>
+
+- The room clock is hidden until the last 15 minutes, then shows at the top in clay. The key hints show on your first visit only; after that they are behind `?`. A status line fades 4 seconds after it changes. The account is in You > Character, sign-out too, so your name shows once.
+- The candy bar is one shared card (`apps/fm-daw/src/candy-bar.ts`): the app's name, its rune and three dots in its colour, what it does, a mini picture, and a graphite to clay or pine teal wipe that slides on hover.
+- The logo menu is `mountShell({ menu })` in `src/shell.ts`; other pages keep their bar. `src/studio/curate.ts` moves the room's own buttons into the menu and the dock. `qjam.screen()` reads it; `test/studio-screen.test.ts` walks, opens the menu, sits and stands at a phone's, a tablet's and a laptop's size.
+
+</details>
+
+### Qollab's logo is the Q Builder chip again, exactly as it was
+
+The Qollab logo is back to the Q Builder's gold circuit-board icon, line for line: gold lines on a clear background, with no tile and no Q. It is the brand's main mark, in the browser tab and the top bar of every Qollab Studio page. The circuit Q is gone. The snare Q is kept for the apps side.
+
+<details><summary>How it works</summary>
+
+- `apps/fm-daw/public/favicon.svg` and `public/brand/qollab-mark.svg` are the exact SVG from `builder.html`'s tab icon; `favicon-32.png` and `favicon-16.png` are rendered from it with `rsvg-convert`.
+- The bar's logo button drops its gold fill (`.qs-logo` in `src/shell.css`) so the gold lines show.
+- The snare Q is `public/brand/qollab-snare-q.svg`.
+
+</details>
+
+### Qollab Studio wears gold: the circuit Q logo, Golden starberry colours and the studio lair
+
+Qollab Studio's logo is now the circuit Q: a small circuit board drawn in graphite on a gold tile, one trace running from pad to pad and out past the corner as the Q's tail. It's in the top bar and the browser tab. Gold is the main colour on every page (the logo, the tab you're on, progress, the main button), and berry red is the small accent for the one thing to press. The new default colour scheme, **Golden starberry**, runs gold, ember orange and berry red across the tracks; Clay and the other presets are still there to pick.
+
+<details><summary>More</summary>
+
+Every dialog, panel, lesson figure, DJ waveform and app card now draws in the same gold and berry. The pages carry a quiet "studio lair" layer of wireframe detail: a starberry hairline along the foot of the top bar, a blinking block caret in the search box, a graphite pointer with a gold edge, a faint gold wire grid under the Green Room with tick marks and a console clock under its panel title, and gold corner brackets that lock onto the logo menu and onto each door lane you point at.
+
+</details>
+
+<details><summary>How it works</summary>
+
+- The colours are `--qs-*` tokens in `apps/fm-daw/src/brand.css`; the preset is `starberry` in `src/scheme.ts` (now `DEFAULT_PRESET`, with the berry `ACCENT`). Hard-coded clay and pine teal are gone from `src/`: dialogs use `var(--qs-main)` with `--qs-on-main` words, and drawings use gold constants (`GOLD`, `COLOR.gold`, `LOOK.goldLit`).
+- The lair kit is in `brand.css`: `--qs-fire`, `--qs-wire` and `--qs-grid` (lay it under a page's background as `var(--qs-grid), var(--qs-bg)`), `.qs-lock` and `.qs-lock-hover` (corner brackets; the host is positioned and `--lock` recolours them), `.qs-ruler`, `.qs-readout`, and the `html` pointer (`public/brand/pointer.svg`). Use at most one of each per page.
+- The logo is `public/brand/qollab-mark.svg`; the tab icon is `public/favicon.svg` with `favicon-32.png` and `favicon-16.png` (the 16 px one drops the pads). The colour mockups are on the owner's canvas "Qollab: the Q Builder chip as the logo, gold sunrise".
+
+</details>
+
+### Q Amp: three more pedals, a clean boost, a ring modulator and a sustainer fuzz
+
+Q Amp's floor has three new pedals, each a well-known circuit drawn as a real board. **Q Boost** is a clean op-amp boost: Gain takes it from 0 to +20 dB, and a tilt after it can lift the lows or the highs. **Q Ring** is a diode-ring modulator: four diodes flip the guitar with a sine carrier, the carrier cancels out, and what is left is the sum and difference tones, metallic and bell-like. Rate moves the carrier from 40 Hz to about 1.3 kHz. **Q Sustain** is a four-transistor fuzz: a lift, two stages that clip through diodes, a tone from mid-scoop to flat, and a recovery stage. Sustain sets how hard the clippers are driven. Each has a second knob on its tile, on its face in the pedal rack and on its box in the gear room: Q Boost's Tilt, Q Ring's Mix (dry to wet) and Q Sustain's Tone, kept with the first and turned live. All three are on the pedal wall, on Q Amp's board and in Q Builder, with their schematics and part swaps. Each has an orderable kit too: open its build sheet for the parts list, the board files and a drill template for a 125B box with three knobs.
+
+<details><summary>More</summary>
+
+- The boards are `apps/fm-daw/circuits/boost.tsx`, `ring.tsx` and `sustain.tsx`, rendered by `scripts/boards.ts` into the circuit JSON the solver reads and the schematic and board pictures. The voicings are `cleanBoost` and `sustainer` in `src/circuit/circuits.ts` and `ringMod` in `src/circuit/effects.ts`.
+- A second knob turns the same pot (RV2) the kit puts on the board, so the sim and the board agree. A pedal names it in `PedalDef.more`, the parts store keeps it in the knob map as `boost.tilt` and the like, and the live rig sets the pot without a rebuild. The defaults are where the pots sat before: Tilt flat, Mix nearly all wet, Tone halfway. Q Sustain's Volume stays near a volt out; the bench turns it.
+- Q Ring's carrier oscillator is off its sim board, as Q Trem's LFO is. In the sim a JFET in a divider across the rails makes it, swept by the rig's sine (control `carrier`), so the carrier is about ±2.5 V.
+- The kits are `circuits/q-boost.tsx`, `q-ring.tsx` and `q-sustain.tsx`, each the sim board inside the shared box (`q-box.tsx`), rendered by `bun scripts/pcb.ts boost ring sustain` with 0 DRC errors on 58 × 68 mm. They are the first three-knob boards: `qBox({ mid })` puts a pot between the two the box always has, so the Level becomes RV3. Q Ring's kit has a real carrier: a triangle oscillator with a Rate pot (about 46 Hz to 1.3 kHz), rounded into a near-sine by two diodes. Q Boost's Gain is 10k plus a 250k audio pot, a little hotter at the top than the sim.
+- `test/bench.test.ts` puts each board on the bench at every knob down, centred and up. `test/effects.test.ts` plays the riff through Q Ring in Q Amp and checks it sounds different from the plain amp, and turns each second knob end to end: Tilt down lifts 110 Hz against 2.5 kHz. `test/rack-page.test.ts` turns Tilt on the rack while the riff plays and hears the lows and highs trade places (about 17 dB through Q Clean T, `qamp.balance()`: the output's lows over highs less the input's).
+
+</details>
+
+### Eurorack builder: plan a rack at true size, try the demo wall, hear it
+
+A Eurorack planner at `/eurorack.html` works like a music shop's try-it wall. Pick a case (a skiff with one row of 84 HP, the gear room's two rows of 84, a desk with three rows of 104, a wall case with two rows of 126) and a supply. Then put the sound wall's twelve modules, or blank panels, on its rows. Each panel is drawn at true size: rows 133.35 mm apart, 128.5 mm panels, 1 HP = 5.08 mm, rail screws where Doepfer's spec puts them. Knobs, jacks and labels sit where the boards put them. Drag a module along the HP grid, cable jack to jack, and turn the knobs. The side panel shows each row's HP and each rail's draw against the supply, with a mark at 80% for a fifth spare. It also shows the bus headers, the depth behind the panel, and in words anything that won't work. **Hear** plays the plan on the sound wall's own engine, so a patch sounds as it does in the gear room, and the letter row plays Q Keys. The **demo wall** has five cases that are patched and ready: First voice, Acid line, Echo and chorus, Random melody and Wobble drone. Three lessons teach planning a first skiff, patching a voice and budgeting a full case's power. The live room, the default studio, has the same wall at true size down its left wall. Any room can add it from the catalog, and a click on it opens the builder.
+
+<details><summary>More</summary>
+
+- The format, the cases and supplies, and each module's power, are in `apps/fm-daw/src/wall/eurorack.ts`. Power comes from each chip's datasheet supply current at ±12 V, typical and most, plus 1 mA a rail for bias, and a rack is planned on the most (`CHIP_DRAW` says where each number is from, and marks the estimates). The 10-pin and 16-pin header pinouts are there too. `check`, `addModule`, `addCable` and `toSpec` (the plan as the engine's `WallSpec`) are pure.
+- The demos are `src/wall/eurorack-demos.ts`. `test/eurorack.test.ts` plays every one through `renderWall` and checks that it fits and stays under its supply.
+- The page is `src/eurorack/main.ts`, the lessons `src/eurorack/lessons.ts` (`?lesson=rack-plan|rack-voice|rack-power`), and `?demo=acid-line` opens a demo. A rack goes in a link (Copy link) or a CSV. `window.qrack` and the `rack_*` commands drive it.
+- The studio's wall is `src/studio/eurorack-wall.ts`. It is the catalog's `eurorack-wall` (`opens`: a click on the model opens its app). The live room has it in its own `added`, which `roomWith` keeps next to the sesh's. Its cases are drawn by `src/eurorack/face.ts`, which the demo wall's pictures use too.
+- Licences: the modules are our own boards. The page's "Open source and licences" fold lists the open-hardware designs we read, with their licences (CC-BY-SA, MIT, CERN-OHL-S, public domain), and what reusing each would oblige.
 
 </details>
 
@@ -1369,7 +1991,7 @@ Plug a guitar into input 2 of an 8-in interface and Qollab Studio hears it. Pres
 
 ### Build your own deck face on the QDJs
 
-Each QDJs deck is a control surface. Press **Edit layout** (the pencil over a deck) and the controls stop playing. Drag one to move it, pull its corner to resize it, or press its × to take it off. A control you took off waits in the tray: drag it back onto the deck, or press it to put it back where it was. **Reset** brings back the default deck. Both decks share one layout. It is kept on your account when you are signed in, so it follows you to any device, and in this browser when you are not.
+Each QDJs deck is a control surface. Press **Edit layout** (the pencil over a deck) and the controls stop playing. Drag one to move it (the one you moved last sits on top, so a control dropped on another is the one a press takes), pull its corner to resize it, or press its × to take it off. A control you took off waits in the tray: drag it back onto the deck, or press it to put it back where it was. **Reset** brings back the default deck. Both decks share one layout. It is kept on your account when you are signed in, so it follows you to any device, and in this browser when you are not.
 
 <details><summary>More</summary>
 
@@ -1377,6 +1999,43 @@ Each QDJs deck is a control surface. Press **Edit layout** (the pencil over a de
 - MIDI learn pairs a controller with a signal (`A: play`), not with a spot on the screen, so a pairing keeps working wherever the control sits. Pairings learned before this move across once.
 - One guard (`DeckLayout`) reads a layout in the browser and on the Worker (`GET`/`PUT /deck-layout`, `src/layout-store.ts`). A layout of the wrong shape reads as the default.
 - `qdecks.layout()` and `qdecks.editLayout(side, on)` are for probes. `test/deck-layout.test.ts` moves PLAY in Edit layout, reloads, and checks that PLAY stayed where it was put and still plays.
+
+</details>
+
+### Leave the QDJs decks
+
+**Leave the decks** sits at the bottom right of the decks. On a phone it is a bar along the bottom that stays in reach as you scroll. Press it and the page asks "Leave the decks? Your music keeps playing.", with **Leave** and **Stay**. Esc and the × at the top ask the same question. A second Esc, or Enter, leaves, so you can leave from the keyboard quickly.
+
+<details><summary>More</summary>
+
+- Leaving only hides the decks. A playing deck plays on, and in a room the PA still carries it. The ask is in the page, never a browser dialog (`asking` in `apps/fm-daw/src/dj/panel.ts`).
+- `test/dj-leave-page.test.ts` presses Leave, then Stay, then Leave and Leave, and then Esc twice.
+
+</details>
+
+### Build your own mixer face on the QDJs
+
+The Qone mixer is a control surface too. Press **Edit layout** (the pencil over the mixer) and its controls stop working while you move them. Drag one to move it, pull its corner to resize it, or press its × to take it off. Take it back from the tray, as on the decks. **Reset** brings back the mixer as it was. The mixer's layout is its own, kept on your account when you are signed in and in this browser when you are not. On a phone the mixer is scaled to the screen's width, and the page scrolls down. On a short, wide screen, like a 1280 × 720 laptop, the default mixer is a shorter one that fills its room: each channel's EQ sits two knobs to a row and the faders are shorter. A layout you saved stays as you left it.
+
+<details><summary>More</summary>
+
+- Every control is a signal (`ch2-fader`, `ch1-low`, `f1-freq`, `crossfader`, `master`, and more), listed in `apps/fm-daw/src/dj/mixer-surface.ts`. The default layout is the face as it stood before, measured at 1440 × 1000. The black panel, the filters' frames and the crossfader's bed are plates: they move like controls and sit under them.
+- The short default is `MIXER_SHORT` (486 × 460 mixer px, #7470). The face shows it while the layout is still a default (never moved, or Reset) and it draws at least 5% bigger than the tall one. Then a face sized to its lowest control fills the room. Any edit starts from the face you see.
+- The deck and the mixer share one kit. `surface()` in `src/dj/surface.ts` makes the signals, guard and default for each, and `keepLayout` and `mountSurface` in `src/dj/surface-face.ts` keep a layout and draw its editor. The guard reads a layout on the Worker too (`GET`/`PUT /mixer-layout`).
+- MIDI learn pairs a mixer control by its signal (`mixer: ch2-fader`, a switch's positions `mixer: ch2-xf: OFF`). Pairings learned before this move across once. The sound and the 3D mixer are unchanged.
+- `qdecks.mixerLayout()` and `qdecks.editMixer(on)` are for probes. `test/mixer-layout.test.ts` drops channel 2's fader onto channel 3's in Edit layout, reloads, and checks that it stayed where it was put, on top: a drag there turns channel 2 down and leaves channel 3 alone.
+
+</details>
+
+### Drive the QDJs decks from a phone or tablet
+
+Open **Deck remote** (a door on every Qollab Studio page, `/surface.html?room=<sesh>`) on a phone or tablet in the same room. Pick deck A or B, and its PLAY, CUE, SYNC, hot cues and 4-beat jumps are big pads under your thumb. The track's name, its time, its tempo and key, and its waveform show on top. A press plays on the deck where the DJ loaded it, the way MIDI does. Only people the host lets play the decks can drive them. Everyone else sees the pads greyed out. **Edit layout** works here too, and the remote keeps its own layout in that browser.
+
+<details><summary>More</summary>
+
+- The remote sends the same `press` a hand on someone else's deck sends, over the room socket, to the deck's player. The World checks it with the spin rules (`mayDeck`), as it does a press from the decks. Nothing new goes over the wire.
+- It offers only the signals a press carries (`REMOTE_SIGNALS` in `apps/fm-daw/src/dj/remote-surface.ts`). Loops, the tempo fader and the platter stay on the decks for now.
+- `qsurface.state()` is for probes. `test/deck-remote-journey.test.ts` has a DJ page with a track on deck A and a phone page that presses PLAY, and checks that the deck plays. It then checks the remote at phone, tablet and laptop sizes.
 
 </details>
 
@@ -1419,6 +2078,26 @@ You can use the docs site with only a screen reader and a keyboard. It has readi
 <details><summary>More</summary>
 
 Our aim is WCAG 2.2 AA. The reading settings and the theme are also WebMCP tools, and thus an agent can change them for you. [ACCESSIBILITY.md](ACCESSIBILITY.md) tells you what is covered and how to report a barrier.
+
+</details>
+
+### Caves you walk down into, on real underground ground
+
+In Mythic Masters, each playable region has a cave mouth on its open ground. Walk in and you go down through 3 to 6 chambers. You wade a pool, push through a squeeze and drop off a ledge into the deepest chamber, where the region's wild ones wait a level or two higher beside a cache. A long slope takes you back up.
+
+<details><summary>More</summary>
+
+`src/world/caves.ts` is a pure layout, seeded from the region's number. Chambers are discs and tunnels are lines, and each has its own floor height. A step climbs no more than 45 cm and drops any distance, so a ledge goes one way only. Each region has its own theme: a bog-iron mine, a coal seam with rails and carts, a talus cave, a lava tube with a skylight, a sea cave with a wreck, a slot canyon mine, a drowned sinkhole and a show cave. `src/world/cave-view.ts` draws it. Agents use `world.enterCave(id)`, `standCave(x, z)` and `state().cave`.
+
+</details>
+
+### Q Builder: one mode at a time, the whole width each
+
+Q Builder has a rail of four modes on the left: Signal (the scope), Circuit (the schematic you click to swap parts), Edit (add, remove or rewire parts, on a card that floats over the schematic so you see what you change; fold it to its title) and PCB (the board from its Gerbers, Print, the kit, and Remake in tscircuit). Pick one and it fills the page beside the rail. The page opens on the mode you used last. On a phone the rail is a row above the panel.
+
+<details><summary>More</summary>
+
+`apps/fm-daw/src/builder/main.ts`. The rail is a tablist: the arrow keys walk it. Agents use `qbuilder.mode("signal" | "circuit" | "edit" | "pcb")` and `qbuilder.state().mode`.
 
 </details>
 
@@ -1474,3 +2153,30 @@ To run them from source, see [EXAMPLES.md](EXAMPLES.md). It has two lines for ea
 - [notes/ROADMAP.md](notes/ROADMAP.md): the resource matrix, and the build order for what is built and what is not
 - [notes/INBOUND_TCP_GRPC.md](notes/INBOUND_TCP_GRPC.md): raw TCP and gRPC into Workers (Cloudflare beta, 2026-11-19), its Pro-zone cost gate, and where it would help (codeSplitter over ssh first)
 
+
+### The Event Planner is its view, full window, with everything else a button away
+
+On `/rooms.html`, the 3D view (or the blueprint) fills the window under the bar. **Add piece** opens the build tools in a modal: walls, doorways, windows, booths, seats, furniture, paint, the PA, turn, remove and furnish, each with what it does. Pick one and the modal closes, and the tool you hold shows beside it (press it to put it down). Down the right, **Event**, **Sound**, **PA**, **Size** and **Room** open one full-page sheet with a tab each. Each panel's sections are tabs down its side, so one small part shows at a time. The Event tab opens on its name, start time and going live.
+
+<details><summary>More</summary>
+
+- The page is `apps/fm-daw/rooms.html` and `src/studio/page.ts` (`renderTools`, `renderPanels`, `sections`). A panel's sections are cut at its headings after each redraw, so the panels keep drawing their HTML as before.
+- The plan lesson's steps point at Add piece, at the PA button or at the right sub-tab while what they name is out of sight.
+- `test/rooms-full-view.test.ts` opens Add piece and both kinds of tabs at a laptop and a phone size.
+
+</details>
+
+### Two hands on one knob end on the same value for everyone
+
+In a Qollab Studio sesh, two people can turn the same knob at the same moment. Every screen now ends on the same value. The later turn wins, on the sesh's shared clock. For two turns at the same moment (within about 10 ms), the person higher in the room's **queue order** wins. The queue starts as the order people joined. The maker or a leader drags people up and down by the grip in the People panel (or uses the arrow keys on it). On a phone or tablet, where drag does not work on touch, each person has up and down buttons instead. The room keeps the order with its grants.
+
+<details><summary>More</summary>
+
+- `src/stamps.ts`: each last-writer-wins edit (a knob, a global, a track's mute, solo or name, an EQ, a track's notes or automation) carries `{ at, rank }`. `apply` (src/project.ts) puts an edit on only if its stamp beats the one kept for that thing, so the World and every page agree whatever order the edits arrive in.
+- The queue order is `order` in the grants (src/grants.ts). The World puts a stamp's rank back to its maker's real place if the stamp claims a higher one. The World drops the stamps when the room empties, so the saved song does not grow.
+- The World also puts a stamp's time back to now if it is more than a second (`JUMP_MS`, the clock's error) ahead of the shared clock, so a page can't hold a knob with a time from the future. The World reads the leader's clock from its last answer to a ping. With no leader in, it uses its own clock.
+- Edits are stamped only after the page's clock has synced. The desk, the jam room, the gear room's mixer, the phone remote and agents all stamp their own edits. The remote and the gear room keep the shared clock only for the stamps.
+- `test/world-fuzz.test.ts`: eight seeds with every player on one knob, and one where the maker reorders the queue mid-sesh.
+- `test/agent-stamps.test.ts`: an agent turns a knob first but its edit arrives last, and the World, the page and the agent all keep the page's later turn.
+
+</details>

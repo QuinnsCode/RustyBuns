@@ -8,12 +8,13 @@ What we are not doing: copying products. We name a circuit by what it does ("two
 
 ## 1. More parts in the solver
 
-The solver knew R, C, V, diode, op-amp and 12AX7. Almost every classic pedal and amp needs only a few more. The first six rows are in (#4826): `BJT`, `JFET`, `L`, `Pot` (`Circuit.setPot` and `Rig.setPot` turn it live, gliding over 10 ms), `LDR` and `OTA` in `mna.ts` and `circuit.rs`, with their textbook numbers in `test/circuit.test.ts`. In TypeScript only (not `circuit.rs` yet) there is also a rail-less op-amp and a `VarR`: a resistor a control moves (a rig `Mod`: an LFO or the signal's envelope), standing in for a JFET's channel, an LDR under a lamp or LED, or a pot under a foot. The effects in `src/circuit/effects.ts` use them:
+The solver knew R, C, V, diode, op-amp and 12AX7. Almost every classic pedal and amp needs only a few more. The first six rows are in (#4826): `BJT`, `JFET`, `L`, `Pot` (`Circuit.setPot` and `Rig.setPot` turn it live, gliding over 10 ms), `LDR` and `OTA` in `mna.ts` and `circuit.rs`, with their textbook numbers in `test/circuit.test.ts`. There is also a `VarR`: a resistor a control moves (a rig `Mod`: an LFO or the signal's envelope), standing in for a JFET's channel, an LDR under a lamp or LED, a pot under a foot, or, as a `switch`, a CD4066 or CD4053's channel (its Ron above half the supply, 1 GΩ below). It and the rig's mods are in Rust too (#7679); a rail-less op-amp is still TypeScript only. The effects in `src/circuit/effects.ts` use them:
 
 | Part | Model | What it opens up |
 |---|---|---|
 | **BJT** (silicon and germanium) | Ebers-Moll, with leakage for germanium | Transistor fuzzes, boosts, treble boosters, the wah's gain stages, ladder filters |
 | **JFET** | Square-law with a triode region | Phaser stages (a JFET as a voltage-controlled resistor), clean boosts, "amp in a box" drives |
+| **MOSFET** (N and P; BS170, 2N7000, BS250) | Square law with λ and a triode region, gate draws nothing (#7677). A CD4069UB or CD4049UB gate is a P + N pair | MOSFET boosts, CMOS-inverter fuzzes and overdrives |
 | **Inductor** | Companion model like the capacitor, with its wire resistance | The wah (a 500 mH inductor sets its peak), passive tone filters, the output transformer later |
 | **Pot** | Two resistors with a wiper and a taper (linear, log, reverse log) | Every knob becomes a real part on the board, and an expression pedal is a pot |
 | **LDR + lamp or LED** | Resistance that follows light, with slow, lopsided timing | Optical tremolo, the "throbbing" four-stage vibe, optical compressors |
@@ -105,7 +106,7 @@ Done in #4831: every circuit is a board in `circuits/`, the netlist is read from
 
 - **Every circuit is a `.tsx` board.** The netlist is derived from it, never written twice. Tests check each board plays like its voicing.
 - **A board view in Q Amp:** the schematic and the PCB of the pedal you are playing, its tube or diodes glowing with the signal.
-- **Swap parts and hear it.** Real kit builders put sockets on the clipping diodes and some capacitors so they can try parts. Our board view does the same: click the clipper socket, pick silicon, germanium, Schottky, LED, MOSFET or none, and hear it while you play. Change a capacitor to tighten the lows. Each change is saved as your version of the board.
+- **Swap parts and hear it.** Real kit builders put sockets on the clipping diodes and some capacitors so they can try parts. Our board view does the same: click the clipper socket, pick silicon, germanium, Schottky, LED, MOSFET, a Zener pair or none, and hear it while you play. Change a capacitor to tighten the lows. Each change is saved as your version of the board.
 
 ## 8. From the screen to your hands
 
@@ -169,7 +170,7 @@ Those are at 48 kHz; at 96 and 192 kHz the cost per sample stays within 10% (ove
 - **Rust is only 1.5× the TypeScript.** Bun's JIT does well on this flat f64 loop; the cost is in the algorithm, not the language. Most of it is the Newton loop: for each iteration it builds the ports' Jacobian as a dense `ports³` product, though most entries are zero.
 - **Why the M7 misses:** the same f64 code on a 480 MHz M7 runs at about one instruction per cycle against the M1's four or more, its f64 unit is slower than its f32 one, and `exp` (every diode, every iteration) is in software. That is 3 to 6 times the M1's cycles: 8,000 to 15,000 for Q Drive at 48 kHz on average, and real time is set by the hard samples (18 iterations, about 4 times the mean). A board run would only confirm it, so we didn't build for `thumbv7em-none-eabihf` (the crate needs `std` today, and a board is the owner's to buy).
 - **A Cortex-A board fits:** a Pi-class Cortex-A72 at 1.5 GHz is about a third of an M1 core, so Q Drive at 4× (192 kHz) takes about 2.5 µs of its 5.2 µs, with room for one pedal but not a tube amp behind it.
-- **Not in Rust yet:** Q Phase, Q Vibe, Q Wah, Q Envelope and Q Octave (a rail-less op-amp), Q Trem and Q Squeeze (`VarR`). In TypeScript they cost 170 ns (Q Trem) to 2,430 ns (Q Octave) per sample.
+- **Not in Rust yet:** Q Phase, Q Vibe, Q Trem, Q Wah, Q Envelope, Q Octave and Q Ring (a rail-less op-amp, #7934). Q Squeeze (`VarR` on an envelope mod) plays in Rust since #7679. In TypeScript the seven cost 170 ns (Q Trem) to 2,430 ns (Q Octave) per sample.
 - **To fit an M7** (#5109): a sparse Jacobian, a cap on iterations per sample, an f32 build, then `no_std` and a cycle count on a board.
 
 ### Fitting a Cortex-M7: the first two steps (#5109)
@@ -225,6 +226,7 @@ Closing the loop (record a built board, compare it with the sim) waits for board
 - **Q Germ turns its PNPs over:** the sim's ground is 9 V on the board and its V_NEG is ground, so it runs off a normal negative-ground adapter with no op-amp. RV1 is a Fuzz rheostat ahead of C2, and the sim's board is the one with it full up.
 - **Q Phase and Q Vibe are the densest boards (48 parts).** They only fit with their resistors standing up (0.1 in legs) and their film caps on a slim 5 mm outline (`AXIAL_SHORT`, `FILM_SHORT`).
 - **Not done yet:** `test/circuit.test.ts` doesn't read these boards back against their voicings the way it does the first four.
+- **Q Boost, Q Ring and Q Sustain (#7593) are three-knob boards.** `qBox({ mid })` adds RV2 between Drive and Level, 19 mm apart along the top edge, with the LED and DC-jack pads just below the gaps; the Level takes RV3 and the drill template draws all three. Q Ring's TL074 holds the sim's four op-amps, and its carrier is a TL072 triangle `lfo()` whose peaks R10 and two 1N4148s round into a near-sine, lifted ×4.3 by the TL074's third amp. Q Sustain needs `AXIAL_SHORT` and `FILM_SHORT` to fit its 64 parts.
 
 ### How far a build may sound from the sim (#4939)
 

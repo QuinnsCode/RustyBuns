@@ -94,5 +94,5 @@ export function closest(word: string, known: string[]): string | undefined {
     }
     return row[b.length]!;
   };
-  return known.map((k) => [k, d(word, k)] as const).filter(([, n]) => n <= 2).sort((a, b) => a[1] - b[1])[0]?.[0];
+  return known.flatMap((k) => { const n = d(word, k); return n <= 2 ? [[k, n] as const] : []; }).sort((a, b) => a[1] - b[1])[0]?.[0];
 }

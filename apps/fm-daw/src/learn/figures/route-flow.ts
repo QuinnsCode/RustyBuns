@@ -57,9 +57,9 @@ export const mount: MountFigure = (el, { still }) => {
     const scale = Math.min((pw - 20) / Math.max(need, OURS, 0.4), 260), cu = Math.min(12, Math.max(4, 0.035 * scale * 3)), x = px + 10;
     let y = py + 17;
     g.fillStyle = LOOK.ink; font(g, 12, 700); g.fillText("A trace, cut across (thickness not to scale)", x, y);
-    y += 16; font(g, 11, 600); g.fillStyle = LOOK.clayLit;
+    y += 16; font(g, 11, 600); g.fillStyle = LOOK.goldLit;
     g.fillText(`needed: ${mmText(need)} for ${amps.toFixed(2)} A at ${rise} °C`, x, y);
-    y += 6; g.fillStyle = LOOK.clay; g.fillRect(x, y, need * scale, cu);
+    y += 6; g.fillStyle = LOOK.gold; g.fillRect(x, y, need * scale, cu);
     y += cu + 6; g.fillStyle = LOOK.pine; g.fillRect(x, y, OURS * scale, cu);
     y += cu + 13; g.fillText(`ours: ${OURS.toFixed(2)} mm, carries ${ourAmps.toFixed(2)} A`, x, y);
     g.fillStyle = LOOK.dim; font(g, 11, 500);
@@ -74,7 +74,7 @@ export const mount: MountFigure = (el, { still }) => {
       { label: "Temperature rise", min: 5, max: 40, step: 1, value: 10, show: (v) => `${v} °C` },
     ],
     legend: [
-      { color: LOOK.clayLit, text: "the signal, now", mark: "line" },
+      { color: LOOK.goldLit, text: "the signal, now", mark: "line" },
       { color: "rgba(201,138,75,.8)", text: "top copper", mark: "line" },
       { color: "rgba(91,143,214,.8)", text: "bottom copper", mark: "line" },
       { color: LOOK.pad, text: "pad (square: pin 1)", mark: "band" },

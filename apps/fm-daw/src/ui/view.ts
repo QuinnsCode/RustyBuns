@@ -63,10 +63,11 @@ export const inView = (n: Note, v: View) => n.s < v.from + v.span && n.s + n.l >
  */
 export function windowNotes(notes: Note[], v: View): { notes: Note[]; back(edited: Note[]): Note[] } {
   const origin = new Map<Note, Note>();
-  const shown = notes.filter((n) => inView(n, v)).map((n) => {
+  const shown = notes.flatMap((n) => {
+    if (!inView(n, v)) return [];
     const w = { ...n, s: n.s - v.from };
     origin.set(w, n);
-    return w;
+    return [w];
   });
   return {
     notes: shown,

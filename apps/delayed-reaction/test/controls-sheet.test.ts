@@ -55,7 +55,8 @@ for (const [w, h] of [[1280, 720], [1024, 768], [768, 1024]]) {
 }
 
 test("on a phone held upright the header stays pinned at the top while the sheet scrolls", async () => {
-  const s = await sheet(390, 844, true);
+  // A small phone: on a 390 x 844 one the sheet now fits whole (a touch screen has no Keyboard channel), so nothing scrolls.
+  const s = await sheet(360, 640, true);
   const m = await s.read<{ scrolled: number; top: number }>(`(async () => {
     const card = document.querySelector(".gc-dialog .gc-card");
     card.scrollTop = 1e5;
@@ -95,6 +96,17 @@ for (const [w, h] of [[390, 844], [844, 390], [1280, 720]]) {
   });
 }
 
+test("on a touch screen there is no Keyboard channel, and on a phone on its side both columns end level", async () => {
+  const s = await sheet(844, 390, true);
+  const m = await s.read<{ keys: number; left: number; right: number }>(`(() => {
+    const at = (q) => document.querySelector(".gc-dialog " + q).getBoundingClientRect();
+    return { keys: at('.gc-sec[data-sec="keys"]').height, left: Math.round(at('.gc-sec[data-sec="music"]').bottom), right: Math.round(at(".gc-reset").bottom) };
+  })()`);
+  expect(m.keys).toBe(0);
+  expect(Math.abs(m.left - m.right)).toBeLessThanOrEqual(1);
+  await s.close();
+});
+
 test("on a phone on its side the sheet shows down to Reset without a scroll", async () => {
   const s = await sheet(844, 390, true);
   const m = await s.read<{ bottom: number; vh: number; scroll: number }>(`(() => {
@@ -103,5 +115,33 @@ test("on a phone on its side the sheet shows down to Reset without a scroll", as
   })()`);
   expect(m.bottom).toBeLessThanOrEqual(m.vh);
   expect(m.scroll).toBe(0);
+  await s.close();
+});
+
+test("on a phone on its side the maker plate sits beside Music, over Reset, all on the first screen", async () => {
+  const s = await sheet(844, 390, true);
+  const m = await s.read<{ plate: number[]; music: number[]; reset: number[]; vh: number }>(`(() => {
+    const at = (q) => { const r = document.querySelector(".gc-dialog " + q).getBoundingClientRect(); return [r.top, r.bottom, r.left, r.width]; };
+    return { plate: at(".dr-maker"), music: at('.gc-sec[data-sec="music"]'), reset: at(".gc-reset"), vh: innerHeight };
+  })()`);
+  expect(m.plate[3]).toBeGreaterThan(0);
+  expect(m.plate[2]).toBeGreaterThan(m.music[2]); // the right column
+  expect(m.plate[0]).toBeGreaterThanOrEqual(m.music[0] - 1); // level with Music's top
+  expect(m.plate[1]).toBeLessThanOrEqual(m.reset[0]); // over Reset
+  expect(m.reset[1]).toBeLessThanOrEqual(m.vh);
+  await s.close();
+});
+
+test("on a phone held upright each channel is one plate, and the sheet shows down to the maker plate without a scroll", async () => {
+  const s = await sheet(390, 844, true);
+  const m = await s.read<{ head: number[]; plate: number[]; bottom: number; vh: number }>(`(() => {
+    const sec = document.querySelector('.gc-dialog .gc-sec[data-sec="lookX"]');
+    const h = sec.querySelector(".gc-sec-h"), b = sec.querySelector(".gc-sec-b");
+    return { head: [getComputedStyle(h).borderTopWidth, getComputedStyle(b).borderTopWidth].map(parseFloat), plate: [parseFloat(getComputedStyle(sec).borderTopWidth)],
+      bottom: document.querySelector(".gc-dialog .dr-maker").getBoundingClientRect().bottom, vh: innerHeight };
+  })()`);
+  expect(m.head).toEqual([0, 0]); // the strip and the rows have no plates of their own
+  expect(m.plate[0]).toBeGreaterThan(0); // the channel is the plate
+  expect(m.bottom).toBeLessThanOrEqual(m.vh);
   await s.close();
 });

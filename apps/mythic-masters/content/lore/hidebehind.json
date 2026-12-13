@@ -1,0 +1,81 @@
+{
+  "id": "hidebehind",
+  "fate": "missing",
+  "cave": {
+    "region": "great-north-woods",
+    "how": "Nobody has put it anywhere. The Underkin think it follows the headcount down the talus cave."
+  },
+  "docs": [
+    {
+      "id": "camp-tale",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Lumberjacks of the northern camps",
+      "title": "The one that stands behind you",
+      "when": "Told in camps, written down in 1910",
+      "text": "Lumberjacks told the new men of the hidebehind, a thing that is always behind a tree. You turn and it moves behind another. No one has seen one. It takes men who walk alone. Why the lost men never come back is the tale. William Cox set it down in 1910 with the other fearsome creatures of the lumber camps. It was a joke on the cook's boy and a warning against walking alone at dusk.",
+      "sources": [
+        "William T. Cox, Fearsome Creatures of the Lumberwoods (1910)"
+      ]
+    },
+    {
+      "id": "vale-count",
+      "kind": "note",
+      "from": "institute",
+      "by": "Toby Reyes",
+      "title": "Field note, camp count",
+      "when": "Night two",
+      "text": "Camp count. Eleven went in. Eleven came out. At the gate the count was twelve. I counted again. Eleven. Dr. Vale says the first count was a slip. I wrote it down anyway. Nobody can say who stood behind me. I did not turn. The ranger says that is the right answer."
+    },
+    {
+      "id": "pruitt-headcount",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Pruitt, surveyor",
+      "title": "Headcount variance, talus cave",
+      "when": "Shift 3",
+      "text": "Headcount at the cave mouth was ten. Headcount at the first chamber was eleven. Headcount at the second chamber was ten. No person was added. No person was lost. Variance recorded. Crews now go in pairs. Crews no longer face the tunnel wall. Variance has not recurred in pairs."
+    },
+    {
+      "id": "behind-song",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Granny Tallow",
+      "title": "Do not turn",
+      "when": "Sung in pairs, shoulder to shoulder",
+      "text": "There is one more in the line than the line.\nIt keeps the count and it does not take it.\nTurn and it goes behind the nearest rock.\nWe say good evening to the dark behind us.\nWe call it Back Neighbour and it does not say its name.\nCount it ten. Count it eleven. Never turn to check."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Hidebehind.jpg",
+      "what": "The hidebehind, from Fearsome Critters by Margaret Ramsay Tryon",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Hidebehind.jpg",
+      "artist": "Margaret Ramsay Tryon",
+      "license": "Public domain"
+    },
+    {
+      "file": "File:Great North Woods - New Hampshire.jpg",
+      "what": "The Great North Woods of New Hampshire",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Great_North_Woods_-_New_Hampshire.jpg",
+      "artist": "Will leavitt",
+      "license": "CC BY-SA 4.0"
+    }
+  ],
+  "ties": [
+    {
+      "org": "underkin",
+      "how": "House name Back Neighbour. They go in pairs and wish it good evening."
+    },
+    {
+      "org": "deepcut",
+      "how": "Recorded a headcount variance in the talus cave. Crews now go in pairs."
+    },
+    {
+      "org": "institute",
+      "how": "Toby Reyes counted eleven at the gate where there were twelve."
+    }
+  ]
+}

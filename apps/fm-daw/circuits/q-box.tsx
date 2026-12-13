@@ -45,6 +45,12 @@ export interface Pedal {
   drive: { ohms: string; part: string };
   /** The Level pot (default 100k, audio taper). Bigger loads a high-impedance tone node less. */
   level?: { ohms: string; part: string };
+  /**
+   * A third knob, RV2, for a pedal with two of its own (Q Boost's Tilt, Q Ring's Mix, Q Sustain's Tone): the three
+   * pots go in a row along the top edge, 19 mm apart, RV2 in the middle, the LED and DC-jack pads just below the gaps (a pot keeps 3 mm clear round its legs).
+   * The Level pot then takes RV3. The pedal's traces wire RV2's pins.
+   */
+  mid?: { ohms: string; part: string };
   /** Board size in mm (default 58 × 68, inside a 125B box). */
   size?: [number, number];
   /** Space the packer leaves between parts, mm (default 1.5). */
@@ -56,7 +62,7 @@ export interface Pedal {
 }
 
 export function qBox(p: Pedal) {
-  const used = new Set<string>(["RV1"]);
+  const used = new Set<string>(p.mid ? ["RV1", "RV2"] : ["RV1"]);
   // Names inside nested fragments count too (a pedal's `lfo()` parts).
   const scan = (nodes: ReactNode): void => {
     for (const c of Children.toArray(nodes)) {
@@ -78,14 +84,18 @@ export function qBox(p: Pedal) {
   const level = p.level ?? { ohms: "100k", part: "Alpha 16mm 100k A" };
   const [w, h] = p.size ?? [58, 68], film = p.film ?? FILM;
   const pin = (name: string, label: string) => `.${name} > .${label}`;
+  // Two knobs sit either side of the LED; three go in a row, the LED below the gap left of the middle one, the
+  // DC-jack pads below the gap right of it, clear of the pots' 16 x 6 mm courtyards.
+  const knobX = p.mid ? 19 : 12, led: [number, number] = p.mid ? [-9.5, 23] : [0, 29], dc: [number, number] = p.mid ? [9.5, 23] : [-24, 29];
   return (
     <board width={`${w}mm`} height={`${h}mm`} pcbPack pcbPackGap={`${p.gap ?? 1.5}mm`} preflightRoutingCheckPolicy="none" minViaHoleDiameter="0.3mm" minViaPadDiameter="0.6mm">
       {p.parts}
       <capacitor name={OUT_CAP} capacitance="1uF" footprint={film} />
 
       {/* Knobs on the top edge: their legs place the holes in the drill template. */}
-      <potentiometer name="RV1" maxResistance={p.drive.ohms} pinVariant="three_pin" manufacturerPartNumber={p.drive.part} footprint={POT} pcbX={-12} pcbY={29} />
-      <potentiometer name={LEVEL} maxResistance={level.ohms} pinVariant="three_pin" manufacturerPartNumber={level.part} footprint={POT} pcbX={12} pcbY={29} />
+      <potentiometer name="RV1" maxResistance={p.drive.ohms} pinVariant="three_pin" manufacturerPartNumber={p.drive.part} footprint={POT} pcbX={-knobX} pcbY={29} />
+      {p.mid ? <potentiometer name="RV2" maxResistance={p.mid.ohms} pinVariant="three_pin" manufacturerPartNumber={p.mid.part} footprint={POT} pcbX={0} pcbY={29} /> : null}
+      <potentiometer name={LEVEL} maxResistance={level.ohms} pinVariant="three_pin" manufacturerPartNumber={level.part} footprint={POT} pcbX={knobX} pcbY={29} />
 
       {/* Power: 9 V centre-negative, a series diode so a wrong adapter does nothing. */}
       <diode name={SUPPLY} manufacturerPartNumber="1N5817" footprint={AXIAL} />
@@ -96,13 +106,13 @@ export function qBox(p: Pedal) {
       <capacitor name={BIAS_CAP} capacitance="22uF" polarized footprint={ELECTROLYTIC} />
       <resistor name={PULLDOWN} resistance="1M" footprint={AXIAL} />
       <resistor name={LED_R} resistance="4.7k" footprint={AXIAL} />
-      <chip name="LED1" manufacturerPartNumber="5mm red LED" footprint="pinrow2" pcbX={0} pcbY={29}
+      <chip name="LED1" manufacturerPartNumber="5mm red LED" footprint="pinrow2" pcbX={led[0]} pcbY={led[1]}
         pinLabels={{ pin1: "A", pin2: "K" }} />
 
       {/* Wire pads: input and output jacks, DC jack, footswitch. */}
       <chip name="J1" footprint="pinrow2" pcbX={26} pcbY={10} pcbRotation={90} pinLabels={{ pin1: "TIP", pin2: "SLEEVE" }} />
       <chip name="J2" footprint="pinrow2" pcbX={-26} pcbY={10} pcbRotation={90} pinLabels={{ pin1: "TIP", pin2: "SLEEVE" }} />
-      <chip name="J3" footprint="pinrow2" pcbX={-24} pcbY={29} pinLabels={{ pin1: "POS", pin2: "NEG" }} />
+      <chip name="J3" footprint="pinrow2" pcbX={dc[0]} pcbY={dc[1]} pinLabels={{ pin1: "POS", pin2: "NEG" }} />
       <chip name="J4" footprint="pinrow9" pcbX={0} pcbY={-(h / 2 - 3)} manufacturerPartNumber="3PDT footswitch"
         pinLabels={{ pin1: "A1", pin2: "A2", pin3: "A3", pin4: "B1", pin5: "B2", pin6: "B3", pin7: "C1", pin8: "C2", pin9: "C3" }} />
 

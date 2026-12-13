@@ -1,7 +1,7 @@
 // A player goes to eqosys and comes back: the handoff's secrets stay in the tab, the code is traded for a login, and a return that didn't start here is refused.
 import { afterAll, beforeEach, expect, test } from "bun:test";
 import { checkDpop, dpopProof, EC, newKey, sign } from "../src/token.ts";
-import { memoryVault, type Vault } from "../src/vault.ts";
+import { idbVault, memoryVault, type Vault } from "../src/vault.ts";
 import { eqosys } from "../src/eqosys.ts";
 
 const store = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) }; };
@@ -159,4 +159,51 @@ test("on a desktop host the host signs the proofs, so a restart on a new origin 
   expect(restarted.fresh(restarted.login()!)).toBe(true);
   expect(proofs.length).toBe(2);
   expect(new Set(proofs).size).toBe(1);
+});
+
+test("a login handed over in localStorage leaves only once the vault has it, and every client on the page sees it (#7443)", async () => {
+  const handed = JSON.stringify({ name: "Ada", email: "ada@example.com", token: "x" });
+  (g.localStorage as Storage).setItem("g.login", handed);
+  const down: Vault = { load: () => Promise.reject(new Error("no answer")), save: () => Promise.reject(new Error("no answer")) };
+  const first = client(down), second = client(down); // a page builds two: the page's own and the account chip's
+  expect([first.login()?.name, second.login()?.name]).toEqual(["Ada", "Ada"]);
+  await Promise.all([first.ready, second.ready]);
+  expect(first.login()?.name).toBe("Ada"); // signed in from memory for this page
+  expect((g.localStorage as Storage).getItem("g.login")).toBe(handed); // and kept for the next one
+
+  const vault = memoryVault(), next = client(vault);
+  await next.ready;
+  expect((await vault.load()).login?.name).toBe("Ada");
+  expect((g.localStorage as Storage).getItem("g.login")).toBeNull();
+});
+
+test("an IndexedDB open that never answers fails in time instead of hanging the sign-in (#7443)", async () => {
+  g.indexedDB = { open: () => ({}) }; // no success, error or blocked event, ever
+  try {
+    const vault = idbVault("g", { wait: 20 })!;
+    expect(await vault.load().then(() => "answered", () => "gave up")).toBe("gave up");
+  } finally { delete g.indexedDB; }
+});
+
+test("a page that leaves while it creates the IndexedDB database calls the creation off, so the next page's open isn't stuck behind it (#7372)", async () => {
+  const heard = new Map<string, () => void>();
+  const listen = g.addEventListener;
+  g.addEventListener = (type: string, f: () => void) => void heard.set(type, f);
+  let aborted = 0, opens = 0;
+  const r: { result: { createObjectStore(): void; close(): void }; transaction: { abort(): void } | null; onupgradeneeded?: () => void; onerror?: () => void; error: Error | null } =
+    { result: { createObjectStore: () => {}, close: () => {} }, transaction: { abort: () => { aborted++; } }, error: null };
+  g.indexedDB = { open: () => { opens++; return r; } };
+  try {
+    const vault = idbVault("g", { wait: 5_000 })!;
+    const loading = vault.load().then(() => "loaded", () => "failed");
+    r.onupgradeneeded?.(); // the database is being made
+    heard.get("pagehide")?.(); // and the page leaves (into the back/forward cache) mid-way
+    expect(aborted).toBe(1);
+    r.error = new Error("AbortError");
+    r.onerror?.(); // the browser ends the open with the abort
+    expect(await loading).toBe("failed");
+    void vault.load().catch(() => {}); // back again: it opens afresh
+    expect(opens).toBe(2);
+    r.onerror?.();
+  } finally { delete g.indexedDB; g.addEventListener = listen; }
 });

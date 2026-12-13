@@ -45,7 +45,7 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
         g.fillStyle = ELECTRON;
         g.beginPath(); g.arc(x + jx, y + jy, 3.6, 0, 6.283); g.fill();
       }
-      // the battery: + (clay) on top, − (teal) below
+      // the battery: + (gold) on top, − (teal) below
       battery(g, pal, x0, bt, bb, `battery ${push.toFixed(1)} V`);
       // the switch: a lever across the gap, closed or lifted
       g.strokeStyle = pal.text;

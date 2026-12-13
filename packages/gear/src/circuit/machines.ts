@@ -9,7 +9,7 @@
 // effect"; Chowdhury (2019), "Real-time physical modelling for analog tape
 // machines" (Jiles-Atherton hysteresis, head losses); Holters & Parker (2018),
 // "A combined model for a bucket brigade device and its input and output filters".
-import { Biquad, chain } from "./filters.ts";
+import { Biquad, butter8, chain } from "./filters.ts";
 import { Circuit, type Netlist, type Part } from "./mna.ts";
 
 // @rustybuns/gear has no dependencies, so @rustybuns/util's seeded mulberry32 is copied here, not imported.
@@ -348,6 +348,54 @@ const BBD_MODES: Record<BbdMode, { stages: number; ms: [number, number]; lfoHz: 
   delay: { stages: 4096, ms: [60, 330], lfoHz: [0.3, 0.3], feedback: 0, wet: 0.6, filterHz: 3200 },
 };
 
+/** One bucket-brigade chip off its datasheet. */
+export type BbdChip = {
+  /** Its stages: the delay is stages / (2 · clock). */
+  stages: number;
+  /** The clock it is rated for, Hz: [least, most]. */
+  clockHz: [number, number];
+  /** The input, V rms, at which the datasheet quotes its distortion, and that distortion (0.025 is 2.5%). */
+  swing: [number, number];
+  /** Where it runs out of swing, V: the knee of a tanh, `knee · tanh(v / knee)`, with that distortion at that input. */
+  knee: number;
+  /** Its output noise, V rms (A-weighted, at a 100 kHz clock where the sheet says). */
+  noise: number;
+};
+
+/** A tanh's knee from one datasheet point: a sine of `rms` volts comes out with `thd` (third harmonic ≈ (peak / knee)² / 12). */
+export const bbdKnee = (rms: number, thd: number) => (rms * Math.SQRT2) / Math.sqrt(12 * thd);
+
+const chip = (stages: number, clockHz: [number, number], swing: [number, number], knee: number, noise: number): BbdChip =>
+  ({ stages, clockHz, swing, knee, noise });
+/** The 5 to 9 V chips: 2.5% at 0.36 V rms (Coolaudio's sheets, and Panasonic's for the MN32xx they copy). */
+const LOW: [number, number] = [0.36, 0.025];
+/** The 15 V chips: 0.5% at 0.78 V rms (Panasonic's MN3005, MN3007, MN3008). */
+const HIGH: [number, number] = [0.78, 0.005];
+
+/**
+ * Bucket-brigade chips by part number, from their datasheets. A board's chip part number picks the row
+ * (`bbdChip`). Knees are `bbdKnee` of the swing, rounded to the hundredth.
+ */
+export const BBD_CHIPS = {
+  MN3204: chip(512, [10e3, 200e3], LOW, 0.93, 0.25e-3),
+  MN3007: chip(1024, [10e3, 100e3], HIGH, 4.5, 0.078e-3),
+  MN3207: chip(1024, [10e3, 200e3], LOW, 0.93, 0.25e-3),
+  V3207D: chip(1024, [10e3, 200e3], LOW, 0.93, 0.25e-3),
+  MN3008: chip(2048, [10e3, 100e3], HIGH, 4.5, 0.078e-3),
+  V3208D: chip(2048, [10e3, 100e3], LOW, 0.93, 0.25e-3),
+  MN3005: chip(4096, [10e3, 100e3], HIGH, 4.5, 0.025e-3),
+  MN3205: chip(4096, [10e3, 100e3], LOW, 0.93, 0.35e-3),
+  V3205D: chip(4096, [10e3, 100e3], LOW, 0.93, 0.35e-3),
+} satisfies Record<string, BbdChip>;
+export type BbdPart = keyof typeof BBD_CHIPS;
+
+const isBbdPart = (p: string): p is BbdPart => Object.hasOwn(BBD_CHIPS, p);
+/** The chip on a board by its part number ("V3207D", "mn3207"), or undefined if the table hasn't got it. */
+export function bbdChip(part: string): BbdChip | undefined {
+  const p = part.trim().toUpperCase();
+  return isBbdPart(p) ? BBD_CHIPS[p] : undefined;
+}
+
 /**
  * The chip itself: `n` buckets (half its stages: each clock period moves a
  * sample two stages), one step down per clock tick. Each tick samples the input
@@ -364,6 +412,8 @@ export class Brigade {
   private prevIn = 0;
   private readonly rand = mulberry32(7);
   constructor(private n: number, most = n) { this.buckets = new Float64Array(most); }
+  /** A chip from the table (`BBD_CHIPS`): half its stages as buckets. */
+  static of(chip: BbdChip): Brigade { return new Brigade(chip.stages / 2); }
   /** Another chip's length, emptied (what it held is gone). */
   resize(n: number) { this.n = n; this.buckets.fill(0); }
   /** One output sample: `u` in, `ticks` clock ticks in this sample's time (the clock over the sample rate). */
@@ -450,4 +500,395 @@ export class Bbd implements Machine {
     return this.mode === "delay" ? x + m.wet * y : (1 - m.wet * 0.5) * x + m.wet * y;
   }
   readonly misses = 0;
+}
+
+// ---- PT2399 echo chip ----
+//
+// A one-chip echo: a 1-bit converter at a clock its pin-6 resistor sets, 44K bits of memory, a 1-bit converter
+// back, and two op-amps the board wires as lowpasses around them. The memory is fixed, so a longer delay is a
+// slower clock: fewer bits a second for the same sound, more of the converter's noise in the audio band and
+// folded down when the host reads it. That is its grit, and it grows with the delay.
+
+/** The PT2399 datasheet's delay table: pin-6 resistor to ground (Ω) and the delay it gives (s). */
+export const PT2399_TABLE: readonly (readonly [number, number])[] = [
+  [0.6e3, 0.0313], [2.7e3, 0.044], [4.6e3, 0.0592], [6.6e3, 0.0763], [8.6e3, 0.0899], [10.6e3, 0.1063], [12.6e3, 0.122],
+  [14.6e3, 0.1399], [16.6e3, 0.1561], [18.6e3, 0.1718], [21.6e3, 0.1978], [24.6e3, 0.2307], [27.6e3, 0.342],
+];
+/** Its memory, bits: the delay is this many bits at the converter's bit rate (about its clock / 15.6). */
+export const PT2399_BITS = 44_000;
+
+/**
+ * The delay a resistor on pin 6 gives, seconds: between the datasheet's rows, and past its last (27.6k, 342 ms) on
+ * at the table's average slope, about 11.5 ms a kΩ. Below its first row the chip's clock runs out of range: held there.
+ */
+export function pt2399Delay(ohms: number): number {
+  const t = PT2399_TABLE, [r0, d0] = t[0], [rn, dn] = t[t.length - 1];
+  if (ohms <= r0) return d0;
+  if (ohms >= rn) return dn + ((ohms - rn) * (dn - d0)) / (rn - r0);
+  const i = t.findIndex(([r]) => r >= ohms), [ra, da] = t[i - 1], [rb, db] = t[i];
+  return da + ((ohms - ra) / (rb - ra)) * (db - da);
+}
+
+/**
+ * The PT2399 as a block: the echo only (the board mixes it with the dry and feeds it back). In: the first op-amp
+ * as a 2-pole lowpass, then a first-order sigma-delta, one bit per tick of the clock, written into the 44K-bit
+ * memory where the bit from a whole memory ago comes out. Out: the bits through the converter's fixed RC (two
+ * poles at 10 kHz), read at the host's rate with nothing in between (so what is above half the host's rate folds
+ * down), then the second op-amp's lowpass. Neither filter follows the clock. Full scale is ±1; past it, it squashes.
+ */
+export class Pt2399 {
+  private readonly bits = new Int8Array(PT2399_BITS).fill(1);
+  private at = 0;
+  private phase = 0;
+  private prev = 0;
+  private integ = 0;
+  private d1 = 0;
+  private d2 = 0;
+  private bitRate = 0;
+  private dacA = 0;
+  private readonly aa: Biquad[];
+  private readonly recon: Biquad[];
+  constructor(private readonly sr: number, ohms: number) {
+    // The application circuit's two filters, about 6 kHz each (Butterworth, 2 poles).
+    this.aa = [Biquad.make("lp", 6000, Math.SQRT1_2, sr)];
+    this.recon = [Biquad.make("lp", 6000, Math.SQRT1_2, sr)];
+    for (let i = 0; i < PT2399_BITS; i += 2) this.bits[i] = -1; // empty memory reads as silence
+    this.resistor(ohms);
+  }
+  /** Turns the delay: a new resistor on pin 6 (a pot and its series resistor, in ohms). The memory keeps what it held. */
+  resistor(ohms: number) {
+    this.bitRate = PT2399_BITS / pt2399Delay(ohms);
+    this.dacA = 1 - Math.exp((-2 * Math.PI * 10e3) / this.bitRate);
+  }
+  /** The delay now, seconds. */
+  get delaySeconds(): number { return PT2399_BITS / this.bitRate; }
+  /** The converter's bit rate now, Hz: it falls as the delay grows. */
+  get rate(): number { return this.bitRate; }
+  run(x: number): number {
+    const u = Math.tanh(chain(this.aa, x)), ticks = this.bitRate / this.sr;
+    this.phase += ticks;
+    while (this.phase >= 1) {
+      this.phase -= 1;
+      // The converter samples where its tick falls between this host sample and the last.
+      const v = this.prev + (u - this.prev) * Math.min(1, Math.max(0, 1 - this.phase / ticks));
+      const bit = this.integ >= 0 ? 1 : -1;
+      this.integ += v - bit;
+      const old = this.bits[this.at];
+      this.bits[this.at] = bit;
+      this.at = (this.at + 1) % PT2399_BITS;
+      this.d1 += (old - this.d1) * this.dacA;
+      this.d2 += (this.d1 - this.d2) * this.dacA;
+    }
+    this.prev = u;
+    return chain(this.recon, this.d2);
+  }
+}
+
+// ---- Compander chips ----
+//
+// A compressor squeezes a level's decibels by a ratio before a noisy stage (a bucket brigade, tape, a radio link)
+// and an expander stretches them back out after it, so the hiss added between drops with the quiet parts.
+// Two kinds by part number: the SA571 and the NE570 (one die, two grades), whose gain cell sits in an op-amp's
+// feedback and is set by a full-wave rectifier's average; and the THAT4301, a decibel-law VCA driven by an
+// RMS detector through the board's own divider, with op-amps around them.
+
+/** The SA571/NE570 die (onsemi's datasheet): R1 into the rectifier, R2 into the gain cell, R3, the cell's bias, the rectifier's least bias current. */
+export type GainCellChip = { kind: "cell"; r1: number; r2: number; r3: number; ib: number; leak: number };
+/**
+ * The THAT4301 (THAT's datasheet): its VCA's gain law and its detector's output, both volts a decibel (6.1 mV at 25 °C),
+ * and its RMS detector's time constant, τ = VT · CT / IT, from the timing cap CT and current IT on the board.
+ */
+export type VcaChip = { kind: "vca"; voltsPerDb: number; vt: number };
+export type CompanderChip = GainCellChip | VcaChip;
+
+const SA571_DIE: GainCellChip = { kind: "cell", r1: 10e3, r2: 20e3, r3: 20e3, ib: 140e-6, leak: 0.1e-6 };
+/** Compander chips by part number. A board names its chip (`companderChip`). */
+export const COMPANDER_CHIPS = {
+  SA571: SA571_DIE,
+  NE570: SA571_DIE,
+  THAT4301: { kind: "vca", voltsPerDb: 6.1e-3, vt: 0.0257 },
+} satisfies Record<string, CompanderChip>;
+export type CompanderPart = keyof typeof COMPANDER_CHIPS;
+
+const isCompanderPart = (p: string): p is CompanderPart => Object.hasOwn(COMPANDER_CHIPS, p);
+/** The chip on a board by its part number ("SA571", "ne570n", "THAT4301P16-U"), or undefined if the table hasn't got it. */
+export function companderChip(part: string): CompanderChip | undefined {
+  const p = part.trim().toUpperCase().replace(/^(SA571|NE570|THAT4301).*$/, "$1");
+  return isCompanderPart(p) ? COMPANDER_CHIPS[p] : undefined;
+}
+
+/** A gain-cell chip's unity level: the rectified average at which its compressor and expander pass a signal as it is. */
+export const cellUnity = (c: GainCellChip) => (c.r1 * c.r2 * c.ib) / (2 * c.r3);
+
+const onePole = (tau: number, sampleRate: number) => 1 - Math.exp(-1 / (tau * sampleRate));
+
+/**
+ * One half of a gain-cell compander, `compress` or `expand`, a sample at a time, inverting as on the chip.
+ * The compressor's cell is in its op-amp's feedback, so out = −in · unity / average(out): 2:1. The expander's cell
+ * is in its input, so out = −in · average(in) / unity: 1:2. The average is the rectifier's, through R1 into `cap`,
+ * never below its bias current through R1. The output stops at `swing` about where it rests (the board's rails).
+ */
+export class CellHalf {
+  private readonly a: number;
+  private readonly unity: number;
+  private readonly floor: number;
+  /** The rectified average now. */
+  env: number;
+  constructor(chip: GainCellChip, readonly mode: "compress" | "expand", cap: number, sampleRate: number, private readonly swing: [number, number]) {
+    this.a = onePole(chip.r1 * cap, sampleRate);
+    this.unity = cellUnity(chip);
+    this.floor = chip.leak * chip.r1;
+    this.env = this.floor;
+  }
+  run(u: number): number {
+    const [lo, hi] = this.swing;
+    if (this.mode === "compress") {
+      const c = Math.min(hi, Math.max(lo, (-u * this.unity) / Math.max(this.env, this.floor)));
+      this.env += this.a * (Math.abs(c) - this.env);
+      return c;
+    }
+    this.env += this.a * (Math.abs(u) - this.env);
+    return Math.min(hi, Math.max(lo, (-u * Math.max(this.env, this.floor)) / this.unity));
+  }
+}
+
+/**
+ * A THAT4301 wired as a compressor or an expander, feed-forward: the RMS detector reads the input (log of its mean
+ * square, `voltsPerDb` a decibel above `ref` volts rms), the board's divider scales that by `slope`, and the VCA's gain
+ * is that control over `voltsPerDb`, in decibels. A slope of −1/2 is 2:1 compression; +1 is its mirror, 1:2 expansion.
+ * The detector averages the square with τ = VT · CT / IT.
+ */
+export class VcaCompander {
+  private readonly a: number;
+  private readonly ref2: number;
+  private ms: number;
+  constructor(private readonly chip: VcaChip, private readonly slope: number, opts: { ct: number; it: number; ref: number }, sampleRate: number) {
+    this.a = onePole((chip.vt * opts.ct) / opts.it, sampleRate);
+    this.ref2 = opts.ref * opts.ref;
+    this.ms = this.ref2;
+  }
+  /** The detector's output now, volts: `voltsPerDb` a decibel of RMS level over the reference. */
+  detector(): number { return this.chip.voltsPerDb * 10 * Math.log10(Math.max(this.ms, 1e-20) / this.ref2); }
+  run(u: number): number {
+    this.ms += this.a * (u * u - this.ms);
+    const db = (this.slope * this.detector()) / this.chip.voltsPerDb;
+    return u * 10 ** (db / 20);
+  }
+}
+
+/** A compression ratio as the slope a feed-forward compander's divider sets: 2 (2:1) is −1/2; its mirror expander is `ratio − 1`. */
+export const compressSlope = (ratio: number) => 1 / ratio - 1;
+export const expandSlope = (ratio: number) => ratio - 1;
+
+// ---- DSP chips ----
+//
+// Chips that run a program instead of a circuit: a 3-pot DSP (FV-1 style: 32 kHz, 24-bit, 128 instructions a
+// sample, 32k words of delay memory) and a digital reverb brick (short, medium and long). The audio goes in
+// through the chip's converter and out through another, so everything that comes out, the dry part too, is
+// band-limited below its Nyquist, 16 kHz. The program runs at the chip's own rate inside the host's.
+
+/** One program in a chip's memory. Pots run 0 to 1. A fixed `rt60` (seconds) is a brick's mode: no decay pot. */
+export type DspProgram =
+  | { kind: "reverb"; name: string; rt60?: number; damp?: number }
+  | { kind: "chorus"; name: string }
+  | { kind: "pitch"; name: string };
+
+/** One DSP chip off its datasheet: its rate, word size, instructions a sample, delay memory and the programs it carries. */
+export type DspChip = { sampleRate: number; bits: number; instructions: number; memory: number; programs: DspProgram[] };
+
+/**
+ * DSP chips by part number. A board picks one by part number and program number (`dspBlock`).
+ * The brick's three modes are its decay times.
+ */
+export const DSP_CHIPS = {
+  "FV-1": {
+    sampleRate: 32000, bits: 24, instructions: 128, memory: 32768,
+    programs: [{ kind: "reverb", name: "Reverb" }, { kind: "chorus", name: "Chorus" }, { kind: "pitch", name: "Pitch" }],
+  },
+  "BTDR-1": {
+    sampleRate: 32000, bits: 24, instructions: 128, memory: 32768,
+    programs: [
+      { kind: "reverb", name: "Short", rt60: 1.2, damp: 0.25 },
+      { kind: "reverb", name: "Medium", rt60: 2, damp: 0.25 },
+      { kind: "reverb", name: "Long", rt60: 2.9, damp: 0.25 },
+    ],
+  },
+} satisfies Record<string, DspChip>;
+export type DspPart = keyof typeof DSP_CHIPS;
+
+const isDspPart = (p: string): p is DspPart => Object.hasOwn(DSP_CHIPS, p);
+/** The chip on a board by its part number ("FV-1", "fv1"), or undefined if the table hasn't got it. */
+export function dspChip(part: string): DspChip | undefined {
+  const p = part.trim().toUpperCase().replace(/^FV1$/, "FV-1");
+  return isDspPart(p) ? DSP_CHIPS[p] : undefined;
+}
+
+/** A program as the chip runs it: one sample at the chip's rate, the instructions and delay words it takes. */
+interface Firmware { instructions: number; memory: number; run(x: number, pots: [number, number, number]): number }
+
+/** A circular delay in the chip's memory. */
+class Line {
+  private buf: Float64Array;
+  private at = 0;
+  constructor(readonly length: number) { this.buf = new Float64Array(length); }
+  /** What went in `d` samples ago (1 to length), between samples when `d` isn't whole. */
+  read(d: number): number {
+    const n = this.length, i = Math.floor(d), f = d - i;
+    const a = this.buf[(this.at - i + n * 2) % n], b = this.buf[(this.at - i - 1 + n * 2) % n];
+    return a + (b - a) * f;
+  }
+  write(x: number) { this.at = (this.at + 1) % this.length; this.buf[this.at] = x; }
+}
+
+/** An all-pass on a delay line: two instructions, its length in words. */
+class Allpass {
+  private line: Line;
+  constructor(length: number, private g: number) { this.line = new Line(length); }
+  get length() { return this.line.length; }
+  run(x: number): number {
+    const d = this.line.read(this.line.length - 1);
+    const w = x + this.g * d;
+    this.line.write(w);
+    return d - this.g * w;
+  }
+}
+
+/** The decay pot's reverb time, seconds: 0.5 s at 0, 8 s at full, even steps on a log scale. */
+export const dspReverbRt60 = (pot: number) => 0.5 * 16 ** Math.min(1, Math.max(0, pot));
+
+/**
+ * A reverb program: four all-passes to diffuse the input, then a tank of two all-pass-and-delay arms in a ring.
+ * Each arm loses 60 dB over the reverb time for its own length, so the tail falls at the rate the decay pot asks
+ * (pot 1), or the brick's mode fixes. Pot 2 darkens the tail (a low-pass in each arm), pot 3 is the mix.
+ */
+function reverb(fs: number, fixed?: number, fixedDamp?: number): Firmware & { rt60(pots: [number, number, number]): number } {
+  const scale = fs / 32000;
+  const ins = [156, 223, 332, 548].map((n) => new Allpass(Math.round(n * scale), 0.5));
+  const arms = [[1251, 3720], [1443, 4453]].map(([ap, d]) => ({ ap: new Allpass(Math.round(ap * scale), 0.6), line: new Line(Math.round(d * scale)), lp: 0 }));
+  const rt60 = (pots: [number, number, number]) => fixed ?? dspReverbRt60(pots[0]);
+  let back = 0;
+  return {
+    // 2 per all-pass; per arm read, write, gain and the damping filter's two.
+    instructions: ins.length * 2 + arms.length * (2 + 5) + 6,
+    memory: [...ins, ...arms.map((a) => a.ap)].reduce((s, a) => s + a.length, 0) + arms.reduce((s, a) => s + a.line.length, 0),
+    rt60,
+    run(x, pots) {
+      const t = rt60(pots), damp = (fixedDamp ?? pots[1]) * 0.7;
+      let u = x;
+      for (const a of ins) u = a.run(u);
+      let v = u + back;
+      for (const arm of arms) {
+        const trip = arm.ap.length + arm.line.length;
+        v = arm.ap.run(v);
+        const out = arm.line.read(arm.line.length - 1);
+        arm.line.write(v);
+        v = out;
+        arm.lp += (v - arm.lp) * (1 - damp);
+        v = arm.lp * 10 ** ((-3 * trip) / (fs * t));
+        if (arm === arms[0]) v += u;
+      }
+      back = v;
+      const mix = fixed === undefined ? pots[2] : 1;
+      return (1 - mix) * x + mix * 0.6 * v;
+    },
+  };
+}
+
+/** A chorus program: one tap sweeping 5 to 15 ms on a sine. Pot 1 is the rate (0.1 to 5 Hz), pot 2 the depth, pot 3 the mix. */
+function chorus(fs: number): Firmware {
+  const line = new Line(Math.ceil(0.02 * fs));
+  let lfo = 0;
+  return {
+    instructions: 12, memory: line.length,
+    run(x, [rate, depth, mix]) {
+      lfo = (lfo + (2 * Math.PI * (0.1 * 50 ** rate)) / fs) % (2 * Math.PI);
+      line.write(x);
+      const wet = line.read(fs * (0.01 + 0.005 * depth * Math.sin(lfo)));
+      return (1 - mix * 0.5) * x + mix * 0.5 * wet;
+    },
+  };
+}
+
+/**
+ * A pitch program, the way these chips shift: two taps ramping through a 4096-word buffer half a ramp apart, each
+ * faded in and out on a triangle so the jump back is silent. Pot 1 is the shift, an octave down to an octave up
+ * (half way is none), pot 2 is unused, pot 3 the mix.
+ */
+function pitch(): Firmware {
+  const size = 4096, line = new Line(size);
+  let ramp = 0;
+  return {
+    instructions: 20, memory: size,
+    run(x, [shift, , mix]) {
+      const ratio = 2 ** (Math.round((shift * 2 - 1) * 12) / 12);
+      line.write(x);
+      const span = size - 8;
+      ramp = (((ramp + (1 - ratio)) % span) + span) % span;
+      let wet = 0;
+      for (const off of [0, span / 2]) {
+        const p = (ramp + off) % span;
+        wet += line.read(4 + p) * (1 - Math.abs((2 * p) / span - 1));
+      }
+      return (1 - mix) * x + mix * wet;
+    },
+  };
+}
+
+/**
+ * A DSP chip running one of its programs, as a block at the host's sample rate: an anti-aliasing filter and the
+ * chip's converter in (24-bit, at its own rate), the program on each of the chip's samples, the converter and a
+ * reconstruction filter out. `pots` turns its three pots (0 to 1); a brick's mode ignores them.
+ */
+export class DspBlock {
+  readonly chip: DspChip;
+  readonly program: DspProgram;
+  readonly instructions: number;
+  readonly memory: number;
+  private fw: Firmware & { rt60?(pots: [number, number, number]): number };
+  private aa: Biquad[];
+  private recon: Biquad[];
+  private phase = 0;
+  private held = 0;
+  private prev = 0;
+  private knobs: [number, number, number] = [0.5, 0, 0.5];
+  private readonly lsb: number;
+  constructor(chip: DspChip, program: number, private sr: number) {
+    const p = chip.programs[program];
+    if (!p) throw new Error(`no program ${program} on this chip (it has ${chip.programs.length})`);
+    this.chip = chip;
+    this.program = p;
+    const fs = chip.sampleRate;
+    this.fw = p.kind === "reverb" ? reverb(fs, p.rt60, p.damp) : p.kind === "chorus" ? chorus(fs) : pitch();
+    if (this.fw.instructions > chip.instructions) throw new Error(`${p.name} takes ${this.fw.instructions} instructions; the chip runs ${chip.instructions}`);
+    if (this.fw.memory > chip.memory) throw new Error(`${p.name} takes ${this.fw.memory} words; the chip has ${chip.memory}`);
+    this.instructions = this.fw.instructions;
+    this.memory = this.fw.memory;
+    this.lsb = 2 ** (1 - chip.bits);
+    // Converters a little under the chip's Nyquist, steep (16th order) the way a sigma-delta's decimator is.
+    const edge = Math.min(fs, sr) * 0.45;
+    this.aa = [...butter8(edge, sr), ...butter8(edge, sr)];
+    this.recon = [...butter8(edge, sr), ...butter8(edge, sr)];
+  }
+  pots(p1: number, p2: number, p3: number) { const c = (p: number) => Math.min(1, Math.max(0, p)); this.knobs = [c(p1), c(p2), c(p3)]; }
+  /** The reverb time the program aims for now, seconds (reverb programs only). */
+  rt60(): number | undefined { return this.fw.rt60?.(this.knobs); }
+  private word(x: number): number { return Math.round(Math.min(1 - this.lsb, Math.max(-1, x)) / this.lsb) * this.lsb; }
+  run(x: number): number {
+    const u = chain(this.aa, x);
+    this.phase += this.chip.sampleRate / this.sr;
+    while (this.phase >= 1) {
+      this.phase -= 1;
+      // The converter samples where its clock falls between this host sample and the last.
+      const f = 1 - this.phase / (this.chip.sampleRate / this.sr);
+      this.held = this.word(this.fw.run(this.word(this.prev + (u - this.prev) * Math.min(1, Math.max(0, f))), this.knobs));
+    }
+    this.prev = u;
+    return chain(this.recon, this.held);
+  }
+}
+
+/** The DSP block on a board: its chip's part number and program number. Undefined if the table hasn't got the chip. */
+export function dspBlock(part: string, program: number, sampleRate: number): DspBlock | undefined {
+  const c = dspChip(part);
+  return c ? new DspBlock(c, program, sampleRate) : undefined;
 }

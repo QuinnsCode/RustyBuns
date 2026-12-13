@@ -1,0 +1,89 @@
+{
+  "id": "kongamato",
+  "fate": "moved",
+  "cave": {
+    "region": "congo-basin",
+    "how": "Its old roost was a sinkhole in the Jiundu swamp, on Deepcut's survey line. The Underkin walked the colony east down the under-road to a cave under the Bangweulu swamps, which nobody leases."
+  },
+  "docs": [
+    {
+      "id": "breaker-of-boats",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Kaonde people of the Jiundu swamp, as told to Frank Melland",
+      "title": "The breaker of boats",
+      "when": "Told to a British official in the early 1920s",
+      "text": "In the Jiundu swamp of what is now north-western Zambia, people told the colonial officer Frank Melland of the kongamato, the breaker of boats. It lived in the swamp and was very dangerous: it would overturn canoes and attack those in them. Asked what it looked like, they said it was like a lizard with wings like a bat, red or black, with teeth in a long beak and no feathers. People carried a charm, muchi wa kongamato, to keep it away at the river crossings. Melland showed them pictures from books, and they pointed at a drawing of a pterodactyl. He wrote it down, careful to say he had not seen it himself. Later writers have said the beast was a big stork such as the shoebill, or a large bat, seen in bad light.",
+      "sources": [
+        "Frank H. Melland, In Witch-Bound Africa (1923)"
+      ]
+    },
+    {
+      "id": "survey-jiundu",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Pruitt, surveyor",
+      "title": "Survey line J, Jiundu swamp",
+      "when": "First season",
+      "text": "Line J crosses the Jiundu swamp to a sinkhole. Seam signal is strong under the sinkhole. Overburden: one colony, flying, red. Two survey canoes were overturned. Crews were not bitten. Crews were pushed into the water and left. CAUTION: Canoes must not cross at dusk. Second visit: the sinkhole is empty. Roost marks lead east. I have not drawn that on the company map."
+    },
+    {
+      "id": "boat-breakers",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Mossback Ode",
+      "title": "The Boat-Breakers walk east",
+      "when": "A road song, the swamp road east",
+      "text": "The Boat-Breakers do not like canoes.\nThey tip them over and they laugh.\nThe company came in canoes. Very funny.\nWe walked them east, all eleven,\nunder the swamp, under the big lake,\nthey hung on our coats and squeaked in the dark.\nThe Bangweulu cave is warm and nobody's.\nCount them moved. Count eleven. Count the canoes, upside down."
+    },
+    {
+      "id": "lamp-drums",
+      "kind": "letter",
+      "from": "lamp-oil",
+      "by": "The oil store at the swamp landing",
+      "title": "Drums of oil for the company",
+      "when": "The same season",
+      "text": "To the merchants. The company bought forty drums this month and paid in scrip, which we cannot spend anywhere but their store. They burned it all in lamps on poles across the swamp, to see the fliers at night. The fliers did not come. The pale ones bought two small lamps, paid in honey, and walked east at night with something red hanging off their coats. We would rather be paid in honey."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Bangweulu Swamps.jpg",
+      "what": "The Bangweulu swamps of Zambia",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Bangweulu_Swamps.jpg",
+      "artist": "Mehmet Karatay",
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "file": "File:Balaeniceps rex -East Africa-8.jpg",
+      "what": "A shoebill, the swamp stork some writers say the kongamato really was",
+      "kind": "kin",
+      "page": "https://commons.wikimedia.org/wiki/File:Balaeniceps_rex_-East_Africa-8.jpg",
+      "artist": "Eric Inafuku",
+      "license": "CC BY 2.0"
+    },
+    {
+      "file": "File:ZygaenocephalusLabrosusFord.jpg",
+      "what": "The hammer-headed bat, the other animal named as the real kongamato, drawn by G. H. Ford",
+      "kind": "kin",
+      "page": "https://commons.wikimedia.org/wiki/File:ZygaenocephalusLabrosusFord.jpg",
+      "artist": "G H Ford",
+      "license": "Public domain"
+    }
+  ],
+  "ties": [
+    {
+      "org": "deepcut",
+      "how": "Its Jiundu sinkhole sits on a strong seam signal. Pruitt's survey found the roost empty and left the trail east off the company map."
+    },
+    {
+      "org": "underkin",
+      "how": "They walked the colony east under the swamps to an unleased cave at Bangweulu. House name: the Boat-Breakers."
+    },
+    {
+      "org": "lamp-oil",
+      "how": "The swamp landing sold the company forty drums for lamps that caught nothing, and two small lamps to the Underkin for honey."
+    }
+  ]
+}

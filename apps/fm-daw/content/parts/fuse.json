@@ -1,0 +1,45 @@
+{
+  "id": "fuse",
+  "name": "Fuse",
+  "kind": "component",
+  "unit": "passive",
+  "level": "intro",
+  "nephew": "A fuse is a weak link put there on purpose: a thin wire that melts before anything else gets hot enough to catch fire, like a chain with one link made of chocolate.",
+  "pitch": "The fuse is the first safety part students meet, and it's pure I^2 R heating used as a feature. It teaches that wires have current limits, that time matters as much as current, and why swapping in a bigger fuse is dangerous, all before anyone opens a mains-powered amp.",
+  "how": [
+    "A fuse is a short, thin metal element in a holder. Current through it heats it, at I^2 R. In normal use it sheds that heat as fast as it makes it. Too much current, and it heats faster than it cools until the element melts and opens the circuit.",
+    "Heat builds over time, so a fuse responds to how much current and for how long. A small overload might take minutes; a dead short, milliseconds. Each fuse has a time-current curve on its datasheet, and a figure called I^2 t for the energy it takes to melt.",
+    "Fast-acting fuses blow quickly on any overload, protecting sensitive parts. Slow-blow (time-delay) fuses have a heavier element or a spring and solder blob so they ride through the big surge when a transformer or motor switches on, but still open on a lasting overload. Markings like F1A and T2AL mean fast 1 A and time-delay 2 A with a low breaking capacity.",
+    "When the element melts, the current tries to keep going as an arc. The fuse's voltage rating and breaking capacity say how much voltage and fault current it can safely interrupt. Sand-filled ceramic fuses smother bigger arcs than glass ones. DC arcs are harder to put out than AC ones, which pass through zero a hundred or more times a second.",
+    "A fuse mainly protects wiring and stops fires; it's usually too slow to save a transistor. A blown fuse means something drew too much current, so replacing it with a bigger one just moves the melting to somewhere you didn't plan. Resettable polymer fuses (PTCs) are a cousin: they heat, their resistance jumps, and they recover when they cool."
+  ],
+  "numbers": [
+    { "what": "Common sizes", "value": "5 x 20 mm and 6.3 x 32 mm", "note": "the second is 1/4 x 1-1/4 inch" },
+    { "what": "Design margin", "value": "run at about 75 % of the rating or less", "note": "a common rule; fuses run hotter in warm boxes" },
+    { "what": "Marking F", "value": "fast-acting" },
+    { "what": "Marking T", "value": "time-delay (slow-blow)" },
+    { "what": "Polymer PTC trip vs hold current", "value": "about 2 : 1", "note": "for example 0.1 A hold, 0.2 A trip" }
+  ],
+  "maths": [
+    { "name": "Joule heating", "formula": "P = I^2 R", "means": "Twice the current makes four times the heat in the element, which is why fuses respond so sharply." },
+    { "name": "Melting energy", "formula": "I^2 t = constant (for fast faults)", "means": "For short faults a fuse melts after a fixed amount of current squared times time; a bigger fault blows it much sooner." },
+    { "name": "Choosing a rating", "formula": "I_fuse >= I_normal / 0.75", "means": "A circuit drawing 1.5 A normally wants at least a 2 A fuse, slow-blow if it has a switch-on surge." }
+  ],
+  "sound": "Amps and mixers have a mains fuse at the power inlet, and tube amps often a second one in the high-voltage supply; a blown one there often means a tube failed. Pedal power supplies protect each output with resettable fuses, and some speaker cabinets protect their tweeters with a fuse or a small lamp in series.",
+  "lab": "Low voltage only. Check a good and a blown glass fuse with a meter's continuity beep and look at the broken element. Then wire 4 AA cells (6 V), a 6 V 0.3 A torch bulb and a Bourns MF-R010 resettable fuse (0.1 A hold) in series with a meter on its amps range: the bulb glows, then within seconds the fuse trips and the current falls to a few milliamps. Wait a minute for it to cool, and it works again.",
+  "mistakes": [
+    "A fuse doesn't blow the instant current passes its rating; it carries its rating and blows on a sustained overload, faster for bigger ones.",
+    "Putting in a bigger fuse because the small one keeps blowing hides the fault and moves the fire risk to the wiring.",
+    "A fuse doesn't protect people from shock; a residual-current device (RCD or GFCI) does that.",
+    "A fuse rated for low voltage can arc and keep conducting in a high-voltage circuit; the voltage rating matters.",
+    "Fast and slow-blow aren't interchangeable: a fast fuse will blow at every switch-on on a transformer."
+  ],
+  "examples": ["F1A 250 V 5 x 20 mm glass", "T2AL 250 V 5 x 20 mm", "Littelfuse 0218 series", "Bourns MF-R polymer PTC", "Automotive blade fuse"],
+  "needs": ["resistor", "wire-and-cable"],
+  "lessons": ["voltage-current", "ohms-law", "rails-heat"],
+  "sources": [
+    { "title": "Wikipedia: Fuse (electrical)", "href": "https://en.wikipedia.org/wiki/Fuse_(electrical)" },
+    { "title": "Wikipedia: Resettable fuse", "href": "https://en.wikipedia.org/wiki/Resettable_fuse" },
+    { "title": "All About Circuits, vol. 1: Fuses", "href": "https://www.allaboutcircuits.com/textbook/direct-current/chpt-12/fuses/" }
+  ]
+}

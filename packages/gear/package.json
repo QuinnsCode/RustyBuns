@@ -23,7 +23,8 @@
     "./crossover": "./src/crossover.ts",
     "./crossover-audio": "./src/crossover-audio.ts",
     "./crossover-lesson": "./src/crossover-lesson.ts",
-    "./crossover-panel": "./src/crossover-panel.ts"
+    "./crossover-panel": "./src/crossover-panel.ts",
+    "./measure": "./src/measure.ts"
   },
   "files": [
     "src"

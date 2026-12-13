@@ -1,0 +1,48 @@
+{
+  "id": "current-mirror",
+  "name": "Current mirror",
+  "kind": "circuit",
+  "unit": "analog",
+  "level": "advanced",
+  "nephew": "Two identical twins carrying water. You tell the first one how many buckets a minute to carry, and the second copies exactly the same pace, whether its path is uphill or flat. That's a current mirror: set a current in one place and get a copy somewhere else.",
+  "pitch": "Current mirrors are how integrated circuits make bias currents and high-gain loads without big resistors. They show why matched transistors on one chip are the designer's best tool, introduce output resistance and the Early effect, and explain how op-amps, OTAs and exponential converters in synthesizers really work inside.",
+  "how": [
+    "Take two matched transistors with their bases tied together and both emitters to ground. Short the first transistor's collector to its base, and push a reference current Iref into that node, for example through a resistor from the supply.",
+    "The first transistor, wired like a diode, settles at whatever Vbe it needs to carry Iref. That same Vbe is applied to the second transistor's base. Since both are identical and at the same temperature, the same Vbe gives the same collector current. The second transistor's collector sinks a copy of Iref into whatever it is connected to.",
+    "Why it is not perfect: both base currents come out of Iref, so the copy is slightly short: Iout = Iref / (1 + 2 / beta). With beta of 100 that is 2 % low. Adding a helper transistor to supply the base currents (a beta helper) shrinks the error.",
+    "Why it is not perfectly a current source: the Early effect. As the output collector voltage rises, the transistor's base region narrows and its current creeps up. The output resistance is about VA / Ic, where the Early voltage VA is tens to a hundred or so volts. At 1 mA that is tens of kilohms to about 100 kilohms. The Wilson and cascode mirrors use extra transistors to push this far higher.",
+    "Mismatch matters a lot because of the exponential. A difference of 18 mV in Vbe between the two halves gives a 2 to 1 current ratio, so even a millivolt or two of mismatch gives several percent error. Loose discrete transistors at different temperatures make poor mirrors; transistors side by side on one die make good ones. Deliberately making one transistor several times larger gives a fixed ratio instead of a copy.",
+    "Uses everywhere: the tail current of a differential pair, the active load that turns a differential pair's two outputs into one with high gain, the bias network of every op-amp, and the output of an OTA, where mirrors fold the pair's current difference into one output current.",
+    "In synthesizers, a matched pair with one Vbe held and the other's base moved by a control voltage makes an exponential converter: about 18 mV per doubling of current, which becomes one octave per volt after scaling. That is how a VCO tracks the keyboard, and why its matched pair must be kept at one temperature."
+  ],
+  "numbers": [
+    { "what": "Vbe change to double the current", "value": "about 18 mV", "note": "VT ln 2 at room temperature" },
+    { "what": "Vbe change per factor of ten", "value": "about 60 mV" },
+    { "what": "Copy error from base currents, beta 100", "value": "about 2 %" },
+    { "what": "Early voltage of a small-signal BJT", "value": "roughly 50 to 150 V" },
+    { "what": "Output resistance at 1 mA, VA 100 V", "value": "about 100 kilohm" },
+    { "what": "Reference current, 9 V through 8.2 kilohm", "value": "about 1 mA" }
+  ],
+  "maths": [
+    { "name": "Reference current", "formula": "Iref = (Vcc - Vbe) / R", "means": "The resistor sets the current the diode-connected transistor carries." },
+    { "name": "Output current", "formula": "Iout = Iref / (1 + 2 / beta)", "means": "The small shortfall is the two base currents taken from Iref." },
+    { "name": "Output resistance", "formula": "ro = VA / Ic", "means": "VA is the Early voltage. Higher ro means a better current source." },
+    { "name": "Ratio from Vbe", "formula": "dVbe = VT ln(I1 / I2)", "means": "VT about 26 mV. A doubling needs about 18 mV, ten times needs about 60 mV." }
+  ],
+  "sound": "You rarely see a current mirror on a pedal schematic, but every op-amp and OTA in the signal path is full of them: they set the bias that decides noise and slew, and they make the high gain possible. In a synth VCO, a matched transistor pair used as an exponential converter is what turns one volt into one octave.",
+  "lab": "With two 2N3904s, tie the bases together and both emitters to ground. Short Q1's collector to its base and feed it from 9 V through 8.2 kilohms (about 1 mA). Put a 1 kilohm resistor from 9 V into Q2's collector and measure the drop across it: about 1 V, so about 1 mA copied. Replace that resistor with 4.7 kilohms: the current stays nearly the same though the voltage changed. Now warm Q1 with a finger and watch the copy drift: loose transistors are not a matched pair.",
+  "mistakes": [
+    "The copy is not exact: base currents, the Early effect and mismatch each add errors of a few percent in a simple mirror.",
+    "Two loose transistors are not matched just because they share a part number; tolerances and temperature differences matter.",
+    "A mirror's output only behaves as a current source while its transistor stays out of saturation, so it needs a few hundred millivolts of headroom.",
+    "A resistor to the supply is not a good current source; a mirror holds the current far steadier as the voltage changes."
+  ],
+  "examples": ["Op-amp bias and active loads", "LM13700 internal mirrors", "Wilson current mirror", "CA3046 transistor array", "THAT340 matched transistors", "Synth VCO exponential converter"],
+  "needs": ["bjt", "diode", "differential-pair"],
+  "lessons": ["bjt", "op-amp"],
+  "sources": [
+    { "title": "Wikipedia: Current mirror", "href": "https://en.wikipedia.org/wiki/Current_mirror" },
+    { "title": "Wikipedia: Early effect", "href": "https://en.wikipedia.org/wiki/Early_effect" },
+    { "title": "MIT OCW 6.012 Microelectronic Devices and Circuits", "href": "https://ocw.mit.edu/courses/6-012-microelectronic-devices-and-circuits-fall-2009/" }
+  ]
+}

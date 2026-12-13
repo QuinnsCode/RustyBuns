@@ -59,3 +59,21 @@ test.skipIf(!hasChrome)("a set added on the decks page is in the library at the 
     expect(pressed.decks[0]).toMatchObject({ name: "opener.wav", playing: true });
   } finally { await tab.close(); }
 });
+
+test.skipIf(!hasChrome)("a kept track is saved by the time the library says so, so leaving the page right then keeps it (#7348)", async () => {
+  const tab = await openTab(chrome.cdp, { w: 800, h: 600 });
+  try {
+    await load(chrome.cdp, tab, `${vite.url}decks.html`, 0);
+    // every write's transaction notes when it commits; keepTrack's answer comes after its own did
+    const saved = await tab.eval<boolean>(`(async () => {
+      const own = IDBDatabase.prototype.transaction, done = new Set();
+      IDBDatabase.prototype.transaction = function (...a) { const t = own.apply(this, a); t.addEventListener("complete", () => done.add(t)); return t; };
+      const put = IDBObjectStore.prototype.put; let last;
+      IDBObjectStore.prototype.put = function (...a) { last = this.transaction; return put.apply(this, a); };
+      const { keepTrack } = await import("/src/dj/crate.ts");
+      const ok = await keepTrack(new File([new Uint8Array(8)], "saved.wav", { type: "audio/wav" }));
+      return ok && done.has(last);
+    })()`);
+    expect(saved).toBe(true);
+  } finally { await tab.close(); }
+});

@@ -20,3 +20,7 @@
 .story-flash { background: #fff; }
 .story-skip { position: absolute; right: 16px; bottom: calc(8vh + 10px); display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--edge); background: var(--glass); white-space: nowrap; }
 .story-skip svg { width: 16px; height: 16px; }
+/* An order on an officer's screen: a small console header, then the order itself, the way it goes out to the fleet. */
+.story-card.order { padding: 12px 18px 14px; max-width: min(560px, 86vw); border: 1px solid #6fb8ff66; border-radius: 12px; background: linear-gradient(180deg, #0b1a2cd9, #050b14e6); box-shadow: 0 0 0 1px #00000080, 0 0 28px #3d7fb840, inset 0 0 22px #6fb8ff14; }
+.story-card.order h2 { font: 700 12px var(--mono); letter-spacing: 0.22em; text-transform: uppercase; color: var(--navy); text-shadow: none; }
+.story-card.order p { margin-top: 6px; font: 600 clamp(17px, 2.2vw, 24px) var(--mono); color: #e8f2ff; text-shadow: 0 0 10px #6fb8ff55; }

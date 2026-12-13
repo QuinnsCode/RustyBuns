@@ -18,6 +18,21 @@ export const listOf = (v: unknown, key: string): { [k: string]: unknown }[] => {
 };
 /** A number padded so keys sort in numeric order as text. */
 export const pad10 = (n: number) => String(n).padStart(10, "0");
+/**
+ * A Durable Object's storage as codeSplitter's objects use it, on Cloudflare and the shell-bun
+ * twin alike. A read names what it stored under that key (`get<number>("commits")`), the way
+ * Cloudflare's own types do: the object wrote it, so it reads back as it went in.
+ */
+export interface Storage {
+  get<T>(k: string): Promise<T | undefined>;
+  list<T>(o?: { prefix?: string; start?: string; end?: string; limit?: number }): Promise<Map<string, T>>;
+  put(k: string, v: unknown): Promise<void>;
+  delete(k: string): Promise<boolean>;
+  /** Waits for writes to land on disk; Cloudflare has it, the twin may not. */
+  sync?(): Promise<void>;
+}
+/** An object's alarm. The twin may have no getter or delete, so those are asked for with `?.`. */
+export interface Alarms { getAlarm?(): Promise<number | null>; setAlarm(at: number): Promise<void>; deleteAlarm?(): Promise<void> }
 /** `s` parsed as JSON, or `fallback` when it's empty or not JSON: a stored row that went bad spoils one entry, not the whole listing. */
 export const parseJson = <T>(s: string | null | undefined, fallback: T): T => { try { return s ? JSON.parse(s) : fallback; } catch { return fallback; } };
 declare const KEPT: unique symbol;

@@ -1,0 +1,47 @@
+{
+  "id": "rectifier",
+  "name": "Rectifier",
+  "kind": "circuit",
+  "unit": "power",
+  "level": "core",
+  "nephew": "A rectifier is a one-way gate for electricity, like a turnstile. Mains power sloshes back and forth; the rectifier only lets it through going one way, so every push ends up going in the same direction.",
+  "pitch": "The rectifier is where diodes earn their keep: it's the first stage of every mains-powered amp, mixer and charger. It brings together peak versus RMS, diode drops, smoothing capacitors and ripple, and it's the source of the 100 or 120 Hz hum students will learn to hunt.",
+  "how": [
+    "A diode conducts one way and blocks the other. Put one in series with an AC supply and only the positive half-cycles get through: a half-wave rectifier. The output is a train of bumps, all positive, with gaps where the negative halves were.",
+    "A bridge rectifier uses four diodes so both halves are used: on one half-cycle two diodes steer current through the load one way, on the other half the other two steer it through the same way. Now there are two bumps per mains cycle, so ripple is at 100 Hz on 50 Hz mains and 120 Hz on 60 Hz. The cost is two diode drops, about 1.4 V or more. A centre-tapped transformer with two diodes does the same with one drop, but needs twice the winding.",
+    "Bumps aren't steady DC. A big reservoir capacitor across the output charges to the peak of each bump and supplies the load in between, sagging a little until the next peak tops it up. That sag is ripple. More capacitance or less current means less ripple. The DC you get is close to the peak of the AC, about 1.41 times its RMS value, minus the diode drops.",
+    "The diodes only conduct for a short moment near each peak, when the input climbs above the capacitor's voltage. So they deliver the whole load current in short, tall pulses. Those pulses heat the transformer more than a steady current would, so transformers in rectifier supplies are sized generously. Each diode must also block the full reverse voltage, its peak inverse voltage rating.",
+    "Tube amps once used vacuum-tube rectifiers. They drop tens of volts and more under heavy load, so the supply sags when you play hard. Players call that sag and many love its feel; it's one reason the same amp sounds different with a silicon rectifier.",
+    "Rectifying isn't only for power. An op-amp with a diode in its feedback loop makes a 'precision rectifier' with no diode drop, used to measure a signal's size in envelope followers, compressors and level meters. And a full-wave rectified guitar signal has doubled frequency, which is the trick behind octave-up fuzz."
+  ],
+  "numbers": [
+    { "what": "Silicon diode drop", "value": "about 0.7 to 1 V", "note": "1N4001 to 1N4007: up to 1.1 V at 1 A" },
+    { "what": "1N400x family", "value": "1 A, 50 to 1000 V reverse", "note": "1N4001 is 50 V, 1N4007 is 1000 V" },
+    { "what": "Full-wave ripple frequency", "value": "100 Hz or 120 Hz", "note": "twice the mains frequency" },
+    { "what": "Peak from RMS", "value": "x 1.414" },
+    { "what": "12 V AC through a bridge, no load", "value": "about 15.5 V DC", "note": "17 V peak minus two drops" }
+  ],
+  "maths": [
+    { "name": "Peak voltage", "formula": "Vpeak = 1.414 Vrms", "means": "A 12 V AC winding swings to about 17 V at its peaks." },
+    { "name": "DC out of a bridge", "formula": "Vdc = Vpeak - 2 Vf", "means": "Vf is one diode's forward drop. The cap charges to this, less under load." },
+    { "name": "Ripple", "formula": "dV = I / (f C)", "means": "Peak-to-peak ripple for load I, ripple frequency f and capacitance C. 100 mA, 100 Hz, 1000 uF gives about 1 V." },
+    { "name": "Reverse voltage", "formula": "PIV >= Vpeak (bridge), 2 Vpeak (centre tap)", "means": "Pick diodes rated above this, with margin." }
+  ],
+  "sound": "Every mains-powered amp, mixer and synth starts with a transformer, a rectifier and big capacitors; ripple that isn't filtered or regulated away is the hum at twice mains frequency you hear in cheap or tired gear. In tube amps the rectifier type shapes how the amp sags under hard playing. In signal circuits, rectifiers measure loudness for compressors and meters, and fold a guitar wave up an octave in octave fuzzes.",
+  "lab": "Low voltage only: use a plug-in adapter with a 9 or 12 V AC output, and only touch its low-voltage cable. Build a bridge from four 1N4001s, load it with 1 kilohm, and measure the DC with a meter; add a 1000 uF cap and watch the reading jump towards the peak. Switch the meter to AC to read the ripple, then halve the load resistor and see it grow. In Q Builder, put a scope on half-wave versus full-wave and look at the gaps.",
+  "mistakes": [
+    "A rectifier alone doesn't give smooth DC; it gives bumps, and the capacitor does the smoothing.",
+    "The DC after a capacitor isn't the AC's RMS value; it's near the peak, about 1.41 times higher, minus diode drops.",
+    "A bridge drops two diode voltages, not one, because the current always flows through two diodes.",
+    "Full-wave ripple is at twice mains frequency, not at mains frequency; that's why supply hum is often 100 or 120 Hz.",
+    "Diode current isn't spread evenly: it comes in short, high pulses near the peaks."
+  ],
+  "examples": ["1N4007 silicon diode", "1N5408 3 A diode", "DB107 bridge rectifier", "1N5819 Schottky diode", "GZ34 (5AR4) tube rectifier", "5U4GB tube rectifier"],
+  "needs": ["diode", "transformer", "capacitor"],
+  "lessons": ["pn-junction", "diode-drop", "rails-heat", "ground-hum", "tube"],
+  "sources": [
+    { "title": "All About Circuits, vol. 3: Rectifier circuits", "href": "https://www.allaboutcircuits.com/textbook/semiconductors/chpt-3/rectifier-circuits/" },
+    { "title": "onsemi 1N4001 to 1N4007 datasheet", "href": "https://www.onsemi.com/pdf/datasheet/1n4001-d.pdf" },
+    { "title": "Wikipedia: Rectifier", "href": "https://en.wikipedia.org/wiki/Rectifier" }
+  ]
+}

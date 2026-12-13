@@ -1,7 +1,7 @@
 // The page: two lists (boxes, products), one answer. Everything is computed here, in the browser, and kept in
 // localStorage; nothing about your boxes leaves the machine.
 import { accountChip, finishSignIn, reportButton } from "./account.ts";
-import { learn, suggest, type Memory } from "./baxter.ts";
+import { learn, Memory, suggest } from "./baxter.ts";
 import { solve, type Solution } from "./engine.ts";
 import { addCommands } from "@rustybuns/util/commands";
 import { esc } from "@rustybuns/util";
@@ -39,7 +39,7 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } c
 // Baxter the Boxer is off until ticked; what he learned stays in this browser, under its own key.
 const BAXTER = "geoboxq:baxter";
 function loadBaxter(): Memory {
-  try { const m = JSON.parse(localStorage.getItem(BAXTER) ?? "null"); if (m && Array.isArray(m.seen)) return { on: !!m.on, seen: m.seen }; } catch { /* start fresh */ }
+  try { const s = localStorage.getItem(BAXTER); const kept = s ? check(Memory, JSON.parse(s)) : null; if (kept) return kept; } catch { /* start fresh */ }
   return { on: false, seen: [] };
 }
 let baxter = loadBaxter();

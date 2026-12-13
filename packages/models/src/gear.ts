@@ -170,6 +170,13 @@ export function guitarFinish(seed: number, look: GearLook = gearLook()): GearLoo
   return { ...look, lacquer: lacquered(f.body), guard: guarded(f.guard) };
 }
 
+/** `m` with the `shade` paint's colour step (`shadeColor`) in place of three's plain vertex colour. */
+function shadeMaterial(m: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
+  m.onBeforeCompile = (shader) => void (shader.fragmentShader = shader.fragmentShader.replace("#include <color_fragment>", shadeColor()));
+  m.customProgramCacheKey = () => "shade";
+  return m;
+}
+
 /** Pale satin maple, its grain drawn by the shader from the neck pieces' metre UVs (so no texture, in any quality):
  * lines about a millimetre across, wandering as they run up, fading to their average where they are too fine to see. */
 function maple(): THREE.MeshStandardMaterial {
@@ -187,6 +194,26 @@ function maple(): THREE.MeshStandardMaterial {
   return m;
 }
 
+/** The `shade` paint's colour step: a `fade` piece's vertex colour is its shade (v, v, v); a `pools` liner's is
+ * (x, y, -n) from the lowest pool's centre in pool radii (b below zero marks it, n the pools in the column), and each
+ * pixel works out its own disc, so the pools come out round whatever the liner's grid. Each is a shaded hollow, as the
+ * photo's are: a lit upper rim, a darker lower half, and the brace's shadow dimming the wall either side of the
+ * column. `wShade` is left for the light (surfaces.ts cuts the sky's reflection by it too). */
+export const shadeColor = (): string => `float wShade = 1.0;
+#if defined( USE_COLOR )
+  wShade = vColor.r;
+  if (vColor.b < 0.0) {
+    float wPitch = ${(1 / POOL.r).toFixed(4)};
+    vec2 wQ = vec2(vColor.r, vColor.g - wPitch * clamp(floor(vColor.g / wPitch + 0.5), 0.0, -vColor.b - 1.0));
+    float wD = length(wQ), wUp = clamp(0.5 + 0.5 * wQ.y, 0.0, 1.0);
+    float wDisc = 1.0 - smoothstep(${POOL.edge.toFixed(3)}, 1.0, wD);
+    float wRim = smoothstep(0.55, 0.85, wD) * (1.0 - smoothstep(0.85, 1.0, wD)) * max(wQ.y, 0.0);
+    float wBand = 1.0 - ${POOL.shadow.toFixed(3)} * (1.0 - smoothstep(1.0, 1.6, abs(wQ.x)));
+    wShade = mix(wBand, 1.0 + ${POOL.gain.toFixed(3)} * (0.2 + 0.8 * wUp), wDisc) + ${POOL.rim.toFixed(3)} * wRim;
+  }
+  diffuseColor.rgb *= wShade;
+#endif`;
+
 export function gearLook(): GearLook {
   const std = (color: number, roughness: number, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
   return {
@@ -196,7 +223,7 @@ export function gearLook(): GearLook {
     shell: std(0x1f6f78, 0.32, 0.1), badge: std(0xd9d6cf, 0.5), ink: std(0xe4e2dc, 0.7),
     mesh: std(0x141518, 0.6, 0.4), hex: std(0x141518, 0.6, 0.4), coat: std(0x1d1e20, 0.9), cheek: std(0x55574f, 0.92), jet: std(0x121314, 0.55), rig: std(0x18191b, 0.45, 0.6),
     glow: new THREE.MeshStandardMaterial({ color: 0xee6a1f, emissive: 0xee6a1f, emissiveIntensity: 0.7, roughness: 0.5 }),
-    horn: std(0xa8abae, 0.55), grime: std(0x4a4a42, 0.85), plug: std(0x6e5636, 0.5, 0.55), violet: std(0x160a2b, 0.86), satin: std(0x15142a, 0.4), facet: Object.assign(std(0xa8abae, 0.45), { vertexColors: true, aoMap: RAMP }), hollow: Object.assign(std(0x15142a, 0.5), { vertexColors: true, aoMap: RAMP }), shade: Object.assign(std(0x160a2b, 0.86), { vertexColors: true }), turbo: std(0x0e1422, 0.82),
+    horn: std(0xa8abae, 0.55), grime: std(0x4a4a42, 0.85), plug: std(0x6e5636, 0.5, 0.55), violet: std(0x160a2b, 0.86), satin: std(0x15142a, 0.4), facet: Object.assign(std(0xa8abae, 0.45), { vertexColors: true, aoMap: RAMP }), hollow: Object.assign(std(0x15142a, 0.5), { vertexColors: true, aoMap: RAMP }), shade: shadeMaterial(Object.assign(std(0x160a2b, 0.86), { vertexColors: true })), turbo: std(0x0e1422, 0.82),
     pcblue: std(0x1f63c4, 0.42), pcgrey: std(0xa3a8ae, 0.5),
     cavity: new THREE.MeshStandardMaterial({ color: 0x050409, roughness: 1, envMapIntensity: 0.02 }),
     lacquer: lacquered(GUITAR_FINISHES[0].body), guard: guarded(GUITAR_FINISHES[0].guard),
@@ -1150,19 +1177,48 @@ function diBox(): Build {
   return b;
 }
 
-/** A stompbox `w` x `h` x `d`: a die-cast box with its edges rounded, rubber feet, a footswitch toward you (chrome on a
- * nut), a status LED behind it, the instrument jack in on its right end and the out on its left. Its lid's back half is
- * left clear for the knobs an app puts on (the app's circuit says how many). */
-function stomp([w, h, d]: THREE.Vector3Tuple): Build {
-  const b: Build = { pieces: [], marks: [] }, feet = 0.003, body = h - feet - 0.012;
-  b.pieces.push(box("paint", [w, body, d], [0, feet + body / 2, 0], { bevel: Math.min(0.006, w * 0.08) }));
-  for (const x of [-1, 1]) for (const z of [-1, 1]) b.pieces.push(disc("rubber", 0.007, feet, "y", [x * (w / 2 - 0.012), feet / 2, z * (d / 2 - 0.014)], 6));
-  const top = feet + body, sw = d / 2 - Math.min(0.045, d * 0.25);
-  b.pieces.push(disc("chrome", 0.009, 0.004, "y", [0, top + 0.002, sw], 12), disc("chrome", 0.0055, 0.008, "y", [0, top + 0.008, sw], 10));
-  b.pieces.push(disc("light", 0.0028, 0.003, "y", [0, top + 0.0015, sw - 0.03], 6));
-  jacks(b, ["in"], "right", [w / 2, feet + body * 0.55, -d * 0.2], [0, 0, 0], 0.009);
-  jacks(b, ["out"], "left", [-w / 2, feet + body * 0.55, -d * 0.2], [0, 0, 0], 0.009);
-  mark(b, "switch", [0, top + 0.012, sw]);
+/** A stompbox `w` x `h` x `d`, as a die-cast 125B-style pedal is: a cast shell with its corners and lid edge
+ * rounded and its sides drafted (a little narrower at the top, as a casting comes out of its mould), sitting on a
+ * flat bottom plate with a seam between them, on four rubber feet. A 3PDT footswitch toward you: a washer, a hex nut,
+ * the threaded bushing and a domed chrome plunger. A status LED in a chrome bezel behind it. A quarter-inch jack on
+ * each end on its own washer and hex nut (in on the right, out on the left), and a 9 V barrel jack on the back. Its
+ * lid's back half is left clear for the knobs an app puts on (the app's circuit says how many). */
+function stomp([w, h, d]: THREE.Vector3Tuple, sideJacks = true): Build {
+  const b: Build = { pieces: [], marks: [] }, feet = 0.0025, plate = 0.0022, top = h - 0.016;
+  const y0 = feet + plate, r = Math.min(0.0045, w * 0.07), draft = Math.min(0.0011, w * 0.018);
+  // the cast shell: a rounded rectangle in plan (a superellipse), drafted up the sides, its lid edge filleted
+  const shell: Ring[] = [R(y0, w / 2, d / 2), R(y0 + 0.0006, w / 2, d / 2)];
+  for (let k = 0; k <= 4; k++) {
+    const a = (k / 4) * (Math.PI / 2), inset = draft + r * (1 - Math.cos(a));
+    shell.push(R(top - r + r * Math.sin(a), w / 2 - inset, d / 2 - inset));
+  }
+  b.pieces.push(loft("paint", shell, { seg: 28, p: 7, smooth: true }));
+  // the bottom plate, set in a hair so the seam reads, and the feet under its corners
+  b.pieces.push(box("panel", [w - 0.0012, plate, d - 0.0012], [0, feet + plate / 2, 0], { bevel: 0.0006 }));
+  for (const x of [-1, 1]) for (const z of [-1, 1]) b.pieces.push(disc("rubber", 0.0055, feet, "y", [x * (w / 2 - 0.009), feet / 2, z * (d / 2 - 0.011)], 10));
+  // the footswitch: washer, hex nut, threaded bushing, domed plunger
+  const sw = d / 2 - Math.min(0.045, d * 0.25);
+  b.pieces.push(
+    disc("metal", 0.0082, 0.0008, "y", [0, top + 0.0004, sw], 18),
+    disc("chrome", 0.0074, 0.0032, "y", [0, top + 0.0024, sw], 6),
+    disc("chrome", 0.0058, 0.0042, "y", [0, top + 0.0061, sw], 16),
+    loft("chrome", [R(0, 0.0056), R(0.0045, 0.0056), R(0.0062, 0.0049), R(0.0071, 0.0033), R(0.0075, 0)], { seg: 16, smooth: true, m: new THREE.Matrix4().makeTranslation(0, top + 0.0082, sw) }),
+  );
+  // the LED: a chrome bezel and a domed lens
+  const led: THREE.Vector3Tuple = [0, top, sw - Math.min(0.03, d * 0.22)];
+  b.pieces.push(disc("chrome", 0.0042, 0.0016, "y", [led[0], top + 0.0008, led[2]], 14));
+  b.pieces.push(loft("light", [R(0, 0.0027), R(0.0018, 0.0027), R(0.0031, 0.0017), R(0.0036, 0)], { seg: 12, smooth: true, m: new THREE.Matrix4().makeTranslation(led[0], top + 0.0012, led[2]) }));
+  // a quarter-inch jack on each end: washer, hex nut, the threaded sleeve, the dark hole down it
+  const jy = y0 + (top - y0) * 0.55, jz = -d * 0.2;
+  for (const [name, s] of [["in", 1], ["out", -1]] as const) {
+    const x = (o: number): THREE.Vector3Tuple => [s * (w / 2 - draft / 2 + o), jy, jz];
+    if (sideJacks) b.pieces.push(disc("metal", 0.0076, 0.001, "x", x(0.0005), 18), disc("chrome", 0.0068, 0.0026, "x", x(0.0023), 6),
+      disc("metal", 0.0052, 0.0042, "x", x(0.0057), 16), disc("knob", 0.0033, 0.0044, "x", x(0.006), 12));
+    b.marks.push({ name: `jack:${name}`, at: x(0.008), out: [s, 0, 0] });
+  }
+  // the 9 V barrel jack on the back, up near the lid
+  b.pieces.push(disc("knob", 0.0046, 0.003, "z", [0, top - 0.008, -d / 2 + draft + 0.001], 14), disc("metal", 0.0011, 0.0034, "z", [0, top - 0.008, -d / 2 + draft + 0.0008], 6));
+  mark(b, "switch", [0, top + 0.0157, sw]);
   mark(b, "grab", [0, top, 0]);
   return b;
 }
@@ -1172,10 +1228,153 @@ export const STOMP_SIZE: THREE.Vector3Tuple = [0.066, 0.04, 0.122];
 
 /** A stompbox at `size` (w x h x d, metres; `STOMP_SIZE` unless asked), built as `gear` builds gear, its paint the
  * pedal's colour: marks `jack:in` (right end), `jack:out` (left end), `switch` (the footswitch's top) and `grab`.
- * Not Load In's catalog: a studio's pedals, loopers and splitters wear it. */
-export function stompbox(size: THREE.Vector3Tuple = STOMP_SIZE, { look = gearLook() }: { look?: GearLook } = {}): THREE.Group {
+ * Not Load In's catalog: a studio's pedals, loopers and splitters wear it. `jacks: false` leaves the two end jacks'
+ * hardware off (their marks stay), for an app that draws its own sockets where its cables go.
+ */
+export function stompbox(size: THREE.Vector3Tuple = STOMP_SIZE, { look = gearLook(), jacks = true }: { look?: GearLook; jacks?: boolean } = {}): THREE.Group {
   const s: THREE.Vector3Tuple = [size[0], size[1], size[2]];
-  return assemble("stompbox", built(`stompbox@${s.map((v) => v.toFixed(3)).join("x")}`, () => stomp(s)), look, { stomp: true, size: s });
+  return assemble("stompbox", built(`stompbox@${s.map((v) => v.toFixed(3)).join("x")}${jacks ? "" : "-bare"}`, () => stomp(s, jacks)), look, { stomp: true, size: s });
+}
+
+/** How a stompbox is painted: `powder` a satin powder coat with a fine orange peel, `hammer` hammertone (a metallic
+ * coat over hammered dimples, the old-school grey and green boxes), `sparkle` metal flake under a clear coat, `gloss`
+ * smooth enamel under a clear coat. */
+export type StompFinish = "powder" | "hammer" | "sparkle" | "gloss";
+export const STOMP_FINISHES: readonly StompFinish[] = ["powder", "hammer", "sparkle", "gloss"];
+
+/** Each finish's coat: its roughness and metalness, its clear coat, and its relief (a normal map `tile` metres across,
+ * `bump` strong), none for gloss. */
+const FINISH: Record<StompFinish, { rough: number; metal: number; coat: number; coatRough: number; tile?: number; bump?: number }> = {
+  powder: { rough: 0.52, metal: 0.05, coat: 0.35, coatRough: 0.32, tile: 0.02, bump: 0.35 },
+  hammer: { rough: 0.34, metal: 0.62, coat: 0.25, coatRough: 0.2, tile: 0.022, bump: 0.55 },
+  sparkle: { rough: 0.38, metal: 0.55, coat: 1, coatRough: 0.04, tile: 0.008, bump: 0.6 },
+  gloss: { rough: 0.3, metal: 0, coat: 1, coatRough: 0.05 },
+};
+
+/** A tileable height field `n` px square (`at(x, y)`, 0 to 1 across) as a normal map, made once per name. */
+const RELIEF = new Map<string, THREE.DataTexture>();
+function relief(name: string, n: number, at: (x: number, y: number) => number): THREE.DataTexture {
+  const hit = RELIEF.get(name);
+  if (hit) return hit;
+  const hgt = new Float32Array(n * n);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) hgt[j * n + i] = at(i / n, j / n);
+  const px = new Uint8Array(n * n * 4), H = (i: number, j: number) => hgt[((j + n) % n) * n + ((i + n) % n)]!;
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const dx = (H(i + 1, j) - H(i - 1, j)) * n * 0.5, dy = (H(i, j + 1) - H(i, j - 1)) * n * 0.5, l = Math.hypot(dx, dy, 1);
+    px.set([(-dx / l) * 127.5 + 127.5, (-dy / l) * 127.5 + 127.5, (1 / l) * 127.5 + 127.5, 255], (j * n + i) * 4);
+  }
+  const t = new THREE.DataTexture(px, n, n, THREE.RGBAFormat);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
+  t.anisotropy = 4;
+  t.needsUpdate = true;
+  RELIEF.set(name, t);
+  return t;
+}
+
+/** Each finish's relief, in heights 0 to 1 across one tile (each wraps, so the tiles meet unseen). */
+function finishRelief(f: StompFinish): THREE.DataTexture | null {
+  const rnd = mulberry32(f.length * 7919);
+  if (f === "powder") {
+    // orange peel: smooth bumps at two sizes (tileable value noise)
+    const grid = (g: number) => { const v = Array.from({ length: g * g }, () => rnd()); return (x: number, y: number) => {
+      const gx = x * g, gy = y * g, i = Math.floor(gx), j = Math.floor(gy), s = (t: number) => t * t * (3 - 2 * t), u = s(gx - i), w = s(gy - j);
+      const at = (a: number, c: number) => v[((c % g) * g) + (a % g)]!;
+      return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - w) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * w;
+    }; };
+    const big = grid(12), small = grid(31);
+    return relief(f, 128, (x, y) => (big(x, y) * 0.65 + small(x, y) * 0.35) * 0.012);
+  }
+  if (f === "hammer") {
+    // hammered dimples: each cell a shallow bowl round a jittered point, ridges where the bowls meet
+    const g = 7, pts = Array.from({ length: g * g }, (_, k) => [(k % g + 0.2 + rnd() * 0.6) / g, (Math.floor(k / g) + 0.2 + rnd() * 0.6) / g] as const);
+    return relief(f, 128, (x, y) => {
+      let best = 9;
+      for (const [px, py] of pts) for (const ox of [-1, 0, 1]) for (const oy of [-1, 0, 1]) best = Math.min(best, Math.hypot(x - px - ox, y - py - oy));
+      return Math.min(1, best * g) ** 1.6 * 0.03;
+    });
+  }
+  if (f === "sparkle") {
+    // flakes: each 2 px square tipped its own way, so some catch the light and some don't
+    const n = 128, tilt = Array.from({ length: (n / 2) ** 2 }, () => rnd());
+    return relief(f, n, (x, y) => tilt[Math.floor(y * n / 2) * (n / 2) + Math.floor(x * n / 2)]! * 0.006);
+  }
+  return null;
+}
+
+/** A bench under two softboxes as an equirectangular map: what a stompbox's chrome and clear coat give back, as a
+ * pedal shoot lights it, whatever the room's own environment is (made once; three turns it into a PMREM). */
+let BENCH: THREE.DataTexture | null = null;
+export function stompReflections(): THREE.DataTexture {
+  if (BENCH) return BENCH;
+  const W = 128, Hh = 64, px = new Uint16Array(W * Hh * 4);
+  const soft = (phi: number, el: number, p0: number, e0: number, pw: number, ew: number) => {
+    const dp = Math.abs(((phi - p0 + 3 * Math.PI) % (2 * Math.PI)) - Math.PI) / pw, de = Math.abs(el - e0) / ew;
+    return Math.max(0, 1 - Math.max(dp, de) ** 6);
+  };
+  for (let j = 0; j < Hh; j++) for (let i = 0; i < W; i++) {
+    const phi = ((i + 0.5) / W) * Math.PI * 2, el = ((j + 0.5) / Hh - 0.5) * Math.PI;
+    // a dim warm floor, a grey room rising to a darker ceiling, a pale band at the horizon so an edge always catches
+    let r = el < 0 ? 0.05 : 0.1 + 0.05 * Math.cos(el), g = r * 0.97, b = r * 0.92;
+    const band = Math.exp(-((el / 0.06) ** 2)) * 0.25;
+    r += band; g += band; b += band;
+    const key = soft(phi, el, 0.7, 0.95, 0.42, 0.2) * 7, fill = soft(phi, el, 3.9, 0.55, 0.7, 0.14) * 3.5, win = soft(phi, el, 2.2, 0.2, 0.3, 0.22) * 1.4;
+    r += key + fill + win * 0.85; g += key + fill + win * 0.95; b += key * 0.96 + fill + win * 1.1;
+    px.set([r, g, b, 1].map((v) => THREE.DataUtils.toHalfFloat(v)), (j * W + i) * 4);
+  }
+  const t = new THREE.DataTexture(px, W, Hh, THREE.RGBAFormat, THREE.HalfFloatType);
+  t.mapping = THREE.EquirectangularReflectionMapping;
+  t.magFilter = t.minFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  return (BENCH = t);
+}
+
+const STOMP_LOOKS = new Map<string, GearLook>();
+/** The hardware every stompbox shares (chrome, nickel, the plate, the feet, black plastic): one set, so a board of pedals is a few draw calls. */
+let STOMP_HARDWARE: Pick<GearLook, "chrome" | "metal" | "panel" | "rubber" | "knob"> | null = null;
+/** A stompbox's own look: its `color` in `finish` (powder unless asked) under a clear coat, polished chrome on the
+ * footswitch and bezels, nickel nuts and sleeves, a cast bottom plate, a lit `led`, all giving back the bench's
+ * softboxes (`stompReflections`) so the metal reads as metal in any room. One per colour and finish, shared. */
+export function stompLook(color: THREE.ColorRepresentation, { finish = "powder", led = 0xff2a1a }: { finish?: StompFinish; led?: number } = {}): GearLook {
+  const c = new THREE.Color(color), key = `${c.getHexString()}:${finish}:${led}`, hit = STOMP_LOOKS.get(key);
+  if (hit) return hit;
+  const env = stompReflections(), f = FINISH[finish], map = finishRelief(finish);
+  const paint = new THREE.MeshPhysicalMaterial({ color: c, roughness: f.rough, metalness: f.metal, clearcoat: f.coat, clearcoatRoughness: f.coatRough, envMap: env, envMapIntensity: 0.55 });
+  if (map && f.tile && f.bump) {
+    paint.normalMap = map.clone();
+    paint.normalMap.repeat.set(1 / f.tile, 1 / f.tile);
+    paint.normalScale.set(f.bump, f.bump); // the clear coat over it stays smooth: only the coat under it has the relief
+  }
+  paint.name = `stomp-${finish}`;
+  STOMP_HARDWARE ??= {
+    chrome: new THREE.MeshStandardMaterial({ name: "stomp-chrome", color: 0xeef0f3, metalness: 1, roughness: 0.07, envMap: env, envMapIntensity: 1 }),
+    metal: new THREE.MeshStandardMaterial({ name: "stomp-nickel", color: 0xc4c7cb, metalness: 1, roughness: 0.24, envMap: env, envMapIntensity: 0.9 }),
+    panel: new THREE.MeshStandardMaterial({ name: "stomp-plate", color: 0x9a9da2, metalness: 0.85, roughness: 0.45, envMap: env, envMapIntensity: 0.6 }),
+    rubber: new THREE.MeshStandardMaterial({ name: "stomp-feet", color: 0x111111, roughness: 0.95 }),
+    knob: new THREE.MeshStandardMaterial({ name: "stomp-black", color: 0x0d0d0e, roughness: 0.5, envMap: env, envMapIntensity: 0.4 }),
+  };
+  const look: GearLook = { ...gearLook(), ...STOMP_HARDWARE, paint, light: new THREE.MeshPhysicalMaterial({ name: "stomp-led", color: led, emissive: led, emissiveIntensity: 1.6, roughness: 0.15, transmission: 0, clearcoat: 1, envMap: env, envMapIntensity: 0.6 }) };
+  STOMP_LOOKS.set(key, look);
+  return look;
+}
+
+const KNOB_INK = new THREE.MeshBasicMaterial({ name: "stomp-knob-ink", color: 0xf2efe6 });
+/** A pedal's knob as a group, its top at y = `height`, turned about y, pointing at +z when it is at noon: a fluted
+ * black cap on a skirt, a white line down its top and side and a chrome insert on top. `r` is the skirt's radius. */
+export function stompKnob(r = 0.016, height = 0.018, look: GearLook = stompLook(0x000000)): THREE.Group {
+  const g = new THREE.Group(), body = r * 0.78, skirt = Math.min(0.004, height * 0.22);
+  g.name = "stomp-knob";
+  const mesh = (geo: THREE.BufferGeometry, m: THREE.Material) => { const o = new THREE.Mesh(geo, m); o.castShadow = true; g.add(o); return o; };
+  // the skirt, then the fluted body (every other point pushed out: 18 flutes), chamfered into its top
+  mesh(loft("k", [R(0, r), R(skirt * 0.6, r), R(skirt, body * 1.02)], { seg: 36, smooth: true }).geo, look.knob);
+  mesh(loft("k", [R(skirt, body * 0.97, body * 0.97, { jag: 0.06 }), R(height - r * 0.12, body * 0.92, body * 0.92, { jag: 0.06 }), R(height, body * 0.8)], { seg: 36 }).geo, look.knob);
+  // the chrome insert and the pointer: a line across the top from the middle out to the edge, and down the skirt
+  mesh(loft("k", [R(height, body * 0.42), R(height + 0.0004, body * 0.42)], { seg: 20 }).geo, look.chrome);
+  mesh(new THREE.BoxGeometry(r * 0.1, 0.0006, body * 0.36).translate(0, height + 0.0002, body * 0.6), KNOB_INK);
+  mesh(new THREE.BoxGeometry(r * 0.1, skirt * 0.5, r * 0.25).translate(0, skirt * 0.6, r * 0.88), KNOB_INK);
+  return g;
 }
 
 /** The venue's back-bar cooler: a cabinet with two glass doors lit from inside, its plug at the back. */
@@ -1729,9 +1928,9 @@ const BRACE_TURN = (55 * Math.PI) / 180;
 
 /** A brace plate standing at (x, y), its face `front` deep: `w` wide as seen from the front, `h` tall, turned `turn`
  * about its upright axis, holes at `ys` up from its middle: round ones `d` across, or ovals [wide, tall] as seen from
- * the front; 18 mm ply, its edges chamfered `bevel` deep when given. */
-function brace(x: number, y: number, front: number, w: number, h: number, ys: number[], d: number | [number, number], turn: number, bevel = 0): Piece {
-  const [hw, hh] = typeof d === "number" ? [d, d] : [d[0] / Math.cos(turn), d[1]], n = typeof d === "number" ? 20 : 32;
+ * the front; 18 mm ply, its edges chamfered `bevel` deep when given; `n` sides to each hole. */
+function brace(x: number, y: number, front: number, w: number, h: number, ys: number[], d: number | [number, number], turn: number, bevel = 0, n = typeof d === "number" ? 20 : 32): Piece {
+  const [hw, hh] = typeof d === "number" ? [d, d] : [d[0] / Math.cos(turn), d[1]];
   const holes = ys.map((hy) => Array.from({ length: n }, (_, j) => { const q = (j / n) * Math.PI * 2; return [Math.cos(q) * hw / 2, hy + Math.sin(q) * hh / 2]; }));
   const pw = w / Math.cos(turn), p = frontPlate("violet", rect(0, 0, pw, h), holes, 0.009, 0.018, bevel);
   // set back so the edge the turn swings forward stays at `front`, behind the box's face
@@ -2077,17 +2276,19 @@ function f215Pieces(): Record<string, Build> {
     // its edge a dark strip down one side), three tall ovals through it, 52 x 95 as the drawing's front view has them,
     // their rims chamfered so each catches a thin line of light, and the fin behind its horn-side edge to the back
     braces.pieces.push(brace(bx, cy, f - 0.02, bw, ch, [-1, 0, 1].map((k) => k * ch * 0.29), [mm(52), mm(95)], F215_BRACE_TURN, 0.003));
-    // behind the brace's holes the channel is a dark slot: a black sheet just behind the plate, so each hole reads as
-    // a lit ply edge round a deep oval rather than a flat circle
+    // behind the brace's holes the channel is a dark slot: a sheet just behind the plate in the paint at a fifth, as
+    // dark violet as the channel's back, so each hole reads as a lit ply edge round a deep oval and nothing goes black
     const slot = brace(bx, cy, f - 0.02 - 0.03, bw, ch - 0.01, [], 0, F215_BRACE_TURN);
-    braces.pieces.push({ geo: slot.geo, slot: "cavity" });
+    const dimSlot = new Float32Array(slot.geo.getAttribute("position").count * 3).fill(0.2);
+    slot.geo.setAttribute("color", new THREE.BufferAttribute(dimSlot, 3));
+    braces.pieces.push({ geo: slot.geo, slot: "shade" });
     braces.pieces.push(fade(sheet([t, ch, f - 0.038 - zb], [bx - bw / 2 + t / 2, cy, (f - 0.038 + zb) / 2]), mouth, zb, 0.05, 4));
     // the driver channel: near black at its back, a fixing block in its outer corner by the shelf
-    chans.pieces.push(box("cavity", [w / 2 - t - cx0, ch, 0.004], [(w / 2 - t + cx0) / 2, cy, zb + 0.003]));
-    chans.pieces.push(box("cavity", [bx - bw / 2 - xt, ch, 0.004], [(bx - bw / 2 + xt) / 2, cy, zb + 0.003]));
+    chans.pieces.push(fade(box("violet", [w / 2 - t - cx0, ch, 0.004], [(w / 2 - t + cx0) / 2, cy, zb + 0.003]), f, zb - 0.01, 0.18));
+    chans.pieces.push(fade(box("violet", [bx - bw / 2 - xt, ch, 0.004], [(bx - bw / 2 + xt) / 2, cy, zb + 0.003]), f, zb - 0.01, 0.18));
     // the channel's walls, floor and roof lit only at its mouth, falling to near black a fifth of a metre in, as the
     // photo shows it behind the brace
-    const fin = bx - bw / 2 + t, cw = w / 2 - t - fin, dim = (p: Piece) => fade(p, f - 0.03, f - 0.22, 0.1);
+    const fin = bx - bw / 2 + t, cw = w / 2 - t - fin, dim = (p: Piece) => fade(p, f - 0.03, zb, 0.18, 2.5);
     chans.pieces.push(dim(sheet([0.002, ch, deepL], [w / 2 - t - 0.001, cy, deepZ])), dim(sheet([0.002, ch, deepL], [fin + 0.001, cy, deepZ])));
     for (const y of [y0 + 0.001, y1 - 0.001]) chans.pieces.push(dim(sheet([cw - 0.004, 0.002, deepL], [fin + cw / 2, y, deepZ])));
     const by = y0 === t ? y0 + 0.02 : y1 - 0.02;
@@ -2104,57 +2305,102 @@ function f215Pieces(): Record<string, Build> {
 
 
 /** A folded-horn bin's numbers off its drawing, in mm: the brace's outer edge in from the outside and its width, its
- * holes (how many, their width and height, centre to centre), the strut's distance off the centre line, the tray's
+ * holes (how many, their width and height, centre to centre), the tray's
  * width, and the kidney handles' distance either side of half height. */
-type BinSheet = { braceIn: number; braceW: number; holes: number; holeW: number; holeH: number; pitch: number; strutX: number; trayW: number; handleGap: number };
+type BinSheet = { braceIn: number; braceW: number; holes: number; holeW: number; holeH: number; pitch: number; trayW: number; handleGap: number };
 
 /** The F221 (F221-F1-WD=T0119-00, DD=T0217-00): 1686 x 582 x 867, three tall ovals in each brace. */
-const F221: BinSheet = { braceIn: 465, braceW: 82, holes: 3, holeW: 45, holeH: 134, pitch: 171, strutX: 215, trayW: 480, handleGap: 105 };
+const F221: BinSheet = { braceIn: 465, braceW: 82, holes: 3, holeW: 45, holeH: 134, pitch: 171, trayW: 480, handleGap: 105 };
 /** The F218 MkII (F218_MK2-F1-WD=T0117-00, DD=T0209-00): 1326 x 496 x 723, four round holes in each brace. */
-const F218: BinSheet = { braceIn: 347, braceW: 78, holes: 4, holeW: 40, holeH: 76, pitch: 117, strutX: 166, trayW: 332, handleGap: 126 };
+const F218: BinSheet = { braceIn: 347, braceW: 78, holes: 4, holeW: 40, holeH: 76, pitch: 117, trayW: 332, handleGap: 126 };
+
+/** How bright a flare's light pools are at their tops (1 = the paint), their radius as a share of the brace holes'
+ * pitch, where in that radius their edge starts to soften, how much brighter their upper rim is, and how much the
+ * brace's shadow darkens the wall either side of the column. */
+const POOL = { gain: 0.9, r: 0.46, edge: 0.5, rim: 0.5, shadow: 0.4 };
+
+/** A thin liner on a curved wall, `at(u)` its (x, z) from `u0` to `u1`, from `y0` to `y1`, lit brighter in crisp round
+ * pools in a column at `u`, `n` of them from `y` up, `pitch` apart, round as seen from the front, as light
+ * falling through a brace's holes. The pools are drawn per pixel (`shadeColor`): each vertex carries only where it
+ * sits from the column, so the liner needs rows only to follow its curve, and none across its height. */
+function pools(s: number, at: (u: number) => [number, number], u0: number, u1: number, y0: number, y1: number, [u, y, pitch, n]: [number, number, number, number], { r }: { r: number }): Piece {
+  const nu = 12, ny = 1, pos: number[] = [], col: number[] = [], idx: number[] = [], R = r * pitch, cx = at(u)[0];
+  for (let i = 0; i <= nu; i++) for (let j = 0; j <= ny; j++) {
+    const [x, z] = at(u0 + (u1 - u0) * i / nu), yj = y0 + (y1 - y0) * j / ny;
+    pos.push(x, yj, z); col.push(1.3 * (x - cx) / R, (yj - y) / R, -n);
+  }
+  for (let i = 0; i < nu; i++) for (let j = 0; j < ny; j++) {
+    const a = i * (ny + 1) + j, b = a + ny + 1;
+    idx.push(...(s > 0 ? [a, b, a + 1, b, b + 1, a + 1] : [a, a + 1, b, b, a + 1, b + 1]));
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  return { geo: geo.toNonIndexed(), slot: "shade" };
+}
 
 /**
  * A Funktion-One horn bass bin as its drawings show it and it is built, piece by piece (no maker's name): a long low
  * box of 18 mm ply in textured violet paint, mirrored about a centre divider. The F221 and the F218 MkII are the same
- * build at two sizes; `sheet` carries what differs. Metres from the box's centre line, floor and front.
+ * build at two sizes; `bin` carries what differs. Metres from the box's centre line, floor and front.
  * - cabinet: the open-fronted shell, the centre divider, the back
  * - horn walls: in each outer cell a curved wall sweeping from the outer front corner back to the throat behind the brace
  * - braces: a plate each side `braceIn` from the outside, its holes, a fin behind it
- * - channels: the driver channel each side of the divider, near black at the back, a strut down it, the tray across
- *   the middle, deep in
+ * - channels: the driver channel each side of the divider, near black at the back, a thin V brace across the two
+ *   high in the middle, deep in
  * - hardware: the drivers' access lids in both sides with their kidney handles, the four locator recesses in the top
  *   and locator feet under the bottom, the connector panel high on the back
  */
-function binPieces(id: GearId, sheet: BinSheet): Record<string, Build> {
+function binPieces(id: GearId, bin: BinSheet): Record<string, Build> {
   const [w, h, d] = GEAR_SIZES[id], t = 0.018, f = d / 2, back = 0.03, zb = -d / 2 + back, mm = (v: number) => v / 1000;
   const P = (): Build => ({ pieces: [], marks: [] }), cab = P(), walls = P(), braces = P(), chans = P(), hw = P();
-  const bw = mm(sheet.braceW), ih = h - 2 * t, cy = h / 2;
+  const bw = mm(bin.braceW), ih = h - 2 * t, cy = h / 2;
   well(cab, "violet", [w, h, d], d - back, t);
   cab.pieces.push(box("violet", [t, ih, d - back], [0, cy, back / 2]));
   for (const s of [-1, 1]) {
-    const bx = s * (w / 2 - mm(sheet.braceIn) - bw / 2), inner = bx - s * bw / 2, outer = bx + s * bw / 2;
+    const bx = s * (w / 2 - mm(bin.braceIn) - bw / 2), inner = bx - s * bw / 2, outer = bx + s * bw / 2;
+    const ys = Array.from({ length: bin.holes }, (_, k) => (k - (bin.holes - 1) / 2) * mm(bin.pitch));
     // the horn wall: x(u) = throat + (mouth - throat) u^2 from the back (u = 0) to the front (u = 1)
     const xf = s * (w / 2 - t), xt = outer + s * mm(60), z0 = zb + 0.005, z1 = f - 0.002, n = 12;
     const curve = Array.from({ length: n + 1 }, (_, i) => { const u = i / n; return [xt + (xf - xt) * u * u, z0 + (z1 - z0) * u]; });
     walls.pieces.push(slab("violet", [...curve, ...[...curve].reverse().map(([x, z]) => [x! + s * t, z!])], t, h - t));
-    // the brace: 20 mm back from the front and turned toward the centre, its round holes (the drawing's ovals seen at
-    // the turn), and the fin behind its outer edge to the back
-    const ys = Array.from({ length: sheet.holes }, (_, k) => (k - (sheet.holes - 1) / 2) * mm(sheet.pitch));
-    braces.pieces.push(brace(bx, cy, f - 0.02, bw, ih, ys, Math.min(mm(sheet.holeH), bw / Math.cos(BRACE_TURN) - 0.03), -s * BRACE_TURN));
+    // the light through the brace's holes lands on the flare as a soft round pool beside each one, as the photo shows
+    walls.pieces.push(pools(s, (u) => [xt + (xf - xt) * u * u - s * 0.0008, z0 + (z1 - z0) * u], 0.2, 0.9, t, h - t, [0.55, cy + ys[0]!, mm(bin.pitch), bin.holes], POOL));
+    // the brace: 20 mm back from the front and turned toward the centre, its holes tall full ovals as seen from the
+    // front (most of the brace's width, the sheet's height) with a 3 mm chamfer that catches the light all round, as
+    // the photo's lit rims do (16 sides each, to stay in the triangle budget), and the fin behind its outer edge to the back
+    braces.pieces.push(brace(bx, cy, f - 0.02, bw, ih, ys, [bw * 0.78, Math.min(mm(bin.holeH), mm(bin.pitch) - 0.03)], -s * BRACE_TURN, 0.003, 16));
     braces.pieces.push(box("violet", [t, ih, f - 0.038 - zb], [outer - s * t / 2, cy, (f - 0.038 + zb) / 2]));
-    // the channel: near black at its back, a strut down it, the throat slot's dark back behind the horn wall
+    // the channel: near black at its back, the throat slot's dark back behind the horn wall
     chans.pieces.push(box("cavity", [Math.abs(inner) - t / 2, ih, 0.004], [(inner + s * t / 2) / 2, cy, zb + 0.003]));
     chans.pieces.push(box("cavity", [Math.abs(xt - outer), ih, 0.004], [(xt + outer) / 2, cy, zb + 0.003]));
-    chans.pieces.push(box("violet", [0.022, ih, 0.022], [s * mm(sheet.strutX), cy, zb + d * 0.23], { bevel: 0.004 }));
-    chans.pieces.push(box("metal", [0.05, 0.03, 0.006], [s * mm(sheet.strutX), h - t - 0.03, zb + d * 0.23 + 0.012], { bevel: 0.002 }));
+    // the channel's floor, roof, divider and fin falling off to near black over the back two thirds, as the photo's
+    // do; the front third keeps the plain paint, so the mouth's floor stays lit
+    const cw = Math.abs(inner) - t / 2, cx = (inner + s * t / 2) / 2, zl = f - d / 3, ld = zl - zb, lz = (zl + zb) / 2, dark = (p: Piece) => fade(p, zl, zb, 0.06, 1);
+    for (const y of [t + 0.0003, h - t - 0.0003]) chans.pieces.push(dark(sheet([cw, 0.0004, ld], [cx, y, lz])));
+    chans.pieces.push(dark(sheet([0.002, ih, ld], [s * (t / 2 + 0.001), cy, lz])), dark(sheet([0.002, ih, ld], [outer - s * (t + 0.001), cy, lz])));
+    // the channel's inner panels: one off the brace's side and one off the divider, each angled in toward the back,
+    // so the channel narrows to its throat in a V as the photo's walls do (6 rows each, for the triangle budget)
+    const panel = (x1: number, x2: number) => {
+      const len = Math.hypot(x2 - x1, ld), p = sheet([0.002, ih, len], [0, 0, 0], 6);
+      p.geo.applyMatrix4(new THREE.Matrix4().makeTranslation((x1 + x2) / 2, cy, lz).multiply(new THREE.Matrix4().makeRotationY(Math.atan2(x2 - x1, zb - zl))));
+      return dark(p);
+    };
+    const ex = inner - s * 0.002, dx = s * (t / 2 + 0.002), nar = cw * 0.3;
+    chans.pieces.push(panel(ex, ex - s * nar), panel(dx, dx + s * nar));
+    // the brace across the channels: one thin flat strap each side of the divider, rising gently from the divider
+    // outward, so the pair reads as the photo's shallow V high in the middle; no straight bars or struts in view. It
+    // sits just in front of the inner panels, so both arms run unbroken into the divider and meet there as one V
+    const vs = mm(bin.trayW) * 0.36, va = 0.19, vl = vs / Math.cos(va), vy = t + ih * 0.6;
+    chans.pieces.push(box("violet", [vl, 0.012, 0.05], [s * (t / 2 + vs / 2), vy + vs * Math.tan(va) / 2, zl + 0.03], { rot: [0, 0, s * va] }));
   }
-  // the tray across both channels at half height, deep in
-  chans.pieces.push(box("violet", [mm(sheet.trayW), 0.014, d * 0.32], [0, cy, zb + d * 0.16], { bevel: 0.003 }));
   // the access lids with their kidney handles, the locator recesses and feet, the connector panel
   for (const s of [-1, 1]) {
     hw.pieces.push(box("knob", [0.002, h - mm(60), d - mm(110)], [s * (w / 2 + 0.0008), cy, -mm(15)], { bevel: 0.0008 }));
     hw.pieces.push(box("violet", [0.003, h - mm(68), d - mm(118)], [s * (w / 2 + 0.0015), cy, -mm(15)], { bevel: 0.001 }));
-    for (const y of [cy - mm(sheet.handleGap), cy + mm(sheet.handleGap)]) hw.pieces.push(box("cavity", [0.005, mm(110), mm(42)], [s * (w / 2 + 0.002), y, mm(40)], { bevel: 0.002 }));
+    for (const y of [cy - mm(bin.handleGap), cy + mm(bin.handleGap)]) hw.pieces.push(box("cavity", [0.005, mm(110), mm(42)], [s * (w / 2 + 0.002), y, mm(40)], { bevel: 0.002 }));
   }
   for (const x of [-1, 1]) for (const z of [-1, 1]) {
     hw.pieces.push(box("knob", [mm(62), 0.004, mm(62)], [x * (w / 2 - mm(70)), h + 0.0004, z * (d / 2 - mm(70))], { bevel: 0.002 }));
@@ -3591,8 +3837,10 @@ type Slots = [GearSlot, THREE.BufferGeometry][];
 type Built = { slots: Slots; marks: Mark[]; parts: { name: string; at: THREE.Vector3Tuple; rot: number; slots: Slots }[]; data: GearData };
 
 /** Pieces merged into a geometry per slot (metre UVs laid on unless they keep their own). */
-const merged = (pieces: Piece[], ownUv = false): Slots => SLOTS.filter((s) => pieces.some((p) => p.slot === s))
-  .map((s): [GearSlot, THREE.BufferGeometry] => [s, mergeVertices(mergeGeometries(pieces.filter((p) => p.slot === s).map((p) => (ownUv ? p.geo : metreUv(p.geo))))!)]);
+const merged = (pieces: Piece[], ownUv = false): Slots => SLOTS.flatMap((s): [GearSlot, THREE.BufferGeometry][] => {
+  const geos = pieces.flatMap((p) => (p.slot === s ? [ownUv ? p.geo : metreUv(p.geo)] : []));
+  return geos.length ? [[s, mergeVertices(mergeGeometries(geos)!)]] : [];
+});
 const cache = new Map<string, Built>();
 
 function built(key: string, make: () => Build): Built {

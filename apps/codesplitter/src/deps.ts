@@ -94,7 +94,7 @@
 //   PUT  /api/repos/:o/:r/deps        any of the settings in FIELDS
 //   POST /api/repos/:o/:r/deps/run    check now; {rank} ranks the packages for this run only
 
-import { arr, bool, int, maybe, nul, num, obj, opt, rec, str, type Guard, type Of } from "@rustybuns/util/guard";
+import { arr, bool, int, isRecord, maybe, nul, num, obj, opt, rec, str, type Guard, type Of } from "@rustybuns/util/guard";
 import { readJson } from "@rustybuns/util/http";
 import { fill } from "@rustybuns/util";
 import type { Doc } from "./lines.ts";
@@ -110,6 +110,7 @@ import { execCommand, fromDisk, toDisk, type Exec } from "./agent-run.ts";
 import { CLAUDE_TOOLS, FIX_HARNESSES, harnessCommand, type Command, type Harness } from "./harness.ts";
 import { hitsFor } from "./watch.ts";
 import { isLockfile, LOCK_PM } from "./lockfiles.ts";
+import { manifestOf } from "./manifest.ts";
 import { deployUpdates, settings as deploySettings, type AutoDeploy } from "./deploy.ts";
 import { hostedWhy, keysInfo } from "./deploy-keys.ts";
 import { previewAnswer } from "./preview.ts";
@@ -300,8 +301,11 @@ const HOST_NAME = /^(?!-)[a-z0-9-]{1,63}(\.(?!-)[a-z0-9-]{1,63})+$/;
 
 /** The registry hosts .npmrc files name, which a container's install has to reach (#681). Plain http, private addresses, IP literals and wildcards are never opened: a repo's file picks them. */
 export const npmrcHosts = (rcs: Npmrc[]): string[] =>
-  [...new Set(rcs.flatMap((rc) => [rc.registry, ...Object.values(rc.scopes)]).map((u) => u && URL.canParse(u) && new URL(u).protocol === "https:" && !privateHost(new URL(u).hostname) ? new URL(u).hostname : "")
-    .filter((h) => HOST_NAME.test(h) && !/^[\d.]+$/.test(h)))];
+  [...new Set(rcs.flatMap((rc) => [rc.registry, ...Object.values(rc.scopes)]).flatMap((u) => {
+    if (!u || !URL.canParse(u)) return [];
+    const { protocol, hostname: h } = new URL(u);
+    return protocol === "https:" && !privateHost(h) && HOST_NAME.test(h) && !/^[\d.]+$/.test(h) ? [h] : [];
+  }))];
 
 /** The part of a registry's package document this reads; a wrong field makes the whole answer "unknown package". */
 const RegistryDoc = obj({
@@ -526,7 +530,7 @@ const mean = (ps: Standing[], w = (_p: Standing) => 1) => {
  * Packages the doctor can't read are listed, not scored.
  */
 export async function health(manifests: Map<string, { pkg: Record<string, any> }>, registry: Registry, vulns = new Map<string, Vuln[]>(), digs: Dug[] = []): Promise<{ packages: Standing[]; score: number | null; runtime: number | null; dev: number | null; at: number }> {
-  const own = new Set([...manifests.values()].map((m) => m.pkg.name).filter(Boolean));
+  const own = new Set(manifests.values().map((m) => m.pkg.name).filter(Boolean));
   const rows = [...manifests].flatMap(([path, m]) =>
     (["dependencies", "devDependencies"] as const).flatMap((k) =>
       Object.entries((m.pkg[k] ?? {}) as Record<string, string>)
@@ -703,13 +707,13 @@ async function inClone<T>(remote: string, files: Record<string, string>, depth: 
 async function runTests(run: Run, repo: string, files: Record<string, string>, pm: PM, installed: string, only?: string[]) {
   const { existsSync, readFileSync } = await import("node:fs");
   const { join } = await import("node:path");
-  const pkg = JSON.parse(files["package.json"] ?? readFileSync(join(repo, "package.json"), "utf8"));
+  const scripts = manifestOf(files["package.json"] ?? readFileSync(join(repo, "package.json"), "utf8"))?.scripts, test = scripts?.test;
   // A merge's try (`only`) falls back to the build script where there are no tests (#1401).
-  const script = pkg.scripts?.test ? "test" : only?.length && pkg.scripts?.build ? "build" : null;
+  const script = test ? "test" : only?.length && scripts?.build ? "build" : null;
   if (!script) return { ok: true, out: installed + "\n(no test script)" };
   if (script === "build") { const b = await run([pm, "run", "build"]); return { ok: b.code === 0, out: b.out }; }
   const tracked = only?.length ? (await run(["git", "ls-files"])).out.split("\n").slice(1).filter(Boolean) : [];
-  const scoped = scopedTest(pkg.scripts.test, only, tracked);
+  const scoped = test ? scopedTest(test, only, tracked) : null;
   if (scoped && (scoped[0] === "bun" || existsSync(join(repo, scoped[0]!)))) {
     const t = await run(scoped);
     return { ok: t.code === 0, out: t.out };
@@ -1042,8 +1046,8 @@ export async function runDoctor(env: Env, call: Call, owner: string, repo: strin
   await env.DB.prepare("UPDATE dep_watches SET last_run = ?, last_report = ?, running_since = NULL WHERE owner = ? AND repo = ?").bind(now, keep(report), owner, repo).run();
   // A failed run knows nothing new, so it neither alerts nor forgets what was told.
   if (!report.note?.startsWith("failed:")) {
-    const row = await env.DB.prepare("SELECT alerted FROM dep_watches WHERE owner = ? AND repo = ?").bind(owner, repo).first();
-    const news = whatsNew(row?.alerted ? String(row.alerted).split("\n") : [], report);
+    const row = await env.DB.prepare("SELECT alerted FROM dep_watches WHERE owner = ? AND repo = ?").bind(owner, repo).first<{ alerted: string | null }>();
+    const news = whatsNew(row?.alerted ? row.alerted.split("\n") : [], report);
     await env.DB.prepare("UPDATE dep_watches SET alerted = ? WHERE owner = ? AND repo = ?").bind(news.seen.join("\n"), owner, repo).run();
     if (news.exposed.length || news.fixes.length || news.broke.length || news.dug.length) await alert(env, owner, repo, report, news).catch((e) => console.error("codeSplitter: dependency alert failed", String((e as Error)?.message ?? e)));
   }
@@ -1135,10 +1139,10 @@ async function check(env: Env, call: Call, owner: string, repo: string, s: Setti
   const asked = new Map<string, ReturnType<Registry>>();
   const once: Registry = (name) => { if (!asked.has(name)) asked.set(name, registry(name)); return asked.get(name)!; };
   // A workspace's own packages are the repo's, not the registry's.
-  const own = new Set([...manifests.values()].map((m) => m.pkg.name).filter(Boolean));
+  const own = new Set(manifests.values().map((m) => m.pkg.name).filter(Boolean));
   // Known vulnerabilities, all manifests in one ask. If the database can't be reached, the run goes on without it.
   let note: string | undefined;
-  const asks = new Map([...manifests.values()].flatMap((m) => floors(m.pkg)).filter((p) => !own.has(p.name)).map((p) => [`${p.name}@${p.version}`, p]));
+  const asks = new Map(manifests.values().flatMap((m) => floors(m.pkg)).filter((p) => !own.has(p.name)).map((p) => [`${p.name}@${p.version}`, p]));
   const vulns = await advisories([...asks.values()]).catch((e: Error) => { note = `couldn't check for known vulnerabilities (${e.message})`; return new Map<string, Vuln[]>(); });
   let checked = 0;
   const found: (Omit<Update, "status"> & { path: string })[] = [];
@@ -1169,7 +1173,7 @@ async function check(env: Env, call: Call, owner: string, repo: string, s: Setti
   if (!found.length && !out.length) return { at: now, checked, updates: [], ...also, note: note ?? "everything is up to date" };
 
   const { pm, lock } = packageManager(top, manifests.get("package.json")!.pkg);
-  const filesFor = (us: Update[]) => Object.fromEntries([...manifests].filter(([path]) => us.some((u) => (u.path ?? "package.json") === path))
+  const filesFor = (us: Update[]) => Object.fromEntries(manifests.entries().filter(([path]) => us.some((u) => (u.path ?? "package.json") === path))
     .map(([path, m]) => [path, bump(m.lines, us.filter((u) => (u.path ?? "package.json") === path)).join("\n") + "\n"]));
   let remote: string | null | undefined;
   const remoteFor = async () => {
@@ -1204,7 +1208,7 @@ async function check(env: Env, call: Call, owner: string, repo: string, s: Setti
   const same = (a: Update, b: Update) => a.name === b.name && a.path === b.path;
   /** What goes on the branch: what passed (or, untested, didn't break), with a taken dig in place of its package's update. */
   const taking = () => {
-    const dug = out.filter((d) => d.taken).map((d) => d.update!);
+    const dug = out.flatMap((d) => (d.taken ? [d.update!] : []));
     return [...updates.filter((u) => (tested ? (u.status === "kept" || u.status === "fixed") : u.status !== "broke") && !dug.some((x) => same(x, u))), ...dug];
   };
   /** What `u` is tried with: what's going on the branch so far, minus anything of the same package, plus `u`. */
@@ -1670,7 +1674,7 @@ export const DEFAULTS = fill<Settings>(FIELDS, (k) => FIELDS[k].default);
 
 export async function settings(env: Env, owner: string, repo: string): Promise<Settings> {
   const r = await env.DB.prepare("SELECT * FROM dep_watches WHERE owner = ? AND repo = ?").bind(owner, repo).first();
-  if (!r) return { ...DEFAULTS };
+  if (!isRecord(r)) return { ...DEFAULTS };
   return fill<Settings>(FIELDS, (k) => FIELDS[k].read(r[FIELDS[k].column ?? k]));
 }
 
@@ -1740,8 +1744,8 @@ export async function depRoutes(req: Request, env: Env, p: string[], url: URL, u
       set.push([f.column ?? k, w.value]);
     }
     if (s.on) {
-      const others = await env.DB.prepare("SELECT COUNT(*) AS n FROM dep_watches WHERE owner = ? AND repo != ? AND enabled = 1").bind(owner, repo).first();
-      if ((others?.n as number) >= MAX_WATCHED) return fail("TooManyWatched", `the doctor watches ${MAX_WATCHED} of your repos at most: turn it off on one first`);
+      const others = await env.DB.prepare("SELECT COUNT(*) AS n FROM dep_watches WHERE owner = ? AND repo != ? AND enabled = 1").bind(owner, repo).first<{ n: number }>();
+      if ((others?.n ?? 0) >= MAX_WATCHED) return fail("TooManyWatched", `the doctor watches ${MAX_WATCHED} of your repos at most: turn it off on one first`);
     }
     await env.DB.prepare(`UPDATE dep_watches SET ${set.map(([c]) => `${c} = ?`).join(", ")} WHERE owner = ? AND repo = ?`)
       .bind(...set.map(([, v]) => v), owner, repo).run();
@@ -1752,11 +1756,11 @@ export async function depRoutes(req: Request, env: Env, p: string[], url: URL, u
     const files = await readManifests(caller(self, url.origin), owner, repo);
     const malicious = await hitsFor(env, owner, repo);
     if ("note" in files) return json({ packages: [], score: null, note: files.note, malicious, digs: [] });
-    const own = new Set([...files.manifests.values()].map((m) => m.pkg.name).filter(Boolean));
+    const own = new Set(files.manifests.values().map((m) => m.pkg.name).filter(Boolean));
     // The repo's .npmrc says where its packages live, as on a run: a private one's name never goes to npm or OSV.
     const rcs = [await homeNpmrc(env), files.top.includes(".npmrc") ? parseNpmrc((await files.read(".npmrc"))?.lines.map((l) => l.text).join("\n") ?? "") : null].filter((x): x is Npmrc => !!x);
     const onNpm = (name: string) => registryUrl(rcs, name).url.startsWith("https://registry.npmjs.org/");
-    const asks = new Map([...files.manifests.values()].flatMap((m) => floors(m.pkg)).filter((x) => !own.has(x.name) && onNpm(x.name)).map((x) => [`${x.name}@${x.version}`, x]));
+    const asks = new Map(files.manifests.values().flatMap((m) => floors(m.pkg)).filter((x) => !own.has(x.name) && onNpm(x.name)).map((x) => [`${x.name}@${x.version}`, x]));
     const advisories = (env.DEPS_ADVISORIES as Advisories | undefined) ?? osvAdvisories();
     let note: string | undefined;
     const vulns = await advisories([...asks.values()]).catch((e: Error) => { note = `couldn't check for known vulnerabilities (${e.message})`; return new Map<string, Vuln[]>(); });

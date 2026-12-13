@@ -5,6 +5,7 @@ import type { Material } from "./sound.ts";
 import { banks, heightMap, highest, type Bank, type GeneratorId, type Ground, type HeightMap, type Row, type SystemId, type Terrain, type TopsOn } from "@rustybuns/gear";
 import type { PolyKind } from "@rustybuns/models/polysynth";
 import type { SplatFrame } from "./splat-frame.ts";
+import type { Added } from "./addables.ts";
 
 /** What a spot is for. `keys`, `bass` and `drums` play a track; `desk` and `couch` are a seat to listen from; `dj` is a DJ booth (two decks and a mixer on a table); `piano` plays a track; `guitar`, `aux` (a line input) and `rack` (plugins) are sources you stand at (sources.ts). */
 export type SpotKind = "keys" | "drums" | "bass" | "desk" | "booth" | "couch" | "dj" | "piano" | "guitar" | "aux" | "rack";
@@ -82,8 +83,22 @@ export interface StudioDef {
   /** More stages on the same grounds, after `stage` (#6622): each plays its own set through the stacks nearest it
    *  (pa-room.ts stagePa), and the tune-in symbol picks which one you hear. */
   stages?: StagePiece[];
+  /** What the sesh has added to the room (addables.ts), as roomWith (instrument.ts) puts it in: the 3D things are
+   *  solid to walk round (added-solids.ts), the app screens aren't. */
+  added?: readonly Added[];
+  /** Models brought in from a file (a GLB, glTF, STL or OBJ from Blender, SolidCraft or another tool; model-files.ts):
+   *  each by the hash of its file, which this browser keeps in IndexedDB. Where the file isn't kept, a box its size stands in. */
+  models?: ModelPiece[];
+  /** Places the host named (marks.ts, #event-agents): where to stand and which way to face, for a person or an agent
+   *  to go to by name. The seats, the stages, the crowd and the stacks are marks without being listed here. */
+  marks?: HostMark[];
 }
 
+/** A model brought in from a file: the first 32 hex digits of its SHA-256, its name, where it stands and its size, metres. */
+export interface ModelPiece { key: string; name: string; at: [number, number]; yaw: number; size: { w: number; d: number; h: number } }
+
+/** A place the host named: an id to go to (`event_travel`), what it is called, where to stand and the way to face. */
+export interface HostMark { id: string; label: string; at: [number, number]; yaw: number }
 export interface StagePiece { at: [number, number]; yaw: number; w: number; d: number }
 /** Every stage on the grounds, the main one first. */
 export const stagesOf = (def: Pick<StudioDef, "stage" | "stages">): StagePiece[] => [...(def.stage ? [def.stage] : []), ...(def.stages ?? [])];

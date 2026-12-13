@@ -30,7 +30,8 @@ import { buttons, NO_STICK, PAD_ACTIONS, PAD_START, PAD_ZONE, push, readPad, tou
 import { icon } from "./icons.ts";
 import { ART, radar, tradingCard } from "./card.ts";
 import { moveLine, shapeSvg } from "./moveline.ts";
-import { captureSheet, entry, folio, friendsOf, halves, neighbour, notePlate, ordinal, regionChart, spread, stepTo, type Dir, type Known } from "./compendium.ts";
+import { captureSheet, entry, folio, friendsOf, halves, neighbour, notePlate, ordinal, regionChart, societyTokens, spread, stepTo, type Dir, type Known } from "./compendium.ts";
+import { tokensOf } from "./world/lodges.ts";
 import { FIELDS, hex, type Field } from "./fields.ts";
 import { mountFieldChart } from "./fieldchart.ts";
 import { MAX_LIVE, MAX_LIVE_PHONE, MoveFx, shakeOf } from "./fx.ts";
@@ -40,6 +41,7 @@ import { BELIEVERS, CAMPS, campers, campOf, carrying, conventionHints, visit as 
 import { TRAILS } from "./world/trail.ts";
 import { mountAgent } from "./gallery-agent.ts";
 import { addCommands, howToPlay, wordsOf } from "@rustybuns/util/commands";
+import { creditsCommand } from "@rustybuns/util/credits";
 import { mountPalette } from "@rustybuns/util/palette";
 import { creatureModel } from "./model.ts";
 import { ALL_SKINS, fightSkin, REGIONS, type Region } from "./regions.ts";
@@ -54,6 +56,8 @@ import { tutorial } from "@rustybuns/util/tutorial";
 import { accountChip, achieve, achievements, canSignIn, finishSignIn, fresh, login, ready, reportButton } from "./account.ts";
 import { asCreature, atLevel, bind, boundLine, PARTY_MAX, downed, heal, hpOf, wound, bindBelow, bindChance, clearSection, cleared, shareXp, INK, loadJourney, moveUp, mythicOf, newJourney, nextUp, call, owns, OWN_MAX, PICKS, release, rest, roomLeft, SAVE_KEY, SECTIONS, sections, see, slots, STARTERS, TRAIL_REGIONS, toNext, bookSays, type Journey, mend, maul, contacted } from "./journey.ts";
 import { LORE } from "./lore.ts";
+import { Lore as LoreGuard, type Lore as LoreFile } from "./lore/corpus.ts";
+import { papersOf, sealedBy } from "./lore/papers.ts";
 import { Bout, circleLineOf, handOf, knownOf, PAGE_INK, poolOf, ribbonsOf, summon, type Summoned } from "./grimoire.ts";
 import { deckDemandOf, demandOf, menuLineOf, pageLineOf, reactionOf, settingsLineOf, SIGNATURE, thumbAt, worldLineOf, type Back, type MenuWord, type Outcome } from "./demand.ts";
 import { tierOf } from "./tiers.ts";
@@ -65,6 +69,8 @@ import { stitchUrl } from "./stitch.ts";
 import { quill } from "./quill.ts";
 import { bleed } from "./bleed.ts";
 import { chatter, CHATTER, type Chatter, type Hold } from "./chatter.ts";
+import { ALL as GUIDE_STEPS, byKey, due, GUIDES, mark as markGuide, seen as guideSeen, touchTargets, type Cue as GuideCue, type Due, type Where as GuideWhere } from "./guides.ts";
+import { wearSkin } from "@rustybuns/util/skin";
 import { answer as answerBook, holdOf, lossBeats, momentFor, notesOf, signedOf, spendInk, tally, type Beat, type Ctx, type Moment } from "./book.ts";
 import { bookParty, type Seat } from "./book-party.ts";
 import { peek } from "@rustybuns/util/token";
@@ -745,6 +751,7 @@ const world = worldView(scene, camera, {
   gapTag: (level) => { const lead = journey?.party[0]; return lead ? gapTag(gapTake, level, lead.level) : ""; },
   released: () => journey?.released ?? [],
   rumours: () => (journey?.factions?.met ?? []).flatMap((f) => FACTION[f].rumours),
+  lodges: { log: () => journey, saved: () => saveJourney() },
   firstNight: () => { if (!journey || journey.nights) return false; journey.nights = 1; saveJourney(); return true; },
   arrived: (g, fresh) => {
     if (journey?.factions && arrivedFactions(journey, g.n)) saveJourney(); // the factions stop at the Ozarks
@@ -764,6 +771,7 @@ const world = worldView(scene, camera, {
       }
       // A sighting board: the first visit takes its contract and plays the report; after that, where it stands.
       if (p.kind === "board") {
+        cue("board");
         const h = huntOf(p.id), st = stageOf(journey, p.id);
         if (!h) return;
         if (st === undefined) {
@@ -782,6 +790,7 @@ const world = worldView(scene, camera, {
         return (first ? "An old cabin. The door bars from inside, and nothing comes in after dark." : "The old cabin.") + night();
       }
       const fresh = lightFire(journey, p), mended = heal(journey); saveJourney();
+      cue("fire");
       fireAt = world.here();
       if (CAMPS.has(p.id)) sitAtCamp(p.id);
       else if (fresh) {
@@ -799,6 +808,8 @@ const world = worldView(scene, camera, {
       if (!director.beat) { const view = { x: p.x, y: world.groundAt(p.x, p.z) + 6, z: p.z }, k = journey.sights.length;
         director.play(memories.mark(lookout(p.name, world.here(), view, k), { id: `lookout:${p.id}`, scene: "lookout", title: p.name, sub: "Landmark", args: { name: p.name, k, vx: view.x, vy: view.y, vz: view.z } })); }
     },
+    // Down a cave: its mouth goes in the journey's sights, which opens that region's cave papers (lore/papers.ts sealedBy).
+    down: (p) => { if (journey && sight(journey, p)) saveJourney(); },
     // Travelling to a believers' camp sits you down with them too.
     travelled: (p) => { if (sitAtCamp(p.id)) return p.name; },
     sign: (h) => { saveJourney(); const s = journey && stageOf(journey, h.id); if (s != null) online?.hunt(h.id, s); },
@@ -877,6 +888,77 @@ function retitle() {
   if (head) head.textContent = t;
   btn?.setAttribute("title", `${t} (Tab)`); btn?.setAttribute("aria-label", t);
 }
+/** A line in the scribe's own hand, word by word (#7775 round 130): each word is its own span, so the pen can wander off
+ *  the baseline (src/tome.css `.w`). The ink runs in dips (#7789 round 131): the pen is dipped at the start of the line
+ *  and after each stop (`.`, `,`, `:`, `;`, `!`, `?`, a dash), never mid-phrase (#7811 round 133). The word just after a
+ *  dip is `.dip`, heavy with ink (#7796 round 132). Through the run the quill dries a little with every letter: each
+ *  letter carries `--ink`, how far it has faded, so the fade runs smoothly along the letters across the whole run, not
+ *  one flat tone per word. Letters, not a text-clipped gradient: Chromium drops that under the rotated `.w`.
+ *  Escapes the text. */
+const STEP = 0.05, DRY = 0.36;
+/** A pen never makes the same letter twice (#7839 round 135): the common letters (e, a, s, o, n, r) take one of three
+ *  forms by how many times they have come up in the passage, `.f1` or `.f2` in src/tome.css (the first stays plain).
+ *  Never t, whose altered forms read as a mark over it, nor an r before an n, which bent into "m" ("tum") (#7861 round 138). */
+const FORMS = /^[easonr]$/i;
+/** Only the open letters (e, a) borrow the other hand (#7855 round 137): a borrowed s, o, n or r brought its own side bearings and
+ *  split words ("s tone", "skirmishe r"), so those keep their own font and take only the bent third form. */
+const BORROW = /^[ea]$/i;
+let words = 0;
+const scrawl = (s: string) => {
+  let i = 0;
+  const seen = new Map<string, number>();
+  // A pen never leaves a lone "I" or "a" at the end of a line (#7855 round 137): a one-letter word is written in one
+  // span with the next, joined by a no-break space (the browser breaks between the inline-block words whatever the space).
+  return s.split(" ").reduce<string[]>((all, w) => {
+    const last = all.at(-1);
+    if (last?.length === 1) all[all.length - 1] = `${last}\u00a0${w}`; else all.push(w);
+    return all;
+  }, []).map((w) => {
+    const dip = i === 0, letters = [...w];
+    const inked = letters.map((ch, j) => {
+      const ink = Math.min(DRY, STEP * (i + j / letters.length));
+      let form = "";
+      // The no-break space joining a one-letter word keeps a full word gap (round 138: "I hit" had none).
+      if (ch === "\u00a0") return `<span class="sp">\u00a0</span>`;
+      if (FORMS.test(ch) && !(/r/i.test(ch) && /n/i.test(letters[j + 1] ?? ""))) {
+        const k = ch.toLowerCase(), n = seen.get(k) ?? 0;
+        seen.set(k, n + 1);
+        if (n % 3 === 2 || (n % 3 === 1 && BORROW.test(ch))) form = ` class="f${n % 3}"`;
+      }
+      return `<span${form} style="--ink:${ink.toFixed(3)}">${esc(ch)}</span>`;
+    }).join("");
+    i = /[.,:;!?—-]$/.test(w) ? 0 : i + 1;
+    // The pen never spaces two words alike (#7849 round 136): each word's letters sit up to 0.04em looser or tighter.
+    const ls = 0.04 * wob(++words * 3.7);
+    return `<span class="w${dip ? " dip" : ""}" style="--ls:${ls.toFixed(3)}em">${inked}</span>`;
+  }).join(" ");
+};
+/** Each written line keeps its own hand (#7823 round 134): the scribe's wrist sits a little differently on every line, so
+ *  a whole line rides a hair high or low (up to about 1.2px), climbs or sinks a little along its length (about 0.6°) and
+ *  leans its own way. Measured after layout, since only the browser knows where a line wraps: every `.w` word on the same
+ *  line gets that line's `--ly` (drift plus slope at its distance along) and `--lk` (lean), read by src/tome.css `.w`. */
+const wob = (n: number) => { const s = Math.sin(n * 12.9898) * 43758.5453; return (s - Math.floor(s)) * 2 - 1; };
+function hands(root: Element) {
+  root.querySelectorAll<HTMLElement>("ol.lineup .entry .prose, .book-says p, p.jot").forEach((p, pi) => {
+    let top = NaN, n = -1, x0 = 0, drift = 0, slope = 0, lean = 0;
+    for (const w of p.querySelectorAll<HTMLElement>(".w")) {
+      if (!(Math.abs(w.offsetTop - top) < 4)) {
+        top = w.offsetTop; x0 = w.offsetLeft; n++;
+        const k = pi * 31 + n * 7 + 1;
+        drift = 1.2 * wob(k); slope = Math.tan((0.6 * wob(k + 0.5) * Math.PI) / 180); lean = 1.2 * wob(k + 0.25);
+      }
+      w.style.setProperty("--ly", `${(drift + (w.offsetLeft - x0) * slope).toFixed(2)}px`);
+      w.style.setProperty("--lk", `${lean.toFixed(2)}deg`);
+    }
+  });
+}
+/** Lines only wrap once the page is laid out (and again when it is resized), so the hand is set then. */
+let handsOn: ResizeObserver | null = null;
+const handsLater = (root: Element) => {
+  handsOn ??= new ResizeObserver((all) => all.forEach((e) => hands(e.target)));
+  handsOn.observe(root);
+  requestAnimationFrame(() => hands(root));
+};
 function hand(ask: string, signed: boolean) { return `<span class="ask">${esc(ask)}</span>${signed ? `<span class="sig">${esc(SIGNATURE)}</span>` : ""}`; }
 /** The book's line on a result note, under its heading (src/demand.ts reactionOf). */
 const reaction = (o: Outcome) => { const r = reactionOf(o, journey); return `<p class="demand">${hand(r.ask, r.signed)}</p>`; };
@@ -1252,7 +1334,7 @@ $("#starterCards").addEventListener("click", (e) => {
 });
 $("#setOut").addEventListener("click", () => begin(chosen));
 
-type Tab = "lineup" | "bestiary" | "regions" | "factions";
+type Tab = "lineup" | "bestiary" | "regions" | "factions" | "guides";
 let tab: Tab = "lineup", picked = -1, journalOpen = false;
 /** A release asked once and waiting for the second press that makes it so ("party:2", "journal:0"). */
 let letting: string | null = null;
@@ -1265,7 +1347,7 @@ const letGo = (from: "party" | "journal", i: number, can: boolean) => {
  * opening has it (#3747); a turned page, a folio or a shut book ends it (null), and every page after starts on the
  * Book's demand in one line, so the chapter starts at the top of the leaf. */
 let front: Tab | null | undefined;
-const TABS: [Tab, string][] = [["lineup", "Line-up"], ["bestiary", "Bestiary"], ["regions", "Regions"], ["factions", "Factions"]];
+const TABS: [Tab, string][] = [["lineup", "Line-up"], ["bestiary", "Bestiary"], ["regions", "Regions"], ["factions", "Factions"], ["guides", "Guides"]];
 /** A leaf of the tome swings over on its spine when you change chapter, the whole page you were reading on its front
  * and the next one's facing half on its back: forward from the right, back from the left (a phone's single page
  * turns from its left edge). */
@@ -1283,6 +1365,15 @@ function openJournal(open = !journalOpen) {
   if (open) drawJournal(false);
   else if (front !== undefined) front = null;
 }
+/** The Book's Guides chapter: the three tracks, each step it has shown you with a replay mark, the rest still to come. */
+function guidesPage(j: Journey) {
+  const track = (t: (typeof GUIDES.tracks)[number]) => `<h2>${esc(t.title)}</h2><ol class="guides">${GUIDE_STEPS().filter((d) => d.track === t).map((d) => guideSeen(j, d.key)
+    ? `<li><b>${esc(d.step.title)}</b> <button data-guide="${esc(d.key)}" title="Show it again" aria-label="Show ${esc(d.step.title)} again">${icon("rotate-ccw")}</button></li>`
+    : `<li class="dim">${esc(d.step.title)} <small>when it matters</small></li>`).join("")}</ol>`;
+  const [travel, combat, play] = GUIDES.tracks;
+  const off = guidesOn ? "" : `<p class="dim">The guides are off. Turn them back on under Settings, Controls.</p>`;
+  return spread(track(travel!) + track(combat!), track(play!) + `<div class="book-says"><p>I teach one thing at a time, the first time you need it. Read it again here.</p>${off}</div>`);
+}
 /** Draws the open chapter (or the folio). An `edit` (a row moved, the quill's pick) rewrites only the lines that changed. */
 function drawJournal(edit = true) {
   const j = journey;
@@ -1298,10 +1389,11 @@ function drawJournal(edit = true) {
     front = null;
     const id = openFolio, known: Known = knownOf(j, id, tierOf(id)), c = creature(id);
     const owned = [...j.party, ...j.journal], at = owned.findIndex((mm) => mm.id === id), slot = j.party.findIndex((mm) => mm.id === id);
-    body.innerHTML = folio(c, known, { tier: tierOf(id), member: owned[at] ?? null, item: at + 1, rests: slot >= 0 ? `in the line-up, slot ${slot + 1}${slot ? "" : " (it leads)"}` : "in these pages", fol: ROSTER.indexOf(c) + 1, friends: contacted(j) ? friendsOf(c) : undefined });
+    body.innerHTML = folio(c, known, { tier: tierOf(id), member: owned[at] ?? null, item: at + 1, rests: slot >= 0 ? `in the line-up, slot ${slot + 1}${slot ? "" : " (it leads)"}` : "in these pages", fol: ROSTER.indexOf(c) + 1, friends: contacted(j) ? friendsOf(c) : undefined, papers: papersFor(id, known === "seen") });
     soak(body, edit);
     return;
   }
+  if (tab === "guides") { letting = null; body.innerHTML = guidesPage(j); soak(body, edit); return; }
   if (tab === "lineup") {
     const row = (mm: Journey["party"][number], i: number) => {
       const c = creature(mm.id);
@@ -1309,20 +1401,22 @@ function drawJournal(edit = true) {
       // it is, the ink still owed underlined in that sentence; raising and resting it are small marks in the margin
       const hp = hpOf(mm), health = hp >= 1 ? "" : hp > 0 ? `, wounded (${Math.round(hp * 100)}% of its health)` : ", down, and waiting to be woken";
       return `<li class="${picked === i ? "on" : ""}" data-pick="${i}"><span class="mini" aria-hidden="true">${notePlate(c, hp <= 0)}</span><p class="entry"><b>${esc(c.name)}</b>${i ? "" : `<span class="gloss">it leads</span>`}
-        <span class="prose">${aOrAn(c.archetype)} ${esc(c.archetype)} of ${c.fields.map(esc).join(" and ")}, at its ${ordinal(mm.level)} level${health}; <span class="xp" title="${mm.xp} / ${toNext(mm.level)} to the next level"><i style="width:${((mm.xp / toNext(mm.level)) * 100).toFixed(0)}%"></i><em>${mm.xp} of ${toNext(mm.level)}</em></span> drops of ink toward the ${ordinal(mm.level + 1)}.<span class="use">${esc(usesOf(c))}</span></span></p>
+        <span class="prose">${scrawl(`${aOrAn(c.archetype)} ${c.archetype} of ${c.fields.join(" and ")}, at its ${ordinal(mm.level)} level${health};`)} <span class="xp" title="${mm.xp} / ${toNext(mm.level)} to the next level"><i style="width:${((mm.xp / toNext(mm.level)) * 100).toFixed(0)}%"></i><em>${mm.xp} of ${toNext(mm.level)}</em></span> ${scrawl(`drops of ink toward the ${ordinal(mm.level + 1)}.`)}<span class="use">${scrawl(usesOf(c))}</span></span></p>
         <span class="marks"><button data-act="up" data-i="${i}" title="Move up (the top one leads)" aria-label="Move up"${i ? "" : " disabled"}>${icon("arrow-up")}</button>
         <button data-act="rest" data-i="${i}" title="Rest it in the compendium" aria-label="Rest it in the compendium"${j.party.length > 1 ? "" : " disabled"}>${icon("book-open")}</button>
         ${letGo("party", i, j.party.length > 1)}</span></li>`;
     };
     const fire = atFire();
-    body.innerHTML = spread(`<h2>Line-up · ${j.party.length} of ${slots(j)}</h2><ol class="lineup">${j.party.map(row).join("")}</ol><div class="book-says">${cryptidLines(j).map((l) => `<p>${esc(l)}</p>`).join("")}</div>`,
+    body.innerHTML = spread(`<h2>Line-up · ${j.party.length} of ${slots(j)}</h2><ol class="lineup">${j.party.map(row).join("")}</ol><div class="book-says">${cryptidLines(j).map((l) => `<p>${scrawl(l)}</p>`).join("")}</div><p class="catch" aria-hidden="true">Drawn</p>`,
       // the line-up drawn from life across the facing leaf (#3671 round 90): each in its thorn ring, one that is down struck through
       `<h2>Drawn from life</h2><div class="drawn">${j.party.map((mm) => `<div>${notePlate(creature(mm.id), hpOf(mm) <= 0)}<p>${esc(creature(mm.id).name)}</p></div>`).join("")}</div>`
-      + `<h2>Resting in these pages · ${j.journal.length}</h2>${j.journal.length && !fire ? `<p class="dim">Sit at a lit campfire to call one up or let one go.</p>` : ""}`
+      + `<h2>Resting in these pages · ${j.journal.length}</h2>${j.journal.length && !fire ? `<p class="dim jot">${scrawl("Sit at a lit campfire to call one up or let one go.")}</p>` : ""}`
       + (j.journal.length ? `<ul class="resting">${j.journal.map((mm, e) => { const c = creature(mm.id); return `<li><span class="who">${dots(c)}<b>${esc(c.name)}</b><small>Lv ${mm.level}</small><small class="use">${esc(usesOf(c))}</small></span>
         <button data-act="call" data-e="${e}" title="${!fire ? "Only at a lit campfire" : j.party.length < slots(j) ? "Call it into the line-up" : `Swap it with ${esc(creature(j.party[picked >= 0 ? picked : j.party.length - 1]!.id).name)}`}" aria-label="Call it into the line-up"${fire ? "" : " disabled"}>${icon("arrow-left-right")}</button>
         ${letGo("journal", e, fire)}</li>`; }).join("")}</ul>`
-        : `<p class="dim">Nothing resting yet. Bind one when the line-up is full and the compendium keeps it.</p>`)
+        : `<p class="dim jot">${scrawl("Nothing resting yet. Bind one when the line-up is full and the compendium keeps it.")}</p>`
+          // the scribe ruled the blanks ahead of time (#7875 round 140), so the bare lower leaf reads as a page kept waiting
+          + `<ol class="blanks" aria-hidden="true">${["j", "ij", "iij", "iv"].map((n) => `<li><i>${n}.</i></li>`).join("")}</ol>`)
       // the letter you carry between the believers' fires (believers.ts `carrying`)
       + (carrying(j) ? `<h2 class="of-you">In your pack</h2><p class="spoken">${esc(carrying(j)!)}</p>` : "")
       // the Book's ledger on you, every note it has kept, newest first, in its own hand
@@ -1353,7 +1447,7 @@ function drawJournal(edit = true) {
     const [l, r] = halves(book, (x) => 2 + x.done.length);
     body.innerHTML = spread(`<h2>Behind you · ${book.length} of ${FACTIONS.length} met</h2>`
       + (book.length ? "" : `<p class="dim">Nobody has stepped out of the trees yet. Clear a few sections and look behind you.</p>`) + l.map(side).join(""),
-      r.map(side).join("") + (book.length && book.length < FACTIONS.length ? `<p class="unwalked">${FACTIONS.length - book.length === 1 ? "One more has" : "Two more have"} not shown themselves yet.</p>` : "") + `<i class="vignette rest" aria-hidden="true">${emblem("factions")}</i>`);
+      r.map(side).join("") + (book.length && book.length < FACTIONS.length ? `<p class="unwalked">${FACTIONS.length - book.length === 1 ? "One more has" : "Two more have"} not shown themselves yet.</p>` : "") + societyTokens(tokensOf(j)) + `<i class="vignette rest" aria-hidden="true">${emblem("factions")}</i>`);
   } else {
     const reel = (p: Poi) => { const t = tapeOf(p); return `<li><b>${esc(t.title)}</b> ${esc(t.lines.join(" "))}</li>`; };
     // a pack's island (src/packs.ts): its tapes found there, under its name, once you've found one
@@ -1400,11 +1494,26 @@ function drawJournal(edit = true) {
   for (const p of body.querySelectorAll("[data-page]")) p.innerHTML = hand(said.ask, said.signed);
   drawDemand();
   soak(body, edit);
+  handsLater(body);
 }
 
 // --- the bestiary's folio, and a quill the d-pad walks over the entries (src/compendium.ts) ------------------------------
 /** The beast whose folio is open, and the entry the quill rests on. */
 let openFolio: string | null = null, cursor: string | null = null;
+// A cryptid's papers (content/lore, #7798 round 10), read when its folio first opens so the 79 files stay out of the first load.
+const LORE_FILES = import.meta.glob<unknown>("../content/lore/*.json", { import: "default" });
+const loreRead = new Map<string, LoreFile | null>();
+function papersFor(id: string, seen: boolean): string | undefined {
+  const l = loreRead.get(id);
+  if (l !== undefined) return l ? papersOf(l, seen, sealedBy(l, journey?.sights ?? [])) : undefined;
+  const load = LORE_FILES[`../content/lore/${id}.json`];
+  if (!load) { loreRead.set(id, null); return undefined; }
+  load().then((raw) => LoreGuard(raw), () => null).catch(() => null).then((got) => {
+    loreRead.set(id, got);
+    if (got && openFolio === id && journalOpen) drawJournal();
+  });
+  return undefined;
+}
 /** The entries you can open, in the book's order. */
 const knownIds = () => (journey ? ROSTER.filter((c) => knownOf(journey!, c.id, tierOf(c.id)) !== "unknown").map((c) => c.id) : []);
 function markCursor() {
@@ -1484,6 +1593,8 @@ $("#journalTabs").addEventListener("click", (e) => {
 $("#journalBody").addEventListener("click", (e) => {
   const j = journey, el = e.target as HTMLElement, b = el.closest<HTMLButtonElement>("button[data-act]");
   if (!j) return;
+  const again1 = el.closest<HTMLElement>("[data-guide]")?.dataset.guide, d = again1 ? byKey(again1) : null;
+  if (d) { replayGuide = d; openJournal(false); return; }
   const go = el.closest<HTMLElement>("[data-go]")?.dataset.go;
   if (go) { journalNav(go === "back" ? "back" : go === "next" ? "right" : "left"); return; }
   const again = el.closest<HTMLElement>("[data-recall]")?.dataset.recall;
@@ -1954,6 +2065,7 @@ function duelOver(head: string, line: string) {
 /** The page facing a bind's note (compendium.ts `captureSheet`): the new creature against your line-up, the lead
  * first; a chip picks who it is set against. */
 function captured(foe: Creature, level: number, went: "party" | "journal") {
+  cue("bound");
   const j = journey!, mine = went === "party" ? j.party.slice(0, -1) : j.party;
   const vs = mine.map((m) => ({ name: creature(m.id).name, level: m.level, stats: asCreature(m).stats }));
   const sheet = Object.assign(document.createElement("div"), { className: "note paper capture-sheet" });
@@ -2036,6 +2148,7 @@ function tripOver(m: Match, bound: boolean, how: string) {
     const lost = tally(j, true), at = { n: t.region.n, regionId: t.region.id, down: creature(me.id).name };
     lossBeats(lost, left).some((b) => say(b, at));
     if (left) {
+      cue("fell");
       const up = creature(j.party[next]!.id);
       lines.push(`${esc(m.f[1].c.name)} still has ${Math.round(m.f[1].hp)} health. Send in your next creature to keep fighting, or run back to the world.`);
       go = `${icon("arrow-left-right")} Send in ${esc(up.name)}`;
@@ -2109,6 +2222,104 @@ function chatterFrame(dt: number) {
   const said = chat.tick({ dt, walked, hold }, chatterPace, () => (journey ? nextStep(journey).line : null));
   if (said) voice.say(said.line);
 }
+
+// --- the Book's guides (src/guides.ts, content/guides.json): one idea at a time, the first time it matters -------------
+// A cue is raised when something first happens; `due` picks the step, which shows only when the chatter is quiet, the
+// first fight's coach is done and nothing else holds the screen. Shown once per save; the Book's Guides page replays any
+// seen step. Settings > Controls > Book's guides turns them off (saved per browser, as the chatter is).
+const GUIDES_KEY = `${KEY}.guides`, GUIDE_SECS = 11, GUIDE_WALK = 60;
+let guidesOn = (() => { try { return localStorage.getItem(GUIDES_KEY) !== "off"; } catch { return true; } })();
+/** What has happened this session. A cue whose step never got shown before a reload is raised again when it recurs. */
+const cues = new Set<GuideCue>();
+const cue = (c: GuideCue) => { cues.add(c); };
+let guideUp: { d: Due; el: HTMLElement; left: number; where: GuideWhere } | null = null, replayGuide: Due | null = null;
+let guideWalk = 0, guideAt: { x: number; z: number } | null = null, guideLook = 0, fightT = 0, fightHp = 0;
+let keeperStones: ReturnType<typeof world.trails> | null = null;
+/** The next keeper's stone in the region you stand in, or null when its trail is walked. */
+function keeperStone() {
+  const j = journey;
+  if (!j) return null;
+  const { region } = world.pose(), t = (keeperStones ??= world.trails()).find((x) => x.n === region);
+  return t?.stones[cleared(j, region)] ?? null;
+}
+/** Rings a thing on screen for a moment (a concentric outline, never a scale): the corner map, the Book's button, a key cap. */
+function ringIt(el: Element | null) { if (!el) return; el.classList.remove("guide-ring"); void (el as HTMLElement).offsetWidth; el.classList.add("guide-ring"); setTimeout(() => el.classList.remove("guide-ring"), 2600); }
+function closeGuide() { guideUp?.el.remove(); guideUp = null; }
+/** The move stick floats where a thumb lands, so until then it is not on screen: Show me sets it down low on the left,
+ *  where a thumb goes (clear of the Book button on the trail, of the fight buttons in a fight), and rings it. */
+function ringStick(where: GuideWhere) {
+  if (!stickFinger) {
+    stickEl.style.transform = `translate(${where === "world" ? 64 : 16}px, ${innerHeight - STICK_R * 2 - 40}px)`; stickEl.classList.add("on");
+    setTimeout(() => { if (!stickFinger) stickEl.classList.remove("on"); }, 2600);
+  }
+  ringIt(stickEl);
+}
+const TOUCH_IDS = TOUCH_BUTTONS.map((b) => b.id);
+function showGuide(d: Due, where: GuideWhere) {
+  closeGuide();
+  wearSkin();
+  const el = Object.assign(document.createElement("aside"), { className: `eq eq-coach mm-guide${where === "fight" ? " in-fight" : ""}` });
+  el.setAttribute("role", "status"); el.setAttribute("aria-live", "polite");
+  el.dataset.guide = d.key;
+  const kc = caps(...(d.step.keys ?? [])).map((k) => `<kbd>${esc(k)}</kbd>`).join("");
+  // on a phone the key caps hide (the coach's skin), so Show me rings the touch controls instead, or does not show
+  const touch = touchy ? touchTargets(d.step.keys, where, TOUCH_IDS) : null;
+  const canShow = !!d.step.show && (d.step.show !== "keys" || (touch ? touch.length > 0 : !!kc));
+  el.innerHTML = `<small>${esc(d.track.title)} · ${d.n} of ${d.of}</small><b>${esc(d.step.title)}</b><p>${kc ? `${kc} ` : ""}${esc(d.step.say)}</p>`
+    + `<span class="mm-guide-acts">${canShow ? `<button type="button" data-g="show">${icon("binoculars")}Show me</button>` : ""}<button type="button" data-g="ok">Got it</button></span>`;
+  el.addEventListener("click", (e) => {
+    const g = (e.target as HTMLElement).closest<HTMLElement>("[data-g]")?.dataset.g;
+    if (g === "ok") closeGuide();
+    if (g !== "show") return;
+    const show = d.step.show, stone = show === "keeper" ? keeperStone() : null;
+    if (show === "keys" && touchy) for (const t of touchTargets(d.step.keys, where, TOUCH_IDS)) { if (t === "stick") ringStick(where); else ringIt(document.querySelector(`#buttons [data-id="${t}"]`)); }
+    else if (show === "keys") el.querySelectorAll("kbd").forEach(ringIt);
+    if (show === "map") ringIt(document.querySelector("#worldHud .map"));
+    if (show === "book") ringIt(document.querySelector("#openJournal"));
+    if (stone) world.face(stone.x, stone.z);
+  });
+  document.body.append(el);
+  guideUp = { d, el, left: GUIDE_SECS, where };
+  if (journey) { markGuide(journey, d.key); saveJourney(); }
+  chat.mark("guide");
+}
+/** One frame of the guides: raise what just happened, then show the step that is due, if the screen is free for it. */
+function guideFrame(dt: number) {
+  const j = journey, fighting = !!m && !m.over && !world.shown;
+  const busy = paused || journalOpen || !!talking || !!sheet || !!camp || director.holding || !cineEl.hidden || versusOn || params.has("duel");
+  const where: GuideWhere | null = busy ? null : fighting ? "fight" : world.shown && world.foe() >= 40 ? "world" : null;
+  // a card on screen waits, hidden, under the Book, a menu or a scene, and its time runs only while you can read it
+  if (guideUp) { chat.mark("guide"); guideUp.el.hidden = busy; if (!busy) guideUp.left -= dt; if (guideUp.left <= 0 || (where !== guideUp.where && !busy)) closeGuide(); return; }
+  if (!j || !keepJourney) return;
+  if (fighting && m) {
+    const me = m.f[mine];
+    if (fightT === 0) fightHp = me.hp;
+    fightT += dt;
+    cue("fight");
+    if (fightT > 5) cue("fought");
+    if (me.hp < fightHp - 1) cue("hurt");
+    if ((bindView(m)?.chance ?? 0) > 0) cue("worn");
+  } else fightT = 0;
+  if (world.shown && !fighting) {
+    cue("world");
+    const p = world.pose();
+    if (guideAt) guideWalk += Math.min(5, Math.hypot(p.x - guideAt.x, p.z - guideAt.z)) / STRIDE;
+    guideAt = { x: p.x, z: p.z };
+    if (guideWalk > GUIDE_WALK) cue("strode");
+    if ((guideLook -= dt) <= 0) {
+      guideLook = 1;
+      const st = keeperStone();
+      if (st && Math.hypot(st.x - p.x, st.z - p.z) < 30) cue("keeper");
+      if (world.ambient().water > 0.25) cue("water");
+      if (j.journal.length) cue("resting");
+      if (roomLeft(j) <= 1) cue("full");
+    }
+  } else guideAt = null;
+  if (!where || voice.speaking || (where === "fight" && coach.state().running)) return;
+  if (replayGuide && where === "world") { const d = replayGuide; replayGuide = null; showGuide(d, where); return; }
+  const d = due(j, cues, where, guidesOn);
+  if (d) showGuide(d, where);
+}
 let moveCardFor: "fight" | "hunt" | "world" | null = null;
 function drawMoveCard(where: "fight" | "hunt" | "world") {
   moveCardFor = where;
@@ -2164,7 +2375,13 @@ function layoutRows(pane: HTMLElement) {
   const talkRow = document.createElement("label");
   talkRow.append(Object.assign(document.createElement("span"), { className: "gc-lab", textContent: "Book chatter" }), talk);
   pane.append(talkRow);
-  return { sync: () => { presets(); box.checked = moveCardOn; talk.value = chatterPace; drawHints(); } };
+  // the Book's guides (src/guides.ts): one idea at a time, the first time it matters
+  const teach = Object.assign(document.createElement("input"), { type: "checkbox", checked: guidesOn, name: "bookGuides" });
+  teach.onchange = () => { guidesOn = teach.checked; if (!guidesOn) closeGuide(); try { localStorage.setItem(GUIDES_KEY, guidesOn ? "on" : "off"); } catch { /* this session only */ } };
+  const teachRow = document.createElement("label");
+  teachRow.append(Object.assign(document.createElement("span"), { className: "gc-lab", textContent: "Book's guides" }), teach);
+  pane.append(teachRow);
+  return { sync: () => { presets(); box.checked = moveCardOn; talk.value = chatterPace; teach.checked = guidesOn; drawHints(); } };
 }
 
 /** Your ground's colour, under the Account tab: the 64 as swatches, the ones friends in your room wear taken. */
@@ -2451,7 +2668,8 @@ function frame(now: number) {
   if (pending && !director.holding) { const p = pending; pending = null; finish(p.m, p.bound); }
   nextTalk();
   chatterFrame(dt);
-  const step = versusOn ? versus.link()?.step ?? null : null;
+  guideFrame(dt);
+  const step =versusOn ? versus.link()?.step ?? null : null;
   shareLair();
   // A fight against a friend never pauses: a menu open over it only stops your hands.
   if (m && live && !m.over && (step || ((!paused && !journalOpen) && !versusOn)) && !director.holding && !talking) {
@@ -2617,6 +2835,8 @@ Object.assign(window, {
     start: (a: string, b: string, skin = "stadium", watch = false) => start(a, b, skin, watch),
     /** The movement card: whether it shows, and the keys on it (`moveKeys(false)` switches it off as Settings does). */
     /** The Book's chatter on the trail: its pace (`chatter("often")` sets it as Settings does), steps and quiet owed, and whether it is speaking. */
+    /** The Book's guides: whether they are on, the step on screen, the cues raised, and the steps this save has seen. */
+    guides: (on?: boolean) => { if (on !== undefined) guidesOn = on; return { on: guidesOn, up: guideUp?.d.key ?? null, cues: [...cues], seen: journey?.guides ?? [] }; },
     chatter: (pace?: Chatter) => { if (pace) chatterPace = pace; return { pace: chatterPace, ...chat.state, speaking: voice.speaking }; },
     moveKeys: (on?: boolean) => { if (on !== undefined) moveCardOn = on; return { shown: !moveCard.hidden, on: moveCardOn, where: moveCardFor, keys: moveKeys(moveCardFor ?? "fight") }; },
     /** Hold these key codes or action ids (["KeyW", "KeyJ"] or ["forward", "light"]) in place of the keyboard; `null` gives it back. */
@@ -2666,7 +2886,7 @@ Object.assign(window, {
       return tune.state();
     },
     hud: (id?: string) => { if (id !== undefined && !useSkin(String(id))) return null; if (id !== undefined && m) hud(m); return { now: skinNow().id, skins: HUD_SKINS.map((s) => ({ id: s.id, name: s.name, idea: s.idea })) }; },
-    /** The open world: `enter()`, `state()` (where you are, what you've beaten, what's open and rising), `travel(n)` to an open region n's arena, `places(n?)` the region's tapes, campfires, landmarks and sighting boards (also in `state().places`), `hunts(n?)` its sighting-board contracts (stage, next sign, lair; also `state().hunts`), `fastTravel(id)` to a lit campfire, `enterTown(id)` into a sighting board's town (its door does it too; `state().town` says where you stand inside, the board and the people), `standInside(x, z)` there in the town's own metres and `leaveTown()`, `ferry()` takes the boat to the Yule Isle or back (`state().isle` on the island: where you stand, its slip and landing fire; `state().ports` the piers) and `standIsle(x, z)` on it, `teleport(x, z)` onto open ground or a port town's pier, `face(x, z)` to turn the camera toward a spot (`state().wilds` says where the wild ones roam, `trails()` where each keeper's stone is), `setHour(h)` for the time of day, `setWeather({ rain, snow, mist })` (or null) to hold the weather, `layer(name, on)` to hide a drawn layer, `beat(n)` as if you won its arena, `reset()`. */
+    /** The open world: `enter()`, `state()` (where you are, what you've beaten, what's open and rising), `travel(n)` to an open region n's arena, `places(n?)` the region's tapes, campfires, landmarks and sighting boards (also in `state().places`), `hunts(n?)` its sighting-board contracts (stage, next sign, lair; also `state().hunts`), `fastTravel(id)` to a lit campfire, `enterCave(id)` down a cave (`standCave(x, z)`, `leaveCave()`), `enterTown(id)` into a sighting board's town (its door does it too; `state().town` says where you stand inside, the board and the people), `standInside(x, z)` there in the town's own metres and `leaveTown()`, `lodges()` the secret society lodges (door, pieces, the order, how far along), `enterLodge(id)` into an open one (`state().lodge`), `standLodge(x, z)` and `leaveLodge()`, `ferry()` takes the boat to the Yule Isle or back (`state().isle` on the island: where you stand, its slip and landing fire; `state().ports` the piers) and `standIsle(x, z)` on it, `teleport(x, z)` onto open ground or a port town's pier, `face(x, z)` to turn the camera toward a spot (`state().wilds` says where the wild ones roam, `trails()` where each keeper's stone is), `setHour(h)` for the time of day, `setWeather({ rain, snow, mist })` (or null) to hold the weather, `layer(name, on)` to hide a drawn layer, `beat(n)` as if you won its arena, `reset()`. */
     /** Walking together, for an agent or the two-page journey: the party's view, and a contract told to the room. */
     together: {
       state: () => online && { room: online.room, status: online.status, where: online.where(), fights: fights.map((f) => ({ ...f })), lair: trip?.foe.hunt && m ? { den: `hunt:${trip.foe.hunt}`, hp: m.f[1].hp / m.f[1].b.hp, friends: Object.fromEntries(lairHurt.get(`hunt:${trip.foe.hunt}`) ?? []) } : null },
@@ -2675,7 +2895,7 @@ Object.assign(window, {
       pick: (id: string) => { world.lifeHeard({ k: "pick", id }); online?.life("pick", id); },
       seen: () => world.seen(),
     },
-    world: { enter: enterWorld, state: world.state, friends: world.friends, online: () => online && { room: online.room, status: online.status, clock: online.clock(performance.now()), sentBytes: online.sentBytes, friends: friendsNow(online, world.pose().region, performance.now()) }, travel: world.travel, beat: world.beat, teleport: world.teleport, face: world.face, eye: world.eye, setHour: world.setHour, peace: world.peace, setWeather: world.setWeather, layer: world.layer, reset: world.reset, trails: world.trails, places: world.places, hunts: world.hunts, fastTravel: world.fastTravel, enterTown: world.enterTown, standInside: world.standInside, leaveTown: world.leaveTown, ferry: world.ferry, standIsle: world.standIsle },
+    world: { enter: enterWorld, state: world.state, friends: world.friends, online: () => online && { room: online.room, status: online.status, clock: online.clock(performance.now()), sentBytes: online.sentBytes, friends: friendsNow(online, world.pose().region, performance.now()) }, travel: world.travel, beat: world.beat, teleport: world.teleport, face: world.face, eye: world.eye, setHour: world.setHour, peace: world.peace, setWeather: world.setWeather, layer: world.layer, reset: world.reset, trails: world.trails, places: world.places, hunts: world.hunts, fastTravel: world.fastTravel, enterTown: world.enterTown, standInside: world.standInside, leaveTown: world.leaveTown, enterCave: world.enterCave, standCave: world.standCave, leaveCave: world.leaveCave, enterLodge: world.enterLodge, standLodge: world.standLodge, leaveLodge: world.leaveLodge, lodges: world.lodges, ferry: world.ferry, standIsle: world.standIsle },
     /** The journey: `state()` (line-up, journal, sections cleared, pages), `begin([a, b, c])` a fresh one with three starters, `bind()` tries the ink
      * in a world fight, `journal(open)`, `trip()` what the current world fight is. */
     journey: {
@@ -2879,5 +3099,6 @@ addCommands([
     execute: (x) => { const v = arg(x, "open"); openJournal(typeof v === "boolean" ? v : undefined); } },
   { name: "mm_cards", title: "Open the bestiary cards", group: "Journey", description: "The bestiary of cards; open: false closes it.",
     inputSchema: { type: "object", properties: { open: { type: "boolean" } } }, execute: (x) => { showDeck(arg(x, "open") !== false); } },
+  { ...creditsCommand("baked/credits.json", "mm"), group: "Journey" },
 ]);
 mountPalette();

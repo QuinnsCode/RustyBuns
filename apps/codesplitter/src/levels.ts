@@ -179,7 +179,7 @@ export async function levelRoutes(req: Request, env: Env, p: string[], url: URL,
   if (p[3] === "import" && req.method === "POST") {
     if (!admin) return fail("AdminsOnly", "only the site's admins import a level");
     if (!env.ARTIFACTS) return fail("NoArtifacts", "this server has no Artifacts to dig a level into");
-    const was = await env.DB.prepare("SELECT status, store FROM levels WHERE slug = ?").bind(slug).first();
+    const was = await env.DB.prepare("SELECT status, store FROM levels WHERE slug = ?").bind(slug).first<{ status: string; store: string | null }>();
     const again = was?.status === "ready" && was.store !== "r2";
     // With a queue, the dig runs off it, so it carries on when the page that asked goes away.
     if (env.LEVEL_DIGS) {

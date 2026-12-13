@@ -224,7 +224,7 @@ export async function resealRoutes(req: Request, env: Env, p: string[], admin: b
   if (!(p[1] === "admin" && p[2] === "deploy-keys")) return null;
   if (!admin) return fail("AdminsOnly", "admins only");
   if (req.method === "GET" && !p[3]) {
-    const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM deploy_keys").first();
+    const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM deploy_keys").first<{ n: number }>();
     return json({ hosted: !!env.DEPLOY_RUNNER, rotating: !!env.DEPLOY_SECRETS_KEY_OLD, keys: n?.n ?? 0, legacy: await legacyKeys(env), legacyAad: env.DEPLOY_LEGACY_AAD !== "0" });
   }
   if (req.method === "POST" && p[3] === "reseal" && !p[4]) {

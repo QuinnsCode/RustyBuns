@@ -1,0 +1,82 @@
+{
+  "id": "mapinguari",
+  "fate": "hidden",
+  "cave": {
+    "region": "amazon-basin",
+    "how": "The limestone caves under the forest where Deepcut has its biggest southern works. The Underkin's long road from the show cave comes up here, and the Mapinguari sleeps across its last door."
+  },
+  "docs": [
+    {
+      "id": "forest-giant-tale",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Rubber tappers and river people of the Brazilian Amazon",
+      "title": "The giant with a mouth in its belly",
+      "when": "Told from the 1800s to now",
+      "text": "Deep in the forest lives a huge animal covered in red hair, as tall as a man on its hind legs. In many tellings it has one eye, its feet turn backward and it has a second mouth in the middle of its belly. You know it by its smell, so bad that hunters faint, and by its roar. It hates noise on holy days. Tappers who worked on Sundays came back with tales of it. In the 1990s the ornithologist David Oren took the stories seriously and asked if they kept a memory of the giant ground sloths, and he went to look. He did not find one.",
+      "sources": [
+        "Luís da Câmara Cascudo, Dicionário do Folclore Brasileiro (1954)",
+        "David C. Oren, 'Did ground sloths survive to recent times in the Amazon region?', Goeldiana Zoologia (1993)"
+      ]
+    },
+    {
+      "id": "works-memo",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Site Director Orrin Slake",
+      "title": "Head office memo, southern works",
+      "when": "The first wet season",
+      "text": "Southern works, limestone level 2. The seam here is the widest on record. Overburden on the seam: one unit, large, red-coated. Clearance attempts: five. Result of each attempt: crew withdrew. Reason given: odour. Masks were issued. Crews withdrew in masks. Dr. Lusk requests the unit alive for the Assay. Request noted. ACTION: Level 2 stays open. Level 3 is sealed until the unit moves."
+    },
+    {
+      "id": "vale-sloth",
+      "kind": "note",
+      "from": "institute",
+      "by": "Dr. Imogen Vale",
+      "title": "Field note, the sloth question",
+      "when": "On the river, second season",
+      "text": "Local accounts give one large animal, red hair, a strong smell and backward tracks. A ground sloth walked on the sides of its feet. Its tracks can look backward. This is the Oren hypothesis. Toby found hair on a cave rope at the company works. The hair is red and coarse. NOTE: The rope is not company issue. It is knotted in the cave-folk way. I did not sample the knot. Ms. Carrow asks for the hair. I have not sent it."
+    },
+    {
+      "id": "big-door-song",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Granny Tallow",
+      "title": "The last door",
+      "when": "Hummed at the end of the long road",
+      "text": "The long road starts behind the rope in the show cave,\nand when your candle is a stub and your feet forget, it ends.\nAt the end is a door and across the door is Big Sour.\nBig Sour smells bad so the company goes home.\nBig Sour lets us by if we knock and say the house names.\nNobody leases a door that is asleep.\nCount it hidden. Count one. Count the door."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Megatherium americanum skeleton at the Natural History Museum, London.jpg",
+      "what": "A giant ground sloth skeleton, the animal some think the mapinguari remembers",
+      "kind": "kin",
+      "page": "https://commons.wikimedia.org/wiki/File:Megatherium_americanum_skeleton_at_the_Natural_History_Museum,_London.jpg",
+      "artist": "APK",
+      "license": "CC BY 4.0"
+    },
+    {
+      "file": "File:Amazon Rainforest near Manaus.jpg",
+      "what": "The rainforest near Manaus, Brazil",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Amazon_Rainforest_near_Manaus.jpg",
+      "artist": "lubasi",
+      "license": "CC BY-SA 2.0"
+    }
+  ],
+  "ties": [
+    {
+      "org": "deepcut",
+      "how": "Sleeps on the widest seam at the southern works; five clearance attempts, five crews gone home."
+    },
+    {
+      "org": "underkin",
+      "how": "Sleeps across the last door of their long road and lets them by. House name: Big Sour."
+    },
+    {
+      "org": "institute",
+      "how": "Dr. Vale weighs the ground-sloth idea and keeps the red hair from Ms. Carrow."
+    }
+  ]
+}

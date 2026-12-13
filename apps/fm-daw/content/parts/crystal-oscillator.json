@@ -1,0 +1,49 @@
+{
+  "id": "crystal-oscillator",
+  "name": "Crystal oscillator",
+  "kind": "circuit",
+  "unit": "analog",
+  "level": "core",
+  "nephew": "A quartz crystal is a tiny stone tuning fork that rings at one exact note, millions of times a second. The circuit is a hand that keeps tapping it at just the right moment so it never stops. Because the stone's note hardly changes, every clock, phone and computer can count its rings to keep time.",
+  "pitch": "The crystal oscillator is how electronics keeps time: watches, microcontrollers, CPUs, radios and every digital audio clock. It ties mechanics to circuits through the piezoelectric effect, shows how an extremely high Q gives stability, and puts numbers like parts per million and load capacitance in front of students who will meet them on every datasheet.",
+  "how": [
+    "Quartz is piezoelectric: squeeze it and a voltage appears across it; put a voltage across it and it bends. A thin slice or a tiny fork of quartz, with metal electrodes on it, therefore couples an electrical signal to a mechanical vibration.",
+    "Like a bell, the piece of quartz has a natural frequency set by its size, shape and the way it is cut. Near that frequency it vibrates strongly; away from it, hardly at all. Electrically it looks like a series RLC (the moving quartz: a huge inductance, a tiny capacitance and a small loss resistance) in parallel with the ordinary capacitance of the electrodes.",
+    "Its Q is enormous, tens of thousands to over a hundred thousand, compared with perhaps a hundred for a good coil and capacitor. High Q means the phase changes very steeply near resonance, so the oscillator cannot drift far from that one frequency without the loop condition failing.",
+    "The common circuit is the Pierce oscillator: a single inverting amplifier (often a logic inverter, or the one inside a microcontroller), a resistor of about 1 megohm across it to bias it into its linear region, and the crystal across it with a small capacitor from each end to ground. The inverter gives 180 degrees; the crystal with its two capacitors gives the other 180 at one exact frequency, just above the crystal's series resonance.",
+    "The crystal's marked frequency is only right with the load capacitance it was cut for, such as 18 pF. The two capacitors in series plus stray capacitance make that load. Too little load and it runs slightly fast; too much and slightly slow, by a few parts per million.",
+    "Accuracy is measured in parts per million. A typical crystal is within 10 to 50 ppm at room temperature, and drifts a few more over temperature. 20 ppm is about 1.7 seconds a day. Watch crystals run at 32 768 Hz, which is 2 to the 15th, so fifteen halvings give exactly one tick a second.",
+    "Simplification named: a crystal also has overtones, higher modes it can be made to run on, and a parallel resonance a little above the series one. Oscillator design picks which mode runs; a poor layout or wrong capacitors can start it on the wrong one or not at all."
+  ],
+  "numbers": [
+    { "what": "Watch crystal", "value": "32 768 Hz", "note": "2^15" },
+    { "what": "Typical tolerance", "value": "10 to 50 ppm" },
+    { "what": "20 ppm error", "value": "about 1.7 s per day" },
+    { "what": "Crystal Q", "value": "about 10^4 to over 10^5" },
+    { "what": "Audio master clocks", "value": "12.288 MHz and 11.2896 MHz", "note": "256 x 48 kHz and 256 x 44.1 kHz" },
+    { "what": "One musical cent", "value": "about 578 ppm", "note": "so crystal pitch error is inaudible" }
+  ],
+  "maths": [
+    { "name": "Series resonance", "formula": "fs = 1 / (2 pi sqrt(Lm Cm))", "means": "Lm and Cm are the motional inductance and capacitance of the vibrating quartz." },
+    { "name": "Load capacitance", "formula": "CL = C1 C2 / (C1 + C2) + Cstray", "means": "The two Pierce capacitors in series plus a few pF of board and pin capacitance must match the crystal's rated CL." },
+    { "name": "Frequency error", "formula": "error in Hz = f x ppm / 10^6", "means": "20 ppm of 12.288 MHz is about 246 Hz." },
+    { "name": "Watch divider", "formula": "32 768 / 2^15 = 1 Hz", "means": "Fifteen flip-flops in a row turn the crystal into one tick per second." },
+    { "name": "Drift between two devices", "formula": "time error = seconds x ppm / 10^6", "means": "Two recorders 20 ppm apart drift about 72 ms per hour." }
+  ],
+  "sound": "Every digital audio device has a crystal setting its sample rate: 12.288 MHz for 48 kHz families, 11.2896 MHz for 44.1 kHz. Its stability decides jitter and whether two machines stay in time; MIDI and USB timing hang off crystals too. The pitch error is tiny, far under a cent, but two unsynced devices slowly drift apart in time.",
+  "lab": "Build a Pierce oscillator from one inverter of a 74HCU04 (the unbuffered version) on 5 V: a 1 megohm resistor from input to output, a 4 MHz crystal from input to output, and 22 pF from each end of the crystal to ground. Scope the output, or count it with a frequency counter: within a few hundred hertz of 4 MHz. Touch the crystal's leads with a finger and see the frequency shift slightly as you add capacitance. Then remove one capacitor and see it stop or wander. Compare with an RC oscillator's drift as you warm both with your hand.",
+  "mistakes": [
+    "A crystal is not an oscillator on its own; it is a resonator, and needs an amplifier to keep it going.",
+    "The load capacitors are not decoration; wrong values move the frequency by ppm or stop it starting.",
+    "Crystal accuracy does not make two devices agree forever; tens of ppm still adds up to audible drift over a long recording.",
+    "A buffered inverter can work as a Pierce amplifier but may be unstable; the unbuffered 74HCU04 is the textbook choice."
+  ],
+  "examples": ["32.768 kHz watch crystal", "16 MHz HC-49 crystal (microcontroller clock)", "12.288 MHz audio master clock", "74HCU04 Pierce oscillator", "Packaged crystal oscillator module"],
+  "needs": ["crystal-resonator", "lc-resonance", "rc-oscillator"],
+  "lessons": ["microcontroller", "adc-dac"],
+  "sources": [
+    { "title": "Wikipedia: Crystal oscillator", "href": "https://en.wikipedia.org/wiki/Crystal_oscillator" },
+    { "title": "Wikipedia: Pierce oscillator", "href": "https://en.wikipedia.org/wiki/Pierce_oscillator" },
+    { "title": "Wikipedia: Crystal oscillator frequencies", "href": "https://en.wikipedia.org/wiki/Crystal_oscillator_frequencies" }
+  ]
+}

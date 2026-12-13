@@ -5,7 +5,7 @@
 // faint laid-line pattern, and a minimal PNG writer puts it on disk with Bun's deflate. Seeded, so the same sheet comes
 // out every run, and small (the loose colour steps compress well).
 //
-//   bun scripts/paper.ts            writes public/paper/{vellum,deckle,gutter,bark}.png and prints their sizes
+//   bun scripts/paper.ts            writes public/paper/{vellum,deckle,gutter,bark}.png and {age,back}.svg, and prints their sizes
 //   bun scripts/paper.ts --size 768 --seed 9
 import { clamp01, mulberry32 } from "@rustybuns/util";
 
@@ -196,12 +196,44 @@ export function png(px: Uint8Array, w: number, h = w, channels = 3): Uint8Array 
   return cat(new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ihdr), chunk("IDAT", z), chunk("IEND", new Uint8Array(0)));
 }
 
+/** The sheet's own history (#6117 round 124), drawn once over a whole page, never tiled: tide lines where the leaf got
+ * wet (very low-frequency noise put through a band, so a stain's edge is darker than its middle) and an edge burnt
+ * unevenly (a vignette pushed about by noise). An SVG, stretched to the page, so it costs 1 KB at any size. */
+export function age(): string {
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" preserveAspectRatio="none"><defs>`
+    + `<filter id="tide" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".0035 .0045" numOctaves="3" seed="7"/><feColorMatrix values="0 0 0 0 .47 0 0 0 0 .29 0 0 0 0 .1 1.6 0 0 0 -.25"/><feComponentTransfer><feFuncA type="table" tableValues="0 0 0 0 0 0 .04 .38 .16 .12 .1 .09 .08 .08"/></feComponentTransfer><feGaussianBlur stdDeviation="1.5"/></filter>`
+    + `<filter id="burn" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency=".012" numOctaves="3" seed="3" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="70" xChannelSelector="R" yChannelSelector="G"/></filter>`
+    + `<radialGradient id="g" cx=".5" cy=".48" r=".72"><stop offset=".6" stop-color="#5a300c" stop-opacity="0"/><stop offset=".86" stop-color="#5a300c" stop-opacity=".16"/><stop offset="1" stop-color="#3a1c06" stop-opacity=".42"/></radialGradient></defs>`
+    + `<rect width="1000" height="1000" filter="url(#tide)"/><rect x="-40" y="-40" width="1080" height="1080" fill="url(#g)" filter="url(#burn)"/></svg>\n`;
+}
+
+/** The writing on the back of the leaf showing through (round 124): rows of word-length strokes with an ascender here
+ * and there, mirrored and blurred, at 9%. Seeded, so the same back comes out every run. */
+export function back(seed: number): string {
+  const rand = mulberry32(seed * 13 + 1), d: string[] = [];
+  for (let y = 80; y < 940; y += 30) {
+    if (rand() < 0.1) { y += 34; continue; } // a paragraph break
+    let x = 90 + (rand() < 0.15 ? 50 : 0);
+    const end = 910 - (rand() < 0.2 ? 200 + rand() * 400 : rand() * 40);
+    while (x < end) {
+      const e = Math.min(end, x + 14 + rand() * 70), at = (y + (rand() - 0.5) * 3).toFixed(1);
+      d.push(`M${x.toFixed(0)} ${at}H${e.toFixed(0)}`);
+      if (rand() < 0.5) d.push(`M${(x + rand() * (e - x)).toFixed(0)} ${at}v-${(6 + rand() * 5).toFixed(0)}`);
+      x = e + 12 + rand() * 8;
+    }
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" preserveAspectRatio="none"><filter id="b"><feGaussianBlur stdDeviation="2"/></filter>`
+    + `<g transform="matrix(-1 0 0 1 1000 0)" stroke="#4a2e14" stroke-width="7" stroke-linecap="round" opacity=".09" filter="url(#b)"><path d="${d.join("")}"/></g></svg>\n`;
+}
+
 if (import.meta.main) {
   const sheets: [string, Uint8Array][] = [
     ["vellum.png", png(vellum(SIZE, SEED), SIZE)],
     ["deckle.png", png(deckle(DECKLE.size, DECKLE.border, SEED), DECKLE.size, DECKLE.size, 2)],
     ["gutter.png", png(gutter(GUTTER.w, GUTTER.h, SEED), GUTTER.w, GUTTER.h, 4)],
     ["bark.png", png(bark(BARK, SEED), BARK)],
+    ["age.svg", new TextEncoder().encode(age())],
+    ["back.svg", new TextEncoder().encode(back(SEED))],
   ];
   for (const [name, bytes] of sheets) {
     const out = new URL(`../public/paper/${name}`, import.meta.url);

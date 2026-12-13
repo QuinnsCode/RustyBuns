@@ -1,0 +1,103 @@
+{
+  "id": "chupacabra",
+  "fate": "penned",
+  "cave": {
+    "region": "southwest-desert",
+    "how": "The pens of the Assay, in the slot canyon mine under the same rock as the Office's Annex 9. Most of the Assay's stock are chupacabras."
+  },
+  "docs": [
+    {
+      "id": "canovanas-tale",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Puerto Rican farmers, then ranchers across the Southwest",
+      "title": "The goat-sucker",
+      "when": "1995 on",
+      "text": "In 1995 farmers in Puerto Rico found goats and chickens dead with small puncture wounds, and a witness in Canóvanas described the killer as a spiny, upright, grey thing with big dark eyes. Papers named it the chupacabra, the goat-sucker. Within a few years it had moved north, and in Mexico and Texas it became something different: a hairless, grey, dog-like animal. Most of those turned out, when caught, to be coyotes or dogs with mange.",
+      "sources": [
+        "Benjamin Radford, Tracking the Chupacabra (2011)",
+        "El Vocero and other Puerto Rican papers, 1995"
+      ]
+    },
+    {
+      "id": "assay-sheet",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Dr. Hesper Lusk",
+      "title": "Assay sheet, units C-1 to C-40",
+      "when": "Week 31",
+      "text": "Units C-1 to C-40. Source: Annex 9, in transfer. Condition at intake: hairless, cold, hungry. Test: one hour on the bright seam, then one hour off. On the seam, units grow spines. Off the seam, spines drop. Units C-12 to C-19 did not come off. NOTE: Units sing at night in a low note. The crews request ear plugs. Request granted. Further tests continue."
+    },
+    {
+      "id": "in-transfer",
+      "kind": "file",
+      "from": "office",
+      "by": "Agent Quist",
+      "title": "Form 31-T, in transfer",
+      "when": "At Annex 9",
+      "text": "Form 31-T. Asset class: canid, small, hairless. Quantity seized: 40. Quantity in Annex 9: 0. Status: in transfer. Destination: blank. I asked Agent Pell where in transfer is. Agent Pell said in transfer is a status, not a place. I found the second door at the back of the Annex. It goes down. The air from it is warm. I did not open it. I am writing that I did not open it."
+    },
+    {
+      "id": "wren-raid",
+      "kind": "log",
+      "from": "lamplighters",
+      "by": "Pip",
+      "title": "Raid log, Annex 9",
+      "when": "The night of the raid",
+      "text": "Sparrow, raid log. 0210 inside. Office cages empty. Lamp One found a second door. 0225 stairs, a lot of stairs. 0240 not Office. Clean hard hats on hooks. Crates with numbers. Pens. Forty of them looking at us. 0242 one of them sang. 0250 Lamp One says we cannot carry forty. We carry six. We leave a lamp lit so the rest know we will come back."
+    },
+    {
+      "id": "pens-song",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Granny Tallow",
+      "title": "The low note",
+      "when": "Hummed in the slot canyon",
+      "text": "Forty little bald ones under the company floor,\nsix went out with the lamp folk and thirty-four did not.\nThey sing in the low note, we sing it back through the rock,\nso they know the count is kept and the road is still there.\nWe have no lamp for a door like that.\nWe have Upstairs now. Upstairs has a Book.\nCount them penned. Count thirty-four. Say it every night."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Coyote with mange.jpg",
+      "what": "A coyote with mange: what most caught chupacabras turned out to be",
+      "kind": "kin",
+      "page": "https://commons.wikimedia.org/wiki/File:Coyote_with_mange.jpg",
+      "artist": "Unknown",
+      "license": "Public domain"
+    },
+    {
+      "file": "File:Carlsbad Caverns National Park CAVE2770.jpg",
+      "what": "Inside Carlsbad Caverns, New Mexico",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Carlsbad_Caverns_National_Park_CAVE2770.jpg",
+      "artist": "National Park Service Digital Image Archives",
+      "license": "Public domain"
+    },
+    {
+      "file": "File:Ladder at Carlsbad Caverns.jpg",
+      "what": "An old ladder going down in Carlsbad Caverns",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Ladder_at_Carlsbad_Caverns.jpg",
+      "artist": "AmeteurAngeleno",
+      "license": "CC0"
+    }
+  ],
+  "ties": [
+    {
+      "org": "deepcut",
+      "how": "Forty in the Assay's pens; Dr. Lusk tests what the seam does to them."
+    },
+    {
+      "org": "office",
+      "how": "Seized under Protocol QUIET and marked 'in transfer' to Deepcut."
+    },
+    {
+      "org": "lamplighters",
+      "how": "The Annex raid carries six out and leaves a lamp lit for the rest."
+    },
+    {
+      "org": "underkin",
+      "how": "Keep the count of the thirty-four left and sing it back through the rock."
+    }
+  ]
+}

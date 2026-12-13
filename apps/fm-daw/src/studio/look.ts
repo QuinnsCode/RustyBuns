@@ -8,10 +8,11 @@
 // control-room window whose glass reflects the room, the cables, tape, wall plates and road cases a room in use collects,
 // the marks and paper of one people work in (scuffed walls, worn floor, posters, a music stand, a set list, a clock, sockets, air grilles), and on high a camera's depth of field focused on what is at the middle of the view, a little bloom, lens fringing toward the edges, a vignette and grain.
 // Graphics settings (graphics.ts, #6475): four presets (low, medium, high, ultra) and the knobs behind them; ?quality=,
-// Q or Settings, Graphics picks them, and `running` steps the picture down for the music.
+// Q or You > Look picks them, and `running` steps the picture down for the music.
 // Other files build their meshes with `surface(name, color)` and mark a lamp or a screen with userData.glow.
 import * as THREE from "three";
 import { paintDesertFloor } from "@rustybuns/models/ground";
+import { stompbox, stompLook } from "@rustybuns/models/gear";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
@@ -31,20 +32,21 @@ import { inFootprint } from "./gear-wall.ts";
 import { MATERIALS, type Material } from "./sound.ts";
 import { ALL_LIGHTS, pickGraphics, qualityOf, type Graphics, type Quality, type Running } from "./graphics.ts";
 import type { StageLights } from "./stage-lights.ts";
+import { due, lowerCap, type PowerCap } from "../power.ts";
+import { loadYou, setYou } from "../you-keep.ts";
 
 export type { Quality };
-/** Kept per browser: the knobs as JSON (an older visit kept "low" or "high" here, which still reads). */
-const KEY = "qollab-studio:quality";
 
 /** The old two settings, from the same place the graphics come from. */
 export const pickQuality = (search: string, stored: string | null, coarse: boolean): Quality => qualityOf(pickGraphics(search, stored, coarse));
+/** ?quality= first, then the knobs kept with your own settings (you-keep.ts), else the page's own pick. */
 export function loadGraphics(): Graphics {
-  let stored: string | null = null;
-  try { stored = localStorage.getItem(KEY); } catch { /* no storage */ }
-  return pickGraphics(location.search, stored, matchMedia("(pointer: coarse)").matches);
+  const kept = loadYou().graphics;
+  return pickGraphics(location.search, kept ? JSON.stringify(kept) : null, matchMedia("(pointer: coarse)").matches);
 }
 export const loadQuality = (): Quality => qualityOf(loadGraphics());
-export function saveGraphics(g: Graphics) { try { localStorage.setItem(KEY, JSON.stringify(g)); } catch { /* this visit only */ } }
+/** Kept with your own settings, so the same knobs open on your other computer. */
+export function saveGraphics(g: Graphics) { setYou({ graphics: g }); }
 
 // ---- textures, painted on a canvas: one tile covers `metres` of surface, UVs are in metres (metreUV) ----
 interface Painted { map: THREE.Texture; bump?: THREE.Texture; rough?: THREE.Texture; metres: number }
@@ -647,15 +649,104 @@ function contacts(scene: THREE.Scene, group: THREE.Group, def: StudioDef, spots:
 }
 
 /**
+ * Round 26 (#6878): the lacquered boards mirror what stands on them, faint and blurred, as a clear coat does: a stand's
+ * legs, the drums and the cases each show a soft copy of their foot under them. A screen-space pass over the rendered
+ * room: each pixel of bare floor follows the eye's ray, bounced off the floor, across the depth buffer until it
+ * passes behind something, and adds that colour, fading with height and with how square the eye looks down (Fresnel).
+ * One pass, no second render of the room. The rug and anything lying on the boards stand higher than the floor itself,
+ * so they don't mirror. `?mirror=` picks a take for the judge: `off` is the floor as before round 26.
+ */
+export const MIRRORS = ["soft", "strong", "off"] as const; // the first is the default
+export type Mirror = (typeof MIRRORS)[number];
+export const mirrorOf = (search: string): Mirror => MIRRORS.find((m) => m === new URLSearchParams(search).get("mirror")) ?? MIRRORS[0];
+
+/** Draws nothing: holds the depth of the target the RenderPass just drew into, which flips from frame to frame. */
+class DepthTap extends Pass {
+  held: THREE.Texture | null = null;
+  constructor() { super(); this.needsSwap = false; }
+  override render(_r: THREE.WebGLRenderer, _w: THREE.WebGLRenderTarget, readBuffer: THREE.WebGLRenderTarget) { this.held = readBuffer.depthTexture; }
+}
+
+class FloorMirror extends Pass {
+  readonly mat: THREE.ShaderMaterial;
+  readonly quad: FullScreenQuad;
+  constructor(readonly camera: THREE.PerspectiveCamera, readonly depth: () => THREE.Texture | null, strength: number) {
+    super();
+    this.mat = new THREE.ShaderMaterial({
+      uniforms: {
+        tDiffuse: { value: null }, tDepth: { value: null }, strength: { value: strength }, px: { value: new THREE.Vector2(1, 1) },
+        proj: { value: new THREE.Matrix4() }, projInv: { value: new THREE.Matrix4() }, view: { value: new THREE.Matrix4() }, world: { value: new THREE.Matrix4() },
+      },
+      vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+      fragmentShader: /* glsl */ `
+        uniform sampler2D tDiffuse; uniform sampler2D tDepth; uniform float strength; uniform vec2 px;
+        uniform mat4 proj; uniform mat4 projInv; uniform mat4 view; uniform mat4 world;
+        varying vec2 vUv;
+        vec3 viewAt(vec2 uv, float d) { vec4 v = projInv * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0); return v.xyz / v.w; }
+        float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+        void main() {
+          vec4 base = texture2D(tDiffuse, vUv);
+          gl_FragColor = base;
+          float d = texture2D(tDepth, vUv).x;
+          if (d >= 1.0) return;
+          vec3 v = viewAt(vUv, d), p = (world * vec4(v, 1.0)).xyz, eye = (world * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+          float level = min(0.003 + 0.0012 * length(p - eye), 0.01); // the depth buffer is coarser far off; a rug stands 1.4 cm
+          if (abs(p.y) > level || length(p - eye) > 12.0) return; // only the bare boards: a rug or a lead lies higher
+          vec3 dir = normalize(p - eye), r = vec3(dir.x, -dir.y, dir.z);
+          float jit = hash(vUv * 731.0), hit = 0.0, t = 0.0; vec2 at = vUv;
+          for (int i = 1; i <= 20; i++) {
+            float k = (float(i) - jit) / 20.0; t = k * k * 1.4; // finer near the floor, out to 1.4 m along the ray
+            vec4 c = proj * view * vec4(p + r * t, 1.0);
+            vec2 uv = c.xy / c.w * 0.5 + 0.5;
+            if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) break;
+            float ray = -(view * vec4(p + r * t, 1.0)).z, scene = -viewAt(uv, texture2D(tDepth, uv).x).z;
+            if (ray > scene + 0.01 && ray - scene < 0.25) { hit = 1.0; at = uv; break; } // passed behind a surface: that's what it sees
+          }
+          if (hit < 0.5) return;
+          // a clear coat blurs its image more the farther the thing is from the floor
+          float r0 = 1.5 + t * 14.0; vec3 seen = vec3(0.0);
+          for (int i = 0; i < 6; i++) { float a = float(i) * 2.39996 + jit * 6.283; seen += texture2D(tDiffuse, at + vec2(cos(a), sin(a)) * r0 * sqrt((float(i) + 0.5) / 6.0) * px).rgb; }
+          seen = min(seen / 6.0, vec3(1.5)); // a lamp in the copy stays a lamp's sheen, never a second bloom
+          vec2 edge = min(at, 1.0 - at);
+          float look = 1.0 + dir.y, fres = 0.06 + 0.94 * pow(clamp(look, 0.0, 1.0), 5.0); // dir.y is -cos: grazing looks mirror most
+          float fade = exp(-t * 2.2) * smoothstep(0.0, 0.06, min(edge.x, edge.y));
+          // the coat reflects what it sees and darkens nothing: it adds a copy over the boards' own colour
+          gl_FragColor = vec4(base.rgb + seen * strength * (0.35 + fres) * fade, base.a);
+        }`,
+    });
+    this.quad = new FullScreenQuad(this.mat);
+  }
+  override render(renderer: THREE.WebGLRenderer, writeBuffer: THREE.WebGLRenderTarget, readBuffer: THREE.WebGLRenderTarget) {
+    const u = this.mat.uniforms;
+    u.tDiffuse!.value = readBuffer.texture; u.tDepth!.value = this.depth();
+    u.px!.value.set(1 / readBuffer.width, 1 / readBuffer.height);
+    u.proj!.value.copy(this.camera.projectionMatrix); u.projInv!.value.copy(this.camera.projectionMatrixInverse);
+    u.view!.value.copy(this.camera.matrixWorldInverse); u.world!.value.copy(this.camera.matrixWorld);
+    renderer.setRenderTarget(this.renderToScreen ? null : writeBuffer);
+    this.quad.render(renderer);
+  }
+  override dispose() { this.mat.dispose(); this.quad.dispose(); }
+}
+
+/**
  * A camera's depth of field (round 11): it focuses on the nearest thing at the middle of the view, as a phone's
  * autofocus does, and what is nearer or farther blurs by how far it is out of focus, as a disc (golden-angle taps).
  * A tap only lends its colour if it is itself blurred that far, so a sharp thing never smears over what is behind it.
  * Reads the scene's depth from the composer's own target, so it costs one pass and no second render of the room.
  */
+/**
+ * Round 28 (#7727): both of round 27's judges read the blur and the colour fringe as a game's filter, not a lens.
+ * So the lens is sharp: no depth of field and no fringe, the vignette and grain kept. `?lens=` picks a take: `half` is half
+ * the blur and no fringe, `full` is as before. A blind judge scored crisp 4.8, half 4.4, full 4.1.
+ */
+export const LENSES = ["crisp", "half", "full"] as const; // the first is the default: the judge's pick in round 28
+export type Lens = (typeof LENSES)[number];
+export const lensOf = (search: string): Lens => LENSES.find((l) => l === new URLSearchParams(search).get("lens")) ?? LENSES[0];
+
 class Focus extends Pass {
   readonly mat: THREE.ShaderMaterial;
   readonly quad: FullScreenQuad;
-  constructor(readonly camera: THREE.PerspectiveCamera) {
+  constructor(readonly camera: THREE.PerspectiveCamera, readonly depth: () => THREE.Texture | null, readonly scale = 1) {
     super();
     this.mat = new THREE.ShaderMaterial({
       uniforms: { tDiffuse: { value: null }, tDepth: { value: null }, near: { value: 0.1 }, far: { value: 100 }, px: { value: new THREE.Vector2(1, 1) }, size: { value: 4 } },
@@ -687,10 +778,10 @@ class Focus extends Pass {
   }
   override render(renderer: THREE.WebGLRenderer, writeBuffer: THREE.WebGLRenderTarget, readBuffer: THREE.WebGLRenderTarget) {
     const u = this.mat.uniforms;
-    u.tDiffuse!.value = readBuffer.texture; u.tDepth!.value = readBuffer.depthTexture;
+    u.tDiffuse!.value = readBuffer.texture; u.tDepth!.value = this.depth(); // the room's depth, wherever an earlier pass left the colour
     u.near!.value = this.camera.near; u.far!.value = this.camera.far;
     u.px!.value.set(1 / readBuffer.width, 1 / readBuffer.height);
-    u.size!.value = readBuffer.height / 360; // about 2 px of blur at 720 for something twice as far as the focus
+    u.size!.value = (readBuffer.height / 360) * this.scale; // about 2 px of blur at 720 for something twice as far as the focus
     renderer.setRenderTarget(this.renderToScreen ? null : writeBuffer);
     this.quad.render(renderer);
   }
@@ -1720,14 +1811,14 @@ function strewn(def: StudioDef, group: THREE.Group): [number, number, number][] 
     deck.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.028, 0.32), black), 0, 0, 0), at(new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.004, 0.3), surface("cloth", "#1f2023")), 0, 0.016, 0));
     g.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.05, 0.02), black), 0, 0.025, -0.15), at(new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.03, 0.09), surface("metal", "#2c2e31")), 0.1, 0.018, -0.1));
     const colors = ["#cfc6ae", "#34483a", "#9ea3a8", "#2a3a55", "#a8582e", "#5a2828"];
-    const knob = surface("plastic", "#141416"), led = new THREE.MeshStandardMaterial({ color: "#200", emissive: "#ff3a2a", emissiveIntensity: 2.2 });
+    const knob = surface("plastic", "#141416"), finishes = ["powder", "powder", "hammer", "powder", "sparkle", "gloss"] as const;
     const jacks: [number, number][] = [];
     for (let i = 0; i < 6; i++) {
       const big = i === 0, pw = big ? 0.09 : 0.072, x = -0.25 + i * 0.1 + (big ? -0.008 : 0), z = (i % 2 ? 0.035 : -0.025) + (rnd() - 0.5) * 0.02;
       const p = new THREE.Group(); p.position.set(x, 0.018, z); p.rotation.y = (rnd() - 0.5) * 0.06; deck.add(p);
-      p.add(at(new THREE.Mesh(new RoundedBoxGeometry(pw, 0.04, 0.12, 2, 0.006), surface("metal", colors[i]!)), 0, 0.02, 0));
+      // the shared die-cast stompbox (lid at 4 cm, its footswitch and LED on it), the knobs on its lid
+      p.add(stompbox([pw, 0.056, 0.12], { look: stompLook(colors[i]!, { finish: finishes[i]! }) }));
       for (const [kx, kz] of big ? [[0, -0.03]] : [[-0.02, -0.035], [0.02, -0.035], [0, -0.008]]) p.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.0075, 0.0085, 0.013, 12), knob), kx!, 0.046, kz!));
-      p.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.0065, 0.0065, 0.012, 10), chrome), 0, 0.046, 0.032), at(new THREE.Mesh(new THREE.SphereGeometry(0.003, 6, 4), led), 0, 0.041, 0.012));
       jacks.push([x, z]);
     }
     // patch leads between neighbours, arcing over the gap at the pedals' sides
@@ -2002,8 +2093,11 @@ export function practicals(def: StudioDef): [number, number][] {
   if (w > 16 || d > 16) return [];
   const inset = 0.45, near = (p: [number, number]) => Math.min(Infinity, ...def.spots.map((s) => Math.hypot(p[0] - s.at[0], p[1] - s.at[1])));
   const free = ([[-1, -1], [1, -1], [-1, 1], [1, 1]] as const)
-    .map(([sx, sz]): [number, number] => [sx * (w / 2 - inset), sz * (d / 2 - inset)])
-    .filter((p) => near(p) > 1.4 && def.walls.every((wl) => toSegment(p, wl.from, wl.to) > 0.5) && (def.props ?? []).every((q) => !propBlocks(q) || Math.hypot(p[0] - q.at[0], p[1] - q.at[1]) > Math.max(q.w, q.d) / 2 + 0.35));
+    .flatMap(([sx, sz]): [number, number][] => {
+      const p: [number, number] = [sx * (w / 2 - inset), sz * (d / 2 - inset)];
+      const clear = near(p) > 1.4 && def.walls.every((wl) => toSegment(p, wl.from, wl.to) > 0.5) && (def.props ?? []).every((q) => !propBlocks(q) || Math.hypot(p[0] - q.at[0], p[1] - q.at[1]) > Math.max(q.w, q.d) / 2 + 0.35);
+      return clear ? [p] : [];
+    });
   return free.sort((a, b) => near(b) - near(a)).slice(0, 2);
 }
 
@@ -2140,34 +2234,42 @@ export function dress(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera:
   }
 
   // the post: a little bloom on the lights, the lens's vignette and grain
-  const post: string[] = [];
+  const post: string[] = [], mirror = mirrorOf(location.search), lens = lensOf(location.search);
   // (no screen-space AO: its depth pass takes the glass for a wall and fogs the view through it, and it costs the most)
   let composer: EffectComposer | null = null, film: ShaderPass | null = null;
   if (g.bloom || g.lens) {
     composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(1, 1) }));
     composer.addPass(new RenderPass(scene, camera));
-    if (g.lens) composer.addPass(new Focus(camera)); // before the bloom, so a blurred lamp still blooms round its blur
+    // the composer swaps its two targets from frame to frame, so the room's depth is wherever the RenderPass just drew:
+    // this pass, right after it, holds that target's depth for every pass after it
+    const tap = new DepthTap(), depth = () => tap.held;
+    composer.addPass(tap);
+    if (g.lens && mirror !== "off" && (def.materials?.floor ?? "floorboards") !== "carpet") {
+      composer.addPass(new FloorMirror(camera, depth, mirror === "strong" ? 0.55 : 0.3)); // before the focus, so the copy blurs with its floor
+      post.push("mirror");
+    }
+    if (g.lens && lens !== "crisp") composer.addPass(new Focus(camera, depth, lens === "half" ? 0.5 : 1)); // before the bloom, so a blurred lamp still blooms round its blur
     // only light sources bloom (the cans glow at 6): a lit surface under a can, like white keys, stays crisp
     if (g.bloom) composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.18, 0.35, 4));
     composer.addPass(new OutputPass());
     film = new ShaderPass({
-      uniforms: { tDiffuse: { value: null }, t: { value: 0 } },
+      uniforms: { tDiffuse: { value: null }, t: { value: 0 }, fringe: { value: lens === "full" ? 0.0025 : 0 } },
       vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-      fragmentShader: `uniform sampler2D tDiffuse; uniform float t; varying vec2 vUv;
+      fragmentShader: `uniform sampler2D tDiffuse; uniform float t; uniform float fringe; varying vec2 vUv;
         float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233)) + t) * 43758.5453); }
         void main() {
           vec2 q = vUv - 0.5;
           vec4 c = texture2D(tDiffuse, vUv);
           // a real lens fringes a little toward its edges: red and blue land a hair apart, nothing at the middle
-          c.r = texture2D(tDiffuse, vUv + q * 0.0025).r;
-          c.b = texture2D(tDiffuse, vUv - q * 0.0025).b;
+          c.r = texture2D(tDiffuse, vUv + q * fringe).r;
+          c.b = texture2D(tDiffuse, vUv - q * fringe).b;
           c.rgb *= 1.0 - dot(q, q) * 0.55;            // the lens darkens toward its corners
           c.rgb += (hash(vUv * 977.0) - 0.5) * 0.025; // film grain
           gl_FragColor = c;
         }`,
     });
     if (g.lens) composer.addPass(film);
-    post.push(...(g.lens ? ["focus"] : []), ...(g.bloom ? ["bloom"] : []), ...(g.lens ? ["fringe", "vignette", "grain"] : []));
+    post.push(...(g.lens && lens !== "crisp" ? ["focus"] : []), ...(g.bloom ? ["bloom"] : []), ...(g.lens && lens === "full" ? ["fringe"] : []), ...(g.lens ? ["vignette", "grain"] : []));
   }
 
   // every mesh casts and takes shadows, glowing ones get their light: checked now and then, as people come and go
@@ -2219,20 +2321,23 @@ export function dress(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera:
 
 /** Any room's look with the knobs that change while it runs (#6475): the render scale, frozen shadows and the frame cap. */
 export interface Governed extends Look { run(r: Running, level: number): void }
-export function runningLook(look: Look, renderer: THREE.WebGLRenderer, g: Graphics): Governed {
-  let now: Running & { level: number } = { scale: g.scale, freezeShadows: false, cap: g.cap, level: 0 }, size: [number, number] = [1, 1], last = 0;
+/** `power` (power-watch.ts powerNow) lowers the cap and the render scale further while idle or on battery. */
+export function runningLook(look: Look, renderer: THREE.WebGLRenderer, g: Graphics, power: () => PowerCap = () => ({ cap: 0, scale: 0 })): Governed {
+  let now: Running & { level: number } = { scale: g.scale, freezeShadows: false, cap: g.cap, level: 0 }, size: [number, number] = [1, 1], last = 0, shownScale = g.scale;
   renderer.setPixelRatio(Math.min(g.scale, devicePixelRatio)); // the open air sets its own: the knob wins
   return {
     quality: look.quality,
     render(cam) {
+      const p = power(), scale = p.scale ? Math.min(now.scale, p.scale) : now.scale;
+      if (scale !== shownScale) { shownScale = scale; renderer.setPixelRatio(Math.min(scale, devicePixelRatio)); look.resize(...size); }
       // a cap skips a draw, never the frame: walking and the clock still run every frame
-      if (now.cap) { const t = performance.now(); if (t - last < 1000 / now.cap - 2) return; last = t; }
+      const cap = lowerCap(now.cap, p.cap);
+      if (cap) { const t = performance.now(); if (!due(t, last, cap)) return; last = t; }
       look.render(cam);
     },
     resize(w, h) { size = [w, h]; look.resize(w, h); },
     stage: (l) => look.stage?.(l),
     run(r, level) {
-      if (r.scale !== now.scale) { renderer.setPixelRatio(Math.min(r.scale, devicePixelRatio)); look.resize(...size); }
       // frozen, the cans' shadow maps stop being drawn every frame: what stands still keeps its shadow, and no shader recompiles
       if (r.freezeShadows !== now.freezeShadows) { renderer.shadowMap.autoUpdate = !r.freezeShadows; renderer.shadowMap.needsUpdate = true; }
       now = { ...r, level };

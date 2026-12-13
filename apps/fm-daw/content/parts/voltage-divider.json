@@ -1,0 +1,51 @@
+{
+  "id": "voltage-divider",
+  "name": "Voltage divider",
+  "kind": "circuit",
+  "unit": "analog",
+  "level": "intro",
+  "nephew": "Picture a slide from the top of a 9-step ladder down to the ground. Two resistors in a row split that drop, and the point between them is a spot partway down the slide. Make both parts equal and you stand halfway: 4.5 V out of 9.",
+  "pitch": "The divider is Ohm's law put to work: two resistors make any smaller voltage out of a bigger one. It is the first circuit where students meet loading and source resistance, and it hides inside almost everything after it: volume knobs, transistor bias, the half-supply reference in every 9 V pedal, and the feedback network of every op-amp stage.",
+  "how": [
+    "Put two resistors in series across a supply. The same current flows through both, because there is nowhere else for it to go. That current is the supply voltage over the total resistance: I = Vin / (R1 + R2).",
+    "Each resistor drops a voltage equal to its share of the total, by Ohm's law V = I R. So the voltage at the middle, measured from the bottom, is Vin times R2 over (R1 + R2). Only the ratio of the two resistors matters, not their size: 1 kilohm over 1 kilohm gives the same half as 100 kilohms over 100 kilohms.",
+    "Size matters for two other reasons. Small resistors waste current: two 1 kilohm parts across 9 V draw 4.5 mA all the time, which drains a battery. Big resistors are weak: anything you hang on the middle point steals current and drags the voltage down.",
+    "That weakness has a precise name. Seen from its output, a divider behaves like a perfect voltage source of Vin R2 / (R1 + R2) behind a single resistor equal to R1 and R2 in parallel. This is the Thevenin equivalent. Two 10 kilohm resistors look like 4.5 V behind 5 kilohms. A load much bigger than that, ten times or more, barely changes the output.",
+    "A load resistor RL across R2 is simply in parallel with it, so the bottom leg becomes R2 parallel RL and the output drops. A 5 kilohm load on our 10 kilohm pair pulls the 4.5 V down to 2.25 V. The cure is either smaller divider resistors or a buffer (an emitter follower or an op-amp) between the divider and the load.",
+    "A potentiometer is a divider with a sliding middle. Turn a volume knob and you move the wiper along one resistive track, changing R1 and R2 together while their sum stays fixed. Audio pots use a log (A) taper so equal turns sound like equal steps in loudness, since the ear hears ratios, not differences.",
+    "A 9 V pedal uses a divider to make its reference: two equal resistors across the supply give 4.5 V, and a capacitor of 10 to 100 uF from that point to ground holds it steady against ripple and against the current the circuit draws. Every op-amp input and output is biased to this point so the wave can swing both up and down.",
+    "Dividers also work with any impedance, not just resistors. A resistor and a capacitor make a divider whose ratio changes with frequency: that is an RC filter. A resistor feeding the reactance of a capacitor or inductor is how every tone control works. Learn the plain divider well and filters are the same idea with one more letter."
+  ],
+  "numbers": [
+    { "what": "Two equal resistors", "value": "Vout = Vin / 2", "note": "9 V in, 4.5 V out: the pedal reference" },
+    { "what": "Current through 2 x 10 kilohm on 9 V", "value": "0.45 mA" },
+    { "what": "Source resistance of 2 x 10 kilohm", "value": "5 kilohm", "note": "R1 parallel R2" },
+    { "what": "Load at 10 x the source resistance", "value": "about 9 % drop", "note": "output falls to 10/11 of the unloaded value" },
+    { "what": "Reference filter cap in a pedal", "value": "10 to 100 uF" },
+    { "what": "A-taper pot at half turn", "value": "roughly 10 to 20 % of the track", "note": "varies by maker" }
+  ],
+  "maths": [
+    { "name": "Divider", "formula": "Vout = Vin R2 / (R1 + R2)", "means": "R1 is the top resistor, R2 the bottom one, Vout is measured across R2. Only the ratio matters." },
+    { "name": "Divider current", "formula": "I = Vin / (R1 + R2)", "means": "The current wasted through the divider all the time it is powered." },
+    { "name": "Source resistance", "formula": "Rth = R1 R2 / (R1 + R2)", "means": "The divider's output acts like Vout behind this resistance. Loads should be at least ten times bigger." },
+    { "name": "Loaded divider", "formula": "Vout = Vin (R2 || RL) / (R1 + R2 || RL)", "means": "R2 || RL means R2 in parallel with the load: R2 RL / (R2 + RL). The load makes the bottom leg smaller and the output lower." },
+    { "name": "Loss in decibels", "formula": "dB = 20 log10(Vout / Vin)", "means": "A divider by two is about minus 6 dB; by ten is minus 20 dB." }
+  ],
+  "sound": "The volume knob on a guitar, an amp and a mixer channel is a divider. So is the pad switch that knocks a hot signal down 20 dB before a preamp. Inside a pedal, the divider that makes 4.5 V from 9 V is the floor the whole wave swings around, and the resistor pair round an op-amp that sets its gain is a divider in the feedback path.",
+  "lab": "On a breadboard, put two 10 kilohm resistors in series across a 9 V battery and measure the middle: about half the battery (a fresh one reads a little over 9 V). Now put a third 10 kilohm across the bottom resistor and measure again: it drops to about a third. Swap all three for 1 kilohm parts and see the ratio stay the same while the current goes up ten times. Finally put a 47 uF capacitor across the bottom resistor; it makes no difference with a meter, but it is what keeps the reference quiet when there is audio flowing. In Q Builder, find VREF on any pedal and follow its divider.",
+  "mistakes": [
+    "The output is not fixed: it is only Vin R2 / (R1 + R2) when nothing draws current from it. Any load drags it down.",
+    "Bigger resistors do not give a different voltage; they give the same ratio with less wasted current and a weaker output.",
+    "A divider is not a power supply: you cannot run a motor or an LED string from one without losing most of the voltage. Use a regulator.",
+    "Vout is measured across the bottom resistor, to ground; swapping which resistor is on top gives Vin minus the answer you expected.",
+    "A log-taper pot is not broken when half a turn gives much less than half the level; it is built that way to match hearing."
+  ],
+  "examples": ["Two 10 kilohm resistors to 4.5 V VREF", "A-taper volume pot", "Transistor base bias divider", "20 dB input pad", "Op-amp feedback pair Rf and Rg"],
+  "needs": ["resistor", "potentiometer"],
+  "lessons": ["ohms-law", "series-parallel", "voltage-current", "op-amp"],
+  "sources": [
+    { "title": "All About Circuits, Lessons in Electric Circuits vol. 1: Voltage divider circuits", "href": "https://www.allaboutcircuits.com/textbook/direct-current/chpt-6/voltage-divider-circuits/" },
+    { "title": "Wikipedia: Voltage divider", "href": "https://en.wikipedia.org/wiki/Voltage_divider" },
+    { "title": "MIT OCW 6.002 Circuits and Electronics", "href": "https://ocw.mit.edu/courses/6-002-circuits-and-electronics-spring-2007/" }
+  ]
+}

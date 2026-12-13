@@ -47,7 +47,7 @@ export function mountHero(root: HTMLElement, lanes: readonly HeroLane[] = [], on
   const tagOf = new Map<string, HTMLElement>();
   for (const s of strips) {
     const card = document.createElement("div"), b = document.createElement("button");
-    card.className = "lane"; card.dataset.lane = s.id; card.style.setProperty("--tone", s.tone);
+    card.className = "lane qs-lock qs-lock-hover"; card.dataset.lane = s.id; card.style.setProperty("--tone", s.tone);
     b.type = "button"; b.innerHTML = `<b></b>`; b.querySelector("b")!.textContent = s.word;
     card.append(b);
     if (s.list) card.append(s.list);

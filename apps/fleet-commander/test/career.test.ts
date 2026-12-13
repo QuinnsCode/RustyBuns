@@ -4,6 +4,7 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { join } from "node:path";
 import { launchChrome, load, openTab, startVite, waitFor } from "../../../scripts/chrome.ts";
+import { huddleOff } from "./huddle-off.ts";
 
 setDefaultTimeout(120_000);
 
@@ -31,6 +32,7 @@ test("the chase opens your career on the drill lesson, and two systems on you le
   };
   /** Fight the chase's next battle, retreat at once, and read the debrief's rank line. */
   const retreat = async () => {
+    await huddleOff(tab);
     await esc();
     await esc();
     expect(await tab.eval<string>("fleetCommander.state().screen")).toBe("report");
@@ -44,9 +46,14 @@ test("the chase opens your career on the drill lesson, and two systems on you le
   const recruit = await retreat();
   expect(recruit).toContain("Recruit");
   expect(recruit).toContain("recruit fatigues");
+  // The first lost battle's debrief carries the Commander's order (once a run); a scene still up when the next battle
+  // starts would hold that battle's own.
+  await skip("debrief-lost");
 
   await tab.eval("(fleetCommander.jump(), fleetCommander.engage(), 0)");
   expect((await tab.eval<{ played: string[] }>("fleetCommander.scenes()")).played).not.toContain("leapfrog");
+  // A battle no other scene opens on opens at battle stations.
+  await skip("orders-open");
   await retreat();
   await tab.eval("(fleetCommander.jump(), 0)");
   await skip("director-audience");

@@ -1,5 +1,5 @@
 // Explore toy `toy-fill` (#7421, "A capacitor fills up"): a 9 V battery, a resistor and a 100 µF capacitor in a loop.
-// Fill: the battery pushes electrons (teal) onto the bottom plate and pulls as many off the top one (left +, clay);
+// Fill: the battery pushes electrons (teal) onto the bottom plate and pulls as many off the top one (left +, gold);
 // none cross the gap. The flow is fast at first and slows as the full plates push back, stopping when they push as
 // hard as the battery. Empty: the battery is swapped for a plain wire and the electrons go back round. The timing is
 // real for these parts (4.7 kΩ: about half a second to fill most of the way; 22 kΩ: about two seconds), worked out

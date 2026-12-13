@@ -812,10 +812,10 @@ async function handOff(env: Env, self: (req: Request) => Promise<Response>, orig
   if (pick.harness !== row.harness) await caller(self, origin)(row.owner, `/api/repos/${row.owner}/${row.repo}/collaborators`, { method: "POST", body: JSON.stringify({ name: agent }) });
   const result = { ...(t.lines && { lines: t.lines }), ...(t.also && { also: t.also }), ...(t.rebuild && { rebuild: t.rebuild }), from: row.id, hops: t.hops + 1 };
   const next = await env.DB.prepare("INSERT INTO agent_runs (owner, repo, path, harness, task, model, agent, status, started, branch, result) VALUES (?, ?, ?, ?, ?, ?, ?, 'running', ?, ?, ?) RETURNING id")
-    .bind(row.owner, row.repo, row.path, pick.harness, handoffTask(row.path, t.why, t.note).slice(0, 4000), pick.model ?? null, agent, Date.now(), t.branch ?? null, JSON.stringify(result)).first();
+    .bind(row.owner, row.repo, row.path, pick.harness, handoffTask(row.path, t.why, t.note).slice(0, 4000), pick.model ?? null, agent, Date.now(), t.branch ?? null, JSON.stringify(result)).first<{ id: number }>();
   if (!next) return { ...base, over: "escalate" };
-  await launch(env, self, origin, next.id as number);
-  return { ...base, over, next: next.id as number };
+  await launch(env, self, origin, next.id);
+  return { ...base, over, next: next.id };
 }
 
 /** The fresh agents run `id` handed off to have finished its batch: its clock goes again, as if it had just ended. */

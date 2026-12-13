@@ -21,6 +21,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./blender": "./src/blender.ts",
+    "./cargo": "./src/cargo.ts",
     "./config": "./src/config.ts",
     "./installable": "./src/installable.ts",
     "./pg-do": "./src/pg-do.ts",
@@ -47,5 +48,11 @@
     "cloudflare",
     "alchemy",
     "desktop"
-  ]
+  ],
+  "devDependencies": {
+    "@alchemy.run/sql": "2.0.0-beta.87",
+    "@effect/platform-node": "4.1.4",
+    "@effect/sql-pg": "4.1.4",
+    "alchemy": "2.0.0-beta.87"
+  }
 }

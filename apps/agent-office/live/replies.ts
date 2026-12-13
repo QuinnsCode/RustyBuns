@@ -30,3 +30,7 @@ export const Asks = obj({ asks: arr(Ask, 10_000) });
 /** GET /__rb/cpu (live/cpu.ts): the whole Mac's CPU in percent with one decimal, and whether it stayed at 90% or more. */
 export const CpuReply = obj({ cpu: num(0, 100), high: bool(), at: num(0, Number.MAX_SAFE_INTEGER) });
 export type CpuReply = Of<typeof CpuReply>;
+/** GET /__rb/checks and each `alarms` event of /__rb/checks/events (live/checks-board.ts): the board's alarms. */
+const CheckAlarm = obj({ key: text, pr: opt(int(1, 1e9)), text, since: num(0, Number.MAX_SAFE_INTEGER) });
+export const ChecksReply = obj({ running: bool(), alarms: arr(CheckAlarm, 1000), lastPass: opt(num(0, Number.MAX_SAFE_INTEGER)), lastError: opt(text) });
+export type ChecksReply = Of<typeof ChecksReply>;

@@ -119,7 +119,7 @@ export function remember(file: string, seen: Seen[], label: string, hotOf: (test
     const was = known.get(s.id), isHot = hotOf(s.file);
     if (!was || was.file !== s.file || was.hot !== isHot) out.push({ t: "test", id: s.id, dir: s.dir, file: s.file, name: s.name, hot: isHot });
   }
-  const ids = (st: Status) => [...new Set(seen.filter((s) => s.status === st).map((s) => s.id))];
+  const ids = (st: Status) => [...new Set(seen.flatMap((s) => (s.status === st ? [s.id] : [])))];
   out.push({ t: "run", at, label, dir, pass: ids("pass"), fail: ids("fail"), skip: ids("skip") });
   write(file, out);
 }
@@ -208,7 +208,7 @@ export function recallLines(mem: ReturnType<typeof recall>, min = 5, top = 10): 
     for (const [f, n] of [...files.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, top)) out.push(`  ${f.padEnd(48)} ${n} test${n === 1 ? "" : "s"}`);
   }
 
-  const staleProne = [...byFile.entries()].map(([f, ms]) => ({ f, ...kinds(ms) })).filter((x) => x.stale > x.fix).sort((a, b) => b.stale - a.stale);
+  const staleProne = byFile.entries().map(([f, ms]) => ({ f, ...kinds(ms) })).filter((x) => x.stale > x.fix).toArray().sort((a, b) => b.stale - a.stale);
   if (staleProne.length) {
     out.push("stale-prone: rewritten more often than they caught a bug");
     for (const x of staleProne.slice(0, top)) out.push(`  ${x.f.padEnd(48)} stale ${x.stale}, fixed ${x.fix}`);

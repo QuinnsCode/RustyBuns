@@ -25,14 +25,14 @@ export function balls(g: THREE.BufferGeometry): Ball[] {
   const groups = new Map<number, number[]>();
   for (let i = 0; i < n; i++) { const r = find(i); let l = groups.get(r); if (!l) groups.set(r, (l = [])); l.push(i); }
   const v = new THREE.Vector3();
-  return [...groups.values()].filter((l) => l.length >= 8).map((l) => {
+  return groups.values().filter((l) => l.length >= 8).map((l) => {
     const centre = new THREE.Vector3();
     for (const i of l) centre.add(v.fromBufferAttribute(pos, i));
     centre.divideScalar(l.length);
     let r = 0, vertex = l[0]!;
     for (const i of l) { const d = v.fromBufferAttribute(pos, i).distanceTo(centre); if (d > r) { r = d; vertex = i; } }
     return { centre, r, vertex };
-  });
+  }).toArray();
 }
 
 /** Where a ball looks: forward (+x), turned out to the side it sits on; one on the centreline looks straight ahead. */

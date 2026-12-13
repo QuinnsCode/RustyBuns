@@ -1,0 +1,50 @@
+{
+  "id": "sampling-nyquist",
+  "name": "Sampling and the Nyquist limit",
+  "kind": "idea",
+  "unit": "signals",
+  "level": "core",
+  "nephew": "Sampling is like a flipbook: you take snapshots of something moving at a steady pace. Take snapshots more than twice as fast as the fastest wiggle and you can rebuild the motion perfectly; any slower and fast wiggles turn into slow fake ones, like car wheels that seem to spin backwards in a film.",
+  "pitch": "The sampling theorem is the guarantee under all digital audio: why a CD runs at 44.1 kHz, why 48 kHz is the studio standard, and why every converter has a filter in front. It's a surprising, provable result that students can hear for themselves, and it introduces the frequency-domain thinking the rest of the signals unit relies on.",
+  "how": [
+    "Sampling means measuring a continuous signal at regular instants, fs times a second, and keeping only those numbers. It seems obvious that something must be lost between samples. The Nyquist-Shannon sampling theorem says nothing is, on one condition: the signal must contain no frequencies at or above fs / 2, the Nyquist frequency. Then the samples pin down the original waveform exactly, everywhere in between.",
+    "Why half? Sampling makes copies of the signal's spectrum, repeated around every multiple of fs. If the signal only occupies 0 to B and B is below fs / 2, the copies don't overlap, and a low-pass filter can pick out the original cleanly. If B is above fs / 2 the copies overlap, and parts of one land on another. That's aliasing, and no filter afterwards can undo it.",
+    "Rebuilding doesn't join the dots with straight lines or stairs. The ideal method places a sinc pulse, sin(pi x) / (pi x), at every sample and adds them all up. Each sinc is 1 at its own sample time and exactly 0 at every other sample time, so the sum passes through every sample, and in between it draws the one smooth curve that has no frequencies above Nyquist. A DAC's reconstruction filter approximates this.",
+    "CD audio uses 44.1 kHz, so its Nyquist frequency is 22.05 kHz, just above hearing. That leaves only about 2 kHz between 20 kHz (keep) and 22.05 kHz (must be gone), so the filter has to be very steep. The odd number came from early digital recorders that stored audio on video tape: three samples on each of 245 usable lines at 60 fields a second makes 44,100. Video and pro audio settled on 48 kHz; 96 kHz and 192 kHz give room for gentler filters.",
+    "Real audio converters oversample: they sample at 64 or 128 times the output rate, where a simple analog filter is enough, then filter digitally and reduce the rate. So the steep brick-wall filter is done in DSP, cheaply and precisely, and the analog filter in front of an audio ADC can be a gentle RC.",
+    "The fine print: perfect reconstruction needs an infinitely long sinc and infinite precision, and a truly band-limited signal would have to last forever. Real systems get very close with finite filters, a guard band below Nyquist and enough bits. And digital audio isn't a staircase: the stepped look of a raw DAC output is just an intermediate stage, and after the reconstruction filter the steps are gone."
+  ],
+  "numbers": [
+    { "what": "CD sample rate", "value": "44.1 kHz", "note": "Nyquist frequency 22.05 kHz" },
+    { "what": "Video and studio rate", "value": "48 kHz", "note": "Nyquist frequency 24 kHz" },
+    { "what": "High-resolution rates", "value": "96 and 192 kHz" },
+    { "what": "Sample period at 48 kHz", "value": "about 20.8 us" },
+    { "what": "Origin of 44,100", "value": "3 x 245 x 60", "note": "samples per line x lines per field x fields per second; also 3 x 294 x 50" },
+    { "what": "Oversampling inside audio converters", "value": "64x to 128x" }
+  ],
+  "maths": [
+    { "name": "Nyquist frequency", "formula": "f_N = fs / 2", "means": "The highest frequency a sample rate fs can represent." },
+    { "name": "Sampling condition", "formula": "fs > 2 B", "means": "B is the highest frequency in the signal. Strictly greater, and in practice with a margin for the filter." },
+    { "name": "Sample period", "formula": "T = 1 / fs", "means": "Time between samples: 22.7 us at 44.1 kHz." },
+    { "name": "Ideal reconstruction", "formula": "x(t) = sum over n of x[n] sinc((t - n T) / T), with sinc(u) = sin(pi u) / (pi u)", "means": "Each sample contributes one sinc pulse centred on its own time; the sum is the original band-limited signal." }
+  ],
+  "sound": "Sampling sits at both edges of every digital audio system: the ADC in an audio interface, pedal or sampler measures the voltage from a mic or guitar tens of thousands of times a second, and the DAC at the other end rebuilds the waveform for the speakers. A DAW project's sample rate, 44.1 or 48 kHz, is this choice.",
+  "lab": "In a browser, make an AudioContext and log its sampleRate (usually 44,100 or 48,000). Then create an AudioBuffer at 8,000 Hz, fill it with Math.sin at 1 kHz, and play it; repeat at 3, 5, 6 and 7 kHz. Up to 4 kHz the pitch rises; above it the pitch heads back down, because a buffer sampled at 8 kHz can't hold anything above 4 kHz and the 6 kHz samples are identical to those of a 2 kHz sine. Plot a few of the numbers to see why.",
+  "mistakes": [
+    "Sampling at exactly twice the highest frequency isn't enough; the theorem needs strictly more, and real filters need a margin.",
+    "Digital audio isn't a staircase; after the reconstruction filter the output is a smooth wave through the samples.",
+    "A higher sample rate doesn't add finer detail to audible sounds; it raises the highest frequency that can be captured.",
+    "Aliasing can't be removed after sampling; it has to be filtered out before the ADC, or before any downsampling.",
+    "44.1 kHz wasn't picked as the perfect rate for ears; it came from fitting digital audio onto video tape."
+  ],
+  "examples": ["CD audio (44.1 kHz, 16-bit)", "PCM1808 audio ADC", "PCM5102A audio DAC", "CS4272 audio codec", "Web Audio AudioContext"],
+  "needs": ["frequency-and-spectrum"],
+  "lessons": ["adc-dac"],
+  "sources": [
+    { "title": "Wikipedia: Nyquist-Shannon sampling theorem", "href": "https://en.wikipedia.org/wiki/Nyquist%E2%80%93Shannon_sampling_theorem" },
+    { "title": "The Scientist and Engineer's Guide to DSP, chapter 3: ADC and DAC", "href": "https://www.dspguide.com/ch3.htm" },
+    { "title": "Analog Devices MT-002: What the Nyquist criterion means to your sampled data system", "href": "https://www.analog.com/media/en/training-seminars/tutorials/MT-002.pdf" },
+    { "title": "Wikipedia: 44,100 Hz", "href": "https://en.wikipedia.org/wiki/44,100_Hz" },
+    { "title": "MIT OCW 6.003 Signals and Systems", "href": "https://ocw.mit.edu/courses/6-003-signals-and-systems-fall-2011/" }
+  ]
+}

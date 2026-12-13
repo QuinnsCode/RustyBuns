@@ -89,3 +89,14 @@ test("the context: the box's health and memory, whether the secret is set (never
   expect(await rustybunsContext({ cwd, version: "0.1.10", cfg: null, stage: "x", env: {} })).toContain("no rustybuns.config.ts here");
   expect(await rustybunsContext({ cwd, version: "0.1.10", cfg: { error: "boom" }, stage: "x", env: {} })).toContain("failed to load: boom");
 });
+
+test("a box whose /__rb/mem answers other JSON says so, not \"rss undefined MB\"", async () => {
+  const cwd = mkdtempSync(join(tmpdir(), "rb-proj-"));
+  mkdirSync(join(cwd, ".alchemy/state/shop/live_me"), { recursive: true });
+  writeFileSync(join(cwd, ".alchemy/state/shop/live_me/Service.json"), JSON.stringify({ attr: { url: "https://shop.example/" } }));
+  const send = (async (u: string) => u.endsWith("/health") ? new Response("ok") : Response.json({ error: "not here" })) as typeof fetch;
+  const cfg = { name: "shop", state: "project", targets: { box: { provider: "railway" } } } as any;
+  const md = await rustybunsContext({ cwd, version: "0.1.10", cfg, stage: "live_me", env: {}, send });
+  expect(md).toContain("- /__rb/mem: answered, but not with the memory numbers");
+  expect(md).not.toContain("undefined");
+});

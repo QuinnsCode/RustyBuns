@@ -1,0 +1,47 @@
+{
+  "id": "multimeter",
+  "name": "Multimeter",
+  "kind": "component",
+  "unit": "making",
+  "level": "intro",
+  "nephew": "A multimeter is a thermometer for electricity. Instead of telling you how hot something is, it tells you how hard the electricity is pushing (volts), how much is flowing (amps), and how much something resists it (ohms). It is the first tool you grab when a circuit won't work.",
+  "pitch": "The multimeter is the one instrument every student will use for the rest of their life, and using it wrong can damage the meter, the circuit or the student. Teaching how it measures, not just which knob to turn, explains why voltage is measured across and current through, and makes Ohm's law something students check with their own hands.",
+  "how": [
+    "Inside a digital multimeter is a voltmeter: an analog-to-digital converter that measures a small voltage very accurately. Every other range is built around it with a few precise resistors and switches. Understanding that one fact explains how each mode works and how each can go wrong.",
+    "To measure voltage, the meter connects across two points through a large resistance, typically 10 megohms. That draws very little current, so it barely disturbs the circuit. It does matter in high-resistance circuits: the middle of a divider made of two 10 megohm resistors reads about a third low.",
+    "To measure current, the meter must be put in the path of the current, in series, so the current flows through a small internal resistor called a shunt. The meter measures the voltage across the shunt and divides by its resistance. Because the shunt is nearly a short, putting the meter across a battery in current mode is a short circuit: that is what the fuses are for. The small voltage lost across the shunt is called burden voltage.",
+    "To measure resistance, the meter pushes a small known current through the part and measures the voltage across it. That is why you must measure resistance with the circuit powered off, and why a resistor still soldered in a circuit may read low: the meter's current also flows through everything else connected to it.",
+    "AC voltage readings are given as RMS, the DC value that would heat a resistor the same amount. Cheaper meters assume a pure sine wave and are wrong for other shapes; 'true RMS' meters compute it properly. Most meters also have a limited AC bandwidth, often a few hundred hertz to a few kilohertz, so they can't measure audio at 10 kHz accurately. Use a scope for that.",
+    "Meters are rated by measurement category: CAT II for plug-in appliances, CAT III for building wiring, CAT IV for the supply into a building. The category, with its voltage, tells you what transients the meter can survive without exploding. A cheap unrated meter is fine for battery circuits and dangerous on mains.",
+    "Other useful modes are continuity (it beeps below a few tens of ohms, great for tracing wires), diode test (shows the forward drop of a diode or a transistor's junctions, about 0.6 V for silicon), and on many meters capacitance, frequency and temperature."
+  ],
+  "numbers": [
+    { "what": "DC voltage input resistance", "value": "typically 10 megohms" },
+    { "what": "Display counts", "value": "2000 (3.5 digit) to 6000 or more", "note": "a 6000-count meter reads 5.999 V on its 6 V range" },
+    { "what": "High current range", "value": "usually 10 A, fused", "note": "often limited to short measurements" },
+    { "what": "Silicon junction in diode test", "value": "about 0.5 to 0.7 V" },
+    { "what": "Measurement categories", "value": "CAT II, CAT III, CAT IV", "note": "higher number = closer to the supply, bigger possible surges" }
+  ],
+  "maths": [
+    { "name": "Current from a shunt", "formula": "I = V shunt / R shunt", "means": "The meter reads the small voltage across a known small resistor and divides." },
+    { "name": "Loading error", "formula": "V read = V true x R meter / (R meter + R source)", "means": "A 10 megohm meter reading a point with 1 megohm source resistance reads about 9 percent low." },
+    { "name": "RMS of a sine", "formula": "V rms = V peak / sqrt(2)", "means": "Mains at 230 V RMS peaks at about 325 V; at 120 V RMS it peaks at about 170 V." }
+  ],
+  "sound": "A meter is how you check a pedal's 9 V supply, find a dead cable with continuity, check a tube amp's bias current, test a speaker's DC resistance (about 6 ohms for an '8 ohm' speaker), or find a blown fuse. It can't see the audio itself well: that's the oscilloscope's job.",
+  "lab": "Build a 1 kilohm and a 2.2 kilohm resistor in series across a 9 V battery. Measure each resistor's resistance (power off), then each resistor's voltage (power on, probes across), then move the red lead to the mA socket and break the circuit to put the meter in series to read the current. Check that V = I R for each resistor and that the two voltages add to the battery's. Finally put the meter in diode mode on an LED and on a 1N4148.",
+  "mistakes": [
+    "Never measure voltage with the leads still in the current socket; that puts a near short across the circuit and blows the fuse or worse.",
+    "Current is measured in series, through the meter; voltage is measured in parallel, across the part.",
+    "Resistance must be measured unpowered and ideally out of circuit; other parts in parallel make the reading low.",
+    "A cheap meter's AC range doesn't read audio-frequency signals correctly; its bandwidth is limited and it may assume a sine.",
+    "Speaker 'ohms' is not the DC resistance; an 8 ohm speaker reads about 6 ohms on a meter, because its rating is an AC impedance."
+  ],
+  "examples": ["Fluke 87V", "Brymen BM235", "UNI-T UT61E"],
+  "needs": ["charge-and-field", "conductors-insulators"],
+  "lessons": ["ohms-law", "voltage-current", "board-test"],
+  "sources": [
+    { "title": "SparkFun: How to Use a Multimeter", "href": "https://learn.sparkfun.com/tutorials/how-to-use-a-multimeter" },
+    { "title": "All About Circuits, Lessons in Electric Circuits vol. 1: Voltmeter design", "href": "https://www.allaboutcircuits.com/textbook/direct-current/chpt-8/voltmeter-design/" },
+    { "title": "Wikipedia: Multimeter", "href": "https://en.wikipedia.org/wiki/Multimeter" }
+  ]
+}

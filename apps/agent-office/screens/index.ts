@@ -243,8 +243,10 @@ function span(boards: Partial<Record<string, Mesh>>) {
     return { at, ...size(m) };
   };
   const own = rect(pulls);
-  const side = (["issues", "queue"] as const).map((k) => boards[k]).filter((m): m is Mesh => !!m).map(rect)
-    .filter((r) => Math.abs(r.at.z) < 0.5).sort((a, b) => Math.abs(a.at.x) - Math.abs(b.at.x))[0];
+  const side = (["issues", "queue"] as const).flatMap((k) => {
+    const m = boards[k], r = m && rect(m);
+    return r && Math.abs(r.at.z) < 0.5 ? [r] : [];
+  }).sort((a, b) => Math.abs(a.at.x) - Math.abs(b.at.x))[0];
   const all = side ? [own, side] : [own];
   return {
     pulls,

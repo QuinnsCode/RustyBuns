@@ -160,7 +160,7 @@ export type BoothJudged = Compiled & {
 export function judgeBooth(level: Level, placed: readonly Placed[], cables: readonly Cable[]): BoothJudged {
   const outlets = level.outlets.map((o) => ({ id: o.key, circuit: o.circuit ?? level.name, breaker: CIRCUIT_20A }));
   const r = compile(placed, cables, { outlets });
-  const decks = new Set(placed.filter((p) => catalog(p.gear).deck).map((p) => p.id));
+  const decks = new Set(placed.flatMap((p) => catalog(p.gear).deck ? [p.id] : []));
   const routing: Routing = {};
   for (const c of cables) {
     if (c.kind !== "rca") continue;

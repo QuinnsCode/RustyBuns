@@ -1,0 +1,46 @@
+{
+  "id": "switch",
+  "name": "Switch",
+  "kind": "component",
+  "unit": "passive",
+  "level": "intro",
+  "nephew": "A switch is a drawbridge for electricity: down, and electrons can cross the river; up, and there's a gap they can't get over.",
+  "pitch": "Switches look trivial but they carry a surprising amount of the course: poles and throws, contact ratings, why DC arcs, why a pressed button bounces, and why a floating input reads nonsense. They're also the footswitch on every pedal, so bypass, pops and signal routing begin here.",
+  "how": [
+    "Inside, two pieces of springy metal are pushed together or pulled apart by a lever, button or slider. Touching, they let current through with a tiny resistance, usually tens of milliohms or less. Apart, the air gap is an almost perfect insulator.",
+    "Switches are named by poles and throws. A pole is one separate circuit the switch controls; a throw is one position it can connect to. SPST is one circuit, on or off. SPDT connects one common terminal to either of two others. DPDT is two SPDTs moved together. Guitar pedals use 3PDT footswitches: three ganged circuits to swap the input, the output and an LED at once.",
+    "Momentary switches spring back when you let go, like a keyboard key; latching ones stay put until you press again, like most pedal footswitches. During changeover, some switches break the old connection before making the new one, others make the new one first; datasheets say which, and it matters when you don't want a gap in the signal.",
+    "Contacts don't close cleanly. The metal bounces apart and together several times over a few milliseconds before settling. A light bulb doesn't care, but a microcontroller counting presses sees five presses instead of one. That's why digital inputs need debouncing, either a small RC filter or a short wait in software.",
+    "Ratings matter. Opening a switch under load draws a small arc across the gap. AC passes through zero many times a second, which snuffs the arc out; DC doesn't, so a switch's DC rating is often far below its AC rating. Arcs pit and burn contacts, and at the other extreme tiny signal currents need gold-plated contacts so a thin film of oxide doesn't block them.",
+    "A switch connected to a chip input needs a defined state in both positions. Left open, a CMOS input floats and picks up noise, so we add a pull-up or pull-down resistor to hold it high or low when the switch is open. This is also why an open pedal input with no pull-down resistor goes pop when you switch: the coupling cap has charged to a different voltage."
+  ],
+  "numbers": [
+    { "what": "Contact resistance", "value": "tens of milliohms or less" },
+    { "what": "Contact bounce", "value": "about 1 to 10 ms", "note": "worn or cheap switches can be worse" },
+    { "what": "3PDT footswitch", "value": "3 poles, 2 throws", "note": "input, output and LED switched together" },
+    { "what": "Typical pull-up", "value": "10 kilohm" },
+    { "what": "Debounce filter", "value": "10 kilohm and 100 nF", "note": "tau = 1 ms" }
+  ],
+  "maths": [
+    { "name": "Pull-up current when pressed", "formula": "I = V / R", "means": "5 V across a 10 kilohm pull-up wastes 0.5 mA while the button is held." },
+    { "name": "Debounce time constant", "formula": "tau = R C", "means": "Make it a few times longer than the bounce: 10 kilohm and 1 uF gives 10 ms." },
+    { "name": "Contact heating", "formula": "P = I^2 R", "means": "10 A through 10 milliohm of contact makes 1 W of heat in a tiny spot." }
+  ],
+  "sound": "The footswitch decides whether your guitar goes through a pedal or around it, and the order and timing of its contacts decides whether you hear a pop. Pickup selectors, amp channel switches, mixer mute and solo buttons, and every key on a MIDI controller are switches; in the controller, debounce decides whether one press sends one note.",
+  "lab": "Wire a 9 V battery through an SPDT toggle to two LEDs, each with its own 1 kilohm resistor, and flip between them. Then connect a pushbutton to a microcontroller pin with a 10 kilohm pull-up and count presses in firmware without debounce: you'll see extra counts. Add a 100 nF cap across the button, or a 10 ms software wait, and the count settles. Unplug the pull-up and touch the pin to watch it read garbage.",
+  "mistakes": [
+    "Poles and throws aren't the same: a pole is a separate circuit, a throw is a position it can connect to.",
+    "A switch rated 10 A at 250 V AC may only be safe for a few amps of DC, because DC arcs don't put themselves out.",
+    "An open switch on a chip input doesn't read as zero; without a pull-up or pull-down it floats.",
+    "One press is not one clean edge: mechanical contacts bounce for milliseconds.",
+    "True bypass isn't always best: with long cables and many pedals, a good buffer keeps the treble that the cable capacitance would eat."
+  ],
+  "examples": ["3PDT pedal footswitch", "C&K 7101 toggle", "Omron B3F tactile switch", "Cherry MX key switch", "Switchcraft 5-way pickup selector"],
+  "needs": ["resistor", "capacitor"],
+  "lessons": ["voltage-current", "pedal-floor", "microcontroller", "firmware"],
+  "sources": [
+    { "title": "SparkFun: Button and Switch Basics", "href": "https://learn.sparkfun.com/tutorials/button-and-switch-basics" },
+    { "title": "All About Circuits, vol. 4: Switch types", "href": "https://www.allaboutcircuits.com/textbook/digital/chpt-4/switch-types/" },
+    { "title": "Wikipedia: Switch", "href": "https://en.wikipedia.org/wiki/Switch" }
+  ]
+}

@@ -191,15 +191,21 @@ const DRIFT = 0.8; // rad/s the board falls toward downhill per unit of cross sl
 // curve's radius (2 x stroke / R) at any speed: a real mini ramp gives about a quarter per wall, a wide shallow bowl much less.
 const STROKE = 0.56 * 2 * BOARD.halfLen; // metres the legs straighten from a crouch (0.45 m on a 0.8 m board)
 const STROKE_RATE = STROKE / (1.4 * Math.sqrt((2 * BOARD.halfLen) / G)); // m/s: a stroke takes 0.4 s on a real board
-const LEG_PRESS = 2.5 * G; // m/s²: the most the legs can hold on top of the rider's own weight; the harder the floor presses, the slower they straighten (a muscle's force against its speed), down to not at all
+// (3 g on top of body weight is about 4 body weights in all: what a trained rider's legs push flat out in a squat. At 2.5 g a vert
+// ramp's bottom, where the curve's load also slows the wheels, pressed past it and no air was ever held)
+const LEG_PRESS = 3 * G; // m/s²: the most the legs can hold on top of the rider's own weight; the harder the floor presses, the slower they straighten (a muscle's force against its speed), down to not at all
 const LIGHT = 0.1 * G; // m/s²: with the floor pressing back less than this (flat ground, the top of a wall) the legs fold back into the crouch
 const PUMP = 0.6; // board: speed gained per radian the ground curves up ahead, as a share of speed, while pumping
 const WALL = 0.8; // radians: a rider this far up a curve who meets a sharper rise is on a wall, and flies off it
 const LIP_PUSH = 0.3; // share of its speed a pushing board keeps toward the deck as it leaves a vertical wall, so it clears the coping instead of climbing the face
 const VERT = 1.35; // radians: a wall this steep is vertical
 const LEAN = 0.2; // m/s a board leaves a vertical wall drifting back toward it: whatever the air, it comes down on the face just under the coping
+// metres: the highest a vert air rises over the lip. Up a vertical face at the jets' top speed the legs cannot hold the curve's
+// press (several g), so the rider sinks into it and the wheels scrub off what would throw the board 30 m up; a big vert air, not a launch
+const VERT_AIR = 3 * SCALE;
 const SHEER = 1.25; // radians: a face this steep (a vertical ramp, a cliff) stops a board in the air; anything gentler it lands on and climbs
 const STEP = 0.2; // a kerb or stair this low is always rideable
+const FLAT = 0.2; // radians (11 degrees): rolling no steeper than this, a riser the wheels roll up is a step, not the foot of a wall
 const RISER = 0.3; // a stair riser this low the wheels roll up at speed (a stride's `sharp`), so to the deck it is no face
 const CURVED = 0.02; // 1/m: ground curving up this tightly along the heading is a transition, where a foot can't push (a plain slope is no curve)
 const COYOTE = 0.12; // seconds after the wheels leave the ground that an ollie still pops
@@ -234,7 +240,10 @@ const LINK = 1.5; // a trick of a different kind from the last in the chain (gri
 export { grindKind, type GrindKind } from "./grinds.ts";
 // what slows a coasting board (Kogelbauer et al. 2024, the judge's coastDistance): rolling 0.016 g, and air 0.004 v² per metre for a
 // 0.8 m deck, Froude-scaled to this board (a bigger board's drag per metre is smaller by the length ratio), so a hill gives back what it would
-const ROLL = 0.016 * G; // m/s² the wheels lose rolling
+const ROLL = 0.016 * G; // m/s² the wheels lose rolling on flat ground; rolling resistance goes with the wheels' load, so it is this times the load in g
+// the most load a curve puts on the wheels, in g: dropping in from the coping of a round wall gives 3 g at the bottom (g + v²/R with v² = 2gR),
+// so a sharper reading is the height stencil straddling a kerb or a step's edge, not a curve the wheels ride
+const LOAD_MAX = 3;
 const DRAG = (0.004 * 0.8) / (2 * BOARD.halfLen); // per metre: the air's share, growing with the square of speed
 const MANUAL_MIN = 2; // m/s: slower than this and the board just drops back onto its wheels
 const MANUAL_POINTS = 150; // a second
@@ -345,7 +354,7 @@ const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** How far the board's nose is up over its path from an ollie's pop: up fast as the tail snaps, then eased level. A nollie is the same pop the other way: the tail kicks up (negative). */
 /** The board's speed in km/h: along its wheels on the ground, its whole flight in the air (rising, it slows; falling, it speeds up). */
-export const kmh = (s: Pick<State, "air" | "speed" | "vx" | "vy" | "vz">): number => Math.round(Math.abs(s.air ? Math.hypot(s.vx, s.vy, s.vz) : s.speed) * 3.6);
+export const kmh = (s: Pick<State, "air" | "bail" | "speed" | "vx" | "vy" | "vz">): number => Math.round(Math.abs(s.air || s.bail > 0 ? Math.hypot(s.vx, s.vy, s.vz) : s.speed) * 3.6); // a fall's slide lives in vx/vz
 
 export function noseUp(s: Pick<State, "popT" | "nollie">): number {
   if (s.popT < 0) return 0;
@@ -441,7 +450,12 @@ function meetFace(s: State, f: Face, ux: number, uz: number, dir: number, level:
     s.vx = Math.sin(s.yaw) * s.speed; s.vz = Math.cos(s.yaw) * s.speed;
     return s;
   }
-  if (Math.abs(s.speed) * into > SLAM) { bail(s, "Bail: hit the wall"); s.vx = s.vz = 0; return s; }
+  if (Math.abs(s.speed) * into > SLAM) { // thrown: the board knocks back off the face, as off a piece's side in the air, and the fall slides on (`skid` bleeds it off)
+    const v = Math.abs(s.speed);
+    s.vx = ux * v; s.vz = uz * v; s.vy = 0; offSide(s, f.n);
+    bail(s, "Bail: hit the wall");
+    return s;
+  }
   s.speed = 0; s.vx = s.vz = 0; s.vy = 0;
   return s;
 }
@@ -553,13 +567,15 @@ function gradient(level: Level, x: number, z: number): [number, number] {
   return [(level.height(x + e, z) - level.height(x - e, z)) / (2 * e), (level.height(x, z + e) - level.height(x, z - e)) / (2 * e)];
 }
 
-/** The slide of a fall: carry on along the old heading, bleeding speed, stopping dead at a wall or a tree. */
+/** The slide of a fall: carry on along the old heading, bleeding speed, stopping dead at a wall or a tree. Thrown in the
+ * air (off the side of something), the rider drops to the ground first and slides once there. */
 function skid(s: State, level: Level) {
   const k = Math.exp(-SKID * DT);
-  s.vx *= k; s.vz *= k; s.vy = 0;
+  if (s.y > level.height(s.x, s.z) + STEP) { s.vy -= G * DT; s.y += s.vy * DT; } else { s.vx *= k; s.vz *= k; s.vy = 0; }
   const nx = s.x + s.vx * DT, nz = s.z + s.vz * DT, b = level.bounds, h = level.height(nx, nz);
   if (hitObstacle(level, nx, nz, s.y) || h - s.y > STEP || nx < b.minX || nx > b.maxX || nz < b.minZ || nz > b.maxZ) { s.vx = s.vz = 0; return; }
-  s.x = nx; s.z = nz; s.y = h;
+  s.x = nx; s.z = nz;
+  if (s.y <= h + STEP) { s.y = h; s.vy = 0; s.air = false; }
 }
 
 /** One fixed step on `level` (the plaza unless told otherwise). Mutates and returns `s`. */
@@ -699,8 +715,10 @@ function advance(s: State, inp: Input, level: Level): State {
     } else if (inp.throttle < 0 && s.speed > 0) s.speed += inp.throttle * tune.brake * DT;
     else if (foot && (inp.throttle > 0 ? s.speed < push : inp.throttle < 0 && s.speed > -push * 0.5)) s.speed += inp.throttle * (tune.accel + uphill(Math.sign(inp.throttle))) * DT;
     if (boosting) s.speed += BOOST * jetsOnFace(s.pitch * Math.sign(s.speed || 1)) * DT; // up a face the jets bleed off and let go, rather than fire it up into the sky
-    // past what pushing reaches (a downhill, or the jets let go) only the wheels and the air slow it, as when coasting
-    if (!boosting && (!inp.throttle || Math.abs(s.speed) > push)) s.speed -= Math.sign(s.speed) * Math.min(Math.abs(s.speed), (ROLL + DRAG * s.speed * s.speed) * DT);
+    // past what pushing reaches (a downhill, or the jets let go) only the wheels and the air slow it, as when coasting. The wheels lose
+    // more the harder they are pressed: the floor's tilt (cos) plus a curve's v²/R, 2 g at the bottom of a mini ramp, less over a crest
+    const tilt = Math.tan(s.pitch), load = clamp(1 / Math.sqrt(1 + tilt * tilt) + (s.speed * s.speed * curve) / (1 + tilt * tilt) ** 1.5 / G, 0, LOAD_MAX);
+    if (!boosting && (!inp.throttle || Math.abs(s.speed) > push)) s.speed -= Math.sign(s.speed) * Math.min(Math.abs(s.speed), (ROLL * load + DRAG * s.speed * s.speed) * DT);
     s.speed = clamp(s.speed, -top, top); // rolling back down a wall fakie is as fast as rolling down it forwards
     const dir = Math.sign(s.speed || 1);
     const [gx, gz] = gradient(level, s.x, s.z);
@@ -740,7 +758,9 @@ function advance(s: State, inp: Input, level: Level): State {
     const offTheLip = (v: number, steep0: number) => { // up the face and out over the coping: it keeps a share of its speed toward the deck, so it clears the lip instead of climbing the face
       const face = faceAngle(level, s.x, s.z, sx * dir, sz * dir, 0.3), steep = Math.max(steep0, face); // vert is the face it rode, not a riser it met
       const roll = inp.throttle > 0 && (v * Math.sin(steep)) ** 2 / (2 * G) <= ROLL_OVER; // only just reaching the coping, a push rolls it over onto the deck
-      const c = face > VERT && !roll ? -LEAN / Math.max(v, 1) : Math.max(Math.cos(steep), LIP_PUSH); // a true vert wall throws it straight up and a hair back over the face so it drops back in
+      const vert = face > VERT && !roll;
+      if (vert) v = Math.min(v, Math.sqrt(2 * G * VERT_AIR)); // no higher than a big vert air
+      const c = vert ? -LEAN / Math.max(v, 1) : Math.max(Math.cos(steep), LIP_PUSH); // a true vert wall throws it straight up and a hair back over the face so it drops back in
       s.vx = sx * v * c * dir; s.vz = sz * v * c * dir; s.vy = v * Math.sqrt(1 - c * c);
       takeOff(s);
       s.lip = Math.min(steep, 1.4) * dir;
@@ -784,9 +804,19 @@ function advance(s: State, inp: Input, level: Level): State {
         return offTheLip(Math.abs(v0), Math.max(Math.atan(slope), Math.atan((h - s.y) / Math.max(1e-6, Math.abs(run)))));
       }
       const dh = h - s.y, v2 = v0 * v0 - 2 * G * dh;
+      if (Math.atan(dh / Math.max(1e-6, Math.abs(run))) >= WALL && dh > STEP / 2) { // wall-steep with the back wheels still on the flat, and still rising past a riser: the side of a slab, a face, not a ramp
+        const bx = px - ux * 2 * FOOT.halfLen, bz = pz - uz * 2 * FOOT.halfLen, back = (level.height(bx, bz) - level.height(bx - ux * 0.1, bz - uz * 0.1)) / 0.1;
+        if (Math.atan(Math.abs(back)) < FLAT && level.height(px + ux * 0.3, pz + uz * 0.3) - h > Math.max(kerb, RISER)) {
+          const [gx, gz] = gradient(level, px, pz), g = Math.hypot(gx, gz);
+          return meetFace(s, { a: gone, x: px, z: pz, n: g > 0.5 ? [-gx / g, -gz / g] : [-ux, -uz] }, ux, uz, dir, level);
+        }
+      }
       if (v2 > 0 && v0 !== 0) s.speed = Math.sign(v0) * Math.sqrt(v2);
       else { const [gx, gz] = gradient(level, px, pz), a = gx * sx + gz * sz; s.speed = v0 - G * (a / Math.sqrt(1 + a * a)) * dt; } // at rest or turning back: the slope pulls it downhill
-      if (Math.abs(run) > 1e-4) slope = dh / Math.abs(run);
+      // A stair or kerb rolled up from the flat is a bump, not the start of a wall: read as a slope it is a 70 degree face, and the
+      // flat tread after it would throw the board off it like a vert lip, every bit of its speed turned upward (30 m at 120 km/h).
+      const step = Math.atan(Math.abs(slope)) < FLAT && Math.atan(dh / Math.max(1e-6, Math.abs(run))) >= WALL;
+      if (Math.abs(run) > 1e-4 && !step) slope = dh / Math.abs(run);
       s.x = px; s.z = pz; s.y = h;
     }
     if (s.revert > 0 && !s.air) { // the pivot takes REVERT_TIME on the wheels, then the board is round and the rider rolls on the way they were going: fakie
@@ -876,10 +906,12 @@ function advance(s: State, inp: Input, level: Level): State {
     } else if (face) {
       // the deck (nose, tail, edges or middle) met a face: the board stops against it, never inside it. The collision is
       // inelastic: the part of the velocity into the face is lost, the rest carries on, and going along the face fast
-      // enough it rides it, the deck turned to lie on the wall
+      // enough it rides it, the deck turned to lie on the wall. Square into it faster than SLAM (as on the ground) the rider is
+      // thrown instead, knocked back off it, and falls the rest of the way
       s.x = x0; s.z = z0;
       const [nx, nz] = face.n, va = s.vx * -nz + s.vz * nx; // along the face
-      if (Math.abs(va) >= WALL_MIN && s.y > level.height(s.x, s.z) + STEP) {
+      const slam = -(s.vx * nx + s.vz * nz) > SLAM;
+      if (!slam && Math.abs(va) >= WALL_MIN && s.y > level.height(s.x, s.z) + STEP) {
         const ax = -nz, az = nx, d = (s.x - face.x) * nx + (s.z - face.z) * nz;
         s.x += nx * (WALL_GAP - d); s.z += nz * (WALL_GAP - d); // the wheels against the wall
         s.vx = ax * va; s.vz = az * va; s.speed = 0;
@@ -894,6 +926,7 @@ function advance(s: State, inp: Input, level: Level): State {
           if (!f) break;
           s.x += f.n[0] * 0.1; s.z += f.n[1] * 0.1;
         }
+        if (slam) { bail(s, "Bail: hit the wall"); return s; }
       }
     } else if (s.wall >= 0) {
       const [nx, nz] = s.wallN, reach = WALL_GAP + 0.3;

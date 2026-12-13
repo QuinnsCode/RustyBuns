@@ -88,7 +88,7 @@ export function jobsFor(failed: string[], apps: unknown, smoke: unknown): { jobs
 export type Blame = { red: string; sha: string; pr?: number; at: number };
 export const blameLine = (b: Blame) => `<!-- ring-red red=${b.red} sha=${b.sha} pr=${b.pr ?? 0} at=${new Date(b.at).toISOString()} -->`;
 /** The comments this script's own account wrote: the repo is public, and anyone can paste a marker. */
-export const ownBodies = (comments: { body: string; viewerDidAuthor: boolean }[]) => comments.filter((c) => c.viewerDidAuthor).map((c) => c.body);
+export const ownBodies = (comments: { body: string; viewerDidAuthor: boolean }[]) => comments.flatMap((c) => (c.viewerDidAuthor ? [c.body] : []));
 
 /** The first PR of the repo's own: `gh pr list --head` matches a fork's branch of the same name too. */
 export const ownPr = (rows: { url: string; isCrossRepository: boolean }[]) => rows.find((r) => !r.isCrossRepository)?.url;

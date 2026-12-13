@@ -1,0 +1,96 @@
+{
+  "id": "sasquatch",
+  "fate": "free",
+  "cave": {
+    "region": "pacific-northwest-rainforest",
+    "how": "The lava tube. Deepcut blasted the lower tube shut. The upper tube is the Underkin's, and Tall Aunt holds the skylight so nothing comes down it uninvited."
+  },
+  "docs": [
+    {
+      "id": "ape-canyon-tale",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Northwest loggers and miners",
+      "title": "Ape Canyon and Bluff Creek",
+      "when": "1924 and 1958",
+      "text": "In July 1924 a party of prospectors in a cabin on the east side of Mount St. Helens said tall hairy 'apes' pelted their roof with rocks through the night after one of them shot at a creature by a creek. The gorge was named Ape Canyon. In 1958 a road crew at Bluff Creek in northern California found huge human-shaped footprints around their bulldozer, and a newspaper called the maker Bigfoot. The older name, Sasquatch, came from J. W. Burns's articles of the 1920s, written from the Halkomelem word sásq'ets.",
+      "sources": [
+        "J. W. Burns, articles in Maclean's (1929)",
+        "The Oregonian, July 1924 (the Ape Canyon reports)",
+        "Humboldt Times, October 1958 (the Bluff Creek tracks)"
+      ]
+    },
+    {
+      "id": "lower-tube",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Site Director Orrin Slake",
+      "title": "Notice: lower tube closed",
+      "when": "After the second rockfall",
+      "text": "The lower lava tube is closed by charge. Reason: rockfall. The rockfall was not caused by our charge. The rockfall was thrown. Crews report large overburden in the upper tube, two metres and over, on two legs. Crews report the overburden threw the rocks back. Crews will not go up. Clearance of the upper tube is deferred to a larger crew. Seam 4 stays sealed until then."
+    },
+    {
+      "id": "tall-aunt",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Burr",
+      "title": "Tall Aunt at the skylight",
+      "when": "Made up on the way, so it rhymes badly",
+      "text": "Tall Aunt sits where the roof fell in,\nher feet in the tube and her head in the rain.\nThe company threw thunder, she threw it back,\nand they ran down the tube and they sealed it with tin.\nShe does not come in. She does not go home.\nShe minds the hole for us. We bring her apples.\nCount her free. She is nobody's to count."
+    },
+    {
+      "id": "ridge-promise",
+      "kind": "log",
+      "from": "lamplighters",
+      "by": "Wren Ashby",
+      "title": "Why the road west is shut",
+      "when": "Before Lake Champlain",
+      "text": "Lamp One. We shut the road west because the company is in the lower tube. We keep people off the ridge because the giant up there does not need another visitor. If the bearer asks, the answer is: beat it if you must, do not bind it. The giant holds the top of the tube. If it goes into the Book, the company walks in the next morning."
+    },
+    {
+      "id": "pell-film",
+      "kind": "file",
+      "from": "office",
+      "by": "Agent Pell",
+      "title": "Missed evidence, Bluff Creek",
+      "when": "Reopened at the film site",
+      "text": "The Office was not present at Bluff Creek in 1958. The Office was not present at the film. The Office will be present next time. NOTE: A contractor has offered the Office a recording of the upper tube. The contractor wants a permit for the upper tube in exchange. Section Chief Brandt is reviewing the offer. Agent Quist objects. The objection is noted."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Ape Cave Lava Tube (4100917201).jpg",
+      "what": "Ape Cave, the lava tube on Mount St. Helens named for the 1924 Ape Canyon tale",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Ape_Cave_Lava_Tube_(4100917201).jpg",
+      "artist": "Greg Willis from Denver, CO, usa",
+      "license": "CC BY-SA 2.0"
+    },
+    {
+      "file": "File:Lavacicles in ape cave lava tube Mount St. Helens National Park.jpg",
+      "what": "Lava drips on the roof of Ape Cave",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Lavacicles_in_ape_cave_lava_tube_Mount_St._Helens_National_Park.jpg",
+      "artist": "Shariemily",
+      "license": "CC BY-SA 4.0"
+    }
+  ],
+  "ties": [
+    {
+      "org": "underkin",
+      "how": "Tall Aunt holds the lava tube's skylight; the Underkin bring her apples and never count her."
+    },
+    {
+      "org": "deepcut",
+      "how": "Seam 4 is sealed behind the lower tube because the crews will not face her."
+    },
+    {
+      "org": "lamplighters",
+      "how": "The ridge promise: if she is bound, the company walks into the upper tube."
+    },
+    {
+      "org": "office",
+      "how": "Deepcut offers the Office a recording in trade for a permit to the upper tube."
+    }
+  ]
+}

@@ -1,0 +1,82 @@
+{
+  "id": "snallygaster",
+  "fate": "penned",
+  "cave": {
+    "region": "appalachian-hollows",
+    "how": "In a pen on the carts at Seam 2, taken out of the Catoctin hills. Its barn stars are still on the hills above."
+  },
+  "docs": [
+    {
+      "id": "valley-register",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Middletown Valley Register, Maryland",
+      "title": "The beaked dragon of the Catoctin hills",
+      "when": "February 1909",
+      "text": "In February 1909 the Middletown Valley Register in Maryland ran stories of a great bird-reptile with a steel-hard beak, one eye and wings like a barn roof that swooped on farms for blood and chickens. The paper said the Smithsonian had offered a reward. It was a newspaper joke built on an older German settler story of the Schneller Geist, a ghost that is quick. The settlers painted seven-pointed stars on their barns to keep it off.",
+      "sources": [
+        "Middletown Valley Register (Maryland), February 1909",
+        "Oral tradition of German settlers in Frederick County, Maryland; no early written source found"
+      ]
+    },
+    {
+      "id": "quist-star",
+      "kind": "file",
+      "from": "office",
+      "by": "Agent Quist",
+      "title": "Form 40-A, barn stars",
+      "when": "At the Catoctin farms",
+      "text": "Form 40-A. Barn stars, seven points, on nine of the barns on the Catoctin road. The farmers say the stars keep off a bird. I asked what bird. They said the one from the paper. I read the paper. The paper was a joke. The farmers repaint the stars every spring. They do not say why they repaint them if it was a joke."
+    },
+    {
+      "id": "lusk-flyer",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Dr. Hesper Lusk",
+      "title": "Assay sheet, unit S-1",
+      "when": "Week 14",
+      "text": "Unit S-1. Source: Catoctin ridge, cleared. Condition at intake: beaked, winged, one forward eye. Penned on cart 6. Test: seam hours, then rest hours. In seam hours the unit is quiet and bright. In rest hours the unit beats the pen roof. Request: higher pen roof. Request granted. The unit keeps looking up the shaft."
+    },
+    {
+      "id": "ridge-count",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Mossback Ode",
+      "title": "The star on the barn",
+      "when": "Hummed on the Catoctin road",
+      "text": "There is a star on the barn with seven points,\nthe settlers drew it to keep the big wings off.\nThe wings were never wicked, only hungry and far from home.\nNow they are in a cart on a track in the dark.\nWe hum the road and the high one hears.\nWe gave it the house name Slate Wing.\nCount it penned. Count it one. We will be back."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Snallygaster-image.png",
+      "what": "An artist's picture of the snallygaster, shared by a Maryland fan of the beast",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Snallygaster-image.png",
+      "artist": "Lumberwoods",
+      "license": "CC0"
+    },
+    {
+      "file": "File:Catoctin Mountain and farm MD1.jpg",
+      "what": "Catoctin Mountain and a farm in Maryland, where the stories began",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Catoctin_Mountain_and_farm_MD1.jpg",
+      "artist": "Acroterion",
+      "license": "CC BY-SA 4.0"
+    }
+  ],
+  "ties": [
+    {
+      "org": "deepcut",
+      "how": "Cleared from the Catoctin ridge and penned on cart 6 as unit S-1 for the Assay."
+    },
+    {
+      "org": "underkin",
+      "how": "House name Slate Wing. The Underkin hum the road to it from the old Catoctin barns."
+    },
+    {
+      "org": "office",
+      "how": "Agent Quist counted the barn stars on the Catoctin road and found nine."
+    }
+  ]
+}

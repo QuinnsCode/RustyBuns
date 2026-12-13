@@ -6,7 +6,7 @@
 //    valence band edges bend across the depletion region; the barrier an electron must climb is q(Vbi − V), lower under
 //    forward bias and higher under reverse. With no bias there is one flat Fermi level; under bias it splits into the
 //    electrons' and the holes' quasi-Fermi levels, qV apart. Electrons (teal dots) sit at the N side's conduction band
-//    and holes (clay rings) at the P side's valence band; how often one gets over is Boltzmann's factor (figure-maths.ts,
+//    and holes (gold rings) at the P side's valence band; how often one gets over is Boltzmann's factor (figure-maths.ts,
 //    `crossChance`), so they only start to pour across once the barrier is low.
 //
 // Presets, so two lessons can start it differently, as data attributes on the element or in the options object:

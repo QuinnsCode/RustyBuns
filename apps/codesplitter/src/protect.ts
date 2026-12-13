@@ -9,7 +9,7 @@ import { fail, json, readBody, type Env } from "./env.ts";
 import { PIPELINE_FILE } from "./pipeline.ts";
 
 export async function protectOn(env: Env, owner: string, repo: string): Promise<boolean> {
-  const r = await env.DB.prepare("SELECT on_ FROM protect_main WHERE owner = ? AND repo = ?").bind(owner, repo).first();
+  const r = await env.DB.prepare("SELECT on_ FROM protect_main WHERE owner = ? AND repo = ?").bind(owner, repo).first<{ on_: number }>();
   return !!r?.on_;
 }
 
