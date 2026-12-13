@@ -21,6 +21,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./glb": "./src/glb.ts",
+    "./basis-vite": "./src/basis-vite.ts",
     "./catalog": "./src/catalog.ts",
     "./scenery": "./src/scenery.ts",
     "./gear": "./src/gear.ts",

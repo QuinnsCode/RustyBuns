@@ -17,7 +17,8 @@ import { ACTIONS, actionOf, keymap, KEY, moveKeys, PRESETS } from "./binds.ts";
 import { clamp, esc } from "@rustybuns/util";
 import { field as arg, check, obj, oneOf, str } from "@rustybuns/util/guard";
 import { buildArena, crowdOf, floorOf, gradeOf, SKINS, tickArena, type Skin } from "./arena.ts";
-import { forgetBeast, loadBeast, Puppet } from "./beasts.ts";
+import { beastSources, forgetBeast, loadBeast, Puppet } from "./beasts.ts";
+import { useBaked } from "./baked.ts";
 import { bot, type Bot } from "./bot.ts";
 import { DEFAULT_FEEL, FEELS, temper } from "./opener.ts";
 import { DEFAULT_GAP, GAP_TAKES, gapLine, gapTag } from "./gap.ts";
@@ -134,6 +135,7 @@ setPlantBudget(tier);
 // linear buffer with a 0.1 m near plane fights over at that range.
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: QUAL.antialias, logarithmicDepthBuffer: true });
 renderer.setPixelRatio(Math.min(QUAL.pixelRatio, devicePixelRatio));
+useBaked(renderer); // beasts load their baked copies (KTX2 textures need the renderer to pick a GPU format)
 renderer.shadowMap.enabled = QUAL.shadows;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 // One frame's counts across every pass the composer renders, reset by frame() (mythicMasters.perf, scripts/walk-budget.ts).
@@ -2856,6 +2858,8 @@ Object.assign(window, {
       Object.assign(f, { pos: { x: Math.cos(a) * r, y: 0.4, z: Math.sin(a) * r }, vel: { x: Math.cos(a) * 3, y: 2, z: Math.sin(a) * 3 }, onGround: false, flying: false, state: "stun", stun: 120, act: null, airJumps: 0, rise: false });
       return view(f);
     },
+    /** Each loaded beast's GLB, by id (`.lodN` for a lower-detail copy): `baked/models/...` once the page reads baked copies. */
+    beasts: beastSources,
     /** Where fighter `side`'s puppet has its feet and hips right now, in the world (null before its model loads). */
     body: (side: 0 | 1 = 0) => {
       const p = puppets[side], at = (v: THREE.Vector3) => ({ x: +v.x.toFixed(2), y: +v.y.toFixed(2), z: +v.z.toFixed(2) });

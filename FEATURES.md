@@ -1095,13 +1095,19 @@ A game's cutscenes are director scenes. `?scene=<name>&t=<seconds>` holds any fr
 
 ### Bake a game's models smaller, with lower-detail copies and a credits list
 
-`bun run bake <app>` shrinks every GLB under the app's `public/` and makes two lower-detail copies of each. The originals are not changed. Mythic Masters' 124 models go from 31 MB to 17 MB.
+`bun run bake <app>` shrinks every GLB under the app's `public/`, turns its textures into KTX2, and makes two lower-detail copies of each. The originals are not changed. Mythic Masters' 124 models go from 31 MB to 17 MB, and its beasts now load the baked copies, the lower-detail ones when far off.
 
 <details><summary>More</summary>
 
-Without `--go` it is a dry run that lists each file with its size before and after. `--go` writes `public/baked/<path>.glb` (meshopt compressed and quantised, the same shape), `<path>.lod1.glb` (about half the triangles) and `<path>.lod2.glb` (about a fifth). A page loads them with `GLTFLoader.setMeshoptDecoder`. `readModelFile` in `@rustybuns/models/glb` reads them as is.
+Without `--go` it is a dry run that lists each file with its size before and after. `--go` writes `public/baked/<path>.glb` (meshopt compressed and quantised, the same shape), `<path>.lod1.glb` (about half the triangles) and `<path>.lod2.glb` (about a fifth).
 
-The run also writes `public/baked/credits.json`. Each credit comes from the GLB's own metadata: `asset.copyright`, `asset.extras` (title, author, license, source) or an XMP packet. `apps/<app>/credits.json` fills in or overrides a credit by file. The baked GLB carries its credit in `asset.copyright`. The run lists the files that have no credit. In the game, `creditsCommand` from `@rustybuns/util/credits` adds a Cmd+K "Credits" entry that shows the list. Mythic Masters has this entry. Textures are not changed yet (KTX2 comes later). Ported from Druids' Curse's `compress-models.sh` and `gen-credits.mjs`.
+Textures become KTX2 (Basis Universal ETC1S) through the wasm encoder in `ktx2-encoder`, so there is no `toktx` to install. Colour maps are sRGB, and normal maps use Basis's normal-map mode at a higher quality. The download stays about the size of the JPEGs. The GPU keeps the textures compressed, an eighth to a quarter of the memory a decoded JPEG takes, and the page does not decode JPEGs. UASTC normal maps were tried and dropped: on Mythic's 512 px maps they came out three to four times the JPEG's size. The lower-detail copies reuse the full copy's KTX2 bytes.
+
+A page loads baked GLBs with `gltfLoader(renderer)` from `@rustybuns/models/glb`, which reads meshopt and transcodes KTX2 for that GPU. `basisTranscoder()` from `@rustybuns/models/basis-vite` serves three's transcoder at `/basis/` and writes it into the build. `readModelFile` takes the same loader; under Bun, `shapeLoader()` reads a baked GLB with its textures left empty.
+
+Mythic Masters loads `baked/models/<id>.glb` for every beast, and the bearer's baked copy too, once `main.ts` hands over its renderer. A wild one more than 30 m away swaps to `.lod1`, and past 70 m to `.lod2` (`src/baked.ts`, `Walker3d.far`). A beast's rig sidecar holds skin weights per vertex in the original's vertex order. `bun scripts/baked-rigs.ts` writes a sidecar for each baked copy: every baked vertex takes the weights of the nearest original vertex, and the sidecar keeps the original's box so a simplified copy stands in the same place. `test/baked.test.ts` fails when a beast's GLB changed after its bake. A beast rebuilt while the page is open loads its original. The flora keep their originals, because `flora.ts` moves their geometry in place and a baked copy's 16-bit positions would clip.
+
+The run also writes `public/baked/credits.json`. Each credit comes from the GLB's own metadata: `asset.copyright`, `asset.extras` (title, author, license, source) or an XMP packet. `apps/<app>/credits.json` fills in or overrides a credit by file. The baked GLB carries its credit in `asset.copyright`. The run lists the files that have no credit. In the game, `creditsCommand` from `@rustybuns/util/credits` adds a Cmd+K "Credits" entry that shows the list. Mythic Masters has this entry. All 124 of its models have a credit: each was built by its own scripts from a sheet in the repo. The bearer's licence is marked unknown, because its skeleton and clips came from Druids' Curse and their first source is not written down. Ported from Druids' Curse's `compress-models.sh` and `gen-credits.mjs`.
 
 </details>
 

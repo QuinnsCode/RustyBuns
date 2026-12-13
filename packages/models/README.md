@@ -22,6 +22,10 @@ back in. `@rustybuns/models/glb` does both, in a page or under Bun:
 - **In:** `kindOf(name)` says what a file is; `readModelFile(bytes, kind)` reads a GLB, glTF (buffers inside), STL or
   OBJ, stands it on y = 0, centres it, and gives its size. It refuses, in words, past `MODEL_LIMITS` (25 MB, 500 000
   triangles), or a file that isn't what its name says.
+- **Baked GLBs in a page** (`bun run bake <app>`: meshopt geometry, KTX2 textures): load them with
+  `gltfLoader(renderer)`, one per page. It reads meshopt and transcodes KTX2 to whatever the renderer's GPU takes. Add
+  `basisTranscoder()` from `@rustybuns/models/basis-vite` to the app's Vite plugins. It serves three's transcoder at
+  `/basis/` and writes it into the build. Without a renderer the loader reads meshopt only.
 - **Why mm and Z up:** CAD tools read a bare number as millimetres and stand things on the XY plane. So STL and OBJ go out
   ×1000 and turned so our +y is +z, and come back in undone. A round trip lands where it left, and our files stand
   upright in SolidCraft and FreeCAD.

@@ -4,7 +4,8 @@
 //   bun run bake <app> --go     write them, beside the originals' tree under apps/<app>/public/baked/
 //
 // For public/models/afanc.glb it writes
-//   baked/models/afanc.glb        meshopt-compressed and quantised, same shape (load it with GLTFLoader.setMeshoptDecoder)
+//   baked/models/afanc.glb        meshopt-compressed and quantised, same shape, textures as KTX2 (load it with
+//                                 GLTFLoader.setMeshoptDecoder and .setKTX2Loader: `gltfLoader` from @rustybuns/models/glb)
 //   baked/models/afanc.lod1.glb   about half the triangles
 //   baked/models/afanc.lod2.glb   about a fifth
 //   baked/credits.json            every baked file's credit, read by `creditsCommand` from @rustybuns/util/credits
@@ -13,16 +14,21 @@
 // XMP packet's dc:title/dc:creator/dc:rights/dc:source). apps/<app>/credits.json fills in or overrides by file:
 //   { "models/afanc.glb": { "author": "Jane Doe", "license": "CC-BY 4.0", "source": "https://..." } }
 // The baked GLB carries its credit in asset.copyright, so it travels with the file. The run lists files with no credit.
-// Textures are left as they are (KTX2 is a follow-up). Nothing here runs Blender. Files under public/baked/ and
-// files that already end in .lodN.glb are skipped.
-import { Document, Logger, NodeIO, type Root } from "@gltf-transform/core";
-import { ALL_EXTENSIONS, EXTMeshoptCompression, KHRXMP, type Packet } from "@gltf-transform/extensions";
+// Textures become KTX2 (Basis Universal, through ktx2-encoder's wasm build, so no toktx to install), all ETC1S, colour
+// maps in sRGB, normal maps in Basis's normal-map mode at a higher quality. A GPU keeps them compressed, an eighth to a quarter
+// of a JPEG's decoded size, and the page skips decoding JPEGs. UASTC normal maps were tried and dropped: on Mythic's 512 px
+// maps one came to 224-305 KB against the JPEG's 66 KB and ETC1S's 81 KB, even with RDO at its strongest.
+// Nothing here runs Blender. Files under public/baked/ and files that already end in .lodN.glb are skipped.
+import { Document, Logger, NodeIO, type Root, type Texture, type Transform } from "@gltf-transform/core";
+import { ALL_EXTENSIONS, EXTMeshoptCompression, KHRTextureBasisu, KHRXMP, type Packet } from "@gltf-transform/extensions";
 import { dedup, meshopt, prune, simplify, weld } from "@gltf-transform/functions";
+import { ktx2 } from "ktx2-encoder/gltf-transform";
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from "meshoptimizer";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { check, field, isRecord, rec } from "../packages/util/src/guard.ts";
 import { type Credit, type Credits, isCredit } from "../packages/util/src/credits.ts";
+import { decodePng } from "../packages/terrain/scripts/terrarium.ts";
 import { appDir } from "./app-dirs.ts";
 import { help } from "./help.ts";
 
@@ -40,6 +46,35 @@ const text = (v: unknown): string | undefined => {
   if (Array.isArray(v)) return v.map(text).filter(Boolean).join(", ") || undefined;
   if (isRecord(v)) for (const k of ["@value", "@list", "rdf:value"]) if (k in v) return text(field(v, k));
   return undefined;
+};
+
+/** Any image Bun reads (JPEG, PNG, WebP), as RGBA pixels, rows top down: what the Basis encoder takes in. */
+export async function rgba(bytes: Uint8Array): Promise<{ width: number; height: number; data: Uint8Array }> {
+  const { w, h, ch, px } = decodePng(await new Bun.Image(bytes).png({ compressionLevel: 1 }).bytes());
+  if (ch === 4) return { width: w, height: h, data: px };
+  const data = new Uint8Array(w * h * 4);
+  for (let i = 0, j = 0; i < px.length; i += ch, j += 4) {
+    const grey = ch < 3, a = ch === 2 || ch === 4;
+    data[j] = px[i]!; data[j + 1] = px[i + (grey ? 0 : 1)]!; data[j + 2] = px[i + (grey ? 0 : 2)]!;
+    data[j + 3] = a ? px[i + ch - 1]! : 255;
+  }
+  return { width: w, height: h, data };
+}
+
+/** Which slots hold colour (sRGB); every other map is data (linear). */
+const COLOUR = /baseColor|emissive|sheenColor|specularColor|diffuse/;
+/** The KTX2 passes, in order; each skips what an earlier one already made KTX2. */
+export const textures = () => [
+  ktx2({ slots: /normal/, isUASTC: false, qualityLevel: 200, isNormalMap: true, isPerceptual: false, isSetKTX2SRGBTransferFunc: false, generateMipmap: true, imageDecoder: rgba }),
+  ktx2({ slots: COLOUR, isUASTC: false, qualityLevel: 128, isPerceptual: true, isSetKTX2SRGBTransferFunc: true, generateMipmap: true, imageDecoder: rgba }),
+  ktx2({ isUASTC: false, qualityLevel: 128, isPerceptual: false, isSetKTX2SRGBTransferFunc: false, generateMipmap: true, imageDecoder: rgba }),
+];
+
+/** The KTX2 passes as one transform, with the wasm encoder's per-slice log (it writes through console.log) held back. */
+const quiet = (passes: Transform[]): Transform => async (doc, ctx) => {
+  const log = console.log;
+  console.log = () => {};
+  try { for (const p of passes) await p(doc, ctx); } finally { console.log = log; }
 };
 
 /** What a GLB's own metadata says about who made it. */
@@ -72,12 +107,24 @@ export async function bakeGlb(bytes: Uint8Array, extra?: Partial<Credit>): Promi
   const read = () => nio.readBinary(bytes);
   const base = await read();
   const credit = merge(creditOf(base.getRoot()), extra);
+  // the textures are encoded once, on the full copy; each lower-detail copy takes those same KTX2 bytes
+  const ktx = new Map<string, Uint8Array>();
+  const key = (img: Uint8Array) => Bun.hash(img).toString(36);
   const finish = async (doc: Document, ratio?: number) => {
+    const reuse = ratio !== undefined;
+    if (reuse) for (const t of doc.getRoot().listTextures()) {
+      const done = t.getImage() && ktx.get(key(t.getImage()!));
+      if (done) t.setImage(done).setMimeType("image/ktx2");
+    }
+    const before = new Map<Texture, Uint8Array | null>(reuse ? [] : doc.getRoot().listTextures().map((t): [Texture, Uint8Array | null] => [t, t.getImage()]));
     await doc.transform(
-      dedup(), weld(),
+      // a material's name says what it is (a game shades a horn unlike a hide): two alike but named apart stay two
+      dedup({ keepUniqueNames: true }), weld(),
       ...(ratio ? [simplify({ simplifier: MeshoptSimplifier, ratio, error: 0.01 })] : []),
-      prune(), meshopt({ encoder: MeshoptEncoder, level: "medium" }),
+      prune(), quiet(textures()), meshopt({ encoder: MeshoptEncoder, level: "medium" }),
     );
+    for (const [t, was] of before) { const now = t.getImage(); if (was && now && t.getMimeType() === "image/ktx2") ktx.set(key(was), now); }
+    if (doc.getRoot().listTextures().some((t) => t.getMimeType() === "image/ktx2")) doc.createExtension(KHRTextureBasisu).setRequired(true);
     doc.createExtension(EXTMeshoptCompression).setRequired(true);
     stamp(doc, credit);
     return nio.writeBinary(doc);

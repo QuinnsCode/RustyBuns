@@ -1,0 +1,81 @@
+// The baked beasts (src/baked.ts): every beast's baked copies carry a rig sidecar made from the GLB as it is now, the
+// copies fit it, and in the running app a beast loads its baked copy (KTX2 textures through three's transcoder), with
+// lower-detail copies for the wild ones roaming far off.
+import { expect, setDefaultTimeout, test } from "bun:test";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { check } from "@rustybuns/util/guard";
+import { f32 } from "@rustybuns/rig";
+import { loadGlb } from "@rustybuns/rig/model";
+import { shapeLoader } from "@rustybuns/models/glb";
+import { BeastRig } from "../src/beasts.ts";
+import { bakedPath, DETAILS } from "../src/baked.ts";
+import { glbHash } from "../scripts/baked-rigs.ts";
+import { chromePath, launchChrome, load, openTab, startVite, waitFor } from "../../../scripts/chrome.ts";
+
+setDefaultTimeout(180_000); // vite serves the game cold, then the walk loads its beasts in headless Chrome
+
+const PUB = join(import.meta.dir, "..", "public");
+const buf = (b: Uint8Array): ArrayBuffer => b.slice().buffer;
+const sheetAt = (path: string) => check(BeastRig, JSON.parse(readFileSync(join(PUB, path), "utf8")));
+const REBAKE = "rebake: bun run bake mythic-masters --go, then bun scripts/baked-rigs.ts in apps/mythic-masters";
+
+test("every beast's baked copies were made from its GLB as it is now", () => {
+  const ids = readdirSync(join(PUB, "models")).filter((f) => f.endsWith(".rig.json")).map((f) => f.replace(/\.rig\.json$/, ""));
+  expect(ids.length).toBeGreaterThan(70);
+  const stale = ids.filter((id) => {
+    const from = glbHash(readFileSync(join(PUB, "models", `${id}.glb`)));
+    return DETAILS.some((d) => { try { return sheetAt(`${bakedPath(id, d)}.rig.json`)?.from !== from; } catch { return true; } });
+  });
+  if (stale.length) throw new Error(`${stale.join(", ")}: the baked copies are older than the GLB. ${REBAKE}`);
+});
+
+test("a lower-detail copy has a weight for every vertex and stands where the full beast does", async () => {
+  const id = "hodag", original = await loadGlb(buf(readFileSync(join(PUB, "models", `${id}.glb`))), id);
+  for (const d of DETAILS) {
+    const sheet = sheetAt(`${bakedPath(id, d)}.rig.json`)!;
+    const copy = await loadGlb(buf(readFileSync(join(PUB, `${bakedPath(id, d)}.glb`))), id, undefined, { loader: shapeLoader(), fitTo: sheet.fitTo });
+    const n = copy.positions.length / 3, w = f32(sheet.skinWeight);
+    expect(w.length).toBe(n * 4);
+    for (let i = 0; i < n; i += 97) expect(w[i * 4]! + w[i * 4 + 1]! + w[i * 4 + 2]! + w[i * 4 + 3]!).toBeCloseTo(1, 2);
+    if (d) expect(copy.triangles).toBeLessThan(original.triangles);
+    // fitted by the original's box, so its feet are on the same ground and it is no bigger
+    const lo = Math.min(...copy.positions.filter((_, k) => k % 3 === 1)), hi = Math.max(...copy.positions.filter((_, k) => k % 3 === 1));
+    expect(lo).toBeCloseTo(0, 2);
+    expect(hi).toBeLessThanOrEqual(Math.max(...original.positions.filter((_, k) => k % 3 === 1)) + 1e-3);
+  }
+});
+
+test.skipIf(!chromePath())("on the walk, your beast loads its baked copy, and wild ones far off load lower-detail copies", async () => {
+  const [chrome, vite] = await Promise.all([launchChrome(), startVite(new URL("..", import.meta.url).pathname)]);
+  try {
+    const tab = await openTab(chrome.cdp, { w: 1280, h: 720 }, false, true);
+    // vite serves the game as hundreds of modules: room in the resource list for the transcoder and the models after them
+    await tab.call("Page.addScriptToEvaluateOnNewDocument", { source: "performance.setResourceTimingBufferSize(20000)" });
+    await load(chrome.cdp, tab, new URL("/?world=1&a=hodag&draw=0&quality=low", vite.url).href, 3000);
+    await waitFor(tab, "the world", "!!mythicMasters.world.state()", 60_000);
+    await waitFor(tab, "the hodag from its baked copy", `mythicMasters.beasts().hodag === "baked/models/hodag.glb"`, 60_000, "mythicMasters.beasts()");
+    // no fights on this walk. Hop round the open region until a wild one roams near, then stand 50 m off from it
+    await tab.eval("mythicMasters.world.peace(true)");
+    type Spot = { x: number; z: number };
+    const start = await tab.eval<Spot>("mythicMasters.world.state()");
+    const hop = (p: Spot) => tab.eval<boolean>(`mythicMasters.world.teleport(${p.x}, ${p.z})`);
+    let wild: Spot | null = null;
+    for (let ring = 0; ring <= 4 && !wild; ring++) for (let k = 0; k < Math.max(1, ring * 6) && !wild; k++) {
+      const a = (k / Math.max(1, ring * 6)) * 2 * Math.PI;
+      if (!(await hop({ x: start.x + Math.cos(a) * ring * 120, z: start.z + Math.sin(a) * ring * 120 }))) continue;
+      await Bun.sleep(700);
+      wild = await tab.eval<Spot | null>("mythicMasters.world.state().wilds[0] ?? null");
+    }
+    expect(wild).not.toBeNull();
+    let away = false;
+    for (const [dx, dz] of [[50, 0], [-50, 0], [0, 50], [0, -50], [36, 36], [-36, -36]] as const) if (!away) away = await hop({ x: wild!.x + dx!, z: wild!.z + dz! });
+    expect(away).toBe(true);
+    await waitFor(tab, "a wild one far off in a lower-detail copy", `Object.keys(mythicMasters.beasts()).some((k) => /\\.lod[12]$/.test(k))`, 60_000, "({ beasts: mythicMasters.beasts(), me: mythicMasters.world.state() && [mythicMasters.world.state().x, mythicMasters.world.state().z], wilds: mythicMasters.world.state()?.wilds })");
+    const fetched = await tab.eval<string[]>(`performance.getEntriesByType("resource").map((e) => new URL(e.name).pathname)`);
+    expect(fetched).toContain("/basis/basis_transcoder.wasm");
+    expect(JSON.stringify(fetched.filter((p) => /^\/models\/[a-z-]+\.glb$/.test(p)))).toBe("[]"); // no beast fell back to its original
+  } finally {
+    chrome.stop(); vite.stop();
+  }
+});

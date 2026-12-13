@@ -5,8 +5,9 @@ import { inflateSync } from "node:zlib";
 const ZOOM = 14;
 const TILES = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium";
 
-// A minimal PNG reader: 8-bit RGB/RGBA, non-interlaced (what Terrarium serves).
-export function decodePng(buf: Uint8Array): { w: number; h: number; rgb: (x: number, y: number) => [number, number, number] } {
+// A minimal PNG reader: 8-bit grey, grey+alpha, RGB or RGBA, non-interlaced (what Terrarium serves, and what Bun.Image
+// writes). scripts/bake.ts reads its `px` (`ch` bytes a pixel, rows top down) to feed the KTX2 encoder.
+export function decodePng(buf: Uint8Array): { w: number; h: number; ch: number; px: Uint8Array; rgb: (x: number, y: number) => [number, number, number] } {
   const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
   let p = 8, w = 0, h = 0, ch = 3;
   const idat: Uint8Array[] = [];
@@ -16,8 +17,9 @@ export function decodePng(buf: Uint8Array): { w: number; h: number; rgb: (x: num
     if (type === "IHDR") {
       w = dv.getUint32(p + 8); h = dv.getUint32(p + 12);
       const depth = data[8], color = data[9], interlace = data[12];
-      if (depth !== 8 || interlace !== 0 || (color !== 2 && color !== 6)) throw new Error(`unsupported PNG (depth ${depth}, color ${color})`);
-      ch = color === 6 ? 4 : 3;
+      const chans: Record<number, number> = { 0: 1, 2: 3, 4: 2, 6: 4 };
+      if (depth !== 8 || interlace !== 0 || color === undefined || !chans[color]) throw new Error(`unsupported PNG (depth ${depth}, color ${color})`);
+      ch = chans[color]!;
     } else if (type === "IDAT") idat.push(data);
     else if (type === "IEND") break;
     p += 12 + len;
@@ -36,7 +38,8 @@ export function decodePng(buf: Uint8Array): { w: number; h: number; rgb: (x: num
       px[y * stride + x] = v & 255;
     }
   }
-  return { w, h, rgb: (x, y) => { const i = y * stride + x * ch; return [px[i], px[i + 1], px[i + 2]]; } };
+  const g = ch < 3 ? 0 : 1; // grey: one value for all three
+  return { w, h, ch, px, rgb: (x, y) => { const i = y * stride + x * ch; return [px[i], px[i + g], px[i + 2 * g]]; } };
 }
 
 // Web Mercator: lon/lat to global pixel coordinates at ZOOM.
