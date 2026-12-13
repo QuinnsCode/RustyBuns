@@ -67,7 +67,7 @@ export async function parkJourneys(n: number) {
 
   // One test per gap: each is twenty seconds of sim at two speeds, and the list is long.
   for (const [id, spawn, name] of GAPS.filter(([id]) => ids.includes(id))) {
-    if (SHORT_GAPS.has(name)) { test.todo(`${id}: ${name} is cleared by the measured ollie pop (#8061)`); continue; }
+    if (SHORT_GAPS.has(name)) { test.todo(`${id}: ${name} is cleared by the measured ollie pop (#8061)`, () => {}); continue; }
     test(`${id}: ${name} is cleared at any speed from 28 to 32 by driving at the launch and jumping at the lip, and a hop onto the obstacle does not count`, () => {
       const l = park(id), sp = l.spawns.find((p) => p.name === spawn)!, g = l.gaps.find((x) => x.name === name)!;
       const seconds = Math.max(20, Math.hypot(g.a.x - sp.x, g.a.z - sp.z) / 20 + 10); // a run-up up a mountain takes its time
