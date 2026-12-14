@@ -74,7 +74,8 @@ test("a line is placed beat by beat and its goal completes when the rider rides 
     const first = points[0]!, s = start(first.x, first.z + 14, Math.PI, level), run = trackRun(level);
     for (const to of points) for (let i = 0; i < 20 * 60; i++) {
       const err = Math.atan2(Math.sin(Math.atan2(to.x - s.x, to.z - s.z) - s.yaw), Math.cos(Math.atan2(to.x - s.x, to.z - s.z) - s.yaw));
-      step(s, { ...IDLE, throttle: s.speed < 12 ? 1 : 0, steer: Math.max(-1, Math.min(1, err * 3)), jump: !s.air && s.speed > 8 && Math.abs(Math.hypot(to.x - s.x, to.z - s.z) - (to.r + 1)) < 1.5 }, { ...level, obstacles: level.trees }); // pops onto each beat, before the nose meets its side
+      // on a bar it holds the balance, not the heading: an ollie that lands near the bar's start grinds long enough to tip off
+      step(s, { ...IDLE, throttle: s.speed < 12 ? 1 : 0, steer: Math.max(-1, Math.min(1, s.grind >= 0 ? s.balance * 3 : err * 3)), jump: !s.air && s.speed > 8 && Math.abs(Math.hypot(to.x - s.x, to.z - s.z) - (to.r + 1)) < 1.5 }, { ...level, obstacles: level.trees }); // pops onto each beat, before the nose meets its side
       run.update(s);
       if (Math.hypot(to.x - s.x, to.z - s.z) < 3) break;
     }
