@@ -38,7 +38,7 @@ type App = {
 
 import { shard } from "../apps/codesplitter/scripts/ester.ts";
 import { check, num, obj, opt, raw, rec, str } from "../packages/util/src/guard.ts";
-import { readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { appDir, appDirs, appOf, upFrom } from "./app-dirs.ts";
 import { testFiles } from "./ci-test-count.ts";
@@ -209,7 +209,7 @@ const filters = (apps: string[]) => apps.map((n) => `--filter ./${appDir(n)}`).j
 const [cmd, arg = "", base = ""] = import.meta.main ? process.argv.slice(2) : [];
 
 // Code every app leans on: shared packages, the lockfile, this workflow. Prose isn't, so a README or skill under
-// packages/ runs only the packages' tests (`packages` below), not the hooks and scripts tests a code change brings.
+// packages/ runs only its own package's tests (`packageTests`), not the hooks and scripts tests a code change brings.
 // The other apps an app's code reaches by a relative path: an import ("../../geoboxq/src/worker.ts") or a folder it
 // reads (join(import.meta.dir, "../../hello-world")). Every quoted "../" string in its code files that lands in another
 // app's folder counts, so a lane's sparse checkout has them without anyone listing them.
@@ -254,7 +254,19 @@ export function crateUsers(changed: string[], root = join(import.meta.dir, "..")
   return [...found].sort();
 }
 
-export function packageUsers(changed: string[], root = join(import.meta.dir, "..")): string[] {
+export const packageUsers = (changed: string[], root = join(import.meta.dir, "..")): string[] => reachers(changed, appDirs(root), root);
+
+// The package folders whose tests a PR runs (#8058 ran all 1,171 package tests for a change to two of them): each
+// package with a changed file of its own, and each whose code reaches a changed package file by imports, as for apps.
+// A lockfile or root dependency bump runs none of them here; the hourly ring sweeps those, as it does for apps.
+export function packageTests(changed: string[], root = join(import.meta.dir, "..")): string[] {
+  const dirs = new Map(readdirSync(join(root, "packages"), { withFileTypes: true }).flatMap((e): [string, string][] =>
+    e.isDirectory() && existsSync(join(root, "packages", e.name, "package.json")) ? [[e.name, `packages/${e.name}`]] : []));
+  const own = [...dirs].flatMap(([n, d]) => changed.some((f) => f.startsWith(`${d}/`)) ? [n] : []);
+  return [...new Set([...own, ...reachers(changed.filter((f) => f.startsWith("packages/")), dirs, root)])].sort().map((n) => `./packages/${n}`);
+}
+
+function reachers(changed: string[], dirs: Map<string, string>, root: string): string[] {
   const packaged = new Set(changed.filter((f) => f.startsWith("packages/") && sharedCode(f)));
   const scripts = new Set(changed.filter((f) => f.startsWith("scripts/") && CODE.test(f)));
   if (!packaged.size && !scripts.size) return [];
@@ -304,7 +316,7 @@ export function packageUsers(changed: string[], root = join(import.meta.dir, "..
     return false;
   };
   const code = (dir: string) => [...new Bun.Glob("**/*").scanSync({ cwd: join(root, dir) })].filter((f) => CODE.test(f) && !f.includes("node_modules/"));
-  return appDirs(root).entries().filter(([, dir]) => reaches(dir, packaged, code(dir)) || reaches(dir, scripts, scripts.size ? testFiles("bun test", join(root, dir)) : []))
+  return dirs.entries().filter(([, dir]) => reaches(dir, packaged, code(dir)) || reaches(dir, scripts, scripts.size ? testFiles("bun test", join(root, dir)) : []))
     .map(([id]) => id).toArray();
 }
 
@@ -450,7 +462,10 @@ if (cmd === "drop") {
   }))).flat().concat(grouped);
   out("apps", { include });
   out("any", names.length > 0);
-  out("packages", deps || changed.some((f) => f.startsWith("packages/")));
+  // The package tests to run: all of them for a pipeline change, else the packages a change reaches (packageTests).
+  const pkgs = shared ? ["packages"] : packageTests(changed);
+  out("packages", pkgs.length > 0);
+  console.log(`packageTests=${pkgs.join(" ")}`);
   // The shared skin test (packages/util/test/skin.test.ts) reads three games' skins and stylesheets (its skin-server.ts
   // GAMES), so a game PR that changes one runs it too: #4210 turned it red on main from an app-only PR.
   out("skins", changed.some((f) => /^apps\/(two-fronts|mythic-masters|skate-tech-park)\/src\/(eqosys|account)\.ts$|^apps\/(two-fronts|skate-tech-park)\/src\/styles\.css$|^apps\/mythic-masters\/src\/tome\.css$/.test(f)));
