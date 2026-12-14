@@ -7,13 +7,15 @@
 //   bun run steer --sync             refresh the saved history now (a call does it itself when it is 6 hours old)
 //   bun run steer --train            fit v2 (scripts/steer-model.ts) on the saved history, score it against v1 on the newest fifth
 //   bun run steer --label N closed   the owner's word on issue N (rescoped, steered or closed): a label that wins over what happened
+//   bun run steer --fetch            take Bob's nightly-trained model now (scripts/steer-bob.ts; a sync does it when STEER_BOB=1)
 //
 // History lives in one SQLite file, ~/.rustybuns/steer.sqlite: every PR (title, body, state), every issue, the squash
 // commits' files on main, and each worker session's task and steer count from Claude Code's transcripts (which last
 // about 30 days, so the table keeps what they lose). Similar tasks are BM25 over those words; files come from what the
 // nearest tasks changed plus a graph of files that change together (scripts/steer-score.ts). Each guess goes on a line
 // of ~/.rustybuns/steer.jsonl, and a later sync writes beside it what the issue's PR did: training rows for step 2.
-// No daemon, no model, no cloud call except `gh` and git; nothing written leaves this Mac. Open PRs are kept 15 minutes;
+// No daemon, no model, no cloud call except `gh` and git; nothing written leaves this Mac but a copy
+// to the owner's builder Mac when STEER_BOB=1 (scripts/steer-bob.ts). Open PRs are kept 15 minutes;
 // they are listed beside the risk, not counted in it (main.ts files always have one).
 import { Database } from "bun:sqlite";
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
@@ -306,7 +308,12 @@ if (import.meta.main) {
       m.beats ? `v2 beats v1: it makes the call (${MODEL})` : `v2 does not beat v1: v1 stays the call (${MODEL} saved for the record)`].join("\n"));
     process.exit(0);
   }
-  if (argv.includes("--sync") ||Date.now() - Number(getMeta(db, "synced") ?? 0) > 6 * HOUR) sync(db);
+  if (argv.includes("--fetch")) { console.log((await import("./steer-bob.ts")).fetchFromBob(HOME)); process.exit(0); }
+  if (argv.includes("--sync") || Date.now() - Number(getMeta(db, "synced") ?? 0) > 6 * HOUR) {
+    sync(db);
+    const bob = (await import("./steer-bob.ts")).syncWithBob(HOME);
+    if (bob) console.error(bob);
+  }
   if (argv.includes("--sync")) process.exit(0);
   const docs = load(db);
   if (argv.includes("--eval")) { evaluate(docs, Number(flag("--days") ?? 14)); process.exit(0); }

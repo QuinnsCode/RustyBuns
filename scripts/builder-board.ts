@@ -130,6 +130,8 @@ const HOUSE = [
   /^\[ -d locks\/'slot-[\w-]+' \] && touch locks\/'slot-[\w-]+'$/, // heartbeat
   /^\[ -n "\$\(find serving -mmin -2 2>\/dev\/null\)" \]$/, // reachable
   /^cat nightly\/results\.json$/,
+  /^mkdir -p \.rustybuns && cat > \.rustybuns\/(steer\.sqlite|steer\.jsonl)\.part && mv /, // steer-bob.ts sends the history
+  /^cat \.rustybuns\/steer-model\.json$/, // and fetches the model
 ];
 /** What one of remote-ci's ssh shells is: a slot's job (and whether its command is expected), housekeeping, or neither. */
 export function classify(script: string): Kind {
