@@ -14,7 +14,14 @@ export let vite: Awaited<ReturnType<typeof startVite>>;
 /** Chrome's start-or-explain budget or vite's 60 s to answer, whichever is longer, with room to spare. */
 const startMs = Math.max(chromeStartMs, 60_000) + 15_000;
 
-/** Chrome (no sound card: real time with stand-in speakers, plus any `flags`) and vite, for this file's tests. */
+/**
+ * The page is composited in software. WebGL still runs (SwiftShader on CI, the GPU on a Mac) and `readPixels` reads what it
+ * drew, but with CI's software GL the compositor's frames shared SwiftShader with the page's WebGL and held a Studio page's
+ * load to ~20 s; composited in software it loads in ~2 s, same picture (#7037).
+ */
+const TEST_FLAGS = ["--disable-gpu-compositing"];
+
+/** Chrome (no sound card: real time with stand-in speakers, plus `TEST_FLAGS` and any `flags`) and vite, for this file's tests. */
 export function useBrowser(...flags: string[]) {
   beforeAll(async () => {
     if (!hasChrome) return;
@@ -24,7 +31,7 @@ export function useBrowser(...flags: string[]) {
       const made = Bun.spawnSync(["bunx", "rustybuns", "boundary"], { cwd: app, stdout: "pipe", stderr: "pipe" });
       if (made.exitCode !== 0) throw new Error(`rustybuns boundary: ${made.stderr.toString()}`);
     }
-    [chrome, vite] = await Promise.all([launchChrome(["--disable-audio-output", ...flags]), startVite(app)]);
+    [chrome, vite] = await Promise.all([launchChrome(["--disable-audio-output", ...TEST_FLAGS, ...flags]), startVite(app)]);
   }, startMs); // not the file's test timeout: a Chrome that stalls once on a cold CI runner (#6241) gets its retry and its report
   afterEach(closeTabs);
   afterAll(() => { chrome?.stop(); vite?.stop(); });

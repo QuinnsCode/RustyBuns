@@ -23,18 +23,20 @@ test.skipIf(!hasChrome)("a night on the club players: scratch, nudge, CD mode, c
   await load(chrome.cdp, tab, `${vite.url}decks.html`, 0);
   const page = <T>(expr: string) => tab.eval<T>(`(async () => (${expr}))()`);
   const until = (what: string, expr: string, ms?: number) => waitFor(tab, what, expr, ms, "window.qdecks?.state()");
-  const mouse = (type: string, x: number, y: number) => tab.call("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1 });
+  const mouse = (type: string, x: number, y: number, at?: number) => tab.call("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1, ...(at === undefined ? {} : { timestamp: at }) });
   const centre = (sel: string) => page<{ x: number; y: number; r: number }>(`(() => { const b = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2, r: b.width / 2 }; })()`);
   const deck = () => page<Deck>("qdecks.state().decks[0]");
   const player = () => page<Player>("qdecks.state().players[0]");
-  /** Grab deck A's wheel at `at` of its radius, drag `turns` round (negative: anticlockwise, back), let go; `down` runs with the hand on it, before it moves. */
+  /** Grab deck A's wheel at `at` of its radius, drag `turns` round (negative: anticlockwise, back), let go; `down` runs with the hand on it, before it moves.
+   *  The events carry their own times, 10 ms a move and the hand held still 0.2 s before it lets go: left to the runner, a
+   *  fast page reads a let-go within 70 ms of the last move as a flick, and the platter coasts instead of playing on. */
   const drag = async (at: number, turns: number, during?: () => Promise<void>, down?: () => Promise<void>) => {
-    const w = await centre(".dj-a .dj-wheel"), steps = 16, r = w.r * at, a0 = -Math.PI / 2;
-    await mouse("mousePressed", w.x + Math.cos(a0) * r, w.y + Math.sin(a0) * r);
+    const w = await centre(".dj-a .dj-wheel"), steps = 16, r = w.r * at, a0 = -Math.PI / 2, t0 = Date.now() / 1000;
+    await mouse("mousePressed", w.x + Math.cos(a0) * r, w.y + Math.sin(a0) * r, t0);
     await down?.();
-    for (let i = 1; i <= steps; i++) { const a = a0 + (turns * 2 * Math.PI * i) / steps; await mouse("mouseMoved", w.x + Math.cos(a) * r, w.y + Math.sin(a) * r); await Bun.sleep(10); }
+    for (let i = 1; i <= steps; i++) { const a = a0 + (turns * 2 * Math.PI * i) / steps; await mouse("mouseMoved", w.x + Math.cos(a) * r, w.y + Math.sin(a) * r, t0 + i / 100); }
     await during?.();
-    await mouse("mouseReleased", w.x + Math.cos(a0 + turns * 2 * Math.PI) * r, w.y + Math.sin(a0 + turns * 2 * Math.PI) * r);
+    await mouse("mouseReleased", w.x + Math.cos(a0 + turns * 2 * Math.PI) * r, w.y + Math.sin(a0 + turns * 2 * Math.PI) * r, t0 + steps / 100 + 0.2);
   };
 
   const open = await centre("#start button");

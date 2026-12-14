@@ -63,10 +63,15 @@ async function wayIn(tab: Awaited<ReturnType<typeof openTab>>, w: number, h: num
   expect(await page<string[]>(`[...document.querySelectorAll("#set-studios [aria-pressed=true] b")].map((b) => b.textContent)`)).toEqual(["Desert Gathering"]);
   const settings = await box("settings");
   expect(settings.x + settings.w).toBeLessThanOrEqual(w);
-  // the tops go on their own stands: on the sesh, for everyone
-  await page(`([...document.querySelectorAll("#set-tops button")].find((b) => b.textContent === "Their own stands").click(), 1)`);
-  expect(await page<string | undefined>(`qjam.settings().setup.tops`)).toBe("stands");
-  expect(await page<string[]>(`[...document.querySelectorAll("#set-tops [aria-pressed=true]")].map((b) => b.textContent)`)).toEqual(["Their own stands"]);
+  // the tops go on their own stands: on the sesh, for everyone. Read in the press's own call: 300 ms later the room
+  // reloads onto ?tops=stands to move the rig (main.ts rigOver), which a slow page used to finish this journey before
+  // (the reloaded room's Settings says The subs again: #8080)
+  expect(await page<{ tops: string | undefined; pressed: string[] }>(`(() => {
+    [...document.querySelectorAll("#set-tops button")].find((b) => b.textContent === "Their own stands").click();
+    return { tops: qjam.settings().setup.tops, pressed: [...document.querySelectorAll("#set-tops [aria-pressed=true]")].map((b) => b.textContent) };
+  })()`)).toEqual({ tops: "stands", pressed: ["Their own stands"] });
+  await until(tab, `new URLSearchParams(location.search).get("tops") === "stands" && !!window.qjam && !document.getElementById("door-room").hidden`, "the room on its tops' stands", 60_000);
+  await page(`(document.getElementById("settings-open").click(), 1)`);
   // who can come in: anyone with the link, until the owner sets a password
   expect(await page<string | null>(`document.getElementById("set-open").getAttribute("aria-pressed")`)).toBe("true");
 
@@ -75,6 +80,8 @@ async function wayIn(tab: Awaited<ReturnType<typeof openTab>>, w: number, h: num
   expect(await page<boolean>(`document.getElementById("menu").hidden`)).toBe(false);
 
   // You, beside the room pill: five sections, each by its own name, and the panel inside the screen
+  // the You chip mounts on its own after the entry panel: a page that loads fast gets here before it does
+  await until(tab, `!!document.getElementById("qs-you")`, "the You chip", 30_000);
   await page(`(document.getElementById("qs-you").click(), 1)`);
   expect(await page<string[]>(`[...document.querySelectorAll("#qs-you-panel .tab")].map((t) => t.title)`)).toEqual(["Sound", "Controls", "Look", "Character", "Interests", "Plug in"]);
   const you = await box("qs-you-panel");
