@@ -1,7 +1,8 @@
 // The Book is the wrapper (#7210), through the running app: out on the walk, the cog pauses on a page of the Book, the
 // field wheel under it opens the chart in the Book, Tab opens the line-up in the Book, and Tab again is back to play.
 // Every one of them is written inside its page: mythicMasters.overflow() finds no title, line or picture past the paper,
-// on a desk and on a phone.
+// on a desk and on a phone. It reads the pages, never pixels, so the world plays undrawn (`draw=0`): drawn in software on
+// CI it took this file from 165 s to 278 s once Chrome composited in software too (#8083).
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { chromePath, launchChrome, load, openTab, startVite, waitFor, type Tab } from "./chrome-kit.ts";
 
@@ -23,7 +24,7 @@ test.skipIf(!chromePath())("pause, the field chart and the line-up all open in t
   try {
     for (const size of SIZES) {
       const tab = await openTab(chrome.cdp, size, size.mobile, true);
-      await load(chrome.cdp, tab, `${vite.url.replace(/\/$/, "")}/?world=1&a=hodag`, 2500);
+      await load(chrome.cdp, tab, `${vite.url.replace(/\/$/, "")}/?world=1&a=hodag&draw=0`, 2500);
       const STATE = "({ world: mythicMasters.world.state()?.region ?? null, open: mythicMasters.overflow().pages })";
       const sees = (what: string, expr: string) => waitFor(tab, `${size.name}: ${what}`, expr, 30_000, STATE);
       const ink = () => tab.eval<Overflow>("mythicMasters.overflow()");
