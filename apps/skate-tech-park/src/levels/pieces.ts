@@ -127,7 +127,7 @@ export const funbox = (at: At, o: { w?: number; d?: number; h?: number; ramp?: n
 
 /** A long low block with a ledge along its top. */
 export const ledge = (at: At, o: { len?: number; w?: number; h?: number; name?: string } = {}): Part => {
-  const { name = "ledge" } = o, len = (o.len ?? 8) * L, w = (o.w ?? 0.7) * K, h = (o.h ?? 0.5) * K;
+  const { name = "ledge" } = o, len = (o.len ?? 8) * L, w = (o.w ?? 0.7) * K, h = (o.h ?? 0.3) * K; // 0.6 m: under the measured pop's apex (about 0.95 m), so the board comes down onto it, not into it
   return part({ pieces: [{ ...piece("box", name, at.x, at.z, at.yaw ?? 0, w, len, h, h), look: BLOCK }], rails: [bar("ledge", at, 0, -len / 2, 0, len / 2, h)] });
 };
 
@@ -136,7 +136,7 @@ export const ledge = (at: At, o: { len?: number; w?: number; h?: number; name?: 
  * either side of it, each a piece of its own so the sim rides them. `w` is the top's width; the seats stand `gap` out from it.
  */
 export const picnicTable = (at: At, o: { w?: number; d?: number; h?: number; gap?: number; name?: string } = {}): Part => {
-  const { name = "picnic table" } = o, w = (o.w ?? 1.6) * K, d = (o.d ?? 5) * L, h = (o.h ?? 0.78) * K, seatW = 0.7 * K, seatH = h * 0.58, gap = (o.gap ?? 0) * K, yaw = at.yaw ?? 0; // the seats abut the top: a gap would be a sliver of floor the sim drops the board into
+  const { name = "picnic table" } = o, w = (o.w ?? 1.6) * K, d = (o.d ?? 5) * L, h = (o.h ?? 0.35) * K, seatW = 0.7 * K, seatH = h * 0.58, gap = (o.gap ?? 0) * K, yaw = at.yaw ?? 0; // the seats abut the top: a gap would be a sliver of floor the sim drops the board into
   const c = Math.cos(yaw), s = Math.sin(yaw), side = (lx: number) => ({ x: at.x + lx * c, z: at.z - lx * s });
   const seat = (lx: number, i: number) => {
     const p = side(lx);
@@ -151,14 +151,15 @@ export const picnicTable = (at: At, o: { w?: number; d?: number; h?: number; gap
 
 /**
  * A boardwalk, as the geyser basins and the swamps have: a raised plank walk to manual along, with a ledge down each edge
- * and a handrail along one side (`rail: "left" | "right" | "both" | "none"`) standing a metre over the deck to grind.
+ * and a handrail along one side (`rail: "left" | "right" | "both" | "none"`) to grind. The deck (0.6 m) is ollied onto from the
+ * ground, and the handrail stands 0.6 m over the deck, starting a few metres in, so it is ollied onto from the planks.
  */
 export const boardwalk = (at: At, o: { len?: number; w?: number; h?: number; rail?: "left" | "right" | "both" | "none"; name?: string } = {}): Part => {
-  const { name = "boardwalk", rail = "right" } = o, len = (o.len ?? 24) * L, w = (o.w ?? 2.4) * K, h = (o.h ?? 0.6) * K, top = h + 1 * K;
+  const { name = "boardwalk", rail = "right" } = o, len = (o.len ?? 24) * L, w = (o.w ?? 2.4) * K, h = (o.h ?? 0.3) * K, top = h + 0.3 * K, inset = Math.min(3, len / 4);
   const sides = rail === "both" ? [-1, 1] : rail === "left" ? [-1] : rail === "right" ? [1] : [];
   return part({
     pieces: [{ ...piece("box", name, at.x, at.z, at.yaw ?? 0, w, len, h, h), look: { kind: "boardwalk" } as Look }],
-    rails: [bar("ledge", at, -w / 2, -len / 2, -w / 2, len / 2, h), bar("ledge", at, w / 2, -len / 2, w / 2, len / 2, h), ...sides.map((sgn) => bar("rail", at, sgn * (w / 2 - 0.15), -len / 2, sgn * (w / 2 - 0.15), len / 2, top))],
+    rails: [bar("ledge", at, -w / 2, -len / 2, -w / 2, len / 2, h), bar("ledge", at, w / 2, -len / 2, w / 2, len / 2, h), ...sides.map((sgn) => bar("rail", at, sgn * (w / 2 - 0.15), -len / 2 + inset, sgn * (w / 2 - 0.15), len / 2 - inset, top))],
   });
 };
 
@@ -210,16 +211,17 @@ export const skyRail = (at: At, o: { len?: number; y?: number; y2?: number; kick
   return join(kicker({ ...toWorld(at, 0, -len / 2 - kick / 2 - 1), yaw: at.yaw }, { w: 4 / K, d: kick / L, h: h / K, name: "sky rail kicker" }), handrail(at, { len: len / L, y: y / K, y2: y2 / K }));
 };
 
-/** How a bar bends along its run: sideways `x` and height `y` (both in kit units) at a fraction `u` of the way from the start. */
+/** How a bar bends along its run: sideways `x` and height `y` (both in kit units) at a fraction `u` of the way from the start.
+ * Each starts at 0.6 m or under, so the measured pop (apex about 0.95 m) drops onto it from the flat. */
 export const RAIL_LINES = {
   /** Flat, a drop down a set of stairs, flat again. */
-  kink: (u: number) => ({ x: 0, y: 1.1 - 0.9 * smooth((u - 0.35) / 0.3) }),
+  kink: (u: number) => ({ x: 0, y: 0.3 - 0.2 * smooth((u - 0.35) / 0.3) }),
   /** A quarter turn to the right at one height. */
-  curve: (u: number) => ({ x: 4 * (1 - Math.cos(u * Math.PI / 2)) * 1.5, y: 0.8 }),
+  curve: (u: number) => ({ x: 4 * (1 - Math.cos(u * Math.PI / 2)) * 1.5, y: 0.3 }),
   /** Out one way and back the other. */
-  s: (u: number) => ({ x: 2.5 * Math.sin(u * Math.PI * 2), y: 0.8 }),
+  s: (u: number) => ({ x: 2.5 * Math.sin(u * Math.PI * 2), y: 0.3 }),
   /** Up and down like a roller. */
-  wave: (u: number) => ({ x: 0, y: 0.7 + 0.35 * Math.sin(u * Math.PI * 2) }),
+  wave: (u: number) => ({ x: 0, y: 0.22 + 0.08 * Math.sin(u * Math.PI * 2) }),
 } satisfies Record<string, (u: number) => { x: number; y: number }>;
 
 /**
@@ -237,7 +239,7 @@ export const CHAIN_STEP = 1.5;
 export const POST_EVERY = 3;
 
 /** A low rail on the flat. */
-export const flatBar = (at: At, o: { len?: number } = {}): Part => handrail(at, { len: o.len ?? 6, y: 0.45 });
+export const flatBar = (at: At, o: { len?: number } = {}): Part => handrail(at, { len: o.len ?? 6, y: 0.25 }); // 0.5 m: far enough under the pop's apex (about 0.95 m) that the board comes down onto it
 
 /** Steps climbing along local +z to a landing. Turn it round to ride down. */
 export const stairSet = (at: At, o: { w?: number; steps?: number; rise?: number; run?: number; land?: number; name?: string } = {}): Part => {
@@ -245,10 +247,10 @@ export const stairSet = (at: At, o: { w?: number; steps?: number; rise?: number;
   return part({ pieces: [shape("ramp", name, at, w, D, (_, lz) => Math.min(steps, Math.floor((lz + D / 2) / run) + 1) * rise, { kind: "stairs", steps, run })] });
 };
 
-/** A ledge as tall as the top of a stair set, running down beside it. */
+/** A ledge running down beside a stair set: level with the landing at the top, a low step at the foot, so it is ridden onto from either end. */
 export const hubba = (at: At, o: { steps?: number; rise?: number; run?: number } = {}): Part => {
   const { steps = 6, rise = 0.18, run = 0.6 } = o, len = (steps * K * run + 2 * L) / L; // as long as the stairs beside it
-  return join(stairSet(at, { w: 3, steps, rise, run, name: "hubba stairs" }), ledge({ ...toWorld(at, 2.4 * K, 0), yaw: at.yaw }, { len, w: 0.8, h: steps * rise, name: "hubba" }));
+  return join(stairSet(at, { w: 3, steps, rise, run, name: "hubba stairs" }), downLedge({ ...toWorld(at, 2.4 * K, 0), yaw: at.yaw }, { len, w: 0.8, h: 0.1, h2: steps * rise, name: "hubba" }));
 };
 
 /** Four faces meeting in a point: a hip to jump over (wood), or under any other name a rock in the way (a boulder, a geyser's vent). */
@@ -320,18 +322,23 @@ export const outcrop = (at: At, o: { r?: number; h?: number; name?: string } = {
   return part({ pieces: [shape("ramp", name, at, r * 2, r * 2, (lx, lz) => h * Math.sqrt(Math.max(0, 1 - (Math.hypot(lx, lz) / r) ** 2)), ROCK)] });
 };
 
-/** A granite ridge (the sampled mesh: the boulder module only fits domes): a long spine of rock, steep on both sides, with a ledge along its crest to grind end to end. */
+/** A granite ridge (the sampled mesh: the boulder module only fits domes): a long spine of rock, steep on both sides, with a ledge along its crest to grind end to end.
+ * The ledge follows the crest down each tapered end nearly to the ground, so the rider rolls in on it from the flat and the ridge's own end is the bank up. */
 export const rockRidge = (at: At, o: { len?: number; w?: number; h?: number; name?: string } = {}): Part => {
   const { name = "boulder ridge" } = o, len = (o.len ?? 12) * L, w = (o.w ?? 3.2) * K, h = (o.h ?? 1.4) * K;
+  const crest = (lz: number) => h * smooth((len / 2 - Math.abs(lz)) / (len * 0.18)), from = len / 2 - 0.3, top = len * 0.32;
+  // short segments up the curved ends so the bar stays on the stone, long ones along the level crest
+  const steps = (a: number, b: number, step: number) => { const n = Math.max(1, Math.ceil((b - a) / step)); return Array.from({ length: n }, (_, i) => a + ((b - a) * i) / n); };
+  const zs = [...steps(-from, -top, 0.3), ...steps(-top, top, CHAIN_STEP), ...steps(top, from, 0.3), from];
   return part({
     pieces: [shape("ramp", name, at, w, len, (lx, lz) => h * clamp01(1 - Math.abs(lx) / (w / 2)) ** 0.6 * smooth((len / 2 - Math.abs(lz)) / (len * 0.18)))],
-    rails: [bar("ledge", at, 0, -len * 0.3, 0, len * 0.3, h)],
+    rails: zs.slice(1).map((z, i) => ({ ...bar("ledge", at, 0, zs[i]!, 0, z, crest(zs[i]!), crest(z)), chain: true as const })),
   });
 };
 
 /** A flat-topped slab of granite on a sloped skirt, with a ledge along each long edge of its top: a rock box to ollie onto and slide. */
 export const rockSlab = (at: At, o: { w?: number; d?: number; h?: number; name?: string } = {}): Part => {
-  const { name = "rock slab" } = o, w = (o.w ?? 5) * K, d = (o.d ?? 9) * L, h = (o.h ?? 0.7) * K, e = 0.2, x = w / 2 * (1 - e * 2);
+  const { name = "rock slab" } = o, w = (o.w ?? 5) * K, d = (o.d ?? 9) * L, h = (o.h ?? 0.7) * K, e = 0.2 * Math.min(1, h / 1.4), x = w / 2 * (1 - e * 2); // a lower slab gets a narrower skirt: its side stays a face as steep as the 1.4 m one, not a kicker
   return part({
     pieces: [shape("ramp", name, at, w, d, (lx, lz) => h * smooth(Math.min(1 - Math.abs(lx) / (w / 2), 1 - Math.abs(lz) / (d / 2)) / e))],
     rails: [-x, x].map((lx) => bar("ledge", at, lx, -d / 2 * (1 - e * 2), lx, d / 2 * (1 - e * 2), h)),

@@ -15,7 +15,7 @@ export const halfDome: ParkSpec = {
   earthworks: { hillMax: 80 }, // the dome is nearly all hillside: twice the cuts, so its slopes are not 100 m of bare granite between them
   sites: [
     { parts: [outcrop({ x: 200, z: 230 }, { r: 4, h: 2.6 }), outcrop({ x: 232, z: 250 }, { r: 3, h: 1.8 }), outcrop({ x: 168, z: 252 }, { r: 2.6, h: 1.6 })] },
-    { parts: [fallenLog({ x: 120, z: 230, yaw: E }, { len: 18, r: 0.9 })] },
+    { parts: [fallenLog({ x: 120, z: 230, yaw: E }, { len: 18, r: 0.35 })] },
     { parts: [flatBar({ x: 130, z: 190, yaw: E }, { len: 14 }), stairSet({ x: 155, z: 190, yaw: E }, { w: 8, steps: 6, rise: 0.25, run: 0.9 })] },
     { parts: [funbox({ x: 195, z: 190, yaw: E }, { w: 10, d: 24, h: 1.2, ramp: 7 }), hip({ x: 230, z: 190 }, { w: 12, d: 12, h: 2.4 })] },
     { parts: [quarterPipe({ x: 265, z: 190, yaw: W }, { w: 14, d: 7, h: 3.6 })] },

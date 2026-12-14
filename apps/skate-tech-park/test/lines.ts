@@ -33,10 +33,6 @@ export function drive(level: ParkLevel, spawn: string, seconds: number, gapName?
 /** Every named gap: the park, the spawn its run starts from, and the gap. */
 const GAPS = [["el-capitan", "street line", "Boulder Gap"], ["old-faithful", "vent line", "Geyser Hop"], ["mariposa-grove", "clearing", "Fallen Giant"], ["glacier-point", "plateau", "Glacier Point Gap"], ["half-dome", "dome run", "Half Dome Face"], ["yosemite-falls", "shelf", "Upper Fall"], ["yosemite-falls", "valley line", "Valley Hop"], ["grand-prismatic", "street line", "Sinter Jump"], ["grand-canyon", "rim line", "Canyon Drop"], ...SURVEYED.map(([id, gap]) => [id, `${gap} run`, gap] as const)] as const;
 
-/** Gaps the measured ollie pop (#7820, about 0.63 s of air against the old 0.78 s) lands short of at 28 to 32: their
- * span was set for the old pop. The park fix (#8061) lengthens the launch or shortens the span and takes each one off. */
-const SHORT_GAPS = new Set(["Hallett Leap", "Waterpocket Hop", "Caldera Drop", "Cedar Creek Drop", "Logan Pass Leap", "Painted Wall Gap"]);
-
 /** Registers the per-park journeys for part `n` of PARTS: every PARTS-th park, in the picker's order. */
 export async function parkJourneys(n: number) {
   setDefaultTimeout(60_000); // builds and rides every park in a shard
@@ -67,7 +63,6 @@ export async function parkJourneys(n: number) {
 
   // One test per gap: each is twenty seconds of sim at two speeds, and the list is long.
   for (const [id, spawn, name] of GAPS.filter(([id]) => ids.includes(id))) {
-    if (SHORT_GAPS.has(name)) { test.todo(`${id}: ${name} is cleared by the measured ollie pop (#8061)`, () => {}); continue; }
     test(`${id}: ${name} is cleared at any speed from 28 to 32 by driving at the launch and jumping at the lip, and a hop onto the obstacle does not count`, () => {
       const l = park(id), sp = l.spawns.find((p) => p.name === spawn)!, g = l.gaps.find((x) => x.name === name)!;
       const seconds = Math.max(20, Math.hypot(g.a.x - sp.x, g.a.z - sp.z) / 20 + 10); // a run-up up a mountain takes its time
