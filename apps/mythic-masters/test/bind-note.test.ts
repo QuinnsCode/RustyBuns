@@ -3,7 +3,7 @@
 // full, half and low health. Before the foe is worn under the line it already warns that a knockout can't be bound,
 // and a press made too early gives way to the call to bind once the foe is worn down.
 import { expect, setDefaultTimeout, test } from "bun:test";
-import { chromePath, launchChrome, load, openTab, startVite, waitFor } from "../../../scripts/chrome.ts";
+import { chromePath, launchChrome, load, openTab, startVite, waitFor } from "./chrome-kit.ts";
 import { inTen } from "../src/ink.ts";
 import { bindBelow, bindChance } from "../src/journey.ts";
 

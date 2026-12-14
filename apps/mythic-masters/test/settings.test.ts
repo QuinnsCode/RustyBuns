@@ -7,7 +7,7 @@ import { DEFAULTS, parseSettings, volumeOf } from "@rustybuns/game-controls";
 import { pickQuality, STORE_KEY } from "@rustybuns/util/quality";
 import { musicLevel, phrase, SCORE, sting, type Cue } from "../src/music.ts";
 import { choose, looksOf, startChoice } from "../src/display.ts";
-import { chromePath, launchChrome, load, openTab, startVite, waitFor } from "../../../scripts/chrome.ts";
+import { chromePath, launchChrome, load, openTab, startVite, waitFor } from "./chrome-kit.ts";
 
 setDefaultTimeout(300_000); // vite serves the game cold, then walks every Settings tab in headless Chrome
 

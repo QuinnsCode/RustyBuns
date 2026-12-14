@@ -2,7 +2,7 @@
 // tree line, watches you come, and bolts off when you get close; a piece of litter tells you what it is when you walk
 // up to it. The same spots the page draws come from trail-life.ts, so the test knows where to walk.
 import { expect, setDefaultTimeout, test } from "bun:test";
-import { chromePath, launchChrome, load, openTab, startVite, waitFor } from "../../../scripts/chrome.ts";
+import { chromePath, launchChrome, load, openTab, startVite, waitFor } from "./chrome-kit.ts";
 import { BOLT_R, lifeOf, WATCH_R } from "../src/world/trail-life.ts";
 
 setDefaultTimeout(180_000); // vite serves the game cold, then the world builds in headless Chrome

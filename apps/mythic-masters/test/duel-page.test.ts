@@ -3,7 +3,7 @@
 // same fight on both pages (the room compares their hashes; a page that drifts is told). The pause menu doesn't stop
 // it. Needs Chrome; skipped in CI like the walk-together journey (together.test.ts).
 import { expect, setDefaultTimeout, test } from "bun:test";
-import { chromePath, freePort, launchChrome, load, openTab, startVite, waitFor, type Tab } from "../../../scripts/chrome.ts";
+import { chromePath, freePort, launchChrome, load, openTab, startVite, waitFor, type Tab } from "./chrome-kit.ts";
 import { serveParty } from "../scripts/party.ts";
 
 setDefaultTimeout(120_000); // two pages fight a duel in headless Chrome (skipped on CI)

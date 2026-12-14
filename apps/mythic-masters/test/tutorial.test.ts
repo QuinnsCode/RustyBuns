@@ -1,7 +1,7 @@
 // The first fight's tutorial, through the running app: a fight from a link skips it, the picker's Fight starts it, each
 // thing the coach asks for (move, jump, attack, guard, a special) moves it on, and once done it never shows again here.
 import { expect, setDefaultTimeout, test } from "bun:test";
-import { chromePath, launchChrome, load, openTab, startVite, waitFor } from "../../../scripts/chrome.ts";
+import { chromePath, launchChrome, load, openTab, startVite, waitFor } from "./chrome-kit.ts";
 
 setDefaultTimeout(400_000); // every step of the fight tutorial in headless Chrome (about 143 s on CI)
 

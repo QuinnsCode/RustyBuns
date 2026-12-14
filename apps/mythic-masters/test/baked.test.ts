@@ -12,7 +12,7 @@ import { shapeLoader } from "@rustybuns/models/glb";
 import { BeastRig } from "../src/beasts.ts";
 import { bakedPath, DETAILS } from "../src/baked.ts";
 import { glbHash } from "../scripts/baked-rigs.ts";
-import { chromePath, launchChrome, load, openTab, startVite, waitFor } from "../../../scripts/chrome.ts";
+import { chromePath, launchChrome, load, openTab, startVite, waitFor } from "./chrome-kit.ts";
 
 setDefaultTimeout(90_000); // slow: vite serves the game cold, then the walk loads its beasts in headless Chrome (about 20 s warm)
 

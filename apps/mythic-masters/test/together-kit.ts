@@ -3,7 +3,7 @@
 // (together, together-contract, together-lair) so CI can run them in different lanes (#5492): each starts fresh.
 // CI's runner draws the open world in software at a frame a second, so there the pages play with `?draw=0` (nothing drawn,
 // everything else the same) and the frame-time checks are left to a machine with a GPU (every dev machine and agent).
-import { freePort, launchChrome, load, openTab, startVite, type Tab } from "../../../scripts/chrome.ts";
+import { freePort, launchChrome, load, openTab, startVite, type Tab } from "./chrome-kit.ts";
 import { serveEdge } from "../scripts/edge.ts";
 import { serveParty } from "../scripts/party.ts";
 
