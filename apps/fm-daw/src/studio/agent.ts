@@ -83,7 +83,7 @@ const AskArgs = obj({ can: opt(oneOf(["play", "edit", "mix", "lights", "speak"])
 const BackArgs = obj({ ago: RUNG });
 const read = <T>(g: Guard<T>, v: unknown, what: string): T | { error: string } => check(g, v) ?? { error: `Those aren't ${what}. The tool's inputSchema says what it takes.` };
 
-const tracksOf = (p: Project) => p.tracks.map((t, i) => ({ i, name: t.name, kind: t.kind, voice: t.params[P.MODE] ? "analog" : "fm", notes: t.notes.length }));
+const tracksOf = (p: Project) => p.tracks.map((t, i) => ({ i, name: t.name, kind: t.kind, voice: (["fm", "analog", "string", "bar"] as const)[Math.round(t.params[P.MODE])] ?? "fm", notes: t.notes.length }));
 
 /** The jam as an agent reads it: who is where, the seats and what they play, what you may do, the tempo, the tracks. */
 export function state(pl: Player) {

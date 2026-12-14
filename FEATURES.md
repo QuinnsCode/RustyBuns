@@ -1254,6 +1254,18 @@ A drum track with an 808 or 909 drum has the old machine's knobs above its patch
 
 </details>
 
+### QDAW: plucked strings and struck bars
+
+A track can be a plucked string or a struck bar as well as FM or analog: **String** and **Bar** beside FM and Analog in its sound panel. They ring the way the real ones do: a string starts bright and mellows, a bar's overtones die before its note, and every note is its own take. **Load a sound** has seven under **Plucked and struck**: **Nylon guitar**, **Steel guitar**, **Harp**, **Synth pluck**, **Marimba**, **Vibraphone** and **Glockenspiel**.
+
+<details><summary>More</summary>
+
+- Both are written twice, in `apps/fm-daw/src/engine/engine.ts` and `native/crates/fm_daw/src/lib.rs`, and play the same to the sample (`test/engine.test.ts`). They're written from the published designs (Karplus and Strong's plucked string as Jaffe and Smith extended it; modal resonators for the bar), with no code copied.
+- They reuse the voice's knobs rather than add params (`MODE` in `src/engine/params.ts`): **Pick** or **Mallet** is how bright the hit is (it moves with velocity), **Top rings** sets nylon or steel, wood or metal, **Pick point** is where the string is plucked, the bar is **Tuned** (a marimba's) or **Free** (a glockenspiel's), and **Held** and **Let go** are how long it rings.
+- The string's lowest note is about 23 Hz at 48 kHz.
+
+</details>
+
 ### QDAW: sounds that drift, move and double like played ones
 
 The keys, pads and leads no longer play every note exactly the same. Each note starts a few cents off and wanders a little, and its envelope runs a touch faster or slower. Pads, keys and leads that held still now open and close slowly. The analog poly, both electric pianos and the string machine play each key twice, a few cents apart, so one key sounds like a doubled part. The organs stay exact. Two new knobs on a patch's **Mix** row set it: **Drift** and **Stack**.

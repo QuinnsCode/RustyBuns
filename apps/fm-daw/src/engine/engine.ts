@@ -1,4 +1,4 @@
-// The TypeScript engine: 12 tracks, each either 4-operator FM or the analog
+// The TypeScript engine: 12 tracks, each 4-operator FM, a plucked string, a struck bar, or the analog
 // voice (detuned saws, pulses or a seven-saw supersaw + sub, a wavefolder, an
 // SVF, ladder, diode ladder or vowel filter, filter envelope, LFO, glide, drive),
 // with a pitch envelope and noise, a chorus, flanger or phaser per track, then
@@ -75,6 +75,26 @@ const DRIFT_SEED = 0x2545f491;
 // Stacked voices (STACK): each double's furthest detune, its level, and where the second's saws and operators start
 // (a quarter turn, so the two never start opposite and cancel).
 const STACK_CENTS = 20, STACK_GAIN = 0.75, STACK_PHASE = 0.25;
+
+// The plucked string (MODE 2), after Karplus and Strong (1983) as Jaffe and Smith extended it: a delay line one
+// period long, filled with a pick of filtered noise, read out at a fractional delay (so it tunes, bends and drops in
+// pitch), fed back through a two-point low-pass. Each pass loses a little top, so it rings bright and mellows.
+// STR_LEN samples per voice: 23 Hz is its lowest note at 48 kHz.
+const STR_LEN = 2048;
+// The struck bar (MODE 3): two-pole resonators, one per mode of the bar, rung at the strike. A tuned bar
+// (a marimba's, a vibraphone's) has its overtones cut to two octaves and three octaves and a third up; a free
+// bar (a glockenspiel's) keeps the uniform beam's ratios. Higher modes ring quieter and die sooner.
+const BAR_MODES = 4;
+const BAR_TUNED = [1, 4, 9.9, 18.2];
+const BAR_FREE = [1, 2.756, 5.404, 8.933];
+const BAR_GAIN = [1, 0.55, 0.35, 0.2];
+const BAR_TOP = 0.45; // no mode at or above this fraction of the sample rate
+/** One step of the xorshift that seeds each pick, so every note is its own take and both engines play the same one. */
+function xorshift(x: number): number {
+  x = (x ^ (x << 13)) >>> 0;
+  x = (x ^ (x >>> 17)) >>> 0;
+  return (x ^ (x << 5)) >>> 0;
+}
 
 /** Trapezoidal SVF coefficients [a1, a2, a3] for cutoff 20 Hz * 2^(10 x). */
 function svfCoefs(x: number, sr: number, out: Float64Array, at: number) {
@@ -218,6 +238,16 @@ export class TsEngine implements FmEngine {
   private readonly vel = new Float64Array(TRACKS * VOICES);
   // the supersaw's seven phases: [(track * VOICES + v) * SAWS + i]
   private readonly ssPh = new Float64Array(TRACKS * VOICES * SAWS);
+  // the plucked string: each voice's delay line [(track * VOICES + v) * STR_LEN + i], write head and last read
+  private readonly strBuf = new Float64Array(TRACKS * VOICES * STR_LEN);
+  private readonly strW = new Int32Array(TRACKS * VOICES);
+  private readonly strZ = new Float64Array(TRACKS * VOICES);
+  // the struck bar: each voice's resonators' last two outputs [(track * VOICES + v) * BAR_MODES + i], and each
+  // track's per-sample radius for each mode while held and after note-off [track * BAR_MODES + i]
+  private readonly barY1 = new Float64Array(TRACKS * VOICES * BAR_MODES);
+  private readonly barY2 = new Float64Array(TRACKS * VOICES * BAR_MODES);
+  private readonly barR = new Float64Array(TRACKS * BAR_MODES);
+  private readonly barRr = new Float64Array(TRACKS * BAR_MODES);
   private readonly age = new Float64Array(TRACKS * VOICES);
   // per-note drift: its start offset and envelope speed (-1..1), its wander's rate (Hz) and phase; the stack's pitch
   private readonly dOff = new Float64Array(TRACKS * VOICES);
@@ -299,6 +329,60 @@ export class TsEngine implements FmEngine {
     else if (i === P.HICUT) { this.lpOn[t] = v > 0.001 ? 1 : 0; svfCoefs(1 - v, sr, this.lpK, t * 3); }
     else if (i === P.LOCUT) { this.hpOn[t] = v > 0.001 ? 1 : 0; svfCoefs(v, sr, this.hpK, t * 3); }
     else if (i === P.DRIVE) { this.driveG[t] = 1 + 6 * v; this.driveNorm[t] = 1 / Math.tanh(1 + 6 * v); }
+    if (i === P.decay(0) || i === P.release(0) || i === P.RES || i === P.WAVE) this.tuneBar(t);
+  }
+
+  /** The struck bar's per-sample radius for each mode: op 1's decay (held) or the shorter of it and its release. */
+  private tuneBar(t: number) {
+    const p = t * NPARAMS, ratios = this.params[p + P.WAVE] >= 0.5 ? BAR_FREE : BAR_TUNED;
+    // RES 0: a mode n times higher dies about n/2 times sooner (wood); 1: every mode rings as long (metal)
+    const damp = 0.5 * (1 - this.params[p + P.RES]);
+    const d = this.decCoef[t * OPS], r = Math.min(d, this.relCoef[t * OPS]);
+    for (let i = 0; i < BAR_MODES; i++) {
+      const s = 1 + (ratios[i] - 1) * damp;
+      this.barR[t * BAR_MODES + i] = Math.pow(d, s);
+      this.barRr[t * BAR_MODES + i] = Math.pow(r, s);
+    }
+  }
+
+  /** Fill a voice's string with its pick: noise through a low-pass (CUTOFF and velocity), combed at the pick point (DETUNE). */
+  private pluck(t: number, k: number, vel: number) {
+    const p = t * NPARAMS, o = k * STR_LEN;
+    const len = Math.min(Math.max(Math.round(this.sr / this.freq[k]), 2), STR_LEN - 2);
+    const bright = Math.min(Math.max(this.params[p + P.CUTOFF] + this.params[p + P.VEL_TONE] * (vel - 0.5), 0.02), 1);
+    const g = bright * bright;
+    const pick = Math.max(1, Math.round(len * (0.05 + 0.45 * this.params[p + P.DETUNE])));
+    this.strBuf.fill(0, o, o + STR_LEN);
+    let x = (Math.imul(this.births >>> 0, 0x9e3779b1) ^ 0x6b43a9b5) >>> 0;
+    if (x === 0) x = 1;
+    let lp = 0, sum = 0;
+    for (let n = 0; n < len; n++) {
+      x = xorshift(x);
+      lp += g * ((x / 4294967296) * 2 - 1 - lp);
+      this.strBuf[o + n] = lp;
+    }
+    // plucked a fraction along the string: that fraction's harmonics are missing
+    for (let n = len - 1; n >= pick; n--) this.strBuf[o + n] -= this.strBuf[o + n - pick];
+    for (let n = 0; n < len; n++) sum += this.strBuf[o + n];
+    const mean = sum / len;
+    let peak = 0;
+    for (let n = 0; n < len; n++) { const y = this.strBuf[o + n] - mean; this.strBuf[o + n] = y; if (Math.abs(y) > peak) peak = Math.abs(y); }
+    const norm = peak > 1e-9 ? 1 / peak : 0;
+    for (let n = 0; n < len; n++) this.strBuf[o + n] *= norm;
+    this.strW[k] = len; this.strZ[k] = 0;
+  }
+
+  /** Ring a voice's bar: each mode starts as a sine at its own level; a harder mallet (CUTOFF and velocity) wakes the high ones. */
+  private strike(t: number, k: number, vel: number) {
+    const p = t * NPARAMS, ratios = this.params[p + P.WAVE] >= 0.5 ? BAR_FREE : BAR_TUNED;
+    const hard = Math.min(Math.max(this.params[p + P.CUTOFF] + this.params[p + P.VEL_TONE] * (vel - 0.5), 0), 1);
+    let a = 1;
+    for (let i = 0; i < BAR_MODES; i++) {
+      const f = this.freq[k] * ratios[i], o = k * BAR_MODES + i;
+      this.barY1[o] = f < BAR_TOP * this.sr ? BAR_GAIN[i] * a * Math.sin((TAU * f) / this.sr) : 0;
+      this.barY2[o] = 0;
+      a *= hard;
+    }
   }
 
   setMute(track: number, muted: boolean) { if (track >= 0 && track < TRACKS) this.muted[track | 0] = muted ? 1 : 0; }
@@ -361,6 +445,12 @@ export class TsEngine implements FmEngine {
     for (let op = 0; op < OPS; op++) {
       const o = k * OPS + op;
       this.phase[o] = ph; this.env[o] = 0; this.stage[o] = 0;
+    }
+    const mode = Math.round(this.params[t * NPARAMS + P.MODE]);
+    if (mode >= 2) {
+      // the string or bar is its own envelope: op 1's env tracks its fundamental's fall, to tell when it's done
+      this.env[k * OPS] = 1; this.stage[k * OPS] = 1;
+      if (mode === 2) this.pluck(t, k, vel); else this.strike(t, k, vel);
     }
   }
 
@@ -449,7 +539,10 @@ export class TsEngine implements FmEngine {
           let lp = this.lfoPhase[t] + rate / sr;
           lp -= Math.floor(lp);
           this.lfoPhase[t] = lp;
-          const analog = this.params[p + P.MODE] >= 0.5;
+          const vmode = Math.round(this.params[p + P.MODE]);
+          const analog = vmode === 1;
+          const strDamp = 0.5 - 0.45 * this.params[p + P.RES]; // the string's loop low-pass: 0.5 dark, 0.05 bright
+          const barRatios = this.params[p + P.WAVE] >= 0.5 ? BAR_FREE : BAR_TUNED;
           const vibAmt = this.params[p + P.LFO_PITCH];
           const velTone = this.params[p + P.VEL_TONE];
           const cutOct = this.params[p + P.CUTOFF] * 10 + this.params[p + P.LFO_CUT] * 4 * lfo;
@@ -481,6 +574,51 @@ export class TsEngine implements FmEngine {
             }
             const pm = (pitchAmt > 0 ? Math.pow(2, (pitchAmt * this.pitchEnv[k]) / 12) : 1) * dm;
             this.pitchEnv[k] *= this.pitchCoef[t];
+            if (vmode >= 2) {
+              const oi = k * OPS, ti = t * OPS;
+              const released = this.stage[oi] === 2;
+              // the per-sample loss: op 1's decay while held, the shorter of decay and release once let go
+              const c = released ? Math.min(this.decCoef[ti], this.relCoef[ti]) : this.decCoef[ti];
+              const base = this.freq[k] * pm * bend;
+              let y = 0;
+              if (vmode === 2) {
+                const o = k * STR_LEN, w = this.strW[k];
+                const d = Math.min(Math.max(sr / base - strDamp, 2), STR_LEN - 2);
+                let pos = w - d;
+                if (pos < 0) pos += STR_LEN;
+                if (pos >= STR_LEN) pos -= STR_LEN; // a hair under 0, rounded up to the end
+                const i0 = Math.floor(pos), fr = pos - i0, i1 = i0 + 1 === STR_LEN ? 0 : i0 + 1;
+                y = this.strBuf[o + i0] + (this.strBuf[o + i1] - this.strBuf[o + i0]) * fr;
+                // a sample goes round once a period, so it loses a period's worth: c to the period in samples
+                this.strBuf[o + w] = ((1 - strDamp) * y + strDamp * this.strZ[k]) * Math.pow(c, d + strDamp);
+                this.strZ[k] = y;
+                this.strW[k] = w + 1 === STR_LEN ? 0 : w + 1;
+              } else {
+                const rs = released ? this.barRr : this.barR;
+                for (let i = 0; i < BAR_MODES; i++) {
+                  const f = base * barRatios[i];
+                  if (f >= BAR_TOP * sr) continue;
+                  const o = k * BAR_MODES + i, r = rs[t * BAR_MODES + i];
+                  const yn = 2 * r * Math.cos((TAU * f) / sr) * this.barY1[o] - r * r * this.barY2[o];
+                  this.barY2[o] = this.barY1[o]; this.barY1[o] = yn;
+                  y += yn;
+                }
+                y *= 0.6;
+              }
+              const e = this.env[oi] * c;
+              this.env[oi] = e;
+              // noise: the pick's scrape or the mallet's knock, its own short burst as on the FM voice
+              let ns = 0;
+              if (noise > 0) {
+                const nl = this.noiseLp[k] + tone * (this.nextNoise() - this.noiseLp[k]);
+                this.noiseLp[k] = nl;
+                ns = nl * this.noiseEnv[k] * noise;
+                this.noiseEnv[k] *= this.noiseCoef[t];
+              }
+              mono += (y * this.params[p + P.level(0)] + ns) * this.amp[k];
+              if (e < SILENT && (noise <= 0 || this.noiseEnv[k] < SILENT)) this.active[k] = 0;
+              continue;
+            }
             if (analog) {
               const target = this.freq[k];
               this.freqNow[k] = target + (this.freqNow[k] - target) * this.glideCoef[t];

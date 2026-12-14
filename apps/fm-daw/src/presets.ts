@@ -192,6 +192,15 @@ export function keepDuck(was: number[], next: number[]): number[] {
 
 function freshPatch(kind: "drum" | "synth", keep: number[], rnd: () => number): number[] {
   const pick = <T,>(xs: readonly T[]) => xs[Math.floor(rnd() * xs.length)];
+  if (keep[P.MODE] >= 1.5) {
+    // a plucked string or struck bar stays one: a new pick or mallet, top, ring and knock
+    const p = patch({
+      ops: { 0: [1, 0.8 + rnd() * 0.2, 0.001, 0.3 + rnd() * 5, 0, 0.05 + rnd() * 1.5] },
+      noise: [rnd() * 0.08, 0.004 + rnd() * 0.01, rnd()], gain: keep[P.GAIN], pan: keep[P.PAN], vel: keep[P.VEL],
+    });
+    p[P.MODE] = keep[P.MODE]; p[P.CUTOFF] = 0.15 + rnd() * 0.8; p[P.RES] = rnd(); p[P.DETUNE] = rnd() * 0.6; p[P.WAVE] = rnd() < 0.5 ? 0 : 1;
+    return p;
+  }
   if (keep[P.MODE] >= 0.5) {
     // analog stays analog: a tame cutoff, resonance and drive, slow LFOs
     return patch({

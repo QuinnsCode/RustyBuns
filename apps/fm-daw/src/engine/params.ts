@@ -27,6 +27,12 @@ export const P = {
   // low-pass, a filter envelope, one free-running LFO per track, glide and
   // drive. Its amp envelope is operator 1's attack/decay/sustain/release and
   // its level is operator 1's level, so note-off works the same in both modes.
+  // MODE 2 is a plucked string and MODE 3 a struck bar (physical models, engine.ts STR_*, BAR_*). Both ring
+  // for operator 1's decay (its time to fall 60 dB) and are damped at note-off to its release; operator 1's
+  // level is theirs too. CUTOFF is the pick's or mallet's brightness (VEL_TONE moves it with velocity), RES
+  // how long the top rings (a dull nylon string or a wooden bar at 0, a bright steel string or metal at 1).
+  // The string's pick point is DETUNE (0 at the bridge, 1 the middle); the bar is tuned (a marimba's) under
+  // WAVE 0.5 and free (a glockenspiel's) above. NOISE adds a short burst on each note: the pick or the knock.
   MODE: 34,
   DETUNE: 35,
   SUB: 36,
@@ -125,7 +131,7 @@ export const RANGES: [number, number][] = [
   [0, 1],        // gain
   [-1, 1],       // pan
   [0, 1],        // velocity sensitivity
-  [0, 1],        // mode: 0 FM, 1 analog
+  [0, 3],        // mode: 0 FM, 1 analog, 2 plucked string, 3 struck bar
   [0, 1],        // saw detune, 0..50 cents either way
   [0, 1],        // sub (sine, octave down) level
   [0, 1],        // cutoff: 20 Hz * 2^(10 * x)

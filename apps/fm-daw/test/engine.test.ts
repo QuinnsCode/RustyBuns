@@ -96,9 +96,20 @@ test("200 random patches stay finite and under the ceiling", () => {
   }
 });
 
+/** Each track's notes moved earlier by whole bars so its first note lands in bar one: a short render still hears every track. */
+function soon(p: Project): Project {
+  return { ...p, tracks: p.tracks.map((t) => {
+    if (!t.notes.length) return t;
+    const bars = Math.floor(Math.min(...t.notes.map((n) => n.s)) / 4) * 4;
+    return { ...t, notes: t.notes.map((n) => ({ ...n, s: n.s - bars })) };
+  }) };
+}
+
+/** Rust and TS render the same second of the project (every track brought into the first bars) and must agree. */
 async function compare(name: string, make: () => Promise<FmEngine | null>, p0: Project = demoProject()) {
   // every track into the desk's aux 2 as well: that bus has to match too
-  const p: Project = { ...p0, tracks: p0.tracks.map((t) => ({ ...t, params: t.params.map((v, i) => (i === P.SEND2 ? 0.5 : v)) })) };
+  const early = soon(p0);
+  const p: Project = { ...early, tracks: early.tracks.map((t) => ({ ...t, params: t.params.map((v, i) => (i === P.SEND2 ? 0.5 : v)) })) };
   const rust = await make();
   if (!rust) { console.log(`  (skipped: ${name} not built; run \`bun run build:native\`)`); return; }
   // the Space send bus too: what the reverb hears has to match as well
@@ -146,8 +157,8 @@ test("every sound in the bank speaks and stays under the ceiling", () => {
     e.setMaster(1); e.setTempo(140);
     s.params.forEach((v, i) => e.setParam(0, i, v));
     e.noteOn(0, 1, 36, 1); e.noteOn(0, 2, 48, 1); e.noteOn(0, 3, 60, 1);
-    const out = new Float32Array(SR / 2);
-    e.render(out, SR / 4);
+    const out = new Float32Array(SR / 5); // a tenth of a second: every sound in the bank is up by then
+    e.render(out, SR / 10);
     const { peak, finite } = stats(out);
     expect({ name: s.name, ok: finite && peak > 0.02 && peak <= CEILING }).toEqual({ name: s.name, ok: true });
   }
@@ -190,6 +201,34 @@ test("a synced LFO sits on the transport: stopping and starting at another momen
   let diff = 0;
   for (let i = SR * 2; i < a.length; i++) diff = Math.max(diff, Math.abs(a[i] - b[i])); // past the gain smoothing
   expect(diff).toBeLessThan(1e-6);
+});
+
+test("rust matches ts on the plucked string and the struck bar (guitar, harp, marimba, glockenspiel)", () => {
+  const p = wobbleLab();
+  const pick = ["Nylon guitar", "Harp", "Marimba", "Glockenspiel"].map((n) => SOUNDS.find((s) => s.name === n)!);
+  let k = 0;
+  p.tracks.forEach((t) => { if (t.kind === "synth" && t.notes.length) t.params = pick[k++ % pick.length].params.slice(); });
+  return compare("cdylib, string + bar", () => createNativeEngine(SR), p);
+});
+
+test("a marimba bar rings at its tuned overtones (4x and 9.9x the note), not a string's 2x and 3x", () => {
+  const e = new TsEngine(SR);
+  e.setMaster(1);
+  SOUNDS.find((s) => s.name === "Marimba")!.params.forEach((v, i) => e.setParam(0, i, v));
+  e.setParam(0, P.CUTOFF, 1); // a hard mallet, so the overtones are loud enough to measure
+  e.noteOn(0, 1, 57, 1); // A3, 220 Hz
+  const out = new Float32Array(4800 * 2);
+  e.render(out, 4800);
+  // Goertzel: the power at one frequency over the first 0.1 s
+  const at = (f: number) => {
+    const c = 2 * Math.cos((2 * Math.PI * f) / SR);
+    let s1 = 0, s2 = 0;
+    for (let i = 0; i < 4800; i++) { const s0 = out[i * 2] + c * s1 - s2; s2 = s1; s1 = s0; }
+    return s1 * s1 + s2 * s2 - c * s1 * s2;
+  };
+  expect(at(220 * 4)).toBeGreaterThan(at(220 * 2) * 100);
+  expect(at(220 * 4)).toBeGreaterThan(at(220 * 3) * 100);
+  expect(at(220 * 9.9)).toBeGreaterThan(at(220 * 5) * 100);
 });
 
 test("rust matches ts with per-note drift and stacked voices (the classic keys and pads)", () => {

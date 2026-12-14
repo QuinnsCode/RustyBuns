@@ -1,4 +1,4 @@
-//! FM DAW engine: each track is 4-op FM or the analog voice (detuned saws,
+//! FM DAW engine: each track is 4-op FM, a plucked string, a struck bar or the analog voice (detuned saws,
 //! pulses or a supersaw + sub, wavefolder, resonant filters incl. a diode
 //! ladder, filter envelope, LFO, glide, drive; chorus, flanger or phaser). Mirrors
 //! src/engine/engine.ts line for line (f64 inside, f32
@@ -98,8 +98,8 @@ const OP_RANGES: [(f64, f64); 6] = [(0.25, 16.0), (0.0, 1.0), (0.0005, 4.0), (0.
 const TAIL_RANGES: [(f64, f64); 41] = [
     (0.0, 3.0), (0.0, 1.0), (0.0, 48.0), (0.005, 2.0), (0.0, 1.0),
     (0.005, 2.0), (0.0, 1.0), (0.0, 1.0), (-1.0, 1.0), (0.0, 1.0),
-    // analog: mode, detune, sub, cutoff, res, fenv amt/attack/decay, lfo rate/cut/pitch, glide, drive
-    (0.0, 1.0), (0.0, 1.0), (0.0, 1.0), (0.0, 1.0), (0.0, 1.0),
+    // mode (0 FM, 1 analog, 2 plucked string, 3 struck bar); analog: detune, sub, cutoff, res, fenv amt/attack/decay, lfo rate/cut/pitch, glide, drive
+    (0.0, 3.0), (0.0, 1.0), (0.0, 1.0), (0.0, 1.0), (0.0, 1.0),
     (-1.0, 1.0), (0.0005, 4.0), (0.005, 8.0), (0.02, 20.0), (0.0, 1.0),
     (0.0, 1.0), (0.0, 1.0), (0.0, 1.0),
     (0.0, 1.0), // send to Space
@@ -223,6 +223,62 @@ fn saw(ph: f64, dt: f64) -> f64 {
 
 fn decay_coef(seconds: f64, sr: f64) -> f64 { ((0.001f64).ln() / (seconds * sr)).exp() }
 
+/// The plucked string (mode 2) and the struck bar (mode 3): engine.ts STR_*, BAR_*.
+const STR_LEN: usize = 2048;
+const BAR_MODES: usize = 4;
+const BAR_TUNED: [f64; BAR_MODES] = [1.0, 4.0, 9.9, 18.2];
+const BAR_FREE: [f64; BAR_MODES] = [1.0, 2.756, 5.404, 8.933];
+const BAR_GAIN: [f64; BAR_MODES] = [1.0, 0.55, 0.35, 0.2];
+const BAR_TOP: f64 = 0.45;
+
+#[inline]
+fn xorshift(mut x: u32) -> u32 {
+    x ^= x << 13;
+    x ^= x >> 17;
+    x ^ (x << 5)
+}
+
+/// engine.ts pluck(): fill a voice's string (`buf`, STR_LEN long) with its pick.
+fn pluck(buf: &mut [f64], vo: &mut Voice, params: &[f64; NPARAMS], sr: f64, births: f64, vel: f64) {
+    let len = ((sr / vo.freq).round()).max(2.0).min((STR_LEN - 2) as f64) as usize;
+    let bright = (params[P_CUTOFF] + params[P_VEL_TONE] * (vel - 0.5)).max(0.02).min(1.0);
+    let g = bright * bright;
+    let pick = ((len as f64 * (0.05 + 0.45 * params[P_DETUNE])).round() as usize).max(1);
+    for b in buf.iter_mut() { *b = 0.0; }
+    let mut x = (births as u32).wrapping_mul(0x9e3779b1) ^ 0x6b43a9b5;
+    if x == 0 { x = 1; }
+    let mut lp = 0.0;
+    for n in 0..len {
+        x = xorshift(x);
+        lp += g * ((x as f64 / 4294967296.0) * 2.0 - 1.0 - lp);
+        buf[n] = lp;
+    }
+    // plucked a fraction along the string: that fraction's harmonics are missing
+    let mut n = len - 1;
+    while n >= pick { buf[n] -= buf[n - pick]; n -= 1; }
+    let mut sum = 0.0;
+    for n in 0..len { sum += buf[n]; }
+    let mean = sum / len as f64;
+    let mut peak = 0.0f64;
+    for n in 0..len { let y = buf[n] - mean; buf[n] = y; if y.abs() > peak { peak = y.abs(); } }
+    let norm = if peak > 1e-9 { 1.0 / peak } else { 0.0 };
+    for n in 0..len { buf[n] *= norm; }
+    vo.str_w = len; vo.str_z = 0.0;
+}
+
+/// engine.ts strike(): ring a voice's bar.
+fn strike(vo: &mut Voice, params: &[f64; NPARAMS], sr: f64, vel: f64) {
+    let ratios = if params[P_WAVE] >= 0.5 { &BAR_FREE } else { &BAR_TUNED };
+    let hard = (params[P_CUTOFF] + params[P_VEL_TONE] * (vel - 0.5)).max(0.0).min(1.0);
+    let mut a = 1.0;
+    for i in 0..BAR_MODES {
+        let f = vo.freq * ratios[i];
+        vo.bar_y1[i] = if f < BAR_TOP * sr { BAR_GAIN[i] * a * ((TAU * f) / sr).sin() } else { 0.0 };
+        vo.bar_y2[i] = 0.0;
+        a *= hard;
+    }
+}
+
 #[derive(Clone, Copy, Default)]
 struct Voice {
     active: bool, gate: bool, id: u32, born: f64,
@@ -232,6 +288,7 @@ struct Voice {
     freq_now: f64, saw1: f64, saw2: f64, sub_ph: f64, ic1: f64, ic2: f64, ic3: f64, ic4: f64, f_env: f64, f_stage: u8,
     vel: f64, age: f64,
     ss_ph: [f64; SAWS],
+    str_w: usize, str_z: f64, bar_y1: [f64; BAR_MODES], bar_y2: [f64; BAR_MODES],
     // per-note drift: its start offset and envelope speed (-1..1), its wander's rate (Hz) and phase; the stack's pitch
     d_off: f64, d_env: f64, d_rate: f64, d_ph: f64, spread: f64,
 }
@@ -247,6 +304,7 @@ struct Track {
     ph_z: [f64; PH_STAGES], ph_y: f64,
     lp_on: bool, hp_on: bool, lp_k: [f64; 3], hp_k: [f64; 3], lp_s: [f64; 2], hp_s: [f64; 2],
     ss_det: f64, ss_c: f64, ss_s: f64, ss_n: f64,
+    bar_r: [f64; BAR_MODES], bar_rr: [f64; BAR_MODES],
     voices: [Voice; VOICES],
 }
 
@@ -262,6 +320,7 @@ impl Default for Track {
             ph_z: [0.0; PH_STAGES], ph_y: 0.0,
             lp_on: false, hp_on: false, lp_k: [0.0; 3], hp_k: [0.0; 3], lp_s: [0.0; 2], hp_s: [0.0; 2],
             ss_det: 0.0, ss_c: 0.0, ss_s: 0.0, ss_n: 0.0,
+            bar_r: [0.0; BAR_MODES], bar_rr: [0.0; BAR_MODES],
             voices: [Voice::default(); VOICES],
         }
     }
@@ -276,6 +335,8 @@ pub struct Engine {
     tempo: f64,
     beat: f64,
     ch_buf: Vec<f64>, ch_w: usize, ch_k: f64,
+    /// Each voice's plucked-string delay line: [(t * VOICES + v) * STR_LEN + i].
+    str_buf: Vec<f64>,
     click_env: f64, click_phase: f64, click_freq: f64, click_coef: f64,
     dc_xl: f64, dc_yl: f64, dc_xr: f64, dc_yr: f64, dc_r: f64,
     master_target: f64, master: f64,
@@ -302,6 +363,7 @@ impl Engine {
             drift_rng: DRIFT_SEED,
             tempo: 120.0,
             beat: 0.0,
+            str_buf: vec![0.0; TRACKS * VOICES * STR_LEN],
             ch_buf: vec![0.0; TRACKS * CH_LEN], ch_w: 0, ch_k: 1.0 - ((-TAU * CH_TONE) / sr).exp(),
             click_env: 0.0, click_phase: 0.0, click_freq: 0.0, click_coef: decay_coef(0.04, sr),
             dc_xl: 0.0, dc_yl: 0.0, dc_xr: 0.0, dc_yr: 0.0, dc_r: 1.0 - (TAU * 10.0) / sr,
@@ -355,6 +417,18 @@ impl Engine {
         else if i == P_HICUT { tr.lp_on = v > 0.001; tr.lp_k = svf_coefs(1.0 - v, sr); }
         else if i == P_LOCUT { tr.hp_on = v > 0.001; tr.hp_k = svf_coefs(v, sr); }
         else if i == P_DRIVE { tr.drive_g = 1.0 + 6.0 * v; tr.drive_norm = 1.0 / (1.0 + 6.0 * v).tanh(); }
+        if i == 3 || i == 5 || i == P_RES || i == P_WAVE {
+            // engine.ts tuneBar()
+            let ratios = if tr.params[P_WAVE] >= 0.5 { &BAR_FREE } else { &BAR_TUNED };
+            let damp = 0.5 * (1.0 - tr.params[P_RES]);
+            let d = tr.dec_coef[0];
+            let r = d.min(tr.rel_coef[0]);
+            for m in 0..BAR_MODES {
+                let s = 1.0 + (ratios[m] - 1.0) * damp;
+                tr.bar_r[m] = d.powf(s);
+                tr.bar_rr[m] = r.powf(s);
+            }
+        }
     }
 
     pub fn set_mute(&mut self, t: usize, muted: bool) { if t < TRACKS { self.tracks[t].muted = muted; } }
@@ -429,6 +503,13 @@ impl Engine {
         vo.pitch_env = 1.0; vo.noise_env = 1.0; vo.noise_lp = 0.0;
         vo.fb1 = 0.0; vo.fb2 = 0.0;
         vo.phase = [ph; OPS]; vo.env = [0.0; OPS]; vo.stage = [0; OPS];
+        let mode = tr.params[P_MODE].round();
+        if mode >= 2.0 {
+            vo.env[0] = 1.0; vo.stage[0] = 1;
+            let o = (t * VOICES + slot) * STR_LEN;
+            if mode == 2.0 { pluck(&mut self.str_buf[o..o + STR_LEN], vo, &tr.params, self.sr, births, vel); }
+            else { strike(vo, &tr.params, self.sr, vel); }
+        }
     }
 
     pub fn note_off(&mut self, t: usize, id: u32) {
@@ -535,7 +616,10 @@ impl Engine {
                         lp -= lp.floor();
                         tr.lfo_phase = lp;
                     }
-                    let analog = self.tracks[t].params[P_MODE] >= 0.5;
+                    let vmode = self.tracks[t].params[P_MODE].round() as usize;
+                    let analog = vmode == 1;
+                    let str_damp = 0.5 - 0.45 * self.tracks[t].params[P_RES];
+                    let bar_ratios = if self.tracks[t].params[P_WAVE] >= 0.5 { BAR_FREE } else { BAR_TUNED };
                     let vib_amt = self.tracks[t].params[P_LFO_PITCH];
                     let vel_tone = self.tracks[t].params[P_VEL_TONE];
                     let cut_oct = self.tracks[t].params[P_CUTOFF] * 10.0 + self.tracks[t].params[P_LFO_CUT] * 4.0 * lfo;
@@ -574,6 +658,62 @@ impl Engine {
                         } else { 1.0 }) * dm;
                         let pitch_coef = self.tracks[t].pitch_coef;
                         self.tracks[t].voices[v].pitch_env *= pitch_coef;
+                        if vmode >= 2 {
+                            let o = (t * VOICES + v) * STR_LEN;
+                            let (y, e) = {
+                                let tr = &mut self.tracks[t];
+                                let vo = &mut tr.voices[v];
+                                let released = vo.stage[0] == 2;
+                                let c = if released { tr.dec_coef[0].min(tr.rel_coef[0]) } else { tr.dec_coef[0] };
+                                let base = vo.freq * pm * bend;
+                                let mut y = 0.0;
+                                if vmode == 2 {
+                                    let buf = &mut self.str_buf[o..o + STR_LEN];
+                                    let w = vo.str_w;
+                                    let d = (sr / base - str_damp).max(2.0).min((STR_LEN - 2) as f64);
+                                    let mut pos = w as f64 - d;
+                                    if pos < 0.0 { pos += STR_LEN as f64; }
+                                    if pos >= STR_LEN as f64 { pos -= STR_LEN as f64; }
+                                    let i0f = pos.floor();
+                                    let fr = pos - i0f;
+                                    let i0 = i0f as usize;
+                                    let i1 = if i0 + 1 == STR_LEN { 0 } else { i0 + 1 };
+                                    y = buf[i0] + (buf[i1] - buf[i0]) * fr;
+                                    buf[w] = ((1.0 - str_damp) * y + str_damp * vo.str_z) * c.powf(d + str_damp);
+                                    vo.str_z = y;
+                                    vo.str_w = if w + 1 == STR_LEN { 0 } else { w + 1 };
+                                } else {
+                                    let rs = if released { tr.bar_rr } else { tr.bar_r };
+                                    for m in 0..BAR_MODES {
+                                        let f = base * bar_ratios[m];
+                                        if f >= BAR_TOP * sr { continue; }
+                                        let r = rs[m];
+                                        let yn = 2.0 * r * ((TAU * f) / sr).cos() * vo.bar_y1[m] - r * r * vo.bar_y2[m];
+                                        vo.bar_y2[m] = vo.bar_y1[m]; vo.bar_y1[m] = yn;
+                                        y += yn;
+                                    }
+                                    y *= 0.6;
+                                }
+                                let e = vo.env[0] * c;
+                                vo.env[0] = e;
+                                (y, e)
+                            };
+                            let mut ns = 0.0;
+                            if noise > 0.0 {
+                                let nz = self.next_noise();
+                                let noise_coef = self.tracks[t].noise_coef;
+                                let vo = &mut self.tracks[t].voices[v];
+                                let nl = vo.noise_lp + tone * (nz - vo.noise_lp);
+                                vo.noise_lp = nl;
+                                ns = nl * vo.noise_env * noise;
+                                vo.noise_env *= noise_coef;
+                            }
+                            let level = self.tracks[t].params[1];
+                            let vo = &mut self.tracks[t].voices[v];
+                            mono += (y * level + ns) * vo.amp;
+                            if e < SILENT && (noise <= 0.0 || vo.noise_env < SILENT) { vo.active = false; }
+                            continue;
+                        }
                         if analog {
                             let nz = if noise > 0.0 { self.next_noise() } else { 0.0 };
                             let (y, e, attacking) = {

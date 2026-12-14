@@ -1,5 +1,6 @@
-// One track's sound: FM (algorithm, four operators) or analog (saws and sub,
-// filter, LFO), then the drum-ish extras (pitch envelope, noise) and the mix.
+// One track's sound: FM (algorithm, four operators), analog (saws and sub,
+// filter, LFO), a plucked string or a struck bar, then the drum-ish extras
+// (pitch envelope, noise) and the mix.
 import { ALGOS, OPS, P, LFO_DIV_LABELS } from "../engine/params.ts";
 import type { TrackDoc } from "../project.ts";
 import { SOUNDS, type Sound } from "../sounds.ts";
@@ -22,16 +23,18 @@ export function PatchEditor(props: {
   const { track: t, onParam } = props;
   const p = t.params;
   const algo = ALGOS[p[P.ALGO] | 0];
-  const analog = p[P.MODE] >= 0.5;
+  const mode = Math.round(p[P.MODE]);
+  const fm = mode === 0;
   const machine = machineVoice(t);
   return (
     <section className="patch" style={{ "--track": props.color } as React.CSSProperties} aria-label={`${t.name} sound`}>
       <header className="patch-head">
-        <h2>{t.name} <span className="dim">· {analog ? "analog" : "4-op FM"}</span></h2>
+        <h2>{t.name} <span className="dim">· {VOICES[mode].role}</span></h2>
         {props.head}
         <div className="seg" role="radiogroup" aria-label="Voice">
-          <button role="radio" aria-checked={!analog} className={analog ? "" : "on"} onClick={() => onParam(P.MODE, 0)}>FM</button>
-          <button role="radio" aria-checked={analog} className={analog ? "on" : ""} onClick={() => onParam(P.MODE, 1)}>Analog</button>
+          {VOICES.map((x, i) => (
+            <button key={x.name} role="radio" aria-checked={mode === i} className={mode === i ? "on" : ""} title={x.role} onClick={() => onParam(P.MODE, i)}>{x.name}</button>
+          ))}
         </div>
         <label className="field inline"><span className="silk">Sound</span>
           <select value="" onChange={(e) => { const x = SOUNDS[Number(e.currentTarget.value)]; if (x) props.onSound(x); }}>
@@ -52,7 +55,7 @@ export function PatchEditor(props: {
 
       {machine && <MachineKnobs voice={machine} p={p} onParam={onParam} />}
 
-      {analog ? <AnalogVoice p={p} onParam={onParam} /> : <>
+      {mode === 1 ? <AnalogVoice p={p} onParam={onParam} /> : mode >= 2 ? <ModelVoice p={p} bar={mode === 3} onParam={onParam} /> : <>
       <div className="algos" role="radiogroup" aria-label="Algorithm">
         {ALGOS.map((a, i) => (
           <button key={a.name} role="radio" aria-checked={(p[P.ALGO] | 0) === i}
@@ -82,12 +85,12 @@ export function PatchEditor(props: {
 
       <div className="voice">
         <fieldset className="op">
-          <legend><span className="silk">{analog ? "Pitch" : "Op 4 feedback · pitch"}</span></legend>
-          {!analog && <Slider label="Feedback" index={P.FEEDBACK} value={p[P.FEEDBACK]} onChange={(v) => onParam(P.FEEDBACK, v)} />}
+          <legend><span className="silk">{fm ? "Op 4 feedback · pitch" : "Pitch"}</span></legend>
+          {fm && <Slider label="Feedback" index={P.FEEDBACK} value={p[P.FEEDBACK]} onChange={(v) => onParam(P.FEEDBACK, v)} />}
           <Slider label="Pitch drop" index={P.PITCH_AMT} value={p[P.PITCH_AMT]} unit="st" onChange={(v) => onParam(P.PITCH_AMT, v)} />
           <Slider label="Pitch time" index={P.PITCH_DECAY} value={p[P.PITCH_DECAY]} log unit="s" onChange={(v) => onParam(P.PITCH_DECAY, v)} />
         </fieldset>
-        {!analog && <fieldset className="op">
+        {fm && <fieldset className="op">
           <legend><span className="silk">LFO</span> <span className="role">on mod depth</span></legend>
           <Lfo p={p} onParam={onParam} />
           <Slider label="To depth" index={P.LFO_CUT} value={p[P.LFO_CUT]} onChange={(v) => onParam(P.LFO_CUT, v)} />
@@ -185,6 +188,39 @@ function AnalogVoice({ p, onParam }: { p: number[]; onParam(i: number, v: number
         <Lfo p={p} onParam={onParam} />
         {s("To cutoff", P.LFO_CUT)}
         {s("To pitch", P.LFO_PITCH)}
+      </fieldset>
+    </div>
+  );
+}
+
+const VOICES = [
+  { name: "FM", role: "4-op FM" },
+  { name: "Analog", role: "analog" },
+  { name: "String", role: "plucked string" },
+  { name: "Bar", role: "struck bar" },
+];
+
+/** The plucked string and the struck bar (params.ts MODE 2, 3): op 1's decay and release are how long it rings. */
+function ModelVoice({ p, bar, onParam }: { p: number[]; bar: boolean; onParam(i: number, v: number): void }) {
+  const s = (label: string, i: number, extra: { log?: boolean; unit?: string; format?: (v: number) => string } = {}) =>
+    <Slider label={label} index={i} value={p[i]} {...extra} onChange={(v) => onParam(i, v)} />;
+  const pct = (v: number) => `${Math.round(v * 100)}%`;
+  return (
+    <div className="ops">
+      <fieldset className="op carrier">
+        <legend><span className="silk">{bar ? "Bar" : "String"}</span> <span className="role">{bar ? "four modes, rung by a mallet" : "a delay line, plucked"}</span></legend>
+        {s("Level", P.level(0))}
+        {s(bar ? "Mallet" : "Pick", P.CUTOFF, { format: (v) => (v < 0.35 ? `soft ${pct(v)}` : v > 0.7 ? `hard ${pct(v)}` : pct(v)) })}
+        {s("Top rings", P.RES, { format: (v) => (v < 0.35 ? (bar ? "wood" : "nylon") : v > 0.7 ? (bar ? "metal" : "steel") : pct(v)) })}
+        {bar
+          ? <Choice label="Bar" value={p[P.WAVE] >= 0.5 ? 1 : 0} names={["Tuned", "Free"]} onPick={(v) => onParam(P.WAVE, v)}
+            title="Tuned: overtones cut to two octaves and three octaves and a third up, as a marimba's or vibraphone's. Free: the plain bar's ratios, as a glockenspiel's" />
+          : s("Pick point", P.DETUNE, { format: (v) => (v < 0.15 ? "at the bridge" : v > 0.85 ? "the middle" : pct(v)) })}
+      </fieldset>
+      <fieldset className="op carrier">
+        <legend><span className="silk">Ring</span> <span className="role">to silence (60 dB down)</span></legend>
+        {s("Held", P.decay(0), { log: true, unit: "s" })}
+        {s("Let go", P.release(0), { log: true, unit: "s" })}
       </fieldset>
     </div>
   );
