@@ -1,8 +1,10 @@
 // The gallery: sixteen of the roster at a time, standing in a 4 × 4 grid at their fight size, each in its own
 // beast, facing the camera. For judging the art as a set: does each read from
-// its silhouette, and do the sizes make sense next to each other? `?gallery=<page>` opens it (pages 0-3).
+// its silhouette, and do the sizes make sense next to each other? `?gallery=<page>` opens it (pages 0-3); `&detail=1` or
+// `2` stands each beast's lower-detail baked copy (baked.ts) instead, to judge the copies the world draws far off.
 import * as THREE from "three";
 import { loadBeast, Puppet, reloadBeast, type Beast } from "./beasts.ts";
+import type { Detail } from "./baked.ts";
 import { clamp } from "@rustybuns/util";
 import { FX_AMOUNT, FX_TIME } from "./effects.ts";
 import { tierOf } from "./tiers.ts";
@@ -12,7 +14,7 @@ import { newMatch, type Fighter } from "./sim.ts";
 export const PAGE = 16;
 const SPACING = 4.2;
 
-export function gallery(scene: THREE.Scene, camera: THREE.PerspectiveCamera, roster: Creature[], page: number) {
+export function gallery(scene: THREE.Scene, camera: THREE.PerspectiveCamera, roster: Creature[], page: number, detail: Detail = 0) {
   const group = new THREE.Group(), stands: Stand[] = [];
   let dark = false;
   const FOV = camera.fov;
@@ -25,7 +27,7 @@ export function gallery(scene: THREE.Scene, camera: THREE.PerspectiveCamera, ros
     f.yaw = Math.PI / 4; // three-quarter: half profile, half toward the camera
     const stand: Stand = { id: c.id, f, p: null, beast: null, hidden: false };
     stands.push(stand);
-    pending.push(loadBeast(c.id).then((beast) => put(stand, beast, c.archetype, c.fields, FX_AMOUNT[tierOf(c.id)])).catch(() => {}));
+    pending.push(loadBeast(c.id, "", detail).then((beast) => put(stand, beast, c.archetype, c.fields, FX_AMOUNT[tierOf(c.id)])).catch(() => {}));
   });
   function put(stand: Stand, beast: Beast | null, archetype: Creature["archetype"], fields: Creature["fields"], fx = 1) {
     if (!beast || !group.parent) return;
