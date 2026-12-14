@@ -1,5 +1,5 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
-import { chromePath, launchChrome, load, openTab, startVite, waitFor } from "../../../scripts/chrome.ts";
+import { chromePath, launchChrome, load, openTab, startVite, waitFor } from "./chrome-kit.ts";
 import { loadJourney, newJourney } from "../src/journey.ts";
 import { due, GuideBook, GUIDES, mark, type Cue } from "../src/guides.ts";
 

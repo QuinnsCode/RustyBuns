@@ -6,7 +6,7 @@
 import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
 import { check, obj, str } from "@rustybuns/util/guard";
 import { newKey } from "@rustybuns/util/token";
-import { chromePath, freePort, launchChrome, load, openTab, startVite, waitFor, type Tab } from "../../../scripts/chrome.ts";
+import { chromePath, freePort, launchChrome, load, openTab, startVite, waitFor, type Tab } from "./chrome-kit.ts";
 import { APP } from "../src/account.ts";
 import { serveEdge } from "../scripts/edge.ts";
 

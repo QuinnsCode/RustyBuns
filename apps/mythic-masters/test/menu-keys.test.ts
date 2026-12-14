@@ -2,7 +2,7 @@
 // game is on the page, New game plays Tape 1, the Book opens and says the job, its five are the next page (the arrows
 // walk the cards, Enter picks, Set out is one press down), and the world keeps the first goal on screen.
 import { expect, setDefaultTimeout, test } from "bun:test";
-import { chromePath, launchChrome, load, openTab, startVite, waitFor } from "../../../scripts/chrome.ts";
+import { chromePath, launchChrome, load, openTab, startVite, waitFor } from "./chrome-kit.ts";
 
 setDefaultTimeout(300_000); // the whole opening by keyboard in headless Chrome (about 120 s on CI)
 

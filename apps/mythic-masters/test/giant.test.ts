@@ -2,7 +2,7 @@
 // fight and the Jersey Devil is drawn several times your size, then its cosmic move goes off and lights the sky.
 // A keeper in the same region stays its own size. The page plays with `?draw=0` (isle-lair.test.ts says why).
 import { expect, setDefaultTimeout, test } from "bun:test";
-import { chromePath, launchChrome, load, openTab, startVite, waitFor } from "../../../scripts/chrome.ts";
+import { chromePath, launchChrome, load, openTab, startVite, waitFor } from "./chrome-kit.ts";
 
 setDefaultTimeout(180_000); // vite serves the game cold, then a fight plays in headless Chrome
 

@@ -6,7 +6,7 @@
 // rather than skip it (a skip still plays a 0.4 s fade, a few frames at the loop's 0.1 s step), so a step takes a frame
 // or two, not a dozen (#4618).
 import { expect, setDefaultTimeout, test } from "bun:test";
-import { chromePath, launchChrome, load, openTab, startVite, waitFor } from "../../../scripts/chrome.ts";
+import { chromePath, launchChrome, load, openTab, startVite, waitFor } from "./chrome-kit.ts";
 import { PACKS } from "../src/packs.ts";
 
 setDefaultTimeout(180_000); // vite serves the game cold, then walks the isle into a lair fight in headless Chrome

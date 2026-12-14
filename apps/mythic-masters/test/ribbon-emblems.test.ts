@@ -2,7 +2,7 @@
 // in satin stitch (src/stitch.ts) in two threads, gold and a pale cream (the beast's horn, the chart's middle fold,
 // half the shield), where a drawn icon was one gold; and the ribbons stay inside a 390 px wide screen.
 import { expect, setDefaultTimeout, test } from "bun:test";
-import { chromePath, launchChrome, load, openTab, startVite, waitFor } from "../../../scripts/chrome.ts";
+import { chromePath, launchChrome, load, openTab, startVite, waitFor } from "./chrome-kit.ts";
 
 setDefaultTimeout(180_000); // vite serves the game cold, then the world loads in headless Chrome
 

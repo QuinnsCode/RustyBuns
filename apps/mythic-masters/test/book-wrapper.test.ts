@@ -3,7 +3,7 @@
 // Every one of them is written inside its page: mythicMasters.overflow() finds no title, line or picture past the paper,
 // on a desk and on a phone.
 import { expect, setDefaultTimeout, test } from "bun:test";
-import { chromePath, launchChrome, load, openTab, startVite, waitFor, type Tab } from "../../../scripts/chrome.ts";
+import { chromePath, launchChrome, load, openTab, startVite, waitFor, type Tab } from "./chrome-kit.ts";
 
 setDefaultTimeout(420_000); // two sizes of the walk and four menus in headless Chrome
 
