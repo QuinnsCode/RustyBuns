@@ -812,7 +812,7 @@ function advance(s: State, inp: Input, level: Level): State {
       // A face is judged over a fixed 10 cm, not this substep: a substep shortens as the slope climbs, so up a rounded foot
       // into a steep side each one rose under STEP / 2 and the board rode the slab's side as a ramp. It must go from flat to
       // wall-steep inside 30 cm: a transition has already curved up by then and is ridden.
-      const rise = h - level.height(px - ux * 0.1, pz - uz * 0.1), sudden = Math.atan(rise / 0.1) >= WALL && level.height(px - ux * 0.3, pz - uz * 0.3) - s.y < STEP / 2;
+      const rise = h - level.height(px - ux * 0.1, pz - uz * 0.1), sudden = Math.atan(rise / 0.1) >= WALL && Math.abs(level.height(px - ux * 0.3, pz - uz * 0.3) - s.y) < STEP / 2; // the board still level with the ground 30 cm back: up a transition that ground is below it
       if ((Math.atan(dh / Math.max(1e-6, Math.abs(run))) >= WALL && dh > STEP / 2) || sudden) { // wall-steep with the back wheels still on the flat, and still rising past a riser: the side of a slab, a face, not a ramp
         const bx = px - ux * 2 * FOOT.halfLen, bz = pz - uz * 2 * FOOT.halfLen, back = (level.height(bx, bz) - level.height(bx - ux * 0.1, bz - uz * 0.1)) / 0.1;
         if (Math.atan(Math.abs(back)) < FLAT && level.height(px + ux * 0.3, pz + uz * 0.3) - h > Math.max(kerb, RISER)) {
