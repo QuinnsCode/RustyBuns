@@ -25,7 +25,7 @@ export const oldFaithful: ParkSpec = {
     // the viewing boardwalk round the geyser
     { parts: [boardwalk({ x: -180, z: 50, yaw: E }, { len: 50, rail: "right", name: "geyser boardwalk" })] },
     { parts: [rollers({ x: -60, z: 120, yaw: E }, { w: 8, n: 5, period: 7, h: 0.8 })] },
-    { parts: [fallenLog({ x: 60, z: 110, yaw: E }, { len: 16, r: 0.8 }), fallenLog({ x: 60, z: 122, yaw: E }, { len: 12, r: 0.6 })] },
+    { parts: [fallenLog({ x: 60, z: 110, yaw: E }, { len: 16, r: 0.35 }), fallenLog({ x: 60, z: 122, yaw: E }, { len: 12, r: 0.35 })] },
     { parts: [bowl({ x: -17, z: 75 }, { w: 44, d: 32, h: 3.5, deck: 4 })] },
     { parts: [flatBar({ x: -150, z: 20, yaw: E }, { len: 14 }), flatBar({ x: -125, z: 20, yaw: E }, { len: 14 })] },
     { parts: [stairSet({ x: -100, z: 20, yaw: E }, { w: 8, steps: 6, rise: 0.25, run: 0.9 }), funbox({ x: -70, z: 20, yaw: E }, { w: 10, d: 24, h: 1.2, ramp: 7 })] },

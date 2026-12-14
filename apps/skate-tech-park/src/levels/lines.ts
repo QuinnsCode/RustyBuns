@@ -12,7 +12,7 @@ type Beat = { make: (at: At) => Part; len: number; exit: number };
 export const BEATS = {
   kicker: { make: (at) => kicker(at, { w: 3, d: 3, h: 1 }), len: 4.5, exit: 14 },
   bar: { make: (at) => flatBar(at, { len: 6 }), len: 9, exit: 11 },
-  rail: { make: (at) => handrail(at, { len: 8, y: 0.9 }), len: 12, exit: 11 },
+  rail: { make: (at) => handrail(at, { len: 8, y: 0.3 }), len: 12, exit: 11 }, // 0.6 m: the measured pop comes down onto it
   railLine: { make: (at) => railLine(at, { line: "kink", len: 16 }), len: 24, exit: 10 },
   ledge: { make: (at) => ledge(at, { len: 8 }), len: 12, exit: 10 },
   manualPad: { make: (at) => manualPad(at), len: 7.5, exit: 10 },

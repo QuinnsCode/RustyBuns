@@ -128,4 +128,9 @@ if (import.meta.main) {
     for (const g of r.goals) console.log(`  goal ${g}`);
     for (const p of r.punch) console.log(`  PUNCH ${p}`);
   }
+  if (!json && rides.length > 1) {
+    const sum = (k: "grinds" | "bails" | "tricks" | "manuals") => rides.reduce((n, r) => n + r[k], 0);
+    console.log(`\nALL ${rides.length} parks: ${sum("grinds")} grinds, ${sum("bails")} bails, ${sum("tricks")} tricks, ${sum("manuals")} manuals, ${rides.filter((r) => !r.grinds).length} with no grind`);
+  }
+  process.exit(0); // the loaded parks keep the event loop alive, so a run that has printed would never end (and holds a builder slot)
 }
