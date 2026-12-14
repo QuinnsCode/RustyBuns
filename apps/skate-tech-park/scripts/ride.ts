@@ -120,7 +120,7 @@ export function ride(l: ParkLevel, spawns = l.spawns.length): Ride {
 
 if (import.meta.main) {
   const only = process.argv.slice(2).find((a) => !a.startsWith("--")), json = process.argv.includes("--json");
-  const rides = [];
+  const rides: Ride[] = [];
   for (const e of LEVELS.filter((e) => e.id !== "plaza" && (!only || e.id === only))) rides.push(ride((await e.load()) as ParkLevel));
   if (json) console.log(JSON.stringify(rides, null, 2));
   else for (const r of rides) {

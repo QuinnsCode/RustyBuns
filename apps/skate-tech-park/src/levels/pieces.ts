@@ -338,7 +338,7 @@ export const rockRidge = (at: At, o: { len?: number; w?: number; h?: number; nam
 
 /** A flat-topped slab of granite on a sloped skirt, with a ledge along each long edge of its top: a rock box to ollie onto and slide. */
 export const rockSlab = (at: At, o: { w?: number; d?: number; h?: number; name?: string } = {}): Part => {
-  const { name = "rock slab" } = o, w = (o.w ?? 5) * K, d = (o.d ?? 9) * L, h = (o.h ?? 0.7) * K, e = 0.2, x = w / 2 * (1 - e * 2);
+  const { name = "rock slab" } = o, w = (o.w ?? 5) * K, d = (o.d ?? 9) * L, h = (o.h ?? 0.7) * K, e = 0.2 * Math.min(1, h / 1.4), x = w / 2 * (1 - e * 2); // a lower slab gets a narrower skirt: its side stays a face as steep as the 1.4 m one, not a kicker
   return part({
     pieces: [shape("ramp", name, at, w, d, (lx, lz) => h * smooth(Math.min(1 - Math.abs(lx) / (w / 2), 1 - Math.abs(lz) / (d / 2)) / e))],
     rails: [-x, x].map((lx) => bar("ledge", at, lx, -d / 2 * (1 - e * 2), lx, d / 2 * (1 - e * 2), h)),
