@@ -18,7 +18,7 @@ import { clamp, esc } from "@rustybuns/util";
 import { field as arg, check, obj, oneOf, str } from "@rustybuns/util/guard";
 import { buildArena, crowdOf, floorOf, gradeOf, SKINS, tickArena, type Skin } from "./arena.ts";
 import { beastSources, forgetBeast, loadBeast, Puppet } from "./beasts.ts";
-import { useBaked } from "./baked.ts";
+import { DETAILS, useBaked, type Detail } from "./baked.ts";
 import { bot, type Bot } from "./bot.ts";
 import { DEFAULT_FEEL, FEELS, temper } from "./opener.ts";
 import { DEFAULT_GAP, GAP_TAKES, gapLine, gapTag } from "./gap.ts";
@@ -2737,13 +2737,13 @@ function frame(now: number) {
 }
 if (!arena) { const look = ALL_SKINS[skinSel.value] ?? SKINS.stadium!; arena = buildArena(scene, look); setGrade(look); }
 // The gallery (src/gallery.ts): a page of 16 beasts standing in a grid, names in the HUD in the same order.
-let shelf: ReturnType<typeof gallery> | null = null, shelfPage = 0;
-function showGallery(page: number) {
-  shelfPage = page; crowdView = false;
+let shelf: ReturnType<typeof gallery> | null = null, shelfPage = 0, shelfDetail: Detail = 0;
+function showGallery(page: number, detail: Detail = shelfDetail) {
+  shelfPage = page; shelfDetail = detail; crowdView = false;
   shelf?.dispose();
   for (const o of [...models, ...puppets.map((p) => p?.group)]) if (o) scene.remove(o);
   m = null; world.hide(); moveFx.clear();
-  shelf = gallery(scene, camera, ROSTER, page);
+  shelf = gallery(scene, camera, ROSTER, page, detail);
   pages.show(null); $("#hud").hidden = false;
   $("#hud").innerHTML = `<div class="shelf">${shelf.names.map((n) => `<span>${esc(n)}</span>`).join("")}</div>`;
 }
@@ -2778,7 +2778,7 @@ else if (params.get("crowd") !== null) showCrowd(params.get("crowd") || null);
 else if (params.get("gallery") !== null) {
   mountAgent({ shelf: () => shelf, page: () => shelfPage, pages: Math.ceil(ROSTER.length / PAGE), show: showGallery });
   mountPalette();
-  showGallery(clamp(Number(params.get("gallery")) || 0, 0, Math.ceil(ROSTER.length / PAGE) - 1));
+  showGallery(clamp(Number(params.get("gallery")) || 0, 0, Math.ceil(ROSTER.length / PAGE) - 1), DETAILS.find((d) => String(d) === params.get("detail")) ?? 0);
 }
 else if (params.get("faction") && stepOf(params.get("faction")!)) jumpToStage(params.get("faction")!);
 else if (params.get("world") === "1") { const a = STARTERS.find((s) => s === params.get("a")) ?? STARTERS[0]; if (!journey && params.get("a")) { journey = newJourney([a, ...STARTERS.filter((s) => s !== a)].slice(0, PICKS)); saveJourney(); enterWorld(); } else comeBack(); }
@@ -2977,8 +2977,8 @@ Object.assign(window, {
     /** The stadium crowd (src/crowd.ts): `state()` (people, cast, draw calls, clips, what's playing), `show(clip)` the stands up close doing one take,
      * `play(clip | null)` every seat doing it (null: their own, on a cheer), `cheer(0..1)` as if a hit landed. */
     crowd: { state: () => crowdOf(arena)?.state() ?? null, show: (clip: string | null = null) => showCrowd(clip), play: (clip: string | null) => crowdOf(arena)?.play(clip) ?? false, cheer: (n = 1) => crowdOf(arena)?.cheer(n) },
-    /** Page `n` (0-3) of the roster standing in a 4 x 4 grid, to judge the art as a set. */
-    gallery: (n: number) => showGallery(n),
+    /** Page `n` (0-3) of the roster standing in a 4 x 4 grid, to judge the art as a set; `detail` 1 or 2 stands the lower-detail baked copies. */
+    gallery: (n: number, detail: Detail = 0) => showGallery(n, detail),
     /** The open gallery page (its beasts, `focus(id, view)`, `silhouette(on)`), for a harness without WebMCP. */
     shelf: () => shelf,
     /** The bestiary of cards; `false` closes it. Each card's \`data-show\` says which picture is up. */
