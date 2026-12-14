@@ -3,10 +3,11 @@
 // and desktop sizes is front-door.test.ts.
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, openTab, until as pageUntil } from "../../../scripts/chrome.ts";
-import { chrome, hasChrome, useBrowser, vite } from "./browser-kit.ts";
+import { chrome, hasChrome, noDraws, useBrowser, vite } from "./browser-kit.ts";
 import { DEMOS, DOOR, FLOWS, LESSONS, PATHS, SECTORS, pathOf, type PathId } from "../src/paths.ts";
 
-// the gear room and the jam room are 3D scenes, drawn in software on CI's runners
+// the gear room and the jam room are 3D scenes, drawn in software on CI's runners; nothing here reads their pixels, so each
+// tab's WebGL draws do nothing (browser-kit's noDraws), across every page it loads
 setDefaultTimeout(300_000); // walks each of nine cards in headless Chrome
 useBrowser();
 
@@ -32,6 +33,7 @@ const FIRST: Record<PathId, { ready: string; back: string }> = {
 test.skipIf(!hasChrome)("Studio opens from its card on the field and a listed link opens that app", async () => {
   const tab = await openTab(chrome.cdp, { w: 375, h: 740 }, true);
   try {
+    await noDraws(tab);
     await load(chrome.cdp, tab, `${vite.url}${DOOR.slice(1)}`, 0);
     await until(tab, "!!window.qdoor");
     await tab.eval(`document.querySelector('.lane[data-lane="studio"] button').click()`);
@@ -44,6 +46,7 @@ test.skipIf(!hasChrome)("Studio opens from its card on the field and a listed li
 test.skipIf(!hasChrome)("each card opens on its first step and leads back", async () => {
   const tab = await openTab(chrome.cdp, { w: 1280, h: 800 });
   try {
+    await noDraws(tab);
     // the paths are what's checked, not the picture: this browser keeps low quality, as Q would, so the jam room
     // isn't drawn on high in software GL (83 s to load on the builder, past the wait below)
     await load(chrome.cdp, tab, `${vite.url}${DOOR.slice(1)}`, 0);
@@ -65,6 +68,7 @@ test.skipIf(!hasChrome)("each card opens on its first step and leads back", asyn
 test.skipIf(!hasChrome)("someone new: the demo picker offers four apps, an agent reads the door in words, and Studio's start sits them at the keys", async () => {
   const tab = await openTab(chrome.cdp, { w: 375, h: 740 }, true);
   try {
+    await noDraws(tab);
     await load(chrome.cdp, tab, `${vite.url}${DOOR.slice(1)}`, 0);
     await tab.eval(`localStorage.setItem("qollab-studio:quality", "low")`);
     await until(tab, "!!window.qdoor");
@@ -101,6 +105,7 @@ test.skipIf(!hasChrome)("someone new: the demo picker offers four apps, an agent
 test.skipIf(!hasChrome)("a lesson's link on Learn's card starts that lesson: a room with no form, and Enter puts its card up", async () => {
   const tab = await openTab(chrome.cdp, { w: 1280, h: 800 });
   try {
+    await noDraws(tab);
     await load(chrome.cdp, tab, `${vite.url}${DOOR.slice(1)}`, 0);
     await until(tab, "!!window.qdoor");
     await tab.eval(`document.querySelector('.lane a[data-lesson="voice"]').click()`);
