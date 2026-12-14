@@ -21,6 +21,9 @@ cd "$home/src"
 git checkout -q main
 git pull -q --ff-only origin main
 bun install --frozen-lockfile --silent
+# steer v2 (#7053): train on the history the office Mac's last `steer --sync` copied here (STEER_BOB=1 there); it
+# fetches ~/.rustybuns/steer-model.json back on its next sync. A failed train never stops the builds.
+if [ -f "$HOME/.rustybuns/steer.sqlite" ]; then bun scripts/steer.ts --train || echo "steer --train failed"; fi
 bun scripts/builder-nightly.ts
 exit
 }
