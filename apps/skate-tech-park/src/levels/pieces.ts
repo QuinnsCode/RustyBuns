@@ -164,7 +164,7 @@ export const boardwalk = (at: At, o: { len?: number; w?: number; h?: number; rai
 
 /** A park bench: a low seat to ollie onto and a ledge down each side to grind. */
 export const parkBench = (at: At, o: { len?: number; name?: string } = {}): Part => {
-  const { name = "bench" } = o, len = (o.len ?? 4) * L, w = 0.7 * K, h = 0.55 * K;
+  const { name = "bench" } = o, len = (o.len ?? 4) * L, w = 0.7 * K, h = 0.35 * K; // a seat the measured pop (apex about 0.95 m) clears with room
   return part({
     pieces: [{ ...piece("box", name, at.x, at.z, at.yaw ?? 0, w, len, h, h), look: { kind: "bench" } as Look }],
     rails: [bar("ledge", at, -w / 2, -len / 2, -w / 2, len / 2, h), bar("ledge", at, w / 2, -len / 2, w / 2, len / 2, h)],
