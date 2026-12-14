@@ -65,6 +65,9 @@ async function wayIn(tab: Awaited<ReturnType<typeof openTab>>, w: number, h: num
   expect(settings.x + settings.w).toBeLessThanOrEqual(w);
   // the tops go on their own stands: on the sesh, for everyone
   await page(`([...document.querySelectorAll("#set-tops button")].find((b) => b.textContent === "Their own stands").click(), 1)`);
+  // the room moves the rig onto them: it reloads onto ?tops=stands (main.ts rigOver), and Settings there shows the pick
+  await until(tab, `new URLSearchParams(location.search).get("tops") === "stands" && !!window.qjam && !document.getElementById("door-room").hidden`, "the room on its tops' stands", 60_000);
+  await page(`(document.getElementById("settings-open").click(), 1)`);
   expect(await page<string | undefined>(`qjam.settings().setup.tops`)).toBe("stands");
   expect(await page<string[]>(`[...document.querySelectorAll("#set-tops [aria-pressed=true]")].map((b) => b.textContent)`)).toEqual(["Their own stands"]);
   // who can come in: anyone with the link, until the owner sets a password

@@ -34,7 +34,7 @@ test.skipIf(!hasChrome)("a night on the club players: scratch, nudge, CD mode, c
     const w = await centre(".dj-a .dj-wheel"), steps = 16, r = w.r * at, a0 = -Math.PI / 2, t0 = Date.now() / 1000;
     await mouse("mousePressed", w.x + Math.cos(a0) * r, w.y + Math.sin(a0) * r, t0);
     await down?.();
-    for (let i = 1; i <= steps; i++) { const a = a0 + (turns * 2 * Math.PI * i) / steps; await mouse("mouseMoved", w.x + Math.cos(a) * r, w.y + Math.sin(a) * r, t0 + i / 100); await Bun.sleep(10); }
+    for (let i = 1; i <= steps; i++) { const a = a0 + (turns * 2 * Math.PI * i) / steps; await mouse("mouseMoved", w.x + Math.cos(a) * r, w.y + Math.sin(a) * r, t0 + i / 100); }
     await during?.();
     await mouse("mouseReleased", w.x + Math.cos(a0 + turns * 2 * Math.PI) * r, w.y + Math.sin(a0 + turns * 2 * Math.PI) * r, t0 + steps / 100 + 0.2);
   };
