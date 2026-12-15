@@ -3,6 +3,7 @@
 //
 //   bun scripts/ci-apps.ts test <base-ref>     apps a PR touched (all of them if the CI pipeline itself changed;
 //                                              code under packages/ also runs the apps that import it (packageUsers),
+//                                              only their test files and pages that reach it (testsReaching),
 //                                              and a crate under native/crates/ the apps that depend on it (crateUsers);
 //                                              packages/ or the lockfile moving runs bun test packages, and every
 //                                              other app waits for the hourly ring), whether .claude/ moved
@@ -37,7 +38,7 @@ type App = {
 };
 
 import { shard } from "../apps/codesplitter/scripts/ester.ts";
-import { check, num, obj, opt, raw, rec, str } from "../packages/util/src/guard.ts";
+import { check, num, obj, opt, rec, str } from "../packages/util/src/guard.ts";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { appDir, appDirs, appOf, upFrom } from "./app-dirs.ts";
@@ -190,8 +191,11 @@ export const groups = (apps: string[], size = GROUP) =>
 
 // An app's lanes (one when its suite is small), each failing fast with the `changed` test files (repo-relative) first.
 // A one-lane suite keeps its own command unless the PR changed one of its test files, which then has to be named first.
-async function shardedTests(app: string, test: string, n: number, changed = new Set<string>()): Promise<{ test: string; ms: number }[]> {
-  const files = await weighed(app, test), mine = (name: string) => changed.has(`${appDir(app)}/${name}`);
+// With `only` (the files a package change reaches, testsReaching) the lanes run those files and no others.
+async function shardedTests(app: string, test: string, n: number, changed = new Set<string>(), only?: Set<string>): Promise<{ test: string; ms: number }[]> {
+  const files = (await weighed(app, test)).filter((f) => !only || only.has(f.name)), mine = (name: string) => changed.has(`${appDir(app)}/${name}`);
+  if (!files.length) return [];
+  if (only) return laneCommands(test, files, oneLane(APPS[app] ?? { test }, files) ? 1 : n, mine);
   if (!oneLane(APPS[app] ?? { test }, files)) return laneCommands(test, files, n, mine);
   return files.some((f) => mine(f.name)) ? laneCommands(test, files, 1, mine) : [{ test: bail(test), ms: sum(files) }];
 }
@@ -200,8 +204,9 @@ async function shardedTests(app: string, test: string, n: number, changed = new 
 // runs (#6640); two, since how-to-play.test.ts alone is a third of the suite.
 export const SCRIPTS = { test: "bun test ./scripts", shards: 2, times: "scripts/test-times.json" };
 /** The scripts job's lanes, each failing fast with the PR's `changed` test files (repo-relative) first. */
-export async function scriptLanes(changed = new Set<string>()) {
-  const lanes = laneCommands(SCRIPTS.test, await weighed("scripts", SCRIPTS.test, ".", SCRIPTS.times), SCRIPTS.shards, (f) => changed.has(f));
+export async function scriptLanes(changed = new Set<string>(), only?: Set<string>) {
+  const files = (await weighed("scripts", SCRIPTS.test, ".", SCRIPTS.times)).filter((f) => !only || only.has(f.name));
+  const lanes = laneCommands(SCRIPTS.test, files, SCRIPTS.shards, (f) => changed.has(f));
   return { include: lanes.map(({ test }, i, all) => ({ test, shard: `${i + 1}/${all.length}` })) };
 }
 const filters = (apps: string[]) => apps.map((n) => `--filter ./${appDir(n)}`).join(" ");
@@ -254,22 +259,14 @@ export function crateUsers(changed: string[], root = join(import.meta.dir, "..")
   return [...found].sort();
 }
 
-export const packageUsers = (changed: string[], root = join(import.meta.dir, "..")): string[] => reachers(changed, appDirs(root), root);
-
-// The package folders whose tests a PR runs (#8058 ran all 1,171 package tests for a change to two of them): each
-// package with a changed file of its own, and each whose code reaches a changed package file by imports, as for apps.
-// A lockfile or root dependency bump runs none of them here; the hourly ring sweeps those, as it does for apps.
-export function packageTests(changed: string[], root = join(import.meta.dir, "..")): string[] {
-  const dirs = new Map(readdirSync(join(root, "packages"), { withFileTypes: true }).flatMap((e): [string, string][] =>
-    e.isDirectory() && existsSync(join(root, "packages", e.name, "package.json")) ? [[e.name, `packages/${e.name}`]] : []));
-  const own = [...dirs].flatMap(([n, d]) => changed.some((f) => f.startsWith(`${d}/`)) ? [n] : []);
-  return [...new Set([...own, ...reachers(changed.filter((f) => f.startsWith("packages/")), dirs, root)])].sort().map((n) => `./packages/${n}`);
-}
-
-function reachers(changed: string[], dirs: Map<string, string>, root: string): string[] {
+// One import walk over a PR's changed shared code: the changed package files and root scripts it looks for, and
+// whether a set of entry files reaches one of them by imports, however far. Its reads are cached, so one walk serves
+// every app, package and test file of a plan. An .html page counts as code too: its "/src/main.ts" names a file
+// under the page's own folder (the vite root), as its "./" and "../" ones name files beside it.
+export function importWalk(changed: string[], root = join(import.meta.dir, "..")) {
   const packaged = new Set(changed.filter((f) => f.startsWith("packages/") && sharedCode(f)));
   const scripts = new Set(changed.filter((f) => f.startsWith("scripts/") && CODE.test(f)));
-  if (!packaged.size && !scripts.size) return [];
+  const any = new Set([...packaged, ...scripts]);
   const isFile = (f: string) => !!statSync(join(root, f), { throwIfNoEntry: false })?.isFile();
   const exported = new Map<string, Record<string, string>>();
   // "@rustybuns/util/guard" -> the file its package.json exports it as (no install needed: CI's plan job has none).
@@ -287,37 +284,92 @@ function reachers(changed: string[], dirs: Map<string, string>, root: string): s
         return join(dir, tail === undefined ? to : to.replace("*", key.slice(head.length, key.length - tail.length)));
     }
   };
+  const texts = new Map<string, string>();
+  const text = (file: string) => texts.get(file) ?? (texts.set(file, isFile(file) ? readFileSync(join(root, file), "utf8") : ""), texts.get(file)!);
   const seen = new Map<string, string[]>();
   const imports = (file: string) => {
     let found = seen.get(file);
     if (found) return found;
     seen.set(file, found = []);
-    for (const [, spec] of readFileSync(join(root, file), "utf8").matchAll(SPECIFIER)) {
-      const to = spec!.startsWith("@") ? fromPackage(spec!) : join(dirname(file), spec!);
+    const specs = [...text(file).matchAll(SPECIFIER)].map((m) => m[1]!);
+    if (file.endsWith(".html")) specs.push(...[...text(file).matchAll(/["'](\/[\w@][^"'\s?#]*)/g)].map((m) => `.${m[1]}`));
+    for (const spec of specs) {
+      const to = spec.startsWith("@") ? fromPackage(spec) : join(dirname(file), spec);
       if (!to) continue;
       // A deleted or renamed module is in `changed` but not on disk: whoever still names it is broken, so it counts.
-      const hit = [to, `${to}.ts`, `${to}.tsx`, `${to}.js`, `${to}/index.ts`, to.replace(/\.js$/, ".ts")].find((c) => packaged.has(c) || scripts.has(c) || isFile(c));
+      const hit = [to, `${to}.ts`, `${to}.tsx`, `${to}.js`, `${to}/index.ts`, to.replace(/\.js$/, ".ts")].find((c) => any.has(c) || isFile(c));
       if (hit) found.push(hit);
     }
     return found;
   };
-  const reaches = (dir: string, targets: Set<string>, from: string[]) => {
-    if (!targets.size) return false;
-    const todo = from.map((f) => `${dir}/${f}`);
-    const walked = new Set(todo);
+  /** The files `from` (repo-relative) reach, and whether one of them is in `targets`. */
+  const walk = (from: string[], targets: Set<string> = any) => {
+    const todo = from.map((f) => join(f)), walked = new Set(todo);
+    if (todo.some((f) => targets.has(f))) return { hit: true, walked };
     for (let file = todo.pop(); file; file = todo.pop()) {
       for (const to of imports(file)) {
-        if (targets.has(to)) return true;
+        if (targets.has(to)) return { hit: true, walked };
         if (walked.has(to) || !CODE.test(to) || to.includes("node_modules/") || !isFile(to)) continue;
         walked.add(to);
         todo.push(to);
       }
     }
-    return false;
+    return { hit: false, walked };
   };
-  const code = (dir: string) => [...new Bun.Glob("**/*").scanSync({ cwd: join(root, dir) })].filter((f) => CODE.test(f) && !f.includes("node_modules/"));
-  return dirs.entries().filter(([, dir]) => reaches(dir, packaged, code(dir)) || reaches(dir, scripts, scripts.size ? testFiles("bun test", join(root, dir)) : []))
+  return { root, packaged, scripts, any, isFile, text, walk };
+}
+export type ImportWalk = ReturnType<typeof importWalk>;
+
+export const packageUsers = (changed: string[], root = join(import.meta.dir, "..")): string[] => reachers(importWalk(changed, root), appDirs(root));
+
+// The package folders whose tests a PR runs (#8058 ran all 1,171 package tests for a change to two of them): each
+// package with a changed file of its own, and each whose code reaches a changed package file by imports, as for apps.
+// A lockfile or root dependency bump runs none of them here; the hourly ring sweeps those, as it does for apps.
+export function packageTests(changed: string[], root = join(import.meta.dir, "..")): string[] {
+  const dirs = new Map(readdirSync(join(root, "packages"), { withFileTypes: true }).flatMap((e): [string, string][] =>
+    e.isDirectory() && existsSync(join(root, "packages", e.name, "package.json")) ? [[e.name, `packages/${e.name}`]] : []));
+  const own = [...dirs].flatMap(([n, d]) => changed.some((f) => f.startsWith(`${d}/`)) ? [n] : []);
+  return [...new Set([...own, ...reachers(importWalk(changed.filter((f) => f.startsWith("packages/")), root), dirs)])].sort().map((n) => `./packages/${n}`);
+}
+
+function reachers(w: ImportWalk, dirs: Map<string, string>): string[] {
+  const root = w.root;
+  if (!w.any.size) return [];
+  const code = (dir: string) => [...new Bun.Glob("**/*").scanSync({ cwd: join(root, dir) })].flatMap((f) => CODE.test(f) && !f.includes("node_modules/") ? [join(dir, f)] : []);
+  return dirs.entries().filter(([, dir]) => (w.packaged.size && w.walk(code(dir), w.packaged).hit) || (w.scripts.size && w.walk(testFiles("bun test", join(root, dir)).map((f) => join(dir, f)), w.scripts).hit))
     .map(([id]) => id).toArray();
+}
+
+// The test files in `dir` (repo-relative; "." for the root scripts) a shared-code change reaches (#8066), of `files`,
+// the suite's own (relative to `dir`). An app that runs only because it imports a changed package file runs these, not
+// its whole suite: fm-daw's 886 tests for a one-module change in @rustybuns/models was a bug to find (#6872). A file runs if
+//   - the PR changed it, or
+//   - it, or a code file or page its text names ("scripts/foo.ts", "jam.html", which a spawn or a page load uses
+//     without importing), reaches a changed file by imports, or
+//   - it is a page test (its walk reaches startVite or launchChrome) and a page it loads reaches one. Its pages are the
+//     .html files its walk names in its app (`${vite.url}jam.html`, paths.ts's DOOR), else every page of the app, and
+//     the dev server's config (vite.config.ts, rustybuns.config.ts) counts with them. A root script's page test always runs.
+// What it can't see (a module built from a name at run time, a folder read) is the hourly ring's, as for apps.
+export function testsReaching(w: ImportWalk, dir: string, files: string[]): string[] {
+  if (!w.any.size) return [];
+  const under = (f: string) => dir === "." || f.startsWith(`${dir}/`);
+  const named = (file: string) => [...w.text(file).matchAll(/[\w@./-]*[\w-]+\.(?:html|[cm]?[jt]sx?)\b/g)].flatMap((m) =>
+    [join(dirname(file), m[0]), join(dir, m[0]), join(m[0])].filter((f) => f !== file && !f.startsWith("..") && w.isFile(f)));
+  let pages: string[] | undefined;
+  const allPages = () => pages ??= [...new Bun.Glob("**/*.html").scanSync({ cwd: join(w.root, dir) })].flatMap((f) => /(^|\/)(node_modules|dist)\//.test(f) ? [] : [join(dir, f)]);
+  const configs = () => [...new Bun.Glob("{vite.config,vite.*.config,rustybuns.config}.{ts,js,mjs}").scanSync({ cwd: join(w.root, dir) })].map((f) => join(dir, f));
+  return files.filter((name) => {
+    const file = join(dir, name);
+    const first = w.walk([file, ...named(file)]);
+    if (first.hit) return true;
+    const walked = [...first.walked];
+    if (!walked.some((f) => /\b(startVite|launchChrome)\b/.test(w.text(f)))) return false;
+    if (dir === ".") return true;
+    const own = new Set(allPages().map((p) => p.split("/").pop()!));
+    const loads = [...new Set(walked.filter(under).flatMap((f) => [...w.text(f).matchAll(/[\w-]+\.html\b/g)].flatMap((m) => own.has(m[0]) ? [m[0]] : [])))];
+    const entries = loads.length ? allPages().filter((p) => loads.includes(p.split("/").pop()!)) : allPages();
+    return w.walk([...entries, ...configs()]).hit;
+  });
 }
 
 // The app folders a test lane checks out (apps.yml's sparse checkout, #5509): its own, its `with` apps and the ones
@@ -392,15 +444,6 @@ async function rowChanges(base: string): Promise<Set<string> | "all"> {
   return apps;
 }
 
-// Root package.json edits to its scripts or version can't break an app; anything else (dependencies,
-// overrides, patches, workspaces) can.
-async function rootDepsChanged(base: string): Promise<boolean> {
-  const strip = (txt: string) => { try { const { scripts, version, ...rest } = check(rec(raw), JSON.parse(txt)) ?? {}; return JSON.stringify(rest); } catch { return txt; } };
-  const mb = (await Bun.$`git merge-base ${base} HEAD`.quiet().nothrow().text()).trim() || base;
-  const before = await Bun.$`git show ${mb}:package.json`.quiet().nothrow().text();
-  return strip(before) !== strip(await Bun.file("package.json").text());
-}
-
 if (cmd === "drop") {
   let names: string[];
   if (arg === "pr") {
@@ -430,17 +473,22 @@ if (cmd === "drop") {
   // dependencies can break any app too, but that sweep is the hourly ring's (desktop-hourly.yml, release rings step 5, #4492).
   const rows = changed.includes("scripts/ci-apps.ts") ? await rowChanges(arg) : new Set<string>();
   const shared = rows === "all" || changed.includes(".github/workflows/apps.yml");
-  const deps = changed.some(sharedCode) || (changed.includes("package.json") && await rootDepsChanged(arg));
   const touched = new Set([...(generatedOnly(changed) ? [] : changed.filter((f) => docRead(f)).flatMap(appsFor)), ...(rows === "all" ? [] : rows)]);
-  const users = new Set([...packageUsers(changed), ...crateUsers(changed)]);
-  const names = Object.keys(APPS).filter((n) => (APPS[n]!.test || APPS[n]!.boot) && (shared || touched.has(n) || users.has(n) || !!APPS[n]!.with?.some((w) => touched.has(w))));
-  const files = new Map(await Promise.all(names.map(async (n) => [n, APPS[n]!.test ? await weighed(n, APPS[n]!.test!) : []] as const)));
+  const walk = importWalk(changed), crates = new Set(crateUsers(changed));
+  const users = new Set([...reachers(walk, appDirs()), ...crates]);
+  const whole = (n: string) => shared || touched.has(n) || crates.has(n) || !!APPS[n]!.with?.some((w) => touched.has(w));
+  // An app that runs only because its imports reach a changed package file or root script runs the test files that
+  // reach it (testsReaching, #8066), and none at all, nor a job, when none do and it has nothing to boot.
+  const only = new Map(Object.keys(APPS).filter((n) => APPS[n]!.test && users.has(n) && !whole(n)).map((n) =>
+    [n, new Set(testsReaching(walk, appDir(n), testFiles(APPS[n]!.test!, appDir(n))))] as const));
+  const names = Object.keys(APPS).filter((n) => (APPS[n]!.test || APPS[n]!.boot) && (whole(n) || users.has(n)) && (APPS[n]!.boot || only.get(n)?.size !== 0));
+  const files = new Map(await Promise.all(names.map(async (n) => [n, APPS[n]!.test ? (await weighed(n, APPS[n]!.test!)).filter((f) => !only.has(n) || only.get(n)!.has(f.name)) : []] as const)));
   const small = names.filter((n) => isSmall(APPS[n]!, files.get(n)!));
   const own = new Set(changed);
   // A group job is one lane too: the apps the PR touched run first, each with its changed test files first (#5920).
   const grouped = await Promise.all(groups(small).filter((g) => g.length > 1).map(async (g) => {
     const order = [...g].sort((a, b) => Number(!touched.has(a)) - Number(!touched.has(b)));
-    const tests = await Promise.all(order.map(async (n) => `${appDir(n)} '${(await shardedTests(n, APPS[n]!.test!, 1, own))[0]!.test}'`));
+    const tests = await Promise.all(order.map(async (n) => `${appDir(n)} '${(await shardedTests(n, APPS[n]!.test!, 1, own, only.get(n)))[0]!.test}'`));
     return {
       app: g.join("+"), dir: ".", up: "", boot: false, slow: "", prep: "", cargo: "", shard: "", minutes: "", filters: filters(g),
       sparse: [...new Set(g.flatMap((n) => sparseDirs(n).split("\n")))].join("\n"), test: `bun scripts/ci-group.ts ${tests.join(" ")}`,
@@ -455,8 +503,8 @@ if (cmd === "drop") {
   const fit = Object.fromEntries(alone.map((n) => [n, wideLanes(want[n]!, files.get(n)!.reduce((t, f) => t + f.ms, 0), planned)]));
   const include = (await Promise.all(alone.map(async (app) => {
     const a = APPS[app]!, row = { ...where(app), boot: !!a.boot, slow: slowRun(a, changed, rows !== "all" && rows.has(app)), prep: a.prep ?? "", cargo: cargo(app), sparse: sparseDirs(app), filters: filters([app]) };
-    const lanes = a.test ? await shardedTests(app, a.test, fit[app]!, own) : [];
-    if (lanes.length < 2) return [{ ...row, test: lanes[0]?.test ?? a.test ?? "", shard: "", minutes: "" }];
+    const lanes = a.test ? await shardedTests(app, a.test, fit[app]!, own, only.get(app)) : [];
+    if (lanes.length < 2) return [{ ...row, test: lanes[0]?.test ?? (only.has(app) ? "" : a.test ?? ""), shard: "", minutes: "" }];
     // Boot and the slow check run once, with the first lane. `minutes` is the lane's planned time, for its hung error.
     return lanes.map(({ test, ms }, i, all) => ({ ...row, boot: row.boot && i === 0, slow: i === 0 ? row.slow : "", test, shard: `${i + 1}/${all.length}`, minutes: (ms / 60_000).toFixed(1) }));
   }))).flat().concat(grouped);
@@ -469,11 +517,17 @@ if (cmd === "drop") {
   // The shared skin test (packages/util/test/skin.test.ts) reads three games' skins and stylesheets (its skin-server.ts
   // GAMES), so a game PR that changes one runs it too: #4210 turned it red on main from an app-only PR.
   out("skins", changed.some((f) => /^apps\/(two-fronts|mythic-masters|skate-tech-park)\/src\/(eqosys|account)\.ts$|^apps\/(two-fronts|skate-tech-park)\/src\/styles\.css$|^apps\/mythic-masters\/src\/tome\.css$/.test(f)));
-  // bun test skips dot directories, so the agent guard hook's tests (.claude/hooks) get their own job.
-  out("hooks", shared || deps || changed.some((f) => f.startsWith(".claude/")));
-  // The root scripts' own tests (SCRIPTS above), and their lanes.
-  out("scripts", shared || deps || changed.some((f) => f.startsWith("scripts/")));
-  out("scriptLanes", await scriptLanes(own));
+  // bun test skips dot directories, so the agent guard hook's tests (.claude/hooks) get their own job: a .claude/ change
+  // runs them, and so does a package file or root script their imports reach (the guard, remote-ci.ts). The root scripts'
+  // own tests (SCRIPTS above) run whole for a pipeline change or a scripts/ file that isn't code, else only the ones a
+  // changed package file or root script reaches (testsReaching), the PR's own test files with them. The lockfile and
+  // the root dependencies are the hourly ring's sweep, as for the apps and the packages.
+  const hooks = ".claude/hooks";
+  out("hooks", shared || changed.some((f) => f.startsWith(".claude/")) || testsReaching(walk, hooks, testFiles("bun test", hooks)).length > 0);
+  const scriptsWhole = shared || changed.some((f) => f.startsWith("scripts/") && !CODE.test(f));
+  const scriptsRun = scriptsWhole ? undefined : new Set(testsReaching(walk, ".", testFiles(SCRIPTS.test, ".")));
+  out("scripts", !scriptsRun || scriptsRun.size > 0);
+  out("scriptLanes", await scriptLanes(own, scriptsRun));
   // The test files this PR adds or changes, space-separated: ci-test-count.ts fails a test there over 80% of its limit.
   console.log(`tests=${changed.filter((f) => /[._](test|spec)\.[cm]?[jt]sx?$/.test(f)).join(" ")}`);
 } else if (cmd === "lanes") {

@@ -1,6 +1,7 @@
 # Everyday app tests, on PRs only: one Linux job per app the PR touched or whose imports reach packages/ code it
 # changed (every app if the pipeline itself changed), plus the packages' own tests when packages/ or the lockfile
-# moved, the agent guard hook's tests when .claude/ moved, and the root scripts' tests when scripts/ moved.
+# moved, the agent guard hook's tests when .claude/ moved, and the root scripts' tests when scripts/ moved. An app, the
+# hooks and the scripts that a package change reaches run only their test files that reach it (ci-apps.ts testsReaching).
 # Every app's suite after a lockfile change is the hourly ring's (desktop-hourly.yml, #4492).
 # An app with boot: true in scripts/ci-apps.ts also builds its dev host and boots it on the local twins.
 # Desktop binaries (smoke rows, bootOn) are built and started hourly by desktop-hourly.yml, not per PR.
