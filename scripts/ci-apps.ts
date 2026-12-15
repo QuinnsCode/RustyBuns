@@ -38,7 +38,7 @@ type App = {
 };
 
 import { shard } from "../apps/codesplitter/scripts/ester.ts";
-import { check, num, obj, opt, raw, rec, str } from "../packages/util/src/guard.ts";
+import { check, num, obj, opt, rec, str } from "../packages/util/src/guard.ts";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { appDir, appDirs, appOf, upFrom } from "./app-dirs.ts";
@@ -335,7 +335,7 @@ export function packageTests(changed: string[], root = join(import.meta.dir, "..
 function reachers(w: ImportWalk, dirs: Map<string, string>): string[] {
   const root = w.root;
   if (!w.any.size) return [];
-  const code = (dir: string) => [...new Bun.Glob("**/*").scanSync({ cwd: join(root, dir) })].filter((f) => CODE.test(f) && !f.includes("node_modules/")).map((f) => join(dir, f));
+  const code = (dir: string) => [...new Bun.Glob("**/*").scanSync({ cwd: join(root, dir) })].flatMap((f) => CODE.test(f) && !f.includes("node_modules/") ? [join(dir, f)] : []);
   return dirs.entries().filter(([, dir]) => (w.packaged.size && w.walk(code(dir), w.packaged).hit) || (w.scripts.size && w.walk(testFiles("bun test", join(root, dir)).map((f) => join(dir, f)), w.scripts).hit))
     .map(([id]) => id).toArray();
 }
@@ -356,7 +356,7 @@ export function testsReaching(w: ImportWalk, dir: string, files: string[]): stri
   const named = (file: string) => [...w.text(file).matchAll(/[\w@./-]*[\w-]+\.(?:html|[cm]?[jt]sx?)\b/g)].flatMap((m) =>
     [join(dirname(file), m[0]), join(dir, m[0]), join(m[0])].filter((f) => f !== file && !f.startsWith("..") && w.isFile(f)));
   let pages: string[] | undefined;
-  const allPages = () => pages ??= [...new Bun.Glob("**/*.html").scanSync({ cwd: join(w.root, dir) })].filter((f) => !/(^|\/)(node_modules|dist)\//.test(f)).map((f) => join(dir, f));
+  const allPages = () => pages ??= [...new Bun.Glob("**/*.html").scanSync({ cwd: join(w.root, dir) })].flatMap((f) => /(^|\/)(node_modules|dist)\//.test(f) ? [] : [join(dir, f)]);
   const configs = () => [...new Bun.Glob("{vite.config,vite.*.config,rustybuns.config}.{ts,js,mjs}").scanSync({ cwd: join(w.root, dir) })].map((f) => join(dir, f));
   return files.filter((name) => {
     const file = join(dir, name);
@@ -366,7 +366,7 @@ export function testsReaching(w: ImportWalk, dir: string, files: string[]): stri
     if (!walked.some((f) => /\b(startVite|launchChrome)\b/.test(w.text(f)))) return false;
     if (dir === ".") return true;
     const own = new Set(allPages().map((p) => p.split("/").pop()!));
-    const loads = [...new Set(walked.filter(under).flatMap((f) => [...w.text(f).matchAll(/[\w-]+\.html\b/g)].map((m) => m[0]).filter((n) => own.has(n))))];
+    const loads = [...new Set(walked.filter(under).flatMap((f) => [...w.text(f).matchAll(/[\w-]+\.html\b/g)].flatMap((m) => own.has(m[0]) ? [m[0]] : [])))];
     const entries = loads.length ? allPages().filter((p) => loads.includes(p.split("/").pop()!)) : allPages();
     return w.walk([...entries, ...configs()]).hit;
   });
