@@ -58,6 +58,7 @@
     "ktx2-encoder": "0.6.0",
     "meshoptimizer": "0.22.0",
     "oxlint": "1.94.0",
+    "psychoscript": "0.18.1",
     "typescript": "^5.9.0"
   },
   "version": "0.1.10",
