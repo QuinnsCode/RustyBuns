@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { homedir } from "node:os";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { blenderLaunch, check, heavy, prCreate, wideScan } from "./guard";
 
 const cwd = "/repo";
@@ -243,4 +244,39 @@ test("tools that send a local file out (browser upload, artifact files and asset
   expect(send("mcp__x__upload_asset", { slug: "s", files: [{ name: "a.json", path: "apps/x/.alchemy/state/prod/w.json" }] })).not.toBeNull();
   expect(send("mcp__claude-artifacts__publish_files", { files: [{ as: "index.html", path: "/repo/index.html" }] })).toBeNull();
   expect(send("mcp__claude-in-chrome__file_upload", { paths: "not a list" })).toBeNull();
+});
+
+// #8087: the image valve turns away a big PNG or JPEG and names the command for a smaller copy
+const pngOf = (w: number, h: number) => {
+  const b = new Uint8Array(33), v = new DataView(b.buffer);
+  b.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  v.setUint32(8, 13); b.set([0x49, 0x48, 0x44, 0x52], 12); v.setUint32(16, w); v.setUint32(20, h);
+  return b;
+};
+// SOI, an APP1 segment to skip, then a baseline SOF0
+const jpegOf = (w: number, h: number) => {
+  const b = new Uint8Array([0xff, 0xd8, 0xff, 0xe1, 0, 4, 1, 2, 0xff, 0xc0, 0, 11, 8, 0, 0, 0, 0, 3, 1, 0x11, 0]);
+  const v = new DataView(b.buffer); v.setUint16(13, h); v.setUint16(15, w);
+  return b;
+};
+test("the image valve sends a big PNG or JPEG to a smaller copy", () => {
+  const dir = mkdtempSync(`${tmpdir()}/img-valve-`);
+  writeFileSync(`${dir}/big.png`, pngOf(2048, 1536));
+  writeFileSync(`${dir}/ok.png`, pngOf(1024, 768));
+  writeFileSync(`${dir}/tall.jpg`, jpegOf(800, 1600));
+  writeFileSync(`${dir}/small.jpeg`, jpegOf(640, 480));
+  writeFileSync(`${dir}/fake.png`, "not an image");
+  const hook = (file_path: string, full = "") => {
+    const stdin = Buffer.from(JSON.stringify({ tool_name: "Read", tool_input: { file_path }, cwd: dir }));
+    const r = Bun.spawnSync(["bun", `${import.meta.dir}/guard.ts`], { stdin, stderr: "pipe", env: { ...process.env, RUSTYBUNS_FULL_IMAGES: full } });
+    return { code: r.exitCode, err: r.stderr.toString() };
+  };
+  const big = hook("big.png");
+  expect(big.code).toBe(2);
+  expect(big.err).toContain("2048x1536");
+  expect(big.err).toContain("sips -Z 1024 big.png --out");
+  expect(hook(`${dir}/tall.jpg`).err).toContain("800x1600");
+  // a Read-only judge can't make the copy, so it opts out
+  expect(hook("big.png", "1").code).toBe(0);
+  for (const f of ["ok.png", "small.jpeg", "fake.png", "missing.png"]) expect(hook(f).code).toBe(0);
 });

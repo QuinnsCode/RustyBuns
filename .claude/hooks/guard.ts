@@ -4,7 +4,7 @@
 // the same things inside `a && b`, `$(...)`, `FOO=1 env`, `git -C dir push`, and Read/Grep paths.
 // A speed bump, not a sandbox: a script the agent writes can still read a file. Exit 2 blocks the
 // call and shows stderr to the agent.
-import { readFileSync } from "node:fs";
+import { closeSync, openSync, readFileSync, readSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, relative, resolve } from "node:path";
 import { valveFile, valveOf } from "../../scripts/remote-ci.ts";
@@ -398,6 +398,40 @@ export function wideRead(cmd: string, cwd: string, root: string, linesOf: (abs: 
   return null;
 }
 
+// The image valve (#8087): an agent reading a PNG or JPEG pays for every pixel up to the model's own limit, and 72% of
+// the images read in Blender and 3D sessions had a long edge over 1,024 px. Turn a big one away with the command that
+// makes a smaller copy to read instead; the file itself, and anything people see in a PR, stays full size.
+export const IMAGE_CAP = 1024;
+/** Width and height from a PNG's IHDR or a JPEG's start-of-frame, or null for anything else. */
+export function imageSize(head: Uint8Array): { w: number; h: number } | null {
+  const v = new DataView(head.buffer, head.byteOffset, head.byteLength);
+  if (head.length >= 24 && v.getUint32(0) === 0x89504e47 && v.getUint32(12) === 0x49484452) return { w: v.getUint32(16), h: v.getUint32(20) };
+  if (head.length < 4 || v.getUint16(0) !== 0xffd8) return null;
+  for (let i = 2; i + 9 <= head.length; ) {
+    if (head[i] !== 0xff) return null;
+    const m = head[i + 1]!;
+    if (m === 0xff) { i++; continue; }
+    // SOF0-15, except DHT (c4), JPG (c8) and DAC (cc)
+    if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return { w: v.getUint16(i + 7), h: v.getUint16(i + 5) };
+    i += 2 + v.getUint16(i + 2);
+  }
+  return null;
+}
+const IMAGE = /\.(png|jpe?g)$/i;
+const headOf = (abs: string): Uint8Array => {
+  try {
+    const fd = openSync(abs, "r");
+    try { const b = new Uint8Array(256 * 1024); return b.subarray(0, readSync(fd, b, 0, b.length, 0)); } finally { closeSync(fd); }
+  } catch { return new Uint8Array(); }
+};
+export function bigImage(file: string, cwd: string, cap = IMAGE_CAP): string | null {
+  if (!IMAGE.test(file)) return null;
+  const size = imageSize(headOf(resolve(cwd, file.replace(/^~(?=\/|$)/, homedir()))));
+  if (!size || Math.max(size.w, size.h) <= cap) return null;
+  const copy = `<scratch folder>/${basename(file).replace(IMAGE, "")}-${cap}.${basename(file).split(".").pop()}`;
+  return `the image valve: ${file} is ${size.w}x${size.h}, and the pixels past ${cap} px cost image tokens on this turn and every later one. Read a smaller copy: \`sips -Z ${cap} ${file} --out ${copy}\` (macOS; elsewhere \`magick ${file} -resize ${cap}x${cap}\\> ${copy}\`), then Read that; for fine detail, crop instead (\`sips -c <h> <w>\`). Leave the original and any shot in a PR at full size`;
+}
+
 // The scan valve (#5194): `du`, `find`, `bfs` or `fd` over the whole office (the main checkout, its
 // `.agent-office/worktrees`, `~/agent-office`, home or `/`) walks 60+ worktrees' node_modules for minutes, hangs the
 // agent on its own call and thrashes the disk for every other one. One worktree, or a `find -maxdepth 2`, goes through.
@@ -536,6 +570,11 @@ if (import.meta.main) {
     const pr = /\bgh\b[^|;&]*\bpr\s+create\b/.test(cmd) ? prCreate(cmd, cwd, preflightStamp) : null;
     if (pr) { console.error(`Blocked by .claude/hooks/guard.ts: ${pr}.`); process.exit(2); }
   }
+  // a judge (apps/mythic-masters/scripts/judge-loop.ts) may Read and nothing else, so it can't make the smaller copy:
+  // it reads full size until a paired judge run shows the cap keeps the detail it scores (#8087)
+  const readPath = input.tool_name === "Read" && Bun.env.RUSTYBUNS_FULL_IMAGES !== "1" ? input.tool_input?.file_path : undefined;
+  const img = typeof readPath === "string" ? bigImage(readPath, input.cwd ?? process.cwd()) : null;
+  if (img) { console.error(`Blocked by .claude/hooks/guard.ts: ${img}.`); process.exit(2); }
   const why = check(input);
   if (why) {
     console.error(`Blocked by .claude/hooks/guard.ts: ${why}. Secrets stay in 1Password and resolve through varlock at deploy; read .env.schema for names. main, tags, rulesets and release workflows are the owner's. See AGENTS.md "Secrets and pushes".`);

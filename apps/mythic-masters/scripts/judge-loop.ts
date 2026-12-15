@@ -22,6 +22,9 @@ export function keep(kind: string, label: "before" | "now", files: string[]): st
  * `rubric` how to score, and `row` the table's columns; the answer (a markdown table and a verdict line) is written to
  * `out` for the PR body and returned.
  */
+// The judge may only Read, so it can't shrink a big image itself: it reads them full size (.claude/hooks/guard.ts, #8087)
+const FULL_IMAGES = { ...process.env, RUSTYBUNS_FULL_IMAGES: "1" };
+
 export async function judgePairs(before: string, now: string, o: { subject: string; rubric: string; row: string; out: string; take: string }): Promise<string> {
   const names = existsSync(before) ? readdirSync(before).filter((f) => f.endsWith(".png")).sort() : [];
   if (!names.length) throw new Error(`no BEFORE images in ${before}: ${o.take}`);
@@ -31,7 +34,7 @@ export async function judgePairs(before: string, now: string, o: { subject: stri
 ${pairs.map((f) => `BEFORE ${f}: ${join(before, f)}\nNOW    ${f}: ${join(now, f)}`).join("\n")}
 Read every image. ${o.rubric}
 Answer with ONLY a markdown table, one row per changed item: ${o.row}, then one line "Verdict: better | same | worse".`;
-  const p = Bun.spawn(["claude", "-p", prompt, "--no-session-persistence", "--allowedTools", "Read", "--add-dir", OUT], { cwd: APP, stdout: "pipe", stderr: "pipe" });
+  const p = Bun.spawn(["claude", "-p", prompt, "--no-session-persistence", "--allowedTools", "Read", "--add-dir", OUT], { cwd: APP, env: FULL_IMAGES, stdout: "pipe", stderr: "pipe" });
   const text = (await new Response(p.stdout).text()).trim();
   if ((await p.exited) !== 0 || !text) throw new Error(`the judge did not answer:\n${(await new Response(p.stderr).text()).slice(-400)}`);
   writeFileSync(o.out, text + "\n");
@@ -41,7 +44,7 @@ Answer with ONLY a markdown table, one row per changed item: ${o.row}, then one 
 /** A fresh `claude -p` reads a prompt's images (in `dirs`) and answers one JSON object; answers it parsed, for the caller's guard. */
 async function askJson(prompt: string, files: string[]): Promise<unknown> {
   const dirs = [...new Set(files.map((f) => f.slice(0, f.lastIndexOf("/"))))].flatMap((d) => ["--add-dir", d]);
-  const p = Bun.spawn(["claude", "-p", prompt, "--no-session-persistence", "--allowedTools", "Read", ...dirs], { cwd: APP, stdout: "pipe", stderr: "pipe" });
+  const p = Bun.spawn(["claude", "-p", prompt, "--no-session-persistence", "--allowedTools", "Read", ...dirs], { cwd: APP, env: FULL_IMAGES, stdout: "pipe", stderr: "pipe" });
   const text = (await new Response(p.stdout).text()).trim();
   if ((await p.exited) !== 0 || !text) throw new Error(`the judge did not answer:\n${(await new Response(p.stderr).text()).slice(-400)}`);
   try { return JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)); } catch { throw new Error(`the judge's answer is not JSON:\n${text.slice(0, 400)}`); }
