@@ -84,6 +84,30 @@ now this one too, loaded as `/commands.js`: its commands carry an `icon` and a `
 palette's `onOpen` adds the page's commands afresh, and `fallback` turns words that match nothing into a
 code search.
 
+## Blender and 3D asset work
+
+Measured on this repo's own agents (120 sessions to 14 December 2026 that made at least five Blender,
+GLB or model-build calls): code mode cuts the text an agent reads, but in model work the pictures cost
+more, and code mode doesn't touch them.
+
+| In those 120 sessions | Tokens |
+|---|---|
+| Text that 279 code mode programs read inside the program (each read capped at 30,000 characters, a shell call's limit) | 1.57M |
+| What those programs gave back | 0.43M (3.6× less) |
+| Round trips saved: 1,094 reads and greps in 279 calls | 815 fewer calls |
+| Images the agents opened (about 1,340 renders and shots, at the image-token rate) | about 1.4M |
+| All shell output | about 2.8M |
+
+- **The saving is lopsided.** The median program read 1.4× what it returned; the top 10% of programs
+  made 82% of the saving (a file list or a long log turned into one line). A program that reads one
+  short file saves nothing.
+- **Pictures can't be summed up in a program.** A model is judged by looking. What keeps pictures out
+  of the builder's context is a fresh judge: `bun scripts/beasts.ts --judge` and `bun run flora --judge`
+  show BEFORE and NOW to a separate `claude -p` and hand back a score table as text
+  ([BLENDER-TOOLS.md](apps/mythic-masters/docs/BLENDER-TOOLS.md)).
+- **Blender stays out of the context.** Builds are scripts (`bun run beasts`); the Blender MCP answers
+  stats as text and one PNG only when asked.
+
 ## The guard rails
 
 The tokens saved go to reading the diff, running the test and reviewing the change. Making agents
@@ -110,8 +134,14 @@ this capable is only worth it with limits they can't talk past:
   `innerText` stands in for a read-the-page tool and covers that tab alone (it doesn't name genres, so a real run reads the
   library too). `eq_batch` and `eq_execute` are real calls. Last run 21 November 2026.
 - Screenshots: the count is measured, the tokens per screenshot are the published image-token rate. No model did the task.
+- Blender and 3D assets: this machine's transcripts, sessions with five or more tool calls naming Blender, a GLB,
+  Meshy or a model build. Every recorded `mcp__repo__execute` program was run again read-only against the tree of
+  14 December 2026, counting what its `read`, `grep`, `files` and safe `sh` calls produced; 279 of 650 ran cleanly
+  (the rest wrote, ran a command not on the read-only list, or read a file since gone), and only those are counted.
+  Files changed since, so it's an estimate. Images are counted from their size at the published rate (about
+  width × height ÷ 750, at most about 1,600).
 
 Not shown yet: the same side by side for a codeSplitter task, and a model doing the task by screenshot (five is the fewest
 screens it takes, not what an agent clicking around spends); the live walk of every codeSplitter view is still open
-([#1424](https://github.com/QuinnsCode/RustyBuns/issues/1424)). And in this repo the shell does most of
-code mode's job (locally it was called twice): code mode is for agents that reach codeSplitter over MCP.
+([#1424](https://github.com/QuinnsCode/RustyBuns/issues/1424)). Locally, the shell still does most of the
+work: in the Blender sessions above, about 7,900 shell calls against 650 code mode programs.
