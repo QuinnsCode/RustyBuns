@@ -41,6 +41,11 @@ test.skipIf(!hasChrome)("each lane on the field scrolls to its shelf and becomes
       expect(door.lane).toBe(null);
       expect(door.paths.filter((p) => !p.shown || !p.oneLine).map((p) => p.name)).toEqual([]);
       expect(door.overflowX).toBe(false);
+      // the three cards one width and all on the screen, and the title under the bar, not behind its logo and search
+      const boxes = await tab.eval<{ lanes: number[][]; h1: number; bar: number }>(`({ lanes: [...document.querySelectorAll(".lane")].map((l) => { const r = l.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right)]; }), h1: document.querySelector("#hero h1").getBoundingClientRect().top, bar: document.querySelector(".qs-shell").getBoundingClientRect().bottom })`);
+      expect(new Set(boxes.lanes.map(([l, r]) => r! - l!)).size).toBe(1);
+      expect(boxes.lanes.filter(([l, r]) => l! < 0 || r! > w)).toEqual([]);
+      expect(boxes.h1).toBeGreaterThanOrEqual(boxes.bar);
       // the first lane from its button on the field, the others from the tabs the buttons slid into: each scrolls to its
       // shelf, lights on the field, and draws its things
       for (const [i, s] of SECTORS.entries()) {

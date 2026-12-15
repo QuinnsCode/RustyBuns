@@ -87,7 +87,7 @@
   .sector > .apps .feat { display: none; }
   /* an open lane's list, over its shelf */
   .sector > .apps { grid-template-columns: repeat(2, max-content); justify-content: center; justify-self: center; margin: 0 0 24px; padding: 10px 18px 10px 34px; border-radius: 14px; background: color-mix(in srgb, var(--qs-bg) 85%, transparent); font-size: 17px; }
-  #hero .words { position: absolute; inset: 0 0 auto; box-sizing: border-box; max-width: 1080px; margin: 0 auto; padding: max(24px, env(safe-area-inset-top)) 16px 0; pointer-events: none; }
+  #hero .words { position: absolute; inset: 0 0 auto; box-sizing: border-box; max-width: 1080px; margin: 0 auto; padding: calc(var(--qs-under, 64px) + 8px) 16px 0; pointer-events: none; }
   #hero .words > * { pointer-events: auto; }
   #hero .lede { color: var(--qs-text); text-shadow: 0 1px 8px var(--qs-bg); margin-bottom: 14px; }
   .btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 999px; font: 600 17px/1 var(--qs-head), sans-serif; letter-spacing: .04em; text-decoration: none; color: var(--qs-text); background: var(--qs-line); border: 1px solid var(--qs-line); cursor: pointer; white-space: nowrap; }
@@ -108,9 +108,10 @@
   .ramp i { width: 120px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, rgb(255,236,170), rgb(255,140,80), rgb(230,90,70), rgb(40,150,160), rgb(18,30,70)); }
   @media (max-width: 899px) { .lane button { padding: 10px 8px; } .lane b { font-size: 24px; } .apps { padding: 10px 10px 12px 26px; font-size: 15px; } .apps a { white-space: normal; } .feat { font-size: 12px; } }
   /* no room for the features (a phone, or a short screen): the names alone, two columns where a lane has many */
-  @media (max-width: 599px), (max-height: 640px) { .feat { display: none; } .lane .apps { gap: 2px 20px; } .lane .apps:has(li:nth-child(4)) { grid-template-columns: repeat(2, max-content); justify-content: center; } .apps a { display: inline-block; padding: 3px 0; white-space: nowrap; } }
+  @media (max-width: 599px), (max-height: 640px) { .feat { display: none; } .lane .apps { gap: 2px 20px; } .lane .apps:has(li:nth-child(4)) { grid-template-columns: repeat(2, minmax(0, 1fr)); } .apps a { display: inline-block; padding: 3px 0; white-space: normal; } }
   /* a phone held upright: the cards one under the other, at the foot of the screen */
-  @media (max-width: 599px) { .lanes { grid-template-columns: minmax(0, 360px); justify-content: center; align-content: end; row-gap: 8px; padding: 0 12px calc(max(12px, env(safe-area-inset-bottom)) + 40px); } .lane button { padding: 6px 12px; } .lane .apps { padding-block: 6px; } }
+  @media (max-width: 599px) { .lanes { grid-template-columns: minmax(0, 1fr); align-content: end; row-gap: 8px; padding: 0 max(12px, env(safe-area-inset-right)) calc(max(12px, env(safe-area-inset-bottom)) + 40px) max(12px, env(safe-area-inset-left)); } .lane { width: 100%; max-width: 420px; justify-self: center; } .lane button { padding: 4px 12px; } .lane b { font-size: 20px; } .lane .apps { padding: 6px 10px 8px; gap: 0 12px; font-size: 14px; } .lane .apps li { column-gap: 6px; } h1 { font-size: 32px; } #hero .lede { font-size: 13px; margin-bottom: 8px; } }
+  @media (max-width: 599px) and (max-height: 760px) { .lanes { row-gap: 6px; padding-bottom: calc(max(8px, env(safe-area-inset-bottom)) + 34px); } .lane .apps { padding-block: 4px 6px; } .lane .apps a { padding: 1px 0; } .lane .apps .start a { padding-block: 4px; } }
   @media (max-height: 640px) { #hero .lede { display: none; } .lanes { padding-top: 84px; } .lane button { padding-block: 4px; } }
   /* a lane's list: its way in first (one filled button), then each app behind its icon with its features under it in
      Russo One (#6532). The cards run to the foot of the screen, and a lane's rows share that height out */
