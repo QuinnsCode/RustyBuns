@@ -1,7 +1,7 @@
 // Qollab Studio's first-visit join (#7528, part of #7527): the first time a new account opens the Green Room or the
-// studio door, four short steps over the page in place of the walk straight into a studio. 1 "What are you into?"
-// (chips, any number, or Skip), 2 "Who with?" (one), 3 "Rooms for you": two or three ready-made rooms that fit
-// (join-picks.ts), and See all, 4 "Add to your <room>" (#7531): a checklist ticked from the picks, each thing 3D or App
+// studio door, four short steps over the page in place of the walk straight into a studio. 1 "Pick your interests"
+// (chips, any number, or Skip), 2 "Who is playing with you?" (one), 3 "Pick your studio": two or three ready-made studios that fit
+// (join-picks.ts), See all, and Build your own (the studio builder), 4 "Edit <the studio>" (#7531): a checklist ticked from the picks, each thing 3D or App
 // (studio/addables.ts), and Done walks you into a room of your own there, which adds them on Enter (studio/main.ts). The answers go in your You record
 // (you.ts, on your account), changed later in You > Interests; it asks once, and only when the account has said this
 // is your first time. `qjoin` is the harness (test/join-journey.test.ts, `bun run probe fm-daw`).
@@ -42,8 +42,11 @@ const CSS = `#qjoin{--j-bg:#1e2124;--j-card:#26292c;--j-ink:#ece8e3;--j-mute:#a5
 #qjoin .dots{display:flex;gap:6px;margin-bottom:14px}#qjoin .dots i{width:28px;height:4px;border-radius:2px;background:var(--j-line)}#qjoin .dots i.on{background:var(--j-gold)}
 #qjoin h2{margin:0 0 4px;font:400 clamp(24px,4vw,32px)/1.1 var(--qs-head,system-ui),sans-serif}
 #qjoin .lead{margin:0 0 18px;color:var(--j-mute)}
-#qjoin .chips{display:flex;flex-wrap:wrap;gap:8px}
-#qjoin .chip{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 16px;border:0;border-radius:999px;background:var(--j-card);color:var(--j-ink);font:500 15px system-ui,sans-serif;cursor:pointer;box-shadow:inset 0 0 0 1px var(--j-line)}
+#qjoin .chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#qjoin .chips[role="radiogroup"]{grid-template-columns:repeat(2,minmax(0,1fr))}
+#qjoin .chip{display:flex;align-items:center;gap:8px;min-width:0;min-height:48px;padding:8px 12px;border:0;border-radius:12px;background:var(--j-card);color:var(--j-ink);font:500 15px/1.2 system-ui,sans-serif;text-align:left;cursor:pointer;box-shadow:inset 0 0 0 1px var(--j-line)}
+#qjoin .chip>svg{flex:none}
+@media(max-width:480px){#qjoin .chip{gap:6px;padding:6px 8px;font-size:13px}}
 #qjoin .chip:hover{box-shadow:inset 0 0 0 1px var(--j-gold)}
 #qjoin .chip[aria-pressed="true"],#qjoin .chip[aria-checked="true"]{background:var(--j-gold);color:var(--j-on);box-shadow:none}
 #qjoin .rooms{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
@@ -54,6 +57,7 @@ const CSS = `#qjoin{--j-bg:#1e2124;--j-card:#26292c;--j-ink:#ece8e3;--j-mute:#a5
 #qjoin .room b{font:400 18px/1.15 var(--qs-head,system-ui),sans-serif}#qjoin .room small{color:var(--j-mute);font-size:13px}
 #qjoin .room .go{align-self:flex-start;margin-top:auto;display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:var(--j-line);font:600 13px system-ui,sans-serif}
 #qjoin .room.best .go{background:var(--j-accent);color:#fff}
+#qjoin .room.scratch{background:transparent;box-shadow:inset 0 0 0 1px var(--j-line);outline:1px dashed var(--j-mute);outline-offset:-1px}#qjoin .room.scratch .txt{justify-content:center;padding:16px}
 #qjoin .foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:22px}
 #qjoin .ghost{min-height:44px;padding:8px 14px;border:0;border-radius:999px;background:none;color:var(--j-mute);font:500 15px system-ui,sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
 #qjoin .ghost:hover{color:var(--j-ink);background:var(--j-card)}
@@ -96,8 +100,8 @@ function draw() {
   const h = box.querySelector("h2")!, lead = box.querySelector(".lead")!, body = box.querySelector<HTMLElement>(".body")!, foot = box.querySelector<HTMLElement>(".foot")!;
   const button = (cls: string, html: string, run: () => void) => { const b = document.createElement("button"); b.type = "button"; b.className = cls; b.innerHTML = html; b.addEventListener("click", run); return b; };
   if (step === 1) {
-    h.textContent = "What are you into?"; lead.textContent = "Pick as many as you like.";
-    const chips = document.createElement("div"); chips.className = "chips"; chips.setAttribute("aria-label", "What are you into?");
+    h.textContent = "Pick your interests"; lead.textContent = "As many as you like.";
+    const chips = document.createElement("div"); chips.className = "chips"; chips.setAttribute("aria-label", "Pick your interests");
     for (const i of INTERESTS) {
       const b = button("chip", `${svg(i)}<span></span>`, () => { picked = INTERESTS.filter((x) => x === i ? !picked.includes(i) : picked.includes(x)); draw(); });
       b.querySelector("span")!.textContent = INTEREST_WORDS[i]; b.dataset.interest = i; b.setAttribute("aria-pressed", String(picked.includes(i)));
@@ -107,8 +111,8 @@ function draw() {
     const next = button("next", `Next ${svg("next")}`, () => { step = 2; draw(); }); next.disabled = !picked.length;
     foot.append(button("ghost skip", "Skip", skip), next);
   } else if (step === 2) {
-    h.textContent = "Who with?"; lead.textContent = "Pick one. You can change it any time in You > Interests.";
-    const chips = document.createElement("div"); chips.className = "chips"; chips.setAttribute("role", "radiogroup"); chips.setAttribute("aria-label", "Who with?");
+    h.textContent = "Who is playing with you?"; lead.textContent = "Pick one. You can change it any time in You > Interests.";
+    const chips = document.createElement("div"); chips.className = "chips"; chips.setAttribute("role", "radiogroup"); chips.setAttribute("aria-label", "Who is playing with you?");
     for (const w of WHO) {
       const b = button("chip", `${svg(w)}<span></span>`, () => { who = w; draw(); });
       b.querySelector("span")!.textContent = WHO_WORDS[w]; b.dataset.who = w; b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(who === w));
@@ -118,23 +122,26 @@ function draw() {
     const next = button("next", `Next ${svg("next")}`, () => { step = 3; all = false; draw(); }); next.disabled = !who;
     foot.append(button("ghost", `${svg("back")} Back`, () => { step = 1; draw(); }), next);
   } else if (step === 3) {
-    h.textContent = "Rooms for you"; lead.textContent = all ? "Every ready-made room. Pick one to walk in." : "Ready-made rooms that fit what you picked. Pick one to walk in.";
+    h.textContent = "Pick your studio"; lead.textContent = all ? "Every ready-made studio. Pick one to make it yours, or build your own." : "Ready-made studios for what you picked. Pick one to make it yours, or build your own.";
     const grid = document.createElement("div"); grid.className = "rooms";
     shown().forEach((r, n) => {
-      const b = button(`room${n === 0 && !all ? " best" : ""}`, `<span class="pic"><img alt="" loading="lazy" decoding="async" width="360" height="225"></span><span class="txt"><b></b><small></small><span class="go">Walk in ${svg("next", 14)}</span></span>`, () => pick(r));
+      const b = button(`room${n === 0 && !all ? " best" : ""}`, `<span class="pic"><img alt="" loading="lazy" decoding="async" width="360" height="225"></span><span class="txt"><b></b><small></small><span class="go">Pick this studio ${svg("next", 14)}</span></span>`, () => pick(r));
       b.dataset.room = r.id;
       const img = b.querySelector("img")!; img.src = `/places/${r.pic}.jpg`; img.addEventListener("error", () => img.remove());
       b.querySelector("b")!.textContent = r.name; b.querySelector("small")!.textContent = r.has;
-      b.setAttribute("aria-label", `${r.name}: ${r.has}. Walk in`);
+      b.setAttribute("aria-label", `${r.name}: ${r.has}. Pick this studio`);
       grid.append(b);
     });
+    // or none of them: an empty room you draw yourself, in the studio builder
+    const scratch = button("room scratch", `<span class="txt"><b>Build your own</b><small>The studio builder: move the walls and put in only what you want</small><span class="go">Open the builder ${svg("next", 14)}</span></span>`, () => fromScratch());
+    grid.append(scratch);
     body.append(grid);
     foot.append(button("ghost", `${svg("back")} Back`, () => { step = 2; draw(); }),
       button("ghost see-all", all ? "Just the ones for me" : "See all", () => { all = !all; draw(); }));
   } else if (room) {
     const r = room;
-    h.textContent = `Add to your ${r.name.replace(/^The /, "")}`;
-    lead.textContent = "Ticked from what you picked. Each goes in as 3D gear or as its app on a screen. You can add anything later.";
+    h.textContent = `Edit ${r.name.replace(/^The /, "the ")}`;
+    lead.textContent = "Your own copy of it. What's ticked goes in, from what you picked: untick any, and pick 3D gear or its app on a screen. You can add anything later.";
     const ul = document.createElement("ul"); ul.className = "list"; ul.setAttribute("aria-label", "Things to add");
     for (const row of list) {
       const a = ADDABLES[row.id], li = document.createElement("li"); li.dataset.add = row.id;
@@ -186,6 +193,9 @@ function pick(r: PickRoom) {
   root?.querySelector<HTMLButtonElement>(".tick")?.focus();
 }
 
+/** Step 3's Build your own: the answers kept, and the studio builder opens. */
+function fromScratch() { keep(true, gearFor(picked)); went = "/rooms.html"; location.assign(went); }
+
 function keep(answered: boolean, gear: AddableId[] = []) {
   setYou(answered ? { interests: picked, who, joined: Date.now(), gear: [...new Set([...loadYou().gear, ...gear])] } : { joined: Date.now() });
   keepYouNow();
@@ -224,7 +234,7 @@ function open() {
 const harness = {
   state: () => ({
     decided, open: !!root && !root.hidden, step, picked: [...picked], who, all, went,
-    rooms: root && !root.hidden && step === 3 ? [...root.querySelectorAll<HTMLElement>(".room")].map((b) => ({ id: b.dataset.room ?? "", name: b.querySelector("b")?.textContent ?? "", best: b.classList.contains("best"), picture: !!b.querySelector("img") })) : [],
+    rooms: root && !root.hidden && step === 3 ? [...root.querySelectorAll<HTMLElement>(".room:not(.scratch)")].map((b) => ({ id: b.dataset.room ?? "", name: b.querySelector("b")?.textContent ?? "", best: b.classList.contains("best"), picture: !!b.querySelector("img") })) : [],
     room: step === 4 ? room?.id ?? null : null,
     list: step === 4 ? list.map((x) => ({ ...x, forms: formsOf(ADDABLES[x.id]) })) : [],
   }),

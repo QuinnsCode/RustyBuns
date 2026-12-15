@@ -1,6 +1,6 @@
 // The first-visit join (src/join-flow.ts, #7528, #7531), the way a new account meets it in headless Chrome at phone, tablet and
-// laptop size: the Green Room opens on "What are you into?", two picks and Who with lead to rooms that fit, each with its
-// picture, the best one opens "Add to your <room>", a checklist ticked from the picks with 3D or App on each, and Done
+// laptop size: the Green Room opens on "Pick your interests", two picks and "Who is playing with you?" lead to rooms that fit, each with its
+// picture, and Build your own last; the best one opens "Edit <the room>", a checklist ticked from the picks with 3D or App on each, and Done
 // walks you into a room of your own there; at laptop size the room itself opens, the ticked things stand in it, and the
 // "add anything" card shows on that first visit only. The answers are on your account, so the next visit
 // asks nothing and You > Interests shows them. Skip on step 1 closes it for good. The account's /you is played by the
@@ -70,6 +70,8 @@ for (const size of SIZES) {
     await visit();
     expect(await state()).toMatchObject({ open: true, step: 1, picked: [] });
     expect(await tab.eval<boolean>("document.querySelector('#qjoin .next').disabled")).toBe(true);
+    // the interests an even grid: every one the same width
+    expect(new Set(await tab.eval<number[]>(`[...document.querySelectorAll("#qjoin .chip")].map((c) => Math.round(c.getBoundingClientRect().width))`)).size).toBe(1);
     await click('#qjoin [data-interest="beats"]');
     await click('#qjoin [data-interest="guitar"]');
     expect((await state()).picked).toEqual(["beats", "guitar"]);
@@ -85,10 +87,12 @@ for (const size of SIZES) {
     expect(j.rooms[0]).toMatchObject({ id: "live", best: true });
     await pageUntil(tab, "[...document.querySelectorAll('#qjoin .room img')].every((i) => i.complete && i.naturalWidth > 0)", "the rooms' pictures", 30_000);
     expect(await tab.eval<boolean>("document.querySelector('#qjoin .box').getBoundingClientRect().width <= innerWidth")).toBe(true);
+    // or none of them: Build your own, the last choice
+    expect(await tab.eval<string>("document.querySelector('#qjoin .rooms > :last-child b').textContent")).toBe("Build your own");
     await click("#qjoin .see-all");
     expect((await state()).rooms.length).toBe(8);
     await click("#qjoin .see-all");
-    // the best one: "Add to your live room", every thing the picks name ticked, each in its first form
+    // the best one: "Edit the live room", every thing the picks name ticked, each in its first form
     await click("#qjoin .room.best");
     const list = await state();
     expect(list).toMatchObject({ step: 4, room: "live" });

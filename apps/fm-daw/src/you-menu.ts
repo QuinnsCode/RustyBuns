@@ -227,16 +227,16 @@ export function mountYou(o: { token?: () => string | null; ready?: Promise<unkno
   bodies.character.append(showH, showRow, showNote, look);
 
   // ---- Interests: what you said you're into and who with, on the first-visit join (join-flow.ts), changed here ----
-  const intoH = document.createElement("h4"); intoH.textContent = "What are you into?";
-  const into = document.createElement("div"); into.className = "chips"; into.setAttribute("aria-label", "What are you into?");
+  const intoH = document.createElement("h4"); intoH.textContent = "Your interests";
+  const into = document.createElement("div"); into.className = "chips"; into.setAttribute("aria-label", "Your interests");
   for (const i of INTERESTS) {
     const b = document.createElement("button");
     b.type = "button"; b.dataset.interest = i; b.textContent = INTEREST_WORDS[i];
     b.addEventListener("click", () => { const now = loadYou().interests; setYou({ interests: INTERESTS.filter((x) => x === i ? !now.includes(i) : now.includes(x)) }); });
     into.append(b);
   }
-  const withH = document.createElement("h4"); withH.textContent = "Who with?";
-  const withSeg = document.createElement("div"); withSeg.className = "seg"; withSeg.setAttribute("role", "radiogroup"); withSeg.setAttribute("aria-label", "Who with?");
+  const withH = document.createElement("h4"); withH.textContent = "Who is playing with you?";
+  const withSeg = document.createElement("div"); withSeg.className = "seg"; withSeg.setAttribute("role", "radiogroup"); withSeg.setAttribute("aria-label", "Who is playing with you?");
   for (const w of WHO) {
     const b = document.createElement("button");
     b.type = "button"; b.dataset.who = w; b.setAttribute("role", "radio"); b.textContent = WHO_WORDS[w];
