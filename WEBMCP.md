@@ -95,8 +95,8 @@ more, and code mode doesn't touch them.
 | Text that 279 code mode programs read inside the program (each read capped at 30,000 characters, a shell call's limit) | 1.57M |
 | What those programs gave back | 0.43M (3.6× less) |
 | Round trips saved: 1,094 reads and greps in 279 calls | 815 fewer calls |
-| Images the agents opened (about 1,340 renders and shots, at the image-token rate) | about 1.4M |
-| All shell output | about 2.8M |
+| Images the agents opened (910 renders and shots, at the image-token rate) | 0.95M |
+| All shell output (about 7,400 calls) | 2.7M |
 
 - **The saving is lopsided.** The median program read 1.4× what it returned; the top 10% of programs
   made 82% of the saving (a file list or a long log turned into one line). A program that reads one
@@ -107,6 +107,9 @@ more, and code mode doesn't touch them.
   ([BLENDER-TOOLS.md](apps/mythic-masters/docs/BLENDER-TOOLS.md)).
 - **Blender stays out of the context.** Builds are scripts (`bun run beasts`); the Blender MCP answers
   stats as text and one PNG only when asked.
+- **Image size is the other lever.** An image costs by its area, up to about 1,600 tokens. 72% of those
+  910 images had a long edge over 1,024 px (1280 × 720 shots, 2000 × 500 strips). Shrunk to a long edge
+  of 1,024 they would have cost 0.61M (36% less), at 768 0.40M (58% less), at 512 0.19M (80% less).
 
 ## The guard rails
 
@@ -139,9 +142,10 @@ this capable is only worth it with limits they can't talk past:
   14 December 2026, counting what its `read`, `grep`, `files` and safe `sh` calls produced; 279 of 650 ran cleanly
   (the rest wrote, ran a command not on the read-only list, or read a file since gone), and only those are counted.
   Files changed since, so it's an estimate. Images are counted from their size at the published rate (about
-  width × height ÷ 750, at most about 1,600).
+  width × height ÷ 750, at most about 1,600). A resumed session repeats earlier results in its transcript; each
+  tool call is counted once.
 
 Not shown yet: the same side by side for a codeSplitter task, and a model doing the task by screenshot (five is the fewest
 screens it takes, not what an agent clicking around spends); the live walk of every codeSplitter view is still open
 ([#1424](https://github.com/QuinnsCode/RustyBuns/issues/1424)). Locally, the shell still does most of the
-work: in the Blender sessions above, about 7,900 shell calls against 650 code mode programs.
+work: in the Blender sessions above, about 7,400 shell calls against 650 code mode programs.
