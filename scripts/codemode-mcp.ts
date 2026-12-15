@@ -12,13 +12,18 @@
 //   console.log                lines come back after the result
 // `return` what you need, small: an answer over CAP characters is cut.
 //
-// The program runs in a fresh vm context with only these in scope. That is a speed bump, not a sandbox, like the guard:
-// the same agent can run a shell. What it stops is a program reading a secret or pushing to main by accident.
+// The program runs in psychoscript (a confined JavaScript interpreter): no process, fetch, timers, require or
+// Function constructor, only these tools, and a time limit that holds through `await`. The tools still reach the
+// worktree, and sh() a shell, so the guard is what stops a secret read or a push to main; psychoscript stops a
+// program from going around the tools. CODEMODE_ENGINE=vm runs the old node:vm context instead (a speed bump: a
+// program can climb out of it through any tool's constructor), kept while psychoscript is on trial.
+// psychoscript is pinned exactly (package.json) and young: check-in notes are in notes/CHORES.md.
 // Run: bun scripts/codemode-mcp.ts (Claude Code starts it from .mcp.json)
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { createContext, runInContext } from "node:vm";
+import { Host, Runtime } from "psychoscript";
 import { gate } from "../.claude/hooks/gate.ts";
 import { WRITE_HOOK } from "../apps/agent-office/askfirst/hook.ts";
 import { check, segments } from "../.claude/hooks/guard.ts";
@@ -102,18 +107,45 @@ const scope = () => ({
   outline: (file: string, name?: string) => sh(`bun scripts/outline.ts ${JSON.stringify(file)}${name ? ` ${JSON.stringify(name)}` : ""}`).out,
 });
 
+export type Engine = "psychoscript" | "vm";
+export const ENGINE: Engine = process.env.CODEMODE_ENGINE === "vm" ? "vm" : "psychoscript";
+
+// The tools as psychoscript host functions. A program's arguments are outside data, so each goes through a guard.
+const path = str(4096);
+const line = (d: number) => or(int(1, 1e9), d);
+const confined = () => {
+  const t = scope();
+  return {
+    read: Host.fn(([p, from, to]) => t.read(path(p), line(1)(from), line(Infinity)(to))),
+    lines: Host.fn(([p]) => t.lines(path(p))),
+    grep: Host.fn(([re, p, max]) => t.grep(str(2000)(re), or(path, ".")(p), line(200)(max))),
+    files: Host.fn(([spec]) => t.files(or(path, ".")(spec))),
+    sh: Host.fn(([cmd]) => t.sh(str(20_000)(cmd))),
+    outline: Host.fn(([file, name]) => t.outline(path(file), opt(str(200))(name))),
+  };
+};
+const runtime = Runtime.make({ limits: { timeoutMs: RUN_MS }, globals: confined });
+
+const shape = (value: unknown, log: readonly string[] = [], isError = false) => {
+  const body = isError ? String(value) : typeof value === "string" ? value : value === undefined ? "(nothing returned)" : JSON.stringify(value);
+  return { text: cut([body, ...log].join("\n")), isError };
+};
+
 /** Runs one program and shapes its answer: the returned value (a string as is, else JSON), then its log, cut at CAP. */
-export async function execute(code: string): Promise<{ text: string; isError: boolean }> {
+export async function execute(code: string, engine: Engine = ENGINE): Promise<{ text: string; isError: boolean }> {
+  if (engine === "psychoscript") {
+    const r = await runtime.execute(code);
+    return r.ok ? shape(r.value, r.logs, false) : shape(r.error.message, r.logs, true);
+  }
   const log: string[] = [];
   const ctx = createContext({ ...scope(), console: { log: (...a: unknown[]) => log.push(a.map((x) => (typeof x === "string" ? x : JSON.stringify(x))).join(" ")) } });
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const ran: unknown = runInContext(`(async () => {\n${code}\n})()`, ctx, { timeout: RUN_MS });
     const value: unknown = await Promise.race([ran, new Promise((_, no) => { timer = setTimeout(() => no(new Error(`ran past ${RUN_MS / 1000}s`)), RUN_MS); })]);
-    const body = typeof value === "string" ? value : value === undefined ? "(nothing returned)" : JSON.stringify(value);
-    return { text: cut([body, ...log].join("\n")), isError: false };
+    return shape(value, log, false);
   } catch (e) {
-    return { text: cut([e instanceof Error ? e.message : String(e), ...log].join("\n")), isError: true };
+    return shape(e instanceof Error ? e.message : e, log, true);
   } finally { clearTimeout(timer); }
 }
 
@@ -139,6 +171,7 @@ async function handle(m: Of<typeof Message>) {
 }
 
 if (import.meta.main) {
+  if (ENGINE === "psychoscript") await Runtime.warmup();
   for await (const line of console) {
     if (!line.trim()) continue;
     const m = (() => { try { return Message(JSON.parse(line)); } catch { return null; } })();

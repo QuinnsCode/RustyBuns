@@ -65,6 +65,25 @@ Bash is for what changes things (commits, pushes, `bun run builder`), Edit and W
 own `execute` (codeSplitter, Executor) go the same way. WebMCP runs in a signed-in browser page as the user, so use it
 only for what needs that page.
 
+### Psychoscript on trial (since 2026-12-15)
+
+Programs run in [psychoscript](https://github.com/anomalyco/psychoscript), a confined JavaScript interpreter: only
+the tools, no `process`, `fetch`, timers, `require` or `Function` constructor, and a time limit that holds through
+`await`. The old `node:vm` context let a program reach the real `process` through any tool's constructor. Programs run
+slower (a typical one takes about 0.5 ms, against 0.08 ms in plain JS), which is lost next to a model reply.
+`CODEMODE_ENGINE=vm` in the server's environment runs the old context while this is on trial.
+
+It's pinned exactly (`"psychoscript": "0.18.1"` in the root `package.json`) because it ships several releases a day.
+The repo's three-day minimum release age picks what can be pinned. At each check-in, about every two weeks:
+
+- **Bump the pin** to the newest release past three days, read its CHANGELOG for breaking changes, and run
+  `scripts/codemode-mcp.test.ts`.
+- **The Rust engine on npm.** Their pure-Rust interpreter is about 4× faster and uses far less memory, but it's only a
+  Rust crate today. If the npm package gains it, try it here.
+- **Their shared-server guidance** (an open issue: running programs you can't trust on a shared server). Until it's
+  settled, this stays local: our own agents in our own worktree, never strangers' code on a server.
+- **Drop the vm path** once nothing has needed `CODEMODE_ENGINE=vm` for a check-in or two.
+
 ## Finishing: do the task, hand off the rest, leave
 
 Do what the task asks and nothing more, then stop. Your desk goes to the next task in the queue.

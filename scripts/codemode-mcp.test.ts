@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { resolve } from "node:path";
 
 // One journey through the server as Claude Code drives it: start it, list its tool, run a program that explores, and
-// have the guard turn away a secret read and a push to main inside a program.
+// have the guard turn away a secret read and a push to main inside a program, and psychoscript keep it off the host.
 test("repo code mode: one program reads, greps and lists, and the guard still holds", async () => {
   const p = Bun.spawn(["bun", resolve(import.meta.dir, "codemode-mcp.ts")], { cwd: resolve(import.meta.dir, ".."), stdin: "pipe", stdout: "pipe" });
   const call = (id: number, code: string) => ({ jsonrpc: "2.0", id, method: "tools/call", params: { name: "execute", arguments: { code } } });
@@ -12,7 +12,10 @@ test("repo code mode: one program reads, greps and lists, and the guard still ho
     call(3, `const hits = grep("^## Tools", "AGENTS.md"); console.log("seen"); return { hits: hits.length, first: read("AGENTS.md", 1, 1), mine: files("scripts").includes("scripts/codemode-mcp.ts") }`),
     call(4, `return read(".env")`),
     call(5, `return sh("git push origin HEAD:main")`),
-    call(6, `return [typeof process, typeof Bun, typeof require].join()`),
+    call(6, `return [typeof process, typeof Bun, typeof fetch].join()`),
+    // node:vm let this reach the real process through any tool; psychoscript has no Function constructor
+    call(7, `return typeof read.constructor("return process")()`),
+    call(8, `return require("node:fs")`),
   ];
   p.stdin.write(msgs.map((m) => JSON.stringify(m)).join("\n") + "\n");
   p.stdin.end();
@@ -25,6 +28,9 @@ test("repo code mode: one program reads, greps and lists, and the guard still ho
   expect(res(5).isError).toBe(true);
   expect(res(5).content[0].text).toContain("push to main");
   expect(res(6).content[0].text).toBe("undefined,undefined,undefined");
+  expect(res(7).isError).toBe(true);
+  expect(res(7).content[0].text).toContain("Function constructor is not supported");
+  expect(res(8).isError).toBe(true);
 }, 30_000);
 
 // sh() can't ask anyone: what a Bash ask or deny rule covers goes back to Bash, which can.
