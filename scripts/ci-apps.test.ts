@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { APPS, appsFor, crateUsers, docRead, dropSample, generatedOnly, laneCommands, packageTests, packageUsers, sharedCode, slowRun, sparseDirs, wideLanes } from "./ci-apps.ts";
+import { APPS, appsFor, crateUsers, docRead, dropSample, generatedOnly, importWalk, laneCommands, packageTests, packageUsers, sharedCode, slowRun, sparseDirs, testsReaching, wideLanes } from "./ci-apps.ts";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -91,6 +91,35 @@ test("a package change runs the packages it reaches, not every package", () => {
   expect(packageTests(["packages/models/src/glb.ts", "packages/util/src/credits.ts", "bun.lock", "package.json"])).toEqual(["./packages/models", "./packages/util"]);
   expect(packageTests(["packages/util/src/guard.ts"])).toContain("./packages/shell-bun"); // imports the guard
   expect(packageTests(["bun.lock"])).toEqual([]); // the hourly ring's sweep
+});
+
+// #8066: a one-module package change ran fm-daw's 886 tests and skate's 712. An app a package change reaches runs the
+// test files that reach it, and a page test runs when a page it loads reaches it, though the test imports none of it.
+test("a package change runs an app's test files whose imports, spawns or pages reach it", () => {
+  const root = mkdtempSync(join(tmpdir(), "ci-reach-"));
+  const put = (f: string, s: string) => { mkdirSync(dirname(join(root, f)), { recursive: true }); writeFileSync(join(root, f), s); };
+  put("packages/models/package.json", JSON.stringify({ exports: { "./human": "./src/human.ts" } }));
+  put("packages/models/src/human.ts", "export const a = 1;\n");
+  const app = "apps/band";
+  put(`${app}/src/human-use.ts`, `import { a } from "@rustybuns/models/human";`);
+  put(`${app}/src/quiet.ts`, "export const q = 1;");
+  put(`${app}/src/server.ts`, `import "./human-use.ts";`);
+  put(`${app}/jam.html`, `<script type="module" src="/src/human-use.ts"></script>`);
+  put(`${app}/quiet.html`, `<script type="module" src="/src/quiet.ts"></script>`);
+  put(`${app}/test/kit.ts`, "export const startVite = async (dir: string) => ({ url: dir });");
+  const tests: Record<string, string> = {
+    "unit.test.ts": `import "../src/human-use.ts";`,                                   // imports it
+    "spawn.test.ts": `Bun.spawn(["bun", "src/server.ts"]);`,                            // runs a file that imports it
+    "jam.test.ts": `import { startVite } from "./kit.ts"; const v = await startVite("."); load(\`\${v.url}jam.html\`);`, // its page does
+    "quiet-page.test.ts": `import { startVite } from "./kit.ts"; const v = await startVite("."); load(\`\${v.url}quiet.html\`);`,
+    "any-page.test.ts": `import { startVite } from "./kit.ts"; const v = await startVite("."); load(v.url);`, // names no page: every one
+    "plain.test.ts": `import { q } from "../src/quiet.ts";`,
+  };
+  for (const [f, code] of Object.entries(tests)) put(`${app}/test/${f}`, code);
+  const names = Object.keys(tests).map((f) => `test/${f}`);
+  expect(testsReaching(importWalk(["packages/models/src/human.ts"], root), app, names).sort())
+    .toEqual(["test/any-page.test.ts", "test/jam.test.ts", "test/spawn.test.ts", "test/unit.test.ts"]);
+  expect(testsReaching(importWalk(["packages/models/README.md"], root), app, names)).toEqual([]);
 });
 
 // The issue's own check, on this repo.
