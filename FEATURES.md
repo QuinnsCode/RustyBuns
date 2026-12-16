@@ -1150,6 +1150,18 @@ Open a saved journey and the game recaps it: where you are, the last thing that 
 
 </details>
 
+### Four more lessons in the gear room: a split, an amp's loop, the sound wall played, a build sheet ordered
+
+The gear room teaches more than plugging a guitar in. Its start card lists every lesson the room's own gear takes, each with its own Start, and the one you pick is chalked on the board over the rack and ticked off as you go. Two pedals side by side on Q Split, then blended. A drive in front of the amp and Q Tape in the loop on the amp's back, its Mix set under the notes. The sound wall played: a sequencer for the notes, an envelope on each one, an LFO moving the filter. A pedal's build sheet read tab by tab, and its kit downloaded to send to a board maker. When something is in the way, the step says what and why: a split side with no pedal on it, a pedal in the amp's loop, a control cable in a sound jack, a changed circuit that the stock board no longer fits.
+
+<details><summary>More</summary>
+
+- The steps are `SPLIT`, `LOOP`, `WALL_PLAY` and `SHEET` in `apps/fm-daw/src/studio/lessons.ts`, on `@rustybuns/gear`'s step checker, and `RIG_LESSONS` lists them for the gear room. Each starts from its own link too: `/studio.html?lesson=split`, `loop`, `wall` or `sheet`.
+- The sheet lesson reads the build sheet's own log (`shown` and `downloads` in `apps/fm-daw/src/kit/sheet.ts`). It runs only in the gear room, where B opens a sheet.
+- The tests are `apps/fm-daw/test/gear-room-lessons.test.ts` (each lesson walked on the room as it starts, with its mistake) and `apps/fm-daw/test/gear-room-lessons-journey.test.ts` (the split lesson started from the card and played through, then the sheet lesson).
+
+</details>
+
 ### Learn paths, tuned to you with three taps
 
 Qollab Studio's Learn shows paths: Set up the gear (the 13-lesson course), Electrical engineering, Solid-state physics and Computer engineering, and an Explore track of each for kids to high school. On the first visit, three one-tap questions (what you want to do, your age, how much gear you have set up) put the paths that fit on top. "See everything" shows them all, and "Tune my view again" asks again. Finish a path for its "Qollab Studio Certified" certificate, and every path for "Knowledge Wizard". No account needed.

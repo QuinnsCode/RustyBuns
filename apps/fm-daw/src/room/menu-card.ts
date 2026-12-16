@@ -4,7 +4,7 @@
 // lucide (ISC): guitar, radio, speaker, toggle-right, split, audio-waveform, repeat, mouse, hand, rotate-cw,
 // cable, circle-gauge, unplug, clipboard-list, plus, circuit-board, volume-2, volume-x, sliders-horizontal, log-out, play,
 // chevron-down
-import { LESSONS } from "../studio/lessons.ts";
+import { LESSONS, RIG_LESSONS } from "../studio/lessons.ts";
 import type { LessonView } from "../studio/page-lesson.ts";
 
 const I = {
@@ -98,10 +98,10 @@ export function menuLesson(card: HTMLElement, s: LessonView | null): void {
   card.dataset.lesson = key;
   const now = card.querySelector("#menu-now"), body = card.querySelector("#menu-lesson .sec-body"), go = card.querySelector("#play span");
   if (!now || !body || !go) return;
-  const first = LESSONS[0];
   if (!s) {
-    now.textContent = "No lesson is on. Walk in and build what you like, or start the lesson below.";
-    body.innerHTML = `<p><b>${esc(first.title)}.</b> ${esc(first.blurb)}.</p><button type="button" data-lesson="start">Start this lesson</button>`;
+    now.textContent = "No lesson is on. Walk in and build what you like, or start a lesson below.";
+    const offer = RIG_LESSONS.flatMap((id) => LESSONS.filter((l) => l.id === id)).map((l) => `<li><b>${esc(l.title)}.</b> ${esc(l.blurb)}.<button type="button" data-lesson="${l.id}">Start this lesson</button></li>`).join("");
+    body.innerHTML = `<ol class="offer">${offer}</ol>`;
     go.textContent = "Walk in";
     return;
   }

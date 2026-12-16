@@ -533,9 +533,10 @@ function play() { phase = "play"; states.away(false); menu(); lock(); }
 const PAD_START = 9;
 
 // ---- the front door's "First lesson" (paths.ts, ?lesson=guitar): lesson one starts itself, its card and its marker as
-// in the jam room (../studio/lessons.ts). Only the ones on the guitar rig already here (RIG_LESSONS): the others bring a
-// kit, which is the jam room's to do.
-const lessons = new Lessons({ get room() { return room; }, joined: false, reach: () => room });
+// in the jam room (../studio/lessons.ts). Only the ones on the gear already here (RIG_LESSONS: the guitar rig, Q Split,
+// the amps' loops, the sound wall, a pedal's build sheet); the others bring a kit, which is the jam room's to do. The
+// start card's Lesson section lists them, each with its own Start.
+const lessons = new Lessons({ get room() { return room; }, joined: false, reach: () => room }, undefined, () => { const s = sheet.state(); return { open: s && { made: s.made, fits: s.fits }, tabs: sheet.shown, downloads: sheet.downloads }; });
 const LESSON_DONE = "Done. This rig is yours: keep playing it";
 // the guide (lesson-guide.ts): each new step flies the view to its gear and back, and H, the pad's X or Show me again
 const guideCam = new GuideCam();
@@ -743,7 +744,7 @@ $("menu").innerHTML = menuCard();
 $("menu").addEventListener("click", (e) => {
   const b = e.target instanceof Element ? e.target.closest("[data-lesson]") : null;
   if (!(b instanceof HTMLElement)) return;
-  if (b.dataset.lesson === "start") lessons.start("guitar"); else lessons.leave();
+  if (b.dataset.lesson === "leave") lessons.leave(); else lessons.start(b.dataset.lesson ?? "guitar");
   lessonShown();
 });
 lessonShown();
