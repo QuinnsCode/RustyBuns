@@ -255,6 +255,9 @@ export function playerFace(h: PlayerHost) {
   // the big two: cue and play
   const play = button(ICON.play, `Play / pause (${side ? "P" : "Q"})`, "dj-play");
   play.addEventListener("click", () => h.press("play"));
+  // the icon is written only when it changes: a fresh SVG under the pointer between down and up is no click (#8079)
+  let shown = false;
+  const playIcon = (playing: boolean) => { if (playing !== shown) { shown = playing; play.innerHTML = playing ? ICON.pause : ICON.play; } };
   const cue = button("CUE", `Cue (${side ? "O" : "W"}): stopped, mark here and play while held, back to the mark on letting go; playing, back to the mark and stop`, "dj-cue");
   let held = false;
   cue.addEventListener("pointerdown", () => { held = true; h.press("cueDown"); });
@@ -442,7 +445,7 @@ export function playerFace(h: PlayerHost) {
         setName(tube.name ?? "YouTube");
         setInfo("", "", clock(tube.pos), `-${clock(Math.max(0, tube.len - tube.pos))}`);
         pitchRead.textContent = pct(s);
-        play.innerHTML = tube.playing ? ICON.pause : ICON.play;
+        playIcon(tube.playing);
         play.classList.toggle("on", tube.playing);
         play.classList.toggle("ready", !tube.playing && !tube.cueHeld);
         cue.classList.toggle("on", tube.cueHeld);
@@ -459,7 +462,7 @@ export function playerFace(h: PlayerHost) {
         setName(`${v.name ?? ""}${v.who ? `  · ${v.who}` : ""}`);
         setInfo(`${v.bpm ?? "--"}`, v.key ?? "", clock(v.pos), `-${clock(v.len - v.pos)}`);
         pitchRead.textContent = "";
-        play.innerHTML = v.playing ? ICON.pause : ICON.play;
+        playIcon(v.playing);
         play.classList.toggle("on", v.playing);
         play.classList.remove("ready");
         sync.classList.remove("on");
@@ -472,7 +475,7 @@ export function playerFace(h: PlayerHost) {
       if (t) setInfo(s.bpm == null ? "--" : s.bpm.toFixed(1), s.key ? `${s.key.camelot} ${s.key.name}` : "", clock(s.pos), `-${clock(s.length - s.pos)}`, t.from && s.bpm ? FROM_LABEL[t.from] : "");
       else setInfo("", "", "", "");
       pitchRead.textContent = pct(s);
-      play.innerHTML = s.playing ? ICON.pause : ICON.play;
+      playIcon(s.playing);
       play.classList.toggle("on", s.playing);
       play.classList.toggle("ready", !!t && !s.playing && !d.cueHeld);
       cue.classList.toggle("on", d.cueHeld);
