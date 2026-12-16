@@ -3,6 +3,7 @@
 // `bun scripts/wonder-lands.ts [--url http://127.0.0.1:4799] [slug...]`; without --url it starts the dev server.
 import { join } from "node:path";
 import { freePort, launchChrome, load, openTab } from "../../../scripts/chrome.ts";
+import { arr, check, field, isRecord, obj, raw, str } from "@rustybuns/util/guard";
 import { landFrom } from "../src/land.ts";
 import { WONDERS } from "../src/wonders.ts";
 
@@ -17,6 +18,9 @@ if (!base) {
   for (let i = 0; i < 300; i++) { if (await fetch(base).then((r) => r.ok, () => false)) break; await Bun.sleep(100); }
 }
 const chrome = await launchChrome();
+/** What the page hands back: the land as its frame said it (landFrom reads it) and the frame's errors. */
+const Said = obj({ land: raw, errors: arr(str(2000), 100) });
+const Parts = arr(raw, 1000);
 const ASK = `(async () => {
   const f = document.querySelector("iframe.world");
   const errors = [];
@@ -32,14 +36,15 @@ try {
   for (const w of WONDERS.filter((w) => !only.length || only.includes(w.slug))) {
     const tab = await openTab(chrome.cdp, { w: 1024, h: 720 }, false, true);
     await load(chrome.cdp, tab, `${base}/v/wonder-${w.slug}`, 3000);
-    const { land: said, errors } = JSON.parse(await tab.eval<string>(ASK)) as { land: { parts: { p: number[]; i?: number[]; m?: number[]; a?: number }[] } & Record<string, unknown> | null; errors: string[] };
-    const kept = landFrom(said);
+    const answer = check(Said, JSON.parse(await tab.eval<string>(ASK)));
+    const said = answer?.land, errors = answer?.errors ?? ["the page said something else"];
+    const kept = landFrom(said), parts = check(Parts, field(said, "parts")) ?? [];
     // Each part the galaxy would leave behind (off its plot, or riding a mover that leaves it), by colour and mover.
-    const lost = (said?.parts ?? []).filter((p) => !landFrom({ ...said, parts: [p] })).map((p) => `${(p as { c?: string }).c}@${p.a ?? "-"}`);
+    const lost = parts.filter((p) => !landFrom({ ...(isRecord(said) ? said : {}), parts: [p] })).map((p) => `${String(field(p, "c"))}@${String(field(p, "a") ?? "-")}`);
     const tris = kept?.parts.reduce((n, p) => n + ((p.i?.length ?? p.p.length / 3) / 3) * (p.m ? p.m.length / 16 : 1), 0) ?? 0;
     console.log(JSON.stringify({
-      wonder: w.slug, said: said?.parts.length ?? null, kept: kept?.parts.length ?? null, lost,
-      moves: kept?.moves?.length ?? 0, said_moves: Array.isArray(said?.moves) ? said.moves.length : 0, riding: kept?.parts.filter((p) => p.a !== undefined).length ?? 0,
+      wonder: w.slug, said: parts.length, kept: kept?.parts.length ?? null, lost,
+      moves: kept?.moves?.length ?? 0, said_moves: check(Parts, field(said, "moves"))?.length ?? 0, riding: kept?.parts.filter((p) => p.a !== undefined).length ?? 0,
       triangles: Math.round(tris), mood: kept?.mood?.weather ?? null, hop: kept?.hop ?? 0, chimes: kept?.chimes?.length ?? 0, ride: kept?.ride ?? null,
       errors: [...errors, ...tab.noise].slice(0, 5),
     }));

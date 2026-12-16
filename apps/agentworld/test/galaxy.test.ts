@@ -164,11 +164,9 @@ describe("two rooms in Agent Galaxy", () => {
     expect(s.plot).toEqual({ x: 2, y: 0 });
     await a.walk(0.5 - s.pos!.x, 0);
     await waitFor(a.tab, "on the train", "agentGalaxy.state().riding", 60_000, "agentGalaxy.state()");
+    // It carries you: still on, and away from where you got on.
     const on = (await a.state()).pos!;
-    await Bun.sleep(1500);
-    const later = await a.state();
-    expect(later.riding).toBe(true);
-    expect(Math.hypot(later.pos!.x - on.x, later.pos!.z - on.z)).toBeGreaterThan(0.02);
+    await waitFor(a.tab, "carried along", `(({ riding, pos }) => riding && Math.hypot(pos.x - ${on.x}, pos.z - ${on.z}) > 0.02)(agentGalaxy.state())`, 15_000, "agentGalaxy.state()");
     // A step gets you off where you are.
     expect((await a.walk(0, 0.02)).riding).toBe(false);
     const off = await a.state();
@@ -177,7 +175,7 @@ describe("two rooms in Agent Galaxy", () => {
     // Home again, for what follows.
     const here = await a.state();
     expect((await a.walk(meA.x + 0.5 - (here.plot!.x + here.pos!.x), meA.y + 0.5 - (here.plot!.y + here.pos!.z))).live).toMatchObject({ kind: "mine" });
-  }, 300_000);
+  }, 300_000); // slow: five plots walked, three wonders read in frames, and up to a lap of the train (44 s) at the platform
 
   test("a room's saved world runs live for a neighbour who steps onto its plot", async () => {
     await a.page(`__commands.run("page_write_file", { path: "a.js", text: "// room A's own file" })`);
