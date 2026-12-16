@@ -7,7 +7,9 @@
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { join } from "node:path";
 import { type Cdp, freePort, launchChrome, load, openTab, waitFor } from "../../../scripts/chrome.ts";
-import { cellOf, keptFree, spiral } from "../src/galaxy.ts";
+import { cellOf, Galaxy as GalaxyMap, keptFree, memoryKv, spiral } from "../src/galaxy.ts";
+import { wonderPage } from "../src/wonderWorlds.ts";
+import { WONDERS } from "../src/wonders.ts";
 import { enterSigned, fakeEqosys, ROAM_OPEN, signIn } from "./eqosys-kit.ts";
 import { triangle } from "./session.ts";
 
@@ -25,8 +27,22 @@ test("the spiral: cell n to (x, y) and back, every third cell kept free for invi
   expect([1, 2, 3, 4, 5, 6].map(keptFree)).toEqual([false, false, true, false, false, true]);
 });
 
+test("the twelve wonders stand round the city: never claimed, never invited onto, on everyone's map", async () => {
+  const galaxy = new GalaxyMap(memoryKv()), at = new Set(WONDERS.map((w) => `${w.x},${w.y}`));
+  const claims = await Promise.all(Array.from({ length: 30 }, (_, i) => galaxy.claim(`eq:p${i}`, `room${i}`)));
+  expect(claims.filter((c) => at.has(`${c.x},${c.y}`))).toEqual([]);
+  expect(await galaxy.held()).toBe(30);
+  const invites = await Promise.all(claims.map((_, i) => galaxy.invite(`eq:p${i}`, {})));
+  expect(invites.filter((v) => v && at.has(`${v.x},${v.y}`))).toEqual([]);
+  const map = await galaxy.around(0, 0, 2);
+  expect(map.filter((p) => p.id?.startsWith("w-")).map((p) => p.id).sort()).toEqual(WONDERS.map((w) => `w-${w.slug}`).sort());
+  // Every wonder has its world, and no door hands out a wonder as if it were someone's room.
+  expect(WONDERS.filter((w) => !wonderPage(`w-${w.slug}`)?.files["world.js"]?.includes("@world/kit"))).toEqual([]);
+  expect((await galaxy.http(new Request("http://x/api/galaxy/world/w-space-vortex"), "/world/w-space-vortex", async () => new Response(null, { status: 500 }))).status).toBe(404);
+});
+
 interface Galaxy {
-  in: boolean; error: string | null; me: { x: number; y: number; id: string } | null;
+  in: boolean; error: string | null; me: { x: number; y: number; id: string } | null; riding: boolean;
   plot: { x: number; y: number } | null; pos: { x: number; z: number } | null;
   plots: { x: number; y: number; id: string | null; empty: boolean; city: boolean; mine: boolean }[];
   players: { id: string; x: number; y: number; px: number; pz: number }[];
@@ -132,6 +148,36 @@ describe("two rooms in Agent Galaxy", () => {
     // Back again: your own world runs live once more.
     expect((await a.walk(-0.6, 0)).live).toMatchObject({ kind: "mine", id: meA.id });
   });
+
+  test("walking out to the wonders: each stands as moving land, and the Cloud Railway's train carries you off its platform", async () => {
+    // A is on (1, 0): east is the Cloud Railway, north of it the Sky Dragon Roost, south of it the Upside-Down Sea.
+    const visit = async (dx: number, dz: number, slug: string) => {
+      const s = await a.walk(dx, dz);
+      expect(s.live).toMatchObject({ kind: "wonder", id: `w-${slug}` });
+      await waitFor(a.tab, `the ${slug} read as land`, `agentGalaxy.state().shows["${s.plot!.x},${s.plot!.y}"] === "land"`, 60_000, "agentGalaxy.state()");
+      return s;
+    };
+    await visit(1, 0, "cloud-railway");
+    await visit(0, -1, "dragon-roost");
+    // Back to the railway's platform (its stop is at x 0, z -76 on the plot: 0.5 and 0.12 across) and stand still.
+    const s = await a.walk(0, 1 + 0.12 - (await a.state()).pos!.z);
+    expect(s.plot).toEqual({ x: 2, y: 0 });
+    await a.walk(0.5 - s.pos!.x, 0);
+    await waitFor(a.tab, "on the train", "agentGalaxy.state().riding", 60_000, "agentGalaxy.state()");
+    const on = (await a.state()).pos!;
+    await Bun.sleep(1500);
+    const later = await a.state();
+    expect(later.riding).toBe(true);
+    expect(Math.hypot(later.pos!.x - on.x, later.pos!.z - on.z)).toBeGreaterThan(0.02);
+    // A step gets you off where you are.
+    expect((await a.walk(0, 0.02)).riding).toBe(false);
+    const off = await a.state();
+    await visit(0, 1 + 0.5 - off.pos!.z, "upside-down-sea");
+    expect(a.errors()).toEqual([]);
+    // Home again, for what follows.
+    const here = await a.state();
+    expect((await a.walk(meA.x + 0.5 - (here.plot!.x + here.pos!.x), meA.y + 0.5 - (here.plot!.y + here.pos!.z))).live).toMatchObject({ kind: "mine" });
+  }, 300_000);
 
   test("a room's saved world runs live for a neighbour who steps onto its plot", async () => {
     await a.page(`__commands.run("page_write_file", { path: "a.js", text: "// room A's own file" })`);

@@ -1,6 +1,6 @@
 // What a world's frame says its land is: kept only when it is well formed and stays on its own plot.
 import { describe, expect, test } from "bun:test";
-import { DAY, landFrom, PLOT, walkable, WALLS } from "../src/land.ts";
+import { DAY, landFrom, PLOT, pose, walkable, WALLS } from "../src/land.ts";
 
 const triangle = (x: number) => ({ p: [x, 0, 0, x + 1, 0, 0, x, 1, 0], c: "#3f7a3a" });
 const copyAt = (x: number, big = 1) => [big, 0, 0, 0, 0, big, 0, 0, 0, 0, big, 0, x, 0, 0, 1];
@@ -31,6 +31,43 @@ describe("a plot's land", () => {
 
   test.each([[null], [{ parts: "all of it" }], [{ parts: [{ p: [0, 0, 0], c: "url(x)" }] }]])("is nothing when the frame says %j", (said) => {
     expect(landFrom(said)).toBeNull();
+  });
+});
+
+describe("what moves on a land", () => {
+  // About 21 units from its mover's spot at its farthest corner.
+  const rider = { ...triangle(20), a: 0 };
+  const lap = { at: [0, 0, 0], path: [-60, 10, 0, 60, 10, 0], s: 10 };
+  test.each([
+    ["a part going round a loop on its plot", lap, true],
+    ["a part spinning in place", { at: [20, 5, 20], spin: 1 }, true],
+    ["a part whose loop runs onto a neighbour", { ...lap, path: [-60, 10, 0, PLOT, 10, 0] }, false],
+    ["a part spinning so wide it sweeps a neighbour", { at: [PLOT / 2 - 5, 5, 0], spin: 1 }, false],
+    ["a part riding a mover that isn't one", { at: [0, 0], spin: 99 }, false],
+  ] as const)("%s", (_, mover, kept) => {
+    const land = landFrom({ parts: [triangle(0), rider], moves: [mover] });
+    expect(land?.parts.some((p) => p.a === 0)).toBe(kept);
+    // The still shapes stand either way.
+    expect(land?.parts.some((p) => p.a === undefined)).toBe(true);
+  });
+
+  test("a path loops: half a lap later it is at the far end, facing the way it goes, and back at the start a lap on", () => {
+    const m = { at: [0, 0, 0], path: [-60, 10, 0, 60, 10, 0], s: 10 };
+    expect(pose(m, 5)).toMatchObject({ x: 60, y: 10, z: 0 });
+    expect(pose(m, 2.5).yaw).toBeCloseTo(Math.PI / 2);
+    expect(pose(m, 10)).toMatchObject({ x: -60, z: 0 });
+    // A hammer's beat: up slowly, then down fast, resting at the bottom.
+    const hammer = { at: [0, 5, 0], swing: 1, slam: true, rate: 2 * Math.PI };
+    expect([0, 0.4, 0.8, 0.9, 1].map((t) => +pose(hammer, t).turn.toFixed(2))).toEqual([0, 0.5, 1, 0.5, 0]);
+  });
+
+  test("a ride is kept only on a mover that stays on the plot, and bounce and chimes are bounded", () => {
+    const on = { at: [0, 0, 0], path: [-60, 10, 0, 60, 10, 0] }, off = { at: [0, 0, 0], path: [-60, 10, 0, 105, 10, 0] };
+    const said = (mover: object) => landFrom({ parts: [triangle(0), rider], moves: [mover], ride: { a: 0, x: -60, z: 0, r: 8 }, hop: 3, chimes: [{ x: 0, z: 0, r: 10, f: 660 }] });
+    expect(said(on)?.ride).toEqual({ a: 0, x: -60, z: 0, r: 8 });
+    expect(said(off)?.ride).toBeUndefined();
+    expect([said(on)?.hop, said(on)?.chimes?.length]).toEqual([3, 1]);
+    expect(landFrom({ parts: [triangle(0)], hop: 99, chimes: [{ x: PLOT, z: 0, r: 10, f: 660 }] })).toEqual({ parts: [triangle(0)] });
   });
 });
 
