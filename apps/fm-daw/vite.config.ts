@@ -4,7 +4,6 @@
 // .rustybuns/vite.ts is written by `bunx rustybuns build desktop` (not `generate`):
 // run `bun run desktop:dev` once before `bun run dev`.
 import { defineConfig, type Plugin } from "vite";
-import { resolve } from "node:path";
 import { rustybuns } from "./.rustybuns/vite";
 import { pageInputs } from "./pages";
 
