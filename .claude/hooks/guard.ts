@@ -571,7 +571,7 @@ if (import.meta.main) {
     if (pr) { console.error(`Blocked by .claude/hooks/guard.ts: ${pr}.`); process.exit(2); }
   }
   // a judge (apps/mythic-masters/scripts/judge-loop.ts) may Read and nothing else, so it can't make the smaller copy:
-  // it reads full size until a paired judge run shows the cap keeps the detail it scores (#8087)
+  // it reads full size, because a shrunk sheet changes its verdict (#8091: 1,600 px said worse 4 of 4, 1,024 px better 4 of 4)
   const readPath = input.tool_name === "Read" && Bun.env.RUSTYBUNS_FULL_IMAGES !== "1" ? input.tool_input?.file_path : undefined;
   const img = typeof readPath === "string" ? bigImage(readPath, input.cwd ?? process.cwd()) : null;
   if (img) { console.error(`Blocked by .claude/hooks/guard.ts: ${img}.`); process.exit(2); }
