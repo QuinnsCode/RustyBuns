@@ -1028,3 +1028,47 @@ objects, the kept stores behind `/parties`, `/stage-builds`, `/designs` and the 
 
 Nothing new from this round. Not read: the native app (`native/`), the firmware and the client pages, which hold no
 server boundary.
+
+## Round 23o, December 16: hippo-tycoon
+
+The owner's B tier in rank order, hippo-tycoon #15 of 16. One pass by hand, no helper agents, source only, at 6580b94fc.
+It read the Worker (`src/worker.ts`, `src/edge.ts`), the World Durable Object (`src/room-do.ts`, the same class the
+desktop runs from `packages/desktop/world.ts`), the room and its wire (`src/engine/room.ts`, `wire.ts`), the page's
+LAN and online sockets (`src/client/lan.ts`, `net.ts`, `netDriver.ts`), its eqosys client and saved settings, and the
+app's tracked files for secrets. Nothing was deployed or probed.
+
+### Fixed in this round
+
+- **A LAN host could crash a guest's page, or grow it without end** (low). `decodeServer` checked only a frame's `t`
+  and a few arrays, then cast it to `ServerMsg`. A guest's page reads frames from whatever address its player typed,
+  over plain http, so a host (or anyone between them on the LAN) could send a seat name that isn't text, which React
+  throws on, an `err` message that's an object, or a snapshot with any number of events, each pushed into the page's
+  queue. Every server frame now goes through one guard per message in `wire.ts` (`@rustybuns/util/guard`): names and
+  text have their lengths, seats and kinds their ranges, lists their caps (events 256, drops 80, slicks 64), and a
+  frame past 64 KiB is dropped unread (`wire.test.ts`).
+
+### Read and kept
+
+- The Worker strips every `x-` header a client sent, then sets `X-User-Id`, `X-User-Name` and `X-Room` itself; the
+  World trusts only those. The host page's own name (`X-RB-Principal: host`) can't come from the edge, because that
+  header is stripped there too.
+- Identity: a signed-in player is `eq:<sub>` from a checked eqosys token; a guest's uid is `[A-Za-z0-9_-]{8,64}`, so
+  no guest can spell an eqosys id, nor `<uid>+2`, the id a couch player on another socket gets. Uids never go out in a
+  room frame, so nobody learns another guest's id to replay it.
+- `/ws` is websocket only, refuses another site's Origin and builds below the protocol floor, takes a room code of
+  `[A-Z0-9]{3,8}` only, and lets one address open only so many new rooms a minute (`RoomMintGate` on
+  `CF-Connecting-IP`).
+- The room: a frame past 512 characters isn't parsed; every client message goes through `decodeClient`'s ranges;
+  60 messages a second a seat with a burst, then the socket is closed and its seats freed; 4 seats and 8 watchers, an
+  upgrade past that refused before it's accepted; a socket with no hello in 5 s gives up its place; only the first
+  human's socket starts, configures or ends a round; input moves only the seats that socket holds. Storage is written
+  only when the saved state changes (round 18c).
+- The desktop's LAN guests: their uid and name are vouched by the Rusty Buns host (trust on first use behind the join
+  passphrase, never the host's own id), which round 18a read.
+- The page: no `innerHTML`; names and messages go in as React text. Saved settings go through a guard field by field;
+  `/__rb/info` through `HostInfo`. Sign-in is the shared eqosys client (PKCE, the token in memory, round 23).
+- No secret values in the app's tracked files; the smoke scripts take the URL to test as an argument.
+
+### Waiting on the owner
+
+Nothing. Not read: the Rust sim (`native/`), which takes only the room's own inputs, and the renderer.
