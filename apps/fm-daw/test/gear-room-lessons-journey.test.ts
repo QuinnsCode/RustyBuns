@@ -6,7 +6,7 @@ import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, openTab } from "../../../scripts/chrome.ts";
 import { chrome, hasChrome, useBrowser, vite, waitFor } from "./browser-kit.ts";
 
-setDefaultTimeout(240_000); // the gear room is a 3D scene, drawn in software on CI's runners
+setDefaultTimeout(240_000); // slow: the gear room is a 3D scene, drawn in software on CI's runners
 useBrowser();
 
 type Board = { title: string; lines: { text: string; mark?: string }[]; foot: string };
