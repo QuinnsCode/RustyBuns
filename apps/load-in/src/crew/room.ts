@@ -7,6 +7,13 @@ import { Bad, arr, bool, check, int, nul, num, obj, oneOf, opt, str, type Of } f
 /** Players in one crew. */
 export const MAX_CREW = 6;
 
+/** Every level a crew can meet in. The Worker opens a room only on one of these, so a made-up level can't mint rooms
+ * past its new-room limit (which counts codes, not levels); the page's level table (main.ts) is typed on this list. */
+export const LEVEL_NAMES = ["first-gig", "band-night", "garage", "dive-bar", "bigger-bar", "park", "arena", "small-arena", "show", "desert", "dj-booth", "dj-booth-media", "amphitheatre", "festival"] as const;
+export type LevelName = (typeof LEVEL_NAMES)[number];
+const levelNames: ReadonlySet<string> = new Set(LEVEL_NAMES);
+export const isLevelName = (s: string): s is LevelName => levelNames.has(s);
+
 const at = num(-1000, 1000);
 const turn = num(-1e4, 1e4);
 const key = str(64);
