@@ -57,3 +57,27 @@ test("checkout refuses free or unknown items and unset payments, and asks Stripe
     expect(new URLSearchParams(sent).get("client_reference_id")).toBe(UID);
   } finally { globalThis.fetch = real; }
 });
+
+test("an item named after the catalog's prototype is refused, not a crash", async () => {
+  const e = env();
+  for (const item of ["constructor:x", "__proto__:x", "toString:x", "hasOwnProperty:x"]) {
+    const res = await call(e, "/api/checkout", { method: "POST", body: JSON.stringify({ uid: UID, item }) });
+    expect(res.status).toBe(400);
+  }
+});
+
+test("one address gets ten checkouts a minute, so a script can't spin Stripe sessions on the owner's key", async () => {
+  const e = env();
+  const real = globalThis.fetch;
+  let sessions = 0;
+  globalThis.fetch = (async () => (sessions++, Response.json({ url: "https://checkout.stripe.test/s" }))) as typeof fetch;
+  const post = (ip: string) => call(e, "/api/checkout", { method: "POST", body: JSON.stringify({ uid: UID, item: "trucks:gold" }), headers: { "CF-Connecting-IP": ip } });
+  try {
+    const codes: number[] = [];
+    for (let i = 0; i < 12; i++) codes.push((await post("203.0.113.7")).status);
+    expect(codes.filter((c) => c === 200)).toHaveLength(10);
+    expect(codes.at(-1)).toBe(429);
+    expect(sessions).toBe(10);
+    expect((await post("203.0.113.8")).status).toBe(200); // someone else is still served
+  } finally { globalThis.fetch = real; }
+});
