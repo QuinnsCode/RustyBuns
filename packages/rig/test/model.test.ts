@@ -9,7 +9,7 @@ test("a 16-bit normalised, interleaved position comes back as floats that move p
   const quantised = new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(raw, 4), 3, 0, true);
   const a = flat(quantised);
   expect(a.array).toBeInstanceOf(Float32Array);
-  expect(Array.from(a.array, (v) => +v.toFixed(3))).toEqual([1, 0, -1, 0, 0.5, 0]);
+  expect(Array.from(a.array, (v) => +v.toFixed(3))).toEqual([1, 0, -1, 0.5, 0, 0]);
   const g = new THREE.BufferGeometry().setAttribute("position", a).scale(3, 3, 3);
   expect(g.attributes.position!.getX(0)).toBeCloseTo(3, 3);
   expect(g.attributes.position!.getZ(0)).toBeCloseTo(-3, 3);
