@@ -1101,3 +1101,52 @@ Nothing: the one finding is the owner's call (below).
 - A studio invite goes to whoever holds the email, and a password account never proves its email, so someone who
   registers a coworker's address first gets the invite and its role: #8113 (owner's call: prove email, or seat an unproved
   account only as a maker, or a one-time link).
+
+## Round 24, December 16: splat-rooms, pixel-rag, meshy-studio, brianfloresblitzing, motion-midi
+
+The owner's D tier. One pass by hand, no helper agents, source only, at 18f4a2814. None of the five has Worker code
+on the edge: splat-rooms, pixel-rag and motion-midi ship the page alone as Worker assets, brianfloresblitzing is one
+static page, and meshy-studio is desktop-only. So the server side is each desktop host: its server actions, its world
+socket, meshy-studio's `desktop/host.ts` routes, and the files on disk each one reads. Those hosts sit behind the
+shell's per-launch token, Origin check and `127.0.0.1` (see "RustyBuns hosts" above), and a guest let in with a join
+passphrase reaches the world's path alone. Nothing was deployed or probed, and no secret file was read.
+
+### Fixed in this round
+
+- **splat-rooms: a scene id of `..` read the folder above the scenes folder** (low). `readScene` checked the id
+  against `[\w.-]+`, which `..` and `.` pass, so it read `labels.json`, `occupancy.json` and `structure.json` one
+  folder up (`~/Documents` by default). The id is now one plain segment, never `.` or `..` (`scenes.test.ts`).
+- **splat-rooms: downloaded scene files went to the page and the round planner unchecked** (low). `labels.json`,
+  `occupancy.json` and `structure.json` come from a dataset download, and were cast to their types; one `null` row
+  made the whole room list fail. Each now goes through a guard in `src/viewer/scene-files.ts`, a row in the wrong
+  shape is left out, and `scripts/scan-level.ts` uses the same guards instead of its own copies (`scenes.test.ts`).
+- **meshy-studio: a shared workspace's presets skipped the editor's rules** (low). The host checks a preset saved in
+  the editor (a Default, no duplicate prefixes, the prefix's letters, options Meshy takes), but `open()` used any list
+  in a workspace's `meshy-presets.json`, a file that's shared and downloaded with the workspace. It's now held to the
+  same rules, and the starters stand when it fails (`engine.test.ts`).
+- **splat-rooms and motion-midi: an echo world nobody used** (low). Both desktop hosts kept the template's world at
+  `/ws`, which sent every frame, any size, to every socket, while their pages talk to the host through server actions
+  alone. A guest let in with a join passphrase could use it as an open relay. Both now say `world: false`, as pixel-rag
+  does, and the template files are gone (`desktop.test.ts`).
+
+### Read and kept
+
+- Server actions on every desktop host are host-only (guests 403) behind the launch token. pixel-rag's `facesOnHost`
+  checks the picture's sides and byte count; `raceOnHost` takes sizes from the page's own chips, and `SharedIndex`
+  refuses an index past 1 GiB. motion-midi's `bounceOnHost` renders only the bundled demo song, and both engines clamp
+  unison to 8.
+- meshy-studio's host: the Meshy and Gemini keys live in the data dir at mode 600, never in a workspace or any reply
+  (`/api/status` says only whether there's one). Every credit spend goes through the batch cap and the real balance on
+  the host, not only in the UI. Ledger rows from a workspace are checked by `validJob` and `validConcept` before any
+  path is used, and downloads land through `inside()`. A workspace's engine sync folder waits for a confirmation on
+  this computer. Uploads are capped at 50 MB, read in chunks, and named by `basename` with an image or prompt extension
+  under a `cleanFolder` folder. `/api/fs/list` lists any folder, which is the folder picker's job, on the host's own
+  page only. A redo's file must already be in the picture queue.
+- brianfloresblitzing: its numbers are written into the page; its menu reads the one rate it takes through a guard.
+  It fetches nothing but Google Fonts.
+- No credential-shaped strings in the five apps' tracked files; their configs name no secrets.
+
+### Still open
+
+Nothing new from this round. Not read: the native crates (`native/`), Blender's `cleanup.py` and the room-baking
+scripts under `splat-rooms/rooms/`, which run by hand on the owner's own files.
