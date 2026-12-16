@@ -1102,6 +1102,43 @@ Nothing: the one finding is the owner's call (below).
   registers a coworker's address first gets the invite and its role: #8113 (owner's call: prove email, or seat an unproved
   account only as a maker, or a one-time link).
 
+## Round 23d, December 16: load-in
+
+One pass by hand, no helper agents, source only, at b449d817c. Load In's server is small: the Worker
+(`src/edge/worker.ts`: static assets, and `/ws` to a crew room), one World Durable Object per room (`src/edge/world.ts`),
+and the room's rules (`src/crew/room.ts`), which the page shares (`crew/online.ts`, `crew/sync.ts`). No HTTP API, no
+uploads, no storage, no secrets; the desktop build is a plain SPA (`world: false`). Round 18c's crew fix (view caps) was
+the last look. Nothing was deployed or probed.
+
+### Fixed in this round
+
+- **One address could open crew rooms without limit by making up levels** (low). The Durable Object is named
+  `<level>:<code>`, but the Worker took any `[a-z0-9-]{1,32}` level and the new-room limit counts codes only, so one
+  code across made-up levels minted a fresh room each time. The Worker now opens a room only on one of the game's own
+  levels (`LEVEL_NAMES` in `crew/room.ts`; the page's level table is typed on that list, so a new level can't be left
+  out) (`crew.test.ts`).
+
+### Read and kept
+
+- The door is the shared `seatDoor`: websocket only, same-origin (or none), a room code `[A-Z0-9]{4,12}`, an eqosys
+  token checked against eqosys's keys or a guest uid, the client's `X-*` headers stripped, the new-room limit per
+  `CF-Connecting-IP`. The room keys seats and views on `publicId`, a salted hash, so no view gives away a uid.
+- Every frame is at most 1 KB and rate-limited (`Seats`, 40 a second, burst 80), and read through `readSent`'s guards:
+  positions, keys of 64 characters, amp channels through `readChannels` (capped at `MAX_CHANNELS`), deck sesh names
+  `[a-z0-9-]`. The room's lists stop at what pages read (`KEPT`, round 18c); hands are one piece a player.
+- The room referees hands, cable ends and the DJ seat on the server's own id: nobody takes an end out of a friend's
+  hand, two ends can't share a jack, and only the seated DJ's deck messages count. Switches and the amps' rack are
+  "last hand wins" by design.
+- Names (24 characters at the door) and refusal text reach the page through `esc` or `textContent`.
+- `?fm=<origin>` points a DJ deck's bounce fetch at another FM DAW: a plain GET with no credentials, decoded as audio,
+  and only from a link the player opened. The same link could just send them to that site.
+- Saved tour, look, dial and stacker designs come back from localStorage through their own guards.
+
+### Still open
+
+Nothing new from this round. Not security: when a crew member leaves, a cable end in their hand drops at the room's
+origin, not at their feet (`Crew.leave` reads the player after deleting them); filed as a plain bug.
+
 ## Round 24, December 16: qview3d
 
 The owner's C tier. One pass by hand, no helper agents, source only, at 18f4a2814. It read the Worker's routes
