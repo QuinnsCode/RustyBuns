@@ -1067,3 +1067,74 @@ the sign-in (`/__rb/checks/nudge`, `/__rb/outbound`). Nothing was deployed or pr
   through an `office:phone` tunnel anyone with the link can make the office run a GitHub GraphQL look every 5 s on the
   owner's login. It can't run code or tell anyone anything new. The fix is a secret shared with the relay, which
   doesn't exist in this repo yet.
+
+## Round 23f, December 16: eqosys
+
+One pass by hand, no helper agents, source only, at b449d817c. It read the eqosys server code merged since round 18b
+(468acd8c4) that round 21 didn't (round 21 took Events): the way back to a game's page (`back.ts`), the Full Circle drafts
+(the Studio tab's New game, `eq_listing_ship`, `ship` and `keepDeploy`), host asks (`host-asks.ts`), the Browser Run review
+checks (`browse.ts`, `checks.ts`), studio invites (`addMember`, `invitesOf`, `answerInvite`, `studioJoin`), the two-signature
+tokens (`algsOf`, `verify`), the visit beacon's caps, and what the data download now carries. Nothing was deployed or probed.
+
+### Fixed in this round
+
+Nothing: the one finding is the owner's call (below).
+
+### Read and kept
+
+- The way back (`back.ts`): the cookie holds only a path on eqosys (`ownPath`: one leading slash, no `//`, `/\`, scheme or
+  `..`), checked when written and again when read; only a public game's page sets it, and a draft, one in review or no such
+  game all answer the same `/login`.
+- `/do/*` forms (New game, host asks, invites) are POSTs behind `crossSite`. New game saves through `save`, so only a
+  studio's owner or admin keeps a draft, `RESERVED` and `APPS` names stay out, and the save lands only on the row it read.
+- `eq_listing_ship` takes only codeSplitter's token, only for a studio its maker owns or runs as admin, an https origin
+  only (`ListingShip`), and fills in an origin only while the listing has none; a pulled game is refused.
+- A draft's origin gets CORS, but `cors` never allows credentials, so a page there can't read a signed-in person's data.
+- Host asks: one per person a game, only for a game of a studio they're in; only the super admin reads them all.
+- Browser Run opens only a listing's first origin, on Cloudflare's network (no way into ours), never past `LIVE_MS`, and
+  keeps at most five short error lines and a guarded state answer.
+- Tokens signed with ES256 and ML-DSA-44: `verify` needs a signature for every alg the JWKS holds, so dropping one is refused.
+- The visit beacon: a per-IP rate limit and a cap on new rows per address a day; the export's event rows are the person's own.
+
+### Still open
+
+- A studio invite goes to whoever holds the email, and a password account never proves its email, so someone who
+  registers a coworker's address first gets the invite and its role: #8113 (owner's call: prove email, or seat an unproved
+  account only as a maker, or a one-time link).
+
+## Round 23d, December 16: load-in
+
+One pass by hand, no helper agents, source only, at b449d817c. Load In's server is small: the Worker
+(`src/edge/worker.ts`: static assets, and `/ws` to a crew room), one World Durable Object per room (`src/edge/world.ts`),
+and the room's rules (`src/crew/room.ts`), which the page shares (`crew/online.ts`, `crew/sync.ts`). No HTTP API, no
+uploads, no storage, no secrets; the desktop build is a plain SPA (`world: false`). Round 18c's crew fix (view caps) was
+the last look. Nothing was deployed or probed.
+
+### Fixed in this round
+
+- **One address could open crew rooms without limit by making up levels** (low). The Durable Object is named
+  `<level>:<code>`, but the Worker took any `[a-z0-9-]{1,32}` level and the new-room limit counts codes only, so one
+  code across made-up levels minted a fresh room each time. The Worker now opens a room only on one of the game's own
+  levels (`LEVEL_NAMES` in `crew/room.ts`; the page's level table is typed on that list, so a new level can't be left
+  out) (`crew.test.ts`).
+
+### Read and kept
+
+- The door is the shared `seatDoor`: websocket only, same-origin (or none), a room code `[A-Z0-9]{4,12}`, an eqosys
+  token checked against eqosys's keys or a guest uid, the client's `X-*` headers stripped, the new-room limit per
+  `CF-Connecting-IP`. The room keys seats and views on `publicId`, a salted hash, so no view gives away a uid.
+- Every frame is at most 1 KB and rate-limited (`Seats`, 40 a second, burst 80), and read through `readSent`'s guards:
+  positions, keys of 64 characters, amp channels through `readChannels` (capped at `MAX_CHANNELS`), deck sesh names
+  `[a-z0-9-]`. The room's lists stop at what pages read (`KEPT`, round 18c); hands are one piece a player.
+- The room referees hands, cable ends and the DJ seat on the server's own id: nobody takes an end out of a friend's
+  hand, two ends can't share a jack, and only the seated DJ's deck messages count. Switches and the amps' rack are
+  "last hand wins" by design.
+- Names (24 characters at the door) and refusal text reach the page through `esc` or `textContent`.
+- `?fm=<origin>` points a DJ deck's bounce fetch at another FM DAW: a plain GET with no credentials, decoded as audio,
+  and only from a link the player opened. The same link could just send them to that site.
+- Saved tour, look, dial and stacker designs come back from localStorage through their own guards.
+
+### Still open
+
+Nothing new from this round. Not security: when a crew member leaves, a cable end in their hand drops at the room's
+origin, not at their feet (`Crew.leave` reads the player after deleting them); filed as a plain bug.
