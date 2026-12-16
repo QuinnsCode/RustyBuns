@@ -37,7 +37,7 @@ export function fromRaw(raw: RawMesh, name: string): Model {
 }
 
 /** An attribute as plain floats: a baked GLB's are quantised and interleaved (meshopt), which clone() would warn about. */
-function flat(a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute): THREE.BufferAttribute {
+export function flat(a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute): THREE.BufferAttribute {
   const out = new Float32Array(a.count * a.itemSize);
   for (let i = 0; i < a.count; i++) for (let c = 0; c < a.itemSize; c++) out[i * a.itemSize + c] = a.getComponent(i, c);
   return new THREE.BufferAttribute(out, a.itemSize);
