@@ -8,9 +8,11 @@
 export const PARTS = {
   building: 1, trees: 30, cactus: 20, rocks: 20, grass: 2000, flowers: 300, flyers: 6, lamp: 1, water: 1, path: 1,
   streets: 1, sign: 1, creature: 1, box: 1, voxels: 1, sprite: 1, model: 1, smoke: 1,
+  tower: 1, barn: 1, tent: 1, windmill: 1, lighthouse: 1, fountain: 1, well: 1, campfire: 1, bench: 1, streetlight: 1,
+  fence: 1, bridge: 1, car: 1, boat: 1, balloon: 1, ferris: 1, palms: 20, pines: 30, bushes: 40, mushrooms: 30,
 } as const;
 export type Part = keyof typeof PARTS;
-const SCATTER: ReadonlySet<Part> = new Set(["trees", "cactus", "rocks", "grass", "flowers", "flyers"]);
+const SCATTER: ReadonlySet<Part> = new Set(["trees", "cactus", "rocks", "grass", "flowers", "flyers", "palms", "pines", "bushes", "mushrooms"]);
 const isPart = (name: string): name is Part => Object.hasOwn(PARTS, name);
 /** streets() hands back its blocks, two by two. */
 const STREET_BLOCKS = 4;

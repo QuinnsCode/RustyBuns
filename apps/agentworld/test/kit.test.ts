@@ -105,6 +105,42 @@ every(() => { if (++n === 5) console.error("blocks drew"); });
   expect(await heard("walked off")).toEqual(["error: blocks drew", "error: walked up", "error: walked off"]);
 });
 
+test("a land built from every placed part runs with no errors, walls off its buildings, and stands in 3D in the shapes the galaxy gets", async () => {
+  // Each part in its own colour, so the shapes the page gets back show each one is there.
+  const PLACED = {
+    tower: [-70, -70], barn: [-40, -70], tent: [-10, -70], windmill: [20, -70], lighthouse: [55, -70], well: [-70, -35],
+    fountain: [-40, -35], campfire: [-10, -35], bench: [10, -35], streetlight: [25, -35], ferris: [-50, 10], car: [-10, 10], balloon: [10, 0],
+  };
+  const colour = (n: number) => `#${(0x2050a0 + n * 0x030507).toString(16)}`;
+  const parts = Object.entries(PLACED).map(([name, [x, z]], n) => `${name}({ x: ${x}, z: ${z}, color: "${colour(n)}" });`);
+  const n = parts.length;
+  const text = `import { world, ground, sky, water, tower, barn, tent, windmill, lighthouse, well, fountain, campfire, bench, streetlight, ferris, car, balloon, boat, bridge, fence, palms, pines, bushes, mushrooms, every } from "@world/kit";
+world();
+sky("night");
+ground({ type: "grass" });
+water({ x: 60, z: 60, width: 60, depth: 60 });
+${parts.join("\n")}
+boat({ x: 60, z: 60, color: "${colour(n)}" });
+bridge({ x: 15, z: 45, color: "${colour(n + 1)}" });
+fence([[-80, 40], [-40, 40], [-40, 80]], { color: "${colour(n + 2)}" });
+palms(10, { color: "${colour(n + 3)}" }); pines(10, { color: "${colour(n + 4)}" });
+bushes(10, { color: "${colour(n + 5)}" }); mushrooms(10, { color: "${colour(n + 6)}" });
+car({ x: 0, z: 70, route: [[-20, 70], [20, 70], [20, 85]] });
+let k = 0;
+every(() => { if (++k === 5) console.error("parts drew"); });
+`;
+  await tab.eval(`(window.__land = null, addEventListener("message", (e) => { if (e.data?.kind === "land") window.__land = e.data.land; }), true)`);
+  expect(await call("page_write_file", { path: "world.js", text })).toMatchObject({ ok: true });
+  expect(await heard("parts drew")).toEqual(["error: parts drew"]);
+  await waitFor(tab, "the land as shapes", `(document.querySelector("iframe.world").contentWindow.postMessage({ agentworld: true, ask: "land" }, "*"), !!window.__land)`);
+  const land = obj({ parts: arr(obj({ c: str(9) }), 300), solid: str(1024) })(await tab.eval("window.__land"));
+  const shown = new Set(land.parts.map((p) => p.c));
+  expect(Array.from({ length: n + 7 }, (_, i) => colour(i)).filter((c) => !shown.has(c))).toEqual([]);
+  // The tower's footprint is a wall; the bench's spot is not.
+  const at = (x: number, z: number) => land.solid[Math.floor((z / 200 + 0.5) * 32) * 32 + Math.floor((x / 200 + 0.5) * 32)];
+  expect([at(-70, -70), at(10, -35)]).toEqual(["1", "0"]);
+});
+
 test("Undo pressed before the agent's world has loaded: world_build says the world changed, not ok", async () => {
   // The person's click lands as soon as the frame is given the agent's world, before it can have loaded it.
   await tab.eval(`(() => { const seen = new MutationObserver(() => {
