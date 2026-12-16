@@ -161,7 +161,7 @@ test("one starter game around the loop: named on eqosys, made and edited in code
   expect(await (await approve()).json()).toEqual({ approved: await tip() });
   expect((await as("/api/repos/ada-makes/starter-game/preview", {})).status).toBe(202);
   let preview: { done?: boolean; steps: { status: string }[] } | undefined;
-  for (const end = performance.now() + 15_000; !preview?.done && performance.now() < end; await Bun.sleep(10))
+  for (const end = performance.now() + 15_000; !preview?.done && performance.now() < end; await Bun.sleep(10)) // sleep: the preview runs on in the background with nothing to await, so this polls its status, up to 15 s
     preview = (await (await as("/api/repos/ada-makes/starter-game/preview")).json() as { run?: typeof preview }).run;
   expect(preview?.steps.every((s) => s.status === "done")).toBe(true);
 
