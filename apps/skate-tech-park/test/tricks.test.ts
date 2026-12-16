@@ -158,6 +158,16 @@ test("a held manual scores when you let go, falls over if left alone, and links 
   expect(left.last?.name).toMatch(/Bail: lost the manual/);
   expect(left.bail).toBeGreaterThan(0);
 
+  // leaned too far forward the lifted wheels just come back down: no fall, the manual still counts, and push held doesn't speed it up
+  const over = roll();
+  step(over, { ...IDLE, manual: 1, throttle: 1 }, lv);
+  for (let i = 0; i < 90 && over.manual; i++) step(over, { ...IDLE, manual: 1, throttle: 1 }, lv);
+  expect([over.manual, over.bail]).toEqual([0, 0]);
+  expect(over.last?.name).not.toMatch(/Bail/);
+  expect(over.speed).toBeLessThan(8);
+  run(over, 0.5, () => ({ manual: 1 }), lv); // the key still held: the wheels stay down until it is let go
+  expect(over.manual).toBe(0);
+
   // a manual, then an ollie and a kickflip: the second trick is multiplied by the chain
   const link = roll();
   run(link, 2.5, (s) => ({ manual: 1, throttle: hold(s) }), lv);

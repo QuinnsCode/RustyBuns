@@ -17,7 +17,7 @@ export type Tilt = { pitch: number; roll: number; lift: number };
  */
 export function manualPose(manual: -1 | 0 | 1, balance: number, skin: Skin, pivotY: number, at: number, ease = 1): Tilt {
   if (!manual || ease <= 0) return { pitch: 0, roll: 0, lift: 0 };
-  const angle = (REST_TILT + SWING * balance * manual) * ease; // tipping further over means a steeper angle
+  const angle = (REST_TILT + SWING * balance) * ease; // the sim tips either manual toward its high end as balance grows, so a steeper angle; toward -1 the lifted wheels come down
   const wobble = Math.min(1, Math.abs(balance));
   return {
     pitch: -manual * angle,

@@ -316,6 +316,7 @@ export type State = {
   revertDir: -1 | 1; // which way it pivots
   manual: -1 | 0 | 1; // which manual is being held, if any
   manualTime: number; // seconds in it
+  setDown: boolean; // a manual's lifted wheels came back down with the key still held: it lifts again only once the key is let go
   stroke: number; // metres the legs have straightened in this pump (0 is crouched, ready for the next)
   chain: number; // tricks landed in a row; the score multiplier
   chainT: number; // seconds left to extend it
@@ -349,7 +350,7 @@ export function start(x = 0, z = -20, yaw = 0, level: Level = plaza, planted = f
     t: 0, x, y: level.height(x, z), z, vx: 0, vy: 0, vz: 0, yaw, lip: 0, pitch: 0, roll: 0, speed: 0,
     air: false, airTime: 0, spun: 0, spin: 0, flipT: 0, flipKind: "kickflip", tricks: [], grind: -1, grindTime: 0,
     grindKind: "50-50", grindOff: 0, balance: 0, lean: 0, push: 0, grindAt: 0, grindSide: 1, grindSpun: 0, grab: 0, grabRail: 0, grabTime: 0, grabs: [], grindNose: 0, stall: false, wall: -1, wallN: [0, 1], stance: "regular", switched: false, revert: 0, revertDir: 1,
-    manual: 0, manualTime: 0, stroke: 0, chain: 0, chainT: 0, combo: [], comboScore: 0, comboKind: null, fan: false, jetT: 0,
+    manual: 0, manualTime: 0, setDown: false, stroke: 0, chain: 0, chainT: 0, combo: [], comboScore: 0, comboKind: null, fan: false, jetT: 0,
     firing: { rear: false, lift: false, spin: 0, roll: 0 }, popT: -1, nollie: false, comply: false, plant: false, feet: [], plateDown: false,
     bail: 0, tumbleDir: 1, score: 0, last: null, prevJump: false, prevFlip: false, prevFlick: false,
   };
@@ -412,6 +413,10 @@ function award(s: State, name: string, points: number, kind: TrickKind) {
 
 export const BAIL_TIME = 1.2;
 const SKID = 2.4; // per second: how fast a fall's slide bleeds off on the ground
+// m/s into the ground: the hardest landing the legs soak up and ride away from. The biggest street drops landed onto flat are stair
+// sets of about 4 m on a 0.8 m board (the judge's dropLimit), Froude-scaled to this one; a bank or a transition under the landing
+// takes the fall along it, so only the part square into the ground counts
+const LAND_MAX = Math.sqrt(2 * G * (4 / 0.8) * 2 * BOARD.halfLen);
 
 /** Fall: wipe the chain and keep the momentum, so the rider slides and tumbles on (`vx`/`vz` carry on),
  * then gets back up after `BAIL_TIME`. */
@@ -523,6 +528,7 @@ function land(s: State, level: Level, steer: number, brake: boolean) {
   const sideways = (x: number, z: number) => { const o = Math.abs(wrap(Math.atan2(x, z) - s.yaw)); return Math.hypot(x, z) >= 2 && o > 0.9 && o < Math.PI - 0.9; };
   const flewSideways = sideways(s.vx, s.vz); // the way it flew against the way it points: the rider's doing
   const [gx, gz] = gradient(level, s.x, s.z), into = (s.vy - gx * s.vx - gz * s.vz) / (1 + gx * gx + gz * gz);
+  const impact = -into * Math.sqrt(1 + gx * gx + gz * gz); // the speed square into the ground
   const vx = s.vx + gx * into, vz = s.vz + gz * into, vy = s.vy - into;
   if (!flewSideways && sideways(vx, vz)) { // flown straight but sent across by a steep landing: the trucks swing the board down the fall line
     const v = Math.atan2(vx, vz);
@@ -538,6 +544,7 @@ function land(s: State, level: Level, steer: number, brake: boolean) {
   if (s.flipT > 0 && s.flipT < flickTime(s.flipKind) * CATCH) { s.flipT = 0; s.tricks.push(s.flipKind); } // nearly round: it lands bolts
   if (s.flipT > 0) return bail(s, "Bail: still flipping");
   if (flewSideways) return bail(s, "Bail: landed sideways");
+  if (impact > LAND_MAX) return bail(s, "Bail: too big a drop"); // the legs fold: no rider rolls away from that onto flat
   letGo(s); // a grab held down to the ground still counts; keep holding the key and the landing is a manual
   s.speed = along; // (slowly, onto a wall: it just rolls off whichever way it faces)
   if (s.wall >= 0) return leaveWall(s); // down off a wallride: the wall was the trick
@@ -699,14 +706,18 @@ function advance(s: State, inp: Input, level: Level): State {
 
   if (!s.air) {
     // a manual: balance on two wheels. It drifts toward tipping over; push or brake to hold it
-    if (inp.manual && !s.manual && Math.abs(s.speed) > MANUAL_MIN) { s.manual = inp.manual; s.manualTime = 0; s.balance = 0; s.lean = 0.6; s.push = 0; } // the pop that lifts the wheels tips it a little
+    if (!inp.manual) s.setDown = false;
+    if (inp.manual && !s.manual && !s.setDown && Math.abs(s.speed) > MANUAL_MIN) { s.manual = inp.manual; s.manualTime = 0; s.balance = 0; s.lean = 0.6; s.push = 0; } // the pop that lifts the wheels tips it a little
     if (s.manual) {
       s.manualTime += DT;
       s.speed *= 1 - 0.1 * DT;
       leanStep(s, 0.05, 1, s.speed, inp.throttle * s.manual, DT); // pushing or braking tips the nose and tail back
-      if (inp.manual !== s.manual || Math.abs(s.speed) < MANUAL_MIN) endManual(s);
-      else if (Math.abs(s.balance) >= 1) { s.vx = fx * s.speed; s.vz = fz * s.speed; bail(s, `Bail: lost the ${s.manual > 0 ? "manual" : "nose manual"}`); return s; }
+      // tipped back toward the low end, the lifted wheels just come down and it rolls on; only past the high end does the board loop out from under the rider
+      if (s.balance <= -1) { s.setDown = true; endManual(s); }
+      else if (inp.manual !== s.manual || Math.abs(s.speed) < MANUAL_MIN) endManual(s);
+      else if (s.balance >= 1) { s.vx = fx * s.speed; s.vz = fz * s.speed; bail(s, `Bail: lost the ${s.manual > 0 ? "manual" : "nose manual"}`); return s; }
     }
+    const thr = s.manual ? 0 : inp.throttle; // on a manual, W and S only shift the rider's weight: no foot is down to push or drag
     const push = s.fan ? tune.top * JETS.fanTop : tune.top; // what pushing alone reaches
     const top = s.fan ? push : BOOST_TOP; // the most a downhill or the jets can carry it to
     const fakie = s.speed < -1, k = 0.5, curve = (level.height(s.x + fx * k, s.z + fz * k) - 2 * level.height(s.x, s.z) + level.height(s.x - fx * k, s.z - fz * k)) / (k * k),
@@ -715,15 +726,15 @@ function advance(s: State, inp: Input, level: Level): State {
       // cruise the flat push already is that power, so a rise just takes its pull back; slowed to a crawl, the rider makes up the slope and climbs it slowly
       uphill = (way: number) => Math.min(G * Math.sin(Math.max(0, s.pitch * way)), Math.max(0, PUSH_POWER / Math.max(Math.abs(s.speed), 0.1) - tune.accel));
     if (fakie) { // rolling backwards (back down off a wall): push on the way it rolls, and S brakes
-      if (inp.throttle < 0) s.speed = Math.min(0, s.speed - inp.throttle * tune.brake * DT);
-      else if (inp.throttle > 0 && foot && s.speed > -push * 0.5) s.speed -= inp.throttle * (tune.accel + uphill(-1)) * DT; // pushing fakie only goes so fast
-    } else if (inp.throttle < 0 && s.speed > 0) s.speed += inp.throttle * tune.brake * DT;
-    else if (foot && (inp.throttle > 0 ? s.speed < push : inp.throttle < 0 && s.speed > -push * 0.5)) s.speed += inp.throttle * (tune.accel + uphill(Math.sign(inp.throttle))) * DT;
+      if (thr < 0) s.speed = Math.min(0, s.speed - thr * tune.brake * DT);
+      else if (thr > 0 && foot && s.speed > -push * 0.5) s.speed -= thr * (tune.accel + uphill(-1)) * DT; // pushing fakie only goes so fast
+    } else if (thr < 0 && s.speed > 0) s.speed += thr * tune.brake * DT;
+    else if (foot && (thr > 0 ? s.speed < push : thr < 0 && s.speed > -push * 0.5)) s.speed += thr * (tune.accel + uphill(Math.sign(thr))) * DT;
     if (boosting) s.speed += BOOST * jetsOnFace(s.pitch * Math.sign(s.speed || 1)) * DT; // up a face the jets bleed off and let go, rather than fire it up into the sky
     // past what pushing reaches (a downhill, or the jets let go) only the wheels and the air slow it, as when coasting. The wheels lose
     // more the harder they are pressed: the floor's tilt (cos) plus a curve's v²/R, 2 g at the bottom of a mini ramp, less over a crest
     const tilt = Math.tan(s.pitch), load = clamp(1 / Math.sqrt(1 + tilt * tilt) + (s.speed * s.speed * curve) / (1 + tilt * tilt) ** 1.5 / G, 0, LOAD_MAX);
-    if (!boosting && (!inp.throttle || Math.abs(s.speed) > push)) s.speed -= Math.sign(s.speed) * Math.min(Math.abs(s.speed), (ROLL * load + DRAG * s.speed * s.speed) * DT);
+    if (!boosting && (!thr || Math.abs(s.speed) > push)) s.speed -= Math.sign(s.speed) * Math.min(Math.abs(s.speed), (ROLL * load + DRAG * s.speed * s.speed) * DT);
     s.speed = clamp(s.speed, -top, top); // rolling back down a wall fakie is as fast as rolling down it forwards
     const dir = Math.sign(s.speed || 1);
     const [gx, gz] = gradient(level, s.x, s.z);
