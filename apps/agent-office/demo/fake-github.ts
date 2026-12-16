@@ -34,7 +34,7 @@ export function fakeGitHub(now: () => number = Date.now) {
       }
       if (url.pathname === "/graphql" && req.method === "POST") {
         if (down) return Response.json({ message: "Server Error" }, { status: 502 });
-        const nodes = [...prs].map(([number, p]) => ({ number, headRefOid: p.oid, headRefName: p.branch, isDraft: p.draft, title: p.title,
+        const nodes = [...prs].map(([number, p]) => ({ number, headRefOid: p.oid, headRefName: p.branch, isCrossRepository: false, isDraft: p.draft, title: p.title,
           commits: { nodes: [{ commit: { committedDate: iso(p.pushedAt), statusCheckRollup: p.state === "none" ? null : { contexts: { nodes: contexts(p) } } } }] } }));
         return Response.json({ data: { repository: { pullRequests: { nodes } } } });
       }
