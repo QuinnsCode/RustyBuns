@@ -1,7 +1,7 @@
 // What a world is built from: the @world/kit parts its world.js calls, and how many of each, read from the source text
 // alone (the made screen's "How your land is built"). Pure: no DOM, nothing run. A scatter call counts what it asks
 // for (`trees(30)`, or the kit's default), and a call inside a loop counts once a time round when the loop says how
-// many: `for (const h of HOUSES)` over a `const HOUSES = [...]`, `for (let i = 0; i < 4; i++)`, `streets().forEach`.
+// many: `for (const h of HOUSES)` over a `const HOUSES = [...]` or `for (const x of [-40, 0, 40])`, `for (let i = 0; i < 4; i++)`, `streets().forEach`.
 // A loop it can't size counts its calls once.
 
 /** The parts worth showing (kit.ts), and what a scatter one makes when no count is given. */
@@ -58,8 +58,9 @@ function loops(src: string): { from: number; to: number; times: number }[] {
   for (const m of src.matchAll(/\bfor\s*\(/g)) {
     const open = m.index + m[0].length - 1, head = src.slice(open + 1, close(src, open));
     const of = /^\s*(?:const|let|var)\s+[^;]+?\s+of\s+([A-Za-z_$][\w$]*)\s*$/.exec(head);
+    const literal = /^\s*(?:const|let|var)\s+[^;]+?\s+of\s*(\[)/.exec(head);
     const count = /^\s*let\s+(\w+)\s*=\s*(\d+)\s*;\s*\1\s*(<=?)\s*(\d+)\s*;/.exec(head);
-    const times = of ? lengthOf(src, of[1]!) : count ? Number(count[4]) - Number(count[2]) + (count[3] === "<=" ? 1 : 0) : null;
+    const times = of ? lengthOf(src, of[1]!) : literal ? items(head, literal[0].length - 1) : count ?Number(count[4]) - Number(count[2]) + (count[3] === "<=" ? 1 : 0) : null;
     if (times === null) continue;
     let body = close(src, open) + 1;
     while (/\s/.test(src[body] ?? "")) body++;
