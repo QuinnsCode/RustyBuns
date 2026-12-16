@@ -5,6 +5,7 @@ import { RoomMintGate } from "@rustybuns/util/limits";
 import { seatDoor } from "@rustybuns/util/seats";
 import { eqosysAt, type Door, type EqosysBinding } from "@rustybuns/util/token";
 import { APP, EQOSYS } from "../eqosys.ts";
+import { isLevelName } from "../crew/room.ts";
 import { World } from "./world.ts";
 export { World };
 
@@ -18,7 +19,6 @@ interface Env {
 }
 
 export const ROOM = /^[A-Z0-9]{4,12}$/;
-const LEVEL = /^[a-z0-9-]{1,32}$/;
 /** Per isolate, keyed by CF-Connecting-IP, which Cloudflare sets and a client cannot. */
 const mintGate = new RoomMintGate();
 
@@ -29,7 +29,7 @@ export default {
     const url = new URL(req.url);
     if (url.pathname !== "/ws") return env.ASSETS.fetch(req);
     const level = url.searchParams.get("level") ?? "";
-    if (!LEVEL.test(level)) return new Response("bad level", { status: 400 });
+    if (!isLevelName(level)) return new Response("bad level", { status: 400 });
     const seat = await seatDoor(req, { door: door(env), room: ROOM, gate: mintGate });
     if (seat instanceof Response) return seat;
     // A crew is a code on a level: the same code in the garage and the park is two rooms.
