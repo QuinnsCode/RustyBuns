@@ -19,6 +19,8 @@ import { file, reporterId } from "../reports.ts";
 export const POSTS_AN_HOUR = 10;
 /** Presses a second, and the burst, one person may make (in memory, so per isolate: a speed bump). */
 export const REACT_RATE = 2, REACT_BURST = 5;
+/** The reactions one person keeps in one app. A ref can name anything, so without it one account fills eqosys's database a press at a time. */
+export const REACTIONS_MAX = 5000;
 const PAGE = 50, HOUR = 3_600_000;
 
 const buckets = new Map<string, TokenBucket>();
@@ -189,9 +191,14 @@ export async function board(req: Request, conf: Env): Promise<Response> {
     const asked = check(Press, await req.json().catch(() => null));
     if (!asked || !REF.test(asked.ref) || !me.app.board!.icons.includes(asked.icon)) return json({ error: `send { ref, icon: ${me.app.board!.icons.join(" | ")} }` }, 400, head);
     if (!mayPress(me.who.id, now)) return json({ error: "slow down a little" }, 429, head);
-    await (req.method === "PUT"
-      ? conf.DB.prepare("INSERT INTO reactions (app, ref, user_id, icon, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING").bind(me.app.id, asked.ref, me.who.id, asked.icon, now)
-      : conf.DB.prepare("DELETE FROM reactions WHERE app = ? AND ref = ? AND user_id = ? AND icon = ?").bind(me.app.id, asked.ref, me.who.id, asked.icon)).run();
+    if (req.method === "PUT") {
+      // The count is in the insert, so presses sent together can't each see room for one more.
+      const put = await conf.DB.prepare(`INSERT INTO reactions (app, ref, user_id, icon, at) SELECT ?1, ?2, ?3, ?4, ?5
+        WHERE (SELECT COUNT(*) FROM reactions WHERE user_id = ?3 AND app = ?1) < ?6 ON CONFLICT DO NOTHING RETURNING at`)
+        .bind(me.app.id, asked.ref, me.who.id, asked.icon, now, REACTIONS_MAX).first<number>("at");
+      if (put === null && !await conf.DB.prepare("SELECT 1 AS y FROM reactions WHERE app = ? AND ref = ? AND user_id = ? AND icon = ?").bind(me.app.id, asked.ref, me.who.id, asked.icon).first("y"))
+        return json({ error: `that's ${REACTIONS_MAX} reactions in this app; take some back first` }, 429, head);
+    } else await conf.DB.prepare("DELETE FROM reactions WHERE app = ? AND ref = ? AND user_id = ? AND icon = ?").bind(me.app.id, asked.ref, me.who.id, asked.icon).run();
     const c = await countsOf(conf, me.app.id, [asked.ref], me.who.id);
     return json({ ref: asked.ref, counts: c.counts[asked.ref]!, mine: c.mine[asked.ref]! } satisfies Pressed, 200, head);
   }

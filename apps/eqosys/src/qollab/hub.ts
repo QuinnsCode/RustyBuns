@@ -96,6 +96,7 @@ export const hubOuts = (hubs: Hubs, ids: string[], app: string) =>
   hubOf(hubs, ids[0]!).fetch(new Request(`https://hub/out?${new URLSearchParams({ app })}`, { method: "POST", body: JSON.stringify({ more: ids.slice(1) }) }));
 /** What a studio's own game may not do: it sees friends and notes them, and never decides who they are. */
 const DECIDES = new Set<Op["op"]>(["befriend", "accept", "drop", "relink", "clear"]);
+const NOT_HERE = "friends are made and dropped on eqosys or in a Q app, not in a studio's game";
 /** The state as `app` may see it: the friend link makes friends of whoever opens it, so a studio's game doesn't get it. */
 const shown = (app: string, state: HubState): HubState => { if (!studioGame(app)) return state; const { link: _, ...rest } = state; return rest; };
 export const hubErase = (hubs: Hubs, id: string) => hubOf(hubs, id).fetch(new Request("https://hub/erase", { method: "POST", body: "{}" }));
@@ -258,7 +259,7 @@ export class Hub {
   private async act(who: Who, op: Op): Promise<string | null> {
     const s = this.ctx.storage, me: Person = { id: who.id, name: who.name };
     const done = async (e: string | null = null) => { if (!e) await this.push(); return e; };
-    if (studioGame(who.app) && DECIDES.has(op.op)) return "friends are made and dropped on eqosys or in a Q app, not in a studio's game";
+    if (studioGame(who.app) && DECIDES.has(op.op)) return NOT_HERE;
     switch (op.op) {
       case "state": return null;
       case "status": return "status is for a socket";
@@ -328,6 +329,8 @@ export class Hub {
   /** Add friend on someone met in a party: the ask the email path makes, by id, or the accept when they asked first. */
   private async met(who: Who, them: Person): Promise<string | null> {
     const s = this.ctx.storage;
+    // A party's friend button asks the same as `befriend`: a studio's game holding the player's token doesn't (round 23g).
+    if (studioGame(who.app)) return NOT_HERE;
     if (them.id === who.id || await s.get(`f:${them.id}`) || await s.get(`out:${them.id}`)) return null;
     if (await s.get(`in:${them.id}`)) return this.act(who, { op: "accept", id: them.id });
     if ((await s.list({ prefix: "out:" })).size >= MAX_ASKS) return "too many requests waiting: wait for some answers";

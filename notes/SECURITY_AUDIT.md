@@ -1214,3 +1214,43 @@ Nothing: the one finding is the owner's call (below).
 - A studio invite goes to whoever holds the email, and a password account never proves its email, so someone who
   registers a coworker's address first gets the invite and its role: #8113 (owner's call: prove email, or seat an unproved
   account only as a maker, or a one-time link).
+
+## Round 23g, December 16: qollab
+
+One pass by hand, no helper agents, source only, at b449d817c. It read Qollab's Worker (`apps/qollab`) and every path it
+serves (`apps/eqosys/src/qollab/`): the routes, the hub, parties, spaces with their files and export, saves, Qlave's
+tickets, orders and roster, and the board, picking up from round 18c (Qollab) and round 21 (Events and RSVPs, not read
+again). Plain eqosys is round 23f's. Nothing was deployed or probed, and no secret file was read.
+
+### Fixed in this round
+
+Each with a test of the wrong case.
+
+- **A studio's game could still send friend requests for the player** (low). Round 18b refused `befriend` and `accept` to a
+  studio's game, but a party's friend button (`{ t: "friend" }`, `hubMet`) asked the hub by another door, with the party's
+  app, so a game holding the player's token could send their requests to everyone in its party. The hub's `met` refuses a
+  studio's game as `act` does (`hub.test.ts`).
+- **One account's reactions could fill eqosys's database** (low to medium). `PUT /q/reactions` had a per-isolate speed bump
+  (2 a second) and no cap, and a ref is free text, so one account could add rows for good, in the D1 database sign-in shares.
+  A person keeps up to `REACTIONS_MAX` (5,000) an app, counted in the insert (`board.test.ts`).
+
+### Read and kept
+
+- Every route takes the token from the bearer or the socket's subprotocol, never a cookie. A browser socket must come from
+  the app's own site. A party is only its own app's, and a space only lets in someone D1 seats (`seatIn`), with
+  `ours` keeping a studio's game to its own studio's space.
+- Space files: the bytes are checked against `FILE_MAX` and the space's `FILE_BYTES` inside the object, after the
+  route's `content-length` check, so a chunked upload is bounded by Cloudflare's own request limit and then refused.
+  A file comes back as an attachment with `nosniff` and a `sandbox` CSP, and only `SAFE_TYPES` keep their type.
+- A space's export is for those who run it, leaves direct messages out, and goes in the audit log.
+- Qlave's roster is HMAC-checked, the room name must be `space:<uuid>:v<8 hex>`, and its `at` within a minute. An
+  older one replayed inside that minute changes nothing (`roster` keeps the newest).
+- Saves: the slot, the 5 versions and the 50 MB are counted in the insert (round 18c), and a GET reads only the
+  token's own person and app.
+- A space's mute list takes any id from those who run it. It's their own space's storage, so that's not a hole (round 18c
+  capped the party's, where anyone could mute).
+- No secrets in Qollab's tracked files. Every `JSON.parse` of stored or outside data goes through a guard.
+
+### Still open
+
+Nothing new from this round: both findings are fixed above, so no issue was filed.
