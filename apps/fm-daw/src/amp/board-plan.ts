@@ -30,6 +30,7 @@ export const SPECS: Record<string, PedalSpec> = {
   fuzz: { width: 7, mA: 2, volts: 9, buffered: false, role: "fuzz", rank: 30, why: "before the drives: a fuzz cleans up with the guitar's volume only when it sees the pickup" },
   octave: { width: 7, mA: 4, volts: 9, buffered: false, role: "fuzz", rank: 31, why: "with the fuzzes: it folds the wave, and that tracks best on a clean note" },
   sustain: { width: 9, mA: 3, volts: 9, buffered: false, role: "fuzz", rank: 32, why: "with the fuzzes: its four stages want the pickup's own level, and the drives after it only add mush" },
+  grit: { width: 7, mA: 5, volts: 9, buffered: false, role: "gain", rank: 42, why: "with the drives, after the overdrive: a little power-amp chip clips loosest when the pedal before it is tidier" },
   boost: { width: 6, mA: 4, volts: 9, buffered: true, role: "gain", rank: 39, why: "ahead of the drives: a clean boost pushes them into more grit without changing their voice" },
   drive: { width: 7, mA: 8, volts: 9, buffered: true, role: "gain", rank: 40, why: "in the middle: an overdrive pushes the amp, after the filters and before the modulation" },
   dist: { width: 7, mA: 6, volts: 9, buffered: false, role: "gain", rank: 41, why: "after the overdrive: stacked, the lower gain pedal feeds the higher one" },
@@ -39,6 +40,7 @@ export const SPECS: Record<string, PedalSpec> = {
   ring: { width: 7, mA: 12, volts: 9, buffered: false, role: "modulation", rank: 52, why: "after the drives: clipped, a ring modulator's bells turn to noise; after them they ring clear" },
   trem: { width: 7, mA: 25, volts: 9, buffered: false, role: "modulation", rank: 55, why: "last in front of the amp: a tremolo after the drives keeps every dip the same depth" },
   bbd: { width: 12, mA: 60, volts: 9, buffered: true, role: "machine-mod", rank: 60, why: "in the amp's effects loop: chorus after the preamp's grit stays shimmery, not mushy" },
+  echo: { width: 7, mA: 20, volts: 9, buffered: true, role: "echo", rank: 65, why: "in the effects loop, ahead of the tape: an echo after the preamp repeats the finished tone, and its buffer drives what follows" },
   tape: { width: 14, mA: 250, volts: 12, buffered: true, role: "echo", rank: 70, why: "in the effects loop, after the chorus: each echo repeats the finished tone, not a dry one" },
   spring: { width: 14, mA: 300, volts: 12, buffered: true, role: "reverb", rank: 80, why: "last in the loop: reverb is the room the rest plays in, so it goes at the end" },
 };

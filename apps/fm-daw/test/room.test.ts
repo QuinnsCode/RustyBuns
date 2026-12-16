@@ -8,6 +8,11 @@ import { PEDAL_WALL } from "../src/room/frame.ts";
 import { aimed, benchIn, drop, gearOf, item, lead, listen, lookAt, newRoom, pickUp, plug, putDown, setKnob, snapshot, unplug, use, walkTo, type Room } from "../src/room/room.ts";
 import { bench } from "../src/circuit/bench.ts";
 import board from "../circuits/bench-drive.circuit.json";
+import { Glob } from "bun";
+import { join } from "node:path";
+import { pt2399Delay } from "@rustybuns/gear/circuit";
+import { echoChip } from "../src/circuit/circuits.ts";
+import { sheetOf, type KitFiles } from "../src/kit/kit.ts";
 
 const click = (r: Room, id: string, part?: string) => { lookAt(r, id, part); return use(r); };
 
@@ -289,4 +294,57 @@ test("every pedal the amp plays is on the pedal wall: Q Vibe off its top ledge a
   const heard = listen(r.studio.patch);
   expect(heard).toMatchObject({ playing: true, chain: ["guitar", "vibe", "lead", "cab"], problems: [] });
   expect(heard.settings?.board).toEqual([{ pedal: "vibe", drive: 5 }]);
+});
+
+test("Q Echo, a PT2399 pedal, off the pedal wall: cabled in front of the amp its repeat comes back at the board's delay, Repeats turns in place, and B's sheet orders the chip", async () => {
+  const r = newRoom();
+  const cable = (a: string, aj: string, b: string, bj: string) => { expect(lead(r, [a, aj])).toEqual({ ok: true }); expect(plug(r, [b, bj])).toEqual({ ok: true }); };
+  expect(PEDAL_WALL.shelves.includes(item(r, "echo")?.at[1] ?? -1)).toBe(true);
+
+  // the lead amp onto the cab, as the first walk does
+  walkTo(r, 1.0, 0.6); walkTo(r, 1.0, -1.9); walkTo(r, 0, -1.9);
+  expect(click(r, "lead")).toEqual({ ok: true });
+  walkTo(r, 1.0, -0.95); walkTo(r, 1.8, -0.95);
+  r.you.yaw = 0; r.you.pitch = -0.35;
+  expect(use(r)).toEqual({ ok: true });
+
+  // Q Echo off its ledge and down on the floor in front of the wall
+  walkTo(r, 1.0, -0.9); walkTo(r, -0.7, -0.9);
+  expect(pickUp(r, "echo")).toEqual({ ok: true });
+  r.you.pitch = -1.0;
+  expect(putDown(r)).toEqual({ ok: true });
+  expect(item(r, "echo")?.at[1]).toBe(0);
+
+  cable("guitar", "out", "echo", "in");
+  cable("echo", "out", "lead", "in");
+  cable("lead", "speaker", "cab", "in");
+  const heard = listen(r.studio.patch, 2);
+  expect(heard).toMatchObject({ playing: true, chain: ["guitar", "echo", "lead", "cab"], running: ["echo", "lead"], problems: [] });
+  expect(heard.settings?.board).toEqual([{ pedal: "echo", drive: 5, turns: { repeats: 4, mix: 6 } }]);
+
+  // A 20 ms note, then quiet: the repeat arrives where the board's Time pot and R7 put it on the chip's curve.
+  const echo = PEDALS.find((p) => p.id === "echo")!, delay = pt2399Delay(echoChip(0.5).ohms);
+  expect(delay).toBeGreaterThan(0.25);
+  const sr = 48000, n = Math.round(sr * (delay + 0.15)), x = new Float32Array(n);
+  for (let i = 0; i < sr / 50; i++) x[i] = 0.4 * Math.sin((2 * Math.PI * 196 * i) / sr);
+  const live = applySettings(heard.settings!, null, sr), y = new Float32Array(n);
+  live.rig.process(x, y, n);
+  expect(live.rig.misses).toBe(0);
+  const energy = (from: number, to: number) => y.subarray(Math.round(from * sr), Math.round(to * sr)).reduce((s, v) => s + v * v, 0);
+  const gap = energy(delay - 0.12, delay - 0.04), back = energy(delay - 0.01, delay + 0.07);
+  expect({ gap, back, heard: back > 20 * gap }).toEqual({ gap, back, heard: true });
+
+  // Repeats up: the same rig, the chip turned in place (its memory kept), and the sim hears the new turn.
+  setKnob(r, "echo", "repeats", 0.9);
+  const more = listen(r.studio.patch, 2).settings!;
+  expect(more.board).toEqual([{ pedal: "echo", drive: 5, turns: { repeats: 9, mix: 6 } }]);
+  expect(applySettings(more, live, sr).rig).toBe(live.rig);
+
+  // B on it: the kit's sheet orders the PT2399 and its 5 V regulator by part number, with the board's Gerbers.
+  const kit: KitFiles = {};
+  for await (const p of new Glob("**/*").scan({ cwd: join(import.meta.dir, "..", "circuits", "q-echo"), onlyFiles: true })) kit[p.replaceAll("\\", "/")] = await Bun.file(join(import.meta.dir, "..", "circuits", "q-echo", p)).text();
+  const sheet = sheetOf(echo, kit);
+  expect(sheet).toMatchObject({ kit: "q-echo", made: true });
+  expect(sheet.layers).toContain("F_Cu.gbr");
+  expect(sheet.lines.map((l) => l.mpn)).toEqual(expect.arrayContaining(["PT2399", "LM78L05ACZ/NOPB", "TL072CP"]));
 });

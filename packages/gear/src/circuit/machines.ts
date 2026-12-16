@@ -584,6 +584,44 @@ export class Pt2399 {
   }
 }
 
+/**
+ * A PT2399 echo pedal's chip side, as a rig link carries it (`Link.echo`): `ohms` on pin 6 (its Time pot and series
+ * resistor), `repeats` how much of the echo goes back in (0 to 1.1: past 1 each repeat comes back louder, until the
+ * chip's own squash holds it), `mix` how much of the echo joins the dry signal (0 to 1).
+ */
+export interface EchoSpec { ohms: number; repeats: number; mix: number }
+/** The volts that are the PT2399's full scale: on its 5 V regulator it swings about 2 V either side of its 2.5 V bias. */
+export const PT2399_VOLTS = 2;
+
+/**
+ * The chip with its board's feedback and mix around it: the dry signal plus the repeats fed back into the chip
+ * (through a 40 Hz coupling cap) go in, and `mix` of the echo comes out on top of the dry. Volts in, volts out.
+ * A new `ohms` turns the delay with the memory kept, as a pot on pin 6 does.
+ */
+export class Pt2399Echo {
+  private readonly chip: Pt2399;
+  private readonly dc: Biquad;
+  private ohms: number;
+  private fb = 0;
+  constructor(sr: number, private spec: EchoSpec) {
+    this.ohms = spec.ohms;
+    this.chip = new Pt2399(sr, spec.ohms);
+    this.dc = Biquad.make("hp", 40, Math.SQRT1_2, sr);
+  }
+  set(spec: EchoSpec): void {
+    if (spec.ohms !== this.ohms) { this.chip.resistor(spec.ohms); this.ohms = spec.ohms; }
+    this.spec = spec;
+  }
+  /** The delay now, seconds. */
+  get delaySeconds(): number { return this.chip.delaySeconds; }
+  run(x: number): number {
+    const wet = PT2399_VOLTS * this.chip.run((x + this.fb) / PT2399_VOLTS);
+    const fb = this.dc.run(wet) * this.spec.repeats;
+    this.fb = Number.isFinite(fb) ? fb : 0;
+    return x + this.spec.mix * wet;
+  }
+}
+
 // ---- Compander chips ----
 //
 // A compressor squeezes a level's decibels by a ratio before a noisy stage (a bucket brigade, tape, a radio link)
