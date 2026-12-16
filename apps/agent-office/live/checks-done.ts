@@ -61,27 +61,31 @@ export interface ChecksFloor {
 }
 
 export const QUERY = `query($owner: String!, $repo: String!) { repository(owner: $owner, name: $repo) { pullRequests(states: OPEN, first: 100, orderBy: {field: UPDATED_AT, direction: DESC}) { nodes {
-  number headRefOid headRefName isDraft title commits(last: 1) { nodes { commit { committedDate statusCheckRollup { contexts(first: 100) { nodes {
+  number headRefOid headRefName isCrossRepository isDraft title commits(last: 1) { nodes { commit { committedDate statusCheckRollup { contexts(first: 100) { nodes {
     __typename ... on CheckRun { name status conclusion detailsUrl completedAt checkSuite { workflowRun { workflow { name } } } } ... on StatusContext { context state createdAt } } } } } } } } } } }`;
 
 const text = (max: number) => opt(str(max, { min: 0 }));
 const Context = obj({ name: text(200), status: text(40), conclusion: text(40), detailsUrl: text(400), completedAt: text(40), context: text(200), state: text(40), createdAt: text(40),
   checkSuite: opt(obj({ workflowRun: opt(obj({ workflow: obj({ name: text(200) }) })) })) });
 const Reply = obj({ data: obj({ repository: obj({ pullRequests: obj({ nodes: arr(obj({
-  number: int(1, 1e9), headRefOid: str(64), headRefName: str(300, { min: 0, dflt: "" }), isDraft: bool(false), title: str(400, { min: 0, dflt: "" }),
+  number: int(1, 1e9), headRefOid: str(64), headRefName: str(300, { min: 0, dflt: "" }), isCrossRepository: bool(true), isDraft: bool(false), title: str(400, { min: 0, dflt: "" }),
   commits: obj({ nodes: arr(obj({ commit: obj({ committedDate: text(40), statusCheckRollup: opt(obj({ contexts: obj({ nodes: arr(Context, 100, { drop: true }) }) })) }) }), 1, { drop: true }) }),
 }), 100, { drop: true }) }) }) }) });
 
 /** One open PR as the watch reads it: its head, branch, and checks in the shape `bun run pr` sorts. */
 export interface Head { number: number; oid: string; branch: string; draft: boolean; title: string; pushedAt: number; checks: Of<typeof Context>[] }
 
-/** The open PRs' heads, or null when GitHub's answer isn't the shape asked for (an alarm, never "no PRs"). */
+/**
+ * The open PRs' heads, or null when GitHub's answer isn't the shape asked for (an alarm, never "no PRs"). A fork's PR
+ * (or one GitHub didn't say isn't) is left out: its branch name and its CI log are a stranger's, so it must never count
+ * as an office PR, get a fixer that checks it out, or reach the PR agent as "green, merge" (round 23b).
+ */
 export function headsOf(json: string): Head[] | null {
   let v: unknown = null;
   try { v = JSON.parse(json); } catch {}
   const got = check(Reply, v);
   if (!got) return null;
-  return got.data.repository.pullRequests.nodes.map((p) => {
+  return got.data.repository.pullRequests.nodes.filter((p) => !p.isCrossRepository).map((p) => {
     const c = p.commits.nodes[0]?.commit;
     return { number: p.number, oid: p.headRefOid, branch: p.headRefName, draft: p.isDraft, title: p.title, pushedAt: Date.parse(c?.committedDate ?? "") || 0, checks: c?.statusCheckRollup?.contexts.nodes ?? [] };
   });
