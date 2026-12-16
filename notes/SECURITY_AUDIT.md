@@ -1029,6 +1029,45 @@ objects, the kept stores behind `/parties`, `/stage-builds`, `/designs` and the 
 Nothing new from this round. Not read: the native app (`native/`), the firmware and the client pages, which hold no
 server boundary.
 
+## Round 23b, December 16: agent-office
+
+One pass by hand, no helper agents, source only, at b449d817c. Round 22 read Agent Office up to December 3 and round 23
+took its fork PRs off Mervin's board and the hire overlap; this round read what came after (the checks watch,
+`live/checks-done.ts`, `checks-board.ts` and `not-yours.ts`, from #7937 and #7262), the CI loop, and the routes before
+the sign-in (`/__rb/checks/nudge`, `/__rb/outbound`). Nothing was deployed or probed, and no secret file was read.
+
+### Fixed in this round
+
+- **The checks watch treated a fork's PR as an office PR** (medium). Its GraphQL query listed every open PR and called
+  one an office PR by its branch name: `office/*`, or any branch a seated worker was seen on. A stranger's fork PR on a
+  branch named `office/anything` that went red got a fixer queued, told to `gh pr checkout` it and run its tests on the
+  office Mac; one that went green reached the PR agent as "#N green, merge"; and a fork on the same branch name as a
+  seated worker made that worker the "owner", so the test names its own CI printed went into the worker's prompt. The
+  query now asks `isCrossRepository` and drops forks, and a reply without the field counts as a fork
+  (`checks-done.test.ts`).
+- **A fork's PR could keep the CI loop off an hourly issue** (low). Any open PR naming `#N` stopped the loop queueing
+  issue N, so a stranger's PR body listing every `ci-hourly` issue kept them all unworked. Forks are left out
+  (`ci-loop.test.ts`).
+
+### Read and kept
+
+- The checks watch only reads: GitHub's GraphQL and `gh run view --log-failed` through `execFile` argv, its reply
+  through a guard with every string capped. It never merges, reruns or pushes. Its words to workers carry Ester's
+  "not your person" mark, and own-repo branch names and test names are text in them.
+- `not-yours.ts`: `gh pr view --json files` through a guard; a reply in the wrong shape, or 100 files (GraphQL's cap),
+  never makes a test "not yours". The spread watch it reads already leaves forks out.
+- `/__rb/outbound` (before the sign-in) needs the box's `OUTBOUND_TOKEN`, reads 4 KiB at most, and any host off the
+  allowlist waits on a person's Allow; a card for it can't be answered from inside the box.
+- `/__rb/checks` and `/__rb/checks/events` are behind the sign-in; the event stream is torn down when the page goes.
+- No credential-shaped string in the app's tracked files.
+
+### Still open
+
+- **#8106. The checks watch's webhook door takes unsigned nudges** (low). It's before the sign-in by design, so
+  through an `office:phone` tunnel anyone with the link can make the office run a GitHub GraphQL look every 5 s on the
+  owner's login. It can't run code or tell anyone anything new. The fix is a secret shared with the relay, which
+  doesn't exist in this repo yet.
+
 ## Round 23p, December 16: cron-swanson
 
 The owner's B tier in rank order, cron-swanson last (#16 of 16). One pass by hand, no helper agents, source only, at
