@@ -1211,3 +1211,38 @@ secrets. Nothing was deployed or probed.
 ### Still open
 
 Nothing.
+
+## Round 24, December 16: auto-rig
+
+The owner's C tier. One pass by hand, no helper agents, source only, at 18f4a2814. On the web auto-rig is an
+assets-only Worker (no routes, no bindings, nothing kept), so its one server boundary is the desktop host: the
+`"use server"` action `rigOnHost` (`src/actions/rig.ts`), reached through `/__rb/action`, and the Rust rigger it calls
+over bun:ffi (`native/crates/auto_rig`). Nothing was deployed or probed.
+
+### Fixed in this round
+
+- **The host action read the page's request with no guard** (low). `rigOnHost` took the positions and indices as
+  any base64, any options object and any engine string. A float count that wasn't three a vertex went to Rust as a
+  fractional `nverts`, safe only because bun:ffi happens to truncate it (a rounding conversion would have let Rust read
+  one vertex past the buffer and write past the skin arrays); options like `{ resolution: "x" }` reached the TypeScript
+  rigger as NaN; and the mesh had no cap but Bun's body limit. It now reads everything through guards first: base64
+  of whole floats and indices, three a vertex and three a triangle, at most 2^21 vertices and 2^22 triangles, every
+  option a number inside the range `analyze()` clamps to, and the engine one of `rust`, `ts`, `auto`
+  (`host-action.test.ts`).
+
+### Read and kept
+
+- `/__rb/action` on the desktop host needs the launch token's cookie and refuses any `Origin` but its own, looks up
+  only own keys of the action table, and is turned off on a box. auto-rig has no world, so no guests reach it.
+- The Rust entry point (`rig_analyze`) refuses null pointers, an index past the vertices and any non-finite position
+  before it builds a grid, and clamps every option (resolution 16 to 320, seal 0 to 4, threads 0 to 256). Degenerate
+  meshes (one point, a flat triangle, a 10^7:1 needle) and NaN, negative or infinite options rigged without a panic
+  when probed by hand on the builder, so nothing unwinds across the C ABI.
+- The page's own Web Worker rigs only the model the person dropped in; the downloaded `.glb` is made in the page.
+- No secret values in auto-rig's tracked files; `rustybuns.config.ts` names no bindings or secrets.
+
+### Still open
+
+Nothing new from this round. Not read: the IK and stage code (`src/ui`, `@rustybuns/rig`'s IK), which hold no
+boundary. Not a security finding: Rust clamps `maxBonesPerChain` to 8 and TypeScript to 16, so the two riggers would
+differ past 8; the page never sends more than the default 4.
