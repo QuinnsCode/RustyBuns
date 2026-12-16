@@ -70,7 +70,8 @@ test("one address gets ten checkouts a minute, so a script can't spin Stripe ses
   const e = env();
   const real = globalThis.fetch;
   let sessions = 0;
-  globalThis.fetch = (async () => (sessions++, Response.json({ url: "https://checkout.stripe.test/s" }))) as typeof fetch;
+  const stripe = async (..._: Parameters<typeof fetch>) => (sessions++, Response.json({ url: "https://checkout.stripe.test/s" }));
+  globalThis.fetch = Object.assign(stripe, { preconnect: () => {} });
   const post = (ip: string) => call(e, "/api/checkout", { method: "POST", body: JSON.stringify({ uid: UID, item: "trucks:gold" }), headers: { "CF-Connecting-IP": ip } });
   try {
     const codes: number[] = [];
