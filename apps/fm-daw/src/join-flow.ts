@@ -11,6 +11,8 @@ import { icon } from "./amp/icons.ts";
 import { arr, check, obj, oneOf, str } from "@rustybuns/util/guard";
 import { parseJson } from "@rustybuns/util/http";
 import { keepYouNow, loadYou, setYou, youOnAccount } from "./you-keep.ts";
+import { homeFirst } from "./you.ts";
+import { homeStar, homeStudio, withStar } from "./home-star.ts";
 
 // lucide (ISC): drum, sliders-vertical, disc-3, users, mic, guitar, graduation-cap, ticket, radio, user, book-open, arrow-right, arrow-left, check
 const ICON: Record<Interest | Who | "next" | "back" | "check", string> = {
@@ -75,7 +77,8 @@ const CSS = `#qjoin{--j-bg:#1e2124;--j-card:#26292c;--j-ink:#ece8e3;--j-mute:#a5
 #qjoin .form[aria-checked="true"]{background:var(--j-gold);color:var(--j-on)}
 #qjoin .only{flex:none;min-width:54px;text-align:center;color:var(--j-mute);font:600 13px system-ui,sans-serif}
 #qjoin button:focus-visible{outline:2px solid var(--j-accent);outline-offset:2px}
-@media (max-width:600px){#qjoin{padding:8px;place-items:start center}#qjoin .box{padding:18px 16px;border-radius:16px}#qjoin .rooms{grid-template-columns:1fr}#qjoin .room{flex-direction:row}#qjoin .room .pic{width:38%;aspect-ratio:auto;flex:none}}`;
+@media (max-width:600px){#qjoin{padding:8px;place-items:start center}#qjoin .box{padding:18px 16px;border-radius:16px}#qjoin .rooms{grid-template-columns:1fr}#qjoin .room{flex-direction:row}#qjoin .room .pic{width:38%;aspect-ratio:auto;flex:none}}
+#qjoin .home-cell .room{width:100%}@media (max-width:600px){#qjoin .home-cell .room .txt{padding-right:52px}}`;
 
 type Step = 1 | 2 | 3 | 4;
 /** A row of step 4's checklist: the thing, ticked or not, and the form it goes in as. */
@@ -124,13 +127,15 @@ function draw() {
   } else if (step === 3) {
     h.textContent = "Pick your studio"; lead.textContent = all ? "Every ready-made studio. Pick one to make it yours, or build your own." : "Ready-made studios for what you picked. Pick one to make it yours, or build your own.";
     const grid = document.createElement("div"); grid.className = "rooms";
-    shown().forEach((r, n) => {
-      const b = button(`room${n === 0 && !all ? " best" : ""}`, `<span class="pic"><img alt="" loading="lazy" decoding="async" width="360" height="225"></span><span class="txt"><b></b><small></small><span class="go">Pick this studio ${svg("next", 14)}</span></span>`, () => pick(r));
+    // the best fit keeps its mark; your home studio, starred, comes first (#8094)
+    const fits = shown(), best = all ? null : fits[0];
+    homeFirst(fits, homeStudio(), (r) => r.studio).forEach((r) => {
+      const b = button(`room${r === best ? " best" : ""}`, `<span class="pic"><img alt="" loading="lazy" decoding="async" width="360" height="225"></span><span class="txt"><b></b><small></small><span class="go">Pick this studio ${svg("next", 14)}</span></span>`, () => pick(r));
       b.dataset.room = r.id;
       const img = b.querySelector("img")!; img.src = `/places/${r.pic}.jpg`; img.addEventListener("error", () => img.remove());
       b.querySelector("b")!.textContent = r.name; b.querySelector("small")!.textContent = r.has;
       b.setAttribute("aria-label", `${r.name}: ${r.has}. Pick this studio`);
-      grid.append(b);
+      grid.append(r.studio ? withStar(b, homeStar(r.studio, r.name, draw), true) : b);
     });
     // or none of them: an empty room you draw yourself, in the studio builder
     const scratch = button("room scratch", `<span class="txt"><b>Build your own</b><small>The studio builder: move the walls and put in only what you want</small><span class="go">Open the builder ${svg("next", 14)}</span></span>`, () => fromScratch());
@@ -234,7 +239,7 @@ function open() {
 const harness = {
   state: () => ({
     decided, open: !!root && !root.hidden, step, picked: [...picked], who, all, went,
-    rooms: root && !root.hidden && step === 3 ? [...root.querySelectorAll<HTMLElement>(".room:not(.scratch)")].map((b) => ({ id: b.dataset.room ?? "", name: b.querySelector("b")?.textContent ?? "", best: b.classList.contains("best"), picture: !!b.querySelector("img") })) : [],
+    rooms: root && !root.hidden && step === 3 ? [...root.querySelectorAll<HTMLElement>(".room:not(.scratch)")].map((b) => ({ id: b.dataset.room ?? "", name: b.querySelector("b")?.textContent ?? "", best: b.classList.contains("best"), picture: !!b.querySelector("img"), home: b.parentElement?.querySelector(".home-star")?.getAttribute("aria-pressed") === "true" })) : [],
     room: step === 4 ? room?.id ?? null : null,
     list: step === 4 ? list.map((x) => ({ ...x, forms: formsOf(ADDABLES[x.id]) })) : [],
   }),

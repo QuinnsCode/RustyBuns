@@ -8,6 +8,8 @@ import { SYSTEM_IDS, SYSTEMS, type SystemId } from "@rustybuns/gear";
 import { TOPS, type Tops } from "../project.ts";
 import type { Studio } from "./door.ts";
 import { shot } from "./picker.ts";
+import { homeFirst } from "../you.ts";
+import { homeStar, homeStudio, withStar } from "../home-star.ts";
 
 export const TOPS_WORDS: Record<Tops, string> = { subs: "The subs", pole: "A pole over the subs", stands: "Their own stands" };
 const TOPS_CHIP: Record<Tops, string> = { subs: "tops on the subs", pole: "tops on poles", stands: "tops on stands" };
@@ -91,7 +93,8 @@ export function mountSettings(d: SettingsDeps) {
     $("set-chip-rig").hidden = !outdoor || !s.rig;
     $("set-chip-rig").textContent = s.rig ? `${SYSTEMS[s.rig].name}, ${TOPS_CHIP[s.tops]}` : "";
     $("set-chip-door").textContent = s.locked ? "Password to come in" : "Anyone with the link";
-    fill($("set-studios"), list.map((x) => row(x.name, studioLine(x), x.id === s.studio, () => d.pickStudio(x.id))));
+    // your home studio first, each with its star (#8094)
+    fill($("set-studios"), homeFirst(list, homeStudio(), (x) => x.id).map((x) => withStar(row(x.name, studioLine(x), x.id === s.studio, () => d.pickStudio(x.id)), homeStar(x.id, x.name, render))));
     // speakers stand out of doors only: a room indoors has its own
     $("set-speakers").hidden = !outdoor;
     fill($("set-rigs"), SYSTEM_IDS.map((id) => row(SYSTEMS[id].name, RIG_LINES[id], id === s.rig, () => d.pickRig(id))));

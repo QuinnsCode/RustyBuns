@@ -1853,6 +1853,18 @@ When you come back to the Green Room, you get no questions. Under Featured, your
 
 </details>
 
+### Star one studio as your home, and it is always listed first
+
+Every studio you can pick has a star: **Pick your studio** on your first visit, the Green Room's picker, your rooms at the studio door, and the room menu's **Studio** list. Star one and it is your home studio. Wherever studios or rooms are listed, your home studio is on top, and the Green Room's **Back to** card opens it. One star at a time: star another and the star moves there. Press it again and it clears. With nothing starred, every list keeps its usual order and **Back to** opens the last room you were in.
+
+<details><summary>More</summary>
+
+- The star is `home` in your You record (`apps/fm-daw/src/you.ts`), on your account beside `last`, so it follows you to another computer. `homeFirst` puts the home studio's entries on top and keeps the rest in order; `src/home-star.ts` is the one star button every list uses.
+- **Back to** with a home studio opens the last room you were in if it is there, else your newest room there, else a new room of your own there.
+- `qgreen.state().homeStudio`, `qgreen.picker()` (names and the starred studio per group) and `qjoin.state().rooms[].home` are the probe handles. `test/home-studio-journey.test.ts` stars, reloads, checks each list and the card, and clears it, at phone and laptop size.
+
+</details>
+
 ### The Green Room shows the whole sound world at a glance
 
 The Green Room now opens like a console home screen. Along the top are five big destinations: **Home**, **Learn**, **Studio**, **Build** and **Event**. Each says in one line what you do there. The one you are in is lit and says **You are here**, and the title under it reads Green Room / where you are. Home shows **Featured** first (a night out, Q Amps, Speakers, the decks), then **Your feed**: back to your last room, your studio and pinned places, the next lesson and who's on. The new **Studio** tab lists every studio tool with what it has in it. **Where next**, under every tab, points at the other four.
