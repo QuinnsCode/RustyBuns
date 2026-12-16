@@ -41,7 +41,7 @@ describe("the relay when upstream fails", () => {
   // addresses that ask too often, and then nobody gets real wind.
   test("asks upstream once a minute at most, serving the stale copy or a 503 meanwhile", async () => {
     let asked = 0, up = true;
-    const fetcher: typeof fetch = (async () => { asked++; if (!up) throw new Error("NOMADS down"); return new Response("ok"); }) as typeof fetch;
+    const fetcher: typeof fetch = Object.assign(async () => { asked++; if (!up) throw new Error("NOMADS down"); return new Response("ok"); }, { preconnect: fetch.preconnect });
     const answer = relay(30 * 60e3, async (_now, f) => ({ bytes: new Uint8Array(await (await f("https://noaa.test")).arrayBuffer()), headers: {} }));
     const at = (s: number) => new Date(Date.UTC(2026, 11, 16) + s * 1000);
 
