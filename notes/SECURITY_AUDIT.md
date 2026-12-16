@@ -1028,3 +1028,45 @@ objects, the kept stores behind `/parties`, `/stage-builds`, `/designs` and the 
 
 Nothing new from this round. Not read: the native app (`native/`), the firmware and the client pages, which hold no
 server boundary.
+
+## Round 23m, December 16: skate-tech-park
+
+The owner's A tier in rank order, #13 of 16. One pass by hand, no helper agents, source only, at 6580b94fc. It read the
+Worker (`src/edge/worker.ts`), the World Durable Object (`src/edge/world.ts`, with `net/room.ts`), the payment routes and
+the Purchases object (`src/edge/pay.ts`), the shared door and seats it leans on (`seatDoor`, `vouched`, `Seats`), the
+page's side of rooms, parties and the shop, and the app's tracked files for secrets. Nothing was deployed or probed.
+
+### Fixed in this round
+
+- **A checkout for a part named after the catalog's prototype crashed the Worker** (low). `pricedItem` looked the part
+  up as `CATALOG[part]`, so `constructor:x`, `__proto__:x` or `toString:x` found a function or `Object.prototype` and
+  calling `.find` on it threw: a 500 and an error in the logs for anyone who posted one. A part must now be the
+  catalog's own key (`pay.test.ts`).
+- **Anyone could spin Stripe Checkout sessions on the owner's key in a loop** (low). `/api/checkout` had no limit, and
+  each call is a request to Stripe with the owner's secret key; a script could run the account into Stripe's rate
+  limit and stop real buyers. Now ten a minute an address, and `/api/owned` (which wakes a player's Durable Object)
+  sixty, both per isolate on `CF-Connecting-IP` like the room door (`pay.test.ts`).
+
+### Read and kept
+
+- The door: `/ws` takes only a websocket from the page's own origin, a room code of `[A-Z0-9]{4,8}` and a level of
+  `[a-z0-9-]{1,32}`; new rooms are capped per address (`RoomMintGate`). Every client `X-` header is stripped and the
+  Worker sets `X-User-Id`, `X-User-Name` and the guest principal itself. The World's id is built only from those
+  checked parts and two fixed suffixes.
+- The World relays, it doesn't simulate: four riders, each socket budgeted (1 KiB a frame, 40 a second, 80 burst),
+  every pose through `parsePose` (ten finite numbers, clamped to ±5000, one of two skins). Others see a rider's
+  `publicId` hash, never the uid, and the name cut to 24 characters; the page draws names with `textContent`.
+- Payments: the price comes from the catalog, never the page; a purchase is recorded only from a Stripe-signed
+  `checkout.session.completed` that says `paid`, within five minutes (constant-time compare), for a priced item and a
+  well-formed player id. The Purchases object keeps at most 1,000 keys through a guard. `/api/owned` needs the
+  player's secret guest uid, which only its own browser holds.
+- The page: `?room`, `?party`, `?level` and the other switches go through patterns or fixed lists before use; the
+  return from Stripe is a same-origin `/?paid=1`. Finishes kept in localStorage can be edited to wear a priced finish
+  on your own screen, but the look is drawn only in your page (others get a skin name and numbers), so it buys
+  nothing from anyone.
+- No secret values in tracked files; the README names the two Stripe secrets the owner sets through varlock.
+
+### Still open
+
+Nothing new from this round. Not read: the Blender and judge scripts under `scripts/`, which run on the owner's
+machines and take nothing from outside.
