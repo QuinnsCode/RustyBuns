@@ -567,7 +567,7 @@ async function drawOnNow() {
 }
 
 // ---- back to where you were (#7532): a returning account's Home opens on the last room it was in, and what's new since ----
-/** Whether the account has answered: a fresh browser on an old account shows the card once it has. */
+/** Whether the account has answered and this browser's rooms are read: "Back to" picks from both, so only then does it hold still. */
 let backReady = false;
 let since: string[] = [];
 /** A new room of your own in your home studio, when you have none there yet: made once a visit, so the card's link holds still. */
@@ -598,7 +598,7 @@ function drawBack() {
 }
 async function loadBack() {
   drawBack();
-  backReady = await youOnAccount(token, eq.ready);
+  [backReady] = await Promise.all([youOnAccount(token, eq.ready), roomsRead]);
   drawBack();
   const last = loadYou().last;
   if (!last) return;
@@ -678,7 +678,8 @@ const drawChip = () => eq.accountChip(chip, { onSignIn: () => { drawName(); void
 
 drawName(); draw(); drawFeatured(); drawLearn(); drawEvent(); drawLesson(); drawChip();
 void eq.ready.then(() => { drawName(); if (!eq.login()) location.replace(MAP); });
-void pull(); void loadSaved(); void loadRooms(); void drawOnNow(); void loadBack();
+const roomsRead = loadRooms();
+void pull(); void loadSaved(); void drawOnNow(); void loadBack();
 // a new account is asked what it's into, and walked into a room that fits, once (src/join-flow.ts)
 void joinOnce({ token, ready: eq.ready });
 
