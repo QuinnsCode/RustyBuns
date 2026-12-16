@@ -1028,3 +1028,10 @@ objects, the kept stores behind `/parties`, `/stage-builds`, `/designs` and the 
 
 Nothing new from this round. Not read: the native app (`native/`), the firmware and the client pages, which hold no
 server boundary.
+
+## Round 23b, follow-up
+
+- **#8106 fixed: the checks watch's webhook door takes unsigned nudges** (low). `POST /__rb/checks/nudge` now wants
+  `Authorization: Bearer $CHECKS_NUDGE_SECRET` (compared as SHA-256 hashes with `timingSafeEqual`) and answers 401
+  with no look otherwise; with the variable unset, every nudge is refused and the one-minute poll carries on
+  (`checks-done.test.ts`). The variable is named in `apps/agent-office/.env.schema`.
