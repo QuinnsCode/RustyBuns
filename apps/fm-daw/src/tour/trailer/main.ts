@@ -1,15 +1,15 @@
 // /trailer.html?cut=out|in (dev only, not in the build): the Quantum to stage trailer on a page of its own, for
 // scripts/zoom-trailer.ts to step frame by frame. `?play=1` plays it in real time (silent) to look at it by eye.
 // window.__trailer = { ready, seconds, frame(t) }, set once the parks' ground (@rustybuns/terrain) has loaded.
-// `?show=canopy` shows the Lakeside Gathering's canopy on its own instead (canopy-view.ts): window.__canopy.
+// `?show=canopy` or `?show=tent` shows a piece of the Lakeside Gathering on its own instead (place-view.ts): window.__place.
 import "../../brand.css";
 import "./trailer.css";
 import { loadZone, type ZoneData } from "@rustybuns/terrain";
-import { showCanopy, type CanopyView } from "./canopy-view.ts";
+import { showPlace, type PlaceView } from "./place-view.ts";
 import { CUTS, LOCALES } from "./scenes.ts";
 import { mountTrailer, type Trailer } from "./zoom.ts";
 
-declare global { interface Window { __trailer?: Trailer & { ready: true }; __canopy?: CanopyView & { ready: true } } }
+declare global { interface Window { __trailer?: Trailer & { ready: true }; __place?: PlaceView & { ready: true } } }
 
 const q = new URLSearchParams(location.search), id = q.get("cut") === "in" ? "in" : "out";
 const host = document.createElement("div");
@@ -21,9 +21,10 @@ const play = (frame: (t: number) => void, seconds: number) => {
   const tick = () => { frame(((performance.now() - t0) / 1000) % seconds); requestAnimationFrame(tick); };
   requestAnimationFrame(tick);
 };
-if (q.get("show") === "canopy") {
-  const c = await showCanopy(host, q.get("view"));
-  window.__canopy = { ...c, ready: true };
+const show = q.get("show");
+if (show === "canopy" || show === "tent") {
+  const c = await showPlace(host, show, q.get("view"));
+  window.__place = { ...c, ready: true };
   if (q.get("play") === "1") play(c.frame, 3600);
 } else {
   // the Event's places stand on real park ground: load it before the first frame, so every frame has it
