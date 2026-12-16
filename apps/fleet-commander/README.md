@@ -234,6 +234,18 @@ down; along the screen as it is turned. **The minimap** is in every battle: clic
 box on it is what the camera sees, its tick the way that is up on screen. **F** is back on the flagship, turned
 north again. Test: `test/view.test.ts`.
 
+**Explosions:** read off the sim's own events (`boom`, `torphit`, `bigboom` in `w.fx`), so the sim stays seeded and
+DOM-free; the scatter is the view's own, seeded by the event's number, so a replay blows up the same way. A fighter
+pops (a flash, sparks, two splinters, as big beside it as the craft are drawn at that zoom); a torpedo hit throws a
+shockwave ring; a hull breaks up in blasts walking along it, then a fireball, tumbling debris and a glow that cools.
+A destroyer, cruiser, carrier, station, bulwark or dreadnought (`CAPITAL`) goes as a set piece: a core flash, a wide
+shockwave, light thrown on the hulls round it, and a short camera shake (as strong as the blast is near the middle of
+the view; none at all under *reduce motion*). Its model stays up, listing, until its last blast. Every glow and ring
+keeps a few pixels across while fresh, so a pop still reads at RTS zoom. Every piece is in a fixed pool of typed
+arrays drawn as one instanced mesh a kind (`src/view/blasts.ts`): no garbage a frame and the same draw calls in a
+big battle; the harness's `state().view` has `blasts` (what fired, what is live) and `drawMs` (the view's last 240
+draws). Test: `test/blasts-journey.test.ts`.
+
 **The Table:** from the menu, and after every battle. Right-drag a line round the dummy target (pick Maul, Warden or
 Dart first, or tap the line's badge to change it; Shift adds an arm), name it and keep it. Four cards ride in your hand
 on **7 8 9 0**: mark a Lumidian ship, hover a card to see its lines round it, press the key, and the wings hear the
