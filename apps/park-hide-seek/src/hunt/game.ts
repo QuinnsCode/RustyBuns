@@ -205,6 +205,8 @@ export interface View {
     n: number;
     total: number;
     rangers: string[];
+    /** Campers out of the round (caught, or left the search area): the radio tells everyone. */
+    out: string[];
     /** Your own state; null if you're not in this round. */
     you: Actor | null;
     others: ActorView[];
@@ -278,7 +280,7 @@ const CircleG: Guard<Circle> = obj({ x0: at, y0: at, r0: at, x1: at, y1: at, r1:
 const WeatherG: Guard<Weather> = obj({ sky: SkyG, tempC: within(-100, 100), code: int(0, 1000), local: text(20), label: text(100) });
 const ResultG: Guard<RoundResult> = obj({ id, role: RoleG, caughtAt: when, points: within(-1e6, 1e6), bigfoot: opt(bool()) });
 const RoundG: Guard<NonNullable<View["round"]>> = obj({
-  id: int(0, 1e9), n: int(0, 1000), total: int(0, 1000), rangers: arr(id, 64), you: nul(ActorG), others: arr(ActorViewG, 64),
+  id: int(0, 1e9), n: int(0, 1000), total: int(0, 1000), rangers: arr(id, 64), out: arr(id, 64), you: nul(ActorG), others: arr(ActorViewG, 64),
   cues: arr(CueG, 10_000), asks: arr(AskLogG, 100), radio: nul(RadioG), huntStartedAt: time, circle: nul(CircleG),
   bigfoot: nul(obj({ x: at, y: at, yaw: at, foundBy: nul(id) })), sky: SkyG, weather: nul(WeatherG), results: nul(arr(ResultG, 64)),
 });
@@ -897,6 +899,7 @@ export class Hunt {
       const rs = r.radio.get(me);
       round = {
         id: r.id, n: r.n, total: this.schedule.length, rangers: r.rangers,
+        out: [...r.actors.values()].filter((a) => a.role === "camper" && a.caughtAt !== null).map((a) => a.id),
         you: mine && { ...mine, drop: mine.drop },
         others, cues, asks,
         radio: rs && mine ? { ...rs, x: toKm(mine.x), y: toKm(mine.y) } : null,
