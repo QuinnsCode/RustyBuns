@@ -120,6 +120,8 @@ body.carrying #hint { top: auto; bottom: 52px; }
 .tour .home > summary b { font: 400 22px var(--marker); }
 .tour .home > summary .sum { font-weight: 600; }
 .tour .home[open] > summary { margin-bottom: 4px; }
+/* Each line of the books on its own row, also where a details element is not laid out as a grid. */
+.tour .home > span { display: block; }
 .tour .pass { color: var(--pass-ink); font-weight: 700; }
 .tour .warn { color: var(--warn-ink); font-weight: 700; }
 .tour .shop { display: flex; flex-wrap: wrap; gap: 8px; }

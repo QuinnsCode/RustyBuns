@@ -121,7 +121,8 @@ export const TourSave = obj({
   following: or(int(0, 1e6), FIRST_FOLLOWING),
   /** The level name of the next gig. */
   booked: str(40),
-  nights: arr(obj({ level: str(40), score: int(0, 100), pay: int(-1e6, 1e6), pass: oneOf([0, 1]) }), 50, { drop: true }),
+  /** Each night: the show's score, what it took home (less the rent and the load-out's fine), and that fine. */
+  nights: arr(obj({ level: str(40), score: int(0, 100), pay: int(-1e6, 1e6), pass: oneOf([0, 1]), fine: or(int(0, 1e6), 0) }), 50, { drop: true }),
 });
 export type Tour = ReturnType<typeof TourSave>;
 
@@ -189,9 +190,19 @@ export function record(t: Tour, level: Level, night: Night): { tour: Tour; net: 
     cash: t.cash + net,
     following,
     booked: next.level.name,
-    nights: [...t.nights, { level: level.name, score: Math.round(night.score), pay: net, pass: night.pass ? 1 as const : 0 as const }].slice(-50),
+    nights: [...t.nights, { level: level.name, score: Math.round(night.score), pay: net, pass: night.pass ? 1 as const : 0 as const, fine: 0 }].slice(-50),
   };
   return { tour, net, booked: tour.booked, heads };
+}
+
+/**
+ * The load-out that ends a night: the truck shut `late` past curfew pays the venue's fine (the tally's `fine`), out of
+ * the bank and off that night's take. Shut on time, nothing changes.
+ */
+export function settleLoadOut(t: Tour, fine: number): Tour {
+  const last = t.nights.at(-1);
+  if (!last || fine <= 0) return t;
+  return { ...t, cash: t.cash - fine, nights: [...t.nights.slice(0, -1), { ...last, pay: last.pay - fine, fine: last.fine + fine }] };
 }
 
 /** Buy one piece of gear, or a truck (the old one is traded in for nothing). */
