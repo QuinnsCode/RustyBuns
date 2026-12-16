@@ -1400,3 +1400,46 @@ party link and scanned-room loading, and splat-spray's tracked files for secrets
 
 Nothing. Not read: the shared `seats`, `token`, `limits` and `matchmaker` code beyond what splat-spray calls, which
 earlier rounds covered.
+
+## Round 23l, December 16: park-hide-seek
+
+The owner's A tier, #12 of 16. One pass by hand, no helper agents, source only, at 6580b94fc. It read the edge Worker
+(`src/edge/worker.ts`: `/ws`, `/api/match`, `/api/parks`, `/api/zone`, `/api/report`), the World Durable Object
+(`packages/desktop/world.ts`), the Matchmaker and ParkRequests objects, the desktop and box host (`host.ts`, and the
+CLI's generated host that routes to the World), the hunt's wire (`parseMsg`, `Hunt.handle`), and the app's tracked
+files for secrets. Nothing was deployed or probed; park-hide-seek's live deploy was left alone.
+
+### Fixed in this round
+
+- **A host adding and kicking bots could grow a room's memory without end** (low). The hunt keeps every name it has
+  seen so old log lines still read right, and never let one go. A room's host (online, whoever reaches it first, quick
+  play included) could send `bot` then `kick` 40 times a second, each a new id, and the World's map grew until the
+  Durable Object fell over, taking the room's other players with it. Past 256 names the hunt now forgets anyone who is
+  neither playing nor named in the log's last 50 lines (`hunt.test.ts`).
+
+### Read and kept
+
+- Identity: the Worker decides who a player is (`whoIs`, an eqosys token or the browser's guest id), `seatDoor` strips
+  every `X-` header the client sent and vouches its own, and the World plays each one under `publicId(uid)`, so no
+  view carries a login. Online everyone is a guest, so `host` is never true there.
+- The World's `/quick` (the alarm that starts a quick room) is reached only by the Matchmaker: the Worker forwards
+  players on `/ws` alone, and the desktop and box hosts route only their exact world path.
+- Room codes match `ROOM`; new rooms are gated per address (`RoomMintGate`), quick play six new ids a minute,
+  votes and reports five a minute, keyed so repeats count. Socket frames are capped at 4 KiB, 40 a second.
+- The wire: `parseMsg` reads every field as unknown; names refuse control characters, so a name can't forge the log's
+  `\u0001` markers; looks, settings and asks are checked against fixed lists; host-only acts check the host.
+- Park votes: POST needs a same-origin `Origin`, a four-letter code from the fixed list, and counts once per hashed
+  player. Reports store nothing; the log line carries the reporter's hash, never their id.
+- `/api/zone` answers only ids in `ZONES`; the weather is fetched for a zone's own centre, never a player's input.
+- No secret values in the app's tracked files; `wrangler.jsonc` holds only the public eqosys address.
+
+### Leads, not findings
+
+- The box's quick play gate keys on `X-Real-IP`; whether Railway's proxy always overwrites a client's own is outside
+  this repo.
+- `/api/zone` throws a 500 when a zone's ground can't be fetched; robustness, not a boundary.
+
+### Still open
+
+Nothing new from this round. Not read: the iOS app (`ios/`) and the page, which hold no server boundary beyond the
+shared eqosys client read in round 23.
