@@ -1052,7 +1052,7 @@ probed.
   and `/wars/add` are reached only by requests it builds. `X-User-Id` and `X-Party-Seat` are set by it on fresh
   headers from a checked eqosys token and start ticket. The pointer socket's request goes through with the client's
   own headers, but that path reads neither.
-- Seat tokens are 24 random bytes, kept only as salted SHA-256, sent in a header or the link's `#fragment`, and
+- Seat tokens are 24 random bytes, kept only as a SHA-256 hash, sent in a header or the link's `#fragment`, and
   said in the socket's first frame, never in a URL. A party seat needs the account's eqosys token and, the first time,
   eqosys's start ticket for that account, room and seat.
 - New campaigns and party asks are ten a minute an address (per isolate); bodies are capped at 256 KiB; pointer
