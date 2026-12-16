@@ -23,7 +23,7 @@ const issue = (number: number, assignees: string[] = []) => ({ number, title: "H
 
 test("each red hourly issue nobody holds goes on the queue, two at most, once each", async () => {
   const issues = [issue(40), issue(10), issue(20), issue(30, ["someone"]), issue(50)];
-  const prs = [{ title: "Fix the lane", body: "Fixes #20" }];
+  const prs = [{ title: "Fix the lane", body: "Fixes #20", isCrossRepository: false }];
   const gh = async (_dir: string, args: string[]) => JSON.stringify(args[0] === "issue" ? issues : prs);
   const { f, tasks, prompts } = floor([{ issue: 99, status: "running", addedBy: "Swift Heron" }]);
 
@@ -43,4 +43,10 @@ test("a reply that isn't the shape asked for queues nothing", async () => {
   for (const reply of ["not json", '{"number": 1}', '[{"number": "x"}]'])
     expect(await loopOnce(f, async () => reply)).toEqual([]);
   expect(tasks).toEqual([]);
+});
+
+test("round 23b: a fork's PR naming an issue doesn't keep the loop off it", async () => {
+  const prs = [{ title: "x", body: "Fixes #10, #20", isCrossRepository: true }, { title: "y", body: "Fixes #20" }];
+  const gh = async (_dir: string, args: string[]) => JSON.stringify(args[0] === "issue" ? [issue(10), issue(20)] : prs);
+  expect(await loopOnce(floor().f, gh)).toEqual([10, 20]);
 });
