@@ -1291,3 +1291,57 @@ the same handler on Bun (`src/serve.ts`), the failover front (`src/front.ts`) an
 ### Still open
 
 Nothing.
+
+## Round 24, December 16: qview3d
+
+The owner's C tier. One pass by hand, no helper agents, source only, at 18f4a2814. It read the Worker's routes
+(`src/worker.ts`): signing and taking uploads (`sign.ts`), design saves, `/r/` serving (`layout.ts`'s `servable`), the
+frame page and embed guide; shops signed in through eqosys (`orgs.ts`) and sandboxes; samples and Meshy (`samples.ts`);
+billing and the Stripe webhook; webhooks out and orders in (`hooks.ts`); the Shopify app (`shopify.ts`: install, callback,
+webhooks, claims, the block); print files; and the app's tracked files for secrets. QView3D has no Durable Object and
+no socket. Nothing was deployed or probed.
+
+### Fixed in this round
+
+- **Design saves had no rate limit** (low). Signing an upload was held to `SIGN_LIMIT` per address and org, but
+  `POST /api/orgs/<org>/designs` was not, and its only gate is the `Origin` header (a script sets any it likes; a
+  sandbox allows `*`). Each save writes an R2 object and D1 delivery rows and fires up to five of the shop's webhooks,
+  so a loop varying the camera grew the bucket and the shop's webhook traffic without end. Saves now count against
+  the same binding under their own key, `designs:<ip>:<org>` (`uploads.test.ts`).
+- **A direct-to-R2 upload link took any bytes** (low; only with the optional `R2_*` keys set). The presigned PUT signed
+  only the content type, so for its ten minutes it took bytes of any size and any content under a key named by a
+  SHA-256 the caller picked. A texture or snapshot key is served for a year as `immutable` and deduped by that name, so
+  someone could park other bytes under a picture's hash before its real upload and every later design using it would
+  get theirs. The link now signs `x-amz-checksum-sha256` (the key's own hash), which R2 checks against the body; the
+  `SignReply` guard keeps the header so the widget and the iOS app send it (`uploads.test.ts`).
+
+### Read and kept
+
+- Uploads through the Worker: an HMAC token (`UPLOAD_SECRET`) names one key, type, size and SHA-256 for ten minutes;
+  the bytes are checked against all of them before the put. Types are three image types and GLB, so `/r/` never serves
+  HTML or SVG, and `servable` hands out only textures, snapshots, designs, sample models and scans by exact pattern;
+  originals, photos, receipts and prints stay private.
+- A design may name only its org's files that exist; product photos and scans need an admin key.
+- Admin routes (samples, billing, print files, originals, webhooks, orders, Shopify) take an admin key, compared by its
+  SHA-256, or an eqosys token for the org's studio owner or admin; making orgs and sandboxes is the house studio's.
+  CORS reflects the origin but never allows credentials, and every admin call is a bearer header.
+- Sandboxes end (`expires`), after which `getOrg` reads them as unknown; keeping one needs its key and a signed-in studio
+  owner. A wrong key and an unknown org answer alike.
+- Samples: an admin, `SAMPLE_LIMIT` per org, the org's allowance, and `MESHY_DAILY` across every org cap the Meshy bill.
+- Stripe: the webhook checks the signature, and only a paid session whose `client_reference_id` matches its metadata
+  grants a pack, once per session. Prices come from `PACKS`. `BILLING_TEST` is set only on the local twin.
+- Webhooks out: https only (http on localhost for tests), five a shop, signed, secrets sealed with AES-GCM, no redirects
+  followed, ten-second timeout.
+- Shopify: install and callback check Shopify's HMAC, the state ticket and a nonce cookie; webhooks check
+  `X-Shopify-Hmac-Sha256` on the raw body; the store token is sealed and never served; an order line names a design
+  only by its 24-hex id and it must be the org's.
+- The frame page escapes the org and product and posts only to an allowed parent; its `frame-ancestors` comes from the
+  org's origins, filtered to plain ones.
+- No secret values in tracked files: `rustybuns.config.ts` and `.env.schema` name 1Password references only.
+
+### Still open
+
+- If production has the `R2_*` keys set, the bucket's CORS rule must allow the `x-amz-checksum-sha256` request header,
+  or direct uploads from shop pages fail. Without those keys (the default) nothing changes. Not checked against live R2.
+- Not read: the widget's client code beyond its upload call, the iOS app beyond its upload headers, the Shopify theme
+  block, and the print renderer's image decoding (admin-only).
