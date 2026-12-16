@@ -34,6 +34,8 @@ import { schemePicker } from "./scheme-picker.ts";
 import { joinOnce } from "./join-flow.ts";
 import { loadYou, onYou, youOnAccount } from "./you-keep.ts";
 import { sinceLines } from "./since.ts";
+import { homeFirst } from "./you.ts";
+import { homeStar, homeStudio } from "./home-star.ts";
 
 followTheme();
 wearFont(loadFont(), false);
@@ -398,7 +400,7 @@ async function openPicker() {
 function drawPicker() {
   const lists = pick.querySelector(".lists")!;
   lists.replaceChildren();
-  const group = (title: string, rows: { place: Place; name: string; sub: string; rune: RuneId; pic: string | null }[]) => {
+  const group = (title: string, rows: { place: Place; name: string; sub: string; rune: RuneId; pic: string | null; star?: string }[]) => {
     if (!rows.length) return;
     const sec = document.createElement("section"), h = document.createElement("h3"), ul = document.createElement("ul");
     h.textContent = title;
@@ -409,14 +411,16 @@ function drawPicker() {
       li.querySelector("b")!.textContent = r.name; li.querySelector(".txt span")!.textContent = r.sub;
       const b = pinButton(r.place, r.name);
       b.addEventListener("click", () => queueMicrotask(drawPicker));
+      if (r.star) li.append(homeStar(r.star, r.name, drawPicker));
       li.append(b); ul.append(li);
     }
     sec.append(h, ul); lists.append(sec);
   };
-  group("Your rooms", rooms.map((r) => ({ place: { kind: "room", id: r.room, path: "playground", studio: r.studio, name: r.name }, name: r.name || words(r.room), sub: words(r.studio), rune: "playground", pic: r.studio })));
-  group("Studios", studioList.map((s) => {
+  const home = homeStudio();
+  group("Your rooms", homeFirst(rooms, home, (r) => r.studio).map((r) => ({ place: { kind: "room", id: r.room, path: "playground", studio: r.studio, name: r.name }, name: r.name || words(r.room), sub: words(r.studio), rune: "playground", pic: r.studio })));
+  group("Studios", homeFirst(studioList, home, (s) => s.id).map((s) => {
     const had = layout.places.find((p) => p.kind === "room" && p.studio === s.id && p.name === s.name);
-    return { place: had ?? { kind: "room", id: newRoom ? newRoom(s.name) : s.id, path: "playground", studio: s.id, name: s.name }, name: s.name, sub: "A room of your own here", rune: "playground", pic: s.id };
+    return { place: had ?? { kind: "room", id: newRoom ? newRoom(s.name) : s.id, path: "playground", studio: s.id, name: s.name }, name: s.name, sub: "A room of your own here", rune: "playground", pic: s.id, star: s.id };
   }));
   group("Saved", saved.map((s) => ({ place: { kind: "saved", id: s.id, path: s.path, studio: "", name: s.name }, name: s.name, sub: `${s.kind} · ${shortName(s.path)}`, rune: s.path, pic: APP_PIC[s.path] ?? null })));
   group("Apps", PATHS.map((p) => ({ place: appPlace(p.id), name: shortName(p.id), sub: p.features.split(" · ").slice(0, 2).join(" · "), rune: p.id, pic: APP_PIC[p.id] ?? null })));
@@ -427,7 +431,7 @@ let rooms: { room: string; studio: string; name: string }[] = [];
 async function loadRooms() {
   const door = await import("./studio/door.ts");
   rooms = door.loadRecent().filter((r) => r.mine).map((r) => ({ room: r.room, studio: r.studio, name: r.name }));
-  drawHome(); drawEvent();
+  drawHome(); drawEvent(); drawBack();
 }
 interface Saved { kind: string; path: PathId; id: string; name: string; at: number }
 let saved: Saved[] = [];
@@ -566,8 +570,18 @@ async function drawOnNow() {
 /** Whether the account has answered: a fresh browser on an old account shows the card once it has. */
 let backReady = false;
 let since: string[] = [];
+/** A new room of your own in your home studio, when you have none there yet: made once a visit, so the card's link holds still. */
+let homeRoom: { studio: string; room: string } | null = null;
+/** Where "Back to" goes: your home studio when you've starred one (#8094), the last room you were in when it's there, else your newest room there, else a new one; no home, the last room. */
+function backTo(home: string, last: { room: string; studio: string; name: string } | null): { room: string; studio: string; name: string } | null {
+  if (!home || last?.studio === home) return last;
+  const mine = rooms.find((r) => r.studio === home);
+  if (mine) return mine;
+  if (homeRoom?.studio !== home) homeRoom = { studio: home, room: `my-studio-${[...crypto.getRandomValues(new Uint8Array(4))].map((n) => "abcdefghijkmnpqrstuvwxyz23456789"[n % 32]).join("")}` };
+  return { room: homeRoom.room, studio: home, name: "" };
+}
 function drawBack() {
-  const box = $(".gr-back"), y = loadYou(), last = y.last;
+  const box = $(".gr-back"), y = loadYou(), last = backTo(y.home, y.last);
   // a first visit hasn't joined yet (the join asks instead), so only someone coming back sees it
   box.hidden = !(y.joined && last);
   if (box.hidden || !last) { box.replaceChildren(); return; }
@@ -688,13 +702,13 @@ const harness = {
     shelves: [...root.querySelectorAll<HTMLElement>(".shelf")].map((s) => ({ name: s.querySelector("h3 .lb")?.textContent ?? "", items: s.querySelectorAll(".gr-place").length })),
     trail: [...root.querySelectorAll<HTMLElement>(".stop")].map((a) => a.className.replace("stop", "").trim() || "todo"),
     lesson: root.querySelector<HTMLAnchorElement>(".gr-lesson .act")?.getAttribute("href") ?? null,
-    backReady, back: $(".gr-back").hidden ? null : { name: root.querySelector(".gr-back .gr-place b")?.textContent ?? "", href: root.querySelector(".gr-back a")?.getAttribute("href") ?? "", picture: !!root.querySelector(".gr-back img"), since: [...root.querySelectorAll(".gr-since li")].map((li) => li.textContent ?? "") },
+    backReady, homeStudio: homeStudio(), back: $(".gr-back").hidden ? null : { name: root.querySelector(".gr-back .gr-place b")?.textContent ?? "", href: root.querySelector(".gr-back a")?.getAttribute("href") ?? "", picture: !!root.querySelector(".gr-back img"), since: [...root.querySelectorAll(".gr-since li")].map((li) => li.textContent ?? "") },
   }),
   tab: (t: TabId) => { show(t); return tab; },
   /** Opens a section's apps from its button (icons mode). */
   fly: (s: SectionId) => { root.querySelector<HTMLButtonElement>(`.gr-master[data-sec="${s}"]`)?.click(); return harness.state().fly; },
   /** Opens the picker: what it lists, by group. */
-  picker: async () => { await openPicker(); return [...pick.querySelectorAll("section")].map((s) => ({ group: s.querySelector("h3")?.textContent ?? "", rows: s.querySelectorAll("li").length })); },
+  picker: async () => { await openPicker(); return [...pick.querySelectorAll("section")].map((s) => ({ group: s.querySelector("h3")?.textContent ?? "", rows: s.querySelectorAll("li").length, names: [...s.querySelectorAll("li b")].map((b) => b.textContent ?? ""), home: [...s.querySelectorAll<HTMLElement>('.home-star[aria-pressed="true"]')].map((b) => b.dataset.home ?? "") })); },
 };
 declare global { interface Window { qgreen: typeof harness } }
 window.qgreen = harness;

@@ -52,6 +52,8 @@ export const You = obj({
   addSeen: num(0, Number.MAX_SAFE_INTEGER, 0),
   /** The last room you were in (the jam room sets it), or null before your first. */
   last,
+  /** The studio you starred as your home (#8094), or "": listed first wherever studios are, and the Green Room's "Back to" opens it. */
+  home: str(64, { min: 0, dflt: "" }),
   /** When this was last changed (ms): the newer of this browser's and the account's wins. 0: never. */
   at: num(0, Number.MAX_SAFE_INTEGER, 0),
 });
@@ -59,7 +61,7 @@ export type You = Of<typeof You>;
 
 /** Characters a saved record may take on the way in. */
 export const YOU_MAX = 2048;
-export const defaultYou = (): You => ({ show: "", theme: "system", font: DEFAULT_FONT, music: 1, crowd: 1, ceiling: PEER_DEFAULT, graphics: null, power: "auto", interests: [], who: "", joined: 0, gear: [], addSeen: 0, last: null, at: 0 });
+export const defaultYou = (): You => ({ show: "", theme: "system", font: DEFAULT_FONT, music: 1, crowd: 1, ceiling: PEER_DEFAULT, graphics: null, power: "auto", interests: [], who: "", joined: 0, gear: [], addSeen: 0, last: null, home: "", at: 0 });
 /** Whatever was stored or sent, whole: a missing or wrong field takes its default. */
 export const youOf = (v: unknown): You => check(You, v) ?? defaultYou();
 
@@ -74,3 +76,11 @@ export function typedShow(text: string): string | null {
   const t = [...text.trim()].slice(0, SHOW_MAX).join("");
   return t === "" || t.length >= SHOW_MIN ? t : null;
 }
+
+/** `list` with the rooms or studios in your home studio first, the rest in the order they had; no home, the order it had. */
+export function homeFirst<T>(list: readonly T[], home: string, studioOf: (x: T) => string | undefined): T[] {
+  if (!home) return [...list];
+  return [...list.filter((x) => studioOf(x) === home), ...list.filter((x) => studioOf(x) !== home)];
+}
+/** Pressing the star on `studio`: it becomes your home, or, already home, home clears. One at a time. */
+export const toggleHome = (home: string, studio: string): string => (home === studio ? "" : studio);

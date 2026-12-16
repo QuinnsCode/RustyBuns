@@ -19,6 +19,8 @@ import { mountWay } from "../way.ts";
 import { mountYou, type Section } from "../you-menu.ts";
 import { joinOnce, pickedDone, pickedFor } from "../join-flow.ts";
 import { loadYou, setYou, youOnAccount } from "../you-keep.ts";
+import { homeFirst } from "../you.ts";
+import { homeStar, homeStudio, withStar } from "../home-star.ts";
 import { pokePower, powerNow, powerState, setText } from "../power-watch.ts";
 import { characterDialog } from "./character.ts";
 import { FOLLOW_MS, invitedWords, LiveParty, partyFollow, partyFrom } from "./party.ts";
@@ -2276,14 +2278,15 @@ function door() {
   if (g) { g.clearRect(0, 0, 96, 132); drawAvatar(g, look, 48, 124, 112); }
   const list = $("rooms");
   list.replaceChildren();
-  const rooms = loadRecent();
+  // your home studio's rooms first (#8094), each with the star on its studio
+  const rooms = homeFirst(loadRecent(), homeStudio(), (r) => r.studio);
   if (!rooms.length) { const li = document.createElement("li"); li.className = "none"; li.textContent = NO_ROOMS; list.append(li); }
   for (const r of rooms) {
     const li = document.createElement("li"), a = document.createElement("a"), t = document.createElement("span"), m = document.createElement("small");
     a.href = inviteLink(location.origin, r.room, r.studio, r.name);
     t.textContent = r.name || r.room;
     m.textContent = r.mine ? "Yours" : "Joined";
-    a.append(t, m); li.append(a); list.append(li);
+    a.append(t, m); li.append(withStar(a, homeStar(r.studio, studios().find((x) => x.id === r.studio)?.name ?? r.studio, door))); list.append(li);
   }
   if (!here) keepDoor(out ? "out" : signedIn() ? "lobby" : "guest", rooms.length);
 }
