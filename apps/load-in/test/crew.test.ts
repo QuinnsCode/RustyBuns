@@ -16,6 +16,7 @@ import { newWorld, pickUp, putDown, snapshot, walkTo, type Level, type World } f
 import { UNTANGLE_S, bowl, cableState, dropEnd, grabEnd, newCables, plug, settle, takeCable, takeRoll, walkWith, type Cables } from "../src/cables/cables.ts";
 import { setDial } from "../src/assists.ts";
 import { World as Room } from "../src/edge/world.ts";
+import edge from "../src/edge/worker.ts";
 import { Crew, readServer } from "../src/crew/room.ts";
 import { hear, outbox, poseOf, synced, type Synced } from "../src/crew/sync.ts";
 import { APP } from "../src/eqosys.ts";
@@ -315,6 +316,21 @@ test("a crew member making up cables and switches can't push the room's view pas
   expect(readServer(JSON.parse(JSON.stringify(crew.view("ada"))))?.t).toBe("view");
   // what is already there still moves
   expect(crew.end("ada", { t: "end", key: "cable-0", end: "b", to: { at: "hand" } })).toEqual({ ok: true });
+});
+
+test("one address can't mint crew rooms past its limit by making up levels: only the game's own levels open a room", async () => {
+  const opened: string[] = [];
+  const env = {
+    ASSETS: { fetch: async () => new Response("page") },
+    WORLD: { idFromName: (n: string) => n, get: (id: unknown) => ({ fetch: async () => { opened.push(String(id)); return new Response(null, { status: 204 }); } }) },
+  };
+  const ask = (level: string) => edge.fetch(new Request(`https://load-in.test/ws?room=ABCD&level=${level}&uid=${"a".repeat(16)}`, {
+    headers: { Upgrade: "websocket", "CF-Connecting-IP": "203.0.113.7" },
+  }), env);
+  const made = await Promise.all(Array.from({ length: 20 }, (_, i) => ask(`nowhere-${i}`)));
+  expect(made.map((r) => r.status)).toEqual(Array(20).fill(400));
+  expect((await ask("garage")).status).toBe(204);
+  expect(opened).toEqual(["garage:ABCD"]);
 });
 
 test("one crew, one rack: the amps a friend opens and sets are set on your page too, and your speakers play them", async () => {
