@@ -1345,3 +1345,51 @@ no socket. Nothing was deployed or probed.
   or direct uploads from shop pages fail. Without those keys (the default) nothing changes. Not checked against live R2.
 - Not read: the widget's client code beyond its upload call, the iOS app beyond its upload headers, the Shopify theme
   block, and the print renderer's image decoding (admin-only).
+
+## Round 24, December 16: sharesplat
+
+The owner's C tier. One pass by hand, no helper agents, source only, at 18f4a2814. ShareSplat has no Durable Object
+and no socket. Its server is one Worker (`src/worker.ts`) over one R2 bucket, with four routes: `POST /api/splats`,
+`DELETE /api/splats/<id>`, `GET /s/<id>.spz` and `GET /p/<id>`. The pass also read what the page takes from outside
+(`?src=`, `?embed=`, the eqosys sign-in), the Shopify theme block, the venue trainer, and the app's tracked files for
+secrets. Nothing was deployed or probed, and no secret file was read.
+
+### Fixed in this round
+
+Nothing: no finding.
+
+### Read and kept
+
+- Uploads and take-downs need a bearer token that eqosys signed for `sharesplat` (`checkerFor`, the shared checker),
+  and a token for another app is refused (`host.test.ts`). The owner's eqosys id is stored only as a hash
+  (`by/<sha256 prefix>/`), on the file's metadata and in one empty marker object.
+- The size is checked twice: once on `content-length`, then again on the bytes read. Both use `MAX_BYTES` (50 MiB).
+  The file must start with the gzip or `NGSP` magic, and it is stored as `application/octet-stream`, which a browser
+  never renders as a page. A chunked body with no length is read whole before the second check, so it is capped only
+  by Cloudflare's own request cap. That needs a sign-in and only fails the request that sent it.
+- A product's id is the first 80 bits of its file's SHA-256. Re-uploading your own file returns the same product. The
+  same file from someone else gets a 409, so nobody can take over another seller's product or its owner tag. Only the
+  owner can delete a product. A wrong id and someone else's id both answer the same 404.
+- Each person can keep 20 products of up to 50 MiB, so 1 GiB at most. Anyone who can make many eqosys accounts can
+  store more, but 100 accounts is about 100 GiB, or $1.50 a month in R2. The cap on sign-ups is eqosys's
+  (round 23f, #8113).
+- `/s/<id>.spz` is public to any page (`*` CORS, no credentials) and cached as immutable for a year, which suits a
+  file named by its own hash. After a take-down, a shopper's browser may keep its copy. The Worker's own reply isn't
+  cached on Cloudflare's edge (no Cache API or cache rule), so a take-down is a 404 right away.
+- `/p/<id>` redirects only to its own origin and only for an id in the bucket. `/api/splats/<id>` and `/s/` accept
+  only `[0-9a-f]{20}`.
+- The page: `?src=` opens any splat URL in the viewer. That is by design, because a seller may host the file on
+  their own CDN. A splat that someone else already put online gets a 409 when re-uploaded, so it can't be claimed.
+  The capture page can be framed, so a framing page could get a signed-in seller to click "put online" on a splat it
+  chose. The only effect is one of that seller's 20 slots holding a file the framer could have uploaded itself. The
+  token goes only to the page's own `/api/splats`. Server replies go through the `Hosted` and `Problem` guards.
+- The Shopify block escapes the host and the id, uses an id only when it is 20 characters long, and its other two
+  settings are a select and a range. Only the store's own theme editor sets any of them.
+- `trainer/venue.ts` is a local tool. It runs `colmap` and `brush` through `Bun.spawn` with an argument list, on
+  folders the person names, and fetches nothing.
+- No secret values are in the app's tracked files. `shopify.app.toml` holds only the public, still-empty
+  `client_id`, and `rustybuns.config.ts` binds eqosys and nothing else.
+
+### Still open
+
+Nothing new from this round.
