@@ -1101,3 +1101,54 @@ Nothing: the one finding is the owner's call (below).
 - A studio invite goes to whoever holds the email, and a password account never proves its email, so someone who
   registers a coworker's address first gets the invite and its role: #8113 (owner's call: prove email, or seat an unproved
   account only as a maker, or a one-time link).
+
+## Round 24, December 16: playground, splat-desktop, terraviz-demo, pwa-example, hello-world
+
+The owner's D tier. One pass by hand, no helper agents, source only, at 18f4a2814. Only TerraViz's Shared Sphere (a
+Worker wrapper and a room Durable Object) and Splat Desktop (a desktop host) have a server; the playground, Pocket
+Dice (pwa-example) and Hello World ship static assets with no Worker code, so for them this read only what they take
+from outside. Nothing was deployed or probed, and no secret file was read.
+
+### Fixed in this round
+
+- **Anyone could lock a TerraViz room, the lobby included, for good** (low, availability). The first socket to bring
+  `?teach=<word>` locks the room's lead to that word, and the lock was kept in storage until the teacher pressed Open.
+  A stranger who joined the lobby (or any class's room name) with a word and left made it a room nobody could lead,
+  for every later visitor, with no one able to open it. The lock now ends when the room is empty: a join that finds
+  no one there drops it, which also clears one saved before a restart. A teacher's link carries the word, so their
+  next visit locks it again (`sphere.test.ts`).
+- **Splat Desktop read its recent-folders file without a guard** (low). `recent.json` in the data dir went to the page
+  and into `remember` as whatever it parsed to; a file that wasn't a list made every Open folder a 500 until someone
+  deleted it. It now goes through `arr(str(4096), 10, { drop: true })`: a wrong shape reads as none, and only strings
+  reach the page (`host.test.ts`).
+
+### Read and kept
+
+- TerraViz's Worker: the room socket is behind `RoomMintGate` (12 new rooms a minute an address), the room name is
+  `[a-z0-9-]` up to 32, and every other path goes to TerraViz untouched apart from one script tag in its HTML pages.
+  The demo tours are looked up with `Object.hasOwn`.
+- TerraViz's room: 100 hands, `Sockets` caps frames at 1 KiB and 40 a second, drags have their own bucket, every
+  message goes through `Msg` (numbers bounded, the tour through `tourPath` from round 19), names are cut to 24
+  characters and drawn with `textContent`, colours come from the room's own list, and the teacher's word never
+  leaves the room. Only the lead steers, sets the dataset or the tour; a taught room's crowd mode and Open are the
+  teacher's. A dataset id is looked up in TerraViz's catalog (`loadDataset`'s second argument is an analytics label).
+- TerraViz's scripts (`run.ts`, `cloud.ts`) run the clone in the trial's macOS sandbox with dead Cloudflare
+  credentials and never deploy.
+- Splat Desktop's host: every request is behind the shell's per-launch token and own-origin checks; `/files/` and
+  `/api/library/info` resolve inside the open library only and serve scene extensions only; ranges are checked
+  against the size; the folder dialog runs a fixed argv; each event stream's watcher closes with it. Listing any
+  folder and opening any as the library is the app's purpose, for the person at the window.
+- The playground: one static page whose lists come from its own tracked JSON, built with `textContent` and
+  properties; `?classic`, `?quality` and `?hud` only pick a look. Its visit beacon is eqosys's, whose caps round 23f
+  read.
+- Pocket Dice: the history in `localStorage` goes through a guard; `?seed`, `?n`, `?d` are checked against integers
+  and the app's lists; the service worker answers same-origin GETs only. Its Play Store key is named in
+  `.env.schema` by 1Password reference, passwords reach `keytool` and Bubblewrap by environment, never argv, and the
+  keystore file is removed after use. It is written before its `chmod 600`, so for a moment it has the umask's mode
+  in `twa-build/`: on the owner's one-user Mac, kept.
+- Hello World: no input from outside at all.
+- No credential-shaped string in the five apps' tracked files.
+
+### Still open
+
+Nothing from this round.
