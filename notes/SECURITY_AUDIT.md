@@ -1101,3 +1101,52 @@ Nothing: the one finding is the owner's call (below).
 - A studio invite goes to whoever holds the email, and a password account never proves its email, so someone who
   registers a coworker's address first gets the invite and its role: #8113 (owner's call: prove email, or seat an unproved
   account only as a maker, or a one-time link).
+
+## Round 24, December 16: artstewengine, copy-desk, hemyviz, hyperlamp, what-would-fantano-say
+
+The owner's D tier. One pass by hand, no helper agents, source only, at 18f4a2814. Nothing was deployed or probed, and
+no secret file was read. It read artstewengine's Worker (`handle.ts`, `auth.ts`, `licenses.ts`, `env.ts`), hemyviz's
+local server (`main.ts`, `server.ts`, `scan.ts`, `read.ts`, and the page's HTML writes), hyperlamp's Worker,
+what-would-fantano-say's Worker (`api.ts`, `board.ts`, `guard.ts`, `review.ts`, the budget Durable Object, headers), and
+each app's tracked files for secrets. copy-desk has no server: it is static assets, and the only thing it takes from
+outside is `?lang=`, which only picks among its own bundled JSON; every word goes in through `textContent`.
+
+### Fixed in this round
+
+- **artstewengine: a flood of lease guesses was unthrottled, and each one wrote a row** (low). `POST /lease` is public by
+  design (qCRM asks it), and every refused answer bumps the hourly tally in D1, so anyone could run up D1 writes at
+  will. Licenses are 24 random bytes, so guessing never pays; the cost was the point. `/lease` now goes through
+  `AUTH_LIMIT` keyed `lease:<address>` (10 a minute, apart from the sign-in count); a 429 rides qCRM's last lease
+  (`packages/seal`) (`journey.test.ts`).
+- **hemyviz: any web page could read the fleet map by rebinding its name to 127.0.0.1** (low). The server listens on
+  loopback only but answered any Host, so a page on another site could point its own name at 127.0.0.1 and read
+  `/api/fleet` as same-origin: every stack, stage, resource name and URL (no secret values; read.ts never copies them).
+  `/api/*` now answers only `localhost`, `*.localhost`, `127.x.x.x` and `[::1]` (`journey.test.ts`).
+- **what-would-fantano-say: judging the same thing again rewrote a shared review** (low). A review is kept under a hash
+  of the clip or link, hint and title, and `remember` wrote over whatever was there. Sending a shared review's input
+  again (a YouTube link and its title are on the card; the numbers are the sender's own) replaced the board card's
+  score and words with a new estimate and put it back on a one-day expiry, so it fell off the board the next day. A
+  shared review now stays as it was, and the repeat gets that review back (`board.test.ts`).
+
+### Read and kept
+
+- artstewengine: `/do/*` are POSTs behind `crossSite` (Origin, or Sec-Fetch-Site when Origin is `null`); Better Auth's
+  routes are never mounted; the only account is `ADMIN_EMAIL`'s (a create hook refuses any other, setup only while there
+  is no user) and sign-in also checks the email; sign-in is 10 a minute an address. The engine key leaves only in a
+  paid, unrevoked, unlapsed lease. `/health` says up or down only. Strict CSP, `no-store`, no frames. The page's `?e=`
+  only picks one of its own messages.
+- hemyviz: read-only, GET only, and no prop or attr value leaves except a short `name` and a credential-free `url`; the
+  page escapes every string it writes as HTML.
+- hyperlamp: the Worker runs only for `/`, and puts an escaped share card from its own list in the head.
+- what-would-fantano-say: the review body is capped by length before parsing and clamped field by field; the paid
+  call needs Turnstile, a per-address limit and the global daily budget, with the edge cache in front; a YouTube link
+  only becomes a fixed oEmbed URL; keep and vote are rate-limited, a review id and post id are pattern-checked, and only
+  a review this Worker wrote can be kept. The Worker never sees an eqosys token.
+- A signed-out visitor's one vote is per address hash, so someone with many addresses gets many; that's the owner's
+  design (#5316), and the board counts signed-in reactions too.
+- No secret values in the five apps' tracked files: `.env.schema` holds 1Password references, and the Turnstile key in
+  fantano's `wrangler.jsonc` is the public site key.
+
+### Still open
+
+Nothing from this round.
