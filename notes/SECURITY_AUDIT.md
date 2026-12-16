@@ -1101,3 +1101,37 @@ Nothing: the one finding is the owner's call (below).
 - A studio invite goes to whoever holds the email, and a password account never proves its email, so someone who
   registers a coworker's address first gets the invite and its role: #8113 (owner's call: prove email, or seat an unproved
   account only as a maker, or a one-time link).
+
+## Round 24, December 16: alien-disc-golf
+
+The owner's C tier. One pass by hand, no helper agents, source only, at 18f4a2814. The server side is one Worker
+(`src/edge/worker.ts`): static assets plus two GET relays, `/api/wind` (NOAA NOMADS's GFS grid) and `/api/currents`
+(NOAA CoastWatch's ERDDAP). No sockets, no Durable Objects, no uploads, no bindings but `ASSETS`, no accounts of its own.
+Nothing was deployed or probed, and no secret file was read.
+
+### Fixed in this round
+
+- **A failed upstream fetch was retried on every request** (low). The relay fetched NOAA at most once per keep while
+  it had a good copy, but a failure left nothing behind: during a NOMADS outage, before an isolate's first good copy,
+  or once a copy went past its keep, every request to `/api/wind` cost up to three NOMADS fetches (and every
+  `/api/currents` a 1 MB ERDDAP one). Anyone looping the route could make the Worker hammer NOAA from Cloudflare's
+  addresses, and NOMADS blocks addresses that ask too often, which would leave every player on synthetic wind. A
+  failure is now remembered for `RETRY_MS` (a minute): meanwhile the relay serves its stale copy or a 503 with
+  `Retry-After`, and asks nobody (`gfs.test.ts`).
+
+### Read and kept
+
+- Both relays fetch fixed https URLs built from the clock only (`gfsCandidates`, `ERDDAP_URL`); nothing a request
+  carries reaches an upstream URL or header, so there is no way to point the Worker elsewhere. Other `/api/*` paths 404.
+- Concurrent requests share one in-flight fetch. An upstream answer is kept only if NOMADS's is GRIB-shaped
+  (`isGrib`) and ERDDAP's parses exactly (`packDods` checks the grid size and the total length, and throws otherwise).
+  The upstream body is read without a cap; both are NOAA's own hosts at fixed paths, so that stays.
+- Answers are `application/octet-stream` on the page's origin; the 503 body carries only NOAA's status lines.
+- The page: the only query value it reads, `seed`, goes through `Number()`; country names, the wind label and the
+  location go through `esc` before `innerHTML`; the currents' day comes from the Worker's own pack. Sign-in is the shared
+  `@rustybuns/util/eqosys` client, returning only to the workers.dev origin; the game keeps no token server-side.
+- No secret values in the app's tracked files; `rustybuns.config.ts` declares no bindings or secrets.
+
+### Still open
+
+Nothing.
