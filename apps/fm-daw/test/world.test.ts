@@ -405,6 +405,19 @@ test("a recorded take: its sound reaches the room in chunks before it lands on a
   expect([...bucket.keys()].filter((k) => k.includes("/take/"))).toEqual([]);
 });
 
+test("a room named like another sesh's take can't write over that take's bucket copy", async () => {
+  const { bucket, worldEnv } = await edge();
+  const copy = "sesh/merry-rust-fox/take/take0001.json";
+  bucket.set(copy, JSON.stringify(["AAAA"]));
+  const { world, join, leave } = await setup(worldEnv, "merry-rust-fox/take/take0001");
+  const r = await join();
+  expect(r.status).toBe(400);
+  // were it let in, an edit and the last one out would back this "room" up over the take
+  if (r.ws) { world.webSocketMessage(r.ws, JSON.stringify({ t: "init", project })); leave(r.ws); }
+  await settle();
+  expect(bucket.get(copy)).toBe(JSON.stringify(["AAAA"]));
+});
+
 test("the gear room in a sesh: you see who carries what, and a bench pedal one person drops is that pedal for everyone", async () => {
   const { worldEnv } = await edge();
   const { ctx, world, join, leave } = await setup(worldEnv, "brave-teal-otter");

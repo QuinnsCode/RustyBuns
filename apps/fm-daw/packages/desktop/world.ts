@@ -80,6 +80,9 @@ const bounceKey = (room: string) => `sesh/${room}/bounce.wav`;
 export const MAX_BOUNCE_BYTES = 24 * 2 ** 20;
 /** A Qollab event's id (`@rustybuns/util/events`), as the maker's page brings it on ?event=. */
 const EVENT = /^[\w-]{1,40}$/;
+/** A room's name, as every page makes one (a sesh name, a party's, a studio's id). No slash: the room names its bucket keys,
+ *  so `<sesh>/take/<id>` would be another sesh's take copy, written over by its backup and deleted when it went idle. */
+const ROOM = /^[\w.-]{1,64}$/;
 const HASH = str(64, { re: /^[0-9a-f]{64}$/ });
 /** The bucket copy: the groove, its maker's key hash, the floor, the room code's hash, the studio's patch, who may do what and the wind-back ladder. An older copy is the project alone. */
 const Backup = obj({ project: raw, host: maybe(HASH), floor: maybe(oneOf(["free", "held", "closed"])), lock: maybe(HASH), event: maybe(str(40, { re: EVENT })), studio: raw, boards: raw, designs: maybe(raw), grants: raw, spin: maybe(raw), guests: maybe(raw), ladder: raw });
@@ -241,6 +244,8 @@ export default class World {
   }
 
   async fetch(request: Request): Promise<Response> {
+    const named = request.headers.get("X-Room");
+    if (named && !ROOM.test(named)) return new Response("no such room", { status: 400 });
     if (new URL(request.url).pathname === "/bounce") return this.onBounce(request);
     if (request.headers.get("Upgrade") !== "websocket") return new Response("websocket only", { status: 400 });
     const userId = request.headers.get("X-User-Id");
