@@ -1101,3 +1101,42 @@ Nothing: the one finding is the owner's call (below).
 - A studio invite goes to whoever holds the email, and a password account never proves its email, so someone who
   registers a coworker's address first gets the invite and its role: #8113 (owner's call: prove email, or seat an unproved
   account only as a maker, or a one-time link).
+
+## Round 24, December 16: excalibrawl
+
+The owner's C tier. One pass by hand, no helper agents, source only, at 18f4a2814. Excalibrawl is one Worker
+(`src/worker.tsx`): the Arena Durable Object behind `/api/live`, the replay routes, the pen's MCP door (`src/mcp.ts`),
+two dev-only routes and the hourly cron. It read those, the live socket and replay guards (`src/live-wire.ts`), the prompt
+read from eqosys (`src/board.ts`), the page's headers and how the page draws what it's sent, and the app's tracked files for
+secrets. Nothing was deployed or probed.
+
+### Fixed in this round
+
+- **Anyone with a pen drawing's file link could wipe or redraw it** (low). The MCP door kept each session's drawing at
+  `pens/<session>.json` and every `eb_draw` answer linked `/api/pens/<session>/excalidraw`: the link people share to
+  open the drawing in Excalidraw carried the very id that draws on it, so sending it back as `Mcp-Session-Id` let anyone
+  with the link `eb_clear` or draw over the drawing. The drawing and its link now go by the session's SHA-256 (`fileIdOf`);
+  the session id is only ever in the `initialize` answer (`mcp.test.ts`). Drawings under the old ids stop being
+  reachable and the cron's 7-day sweep deletes them.
+
+### Read and kept
+
+- `/api/live` only broadcasts: the Arena ignores every frame a viewer sends, and the page reads each message through
+  `LiveMessage`. Starting a fight is the cron's (`/api/practice` and the billed `/api/lab` answer 404 outside
+  `vite dev`, decided at build time), and `DAILY_CALLS` caps model calls a day in the Durable Object's storage.
+- Replay routes take an id only through `MATCH_ID`, pen files only through a 64-hex id, so no path reaches another R2 key;
+  the `.excalidraw` file is rebuilt from a guarded `Replay` or `Drawing`, never passed through.
+- The MCP door: one JSON-RPC message a POST, checked by `McpMessage`; `tools/call` needs a minted session; `eb_draw`
+  takes 4,000 characters and the pen's clamp; 30 calls a minute an address (`MCP_LIMIT`); no model calls; pens expire after
+  7 days.
+- The hour's prompt is a signed-out read of eqosys posts, guarded by `PostList`, one line of at most 80 characters, with a
+  5-second timeout and the list's prompt as the fallback. A posted prompt reaches the fighters as text only: their answers go
+  through the plan and pen parsers, and the page escapes every name, prompt and text shape (`esc` in `svg.ts` and `viewer.ts`).
+- CSP with a nonce, `frame-ancestors 'none'`, nosniff and no-referrer on every page. CORS `*` only on public, read-only
+  JSON and the MCP door, never with credentials. The eqosys token stays in the page (the shared `eqosys` client); the
+  Worker never sees it.
+- No secrets: Workers AI rides the account; the tracked files hold names and limits only.
+
+### Still open
+
+Nothing.
