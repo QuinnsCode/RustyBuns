@@ -1028,3 +1028,46 @@ objects, the kept stores behind `/parties`, `/stage-builds`, `/designs` and the 
 
 Nothing new from this round. Not read: the native app (`native/`), the firmware and the client pages, which hold no
 server boundary.
+
+## Round 23n, December 16: two-fronts
+
+The owner's A tier in rank order, two-fronts #14 of 16. One pass by hand, no helper agents, source only, at 6580b94fc.
+It read the Worker (`src/edge/worker.ts`), the CampaignRoom Durable Object (`src/edge/campaign.ts`: the campaign
+table, seat tokens, party seats, the account's list of wars, the vote's pointer socket), the start limit
+(`limits.ts`), the wire guards (`view.ts`, `pointer-wire.ts`), the page's side of them (`net.ts`, `eqosys.ts`), the
+rules' checks on what a seat hands in (`war/table.ts`), and the tracked config for secrets. Nothing was deployed or
+probed.
+
+### Fixed in this round
+
+- **Either side of an online war could work out the other's secret objective** (low, a cheat). Every seat's view
+  carries the campaign's seed, which the page needs to draw the Gale, and `newCampaign` drew both secret objectives
+  from that seed (`drawObjectives(galaxy, rng(seed ^ 0x0b1ec7))`). `fogged` hid the other side's secret, but running
+  the page's own code on the seed in the view gave it back. The room now redraws the objectives from randomness no
+  view carries when it lays an online table (`campaign.test.ts`).
+
+### Read and kept
+
+- The Worker passes only the paths a client may ask for (`PATHS`, and a hex id) to a campaign; `/create`, `/party`
+  and `/wars/add` are reached only by requests it builds. `X-User-Id` and `X-Party-Seat` are set by it on fresh
+  headers from a checked eqosys token and start ticket. The pointer socket's request goes through with the client's
+  own headers, but that path reads neither.
+- Seat tokens are 24 random bytes, kept only as salted SHA-256, sent in a header or the link's `#fragment`, and
+  said in the socket's first frame, never in a URL. A party seat needs the account's eqosys token and, the first time,
+  eqosys's start ticket for that account, room and seat.
+- New campaigns and party asks are ten a minute an address (per isolate); bodies are capped at 256 KiB; pointer
+  frames at 256 characters and eight sockets a campaign.
+- What a seat hands in is checked by hand in `table.ts`, not by a `@rustybuns/util/guard` guard: orders, retreats,
+  deploys, the placement and the hero are shape- and legality-checked before they're kept, a battle result is
+  replayed from the hero's inputs and only the replay's numbers are kept, a vote's mode must be one of the modes.
+  A malformed one throws or is refused before anything is written.
+- `fogged` hides the other side's numbers out of sight, hand, traps, dug-in, plays, sights, bombards and secret;
+  `/history` holds resolved turns only.
+- No secret values in tracked files: `rustybuns.config.ts` and `wrangler.jsonc` name bindings only.
+
+### Waiting on the owner
+
+- **The seed in every view foretells the war.** Besides the secrets, the seed gives every future Gale position (what
+  the forecast card sells), the next market cards and each turn's dice. Hiding it means the room sends the Gale's
+  track instead and the page stops drawing it from the seed: a game design change, not a patch. Is that foresight
+  acceptable for an online war, or should the seed stay in the room?
