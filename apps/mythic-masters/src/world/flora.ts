@@ -16,7 +16,6 @@
 // stand back and the flowers come in, and the woods themselves in groves with open ground between.
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Biome, Region } from "../regions.ts";
 import { sceneryKinds } from "@rustybuns/models/scenery";
@@ -24,6 +23,8 @@ import { clamp01, mulberry32 } from "@rustybuns/util";
 import type { World } from "./world.ts";
 import type { Quality } from "@rustybuns/util/quality";
 import { Culled } from "./cull.ts";
+import { gltfOf } from "../baked.ts";
+import { flat } from "@rustybuns/rig/model";
 // Shared with Skate Tech Park rather than copied: Vite serves it from there and bundles it into this app.
 import sceneryUrl from "../../../skate-tech-park/public/models/scenery-mid.glb?url";
 
@@ -232,19 +233,28 @@ export async function grown(ids: readonly Grown[] = FIRST): Promise<Map<Kind, Gr
   }));
   return out;
 }
-const gltfLoader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+/** A mesh's shape in world space as plain floats: a baked copy's (baked.ts) positions are 16-bit integers scaled by
+ *  its node, so moving them as they are would clip past ±1. Only what a plant draws with is kept. */
+function worldFloats(o: THREE.Mesh): THREE.BufferGeometry {
+  const src = o.geometry, g = new THREE.BufferGeometry();
+  for (const k of ["position", "normal", "color"] as const) { const a = src.getAttribute(k); if (a) g.setAttribute(k, flat(a)); }
+  if (src.index) g.setIndex(src.index.clone());
+  return g.applyMatrix4(o.matrixWorld);
+}
 async function loadGrown(id: Grown): Promise<GrownGeo | null> {
-  const gltf = await gltfLoader.loadAsync(`/models/flora/${id}.glb`).catch(() => null);
-  if (!gltf) return null;
+  const gltf = await gltfOf(`models/flora/${id}.glb`).catch(() => null);
+  return gltf && grownGeo(gltf.scene, id);
+}
+/** A plant's near and far shapes out of its GLB's scene (meshes `id` and `id-lo`), 1 m tall on their foot. */
+export function grownGeo(scene: THREE.Object3D, id: string): GrownGeo | null {
   const byName = new Map<string, THREE.BufferGeometry>();
-  gltf.scene.updateMatrixWorld(true);
-  gltf.scene.traverse((o) => { if (o instanceof THREE.Mesh) byName.set(o.name, o.geometry.clone().applyMatrix4(o.matrixWorld)); });
+  scene.updateMatrixWorld(true);
+  scene.traverse((o) => { if (o instanceof THREE.Mesh) byName.set(o.name, worldFloats(o)); });
   const near = byName.get(id), far = byName.get(`${id}-lo`) ?? near;
   if (!near || !far) return null;
   near.computeBoundingBox();
   const bb = near.boundingBox!, h = Math.max(0.01, bb.max.y - bb.min.y);
   for (const g of new Set([near, far])) {
-    for (const k of Object.keys(g.attributes)) if (k !== "position" && k !== "color" && k !== "normal") g.deleteAttribute(k);
     g.translate(0, -bb.min.y, 0).scale(1 / h, 1 / h, 1 / h);
   }
   return { near, far };
