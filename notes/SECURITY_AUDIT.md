@@ -1292,3 +1292,38 @@ repo (`home.ts` `back`, `keep.ts` `keptBefore`, `saved.ts` `older`), the hand-of
 ### Still open
 
 Nothing new from this round.
+
+## Round 23i, December 16: fleet-commander
+
+One pass by hand, no helper agents, source only, at b449d817c. It read what round 22 left for Fleet Commander: every
+change since 7808879a7 (tenders, the huddle, build queues, reach rings, the story by system, the bridge's orders, the
+Stage's scenes) and the whole of the app's boundary. Nothing was deployed or probed.
+
+### Fixed in this round
+
+Nothing: no hole was found.
+
+### Read and kept
+
+- Still no server. `wrangler.jsonc` ships `dist/ui` as static assets with no Worker code; `rustybuns.config.ts` has no
+  bindings; the desktop target is an SPA. No socket, route, Durable Object, upload or rate limit to read.
+- No secrets in tracked files. `src/eqosys.ts` has only the public eqosys address and an empty `SIGN_IN_FROM`; the
+  stored-address override is the shared client's, closed to this machine in round 23.
+- The one stored shape from outside the code, the Table's book (`fleet-commander.playbook`), goes through `readBook`'s
+  guard (`Stored`: ids and names `str(24)`, capped lists, a bad card dropped). Its names reach the page only through
+  `tip` and `esc`, and the battle banner sets `textContent`.
+- The other stored values are compared, never shown: the look (`holo`/`cinema`), the scenes switch (`on`/`off`), the
+  levels won (looked up by id) and the testing switch (`"1"`). The testing switch opens plays, which is a cheat for
+  the player's own browser, not a boundary.
+- URL parameters (`battle`, `mode`, `level`, `seed`, `look`, `scenes`, `scene`, `t`) pick from fixed lists or become
+  numbers; a scene is looked up by name in the bundled table. `ships.html`'s `ship` and `view` only choose a model,
+  and its caption is `textContent`.
+- HTML sinks: every `innerHTML` reads our own tables or the sim's own strings, with player and stored text escaped.
+  The Chase's log line (`chase/page.ts`) is put in unescaped, but the Chase isn't saved and each line is built from
+  our own names and numbers, so nothing from outside reaches it.
+- The scenes are bundled JSON (`import.meta.glob`), compiled once; a model is fetched from the app's own base and
+  used only if it starts with `glTF`.
+
+### Still open
+
+Nothing new from this round.
