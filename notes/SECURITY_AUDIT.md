@@ -1246,3 +1246,48 @@ over bun:ffi (`native/crates/auto_rig`). Nothing was deployed or probed.
 Nothing new from this round. Not read: the IK and stage code (`src/ui`, `@rustybuns/rig`'s IK), which hold no
 boundary. Not a security finding: Rust clamps `maxBonesPerChain` to 8 and TypeScript to 16, so the two riggers would
 differ past 8; the page never sends more than the default 4.
+
+## Round 24, December 16: geoboxq and geoboxq-shopify
+
+One pass by hand, no helper agents, source only, at 18f4a2814. GeoBoxQ is one Worker with no database, no Durable
+Objects and no sockets: `src/worker.ts` (`/api/solve`, `/api/rates`, `/api/engine/key`, `/api/health`, then the assets),
+the same handler on Bun (`src/serve.ts`), the failover front (`src/front.ts`) and the Rust engine it calls
+(`wasm/src/lib.rs`). GeoBoxQ for Shopify is one Worker with one route, `POST /pack`. Nothing was deployed or probed.
+
+### Fixed in this round
+
+- **The engine's piece cap could be wrapped.** `lib.rs` sums the items' `qty` (a `u32`) as `usize`, which is 32 bits
+  in wasm, so `qty: 4294967295` plus `qty: 1` sums to 0, passes the 400-piece cap, and the engine sets out to build
+  four billion pieces (a trap at once here; on a Worker, memory past the isolate's limit). `/api/solve` passed the body
+  straight through behind a cast. It now reads it with a guard (`SolveBody`: at most 30 boxes and 400 items, each
+  `qty` a whole number up to 400, so the sum can't wrap), and says which field was wrong. The Rust is unchanged: the
+  browser's copy only runs what its own person typed, and changing it means rebuilding the committed wasm.
+- **`/api/rates` was an open relay on the owner's aggregator account.** Anyone could post parcels and spend
+  `RATES_KEY`'s quota; the page never calls it. Once `RATES_URL` is linked it now needs a bearer key from
+  `GEOBOXQ_API_KEYS`, and with no keys set it stays shut (401). `scripts/rates.ts` calls `ratesApi` directly, so the
+  owner's manual check is unchanged.
+- **The failover front could be pointed anywhere.** It built the upstream URL with `new URL(pathname, host)`, so a
+  request for `//elsewhere.example/x` resolved to `elsewhere.example` and the front fetched it with the caller's
+  headers. The path is now set on the host's own URL. (The front is config only today: nothing runs it.)
+- **The Shopify wrapper read the cart, its store config and GeoBoxQ's answer through casts.** A variant id of
+  `constructor` or `__proto__` found a "size" on `Object.prototype`, and a quantity was any number (or `NaN`). Cart
+  lines, `STORE_BOXES`, `STORE_DIMS` and the answer now go through guards, a size is looked up only on the map's own
+  keys (`Object.hasOwn`), and a quantity is a whole number from 1 to 400.
+
+### Read and kept
+
+- `/api/solve`'s key check comes before the body is read; with `GEOBOXQ_API_KEYS` unset it is open on purpose (README).
+  Bodies over 256 KB are refused before parsing.
+- `/api/engine/key` hands the sealed engine's key to any page that asks: that is how the sealed build loads, and the key
+  only exists while artstewengine says the license is paid (round 18a read `@rustybuns/seal`).
+- The aggregator's error text never reaches the caller (`502` with its status only); its rates go through `cleanRates`.
+- `serve.ts`'s assets: `normalize` keeps `..` at the root, so the file stays under `dist/client`; a bad `%` escape is a 500.
+- CORS on `/api/*` is `*` without credentials, and nothing there reads a cookie or a signed-in person.
+- Sign-in (`account.ts`) is page-only through the shared eqosys client; the Worker has no notion of who is asking.
+- No secret values in tracked files: `.env.schema` and `rustybuns.config.ts` hold 1Password references only.
+- `POST /pack` is open: it gives nothing `/api/solve` doesn't, and a store that wants it private puts it behind its own
+  app proxy. A wrong store key comes back as 502, not 401, so the wrapper never says its key was refused.
+
+### Still open
+
+Nothing.
