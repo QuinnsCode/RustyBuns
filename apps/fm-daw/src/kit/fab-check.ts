@@ -23,7 +23,11 @@ export const CIRCUITS = join(APP, "circuits");
 
 /** The shipped boards: every q-*.tsx and wall-*.tsx but the shared box, kit and panel. */
 export function shippedBoards(names: readonly string[]): string[] {
-  return names.filter((f) => /^(q|wall)-.*\.tsx$/.test(f)).map((f) => f.slice(0, -4)).filter((id) => id !== "q-box" && id !== "wall-kit" && id !== "wall-panel").sort();
+  const shared = new Set(["q-box", "wall-kit", "wall-panel"]);
+  return names.flatMap((f) => {
+    const id = f.slice(0, -4);
+    return /^(q|wall)-.*\.tsx$/.test(f) && !shared.has(id) ? [id] : [];
+  }).sort();
 }
 
 /** The tscircuit core that routes the boards (its package.json version). */
