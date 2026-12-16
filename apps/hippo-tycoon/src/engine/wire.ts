@@ -4,8 +4,9 @@
 // else is decoded. Control frames carry `seq` (the client keeps the highest);
 // snapshots carry `tick`.
 import type { Cfg, Phase, Snapshot } from "./match.ts";
-import { DIFFICULTIES, ROUND_SECS, SEATS, type Difficulty } from "../sim/rules.ts";
+import { DIFFICULTIES, KIND_NAMES, MAX_DROPS, ROUND_SECS, SEATS, type Difficulty } from "../sim/rules.ts";
 import type { Event, Hippo } from "../sim/types.ts";
+import { arr, check, field, int, num, obj, oneOf, str, type Guard } from "@rustybuns/util/guard";
 
 export const PROTO_VERSION = 2;
 /** The `v=` a LAN guest sends, and the host requires (see rustybuns.config.ts). */
@@ -39,7 +40,6 @@ export type ServerMsg =
   | { t: "err"; msg: string };
 
 const isInt = (v: unknown, lo: number, hi: number): v is number => typeof v === "number" && Number.isInteger(v) && v >= lo && v <= hi;
-const PHASES: readonly string[] = ["lobby", "countdown", "playing", "podium"];
 
 /** Parse and validate one client message; anything off-shape is null. */
 export function decodeClient(raw: unknown): ClientMsg | null {
@@ -69,16 +69,54 @@ export function decodeClient(raw: unknown): ClientMsg | null {
   }
 }
 
-/** Parse one server message on the client (shape-checked, not trusted blindly). */
+// The server's side of the wire, guarded: a LAN guest's page reads frames from whatever address its player typed,
+// so a seat's name that isn't text, or ten thousand events, is dropped here and never reaches the page.
+/** The longest server frame a page reads. A full snapshot is about 3 KB. */
+export const MAX_SERVER_MESSAGE = 64 * 1024;
+const MAX_EVENTS = 256, MAX_SLICKS = 64;
+const SEAT = int(0, SEATS - 1), KIND = int(0, KIND_NAMES.length - 1), N = num(-1e9, 1e9), COUNT = int(0, Number.MAX_SAFE_INTEGER);
+const PHASE = oneOf(["lobby", "countdown", "playing", "podium"] as const satisfies readonly Phase[]);
+const DIFF = oneOf(DIFFICULTIES);
+
+const EVENTS = {
+  gulp: obj({ t: oneOf(["gulp"]), seat: SEAT }),
+  bellow: obj({ t: oneOf(["bellow"]), seat: SEAT }),
+  dud: obj({ t: oneOf(["dud"]), seat: SEAT }),
+  eat: obj({ t: oneOf(["eat"]), seat: SEAT, kind: KIND, pts: N, x: N, y: N }),
+  sputter: obj({ t: oneOf(["sputter"]), seat: SEAT }),
+  sore: obj({ t: oneOf(["sore"]), seat: SEAT }),
+  flood: obj({ t: oneOf(["flood"]), seat: SEAT }),
+  spawn: obj({ t: oneOf(["spawn"]), kind: KIND }),
+  slick: obj({ t: oneOf(["slick"]), x: N, y: N }),
+  overflow: obj({ t: oneOf(["overflow"]) }),
+  end: obj({ t: oneOf(["end"]) }),
+} satisfies { [K in Event["t"]]: Guard<Extract<Event, { t: K }>> };
+const EVENT_TS = ["gulp", "bellow", "dud", "eat", "sputter", "sore", "flood", "spawn", "slick", "overflow", "end"] as const satisfies readonly Event["t"][];
+const EVENT: Guard<Event> = (v) => EVENTS[oneOf(EVENT_TS)(field(v, "t"))](v);
+
+const SERVER = {
+  hello: obj({ t: oneOf(["hello"]), v: int(0, 1e6), seq: COUNT, you: int(-1, SEATS - 1), room: str(16, { min: 0 }) }),
+  room: obj({
+    t: oneOf(["room"]), seq: COUNT, ph: PHASE, seats: arr(obj({ n: str(32), h: oneOf([0, 1]), r: oneOf([0, 1]) }), SEATS, { min: SEATS }),
+    secs: int(1, 3600), diff: DIFF, bd: arr(DIFF, SEATS), host: int(-1, SEATS - 1), you: arr(SEAT, SEATS), sp: int(0, 1000),
+  }),
+  snap: obj({
+    t: oneOf(["snap"]), tick: COUNT, round: COUNT, ph: PHASE, cd: N, left: N,
+    hp: arr(arr(N, 8), SEATS), dr: arr(arr(N, 4), MAX_DROPS * 2, { drop: true }), sl: arr(arr(N, 4), MAX_SLICKS, { drop: true }),
+    ev: arr(EVENT, MAX_EVENTS, { drop: true }),
+  }),
+  pong: obj({ t: oneOf(["pong"]), n: int(0, 2 ** 31) }),
+  err: obj({ t: oneOf(["err"]), msg: str(300) }),
+} satisfies { [K in ServerMsg["t"]]: Guard<Extract<ServerMsg, { t: K }>> };
+const SERVER_TS = ["hello", "room", "snap", "pong", "err"] as const satisfies readonly ServerMsg["t"][];
+const SERVER_MSG: Guard<ServerMsg> = (v) => SERVER[oneOf(SERVER_TS)(field(v, "t"))](v);
+
+/** Parse one server message on the client: anything off-shape, too long or too big is null. */
 export function decodeServer(raw: unknown): ServerMsg | null {
-  if (typeof raw !== "string") return null;
-  try {
-    const m = JSON.parse(raw);
-    if (!m || typeof m.t !== "string") return null;
-    if (m.t === "snap" && (!Array.isArray(m.hp) || !Array.isArray(m.dr) || !PHASES.includes(m.ph))) return null;
-    if (m.t === "room" && (!Array.isArray(m.seats) || !PHASES.includes(m.ph) || !Array.isArray(m.you))) return null;
-    return m as ServerMsg;
-  } catch { return null; }
+  if (typeof raw !== "string" || raw.length > MAX_SERVER_MESSAGE) return null;
+  let v: unknown;
+  try { v = JSON.parse(raw); } catch { return null; }
+  return check(SERVER_MSG, v);
 }
 
 // ---- snapshots -------------------------------------------------------------
