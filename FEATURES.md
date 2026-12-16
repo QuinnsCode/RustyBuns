@@ -1830,7 +1830,7 @@ The jam room, the gear room, Speakers, Q Amp, the DJ decks and the door's spinni
 
 ### A new account says what it's into and walks into a room that fits
 
-The first time a new account opens the Green Room or the studio door, Qollab Studio asks two short questions before anything else. **Pick your interests** (Make beats, Mix, DJ, Play in a band, Sing, Guitar and pedals, Learn the gear, Host nights, Stream a show: any number) and **Who is playing with you?** (Just me, Friends, A class, A crowd: one). Then **Pick your studio** shows two or three ready-made studios that fit, each with its picture and what's in it, **See all**, and **Build your own** (the studio builder). Pick one and **Edit** that studio lists the gear that fits what you picked, already ticked, each as **3D** gear or as its **App** on a screen. Untick what you don't want, press **Add and walk in**, and you walk into a room of your own there with those things standing in it. The first time in, a card says you can add anything, any time: logo menu > **Add**, or Cmd+K "add". It shows once. **Skip** on the first question closes it for good. Change your answers any time in **You > Interests**, or Cmd+K **Change my interests**.
+The first time a new account opens the Green Room or the studio door, Qollab Studio asks two short questions before anything else. **Pick your interests** (Make beats, Mix, DJ, Play in a band, Sing, Guitar and pedals, Learn the gear, Host nights, Stream a show: any number) and **Who is playing with you?** (Just me, Friends, A class, A crowd: one). Then **Pick your studio** shows two or three ready-made studios that fit, each with its picture and what's in it, **See all**, and **Build your own** (the studio builder, on an empty room). Pick one and **Edit** that studio lists the gear that fits what you picked, already ticked, each as **3D** gear or as its **App** on a screen. Untick what you don't want, press **Add and walk in**, and you walk into a room of your own there with those things standing in it. The first time in, a card says you can add anything, any time: logo menu > **Add**, or Cmd+K "add". It shows once. **Skip** on the first question closes it for good. Change your answers any time in **You > Interests**, or Cmd+K **Change my interests**.
 
 <details><summary>More</summary>
 
@@ -1838,6 +1838,18 @@ The first time a new account opens the Green Room or the studio door, Qollab Stu
 - The answers (`interests`, `who`, and `joined`, when you answered or skipped) are in your You record (`src/you.ts`), on your account. It asks only when your account has answered and says you never have, so a second computer doesn't ask again.
 - What you tick is your gear list (`gear` in the You record, #7531), and the Add panel puts it first, marked **Your list**. Finishing a setup lesson in a studio room adds that lesson's gear to the list too (`LESSON_GEAR` in `src/studio/lessons.ts`). The ticked things wait in this browser for that one room, and the room adds them through the Add path when you press Enter and it is online. `addSeen` keeps that the card has shown.
 - The flow is `src/join-flow.ts`; `qjoin.state()` and `qjoin.open()` are its probe handle. `test/join-journey.test.ts` picks, sees the rooms and the checklist, walks in and skips, at phone, tablet and laptop sizes; at laptop size it opens the room, finds the ticked things and the card, and sees no card the next time.
+
+</details>
+
+### Build your own starts from an empty room
+
+The studio builder's **Start from** list begins with **Empty room**: four plain walls, a wooden floor, the door and the ceiling lights, with nothing standing in it. Put in only what you want, then press **Enter** to walk into it. **Build your own** on the first visit's **Pick your studio** opens the builder on it. Without that link the builder opens on the room it always did.
+
+<details><summary>More</summary>
+
+- The room is `EMPTY_ROOM` in `apps/fm-daw/src/studio/rooms/empty.ts`. `START_FROM` in `src/studio/rooms/index.ts` is the builder's list, the empty room first and then `ROOM_LIST`. The studio door's list (`ROOM_LIST`) doesn't show it.
+- `/rooms.html?start=empty` opens the builder on it, out of any open party; Undo goes back to the room you had. `start` takes any id in `START_FROM`. Enter goes to `/jam.html?studio=empty`.
+- `test/empty-room-journey.test.ts` goes from Build your own to the builder and into the room, at a phone and a laptop size.
 
 </details>
 

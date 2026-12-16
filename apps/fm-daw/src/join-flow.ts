@@ -138,7 +138,7 @@ function draw() {
       grid.append(r.studio ? withStar(b, homeStar(r.studio, r.name, draw), true) : b);
     });
     // or none of them: an empty room you draw yourself, in the studio builder
-    const scratch = button("room scratch", `<span class="txt"><b>Build your own</b><small>The studio builder: move the walls and put in only what you want</small><span class="go">Open the builder ${svg("next", 14)}</span></span>`, () => fromScratch());
+    const scratch = button("room scratch", `<span class="txt"><b>Build your own</b><small>An empty room: put in only what you want</small><span class="go">Open the builder ${svg("next", 14)}</span></span>`, () => fromScratch());
     grid.append(scratch);
     body.append(grid);
     foot.append(button("ghost", `${svg("back")} Back`, () => { step = 2; draw(); }),
@@ -198,8 +198,8 @@ function pick(r: PickRoom) {
   root?.querySelector<HTMLButtonElement>(".tick")?.focus();
 }
 
-/** Step 3's Build your own: the answers kept, and the studio builder opens. */
-function fromScratch() { keep(true, gearFor(picked)); went = "/rooms.html"; location.assign(went); }
+/** Step 3's Build your own: the answers kept, and the studio builder opens on its empty room (#8095). */
+function fromScratch() { keep(true, gearFor(picked)); went = "/rooms.html?start=empty"; location.assign(went); }
 
 function keep(answered: boolean, gear: AddableId[] = []) {
   setYou(answered ? { interests: picked, who, joined: Date.now(), gear: [...new Set([...loadYou().gear, ...gear])] } : { joined: Date.now() });
