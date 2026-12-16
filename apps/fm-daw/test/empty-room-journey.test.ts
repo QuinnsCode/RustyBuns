@@ -64,7 +64,8 @@ for (const size of SIZES) {
 
       // Enter walks into that empty room
       expect(await tab.eval<string>("document.getElementById('walk').getAttribute('href')")).toBe("/jam.html?studio=empty");
-      await load(chrome.cdp, tab, `${vite.url}jam.html?studio=empty&quality=low`, 0);
+      // (the door names the room and carries the studio in, as inviteLink does)
+      await load(chrome.cdp, tab, `${vite.url}jam.html?room=empty-walk&studio=empty&quality=low`, 0);
       await until(tab, "!!window.qjam");
       const inside = await tab.eval<{ here: string; room: string; spots: number; props: number }>(
         "(() => { const s = qjam.state(); return { here: s.studio.here, room: s.room, spots: s.spots.length, props: s.props.length }; })()");
