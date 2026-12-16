@@ -156,6 +156,8 @@ Ship a binary for this machine (about 62 MB on macOS arm64, with the Rust engine
 bun run desktop:build           # dist/fm-daw-<os>-<arch>
 ```
 
+The desktop app carries every page the web has (`pages.ts`): the DAW opens first, and the front door (`/paths`), Learn, Q Builder, Q Amp, the gear room, the studio builder, the decks, the speakers and the Eurorack builder are a link away. Sign-in, friends, parties and live sets need the internet and stay online only.
+
 ### Plain browser with hot reload
 
 `bun run build` makes the whole web app in `dist/client`: it builds the Rust engine to wasm (skipped with a note if cargo or the wasm32 target is missing; the TypeScript engine runs instead), writes the `.rustybuns/vite.ts` boundary plugin (`bunx rustybuns boundary`), then runs Vite. Run it once before `bun run dev`; if you see `Could not resolve "./.rustybuns/vite"`, that's why. Without a world (plain `vite dev`) nothing saves, and bounces download instead.

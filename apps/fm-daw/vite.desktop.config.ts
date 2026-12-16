@@ -1,11 +1,12 @@
-// GENERATED ONCE by rustybuns; yours now. A plain SPA build of the desktop entry:
-// no rwsdk/cloudflare plugins (they emit a Worker, not an index.html).
-// Server-only modules become stubs and "use server" actions become host proxies
-// via the .rustybuns/vite plugin, regenerated on every `rustybuns build desktop`.
-import { defineConfig } from "vite";
+// The desktop app's client: every page the web has (pages.ts), built from the same HTML, so the desktop gets Learn, the
+// builders, the gear room and the studio as well as the DAW. No rwsdk/cloudflare plugins (they emit a Worker, not pages).
+// Server-only modules become stubs and "use server" actions become host proxies via the .rustybuns/vite plugin,
+// regenerated on every `rustybuns build desktop`. What needs the internet (sign-in, friends, a live set) says so there.
+import { defineConfig, type Plugin } from "vite";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { rustybuns } from "./.rustybuns/vite";
+import { DESKTOP_REDIRECTS, pageInputs } from "./pages";
 
 const req = createRequire(resolve(__dirname, "packages/desktop/package.json"));
 const reactAlias = {
@@ -13,9 +14,15 @@ const reactAlias = {
   "react-dom": resolve(req.resolve("react-dom"), ".."),
   "react/jsx-runtime": req.resolve("react/jsx-runtime"),
 };
+// /desk and /sesh/<name> are the DAW here too (pages.ts). Written only into the desktop build: on the edge the Worker
+// answers those paths itself, handing out a new sesh.
+const desktopRoutes: Plugin = {
+  name: "desktop-routes",
+  generateBundle() { this.emitFile({ type: "asset", fileName: "_redirects", source: DESKTOP_REDIRECTS }); },
+};
 export default defineConfig({
-  plugins: [rustybuns()],
-  root: resolve(__dirname, "packages/desktop"),
+  plugins: [rustybuns(), desktopRoutes],
+  root: __dirname,
   publicDir: resolve(__dirname, "public"),
   resolve: {
     alias: {
@@ -33,6 +40,6 @@ export default defineConfig({
     emptyOutDir: true,
     sourcemap: true,
     target: "esnext",
-    rollupOptions: { onwarn(w, warn) { if (w.code === "MODULE_LEVEL_DIRECTIVE") return; warn(w); } },
+    rollupOptions: { input: pageInputs(__dirname), onwarn(w, warn) { if (w.code === "MODULE_LEVEL_DIRECTIVE") return; warn(w); } },
   },
 });
