@@ -1365,3 +1365,38 @@ probed.
 
 Nothing waiting on the owner. A guest's uid is still the client's own word (shared `whoIs`, every app's guests): a
 known uid takes that player's seat, but snapshots carry soldier ids, never uids.
+
+## Round 23k, December 16: splat-spray
+
+The owner's A tier, #11 of 16. One pass by hand, no helper agents, source only, at 6580b94fc. It read the edge Worker
+(`src/edge/worker.ts`), the World Durable Object (`packages/desktop/world.ts`) and its match (`src/match/game.ts`),
+the quick-play Matchmaker, the sign-up list (`src/edge/signups.ts`), the dashed alias Worker, the page's sockets,
+party link and scanned-room loading, and splat-spray's tracked files for secrets. Nothing was deployed or probed.
+
+### Fixed in this round
+
+- **The sign-up list read a body of any size** (low). `POST /api/splat-spot` went to the Signups Durable Object,
+  which parsed the whole body as JSON before its guard looked at it, so one request near Cloudflare's body limit sat
+  whole in the one object holding the list. The object now reads at most 4 KiB (a sign-up is three short fields),
+  stops the stream there and answers 413, with or without a length header (`signups.test.ts`).
+
+### Read and kept
+
+- `/ws` goes through the shared `seatDoor`: websocket only, same origin, a room code of 4 to 8 capitals and digits,
+  identity from an eqosys token or a guest uid, every client `X-*` header stripped, new rooms capped per address.
+  The World sees only `/ws`; its `/quick` alarm path is reached by the Matchmaker alone.
+- In the World, views carry `publicId` (a salted hash), never the login; names are cut to 24 and drawn with
+  `textContent`; frames are 256 bytes, 10 a second, burst 20; a room holds 8. Socket messages go through `parseMsg`.
+- The match keeps the clock: times come from the server, a find is never faster than 1.2 s, wrong picks are capped.
+  A modified page can still pick the right object at once; the file's head says so, and it's a party game's trade.
+- `/api/match` asks the same door, six new player ids a minute an address. `/api/splat-spot` checks the origin and
+  takes five a minute an address; the list is capped at 5000 rows and there is no route that reads it back.
+- The alias Worker only redirects to the game's fixed address, path and query kept; it holds no data since v4.
+- The page: a party code must match the room pattern, a scanned room loads only from `/scenes` with its id encoded
+  and only if `levels.json` lists it, and `localStorage` keeps only the name, mute and retro settings.
+- No secret values in splat-spray's tracked files.
+
+### Waiting on the owner
+
+Nothing. Not read: the shared `seats`, `token`, `limits` and `matchmaker` code beyond what splat-spray calls, which
+earlier rounds covered.
