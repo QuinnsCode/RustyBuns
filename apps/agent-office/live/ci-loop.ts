@@ -7,7 +7,7 @@
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { arr, check, int, obj, str } from "@rustybuns/util/guard";
+import { arr, bool, check, int, obj, str } from "@rustybuns/util/guard";
 import { every } from "./every.ts";
 
 export const BY = "CI loop";
@@ -16,7 +16,8 @@ export const CAP = 2;
 const text = (max: number) => str(max, { min: 0, dflt: "" });
 const Issues = arr(obj({ number: int(1, 1e9), title: text(400), assignees: arr(obj({ login: text(100) }), 50, { drop: true }) }), 100, { drop: true });
 export type Issue = { number: number; title: string; assignees: { login: string }[] };
-const Prs = arr(obj({ title: text(400), body: text(200_000) }), 1000, { drop: true });
+// a fork's PR (or one GitHub didn't say isn't) names nothing: a stranger's "#N" would keep the loop off issue N
+const Prs = arr(obj({ title: text(400), body: text(200_000), isCrossRepository: bool(true) }), 1000, { drop: true });
 
 /** What the loop needs of a floor's queue (the office's TaskQueue). */
 export interface LoopFloor {
@@ -58,9 +59,9 @@ const json = (s: string): unknown => { try { return JSON.parse(s); } catch { ret
 export async function loopOnce(floor: LoopFloor, run: Gh = gh): Promise<number[]> {
   const issues = check(Issues, json(await run(floor.dir, ["issue", "list", "--label", "ci-hourly", "--state", "open", "--json", "number,title,assignees"]))) ?? [];
   if (!issues.length) return [];
-  const prs = check(Prs, json(await run(floor.dir, ["pr", "list", "--state", "open", "--limit", "300", "--json", "title,body"]))) ?? [];
+  const prs = check(Prs, json(await run(floor.dir, ["pr", "list", "--state", "open", "--limit", "300", "--json", "title,body,isCrossRepository"]))) ?? [];
   const queued: number[] = [];
-  for (const i of picks(issues, prs.flatMap((p) => [p.title, p.body]), floor.queue.state().tasks)) {
+  for (const i of picks(issues, prs.filter((p) => !p.isCrossRepository).flatMap((p) => [p.title, p.body]), floor.queue.state().tasks)) {
     const err = floor.queue.add(baton(i), BY, `Fix hourly CI #${i.number}`, i.number);
     if (err) console.warn(`[rb] ci loop: #${i.number}: ${err}`);
     else queued.push(i.number);

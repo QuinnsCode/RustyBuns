@@ -1,16 +1,18 @@
 // The baked beasts (src/baked.ts): every beast's baked copies carry a rig sidecar made from the GLB as it is now, the
 // copies fit it, and in the running app a beast loads its baked copy (KTX2 textures through three's transcoder), with
-// lower-detail copies for the wild ones roaming far off.
+// lower-detail copies for the wild ones roaming far off. The plants grow from their baked copies too, as floats.
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type * as THREE from "three";
 import { check } from "@rustybuns/util/guard";
 import { f32 } from "@rustybuns/rig";
 import { loadGlb } from "@rustybuns/rig/model";
 import { shapeLoader } from "@rustybuns/models/glb";
 import { BeastRig } from "../src/beasts.ts";
 import { bakedPath, DETAILS } from "../src/baked.ts";
+import { GROWN, grownGeo } from "../src/world/flora.ts";
 import { glbHash } from "../scripts/baked-rigs.ts";
 import { chromePath, launchChrome, load, openTab, startVite, waitFor } from "./chrome-kit.ts";
 
@@ -47,6 +49,20 @@ test("a lower-detail copy has a weight for every vertex and stands where the ful
   }
 });
 
+test("a plant's baked copy grows the same shape as its original, nothing clipped by its 16-bit positions", async () => {
+  const box = (g: THREE.BufferGeometry) => (g.computeBoundingBox(), [...g.boundingBox!.min.toArray(), ...g.boundingBox!.max.toArray()]);
+  const read = (path: string) => shapeLoader().parseAsync(buf(readFileSync(join(PUB, path))), "");
+  for (const id of GROWN) {
+    const [original, baked] = await Promise.all([read(`models/flora/${id}.glb`), read(`baked/models/flora/${id}.glb`)]);
+    const a = grownGeo(original.scene, id)!, b = grownGeo(baked.scene, id)!;
+    for (const k of ["near", "far"] as const) {
+      const want = box(a[k]), got = box(b[k]);
+      want.forEach((v, i) => expect(Math.abs(v - got[i]!), `${id} ${k}`).toBeLessThan(0.02));
+      expect(b[k].attributes.position!.array).toBeInstanceOf(Float32Array);
+    }
+  }
+});
+
 test.skipIf(!chromePath())("on the walk, your beast loads its baked copy, and wild ones far off load lower-detail copies", async () => {
   const [chrome, vite] = await Promise.all([launchChrome(), startVite(new URL("..", import.meta.url).pathname)]);
   try {
@@ -76,6 +92,8 @@ test.skipIf(!chromePath())("on the walk, your beast loads its baked copy, and wi
     const fetched = await tab.eval<string[]>(`performance.getEntriesByType("resource").map((e) => new URL(e.name).pathname)`);
     expect(fetched).toContain("/basis/basis_transcoder.wasm");
     expect(JSON.stringify(fetched.filter((p) => /^\/models\/[a-z-]+\.glb$/.test(p)))).toBe("[]"); // no beast fell back to its original
+    expect(fetched.some((p) => p.startsWith("/baked/models/flora/"))).toBe(true); // the plants grow from their baked copies
+    expect(JSON.stringify(fetched.filter((p) => p.startsWith("/models/flora/")))).toBe("[]");
   } finally {
     chrome.stop(); vite.stop();
   }
