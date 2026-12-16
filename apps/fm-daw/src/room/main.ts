@@ -19,7 +19,8 @@ import { mountShell } from "../shell.ts";
 import { mountScope } from "../scope-button.ts";
 import * as THREE from "three";
 import { DEFAULTS, loadPad, mountControls, type Settings } from "@rustybuns/game-controls";
-import { RUN_PAD, runHeld } from "../studio/walk.ts";
+import { RUN_PAD, runHeld, stickRuns } from "../studio/walk.ts";
+import { TouchControls, touchScreen } from "../studio/touch.ts";
 import { clamp, lerp } from "@rustybuns/util";
 import { defaultAvatar } from "@rustybuns/util/avatar";
 import workletUrl from "../amp/worklet.ts?worker&url";
@@ -523,6 +524,12 @@ function openSheetHere() {
   if (p) void openSheet(p); else if (m) void openModuleSheet(m); else say(no("Look at a pedal or a sound wall module, or hold one, for its build sheet"));
 }
 function play() { phase = "play"; states.away(false); menu(); lock(); }
+// ---- touch (../studio/touch.ts, as the jam room has it): the stick walks, a drag on the room looks, a tap uses what is
+// in the middle of the view (F, or a click, on the keys) ----
+const touch = touchScreen() ? new TouchControls(canvas, {
+  tap: () => { if (phase === "play") say(use(room, aimed(room))); },
+  stand: () => {}, note: () => {}, octave: () => {},
+}) : null;
 
 // ---- a pad (../room-states.ts padCard) on the start card or the pause menu: Start walks in or resumes; in the room, Start pauses ----
 const PAD_START = 9;
@@ -551,7 +558,7 @@ function lessonShown() {
   const s = lessons.state();
   lessonCard.frame();
   lessonMark = s?.mark ?? null;
-  board.write(boardWords(s, LESSON_DONE));
+  board.write(boardWords(s, LESSON_DONE, !!touch));
   menuLesson($("menu"), s);
 }
 { const asked = RIG_LESSONS.find((id) => askedFor(location.search, id)); if (asked) lessons.start(asked); }
@@ -586,8 +593,15 @@ function frame(now: number) {
     if (gp.pressed.has("sheet")) openSheetHere();
     if (gp.pressed.has("show")) lessonCard.show();
     const on = (c: string) => (keys.has(c) ? 1 : 0);
-    step(room, dt, { forward: on("KeyW") - on("KeyS") || -gp.left.y, right: on("KeyD") - on("KeyA") || gp.left.x, turn: -gp.right.x * k * ctl.lookX, run: runHeld(keys, gp.held) });
+    const thumb = touch?.stick ?? { x: 0, y: 0 }, drag = touch?.takeLook() ?? { x: 0, y: 0 };
+    if (drag.x || drag.y) {
+      const t = 0.005 * ctl.touch;
+      room.you.yaw -= drag.x * t * ctl.lookX;
+      room.you.pitch = clamp(room.you.pitch - drag.y * t * ctl.lookY * (ctl.invertY ? -1 : 1), -1.35, 1.25);
+    }
+    step(room, dt, { forward: on("KeyW") - on("KeyS") || -gp.left.y || -thumb.y, right: on("KeyD") - on("KeyA") || gp.left.x || thumb.x, turn: -gp.right.x * k * ctl.lookX, run: runHeld(keys, gp.held) || stickRuns(thumb) });
   }
+  touch?.frame({ play: phase === "play", seated: false, caps: null, held: [] });
   save();
   sayBody(now);
   syncPeople(dt, now);
@@ -687,6 +701,8 @@ const harness = {
   board: () => board.words(),
   /** Into the room, without asking for the mouse. */
   start: () => { phase = "play"; menu(); },
+  /** On a touch screen, what the touch controls show (../studio/touch.ts state()); null with a mouse. */
+  touch: () => touch?.state() ?? null,
   /** What shows over the room: the phase, and paused, away or the line lost (../room-states.ts). */
   states: () => ({ phase, line: sesh ? lineNow : null, ...states.state() }),
   /** Esc in the room: the pause menu (in the room only). */
