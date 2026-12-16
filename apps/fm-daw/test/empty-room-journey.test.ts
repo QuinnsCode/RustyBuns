@@ -6,7 +6,7 @@ import { load, until as pageUntil } from "../../../scripts/chrome.ts";
 import { chrome, hasChrome, openTab, useBrowser, vite } from "./browser-kit.ts";
 import { DOOR } from "../src/paths.ts";
 
-setDefaultTimeout(240_000); // vite serves cold, then the builder's 3D view and the jam room are built in software GL
+setDefaultTimeout(240_000); // slow: vite serves cold, then the builder's 3D view and the jam room are built in software GL
 useBrowser();
 
 type Tab = Awaited<ReturnType<typeof openTab>>;
