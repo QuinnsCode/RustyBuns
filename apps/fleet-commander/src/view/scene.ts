@@ -7,6 +7,7 @@ import { HULL, LINE, alive, gunRange, pdRange, type Fx, type Ship, type World } 
 import { SENSOR } from "../sim/theater.ts";
 import { craftGeometry, craftMaterial } from "./craft.ts";
 import { ENGINE, dotTexture, planetTexture } from "./models.ts";
+import { wearHull } from "./hull-glb.ts";
 import { sheetModel } from "./ships.ts";
 import { Fog } from "./fog.ts";
 
@@ -326,6 +327,9 @@ export class Bridge {
       let g = this.ships.get(s.id);
       if (!g) {
         g = sheetModel(s.kind); g.userData.side = s.side; this.paint(g);
+        // The Blender hull, when it has come in, in place of the sheet-built pieces (painted for the look now on).
+        const worn = g;
+        void wearHull(worn, s.kind).then((ok) => ok && this.paint(worn));
         this.scene.add(g); this.ships.set(s.id, g);
         const bubble = new THREE.Mesh(new THREE.SphereGeometry(HULL[s.kind].r * 1.15, 24, 16), new THREE.MeshBasicMaterial({ color: s.side === "navy" ? 0x8fd0ff : 0xffc28a, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
         bubble.scale.y = 0.35; this.scene.add(bubble);

@@ -234,6 +234,17 @@ down; along the screen as it is turned. **The minimap** is in every battle: clic
 box on it is what the camera sees, its tick the way that is up on screen. **F** is back on the flagship, turned
 north again. Test: `test/view.test.ts`.
 
+**The hulls are Blender models:** every hull of both sides is built in Blender from its drawing sheet
+(`blender/hulls.py`, the sheets in `src/view/sheets.ts`) and served as `public/ships/<kind>.glb`. Each holds `near`
+(every piece) and `far` (the silhouette, under half the triangles). The battle and `ships.html` build the sheet-built
+pieces first and swap the GLB in when it loads (`wearHull` in `src/view/hull-glb.ts`). A hull with no GLB keeps its
+pieces. The navy builds clean wedges: pale blue-grey armour, chamfered edges, a deep-blue edge band, a chevron on the
+bow, ruled panel lines and white-blue drives. The Liberation welds what it has: black-iron girders, rust and grey plate
+bay by bay (some bays open), ochre tanks, hazard stripes on the ram, red daubs and orange drives. A material named
+`glow-…` is lit and stays lit in the holo look. Rebuild with `bun scripts/hulls.ts [kind...]`. It queues itself on the
+builder Mac and writes stills and a triangle report to `blender/out/hulls/`. `ships.html?ship=cruiser&hull=sheet`
+shows the old pieces to compare. Test: `test/hull-glb.test.ts`.
+
 **The Table:** from the menu, and after every battle. Right-drag a line round the dummy target (pick Maul, Warden or
 Dart first, or tap the line's badge to change it; Shift adds an arm), name it and keep it. Four cards ride in your hand
 on **7 8 9 0**: mark a Lumidian ship, hover a card to see its lines round it, press the key, and the wings hear the

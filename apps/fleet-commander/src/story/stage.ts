@@ -215,7 +215,7 @@ function build(spec: AssetSpec, dress?: Dress): THREE.Group {
 }
 
 /** The GLB's bytes, or null when there is none (a dev server answers a missing file with the page itself). */
-async function glbBytes(url: string): Promise<ArrayBuffer | null> {
+export async function glbBytes(url: string): Promise<ArrayBuffer | null> {
   const res = await fetch(url).catch(() => null);
   if (!res?.ok || res.headers.get("content-type")?.includes("text/html")) return null;
   const bytes = await res.arrayBuffer();
