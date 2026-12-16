@@ -12,6 +12,7 @@ import { MIXING_ROOM } from "./mixing-room.ts";
 import { ORCHESTRA_ROOM } from "./orchestra.ts";
 import { SOUND_STAGE } from "./sound-stage.ts";
 import { DESERT_GATHERING } from "./desert-gathering.ts";
+import { EMPTY_ROOM } from "./empty.ts";
 
 /** A scoring hall: room for a full orchestra, the sound blooming for two seconds. */
 export const SCORING_HALL: StudioDef = {
@@ -82,7 +83,10 @@ export const BARN: StudioDef = {
   gear: { at: [2, -5.25], yaw: -Math.PI / 2 },
 };
 
+/** The ready-made rooms: the door's list, and the builder's "Start from" after the empty room. */
 export const ROOM_LIST: StudioDef[] = [LIVE_ROOM, SCORING_HALL, BASEMENT, STONE_ROOM, BARN, DESK_CONCERT, ORCHESTRA_ROOM, CONSOLE_ROOM, MIXING_ROOM, SOUND_STAGE, DESERT_GATHERING];
-/** Every room, by id. */
-export const ROOMS: Record<string, StudioDef> = Object.fromEntries(ROOM_LIST.map((r) => [r.id, r]));
-export { LIVE_ROOM };
+/** What the studio builder (/rooms.html) can start from (#8095): the empty room first, then every ready-made one. */
+export const START_FROM: StudioDef[] = [EMPTY_ROOM, ...ROOM_LIST];
+/** Every room, by id: /jam.html?studio=empty walks into the empty room too. */
+export const ROOMS: Record<string, StudioDef> = Object.fromEntries(START_FROM.map((r) => [r.id, r]));
+export { EMPTY_ROOM, LIVE_ROOM };

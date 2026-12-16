@@ -23,7 +23,7 @@ import { BuildView, type Hit, type WallsMode } from "./build-view.ts";
 import { footprint, gearPlace } from "./gear-wall.ts";
 import type { Side, SpotKind, StudioDef } from "./room.ts";
 import type { SplatFrame } from "./splat-frame.ts";
-import { ROOM_LIST } from "./rooms/index.ts";
+import { ROOM_LIST, START_FROM } from "./rooms/index.ts";
 import { bassView } from "./bass-view.ts";
 import { acoustics, BANDS, bass, impulse, MATERIAL_IDS, MATERIALS, type Material, PLAIN, wallMaterial } from "./sound.ts";
 import { surface, wallSurface } from "./look.ts";
@@ -100,7 +100,7 @@ function save() {
     localStorage.setItem(YOURS, JSON.stringify(liveStudio(parties) ?? room));
   } catch { /* private window: the room lives until reload */ }
 }
-const preset = () => ROOM_LIST.find((r) => r.id === room.id && JSON.stringify(r) === JSON.stringify(room));
+const preset = () => START_FROM.find((r) => r.id === room.id && JSON.stringify(r) === JSON.stringify(room));
 
 /** Do an edit (from the page's controls or the harness, so it is checked first); false and `why` if it can't be done. */
 function apply(raw: unknown): boolean {
@@ -1044,9 +1044,9 @@ $("party").addEventListener("click", (e) => {
 });
 
 const select = $("preset") as HTMLSelectElement;
-select.innerHTML = `<option value="">Yours</option>${ROOM_LIST.map((r) => `<option value="${r.id}">${esc(r.name)}</option>`).join("")}`;
+select.innerHTML = `<option value="">Yours</option>${START_FROM.map((r) => `<option value="${r.id}">${esc(r.name)}</option>`).join("")}`;
 function load(id: string) {
-  const r = ROOM_LIST.find((x) => x.id === id);
+  const r = START_FROM.find((x) => x.id === id);
   if (!r) return false;
   take(r);
   return true;
@@ -1061,8 +1061,12 @@ async function openDesign(id: string) {
   const mine = await myDesigns(location.origin, token, localStorage).list();
   const d = mine?.find((m) => m.design.id === id)?.design;
   if (!d) { why = mine ? "That design isn't in yours any more" : "Your account didn't answer: this is the room you had"; render(); return; }
+  takeOutside(d.def);
+}
+/** Lay `def` out here out of any open party, so its scene is left as it was. */
+function takeOutside(def: StudioDef) {
   if (parties.open) partyDo(open(parties, undefined));
-  take(d.def);
+  take(def);
 }
 select.addEventListener("change", () => load(select.value));
 
@@ -1166,6 +1170,9 @@ function addSpot(kind: SpotKind): boolean {
 // every sound source (sources.ts), added from Cmd+K or by an agent
 addCommands(SOURCES.map((s) => ({ group: "Sources", name: `rooms_add_${s.id}`, title: `Add ${s.name.toLowerCase()} to the room`, description: `Put a ${s.name.toLowerCase()} in the studio being built, in the first free place.`, execute: () => ({ ok: addSpot(s.spots[0]), why }) })));
 if (askedFor(location.search, PLAN_LESSON.id)) lesson.start();
+// `?start=empty` (the front door's Build your own, #8095): the builder opens on that room; Undo goes back to the one you had
+const startOn = START_FROM.find((r) => r.id === new URLSearchParams(location.search).get("start"));
+if (startOn) takeOutside(startOn);
 render();
 // the front door's The Event (#6440) opens on the Party panel, where Open as event takes the plan live
 if (location.hash === "#party") $("party").scrollIntoView({ block: "start" });
