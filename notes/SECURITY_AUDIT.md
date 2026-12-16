@@ -983,3 +983,39 @@ Each with a test of the wrong case, except where it says not.
 - The Keychain under `run desktop --sandbox` (round 20): a manual run for the owner, since the guard refuses agents
   the `security` command, rightly. The desktop's eqosys sign-in keeps its login in the Keychain, so closing
   `securityd` to every host would be the owner's call either way.
+
+## Round 23e, December 16: codesplitter
+
+One pass by hand, no helper agents, source only, at b449d817c. It read codeSplitter's server code merged since round 21
+(December 3): the ssh door's push path (`ssh-remote.ts` remote, pushed and refusals; `ssh/git-serve.sh` and its
+pre-receive hook; `mirror.ts` landPushes, notePusher, branchPushRefusals), the desktop's push-opens-a-branch and
+asked-at-the-door changes (#7080, #7154), the folder mirror's workspace install on deploy (#7648), and the file and game
+rooms' move to `Sockets` (#7786, #7778). Nothing was deployed or probed.
+
+### Fixed in this round
+
+- **Anyone who could push to main could delete it** (medium). The crew may push main over ssh (#7096), and the door's
+  refusals let any update to main through to `branchPushRefusals`, which skipped main; the scratch repo's
+  `receive.denyNonFastForwards` stops a rewind but not a delete. So a collaborator's push deleting main removed it from
+  the repo's git for every clone, while the app's files went on tracking it. The desktop's http door had the same gap.
+  Deleting the default branch is now refused at both doors, for the owner too (`branchPushRefusals`,
+  `ssh-pushed.test.ts`).
+
+### Read and kept
+
+- The ssh lookup, pushed notice and refusals all sit behind the gate's bearer (compared as digests, a 404 without it);
+  user and repo are checked against fixed patterns before they reach a query or the hook's URL.
+- The write token stays in the scratch repo's config, never argv or the reply to the client; the forced command allows
+  only upload-pack and receive-pack on an `owner/repo` path. Ref names reach the hook's unquoted push list, but git
+  refuses spaces and glob characters in ref names.
+- The crew push main alone, and not while it's protected; protection is asked again in the hook, not only at the
+  lookup. `notePusher` records a tip only once the refusals let the push in, so a pusher can't pin someone else's name
+  on a tip.
+- The folder mirror's deploy reads the folder's place from a commit subject through `folderPath` (no `.`, `..` or
+  `.git` part) and lays it out with `git archive` and `tar` inside the run's own directory.
+- The file and game rooms on `Sockets`: who a socket is and whether it may write still come only from the Worker's
+  upgrade headers, and edits still need `write`.
+
+### Still open
+
+Nothing new from this round.
