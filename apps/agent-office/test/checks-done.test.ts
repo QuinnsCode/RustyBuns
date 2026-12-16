@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
 import { STAGE_NUDGE_SECRET, startStage } from "../demo/stage.ts";
+import { headsOf } from "../live/checks-done.ts";
 
 setDefaultTimeout(30_000);
 
@@ -162,4 +163,11 @@ test("delivery: a prompt that didn't reach the terminal is tried again; a new he
   await min(1.1);
   await look();
   expect(await heard("Gizmo")).toEqual([expect.stringContaining("#201: no typecheck or apps run on d00d00d")]);
+});
+
+test("round 23b: a fork's PR, even on an office/ branch, isn't watched: no fixer checks it out, no merge word for it", () => {
+  const node = (number: number, isCrossRepository?: boolean) => ({ number, headRefOid: "a".repeat(40), headRefName: BYTE, isDraft: false, title: "t",
+    ...(isCrossRepository === undefined ? {} : { isCrossRepository }), commits: { nodes: [] } });
+  const reply = JSON.stringify({ data: { repository: { pullRequests: { nodes: [node(1, false), node(2, true), node(3)] } } } });
+  expect(headsOf(reply)?.map((h) => h.number)).toEqual([1]);
 });
