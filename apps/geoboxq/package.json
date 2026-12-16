@@ -22,7 +22,7 @@
     "@rustybuns/seal": "^0.1.12",
     "@rustybuns/shell-bun": "^0.1.12",
     "@rustybuns/util": "^0.1.12",
-    "vite": "8.3.5",
+    "vite": "8.3.7",
     "wrangler": "4.156.0"
   },
   "overrides": {
