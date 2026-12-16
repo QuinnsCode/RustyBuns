@@ -21,10 +21,8 @@ test.skipIf(!hasChrome)("move PLAY in Edit layout, reload: it stays where it was
   const until = (what: string, expr: string, ms = STEP) => waitFor(tab, what, expr, ms);
   const mouse = (type: string, x: number, y: number) => tab.call("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1 });
   const box = (sel: string) => page<Box>(`(() => { const b = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height }; })()`);
-  // a press on the button's own face, not its icon: PLAY's draw writes a fresh icon each frame, and a press that goes
-  // down on one icon and up on the next is no click (#8079)
-  const spot = (sel: string) => page<[number, number]>(`(() => { const e = document.querySelector(${JSON.stringify(sel)}), b = e.getBoundingClientRect(); for (const fx of [0.5, 0.15, 0.85]) for (const fy of [0.15, 0.5, 0.85]) { const x = b.x + b.width * fx, y = b.y + b.height * fy; if (document.elementFromPoint(x, y) === e) return [x, y]; } return [b.x + b.width / 2, b.y + b.height / 2]; })()`);
-  const click = async (sel: string) => { const [x, y] = await spot(sel); await mouse("mousePressed", x, y); await mouse("mouseReleased", x, y); };
+  // a press at the centre, on PLAY's icon: the icon stays put while the deck draws, so the press is a click (#8079)
+  const click = async (sel: string) => { const b = await box(sel), x = b.x + b.w / 2, y = b.y + b.h / 2; await mouse("mousePressed", x, y); await mouse("mouseReleased", x, y); };
   const open = async () => {
     await load(chrome.cdp, tab, `${vite.url}/decks.html`, 0, STEP);
     await until("the decks", "!!window.qdecks");
