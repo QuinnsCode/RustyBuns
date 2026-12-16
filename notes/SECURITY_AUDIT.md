@@ -984,6 +984,51 @@ Each with a test of the wrong case, except where it says not.
   the `security` command, rightly. The desktop's eqosys sign-in keeps its login in the Keychain, so closing
   `securityd` to every host would be the owner's call either way.
 
+## Round 23a, December 16: fm-daw
+
+The owner's S tier in rank order, fm-daw first. One pass by hand, no helper agents, source only, at b449d817c. It read
+what round 22 left on the server side: the Worker's routes (`src/worker.ts`), the World Durable Object
+(`packages/desktop/world.ts`, with the clock skew and held-edit stamps since round 22), the Lobby, Profile and Listen
+objects, the kept stores behind `/parties`, `/stage-builds`, `/designs` and the layout paths, the sample route and
+`/ice`, and fm-daw's tracked files for secrets. Nothing was deployed or probed.
+
+### Fixed in this round
+
+- **A room named like another sesh's take could overwrite or delete that take's bucket copy** (low). `/ws?room=` took
+  any 64 characters, and the World builds its bucket keys from the room: `sesh/<room>.json` for its backup,
+  `sesh/<room>/take/<id>.json` for a take. A room called `<sesh>/take/<id>` (a take id anyone in a public sesh sees in
+  its groove) backed itself up over that take's copy and deleted it when it went idle, so the sesh lost the take's
+  sound the next time its Durable Object was reset. The World now refuses a room name outside `[\w.-]{1,64}`, the
+  names every page makes (`world.test.ts`).
+
+### Read and kept
+
+- The Worker strips every header the World trusts (`X-User-Name`, `X-Eqosys-Token`, `X-Addr`, `X-Sesh-Code`) before
+  setting its own, and `X-User-Id`, `X-Tier`, `X-Room` are always set by it. A bounce goes to the World on fresh
+  headers.
+- The Lobby is reached only by `/rooms`, `/signup` (three a minute an address) and the owner's `/signups` and
+  `/usage`, which compare the bearer by its SHA-256 and answer 404 without it.
+- Private seshes: the code is kept hashed and salted with the room, five wrong tries a minute per address, and the
+  bounce takes the same code unless the maker's key comes with it. A public sesh's bounce can be replaced by anyone
+  with its link, as its groove can.
+- A bounce is capped at 24 MiB on its length and again on what was read, must start `RIFF....WAVE`, and is served as
+  `audio/wav`, which a browser plays and never sniffs into a page.
+- Listen: the first DJ key to go live owns the link (hashed); listeners only listen; chunks are capped at 256 KiB and
+  rate-limited; the set's name and cues go through `DjSays` and are cut to their caps.
+- Profile and the kept stores read their body as text, refuse it past its cap, and keep only what their guard returns.
+  Every account path needs an eqosys token and files under a hash of the uid; `/party/<owner>` shows only the live
+  party, which its join link is meant to.
+- `/samples/<library>/<file>` reads only names matching `[a-z0-9-]` and `[A-Za-z0-9-].wav`, 600 a minute an address.
+  `/ice` is six a minute an address, and the TURN key never leaves the Worker.
+- The clock skew and held-edit stamps (#8022, #8041, #8052): only the maker's socket sets the skew, its storage write
+  happens only when it moves, and stamps and held edits are capped (`MAX_STAMPS`, `MAX_HELD`).
+- No secret values in fm-daw's tracked files; `rustybuns.config.ts` names 1Password references only.
+
+### Still open
+
+Nothing new from this round. Not read: the native app (`native/`), the firmware and the client pages, which hold no
+server boundary.
+
 ## Round 23g, December 16: qollab
 
 One pass by hand, no helper agents, source only, at b449d817c. It read Qollab's Worker (`apps/qollab`) and every path it
