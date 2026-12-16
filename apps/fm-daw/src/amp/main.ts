@@ -544,7 +544,7 @@ function build() {
   });
   const bar = h("header", "bar",
     h("div", "group", ...sourceButtons, devices), bypass,
-    h("label", "group", icon("volume-2", 16), level), load, hop, latency, h("span", "spacer"), rackBtn, stageBtn, boardBtn, layout);
+    h("label", "group", icon("volume-2", 16), level), load, hop, latency, h("span", "spacer"), h("div", "group", rackBtn, stageBtn, boardBtn, layout));
 
   // Screens.
   const screens: Screen[] = [];

@@ -1563,7 +1563,7 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
           <div className="gate-card">
             <h2 id="gate-title">{COPY.heading}</h2>
             <p>{COPY.pitch}</p>
-            <p><strong>{COPY.speakersBold}</strong> {COPY.speakers}</p>
+            <p><strong>{COPY.speakersBold}</strong> {COPY.speakers}<span className="keys-hint"> {COPY.speakersKeys}</span></p>
             <button className="play big" onClick={startAudio} autoFocus={!quickFirst}>{COPY.start}</button>
             <p className="dim">{COPY.orPlay}</p>
             <div className="quick-picks" role="group" aria-label={COPY.orPlay}>

@@ -221,7 +221,7 @@ const character = characterDialog({
 });
 // the shared bar (shell.ts), see-through over the room, its logo the menu (#7512): the room switch in its name slot,
 // your room mute (N) in sound, Controls in settings, all in the logo's panel. Its search is the page's Cmd+K.
-const qs = mountShell({ see: true, slim: true, search: "Sit, stand, graphics…", menu: { word: "Studio", room: here?.name || def.name, keys: () => help.open() } });
+const qs = mountShell({ see: true, slim: true, search: "Sit, stand, graphics…", menu: { word: "Studio", room: here ? here.name || def.name : "Lobby", keys: () => help.open() } });
 qs.menu?.onToggle((open) => { if (open) { releaseAll(); document.exitPointerLock?.(); } });
 /** The studio screen, curated (curate.ts): made once the room's own buttons are, in a room (not the lobby). */
 let curated: ReturnType<typeof curateStudio> | null = null;
