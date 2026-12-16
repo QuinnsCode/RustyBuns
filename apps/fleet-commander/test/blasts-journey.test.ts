@@ -3,7 +3,7 @@
 // budget; with reduced motion asked for, the same death throws no shake.
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { join } from "node:path";
-import { launchChrome, load, openTab, startVite, waitFor, type Tab } from "../../../scripts/chrome.ts";
+import { launchChrome, load, openTab, startVite, until, waitFor, type Tab } from "../../../scripts/chrome.ts";
 
 setDefaultTimeout(240_000); // slow: boots vite cold and plays a big battle to its first capital death, twice
 
@@ -19,8 +19,6 @@ type Blasts = { fired: Fired; live: { glows: number; sparks: number; rings: numb
 type View = { blasts: Blasts; drawMs: { p50: number; p95: number; max: number; of: number } };
 const CAPITAL = ["destroyer", "cruiser", "carrier", "station", "bulwark", "dreadnought"];
 
-/** Two of the game's frames, so what the sim did has been drawn. */
-const settle = (tab: Tab) => tab.eval("new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(0))))");
 const view = (tab: Tab) => tab.eval<View>("fleetCommander.state().view");
 
 /** Play the Armada a second at a time, the camera over whichever Liberation capital ship has the least hull left,
@@ -29,23 +27,28 @@ async function toFirstCapitalDeath(tab: Tab) {
   await load(chrome.cdp, tab, vite.url, 0);
   await waitFor(tab, "the game", "!!window.fleetCommander?.state().battle", 60_000);
   await tab.eval("(fleetCommander.scenes(false), fleetCommander.armada(1), fleetCommander.pause(true), 0)");
-  for (let s = 0; s < 200; s++) {
-    await tab.eval(`(() => {
+  // Each look steps the sim a second and waits two drawn frames, then asks whether a capital ship has gone.
+  await until(tab, `(async () => {
       const b = fleetCommander.state().battle, cap = ${JSON.stringify(CAPITAL)};
       const t = b.ships.filter((x) => x.side === "rim" && !x.dead && cap.includes(x.kind)).sort((a, c) => a.hull - c.hull)[0];
       if (t) fleetCommander.camera(t.x, t.z, 2200);
-      fleetCommander.run(1); return 0; })()`);
-    await settle(tab);
-    if ((await view(tab)).blasts.fired.capital > 0) break;
-  }
-  // The set piece plays out over the next 3 s on the page (paused: the sim holds, the view's blasts run on their clock).
-  let most = { light: 0, shake: 0, glows: 0, debris: 0, rings: 0, sparks: 0 };
-  const until = Date.now() + 3000;
-  while (Date.now() < until) {
-    await settle(tab);
-    const l = (await view(tab)).blasts.live;
-    most = { light: Math.max(most.light, l.light), shake: Math.max(most.shake, l.shake), glows: Math.max(most.glows, l.glows), debris: Math.max(most.debris, l.debris), rings: Math.max(most.rings, l.rings), sparks: Math.max(most.sparks, l.sparks) };
-  }
+      fleetCommander.run(1);
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      return fleetCommander.state().view.blasts.fired.capital > 0; })()`, "a Liberation capital ship's death", 180_000, 0);
+  // The set piece plays out on the page (paused: the sim holds, the view's blasts run on their clock). Sample every
+  // drawn frame until its light has come and gone and the blasts, shards and shake are spent (or 1200 frames).
+  const most = await tab.eval<Blasts["live"]>(`new Promise((done) => {
+      const most = { light: 0, shake: 0, glows: 0, debris: 0, rings: 0, sparks: 0 };
+      let frames = 0, lit = false;
+      const look = () => {
+        const l = fleetCommander.state().view.blasts.live;
+        for (const k of Object.keys(most)) most[k] = Math.max(most[k], l[k]);
+        lit ||= l.light > 0;
+        const spent = lit && l.light === 0 && l.glows === 0 && l.debris === 0 && l.shake === 0;
+        if (spent || ++frames >= 1200) done(most); else requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    })`);
   return { most, after: await view(tab) };
 }
 
