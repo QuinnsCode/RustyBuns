@@ -22,3 +22,12 @@ for (let i = 0; i < 3; i++) { rocks(4, { size: 2 }); }
 lamp();`;
   expect(countParts(src)).toEqual([{ part: "trees", count: 30 }, { part: "rocks", count: 12 }]);
 });
+
+test("the placed parts count one a call, and the new scatters by what they ask for or their default", () => {
+  const src = `import { windmill, ferris, palms, mushrooms } from "@world/kit";
+for (const x of [-40, 0, 40]) windmill({ x });
+ferris({ z: 30 });
+palms(12);
+mushrooms();`;
+  expect(countParts(src)).toEqual([{ part: "windmill", count: 3 }, { part: "ferris", count: 1 }, { part: "palms", count: 12 }, { part: "mushrooms", count: 30 }]);
+});

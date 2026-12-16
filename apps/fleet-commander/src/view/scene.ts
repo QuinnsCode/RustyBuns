@@ -9,6 +9,7 @@ import { craftGeometry, craftMaterial } from "./craft.ts";
 import { ENGINE, dotTexture, planetTexture } from "./models.ts";
 import { sheetModel } from "./ships.ts";
 import { Fog } from "./fog.ts";
+import { Blasts, CAPITAL } from "./blasts.ts";
 
 export type Look = "cinema" | "holo";
 
@@ -103,6 +104,16 @@ export class Bridge {
   private iconic = new Set<number>();
   private craftDots = false;
   private craftLen = new Map<string, number>();
+  /** Explosions: pooled, drawn from the sim's booms, torpedo hits and deaths. */
+  readonly blasts: Blasts;
+  /** A dead hull still breaking up: its model stays up, listing, until its last blast. */
+  private dying = new Map<number, { from: number; until: number }>();
+  private shake = new THREE.Vector3();
+  /** The last 240 draws' cost on the main thread, in ms: the frame budget, read by the harness. */
+  private cost = new Float32Array(240);
+  private costN = 0;
+  /** Reduced motion: no camera shake. */
+  private calm = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
 
   constructor(canvas: HTMLCanvasElement, seed: number) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -172,6 +183,7 @@ export class Bridge {
     this.overlayMesh.renderOrder = 3; this.lineMesh.renderOrder = 3; this.streakMesh.renderOrder = 3; this.flashMesh.renderOrder = 3;
     this.mineMesh = new THREE.InstancedMesh(new THREE.OctahedronGeometry(14), new THREE.MeshBasicMaterial({ color: 0xff7a2a, wireframe: true }), 128);
     this.mineMesh.frustumCulled = false; this.mineMesh.count = 0; s.add(this.mineMesh);
+    this.blasts = new Blasts(s, dot);
     this.setLook(this.look);
   }
 
@@ -188,6 +200,7 @@ export class Bridge {
     for (const g of this.ships.values()) this.paint(g);
     for (const [key, m] of this.crafts) m.material = look === "holo" ? this.holo(key.startsWith("navy") ? "navy" : "rim") : craftMaterial(key.startsWith("navy") ? "navy" : "rim");
     (this.planet.material as THREE.MeshStandardMaterial).wireframe = look === "holo";
+    this.blasts.setLook(look === "holo");
   }
 
   private holo(side: Side) {
@@ -255,6 +268,7 @@ export class Bridge {
   }
 
   draw(w: World, alpha: number, overlay: Overlay, dtReal: number) {
+    const t0 = performance.now();
     this.clock += dtReal;
     const now = this.clock;
     this.place();
@@ -274,9 +288,13 @@ export class Bridge {
     this.p = w.planet;
     this.takeFx(w, now);
     this.drawFx(now);
+    this.blasts.draw(now, this.camera, this.unitsPerPixel(Math.max(1, this.renderer.domElement.clientHeight)));
+    // A capital ship's death throws the camera a moment (never under reduced motion: no shake is laid down then).
+    this.camera.position.add(this.blasts.shakeAt(now, this.view.dist, this.shake));
     this.drawLines(w, overlay, now);
     this.drawGlows(overlay.glows);
     this.renderer.render(this.scene, this.camera);
+    this.cost[this.costN++ % this.cost.length] = performance.now() - t0;
     void alpha;
   }
 
@@ -333,7 +351,10 @@ export class Bridge {
       }
       const sh = this.shields.get(s.id)!;
       const hidden = !!sees && s.side === "rim" && !sees.has(s.id);
-      if (s.dead || hidden) {
+      // A dead hull stays up through its breakup, its shield gone.
+      const dying = s.dead ? this.dying.get(s.id) : undefined;
+      if (s.dead && dying && now >= dying.until) this.dying.delete(s.id);
+      if ((s.dead && !(dying && now < dying.until)) || hidden) {
         if (g.visible) { g.visible = false; sh.mesh.visible = false; }
         continue;
       }
@@ -358,6 +379,7 @@ export class Bridge {
       // A slow list and bob, so a hull at rest still feels afloat.
       g.position.y = Math.sin(now * 0.4 + s.id) * 3;
       g.rotation.z = Math.sin(now * 0.3 + s.id) * 0.01;
+      if (dying) { const t = now - dying.from; g.rotation.z += t * 0.12; g.rotation.x = t * 0.05; g.position.y -= t * 6; sh.mesh.visible = false; }
       sh.mesh.position.set(s.x, 0, s.z);
       if (s.lastHit > w.t - 0.25 && s.shield > 0) sh.hit = now;
       const m = sh.mesh.material as THREE.MeshBasicMaterial;
@@ -366,10 +388,12 @@ export class Bridge {
     for (const side of ["navy", "rim"] as const) { const m = this.icons[side]; m.count = n[side]; m.instanceMatrix.needsUpdate = true; }
   }
 
+  /** How much bigger craft are drawn now: bigger the further out the camera is, so a wing still reads at fleet scale. */
+  private craftScale() { return Math.max(1.4, Math.min(5, this.view.dist / 1300)); }
+
   private drawCraft(w: World, sees?: Set<number>) {
     const counts = new Map<string, number>();
-    // Drawn bigger the further out the camera is, so a wing still reads at fleet scale.
-    const k = Math.max(1.4, Math.min(5, this.view.dist / 1300));
+    const k = this.craftScale();
     // Further still, every craft is one dot: the lines and wedges a wing flies still read, for one draw a side.
     const upp = this.unitsPerPixel(Math.max(1, this.renderer.domElement.clientHeight));
     const px = (Math.max(1, ...this.craftLen.values()) * k) / upp;
@@ -413,7 +437,8 @@ export class Bridge {
   drawn() {
     let models = 0;
     for (const g of this.ships.values()) if (g.visible) models++;
-    return { models, icons: this.icons.navy.count + this.icons.rim.count, craftDots: this.craftDots, dots: this.dots.navy.geometry.drawRange.count + this.dots.rim.geometry.drawRange.count };
+    const cost = [...this.cost.subarray(0, Math.min(this.costN, this.cost.length))].sort((a, b) => a - b), at = (q: number) => Math.round((cost[Math.floor(q * (cost.length - 1))] ?? 0) * 10) / 10;
+    return { models, icons: this.icons.navy.count + this.icons.rim.count, craftDots: this.craftDots, dots: this.dots.navy.geometry.drawRange.count + this.dots.rim.geometry.drawRange.count, blasts: this.blasts.stats(), drawMs: { p50: at(0.5), p95: at(0.95), max: at(1), of: cost.length } };
   }
 
   /** New fire from the sim turns into streaks and flashes. */
@@ -421,11 +446,11 @@ export class Bridge {
     for (const f of w.fx) {
       if (f.n <= this.seenFx) continue;
       this.seenFx = f.n;
-      this.spawn(f, now);
+      this.spawn(w, f, now);
     }
   }
 
-  private spawn(f: Fx, now: number) {
+  private spawn(w: World, f: Fx, now: number) {
     const c = FIRE[f.side];
     const col = (n: number) => new THREE.Color(n);
     const d = Math.hypot(f.x2 - f.x1, f.z2 - f.z1);
@@ -440,16 +465,24 @@ export class Bridge {
       // The surface under the shot: the planet sits half below the battle plane.
       const p = this.p, dd = Math.hypot(f.x2 - p.x, f.z2 - p.z), y = -p.r * 0.55 + Math.sqrt(Math.max(0, p.r * p.r - dd * dd));
       this.flashes.push({ x: f.x2, z: f.z2, y, born: now + 0.5, life: 2.2, size: 140, color: col(0xff7a2a) });
-    } else if (f.k === "boom") this.flashes.push({ x: f.x1, z: f.z1, y: 14 + up, born: now, life: 0.5, size: 40, color: col(0xffc070) });
-    else if (f.k === "torphit") { this.flashes.push({ x: f.x1, z: f.z1, y: 10, born: now, life: 0.9, size: 130, color: col(0xfff0d0) }); this.flashes.push({ x: f.x1, z: f.z1, y: 10, born: now, life: 1.4, size: 70, color: col(0xff6a20) }); }
-    else if (f.k === "bigboom") {
-      const r = f.x2;
-      for (let i = 0; i < 9; i++) this.flashes.push({ x: f.x1 + (Math.random() - 0.5) * r, z: f.z1 + (Math.random() - 0.5) * r, y: 10, born: now + i * 0.25, life: 1.6, size: r * (0.8 + Math.random()), color: col(i % 2 ? 0xffb050 : 0xfff2e0) });
-      this.flashes.push({ x: f.x1, z: f.z1, y: 10, born: now + 2, life: 3, size: r * 5, color: col(0x8a4a20) });
-    } else if (f.k === "jump") {
+    } else if (f.k === "boom") this.blasts.for(f.n).pop(f.x1, 14 + up, f.z1, now, this.craftScale());
+    else if (f.k === "torphit") this.blasts.for(f.n).torpedo(f.x1, f.z1, now);
+    else if (f.k === "bigboom") this.breakUp(w, f, now);
+    else if (f.k === "jump") {
       this.streaks.push({ x1: f.x2, z1: f.z2, x2: f.x1, z2: f.z1, born: now, life: 0.35, len: 700, width: 14, color: col(0xe8f4ff), y: 4 });
       this.flashes.push({ x: f.x1, z: f.z1, y: 4, born: now + 0.3, life: 0.8, size: 320, color: col(0xcfe8ff) });
     }
+  }
+
+  /** A hull's death (`bigboom`, at the dead hull's spot): staged blasts along it the way it lay, and for a capital
+   *  ship the set piece, shaking the camera as much as the blast is near the middle of the view. */
+  private breakUp(w: World, f: Fx, now: number) {
+    let s: Ship | undefined;
+    for (const o of w.ships) if (o.dead && o.x === f.x1 && o.z === f.z1) { s = o; break; }
+    const r = s ? HULL[s.kind].r : f.x2, big = !!s && CAPITAL.has(s.kind);
+    const near = Math.max(0, 1 - Math.hypot(f.x1 - this.view.x, f.z1 - this.view.z) / (this.view.dist * 0.9));
+    const until = this.blasts.for(f.n).hull(f.x1, f.z1, s?.a ?? 0, r, big, now, near, !!this.calm?.matches);
+    if (s) this.dying.set(s.id, { from: now, until });
   }
 
   private drawFx(now: number) {
@@ -570,6 +603,7 @@ export class Bridge {
     for (const s of this.shields.values()) this.scene.remove(s.mesh);
     for (const m of this.scorches) this.scene.remove(m);
     this.ships.clear(); this.shields.clear(); this.iconic.clear(); this.scorches = []; this.streaks = []; this.flashes = []; this.seenFx = 0;
+    this.dying.clear(); this.blasts.reset();
   }
 }
 
