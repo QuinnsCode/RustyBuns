@@ -56,6 +56,20 @@ async function door(req: Request, o: Options, known: Set<string>): Promise<strin
   return null;
 }
 
+/** A name only this machine answers to (localhost), or an address typed as numbers, which no other site can rebind. */
+const LOCAL = /^(?:localhost|[\w.-]+\.localhost|\d{1,3}(?:\.\d{1,3}){3}|\[[0-9a-f:.]+\])$/i;
+
+/**
+ * Why an open server (no token, no owner) turns `req` away, or null when it doesn't. With nothing to check, a web page
+ * the user has open could drive it: a text/plain POST needs no preflight, and a name rebound to 127.0.0.1 makes the
+ * page's own origin. So it answers only requests addressed to a local name or a bare address, from no other site.
+ */
+function stranger(req: Request, url: URL): string | null {
+  if (!LOCAL.test(url.hostname)) return "open without a token only at localhost or an IP address: set CRON_SWANSON_TOKEN";
+  const from = req.headers.get("origin");
+  return from && from !== url.origin ? "not from another site" : null;
+}
+
 async function body<T>(req: Request, guard: Guard<T>): Promise<T | Response> {
   const text = await req.text();
   if (text.length > MAX_BODY) return refuse("too big", 413);
@@ -115,6 +129,8 @@ function route(store: Store, o: Options, now: () => number, send: Deliver): (req
     const url = new URL(req.url), path = url.pathname;
     if (path === "/api/health") return privateJson({ ok: true, now: now() });
     if (!path.startsWith("/api/")) return refuse("not found", 404);
+    const odd = !o.token && !o.owner ? stranger(req, url) : null;
+    if (odd) return refuse(odd, 403);
     const shut = await door(req, o, known);
     if (shut) return refuse(shut, 401);
 

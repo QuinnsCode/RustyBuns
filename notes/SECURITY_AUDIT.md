@@ -1028,3 +1028,40 @@ objects, the kept stores behind `/parties`, `/stage-builds`, `/designs` and the 
 
 Nothing new from this round. Not read: the native app (`native/`), the firmware and the client pages, which hold no
 server boundary.
+
+## Round 23p, December 16: cron-swanson
+
+The owner's B tier in rank order, cron-swanson last (#16 of 16). One pass by hand, no helper agents, source only, at
+6580b94fc. It read the Bun server (`src/main.ts`, the API in `src/server.ts`, the wire guards in `src/api.ts`), the
+ticker's webhooks and ntfy pushes, the SQLite store, the relay Worker and its Durable Object (`src/relay.ts`,
+`src/live.ts`), the sync script and CLI, the page's HTML writes, and the app's tracked files for secrets. Nothing was
+deployed or probed.
+
+### Fixed in this round
+
+- **An open Cron Swanson took jobs from any web page the user had open** (medium, local runs). With neither
+  `CRON_SWANSON_OWNER` nor `CRON_SWANSON_TOKEN` (a laptop, as the README says to run it), the API checked nothing,
+  listened on every interface, and parsed a body whatever its content type. A page on any site could send a
+  `text/plain` POST (no preflight) to `localhost:8790/api/jobs`, or rebind its own name to 127.0.0.1 and use the API
+  in full, and plant a job whose webhook calls a URL on the user's network every minute. Open now, the server listens
+  on 127.0.0.1 unless `HOST` says otherwise, and answers only a request addressed to a local name or a bare IP address
+  that carries no other site's `Origin` (`journey.test.ts`). The hosted one names its owner, so it was never open.
+
+### Read and kept
+
+- The door: the machine bearer is compared in constant time; an eqosys token is checked for this app's audience,
+  then the owner's email, then eqosys's userinfo once per account for a verified email, so a password sign-up under
+  the owner's email stays out. `/api/health` alone is open.
+- Every body is read through `JobInput`, `Snooze` or `AppJobs` after the door, refused past 64 KiB; ids and app names
+  are matched by pattern; the store keeps 200 runs a job, so a `?limit=` of any sign reads at most that.
+- Webhooks call any `http(s)` URL with redirects followed, which is the feature: only the owner or the token holder
+  can make one. The body says the job, never a secret. ntfy titles go out as an RFC 2047 word, so no header splitting.
+- The relay: `/publish` needs the token; `/live` needs the day's ticket (an HMAC of the token, good to the end of
+  tomorrow, which the page gets only from the signed-in `/api/jobs`); pages may say nothing past 256 bytes, one a
+  second; it stores nothing. A relay deployed without `TOKEN` is open, but it only says "changed".
+- The page writes every job field through `esc`; the eqosys address override is local-only since round 23.
+- No secret values in tracked files; `data/` (the SQLite file) is gitignored.
+
+### Waiting on the owner
+
+Nothing.

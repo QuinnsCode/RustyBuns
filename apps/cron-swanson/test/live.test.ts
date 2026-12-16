@@ -45,7 +45,7 @@ test("the laptop and the phone hear every change the server makes, and a reminde
   let now = Date.now();
   const call = api(store, { token: "s3cret", now: () => now, send, live: "wss://relay.test/live", changed: live.poke });
   const ask = async (method: string, path: string, body?: unknown) =>
-    parseJson(await (await call(new Request(`http://cron.test${path}`, { method, headers: { authorization: "Bearer s3cret" }, body: body === undefined ? null : JSON.stringify(body) }))).text());
+    parseJson(await (await call(new Request(`http://localhost${path}`, { method, headers: { authorization: "Bearer s3cret" }, body: body === undefined ? null : JSON.stringify(body) }))).text());
 
   // The page learns where the relay is, and the day's ticket onto it, from the list it already fetches; reading it changes nothing.
   const list = JobsReply(await ask("GET", "/api/jobs"));
@@ -84,9 +84,9 @@ test("the laptop and the phone hear every change the server makes, and a reminde
 test("a push that fails is written on the run; the reminder still counts", async () => {
   const store = new Store();
   const call = api(store, { send: withPush(deliver, "http://127.0.0.1:1/nowhere") });
-  const job = Job(parseJson(await (await call(new Request("http://cron.test/api/jobs", { method: "POST", body: JSON.stringify({
+  const job = Job(parseJson(await (await call(new Request("http://localhost/api/jobs", { method: "POST", body: JSON.stringify({
     app: "home", name: "Bins out", tags: [], cadence: { kind: "weekly", time: "19:00", days: [2] }, tz: "UTC", action: { kind: "remind" },
   }) }))).text()));
-  const run = parseJson(await (await call(new Request(`http://cron.test/api/jobs/${job.id}/run`, { method: "POST" }))).text());
+  const run = parseJson(await (await call(new Request(`http://localhost/api/jobs/${job.id}/run`, { method: "POST" }))).text());
   expect(run).toMatchObject({ status: "reminded", error: expect.stringContaining("push:") });
 });
