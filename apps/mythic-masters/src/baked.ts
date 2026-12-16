@@ -2,8 +2,8 @@
 // KTX2 textures) and <id>.lod1.glb / .lod2.glb with about half and a fifth of the triangles, each with its own rig
 // sidecar (`bun scripts/baked-rigs.ts`, which says why). loadBeast (beasts.ts) reads them once main.ts hands over its
 // renderer (`useBaked`), and the originals in public/models/ until then, or for a beast rebuilt since the page opened.
-// The bearer loads its own through `gltfOf`. The flora keep their originals: flora.ts moves their geometry in place, and a
-// baked copy's positions are quantised to 16-bit integers that a move past ±1 would clip.
+// The bearer and the flora (public/baked/models/flora/) load theirs through `gltfOf`; flora.ts copies a baked plant's
+// 16-bit positions out to floats before it moves them, which as they are would clip past ±1.
 import type * as THREE from "three";
 import type { GLTF, GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { gltfLoader } from "@rustybuns/models/glb";
