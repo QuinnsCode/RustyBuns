@@ -1178,6 +1178,17 @@ Behind the Learn lessons is a library of electronics and computer engineering: o
 
 </details>
 
+### Qollab Studio on the desktop: every room that works without the internet
+
+The desktop app has all of Qollab Studio's pages, not only QDAW: the front door, Learn and the course, Q Builder, Q Amp, the gear room, the studio builder and the jam room, the decks, the speaker plans, the Eurorack builder and the Tour. Your work is kept on your computer. What needs the internet stays online only: signing in, friends, parties, a live set's listen link and the shared seshes.
+
+<details><summary>More</summary>
+
+- The page list is `apps/fm-daw/pages.ts`, read by both `vite.config.ts` (the web) and `vite.desktop.config.ts`, so a new page reaches both. The desktop build writes a `_redirects` file (`DESKTOP_REDIRECTS`): `/desk` and `/sesh/<name>` are the DAW and `/paths` goes to the front door, as the Worker does online. The window opens on the DAW at `/`.
+- Build it with `bun run desktop:build` in `apps/fm-daw`. The test is `test/desktop-pages.test.ts`, which serves those pages through the desktop host's own asset server.
+
+</details>
+
 ### QDAW: just record
 
 For someone who wants only the DAW. QDAW's Start card asks what you play: **Guitar or mic**, **Synth** or **MIDI keyboard**. One press turns the sound on and puts you on a free track, ready to record. A guitar's input opens and you hear it through the track's amp. A synth plays on the letter keys, and a MIDI keyboard plays as soon as it is plugged in. R records. Every desk is a shared sesh, so **Copy the link** brings friends in to play along live. The front door's **Just record** row (and the Studio level's) opens a new sesh with that pick ready.
