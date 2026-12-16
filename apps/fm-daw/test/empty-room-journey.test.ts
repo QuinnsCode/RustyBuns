@@ -10,6 +10,22 @@ setDefaultTimeout(240_000); // vite serves cold, then the builder's 3D view and 
 useBrowser();
 
 type Tab = Awaited<ReturnType<typeof openTab>>;
+
+// signed in as a new account, as test/join-journey.test.ts is: the door asks the join only then. A token the page reads
+// as fresh for a day, and the account's /you answered from this browser (a fresh record until the page puts one).
+const now = Math.floor(Date.now() / 1000);
+const claims = { iss: "http://127.0.0.1:9", aud: "qollab-studio", sub: "ada", email: "ada@b.test", name: "Ada", source: "password", access: [], iat: now, exp: now + 86_400 };
+const LOGIN = JSON.stringify({ name: "Ada", email: "ada@b.test", token: `e30.${Buffer.from(JSON.stringify(claims)).toString("base64url")}.x` });
+const ACCOUNT = "test:you-account";
+const FAKE = `(() => {
+  const real = window.fetch.bind(window);
+  window.fetch = (input, init) => {
+    const url = String(input instanceof Request ? input.url : input);
+    if (!new URL(url, location.href).pathname.startsWith("/you")) return real(input, init);
+    if ((init?.method ?? "GET") === "PUT") localStorage.setItem(${JSON.stringify(ACCOUNT)}, String(init.body));
+    return Promise.resolve(new Response(localStorage.getItem(${JSON.stringify(ACCOUNT)}) ?? "{}", { headers: { "content-type": "application/json" } }));
+  };
+})();`;
 const until = (tab: Tab, ready: string) => pageUntil(tab, ready, ready, 60_000, 50);
 
 const SIZES = [{ name: "phone", w: 390, h: 844, mobile: true }, { name: "laptop", w: 1440, h: 900, mobile: false }];
@@ -19,6 +35,7 @@ for (const size of SIZES) {
     const tab = await openTab(chrome.cdp, { w: size.w, h: size.h }, size.mobile);
     const click = (sel: string) => tab.eval(`(document.querySelector(${JSON.stringify(sel)}).click(), 1)`);
     try {
+      await tab.call("Page.addScriptToEvaluateOnNewDocument", { source: FAKE });
       await load(chrome.cdp, tab, `${vite.url}rooms.html`, 0);
       await tab.eval("localStorage.clear(); 1");
       // with no link the builder opens on the live room, as before
@@ -26,10 +43,10 @@ for (const size of SIZES) {
       await until(tab, "!!window.qrooms");
       expect(await tab.eval<string>("qrooms.state().room")).toBe("live-room");
 
-      // the first visit's questions, to step 3's rooms, then Build your own
+      // a new account's first visit: the questions, to step 3's rooms, then Build your own
+      await tab.eval(`localStorage.setItem("qollab-studio.eqosys", "http://127.0.0.1:9"); localStorage.setItem("qollab-studio.login", ${JSON.stringify(LOGIN)}); 1`);
       await load(chrome.cdp, tab, `${vite.url}${DOOR.slice(1)}`, 0);
-      await until(tab, "!!window.qjoin");
-      await tab.eval("(qjoin.open(), 1)");
+      await until(tab, "!!window.qjoin && qjoin.state().decided && qjoin.state().open");
       await click('#qjoin [data-interest="beats"]');
       await click("#qjoin .next");
       await click('#qjoin [data-who="friends"]');
