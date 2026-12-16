@@ -1068,6 +1068,46 @@ the sign-in (`/__rb/checks/nudge`, `/__rb/outbound`). Nothing was deployed or pr
   owner's login. It can't run code or tell anyone anything new. The fix is a secret shared with the relay, which
   doesn't exist in this repo yet.
 
+## Round 23c, December 16: mythic-masters
+
+One hand pass over Mythic Masters' server side (`src/edge/worker.ts`, `region.ts`, `duel.ts`), the wire guards both
+ends share (`net/party.ts`, `net/duel.ts`), the page's sinks for friends' text, and its tracked files. Source only:
+nothing deployed or probed, no secret read. Earlier rounds touched this app only for `seen` (#6292) and room caps.
+
+### Fixed in this round
+
+- **Knowing a party's code was enough to walk into its room** (medium-low). The Worker checked who you were, not
+  whether you were in the party: anyone signed in who had the code (it's in every invite link, `?party=CODE`) could
+  open `?world=1&room=CODE`, skipping the party's kick, block, size and "no late joiners" rules, see where everyone
+  stands, take one of six seats, and never lie down so the party's night never ends. The page now keeps the start
+  ticket eqosys's party hands it (`keepTicket`, this tab only) and sends it with its token; the Worker checks it
+  (`startTicket`: this account, this room) and vouches it with `X-Party-Member`; the Region lets in only someone vouched
+  for or already on its list, kept in storage so a reload after the ten-minute ticket still works. Anyone else is
+  closed with 4403 and the page stops trying (`online.test.ts`: "knowing a party's code isn't being in it").
+
+### Read and kept
+
+- The door: websocket only, same origin, the room code's shape, eqosys token (or a guest only where `GUESTS` is set,
+  which only the local scripts do), `RoomMintGate` per address, and every client `X-` header stripped before the
+  Worker sets its own. Names are eqosys's, control characters out, 24 at most.
+- Both rooms' wire: every event goes through one guard (`parseEvent`, `parseDelta`, `parseDuelIn`) with bounded
+  strings, ranges and arrays; per-socket byte and rate budgets (`LIMITS`, `DUEL_LIMITS`). A den, a contract, a
+  fight report, a lair's hurt and the wilds are each checked against the teller's pose and the world's seed.
+- The duel room: codes are 8 letters from `crypto.getRandomValues`; a duel stays a duel; a co-op foe must be one the
+  den can hold; inputs in order only for the round under way.
+- The page: every friend's name and peer string into HTML goes through `esc`; the one `insertAdjacentHTML` is static.
+- Tracked files: no keys or tokens.
+
+### Leads, not findings
+
+- A `fought` report isn't checked against `loose` or the den's distance, only against the den the room believed and
+  the fight's time (`plausible`). It is the teller's own fight, so it bounds nothing anyone else holds.
+
+### Still open
+
+- #8108: someone kicked or blocked after the start is already on the room's list and keeps walking in; eqosys's kick
+  doesn't reach the game.
+
 ## Round 23f, December 16: eqosys
 
 One pass by hand, no helper agents, source only, at b449d817c. It read the eqosys server code merged since round 18b
