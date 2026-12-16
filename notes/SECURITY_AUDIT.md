@@ -1101,3 +1101,64 @@ Nothing: the one finding is the owner's call (below).
 - A studio invite goes to whoever holds the email, and a password account never proves its email, so someone who
   registers a coworker's address first gets the invite and its role: #8113 (owner's call: prove email, or seat an unproved
   account only as a maker, or a one-time link).
+
+## Round 24, December 16: qcrm
+
+The owner's C tier. One pass by hand, no helper agents, source only, at 18f4a2814. qCRM had never had a round of its own
+(round 21 read only its eqosys sign-in). It read every route behind `/api` (`api.ts` and what it calls: `auth.ts`,
+`orgs.ts`, `rbac.ts`, `admin.ts`, `me.ts`, `crm.ts`, `sync.ts`, `files.ts`, `webhooks.ts`, `plugins.ts`, `booking.ts`,
+`scripts.ts`, `mcp.ts`, `oauth.ts`, `demo.ts`, `scenario.ts`, `directory.ts`, the import and seed routes), the Worker
+(`worker.tsx`), the migrations, and the tracked files for secrets. Nothing was deployed or probed.
+
+### Fixed in this round
+
+- **A script run called back into the API as whoever ran that script first** (medium). The run's Worker was kept by
+  `<script>:<updated_at>`, and a kept Worker keeps the env it was made with, so its `QCRM` binding carried the first
+  runner's cookie or key. An employee (who may run scripts, not delete rows) running a script an admin had run deleted
+  rows as the admin, with the admin's name on them. Each run now gets a Worker of its own, as `util/codemode` already
+  does.
+- **`/api/mcp` skipped the cross-site check** (medium). The MCP route came before `crossSite`, then made its tool calls
+  with the caller's cookie and this site as their `Origin`, so the inner check passed too. The session cookie is
+  `SameSite=Lax`, which a page on any other `*.qntbr.com` host still gets sent along; a `text/plain` POST from there
+  needs no preflight, so it could add a member as admin or delete the org. The MCP POST now goes through `crossSite`.
+- **The public lead form overwrote a known contact** (low). Anyone with a form's URL (it sits in a website's HTML) who
+  knew a customer's email could change that contact's name, phone and company, so the team would call or text the
+  wrong number. A form now only fills in fields the contact doesn't have.
+- **Demo orgs' edits to the same row were lost, and any org could take a demo row's id** (low). CRM rows had a global
+  primary key, and every demo reads one snapshot whose ids are a counter (`demo-contacts-17`); the first demo to edit a
+  row kept it, and every later demo's edit to it answered 200 and saved nothing. Sync lets a client choose an id, so
+  any account could do that to the whole demo for good. `0010_org_scoped_ids.sql` keys contacts, companies, deals and
+  activities on `(org_id, id)`; every query already named the org, and the one join (insights) matches on it.
+- **A webhook could name a private IPv4 address written inside IPv6** (low). `[::ffff:127.0.0.1]` comes out of the URL
+  parser as `::ffff:7f00:1`, which `privateHost` didn't read as IPv4. It does now. (Cloudflare's own network doesn't
+  route to private space; this is the second wall.)
+- **An upload sent without a length was read whole before its size was checked** (low). Up to the request cap, an
+  employee could fill the isolate's memory. Files and inbound posts now share `bytesUpTo`, which stops at the cap.
+
+All six are in `test/security-round-24.test.ts`, each failing on the code before.
+
+### Read and kept
+
+- Everything under `/api/orgs/:org` answers 404 to a non-member; the role comes from one table (`rbac.ts`); an API key
+  or OAuth token acts only in its own org, with its maker's current role, and can't make keys or orgs or touch the
+  account. Keys and tokens are stored as SHA-256.
+- OAuth: PKCE S256 only, codes once and ten minutes, refresh rotation with reuse ending the grant, a registered client
+  only back to its own https URIs, the consent form takes the cookie from this site only and can't be framed.
+- Phone plugins: auth tokens AES-GCM sealed at rest, inbound SMS checked against Twilio's or Plivo's signature over
+  the public URL, trial orgs can't connect one; inbound bodies capped at 16 KiB and rate-limited per URL.
+- Booking links: only a slot the hours offer, one booking per slot by a unique index, three an hour per address.
+- Files: downloads are attachments under a sandbox CSP, and only plain image, PDF and text types keep their type.
+- Webhooks: owner only, https out on the internet, no credentials in the URL, signed, never followed on a redirect.
+- Scripts: no network, 200 calls, ten seconds, and only the CRM rows and insights to call.
+- An activity's `actor_user_id` and a contact's `owner_user_id` are CRM fields a writer may set; the change log keeps
+  who really wrote.
+- No secret values in tracked files: `rustybuns.config.ts` names 1Password references, `wrangler.jsonc` a dev-only
+  string.
+
+### Still open
+
+- **The super admin is whoever holds `SUPER_ADMIN_EMAIL`, proved or not** (owner's call). Account email is off in
+  production (`QCRM_MAIL_FROM` unset), so a password account never proves its address: if the owner's account with that
+  email doesn't exist (never made, or deleted), the first person to sign up with it sees and joins every org. Requiring
+  `emailVerified` closes it but would take super admin away from the owner's own password account. The same question
+  as #8113 for eqosys.

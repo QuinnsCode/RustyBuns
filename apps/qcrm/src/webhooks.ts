@@ -44,7 +44,9 @@ export function privateHost(host: string): boolean {
     return x === 0 || x === 10 || x === 127 || x >= 224 || (x === 169 && y === 254) || (x === 172 && y >= 16 && y <= 31) || (x === 192 && y === 168) || (x === 100 && y >= 64 && y <= 127);
   }
   if (!h.includes(":")) return false;
-  const mapped = /(\d+\.\d+\.\d+\.\d+)$/.exec(h)?.[1];
+  // An IPv4 address inside IPv6 (::ffff:a.b.c.d): the URL parser writes it back as hex (::ffff:7f00:1).
+  const hex = /^::(?:ffff:)?([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(h);
+  const mapped = /(\d+\.\d+\.\d+\.\d+)$/.exec(h)?.[1] ?? (hex && [hex[1]!, hex[2]!].map((g) => parseInt(g, 16)).flatMap((n) => [n >> 8, n & 255]).join("."));
   return h === "::" || h === "::1" || /^f[cd]/.test(h) || /^fe[89ab]/.test(h) || h.startsWith("ff") || (!!mapped && privateHost(mapped));
 }
 
