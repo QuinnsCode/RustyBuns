@@ -85,7 +85,7 @@ test.skipIf(!hasChrome)("the remote and the gear room keep the sesh's clock and 
     let seen = await levels();
     for (const until = Date.now() + 15_000; Date.now() < until; seen = await levels()) {
       if (Math.abs(seen.desk - seen.phone) < 1e-6 && Math.abs(seen.desk - seen.gear) < 1e-3 && [0.2, 0.7].some((v) => Math.abs(seen.desk - v) < 1e-3)) break;
-      await Bun.sleep(100);
+      await Bun.sleep(100); // sleep: the condition spans three tabs, and waitFor reads one
     }
     expect(seen.phone, JSON.stringify(seen)).toBeCloseTo(seen.desk, 6);
     expect(seen.gear, JSON.stringify(seen)).toBeCloseTo(seen.desk, 3);
