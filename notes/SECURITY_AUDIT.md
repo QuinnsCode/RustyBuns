@@ -1327,3 +1327,41 @@ Nothing: no hole was found.
 ### Still open
 
 Nothing new from this round.
+
+## Round 23j, December 16: git-recon
+
+The owner's A tier in rank order, git-recon #10 of 16. One pass by hand, no helper agents, source only, at 6580b94fc.
+It read the edge Worker (`src/edge/worker.ts`), the World Durable Object (`src/net/world.ts`) and the battle it runs
+(`src/net/room.ts`, `src/net/wire.ts`), the desktop host route (`src/host/host.ts`), the GitHub repo load
+(`src/levels/github.ts`), the page's HTML writes, and the app's tracked files for secrets. Nothing was deployed or
+probed.
+
+### Fixed in this round
+
+- **Whoever picks a battle could make the room rebuild and resend it ninety times a second** (low, cost). A setup
+  frame may be 1 MB, and each one that passed the socket's 90-a-second bucket rebuilt the battle and went out again
+  whole, in a welcome, to every player: about 30 MB out per frame in a full room. Online, a stranger who opens a fresh
+  room code is its picker. A big frame now costs a token per 16 KiB, so a 1 MB setup takes half the burst; the
+  biggest real pick (under 250 KB) still goes through several times in a row (`battle.test.ts`).
+
+### Read and kept
+
+- The Worker checks the room code (`[A-Z0-9]{4,8}`), the origin and the player (`seatDoor`), caps new rooms per
+  address (`RoomMintGate`), and drops every `X-` header the client sent before it sets `X-User-Id`, `X-User-Name` and
+  `X-RB-Principal: guest`. So online nobody is the host; the first picker owns the room, as round 18c recorded.
+- The World reads a frame past 2 KB only from whoever may pick (round 18c), and every setup goes through `cleanSetup`:
+  the repo's shape, lists capped, a lat/long ground checked for size and exactly n*n heights, its id and name made
+  again from the place. Inputs go through `cleanInput`. A look is `[a-z0-9-]{1,24}`; names are cut to 24.
+- An idle online room closes after five minutes without input, and an empty one forgets its battle and owner.
+- The page writes peer and repo text with `textContent`; its `innerHTML` writes hold only the app's own constants
+  (credits, newsreel, weapon rows, tally marks).
+- The GitHub load reads every reply through a guard, URL-encodes raw paths, and only `full_name` and the tip SHA from
+  GitHub's own replies go into later API paths. The half-hour localStorage copy goes through the same `REPO` guard.
+- `/api/lan` on the desktop host gives the machine's LAN addresses to anyone who reaches the host; that's its job, so
+  friends know where to join.
+- No secret values in git-recon's tracked files; `wrangler.jsonc` holds only `ONLINE`.
+
+### Still open
+
+Nothing waiting on the owner. A guest's uid is still the client's own word (shared `whoIs`, every app's guests): a
+known uid takes that player's seat, but snapshots carry soldier ids, never uids.
