@@ -50,6 +50,9 @@ export interface Env {
   EQOSYS_PREVIOUS_KEYS?: string;
   /** "1" lets a registered app's return URL be on localhost, 127.0.0.1 or [::1], for developing it locally. Off in production. */
   LOOPBACK_RETURNS?: string;
+  /** Where this eqosys sends a maker to make their game: the codeSplitter New game and Make open. The live one when unset; `bun run dev` reads
+   *  VITE_CODESPLITTER_URL, so a codeSplitter on this machine can be the one (notes/FULL_CIRCLE.md, "Walk it on this machine"). */
+  CODESPLITTER_URL?: string;
   /** A fine-grained GitHub token that may only write issues on the RustyBuns repo: what reports are filed with (reports.ts). Without it, /api/report answers 503. */
   GITHUB_REPORT_TOKEN?: string;
   /** The owner's ntfy topic URL (https://ntfy.sh/<a long private topic>): an event's first report is pushed there (event-reports.ts). Unset, nothing is. */
