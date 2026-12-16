@@ -1609,3 +1609,10 @@ deployed or probed.
 ### Waiting on the owner
 
 Nothing.
+
+## Round 23b, follow-up
+
+- **#8106 fixed: the checks watch's webhook door takes unsigned nudges** (low). `POST /__rb/checks/nudge` now wants
+  `Authorization: Bearer $CHECKS_NUDGE_SECRET` (compared as SHA-256 hashes with `timingSafeEqual`) and answers 401
+  with no look otherwise; with the variable unset, every nudge is refused and the one-minute poll carries on
+  (`checks-done.test.ts`). The variable is named in `apps/agent-office/.env.schema`.
