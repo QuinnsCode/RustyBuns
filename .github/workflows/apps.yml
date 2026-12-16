@@ -205,6 +205,14 @@ jobs:
         working-directory: .
       - if: matrix.prep
         run: ${{ matrix.prep }}
+      # The Terminal journey's Alpine image, as desktop-hourly.yml saved it on main (#8104). Restore only: a PR's own
+      # cache would sit on its merge ref until cache-sweep.yml deletes it.
+      - if: matrix.app == 'codesplitter'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/unkernel
+          key: unkernel-${{ hashFiles('apps/codesplitter/package.json') }}
+          restore-keys: unkernel-
       # the test count goes on the check run as an annotation, for the office's PR health bar. The step's name is how
       # a sibling lane knows this one only ran out of time, which stops nobody (failedSibling, #7037).
       - if: matrix.test
