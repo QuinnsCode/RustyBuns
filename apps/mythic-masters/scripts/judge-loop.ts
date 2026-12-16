@@ -22,7 +22,10 @@ export function keep(kind: string, label: "before" | "now", files: string[]): st
  * `rubric` how to score, and `row` the table's columns; the answer (a markdown table and a verdict line) is written to
  * `out` for the PR body and returned.
  */
-// The judge may only Read, so it can't shrink a big image itself: it reads them full size (.claude/hooks/guard.ts, #8087)
+// The judge may only Read, so it can't shrink a big image itself: it reads them full size (.claude/hooks/guard.ts, #8087).
+// Don't hand it capped copies: on one 1,600 px gallery sheet (the agropelter's rebuild), the full-size judge called NOW
+// worse four runs of four (17-18 against 20) and a 1,024 px copy called it better four of four (20-21), the detail
+// that decided it (lost big ears, lumpy segments) being what a smaller copy blurs (#8091)
 const FULL_IMAGES = { ...process.env, RUSTYBUNS_FULL_IMAGES: "1" };
 
 export async function judgePairs(before: string, now: string, o: { subject: string; rubric: string; row: string; out: string; take: string }): Promise<string> {
