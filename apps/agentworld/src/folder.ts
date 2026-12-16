@@ -47,7 +47,7 @@ export function folderFiles(site: string, key: string): Record<string, string> {
 }
 
 /** Which step of making or re-keying a folder failed. */
-export class FolderFailed extends Data.TaggedError("FolderFailed")<{ readonly step: "create" | "mint" | "push"; readonly why: string }> {}
+export class FolderFailed extends Data.TaggedError("FolderFailed")<{ readonly step: "create" | "mint" | "push" | "revoke"; readonly why: string }> {}
 
 const taken = (e: unknown) => /ALREADY_EXISTS|already exists/i.test(String(e));
 const newName = () => `agent-${Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => "0123456789abcdefghijklmnopqrstuvwxyz"[b % 36]).join("")}`;
@@ -83,7 +83,15 @@ export const makeFolder = (repos: Repos, site: string): Effect.Effect<Made, Fold
 });
 
 /** New key: another token, the configs rewritten with it and pushed, then the old one revoked. A failed push leaves
- *  the old key working. */
+ *  the old key working. The old key reads the folder, so until it is revoked it reads the new key too: a revoke that
+ *  still fails after its retries fails the whole New key (the Galaxy keeps the old key) and the new token goes with it,
+ *  so a leaked key is never handed its own replacement (round 23h). */
 export const newKey = (repos: Repos, site: string, had: Pick<Made, "repo" | "token">): Effect.Effect<Made, FolderFailed> =>
   keyed(repos, had.repo, site, "A new key").pipe(
-    Effect.tap(() => Effect.promise(() => repos.get(had.repo).then((r) => r.revokeToken(had.token)).catch(() => undefined))));
+    Effect.tap((made) => Effect.tryPromise({
+      try: () => repos.get(had.repo).then((r) => r.revokeToken(had.token)),
+      catch: (e) => new FolderFailed({ step: "revoke", why: String(e) }),
+    }).pipe(
+      Effect.retry({ times: 2, schedule: blip }),
+      Effect.tapError(() => Effect.promise(() => repos.get(had.repo).then((r) => r.revokeToken(made.token)).catch(() => undefined))),
+    )));

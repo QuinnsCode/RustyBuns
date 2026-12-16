@@ -1254,3 +1254,41 @@ Each with a test of the wrong case.
 ### Still open
 
 Nothing new from this round: both findings are fixed above, so no issue was filed.
+
+## Round 23h, December 16: agentworld
+
+One pass by hand, no helper agents, source only, at b449d817c. Round 22 read Agent World up to 7808879a7; this one read
+what came after it: the agent folder and its keyed door (`folder.ts`, `agentKey.ts`, the Galaxy's `/me/folder` doors and
+`/key-room`), invites (`invite.ts`, `Galaxy.invite`, `claim` with an address), Undo with no page open reading the room's
+repo (`home.ts` `back`, `keep.ts` `keptBefore`, `saved.ts` `older`), the hand-off of a world built with no page open
+(`waiting`), the edge worker's routing to all of it, and the EQOSYS service binding. Nothing was deployed or probed.
+
+### Fixed in this round
+
+- **New key could hand a leaked key its own replacement** (medium). The key is a read token for the person's agent
+  folder, and New key pushes the new key into that folder before it revokes the old one; the revoke's failure was
+  swallowed. One failed revoke (an Artifacts blip) and whoever held the old key, the reason for pressing New key, could
+  `git pull` the folder and read the new key, which opens the world. The revoke is now retried, and if it still fails
+  New key fails (`revoke`), the new token is revoked with it, and the Galaxy keeps the old key's mapping, so the person
+  sees an error and presses again (`folder-revoke.test.ts`).
+
+### Read and kept
+
+- The keyed door: the Galaxy keeps only `sha256("agentworld-key:" + key)` and the room; `/key-room` and `/view-of` are
+  outside `/api/`, so only the Worker reaches them. A key from outside in `x-agentworld-key` only narrows the room's reply.
+- The folder: text files we name, no scripts; the repo name has a hyphen, so it can never be read as a room. Its doors
+  need the page's Origin and an eqosys token for app `agentworld` (`whoSent` checks the audience); making or re-keying
+  is five at once, then one a minute per person.
+- `/me/world` keeps the first room a person sends; sending someone else's room needs that room's link, which is its key
+  already (as settled). A claim must come from that world and needs it made and signed.
+- Invites: 12 characters from 32 (60 bits, no modulo bias), made only by a plot holder for a kept-free cell next to
+  their own, claimed once (in the Galaxy's one chain). The link never names a room.
+- Undo with no page open: the commit it goes back from is the room's own stored `h:back`, never the caller's; what it
+  reads from the repo goes through `Page` like a write.
+- The refusal of a tool call carrying the key is a string match, a guard against an agent's slip, not a boundary.
+- `commit()` mints a 10-minute write token per push and never revokes it; it never leaves the object.
+- `wrangler.jsonc`'s EQOSYS service names a Worker, not a secret. No secrets in tracked files (one fake key in a test).
+
+### Still open
+
+Nothing new from this round.
