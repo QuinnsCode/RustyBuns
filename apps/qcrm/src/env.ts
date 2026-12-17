@@ -109,6 +109,26 @@ export function parseJson<T>(s: unknown, fallback: T, g?: Guard<T>): unknown {
 /** A stored list of strings: a webhook's events, a row's tags, a client's redirect URIs. */
 export const Strings = arr(str(Infinity, { min: 0 }), 10_000);
 
+/** The body's bytes, or null past `max`: it stops reading there, so a body with no content-length can't fill the isolate. */
+export async function bytesUpTo(req: Request, max: number): Promise<Uint8Array | null> {
+  if (Number(req.headers.get("content-length") ?? 0) > max) return null;
+  const reader = req.body?.getReader();
+  if (!reader) return new Uint8Array(0);
+  const parts: Uint8Array[] = [];
+  let n = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    n += value.byteLength;
+    if (n > max) { await reader.cancel(); return null; }
+    parts.push(value);
+  }
+  const out = new Uint8Array(n);
+  let at = 0;
+  for (const p of parts) { out.set(p, at); at += p.byteLength; }
+  return out;
+}
+
 /** The request's JSON body when it is an object, its fields still to be checked (`need` below does both); null otherwise. */
 export const readBody = async (req: Request) => {
   try { const v: unknown = await req.json(); return isRecord(v) ? v : null; } catch { return null; }

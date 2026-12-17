@@ -67,7 +67,9 @@ async function route(req: Request, env: Env): Promise<Response> {
     const key = await engineKey({ ARTSTEW_URL: env.ARTSTEW_URL, ARTSTEW: env.ARTSTEW, license: env.QCRM_LICENSE, host: env.BETTER_AUTH_URL, version: VERSION });
     return key ? json({ key } satisfies EngineKey) : error(402, "engine locked: license not paid");
   }
-  if (p[1] === "mcp" && !p[2]) return mcp(req, env, (r) => handleApi(r, env));
+  // The MCP server carries the caller's cookie into its tool calls with this site as their Origin, so the cross-site
+  // check runs on the POST itself: a page on another qntbr.com host gets the Lax cookie sent along.
+  if (p[1] === "mcp" && !p[2]) return crossSite(req, env) ?? mcp(req, env, (r) => handleApi(r, env));
   if (!accountsOn(env)) return accountsOff();
   // Which sign-in methods the form offers: public, it has to load before anyone is signed in.
   if (p[1] === "providers" && !p[2] && req.method === "GET") return json(providers(env));

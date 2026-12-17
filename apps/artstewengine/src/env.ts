@@ -12,7 +12,7 @@ export interface D1 { prepare(sql: string): D1Statement; batch<T = unknown>(stmt
 
 export interface Env {
   DB: D1;
-  /** Workers Rate Limiting for sign-in: 10 a minute per IP. Absent locally. */
+  /** Workers Rate Limiting for sign-in, and apart for /lease: 10 a minute per IP each. Absent locally. */
   AUTH_LIMIT?: { limit(o: { key: string }): Promise<{ success: boolean }> };
   /** Signs the admin session. Without it nobody signs in (every admin route answers 503). */
   BETTER_AUTH_SECRET?: string;

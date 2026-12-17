@@ -3,8 +3,8 @@
 // each for the scene and camera, ground, sky, weather, water, trees, cactus, rocks, lights, and where a visitor is
 // walking (the page's `{ agentworld: true, player }` message). A world never draws the player.
 // The building blocks (box, voxels, sprite, building, streets, path, sign, creature, near, block) are one call each,
-// so a world an AI imagines is about 30 lines. Each is ordinary meshes in the kit's scene, sized by SIZE (never a
-// fixed plot size), so whatever hands the scene's shapes on carries them too. Things drawn as text (voxels, sprites,
+// as are the placed parts (tower to ferris, palms to mushrooms), so a world an AI imagines is about 30 lines. Each is
+// ordinary meshes in the kit's scene, sized by SIZE (never a fixed plot size), so whatever hands the scene's shapes on carries them too. Things drawn as text (voxels, sprites,
 // a sign's letters) are cubes, one mesh a colour. `block` keeps a 32 by 32 grid of where nobody can stand, which goes to
 // the page with the land (`solid`, row by row from the north-west, "1" for a wall); buildings and tall boxes mark their own.
 
@@ -213,6 +213,89 @@ function steer(orbit, angle) {
 /** Run f(t, dt) before each frame is drawn (seconds). */
 export const every = (f) => void frames.push(f);
 const add = (o) => { world().scene.add(o); return o; };
+
+// What moves, as numbers Agent Galaxy can play back (land.ts's pose: the same sums).
+const movers = [], chimes = [];
+let hop = 0;
+const lap = (u) => ((u % 1) + 1) % 1;
+const AXES = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1) };
+function pose(m, t, g) {
+  const k = t + m.phase, w = m.rate * k, p = m.path;
+  g.position.set(m.at[0], m.at[1], m.at[2]);
+  let yaw = 0;
+  if (p) {
+    const n = p.length / 3, u = lap(k / m.s) * n, i = Math.floor(u), f = u - i, at = (j) => (j % n) * 3, a = at(i), b = at(i + 1);
+    g.position.set(p[a] + (p[b] - p[a]) * f, p[a + 1] + (p[b + 1] - p[a + 1]) * f, p[a + 2] + (p[b + 2] - p[a + 2]) * f);
+    if (m.face) for (let d = 0; d < n; d++) {
+      const c = at(i + d), e = at(i + d + 1), dx = p[e] - p[c], dz = p[e + 2] - p[c + 2];
+      if (dx || dz) { yaw = Math.atan2(dx, dz); break; }
+    }
+  }
+  const beat = m.slam ? (lap(w / (2 * Math.PI)) < 0.8 ? lap(w / (2 * Math.PI)) / 0.8 : 1 - (lap(w / (2 * Math.PI)) - 0.8) / 0.2) : Math.sin(w);
+  g.position.y += m.bob * Math.sin(w);
+  g.quaternion.setFromAxisAngle(AXES.y, yaw).multiply(new THREE.Quaternion().setFromAxisAngle(AXES[m.axis], m.spin * k + m.swing * beat));
+  g.scale.setScalar(1 + m.pulse * Math.sin(w));
+}
+/** Keep o moving, here and in Agent Galaxy (which plays it back without your code): round a loop of points
+ *  ({ path: [[x, y, z], ...], time: seconds a lap, face: turn the way it goes }; a point twice is a stop), and about its
+ *  own spot { spin (radians a second), swing (radians either way; slam: true lifts slowly and drops, a hammer's beat),
+ *  bob (units up and down), pulse (a share of its size), axis ("x", "y" or "z", for spin and swing), rate (radians a
+ *  second, for swing, bob and pulse), phase (a head start in seconds) }. Build it at its spot (or, with a path, at
+ *  0, 0, 0 facing +z), then move it. 64 movers a land. Answers the group that carries it. */
+export function move(o, { path, time = 20, face = true, spin = 0, axis = "y", swing = 0, slam = false, bob = 0, pulse = 0, rate = 1, phase = 0 } = {}) {
+  const { scene } = world(), g = new THREE.Group();
+  if (!o.parent) scene.add(o);
+  o.updateWorldMatrix(true, false);
+  const at = new THREE.Vector3().setFromMatrixPosition(o.matrixWorld);
+  const pts = Array.isArray(path) ? path.filter((q) => Array.isArray(q) && q.slice(0, 3).every(Number.isFinite)).slice(0, 64) : [];
+  if (pts.length >= 2) at.set(0, 0, 0);
+  g.position.copy(at);
+  scene.add(g);
+  g.updateMatrixWorld(true);
+  g.attach(o);
+  if (movers.length >= 64) return g;
+  const m = {
+    at: [at.x, at.y, at.z].map((v) => Math.round(v * 100) / 100),
+    ...(pts.length >= 2 ? { path: pts.flatMap((q) => q.slice(0, 3)), s: within(time, 1, 600, 20), face: face !== false } : { face: false }),
+    spin: within(spin, -6, 6, 0), axis: AXES[axis] ? axis : "y", swing: within(swing, 0, Math.PI, 0), slam: slam === true,
+    bob: within(bob, 0, 40, 0), pulse: within(pulse, 0, 0.9, 0), rate: within(rate, 0, 20, 1), phase: within(phase, 0, 600, 0),
+  };
+  g.userData.mover = movers.length;
+  movers.push(m);
+  pose(m, 0, g);
+  every((t) => pose(m, t, g));
+  return g;
+}
+let stop = null;
+/** A stop at x, z: in Agent Galaxy a walker who stands there still gets on what move(o, { path }) answered as it comes
+ *  within r, and rides it h over its spot (its roof) until they walk. One a land; its path must stay on the plot. */
+export function ride(g, { x = 0, z = 0, r = 8, h = 0 } = {}) {
+  if (g?.userData?.mover === undefined) return;
+  stop = { a: g.userData.mover, x: within(x, -SIZE / 2, SIZE / 2, 0), z: within(z, -SIZE / 2, SIZE / 2, 0), r: within(r, 1, 30, 8), h: within(h, 0, 20, 0) };
+}
+/** Low gravity: walkers bounce h units high on this land, in Agent Galaxy. */
+export const bounce = (h = 2) => void (hop = within(h, 0, 6, 0));
+/** A spot that rings a note (hertz) as a walker comes within r of it, here and in Agent Galaxy. 16 a land. */
+export function chime(x = 0, z = 0, { r = 10, note = 660 } = {}) {
+  if (chimes.length >= 16) return;
+  const c = { x: within(x, -SIZE / 2, SIZE / 2, 0), z: within(z, -SIZE / 2, SIZE / 2, 0), r: within(r, 1, 40, 10), f: within(note, 100, 2000, 660) };
+  chimes.push(c);
+  near(c.x, c.z, c.r, () => ring(c.f));
+}
+let ears = null;
+function ring(f) {
+  try {
+    ears ??= new AudioContext();
+    const o = ears.createOscillator(), v = ears.createGain(), now = ears.currentTime;
+    o.frequency.value = f;
+    o.type = "sine";
+    v.gain.setValueAtTime(0.18, now);
+    v.gain.exponentialRampToValueAtTime(0.001, now + 1.6);
+    o.connect(v).connect(ears.destination);
+    o.start(now);
+    o.stop(now + 1.7);
+  } catch {} // no sound here: the chime is still kept for the galaxy
+}
 
 /** The ground's height at x, z. */
 export const heightAt = (x, z) => height(x, z);
@@ -926,6 +1009,12 @@ const glazed = (color) => {
   if (!tinted.has(color)) tinted.set(color, mat("#9fb4c8", { emissive: color, emissiveIntensity: 0 }));
   return tinted.get(color);
 };
+// A lamp's bulb (streetlight, lighthouse): a little glow by day, bright when the sky is dark.
+const evenings = new Map();
+const evening = (color) => {
+  if (!evenings.has(color)) evenings.set(color, mat(color, { emissive: color, emissiveIntensity: 0.4 }));
+  return evenings.get(color);
+};
 // Windows glow when the sky is dark: as sky() or mood() said, else whatever the background was set to.
 function windowsOn() {
   const b = made?.scene.background;
@@ -933,6 +1022,7 @@ function windowsOn() {
   LIT.emissiveIntensity = on ? 1.3 : 0;
   // A building's own colour is bright already: less, so it stays that colour.
   for (const m of tinted.values()) m.emissiveIntensity = on ? 0.75 : 0;
+  for (const m of evenings.values()) m.emissiveIntensity = on ? 2.2 : 0.4;
 }
 every(windowsOn);
 
@@ -1032,6 +1122,289 @@ export function near(x, z, radius, onEnter, onLeave) {
   });
 }
 
+// ---------- placed parts: one call each at { x, z, turn, color }, a handful of meshes apiece ----------
+// Every shape and colour is made once and shared, and repeated pieces (teeth, posts, planks, cabins) are one instanced
+// mesh, so forty of them stay cheap here and merge into a few parts in the galaxy. What moves keeps moving here and goes
+// to the galaxy posed as it stands, except light (a lighthouse's beam, a fountain's spray), which stays home.
+
+const shared = new Map();
+const once = (key, make) => { if (!shared.has(key)) shared.set(key, make()); return shared.get(key); };
+const paintOf = (color, glow = 0) => once("m" + color + "/" + glow, () => lit(color, glow));
+// Unit shapes standing on y = 0 (bar is centred), sized by scale.
+const GEO = {
+  cyl: () => once("cyl", () => new THREE.CylinderGeometry(1, 1, 1, 12).translate(0, 0.5, 0)),
+  taper: () => once("taper", () => new THREE.CylinderGeometry(0.72, 1, 1, 12).translate(0, 0.5, 0)),
+  cone: () => once("cone", () => new THREE.ConeGeometry(1, 1, 12).translate(0, 0.5, 0)),
+  funnel: () => once("funnel", () => new THREE.ConeGeometry(1, 1, 10).rotateX(Math.PI).translate(0, 0.5, 0)),
+  tent: () => once("tent", () => new THREE.ConeGeometry(1, 1, 6).translate(0, 0.5, 0)),
+  pyramid: () => once("pyramid", () => new THREE.ConeGeometry(Math.SQRT1_2, 1, 4).rotateY(Math.PI / 4).translate(0, 0.5, 0)),
+  // A triangle 1 wide and 1 tall, 1 deep along z: a sail; turned along x, a barn's roof.
+  wedge: () => once("wedge", () => new THREE.CylinderGeometry(1, 1, 1, 3).rotateX(-Math.PI / 2).translate(0, 0.5, 0).scale(1 / Math.sqrt(3), 2 / 3, 1)),
+  ridge: () => once("ridge", () => GEO.wedge().clone().rotateY(Math.PI / 2)),
+  ball: () => once("ball", () => new THREE.SphereGeometry(1, 12, 8)),
+  bar: () => once("bar", () => new THREE.BoxGeometry(1, 1, 1)),
+  ring: () => once("ring", () => new THREE.TorusGeometry(1, 0.035, 6, 32)),
+};
+/** One mesh of shape geometry in g: at [x, y, z], scale [w, h, d], turned [rx, ry, rz]. */
+function bit(g, geometry, color, at = [0, 0, 0], scale = [1, 1, 1], turn = [0, 0, 0], material = paintOf(color)) {
+  const m = new THREE.Mesh(geometry, material);
+  m.position.set(...at); m.scale.set(...scale); m.rotation.set(...turn);
+  g.add(m);
+  return m;
+}
+/** Centred boxes of one colour as one mesh in g: each [x, y, z, w, h, d, rx, ry, rz]. */
+function rods(g, color, spots, material = paintOf(color)) {
+  if (!spots.length) return null;
+  const m = new THREE.InstancedMesh(GEO.bar(), material, spots.length), o = new THREE.Object3D();
+  spots.forEach(([x, y, z, w, h, d, rx = 0, ry = 0, rz = 0], n) => { o.position.set(x, y, z); o.scale.set(w, h, d); o.rotation.set(rx, ry, rz); o.updateMatrix(); m.setMatrixAt(n, o.matrix); });
+  g.add(m);
+  return m;
+}
+/** Stand g at x, z on the ground (or at y), turned, and wall off its w by d footprint (0 for none). */
+function stand(g, x, z, turn, w, d, y) {
+  g.position.set(x, onGround(x, z, y), z);
+  g.rotation.y = turn;
+  if (w && d) { const side = Math.abs(Math.sin(turn)) > 0.7; block(x, z, side ? d : w, side ? w : d); }
+  return add(g);
+}
+
+/** A round stone tower with battlements and a pointed roof (roof: false for none). */
+export function tower({ x = 0, z = 0, turn = 0, h = 22, r = 4.5, color = "#9a958c", roof = "#3f4f7a" } = {}) {
+  const g = new THREE.Group();
+  bit(g, GEO.cyl(), color, [0, 0, 0], [r, h, r]);
+  cubes(g, color, Array.from({ length: 8 }, (_, k) => [Math.cos(k * Math.PI / 4) * r * 0.85, h, Math.sin(k * Math.PI / 4) * r * 0.85, r * 0.42, r * 0.4, r * 0.42]), paintOf(color));
+  if (roof) bit(g, GEO.cone(), roof, [0, h, 0], [r * 0.72, r * 1.5, r * 0.72]);
+  cubes(g, "#4b2e18", [[0, 0, r * 0.97, r * 0.5, Math.min(h * 0.3, 4.5), 0.4], [0, h * 0.6, r * 0.97, r * 0.25, r * 0.4, 0.3]], paintOf("#4b2e18"));
+  return stand(g, x, z, turn, r * 2, r * 2);
+}
+/** A barn: a red body, a pitched roof running east to west, and white doors facing south. */
+export function barn({ x = 0, z = 0, turn = 0, w = 14, d = 10, h = 7, color = "#a8322d", roof = "#5b4636" } = {}) {
+  const g = new THREE.Group();
+  bit(g, BOX, color, [0, 0, 0], [w, h, d]);
+  bit(g, GEO.ridge(), roof, [0, h, 0], [w * 1.06, d * 0.55, d * 1.12]);
+  cubes(g, "#f1ece0", [[0, 0, d / 2, w * 0.34, h * 0.72, 0.3], [0, h * 0.78, d / 2, w * 0.14, h * 0.16, 0.3]], paintOf("#f1ece0"));
+  cubes(g, color, [[0, 0.3, d / 2 + 0.05, w * 0.28, h * 0.62, 0.3]], paintOf(color));
+  return stand(g, x, z, turn, w, d);
+}
+/** A canvas tent with a striped top and a pole. */
+export function tent({ x = 0, z = 0, turn = 0, r = 4, h = 5, color = "#e8d7a8", stripe = "#c8503a" } = {}) {
+  const g = new THREE.Group();
+  bit(g, GEO.tent(), color, [0, 0, 0], [r, h, r]);
+  bit(g, GEO.tent(), stripe, [0, h * 0.55, 0], [r * 0.47, h * 0.46, r * 0.47]);
+  cubes(g, "#3a2a1c", [[0, h, 0, 0.15, 1.4, 0.15]], paintOf("#3a2a1c"));
+  return stand(g, x, z, turn, r * 1.6, r * 1.6);
+}
+/** A windmill whose sails turn (speed: turns a second, 0 still). Its sails face south unless turned. */
+export function windmill({ x = 0, z = 0, turn = 0, h = 14, color = "#efe6d4", sails = "#f4ecd8", speed = 0.12 } = {}) {
+  const g = new THREE.Group(), hub = new THREE.Group();
+  bit(g, GEO.taper(), color, [0, 0, 0], [3.2, h, 3.2]);
+  bit(g, GEO.cone(), "#7a4a2e", [0, h, 0], [2.7, 3, 2.7]);
+  cubes(g, "#4b2e18", [[0, 0, 3.05, 1.6, 3, 0.3]], paintOf("#4b2e18"));
+  hub.position.set(0, h + 0.4, 2.9);
+  rods(hub, sails, [[0, 0, 0, 1.8, 17, 0.15], [0, 0, 0, 17, 1.8, 0.15]]);
+  bit(hub, GEO.ball(), "#4b2e18", [0, 0, 0.2], [0.6, 0.6, 0.6]);
+  g.add(hub);
+  const spin = within(speed, -2, 2, 0.12) * Math.PI * 2;
+  every((t, dt) => (hub.rotation.z -= spin * dt));
+  return stand(g, x, z, turn, 7, 7);
+}
+/** A striped lighthouse whose lamp sweeps a beam round, brightest under a dark sky. */
+export function lighthouse({ x = 0, z = 0, h = 24, color = "#f4f1ea", stripe = "#c8322d", light = "#fff1a8" } = {}) {
+  const g = new THREE.Group(), r = (y) => 4 * (1 - 0.28 * (y / h));
+  bit(g, GEO.taper(), color, [0, 0, 0], [4, h, 4]);
+  for (const k of [0.22, 0.6]) bit(g, GEO.cyl(), stripe, [0, h * k, 0], [r(h * (k + 0.07)) * 1.04, h * 0.14, r(h * (k + 0.07)) * 1.04]);
+  bit(g, GEO.cyl(), "#2b2b33", [0, h, 0], [3.6, 0.5, 3.6]);
+  bit(g, GEO.cyl(), light, [0, h + 0.5, 0], [2.1, 3, 2.1], [0, 0, 0], evening(light));
+  bit(g, GEO.cone(), stripe, [0, h + 3.5, 0], [2.6, 2.6, 2.6]);
+  const beam = new THREE.Group();
+  beam.position.set(0, h + 2, 0);
+  const glare = new THREE.MeshBasicMaterial({ color: light, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide });
+  for (const s of [1, -1]) bit(beam, once("beam", () => new THREE.ConeGeometry(4, 46, 12, 1, true).translate(0, -23, 0).rotateZ(Math.PI / 2)), null, [0, 0, 0], [s, 1, 1], [0, 0, 0], glare);
+  g.add(beam);
+  beam.traverse((c) => (c.userData.live = true));
+  every((t, dt) => { beam.rotation.y += dt * 0.9; glare.opacity = LIT.emissiveIntensity ? 0.2 : 0.06; });
+  return stand(g, x, z, 0, 8, 8);
+}
+/** A stone fountain: a basin of water and a spray that rises and falls. */
+export function fountain({ x = 0, z = 0, r = 5, color = "#c9c2b4", water: blue = "#6fc3e8" } = {}) {
+  const g = new THREE.Group();
+  bit(g, GEO.cyl(), color, [0, 0, 0], [r, 1.2, r]);
+  bit(g, GEO.cyl(), blue, [0, 1.12, 0], [r * 0.86, 0.1, r * 0.86]);
+  bit(g, GEO.cyl(), color, [0, 0, 0], [0.6, 3, 0.6]);
+  bit(g, GEO.cyl(), color, [0, 3, 0], [1.8, 0.5, 1.8]);
+  bit(g, GEO.cyl(), blue, [0, 3.45, 0], [1.5, 0.1, 1.5]);
+  const drops = new THREE.InstancedMesh(once("drop", () => new THREE.SphereGeometry(0.22, 6, 4)), paintOf("#d9f2ff", 0.4), 18), o = new THREE.Object3D();
+  drops.userData.live = true;
+  g.add(drops);
+  every((t) => {
+    for (let i = 0; i < 18; i++) {
+      const k = (t * 0.7 + i / 18) % 1, a = i * 2.4;
+      o.position.set(Math.cos(a) * k * r * 0.7, 3.6 + 5 * k - 7.5 * k * k, Math.sin(a) * k * r * 0.7);
+      o.updateMatrix();
+      drops.setMatrixAt(i, o.matrix);
+    }
+    drops.instanceMatrix.needsUpdate = true;
+  });
+  return stand(g, x, z, 0, r * 2, r * 2);
+}
+/** A stone well with a little roof. */
+export function well({ x = 0, z = 0, turn = 0, color = "#8f8a80", roof = "#8c3b2e" } = {}) {
+  const g = new THREE.Group();
+  bit(g, GEO.cyl(), color, [0, 0, 0], [1.8, 1.3, 1.8]);
+  bit(g, GEO.cyl(), "#1b2a3a", [0, 1.3, 0], [1.45, 0.05, 1.45]);
+  cubes(g, "#6b4a30", [[-1.6, 1.3, 0, 0.3, 2.6, 0.3], [1.6, 1.3, 0, 0.3, 2.6, 0.3], [0, 3.5, 0, 3.6, 0.25, 0.25]], paintOf("#6b4a30"));
+  bit(g, GEO.pyramid(), roof, [0, 3.75, 0], [4.4, 1.7, 3.2]);
+  return stand(g, x, z, turn, 4, 4);
+}
+/** A campfire: a ring of stones, crossed logs, a flickering flame and its smoke. */
+export function campfire({ x = 0, z = 0, color = "#ff8a2a" } = {}) {
+  const g = new THREE.Group();
+  cubes(g, "#77747c", Array.from({ length: 9 }, (_, k) => [Math.cos(k * 0.698) * 1.5, 0, Math.sin(k * 0.698) * 1.5, 0.6, 0.45, 0.6]), paintOf("#77747c"));
+  rods(g, "#5a3b22", [[0, 0.25, 0, 2.4, 0.4, 0.4, 0, 0.5, 0], [0, 0.25, 0, 2.4, 0.4, 0.4, 0, -0.6, 0]]);
+  const flame = bit(g, GEO.cone(), color, [0, 0.3, 0], [0.75, 1.9, 0.75], [0, 0, 0], paintOf(color, 2.2));
+  const core = bit(g, GEO.cone(), "#ffe27a", [0, 0.3, 0], [0.42, 1.2, 0.42], [0, 0, 0], paintOf("#ffe27a", 2.8));
+  every((t) => { flame.scale.y = 1.9 + Math.sin(t * 13 + x) * 0.3; core.scale.y = 1.2 + Math.sin(t * 17 + z) * 0.25; flame.rotation.y = t; });
+  smoke(x, 2.2, z);
+  return stand(g, x, z, 0, 0, 0);
+}
+/** A park bench facing south. */
+export function bench({ x = 0, z = 0, turn = 0, color = "#8a5a33" } = {}) {
+  const g = new THREE.Group();
+  cubes(g, color, [[0, 0.75, 0, 3, 0.2, 0.9], [0, 0.95, -0.42, 3, 0.8, 0.14]], paintOf(color));
+  cubes(g, "#3a3a40", [[-1.3, 0, 0.3, 0.15, 0.75, 0.15], [1.3, 0, 0.3, 0.15, 0.75, 0.15], [-1.3, 0, -0.35, 0.15, 1.6, 0.15], [1.3, 0, -0.35, 0.15, 1.6, 0.15]], paintOf("#3a3a40"));
+  return stand(g, x, z, turn, 0, 0);
+}
+/** A street light whose bulb glows bright under a night or dusk sky. */
+export function streetlight({ x = 0, z = 0, turn = 0, h = 7, color = "#ffd27a" } = {}) {
+  const g = new THREE.Group();
+  cubes(g, "#3a3d46", [[0, 0, 0, 0.3, h, 0.3], [0.8, h - 0.2, 0, 1.9, 0.2, 0.2], [1.6, h - 0.45, 0, 0.8, 0.25, 0.6]], paintOf("#3a3d46"));
+  bit(g, GEO.ball(), color, [1.6, h - 0.6, 0], [0.3, 0.3, 0.3], [0, 0, 0], evening(color));
+  return stand(g, x, z, turn, 0, 0);
+}
+/** A wooden fence through [[x, z], ...] (32 points at most): posts every 3 units and two rails. Doesn't block the way. */
+export function fence(points, { color = "#8a5a33", h = 1.6 } = {}) {
+  const pts = (Array.isArray(points) ? points : []).filter((q) => Array.isArray(q) && Number.isFinite(q[0]) && Number.isFinite(q[1])).slice(0, 32);
+  const g = new THREE.Group(), posts = [], rails = [];
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const [ax, az] = pts[i], [bx, bz] = pts[i + 1], l = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(l / 3)), turn = -Math.atan2(bz - az, bx - ax);
+    for (let k = i ? 1 : 0; k <= n; k++) { const px = ax + ((bx - ax) * k) / n, pz = az + ((bz - az) * k) / n; posts.push([px, height(px, pz), pz, 0.3, h, 0.3]); }
+    const mx = (ax + bx) / 2, mz = (az + bz) / 2, y = (height(ax, az) + height(bx, bz)) / 2;
+    for (const up of [0.4, 0.8]) rails.push([mx, y + h * up, mz, l, 0.18, 0.12, 0, turn, 0]);
+  }
+  cubes(g, color, posts, paintOf(color));
+  rods(g, color, rails);
+  return add(g);
+}
+/** A wooden footbridge length long, arching over a river or a gap; it runs east to west unless turned. */
+export function bridge({ x = 0, z = 0, turn = 0, length = 26, width = 6, color = "#8a5a33", y } = {}) {
+  const c = Math.cos(turn), s = Math.sin(turn), half = length / 2;
+  const top = typeof y === "number" ? y : Math.max(height(x - c * half, z + s * half), height(x + c * half, z - s * half), 0) + 0.4;
+  const g = new THREE.Group(), planks = [], rail = [], n = 10;
+  for (let k = 0; k < n; k++) {
+    const px = -half + (k + 0.5) * (length / n), py = top + 2.2 * Math.sin((Math.PI * (k + 0.5)) / n);
+    planks.push([px, py, 0, length / n + 0.1, 0.5, width]);
+    for (const side of [-1, 1]) rail.push([px, py + 0.9, side * (width / 2 - 0.15), 0.2, 1.6, 0.2], [px, py + 1.6, side * (width / 2 - 0.15), length / n + 0.1, 0.2, 0.2]);
+  }
+  rods(g, color, planks);
+  rods(g, "#6b4a30", rail);
+  return stand(g, x, z, turn, 0, 0, 0);
+}
+/** A little car; route: [[x, z], ...] it drives round and round (on the ground), else it stays parked. */
+export function car({ x = 0, z = 0, turn = 0, color = "#d9443a", route, speed = 9 } = {}) {
+  const g = new THREE.Group();
+  cubes(g, color, [[0, 0.45, 0, 4.4, 1.1, 2]], paintOf(color));
+  cubes(g, "#cfe6f2", [[-0.3, 1.55, 0, 2.4, 0.9, 1.8]], paintOf("#cfe6f2"));
+  cubes(g, "#1e1e24", [[1.4, 0, 1, 0.9, 0.9, 0.3], [1.4, 0, -1, 0.9, 0.9, 0.3], [-1.4, 0, 1, 0.9, 0.9, 0.3], [-1.4, 0, -1, 0.9, 0.9, 0.3]], paintOf("#1e1e24"));
+  cubes(g, "#fff4c2", [[2.2, 0.7, 0.6, 0.1, 0.3, 0.4], [2.2, 0.7, -0.6, 0.1, 0.3, 0.4]], paintOf("#fff4c2", 1.5));
+  const pts = (Array.isArray(route) ? route : []).filter((q) => Array.isArray(q) && Number.isFinite(q[0]) && Number.isFinite(q[1])).slice(0, 32);
+  const m = stand(g, x, z, turn, 0, 0);
+  if (pts.length < 2) return m;
+  const legs = pts.map((p, i) => { const q = pts[(i + 1) % pts.length]; return [p, q, Math.hypot(q[0] - p[0], q[1] - p[1])]; }), loop = legs.reduce((a, l) => a + l[2], 0) || 1;
+  every((t) => {
+    let d = (t * within(speed, 0, 40, 9)) % loop;
+    for (const [p, q, l] of legs) {
+      if (d > l) { d -= l; continue; }
+      const k = l ? d / l : 0, px = p[0] + (q[0] - p[0]) * k, pz = p[1] + (q[1] - p[1]) * k;
+      g.position.set(px, height(px, pz), pz);
+      g.rotation.y = Math.atan2(-(q[1] - p[1]), q[0] - p[0]);
+      return;
+    }
+  });
+  return m;
+}
+/** A sailing boat that rides the waves where there's water (it sits on the ground where there isn't). */
+export function boat({ x = 0, z = 0, turn = 0, color = "#f4f1ea", sail = "#ffffff" } = {}) {
+  const g = new THREE.Group();
+  cubes(g, color, [[0, 0, 0, 5, 1, 2], [2.7, 0.15, 0, 1, 0.85, 1.3]], paintOf(color));
+  cubes(g, "#c8322d", [[0, 0.75, 0, 5.05, 0.2, 2.05]], paintOf("#c8322d"));
+  cubes(g, "#6b4a30", [[0.3, 1, 0, 0.18, 6.5, 0.18]], paintOf("#6b4a30"));
+  bit(g, GEO.wedge(), sail, [-0.9, 1.6, 0], [3, 4.8, 0.1]);
+  const m = stand(g, x, z, turn, 0, 0);
+  every((t) => {
+    const w = waterAt(x, z);
+    g.position.y = w ? w.top - 0.3 + swellAt(w.p, x, z, t) : height(x, z);
+    g.rotation.z = w ? Math.sin(t * 1.1 + x) * 0.06 : 0;
+  });
+  return m;
+}
+/** A hot-air balloon y up, drifting gently round where it's put. */
+export function balloon({ x = 0, z = 0, y = 40, color = "#e8423a", stripe = "#ffd24a" } = {}) {
+  const g = new THREE.Group();
+  bit(g, GEO.ball(), color, [0, 0, 0], [5, 6, 5]);
+  bit(g, GEO.cyl(), stripe, [0, -0.8, 0], [5.06, 1.6, 5.06]);
+  bit(g, GEO.funnel(), color, [0, -7.6, 0], [2.4, 3, 2.4]);
+  cubes(g, "#3a2a1c", [[-0.8, -10.2, -0.8, 0.08, 2.6, 0.08], [0.8, -10.2, -0.8, 0.08, 2.6, 0.08], [-0.8, -10.2, 0.8, 0.08, 2.6, 0.08], [0.8, -10.2, 0.8, 0.08, 2.6, 0.08]], paintOf("#3a2a1c"));
+  cubes(g, "#8a5a33", [[0, -11.4, 0, 1.8, 1.2, 1.8]], paintOf("#8a5a33"));
+  const m = stand(g, x, z, 0, 0, 0, height(x, z) + within(y, 15, 120, 40));
+  const y0 = g.position.y;
+  every((t) => { g.position.set(x + Math.sin(t * 0.07) * 8, y0 + Math.sin(t * 0.4) * 2, z + Math.cos(t * 0.05) * 6); });
+  return m;
+}
+/** A turning Ferris wheel r in radius, its cabins hanging level; it faces south unless turned. */
+export function ferris({ x = 0, z = 0, turn = 0, r = 10, color = "#f2f2f2", cabins = ["#e8423a", "#ffd24a", "#3aa8e8", "#7bd35a"] } = {}) {
+  const g = new THREE.Group(), wheel = new THREE.Group(), up = r + 2, lean = Math.atan2(r * 0.55, up), leg = Math.hypot(r * 0.55, up);
+  rods(g, "#5a6070", [-1, 1].flatMap((side) => [-1, 1].map((f) => [side * r * 0.275, up / 2, f * 1.6, 0.5, leg, 0.5, 0, 0, side * lean])));
+  wheel.position.set(0, up, 0);
+  for (const f of [-1.2, 1.2]) bit(wheel, GEO.ring(), color, [0, 0, f], [r, r, 1]);
+  rods(wheel, color, Array.from({ length: 4 }, (_, k) => [0, 0, 0, r * 2, 0.25, 2.6, 0, 0, (k * Math.PI) / 4]));
+  bit(wheel, GEO.ball(), "#5a6070", [0, 0, 0], [0.8, 0.8, 1.6]);
+  g.add(wheel);
+  const tints = (Array.isArray(cabins) && cabins.length ? cabins : ["#e8423a"]).slice(0, 8);
+  const seats = tints.map((c, n) => { const at = []; for (let k = n; k < 8; k += tints.length) at.push(k); const m = new THREE.InstancedMesh(BOX, paintOf(c), at.length); g.add(m); return [m, at]; });
+  const o = new THREE.Object3D();
+  every((t) => {
+    const a0 = t * 0.18;
+    wheel.rotation.z = a0;
+    for (const [m, at] of seats) {
+      at.forEach((k, n) => { const a = a0 + (k * Math.PI) / 4; o.position.set(Math.cos(a) * r, up + Math.sin(a) * r - 2.2, 0); o.scale.set(1.8, 1.8, 2); o.updateMatrix(); m.setMatrixAt(n, o.matrix); });
+      m.instanceMatrix.needsUpdate = true;
+    }
+  });
+  return stand(g, x, z, turn, r * 1.2, 4);
+}
+
+// Nature, scattered like trees: several shapes standing in the same places.
+function layered(n, layers, o) {
+  const was = seed;
+  let last = null;
+  for (const [geometry, color] of layers) { seed = was; last = scatter(n, geometry, mat(color), o); }
+  return last;
+}
+/** Palms, pines, bushes and mushrooms, n of them, with { area, size, color }. Call after ground and water. */
+export const palms = (n = 20, o = {}) => layered(n, [
+  [once("palm", () => new THREE.CylinderGeometry(0.22, 0.38, 5.2, 6).translate(0, 2.6, 0).rotateZ(0.12)), o.trunk ?? "#8a6a45"],
+  [once("fronds", () => new THREE.ConeGeometry(3, 1.3, 7).translate(0.62, 5.6, 0)), o.color ?? "#3f9a4a"],
+], o);
+export const pines = (n = 30, o = {}) => layered(n, [
+  [once("pine", () => new THREE.CylinderGeometry(0.2, 0.3, 1.6, 6).translate(0, 0.8, 0)), o.trunk ?? "#5a3b22"],
+  ...[[1.9, 2.6, 2.4], [1.4, 2.2, 3.8], [0.9, 1.8, 5]].map(([r, h, y], k) => [once("pine" + k, () => new THREE.ConeGeometry(r, h, 8).translate(0, y, 0)), o.color ?? "#24593b"]),
+], o);
+export const bushes = (n = 40, o = {}) => scatter(n, once("bush", () => new THREE.IcosahedronGeometry(1.1, 0).scale(1, 0.7, 1).translate(0, 0.6, 0)), mat(o.color ?? "#4f8f3a"), o);
+export const mushrooms = (n = 30, o = {}) => layered(n, [
+  [once("stem", () => new THREE.CylinderGeometry(0.22, 0.28, 0.9, 6).translate(0, 0.45, 0)), "#f1ead8"],
+  [once("cap", () => new THREE.SphereGeometry(0.7, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 0.85, 0)), o.color ?? "#d8382f"],
+], { size: [0.8, 1.8], ...o });
+
 // Agent Galaxy asks for the land as shapes (land.ts): corners, faces, colours, glow and where copies stand, with the
 // land's mood. Data only, nothing of this world's code goes with it. Stars, falling rain, the sun and moon, moving
 // smoke and cars stay home: the galaxy draws its own from the mood. Shapes of one colour are merged into one (s), so a
@@ -1068,15 +1441,20 @@ function land() {
     const glows = m.isMeshBasicMaterial ? (isModel ? 0 : 1.2) : e && m.emissiveIntensity >= 0.3 && e.r + e.g + e.b > 0 ? Math.min(4, m.emissiveIntensity) : 0;
     const look = { c: "#" + (glows && e ? e : isModel && m.map ? colourOf(m) : o.userData.tone ?? m.color).getHexString(), o: m.transparent ? m.opacity : undefined, e: glows || undefined };
     const index = o.geometry.index?.array, count = o.isInstancedMesh ? o.count : 1, one = new THREE.Matrix4(), v = new THREE.Vector3();
+    // Riding a mover: its corners go round the mover's spot, and the galaxy moves them.
+    let rider = o;
+    while (rider && rider.userData.mover === undefined) rider = rider.parent;
+    const a = rider?.userData.mover, place = rider ? rider.matrixWorld.clone().invert().multiply(o.matrixWorld) : o.matrixWorld;
+    if (rider) look.a = a;
     const own = () => {
       const p = [];
-      for (let i = 0; i < at.count; i++) { o.getVertexPosition(i, v).applyMatrix4(o.matrixWorld); p.push(v.x, v.y, v.z); }
+      for (let i = 0; i < at.count; i++) { o.getVertexPosition(i, v).applyMatrix4(place); p.push(v.x, v.y, v.z); }
       parts.push({ p: p.map(to(100)), i: index ? Array.from(index) : undefined, ...look });
     };
     if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
     const box = o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld);
-    const wide = !o.isInstancedMesh && Math.max(-box.min.x, box.max.x, -box.min.z, box.max.z) >= SIZE * 0.45;
-    const key = look.c + look.o + look.e, corners = index ? index.length : at.count;
+    const wide = !rider && !o.isInstancedMesh && Math.max(-box.min.x, box.max.x, -box.min.z, box.max.z) >= SIZE * 0.45;
+    const key = look.c + look.o + look.e + "@" + a, corners = index ? index.length : at.count;
     // Copies of one shape in one look (every lit window) join into one part, 3000 copies at most.
     if (o.isInstancedMesh) {
       for (let n = 0; n < count; n++) {
@@ -1089,13 +1467,13 @@ function land() {
           parts.push(into);
         }
         o.getMatrixAt(n, one);
-        into.m.push(...one.premultiply(o.matrixWorld).elements.map(to(1000)));
+        into.m.push(...one.premultiply(place).elements.map(to(1000)));
       }
       return;
     }
     if (wide) return own();
     {
-      one.copy(o.matrixWorld);
+      one.copy(place);
       let into = merged.get(key);
       if (!into || into.p.length / 3 + at.count > MERGE || into.i.length + corners > 100000) {
         into = { p: [], i: [], ...look, s: true };
@@ -1107,7 +1485,10 @@ function land() {
       for (let i = 0; i < corners; i++) into.i.push(base + (index ? index[i] : i));
     }
   });
-  return { parts: parts.slice(0, 300), mood: air ? { ...air, smoke: chimneys, cars: flying } : undefined, solid: solid.includes(1) ? solidGrid() : undefined };
+  return {
+    parts: parts.slice(0, 300), mood: air ? { ...air, smoke: chimneys, cars: flying } : undefined, solid: solid.includes(1) ? solidGrid() : undefined,
+    moves: movers.length ? movers : undefined, hop: hop || undefined, chimes: chimes.length ? chimes : undefined, ride: stop ?? undefined,
+  };
 }
 addEventListener("message", (e) => {
   if (e.source !== parent || e.data?.agentworld !== true || e.data.ask !== "land" || !made) return;

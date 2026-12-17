@@ -80,3 +80,14 @@ test("a lapsed payment stops getting keys", async () => {
   const license = await grant(conf, "short", 1, Date.now() - 2 * 86400_000);
   expect((await call("/lease", { json: { license } })).res.status).toBe(402);
 });
+
+test("a flood of lease guesses from one address is held off before it writes, apart from sign-in", async () => {
+  const { conf, call } = await boot();
+  const seen = new Map<string, number>();
+  conf.AUTH_LIMIT = { limit: async ({ key }) => { const n = (seen.get(key) ?? 0) + 1; seen.set(key, n); return { success: n <= 10 }; } };
+  for (let i = 0; i < 10; i++) expect((await call("/lease", { json: { license: `guess-${i}` } })).res.status).toBe(402);
+  expect((await call("/lease", { json: { license: "guess-10" } })).res.status).toBe(429);
+  expect((await metrics(conf, [])).refused24).toBe(10);
+  // Its own count: the guesses didn't spend the admin's sign-ins.
+  expect((await call("/do/login", { form: { email: ADMIN, password: "wrong wrong wrong" } })).res.status).toBe(303);
+});
