@@ -70,7 +70,7 @@ export default {
     if (duel && !env.DUEL) return new Response("no duels here", { status: 503 });
     if (duel && env.DUEL) return env.DUEL.get(env.DUEL.idFromName(`${room}:duel`)).fetch(new Request(req, { headers }));
     // Knowing the party's code isn't being in it: eqosys's start ticket says this account was in the party that started
-    // this room. The Region lets a newcomer in only on it, and remembers them after (a ticket lasts ten minutes).
+    // this room. The Region lets nobody in without it; a ticket lasts ten minutes, and the page asks the party for another.
     if (env.GUESTS === "1" || await inParty(url.searchParams.get("ticket"), who.uid, room, env)) headers.set(MEMBER_HEADER, "1");
     // One room per party: where each of them stands is in their pose, not in the room's name.
     return env.REGION.get(env.REGION.idFromName(`${room}:party`)).fetch(new Request(req, { headers }));

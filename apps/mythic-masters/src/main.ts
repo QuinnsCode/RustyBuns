@@ -102,7 +102,7 @@ import { FORAGE_MEND } from "./world/nature.ts";
 import { Online, roomCode, uid } from "./net/online.ts";
 import { COOP_MS, HURT_FULL } from "./net/party.ts";
 import { COLOURS, css as hueCss, firstColour, wornColour } from "./world/hues.ts";
-import { invitedBy, joinParty, openParty, partyCode, signInToJoin } from "./net/lobby.ts";
+import { freshTicket, invitedBy, joinParty, openParty, partyCode, signInToJoin } from "./net/lobby.ts";
 import type { Friend } from "./world/view.ts";
 import { ARENA, foeOf, head, held as holding, HZ, IDLE, swingPhase, warning, type Fighter, type Input, type Match } from "./sim.ts";
 import { lockCamera, sideTurn } from "./lock-camera.ts";
@@ -266,6 +266,7 @@ const fights: { who: string; den: string; c: string; lv?: number; won?: boolean;
 const lairHurt = new Map<string, Map<string, number>>();
 const online = room ? new Online(room, {
   onChange: () => drawTogether(),
+  ticket: freshTicket,
   opened: () => world.opened(),
   posed: () => world.pose(), // a den or contract taken mid-frame is checked where you stand now, not a frame ago
   onDen: (den, who, c) => { fights.push({ who, den, c }); fights.splice(0, fights.length - 8); world.friendMet(den, who, c); },
