@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { launchChrome, load, openTab, startVite, waitFor } from "../../../scripts/chrome.ts";
 import { newTour } from "../src/tour.ts";
 
-setDefaultTimeout(240_000); // Vite bundles the page cold, then three of the tour's venues load in software WebGL
+setDefaultTimeout(240_000); // slow: Vite bundles the page cold, then three of the tour's venues load in software WebGL
 
 let chrome: Awaited<ReturnType<typeof launchChrome>>;
 let vite: Awaited<ReturnType<typeof startVite>>;
@@ -20,8 +20,13 @@ afterAll(() => { chrome?.stop(); vite?.stop(); });
 type Tour = { cash: number; booked: string; nights: number; settled: boolean };
 type Saved = { cash: number; nights: { level: string; pay: number; fine: number }[] };
 
-async function open() {
+/** A tab in its own browser context; `booked` seeds a saved tour before the page's scripts run, so the venue loads once. */
+async function open(booked?: string) {
   const tab = await openTab(chrome.cdp, { w: 1000, h: 640 }, false, true);
+  if (booked) {
+    const save = JSON.stringify(JSON.stringify({ ...newTour(), booked }));
+    await tab.call("Page.addScriptToEvaluateOnNewDocument", { source: `localStorage.getItem("load-in.tour") || localStorage.setItem("load-in.tour", ${save})` });
+  }
   const page = <T>(expr: string) => tab.eval<T>(`(async () => (${expr}))()`);
   const go = async (path = "/") => {
     await load(chrome.cdp, tab, new URL(path, vite.url).href, 0);
@@ -68,19 +73,18 @@ test("a night on tour: doors from the keyboard settle it, the strike runs late, 
   await waitFor(p.tab, "home base after the truck shuts", `loadIn.state().phase === "menu"`, 10_000);
   expect(await p.page<string>(`document.querySelector("details.home").textContent`)).toContain(`$${late.fine} fine`);
   expect(p.errors()).toEqual([]);
+  await p.tab.close();
 });
 
-test("the festival and the amphitheatre settle their nights from Enter too", async () => {
-  const p = await open();
-  for (const booked of ["festival", "amphitheatre"]) {
-    await p.go();
-    await p.page(`localStorage.setItem("load-in.tour", ${JSON.stringify(JSON.stringify({ ...newTour(), booked }))})`);
-    await p.go();
-    expect(await p.tour()).toMatchObject({ booked, nights: 0 });
-    await p.page("loadIn.start()");
-    await p.press("Enter", "Enter");
-    expect(await p.tour()).toMatchObject({ nights: 1, settled: true });
-    expect((await p.saved()).nights.at(-1)?.level).toBe(booked);
-  }
+// One venue a test, each in its own tab closed after: a tab left open keeps rendering in software WebGL and slows the next.
+test.each(["festival", "amphitheatre"])("the %s settles its night from Enter too", async (booked) => {
+  const p = await open(booked);
+  await p.go();
+  expect(await p.tour()).toMatchObject({ booked, nights: 0 });
+  await p.page("loadIn.start()");
+  await p.press("Enter", "Enter");
+  expect(await p.tour()).toMatchObject({ nights: 1, settled: true });
+  expect((await p.saved()).nights.at(-1)?.level).toBe(booked);
   expect(p.errors()).toEqual([]);
+  await p.tab.close();
 });
