@@ -10,6 +10,8 @@ import { bind } from "./bindings.ts";
 /** How long crouch is held before it becomes prone. */
 export const PRONE_HOLD_MS = 450;
 
+export type PadFor = "camper" | "props" | "ranger" | "none";
+
 export class Controls {
   yaw = 0;
   pitch = 0;
@@ -18,7 +20,17 @@ export class Controls {
   /** In a round: only then do keys count, and only then is Tab kept from moving focus. */
   private _active = false;
   get active() { return this._active; }
-  set active(v: boolean) { this._active = v; if (this.pad) this.pad.style.display = v ? "block" : "none"; }
+  set active(v: boolean) { this._active = v; this.showPad(); }
+  /** Which phone buttons this moment has: a camper's, a prop hunter's, a ranger's, or none (a map, a card, spectating). */
+  private _pad: PadFor = "none";
+  get padFor() { return this._pad; }
+  set padFor(k: PadFor) { if (k !== this._pad) { this._pad = k; this.showPad(); } }
+  private showPad() {
+    if (!this.pad) return;
+    const on = this._active && this._pad !== "none";
+    this.pad.style.display = on ? "block" : "none";
+    for (const b of this.pad.querySelectorAll<HTMLElement>("[data-for]")) b.style.display = b.dataset.for!.split(" ").includes(this._pad) ? "flex" : "none";
+  }
   /** Phones: left thumb stick, drag the right to look, buttons for the keys. */
   touch = false;
   private pad?: HTMLElement;
@@ -87,25 +99,28 @@ export class Controls {
     const end = (e: TouchEvent) => { for (const t of e.changedTouches) if (t.identifier === sid) { sid = -1; this.stick = { x: 0, y: 0 }; knob.style.transform = ""; } };
     zone.addEventListener("touchend", end); zone.addEventListener("touchcancel", end);
 
-    const btn = (label: string, right: number, bottom: number, size: number, on: (el: HTMLElement) => void) => {
+    const btn = (label: string, right: number, bottom: number, size: number, on: (el: HTMLElement) => void, who = "camper props ranger") => {
       const b = document.createElement("div");
       b.textContent = label;
+      b.dataset.for = who;
       b.style.cssText = css + `right:calc(${right}px + env(safe-area-inset-right));bottom:calc(${bottom}px + env(safe-area-inset-bottom));width:${size}px;height:${size}px`;
       b.addEventListener("touchstart", (e) => { e.preventDefault(); on(b); }, { passive: false });
       pad.append(b); return b;
     };
     btn("Run", 18, 24, 64, (b) => { this.runBtn = !this.runBtn; b.style.background = this.runBtn ? "rgba(120,200,90,.8)" : "rgba(20,24,30,.55)"; });
-    const crouchBtn = btn("Crouch", 92, 24, 64, (b) => { this.crouchToggle = !this.crouchToggle; this.crouchDownAt = performance.now(); b.style.background = this.crouchToggle ? "rgba(120,200,90,.8)" : "rgba(20,24,30,.55)"; });
+    const crouchBtn = btn("Crouch", 92, 24, 64, (b) => { this.crouchToggle = !this.crouchToggle; this.crouchDownAt = performance.now(); b.style.background = this.crouchToggle ? "rgba(120,200,90,.8)" : "rgba(20,24,30,.55)"; }, "camper props");
     const crouchUp = () => { this.crouchDownAt = 0; };
     crouchBtn.addEventListener("touchend", crouchUp); crouchBtn.addEventListener("touchcancel", crouchUp);
-    const climb = btn("Climb", 150, 24, 64, () => { this.climbBtn = true; climb.style.background = "rgba(120,200,90,.8)"; });
+    const climb = btn("Climb", 166, 24, 64, () => { this.climbBtn = true; climb.style.background = "rgba(120,200,90,.8)"; }, "camper props");
     const climbUp = () => { this.climbBtn = false; climb.style.background = "rgba(20,24,30,.55)"; };
     climb.addEventListener("touchend", climbUp); climb.addEventListener("touchcancel", climbUp);
     btn("Map", 18, 98, 56, () => this.pressed.add("KeyM"));
     btn("Cam", 84, 98, 56, () => this.pressed.add("KeyV"));
-    btn("Light", 18, 164, 56, () => this.pressed.add("KeyF"));
-    btn("Call", 84, 164, 56, () => this.pressed.add("KeyQ"));
-    btn("Hide", 150, 98, 56, () => this.pressed.add("KeyE"));
+    btn("Light", 92, 24, 64, () => this.pressed.add("KeyF"), "ranger");
+    btn("Call", 166, 24, 64, () => this.pressed.add("KeyQ"), "ranger");
+    btn("Hide", 150, 98, 56, () => this.pressed.add("KeyE"), "props");
+
+    this.showPad();
 
     // Drag anywhere else on the view to look.
     let lid = -1, lx = 0, ly = 0;

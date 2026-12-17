@@ -8,7 +8,7 @@ import { UPDATE_TEXT, pv, updateNotice } from "@rustybuns/util/protocol";
 import { LanReply, MatchReply, PROTOCOL, ParksReply, STORE_URL } from "../api.ts";
 import { allAsks, askBlocked, askText, parseAsk, radioGrid, RADIO, type Ask, type Clue } from "../clues.ts";
 import { BODIES, HATS, HUNT, PANTS, SHIRTS, SKINS, circleAt, closed, disguiseFor, dropOk, outside, parseLook, randomLook, type BotLevel, type Look, type Mode, type Msg, type View } from "../hunt/game.ts";
-import { step, wrap, type Body } from "../hunt/sim.ts";
+import { seenFrom, step, wrap, type Body } from "../hunt/sim.ts";
 import { PARKS, ZONES, loadZoneData, zoneById, zoneLoaded, zonesFor, type Zone } from "../zones/zone.ts";
 import { REGIONS } from "@rustybuns/terrain";
 import { describe } from "../weather.ts";
@@ -281,6 +281,8 @@ Reflect.set(window, "parkHideSeek", { start: jump, state: () => view && { phase:
   turn: (rad: number) => { controls.yaw += rad; },
   /** Drop in at (x, y), in metres from the zone's middle, as clicking the drop map does. */
   drop: (x: number, y: number) => send({ t: "drop", x, y }),
+  /** A solo round only: end this phase now (drop → hide → hunt → results), to reach a later one without waiting. */
+  skip: () => { if (session instanceof LocalSession) session.hunt.endsAt = Date.now(); },
   /** Forget the tutorial was done in this browser, so the next Play runs it again. */
   forgetTutorial: coach.forget,
   poster: (t: Tod) => paintPoster(t) });
@@ -510,11 +512,19 @@ function renderResults(v: View) {
     const rows = [...r.results].sort((a, b) => b.points - a.points).map((x) => {
       const catches = (x.points - (x.bigfoot ? HUNT.bigfootPoints : 0)) / HUNT.catchPoints;
       const what = (x.bigfoot ? "found Bigfoot! · " : "") + (x.role === "ranger" ? `ranger · ${catches} caught` : x.caughtAt === null ? "camped out!" : `caught after ${Math.round((x.caughtAt - r.huntStartedAt) / 1000)} s`);
-      return `<tr><td>${esc(nameOf(v, x.id))}${x.id === v.me ? " (you)" : ""}</td><td>${what}</td><td>+${x.points}</td></tr>`;
+      const total = v.players.find((p) => p.id === x.id)?.score ?? x.points;
+      return `<tr><td>${esc(nameOf(v, x.id))}${x.id === v.me ? " (you)" : ""}</td><td>${what}</td><td>+${x.points}</td><td class="total">${total}</td></tr>`;
     }).join("");
+    // Who took the round, in one line: Bigfoot decides it, else whether any camper lasted.
+    const campers = r.results.filter((x) => x.role !== "ranger"), free = campers.filter((x) => x.caughtAt === null).length;
+    const finder = r.results.find((x) => x.bigfoot);
+    const verdict = finder ? `${finder.role === "ranger" ? "Rangers" : "Campers"} win: ${esc(nameOf(v, finder.id))} found Bigfoot`
+      : free > 0 ? `Campers win: ${free} of ${campers.length} camped out` : "Rangers win: every camper caught";
+    const secs = Math.max(0, Math.ceil((v.endsAt - serverNow()) / 1000));
+    const next = r.n + 1 < r.total ? `Round ${r.n + 2} of ${r.total} in ${secs} s` : `Final standings in ${secs} s`;
     // The card is a ranger's citation: a permit number for the zone and round, and your outcome stamped across its foot.
     const stamp = !mine ? "Round closed" : mine.bigfoot ? "Found Bigfoot" : mine.role === "ranger" ? "On patrol" : mine.caughtAt === null ? "Camped out" : "Caught";
-    html = `${awardHtml(z.data.name, stamp)}${permitHead(`${v.zone}:${r.n}`)}<h3>Round ${r.n + 1}: ${esc(z.data.name)}</h3><table>${rows}</table><p class="note">Next round in a few seconds…</p>${stampHtml(stamp)}`;
+    html = `${awardHtml(z.data.name, stamp)}${permitHead(`${v.zone}:${r.n}`)}<h3>Round ${r.n + 1}: ${esc(z.data.name)}</h3><p class="verdict">${verdict}</p><table><tr class="head"><th></th><th></th><th>Round</th><th>Match</th></tr>${rows}</table><p class="note">${next}</p>${stampHtml(stamp)}`;
   } else if (v.phase === "over") {
     const rank = [...v.players].sort((a, b) => b.score - a.score);
     html = `${awardHtml(zoneById(v.zone).data.name, "Park closed")}${permitHead(`${v.zone}:final`)}<h3>${esc(rank[0]?.name ?? "")} wins!</h3><table>${rank.map((p, i) => `<tr><td>${i + 1}. ${esc(p.name)}${p.id === v.me ? " (you)" : ""}</td><td></td><td>${p.score}</td></tr>`).join("")}</table>
@@ -664,6 +674,8 @@ function frame() {
     if (v.phase === "hunt" || v.phase === "results") learnt.hunted = true;
   }
   const playing = !!you && you.caughtAt === null && (v.phase === "hunt" || (v.phase === "hide" && !ranger));
+  // A phone's buttons: only the ones you can use, and none over the drop map, the radio map or the results card.
+  controls.padFor = !playing || mapOpen ? "none" : ranger ? "ranger" : v.mode === "props" ? "props" : "camper";
   if (playing) {
     const key = `${r.id}:${ranger && v.phase === "hunt" ? "out" : "in"}`;
     // The host echoes where it last accepted us. If that's nowhere we've been
@@ -781,9 +793,18 @@ function hud(v: View, z: Zone, now: number) {
   if (ranger && v.phase === "hunt") {
     const last = [...r.cues].reverse().find((c) => c.kind === "call" && c.by === v.me);
     const cd = last ? HUNT.callCooldownSecs * 1000 - (now - last.at) : 0;
-    call = cd > 0 ? ` · call ready in ${Math.ceil(cd / 1000)} s` : " · call ready (Q)";
+    call = cd > 0 ? ` · call ready in ${Math.ceil(cd / 1000)} s` : ` · call ready${controls.touch ? "" : " (Q)"}`;
   }
-  $("role").textContent = !you ? "Watching" : ranger ? `Park ranger${call}` : you.caughtAt != null ? "Caught" : you.disguise ? `Camper · a ${you.disguise.kind}` : body?.crouch ? (z.bushAt(body.x, body.y) ? "Camper · hidden in a bush" : "Camper · crouching") : "Camper";
+  // A ranger counts who's still hiding; a camper reads how far off they could be spotted, by the host's own rule.
+  const campers = v.players.length - r.rangers.length;
+  const count = v.phase === "hunt" ? ` · ${campers - r.out.length} of ${campers} campers hiding` : "";
+  let seen = "";
+  if (you?.role === "camper" && you.caughtAt == null && body && !you.disguise) {
+    const s = seenFrom(z, r.sky, { x: body.x, y: body.y, crouch: body.crouch, prone: body.prone, climb: you.climbAt != null });
+    seen = ` · seen from ${Math.round(s.open)} m${s.torch != null && s.torch > s.open + 1 ? `, ${Math.round(s.torch)} m in a flashlight` : ""}`;
+  }
+  const how = you?.climbAt != null ? "up a tree" : body?.prone ? (z.bushAt(body.x, body.y) ? "flat in a bush" : "lying flat") : body?.crouch ? (z.bushAt(body.x, body.y) ? "hidden in a bush" : "crouching") : "";
+  $("role").textContent = !you ? "Watching" : ranger ? `Park ranger${count}${call}` : you.caughtAt != null ? "Caught" : you.disguise ? `Camper · a ${you.disguise.kind}` : `Camper${how ? ` · ${how}` : ""}${seen}`;
   $("stamina").style.width = `${Math.round((body?.stamina ?? 1) * 100)}%`;
   const hints = ranger
     ? "<kbd>Q</kbd> call · <kbd>F</kbd> light · <kbd>M</kbd> radio"
@@ -802,8 +823,7 @@ function hud(v: View, z: Zone, now: number) {
   const feed = v.log.slice(-4).map((l) => `<li>${esc(l)}</li>`).join("");
   if ($("feed").innerHTML !== feed) $("feed").innerHTML = feed;
   const scores = [...v.players].sort((a, b) => b.score - a.score).map((p) => {
-    const a = r.others.find((o) => o.id === p.id) ?? (p.id === v.me ? you : null);
-    return `<li class="${a && a.caughtAt !== null ? "out" : ""}"><span>${r.rangers.includes(p.id) ? "★ " : ""}${esc(p.name)}</span><b>${p.score}</b></li>`;
+    return `<li class="${r.out.includes(p.id) ? "out" : ""}"><span>${r.rangers.includes(p.id) ? "★ " : ""}${esc(p.name)}</span><b>${p.score}</b></li>`;
   }).join("");
   if ($("scores").innerHTML !== scores) $("scores").innerHTML = scores;
 }
