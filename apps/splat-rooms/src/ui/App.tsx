@@ -20,7 +20,7 @@ export const randomPlayable = (scenes: SceneSummary[], not?: string) => {
   return any[Math.floor(Math.random() * any.length)]?.id ?? null;
 };
 
-export function App(_: { netPath?: string }) {
+export function App() {
   const [scenes, setScenes] = useState<SceneSummary[] | null>(null);
   const [dir, setDir] = useState("");
   const [error, setError] = useState<string | null>(null);

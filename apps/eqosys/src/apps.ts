@@ -99,8 +99,15 @@ export const ourApp = (id: unknown) => APPS.find((a) => a.id === id);
 
 /** codeSplitter, where New game makes a repo from the starter game (its /?starter=<id>&title=<name> asks, then POST /api/github/starter). */
 export const CODESPLITTER = ourApp("codesplitter")?.origins[0] ?? "https://codesplitter.notryanquinn.workers.dev";
-/** A new game's repo from the starter, under this id and name, signed in to codeSplitter with eqosys. */
-export const starterUrl = (id: string, name?: string) => `${CODESPLITTER}/?${new URLSearchParams({ starter: id, ...(name ? { title: name } : {}), signin: "eqosys" })}`;
+/** The codeSplitter this eqosys sends makers to: CODESPLITTER_URL when it is set (one on this machine), else the live one. */
+export const codeSplitterAt = (conf: { CODESPLITTER_URL?: string }) => conf.CODESPLITTER_URL?.replace(/\/+$/, "") || CODESPLITTER;
+/** A new game's repo from the starter, under this id and name, signed in to codeSplitter (at `at`) with eqosys. */
+export const starterUrl = (id: string, name?: string, at = CODESPLITTER) => `${at}/?${new URLSearchParams({ starter: id, ...(name ? { title: name } : {}), signin: "eqosys" })}`;
+/** A game's id made from its name, as New game does when only a name is given: "Moon Golf!" is moon-golf. Empty when too little is left. */
+export const idFromName = (name: string) => {
+  const id = name.normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40).replace(/^-+|-+$/g, "");
+  return id.length >= 3 ? id : "";
+};
 /** Whether a token's app is a studio's own game (a listing, listings.ts): not eqosys's own page and not one of ours here. */
 export const studioGame = (app: string) => app !== HOME && !ourApp(app);
 

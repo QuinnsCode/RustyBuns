@@ -192,6 +192,21 @@ function inside(root: string, rel: string) {
   if (!p.startsWith(resolve(root) + sep)) throw new Error(`${rel} is outside ${root}`);
   return p;
 }
+/** Why a list can't be the presets (the editor's rules, for its saves and for a workspace's file), or null. */
+function presetsProblem(list: unknown): string | null {
+  if (!Array.isArray(list) || !list.length) return "keep at least one preset";
+  if (!list.every((p) => isRecord(p) && typeof p.prefix === "string" && isRecord(p.options) && isRecord(p.size) && (p.retexture === undefined || isRecord(p.retexture)))) return "a preset is missing its prefix, options or size";
+  const presets = list as Preset[], prefixes = presets.map((p) => p.prefix);
+  if (!prefixes.includes("")) return "keep the Default preset (empty prefix): it catches every unlabelled image";
+  const dupe = prefixes.find((p, i) => prefixes.indexOf(p) !== i);
+  if (dupe !== undefined) return `two presets use the prefix "${dupe}"`;
+  for (const p of presets) {
+    if (typeof p.label !== "string" || !p.label.trim()) return "every preset needs a name";
+    const bad = checkPreset(p).filter((m) => !isWarning(m));
+    if (bad.length) return `${p.label}: ${bad[0]}`;
+  }
+  return null;
+}
 let seq = 0;
 const newId = () => `${Date.now().toString(36)}${(seq++).toString(36)}`;
 
@@ -224,8 +239,10 @@ export class Workspace {
     for (const d of [INBOX, join(INBOX, SENT), RAW, READY]) mkdirSync(this.path(d), { recursive: true });
     const pf = Bun.file(this.path(PRESETS));
     if (await pf.exists()) {
-      const list = await pf.json().catch(() => null);
-      if (Array.isArray(list) && list.length) this.presets = list;
+      // A shared or downloaded workspace's presets are held to the editor's rules, or the starters stand.
+      const list: unknown = await pf.json().catch(() => null), why = presetsProblem(list);
+      if (why) console.warn(`[meshy-studio] ${PRESETS} isn't used: ${why}`);
+      else this.presets = list as Preset[];
     } else {
       await Bun.write(pf, JSON.stringify(STARTER_PRESETS, null, 2) + "\n");
     }
@@ -1178,16 +1195,9 @@ export class Workspace {
 
   /** Replace the presets (the editor saves through here). Unsent cards whose preset went away fall back to Default. */
   async setPresets(list: Preset[]) {
-    if (!Array.isArray(list) || !list.length) throw new Error("keep at least one preset");
+    const why = presetsProblem(list);
+    if (why) throw new Error(why);
     const prefixes = list.map((p) => p.prefix);
-    if (!prefixes.includes("")) throw new Error("keep the Default preset (empty prefix): it catches every unlabelled image");
-    const dupe = prefixes.find((p, i) => prefixes.indexOf(p) !== i);
-    if (dupe !== undefined) throw new Error(`two presets use the prefix "${dupe}"`);
-    for (const p of list) {
-      if (!p.label?.trim()) throw new Error("every preset needs a name");
-      const bad = checkPreset(p).filter((m) => !isWarning(m));
-      if (bad.length) throw new Error(`${p.label}: ${bad[0]}`);
-    }
     this.presets = list;
     await Bun.write(this.path(PRESETS), JSON.stringify(list, null, 2) + "\n");
     for (const j of this.jobs.values()) {
