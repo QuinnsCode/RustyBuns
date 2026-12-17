@@ -36,6 +36,17 @@ test("a maker asks us to host their game, changes it, and only the super admin s
   const { to } = await call("/do/new-game", { form: { starter: "comet-cup", title: "Comet Cup" }, cookie: cy.cookie });
   expect(to).toMatch(/\?starter=comet-cup&title=Comet\+Cup&signin=eqosys$/);
   expect((await studiosOf(conf, cy.me.id)).map((s) => s.kind)).toEqual(["solo"]);
+  // The form asks only for a name: the id is made from it. Too short a name, or one another studio's game has, says so on the form.
+  expect(making).not.toContain('name="starter"');
+  const solo = (await studiosOf(conf, cy.me.id))[0]!.id, named = (title: string) => call("/do/new-game", { form: { studio: solo, title }, cookie: cy.cookie });
+  expect((await named("Moon Golf!")).to).toMatch(/\?starter=moon-golf&title=Moon\+Golf%21&signin=eqosys$/);
+  expect((await named("?!")).to).toBe("/?tab=studio&new=1&e=newgame");
+  const di = await signUp("Di", "di@example.com");
+  expect((await call("/do/new-game", { form: { title: "Comet Cup" }, cookie: di.cookie })).to).toBe("/?tab=studio&new=1&e=newtaken");
+  // An eqosys with CODESPLITTER_URL set (one on this machine) sends New game there, not to the live codeSplitter.
+  conf.CODESPLITTER_URL = "http://localhost:4810";
+  expect((await named("Moon Golf")).to).toBe("http://localhost:4810/?starter=moon-golf&title=Moon+Golf&signin=eqosys");
+  delete conf.CODESPLITTER_URL;
 
   // Her own studio and game: New game opens in the studio, and the game offers both ways to ship, with the Qollab line.
   await call("/do/studio-make", { form: { name: "Ada Works", kind: "solo" }, cookie: ada.cookie });

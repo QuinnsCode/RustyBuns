@@ -127,15 +127,19 @@ always-busy room on Cloudflare is $4. The same run on Linux is [#4084](https://g
 3. **"Want us to host your game? Talk with us"** ([#6701](https://github.com/QuinnsCode/RustyBuns/issues/6701)). It's one
    table and one form, and it tells us whether hosting is worth building.
 4. **"Make an app in the eqoverse"** ([#6702](https://github.com/QuinnsCode/RustyBuns/issues/6702)), after 1 and 3.
-5. **Deploy into your own Cloudflare, and Qollab sold alone** ([#3978](https://github.com/QuinnsCode/RustyBuns/issues/3978)).
-6. **The office inside codeSplitter** ([#3423](https://github.com/QuinnsCode/RustyBuns/issues/3423)), so a maker can hire
+5. **The whole loop, walked as a new maker and kept walking** (done 2026-12-16, below). Every break on the way fixed, and
+   one journey test that goes from New game to a friends' party through the real eqosys and the real codeSplitter.
+6. **Deploy into your own Cloudflare, and Qollab sold alone** ([#3978](https://github.com/QuinnsCode/RustyBuns/issues/3978)),
+   with the Ship door's "Deploy to my own Cloudflare" opening the maker's own repo ([#8164](https://github.com/QuinnsCode/RustyBuns/issues/8164)).
+7. **The office inside codeSplitter** ([#3423](https://github.com/QuinnsCode/RustyBuns/issues/3423)), so a maker can hire
    agents from a browser instead of our Mac.
-7. **Many games on one box, run on Linux** ([#4084](https://github.com/QuinnsCode/RustyBuns/issues/4084), a manual run). The
+8. **Many games on one box, run on Linux** ([#4084](https://github.com/QuinnsCode/RustyBuns/issues/4084), a manual run). The
    deploy already packs several apps on one server (`targets.box.apps`, #5515).
 
 Done since 11-08: new game from a template (#4053), the shelf (#4054), the Library listing design and build (#4055, #4075), the one-box
 measurement (#4056), the shared box host (#4083, #5515), and order items 1 to 4: Sign in with eqosys (#6700), each
-product shows the next step (#6703), the hosting interest list (#6701) and "Make an app in the eqoverse" (#6702).
+product shows the next step (#6703), the hosting interest list (#6701) and "Make an app in the eqoverse" (#6702); and
+item 5, the whole loop walked as a new maker with its breaks fixed and a journey test that keeps it so (2026-12-16).
 
 ## Overnight 2026-11-30: calls that stand
 
@@ -198,3 +202,32 @@ Park Hide & Seek build in a simulator (rustybuns-manual#15), and deploy eqosys a
 [#6995](https://github.com/QuinnsCode/RustyBuns/issues/6995) (small labels in a starter repo),
 [#7032](https://github.com/QuinnsCode/RustyBuns/issues/7032) (preview panel at three widths) and
 [#6654](https://github.com/QuinnsCode/RustyBuns/issues/6654) (the owner's boxes on local-first git).
+
+## Walk 2026-12-16: a new maker, from Home to a friends' party
+
+A fresh account walked the loop on this machine, nothing deployed: eqosys's dev server, and codeSplitter in-process
+beside it, signed in through that eqosys. Each step, what broke, and what it does now:
+
+| Step | What a new maker met | Now |
+| --- | --- | --- |
+| eqosys Home | **Want to make an app in the eqoverse?** opens the Studio tab with New game | the same |
+| Name it | New game asked first for "its id, like rocket-golf"; a name like "Moon Golf" failed the box. A bad one spoke of https origins | It asks for a name; the id is made from it. A short or taken name says so on the form |
+| Open in codeSplitter | The link always went to the live codeSplitter, so the loop couldn't be walked anywhere else | eqosys sends it to `CODESPLITTER_URL` when set (`VITE_CODESPLITTER_URL` under `bun run dev`) |
+| Signed in through eqosys | eqosys asks once: Continue to codeSplitter | the same (a person says yes to each app once) |
+| Pick a handle | Told "Sign in, then press New game on eqosys again" while signed in; after the handle, an empty profile, and the game never made | "Pick your handle, then Moon Golf is made", and the New game dialog opens right after |
+| An agent edits it | A token's commit lands | the same |
+| Ship, preview first | Ship opened on "the Worker and what it binds, with what `protect: true` keeps through destroy". The agent's commit, rightly, waits for her to read it, but the diff was the whole starter with its vendored tarballs, "cut short: read the rest in the repo" | Ship says what it does in plain words; the diff starts after the starter's own first commit, so she reads just the agent's change |
+| Listed on eqosys | The first real deploy fills in the listing's site; review lists it | the same, now tested through the real codeSplitter |
+| Friends get a party | Party, code, Ready, same room, saves | the same |
+
+`apps/qollab/test/full-circle.test.ts` walks all of it in one go: the real eqosys routes, codeSplitter in-process
+(sign-in, handle, starter, an agent token's commit, her approval, a preview with the deploy stood in for, the first real
+deploy's report with a refreshed token), then two players in headless Chrome. Left over: "Deploy to my own Cloudflare"
+still opens our monorepo's infra page, and a person can't click the loop through on one machine without a small server
+script ([#8164](https://github.com/QuinnsCode/RustyBuns/issues/8164)).
+
+### Walk it on this machine
+
+Run eqosys with `VITE_CODESPLITTER_URL=http://localhost:<port> bun run dev` in `apps/eqosys`, and serve codeSplitter's
+in-process app (`local()` in `apps/codesplitter/src/local.ts`) on that port with `EQOSYS_ISSUER` set to eqosys's dev address.
+eqosys's dev server lets a loopback app sign in (`LOOPBACK_RETURNS`). Never point either at a live service.

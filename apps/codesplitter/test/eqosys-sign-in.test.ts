@@ -114,3 +114,33 @@ describe("sign in with eqosys", () => {
     expect(start.status).toBe(404);
   });
 });
+
+// The page's own two functions, lifted out as the link above is: what landing in codeSplitter from eqosys's New game does.
+const lift = (name: string) => { const at = page.indexOf(`function ${name}(`); return page.slice(at, page.indexOf("\n}\n", at) + 2); };
+type Page = { session: { user: string | null; pick?: { email: string } }; location: { search: string; pathname: string; hash: string }; said: string[]; tidied: number; asked: string[]; opened: string[][]; onOpen?: () => void };
+function pageWith(p: Page) {
+  const parts = {
+    p, header() {}, route() {}, heldInvite: () => null, toast: (m: string) => p.said.push(m), starterDialog: (...a: string[]) => { p.opened.push(a); p.onOpen?.(); },
+    history: { replaceState: () => { p.tidied++; p.location.search = ""; } },
+    api: (path: string) => { p.asked.push(path); return Promise.reject(new Error("not found")); },
+  };
+  return new Function("parts", `const { p, header, route, heldInvite, toast, starterDialog, history, api } = parts; const location = p.location, session = p.session; const me = () => session.user;
+    ${lift("landHome")}${lift("starterLink")} return { landHome, starterLink };`)(parts) as { landHome(): void; starterLink(): boolean };
+}
+
+test("from eqosys's New game with no handle yet: picking one goes straight on to making the game, not to an empty profile", async () => {
+  const p: Page = { session: { user: null, pick: { email: "mo@example.com" } }, location: { search: "?starter=moon-golf&title=Moon+Golf", pathname: "/", hash: "" }, said: [], tidied: 0, asked: [], opened: [] };
+  const app = pageWith(p);
+  expect(app.starterLink()).toBe(true);
+  expect(p.said).toEqual(["Pick your handle, then Moon Golf is made."]);
+  expect(p.location.search).toBe("?starter=moon-golf&title=Moon+Golf");
+  // The handle claimed, the page lands: it asks whether that game is made yet, and with none, opens New game for it.
+  p.session.user = "mo-maker"; delete p.session.pick;
+  const shown = new Promise<void>((r) => { p.onOpen = r; });
+  app.landHome();
+  await shown;
+  expect([p.tidied, p.asked, p.opened, p.location.hash]).toEqual([1, ["/repos/mo-maker/moon-golf"], [["moon-golf", "Moon Golf"]], ""]);
+  // Any other landing goes home as before.
+  app.landHome();
+  expect(p.location.hash).toBe("#/u/mo-maker");
+});
