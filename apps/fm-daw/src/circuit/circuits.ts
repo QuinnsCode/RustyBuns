@@ -124,7 +124,8 @@ export function sockets(board: BoardId): Socket[] {
       out.push({ id, kind: "opamp", parts: [id], chip: p.chip ?? (units === 1 ? "TL071" : "TL072"), units, amps: mine });
     }
     if (p.kind === "C") out.push({ id: p.name, kind: "cap", parts: [p.name], farads: p.farads });
-    else if (p.kind === "R" && !p.name.startsWith("RV")) out.push({ id: p.name, kind: "res", parts: [p.name], ohms: p.ohms });
+    // A pot (RV) is a knob, and an output pad (RO, grit.tsx) is the box's Level knob on a real board: neither is a socket.
+    else if (p.kind === "R" && !/^R[VO]/.test(p.name)) out.push({ id: p.name, kind: "res", parts: [p.name], ohms: p.ohms });
     else if (p.kind === "D") {
       const key = [p.a, p.k].sort().join("|");
       const group = pairs.get(key);

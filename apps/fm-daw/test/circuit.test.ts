@@ -421,6 +421,8 @@ test("Q Grit's Gain knob spans the LM386's ×23 to ×200, and the chip's insides
   const ids = sockets("grit").map((s) => s.id);
   expect(ids.filter((id) => id.startsWith("U1"))).toEqual([]);
   expect(ids).toEqual(expect.arrayContaining(["C2", "C4", "R4"]));
+  // its output pad is the kit's Level knob, so not a part to swap either
+  expect(ids.filter((id) => id.startsWith("RO"))).toEqual([]);
 });
 
 test("a PT2399 reads its delay off the 2.2k and 50k pot on pin 6, and a second path to ground is refused", () => {
