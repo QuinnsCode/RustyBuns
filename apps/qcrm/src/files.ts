@@ -16,7 +16,7 @@
 
 import { check, obj, oneOf, opt, str } from "@rustybuns/util/guard";
 import { getRow } from "./crm.ts";
-import { error, json, readBody, type Env } from "./env.ts";
+import { bytesUpTo, error, json, parseJson, type Env } from "./env.ts";
 import type { Ctx } from "./orgs.ts";
 import { can, rank } from "./rbac.ts";
 import { emit } from "./webhooks.ts";
@@ -69,8 +69,11 @@ async function upload(req: Request, url: URL, max: number): Promise<{ entity: La
   const isJson = cleanType(req.headers.get("content-type")) === "application/json" && !url.searchParams.has("name");
   // JSON carries base64 (4 bytes per 3), so it may be a third bigger than the file it holds.
   if (declared > (isJson ? Math.ceil(max * 4 / 3) + 4096 : max)) return `too big: a file here is at most ${max >> 10} KB`;
+  // Read up to the cap and no further: a body sent without a length would otherwise be read whole first.
+  const body = await bytesUpTo(req, isJson ? Math.ceil(max * 4 / 3) + 4096 : max);
+  if (!body) return `too big: a file here is at most ${max >> 10} KB`;
   if (isJson) {
-    const b = check(JsonUpload, await readBody(req));
+    const b = check(JsonUpload, parseJson(new TextDecoder().decode(body), null));
     if (!b) return "send {entity, id, name, text} or {entity, id, name, base64}, or the bytes with ?entity=&id=&name=";
     const bytes = b.text !== undefined ? new TextEncoder().encode(b.text) : b.base64 !== undefined ? b64(b.base64) : null;
     if (!bytes) return "text or base64 (valid base64) is required";
@@ -78,7 +81,7 @@ async function upload(req: Request, url: URL, max: number): Promise<{ entity: La
   }
   const entity = url.searchParams.get("entity"), id = url.searchParams.get("id") ?? "", name = url.searchParams.get("name") ?? "";
   if (!LANES.some((l) => l === entity) || !ROW_ID.test(id) || !name) return `?entity= (${LANES.join(", ")}), ?id= and ?name= are required`;
-  return { entity: entity as Lane, id, name, type: cleanType(req.headers.get("content-type")), bytes: new Uint8Array(await req.arrayBuffer()) };
+  return { entity: entity as Lane, id, name, type: cleanType(req.headers.get("content-type")), bytes: body };
 }
 
 const shown = (f: FileRow) => ({ ...f, content: `/api/orgs/${f.org_id}/files/${f.id}/content` });

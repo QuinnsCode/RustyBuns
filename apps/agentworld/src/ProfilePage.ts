@@ -354,6 +354,27 @@ const ICONS = {
   cloud: ["M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"],
   pencil: ["M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z", "m15 5 4 4"],
   eyeOff: ["M10.7 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a13 13 0 0 1-1.7 2.7", "M6.6 6.6A13 13 0 0 0 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6", "M9.9 9.9a3 3 0 0 0 4.2 4.2", "m2 2 20 20"],
+  // The kit's placed parts and scatters (Lucide where it has one, else drawn in its style).
+  castle: ["M22 20v-9H2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2Z", "M18 11V4H6v7", "M15 22v-4a3 3 0 0 0-6 0v4", "M22 11V9", "M2 11V9", "M6 4V2", "M18 4V2", "M10 4V2", "M14 4V2"],
+  warehouse: ["M18 21V10a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1v11", "M22 19V8.35a2 2 0 0 0-1.26-1.86l-8-3.2a2 2 0 0 0-1.48 0l-8 3.2A2 2 0 0 0 2 8.35V19a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2Z", "M6 13h12", "M6 17h12"],
+  tent: ["M3.5 21 14 3", "M20.5 21 10 3", "M15.5 21 12 15l-3.5 6", "M2 21h20"],
+  fan: ["M10.827 16.379a6.082 6.082 0 0 1-8.618-7.002l5.412 1.45a6.082 6.082 0 0 1 7.002-8.618l-1.45 5.412a6.082 6.082 0 0 1 8.618 7.002l-5.412-1.45a6.082 6.082 0 0 1-7.002 8.618l1.45-5.412Z", "M12 12v.01"],
+  lighthouse: ["M10 2h4", "M9 6h6l1 16H8Z", "M8.5 12h7", "M18 5l3-1", "M6 5 3 4"],
+  droplet: ["M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"],
+  well: ["M4 9h16", "M6 9V5l6-3 6 3v4", "M5 13h14v8H5Z", "M12 9v4"],
+  flame: ["M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"],
+  bench: ["M3 9h18", "M3 13h18", "M5 13v6", "M19 13v6", "M5 5v4", "M19 5v4"],
+  streetlight: ["M9 22h6", "M12 22V4", "M12 4h5v3", "M15 9a2 2 0 0 0 4 0Z"],
+  fence: ["M4 3 2 5v15c0 .6.4 1 1 1h2c.6 0 1-.4 1-1V5Z", "M6 8h4", "M6 18h4", "m12 3-2 2v15c0 .6.4 1 1 1h2c.6 0 1-.4 1-1V5Z", "M14 8h4", "M14 18h4", "m20 3-2 2v15c0 .6.4 1 1 1h2c.6 0 1-.4 1-1V5Z"],
+  bridge: ["M2 16h20", "M2 8c3 0 7 3 10 3s7-3 10-3", "M6 9.5V16", "M12 11v5", "M18 9.5V16"],
+  car: ["M5 17H3v-5l2-5h14l2 5v5h-2", "M9 17h6", "M7 15a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z", "M17 15a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z", "M3 12h18"],
+  sailboat: ["M22 18H2a4 4 0 0 0 4 4h12a4 4 0 0 0 4-4Z", "M21 14 10 2 3 14h18Z", "M10 2v16"],
+  balloon: ["M12 2a6 6 0 0 0-6 6c0 4 6 9 6 9s6-5 6-9a6 6 0 0 0-6-6Z", "M10 19h4v3h-4Z"],
+  ferris: ["M12 2a8 8 0 1 0 0 16 8 8 0 1 0 0-16Z", "M12 2v16", "M4 10h16", "m7 22 5-12 5 12"],
+  palm: ["M13 8c0-2.76-2.46-5-5.5-5S2 5.24 2 8h2l1-1 1 1h4", "M13 7.14A5.82 5.82 0 0 1 16.5 6c3.04 0 5.5 2.24 5.5 5h-3l-1-1-1 1h-3", "M5.89 9.71c-2.15 2.15-2.3 5.47-.35 7.43l4.24-4.25.7-.7.71-.71 2.12-2.12c-1.95-1.96-5.27-1.8-7.42.35", "M11 15.5c.5 2.5-.17 4.5-1 6.5h4c2-5.5-.5-12-1-14"],
+  pine: ["M12 2 6 10h3l-4 6h14l-4-6h3Z", "M12 16v6"],
+  bush: ["M4 18a4 4 0 0 1 2-7.5 5 5 0 0 1 9.5-2A4 4 0 0 1 20 18Z", "M3 21h18"],
+  mushroom: ["M3 12a9 7 0 0 1 18 0Z", "M10 12v8a2 2 0 0 0 4 0v-8"],
 } as const;
 type Icon = keyof typeof ICONS;
 
@@ -545,6 +566,12 @@ const PART_LOOK: Readonly<Record<KitPart, readonly [Icon, string, string]>> = {
   water: ["waves", "pool", "pools"], path: ["route", "path", "paths"], streets: ["grid", "crossroads", "crossroads"], sign: ["signpost", "sign", "signs"],
   creature: ["bird", "creature", "creatures"], box: ["box", "box", "boxes"], voxels: ["box", "voxel shape", "voxel shapes"], sprite: ["sparkles", "sprite", "sprites"],
   model: ["bot", "model", "models"], smoke: ["cloud", "smoke", "smokes"],
+  tower: ["castle", "tower", "towers"], barn: ["warehouse", "barn", "barns"], tent: ["tent", "tent", "tents"], windmill: ["fan", "windmill", "windmills"],
+  lighthouse: ["lighthouse", "lighthouse", "lighthouses"], fountain: ["droplet", "fountain", "fountains"], well: ["well", "well", "wells"],
+  campfire: ["flame", "campfire", "campfires"], bench: ["bench", "bench", "benches"], streetlight: ["streetlight", "street light", "street lights"],
+  fence: ["fence", "fence", "fences"], bridge: ["bridge", "bridge", "bridges"], car: ["car", "car", "cars"], boat: ["sailboat", "boat", "boats"],
+  balloon: ["balloon", "balloon", "balloons"], ferris: ["ferris", "Ferris wheel", "Ferris wheels"], palms: ["palm", "palm", "palms"],
+  pines: ["pine", "pine", "pines"], bushes: ["bush", "bush", "bushes"], mushrooms: ["mushroom", "mushroom", "mushrooms"],
 };
 const partsView = Def.fragment((h, parts: readonly { part: KitPart; count: number }[]) => h.ul.class("parts").attr("aria-label", "The kit parts in your world").children(
   ...parts.map(({ part, count }) => {

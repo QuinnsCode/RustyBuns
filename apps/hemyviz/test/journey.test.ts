@@ -37,7 +37,7 @@ test("a deploy's state, drawn: the stacks and edges come through, a deploy in fl
   symlinkSync(join(state, "blog"), join(state, "blog-link"));
 
   const call = api(() => scan([{ dir: state, app: "apps/shop" }]));
-  const res = call(new Request("http://x/api/fleet"));
+  const res = call(new Request("http://127.0.0.1:4798/api/fleet"));
   const text = await res.text();
   expect(text).not.toContain(SECRET);
   expect(text).not.toContain("__redacted__");
@@ -48,12 +48,20 @@ test("a deploy's state, drawn: the stacks and edges come through, a deploy in fl
   expect(shop.resources.find((r) => r.fqn === "Worker")).toMatchObject({ name: "shop", url: "https://shop.example.workers.dev/", bindings: 1, props: 2 });
 
   // Nothing changed on disk: the page's next ask is a 204.
-  expect(call(new Request(`http://x/api/fleet?since=${fleet.version}`)).status).toBe(204);
+  expect(call(new Request(`http://127.0.0.1:4798/api/fleet?since=${fleet.version}`)).status).toBe(204);
   put(join(state, "shop", "prod"), "Queue.json", row("Cloudflare.Queue", "creating", ["Worker"]));
-  expect(call(new Request(`http://x/api/fleet?since=${fleet.version}`)).status).toBe(200);
+  expect(call(new Request(`http://127.0.0.1:4798/api/fleet?since=${fleet.version}`)).status).toBe(200);
 
-  const scene = layout(Fleet(JSON.parse(await call(new Request("http://x/api/fleet")).text())), "health");
+  const scene = layout(Fleet(JSON.parse(await call(new Request("http://127.0.0.1:4798/api/fleet")).text())), "health");
   expect(scene.blocks.filter((b) => b.pulse).map((b) => b.r.fqn).sort()).toEqual(["Queue", "Worker"]);
+
+  // A page whose name was rebound to 127.0.0.1 still sends its own Host: it reads nothing.
+  for (const host of ["evil.example", "localhost.evil.example", "127.0.0.1.nip.io"]) {
+    const res = call(new Request(`http://${host}:4798/api/fleet`));
+    expect(res.status).toBe(403);
+    expect(await res.text()).not.toContain("Worker");
+  }
+  for (const host of ["localhost", "app.localhost", "[::1]"]) expect(call(new Request(`http://${host}:4798/api/fleet`)).status).toBe(200);
 });
 
 test("every mode places every resource once, without two on one spot, and the same state draws the same scene", () => {
