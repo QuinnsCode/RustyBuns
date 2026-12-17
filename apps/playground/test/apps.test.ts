@@ -69,3 +69,13 @@ test("public/ui.js is the current packages/ui bundle", async () => {
   const { bundle } = await import("../scripts/ui.ts");
   expect(await Bun.file(`${import.meta.dir}/../public/ui.js`).text()).toBe(await bundle());
 });
+
+// Staff picks (the first aisle) is the owner's order of every app: each pick is an app with an entry, once, and the framework
+// samples and test apps stay off it.
+test("picks.json names apps with entries, each once, and no samples", async () => {
+  const picks: string[] = await Bun.file(`${import.meta.dir}/../public/picks.json`).json();
+  expect(new Set(picks).size).toBe(picks.length);
+  for (const id of picks) expect(apps.map((a) => a.app)).toContain(id);
+  for (const id of picks) expect(id).not.toMatch(/example|hello-world|test-|starter-game/);
+  expect(picks.slice(0, 2)).toEqual(["fm-daw", "agent-office"]);
+});

@@ -133,6 +133,43 @@ tscircuit renders a board to circuit JSON. Its `source_*` elements are the schem
 
 The app reads only tscircuit's JSON; tscircuit itself is a dev dependency for the render scripts. They use the workspace's `@tscircuit/core`, the repo's one zod 4 tscircuit (the root `package.json` overrides point it and its packages at zod 4 builds, shared with `apps/tscircuit-desktop`). To change a board, edit `circuits/<board>.tsx` and run `bun scripts/boards.ts <board>`: it writes the board's JSON and SVGs back into `circuits/`. The Q pedals and wall modules go through `bun scripts/pcb.ts <board>`, which also routes them and writes their fab files.
 
+## Fab checks
+
+**Every board Qollab Studio ships routes and passes tscircuit's checks** (checked 2026-12-16, `@tscircuit/core` 0.0.2506). `bun scripts/pcb.ts` packs and autoroutes each `q-*` pedal and `wall-*` module, runs `@tscircuit/checks`' `runAllChecks` on the routed board (placement, netlist, pin and routing checks: clearances, overlaps, every source trace routed, every port reached, traces contiguous), then its own fab rules (via holes 0.3 mm and rings 0.13 mm or more, a pedal chip's 100 nF within 5 mm of VPOS, a module's power header the right way round), and writes the Gerbers. All 26 come out with no errors: smallest via 0.30 mm hole, 0.150 mm ring; every pedal's 100 nF 2.8 mm from its chip.
+
+Each board's result is kept as `circuits/<board>/checks.json` (`src/kit/fab-check.ts`): its errors, parts, traces, vias, the tscircuit that routed it and a hash of the board's files (the `.tsx`, `q-box.tsx` or `wall-kit.tsx`, `wall-panels.ts`, a module's `wall-panel.tsx`). `test/fab-checks.test.ts` reads those in milliseconds and fails when a record has an error, when a board or tscircuit changed after the record was made (rerun `bun scripts/pcb.ts <board>`), when a board has no Gerbers, or when `bom.csv` and the board disagree on its parts. It also fails when a kit orders a part whose package doesn't fit its footprint. That caught the pedals' TL074: their boards have a DIP-14 socket, and the parts list ordered the surface-mount SOIC-14 (TL074CDR). They now order the TL074CN. Nothing sounds different: the sim reads the board, not the part number.
+
+| Board | Parts | Traces | Vias | Errors |
+|---|---|---|---|---|
+| q-boost | 30 | 50 | 19 | 0 |
+| q-dist | 27 | 46 | 16 | 0 |
+| q-drive | 27 | 47 | 16 | 0 |
+| q-envelope | 36 | 67 | 29 | 0 |
+| q-fuzz | 30 | 52 | 23 | 0 |
+| q-germ | 28 | 46 | 23 | 0 |
+| q-octave | 31 | 55 | 16 | 0 |
+| q-phase | 49 | 99 | 49 | 0 |
+| q-ring | 47 | 89 | 29 | 0 |
+| q-squeeze | 29 | 50 | 19 | 0 |
+| q-sustain | 64 | 104 | 36 | 0 |
+| q-trem | 30 | 57 | 23 | 0 |
+| q-vibe | 49 | 94 | 55 | 0 |
+| q-wah | 28 | 54 | 19 | 0 |
+| wall-bbd | 85 | 200 | 149 | 0 |
+| wall-env | 24 | 47 | 8 | 0 |
+| wall-keys | 40 | 93 | 34 | 0 |
+| wall-ladder | 63 | 127 | 94 | 0 |
+| wall-lfo | 18 | 39 | 6 | 0 |
+| wall-mix | 64 | 136 | 95 | 0 |
+| wall-noise | 30 | 62 | 31 | 0 |
+| wall-out | 20 | 42 | 11 | 0 |
+| wall-seq | 46 | 99 | 75 | 0 |
+| wall-vca | 36 | 78 | 39 | 0 |
+| wall-vcf | 48 | 104 | 49 | 0 |
+| wall-vco | 49 | 99 | 64 | 0 |
+
+The amp heads (`triode.tsx` and the Q Amp voicings) and the older sim boards (`boost.tsx`, `fuzz.tsx` ...) are schematics the sim plays, not boards anyone orders: `scripts/boards.ts` renders them unrouted, so they have no fab check. Most through-hole pedal parts (resistors, film caps, pots, jacks) have no part number in `src/kit/parts.ts` yet; the parts list says so rather than guess.
+
 ## Circuits from pedal kit sites
 
 Kit sellers' build documents (layouts, photos, text) are their work, so none of it goes in this repo. A circuit's topology and part values are what we model; write those from the textbook topology with our own values, as `circuits.ts` does, and name a circuit by what it does, not after a product.

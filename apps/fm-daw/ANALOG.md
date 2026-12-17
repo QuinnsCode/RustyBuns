@@ -236,6 +236,8 @@ Closing the loop (record a built board, compare it with the sim) waits for board
 - **A swap goes further:** germanium in Q Drive's clipper drops its level by about 5 dB, ten times the band. Tolerances won't make your build a different pedal; the sockets will.
 - **Not in it:** the op-amp (its gain and slew are far past what this circuit asks), transistor gain spread (no fab pedal has a transistor yet), and pot taper error beyond the 20%.
 
+**Chips to model next:** [CHIPS.md](CHIPS.md) lists about 40 chips that can still be bought, with what gear each opens, prices, datasheets and a build order.
+
 ## 9. Synth and studio, not only guitar
 
 FM DAW is a synth DAW, and the same solver gives it analog parts too:

@@ -433,6 +433,7 @@ async function loadRooms() {
   rooms = door.loadRecent().filter((r) => r.mine).map((r) => ({ room: r.room, studio: r.studio, name: r.name }));
   drawHome(); drawEvent(); drawBack();
 }
+const roomsIn = loadRooms();
 interface Saved { kind: string; path: PathId; id: string; name: string; at: number }
 let saved: Saved[] = [];
 const ago = (at: number) => { const d = Math.floor((Date.now() - at) / 86_400_000); return d < 1 ? "today" : d === 1 ? "yesterday" : d < 30 ? `${d} days ago` : new Date(at).toLocaleDateString(); };
@@ -567,7 +568,7 @@ async function drawOnNow() {
 }
 
 // ---- back to where you were (#7532): a returning account's Home opens on the last room it was in, and what's new since ----
-/** Whether the account has answered and this browser's rooms are read: "Back to" picks from both, so only then does it hold still. */
+/** Whether the account has answered: a fresh browser on an old account shows the card once it has. */
 let backReady = false;
 let since: string[] = [];
 /** A new room of your own in your home studio, when you have none there yet: made once a visit, so the card's link holds still. */
@@ -598,7 +599,9 @@ function drawBack() {
 }
 async function loadBack() {
   drawBack();
-  [backReady] = await Promise.all([youOnAccount(token, eq.ready), roomsRead]);
+  // ready once both the account and this browser's rooms are in, or the card points at a made-up room in your home studio (#8140)
+  const [onAccount] = await Promise.all([youOnAccount(token, eq.ready), roomsIn]);
+  backReady = onAccount;
   drawBack();
   const last = loadYou().last;
   if (!last) return;
@@ -678,7 +681,6 @@ const drawChip = () => eq.accountChip(chip, { onSignIn: () => { drawName(); void
 
 drawName(); draw(); drawFeatured(); drawLearn(); drawEvent(); drawLesson(); drawChip();
 void eq.ready.then(() => { drawName(); if (!eq.login()) location.replace(MAP); });
-const roomsRead = loadRooms();
 void pull(); void loadSaved(); void drawOnNow(); void loadBack();
 // a new account is asked what it's into, and walked into a room that fits, once (src/join-flow.ts)
 void joinOnce({ token, ready: eq.ready });

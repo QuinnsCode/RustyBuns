@@ -287,6 +287,16 @@ test("draft first, texture later: 5 credits now, Retexture on the keeper", async
   expect(ws.get("flora_moss_h2.png").ops).toEqual([]);
 });
 
+test("presets: a downloaded workspace's file is held to the editor's rules", async () => {
+  const dir = join(root, "shared-presets");
+  mkdirSync(dir, { recursive: true });
+  // No Default, a prefix the editor refuses, and an 8k texture meshy-6-lite can't make.
+  writeFileSync(join(dir, "meshy-presets.json"), JSON.stringify([{ prefix: "../x", label: "Odd", size: { height: 1 }, origin: "bottom", options: { ai_model: "meshy-6-lite", texture_resolution: "8k" } }]));
+  const ws = new Workspace(dir, () => "msy_test");
+  await ws.open();
+  expect(ws.presets).toEqual(STARTER_PRESETS);
+});
+
 test("presets: the editor's rules", async () => {
   const ws = new Workspace(join(root, "presets"), () => "msy_test");
   await ws.open();

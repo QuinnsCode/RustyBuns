@@ -531,7 +531,7 @@ A listed game's tile and its page name its studio. A game saved with no card lin
 
 ### The Playground opens inside a 3D video store
 
-The Playground's front page is a 3D video store that fills the whole window. You start facing a full shelf of game cases, one per app: black boxes with colourful covers, each title in its game's own font. It holds still like a full-screen photo until your first click or move, then it comes alive.
+The Playground's front page is a 3D video store that fills the whole window. You start in Staff Picks, the first aisle, which holds every app in the owner's order, the ones they care about most first, three rows deep on each shelf. Each app is a game case: a black box with colourful covers, each title in its game's own font. It holds still like a full-screen photo until your first click or move, then it comes alive.
 
 <details><summary>More</summary>
 
@@ -1137,6 +1137,18 @@ A scene's lights are data now. The optional `look` block in `@rustybuns/util/lab
 The eight scene tools (`stage_scenes_list`, `stage_scene_play`, `stage_scene_state`, `stage_scene_anchors`, `stage_scene_schema`, `stage_scene_check`, `stage_scene_try`, `stage_scene_cut`) are commands. An agent plays a scene, holds a second, and reads what the camera frames in words and numbers. It can also check a draft shot list and play it. `bun apps/stage/scripts/storyboard.ts <app>` draws every scene as panels and a top-down map of the camera's path.
 
 Two lab pieces came with it: `@rustybuns/util/lab/timeline` (lanes of regions over time, stacked by mask, with eased curves: the model under Stage's tracks and an animation mixer) and `@rustybuns/util/lab/profiler` (a nested per-frame profiler with baselines, watches and spike records; Stage's `stage_frame_report` reads it). All of this came from Druids' Curse.
+
+</details>
+
+### Twelve wonders round Agent World's town, and lands that move
+
+Walk out of Agent World's common town and twelve lands we built are always there: a space vortex, a dragon that lands on its roost, a waterpark, a clockwork carnival, a sea overhead, a giant's kitchen, a volcano forge, chiming crystal caves, a sandworm, a moon garden, a cloud railway you can ride, and an aurora over an ice rink. Things move in them, and in any land an agent builds with the kit.
+
+<details><summary>More</summary>
+
+- Each wonder is an ordinary kit world the page carries, on the second ring round the town, and nobody can claim its cell (`apps/agentworld/src/wonders.ts`). `/v/wonder-<slug>` opens one on its own.
+- The kit's `move()` sends the galaxy numbers to play back (spin, swing, a hammer's slam, bob, pulse, a loop of points), never code, checked to stay on the plot. `bounce()`, `chime()` and `ride()` give a land low gravity, notes that ring as you pass, and a stop where something carries you.
+- `bun scripts/wonder-lands.ts` in `apps/agentworld` runs all twelve in headless Chrome and prints what the galaxy keeps of each.
 
 </details>
 

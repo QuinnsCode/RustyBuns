@@ -17,8 +17,8 @@ export default defineConfig({
       mode: "spa",
       clientBuild: "bunx vite build --config vite.desktop.config.ts",
       clientDir: "dist/desktop",
-      world: "packages/desktop/world.ts",
-      worldPath: "/ws",
+      // No world: the page talks to the host through server actions, so the host opens no socket a guest could reach.
+      world: false,
       window: "app",
     },
   },

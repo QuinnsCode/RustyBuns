@@ -1,4 +1,5 @@
-// A view link (`/v/<view>`, share.ts): someone's world, running in the same sealed frame, to look at. It reads the
+// A view link (`/v/<view>`, share.ts): someone's world, running in the same sealed frame, to look at. `/v/wonder-<slug>`
+// is one of the galaxy's twelve wonders (wonders.ts), from the page itself. It reads the
 // world and its models and has no way to change either: it never learns the room. After a build made with the room's
 // page closed, it sends the world's picture, so the link's preview catches up (share.ts).
 import { addCommands } from "@rustybuns/util/commands";
@@ -19,8 +20,9 @@ const frame = (attrs: Record<string, string>) => {
 };
 
 async function show(host: HTMLElement) {
-  const res = VIEW.test(view) ? await fetch(`/api/view/${view}/world`).catch(() => null) : null;
-  const page = res?.ok ? Option.getOrNull(Schema.decodeUnknownOption(Page)(await res.json())) : null;
+  const wonder = view.startsWith("wonder-") ? (await import("./wonderWorlds.ts")).wonderPage(`w-${view.slice(7)}`) : null;
+  const res = !wonder && VIEW.test(view) ? await fetch(`/api/view/${view}/world`).catch(() => null) : null;
+  const page = wonder ?? (res?.ok ? Option.getOrNull(Schema.decodeUnknownOption(Page)(await res.json())) : null);
   if (!page) { host.textContent = "There is no world at this link."; return; }
   const world = frame({ sandbox: "allow-scripts allow-pointer-lock", title: "The world", allow: "fullscreen", class: "world" });
   addEventListener("message", (e) => {
@@ -29,7 +31,7 @@ async function show(host: HTMLElement) {
   });
   world.srcdoc = worldDoc(page);
   const behind = page.backdrop ? [frame({ src: backdropUrl(page.backdrop), sandbox: "allow-scripts", title: "Backdrop", "aria-hidden": "true", tabindex: "-1" })] : [];
-  startPictures(`/api/view/${view}/picture`);
+  if (!wonder) startPictures(`/api/view/${view}/picture`);
   host.replaceChildren(...behind, world);
 }
 
