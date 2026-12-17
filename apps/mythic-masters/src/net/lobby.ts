@@ -22,6 +22,28 @@ export async function openParty(): Promise<boolean> {
 export const joinParty = (code: string, box: HTMLElement) =>
   lobbyPanel({ code, box, party: party(), hub: hub(), name: () => login()?.name, link: () => location.href, onStart: (s) => { keepTicket(s.room, s.ticket); location.search = `?world=1&room=${s.room}`; } });
 
+/** Who `freshTicket` is waiting on: the room, and what to do with the party's answer. The party's ears can't be taken
+ *  off, so they are put on once and pass the answer here. */
+let waiting: { room: string; done: (ticket: string | null) => void } | null = null;
+let listening = false;
+/** A fresh start ticket for `room` (the party's own code), from knocking on the party again: its door decides, so a member
+ *  the host blocked gets none (#8108). Null when refused, not started, or no answer within `wait` ms. */
+export function freshTicket(room: string, wait = 10_000): Promise<string | null> {
+  const p = party();
+  if (!listening) {
+    listening = true;
+    p.onStart((s) => { if (waiting && s.room.toUpperCase() === waiting.room) waiting.done(s.ticket ?? null); });
+    p.onGone(() => waiting?.done(null));
+  }
+  waiting?.done(null);
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => me.done(null), wait);
+    const me = { room: room.toUpperCase(), done: (t: string | null) => { if (waiting !== me) return; waiting = null; clearTimeout(timer); p.leave(); resolve(t); } };
+    waiting = me;
+    p.join(me.room);
+  });
+}
+
 /** Signed out at a party link: "Sign in to join <host>'s party", eqosys beside the game, and `joined` once the login is back. */
 export const signInToJoin = (box: HTMLElement, code: string, host: string | null, joined: () => void) =>
   joinStep({ box, code, host, game: "Mythic Masters", account: { canSignIn, signInHere }, joined });

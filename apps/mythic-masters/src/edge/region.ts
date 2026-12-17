@@ -33,10 +33,9 @@ export const CLOSE_FULL = 4003;
 export const CLOSE_OUTSIDE = 4403;
 /** Set only by the Worker (worker.ts), when eqosys's start ticket says this account was in the party that started this
  *  room (or on a guests-only local edge). Knowing the code is not being in the party: a kicked or blocked member, or
- *  anyone shown the invite, would walk in otherwise. */
+ *  anyone shown the invite, would walk in otherwise. Every join needs it: the room remembers nobody (#8108), so a member
+ *  the host blocks after the start is out once their ticket runs out, and the page asks the party for a fresh one. */
 export const MEMBER_HEADER = "X-Party-Member";
-/** The accounts a room remembers letting in: a party is at most a few dozen. */
-export const MEMBERS_MAX = 32;
 
 /** What a socket carries through hibernation: who, the last pose they sent, the last pose the speed check trusts and
  *  when (`a`, see `step`), whether that pose is one the room can't vouch for (`loose`: they jumped somewhere travel doesn't take you, and haven't been anywhere it does since),
@@ -99,19 +98,6 @@ export class Region {
     return k ? { ...k, busy: [] } : NO_SEEN;
   }
 
-  /** Who the party's start let in (public ids), in storage, so a reload long after the ticket ran out still walks in.
-   *  `admit`: the Worker vouches this join's start ticket, which lets a newcomer in. */
-  private async member(id: string, admit: boolean): Promise<boolean> {
-    const was = (await this.ctx.storage?.get<string[]>("members")) ?? this.members;
-    if (was.includes(id)) return true;
-    if (!admit) return false;
-    this.members = [id, ...was].slice(0, MEMBERS_MAX);
-    await this.ctx.storage?.put("members", this.members);
-    return true;
-  }
-  /** `member`'s list where there is no storage (a test's fake). */
-  private members: string[] = [];
-
   /** How far the party has slept its clock on (ms), and the clock itself: every room's WORLD_EPOCH clock plus that. */
   private ahead(): number {
     for (const ws of this.sockets.open()) { const a = this.sockets.who(ws)?.ahead; if (a !== undefined) return a; }
@@ -147,7 +133,7 @@ export class Region {
     const uid = request.headers.get("X-User-Id");
     if (!uid) return new Response("Unauthenticated", { status: 401 });
     const id = await publicId(uid);
-    if (!(await this.member(id, request.headers.get(MEMBER_HEADER) === "1"))) return refuseSocket(JSON.stringify({ error: "not in this party" }), CLOSE_OUTSIDE, "not in this party");
+    if (request.headers.get(MEMBER_HEADER) !== "1") return refuseSocket(JSON.stringify({ error: "not in this party" }), CLOSE_OUTSIDE, "not in this party");
     this.sweep();
     const name = request.headers.get("X-User-Name") || "Wanderer";
     const here = this.seats(), now = Date.now();

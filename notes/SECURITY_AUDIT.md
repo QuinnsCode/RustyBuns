@@ -1103,10 +1103,14 @@ nothing deployed or probed, no secret read. Earlier rounds touched this app only
 - A `fought` report isn't checked against `loose` or the den's distance, only against the den the room believed and
   the fight's time (`plausible`). It is the teller's own fight, so it bounds nothing anyone else holds.
 
-### Still open
+### Fixed later
 
-- #8108: someone kicked or blocked after the start is already on the room's list and keeps walking in; eqosys's kick
-  doesn't reach the game.
+- #8108: someone kicked or blocked after the start was already on the room's list and kept walking in; eqosys's kick
+  doesn't reach the game. Fixed: the room keeps no list. Every join needs a live start ticket, and when one runs out the
+  page knocks on the party again for a fresh one (`net/lobby.ts` `freshTicket`), so eqosys's door decides. A blocked
+  member is out once their last ticket runs out (ten minutes at most). A kicked one may rejoin the party (that is what a
+  kick means there), and so the room too. Two Fronts doesn't have this hole: a party war's two seats each belong to one
+  account and hold that side of the war, and nobody new takes a seat without a ticket.
 
 ## Round 23d, December 16: load-in
 
