@@ -1,6 +1,7 @@
 // What the sim rides on. A level answers "how high is the floor here" in any direction, lists its
 // pieces (the view meshes them by sampling each piece's own height) and its rails, and says where
 // to start and where the walls are. The sim imports this type, never a particular level.
+import type { Gap } from "./levels/pieces.ts";
 
 export type PieceKind = "ramp" | "box";
 
@@ -73,6 +74,8 @@ export type Level = {
   obstacles?: Obstacle[];
   spawns: Spawn[];
   bounds: Bounds;
+  /** Named gaps: a landing that clears one rides away however far it fell (a park's signature drop is meant to be ridden). */
+  gaps?: Gap[];
 };
 
 /** A straight-rise piece (kicker, box, ramp): h0 to h1 along local z. */

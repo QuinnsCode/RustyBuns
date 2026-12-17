@@ -8,6 +8,7 @@
 import { clamp, clamp01 } from "@rustybuns/util";
 import { across, GRIND_NAME, GRIND_POINTS, type GrindKind, grindFor, LEDGE_NAME, landing, leanStep, type Nose, restOf, STALL_NAME, STALL_POINTS, stallFor, tippiness } from "./grinds.ts";
 import { BOARD, FOOT, hitObstacle, type Level, nextRail, onRail, type Rail, railY } from "./level.ts";
+import { clears } from "./levels/pieces.ts";
 import { plaza } from "./levels/plaza.ts";
 import { type Flick, flickLong, sideOf, type Stance, TRICKS, WITH_HALF_TURN } from "./tricks.ts";
 
@@ -314,6 +315,7 @@ export type State = {
   switched: boolean; // landed fakie after a half turn: the other foot is forward until the board rolls forward again
   revert: number; // seconds left in a revert (a half turn on the wheels after a landing); 0 when not reverting
   revertDir: -1 | 1; // which way it pivots
+  launch: { x: number; z: number }; // where it last left the ground, to tell a named gap's landing
   manual: -1 | 0 | 1; // which manual is being held, if any
   manualTime: number; // seconds in it
   setDown: boolean; // a manual's lifted wheels came back down with the key still held: it lifts again only once the key is let go
@@ -350,7 +352,7 @@ export function start(x = 0, z = -20, yaw = 0, level: Level = plaza, planted = f
     t: 0, x, y: level.height(x, z), z, vx: 0, vy: 0, vz: 0, yaw, lip: 0, pitch: 0, roll: 0, speed: 0,
     air: false, airTime: 0, spun: 0, spin: 0, flipT: 0, flipKind: "kickflip", tricks: [], grind: -1, grindTime: 0,
     grindKind: "50-50", grindOff: 0, balance: 0, lean: 0, push: 0, grindAt: 0, grindSide: 1, grindSpun: 0, grab: 0, grabRail: 0, grabTime: 0, grabs: [], grindNose: 0, stall: false, wall: -1, wallN: [0, 1], stance: "regular", switched: false, revert: 0, revertDir: 1,
-    manual: 0, manualTime: 0, setDown: false, stroke: 0, chain: 0, chainT: 0, combo: [], comboScore: 0, comboKind: null, fan: false, jetT: 0,
+    launch: { x, z }, manual: 0, manualTime: 0, setDown: false, stroke: 0, chain: 0, chainT: 0, combo: [], comboScore: 0, comboKind: null, fan: false, jetT: 0,
     firing: { rear: false, lift: false, spin: 0, roll: 0 }, popT: -1, nollie: false, comply: false, plant: false, feet: [], plateDown: false,
     bail: 0, tumbleDir: 1, score: 0, last: null, prevJump: false, prevFlip: false, prevFlick: false,
   };
@@ -517,6 +519,7 @@ function leaveWall(s: State) {
 function takeOff(s: State) {
   if (s.manual) endManual(s);
   s.air = true;
+  s.launch = { x: s.x, z: s.z };
   s.airTime = 0; s.spun = 0; s.tricks = []; s.grabs = []; s.wall = -1; s.revert = 0; s.stroke = 0; // the legs fold back in the air
 }
 
@@ -544,7 +547,7 @@ function land(s: State, level: Level, steer: number, brake: boolean) {
   if (s.flipT > 0 && s.flipT < flickTime(s.flipKind) * CATCH) { s.flipT = 0; s.tricks.push(s.flipKind); } // nearly round: it lands bolts
   if (s.flipT > 0) return bail(s, "Bail: still flipping");
   if (flewSideways) return bail(s, "Bail: landed sideways");
-  if (impact > LAND_MAX) return bail(s, "Bail: too big a drop"); // the legs fold: no rider rolls away from that onto flat
+  if (impact > LAND_MAX && !level.gaps?.some((g) => clears(g, s.launch, s))) return bail(s, "Bail: too big a drop"); // the legs fold: no rider rolls away from that onto flat
   letGo(s); // a grab held down to the ground still counts; keep holding the key and the landing is a manual
   s.speed = along; // (slowly, onto a wall: it just rolls off whichever way it faces)
   if (s.wall >= 0) return leaveWall(s); // down off a wallride: the wall was the trick

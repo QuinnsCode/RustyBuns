@@ -58,4 +58,8 @@ test("the legs soak up a stair-set drop onto flat but fold under a cliff's; the 
   expect(drop(ground, 40)).toBe("Bail: too big a drop");
   const bank = flat({ pieces: [piece("ramp", "bank", 0, 0, Math.PI, 40, 200, 0, 200)] }); // 45 degrees, falling toward +z
   expect(drop(bank, 40)).not.toMatch(/Bail/);
+  // a park's named gap is a drop it means to be ridden (Half Dome Face lands 200 m down onto the valley floor): its landing rides away
+  const named = { ...ground, gaps: [{ name: "Cliff", a: { x: 0, z: -20 }, b: { x: 0, z: 8 }, r: 5, rb: 15, bonus: 100, min: 10 }] };
+  expect(drop(named, 40)).not.toMatch(/Bail/);
+  expect(drop({ ...named, gaps: [{ ...named.gaps[0]!, b: { x: 60, z: 8 } }] }, 40)).toBe("Bail: too big a drop"); // landing short of it still folds
 });
