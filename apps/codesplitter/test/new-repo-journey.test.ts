@@ -84,7 +84,8 @@ const where = () => ev(`JSON.stringify({ hash: location.hash, user: typeof me ==
   panels: [...document.querySelectorAll(".sec[data-key]")].map((s) => s.dataset.key), told: document.querySelector("#live")?.textContent, net: document.querySelector("#net")?.textContent.trim(), says: document.querySelector("#app")?.innerText.trim().slice(0, 400) })`);
 async function until(js: string, what: string, ms = 15_000) {
   // A page mid-navigation drops the reply; that's "not yet", not an answer.
-  for (let i = 0; i < ms / 100; i++) { if (await ev(js).catch((e) => { if (/navigated|closed|context/i.test(String(e))) return false; throw e; })) return; await Bun.sleep(100); }
+  const now = () => ev(js).catch((e) => { if (/navigated|closed|context/i.test(String(e))) return false; throw e; });
+  for (let i = 0; i < ms / 100; i++) { if (await now()) return; await Bun.sleep(100); } // sleep: the gap between polls of the page's own condition
   throw new Error(`never saw ${what}; the page: ${await where()}`);
 }
 const asking = `!!document.querySelector(".guide")?.textContent.includes("Want to add a repo")`;
