@@ -64,14 +64,15 @@ import { toward } from "./toward.ts";
 import { COLOR } from "./cables/draw.ts";
 import { joinCrew, roomCode, type Online } from "./crew/online.ts";
 import { crewView } from "./crew/view.ts";
+import { isLevelName, type LevelName } from "./crew/room.ts";
 import { touchPlay } from "./touch.ts";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>("stage");
 const KEY = "load-in.controls";
 
-const LEVELS: Record<string, Level> = { "first-gig": FIRST_GIG, "band-night": BAND_NIGHT, garage: GARAGE, "dive-bar": DIVE_BAR, "bigger-bar": BIGGER_BAR, park: PARK, arena: ARENA, "small-arena": arenaSim.SMALL_ARENA, show: SHOW, desert: DESERT, "dj-booth": DJ_BOOTH, "dj-booth-media": DJ_BOOTH_MEDIA, amphitheatre: amphi.AMPHITHEATRE, festival: fest.FESTIVAL };
-const levelFrom = (name: string | null) => LEVELS[name ?? ""] ?? GARAGE;
+const LEVELS: Record<LevelName, Level> = { "first-gig": FIRST_GIG, "band-night": BAND_NIGHT, garage: GARAGE, "dive-bar": DIVE_BAR, "bigger-bar": BIGGER_BAR, park: PARK, arena: ARENA, "small-arena": arenaSim.SMALL_ARENA, show: SHOW, desert: DESERT, "dj-booth": DJ_BOOTH, "dj-booth-media": DJ_BOOTH_MEDIA, amphitheatre: amphi.AMPHITHEATRE, festival: fest.FESTIVAL };
+const levelFrom = (name: string | null) => (name !== null && isLevelName(name) ? LEVELS[name] : GARAGE);
 /** The tour between nights; a page opened on ?level= plays that level and leaves the tour alone. */
 let tour: Tour = loadTour();
 const asked = new URLSearchParams(location.search).get("level");
