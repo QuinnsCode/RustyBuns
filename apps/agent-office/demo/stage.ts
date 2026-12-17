@@ -14,6 +14,7 @@ import { fileSecrets } from "../connect/keychain.ts";
 import { cameraOf, logFile, record } from "../live/camera.ts";
 import { asksRoute, answerAsk, outboundRoute, pendingAsks } from "../live/floorguard.ts";
 import { checksWatch } from "../live/checks-done.ts";
+import { nudgeRefused } from "../live/checks-board.ts";
 import { boxRoute } from "../sandbox/server.ts";
 import { fakeGitHub, RED_LOG, type FakeChecks } from "./fake-github.ts";
 import { esc } from "@rustybuns/util";
@@ -85,6 +86,9 @@ async function build(name: string, now = Date.now()): Promise<World> {
   if (sc.box) seedBox(w, sc.box, now);
   return w;
 }
+
+/** The stage's relay secret: its nudge door asks for it as the office's does for CHECKS_NUDGE_SECRET. */
+export const STAGE_NUDGE_SECRET = "stage-relay-secret";
 
 const isChecks = (s: string): s is FakeChecks => s === "pending" || s === "green" || s === "red" || s === "none";
 
@@ -209,7 +213,10 @@ export async function startStage({ scenario, port = 0 }: { scenario: string; por
       }
       // the backstop poll's look, and GitHub's webhook as the office's router takes it (live/checks-board.ts)
       if (p === "/__stage/look" && m === "POST") return json({ sent: await w.checks.pass([floorOf(w)]) });
-      if (p === "/__rb/checks/nudge" && m === "POST") return json({ sent: await w.checks.nudge(() => [floorOf(w)]) }, 202);
+      if (p === "/__rb/checks/nudge" && m === "POST") {
+        const refused = nudgeRefused(req.headers.get("authorization"), STAGE_NUDGE_SECRET);
+        return refused ? json(refused.body, refused.status) : json({ sent: await w.checks.nudge(() => [floorOf(w)]) }, 202);
+      }
       if (p === "/__rb/checks" && m === "GET") { const h = w.checks.health(); return json({ running: true, alarms: w.checks.alarms(), lastPass: h.lastPass, lastError: h.lastError || undefined }); }
       if (p === "/__stage/type" && m === "POST") {
         // the person typing the code at github.com/login/device: the fake GitHub starts accepting it

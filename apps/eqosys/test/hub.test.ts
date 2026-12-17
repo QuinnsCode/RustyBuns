@@ -2,7 +2,7 @@
 // through real sockets on the Rusty Buns host and the same Hub class the edge runs.
 import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
 import { durableObject, serve } from "@rustybuns/shell-bun";
-import { Hub, hubAsk, type HubOut, type HubState } from "../src/qollab/hub.ts";
+import { Hub, hubAsk, hubMet, type HubOut, type HubState } from "../src/qollab/hub.ts";
 import { handle } from "../src/handle.ts";
 import { newKey } from "@rustybuns/util/token";
 import { asks, boot, codeIn, PARK, PASSWORD, QCRM } from "./kit.ts";
@@ -197,4 +197,12 @@ test("a studio's own game gets no friend link and decides no friendship; one of 
   for (const op of [{ op: "befriend", email: "ada@example.com" }, { op: "accept", id: "x" }, { op: "drop", id: "x" }, { op: "relink" }, { op: "clear" }] as const)
     expect(await hubAsk(conf.HUB!, zed, op)).toHaveProperty("error", expect.stringContaining("studio's game"));
   expect(await hubAsk(conf.HUB!, { ...zed, app: "qcrm" }, { op: "state" })).toHaveProperty("link");
+});
+
+test("a party's friend button in a studio's game asks nobody, as befriend there doesn't (round 23g)", async () => {
+  const yan = { id: "yan", name: "Yan", app: "rocket-golf" }, wu = { id: "wu", name: "Wu" };
+  expect(await hubMet(conf.HUB!, yan, wu)).toContain("studio's game");
+  const theirs = await hubAsk(conf.HUB!, { ...wu, app: "qcrm" }, { op: "state" });
+  expect("incoming" in theirs && theirs.incoming.some((a) => a.id === "yan")).toBe(false);
+  expect(await hubMet(conf.HUB!, { ...yan, app: "qcrm" }, wu)).toBeNull();
 });

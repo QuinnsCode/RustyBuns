@@ -18,7 +18,7 @@ test("a day in the life: make jobs per app, the ticker fires them on the minute,
   let now = at("2026-11-14T08:59:30Z");
   const call = api(store, { now: () => now });
   const ask = async (method: string, path: string, body?: unknown) => {
-    const res = await call(new Request(`http://cron.test${path}`, { method, body: body === undefined ? null : JSON.stringify(body) }));
+    const res = await call(new Request(`http://localhost${path}`, { method, body: body === undefined ? null : JSON.stringify(body) }));
     return { status: res.status, body: parseJson(await res.text()) };
   };
 
@@ -88,11 +88,11 @@ test("the owner signed in with eqosys gets the jobs; nobody, a stranger, an unve
   try {
     const call = api(new Store(), { token: "s3cret", owner: { email: "Owner@Example.com", checker: new TokenChecker(iss, APP) } });
     const ask = async (auth?: string) => {
-      const res = await call(new Request("http://cron.test/api/jobs", { headers: auth ? { authorization: `Bearer ${auth}` } : {} }));
+      const res = await call(new Request("http://localhost/api/jobs", { headers: auth ? { authorization: `Bearer ${auth}` } : {} }));
       const body = parseJson(await res.text());
       return res.ok ? [res.status, JobsReply(body).jobs.length] : [res.status, Refusal(body).error];
     };
-    expect((await call(new Request("http://cron.test/api/health"))).status).toBe(200);
+    expect((await call(new Request("http://localhost/api/health"))).status).toBe(200);
     expect(await ask(await tokenFor("owner@example.com"))).toEqual([200, 0]);
     expect(await ask("s3cret")).toEqual([200, 0]);
     expect(await ask()).toEqual([401, SIGN_IN]);
@@ -108,7 +108,7 @@ test("tick a reminder off, let one slide: the counts the page sorts by", async (
   let now = at("2026-11-23T08:59:30Z");
   const call = api(store, { now: () => now });
   const ask = async (method: string, path: string, body?: unknown) => {
-    const res = await call(new Request(`http://cron.test${path}`, { method, body: body === undefined ? null : JSON.stringify(body) }));
+    const res = await call(new Request(`http://localhost${path}`, { method, body: body === undefined ? null : JSON.stringify(body) }));
     return { status: res.status, body: parseJson(await res.text()) };
   };
   const water = Job((await ask("POST", "/api/jobs", {
@@ -144,4 +144,21 @@ test("tick a reminder off, let one slide: the counts the page sorts by", async (
   expect((await ask("POST", `/api/runs/${latest!.id}/snooze`, { minutes: 0 })).status).toBe(400);
 
   expect((await ask("POST", "/api/runs/99999/done")).status).toBe(404);
+});
+
+test("an open server (no token, no owner) answers only this machine, never another site", async () => {
+  const store = new Store();
+  const call = api(store, { now: () => at("2026-12-16T09:00:00Z") });
+  const job = JSON.stringify({ app: "me", name: "Planted", tags: [], cadence: { kind: "every", minutes: 1 }, tz: "UTC", action: { kind: "webhook", url: "http://10.0.0.1/admin", method: "POST" } });
+  const post = (url: string, headers: Record<string, string> = {}) => call(new Request(url, { method: "POST", headers, body: job }));
+  // A page on another site: a text/plain POST goes without a preflight.
+  expect((await post("http://localhost:8790/api/jobs", { origin: "https://evil.example", "content-type": "text/plain" })).status).toBe(403);
+  // The same page with its own name rebound to 127.0.0.1: its origin matches, its name isn't local.
+  expect((await post("http://rebind.evil.example:8790/api/jobs", { origin: "http://rebind.evil.example:8790" })).status).toBe(403);
+  expect(store.jobs()).toEqual([]);
+  // The page itself, the CLI, and a box reached by its address still get in.
+  expect((await post("http://localhost:8790/api/jobs", { origin: "http://localhost:8790" })).status).toBe(201);
+  expect((await post("http://127.0.0.1:8790/api/jobs")).status).toBe(201);
+  expect((await post("http://192.168.1.20:8790/api/jobs")).status).toBe(201);
+  expect((await call(new Request("http://rebind.evil.example/api/health"))).status).toBe(200);
 });

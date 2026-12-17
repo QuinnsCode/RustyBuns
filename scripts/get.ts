@@ -18,8 +18,10 @@ import { $ } from "bun";
 const SHARED = ["packages", "patches", "scripts"];
 const SKIP = new Set(["node_modules", "dist", ".rustybuns", ".wrangler", ".venv", "target"]);
 const CODE = /\.(ts|tsx|js|mjs|cjs|jsx|json|html|css|toml)$/;
-/** Tests only run in the repo, and a JSON file that isn't config is data (a catalog, a level) that names paths as text: neither needs the app it names. */
-const LISTS_ONLY = /(^|\/)(tests?|__tests__)\/|\.(test|spec)\.[a-z]+$|(?<!(^|\/)(package|tsconfig[^/]*|[^/]*\.config))\.json$/;
+/** Tests only run in the repo: a test needs no app it names, and naming another app's test (a tsconfig typechecking it) needs no app either. */
+const TEST = /(^|\/)(tests?|__tests__)\/|\.(test|spec)\.[a-z]+$/;
+/** Tests, and a JSON file that isn't config, which is data (a catalog, a level) naming paths as text. */
+const LISTS_ONLY = new RegExp(`${TEST.source}|(?<!(^|\\/)(package|tsconfig[^/]*|[^/]*\\.config))\\.json$`);
 
 /** What one file points at in other apps: `imports` it loads as code, `files` it only names (data, assets). */
 export function refsIn(file: string, text: string, apps: ReadonlySet<string>, self: string): { imports: Set<string>; files: Set<string> } {
@@ -31,7 +33,7 @@ export function refsIn(file: string, text: string, apps: ReadonlySet<string>, se
     const parts = normalize(join(dirname(file), spec)).split(sep);
     return parts[0] === "apps" && parts[1] ? parts[1] : null;
   };
-  const add = (to: Set<string>, spec: string) => { const a = appOf(spec); if (a && a !== self && apps.has(a)) to.add(a); };
+  const add = (to: Set<string>, spec: string) => { if (TEST.test(spec)) return; const a = appOf(spec); if (a && a !== self && apps.has(a)) to.add(a); };
   for (const m of text.matchAll(/(?:from\s+|import\s*\(\s*|require\s*\(\s*)["'`]([^"'`]+)["'`]/g)) add(imports, m[1]!);
   for (const m of text.matchAll(/["'`]((?:\.\.\/)+[^"'`\s]*|apps\/[a-z0-9-]+\/[^"'`\s]*)["'`]/g)) add(files, m[1]!);
   for (const a of imports) files.delete(a);

@@ -925,13 +925,16 @@ async function editedHere(env: Env, owner: string, repo: string, dir: string, na
 /**
  * What a push to a desktop repo's git may not do to codeSplitter's branches, each with why in a sentence git
  * prints (shell-bun's beforePush over http, the ssh gate's pre-receive hook through POST /api/ssh/refusals), so
- * nothing of the push goes in. Main is landPushes' and isn't asked about; deleting a git branch leaves its
- * codeSplitter branch be. A push that isn't a fast-forward of the git branch is git's own to refuse
- * (refuseForcedPushes).
+ * nothing of the push goes in. Main's moves are landPushes', but deleting it is refused at either door, on the
+ * desktop and on Cloudflare alike: the files here track it, and a crew member could otherwise wipe main for every
+ * clone (round 23e). Deleting another git branch leaves its codeSplitter branch be. A push that isn't a
+ * fast-forward of the git branch is git's own to refuse (refuseForcedPushes).
  */
 export async function branchPushRefusals(env: Env, owner: string, repo: string, updates: RefUpdate[]) {
   const lg = localGit(env);
-  const r = lg && await repoRow<{ artifact: string | null; branch: string | null; crew_artifact: string | null }>(env, owner, repo, "artifact, branch, crew_artifact");
+  const r = await repoRow<{ artifact: string | null; branch: string | null; crew_artifact: string | null }>(env, owner, repo, "artifact, branch, crew_artifact");
+  const gone = updates.filter((u) => u.ref === `refs/heads/${r?.branch ?? "main"}` && /^0+$/.test(u.new));
+  if (gone.length) return gone.map((u) => ({ ref: u.ref, why: MAIN_STAYS }));
   if (!lg || !r?.artifact || r.crew_artifact) return [];
   // A push landing now is asked about once it has.
   await landing.get(`${owner}/${repo}`)?.catch(() => {});
@@ -948,6 +951,8 @@ export async function branchPushRefusals(env: Env, owner: string, repo: string, 
   }
   return no;
 }
+
+const MAIN_STAYS = "main can't be deleted: codeSplitter's files track it";
 
 /** Why a push to a branch a worker pushed before can't go in, if it can't: edits here it lacks go to git first, and it's told to pull. */
 async function pushedWhy(env: Env, owner: string, repo: string, dir: string, name: string, had: string, old: string) {
