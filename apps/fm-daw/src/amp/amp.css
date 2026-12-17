@@ -178,6 +178,8 @@ button { cursor: pointer; }
 .pedal.boost { background: linear-gradient(160deg, #d8cfb4, #8c8066); }
 .pedal.ring { background: linear-gradient(160deg, #6a78e0, #2b3699); }
 .pedal.sustain { background: linear-gradient(160deg, #a9aeb6, #5c626b); }
+.pedal.grit { background: linear-gradient(160deg, #d0683c, #7a2c14); }
+.pedal.echo { background: linear-gradient(160deg, #3fb0a8, #1b5a56); }
 .pedal.wide { width: auto; min-width: 132px; }
 .pedal.bbd { background: linear-gradient(160deg, #4fb3d9, #1f6a8e); }
 .pedal.tape { background: linear-gradient(160deg, #c9a36a, #7a5a2e); }

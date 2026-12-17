@@ -10,7 +10,7 @@ import { Circuit, controlSlots, type Netlist } from "./mna.ts";
 import { Convolver, cabIR, type Mic } from "./cab.ts";
 import { butter8, chain, type Biquad } from "./filters.ts";
 import { DEFAULT_POWER, PushPull, type Fault, type PowerSpec, type Trem } from "./power.ts";
-import { machine, type LoopSpec, type Machine, type MachineCircuits } from "./machines.ts";
+import { Pt2399Echo, machine, type EchoSpec, type LoopSpec, type Machine, type MachineCircuits } from "./machines.ts";
 
 /**
  * What moves one of a circuit's `VarR` controls, once a sample: an LFO (`hz`), or the link's own output
@@ -35,8 +35,12 @@ export function encodeMods(net: Netlist, mods: readonly Mod[] = []): Float64Arra
   })]);
 }
 
-/** A link in the rig: a circuit, with an optional volume pot (0 to 1) ahead of it, and what moves its controls. */
-export interface Link { net: Netlist; gain?: number; mods?: Mod[] }
+/**
+ * A link in the rig: a circuit, with an optional volume pot (0 to 1) ahead of it, and what moves its controls.
+ * `echo` is a PT2399 on the same board, its repeats and mix around it, run on the circuit's swing (an echo pedal:
+ * the circuit is its buffer and mixer, the chip is a block, `Pt2399Echo`). Turning it never rebuilds the link.
+ */
+export interface Link { net: Netlist; gain?: number; mods?: Mod[]; echo?: EchoSpec }
 
 /** A `Mod` running on one circuit at the rig's sample rate. Q Builder's bench steps one too, so its scope sees the LFO move. */
 export class ModRun {
@@ -158,9 +162,9 @@ export const SCOPE_SAMPLES = 4096;
 
 /** Each `Pot` part's turn, in netlist order (what `setPot` numbers them by). */
 const potTurns = (net: Netlist): number[] => net.parts.flatMap((p) => (p.kind === "Pot" ? [p.at ?? 0.5] : []));
-/** What a slot of links is built from, pots, volume pots and blend mixes left out: those are turned, not rebuilt. */
+/** What a slot of links is built from, pots, volume pots, echo knobs and blend mixes left out: those are turned, not rebuilt. */
 const linksKey = (links: Link[], blends: Blend[]) =>
-  JSON.stringify([links.map((l) => [{ ...l.net, parts: l.net.parts.map((p) => (p.kind === "Pot" ? { ...p, at: 0 } : p)) }, l.mods ?? []]), blends.map((b) => [b.at, b.lanes])]);
+  JSON.stringify([links.map((l) => [{ ...l.net, parts: l.net.parts.map((p) => (p.kind === "Pot" ? { ...p, at: 0 } : p)) }, l.mods ?? [], !!l.echo]), blends.map((b) => [b.at, b.lanes])]);
 // An AudioWorklet has no `performance`; Date.now's whole milliseconds average out over a report.
 const now: () => number = typeof performance === "undefined" ? () => Date.now() : () => performance.now();
 
@@ -169,6 +173,8 @@ class LinkStage {
   circuits: Circuit[];
   gains: number[];
   mods: ModRun[][];
+  /** Each link's echo chip (`Link.echo`), or null. */
+  echoes: (Pt2399Echo | null)[];
   /** Each link's biggest swing over the last sample's oversampled steps: what an envelope `Mod` reads. */
   private swing: Float64Array;
   /** Each link's resting output voltage. */
@@ -204,6 +210,7 @@ class LinkStage {
     this.worked = new Float64Array(n);
     this.gains = links.map((l) => l.gain ?? 1);
     this.circuits = links.map((l) => new Circuit(l.net, hi));
+    this.echoes = links.map((l) => (l.echo ? new Pt2399Echo(hi, l.echo) : null));
     for (const c of this.circuits) c.noise = noise;
     this.mods = links.map((l, i) => this.startMods(i, l.mods));
     this.swing = new Float64Array(n);
@@ -232,7 +239,7 @@ class LinkStage {
 
   /** The same circuits at new turns: pots glide there, volume pots and blends are just set. */
   retune(links: Link[], blends: Blend[], noise: number): this {
-    links.forEach((l, i) => { this.gains[i] = l.gain ?? 1; potTurns(l.net).forEach((at, p) => this.circuits[i].setPot(p, at)); });
+    links.forEach((l, i) => { this.gains[i] = l.gain ?? 1; potTurns(l.net).forEach((at, p) => this.circuits[i].setPot(p, at)); this.setEcho(i, l.echo); });
     blends.forEach((b, i) => this.setMix(i, b.mix));
     this.setNoise(noise);
     return this;
@@ -241,7 +248,15 @@ class LinkStage {
   setBack(gain: number): void { if (this.back) this.back = { ...this.back, gain }; }
   setMix(b: number, mix: number[]): void { const bl = this.blends[b]; if (bl && mix.length === bl.lanes.length) this.blends[b] = { ...bl, mix }; }
   setNoise(n: number): void { for (const c of this.circuits) c.noise = n; }
-  setLink(i: number, net: Netlist, mods: Mod[] | undefined, noise: number): void {
+  /** Link `i`'s echo turned in place (its memory kept); a link built without one gets one, empty, and none takes it out. */
+  setEcho(i: number, spec: EchoSpec | undefined): void {
+    const e = this.echoes[i];
+    if (!spec) this.echoes[i] = null;
+    else if (e) e.set(spec);
+    else this.echoes[i] = new Pt2399Echo(this.sampleRate * this.oversample, spec);
+  }
+  setLink(i: number, net: Netlist, mods: Mod[] | undefined, noise: number, echo?: EchoSpec): void {
+    this.echoes[i] = echo ? new Pt2399Echo(this.sampleRate * this.oversample, echo) : null;
     const c = new Circuit(net, this.sampleRate * this.oversample);
     c.noise = noise;
     const old = this.mods[i];
@@ -288,7 +303,9 @@ class LinkStage {
   /** One oversampled step of link `i`: `x` in, resting at `r`, through its volume pot. */
   private stepLink(i: number, x: number, r: number): number {
     // A volume pot after the coupling cap: it scales the swing, not the resting voltage.
-    const y = this.circuits[i].step(r + (x - r) * this.gains[i]);
+    let y = this.circuits[i].step(r + (x - r) * this.gains[i]);
+    const echo = this.echoes[i];
+    if (echo) y = this.rest[i] + echo.run(y - this.rest[i]);
     const sw = Math.abs(y - this.rest[i]);
     if (sw > this.peaks[i]) this.peaks[i] = sw;
     if (sw > this.swing[i]) this.swing[i] = sw;
@@ -562,7 +579,9 @@ export class Rig {
   }
 
   /** Link `i` becomes `net` (same input and output roles), starting from its rest state. An LFO keeps its phase. */
-  setLink(i: number, net: Netlist, mods?: Mod[]): void { this.each(i, (s, k) => s.setLink(k, net, mods, this.noise)); }
+  setLink(i: number, net: Netlist, mods?: Mod[], echo?: EchoSpec): void { this.each(i, (s, k) => s.setLink(k, net, mods, this.noise, echo)); }
+  /** Link `i`'s echo chip (`Link.echo`) at new knobs, its repeats still in its memory; none takes it out. */
+  setEcho(i: number, echo?: EchoSpec): void { this.each(i, (s, k) => s.setEcho(k, echo)); }
 
   /** The machine in slot `i` turns its knobs (both sides of it): it keeps its state. Another kind of machine is a new rig. */
   setMachine(i: number, spec: LoopSpec): void {

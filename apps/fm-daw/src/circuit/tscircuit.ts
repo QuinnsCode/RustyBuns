@@ -300,7 +300,9 @@ export function readBoard(json: unknown, o: ReadOptions = {}): Board {
       }
       if (names.has("GAIN1") && names.has("GAIN8") && names.has("VS")) {
         // The LM386: a ×20 stage (1 + 30k/1.5k) whose 1.35k a cap across GAIN1–GAIN8 shorts for ×200 (1 + 30k/150).
-        const vs = label("VS"), inp = label("IN+"), inn = label("IN-"), g1 = label("GAIN1"), g8 = label("GAIN8"), o = `${name}~o`;
+        // tscircuit drops a label's + and -: a drawn chip's inputs are its pins 3 and 2, as on the datasheet.
+        const input = (sign: "+" | "-") => (names.has(`IN${sign}`) ? label(`IN${sign}`) : pin(sign === "+" ? "pin3" : "pin2"));
+        const vs = label("VS"), inp = input("+"), inn = input("-"), g1 = label("GAIN1"), g8 = label("GAIN8"), o = `${name}~o`;
         const grounded = (n: string) => n === "gnd" || n.startsWith("open:");
         const plus = grounded(inp) ? "gnd" : inp, bottom = grounded(inn) ? "gnd" : `${name}~n`;
         powerAmps[name] = vs, powerAmps[`${name}V`] = vs;

@@ -4,8 +4,8 @@
 // says which part each knob turns, and which parts a player can swap.
 // Pedals run on a split supply (op-amp rails ±4 V around ground) instead of a
 // 9 V battery and a 4.5 V bias divider: the same circuit, minus the bias parts.
-import type { MachineCircuits, Netlist, OpampChip, StageSpec, ToneSpec } from "@rustybuns/gear/circuit";
-import { DIODE_PARTS, boardToNetlist, readBoard, type BoardOptions, type Junction } from "./tscircuit.ts";
+import type { EchoSpec, MachineCircuits, Netlist, OpampChip, StageSpec, ToneSpec } from "@rustybuns/gear/circuit";
+import { DIODE_PARTS, boardToNetlist, echoOhms, readBoard, type BoardOptions, type Junction } from "./tscircuit.ts";
 import dist from "../../circuits/dist.circuit.json";
 import drive from "../../circuits/drive.circuit.json";
 import fuzzBoard from "../../circuits/fuzz.circuit.json";
@@ -24,9 +24,11 @@ import tape from "../../circuits/tape.circuit.json";
 import boost from "../../circuits/boost.circuit.json";
 import ring from "../../circuits/ring.circuit.json";
 import sustain from "../../circuits/sustain.circuit.json";
+import echo from "../../circuits/echo.circuit.json";
+import gritBoard from "../../circuits/grit.circuit.json";
 
 /** Each board's circuit JSON, read through `readBoard` before anything trusts it. */
-export const BOARDS = { dist, drive, fuzz: fuzzBoard, triode, tone, phase, vibe, trem, wah, autowah, comp, octave, germ, spring, tape, boost, ring, sustain };
+export const BOARDS = { dist, drive, fuzz: fuzzBoard, triode, tone, phase, vibe, trem, wah, autowah, comp, octave, germ, spring, tape, boost, ring, sustain, echo, grit: gritBoard };
 /** The effects' boards (effects.ts), named by their pedals' ids. */
 export type EffectBoard = "phase" | "vibe" | "trem" | "wah" | "autowah" | "comp" | "octave" | "germ" | "ring";
 export type BoardId = keyof typeof BOARDS;
@@ -107,7 +109,11 @@ export type Swaps = Record<string, string>;
 /** The swappable sockets on a board, in board order. */
 export function sockets(board: BoardId): Socket[] {
   const out: Socket[] = [], pairs = new Map<string, string[]>(), chips = new Map<string, string[]>();
-  for (const p of readBoard(BOARDS[board]).parts) {
+  const b = readBoard(BOARDS[board]);
+  // A power-amp chip (an LM386) is soldered in, and the parts the reader makes inside it (its op-amps, network and lift) are no sockets.
+  const inside = new Set(Object.keys(b.powerAmps).flatMap((u) => [u, `${u}RP`, `${u}RN`, `${u}RF`, `${u}R18`, `${u}R8`]));
+  for (const p of b.parts) {
+    if (inside.has(p.name)) continue;
     if (p.kind === "Opamp") {
       // A dual's units read as U1A and U1B; a single's as U1.
       const id = /^(.*\d)[A-D]$/.exec(p.name)?.[1] ?? p.name, amps = chips.get(id);
@@ -118,7 +124,8 @@ export function sockets(board: BoardId): Socket[] {
       out.push({ id, kind: "opamp", parts: [id], chip: p.chip ?? (units === 1 ? "TL071" : "TL072"), units, amps: mine });
     }
     if (p.kind === "C") out.push({ id: p.name, kind: "cap", parts: [p.name], farads: p.farads });
-    else if (p.kind === "R" && !p.name.startsWith("RV")) out.push({ id: p.name, kind: "res", parts: [p.name], ohms: p.ohms });
+    // A pot (RV) is a knob, and an output pad (RO, grit.tsx) is the box's Level knob on a real board: neither is a socket.
+    else if (p.kind === "R" && !/^R[VO]/.test(p.name)) out.push({ id: p.name, kind: "res", parts: [p.name], ohms: p.ohms });
     else if (p.kind === "D") {
       const key = [p.a, p.k].sort().join("|");
       const group = pairs.get(key);
@@ -239,6 +246,40 @@ export function sustainer(sustain = 0.6, swaps?: Swaps, json?: unknown, tone = 0
 }
 /** The sustainer's Volume pot turn (travel from the top, so the share left is 1 minus this). */
 const SUSTAIN_VOLUME = 0.6;
+
+/**
+ * A small power-amp chip as an overdrive: an LM386 at ×23 to ×200 on 9 V, its own soft clip, a tone and a divider down
+ * to a pickup's level. `gain` 0 to 1 is the Gain knob, a reverse-log 10k rheostat across the chip's gain pins (10k
+ * at 0, 50 Ω at 1), so each step of the knob is about as much more gain; `tone` 0 (dark) to 1 (open) is RV2.
+ */
+export function grit(gain = 0.5, swaps?: Swaps, json?: unknown, tone = 0.6): Netlist {
+  const s = swapOptions("grit", swaps, json);
+  return boardToNetlist(json ?? BOARDS.grit, {
+    values: s.values, diodes: s.diodes, supplies: { V9: 9 }, knobs: { RV1: 1 - 0.005 ** Math.min(Math.max(gain, 0), 1), RV2: tone },
+  });
+}
+
+/**
+ * The echo pedal's circuit: the buffer, the mixer and the resistors round the PT2399, the dry path the solver plays.
+ * The chip itself is `echoChip`, which the rig runs on this circuit's swing (`Link.echo`).
+ */
+export function echoBuffer(swaps?: Swaps, json?: unknown): Netlist {
+  const s = swapOptions("echo", swaps, json);
+  return boardToNetlist(json ?? BOARDS.echo, { values: s.values, diodes: s.diodes, chips: s.chips, knobs: { RV1: 0.5, RV2: 0.5, RV3: 0.5 } });
+}
+
+/** The PT2399 on the echo board, its part name. */
+export const ECHO_CHIP = "U2";
+/**
+ * The chip at the echo's knobs, 0 to 1: `time` turns RV1, the Time pot on pin 6 (with R7, 1.5k to 51.5k: about 37 ms
+ * to 0.62 s); `repeats` is how much comes round again, just past one at the top, where the repeats grow until the
+ * chip's squash holds them; `mix` the echo's level against the dry, equal at 1. A swapped R7 moves the delay too.
+ */
+export function echoChip(time = 0.4, repeats = 0.4, mix = 0.6, swaps?: Swaps, json?: unknown): EchoSpec {
+  const s = swapOptions("echo", swaps, json), clamp = (v: number) => Math.min(Math.max(v, 0), 1);
+  const ohms = echoOhms(readBoard(json ?? BOARDS.echo), ECHO_CHIP, { values: s.values, knobs: { RV1: clamp(time) } });
+  return { ohms, repeats: 1.1 * clamp(repeats), mix: clamp(mix) };
+}
 
 /** One 12AX7 gain stage, from the triode board (`StageSpec` and the heads are `@rustybuns/gear/circuit`'s). */
 export function triodeStage(s: StageSpec): Netlist {
