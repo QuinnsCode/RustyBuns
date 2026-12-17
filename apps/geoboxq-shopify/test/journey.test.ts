@@ -35,3 +35,14 @@ test("a store bound to GeoBoxQ's Worker asks it there, not over GEOBOXQ_URL", as
   const res = await pack({ items: [{ variant_id: 11, title: "Soap" }] }, { ...rest, GEOBOXQ_URL: "https://unreachable.invalid", GEOBOXQ } as never);
   expect(await res.json()).toMatchObject({ fits: true, box: { id: "gid://shopify/Box/1" } });
 });
+
+// Security round 24: a cart is read through guards. A variant id that names something every object has
+// ("constructor") is not a size, and a quantity past GeoBoxQ's 400 pieces is refused here, not sent on.
+test("a cart that names Object's own keys or asks for a huge quantity is turned away, not packed", async () => {
+  const res = await pack({ items: [{ variant_id: "constructor", title: "Ghost" }, { variant_id: "__proto__", title: "Other" }] });
+  expect(res.status).toBe(422);
+  expect(await res.json()).toMatchObject({ missing: ["Ghost", "Other"] });
+  expect((await pack({ items: [{ variant_id: 11, quantity: 4294967295 }] })).status).toBe(400);
+  expect((await pack({ items: [{ variant_id: 11, quantity: "two" }] })).status).toBe(400);
+  expect((await pack({ items: [{ variant_id: 11 }] }, { ...env, STORE_BOXES: JSON.stringify([{ id: 1 }]) })).status).toBe(500);
+});

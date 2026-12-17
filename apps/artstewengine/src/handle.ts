@@ -15,6 +15,9 @@ export async function handle(req: Request, conf: Env): Promise<Response | null> 
   const { pathname } = new URL(req.url);
 
   if (pathname === "/lease" && req.method === "POST") {
+    // Every answer writes a row (the hourly tally), so a flood of guesses is held to the sign-in limit, keyed apart.
+    // qCRM asks once an hour, and a 429 rides its last lease (packages/seal).
+    if (await conf.AUTH_LIMIT?.limit({ key: `lease:${req.headers.get("cf-connecting-ip") ?? "local"}` }).then((r) => !r.success)) return json({ ok: false, error: "slow down" }, 429);
     const body: unknown = await req.json().catch(() => null);
     return lease(conf, body !== null && typeof body === "object" && !Array.isArray(body) ? body : null);
   }

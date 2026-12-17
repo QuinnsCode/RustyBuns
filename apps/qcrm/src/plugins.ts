@@ -23,7 +23,7 @@ import { arr, Bad, bool, check, obj, oneOf, opt, str, type Guard, type Of } from
 import { createRow, getRow, updateRow } from "./crm.ts";
 import { demoRows, isDemo } from "./demo-snapshot.ts";
 import { BookingConfig, BookingPut } from "./booking-shapes.ts";
-import { b64url, error, json, need, needOf, parseJson, readBody, sha256, type Env, type Row } from "./env.ts";
+import { b64url, bytesUpTo, error, json, need, needOf, parseJson, readBody, sha256, type Env, type Row } from "./env.ts";
 import { orgRow, type Ctx } from "./orgs.ts";
 import { can } from "./rbac.ts";
 
@@ -254,20 +254,7 @@ async function sendSms({ req, env, org, role, user }: Ctx, contactId: string): P
 const CORS = { "access-control-allow-origin": "*", "access-control-allow-methods": "POST, OPTIONS", "access-control-allow-headers": "content-type", "access-control-max-age": "86400" };
 
 /** The body as text, or null past `max` bytes. */
-async function readCapped(req: Request, max: number): Promise<string | null> {
-  if (Number(req.headers.get("content-length") ?? 0) > max) return null;
-  const reader = req.body?.getReader();
-  if (!reader) return "";
-  const dec = new TextDecoder();
-  let text = "", n = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) return text + dec.decode();
-    n += value.byteLength;
-    if (n > max) { await reader.cancel(); return null; }
-    text += dec.decode(value, { stream: true });
-  }
-}
+const readCapped = async (req: Request, max: number) => { const b = await bytesUpTo(req, max); return b && new TextDecoder().decode(b); };
 
 const b64 = (b: ArrayBuffer) => btoa(String.fromCharCode(...new Uint8Array(b)));
 async function hmac(hash: "SHA-1" | "SHA-256", key: string, data: string) {
@@ -404,7 +391,10 @@ async function formIn(req: Request, env: Env, row: PluginRow, text: string): Pro
   const org = row.org_id;
   const known = email ? await contactByEmail(env, org, email) : await contactByPhone(env, org, f.phone!);
   const data = { first_name: first, last_name: last, email, phone: f.phone, company_id: f.company ? await companyId(env, org, f.company) : undefined };
-  const contact = known ? await updateRow(env, org, "contacts", String(known.id), data, null) : await createRow(env, org, "contacts", { ...data, tags: ["form"] }, null);
+  // A form is public, so it only fills in what a known contact lacks: anyone who knows a customer's email could
+  // otherwise change the number or address the team reaches them on.
+  const blanks = known && Object.fromEntries(Object.entries(data).filter(([k, v]) => v !== undefined && (known[k] == null || known[k] === "")));
+  const contact = known ? await updateRow(env, org, "contacts", String(known.id), blanks, null) : await createRow(env, org, "contacts", { ...data, tags: ["form"] }, null);
   if (typeof contact === "string") return error(400, contact);
   if (!contact) return error(404, "not found");
   await createRow(env, org, "activities", { type: "note", contact_id: contact.id, body: f.message ? `From the form: ${f.message}` : "Sent the form" }, null);
