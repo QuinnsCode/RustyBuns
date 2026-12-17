@@ -6,6 +6,8 @@
 //   those around you from what their rooms last saved (GET /api/galaxy/world/<id>, checked with the Page Schema).
 //   A neighbour's code never runs in the shared scene. A world without land shows its picture on the ground
 //   (GET /api/galaxy/picture/<id>); an empty plot is open land, with a sign next to you.
+// - The twelve wonders round the city (wonders.ts) are kit worlds this page carries (wonderWorlds.ts), read the same way
+//   whenever they are in view, and their movers, bounce and chimes play back here.
 // - The page saves its world to the server after each change that lands (PUT /api/r/<room>/world).
 // ProfilePage's Model says whether the galaxy is up (its button, Cmd+K and window.agentGalaxy all send the same
 // message); this layer is the mount of the page's `[data-galaxy="on"]` element (ShowGalaxy), up as long as it is.
@@ -16,7 +18,7 @@ import { Mount } from "@effect/ui";
 import { Effect, Option, Queue, Schema } from "effect";
 import { currentPage, unsavedKey, watchPage } from "./agent.ts";
 import { COMMON_CITY } from "./commonCity.ts";
-import { type Land, walkable } from "./land.ts";
+import { type Land, PLOT, pose, walkable } from "./land.ts";
 import type { Content, Person, Scene3d } from "./land3d.ts";
 import { cellOf, Claimed, FromGalaxy, keptFree, type Look, lookOf, type Plot, Plots, Robot, type ToGalaxy, VIEW_MAX, type Walker } from "./galaxy.ts";
 import { copyInvite, dropInvite, heldInvite } from "./invite.ts";
@@ -27,6 +29,7 @@ import { galaxyLock } from "./lock.ts";
 import { type GallerySigns, gallerySigns } from "./signs.ts";
 import { SignReply } from "./sign.ts";
 import { passportState, type PassportView, passportView } from "./passportView.ts";
+import { wonderById } from "./wonders.ts";
 
 /** Asks for the galaxy (true) or the way back (false), from Cmd+K and window.agentGalaxy: ProfilePage listens. */
 export const galaxyAsks = Effect.runSync(Queue.unbounded<boolean>());
@@ -34,7 +37,7 @@ export const galaxyAsks = Effect.runSync(Queue.unbounded<boolean>());
 /** Plots a second, walking; how often a position goes out; seconds for the cloud to lift. */
 const SPEED = 0.16, SEND_MS = 100, LIFT_S = 2.2;
 
-type Live = { kind: "mine" | "city" | "neighbour" | "picture" | "empty"; id: string | null; files: { path: string; bytes: number }[] };
+type Live = { kind: "mine" | "city" | "neighbour" | "picture" | "wonder" | "empty"; id: string | null; files: { path: string; bytes: number }[] };
 interface G {
   layer: HTMLDivElement; canvas: HTMLCanvasElement; where: HTMLParagraphElement;
   three: typeof import("./land3d.ts") | null; scene: Scene3d | null; lift: number; since: number;
@@ -44,6 +47,8 @@ interface G {
   link: Link<ToGalaxy> | null; keys: Set<string>; stick: { x: number; z: number };
   raf: number; sentAt: number; sent: string; token: number; moving: Promise<void>;
   signs: GallerySigns; done: boolean;
+  /** The plot whose ride (the kit's `ride`) carries you, and how high it holds you; null when you walk. */
+  riding: string | null; rideY: number;
   /** Your passport's button and card (passportView.ts). */
   passport: PassportView;
   /** Your robot, the builder when it is up, and whether it should open by itself (you've never built one). */
@@ -179,6 +184,8 @@ function letGo() {
   if (preload !== "used") preload = "none";
 }
 
+/** A wonder's world, loaded with the galaxy and never from a room. */
+const wonderPage = async (id: string): Promise<Page | null> => (await import("./wonderWorlds.ts")).wonderPage(id);
 const savedWorld = async (id: string) => Option.getOrNull(decodePage(await fetch(`/api/galaxy/world/${id}`).then((r) => (r.ok ? r.json() : null), () => null)));
 
 function read(id: string, three: NonNullable<G["three"]>): Promise<Land | null> {
@@ -189,7 +196,7 @@ function read(id: string, three: NonNullable<G["three"]>): Promise<Land | null> 
     // Nobody in the galaxy by the time its turn came: ask again next time.
     if (!g && !warm) { asked.delete(id); return null; }
     await idle();
-    const page = id === myPlot ? currentPage() : await savedWorld(id);
+    const page = id === myPlot ? currentPage() : wonderById(id) ? await wonderPage(id) : await savedWorld(id);
     // Your own models by your room, anyone else's by their plot's public id: never by their room.
     const land = page ? await (id === myPlot ? three.landOf(page, `/api/r/${home}/files/`) : three.landOf(page, `/api/galaxy/file/${id}/`, three.NEIGHBOUR_BYTES)) : null;
     if (asked.get(id) === next) lands.set(id, land);
@@ -210,9 +217,12 @@ function show(s: Pick<G, "scene" | "plot" | "three"> & { signs?: GallerySigns },
   if (!p.id) return set(sign ? "open:sign" : "open", { kind: "open", sign });
   const id = p.id, known = lands.get(id);
   if (known) return set(`land:${id}`, { kind: "land", land: known });
+  // A wonder has no picture: open ground until it is read, and it is read wherever it is in view.
+  const wonder = wonderById(id) !== undefined;
+  if (wonder) { if (!s.scene?.shows()[`${p.x},${p.y}`]) set("open", { kind: "open", sign: false }); }
   // Something at once, and the land when its world has said it. Only the plots around you are read.
-  if (!s.scene?.shows()[`${p.x},${p.y}`] || known === null) set(`picture:${id}`, { kind: "picture", url: `/api/galaxy/picture/${id}` });
-  if (known === null || !next || !s.three) return;
+  else if (!s.scene?.shows()[`${p.x},${p.y}`] || known === null) set(`picture:${id}`, { kind: "picture", url: `/api/galaxy/picture/${id}` });
+  if (known === null || (!next && !wonder) || !s.three) return;
   // Into whichever visit is up when it answers.
   void read(id, s.three).then((land) => { if (land) (g?.scene ?? warm?.scene)?.setPlot(p.x, p.y, `land:${id}`, { kind: "land", land }); });
 }
@@ -223,7 +233,7 @@ const visible = (g: G) => [...g.players.values()].filter((p) => p.id !== g.me?.i
 
 const WHERE: Record<Live["kind"], string> = {
   mine: "Your land", city: "The common town",
-  neighbour: "A neighbour's land", picture: "A neighbour's land", empty: "Open land: room for someone",
+  neighbour: "A neighbour's land", picture: "A neighbour's land", wonder: "A wonder of the galaxy", empty: "Open land: room for someone",
 };
 
 /** You stepped onto (or came into) a plot: what's around, what it is, and the land to show. */
@@ -239,12 +249,16 @@ async function onPlot(g: G, ready?: readonly Plot[]) {
   const own = currentPage();
   if (g.me && x === g.me.x && y === g.me.y && own) g.live = { kind: "mine", id: g.me.id, files: listing(own) };
   else if (here?.city) g.live = { kind: "city", id: "city", files: listing(COMMON_CITY) };
-  else if (here?.id) {
+  else if (here?.id && wonderById(here.id)) {
+    const page = await wonderPage(here.id);
+    if (t !== g.token) return;
+    g.live = { kind: "wonder", id: here.id, files: page ? listing(page) : [] };
+  } else if (here?.id) {
     const page = await savedWorld(here.id);
     if (t !== g.token) return;
     g.live = page ? { kind: "neighbour", id: here.id, files: listing(page) } : { kind: "picture", id: here.id, files: [] };
   } else g.live = { kind: "empty", id: null, files: [] };
-  g.where.textContent = WHERE[g.live.kind];
+  g.where.textContent = wonderById(g.live.id)?.name ?? WHERE[g.live.kind];
   // A neighbour's world, never yours, the town or open land: it goes in your passport.
   if (g.live.id && (g.live.kind === "neighbour" || g.live.kind === "picture")) void g.passport.stamp(g.live.id);
 }
@@ -265,6 +279,8 @@ function move(g: G, dx: number, dz: number): Promise<void> {
     else if (free(g, x, z + dz)) dx = 0;
     else return g.moving;
   }
+  // A step gets you off a ride.
+  g.riding = null;
   g.pos.x += dx; g.pos.z += dz;
   let crossed = false;
   while (g.pos.x >= 1) { g.pos.x -= 1; g.plot.x++; crossed = true; }
@@ -307,6 +323,7 @@ function tick(g: G, dt: number, now: number) {
   for (const k of g.keys) { const d = DIRS[k]; if (d && !g.shop) { vx += d[0]; vz += d[1]; } }
   const len = Math.hypot(vx, vz);
   if (g.me && len > 0.05) void move(g, (vx / Math.max(1, len)) * SPEED * dt, (vz / Math.max(1, len)) * SPEED * dt);
+  if (g.me) rideAlong(g, len > 0.05, now);
   if (g.me) {
     // The camera walks with you, across the seams.
     const target = { x: g.plot.x + g.pos.x, z: g.plot.y + g.pos.z };
@@ -320,9 +337,50 @@ function tick(g: G, dt: number, now: number) {
   // The first time, the builder waits for the cloud to be gone.
   if (g.fresh && g.lift === 1 && !g.signs.signing()) openShop(g);
   const folk: Person[] = [...visible(g).map((p) => ({ id: p.id, look: p.look, x: p.x + p.px, z: p.y + p.pz, me: false })),
-    { id: g.me.id, look: g.look ?? lookOf(g.me.id), x: g.plot.x + g.pos.x, z: g.plot.y + g.pos.z, me: true }];
+    { id: g.me.id, look: g.look ?? lookOf(g.me.id), x: g.plot.x + g.pos.x, z: g.plot.y + g.pos.z, me: true, ...(g.riding ? { y: g.rideY } : {}) }];
   g.scene.draw(innerWidth, innerHeight, folk, g.cam, g.me, g.lift, g.shop ? innerHeight - g.shop.el.offsetTop : null);
+  chimeNear(g);
   g.signs.place();
+}
+
+/** A land's ride (the kit's `ride`): stand still at its stop and you get on as it comes by; walk and you get off where
+ *  you are. The same clock as the scene's, so you sit on it. */
+function rideAlong(g: G, walking: boolean, now: number) {
+  const id = g.plots.get(key(g.plot.x, g.plot.y))?.id, land = id ? lands.get(id) : null, ride = land?.ride, m = ride ? land?.moves?.[ride.a] : undefined;
+  if (!id || !ride || !m || walking || (g.riding && g.riding !== id)) { g.riding = null; return; }
+  const p = pose(m, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : now / 1000);
+  if (!g.riding) {
+    const x = (g.pos.x - 0.5) * PLOT, z = (g.pos.z - 0.5) * PLOT;
+    if (Math.hypot(x - ride.x, z - ride.z) > ride.r || Math.hypot(p.x - ride.x, p.z - ride.z) > ride.r) return;
+    g.riding = id;
+  }
+  const inside = (v: number) => Math.min(0.999, Math.max(0, v / PLOT + 0.5));
+  g.pos = { x: inside(p.x), z: inside(p.z) };
+  g.rideY = p.y + (ride.h ?? 0);
+}
+
+/** A land's chimes (the kit's `chime`) ring as you come near one: once each time you walk up to it. */
+const ringing = new Set<string>();
+let ears: AudioContext | null = null;
+function chimeNear(g: G) {
+  const id = g.plots.get(key(g.plot.x, g.plot.y))?.id, chimes = (id ? lands.get(id)?.chimes : null) ?? [];
+  const x = (g.pos.x - 0.5) * PLOT, z = (g.pos.z - 0.5) * PLOT;
+  chimes.forEach((c, i) => {
+    const k = `${id}:${i}`;
+    if (Math.hypot(c.x - x, c.z - z) >= c.r) { ringing.delete(k); return; }
+    if (ringing.has(k)) return;
+    ringing.add(k);
+    try {
+      ears ??= new AudioContext();
+      const o = ears.createOscillator(), v = ears.createGain(), now = ears.currentTime;
+      o.frequency.value = c.f;
+      v.gain.setValueAtTime(0.15, now);
+      v.gain.exponentialRampToValueAtTime(0.001, now + 1.6);
+      o.connect(v).connect(ears.destination);
+      o.start(now);
+      o.stop(now + 1.7);
+    } catch { /* no sound here */ }
+  });
 }
 
 /** Where you are, out to the galaxy: at most every SEND_MS, unless `now` must. */
@@ -374,7 +432,7 @@ function mount(room: string) {
   const s: G = {
     layer, canvas, where, three: null, scene: null, lift: 0, since: performance.now(), me: null, error: null, ready: Promise.resolve(),
     plot: { x: 0, y: 0 }, pos: { x: 0.5, z: 0.5 }, cam: null, plots: new Map(), players: new Map(),
-    live: { kind: "empty", id: null, files: [] }, link: null, keys: new Set(), stick: { x: 0, z: 0 },
+    live: { kind: "empty", id: null, files: [] }, riding: null, rideY: 0, link: null, keys: new Set(), stick: { x: 0, z: 0 },
     raf: 0, sentAt: 0, sent: "", token: 0, moving: Promise.resolve(), look: null, shop: null, fresh: false, off: [], signs: gallerySigns(layer), done: false, passport: passportView(layer),
   };
   dress.addEventListener("click", () => openShop(s));
@@ -516,10 +574,10 @@ const until = async (ok: () => boolean, ms = 10_000) => {
 export function galaxyState() {
   // Got ready before the click: how far, whose lands are read (by plot id), and whether your own is (before a plot).
   const ready = { now: preload, lands: lands.entries().filter(([, l]) => l !== null).map(([id]) => id).toArray(), early: warm?.early !== undefined && warm.early !== null };
-  if (!g) return { preload: ready, in: false, ready: false, look: null, building: false, error: null, me: null, plot: null, pos: null, plots: [], players: [], live: null, shows: {}, signing: false, signs: {}, air: null, passport: passportState(null) };
+  if (!g) return { preload: ready, riding: false, in: false, ready: false, look: null, building: false, error: null, me: null, plot: null, pos: null, plots: [], players: [], live: null, shows: {}, signing: false, signs: {}, air: null, passport: passportState(null) };
   const s = g;
   return {
-    preload: ready,
+    preload: ready, riding: s.riding !== null,
     in: true, ready: s.me !== null, look: s.look, building: s.shop !== null, error: s.error, me: s.me, plot: { ...s.plot }, pos: { ...s.pos },
     plots: s.plots.values().filter((p) => near(p, s.plot)).map((p) => ({ ...p, mine: s.me !== null && p.id === s.me.id })).toArray(),
     players: visible(s).map((p) => ({ ...p })),

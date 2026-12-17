@@ -18,8 +18,13 @@ seats a worker and starts an agent run on that file as you, through the repo's a
 it goes, then done or exited, with the branch its batch waits on and the tail of its output. Sending that worker home
 through the same POST (`worker.kill`) stops the run. There is no terminal at the desk (slice 4).
 
+**Hire from the browser.** The office page has a **Hire on a repo** panel (top left, `src/office-hire.ts`): pick one of
+your repos, a file and a task, and it sends that POST. It lists each desk's run with what the agent said, a **Review the
+change** link to the file page (where the batch waits as a ghost diff to accept or throw away) and **Send home**, which
+stops a running run. `bun scripts/office.ts --seed` gives you a repo and a stand-in agent to try it with no model.
+
 **What is not built yet.** A hire from the 3D office's own buttons still seats a plain worker, and sending home a
-running one from there is refused: the client doesn't send those through the POST yet ([#4072](https://github.com/QuinnsCode/RustyBuns/issues/4072)).
+running one from there is refused: use the panel ([#4072](https://github.com/QuinnsCode/RustyBuns/issues/4072)).
 The four gaps in MOVE.md (PTY over WebSocket,
 container lifetime, per-floor cost cap, auth mapping) are not in it, so checks 1 to 5 below can't pass until those land.
 They are filed as follow-ups; this stage is where they get tried.

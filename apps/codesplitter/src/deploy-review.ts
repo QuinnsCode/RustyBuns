@@ -85,6 +85,9 @@ export async function review(env: Env, owner: string, repo: string): Promise<Rev
     // A commit it can't read, it can't clear.
     if (!c) { more = true; continue; }
     if (kinds.get(sha) !== "own") commits.push({ sha, message: c.message.split("\n")[0]!.slice(0, 200), author: c.author.name, at: c.authoredAt < 1e12 ? c.authoredAt * 1000 : c.authoredAt });
+    // The repo's own first commit (the starter, or a repo made here) has nothing before it: what to read starts after it, so
+    // a new game's first agent commit shows that commit, not the whole starter with its vendored tarballs.
+    else if (!c.parents.length) base ??= sha;
     queue.push(...c.parents);
   }
   return { tip, base, commits, more, owner, handle: h.handle };

@@ -4,7 +4,9 @@
 //
 //   bun scripts/office.ts            prepare the office if needed, serve it, print the URL
 //   --port 4791                      a port of your own (default 4791)
-//   --seed                           put three tasks on the floor's queue and a worker at desk 3 first
+//   --seed                           put three tasks on the floor's queue and a worker at desk 3 first, and give the owner a
+//                                    repo (quinn/lab, one file) whose hires a stand-in agent works: it adds a comment line, no
+//                                    model runs, and its change waits on the file page for you to review
 //
 // Nothing is deployed and nothing leaves this machine. The deployed look is MANUAL RUN #4062.
 import path from "node:path";
@@ -13,6 +15,7 @@ import { help } from "../../../scripts/help.ts";
 import { local } from "../src/local.ts";
 import { OFFICE_STAGE } from "../src/office-client.ts";
 import worker from "../src/worker.ts";
+import type { Exec } from "../src/agent-run.ts";
 import { portArg } from "@rustybuns/util/ports";
 
 help(import.meta.path);
@@ -25,6 +28,15 @@ await Bun.$`bun run build.ts`.cwd(app).env({ ...Bun.env, RUSTYBUNS_STAGE: OFFICE
 
 const call = await local({ OFFICE: true, ADMINS: OWNER });
 if (process.argv.includes("--seed")) {
+  call.env.AGENT_EXEC = (async (cmd, cwd) => {
+    const f = path.join(cwd, "app.js");
+    await Bun.write(f, `// ${cmd.bin} was here: a stand-in agent, no model ran\n${await Bun.file(f).text()}`);
+    return { code: 0, out: `${cmd.bin} added a comment to app.js` };
+  }) satisfies Exec;
+  call.env.AGENT_REVIEW_MS = "600000"; // the batch waits on its branch for a person
+  await call(OWNER, "/api/login", { method: "POST", body: JSON.stringify({ name: OWNER }) });
+  await call(OWNER, "/api/repos", { method: "POST", body: JSON.stringify({ name: "lab", visibility: "private" }) });
+  await call(OWNER, "/api/repos/quinn/lab/files", { method: "POST", body: JSON.stringify({ path: "app.js", content: "console.log(\"hello\");\n" }) });
   for (const prompt of ["Fix the login page", "Add a dark mode", "Speed up the file list"])
     await call(OWNER, "/api/office/main", { method: "POST", body: JSON.stringify({ t: "queue.add", prompt }) });
   await call(OWNER, "/api/office/main", { method: "POST", body: JSON.stringify({ t: "worker.spawn", deskId: "desk-3", name: "Bolt", prompt: "Fix the login page" }) });
