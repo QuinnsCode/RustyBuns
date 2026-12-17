@@ -83,7 +83,8 @@ const where = () => ev(`JSON.stringify({ hash: location.hash, user: typeof me ==
   headings: [...document.querySelectorAll("h1, h2, .dtab.on")].filter((h) => h.getClientRects().length).map((h) => h.textContent.trim() || h.getAttribute("aria-label")).slice(0, 30),
   panels: [...document.querySelectorAll(".sec[data-key]")].map((s) => s.dataset.key), told: document.querySelector("#live")?.textContent, net: document.querySelector("#net")?.textContent.trim(), says: document.querySelector("#app")?.innerText.trim().slice(0, 400) })`);
 async function until(js: string, what: string, ms = 15_000) {
-  for (let i = 0; i < ms / 100; i++) { if (await ev(js)) return; await Bun.sleep(100); }
+  // A page mid-navigation drops the reply; that's "not yet", not an answer.
+  for (let i = 0; i < ms / 100; i++) { if (await ev(js).catch((e) => { if (/navigated|closed|context/i.test(String(e))) return false; throw e; })) return; await Bun.sleep(100); }
   throw new Error(`never saw ${what}; the page: ${await where()}`);
 }
 const asking = `!!document.querySelector(".guide")?.textContent.includes("Want to add a repo")`;
@@ -128,7 +129,8 @@ test.skipIf(!browser)("a new game: the dialog says it's making it, its commit sh
 
 test.skipIf(!browser)("eqosys's Make door, for a game already made, opens it instead of asking to make it again", async () => {
   // The first test made ryan's moon-golf. The Studio's Make door sends the maker to the same New game address later on.
-  await ev(`(() => { window.oldPage = true; location.href = "/?starter=moon-golf&title=Moon%20Golf"; })()`);
+  // Leave a tick later, so this evaluate's reply comes back before the page goes ("Inspected target navigated").
+  await ev(`(() => { window.oldPage = true; setTimeout(() => { location.href = "/?starter=moon-golf&title=Moon%20Golf"; }); })()`);
   await until(`!window.oldPage && document.readyState === "complete"`, "the page loaded afresh");
   await until(`/^#\\/[rf]\\/ryan\\/moon-golf(\\/|$)/.test(location.hash)`, "the game's own page");
   expect(await ev(`!!document.querySelector("#starter-yes")`)).toBe(false);
