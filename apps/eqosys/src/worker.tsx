@@ -11,6 +11,7 @@ import { appView, backCookie, backOf, cameFor } from "./back.ts";
 import { phaseAt } from "./app/Sky.tsx";
 import { THEME_SCRIPT } from "./app/Theme.tsx";
 import { appsOf } from "./listings.ts";
+import { codeSplitterAt } from "./apps.ts";
 import { Document } from "./app/Document.tsx";
 import { hostAsks, myHostAsks } from "./host-asks.ts";
 import { authOn, isAdmin, meOf, onApple, providers, waysOf } from "./auth.ts";
@@ -43,6 +44,7 @@ const e = (req?: Request): AppEnv => {
   return {
     ...base, BETTER_AUTH_URL: new URL(req.url).origin, BETTER_AUTH_SECRET: base.BETTER_AUTH_SECRET ?? "dev-only-secret-never-in-production-0000",
     SUPER_ADMIN_EMAIL: base.SUPER_ADMIN_EMAIL ?? "admin@eqosys.local", EQOSYS_SIGNING_KEY: base.EQOSYS_SIGNING_KEY ?? devKey, EQOSYS_PQ_SIGNING_KEY: base.EQOSYS_PQ_SIGNING_KEY ?? devPqKey, LOOPBACK_RETURNS: base.LOOPBACK_RETURNS ?? "1",
+    CODESPLITTER_URL: base.CODESPLITTER_URL ?? import.meta.env.VITE_CODESPLITTER_URL,
   };
 };
 
@@ -108,7 +110,7 @@ const app = defineApp([
         tab === "studio" ? studiosOf(conf, me.id) : null, appsOf(conf), tab === "studio" ? invitesOf(conf, me.id) : null,
         tab === "studio" ? hostAsks(conf, me) : null, tab === "studio" ? myHostAsks(conf, me.id) : []]);
       const query = new URL(request.url).searchParams;
-      return <Home ways={ways} social={providers(conf)} invite={invite} origin={new URL(request.url).origin} apps={apps} visitors={visitors} counts={counts} t0={phaseAt(new URL(request.url).searchParams.get("at"))} me={me} mine={mine} hub={shown} side={side} everyone={everyone} unlocks={unlocks}
+      return <Home codesplitter={codeSplitterAt(conf)} ways={ways} social={providers(conf)} invite={invite} origin={new URL(request.url).origin} apps={apps} visitors={visitors} counts={counts} t0={phaseAt(new URL(request.url).searchParams.get("at"))} me={me} mine={mine} hub={shown} side={side} everyone={everyone} unlocks={unlocks}
         error={query.get("e") ?? undefined} tab={tab} studios={studios} invites={invites} maker={maker}
         hosting={{ all: asks, mine: myAsks, said: query.get("asked") ?? "" }} making={query.get("new") === "1"}
         scale={everyone && tab === "scale" ? loadOf(new URL(request.url).searchParams) : null} />;

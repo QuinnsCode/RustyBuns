@@ -896,6 +896,7 @@
         "@rustybuns/cli": "^0.1.12",
         "@rustybuns/shell-bun": "^0.1.12",
         "@rustybuns/util": "^0.1.12",
+        "codesplitter": "workspace:*",
         "eqosys": "workspace:*",
         "starter-game": "workspace:*",
         "wrangler": "4.156.0",

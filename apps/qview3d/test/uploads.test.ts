@@ -142,6 +142,14 @@ test("a page hammering the signer, or an admin starting samples, is told to slow
     expect((await sign("2.2.2.2")).status).toBe(200); // another visitor has their own allowance
     expect([...limits.SIGN_LIMIT.keys.keys()]).toEqual(["1.1.1.1:demo", "2.2.2.2:demo"]);
 
+    // Saving a design writes R2 and D1 and fires webhooks: a script forging a listed Origin is slowed the same way.
+    const save = () => fetch(`${limited.url}/api/orgs/demo/designs`, {
+      method: "POST", headers: { "content-type": "application/json", origin: "https://anywhere.test", "cf-connecting-ip": "3.3.3.3" }, body: "{}",
+    });
+    expect([(await save()).status, (await save()).status]).toEqual([400, 400]); // not a design, but they count
+    expect((await save()).status).toBe(429);
+    expect(limits.SIGN_LIMIT.keys.get("designs:3.3.3.3:demo")).toBe(3);
+
     const start = () => fetch(`${limited.url}/api/orgs/demo/models`, {
       method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${DEMO_ADMIN}` }, body: "{}",
     });
@@ -151,6 +159,25 @@ test("a page hammering the signer, or an admin starting samples, is told to slow
   } finally {
     limited.stop();
     rmSync(limitedDir, { recursive: true, force: true });
+  }
+});
+
+test("a direct-to-R2 link signs the bytes' SHA-256, so R2 takes only the bytes the key is named by", async () => {
+  const r2Dir = mkdtempSync(join(tmpdir(), "qview3d-r2-"));
+  const r2 = await local({ dir: r2Dir, env: { R2_ACCOUNT_ID: "acct", R2_ACCESS_KEY_ID: "test-key-id", R2_SECRET_ACCESS_KEY: "not-a-real-secret" } });
+  try {
+    const bytes = new Uint8Array([5, 6, 7]), digest = await sha(bytes);
+    const res = await fetch(`${r2.url}/api/orgs/demo/uploads`, {
+      method: "POST", headers: { "content-type": "application/json", origin: "https://anywhere.test" },
+      body: JSON.stringify({ kind: "texture", type: "image/png", size: 3, sha256: digest }),
+    });
+    const { put } = (await res.json()) as { put: { url: string; headers: Record<string, string> } };
+    expect(new URL(put.url).host).toBe("acct.r2.cloudflarestorage.com");
+    expect(put.headers["x-amz-checksum-sha256"]).toBe(Buffer.from(digest, "hex").toString("base64"));
+    expect(new URL(put.url).searchParams.get("X-Amz-SignedHeaders")).toBe("content-type;host;x-amz-checksum-sha256");
+  } finally {
+    r2.stop();
+    rmSync(r2Dir, { recursive: true, force: true });
   }
 });
 

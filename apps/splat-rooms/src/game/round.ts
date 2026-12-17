@@ -49,10 +49,10 @@ export function candidates(objects: SceneObject[]): Candidate[] {
 
 /** Walls as thin boxes, so line of sight respects them. */
 export function wallObbs(scene: Pick<SceneDetail, "structure">): Obb[] {
-  const walls = (scene.structure?.walls ?? []) as { thickness?: number; height?: number; location: number[][] }[];
+  const walls = scene.structure?.walls ?? [];
   const out: Obb[] = [];
   for (const w of walls) {
-    const [[x0, y0], [x1, y1]] = w.location as [number[], number[]];
+    const [[x0 = 0, y0 = 0] = [], [x1 = 0, y1 = 0] = []] = w.location;
     const dx = x1 - x0, dy = y1 - y0;
     const len = Math.hypot(dx, dy) || 1;
     const ux = dx / len, uy = dy / len;
