@@ -899,7 +899,7 @@ export class Hunt {
       const rs = r.radio.get(me);
       round = {
         id: r.id, n: r.n, total: this.schedule.length, rangers: r.rangers,
-        out: [...r.actors.values()].filter((a) => a.role === "camper" && a.caughtAt !== null).map((a) => a.id),
+        out: r.actors.values().filter((a) => a.role === "camper" && a.caughtAt !== null).map((a) => a.id).toArray(),
         you: mine && { ...mine, drop: mine.drop },
         others, cues, asks,
         radio: rs && mine ? { ...rs, x: toKm(mine.x), y: toKm(mine.y) } : null,
