@@ -13,6 +13,7 @@
 // - A plot is a person's: signed in through eqosys (who.ts), `eq:<sub>`. Each person has one world, the first room
 //   they signed in from (POST /api/me/world), and claims a plot for it once that world is made (lock.ts): the AI's
 //   write loaded clean and the page saved it (POST /api/r/<room>/made). Nothing sent out names the person or the room.
+// - Twelve cells of the second ring are the galaxy's wonders (wonders.ts): lands we built, never claimed or invited onto.
 // - Players are name-less robots with a plot and a spot on it. A move goes only to players on the same or a touching
 //   plot.
 // - A person's robot is a pick from fixed lists (Look), never free text or a colour of their own. It is kept for them
@@ -31,6 +32,7 @@ import { Made } from "./saved.ts";
 import { Passports } from "./passport.ts";
 import { type HideReply, SIGN_FIRST, type SignReply, Signs } from "./sign.ts";
 import { ROOM } from "./tools.ts";
+import { wonderId, wonderOn } from "./wonders.ts";
 import { MODEL_NAME } from "./world.ts";
 
 // ---------- the spiral ----------
@@ -174,13 +176,14 @@ export class Galaxy {
   private signs: Signs;
   private passports: Passports;
 
-  /** How many plots are held: every cell the spiral handed out, less those kept free, and those taken by invite. */
+  /** How many plots are held: every cell the spiral handed out (it skips those kept free and the wonders'), and those
+   *  taken by invite. A wonder's cell the spiral handed out before the wonders came is still held. */
   async held(): Promise<number> {
     const got = await this.kv.get(["next", "invited"]);
-    const next = got.get("next"), invited = got.get("invited");
-    let n = typeof invited === "number" ? invited : 0;
-    for (let c = 1; c < (typeof next === "number" ? next : 1); c++) if (!keptFree(c)) n++;
-    return n;
+    const next = got.get("next"), invited = got.get("invited"), last = typeof next === "number" ? next : 1;
+    const cells = Array.from({ length: Math.max(0, last - 1) }, (_, i) => i + 1).filter((c) => !keptFree(c));
+    const wonders = await this.kv.get(cells.filter((c) => wonderOn(c)).map((c) => `c:${c}`));
+    return (typeof invited === "number" ? invited : 0) + cells.filter((c) => !wonderOn(c) || wonders.has(`c:${c}`)).length;
   }
 
   /** The invite for the open plot (x, y) next to this owner's, made the first time it is asked and the same ever
@@ -192,7 +195,7 @@ export class Galaxy {
       const cells: number[] = [];
       if (at.x !== undefined && at.y !== undefined) cells.push(cellOf(at.x, at.y));
       else for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) cells.push(cellOf(mine.x + dx, mine.y + dy));
-      const free = cells.filter((n) => keptFree(n) && near(spiral(n), mine));
+      const free = cells.filter((n) => keptFree(n) && !wonderOn(n) && near(spiral(n), mine));
       const held = await this.kv.get(free.map((n) => `c:${n}`));
       const n = free.find((c) => !held.has(`c:${c}`));
       if (n === undefined) return null;
@@ -209,7 +212,7 @@ export class Galaxy {
   /** The cell an invite's address names, or null for one never made. */
   private async addressed(address: string): Promise<number | null> {
     const n = (await this.kv.get([`at:${address}`])).get(`at:${address}`);
-    return typeof n === "number" && keptFree(n) ? n : null;
+    return typeof n === "number" && keptFree(n) && !wonderOn(n) ? n : null;
   }
 
   /** Where an invite leads and whether that plot is still open, or null for an address never made. */
@@ -312,7 +315,7 @@ export class Galaxy {
       const got = await this.kv.get(["next"]);
       const from = got.get("next");
       let n = typeof from === "number" ? from : 1;
-      while (keptFree(n)) n++;
+      while (keptFree(n) || wonderOn(n)) n++;
       const id = await plotId(room);
       await this.kv.put({ next: n + 1, [`o:${owner}`]: n, [`r:${room}`]: n, [`c:${n}`]: { owner, room, id }, [`i:${id}`]: room });
       return { ...spiral(n), id };
@@ -330,7 +333,8 @@ export class Galaxy {
     const signed = await this.signs.versions(held.map((cell) => cell?.owner ?? ""));
     return cells.map((c, i) => {
       if (c.n === 0) return { x: c.x, y: c.y, id: "city", empty: false, city: true, signed: 0 };
-      const cell = held[i];
+      const cell = held[i], wonder = wonderOn(c.n);
+      if (!cell && wonder) return { x: c.x, y: c.y, id: wonderId(wonder), empty: false, city: false, signed: 0 };
       return { x: c.x, y: c.y, id: cell?.id ?? null, empty: !cell, city: false, signed: signed[i] ?? 0 };
     });
   }

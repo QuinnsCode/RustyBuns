@@ -6,7 +6,7 @@ import { field } from "@rustybuns/util/guard";
 import * as THREE from "three";
 import { airs, effects } from "./air.ts";
 import type { Look } from "./galaxy.ts";
-import { DAY, isGround, type Land, landFrom, type Mood, type Part, PLOT } from "./land.ts";
+import { DAY, isGround, type Land, landFrom, type Mood, type Part, PLOT, pose } from "./land.ts";
 import { robot } from "./robot.ts";
 import type { Point } from "./sign.ts";
 import { signBoard } from "./signBoard.ts";
@@ -66,7 +66,8 @@ export type Content =
   | { kind: "town" }
   | { kind: "open"; sign: boolean };
 
-export interface Person { id: string; look: Look; x: number; z: number; me: boolean }
+/** `y`: how high a ride holds them, over the ground. */
+export interface Person { id: string; look: Look; x: number; z: number; me: boolean; y?: number }
 
 const GRASS = "#6f9e45";
 const mat = (color: string, opacity = 1) => new THREE.MeshStandardMaterial({ color, flatShading: true, side: THREE.DoubleSide, transparent: opacity < 1, opacity });
@@ -92,8 +93,26 @@ function look({ c, o = 1, e = 0 }: Part) {
   return m;
 }
 
+const AXES = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1) } as const;
+
 function shapes(land: Land) {
   const group = new THREE.Group(), grounds: THREE.Mesh[] = [];
+  // What moves: a group a mover, played back from its numbers (land.ts's pose), never from the world's code.
+  const riders = new Map<number, THREE.Group>(), turn = new THREE.Quaternion();
+  const rider = (a: number) => {
+    let g = riders.get(a);
+    if (!g) { g = new THREE.Group(); group.add(g); riders.set(a, g); }
+    return g;
+  };
+  const moves = land.moves ?? [];
+  const move = (t: number) => {
+    for (const [a, g] of riders) {
+      const m = moves[a]!, p = pose(m, t);
+      g.position.set(p.x, p.y, p.z);
+      g.quaternion.setFromAxisAngle(AXES.y, p.yaw).multiply(turn.setFromAxisAngle(AXES[m.axis ?? "y"], p.turn));
+      g.scale.setScalar(p.scale);
+    }
+  };
   for (const part of land.parts) {
     const g = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(part.p, 3));
     if (part.i) g.setIndex(part.i);
@@ -109,12 +128,13 @@ function shapes(land: Land) {
     } else m = new THREE.Mesh(g, material);
     m.castShadow = casts;
     m.receiveShadow = true;
-    group.add(m);
+    (part.a === undefined ? group : rider(part.a)).add(m);
     if (!part.m && isGround(part)) grounds.push(m);
   }
   // A world that put no ground down gets grass, so there is never a hole between neighbours.
   if (!grounds.length) group.add(flat(mat(GRASS), -0.05));
-  return { group, grounds };
+  move(0);
+  return { group, grounds, move: riders.size ? move : null };
 }
 
 /** The common town in the middle of the map: ours, nobody's. */
@@ -170,7 +190,7 @@ export function scene3d(canvas: HTMLCanvasElement) {
   const camera = new THREE.PerspectiveCamera(55, 1, 1, 2400);
   const air = airs(canvas, scene, camera);
 
-  const plots = new Map<string, { at: THREE.Group; shows: string; grounds: THREE.Mesh[]; mood: Mood; live: ((t: number) => void) | null }>();
+  const plots = new Map<string, { at: THREE.Group; shows: string; grounds: THREE.Mesh[]; mood: Mood; live: ((t: number) => void) | null; hop: number }>();
   // Each player's robot, the look it was built from, and where it last stood (it faces the way it walks).
   const people = new Map<string, { g: THREE.Group; as: string; x: number; z: number }>();
   // Your robot is also drawn on this layer, alone and over everything, while you build it.
@@ -250,8 +270,8 @@ export function scene3d(canvas: HTMLCanvasElement) {
       if (had) { scene.remove(had.at); dispose(had.at); }
       const at = new THREE.Group();
       at.position.set((x + 0.5) * PLOT, 0, (y + 0.5) * PLOT);
-      let grounds: THREE.Mesh[] = [];
-      if (content.kind === "land") { const made = shapes(content.land); at.add(made.group); grounds = made.grounds; }
+      let grounds: THREE.Mesh[] = [], moving: ((t: number) => void) | null = null;
+      if (content.kind === "land") { const made = shapes(content.land); at.add(made.group); grounds = made.grounds; moving = made.move; }
       else if (content.kind === "town") at.add(town());
       else if (content.kind === "open") at.add(open(content.sign));
       else {
@@ -261,10 +281,11 @@ export function scene3d(canvas: HTMLCanvasElement) {
         new THREE.TextureLoader().load(content.url, (t) => { t.colorSpace = THREE.SRGBColorSpace; material.map = t; material.color.set("#ffffff"); material.needsUpdate = true; });
       }
       const mood = (content.kind === "land" && content.land.mood) || DAY;
-      const live = effects(mood);
+      const live = effects(mood), weather = live?.tick;
       if (live) at.add(live.group);
       scene.add(at);
-      plots.set(k, { at, shows, grounds, mood, live: live?.tick ?? null });
+      const tick = weather && moving ? (t: number) => { weather(t); moving(t); } : weather ?? moving;
+      plots.set(k, { at, shows, grounds, mood, live: tick, hop: content.kind === "land" ? content.land.hop ?? 0 : 0 });
     },
     shows: () => Object.fromEntries([...plots].map(([k, v]) => [k, v.shows.split(":")[0]!])),
     /** The weather you are in (the mood of the land you stand on) and how fast the last frames came. */
@@ -297,7 +318,9 @@ export function scene3d(canvas: HTMLCanvasElement) {
         if (Math.hypot(p.x - had.x, p.z - had.z) > 1e-4) had.g.rotation.y = Math.atan2(had.x - p.x, had.z - p.z);
         had.x = p.x; had.z = p.z;
         const x = p.x * PLOT, z = p.z * PLOT;
-        had.g.position.set(x, heightAt(x, z), z);
+        // Low gravity: a land with a hop bounces whoever walks it.
+        const hop = plots.get(`${Math.floor(x / PLOT)},${Math.floor(z / PLOT)}`)?.hop ?? 0;
+        had.g.position.set(x, p.y ?? heightAt(x, z) + hop * Math.abs(Math.sin(t * 2.2 + (p.me ? 0 : p.x * 40))), z);
         had.g.visible = p.me || e > 0.5;
         const spins = had.g.getObjectByName("spins");
         if (spins) spins.rotation.y = t * 14;
@@ -312,7 +335,8 @@ export function scene3d(canvas: HTMLCanvasElement) {
         if (on && on !== s.on) { on.updateMatrixWorld(true); s.at.position.y = heightAt(s.at.position.x, s.at.position.z); s.on = on; }
         s.at.visible = e > 0.5;
       }
-      const x = cam.x * PLOT, z = cam.z * PLOT, y = heightAt(x, z);
+      // Up on a ride, the camera rides with you.
+      const x = cam.x * PLOT, z = cam.z * PLOT, y = folk.find((p) => p.me)?.y ?? heightAt(x, z);
       // A tall screen stands further back, so as much land is across it.
       const back = 1 / Math.min(1, Math.max(0.6, camera.aspect));
       camera.position.set(mix(hx, x), mix(215 * back, y + 17 * back), mix(hz + 215 * back, z + 36 * back));
