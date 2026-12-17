@@ -5,6 +5,7 @@
 // window beside the game, then the lobby. The step, the link's `from` and the waiting invite key are @rustybuns/util/lobby's.
 import { lobbyPanel, signInToJoin as joinStep } from "@rustybuns/util/lobby";
 import { canSignIn, hub, login, party, signInHere } from "../account.ts";
+import { keepTicket } from "./online.ts";
 
 export const partyCode = (search: string) => (new URLSearchParams(search).get("party") ?? "").toUpperCase().match(/^[A-Z0-9]{4,12}$/)?.[0] ?? null;
 export { invitedBy } from "@rustybuns/util/lobby";
@@ -19,7 +20,7 @@ export async function openParty(): Promise<boolean> {
 
 /** Join the page's party and keep `box` showing it: members, a Ready button, Start for the host, Copy link, Copy friend link. */
 export const joinParty = (code: string, box: HTMLElement) =>
-  lobbyPanel({ code, box, party: party(), hub: hub(), name: () => login()?.name, link: () => location.href, onStart: (s) => { location.search = `?world=1&room=${s.room}`; } });
+  lobbyPanel({ code, box, party: party(), hub: hub(), name: () => login()?.name, link: () => location.href, onStart: (s) => { keepTicket(s.room, s.ticket); location.search = `?world=1&room=${s.room}`; } });
 
 /** Signed out at a party link: "Sign in to join <host>'s party", eqosys beside the game, and `joined` once the login is back. */
 export const signInToJoin = (box: HTMLElement, code: string, host: string | null, joined: () => void) =>

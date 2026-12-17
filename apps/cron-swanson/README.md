@@ -36,7 +36,7 @@ each note it reaches lights up under a faint thread of light, and with the 808s 
 
 **Account:** your eqosys account. Online, the page sends you to eqosys to sign in and comes back signed in; only the
 account named in `CRON_SWANSON_OWNER` gets in (anyone else is asked to switch accounts). Run on your own machine with
-neither `CRON_SWANSON_OWNER` nor `CRON_SWANSON_TOKEN` set, it's open and asks nothing.
+neither `CRON_SWANSON_OWNER` nor `CRON_SWANSON_TOKEN` set, it's open and asks nothing, but listens on this machine only and turns away a request from another site or at a borrowed name (so a web page you have open can't plant a job).
 
 - **Five lanes**: async (every N minutes, one-offs, busy cron lines), daily, weekly, monthly, yearly. Each has a count.
 - **Per app and all apps**: in the list view, chips pick one app or show them all grouped. Tags and search narrow it down.
@@ -77,6 +77,7 @@ bun test test
 | Variable | What it does |
 | --- | --- |
 | `PORT` | Where it listens (default 8790). |
+| `HOST` | Which address it listens on. Open (neither of the two below set) it is `127.0.0.1`; `HOST=0.0.0.0` lets the LAN in, by IP address. |
 | `CRON_SWANSON_DB` | The SQLite file (default `data/cron-swanson.sqlite`; the Dockerfile uses `/data/...` for a volume). |
 | `CRON_SWANSON_OWNER` | The email of the one eqosys account the page lets in. The page signs in through eqosys and sends its token; the server checks it against eqosys's keys (`@rustybuns/util/token`), then asks eqosys's `/oauth/userinfo` once per account that the email is verified, so a password sign-up under your email that never verified it stays out. |
 | `EQOSYS_URL` | Which eqosys signs people in (default `https://eqosys.qntbr.com`). A page signs in against a local one with `localStorage["cron-swanson.eqosys"] = "http://localhost:<port>"`. |

@@ -133,6 +133,24 @@ describe("a push over ssh:// on Cloudflare", () => {
     } finally { door.stop(); }
   });
 
+  test("deleting main over ssh is turned away, for the crew and the owner alike", async () => {
+    const cloud = await app(true);
+    await post(cloud.call, "bo", "/api/login", { name: "bo" });
+    await post(cloud.call, "ana", "/api/repos/ana/lab/collaborators", { name: "bo" });
+    for (const user of ["bo", "ana"]) {
+      const door = await sshDoor(cloud.call, user);
+      try {
+        const dir = mkdtempSync(join(tmpdir(), `cs-ssh-${user}-`));
+        await sh(["git", "clone", "-q", door.url, dir], tmpdir(), door.env);
+        await expect(sh(["git", "push", "-q", "origin", ":main"], dir, door.env)).rejects.toThrow(/main can't be deleted/);
+        // main is still there for the next clone.
+        const again = mkdtempSync(join(tmpdir(), `cs-ssh-${user}-`));
+        await sh(["git", "clone", "-q", door.url, again], tmpdir(), door.env);
+        expect(await sh(["git", "rev-parse", "--abbrev-ref", "HEAD"], again)).toBe("main");
+      } finally { door.stop(); }
+    }
+  });
+
   test("a crew push whose notice went missing lands at the next write lookup as theirs, not the owner's (#7321)", async () => {
     const cloud = await app(true);
     await post(cloud.call, "bo", "/api/login", { name: "bo" });

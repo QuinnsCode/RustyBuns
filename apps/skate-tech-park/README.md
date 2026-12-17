@@ -126,7 +126,7 @@ bun run deploy           # to Cloudflare (the owner runs this: it needs the acco
 
 ## Paying for finishes
 
-Priced deck, truck and wheel finishes (looks only) are bought through Stripe Checkout (`src/edge/pay.ts`). The page asks `/api/checkout` for a hosted payment page; the Worker prices the item from the catalog, never from the page. A purchase is recorded only when Stripe's signed webhook (`/api/stripe-webhook`) says it was paid, into a `Purchases` Durable Object per player id, and the page reads it back from `/api/owned`. Players are guests: the id is the secret one kept in the browser, so clearing site data loses the purchases until accounts exist. The dev server has no Worker, so there the free test checkout is used; the desktop app can't buy priced finishes.
+Priced deck, truck and wheel finishes (looks only) are bought through Stripe Checkout (`src/edge/pay.ts`). The page asks `/api/checkout` for a hosted payment page; the Worker prices the item from the catalog, never from the page. A purchase is recorded only when Stripe's signed webhook (`/api/stripe-webhook`) says it was paid, into a `Purchases` Durable Object per player id, and the page reads it back from `/api/owned`. One address gets ten checkouts and sixty look-ups a minute. Players are guests: the id is the secret one kept in the browser, so clearing site data loses the purchases until accounts exist. The dev server has no Worker, so there the free test checkout is used; the desktop app can't buy priced finishes.
 
 Payments are behind a flag: unless the build sets `VITE_PAYMENTS=1`, priced finishes show faded and locked as "coming soon" and can't be clicked, so the app can be shown to people without taking money.
 

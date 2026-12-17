@@ -47,6 +47,17 @@ test("open a library, list only scene files, remember it", async () => {
   expect(st.recent[0]).toBe(lib);
 });
 
+test("a recent-folders file in the wrong shape reads as none: folders still open, and only strings come back", async () => {
+  const saved = join(ctx.dataDir, "recent.json");
+  for (const bad of [JSON.stringify({ dir: lib }), "not json", JSON.stringify([lib, 42, { x: 1 }])]) {
+    writeFileSync(saved, bad);
+    const st = await (await call("/api/status")).json();
+    expect(st.recent).toEqual(bad.startsWith("[") ? [lib] : []);
+    expect((await call("/api/library/open", { method: "POST", body: JSON.stringify({ dir: lib }) })).status).toBe(200);
+    expect((await (await call("/api/status")).json()).recent).toEqual([lib]);
+  }
+});
+
 test("serve a whole file", async () => {
   const r = await call("/files/ring.ply");
   expect(r.status).toBe(200);

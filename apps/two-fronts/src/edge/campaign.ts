@@ -10,7 +10,8 @@
 // pointer is kept. The votes themselves are POSTs, kept with the table.
 import type { BattleResult, Faction, MatchMode, SpaceBattleResult } from "../battle/contract.ts";
 import { GALAXIES, type GalaxyId } from "../war/galaxy.ts";
-import { enemy, FACTIONS, fogged, type Orders } from "../war/rules.ts";
+import { enemy, FACTIONS, fogged, rng, type Orders } from "../war/rules.ts";
+import { drawObjectives } from "../war/objectives.ts";
 import { decodeIn, type PointerIn, type PointerOut } from "../pointer-wire.ts";
 import { castVote, handIn, humans, newTable, report, waitingOn, type Seats, type Step, type Table, type TurnRecord } from "../war/table.ts";
 import { Sockets, type RoomCtx, type RoomSocket } from "@rustybuns/util/room";
@@ -185,6 +186,11 @@ export class CampaignRoom {
     if (!Object.hasOwn(GALAXIES, galaxy)) return "No such galaxy";
     const table = newTable(seats, galaxy as GalaxyId, undefined, setup);
     if (!humans(table).length) return "Someone has to play";
+    // Every seat's view carries the seed (the page draws the Gale from it), and newCampaign draws the secret objectives
+    // from it too, so either side could work out the other's. Online they're drawn from randomness no view carries.
+    const goals = drawObjectives(table.campaign.galaxy, rng(crypto.getRandomValues(new Uint32Array(1))[0]!));
+    table.campaign.objectives = goals.public;
+    table.campaign.secrets = goals.secret;
     this.sql.exec(`CREATE TABLE IF NOT EXISTS campaign (id INTEGER PRIMARY KEY CHECK (id = 1), tbl TEXT NOT NULL, created INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS seats (faction TEXT PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE);
       CREATE TABLE IF NOT EXISTS turns (turn INTEGER PRIMARY KEY, orders TEXT NOT NULL, battle TEXT, log TEXT NOT NULL, at INTEGER NOT NULL);`);
