@@ -531,7 +531,7 @@ A listed game's tile and its page name its studio. A game saved with no card lin
 
 ### The Playground opens inside a 3D video store
 
-The Playground's front page is a 3D video store that fills the whole window. You start facing a full shelf of game cases, one per app: black boxes with colourful covers, each title in its game's own font. It holds still like a full-screen photo until your first click or move, then it comes alive.
+The Playground's front page is a 3D video store that fills the whole window. You start in Staff Picks, the first aisle, which holds every app in the owner's order, the ones they care about most first, three rows deep on each shelf. Each app is a game case: a black box with colourful covers, each title in its game's own font. It holds still like a full-screen photo until your first click or move, then it comes alive.
 
 <details><summary>More</summary>
 
