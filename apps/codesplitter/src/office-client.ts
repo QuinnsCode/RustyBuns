@@ -8,9 +8,11 @@
 //   ${location.host}/ws?               -> /api/office/ws?       (the floor comes in ?floor=, as upstream sends it)
 //   /api/                              -> /api/office/          (whoami answers; the rest of upstream's API 404s)
 //   /login                             -> codeSplitter's home, whose Sign in button is the way in
+// It also gets codeSplitter's hire panel (office-hire.ts): the browser's way to put an agent run on one of your repos.
 // Each rewrite must find its target, so a release that moves one fails the build instead of shipping a broken page.
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { HIRE_JS, HIRE_PANEL } from "./office-hire.ts";
 
 const TEXT = /\.(html|js|mjs|css|json|svg)$/;
 const Q = "[\"'`]";
@@ -55,8 +57,9 @@ export function copyOfficeClient(office: string, to: string) {
   // MIT asks for the notice to travel with the code.
   cpSync(path.join(office, "LICENSE"), path.join(to, "LICENSE.txt"));
   const index = path.join(to, "index.html");
-  writeFileSync(index, readFileSync(index, "utf8").replace("</body>", () => `${CREDIT}</body>`));
+  writeFileSync(index, readFileSync(index, "utf8").replace("</body>", () => `${CREDIT}${HIRE_PANEL}</body>`));
   writeFileSync(path.join(to, "credits.html"), CREDITS_PAGE);
+  writeFileSync(path.join(to, "hire.js"), HIRE_JS);
   return { files: walk(to).length, hits };
 }
 
