@@ -20,6 +20,8 @@
 // see the root package.json overrides) and the exporters in apps/fm-daw's devDependencies.
 // Exits 1 on any placement, routing or DRC error on any board, on a via a low-cost fab turns away (a hole under
 // 0.3 mm or a ring under 0.13 mm), or on a pedal chip whose 100 nF is more than 5 mm from its VPOS pin.
+// Each board's result goes in circuits/<board>/checks.json (src/kit/fab-check.ts), errors and all, with a hash of
+// its source files: test/fab-checks.test.ts reads those, so CI knows a board still routes without routing it.
 import { mkdirSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type { ReactElement } from "react";
@@ -33,6 +35,7 @@ import { help } from "../../../scripts/help.ts";
 import { drillHoles, drillSvg, panelSvg } from "../src/circuit/enclosure.ts";
 import { panel } from "../circuits/wall-panels.ts";
 import { arr, check, num, obj, opt, str } from "@rustybuns/util/guard";
+import { boardInputs, coreVersion, shippedBoards, type FabCheck } from "../src/kit/fab-check.ts";
 
 help(import.meta.path);
 const app = join(import.meta.dir, "..");
@@ -47,8 +50,7 @@ async function render(board: ReactElement) {
 }
 
 // Every q-*.tsx but the shared box is a pedal, every wall-*.tsx but the kit a module.
-const files = readdirSync(circuits).filter((f) => /^(q|wall)-.*\.tsx?$/.test(f));
-const all = files.filter((f) => f.endsWith(".tsx")).map((f) => f.slice(0, -4)).filter((id) => id !== "q-box" && id !== "wall-kit" && id !== "wall-panel");
+const all = shippedBoards(readdirSync(circuits));
 const asked = process.argv.slice(2).flatMap((a) => a === "wall" ? all.filter((id) => id.startsWith("wall-")) : [a.startsWith("q-") || a.startsWith("wall-") ? a : all.includes(`q-${a}`) ? `q-${a}` : `wall-${a}`]);
 for (const a of asked) if (!all.includes(a)) { console.error(`${a}: no circuits/${a}.tsx (boards: ${all.join(", ")})`); process.exit(1); }
 let failed = 0;
@@ -84,6 +86,12 @@ async function pcb(id: string): Promise<number> {
   for (const e of errors) console.log("  " + e);
   const fab = [...viaRule(els), ...(module ? [] : decoupling(els))];
   for (const e of fab) console.log("  " + e);
+  /** Writes checks.json with every error found; their number. */
+  const record = async (more: string[]) => {
+    const r: FabCheck = { inputs: boardInputs(id), core: coreVersion(), errors: [...errors, ...fab, ...more], parts: count("source_component"), traces: count("pcb_trace"), vias: count("pcb_via") };
+    await Bun.write(join(out, "checks.json"), JSON.stringify(r, null, 1) + "\n");
+    return r.errors.length;
+  };
 
   // The schematic half is what the sim reads; the layout is in the Gerbers.
   const keep = new Set(["source_component", "source_port", "source_net", "source_trace"]);
@@ -91,11 +99,11 @@ async function pcb(id: string): Promise<number> {
 
   if (module) {
     const wrong = powerColumns(els);
-    if (wrong) { console.log("  " + wrong); return errors.length + fab.length + 1; }
+    if (wrong) { console.log("  " + wrong); return record([wrong]); }
     // A module's panel parts sit where its panel says (wall-panels.ts), so the template is drawn from that.
     await Bun.write(join(out, "drill.svg"), panelSvg(module));
     console.log(`drill.svg: ${module.hp} HP panel, ${module.jacks.length} jacks, ${module.knobs.length} knobs`);
-    return errors.length + fab.length + await panelPcb(module.id, join(out, "panel"));
+    return record(await panelPcb(module.id, join(out, "panel")));
   }
   // Alpha 16 mm board-mount pots: the shaft sits about 7.5 mm from the leg row
   // (check your pot's datasheet before drilling). 3PDT bushing 12 mm, jacks 10 mm, DC jack 12 mm.
@@ -113,7 +121,7 @@ async function pcb(id: string): Promise<number> {
   });
   await Bun.write(join(out, "drill.svg"), drillSvg(holes, `${title}, 125B box`));
   console.log(`drill.svg: ${holes.map((h) => `${h.name} ${h.face} (${h.x.toFixed(1)}, ${h.y.toFixed(1)})`).join(", ")}`);
-  return errors.length + fab.length;
+  return record([]);
 }
 
 /** The Gerber and drill files for a rendered board's circuit JSON, into `dir`. */
@@ -123,8 +131,8 @@ async function gerbers(j: Parameters<typeof convertCircuitJsonToGerberFiles>[0],
   console.log("gerbers", Object.keys(files).join(" "));
 }
 
-/** A module's front panel as a board (circuits/wall-panel.tsx) into `dir`: its Gerbers and pcb.svg. The number of errors. */
-async function panelPcb(id: string, dir: string): Promise<number> {
+/** A module's front panel as a board (circuits/wall-panel.tsx) into `dir`: its Gerbers and pcb.svg. Its errors. */
+async function panelPcb(id: string, dir: string): Promise<string[]> {
   mkdirSync(join(dir, "gerbers"), { recursive: true });
   const { panelBoard } = await import(join(circuits, "wall-panel.tsx"));
   const j = await render(panelBoard(panel(id)));
@@ -134,7 +142,7 @@ async function panelPcb(id: string, dir: string): Promise<number> {
   const errors = els.flatMap((e) => { const k = check(obj({ type: str(80), message: str(2000) }), e); return k && k.type.endsWith("_error") ? [`${k.type}: ${k.message}`] : []; });
   console.log(`panel: holes ${els.filter((e) => type(e) === "pcb_hole").length}, labels ${els.filter((e) => type(e) === "pcb_silkscreen_text").length}, errors ${errors.length}`);
   for (const e of errors) console.log("  " + e);
-  return errors.length;
+  return errors.map((e) => `panel ${e}`);
 }
 
 /**

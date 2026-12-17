@@ -78,6 +78,7 @@ export async function handleReview(request: Request, env: ReviewEnv, cache?: Cac
   if (!env.REVIEWS) return json(review);
   // Kept a day by the hash of what was judged, so the card can share it; a link-only review is judged on its link.
   const id = await reviewId(req.clip || req.youtube, req.hint, req.title);
-  const kept = await remember(env.REVIEWS, id, review).then(() => true, (e) => (console.error("keeping the review failed", e), false));
-  return json(kept ? { ...review, id } : review);
+  // A review already shared under this id comes back as it was shared, so the card and its link say the same.
+  const kept = await remember(env.REVIEWS, id, review).catch((e) => (console.error("keeping the review failed", e), null));
+  return json(kept ? { ...kept, id } : review);
 }
