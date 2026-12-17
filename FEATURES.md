@@ -2209,6 +2209,16 @@ Q Builder has a rail of four modes on the left: Signal (the scope), Circuit (the
 
 </details>
 
+### A Sound Guy Simulator night runs from load-in to the truck
+
+On tour, every venue's Enter opens the doors and puts the night's pay in the bank, from the first gig to the red-rock amphitheatre. The night isn't over at doors. L strikes the rig, and T shuts the truck. If the truck shuts after curfew, the venue's fine comes off that night's pay. Then you are back at home base, and its last line names the fine.
+
+<details><summary>More</summary>
+
+`apps/load-in/src/main.ts`: `venue()` is the one door for every venue's doors, and `shutTruck()` ends the night. The fine is `settleLoadOut` in `src/tour.ts`. Agents use `loadIn.doors()`, `strike()`, `shut()` and `state().tour`. The journey is `test/tour-night.test.ts`.
+
+</details>
+
 ## Nerdy things RustyBuns gets you
 
 The parts that a team will be glad to find in the stack. Each has its own entry above:
