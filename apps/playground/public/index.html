@@ -460,7 +460,7 @@ var s=get();if(s)go(s,false)})();</script>
       <div class="aisle store-sign" aria-hidden="true"><div class="bulk-wrap"><div class="bulk"><p class="letters">Rusty Buns <b>Video</b></p></div></div></div>
       <section class="aisle" id="gateway" aria-labelledby="gateway-title">
         <div class="bulk-wrap"><h2 class="letters" id="gateway-title">Staff <b>Picks</b></h2><div class="bulk" id="gateway-tvs"></div></div>
-        <p class="note">Start here: the two everything else stands on.</p>
+        <p class="note">Every app, the ones we care about most first.</p>
         <div class="shelf-row" id="gateway-shelf"></div>
         <div class="base"></div><div class="carpet"></div>
       </section>
@@ -582,15 +582,19 @@ const best = (a, n) => el("span", { className: "best" }, ...a.best.map((d, k) =>
 }));
 const link = (text, href, kind, cls = "ui-btn") => el("a", { href, className: cls, rel: "noopener" }, icon(ICONS[kind]), text);
 
-// All four at once: one after another cost a round trip each before the store could stock, most of a second on a slow phone line.
-const [apps, genres, fw, parts] = await Promise.all(["apps.json", "genres.json", "frameworks.json", "shelf.json"].map(async (f) => (await fetch(f)).json()));
+// All five at once: one after another cost a round trip each before the store could stock, most of a second on a slow phone line.
+const [apps, genres, fw, parts, picks] = await Promise.all(["apps.json", "genres.json", "frameworks.json", "shelf.json", "picks.json"].map(async (f) => (await fetch(f)).json()));
 // A box's title face: the app's own font (`font`), else its genre's movie-poster face from genres.json. The store and the card read `font`.
 for (const a of apps) a.font ??= genres[a.genre];
 const partsBox = document.getElementById("parts");
 // Each entry's `group` says which shelf it stands on: staff picks (the gateway) on top, then the games, then the apps.
+// Staff picks is every app, in the owner's order (`picks.json`, app folders, the ones they care about most first); the
+// gateway two stand only there, the rest on their own shelf too.
 // A product is an app with a pitch (`why`): it gets its own section above the games.
 const boxes = { gateway: document.getElementById("gateway-shelf"), products: document.getElementById("products"), games: document.getElementById("games"), apps: document.getElementById("apps") };
 const placeOf = (a) => (a.group === "gateway" || a.group === "games" ? a.group : a.why ? "products" : "apps");
+const picked = (list) => picks.flatMap((id) => list.filter((a) => a.app === id));
+const onShelf = (list, g) => (g === "gateway" ? picked(list) : list.filter((a) => placeOf(a) === g));
 const guidesBox = document.getElementById("guides");
 /** A product's pitch: what it solves, when you need it, and why it beats the usual answer. */
 const whyOf = (a) => (a.why ? el("dl", { className: "why" }, ...[["Solves", a.why.solves], ["For you if", a.why.need], ["Why it wins", a.why.better]].map(([k, v]) => el("div", {}, el("dt", { textContent: k }), el("dd", { textContent: v })))) : "");
@@ -617,7 +621,7 @@ const linksOf = (a) => {
 // Screenshots are eqosys's card art (`bun run card-shots` at the repo root writes both). Without one, the entry's `image` (its site's own og:image, say)
 // stands in; with neither, no picture.
 // The pictures that exist, written by `bun run small-shots`: asking for a missing one (most apps have no `-tall` key art) costs a 404 round trip.
-const SHOTS = new Set(/*shots*/["alien-disc-golf-tall.jpg","alien-disc-golf.jpg","at-lens.jpg","auto-rig.jpg","brianfloresblitzing.jpg","codesplitter.jpg","cron-swanson.jpg","delayed-reaction-tall.jpg","delayed-reaction.jpg","druids-curse-tall.jpg","eqosys.jpg","excalibrawl.jpg","fm-daw.jpg","geoboxq.jpg","git-recon-tall.jpg","git-recon.jpg","hello-world.jpg","hemyviz.jpg","hippo-tycoon-tall.jpg","hippo-tycoon.jpg","load-in-tall.jpg","load-in.jpg","meshy-studio.jpg","motion-midi.jpg","mythic-masters-tall.jpg","mythic-masters.jpg","park-hide-seek-tall.jpg","park-hide-seek.jpg","pixel-rag.jpg","playground.jpg","qcrm.jpg","qntbr.jpg","qollab.jpg","qview3d.jpg","sharesplat.jpg","skate-tech-park-tall.jpg","skate-tech-park.jpg","splat-rooms.jpg","splat-spray-tall.jpg","splat-spray.jpg","starter-game.jpg","two-fronts-tall.jpg","two-fronts.jpg","what-would-fantano-say.jpg"]/*/shots*/);
+const SHOTS = new Set(/*shots*/["agentworld.jpg","alien-disc-golf-tall.jpg","alien-disc-golf.jpg","artstewengine.jpg","at-lens.jpg","auto-rig.jpg","brianfloresblitzing.jpg","codesplitter.jpg","copy-desk.jpg","cron-swanson.jpg","delayed-reaction-tall.jpg","delayed-reaction.jpg","druids-curse-tall.jpg","eqosys.jpg","excalibrawl.jpg","fleet-commander.jpg","fm-daw.jpg","geoboxq.jpg","git-recon-tall.jpg","git-recon.jpg","hello-world.jpg","hemyviz.jpg","hippo-tycoon-tall.jpg","hippo-tycoon.jpg","hyperlamp.jpg","load-in-tall.jpg","load-in.jpg","meshy-studio.jpg","motion-midi.jpg","mythic-masters-tall.jpg","mythic-masters.jpg","park-hide-seek-tall.jpg","park-hide-seek.jpg","pixel-rag.jpg","playground.jpg","qcrm.jpg","qntbr.jpg","qollab.jpg","qview3d.jpg","sharesplat.jpg","skate-tech-park-tall.jpg","skate-tech-park.jpg","splat-rooms.jpg","splat-spray-tall.jpg","splat-spray.jpg","starter-game.jpg","two-fronts-tall.jpg","two-fronts.jpg","what-would-fantano-say.jpg"]/*/shots*/);
 const shotOf = (a, gone, tall = false) => {
   const name = a.cover ?? a.app, has = (f) => name && SHOTS.has(f) && `shots/${f}`;
   const srcs = [tall && has(`${name}-tall.jpg`), has(`${name}.jpg`), a.image].filter(Boolean);
@@ -695,7 +699,7 @@ const tv = (a) => {
 // The menu's links, one per section, with how many each holds; the one in view is marked as eqosys marks its tab.
 const tabs = document.getElementById("tabs");
 const SECTIONS = [
-  ["gateway", "Staff picks", (list) => list.filter((a) => a.group === "gateway")],
+  ["gateway", "Staff picks", picked],
   ["products-title", "Products", (list) => list.filter((a) => placeOf(a) === "products")],
   ["games-title", "Games", (list) => list.filter((a) => a.group === "games")],
   ["apps-title", "Apps", (list) => list.filter((a) => placeOf(a) === "apps")],
@@ -729,7 +733,7 @@ const draw = () => {
   const needle = q.value.trim().toLowerCase();
   const shown = apps.filter((a) => !needle || `${a.name} ${a.line} ${Object.values(a.why ?? {}).join(" ")}`.toLowerCase().includes(needle));
   for (const [g, box] of Object.entries(boxes)) {
-    const mine = shown.filter((a) => placeOf(a) === g);
+    const mine = onShelf(shown, g);
     box.replaceChildren(...mine.map(slot));
     document.getElementById(`${g}-tvs`).replaceChildren(...mine.filter((a) => a.app || a.image).slice(0, 3).map(tv));
     box.parentElement.hidden = mine.length === 0;
@@ -739,7 +743,7 @@ const draw = () => {
   window.__stock = Object.entries(boxes).map(([g, box]) => {
     const sec = box.parentElement, h2 = sec.querySelector("h2");
     return { id: g === "gateway" ? "gateway" : h2.id, sign: [h2.firstChild.textContent.trim(), h2.querySelector("b")?.textContent ?? ""],
-      note: sec.querySelector(".note").textContent, apps: shown.filter((a) => placeOf(a) === g) };
+      note: sec.querySelector(".note").textContent, apps: onShelf(shown, g) };
   });
   dispatchEvent(new Event("store:stock"));
   tabs.replaceChildren(...SECTIONS.map(([id, name, of]) => {

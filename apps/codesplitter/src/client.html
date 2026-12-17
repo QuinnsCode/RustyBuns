@@ -1684,6 +1684,8 @@ const holdInvite = (token) => { try { token ? localStorage.setItem(INVITE_KEY, t
 function landHome() {
   header();
   if (!me()) return route();
+  // Came from eqosys's New game (?starter=) before having a handle or signing in: make that game now, not the profile.
+  if (starterLink()) return;
   const held = heldInvite();
   const to = held ? `#/i/${held}` : `#/u/${me()}`;
   if (location.hash === to) route(); else location.hash = to;
@@ -5216,7 +5218,7 @@ const views = {
       const run = t?.run, g = run?.infra;
       if (tab === "build") return `${flowRow(BUILD.filter(([k]) => k !== "save" || by(run).save), by(run), sel)}${runTicker(run)}${run?.note ? `<p class="muted" style="font-size:12px">${esc(run.note)}</p>` : ""}${runFix(run, `build and plan ${owner}/${repo}`)}${sel ? log(run, sel) : ""}${runBar()}
         <p class="muted" style="font-size:12px">Clones the repo (or an agent's branch laid over it), installs, and runs <code>rustybuns init</code> if there is no config. Nothing is deployed. <b>Init on a branch</b> also commits what init wrote (the config and deploy dependencies) to a branch as <code>agent-rustybuns</code>, to review and merge.</p>`;
-      if (tab === "plan") return `${g ? infraMap(g, node) : run ? `<p class="muted">${by(run).infra?.status === "failed" ? "No map: this repo's Rusty Buns is older than <code>rustybuns infra</code>. The plan below still ran." : run.done || by(run).infra?.status === "done" ? "No map: <code>rustybuns infra</code> drew no graph for this stack. The plan below still ran." : "Drawing the stack…"}</p>` : `<p class="muted">Build and plan draws this repo's stack here: the Worker and what it binds, with what <code>protect: true</code> keeps through destroy.</p>`}
+      if (tab === "plan") return `${g ? infraMap(g, node) : run ? `<p class="muted">${by(run).infra?.status === "failed" ? "No map: this repo's Rusty Buns is older than <code>rustybuns infra</code>. The plan below still ran." : run.done || by(run).infra?.status === "done" ? "No map: <code>rustybuns infra</code> drew no graph for this stack. The plan below still ran." : "Drawing the stack…"}</p>` : `<p class="muted">Ship puts this repo online. <b>Build and plan</b> first shows what it will make, with nothing sent out yet; then a preview, then Deploy.</p>`}
         <div id="ship-note"></div>${flowRow(PLAN, by(run), sel)}${runTicker(run)}${runFix(run, `build and plan ${owner}/${repo}`)}${sel ? log(run, sel) : ""}${runBar()}`;
       if (tab === "preview") {
         const r = pv?.run, shown = sel && by(r)[sel];
@@ -9164,7 +9166,8 @@ function starterLink() {
   const q = new URLSearchParams(location.search), id = q.get("starter");
   if (!id) return false;
   const title = q.get("title") || "";
-  if (!me()) { toast("Sign in (top right), then press New game on eqosys again."); return true; }
+  // Signed out or with no handle yet, the address keeps ?starter: once they are in, landHome() comes back here and asks.
+  if (!me()) { toast(session.pick ? `Pick your handle, then ${title || id} is made.` : `Sign in (top right), then ${title || id} is made.`); return true; }
   history.replaceState(null, "", location.pathname + location.hash);
   const mine = `${encodeURIComponent(me())}/${encodeURIComponent(id)}`;
   api(`/repos/${mine}`).then(() => { location.hash = `#/r/${mine}`; }, () => starterDialog(id, title));

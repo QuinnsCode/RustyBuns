@@ -189,7 +189,8 @@ export type SignRequest = Of<typeof SignRequest>;
 export const SignReply = obj({
   key: str(300),
   exists: bool(),
-  put: opt(obj({ url: str(4000), headers: obj({ "content-type": str(40) }) })),
+  /** The headers the PUT must carry: a direct-to-R2 link also signs the bytes' SHA-256 (base64), which R2 checks. */
+  put: opt(obj({ url: str(4000), headers: obj({ "content-type": str(40), "x-amz-checksum-sha256": opt(str(44)) }) })),
   url: opt(str(400)),
 });
 export type SignReply = Of<typeof SignReply>;

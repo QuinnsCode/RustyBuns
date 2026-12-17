@@ -68,10 +68,10 @@ const Close = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
 const QOLLAB = "https://github.com/QuinnsCode/RustyBuns/tree/main/apps/qollab#readme";
 
 /** The Ship door's two choices, under a studio's own game: your own cloud, or ask us to host it (host-asks.ts). */
-function ShipIt({ game, name, mine, said }: { game: string; name: string; mine?: Asked; said: boolean }) {
+function ShipIt({ game, name, mine, said, cs }: { game: string; name: string; mine?: Asked; said: boolean; cs: string }) {
   return (
     <div className="shipit" aria-label={`Ship ${name}`}>
-      <a className="pill" href={OWN_CLOUD_URL}>Deploy to my own Cloudflare</a>
+      <a className="pill" href={ownCloudUrl(cs)}>Deploy to my own Cloudflare</a>
       <details>
         <summary><span className="pill">Host it for me</span><span>Want us to host your game? Talk with us.</span></summary>
         <form method="post" action="/do/studio-host" aria-label={`Ask us to host ${name}`}>
@@ -117,8 +117,8 @@ function NewGame({ studio }: { studio?: string }) {
   return (
     <form method="post" action="/do/new-game" aria-label="A new game from the starter" title="Opens codeSplitter: a game of yours with the engine, an eqosys sign-in, a Qollab party and a state() harness">
       {studio && <input type="hidden" name="studio" value={studio} />}
-      <input name="starter" placeholder="its id, like rocket-golf" pattern="[a-z0-9]+(-[a-z0-9]+)*" minLength={3} maxLength={40} required />
-      <input name="title" placeholder="its name" maxLength={60} />
+      {/* A name is all a maker gives: its id (the web address and repo name) is made from it on the way (idFromName). */}
+      <input name="title" placeholder="its name, like Rocket Golf" aria-label="The game's name" minLength={3} maxLength={40} required />
       <button className={btn(true)} type="submit">Make it in codeSplitter</button>
     </form>
   );
@@ -141,16 +141,16 @@ const STATE_TIP: Record<State, string> = {
 const runs = (s: Shelf) => s.role === "owner" || s.role === "admin";
 
 /** "Deploy to my own Cloudflare": the repo's infra page in codeSplitter (its deployed stages, Workers and storage on the map), signed in with eqosys. */
-export const OWN_CLOUD_URL = `${CODESPLITTER}/map.html?${new URLSearchParams({ repo: "QuinnsCode/RustyBuns", signin: "eqosys" })}`;
+export const ownCloudUrl = (cs = CODESPLITTER) => `${cs}/map.html?${new URLSearchParams({ repo: "QuinnsCode/RustyBuns", signin: "eqosys" })}`;
 
 /** One app's four doors. */
-function Doors({ a, unlocks }: { a: Shelf["apps"][number]; unlocks: Unlocks }) {
+function Doors({ a, unlocks, cs }: { a: Shelf["apps"][number]; unlocks: Unlocks; cs: string }) {
   const kept = unlocks.get(a.id)?.size ?? 0;
   return (
     <span className="doors">
       {a.play ? <a className="pill" href={a.play} title={`Play ${a.name}`}>Play</a> : <span className="pill" title="No site yet">Play</span>}
       <a className="pill" href={`/app/${a.id}`} title="Your unlocks and saves in it">Keep{kept ? ` ${kept}` : ""}</a>
-      {a.make ? <span className="pill" title={`Its code: ${a.make}`}>Make</span> : a.state ? <a className="pill" href={starterUrl(a.id, a.name)} title="Nothing made yet: start it in codeSplitter from the starter game">Make</a> : <span className="pill" title="No codeSplitter repo linked yet">Make</span>}
+      {a.make ? <span className="pill" title={`Its code: ${a.make}`}>Make</span> : a.state ? <a className="pill" href={starterUrl(a.id, a.name, cs)} title="Nothing made yet: start it in codeSplitter from the starter game">Make</a> : <span className="pill" title="No codeSplitter repo linked yet">Make</span>}
       <span className={a.ship === "live" ? "pill on" : "pill"} title={a.shipped ? `${a.shipped.stage} ${a.shipped.version}, ${shippedAt(a.shipped.at)}` : a.ship === "live" ? "Live (no deploy reported yet)" : "Not deployed yet"}>{a.ship === "live" ? "Live" : a.shipped ? "Deployed" : "Not shipped"}</span>
       {a.shipped && <span className="shipped">{a.shipped.stage} {a.shipped.version} · {shippedAt(a.shipped.at)}</span>}
     </span>
@@ -251,7 +251,7 @@ function CompanySignIn({ s, origin }: { s: Shelf; origin: string }) {
 
 const makes = (s: Shelf) => runs(s) && s.kind !== "business";
 
-export function Studios({ studios, invites = [], unlocks, origin = "", hosting, making }: { studios: Shelf[]; invites?: Invite[]; unlocks: Unlocks; origin?: string; hosting?: Hosting; making?: boolean }) {
+export function Studios({ studios, invites = [], unlocks, origin = "", hosting, making, cs = CODESPLITTER }: { studios: Shelf[]; invites?: Invite[]; unlocks: Unlocks; origin?: string; hosting?: Hosting; making?: boolean; /** The codeSplitter Make and Ship open (codeSplitterAt). */ cs?: string }) {
   // Home's "Want to make an app?" lands here with New game open: the first studio's, or one of its own with no studio to hold it.
   const opened = making ? studios.find(makes)?.id : undefined;
   return (
@@ -285,13 +285,13 @@ export function Studios({ studios, invites = [], unlocks, origin = "", hosting, 
           </div>
           <div className="shelf" aria-label="Shelf">
             {s.apps.length === 0 ? <span className="mut">No apps on the shelf yet.</span> : s.apps.map((a) => (
-              <div key={a.id}><b>{a.name}</b>{a.state && <span className={a.state === "listed" ? "pill on" : "pill"} title={a.note ?? STATE_TIP[a.state]}>{a.state}</span>}<Doors a={a} unlocks={unlocks} />
+              <div key={a.id}><b>{a.name}</b>{a.state && <span className={a.state === "listed" ? "pill on" : "pill"} title={a.note ?? STATE_TIP[a.state]}>{a.state}</span>}<Doors a={a} unlocks={unlocks} cs={cs} />
                 {a.note && a.state === "refused" && <span className="note">{a.note}</span>}
                 <NextStep studio={s.id} a={a} runs={runs(s)} />
                 {a.draft && runs(s) && a.state !== "pulled" && <details><summary>Change it</summary><GameForm studio={s.id} draft={a.draft} state={a.state} /></details>}
                 {a.reports && a.reports.length > 0 && <Inbox reports={a.reports} />}
                 {a.state && a.state !== "pulled" && <>
-                  <ShipIt game={a.id} name={a.name} mine={hosting?.mine.find((m) => m.game === a.id)} said={hosting?.said === a.id} />
+                  <ShipIt game={a.id} name={a.name} mine={hosting?.mine.find((m) => m.game === a.id)} said={hosting?.said === a.id} cs={cs} />
                   <p className="nextstep" data-closable={`qollab:${a.id}`}><a href={QOLLAB}>Add friends and parties in one call: Qollab</a>
                     <button type="button" title="Close" aria-label="Close"><Close /></button></p>
                 </>}</div>
