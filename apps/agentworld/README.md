@@ -360,6 +360,25 @@ and whose lands are read. Signed out, the locked tile is the way to sign in.
   space. Anything reaching past its own plot is left out. A world's own animation and stars stay home.
 - A device that can't hold 33 frames a second drops sharpness, then shadows.
 - A world without the kit (a flat canvas drawing, say) shows its latest picture laid on its ground.
+- **The twelve wonders** stand round the common town, on every cell of the second ring out but its corners
+  (`src/wonders.ts`): Moon Garden, Space Vortex and Aurora Ice Rink to the north; Sky Dragon Roost, Cloud Railway and
+  Upside-Down Sea to the east; Splash Park, Clockwork Carnival and Giant's Kitchen to the south; Volcano Forge,
+  Sandworm Dunes and Crystal Caverns to the west. Each is an ordinary kit world the page carries
+  (`src/wonders/*.ts`, `src/wonderWorlds.ts`), read like a neighbour's whenever it is in view, never from a room.
+  Nobody can claim or invite onto their cells (a cell someone already held keeps its owner, and that wonder waits).
+  `/v/wonder-<slug>` opens one on its own (`/v/wonder-cloud-railway`). `bun scripts/wonder-lands.ts` runs all twelve
+  in headless Chrome and prints what the galaxy keeps of each (parts, movers, triangles, chimes, the ride, errors).
+- **Lands move.** The kit's `move(o, { spin | swing | slam | bob | pulse | path, time })` animates a thing in its own
+  world and sends the galaxy numbers to play back (`land.ts`'s `pose`, 64 movers a land), so the wonders' dragon,
+  coaster, whales and hammers move there too; any world can use it. `bounce(h)` makes walkers hop (the Moon Garden,
+  the Space Vortex), `chime(x, z, { note })` rings as you walk near (the Crystal Caverns), and `ride(o, { x, z, r, h })`
+  is a stop: stand there still and what `move` carries picks you up as it comes by (the Cloud Railway's last
+  carriage, on its roof), until you step. `agentGalaxy.state().riding` says whether you are on.
+- **Room for a wonder.** A plot is 200 units square, plus 12 units of overhang and 250 up (`land.ts`), and every
+  wonder fits: the dragon's loop and the coaster stay within 90 of the middle. Something that truly needed more
+  (a railway running between two plots) would be a wonder standing on 2 by 2 cells, its land read once and placed
+  across them, rather than a bigger plot for everyone: the plot's size is the kit's `SIZE`, the walls' grid and the
+  scene's, and every world already built is drawn to it.
 - The middle plot is the common town. Empty plots are open land. Every third cell of the spiral stays free for
   invites, and those next to you carry a sign: "Invite someone to build here".
 - **Invite a neighbour** (the person-plus button under the passport, or Cmd+K) copies an invite: the address of an
