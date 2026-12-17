@@ -7,7 +7,7 @@
 //   3. eqosys sends them to <return>?code=eq_…&state=…
 //   4. the app POSTs /api/exchange { app, code, verifier } and gets back who they are, where they came from and their access,
 //      plus a token signed with the key at /.well-known/jwks.json that its server can pass around and check on its own
-import { GENRES, HOME, ourApp, playOf, returnTo, starterUrl, studioGame, type Genre, type QApp } from "./apps.ts";
+import { codeSplitterAt, GENRES, HOME, idFromName, ourApp, playOf, returnTo, starterUrl, studioGame, type Genre, type QApp } from "./apps.ts";
 import { appOf, Draft, listing, mayUse, pull, save, send, type Done } from "./listings.ts";
 import { eventBack, eventPaths } from "./event-pages.ts";
 import { backCookie, backOf, isPublic } from "./back.ts";
@@ -521,23 +521,25 @@ export async function handle(req: Request, conf: Env): Promise<Response | null> 
   // The Studio tab's New game (Studio.tsx): the studio keeps it as a draft with no site yet (its first deploy in codeSplitter fills that
   // in, eq_listing_ship), then codeSplitter makes it from the starter. A maker who doesn't run the studio still goes on to make it.
   // With no studio yet, a solo one in the maker's name is made first, so the game is kept as a draft there too.
+  // A maker names it; the id (its address and repo name) is made from the name unless they gave one.
   if (act === "new-game") {
-    const id = field(form, "starter").trim(), title = field(form, "title").trim();
+    const title = field(form, "title").trim(), id = field(form, "starter").trim() || idFromName(title), at = codeSplitterAt(conf);
+    if (!id) return see("/?tab=studio&new=1&e=newgame");
     let studio = field(form, "studio");
     if (!studio) {
       const made = await makeStudio(conf, me.id, `${me.name || "My"}'s games`.slice(0, 60), "solo");
-      if (!made.ok) return see(starterUrl(id, title || undefined));
+      if (!made.ok) return see(starterUrl(id, title || undefined, at));
       studio = made.id;
     }
     const name = (title || id.split("-").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ")).slice(0, 40);
     const d = check(Draft, { studio, id, name, genre: GENRES[0], origins: [] });
-    if (!d) return see("/?tab=studio&e=game");
+    if (!d) return see("/?tab=studio&new=1&e=newgame");
     const was = await listing(conf, id);
     if (!was || was.studio.id !== studio) {
       const r = await save(conf, me.id, d);
-      if (!r.ok && r.status === 409) return see("/?tab=studio&e=gamestep");
+      if (!r.ok && r.status === 409) return see("/?tab=studio&new=1&e=newtaken");
     }
-    return see(starterUrl(id, title || undefined));
+    return see(starterUrl(id, title || undefined, at));
   }
   if (act === "grant" || act === "revoke") {
     if (!isAdmin(me, conf)) return json({ error: "only the super admin grants access" }, 403);

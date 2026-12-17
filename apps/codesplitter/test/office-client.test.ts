@@ -26,6 +26,14 @@ test("the client's paths land under /office/ and on the floor's routes, with the
   const index = readFileSync(path.join(to, "index.html"), "utf8");
   expect(index).toContain(`src="/office/assets/main-x.js"`);
   expect(index).toContain("WebDevCody");
+  // The hire panel rides along after the rewrites, its script a file of its own (the CSP runs no inline script), so its
+  // calls reach the floor and codeSplitter once, not /api/office/office/.
+  expect(index).toContain("Hire on a repo");
+  expect(index).toContain(`<script src="/office/hire.js">`);
+  expect(index).not.toMatch(/<script>/);
+  const hire = readFileSync(path.join(to, "hire.js"), "utf8");
+  expect(hire).toContain(`"/api/office/" + encodeURIComponent(floor)`);
+  expect(hire).not.toContain("/api/office/office/");
   expect(readFileSync(path.join(to, "LICENSE.txt"), "utf8")).toContain("AgentSystemLabs");
   expect(readFileSync(path.join(to, "credits.html"), "utf8")).toContain("https://github.com/AgentSystemLabs/agent-office");
 });
