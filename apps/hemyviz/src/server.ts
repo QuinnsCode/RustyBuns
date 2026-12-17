@@ -9,7 +9,7 @@ import type { Fleet } from "./api.ts";
  * point its own name at 127.0.0.1 after it loads and then read /api/fleet as same-origin; its Host still says
  * evil.example, so it's refused here.
  */
-export const loopbackHost = (host: string) =>
+const loopbackHost = (host: string) =>
   host === "localhost" || host.endsWith(".localhost") || /^127(\.\d{1,3}){3}$/.test(host) || host === "[::1]";
 
 /** The handler for /api/*, reading the fleet through `read` on each ask (a scan is a few stat calls per file). */
