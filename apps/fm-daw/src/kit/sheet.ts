@@ -57,6 +57,9 @@ export class BuildSheet {
   private readonly tabs: HTMLButtonElement[];
   private readonly save: HTMLButtonElement;
   private tab: Tab = "schematic";
+  /** Every tab shown on an open sheet, in order, and how many kits were downloaded: the gear room's sheet lesson reads both. */
+  readonly shown: Tab[] = [];
+  downloads = 0;
   private sheet: Sheet | null = null;
   private kit: KitFiles = {};
   private def: PedalDef | null = null;
@@ -167,12 +170,14 @@ export class BuildSheet {
     const zipped = kitZip(this.kit, s.text, schematic, s.parts);
     const name = `${s.kit}-kit.zip`, url = URL.createObjectURL(new Blob([zipped], { type: "application/zip" }));
     const a = h("a"); a.href = url; a.download = name; a.click();
+    this.downloads++;
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
     return { name, bytes: zipped.length };
   }
 
   show(tab: Tab): void {
     this.tab = tab;
+    if (this.sheet && !this.el.hidden) this.shown.push(tab);
     this.tabs.forEach((b, i) => b.setAttribute("aria-pressed", String(TABS[i].id === tab)));
     const def = this.def, m = this.module, drawing = tab === "schematic" || tab === "pcb" || tab === "panel";
     // A changed circuit has no fab board: the PCB tab says why, where the other board files would.

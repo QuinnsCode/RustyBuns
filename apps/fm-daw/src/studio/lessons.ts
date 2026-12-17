@@ -33,19 +33,30 @@ export const LESSONS = [
   { id: "subs", title: "Two subs on one amp channel", blurb: "Link two triple 21\" subs on one channel, read the amp's warning, then give each sub its own channel" },
   { id: "voice", title: "Patch a synth voice", blurb: "On the sound wall: connect an oscillator, a filter and a level to Q Out" },
   { id: "crossover", title: "Set a tri-amp stack's crossover", blurb: "Out on the sand: set the three splits of the tri-amp stack, then delay the sub into line with the tops" },
+  { id: "split", title: "Two pedals side by side: an A/B split", blurb: "On Q Split: one pedal on side A, one on side B, both into the amp, then blend them" },
+  { id: "loop", title: "An echo in the amp's effects loop", blurb: "A drive in front of the amp, Q Tape in the loop on the amp's back, the echo set under the notes" },
+  { id: "wall", title: "Play the sound wall: notes, a swell, a wobble", blurb: "On a patched voice: a sequencer plays the notes, an envelope shapes each one, an LFO moves the filter" },
+  { id: "sheet", title: "Read a build sheet and order a board", blurb: "A pedal's build sheet: its board, its parts list, its Gerbers, and the kit to send to a board maker" },
 ] as const;
 export type LessonId = (typeof LESSONS)[number]["id"];
-/** The lessons on the gear room's own guitar rig: no kit to bring, so the signed-out gear room (/studio.html) takes them too. */
-export const RIG_LESSONS: readonly LessonId[] = ["guitar", "signal", "gain", "safe"];
+/** The lessons on the gear room's own gear: no kit to bring, so the signed-out gear room (/studio.html) takes them too. */
+export const RIG_LESSONS: readonly LessonId[] = ["guitar", "signal", "gain", "safe", "split", "loop", "wall", "sheet"];
 /** The catalog thing (addables.ts) each lesson is about: finishing one puts it on your gear list (#7531). */
 export const LESSON_GEAR: Record<LessonId, AddableId> = {
   guitar: "amp-pedals", signal: "amp-pedals", gain: "amp-pedals", safe: "amp-pedals", pa: "speaker-stack", plugs: "mic",
   rack: "speaker-stack", subs: "speaker-stack", voice: "synth-wall", crossover: "speaker-stack",
+  split: "amp-pedals", loop: "amp-pedals", wall: "synth-wall", sheet: "amp-pedals",
 };
 const isLesson = (id: string): id is LessonId => LESSONS.some((l) => l.id === id);
 
 /** What a step reads: the sesh's patch, the box in your hands, the room's walls, and the PA's switch flicks in order. */
-export type At = { patch: Patch; held: string | null; bounds: Bounds; flicks: readonly Flick[]; linked?: boolean; xo?: { bands: readonly ChannelDsp[]; subAheadM: number } | null };
+export type At = { patch: Patch; held: string | null; bounds: Bounds; flicks: readonly Flick[]; linked?: boolean; xo?: { bands: readonly ChannelDsp[]; subAheadM: number } | null; sheet?: SheetSeen | null };
+/** A build sheet as the sheet lesson reads it: the sheet open now (null: none), the tabs shown since the lesson began,
+ *  and whether its kit was downloaded since. */
+export type SheetSeen = { open: { made: boolean; fits: boolean } | null; seen: readonly string[]; got: boolean };
+/** The gear room's build sheet (../kit/sheet.ts) as the page hands it over: what is open, every tab it has shown, and
+ *  how many kits it has downloaded. Both lists only grow. */
+export type SheetLog = { open: { made: boolean; fits: boolean } | null; tabs: readonly string[]; downloads: number };
 
 /** The room's rig and its crossover, as the page plays it (the crossover lesson's). */
 export type XoRoom = {
@@ -590,6 +601,229 @@ const SUBS_STEPS: Lesson = [
   },
 ];
 
+// ---- past the basics, on the gear room's own gear: an A/B split, an amp's loop, the sound wall played, a build sheet ----
+
+/** The cable from `a` goes into `b`. */
+const wired = (p: Patch, a: End | null, b: End | null) => !!a && same(other(p, a), b);
+/** What the room plays as it stands (the light pass: no oversampled circuits are built). */
+const heard = (p: Patch) => listen(p, 2);
+/** The gear the room plays, by kind. */
+const playingKind = (p: Patch, kind: GearDef["kind"]) => { const h = heard(p); return h.playing ? h.running.filter((id) => defOf(p, id)?.kind === kind) : []; };
+/** The first thing in the way of the room's sound, once the guitar has a cable in (before that, nothing is wrong yet). */
+const inWay = (p: Patch) => { const g = p.placed.find((x) => x.gear === "guitar"); return g && other(p, [g.id, "out"]) ? heard(p).problems[0] ?? null : null; };
+/** The amp the guitar's cable reaches, through any pedals in a row. */
+function frontAmp(p: Patch): string | null {
+  const g = p.placed.find((x) => x.gear === "guitar"), seen: string[] = [];
+  let e = g ? other(p, [g.id, "out"]) : null;
+  while (e && isKind(p, e, "pedal", "in") && !seen.includes(e[0])) { seen.push(e[0]); e = other(p, [e[0], "out"]); }
+  return isKind(p, e, "amp", "in") ? e![0] : null;
+}
+const guitarOf = (p: Patch) => p.placed.find((x) => x.gear === "guitar")?.id ?? null;
+
+/** The pedals on a Q Split's side, send to return, first first; null while that side isn't a whole run of pedals. */
+function splitSide(p: Patch, split: string | null, side: "a" | "b"): string[] | null {
+  if (!split) return null;
+  const run: string[] = [];
+  let e = other(p, [split, `send-${side}`]);
+  while (e && isKind(p, e, "pedal", "in") && !run.includes(e[0])) { run.push(e[0]); e = other(p, [e[0], "out"]); }
+  return run.length && same(e, [split, `return-${side}`]) ? run : null;
+}
+/** What is wrong with a Q Split's side, in words (null: nothing yet, or whole). */
+function sideWhy(p: Patch, split: string | null, side: "a" | "b"): string | null {
+  if (!split) return "There is no Q Split here: it stands on the pedal wall's lower ledge";
+  const S = side.toUpperCase(), e = other(p, [split, `send-${side}`]);
+  if (!e) return null;
+  if (same(e, [split, `return-${side}`])) return `Send ${S} goes straight back into Return ${S}: that side is dry, with no pedal on it. Put a pedal between them`;
+  if (!isKind(p, e, "pedal")) return `Send ${S} goes to ${at(p, e)}. A split's sides take pedals: Send ${S} into a pedal's In`;
+  let last = e[0], n = other(p, [last, "out"]);
+  while (n && isKind(p, n, "pedal", "in")) { last = n[0]; n = other(p, [last, "out"]); }
+  return n ? `${name(p, last)}'s Out goes to ${at(p, n)}. Bring it back into Q Split's Return ${S}` : null;
+}
+/** A pedal on the wall that isn't on a split side or a run yet, for the marker. */
+const unusedPedal = (p: Patch, not: readonly string[]) => p.placed.find((x) => defOf(p, x.id)?.kind === "pedal" && !not.includes(x.id) && !other(p, [x.id, "in"]))?.id ?? null;
+export const BLEND_B = 0.7;
+
+const SPLIT: Lesson = [
+  {
+    job: "Plug the guitar into Q Split's In: Q Split sends one signal down two sides, A and B",
+    done: ({ patch }) => wired(patch, jack(guitarOf(patch), "out"), jack(firstOf(patch, "split"), "in")),
+    why: ({ patch }) => { const e = other(patch, [guitarOf(patch) ?? "", "out"]); return e ? `The guitar's cable is in ${at(patch, e)}. Plug it into Q Split's In, on the pedal wall's lower ledge` : null; },
+    mark: (s) => cableMark(s, jack(guitarOf(s.patch), "out"), jack(firstOf(s.patch, "split"), "in")),
+  },
+  {
+    job: "Put a pedal on side A: Send A into a pedal's In, then the pedal's Out into Return A",
+    done: ({ patch }) => !!splitSide(patch, firstOf(patch, "split"), "a"),
+    why: ({ patch }) => sideWhy(patch, firstOf(patch, "split"), "a"),
+    mark: (s) => {
+      const sp = firstOf(s.patch, "split"), e = sp ? other(s.patch, [sp, "send-a"]) : null;
+      return e && isKind(s.patch, e, "pedal") ? cableMark(s, [e[0], "out"], jack(sp, "return-a")) : cableMark(s, jack(sp, "send-a"), jack(unusedPedal(s.patch, []), "in"));
+    },
+  },
+  {
+    job: "Put another pedal on side B: Send B into its In, its Out into Return B",
+    done: ({ patch }) => !!splitSide(patch, firstOf(patch, "split"), "b"),
+    why: ({ patch }) => sideWhy(patch, firstOf(patch, "split"), "b"),
+    mark: (s) => {
+      const sp = firstOf(s.patch, "split"), e = sp ? other(s.patch, [sp, "send-b"]) : null;
+      return e && isKind(s.patch, e, "pedal") ? cableMark(s, [e[0], "out"], jack(sp, "return-b")) : cableMark(s, jack(sp, "send-b"), jack(unusedPedal(s.patch, splitSide(s.patch, sp, "a") ?? []), "in"));
+    },
+  },
+  {
+    job: "Plug Q Split's Out into an amp's In, and the amp's Speaker out into the cab: both sides now play together",
+    done: ({ patch }) => { const sp = firstOf(patch, "split"); return !!sp && heard(patch).playing && heard(patch).chain.includes(sp); },
+    why: ({ patch }) => { const sp = firstOf(patch, "split"); return sp && other(patch, [sp, "out"]) ? inWay(patch) : null; },
+    mark: (s) => {
+      const sp = firstOf(s.patch, "split"), e = sp ? other(s.patch, [sp, "out"]) : null;
+      return isKind(s.patch, e, "amp", "in") ? cableMark(s, [e![0], "speaker"], jack(firstOf(s.patch, "cab"), "in")) : cableMark(s, jack(sp, "out"), jack(firstOf(s.patch, "amp"), "in"));
+    },
+  },
+  {
+    job: `Turn Q Split's Blend to ${BLEND_B * 10} or more: you hear more of side B and less of side A. At 5 you hear half of each`,
+    done: ({ patch }) => (knobOf(patch, firstOf(patch, "split"), "blend") ?? 0) >= BLEND_B - 1e-6,
+    mark: ({ patch }) => { const sp = firstOf(patch, "split"); return sp ? { id: sp, part: "blend" } : null; },
+  },
+];
+
+/** The amp's loop machine: what its Send goes into, when that is a machine. */
+const loopMachine = (p: Patch, amp: string | null) => { const e = amp ? other(p, [amp, "send"]) : null; return isKind(p, e, "machine", "in") ? e![0] : null; };
+/** The echo machine to mark: Q Tape when it is in the room. */
+const tapeOf = (p: Patch) => p.placed.find((x) => defOf(p, x.id)?.loop === "tape")?.id ?? firstOf(p, "machine");
+export const LOOP_MIX = 0.3;
+
+const LOOP: Lesson = [
+  {
+    job: "Make the rig play with a drive in front: guitar into Q Drive, Q Drive into an amp's In, the amp's Speaker out into the cab",
+    done: ({ patch }) => playingKind(patch, "pedal").length > 0 && playingKind(patch, "amp").length > 0,
+    why: ({ patch }) => {
+      const h = heard(patch);
+      if (h.playing && !playingKind(patch, "pedal").length) return "The rig plays, but with no pedal in front of the amp. Put Q Drive between the guitar and the amp's In";
+      return inWay(patch);
+    },
+    mark: (s) => {
+      const r = guitarRun(s.patch);
+      if (!r.pedals.length) return cableMark(s, jack(r.guitar, "out"), jack(s.patch.placed.find((x) => x.id === "drive")?.id ?? firstOf(s.patch, "pedal"), "in"));
+      if (!r.amp) return cableMark(s, [r.pedals.at(-1)!, "out"], jack(firstOf(s.patch, "amp"), "in"));
+      return cableMark(s, [r.amp, "speaker"], jack(firstOf(s.patch, "cab"), "in"));
+    },
+  },
+  {
+    job: "Plug the amp's Send into Q Tape's In: the Send is on the amp's back. The loop comes after the amp's own gain, so the echo stays clean",
+    done: ({ patch }) => !!loopMachine(patch, frontAmp(patch)),
+    why: ({ patch }) => {
+      const a = frontAmp(patch), e = a ? other(patch, [a, "send"]) : null;
+      if (!a || !e) return null;
+      if (isKind(patch, e, "pedal")) return `${name(patch, e[0])} is a pedal. Pedals go in front of the amp; the loop takes the machines on the rack: Q Tape, Q Bucket, Q Spring`;
+      return `The amp's Send goes to ${at(patch, e)}. Plug it into Q Tape's In, on the rack`;
+    },
+    mark: (s) => cableMark(s, jack(frontAmp(s.patch), "send"), jack(tapeOf(s.patch), "in")),
+  },
+  {
+    job: "Plug Q Tape's Out into the amp's Return: the loop is whole, and the echo comes after the drive",
+    done: ({ patch }) => { const a = frontAmp(patch), m = loopMachine(patch, a); return !!m && wired(patch, [m, "out"], jack(a, "return")) && playingKind(patch, "machine").includes(m); },
+    why: ({ patch }) => { const a = frontAmp(patch); return a && other(patch, [a, "return"]) ? inWay(patch) : null; },
+    mark: (s) => { const a = frontAmp(s.patch); return cableMark(s, jack(loopMachine(s.patch, a) ?? tapeOf(s.patch), "out"), jack(a, "return")); },
+  },
+  {
+    job: `Turn Q Tape's Mix to ${LOOP_MIX * 10} or less: in the loop, the echo sits under the notes, not over them`,
+    done: ({ patch }) => { const m = loopMachine(patch, frontAmp(patch)); return !!m && (knobOf(patch, m, "mix") ?? 1) <= LOOP_MIX + 1e-6; },
+    mark: ({ patch }) => { const m = loopMachine(patch, frontAmp(patch)) ?? tapeOf(patch); return m ? { id: m, part: "mix" } : null; },
+  },
+];
+
+const WALL_PLAY: Lesson = [
+  {
+    job: "Patch a voice first: Q Saw into Q Filter, Q Filter into Q Level, Q Level into Q Out. The lesson Patch a synth shows how",
+    done: (s) => VOICE.slice(0, 3).every((st) => st.done(s)),
+    why: (s) => { const st = VOICE.slice(0, 3).find((x) => !x.done(s)); return st?.why?.(s) ?? null; },
+    mark: (s) => VOICE.slice(0, 3).find((x) => !x.done(s))?.mark(s) ?? null,
+  },
+  {
+    job: "Patch Q Steps' CV into Q Saw's V/Oct: the sequencer plays eight notes again and again. CV is a voltage that controls something",
+    done: ({ patch }) => wired(patch, jack(mod(patch, "seq"), "cv"), jack(mod(patch, "vco"), "voct")),
+    why: ({ patch }) => {
+      const gone = missing(patch, [["seq", "Q Steps"], ["vco", "Q Saw"]]);
+      if (gone) return gone;
+      const e = other(patch, [mod(patch, "seq")!, "cv"]);
+      if (!e) return null;
+      if (e[0] === mod(patch, "vco") && e[1] === "fm") return "That is Q Saw's FM: it wobbles the pitch. V/Oct, next to it, sets the note";
+      return `Q Steps' CV goes to ${at(patch, e)}. Into Q Saw's V/Oct it sets the note`;
+    },
+    mark: (s) => cableMark(s, jack(mod(s.patch, "seq"), "cv"), jack(mod(s.patch, "vco"), "voct")),
+  },
+  {
+    job: "Patch Q Steps' Gate into Q Swell's Gate: a gate says when each note starts and stops",
+    done: ({ patch }) => wired(patch, jack(mod(patch, "seq"), "gate"), jack(mod(patch, "env"), "gate")),
+    why: ({ patch }) => missing(patch, [["seq", "Q Steps"], ["env", "Q Swell"]]),
+    mark: (s) => cableMark(s, jack(mod(s.patch, "seq"), "gate"), jack(mod(s.patch, "env"), "gate")),
+  },
+  {
+    job: "Patch Q Swell's Out into Q Level's CV: each note now swells up and dies away. Q Swell is an envelope",
+    done: ({ patch }) => wired(patch, jack(mod(patch, "env"), "out"), jack(mod(patch, "vca"), "cv")),
+    why: ({ patch }) => {
+      const gone = missing(patch, [["env", "Q Swell"], ["vca", "Q Level"]]);
+      if (gone) return gone;
+      const e = other(patch, [mod(patch, "env")!, "out"]);
+      if (e && e[0] === mod(patch, "vca") && e[1] === "in") return "That is Q Level's In, for sound. The swell is a control: use the CV next to it";
+      return e ? `Q Swell's Out goes to ${at(patch, e)}. Patch it into Q Level's CV` : null;
+    },
+    mark: (s) => cableMark(s, jack(mod(s.patch, "env"), "out"), jack(mod(s.patch, "vca"), "cv")),
+  },
+  {
+    job: "Patch Q Wobble's Tri into Q Filter's CV: the LFO moves the filter slowly up and down. An LFO is a wave too slow to hear",
+    done: ({ patch }) => { const f = jack(mod(patch, "vcf"), "cv"), l = mod(patch, "lfo"); return wired(patch, jack(l, "tri"), f) || wired(patch, jack(l, "sqr"), f); },
+    why: ({ patch }) => {
+      const gone = missing(patch, [["lfo", "Q Wobble"], ["vcf", "Q Filter"]]);
+      if (gone) return gone;
+      const e = other(patch, [mod(patch, "lfo")!, "tri"]);
+      if (e && e[0] === mod(patch, "vcf") && e[1] === "in") return "That is Q Filter's In, for sound. The wobble is a control: use the CV next to it";
+      return e ? `Q Wobble's Tri goes to ${at(patch, e)}. Patch it into Q Filter's CV` : null;
+    },
+    mark: (s) => cableMark(s, jack(mod(s.patch, "lfo"), "tri"), jack(mod(s.patch, "vcf"), "cv")),
+  },
+];
+
+/** A tab of the build sheet shown since the lesson began. */
+const shown = (s: At, tab: string) => !!s.sheet?.seen.includes(tab);
+/** The pedal the sheet lesson points at: Q Drive, the first one on the wall. */
+const drivePedal = (p: Patch) => (p.placed.some((x) => x.id === "drive") ? "drive" : firstOf(p, "pedal"));
+const SHEET: Lesson = [
+  {
+    job: "Look at Q Drive on the pedal wall and press B: its build sheet is the plan to make the pedal yourself",
+    done: (s) => !!s.sheet?.seen.length,
+    mark: ({ patch }) => { const d = drivePedal(patch); return d ? { id: d } : null; },
+  },
+  {
+    job: "Open the Circuit board tab: the copper paths that join the parts. The schematic is the plan, the board is how it is built",
+    done: (s) => shown(s, "pcb"),
+    why: (s) => (s.sheet?.open ? null : "The sheet is shut: look at Q Drive and press B again"),
+    mark: () => null,
+  },
+  {
+    job: "Open the Parts list: each part, its value, and the part number a shop sells it by",
+    done: (s) => shown(s, "parts"),
+    why: (s) => (s.sheet?.open ? null : "The sheet is shut: look at Q Drive and press B again"),
+    mark: () => null,
+  },
+  {
+    job: "Open Board files (Gerbers): one file for each layer of the board. A board maker makes the board from them",
+    done: (s) => shown(s, "files"),
+    why: (s) => (s.sheet?.open ? null : "The sheet is shut: look at Q Drive and press B again"),
+    mark: () => null,
+  },
+  {
+    job: "Press Download: the kit's Gerbers go to a board maker, its parts list to a parts shop. That is how you order a board",
+    done: (s) => !!s.sheet?.got,
+    why: (s) => {
+      const o = s.sheet?.open;
+      if (!o) return "The sheet is shut: look at Q Drive and press B again";
+      if (!o.made) return "This pedal has no fab files yet, so there is nothing to order. Open Q Drive's sheet";
+      if (!o.fits) return "You changed this pedal's circuit in Q Builder, so the stock board does not fit it. Open a pedal you have not changed";
+      return null;
+    },
+    mark: () => null,
+  },
+];
+
 /** The shared crossover steps, read from the room's rig. */
 const CROSSOVER: Lesson = CROSSOVER_STEPS.map((st) => ({
   job: typeof st.job === "string" ? st.job : "",
@@ -597,7 +831,7 @@ const CROSSOVER: Lesson = CROSSOVER_STEPS.map((st) => ({
   why: ({ xo }) => (xo ? st.why?.(xo) ?? null : "The speakers are down: turn them up to set their crossover"),
   mark: () => null,
 }));
-const STEPS: Record<LessonId, Lesson> = { guitar: GUITAR, signal: SIGNAL, gain: GAIN, safe: SAFE, voice: VOICE, pa: PA, plugs: PLUGS, rack: RACK, subs: SUBS_STEPS, crossover: CROSSOVER };
+const STEPS: Record<LessonId, Lesson> = { guitar: GUITAR, signal: SIGNAL, gain: GAIN, safe: SAFE, voice: VOICE, pa: PA, plugs: PLUGS, rack: RACK, subs: SUBS_STEPS, crossover: CROSSOVER, split: SPLIT, loop: LOOP, wall: WALL_PLAY, sheet: SHEET };
 
 /** Every step of a lesson checked against what is in the room now. */
 export const checkLesson = (id: LessonId, s: At): Checked[] => checkSteps(STEPS[id], s);
@@ -620,9 +854,11 @@ export class Lessons {
   private seen = new Set<string>();
   /** The two-subs lesson: the subs have been linked on one channel since it began, so the amp's warning was read. */
   private linked = false;
+  /** The sheet lesson: how far the build sheet's tab and download logs had got when it began. */
+  private sheetFrom = { tabs: 0, downloads: 0 };
 
   /** `hands` is the jam room's GearHands, or the gear room page's own room (/studio.html, which takes only the cabling one). */
-  constructor(private hands: Pick<GearHands, "room" | "joined" | "reach">, private xo?: XoRoom) {}
+  constructor(private hands: Pick<GearHands, "room" | "joined" | "reach">, private xo?: XoRoom, private sheet?: () => SheetLog) {}
 
   /** Start a lesson (the PA one brings its kit to the floor in front of you, so it needs `j`); a lesson already on is left for it. */
   start(id: string, j?: Jam): Answer {
@@ -632,6 +868,10 @@ export class Lessons {
       if (this.xo?.rig() !== LESSON_RIG) return { ok: false, why: "This one is on the tri-amp stack out of doors: in Desert Gathering, pick it in Room (the owner's)" };
       if (!this.xo.set(lessonStart())) return { ok: false, why: "Turn the speakers up first: the crossover is the amps'" };
       this.xo.setSubAhead(SUB_AHEAD_M);
+    } else if (id === "sheet") {
+      if (!this.sheet) return { ok: false, why: "This one is in the gear room, where B opens a pedal's build sheet: /studio.html?lesson=sheet" };
+      const log = this.sheet();
+      this.sheetFrom = { tabs: log.tabs.length, downloads: log.downloads };
     } else if (kit) {
       if (!this.hands.joined || !j) return { ok: false, why: "The sesh's gear is on its way" };
       if (j.me.seat) return { ok: false, why: `Stand up first: the ${id === "pa" || id === "plugs" ? "PA" : "rig"} goes on the floor in front of you` };
@@ -668,7 +908,9 @@ export class Lessons {
     const r: Room = this.hands.room, held = heldId(r) ?? null, h = hand(r);
     const bands = this.xo?.bands(), xo = bands ? { bands, subAheadM: this.xo!.subAheadM() } : null;
     if (this.on === "subs" && subsLinked(r.studio.patch)) this.linked = true;
-    const look: Look = { patch: r.studio.patch, held, bounds: r.bounds ?? GEAR_ROOM, flicks: this.flicks, linked: this.linked, lead: h && "lead" in h ? h.lead : null, xo };
+    const log = this.on === "sheet" ? this.sheet?.() : null;
+    const sheet: SheetSeen | null = log ? { open: log.open, seen: log.tabs.slice(this.sheetFrom.tabs), got: log.downloads > this.sheetFrom.downloads } : null;
+    const look: Look = { patch: r.studio.patch, held, bounds: r.bounds ?? GEAR_ROOM, flicks: this.flicks, linked: this.linked, lead: h && "lead" in h ? h.lead : null, xo, sheet };
     const steps = checkLesson(this.on, look);
     const next = steps.findIndex((s) => !s.done), done = next < 0;
     if (done) this.finished.add(this.on);
