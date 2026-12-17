@@ -281,6 +281,27 @@ kit's scene, so anything that hands the scene's shapes on carries them too. Thin
 | `near(x, z, radius, onEnter, onLeave)` | Something that happens when a visitor walks up, and when they walk away |
 | `block(x, z, w, d)` | Nobody walks there, in the galaxy too: a 32 by 32 grid over the plot, sent with the land as `solid` (1024 of `0` and `1`, north row first). Buildings, tall boxes and voxels mark their own; the middle of each edge stays open. A walker slides along a wall, and one standing inside a wall can walk out |
 
+The placed parts: one call each at `{ x, z, turn, color }` (all optional), a handful of meshes apiece with their
+shapes and colours made once and shared, and repeated pieces (battlements, posts, planks, cabins) one instanced mesh, so
+a land full of them stays a few dozen draws in the galaxy. What moves keeps moving here and goes to the galaxy posed as
+it stood; light (a lighthouse's beam, a fountain's spray) stays home. Buildings wall off their footprint.
+
+| Call | Gives |
+|---|---|
+| `tower({ h, r, roof })` | A round stone tower with battlements and a pointed roof (`roof: false` for none) |
+| `barn({ w, d, h, roof })`, `tent({ r, h, stripe })` | A red barn with white doors facing south; a canvas tent with a striped top |
+| `windmill({ h, sails, speed })` | Its sails turn (`speed` turns a second) and face south unless turned |
+| `lighthouse({ h, stripe, light })` | A striped lighthouse whose beam sweeps round, brightest under a dark sky |
+| `fountain({ r, water })`, `well({ roof })` | A stone basin with a spray that rises and falls; a stone well with a little roof |
+| `campfire()` | A ring of stones, crossed logs, a flickering flame and its smoke |
+| `bench()`, `streetlight({ h })` | A park bench; a street light whose bulb glows bright at night or dusk |
+| `fence(points, { h })`, `bridge({ length, width, y })` | Posts every 3 units and two rails through `[[x, z], ...]` (it doesn't block the way); an arched footbridge running east to west, its deck just over its higher end |
+| `car({ route, speed })`, `boat({ sail })`, `balloon({ y })` | A car parked, or driving round `route`; a sailing boat that rides the waves (on the ground where there's no water); a hot-air balloon `y` up, drifting |
+| `ferris({ r, cabins })` | A turning Ferris wheel, its cabins hanging level, in the `cabins` colours |
+| `palms(n)`, `pines(n)`, `bushes(n)`, `mushrooms(n)` | Scattered like `trees`, never in water; `{ area, size, color }` |
+
+Each shows in the Made tab's "How your land is built" with its own icon and count (`src/parts.ts`).
+
 `test/fixtures/rain-city.js` is a whole rainy neon town by a river in 20 lines of it: streets, lit buildings, a sign and a cat.
 
 ### What a world costs in tokens
@@ -302,7 +323,7 @@ tokens; C took 6 (two of them refused: code inside a `curl` line trips its shell
 
 `test/tokens.test.ts` fails when the default door passes the budget in `test/tokens.json`, or stops being tied for
 cheapest (within 15%). The budget only goes down, with two exceptions: it rose from 625 to 655 when the kit gained a land's air
-(`mood`, `smoke`, `flyers`, `grass`, `flowers`, `glow`, about 30 tokens an AI has to be told), then came down to 649 when the line about models went, and rose to 699 (2026-12-01, the owner's call) when `page_read_file` joined the MCP list so a new session can read a world it didn't write, which put code mode 12% over the skill, and to 751 (2026-12-03) for the shaped grounds, lakes, rivers, waves and swimmers (#6914, #6913: about 40 tokens each allowed), 13% over the skill. For Claude's own count on a live room: `apps/codesplitter/scripts/tool-tokens.ts`.
+(`mood`, `smoke`, `flyers`, `grass`, `flowers`, `glow`, about 30 tokens an AI has to be told), then came down to 649 when the line about models went, and rose to 699 (2026-12-01, the owner's call) when `page_read_file` joined the MCP list so a new session can read a world it didn't write, which put code mode 12% over the skill, and to 751 (2026-12-03) for the shaped grounds, lakes, rivers, waves and swimmers (#6914, #6913: about 40 tokens each allowed), 13% over the skill, and to 810 (2026-12-16, the owner's ask for more built-in assets) for the twenty placed parts and scatters, about 58 tokens on every door alike. For Claude's own count on a live room: `apps/codesplitter/scripts/tool-tokens.ts`.
 
 From a script or the console, the same tools are on `window.__commands`:
 
@@ -339,6 +360,25 @@ and whose lands are read. Signed out, the locked tile is the way to sign in.
   space. Anything reaching past its own plot is left out. A world's own animation and stars stay home.
 - A device that can't hold 33 frames a second drops sharpness, then shadows.
 - A world without the kit (a flat canvas drawing, say) shows its latest picture laid on its ground.
+- **The twelve wonders** stand round the common town, on every cell of the second ring out but its corners
+  (`src/wonders.ts`): Moon Garden, Space Vortex and Aurora Ice Rink to the north; Sky Dragon Roost, Cloud Railway and
+  Upside-Down Sea to the east; Splash Park, Clockwork Carnival and Giant's Kitchen to the south; Volcano Forge,
+  Sandworm Dunes and Crystal Caverns to the west. Each is an ordinary kit world the page carries
+  (`src/wonders/*.ts`, `src/wonderWorlds.ts`), read like a neighbour's whenever it is in view, never from a room.
+  Nobody can claim or invite onto their cells (a cell someone already held keeps its owner, and that wonder waits).
+  `/v/wonder-<slug>` opens one on its own (`/v/wonder-cloud-railway`). `bun scripts/wonder-lands.ts` runs all twelve
+  in headless Chrome and prints what the galaxy keeps of each (parts, movers, triangles, chimes, the ride, errors).
+- **Lands move.** The kit's `move(o, { spin | swing | slam | bob | pulse | path, time })` animates a thing in its own
+  world and sends the galaxy numbers to play back (`land.ts`'s `pose`, 64 movers a land), so the wonders' dragon,
+  coaster, whales and hammers move there too; any world can use it. `bounce(h)` makes walkers hop (the Moon Garden,
+  the Space Vortex), `chime(x, z, { note })` rings as you walk near (the Crystal Caverns), and `ride(o, { x, z, r, h })`
+  is a stop: stand there still and what `move` carries picks you up as it comes by (the Cloud Railway's last
+  carriage, on its roof), until you step. `agentGalaxy.state().riding` says whether you are on.
+- **Room for a wonder.** A plot is 200 units square, plus 12 units of overhang and 250 up (`land.ts`), and every
+  wonder fits: the dragon's loop and the coaster stay within 90 of the middle. Something that truly needed more
+  (a railway running between two plots) would be a wonder standing on 2 by 2 cells, its land read once and placed
+  across them, rather than a bigger plot for everyone: the plot's size is the kit's `SIZE`, the walls' grid and the
+  scene's, and every world already built is drawn to it.
 - The middle plot is the common town. Empty plots are open land. Every third cell of the spiral stays free for
   invites, and those next to you carry a sign: "Invite someone to build here".
 - **Invite a neighbour** (the person-plus button under the passport, or Cmd+K) copies an invite: the address of an

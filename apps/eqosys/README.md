@@ -168,6 +168,8 @@ Its session cookie is `eqosys.session_token`, not Better Auth's default: the QNT
 
 Developing your app locally: with `LOOPBACK_RETURNS=1` (on in `bun run dev`), a registered app may also return to
 `http://localhost`, `127.0.0.1` or `[::1]` on any port. Leave it off in production.
+Making a game against a codeSplitter on this machine: `CODESPLITTER_URL` (or `VITE_CODESPLITTER_URL` for `bun run dev`) is
+where New game and Make send the maker; unset, it is the live codeSplitter.
 
 A code is good once, for a minute, for that app, and only with the verifier: the same shape as OAuth with PKCE.
 

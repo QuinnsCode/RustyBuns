@@ -166,7 +166,7 @@ test("Baxter learns the shapes packed, and suggests boxes for them once", async 
 });
 
 test("the shipper link: 501 until linked, then rates cheapest first through the Worker", async () => {
-  const post = (env: object, body: unknown) => handle(new Request("http://x/api/rates", { method: "POST", body: JSON.stringify(body) }), env);
+  const post = (env: object, body: unknown) => handle(new Request("http://x/api/rates", { method: "POST", headers: { authorization: "Bearer store-a" }, body: JSON.stringify(body) }), { GEOBOXQ_API_KEYS: "store-a", ...env });
   const ask = { box: { l: 8, w: 6, h: 4 }, from: "10001", to: "94103" };
   expect((await post({}, ask)).status).toBe(501);
 
@@ -257,4 +257,46 @@ test("the front picks the first healthy host and uses the last only when the res
   } finally {
     for (const s of Object.values(hosts)) s.stop(true);
   }
+});
+
+// Security round 24: the engine sums `qty` in a 32-bit word, so two huge ones wrapped under its 400-piece cap and it
+// set out to build billions of pieces. The Worker reads the body through a guard and refuses them first.
+test("the API refuses a quantity that would wrap the engine's piece count", async () => {
+  const call = (body: unknown) => handle(new Request("http://geoboxq.local/api/solve", { method: "POST", body: JSON.stringify(body) }), {});
+  const box = { name: "b", l: 9, w: 9, h: 9 }, dot = { name: "a", l: 1, w: 1, h: 1 };
+  const res = await call({ boxes: [box], items: [{ ...dot, qty: 4294967295 }, { ...dot, qty: 1 }] });
+  expect(res.status).toBe(400);
+  expect((await res.json() as { error: string }).error).toContain("qty");
+  expect((await call({ boxes: [box], items: [{ ...dot, l: "1" }] })).status).toBe(400);
+  expect((await call({ boxes: [box], items: [dot] })).status).toBe(200);
+});
+
+// Security round 24: /api/rates spends the owner's aggregator account and the page never calls it, so once
+// linked it answers only a store's key, and with no keys set it stays shut.
+test("the shipper link answers only a store's key once it is linked", async () => {
+  const post = (env: object, auth?: string) => handle(new Request("http://x/api/rates", { method: "POST", headers: auth ? { authorization: auth } : {}, body: JSON.stringify({ box: { l: 8, w: 6, h: 4 }, from: "10001", to: "94103" }) }), env);
+  let asked = 0;
+  const aggregator = Bun.serve({ port: 0, fetch: () => { asked++; return Response.json({ rates: [] }); } });
+  try {
+    const linked = { RATES_URL: `http://localhost:${aggregator.port}` };
+    expect((await post(linked)).status).toBe(401);
+    expect((await post({ ...linked, GEOBOXQ_API_KEYS: "store-a" }, "Bearer nope")).status).toBe(401);
+    expect(asked).toBe(0);
+    expect((await post({ ...linked, GEOBOXQ_API_KEYS: "store-a" }, "Bearer store-a")).status).toBe(200);
+    expect(asked).toBe(1);
+  } finally { aggregator.stop(true); }
+});
+
+// Security round 24: the front set a request's path by resolving it against the host, so `//elsewhere/x` left the
+// host and the front fetched any site with the caller's headers. The path now goes on the host's own URL.
+test("the front never sends a request to a host it was not given", async () => {
+  const { front } = await import("../src/front.ts");
+  const hits: string[] = [];
+  const mk = (name: string) => Bun.serve({ port: 0, fetch: (req) => { hits.push(`${name} ${new URL(req.url).pathname}`); return new URL(req.url).pathname === "/api/health" ? Response.json({ ok: true }) : new Response(name); } });
+  const mine = mk("mine"), other = mk("other");
+  try {
+    const go = front([`http://localhost:${mine.port}`]);
+    expect(await (await go(new Request(`http://front//localhost:${other.port}/x`))).text()).toBe("mine");
+    expect(hits.filter((h) => h.startsWith("other"))).toEqual([]);
+  } finally { mine.stop(true); other.stop(true); }
 });

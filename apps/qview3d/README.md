@@ -257,9 +257,12 @@ nothing to expire yet.
 2. The Worker answers with a URL to PUT to, valid for 10 minutes. If the org already has those bytes, it answers `exists`.
    - By default, `/u/<token>` on the Worker. The token is HMAC-signed with `UPLOAD_SECRET` and names one key, type,
      size and SHA-256. The Worker checks all four and writes R2 through its binding. It works the same on the local twin.
-   - With the `R2_*` keys set, an **S3 presigned PUT** straight to R2. The bytes skip the Worker, but the bucket
-     needs a CORS rule for the shops' origins. R2 has no presigned POST (form uploads), so a presigned PUT does that job.
+   - With the `R2_*` keys set, an **S3 presigned PUT** straight to R2. The bytes skip the Worker, so the link signs
+     their SHA-256 as `x-amz-checksum-sha256` and R2 refuses any other bytes. The bucket needs a CORS rule for the
+     shops' origins that allows PUT with the `content-type` and `x-amz-checksum-sha256` headers. R2 has no presigned
+     POST (form uploads), so a presigned PUT does that job.
 3. `POST /api/orgs/<org>/designs` saves the settings. Every file it names must be the org's own and already uploaded.
+   Saves are rate-limited per address and org like signing (`SIGN_LIMIT`, counted apart).
 4. `GET /r/<key>` serves textures, snapshots and designs from the Cache API, with CORS on (WebGL needs it).
 
 ## Samples: a shop's own product

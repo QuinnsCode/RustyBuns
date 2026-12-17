@@ -65,7 +65,7 @@ async function populate(req: Request, env: Env, org: string, user: User) {
   // Deleted the way the API deletes (deleted_at set, a change row for sync), without the webhook events.
   const gone = await env.DB.prepare("SELECT id FROM contacts WHERE org_id = ? ORDER BY id LIMIT 5").bind(org).all<{ id: string }>();
   await env.DB.batch(gone.results.flatMap((c) => [
-    env.DB.prepare("UPDATE contacts SET deleted_at = ?, updated_at = ? WHERE id = ?").bind(now, now, c.id),
+    env.DB.prepare("UPDATE contacts SET deleted_at = ?, updated_at = ? WHERE org_id = ? AND id = ?").bind(now, now, org, c.id),
     env.DB.prepare("INSERT INTO changes (org_id, entity, entity_id, op, actor_user_id, at, data) VALUES (?, 'contacts', ?, 'delete', ?, ?, ?)").bind(org, c.id, owner, now, JSON.stringify({ id: c.id, deleted_at: now, updated_at: now })),
   ]));
   for (const e of EXAMPLES) await insert(env, org, owner, e.name, e.body);

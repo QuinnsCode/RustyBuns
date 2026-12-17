@@ -133,6 +133,7 @@ One eqosys account plays them all, and friends and parties carry from game to ga
 - [Splat Rooms](https://splat-rooms.notryanquinn.workers.dev): Hunt for objects in photo-real 3D rooms: the room blacks out, and every splat you fire lights the patch it lands on for good.
 - [What Would Fantano Say?](https://what-would-fantano-say.notryanquinn.workers.dev): Drop in a track, pick your best 15 seconds and get a parody review: a score, a verdict and the best and worst bits. Your phone does the listening.
 - [Sound Guy Simulator](https://github.com/QuinnsCode/RustyBuns/tree/main/apps/load-in): A first-person sound-crew sim on real numbers: carry the gear at its real weight, roll out the cable, wire power and signal, and aim the speakers, from a garage to an arena.
+- [Fleet Commander](https://github.com/QuinnsCode/RustyBuns/tree/main/apps/fleet-commander): Command a space fleet from the bridge of a wedge destroyer: send wings, call plays and hunt an enemy hiding in the fog.
 
 ## More apps
 
@@ -146,6 +147,13 @@ One eqosys account plays them all, and friends and parties carry from game to ga
 - [Agent Office](https://github.com/QuinnsCode/RustyBuns/tree/main/apps/agent-office): A cartoon 3D office where AI helpers sit at desks and write code, as one file for Mac and Linux.
 - [Hello World](https://hello-world.notryanquinn.workers.dev): The smallest Rusty Buns app: one page, static assets only.
 - [One Team in 32](https://brianfloresblitzing.notryanquinn.workers.dev): One page that shows how a single team's blitz rate drags a whole league's average, with a slider to try it.
+- [Agent World](https://github.com/QuinnsCode/RustyBuns/tree/main/apps/agentworld): Your coding agent builds you a world while you watch, then you walk the galaxy of everyone's worlds.
+- [GeoBoxQ for Shopify](https://github.com/QuinnsCode/RustyBuns/tree/main/apps/geoboxq-shopify): Turns a Shopify cart into the right box from the store's own box set, by asking GeoBoxQ what fits.
+- [artstewengine](https://github.com/QuinnsCode/RustyBuns/tree/main/apps/artstewengine): A small licence desk: paid customers' copies open, and one click cuts one off without touching their code.
+- [Copy Desk](https://github.com/QuinnsCode/RustyBuns/tree/main/apps/copy-desk): A bakery's own site whose every word, from the hours to the news, is edited as a form, in two languages.
+- [Hyperlamp](https://hyperlamp.notryanquinn.workers.dev): A tesseract traced by 512 lava lamps, where every wax bubble holds the tesseract again.
+- [Pixel RAG](https://pixel-rag.notryanquinn.workers.dev): Drop in screenshots or photos and find the parts that look alike across all of them.
+- [TerraViz demo](https://github.com/QuinnsCode/RustyBuns/tree/main/apps/terraviz-demo): Someone else's 3D globe app, about a hundred API routes and all, running on Rusty Buns with none of its code changed.
 
 ## Build your own
 
