@@ -28,6 +28,19 @@ test("server messages that are the wrong shape are dropped", () => {
   expect(decodeServer(`{"t":"pong","n":3}`)).toEqual({ t: "pong", n: 3 });
 });
 
+test("a LAN host's frame can't hand the page a name that isn't text, or a flood of events", () => {
+  const seat = (n: unknown) => ({ n, h: 1, r: 0 });
+  const room = (n: unknown) => JSON.stringify({ t: "room", seq: 1, ph: "lobby", seats: [seat(n), seat("B"), seat("C"), seat("D")], secs: 60, diff: "normal", bd: ["normal", "normal", "normal", "normal"], host: 0, you: [0], sp: 0 });
+  expect(decodeServer(room("Ada"))).not.toBeNull();
+  expect(decodeServer(room({ toString: 1 }))).toBeNull();                       // React would throw on an object child
+  expect(decodeServer(JSON.stringify({ t: "err", msg: { a: 1 } }))).toBeNull();
+  expect(decodeServer(JSON.stringify({ t: "hello", v: PROTO_VERSION, seq: 1, you: 0, room: ["x"] }))).toBeNull();
+  const snap = (ev: unknown[]) => JSON.stringify({ t: "snap", tick: 1, round: 1, ph: "playing", cd: 0, left: 9, hp: [], dr: [], sl: [], ev });
+  const m = decodeServer(snap([7, { t: "gulp", seat: "__proto__" }, { t: "gulp", seat: 2 }, ...Array.from({ length: 1000 }, () => ({ t: "end" }))]));
+  expect(m?.t === "snap" && m.ev.length > 0 && m.ev.length <= 256).toBe(true);
+  expect(m?.t === "snap" && m.ev[0]).toEqual({ t: "gulp", seat: 2 });
+});
+
 test("a snapshot survives the wire to within its quantisation", () => {
   const m = new Match(3);
   m.join("a", "Ada"); m.start();

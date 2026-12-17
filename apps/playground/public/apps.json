@@ -409,5 +409,82 @@
     "best": ["phone", "tablet", "desktop"],
     "genre": "sports",
     "group": "apps"
+  },
+  {
+    "name": "Agent World",
+    "line": "Your coding agent builds you a world while you watch, then you walk the galaxy of everyone's worlds.",
+    "app": "agentworld",
+    "note": "Opening soon",
+    "stage": 1,
+    "best": ["desktop"],
+    "genre": "sci-fi",
+    "group": "apps"
+  },
+  {
+    "name": "Fleet Commander",
+    "line": "Command a space fleet from the bridge of a wedge destroyer: send wings, call plays and hunt an enemy hiding in the fog.",
+    "app": "fleet-commander",
+    "stage": 2,
+    "best": ["desktop"],
+    "genre": "sci-fi",
+    "group": "games"
+  },
+  {
+    "name": "GeoBoxQ for Shopify",
+    "line": "Turns a Shopify cart into the right box from the store's own box set, by asking GeoBoxQ what fits.",
+    "app": "geoboxq-shopify",
+    "cover": "geoboxq",
+    "stage": 1,
+    "best": ["desktop"],
+    "genre": "business",
+    "group": "apps"
+  },
+  {
+    "name": "artstewengine",
+    "line": "A small licence desk: paid customers' copies open, and one click cuts one off without touching their code.",
+    "app": "artstewengine",
+    "stage": 1,
+    "best": ["desktop"],
+    "genre": "business",
+    "group": "apps"
+  },
+  {
+    "name": "Copy Desk",
+    "line": "A bakery's own site whose every word, from the hours to the news, is edited as a form, in two languages.",
+    "app": "copy-desk",
+    "stage": 1,
+    "best": ["desktop", "phone"],
+    "genre": "business",
+    "group": "apps"
+  },
+  {
+    "name": "Hyperlamp",
+    "line": "A tesseract traced by 512 lava lamps, where every wax bubble holds the tesseract again.",
+    "play": "https://hyperlamp.notryanquinn.workers.dev",
+    "app": "hyperlamp",
+    "stage": 2,
+    "best": ["desktop", "tablet"],
+    "genre": "3d",
+    "group": "apps"
+  },
+  {
+    "name": "Pixel RAG",
+    "line": "Drop in screenshots or photos and find the parts that look alike across all of them.",
+    "play": "https://pixel-rag.notryanquinn.workers.dev",
+    "app": "pixel-rag",
+    "stage": 1,
+    "best": ["desktop"],
+    "genre": "data",
+    "group": "apps"
+  },
+  {
+    "name": "TerraViz demo",
+    "line": "Someone else's 3D globe app, about a hundred API routes and all, running on Rusty Buns with none of its code changed.",
+    "app": "terraviz-demo",
+    "note": "Runs on your own machine",
+    "stage": 1,
+    "best": ["desktop"],
+    "genre": "data",
+    "group": "apps"
   }
 ]

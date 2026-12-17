@@ -1068,39 +1068,45 @@ the sign-in (`/__rb/checks/nudge`, `/__rb/outbound`). Nothing was deployed or pr
   owner's login. It can't run code or tell anyone anything new. The fix is a secret shared with the relay, which
   doesn't exist in this repo yet.
 
-## Round 23f, December 16: eqosys
+## Round 23c, December 16: mythic-masters
 
-One pass by hand, no helper agents, source only, at b449d817c. It read the eqosys server code merged since round 18b
-(468acd8c4) that round 21 didn't (round 21 took Events): the way back to a game's page (`back.ts`), the Full Circle drafts
-(the Studio tab's New game, `eq_listing_ship`, `ship` and `keepDeploy`), host asks (`host-asks.ts`), the Browser Run review
-checks (`browse.ts`, `checks.ts`), studio invites (`addMember`, `invitesOf`, `answerInvite`, `studioJoin`), the two-signature
-tokens (`algsOf`, `verify`), the visit beacon's caps, and what the data download now carries. Nothing was deployed or probed.
+One hand pass over Mythic Masters' server side (`src/edge/worker.ts`, `region.ts`, `duel.ts`), the wire guards both
+ends share (`net/party.ts`, `net/duel.ts`), the page's sinks for friends' text, and its tracked files. Source only:
+nothing deployed or probed, no secret read. Earlier rounds touched this app only for `seen` (#6292) and room caps.
 
 ### Fixed in this round
 
-Nothing: the one finding is the owner's call (below).
+- **Knowing a party's code was enough to walk into its room** (medium-low). The Worker checked who you were, not
+  whether you were in the party: anyone signed in who had the code (it's in every invite link, `?party=CODE`) could
+  open `?world=1&room=CODE`, skipping the party's kick, block, size and "no late joiners" rules, see where everyone
+  stands, take one of six seats, and never lie down so the party's night never ends. The page now keeps the start
+  ticket eqosys's party hands it (`keepTicket`, this tab only) and sends it with its token; the Worker checks it
+  (`startTicket`: this account, this room) and vouches it with `X-Party-Member`; the Region lets in only someone vouched
+  for or already on its list, kept in storage so a reload after the ten-minute ticket still works. Anyone else is
+  closed with 4403 and the page stops trying (`online.test.ts`: "knowing a party's code isn't being in it").
 
 ### Read and kept
 
-- The way back (`back.ts`): the cookie holds only a path on eqosys (`ownPath`: one leading slash, no `//`, `/\`, scheme or
-  `..`), checked when written and again when read; only a public game's page sets it, and a draft, one in review or no such
-  game all answer the same `/login`.
-- `/do/*` forms (New game, host asks, invites) are POSTs behind `crossSite`. New game saves through `save`, so only a
-  studio's owner or admin keeps a draft, `RESERVED` and `APPS` names stay out, and the save lands only on the row it read.
-- `eq_listing_ship` takes only codeSplitter's token, only for a studio its maker owns or runs as admin, an https origin
-  only (`ListingShip`), and fills in an origin only while the listing has none; a pulled game is refused.
-- A draft's origin gets CORS, but `cors` never allows credentials, so a page there can't read a signed-in person's data.
-- Host asks: one per person a game, only for a game of a studio they're in; only the super admin reads them all.
-- Browser Run opens only a listing's first origin, on Cloudflare's network (no way into ours), never past `LIVE_MS`, and
-  keeps at most five short error lines and a guarded state answer.
-- Tokens signed with ES256 and ML-DSA-44: `verify` needs a signature for every alg the JWKS holds, so dropping one is refused.
-- The visit beacon: a per-IP rate limit and a cap on new rows per address a day; the export's event rows are the person's own.
+- The door: websocket only, same origin, the room code's shape, eqosys token (or a guest only where `GUESTS` is set,
+  which only the local scripts do), `RoomMintGate` per address, and every client `X-` header stripped before the
+  Worker sets its own. Names are eqosys's, control characters out, 24 at most.
+- Both rooms' wire: every event goes through one guard (`parseEvent`, `parseDelta`, `parseDuelIn`) with bounded
+  strings, ranges and arrays; per-socket byte and rate budgets (`LIMITS`, `DUEL_LIMITS`). A den, a contract, a
+  fight report, a lair's hurt and the wilds are each checked against the teller's pose and the world's seed.
+- The duel room: codes are 8 letters from `crypto.getRandomValues`; a duel stays a duel; a co-op foe must be one the
+  den can hold; inputs in order only for the round under way.
+- The page: every friend's name and peer string into HTML goes through `esc`; the one `insertAdjacentHTML` is static.
+- Tracked files: no keys or tokens.
+
+### Leads, not findings
+
+- A `fought` report isn't checked against `loose` or the den's distance, only against the den the room believed and
+  the fight's time (`plausible`). It is the teller's own fight, so it bounds nothing anyone else holds.
 
 ### Still open
 
-- A studio invite goes to whoever holds the email, and a password account never proves its email, so someone who
-  registers a coworker's address first gets the invite and its role: #8113 (owner's call: prove email, or seat an unproved
-  account only as a maker, or a one-time link).
+- #8108: someone kicked or blocked after the start is already on the room's list and keeps walking in; eqosys's kick
+  doesn't reach the game.
 
 ## Round 23d, December 16: load-in
 
@@ -1138,3 +1144,940 @@ the last look. Nothing was deployed or probed.
 
 Nothing new from this round. Not security: when a crew member leaves, a cable end in their hand drops at the room's
 origin, not at their feet (`Crew.leave` reads the player after deleting them); filed as a plain bug.
+
+## Round 23e, December 16: codesplitter
+
+One pass by hand, no helper agents, source only, at b449d817c. It read codeSplitter's server code merged since round 21
+(December 3): the ssh door's push path (`ssh-remote.ts` remote, pushed and refusals; `ssh/git-serve.sh` and its
+pre-receive hook; `mirror.ts` landPushes, notePusher, branchPushRefusals), the desktop's push-opens-a-branch and
+asked-at-the-door changes (#7080, #7154), the folder mirror's workspace install on deploy (#7648), and the file and game
+rooms' move to `Sockets` (#7786, #7778). Nothing was deployed or probed.
+
+### Fixed in this round
+
+- **Anyone who could push to main could delete it** (medium). The crew may push main over ssh (#7096), and the door's
+  refusals let any update to main through to `branchPushRefusals`, which skipped main; the scratch repo's
+  `receive.denyNonFastForwards` stops a rewind but not a delete. So a collaborator's push deleting main removed it from
+  the repo's git for every clone, while the app's files went on tracking it. The desktop's http door had the same gap.
+  Deleting the default branch is now refused at both doors, for the owner too (`branchPushRefusals`,
+  `ssh-pushed.test.ts`).
+
+### Read and kept
+
+- The ssh lookup, pushed notice and refusals all sit behind the gate's bearer (compared as digests, a 404 without it);
+  user and repo are checked against fixed patterns before they reach a query or the hook's URL.
+- The write token stays in the scratch repo's config, never argv or the reply to the client; the forced command allows
+  only upload-pack and receive-pack on an `owner/repo` path. Ref names reach the hook's unquoted push list, but git
+  refuses spaces and glob characters in ref names.
+- The crew push main alone, and not while it's protected; protection is asked again in the hook, not only at the
+  lookup. `notePusher` records a tip only once the refusals let the push in, so a pusher can't pin someone else's name
+  on a tip.
+- The folder mirror's deploy reads the folder's place from a commit subject through `folderPath` (no `.`, `..` or
+  `.git` part) and lays it out with `git archive` and `tar` inside the run's own directory.
+- The file and game rooms on `Sockets`: who a socket is and whether it may write still come only from the Worker's
+  upgrade headers, and edits still need `write`.
+
+### Still open
+
+Nothing new from this round.
+
+## Round 23f, December 16: eqosys
+
+One pass by hand, no helper agents, source only, at b449d817c. It read the eqosys server code merged since round 18b
+(468acd8c4) that round 21 didn't (round 21 took Events): the way back to a game's page (`back.ts`), the Full Circle drafts
+(the Studio tab's New game, `eq_listing_ship`, `ship` and `keepDeploy`), host asks (`host-asks.ts`), the Browser Run review
+checks (`browse.ts`, `checks.ts`), studio invites (`addMember`, `invitesOf`, `answerInvite`, `studioJoin`), the two-signature
+tokens (`algsOf`, `verify`), the visit beacon's caps, and what the data download now carries. Nothing was deployed or probed.
+
+### Fixed in this round
+
+Nothing: the one finding is the owner's call (below).
+
+### Read and kept
+
+- The way back (`back.ts`): the cookie holds only a path on eqosys (`ownPath`: one leading slash, no `//`, `/\`, scheme or
+  `..`), checked when written and again when read; only a public game's page sets it, and a draft, one in review or no such
+  game all answer the same `/login`.
+- `/do/*` forms (New game, host asks, invites) are POSTs behind `crossSite`. New game saves through `save`, so only a
+  studio's owner or admin keeps a draft, `RESERVED` and `APPS` names stay out, and the save lands only on the row it read.
+- `eq_listing_ship` takes only codeSplitter's token, only for a studio its maker owns or runs as admin, an https origin
+  only (`ListingShip`), and fills in an origin only while the listing has none; a pulled game is refused.
+- A draft's origin gets CORS, but `cors` never allows credentials, so a page there can't read a signed-in person's data.
+- Host asks: one per person a game, only for a game of a studio they're in; only the super admin reads them all.
+- Browser Run opens only a listing's first origin, on Cloudflare's network (no way into ours), never past `LIVE_MS`, and
+  keeps at most five short error lines and a guarded state answer.
+- Tokens signed with ES256 and ML-DSA-44: `verify` needs a signature for every alg the JWKS holds, so dropping one is refused.
+- The visit beacon: a per-IP rate limit and a cap on new rows per address a day; the export's event rows are the person's own.
+
+### Still open
+
+- A studio invite goes to whoever holds the email, and a password account never proves its email, so someone who
+  registers a coworker's address first gets the invite and its role: #8113 (owner's call: prove email, or seat an unproved
+  account only as a maker, or a one-time link).
+
+## Round 23g, December 16: qollab
+
+One pass by hand, no helper agents, source only, at b449d817c. It read Qollab's Worker (`apps/qollab`) and every path it
+serves (`apps/eqosys/src/qollab/`): the routes, the hub, parties, spaces with their files and export, saves, Qlave's
+tickets, orders and roster, and the board, picking up from round 18c (Qollab) and round 21 (Events and RSVPs, not read
+again). Plain eqosys is round 23f's. Nothing was deployed or probed, and no secret file was read.
+
+### Fixed in this round
+
+Each with a test of the wrong case.
+
+- **A studio's game could still send friend requests for the player** (low). Round 18b refused `befriend` and `accept` to a
+  studio's game, but a party's friend button (`{ t: "friend" }`, `hubMet`) asked the hub by another door, with the party's
+  app, so a game holding the player's token could send their requests to everyone in its party. The hub's `met` refuses a
+  studio's game as `act` does (`hub.test.ts`).
+- **One account's reactions could fill eqosys's database** (low to medium). `PUT /q/reactions` had a per-isolate speed bump
+  (2 a second) and no cap, and a ref is free text, so one account could add rows for good, in the D1 database sign-in shares.
+  A person keeps up to `REACTIONS_MAX` (5,000) an app, counted in the insert (`board.test.ts`).
+
+### Read and kept
+
+- Every route takes the token from the bearer or the socket's subprotocol, never a cookie. A browser socket must come from
+  the app's own site. A party is only its own app's, and a space only lets in someone D1 seats (`seatIn`), with
+  `ours` keeping a studio's game to its own studio's space.
+- Space files: the bytes are checked against `FILE_MAX` and the space's `FILE_BYTES` inside the object, after the
+  route's `content-length` check, so a chunked upload is bounded by Cloudflare's own request limit and then refused.
+  A file comes back as an attachment with `nosniff` and a `sandbox` CSP, and only `SAFE_TYPES` keep their type.
+- A space's export is for those who run it, leaves direct messages out, and goes in the audit log.
+- Qlave's roster is HMAC-checked, the room name must be `space:<uuid>:v<8 hex>`, and its `at` within a minute. An
+  older one replayed inside that minute changes nothing (`roster` keeps the newest).
+- Saves: the slot, the 5 versions and the 50 MB are counted in the insert (round 18c), and a GET reads only the
+  token's own person and app.
+- A space's mute list takes any id from those who run it. It's their own space's storage, so that's not a hole (round 18c
+  capped the party's, where anyone could mute).
+- No secrets in Qollab's tracked files. Every `JSON.parse` of stored or outside data goes through a guard.
+
+### Still open
+
+Nothing new from this round: both findings are fixed above, so no issue was filed.
+
+## Round 23h, December 16: agentworld
+
+One pass by hand, no helper agents, source only, at b449d817c. Round 22 read Agent World up to 7808879a7; this one read
+what came after it: the agent folder and its keyed door (`folder.ts`, `agentKey.ts`, the Galaxy's `/me/folder` doors and
+`/key-room`), invites (`invite.ts`, `Galaxy.invite`, `claim` with an address), Undo with no page open reading the room's
+repo (`home.ts` `back`, `keep.ts` `keptBefore`, `saved.ts` `older`), the hand-off of a world built with no page open
+(`waiting`), the edge worker's routing to all of it, and the EQOSYS service binding. Nothing was deployed or probed.
+
+### Fixed in this round
+
+- **New key could hand a leaked key its own replacement** (medium). The key is a read token for the person's agent
+  folder, and New key pushes the new key into that folder before it revokes the old one; the revoke's failure was
+  swallowed. One failed revoke (an Artifacts blip) and whoever held the old key, the reason for pressing New key, could
+  `git pull` the folder and read the new key, which opens the world. The revoke is now retried, and if it still fails
+  New key fails (`revoke`), the new token is revoked with it, and the Galaxy keeps the old key's mapping, so the person
+  sees an error and presses again (`folder-revoke.test.ts`).
+
+### Read and kept
+
+- The keyed door: the Galaxy keeps only `sha256("agentworld-key:" + key)` and the room; `/key-room` and `/view-of` are
+  outside `/api/`, so only the Worker reaches them. A key from outside in `x-agentworld-key` only narrows the room's reply.
+- The folder: text files we name, no scripts; the repo name has a hyphen, so it can never be read as a room. Its doors
+  need the page's Origin and an eqosys token for app `agentworld` (`whoSent` checks the audience); making or re-keying
+  is five at once, then one a minute per person.
+- `/me/world` keeps the first room a person sends; sending someone else's room needs that room's link, which is its key
+  already (as settled). A claim must come from that world and needs it made and signed.
+- Invites: 12 characters from 32 (60 bits, no modulo bias), made only by a plot holder for a kept-free cell next to
+  their own, claimed once (in the Galaxy's one chain). The link never names a room.
+- Undo with no page open: the commit it goes back from is the room's own stored `h:back`, never the caller's; what it
+  reads from the repo goes through `Page` like a write.
+- The refusal of a tool call carrying the key is a string match, a guard against an agent's slip, not a boundary.
+- `commit()` mints a 10-minute write token per push and never revokes it; it never leaves the object.
+- `wrangler.jsonc`'s EQOSYS service names a Worker, not a secret. No secrets in tracked files (one fake key in a test).
+
+### Still open
+
+Nothing new from this round.
+
+## Round 23i, December 16: fleet-commander
+
+One pass by hand, no helper agents, source only, at b449d817c. It read what round 22 left for Fleet Commander: every
+change since 7808879a7 (tenders, the huddle, build queues, reach rings, the story by system, the bridge's orders, the
+Stage's scenes) and the whole of the app's boundary. Nothing was deployed or probed.
+
+### Fixed in this round
+
+Nothing: no hole was found.
+
+### Read and kept
+
+- Still no server. `wrangler.jsonc` ships `dist/ui` as static assets with no Worker code; `rustybuns.config.ts` has no
+  bindings; the desktop target is an SPA. No socket, route, Durable Object, upload or rate limit to read.
+- No secrets in tracked files. `src/eqosys.ts` has only the public eqosys address and an empty `SIGN_IN_FROM`; the
+  stored-address override is the shared client's, closed to this machine in round 23.
+- The one stored shape from outside the code, the Table's book (`fleet-commander.playbook`), goes through `readBook`'s
+  guard (`Stored`: ids and names `str(24)`, capped lists, a bad card dropped). Its names reach the page only through
+  `tip` and `esc`, and the battle banner sets `textContent`.
+- The other stored values are compared, never shown: the look (`holo`/`cinema`), the scenes switch (`on`/`off`), the
+  levels won (looked up by id) and the testing switch (`"1"`). The testing switch opens plays, which is a cheat for
+  the player's own browser, not a boundary.
+- URL parameters (`battle`, `mode`, `level`, `seed`, `look`, `scenes`, `scene`, `t`) pick from fixed lists or become
+  numbers; a scene is looked up by name in the bundled table. `ships.html`'s `ship` and `view` only choose a model,
+  and its caption is `textContent`.
+- HTML sinks: every `innerHTML` reads our own tables or the sim's own strings, with player and stored text escaped.
+  The Chase's log line (`chase/page.ts`) is put in unescaped, but the Chase isn't saved and each line is built from
+  our own names and numbers, so nothing from outside reaches it.
+- The scenes are bundled JSON (`import.meta.glob`), compiled once; a model is fetched from the app's own base and
+  used only if it starts with `glTF`.
+
+### Still open
+
+Nothing new from this round.
+
+## Round 23j, December 16: git-recon
+
+The owner's A tier in rank order, git-recon #10 of 16. One pass by hand, no helper agents, source only, at 6580b94fc.
+It read the edge Worker (`src/edge/worker.ts`), the World Durable Object (`src/net/world.ts`) and the battle it runs
+(`src/net/room.ts`, `src/net/wire.ts`), the desktop host route (`src/host/host.ts`), the GitHub repo load
+(`src/levels/github.ts`), the page's HTML writes, and the app's tracked files for secrets. Nothing was deployed or
+probed.
+
+### Fixed in this round
+
+- **Whoever picks a battle could make the room rebuild and resend it ninety times a second** (low, cost). A setup
+  frame may be 1 MB, and each one that passed the socket's 90-a-second bucket rebuilt the battle and went out again
+  whole, in a welcome, to every player: about 30 MB out per frame in a full room. Online, a stranger who opens a fresh
+  room code is its picker. A big frame now costs a token per 16 KiB, so a 1 MB setup takes half the burst; the
+  biggest real pick (under 250 KB) still goes through several times in a row (`battle.test.ts`).
+
+### Read and kept
+
+- The Worker checks the room code (`[A-Z0-9]{4,8}`), the origin and the player (`seatDoor`), caps new rooms per
+  address (`RoomMintGate`), and drops every `X-` header the client sent before it sets `X-User-Id`, `X-User-Name` and
+  `X-RB-Principal: guest`. So online nobody is the host; the first picker owns the room, as round 18c recorded.
+- The World reads a frame past 2 KB only from whoever may pick (round 18c), and every setup goes through `cleanSetup`:
+  the repo's shape, lists capped, a lat/long ground checked for size and exactly n*n heights, its id and name made
+  again from the place. Inputs go through `cleanInput`. A look is `[a-z0-9-]{1,24}`; names are cut to 24.
+- An idle online room closes after five minutes without input, and an empty one forgets its battle and owner.
+- The page writes peer and repo text with `textContent`; its `innerHTML` writes hold only the app's own constants
+  (credits, newsreel, weapon rows, tally marks).
+- The GitHub load reads every reply through a guard, URL-encodes raw paths, and only `full_name` and the tip SHA from
+  GitHub's own replies go into later API paths. The half-hour localStorage copy goes through the same `REPO` guard.
+- `/api/lan` on the desktop host gives the machine's LAN addresses to anyone who reaches the host; that's its job, so
+  friends know where to join.
+- No secret values in git-recon's tracked files; `wrangler.jsonc` holds only `ONLINE`.
+
+### Still open
+
+Nothing waiting on the owner. A guest's uid is still the client's own word (shared `whoIs`, every app's guests): a
+known uid takes that player's seat, but snapshots carry soldier ids, never uids.
+
+## Round 23k, December 16: splat-spray
+
+The owner's A tier, #11 of 16. One pass by hand, no helper agents, source only, at 6580b94fc. It read the edge Worker
+(`src/edge/worker.ts`), the World Durable Object (`packages/desktop/world.ts`) and its match (`src/match/game.ts`),
+the quick-play Matchmaker, the sign-up list (`src/edge/signups.ts`), the dashed alias Worker, the page's sockets,
+party link and scanned-room loading, and splat-spray's tracked files for secrets. Nothing was deployed or probed.
+
+### Fixed in this round
+
+- **The sign-up list read a body of any size** (low). `POST /api/splat-spot` went to the Signups Durable Object,
+  which parsed the whole body as JSON before its guard looked at it, so one request near Cloudflare's body limit sat
+  whole in the one object holding the list. The object now reads at most 4 KiB (a sign-up is three short fields),
+  stops the stream there and answers 413, with or without a length header (`signups.test.ts`).
+
+### Read and kept
+
+- `/ws` goes through the shared `seatDoor`: websocket only, same origin, a room code of 4 to 8 capitals and digits,
+  identity from an eqosys token or a guest uid, every client `X-*` header stripped, new rooms capped per address.
+  The World sees only `/ws`; its `/quick` alarm path is reached by the Matchmaker alone.
+- In the World, views carry `publicId` (a salted hash), never the login; names are cut to 24 and drawn with
+  `textContent`; frames are 256 bytes, 10 a second, burst 20; a room holds 8. Socket messages go through `parseMsg`.
+- The match keeps the clock: times come from the server, a find is never faster than 1.2 s, wrong picks are capped.
+  A modified page can still pick the right object at once; the file's head says so, and it's a party game's trade.
+- `/api/match` asks the same door, six new player ids a minute an address. `/api/splat-spot` checks the origin and
+  takes five a minute an address; the list is capped at 5000 rows and there is no route that reads it back.
+- The alias Worker only redirects to the game's fixed address, path and query kept; it holds no data since v4.
+- The page: a party code must match the room pattern, a scanned room loads only from `/scenes` with its id encoded
+  and only if `levels.json` lists it, and `localStorage` keeps only the name, mute and retro settings.
+- No secret values in splat-spray's tracked files.
+
+### Waiting on the owner
+
+Nothing. Not read: the shared `seats`, `token`, `limits` and `matchmaker` code beyond what splat-spray calls, which
+earlier rounds covered.
+
+## Round 23l, December 16: park-hide-seek
+
+The owner's A tier, #12 of 16. One pass by hand, no helper agents, source only, at 6580b94fc. It read the edge Worker
+(`src/edge/worker.ts`: `/ws`, `/api/match`, `/api/parks`, `/api/zone`, `/api/report`), the World Durable Object
+(`packages/desktop/world.ts`), the Matchmaker and ParkRequests objects, the desktop and box host (`host.ts`, and the
+CLI's generated host that routes to the World), the hunt's wire (`parseMsg`, `Hunt.handle`), and the app's tracked
+files for secrets. Nothing was deployed or probed; park-hide-seek's live deploy was left alone.
+
+### Fixed in this round
+
+- **A host adding and kicking bots could grow a room's memory without end** (low). The hunt keeps every name it has
+  seen so old log lines still read right, and never let one go. A room's host (online, whoever reaches it first, quick
+  play included) could send `bot` then `kick` 40 times a second, each a new id, and the World's map grew until the
+  Durable Object fell over, taking the room's other players with it. Past 256 names the hunt now forgets anyone who is
+  neither playing nor named in the log's last 50 lines (`hunt.test.ts`).
+
+### Read and kept
+
+- Identity: the Worker decides who a player is (`whoIs`, an eqosys token or the browser's guest id), `seatDoor` strips
+  every `X-` header the client sent and vouches its own, and the World plays each one under `publicId(uid)`, so no
+  view carries a login. Online everyone is a guest, so `host` is never true there.
+- The World's `/quick` (the alarm that starts a quick room) is reached only by the Matchmaker: the Worker forwards
+  players on `/ws` alone, and the desktop and box hosts route only their exact world path.
+- Room codes match `ROOM`; new rooms are gated per address (`RoomMintGate`), quick play six new ids a minute,
+  votes and reports five a minute, keyed so repeats count. Socket frames are capped at 4 KiB, 40 a second.
+- The wire: `parseMsg` reads every field as unknown; names refuse control characters, so a name can't forge the log's
+  `\u0001` markers; looks, settings and asks are checked against fixed lists; host-only acts check the host.
+- Park votes: POST needs a same-origin `Origin`, a four-letter code from the fixed list, and counts once per hashed
+  player. Reports store nothing; the log line carries the reporter's hash, never their id.
+- `/api/zone` answers only ids in `ZONES`; the weather is fetched for a zone's own centre, never a player's input.
+- No secret values in the app's tracked files; `wrangler.jsonc` holds only the public eqosys address.
+
+### Leads, not findings
+
+- The box's quick play gate keys on `X-Real-IP`; whether Railway's proxy always overwrites a client's own is outside
+  this repo.
+- `/api/zone` throws a 500 when a zone's ground can't be fetched; robustness, not a boundary.
+
+### Still open
+
+Nothing new from this round. Not read: the iOS app (`ios/`) and the page, which hold no server boundary beyond the
+shared eqosys client read in round 23.
+
+## Round 23m, December 16: skate-tech-park
+
+The owner's A tier in rank order, #13 of 16. One pass by hand, no helper agents, source only, at 6580b94fc. It read the
+Worker (`src/edge/worker.ts`), the World Durable Object (`src/edge/world.ts`, with `net/room.ts`), the payment routes and
+the Purchases object (`src/edge/pay.ts`), the shared door and seats it leans on (`seatDoor`, `vouched`, `Seats`), the
+page's side of rooms, parties and the shop, and the app's tracked files for secrets. Nothing was deployed or probed.
+
+### Fixed in this round
+
+- **A checkout for a part named after the catalog's prototype crashed the Worker** (low). `pricedItem` looked the part
+  up as `CATALOG[part]`, so `constructor:x`, `__proto__:x` or `toString:x` found a function or `Object.prototype` and
+  calling `.find` on it threw: a 500 and an error in the logs for anyone who posted one. A part must now be the
+  catalog's own key (`pay.test.ts`).
+- **Anyone could spin Stripe Checkout sessions on the owner's key in a loop** (low). `/api/checkout` had no limit, and
+  each call is a request to Stripe with the owner's secret key; a script could run the account into Stripe's rate
+  limit and stop real buyers. Now ten a minute an address, and `/api/owned` (which wakes a player's Durable Object)
+  sixty, both per isolate on `CF-Connecting-IP` like the room door (`pay.test.ts`).
+
+### Read and kept
+
+- The door: `/ws` takes only a websocket from the page's own origin, a room code of `[A-Z0-9]{4,8}` and a level of
+  `[a-z0-9-]{1,32}`; new rooms are capped per address (`RoomMintGate`). Every client `X-` header is stripped and the
+  Worker sets `X-User-Id`, `X-User-Name` and the guest principal itself. The World's id is built only from those
+  checked parts and two fixed suffixes.
+- The World relays, it doesn't simulate: four riders, each socket budgeted (1 KiB a frame, 40 a second, 80 burst),
+  every pose through `parsePose` (ten finite numbers, clamped to ±5000, one of two skins). Others see a rider's
+  `publicId` hash, never the uid, and the name cut to 24 characters; the page draws names with `textContent`.
+- Payments: the price comes from the catalog, never the page; a purchase is recorded only from a Stripe-signed
+  `checkout.session.completed` that says `paid`, within five minutes (constant-time compare), for a priced item and a
+  well-formed player id. The Purchases object keeps at most 1,000 keys through a guard. `/api/owned` needs the
+  player's secret guest uid, which only its own browser holds.
+- The page: `?room`, `?party`, `?level` and the other switches go through patterns or fixed lists before use; the
+  return from Stripe is a same-origin `/?paid=1`. Finishes kept in localStorage can be edited to wear a priced finish
+  on your own screen, but the look is drawn only in your page (others get a skin name and numbers), so it buys
+  nothing from anyone.
+- No secret values in tracked files; the README names the two Stripe secrets the owner sets through varlock.
+
+### Still open
+
+Nothing new from this round. Not read: the Blender and judge scripts under `scripts/`, which run on the owner's
+machines and take nothing from outside.
+
+## Round 23n, December 16: two-fronts
+
+The owner's A tier in rank order, two-fronts #14 of 16. One pass by hand, no helper agents, source only, at 6580b94fc.
+It read the Worker (`src/edge/worker.ts`), the CampaignRoom Durable Object (`src/edge/campaign.ts`: the campaign
+table, seat tokens, party seats, the account's list of wars, the vote's pointer socket), the start limit
+(`limits.ts`), the wire guards (`view.ts`, `pointer-wire.ts`), the page's side of them (`net.ts`, `eqosys.ts`), the
+rules' checks on what a seat hands in (`war/table.ts`), and the tracked config for secrets. Nothing was deployed or
+probed.
+
+### Fixed in this round
+
+- **Either side of an online war could work out the other's secret objective** (low, a cheat). Every seat's view
+  carries the campaign's seed, which the page needs to draw the Gale, and `newCampaign` drew both secret objectives
+  from that seed (`drawObjectives(galaxy, rng(seed ^ 0x0b1ec7))`). `fogged` hid the other side's secret, but running
+  the page's own code on the seed in the view gave it back. The room now redraws the objectives from randomness no
+  view carries when it lays an online table (`campaign.test.ts`).
+
+### Read and kept
+
+- The Worker passes only the paths a client may ask for (`PATHS`, and a hex id) to a campaign; `/create`, `/party`
+  and `/wars/add` are reached only by requests it builds. `X-User-Id` and `X-Party-Seat` are set by it on fresh
+  headers from a checked eqosys token and start ticket. The pointer socket's request goes through with the client's
+  own headers, but that path reads neither.
+- Seat tokens are 24 random bytes, kept only as a SHA-256 hash, sent in a header or the link's `#fragment`, and
+  said in the socket's first frame, never in a URL. A party seat needs the account's eqosys token and, the first time,
+  eqosys's start ticket for that account, room and seat.
+- New campaigns and party asks are ten a minute an address (per isolate); bodies are capped at 256 KiB; pointer
+  frames at 256 characters and eight sockets a campaign.
+- What a seat hands in is checked by hand in `table.ts`, not by a `@rustybuns/util/guard` guard: orders, retreats,
+  deploys, the placement and the hero are shape- and legality-checked before they're kept, a battle result is
+  replayed from the hero's inputs and only the replay's numbers are kept, a vote's mode must be one of the modes.
+  A malformed one throws or is refused before anything is written.
+- `fogged` hides the other side's numbers out of sight, hand, traps, dug-in, plays, sights, bombards and secret;
+  `/history` holds resolved turns only.
+- No secret values in tracked files: `rustybuns.config.ts` and `wrangler.jsonc` name bindings only.
+
+### Waiting on the owner
+
+- **The seed in every view foretells the war.** Besides the secrets, the seed gives every future Gale position (what
+  the forecast card sells), the next market cards and each turn's dice. Hiding it means the room sends the Gale's
+  track instead and the page stops drawing it from the seed: a game design change, not a patch. Is that foresight
+  acceptable for an online war, or should the seed stay in the room?
+
+## Round 23o, December 16: hippo-tycoon
+
+The owner's B tier in rank order, hippo-tycoon #15 of 16. One pass by hand, no helper agents, source only, at 6580b94fc.
+It read the Worker (`src/worker.ts`, `src/edge.ts`), the World Durable Object (`src/room-do.ts`, the same class the
+desktop runs from `packages/desktop/world.ts`), the room and its wire (`src/engine/room.ts`, `wire.ts`), the page's
+LAN and online sockets (`src/client/lan.ts`, `net.ts`, `netDriver.ts`), its eqosys client and saved settings, and the
+app's tracked files for secrets. Nothing was deployed or probed.
+
+### Fixed in this round
+
+- **A LAN host could crash a guest's page, or grow it without end** (low). `decodeServer` checked only a frame's `t`
+  and a few arrays, then cast it to `ServerMsg`. A guest's page reads frames from whatever address its player typed,
+  over plain http, so a host (or anyone between them on the LAN) could send a seat name that isn't text, which React
+  throws on, an `err` message that's an object, or a snapshot with any number of events, each pushed into the page's
+  queue. Every server frame now goes through one guard per message in `wire.ts` (`@rustybuns/util/guard`): names and
+  text have their lengths, seats and kinds their ranges, lists their caps (events 256, drops 80, slicks 64), and a
+  frame past 64 KiB is dropped unread (`wire.test.ts`).
+
+### Read and kept
+
+- The Worker strips every `x-` header a client sent, then sets `X-User-Id`, `X-User-Name` and `X-Room` itself; the
+  World trusts only those. The host page's own name (`X-RB-Principal: host`) can't come from the edge, because that
+  header is stripped there too.
+- Identity: a signed-in player is `eq:<sub>` from a checked eqosys token; a guest's uid is `[A-Za-z0-9_-]{8,64}`, so
+  no guest can spell an eqosys id, nor `<uid>+2`, the id a couch player on another socket gets. Uids never go out in a
+  room frame, so nobody learns another guest's id to replay it.
+- `/ws` is websocket only, refuses another site's Origin and builds below the protocol floor, takes a room code of
+  `[A-Z0-9]{3,8}` only, and lets one address open only so many new rooms a minute (`RoomMintGate` on
+  `CF-Connecting-IP`).
+- The room: a frame past 512 characters isn't parsed; every client message goes through `decodeClient`'s ranges;
+  60 messages a second a seat with a burst, then the socket is closed and its seats freed; 4 seats and 8 watchers, an
+  upgrade past that refused before it's accepted; a socket with no hello in 5 s gives up its place; only the first
+  human's socket starts, configures or ends a round; input moves only the seats that socket holds. Storage is written
+  only when the saved state changes (round 18c).
+- The desktop's LAN guests: their uid and name are vouched by the Rusty Buns host (trust on first use behind the join
+  passphrase, never the host's own id), which round 18a read.
+- The page: no `innerHTML`; names and messages go in as React text. Saved settings go through a guard field by field;
+  `/__rb/info` through `HostInfo`. Sign-in is the shared eqosys client (PKCE, the token in memory, round 23).
+- No secret values in the app's tracked files; the smoke scripts take the URL to test as an argument.
+
+### Waiting on the owner
+
+Nothing. Not read: the Rust sim (`native/`), which takes only the room's own inputs, and the renderer.
+
+## Round 23p, December 16: cron-swanson
+
+The owner's B tier in rank order, cron-swanson last (#16 of 16). One pass by hand, no helper agents, source only, at
+6580b94fc. It read the Bun server (`src/main.ts`, the API in `src/server.ts`, the wire guards in `src/api.ts`), the
+ticker's webhooks and ntfy pushes, the SQLite store, the relay Worker and its Durable Object (`src/relay.ts`,
+`src/live.ts`), the sync script and CLI, the page's HTML writes, and the app's tracked files for secrets. Nothing was
+deployed or probed.
+
+### Fixed in this round
+
+- **An open Cron Swanson took jobs from any web page the user had open** (medium, local runs). With neither
+  `CRON_SWANSON_OWNER` nor `CRON_SWANSON_TOKEN` (a laptop, as the README says to run it), the API checked nothing,
+  listened on every interface, and parsed a body whatever its content type. A page on any site could send a
+  `text/plain` POST (no preflight) to `localhost:8790/api/jobs`, or rebind its own name to 127.0.0.1 and use the API
+  in full, and plant a job whose webhook calls a URL on the user's network every minute. Open now, the server listens
+  on 127.0.0.1 unless `HOST` says otherwise, and answers only a request addressed to a local name or a bare IP address
+  that carries no other site's `Origin` (`journey.test.ts`). The hosted one names its owner, so it was never open.
+
+### Read and kept
+
+- The door: the machine bearer is compared in constant time; an eqosys token is checked for this app's audience,
+  then the owner's email, then eqosys's userinfo once per account for a verified email, so a password sign-up under
+  the owner's email stays out. `/api/health` alone is open.
+- Every body is read through `JobInput`, `Snooze` or `AppJobs` after the door, refused past 64 KiB; ids and app names
+  are matched by pattern; the store keeps 200 runs a job, so a `?limit=` of any sign reads at most that.
+- Webhooks call any `http(s)` URL with redirects followed, which is the feature: only the owner or the token holder
+  can make one. The body says the job, never a secret. ntfy titles go out as an RFC 2047 word, so no header splitting.
+- The relay: `/publish` needs the token; `/live` needs the day's ticket (an HMAC of the token, good to the end of
+  tomorrow, which the page gets only from the signed-in `/api/jobs`); pages may say nothing past 256 bytes, one a
+  second; it stores nothing. A relay deployed without `TOKEN` is open, but it only says "changed".
+- The page writes every job field through `esc`; the eqosys address override is local-only since round 23.
+- No secret values in tracked files; `data/` (the SQLite file) is gitignored.
+
+### Waiting on the owner
+
+Nothing.
+
+## Round 23b, follow-up
+
+- **#8106 fixed: the checks watch's webhook door takes unsigned nudges** (low). `POST /__rb/checks/nudge` now wants
+  `Authorization: Bearer $CHECKS_NUDGE_SECRET` (compared as SHA-256 hashes with `timingSafeEqual`) and answers 401
+  with no look otherwise; with the variable unset, every nudge is refused and the one-minute poll carries on
+  (`checks-done.test.ts`). The variable is named in `apps/agent-office/.env.schema`.
+
+## Round 24, December 16: alien-disc-golf
+
+The owner's C tier. One pass by hand, no helper agents, source only, at 18f4a2814. The server side is one Worker
+(`src/edge/worker.ts`): static assets plus two GET relays, `/api/wind` (NOAA NOMADS's GFS grid) and `/api/currents`
+(NOAA CoastWatch's ERDDAP). No sockets, no Durable Objects, no uploads, no bindings but `ASSETS`, no accounts of its own.
+Nothing was deployed or probed, and no secret file was read.
+
+### Fixed in this round
+
+- **A failed upstream fetch was retried on every request** (low). The relay fetched NOAA at most once per keep while
+  it had a good copy, but a failure left nothing behind: during a NOMADS outage, before an isolate's first good copy,
+  or once a copy went past its keep, every request to `/api/wind` cost up to three NOMADS fetches (and every
+  `/api/currents` a 1 MB ERDDAP one). Anyone looping the route could make the Worker hammer NOAA from Cloudflare's
+  addresses, and NOMADS blocks addresses that ask too often, which would leave every player on synthetic wind. A
+  failure is now remembered for `RETRY_MS` (a minute): meanwhile the relay serves its stale copy or a 503 with
+  `Retry-After`, and asks nobody (`gfs.test.ts`).
+
+### Read and kept
+
+- Both relays fetch fixed https URLs built from the clock only (`gfsCandidates`, `ERDDAP_URL`); nothing a request
+  carries reaches an upstream URL or header, so there is no way to point the Worker elsewhere. Other `/api/*` paths 404.
+- Concurrent requests share one in-flight fetch. An upstream answer is kept only if NOMADS's is GRIB-shaped
+  (`isGrib`) and ERDDAP's parses exactly (`packDods` checks the grid size and the total length, and throws otherwise).
+  The upstream body is read without a cap; both are NOAA's own hosts at fixed paths, so that stays.
+- Answers are `application/octet-stream` on the page's origin; the 503 body carries only NOAA's status lines.
+- The page: the only query value it reads, `seed`, goes through `Number()`; country names, the wind label and the
+  location go through `esc` before `innerHTML`; the currents' day comes from the Worker's own pack. Sign-in is the shared
+  `@rustybuns/util/eqosys` client, returning only to the workers.dev origin; the game keeps no token server-side.
+- No secret values in the app's tracked files; `rustybuns.config.ts` declares no bindings or secrets.
+
+### Still open
+
+Nothing.
+
+## Round 24, December 16: excalibrawl
+
+The owner's C tier. One pass by hand, no helper agents, source only, at 18f4a2814. Excalibrawl is one Worker
+(`src/worker.tsx`): the Arena Durable Object behind `/api/live`, the replay routes, the pen's MCP door (`src/mcp.ts`),
+two dev-only routes and the hourly cron. It read those, the live socket and replay guards (`src/live-wire.ts`), the prompt
+read from eqosys (`src/board.ts`), the page's headers and how the page draws what it's sent, and the app's tracked files for
+secrets. Nothing was deployed or probed.
+
+### Fixed in this round
+
+- **Anyone with a pen drawing's file link could wipe or redraw it** (low). The MCP door kept each session's drawing at
+  `pens/<session>.json` and every `eb_draw` answer linked `/api/pens/<session>/excalidraw`: the link people share to
+  open the drawing in Excalidraw carried the very id that draws on it, so sending it back as `Mcp-Session-Id` let anyone
+  with the link `eb_clear` or draw over the drawing. The drawing and its link now go by the session's SHA-256 (`fileIdOf`);
+  the session id is only ever in the `initialize` answer (`mcp.test.ts`). Drawings under the old ids stop being
+  reachable and the cron's 7-day sweep deletes them.
+
+### Read and kept
+
+- `/api/live` only broadcasts: the Arena ignores every frame a viewer sends, and the page reads each message through
+  `LiveMessage`. Starting a fight is the cron's (`/api/practice` and the billed `/api/lab` answer 404 outside
+  `vite dev`, decided at build time), and `DAILY_CALLS` caps model calls a day in the Durable Object's storage.
+- Replay routes take an id only through `MATCH_ID`, pen files only through a 64-hex id, so no path reaches another R2 key;
+  the `.excalidraw` file is rebuilt from a guarded `Replay` or `Drawing`, never passed through.
+- The MCP door: one JSON-RPC message a POST, checked by `McpMessage`; `tools/call` needs a minted session; `eb_draw`
+  takes 4,000 characters and the pen's clamp; 30 calls a minute an address (`MCP_LIMIT`); no model calls; pens expire after
+  7 days.
+- The hour's prompt is a signed-out read of eqosys posts, guarded by `PostList`, one line of at most 80 characters, with a
+  5-second timeout and the list's prompt as the fallback. A posted prompt reaches the fighters as text only: their answers go
+  through the plan and pen parsers, and the page escapes every name, prompt and text shape (`esc` in `svg.ts` and `viewer.ts`).
+- CSP with a nonce, `frame-ancestors 'none'`, nosniff and no-referrer on every page. CORS `*` only on public, read-only
+  JSON and the MCP door, never with credentials. The eqosys token stays in the page (the shared `eqosys` client); the
+  Worker never sees it.
+- No secrets: Workers AI rides the account; the tracked files hold names and limits only.
+
+### Still open
+
+Nothing.
+
+## Round 24, December 16: auto-rig
+
+The owner's C tier. One pass by hand, no helper agents, source only, at 18f4a2814. On the web auto-rig is an
+assets-only Worker (no routes, no bindings, nothing kept), so its one server boundary is the desktop host: the
+`"use server"` action `rigOnHost` (`src/actions/rig.ts`), reached through `/__rb/action`, and the Rust rigger it calls
+over bun:ffi (`native/crates/auto_rig`). Nothing was deployed or probed.
+
+### Fixed in this round
+
+- **The host action read the page's request with no guard** (low). `rigOnHost` took the positions and indices as
+  any base64, any options object and any engine string. A float count that wasn't three a vertex went to Rust as a
+  fractional `nverts`, safe only because bun:ffi happens to truncate it (a rounding conversion would have let Rust read
+  one vertex past the buffer and write past the skin arrays); options like `{ resolution: "x" }` reached the TypeScript
+  rigger as NaN; and the mesh had no cap but Bun's body limit. It now reads everything through guards first: base64
+  of whole floats and indices, three a vertex and three a triangle, at most 2^21 vertices and 2^22 triangles, every
+  option a number inside the range `analyze()` clamps to, and the engine one of `rust`, `ts`, `auto`
+  (`host-action.test.ts`).
+
+### Read and kept
+
+- `/__rb/action` on the desktop host needs the launch token's cookie and refuses any `Origin` but its own, looks up
+  only own keys of the action table, and is turned off on a box. auto-rig has no world, so no guests reach it.
+- The Rust entry point (`rig_analyze`) refuses null pointers, an index past the vertices and any non-finite position
+  before it builds a grid, and clamps every option (resolution 16 to 320, seal 0 to 4, threads 0 to 256). Degenerate
+  meshes (one point, a flat triangle, a 10^7:1 needle) and NaN, negative or infinite options rigged without a panic
+  when probed by hand on the builder, so nothing unwinds across the C ABI.
+- The page's own Web Worker rigs only the model the person dropped in; the downloaded `.glb` is made in the page.
+- No secret values in auto-rig's tracked files; `rustybuns.config.ts` names no bindings or secrets.
+
+### Still open
+
+Nothing new from this round. Not read: the IK and stage code (`src/ui`, `@rustybuns/rig`'s IK), which hold no
+boundary. Not a security finding: Rust clamps `maxBonesPerChain` to 8 and TypeScript to 16, so the two riggers would
+differ past 8; the page never sends more than the default 4.
+
+## Round 24, December 16: geoboxq and geoboxq-shopify
+
+One pass by hand, no helper agents, source only, at 18f4a2814. GeoBoxQ is one Worker with no database, no Durable
+Objects and no sockets: `src/worker.ts` (`/api/solve`, `/api/rates`, `/api/engine/key`, `/api/health`, then the assets),
+the same handler on Bun (`src/serve.ts`), the failover front (`src/front.ts`) and the Rust engine it calls
+(`wasm/src/lib.rs`). GeoBoxQ for Shopify is one Worker with one route, `POST /pack`. Nothing was deployed or probed.
+
+### Fixed in this round
+
+- **The engine's piece cap could be wrapped.** `lib.rs` sums the items' `qty` (a `u32`) as `usize`, which is 32 bits
+  in wasm, so `qty: 4294967295` plus `qty: 1` sums to 0, passes the 400-piece cap, and the engine sets out to build
+  four billion pieces (a trap at once here; on a Worker, memory past the isolate's limit). `/api/solve` passed the body
+  straight through behind a cast. It now reads it with a guard (`SolveBody`: at most 30 boxes and 400 items, each
+  `qty` a whole number up to 400, so the sum can't wrap), and says which field was wrong. The Rust is unchanged: the
+  browser's copy only runs what its own person typed, and changing it means rebuilding the committed wasm.
+- **`/api/rates` was an open relay on the owner's aggregator account.** Anyone could post parcels and spend
+  `RATES_KEY`'s quota; the page never calls it. Once `RATES_URL` is linked it now needs a bearer key from
+  `GEOBOXQ_API_KEYS`, and with no keys set it stays shut (401). `scripts/rates.ts` calls `ratesApi` directly, so the
+  owner's manual check is unchanged.
+- **The failover front could be pointed anywhere.** It built the upstream URL with `new URL(pathname, host)`, so a
+  request for `//elsewhere.example/x` resolved to `elsewhere.example` and the front fetched it with the caller's
+  headers. The path is now set on the host's own URL. (The front is config only today: nothing runs it.)
+- **The Shopify wrapper read the cart, its store config and GeoBoxQ's answer through casts.** A variant id of
+  `constructor` or `__proto__` found a "size" on `Object.prototype`, and a quantity was any number (or `NaN`). Cart
+  lines, `STORE_BOXES`, `STORE_DIMS` and the answer now go through guards, a size is looked up only on the map's own
+  keys (`Object.hasOwn`), and a quantity is a whole number from 1 to 400.
+
+### Read and kept
+
+- `/api/solve`'s key check comes before the body is read; with `GEOBOXQ_API_KEYS` unset it is open on purpose (README).
+  Bodies over 256 KB are refused before parsing.
+- `/api/engine/key` hands the sealed engine's key to any page that asks: that is how the sealed build loads, and the key
+  only exists while artstewengine says the license is paid (round 18a read `@rustybuns/seal`).
+- The aggregator's error text never reaches the caller (`502` with its status only); its rates go through `cleanRates`.
+- `serve.ts`'s assets: `normalize` keeps `..` at the root, so the file stays under `dist/client`; a bad `%` escape is a 500.
+- CORS on `/api/*` is `*` without credentials, and nothing there reads a cookie or a signed-in person.
+- Sign-in (`account.ts`) is page-only through the shared eqosys client; the Worker has no notion of who is asking.
+- No secret values in tracked files: `.env.schema` and `rustybuns.config.ts` hold 1Password references only.
+- `POST /pack` is open: it gives nothing `/api/solve` doesn't, and a store that wants it private puts it behind its own
+  app proxy. A wrong store key comes back as 502, not 401, so the wrapper never says its key was refused.
+
+### Still open
+
+Nothing.
+
+## Round 24, December 16: qview3d
+
+The owner's C tier. One pass by hand, no helper agents, source only, at 18f4a2814. It read the Worker's routes
+(`src/worker.ts`): signing and taking uploads (`sign.ts`), design saves, `/r/` serving (`layout.ts`'s `servable`), the
+frame page and embed guide; shops signed in through eqosys (`orgs.ts`) and sandboxes; samples and Meshy (`samples.ts`);
+billing and the Stripe webhook; webhooks out and orders in (`hooks.ts`); the Shopify app (`shopify.ts`: install, callback,
+webhooks, claims, the block); print files; and the app's tracked files for secrets. QView3D has no Durable Object and
+no socket. Nothing was deployed or probed.
+
+### Fixed in this round
+
+- **Design saves had no rate limit** (low). Signing an upload was held to `SIGN_LIMIT` per address and org, but
+  `POST /api/orgs/<org>/designs` was not, and its only gate is the `Origin` header (a script sets any it likes; a
+  sandbox allows `*`). Each save writes an R2 object and D1 delivery rows and fires up to five of the shop's webhooks,
+  so a loop varying the camera grew the bucket and the shop's webhook traffic without end. Saves now count against
+  the same binding under their own key, `designs:<ip>:<org>` (`uploads.test.ts`).
+- **A direct-to-R2 upload link took any bytes** (low; only with the optional `R2_*` keys set). The presigned PUT signed
+  only the content type, so for its ten minutes it took bytes of any size and any content under a key named by a
+  SHA-256 the caller picked. A texture or snapshot key is served for a year as `immutable` and deduped by that name, so
+  someone could park other bytes under a picture's hash before its real upload and every later design using it would
+  get theirs. The link now signs `x-amz-checksum-sha256` (the key's own hash), which R2 checks against the body; the
+  `SignReply` guard keeps the header so the widget and the iOS app send it (`uploads.test.ts`).
+
+### Read and kept
+
+- Uploads through the Worker: an HMAC token (`UPLOAD_SECRET`) names one key, type, size and SHA-256 for ten minutes;
+  the bytes are checked against all of them before the put. Types are three image types and GLB, so `/r/` never serves
+  HTML or SVG, and `servable` hands out only textures, snapshots, designs, sample models and scans by exact pattern;
+  originals, photos, receipts and prints stay private.
+- A design may name only its org's files that exist; product photos and scans need an admin key.
+- Admin routes (samples, billing, print files, originals, webhooks, orders, Shopify) take an admin key, compared by its
+  SHA-256, or an eqosys token for the org's studio owner or admin; making orgs and sandboxes is the house studio's.
+  CORS reflects the origin but never allows credentials, and every admin call is a bearer header.
+- Sandboxes end (`expires`), after which `getOrg` reads them as unknown; keeping one needs its key and a signed-in studio
+  owner. A wrong key and an unknown org answer alike.
+- Samples: an admin, `SAMPLE_LIMIT` per org, the org's allowance, and `MESHY_DAILY` across every org cap the Meshy bill.
+- Stripe: the webhook checks the signature, and only a paid session whose `client_reference_id` matches its metadata
+  grants a pack, once per session. Prices come from `PACKS`. `BILLING_TEST` is set only on the local twin.
+- Webhooks out: https only (http on localhost for tests), five a shop, signed, secrets sealed with AES-GCM, no redirects
+  followed, ten-second timeout.
+- Shopify: install and callback check Shopify's HMAC, the state ticket and a nonce cookie; webhooks check
+  `X-Shopify-Hmac-Sha256` on the raw body; the store token is sealed and never served; an order line names a design
+  only by its 24-hex id and it must be the org's.
+- The frame page escapes the org and product and posts only to an allowed parent; its `frame-ancestors` comes from the
+  org's origins, filtered to plain ones.
+- No secret values in tracked files: `rustybuns.config.ts` and `.env.schema` name 1Password references only.
+
+### Still open
+
+- If production has the `R2_*` keys set, the bucket's CORS rule must allow the `x-amz-checksum-sha256` request header,
+  or direct uploads from shop pages fail. Without those keys (the default) nothing changes. Not checked against live R2.
+- Not read: the widget's client code beyond its upload call, the iOS app beyond its upload headers, the Shopify theme
+  block, and the print renderer's image decoding (admin-only).
+
+## Round 24, December 16: sharesplat
+
+The owner's C tier. One pass by hand, no helper agents, source only, at 18f4a2814. ShareSplat has no Durable Object
+and no socket. Its server is one Worker (`src/worker.ts`) over one R2 bucket, with four routes: `POST /api/splats`,
+`DELETE /api/splats/<id>`, `GET /s/<id>.spz` and `GET /p/<id>`. The pass also read what the page takes from outside
+(`?src=`, `?embed=`, the eqosys sign-in), the Shopify theme block, the venue trainer, and the app's tracked files for
+secrets. Nothing was deployed or probed, and no secret file was read.
+
+### Fixed in this round
+
+Nothing: no finding.
+
+### Read and kept
+
+- Uploads and take-downs need a bearer token that eqosys signed for `sharesplat` (`checkerFor`, the shared checker),
+  and a token for another app is refused (`host.test.ts`). The owner's eqosys id is stored only as a hash
+  (`by/<sha256 prefix>/`), on the file's metadata and in one empty marker object.
+- The size is checked twice: once on `content-length`, then again on the bytes read. Both use `MAX_BYTES` (50 MiB).
+  The file must start with the gzip or `NGSP` magic, and it is stored as `application/octet-stream`, which a browser
+  never renders as a page. A chunked body with no length is read whole before the second check, so it is capped only
+  by Cloudflare's own request cap. That needs a sign-in and only fails the request that sent it.
+- A product's id is the first 80 bits of its file's SHA-256. Re-uploading your own file returns the same product. The
+  same file from someone else gets a 409, so nobody can take over another seller's product or its owner tag. Only the
+  owner can delete a product. A wrong id and someone else's id both answer the same 404.
+- Each person can keep 20 products of up to 50 MiB, so 1 GiB at most. Anyone who can make many eqosys accounts can
+  store more, but 100 accounts is about 100 GiB, or $1.50 a month in R2. The cap on sign-ups is eqosys's
+  (round 23f, #8113).
+- `/s/<id>.spz` is public to any page (`*` CORS, no credentials) and cached as immutable for a year, which suits a
+  file named by its own hash. After a take-down, a shopper's browser may keep its copy. The Worker's own reply isn't
+  cached on Cloudflare's edge (no Cache API or cache rule), so a take-down is a 404 right away.
+- `/p/<id>` redirects only to its own origin and only for an id in the bucket. `/api/splats/<id>` and `/s/` accept
+  only `[0-9a-f]{20}`.
+- The page: `?src=` opens any splat URL in the viewer. That is by design, because a seller may host the file on
+  their own CDN. A splat that someone else already put online gets a 409 when re-uploaded, so it can't be claimed.
+  The capture page can be framed, so a framing page could get a signed-in seller to click "put online" on a splat it
+  chose. The only effect is one of that seller's 20 slots holding a file the framer could have uploaded itself. The
+  token goes only to the page's own `/api/splats`. Server replies go through the `Hosted` and `Problem` guards.
+- The Shopify block escapes the host and the id, uses an id only when it is 20 characters long, and its other two
+  settings are a select and a range. Only the store's own theme editor sets any of them.
+- `trainer/venue.ts` is a local tool. It runs `colmap` and `brush` through `Bun.spawn` with an argument list, on
+  folders the person names, and fetches nothing.
+- No secret values are in the app's tracked files. `shopify.app.toml` holds only the public, still-empty
+  `client_id`, and `rustybuns.config.ts` binds eqosys and nothing else.
+
+### Still open
+
+Nothing new from this round.
+
+## Round 24, December 16: qcrm
+
+The owner's C tier. One pass by hand, no helper agents, source only, at 18f4a2814. qCRM had never had a round of its own
+(round 21 read only its eqosys sign-in). It read every route behind `/api` (`api.ts` and what it calls: `auth.ts`,
+`orgs.ts`, `rbac.ts`, `admin.ts`, `me.ts`, `crm.ts`, `sync.ts`, `files.ts`, `webhooks.ts`, `plugins.ts`, `booking.ts`,
+`scripts.ts`, `mcp.ts`, `oauth.ts`, `demo.ts`, `scenario.ts`, `directory.ts`, the import and seed routes), the Worker
+(`worker.tsx`), the migrations, and the tracked files for secrets. Nothing was deployed or probed.
+
+### Fixed in this round
+
+- **A script run called back into the API as whoever ran that script first** (medium). The run's Worker was kept by
+  `<script>:<updated_at>`, and a kept Worker keeps the env it was made with, so its `QCRM` binding carried the first
+  runner's cookie or key. An employee (who may run scripts, not delete rows) running a script an admin had run deleted
+  rows as the admin, with the admin's name on them. Each run now gets a Worker of its own, as `util/codemode` already
+  does.
+- **`/api/mcp` skipped the cross-site check** (medium). The MCP route came before `crossSite`, then made its tool calls
+  with the caller's cookie and this site as their `Origin`, so the inner check passed too. The session cookie is
+  `SameSite=Lax`, which a page on any other `*.qntbr.com` host still gets sent along; a `text/plain` POST from there
+  needs no preflight, so it could add a member as admin or delete the org. The MCP POST now goes through `crossSite`.
+- **The public lead form overwrote a known contact** (low). Anyone with a form's URL (it sits in a website's HTML) who
+  knew a customer's email could change that contact's name, phone and company, so the team would call or text the
+  wrong number. A form now only fills in fields the contact doesn't have.
+- **Demo orgs' edits to the same row were lost, and any org could take a demo row's id** (low). CRM rows had a global
+  primary key, and every demo reads one snapshot whose ids are a counter (`demo-contacts-17`); the first demo to edit a
+  row kept it, and every later demo's edit to it answered 200 and saved nothing. Sync lets a client choose an id, so
+  any account could do that to the whole demo for good. `0010_org_scoped_ids.sql` keys contacts, companies, deals and
+  activities on `(org_id, id)`; every query already named the org, and the one join (insights) matches on it.
+- **A webhook could name a private IPv4 address written inside IPv6** (low). `[::ffff:127.0.0.1]` comes out of the URL
+  parser as `::ffff:7f00:1`, which `privateHost` didn't read as IPv4. It does now. (Cloudflare's own network doesn't
+  route to private space; this is the second wall.)
+- **An upload sent without a length was read whole before its size was checked** (low). Up to the request cap, an
+  employee could fill the isolate's memory. Files and inbound posts now share `bytesUpTo`, which stops at the cap.
+
+All six are in `test/security-round-24.test.ts`, each failing on the code before.
+
+### Read and kept
+
+- Everything under `/api/orgs/:org` answers 404 to a non-member; the role comes from one table (`rbac.ts`); an API key
+  or OAuth token acts only in its own org, with its maker's current role, and can't make keys or orgs or touch the
+  account. Keys and tokens are stored as SHA-256.
+- OAuth: PKCE S256 only, codes once and ten minutes, refresh rotation with reuse ending the grant, a registered client
+  only back to its own https URIs, the consent form takes the cookie from this site only and can't be framed.
+- Phone plugins: auth tokens AES-GCM sealed at rest, inbound SMS checked against Twilio's or Plivo's signature over
+  the public URL, trial orgs can't connect one; inbound bodies capped at 16 KiB and rate-limited per URL.
+- Booking links: only a slot the hours offer, one booking per slot by a unique index, three an hour per address.
+- Files: downloads are attachments under a sandbox CSP, and only plain image, PDF and text types keep their type.
+- Webhooks: owner only, https out on the internet, no credentials in the URL, signed, never followed on a redirect.
+- Scripts: no network, 200 calls, ten seconds, and only the CRM rows and insights to call.
+- An activity's `actor_user_id` and a contact's `owner_user_id` are CRM fields a writer may set; the change log keeps
+  who really wrote.
+- No secret values in tracked files: `rustybuns.config.ts` names 1Password references, `wrangler.jsonc` a dev-only
+  string.
+
+### Still open
+
+- **The super admin is whoever holds `SUPER_ADMIN_EMAIL`, proved or not** (owner's call). Account email is off in
+  production (`QCRM_MAIL_FROM` unset), so a password account never proves its address: if the owner's account with that
+  email doesn't exist (never made, or deleted), the first person to sign up with it sees and joins every org. Requiring
+  `emailVerified` closes it but would take super admin away from the owner's own password account. The same question
+  as #8113 for eqosys.
+
+## Round 24, December 16: artstewengine, copy-desk, hemyviz, hyperlamp, what-would-fantano-say
+
+The owner's D tier. One pass by hand, no helper agents, source only, at 18f4a2814. Nothing was deployed or probed, and
+no secret file was read. It read artstewengine's Worker (`handle.ts`, `auth.ts`, `licenses.ts`, `env.ts`), hemyviz's
+local server (`main.ts`, `server.ts`, `scan.ts`, `read.ts`, and the page's HTML writes), hyperlamp's Worker,
+what-would-fantano-say's Worker (`api.ts`, `board.ts`, `guard.ts`, `review.ts`, the budget Durable Object, headers), and
+each app's tracked files for secrets. copy-desk has no server: it is static assets, and the only thing it takes from
+outside is `?lang=`, which only picks among its own bundled JSON; every word goes in through `textContent`.
+
+### Fixed in this round
+
+- **artstewengine: a flood of lease guesses was unthrottled, and each one wrote a row** (low). `POST /lease` is public by
+  design (qCRM asks it), and every refused answer bumps the hourly tally in D1, so anyone could run up D1 writes at
+  will. Licenses are 24 random bytes, so guessing never pays; the cost was the point. `/lease` now goes through
+  `AUTH_LIMIT` keyed `lease:<address>` (10 a minute, apart from the sign-in count); a 429 rides qCRM's last lease
+  (`packages/seal`) (`journey.test.ts`).
+- **hemyviz: any web page could read the fleet map by rebinding its name to 127.0.0.1** (low). The server listens on
+  loopback only but answered any Host, so a page on another site could point its own name at 127.0.0.1 and read
+  `/api/fleet` as same-origin: every stack, stage, resource name and URL (no secret values; read.ts never copies them).
+  `/api/*` now answers only `localhost`, `*.localhost`, `127.x.x.x` and `[::1]` (`journey.test.ts`).
+- **what-would-fantano-say: judging the same thing again rewrote a shared review** (low). A review is kept under a hash
+  of the clip or link, hint and title, and `remember` wrote over whatever was there. Sending a shared review's input
+  again (a YouTube link and its title are on the card; the numbers are the sender's own) replaced the board card's
+  score and words with a new estimate and put it back on a one-day expiry, so it fell off the board the next day. A
+  shared review now stays as it was, and the repeat gets that review back (`board.test.ts`).
+
+### Read and kept
+
+- artstewengine: `/do/*` are POSTs behind `crossSite` (Origin, or Sec-Fetch-Site when Origin is `null`); Better Auth's
+  routes are never mounted; the only account is `ADMIN_EMAIL`'s (a create hook refuses any other, setup only while there
+  is no user) and sign-in also checks the email; sign-in is 10 a minute an address. The engine key leaves only in a
+  paid, unrevoked, unlapsed lease. `/health` says up or down only. Strict CSP, `no-store`, no frames. The page's `?e=`
+  only picks one of its own messages.
+- hemyviz: read-only, GET only, and no prop or attr value leaves except a short `name` and a credential-free `url`; the
+  page escapes every string it writes as HTML.
+- hyperlamp: the Worker runs only for `/`, and puts an escaped share card from its own list in the head.
+- what-would-fantano-say: the review body is capped by length before parsing and clamped field by field; the paid
+  call needs Turnstile, a per-address limit and the global daily budget, with the edge cache in front; a YouTube link
+  only becomes a fixed oEmbed URL; keep and vote are rate-limited, a review id and post id are pattern-checked, and only
+  a review this Worker wrote can be kept. The Worker never sees an eqosys token.
+- A signed-out visitor's one vote is per address hash, so someone with many addresses gets many; that's the owner's
+  design (#5316), and the board counts signed-in reactions too.
+- No secret values in the five apps' tracked files: `.env.schema` holds 1Password references, and the Turnstile key in
+  fantano's `wrangler.jsonc` is the public site key.
+
+### Still open
+
+Nothing from this round.
+
+## Round 24, December 16: playground, splat-desktop, terraviz-demo, pwa-example, hello-world
+
+The owner's D tier. One pass by hand, no helper agents, source only, at 18f4a2814. Only TerraViz's Shared Sphere (a
+Worker wrapper and a room Durable Object) and Splat Desktop (a desktop host) have a server; the playground, Pocket
+Dice (pwa-example) and Hello World ship static assets with no Worker code, so for them this read only what they take
+from outside. Nothing was deployed or probed, and no secret file was read.
+
+### Fixed in this round
+
+- **Anyone could lock a TerraViz room, the lobby included, for good** (low, availability). The first socket to bring
+  `?teach=<word>` locks the room's lead to that word, and the lock was kept in storage until the teacher pressed Open.
+  A stranger who joined the lobby (or any class's room name) with a word and left made it a room nobody could lead,
+  for every later visitor, with no one able to open it. The lock now ends when the room is empty: a join that finds
+  no one there drops it, which also clears one saved before a restart. A teacher's link carries the word, so their
+  next visit locks it again (`sphere.test.ts`).
+- **Splat Desktop read its recent-folders file without a guard** (low). `recent.json` in the data dir went to the page
+  and into `remember` as whatever it parsed to; a file that wasn't a list made every Open folder a 500 until someone
+  deleted it. It now goes through `arr(str(4096), 10, { drop: true })`: a wrong shape reads as none, and only strings
+  reach the page (`host.test.ts`).
+
+### Read and kept
+
+- TerraViz's Worker: the room socket is behind `RoomMintGate` (12 new rooms a minute an address), the room name is
+  `[a-z0-9-]` up to 32, and every other path goes to TerraViz untouched apart from one script tag in its HTML pages.
+  The demo tours are looked up with `Object.hasOwn`.
+- TerraViz's room: 100 hands, `Sockets` caps frames at 1 KiB and 40 a second, drags have their own bucket, every
+  message goes through `Msg` (numbers bounded, the tour through `tourPath` from round 19), names are cut to 24
+  characters and drawn with `textContent`, colours come from the room's own list, and the teacher's word never
+  leaves the room. Only the lead steers, sets the dataset or the tour; a taught room's crowd mode and Open are the
+  teacher's. A dataset id is looked up in TerraViz's catalog (`loadDataset`'s second argument is an analytics label).
+- TerraViz's scripts (`run.ts`, `cloud.ts`) run the clone in the trial's macOS sandbox with dead Cloudflare
+  credentials and never deploy.
+- Splat Desktop's host: every request is behind the shell's per-launch token and own-origin checks; `/files/` and
+  `/api/library/info` resolve inside the open library only and serve scene extensions only; ranges are checked
+  against the size; the folder dialog runs a fixed argv; each event stream's watcher closes with it. Listing any
+  folder and opening any as the library is the app's purpose, for the person at the window.
+- The playground: one static page whose lists come from its own tracked JSON, built with `textContent` and
+  properties; `?classic`, `?quality` and `?hud` only pick a look. Its visit beacon is eqosys's, whose caps round 23f
+  read.
+- Pocket Dice: the history in `localStorage` goes through a guard; `?seed`, `?n`, `?d` are checked against integers
+  and the app's lists; the service worker answers same-origin GETs only. Its Play Store key is named in
+  `.env.schema` by 1Password reference, passwords reach `keytool` and Bubblewrap by environment, never argv, and the
+  keystore file is removed after use. It is written before its `chmod 600`, so for a moment it has the umask's mode
+  in `twa-build/`: on the owner's one-user Mac, kept.
+- Hello World: no input from outside at all.
+- No credential-shaped string in the five apps' tracked files.
+
+### Still open
+
+Nothing from this round.
+
+## Round 24, December 16: splat-rooms, pixel-rag, meshy-studio, brianfloresblitzing, motion-midi
+
+The owner's D tier. One pass by hand, no helper agents, source only, at 18f4a2814. None of the five has Worker code
+on the edge: splat-rooms, pixel-rag and motion-midi ship the page alone as Worker assets, brianfloresblitzing is one
+static page, and meshy-studio is desktop-only. So the server side is each desktop host: its server actions, its world
+socket, meshy-studio's `desktop/host.ts` routes, and the files on disk each one reads. Those hosts sit behind the
+shell's per-launch token, Origin check and `127.0.0.1` (see "RustyBuns hosts" above), and a guest let in with a join
+passphrase reaches the world's path alone. Nothing was deployed or probed, and no secret file was read.
+
+### Fixed in this round
+
+- **splat-rooms: a scene id of `..` read the folder above the scenes folder** (low). `readScene` checked the id
+  against `[\w.-]+`, which `..` and `.` pass, so it read `labels.json`, `occupancy.json` and `structure.json` one
+  folder up (`~/Documents` by default). The id is now one plain segment, never `.` or `..` (`scenes.test.ts`).
+- **splat-rooms: downloaded scene files went to the page and the round planner unchecked** (low). `labels.json`,
+  `occupancy.json` and `structure.json` come from a dataset download, and were cast to their types; one `null` row
+  made the whole room list fail. Each now goes through a guard in `src/viewer/scene-files.ts`, a row in the wrong
+  shape is left out, and `scripts/scan-level.ts` uses the same guards instead of its own copies (`scenes.test.ts`).
+- **meshy-studio: a shared workspace's presets skipped the editor's rules** (low). The host checks a preset saved in
+  the editor (a Default, no duplicate prefixes, the prefix's letters, options Meshy takes), but `open()` used any list
+  in a workspace's `meshy-presets.json`, a file that's shared and downloaded with the workspace. It's now held to the
+  same rules, and the starters stand when it fails (`engine.test.ts`).
+- **splat-rooms and motion-midi: an echo world nobody used** (low). Both desktop hosts kept the template's world at
+  `/ws`, which sent every frame, any size, to every socket, while their pages talk to the host through server actions
+  alone. A guest let in with a join passphrase could use it as an open relay. Both now say `world: false`, as pixel-rag
+  does, and the template files are gone (`desktop.test.ts`).
+
+### Read and kept
+
+- Server actions on every desktop host are host-only (guests 403) behind the launch token. pixel-rag's `facesOnHost`
+  checks the picture's sides and byte count; `raceOnHost` takes sizes from the page's own chips, and `SharedIndex`
+  refuses an index past 1 GiB. motion-midi's `bounceOnHost` renders only the bundled demo song, and both engines clamp
+  unison to 8.
+- meshy-studio's host: the Meshy and Gemini keys live in the data dir at mode 600, never in a workspace or any reply
+  (`/api/status` says only whether there's one). Every credit spend goes through the batch cap and the real balance on
+  the host, not only in the UI. Ledger rows from a workspace are checked by `validJob` and `validConcept` before any
+  path is used, and downloads land through `inside()`. A workspace's engine sync folder waits for a confirmation on
+  this computer. Uploads are capped at 50 MB, read in chunks, and named by `basename` with an image or prompt extension
+  under a `cleanFolder` folder. `/api/fs/list` lists any folder, which is the folder picker's job, on the host's own
+  page only. A redo's file must already be in the picture queue.
+- brianfloresblitzing: its numbers are written into the page; its menu reads the one rate it takes through a guard.
+  It fetches nothing but Google Fonts.
+- No credential-shaped strings in the five apps' tracked files; their configs name no secrets.
+
+### Still open
+
+Nothing new from this round. Not read: the native crates (`native/`), Blender's `cleanup.py` and the room-baking
+scripts under `splat-rooms/rooms/`, which run by hand on the owner's own files.

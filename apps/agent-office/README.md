@@ -95,6 +95,10 @@ front, that's two locks: the network, and the office. A `--public` quick tunnel 
 its 10-tries-per-window login limit, and behind a tunnel every visitor shares that limit, so an attacker can lock you
 out. Keep quick tunnels short.
 
+**The checks webhook door.** `POST /__rb/checks/nudge` sits before the sign-in so a GitHub webhook relay can reach it.
+It wants `Authorization: Bearer $CHECKS_NUDGE_SECRET` (named in [`.env.schema`](.env.schema)); without the variable
+set, every nudge gets a 401 and the checks watch's one-minute poll does the work (#8106).
+
 Tip: add `/lite` to your phone's home screen and it opens like an app.
 
 ## Jump to the state

@@ -323,6 +323,8 @@ interface Round {
 
 const NAME = /^[^\p{C}]{1,24}$/u;
 const WHO = /\u0001([^\u0001]*)\u0001/g;
+/** Past the players and everyone the log's 50 lines can name, names left behind are forgotten. */
+const NAMES_KEPT = 256;
 const who = (id: string) => `\u0001${id}\u0001`;
 const BOT_NAMES = ["Juniper", "Sequoia", "Marmot", "Pika", "Bison", "Osprey", "Yucca", "Aspen"];
 
@@ -953,6 +955,13 @@ export class Hunt {
   private touch() {
     this.version++;
     for (const p of this.players) this.names.set(p.id, p.name);
+    if (this.names.size > NAMES_KEPT) this.forget();
+  }
+  /** Names are kept for the log's sake: forget anyone who is neither playing nor in it, so a host adding and kicking bots can't grow the room forever. */
+  private forget() {
+    const keep = new Set(this.players.map((p) => p.id));
+    for (const line of this.log) for (const [, id] of line.matchAll(WHO)) keep.add(id);
+    for (const id of this.names.keys()) if (!keep.has(id)) this.names.delete(id);
   }
 }
 

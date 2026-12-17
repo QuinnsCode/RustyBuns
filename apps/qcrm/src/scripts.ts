@@ -121,8 +121,9 @@ async function run(env: Env, c: Ctx, script: Row, input: unknown, dispatch: (r: 
   const started = Date.now(), id = crypto.randomUUID();
   let status = "ok", log: string[] = [], result: unknown = null, timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    // The id carries updated_at: an edited script is a fresh Worker, an unchanged one is reused.
-    const stub = env.LOADER!.get(`${script.id}:${script.updated_at}`, () => ({
+    // A Worker for each run: one kept by id keeps the env it was first made with, so a later run would call back
+    // into the API as whoever ran it first, with their role (util/codemode does the same).
+    const stub = env.LOADER!.get(`${script.id}:${crypto.randomUUID()}`, () => ({
       compatibilityDate: "2026-09-01", mainModule: "script.js", modules: { "script.js": wrap(script.body as string) }, env: { QCRM: q }, globalOutbound: null,
     })).getEntrypoint();
     const timeout = new Promise<never>((_, rej) => { timer = setTimeout(() => rej(new Error("timeout")), RUN_MS); });

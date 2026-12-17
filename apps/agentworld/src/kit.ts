@@ -214,6 +214,89 @@ function steer(orbit, angle) {
 export const every = (f) => void frames.push(f);
 const add = (o) => { world().scene.add(o); return o; };
 
+// What moves, as numbers Agent Galaxy can play back (land.ts's pose: the same sums).
+const movers = [], chimes = [];
+let hop = 0;
+const lap = (u) => ((u % 1) + 1) % 1;
+const AXES = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1) };
+function pose(m, t, g) {
+  const k = t + m.phase, w = m.rate * k, p = m.path;
+  g.position.set(m.at[0], m.at[1], m.at[2]);
+  let yaw = 0;
+  if (p) {
+    const n = p.length / 3, u = lap(k / m.s) * n, i = Math.floor(u), f = u - i, at = (j) => (j % n) * 3, a = at(i), b = at(i + 1);
+    g.position.set(p[a] + (p[b] - p[a]) * f, p[a + 1] + (p[b + 1] - p[a + 1]) * f, p[a + 2] + (p[b + 2] - p[a + 2]) * f);
+    if (m.face) for (let d = 0; d < n; d++) {
+      const c = at(i + d), e = at(i + d + 1), dx = p[e] - p[c], dz = p[e + 2] - p[c + 2];
+      if (dx || dz) { yaw = Math.atan2(dx, dz); break; }
+    }
+  }
+  const beat = m.slam ? (lap(w / (2 * Math.PI)) < 0.8 ? lap(w / (2 * Math.PI)) / 0.8 : 1 - (lap(w / (2 * Math.PI)) - 0.8) / 0.2) : Math.sin(w);
+  g.position.y += m.bob * Math.sin(w);
+  g.quaternion.setFromAxisAngle(AXES.y, yaw).multiply(new THREE.Quaternion().setFromAxisAngle(AXES[m.axis], m.spin * k + m.swing * beat));
+  g.scale.setScalar(1 + m.pulse * Math.sin(w));
+}
+/** Keep o moving, here and in Agent Galaxy (which plays it back without your code): round a loop of points
+ *  ({ path: [[x, y, z], ...], time: seconds a lap, face: turn the way it goes }; a point twice is a stop), and about its
+ *  own spot { spin (radians a second), swing (radians either way; slam: true lifts slowly and drops, a hammer's beat),
+ *  bob (units up and down), pulse (a share of its size), axis ("x", "y" or "z", for spin and swing), rate (radians a
+ *  second, for swing, bob and pulse), phase (a head start in seconds) }. Build it at its spot (or, with a path, at
+ *  0, 0, 0 facing +z), then move it. 64 movers a land. Answers the group that carries it. */
+export function move(o, { path, time = 20, face = true, spin = 0, axis = "y", swing = 0, slam = false, bob = 0, pulse = 0, rate = 1, phase = 0 } = {}) {
+  const { scene } = world(), g = new THREE.Group();
+  if (!o.parent) scene.add(o);
+  o.updateWorldMatrix(true, false);
+  const at = new THREE.Vector3().setFromMatrixPosition(o.matrixWorld);
+  const pts = Array.isArray(path) ? path.filter((q) => Array.isArray(q) && q.slice(0, 3).every(Number.isFinite)).slice(0, 64) : [];
+  if (pts.length >= 2) at.set(0, 0, 0);
+  g.position.copy(at);
+  scene.add(g);
+  g.updateMatrixWorld(true);
+  g.attach(o);
+  if (movers.length >= 64) return g;
+  const m = {
+    at: [at.x, at.y, at.z].map((v) => Math.round(v * 100) / 100),
+    ...(pts.length >= 2 ? { path: pts.flatMap((q) => q.slice(0, 3)), s: within(time, 1, 600, 20), face: face !== false } : { face: false }),
+    spin: within(spin, -6, 6, 0), axis: AXES[axis] ? axis : "y", swing: within(swing, 0, Math.PI, 0), slam: slam === true,
+    bob: within(bob, 0, 40, 0), pulse: within(pulse, 0, 0.9, 0), rate: within(rate, 0, 20, 1), phase: within(phase, 0, 600, 0),
+  };
+  g.userData.mover = movers.length;
+  movers.push(m);
+  pose(m, 0, g);
+  every((t) => pose(m, t, g));
+  return g;
+}
+let stop = null;
+/** A stop at x, z: in Agent Galaxy a walker who stands there still gets on what move(o, { path }) answered as it comes
+ *  within r, and rides it h over its spot (its roof) until they walk. One a land; its path must stay on the plot. */
+export function ride(g, { x = 0, z = 0, r = 8, h = 0 } = {}) {
+  if (g?.userData?.mover === undefined) return;
+  stop = { a: g.userData.mover, x: within(x, -SIZE / 2, SIZE / 2, 0), z: within(z, -SIZE / 2, SIZE / 2, 0), r: within(r, 1, 30, 8), h: within(h, 0, 20, 0) };
+}
+/** Low gravity: walkers bounce h units high on this land, in Agent Galaxy. */
+export const bounce = (h = 2) => void (hop = within(h, 0, 6, 0));
+/** A spot that rings a note (hertz) as a walker comes within r of it, here and in Agent Galaxy. 16 a land. */
+export function chime(x = 0, z = 0, { r = 10, note = 660 } = {}) {
+  if (chimes.length >= 16) return;
+  const c = { x: within(x, -SIZE / 2, SIZE / 2, 0), z: within(z, -SIZE / 2, SIZE / 2, 0), r: within(r, 1, 40, 10), f: within(note, 100, 2000, 660) };
+  chimes.push(c);
+  near(c.x, c.z, c.r, () => ring(c.f));
+}
+let ears = null;
+function ring(f) {
+  try {
+    ears ??= new AudioContext();
+    const o = ears.createOscillator(), v = ears.createGain(), now = ears.currentTime;
+    o.frequency.value = f;
+    o.type = "sine";
+    v.gain.setValueAtTime(0.18, now);
+    v.gain.exponentialRampToValueAtTime(0.001, now + 1.6);
+    o.connect(v).connect(ears.destination);
+    o.start(now);
+    o.stop(now + 1.7);
+  } catch {} // no sound here: the chime is still kept for the galaxy
+}
+
 /** The ground's height at x, z. */
 export const heightAt = (x, z) => height(x, z);
 
@@ -1358,15 +1441,20 @@ function land() {
     const glows = m.isMeshBasicMaterial ? (isModel ? 0 : 1.2) : e && m.emissiveIntensity >= 0.3 && e.r + e.g + e.b > 0 ? Math.min(4, m.emissiveIntensity) : 0;
     const look = { c: "#" + (glows && e ? e : isModel && m.map ? colourOf(m) : o.userData.tone ?? m.color).getHexString(), o: m.transparent ? m.opacity : undefined, e: glows || undefined };
     const index = o.geometry.index?.array, count = o.isInstancedMesh ? o.count : 1, one = new THREE.Matrix4(), v = new THREE.Vector3();
+    // Riding a mover: its corners go round the mover's spot, and the galaxy moves them.
+    let rider = o;
+    while (rider && rider.userData.mover === undefined) rider = rider.parent;
+    const a = rider?.userData.mover, place = rider ? rider.matrixWorld.clone().invert().multiply(o.matrixWorld) : o.matrixWorld;
+    if (rider) look.a = a;
     const own = () => {
       const p = [];
-      for (let i = 0; i < at.count; i++) { o.getVertexPosition(i, v).applyMatrix4(o.matrixWorld); p.push(v.x, v.y, v.z); }
+      for (let i = 0; i < at.count; i++) { o.getVertexPosition(i, v).applyMatrix4(place); p.push(v.x, v.y, v.z); }
       parts.push({ p: p.map(to(100)), i: index ? Array.from(index) : undefined, ...look });
     };
     if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
     const box = o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld);
-    const wide = !o.isInstancedMesh && Math.max(-box.min.x, box.max.x, -box.min.z, box.max.z) >= SIZE * 0.45;
-    const key = look.c + look.o + look.e, corners = index ? index.length : at.count;
+    const wide = !rider && !o.isInstancedMesh && Math.max(-box.min.x, box.max.x, -box.min.z, box.max.z) >= SIZE * 0.45;
+    const key = look.c + look.o + look.e + "@" + a, corners = index ? index.length : at.count;
     // Copies of one shape in one look (every lit window) join into one part, 3000 copies at most.
     if (o.isInstancedMesh) {
       for (let n = 0; n < count; n++) {
@@ -1379,13 +1467,13 @@ function land() {
           parts.push(into);
         }
         o.getMatrixAt(n, one);
-        into.m.push(...one.premultiply(o.matrixWorld).elements.map(to(1000)));
+        into.m.push(...one.premultiply(place).elements.map(to(1000)));
       }
       return;
     }
     if (wide) return own();
     {
-      one.copy(o.matrixWorld);
+      one.copy(place);
       let into = merged.get(key);
       if (!into || into.p.length / 3 + at.count > MERGE || into.i.length + corners > 100000) {
         into = { p: [], i: [], ...look, s: true };
@@ -1397,7 +1485,10 @@ function land() {
       for (let i = 0; i < corners; i++) into.i.push(base + (index ? index[i] : i));
     }
   });
-  return { parts: parts.slice(0, 300), mood: air ? { ...air, smoke: chimneys, cars: flying } : undefined, solid: solid.includes(1) ? solidGrid() : undefined };
+  return {
+    parts: parts.slice(0, 300), mood: air ? { ...air, smoke: chimneys, cars: flying } : undefined, solid: solid.includes(1) ? solidGrid() : undefined,
+    moves: movers.length ? movers : undefined, hop: hop || undefined, chimes: chimes.length ? chimes : undefined, ride: stop ?? undefined,
+  };
 }
 addEventListener("message", (e) => {
   if (e.source !== parent || e.data?.agentworld !== true || e.data.ask !== "land" || !made) return;

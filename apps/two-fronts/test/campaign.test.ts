@@ -9,6 +9,8 @@ import type { View } from "../src/edge/campaign.ts";
 import { EQOSYS_HEADER } from "../src/edge/view.ts";
 import { jwksOf, newKey, sign, START_S, startAud } from "@rustybuns/util/token";
 import type { TurnRecord } from "../src/war/table.ts";
+import { rng } from "../src/war/rules.ts";
+import { drawObjectives } from "../src/war/objectives.ts";
 
 installCloudflareGlobals(); // WebSocketPair, and a Response that carries a socket
 const env: any = { ASSETS: { fetch: async () => new Response("the page") } };
@@ -83,6 +85,20 @@ test("a seat can only speak for itself, and only with its own link", async () =>
   // Another campaign's token is no good here.
   const other = await start({ marines: "human", wooka: "ai" });
   expect((await call(`/api/campaigns/${id}`, other.tokens.marines)).status).toBe(403);
+});
+
+test("a seat can't work out the other side's secret objective from the seed its view carries", async () => {
+  // The old room drew the secrets from the seed every view shows, the way newCampaign does, so this guessed both every time.
+  let guessed = 0;
+  for (let i = 0; i < 6; i++) {
+    const { id, tokens } = await start({ marines: "human", wooka: "human" });
+    const view = async (f: string) => ((await (await call(`/api/campaigns/${id}`, tokens[f])).json()) as View).campaign;
+    const [m, w] = [await view("marines"), await view("wooka")];
+    expect(m.secrets?.wooka).toBeUndefined();
+    const guess = drawObjectives(m.galaxy, rng(m.seed ^ 0x0b1ec7)).secret;
+    if (guess.marines === m.secrets?.marines && guess.wooka === w.secrets?.wooka) guessed++;
+  }
+  expect(guessed).toBeLessThan(6);
 });
 
 test("against the AI online, there's one seat and every turn resolves at once", async () => {
