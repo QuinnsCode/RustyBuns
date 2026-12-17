@@ -10,6 +10,7 @@
 // Attachments are cloned like workerd serialises them, so a Region that leaned on live object references would fail here too.
 import type { ServerWebSocket } from "bun";
 import type { RoomSocket } from "@rustybuns/util/room";
+import type { EqosysBinding } from "@rustybuns/util/token";
 import worker, { Duel, Region } from "../src/edge/worker.ts";
 
 /** How long a Durable Object with only hibernatable sockets stays in memory after its last event before it sleeps. */
@@ -56,7 +57,7 @@ let meterFor: Meter | null = null;
 Object.assign(globalThis, { WebSocketPair: class { 0: Sock; 1: Sock; constructor() { this[0] = new Sock(); this[1] = new Sock(meterFor); made = [this[0], this[1]]; } } });
 
 /** `guests: false` is the live door: every join needs an eqosys token. */
-export function serveParty(port = 0, o: { guests?: boolean } = {}) {
+export function serveParty(port = 0, o: { guests?: boolean; eqosys?: EqosysBinding } = {}) {
   const rooms = new Map<string, Room>();
   const last: { room: Room | null } = { room: null };
   /** The room the Worker just routed to (read through a call, so the null set before the await doesn't narrow it). */
@@ -80,7 +81,7 @@ export function serveParty(port = 0, o: { guests?: boolean } = {}) {
     },
   });
   const REGION = binding((ctx) => new Region(ctx, {})), DUEL = binding((ctx) => new Duel(ctx));
-  const env = { GUESTS: o.guests === false ? undefined : "1", ASSETS: { fetch: async () => new Response("the page is served by vite here", { status: 404 }) }, REGION, DUEL };
+  const env = { GUESTS: o.guests === false ? undefined : "1", EQOSYS: o.eqosys, ASSETS: { fetch: async () => new Response("the page is served by vite here", { status: 404 }) }, REGION, DUEL };
   // One upgrade at a time, so the pair a Region made is the one this request gets.
   let line: Promise<unknown> = Promise.resolve();
 

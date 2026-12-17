@@ -83,8 +83,8 @@ export function applySettings(s: AmpSettings, live: Live | null, sampleRate: num
   }
   if (last && mic !== live.mic && !s.direct) live.rig.setMic(s.mic);
   spec.links.forEach((l, i) => {
-    if (keys[i] !== live.keys[i]) live.rig.setLink(i, l.net, l.mods);
-    else potTurns(l.net).forEach((at, p) => live.rig.setPot(i, p, at));
+    if (keys[i] !== live.keys[i]) live.rig.setLink(i, l.net, l.mods, l.echo);
+    else { potTurns(l.net).forEach((at, p) => live.rig.setPot(i, p, at)); live.rig.setEcho(i, l.echo); }
     live.rig.setGain(i, l.gain ?? 1);
   });
   live.rig.setPower(spec.power);

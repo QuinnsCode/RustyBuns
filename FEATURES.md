@@ -2067,6 +2067,20 @@ Q Amp's floor has three new pedals, each a well-known circuit drawn as a real bo
 
 </details>
 
+### Qollab Studio: two chip pedals, a PT2399 echo and an LM386 overdrive, with kits you can order
+
+The pedal wall in the gear room has two more pedals, the first built round chips rather than single parts. **Q Echo** is a one-chip digital echo, a PT2399: Time sets the delay from 37 ms to 0.6 s, Repeats feeds it back (past 9 it grows until the chip squashes it), and Mix sets the echo's level. The chip's memory is fixed, so a long Time is a slow converter, and the long echoes come back darker and grittier, as the real chip does. **Q Grit** is a little power-amp chip, an LM386, run as an overdrive: Gain takes it from ×23 to ×200 into the chip's own soft clip, raspy and loose, with a Tone after it. Both are on Q Amp's floor and rack too, and each has a build sheet (B on it in the room) with Gerbers, a parts list with real part numbers and a drill template.
+
+<details><summary>More</summary>
+
+- Try it: `/studio.html`, walk to the pedal wall; they are the teal and the orange pedals with three knobs on the upper ledge. Cable guitar → Q Echo → an amp → the cab, press M for the speakers, and turn Time and Repeats.
+- The sim boards are `apps/fm-daw/circuits/echo.tsx` and `grit.tsx`; the kits `q-echo.tsx` and `q-grit.tsx`, rendered by `bun scripts/pcb.ts echo grit` with 0 DRC errors on 58 × 68 mm. Q Echo's kit is the PT2399 datasheet's echo application circuit round the chip, on its own 78L05, with a TL072 as the input buffer and the mixer; its Mix is a trimmer inside the box. Q Grit's kit puts the LM386 straight on the 9 V rail with its own 100 nF and 100 µF.
+- How the echo plays: gear's rig `Link` takes an `echo` (`EchoSpec`: the ohms on pin 6, repeats, mix), which `Pt2399Echo` runs on the link's circuit swing. The circuit is the board's buffer and mixer; the delay is read off the board (`echoOhms` on R7 and the Time pot). Turning an echo knob never rebuilds the link, so the repeats stay in the chip's memory.
+- The LM386 is read off the board as before (#7680); tscircuit drops `+` and `-` from pin labels, so the reader now also takes its inputs by pin number (3 and 2). Its insides are no sockets on the board view.
+- `packages/gear/test/pt2399.test.ts` checks Repeats past one is held by the chip's squash, a quarter dies away, Time keeps the memory and Mix 0 is dry. `test/circuit.test.ts` checks Q Grit's Gain spans about 19 dB. `test/room.test.ts` walks Q Echo off the wall, cables it in front of the lead amp, hears the repeat at the board's delay, turns Repeats in place, and reads its build sheet's part numbers.
+
+</details>
+
 ### Eurorack builder: plan a rack at true size, try the demo wall, hear it
 
 A Eurorack planner at `/eurorack.html` works like a music shop's try-it wall. Pick a case (a skiff with one row of 84 HP, the gear room's two rows of 84, a desk with three rows of 104, a wall case with two rows of 126) and a supply. Then put the sound wall's twelve modules, or blank panels, on its rows. Each panel is drawn at true size: rows 133.35 mm apart, 128.5 mm panels, 1 HP = 5.08 mm, rail screws where Doepfer's spec puts them. Knobs, jacks and labels sit where the boards put them. Drag a module along the HP grid, cable jack to jack, and turn the knobs. The side panel shows each row's HP and each rail's draw against the supply, with a mark at 80% for a fifth spare. It also shows the bus headers, the depth behind the panel, and in words anything that won't work. **Hear** plays the plan on the sound wall's own engine, so a patch sounds as it does in the gear room, and the letter row plays Q Keys. The **demo wall** has five cases that are patched and ready: First voice, Acid line, Echo and chorus, Random melody and Wobble drone. Three lessons teach planning a first skiff, patching a voice and budgeting a full case's power. The live room, the default studio, has the same wall at true size down its left wall. Any room can add it from the catalog, and a click on it opens the builder.

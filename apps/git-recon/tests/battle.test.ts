@@ -330,6 +330,20 @@ describe("the world", () => {
     return { w, join, tick };
   }
 
+  test("a picker's stream of big setups can't make the room rebuild and resend the battle on every frame", async () => {
+    const { w, join } = world();
+    const guest = await join("guest-secret-1", "Guest");
+    const host = await join("host-secret-1", "Host", false);
+    // Shaped like a real pick, padded to just under the 1 MB frame cap (past it a frame is dropped before the budget is
+    // asked): each one that got through would go out again to every player.
+    const pick = (pad: number) => JSON.stringify({ t: "setup", setup: { ...setup("ffa"), repo: { ...setup("ffa").repo, failing: ["x".repeat(pad)] } } });
+    const big = pick(990_000 - pick(0).length);
+    expect(big.length).toBeLessThan(1_000_000);
+    for (let i = 0; i < 20; i++) w.webSocketMessage(host, big);
+    expect(guest.sent.filter((m) => m.t === "welcome").length).toBeLessThanOrEqual(2);
+    expect(w.room).not.toBeNull();
+  });
+
   test("guests wait for the host's setup, then everyone's welcomed into the same battle", async () => {
     const { w, join } = world();
     const guest = await join("guest-secret-1", "Guest");

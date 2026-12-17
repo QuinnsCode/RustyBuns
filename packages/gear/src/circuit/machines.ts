@@ -516,6 +516,8 @@ export const PT2399_TABLE: readonly (readonly [number, number])[] = [
 ];
 /** Its memory, bits: the delay is this many bits at the converter's bit rate (about its clock / 15.6). */
 export const PT2399_BITS = 44_000;
+/** The converter's integrator bleeds through 4.7k (inside the chip) across 82 nF (on the board), seconds. */
+const PT2399_LEAK = 4.7e3 * 82e-9;
 
 /**
  * The delay a resistor on pin 6 gives, seconds: between the datasheet's rows, and past its last (27.6k, 342 ms) on
@@ -531,10 +533,10 @@ export function pt2399Delay(ohms: number): number {
 
 /**
  * The PT2399 as a block: the echo only (the board mixes it with the dry and feeds it back). In: the first op-amp
- * as a 2-pole lowpass, then a first-order sigma-delta, one bit per tick of the clock, written into the 44K-bit
- * memory where the bit from a whole memory ago comes out. Out: the bits through the converter's fixed RC (two
- * poles at 10 kHz), read at the host's rate with nothing in between (so what is above half the host's rate folds
- * down), then the second op-amp's lowpass. Neither filter follows the clock. Full scale is ±1; past it, it squashes.
+ * as a 2-pole lowpass, then a first-order sigma-delta (its integrator leaking, as the board's 82 nF does through
+ * the chip's 4.7k), one bit per tick of the clock, written into the 44K-bit memory where the bit from a whole memory
+ * ago comes out. Out: the bits through the converter's fixed RC (two poles at 10 kHz), averaged over each host
+ * sample (a box, so some of what is above half the host's rate still folds down), then the second op-amp's lowpass. Neither filter follows the clock. Full scale is ±1; past it, it squashes.
  */
 export class Pt2399 {
   private readonly bits = new Int8Array(PT2399_BITS).fill(1);
@@ -546,6 +548,9 @@ export class Pt2399 {
   private d2 = 0;
   private bitRate = 0;
   private dacA = 0;
+  /** What the integrator keeps of itself each bit: the datasheet's 4.7k inside OP1 across the board's 82 nF bleeds it (0.39 ms). */
+  private keep = 1;
+  private held = 0;
   private readonly aa: Biquad[];
   private readonly recon: Biquad[];
   constructor(private readonly sr: number, ohms: number) {
@@ -559,6 +564,7 @@ export class Pt2399 {
   resistor(ohms: number) {
     this.bitRate = PT2399_BITS / pt2399Delay(ohms);
     this.dacA = 1 - Math.exp((-2 * Math.PI * 10e3) / this.bitRate);
+    this.keep = Math.exp(-1 / (this.bitRate * PT2399_LEAK));
   }
   /** The delay now, seconds. */
   get delaySeconds(): number { return PT2399_BITS / this.bitRate; }
@@ -567,20 +573,63 @@ export class Pt2399 {
   run(x: number): number {
     const u = Math.tanh(chain(this.aa, x)), ticks = this.bitRate / this.sr;
     this.phase += ticks;
+    let sum = 0, count = 0;
     while (this.phase >= 1) {
       this.phase -= 1;
       // The converter samples where its tick falls between this host sample and the last.
       const v = this.prev + (u - this.prev) * Math.min(1, Math.max(0, 1 - this.phase / ticks));
       const bit = this.integ >= 0 ? 1 : -1;
-      this.integ += v - bit;
+      this.integ = this.integ * this.keep + v - bit;
       const old = this.bits[this.at];
       this.bits[this.at] = bit;
       this.at = (this.at + 1) % PT2399_BITS;
       this.d1 += (old - this.d1) * this.dacA;
       this.d2 += (this.d1 - this.d2) * this.dacA;
+      sum += this.d2, count++;
     }
     this.prev = u;
-    return chain(this.recon, this.d2);
+    // The DAC's output is continuous and the board's LPF2 smooths it before anything samples it: its ripple at the
+    // bit rate averages out over the host's sample, and only what the converter put in the audio band is left.
+    if (count) this.held = sum / count;
+    return chain(this.recon, this.held);
+  }
+}
+
+/**
+ * A PT2399 echo pedal's chip side, as a rig link carries it (`Link.echo`): `ohms` on pin 6 (its Time pot and series
+ * resistor), `repeats` how much of the echo goes back in (0 to 1.1: past 1 each repeat comes back louder, until the
+ * chip's own squash holds it), `mix` how much of the echo joins the dry signal (0 to 1).
+ */
+export interface EchoSpec { ohms: number; repeats: number; mix: number }
+/** The volts that are the PT2399's full scale: on its 5 V regulator it swings about 2 V either side of its 2.5 V bias. */
+export const PT2399_VOLTS = 2;
+
+/**
+ * The chip with its board's feedback and mix around it: the dry signal plus the repeats fed back into the chip
+ * (through a 40 Hz coupling cap) go in, and `mix` of the echo comes out on top of the dry. Volts in, volts out.
+ * A new `ohms` turns the delay with the memory kept, as a pot on pin 6 does.
+ */
+export class Pt2399Echo {
+  private readonly chip: Pt2399;
+  private readonly dc: Biquad;
+  private ohms: number;
+  private fb = 0;
+  constructor(sr: number, private spec: EchoSpec) {
+    this.ohms = spec.ohms;
+    this.chip = new Pt2399(sr, spec.ohms);
+    this.dc = Biquad.make("hp", 40, Math.SQRT1_2, sr);
+  }
+  set(spec: EchoSpec): void {
+    if (spec.ohms !== this.ohms) { this.chip.resistor(spec.ohms); this.ohms = spec.ohms; }
+    this.spec = spec;
+  }
+  /** The delay now, seconds. */
+  get delaySeconds(): number { return this.chip.delaySeconds; }
+  run(x: number): number {
+    const wet = PT2399_VOLTS * this.chip.run((x + this.fb) / PT2399_VOLTS);
+    const fb = this.dc.run(wet) * this.spec.repeats;
+    this.fb = Number.isFinite(fb) ? fb : 0;
+    return x + this.spec.mix * wet;
   }
 }
 

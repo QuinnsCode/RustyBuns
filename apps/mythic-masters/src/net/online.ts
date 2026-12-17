@@ -24,8 +24,16 @@ export function uid(): string {
   } catch { return make(); }
 }
 
+/** The start ticket eqosys's party handed this tab for `room` (net/lobby.ts), kept for this tab only: the room lets a newcomer
+ *  in only with it (edge/worker.ts), and remembers them after, so a lost one matters only on the first join. */
+export function keepTicket(room: string, ticket: string | undefined) {
+  try { if (ticket) sessionStorage.setItem(`mm-ticket:${room.toUpperCase()}`, ticket); } catch { /* no storage: the room asks again */ }
+}
+const keptTicket = (room: string) => { try { return sessionStorage.getItem(`mm-ticket:${room}`); } catch { return null; } };
+
 /** `in` a room; `joining` the first time; `offline` after a drop (walking alone, trying again); `full` (six already, trying
- *  again now and then); `signin` (no token or it ran out: stopped until you sign in); `off` (open in another tab). */
+ *  again now and then); `signin` (no token or it ran out: stopped until you sign in); `off` (open in another tab);
+ *  `outside` (the party's start never let this account in: stopped). */
 /** The heartbeat's sentinel ("ping" on the wire) and how often it goes (edge/region.ts DEAD_MS is three missed). */
 type Ping = { ping: true };
 export const PING_MS = 30_000;
@@ -34,9 +42,9 @@ const STILL_MS = 100;
 /** A share of a lair's creature (`hurt`) goes out this often at most: 4 a second, under the room's 8. */
 const HURT_MS = 250;
 
-export type Status = "joining" | "in" | "offline" | "full" | "signin" | "off";
+export type Status = "joining" | "in" | "offline" | "full" | "signin" | "off" | "outside";
 /** The room's close codes (edge/region.ts, edge/worker.ts). */
-const CLOSE = { replaced: 4001, full: 4003, signIn: 4401 } as const;
+const CLOSE = { replaced: 4001, full: 4003, outside: 4403, signIn: 4401 } as const;
 
 export interface OnlineOpts {
   /** A friend walked into the wild one at `den` (creature `c`). */
@@ -110,7 +118,8 @@ export class Online {
     this.sent = null; this.heard = []; this.status = "joining";
     const base = this.o.base ?? `${typeof location !== "undefined" && location.protocol === "https:" ? "wss" : "ws"}://${typeof location !== "undefined" ? location.host : "localhost"}`;
     const signed = this.o.guest ? null : login();
-    const who: Record<string, string> = signed ? { token: signed.token } : { uid: this.o.guest?.uid ?? uid(), ...(this.o.guest?.name ? { name: this.o.guest.name } : {}) };
+    const ticket = signed && keptTicket(this.room);
+    const who: Record<string, string> = signed ? { token: signed.token, ...(ticket && { ticket }) } : { uid: this.o.guest?.uid ?? uid(), ...(this.o.guest?.name ? { name: this.o.guest.name } : {}) };
     const q = new URLSearchParams({ room: this.room, ...who });
     this.link = connectSocket<ServerMsg, Delta | Event | Ping>(`${base}/ws?${q}`, {
       decode: decodeServer,
@@ -128,6 +137,7 @@ export class Online {
       onClose: (e) => {
         this.ghosts.clear(); this.sent = null;
         if (e.code === CLOSE.replaced) { this.status = "off"; this.o.onChange?.(); return null; } // joined from another tab
+        if (e.code === CLOSE.outside) { this.status = "outside"; this.o.onChange?.(); return null; } // not this party's: asking again won't change it
         if (e.code === CLOSE.signIn) { this.status = "signin"; this.o.onChange?.(); return null; } // a sign-in brings it back
         this.status = e.code === CLOSE.full ? "full" : "offline";
         this.o.onChange?.();

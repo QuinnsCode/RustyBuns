@@ -29,8 +29,11 @@ const topic = process.env.CRON_SWANSON_NTFY || undefined;
 const send = topic ? withPush(deliver, topic) : deliver;
 const changed = live ? () => live.poke() : undefined;
 
+// Open (neither set), it listens on this machine only, unless HOST says otherwise (HOST=0.0.0.0 for a box on the LAN).
+const hostname = process.env.HOST || (token || owner ? undefined : "127.0.0.1");
 const server = Bun.serve({
   port: Number(process.env.PORT ?? PORTS.cronSwanson),
+  ...(hostname && { hostname }),
   routes: { "/": page },
   fetch: api(store, { send, ...(token && { token }), ...(owner && { owner }), ...(changed && { changed }), ...(relayUrl && { live: new URL("/live", relayUrl.replace(/^http/, "ws")).href }) }),
   development: process.env.NODE_ENV !== "production",
@@ -41,5 +44,5 @@ console.log(`Cron Swanson on ${server.url} (bacron ticking each minute, ${file})
 if (owner) console.log(`The page signs in through ${owner.checker.eqosys} and lets in ${owner.email} only.`);
 if (relayUrl) console.log(`Pages go live through ${relayUrl}`);
 if (topic) console.log("Reminders push to the ntfy topic in CRON_SWANSON_NTFY.");
-if (!token && !owner) console.warn("CRON_SWANSON_OWNER and CRON_SWANSON_TOKEN are unset: the API is open to anyone who can reach this port.");
+if (!token && !owner) console.warn("CRON_SWANSON_OWNER and CRON_SWANSON_TOKEN are unset: the API is open to anyone who can reach this port (never from another site, and only at localhost or an IP address).");
 else if (!owner) console.warn("CRON_SWANSON_OWNER is unset: only callers with CRON_SWANSON_TOKEN get in, so the page can't sign in.");

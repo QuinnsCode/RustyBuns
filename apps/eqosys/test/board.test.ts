@@ -6,6 +6,8 @@ import { Blocked, Counts, PostList, PostMade, Pressed } from "@rustybuns/util/bo
 import { check, obj, str } from "@rustybuns/util/guard";
 import { newKey } from "@rustybuns/util/token";
 import { handle } from "../src/handle.ts";
+import { REACTIONS_MAX } from "../src/qollab/board.ts";
+import { peek } from "@rustybuns/util/token";
 import { house } from "../src/studios.ts";
 import { ADMIN, asks, boot, codeIn, ORIGIN, PARK, PASSWORD } from "./kit.ts";
 
@@ -140,4 +142,17 @@ test("Ada blocks Bo: Bo's post leaves Ada's feed only, until she unblocks him", 
   await ask("PUT", `/q/posts/${post.id}/block`, ada);
   expect((await call("/api/account/delete", { json: {}, bearer: bo, origin: BRAWL })).res.status).toBe(200);
   expect(await conf.DB.prepare("SELECT COUNT(*) AS n FROM blocks").first<number>("n")).toBe(0);
+});
+
+test("one person's reactions in an app stop at REACTIONS_MAX, so free-text refs can't fill the database (round 23g)", async () => {
+  const gus = await signUp("Gus", "excalibrawl", BRAWL);
+  const id = peek(gus)!.sub;
+  await conf.DB.prepare(`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?3)
+    INSERT INTO reactions (app, ref, user_id, icon, at) SELECT ?1, 'seed:' || i, ?2, 'flame', 0 FROM n`).bind("excalibrawl", id, REACTIONS_MAX - 1).run();
+  expect((await ask("PUT", "/q/reactions", gus, { ref: "last:one", icon: "flame" })).status).toBe(200);
+  expect((await ask("PUT", "/q/reactions", gus, { ref: "one:more", icon: "flame" })).status).toBe(429);
+  // Pressing one they already have is no new row: still fine.
+  expect((await ask("PUT", "/q/reactions", gus, { ref: "last:one", icon: "flame" })).status).toBe(200);
+  await ask("DELETE", "/q/reactions", gus, { ref: "last:one", icon: "flame" });
+  expect((await ask("PUT", "/q/reactions", gus, { ref: "one:more", icon: "flame" })).status).toBe(200);
 });
