@@ -23,7 +23,7 @@
 //   GET /shopify/install, /shopify/callback, POST /shopify/webhooks, /api/orgs/<org>/shopify, GET /api/shopify/block   the Shopify app (shopify.ts)
 //
 // Org and product settings live in D1 (settings.ts); a fresh deploy's migrations seed the demo org (demo.ts), which keeps no files.
-import { hex } from "@rustybuns/util/bytes";
+import { b64, hex } from "@rustybuns/util/bytes";
 import { json, privateJson, readJson } from "@rustybuns/util/http";
 import { Design, Org, printZones, SignRequest, zonesOf, type DesignReply, type SignReply } from "./api.ts";
 import { embedGuide } from "./embed.ts";
@@ -100,6 +100,9 @@ const fail = (why: string, status: number, origin: string | null) => privateJson
 const over = async (limit: RateLimit | undefined, key: string) => limit ? !(await limit.limit({ key })).success : false;
 const slowDown = (what: string, origin: string | null) =>
   privateJson({ error: `too many ${what}: try again in a minute`, retryAfter: 60 }, 429, { ...cors(origin), "retry-after": "60" });
+
+/** 64 hex digits (a guard has checked them) as their 32 bytes. */
+const hexBytes = (h: string) => Uint8Array.from(h.match(/../g) ?? [], (x) => parseInt(x, 16));
 
 async function sha256(bytes: ArrayBuffer) {
   return hex(await crypto.subtle.digest("SHA-256", bytes));
@@ -181,10 +184,13 @@ export async function handle(req: Request, env: Env, ctx?: Later): Promise<Respo
   if (req.method !== "POST" || id) return fail("not found", 404, origin);
   if (!admin && !allowed(settings, origin)) return fail("this page may not use this org", 403, origin);
   if (readOnly) return fail("the public demo keeps no files: download a snapshot instead, or ask hello@qntbr.com for an org of your own", 403, origin);
+  const ip = req.headers.get("cf-connecting-ip") ?? "-";
   if (what === "uploads") {
-    if (await over(env.SIGN_LIMIT, `${req.headers.get("cf-connecting-ip") ?? "-"}:${org}`)) return slowDown("uploads signed", origin);
+    if (await over(env.SIGN_LIMIT, `${ip}:${org}`)) return slowDown("uploads signed", origin);
     return sign(req, env, org, url, origin, admin);
   }
+  // A save writes R2 and D1 and fires the shop's webhooks, and an Origin header is easy to forge: the same allowance, counted apart.
+  if (await over(env.SIGN_LIMIT, `designs:${ip}:${org}`)) return slowDown("designs saved", origin);
   return saveDesign(req, env, org, url, origin, ctx);
 }
 
@@ -201,12 +207,15 @@ async function sign(req: Request, env: Env, org: string, url: URL, origin: strin
 
   const headers = { "content-type": r.type };
   if (env.R2_ACCOUNT_ID && env.R2_ACCESS_KEY_ID && env.R2_SECRET_ACCESS_KEY) {
+    // The bytes skip the Worker here, so R2 checks them: their SHA-256, signed, is the one the key is named by. Without it
+    // the link took any bytes of any size for ten minutes, and could put other bytes under a picture's name.
+    const direct = { ...headers, "x-amz-checksum-sha256": b64(hexBytes(r.sha256)) };
     const put = await presignUrl({
       method: "PUT", host: `${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`, path: `/${env.R2_BUCKET_NAME ?? "qview3d"}/${key}`,
       region: "auto", accessKeyId: env.R2_ACCESS_KEY_ID, secretAccessKey: env.R2_SECRET_ACCESS_KEY,
-      headers, expires: UPLOAD_TTL_S, date: new Date(),
+      headers: direct, expires: UPLOAD_TTL_S, date: new Date(),
     });
-    return privateJson({ key, exists: false, put: { url: put, headers }, url: served } satisfies SignReply, 200, cors(origin));
+    return privateJson({ key, exists: false, put: { url: put, headers: direct }, url: served } satisfies SignReply, 200, cors(origin));
   }
   if (!env.UPLOAD_SECRET) return fail("uploads are not set up (UPLOAD_SECRET)", 503, origin);
   const token = await uploadToken(env.UPLOAD_SECRET, { key, type: r.type, size: r.size, sha256: r.sha256, exp: Date.now() + UPLOAD_TTL_S * 1000 });

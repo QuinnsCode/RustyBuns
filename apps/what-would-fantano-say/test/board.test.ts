@@ -79,6 +79,22 @@ describe("shared reviews", () => {
     expect(one.items[0]!.guest).toEqual({ laugh: 2 });
   });
 
+  test("a shared review can't be rewritten or put back on a day's clock by judging the same thing again", async () => {
+    const { kv, m } = fakeKv();
+    const env = { REVIEWS: kv };
+    const first = (await (await handleReview(req("/api/review", { features, clip, title: "Song" }), env)).json()) as { id: string; score: number; headline: string };
+    expect((await handleKeep(req("/api/keep", { id: first.id }), env)).status).toBe(200);
+
+    // Someone else sends the same clip and title with made-up numbers: a different estimate, the same id.
+    const quiet = { durationSec: 30, loudnessDb: -60, dynamicsDb: 50, bpm: 60, pulse: 0, bass: 0, brightness: 1, silence: 1 };
+    const again = (await (await handleReview(req("/api/review", { features: quiet, clip, title: "Song" }, "6.6.6.6"), env)).json()) as { id: string; score: number; headline: string };
+    expect(again.id).toBe(first.id);
+    expect({ score: again.score, headline: again.headline }).toEqual({ score: first.score, headline: first.headline });
+    const stored = m.get(`review:${first.id}`)!;
+    expect(stored.ttl).toBeUndefined();
+    expect(JSON.parse(stored.v)).toMatchObject({ shared: true, review: { score: first.score, headline: first.headline } });
+  });
+
   test("no KV: reviews carry no id, and keep and vote say so", async () => {
     const r = (await (await handleReview(req("/api/review", { features, clip }), {})).json()) as { id?: string };
     expect(r.id).toBeUndefined();
