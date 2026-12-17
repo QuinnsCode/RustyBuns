@@ -14,7 +14,8 @@ import { existsSync, readdirSync, statSync, watch } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, extname, join, relative, resolve, sep } from "node:path";
 import { readSceneInfo } from "./sceneInfo.ts";
-import { json, readBody } from "@rustybuns/util/http";
+import { json, readBody, readJson } from "@rustybuns/util/http";
+import { arr, str } from "@rustybuns/util/guard";
 
 export const SCENE_EXT = new Set([".ply", ".spz", ".sog", ".splat", ".ksplat", ".lcc", ".ssproj"]);
 const SKIP_DIR = new Set(["node_modules", ".git", ".vendor"]);
@@ -28,8 +29,11 @@ const expand = (p: string) => resolve(p.replace(/^~(?=$|\/)/, homedir()));
 /** Test hook: forget the open library. */
 export function _reset() { library = null; }
 
+/** The folders opened last, from the data dir: a file anything may have written, so a wrong shape reads as none. */
 async function recent(ctx: HostContext): Promise<string[]> {
-  try { return await Bun.file(join(ctx.dataDir, "recent.json")).json(); } catch { return []; }
+  const file = Bun.file(join(ctx.dataDir, "recent.json"));
+  if (!(await file.exists())) return [];
+  return (await readJson(new Response(file), arr(str(4096), 10, { drop: true }))) ?? [];
 }
 async function remember(ctx: HostContext, dir: string) {
   const list = [dir, ...(await recent(ctx)).filter((d) => d !== dir)].slice(0, 10);

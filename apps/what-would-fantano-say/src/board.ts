@@ -39,9 +39,16 @@ const POST_ID = /^[\w-]{1,40}$/;
 
 const Kept = obj({ review: Review, shared: bool() });
 
-/** Keep a fresh review for a day, so its card can share it. */
-export async function remember(kv: Kv, id: string, review: Review): Promise<void> {
+/**
+ * Keep a fresh review for a day, so its card can share it, and answer the review kept under its id. One already shared
+ * under that id stays as it is: the same link, hint and title again (from anyone, with made-up numbers) would otherwise
+ * rewrite the board's card and put it back on a day's clock.
+ */
+export async function remember(kv: Kv, id: string, review: Review): Promise<Review> {
+  const was = check(Kept, await kv.get(`review:${id}`, "json").catch(() => null));
+  if (was?.shared) return was.review;
   await kv.put(`review:${id}`, JSON.stringify({ review, shared: false }), { expirationTtl: UNSHARED_TTL });
+  return review;
 }
 
 export async function reviewOf(kv: Kv | undefined, id: string): Promise<Review | null> {

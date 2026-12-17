@@ -50,6 +50,8 @@ export const MESSAGES: Record<string, string> = {
   making: "That game is still being made: only its studio can sign in to it until it is listed.",
   game: "Check the game: an id like rocket-golf, a name, a genre, and at least one https origin with nothing after it.",
   gamestep: "That id is taken, or the game can't take that step now.",
+  newgame: "Give the new game a name with three or more letters or digits.",
+  newtaken: "Another game already has that name. Try another one.",
   gameowner: "Only a studio's owner or admin changes its games.",
   nosso: "No studio signs in that email's company here. Sign in with your password, or ask your studio's owner.",
   sso: "Your company's sign-in didn't go through. Start again from here.",
@@ -800,7 +802,7 @@ function Visitors({ v }: { v: Counts }) {
 export type Tab = (typeof TABS)[number][0];
 export const tabOf = (v: unknown): Tab => TABS.find(([k]) => k === v)?.[0] ?? "library";
 
-export function Home({ maker, apps = APPS, me, mine, hub, side, everyone, unlocks, counts, error, t0, tab, visitors, scale, studios, invites, invite, origin = "", ways, social = [], hosting, making }: { /** In a studio: Home's first card is codeSplitter, not a game. */ maker?: boolean; hosting?: Hosting; /** Came to make a game: the Studio tab's New game form is open. */ making?: boolean; /** The Account tab: how they sign in now, and the providers switched on here. */ ways?: Way[] | null; social?: string[]; invite?: { id: string; name: string; game?: string | null } | null; origin?: string; apps?: QApp[]; side?: Side | null; visitors?: Counts | null; scale?: Load | null; studios?: Studio[] | null; invites?: Invite[] | null; counts: Map<string, number>; me: Me; mine: Member | undefined; hub: HubState | null; everyone: Member[] | null; unlocks: Unlocks; error?: string; t0: number; tab: Tab }) {
+export function Home({ maker, apps = APPS, me, mine, hub, side, everyone, unlocks, counts, error, t0, tab, visitors, scale, studios, invites, invite, origin = "", ways, social = [], hosting, making, codesplitter }: { /** The codeSplitter Make and Ship open (codeSplitterAt). */ codesplitter?: string; /** In a studio: Home's first card is codeSplitter, not a game. */ maker?: boolean; hosting?: Hosting; /** Came to make a game: the Studio tab's New game form is open. */ making?: boolean; /** The Account tab: how they sign in now, and the providers switched on here. */ ways?: Way[] | null; social?: string[]; invite?: { id: string; name: string; game?: string | null } | null; origin?: string; apps?: QApp[]; side?: Side | null; visitors?: Counts | null; scale?: Load | null; studios?: Studio[] | null; invites?: Invite[] | null; counts: Map<string, number>; me: Me; mine: Member | undefined; hub: HubState | null; everyone: Member[] | null; unlocks: Unlocks; error?: string; t0: number; tab: Tab }) {
     const tabs = TABS.filter(([k]) => !ADMIN_TABS.has(k) || everyone);
   const asked = hub?.incoming.length ?? 0;
   return (
@@ -826,7 +828,7 @@ export function Home({ maker, apps = APPS, me, mine, hub, side, everyone, unlock
 
         {tab === "friends" && (hub ? <Friends hub={hub} counts={counts} invite={invite} origin={origin} /> : <p className="card mut">{MESSAGES.nohub}</p>)}
 
-        {tab === "studio" && studios && <Studios studios={studios} invites={invites ?? []} unlocks={unlocks} origin={origin} hosting={hosting} making={making} />}
+        {tab === "studio" && studios && <Studios studios={studios} invites={invites ?? []} unlocks={unlocks} origin={origin} hosting={hosting} making={making} cs={codesplitter} />}
 
         {tab === "people" && everyone && (
           <>

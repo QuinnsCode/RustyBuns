@@ -1,7 +1,7 @@
 // The pen's MCP door, as a person's own Claude Code uses it: connect, read the card, draw, say done, open the file.
 import { expect, test } from "bun:test";
 import { check, obj, str, arr, raw } from "@rustybuns/util/guard";
-import { mcp, onTheHour, readPen, sweepPens, type PenStore, type PenSweepStore } from "../src/mcp.ts";
+import { fileIdOf, mcp, onTheHour, readPen, sweepPens, type PenStore, type PenSweepStore } from "../src/mcp.ts";
 import { toExcalidraw } from "../src/engine/excalidraw.ts";
 
 const memory = (): PenStore & { m: Map<string, string> } => {
@@ -37,22 +37,42 @@ test("connect, draw, done, and the file opens as an Excalidraw scene", async () 
   const last = check(Answer, JSON.parse(await call(6, "eb_draw", { lines: "o eye head.c 20 20 blue\ndone" })))!;
   expect(last.done).toBe(true);
   expect(last.canvas).toContain("o head");
-  expect(last.file).toBe(`https://eb.test/api/pens/${session}/excalidraw`);
+  const fileId = await fileIdOf(session);
+  expect(last.file).toBe(`https://eb.test/api/pens/${fileId}/excalidraw`);
 
   // What GET /api/pens/<id>/excalidraw serves.
-  const file = toExcalidraw([(await readPen(store, session))!.scene], "excalibrawl");
+  const file = toExcalidraw([(await readPen(store, fileId))!.scene], "excalibrawl");
   expect(file.type).toBe("excalidraw");
   expect(file.elements.map((e) => e.type)).toEqual(["ellipse", "rectangle", "ellipse"]);
   for (const e of file.elements) expect(e).toMatchObject({ isDeleted: false, opacity: 100, angle: 0, groupIds: [] });
   expect(new Set(file.elements.map((e) => e.seed)).size).toBe(3);
 
   await call(7, "eb_clear");
-  expect((await readPen(store, session))!.scene).toEqual([]);
+  expect((await readPen(store, fileId))!.scene).toEqual([]);
+});
+
+// Round 24: the file link is what people share, so it reads the drawing but can't draw on or wipe it.
+test("someone with a drawing's file link can't wipe or redraw it", async () => {
+  const store = memory();
+  const door = { store, allow: async () => true };
+  const post = (body: object, session?: string) => mcp(new Request("https://eb.test/api/mcp", {
+    method: "POST", body: JSON.stringify({ jsonrpc: "2.0", ...body }), headers: { "content-type": "application/json", ...(session && { "mcp-session-id": session }) },
+  }), door);
+  const session = (await post({ id: 1, method: "initialize", params: { protocolVersion: "2025-06-18" } })).headers.get("mcp-session-id")!;
+  const drew = check(Reply, await (await post({ id: 2, method: "tools/call", params: { name: "eb_draw", arguments: { lines: "o head 350 300 160 140 orange" } } }, session)).json());
+  const link = check(Answer, JSON.parse(drew!.result.content[0]!.text))!.file;
+  const shared = link.split("/api/pens/")[1]!.split("/")[0]!;
+  const before = [...store.m.values()];
+
+  await post({ id: 3, method: "tools/call", params: { name: "eb_clear", arguments: {} } }, shared);
+  await post({ id: 4, method: "tools/call", params: { name: "eb_draw", arguments: { lines: "r graffiti 0 0 700 700 red" } } }, shared);
+  expect([...store.m.values()]).toEqual(before);
+  expect((await readPen(store, shared))!.scene.map((e) => e.id)).toEqual(["0-head"]);
 });
 
 test("a drawing that isn't one, or an id that isn't ours, reads as none", async () => {
   const store = memory();
-  const id = "p-00000000-0000-4000-8000-000000000000";
+  const id = "0".repeat(64);
   store.m.set(`pens/${id}.json`, JSON.stringify({ scene: [{ id: "x", type: "blob" }], turn: "one" }));
   expect(await readPen(store, id)).toBeNull();
   expect(await readPen(store, "../matches/m-1")).toBeNull();

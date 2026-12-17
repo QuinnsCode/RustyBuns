@@ -2,7 +2,8 @@
 // The same class is a Cloudflare Durable Object and, on the desktop, Rusty Buns' local twin. It keeps no globe of
 // its own: the lead's camera, dataset and tour are the room's state, held so a late joiner lands where everyone
 // else is. A room can be taught: the first to join with ?teach=<word> locks the lead to those who know the word,
-// so a class follows the teacher's globe and no student can take the wheel. The teacher can open it again.
+// so a class follows the teacher's globe and no student can take the wheel. The teacher can open it again, and the
+// lock ends when the room empties: a stranger's word can't keep a room (the lobby, say) from everyone for good.
 import { Bad, arr, bool, check, int, maybe, nul, num, obj, oneOf, str, type Guard, type Of } from "@rustybuns/util/guard";
 import { tourPath } from "./client.ts";
 import { TokenBucket } from "@rustybuns/util/limits";
@@ -161,6 +162,8 @@ export class SphereRoom {
     if (peers.length >= MAX_PEERS) return new Response("this globe is full", { status: 503 });
     // a lead saved before a restart whose socket didn't come back: nobody can follow a ghost
     if (this.lead && !peers.some((p) => p.seat.id === this.lead)) await this.setLead(null);
+    // an empty room is nobody's class: the lock goes with the last one out (a teacher's link brings it back)
+    if (!peers.length && this.key) await this.setKey(null);
     const q = new URL(req.url).searchParams;
     const id = crypto.randomUUID().slice(0, 8);
     const name = clean(q.get("name"), 24) || `Guest ${id.slice(0, 4)}`;

@@ -152,6 +152,22 @@ test("a lead saved before a restart, whose socket never came back, is let go", a
   expect(ada.ws.last("hello")).toMatchObject({ lead: null, ds: "hurricanes" });
 });
 
+test("a stranger's word can't keep a room locked once everyone has gone: the next one in may lead", async () => {
+  // the lobby, locked by someone who joined with ?teach=grief and left (or a lock saved before a restart)
+  const { r, join, store } = room(new Map<string, unknown>([["key", "grief"]]));
+  const ada = await join("Ada");
+  expect(ada.ws.last("hello")).toMatchObject({ locked: false });
+  await ada.say({ t: "lead" });
+  expect(ada.ws.last("lead").id).toBe(ada.id);
+  expect(store.has("key")).toBe(false);
+  // and live: the griefer locks it, everyone leaves, the next visitor finds it open
+  const griefer = await join("Mallory", "grief2");
+  expect(store.get("key")).toBe("grief2");
+  await r.webSocketClose(ada.ws); await r.webSocketClose(griefer.ws);
+  const bo = await join("Bo");
+  expect(bo.ws.last("hello")).toMatchObject({ locked: false });
+});
+
 test("the wrapper routes the room, serves the client, the tour reader and the demo tours, and adds the script to TerraViz's pages only", async () => {
   const seen: string[] = [];
   const env = { SPHERE: { idFromName: (n: string) => n, get: (id: unknown) => ({ fetch: async () => { seen.push(String(id)); return new Response("room"); } }) } };

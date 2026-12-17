@@ -471,15 +471,16 @@ if (ok && box && canvas) {
   const stockFace = (apps: App[], x: number, side: 1 | -1): Reach => {
     const reach: Reach = [Infinity, -Infinity];
     if (!apps.length) return [0, 0];
-    const L = G.front - G.back, zc = (G.back + G.front) / 2, slot = L / G.per;
+    const L = G.front - G.back, zc = (G.back + G.front) / 2;
     const rows = Math.min(G.fill.length, Math.ceil(apps.length / G.per));
-    const per = Math.ceil(apps.length / rows);
+    // A full aisle (staff picks holds every app) packs its rows closer rather than running past the unit's ends.
+    const per = Math.ceil(apps.length / rows), slot = L / Math.max(G.per, per);
     const normal = new THREE.Vector3(side, 0, 0);
     apps.forEach((a, i) => {
       const row = Math.floor(i / per), col = i % per, inRow = Math.min(per, apps.length - row * per);
       const shelf = (G.fill[row] ?? 0.5) + 0.012;
       const [art, backArt, spineMat] = looks(a);
-      const base = new THREE.Vector3(x + side * (G.deep / 2 - 0.07), shelf + CASE.h / 2, zc + (col - (inRow - 1) / 2) * slot * side);
+      const base = new THREE.Vector3(x + side * (G.deep / 2 - 0.07), shelf + CASE.h / 2, zc - (col - (inRow - 1) / 2) * slot * side);
       const m = add(world, caseGeo, [spineMat, spineMat, plastic, plastic, art, backArt], base.x, base.y, base.z);
       m.rotation.order = "YXZ";
       m.rotation.y = side * Math.PI / 2;
@@ -508,8 +509,10 @@ if (ok && box && canvas) {
     // The aisle you land in asks for its pictures first, and the page says when they are drawn (`data-ready`, ms from navigation).
     const arrival = !arrived && sections.length ? sections.reduce((best, s) => (s.apps.length > best.apps.length ? s : best)) : undefined;
     if (arrival) {
-      for (const a of arrival.apps) looks(a, true);
-      void Promise.all(arrival.apps.map((a) => picture(a, true))).then(() => { landed(); requestAnimationFrame(() => requestAnimationFrame(() => { host.dataset.ready = String(Math.round(performance.now())); })); });
+      // Only the shelf you face first (the left, the bigger half): the whole catalog stands in this aisle.
+      const first = arrival.apps.slice(0, Math.ceil(arrival.apps.length / 2));
+      for (const a of first) looks(a, true);
+      void Promise.all(first.map((a) => picture(a, true))).then(() => { landed(); requestAnimationFrame(() => requestAnimationFrame(() => { host.dataset.ready = String(Math.round(performance.now())); })); });
     } else if (sections.length) landed();
     // Aisles: one per section, then empty ones going on into the haze. Unit i stands at x = i * pitch; aisle j runs between units j and j+1.
     const count = sections.length + EMPTY;

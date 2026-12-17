@@ -25,7 +25,11 @@ export function front(hosts: string[], now = Date.now) {
   return async (req: Request): Promise<Response> => {
     const url = new URL(req.url);
     const host = await pick();
-    const out = await fetch(new URL(url.pathname + url.search, host), { method: req.method, headers: req.headers, body: req.body, redirect: "manual" })
+    // The path is set on the host's URL, never resolved against it: `//elsewhere.example/x` would leave the host.
+    const to = new URL(host);
+    to.pathname = url.pathname;
+    to.search = url.search;
+    const out = await fetch(to, { method: req.method, headers: req.headers, body: req.body, redirect: "manual" })
       .catch(() => null);
     if (out) return out;
     seen.set(host, { ok: false, at: now() }); // died mid-request: skip it until the next probe window
