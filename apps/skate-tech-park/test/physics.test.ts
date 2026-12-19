@@ -45,3 +45,21 @@ test("a drop onto a slope rolls away with the speed the fall gave it, not just w
   expect(s.last?.name ?? "").not.toMatch(/Bail/);
   expect(s.speed).toBeGreaterThan(12); // about 14.7 m/s down the slope from a 6 m fall at 5 m/s
 });
+
+test("the legs soak up a stair-set drop onto flat but fold under a cliff's; the same cliff onto a steep bank rides away", () => {
+  const drop = (level: ReturnType<typeof flat>, h: number) => {
+    const s = start(0, -20, 0, level);
+    Object.assign(s, { air: true, y: level.height(0, -20) + h, vz: 10, speed: 10, vy: 0, airTime: 0.5 });
+    while (s.air) step(s, IDLE, level);
+    return s.last?.name ?? "";
+  };
+  const ground = flat({});
+  expect(drop(ground, 15)).not.toMatch(/Bail/); // 3.4 board lengths: a big stair set
+  expect(drop(ground, 40)).toBe("Bail: too big a drop");
+  const bank = flat({ pieces: [piece("ramp", "bank", 0, 0, Math.PI, 40, 200, 0, 200)] }); // 45 degrees, falling toward +z
+  expect(drop(bank, 40)).not.toMatch(/Bail/);
+  // a park's named gap is a drop it means to be ridden (Half Dome Face lands 200 m down onto the valley floor): its landing rides away
+  const named = { ...ground, gaps: [{ name: "Cliff", a: { x: 0, z: -20 }, b: { x: 0, z: 8 }, r: 5, rb: 15, bonus: 100, min: 10 }] };
+  expect(drop(named, 40)).not.toMatch(/Bail/);
+  expect(drop({ ...named, gaps: [{ ...named.gaps[0]!, b: { x: 60, z: 8 } }] }, 40)).toBe("Bail: too big a drop"); // landing short of it still folds
+});

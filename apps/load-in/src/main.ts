@@ -45,7 +45,7 @@ import { doors } from "./clock.ts";
 import { mountClock, mountDial, mountGlow, savedDial } from "./dial-view.ts";
 import { shut, stow, strike, strikeState } from "./strike.ts";
 import { mountStrike, truckMesh } from "./strike-view.ts";
-import { type Tour, bookedRung, buy, record } from "./tour.ts";
+import { type Tour, bookedRung, buy, record, settleLoadOut } from "./tour.ts";
 import { ringing } from "./crowd/crowd.ts";
 import { fillFromTour, spotOf } from "./crowd/spots.ts";
 import { loadTour, mountTour, saveTour } from "./tour-view.ts";
@@ -83,6 +83,8 @@ let world: World = newWorld(asked ? levelFrom(asked) : bookedRung(tour).level);
 let settled = false;
 /** Whether the doors opened on this level tonight: the show is on, and L can strike it after. */
 let doorsOpen = false;
+/** Whether tonight's truck is shut and its fine settled: the night is over, and home base is next. */
+let loadedOut = false;
 let tourView: ReturnType<typeof mountTour> | null = null;
 let cables = cable.newCables(world);
 /** A refusal shown under the crosshair for a moment ("a power cable doesn't fit xlr-in"). */
@@ -342,6 +344,7 @@ function load(level: Level) {
   world = newWorld(level);
   settled = false;
   doorsOpen = false;
+  loadedOut = false;
   cables = cable.newCables(world);
   ropes.clear();
   scene.remove(roomGroup); roomGroup = room(world.level); scene.add(roomGroup);
@@ -509,7 +512,7 @@ function hint(at: ReturnType<typeof aimed>, jack: ReturnType<typeof cable.aimedJ
   if (at) return `Press F to pick up ${gear(at.gear).what} (${gear(at.gear).kg} kg)${sw}${own && `\n${own}`}`;
   const room = bar && "look" in bar ? bar.look() : "";
   if (room) return room;
-  return idlePrompt(world, cables, switchedOn, { doors: !!(bar || big || gig || band || arena || ar), open: doorsOpen });
+  return idlePrompt(world, cables, switchedOn, { doors: !!venue(), open: doorsOpen });
 }
 
 // Input: pointer lock for the mouse, keys while playing, the pad every frame.
@@ -529,7 +532,7 @@ document.addEventListener("keydown", (e) => {
 });
 /** A key while playing, from the keyboard or a touch button: the venue's view first, then the hands. */
 function press(code: string) {
-  if (code === "Enter" && (bar || big)) return void openDoors();
+  if (code === "Enter" && venue()) return void openDoors();
   if (!world.held && !cable.inHand(cables) && bar?.key(code)) {
     // The dive bar's fader has no line on the card: say where it went.
     if (code.startsWith("Bracket") && "look" in bar) flash = { text: `Fader ${rig(world).master} dB`, until: performance.now() + 1800 };
@@ -551,7 +554,7 @@ function press(code: string) {
   if (code === "KeyQ") turnHeld(world, -1);
   if (code === "KeyE") turnHeld(world, 1);
   if (code === "KeyL") say(strike(world));
-  if (code === "KeyT") say(shut(world, cables));
+  if (code === "KeyT") say(shutTruck());
   if (code === "KeyP") flip();
   if (code === "KeyM") sound.toggle();
 }
@@ -616,18 +619,39 @@ function play() {
   phase = "play"; menu(); lock();
 }
 
-/** Enter: doors on the venue's own score; at the booked gig the night is settled (pay less rent, the next booking) and home base shows how it went. */
+/** The venue whose Enter opens the doors on its own score: every rung of the tour has one (the show and the booth don't). */
+function venue() {
+  return bar ?? big ?? gig ?? band ?? arena ?? ar ?? festival ?? amp ?? null;
+}
+
+/** Whether tonight is the booked gig on tour (not a ?level= page or another level): its doors and its truck count. */
+const onTour = () => !asked && world.level === bookedRung(tour).level;
+
+/** Enter: doors on the venue's own score; at the booked gig the night is settled (pay less rent, the next booking) and home base shows how it went. The night isn't over: L strikes, T shuts the truck. */
 function openDoors() {
-  const s = bar?.doors() ?? big?.doors() ?? gig?.doors() ?? band?.doors() ?? arena?.doors() ?? ar?.doors() ?? null;
+  const s = venue()?.doors() ?? null;
   if (s) doorsOpen = true;
-  if (!s || settled || asked || world.level !== bookedRung(tour).level) return s;
+  if (!s || settled || !onTour()) return s;
+  const night = record(tour, world.level, s);
   settled = true;
-  tour = record(tour, world.level, s).tour;
+  tour = night.tour;
   saveTour(tour);
   tourView?.update();
   ink.refresh();
-  setTimeout(() => { if (settled && phase === "play") { phase = "menu"; document.exitPointerLock?.(); menu(); } }, 2500);
+  flash = { text: `Show ${Math.round(s.score)}: ${night.net} in the bank. L strikes the rig, T shuts the truck by curfew`, until: performance.now() + 5000 };
   return s;
+}
+
+/** T: shut the truck (strike.ts says what's still out). On tour, the venue's fine for the minutes past curfew comes off the night's pay, and the night ends at home base. */
+function shutTruck() {
+  const r = shut(world, cables);
+  if (!r.ok || loadedOut || !settled || !onTour()) return r;
+  loadedOut = true;
+  tour = settleLoadOut(tour, r.tally.fine);
+  saveTour(tour);
+  tourView?.update();
+  setTimeout(() => { if (loadedOut && phase === "play") { phase = "menu"; document.exitPointerLock?.(); menu(); } }, 2500);
+  return r;
 }
 
 function menu() {
@@ -785,7 +809,7 @@ const harness = {
   /** The show is over: start the load-out and the curfew clock (L). */
   strike: () => strike(world),
   /** Pull the truck's door down (T): every piece in, every cable coiled; the tally. */
-  shut: () => shut(world, cables),
+  shut: () => shutTruck(),
   /** Stand still for `seconds` while the cables settle. */
   wait: (seconds = 2) => cable.settle(world, cables, seconds),
   /** Arena: let `seconds` go by on the clock while the crew works. */
@@ -810,7 +834,7 @@ const harness = {
   heat: (on: boolean, band?: "high" | "low") => (bar && "band" in bar ? bar.setHeat(on, band) : (bar ?? arena)?.setHeat(on)),
   /** Arena: the heat map on or off. */
   arenaHeat: (on: boolean) => ar?.setHeat(on),
-  /** Dive bar, bigger bar or park: open the doors; the final score (at the booked gig, the night is settled into the tour). */
+  /** Any rung of the tour: open the doors on the venue's score (at the booked gig, the night is settled into the tour; shut() ends it). */
   doors: () => openDoors(),
   /** Arena: show time; the final score. */
   arenaDoors: () => ar?.doors() ?? null,

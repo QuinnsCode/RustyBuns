@@ -48,7 +48,7 @@ export function mountTour(parent: HTMLElement, get: () => Tour, set: (t: Tour) =
     box.innerHTML = `<p class="gig"><span class="when">Next gig / ${esc(tonight)}</span><b class="venue-name">${esc(rung.name)}</b><span class="terms">Pays $${r.fee} for a full room. The kit weighs ${r.kg} kg.</span></p>`;
     home.innerHTML = `<details class="home paper tape"${open ? " open" : ""}><summary><b>Home base</b> <span class="sum">$${t.cash} in the bank</span></summary>`
       + `<span>$${t.cash} in the bank, the ${esc(truck.name.toLowerCase())} carries ${truck.kg} kg</span>`
-      + (last ? `<span class="${last.pass ? "pass" : "warn"}">Last night: show ${last.score}, ${last.pay < 0 ? "lost" : "took home"} $${Math.abs(last.pay)}${last.pass ? ", and they booked you on" : ", and they'll have you back"}</span>` : "")
+      + (last ? `<span class="${last.pass ? "pass" : "warn"}">Last night: show ${last.score}, ${last.pay < 0 ? "lost" : "took home"} $${Math.abs(last.pay)}${last.fine ? ` (after a $${last.fine} fine: the truck shut past curfew)` : ""}${last.pass ? ", and they booked you on" : ", and they'll have you back"}</span>` : "")
       + `<span>Your following: ${t.following}. The room holds ${rig?.people ?? "?"}: about ${heads} tonight.</span>`
       + (rig ? `<span>The rig: ${rigLine(rig)}</span>` : "")
       + `<span>${r.rent ? `Rent tonight $${r.rent}: ${[...short.map(([id, n]) => `${n} x ${esc(gear(id).what)}`), r.rentTruck ? `a ${r.rentTruck.replace("-", " ")}` : ""].filter(Boolean).join("; ")}` : "You own the whole kit and it fits the truck: no rent tonight."}</span>`

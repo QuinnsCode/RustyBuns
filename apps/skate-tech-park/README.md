@@ -19,7 +19,7 @@ Land on your wheels: land sideways or mid-flip and you fall. Tab swaps the board
 
 A street skating spot at golden hour: a kicker, a funbox, a rail, and a gap no board can clear. It is one board with one physics. Ride it as a skateboard, or press Tab and the same board wears the rocket roadster: a low white wedge with ten cold-gas thrusters. They fire in time with what the board does, as if the rockets did the tricks: the four at the back on a push, a pump or a boost, the four under the corners on a pop and (unevenly) through a flip, the two at the nose on a spin, and a short burst on a landing. Tab changes only how it looks, never how it rides.
 
-Tricks score when you land them: air time, every 180 you spin, kickflips, grinds, and riding away fakie or in reverse. Land sideways or mid-flip and you bail: you keep your momentum, slide and tumble across the ground, then stand back up.
+Tricks score when you land them: air time, every 180 you spin, kickflips, grinds, and riding away fakie or in reverse. Land sideways or mid-flip, or drop more than about five board lengths onto flat ground (a bank under the landing takes it), and you bail: you keep your momentum, slide and tumble across the ground, then stand back up.
 
 ## Jump to the state
 
@@ -141,7 +141,7 @@ The owner sets this up once (agents don't touch secrets): put `STRIPE_SECRET_KEY
 | Jump | <kbd>Space</kbd> ollie: the tail snaps, the nose kicks up and the board levels itself in the air. A ring pulses where each foot works the board (orange the back foot, white the front), like a screen recorder shows clicks. A flip that is nearly round when it lands is caught flat |
 | Rear jets, pump | hold <kbd>Shift</kbd> on the ground: speed along the heading, and through a transition it gains speed (fast enough up a quarter pipe and you fly off the wall and drop back down it). In the air the jets do nothing: a boost is speed into a jump, not a push across the map. Holding <kbd>W</kbd> on a transition pumps too, gentler: a foot can't push on a wall |
 | Kickflip | <kbd>F</kbd> in the air |
-| Manual, nose manual | hold <kbd>Q</kbd> / <kbd>Z</kbd> on the ground (or hold the mouse still for 0.3 s, nudged down for the nose, or the pad right / left trigger); <kbd>W</kbd> / <kbd>S</kbd> hold the balance. Let go to score it, and it keeps your combo alive |
+| Manual, nose manual | hold <kbd>Q</kbd> / <kbd>Z</kbd> on the ground (or hold the mouse still for 0.3 s, nudged down for the nose, or the pad right / left trigger); <kbd>W</kbd> / <kbd>S</kbd> hold the balance, and only shift your weight: they don't push or brake. Tip it back past the tail and you loop out; tip it forward and the wheels just come down. Let go to score it, and it keeps your combo alive |
 | Swap skins, back to the start | <kbd>Tab</kbd> (the ride carries on), <kbd>R</kbd> |
 
 ## How it's built

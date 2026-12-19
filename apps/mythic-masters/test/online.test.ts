@@ -445,7 +445,7 @@ test("live, every join carries an eqosys token: a guest is told to sign in, and 
   o.close(); live.stop();
 });
 
-test("live, knowing a party's code isn't being in it: the room lets in whom its start ticket names, and remembers them", async () => {
+test("live, knowing a party's code isn't being in it: the room lets in whom a live start ticket names, and nobody on memory", async () => {
   const key = await newKey(), jwks = await jwksOf({ EQOSYS_SIGNING_KEY: key });
   const live = serveParty(0, { guests: false, eqosys: { fetch: async () => Response.json(jwks) } });
   try {
@@ -463,7 +463,9 @@ test("live, knowing a party's code isn't being in it: the room lets in whom its 
     expect(await knock("ada", await ticket("eve", "TRIP1"))).toBe("not in this party"); // someone else's ticket
     expect(await knock("ada", await signed("ada", APP))).toBe("not in this party"); // a login is no ticket
     expect(await knock("ada", await ticket("ada", "TRIP1"))).toBe("all");
-    expect(await knock("ada")).toBe("all"); // back later, the ticket long run out: still a member
+    // #8108: the host kicks or blocks ada after the start. eqosys's party hands her no new ticket, and the room, having let
+    // her in once, doesn't wave her back in on memory (eqosys's kick never reaches the game).
+    expect(await knock("ada")).toBe("not in this party");
     expect(await knock("bo")).toBe("not in this party");
   } finally { live.stop(); }
 });
