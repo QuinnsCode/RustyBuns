@@ -41,6 +41,7 @@ import { figure, type Figure } from "../studio/figure.ts";
 import { BODY_HZ } from "../studio/jam.ts";
 import { FarSound } from "../studio/plugin-line.ts";
 import { QWERTY, startMidi } from "../ui/input.ts";
+import { mountKeyMode } from "../key-mode.ts";
 import { drawDesk } from "./desk.ts";
 import type { AmpSettings, FromAmp } from "../amp/messages.ts";
 import { AmpThreads } from "../amp/threads.ts";
@@ -322,9 +323,7 @@ let heardKey = "";
 let speakersUp = false;
 /** The sound wall's audio thread, heard from its Q Out. */
 let wallLine: WallLine | null = null;
-/** Z: the letter keys play Q Keys (as FM DAW's keyboard does), and you stand still, until Z again. */
-let playingKeys = false;
-const KEYS_C = 48;
+const KEYS_C = 48, lit = new Set<number>();
 
 async function speakers(up: boolean) {
   speakersUp = up;
@@ -448,19 +447,16 @@ document.addEventListener("mousemove", (e) => {
 /** A key of the room's keyboard down or up on Q Keys. */
 function keyNote(code: string, down: boolean): boolean {
   const semi = QWERTY[code];
-  if (!playingKeys || semi === undefined) return false;
+  if (letters.mode() !== "notes" || semi === undefined) return false;
   wallLine?.note(KEYS_C + semi, down ? 0.8 : 0);
+  if (down) lit.add(KEYS_C + semi); else lit.delete(KEYS_C + semi);
+  letters.render(lit);
   return true;
 }
 document.addEventListener("keydown", (e) => {
-  if (e.code === "KeyZ" && phase === "play" && !e.repeat) {
-    if (playingKeys) for (const c of Object.keys(QWERTY)) keyNote(c, false);
-    else for (const c of Object.keys(QWERTY)) keys.delete(c); // so you don't walk off on a key held as Z went down
-    playingKeys = !playingKeys;
-    flash = { text: playingKeys ? "Playing Q Keys: A to ' are the notes from C3. Z to walk again." : "Walking again.", until: performance.now() + 2500 };
-    return;
-  }
-  if (playingKeys && phase === "play" && QWERTY[e.code] !== undefined) { if (!e.repeat) keyNote(e.code, true); return; }
+  // Z flips the bar's switch: the letters play Q Keys and you stand still, or you walk
+  if (e.code === "KeyZ" && phase === "play" && !e.repeat) return letters.put(letters.mode() === "notes" ? "walk" : "notes");
+  if (letters.mode() === "notes" && phase === "play" && QWERTY[e.code] !== undefined) { if (!e.repeat) keyNote(e.code, true); return; }
   keys.add(e.code);
   if (e.repeat) return;
   if (e.code === "KeyM") void speakers(!speakersUp);
@@ -572,6 +568,7 @@ addEventListener("resize", resize);
 // ---- every frame ----
 let last = performance.now();
 function frame(now: number) {
+  letters.show(phase === "play");
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   const gp = pad.poll();
@@ -754,6 +751,14 @@ tapTips(document);
 const shell = mountShell({ see: true, slim: true, search: "Search the gear room" });
 mountWay("gear", { into: ".qs-name" });
 mountScope({ into: ".qs-tools" });
+const letters = mountKeyMode({
+  into: shell.slot("faces"), start: "walk", other: "walk",
+  changed(to) {
+    for (const [c, semi] of Object.entries(QWERTY)) { wallLine?.note(KEYS_C + semi, 0); keys.delete(c); lit.clear(); } // nothing held rings on, or walks you off
+    flash = { text: to === "notes" ? "Playing Q Keys: A to ' are the notes from C3. Z to walk again." : "Walking again.", until: performance.now() + 2500 };
+  },
+  strip: { base: () => KEYS_C, note: (m, on) => wallLine?.note(m, on ? 0.8 : 0) },
+});
 shell.slot("sound").append($("speakers"));
 shell.slot("settings").append($("controls-host"));
 speakersButton($("speakers"), false);

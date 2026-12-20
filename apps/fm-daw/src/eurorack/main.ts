@@ -21,9 +21,11 @@ import {
 } from "../wall/eurorack.ts";
 import { DEMOS, demo } from "../wall/eurorack-demos.ts";
 import { CABLE_COLORS, CHEEK, FRAME, jackAt, partAt, rackBox, rackCanvas } from "./face.ts";
+import { mountKeyMode } from "../key-mode.ts";
+import { QWERTY } from "../ui/input.ts";
 import { RACK_LESSONS, type RackAt, lessonStart } from "./lessons.ts";
 
-mountShell({ name: "Eurorack builder", search: "Add a module, try a demo…" });
+const shell = mountShell({ name: "Eurorack builder", search: "Add a module, try a demo…" });
 const KEEP = "qs-eurorack-rack";
 const SVG = "http://www.w3.org/2000/svg";
 
@@ -310,16 +312,26 @@ function clickJack(id: string, name: string): string | null {
 const label = (id: string, jack: string) => { const m = rack.modules.find((x) => x.id === id), p = m && PANELS.find((q) => q.id === m.kind); return `${p?.name ?? id} ${p?.jacks.find((j) => j.name === jack)?.label ?? jack}`; };
 
 // ---- keys: Delete takes the picked module out, Escape lets go, the letter row plays Q Keys while you hear ----
-const KEYS = "awsedftgyhujkolp;'";
-const down = new Set<string>();
+const KEYS_C = 48, down = new Set<number>();
+/** A note on Q Keys, down or up. Nothing can play until you hear the rack, and it says so. */
+function key(midi: number, on: boolean) {
+  if (on === down.has(midi)) return;
+  if (on) down.add(midi); else down.delete(midi);
+  if (line) line.note(midi, on ? 0.8 : 0); else if (on) say("Press Hear to play the keys");
+  letters.render(down);
+}
+const letters = mountKeyMode({
+  into: shell.slot("faces"), keep: true, changed: () => { for (const m of [...down]) key(m, false); },
+  strip: { dock: true, base: () => KEYS_C, note: key },
+});
 window.addEventListener("keydown", (e) => {
   if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.metaKey || e.ctrlKey) return;
   if ((e.key === "Delete" || e.key === "Backspace") && selected) { const n = moduleDef(rack.modules.find((m) => m.id === selected)?.kind ?? "")?.name; setRack(removeModule(rack, selected), `${n} is out`); e.preventDefault(); return; }
   if (e.key === "Escape") { held = null; selected = null; render(); return; }
-  const i = KEYS.indexOf(e.key.toLowerCase());
-  if (i >= 0 && line && !down.has(e.key)) { down.add(e.key); line.note(48 + i, 0.8); }
+  const semi = QWERTY[e.code];
+  if (semi !== undefined && letters.mode() === "notes") key(KEYS_C + semi, true);
 });
-window.addEventListener("keyup", (e) => { const i = KEYS.indexOf(e.key.toLowerCase()); if (i >= 0 && line) { down.delete(e.key); line.note(48 + i, 0); } });
+window.addEventListener("keyup", (e) => { const semi = QWERTY[e.code]; if (semi !== undefined) key(KEYS_C + semi, false); });
 
 // ---- hear it, share it, take it away ----
 async function hear(on: boolean) {

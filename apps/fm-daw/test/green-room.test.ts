@@ -1,11 +1,11 @@
 // The Green Room (#green-room), the way a signed-in person meets it in headless Chrome: /door.html opens it instead of
-// the three-lane door, every app is in the column, a star moves an app into Favorites and a reload keeps it; Home shows
-// your studio and places with their pictures, a place pins from the picker, Learn becomes the tab you land on; the
-// column folds to a button per section, with nothing moving up or down, which opens that section's apps. ?map=1 still opens the door.
+// the three-lane door, every app is in the column and on a plate on Home, a star moves an app into Favorites and a reload
+// keeps it; a place pins from the picker onto the Yours plate, each lane's tab opens on its journeys, Learn becomes the
+// tab you land on; the column goes to icons alone with every app still there and no row moving. ?map=1 still opens the door.
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, openTab, until as pageUntil } from "../../../scripts/chrome.ts";
 import { chrome, hasChrome, useBrowser, vite } from "./browser-kit.ts";
-import { DOOR, PATHS } from "../src/paths.ts";
+import { DOOR, FLOWS, PATHS, stepHref } from "../src/paths.ts";
 import { FINGERNAILS } from "../../../scripts/fingernails.ts";
 
 setDefaultTimeout(180_000);
@@ -13,14 +13,15 @@ useBrowser();
 
 type Tab = Awaited<ReturnType<typeof openTab>>;
 const until = (tab: Tab, ready: string) => pageUntil(tab, ready, ready, 60_000);
-interface Green { column: string[]; sections: { id: string; folded: boolean; apps: string[] }[]; masters: string[]; fly: { section: string; apps: string[] } | null; favorites: string[]; icons: boolean; arranging: boolean;
-  destinations: { id: string; word: string; line: string }[]; here: string | null; next: string[]; featured: string[]; tools: string[];
-  tab: string; land: string; shown: string[]; places: { kind: string; id: string; name: string }[]; home: { name: string; href: string; suggest: boolean; pinned: boolean; picture: boolean }[] }
+interface Green { column: string[]; sections: { id: string; folded: boolean; apps: string[] }[]; favorites: string[]; icons: boolean; arranging: boolean;
+  destinations: { id: string; word: string; line: string }[]; here: string | null; tools: string[]; lesson: string | null;
+  plates: { title: string; steps: boolean; blocks: { name: string; href: string }[] }[];
+  tab: string; land: string; shown: string[]; places: { kind: string; id: string; name: string }[] }
 /** A fresh account that has opened Gear setup and QDAW. */
 const OPENED = { favorites: [], recent: ["learn", "daw"], order: ["favorites", "recent", "learn", "studio", "event"], folded: [], icons: false, places: [], land: "home" };
 const LOGIN = JSON.stringify({ name: "Ada", email: "ada@b.test", token: "x" });
 
-test.skipIf(!hasChrome)("signed in, the door is the Green Room: star an app, pin a place, land on Learn, reload, all kept; the column folds to section buttons", async () => {
+test.skipIf(!hasChrome)("signed in, the door is the Green Room: star an app, pin a place, land on Learn, reload, all kept; the column goes to icons", async () => {
   const tab = await openTab(chrome.cdp, { w: 1440, h: 900 }, false);
   try {
     await load(chrome.cdp, tab, `${vite.url}${DOOR.slice(1)}`, 0);
@@ -41,25 +42,22 @@ test.skipIf(!hasChrome)("signed in, the door is the Green Room: star an app, pin
     expect(await tab.eval<string>(`document.querySelector('[data-app="learn"]').textContent.trim()`)).toBe("Gear setup");
     expect(await tab.eval<string[]>("[...document.querySelectorAll('.gr-head .fold')].map((b) => b.textContent.trim())")).toEqual(["Learn", "Studio", "Event"]);
     expect(await tab.eval<string>("getComputedStyle(document.querySelector('.gr-sec .star')).opacity")).toBe("0");
-    // the whole world along the top, each with its line, "You are here" on Home, Where next pointing at the rest;
-    // Home opens on Featured, above your own feed
+    // one row of tabs, Home open: a plate per lane with every app on it once, then yours, then what to carry on with
     expect(g.destinations.map((d) => d.word)).toEqual(["Home", "Learn", "Studio", "Build", "Event"]);
-    expect(g.destinations.every((d) => d.line.length > 0)).toBe(true);
-    expect([g.here, g.next]).toEqual(["home", ["learn", "studio", "build", "event"]]);
-    expect(g.featured.length).toBeGreaterThanOrEqual(3);
-    expect(await tab.eval<boolean>("document.querySelector('.gr-featured').getBoundingClientRect().top < document.querySelector('.gr-places').getBoundingClientRect().top")).toBe(true);
-    // Studio lists every studio tool; Where next takes you there
-    await tab.eval(`document.querySelector('.gr-next [data-tab="studio"]').click()`);
-    g = await tab.eval<Green>("qgreen.state()");
-    expect([g.tab, g.here, g.shown]).toEqual(["studio", "studio", ["studio"]]);
+    expect([g.here, g.tab, g.shown]).toEqual(["home", "home", ["home"]]);
+    expect(g.plates.map((p) => p.title)).toEqual(["Learn", "Studio", "Event", "Yours"]);
+    expect(g.plates.slice(0, 3).flatMap((p) => p.blocks.map((b) => b.href)).sort()).toEqual(PATHS.map((p) => p.href).sort());
+    expect(g.plates[3]!.blocks.map((b) => b.name)).toEqual(["My studio"]);
+    expect(g.lesson).toContain("lesson=guitar");
+    // each lane's tab opens on its own journeys, in order; Studio lists every studio tool under them
+    for (const lane of ["learn", "studio", "event"] as const) {
+      await tab.eval(`document.querySelector('.gr-tab[data-tab="${lane}"]').click()`);
+      g = await tab.eval<Green>("qgreen.state()");
+      expect(g.here).toBe(lane);
+      expect(g.plates.map((p) => [p.title, p.blocks.map((b) => b.href)])).toEqual(FLOWS.filter((x) => x.lane === lane).map((x) => [x.who, x.steps.map((st) => stepHref(st))]));
+    }
     expect(g.tools.length).toBe(PATHS.filter((p) => p.sector === "studio" && p.id !== "playground").length + 1);
     await tab.eval("qgreen.tab('home')");
-    g = await tab.eval<Green>("qgreen.state()");
-    // Home: your studio first, with its picture, then a few places to pin (nothing pinned yet)
-    expect(g.tab).toBe("home");
-    expect(g.home[0]).toMatchObject({ name: "My studio", picture: true });
-    expect(g.home[0]!.href).toContain("/jam.html");
-    expect(g.home.slice(1).every((h) => h.suggest && !h.pinned)).toBe(true);
 
     // star the amps: into Favorites, and still there after a reload
     await tab.eval(`document.querySelector('[data-sec="studio"] [data-app="amps"]').parentElement.querySelector('.star').click()`);
@@ -81,13 +79,13 @@ test.skipIf(!hasChrome)("signed in, the door is the Green Room: star an app, pin
     expect(g.places).toEqual([{ kind: "room", id: expect.stringMatching(/^the-barn-/), name: "The barn" }]);
     await tab.eval("qgreen.tab('home')");
     g = await tab.eval<Green>("qgreen.state()");
-    expect(g.home.map((h) => [h.name, h.pinned, h.picture])).toEqual([["My studio", false, true], ["The barn", true, true]]);
-    expect(g.home[1]!.href).toContain("studio=barn");
+    expect(g.plates.find((p) => p.title === "Yours")!.blocks.map((b) => b.name)).toEqual(["My studio", "The barn"]);
+    expect(g.plates.find((p) => p.title === "Yours")!.blocks[1]!.href).toContain("studio=barn");
 
     // the column opens locked: no grips or arrows until Arrange; Done puts them away again
     expect([g.arranging, await tab.eval<number>("document.querySelectorAll('.gr-head .mv, .gr-head .grip').length")]).toEqual([false, 0]);
     await tab.eval(`document.querySelector('.gr-arrange').click()`);
-    // Studio moves up, Learn folds, the column goes to its buttons
+    // Studio moves up, Learn folds
     await tab.eval(`document.querySelector('[data-sec="studio"] .mv').click()`);
     await tab.eval(`document.querySelector('.gr-arrange').click()`);
     g = await tab.eval<Green>("qgreen.state()");
@@ -96,28 +94,17 @@ test.skipIf(!hasChrome)("signed in, the door is the Green Room: star an app, pin
     // Learn folded, its Gear setup is listed nowhere else, so Recent comes back with it (QDAW is still in Studio)
     g = await tab.eval<Green>("qgreen.state()");
     expect([g.column, g.sections.find((s) => s.id === "recent")!.apps]).toEqual([["favorites", "recent", "studio", "learn", "event"], ["learn"]]);
-    // every section folded, nothing in the column moves up or down when it goes to icons: each section's button is its
-    // head's row, and the bar's logo, the saved line and the toggle stay put
-    await tab.eval(`for (const s of ["favorites", "recent", "studio", "event"]) document.querySelector('[data-sec="' + s + '"] .fold').click()`);
-    const rows = (each: string) => tab.eval<number[][]>(`["${each}", ".qs-logo", ".gr-saved", ".gr-icons"].flatMap((q) => [...document.querySelectorAll(q)])
-      .map((el) => { const r = el.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.height)]; })`);
-    const full = await rows(".gr-head");
-    expect(full).toHaveLength(8);
-    await tab.eval(`document.querySelector('.gr-icons').click()`);
-    const icons = await rows(".gr-master");
-    const shift = icons.map(([top, h], i) => Math.max(Math.abs(top! - full[i]![0]!), Math.abs(h! - full[i]![1]!)));
-    expect(Math.max(...shift), JSON.stringify({ full, icons })).toBeLessThanOrEqual(1);
-    g = await tab.eval<Green>("qgreen.state()");
-    expect(g.sections.map((s) => s.id)).toEqual(["favorites", "recent", "studio", "learn", "event"]);
-    expect(g.icons).toBe(true);
-    await until(tab, "document.querySelector('.gr-nav').getBoundingClientRect().width < 80"); // once it has slid shut
-    // a button per section, in the column's order, and Studio's opens its apps
-    expect(g.masters).toEqual(["favorites", "recent", "studio", "learn", "event"]);
-    const fly = await tab.eval<Green["fly"]>("qgreen.fly('studio')");
-    expect(fly!.apps).toContain("amps");
-    expect(await tab.eval<string[]>(FINGERNAILS)).toEqual([]); // no rounded box with a one-sided border, pop-up open
-    await tab.eval("document.querySelector('.gr-fly').close(); document.querySelector('.gr-icons').click()");
-    expect((await tab.eval<Green>("qgreen.state()")).sections.find((s) => s.id === "learn")!.folded).toBe(true);
+    await tab.eval(`document.querySelector('[data-sec="learn"] .fold').click()`);
+    // to icons: the same apps on the same rows, the slider where it was, and the column a third as wide
+    const rows = () => tab.eval<number[][]>(`[...document.querySelectorAll(".gr-view, .gr-sec .app")].map((el) => { const r = el.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.height)]; })`);
+    const full = await rows();
+    await tab.eval(`document.querySelector('.gr-view [data-view="icons"]').click()`);
+    expect((await tab.eval<Green>("qgreen.state()")).icons).toBe(true);
+    expect(await rows()).toEqual(full);
+    await until(tab, "document.querySelector('.gr-nav').getBoundingClientRect().width < 60"); // once it has slid shut
+    expect(await tab.eval<string[]>(FINGERNAILS)).toEqual([]); // no rounded box with a one-sided border
+    await tab.eval(`document.querySelector('.gr-view [data-view="words"]').click()`);
+    expect((await tab.eval<Green>("qgreen.state()")).icons).toBe(false);
 
     // the full map is still the three-lane door
     await load(chrome.cdp, tab, `${vite.url}${DOOR.slice(1)}?map=1`, 0);
