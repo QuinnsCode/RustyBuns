@@ -85,7 +85,10 @@ want to do (play, build a pedal, know why a diode does that, make boards, just s
 18, 18 or over) and how much gear you have set up. `arrange()` in `src/learn-view.ts` puts the best fit on top and
 opens the best fit that has lessons. Paths that don't fit stay hidden until "See everything" is on. "Tune my view
 again" asks again. The answers stay in the browser, next to `lessons-done.ts`. A path with no lessons yet is a
-"coming soon" card, so #7358 to #7361 only add lessons to `groups`. The journey is `test/learn-paths-journey.test.ts`.
+"coming soon" card, so #7358 to #7361 only add lessons to `groups`. Each path is a cloth-bound book: a spine on the
+shelf, and its card a front cover with its subject's emblem in foil. A Path is graphite cloth stamped in gold, an
+Explore volume gold cloth stamped in graphite, all from the house tokens (`src/learn-board.css`). The journey is
+`test/learn-paths-journey.test.ts`.
 
 The level select's Learn landing (`/door.html?menu=1#learn`, `things("learn")` in `src/menu.ts`, [#7429](https://github.com/QuinnsCode/RustyBuns/issues/7429))
 lists, under the course and the gear room, **How it works**: one tile per path with lessons (Solid-state physics, Electrical

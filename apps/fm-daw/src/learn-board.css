@@ -22,17 +22,10 @@
 .lb-all[aria-checked="true"] .lb-knob { background: var(--qs-main); }
 .lb-all[aria-checked="true"] .lb-knob::after { transform: translateX(14px); background: var(--qs-on-main); }
 
-.lb-paths { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 12px; }
-.lb-path { border-radius: 18px; background: color-mix(in srgb, var(--qs-bg) 88%, transparent); backdrop-filter: blur(10px); box-shadow: 0 0 0 1px var(--qs-line), 0 10px 30px #0005; }
-/* page 1: a card is a link to its path's page (#7940), it never opens in place */
-a.lb-path, .lb-path.soon { display: grid; align-content: start; gap: 4px; padding: 14px 18px; color: var(--qs-text); text-decoration: none; }
-a.lb-path { transition: transform .18s, box-shadow .18s; }
-a.lb-path:hover, a.lb-path:focus-visible { transform: translateY(-3px); box-shadow: 0 0 0 2px var(--qs-main), 0 12px 30px #0006; outline: none; }
 .lb-level { color: var(--qs-main-text, var(--qs-main)); font-size: 12px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; }
 .lb-name { font: 700 clamp(18px, 2.4vw, 22px)/1.2 var(--qs-head), sans-serif; }
 .lb-why, .lb-count { color: var(--qs-soft); }
 .lb-count { font-size: 13px; }
-.lb-path.soon { opacity: .78; }
 .lb-soon { display: inline-flex; align-items: center; gap: 6px; justify-self: start; margin-top: 4px; padding: 3px 10px; border-radius: 999px; background: var(--qs-panel); color: var(--qs-soft); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; box-shadow: 0 0 0 1px var(--qs-line); }
 
 /* page 2: one path, a way back, its lessons and one Start / Carry on */
@@ -55,14 +48,61 @@ a.lb-path:hover, a.lb-path:focus-visible { transform: translateY(-3px); box-shad
 .lb-lessons a:hover, .lb-lessons a:focus-visible { color: var(--qs-main); }
 
 /* the book (#7356 follow-up): a shelf of spines, a volume's lessons as entries with plates, finished paths below */
-.lb-shelf { display: flex; align-items: flex-end; gap: 6px; padding: 12px 16px 10px; overflow-x: auto; overflow-y: hidden; border-radius: 0 0 6px 6px; background: linear-gradient(var(--qs-main), var(--qs-main)) 0 100% / 100% 10px no-repeat; }
-.lb-spine { flex: none; display: flex; flex-direction: column; justify-content: space-between; align-items: center; gap: 10px; width: 62px; padding: 14px 0 12px; border: 0; border-radius: 8px 8px 3px 3px; background-color: #2f6f68; color: #fff; background-image: linear-gradient(90deg, transparent 86%, #0000002e 86%); box-shadow: inset 0 0 0 1.5px #00000020; transition: transform .2s; }
-.lb-spine[data-level="explore"] { background-color: var(--qs-main); color: var(--qs-on-main); }
-.lb-spine[data-spine="setup"] { background-color: #4a4f55; }
+
+/* Bound books (owner 2026-12-20: "cooler and more realistic book covers ... a level of class"): every spine and page-1
+   card is a cloth-bound volume, foil-stamped. All from the house tokens: a Path is graphite cloth stamped in gold foil,
+   an Explore volume is gold cloth stamped in graphite; each subject's cloth is a shade apart, and its emblem is on the
+   cover. The cloth's weave, the hinge, the sheen and the foil's shine are gradients; the frame is a full ring on a
+   square pseudo-element, so nothing grows a fingernail. */
+.lb-path, .lb-spine { --cloth: var(--qs-panel); --foil: var(--qs-main); --ink: var(--qs-soft);
+  --gilt: linear-gradient(170deg, color-mix(in srgb, var(--foil) 55%, #fff) 0%, var(--foil) 30%, color-mix(in srgb, var(--foil) 72%, #000) 62%, color-mix(in srgb, var(--foil) 80%, #fff) 100%);
+  --weave: repeating-linear-gradient(45deg, #ffffff07 0 1px, transparent 1px 3px), repeating-linear-gradient(-45deg, #00000012 0 1px, transparent 1px 3px); }
+:is(.lb-path, .lb-spine)[data-subject="ee"] { --cloth: color-mix(in srgb, var(--qs-panel) 72%, #000); }
+:is(.lb-path, .lb-spine)[data-subject="physics"] { --cloth: color-mix(in srgb, var(--qs-line) 60%, var(--qs-panel)); }
+:is(.lb-path, .lb-spine)[data-subject="boards"] { --cloth: color-mix(in srgb, var(--qs-panel) 88%, var(--qs-main)); }
+:is(.lb-path, .lb-spine)[data-level="explore"] { --cloth: var(--qs-main); --foil: var(--qs-on-main); --ink: color-mix(in srgb, var(--qs-on-main) 78%, transparent); }
+:is(.lb-path, .lb-spine)[data-level="explore"][data-subject="ee"] { --cloth: color-mix(in srgb, var(--qs-main) 88%, #000); }
+:is(.lb-path, .lb-spine)[data-level="explore"][data-subject="physics"] { --cloth: color-mix(in srgb, var(--qs-main) 80%, #000); }
+:is(.lb-path, .lb-spine)[data-level="explore"][data-subject="boards"] { --cloth: color-mix(in srgb, var(--qs-main) 90%, #fff); }
+
+/* the covers, a row of four on a laptop, two on a phone */
+.lb-paths { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr)); grid-auto-rows: 1fr; gap: 22px 18px; padding: 4px 2px 6px; }
+a.lb-path, .lb-path.soon { position: relative; display: flex; flex-direction: column; align-items: center; min-height: 262px; box-sizing: border-box; padding: 24px 18px 18px 28px; border-radius: 3px 7px 7px 3px; color: var(--ink); text-align: center; text-decoration: none;
+  background: radial-gradient(130% 70% at 25% 0%, #ffffff17, transparent 60%), linear-gradient(90deg, #00000059 0 3px, #ffffff14 3px 5px, #0000004d 5px 9px, transparent 16px), var(--weave), var(--cloth);
+  box-shadow: 0 1px 2px #0008, 0 18px 30px -10px #000c; transition: transform .2s, box-shadow .2s; }
+.lb-path::before { content: ""; position: absolute; inset: 10px 10px 10px 20px; pointer-events: none; border: 1px solid color-mix(in srgb, var(--foil) 65%, transparent); outline: 1px solid color-mix(in srgb, var(--foil) 35%, transparent); outline-offset: -5px; }
+a.lb-path:hover, a.lb-path:focus-visible { transform: translateY(-5px) rotate(-.5deg); box-shadow: 0 2px 3px #0008, 0 28px 40px -12px #000d; outline: none; }
+a.lb-path:focus-visible { box-shadow: 0 0 0 2px var(--qs-text), 0 28px 40px -12px #000d; }
+.lb-path .lb-level { order: 1; margin-top: 4px; color: var(--foil); font: 600 10px/1 var(--qs-body), sans-serif; letter-spacing: .34em; }
+.lb-emblem { order: 2; display: grid; place-items: center; width: 42px; height: 42px; margin: 14px 0 12px; border-radius: 50%; color: var(--foil); box-shadow: 0 0 0 1px color-mix(in srgb, var(--foil) 60%, transparent); }
+.lb-path .lb-name { order: 3; display: block; font: 400 clamp(17px, 2vw, 20px)/1.15 var(--qs-head), sans-serif; letter-spacing: .03em; text-wrap: balance; color: var(--foil); background: var(--gilt); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+/* the ornament under the title: two foil rules and a lozenge */
+.lb-path .lb-name::after { content: "◆"; display: block; margin: 9px auto 0; width: 70px; font-size: 6px; line-height: 7px; -webkit-text-fill-color: var(--foil); color: var(--foil);
+  background: linear-gradient(90deg, transparent, var(--foil) 25%, var(--foil) 40%, transparent 40% 60%, var(--foil) 60%, var(--foil) 75%, transparent) center / 100% 1px no-repeat; }
+.lb-path .lb-why { order: 4; margin-top: 10px; color: var(--ink); font-size: 12.5px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.lb-path .lb-count, .lb-path .lb-soon { order: 5; margin-top: auto; padding-top: 10px; color: var(--ink); font-size: 10.5px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; }
+.lb-path .lb-count span { display: block; line-height: 1.5; }
+.lb-path .lb-soon { justify-self: auto; padding: 3px 10px; }
+.lb-imprint { order: 6; margin-top: 6px; color: var(--foil); font: 400 8.5px/1 var(--qs-head), sans-serif; letter-spacing: .3em; text-transform: uppercase; opacity: .75; }
+.lb-path.soon { opacity: .7; }
+
+/* the shelf: spines of differing widths standing on a brass ledge */
+.lb-shelf { display: flex; align-items: flex-end; gap: 4px; padding: 12px 18px 12px; overflow-x: auto; overflow-y: hidden;
+  background: linear-gradient(color-mix(in srgb, var(--qs-main) 55%, #fff), var(--qs-main) 2px, color-mix(in srgb, var(--qs-main) 60%, #000)) 0 100% / 100% 12px no-repeat; }
+.lb-spine { flex: none; display: flex; flex-direction: column; justify-content: space-between; align-items: center; gap: 10px; width: 60px; padding: 34px 0 16px; border: 0; border-radius: 3px 3px 1px 1px; color: var(--foil);
+  background: linear-gradient(var(--foil), var(--foil)) 0 14px / 100% 1.5px no-repeat, linear-gradient(var(--foil), var(--foil)) 0 19px / 100% 1px no-repeat,
+    linear-gradient(var(--foil), var(--foil)) 0 calc(100% - 44px) / 100% 1px no-repeat, linear-gradient(var(--foil), var(--foil)) 0 calc(100% - 49px) / 100% 1.5px no-repeat,
+    linear-gradient(90deg, #00000066, #ffffff1f 28%, transparent 55%, #00000073), var(--weave), var(--cloth);
+  box-shadow: 3px 0 6px -2px #0009; transition: transform .2s; }
+.lb-spine[data-subject="ee"] { width: 66px; }
+.lb-spine[data-subject="physics"] { width: 56px; }
+.lb-spine[data-level="explore"] { width: 50px; }
+.lb-spine[data-level="explore"][data-subject="ee"] { width: 54px; }
 .lb-spine:hover, .lb-spine:focus-visible { transform: translateY(-10px); outline: none; }
 .lb-spine:focus-visible { box-shadow: 0 0 0 2px var(--qs-text); }
-.lb-spine-name { writing-mode: vertical-rl; transform: rotate(180deg); font: 700 16px/1 var(--qs-head), sans-serif; white-space: nowrap; }
-.lb-spine-n { font-size: 12px; font-weight: 700; opacity: .9; text-align: center; padding: 0 4px; }
+.lb-spine-name { writing-mode: vertical-rl; transform: rotate(180deg); font: 400 14px/1 var(--qs-head), sans-serif; letter-spacing: .06em; white-space: nowrap; background: var(--gilt); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+.lb-spine-n { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-align: center; padding: 0 4px; }
+@media (max-width: 520px) { .lb-paths { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 12px; } a.lb-path, .lb-path.soon { padding: 18px 12px 14px 20px; } .lb-path::before { inset: 7px 7px 7px 14px; } .lb-emblem { width: 34px; height: 34px; margin: 10px 0 8px; } .lb-path .lb-why { -webkit-line-clamp: 3; font-size: 12px; } }
 
 .lb-lessons ol.lb-run { display: flex; gap: 12px; overflow-x: auto; padding: 2px 2px 12px; scroll-snap-type: x proximity; scrollbar-color: var(--qs-main) transparent; }
 .lb-lessons li.lb-entry { display: block; flex: none; width: 236px; scroll-snap-align: start; }
@@ -93,7 +133,7 @@ a.lb-path:hover, a.lb-path:focus-visible { transform: translateY(-3px); box-shad
 .lb-finished { display: grid; gap: 10px; margin-top: 18px; }
 .lb-finished h3 { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--qs-soft); font: 700 13px/1 var(--qs-body), sans-serif; letter-spacing: .16em; text-transform: uppercase; }
 .lb-finished h3 svg { color: #5fa79d; }
-@media (max-width: 760px) { .lb-entry { width: 210px; } .lb-spine { width: 50px; } .lb-spine-name { font-size: 15px; } }
+@media (max-width: 760px) { .lb-entry { width: 210px; } }
 @media (prefers-reduced-motion: reduce) { .lb-spine, .lb-entry > a, a.lb-path { transition: none; } .lb-spine:hover, .lb-entry > a:hover, a.lb-path:hover { transform: none; } }
 .lb, .lb-board > *, .lb-paths > *, .lb-volume > *, .lb-lessons { min-width: 0; }
 
