@@ -59,7 +59,7 @@ export const lesson: ConceptLesson = {
   canNow: "say why symmetric clipping makes odd harmonics and asymmetric adds even ones, and why a hard clip sounds brighter than a soft one",
   readMore: [
     { name: "MIT OpenCourseWare 18.03: Fourier series", href: "https://ocw.mit.edu/courses/18-03sc-differential-equations-fall-2011/pages/unit-iii-fourier-series-and-laplace-transform/" },
-    { name: "OpenStax University Physics 1: Normal modes and harmonics", href: "https://openstax.org/books/university-physics-volume-1/pages/16-6-normal-modes-of-a-standing-sound-wave" },
+    { name: "OpenStax University Physics 1: Normal modes and harmonics", href: "https://openstax.org/books/university-physics-volume-1/pages/17-4-normal-modes-of-a-standing-sound-wave" },
     { name: "All About Circuits, Vol. II: Square wave signals (Fourier)", href: "https://www.allaboutcircuits.com/textbook/alternating-current/chpt-7/square-wave-signals/" },
     { name: "Julius O. Smith, Physical Audio Signal Processing: soft clipping", href: "https://ccrma.stanford.edu/~jos/pasp/Soft_Clipping.html" },
   ],

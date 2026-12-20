@@ -70,7 +70,7 @@ export const lesson: ConceptLesson = {
   readMore: [
     { name: "MIT OpenCourseWare 6.101: Introductory Analog Electronics Laboratory", href: "https://ocw.mit.edu/courses/6-101-introductory-analog-electronics-laboratory-spring-2007/" },
     { name: "MIT OpenCourseWare 6.002: Circuits and Electronics", href: "https://ocw.mit.edu/courses/6-002-circuits-and-electronics-spring-2007/" },
-    { name: "All About Circuits, Vol. III: Amplifier classes and efficiency", href: "https://www.allaboutcircuits.com/textbook/semiconductors/chpt-4/amplifier-class-operation/" },
+    { name: "All About Circuits, Vol. III: Amplifier classes and efficiency", href: "https://www.allaboutcircuits.com/textbook/semiconductors/chpt-4/biasing-techniques-bjt/" },
     { name: "Wikibooks: Electronics / Amplifiers", href: "https://en.wikibooks.org/wiki/Electronics/Amplifiers" },
   ],
 };

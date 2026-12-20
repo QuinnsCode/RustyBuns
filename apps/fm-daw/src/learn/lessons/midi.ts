@@ -72,7 +72,7 @@ export const lesson: ConceptLesson = {
   gear: { say: "Q Keys, the sound wall's MIDI to CV: its MIDI in is the current loop through R1 and U2, an HCPL-0601, into the ATtiny1614's serial in at 31 250 baud, where its firmware reads notes, the clock, start, stop and song position.", href: "/studio.html" },
   canNow: "read a MIDI message bit by bit off the wire, and say why it is sent as a current through light",
   readMore: [
-    { name: "MIDI Association: the MIDI 1.0 specification", href: "https://midi.org/specifications" },
+    { name: "MIDI Association: the MIDI 1.0 specification", href: "https://midi.org/specs" },
     { name: "Wikipedia: MIDI (technical specifications)", href: "https://en.wikipedia.org/wiki/MIDI#Technical_specifications" },
     { name: "Wikipedia: Universal asynchronous receiver-transmitter", href: "https://en.wikipedia.org/wiki/Universal_asynchronous_receiver-transmitter" },
     { name: "Wikipedia: Opto-isolator", href: "https://en.wikipedia.org/wiki/Opto-isolator" },

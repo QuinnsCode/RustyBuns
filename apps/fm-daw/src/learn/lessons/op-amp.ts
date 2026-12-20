@@ -67,6 +67,6 @@ export const lesson: ConceptLesson = {
   readMore: [
     { name: "MIT OpenCourseWare 6.002: Circuits and Electronics (operational amplifiers)", href: "https://ocw.mit.edu/courses/6-002-circuits-and-electronics-spring-2007/" },
     { name: "All About Circuits, Vol. III: Operational amplifiers", href: "https://www.allaboutcircuits.com/textbook/semiconductors/chpt-8/introduction-operational-amplifiers/" },
-    { name: "Texas Instruments: Op Amps for Everyone (free book)", href: "https://www.ti.com/lit/pdf/slod006" },
+    { name: "Texas Instruments: Op Amps for Everyone (free book)", href: "https://web.mit.edu/6.101/www/reference/op_amps_everyone.pdf" },
   ],
 };

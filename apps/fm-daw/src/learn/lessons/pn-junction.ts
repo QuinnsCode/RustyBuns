@@ -65,7 +65,7 @@ export const lesson: ConceptLesson = {
   canNow: "say how a PN junction makes its depletion region and work out its built-in voltage and width",
   readMore: [
     { name: "MIT OpenCourseWare 6.012: Microelectronic Devices and Circuits (the PN junction)", href: "https://ocw.mit.edu/courses/6-012-microelectronic-devices-and-circuits-fall-2005/" },
-    { name: "OpenStax University Physics 3: semiconductor devices", href: "https://openstax.org/books/university-physics-volume-3/pages/9-8-semiconductor-devices" },
+    { name: "OpenStax University Physics 3: semiconductor devices", href: "https://openstax.org/books/university-physics-volume-3/pages/9-7-semiconductor-devices" },
     { name: "PVEducation: formation of a PN junction", href: "https://www.pveducation.org/pvcdrom/pn-junctions/formation-of-a-pn-junction" },
     { name: "LibreTexts: the PN junction (semiconductor devices)", href: "https://eng.libretexts.org/Bookshelves/Electrical_Engineering/Electronics/Semiconductor_Devices_-_Theory_and_Application_(Fiore)" },
   ],

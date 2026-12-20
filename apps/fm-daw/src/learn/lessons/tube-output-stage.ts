@@ -64,6 +64,6 @@ export const lesson: ConceptLesson = {
     { name: "OpenStax University Physics 2: Transformers", href: "https://openstax.org/books/university-physics-volume-2/pages/15-6-transformers" },
     { name: "OpenStax University Physics 2: Self-inductance and inductors", href: "https://openstax.org/books/university-physics-volume-2/pages/14-2-self-inductance-and-inductors" },
     { name: "All About Circuits, Vol. II: Transformers", href: "https://www.allaboutcircuits.com/textbook/alternating-current/chpt-9/mutual-inductance-and-basic-operation/" },
-    { name: "All About Circuits, Vol. III: Electron tubes", href: "https://www.allaboutcircuits.com/textbook/semiconductors/chpt-13/electron-tubes/" },
+    { name: "All About Circuits, Vol. III: Electron tubes", href: "https://www.allaboutcircuits.com/textbook/semiconductors/chpt-13/introduction-electron-tubes/" },
   ],
 };

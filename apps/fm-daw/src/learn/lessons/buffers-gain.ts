@@ -62,7 +62,7 @@ export const lesson: ConceptLesson = {
   canNow: "say why a buffer keeps the treble on a long cable, find the level a source keeps into a load, and add the gains of stages in a row in dB",
   readMore: [
     { name: "MIT OpenCourseWare 6.002: Circuits and Electronics (dependent sources and amplifiers)", href: "https://ocw.mit.edu/courses/6-002-circuits-and-electronics-spring-2007/" },
-    { name: "All About Circuits, Vol. III: Voltage followers", href: "https://www.allaboutcircuits.com/textbook/semiconductors/chpt-8/single-ended-feedback/" },
-    { name: "OpenStax University Physics 2: RLC series circuits and resonance", href: "https://openstax.org/books/university-physics-volume-2/pages/15-4-rlc-series-circuits-with-ac" },
+    { name: "All About Circuits, Vol. III: Voltage followers", href: "https://www.allaboutcircuits.com/textbook/semiconductors/chpt-8/negative-feedback/" },
+    { name: "OpenStax University Physics 2: RLC series circuits and resonance", href: "https://openstax.org/books/university-physics-volume-2/pages/15-5-resonance-in-an-ac-circuit" },
   ],
 };

@@ -62,7 +62,7 @@ export const lesson: ConceptLesson = {
   readMore: [
     { name: "MIT OpenCourseWare 6.002: Circuits and Electronics", href: "https://ocw.mit.edu/courses/6-002-circuits-and-electronics-spring-2007/" },
     { name: "OpenStax University Physics 2: Heat transfer methods", href: "https://openstax.org/books/university-physics-volume-2/pages/1-6-mechanisms-of-heat-transfer" },
-    { name: "All About Circuits, Vol. III: Amplifier classes", href: "https://www.allaboutcircuits.com/textbook/semiconductors/chpt-4/amplifier-class-operation/" },
+    { name: "All About Circuits, Vol. III: Amplifier classes", href: "https://www.allaboutcircuits.com/textbook/semiconductors/chpt-4/biasing-techniques-bjt/" },
     { name: "MIT OpenCourseWare 2.51: Intermediate Heat and Mass Transfer", href: "https://ocw.mit.edu/courses/2-51-intermediate-heat-and-mass-transfer-fall-2008/" },
   ],
 };

@@ -53,7 +53,7 @@ export const lesson: ConceptLesson = {
   gear: { say: "Every diode and transistor in Q Amp's pedals works because of silicon's 1.12 eV gap. The Q Germ fuzz uses germanium, whose 0.66 eV gap lets far more carriers through as it warms: turn its Warm knob and hear the bias move.", href: "/amp.html" },
   canNow: "say why a solid is a metal, an insulator or a semiconductor and work out how rare silicon's free electrons are",
   readMore: [
-    { name: "OpenStax University Physics 3: band theory of solids", href: "https://openstax.org/books/university-physics-volume-3/pages/9-6-band-theory-of-solids" },
+    { name: "OpenStax University Physics 3: band theory of solids", href: "https://openstax.org/books/university-physics-volume-3/pages/9-5-band-theory-of-solids" },
     { name: "MIT OpenCourseWare 3.091: Introduction to Solid-State Chemistry", href: "https://ocw.mit.edu/courses/3-091-introduction-to-solid-state-chemistry-fall-2018/" },
     { name: "PVEducation: intrinsic carrier concentration", href: "https://www.pveducation.org/pvcdrom/pn-junctions/intrinsic-carrier-concentration" },
     { name: "Ioffe Institute: silicon's band structure and data", href: "https://www.ioffe.ru/SVA/NSM/Semicond/Si/bandstr.html" },

@@ -62,7 +62,7 @@ export const lesson: ConceptLesson = {
   canNow: "say what is inside a microcontroller, size an LED's resistor, and explain a key matrix and its diodes",
   readMore: [
     { name: "MIT OpenCourseWare 6.004: Computation Structures", href: "https://ocw.mit.edu/courses/6-004-computation-structures-spring-2017/" },
-    { name: "MIT OpenCourseWare 6.115: Microcomputer Project Laboratory", href: "https://ocw.mit.edu/courses/6-115-microcomputer-project-laboratory-spring-2008/" },
+    { name: "MIT 6.115: Microcomputer Project Laboratory (the class's own site)", href: "https://ee6115b.mit.edu/" },
     { name: "Microchip: ATtiny1614 product page and data sheet", href: "https://www.microchip.com/en-us/product/ATtiny1614" },
     { name: "Wikipedia: Keyboard matrix circuit", href: "https://en.wikipedia.org/wiki/Keyboard_matrix_circuit" },
   ],
