@@ -16,8 +16,8 @@ const ROOMS = JSON.stringify([
   { room: "friday-efgh", name: "Friday night with the whole band", studio: "console-room", mine: false, at: 2 },
   { room: "beats-ijkl", name: "Beats", studio: "live-room", mine: true, at: 1 },
 ]);
-/** Is the middle of `e` really `e` (or inside it), not something drawn over it or a place it is cut off? */
-const SEEN = `const seen = (e) => { const r = e.getBoundingClientRect(), at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return r.width > 20 && !!at && (e === at || e.contains(at)); };`;
+/** "seen" when the middle of `e` really is `e` (or inside it); else where it is and what is there instead: something drawn over it, or nothing (off the screen). */
+const SEEN = `const seen = (e) => { const r = e.getBoundingClientRect(), at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return r.width > 20 && !!at && (e === at || e.contains(at)) ? "seen" : [r.left, r.top, r.width, r.height].map(Math.round).join() + " under " + (at ? at.tagName + "#" + at.id + "." + at.className : "nothing"); };`;
 
 for (const size of [{ name: "phone", w: 390, h: 844, mobile: true }, { name: "laptop", w: 1440, h: 900, mobile: false }]) {
   test.skipIf(!hasChrome)(`${size.name}: the lobby's rooms can be read and starred, and the menu's room list is all there`, async () => {
@@ -29,21 +29,21 @@ for (const size of [{ name: "phone", w: 390, h: 844, mobile: true }, { name: "la
     await load(chrome.cdp, tab, jam, 0);
     await waitFor(tab, "the lobby's rooms", `!!window.qjam && !document.getElementById("menu").hasAttribute("data-wait") && document.querySelectorAll("#rooms .home-star").length === 3`, 60_000);
 
-    const cards = await tab.eval<{ name: string; seen: boolean; starIn: boolean; starW: number; clear: boolean }[]>(`(() => { ${SEEN}
+    const cards = await tab.eval<{ name: string; nameIs: string; labelIs: string; starIn: boolean; starW: number; clear: boolean }[]>(`(() => { ${SEEN}
       return [...document.querySelectorAll("#rooms > li")].map((li) => {
         li.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
         const name = li.querySelector("a span"), n = name.getBoundingClientRect(), s = li.querySelector(".home-star").getBoundingClientRect(), c = li.getBoundingClientRect();
-        return { name: name.textContent, seen: seen(name) && seen(li.querySelector("a small")), starIn: s.left >= c.left && s.right <= c.right && s.bottom <= c.bottom, starW: s.width, clear: n.right <= s.left };
+        return { name: name.textContent, nameIs: seen(name), labelIs: seen(li.querySelector("a small")), starIn: s.left >= c.left && s.right <= c.right && s.bottom <= c.bottom, starW: s.width, clear: n.right <= s.left };
       }); })()`);
     expect(cards.map((c) => c.name)).toEqual(["Dunes", "Friday night with the whole band", "Beats"]);
-    for (const c of cards) expect(c).toEqual({ name: c.name, seen: true, starIn: true, starW: 44, clear: true });
+    for (const c of cards) expect(c).toEqual({ name: c.name, nameIs: "seen", labelIs: "seen", starIn: true, starW: 44, clear: true });
 
     // however many rooms, the row scrolls in its card: Make a room is all on the screen
-    expect(await tab.eval<boolean>(`(() => { ${SEEN} const b = document.querySelector("#make button"), r = b.getBoundingClientRect(), m = document.getElementById("menu").getBoundingClientRect(); return seen(b) && r.right <= m.right; })()`)).toBe(true);
+    expect(await tab.eval<{ button: string; inside: boolean }>(`(() => { ${SEEN} const b = document.querySelector("#make button"), r = b.getBoundingClientRect(), m = document.getElementById("menu").getBoundingClientRect(); return { button: seen(b), inside: r.right <= m.right }; })()`)).toEqual({ button: "seen", inside: true });
 
     await tab.eval(`(document.querySelector(".qs-logo-menu").click(), document.querySelector("#qs-way [aria-current]").click(), 1)`);
-    const list = await tab.eval<{ to: string; seen: boolean }[]>(`(() => { ${SEEN} return [...document.querySelectorAll("#qs-way a")].map((a) => ({ to: a.dataset.to, seen: seen(a) })); })()`);
+    const list = await tab.eval<{ to: string; is: string }[]>(`(() => { ${SEEN} return [...document.querySelectorAll("#qs-way a")].map((a) => ({ to: a.dataset.to, is: seen(a) })); })()`);
     expect(list.length).toBeGreaterThan(5);
-    expect(list.filter((l) => !l.seen)).toEqual([]);
+    expect(list.filter((l) => l.is !== "seen")).toEqual([]);
   });
 }
