@@ -907,6 +907,8 @@ def girder(s):
             a = s["modules"]["size"] * (0.5 + rand.random() * 0.5)
             d = s["modules"]["size"] * (0.4 + rand.random() * 0.6)
             mat = "ochre" if rand.random() < 0.3 else ("plate" if rand.random() < 0.4 else "rust")
+            # Never further out than the sheet's overall size allows.
+            d = min(d, (s["height"] - r["high"]) / 2 if face < 2 else (s["beam"] - r["wide"]) / 2)
             if face < 2:
                 y = (1 if face else -1) * (r["high"] / 2 + d / 2)
                 box(M, mat, (x, y, (rand.random() - 0.5) * (r["wide"] - a) * 0.8), (ln, d, a))
@@ -942,8 +944,8 @@ def girder(s):
             for i in range(s["bridge"]["windows"]):
                 z = -bwid * 0.36 + bwid * 0.72 * i / max(1, s["bridge"]["windows"] - 1)
                 box(M, "glow-lamp", (bx + bl * 0.88 / 2 + 1.5, by + bh * 0.15, z), (1.5, 7, 6))
-            cyl(M, "iron", V(bx - bl * 0.3, by + bh / 2, 0), V(bx - bl * 0.3, by + bh / 2 + bh * 1.4, 0), 2.5, 5, smooth=False)
-            octa(M, "glow-red", (bx - bl * 0.3, by + bh / 2 + bh * 1.4 + 3, 0), 3)
+            cyl(M, "iron", V(bx - bl * 0.3, by + bh / 2, 0), V(bx - bl * 0.3, by + bh / 2 + bh * 0.4, 0), 2.5, 5, smooth=False)
+            octa(M, "glow-red", (bx - bl * 0.3, by + bh / 2 + bh * 0.4 + 3, 0), 3)
         return M
 
     def guns(lo):

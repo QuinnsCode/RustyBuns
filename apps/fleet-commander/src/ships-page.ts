@@ -83,7 +83,7 @@ function show(id = now.id, view: View = now.view) {
 
 function state() {
   let meshes = 0, triangles = 0;
-  shown?.traverseVisible((o) => { if (o instanceof THREE.Mesh) { meshes++; triangles += o.geometry.getAttribute("position").count / 3; } });
+  shown?.traverseVisible((o) => { if (o instanceof THREE.Mesh) { meshes++; triangles += (o.geometry.index ?? o.geometry.getAttribute("position")).count / 3; } });
   const kind = now.id.split("~")[0]!;
   const from: string = shown?.userData.from ?? "sheet";
   return { ...now, from, sheets: Object.keys(SHEETS), craft: CRAFT.map(craftId), pieces: isShip(kind) ? shipPieces(kind as ShipKind).map((p) => p.name) : [], meshes, triangles: Math.round(triangles) };

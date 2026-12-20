@@ -13,14 +13,25 @@ type Hull = { near: THREE.Object3D; far: THREE.Object3D };
 /** Where a hull's GLB is served. */
 export const hullUrl = (kind: ShipKind, base: string = import.meta.env?.BASE_URL ?? "/") => `${base}ships/${kind}.glb`;
 
-/** A GLB's two levels, each mesh flagged lit or not by its material. Throws when either level is missing. */
+/** A lit material in its own flat colour. Blender's glow strength has no bloom to go to here: it would clip every drive
+ *  to white, and the colour is what says whose ship it is. */
+const flat = (m: THREE.MeshStandardMaterial) => new THREE.MeshBasicMaterial({ name: m.name, color: m.emissive });
+
+/** A GLB's two levels, each lit mesh flagged and in its flat colour. Throws when either level is missing. */
 export async function parseHull(bytes: ArrayBuffer, loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)): Promise<Hull> {
   const { scene } = await loader.parseAsync(bytes, "");
   const near = scene.getObjectByName("near"), far = scene.getObjectByName("far");
   if (!near || !far) throw new Error(`a hull GLB needs objects named near and far, and has ${scene.children.map((c) => c.name).join(", ")}`);
+  const glows = new Map<string, THREE.MeshBasicMaterial>();
   for (const level of [near, far]) {
     level.position.set(0, 0, 0);
-    level.traverse((o) => { if (o instanceof THREE.Mesh) o.userData.engine = !Array.isArray(o.material) && o.material.name.startsWith("glow-"); });
+    level.traverse((o) => {
+      if (!(o instanceof THREE.Mesh) || !(o.material instanceof THREE.MeshStandardMaterial) || !o.material.name.startsWith("glow-")) return;
+      const lit = glows.get(o.material.name) ?? flat(o.material);
+      glows.set(lit.name, lit);
+      o.material = lit;
+      o.userData.engine = true;
+    });
   }
   return { near, far };
 }
