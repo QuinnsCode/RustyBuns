@@ -393,7 +393,8 @@ function onPhase(v: View) {
   const you = v.round?.you;
   if (coachable && you?.role === "camper" && (v.phase === "drop" || v.phase === "hide")) coach.start();
   if (v.phase === "drop") note(you?.role === "ranger" ? "You're a ranger this round. Campers are picking where to drop." : "Pick where to drop in: click the map.", 4000);
-  if (v.phase === "hide") { controls.clearPresses(); note(you?.role === "camper" ? (v.mode === "props" ? "Find somewhere to hide! E next to a bush, boulder or log turns you into one." : "Find somewhere to hide! C to crouch in a bush.") : "Counting at the ranger station…", 3500); }
+  // A ranger's count is the cabin card's alone.
+  if (v.phase === "hide") { controls.clearPresses(); if (you?.role === "camper") note(v.mode === "props" ? "Find somewhere to hide! E next to a bush, boulder or log turns you into one." : "Find somewhere to hide! C to crouch in a bush.", 3500); }
   if (v.phase === "hunt") note(you?.role === "ranger" ? "Go find them! Q to call out, M for the radio." : "Here come the rangers. Stay still, stay quiet.", 3500);
   if (v.phase !== "hide" && v.phase !== "hunt") controls.release();
   // Once a quick match is under way it's an ordinary room, with settings back in the lobby.
@@ -765,8 +766,12 @@ function hud(v: View, z: Zone, now: number) {
   $("zone-name").textContent = z.data.name;
   const sky = r.weather ? describe(r.weather) : r.sky.tod[0].toUpperCase() + r.sky.tod.slice(1);
   if ($("sky").textContent !== sky) $("sky").textContent = sky;
+  // A ranger in the cabin reads the count on the cabin card, so the bar keeps only the zone and the weather (#8147).
+  const inCabin = ranger && v.phase === "hide";
+  $("phase").hidden = inCabin;
   $("phase").textContent = v.phase === "hide" ? "Hiding" : v.phase === "hunt" ? "The hunt" : v.phase === "results" ? "Round over" : "";
   const clock = $("clock");
+  clock.hidden = inCabin;
   clock.textContent = `${Math.floor(left / 60000)}:${String(Math.floor(left / 1000) % 60).padStart(2, "0")}`;
   clock.classList.toggle("low", v.phase === "hunt" && left < 20000);
 
@@ -815,7 +820,7 @@ function hud(v: View, z: Zone, now: number) {
   $("crosshair").hidden = !body;
   $("clickme").hidden = !body || controls.locked || mapOpen;
   const cabin = $("cabin");
-  cabin.hidden = !(ranger && v.phase === "hide");
+  cabin.hidden = !inCabin;
   if (!cabin.hidden) {
     const html = `Counting to ${HUNT.hideSecs}… ${Math.ceil(left / 1000)}<small>Campers are hiding round ${esc(z.data.name)}.</small>`;
     if (cabin.innerHTML !== html) cabin.innerHTML = html;

@@ -150,13 +150,13 @@ export class Crew {
   leave(id: string) {
     // The DJ walking out frees the seat; what was playing plays on.
     if (this.dj === id) this.dj = null;
+    const was = this.mates.get(id);
     this.mates.delete(id);
     for (const [k, ids] of this.hands) {
       const rest = ids.filter((h) => h !== id);
       if (rest.length) this.hands.set(k, rest); else this.hands.delete(k);
     }
     // A cable end in their hand drops at their feet.
-    const was = this.mates.get(id);
     for (const w of this.wires.values()) for (const e of ["a", "b"] as const) {
       if (w[e].at === "hand" && w[e].hand === id) { w[e] = { at: "loose", x: was?.x ?? 0, y: 0, z: was?.z ?? 0 }; w.n++; }
     }

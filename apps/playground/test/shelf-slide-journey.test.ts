@@ -176,3 +176,21 @@ test.skipIf(!hasChrome)("the first aisle is every app in the owner's order, and 
     expect(wall.rows, `${w}: stacked in rows`).toBeGreaterThan(3);
   }
 });
+
+// A tap on bare shelf stops at the unit: it never turns over a tape round its back, in the next aisle (#8031). The Games aisle,
+// at a phone: every tape a tap anywhere on its left shelf turns over is one of its own.
+test.skipIf(!hasChrome)("on a phone, a tap on a shelf only turns over that aisle's own tapes, never one round the back of the unit", async () => {
+  const W = 390, H = 844;
+  const tab = await store(W, H);
+  const games = await tab.eval<string[]>(`window.__stock.find((s) => s.sign.join(" ").trim() === "Games").apps.map((a) => a.name)`);
+  await tab.eval(`(document.getElementById("walk-in").click(), 1)`);
+  await until(tab, `document.querySelector(".walk-ui")?.getAttribute("data-at") === "walkway"`, "out on the walkway", 20_000);
+  for (let i = 0; i < 8 && (await tab.eval<Bar>(BAR)).here !== "Games"; i++) await tab.eval(`(document.getElementById("walk-right").click(), 1)`);
+  expect((await tab.eval<Bar>(BAR)).here).toBe("Games");
+  await tab.eval(`(document.getElementById("walk-here").click(), 1)`);
+  await until(tab, `document.getElementById("walk-here").textContent === "Games, left shelf"`, "at the Games left shelf", 20_000);
+  await tab.eval("new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(1))))");
+  const turned = await tapAcross(tab, W, H);
+  expect(turned.length).toBeGreaterThan(0);
+  expect(turned.filter((t) => !games.includes(t))).toEqual([]);
+});
