@@ -42,13 +42,13 @@ def clamp(v, a, b):
 # (sRGB, roughness, metallic); glows are (sRGB, strength).
 LOOK = {
     "navy": {
-        "hull": ((0xB7, 0xBF, 0xCB), 0.42, 0.55), "plate": ((0x93, 0x9C, 0xA9), 0.5, 0.5),
-        "dark": ((0x2B, 0x31, 0x3B), 0.55, 0.65), "accent": ((0x1E, 0x40, 0x86), 0.38, 0.35),
-        "trim": ((0xE4, 0xE8, 0xEE), 0.35, 0.3),
+        "hull": ((0xB7, 0xBF, 0xCB), 0.5, 0.25), "plate": ((0x9C, 0xA5, 0xB2), 0.55, 0.2),
+        "dark": ((0x3A, 0x41, 0x4C), 0.6, 0.3), "accent": ((0x22, 0x4C, 0xA0), 0.45, 0.15),
+        "trim": ((0xE4, 0xE8, 0xEE), 0.45, 0.1),
     },
     "rim": {
-        "rust": ((0x80, 0x4C, 0x2C), 0.82, 0.35), "ochre": ((0xB4, 0x80, 0x3A), 0.72, 0.3),
-        "iron": ((0x30, 0x28, 0x23), 0.75, 0.6), "plate": ((0x62, 0x5B, 0x52), 0.7, 0.5),
+        "rust": ((0x80, 0x4C, 0x2C), 0.82, 0.2), "ochre": ((0xB4, 0x80, 0x3A), 0.72, 0.15),
+        "iron": ((0x36, 0x2E, 0x28), 0.78, 0.3), "plate": ((0x6A, 0x63, 0x5A), 0.72, 0.25),
         "accent": ((0x93, 0x24, 0x18), 0.62, 0.2),
     },
 }
@@ -398,11 +398,11 @@ def livery(s, w, rand):
     M = Mesh()
     L = w.nose - w.stern
     # A chevron pointing at the nose, the bold one in the side's blue and a thin white one behind it.
-    for back, wide, mat in ((0.14, 0.022, "accent"), (0.18, 0.008, "trim")):
+    for back, wide, mat in ((0.12, 0.04, "accent"), (0.175, 0.012, "trim")):
         x0 = w.nose - L * back
-        xe = x0 - L * 0.1
+        xe = x0 - L * 0.2
         for side in (1, -1):
-            deck_ribbon(M, mat, w, (x0, 0), (xe, side * w.half(xe) * 0.78), L * wide, lift=0.8, n=10)
+            deck_ribbon(M, mat, w, (x0, 0), (xe, side * (w.half(xe) - L * wide * 0.7)), L * wide, lift=0.8 + wide * 20, n=12)
     deck_ribbon(M, "trim", w, (w.nose - L * 0.06, 0), (w.stern + L * 0.12, 0), L * 0.006, lift=0.9, n=16)
     # Panel lines: across the deck at a pitch, and down it at fixed shares of the half beam.
     pitch = L / 11
