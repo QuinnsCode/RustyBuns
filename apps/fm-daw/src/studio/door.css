@@ -51,6 +51,15 @@
 #menu .cards > li.none { flex-basis: 100%; background: none; border: 0; padding: 0; }
 #menu #invites > li > a { border-color: var(--hot); }
 #menu .cards button { width: 100%; justify-content: center; }
+/* the rows scroll inside the card: without this a long one widens the lobby and cuts Make a room off on a phone */
+#door-lobby { min-width: 0; }
+/* a room's card: its name over Yours or Joined, the whole card the link, and its home star (home-star.ts) in the corner */
+#menu #rooms > li:has(> .home-cell) { padding: 0; background: none; border: 0; }
+#menu #rooms .home-cell > a { flex-direction: column; align-items: flex-start; gap: 6px; padding-right: 54px; background: var(--well); }
+#menu #rooms .home-cell > a > span { max-width: 100%; }
+#menu #rooms .home-star { width: 44px; min-height: 44px; top: 4px; right: 4px; padding: 0; border-color: transparent; background: none; color: var(--dim); }
+#menu #rooms .home-star:is(:hover, :focus-visible) { color: var(--ink); border-color: var(--line); }
+#menu #rooms .home-star[aria-pressed="true"] { color: var(--hot); }
 @media (max-width: 480px) { #menu .cards > li { flex-basis: 150px; } }
 /* a button the page hides stays hidden, whatever its own display (.ghost is inline-flex) */
 #menu [hidden] { display: none !important; }

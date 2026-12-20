@@ -2297,7 +2297,7 @@ function door() {
     a.href = inviteLink(location.origin, r.room, r.studio, r.name);
     t.textContent = r.name || r.room;
     m.textContent = r.mine ? "Yours" : "Joined";
-    a.append(t, m); li.append(withStar(a, homeStar(r.studio, studios().find((x) => x.id === r.studio)?.name ?? r.studio, door))); list.append(li);
+    a.append(t, m); li.append(withStar(a, homeStar(r.studio, studios().find((x) => x.id === r.studio)?.name ?? r.studio, door), true)); list.append(li);
   }
   if (!here) keepDoor(out ? "out" : signedIn() ? "lobby" : "guest", rooms.length);
 }
