@@ -62,7 +62,7 @@ export const lesson: ConceptLesson = {
   canNow: "use Shockley's equation to find a diode's drop, its slope resistance and where a clipper cuts the wave",
   readMore: [
     { name: "MIT OpenCourseWare 6.012: Microelectronic Devices and Circuits (the diode's I-V)", href: "https://ocw.mit.edu/courses/6-012-microelectronic-devices-and-circuits-fall-2005/" },
-    { name: "OpenStax University Physics 3: semiconductor devices", href: "https://openstax.org/books/university-physics-volume-3/pages/9-8-semiconductor-devices" },
+    { name: "OpenStax University Physics 3: semiconductor devices", href: "https://openstax.org/books/university-physics-volume-3/pages/9-7-semiconductor-devices" },
     { name: "PVEducation: the diode equation", href: "https://www.pveducation.org/pvcdrom/pn-junctions/diode-equation" },
     { name: "LibreTexts: Semiconductor Devices, Theory and Application (diodes)", href: "https://eng.libretexts.org/Bookshelves/Electrical_Engineering/Electronics/Semiconductor_Devices_-_Theory_and_Application_(Fiore)" },
   ],

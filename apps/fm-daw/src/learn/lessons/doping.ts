@@ -54,7 +54,7 @@ export const lesson: ConceptLesson = {
   gear: { say: "Every diode, transistor and op-amp in Q Amp's pedals is doped silicon: N and P regions side by side. The clipping diodes D1 and D2 on the drive pedal's board are the simplest: one N region and one P region.", href: "/amp.html" },
   canNow: "say how donors and acceptors make N and P type silicon and work out its carriers and conductivity",
   readMore: [
-    { name: "OpenStax University Physics 3: semiconductors and doping", href: "https://openstax.org/books/university-physics-volume-3/pages/9-7-semiconductors-and-doping" },
+    { name: "OpenStax University Physics 3: semiconductors and doping", href: "https://openstax.org/books/university-physics-volume-3/pages/9-6-semiconductors-and-doping" },
     { name: "MIT OpenCourseWare 6.012: Microelectronic Devices and Circuits", href: "https://ocw.mit.edu/courses/6-012-microelectronic-devices-and-circuits-fall-2005/" },
     { name: "PVEducation: doping", href: "https://www.pveducation.org/pvcdrom/pn-junctions/doping" },
     { name: "Ioffe Institute: silicon's electrical properties (mobility)", href: "https://www.ioffe.ru/SVA/NSM/Semicond/Si/electric.html" },

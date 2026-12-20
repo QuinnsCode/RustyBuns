@@ -58,8 +58,8 @@ export const lesson: ConceptLesson = {
   canNow: "say how a gate voltage makes a channel, find a MOSFET's drain current, and say why a FET input barely loads a pickup",
   readMore: [
     { name: "MIT OpenCourseWare 6.012: Microelectronic Devices and Circuits", href: "https://ocw.mit.edu/courses/6-012-microelectronic-devices-and-circuits-fall-2005/" },
-    { name: "All About Circuits, Vol. III: Insulated-gate field-effect transistors", href: "https://www.allaboutcircuits.com/textbook/semiconductors/chpt-7/insulated-gate-field-effect-transistors-mosfet/" },
-    { name: "All About Circuits, Vol. III: Junction field-effect transistors", href: "https://www.allaboutcircuits.com/textbook/semiconductors/chpt-5/junction-field-effect-transistors/" },
+    { name: "All About Circuits, Vol. III: Insulated-gate field-effect transistors", href: "https://www.allaboutcircuits.com/textbook/semiconductors/chpt-6/insulated-gate-field-effect-transistors-igfet/" },
+    { name: "All About Circuits, Vol. III: Junction field-effect transistors", href: "https://www.allaboutcircuits.com/textbook/semiconductors/chpt-5/junction-field-effect-transistors-jfet/" },
     { name: "LibreTexts: Semiconductor Devices (FET chapters)", href: "https://eng.libretexts.org/Bookshelves/Electrical_Engineering/Electronics/Semiconductor_Devices_-_Theory_and_Application_(Fiore)" },
   ],
 };

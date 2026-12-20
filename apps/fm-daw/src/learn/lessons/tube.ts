@@ -62,7 +62,7 @@ export const lesson: ConceptLesson = {
   readMore: [
     { name: "OpenStax University Physics 3: The photoelectric effect (work function)", href: "https://openstax.org/books/university-physics-volume-3/pages/6-2-photoelectric-effect" },
     { name: "MIT OpenCourseWare 8.02: Electricity and Magnetism", href: "https://ocw.mit.edu/courses/8-02-physics-ii-electricity-and-magnetism-spring-2007/" },
-    { name: "All About Circuits, Vol. III: Electron tubes", href: "https://www.allaboutcircuits.com/textbook/semiconductors/chpt-13/electron-tubes/" },
+    { name: "All About Circuits, Vol. III: Electron tubes", href: "https://www.allaboutcircuits.com/textbook/semiconductors/chpt-13/introduction-electron-tubes/" },
     { name: "Wikibooks: Electronics / Vacuum tubes", href: "https://en.wikibooks.org/wiki/Electronics/Vacuum_Tubes" },
   ],
 };

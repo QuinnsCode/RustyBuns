@@ -60,7 +60,7 @@ export const lesson: ConceptLesson = {
   readMore: [
     { name: "MIT OpenCourseWare 6.012: Microelectronic Devices and Circuits", href: "https://ocw.mit.edu/courses/6-012-microelectronic-devices-and-circuits-fall-2005/" },
     { name: "LibreTexts: Semiconductor Devices (BJT chapter)", href: "https://eng.libretexts.org/Bookshelves/Electrical_Engineering/Electronics/Semiconductor_Devices_-_Theory_and_Application_(Fiore)" },
-    { name: "All About Circuits, Vol. III: Bipolar Junction Transistors", href: "https://www.allaboutcircuits.com/textbook/semiconductors/chpt-4/bipolar-junction-transistors/" },
+    { name: "All About Circuits, Vol. III: Bipolar Junction Transistors", href: "https://www.allaboutcircuits.com/textbook/semiconductors/chpt-4/bipolar-junction-transistors-bjt/" },
     { name: "OpenStax University Physics 3: Semiconductor devices", href: "https://openstax.org/books/university-physics-volume-3/pages/9-7-semiconductor-devices" },
   ],
 };

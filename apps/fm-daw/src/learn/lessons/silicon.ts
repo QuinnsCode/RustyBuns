@@ -51,7 +51,7 @@ export const lesson: ConceptLesson = {
   gear: { say: "Q Germ is our germanium fuzz; every other pedal and the amp in Q Amp is silicon. Its board view shows the two germanium transistors that make it drift with the room.", href: "/amp.html" },
   canNow: "say how silicon's atoms bond and why most parts are silicon, and work out its lattice numbers",
   readMore: [
-    { name: "OpenStax University Physics 3: semiconductors and doping", href: "https://openstax.org/books/university-physics-volume-3/pages/9-7-semiconductors-and-doping" },
+    { name: "OpenStax University Physics 3: semiconductors and doping", href: "https://openstax.org/books/university-physics-volume-3/pages/9-6-semiconductors-and-doping" },
     { name: "OpenStax Chemistry 2e: the structure of solids (unit cells)", href: "https://openstax.org/books/chemistry-2e/pages/10-6-lattice-structures-in-crystalline-solids" },
     { name: "MIT OpenCourseWare 6.012: Microelectronic Devices and Circuits", href: "https://ocw.mit.edu/courses/6-012-microelectronic-devices-and-circuits-fall-2005/" },
     { name: "Ioffe Institute: silicon's basic data", href: "https://www.ioffe.ru/SVA/NSM/Semicond/Si/basic.html" },

@@ -60,8 +60,8 @@ export const lesson: ConceptLesson = {
   gear: { say: "Q Keys, the sound wall's MIDI to CV: its firmware takes MIDI in, keeps the keys held, counts the clock and writes its DAC. It is built with avr-gcc and written to the chip over UPDI.", href: "/studio.html" },
   canNow: "follow a key press from the switch to the note, and work out its latency",
   readMore: [
-    { name: "MIT OpenCourseWare 6.115: Microcomputer Project Laboratory", href: "https://ocw.mit.edu/courses/6-115-microcomputer-project-laboratory-spring-2008/" },
-    { name: "MIDI Association: the MIDI 1.0 specification", href: "https://midi.org/specifications" },
+    { name: "MIT 6.115: Microcomputer Project Laboratory (the class's own site)", href: "https://ee6115b.mit.edu/" },
+    { name: "MIDI Association: the MIDI 1.0 specification", href: "https://midi.org/specs" },
     { name: "Wikipedia: Switch (contact bounce)", href: "https://en.wikipedia.org/wiki/Switch#Contact_bounce" },
     { name: "Wikipedia: Firmware", href: "https://en.wikipedia.org/wiki/Firmware" },
   ],
