@@ -23,7 +23,7 @@ export interface Sector {
   weigh?: string;
   /** The lane's one way in for someone new: two or three words, an icon, and where it lands. */
   start: { say: string; href: string; icon: string; fork?: { host: string; join: string; icon: string } };
-  /** More of this lane is on the way: its card ends on a greyed "… soon" line, and this says what is coming. */
+  /** More of this lane is on the way: its card ends on a greyed "More soon!" line, and this says what is coming. */
   soon?: string;
 }
 
@@ -43,7 +43,7 @@ export const SECTORS: readonly Sector[] = [
   // the owner's copy (#6527): Studio's line is a console prompt whose last word rolls through what you build, each word
   // opening the app that builds it; `line` is the one still sentence a screen reader gets
   { id: "studio", word: "Studio", tag: "Build your sound and jam it with friends.", line: "Build your set, speaker, signal, pedal, song or plugin.", rolls: [["set", "instruments"], ["speaker", "speakers"], ["signal", "planner"], ["pedal", "amps"], ["song", "daw"], ["plugin", "builder"]], start: { say: "Walk in and play", href: STUDIO_START, icon: PIANO } },
-  { id: "event", word: "Event", tag: "Take it live for a crowd.", line: "Take your studio pieces to a 3D hangout and experience the sound and the worlds.", weigh: "experience", start: { say: "Host or join", href: "/rooms.html#party", icon: TICKET, fork: { host: "Host", join: "Join", icon: LOG_IN } }, soon: "More is on the way" },
+  { id: "event", word: "Event", tag: "Take it live for a crowd.", line: "Take your studio pieces to a 3D hangout and experience the sound and the worlds.", weigh: "experience", start: { say: "Host or join", href: "/rooms.html#party", icon: TICKET, fork: { host: "Host", join: "Join", icon: LOG_IN } }, soon: "Hang out online, make events, and combine them into festivals." },
 ];
 
 /** Each lane's colour, on the front door and the level select: steps of the house main colour and accent (src/scheme.ts),
@@ -60,7 +60,7 @@ export interface Lesson { id: string; name: string; does: string; href: string; 
  *  out), the four that bring a kit in the studio room (`/jam.html?lesson=`); the five on the tools each run on that tool's
  *  own page, signed out. The teacher's page (`/course.html`, src/course-page.ts) prints this list. */
 export const LESSON_GROUPS: readonly { say: string; lessons: readonly Lesson[] }[] = [
-  { say: "At the gear wall", lessons: [
+  { say: "Learn real gear", lessons: [
     { id: "guitar", name: "Guitar to amp", does: "Guitar to pedal to amp to its cab, with the gain set so it doesn't fizz.", href: "/studio.html?lesson=guitar", on: "learn", signIn: false, minutes: 10,
       learn: ["How sound goes from a guitar to a speaker", "What a pedal, an amp and a cab do", "What gain is, and why too much makes fizz"], canNow: "connect a guitar through a pedal to an amp and set its gain" },
     { id: "signal", name: "Follow the signal", does: "Put two pedals in a row and follow the sound from the guitar to the speaker.", href: "/studio.html?lesson=signal", on: "learn", signIn: false, minutes: 10,
@@ -78,7 +78,7 @@ export const LESSON_GROUPS: readonly { say: string; lessons: readonly Lesson[] }
     { id: "voice", name: "Patch a synth", does: "On the sound wall: connect an oscillator, a filter and a level to the output.", href: "/jam.html?lesson=voice", on: "learn", signIn: false, minutes: 10,
       learn: ["The parts of a synth voice: oscillator, filter, level", "How to patch them in order"], canNow: "patch a simple synth voice" },
   ] },
-  { say: "On the tools", lessons: [
+  { say: "Learn the sound software tools", lessons: [
     { id: "amp", name: "Dial in an amp", does: "Set a clean amp, push it with a drive pedal, and add an echo after it.", href: "/amp.html?lesson=amp", on: "amps", signIn: false, minutes: 10,
       learn: ["How to set a clean amp", "Why a drive pedal goes before the amp", "Why an echo goes after it"], canNow: "build a guitar sound with an amp and two pedals" },
     { id: "build", name: "Swap a circuit part", does: "Open a drive pedal's board, swap two parts, and hear what changes.", href: "/amp.html?lesson=build", on: "builder", signIn: false, minutes: 10,
@@ -192,7 +192,7 @@ export const PATHS: readonly Path[] = [
     icon: '<path d="M2 10v3"/><path d="M6 6v11"/><path d="M10 3v18"/><path d="M14 8v7"/><path d="M18 5v13"/><path d="M22 10v3"/>',
   },
   {
-    id: "instruments", sector: "studio", name: "Q Instruments", features: "Two decks and a mixer · sync, cue, loop, scratch", does: "Two decks and a mixer with demo tracks on them: sync, cue, loop, scratch.",
+    id: "instruments", sector: "studio", name: "Q2Decks", features: "Two decks and a mixer · sync, cue, loop, scratch", does: "Two decks and a mixer with demo tracks on them: sync, cue, loop, scratch.",
     href: "/decks.html", first: "The decks with the demo tracks", signIn: false,
     icon: '<circle cx="12" cy="12" r="10"/><path d="M6 12c0-1.7.7-3.2 1.8-4.2"/><circle cx="12" cy="12" r="2"/><path d="M18 12c0 1.7-.7 3.2-1.8 4.2"/>',
   },
@@ -295,7 +295,7 @@ export const FLOWS: readonly Flow[] = [
 export type Opens = "designs" | "pedals" | "stacks" | "sets";
 /** The newest saved id of each kind, signed in. */
 export type Newest = Partial<Record<Opens, string | null>>;
-/** A flow step's tool that can open one of your saved things: the Event Planner a room, Q Amps a board, Speakers a stack, Q Instruments a set. */
+/** A flow step's tool that can open one of your saved things: the Event Planner a room, Q Amps a board, Speakers a stack, Q2Decks a set. */
 const DESIGN_OPENS: Partial<Record<PathId, { kind: Opens; href: (id: string) => string }>> = {
   planner: { kind: "designs", href: (id) => `/rooms.html?design=${encodeURIComponent(id)}` },
   amps: { kind: "pedals", href: (id) => `/amp.html?board=${encodeURIComponent(id)}` },
@@ -334,5 +334,5 @@ export const DEMOS: readonly { id: string; say: string; path: PathId }[] = [
 
 /** A path by its id. */
 export const pathOf = (id: PathId): Path => PATHS.find((p) => p.id === id)!;
-/** Where one of your saved things opens: the tool that made it, at it (the Event Planner a room, Q Amps a board, Speakers a stack, Q Instruments a set). */
+/** Where one of your saved things opens: the tool that made it, at it (the Event Planner a room, Q Amps a board, Speakers a stack, Q2Decks a set). */
 export const savedHref = (path: PathId, id: string): string => DESIGN_OPENS[path]?.href(id) ?? pathOf(path).href;

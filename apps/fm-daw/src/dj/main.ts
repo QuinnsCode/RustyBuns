@@ -62,7 +62,7 @@ function start(): DecksPanel {
 }
 document.querySelector("#start button")?.addEventListener("click", () => void start());
 
-/** Q Instruments' lesson (lesson.ts), read from the decks' own state a few times a second; the cap button in the corner
+/** Q2Decks' lesson (lesson.ts), read from the decks' own state a few times a second; the cap button in the corner
  *  (which opens the decks, a press being the gesture audio wants) or ?lesson=mix starts it. */
 const watch = watchDecks();
 const lesson = new PageLesson(MIX_LESSON, () => watch(decksNow(panel ? panel.decks.state() : null)));
@@ -75,7 +75,7 @@ const mx = () => panel?.decks.mixer;
 const harness = {
   /** Open the decks with the demo tracks (the probe has no gesture; headless Chrome lets audio start anyway). */
   start: () => { start(); return harness.state(); },
-  /** Q Instruments' lesson (lesson.ts): "mix" starts it, null leaves it; then the lesson as it stands. */
+  /** Q2Decks' lesson (lesson.ts): "mix" starts it, null leaves it; then the lesson as it stands. */
   lesson: (id?: string | null) => { if (id === null) lesson.leave(); else if (id === MIX_LESSON.id) lesson.start(); lessonCard.frame(); return { lesson: lesson.state(), finished: lesson.finished }; },
   /** The decks, the mixer (mixer.ts's MixerState), what its meters read now (0 to 1), the players' jogs and the close-up's zoom. */
   state: () => {
