@@ -312,7 +312,9 @@ function clickJack(id: string, name: string): string | null {
 const label = (id: string, jack: string) => { const m = rack.modules.find((x) => x.id === id), p = m && PANELS.find((q) => q.id === m.kind); return `${p?.name ?? id} ${p?.jacks.find((j) => j.name === jack)?.label ?? jack}`; };
 
 // ---- keys: Delete takes the picked module out, Escape lets go, the letter row plays Q Keys while you hear ----
-const KEYS_C = 48, down = new Set<number>();
+const down = new Set<number>();
+/** The note A plays: C3, until Z or X moves it an octave. */
+let keysC = 48;
 /** A note on Q Keys, down or up. Nothing can play until you hear the rack, and it says so. */
 function key(midi: number, on: boolean) {
   if (on === down.has(midi)) return;
@@ -322,16 +324,21 @@ function key(midi: number, on: boolean) {
 }
 const letters = mountKeyMode({
   into: shell.slot("faces"), keep: true, changed: () => { for (const m of [...down]) key(m, false); },
-  strip: { dock: true, base: () => KEYS_C, note: key },
+  strip: { dock: true, base: () => keysC, note: key },
 });
 window.addEventListener("keydown", (e) => {
   if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.metaKey || e.ctrlKey) return;
   if ((e.key === "Delete" || e.key === "Backspace") && selected) { const n = moduleDef(rack.modules.find((m) => m.id === selected)?.kind ?? "")?.name; setRack(removeModule(rack, selected), `${n} is out`); e.preventDefault(); return; }
   if (e.key === "Escape") { held = null; selected = null; render(); return; }
+  if (letters.mode() === "notes" && (e.code === "KeyZ" || e.code === "KeyX")) {
+    for (const m of [...down]) key(m, false);
+    keysC = Math.max(12, Math.min(96, keysC + (e.code === "KeyX" ? 12 : -12)));
+    return letters.render(down);
+  }
   const semi = QWERTY[e.code];
-  if (semi !== undefined && letters.mode() === "notes") key(KEYS_C + semi, true);
+  if (!e.repeat && semi !== undefined && letters.mode() === "notes") key(keysC + semi, true);
 });
-window.addEventListener("keyup", (e) => { const semi = QWERTY[e.code]; if (semi !== undefined) key(KEYS_C + semi, false); });
+window.addEventListener("keyup", (e) => { const semi = QWERTY[e.code]; if (semi !== undefined) key(keysC + semi, false); });
 
 // ---- hear it, share it, take it away ----
 async function hear(on: boolean) {

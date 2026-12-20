@@ -336,8 +336,8 @@ async function speakers(up: boolean) {
     wallLine = await WallLine.start(ctx, cardSpeakers(ctx));
     // A MIDI keyboard plays Q Keys too, whenever the speakers are up.
     void startMidi({
-      on: (n, v) => wallLine?.note(n, v),
-      off: (n) => wallLine?.note(n, 0),
+      on: (n, v) => { wallLine?.note(n, v); lit.add(n); letters.render(lit); },
+      off: (n) => { wallLine?.note(n, 0); lit.delete(n); letters.render(lit); },
       panic: () => { for (let n = 0; n < 128; n++) wallLine?.note(n, 0); },
       bend: () => {}, cc: () => {}, devices: () => {},
     });

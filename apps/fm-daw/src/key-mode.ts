@@ -9,7 +9,7 @@ import "./key-mode.css";
 
 export type KeysDo = "notes" | "shortcuts" | "walk";
 
-/** The on-screen keys: the lowest key's MIDI note now, and a key pressed or let go with the pointer. */
+/** The on-screen keys: the MIDI note the A key plays now, and a key pressed or let go with the pointer. */
 export interface Strip { base: () => number; note: (midi: number, down: boolean) => void }
 export interface KeyModeOpts {
   /** Where the switch goes: the bar's slot beside You (`shell.slot("faces")`). */
@@ -42,7 +42,7 @@ export const keysDoNow = () => current;
 export const onKeysDo = (f: () => void) => { watching.add(f); return () => { watching.delete(f); }; };
 
 const KEEP = "qollab-studio:key-mode";
-const SPAN = 18, BLACK = [1, 3, 6, 8, 10];
+const BLACK = [1, 3, 6, 8, 10];
 // lucide (ISC): keyboard-music, command, footprints
 const ICON: Record<KeysDo, string> = {
   notes: '<rect width="20" height="16" x="2" y="4" rx="2"/><path d="M6 8h4"/><path d="M14 8h.01"/><path d="M18 8h.01"/><path d="M2 12h20"/><path d="M6 12v4"/><path d="M10 12v4"/><path d="M14 12v4"/><path d="M18 12v4"/>',
@@ -62,25 +62,45 @@ const svg = (inner: string) => `<svg width="18" height="18" viewBox="0 0 24 24" 
 const inField = (t: EventTarget | null) => t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement
   || (t instanceof HTMLElement && t.isContentEditable) || (t instanceof HTMLInputElement && t.type !== "range" && t.type !== "checkbox");
 
-/** The shared keys: 18 notes, each with the letter that plays it, as QDAW's own are. */
+/** The lowest key and how many, for a screen `width` px wide with A on `base`: whole octaves from a C, two to seven of
+ *  them, as many as fit at a finger's width a key, with the lettered octave and a half in the middle. */
+export function keysFor(width: number, base: number): { lo: number; count: number } {
+  const octaves = Math.max(2, Math.min(7, Math.floor((width - 28) / (7 * 32)))), count = octaves * 12 + 1;
+  const lo = Math.round((base + 9 - octaves * 6) / 12) * 12;
+  return { lo: Math.max(0, Math.min(lo, 120 - octaves * 12)), count };
+}
+/** The shared keys, across the screen. The ones your letters play now say which letter; each C says its octave. */
 function drawStrip(o: Strip) {
-  const el = document.createElement("div");
+  const el = document.createElement("div"), keys = new Map<number, HTMLElement>();
+  let lo = -1, count = 0, held: ReadonlySet<number> = new Set();
   el.id = "km-keys"; el.hidden = true; el.setAttribute("role", "group"); el.setAttribute("aria-label", "On-screen keys");
-  let whites = 0;
-  const keys = Array.from({ length: SPAN }, (_, s) => {
-    const b = document.createElement("button"), black = BLACK.includes(s % 12);
-    b.type = "button"; b.tabIndex = -1; b.className = black ? "black" : "white"; b.textContent = KEY_LABEL[s] ?? "";
-    b.style.setProperty("--i", String(whites));
-    if (!black) whites++;
-    let down: number | null = null;
-    const up = () => { if (down !== null) o.note(down, false); down = null; };
-    b.addEventListener("pointerdown", (e) => { e.preventDefault(); b.setPointerCapture(e.pointerId); down = o.base() + s; o.note(down, true); });
-    for (const t of ["pointerup", "pointercancel"]) b.addEventListener(t, up);
-    el.append(b);
-    return b;
-  });
+  function build() {
+    let whites = 0;
+    keys.clear();
+    el.replaceChildren(...Array.from({ length: count }, (_, k) => {
+      const b = document.createElement("button"), midi = lo + k, black = BLACK.includes(midi % 12);
+      b.type = "button"; b.tabIndex = -1; b.className = black ? "black" : "white";
+      b.innerHTML = `<b></b>${midi % 12 ? "" : `<i>C${midi / 12 - 1}</i>`}`;
+      b.style.setProperty("--i", String(whites));
+      if (!black) whites++;
+      let down = false;
+      const up = () => { if (down) o.note(midi, false); down = false; };
+      b.addEventListener("pointerdown", (e) => { e.preventDefault(); b.setPointerCapture(e.pointerId); down = true; o.note(midi, true); });
+      for (const t of ["pointerup", "pointercancel"]) b.addEventListener(t, up);
+      keys.set(midi, b);
+      return b;
+    }));
+    el.style.setProperty("--n", String(whites));
+  }
+  function draw() {
+    const base = o.base(), fit = keysFor(innerWidth, base), top = Math.min(127, base + 17);
+    // the keys hold still while Z and X move the letters along them, and shift only when the letters would run off the end
+    if (fit.count !== count || base < lo || top >= lo + count) { ({ lo, count } = fit); build(); }
+    for (const [midi, b] of keys) { b.classList.toggle("on", held.has(midi)); b.firstElementChild!.textContent = KEY_LABEL[midi - base] ?? ""; }
+  }
   document.body.append(el);
-  return { el, light(held: ReadonlySet<number>) { const base = o.base(); keys.forEach((b, s) => b.classList.toggle("on", held.has(base + s))); } };
+  window.addEventListener("resize", () => { if (!el.hidden) draw(); });
+  return { el, draw, light(now: ReadonlySet<number>) { held = now; if (!el.hidden) draw(); } };
 }
 
 /** The switch, once a page. */
@@ -107,6 +127,7 @@ export function mountKeyMode(o: KeyModeOpts): KeyModeSwitch {
     if (current !== now) { current = now; for (const f of watching) f(); }
     if (!strip) return;
     strip.el.hidden = box.hidden || !up || now !== "notes";
+    if (!strip.el.hidden) strip.draw();
     document.documentElement.classList.toggle("km-docked", !strip.el.hidden && !!o.strip?.dock);
   }
   function keys() { if (o.keys) return o.keys(); up = !up; draw(); }

@@ -1316,7 +1316,7 @@ The keys, pads and leads no longer play every note exactly the same. Each note s
 
 ### Qollab Studio: one switch says what the letter keys do
 
-On every page that plays notes, a switch beside You says what your computer's letter keys do. **Piano** is gold: the letters are notes, and the on-screen keys come up. **Shortcuts** means they pick tools, and each tool shows its letter. Option+K (Alt+K on Windows) flips it.
+On every page that plays notes, a switch beside You says what your computer's letter keys do. **Piano** is gold: the letters are notes, and the on-screen keys come up across the whole screen, up to seven octaves. Z and X move your letters along them. **Shortcuts** means they pick tools, and each tool shows its letter. Option+K (Alt+K on Windows) flips it.
 
 <details><summary>More</summary>
 

@@ -5,7 +5,7 @@ import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, openTab } from "../../../scripts/chrome.ts";
 import { chrome, hasChrome, useBrowser, vite, waitFor } from "./browser-kit.ts";
 
-setDefaultTimeout(120_000);
+setDefaultTimeout(120_000); // slow: vite serves three pages cold, two of them with a three.js room or the whole desk
 useBrowser("--autoplay-policy=no-user-gesture-required");
 
 test.skipIf(!hasChrome)("the switch says whether letters play notes or pick tools, and they do that", async () => {
@@ -30,6 +30,14 @@ test.skipIf(!hasChrome)("the switch says whether letters play notes or pick tool
     expect(await on()).toBe("notes");
     await press("notes");
     expect(await page<boolean>(`document.querySelector("#km-keys").hidden`)).toBe(false);
+    // as many octaves as the screen has room for (five here), the letters on an octave and a half of them, X an octave up
+    const letterAt = () => page<number>(`[...document.querySelectorAll("#km-keys button")].findIndex((b) => b.querySelector("b").textContent === "A")`);
+    expect(await page<number>(`document.querySelectorAll("#km-keys button").length`)).toBe(61);
+    expect(await page<number>(`[...document.querySelectorAll("#km-keys b")].filter((b) => b.textContent).length`)).toBe(18);
+    const a = await letterAt();
+    await key("keyDown", "X");
+    await key("keyUp", "X");
+    await until("the letters an octave up", `[...document.querySelectorAll("#km-keys button")].findIndex((b) => b.querySelector("b").textContent === "A") === ${a + 12}`);
     const roll = await page<{ x: number; y: number }>(`(() => { const r = document.querySelector(".roll-area").getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + 20 }; })()`);
     await tab.call("Input.dispatchMouseEvent", { type: "mouseMoved", ...roll });
     await key("keyDown", "E");

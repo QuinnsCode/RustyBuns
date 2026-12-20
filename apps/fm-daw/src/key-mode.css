@@ -13,11 +13,12 @@
 @media (hover: none) and (pointer: coarse) { #key-mode { display: none; } }
 @media (max-width: 760px) { #key-mode { width: 82px; } #key-mode button[aria-pressed="true"] > span { display: none; } }
 
-#km-keys { --n: 11; --w: min(46px, calc((100vw - 32px) / var(--n))); position: fixed; z-index: 20; left: 50%; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); box-sizing: content-box; width: calc(var(--w) * var(--n)); height: 84px; padding: 6px; border-radius: 12px; background: var(--qs-panel); box-shadow: 0 0 0 1px var(--qs-line), 0 10px 30px rgba(0, 0, 0, .45); touch-action: none; }
+#km-keys { --n: 15; --w: min(46px, calc((100vw - 28px) / var(--n))); position: fixed; z-index: 20; left: 50%; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); box-sizing: content-box; width: calc(var(--w) * var(--n)); height: 84px; padding: 6px; border-radius: 12px; background: var(--qs-panel); box-shadow: 0 0 0 1px var(--qs-line), 0 10px 30px rgba(0, 0, 0, .45); touch-action: none; }
 #km-keys[hidden] { display: none; }
-#km-keys button { position: absolute; top: 6px; display: flex; align-items: flex-end; justify-content: center; margin: 0; padding: 0 0 6px; border: 0; font: 600 12px/1 var(--qs-body, system-ui), sans-serif; cursor: pointer; }
+#km-keys button { position: absolute; top: 6px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; margin: 0; padding: 0 0 6px; border: 0; font: 600 12px/1 var(--qs-body, system-ui), sans-serif; cursor: pointer; }
 #km-keys .white { left: calc(6px + var(--w) * var(--i)); width: calc(var(--w) - 2px); height: 84px; border-radius: 5px; background: #ece8e3; color: #43484d; }
 #km-keys .black { z-index: 1; left: calc(6px + var(--w) * (var(--i) - .3)); width: calc(var(--w) * .6 - 2px); height: 52px; border-radius: 4px; background: #17191c; color: #c9c5bf; }
+#km-keys i { font-style: normal; font-size: 10px; opacity: .65; }
 #km-keys button.on, #km-keys button:active { background: var(--qs-main); color: var(--qs-on-main); }
 :root { --km-h: 0px; }
 :root.km-docked { --km-h: 112px; }
