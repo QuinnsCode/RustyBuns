@@ -75,6 +75,8 @@ export function mountSources(host: SourceHost) {
   const side = el("aside", { id: "sources", "aria-label": "Sources" });
   const near = el("button", { id: "source-near", type: "button" });
   const box = el("section", { id: "source-app", role: "dialog" });
+  // shut until the first frame says otherwise: shown, the empty list lay over the lobby's rooms while the page loaded
+  for (const e of [open, side, near, box]) e.hidden = true;
   document.body.append(open, side, near, box);
 
   const channels = (id: SourceId) => sourceChannels(id, host.project(), host.spots(), host.me());

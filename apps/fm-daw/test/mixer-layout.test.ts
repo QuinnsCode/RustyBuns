@@ -102,8 +102,15 @@ test.skipIf(!hasChrome)("on a 1280 × 720 laptop the mixer fills its room, and a
   await page("localStorage.removeItem('qdj.mixer-layout')");
   await open();
   const fresh = await face();
-  expect(fresh.k).toBeGreaterThan(0.85);
+  expect(fresh.k).toBeGreaterThan(0.78); // the EQ in one line down is taller: 0.8 here, where the tall face drew at 0.62
   expect(fresh.h).toBeLessThan(MIXER.h);
+
+  // each channel's trim and EQ in one line down, and no knob on another (the two-a-row EQ the owner sent back)
+  const pots = await page<{ x: number; y: number; w: number }[]>(`["trim", "high", "hi-mid", "lo-mid", "low"].map((k) => { const r = document.querySelector(".mx [data-signal='ch2-" + k + "'] .mx-dial").getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y, w: r.width }; })`);
+  for (const [i, p] of pots.entries()) {
+    expect(p.x).toBeCloseTo(pots[0]!.x, 0);
+    if (i) expect(p.y).toBeGreaterThan(pots[i - 1]!.y + pots[i - 1]!.w);
+  }
 
   // a layout someone saved from the tall face: it stays the tall face, their fader where they put it
   const saved = MIXER.place(MIXER.defaults, "ch2-fader", { x: 20, y: 400, w: 24, h: 286 });
@@ -112,11 +119,17 @@ test.skipIf(!hasChrome)("on a 1280 × 720 laptop the mixer fills its room, and a
   expect((await face()).h).toBe(MIXER.h);
   expect(await page<string>(`document.querySelector("${FADER}").style.top`)).toBe("400px");
 
+  // a knob pulled bigger in Edit layout is a bigger knob, not a bigger box round the same one
+  const big = MIXER.place(MIXER.defaults, "master", { x: 424, y: 170, w: 56, h: 60 });
+  await page(`localStorage.setItem('qdj.mixer-layout', ${JSON.stringify(JSON.stringify(big))})`);
+  await open();
+  expect(await page<number>(`document.querySelector(".mx [data-signal='master'] .mx-dial").offsetWidth`)).toBe(44);
+
   // Reset brings the default back, drawn short in this room again
   await click(".mx .dj-edit");
   await click(".mx .dj-edit-reset");
   await waitFor(tab, "the short face back", `document.querySelector(".mx .dj-face").offsetHeight < ${MIXER.h}`, STEP);
-  expect((await face()).k).toBeGreaterThan(0.85);
+  expect((await face()).k).toBeGreaterThan(0.78);
 });
 
 test("a fader moved on the mixer reads back where it was put, its 8 px meters and all", () => {
