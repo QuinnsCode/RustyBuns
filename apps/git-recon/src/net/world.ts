@@ -17,9 +17,13 @@ import type { RoomCtx, RoomSocket } from "@rustybuns/util/room";
 import { Loop, SEAT_CLOSE, Seats, vouched } from "@rustybuns/util/seats";
 import { APP } from "../eqosys.ts";
 
-/** Inputs come in at about 30 a second; past this many a second, they're dropped. A setup is big, an input is not. */
-const LIMITS = { maxBytes: 1_000_000, rate: 90, burst: 120 };
 const MAX_INPUT = 2048;
+/**
+ * Inputs come in at about 30 a second; past this many a second, they're dropped. A setup is big, an input is not: a big
+ * frame costs a token per 16 KiB, since each one rebuilds the battle and goes out again to every player in a welcome.
+ * A 1 MB setup takes half the burst, so a picker can't make the room rebuild and resend one a hundred times a second.
+ */
+const LIMITS = { maxBytes: 1_000_000, rate: 90, burst: 120, cost: (bytes: number) => (bytes > MAX_INPUT ? 1 + Math.ceil(bytes / 16_384) : 1) };
 /** Online, the room closes once no input has come in for this long. */
 export const IDLE_MS = 5 * 60_000;
 

@@ -31,12 +31,12 @@ const edges = (geo: THREE.BufferGeometry, color = 0xcfe3f0) => new THREE.LineSeg
 const mat = (color: number, metal = 0.2, rough = 0.6) => new THREE.MeshStandardMaterial({ color, metalness: metal, roughness: rough });
 const PEDAL_COLOR: Record<string, number> = {
   drive: 0x3a8f5c, fuzz: 0xc4612f, dist: 0xd8b13a, comp: 0x3b6fb3, phase: 0x7c4fb8, vibe: 0x2aa6a0,
-  trem: 0xd36aa0, wah: 0x232427, autowah: 0x9cc43a, octave: 0x9c1f2c, germ: 0xcbbd9f, boost: 0xd8cfb4, ring: 0x5462d0, sustain: 0xa9aeb6,
+  trem: 0xd36aa0, wah: 0x232427, autowah: 0x9cc43a, octave: 0x9c1f2c, germ: 0xcbbd9f, boost: 0xd8cfb4, ring: 0x5462d0, sustain: 0xa9aeb6, grit: 0xb5502a, echo: 0x2f8f8a,
 };
 const MACHINE_COLOR: Record<string, number> = { tape: 0x8c6a45, spring: 0x45505c, bbd: 0x7d4d9e };
 /** How each pedal is painted (powder coat unless named): the fuzzes in metal flake, the compressors and the sustainer in
  * hammertone, the clean boosts in gloss enamel. */
-const PEDAL_FINISH: Record<string, StompFinish> = { fuzz: "sparkle", octave: "sparkle", ring: "sparkle", comp: "hammer", sustain: "hammer", boost: "gloss", germ: "gloss", vibe: "gloss" };
+const PEDAL_FINISH: Record<string, StompFinish> = { fuzz: "sparkle", octave: "sparkle", ring: "sparkle", comp: "hammer", sustain: "hammer", grit: "hammer", echo: "sparkle", boost: "gloss", germ: "gloss", vibe: "gloss" };
 
 /** A shared model stretched to `size` (its bounds to the box room.ts handles), bottom centre at the origin, with its
  * `hide` slots' meshes left off (an amp's own knobs, where this amp puts its own). */

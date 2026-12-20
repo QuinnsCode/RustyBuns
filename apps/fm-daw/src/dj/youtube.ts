@@ -109,6 +109,8 @@ export class TubeDeck {
    * video ending does.
    */
   private playing = false;
+  /** Where a seek sent it while stopped, until it plays on from there: YouTube says the old place for a while, and a cue set from that would move the mark. */
+  private asked: number | null = null;
   /** What YouTube's player last said it is doing: playing or filling up to play (not what was asked of it). */
   moving = false;
   /** Why YouTube's player gave up on the video, or null. */
@@ -136,17 +138,18 @@ export class TubeDeck {
   rate() { return this.player?.getPlaybackRate() ?? 1; }
   /** Whether YouTube's player is up, so its calls do something. */
   isReady() { return !!this.player; }
-  play() { this.player?.playVideo(); this.playing = true; }
+  play() { this.player?.playVideo(); this.playing = true; this.asked = null; }
   pause() { this.player?.pauseVideo(); this.playing = false; }
-  seek(s: number) { this.player?.seekTo(Math.max(0, Math.min(this.len() || s, s)), true); }
+  seek(s: number) { const to = Math.max(0, Math.min(this.len() || s, s)); if (!this.playing) this.asked = to; this.player?.seekTo(to, true); }
 
   /** A press on the deck, as a club player does it (the cue held plays from the mark; let go, back to it). */
   press(p: Press, x?: number) {
     const hot = hotOf(p);
-    if (p === "play") { if (this.playing) this.pause(); else this.play(); this.cueHeld = false; }
+    // pressed while the cue is held, the video plays on from there (as engine.ts `toggle`)
+    if (p === "play") { const held = this.cueHeld; this.cueHeld = false; if (!this.playing) this.play(); else if (!held) this.pause(); }
     else if (p === "cueDown") {
-      if (this.playing && !this.cueHeld) { this.seek(this.cue); this.pause(); }
-      else { this.cue = this.pos(); this.cueHeld = true; this.play(); }
+      if (this.playing && !this.cueHeld) { this.pause(); this.seek(this.cue); }
+      else if (!this.playing) { this.cue = this.asked ?? this.pos(); this.cueHeld = true; this.play(); }
     } else if (p === "cueUp") { if (this.cueHeld) { this.cueHeld = false; this.pause(); this.seek(this.cue); } }
     else if (hot >= 0) { const at = this.hot[hot]; if (at == null) this.hot[hot] = this.pos(); else this.seek(at); }
     else if (p === "back" || p === "fwd") this.seek(this.pos() + (p === "back" ? -2 : 2));

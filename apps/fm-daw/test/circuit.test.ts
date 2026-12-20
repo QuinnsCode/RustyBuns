@@ -6,7 +6,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { B_PLUS, Circuit, PushPull, Rig, cabIR, gainAt, pt2399Delay, runRig, type Mod, type Netlist, type RigSpec } from "@rustybuns/gear/circuit";
-import { BOARDS, STEPS, stepValue, farads, fuzz, hardClip, overdrive, sockets, toneStack, triodeStage } from "../src/circuit/circuits.ts";
+import { BOARDS, STEPS, stepValue, farads, fuzz, grit, hardClip, overdrive, sockets, toneStack, triodeStage } from "../src/circuit/circuits.ts";
 import { AMPS, DEFAULT_ROOM, PEDALS, RIGS, buildRig, tremHz } from "../src/circuit/amps.ts";
 import { riff } from "../src/circuit/riff.ts";
 import { WasmRig } from "../src/circuit/wasm.ts";
@@ -409,6 +409,20 @@ test("an LM386 gains 26 dB, 46 dB with 10 µF across GAIN1–GAIN8, and clips ne
   for (let i = 0; i < SR / 5; i++) { const v = c.step(Math.sin((2 * Math.PI * 1000 * i) / SR)); if (i > SR / 10) lo = Math.min(lo, v), hi = Math.max(hi, v); }
   inRange("cranked: about 1 V short of each rail", hi - lo, 6.6, 7.4), inRange("centred", (hi + lo) / 2, 4.3, 4.7);
   expect(() => boardToNetlist(lm386(["IN", ""]))).toThrow(/supplies/);
+});
+
+test("Q Grit's Gain knob spans the LM386's ×23 to ×200, and the chip's insides are no sockets", () => {
+  // small signal at 1 kHz, the Tone open and its divider: the knob's ends ~19 dB apart, the middle between
+  const at = (g: number) => gainDb(grit(g, {}, undefined, 1), 1000, 192000, 0.001);
+  const lo = at(0), mid = at(0.5), hi = at(1);
+  inRange("Gain 10 over Gain 0, dB", hi - lo, 16, 20);
+  inRange("Gain 5 above Gain 0, dB", mid - lo, 4, 12);
+  // the chip is soldered in: no op-amp socket, and its made-up network isn't a part to swap
+  const ids = sockets("grit").map((s) => s.id);
+  expect(ids.filter((id) => id.startsWith("U1"))).toEqual([]);
+  expect(ids).toEqual(expect.arrayContaining(["C2", "C4", "R4"]));
+  // its output pad is the kit's Level knob, so not a part to swap either
+  expect(ids.filter((id) => id.startsWith("RO"))).toEqual([]);
 });
 
 test("a PT2399 reads its delay off the 2.2k and 50k pot on pin 6, and a second path to ground is refused", () => {

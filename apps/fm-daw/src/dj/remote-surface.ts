@@ -28,10 +28,9 @@ export const DEFAULT_REMOTE_LAYOUT: DeckLayout = ([
   ["cue", 8, 372, 220, 194], ["play", 248, 372, 220, 194],
 ] as const).map(([signal, x, y, w, h]) => ({ signal, x, y, w, h }));
 
-/** A press from a touch on `signal`'s control (`down`: the finger lands; false: it lifts), or null when it sends none. */
-export function pressFor(signal: SignalId, down: boolean): Press | null {
-  if (signal === "cue") return down ? "cueDown" : "cueUp";
-  if (!down || !(signal in REMOTE_PRESSES)) return null;
+/** The press a touch on `signal`'s control sends, or null when it sends none (CUE's, held, are cue-play.ts's). */
+export function pressFor(signal: SignalId): Press | null {
+  if (!(signal in REMOTE_PRESSES)) return null;
   return REMOTE_PRESSES[signal as RemoteButton];
 }
 

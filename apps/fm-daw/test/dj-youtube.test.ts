@@ -40,7 +40,7 @@ test("the deck's channel sets the video's volume: full at the defaults, down wit
 test("cue held and let go on a YouTube deck, then play plays, even when YouTube's PLAYING lands after the pause", async () => {
   // a stand-in for YouTube's player: it records what it was asked, and its state changes come when the test says
   const asked: string[] = [];
-  let say: ((data: number) => void) | null = null;
+  let say: ((data: number) => void) | null = null, at = 12;
   class Player {
     constructor(_host: unknown, o: { events: { onReady: (e: { data: number; target: unknown }) => void; onStateChange: (e: { data: number; target: unknown }) => void } }) {
       say = (data) => o.events.onStateChange({ data, target: this });
@@ -49,7 +49,7 @@ test("cue held and let go on a YouTube deck, then play plays, even when YouTube'
     playVideo() { asked.push("play"); }
     pauseVideo() { asked.push("pause"); }
     seekTo() {}
-    getCurrentTime() { return 12; }
+    getCurrentTime() { return at; }
     getDuration() { return 200; }
     getPlayerState() { return 2; }
     setVolume() {}
@@ -72,6 +72,19 @@ test("cue held and let go on a YouTube deck, then play plays, even when YouTube'
     deck.press("play");
     expect(asked.at(-1)).toBe("play");
     expect(deck.isPlaying()).toBe(true);
+
+    // the same as a file's deck: PLAY pressed while CUE is held plays on, and CUE let go after it stops nothing
+    deck.press("cueDown");
+    const mark = deck.cue;
+    deck.press("cueDown");
+    deck.press("play");
+    deck.press("cueUp");
+    expect([asked.at(-1), deck.isPlaying()]).toEqual(["play", true]);
+    // played on, then cued twice at once: YouTube still says the old place, and the mark stays where it was
+    at = 60;
+    deck.press("cueDown");
+    deck.press("cueDown");
+    expect(deck.cue).toBe(mark);
   } finally {
     for (const k of ["window", "document"] as const) { const d = was[k]; if (d) Object.defineProperty(globalThis, k, d); else Reflect.deleteProperty(globalThis, k); }
   }

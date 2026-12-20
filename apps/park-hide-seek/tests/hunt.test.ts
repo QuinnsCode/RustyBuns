@@ -582,3 +582,23 @@ describe("prone and tree climbing", () => {
     expect(a.climbAt).toBeNull();
   });
 });
+
+test("a host adding and kicking bots in a loop doesn't grow the room's memory of names forever", () => {
+  const g = new Hunt(3);
+  const now = 1_000_000;
+  g.join("h", "Host", now, { host: true });
+  const cycle = () => {
+    g.handle("h", { t: "bot", level: "easy" }, now);
+    const bot = g.players.find((p) => p.bot)!;
+    g.handle("h", { t: "kick", id: bot.id }, now);
+    return bot;
+  };
+  const first = cycle();
+  expect(g.nameOf(first.id)).toBe(first.name);
+  for (let i = 0; i < 2000; i++) cycle();
+  // Long gone from the players and the log: forgotten. The last one kicked is still in the log, so still named.
+  expect(g.nameOf(first.id)).toBe("someone");
+  const last = cycle();
+  expect(g.nameOf(last.id)).toBe(last.name);
+  expect(g.view("h", now).log.at(-1)).toBe(`${last.name} left`);
+});

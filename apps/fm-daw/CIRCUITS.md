@@ -33,7 +33,7 @@ One amp on a stage, live in the browser. The head and the cabinet are clear acry
 | File | What it does |
 |---|---|
 | `packages/gear/src/circuit/mna.ts` | The circuit solver. Give it parts and the nodes they connect to; it gives back the output voltage, one sample at a time. |
-| `circuits/*.tsx` | Every circuit as a tscircuit board: `dist`, `drive`, `fuzz`, `triode` (a 12AX7 stage), `tone` (the bass/mid/treble stack), and the effects by their pedals' ids: `phase`, `vibe`, `trem`, `wah`, `autowah`, `comp`, `octave`, `germ`. The loop machines' circuits: `spring` (the 12AT7 driver and 12AX7 recovery, read one stage at a time) and `tape` (the record amp). `bun scripts/boards.ts` renders each (tscircuit is installed into `~/.cache/rustybuns`, outside the workspace) to `<board>.circuit.json`, the netlist the app reads, and `<board>.schematic.svg` / `.pcb.svg` for the board view. Edit a board, rerun the script, commit all three. |
+| `circuits/*.tsx` | Every circuit as a tscircuit board: `dist`, `drive`, `fuzz`, `triode` (a 12AX7 stage), `tone` (the bass/mid/treble stack), and the effects by their pedals' ids: `phase`, `vibe`, `trem`, `wah`, `autowah`, `comp`, `octave`, `germ`, `boost`, `ring`, `sustain`, and the [chip pedals](#chip-pedals) `echo` (a PT2399) and `grit` (an LM386). The loop machines' circuits: `spring` (the 12AT7 driver and 12AX7 recovery, read one stage at a time) and `tape` (the record amp). `bun scripts/boards.ts` renders each (tscircuit is installed into `~/.cache/rustybuns`, outside the workspace) to `<board>.circuit.json`, the netlist the app reads, and `<board>.schematic.svg` / `.pcb.svg` for the board view. Edit a board, rerun the script, commit all three. |
 | `src/circuit/circuits.ts` | Which part each knob turns (Drive is `RV1`; a tone knob splits its pot's two halves) and the part swaps: `CLIPPERS`, `STEPS`, `sockets` (clippers, caps and fixed resistors), `swapOptions`. No netlist is written here. |
 | `packages/gear/src/circuit/rig.ts` | Circuits in a row, run at 4× the sample rate so clipping doesn't alias into fizz, then the power stage and the cabinet. `Rig` streams a block at a time with live knobs; `runRig` does a whole buffer. |
 | `packages/gear/src/circuit/power.ts` | The power stage: push-pull output tubes, the supply and its sag, the output transformer, and the speaker on its jack. See [The back end](#the-back-end). |
@@ -133,9 +133,66 @@ tscircuit renders a board to circuit JSON. Its `source_*` elements are the schem
 
 The app reads only tscircuit's JSON; tscircuit itself is a dev dependency for the render scripts. They use the workspace's `@tscircuit/core`, the repo's one zod 4 tscircuit (the root `package.json` overrides point it and its packages at zod 4 builds, shared with `apps/tscircuit-desktop`). To change a board, edit `circuits/<board>.tsx` and run `bun scripts/boards.ts <board>`: it writes the board's JSON and SVGs back into `circuits/`. The Q pedals and wall modules go through `bun scripts/pcb.ts <board>`, which also routes them and writes their fab files.
 
+## Fab checks
+
+**Every board Qollab Studio ships routes and passes tscircuit's checks** (checked 2026-12-16, `@tscircuit/core` 0.0.2506). `bun scripts/pcb.ts` packs and autoroutes each `q-*` pedal and `wall-*` module, runs `@tscircuit/checks`' `runAllChecks` on the routed board (placement, netlist, pin and routing checks: clearances, overlaps, every source trace routed, every port reached, traces contiguous), then its own fab rules (via holes 0.3 mm and rings 0.13 mm or more, a pedal chip's 100 nF within 5 mm of VPOS, a module's power header the right way round), and writes the Gerbers. All 26 come out with no errors: smallest via 0.30 mm hole, 0.150 mm ring; every pedal's 100 nF 2.8 mm from its chip.
+
+Each board's result is kept as `circuits/<board>/checks.json` (`src/kit/fab-check.ts`): its errors, parts, traces, vias, the tscircuit that routed it and a hash of the board's files (the `.tsx`, `q-box.tsx` or `wall-kit.tsx`, `wall-panels.ts`, a module's `wall-panel.tsx`). `test/fab-checks.test.ts` reads those in milliseconds and fails when a record has an error, when a board or tscircuit changed after the record was made (rerun `bun scripts/pcb.ts <board>`), when a board has no Gerbers, or when `bom.csv` and the board disagree on its parts. It also fails when a kit orders a part whose package doesn't fit its footprint. That caught the pedals' TL074: their boards have a DIP-14 socket, and the parts list ordered the surface-mount SOIC-14 (TL074CDR). They now order the TL074CN. Nothing sounds different: the sim reads the board, not the part number.
+
+| Board | Parts | Traces | Vias | Errors |
+|---|---|---|---|---|
+| q-boost | 30 | 50 | 19 | 0 |
+| q-dist | 27 | 46 | 16 | 0 |
+| q-drive | 27 | 47 | 16 | 0 |
+| q-envelope | 36 | 67 | 29 | 0 |
+| q-fuzz | 30 | 52 | 23 | 0 |
+| q-germ | 28 | 46 | 23 | 0 |
+| q-octave | 31 | 55 | 16 | 0 |
+| q-phase | 49 | 99 | 49 | 0 |
+| q-ring | 47 | 89 | 29 | 0 |
+| q-squeeze | 29 | 50 | 19 | 0 |
+| q-sustain | 64 | 104 | 36 | 0 |
+| q-trem | 30 | 57 | 23 | 0 |
+| q-vibe | 49 | 94 | 55 | 0 |
+| q-wah | 28 | 54 | 19 | 0 |
+| wall-bbd | 85 | 200 | 149 | 0 |
+| wall-env | 24 | 47 | 8 | 0 |
+| wall-keys | 40 | 93 | 34 | 0 |
+| wall-ladder | 63 | 127 | 94 | 0 |
+| wall-lfo | 18 | 39 | 6 | 0 |
+| wall-mix | 64 | 136 | 95 | 0 |
+| wall-noise | 30 | 62 | 31 | 0 |
+| wall-out | 20 | 42 | 11 | 0 |
+| wall-seq | 46 | 99 | 75 | 0 |
+| wall-vca | 36 | 78 | 39 | 0 |
+| wall-vcf | 48 | 104 | 49 | 0 |
+| wall-vco | 49 | 99 | 64 | 0 |
+
+The amp heads (`triode.tsx` and the Q Amp voicings) and the older sim boards (`boost.tsx`, `fuzz.tsx` ...) are schematics the sim plays, not boards anyone orders: `scripts/boards.ts` renders them unrouted, so they have no fab check. Most through-hole pedal parts (resistors, film caps, pots, jacks) have no part number in `src/kit/parts.ts` yet; the parts list says so rather than guess.
+
 ## Circuits from pedal kit sites
 
 Kit sellers' build documents (layouts, photos, text) are their work, so none of it goes in this repo. A circuit's topology and part values are what we model; write those from the textbook topology with our own values, as `circuits.ts` does, and name a circuit by what it does, not after a product.
+
+## Chip pedals
+
+The first pedals built round chips, not single parts. Each is a sim board the solver plays, a kit you can order (`bun scripts/pcb.ts echo grit`: Gerbers, BOM with part numbers, pick-and-place, drill template), and a pedal on the gear room's wall, Q Amp's floor and the rack, with a build sheet (B on it in the room).
+
+| Pedal | Chip | What the sim plays | The kit |
+|---|---|---|---|
+| **Q Echo** (Time, Repeats, Mix) | PT2399 echo (DIP-16, socketed) | `echo.tsx`'s buffer and mixer as a circuit, and gear's `Pt2399Echo` on its swing: the delay from R7 and the Time pot on pin 6 (`echoOhms`, 37 ms to 0.62 s), Repeats 0 to 1.1, Mix 0 to 1 (`echoChip` in `src/circuit/circuits.ts`). The rig carries it as `Link.echo`; turning a knob keeps the memory. | `q-echo.tsx`: the datasheet's echo application round the chip (PT2399 V1.6, page 2) on its own 78L05, a TL072 buffer and mixer, Mix on a 3362P trimmer inside. 51 parts, 0 DRC errors. |
+| **Q Grit** (Gain, Tone) | LM386N-1 power amp (DIP-8, socketed) | `grit.tsx` read as the datasheet's equivalent (#7680): ×23 to ×200 by a reverse-log 10k across pins 1 and 8, its soft clip a volt short of the 9 V rails, a tone, and RO1/RO2 down to a pickup's level. | `q-grit.tsx`: the chip on the 9 V rail with its own 100 nF and 100 µF, the box's Level in place of RO1/RO2. 0 DRC errors. |
+
+Known gaps: an echo pedal inside Q Split's sides or a feedback loop plays its echo too, but nobody has listened to that yet; the sim hears the PT2399's own filters as gear's two 6 kHz lowpasses, not the kit's exact LPF1/LPF2 values; neither kit has been built (a prototype order is the owner's call).
+
+**Chips next, most new gear for the least work:**
+
+1. **CD4049UB / CD4069UB inverter overdrive.** Already read as MOSFET pairs (#7677): a pedal is a new board only. Opens the CMOS-inverter drive and fuzz family.
+2. **Bucket-brigade chorus/vibrato pedal** (V3207D/V3208D + CD4046 clock + CD4013). The chip, its clock and gear's `Brigade` are the wall's Q Brigade's; a 9 V pedal board and a `Link` block like `echo` (#7676).
+3. **SSM2164 / THAT2180 VCA** (in production). A gain-cell block like the compander's (`VcaCompander`): a compressor pedal and a 4-channel VCA module.
+4. **CD40106 / 74HC14 Schmitt oscillators and a CD4013 divider** on a pedal: gear's logic module (#7683) already runs them for Q Steps; an octave-down (flip-flop) fuzz and a square-wave synth pedal.
+5. **NE555 on a pedal** (a tremolo or a stutter clocked by it), with the CD4066 switch already read (#7679).
+6. **FV-1-style DSP reverb**: firmware, not a circuit. `DspBlock` exists; it wants the same `Link` block hook as the PT2399.
 
 ## Next
 

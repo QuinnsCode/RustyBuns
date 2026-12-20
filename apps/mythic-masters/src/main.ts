@@ -102,7 +102,7 @@ import { FORAGE_MEND } from "./world/nature.ts";
 import { Online, roomCode, uid } from "./net/online.ts";
 import { COOP_MS, HURT_FULL } from "./net/party.ts";
 import { COLOURS, css as hueCss, firstColour, wornColour } from "./world/hues.ts";
-import { invitedBy, joinParty, openParty, partyCode, signInToJoin } from "./net/lobby.ts";
+import { freshTicket, invitedBy, joinParty, openParty, partyCode, signInToJoin } from "./net/lobby.ts";
 import type { Friend } from "./world/view.ts";
 import { ARENA, foeOf, head, held as holding, HZ, IDLE, swingPhase, warning, type Fighter, type Input, type Match } from "./sim.ts";
 import { lockCamera, sideTurn } from "./lock-camera.ts";
@@ -266,6 +266,7 @@ const fights: { who: string; den: string; c: string; lv?: number; won?: boolean;
 const lairHurt = new Map<string, Map<string, number>>();
 const online = room ? new Online(room, {
   onChange: () => drawTogether(),
+  ticket: freshTicket,
   opened: () => world.opened(),
   posed: () => world.pose(), // a den or contract taken mid-frame is checked where you stand now, not a frame ago
   onDen: (den, who, c) => { fights.push({ who, den, c }); fights.splice(0, fights.length - 8); world.friendMet(den, who, c); },
@@ -337,7 +338,7 @@ function drawTogether() {
   el.hidden = false;
   const here = world.pose().region, all = online.where(), n = all.filter((w) => w.region === here).length;
   const away = all.filter((w) => w.region !== here).map((w) => `${esc(w.name || "a friend")} in ${esc(REGIONS[w.region - 1]?.name ?? "the wilds")}`).join(", ");
-  const say = { in: n ? `${n} here with you${away ? `; ${away}` : ""}` : away || "nobody else here yet", joining: "joining...", offline: "offline, walking alone, trying again", full: "room full (six), trying again", signin: "sign in again to walk together", off: "open in another tab" }[online.status];
+  const say = { in: n ? `${n} here with you${away ? `; ${away}` : ""}` : away || "nobody else here yet", joining: "joining...", offline: "offline, walking alone, trying again", full: "room full (six), trying again", signin: "sign in again to walk together", off: "open in another tab", outside: "not in this party: open its link again" }[online.status];
   el.className = `together s-${online.status}`;
   el.innerHTML = `${icon(online.status === "in" ? "users" : "wifi-off")}<b>${online.room}</b><small>${say}</small>`;
 }

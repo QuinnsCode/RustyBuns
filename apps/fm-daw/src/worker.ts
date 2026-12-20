@@ -162,8 +162,9 @@ export default {
     }
     const set = setFromPath(url.pathname);
     if (set) {
-      // the page at /listen/<id>; its socket at /listen/<id>/ws (?dj=<key> for the DJ going live)
-      if (!url.pathname.endsWith("/ws")) return env.ASSETS.fetch(new Request(new URL("/listen.html", url), req));
+      // the page at /listen/<id>; its socket at /listen/<id>/ws (?dj=<key> for the DJ going live). The page is asked for
+      // without .html: Cloudflare redirects /listen.html to /listen, and the listener loses the id.
+      if (!url.pathname.endsWith("/ws")) return env.ASSETS.fetch(new Request(new URL("/listen", url), req));
       const dj = url.searchParams.has("dj");
       if (ip && !(dj ? liveGate : earGate).allow(ip, dj ? set : crypto.randomUUID(), Date.now())) return new Response("try again in a minute", { status: 429, headers: { "Retry-After": "60" } });
       return env.LISTEN.get(env.LISTEN.idFromName(set)).fetch(req);

@@ -29,6 +29,13 @@ declare const WebSocketRequestResponsePair: (new (req: string, res: string) => u
 export const CLOSE_REPLACED = 4001;
 /** A room already holding MAX_PLAYERS: the socket is accepted only to be closed with this, so the page can say so. */
 export const CLOSE_FULL = 4003;
+/** Someone who knows the party's code but was never let in by its start: closed with this, and the page stops trying. */
+export const CLOSE_OUTSIDE = 4403;
+/** Set only by the Worker (worker.ts), when eqosys's start ticket says this account was in the party that started this
+ *  room (or on a guests-only local edge). Knowing the code is not being in the party: a kicked or blocked member, or
+ *  anyone shown the invite, would walk in otherwise. Every join needs it: the room remembers nobody (#8108), so a member
+ *  the host blocks after the start is out once their ticket runs out, and the page asks the party for a fresh one. */
+export const MEMBER_HEADER = "X-Party-Member";
 
 /** What a socket carries through hibernation: who, the last pose they sent, the last pose the speed check trusts and
  *  when (`a`, see `step`), whether that pose is one the room can't vouch for (`loose`: they jumped somewhere travel doesn't take you, and haven't been anywhere it does since),
@@ -126,6 +133,7 @@ export class Region {
     const uid = request.headers.get("X-User-Id");
     if (!uid) return new Response("Unauthenticated", { status: 401 });
     const id = await publicId(uid);
+    if (request.headers.get(MEMBER_HEADER) !== "1") return refuseSocket(JSON.stringify({ error: "not in this party" }), CLOSE_OUTSIDE, "not in this party");
     this.sweep();
     const name = request.headers.get("X-User-Name") || "Wanderer";
     const here = this.seats(), now = Date.now();

@@ -130,6 +130,13 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with: { bun-version: "1.4.3" }
       - run: bun install --frozen-lockfile
+      # The Terminal journey's Alpine image (4 MB), fetched once per pinned unkernel from its GitHub release: a 504
+      # there failed this suite (#8104). Saved here, on main, so apps.yml's codeSplitter lanes restore it too.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/unkernel
+          key: unkernel-${{ hashFiles('apps/codesplitter/package.json') }}
+          restore-keys: unkernel-
       - run: bun ../../scripts/ci-test-count.ts "bun test --parallel test --reporter=junit --reporter-outfile=$RUNNER_TEMP/junit.xml"
         working-directory: apps/codesplitter
       - if: always()

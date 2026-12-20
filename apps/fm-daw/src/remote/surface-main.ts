@@ -17,6 +17,7 @@ import { Booth, waveFrom, type Press } from "../dj/booth.ts";
 import { button, el, svg } from "../dj/dom.ts";
 import { keepLayout, mountSurface } from "../dj/surface-face.ts";
 import { DECK, signalName, type SignalId } from "../dj/surface.ts";
+import { cuePlay } from "../dj/cue-play.ts";
 import { DEFAULT_REMOTE_LAYOUT, pressFor, pressTo, readouts, REMOTE_PRESSES, REMOTE_SIGNALS } from "../dj/remote-surface.ts";
 
 const $ = (id: string) => { const e = document.getElementById(id); if (!e) throw new Error(`#${id} is missing`); return e; };
@@ -60,15 +61,17 @@ function press(p: Press, x?: number): boolean {
 for (const id of REMOTE_SIGNALS) {
   if (!(id in REMOTE_PRESSES) && id !== "cue") continue;
   const b = button(label[id] ?? signalName(id), signalName(id), `sf-pad sf-${id}`);
-  // a press goes as the finger lands (CUE held until it lifts), not on the click after it
-  b.addEventListener("pointerdown", (e) => { const p = pressFor(id, true); if (p && press(p)) { e.preventDefault(); b.classList.add("down"); } });
-  const up = () => { if (!b.classList.contains("down")) return; b.classList.remove("down"); const p = pressFor(id, false); if (p) press(p); };
-  // a key (Enter, Space) clicks with no pointer: the press, and CUE's let-go after it
-  b.addEventListener("click", (e) => { if (e.detail !== 0) return; const p = pressFor(id, true); if (p && press(p) && id === "cue") press("cueUp"); });
-  b.addEventListener("pointerup", up); b.addEventListener("pointercancel", up); b.addEventListener("pointerleave", up);
   pads.set(id, b);
   controls.set(id, b);
+  if (id === "cue" || id === "play") continue; // the pair is cuePlay's, below
+  // a press goes as the finger lands, not on the click after it
+  b.addEventListener("pointerdown", (e) => { const p = pressFor(id); if (p && press(p)) { e.preventDefault(); b.classList.add("down"); } });
+  const up = () => b.classList.remove("down");
+  // a key (Enter, Space) clicks with no pointer
+  b.addEventListener("click", (e) => { if (e.detail !== 0) return; const p = pressFor(id); if (p) press(p); });
+  b.addEventListener("pointerup", up); b.addEventListener("pointercancel", up); b.addEventListener("pointerleave", up);
 }
+cuePlay(pads.get("cue")!, pads.get("play")!, press);
 wave.addEventListener("click", (e) => { const r = wave.getBoundingClientRect(); press("seek", Math.min(1, Math.max(0, (e.clientX - r.left) / r.width))); });
 
 const keeper = keepLayout(DECK, { key: "qdj.remote-layout", fallback: DEFAULT_REMOTE_LAYOUT });
@@ -95,12 +98,13 @@ function draw() {
   $("why").hidden = ok && there;
   $("why").textContent = !ok ? "Listening only: the host hasn't let you play the decks" : `Nobody has a track on deck ${side ? "B" : "A"} yet: load one on the decks, then drive it from here`;
 }
+let shown = false;
 function frame() {
   const t = booth.sides[side], r = readouts(t, t ? performance.now() - t.got : 0);
   if (nameEl.textContent !== r.name) nameEl.textContent = r.name;
   bpmKeyEl.textContent = r.bpmKey;
   timesEl.textContent = r.times;
-  pads.get("play")!.innerHTML = r.playing ? ICON.pause : ICON.play;
+  if (r.playing !== shown) { shown = r.playing; pads.get("play")!.innerHTML = r.playing ? ICON.pause : ICON.play; }
   pads.get("play")!.classList.toggle("on", r.playing);
   const g = wave.getContext("2d");
   if (g) {

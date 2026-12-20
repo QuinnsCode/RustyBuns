@@ -6,11 +6,11 @@
 // name, strips any identity headers the client sent, and vouches its own.
 import { RoomMintGate, originAllowed } from "@rustybuns/util/limits";
 import { refuseSocket } from "@rustybuns/util/room";
-import { eqosysAt, whoIs, type Door, type EqosysBinding } from "@rustybuns/util/token";
+import { eqosysAt, startTicket, whoIs, type Door, type EqosysBinding } from "@rustybuns/util/token";
 import { APP, EQOSYS } from "../account.ts";
 import { DUEL_CODE } from "../net/duel.ts";
 import { Duel } from "./duel.ts";
-import { Region } from "./region.ts";
+import { MEMBER_HEADER, Region } from "./region.ts";
 // The Durable Object classes are the only named exports: workerd takes every named export of the Worker's module for an
 // entrypoint and refuses to start on a constant (test/edge.test.ts runs it there).
 export { Duel, Region };
@@ -39,6 +39,13 @@ const mintGate = new RoomMintGate();
 /** Who a request is from: a signed-in player's eqosys token, else the guest uid their browser made (@rustybuns/util/token). */
 const door = (env: Pick<Env, "EQOSYS_URL" | "EQOSYS">): Door => ({ app: APP, ...eqosysAt(env, EQOSYS), fallbackName: "Wanderer" });
 
+/** Did eqosys sign `ticket` for this account's start in the party whose room is `room`? */
+async function inParty(ticket: string | null, uid: string, room: string, env: Pick<Env, "EQOSYS_URL" | "EQOSYS">): Promise<boolean> {
+  if (!ticket) return false;
+  const d = door(env), t = await startTicket(d.eqosys, APP, ticket, d.get);
+  return !!t && `eq:${t.sub}` === uid && t.room.toUpperCase() === room;
+}
+
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
@@ -62,6 +69,9 @@ export default {
     headers.set("X-User-Name", who.name);
     if (duel && !env.DUEL) return new Response("no duels here", { status: 503 });
     if (duel && env.DUEL) return env.DUEL.get(env.DUEL.idFromName(`${room}:duel`)).fetch(new Request(req, { headers }));
+    // Knowing the party's code isn't being in it: eqosys's start ticket says this account was in the party that started
+    // this room. The Region lets nobody in without it; a ticket lasts ten minutes, and the page asks the party for another.
+    if (env.GUESTS === "1" || await inParty(url.searchParams.get("ticket"), who.uid, room, env)) headers.set(MEMBER_HEADER, "1");
     // One room per party: where each of them stands is in their pose, not in the room's name.
     return env.REGION.get(env.REGION.idFromName(`${room}:party`)).fetch(new Request(req, { headers }));
   },

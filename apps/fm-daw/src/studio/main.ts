@@ -1833,8 +1833,17 @@ function deckView(side: Side): DeckView | null {
   return t ? farView(t, roomNow(), jam.others.get(t.owner)?.name || "Someone", waveFrom(t.say.wave)) : null;
 }
 /** A click or tap on the DJ table: a deck's key presses it (cue held while the button is), and anywhere on it opens the whole setup, both decks and the mixer. */
-let heldCue: Side | null = null;
-function touchDecks(e: { clientX: number; clientY: number }): boolean {
+let heldCue: { side: Side; down: boolean; up: boolean } | null = null;
+/** Let go of a cue held on the table: at once, or as its press lands when the decks are still coming up. */
+function letGoCue() {
+  const c = heldCue;
+  heldCue = null;
+  if (!c) return;
+  c.up = true;
+  if (c.down) decks?.press(c.side, "cueUp");
+}
+/** `lifted`: a tap, its finger already up, so a cue it presses is let go at once. */
+function touchDecks(e: { clientX: number; clientY: number }, lifted = false): boolean {
   const seat = spotOf(jam, jam.me.seat);
   if (seat?.kind !== "dj" && !boothGear.count) return false;
   const ndc = locked() ? new THREE.Vector2(0, 0) : new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
@@ -1842,11 +1851,13 @@ function touchDecks(e: { clientX: number; clientY: number }): boolean {
   if (!hit) return false;
   const key = hit.key;
   boothGear.reached(hit.side, key, performance.now() / 1000);
+  const cue = key === "cueDown" ? { side: hit.side, down: false, up: lifted } : null;
+  if (cue && !lifted) heldCue = cue;
   void deckPanel().then((d) => {
     d.open();
     if (key === "screen" || key === "jog" || key === "open" || (!d.decks.decks[hit.side].track && !booth.sides[hit.side])) return;
-    if (key === "cueDown") heldCue = hit.side;
     d.press(hit.side, key);
+    if (cue) { cue.down = true; if (cue.up) d.press(hit.side, "cueUp"); }
   });
   return true;
 }
@@ -2005,7 +2016,7 @@ function tapRoom(x: number, y: number) {
   if (lane?.isOpen()) return lane.close();
   if (desk.isOpen()) return desk.close();
   if (sources.isOpen()) return sources.close();
-  if (touchDecks({ clientX: x, clientY: y })) return;
+  if (touchDecks({ clientX: x, clientY: y }, true)) return;
   if (jam.me.seat) return; // seated, Stand gets you up
   if (atWall.wants(jam)) return void say(atWall.click(jam));
   if (lit.wants(jam)) return void say(lit.use(jam));
@@ -2056,7 +2067,7 @@ canvas.addEventListener("mousedown", (e) => {
   sitOrStand();
 });
 canvas.addEventListener("contextmenu", (e) => e.preventDefault());
-addEventListener("mouseup", () => { atWall.turning = null; if (heldCue !== null) { decks?.press(heldCue, "cueUp"); heldCue = null; } });
+addEventListener("mouseup", () => { atWall.turning = null; letGoCue(); });
 document.addEventListener("mousemove", (e) => {
   if (!locked()) return;
   guideCam.home(performance.now() / 1000);
@@ -2814,7 +2825,7 @@ const harness = {
    */
   booth: async (o?: { press?: { side: Side; key: "play" | "cueDown" | "cueUp" | "sync" | "hot1" | "hot2" | "hot3" | "hot4" | "back" | "fwd" }; demos?: boolean; tap?: [number, number] }) => {
     const tapped = o?.tap ? boothGear.hit(new THREE.Vector2((o.tap[0] / innerWidth) * 2 - 1, -(o.tap[1] / innerHeight) * 2 + 1), camera) : undefined;
-    if (o?.tap) { touchDecks(new MouseEvent("mousedown", { clientX: o.tap[0], clientY: o.tap[1] })); await new Promise((r) => setTimeout(r, 50)); if (heldCue !== null) { decks?.press(heldCue, "cueUp"); heldCue = null; } }
+    if (o?.tap) { touchDecks(new MouseEvent("mousedown", { clientX: o.tap[0], clientY: o.tap[1] })); await new Promise((r) => setTimeout(r, 50)); letGoCue(); }
     if (o?.demos) (await deckPanel()).demos();
     if (o?.press) (await deckPanel()).press(o.press.side, o.press.key);
     return { ...(o?.tap ? { tapped } : {}), decks: ([0, 1] as const).map((side) => { const v = deckView(side); return { owner: booth.owner(side), ...(v ? { ...v, wave: v.wave.length } : {}) }; }), onTable: boothGear.count, pa: !!myPa };

@@ -1,8 +1,10 @@
 // The Full Circle loop for one starter game, through the running apps (#6815, notes/FULL_CIRCLE.md): eqosys served on this
 // machine (its real routes, its party and friends), the starter game's page on its Vite dev server, and two people in headless
-// Chrome, each in a browser context of their own. The maker starts the game from their studio's New game (a draft with no site yet,
-// then off to codeSplitter), codeSplitter reports its first real deploy for them with their eqosys token (which fills in its site and
-// the Ship door), and it is reviewed onto the Library with its Play and Keep doors; each player signs in from the game's page, the host makes a party, a friend joins it by its code and
+// Chrome, each in a browser context of their own. The maker names the game in their studio's New game (a draft with no site yet), and
+// codeSplitter, in-process here, takes it from there: she signs in with eqosys, picks a handle, the game is made from the starter, her
+// agent commits a change, a preview goes up and down, and her first real deploy (the deploy itself left out) is reported to eqosys with
+// her refreshed eqosys token (which fills in its site and the Ship door). It is reviewed onto the Library with its Play and Keep doors;
+// each player signs in from the game's page, the host makes a party, a friend joins it by its code and
 // presses Ready, the host starts, and both pages land in the same room, each showing both names. The round over, the game keeps
 // the host's progress on her eqosys account, another device brings it back on sign-in, and the Library listing's Keep and Play show it.
 // Only eqosys's sign-in page is stood in for (it's a React page the in-process routes don't draw): it posts the real sign-in form.
@@ -10,14 +12,17 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { join } from "node:path";
 import { applyD1Migrations, d1, durableObject, serve } from "@rustybuns/shell-bun";
-import { eqosysRefresh, eqosysSignIn, newKey } from "@rustybuns/util/token";
-import { challengeOf } from "../../eqosys/src/members.ts";
+import { newKey } from "@rustybuns/util/token";
 import { handle } from "../../eqosys/src/handle.ts";
 import type { Env } from "../../eqosys/src/env.ts";
 import { Party } from "../../eqosys/src/qollab/party.ts";
 import { Hub } from "../../eqosys/src/qollab/hub.ts";
 import { ADMIN, PASSWORD } from "../../eqosys/test/kit.ts";
 import { chromePath, chromeStartMs, freePort, launchChrome, load, openTab, startVite, waitFor, type Tab } from "../../../scripts/chrome.ts";
+import { local } from "../../codesplitter/src/local.ts";
+import { begin, finish } from "../../codesplitter/src/deploy.ts";
+import { review } from "../../codesplitter/src/deploy-review.ts";
+import type { Runner } from "../../codesplitter/src/preview.ts";
 
 setDefaultTimeout(chromeStartMs + 180_000); // Chrome's start, then Vite bundles the page cold
 
@@ -34,6 +39,13 @@ await applyD1Migrations(conf.DB as never, join(import.meta.dir, "../../eqosys/mi
 conf.PARTY = durableObject(Party as never, conf) as never;
 conf.HUB = durableObject(Hub as never, conf) as never;
 
+// codeSplitter, in-process with its local twins (git, D1, Durable Objects), at a loopback address eqosys lets sign in while
+// LOOPBACK_RETURNS is on; this eqosys sends New game there (CODESPLITTER_URL), and codeSplitter signs in with it (EQOSYS_ISSUER).
+const CS = "http://localhost:4810";
+conf.CODESPLITTER_URL = CS;
+const cs = await local({ BETTER_AUTH_SECRET: "test-secret-".padEnd(40, "y"), BETTER_AUTH_URL: CS, EQOSYS_ISSUER: base, GH_CLI: "off" });
+const cookiesOf = (res: Response) => res.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+
 /** Who eqosys's stand-in sign-in page signs in next. */
 let next = "";
 const route = (path: string, init: { form?: Record<string, string>; json?: unknown; cookie?: string; bearer?: string } = {}) => {
@@ -48,7 +60,7 @@ shell.mount({ fetch: async (req: Request) => {
   const u = new URL(req.url);
   // The sign-in page, filled in by `next`: the game's ask (app, return, challenge, state) goes through as eqosys's form sends it.
   if (u.pathname === "/login" && req.method === "GET") {
-    const ask = Object.fromEntries(["app", "return", "challenge", "state"].map((k) => [k, u.searchParams.get(k) ?? ""]));
+    const ask = Object.fromEntries(["app", "return", "challenge", "state", "nonce"].map((k) => [k, u.searchParams.get(k) ?? ""]));
     const res = await route("/do/signin", { form: { ...ask, email: next, password: PASSWORD } });
     return new Response(null, { status: 302, headers: { location: res.headers.get("location") ?? "/login?e=in" } });
   }
@@ -69,7 +81,7 @@ const idOf = (email: string) => conf.DB.prepare(`SELECT id FROM "user" WHERE ema
 
 let chrome: Awaited<ReturnType<typeof launchChrome>> | undefined, vite: Awaited<ReturnType<typeof startVite>> | undefined;
 beforeAll(async () => { if (chromePath()) [chrome, vite] = await Promise.all([launchChrome(), startVite(STARTER)]); });
-afterAll(() => { chrome?.stop(); vite?.stop(); shell.stop(); });
+afterAll(() => { chrome?.stop(); vite?.stop(); shell.stop(); cs.close(); });
 
 /** The game's page as a player opens it (at `url`: an invite link, say), pointed at this eqosys (the `starter-game.eqosys` setting), signed in as `email`. */
 async function player(email: string, url = vite!.url, signedOut?: (tab: Tab) => Promise<void>): Promise<Tab> {
@@ -91,34 +103,79 @@ const click = (tab: Tab, id: string) => tab.eval(`document.getElementById(${JSON
 let ada = "", bo = "", host: Tab;
 const noChrome = !chromePath();
 
-test("one starter game around the loop: made, deployed, reviewed and listed in the Library", async () => {
+test("one starter game around the loop: named on eqosys, made and edited in codeSplitter, deployed, reviewed and listed in the Library", async () => {
   const boss = await signUp("Boss", ADMIN);
   ada = await signUp("Ada", "ada@example.com"); bo = await signUp("Bo", "bo@example.com");
 
-  // The maker's studio starts it with New game: a draft with no site yet, then off to codeSplitter to make it from the starter.
+  // The maker's studio starts it with New game, asking only its name: a draft with no site yet, then off to this machine's codeSplitter.
   const studio = (await tool("eq_studio_make", { name: "Ada's Games", kind: "team" }, ada)).id;
-  const made = await route("/do/new-game", { form: { studio, starter: "starter-game", title: "Starter Game" }, cookie: ada });
+  const made = await route("/do/new-game", { form: { studio, title: "Starter Game" }, cookie: ada });
   const to = new URL(made.headers.get("location") ?? "");
-  expect([to.searchParams.get("starter"), to.searchParams.get("title"), to.searchParams.get("signin")]).toEqual(["starter-game", "Starter Game", "eqosys"]);
+  expect([to.origin, to.searchParams.get("starter"), to.searchParams.get("title"), to.searchParams.get("signin")]).toEqual([CS, "starter-game", "Starter Game", "eqosys"]);
   const draft = () => tool("eq_studios", {}, ada).then((r) => r.studios[0].apps.find((a: { id: string }) => a.id === "starter-game"));
   expect(await draft()).toMatchObject({ name: "Starter Game", state: "draft", shipped: null });
   await expect(tool("eq_listing_send", { id: "starter-game" }, ada)).rejects.toThrow(/no site yet/);
 
-  // Ada is signed in to codeSplitter with eqosys, which kept a refresh token (offline_access) for her. Its first real deploy comes
-  // long after the ten-minute token ran out, so codeSplitter refreshes it, then reports the deploy for her.
-  const at = { eqosys: base, get: (url: string, init?: RequestInit) => handle(new Request(url, init), conf).then((r) => r!) };
-  const signIn = eqosysSignIn(at, "codesplitter", { offline: true }), verifier = "v".repeat(43), back = "https://codesplitter.notryanquinn.workers.dev/api/auth/callback/eqosys";
-  const ask = new URL((await route(`/oauth/authorize?${new URLSearchParams({ response_type: "code", client_id: "codesplitter", redirect_uri: back, code_challenge: await challengeOf(verifier), code_challenge_method: "S256", state: "st", scope: signIn.scopes.join(" ") })}`)).headers.get("location")!, base);
-  const signedIn = new URL((await route("/do/signin", { form: { ...Object.fromEntries(ask.searchParams), email: "ada@example.com", password: PASSWORD } })).headers.get("location")!);
-  const kept = await signIn.getToken({ code: signedIn.searchParams.get("code")!, redirectURI: back, codeVerifier: verifier });
-  expect(kept.refreshToken).toBeTruthy();
-  const fresh = (await eqosysRefresh(at, "codesplitter", kept.refreshToken!))!;
-  const ship = (bearer: string, id = "starter-game") => route("/api/tools/eq_listing_ship", { json: { id, origin: SITE, stage: "prod", version: "abc1234" }, bearer });
-  expect((await ship(fresh.accessToken)).status).toBe(200);
-  expect(await draft()).toMatchObject({ state: "draft", shipped: { stage: "prod", version: "abc1234" } });
-  // That door is codeSplitter's alone, for the maker's own studio: the page's session and another studio's game are refused.
+  // codeSplitter: ?signin=eqosys presses Continue with eqosys, coming back to the same address. eqosys signs her in (its stand-in page)
+  // and hands codeSplitter a code; codeSplitter trades it for her tokens, a refresh token (offline_access) among them.
+  const back = `${CS}/?starter=starter-game&title=Starter+Game`;
+  const start = await cs(null, "/api/auth/sign-in/social", { method: "POST", headers: { "content-type": "application/json", origin: CS }, body: JSON.stringify({ provider: "eqosys", callbackURL: back }) });
+  const authorize = new URL((await start.json() as { url: string }).url);
+  expect(authorize.origin).toBe(base);
+  next = "ada@example.com";
+  const login = await fetch(authorize, { redirect: "manual" });
+  const code = new URL((await fetch(new URL(login.headers.get("location")!, base), { redirect: "manual" })).headers.get("location")!);
+  expect(code.origin + code.pathname).toBe(`${CS}/api/auth/callback/eqosys`);
+  const landed = await cs(null, code.pathname + code.search, { headers: { cookie: cookiesOf(start) } });
+  expect(landed.headers.get("location")).toBe(back);
+  const cookie = cookiesOf(landed);
+  // New here: she picks her handle (the page then makes the game, the New game dialog's call).
+  expect((await cs(null, "/api/handle", { method: "POST", headers: { cookie }, body: JSON.stringify({ name: "ada-makes" }) })).status).toBe(201);
+  const as = (path: string, body?: unknown, auth: Record<string, string> = { cookie }) =>
+    cs(null, path, body === undefined ? { headers: auth } : { method: "POST", headers: { "content-type": "application/json", ...auth }, body: JSON.stringify(body) });
+  expect((await as("/api/repos/ada-makes/starter-game")).status).toBe(404);
+  expect((await as("/api/github/starter", { name: "starter-game", title: "Starter Game" })).status).toBe(201);
+
+  // Her coding agent, with a token she made, changes a file and commits it.
+  const { token } = await (await as("/api/tokens", { label: "my agent", scope: "write" })).json() as { token: string };
+  const agent = { authorization: `Bearer ${token}` };
+  expect((await as("/api/repos/ada-makes/starter-game/files", { path: "src/tune.ts", content: "export const STARS_PER_SECOND = 2;\n" }, agent)).status).toBe(201);
+  expect((await as("/api/repos/ada-makes/starter-game/do/commit?path=src/tune.ts", { message: "stars fall twice as fast" }, agent)).status).toBe(200);
+
+  // Ship's preview goes up, answers and comes down (the deploy itself is stood in for: nothing leaves this machine).
+  const tip = async () => (await review(cs.env, "ada-makes", "starter-game")).tip!;
+  cs.env.PREVIEW_RUNNER = {
+    async exec(cmd, _cwd, out) {
+      const line = cmd.join(" ");
+      if (line.includes("rev-parse")) out(`${await tip()}\n`);
+      if (line.includes("bun -e")) out('RB {"adopt":false,"edge":true,"box":false}\n');
+      if (line.includes("rustybuns deploy")) out('url: "https://starter-game-preview.ada.workers.dev"\n');
+      return 0;
+    },
+    fetch: async () => ({ status: 200 }),
+  } satisfies Runner;
+  // Nothing ships that a person hasn't read: her agent's commit waits for her, and its token can't clear it. She reads it and approves.
+  expect((await as("/api/repos/ada-makes/starter-game/preview", {})).status).toBe(409);
+  const approve = async (auth?: Record<string, string>) => as("/api/repos/ada-makes/starter-game/deploy", { approve: await tip(), approve_only: true }, auth);
+  expect((await approve(agent)).status).toBeGreaterThanOrEqual(400);
+  expect(await (await approve()).json()).toEqual({ approved: await tip() });
+  expect((await as("/api/repos/ada-makes/starter-game/preview", {})).status).toBe(202);
+  let preview: { done?: boolean; steps: { status: string }[] } | undefined;
+  for (const end = performance.now() + 15_000; !preview?.done && performance.now() < end; await Bun.sleep(10)) // sleep: the preview runs on in the background with nothing to await, so this polls its status, up to 15 s
+    preview = (await (await as("/api/repos/ada-makes/starter-game/preview")).json() as { run?: typeof preview }).run;
+  expect(preview?.steps.every((s) => s.status === "done")).toBe(true);
+
+  // Her first real deploy (Deploy pressed, the deploy itself left out) comes long after the ten-minute token ran out, so
+  // codeSplitter refreshes it, then tells eqosys: the draft gets its site.
+  const { run } = await begin(cs.env, "ada-makes", "starter-game", "ada-makes", "button", "hosted");
+  for (const s of run.steps) s.status = "done";
+  Object.assign(run, { stage: "prod", url: SITE, commit: await tip() });
+  await cs.env.DB.prepare("UPDATE account SET accessTokenExpiresAt = ? WHERE providerId = 'eqosys'").bind(new Date(Date.now() - 60_000).toISOString()).run();
+  await finish(cs.env, run);
+  expect(run.note).toBeUndefined();
+  expect(await draft()).toMatchObject({ state: "draft", shipped: { stage: "prod" } });
+  // That door is codeSplitter's alone: the page's session is refused.
   expect((await route("/api/tools/eq_listing_ship", { json: { id: "starter-game", origin: SITE, stage: "prod", version: "x" }, cookie: ada })).status).toBe(403);
-  expect((await ship(fresh.accessToken, "nobodys-game")).status).toBe(404);
   // The deploy filled in its site: now it goes to review, and the review puts it on everyone's shelf.
   await tool("eq_listing_send", { id: "starter-game" }, ada);
   const [queued] = (await tool("eq_listing_review", {}, boss)).queue;

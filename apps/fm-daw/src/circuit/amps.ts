@@ -2,10 +2,10 @@
 // (heads.ts) so Sound Guy Simulator plays the same ones; here each stage is built from its tscircuit board.
 // `buildRig` turns an amp, an optional pedal, the knobs, the mic on the cab and what is on the speaker jack into a
 // rig. Names are ours and describe the circuit, never a product.
-import { cleanBoost, fuzz, hardClip, overdrive, sustainer, toneStack, triodeStage, type BoardId, type Swaps } from "./circuits.ts";
+import { cleanBoost, echoBuffer, echoChip, fuzz, grit, hardClip, overdrive, sustainer, toneStack, triodeStage, type BoardId, type Swaps } from "./circuits.ts";
 import { changedJson, type Edit } from "./edits.ts";
 import { envelopeWah, germaniumFuzz, octaveUp, opticalComp, opticalTremolo, phaser, ringHz, ringMod, vibe, wah } from "./effects.ts";
-import { DEFAULT_MIC, HEADS, headRig, type Blend, type Head, type HeadKnobs, type Link, type Mic, type Mod, type Netlist, type RigSpec } from "@rustybuns/gear/circuit";
+import { DEFAULT_MIC, HEADS, headRig, type Blend, type EchoSpec, type Head, type HeadKnobs, type Link, type Mic, type Mod, type Netlist, type RigSpec } from "@rustybuns/gear/circuit";
 import type { BoardPedal, BoardStep } from "../amp/messages.ts";
 
 export { gainPot, noiseScale, tremHz, tremOf } from "@rustybuns/gear/circuit";
@@ -21,8 +21,9 @@ export const AMPS: AmpDef[] = HEADS;
  * A pedal with more knobs names them in `more`; `net` gets their turns by key (`turnsOf` fills in any not given).
  * Every pedal with a board also reads another copy of it as `net`'s `json`: a remake of it, which
  * is how Q Builder retests one, and how a pedal with its circuit edited plays (`pedalLink`).
+ * An echo pedal's `net` is its buffer and mixer; `echo` is its PT2399 at the same knobs, which the rig runs on that circuit's swing.
  */
-export interface PedalDef { id: string; name: string; blurb: string; knob?: string; more?: PedalKnob[]; board?: BoardId; net: (k: number, swaps?: Swaps, json?: unknown, turns?: Turns) => Netlist; mods?: (k: number) => Mod[] }
+export interface PedalDef { id: string; name: string; blurb: string; knob?: string; more?: PedalKnob[]; board?: BoardId; net: (k: number, swaps?: Swaps, json?: unknown, turns?: Turns) => Netlist; mods?: (k: number) => Mod[]; echo?: (k: number, swaps?: Swaps, json?: unknown, turns?: Turns) => EchoSpec }
 /** A pedal's knob after its first: its key in `Turns`, its label, and its turn (0 to 10) where nobody has turned it. Each turns a pot on the board (the kit's pot), so the live rig only sets it. */
 export interface PedalKnob { key: string; name: string; dflt: number }
 /** A pedal's other knobs' turns (0 to 10), by `PedalKnob` key. */
@@ -79,6 +80,14 @@ export const PEDALS: PedalDef[] = [
     id: "sustain", name: "Q Sustain", knob: "Sustain", more: [{ key: "tone", name: "Tone", dflt: 5 }], blurb: "Four transistors: a lift, two stages clipping through diodes, a tone from mid-scoop (0) to flat (10), and a recovery stage. Thick, singing sustain.",
     board: "sustain", net: (k, s, j, t) => sustainer(k / 10, s, j, (t?.tone ?? 5) / 10),
   },
+  {
+    id: "grit", name: "Q Grit", knob: "Gain", more: [{ key: "tone", name: "Tone", dflt: 6 }], blurb: "A little power-amp chip, an LM386, run as an overdrive: ×23 to ×200, its output stage clipping a volt short of the 9 V rails. Raspy and loose, a practice amp in a box. Tone from dark to open.",
+    board: "grit", net: (k, s, j, t) => grit(k / 10, s, j, (t?.tone ?? 6) / 10),
+  },
+  {
+    id: "echo", name: "Q Echo", knob: "Time", more: [{ key: "repeats", name: "Repeats", dflt: 4 }, { key: "mix", name: "Mix", dflt: 6 }], blurb: "A one-chip digital echo, a PT2399: 37 ms to 0.6 s. Its memory is fixed, so a long Time is a slow converter and the repeats come back darker and grittier. Repeats past 9 grow until the chip squashes them.",
+    board: "echo", net: (_, s, j) => echoBuffer(s, j), echo: (k, s, j, t) => echoChip(k / 10, (t?.repeats ?? 4) / 10, (t?.mix ?? 6) / 10, s, j),
+  },
 ];
 
 /** The cab and the jack: where the mic sits, and the ohms on the speaker jack (0 for nothing plugged in). */
@@ -87,8 +96,10 @@ export const DEFAULT_ROOM: Room = { mic: DEFAULT_MIC, load: 8 };
 
 /** A pedal as one rig link: its knobs and the player's part swaps, on its board as they changed it (edits.ts). */
 export interface Played { def: PedalDef; drive: number; turns?: Turns; swaps?: Swaps; edits?: readonly Edit[] }
-export const pedalLink = ({ def, drive, turns, swaps, edits }: Played): Link =>
-  ({ net: def.net(drive, swaps, changedJson(def.board, edits), turnsOf(def, turns)), mods: def.mods?.(drive) });
+export function pedalLink({ def, drive, turns, swaps, edits }: Played): Link {
+  const json = changedJson(def.board, edits), t = turnsOf(def, turns), echo = def.echo?.(drive, swaps, json, t);
+  return { net: def.net(drive, swaps, json, t), mods: def.mods?.(drive), ...(echo ? { echo } : {}) };
+}
 
 /**
  * A board's pedals as rig links, in order, with a `Blend` for each split: what goes ahead of the amp's links.

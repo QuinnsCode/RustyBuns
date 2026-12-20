@@ -18,6 +18,10 @@ export type Gap = { name: string; a: { x: number; z: number }; b: { x: number; z
   /** It only counts if the flight covers at least this far, so a short hop onto the thing in the middle doesn't. */
   min: number };
 
+/** Whether a flight from `from` to `to` clears the gap: the tracker scores it, and the sim lets its landing ride away. */
+export const clears = (g: Gap, from: { x: number; z: number }, to: { x: number; z: number }) =>
+  Math.hypot(from.x - g.a.x, from.z - g.a.z) <= g.r && Math.hypot(to.x - g.b.x, to.z - g.b.z) <= g.rb && Math.hypot(to.x - from.x, to.z - from.z) >= g.min;
+
 /** A chain of beats to ride in order (see lines.ts): the points to pass, each within `r`, no more than `within` seconds after the last. */
 export type Route = { name: string; points: { x: number; z: number; r: number }[]; within: number };
 

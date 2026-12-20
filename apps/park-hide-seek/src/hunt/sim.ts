@@ -145,6 +145,20 @@ export function sightRange(sky: Sky): { open: number; torch: number } {
   return { open: open * (1 - WEATHER.fogSight * sky.fog), torch: SIGHT.torch.range * (1 - WEATHER.fogTorch * sky.fog) };
 }
 
+/** How far `range` (the seer's, from the light and the weather) reaches someone hiding like `b`. `litClose`: a flashlight on them within 10 m. */
+function hidingRange(z: Zone, range: number, b: Seen, litClose = false): number {
+  if (b.climb) return Math.min(range, SIGHT.canopy);
+  if (!b.crouch) return range;
+  if (z.bushAt(b.x, b.y)) return Math.min(range, litClose ? 10 : b.prone ? SIGHT.bush * 0.6 : SIGHT.bush);
+  return range * (b.prone ? SIGHT.proneFactor : SIGHT.crouchFactor);
+}
+
+/** How far off a ranger could see you, hiding like `b`: in the open, and after dark in a flashlight's beam. The camper's own readout. */
+export function seenFrom(z: Zone, sky: Sky, b: Seen): { open: number; torch: number | null } {
+  const reach = sightRange(sky);
+  return { open: hidingRange(z, reach.open, b), torch: sky.tod === "day" ? null : hidingRange(z, Math.max(reach.open, reach.torch), b, true) };
+}
+
 /** Can `a` see `b`? Range from the light and the weather, then line of sight past terrain and props. */
 export function canSee(z: Zone, sky: Sky | TimeOfDay, a: Seer, b: Seen): boolean {
   const s = typeof sky === "string" ? clearSky(sky) : sky;
@@ -156,13 +170,7 @@ export function canSee(z: Zone, sky: Sky | TimeOfDay, a: Seer, b: Seen): boolean
     const ang = Math.abs(wrap(Math.atan2(dx, dy) - a.yaw));
     if (ang < SIGHT.torch.halfAngle) { range = Math.max(range, reach.torch); lit = true; }
   }
-  if (b.climb) range = Math.min(range, SIGHT.canopy);
-  else if (b.crouch) {
-    const bush = z.bushAt(b.x, b.y);
-    if (bush) range = Math.min(range, lit && d < 10 ? 10 : b.prone ? SIGHT.bush * 0.6 : SIGHT.bush);
-    else range *= b.prone ? SIGHT.proneFactor : SIGHT.crouchFactor;
-  }
-  if (d > range) return false;
+  if (d > hidingRange(z, range, b, lit && d < 10)) return false;
   return clearLine(z, a.x, a.y, z.height(a.x, a.y) + (a.prone ? EYE.prone : a.crouch ? EYE.crouch : EYE.stand), b.x, b.y, z.height(b.x, b.y) + (b.climb ? 3 : b.prone ? 0.3 : b.crouch ? 0.6 : 1.1));
 }
 

@@ -87,8 +87,25 @@ const DIP8: Record<string, Source> = {
   OPA2134: { maker: "Texas Instruments", mpn: "OPA2134PA", what: "dual audio op-amp, DIP-8 (with an 8-pin socket)" },
 };
 
+/** Through-hole parts a pedal kit orders by the same name as a surface-mount one in `NAMED`: Q Echo's 5 V for its PT2399. */
+const TO92: Record<string, Source> = {
+  LM78L05: { maker: "Texas Instruments", mpn: "LM78L05ACZ/NOPB", what: "5 V regulator, TO-92" },
+};
+
+/** The quad op-amp a Q pedal's DIP-14 socket takes (q-box.tsx `QUAD`): the through-hole one, not `NAMED`'s SOIC. */
+const DIP14: Record<string, Source> = {
+  TL074: { maker: "Texas Instruments", mpn: "TL074CN", what: "quad op-amp, DIP-14 (with a 14-pin socket)" },
+};
+
 /** A pot's Comment as wall-kit.tsx writes it: `Alpha RD901F 100k B`. */
 const POT = /^Alpha RD901F (\d+(?:\.\d+)?[kM]?) ([ABC])$/;
+
+/** The package a footprint or a part's `what` names (SOIC-14, DIP-8, SOT-23, 0805 ...), or null when it names none. */
+export function packageOf(text: string): string | null {
+  const fp = /^(soic|dip)(\d+)|^(sot23|sod123|sma)$|^(?:res|cap)(0805|1206)$/.exec(text);
+  if (fp) return fp[1] ? `${fp[1].toUpperCase()}-${fp[2]}` : fp[3] ? { sot23: "SOT-23", sod123: "SOD-123", sma: "SMA" }[fp[3]]! : fp[4]!;
+  return /SOIC-\d+|DIP-\d+|SOT-23|SOD-123|\bSMA\b|\b0805\b|\b1206\b/.exec(text)?.[0] ?? null;
+}
 
 /** What to order for one row of `bom.csv`, or null when nothing here knows the part. */
 export function sourceOf(r: BomRow): Source | null {
@@ -117,5 +134,7 @@ export function sourceOf(r: BomRow): Source | null {
     return { maker: "Alpha", mpn: `RD901F-40-15R1-${taper}${v.toUpperCase()}-00DL1`, what: `9 mm vertical pot ${v} ${taper === "B" ? "linear" : taper === "A" ? "audio" : "reverse audio"}` };
   }
   if (fp.startsWith("dip8") && Object.hasOwn(DIP8, r.Comment)) return DIP8[r.Comment];
+  if (fp.startsWith("to92") && Object.hasOwn(TO92, r.Comment)) return TO92[r.Comment];
+  if (fp.startsWith("dip14") && Object.hasOwn(DIP14, r.Comment)) return DIP14[r.Comment];
   return NAMED.find(([re]) => re.test(r.Comment))?.[1] ?? null;
 }

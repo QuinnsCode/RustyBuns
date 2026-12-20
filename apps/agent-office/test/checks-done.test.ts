@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
-import { startStage } from "../demo/stage.ts";
+import { STAGE_NUDGE_SECRET, startStage } from "../demo/stage.ts";
+import { headsOf } from "../live/checks-done.ts";
 
 setDefaultTimeout(30_000);
 
@@ -9,6 +10,9 @@ setDefaultTimeout(30_000);
 const stage = await startStage({ scenario: "checks-done" });
 afterAll(() => stage.stop());
 const post = (p: string) => fetch(stage.url + p, { method: "POST" }).then((r) => r.json() as Promise<any>);
+// GitHub's webhook as the relay sends it, with the shared secret (#8106)
+const nudge = (authorization = `Bearer ${STAGE_NUDGE_SECRET}`) => fetch(stage.url + "/__rb/checks/nudge", { method: "POST", headers: { authorization } });
+const nudged = () => nudge().then((r) => r.json() as Promise<any>);
 const state = async () => (await fetch(stage.url + "/__stage/state")).json() as Promise<{ log: string[]; tasks: string[] }>;
 const heard = async (who: string) => (await state()).log.filter((l) => l.startsWith(`${who} heard: `)).map((l) => l.slice(who.length + 8));
 const alarms = async () => ((await (await fetch(stage.url + "/__rb/checks")).json()) as { alarms: { key: string; text: string }[] }).alarms;
@@ -21,16 +25,26 @@ beforeEach(() => post("/__stage/go?scenario=checks-done"));
 
 test("#7937 replayed: a run finishes, GitHub's event comes in, and Byte and the PR agent each hear the red once, naming the test", async () => {
   await post(`/__stage/checks?pr=7937&to=pending&branch=${BYTE}`);
-  expect(await post("/__rb/checks/nudge")).toEqual({ sent: 0 }); // still going: nobody is told
+  expect(await nudged()).toEqual({ sent: 0 }); // still going: nobody is told
   await post("/__stage/checks?pr=7937&to=red");
   const t = Date.now();
-  expect(await post("/__rb/checks/nudge")).toEqual({ sent: 2 });
+  expect(await nudged()).toEqual({ sent: 2 });
   expect(Date.now() - t).toBeLessThan(5_000);
   expect(await heard("Byte")).toEqual([`From Ester, not your person: #7937 ${RED}. No need to poll; this is the one word on this head.`]);
   expect(await heard("PR agent")).toEqual([`From Ester, not your person: #7937 ${RED} (Byte).`]);
   // the backstop poll sees the same head: quiet
   expect(await look()).toEqual({ sent: 0 });
   expect((await state()).tasks).toEqual([]); // Byte sits on it: no fixer
+});
+
+test("#8106: a nudge without the relay's secret is refused and runs no look; the relay's own still runs one", async () => {
+  await post(`/__stage/checks?pr=7937&to=red&branch=${BYTE}`);
+  for (const r of [await fetch(stage.url + "/__rb/checks/nudge", { method: "POST" }), await nudge("Bearer guess"), await nudge(STAGE_NUDGE_SECRET)]) expect(r.status).toBe(401);
+  expect(await heard("Byte")).toEqual([]);
+  const r = await nudge();
+  expect(r.status).toBe(202);
+  expect(await r.json()).toEqual({ sent: 2 });
+  expect((await heard("Byte")).length).toBe(1);
 });
 
 test("green: the worker hears green and the PR agent hears merge; a draft or a held title isn't sent to merge", async () => {
@@ -149,4 +163,11 @@ test("delivery: a prompt that didn't reach the terminal is tried again; a new he
   await min(1.1);
   await look();
   expect(await heard("Gizmo")).toEqual([expect.stringContaining("#201: no typecheck or apps run on d00d00d")]);
+});
+
+test("round 23b: a fork's PR, even on an office/ branch, isn't watched: no fixer checks it out, no merge word for it", () => {
+  const node = (number: number, isCrossRepository?: boolean) => ({ number, headRefOid: "a".repeat(40), headRefName: BYTE, isDraft: false, title: "t",
+    ...(isCrossRepository === undefined ? {} : { isCrossRepository }), commits: { nodes: [] } });
+  const reply = JSON.stringify({ data: { repository: { pullRequests: { nodes: [node(1, false), node(2, true), node(3)] } } } });
+  expect(headsOf(reply)?.map((h) => h.number)).toEqual([1]);
 });

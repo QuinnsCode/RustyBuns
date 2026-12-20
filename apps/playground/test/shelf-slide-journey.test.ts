@@ -151,3 +151,28 @@ test.skipIf(!hasChrome)("at every screen size the walk buttons are on screen, fi
     await tab.close();
   }
 }, 240_000); // slow: nine page loads in headless Chrome, 37 s on a CI runner
+
+// The owner's ask (the first aisle holds every app, the ones they care about most first): at a phone and a laptop the store
+// opens in Staff Picks, stocked from picks.json in that order, and the classic wall stacks the same boxes in rows.
+test.skipIf(!hasChrome)("the first aisle is every app in the owner's order, and it is the one you walk into, at phone and laptop sizes", async () => {
+  const picks: string[] = await Bun.file(join(app, "public/picks.json")).json();
+  for (const [w, h] of [[390, 844], [1280, 720]] as const) {
+    const tab = await store(w, h);
+    const first = await tab.eval<{ sign: string; apps: string[] }>(`({ sign: window.__stock[0].sign.join(" "), apps: window.__stock[0].apps.map((a) => a.app) })`);
+    expect(first.sign, `${w}`).toBe("Staff Picks");
+    expect(first.apps, `${w}`).toEqual(picks);
+    expect((await tab.eval<Bar>(BAR)).here, `${w}`).toBe("Staff Picks, left shelf");
+
+    const classic = await openTab(chrome.cdp, { w, h }, w < 1000);
+    tabs.push(classic);
+    await load(chrome.cdp, classic, `http://127.0.0.1:${server!.port}/?classic`, 0);
+    await until(classic, `document.querySelectorAll("#gateway-shelf .case[aria-label]").length > 0`, "the classic wall stocked", 20_000);
+    const wall = await classic.eval<{ names: string[]; rows: number }>(`(() => {
+      const boxes = [...document.querySelectorAll("#gateway-shelf .slot:not(.bare-shelf)")];
+      return { names: boxes.map((s) => s.querySelector(".case").ariaLabel.replace(/: turn the box over$/, "")), rows: new Set(boxes.map((s) => Math.round(s.getBoundingClientRect().top))).size };
+    })()`);
+    const names = await classic.eval<Record<string, string>>(`fetch("apps.json").then((r) => r.json()).then((l) => Object.fromEntries(l.map((a) => [a.app, a.name])))`);
+    expect(wall.names, `${w}`).toEqual(picks.map((id) => names[id]));
+    expect(wall.rows, `${w}: stacked in rows`).toBeGreaterThan(3);
+  }
+});

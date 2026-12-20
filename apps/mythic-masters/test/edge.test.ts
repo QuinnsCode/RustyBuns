@@ -7,7 +7,7 @@ import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { chmodSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { jwksOf, newKey, sign } from "@rustybuns/util/token";
+import { jwksOf, newKey, sign, startAud } from "@rustybuns/util/token";
 import { APP } from "../src/account.ts";
 import { sectionLevel } from "../src/journey.ts";
 import { Online } from "../src/net/online.ts";
@@ -58,7 +58,9 @@ describe.skipIf(!wranglerPath() && !process.env.CI)("under workerd", () => {
     const eqosys = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: async (r) => new URL(r.url).pathname === "/.well-known/jwks.json" ? Response.json(await jwksOf({ EQOSYS_SIGNING_KEY: key })) : new Response("no", { status: 404 }) });
     stops.push(() => eqosys.stop(true));
     const iss = `http://127.0.0.1:${eqosys.port}`;
-    const token = async (id: string, name: string, k = key) => (await sign({ EQOSYS_SIGNING_KEY: k }, iss, { user: { id, email: `${id}@example.com`, name }, app: APP, source: "eqosys", access: [] }))!;
+    const signed = async (id: string, name: string, k: string, app: string, extras = {}) => (await sign({ EQOSYS_SIGNING_KEY: k }, iss, { user: { id, email: `${id}@example.com`, name }, app, source: "eqosys", access: [] }, Date.now(), extras))!;
+    // A player's login, and the start ticket their party handed them for this room: the room lets in no one without it.
+    const token = async (id: string, name: string, k = key) => `${await signed(id, name, k, APP)}&ticket=${await signed(id, name, k, startAud(APP), { room: "WALK2", seat: 0 })}`;
     const DEAD = 4000;
     const edge = await serveEdge(0, { guests: false, eqosys: iss, deadMs: DEAD });
     edges.push(edge);

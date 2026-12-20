@@ -119,6 +119,28 @@ function hillRoll() {
   return { hillRoll: s.speed / v0 };
 }
 
+// a manual leaned forward until its front wheels come down (push held through it): the board rolls on, nobody falls
+function manualSetDown() {
+  const s = at(1.07 * v0), before = s.speed;
+  for (let i = 0; i < 3 / DT && (s.manual || i === 0) && s.bail <= 0; i++) run(s, { manual: 1, throttle: 1 });
+  run(s, {});
+  return { manualSetDown: s.bail > 0 ? 0 : s.speed / before };
+}
+
+// the highest drop onto flat ground the rider rolls away from at a cruise, searched in board lengths up to 20
+function dropLimit() {
+  const rides = (h: number) => {
+    const s = Object.assign(start(0, 0, 0, flat), { air: true, y: h * L, vy: 0, vz: 1.07 * v0, speed: 1.07 * v0, airTime: 0.5 });
+    for (let i = 0; i < 2000 && s.air; i++) run(s, {});
+    run(s, {});
+    return s.bail <= 0;
+  };
+  let lo = 0, hi = 20;
+  if (rides(hi)) return { dropLimit: hi };
+  for (let i = 0; i < 12; i++) { const m = (lo + hi) / 2; if (rides(m)) lo = m; else hi = m; }
+  return { dropLimit: lo };
+}
+
 // the game's own creek pipe is wide and shallow; `radius` (board lengths) builds a round one of a real ramp's proportions instead, wall as tall as its transition
 function pipe(rider: (s: S, h: number) => object, secs: number, from = 0.5, radius?: number) {
   const K = pcs.K, R = (radius ?? 0) * L, hp = pcs.halfpipe({ x: 0, z: 0 }, radius ? { w: (2 * R + 14) / K, d: 40, h: R / K } : { w: 20, d: 40, h: 3 });
@@ -151,7 +173,7 @@ function halfpipe() {
   return { pipeDecay: decay, pumpGain: gain, vertAir: Math.max(0, settled - vert.h) / vert.h, _peaksIdle: idle, _peaksPumped: pumped.peaks.slice(0, 8), _peaksVert: vert.peaks.slice(0, 10) };
 }
 
-const game: Record<string, number | number[]> = { ...ollie(), ...flip(), ...coast(), ...push(), ...pushGrade(), ...hillRoll(), ...carve(), ...grind(), ...halfpipe() };
+const game: Record<string, number | number[]> = { ...ollie(), ...flip(), ...coast(), ...push(), ...pushGrade(), ...hillRoll(), ...carve(), ...grind(), ...manualSetDown(), ...dropLimit(), ...halfpipe() };
 const score = (x: number, t: number, tol: number) => (!Number.isFinite(x) ? 0 : Math.max(0, Math.min(100, 100 * (1 - (Math.abs(x - t) - tol) / (2 * tol)))));
 const rows = Object.entries(metrics).map(([k, m]) => {
   const x = game[k] as number;

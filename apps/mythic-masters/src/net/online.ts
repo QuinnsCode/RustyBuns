@@ -24,8 +24,16 @@ export function uid(): string {
   } catch { return make(); }
 }
 
+/** The start ticket eqosys's party handed this tab for `room` (net/lobby.ts), kept for this tab only: the room lets nobody in
+ *  without a live one (edge/worker.ts), so once it runs out the page asks the party for another (`OnlineOpts.ticket`). */
+export function keepTicket(room: string, ticket: string | undefined) {
+  try { if (ticket) sessionStorage.setItem(`mm-ticket:${room.toUpperCase()}`, ticket); } catch { /* no storage: the room asks again */ }
+}
+const keptTicket = (room: string) => { try { return sessionStorage.getItem(`mm-ticket:${room}`); } catch { return null; } };
+
 /** `in` a room; `joining` the first time; `offline` after a drop (walking alone, trying again); `full` (six already, trying
- *  again now and then); `signin` (no token or it ran out: stopped until you sign in); `off` (open in another tab). */
+ *  again now and then); `signin` (no token or it ran out: stopped until you sign in); `off` (open in another tab);
+ *  `outside` (the party won't hand this account a ticket: kicked out, blocked, or never in it; stopped). */
 /** The heartbeat's sentinel ("ping" on the wire) and how often it goes (edge/region.ts DEAD_MS is three missed). */
 type Ping = { ping: true };
 export const PING_MS = 30_000;
@@ -34,9 +42,9 @@ const STILL_MS = 100;
 /** A share of a lair's creature (`hurt`) goes out this often at most: 4 a second, under the room's 8. */
 const HURT_MS = 250;
 
-export type Status = "joining" | "in" | "offline" | "full" | "signin" | "off";
+export type Status = "joining" | "in" | "offline" | "full" | "signin" | "off" | "outside";
 /** The room's close codes (edge/region.ts, edge/worker.ts). */
-const CLOSE = { replaced: 4001, full: 4003, signIn: 4401 } as const;
+const CLOSE = { replaced: 4001, full: 4003, outside: 4403, signIn: 4401 } as const;
 
 export interface OnlineOpts {
   /** A friend walked into the wild one at `den` (creature `c`). */
@@ -73,6 +81,9 @@ export interface OnlineOpts {
   posed?: () => { region: number; x: number; z: number; yaw: number; lead: string; follow: readonly string[] } | null;
   /** Where /ws is (default: this page's host). */
   base?: string;
+  /** A fresh start ticket for `room` from eqosys's party (net/lobby.ts `freshTicket`), or null when the party won't hand
+   *  one: asked once when the room turns us away, since the last one ran out (they last ten minutes). */
+  ticket?: (room: string) => Promise<string | null>;
   /** Who we are when not signed in (default: this browser's uid and no name). */
   guest?: { uid: string; name?: string };
   onChange?: () => void;
@@ -88,6 +99,8 @@ export class Online {
   private link: Link<Delta | Event | Ping> | null = null;
   private pinger: ReturnType<typeof setInterval> | undefined;
   private landed = false;
+  /** The room turned us away and we asked the party for a ticket since we were last in: one ask, not a loop. */
+  private asked = false;
   /** Who was here before us (the room's `all`): the first of them we hear a pose from is the one we land beside. */
   private before = new Set<string>();
   /** World-clock samples (its age, and when we read it, performance.now()): the join's, then a few asked for. */
@@ -110,13 +123,14 @@ export class Online {
     this.sent = null; this.heard = []; this.status = "joining";
     const base = this.o.base ?? `${typeof location !== "undefined" && location.protocol === "https:" ? "wss" : "ws"}://${typeof location !== "undefined" ? location.host : "localhost"}`;
     const signed = this.o.guest ? null : login();
-    const who: Record<string, string> = signed ? { token: signed.token } : { uid: this.o.guest?.uid ?? uid(), ...(this.o.guest?.name ? { name: this.o.guest.name } : {}) };
+    const ticket = signed && keptTicket(this.room);
+    const who: Record<string, string> = signed ? { token: signed.token, ...(ticket && { ticket }) } : { uid: this.o.guest?.uid ?? uid(), ...(this.o.guest?.name ? { name: this.o.guest.name } : {}) };
     const q = new URLSearchParams({ room: this.room, ...who });
     this.link = connectSocket<ServerMsg, Delta | Event | Ping>(`${base}/ws?${q}`, {
       decode: decodeServer,
       encode: (d) => { const s = "ping" in d ? "ping" : JSON.stringify(d); this.sentBytes += s.length; return s; },
       onOpen: () => {
-        this.status = "in"; this.sent = null; this.claimed = ""; this.claim(); this.o.onChange?.();
+        this.status = "in"; this.asked = false; this.sent = null; this.claimed = ""; this.claim(); this.o.onChange?.();
         // The heartbeat: the runtime answers it without waking the room, and a page that vanishes stops it.
         clearInterval(this.pinger);
         this.pinger = setInterval(() => { if (this.link?.open) this.link.send({ ping: true }); }, PING_MS);
@@ -128,6 +142,7 @@ export class Online {
       onClose: (e) => {
         this.ghosts.clear(); this.sent = null;
         if (e.code === CLOSE.replaced) { this.status = "off"; this.o.onChange?.(); return null; } // joined from another tab
+        if (e.code === CLOSE.outside) { this.reticket(); return null; } // no live ticket: the party may hand a fresh one
         if (e.code === CLOSE.signIn) { this.status = "signin"; this.o.onChange?.(); return null; } // a sign-in brings it back
         this.status = e.code === CLOSE.full ? "full" : "offline";
         this.o.onChange?.();
@@ -300,6 +315,19 @@ export class Online {
   fought(c: string, lv: number, won: boolean, bound: boolean, s: number) {
     if (this.lastDen) this.lastDen.n++;
     this.link?.send({ e: "fought", c, lv, won, bound, s: Math.round(s) });
+  }
+
+  /** Turned away at the room's door: ask the party once for a fresh ticket and knock again with it; refused, stop. */
+  private reticket() {
+    const ask = this.o.guest || !login() ? undefined : this.o.ticket;
+    if (this.asked || !ask) { this.status = "outside"; this.o.onChange?.(); return; }
+    this.asked = true;
+    void ask(this.room).then((t) => {
+      if (this.status === "off") return; // closed meanwhile
+      if (!t) { this.status = "outside"; this.o.onChange?.(); return; }
+      keepTicket(this.room, t);
+      this.open();
+    }, () => { this.status = "outside"; this.o.onChange?.(); });
   }
 
   close() { clearInterval(this.pinger); this.link?.close(); this.link = null; this.ghosts.clear(); this.status = "off"; }

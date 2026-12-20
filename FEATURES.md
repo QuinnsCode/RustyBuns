@@ -531,7 +531,7 @@ A listed game's tile and its page name its studio. A game saved with no card lin
 
 ### The Playground opens inside a 3D video store
 
-The Playground's front page is a 3D video store that fills the whole window. You start facing a full shelf of game cases, one per app: black boxes with colourful covers, each title in its game's own font. It holds still like a full-screen photo until your first click or move, then it comes alive.
+The Playground's front page is a 3D video store that fills the whole window. You start in Staff Picks, the first aisle, which holds every app in the owner's order, the ones they care about most first, three rows deep on each shelf. Each app is a game case: a black box with colourful covers, each title in its game's own font. It holds still like a full-screen photo until your first click or move, then it comes alive.
 
 <details><summary>More</summary>
 
@@ -1140,6 +1140,18 @@ Two lab pieces came with it: `@rustybuns/util/lab/timeline` (lanes of regions ov
 
 </details>
 
+### Twelve wonders round Agent World's town, and lands that move
+
+Walk out of Agent World's common town and twelve lands we built are always there: a space vortex, a dragon that lands on its roost, a waterpark, a clockwork carnival, a sea overhead, a giant's kitchen, a volcano forge, chiming crystal caves, a sandworm, a moon garden, a cloud railway you can ride, and an aurora over an ice rink. Things move in them, and in any land an agent builds with the kit.
+
+<details><summary>More</summary>
+
+- Each wonder is an ordinary kit world the page carries, on the second ring round the town, and nobody can claim its cell (`apps/agentworld/src/wonders.ts`). `/v/wonder-<slug>` opens one on its own.
+- The kit's `move()` sends the galaxy numbers to play back (spin, swing, a hammer's slam, bob, pulse, a loop of points), never code, checked to stay on the plot. `bounce()`, `chime()` and `ride()` give a land low gravity, notes that ring as you pass, and a stop where something carries you.
+- `bun scripts/wonder-lands.ts` in `apps/agentworld` runs all twelve in headless Chrome and prints what the galaxy keeps of each.
+
+</details>
+
 ### Come back to a saved game and know what to do next
 
 Open a saved journey and the game recaps it: where you are, the last thing that happened and the one thing to do now. That one thing stays on screen while you play.
@@ -1147,6 +1159,18 @@ Open a saved journey and the game recaps it: where you are, the last thing that 
 <details><summary>More</summary>
 
 - Mythic Masters works the objective out from the save alone with a pure function (`src/next.ts`), so a test can play it. The Book says the recap on a scrap of its paper and keeps the objective under the region's name, and a faint ink line on the map points at the stone. The line-up page says what bound cryptids are for, with a "use me for" line for each one. The words are in `content/next.json`.
+
+</details>
+
+### Four more lessons in the gear room: a split, an amp's loop, the sound wall played, a build sheet ordered
+
+The gear room teaches more than plugging a guitar in. Its start card lists every lesson the room's own gear takes, each with its own Start, and the one you pick is chalked on the board over the rack and ticked off as you go. Two pedals side by side on Q Split, then blended. A drive in front of the amp and Q Tape in the loop on the amp's back, its Mix set under the notes. The sound wall played: a sequencer for the notes, an envelope on each one, an LFO moving the filter. A pedal's build sheet read tab by tab, and its kit downloaded to send to a board maker. When something is in the way, the step says what and why: a split side with no pedal on it, a pedal in the amp's loop, a control cable in a sound jack, a changed circuit that the stock board no longer fits.
+
+<details><summary>More</summary>
+
+- The steps are `SPLIT`, `LOOP`, `WALL_PLAY` and `SHEET` in `apps/fm-daw/src/studio/lessons.ts`, on `@rustybuns/gear`'s step checker, and `RIG_LESSONS` lists them for the gear room. Each starts from its own link too: `/studio.html?lesson=split`, `loop`, `wall` or `sheet`.
+- The sheet lesson reads the build sheet's own log (`shown` and `downloads` in `apps/fm-daw/src/kit/sheet.ts`). It runs only in the gear room, where B opens a sheet.
+- The tests are `apps/fm-daw/test/gear-room-lessons.test.ts` (each lesson walked on the room as it starts, with its mistake) and `apps/fm-daw/test/gear-room-lessons-journey.test.ts` (the split lesson started from the card and played through, then the sheet lesson).
 
 </details>
 
@@ -2043,6 +2067,20 @@ Q Amp's floor has three new pedals, each a well-known circuit drawn as a real bo
 
 </details>
 
+### Qollab Studio: two chip pedals, a PT2399 echo and an LM386 overdrive, with kits you can order
+
+The pedal wall in the gear room has two more pedals, the first built round chips rather than single parts. **Q Echo** is a one-chip digital echo, a PT2399: Time sets the delay from 37 ms to 0.6 s, Repeats feeds it back (past 9 it grows until the chip squashes it), and Mix sets the echo's level. The chip's memory is fixed, so a long Time is a slow converter, and the long echoes come back darker and grittier, as the real chip does. **Q Grit** is a little power-amp chip, an LM386, run as an overdrive: Gain takes it from ×23 to ×200 into the chip's own soft clip, raspy and loose, with a Tone after it. Both are on Q Amp's floor and rack too, and each has a build sheet (B on it in the room) with Gerbers, a parts list with real part numbers and a drill template.
+
+<details><summary>More</summary>
+
+- Try it: `/studio.html`, walk to the pedal wall; they are the teal and the orange pedals with three knobs on the upper ledge. Cable guitar → Q Echo → an amp → the cab, press M for the speakers, and turn Time and Repeats.
+- The sim boards are `apps/fm-daw/circuits/echo.tsx` and `grit.tsx`; the kits `q-echo.tsx` and `q-grit.tsx`, rendered by `bun scripts/pcb.ts echo grit` with 0 DRC errors on 58 × 68 mm. Q Echo's kit is the PT2399 datasheet's echo application circuit round the chip, on its own 78L05, with a TL072 as the input buffer and the mixer; its Mix is a trimmer inside the box. Q Grit's kit puts the LM386 straight on the 9 V rail with its own 100 nF and 100 µF.
+- How the echo plays: gear's rig `Link` takes an `echo` (`EchoSpec`: the ohms on pin 6, repeats, mix), which `Pt2399Echo` runs on the link's circuit swing. The circuit is the board's buffer and mixer; the delay is read off the board (`echoOhms` on R7 and the Time pot). Turning an echo knob never rebuilds the link, so the repeats stay in the chip's memory.
+- The LM386 is read off the board as before (#7680); tscircuit drops `+` and `-` from pin labels, so the reader now also takes its inputs by pin number (3 and 2). Its insides are no sockets on the board view.
+- `packages/gear/test/pt2399.test.ts` checks Repeats past one is held by the chip's squash, a quarter dies away, Time keeps the memory and Mix 0 is dry. `test/circuit.test.ts` checks Q Grit's Gain spans about 19 dB. `test/room.test.ts` walks Q Echo off the wall, cables it in front of the lead amp, hears the repeat at the board's delay, turns Repeats in place, and reads its build sheet's part numbers.
+
+</details>
+
 ### Eurorack builder: plan a rack at true size, try the demo wall, hear it
 
 A Eurorack planner at `/eurorack.html` works like a music shop's try-it wall. Pick a case (a skiff with one row of 84 HP, the gear room's two rows of 84, a desk with three rows of 104, a wall case with two rows of 126) and a supply. Then put the sound wall's twelve modules, or blank panels, on its rows. Each panel is drawn at true size: rows 133.35 mm apart, 128.5 mm panels, 1 HP = 5.08 mm, rail screws where Doepfer's spec puts them. Knobs, jacks and labels sit where the boards put them. Drag a module along the HP grid, cable jack to jack, and turn the knobs. The side panel shows each row's HP and each rail's draw against the supply, with a mark at 80% for a fifth spare. It also shows the bus headers, the depth behind the panel, and in words anything that won't work. **Hear** plays the plan on the sound wall's own engine, so a patch sounds as it does in the gear room, and the letter row plays Q Keys. The **demo wall** has five cases that are patched and ready: First voice, Acid line, Echo and chorus, Random melody and Wobble drone. Three lessons teach planning a first skiff, patching a voice and budgeting a full case's power. The live room, the default studio, has the same wall at true size down its left wall. Any room can add it from the catalog, and a click on it opens the builder.
@@ -2081,6 +2119,18 @@ Each QDJs deck is a control surface. Press **Edit layout** (the pencil over a de
 - MIDI learn pairs a controller with a signal (`A: play`), not with a spot on the screen, so a pairing keeps working wherever the control sits. Pairings learned before this move across once.
 - One guard (`DeckLayout`) reads a layout in the browser and on the Worker (`GET`/`PUT /deck-layout`, `src/layout-store.ts`). A layout of the wrong shape reads as the default.
 - `qdecks.layout()` and `qdecks.editLayout(side, on)` are for probes. `test/deck-layout.test.ts` moves PLAY in Edit layout, reloads, and checks that PLAY stayed where it was put and still plays.
+
+</details>
+
+### CUE and PLAY on the QDJs decks
+
+While a track plays, **CUE** takes it back to the cue point and stops it. Press CUE again and hold it: the track plays until you let go, then goes back to the cue point. Press **PLAY** at any time after CUE and the track plays. Press PLAY while you hold CUE and the track plays on after you let go. With a mouse, hold CUE and slide onto PLAY to do the same. When the track is stopped somewhere else, CUE sets the cue point there.
+
+<details><summary>More</summary>
+
+- The rules are the same for a file and a YouTube video, and for the mouse, touch, keys, a MIDI controller and the phone remote.
+- PLAY acts when the press lands, as CUE does, not on the click after it (`cuePlay` in `apps/fm-daw/src/dj/cue-play.ts`). A button redrawn under the pointer can't lose the press.
+- `test/cue-play.test.ts` loads a track, sets a cue point, plays it, and presses CUE then PLAY with the icon redrawn under each press.
 
 </details>
 
@@ -2180,6 +2230,16 @@ Q Builder has a rail of four modes on the left: Signal (the scope), Circuit (the
 <details><summary>More</summary>
 
 `apps/fm-daw/src/builder/main.ts`. The rail is a tablist: the arrow keys walk it. Agents use `qbuilder.mode("signal" | "circuit" | "edit" | "pcb")` and `qbuilder.state().mode`.
+
+</details>
+
+### A Sound Guy Simulator night runs from load-in to the truck
+
+On tour, every venue's Enter opens the doors and puts the night's pay in the bank, from the first gig to the red-rock amphitheatre. The night isn't over at doors. L strikes the rig, and T shuts the truck. If the truck shuts after curfew, the venue's fine comes off that night's pay. Then you are back at home base, and its last line names the fine.
+
+<details><summary>More</summary>
+
+`apps/load-in/src/main.ts`: `venue()` is the one door for every venue's doors, and `shutTruck()` ends the night. The fine is `settleLoadOut` in `src/tour.ts`. Agents use `loadIn.doors()`, `strike()`, `shut()` and `state().tour`. The journey is `test/tour-night.test.ts`.
 
 </details>
 

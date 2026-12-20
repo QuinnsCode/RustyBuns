@@ -6,9 +6,11 @@ import { bestOffset, COAST_MS, KEEP, keepSeen, MAX_PLAYERS, NO_SEEN, step, Ghost
 import { DAY, hourAt } from "../src/world/nature.ts";
 import { Online } from "../src/net/online.ts";
 import { serveParty } from "../scripts/party.ts";
-import { DEAD_MS, Region } from "../src/edge/region.ts";
+import { DEAD_MS, MEMBER_HEADER, Region } from "../src/edge/region.ts";
 import { sectionLevel } from "../src/journey.ts";
 import type { RoomSocket } from "@rustybuns/util/room";
+import { jwksOf, newKey, sign, startAud } from "@rustybuns/util/token";
+import { APP, EQOSYS } from "../src/account.ts";
 
 setDefaultTimeout(20_000);
 /** Region 5's first keeper stands at its section's level, which follows the road (#5973). */
@@ -424,7 +426,7 @@ test("a page that vanished without closing is swept once it stops pinging, and i
   const socks: RoomSocket[] = [], pinged = new Map<RoomSocket, number>();
   const ctx = { acceptWebSocket: (ws: RoomSocket) => { socks.push(ws); }, getWebSockets: () => socks.filter((s) => s.readyState !== 3), getWebSocketAutoResponseTimestamp: (ws: RoomSocket) => new Date(pinged.get(ws) ?? Date.now()) };
   const room = new Region(ctx, {});
-  const join = (i: number) => room.fetch(new Request("https://mm.example/ws", { headers: { Upgrade: "websocket", "X-User-Id": `walker-${i}-uid`, "X-User-Name": `W${i}` } }));
+  const join = (i: number) => room.fetch(new Request("https://mm.example/ws", { headers: { Upgrade: "websocket", "X-User-Id": `walker-${i}-uid`, "X-User-Name": `W${i}`, [MEMBER_HEADER]: "1" } }));
   for (let i = 0; i < MAX_PLAYERS; i++) await join(i);
   expect(socks).toHaveLength(MAX_PLAYERS);
   await join(99); // full: refused, never accepted
@@ -441,6 +443,31 @@ test("live, every join carries an eqosys token: a guest is told to sign in, and 
   o.update(5, 100, 100, 0, "hodag", performance.now());
   await until(() => o.status === "signin");
   o.close(); live.stop();
+});
+
+test("live, knowing a party's code isn't being in it: the room lets in whom a live start ticket names, and nobody on memory", async () => {
+  const key = await newKey(), jwks = await jwksOf({ EQOSYS_SIGNING_KEY: key });
+  const live = serveParty(0, { guests: false, eqosys: { fetch: async () => Response.json(jwks) } });
+  try {
+    const signed = async (id: string, app: string, extras = {}) => (await sign({ EQOSYS_SIGNING_KEY: key }, EQOSYS, { user: { id, email: `${id}@example.com`, name: id }, app, source: "eqosys", access: [] }, Date.now(), extras))!;
+    const ticket = (id: string, room: string) => signed(id, startAud(APP), { room, seat: 0 });
+    /** The room's first word to a socket: "all" when it sits, else the error it was closed with. */
+    const knock = async (id: string, ticket?: string) => {
+      const ws = new WebSocket(`${live.url}/ws?${new URLSearchParams({ room: "TRIP1", token: await signed(id, APP), ...(ticket && { ticket }) })}`);
+      const first = await new Promise<string>((done) => { ws.onmessage = (m) => done(String(m.data)); });
+      ws.close();
+      return first.startsWith(`{"t":"all"`) ? "all" : first === `{"error":"not in this party"}` ? "not in this party" : first;
+    };
+    expect(await knock("ada")).toBe("not in this party"); // the code alone: a kicked member, or anyone shown the invite
+    expect(await knock("ada", await ticket("ada", "OTHER1"))).toBe("not in this party"); // another party's start
+    expect(await knock("ada", await ticket("eve", "TRIP1"))).toBe("not in this party"); // someone else's ticket
+    expect(await knock("ada", await signed("ada", APP))).toBe("not in this party"); // a login is no ticket
+    expect(await knock("ada", await ticket("ada", "TRIP1"))).toBe("all");
+    // #8108: the host kicks or blocks ada after the start. eqosys's party hands her no new ticket, and the room, having let
+    // her in once, doesn't wave her back in on memory (eqosys's kick never reaches the game).
+    expect(await knock("ada")).toBe("not in this party");
+    expect(await knock("bo")).toBe("not in this party");
+  } finally { live.stop(); }
 });
 
 test("of several clock samples the one read soonest wins: a busy page only ever reads one late", () => {

@@ -686,7 +686,7 @@ export class World3D {
       back.addScaledVector(right, 0.55);
       const ground = z.height(back.x, -back.z) + 0.4;
       if (back.y < ground) back.y = ground;
-      this.camera.position.copy(back);
+      this.camera.position.copy(boom(z, head, back));
     }
     this.camera.lookAt(head.clone().addScaledVector(fwd, 20));
     this.setZoom(this.viewSettings.zoom);
@@ -783,3 +783,22 @@ export class World3D {
 }
 
 export type { ActorView };
+
+/**
+ * The third-person camera, pulled in along its boom from `back` towards `head` until no pine's crown is round it, so
+ * backing into a tree never fills the screen with needles. A pine is three stacked cones (`pineTop` above): read as one,
+ * from 2.6 m wide at 2.5 m up to a point at 12.1 m, times its size, with a little room.
+ */
+export function boom(z: Zone, head: THREE.Vector3, back: THREE.Vector3): THREE.Vector3 {
+  const pines = z.near(head.x, -head.z, 12).filter((p) => p.kind === "pine");
+  if (!pines.length) return back;
+  const inCrown = (v: THREE.Vector3) => pines.some((p) => {
+    const h = (v.y - z.height(p.x, p.y)) / p.size;
+    if (h < 2.3 || h > 12.1) return false;
+    return Math.hypot(v.x - p.x, -v.z - p.y) < 2.6 * p.size * (1 - (h - 2.5) / 9.6) + 0.5;
+  });
+  const arm = back.clone().sub(head), at = new THREE.Vector3();
+  const N = 16;
+  for (let k = 1; k <= N; k++) if (inCrown(at.copy(head).addScaledVector(arm, k / N))) return head.clone().addScaledVector(arm, Math.max(0.12, (k - 1) / N));
+  return back;
+}
