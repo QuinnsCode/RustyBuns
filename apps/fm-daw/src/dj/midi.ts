@@ -142,7 +142,7 @@ export function mountMidi(o: { root: HTMLElement; jogs: () => readonly [Jog, Jog
     if ("touch" in j) jogs(j.side).touch(j.touch); else jogs(j.side).turn(j.part, j.turns);
   }
 
-  /** Move a control as a hand would: a press and let go, a fader's input, a knob's drag. */
+  /** Move a control as a hand would: a press and let go (its click says a pointer made it, detail 1: a key's is 0), a fader's input, a knob's drag. */
   function drive(c: Control, m: MidiMsg) {
     driving = true;
     try {
@@ -151,7 +151,7 @@ export function mountMidi(o: { root: HTMLElement; jogs: () => readonly [Jog, Jog
         const on = m.type === "note" ? m.v > 0 : m.v >= 64;
         if (on === down.has(c.id)) return;
         if (on) { down.add(c.id); c.el.dispatchEvent(new PointerEvent("pointerdown", at)); }
-        else { down.delete(c.id); c.el.dispatchEvent(new PointerEvent("pointerup", { ...at, buttons: 0 })); c.el.click(); }
+        else { down.delete(c.id); c.el.dispatchEvent(new PointerEvent("pointerup", { ...at, buttons: 0 })); c.el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 })); }
       } else if (c.kind === "range" && c.el instanceof HTMLInputElement) {
         const lo = Number(c.el.min), hi = Number(c.el.max);
         c.el.value = String(lo + (m.v / 127) * (hi - lo));

@@ -2122,6 +2122,18 @@ Each QDJs deck is a control surface. Press **Edit layout** (the pencil over a de
 
 </details>
 
+### CUE and PLAY on the QDJs decks
+
+While a track plays, **CUE** takes it back to the cue point and stops it. Press CUE again and hold it: the track plays until you let go, then goes back to the cue point. Press **PLAY** at any time after CUE and the track plays. Press PLAY while you hold CUE and the track plays on after you let go. With a mouse, hold CUE and slide onto PLAY to do the same. When the track is stopped somewhere else, CUE sets the cue point there.
+
+<details><summary>More</summary>
+
+- The rules are the same for a file and a YouTube video, and for the mouse, touch, keys, a MIDI controller and the phone remote.
+- PLAY acts when the press lands, as CUE does, not on the click after it (`cuePlay` in `apps/fm-daw/src/dj/cue-play.ts`). A button redrawn under the pointer can't lose the press.
+- `test/cue-play.test.ts` loads a track, sets a cue point, plays it, and presses CUE then PLAY with the icon redrawn under each press.
+
+</details>
+
 ### Leave the QDJs decks
 
 **Leave the decks** sits at the bottom right of the decks. On a phone it is a bar along the bottom that stays in reach as you scroll. Press it and the page asks "Leave the decks? Your music keeps playing.", with **Leave** and **Stay**. Esc and the × at the top ask the same question. A second Esc, or Enter, leaves, so you can leave from the keyboard quickly.

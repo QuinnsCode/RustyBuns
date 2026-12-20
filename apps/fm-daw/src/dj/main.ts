@@ -89,8 +89,8 @@ const harness = {
   /** A YouTube link (or id) onto a deck: resolves true once YouTube's player is ready on it (needs the network). */
   tube: (side: Side, link: string) => start().tube(side, link),
   addTube: (link: string) => start().addTube(link),
-  /** A press on a deck as its buttons do it (a YouTube deck's too): play, cueDown, cueUp, hot1..4, back, fwd, sync. */
-  press: (side: Side, p: Press) => panel?.press(side, p),
+  /** A press on a deck as its buttons do it (a YouTube deck's too): play, cueDown, cueUp, hot1..4, back, fwd, sync; seek takes `x`, how far into the track (0 to 1), while it's stopped. */
+  press: (side: Side, p: Press, x?: number) => panel?.press(side, p, x),
   play: (side: Side) => panel?.decks.decks[side].toggle(),
   sync: (side: Side) => panel?.decks.sync(side) ?? false,
   cross: (x: number) => panel?.decks.cross(x),
