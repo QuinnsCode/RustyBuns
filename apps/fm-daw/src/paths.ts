@@ -61,11 +61,11 @@ export interface Lesson { id: string; name: string; does: string; href: string; 
  *  own page, signed out. The teacher's page (`/course.html`, src/course-page.ts) prints this list. */
 export const LESSON_GROUPS: readonly { say: string; lessons: readonly Lesson[] }[] = [
   { say: "At the gear wall", lessons: [
-    { id: "guitar", name: "Guitar to amp", does: "Guitar, through a pedal, into an amp and its cab, with the gain set so it doesn't fizz.", href: "/studio.html?lesson=guitar", on: "learn", signIn: false, minutes: 10,
+    { id: "guitar", name: "Guitar to amp", does: "Guitar to pedal to amp to its cab, with the gain set so it doesn't fizz.", href: "/studio.html?lesson=guitar", on: "learn", signIn: false, minutes: 10,
       learn: ["How sound goes from a guitar to a speaker", "What a pedal, an amp and a cab do", "What gain is, and why too much makes fizz"], canNow: "connect a guitar through a pedal to an amp and set its gain" },
     { id: "signal", name: "Follow the signal", does: "Put two pedals in a row and follow the sound from the guitar to the speaker.", href: "/studio.html?lesson=signal", on: "learn", signIn: false, minutes: 10,
       learn: ["What a signal is: sound carried as a small electric wave", "Why the order of the cables matters", "Where the sound stops when a cable is missing"], canNow: "follow a signal from start to end and put gear in order" },
-    { id: "gain", name: "Gain staging", does: "Set each step of the chain so the sound is strong but clean.", href: "/studio.html?lesson=gain", on: "learn", signIn: false, minutes: 10,
+    { id: "gain", name: "Gain staging", does: "Set each step of the chain so sound is strong and clean.", href: "/studio.html?lesson=gain", on: "learn", signIn: false, minutes: 10,
       learn: ["The difference between gain and volume", "How to set the gain at each step of the chain"], canNow: "set gain and volume so the sound is strong and clean" },
     { id: "safe", name: "Safe volume", does: "Start quiet, connect the speaker, then turn up slowly to protect your ears.", href: "/studio.html?lesson=safe", on: "learn", signIn: false, minutes: 5,
       learn: ["Why loud sound can hurt your ears for good", "Start with the volume low, then turn it up slowly"], canNow: "turn gear up without a loud surprise" },
@@ -81,7 +81,7 @@ export const LESSON_GROUPS: readonly { say: string; lessons: readonly Lesson[] }
   { say: "On the tools", lessons: [
     { id: "amp", name: "Dial in an amp", does: "Set a clean amp, push it with a drive pedal, and add an echo after it.", href: "/amp.html?lesson=amp", on: "amps", signIn: false, minutes: 10,
       learn: ["How to set a clean amp", "Why a drive pedal goes before the amp", "Why an echo goes after it"], canNow: "build a guitar sound with an amp and two pedals" },
-    { id: "build", name: "Swap a part", does: "Open a drive pedal's board, swap two parts, and hear what changes.", href: "/amp.html?lesson=build", on: "builder", signIn: false, minutes: 10,
+    { id: "build", name: "Swap a circuit part", does: "Open a drive pedal's board, swap two parts, and hear what changes.", href: "/amp.html?lesson=build", on: "builder", signIn: false, minutes: 10,
       learn: ["What a circuit board in a pedal does", "How the diodes shape the sound"], canNow: "change a part on a pedal's board and say what it does" },
     { id: "beat", name: "Make a beat", does: "Put a kick on every beat, a snare on 2 and 4, a hat between, then play it.", href: "/desk?lesson=beat", on: "daw", signIn: false, minutes: 10,
       learn: ["What a beat and a bar are", "Where the kick, snare and hat go"], canNow: "make a simple drum beat" },
@@ -130,14 +130,14 @@ function exploreGroups(path: ExploreLesson["path"]): LessonGroup[] {
   return lessons.length ? [{ say: "Each with a toy to play with", lessons }] : [];
 }
 export const LEARN_PATHS: readonly LearnPath[] = [
-  { id: "setup", name: "Set up the gear", why: "Plug in, set levels and run a PA, checked on the real gear as you go.", level: "path", subject: "setup", groups: LESSON_GROUPS, sits: { hard: .45, maths: .18 } },
-  { id: "ee", name: "Electrical engineering", why: "The circuits: from one part to a 100 W power stage.", level: "path", subject: "ee", groups: conceptGroups("ee"), sits: { hard: .78, maths: .7 } },
-  { id: "physics", name: "Solid-state physics", why: "Why a diode does what it does: atoms, bands and junctions.", level: "path", subject: "physics", groups: conceptGroups("physics"), sits: { hard: .92, maths: .9 } },
-  { id: "boards", name: "Computer engineering", why: "Make the boards: schematic, layout, fab files and solder.", level: "path", subject: "boards", groups: conceptGroups("boards"), sits: { hard: .62, maths: .45 } },
+  { id: "setup", name: "Setup real gear", why: "Plug in, set levels, run a PA. Check on the real gear as you go.", level: "path", subject: "setup", groups: LESSON_GROUPS, sits: { hard: .45, maths: .18 } },
+  { id: "ee", name: "Electrical Engineering", why: "Circuits: from one component to 100W power-stage.", level: "path", subject: "ee", groups: conceptGroups("ee"), sits: { hard: .78, maths: .7 } },
+  { id: "physics", name: "Solid-state physics", why: "Why a diode does what it does: atoms, bands, junctions, and more.", level: "path", subject: "physics", groups: conceptGroups("physics"), sits: { hard: .92, maths: .9 } },
+  { id: "boards", name: "Computer Engineering", why: "Make circuit boards: schematic, layout, fab files, solder points/pads and more.", level: "path", subject: "boards", groups: conceptGroups("boards"), sits: { hard: .62, maths: .45 } },
   { id: "explore-setup", name: "Make it loud", why: "Plug things in and hear what each box does.", level: "explore", subject: "setup", groups: exploreGroups("explore-setup"), sits: { hard: .06, maths: .1 } },
   { id: "explore-ee", name: "Circuits", why: "Light an LED, make a speaker buzz.", level: "explore", subject: "ee", groups: exploreGroups("explore-ee"), sits: { hard: .18, maths: .52 } },
-  { id: "explore-physics", name: "What's inside a part", why: "See what is inside a diode, and why it squashes a wave.", level: "explore", subject: "physics", groups: exploreGroups("explore-physics"), sits: { hard: .32, maths: .74 } },
-  { id: "explore-boards", name: "Make a board", why: "Draw a circuit and see it become a real board.", level: "explore", subject: "boards", groups: exploreGroups("explore-boards"), sits: { hard: .22, maths: .32 } },
+  { id: "explore-physics", name: "What's inside a part", why: "See what is inside a diode, and how it affects the sound wave.", level: "explore", subject: "physics", groups: exploreGroups("explore-physics"), sits: { hard: .32, maths: .74 } },
+  { id: "explore-boards", name: "Make a circuit board", why: "Draw a circuit and see it become a real board.", level: "explore", subject: "boards", groups: exploreGroups("explore-boards"), sits: { hard: .22, maths: .32 } },
 ];
 export const learnPathOf = (id: string) => LEARN_PATHS.find((p) => p.id === id) ?? null;
 /** A Learn path's lessons, first to last. */
