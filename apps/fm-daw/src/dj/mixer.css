@@ -10,7 +10,7 @@
 .mx .far { opacity: 0.35; pointer-events: none; }
 .mx-num { display: flex; justify-content: center; align-items: baseline; font: italic 600 18px/1 var(--q-thin); color: var(--print); white-space: nowrap; }
 .mx-num small { margin-left: 2px; font-size: 11px; font-style: normal; color: var(--dim); }
-.mx-brand { font: italic 700 22px/1 var(--q-thick); letter-spacing: 0.04em; color: var(--print); white-space: nowrap; }
+.mx-brand { text-align: center; font: italic 700 20px/22px var(--q-thick); letter-spacing: 0.02em; color: var(--print); white-space: nowrap; }
 .mx-silk { display: inline-flex; align-items: center; gap: 3px; font: 600 12px/1 var(--q-thin); letter-spacing: 0.06em; color: var(--print); white-space: nowrap; }
 /* a knob: black and knurled, a white line on its cap; hovered, it glows and its value floats over its label in a
    see-through panel, out of the flow, so no knob, strip or column moves */
@@ -21,9 +21,12 @@
 .mx-knob.read .mx-read { visibility: visible; }
 .mx-dial { position: relative; width: 26px; height: 26px; border-radius: 50%; background: repeating-conic-gradient(#0d0e10 0 7deg, #26282b 7deg 14deg); box-shadow: 0 2px 3px rgba(0, 0, 0, 0.55); display: grid; place-items: center; cursor: ns-resize; touch-action: none; outline: none; transition: box-shadow 0.12s; }
 .mx-knob:hover .mx-dial, .mx-dial:focus-visible { box-shadow: 0 0 0 1px var(--acc), 0 0 10px var(--acc-glow); }
-.mx [data-signal^="ch"] > .mx-m .mx-dial { width: 30px; height: 30px; }
-.mx-s .mx-dial { width: 20px; height: 20px; }
-.mx-l .mx-dial { width: 44px; height: 44px; }
+/* on the mixer a knob is as big as its slot leaves over its label (12 px with the gap), so a resize in Edit layout sizes it */
+.mx .mx-knob { container-type: size; --d: min(100cqw, 100cqh - 12px); }
+.mx [data-signal*="-send"] > .mx-knob { --d: min(100cqw, 100cqh); }
+.mx .mx-dial { width: max(6px, var(--d)); height: max(6px, var(--d)); }
+.mx [data-signal^="ch"] > .mx-m { gap: 1px; }
+.mx [data-signal^="ch"] > .mx-m span { font-size: 9px; }
 .mx-cap { width: 76%; height: 76%; border-radius: 50%; position: relative; background: radial-gradient(circle at 50% 32%, #3b3d42, #141517 68%); box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.12), 0 0 0 1px #000; }
 .mx-cap b { position: absolute; left: calc(50% - 1px); top: 1px; width: 2px; height: 42%; border-radius: 1px; background: #f4f5f6; }
 .mx-knob:hover .mx-cap b, .mx-knob.read .mx-cap b { background: var(--acc); box-shadow: 0 0 4px var(--acc-glow); }

@@ -94,39 +94,40 @@ export const MIXER = surface({
 });
 
 /**
- * The mixer's second default, for a short, wide room (a 1280 × 720 laptop, #7470): the same controls, every one its
- * size, in 460 mixer px of height instead of 716. Each channel's EQ two knobs a row, its number beside LOW, the faders
- * shorter; the filters' and the master's columns packed up. The face shows it in place of the tall one while the layout
- * is still a default (never moved, or Reset) and it draws bigger there (surface-face.ts); a layout someone has moved
- * stays theirs.
+ * The mixer's second default, for a short, wide room (a laptop, #7470): the same controls in 492 mixer px of height
+ * instead of 716. The owner's layout (2026-12-19): each channel's trim and four EQ knobs in one line down, as on the
+ * hardware, its number and cue button beside them, then the switches and the fader; the filters' and the master's
+ * columns packed up. The face shows it in place of the tall one while the layout is still a default (never moved, or
+ * Reset) and it draws bigger there (surface-face.ts); a layout someone has moved stays theirs.
  */
 export const MIXER_SHORT: Layout<MixerSignalId> = shortOf([
   ...([1, 2, 3, 4] as const).flatMap((n) => {
-    const x = 83 + (n - 1) * 68;
+    // the room between the two filters' frames, in four
+    const x = 64 + (n - 1) * 71;
     return [
-      [`ch${n}-send1`, x, 0, 20, 20], [`ch${n}-send2`, x + 23, 0, 20, 20],
-      [`ch${n}-trim`, x - 6, 24, 30, 46], [`ch${n}-high`, x + 27, 24, 30, 46],
-      [`ch${n}-hi-mid`, x - 6, 74, 30, 46], [`ch${n}-lo-mid`, x + 27, 74, 30, 46],
-      [`ch${n}-low`, x - 6, 124, 30, 46], [`ch${n}-number`, x + 25, 138, 34, 18],
-      [`ch${n}-filter`, x + 1, 174, 41, 23], [`ch${n}-xf`, x, 201, 43, 23], [`ch${n}-cue`, x + 5, 228, 32, 32],
-      [`ch${n}-meter`, x + 4, 264, 8, 154], [`ch${n}-fader`, x + 15, 264, 24, 154],
+      [`ch${n}-send1`, x + 12, 0, 20, 20], [`ch${n}-send2`, x + 39, 0, 20, 20],
+      [`ch${n}-trim`, x + 7, 23, 30, 46], [`ch${n}-high`, x + 7, 69, 30, 46], [`ch${n}-hi-mid`, x + 7, 115, 30, 46],
+      [`ch${n}-lo-mid`, x + 7, 161, 30, 46], [`ch${n}-low`, x + 7, 207, 30, 46],
+      [`ch${n}-number`, x + 42, 33, 28, 18], [`ch${n}-cue`, x + 43, 196, 26, 26],
+      [`ch${n}-filter`, x + 14, 254, 43, 23], [`ch${n}-xf`, x + 14, 279, 43, 23],
+      [`ch${n}-meter`, x + 17, 306, 8, 146], [`ch${n}-fader`, x + 30, 306, 24, 146],
     ] as const;
   }),
   ...([1, 2] as const).flatMap((n) => {
     const x = n === 1 ? 0 : 348;
     return [
-      [`f${n}-lfo-frame`, x, 0, 64, 206], [`f${n}-filter-frame`, x, 212, 64, 248],
+      [`f${n}-lfo-frame`, x, 0, 64, 206], [`f${n}-filter-frame`, x, 212, 64, 280],
       [`f${n}-lfo`, x + 6, 4, 52, 13], [`f${n}-depth`, x + 14, 20, 35, 42],
       [`f${n}-shape`, x + 8, 66, 23, 22], [`f${n}-beats`, x + 33, 66, 22, 22], [`f${n}-follow`, x + 11, 92, 42, 22],
       [`f${n}-tap`, x + 14, 118, 36, 36], [`f${n}-res`, x + 19, 158, 26, 42], [`f${n}-curve`, x + 3, 218, 58, 30],
-      [`f${n}-hpf`, x + 16, 252, 32, 32], [`f${n}-bpf`, x + 16, 286, 32, 32], [`f${n}-lpf`, x + 16, 320, 32, 32],
-      [`f${n}-freq`, x + 10, 356, 44, 60], [`f${n}-on`, x + 16, 422, 32, 32],
+      [`f${n}-hpf`, x + 16, 258, 32, 32], [`f${n}-bpf`, x + 16, 296, 32, 32], [`f${n}-lpf`, x + 16, 334, 32, 32],
+      [`f${n}-freq`, x + 10, 374, 44, 60], [`f${n}-on`, x + 16, 448, 32, 32],
     ] as const;
   }),
-  ["master-panel", 418, 0, 68, 460], ["brand", 419, 8, 66, 22], ["master-meter", 441, 36, 22, 134],
-  ["master", 430, 176, 44, 42], ["booth", 434, 224, 37, 42], ["split", 436, 274, 32, 32], ["cue-mix", 427, 312, 50, 42],
-  ["phones", 436, 360, 32, 32], ["jack", 437, 398, 30, 30], ["night", 425, 432, 23, 22], ["quantize", 451, 432, 28, 22],
-  ["xf-bed", 70, 424, 271, 36], ["xf-curve", 78, 431, 23, 22], ["crossfader", 104, 430, 232, 24],
+  ["master-panel", 418, 0, 68, 492], ["brand", 419, 8, 66, 22], ["master-meter", 441, 36, 22, 134],
+  ["master", 430, 176, 44, 42], ["booth", 434, 224, 37, 42], ["split", 436, 282, 32, 32], ["cue-mix", 427, 328, 50, 42],
+  ["phones", 436, 384, 32, 32], ["jack", 437, 424, 30, 30], ["night", 425, 462, 23, 22], ["quantize", 451, 462, 28, 22],
+  ["xf-bed", 70, 456, 271, 36], ["xf-curve", 78, 463, 23, 22], ["crossfader", 104, 462, 232, 24],
 ]);
 
 function shortOf(rows: readonly (readonly [MixerSignalId, number, number, number, number])[]): Layout<MixerSignalId> {
