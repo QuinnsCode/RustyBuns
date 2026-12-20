@@ -20,7 +20,8 @@ const TOKEN = "owner-only";
 /** The worker with a Listen namespace (`ears` a set at most), its pages from the dev server; with `limits`, a real Lobby and those free limits. */
 function site(ears = "200", limits?: { LISTEN_SET_HOURS: string; FREE_SET_HOURS: string }) {
   const shell = serve<Parameters<typeof worker.fetch>[1]>({ headers: {} });
-  const ASSETS = { fetch: (r: Request) => { const u = new URL(r.url); return fetch(`${vite}${u.pathname}${u.search}`, { headers: { accept: r.headers.get("accept") ?? "*/*" } }); } };
+  // as Cloudflare's assets answer: a .html address redirects to the one without it, query kept
+  const ASSETS = { fetch: async (r: Request) => { const u = new URL(r.url); if (u.pathname.endsWith(".html")) return new Response(null, { status: 307, headers: { Location: u.pathname.slice(0, -5) + u.search } }); return fetch(`${vite}${u.pathname}${u.search}`, { headers: { accept: r.headers.get("accept") ?? "*/*" } }); } };
   const LOBBY = limits ? durableObject(Lobby, { FREE_SET_HOURS: limits.FREE_SET_HOURS }) : nothing;
   const LISTEN = durableObject(Listen, limits ? { LISTEN_EARS: ears, LISTEN_SET_HOURS: limits.LISTEN_SET_HOURS, LOBBY } : { LISTEN_EARS: ears });
   shell.mount(worker, { ASSETS, WORLD: nothing, LOBBY, PROFILE: nothing, LISTEN, SIGNUPS_TOKEN: TOKEN });
