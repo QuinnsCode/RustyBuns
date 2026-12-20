@@ -7,7 +7,7 @@ import { expect, setDefaultTimeout, test } from "bun:test";
 import { load } from "../../../scripts/chrome.ts";
 import { chrome, hasChrome, openTab, useBrowser, vite, waitFor } from "./browser-kit.ts";
 
-setDefaultTimeout(120_000); // vite serves the decks page cold, then plays audio in headless Chrome
+setDefaultTimeout(120_000); // slow: vite serves the decks page cold, then plays audio in headless Chrome
 useBrowser("--autoplay-policy=no-user-gesture-required");
 
 interface Deck { name: string | null; playing: boolean; pos: number; cue: number }
@@ -16,16 +16,31 @@ const HAND_MS = 120;
 
 test.skipIf(!hasChrome)("load a track, set a cue, play it, CUE, PLAY: it plays; and PLAY takes over a held CUE", async () => {
   const tab = await openTab(chrome.cdp, { w: 1280, h: 900 });
-  await load(chrome.cdp, tab, `${vite.url}/decks.html`, 0);
+  await load(chrome.cdp, tab, `${vite.url}decks.html`, 0);
   const page = <T>(expr: string) => tab.eval<T>(`(async () => (${expr}))()`);
   const until = (what: string, expr: string) => waitFor(tab, what, expr, undefined, "window.qdecks?.state()?.decks");
   const deck = () => page<Deck>("qdecks.state().decks[0]");
   const mouse = (type: string, [x, y]: [number, number]) => tab.call("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1 });
-  const centre = (sel: string) => page<[number, number]>(`(() => { const b = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; })()`);
-  const press = async (at: [number, number]) => { await mouse("mousePressed", at); await Bun.sleep(HAND_MS); await mouse("mouseReleased", at); };
+  /** The middle of a button, once that is what a press there lands on. */
+  const centre = async (sel: string) => {
+    await waitFor(tab, `${sel} with nothing over it`, `(() => { const e = document.querySelector(${JSON.stringify(sel)}), b = e?.getBoundingClientRect(); return !!b && e.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)); })()`);
+    return page<[number, number]>(`(() => { const b = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; })()`);
+  };
+  const press = async (at: [number, number]) => {
+    await mouse("mousePressed", at);
+    await Bun.sleep(HAND_MS); // sleep: how long the hand is down is the point
+    await mouse("mouseReleased", at);
+  };
   const plays = (what: string) => until(what, "(() => { const d = qdecks.state().decks[0]; return d.playing && d.pos > d.cue + 0.3; })()");
+  /** Nothing let go stops it: playing, and further on than it is as this is called. */
+  const playsOn = async (what: string) => { const { pos } = await deck(); await until(what, `(() => { const d = qdecks.state().decks[0]; return d.playing && d.pos > ${pos + 0.2}; })()`); };
   /** Stopped on the mark, and still there a moment later. */
-  const onTheMark = async () => { await Bun.sleep(200); const d = await deck(); expect(d).toMatchObject({ playing: false, pos: d.cue }); expect(d.cue).toBeCloseTo(mark, 2); };
+  const onTheMark = async () => {
+    await Bun.sleep(200); // sleep: long enough to see that it stays stopped
+    const d = await deck();
+    expect(d).toMatchObject({ playing: false, pos: d.cue });
+    expect(d.cue).toBeCloseTo(mark, 2);
+  };
 
   await until("the decks", "!!window.qdecks");
   await page("qdecks.start()");
@@ -38,6 +53,7 @@ test.skipIf(!hasChrome)("load a track, set a cue, play it, CUE, PLAY: it plays; 
 
   // a cue point partway in: stopped there, press CUE
   await page("(qdecks.quantize(false), qdecks.press(0, 'seek', 0.3))");
+  await until("mine.wav stopped 6 s in", "(() => { const d = qdecks.state().decks[0]; return d.name === 'mine.wav' && !d.playing && Math.abs(d.pos - 6) < 0.1; })()");
   await press(cue);
   const mark = (await deck()).cue;
   expect(mark).toBeGreaterThan(4);
@@ -72,7 +88,7 @@ test.skipIf(!hasChrome)("load a track, set a cue, play it, CUE, PLAY: it plays; 
   const before = (await deck()).pos;
   await mouse("mouseMoved", play);
   await mouse("mouseReleased", play);
-  await Bun.sleep(200);
+  await playsOn("the track after CUE slid onto PLAY");
   const slid = await deck();
   expect(slid.playing).toBe(true);
   expect(slid.pos).toBeGreaterThan(before);
@@ -80,14 +96,16 @@ test.skipIf(!hasChrome)("load a track, set a cue, play it, CUE, PLAY: it plays; 
   await onTheMark();
 
   // two fingers: one holds CUE, the other taps PLAY, and CUE let go last doesn't stop it
-  const touch = (type: string, ...at: [number, number][]) => tab.call("Input.dispatchTouchEvent", { type, touchPoints: at.map(([x, y], id) => ({ x, y, id })) });
-  await touch("touchStart", cue);
+  const finger = ([x, y]: [number, number], id: number) => ({ x, y, id }), onCue = finger(cue, 0), onPlay = finger(play, 1);
+  // a touchEnd's points are the fingers that lift; with none, all of them
+  const touch = (type: string, ...touchPoints: { x: number; y: number; id: number }[]) => tab.call("Input.dispatchTouchEvent", { type, touchPoints });
+  await touch("touchStart", onCue);
   await plays("CUE under a finger");
-  await touch("touchStart", cue, play);
-  await Bun.sleep(HAND_MS);
-  await touch("touchEnd", cue);
+  await touch("touchStart", onCue, onPlay);
+  await Bun.sleep(HAND_MS); // sleep: how long the finger is down is the point
+  await touch("touchEnd", onPlay);
   await touch("touchEnd");
-  await Bun.sleep(200);
+  await playsOn("the track after both fingers lift");
   expect((await deck()).playing).toBe(true);
 
   // Enter on the button, with no pointer
