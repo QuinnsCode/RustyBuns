@@ -6,10 +6,11 @@
 // to them: a pencil note starts and ends on a line, the hand carries a note line to line. Quantize never moves a note
 // you didn't touch. `vertical` turns the roll: keys along the top, low on the left, time running down. The
 // arithmetic is src/roll.ts; every edit goes through `act` below, and the desk_* commands call the same functions.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { addCommands } from "@rustybuns/util/commands";
 import { int, num, obj, oneOf, opt } from "@rustybuns/util/guard";
 import { BEATS_PER_BAR, byStart, type Note, type TrackDoc } from "../project.ts";
+import { keysDoNow, onKeysDo } from "../key-mode.ts";
 import { drawNote, editNotes, findNote, moveNote, snapBeat, trimNote } from "../roll.ts";
 import { Playhead } from "./Playhead.tsx";
 
@@ -90,6 +91,7 @@ export function PianoRoll(props: {
   const live = useRef<Drag | null>(null);
   const setDrag = (d: Drag | null) => { live.current = d; setDragState(d); };
   const [tool, setToolState] = useState<Tool>("pencil");
+  const letters = useSyncExternalStore(onKeysDo, keysDoNow);
   const [edit, setEdit] = useState<Edit | null>(null);
   const area = useRef<HTMLDivElement>(null);
   const pop = useRef<HTMLDivElement>(null);
@@ -211,13 +213,11 @@ export function PianoRoll(props: {
     return el && area.current?.contains(el) ? Number(el.dataset.k) : -1;
   };
 
-  // a tool's key: only while the pointer is over the roll, so the keyboard still plays notes
-  // everywhere else. Escape closes the edit popover wherever the pointer is.
-  const over = useRef(false);
+  // a tool's key: only while the letters are shortcuts (key-mode.ts), wherever the pointer is. Escape closes the edit popover wherever the pointer is.
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       if (e.key === "Escape" && edit) { setEdit(null); e.stopImmediatePropagation(); return; }
-      if (!over.current || e.metaKey || e.ctrlKey || e.repeat) return;
+      if (letters !== "shortcuts" || e.altKey || e.metaKey || e.ctrlKey || e.repeat) return;
       const el = e.target as HTMLElement;
       if (el.tagName === "INPUT" || el.tagName === "SELECT" || el.tagName === "TEXTAREA") return;
       const pick = TOOLS.find((k) => TOOL[k].code === e.code);
@@ -338,6 +338,7 @@ export function PianoRoll(props: {
           <button key={k} className={tool === k ? "ghost tiny on" : "ghost tiny"} aria-pressed={tool === k} onClick={() => act.pick(k)}
             title={TOOL[k].tip} aria-label={k[0]!.toUpperCase() + k.slice(1)} data-tool={k}>
             <Icon d={TOOL[k].d} circles={TOOL[k].circles} />
+            {letters === "shortcuts" && <kbd>{TOOL[k].key}</kbd>}
           </button>
         ))}
         <span className="silk roll-snap">{props.lock ? "Locked to the grid" : "Free"}</span>
@@ -358,8 +359,6 @@ export function PianoRoll(props: {
       <div
         className="roll-area" ref={area}
         style={{ "--cols": cols, "--beat": beatCols, "--bar": beatCols * BEATS_PER_BAR } as React.CSSProperties}
-        onPointerEnter={() => { over.current = true; }}
-        onPointerLeave={() => { over.current = false; }}
         onPointerDown={down} onPointerMove={move} onPointerUp={(e) => { move(e); end(true, e); }} onPointerCancel={() => end(false)}
         onContextMenu={(e) => {
           // right click takes a note off, with any tool

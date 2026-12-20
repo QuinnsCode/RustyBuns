@@ -232,17 +232,30 @@ export const iconSvg = (body: string, size = 24) =>
 // lucide (ISC): door-open
 export const DOOR_OPEN = '<path d="M10 21H2"/><path d="M10 3H7a2 2 0 0 0-2 2v16"/><path d="M14 12h.01"/><path d="M19 21V5a2 2 0 0 0-1.675-1.974l-6.163-1.013A1 1 0 0 0 10 3v18a1 1 0 0 0 1.124.992z"/><path d="M22 21h-3"/>';
 
-/** The foot of the door: the whole walk from nothing to the show, once for each kind of person. A step opens a tool on
+/** The journeys, each in its lane: the whole walk from nothing to the show, once for each kind of person. At the foot of
+ *  the door, and on the Green Room's Learn, Studio and Event tabs. A step opens a tool on
  *  a real first step (its page, a lesson, a seat in your studio); `does` is its hover tip and what an agent reads. */
-export interface Flow { id: string; who: string; icon: PathId; steps: readonly { say: string; does: string; path: PathId; href?: string }[] }
+/** `any`: its steps are ways in, take one, not an order to do them in. */
+export interface Flow { id: string; lane: SectorId; who: string; any?: true; icon: PathId; steps: readonly { say: string; does: string; path: PathId; href?: string }[] }
 export const FLOWS: readonly Flow[] = [
+  { id: "festival", lane: "event", who: "Your festival", icon: "event", steps: [
+    { say: "World", does: "Shape the ground, the stage and the look of the place.", path: "planner" },
+    { say: "Sound", does: "Build the speaker stacks it plays through.", path: "speakers" },
+    { say: "Set", does: "Mix the set on two decks.", path: "instruments" },
+    { say: "Show", does: "Open the gates: walk in, play it, and the crowd dances.", path: "event" },
+  ] },
+  { id: "band", lane: "studio", who: "Band room", icon: "playground", steps: [
+    { say: "Walk in", does: "Sit down at the keys in a 3D studio of your own.", path: "playground", href: STUDIO_START },
+    { say: "Friends", does: "Pick a room and send the link: everyone gets a seat and an instrument.", path: "playground", href: "/jam.html" },
+    { say: "Take", does: "Record what the room plays.", path: "playground", href: STUDIO_RECORD },
+  ] },
   // the DAW and nothing else (src/quick-start.ts): a new sesh, its link the invite, on a free track ready to record
-  { id: "record", who: "Just record", icon: "daw", steps: [
+  { id: "record", lane: "studio", who: "Just record", any: true, icon: "daw", steps: [
     { say: "Guitar", does: "Plug in a guitar or a mic, hear it through an amp, and record over the loop.", path: "daw", href: quickHref("guitar") },
     { say: "Synth", does: "Play a synth on your letter keys and record what you play.", path: "daw", href: quickHref("synth") },
     { say: "MIDI", does: "Plug in a MIDI keyboard and record what you play.", path: "daw", href: quickHref("midi") },
   ] },
-  { id: "scratch", who: "From scratch", icon: "builder", steps: [
+  { id: "scratch", lane: "studio", who: "From scratch", icon: "builder", steps: [
     { say: "Circuit", does: "Swap the parts on a pedal's board and hear why it changes.", path: "builder" },
     { say: "Signal", does: "Plug in and play it through an amp, solved as a circuit.", path: "amps" },
     { say: "Record", does: "Lay the take down and loop it.", path: "daw" },
@@ -250,31 +263,31 @@ export const FLOWS: readonly Flow[] = [
     { say: "Stage", does: "Place the stacks on the field and see who hears what.", path: "planner" },
     { say: "Live", does: "Take it live: the crowd walks in and hears it.", path: "event" },
   ] },
-  { id: "dj", who: "DJ", icon: "instruments", steps: [
+  { id: "dj", lane: "studio", who: "DJ", icon: "instruments", steps: [
     { say: "Speakers", does: "Build your speaker stack from the makers' drawings.", path: "speakers" },
     { say: "Set", does: "Prep a set on two decks and a mixer.", path: "instruments" },
     { say: "Practice", does: "Play it in your studio with friends.", path: "playground", href: STUDIO_START },
     { say: "Layout", does: "Lay the event out and see where the sound reaches.", path: "planner" },
     { say: "Live", does: "Play the same set out, on the stacks you planned.", path: "event" },
   ] },
-  { id: "musician", who: "Musician", icon: "amps", steps: [
+  { id: "musician", lane: "studio", who: "Pedal board", icon: "amps", steps: [
     { say: "Pedals", does: "Build your pedal board, a pedal at a time.", path: "amps" },
     { say: "Tone", does: "A clean amp, a drive in front, an echo in the loop.", path: "amps", href: "/amp.html?lesson=amp" },
     { say: "Band", does: "Sit down at the keys with the drums and the bass around you.", path: "playground", href: STUDIO_START },
     { say: "Record", does: "Lay the take down and loop it.", path: "daw" },
     { say: "Live", does: "Play it live for a crowd.", path: "event" },
   ] },
-  { id: "crew", who: "Crew", icon: "planner", steps: [
-    { say: "Cabling", does: "Lesson one: a guitar through a pedal into an amp, checked as you cable.", path: "learn", href: "/studio.html?lesson=guitar" },
-    { say: "Speakers", does: "Wire boxes to an amp channel: the load it sees, the amp's floor, the watts each box gets.", path: "learn", href: conceptHref("wire-a-stack") },
-    { say: "Coverage", does: "Plan the PA for a field: two stacks, aimed, on a generator that holds them.", path: "planner", href: "/rooms.html?lesson=plan" },
-    { say: "Live", does: "Run it on the night.", path: "event" },
-  ] },
-  { id: "class", who: "Class", icon: "learn", steps: [
+  { id: "class", lane: "learn", who: "Class", icon: "learn", steps: [
     { say: "Cabling", does: "Lesson one: a guitar through a pedal into an amp, checked as you cable.", path: "learn", href: "/studio.html?lesson=guitar" },
     { say: "A beat", does: "A kick on every beat, a snare on 2 and 4, hats between.", path: "daw", href: "/desk?lesson=beat" },
     { say: "A mix", does: "Two decks, tempos matched, one track into the next.", path: "instruments", href: "/decks.html?lesson=mix" },
     { say: "A circuit", does: "Swap one part on a pedal's board and hear why.", path: "builder", href: "/amp.html?lesson=build" },
+  ] },
+  { id: "crew", lane: "learn", who: "Crew", icon: "planner", steps: [
+    { say: "Cabling", does: "Lesson one: a guitar through a pedal into an amp, checked as you cable.", path: "learn", href: "/studio.html?lesson=guitar" },
+    { say: "Speakers", does: "Wire boxes to an amp channel: the load it sees, the amp's floor, the watts each box gets.", path: "learn", href: conceptHref("wire-a-stack") },
+    { say: "Coverage", does: "Plan the PA for a field: two stacks, aimed, on a generator that holds them.", path: "planner", href: "/rooms.html?lesson=plan" },
+    { say: "Live", does: "Run it on the night.", path: "event" },
   ] },
 ];
 

@@ -1,7 +1,7 @@
-/* The Green Room (src/green-room.ts): the app column on the left, folding down to a button per section, your
-   places and the lanes' dashboards in the middle, their tabs on a rail at the right. Graphite, 80/15/5 (brand.css): the main colour only on the logo, the tab you are on,
-   progress and the main button; the accent only on Load in; the lair's wire grid under it all. --dim is the quiet marks, --hover a row pointed at. */
-#green { --gr-row: 40px; --bg: var(--qs-bg); --panel: var(--qs-panel); --line: var(--qs-line); --soft: var(--qs-soft); --text: var(--qs-text);
+/* The Green Room (src/green-room.ts): a narrow app column on the left, one row of tabs, and plates of small blocks. The
+   main colour only on the logo, the tab you are on, the Studio plate, progress and the main button. --dim is the quiet
+   marks, --hover a row pointed at. */
+#green { --gr-row: 26px; --bg: var(--qs-bg); --panel: var(--qs-panel); --line: var(--qs-line); --soft: var(--qs-soft); --text: var(--qs-text);
   --dim: color-mix(in srgb, var(--qs-soft) 55%, var(--qs-bg)); --hover: color-mix(in srgb, var(--qs-line) 55%, var(--qs-panel));
   box-sizing: border-box; padding-top: var(--qs-under); display: flex; min-height: 100vh; min-height: 100svh; background: var(--qs-grid), var(--bg); color: var(--text); font: 400 15px/1.45 var(--qs-body), system-ui, sans-serif; }
 #green a { color: inherit; text-decoration: none; }
@@ -17,27 +17,16 @@
   background: linear-gradient(135deg, #ffffff6b 0%, #ffffff14 28%, transparent 50%);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
 #green .rune svg { width: 58%; height: 58%; fill: none; stroke: var(--text); stroke-width: 2; stroke-linecap: square; stroke-linejoin: miter; color: var(--text); opacity: .6; transition: opacity .15s, filter .15s; }
-#green :is(.app, .gr-place a, .gr-master, .gr-tab):is(:hover, :focus-visible) .rune { transform: translateY(-1px); box-shadow: inset 1px 1px 0 #ffffff1a, inset 0 -1px 0 #0009, 0 0 0 1px #ffffff2b, 0 2px 0 1px #000, 0 6px 14px #0000008c; }
-#green :is(.app, .gr-place a, .gr-master, .gr-tab):is(:hover, :focus-visible) .rune svg { opacity: 1; filter: drop-shadow(0 0 3px currentColor); }
-
-/* turned over, for a whole section: a lighter graphite button, lit from the top left, the mark bolder; the main colour on the tab you are on */
-#green .rune.master { background: linear-gradient(150deg, color-mix(in srgb, var(--line) 70%, #fff 12%), var(--panel)); }
-#green .rune.master svg { opacity: .88; stroke-width: 2.4; }
-#green .gr-tab[aria-selected="true"] .rune.master { background: linear-gradient(150deg, color-mix(in srgb, var(--qs-main) 88%, #fff), var(--qs-main)); }
-#green .gr-tab[aria-selected="true"] .rune.master svg { stroke: var(--qs-on-main); color: var(--qs-on-main); }
-#green :is(.gr-master, .gr-tab, .gr-place a):is(:hover, :focus-visible) .rune.master svg { opacity: 1; filter: none; }
+#green :is(.app, .gr-place a):is(:hover, :focus-visible) .rune { transform: translateY(-1px); box-shadow: inset 1px 1px 0 #ffffff1a, inset 0 -1px 0 #0009, 0 0 0 1px #ffffff2b, 0 2px 0 1px #000, 0 6px 14px #0000008c; }
+#green :is(.app, .gr-place a):is(:hover, :focus-visible) .rune svg { opacity: 1; filter: drop-shadow(0 0 3px currentColor); }
 
 /* the column */
-.gr-nav { position: sticky; top: var(--qs-under); align-self: flex-start; flex: 0 0 240px; box-sizing: border-box; height: calc(100vh - var(--qs-under)); height: calc(100svh - var(--qs-under)); overflow-y: auto;
-  display: flex; flex-direction: column; padding: 16px 10px 14px; background: var(--panel); border-right: 1px solid var(--line); transition: flex-basis .2s; }
-/* the column stands still until Arrange (top): a quiet bar, the same height named or as icons so nothing below it moves */
-.gr-tools { display: flex; justify-content: flex-end; padding: 0 2px 6px; }
-.gr-arrange { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 10px; background: transparent; border: 1px solid transparent; color: var(--soft); font-size: 12px; font-weight: 700; letter-spacing: .04em; white-space: nowrap; }
-.gr-arrange:hover { border-color: var(--line); color: var(--text); }
-.gr-arrange[aria-pressed="true"] { background: var(--qs-main); border-color: var(--qs-main); color: var(--qs-on-main); }
-#green.icons .gr-tools { justify-content: center; padding-inline: 0; }
-#green.icons .gr-arrange { gap: 0; padding: 0 7px; }
-#green.icons .gr-arrange > span { width: 0; overflow: hidden; }
+.gr-nav { position: sticky; top: var(--qs-under); align-self: flex-start; flex: 0 0 172px; box-sizing: border-box; height: calc(100vh - var(--qs-under)); height: calc(100svh - var(--qs-under)); overflow-y: auto;
+  display: flex; flex-direction: column; padding: 8px; background: var(--panel); border-right: 1px solid var(--line); transition: flex-basis .2s; }
+/* icons or words: one small slider on top, the same height either way so nothing under it moves */
+.gr-view { flex: none; display: flex; gap: 2px; height: 28px; margin-bottom: 4px; padding: 2px; box-sizing: border-box; border-radius: 8px; background: var(--bg); }
+.gr-view button { flex: 1; display: grid; place-items: center; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--soft); font-size: 12px; font-weight: 700; }
+.gr-view button[aria-pressed="true"] { background: color-mix(in srgb, var(--qs-main) 18%, var(--panel)); color: var(--qs-main-text); }
 /* a hairline between sections, named or as icons, so each reads as its own block */
 /* drawn, not a border, so it takes no room: a section head and its icon button keep the same top */
 .gr-sections > * + * { position: relative; margin-top: 7px; }
@@ -46,22 +35,25 @@
 .gr-sec.drop-before { box-shadow: 0 -2px 0 var(--qs-main-text); }
 .gr-sec.drop-after { box-shadow: 0 2px 0 var(--qs-main-text); }
 .gr-sec.dragging { opacity: .4; }
-.gr-head { box-sizing: border-box; min-height: var(--gr-row); display: flex; align-items: center; gap: 2px; padding: 6px 2px 2px; }
+.gr-head { box-sizing: border-box; height: var(--gr-row); display: flex; align-items: center; gap: 2px; padding: 0 2px; }
 #green.arranging .gr-head { cursor: grab; }
 .gr-head .grip { color: var(--dim); line-height: 0; }
 .gr-head .fold { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; background: none; border: 0; padding: 4px; text-align: left; }
-.gr-head .fold b { font-size: 11px; letter-spacing: .16em; font-weight: 700; color: var(--soft); text-transform: uppercase; white-space: nowrap; }
+.gr-head .fold b { font-size: 12px; font-weight: 600; color: var(--soft); white-space: nowrap; }
 .gr-head .fold svg { margin-left: auto; transition: transform .15s; }
 .gr-sec.shut .gr-head .fold svg { transform: rotate(-90deg); }
 .gr-head .mv { background: none; border: 0; padding: 3px; color: var(--dim); line-height: 0; border-radius: 6px; }
 .gr-head .mv:hover { color: var(--text); background: var(--line); }
 .gr-sec ul { list-style: none; margin: 0; padding: 0; }
 .gr-sec.shut ul { display: none; }
-.gr-sec li { display: flex; align-items: center; }
-.gr-sec .app { flex: 1; min-width: 0; display: flex; align-items: center; gap: 11px; padding: 4px 6px; border-radius: 11px; }
+.gr-sec li { position: relative; display: flex; align-items: center; }
+.gr-sec .app { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 30px; box-sizing: border-box; padding: 0 5px; border-radius: 8px; }
+#green .gr-sec .rune { --size: 22px !important; background: none; box-shadow: none; }
+#green .gr-sec .rune::after { content: none; }
+#green .gr-sec .rune svg { width: 18px; height: 18px; opacity: .85; }
 .gr-sec .app:hover { background: var(--hover); }
 .gr-sec .app span.nm { font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.gr-sec .star { background: none; border: 0; padding: 7px; line-height: 0; color: var(--dim); border-radius: 8px; }
+.gr-sec .star { position: absolute; right: 2px; background: none; border: 0; padding: 4px; line-height: 0; color: var(--dim); border-radius: 8px; }
 .gr-sec .star[aria-pressed="true"] { color: var(--text); }
 /* a star shows on the row you point at or tab to, and stays on an app you starred; on a touch screen (no hover, a finger for a pointer) it always shows; a headless browser has neither, so it hides there too */
 .gr-sec .star[aria-pressed="false"] { opacity: 0; transition: opacity .15s; }
@@ -69,116 +61,84 @@
 @media (hover: none) and (pointer: coarse) { .gr-sec .star[aria-pressed="false"] { opacity: 1; } }
 .gr-sec .star[aria-pressed="true"] svg { fill: currentColor; }
 .gr-sec .empty { font-size: 13px; color: var(--soft); padding: 4px 8px 6px; }
-.gr-foot { margin-top: auto; padding-top: 12px; display: flex; flex-direction: column; gap: 6px; }
-.gr-saved { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--soft); padding: 0 6px; white-space: nowrap; }
-.gr-saved svg { flex: 0 0 auto; }
-:is(.gr-icons, .gr-colours) { display: flex; align-items: center; gap: 12px; white-space: nowrap; padding: 9px; border-radius: 12px; background: transparent; border: 1px solid var(--line); color: var(--soft); }
-:is(.gr-icons, .gr-colours) svg { flex: 0 0 auto; }
+.gr-foot { margin-top: auto; padding-top: 8px; display: flex; gap: 4px; }
+.gr-foot button { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--soft); }
+.gr-foot button:hover { background: var(--hover); color: var(--text); }
+.gr-foot .gr-arrange[aria-pressed="true"] { background: var(--qs-main); color: var(--qs-on-main); }
+/* just icons: every app still one press away. A section's head keeps its height as a hairline, so no row moves */
+#green.icons .gr-nav { flex-basis: 52px; }
+#green.icons .gr-view button[aria-pressed="true"] { display: none; } /* no room for two: the one button goes back to words */
+#green.icons :is(.nm, .star, .gr-head > *) { display: none; }
+#green.icons .gr-sec.shut ul { display: block; }
+#green.icons .gr-sec .app { justify-content: center; padding: 0; }
+#green.icons .gr-foot { flex-direction: column; align-items: center; }
+/* a phone: Home's plates hold every app, so the column gives its room away */
+@media (max-width: 720px) { #green .gr-nav { display: none; } }
 
-/* just icons: by choice, or always on a narrow screen (the page draws a button per section then). Nothing moves up or
-   down: each section's button is its folded head's row (--gr-row) at the same height, and the words that go keep their
-   line, at no width, so the saved line and the toggle stay where they were. */
-#green.icons .gr-nav { flex-basis: 68px; align-items: center; }
-#green.icons :is(.gr-saved, .gr-icons, .gr-colours) { gap: 0; }
-#green.icons :is(.gr-saved, .gr-icons, .gr-colours) > span { width: 0; overflow: hidden; }
-#green.icons .gr-sections { display: flex; flex-direction: column; align-items: center; }
-.gr-master { box-sizing: border-box; height: var(--gr-row); display: flex; align-items: center; background: none; border: 0; padding: 0 2px; border-radius: 14px; line-height: 0; }
-#green.icons :is(.gr-icons, .gr-colours) { justify-content: center; }
-@media (max-width: 720px) {
-  #green .gr-nav { flex-basis: 60px; padding: 16px 6px 10px; }
-  #green :is(.gr-icons, .gr-tools) { display: none; }
-}
-
-/* a section's apps, over the page */
+/* pop-ups */
 #green dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 20px; padding: 0; box-shadow: 0 30px 80px #000c; }
 #green dialog::backdrop { background: #0b0c0dc0; backdrop-filter: blur(3px); }
 #green dialog header { display: flex; align-items: center; gap: 12px; padding: 16px 16px 8px 20px; }
 #green dialog header h2 { flex: 1; display: flex; align-items: center; gap: 12px; margin: 0; font: 400 22px var(--qs-head); }
 #green dialog .x { background: none; border: 0; padding: 6px; line-height: 0; color: var(--soft); border-radius: 10px; }
 #green dialog .x:hover { background: var(--line); color: var(--text); }
-/* raised, not striped: a full ring lit from the top and fading round the sides (never a border
-   on one side of a rounded box, scripts/fingernails.ts), and a lift under it */
-.gr-fly { width: min(360px, calc(100vw - 24px)); position: relative; overflow: visible;
-  background: linear-gradient(180deg, var(--hover), var(--panel) 90px) !important;
-  box-shadow: 0 1px 0 1px #000, 0 30px 80px #000c !important; }
-.gr-fly::before { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
-  background: linear-gradient(180deg, #ffffff40, #ffffff14 45%, #ffffff0a);
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
-.gr-fly ul { list-style: none; margin: 0; padding: 4px 10px 14px; }
-.gr-fly li { display: flex; align-items: center; }
-.gr-fly .app { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 6px 8px; border-radius: 12px; }
-.gr-fly .app:hover { background: var(--hover); }
-.gr-fly .nm { font-weight: 600; }
-.gr-fly .star { background: none; border: 0; padding: 8px; line-height: 0; color: var(--dim); border-radius: 8px; }
-.gr-fly .star[aria-pressed="true"] { color: var(--text); }
-.gr-fly .star[aria-pressed="true"] svg { fill: currentColor; }
-.gr-fly .empty { color: var(--soft); font-size: 14px; padding: 8px; }
-
 /* the middle */
-.gr-main { flex: 1; min-width: 0; box-sizing: border-box; padding: 16px var(--qs-inset) 40px 24px; display: flex; flex-direction: column; gap: 26px; }
+.gr-main { flex: 1; min-width: 0; box-sizing: border-box; padding: 8px 12px 32px; }
 .gr-eyebrow { margin: 0; font: 700 10px var(--qs-body); letter-spacing: .24em; color: var(--soft); }
 #green .qs-name h1 { margin: 2px 0 0; font: 400 18px/1.1 var(--qs-head); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #green .qs-name .hi { min-width: 0; }
 #green .gr-name { color: inherit; } /* the door colours every h1 span; here your name is plain */
-.gr-main h2 { margin: 0 0 12px; font: 400 21px var(--qs-head); }
-.gr-main h2 small { margin-left: 10px; font: 400 14px var(--qs-body); color: var(--soft); }
+.gr-h { margin: 4px 0 -4px; font: 400 16px var(--qs-head); }
 
-/* the middle: the whole world as big destinations along the top, then the panel you're in */
-.gr-body { display: flex; flex-direction: column; gap: 22px; }
-.gr-panels { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
-.gr-panel { display: flex; flex-direction: column; gap: 22px; }
+.gr-body { display: flex; flex-direction: column; gap: 12px; }
+.gr-panels { min-width: 0; }
+.gr-panel { display: flex; flex-direction: column; gap: 12px; }
 .gr-panel[hidden] { display: none; }
-.gr-panel-head { display: flex; align-items: center; gap: 12px; min-height: var(--qs-ctl); }
-.gr-where { margin-right: auto; min-width: 0; }
-.gr-crumb { margin: 0 0 2px; font: 700 10px var(--qs-body); letter-spacing: .24em; color: var(--soft); }
-.gr-crumb span { color: var(--dim); }
-.gr-crumb b { color: var(--qs-main-text); }
-.gr-panel-head h2 { margin: 0; font: 400 26px var(--qs-head); }
-.gr-feed-h { margin: 0 0 -8px; font: 700 11px var(--qs-body); letter-spacing: .2em; text-transform: uppercase; color: var(--soft); }
-.gr-featured { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 16px; }
 .gr-kit { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; }
-.gr-land { box-sizing: border-box; display: flex; align-items: center; gap: 7px; white-space: nowrap; flex: 0 0 auto; height: var(--qs-ctl); padding: 0 16px; border-radius: 999px; background: transparent; border: 1px solid var(--line); color: var(--soft); font-size: 13px !important; }
-.gr-land:hover:not(:disabled) { border-color: var(--soft); color: var(--text); }
-.gr-land:disabled { cursor: default; border-color: transparent; color: var(--qs-main-text); }
-/* a destination: a raised tile, ringed on all four sides; the one you're in lit in the main colour */
-.gr-tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
-.gr-tab { position: relative; display: flex; align-items: flex-start; gap: 12px; min-height: 104px; padding: 16px 14px 14px; border-radius: 18px; text-align: left;
-  background: linear-gradient(160deg, var(--hover), var(--panel) 70%); border: 1px solid var(--line); color: var(--text); box-shadow: 0 1px 0 1px #000, 0 6px 16px #0000006b; transition: transform .15s, border-color .15s; }
-.gr-tab:hover { transform: translateY(-2px); border-color: var(--soft); }
-.gr-tab .txt { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.gr-tab .lb { font: 400 22px/1 var(--qs-head); }
-.gr-tab .ln { font-size: 13px; line-height: 1.3; color: var(--soft); }
-.gr-tab[aria-selected="true"] { background: linear-gradient(160deg, color-mix(in srgb, var(--qs-main) 30%, var(--panel)), color-mix(in srgb, var(--qs-main) 10%, var(--panel)) 75%); border-color: var(--qs-main); }
-.gr-tab[aria-selected="true"] .lb { color: var(--qs-main-text); }
-.gr-tab[aria-selected="true"] .ln { color: var(--text); }
-.gr-tab .here { position: absolute; left: 50%; bottom: -10px; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px; white-space: nowrap;
-  background: var(--qs-main); color: var(--qs-on-main); font: 700 10px var(--qs-body); letter-spacing: .14em; text-transform: uppercase; box-shadow: 0 2px 6px #0008; }
-.gr-tab .lands { position: absolute; top: 10px; right: 10px; line-height: 0; color: var(--soft); }
-@media (max-width: 1180px) {
-  .gr-tab { flex-direction: column; gap: 8px; }
-  .gr-tab .lb { font-size: 19px; }
-}
-/* a phone: the five stay in one row, as icons and words; the line you're in is the panel's title under them */
-@media (max-width: 700px) {
-  .gr-tabs { gap: 6px; }
-  .gr-tab { align-items: center; min-height: 0; padding: 10px 2px 14px; border-radius: 14px; text-align: center; }
-  .gr-tab .rune { transform: scale(.8); margin: -4px 0; }
-  .gr-tab .lb { font: 700 10px var(--qs-body); letter-spacing: .1em; text-transform: uppercase; }
-  .gr-tab .ln, .gr-tab .lands { display: none; }
-  .gr-tab .here { font-size: 0; gap: 0; padding: 3px 6px; bottom: -9px; }
-}
+.gr-land { display: flex; align-items: center; gap: 6px; flex: none; height: 32px; padding: 0 10px; border: 0; border-radius: 8px; background: none; color: var(--soft); font-size: 13px; white-space: nowrap; }
+.gr-land:hover:not(:disabled) { background: var(--hover); color: var(--text); }
+.gr-land:disabled { cursor: default; }
+.gr-top { display: flex; align-items: center; gap: 8px; }
+.gr-tabs { flex: 1; min-width: 0; display: flex; gap: 2px; }
+.gr-tab { display: flex; align-items: center; gap: 7px; height: 32px; padding: 0 12px; border: 0; border-radius: 8px; background: none; color: var(--soft); font-size: 15px; }
+.gr-tab svg, .gr-plate .blk svg { fill: none; stroke: currentColor; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; }
+.gr-tab:hover { background: var(--hover); color: var(--text); }
+.gr-tab[aria-selected="true"] { background: color-mix(in srgb, var(--qs-main) 18%, var(--panel)); color: var(--qs-main-text); }
+@media (max-width: 700px) { .gr-tab { flex: 1; justify-content: center; gap: 4px; padding: 0; font-size: 13px; } .gr-land { display: none; } }
 
-/* where next: the other destinations, under every tab */
-.gr-next { margin-top: 18px; display: flex; flex-direction: column; gap: 16px; }
-.gr-next .row { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
-.gr-next button { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 14px; text-align: left; background: var(--panel); border: 1px solid var(--line); color: var(--text); }
-.gr-next button:hover { border-color: var(--soft); }
-.gr-next .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.gr-next .txt span { font-size: 13px; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.gr-next button > svg { color: var(--soft); flex: 0 0 auto; }
+/* a plate: one lane's blocks, or one journey's steps. Its colour is the lane's, from the house colours */
+.gr-map { display: flex; flex-wrap: wrap; gap: 10px; }
+.gr-plate { --c: var(--qs-main); box-sizing: border-box; max-width: 100%; padding: 8px 10px 10px; border-radius: 12px; background: color-mix(in srgb, var(--c) 26%, var(--bg)); }
+.gr-plate[data-plate="learn"] { --c: color-mix(in srgb, var(--qs-main) 45%, #fff); }
+.gr-plate[data-plate="event"] { --c: var(--qs-accent); }
+.gr-plate[data-plate="yours"] { --c: var(--qs-soft); }
+.gr-plate h3 { margin: 0 0 7px; font: 400 13px var(--qs-head); color: color-mix(in srgb, var(--c) 40%, #fff); }
+.gr-plate :is(ul, ol) { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 4px; }
+.gr-plate li { position: relative; width: 76px; }
+.gr-plate :is(a, button) { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; padding: 0; border: 0; background: none; text-align: center; border-radius: 8px; }
+.gr-plate .w { font-size: 12px; line-height: 1.15; overflow-wrap: anywhere; color: var(--text); }
+.gr-plate .blk { position: relative; z-index: 1; display: grid; place-items: center; width: 38px; height: 34px; border-radius: 8px; background: color-mix(in srgb, var(--c) 18%, #f3efe9); color: #17181a; box-shadow: 0 5px 0 color-mix(in srgb, var(--c) 60%, #2b2e31); transition: transform .12s, box-shadow .12s; }
+.gr-plate .blk svg { width: 19px; height: 19px; }
+.gr-plate :is(a, button):hover .blk { transform: translateY(-2px); box-shadow: 0 7px 0 color-mix(in srgb, var(--c) 60%, #2b2e31); }
+.gr-plate :is(a, button):active .blk { transform: translateY(4px); box-shadow: 0 1px 0 color-mix(in srgb, var(--c) 60%, #2b2e31); }
+.gr-plate .plus .blk { box-sizing: border-box; background: none; box-shadow: none; border: 1.5px dashed var(--soft); color: var(--soft); }
+/* a journey's blocks are joined, first to last */
+.gr-plate.walk li + li::before { content: ""; position: absolute; top: 17px; right: calc(50% + 19px); width: 42px; border-top: 2px dotted color-mix(in srgb, var(--c) 55%, #fff); }
+@media (max-width: 700px) { .gr-plate { flex: 1 1 auto; } }
+
+/* carry on: one big way back in, three small things beside it */
+.gr-cont { display: grid; grid-template-columns: minmax(0, 2fr) minmax(240px, 1fr); gap: 10px; align-items: start; }
+.gr-list { display: grid; gap: 8px; }
+.gr-list a { display: flex; align-items: center; gap: 12px; padding: 8px; border-radius: 12px; background: var(--panel); }
+.gr-list a:hover { background: var(--hover); }
+.gr-list .shot { flex: none; width: 112px; aspect-ratio: 16 / 10; border-radius: 8px; overflow: hidden; background: var(--line); }
+.gr-list img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.gr-list .txt { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.gr-list b { font: 400 16px/1.2 var(--qs-head); }
+.gr-list .txt span { font-size: 13px; color: var(--soft); }
+@media (max-width: 900px) { .gr-cont { grid-template-columns: minmax(0, 1fr); } }
 
 /* a place: a small picture of where it goes, what it is, and Load in, like a level on a select screen */
-.gr-places { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 16px; }
 .gr-place { position: relative; }
 .gr-place.big { grid-column: span 2; }
 @media (max-width: 520px) { .gr-place.big { grid-column: auto; } }
@@ -192,8 +152,6 @@
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; transition: background .15s; }
 .gr-place a:is(:hover, :focus-visible) { transform: translateY(-2px); box-shadow: 0 1px 0 1px #000, 0 14px 30px #000000a6; }
 .gr-place a:is(:hover, :focus-visible)::after { background: linear-gradient(150deg, #ffffff8c, #ffffff26 40%, #ffffff14); }
-.gr-place.suggest a { opacity: .82; }
-.gr-place.suggest a:is(:hover, :focus-visible) { opacity: 1; }
 .gr-place .shot { position: relative; aspect-ratio: 16 / 9; display: grid; place-items: center; background: radial-gradient(120% 100% at 30% 0%, var(--line), var(--bg)); }
 .gr-place.big .shot { aspect-ratio: 32 / 11; }
 .gr-place .shot img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -207,10 +165,6 @@
 .gr-place .pin { position: absolute; z-index: 2; left: 10px; top: 10px; padding: 7px; line-height: 0; border-radius: 10px; background: #0c0c0ecc; border: 1px solid #ffffff2b; color: var(--text); }
 .gr-place .pin[aria-pressed="true"] { color: var(--text); }
 .gr-place .pin[aria-pressed="true"] svg { fill: currentColor; }
-.gr-add { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 150px; padding: 16px; border-radius: 18px; background: transparent; border: 2px dashed var(--line); color: var(--soft); text-align: center; }
-.gr-add:hover { border-color: var(--soft); color: var(--text); }
-.gr-add b { font: 400 18px var(--qs-head); color: var(--text); }
-.gr-add span { font-size: 13px; }
 
 /* the picker */
 .gr-pick { width: min(560px, calc(100vw - 24px)); max-height: min(720px, calc(100vh - 40px)); }
@@ -264,14 +218,10 @@
 .gr-join .why:empty { display: none; }
 .gr-flyers { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 16px; }
 
-.gr-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
 .gr-card[hidden] { display: none; }
 .gr-card { display: flex; flex-direction: column; gap: 10px; padding: 20px; border-radius: 18px; background: var(--panel); border: 1px solid var(--line); }
 .gr-card h3 { margin: 0; font: 400 19px var(--qs-head); }
-.gr-card .bar { height: 8px; border-radius: 4px; background: var(--line); }
-.gr-card .bar i { display: block; height: 100%; border-radius: inherit; background: var(--qs-main); }
 .gr-card .soft { font-size: 13px; color: var(--soft); }
-.gr-card .act { margin-top: auto; align-self: flex-start; padding: 10px 18px; border-radius: 10px; background: var(--qs-main); color: var(--qs-on-main) !important; font-weight: 700; }
 .gr-card ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .gr-card li { display: flex; align-items: center; gap: 12px; }
 .gr-card li .dot { width: 32px; height: 32px; border-radius: 50%; background: var(--line); display: grid; place-items: center; font-weight: 700; }
@@ -289,6 +239,3 @@
 .gr-since h3 { font-size: 15px; }
 .gr-since ul { padding-left: 18px; }
 .gr-since li { display: list-item; list-style: disc outside; font-size: 14px; color: var(--soft); }
-/* the lair's console clock (green-room.ts) in the panel head; on a phone the title needs the room */
-.gr-clock { flex: none; }
-@media (max-width: 600px) { .gr-clock { display: none; } }

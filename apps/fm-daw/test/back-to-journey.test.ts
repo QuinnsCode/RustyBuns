@@ -61,7 +61,7 @@ test.skipIf(!hasChrome)("a returning account opens Home on Back to the last room
   const b = await back();
   expect(b).toMatchObject({ name: "Friday jam", picture: true, since: [] });
   expect(new URL(b!.href, vite.url).searchParams.get("room")).toBe("friday-jam");
-  expect(await tab.eval<boolean>("document.querySelector('.gr-back').getBoundingClientRect().top < document.querySelector('.gr-places').getBoundingClientRect().top")).toBe(true);
+  expect(await tab.eval<boolean>("document.querySelector('.gr-mine').hidden && document.querySelector('.gr-back').getBoundingClientRect().width > document.querySelector('.gr-list').getBoundingClientRect().width")).toBe(true);
 
   // last there a week before the mixing room came: it's under the card as new
   await tab.eval(`(() => { const a = JSON.parse(localStorage.getItem(${JSON.stringify(ACCOUNT)})); a.last.at = Date.parse("2026-12-01"); localStorage.clear(); localStorage.setItem(${JSON.stringify(ACCOUNT)}, JSON.stringify(a)); return 1; })()`);
