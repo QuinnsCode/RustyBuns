@@ -18,6 +18,7 @@ import scratchWorkletUrl from "./scratch-worklet.ts?worker&url";
 import { button, el, slider, svg } from "./dom.ts";
 import { FROM_LABEL } from "./tags.ts";
 import { FAST_TIMES, holdBend, tapShift, type Prefs } from "./prefs.ts";
+import { cuePlay } from "./cue-play.ts";
 import { mountSurface, type LayoutKeeper } from "./surface-face.ts";
 import type { SignalId } from "./surface.ts";
 
@@ -254,14 +255,11 @@ export function playerFace(h: PlayerHost) {
 
   // the big two: cue and play
   const play = button(ICON.play, `Play / pause (${side ? "P" : "Q"})`, "dj-play");
-  play.addEventListener("click", () => h.press("play"));
-  // the icon is written only when it changes: a fresh SVG under the pointer between down and up is no click (#8079)
+  // the icon is written only when it changes: a fresh SVG each frame is work for nothing (#8079)
   let shown = false;
   const playIcon = (playing: boolean) => { if (playing !== shown) { shown = playing; play.innerHTML = playing ? ICON.pause : ICON.play; } };
   const cue = button("CUE", `Cue (${side ? "O" : "W"}): stopped, mark here and play while held, back to the mark on letting go; playing, back to the mark and stop`, "dj-cue");
-  let held = false;
-  cue.addEventListener("pointerdown", () => { held = true; h.press("cueDown"); });
-  for (const ev of ["pointerup", "pointerleave", "pointercancel"]) cue.addEventListener(ev, () => { if (held) { held = false; h.press("cueUp"); } });
+  cuePlay(cue, play, (p) => h.press(p));
   const sync = button(ICON.sync, "Sync: match the other deck's tempo and beat", "dj-sync");
   sync.addEventListener("click", () => h.press("sync"));
   const back = button(ICON.back, "Jump back 4 beats"), fwd = button(ICON.fwd, "Jump on 4 beats");

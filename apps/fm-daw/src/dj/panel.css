@@ -155,7 +155,7 @@
 #dj .dj-range:focus-visible { outline: none; border-color: var(--acc); }
 .dj-deck { align-content: start; }
 /* the nudge (a tap each press, the 10x one held), Settings, a locked wheel, and the close-up you can grab */
-#dj button.dj-nudge { touch-action: none; }
+#dj button.dj-nudge, #dj button.dj-play, #dj button.dj-cue { touch-action: none; }
 #dj .dj-fast.on { background: var(--acc); border-color: var(--acc); color: var(--qs-on-main); box-shadow: 0 0 8px var(--acc-glow); }
 .dj-wheel.locked { opacity: 0.55; cursor: not-allowed; }
 .dj-zoom { cursor: grab; touch-action: none; }
