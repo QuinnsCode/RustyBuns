@@ -28,7 +28,7 @@ if (!list) throw new Error("bun scripts/check-release.ts --list failed");
 const version = text(["bun", "-p", "require('./packages/cli/package.json').version"]);
 // `npm view` exits non-zero for a name npm has never seen; 0.0.0 is a name this script claimed and nothing has released yet.
 const onNpm = new Map(list.split(" ").map((p) => [`@rustybuns/${p}`, text(["npm", "view", `@rustybuns/${p}`, "version"])]));
-const fresh = [...onNpm].filter(([, v]) => v === null || v === "0.0.0").map(([name]) => name);
+const fresh = [...onNpm].flatMap(([name, v]) => v === null || v === "0.0.0" ? [name] : []);
 // npm refuses a trust with no permission flag; npm-publish.yml runs `npm publish`, so that is the one it gets.
 const trust = (name: string) => [...NPM, "trust", "github", name, "--repo", REPO, "--file", "npm-publish.yml", "--env", "npm", "--allow-publish", "--yes"];
 // The tag goes on the commit the stable ring soaked, not on main's head (#4528).
