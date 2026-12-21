@@ -184,22 +184,14 @@
 /* Learn: the course as a trail */
 .gr-trail { display: flex; flex-direction: column; gap: 18px; }
 /* the board runs the width of the page here: the shelf goes all the way across (the front page keeps its 860px column) */
-.gr-trail > .lb { width: 100%; }
+#green .gr-trail > .lb { width: 100%; }
 .gr-trail-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .gr-trail-head .bar { flex: 1 1 200px; height: 10px; border-radius: 5px; background: var(--line); }
 .gr-trail-head .bar i { display: block; height: 100%; border-radius: inherit; background: var(--qs-main); }
 .gr-trail-head span { color: var(--soft); font-size: 14px; }
 .gr-trail .act, .gr-join button { padding: 10px 18px; border-radius: 12px; background: var(--qs-main); color: var(--qs-on-main) !important; font-weight: 700; border: 0; }
-.gr-trail .leg h3 { margin: 0 0 8px; font: 700 11px var(--qs-body); letter-spacing: .18em; text-transform: uppercase; color: var(--soft); }
-.gr-trail ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
-.gr-trail .stop { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); }
-.gr-trail .stop:hover { border-color: var(--dim); }
-.gr-trail .stop .no { flex: 0 0 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; background: var(--bg); border: 2px solid var(--line); color: var(--soft); }
-.gr-trail .stop.done .no { background: var(--qs-main); border-color: var(--qs-main); color: var(--qs-on-main); }
-.gr-trail .stop.next { border-color: var(--qs-main); background: color-mix(in srgb, var(--qs-main) 10%, var(--panel)); }
-.gr-trail .stop.next .no { border-color: var(--qs-main); color: var(--qs-main-text); }
-.gr-trail .stop .txt { display: flex; flex-direction: column; min-width: 0; }
-.gr-trail .stop .txt span { font-size: 12px; color: var(--soft); }
+/* a path's own page has the tab to itself: the journeys and the set-up course's bar are for the page before it */
+#gr-learn:has(.lb-volume) :is(.gr-map, .gr-trail-head) { display: none; }
 
 /* Build: shelves */
 .gr-shelves { display: flex; flex-direction: column; gap: 22px; }

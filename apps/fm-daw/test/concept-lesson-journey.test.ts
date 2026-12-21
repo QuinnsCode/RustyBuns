@@ -47,7 +47,7 @@ test.skipIf(!hasChrome)("open the electron lesson from its path, walk it to the 
     // back on the board it wears its tick; the course's count of 13 is untouched
     await load(chrome.cdp, tab, `${vite.url}door.html?path=physics`, 0);
     await until("the physics page", `!!document.querySelector('.lb-volume[data-path="physics"]')`);
-    expect(await page<boolean>(`!!document.querySelector('.lb-volume[data-path="physics"] li.done a[data-lesson="electron"]')`)).toBe(true);
+    expect(await page<boolean>(`!!document.querySelector('.lb-volume[data-path="physics"] a.done[data-lesson="electron"]')`)).toBe(true);
     expect(await page<boolean>(`!!document.querySelector("a[data-course]")?.textContent.includes("of 13 done")`)).toBe(false);
   } finally { await tab.close(); }
 });

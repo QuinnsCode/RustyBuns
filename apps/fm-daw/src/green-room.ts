@@ -17,9 +17,9 @@ import { addCommands } from "@rustybuns/util/commands";
 import { check, obj, oneOf, str } from "@rustybuns/util/guard";
 import { APP, EQOSYS, SIGN_IN_FROM } from "./account.ts";
 import { SKIN } from "./guest-list.ts";
-import { learnDone, lessonsDone } from "./lessons-done.ts";
+import { lessonsDone } from "./lessons-done.ts";
 import { mountLearnBoard } from "./learn-board.ts";
-import { COURSE_PAGE, DOOR, FLOWS, LESSONS, type LearnPath, type Lesson, PATHS, pathOf, savedHref, SECTORS, stepHref, STUDIO_START, type PathId, type SectorId } from "./paths.ts";
+import { COURSE_PAGE, DOOR, FLOWS, LESSONS, PATHS, pathOf, savedHref, SECTORS, stepHref, STUDIO_START, type PathId, type SectorId } from "./paths.ts";
 import { appsIn, folded, isPinned, Layout, layoutOf, moved, opened, pinned, starred, TABS, type Place, type SectionId, type TabId } from "./green-room-layout.ts";
 import { runeButton, RUNES, type RuneId } from "./runes.ts";
 import { myDesigns } from "./studio/my-designs.ts";
@@ -447,31 +447,10 @@ function drawLearn() {
   const act = head.querySelector("a")!;
   act.href = next ? next.href : COURSE_PAGE; act.textContent = next ? `${done.length ? "Carry on" : "Start"}: ${next.name}` : "See the course";
   box.append(head);
-  // the paths under it, the tune-your-view quiz on a first visit (learn-board.ts); an open path is its trail of stops
+  // the paths under it, the tune-your-view quiz on a first visit (learn-board.ts)
   const board = document.createElement("div");
   board.className = "lb"; box.append(board);
-  mountLearnBoard(board, { body: (p) => trail(p, learnDone(), next), who: () => eq.login()?.name ?? null });
-}
-/** A path's lessons as legs of stops, the done ones ticked and the next one marked. */
-function trail(p: LearnPath, done: readonly string[], next: Lesson | undefined) {
-  const legs = document.createElement("div");
-  legs.className = "lb-lessons";
-  let n = 0;
-  for (const g of p.groups) {
-    const leg = document.createElement("section"), h = document.createElement("h3"), ol = document.createElement("ol");
-    leg.className = "leg"; h.textContent = g.say;
-    for (const l of g.lessons) {
-      n++;
-      const li = document.createElement("li"), a = document.createElement("a"), state = done.includes(l.id) ? "done" : l === next ? "next" : "";
-      a.href = l.href; a.className = `stop ${state}`;
-      a.innerHTML = `<span class="no"></span><span class="txt"><b></b><span></span></span>`;
-      a.querySelector(".no")!.textContent = state === "done" ? "✓" : String(n);
-      a.querySelector("b")!.textContent = l.name; a.querySelector(".txt span")!.textContent = `${l.minutes} min${state === "next" ? " · up next" : ""}`;
-      li.append(a); ol.append(li);
-    }
-    leg.append(h, ol); legs.append(leg);
-  }
-  return legs;
+  mountLearnBoard(board, { who: () => eq.login()?.name ?? null });
 }
 
 // ---- Build: a shelf per kind of thing you make, yours on it newest first, a fresh one at the front ----
