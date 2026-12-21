@@ -1,10 +1,9 @@
-// The jam room's way in (#6420), in headless Chrome over CDP (scripts/chrome.ts): the entry panel is a gateway, the
-// gathering's name, whose it is and who's here, then Room (the owner's), Leave, a big Enter and one row of share buttons, with
-// nothing to choose (and no password field: this room has none). Show desk ends the share row (#6474). Wide along the bottom on a landscape screen, stacked on
-// a phone (Enter on top, Room and Leave side by side). A room made with no event is the desert gathering; alone in
-// it with no live line you are its owner, so the Room box shows it, and an edit there goes on the sesh. Your own
-// settings are the You menu's, beside the room pill: a font picked in its Look is kept with them. (The password's door
-// is world.test.ts's: the World holds it.) (A guest's view, no Room box, rests on the World refusing their edits:
+// The jam room's way in (#6420), in headless Chrome over CDP (scripts/chrome.ts): the room's card stands top left, its
+// name, then tabs (Room, People, the owner's Setup), then Enter, Look around and Leave, which stay put on every tab. A
+// pad's bumpers, a mouse drag and a wheel turn the tabs. Look around puts the card away for a lap of the room, and any
+// key brings it back. A room made with no event is the desert gathering; alone in it with no live line you are its owner,
+// so Setup shows it, and an edit there goes on the sesh. Your own settings are the You menu's, beside the room pill: a font picked in its Look is kept with them. (The password's door
+// is world.test.ts's: the World holds it.) (A guest's view, no Setup tab, rests on the World refusing their edits:
 // door.test.ts.) The way to the other rooms is one pill that drops them down, and closes once you play.
 // One screen size a file (jam-menu-*.test.ts), so CI's lanes can run them side by side (#5922).
 import { expect, test } from "bun:test";
@@ -15,7 +14,7 @@ import { PLACES } from "../src/way.ts";
 /** The way in's journey on a `w` x `h` screen, as this file's one test. */
 export function menuOn(screen: string, w: number, h: number) {
   useBrowser();
-  test.skipIf(!hasChrome)(`the jam room's way in on ${screen}: the entry panel, then Settings`, async () => {
+  test.skipIf(!hasChrome)(`the jam room's way in on ${screen}: the room's card, its tabs, then Setup`, async () => {
     const tab = await openTab(chrome.cdp, { w, h });
     try { await wayIn(tab, w, h); } finally { await tab.close(); }
   });
@@ -30,9 +29,10 @@ async function wayIn(tab: Awaited<ReturnType<typeof openTab>>, w: number, h: num
   expect(await page<boolean>(`document.getElementById("menu").hasAttribute("data-wait") || document.getElementById("menu").inert`)).toBe(false);
   const box = (id: string) => page<Box>(`(() => { const r = document.getElementById(${JSON.stringify(id)}).getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; })()`);
 
-  // the panel: only its own buttons show, every one inside the screen
-  const shown = await page<string[]>(`[...document.querySelectorAll("#menu button, #menu a")].filter((e) => e.getClientRects().length).map((e) => e.id)`);
-  expect(shown.filter((id) => id !== "share").sort()).toEqual(["friends-open", "invite", "lobby", "play", "settings-open", "show-open"]);
+  // the Room tab: what you can press is its own, the tabs and the three under them
+  const live = () => page<string[]>(`[...document.querySelectorAll("#menu button, #menu a")].filter((e) => e.getClientRects().length && !e.closest("[inert]")).map((e) => e.id)`);
+  const FOOT = ["play", "sweep", "lobby"], TABS = ["tab-room", "tab-people", "tab-setup"];
+  expect(await live()).toEqual([...TABS, "show-open", ...FOOT]);
   expect(await page<string>(`document.getElementById("room-title").textContent`)).toBe("way-in");
   expect(await page<number>(`document.querySelectorAll("#menu input, #menu select").length - document.querySelectorAll("#menu [hidden] input, #menu [hidden] select, #menu input[hidden]").length`)).toBe(0);
   expect(await page<string>(`document.getElementById("here-line").textContent`)).toContain("1 here");
@@ -40,29 +40,61 @@ async function wayIn(tab: Awaited<ReturnType<typeof openTab>>, w: number, h: num
   expect(panel.x).toBeGreaterThanOrEqual(0);
   expect(panel.x + panel.w).toBeLessThanOrEqual(w);
   expect(panel.y + panel.h).toBeLessThanOrEqual(h);
-  const [enter, cog, leave] = await Promise.all([box("play"), box("settings-open"), box("lobby")]);
-  if (w > 600) {
-    // most of the width (about 72 px in from each side at 1440), and Settings, Leave and Enter in one row
-    expect(panel.w / w).toBeGreaterThan(0.85);
-    expect(Math.abs(cog.y + cog.h / 2 - (enter.y + enter.h / 2))).toBeLessThan(4);
-    expect(cog.x).toBeLessThan(leave.x);
-    expect(leave.x).toBeLessThan(enter.x);
-  } else {
-    // a phone: Enter on top, Settings and Leave side by side under it
-    expect(enter.y + enter.h).toBeLessThanOrEqual(cog.y);
-    expect(Math.abs(cog.y - leave.y)).toBeLessThan(2);
-    expect(cog.x + cog.w).toBeLessThanOrEqual(leave.x);
-  }
+  // top left, with the room showing beside it (under it on a phone held upright)
+  expect(panel.x).toBeLessThan(20);
+  expect(panel.y).toBeLessThan(100);
+  expect(w > 600 ? panel.w / w : panel.h / h).toBeLessThan(0.76);
   expect(await page<number>("document.documentElement.scrollWidth")).toBe(w);
 
-  // Room: the owner's box, Desert Gathering picked, every list in its own box
-  await page(`(document.getElementById("settings-open").click(), 1)`);
-  const opened = await page<{ open: boolean; owner: boolean; setup: { studio: string; tops: string } }>(`qjam.settings()`);
-  expect(opened).toMatchObject({ open: true, owner: true, setup: { studio: "desert-gathering" } });
-  expect(await page<boolean>(`document.getElementById("menu").hidden`)).toBe(true);
+  // the pane showing lies inside the card, and Enter, Look around and Leave are there and on screen on every tab
+  const at = () => page<string>(`document.querySelector("#entry-tabs [aria-selected=true]").id`);
+  const settled = async (id: string) => {
+    await until(tab, `(() => { const a = document.getElementById(document.getElementById("${id}").getAttribute("aria-controls")).getBoundingClientRect(), m = document.getElementById("menu").getBoundingClientRect(); return document.getElementById("${id}").ariaSelected === "true" && a.left >= m.left - 1 && a.right <= m.right + 1; })()`, `${id}'s pane in the card`, 10_000);
+    for (const b of FOOT) { const r = await box(b); expect(r.h).toBeGreaterThanOrEqual(44); expect(r.y + r.h).toBeLessThanOrEqual(h); }
+  };
+  await settled("tab-room");
+  // a pad's bumpers: right to People, right to Setup, no further, left again
+  const bump = async (i: number) => {
+    await page(`(async () => {
+      const wait = () => new Promise((r) => setTimeout(r, 250));
+      const pad = (on) => ({ id: "test pad", index: 0, connected: true, mapping: "standard", timestamp: performance.now(), axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, (_, b) => ({ pressed: on && b === ${i}, touched: false, value: on && b === ${i} ? 1 : 0 })) });
+      navigator.getGamepads = () => [pad(true)]; await wait();
+      navigator.getGamepads = () => [pad(false)]; await wait();
+    })()`);
+    return at();
+  };
+  expect([await bump(5), await bump(5), await bump(5), await bump(4)]).toEqual(["tab-people", "tab-setup", "tab-setup", "tab-people"]);
+  await page(`(navigator.getGamepads = () => [], 1)`);
+  await settled("tab-people");
+  expect((await live()).filter((id) => id !== "share" && id !== "friends-sign-in")).toEqual([...TABS, "invite", ...FOOT]);
+  expect(await page<string[]>(`[...document.querySelectorAll("#here-names li")].map((l) => l.textContent)`)).toHaveLength(1);
+  // a mouse drag to the right, begun on a button, turns back to Room and presses nothing
+  const from = await box("invite"), y = from.y + from.h / 2, x = from.x + 10;
+  const mouse = (type: string, mx: number, buttons: number) => tab.call("Input.dispatchMouseEvent", { type, x: mx, y, button: "left", buttons, clickCount: 1 });
+  await mouse("mousePressed", x, 1);
+  for (const dx of [20, 60, 110]) await mouse("mouseMoved", x + dx, 1);
+  await mouse("mouseReleased", x + 110, 0);
+  expect(await at()).toBe("tab-room");
+  await settled("tab-room");
+  // a wheel over the tabs turns one
+  const row = await box("entry-tabs");
+  await tab.call("Input.dispatchMouseEvent", { type: "mouseWheel", x: row.x + 30, y: row.y + 20, deltaX: 0, deltaY: 120 });
+  await until(tab, `document.getElementById("tab-people").ariaSelected === "true"`, "the wheel turning to People", 10_000);
+
+  // Look around: the card gives the room the screen; a key brings it back, and doesn't walk you in
+  await page(`(document.getElementById("sweep").click(), 1)`);
+  expect(await page<number>(`document.getElementById("menu").getClientRects().length`)).toBe(0);
+  expect((await box("sweep-back")).h).toBeGreaterThanOrEqual(44);
+  await tab.call("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+  await tab.call("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+  expect(await page<[number, boolean, string]>(`[document.getElementById("menu").getClientRects().length, document.getElementById("sweep-back").hidden, qjam.state().phase]`)).toEqual([1, true, "menu"]);
+
+  // Setup, the owner's: Desert Gathering picked
+  await page(`(document.getElementById("tab-setup").click(), 1)`);
+  await settled("tab-setup");
+  const opened = await page<{ owner: boolean; setup: { studio: string; tops: string } }>(`qjam.settings()`);
+  expect(opened).toMatchObject({ owner: true, setup: { studio: "desert-gathering" } });
   expect(await page<string[]>(`[...document.querySelectorAll("#set-studios [aria-pressed=true] b")].map((b) => b.textContent)`)).toEqual(["Desert Gathering"]);
-  const settings = await box("settings");
-  expect(settings.x + settings.w).toBeLessThanOrEqual(w);
   // the tops go on their own stands: on the sesh, for everyone. Read in the press's own call: 300 ms later the room
   // reloads onto ?tops=stands to move the rig (main.ts rigOver), which a slow page used to finish this journey before
   expect(await page<{ tops: string | undefined; pressed: string[] }>(`(() => {
@@ -70,15 +102,11 @@ async function wayIn(tab: Awaited<ReturnType<typeof openTab>>, w: number, h: num
     return { tops: qjam.settings().setup.tops, pressed: [...document.querySelectorAll("#set-tops [aria-pressed=true]")].map((b) => b.textContent) };
   })()`)).toEqual({ tops: "stands", pressed: ["Their own stands"] });
   await until(tab, `new URLSearchParams(location.search).get("tops") === "stands" && !!window.qjam && !document.getElementById("door-room").hidden`, "the room on its tops' stands", 60_000);
-  await page(`(document.getElementById("settings-open").click(), 1)`);
+  await page(`(document.getElementById("tab-setup").click(), 1)`);
   // the reloaded room's Settings says what stands there (#8080)
   expect(await page<{ tops: string; pressed: string[] }>(`({ tops: qjam.settings().setup.tops, pressed: [...document.querySelectorAll("#set-tops [aria-pressed=true]")].map((b) => b.textContent) })`)).toEqual({ tops: "stands", pressed: ["Their own stands"] });
   // who can come in: anyone with the link, until the owner sets a password
   expect(await page<string | null>(`document.getElementById("set-open").getAttribute("aria-pressed")`)).toBe("true");
-
-  // Done: back to the entry panel
-  await page(`(document.getElementById("settings-done").click(), 1)`);
-  expect(await page<boolean>(`document.getElementById("menu").hidden`)).toBe(false);
 
   // You, beside the room pill: five sections, each by its own name, and the panel inside the screen
   // the You chip mounts on its own after the entry panel: a page that loads fast gets here before it does

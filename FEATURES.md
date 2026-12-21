@@ -1850,9 +1850,21 @@ Each society is a file, `content/society-<id>.json`, with its name, what it want
 
 </details>
 
+### A studio's room card has tabs, and a look around before you walk in
+
+A room's link opens on one card at the top left, so you see the room beside it. Its name is on top, then three tabs: Room (whose it is and who's here), People (copy the link, invite friends) and Setup (who can come in, the studio, the speakers), which only the room's owner sees. Turn the tabs with a press, a drag, the wheel or a gamepad's bumpers. Enter, Look around and Leave stay under every tab. Look around puts the card away and takes the camera once round the room.
+
+<details><summary>More</summary>
+
+- `apps/fm-daw/src/studio/card-tabs.ts` is the tabs, `settings.ts` the Setup tab, `sweepOf` and `sweepPose` in `jam.ts` the camera's lap. It stays off the walls in every studio (`test/sweep.test.ts`).
+- Room setup in the pause menu opens the card on Setup, and Room and invites opens it on People.
+- On a phone held sideways, Enter, Look around and Leave stand beside the tabs.
+
+</details>
+
 ### The jam room's door loads as the panel that's coming
 
-While the jam room works out who you are, the card already shows the panel you are about to get: a room's link shows that room's entry panel at the bottom with its name, and the bare door shows what this browser saw last time (sign in, or the lobby with as many room cards). Its headings and buttons are the real ones, waiting. Only the unknown parts are blocks: your name, your character, your rooms, who's in. A standing wave swings through each block, one a beat behind the next.
+While the jam room works out who you are, the card already shows the panel you are about to get: a room's link shows that room's card, top left, with its name, and the bare door shows what this browser saw last time (sign in, or the lobby with as many room cards). Its headings and buttons are the real ones, waiting. Only the unknown parts are blocks: your name, your character, your rooms, who's in. A standing wave swings through each block, one a beat behind the next.
 
 <details><summary>More</summary>
 
