@@ -53,12 +53,12 @@ export function lifeView(group: THREE.Group, w: World) {
      * One frame. Lays out the birds and the patches near `me` on `open` ground (`yAt` is the drawn ground), flushes
      * any flock you've walked into, and returns the patches you've just picked. `still` holds everything in place.
      */
-    update(dt: number, me: { x: number; z: number }, open: ReadonlySet<number>, yAt: (x: number, z: number) => number, still = false, night = 0): Patch[] {
+    update(dt: number, me: { x: number; z: number }, open: ReadonlySet<number>, yAt: (x: number, z: number) => number, still = false, night = 0, quiet: (x: number, z: number) => number = () => 0): Patch[] {
       clock += dt;
       const got: Patch[] = [];
       flushed = false;
       // Birds.
-      lastFlocks = flocksNear(w, me.x, me.z, SEE_R, open, roost);
+      lastFlocks = flocksNear(w, me.x, me.z, SEE_R, open, roost).filter((f) => flown.has(f.id) || quiet(f.x, f.z) < 0.5); // none roosts on land that belongs to something (ground-of.ts)
       birds.count = 0;
       for (const f of lastFlocks) {
         let fl = flown.get(f.id);
@@ -107,7 +107,7 @@ export function lifeView(group: THREE.Group, w: World) {
           const sx = (gx + hash(gx, gz, 72)) * MOTE_GRID, sz = (gz + hash(gx, gz, 73)) * MOTE_GRID, g = regionAt(sx, sz);
           if (!g || !open.has(g.n) || Math.hypot(sx - me.x, sz - me.z) > MOTE_R || !(glow ? FIREFLY : BUTTERFLY).has(g.biome)) continue;
           const y0 = yAt(sx, sz);
-          if (y0 < 0.3) continue;
+          if (y0 < 0.3 || quiet(sx, sz) > 0.5) continue;
           for (let i = 0; i < 6 && motes.count < MOTE_CAP; i++) {
             const ph = hash(gx, gz, 80 + i) * 6.28, r = 2 + 3 * hash(gx, gz, 90 + i), sp = glow ? 0.35 : 0.9;
             const x = sx + Math.cos(ph + clock * sp * 0.4) * r + Math.sin(clock * 1.7 + ph) * 0.4, z = sz + Math.sin(ph + clock * sp * 0.4) * r;

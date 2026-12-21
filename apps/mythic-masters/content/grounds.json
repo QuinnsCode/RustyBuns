@@ -1,0 +1,95 @@
+{
+  "creatures": {
+    "wampus-cat": {
+      "lines": ["Somebody sharpened something on that tree. Low down. Cute, really.", "Higher now. The marks, I mean. Count the toes in the dirt. Go on. I will wait. Not here.", "Every trunk. Higher than you can reach. And listen. No, you can't, can you.", "Do not look for the eyes. They are only there when you are not looking."],
+      "clue": "Fresh claw marks, sap still running. Six cuts, not five, and higher up than yesterday's."
+    },
+    "hidebehind": {
+      "lines": ["An axe, left in a tree. Nobody leaves a good axe.", "Boots. Standing up. Where is the rest of him?", "Walk with your back to something. No, not that something.", "It is behind you. It is always behind you. I have looked. I have no eyes and I looked."],
+      "clue": "Laced boots, side by side, toes toward the trunk. The scuffs all go round to the far side of the tree and stop."
+    },
+    "chupacabra": {
+      "lines": ["A gate, open. A bell on it. Where are the goats?", "Oh. There are the goats.", "Not one drop spilled. That is tidy. I do not like tidy.", "It is thirsty and so am I, and for once I would like to go home."],
+      "clue": "Two small holes in the neck, a finger apart, and no blood on the ground at all."
+    },
+    "champ": {
+      "lines": ["That is a boat. That is a hill. You see my problem.", "Something wide dragged itself through here. It was wet. It still is.", "My pages are curling. The air is all lake.", "That water has no bottom. Do not lean over it. I mean it, I can't swim."],
+      "clue": "A wet groove a yard wide, no feet on either side of it. It comes out of the water and it goes back in."
+    },
+    "mothman": {
+      "lines": ["Every lamp on this road is out but one. Look what likes it.", "Dust. Grey dust on everything. Don't rub it, it's wing.", "The lights did not fail. They were put out. From above.", "Two red lamps, up high, and there is no pole. Oh, walker. There is no pole."],
+      "clue": "The lamp's glass is broken from the top. The grey dust on the post is scales, like a moth's, each as long as a thumb."
+    },
+    "rougarou": {
+      "lines": ["Thirteen beads in a row on a stump. Somebody wants something to stop and count.", "A bare foot. A bare foot. A paw. I did not turn a page, did you?", "All these shirts, and all of them torn from the inside.", "It was a person at supper. Read quietly."],
+      "clue": "A barefoot man's prints. Eleven steps on they are longer, and after that they have claws."
+    },
+    "ozark-howler": {
+      "lines": ["Two grooves in that stone, side by side. Horns, or a very angry plough.", "Something shed that. Something has the other one still on.", "The ground is burnt and there was no fire. My edges are itching.", "It is going to howl. When it howls, I am going under your coat."],
+      "clue": "A shed horn as long as your arm, black and warm. The big round prints beside it are a cat's."
+    },
+    "sasquatch": {
+      "lines": ["Two trees, bent and crossed. Wind does not do knots.", "That is a foot. I could lie down in that foot.", "Stones on stones on stones. Something here is patient. And tall.", "Somebody made this bed. Somebody is going to want it back."],
+      "clue": "A bare footprint, sixteen inches, five toes. The branch snapped off above it is eight feet up."
+    },
+    "jersey-devil": {
+      "lines": ["Hoofprints. In one line. Up the chimney.", "Same hooves, and nothing between them for thirty feet. It is not walking.", "The pines are burnt at the top and green at the bottom. Fire goes the other way.", "This was a kitchen. There was a cradle. I am not reading you the rest."],
+      "clue": "One line of small split hoofprints. They stop at the fence, and start again on the far side, and the fence is whole."
+    },
+    "snallygaster": {
+      "lines": ["A star on a board. Seven points. That is not decoration.", "More stars. Somebody was very careful out here. For a while.", "Iron feathers. Don't step on one, it will go through the boot and you will be no use.", "A nest of scrap iron and a barrel of moonshine. I almost like this one."],
+      "clue": "A gouge punched clean through the board, neat as a tin punch, and a feather in it that rings when you flick it."
+    },
+    "flatwoods-monster": {
+      "lines": ["The grass is lying down in a ring. Tired, is it?", "Two grooves, dead straight, no wheels. It slid here.", "That smell is burnt metal. That mist is not weather.", "There is a light in there, breathing. Ask it if it has a hat like a spade."],
+      "clue": "Two straight skid marks ten feet apart, slick with oil, and the leaves along them are burnt yellow."
+    },
+    "teakettler": {
+      "lines": ["Did somebody leave the kettle on? In a wood?", "Small feet, going that way. No. Coming this way. It walks backwards. Why?", "Steam. Do not put your face in it. You were going to put your face in it.", "It is about to boil. I am paper. Let us think about that together."],
+      "clue": "Stubby little prints with the heels in front. Whatever it is, it walks backwards, and the leaves behind it are cooked."
+    },
+    "beast-of-bray-road": {
+      "lines": ["Corn, out here. And something has been lying down in it.", "Those fence rails were not climbed. They were walked through.", "It kneels to eat. Look at the ground. Like it is saying grace.", "It stands up when it hears you. Try to be heard less."],
+      "clue": "Two long prints with claws, and beside them two knees. It ate on its knees, holding the thing in its hands."
+    },
+    "splintercat": {
+      "lines": ["That tree did not fall. That tree burst.", "Another one. Halfway up, like something hit it with its face.", "Splinters. Everywhere. Splinters are a book's cousins, walker. I am in mourning.", "It has a headache and it is right there."],
+      "clue": "The trunk is smashed at one point, from one side, and there is a tuft of grey fur where the blow landed."
+    },
+    "dover-demon": {
+      "lines": ["A stone wall, going nowhere. Something sat on it. Something thin.", "Those are fingers. Count the joints. There is one too many.", "It has been stacking stones. So quietly. I hate quiet hobbies.", "Orange. Two of them. On the wall. Now on that wall."],
+      "clue": "Pale handprints on the stones, four fingers, each as long as your whole hand. No other marks. It had no nails."
+    },
+    "fur-bearing-trout": {
+      "lines": ["A fishing rod, frozen to its line. In this weather.", "Hair tonic. Four bottles. There is a story here and it is stupid.", "The ground has gone white and my spine has gone stiff.", "There is a hole in that ice and something in there is wearing a coat."],
+      "clue": "A tuft of thick white fur, frozen to a fish scale. It grew there."
+    },
+    "loveland-frogman": {
+      "lines": ["A little bridge with no river. Wet, too.", "Webbed feet. Two of them. Walking upright, if you please.", "Lily pads. On dry land. Somebody is decorating.", "The spark is a wand. Of course it has a wand. Stand back from the wand."],
+      "clue": "Webbed prints, three toes, still wet, only ever two at a time. It walks like you do."
+    }
+  },
+  "kinds": {
+    "cat": {
+      "lines": ["Something sharpened its claws on that.", "Soft feet. Big ones. It is walking where we are walking.", "Nothing is singing. When did that stop?", "It has been watching us since the first tree."],
+      "clue": "Claw marks, deep and close together. The prints under them have no claws showing. It keeps them in."
+    },
+    "bird": {
+      "lines": ["That is a long feather. That is a very long feather.", "Splashes of white on the trunks. Do not look up with your mouth open.", "Every small bird has gone. You go to the bottom of that list next.", "That nest has a bone in it. It is a bed AND a pantry."],
+      "clue": "Three toes in front, one behind, and no prints either side. It came straight down."
+    },
+    "water": {
+      "lines": ["A puddle. It has not rained.", "Another. They are getting deeper, and they are in a row.", "Reeds, up here? The ground thinks it is a pond.", "That is its front door. It is also a hole full of water."],
+      "clue": "A wet drag mark with webbed prints down both sides. The water in them is still moving."
+    },
+    "digger": {
+      "lines": ["Somebody has been digging. Badly.", "More holes. They go somewhere. I do not want to know where.", "The ground is soft here. Walk like you are lighter than you are.", "That is a door. It opens from underneath."],
+      "clue": "A smooth hole as wide as a bucket, with scales shed round the lip. The earth is thrown out, not in."
+    },
+    "giant": {
+      "lines": ["Something leaned on that tree. It lost.", "I could plant potatoes in that footprint.", "It moves boulders. For fun, I think.", "You come up to its knee. I just want you to have the facts."],
+      "clue": "A footprint as deep as your shin. You jump beside it with both feet and hardly leave a mark."
+    }
+  },
+  "back": ["There. A bird. I have never been so glad to hear something so small.", "Crickets. We are out of it. Don't tell anyone I counted.", "Hear that? Birds. Whatever that was, it stays home."]
+}
