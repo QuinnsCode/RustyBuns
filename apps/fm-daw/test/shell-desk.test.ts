@@ -50,3 +50,19 @@ test.skipIf(!hasChrome)("the desk's bar is one slim row with the transport in it
     await waitFor(tab, "the Keys pop-up", `!!document.querySelector(".pop-keys")`, 10_000);
   } finally { await tab.close(); }
 });
+
+test.skipIf(!hasChrome)("at a phone's width All off is clear of the You chip, and Master's row stays inside the menu", async () => {
+  const tab = await openTab(chrome.cdp, { w: 390, h: 844 }, false);
+  try {
+    await load(chrome.cdp, tab, `${vite.url}desk`, 0);
+    await waitFor(tab, "the desk", `!!window.fmdaw && !!document.querySelector('.qs-shell #qs-you') && !!document.querySelector('.desk-live .panic')`, 60_000);
+    await tab.eval(`document.querySelector(".qs-logo-menu").click()`);
+    const room = await tab.eval<{ chip: number; menu: number }>(`(() => {
+      const box = (q) => document.querySelector(q).getBoundingClientRect();
+      const row = [...document.querySelectorAll(".desk-sound, .desk-sound *")].map((e) => e.getBoundingClientRect().right);
+      return { chip: box("#qs-you").left - box(".desk-live .panic").right, menu: box(".qs-panel").right - Math.max(...row) };
+    })()`);
+    expect(room.chip).toBeGreaterThanOrEqual(0);
+    expect(room.menu).toBeGreaterThanOrEqual(8);
+  } finally { await tab.close(); }
+});

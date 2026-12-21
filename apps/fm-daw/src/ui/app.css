@@ -79,6 +79,9 @@ h2 { font: 600 calc(1.2 * var(--rem, 1rem))/1.1 var(--silk); margin: 0; }
 :is(.desk-sound, .desk-live) .meter { padding-bottom: 0; }
 /* the bar's level is the bars alone; its numbers and the limiter's lamp are in the menu */
 .desk-live .meter :is(.readout, .lamp:not(.warn)) { display: none; }
+.desk-live .panic { flex: none; white-space: nowrap; }
+/* a phone's width: All off keeps its room and the level is in the menu alone */
+@media (max-width: 480px) { .desk-live .meter { display: none; } .desk-live .panic { padding: 0 calc(8 * var(--u, 1px)); } .desk-sound .meter .bars { width: calc(64 * var(--u, 1px)); } .desk-sound .meter .fill { background-size: calc(64 * var(--u, 1px)) 100%; } }
 .transport :is(.play, .rec) { min-width: 0; padding: 0 calc(14 * var(--u, 1px)); }
 /* too narrow for it in the bar (App.tsx NARROW): the transport is a row under it */
 .app:has(> .phone-bar) { grid-template-rows: auto minmax(0, 1fr); }
