@@ -31,6 +31,7 @@ export const COAT_CSS: Record<Wear, string> = {
   office: "#7d828c", institute: "#e9ecee", lamplighters: "#b07a44",
   hatters: "#c9ccd1", porchlight: "#b8a888", backwards: "#c7d4dc", blurry: "#7d93a3",
   frogwatch: "#6f9a4a", antlers: "#c49a6a", counters: "#a8846a", howlback: "#b06a6a",
+  hellos: "#e88a3a",
 };
 
 /** The most figures drawn at once: three factions' posts in a region, their quest people and a camp's believers. */
@@ -39,6 +40,7 @@ const COAT: Record<Wear, number> = {
   office: 0x7d828c, institute: 0xe9ecee, lamplighters: 0x8a5a2e,
   hatters: 0x5b6b4a, porchlight: 0x4a4038, backwards: 0x7a3e30, blurry: 0x3d5566,
   frogwatch: 0x5a6a58, antlers: 0x8a5a3a, counters: 0x4a5a48, howlback: 0x6a3a3a,
+  hellos: 0x2f6a7a,
 };
 const SKIN = 0xc89a78, TIE = 0x22252b, LAMP = 0xffc46b;
 /** How much of its colour a resting figure keeps. */
@@ -47,7 +49,7 @@ const DIM = 0.5;
 /** What a believer wears over the coat, each shown only for its group. */
 interface Kit {
   hat: THREE.Mesh; cape: THREE.Group; shades: THREE.Mesh; mirror: THREE.Mesh; goggles: THREE.Mesh; cam: THREE.Mesh;
-  waders: THREE.Mesh; torch: THREE.Group; stetson: THREE.Group; beads: THREE.Group; jar: THREE.Mesh; muffs: THREE.Group; cup: THREE.Mesh;
+  waders: THREE.Mesh; torch: THREE.Group; stetson: THREE.Group; beads: THREE.Group; jar: THREE.Mesh; muffs: THREE.Group; cup: THREE.Mesh; belt: THREE.Group; horn: THREE.Mesh;
 }
 interface Slot { group: THREE.Group; body: THREE.Mesh; head: THREE.Mesh; tie: THREE.Mesh; lamp: THREE.Mesh; mark: THREE.Mesh; kit: Kit; tag: HTMLElement; words: string }
 
@@ -83,6 +85,8 @@ export function rivalsView(scene: THREE.Scene, groundY: (x: number, z: number) =
   const beadGeo = new THREE.SphereGeometry(0.04, 8, 6), jarGeo = new THREE.CylinderGeometry(0.07, 0.07, 0.15, 10);
   const muffGeo = new THREE.SphereGeometry(0.08, 10, 8), bandGeo = new THREE.TorusGeometry(0.19, 0.015, 6, 12, Math.PI);
   const cupGeo = new THREE.CylinderGeometry(0.05, 0.04, 0.1, 10);
+  const beltGeo = new THREE.TorusGeometry(0.36, 0.1, 10, 24), bandsGeo = new THREE.TorusGeometry(0.36, 0.107, 10, 4, 0.4), hornGeo = new THREE.CylinderGeometry(0.13, 0.035, 0.34, 14, 1, true).rotateX(Math.PI / 2);
+  const beltMat = new THREE.MeshStandardMaterial({ color: 0xf0702a, roughness: 0.6 }), whiteMat = new THREE.MeshStandardMaterial({ color: 0xf4f0e6, roughness: 0.6 });
   const rubberMat = new THREE.MeshStandardMaterial({ color: 0x3f6a2e, roughness: 0.5 });
   const glowMat = new THREE.MeshBasicMaterial({ color: 0xfff2c4 });
   const feltMat = new THREE.MeshStandardMaterial({ color: 0xb08a5a, roughness: 0.95 });
@@ -138,8 +142,14 @@ export function rivalsView(scene: THREE.Scene, groundY: (x: number, z: number) =
     muffs.add(band); muffs.position.y = 1.64;
     const cup = new THREE.Mesh(cupGeo, tinMat);
     cup.rotation.x = Math.PI / 2; cup.position.set(0, 1.58, 0.24);
-    g.add(hat, cape, shades, mirror, goggles, cam, waders, torch, stetson, beads, jar, muffs, cup);
-    return { hat, cape, shades, mirror, goggles, cam, waders, torch, stetson, beads, jar, muffs, cup };
+    // the Hello Committee: an orange lifebelt with white bands round the middle, and a megaphone
+    const belt = new THREE.Group(), horn = new THREE.Mesh(hornGeo, tinMat);
+    belt.add(new THREE.Mesh(beltGeo, beltMat));
+    for (let i = 0; i < 4; i++) { const b = new THREE.Mesh(bandsGeo, whiteMat); b.rotation.z = Math.PI / 4 + (i * Math.PI) / 2; belt.add(b); }
+    belt.rotation.x = Math.PI / 2; belt.position.y = 1.02;
+    horn.position.set(0.34, 1.26, 0.34);
+    g.add(hat, cape, shades, mirror, goggles, cam, waders, torch, stetson, beads, jar, muffs, cup, belt, horn);
+    return { hat, cape, shades, mirror, goggles, cam, waders, torch, stetson, beads, jar, muffs, cup, belt, horn };
   }
   function dress(k: Kit, f: Wear) {
     k.hat.visible = f === "hatters";
@@ -150,6 +160,7 @@ export function rivalsView(scene: THREE.Scene, groundY: (x: number, z: number) =
     k.stetson.visible = f === "antlers";
     k.beads.visible = k.jar.visible = f === "counters";
     k.muffs.visible = k.cup.visible = f === "howlback";
+    k.belt.visible = k.horn.visible = f === "hellos";
   }
 
   const pool: Slot[] = [];

@@ -1,7 +1,8 @@
 // The lock on each mythic's lair (#8228): a short dungeon between the lair's mouth and its fight. Five or six rooms, one
 // mechanism each, taught in the first room, twisted in the middle and tested at the end, where the answer is what the
 // region's people say about the thing that lives there. Region 1 is water that rises and falls, 2 a lamp and mirrors, 3 a
-// hoist and its stones, 4 knocks in the dark, 5 a tide, 6 sun and shade, 7 roots that shrink from a lantern, 8 echoes.
+// hoist and its stones, 4 knocks in the dark, 5 a tide, 6 sun and shade, 7 roots that shrink from a lantern, 8 echoes,
+// 9 one spring that can fill one channel at a time.
 // The rooms are a cave's (caves.ts: round chambers, tunnels, a floor with heights you walk by `step`). What a dungeon
 // adds is a small state (a few whole numbers), devices you walk up to that change it, and ways that are shut or open by
 // it. Nothing is ever lost for good: test/locks.test.ts searches every state you can reach and finds a way on from each.
@@ -22,14 +23,14 @@ const Words = obj({
   /** Said once a dungeon is beaten. */
   passed: said,
   locks: arr(obj({
-    n: int(1, 8), name: str(60),
+    n: int(1, 9), name: str(60),
     /** Each room: its name, what the mythic does there the first time you walk in ("" for nothing), and the Book's hint. */
     rooms: arr(obj({ name: str(60), omen: line, hint: said }), 7, { min: 4 }),
     /** Why a way is shut, by way id. */
     ways: rec(said, 12),
     /** Each device: its name, and what using it says, one line for each way it can go. */
     devices: rec(obj({ name: str(60), says: arr(said, 8, { min: 1 }) }), 16),
-  }), 8, { min: 8 }),
+  }), 9, { min: 9 }),
 });
 type Words = Of<typeof Words>;
 export type LockWords = Words["locks"][number];
@@ -41,7 +42,7 @@ export type State = Readonly<Record<string, number>>;
 export type Beast = "swimmer" | "flier" | "heavy" | "quick";
 /** What shuts a way, for the view. */
 export type Barrier = "flood" | "float" | "steel" | "perch" | "lift" | "dark" | "slab" | "heat" | "roots" | "curtain" | "rubble";
-export type DeviceLook = "sign" | "wheel" | "boards" | "mirror" | "bucket" | "stone" | "log" | "chain" | "bell" | "cart" | "trough" | "stand" | "jar" | "beads" | "note" | "post";
+export type DeviceLook = "sign" | "wheel" | "boards" | "mirror" | "bucket" | "stone" | "log" | "chain" | "bell" | "cart" | "trough" | "stand" | "jar" | "beads" | "note" | "post" | "horn";
 
 export interface Way {
   id: string;
@@ -55,6 +56,8 @@ export interface Way {
   by?: Beast;
   /** Only this beast gets you through at all: a shortcut past a room. */
   only?: Beast;
+  /** Whether water stands in its channel now, where each way has water of its own (region 9). */
+  full?(s: State): boolean;
   tunnel: Tunnel;
 }
 export interface Device {
@@ -103,6 +106,8 @@ const v = (s: State, k: string) => s[k] ?? 0;
 const read: Device["use"] = (s) => [s, 0];
 /** Turns `k` on to the next of `of` values, round and round, and says the line for the new one. */
 const turn = (k: string, of: number): Device["use"] => (s) => { const x = (v(s, k) + 1) % of; return [{ ...s, [k]: x }, x]; };
+/** The same, the other way round. */
+const back = (k: string, of: number): Device["use"] => (s) => { const x = (v(s, k) + of - 1) % of; return [{ ...s, [k]: x }, x]; };
 /** Turns `k` on for good. */
 const once = (k: string, say = 0): Device["use"] => (s) => [{ ...s, [k]: 1 }, say];
 
@@ -286,6 +291,25 @@ const RAW: Record<number, Raw> = {
     ],
     start: { q0: 0, q1: 0, q2: 0, q3: 0 },
   },
+  // w: where the one spring runs, 0 the old pipe, 1 the canal, 2 the dike. b: the dike board is shut. k: you have called out.
+  // The reed beds' wheel and the pool's turn the other way.
+  9: {
+    theme: { light: "glow", props: ["roots"], water: 0x1f8a86, lamp: 0x7ae0d0, fog: { color: 0x0c1a1c, near: 8, far: 34 } },
+    rooms: [[0, -10, 5, -0.6], [8, -23, 4.8, -1.2], [-6, -33, 5.2, -1.6], [-21, -42, 4.4, -2], [6, -46, 5.2, -1.8], [-8, -58, 5, -2.2]],
+    ways: [
+      { id: "canal", a: 0, b: 1, look: "float", dip: -0.7, by: "swimmer", shut: (s) => v(s, "w") !== 1, full: (s) => v(s, "w") === 1 },
+      { id: "arch", a: 1, b: 2, look: "flood", dip: -0.7, by: "swimmer", shut: (s) => v(s, "w") === 1, full: (s) => v(s, "w") === 1 },
+      { id: "dike", a: 2, b: 3, look: "flood", dip: -0.7, shut: (s) => v(s, "w") === 2, full: (s) => v(s, "w") === 2 },
+      { id: "boat", a: 2, b: 4, look: "float", dip: -0.7, by: "flier", shut: (s) => v(s, "w") !== 2 || !v(s, "b"), full: (s) => v(s, "w") === 2 && !!v(s, "b") },
+      { id: "cry", a: 4, b: 5, look: "flood", dip: -0.7, shut: (s) => v(s, "w") !== 0 || !v(s, "k"), full: (s) => v(s, "w") !== 0 },
+    ],
+    devices: [
+      ["plate", "sign", 0, -3.2, 1.2, read], ["wheel", "wheel", 0, -2.6, -2.4, turn("w", 3)], ["wheel1", "wheel", 1, 3, -0.8, turn("w", 3), "wheel"],
+      ["back", "wheel", 2, 3.2, -0.4, back("w", 3)], ["board", "boards", 3, -2.2, -1, turn("b", 2)],
+      ["folk", "sign", 4, 3.4, 1, read], ["wheel4", "wheel", 4, 3, -1.8, back("w", 3), "back"], ["horn", "horn", 4, 0.2, -3.5, turn("k", 2)],
+    ],
+    start: { w: 0, b: 0, k: 0 },
+  },
 };
 /** How far down the bunkers the lamp's light gets, in rooms: each mirror passes it on only if it points at the next. The
  *  magazine's can also send it straight to the switch house, through a gap in the rubble too small for you. */
@@ -296,7 +320,7 @@ export function LockBook(raw: unknown): Words {
   const w = Words(raw);
   for (const [i, l] of w.locks.entries()) {
     const r = RAW[l.n], at = ["locks", i];
-    if (!r || w.locks.findIndex((o) => o.n === l.n) !== i) throw new Bad("one dungeon for each of regions 1 to 8", at);
+    if (!r || w.locks.findIndex((o) => o.n === l.n) !== i) throw new Bad("one dungeon for each of regions 1 to 9", at);
     if (l.rooms.length !== r.rooms.length) throw new Bad(`${r.rooms.length} rooms`, [...at, "rooms"]);
     const same = (have: string[], want: string[], where: string) => { const a = [...have].sort().join(), b = [...new Set(want)].sort().join(); if (a !== b) throw new Bad(`exactly ${b}`, [...at, where]); };
     same(Object.keys(l.ways), r.ways.map((x) => (x.a === x.b ? "loop" : x.id)), "ways");

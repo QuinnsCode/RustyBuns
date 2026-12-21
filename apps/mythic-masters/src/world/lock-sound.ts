@@ -33,6 +33,10 @@ export function lockSounds(loudness: () => number) {
     clunk() { tone("triangle", 150, 60, 0, 0.18, 0.35); tone("square", 90, 50, 0.07, 0.12, 0.08); },
     /** A way opens. */
     grind() { for (let i = 0; i < 6; i++) tone("sawtooth", 60 + i * 5, 44, i * 0.11, 0.2, 0.09); },
+    /** You call down the tunnel on a horn, and it comes back twice, fainter. */
+    call() { for (let i = 0; i < 3; i++) { tone("triangle", 196, 233, i * 0.9, 0.8, 0.34 / (1 + i * 2)); tone("sine", 392, 466, i * 0.9, 0.8, 0.1 / (1 + i * 2)); } },
+    /** Something that sounds like a child, a long way in. */
+    cry() { for (let i = 0; i < 3; i++) tone("sine", 700 - i * 40, 430, i * 0.75, 0.62, 0.09, 0.3); },
     /** The mythic, somewhere past the wall: low enough to feel. */
     omen() { tone("sine", 58, 31, 0, 2.4, 0.5); tone("sawtooth", 74, 40, 0.15, 1.8, 0.05); },
   };

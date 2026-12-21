@@ -217,6 +217,93 @@
         "high": { "name": "The high stone", "says": ["High. Wrong note: the cave goes quiet, and waits for you to start again.", "High.", "High. The curtain folds back."] },
         "folk": { "name": "A card at the till", "says": ["What they say in the hollows: a cave gives your words back TAIL FIRST. And one voice in there is NOT THE CAVE'S."] }
       }
+    },
+    {
+      "n": 9,
+      "name": "The five gates of the old spring",
+      "rooms": [
+        {
+          "name": "The boat stair",
+          "omen": "Somebody small is crying, a long way in. It stops when you stop.",
+          "hint": "One spring, three channels. The wheel sends the water down one of them. The boat is in the canal, so put the water in the canal. I will wait in the dry."
+        },
+        {
+          "name": "The leaning arch",
+          "omen": "",
+          "hint": "You floated in on that water. Now it is in your way. Send it somewhere else. It is not going to be offended."
+        },
+        {
+          "name": "The reed beds",
+          "omen": "A wet handprint on the wall, over your head. There is nothing under it to stand on.",
+          "hint": "Two ways on. The boat needs water, and somebody has to shut the dike board first. The board is down the side way, and the side way has to be DRY."
+        },
+        {
+          "name": "The dike keeper's hole",
+          "omen": "The keeper's coat is on its nail. The pocket has been turned out, by someone with very small fingers.",
+          "hint": "Shut the board. The water will stay where you put it. Then go back, and put it there."
+        },
+        {
+          "name": "The listening pool",
+          "omen": "It is crying just behind the last door. It sounds exactly like someone you would help.",
+          "hint": "Two things. Take the water away from the door. Then CALL, on the horn, and listen for who answers. A child answers."
+        },
+        {
+          "name": "The last step",
+          "omen": "Nobody answered. The crying has stopped. Something is holding its breath.",
+          "hint": "So it is not a child. Good. Now we both know. Stand back from the edge, and go on."
+        }
+      ],
+      "ways": {
+        "canal": "The boat sits on the mud at the bottom of an empty canal. It needs the spring.",
+        "arch": "The canal runs through this arch, up to the roof. Send the water another way.",
+        "dike": "The water is against the dike, and it is over the path. Send it another way.",
+        "boat": "The boat lies on the reeds. It needs the water on this side of the dike, and the dike board shut to keep it in.",
+        "cry": "Something is crying behind the water. You do not go to the edge. Send the water away, and call out first."
+      },
+      "devices": {
+        "plate": {
+          "name": "A boatman's slate",
+          "says": [
+            "ONE SPRING. THREE CHANNELS: THE OLD PIPE, THE CANAL, THE DIKE. The wheel turns it from one to the next. It cannot fill two."
+          ]
+        },
+        "wheel": {
+          "name": "The spring wheel",
+          "says": [
+            "The spring runs into the old pipe. The canal and the dike go dry.",
+            "The spring runs into the canal. Something wooden bumps, and floats.",
+            "The spring runs up against the dike. The canal goes dry."
+          ]
+        },
+        "back": {
+          "name": "The reed wheel, which turns the other way",
+          "says": [
+            "The spring runs into the old pipe. The canal and the dike go dry.",
+            "The spring runs into the canal. The arch behind you fills.",
+            "The spring runs up against the dike. The side path goes under."
+          ]
+        },
+        "board": {
+          "name": "The dike board",
+          "says": [
+            "You lift the board. The dike will leak again.",
+            "You drop the board into its slot. The dike is tight. Now it can hold a boat's worth of water."
+          ]
+        },
+        "folk": {
+          "name": "Paint on the lintel",
+          "says": [
+            "What they say on the canals: if a child cries by the water, stand back from the edge and CALL OUT. A child ANSWERS."
+          ]
+        },
+        "horn": {
+          "name": "The boatman's horn",
+          "says": [
+            "You hang the horn up. After a moment the crying starts again.",
+            "You call. It rolls away down the tunnel, and you wait. Nobody says anything. The crying stops, as if a hand went over a mouth."
+          ]
+        }
+      }
     }
   ]
 }

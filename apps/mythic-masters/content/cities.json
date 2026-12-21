@@ -95,6 +95,54 @@
         "stranger": { "who": "A salesman with an empty case", "day": "I sell echoes. This one's a sample. Go on, say something.", "night": "The case isn't empty at night. Please don't ask me to open it at night." }
       },
       "passing": { "day": ["A guide: Next tour's in ten minutes. Last tour is still down there.", "Two visitors: It said bottomless. It did not. It said nearly.", "Someone: You can see three counties. Two of them can see you."], "night": ["Someone: Hush a minute. No. Gone.", "Two voices: That wasn't my echo. You didn't say anything. That's what I mean."] }
+    },
+    {
+      "n": 9,
+      "name": "Puente Farol",
+      "about": "A canal town under an old aqueduct, where every boat carries a light.",
+      "people": {
+        "doctor": {
+          "who": "Doctora Salas",
+          "day": "Wet feet, sore backs, and one man who fell in twice to prove he had not been pushed. A quiet week.",
+          "night": "If you go near the water, take someone taller than you. That is medicine. Write it down."
+        },
+        "editor": {
+          "who": "Don Beto, the editor",
+          "day": "I print the boat times on page one. People laugh. Then they miss a boat.",
+          "night": "There is a dog asleep by my stove. He comes to dinner and he leaves at breakfast. I never ask where he goes. He never asks me either."
+        },
+        "barkeep": {
+          "who": "Chayo, at the counter",
+          "day": "Hot chocolate or hotter chocolate. Sit on the side away from the canal, that chair is dry.",
+          "night": "Every boat hangs its lantern on my wall when it comes home. I count them. I do not close until I have them all."
+        },
+        "fisher": {
+          "who": "Abuelo Nacho",
+          "day": "This was all lake. My grandfather rowed to the market. I walk, and I still bring the oar, out of respect.",
+          "night": "Shh. You call, and you wait. If something answers with words, you help it. If it only cries, you go home and lock the boat."
+        },
+        "kid": {
+          "who": "Lupita",
+          "day": "The bridge is the best place. You can drop a leaf on one side and beat it to the other. My record is nine leaves.",
+          "night": "My grandmother says never answer the crying. I said, what if it is sad? She said, then be sad from up here."
+        },
+        "stranger": {
+          "who": "A technician off shift",
+          "day": "I listen to a mountain for a living. It mostly says nothing, very loudly.",
+          "night": "There is one note under the mountain and one under the canal. It is the same note. I came down here to be sure, and now I am sorry I am."
+        }
+      },
+      "passing": {
+        "day": [
+          "A boatman: Duck! ... That was the bridge. I always say duck.",
+          "Two neighbours: Is it going to rain? It rained. Is it going to rain again?",
+          "Someone: The aqueduct only leaks on the people it likes."
+        ],
+        "night": [
+          "Someone with a lantern: Is that your light or mine? Good. As long as it is one of ours.",
+          "Two voices: Did you count them? Eleven boats. Eleven lights. Then we can sleep."
+        ]
+      }
     }
   ]
 }

@@ -10,7 +10,7 @@ setDefaultTimeout(180_000); // slow: vite serves the game cold, then the world b
 const fresh = () => newJourney(["hodag", "squonk", "agropelter"])!;
 
 test("the Second Opinion play every region in the road's order, on ground you can stand on, and remember the last show", () => {
-  expect(OPINION.shows.map((s) => s.n)).toEqual([1, 2, 3, 5, 4, 6, 7, 8]);
+  expect(OPINION.shows.map((s) => s.n)).toEqual([1, 2, 3, 5, 4, 6, 7, 8, 9]);
   const j = fresh();
   for (const g of TRAIL_REGIONS) { expect([g.n, !!crewSpot(g.n)]).toEqual([g.n, true]); expect(crewTeam(showIn(j, g.n)!).length).toBe(g.n === 8 ? 0 : 3); }
   expect(lastShow(j, 2)).toBe("new");

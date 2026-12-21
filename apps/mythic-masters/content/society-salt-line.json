@@ -1,0 +1,93 @@
+{
+  "id": "salt-line",
+  "n": 9,
+  "section": 10,
+  "name": "The Salt Line",
+  "want": "Dike wardens. Their families kept the salt water out of the sweet water, and nobody ever told them the lake was gone. They want the old gate kept greased, and they want to know what has started pushing on it.",
+  "disguise": {
+    "kind": "boathouse",
+    "name": "A boathouse, a long way from any water"
+  },
+  "sign": "Painted on the boathouse door, very faded: Taste the salt. Taste the sweet. Only then may you touch the gate.",
+  "pieces": [
+    {
+      "id": "salt",
+      "kind": "crock",
+      "name": "The salt crock",
+      "at": {
+        "x": -5,
+        "z": 4
+      },
+      "says": "Grey lake salt. It tastes of iron, and of a very long time ago."
+    },
+    {
+      "id": "sweet",
+      "kind": "plate",
+      "name": "The dish of sweet water",
+      "at": {
+        "x": 5,
+        "z": 4
+      },
+      "says": "Cold, clean spring water. Somebody fills this every morning."
+    },
+    {
+      "id": "gate",
+      "kind": "wheel",
+      "name": "The gate wheel",
+      "at": {
+        "x": 0,
+        "z": 6.5
+      },
+      "says": "The wheel turns with one finger. Somebody greases it every night."
+    }
+  ],
+  "order": [
+    "salt",
+    "sweet",
+    "gate"
+  ],
+  "wrong": "Someone inside clears their throat. \"In ORDER, please.\" The wheel spins back. Start again, salt first.",
+  "opened": "A bolt slides. A voice says, \"That is five hundred years, and you are the first one to read the door.\"",
+  "room": {
+    "floor": "#4a4038",
+    "wall": "#7a5a48",
+    "light": "#ffd8a0"
+  },
+  "members": [
+    {
+      "id": "warden",
+      "who": "Warden Ximena Rojas",
+      "at": {
+        "x": -2.4,
+        "z": -5.4
+      },
+      "line": "My family has kept this gate for twenty grandmothers. There is no lake on either side of it. That is how well we have kept it."
+    },
+    {
+      "id": "gauge",
+      "who": "Fidel, who reads the gauge",
+      "at": {
+        "x": 0,
+        "z": -6.2
+      },
+      "line": "The gauge has read zero all my life. Since spring it reads one. There is no water. Something is leaning on the gate from the south side."
+    },
+    {
+      "id": "greaser",
+      "who": "Tía Concha, with the grease",
+      "at": {
+        "x": 2.4,
+        "z": -5.4
+      },
+      "line": "You tasted first and touched after. Good. Take the spare handle. A gate you cannot shut is only a hole with opinions."
+    }
+  ],
+  "token": {
+    "name": "The Spare Gate Handle",
+    "says": "An iron handle, worn smooth by twenty grandmothers. It fits any gate that is meant to stay shut."
+  },
+  "quest": {
+    "title": "What leans on the gate",
+    "step": "The gauge under the dry lake has moved from zero to one. Whatever leans on it comes from further south than the wardens have ever walked. Keep the handle, and go south when the road does."
+  }
+}

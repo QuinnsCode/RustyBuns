@@ -49,6 +49,14 @@ export function buildLock(l: Lock, loudness: () => number) {
   for (const w of l.ways) {
     const g = new THREE.Group(), m = mid(w), W2 = w.tunnel.w, open = (s: State) => (isOpen(w, s, beasts) ? 1 : 0);
     g.position.set(m.x, m.y, m.z); g.rotation.y = facing(w); group.add(g);
+    // a channel with water of its own: it fills and drains, and a boat in it goes up and down with it
+    let top = -Infinity;
+    const full = w.full;
+    if (full) {
+      const [a, , b] = w.tunnel.pts as [P3, P3, P3], strip = new THREE.Mesh(new THREE.PlaneGeometry(W2 + 1.2, Math.hypot(b.x - a.x, b.z - a.z) * 0.96).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: l.rock.theme.water, emissive: l.rock.theme.water, emissiveIntensity: 0.25, roughness: 0.25, metalness: 0.1, transparent: true, opacity: 0.82 }));
+      g.add(strip);
+      eased((s) => (full(s) ? 1 : 0), 1.3, (v, t) => { strip.position.y = -0.5 + v * (w.look === "flood" ? 1.9 : 1.05) + Math.sin(t * 1.3) * 0.02; strip.visible = v > 0.05; top = m.y + strip.position.y; });
+    }
     if (w.look === "steel" || w.look === "slab" || w.look === "curtain") {
       const door = new THREE.Group();
       if (w.look === "steel") { door.add(box(W2 + 0.3, 3.1, 0.24, iron, 0, 1.55)); for (const y of [0.6, 1.55, 2.5]) door.add(box(W2 + 0.3, 0.14, 0.34, mat(0x6a5a3a, { metalness: 0.4 }), 0, y)); }
@@ -112,7 +120,10 @@ export function buildLock(l: Lock, loudness: () => number) {
     } else if (w.look === "float") {
       const log = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.46, W2 * 1.25, 10).rotateX(Math.PI / 2), wood), log2 = log.clone();
       log.castShadow = true; log.position.x = -0.46; log2.position.x = 0.46; g.add(log, log2, box(1.7, 0.08, 0.3, iron, 0, 0.42, 1), box(1.7, 0.08, 0.3, iron, 0, 0.42, -1));
-      ticks.push((_s, t) => { g.position.y = Math.max(m.y + 0.3, W - 0.15) + Math.sin(t * 1.4) * 0.03; });
+      ticks.push((_s, t) => { g.position.y = Math.max(m.y + 0.3, W - 0.15, top - 0.1) + Math.sin(t * 1.4) * 0.03; });
+    } else if (w.look === "flood" && w.full) {
+      // the arch it runs through, so you can see the water stand in it
+      for (const z of [-1.6, 1.6]) for (let i = 0; i < 7; i++) { const a = (i / 6) * Math.PI, r = box(0.62, 0.5, 0.5, stone, Math.cos(a) * (W2 / 2 + 0.1), 0.7 + Math.sin(a) * 2, z); r.rotation.z = a; g.add(r); }
     } else if (w.id === "culvert") for (const z of [-2.2, 0, 2.2]) { const ring = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.16, 6, 18), stone); ring.position.set(0, 1.1 + Math.abs(z) * 0.32, z); g.add(ring); }
   }
 
@@ -184,6 +195,12 @@ export function buildLock(l: Lock, loudness: () => number) {
       const j = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.55, 14), new THREE.MeshStandardMaterial({ color: 0xbfe0c0, transparent: true, opacity: 0.35, roughness: 0.1 })); j.position.y = 1.2; g.add(rod(0.35, 0.9, wood, 0, 0.45), j);
       const light = new THREE.PointLight(0xd8f070, 0, 14, 1.4), core = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), glow(0xe8ff90)); light.position.y = core.position.y = 1.3; g.add(light, core);
       eased((s) => v(s, "j"), 3, (x, t) => { light.intensity = 60 * x * (0.9 + 0.1 * Math.sin(t * 4)); core.scale.setScalar(0.35 + x * (1 + Math.sin(t * 3) * 0.12)); });
+    },
+    horn: (g) => {
+      // a long boatman's horn in a forked stand: it lifts to call
+      const h = new THREE.Group(); h.add(new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.06, 1.5, 16, 1, true).rotateX(Math.PI / 2), mat(BRASS, { metalness: 0.6, roughness: 0.4, side: THREE.DoubleSide })), new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.035, 8, 22).translate(0, 0, 0.75), brass));
+      h.position.y = 1.35; h.rotation.y = Math.PI; g.add(rod(0.06, 1.2, wood, 0, 0.6), rod(0.3, 0.08, wood, 0, 0.04), h);
+      eased((s) => v(s, "k"), 4, (x) => { h.rotation.x = -0.35 * x; });
     },
     beads: (g) => {
       g.add(box(3.1, 0.12, 0.5, wood, 0, 1), box(0.12, 1, 0.4, wood, -1.3, 0.5), box(0.12, 1, 0.4, wood, 1.3, 0.5));
@@ -298,12 +315,13 @@ export function buildLock(l: Lock, loudness: () => number) {
     depth: (at: P3) => Math.max(0, W - at.y),
     /** What a run's event looks and sounds like. */
     show(e: LockEvent, r: Run) {
-      if (e.kind === "room") { if (e.omen) { felt = 0; feltIn = l.rock.chambers[e.room]!; sound.omen(); } if (l.n === 8) sing(e.room); }
+      if (e.kind === "room") { if (e.omen) { felt = 0; feltIn = l.rock.chambers[e.room]!; sound.omen(); } if (l.n === 8) sing(e.room); if (l.n === 9 && e.room === 4 && !r.s.k) later(1.4, () => sound.cry()); }
       if (e.kind === "loop") sound.knock(2);
       if (e.kind === "use") {
         const d = e.device;
         if (d.look === "note") { const k = ["low", "mid", "high"].indexOf(d.word); sound.note(k); flash(d.room, k); if (e.say === 2) sound.grind(); }
         else if (d.look === "post") sing(d.room);
+        else if (d.look === "horn") { if (e.say) sound.call(); else later(1, () => sound.cry()); }
         else if (d.look === "log") { sound.knock(d.id === "k3" ? r.s.k3 ?? 0 : 1); (KNOCKS[d.id] ?? []).forEach(([id, n], i) => answer(id, n, 1 + i * 1.7)); if (d.id === "k3" && r.s.k3 === 3) sound.grind(); }
         else if (d.look !== "sign" && e.changed) sound.clunk();
       }

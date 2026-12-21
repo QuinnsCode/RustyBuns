@@ -73,9 +73,9 @@ describe("secret society lodges (#7566)", () => {
     expect(new Set(l.s.order)).toEqual(new Set(l.s.pieces.map((p) => p.id)));
   });
 
-  test("regions 3 to 8 each have a lodge by one of their landmarks, and its sign's order opens it (#7589)", () => {
+  test("regions 3 to 9 each have a lodge by one of their landmarks, and its sign's order opens it (#7589)", () => {
     const names: string[] = [];
-    for (let n = 3; n <= 8; n++) {
+    for (let n = 3; n <= 9; n++) {
       const l = lodgeIn(n), j = newJourney(["hodag", "squonk", "jackalope"])!;
       expect(l).toBeDefined();
       if (!l) continue;
@@ -90,7 +90,7 @@ describe("secret society lodges (#7566)", () => {
       }
       expect(opened).toBe(true);
     }
-    expect(new Set(names).size).toBe(6);
+    expect(new Set(names).size).toBe(7);
   });
 
   test("a society file of the wrong shape is refused, saying why", () => {
@@ -102,6 +102,6 @@ describe("secret society lodges (#7566)", () => {
     expect(bad((f) => { f.members[0]!.line = "Light a candle at the temple."; })).toThrow("no faiths");
     expect(bad((f) => { f.members[0]!.at = { x: 0, z: -1 }; })).toThrow("back half");
     expect(bad((f) => { f.room.light = "orange"; })).toThrow(Bad);
-    expect(() => Society({ ...good, n: 9 })).toThrow(Bad);
+    expect(() => Society({ ...good, n: 10 })).toThrow(Bad);
   });
 });

@@ -1,7 +1,8 @@
-// The eight cities' plans (#8225), in metres: the gate at the origin, the city running off to -z (cities.ts says how a
+// The cities' plans (#8225), in metres: the gate at the origin, the city running off to -z (cities.ts says how a
 // plan is walked, city-view.ts how it is drawn, test/cities.test.ts that everyone in it can be reached on foot).
 // Each is its region's: a boardwalk harbour, a coal town in terraces, a timber town on a log boom, a town in the trees,
-// a stone port behind its sea wall, a neon strip, a town on stilts, a show-cave town under a bluff.
+// a stone port behind its sea wall, a neon strip, a town on stilts, a show-cave town under a bluff, a canal town
+// under an aqueduct.
 import type { Building, Clad, Face, Floor, Ground, Plan, Spot3, Thing, ThingKind } from "./cities.ts";
 import type { Pictogram } from "./town-kits.ts";
 
@@ -246,6 +247,37 @@ const ozarks: Plan = {
   far: { ground: 0x6a7048, sky: "bluffs" },
 };
 
+const A = 3; // the aqueduct's terrace
+const valley: Plan = {
+  floors: [
+    F(-5, 5, -14, 4, 0, "cobble"), F(-24, 24, -38, -14, 0, "cobble"), ramp(-3, 3, -44, -38, 2.4, 0, "z", "stone"), ramp(-3, 3, -50, -44, 0, 2.4, "z", "stone"), F(-30, 30, -72, -50, 0, "cobble"),
+    ramp(-4, 4, -80, -72, A, 0, "z", "stone"), F(-24, 24, -90, -80, A, "stone"), deck(-44, -24, -30, -26, 0), F(-50, -44, -42, -14, 0, "dirt"), deck(24, 44, -30, -26, 0), F(44, 50, -42, -14, 0, "dirt"),
+  ],
+  land: [F(-33, 33, -38, 8, -0.05, "dirt"), F(-40, 40, -80, -50, -0.05, "dirt"), F(-60, -44, -44, -12, -0.05, "grass"), F(44, 60, -44, -12, -0.05, "grass"), F(-60, 60, -112, -80, A - 0.05, "stone")], water: -0.9,
+  buildings: [
+    B(-10, -7, 8, 8, 5, "e", ["flat", 0xe8a03c, 0x8a3a2a, "plaster"], "bag"), B(10, -7, 8, 8, 5.4, "w", ["front", 0x2f7a9a, 0xe8dcc0, "plaster"], "plate"), B(-19.4, -9.5, 9, 8, 6, "n", ["front", 0xc84a5a, 0xf0e2c4, "plaster"], "note"), B(19.4, -9.5, 9, 8, 5, "n", ["flat", 0xf0d060, 0x8a3a2a, "plaster"]),
+    B(-28, -19.5, 9, 8, 5.4, "e", ["gable", 0x4a9a7a, 0x9a4a34, "plaster"], "bed"), B(-28, -34.5, 7, 8, 5, "e", ["flat", 0xe87a4a, 0x5a3a30, "plaster"]), B(28, -19.5, 9, 8, 5, "w", ["flat", 0xb06ab0, 0xf0e2c4, "plaster"], "gem"), B(28, -34.5, 7, 8, 5.6, "w", ["gable", 0xf0e2c4, 0x9a4a34, "plaster"]),
+    B(-25, -75.5, 9, 7, 5, "s", ["flat", 0x3a8aa8, 0x8a3a2a, "plaster"]), B(-14, -75.5, 9, 7, 5.6, "s", ["front", 0xf0b84a, 0x8a3a2a, "plaster"], "star"), B(14, -75.5, 9, 7, 5.4, "s", ["front", 0xd85a4a, 0xf0e2c4, "plaster"], "cup"), B(25, -75.5, 9, 7, 4.8, "s", ["flat", 0x6aa86a, 0x5a3a30, "plaster"]),
+    B(-34, -61, 9, 8, 5.4, "e", ["gable", 0xf0e2c4, 0x9a4a34, "plaster"], "boat"), B(34, -61, 9, 8, 5, "w", ["flat", 0xe89ab0, 0x8a3a2a, "plaster"], "fish"),
+    B(-54, -20, 7, 6, 3.6, "e", ["gable", 0xc8a870, 0x7a5a34, "boards"]), B(-54, -36, 7, 6, 3.6, "e", ["gable", 0xb89460, 0x8a6a3c, "boards"]), B(54, -20, 7, 6, 3.6, "w", ["gable", 0xc8a870, 0x7a5a34, "boards"]), B(54, -36, 7, 6, 3.6, "w", ["gable", 0xb89460, 0x8a6a3c, "boards"]),
+  ],
+  things: [
+    ...lamps(0, [-4.6, -3], [4.6, -12.6], [-13, -14.8], [13, -14.8], [-4, -37.4], [4, -37.4], [-23, -25], [23, -25], [-34, -26.4], [34, -29.6], [-44.6, -41], [44.6, -15], [-4, -50.6], [4, -50.6], [-20, -50.8], [20, -50.8], [-5, -71.4], [5, -71.4], [-28, -70], [28, -70]), ...lamps(A, [-8, -80.8], [8, -80.8], [-22, -88], [22, -88]),
+    T("well", -9, -24), T("stall", -12, -33, 0, 0.4), T("stall", 13, -31, 0, 2.8), T("stall", 12, -20, 0, 0.3), T("stall", -14, -56, 0, 3), T("stall", 17, -56, 0, 0.2), ...each("bench", 0, [9, -36.6], [-15, -36.6], [9, -70.6], [-22, -70.4]), ...each("bench", A, [-12, -88.6], [12, -88.6]),
+    ...each("crates", 0, [-22, -37], [22, -16], [-46, -40.5]), ...each("barrel", 0, [22.6, -37], [-29, -51], [29, -51.2], [45, -40]), T("cart", 20, -34, 0, 0.6),
+    ...each("boat", -0.9, [-13, -43], [11, -45], [-24, -46], [23, -42.5], [-36, -46.5], [37, -47], [-39, -20], [39, -21], [38, -36]), ...each("cactus", 0, [-46, -16], [48, -39]), ...each("cactus", A, [-30, -84], [31, -86], [-40, -92], [42, -90]),
+    ...wild("cypress", -0.2, 0.7, [-58, -28], [58, -28], [-42, -52], [43, -53], [-44, -76], [44, -76]), ...wild("tree", 0, 0.8, [-30, -2], [30, -3], [-22, 2], [22, 3], [-49, -30], [49, -24]), ...wild("rock", A, 1, [-46, -100], [44, -102], [-30, -104], [28, -106]),
+  ],
+  landmark: { kind: "aqueduct", x: 0, z: -97, y: A, r: 0 },
+  people: {
+    doctor: { day: [-4.2, -7], night: [-4.2, -11.4] }, editor: { day: [-19, -15], night: [-10, -53] }, barkeep: { day: [14, -71], night: [10.6, -71] },
+    fisher: { day: [-24, -51], night: [-36, -27.2] }, kid: { day: [-2, -44, 2.4], night: [8, -26] }, stranger: { day: [0, -88, A], night: [21, -29] },
+  },
+  walks: [[[2, -3], [2, -38], [2, -44, 2.4], [2, -50], [2, -70]], [[-20, -28], [18, -28]], [[-27, -66], [27, -66]], [[1.6, -70], [1.6, -72], [1.6, -80, A], [1.6, -84.5, A], [-20, -84.5, A]], [[-22, -28.6], [-44, -28.6], [-47, -28.6], [-47, -36]]],
+  pairs: { day: [[6, -17], [-6, -62], [45.6, -33]], night: [[12, -69], [-15, -17]] },
+  far: { ground: 0x8a7a52, sky: "volcanoes" },
+};
+
 /** Every city's plan, by its region's number. */
-export const PLANS: Record<number, Plan | undefined> = { 1: pines, 2: hollows, 3: north, 4: northwest, 5: lakes, 6: desert, 7: bayou, 8: ozarks };
+export const PLANS: Record<number, Plan | undefined> = { 1: pines, 2: hollows, 3: north, 4: northwest, 5: lakes, 6: desert, 7: bayou, 8: ozarks, 9: valley };
 export type { Spot3 };

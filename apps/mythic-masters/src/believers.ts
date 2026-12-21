@@ -3,7 +3,7 @@
 // the Backwards Lodge in the north woods (mirrors on headbands), the Blurry Society on the Pacific coast (smeared
 // goggles), the Frog Watch on the Great Lakes (waders and torches), the Antler Choir in the desert (antlered hats),
 // the Thirteen Counters in the bayou (bead strings, jars of beans), the Howl-Back Club in the Ozarks (earmuffs, tin
-// cups). They are not a faction: no quest, no fights, no standing. Each one's camp is the first campfire on its
+// cups), the Hello Committee in the Valley of Mexico (lifebelts, a megaphone). They are not a faction: no quest, no fights, no standing. Each one's camp is the first campfire on its
 // region's trail, so it is a rest stop like any fire (and you can travel back to it). Sit there and they say who they
 // are the first time, hint where a cryptid you don't hold yet roams on the trail ahead, and react to how many of the
 // region's twelve keepers you have beaten. Their words are content/believers.json (`bun run cms`). No DOM here:
@@ -11,7 +11,7 @@
 // Letters between the fires (#5622): the groups write to each other but never meet. Each camp, in road order, reads the
 // letter you carry from the last and hands you one for the next; the eighth, the Howl-Back Club, holds the first
 // convention, and from then every group's hint is on the big map at once.
-import { arr, int, obj, oneOf, str, type Of } from "@rustybuns/util/guard";
+import { arr, int, obj, oneOf, opt, str, type Of } from "@rustybuns/util/guard";
 import { cleared, owns, SECTIONS, sections, type Journey } from "./journey.ts";
 import { REGIONS } from "./regions.ts";
 import { creature } from "./roster.ts";
@@ -19,7 +19,7 @@ import { POIS } from "./world/poi.ts";
 import raw from "../content/believers.json";
 
 /** The groups, each with its own look at its fire (rivals-view.ts draws them). */
-export const BELIEVER_IDS = ["hatters", "porchlight", "backwards", "blurry", "frogwatch", "antlers", "counters", "howlback"] as const;
+export const BELIEVER_IDS = ["hatters", "porchlight", "backwards", "blurry", "frogwatch", "antlers", "counters", "howlback", "hellos"] as const;
 export type BelieverId = (typeof BELIEVER_IDS)[number];
 
 const Visit = obj({ cleared: int(0, SECTIONS), first: str(400), again: str(400) });
@@ -27,8 +27,8 @@ const Group = obj({
   id: oneOf(BELIEVER_IDS), n: int(1, 64), name: str(60), camp: str(60), meet: str(600),
   /** `{creature}` and `{section}` are filled in. */
   hint: str(300), lair: str(300), allHeld: str(300),
-  /** What happens to the letter at this camp, and the note it leaves in your pack (the compendium's line-up page). */
-  letter: str(400), carry: str(200),
+  /** What happens to the letter at this camp, and the note it leaves in your pack (the compendium's line-up page). Only the camps on ROAD have them. */
+  letter: opt(str(400)), carry: opt(str(200)),
   visits: arr(Visit, 13, { min: 1 }),
 });
 export const Lines = obj({ goOn: str(40), convention: obj({ title: str(80), said: arr(str(400), 8, { min: 1 }) }), groups: arr(Group, 64, { min: 1 }) });
@@ -89,10 +89,10 @@ export const carrying = (j: Journey | null): string | null => {
   const n = j?.letters ?? 0, last = ROAD[n - 1];
   return last ? groupOf(last)?.carry ?? null : null;
 };
-/** Once the convention is held: every group's hint, its region and section, for the big map and the convention. */
+/** Once the convention is held: the hint of every group that was at it, its region and section, for the big map and the convention. */
 export function conventionHints(j: Journey): { g: Group; n: number; k: number; line: string }[] {
   if ((j.letters ?? 0) < ROAD.length) return [];
-  return BELIEVERS.groups.flatMap((g) => { const h = hintAt(j, g); return h ? [{ g, n: g.n, k: h.k, line: `${g.name}: the ${h.creature}, ${h.section}.` }] : []; });
+  return BELIEVERS.groups.filter((g) => ROAD.includes(g.id)).flatMap((g) => { const h = hintAt(j, g); return h ? [{ g, n: g.n, k: h.k, line: `${g.name}: the ${h.creature}, ${h.section}.` }] : []; });
 }
 
 /** Sit at a group's camp: who they are (the first time), their line for the keepers you've beaten in their region
@@ -105,7 +105,7 @@ export function visit(j: Journey, g: Group): { said: string[]; met: boolean; cle
   // the letter: this camp's turn on the road when it is the next one, after the hint, once
   const letter = ROAD.indexOf(g.id) === (j.letters ?? 0), convention = letter && j.letters === ROAD.length - 1;
   if (letter) j.letters = (j.letters ?? 0) + 1;
-  const said = [...(seen === undefined ? [g.meet] : []), fresh ? step.first : step.again, hintFor(j, g), ...(letter ? [g.letter] : [])];
+  const said = [...(seen === undefined ? [g.meet] : []), fresh ? step.first : step.again, hintFor(j, g), ...(letter && g.letter ? [g.letter] : [])];
   if (convention) said.push(...BELIEVERS.convention.said); // and every group's hint, listed under it (conventionHints)
   return { said, met: seen === undefined, cleared: n, letter, convention };
 }
