@@ -17,7 +17,7 @@ import { body, creature, ROSTER, type Creature } from "../roster.ts";
 import { stir, stirOf, type Released } from "../released.ts";
 import { REGIONS, type Biome, type Region } from "../regions.ts";
 import { SECTIONS, sections, type Journey } from "../journey.ts";
-import { arenaOf, COLS, explore, explored, gateShut, setTravel, travelOf, pace, WADE_DEPTH, type Gait, FOG, FOG_W, isSeen, meet, NIGHT_MEET_R, newSeen, openRegions, opensRoadTo, OWNER, regionAt, riverAt, ROWS, sendHome, spawn, STEP, GROUND_N, surface, waterAt, wildsNear, heightAt, type Wild } from "./world.ts";
+import { ARENA_R, arenaOf, COLS, explore, explored, gateShut, setTravel, travelOf, pace, WADE_DEPTH, type Gait, FOG, FOG_W, isSeen, meet, NIGHT_MEET_R, newSeen, openRegions, opensRoadTo, OWNER, regionAt, riverAt, ROWS, sendHome, spawn, STEP, GROUND_N, surface, waterAt, wildsNear, heightAt, type Wild } from "./world.ts";
 import { FEEL_ATTR, groundFeel, groundLook, groundWeights, HEAVE_ATTR, heaveOf, loadGround, moundNoise, WEIGHT_ATTRS, LAYER_COUNT, type Cover } from "./ground.ts";
 import { FLORA, flora, grove, scatterFar, scatterFlora, scatterTurf, TREELINE, turfAt as grassCover, TURF } from "./flora.ts";
 import { litter as litterOf, scatterLitter } from "./litter.ts";
@@ -30,8 +30,10 @@ import { darkSounds, glow as lampGlow, lantern, LANTERN_OUT, lightsNear, nightOf
 import { HUNTS, isleHunts, stageOf, waiting } from "./hunts.ts";
 import { beside, DEEP, DOORSTEP, line as townLine, onLot, outside, roomAt, roomNames, step as townStep, toLocal, toWorld, TOWNS, type Town } from "./towns.ts";
 import { buildTown } from "./town-view.ts";
-import { atCache, CAVES, metAt, MOUTH as CAVE_MOUTH, outside as caveOutside, pace as cavePace, step as caveStep, toWorld as caveToWorld, chamberAt, floors, type Cave, type P3 } from "./caves.ts";
+import { atCache, CAVES, metAt, MOUTH as CAVE_MOUTH, outside as caveOutside, pace as cavePace, step as caveStep, toWorld as caveToWorld, chamberAt, floors, landing, type Cave, type P3 } from "./caves.ts";
 import { buildCave, type CaveRoom } from "./cave-view.ts";
+import { again, beastsOf, LOCKS, newRun, pass, PASSED, play, skipTo, solve, type Lock, type Run } from "./locks.ts";
+import { buildLock, type LockRoom } from "./lock-view.ts";
 import { beside as lodgeBeside, DOORSTEP as LODGE_STEP, LODGES, lodgeNear, onLodge, open as openLodge, outside as lodgeOutside, press, reachAt, ROOM as LODGE_ROOM, stageOf as lodgeStage, step as lodgeStep, talk, type Lodge } from "./lodges.ts";
 import { buildLodge, lodgeFront } from "./lodge-view.ts";
 import { caveMouth, lairOf, POCKETS } from "../pockets.ts";
@@ -139,6 +141,9 @@ export interface WorldHooks {
   /** Secret society lodges (lodges.ts): what the journey keeps of them, and `saved` once a lodge opened or a member
    *  handed you its token. */
   lodges?: { log(): Pick<Journey, "lodges"> | null; saved(): void };
+  /** The dungeon on the way to each lair (locks.ts): the journey that keeps which are beaten, `saved` once one is, and how
+   *  loud its sounds are (0 to 1). Beaten, `arena` starts the fight behind it. */
+  locks?: { log(): Journey | null; saved(): void; loud(): number };
   /** The boat to pack p's island: the director's `crossing` or `leaving` lines as it sails (`then` swaps the view once
    *  they're done), or its `arrival` lines once you are off it. Without this hook the boat sails at once. */
   ferry?(p: Pack, lines: "crossing" | "arrival" | "leaving", then?: () => void): void;
@@ -1155,8 +1160,8 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     scene.add(room.group);
     const mouth = poiById(id);
     if (mouth) hooks.places?.down?.(mouth);
-    down = { c, at: { ...CAVE_MOUTH }, facing: -Math.PI / 2, y, room, you: new Bearer(bearer?.id ?? NO_ID, room.group, () => 0, colour) };
-    group.visible = false;
+    down = { c, at: { ...CAVE_MOUTH }, facing: -Math.PI / 2, y, room, you: new Bearer(bearer?.id ?? NO_ID, room.group, (x, z) => { const h = down?.at.y ?? 0; return landing(c, x, z, h) ?? h; }, colour) };
+    group.visible = false; roadEl.hidden = true;
     scene.background = new THREE.Color(c.theme.fog.color); scene.fog = new THREE.Fog(c.theme.fog.color, c.theme.fog.near, c.theme.fog.far);
     scene.environmentIntensity = ROOM * 0.2;
     yaw = -c.yaw; snap = true;
@@ -1190,12 +1195,83 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     if (toastUntil && performance.now() > toastUntil) { toastEl.hidden = true; toastUntil = 0; }
     s.you.update(s.at.x, s.at.y, s.at.z, s.facing);
     s.room.tick(clock, dt);
-    const here = caveToWorld(c, s.at), back = Math.min(eye?.back ?? 4.6, 3.4), y = s.y + s.at.y;
-    follow.lerp(new THREE.Vector3(here.x - Math.sin(yaw) * back, y + (eye?.up ?? 2.4), here.z + Math.cos(yaw) * back), snap ? 1 : clamp(dt * 6, 0, 1)); snap = false;
+    const here = caveToWorld(c, s.at);
+    underCam(here.x, s.y + s.at.y, here.z, dt);
+  }
+  /** The camera underground: close behind you at (x, y, z), under the rock. */
+  function underCam(x: number, y: number, z: number, dt: number) {
+    const back = Math.min(eye?.back ?? 4.6, 3.4);
+    follow.lerp(new THREE.Vector3(x - Math.sin(yaw) * back, y + (eye?.up ?? 2.4), z + Math.cos(yaw) * back), snap ? 1 : clamp(dt * 6, 0, 1)); snap = false;
     camera.position.copy(follow);
-    camera.lookAt(followLook.set(here.x, y + (eye?.look ?? 1.3), here.z));
+    camera.lookAt(followLook.set(x, y + (eye?.look ?? 1.3), z));
     camera.updateMatrixWorld();
   }
+  // --- the dungeon on the way to a lair (locks.ts, lock-view.ts, #8228): walking into a lair whose way is still shut goes
+  // down into it. Its last door is the lair's: through it the fight starts, and from then on the lair is open.
+  interface Delve { l: Lock; run: Run; door: { x: number; z: number }; yaw: number; y: number; facing: number; room: LockRoom; you: Bearer }
+  let delve: Delve | null = null;
+  /** The runs you walked out of: the dungeon stands as you left it until the page closes. */
+  const runs = new Map<number, Run>();
+  /** Said back on the open ground after the fight the dungeon's door led to. */
+  let opened = false;
+  const helpers = () => beastsOf(followers.map((f) => f.c));
+  /** Goes down into region n's dungeon at its mouth. False if it has none or you are somewhere inside. */
+  function enterLock(n: number): boolean {
+    const l = LOCKS.get(n), g = REGIONS[n - 1];
+    if (!l || !g || delve || down || inside || lodge || isle || !group.visible) return false;
+    const a = arenaOf(g), from = TRAILS.get(n)?.pts.at(-2), way = from ? Math.atan2(from.x - a.x, from.z - a.z) : 0;
+    const run = runs.get(n) ?? newRun(l), room = buildLock(l, () => hooks.locks?.loud() ?? 0), y = Math.max(0, groundY(a.x, a.z)), f = l.rock.theme.fog;
+    const back = runs.has(n);
+    again(run); runs.set(n, run);
+    room.group.position.set(a.x, y, a.z); room.group.rotation.y = way; scene.add(room.group);
+    delve = { l, run, door: a, yaw: way, y, facing: -Math.PI / 2, room, you: new Bearer(bearer?.id ?? NO_ID, room.group, (x, z) => Math.max(landing(l.rock, x, z, run.at.y) ?? run.at.y, room.stand(run.at)), colour) };
+    group.visible = false; roadEl.hidden = true; hud.classList.add("delving");
+    scene.background = new THREE.Color(f.color); scene.fog = new THREE.Fog(f.color, f.near, f.far); scene.environmentIntensity = ROOM * 0.2;
+    yaw = -way; snap = true;
+    toast(`${icon("lock")} ${esc(l.name)}. ${back ? "Just as you left it." : "The lair is at the far end."}`);
+    return true;
+  }
+  function dropLock() { const s = delve; if (!s) return; delve = null; scene.remove(s.room.group); s.you.dispose(); s.room.dispose(); hud.classList.remove("delving"); outdoors(); }
+  /** Back out of its mouth, down the trail far enough that walking up again takes you in. */
+  function leaveLock() {
+    const s = delve;
+    if (!s) return;
+    dropLock();
+    const out = caveToWorld(s, { x: 0, z: ARENA_R * 2 + 1 });
+    me.x = out.x; me.z = out.z; me.armed = true;
+    facing = Math.atan2(Math.cos(s.yaw), Math.sin(s.yaw)); yaw = Math.PI - s.yaw;
+  }
+  function walkLock(s: Delve, dt: number, keys: ReadonlySet<string>, stick: Stick, turn: number) {
+    const on = (k: string) => keys.has(k), { l, run } = s, beasts = helpers();
+    yaw += ((on("turnRight") ? 1 : 0) - (on("turnLeft") ? 1 : 0)) * 1.8 * dt + turn;
+    const { fx, sx } = push(keys, stick), mx = Math.sin(yaw) * fx + Math.cos(yaw) * sx, mz = -Math.cos(yaw) * fx + Math.sin(yaw) * sx;
+    const co = Math.cos(s.yaw), sn = Math.sin(s.yaw), lx = mx * co - mz * sn, lz = mx * sn + mz * co, step = Math.min(dt, 0.05);
+    const v = (on("dash") ? 3.5 : PACE.walk) * (s.room.depth(run.at) > 0.6 && !beasts.has("swimmer") ? 0.7 : 1) * step;
+    if (mx || mz) s.facing = Math.atan2(lz, lx);
+    clock += dt;
+    for (const e of play(l, run, beasts, step, lx * v, lz * v)) {
+      s.room.show(e, run);
+      if (e.kind === "out") { leaveLock(); return; }
+      if (e.kind === "through") {
+        const j = hooks.locks?.log(), g = REGIONS[l.n - 1]!;
+        if (j) { pass(j, l.n); hooks.locks?.saved(); }
+        runs.delete(l.n); opened = true;
+        dropLock(); hooks.arena(g);
+        return;
+      }
+      if (e.kind === "room") { const r = l.words.rooms[e.room]!; toast(`<span><b>${esc(r.name)}</b>${e.omen ? `<br>${esc(e.omen)}` : ""}</span>`, readMs(e.omen)); }
+      else if (e.kind === "loop" || e.kind === "shut") toast(`${icon(e.kind === "loop" ? "footprints" : "lock")}${esc(e.text)}`, readMs(e.text));
+      else if (e.kind === "hint") toast(`${icon("book-open")}${esc(e.text)}`, readMs(e.text));
+      else if (e.kind === "use") toast(`${icon(e.device.look === "sign" ? "binoculars" : "sparkle")}<span><b>${esc(l.words.devices[e.device.word]!.name)}</b><br>${esc(e.text)}</span>`, readMs(e.text));
+    }
+    if (toastUntil && performance.now() > toastUntil) { toastEl.hidden = true; toastUntil = 0; }
+    const y = s.room.stand(run.at), here = caveToWorld(s, run.at);
+    s.you.update(run.at.x, y, run.at.z, s.facing);
+    s.room.tick(clock, dt, run, beasts);
+    underCam(here.x, s.y + y, here.z, dt);
+  }
+  /** How long a dungeon's line stays up: long enough to read it. */
+  const readMs = (line: string) => clamp(line.length * 60, 3500, 12_000);
   // --- the boat to a pack's island (ferry.ts, isle-view.ts, #4405): a port town with a pier in the pack's port region.
   // Walk out along the pier to the boat and it takes you over (hooks.ferry plays the director's lines first): the continent is put
   // away and the island shown in its place, as a town's rooms are, and you land by its first fire. Its own slip takes
@@ -1671,10 +1747,11 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       // The first time in, everything is already where it stands; after that, a piece that opened rises.
       refresh(shownOnce); shownOnce = true; look(); drawWhere(); arrive(regionN(me.region));
       if (isle) onIsle(isle); // back from the island's lair: still on the island
+      if (opened) { opened = false; toast(`${icon("sparkle")} ${esc(PASSED)}`, readMs(PASSED)); }
     },
     // A fight keeps you on the island (its view put away until show); the boat, travel or a reset take you off it.
-    hide() { dropTown(); dropCave(); dropLodge(); if (isle) isle.view.group.visible = false; group.visible = false; hud.hidden = true; scene.environmentIntensity = ROOM; },
-    get shown() { return group.visible || inside !== null || down !== null || lodge !== null || isle !== null; },
+    hide() { dropTown(); dropCave(); dropLodge(); dropLock(); if (isle) isle.view.group.visible = false; group.visible = false; hud.hidden = true; scene.environmentIntensity = ROOM; },
+    get shown() { return group.visible || inside !== null || down !== null || delve !== null || lodge !== null || isle !== null; },
     /** Walks into town `id` (a sighting board's place id) as its door does; false if you are in one already. */
     enterTown,
     /** Out of the town's front door onto the street. */
@@ -1686,6 +1763,13 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
      *  own metres, the mouth at 0, 0, the open ground toward +z) on the highest floor there, for an agent. */
     enterCave, leaveCave,
     standCave(x: number, z: number) { if (!down) return false; const f = floors(down.c, x, z); if (!f.length) return false; down.at = { x, z, y: Math.max(...f) }; snap = true; return true; },
+    /** Into region n's dungeon as its lair's mouth does, and out again. For an agent: stand at (x, z) in it, or in room `k`
+     *  with the dungeon as its shortest way would leave it there. */
+    enterLock, leaveLock,
+    standLock(x: number, z: number) { if (!delve) return false; const f = floors(delve.l.rock, x, z); if (!f.length) return false; delve.run.at = { x, z, y: Math.max(...f) }; snap = true; return true; },
+    /** Turns the camera toward (x, z) in the dungeon, in its own metres. */
+    faceLock(x: number, z: number) { if (!delve) return; const a = caveToWorld(delve, delve.run.at), b = caveToWorld(delve, { x, z }); yaw = Math.atan2(b.x - a.x, -(b.z - a.z)); snap = true; },
+    lockRoom(k: number) { snap = true; return !!delve && skipTo(delve.l, delve.run, helpers(), k); },
     /** Walks into a society's lodge (lodges.ts) as its door does, once its puzzle has opened it; out of its door; stand at
      *  (x, z) in its room (its own metres, the door at 0, 0, the open ground toward +z). For an agent. */
     enterLodge, leaveLodge,
@@ -1704,6 +1788,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       if (isle) { walkIsle(isle, dt, keys, stick, turn); return; }
       if (inside) { walkInside(inside, dt, keys, stick, turn); return; }
       if (down) { walkCave(down, dt, keys, stick, turn); return; }
+      if (delve) { walkLock(delve, dt, keys, stick, turn); return; }
       if (lodge) { walkLodge(lodge, dt, keys, stick, turn); return; }
       const on = (k: string) => keys.has(k);
       yaw += ((on("turnRight") ? 1 : 0) - (on("turnLeft") ? 1 : 0)) * 1.8 * dt + turn;
@@ -1906,6 +1991,8 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
         lodge: lodge && { id: lodge.l.id, name: lodge.l.s.name, x: +lodge.at.x.toFixed(2), z: +lodge.at.z.toFixed(2), near: lodge.near, members: lodge.l.s.members.map((m) => ({ id: m.id, who: m.who, ...m.at })) },
         town: inside && { id: inside.t.id, name: inside.t.name, x: +inside.at.x.toFixed(2), z: +inside.at.z.toFixed(2), room: roomAt(inside.t, inside.at)?.id ?? null, near: inside.near, board: inside.t.kit.board.read, people: inside.t.people.map((p) => ({ id: p.id, who: p.who, ...p.at })) },
         cave: down && { id: down.c.id, name: down.c.name, x: +down.at.x.toFixed(2), z: +down.at.z.toFixed(2), y: +down.at.y.toFixed(2), chamber: chamberAt(down.c, down.at), deepest: down.c.chambers.length - 1, chambers: down.c.chambers.map((h) => ({ x: +h.x.toFixed(1), z: +h.z.toFixed(1), y: +h.y.toFixed(1), r: +h.r.toFixed(1) })), wilds: down.c.wilds, cache: down.c.cache.at },
+        lock: delve && { n: delve.l.n, name: delve.l.name, room: delve.run.room, rooms: delve.l.rock.chambers.map((c) => ({ x: c.x, z: c.z, r: c.r })), x: +delve.run.at.x.toFixed(2), z: +delve.run.at.z.toFixed(2), y: +delve.run.at.y.toFixed(2), state: delve.run.s, near: delve.run.near, beasts: [...helpers()], door: delve.l.door,
+          devices: delve.l.devices.map((d) => ({ id: d.id, room: d.room, x: d.at.x, z: d.at.z })), way: solve(delve.l, helpers(), Math.max(0, delve.run.room), delve.run.s)?.map((m) => m.kind === "walk" ? { walk: m.to, by: (m.way.b === m.to ? m.way.tunnel.pts : [...m.way.tunnel.pts].reverse()).map((p) => ({ x: p.x, z: p.z })) } : m.kind === "use" ? { use: m.device.id, x: m.device.at.x, z: m.device.at.z } : { wait: true }) ?? null },
         sailing, ports: ports.map((p) => ({ id: p.p.id, x: p.slip.x, z: p.slip.z, d: +Math.hypot(me.x - p.slip.x, me.z - p.slip.z).toFixed(1) })),
         isle: isle && { id: isle.port.p.id, x: +isle.at.x.toFixed(1), z: +isle.at.z.toFixed(1), y: +isleY(isle, isle.at.x, isle.at.z).toFixed(2), slip: { x: +isle.slip.x.toFixed(1), z: +isle.slip.z.toFixed(1) }, fire: isle.slip.fire, toSlip: +Math.hypot(isle.at.x - isle.slip.x, isle.at.z - isle.slip.z).toFixed(1), places: islePlaces(isle.port.p).map((p) => ({ id: p.id, kind: p.kind, name: p.name, x: +p.x.toFixed(1), z: +p.z.toFixed(1), done: marked(hooks.places?.log() ?? null, p) })) } };
     },

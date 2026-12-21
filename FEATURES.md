@@ -2298,6 +2298,16 @@ In Mythic Masters, each playable region has a cave mouth on its open ground. Wal
 
 </details>
 
+### A puzzle dungeon guards each mythic's lair
+
+In Mythic Masters, the first eight lairs each have a short dungeon in front of the fight. Work the water in a drowned cedar mill, turn a beam of light with mirrors, or knock on a drum to hear your way in the dark. If your party has a swimmer, a flyer, a heavy beast or a quick one, it can open a shorter way. If you are stuck for a minute, the Book gives you a hint. You beat each dungeon once, and then the lair stays open.
+
+<details><summary>More</summary>
+
+`apps/mythic-masters/src/world/locks.ts` has the rooms and the rules, with no drawing in it. A solver in the same file finds the shortest way out of any state, and a test uses it to prove that no line-up can get stuck. `lock-view.ts` draws the rooms and `lock-sound.ts` makes the sounds. A saved game that already reached a lair keeps it open. Agents use `world.enterLock(n)`, `lockRoom(k)` and `state().lock`.
+
+</details>
+
 ### Q Builder: one mode at a time, the whole width each
 
 Q Builder has a rail of four modes on the left: Signal (the scope), Circuit (the schematic you click to swap parts), Edit (add, remove or rewire parts, on a card that floats over the schematic so you see what you change; fold it to its title) and PCB (the board from its Gerbers, Print, the kit, and Remake in tscircuit). Pick one and it fills the page beside the rail. The page opens on the mode you used last. On a phone the rail is a row above the panel.

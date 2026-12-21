@@ -227,6 +227,9 @@ export const Journey = obj({
   /** Secret society lodges (src/world/lodges.ts), by society id: 1 once its puzzle opened it, 2 once a member handed you
    * its token and quest step. Missing until the first opens. */
   lodges: opt(rec(int(0, 2), 64)),
+  /** Regions whose lair's dungeon you have beaten (src/world/locks.ts), by number: 1. Missing on a save from before the
+   * dungeons, whose lairs stay open if you had walked their trails. */
+  locks: opt(rec(int(0, 1), 64)),
   /** The cryptids you let go, where and at what level: the wild ones there answer to them (src/released.ts). */
   released: opt(arr(Released, 200, { drop: true })),
   /** The last thing that happened on the journey, for the Book's recap when you come back (src/next.ts): a bind (its
@@ -262,7 +265,7 @@ export function bookSays(id: (typeof STARTERS)[number], last: Journey | null): s
 export function newJourney(picks: readonly string[], at = Date.now()): Journey | null {
   const ids = [...new Set(picks)];
   if (ids.length !== PICKS || !ids.every((id) => STARTERS.some((s) => s === id))) return null;
-  return { v: 1, starter: ids[0]!, party: ids.map((id) => ({ id, level: START_LEVEL, xp: 0, caught: { at, where: BOOK_PAGE, level: START_LEVEL } })), journal: [], seen: [...ids], cleared: {}, pages: [], found: [], fires: [], sights: [] };
+  return { v: 1, starter: ids[0]!, party: ids.map((id) => ({ id, level: START_LEVEL, xp: 0, caught: { at, where: BOOK_PAGE, level: START_LEVEL } })), journal: [], seen: [...ids], cleared: {}, pages: [], found: [], fires: [], sights: [], locks: {} };
 }
 /** A stored journey, or null when it's missing or not one (a broken save starts a new game, it doesn't crash this one). */
 export function loadJourney(text: string | null): Journey | null {
