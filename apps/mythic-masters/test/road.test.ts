@@ -62,9 +62,12 @@ test.skipIf(!chromePath())("walk up to the bus, beat them, and in the hollows th
     await waitFor(tab, "their first show", `${sheet}?.team?.length === 3`, 30_000, sheet);
     await tab.eval(`document.querySelector("#factionTalk [data-fight]").click()`);
     await waitFor(tab, "their fight", `mythicMasters.journey.trip()?.kind === "rival"`, 30_000, "mythicMasters.journey.trip()");
+    // that fight won, region 1 behind you, and a flier in the line-up for the gorge into the hollows; then the page is opened again
+    await tab.eval(`mythicMasters.journey.state().party[2].id = "jersey-devil"; mythicMasters.journey.clearTo(1, 11); mythicMasters.world.beat(1); mythicMasters.road.fought(1, true)`);
     await load(chrome.cdp, tab, new URL("/?world=1&a=hodag&draw=0&quality=low", vite.url).href, 3000);
     await waitFor(tab, "the world again", "!!mythicMasters.world.state() && !!mythicMasters.road.state()", 60_000);
-    await tab.eval("mythicMasters.director.skip(); mythicMasters.world.peace(true); mythicMasters.road.fought(1, true); mythicMasters.journey.clearTo(1, 11); mythicMasters.world.travel(2)");
+    await tab.eval("mythicMasters.director.skip(); mythicMasters.world.peace(true); mythicMasters.world.travel(2)");
+    await waitFor(tab, "you in the hollows", "(mythicMasters.director.skip(), mythicMasters.world.state().region === 2)", 30_000, "mythicMasters.world.state()");
     await walk(2);
     await waitFor(tab, "their second show", `!!${sheet}?.said[0]?.includes("You cost us a bus!")`, 30_000, sheet);
   } finally { chrome.stop(); vite.stop(); }

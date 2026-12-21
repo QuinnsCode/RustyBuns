@@ -63,7 +63,6 @@ function person(k: Kit, x: number, z: number, l: Look) {
   for (const s of [-1, 1]) { k.ball(0.021, 0xf4efe4, p(s * 0.045, 1.685, 0.108)); k.ball(0.011, 0x1c1614, p(s * 0.045, 1.685, 0.127)); k.ball(0.03, l.skin, p(s * 0.115, 1.66, 0)); }
   k.box(0.05, 0.01, 0.01, 0x7a3a30, p(0, 1.59, 0.122));
 }
-const wheel = (k: Kit, r: number, at: [number, number, number]) => { k.ring(r, r * 0.14, 0x22201e, at, [0, Math.PI / 2, 0]); k.tube(r * 0.2, r * 0.2, 0.08, 0x8d8578, at, [0, 0, Math.PI / 2]); for (let i = 0; i < 4; i++) k.box(0.02, r * 1.9, 0.02, 0x8d8578, at, [(i * Math.PI) / 4, 0, 0]); };
 
 /** Their vehicle, along x behind them. Each is a step down from the last. */
 function vehicle(k: Kit, v: Vehicle) {
