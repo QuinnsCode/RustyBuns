@@ -2895,7 +2895,7 @@ const legend = mountLegend({
   here: () => (journey && world.shown && !m && !director.beat && !paused && !journalOpen && !talking && !sheet && !camp && (!guideUp || guideUp.el.hidden) ? world.pose().region : null),
   say: (line) => world.note(`<p class="demand">${hand(line, true)}</p>`, 7000),
   startle: () => world.startle(),
-  onEvent: () => true,
+  onEvent: (what) => world.titans.summon(what),
   token: () => { const l = login(); return l && fresh(l) ? l.token : null; },
 });
 legend.start(SIGN_IN_FROM.includes(location.origin) || params.has("event"));
