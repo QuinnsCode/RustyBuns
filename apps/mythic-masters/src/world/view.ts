@@ -537,8 +537,8 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       float puff(vec2 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 5; i++) { s += a * n2(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p + 3.1; a *= 0.5; } return s; }
       void main() { float h = clamp(vDir.y, 0.0, 1.0); vec3 c = mix(uHorizon, uZenith, pow(h, 0.42));
         // a low sun sets its own side of the sky alight, red at the bottom, and leaves the far side blue
-        float side = 0.5 + 0.5 * dot(normalize(vDir.xz + 1e-4), normalize(uSun.xz + 1e-4)), band = exp(-h * 5.0);
-        c = mix(c, mix(uZenith * 1.6, uHorizon, side), uLow * band * 0.7); c += vec3(0.95, 0.3, 0.06) * uLow * band * pow(side, 4.0) * 0.55;
+        float side = clamp(0.5 + 0.5 * dot(normalize(vDir.xz + 1e-4), normalize(uSun.xz + 1e-4)), 0.0, 1.0), band = exp(-h * 5.0);
+        c = mix(c, mix(uZenith * 1.6, uHorizon, side), uLow * band * 0.7); c += vec3(0.95, 0.3, 0.06) * uLow * band * pow(side, 3.0) * 0.8;
         float d = max(dot(vDir, uSun), 0.0); c += uSunColor * (smoothstep(0.9985, 0.9995, d) * 1.2 + pow(d, 18.0) * 0.35 * uGlow);
         // Clouds on a flat layer overhead, so they thin and crowd toward the horizon: bright on the side the sun is on,
         // their own shadow under the thick of them. Stars where there are none.
@@ -598,7 +598,8 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     if (scene.background instanceof THREE.Color) scene.background.setRGB(...L.sky);
     sky.position.set(camera.position.x, camera.position.y, camera.position.z); sky.scale.setScalar(camera.far * 0.8);
     skyU.uZenith.value.setRGB(...L.zenith).lerp(skyU.uHorizon.value, dull); skyU.uLow.value = L.low * (1 - dull); skyU.uHorizon.value.setRGB(...L.fog); skyU.uSunColor.value.setRGB(...L.sunColor);
-    skyU.uSun.value.set(dir[0]!, dir[1]!, dir[2]!); skyU.uGlow.value = 1 - L.night * 0.8;
+    // the sun is drawn till it has set, though the light has gone over to the moon by then
+    const [ux, uy, uz] = L.sun[1] > -0.05 ? L.sun : dir; skyU.uSun.value.set(ux!, uy!, uz!); skyU.uGlow.value = 1 - L.night * 0.8;
     if (scene.fog instanceof THREE.Fog) { scene.fog.color.setRGB(...L.fog); scene.fog.near = L.fogNear; scene.fog.far = L.fogFar; }
     return L;
   }

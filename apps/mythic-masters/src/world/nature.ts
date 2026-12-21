@@ -60,8 +60,8 @@ export function daylight(t: number, hour = hourAt(t)): Light {
   const sunColor = night > 0.5 ? MOON : mix(SUN_LOW, SUN_DAY, clamp(up * 2, 0, 1));
   return {
     hour, sun, night, sky, fog, sunColor, zenith, low,
-    sunlight: lerp(2.2 * clamp(up * 1.5, 0.12, 1), 0.3, night),
-    ambient: lerp(1.1, 0.3, night),
+    sunlight: lerp(2 * clamp(up * 1.5, 0.12, 1), 0.3, night),
+    ambient: lerp(0.72, 0.3, night),
     fogNear: lerp(700, 250, Math.max(night, low * 0.5)), fogFar: lerp(9000, 2600, Math.max(night, low * 0.5)),
   };
 }
