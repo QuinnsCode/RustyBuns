@@ -29,6 +29,8 @@ import { trailLifeView } from "./trail-life-view.ts";
 import { titanView, type TitanHooks } from "./titan-view.ts";
 import type { Phase } from "./titans.ts";
 import { groundView } from "./ground-view.ts";
+import { propsView } from "./props-view.ts";
+import { against, inSight, KINDS as PROPS, propsOf, rooted } from "./props.ts";
 import { DAWN_HOUR, DAY, daylight, hourAt, weather, wind, type Patch as Forage, type Weather } from "./nature.ts";
 import type { Ambient } from "./ambience.ts";
 import { fireSpot, inWalls, ISLE_N, isleLair, islePlaces, LAIR_R, marked, poiById, shelterAt, SHELTER_R, type Shelter } from "./poi.ts";
@@ -565,17 +567,17 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   const litter = litterOf();
   const grounds = groundView(group, camera, hooks.cleared); // each keeper's and mythic's own land round its den (#8262)
   /** Open ground whose piece has fully risen, where things may grow: not on a town's lot. */
-  const grows = (x: number, z: number) => { const g = regionAt(x, z), open = openRegions(beaten); return g && open.has(g.n) && rise[g.n] === 1 && !onLot(x, z) && !onLodge(x, z) && !cityAt(x, z, 5) && !(g.n === PINE_N && (cleared(x, z) || trailDist(PINE_N, x, z) < SUGAR_W - 1.2)) ? g : undefined; };
+  const grows = (x: number, z: number) => { const g = regionAt(x, z), open = openRegions(beaten); return g && open.has(g.n) && rise[g.n] === 1 && !onLot(x, z) && !onLodge(x, z) && !cityAt(x, z, 5) && !rooted(x, z) && !(g.n === PINE_N && (cleared(x, z) || trailDist(PINE_N, x, z) < SUGAR_W - 1.2)) ? g : undefined; };
   /** Plants only grow on a piece that has fully risen. */
   function regrow() {
-    scatterFlora(plants, near.at.x, near.at.z, HOLE - 10, (x, z) => (grounds.taken(x, z) ? undefined : grows(x, z)), (x, z) => patchY(near, x, z) ?? fineY(x, z), w, waterLevel);
+    scatterFlora(plants, near.at.x, near.at.z, HOLE - 10, (x, z) => (grounds.taken(x, z) || inSight(x, z) ? undefined : grows(x, z)), (x, z) => patchY(near, x, z) ?? fineY(x, z), w, waterLevel);
     plants.near.set(near.at.x, near.at.z, HOLE - 10);
     floraDirty = false;
     turfAt = { x: NaN, z: NaN };
   }
   /** The far forest, out to the mid patch's edge; the near plants hide its cards where they grow. */
   function regrowFar() {
-    if (!scatterFar(plants, mid.at.x, mid.at.z, 0, MID_HOLE, grows, (x, z) => patchY(mid, x, z) ?? midY(x, z), waterLevel, BUILD_MS)) return;
+    if (!scatterFar(plants, mid.at.x, mid.at.z, 0, MID_HOLE, (x, z) => (inSight(x, z) ? undefined : grows(x, z)), (x, z) => patchY(mid, x, z) ?? midY(x, z), waterLevel, BUILD_MS)) return;
     farDirty = false;
   }
   const sea = new THREE.Mesh(new THREE.PlaneGeometry(w.width * 3, w.depth * 3), new THREE.MeshStandardMaterial({ color: SEA, roughness: 0.25, transparent: true, opacity: 0.82 }));
@@ -584,6 +586,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   sun.position.set(-200, 300, -100);
   const life = lifeView(group, w);
   const trailLife = trailLifeView(group, camera); // deer, foxes, far shapes, campfires, trucks and litter along the trails (#7207)
+  const props = propsView(group, groundY); // six things only each region has, near, middle and far (#8268)
   // The sky: a dome round you, the zenith's colour down to the haze at the horizon, with the sun (or moon) drawn on it.
   const skyU = { uZenith: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunColor: { value: new THREE.Color() }, uGlow: { value: 1 },
     /** The clouds: how far they have drifted (their own units), how much of the sky they fill, and how dark it is (0 day, 1 night). */
@@ -2070,7 +2073,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
         }
         gait = p.gait; speed = p.v * Math.min(1, Math.hypot(mx, mz));
         const v = p.v * dt;
-        for (const e of trek(me, trekAt, mx * v, mz * v, beaten, hooks.cleared, (x, z) => inWalls(x, z) || inBuilding(x, z) || inArch(x, z), onPier)) say(e);
+        for (const e of trek(me, trekAt, mx * v, mz * v, beaten, hooks.cleared, (x, z) => inWalls(x, z) || inBuilding(x, z) || inArch(x, z) || (!(dark && safeD === 0) && against(x, z, me)), onPier)) say(e); // a lit night path is never blocked
         look();
         const last = crumbs[0];
         if (!last || Math.hypot(last.x - me.x, last.z - me.z) > 0.8) { crumbs.unshift({ x: me.x, z: me.z, yaw: facing }); crumbs.length = Math.min(crumbs.length, 40); }
@@ -2129,6 +2132,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       for (const p of [near, mid, far]) if (p.water) p.water.position.y = titans.tide;
       for (const s of grounds.update(dt, me, open, L.night, groundY, `${near.at.x},${near.at.z},${mid.at.x},${mid.at.z}`, `${relief.at.x},${relief.at.z}`, shot !== null)) toast(`${icon("footprints")} ${esc(s)}`, 7000);
       if (grounds.changed) { near.dirty = relief.dirty = floraDirty = true; }
+      for (const line of props.update(dt, me, open, L.night, shot !== null)) { toast(line, 7000); if (keeps) props.save(); }
       const caught = dread >= 1 && stalker ? roamers.get(stalker.den)?.c : undefined;
       if (dread >= 1) { dread = 0; stalkerDen = null; }
       const safe = dark && !!tonight && safeD === 0; // on a lit path, at a house or by a fire: nothing touches you
@@ -2229,13 +2233,24 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     standIsle(x: number, z: number) { if (!isle || !isleGround(isle.w, isle.slip, x, z)) return false; isle.at = { x, z }; snap = true; return true; },
     /** Stand at (x, z) at once, for an agent's harness: the stone of a section, beside a roamer. */
     teleport(x: number, z: number) { const pier = ports.find((p) => onDock(p.slip, x, z)), g = regionAt(x, z) ?? (pier && REGIONS[pier.p.land.port - 1]); if (!g || !openRegions(beaten).has(g.n)) return false; dropTown(); dropLodge(); leaveIsle(); me.x = x; me.z = z; me.region = g.n; trekAt.band = bandAt(x, z); trekAt.armed = true; snap = true; look(); drawWhere(); return true; },
+    /** The things only region n has (props.ts): each one, where it stands, and whether it is near, middle or far off the trail. */
+    props: (n = me.region) => propsOf(n).map((p) => ({ id: p.id, kind: p.kind.id, class: p.kind.class, range: p.range, x: +p.x.toFixed(1), z: +p.z.toFixed(1) })),
+    /** Stand on the trail's side of the first `kind` (fire-tower, heron, ...), `back` metres off its edge, facing it: for an agent. False when its region is shut. */
+    toProp(kind: string, back = 6): boolean {
+      const k = PROPS.find((p) => p.id === kind), p = k && propsOf(k.n).find((q) => q.kind === k);
+      if (!p) return false;
+      const l = Math.hypot(p.from.x - p.x, p.from.z - p.z) || 1, d = Math.min(l, back + Math.max(...p.kind.foot));
+      if (!this.teleport(p.x + ((p.from.x - p.x) / l) * d, p.z + ((p.from.z - p.z) / l) * d)) return false;
+      this.face(p.x, p.z);
+      return true;
+    },
     /** Turns the camera to look from where you stand toward (x, z): shots of a landmark. */
     face(x: number, z: number) { yaw = Math.atan2(x - me.x, me.z - z); snap = true; },
     /** Region n's land (default: where you are), for a probe to stand in front of: its landform's name, the huge far thing
      * (`giant`), the lookouts, lakes, arches and waterfalls, and how high the form stands under you. */
     landform: (n = me.region) => { const g = GIANTS.get(n), at = (p: { x: number; z: number }) => ({ x: Math.round(p.x), z: Math.round(p.z) }); return { n, name: FORMS[n]?.name, rise: +(w.land?.rise(me.x, me.z) ?? 0).toFixed(1), giant: g && at(g), lookouts: LOOKOUTS.filter((l) => l.n === n).map((l) => ({ id: l.id, ...at(l) })), lakes: LAKES.filter((l) => regionAt(l.x, l.z)?.n === n).map((l) => ({ ...at(l), r: Math.round(l.r) })), arches: ARCHES.filter((a) => regionAt(a.x, a.z)?.n === n).map(at), falls: fallsOf(n).slice(0, 5).map((p) => ({ ...at(p), drop: Math.round(p.drop) })) }; },
     trails: () => [...TRAILS.values()].map((t) => ({ n: t.n, stones: t.stones.map((p) => ({ x: +p.x.toFixed(1), z: +p.z.toFixed(1) })) })),
-    reset() { beaten.clear(); save(); seen = newSeen(); saveSeen(); visited.clear(); saveVisited(); arrived.n = 0; toReveal = []; shot = null; calm.clear(); life.reset(); trailLife.reset(); titans.clear(); grounds.reset(); dayOff = 0; travel(1); refresh(); },
+    reset() { beaten.clear(); save(); seen = newSeen(); saveSeen(); visited.clear(); saveVisited(); arrived.n = 0; toReveal = []; shot = null; calm.clear(); life.reset(); trailLife.reset(); titans.clear(); grounds.reset(); props.reset(); dayOff = 0; travel(1); refresh(); },
     /** Shows or hides one drawn layer, for an agent telling them apart: "near", "mid", "far" (the ground patches), "nearWater", "midWater", "land", "plants", "precip", "sky", "sea", "volcano" (the Valley of Mexico's two). */
     layer(name: string, on: boolean) {
       const o: Record<string, THREE.Object3D | null> = { relief: relief.mesh, near: near.mesh, mid: mid.mesh, far: far.mesh, nearWater: near.water, midWater: mid.water, land, plants: plants.group, precip, sky, sea, volcano };
@@ -2266,7 +2281,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     /** Every creature walking now: whose it is, where its body is, its heading and speed, and how far (m) its planted feet stand off the ground. */
     walkers: () => [...followers.map((b) => ({ den: "", b })), ...[...roamers].map(([den, { b }]) => ({ den, b }))].map(({ den, b }) => ({ den, id: b.c.id, loaded: b.loaded, ...b.at, off: b.off(den ? onFloor : footY) })),
     /** What is round you, for the soundscape (src/world/ambience.ts). */
-    ambient: (): Ambient => ({ wind: wind(clock), rain: W.rain + W.snow * 0.2, night: L.night, birds: life.birds, flush: life.flushed, startle: trailLife.startled, fire: trailLife.fire, shrieks, water: clamp(riverAt(me.x, me.z) * 2.5, 0, 1), pines: me.region === PINE_N ? 1 : 0, hum: me.region === PINE_N ? neonHum(me.x, me.z) : 0, hour: L.hour, ...(inTheOpen() ? { land: grounds.sound() } : {}), ...darkNow() }),
+    ambient: (): Ambient => ({ wind: wind(clock), rain: W.rain + W.snow * 0.2, night: L.night, birds: life.birds, flush: life.flushed, startle: trailLife.startled || props.startled, fire: trailLife.fire, shrieks, water: clamp(riverAt(me.x, me.z) * 2.5, 0, 1), pines: me.region === PINE_N ? 1 : 0, hum: me.region === PINE_N ? neonHum(me.x, me.z) : 0, hour: L.hour, ...(inTheOpen() ? { land: grounds.sound() } : {}), ...darkNow() }),
     /** The Book's line for whose land you just walked into, or out of (ground-of.ts); null when there is nothing new. */
     told: () => (inTheOpen() ? grounds.told() : null),
     /** Stands you `metres` short of den `id` (`ground:<n>:<k>`, k from 0) on the way in, looking at it: an agent's way to any ring. False if its region is shut. */
@@ -2280,7 +2295,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
         bearer: bearer && { id: bearer.id, colour: bearer.colour, trail: bearer.stones, gait: bearer.gait }, friends: [...friends].map(([id, o]) => ({ id, colour: o.b.colour, trail: o.b.stones, team: o.team.map((t) => t.c.id) })),
         plants: plants.spots, far: plants.far, tufts: plants.tufts, litter: litter.pieces, motes: life.motes, wading: waterLevel(me.x, me.z) - fineY(me.x, me.z) > WADE_DEPTH, gait, depth: +(waterLevel(me.x, me.z) - fineY(me.x, me.z)).toFixed(2),
         night: tonight && { night: tonight.night, houses: tonight.houses.map((h) => h.id), paths: tonight.paths.length, boss: tonight.boss, safe: +safeD.toFixed(1), dread: +dread.toFixed(2), stalker: stalker?.id ?? null, lamps: lamp[0].count, sounds: darkNow(), gary: gary && { t: +gary.t.toFixed(1), x: +gary.x.toFixed(1), z: +gary.z.toFixed(1), off: !!gary.to, lantern: +lantern(gary.out ?? -1).toFixed(2) } },
-        day: { hour: +L.hour.toFixed(2), dark, shelter: shelter?.id ?? null, wind: +wind(clock).toFixed(2), rain: +W.rain.toFixed(2), snow: +W.snow.toFixed(2), mist: +W.mist.toFixed(2) }, life: life.state(), trailLife: trailLife.state(), land: grounds.state(), places: places.state(g.n), pines: pines.state(), hunts: places.hunts(g.n),
+        day: { hour: +L.hour.toFixed(2), dark, shelter: shelter?.id ?? null, wind: +wind(clock).toFixed(2), rain: +W.rain.toFixed(2), snow: +W.snow.toFixed(2), mist: +W.mist.toFixed(2) }, life: life.state(), trailLife: trailLife.state(), land: grounds.state(), props: props.state(me, open), places: places.state(g.n), pines: pines.state(), hunts: places.hunts(g.n),
         lodge: lodge && { id: lodge.l.id, name: lodge.l.s.name, x: +lodge.at.x.toFixed(2), z: +lodge.at.z.toFixed(2), near: lodge.near, members: lodge.l.s.members.map((m) => ({ id: m.id, who: m.who, ...m.at })) },
         town: inside && { id: inside.t.id, name: inside.t.name, x: +inside.at.x.toFixed(2), z: +inside.at.z.toFixed(2), room: roomAt(inside.t, inside.at)?.id ?? null, near: inside.near, board: inside.t.kit.board.read, people: inside.t.people.map((p) => ({ id: p.id, who: p.who, ...p.at })) },
         cities: [...CITIES.values()].flatMap((c) => open.has(c.n) ? [{ n: c.n, name: c.name, x: c.door.x, z: c.door.z, yaw: +c.yaw.toFixed(2) }] : []),

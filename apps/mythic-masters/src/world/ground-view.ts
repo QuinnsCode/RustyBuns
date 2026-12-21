@@ -203,11 +203,11 @@ export function groundView(group: THREE.Group, camera: THREE.PerspectiveCamera, 
     stain(x: number, z: number, out: THREE.Color) {
       const l = depthOf(x, z);
       if (!l || l.depth < 0.8) return;
-      const patchy = 0.5 + 0.5 * Math.sin(x * 0.21 + 1.7 * Math.sin(z * 0.13)) * Math.cos(z * 0.19 - x * 0.07), k = taken(l.depth);
+      const patchy = 0.5 + 0.5 * Math.sin(x * 0.21 + 1.7 * Math.sin(z * 0.13)) * Math.cos(z * 0.19 - x * 0.07), k = taken(l.depth + (l.look.early ?? 0));
       out.lerp(soil.setHex(l.look.soil), clamp(k * (0.55 + 0.9 * patchy * (1 - k * 0.5)), 0, 1) * l.look.stain * 1.25);
     },
     /** No grass here: the land has thinned it. */
-    bare(x: number, z: number) { const l = depthOf(x, z); return !!l && l.depth > 1.2 && hash(Math.floor(x * 1.7), Math.floor(z * 1.7), 77) < l.look.bare * taken(l.depth) * 1.3; },
+    bare(x: number, z: number) { const l = depthOf(x, z); return !!l && l.depth > 1.2 && hash(Math.floor(x * 1.7), Math.floor(z * 1.7), 77) < l.look.bare * taken(l.depth + (l.look.early ?? 0)) * 1.3; },
     /** No tree here: something of its own stands in the way. */
     taken(x: number, z: number) { const n = ownerAt(x, z); return held(n, cleared(n)).some((d) => Math.abs(d.x - x) < RINGS[0] && Math.abs(d.z - z) < RINGS[0] && spotsOf(d).some((s) => Math.abs(s.x - x) < 9 && Math.hypot(s.x - x, s.z - z) < (s.ring === 3 && s.size > 1.5 ? 8 : 2.6))); },
     /** How quiet it is at (x, z), 0 to 1: no bird roosts there and no firefly shows. */
