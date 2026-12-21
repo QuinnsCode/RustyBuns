@@ -1802,6 +1802,10 @@ The Electrical engineering path reaches the gear you play, with five lessons: wh
 
 </details>
 
+### People and odd things on the road
+
+In Mythic Masters, three con artists called the Second Opinion wait for you once in every region. One says the Earth is hollow, one says it is flat, and one says there is no Earth. They want the Book for their show, and each time they come back with a new disguise and a worse vehicle. Between the stones you also find 42 chance meetings: a ringing phone box with a cut wire, two raccoons with one pie, footprints that join yours. Your answers come back to you later on the road.
+
 ### The Book speaks up while you walk
 
 After you have walked a while, the Book speaks unasked, in blood ink that bleeds out of its edge and writes across the top of the screen. Sometimes it says where to go next. Sometimes it is only hungry for more creatures. It never speaks close to a fight or a story scene, and it never pauses the game.
