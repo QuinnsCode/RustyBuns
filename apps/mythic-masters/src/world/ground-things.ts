@@ -181,7 +181,7 @@ const MAKE: Record<Thing, Make> = {
     p.oval(0.1, 0.3, 1.5, 1.2, 0xb8a888, 0.7, 0, 2, 12);
   },
   boat(p) { // a rowing boat run up the bank, bow in the air, with a bite the size of a door out of its side
-    const L = 5.6, tilt = 0.2, N = 14, PLANK = [0x8a2f24, 0x9c3a2a, 0xe6e0d0, 0xf0ebdc];
+    const L = 5.6, tilt = 0.1, N = 14, PLANK = [0x8a2f24, 0x9c3a2a, 0xe6e0d0, 0xf0ebdc];
     /** The point `u` from stern (0) to bow (1) and `k` from keel (0) to rail (1), on side `w`. */
     const hull = (u: number, k: number, w: number): P3 => {
       const full = u < 0.55 ? 0.78 + 0.22 * Math.sin((u / 0.55) * 1.57) : Math.cos(((u - 0.55) / 0.45) * 1.57) ** 0.8;
@@ -198,14 +198,14 @@ const MAKE: Record<Thing, Make> = {
     for (const w of [-1, 1]) for (let i = 0; i < N; i++) { const u0 = i / N, u1 = (i + 1) / N; if (!(w > 0 && bitten((u0 + u1) / 2, 0.9))) p.stick(hull(u0, 1, w), hull(u1, 1, w), 0.06, 0.06, 0x2c4a5e); } // the painted rail
     for (let i = 0; i < 7; i++) { const u = 0.33 + i * 0.043, k = 0.32 + 0.55 * Math.abs((i - 3) / 3) ** 1.5, a = hull(u, k, 1), b = hull(u + 0.02 * ((i % 3) - 1), k + 0.2, 1.04); p.stick(a, b, 0.07, 0.01, PALE); } // splinters round the bite
     for (const u of [0.24, 0.62]) p.plate(hull(u - 0.03, 0.72, -1), hull(u + 0.04, 0.72, -1), hull(u + 0.04, 0.72, 0.95), hull(u - 0.03, 0.72, 0.95), 0xb89060); // the benches
-    p.ball([1.3, 0, 0.1], [2.1, 0.95, 1.25], 0x3a3022); p.ball([-0.6, 0, -0.5], [1.9, 0.42, 1.5], 0x32291c, [0, 0.6, 0]); // the bank of mud it pushed up ahead of it and sits on
+    p.ball([1.9, 0, 0], [1.7, 0.42, 1.2], 0x3a3022); p.ball([-0.4, 0, 0], [2.4, 0.2, 1.6], 0x32291c, [0, 0.4, 0]); // the bank of mud it pushed up ahead of it and sits on
     p.stick(hull(0.99, 0.1, 0), hull(1, 1.12, 0), 0.07, 0.06, 0xe8e0cc); // the stem
     p.stick([-0.9, 0.95, -0.8], [1.7, 0.12, -2.4], 0.045, 0.045, 0xc8a878); p.box([1.95, 0.12, -2.55], [0.75, 0.05, 0.24], 0xe8e0cc, [0, 0.55, 0]);
     p.oval(-0.4, 0.3, 3.1, 1.9, 0x2a2016, 0.7, 0, 3, 14, 0, 0.12); p.oval(-2, 0, 1.7, 1.4, 0x16242a, 0.9, 0.7, 2, 14, 0, 0.12); // the mud it was driven up out of
   },
   reeds(p, s, rnd) { water(p, 0, 0, 1.1 + 0.7 * s.near); reeds(p, 16, 1.5 + 0.6 * s.near, rnd); },
   pool(p, s, rnd, id) {
-    const den = s.ring === 3, r = den ? (id === "champ" ? 6.4 : 4.4) : (id === "champ" ? 2.2 : 1.4) + 1.3 * s.near;
+    const den = s.ring === 3, r = den ? (id === "champ" ? 6.4 : 4.4) : (id === "champ" ? 3.2 : 1.4) + 1.3 * s.near;
     water(p, 0, 0, r, 0x0c1a20); reeds(p, den ? 26 : id === "champ" ? 16 : 7, r * 1.25, rnd);
     if (id === "champ" && !den) for (let i = 0; i < 3; i++) p.ball([Math.cos(i * 2.2) * r * 1.2, 0.08, Math.sin(i * 2.2) * r * 1.2], [0.3, 0.07, 0.11], 0x9ab0b8, [0, i, 0]); // fish, thrown out on the bank
     if (id === "champ" && den) { // rings on still water, and the back of something long going through it
