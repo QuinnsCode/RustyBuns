@@ -45,7 +45,6 @@ import { freshLoop, KnobsGuard, LoopGuard } from "./loop-state.ts";
 import { addCommands } from "@rustybuns/util/commands";
 import { mountShell } from "../shell.ts";
 import { card, openInput, setCard, speakers, type CardInput } from "../sound-card.ts";
-import { mountWay } from "../way.ts";
 import { mountScope } from "../scope-button.ts";
 import { rackHost } from "../rack/host.ts";
 import { mountRack } from "../rack/view.ts";
@@ -918,9 +917,8 @@ const host = rackHost({
 });
 const rack = mountRack(host, document.body, framed ? () => window.parent.postMessage({ type: "q-rack-close" } satisfies ReturnType<typeof RackClose>, location.origin) : null);
 addCommands(rackCommands(host, rack));
-// The shared bar (shell.ts), so Q Amp's corners are the Green Room's: the room pill in its name slot, the scope in
+// The shared bar (shell.ts), so Q Amp's corners are the Green Room's: the scope in
 // tools, the mute in sound, the amp's settings in settings. Its search is the page's Cmd+K.
-mountWay("amp", { into: ".qs-name" });
 mountScope({ into: ".qs-tools" });
 const mute = iconButton("volume-2", "Mute the speakers", () => {
   muted = !muted;

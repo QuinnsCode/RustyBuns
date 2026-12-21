@@ -15,7 +15,6 @@ import { clamp, lerp } from "@rustybuns/util";
 import { defaultAvatar, drawAvatar, type Avatar } from "@rustybuns/util/avatar";
 import { eqosys, hub, type HubView } from "@rustybuns/util/eqosys";
 import { APP, EQOSYS, SIGN_IN_FROM, eqosysAvatar, eqosysKept, saveEqosysAvatar } from "../account.ts";
-import { mountWay } from "../way.ts";
 import { mountYou, type Section } from "../you-menu.ts";
 import { joinOnce, pickedDone, pickedFor } from "../join-flow.ts";
 import { loadYou, setYou, youOnAccount } from "../you-keep.ts";
@@ -114,7 +113,8 @@ import { dress, loadGraphics, loadQuality, metreUV, paintFor, runningLook, saveG
 import { preset, PRESETS, stepWords, type Graphics } from "./graphics.ts";
 import { graphicsCommands, renderGraphics, watchPicture } from "./graphics-panel.ts";
 import { mountShell } from "../shell.ts";
-import { appLink, clockShows, curateStudio } from "./curate.ts";
+import { clockShows, curateStudio } from "./curate.ts";
+import { appLink } from "../menu-apps.ts";
 import { gearKit, gearKitLook } from "./gear-kit.ts";
 import { Keys, Kit, lowC, partOf, type Part } from "./played.ts";
 import { drumKit } from "@rustybuns/models/drums";
@@ -198,7 +198,7 @@ const signedIn = () => !!eq.login();
 const token = () => { const l = eq.login(); return l && eq.fresh(l, 5_000) ? l.token : null; };
 // your colour scheme (src/scheme.ts): the lanes' track colours and the house tokens
 keepScheme({ token });
-// your own settings, on your account when signed in (../you-menu.ts): its chip sits beside the room pill
+// your own settings, on your account when signed in (../you-menu.ts): its chip sits top right
 const you = mountYou({ token, ready: eq.ready, name: () => eq.login()?.name || localMe().name });
 const name = eq.login()?.name || localMe().name || "Someone";
 let look: Avatar = savedLook(name);
@@ -220,29 +220,15 @@ const character = characterDialog({
   },
   wear: (a) => { look = a; wear(); door(); },
 });
-// the shared bar (shell.ts), see-through over the room, its logo the menu (#7512): the room switch in its name slot,
-// your room mute (N) in sound, Controls in settings, all in the logo's panel. Its search is the page's Cmd+K.
-const qs = mountShell({ see: true, slim: true, search: "Sit, stand, graphics…", menu: { word: "Studio", room: here?.name || def.name, keys: () => help.open() } });
-qs.menu?.onToggle((open) => { if (open) { releaseAll(); document.exitPointerLock?.(); } });
+// the shared bar (shell.ts), see-through over the room, folded into its logo menu (#7512). Your own
+// settings (the room mute in Sound, the key bindings in Controls) are in You, top right. Its search is the page's Cmd+K.
+const qs = mountShell({ see: true, slim: true, search: "Sit, stand, graphics…", menu: { word: "Studio", room: here ? here.name || def.name : "Lobby", keys: () => help.open() } });
+qs.menu.onToggle((open) => { if (open) { releaseAll(); document.exitPointerLock?.(); } });
 /** The studio screen, curated (curate.ts): made once the room's own buttons are, in a room (not the lobby). */
 let curated: ReturnType<typeof curateStudio> | null = null;
-const way = mountWay("jam", { character: () => void character.open(), into: ".qs-name" });
-qs.slot("settings").append($("controls-host"));
 // seated, whether the letters are the instrument's notes or the room's shortcuts (record, decks, hand up): key-mode.ts
 const letters = mountKeyMode({ into: qs.slot("faces"), changed: () => releaseAll(), keys: () => overlay.toggle() });
 letters.show(false);
-// lucide (ISC): volume-2, volume-x
-const LOUD = '<path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6A1.4 1.4 0 0 1 5.4 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.4 18.4a9 9 0 0 0 0-12.8"/>';
-const HUSH = '<path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6A1.4 1.4 0 0 1 5.4 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5z"/><line x1="22" x2="16" y1="9" y2="15"/><line x1="16" x2="22" y1="9" y2="15"/>';
-const roomMute = document.createElement("button");
-roomMute.type = "button"; roomMute.title = "Mute the room for you (N)"; roomMute.setAttribute("aria-label", "Mute room");
-const showMute = (on: boolean) => {
-  roomMute.setAttribute("aria-pressed", String(on));
-  roomMute.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${on ? HUSH : LOUD}</svg>`;
-};
-showMute(false);
-roomMute.addEventListener("click", () => muteAll());
-qs.slot("sound").append(roomMute);
 
 let phase: "menu" | "play" = "menu";
 /** The room card's Look around is on, and its path round this room (lookAround). */
@@ -1318,7 +1304,6 @@ function roster() {
 function people() {
   const list = $("people"), lead = iLead();
   $("mute-room").textContent = mutes.room ? "Unmute room" : "Mute room";
-  showMute(mutes.room);
   list.replaceChildren();
   for (const [peer, o] of jam.others) {
     const li = document.createElement("li"), n = document.createElement("span");
@@ -1891,6 +1876,7 @@ const help = mountHelp({
   parent: document.body, hint: $("hint"), seat: () => spotOf(jam, jam.me.seat)?.kind ?? null,
   onToggle: (open) => { if (open) document.exitPointerLock?.(); else if (phase === "play") { lock(); addCardOnce(); } },
   learn: (id) => void learn(id),
+  add: () => addPanel?.toggle(true),
 });
 /** Build the room (build-mode.ts), from the Setup tab: its model and steps load the first time it opens. */
 let building: BuildMode | null = null;
@@ -1925,7 +1911,8 @@ settings = mountSettings({
 const tabs = cardTabs($("entry-tabs"), $("entry-track"), () => settings?.render());
 // ---- the You menu (../you-menu.ts, #7385): your own settings, this room's part of each section ----
 you.add("sound", $("set-sound"));
-you.add("controls", { name: "Keys, mouse, gamepad", line: () => "What you can do here, and the keys for it", run: () => { you.close(); help.open(); } });
+you.add("controls", { name: "Keys, mouse, gamepad", line: () => "What you can do here, and the keys for it", run: () => { you.close(); help.open(); } },
+  { name: "Change the controls", line: () => "Your own keys, mouse and gamepad buttons", run: () => { you.close(); bindings.open(); } });
 you.add("look", $("you-gfx"));
 you.add("character", { name: "How you look", line: () => "Your character", run: () => { you.close(); void character.open(); } });
 you.add("plug", { name: "Your instrument", line: () => myGuitar === null ? "Plug in a guitar or a mic" : "Plugged in: press to unplug", run: () => void guitar().then(() => you.render()) });
@@ -1942,7 +1929,7 @@ const states = mountRoomStates({
   items: () => [
     lessons.state()
       ? { id: "lesson", label: "Leave the lesson", icon: "graduation-cap", run: () => { lessons.leave(); lessonCard.frame(); play(); } }
-      : { id: "lesson", label: "Lessons", icon: "graduation-cap", run: () => help.open() },
+      : { id: "lesson", label: "Lessons", icon: "graduation-cap", run: () => help.open("gear") },
     // your own settings, one door: sound, controls, look, character, plug in
     { id: "you", label: "You", icon: "user-round", run: () => you.open() },
     // the room's setup is the owner's alone
@@ -2510,7 +2497,7 @@ function addCardOnce() {
 }
 if (here && peopleBtn) curated = curateStudio({ shell: qs, add: () => addPanel?.toggle(true), room: [$("sources-open"), $("desk-open"), decksBtn, states.button], plug: (input) => void guitar(input), take: takeBar.el, strip: strip.el, stand: () => { if (jam.me.seat) sitOrStand(); }, seat: $("seat"), main: $("source-near"), people: peopleBtn, heard: $("heard") });
 
-function menu() { if (phase !== "play") seatBar.sync(false); states.button.hidden = phase !== "play" || !here; social?.show(phase === "play"); tune.show(!!here && phase === "play"); decksBtn.hidden = phase !== "play"; way.fold(phase === "play"); $("menu").hidden = phase === "play" || sweeping || states.paused; door(); people(); invites(); if (phase === "menu") void refreshHub(); }
+function menu() { if (phase !== "play") seatBar.sync(false); states.button.hidden = phase !== "play" || !here; social?.show(phase === "play"); tune.show(!!here && phase === "play"); decksBtn.hidden = phase !== "play"; $("menu").hidden = phase === "play" || sweeping || states.paused; door(); people(); invites(); if (phase === "menu") void refreshHub(); }
 /** The room has a password and turned this page away for it (world.ts locked): the entry panel asks for it. */
 function gated() { return !!here && status.state === "full" && (status.full === "code" || status.full === "tries"); }
 /** Enter with the password typed: kept in this browser for this room (net.ts saveCode), and the page knocks again with it. */
@@ -2559,7 +2546,7 @@ function sweepOver() {
 $("sweep").addEventListener("click", lookAround);
 $("sweep-back").addEventListener("click", sweepOver);
 $("look").addEventListener("click", () => void character.open());
-mountControls({
+const bindings = mountControls({
   key: CONTROLS, pad, parent: $("controls-host"), title: "Controls", skin: "house",
   keys: keysTable(),
   onChange: (s) => { ctl = s; },

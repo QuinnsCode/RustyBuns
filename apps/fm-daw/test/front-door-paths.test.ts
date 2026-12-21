@@ -16,18 +16,18 @@ const until = (tab: Tab, ready: string) => pageUntil(tab, ready, ready, 60_000);
 
 /** Each path's first step as its page shows it, signed out, and the way back home on that page. */
 const FIRST: Record<PathId, { ready: string; back: string }> = {
-  learn: { ready: "!!window.qstudio && !!document.getElementById('play')", back: "#qs-way a[data-to=paths]" },
-  daw: { ready: "!!window.fmdaw && fmdaw.state().tracks.length > 0", back: "#qs-way a[data-to=paths]" },
+  learn: { ready: "!!window.qstudio && !!document.getElementById('play')", back: ".qs-pm-green" },
+  daw: { ready: "!!window.fmdaw && fmdaw.state().tracks.length > 0", back: ".qs-pm-green" },
   // the jam room is a room you share: its lobby asks you to sign in (live), or makes a room as a guest where eqosys
   // won't send anyone back (this test's 127.0.0.1)
-  playground: { ready: "!document.getElementById('menu')?.hasAttribute('data-wait') && ['door-out', 'door-lobby'].some((id) => document.getElementById(id)?.hidden === false)", back: "#qs-way a[data-to=paths]" },
+  playground: { ready: "!document.getElementById('menu')?.hasAttribute('data-wait') && ['door-out', 'door-lobby'].some((id) => document.getElementById(id)?.hidden === false)", back: ".qs-pm-green" },
   // the live show: the Event Planner, on its Party panel's Open as event
-  event: { ready: "!!window.qrooms && !!document.getElementById('event-open')", back: ".qs-logo" },
-  instruments: { ready: "!!window.qdecks && qdecks.start().library.length >= 2", back: ".qs-logo" },
-  planner: { ready: "!!window.qrooms && !!qrooms.state()", back: ".qs-logo" },
-  amps: { ready: "!!window.qamp && !!qamp.state().amp", back: "#qs-way a[data-to=paths]" },
-  speakers: { ready: "!!window.qspeakers", back: "#qs-way a[data-to=paths]" },
-  builder: { ready: "!!window.qbuilder && !!qbuilder.state().probe", back: "#qs-way a[data-to=paths]" },
+  event: { ready: "!!window.qrooms && !!document.getElementById('event-open')", back: ".qs-pm-green" },
+  instruments: { ready: "!!window.qdecks && qdecks.start().library.length >= 2", back: ".qs-pm-green" },
+  planner: { ready: "!!window.qrooms && !!qrooms.state()", back: ".qs-pm-green" },
+  amps: { ready: "!!window.qamp && !!qamp.state().amp", back: ".qs-pm-green" },
+  speakers: { ready: "!!window.qspeakers", back: ".qs-pm-green" },
+  builder: { ready: "!!window.qbuilder && !!qbuilder.state().probe", back: ".qs-pm-green" },
 };
 
 test.skipIf(!hasChrome)("Studio opens from its card on the field and a listed link opens that app", async () => {

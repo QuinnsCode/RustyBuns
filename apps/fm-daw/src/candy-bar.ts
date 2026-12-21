@@ -14,8 +14,6 @@ export const CANDY_TONE: Record<PathId, string> = {
   planner: "#d92d5a", playground: "#a87400", event: "#c8461f", learn: "#d92d5a",
 };
 
-/** The short names the studio's menu prints (PATHS' names are the front door's, some longer). */
-const SHORT: Partial<Record<PathId, string>> = { learn: "Gear setup" };
 /** What each app does, in two or three words, for the card's bottom-right corner. */
 const DOES: Record<PathId, string> = {
   amps: "Amps as circuits", builder: "Pedal boards", daw: "Record and mix", instruments: "Decks and mixer",
@@ -50,7 +48,7 @@ export interface Candy { id: PathId; name: string; does: string; href: string }
 /** An app as its candy bar, from PATHS (its page and name), or with `href` for a page that carries more (?room). */
 export function candyOf(id: PathId, href?: string): Candy {
   const p = PATHS.find((x) => x.id === id)!;
-  return { id, name: SHORT[id] ?? p.name, does: DOES[id], href: href ?? p.href };
+  return { id, name: p.name, does: DOES[id], href: href ?? p.href };
 }
 
 /** One candy bar: a link to the app. */

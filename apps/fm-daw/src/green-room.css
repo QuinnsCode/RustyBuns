@@ -85,7 +85,8 @@
 /* the middle */
 .gr-main { flex: 1; min-width: 0; box-sizing: border-box; padding: 8px 12px 32px; }
 .gr-sub { margin: 3px 0 0; font: 600 12px/1.2 var(--qs-body); color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#green .qs-name h1 { margin: 0; font: 400 22px/1.1 var(--qs-head); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* the logo menu beside it names the page; the heading stays for screen readers */
+#green .qs-name h1 { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 #green .qs-name .hi { min-width: 0; }
 .gr-h { margin: 4px 0 -4px; font: 400 16px var(--qs-head); }
 
