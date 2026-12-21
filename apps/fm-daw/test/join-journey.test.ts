@@ -135,7 +135,7 @@ for (const size of SIZES) {
       // its Open Add opens the Add panel, your list first
       await tab.eval(`document.exitPointerLock?.(); document.querySelector("#qs-add-tip .qs-add-tip-go").click(), 1`);
       expect(await tab.eval<{ panel: boolean; card: boolean }>("qjam.added()")).toMatchObject({ panel: true, card: false });
-      expect(await tab.eval<string[]>(`[...document.querySelectorAll("#qs-add .qs-add-card")].slice(0, 3).map((c) => c.dataset.add + (c.hasAttribute("data-mine") ? "*" : ""))`)).toEqual(["drum-machine*", "amp-pedals*", "sampler"]);
+      expect(await tab.eval<string[]>(`[...document.querySelectorAll("#qs-add .qs-shop-card")].slice(0, 3).map((c) => c.dataset.add + (c.closest("section").querySelector("h4").textContent === "Your list" ? "*" : ""))`)).toEqual(["drum-machine*", "amp-pedals*", "sampler"]);
       await pageUntil(tab, `JSON.parse(localStorage.getItem("qollab-studio:you") ?? "{}").addSeen > 0`, "the card kept as shown on your You record", 10_000);
       // the next time in: nothing added twice, and no card
       await enter();

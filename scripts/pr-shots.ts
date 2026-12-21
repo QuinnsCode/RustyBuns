@@ -2,9 +2,9 @@
 // repo. `bun run probe <app> --before-after <dir> --push` pushes the two PNGs there and prints the markdown for the
 // PR body. Free, and `gh` can't upload attachments; the catch is that the pictures load only for people who can
 // read that repo (anyone else sees the alt text).
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, extname, join } from "node:path";
+import { basename, extname, join, resolve } from "node:path";
 import { MANUAL_REPO } from "./manual-runs-lib.ts";
 
 const BRANCH = "shots";
@@ -17,21 +17,19 @@ export function pushShots(files: string[], folder: string, remote = `https://git
   const git = (...args: string[]) => {
     const run = Bun.spawnSync(["git", "-C", dir, "-c", "user.name=probe", "-c", "user.email=probe@localhost", "-c", "commit.gpgsign=false", ...args],
       { env: { ...process.env, GIT_TERMINAL_PROMPT: "0" }, stdout: "pipe", stderr: "pipe" });
-    return { ok: run.exitCode === 0, said: run.stderr.toString().trim() };
+    return { ok: run.exitCode === 0, said: run.stderr.toString().trim(), out: run.stdout.toString().trim() };
   };
   try {
-    git("init", "-q");
+    git("init", "-q"); git("remote", "add", "origin", remote);
     for (let left = tries; ; left--) {
-      // Start from the remote's tip as it is now (or a fresh branch), then lay our folder on top.
-      const tip = git("fetch", "-q", "--depth", "1", remote, BRANCH).ok;
-      if (tip) git("checkout", "-qf", "--detach", "FETCH_HEAD");
-      else { git("checkout", "-qf", "--orphan", `start-${left}`); git("read-tree", "--empty"); }
-      git("clean", "-fdqx");
-      mkdirSync(join(dir, folder), { recursive: true });
-      for (const f of files) copyFileSync(f, join(dir, folder, basename(f)));
-      git("add", "--", folder);
-      git("commit", "-q", "-m", folder);
-      const push = git("push", "-q", remote, `HEAD:refs/heads/${BRANCH}`);
+      // Only the remote tip's file list comes down, never its pictures (hundreds of MB of them): our files go into the
+      // index beside it, and the commit is made from that with nothing checked out.
+      const tip = git("fetch", "-q", "--depth", "1", "--filter=blob:none", "origin", BRANCH).ok;
+      git("read-tree", tip ? "FETCH_HEAD" : "--empty");
+      for (const f of files) git("update-index", "--add", "--cacheinfo", `100644,${git("hash-object", "-w", resolve(f)).out},${folder}/${basename(f)}`);
+      const commit = git("commit-tree", git("write-tree", "--missing-ok").out, ...(tip ? ["-p", "FETCH_HEAD"] : []), "-m", folder);
+      if (!commit.ok) throw new Error(`could not commit the shots: ${commit.said}`);
+      const push = git("push", "-q", "origin", `${commit.out}:refs/heads/${BRANCH}`);
       if (push.ok) return;
       const lostRace = /fetch first|non-fast-forward|rejected|cannot lock ref|failed to update ref/i.test(push.said);
       if (!lostRace || left <= 1) throw new Error(`could not push the shots to ${remote}: ${push.said}`);

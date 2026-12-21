@@ -223,6 +223,8 @@ export function roomMaterial(o: THREE.MeshStandardMaterialParameters & { color: 
 }
 
 const mats = new Map<string, THREE.MeshStandardMaterial>();
+/** One of `surface`'s own, shared by everything in the room that wears it: never dispose it with one model. */
+export const isSurface = (m: THREE.Material) => [...mats.values()].some((x) => x === m);
 type Kit = (name: string, color?: string) => THREE.MeshStandardMaterial | null;
 let kit: Kit | null = null;
 /** Gear surfaces (metal, plastic, rubber, tolex, cloth, steel, ply, grille) from the photo-texture kit (gear-kit.ts):

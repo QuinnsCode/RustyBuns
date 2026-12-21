@@ -13,6 +13,7 @@ declare function registerProcessor(name: string, ctor: unknown): void;
 class AmpProcessor extends AudioWorkletProcessor {
   private head = new Head(sampleRate);
   private input = new Float32Array(128);
+  private done = false;
   private busyMs = 0;
   private frames = 0;
   private peak = 0;
@@ -24,11 +25,12 @@ class AmpProcessor extends AudioWorkletProcessor {
     // Knob drags send many; only the newest is applied, at the start of the next block.
     this.port.onmessage = (e: MessageEvent<ToAmp>) => {
       const m = e.data;
-      if (m.t === "set") this.head.set(m); else if (m.t === "scope") this.head.scope.aim(m.at); else this.head.connect(m.rings);
+      if (m.t === "stop") this.done = true; else if (m.t === "set") this.head.set(m); else if (m.t === "scope") this.head.scope.aim(m.at); else this.head.connect(m.rings);
     };
   }
 
   process(inputs: Float32Array[][], outputs: Float32Array[][]): boolean {
+    if (this.done) return false;
     const t0 = Date.now();
     const [left, right] = outputs[0];
     const n = left.length;

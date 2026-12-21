@@ -27,6 +27,7 @@ import { myDesigns } from "./studio/my-designs.ts";
 import { keptClient } from "./kept-client.ts";
 import { PedalsReply, SetsReply, StacksReply } from "./kept.ts";
 import { joinTarget } from "./join.ts";
+import { mountEventMenu } from "./event-menu.ts";
 import { mountShell } from "./shell.ts";
 import { followTheme } from "./ui/theme.ts";
 import { loadFont, wearFont } from "./studio/font-pick.ts";
@@ -99,6 +100,7 @@ root.innerHTML = `
       <section class="gr-panel" id="gr-build" role="tabpanel" data-tab="build" hidden><div class="gr-shelves"></div></section>
       <section class="gr-panel" id="gr-event" role="tabpanel" data-tab="event" hidden>
         <form class="gr-join" novalidate><label for="gr-code">Got a code?</label><input id="gr-code" type="text" placeholder="Code or link" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"><button type="submit">Join</button><p class="why" role="alert"></p></form>
+        <div class="gr-night"></div>
         <div class="gr-map" data-lane="event"></div>
         <div class="gr-flyers"></div>
       </section>
@@ -347,7 +349,7 @@ function drawNext() {
   const items: { id: string; say: string; name: string; href: string; pic: string | undefined; opens: PathId }[] = [
     { id: "lesson", say: `Next lesson, ${done.length} of ${LESSONS.length} done`, name: next ? next.name : "See the whole course", href: next ? lessonHref(next, roles()) : COURSE_PAGE, pic: APP_PIC.learn, opens: "learn" },
     { id: "app", say: layout.recent.includes(last) ? "Last open" : "Make a beat", name: shortName(last), href: pathOf(last).href, pic: APP_PIC[last], opens: last },
-    { id: "host", say: "Take a planned party live", name: "Host a night", href: pathOf("event").href, pic: APP_PIC.event, opens: "event" },
+    { id: "host", say: "When, who and what, in two taps", name: "Host a night", href: "#event", pic: APP_PIC.event, opens: "event" },
   ];
   $(".gr-list").replaceChildren(...items.map((x) => {
     const a = document.createElement("a");
@@ -531,7 +533,8 @@ function drawBuild() {
   }
 }
 
-// ---- Event: join with a code, host a night, open your rooms to friends ----
+// ---- Event: join with a code, make a night (src/event-menu.ts), open your rooms to friends ----
+const night = mountEventMenu($(".gr-night"), { url: eq.eqosysUrl, token, name: () => eq.login()?.name ?? "", ready: eq.ready });
 const join = $<HTMLFormElement>(".gr-join");
 join.addEventListener("submit", (e) => {
   e.preventDefault();
@@ -542,7 +545,6 @@ join.addEventListener("submit", (e) => {
 function drawEvent() {
   const box = $(".gr-flyers");
   box.replaceChildren(
-    placeCard({ ...cardOf(appPlace("event")), kind: "HOST A NIGHT", name: "Take a planned party live" }, { big: true }),
     placeCard({ ...cardOf(appPlace("planner")), kind: "PLAN IT", name: "Draw the field, place the stacks" }),
     ...rooms.slice(0, 4).map((r) => placeCard({ ...cardOf({ kind: "room", id: r.room, path: "playground", studio: r.studio, name: r.name }), kind: `YOUR ROOM · ${words(r.studio)}` })),
   );
@@ -690,6 +692,8 @@ const harness = {
     backReady, homeStudio: homeStudio(), back: $(".gr-back").hidden ? null : { name: root.querySelector(".gr-back .gr-place b")?.textContent ?? "", href: root.querySelector(".gr-back a")?.getAttribute("href") ?? "", picture: !!root.querySelector(".gr-back img"), since: [...root.querySelectorAll(".gr-since li")].map((li) => li.textContent ?? "") },
   }),
   tab: (t: TabId) => { show(t); return tab; },
+  /** The night on the Event tab: what's planned or made, and the line it says. */
+  event: night,
   /** Opens the picker: what it lists, by group. */
   picker: async () => { await openPicker(); return [...pick.querySelectorAll("section")].map((s) => ({ group: s.querySelector("h3")?.textContent ?? "", rows: s.querySelectorAll("li").length, names: [...s.querySelectorAll("li b")].map((b) => b.textContent ?? ""), home: [...s.querySelectorAll<HTMLElement>('.home-star[aria-pressed="true"]')].map((b) => b.dataset.home ?? "") })); },
 };

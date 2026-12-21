@@ -74,7 +74,7 @@ export function editOf(e: Event, form: FormData): unknown {
       ...e.when, ...Object.fromEntries(["doors", "start", "curfew", "loadIn", "soundcheck", "loadOut"].map((k) => [k, time(form, k)])),
       sets: who.flatMap((name, i) => !name && !clocks[i] ? [] : [{ who: name, at: timeOf(ats[i] ?? "", clocks[i] ?? "") ?? NaN, ...(untils[i] ? { until: Number(untils[i]) } : {}) }]),
     },
-    where: { address: field(form, "address"), pin: lat || lng ? { lat: lat ? Number(lat) : NaN, lng: lng ? Number(lng) : NaN } : undefined, plan: field(form, "plan") || undefined },
+    where: { address: field(form, "address"), pin: lat || lng ? { lat: lat ? Number(lat) : NaN, lng: lng ? Number(lng) : NaN } : undefined, plan: field(form, "plan") || undefined, room: e.where.room },
     who: { access: field(form, "access"), cap: cap ? Number(cap) : undefined, ages: field(form, "ages") || undefined },
     there: { lineup: field(form, "lineup").split("\n").map((l) => l.trim()).filter(Boolean), offers: all("offer"), asks: all("ask") },
   };

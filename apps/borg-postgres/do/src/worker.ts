@@ -11,8 +11,8 @@ import { PGlite } from "@electric-sql/pglite"; // setup.ts's copy, for its slim 
 import pgliteWasmModule from "./pglite.wasm";
 import pgliteData from "./pglite.data";
 import { PageFS } from "./pagefs.ts";
-import { SessionQueue } from "@rustybuns/shell-bun/pglite-session";
-import { serveWire } from "./wire.ts";
+import type { SessionQueue } from "@rustybuns/shell-bun/pglite-session";
+import { envQueue, serveWire } from "./wire.ts";
 import { WASM_MEMORY } from "../memory.ts";
 
 interface Env { PG: DurableObjectNamespace<Pg> }
@@ -86,7 +86,7 @@ export class Pg extends DurableObject<Env> {
   /** The Postgres wire protocol, for a stub's connect() (postgres.js through app.ts's postgres-do.ts): each
    *  connection's `database` is an env, run as schema env_<name> (wire.ts). */
   async connect(socket: Socket) {
-    this.queue ??= this.open().then((db) => new SessionQueue(db));
+    this.queue ??= this.open().then(envQueue);
     await serveWire(socket, await this.queue);
   }
 

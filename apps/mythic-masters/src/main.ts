@@ -69,6 +69,7 @@ import { emblem, frame as ring, inkUrl, seal, tear } from "./ornaments.ts";
 import { stitchUrl } from "./stitch.ts";
 import { quill } from "./quill.ts";
 import { bleed } from "./bleed.ts";
+import { caseDesk } from "./case-desk.ts";
 import { chatter, CHATTER, type Chatter, type Hold } from "./chatter.ts";
 import { ALL as GUIDE_STEPS, byKey, due, GUIDES, mark as markGuide, seen as guideSeen, touchTargets, type Cue as GuideCue, type Due, type Where as GuideWhere } from "./guides.ts";
 import { wearSkin } from "@rustybuns/util/skin";
@@ -83,6 +84,7 @@ import { CosmicSky } from "./cosmic.ts";
 import { giantOf } from "./giants.ts";
 import { darken, warmWith } from "./world/walker3d.ts";
 import { abduction, arrival, Director, faceoff, found, freeze, lookout, SCENES, trail, type Scene as CutScene, type Stage, type VsCard, type Where } from "./director.ts";
+import { opening as opening3d } from "./saucer.ts";
 import { mountScenes, playNamed, sceneLink } from "@rustybuns/util/director";
 import { Memories } from "@rustybuns/util/memories";
 import { identified, intro, type Subject } from "./casefile.ts";
@@ -104,7 +106,8 @@ import { COOP_MS, HURT_FULL } from "./net/party.ts";
 import { COLOURS, css as hueCss, firstColour, wornColour } from "./world/hues.ts";
 import { freshTicket, invitedBy, joinParty, openParty, partyCode, signInToJoin } from "./net/lobby.ts";
 import type { Friend } from "./world/view.ts";
-import { ARENA, foeOf, head, held as holding, HZ, IDLE, swingPhase, warning, type Fighter, type Input, type Match } from "./sim.ts";
+import { ARENA, foeOf, head, held as holding, HZ, IDLE, poise, swingPhase, warning, type Fighter, type Input, type Match } from "./sim.ts";
+import { face, Lab } from "./lab.ts";
 import { lockCamera, sideTurn } from "./lock-camera.ts";
 import { tsSim, wasmSim, type Live, type Sim } from "./sim-wasm.ts";
 import simWasm from "./sim.wasm?url";
@@ -177,13 +180,13 @@ if (tier !== "low" && !PHONE) composeBloom();
 // each is first used in a task of its own: the page answers between them while the rest compile.
 const PARALLEL = renderer.extensions.has("KHR_parallel_shader_compile");
 const nextTask = () => new Promise((ok) => setTimeout(ok, 0));
-function compileFor(o: THREE.Object3D): Promise<unknown> {
+function compileFor(o: THREE.Object3D, by: THREE.Camera = camera, lit: THREE.Scene = scene): Promise<unknown> {
   if (!DRAW) return Promise.resolve();
   const was = renderer.getRenderTarget();
   renderer.setRenderTarget(composer ? composer.readBuffer : null);
   try {
-    if (PARALLEL) return renderer.compileAsync(o, camera, scene);
-    const materials = [...renderer.compile(o, camera, scene)];
+    if (PARALLEL) return renderer.compileAsync(o, by, lit);
+    const materials = [...renderer.compile(o, by, lit)];
     renderer.getContext().flush();
     return materials.reduce<Promise<unknown>>((p, m) => p.then(nextTask).then(() => {
       // three's first use of a program reads its link status and uniforms: the wait for that one program
@@ -193,7 +196,7 @@ function compileFor(o: THREE.Object3D): Promise<unknown> {
   } finally { renderer.setRenderTarget(was); }
 }
 // A wild one's beast compiles its shaders before it swaps in for its capsule (walker3d.ts).
-warmWith(compileFor);
+warmWith((o) => compileFor(o));
 // The open world compiles its programs the first time it is shown, and draws once they're in. Tape 1 opens in the
 // saucer, drawn over the canvas, so nobody sees the wait.
 let worldWarm: "cold" | "warming" | "warm" = "cold";
@@ -507,6 +510,8 @@ let m: Match | null = null, arena: THREE.Group | null = null, models: THREE.Grou
 const moveFx = new MoveFx(scene, Math.random, matchMedia("(max-width: 700px)").matches ? MAX_LIVE_PHONE : MAX_LIVE);
 /** A giant's sky (src/cosmic.ts): off unless a fighter is one. */
 const cosmic = new CosmicSky(scene);
+/** The frame lab (`?lab=1`, src/lab.ts); null when it is not asked for. */
+let lab: Lab | null = params.get("lab") === "1" ? new Lab(scene) : null;
 let hitStop = 0; // seconds the fight holds still after a big hit lands, so the blow reads
 let shove = { x: 0, z: 0 }; // a heavy hit's push on the camera along the blow, metres, easing back
 let shake = 0; // how hard the camera is shaking after a hit, in metres, easing off
@@ -554,7 +559,7 @@ function start(a: string, b: string, skin: string, watch = false, mates: string[
   const teams: [Creature[], Creature[]] | undefined = mates.length || foes.length ? [[creature(a), ...mates.map(creature)], [creature(b), ...foes.map(creature)]] : undefined;
   fight(creature(a), creature(b), skin, watch, false, teams);
   faceUp();
-  history.replaceState(null, "", `?${new URLSearchParams({ a, b, ...(mates.length ? { with: mates.join(",") } : {}), ...(foes.length ? { and: foes.join(",") } : {}), skin, ...(watch ? { watch: "1" } : {}) })}`);
+  history.replaceState(null, "", `?${new URLSearchParams({ a, b, ...(mates.length ? { with: mates.join(",") } : {}), ...(foes.length ? { and: foes.join(",") } : {}), skin, ...(watch ? { watch: "1" } : {}), ...(lab ? { lab: "1" } : {}) })}`);
 }
 /** `?with=` and `?and=`: the teammates and extra foes a practice link names, at most three each (four a side). */
 const matesOf = (v: string | null) => (v ?? "").split(",").filter(Boolean).slice(0, 3).map((id) => creature(id).id);
@@ -716,7 +721,9 @@ function subject(id: string, region: Region, o: Pick<Subject, "kind" | "known" |
 }
 /** How the world starts a fight with what you walk into; `mythicMasters.journey.fight` starts the same ones for a harness. */
 const meet = {
-  arena: (g: Region) => { const boss = g.tier === "playable" ? mythicOf(g) : champion(g); setOut(g, "mythic", { id: boss.id, level: sections(g)[SECTIONS - 1]!.level }, SECTIONS - 1); },
+  arena: (g: Region) => {
+    const boss = g.tier === "playable" ? mythicOf(g) : champion(g); setOut(g, "mythic", { id: boss.id, level: sections(g)[SECTIONS - 1]!.level }, SECTIONS - 1);
+  },
   wild: (g: Region, foe?: Foe) => setOut(g, foe ? "wild" : "deadly", foe ?? { id: champion(g).id, level: 30 }),
   keeper: (g: Region, k: number) => { const s = sections(g)[k]!; setOut(g, "keeper", { id: s.keeper, level: s.level }, k); },
   /** Pack p's lair on its island: who pack.json says waits there, met as a wild one (the island has no trail to clear),
@@ -734,6 +741,8 @@ const isleRegion = (p: Pack): Region => ({ n: ISLE_N, id: p.id, name: p.name, bl
 let boat: { s: ReturnType<typeof found>; then: () => void; started: boolean } | null = null;
 /** The Book's chatter on the trail (src/chatter.ts), seeded per session; made before the world, whose arrivals hush it. */
 const chat = chatter((Math.random() * 2 ** 32) >>> 0);
+/** The region's case at play (src/case-desk.ts): clues into the journey, the Book's word on each. */
+const desk = caseDesk(() => journey, (line) => { voice.say(line); chat.mark("beat"); }, () => saveJourney());
 const world = worldView(scene, camera, {
   ferry: (p, lines, then) => {
     const s = found(p.name, p.director[lines], world.here(), lines === "arrival" ? 1 : 0, lines === "crossing" ? "THE CROSSING" : lines === "arrival" ? "LANDED" : "LEAVING");
@@ -741,7 +750,13 @@ const world = worldView(scene, camera, {
     if (then) boat = { s, then, started: false };
   },
   // Walking into a fight in your own journey is where the tutorial starts (a jump link's scratch journey never does).
-  arena: (g) => { meet.arena(g); learn(); },
+  arena: (g) => {
+    // the lair stays empty until the case says who, when and where (src/cases.ts); then, alone, you wait for its hour
+    const shut = desk.shut(g.n), hour = desk.hour(g.n);
+    if (shut) { voice.say(shut); return; }
+    if (hour !== undefined && !online) world.waitFor(hour);
+    meet.arena(g); learn();
+  },
   wild: (g, foe) => { meet.wild(g, foe); learn(); },
   keeper: (g, k) => { meet.keeper(g, k); learn(); },
   lair: (p) => { meet.lair(p); learn(); },
@@ -751,6 +766,7 @@ const world = worldView(scene, camera, {
   cleared: (n) => (journey ? cleared(journey, n) : 0),
   owns: (id) => !!journey && owns(journey, id),
   next: () => (journey ? nextStep(journey) : null),
+  cases: desk.hooks,
   gapTag: (level) => { const lead = journey?.party[0]; return lead ? gapTag(gapTake, level, lead.level) : ""; },
   released: () => journey?.released ?? [],
   rumours: () => (journey?.factions?.met ?? []).flatMap((f) => FACTION[f].rumours),
@@ -1268,7 +1284,7 @@ function startOpening() {
   try { localStorage.removeItem(SAVE_KEY); } catch { /* a private window */ }
   talks.length = 0; talking = null; drawTalk();
   world.reset(); clearStage(); world.show([]); // the pines, and nobody in them but you
-  director.play(memories.mark(abduction(world.here()), { id: "abduction", scene: "abduction", title: "Tape 1: the saucer", sub: "Nobody will believe this" }));
+  director.play(memories.mark(abduction(), { id: "abduction", scene: "abduction", title: "Tape 1: the saucer", sub: "Nobody will believe this" }));
   say("open", { n: 1, regionId: REGIONS[0]?.id }); // opens once the tape ends or is skipped
 }
 // You take three of the Book's five; the first one you take leads.
@@ -1469,6 +1485,8 @@ function drawJournal(edit = true) {
         + (reels.length ? `<p class="dim">Found tapes · ${reels.length}</p><ol class="pages">${reels.map(reel).join("")}</ol>` : "")
         + (lore ? `<div class="lore"><p>${esc(lore.legend)}</p><p><b>From</b> ${esc(lore.from)}</p></div>` : "");
     };
+    // the case you are on opens the chapter; the ones behind you stand with their region
+    const open = TRAIL_REGIONS.find((g) => cleared(j, g.n) < SECTIONS && (j.cases?.[g.n]?.length || cleared(j, g.n))) ?? TRAIL_REGIONS[0]!;
     const walked = (g: (typeof TRAIL_REGIONS)[number]) => !!(cleared(j, g.n) || tapesFound(j, g.n).length || j.pages.some((p) => p.startsWith(`${g.n}:`)));
     const [l, r] = halves(TRAIL_REGIONS, (g) => (walked(g) ? SECTIONS : 1));
     // the right leaf opens on the trail drawn as a traveller's chart: walked regions inked in, the rest unknown country
@@ -1480,7 +1498,7 @@ function drawJournal(edit = true) {
     // what you've seen to its end, kept to watch again (memories): a tape, an arrival, a landmark, a first binding
     const kept = memories.list();
     const recalled = kept.length ? `<h3>Remembered · ${kept.length}</h3><ol class="pages memories">${kept.map((mm) => `<li><button data-recall="${esc(mm.id)}" title="Watch it again" aria-label="Watch ${esc(mm.title)} again">${icon("play")}</button><b>${esc(mm.title)}</b>${mm.sub ? ` <span class="dim">${esc(mm.sub)}</span>` : ""}</li>`).join("")}</ol>` : "";
-    body.innerHTML = spread(chart().replace('class="chart"', 'class="chart one-page"') + still.replace('class="unwalked"', 'class="unwalked one-page"') + recalled + l.map(page).join(""),
+    body.innerHTML = spread(chart().replace('class="chart"', 'class="chart one-page"') + still.replace('class="unwalked"', 'class="unwalked one-page"') + desk.page(open.n) + recalled + l.map(page).join(""),
       chart().replace('class="chart"', 'class="chart two-leaves"') + still.replace('class="unwalked"', 'class="unwalked two-leaves"') + r.map(page).join("") + isles);
   }
   // the book's first opening prints the chapter's engraving, the vine rule and the inscription over what the Book
@@ -1908,14 +1926,16 @@ function draw(m: Match, alpha: number) {
     // Peaks well short of white: a full flash washed the hide out to a plaster cast. Invulnerability is a flicker.
     // A faint, quick pulse: the hit reads at the contact point (fx.ts), not as the whole body turning one colour (#4645).
     const struck = moveFx.flashOf(i, m.tick) ** 2 * 0.1;
-    const flash = Math.max(struck, holding(f) > 0 ? 0.3 : f.invuln ? (m.tick % 8 < 4 ? (f.state === "ledge" ? 0.2 : 0.12) : 0) : 0); // brighter in the lip's shadow
+    const armoured = poise(f) === "armour"; // planted behind its swing: the hide goes gold, and a jab glances off
+    const flash = Math.max(struck, armoured ? 0.15 : holding(f) > 0 ? 0.3 : f.invuln ? (m.tick % 8 < 4 ? (f.state === "ledge" ? 0.2 : 0.12) : 0) : 0); // brighter in the lip's shadow
     const p = puppets[i];
     // a blow lands as a hot pulse in the hide, not a white wash: white on a grey hide reads as the texture failing
-    if (p) { const foe = m.f[foeOf(m, i)]!; p.update(f, alpha, m.tick, foe.pos, foe.b.radius); p.flash(holding(f) > 0 ? 0xffee88 : struck > 0.01 ? 0xff6a30 : 0xffe8d0, flash); return; }
+    if (p) { const foe = m.f[foeOf(m, i)]!; p.update(f, alpha, m.tick, foe.pos, foe.b.radius); p.flash(armoured ? 0xe8a020 : holding(f) > 0 ? 0xffee88 : struck > 0.01 ? 0xff6a30 : 0xffe8d0, flash); return; }
     const torso = g.children[0] as THREE.Mesh, mat = torso.material as THREE.MeshStandardMaterial;
     mat.emissive.setHex(holding(f) > 0 ? 0xffee88 : 0xffffff); mat.emissiveIntensity = flash;
   });
   moveFx.draw(m);
+  lab?.draw(m, !$("#hud").hidden);
   // Soft lock: behind you, looking past you at them, high enough to see a flyer.
   const me = m.f[mine]!, them = m.f[foeOf(m, mine)]!;
   const dx = them.pos.x - me.pos.x, dz = them.pos.z - me.pos.z, d = Math.hypot(dx, dz) || 1;
@@ -2496,54 +2516,13 @@ function frameShot(shot: Stage["shot"]) {
   if (shot.roll) camera.rotateZ(shot.roll * shot.mix);
   camera.updateMatrixWorld();
 }
-/** The saucer: a flattened hull, a glass dome, a ring of lights, and a beam down to the ground. */
-const saucer = (() => {
-  const g = new THREE.Group(), metal = new THREE.MeshStandardMaterial({ color: 0x9aa3ad, metalness: 0.85, roughness: 0.3 });
-  const hull = new THREE.Mesh(new THREE.SphereGeometry(6, 40, 14), metal); hull.scale.y = 0.22; g.add(hull);
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(2.4, 28, 12, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x9fe8c8, emissive: 0x2a6b55, transparent: true, opacity: 0.85 }));
-  dome.position.y = 0.7; g.add(dome);
-  const lamp = new THREE.MeshBasicMaterial({ color: 0xd8ffb0 });
-  for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2, b = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 6), lamp); b.position.set(Math.cos(a) * 5.4, -0.25, Math.sin(a) * 5.4); g.add(b); }
-  const beamGeo = new THREE.CylinderGeometry(1.4, 5.5, 1, 32, 1, true); beamGeo.translate(0, -0.5, 0); // hangs down from the hull, scaled to the ground
-  const beamMat = new THREE.MeshBasicMaterial({ color: 0xc8ffb0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-  const beam = new THREE.Mesh(beamGeo, beamMat); g.add(beam);
-  g.visible = false; scene.add(g);
-  return { g, beam, beamMat };
-})();
-function stageSaucer(s: Stage["saucer"]) {
-  saucer.g.visible = !!s;
-  if (!s) return;
-  saucer.g.position.set(s.x, s.y, s.z);
-  saucer.g.rotation.y += 0.02;
-  saucer.beam.scale.y = Math.max(1, s.y - (world.shown ? world.here().y : 0));
-  saucer.beamMat.opacity = 0.14 * s.beam; // bloom spreads it
-  saucer.beam.visible = s.beam > 0.01;
-}
-/** A grey, head to foot (viewBox 0 0 100 240): the egg of a head, almond eyes, a thin neck, a pot belly, long arms and legs. */
-const GREY = `<g class="body"><g class="leg"><path class="limb" d="M43 150 L39 194 L41 231 l-11 4"/><path class="limb" d="M57 150 L61 194 L59 231 l11 4"/></g>`
-  + `<g class="arm l"><path class="limb" d="M35 95 L23 131 L26 166"/><path class="limb thin" d="M26 166 l-5 11 M26 166 l0 13 M26 166 l5 11"/></g>`
-  + `<g class="arm r"><path class="limb" d="M65 95 L77 131 L74 166"/><path class="limb thin" d="M74 166 l-5 11 M74 166 l0 13 M74 166 l5 11"/></g>`
-  + `<path class="skin" d="M33 92 Q50 84 67 92 Q71 122 63 150 Q50 157 37 150 Q29 122 33 92Z"/><rect class="skin" x="46" y="76" width="8" height="14"/>`
-  + `<g class="head"><path class="skin" d="M50 2 C80 2 86 30 79 50 C74 68 61 80 50 80 C39 80 26 68 21 50 C14 30 20 2 50 2Z"/>`
-  + `<ellipse class="eye" cx="35" cy="47" rx="11" ry="6.5" transform="rotate(24 35 47)"/><ellipse class="eye" cx="65" cy="47" rx="11" ry="6.5" transform="rotate(-24 65 47)"/></g></g>`;
-for (const g of document.querySelectorAll("#cine .pov .grey")) g.innerHTML = GREY;
-const saucerOn = new THREE.Vector3();
-/** Through your own eyes (the abduction): the lids, the blur, the saucer's room, the greys, and the beam that takes them. */
-function stagePov(el: HTMLElement, p: Stage["pov"], s: Stage["saucer"], says: Stage["seat"]) {
-  el.hidden = !p;
-  if (!p) return;
-  el.dataset.where = p.where;
-  el.dataset.says = says; // whoever is talking nods along
-  // Where the saucer is on screen: the beam comes down from there, and the greys go up into it.
-  if (s && saucerOn.set(s.x, s.y, s.z).project(camera).z < 1) {
-    el.style.setProperty("--sx", `${clamp((saucerOn.x * 0.5 + 0.5) * 100, 10, 90).toFixed(1)}%`);
-    el.style.setProperty("--sy", `${clamp((0.5 - saucerOn.y * 0.5) * 100, 5, 70).toFixed(1)}%`);
-  }
-  el.style.setProperty("--beam", (s?.beam ?? 0).toFixed(3));
-  el.style.setProperty("--lids", p.lids.toFixed(3));
-  el.style.setProperty("--blur", `${p.blur.toFixed(2)}px`);
-  el.style.setProperty("--greys", p.figures.toFixed(3));
-  el.style.setProperty("--up", p.up.toFixed(3));
+/** Tape 1's sets (src/saucer.ts): the saucer's room and the pines, drawn in the world's place while the scene plays. */
+const tape = opening3d({ renderer, env: () => scene.environment, still: () => matchMedia("(prefers-reduced-motion: reduce)").matches, tier: () => drawn, warm: (s, c) => compileFor(s, c, s) });
+/** Points the page's drawing at the world and its camera, or at a set and its own; the answer draws it. */
+function onStage(set: boolean) {
+  const s = set ? tape.scene : scene, c = set ? tape.camera : camera, pass = composer?.passes[0];
+  if (pass instanceof RenderPass) { pass.scene = s; pass.camera = c; }
+  return () => { if (composer) composer.render(); else renderer.render(s, c); };
 }
 /** The overlay: letterbox bars, a caption, a name slammed in, the camcorder's REC light and timecode, the freeze frame. */
 let lastFilter = "";
@@ -2554,7 +2533,6 @@ function cinema(st: Stage) {
   document.body.classList.toggle("cine-hold", director.holding);
   const filter = [st.tape > 0.01 ? `saturate(${(1 - 0.5 * st.tape).toFixed(2)}) contrast(${(1 + 0.2 * st.tape).toFixed(2)}) sepia(${(0.15 * st.tape).toFixed(2)})` : "",
     st.muffle > 0.01 || st.whip > 0.01 ? `blur(${(3 * st.muffle + 7 * st.whip).toFixed(2)}px)` : "", // you can't make it out either; or the camera whipped round
-    st.pov && st.pov.where === "pines" && st.pov.blur > 0.05 ? `blur(${st.pov.blur.toFixed(2)}px)` : "", // coming to on your back
     st.freeze > 0.01 ? `sepia(${(0.75 * st.freeze).toFixed(2)}) contrast(${(1 + 0.12 * st.freeze).toFixed(2)})` : ""].filter(Boolean).join(" ");
   if (filter !== lastFilter) canvas.style.filter = lastFilter = filter;
   if (!on) return;
@@ -2566,7 +2544,9 @@ function cinema(st: Stage) {
   cine.classList.toggle("frozen", st.freeze > 0.5);
   cine.classList.toggle("hold", director.holding);
   cine.classList.toggle("taped", st.tape > 0.5);
-  stagePov(cine.querySelector<HTMLElement>(".pov")!, st.pov, st.saucer, st.seat);
+  const pov = cine.querySelector<HTMLElement>(".pov")!;
+  pov.hidden = !st.pov;
+  pov.style.setProperty("--lids", (st.pov?.lids ?? 1).toFixed(3));
   cine.querySelector<HTMLElement>(".label")!.textContent = st.label;
   cine.querySelector<HTMLElement>(".timecode")!.textContent = st.timecode;
   const cap = cine.querySelector<HTMLElement>(".caption")!, said = st.caption ? `${st.caption.who}|${st.caption.text}` : "";
@@ -2645,7 +2625,8 @@ mountScenes({ list: () => Object.keys(SCENES), play: (name, t) => playScene(name
 
 let last = performance.now(), acc = 0;
 function frame(now: number) {
-  const raw = (now - last) / 1000, dt = Math.min(0.1, raw); last = now;
+  const raw = (now - last) / 1000; last = now;
+  let dt = Math.min(0.1, raw);
   padEdges();
   spar?.show(!$("#starters").hidden);
   // the first goal stays on screen in the world until it is done: the first keeper of the Pine Barrens beaten
@@ -2675,6 +2656,7 @@ function frame(now: number) {
   const step =versusOn ? versus.link()?.step ?? null : null;
   shareLair();
   // A fight against a friend never pauses: a menu open over it only stops your hands.
+  if (lab && m && !step) dt = lab.pace(dt); // the frame lab's slow motion and step: the fight and its drawing run on this
   if (m && live && !m.over && (step || ((!paused && !journalOpen) && !versusOn)) && !director.holding && !talking) {
     pollPad();
     if (hitStop > 0) hitStop -= dt; else acc += dt;
@@ -2687,6 +2669,8 @@ function frame(now: number) {
       if (step && coopAt) coopRoll(cur, step.binds);
       moveFx.events(cur, cur.events); cosmic.events(cur, cur.events);
       rememberHud(hudMem.now, cur);
+      // a perfect dodge or guard holds the fight a longer beat than any hit: the beat to see the opening and take it
+      for (const e of cur.events) if (e.kind === "perfect") { hitStop = Math.max(hitStop, 0.16); shake = Math.max(shake, 0.12); acc = 0; crowdOf(arena)?.cheer(0.8); }
       for (const e of cur.events) if (e.kind === "hit" && !e.guarded) {
         if (trip && e.by === 1 && cur.f[0].hp < cur.f[0].b.hp * 0.3) director.gag("hurt");
         shake = Math.max(shake, shakeOf(e.damage, e.slot));
@@ -2720,7 +2704,6 @@ function frame(now: number) {
   }
   else if (m) { const t = director.stage.freeze > 0.5 ? 0 : dt * director.stage.slow; draw(m, t); moveFx.update(t); cosmic.update(m, t); } else if (titans) titans.update(dt); else if (shelf) shelf.update(dt); else if (crowdView) crowdCam(now); else { camera.position.set(Math.cos(now / 4000) * 22, 9, Math.sin(now / 4000) * 22); camera.lookAt(0, 0, 0); }
   frameShot(director.stage.shot);
-  stageSaucer(director.stage.saucer);
   cinema(director.stage);
   drown.update(director.stage);
   const wild = world.ambient();
@@ -2728,12 +2711,13 @@ function frame(now: number) {
   tune.tick(cueNow(wild.night), nearTheEnd(), paused);
   const rim = arena?.getObjectByName("rim");
   if (rim) rim.position.set(-camera.position.x, Math.max(6, camera.position.y * 0.6 + 6), -camera.position.z); // behind what you see, edging it
+  const st = director.stage, set = DRAW && tape.step(st.pov, st.seat, st.saucer?.beam ?? 0, dt), draws = onStage(set);
   // the world's ground was coloured for a straight render; filmic lifts its midtones, so it walks a stop darker
-  renderer.toneMappingExposure = (world.shown ? 0.62 : 1) * looks.brightness; // Settings > Display > Scene brightness
-  grade.enabled = !world.shown; // the open world is graded by its own ground; only an arena wears its skin's grade
+  renderer.toneMappingExposure = (world.shown && !set ? 0.62 : 1) * looks.brightness; // Settings > Display > Scene brightness
+  grade.enabled = !world.shown && !set; // the open world is graded by its own ground; only an arena wears its skin's grade
   renderer.info.reset();
   if (world.shown && worldWarm === "cold") { worldWarm = "warming"; void compileFor(scene).finally(() => { worldWarm = "warm"; }); }
-  if (DRAW && worldWarm !== "warming") { if (composer) composer.render(); else renderer.render(scene, camera); }
+  if (DRAW && (set || worldWarm !== "warming")) draws();
   requestAnimationFrame(frame);
 }
 if (!arena) { const look = ALL_SKINS[skinSel.value] ?? SKINS.stadium!; arena = buildArena(scene, look); setGrade(look); }
@@ -2826,7 +2810,7 @@ requestAnimationFrame(frame);
 
 const view = (f: Fighter, at?: Fighter) => ({
   id: f.c.id, hp: Math.round(f.hp), launch: Math.round(f.launch), stamina: +f.stamina.toFixed(2), energy: Math.round(f.energy),
-  state: f.state, swing: swingPhase(f, at), heat: +f.heat.toFixed(2), flying: f.flying, onGround: f.onGround, invuln: f.invuln, clipped: f.clipped > 0, pos: { x: +f.pos.x.toFixed(2), y: +f.pos.y.toFixed(2), z: +f.pos.z.toFixed(2) },
+  state: f.state, swing: swingPhase(f, at), heat: +f.heat.toFixed(2), flying: f.flying, onGround: f.onGround, invuln: f.invuln, open: f.open, poise: poise(f), clipped: f.clipped > 0, pos: { x: +f.pos.x.toFixed(2), y: +f.pos.y.toFixed(2), z: +f.pos.z.toFixed(2) },
 });
 const fightState = () => m && { tutorial: coach.state(), engine: live?.engine, arena: arenaLook, tick: m.tick, over: m.over, winner: m.winner, fighters: m.f.map((f, k) => view(f, m!.f[foeOf(m!, k)])), shapes: m.areas.map((a) => ({ by: a.owner, shape: a.d.shape, move: a.move.name, head: head(a) })), warnings: ([0, 1] as const).map((i) => warning(m!, i)?.d.shape ?? null), ringRadius: ARENA.radius };
 const tripState = () => trip && { ...trip, out: [...trip.out], region: trip.region.n };
@@ -2856,6 +2840,16 @@ Object.assign(window, {
     moveKeys: (on?: boolean) => { if (on !== undefined) moveCardOn = on; return { shown: !moveCard.hidden, on: moveCardOn, where: moveCardFor, keys: moveKeys(moveCardFor ?? "fight") }; },
     /** Hold these key codes or action ids (["KeyW", "KeyJ"] or ["forward", "light"]) in place of the keyboard; `null` gives it back. */
     hold: (codes: string[] | null) => { held = codes ? new Set(codes.map((c) => actionOf(c) || c)) : null; },
+    /** The frame lab over the fight (src/lab.ts; `?lab=1` opens it): `speed` 1 to 0 (0 is paused), `step` plays that many
+     *  frames from a pause, `gap` stands the two that many metres apart, facing. Reads back each fighter's move, frames and phase. */
+    lab: (o: { on?: boolean; speed?: number; step?: number; gap?: number } = {}) => {
+      if (o.on !== false) lab ??= new Lab(scene);
+      if (!lab || !m) return null;
+      if (o.speed !== undefined) lab.play(o.speed);
+      if (o.gap !== undefined) face(m, o.gap);
+      if (o.step) lab.step(o.step);
+      return { speed: lab.speed, tick: m.tick, worth: lab.worth(), fighters: lab.read(m) };
+    },
     /** Puts fighter `side` just below the ring's lip, rising, so it catches the ledge a few ticks later (the setup the ledge tests use). */
     ledge: (side: 0 | 1 = 0) => {
       if (!m) return null;
@@ -2889,6 +2883,14 @@ Object.assign(window, {
     },
     /** Where the camera stands in a fight: "lock" (behind you) or "side" (side-on to both, to judge a move). */
     camera: (mode: "lock" | "side") => { camMode = mode; },
+    /** Pixels the scene draws that are not a number: the bloom spreads even one into a black block. 0 is right. */
+    badPixels: () => {
+      const [w, h] = [innerWidth, innerHeight], rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.FloatType }), px = new Float32Array(w * h * 4), was = renderer.getRenderTarget();
+      renderer.setRenderTarget(rt); renderer.render(scene, camera); renderer.readRenderTargetPixels(rt, 0, 0, w, h, px); renderer.setRenderTarget(was); rt.dispose();
+      let n = 0;
+      for (let i = 0; i < px.length; i += 4) if (!Number.isFinite(px[i]! + px[i + 1]! + px[i + 2]!)) n++;
+      return n;
+    },
     /** The fight HUD's skins (src/hud/skins/): `hud()` lists them and names the one showing, `hud(id)` wears one (an id or its index). */
     /** The quality tier drawn at `now` (low, mid or high), each step the frame budget took to get there (`?quality=` sets where it starts), and the plant budget that tier set. */
     /** `choice` is Settings > Display's pick (auto, low, mid, high; `quality(choice)` picks as its buttons do); `bloom`, `pixelRatio`, `shadows` and `exposure` what the renderer does now, `looks` the Display rows. */
@@ -2903,7 +2905,7 @@ Object.assign(window, {
       return tune.state();
     },
     hud: (id?: string) => { if (id !== undefined && !useSkin(String(id))) return null; if (id !== undefined && m) hud(m); return { now: skinNow().id, skins: HUD_SKINS.map((s) => ({ id: s.id, name: s.name, idea: s.idea })) }; },
-    /** The open world: `enter()`, `state()` (where you are, what you've beaten, what's open and rising), `travel(n)` to an open region n's arena, `places(n?)` the region's tapes, campfires, landmarks and sighting boards (also in `state().places`), `hunts(n?)` its sighting-board contracts (stage, next sign, lair; also `state().hunts`), `fastTravel(id)` to a lit campfire, `enterCave(id)` down a cave (`standCave(x, z)`, `leaveCave()`), `enterTown(id)` into a sighting board's town (its door does it too; `state().town` says where you stand inside, the board and the people), `standInside(x, z)` there in the town's own metres and `leaveTown()`, `lodges()` the secret society lodges (door, pieces, the order, how far along), `enterLodge(id)` into an open one (`state().lodge`), `standLodge(x, z)` and `leaveLodge()`, `ferry()` takes the boat to the Yule Isle or back (`state().isle` on the island: where you stand, its slip and landing fire; `state().ports` the piers) and `standIsle(x, z)` on it, `teleport(x, z)` onto open ground or a port town's pier, `face(x, z)` to turn the camera toward a spot (`state().wilds` says where the wild ones roam, `trails()` where each keeper's stone is), `setHour(h)` for the time of day, `setWeather({ rain, snow, mist })` (or null) to hold the weather, `layer(name, on)` to hide a drawn layer, `beat(n)` as if you won its arena, `reset()`. */
+    /** The open world: `enter()`, `state()` (where you are, what you've beaten, what's open and rising), `travel(n)` to an open region n's arena, `places(n?)` the region's tapes, campfires, landmarks and sighting boards (also in `state().places`), `hunts(n?)` its sighting-board contracts (stage, next sign, lair; also `state().hunts`), `fastTravel(id)` to a lit campfire, `enterCave(id)` down a cave (`standCave(x, z)`, `leaveCave()`), `enterTown(id)` into a sighting board's town (its door does it too; `state().town` says where you stand inside, the board and the people), `standInside(x, z)` there in the town's own metres and `leaveTown()`, `lodges()` the secret society lodges (door, pieces, the order, how far along), `enterLodge(id)` into an open one (`state().lodge`), `standLodge(x, z)` and `leaveLodge()`, `ferry()` takes the boat to the Yule Isle or back (`state().isle` on the island: where you stand, its slip and landing fire; `state().ports` the piers) and `standIsle(x, z)` on it, `teleport(x, z)` onto open ground or a port town's pier, `face(x, z)` to turn the camera toward a spot (`state().wilds` says where the wild ones roam, `trails()` where each keeper's stone is), `walkers()` every creature walking (your line-up, then the wild ones: heading, speed, how far its planted feet are off the ground), `setHour(h)` for the time of day, `setWeather({ rain, snow, mist })` (or null) to hold the weather, `layer(name, on)` to hide a drawn layer, `beat(n)` as if you won its arena, `reset()`. */
     /** Walking together, for an agent or the two-page journey: the party's view, and a contract told to the room. */
     together: {
       state: () => online && { room: online.room, status: online.status, where: online.where(), fights: fights.map((f) => ({ ...f })), lair: trip?.foe.hunt && m ? { den: `hunt:${trip.foe.hunt}`, hp: m.f[1].hp / m.f[1].b.hp, friends: Object.fromEntries(lairHurt.get(`hunt:${trip.foe.hunt}`) ?? []) } : null },
@@ -2912,9 +2914,11 @@ Object.assign(window, {
       pick: (id: string) => { world.lifeHeard({ k: "pick", id }); online?.life("pick", id); },
       seen: () => world.seen(),
     },
-    world: { enter: enterWorld, state: world.state, friends: world.friends, online: () => online && { room: online.room, status: online.status, clock: online.clock(performance.now()), sentBytes: online.sentBytes, friends: friendsNow(online, world.pose().region, performance.now()) }, travel: world.travel, beat: world.beat, teleport: world.teleport, face: world.face, eye: world.eye, setHour: world.setHour, peace: world.peace, setWeather: world.setWeather, layer: world.layer, reset: world.reset, trails: world.trails, places: world.places, hunts: world.hunts, fastTravel: world.fastTravel, enterTown: world.enterTown, standInside: world.standInside, leaveTown: world.leaveTown, enterCave: world.enterCave, standCave: world.standCave, leaveCave: world.leaveCave, enterLodge: world.enterLodge, standLodge: world.standLodge, leaveLodge: world.leaveLodge, lodges: world.lodges, ferry: world.ferry, standIsle: world.standIsle },
+    world: { enter: enterWorld, state: world.state, friends: world.friends, online: () => online && { room: online.room, status: online.status, clock: online.clock(performance.now()), sentBytes: online.sentBytes, friends: friendsNow(online, world.pose().region, performance.now()) }, travel: world.travel, beat: world.beat, teleport: world.teleport, face: world.face, eye: world.eye, setHour: world.setHour, peace: world.peace, walkers: world.walkers, setWeather: world.setWeather, layer: world.layer, reset: world.reset, trails: world.trails, places: world.places, hunts: world.hunts, fastTravel: world.fastTravel, enterTown: world.enterTown, standInside: world.standInside, leaveTown: world.leaveTown, enterCave: world.enterCave, standCave: world.standCave, leaveCave: world.leaveCave, enterLodge: world.enterLodge, standLodge: world.standLodge, leaveLodge: world.leaveLodge, lodges: world.lodges, ferry: world.ferry, standIsle: world.standIsle },
     /** The journey: `state()` (line-up, journal, sections cleared, pages), `begin([a, b, c])` a fresh one with three starters, `bind()` tries the ink
      * in a world fight, `journal(open)`, `trip()` what the current world fight is. */
+    /** The region cases (src/case-desk.ts): `cases.state(n)`, `cases.hear(n, clueId)`, `cases.solve(n)`. */
+    cases: { state: desk.state, hear: desk.hear, solve: desk.solve },
     journey: {
       state: () => journey, trip: tripState,
       begin,
@@ -3016,6 +3020,8 @@ Object.assign(window, {
     },
     /** All 64 regions; a built one's id is also a skin for start(). */
     regions: () => REGIONS.map(({ skin, ...r }) => ({ ...r, built: !!skin })),
+    /** Tape 1's set (src/saucer.ts): `at(t)` plays it held at second t; `state()` which set is drawn, where each thing stands on screen and what is in focus. */
+    saucer: { at: (t: number) => playScene("abduction", 0, t), state: () => tape.state() },
     /** The director's scene playing (src/director.ts): `state()` its id, seconds in and what's on screen; `skip()` cuts it short. */
     director: { state: () => ({ beat: director.beat, holding: director.holding, paused: director.paused, ...director.stage }), skip: () => { poke = true; }, cut: () => director.cut(),
       /** Plays a scene by name (SCENES in src/director.ts; none: their names) where you stand; `k` picks a variant. */

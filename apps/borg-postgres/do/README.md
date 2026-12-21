@@ -86,14 +86,39 @@ So a preview database is $0 on the current plan unless previews run hundreds of 
 (0.5 GB a project, 100 compute-hours a month, per `packages/cli/src/costs.ts`) is also $0 at this size. The gain isn't
 the bill: it's no second vendor, no key, and a database that exists 0.3 s after you name it.
 
+## How many envs fit
+
+One person's DO holds at most **100 envs** (`MAX_ENVS` in `memory.ts`). The next new one is refused before its
+`create schema`, with Postgres error 53400 naming the limit; envs already there keep working. The count is read from
+Postgres, so it survives a restart, and `drop schema env_<name> cascade` makes room.
+
+Why 100: a Durable Object has 128 MB for everything. PGlite starts with 64 MB of that as WASM memory, and the rest goes
+to up to 8 MB of clean pages, 5.2 MB of PGlite's buffers, the Worker's 10.6 MB of code, the JS heap, and up to 32 MB of
+unsaved pages during a big write. That leaves no safe room for WASM memory to grow, and its first growth is 13 MB. An empty
+env costs next to nothing; what adds up is each table an env has touched, which Postgres's one session keeps in its
+caches. Measured in Bun on the fitted build over PageFS, 2026-12-20, each table with three indexes, a check and 20 rows:
+
+| Every env has | WASM memory grows past 64 MB at env | At 100 envs |
+|---|---|---|
+| no tables | not by 1,000 | 64 MB |
+| 20 tables | 241 (to 77 MB) | 64 MB, 233 MB stored |
+| 50 tables | 140 (to 77 MB) | 64 MB, 588 MB stored, plus about 5 MB of JS heap for PageFS's 35,564 file entries (measured in Node) |
+
+So 100 stays under the first growth even when every env has 50 tables, with 40 envs to spare. It counts envs, not what is
+in them: one env with far more tables, or a query that sorts a lot, can still grow the memory. A deployed DO hasn't
+confirmed these numbers yet (the live check, #6203).
+
 ## How it works, and the three things workerd needed
 
 - **No initdb in workerd.** Emscripten's `addFunction` compiles a tiny WASM module at runtime for each JS callback,
   and workerd forbids compiling WASM at runtime. So `setup.ts` runs initdb once in Bun and saves the empty cluster.
   The Worker keeps it in a `__template` DO (`POST /seed`), and every new database starts as a copy. A branch is the same copy, from another database.
-- **Precompiled callbacks.** PGlite itself also uses `addFunction` (two trampolines). `setup.ts` records their bytes,
-  the bundle ships them as `.wasm` modules, and `src/shim.ts` hands back the precompiled one when
-  `new WebAssembly.Module(bytes)` asks for the same bytes.
+- **Precompiled modules.** PGlite itself also uses `addFunction` (two trampolines), and the first plpgsql function or
+  `DO` block loads `plpgsql.so`, a WASM file it compiles on the spot. `setup.ts` records the bytes of all three, the
+  bundle ships them as `.wasm` modules, and `src/shim.ts` hands back the precompiled one when
+  `new WebAssembly.Module(bytes)` asks for the same bytes (matched by size, then a digest). Another Postgres extension
+  needs its `.so` in `MODULES` (`slim-data.ts`) and a line in `setup.ts`'s boot that loads it; `setup.ts` fails if one
+  didn't load. `test/do-plpgsql.test.ts` runs plpgsql under `wrangler dev`.
 - **No `nodejs_compat`, and a fixed `import.meta.url`.** With the flag, Emscripten takes its Node path and calls
   `process.binding`. Without it, it reads `self.location`, which the shim fills.
 
@@ -122,8 +147,7 @@ the CPU limit would end it, but look for a hang first when this breaks.
    add it to `ZONES`), full text search with a language config (`could not access file "dict_snowball"`; `simple`
    works; add `dict_snowball.so` and the stop files back for it), ICU collations such as `"unicode"`, and client
    encodings other than UTF8.
-   In workerd a plpgsql function still fails, as it did on the stock data: loading `plpgsql.so` compiles WASM at
-   runtime, which the shim refuses (it only hands back the precompiled callbacks).
+   plpgsql functions, triggers and `DO` blocks run in workerd (#7016, "Precompiled modules" above).
 2. **Saving.** Done: `src/pagefs.ts` keeps Postgres's 8 KB pages as DO SQLite rows (all-zero pages take no row),
    written in one `transactionSync` after each query, before the reply goes out. Tested in Bun over bun:sqlite
    (`test/pagefs.test.ts`) and run in local workerd by `bench.ts` (numbers above).
@@ -139,9 +163,9 @@ the CPU limit would end it, but look for a hang first when this breaks.
    local workerd (2026-12-03), warm requests 8 to 60 ms.
    Two things it found: PGlite 0.5.8 hands an `execProtocolRaw` reply to the last stream's `onRawData` as well, so the
    queue's own messages (the `SET`, a leaving connection's rollback) now go through a stream that drops them; and a
-   leaving connection's statements were dropped with a plpgsql `DO` block, which can't load here, so 21 statements
-   stayed behind per story run. Parse statements now close with Close messages (0 left); SQL `PREPARE` still uses
-   the `DO` block and leaks in a DO until the instance restarts.
+   leaving connection's statements were dropped with a plpgsql `DO` block, which couldn't load here then, so 21
+   statements stayed behind per story run. Parse statements now close with Close messages (0 left); SQL `PREPARE`
+   still uses the `DO` block, which loads since #7016.
 4. **The binding.** A `hyperdrive` binding with an edge twin (the DO, in place of Neon) that the Alchemy stack emits
    instead of `Neon.Branch` plus `Hyperdrive`.
 

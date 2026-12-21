@@ -132,7 +132,7 @@ export function reorder(g: Grants, ids: readonly string[]): Grants {
 /** A track's params that belong to the desk, not the patch: its level, pan, sends, its own hi- and low-cut and its sidechain. */
 export const MIX_PARAMS: readonly number[] = [P.GAIN, P.PAN, P.SEND, P.SEND2, P.HICUT, P.LOCUT, P.DUCK_FROM, P.DUCK];
 
-/** What an edit needs: the studio is lead; the desk (mutes, solos, EQ, amps, the PA's crossover, levels, sends, space and squash, the room's level) is mix; the rest of the groove is edit. */
+/** What an edit needs: the studio is lead; the desk (mutes, solos, EQ, the tracks' stacks, the PA's crossover, levels, sends, space and squash, the room's level) is mix; the rest of the groove is edit. */
 export function opNeeds(op: Op): Can {
   // the studio moves everyone in the sesh: the leader's call
   if (op.t === "studio" || op.t === "rig" || op.t === "setup") return "lead";
@@ -140,7 +140,7 @@ export function opNeeds(op: Op): Can {
   // what stands in the room (studio/addables.ts): anyone playing may put a thing in or take one away
   if (op.t === "added") return "play";
   if (op.t === "param" && MIX_PARAMS.includes(op.i)) return "mix";
-  if (op.t === "track" || op.t === "eq" || op.t === "eqAuto" || op.t === "eqPhase" || op.t === "amp" || op.t === "desk" || op.t === "crossover") return "mix";
+  if (op.t === "track" || op.t === "eq" || op.t === "eqAuto" || op.t === "eqPhase" || op.t === "device" || op.t === "undevice" || op.t === "desk" || op.t === "crossover") return "mix";
   if (op.t === "global" && op.bpm === undefined && op.swing === undefined && op.bars === undefined) return "mix";
   return "edit";
 }

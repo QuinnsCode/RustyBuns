@@ -15,7 +15,7 @@ useBrowser("--disable-audio-output", "--autoplay-policy=no-user-gesture-required
 
 interface Take { mode: "jam" | "rec"; from: number | null; beat: number; open: string | null }
 const demo = demoProject(); // the room's groove before anyone plays (its keys and bass voices change no notes)
-interface Daw { tracks: { name: string; notes: number }[]; bars: number }
+interface Daw { selected: number; tracks: { name: string; notes: number }[]; bars: number }
 
 test.skipIf(!hasChrome)("two players record into one room's take, each on their own track, and QDAW opens it with the way back", async () => {
   const nothing = { idFromName: (n: string) => n, get: () => ({ fetch: async () => new Response("", { status: 404 }) }) };
@@ -71,6 +71,7 @@ test.skipIf(!hasChrome)("two players record into one room's take, each on their 
     const groove = (ts: number[]) => `(() => { const s = fmdaw.state(), k = s.bars / ${demo.bars}; return ${JSON.stringify(ts.map((t) => [t, demo.tracks[t].notes.length]))}.reduce((n, [t, g]) => n + s.tracks[t].notes - g * k, 0); })()`;
     await waitFor(keys.tab, "QDAW with the take", `!!window.fmdaw && ${groove([keysTrack])} >= 3 && ${groove(kit)} >= 3`, 90_000, `window.fmdaw && [fmdaw.state().bars, fmdaw.state().tracks.map((t) => t.notes)]`);
     const daw = await keys.page<Daw>("fmdaw.state()");
+    expect(daw.selected).toBe(keysTrack); // the desk opens on the track you sat at
     // the groove repeats into a loop the take grew, so each track's own notes are the demo's times the copies
     const copies = daw.bars / demo.bars, added = (t: number) => daw.tracks[t].notes - demo.tracks[t].notes.length * copies;
     expect(added(keysTrack)).toBeGreaterThanOrEqual(3);

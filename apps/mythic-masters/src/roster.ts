@@ -3,11 +3,12 @@
 // signature; it can be taught its fields' neighbours' moves too. In versus everyone knows their whole kit,
 // so the fighters are balanced picks; a harness (`teach`) can put any creature in any state it could learn.
 import { clamp } from "@rustybuns/util";
-import { num, obj, oneOf, rec, str } from "@rustybuns/util/guard";
+import { arr, num, obj, oneOf, rec, str } from "@rustybuns/util/guard";
 import { AKA, ROWS, type Archetype, type Row } from "./creatures.ts";
 import { KIN, type Field } from "./fields.ts";
 import { DELIVERY, fieldMove, MOVES, SLOTS, tempoOf, type Move, type Slot } from "./moves.ts";
 import balance from "./balance.json";
+import shape from "./shape.json";
 
 export { SLOTS, type Move, type Slot } from "./moves.ts";
 export type { Archetype } from "./creatures.ts";
@@ -55,6 +56,9 @@ function kit(r: Row): Move[] {
 }
 
 const edges = rec(num(0.1, 10), 256)(balance);
+/** Each model as it is drawn (`bun scripts/frames.ts --shapes` measures it): how far its strike starts in front of its
+ * middle, the round body a blow has to touch, and how tall it stands, all in metres. */
+const shapes = rec(arr(num(0.1, 4), 3, { min: 3 }), 256)(shape);
 
 /** Every fighter spends the same stat budget: a row's stats are its shape, scaled to add up to this. */
 export const BUDGET = 480;
@@ -96,8 +100,10 @@ export type Air = "hop" | "flight";
  * - vigor: health and stamina; guard: health and armour; might, focus and will: damage dealt and taken (sim.ts). */
 export interface Body {
   mass: number;          // kg the fight feels
-  radius: number;        // m, the hurtbox
-  height: number;        // m
+  radius: number;        // m, the ground it stands on: how close two bodies get
+  front: number;         // m, how far in front of its middle its claws, head or fists are: what a swing reaches from
+  hurt: number;          // m, the hurtbox: the drawn body a blow has to touch
+  height: number;        // m, as drawn
   topSpeed: number;      // m/s on the ground
   accel: number;         // m/s²
   turnRate: number;      // rad/s, the fastest it spins
@@ -110,24 +116,33 @@ export interface Body {
   hp: number;
   armour: number;        // 0-1: how much of a light hit's stagger it shrugs off mid-attack
   dashCost: number;      // stamina per dash
-  dodge: number;         // frames a dash can't be hit: the quick ones vanish
+  pace: number;          // times every wind-up and recovery: under 1 for the light, over 1 for the heavy
+  dodge: number;         // frames a dash can't be hit: long for the light and quick, a blink for the heavy
+  getup: number;         // frames it can't be hit as it gets up from a big blow, the same way round
 }
 
 /** The mass the fight feels: the legend's, squashed toward 60 kg so a 4 kg hare and a tonne of lake monster
  * are both fighters (4 → 27, 60 → 60, 1000 → 140). */
 export const fightMass = (kg: number) => Math.round(60 * (kg / 60) ** 0.3 * 10) / 10;
 
+/** The box a model is fitted into (beasts.ts Puppet): as tall as its height says, no longer than four of its radii. */
+export function fitBox(c: Creature) {
+  return { height: clamp(0.6 + c.heightM * 0.8, 0.8, 2.6), radius: clamp(0.3 + Math.cbrt(fightMass(c.massKg)) * 0.12, 0.35, 1.2) };
+}
+
 export function body(c: Creature): Body {
   const { stats } = c, mass = fightMass(c.massKg);
   // Visual size grows with height, but squashed: a 0.4 m hare and a 3 m sauropod both have to fit one arena.
   // A giant (giants.ts) grows past those bounds: its lair is the one ring it has to fit.
-  const height = clamp(0.6 + c.heightM * 0.8, 0.8, 2.6) * (c.giant ?? 1);
-  const radius = clamp(0.3 + Math.cbrt(mass) * 0.12, 0.35, 1.2) * (c.giant ?? 1);
+  const big = c.giant ?? 1, box = fitBox(c), radius = box.radius * big;
+  const [front, hurt, height] = (shapes[c.id] ?? [box.radius, box.radius, box.height]).map((x) => x * big) as [number, number, number];
   const heft = Math.log10(mass + 1);  // 27 kg → 1.45, 60 kg → 1.79, 140 kg → 2.15
   const agile = stats.speed / 80;     // about 0.5 for the slowest to 1.6 for the quickest
   const flight = c.archetype === "flyer";
+  // The lighter and quicker the body, the longer it can't be touched; a tank gives some of that up for its armour.
+  const dodge = Math.round(clamp(13 - heft * 4.5 + agile * 1.5 + (c.archetype === "skirmisher" ? 1 : c.archetype === "tank" ? -1 : 0), 3, 9));
   return {
-    mass, radius, height,
+    mass, radius, front, hurt, height,
     topSpeed: clamp(3 + stats.speed / 14 - heft, 3, 11),
     accel: clamp((30 * agile ** 1.5) / heft, 12, 60),
     turnRate: clamp(4 * agile ** 2 * (2 / heft) ** 2, 1.6, 14),
@@ -143,6 +158,7 @@ export function body(c: Creature): Body {
     hp: (100 + stats.vigor + stats.guard * 0.5) * (c.hpScale ?? 1),
     armour: clamp((heft - 1) * 0.6, 0, 0.7),
     dashCost: clamp(0.25 * heft, 0.2, 0.6),
-    dodge: stats.speed >= 100 ? 8 : 3,
+    pace: Math.round(clamp(0.3 + heft * 0.39, 0.85, 1.15) * 100) / 100,
+    dodge, getup: dodge + 4,
   };
 }
