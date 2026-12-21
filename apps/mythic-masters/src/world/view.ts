@@ -864,6 +864,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       const sec = sections(g)[k]!, st = t.stones[k]!;
       const kc = creature(sec.keeper);
       keeper = { b: new Walker3d(kc, group, false, shrouded(kc.id)), x: st.x + 2.2, z: st.z };
+      keeper.b.lod(2, 3);
     }
     // The gates: marching squares between a sample you may walk and one past the next keeper, in the same region.
     const v: number[] = [], vc: number[] = [], bog = new THREE.Color(0x7dffb0);
@@ -1078,7 +1079,9 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       if (r && r.c.id !== c.id) { r.b.dispose(); r = undefined; }
       if (!r) { const cr = creature(c.id); r = { b: new Walker3d(cr, group, cr.archetype === "flyer", shrouded(c.id)), c }; roamers.set(c.den, r); }
       r.c = c; r.b.visible = !calm.has(c.den); r.b.update(c.x, onFloor, c.z, c.heading, dt);
-      r.b.far(Math.hypot(c.x - me.x, c.z - me.z)); // far off, a lower-detail copy of its beast
+      const d = Math.hypot(c.x - me.x, c.z - me.z);
+      r.b.lod(d < 30 ? 2 : d < 70 ? 3 : 5, 3); // legs are most of a frame's sums (IK): solved every few frames, fewer the further off
+      r.b.far(d); // far off, a lower-detail copy of its beast
       if (!calm.has(c.den) && (!nearest || Math.hypot(c.x - me.x, c.z - me.z) < Math.hypot(nearest.x - me.x, nearest.z - me.z))) nearest = c;
     }
     for (const [den, r] of roamers) if (!keep.has(den)) { r.b.dispose(); roamers.delete(den); }
@@ -2003,7 +2006,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
         const team = [f.lead, ...f.follow].map((id) => { const cf = creature(id); return new Walker3d(cf, group, cf.archetype === "flyer"); });
         // the IK is most of a beast's frame (#3709's flame graph): a friend's line-up poses every other frame, staggered, with
         // half the iterations; yours and the wild ones keep every frame
-        for (const w of team) w.lod(FRIEND_LOD.every, FRIEND_LOD.iterations);
+        for (const w of team) w.lod(FRIEND_LOD.every, FRIEND_LOD.iterations, true);
         o = { b: new Bearer(f.id, group, standY, f.colour), lead: f.lead, tag, name: null, team, crumbs: [], seen: 0 };
         friends.set(f.id, o);
       }
@@ -2079,7 +2082,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       wear(party[0] ?? null);
       for (const f of followers) f.dispose();
       // your line-up poses every frame (it is right under the camera), with half the IK iterations (#3709's flame graph)
-      followers = party.map((p) => { const w = new Walker3d(creature(p.id), group); w.lod(1, 3); return w; });
+      followers = party.map((p) => { const w = new Walker3d(creature(p.id), group); w.lod(2, 3); return w; });
       onTrail();
       scene.background = new THREE.Color(0xa8c8e8); scene.fog = new THREE.Fog(0xa8c8e8, 700, 9000);
       camera.far = 40000; camera.updateProjectionMatrix();

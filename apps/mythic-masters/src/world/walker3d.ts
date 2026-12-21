@@ -52,6 +52,9 @@ export function alongTrail(crumbs: readonly Crumb[], x: number, z: number, yaw: 
   return { x: ax - Math.cos(ay) * left, z: az - Math.sin(ay) * left, yaw: ay };
 }
 
+/** Hands each walker its own turn to pose, so they share the frames out evenly. */
+let dealt = 0;
+
 export class Walker3d {
   readonly capsule: THREE.Group;
   private puppet: Puppet | null = null;
@@ -62,6 +65,7 @@ export class Walker3d {
   // the level of detail (`lod`): pose every `every`th frame with `iterations` of IK, carrying the body between
   private every = 1;
   private iterations = 6;
+  private merge = false;
   private frame = 0;
   private owed = 0;
   // where the body is on its way to its goal: the goal smoothed, the body, its heading, the ground under it and its slope
@@ -92,9 +96,9 @@ export class Walker3d {
     const ask = ++this.asked, c = this.c;
     const beast = await loadBeast(c.id, "", detail);
     if (!beast || this.gone || ask !== this.asked) return;
-    // a friend's line-up (lod every > 1) is a crowd: its beasts draw merged, one mesh each (#3796). Merging costs a few
+    // a friend's line-up is a crowd: its beasts draw merged, one mesh each (#3796). Merging costs a few
     // ms a beast and a party's arrive together, so they take turns, one a frame.
-    const merged = this.every > 1;
+    const merged = this.merge;
     if (merged) { await (mergeLane = mergeLane.then(nextFrame)); if (this.gone || ask !== this.asked) return; }
     const puppet = new Puppet(beast, this.f.b, c.archetype, [], 1, { merged });
     if (this.shroud) puppet.materials.forEach(darken);
@@ -126,12 +130,15 @@ export class Walker3d {
   /** Where the body is now (it eases after where it is told to walk), its heading, and how fast it goes (m/s). */
   get at() { const { pos, vel, yaw } = this.f; return { ...pos, yaw, speed: Math.hypot(vel.x, vel.z) }; }
 
-  /** A walker in a crowd (a friend's line-up) poses its limbs every `every`th frame, staggered so a crowd's poses fall on
-   * different frames, with `iterations` of IK (the solver starts from the last pose); its body moves every frame. */
-  lod(every: number, iterations = 6) {
+  /** A walker poses its limbs every `every`th frame, staggered so a crowd's poses fall on
+   * different frames, with `iterations` of IK (the solver starts from the last pose) and drawn blending from pose to pose; its body moves every frame. `merge`: a crowd's
+   * beast, drawn as one mesh from its next load. */
+  lod(every: number, iterations = 6, merge = false) {
+    if (every === this.every && iterations === this.iterations && merge === this.merge) return;
+    this.merge = merge;
     this.every = Math.max(1, Math.round(every));
     this.iterations = iterations;
-    this.frame = Math.floor(Math.random() * this.every);
+    this.frame = dealt++ % this.every;
     if (this.puppet) this.puppet.ikIterations = iterations;
   }
 
