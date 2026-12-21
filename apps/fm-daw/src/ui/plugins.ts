@@ -5,6 +5,8 @@ import { useSyncExternalStore } from "react";
 import { check } from "@rustybuns/util/guard";
 import { findPlugins, openPluginEditor, renderPlugin, startPlugin, stopPlugin } from "../actions/plugins.ts";
 import { BOUNCE_SLOT, BlockReply, EditorReply, MAX_PLUGIN_FRAMES, PluginChoices, StartReply, type ParamChange, type PluginChoice, type PluginEvent, type PluginParam, type TrackPlugin } from "../plugin-track.ts";
+import { bounceAmp } from "../amp/insert.ts";
+import { pageStack } from "../stack.ts";
 import { insertedTracks, pluginScore } from "../engine/offline.ts";
 import type { Project } from "../project.ts";
 import type { FromWorklet, ToWorklet } from "../engine/messages.ts";
@@ -29,7 +31,7 @@ export async function pluginChoices(): Promise<PluginChoice[]> {
   return [...found, ...WEB_CHOICES];
 }
 
-/** The effects for a track's Insert menu: the web ones FM DAW carries (a CLAP effect isn't hosted yet). */
+/** The effects for a track's stack: the web ones FM DAW carries (a CLAP effect isn't hosted yet). */
 export async function effectChoices(): Promise<PluginChoice[]> { return WEB_EFFECTS; }
 
 const keyOf = (p: TrackPlugin) => `${p.web ? "web:" : ""}${p.path}#${p.index}`;
@@ -41,8 +43,8 @@ const why = (e: unknown) => (e instanceof Error ? e.message : String(e)).replace
  * is left alone). `sound` is each track's, interleaved stereo, for `renderProject`; `missed` names the ones the
  * host couldn't play and why (no desktop host, a plugin that isn't on this computer): the bounce goes on without them.
  * A web plugin track (#5360) is rendered in the page instead, on an offline context of its own (`web`, src/ui/wam.ts),
- * and then through its Insert's effect (`fx`, #5551) when it has one, before its strip: an effect that won't play
- * is named in `missed`, and the track goes on dry.
+ * and then through its stack (`fx` plays the web effects), before its strip: an effect that won't play is named in
+ * `missed`, and the sound passes it by.
  */
 export async function bouncePlugins(p: Project, sampleRate: number, frames: number, host = { renderPlugin, startPlugin, stopPlugin }, web: Pick<WamRack, "bounce"> | null = null, fx: Pick<WamRack, "bounceEffect"> | null = null): Promise<{ sound: Map<number, Float32Array>; missed: string[] }> {
   const sound = new Map<number, Float32Array>(), missed: string[] = [];
@@ -54,13 +56,8 @@ export async function bouncePlugins(p: Project, sampleRate: number, frames: numb
         if (!web) throw new Error("a web plugin plays in FM DAW's own page");
         sound.set(t, await web.bounce(plug, events, sampleRate, frames));
       } catch (e) { missed.push(`${plug.name} (${why(e)})`); continue; }
-      const ins = p.tracks[t]?.insert, dry = sound.get(t);
-      if (ins && dry) {
-        try {
-          if (!fx) throw new Error("a web effect plays in FM DAW's own page");
-          sound.set(t, await fx.bounceEffect(ins, dry, sampleRate, frames));
-        } catch (e) { missed.push(`${ins.name} (${why(e)})`); }
-      }
+      const dry = sound.get(t);
+      if (dry) sound.set(t, (await throughStack(p, t, dry, sampleRate, frames, fx, missed)) ?? dry);
       continue;
     }
     const slot = BOUNCE_SLOT + t;
@@ -86,25 +83,37 @@ export async function bouncePlugins(p: Project, sampleRate: number, frames: numb
   return { sound, missed };
 }
 
+/** `pcm` (interleaved stereo) through what the page plays of track `t`'s stack, in order; null when nothing in it played. */
+async function throughStack(p: Project, t: number, pcm: Float32Array, sampleRate: number, frames: number, fx: Pick<WamRack, "bounceEffect"> | null, missed: string[]): Promise<Float32Array | null> {
+  let out: Float32Array | null = null;
+  const track = p.tracks[t];
+  for (const d of track ? pageStack(track) : []) {
+    if (!d.on) continue;
+    if (d.kind === "amp") { out = bounceAmp(d.amp, out ?? pcm, sampleRate); continue; }
+    try {
+      if (!fx) throw new Error("a web effect plays in FM DAW's own page");
+      out = await fx.bounceEffect(d.plugin, out ?? pcm, sampleRate, frames);
+    } catch (e) { missed.push(`${d.plugin.name} (${why(e)})`); }
+  }
+  return out;
+}
+
 /**
- * The FM tracks' web effects for a bounce (#5551): `tap` renders each inserted track's sound (renderProject's
- * first pass, `BounceInserts.tap`), and each goes through a copy of its effect on an offline context of its own.
- * `back` is what each played, interleaved stereo, for the second pass; `missed` names an effect that wouldn't, whose
- * track goes into the bounce dry.
+ * The tracks' stacks for a bounce, past an amp at the front (renderProject plays that one): `tap` renders each such
+ * track's sound (renderProject's first pass, `BounceInserts.tap`), and it goes through a copy of each device in turn.
+ * `back` is what came out, interleaved stereo, for the second pass; `missed` names an effect that wouldn't play.
  */
 export async function bounceInserts(p: Project, sampleRate: number, frames: number, tap: () => Promise<Map<number, Float32Array>>, fx: Pick<WamRack, "bounceEffect"> | null): Promise<{ back: Map<number, Float32Array>; missed: string[] }> {
   const back = new Map<number, Float32Array>(), missed: string[] = [], tracks = insertedTracks(p);
   if (!tracks.length) return { back, missed };
   const taps = await tap();
   for (const t of tracks) {
-    const ins = p.tracks[t]?.insert, mono = taps.get(t);
-    if (!ins || !mono) continue;
-    try {
-      if (!fx) throw new Error("a web effect plays in FM DAW's own page");
-      const pcm = new Float32Array(2 * frames);
-      for (let f = 0; f < frames; f++) pcm[2 * f] = pcm[2 * f + 1] = mono[f] ?? 0;
-      back.set(t, await fx.bounceEffect(ins, pcm, sampleRate, frames));
-    } catch (e) { missed.push(`${ins.name} (${why(e)})`); }
+    const mono = taps.get(t);
+    if (!mono) continue;
+    const pcm = new Float32Array(2 * frames);
+    for (let f = 0; f < frames; f++) pcm[2 * f] = pcm[2 * f + 1] = mono[f] ?? 0;
+    const out = await throughStack(p, t, pcm, sampleRate, frames, fx, missed);
+    if (out) back.set(t, out);
   }
   return { back, missed };
 }
@@ -120,15 +129,7 @@ export class PluginPump {
     /** Knobs turned in a plugin's own editor (#5267): the desk moves its sliders to match. */
     private onChanges: (track: number, changes: ParamChange[]) => void = () => {},
     /** The page's own host for Web Audio Modules (src/ui/wam.ts); without one a web plugin says it can't play here. */
-    private web: WamRack | null = null,
-    /**
-     * What it runs: each track's `plugin` (what plays it), or its `insert` (#5359, a web effect on its FM sound or a web plugin's (#5551), told
-     * to the worklet once it runs so the track stays dry until then).
-     */
-    private slot: "plugin" | "insert" = "plugin") {}
-
-  private pick(tr: Project["tracks"][number]) { return this.slot === "insert" ? (tr.plugin && !tr.plugin.web ? undefined : tr.insert) : tr.plugin; }
-  private on(t: number, on: boolean) { this.send(this.slot === "insert" ? { t: "insert", track: t, on } : { t: "plugin", track: t, on }); }
+    private web: WamRack | null = null) {}
 
   /** Opens track `t`'s plugin's own window; a string says why it couldn't. */
   async openEditor(t: number, title: string): Promise<string | null> {
@@ -150,19 +151,16 @@ export class PluginPump {
   sync(p: Project) {
     const on = audible(p);
     p.tracks.forEach((tr, t) => {
-      const run = this.running.get(t), plug = this.pick(tr);
+      const run = this.running.get(t), plug = tr.plugin;
       if (!plug) { if (run) this.stop(t); return; }
       const level = on[t] ? tr.params[P.GAIN] ?? 0 : 0;
       if (!run || run.key !== keyOf(plug)) { this.start(t, plug, level); return; }
-      if (run.web && this.slot === "plugin") this.web?.level(t, level);
+      if (run.web) this.web?.level(t, level);
       for (const { id, v } of plug.values) {
         if (run.values.get(id) === v) continue;
         run.values.set(id, v);
-        if (this.slot === "insert") this.web?.param(t, id, v);
-        else {
-          if (run.web) this.web?.known(t, id, v);
-          this.send({ t: "pluginParam", track: t, id, v });
-        }
+        if (run.web) this.web?.known(t, id, v);
+        this.send({ t: "pluginParam", track: t, id, v });
         const s = this.shown.get(t);
         if (s) this.show(t, { ...s, params: s.params.map((q) => (q.id === id ? { ...q, value: v } : q)) });
       }
@@ -192,8 +190,8 @@ export class PluginPump {
 
   /** This player says the site track `t`'s plugin comes from may run code here: it loads. */
   trust(t: number, p: Project) {
-    const tr = p.tracks[t], site = this.shown.get(t)?.site, plug = tr && this.pick(tr);
-    if (!site || !plug) return;
+    const site = this.shown.get(t)?.site;
+    if (!site || !p.tracks[t]?.plugin) return;
     this.web?.trust(site);
     this.running.delete(t);
     this.sync(p);
@@ -202,8 +200,6 @@ export class PluginPump {
   private start(t: number, plug: TrackPlugin, level: number) {
     const was = this.running.get(t);
     if (was?.web) this.web?.stop(t);
-    // the old effect is gone: the track plays dry until the new one runs
-    if (was && this.slot === "insert") this.on(t, false);
     const run = { key: keyOf(plug), web: !!plug.web, values: new Map(plug.values.map((x) => [x.id, x.v])), chain: Promise.resolve() as Promise<unknown> };
     this.running.set(t, run);
     this.show(t, { name: plug.name, params: [], error: null, starting: true, editor: false });
@@ -212,11 +208,10 @@ export class PluginPump {
         const w: WebStart = await (this.web?.start(t, plug) ?? { error: "a web plugin plays in FM DAW's own page" });
         if (this.running.get(t) !== run) return;
         if ("error" in w) return this.show(t, { name: plug.name, params: [], error: w.error, starting: false, editor: false, ...(w.site ? { site: w.site } : {}) });
-        if (this.slot === "plugin") this.web?.level(t, level);
+        this.web?.level(t, level);
         this.show(t, { name: plug.name, params: w.params, error: null, starting: false, editor: w.editor });
-        return this.on(t, true);
+        return this.send({ t: "plugin", track: t, on: true });
       }
-      if (this.slot === "insert") return this.fail(t, "a CLAP effect isn't hosted on a track yet: pick a web one");
       const r = await this.host.startPlugin(t, plug, this.sampleRate).then((v) => check(StartReply, v), (e): StartReply => ({ params: [], editor: false, error: why(e) }));
       if (this.running.get(t) !== run) return;
       if (!r || r.error) return this.fail(t, r?.error ?? "the host sent back something else");
@@ -230,14 +225,12 @@ export class PluginPump {
     this.running.delete(t);
     this.shown.delete(t);
     this.changed();
-    // a plugin track's FM voice comes back with its op; an effect's track is dry again from here
-    if (this.slot === "insert") this.on(t, false);
+    // the track's FM voice comes back with its op
     void run?.chain.then(() => (run.web ? this.web?.stop(t) : this.host.stopPlugin(t))).catch(() => {});
   }
 
   private fail(t: number, error: string) {
     const s = this.shown.get(t);
-    if (this.slot === "insert") this.on(t, false);
     this.show(t, { name: s?.name ?? "Plugin", params: s?.params ?? [], error, starting: false, editor: false });
   }
 

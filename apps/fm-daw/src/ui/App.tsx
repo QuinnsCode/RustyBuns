@@ -1,5 +1,5 @@
 import { hear } from "../scope-tap.ts";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { AudioOut, START_DB, dbToGain, fetchWasm } from "./audio.ts";
 import { connect, roomName, shareBounce, type Net, type NetStatus } from "./net.ts";
@@ -21,7 +21,7 @@ import { PluginPump, bounceInserts, bouncePlugins, effectChoices, pluginChoices,
 
 /** A plugin track this page's own plugin is playing (started, not failed). */
 const playing = (s: PluginShown | undefined) => !!s && !s.starting && s.error === null;
-import { InsertPanel, PluginPanel, TrackSound } from "./PluginPanel.tsx";
+import { PluginPanel, TrackSound } from "./PluginPanel.tsx";
 import { AddMenu, MidiLand, Icon, ICONS } from "./AddMenu.tsx";
 import { deskTools, type Desk, type DeskView } from "./desk-tools.ts";
 import { addCommands } from "@rustybuns/util/commands";
@@ -30,6 +30,10 @@ import { SongStrip } from "./SongStrip.tsx";
 import { useImports } from "./import.ts";
 import { withValue, type TrackPlugin } from "../plugin-track.ts";
 import { pageRack, type PageAudio } from "./wam.ts";
+import { pageStacks, useStacks, type StackPump } from "./stack-pump.ts";
+import { StackPanel, type StackActs } from "./StackPanel.tsx";
+import { frontAmp, type StackDevice } from "../stack.ts";
+import ampWorkletUrl from "../amp/worklet.ts?worker&url";
 import { loadMine, loadSoloTakes, saveMine, saveSoloTakes } from "./mine.ts";
 import { lastTick, pushEqPlayed, pushTick, useTick } from "./store.ts";
 import { onTrackColors, trackColor, trackColors } from "./colors.ts";
@@ -45,7 +49,6 @@ import { Keys } from "./Keys.tsx";
 import { Meter } from "./Meter.tsx";
 import { Bench } from "./Bench.tsx";
 import { Shape } from "./Shape.tsx";
-import { AmpPanel } from "./AmpPanel.tsx";
 import { DeskPanel } from "./DeskPanel.tsx";
 import { seshDesk, seshShape, shapeName, shapeOps, type ShapeAt } from "../mixer.ts";
 import { Perform, STUTTERS } from "./Perform.tsx";
@@ -132,10 +135,10 @@ function opMsg(op: Op, next: Project): ToWorklet {
     // falls through: the master
     case "eqAuto": return { t: "eq", bands: next.eq, lanes: next.eqAuto ?? [] };
     case "eqPhase": return { t: "eqPhase", linear: !!next.eqLinear };
-    case "amp": return { t: "amp", track: op.track, amp: next.tracks[op.track].amp ?? null };
-    case "plugin": return { t: "plugin", track: op.track, on: !!next.tracks[op.track].plugin };
-    // the worklet hears of an effect once it runs (src/ui/plugins.ts): the track stays dry until then
-    case "insert": return { t: "audible", mask: audible(next) };
+    // the devices after an amp at the front are the page's (src/ui/stack-pump.ts), which tells the worklet once they run
+    case "device": case "undevice": return { t: "amp", track: op.track, amp: frontAmp(next.tracks[op.track]) };
+    // what plays a track decides where its front amp runs too (src/stack.ts), so all of it goes when it has a stack
+    case "plugin": return next.tracks[op.track].stack ? loadMsg(next) : { t: "plugin", track: op.track, on: !!next.tracks[op.track].plugin };
     case "voiceless": return { t: "voiceless", mask: voiceless(next) };
     case "global":
       if (op.bpm === undefined && op.swing === undefined && op.bars === undefined) {
@@ -154,7 +157,7 @@ function opMsg(op: Op, next: Project): ToWorklet {
 /** The Shape tab's pick (`master`, a channel's id, `aux-<n>`) as the desk names it. */
 const shapeAtKey = (key: string): ShapeAt => (key === "master" ? { master: true } : key.startsWith("aux-") ? { aux: Number(key.slice(4)) } : { channel: key });
 /** What the page's web plugins play into, once the audio is on. */
-const pageAudio = (a: AudioOut | null): PageAudio | null => a && { ctx: a.ctx, taps: a.webTaps, fxIn: a.fxIn, webIn: a.webIn, fxOut: a.fxOut, web: (t, g) => a.web(t, g), route: (t, on) => a.routeWeb(t, on) };
+const pageAudio = (a: AudioOut | null): PageAudio | null => a && { ctx: a.ctx, taps: a.webTaps, webIn: a.webIn, web: (t, g) => a.web(t, g) };
 
 /** Whether the transport (`t`) fits in the bar's name slot, between what else is there and the search: its parts'
  * own widths, so the answer is the same wherever it sits now. */
@@ -273,18 +276,22 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
   const [inputNote, setInputNote] = useState<string | null>(null);
   /** The input heard through the armed track's amp; off whenever the input comes on. */
   const [monitor, setMonitor] = useState(false);
-  const ampMisses = useTick((t) => t.ampMisses);
   /** Plugin tracks: their plugins on the desktop host, their sound into the worklet (src/ui/plugins.ts). */
   const pump = useRef<PluginPump | null>(null);
   /** The page's own plugins (src/ui/wam.ts): played on the audio once it's on, and bounced with or without it. */
   const [webRack] = useState(() => pageRack(() => pageAudio(audioRef.current)));
-  /** Each FM track's Insert (#5359): a web effect on its sound, its own rack and pump beside the instruments'. */
+  /** The tracks' stacks past an amp at the front (src/ui/stack-pump.ts), their web effects on a rack beside the instruments'. */
   const [fxRack] = useState(() => pageRack(() => pageAudio(audioRef.current), "effect"));
-  const fxPump = useRef<PluginPump | null>(null);
+  const stacks = useRef<StackPump | null>(null);
   /** The loudest of the last slice each plugin track sent the sesh (the probe's `line`). */
   const linePeaks = useRef(new Map<number, number>());
   const plugins = usePlugins(audio ? pump.current : null);
-  const effects = usePlugins(audio ? fxPump.current : null);
+  useStacks(audio ? stacks.current : null);
+  const machineLoad = useCallback(() => {
+    if (!audioRef.current) return null;
+    const m = stacks.current?.meter() ?? { load: 0, misses: 0 }, t = lastTick();
+    return { load: m.load + t.load, misses: m.misses + t.ampMisses };
+  }, []);
   const transportOn = useTick((t) => t.playing || t.countIn > 0);
   const counting = useTick((t) => (t.countIn > 0 ? Math.ceil(t.countIn) : 0));
 
@@ -542,12 +549,11 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
         for (const c of changes) plug = withValue(plug, c.id, c.value);
         commit({ t: "plugin", track, plugin: plug }, { group: `plugEd:${track}` });
       }, webRack);
-      fxPump.current = new PluginPump((m, tr) => a.send(m, tr), a.ctx.sampleRate, undefined, (track, changes) => {
-        let fx = proj.current.tracks[track]?.insert;
-        if (!fx) return;
-        for (const c of changes) fx = withValue(fx, c.id, c.value);
-        commit({ t: "insert", track, insert: fx }, { group: `fxEd:${track}` });
-      }, fxRack, "insert");
+      stacks.current = pageStacks(a, fxRack, ampWorkletUrl, (track, id, changes) => {
+        const d = proj.current.tracks[track]?.stack?.find((x) => x.id === id);
+        if (d?.kind !== "web") return;
+        commit({ t: "device", track, device: { ...d, plugin: changes.reduce((p, c) => withValue(p, c.id, c.value), d.plugin) } }, { group: `fxEd:${track}:${id}` });
+      });
       // others' guitars and plugin tracks come as Opus where this browser has WebCodecs, and yours go out that way
       const opus = await webOpus();
       if (opus) { far.decodeWith(opus.decoder); opusEncoder.current = opus.encoder; }
@@ -589,7 +595,7 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
   // played some other way (Space, the transport's Play, the room): the first-try card has done its job
   useEffect(() => { if (transportOn && audio && !tried) markTried(); }, [transportOn]);
   // each plugin track's plugin, started, stopped and its sliders sent on as the groove changes
-  useEffect(() => { pump.current?.sync(project); fxPump.current?.sync(project); }, [audio, project]);
+  useEffect(() => { pump.current?.sync(project); stacks.current?.sync(project); }, [audio, project]);
   // what you hear: your own master, under the room's (the remote's master fader, src/remote/)
   useEffect(() => { audio?.send({ t: "master", gain: dbToGain(masterDb) * roomGain(project) }); }, [audio, masterDb, project.master]);
 
@@ -624,7 +630,7 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
         quick: quickRef.current, bars: proj.current.bars, song: proj.current.song ?? null, bpm: proj.current.bpm, recording: live.current.recording, armed: armedRef.current, perfArmed: live.current.perfArmed,
         tracks: proj.current.tracks.map((tr, i) => {
           const shown = (p: TrackPlugin, s: PluginShown | undefined) => ({ name: p.name, path: p.path, web: !!p.web, starting: s?.starting ?? true, error: s?.error ?? null, site: s?.site ?? null, sliders: (s?.params ?? []).map((q) => ({ name: q.name, value: q.value })) });
-          return { name: tr.name, mute: tr.mute, level: tr.params[P.GAIN], notes: tr.notes.length, moves: (tr.auto ?? []).map((l) => ({ i: l.i, pts: l.pts.length })),take: clipsOf(tr)[0] ? { beat: clipsOf(tr)[0].beat, seconds: clipsOf(tr)[0].frames / TAKE_RATE } : null, clips: clipsOf(tr), plays: tr.voiceless ? "none" : tr.plugin ? shown(tr.plugin, pump.current?.state.get(i)) : "fm", insert: tr.insert ? shown(tr.insert, fxPump.current?.state.get(i)) : null };
+          return { name: tr.name, mute: tr.mute, level: tr.params[P.GAIN], notes: tr.notes.length, moves: (tr.auto ?? []).map((l) => ({ i: l.i, pts: l.pts.length })),take: clipsOf(tr)[0] ? { beat: clipsOf(tr)[0].beat, seconds: clipsOf(tr)[0].frames / TAKE_RATE } : null, clips: clipsOf(tr), plays: tr.voiceless ? "none" : tr.plugin ? shown(tr.plugin, pump.current?.state.get(i)) : "fm", stack: (tr.stack ?? []).map((d) => ({ id: d.id, on: d.on, name: d.kind === "amp" ? d.amp.amp : d.plugin.name, kind: d.kind, starting: stacks.current?.of(i, d.id)?.starting ?? false, error: stacks.current?.of(i, d.id)?.error ?? null, sliders: (stacks.current?.of(i, d.id)?.params ?? []).map((q) => ({ name: q.name, value: q.value })) })), joined: stacks.current?.joined(i) ?? [] };
         }),
       }),
       start: startAudio,
@@ -633,7 +639,10 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
       // the editors' view window, as the zoom and scroll set it (clamped to the loop)
       view: (from: number, span: number) => changeView(() => ({ from, span })),
       plays: (track: number, plugin: TrackPlugin | null) => commit({ t: "plugin", track, plugin }),
-      insert: (track: number, insert: TrackPlugin | null) => commit({ t: "insert", track, insert }),
+      // a device onto a track's stack (or as it now is, by its id), at a place; null takes the one with that id off
+      device: (track: number, device: StackDevice, at?: number) => commit({ t: "device", track, device, ...(at === undefined ? {} : { at }) }),
+      undevice: (track: number, id: string) => commit({ t: "undevice", track, id }),
+      load: machineLoad,
       mute: (track: number, mute: boolean) => deskNow.current.mute(track, mute),
       // the editor toolbar's actions (desk-tools.ts), the same functions its buttons, the palette and WebMCP call
       desk: () => deskNow.current,
@@ -650,7 +659,7 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
       shape: (track: number, bands: EqDoc) => commit({ t: "eq", track, bands }),
       // audio onto a track at a beat, as a recording lands (the clip lane then shows it)
       land: (track: number, beat: number, pcm: Float32Array, rate: number) => landTake(track, beat, pcm, rate),
-      trust: (track: number) => { pump.current?.trust(track, proj.current); fxPump.current?.trust(track, proj.current); },
+      trust: (track: number) => { pump.current?.trust(track, proj.current); for (const d of proj.current.tracks[track]?.stack ?? []) stacks.current?.trust(track, d.id); },
       // the sesh's live line for one plugin track, as going online turns it on; `state().line` is what it last sent
       line: (track: number, on: boolean) => { linePeaks.current.delete(track); send({ t: "pluginSend", track, on, web: !!proj.current.tracks[track]?.plugin?.web }); },
       // a bounce of one web plugin track holding a key for half of `seconds`: the loudest it got, or why it couldn't
@@ -1059,7 +1068,7 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
     // a plugin track's sound comes from the desktop host, which has the plugin; one it can't play is named below
     const frames = bounceFrames(p, sr, secs);
     const { sound, missed } = await bouncePlugins(p, sr, frames, undefined, webRack, fxRack);
-    // an FM track's web effect (#5551): its sound rendered first, then through a copy of the effect, then the mix with it
+    // a track's stack: its sound rendered first, then through a copy of each device, then the mix with it
     const tap = new Map<number, Float32Array>();
     const ins = await bounceInserts(p, sr, frames, async () => { await render({ tap }); return tap; }, fxRack);
     return { pcm: await render({ back: (t) => ins.back.get(t) }), missed: [...missed, ...ins.missed] };
@@ -1140,14 +1149,12 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
 
   const windowed = (tr: TrackDoc) => windowNotes(tr.notes, win);
   const color = trackColor(selected);
-  // a track's Insert: an FM track's, or a web plugin track's (#5551), the effect's pick and then its sliders
-  const insertPick = <TrackSound slot="insert" track={t} choices={effectChoices} onPlugin={(insert) => commit({ t: "insert", track: selected, insert })} />;
-  const insertPanel = (
-    <InsertPanel track={t} color={color} shown={effects.get(selected)}
-      onValue={(id, v) => { if (t.insert) commit({ t: "insert", track: selected, insert: withValue(t.insert, id, v) }, { group: `fx:${selected}:${id}` }); }}
-      onEditor={() => fxPump.current?.openEditor(selected, `${t.name} · ${t.insert?.name ?? ""}`) ?? Promise.resolve("start the sound first")}
-      onTrust={() => fxPump.current?.trust(selected, proj.current)} />
-  );
+  const stackActs: StackActs = {
+    device: (device, o) => commit({ t: "device", track: selected, device, ...(o?.at === undefined ? {} : { at: o.at }) }, o?.group ? { group: `stack:${selected}:${o.group}` } : {}),
+    remove: (id) => commit({ t: "undevice", track: selected, id }),
+    trust: (id) => stacks.current?.trust(selected, id),
+    editor: (id, title) => stacks.current?.openEditor(selected, id, title) ?? Promise.resolve("start the sound first"),
+  };
   // a voice or a plugin, or no instrument: one undo step either way
   const trackSound = <TrackSound track={t} choices={pluginChoices}
     onPlugin={(plugin) => { const group = `sound:${performance.now()}`; if (t.voiceless) commit({ t: "voiceless", track: selected, on: false }, { group }); commit({ t: "plugin", track: selected, plugin }, { group }); }}
@@ -1184,32 +1191,29 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
           </label>
         </div>
       );
-      case "sound": return t.plugin ? (<>
-        <PluginPanel track={t} color={color} shown={plugins.get(selected)} duck={{ names: project.tracks.map((x) => x.name), self: selected }} head={t.plugin.web ? <>{trackSound}{insertPick}</> : trackSound}
+      case "sound": return t.plugin ? (
+        <PluginPanel track={t} color={color} shown={plugins.get(selected)} duck={{ names: project.tracks.map((x) => x.name), self: selected }} head={trackSound}
           onValue={(id, v) => { if (t.plugin) commit({ t: "plugin", track: selected, plugin: withValue(t.plugin, id, v) }, { group: `plug:${selected}:${id}` }); }}
           onParam={(i, v) => commit({ t: "param", track: selected, i, v }, { group: `p:${selected}:${i}` })}
           onEditor={() => pump.current?.openEditor(selected, `${t.name} · ${t.plugin?.name ?? ""}`) ?? Promise.resolve("start the sound first")}
           onTrust={() => pump.current?.trust(selected, proj.current)} />
-        {t.plugin.web && insertPanel}</>
-      ) : (<>
-        <PatchEditor track={t} color={color} duck={{ names: project.tracks.map((x) => x.name), self: selected }} head={<>{trackSound}{insertPick}</>}
+      ) : (
+        <PatchEditor track={t} color={color} duck={{ names: project.tracks.map((x) => x.name), self: selected }} head={trackSound}
           onSound={(s) => commit({ t: "replace", project: { ...project, tracks: project.tracks.map((x, i) => (i === selected ? { ...x, params: loadSound(x.params, s) } : x)) } })}
           onParam={(i, v) => commit({ t: "param", track: selected, i, v }, { group: `p:${selected}:${i}` })}
           onRandom={() => commit({ t: "replace", project: { ...project, tracks: project.tracks.map((x, i) => (i === selected ? { ...x, params: randomPatch(x.kind, x.params) } : x)) } })}
           onReset={() => commit({ t: "replace", project: { ...project, tracks: project.tracks.map((x, i) => (i === selected ? { ...x, params: KIT[i].params.slice() } : x)) } })}
-          onAudition={() => audition(selected)} />
-        {insertPanel}</>);
+          onAudition={() => audition(selected)} />);
       case "engines": return <Bench project={project} wasm={fetchWasm} />;
       case "desk": return (
         <DeskPanel project={project} players={deskPlayers} cabled={aux2.label} onOps={(ops, group) => { for (const o of ops) commit(o, { group: group ?? "desk" }); }}
           sampleRate={audio?.ctx.sampleRate ?? 48000} analyser={audio?.analyser ?? null} heard={audio?.heard ?? null} onShape={setDeskShape} />
       );
       case "amp": return (
-        <AmpPanel name={t.name} amp={t.amp} onChange={(amp, group) => commit({ t: "amp", track: selected, amp }, group ? { group } : {})}
+        <StackPanel key={selected} track={t} color={color} effects={effectChoices} shown={(id) => stacks.current?.of(selected, id)} load={machineLoad} acts={stackActs}
           armed={armed === selected} monitor={monitor && armed === selected}
           onMonitor={(on) => { setMonitor(on); audio?.send({ t: "monitor", on }); }}
-          roundTripMs={audio && armed !== null ? (inLatency(audio) + (audio.ctx.outputLatency || 0)) * 1000 : null}
-          misses={ampMisses} />
+          roundTripMs={audio && armed !== null ? (inLatency(audio) + (audio.ctx.outputLatency || 0)) * 1000 : null} />
       );
       case "shape": {
         // every Shape on the desk: the master's (it listens and automates), each track's, each player's, each return's
