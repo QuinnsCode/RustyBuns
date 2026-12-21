@@ -215,11 +215,11 @@ export default {
       return lobby().fetch("https://lobby/signup", { method: "POST", body: (await req.text()).slice(0, 4096) });
     }
     if ((url.pathname === "/signups" || url.pathname === "/usage") && req.method === "GET") {
-      // the sign-up lists (?list=paid for the paid waitlist) and the live sets' usage, for the owner's token only
+      // the sign-up lists (?list=paid for the paid waitlist, ?list=learn for who wants the lessons, &wants for a count of what) and the live sets' usage, for the owner's token only
       const given = req.headers.get("Authorization")?.replace(/^Bearer /, "") ?? "";
       if (!env.SIGNUPS_TOKEN || !(await sameToken(given, env.SIGNUPS_TOKEN))) return new Response("not found", { status: 404 });
       const list = url.searchParams.get("list");
-      return lobby().fetch(`https://lobby${url.pathname}${url.pathname === "/signups" && list ? `?list=${encodeURIComponent(list.slice(0, 16))}` : ""}`);
+      return lobby().fetch(`https://lobby${url.pathname}${url.pathname === "/signups" && list ? `?list=${encodeURIComponent(list.slice(0, 16))}${url.searchParams.has("wants") ? "&wants" : ""}` : ""}`);
     }
     return env.ASSETS.fetch(req);
   },

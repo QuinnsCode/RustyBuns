@@ -37,9 +37,11 @@
 Learn's card that starts it: 13 at the gear wall (the four on the guitar rig in the gear room, signed out:
 `/studio.html?lesson=guitar`, `signal`, `gain`, `safe`; then `/jam.html?lesson=pa`, `plugs`, `rack`, `voice`, `subs`: a room of your own
 with no form, and Enter puts the lesson's card up; then `/studio.html?lesson=wall`, `split`, `loop`, `sheet`) and five on the tools' own pages (`?lesson=amp`, `build`, `beat`, `mix`,
-`plan`). **First lesson** is the guitar one. The first lesson of each Learn path is free; the rest open to an account with the role
-`learn` or `alpha` for FM DAW on eqosys's People tab (`src/lesson-lock.ts`). A locked one's link goes to `/learn.html?lesson=<id>`,
-which says so. The dev server has every lesson open. Every step is Simplified Technical English at high-school level: one action,
+`plan`). **First lesson** is the guitar one. Anyone may look inside three lessons of their choice, half the steps of each, counted in
+their browser (`src/lesson-lock.ts`); then a card (`src/ask-lessons.ts`) asks what they want to learn and for an email. Every
+lesson opens whole to an account with the role `learn` or `alpha` for FM DAW on eqosys's People tab. Read who asked with
+`curl -H "Authorization: Bearer $TOKEN" "<site>/signups?list=learn"` (add `&wants` for how many people want each topic); `$TOKEN` is the
+`SIGNUPS_TOKEN` secret, and without it nobody can read the list. The dev server has every lesson open. Every step is Simplified Technical English at high-school level: one action,
 short, a term explained the first time. A lesson's card opens on "Lesson n of 18. You will learn" (until a step goes
 green) and ends on "You can now" and a link to the next lesson; finishing one ticks it on Learn's card, kept in this
 browser (`src/lessons-done.ts`, read through a guard). Learn's card ends on the course plan for teachers,

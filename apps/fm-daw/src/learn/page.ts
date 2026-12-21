@@ -9,7 +9,8 @@ import { check, oneOf } from "@rustybuns/util/guard";
 import { mountPalette } from "@rustybuns/util/palette";
 import { learnDone, markLessonDone } from "../lessons-done.ts";
 import { DOOR, ICON, iconSvg, learnPathOf, LESSONS, type Lesson } from "../paths.ts";
-import { lessonOpen, LOCK, LOCKED_SAY, roles, rolesFrom } from "../lesson-lock.ts";
+import { askForLessons } from "../ask-lessons.ts";
+import { lessonDoor, roles, taste, tasteSteps, whoHere } from "../lesson-lock.ts";
 import { conceptHref, type ConceptLesson, type ConceptPath, type LessonHead } from "./concept.ts";
 import type { ExploreLesson } from "./explore.ts";
 import { CONCEPT_HEADS, EXPLORE_HEADS } from "./heads.ts";
@@ -45,8 +46,17 @@ const headOf = (id: string) => CONCEPT_HEADS.find((h) => h.id === id) ?? null;
 // ---- figures: loaded when on screen, freed when off (figure-host.ts) ----
 const { figure, live } = figureHosts();
 
+// ---- a look inside (lesson-lock.ts): the first half of the steps, the next one fading, then the card that asks ----
+/** The steps a look shows: the first half, and the one after them, fading. */
+const lookAt = <T>(steps: readonly T[]) => steps.slice(0, tasteSteps(steps.length) + 1);
+function lookEnds(ol: HTMLElement, l: { id: string; path: string }, main: HTMLElement): HTMLElement {
+  if (ol.childElementCount > 1) { const last = ol.lastElementChild!; last.classList.add("lc-fades"); last.setAttribute("inert", ""); }
+  main.append(askForLessons(l.id, l.path.startsWith("explore-") ? "kids" : l.path, true));
+  return main;
+}
+
 // ---- the lesson ----
-function draw(l: ConceptLesson): HTMLElement {
+function draw(l: ConceptLesson, look: boolean): HTMLElement {
   const main = el("main", "lc");
   main.dataset.lesson = l.id;
   const head = header(l.path, l.minutes, l.title);
@@ -56,7 +66,7 @@ function draw(l: ConceptLesson): HTMLElement {
   wonder.append(figure(l.wonder.figure, "lc-big"), el("p", "lc-wonder-say", l.wonder.say));
 
   const steps = section("steps", "In plain words"), ol = el("ol");
-  for (const s of l.steps) {
+  for (const s of look ? lookAt(l.steps) : l.steps) {
     const li = el("li");
     li.append(el("p", undefined, s.say));
     if (s.term) li.append(termOf(s.term));
@@ -64,6 +74,7 @@ function draw(l: ConceptLesson): HTMLElement {
     ol.append(li);
   }
   steps.append(ol);
+  if (look) { main.append(head, wonder, steps); return lookEnds(ol, l, main); }
 
   const maths = section("maths", "The maths");
   for (const m of l.maths) maths.append(el("p", undefined, m.say), formula(m.formula));
@@ -144,7 +155,7 @@ function termOf(term: { word: string; means: string }): HTMLElement {
 }
 
 // ---- an Explore lesson (explore.ts): the toy, short steps each with a picture, Try it, and its real version ----
-function drawExplore(l: ExploreLesson): HTMLElement {
+function drawExplore(l: ExploreLesson, look: boolean): HTMLElement {
   const main = el("main", "lc lc-explore");
   main.dataset.lesson = l.id;
   main.dataset.level = "explore";
@@ -154,7 +165,7 @@ function drawExplore(l: ExploreLesson): HTMLElement {
   toy.append(figure(l.toy.figure, "lc-big"), el("p", "lc-wonder-say", l.toy.say));
 
   const steps = section("steps", "Step by step"), ol = el("ol");
-  for (const s of l.steps) {
+  for (const s of look ? lookAt(l.steps) : l.steps) {
     const li = el("li");
     li.append(el("p", undefined, s.say));
     if (s.term) li.append(termOf(s.term));
@@ -163,6 +174,7 @@ function drawExplore(l: ExploreLesson): HTMLElement {
     ol.append(li);
   }
   steps.append(ol);
+  if (look) { main.append(header(l.path, l.minutes, l.title), toy, steps); return lookEnds(ol, l, main); }
 
   const tryS = section("try", "Try it"), go = el("a", "lc-go");
   go.href = l.tryIt.href; go.append(icon(WRENCH), "Open it");
@@ -215,27 +227,22 @@ function failed(h: Head): HTMLElement {
 
 /** A lesson that isn't open to whoever is here (lesson-lock.ts): what it teaches, and the ways on. */
 function lockedCard(l: { id: string; minutes: number; title: string; does: string }, path: string): HTMLElement {
-  const main = el("main", "lc lc-locked"), row = el("div", "lc-failed-row"), say = el("p", "lc-failed-say"), back = el("a", "lc-go");
+  const main = el("main", "lc lc-locked"), row = el("div", "lc-failed-row"), back = el("a", "lc-go");
   main.dataset.lesson = l.id;
-  say.append(icon(LOCK), ` ${LOCKED_SAY}`);
   back.href = DOOR; back.append(icon(BACK), "Back to Learn");
   row.append(back);
-  main.append(header(path, l.minutes, l.title), el("p", undefined, l.does), say, el("p", undefined, "Do you have access? Sign in from the front page, then open this lesson again."), row);
+  main.append(header(path, l.minutes, l.title), el("p", undefined, l.does), askForLessons(l.id, path.startsWith("explore-") ? "kids" : path, false), row);
   return main;
 }
-/** Whether whoever is on this page may open `id`: a free lesson at once, any other once the sign-in is back. */
-async function mayOpen(id: string): Promise<boolean> {
-  if (lessonOpen(id, roles())) return true;
-  const [{ eqosys }, { APP, EQOSYS, SIGN_IN_FROM }] = await Promise.all([import("@rustybuns/util/eqosys"), import("../account.ts")]);
-  return lessonOpen(id, await rolesFrom(eqosys({ app: APP, url: EQOSYS, from: SIGN_IN_FROM, prefix: "qollab-studio" })));
-}
+/** What whoever is on this page gets of `id`, once the sign-in is back. */
+const doorOf = async (id: string) => lessonDoor(id, roles() ?? await whoHere());
 
 const asked = check(oneOf([...CONCEPT_HEADS, ...EXPLORE_HEADS].map((h) => h.id)), new URLSearchParams(location.search).get("lesson"));
 const conceptHead = CONCEPT_HEADS.find((h) => h.id === asked), youngHead = EXPLORE_HEADS.find((h) => h.id === asked);
 const asHead = conceptHead ?? youngHead ?? null;
 // a lesson on the gear or a tool comes here only while it looks locked (lesson-lock.ts lessonHref): open, it goes on to its own page
 const course: Lesson | null = LESSONS.find((l) => l.id === new URLSearchParams(location.search).get("lesson")) ?? null;
-let concept: ConceptLesson | null = null, young: ExploreLesson | null = null, broke = false, ready = false, locked = false;
+let concept: ConceptLesson | null = null, young: ExploreLesson | null = null, broke = false, ready = false, locked = false, look = false;
 const shown = asHead ? frame(asHead) : course ? el("main", "lc") : missing();
 document.body.append(shown);
 if (asHead) document.title = `${asHead.title} · Qollab Studio Learn`;
@@ -254,6 +261,8 @@ const state = () => {
     ready,
     failed: broke,
     locked,
+    // a free look: half the steps, then the card that asks (lesson-lock.ts)
+    look,
     still,
   };
 };
@@ -266,10 +275,11 @@ addCommands([
 mountPalette({ button: true, placeholder: "Lesson…" });
 
 // only the asked lesson's body loads, from its own file (#7441), into the frame drawn above
-const target = asHead ?? course;
-if (target && !(await mayOpen(target.id))) {
+const target = asHead ?? course, door = target ? await doorOf(target.id) : "open";
+if (door === "locked") {
   locked = true;
   shown.replaceWith(asHead ? lockedCard(asHead, asHead.path) : lockedCard({ ...course!, title: course!.name }, "setup"));
 } else if (course && !asHead) location.replace(course.href);
-const body = locked ? null : conceptHead ? conceptHead.body().then((l) => draw(concept = l)) : youngHead ? youngHead.body().then((l) => drawExplore(young = l)) : null;
+else if (target && door === "taste") { look = true; taste(target.id); }
+const body = locked ? null : conceptHead ? conceptHead.body().then((l) => draw(concept = l, look)) : youngHead ? youngHead.body().then((l) => drawExplore(young = l, look)) : null;
 if (body && asHead) { shown.replaceWith(await body.catch(() => { broke = true; return failed(asHead); })); ready = !broke; }
