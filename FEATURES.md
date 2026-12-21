@@ -1225,6 +1225,19 @@ For someone who wants only the DAW. QDAW's Start card asks what you play: **Guit
 
 </details>
 
+### QDAW: stack as many amps and effects as you like
+
+Every QDAW track has a **Stack**: amps and effects in a row, in any order, with no limit. Press **+** in any gap to add QAmps or a web plugin, before the amp, after it, or between two amps. Switch one off, move it, open it for its knobs, or take it off. A meter shows how hard your computer is working. It warns you past 100%, and still lets you add more.
+
+<details><summary>More</summary>
+
+- Notes, recorded audio and your live guitar all go through the stack, and a bounce plays it in the same order.
+- Projects saved with one amp or one effect on a track open with it already in the stack.
+- Not yet: a desktop plugin's own sound (CLAP, VST3, Audio Units) skips the stack, and the 3D studio plays only the first amp in it.
+- Built in `apps/fm-daw/src/stack.ts`, `src/ui/stack-pump.ts` and `src/ui/StackPanel.tsx`; the journey test is `apps/fm-daw/test/stack-journey.test.ts`.
+
+</details>
+
 ### QDAW: Perform, in three layers
 
 Perform plays many tracks at once, and each control sits where it acts. On top, one stutter for the whole song, with its V B N M keys printed. Then a card per track: a pad labelled Wobble (up) and Bright (across), four studio knobs with their values, and a stutter for that track alone. At the bottom, a strip named for the selected track: a spring bend wheel, the wobble rate, the moves Rec kept and MIDI learn.

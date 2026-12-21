@@ -151,14 +151,14 @@ catalog and the gear package's checkers. The Speakers stop is `wire-a-stack`, in
 1. Open `/`, press Space: a beat plays.
 2. Play notes on the keyboard, press R to record, draw in the piano roll.
 3. Bring sound in: Record audio (a mic or a guitar), Record MIDI, Import audio, Import MIDI, or drop a file.
-4. Shape it: the Mixer, Shape (EQ), the Amp insert (Q Amp on a track), web and native plugins (CLAP, Audio Units).
+4. Shape it: the Mixer, Shape (EQ), the Stack (any number of amps and web
+   effects on a track), web and native plugins (CLAP, Audio Units).
 5. Bounce it to a file.
 
 **Works today:** all five steps ([README: Use it](README.md#use-it), [Play](README.md#play)).
 
 **Missing** ([README: Next](README.md#next), [Known limits](README.md#known-limits)): song mode (chain patterns
-into a whole song), a sidechain from the kick, drawing automation by hand, input monitoring, MIDI clock. The synth
-voices can't go through the Amp insert yet ([CIRCUITS.md: Next](CIRCUITS.md#next)).
+into a whole song), a sidechain from the kick, drawing automation by hand, input monitoring, MIDI clock.
 
 ## 3. EVENT: Live Show
 

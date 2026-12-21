@@ -35,6 +35,7 @@ import { mountSettings, row, studioLine } from "./settings.ts";
 import { cardTabs } from "./card-tabs.ts";
 import { apply, loopBeats, roomGain, TOPS, type Live, type Op, type Project, type Tops } from "../project.ts";
 import { newProject } from "../presets.ts";
+import { stackAmp } from "../stack.ts";
 import { AudioOut, CALL_SENDS, START_DB, dbToGain } from "../ui/audio.ts";
 import { startMidi } from "../ui/input.ts";
 import { DeskFeed, loadMsg, type HeardPlayer } from "../ui/load.ts";
@@ -900,10 +901,10 @@ function hearGuitars() {
   // a guitar cabled through the gear wall to a cab plays through that chain, from the cab, for everyone in the sesh
   const rig = atWall.rig();
   if (myGuitar !== null && onBoard && myInput === "guitar") { guitars.set("me", boardSettings(myBoard)); guitars.place("me", jam.me.x, jam.me.z); }
-  else if (myGuitar !== null) { guitars.set("me", rig?.settings ?? guitarSettings(project.tracks[myGuitar]?.amp)); if (rig) guitars.place("me", ...rig.at); }
+  else if (myGuitar !== null) { guitars.set("me", rig?.settings ?? guitarSettings(stackAmp(project.tracks[myGuitar]))); if (rig) guitars.place("me", ...rig.at); }
   for (const [peer, track] of plugged) {
     const o = jam.others.get(peer), own = peerBoards.get(peer), wall = own ? null : rig;
-    guitars.set(peer, own ? boardSettings(own) : wall?.settings ?? guitarSettings(project.tracks[track]?.amp));
+    guitars.set(peer, own ? boardSettings(own) : wall?.settings ?? guitarSettings(stackAmp(project.tracks[track])));
     // a loop late or at the desk their guitar comes in stamped slices (the audio thread plays it); the call is for "now"
     guitars.level(peer, callLevel(peer));
     if (wall) guitars.place(peer, ...wall.at); else if (o) guitars.place(peer, o.at[0], o.at[1]);

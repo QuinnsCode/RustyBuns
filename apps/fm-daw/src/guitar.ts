@@ -13,6 +13,7 @@ import { arr, check, int, obj, oneOf, opt, str, type Guard, type Of } from "@rus
 import { TRACKS } from "./engine/params.ts";
 import type { Project } from "./project.ts";
 import { TrackAmp } from "./amp/track-amp.ts";
+import { stackAmp } from "./stack.ts";
 import type { AmpSettings } from "./amp/messages.ts";
 import { DEFAULT_MIC } from "@rustybuns/gear/circuit";
 import { BACK_GAIN, type BoardRig } from "./amp/board-rig.ts";
@@ -83,8 +84,8 @@ export const GUITAR_TRACK = int(-1, TRACKS - 1);
  * else the first track with an amp in the groove, else none (-1: straight in, heard dry).
  */
 export function guitarTrack(p: Project, seatTrack: number): number {
-  if (seatTrack >= 0 && p.tracks[seatTrack]?.amp) return seatTrack;
-  return p.tracks.findIndex((t) => !!t.amp);
+  if (seatTrack >= 0 && stackAmp(p.tracks[seatTrack])) return seatTrack;
+  return p.tracks.findIndex((t) => !!stackAmp(t));
 }
 
 /** What goes into your audio input: a guitar, or (standing in the vocal booth) a mic. Both travel the same way. */
