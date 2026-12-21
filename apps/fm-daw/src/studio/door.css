@@ -72,7 +72,8 @@
 #menu:has(> #door-room:not([hidden])) > h1 { display: none; }
 #menu .entry { min-height: 0; display: flex; flex-direction: column; gap: 14px; }
 #menu .entry > * { flex: none; }
-#menu .entry h2 { margin: 0; padding-bottom: 14px; border-bottom: 1px solid rgba(var(--tint), 0.14); font: 700 34px/1.1 var(--qs-head), sans-serif; letter-spacing: 0.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* a made-up room name (lucky-violet-fox) breaks at its hyphens onto a second line on a phone, not cut off */
+#menu .entry h2 { margin: 0; padding-bottom: 14px; border-bottom: 1px solid rgba(var(--tint), 0.14); font: 700 34px/1.1 var(--qs-head), sans-serif; letter-spacing: 0.01em; overflow-wrap: anywhere; }
 #menu .entry svg { flex: none; }
 #menu .entry-tabs { display: flex; align-items: center; gap: 8px; }
 #menu .entry-tabs kbd { display: none; flex: none; padding: 3px 6px; border-radius: 6px; border: 1px solid rgba(var(--tint), 0.24); color: var(--soft); font: 600 12px var(--qs-body), sans-serif; }

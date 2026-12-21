@@ -1,4 +1,4 @@
-// The studio builder (/rooms.html) is its view, full window: the build tools open from Add piece in a modal, and the
+// The studio builder (/rooms.html) is its view, full window: Add piece opens a shop of pieces whose picked one goes in hand, and the
 // panels (Event, Sound, Size, Room) open full page with a tab each and a sub-tab per section, at a laptop and a phone.
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, openTab, until as pageUntil } from "../../../scripts/chrome.ts";
@@ -23,7 +23,10 @@ for (const size of [{ w: 1440, h: 900 }, { w: 390, h: 844 }]) {
         const fills = Math.round(v.width) === innerWidth && Math.round(v.bottom) === innerHeight && v.top === bar;
         $("#open-build").click();
         const menuOpen = $("#build-menu").open;
-        $('#build-tools [data-tool="pa"]').click();
+        const shelves = [...document.querySelectorAll("#build-menu h4")].map((h) => h.textContent);
+        $('#build-menu [data-piece="decor-lamp"] .qs-shop-face').click();
+        const picked = $("#build-menu h3").textContent;
+        $("#build-menu .qs-shop-buy").click();
         const held = $("[data-drop-tool]")?.textContent ?? "", menuShut = !$("#build-menu").open;
         $("[data-drop-tool]").click();
         const putDown = !$("[data-drop-tool]");
@@ -34,9 +37,9 @@ for (const size of [{ w: 1440, h: 900 }, { w: 390, h: 844 }]) {
         $('#side-subs [data-sub="Versions"]').click();
         const shows = [...document.querySelectorAll("#party > section")].filter((s) => !s.hidden).map((s) => s.dataset.name);
         $("#side-shut").click();
-        return { fills, menuOpen, held, menuShut, putDown, big: sheet.width >= innerWidth * 0.7 && sheet.height >= innerHeight * 0.9, subs, shows, shut: !$("#side").open };
+        return { fills, menuOpen, shelves, picked, held, menuShut, putDown, big: sheet.width >= innerWidth * 0.7 && sheet.height >= innerHeight * 0.9, subs, shows, shut: !$("#side").open };
       })()`);
-      expect(seen).toEqual({ fills: true, menuOpen: true, held: "PA", menuShut: true, putDown: true, big: true,
+      expect(seen).toEqual({ fills: true, menuOpen: true, shelves: ["Build", "Instruments", "Furniture", "Speakers", "Materials"], picked: "Lamp", held: "Lamp", menuShut: true, putDown: true, big: true,
         subs: ["Party", "Scenes", "Who comes in", "Venue", "Versions"], shows: ["Versions"], shut: true });
     } finally { await tab.close(); }
   });

@@ -60,17 +60,8 @@
 @media (max-width: 640px) { #room-clock { top: calc(70px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); } }
 @media (max-width: 520px) { .qs-panel { padding: 12px; } .qs-panel .qs-tile, .qs-panel #sources-open.qs-tile, .qs-panel #desk-open.qs-tile, .qs-panel #decks-open.qs-tile { width: 60px; height: 56px; } }
 
-/* the panels over the room: Add (its shop is add-panel.css) and a video screen's */
-.qs-add { position: fixed; z-index: 40; left: 50%; top: 50%; transform: translate(-50%, -50%); box-sizing: border-box; width: min(640px, calc(100vw - 20px)); max-height: calc(100dvh - 40px);
-  overflow: auto; padding: 16px; border-radius: 18px; background: var(--qs-panel); color: var(--qs-text); box-shadow: inset 0 0 0 1px var(--qs-line), 0 18px 48px rgb(0 0 0 / .35); font: 500 14px var(--q-thin, sans-serif); }
-.qs-add[hidden] { display: none; }
-.qs-add-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
-.qs-add h2 { margin: 0; font: 700 18px var(--q-thick, sans-serif); }
-.qs-add button { cursor: pointer; font: inherit; color: inherit; border: 0; }
-.qs-add-close { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--qs-bg); box-shadow: inset 0 0 0 1px var(--qs-line); }
-.qs-add-close:is(:hover, :focus-visible) { box-shadow: inset 0 0 0 2px var(--qs-main); outline: none; }
 /* a video screen's panel (video-screen.ts, #7569): paste a link, then play or pause it for everyone */
-.qs-video { width: min(480px, calc(100vw - 20px)); top: auto; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); } /* low, so the screen stays in sight */
+.qs-add.qs-video { width: min(480px, calc(100vw - 20px)); top: auto; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); } /* low, so the screen stays in sight */
 .qs-video-form { display: flex; gap: 8px; }
 .qs-video-form input { flex: 1; min-width: 0; height: 40px; padding: 0 12px; border-radius: 10px; border: 0; background: var(--qs-bg); color: inherit; font: inherit; box-shadow: inset 0 0 0 1px var(--qs-line); }
 .qs-video-form input:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--qs-main); }
@@ -80,8 +71,6 @@
 .qs-video-play[hidden] { display: none; }
 .qs-video-show:is(:hover, :focus-visible), .qs-video-play:is(:hover, :focus-visible) { box-shadow: inset 0 0 0 2px var(--qs-main); outline: none; }
 @media (max-width: 420px) { .qs-video-show span { display: none; } }
-.qs-add-said { min-height: 1.2em; margin: 10px 0 0; color: var(--qs-soft); }
-.qs-add-said.bad { color: var(--qs-main-text); }
 /* the one-time "add anything" card (#7531): low in the middle, clear of the dock */
 .qs-add-tip { position: fixed; z-index: 35; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); box-sizing: border-box; width: min(520px, calc(100vw - 32px)); display: flex; align-items: center; gap: 12px; padding: 12px 12px 12px 16px; border-radius: 16px; background: var(--qs-panel); color: var(--qs-text); box-shadow: inset 0 0 0 1px var(--qs-line), 0 18px 48px rgb(0 0 0 / .35); font: 500 14px var(--q-thin, sans-serif); }
 .qs-add-tip[hidden] { display: none; }
@@ -93,10 +82,9 @@
 .qs-add-tip .qs-add-close:is(:hover, :focus-visible), .qs-add-tip-go:focus-visible { box-shadow: inset 0 0 0 2px var(--qs-main); outline: none; }
 @media (pointer: coarse) { .qs-add-tip { bottom: calc(160px + env(safe-area-inset-bottom, 0px)); } }
 @media (max-width: 420px) { .qs-add-tip { flex-wrap: wrap; } .qs-add-tip-text { flex-basis: calc(100% - 80px); } .qs-add-tip-go { margin-left: 30px; } }
-@media (max-width: 520px) { .qs-add { padding: 12px; } }
 /* the light look (#7616): the jam room's own panels follow it, like the start card over the room. The house roles turned
    to the You menu's paper (you-menu.ts); the 3D room and the shared bar (faces too) keep theirs. */
-:root[data-theme="light"] :is(.qs-add, .qs-add-tip, .qs-panel, #qs-dock) {
+:root[data-theme="light"] :is(.qs-add-tip, .qs-panel, #qs-dock) {
   --qs-panel: #fbfaf8; --qs-bg: #f1eee9; --qs-text: #1f2326; --qs-soft: #5d646a; --qs-line: #ddd6ce;
   --qs-main-text: color-mix(in srgb, var(--qs-main) 70%, #000); color-scheme: light; }
-:root[data-theme="light"] :is(.qs-add, .qs-add-tip) { box-shadow: inset 0 0 0 1px var(--qs-line), 0 18px 48px rgb(40 36 32 / .2); }
+:root[data-theme="light"] .qs-add-tip { box-shadow: inset 0 0 0 1px var(--qs-line), 0 18px 48px rgb(40 36 32 / .2); }

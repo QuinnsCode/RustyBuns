@@ -1,8 +1,8 @@
 /* The studio builder (/rooms.html). The page's colours are the house roles (brand.css; a person's scheme
    overrides them): graphite for the page, --qs-main (gold) on what is picked, pressed or on, --qs-main-text where words
    carry it, --qs-accent only on Stage Builder, the one thing to press now. The view fills the window under the shared
-   bar (shell.ts, --qs-under); everything else floats on it as buttons, and opens as a modal: Add piece the build
-   tools, the panels (Event, Sound, PA, Size, Room) one full-page sheet with a tab each and a sub-tab per section. */
+   bar (shell.ts, --qs-under); everything else floats on it as buttons, and opens as a modal: Add piece the shop
+   (piece-shop.css), the panels (Event, Sound, PA, Size, Room) one full-page sheet with a tab each and a sub-tab per section. */
 :root { --bg: var(--qs-bg); --ink: var(--qs-text); --dim: var(--qs-soft); --hot: var(--qs-main); --hot-text: var(--qs-main-text); --line: var(--qs-line); --card: var(--qs-panel);
   --booth: color-mix(in srgb, var(--qs-main) 16%, var(--qs-panel)); --floor: color-mix(in srgb, var(--qs-text) 5%, var(--qs-panel));
   --gear: var(--qs-main-text); --stack: color-mix(in srgb, var(--qs-main) 55%, var(--qs-text)); --sand: color-mix(in srgb, var(--qs-main) 55%, var(--qs-soft)); --prop: var(--qs-soft); }
@@ -29,18 +29,11 @@ html, body { height: 100%; overflow: hidden; }
 .tool.held svg:last-child { opacity: 0.7; }
 @media (max-width: 720px) { .top { right: 64px; } #panels .tool.wide span, .tool.wide.held span { display: none; } #panels .tool.wide { width: 44px; padding: 0; justify-content: center; } }
 
-/* the modals: Add piece (the build tools) and the panels' full-page sheet */
+/* the modals: the panels' full-page sheet, and Add piece's frame (its shop is piece-shop.css) */
 dialog { background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 16px; padding: 0; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5); }
 dialog::backdrop { background: rgba(0, 0, 0, 0.55); }
 .sheet-head { display: flex; gap: 10px; align-items: center; padding: 12px 14px; border-bottom: 1px solid var(--line); }
 .sheet-head h2 { margin: 0; flex: 1; color: var(--ink); }
-#build-menu { width: min(720px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); }
-#build-menu h3 { margin: 14px 16px 8px; font: 600 13px/1 var(--q-thin); letter-spacing: 0.06em; text-transform: uppercase; color: var(--dim); }
-#build-tools { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; padding: 0 16px 16px; }
-#build-tools .piece { width: auto; height: auto; padding: 12px; display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; align-items: center; justify-items: start; text-align: left; }
-#build-tools .piece svg { grid-row: span 2; width: 26px; height: 26px; }
-#build-tools .piece small { color: var(--dim); font-size: 12px; line-height: 1.3; }
-#build-tools .piece[aria-pressed="true"] small { color: inherit; }
 #side { width: calc(100vw - 24px); height: calc(100dvh - 24px); max-width: 1100px; max-height: none; }
 #side[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
 #side-tabs { flex: 1; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }

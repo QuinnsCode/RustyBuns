@@ -409,14 +409,17 @@ body:has(.lesson-ask.lesson-float) .sesh { margin-bottom: calc(46 * var(--u, 1px
 .quick-pick span { font-size: calc(.78 * var(--rem, 1rem)); opacity: .7; }
 .quick-pick:hover, .quick-pick:focus-visible, .quick-pick.first { border-color: var(--hot); }
 @media (max-width: 420px) { .quick-picks { grid-template-columns: minmax(0, 1fr); } .quick-pick { grid-template-columns: auto 1fr; justify-items: start; text-align: left; } .quick-pick span { grid-column: 2; } }
-.first-try { position: fixed; left: 50%; bottom: calc(16 * var(--u, 1px) + var(--km-h, 0px)); transform: translateX(-50%); width: min(calc(420 * var(--u, 1px)), calc(100vw - calc(24 * var(--u, 1px)))); display: grid; gap: calc(10 * var(--u, 1px)); padding: calc(18 * var(--u, 1px)) calc(20 * var(--u, 1px));
+.first-try { position: fixed; left: 50%; bottom: calc(44 * var(--u, 1px) + var(--km-h, 0px)); transform: translateX(-50%); width: min(calc(420 * var(--u, 1px)), calc(100vw - calc(24 * var(--u, 1px)))); display: grid; gap: calc(10 * var(--u, 1px)); padding: calc(18 * var(--u, 1px)) calc(20 * var(--u, 1px));
   background: var(--panel); border: 1px solid var(--edge); border-radius: calc(8 * var(--u, 1px)); box-shadow: 0 calc(12 * var(--u, 1px)) calc(40 * var(--u, 1px)) var(--shade); z-index: 9; }
 .first-try p { margin: 0; padding-right: calc(22 * var(--u, 1px)); }
-@media (pointer: coarse) { .first-try .keys-hint { display: none; } }
+/* a touch screen has no keys: the words about them go */
+@media (pointer: coarse) { :is(.first-try, .gate-card) .keys-hint { display: none; } }
+/* the floating lesson cap stands aside while the start gate is up, and on a phone while the start card is (it sat on their words) */
+body:has(.gate) :is(.lesson-ask, .lesson-menu).lesson-float { display: none; }
 /* with Perform open the start card sits top right over the editor, off the cards */
 @media (min-width: 761px) { body:has(.perform-view) .first-try { left: auto; right: calc(64 * var(--u, 1px)); top: calc(140 * var(--u, 1px)); bottom: auto; transform: none; } }
 .first-try .close { position: absolute; top: calc(6 * var(--u, 1px)); right: calc(6 * var(--u, 1px)); padding: calc(2 * var(--u, 1px)) calc(8 * var(--u, 1px)); font-size: calc(1.2 * var(--rem, 1rem)); }
-.play.big { font-size: calc(1.3 * var(--rem, 1rem)); padding: calc(16 * var(--u, 1px)); background: var(--ink); color: var(--panel); }
+.play.big { font-size: calc(1.3 * var(--rem, 1rem)); padding: calc(16 * var(--u, 1px)); }
 
 @media (max-width: 1100px) {
   .ops { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -705,4 +708,7 @@ body:has(.lesson-ask.lesson-float) .sesh { margin-bottom: calc(46 * var(--u, 1px
   body .lesson-menu.lesson-float { bottom: calc(calc(164 * var(--u, 1px)) + env(safe-area-inset-bottom)); }
   /* a rail popover (Feel and the rest) fills the bottom of a phone: the cap stands aside while one is open, not on its sliders */
   body:has(.pop:not(.pop-rec)) :is(.lesson-ask, .lesson-menu).lesson-float { display: none; }
+  body:has(.first-try) :is(.lesson-ask, .lesson-menu).lesson-float { display: none; }
+  /* the start card clears the panel bar and the rail, as the lesson cap does */
+  .first-try { bottom: calc(112 * var(--u, 1px) + env(safe-area-inset-bottom) + var(--km-h, 0px)); }
 }

@@ -30,8 +30,14 @@ export type TabId = (typeof TABS)[number];
 /** The tab you land on. "home" was News before there were tours, and what everyone kept without choosing: it reads as Tours. */
 const Land: Guard<TabId> = (v) => (v === "home" ? "tours" : oneOf(TABS)(v));
 /** The things to try on the Tours tab (src/tours.ts), here so the Worker checks a layout without the pages. */
-export const TOUR_IDS = ["daw", "decks", "world", "jam", "circuits", "lessons", "upload", "event", "festival"] as const;
+export const TOUR_IDS = ["daw", "decks", "world", "jam", "circuits", "lessons", "event", "festival", "model", "speaker", "board", "rack"] as const;
 export type TourId = (typeof TOUR_IDS)[number];
+const KeptTours = arr(oneOf([...TOUR_IDS, "upload"] as const), TOUR_IDS.length + 1, { drop: true });
+/** The tours ticked. "upload" was one tour, your own circuit and your own model both: a tick kept from it is a tick on each. */
+const Tours: Guard<TourId[]> = (v) => {
+  const kept = KeptTours(v);
+  return kept && [...new Set(kept.flatMap((t): TourId[] => (t === "upload" ? ["board", "model"] : [t])))];
+};
 /** How many places News keeps pinned. */
 export const PLACES_MAX = 12;
 /**
@@ -44,7 +50,7 @@ export type Place = Of<typeof Place>;
 export const Layout = obj({
   favorites: apps(APPS.length), recent: apps(RECENT_MAX), order: sections, folded: sections, icons: or(bool(), false),
   places: or(arr(Place, PLACES_MAX, { drop: true }), []), land: or(Land, "tours"),
-  tours: or(arr(oneOf(TOUR_IDS), TOUR_IDS.length, { drop: true }), []),
+  tours: or(Tours, []),
 });
 export type Layout = Of<typeof Layout>;
 /** The most characters a kept layout may take on the way in. */

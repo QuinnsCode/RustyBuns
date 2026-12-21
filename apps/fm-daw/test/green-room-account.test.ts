@@ -63,6 +63,8 @@ test("a body that isn't an app column is refused, and an unknown app is left out
   // one that landed on the old Home lands on the tours, with the rest of it kept; an unknown tour is left out
   const home = await put(ana, { ...FRESH, favorites: ["amps"], land: "home", tours: ["daw", "moon"] });
   expect([home.land, home.favorites, home.tours]).toEqual(["tours", ["amps"], ["daw"]]);
+  // the old "upload" tour, a circuit and a model in one, is two now: a tick on it is a tick on each
+  expect((await put(ana, { ...FRESH, tours: ["daw", "upload"] })).tours).toEqual(["daw", "board", "model"]);
   const kept = await put(ana, { ...FRESH, favorites: ["daw", "kazoo"], order: ["event", "music"] }); // "event" was a section once
   expect(kept.favorites).toEqual(["daw"]);
   expect(kept.order).toEqual(["music", "favorites", "recent", "learn", "sandbox", "circuits"]); // every section once, the missing ones after

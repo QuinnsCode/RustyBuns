@@ -126,18 +126,22 @@
 .qs-pm-extra { display: flex; flex-wrap: wrap; align-items: center; gap: var(--qs-gap); }
 .qs-pm-extra:not(:has(.qs-slot:not(:empty))) { display: none; }
 .qs-pm-extra .qs-tools:empty { display: none; }
-.qs-candies { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.qs-panel .candy { min-height: 62px; padding: 8px 10px; }
-.qs-panel .candy-does { position: absolute; right: 10px; bottom: 8px; margin: 0; }
-.qs-panel .candy[aria-current] { box-shadow: inset 0 0 0 2px var(--qs-main); }
-.qs-pm-more { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-.qs-pm-more a, .qs-pm-foot > * { box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 10px; border: 0; border-radius: var(--qs-r);
-  background: var(--qs-bg); color: var(--qs-text); box-shadow: inset 0 0 0 1px var(--qs-line); font: inherit; text-decoration: none; white-space: nowrap; cursor: pointer; }
-.qs-pm-more a[aria-current] { box-shadow: inset 0 0 0 2px var(--qs-main); }
-.qs-pm-more a:not([aria-current]):hover, .qs-pm-foot > :hover { box-shadow: inset 0 0 0 1px var(--qs-soft); }
-.qs-pm-foot { flex: none; display: flex; gap: 6px; }
-.qs-pm-foot > * { flex: 1 1 auto; min-height: 44px; }
+/* on the apps the panel is the Green Room's sidebar: as narrow, its foot rows too */
+.qs-panel:has(> #qs-pm-apps:not([hidden])) { width: min(212px, calc(100vw - 2 * var(--qs-inset))); }
+.qs-pm-foot { flex: none; display: flex; flex-direction: column; padding-top: 8px; border-top: 1px solid var(--qs-line); }
+.qs-pm-foot > * { box-sizing: border-box; display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 7px; border: 0; border-radius: 8px; background: none; color: var(--qs-text); font: inherit; text-decoration: none; white-space: nowrap; cursor: pointer; }
+.qs-pm-foot > :hover { background: color-mix(in srgb, var(--qs-line) 55%, var(--qs-panel)); }
 .qs-pm-foot svg { flex: none; }
+/* a list too long for the screen scrolls above the foot; a shade at its end says there's more, and goes at the last row */
+#qs-pm-apps { background: linear-gradient(var(--qs-panel), var(--qs-panel)) bottom / 100% 22px no-repeat local, linear-gradient(transparent, color-mix(in srgb, var(--qs-soft) 32%, transparent)) bottom / 100% 22px no-repeat scroll; }
+/* a phone or a short window: the foot is one line, so every app fits over it */
+@media (pointer: coarse), (max-height: 720px) {
+  .qs-panel:has(> #qs-pm-apps:not([hidden])) { width: min(284px, calc(100vw - 2 * var(--qs-inset))); }
+  .qs-panel:has(> #qs-pm-apps:not([hidden])) .qs-pm-foot { flex-direction: row; justify-content: space-between; }
+  .qs-panel:has(> #qs-pm-apps:not([hidden])) .qs-pm-foot > * { gap: 7px; }
+}
+/* a finger needs a taller row */
+@media (pointer: coarse) { .qs-panel .col-sec .app, .qs-pm-foot > * { height: 40px; } .qs-panel .col-head { height: 36px; } .qs-panel .col-head .fold { min-height: 36px; } }
 /* a folded bar shows only the busy warning; the scope is in Cmd+K */
 .qs-shell.has-menu .qs-faces #q-scope, .qs-shell.has-menu .qs-faces #q-scope-bar:not(:has([data-show])) { display: none; }
 /* the account in You > Character: its chip as a row */

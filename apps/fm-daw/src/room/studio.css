@@ -29,7 +29,13 @@ main { position: fixed; inset: 0; }
 #hint { position: absolute; left: 0; right: 0; top: calc(50% + 18px); margin: 0; text-align: center; text-shadow: 0 1px 3px var(--qs-bg); }
 /* the jam room: the hint sits low, off the instrument you look down at */
 #hint.low { top: auto; bottom: 40px; left: 16px; right: 16px; }
-#heard { position: absolute; left: 16px; right: 16px; bottom: 14px; margin: 0; color: var(--dim); font-size: 13px; text-shadow: 0 1px 3px var(--qs-bg); }
+/* what you hear, on a chip of its own: dim words straight on a bright floor could not be read */
+#heard { position: absolute; left: 16px; bottom: 14px; max-width: calc(100% - 32px); width: fit-content; margin: 0; padding: 4px 10px; border-radius: 8px; background: var(--card); color: var(--ink); font-size: 13px; }
+#heard:empty { display: none; }
+/* while a touch screen's walk stick (../studio/touch.ts) holds the bottom left, the words sit beside it */
+body:has(.qt:not([hidden]) .qt-stick:not([hidden])) #heard { left: calc(160px + env(safe-area-inset-left)); max-width: calc(100% - 176px); }
+/* and the jam room's hint (sit, use) clears the chip, which is two or three lines there */
+body:has(.qt:not([hidden]) .qt-stick:not([hidden])) #hint.low { left: calc(160px + env(safe-area-inset-left)); bottom: 88px; }
 #speakers { position: absolute; top: 14px; left: 16px; pointer-events: auto; background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; font: inherit; cursor: pointer; }
 #controls-host { position: absolute; top: 12px; right: 16px; pointer-events: auto; }
 /* the start card: a level card (number, slanted name, place), what is going on now, then titled sections that drop open */

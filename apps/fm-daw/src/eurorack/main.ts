@@ -23,10 +23,10 @@ import { DEMOS, demo } from "../wall/eurorack-demos.ts";
 import { CABLE_COLORS, CHEEK, FRAME, jackAt, partAt, rackBox, rackCanvas } from "./face.ts";
 import { mountKeyMode } from "../key-mode.ts";
 import { QWERTY } from "../ui/input.ts";
+import { RACK_KEY } from "../visits.ts";
 import { RACK_LESSONS, type RackAt, lessonStart } from "./lessons.ts";
 
 const shell = mountShell({ name: "Eurorack builder", search: "Add a module, try a demo…" });
-const KEEP = "qs-eurorack-rack";
 const SVG = "http://www.w3.org/2000/svg";
 
 // ---- the plan: from the link, else this browser, else the first demo ----
@@ -35,7 +35,7 @@ function fromText(text: string | null): Rack | null {
   try { return guard(Rack, JSON.parse(text)); } catch { return null; }
 }
 const fromHash = () => { const m = /[#&]rack=([^&]+)/.exec(location.hash); if (!m) return null; try { return fromText(decodeURIComponent(atob(m[1]))); } catch { return null; } };
-let rack: Rack = fromHash() ?? fromText(localStorage.getItem(KEEP)) ?? structuredClone(DEMOS[0].rack);
+let rack: Rack = fromHash() ?? fromText(localStorage.getItem(RACK_KEY)) ?? structuredClone(DEMOS[0].rack);
 let held: [string, string] | null = null;
 let selected: string | null = null;
 let hearing = false;
@@ -46,7 +46,7 @@ function setRack(r: Rack, why?: string) {
   rack = r;
   if (selected && !r.modules.some((m) => m.id === selected)) selected = null;
   if (held && !r.modules.some((m) => m.id === held?.[0])) held = null;
-  localStorage.setItem(KEEP, JSON.stringify(r));
+  localStorage.setItem(RACK_KEY, JSON.stringify(r));
   line?.set(toSpec(r));
   if (why !== undefined) say(why);
   render();

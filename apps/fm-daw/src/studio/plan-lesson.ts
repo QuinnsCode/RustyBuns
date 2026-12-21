@@ -30,9 +30,9 @@ const power = (def: StudioDef) => { const rp = rigPlan(def); return rp ? powerPl
 
 const STEPS: GuidedStep<PlanAt>[] = [
   {
-    job: `Stand two stacks ${STACK_SPREAD_M} m or more apart: open Add piece, pick PA, then click each side of the stage. A stack is a pile of speakers`,
+    job: `Stand two stacks ${STACK_SPREAD_M} m or more apart: open Add piece, press + on PA stack, then click each side of the stage. A stack is a pile of speakers`,
     done: ({ def }) => stacks(def).length >= 2 && spread(def) >= STACK_SPREAD_M,
-    at: ['.tool[data-tool="pa"]', "#open-build"],
+    at: ['[data-piece="pa"] .qs-shop-plus', "#open-build"],
     why: ({ def, map }) => {
       const n = stacks(def).length;
       if (n === 1 && map) return `One stack throws at its own side of the field: the quietest part of the crowd hears it ${Math.round(map.ref - map.stats.min)} dB under the middle. Add a second stack on the other side`;
@@ -41,9 +41,9 @@ const STEPS: GuidedStep<PlanAt>[] = [
     },
   },
   {
-    job: `Aim each stack at the middle of the field: open Add piece, pick Turn, then click a stack to turn it`,
+    job: `Aim each stack at the middle of the field: press Turn beside Add piece, then click a stack to turn it`,
     done: ({ def }) => stacks(def).length >= 2 && offMiddle(def).every((d) => d <= AIM_DEG),
-    at: ['.tool[data-tool="turn"]', "#open-build"],
+    at: ['.tool[data-tool="turn"]'],
     why: ({ def }) => {
       const off = offMiddle(def), worst = off.reduce((w, d, i) => (d > off[w]! ? i : w), 0), deg = off[worst];
       if (deg === undefined || deg <= AIM_DEG) return null;

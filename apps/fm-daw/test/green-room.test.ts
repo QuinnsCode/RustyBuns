@@ -34,9 +34,12 @@ test.skipIf(!hasChrome)("signed in, the door is the Green Room: star an app, pin
     // the tours first, even for an account that kept the old Home: QDAW is ticked, the DJ decks are next, a festival waits
     expect(await tab.eval<string>("document.querySelector('.qs-name h1').textContent")).toBe("Green Room");
     expect([g.tab, g.shown]).toEqual(["tours", ["tours"]]);
-    expect(g.tours.map((t) => t.state)).toEqual(["done", "next", "todo", "todo", "todo", "todo", "todo", "todo", "soon"]);
-    expect(g.tours.map((t) => t.href === null)).toEqual([false, false, false, false, false, false, false, false, true]);
-    expect(g.sub).toBe("Your tours: 1 of 8 done");
+    expect(g.tours.map((t) => t.state)).toEqual(["done", "next", ...Array(9).fill("todo"), "soon"]);
+    expect(g.tours.map((t) => t.href === null)).toEqual([...Array(11).fill(false), true]);
+    // every card has its own picture, and it loads
+    const pics = await tab.eval<string[]>(`Promise.all([...document.querySelectorAll(".ask img")].map(async (i) => { i.loading = "eager"; await i.decode(); return i.getAttribute("src"); }))`);
+    expect(new Set(pics).size).toBe(12);
+    expect(g.sub).toBe("Your tours: 1 of 11 done");
     await tab.eval("qgreen.tab('news')");
     g = await tab.eval<Green>("qgreen.state()");
     expect(g.sub).toBe("Qollab Studio News + Your Feed");
@@ -51,7 +54,7 @@ test.skipIf(!hasChrome)("signed in, the door is the Green Room: star an app, pin
     // the gear room is named for what it opens, so nobody takes it for the Book's lessons (those are the Learn tab)
     expect(await tab.eval<string>(`document.querySelector('[data-sec="learn"] [data-app="learn"]').textContent.trim()`)).toBe("Gear Setup");
     // and the logo menu's card, which adds what it does under the name, says the same name
-    expect(await tab.eval<string>(`document.querySelector('#qs-pm-apps [data-app="learn"] .candy-name').textContent`)).toBe("Gear Setup");
+    expect(await tab.eval<string>(`document.querySelector('#qs-pm-apps [data-app="learn"] .nm').textContent`)).toBe("Gear Setup");
     expect(await tab.eval<string[]>("[...document.querySelectorAll('.gr-head .fold')].map((b) => b.textContent.trim())")).toEqual(["Learn", "3D Sandbox", "Make Music", "Circuit Sandbox"]);
     expect(await tab.eval<string>("getComputedStyle(document.querySelector('.gr-sec .star')).opacity")).toBe("0");
     // one row of tabs, News open: a plate per group with every app on it once, then yours, then what to carry on with

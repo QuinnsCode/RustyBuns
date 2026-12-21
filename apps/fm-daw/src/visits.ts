@@ -7,6 +7,9 @@ export const VISITS_KEY = "qollab-studio:visits";
 /** The board of your own on Amps & Pedals' bench (amp/bench-slot.ts): the tours only ask whether there is one. */
 export const BENCH_KEY = "q-amp-bench";
 
+/** The case you planned in the Eurorack Builder (eurorack/main.ts), kept once you change something in it. */
+export const RACK_KEY = "qs-eurorack-rack";
+
 const IDS = PATHS.map((p) => p.id);
 const Visits = arr(oneOf(IDS), IDS.length, { drop: true });
 /** A page's path as the site or the dev server spells it: /decks and /decks.html are one page. */

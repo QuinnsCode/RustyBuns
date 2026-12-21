@@ -1,9 +1,8 @@
-// The Apps tab of the logo menu (shell.ts), the same on every page: Qollab Studio's apps as candy bars under the
-// Green Room's own divisions (Learn, 3D Sandbox, Make Music, Circuit Sandbox: src/green-room-layout.ts), then the two
-// remotes, each carrying the room you came from (way.ts). Where you are now is marked.
-import { candyBar, candyOf } from "./candy-bar.ts";
-import { appsIn, FRESH, SECTION_SAY, SECTIONS } from "./green-room-layout.ts";
-import type { PathId } from "./paths.ts";
+// The Apps tab of the logo menu (shell.ts), the same on every page: the Green Room's sidebar (app-column.ts), as you
+// arranged it there, then the two remotes, each carrying the room you came from (way.ts). Where you are now is marked.
+import { appLinkRow, foldButton, keptLayout, rowLink } from "./app-column.ts";
+import { appsIn, SECTION_SAY } from "./green-room-layout.ts";
+import { pathOf, type PathId } from "./paths.ts";
 import { doors, placeAt, PLACES, type Here } from "./way.ts";
 
 /** The pages that carry this room along (?room, ?studio), so their Back comes here. */
@@ -17,31 +16,41 @@ export function appLink(id: PathId, href: string): string {
   return (to && doors("paths", location.search).find((d) => d.to === to)?.href) || href;
 }
 
-function section(say: string, list: HTMLElement): HTMLElement {
-  const s = document.createElement("section"); s.className = "qs-pm-sec"; s.setAttribute("aria-label", say);
-  s.append(Object.assign(document.createElement("h3"), { textContent: say }), list);
+// lucide (ISC): smartphone, sliders-horizontal
+const MARK: Partial<Record<Here, string>> = { remote: '<rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 18h.01"/>', surface: '<path d="M10 5H3M12 19H3M14 3v4M16 17v4M21 12h-9M21 19h-5M21 5h-7M8 10v4M8 12H3"/>' };
+
+function section(say: string, shut: boolean, rows: HTMLElement[]): HTMLElement {
+  const s = document.createElement("section"), head = document.createElement("div"), ul = document.createElement("ul");
+  s.className = `col-sec${shut ? " shut" : ""}`; s.setAttribute("aria-label", say);
+  head.className = "col-head";
+  // folding here lasts while the page is open; the Green Room is where it's kept
+  const fold = foldButton(say, shut, () => { const now = s.classList.toggle("shut"); fold.setAttribute("aria-expanded", String(!now)); fold.title = `${now ? "Open" : "Fold"} ${say}`; });
+  head.append(fold);
+  ul.append(...rows.map((r) => { const li = document.createElement("li"); li.append(r); return li; }));
+  s.append(head, ul);
   return s;
 }
 
-export function appsList(): HTMLElement[] {
-  const here = placeAt(location.pathname);
-  const groups = SECTIONS.filter((s) => s !== "favorites" && s !== "recent").map((s) => {
-    const apps = document.createElement("div"); apps.className = "qs-candies";
-    for (const id of appsIn(FRESH, s)) {
-      const c = candyOf(id), a = candyBar({ ...c, href: appLink(id, c.href) }), at = new URL(c.href, location.href);
+/** The sidebar as you arranged it in the Green Room (its order, what's folded, your favorites), then the remotes. */
+export function appsList(): HTMLElement {
+  const here = placeAt(location.pathname), layout = keptLayout(), box = document.createElement("div");
+  box.className = "col-secs";
+  for (const s of layout.order) {
+    const ids = s === "recent" ? [] : appsIn(layout, s);
+    if (!ids.length) continue; // Recent is the Green Room's: every app is listed here already
+    box.append(section(SECTION_SAY[s], layout.folded.includes(s), ids.map((id) => {
+      const a = appLinkRow(id, appLink(id, pathOf(id).href)), at = new URL(pathOf(id).href, location.href);
       // an app that is a panel of another's page (Live Show, #party in Stage Builder) isn't where you are
       if (here ? CARRY[id] === here : !at.hash && at.pathname === location.pathname) a.setAttribute("aria-current", "page");
-      apps.append(a);
-    }
-    return section(SECTION_SAY[s], apps);
-  });
-  const remotes = document.createElement("div"); remotes.className = "qs-pm-more";
-  for (const d of doors("paths", location.search)) {
-    if (!REMOTES.includes(d.to)) continue;
-    const a = Object.assign(document.createElement("a"), { href: d.href, textContent: PLACES[d.to].label, title: d.title });
-    a.dataset.to = d.to;
-    if (d.to === here) a.setAttribute("aria-current", "page");
-    remotes.append(a);
+      return a;
+    })));
   }
-  return [...groups, section("Remotes", remotes)];
+  box.append(section("Remotes", false, doors("paths", location.search).flatMap((d) => {
+    if (!REMOTES.includes(d.to)) return [];
+    const a = rowLink(`<span class="rune"><svg viewBox="0 0 24 24" aria-hidden="true">${MARK[d.to] ?? ""}</svg></span>`, PLACES[d.to].label, d.href);
+    a.dataset.to = d.to; a.title = d.title;
+    if (d.to === here) a.setAttribute("aria-current", "page");
+    return [a];
+  })));
+  return box;
 }

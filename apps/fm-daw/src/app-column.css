@@ -1,0 +1,25 @@
+/* The apps in a column (app-column.ts): the Green Room's sidebar and the logo menu on every other page, one look. A section is
+   a small head that folds and a row an app: its rune, its name. */
+.col-sec { --gr-row: 26px; --line: var(--qs-line); --soft: var(--qs-soft); --text: var(--qs-text); --dim: color-mix(in srgb, var(--qs-soft) 55%, var(--qs-bg)); --hover: color-mix(in srgb, var(--qs-line) 55%, var(--qs-panel)); }
+/* a hairline between sections, drawn, not a border, so it takes no room */
+.col-secs > * + * { position: relative; margin-top: 7px; }
+.col-secs > * + *::before { content: ""; position: absolute; left: 0; right: 0; top: -4px; height: 1px; background: var(--qs-line); pointer-events: none; }
+.col-sec { border-radius: 10px; font: 400 15px/1.45 var(--qs-body), system-ui, sans-serif; }
+.col-head { box-sizing: border-box; height: var(--gr-row); display: flex; align-items: center; gap: 2px; padding: 0 2px; }
+.col-head .fold { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; background: none; border: 0; padding: 4px; text-align: left; }
+.col-head .fold b { font-size: 12px; font-weight: 600; color: var(--soft); white-space: nowrap; }
+.col-head .fold svg { margin-left: auto; transition: transform .15s; }
+.col-sec.shut .col-head .fold svg { transform: rotate(-90deg); }
+.col-sec ul { list-style: none; margin: 0; padding: 0; }
+.col-sec.shut ul { display: none; }
+/* a page's own plain li and button looks stop here, so the rows are the same everywhere */
+.col-sec li { position: relative; display: flex; align-items: center; justify-content: start; gap: 0; margin: 0; padding: 0; border: 0; font: inherit; }
+.col-sec .app { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 30px; box-sizing: border-box; padding: 0 5px; border-radius: 8px; }
+.col-sec .app:hover { background: var(--hover); }
+.col-sec .app span.nm { font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.col-sec :is(.app, .fold) { color: inherit; font-family: inherit; text-decoration: none; cursor: pointer; }
+.col-sec .app .rune { flex: none; display: grid; place-items: center; width: 22px; height: 22px; background: none; box-shadow: none; transform: none; }
+.col-sec .app .rune::after { content: none; }
+.col-sec .app .rune svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: square; stroke-linejoin: miter; opacity: .85; }
+.col-sec .app:is(:hover, :focus-visible) .rune svg { opacity: 1; filter: drop-shadow(0 0 3px currentColor); }
+.col-sec .app[aria-current] { background: color-mix(in srgb, var(--qs-main) 18%, var(--qs-panel)); color: var(--qs-main-text); }

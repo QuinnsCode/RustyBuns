@@ -1,0 +1,14 @@
+/* The Stage Builder's Add piece as a shop (piece-shop.ts): add-panel.css's shop on a modal of rooms.html, with no slots,
+   as a room you build holds what fits. The page's own plain h2, li and dialog looks are set back here. */
+#build-menu.qs-shop { grid-template: "head head head" auto "aisles shelves pick" minmax(0, 1fr) / 148px minmax(0, 1fr) 300px; margin: 0; right: auto; bottom: auto; max-width: none; border: 0; }
+#build-menu.qs-shop:not([open]) { display: none; }
+#build-menu .qs-add-head { gap: 8px; }
+#build-menu h2 { flex: 1; color: inherit; letter-spacing: 0; text-transform: none; }
+#build-menu :is(.qs-shop-plus, .qs-add-close) { padding: 0; }
+#build-menu li { justify-content: start; align-items: start; padding: 0; border: 0; font-size: 13px; }
+#build-menu .qs-shop-furnish { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px; border-radius: 10px; background: var(--qs-bg); box-shadow: inset 0 0 0 1px var(--qs-line); font-weight: 600; }
+#build-menu .qs-shop-furnish:hover { box-shadow: inset 0 0 0 1px var(--qs-main); }
+#build-menu .qs-shop-furnish svg { width: 18px; height: 18px; }
+#build-menu .qs-shop-aisle svg { width: 18px; height: 18px; }
+@media (max-width: 900px) { #build-menu.qs-shop { grid-template: "head" auto "aisles" auto "shelves" minmax(0, 1fr) "pick" auto / minmax(0, 1fr); } }
+@media (max-height: 520px) { #build-menu.qs-shop { grid-template: "head head" auto "aisles aisles" auto "shelves pick" minmax(0, 1fr) / minmax(0, 1fr) 260px; } }
