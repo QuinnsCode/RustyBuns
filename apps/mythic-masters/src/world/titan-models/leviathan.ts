@@ -213,17 +213,17 @@ export function leviathan(): Titan {
       for (splash += dt * Math.min(hits.length * 2.4, 14) * (p === "rise" ? 2 : 1); splash > 1; splash--) {
         const h = hits[Math.floor(r() * hits.length)]; if (!h || h.push < 0.5) continue;
         const a = r() * 6.28, big = p === "rise" ? 1.6 : 1;
-        spray.throwUp([h.x + Math.cos(a) * h.r, 0.5, h.z + Math.sin(a) * h.r], [Math.cos(a) * 3 + v * 0.2, (4 + r() * 6) * big, Math.sin(a) * 4], { life: 2.4 + r() * 1.4, from: 1.2, to: (5 + r() * 4) * big, fall: 6, drag: 0.4, alpha: 0.6 });
+        spray.throwUp([h.x + Math.cos(a) * h.r, 0.5, h.z + Math.sin(a) * h.r], [Math.cos(a) * 3 + v * 0.2, (4 + r() * 6) * big, Math.sin(a) * 4], { life: 2.4 + r() * 1.4, from: 1.2, to: (5 + r() * 4) * big, fall: 7, drag: 0.4, alpha: 0.85, wet: r() < 0.7 });
       }
       // the head breaks the surface: a dome of water bursts, and it pours off the jaw for seconds after
       spine.point(NOSE - 12, P);
-      if (P.y > -2 && headWas <= -2 && dt > 0) for (let k = 0; k < 56; k++) { const a = r() * 6.28, s = 4 + r() * 12; spray.throwUp([P.x + Math.cos(a) * 8 * r(), 0, P.z + Math.sin(a) * 8 * r()], [v * 0.3 + Math.cos(a) * s, 9 + r() * 15, Math.sin(a) * s], { life: 3.2 + r() * 2, from: 2, to: 9 + r() * 7, fall: 8, drag: 0.2, alpha: 0.85 }); }
+      if (P.y > -2 && headWas <= -2 && dt > 0) for (let k = 0; k < 56; k++) { const a = r() * 6.28, s = 4 + r() * 12; spray.throwUp([P.x + Math.cos(a) * 8 * r(), 0, P.z + Math.sin(a) * 8 * r()], [v * 0.3 + Math.cos(a) * s, 9 + r() * 15, Math.sin(a) * s], { life: 3.2 + r() * 2, from: 2, to: 9 + r() * 7, fall: 9, drag: 0.2, alpha: 1, wet: k % 4 !== 0 }); }
       if (P.y > 1) dry += dt; else dry = 0;
       headWas = P.y;
-      if (dry > 0 && dry < 7 && r() < dt * 40 * (1 - dry / 7)) { spine.point(NOSE - 2 - r() * 30, P); spray.throwUp([P.x, P.y - 4, P.z + (r() - 0.5) * 9], [v * 0.8, -1, 0], { life: 2.4, from: 0.7, to: 3, fall: 9.8, alpha: 0.6 }); }
+      if (dry > 0 && dry < 7 && r() < dt * 40 * (1 - dry / 7)) { spine.point(NOSE - 2 - r() * 30, P); spray.throwUp([P.x, P.y - 4, P.z + (r() - 0.5) * 9], [v * 0.8, -1, 0], { life: 2.4, from: 0.7, to: 3, fall: 9.8, alpha: 0.95, wet: true }); }
       // each arch drips like a gutter
       const j = ROOT + 4 + Math.floor(r() * 26), c = spine.at[j]!, w = curve(BODY, j * RUN)[1]!;
-      if (c.y - w > 1 && r() < dt * 24) spray.throwUp([c.x, c.y - w * 0.9, c.z + (r() - 0.5) * w], [0, -1, 0], { life: 1.5, from: 0.5, to: 1.9, fall: 9.8, alpha: 0.45 });
+      if (c.y - w > 1 && r() < dt * 24) spray.throwUp([c.x, c.y - w * 0.9, c.z + (r() - 0.5) * w], [0, -1, 0], { life: 1.5, from: 0.5, to: 1.9, fall: 9.8, alpha: 0.9, wet: true });
       spray.update(dt, go, s.turn); birds.update(dt); birds.mesh.visible = p !== "leave";
       spine.point(NOSE - 8, mouth.position); mouth.position.y -= 1.7;
     },

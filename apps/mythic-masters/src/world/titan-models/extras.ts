@@ -48,10 +48,10 @@ varying vec2 vAt; uniform float uTime, uGone; uniform vec4 uHit[ ${HITS} ]; unif
   };
 }
 
-interface Bit { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; from: number; to: number; fall: number; drag: number; alpha: number }
-/** Soft round clouds that grow, drift and fade: spray, snow, dust, breath. `throwUp` starts one. */
+interface Bit { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; from: number; to: number; fall: number; drag: number; alpha: number; wet: number }
+/** Soft round clouds that grow, drift and fade: snow, dust, breath; or, `wet`, thrown water, torn into drops and strings. `throwUp` starts one. */
 export function clouds(max: number, seed: number, color = 0xf2f7fa) {
-  const g = new THREE.InstancedBufferGeometry(), at = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4), look = new THREE.InstancedBufferAttribute(new Float32Array(max * 2), 2), rnd = mulberry32(seed);
+  const g = new THREE.InstancedBufferGeometry(), at = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4), look = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3), rnd = mulberry32(seed);
   g.setAttribute("position", new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
   g.setAttribute("normal", new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
   g.setIndex([0, 1, 2, 0, 2, 3]);
@@ -60,12 +60,15 @@ export function clouds(max: number, seed: number, color = 0xf2f7fa) {
   const material = new THREE.MeshLambertMaterial({ color, emissive: 0x8fa0ac, emissiveIntensity: 0.15, transparent: true, depthWrite: false });
   material.customProgramCacheKey = () => "titan-clouds";
   material.onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 aAt; attribute vec2 aLook; varying vec2 vUvc, vLook; varying float vOver, vWide;")
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 aAt; attribute vec3 aLook; varying vec2 vUvc; varying vec3 vLook; varying float vOver, vWide;")
       .replace("#include <project_vertex>", "vUvc = position.xy; vLook = aLook; vWide = aAt.w; vOver = aAt.y / aAt.w + position.y; vec4 mvPosition = modelViewMatrix * vec4( aAt.xyz, 1.0 ); mvPosition.xy += position.xy * aAt.w; gl_Position = projectionMatrix * mvPosition;");
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec2 vUvc, vLook; varying float vOver, vWide;\n${NOISE}`)
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec2 vUvc; varying vec3 vLook; varying float vOver, vWide;\n${NOISE}`)
       .replace("#include <color_fragment>", `#include <color_fragment>
 float puff = tFbm( vec3( vUvc * 1.3, vLook.y ), 1.5, 0.0 ), edge = 1.0 - smoothstep( 0.15, 1.0, length( vUvc ) + ( puff - 0.5 ) * 1.1 );
-diffuseColor.rgb *= 0.72 + 0.5 * puff + 0.1 * vUvc.y; diffuseColor.a = edge * vLook.x * ( 0.55 + 0.8 * puff ) * smoothstep( -0.05, 0.55, vOver ); if ( diffuseColor.a < 0.008 ) discard;
+diffuseColor.rgb *= 0.72 + 0.5 * puff + 0.1 * vUvc.y; diffuseColor.a = edge * vLook.x * ( 0.55 + 0.8 * puff ) * smoothstep( -0.05, 0.55, vOver ); if ( vLook.z > 0.5 ) { // water: strings and drops with sky between them, thinning toward the rim
+  float torn = 0.55 * tFbm( vec3( vUvc.x * 5.0, vUvc.y * 2.2, vLook.y ), 1.2, 0.0 ) + 0.45 * tNoise( vec3( vUvc.x * 17.0, vUvc.y * 9.0, vLook.y ) ), body = 1.0 - length( vUvc );
+  diffuseColor.rgb = vec3( 0.93, 0.97, 1.0 ) * ( 0.75 + 0.45 * torn ); diffuseColor.a = smoothstep( 0.0, 0.12, torn - 0.62 + 0.42 * body ) * smoothstep( 0.0, 0.15, body ) * min( vLook.x * 1.25, 1.0 ) * smoothstep( -0.05, 0.3, vOver ); }
+if ( diffuseColor.a < 0.008 ) discard;
 #ifdef USE_LOGARITHMIC_DEPTH_BUFFER
 // a lumpy ball of a depth, not a flat card's: what it meets goes into it raggedly instead of being sliced
 gl_FragDepth = log2( max( vFragDepth - vWide * ( 0.5 * ( 1.0 - dot( vUvc, vUvc ) ) + 3.2 * ( tFbm( vec3( vUvc * 2.0, vLook.y + 5.0 ), 1.6, 0.0 ) - 0.5 ) ), 1e-6 ) ) * logDepthBufFC * 0.5;
@@ -75,9 +78,9 @@ gl_FragDepth = log2( max( vFragDepth - vWide * ( 0.5 * ( 1.0 - dot( vUvc, vUvc )
   mesh.frustumCulled = false; mesh.renderOrder = 3; mesh.name = "clouds";
   return {
     mesh, get count() { return bits.length; },
-    throwUp(p: V3, v: V3, o: { life: number; from: number; to: number; fall?: number; drag?: number; alpha?: number }) {
+    throwUp(p: V3, v: V3, o: { life: number; from: number; to: number; fall?: number; drag?: number; alpha?: number; wet?: boolean }) {
       if (bits.length >= max) bits.shift();
-      bits.push({ x: p[0], y: p[1], z: p[2], vx: v[0], vy: v[1], vz: v[2], age: 0, life: o.life, from: o.from, to: o.to, fall: o.fall ?? 0, drag: o.drag ?? 0, alpha: o.alpha ?? 0.8 });
+      bits.push({ x: p[0], y: p[1], z: p[2], vx: v[0], vy: v[1], vz: v[2], age: 0, life: o.life, from: o.from, to: o.to, fall: o.fall ?? 0, drag: o.drag ?? 0, alpha: o.alpha ?? 0.8, wet: o.wet ? 1 : 0 });
     },
     rnd,
     /** Bits hang in the world while the titan goes on: they drift back by its own speed and turn. */
@@ -94,7 +97,7 @@ gl_FragDepth = log2( max( vFragDepth - vWide * ( 0.5 * ( 1.0 - dot( vUvc, vUvc )
       bits.forEach((b, i) => {
         const t = b.age / b.life;
         at.setXYZW(i, b.x, b.y, b.z, b.from + (b.to - b.from) * Math.sqrt(t));
-        look.setXY(i, b.alpha * Math.min(1, t * 8) * (1 - t) ** 1.3, (i * 7.13 + b.life * 31) % 50);
+        look.setXYZ(i, b.alpha * Math.min(1, t * 8) * (1 - t) ** 1.3, (b.life * 731) % 50, b.wet);
       });
       g.instanceCount = bits.length; at.needsUpdate = look.needsUpdate = true;
       mesh.visible = bits.length > 0;
