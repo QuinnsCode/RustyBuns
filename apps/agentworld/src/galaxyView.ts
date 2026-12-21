@@ -18,7 +18,7 @@ import { Mount } from "@effect/ui";
 import { Effect, Option, Queue, Schema } from "effect";
 import { currentPage, unsavedKey, watchPage } from "./agent.ts";
 import { COMMON_CITY } from "./commonCity.ts";
-import { type Land, PLOT, pose, walkable } from "./land.ts";
+import { cameBy, type Land, PLOT, pose, walkable } from "./land.ts";
 import type { Content, Person, Scene3d } from "./land3d.ts";
 import { cellOf, Claimed, FromGalaxy, keptFree, type Look, lookOf, type Plot, Plots, Robot, type ToGalaxy, VIEW_MAX, type Walker } from "./galaxy.ts";
 import { copyInvite, dropInvite, heldInvite } from "./invite.ts";
@@ -49,6 +49,8 @@ interface G {
   signs: GallerySigns; done: boolean;
   /** The plot whose ride (the kit's `ride`) carries you, and how high it holds you; null when you walk. */
   riding: string | null; rideY: number;
+  /** The ride's clock (seconds) when you were last seen standing at its stop; null when you aren't. */
+  waited: number | null;
   /** Your passport's button and card (passportView.ts). */
   passport: PassportView;
   /** Your robot, the builder when it is up, and whether it should open by itself (you've never built one). */
@@ -280,7 +282,7 @@ function move(g: G, dx: number, dz: number): Promise<void> {
     else return g.moving;
   }
   // A step gets you off a ride.
-  g.riding = null;
+  g.riding = null; g.waited = null;
   g.pos.x += dx; g.pos.z += dz;
   let crossed = false;
   while (g.pos.x >= 1) { g.pos.x -= 1; g.plot.x++; crossed = true; }
@@ -347,12 +349,16 @@ function tick(g: G, dt: number, now: number) {
  *  you are. The same clock as the scene's, so you sit on it. */
 function rideAlong(g: G, walking: boolean, now: number) {
   const id = g.plots.get(key(g.plot.x, g.plot.y))?.id, land = id ? lands.get(id) : null, ride = land?.ride, m = ride ? land?.moves?.[ride.a] : undefined;
-  if (!id || !ride || !m || walking || (g.riding && g.riding !== id)) { g.riding = null; return; }
-  const p = pose(m, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : now / 1000);
+  if (!id || !ride || !m || walking || (g.riding && g.riding !== id)) { g.riding = null; g.waited = null; return; }
+  const t = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : now / 1000, p = pose(m, t);
   if (!g.riding) {
     const x = (g.pos.x - 0.5) * PLOT, z = (g.pos.z - 0.5) * PLOT;
-    if (Math.hypot(x - ride.x, z - ride.z) > ride.r || Math.hypot(p.x - ride.x, p.z - ride.z) > ride.r) return;
-    g.riding = id;
+    if (Math.hypot(x - ride.x, z - ride.z) > ride.r) { g.waited = null; return; }
+    const since = g.waited ?? t;
+    g.waited = t;
+    // It came by since the last frame, however long that took.
+    if (!cameBy(m, ride, since, t)) return;
+    g.riding = id; g.waited = null;
   }
   const inside = (v: number) => Math.min(0.999, Math.max(0, v / PLOT + 0.5));
   g.pos = { x: inside(p.x), z: inside(p.z) };
@@ -432,7 +438,7 @@ function mount(room: string) {
   const s: G = {
     layer, canvas, where, three: null, scene: null, lift: 0, since: performance.now(), me: null, error: null, ready: Promise.resolve(),
     plot: { x: 0, y: 0 }, pos: { x: 0.5, z: 0.5 }, cam: null, plots: new Map(), players: new Map(),
-    live: { kind: "empty", id: null, files: [] }, riding: null, rideY: 0, link: null, keys: new Set(), stick: { x: 0, z: 0 },
+    live: { kind: "empty", id: null, files: [] }, riding: null, rideY: 0, waited: null, link: null, keys: new Set(), stick: { x: 0, z: 0 },
     raf: 0, sentAt: 0, sent: "", token: 0, moving: Promise.resolve(), look: null, shop: null, fresh: false, off: [], signs: gallerySigns(layer), done: false, passport: passportView(layer),
   };
   dress.addEventListener("click", () => openShop(s));
