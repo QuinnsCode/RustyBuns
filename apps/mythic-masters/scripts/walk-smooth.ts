@@ -26,7 +26,7 @@ export function serveFiles() {
 }
 
 /** Ground as the relief patch draws it: heights on a 1.5 m lattice, straight between them. */
-const facets = () => (x: number, z: number) => {
+export const facets = () => (x: number, z: number) => {
   const C = 1.5, at = (i: number, j: number) => { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return (s - Math.floor(s)) * 0.24; };
   const i = Math.floor(x / C), j = Math.floor(z / C), u = x / C - i, v = z / C - j;
   return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v;
@@ -34,7 +34,7 @@ const facets = () => (x: number, z: number) => {
 
 type Path = (t: number) => { x: number; z: number; yaw: number };
 /** You, stepped the way view.ts steps you, and a place in the line-up behind. */
-function linePath(place: number): Path {
+export function linePath(place: number): Path {
   const me = { x: 0, z: 0 }, crumbs: Crumb[] = [];
   let yaw = 0, was = 0;
   return (t) => {
@@ -122,5 +122,5 @@ if (import.meta.main) {
     const r = all[id] = { line: await lineWalk(id), wild: await wildWalk(id) };
     console.log(`| ${id} | ${cols.map((k) => cell(k, r.line, was[id]?.line)).join(" | ")} | ${cols.map((k) => cell(k, r.wild, was[id]?.wild)).join(" | ")} |`);
   }
-  if (json) await Bun.write(json, JSON.stringify(all));
+  if (json === "-") console.log(JSON.stringify(all)); else if (json) await Bun.write(json, JSON.stringify(all));
 }

@@ -1794,6 +1794,8 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       if (toastUntil && performance.now() > toastUntil) { toastEl.hidden = true; toastUntil = 0; }
       const y = footY(me.x, me.z);
       bearer?.update(me.x, Math.max(standY(me.x, me.z), y), me.z, facing);
+      // the line behind you is fixed by where you first stood: read off your heading, it would swing round with your first step
+      if (!crumbs.length) crumbs.push({ x: me.x, z: me.z, yaw: facing });
       followers.forEach((f, i) => {
         const at = alongTrail(crumbs, me.x, me.z, facing, i + 1);
         f.update(at.x, footY, at.z, at.yaw, dt);
@@ -1891,6 +1893,8 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     setHour(h: number) { dayOff = ((h - DAWN_HOUR) / 24) * DAY - clock; },
     /** While on, walking into a wild one starts no fight (they still roam): for a measured walk, scripts/walk-budget.ts. */
     peace(on: boolean) { peace = on; },
+    /** Every creature walking now: whose it is, where its body is, its heading and speed, and how far (m) its planted feet stand off the ground. */
+    walkers: () => [...followers.map((b) => ({ den: "", b })), ...[...roamers].map(([den, { b }]) => ({ den, b }))].map(({ den, b }) => ({ den, id: b.c.id, loaded: b.loaded, ...b.at, off: b.off(den ? onFloor : footY) })),
     /** What is round you, for the soundscape (src/world/ambience.ts). */
     ambient: (): Ambient => ({ wind: wind(clock), rain: W.rain + W.snow * 0.2, night: L.night, birds: life.birds, flush: life.flushed, startle: trailLife.startled, fire: trailLife.fire, shrieks, water: clamp(riverAt(me.x, me.z) * 2.5, 0, 1), pines: me.region === PINE_N ? 1 : 0, hum: me.region === PINE_N ? neonHum(me.x, me.z) : 0, hour: L.hour, ...darkNow() }),
     state: () => {

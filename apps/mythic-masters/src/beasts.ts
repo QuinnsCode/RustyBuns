@@ -390,6 +390,11 @@ interface Foot { tip: number; home: THREE.Vector3; planted: THREE.Vector3; from:
   ahead: number;
   /** The leg couldn't reach its spot last frame: it lifts now rather than drag its foot. */
   short: boolean;
+  /** How far the foot is tipped onto its toe now (radians, below 0 heel up): rolling off the ground behind the body, or swinging. */
+  roll: number;
+  /** Which way the heel lies from the toe (-1 behind, 1 ahead: the mapinguari's feet point back), and how much foot (model
+   * units) lies past the toe's joint: what the foot rolls over. */
+  back: number; nose: number;
   /** The leg's joints, hip down, that turn for this foot alone: what `closeLegs` bends to put it exactly on its spot. */
   chain: number[] }
 
@@ -675,7 +680,11 @@ const STRIDE_TIME = { tall: 0.34, least: 0.25, most: 0.6, air: 0.9 } as const;
 /** How fast (per second) the hips follow the feet's bob and sway in the open world. */
 const RIDE = 22;
 /** Through its swing a foot tips toe-down (radians), the heel leaving first and the sole coming level to land. */
-const TOE_DOWN = 0.5;
+const TOE_DOWN = 0.4;
+/** The furthest a foot rolls up onto its toe as it leaves the ground (radians). */
+const ROLL_OFF = 1.1;
+/** How high a swinging foot is, 0 to 1, by how far through its swing: up quickly, then a long reach down to the ground, still at both ends. */
+const arc = (t: number) => Math.sin(Math.PI * t ** 0.75) ** 2;
 const ACROSS = new THREE.Vector3(0, 0, 1);
 const smooth = (t: number) => t * t * (3 - 2 * t);
 
@@ -713,6 +722,7 @@ export class Puppet {
   private give = 0;
   /** How far the hips are let down so the planted legs reach the ground (#5185 round 12), eased. */
   private sink = 0;
+  private sunk = 0;
   private readonly trail = new THREE.Vector3();
   private readonly look = new THREE.Vector3();
   private readonly sec: Secondary;
@@ -959,6 +969,21 @@ export class Puppet {
     this.eased = [new Float64Array(J * 4), new Float64Array(J * 4)];
     // every joint that carries another foot, a wing, a head or the tail: the body's, not one leg's
     const others = (tip: number) => new Set([...sheet.feet, ...sheet.wings, ...head, ...(tail === null ? [] : [tail])].filter((o) => o !== tip).flatMap((o) => { const c: number[] = []; for (let j = o; j >= 0; j = rig.parents[j]!) c.push(j); return c; }));
+    /** How far the skin of a foot reaches past its toe's joint. */
+    const noseOf = (tip: number, ankle: number, ahead: number) => {
+      let far = 0;
+      for (const { geometry, start, count } of model.parts) {
+        const at = geometry.getAttribute("position");
+        for (let i = 0; i < count; i++) {
+          const v = (start + i) * 4;
+          let top = 0;
+          for (let n = 1; n < 4; n++) if (rig.skinWeight[v + n]! > rig.skinWeight[v + top]!) top = n;
+          const j = rig.skinIndex[v + top]!;
+          if (j === tip || j === ankle) far = Math.max(far, (at.getX(i) - rig.joints[tip * 3]!) * ahead);
+        }
+      }
+      return Math.min(far, 0.12 * sheet.height);
+    };
     this.feet = sheet.feet.map((tip) => {
       const [x, , z] = this.ik.worldPosition(tip);
       const home = new THREE.Vector3(x, 0, z);
@@ -975,7 +1000,7 @@ export class Puppet {
       const chain: number[] = [];
       for (let j = rig.parents[ankle < 0 ? tip : ankle]!; j > 0 && !others(tip).has(j); j = rig.parents[j]!) chain.unshift(j);
       const heel = ankle < 0 ? new THREE.Vector3() : new THREE.Vector3(rig.joints[a * 3]! - x, rig.joints[a * 3 + 1]! - rig.joints[tip * 3 + 1]!, rig.joints[a * 3 + 2]! - z);
-      return { tip, home, planted: new THREE.Vector3(), from: new THREE.Vector3(), to: new THREE.Vector3(), t: 1, swing: SWING, hip, reach, fore: 0, aft: 0, ankle, heel, place: 0, ahead: 0, short: false, chain };
+      return { tip, home, planted: new THREE.Vector3(), from: new THREE.Vector3(), to: new THREE.Vector3(), t: 1, swing: SWING, hip, reach, fore: 0, aft: 0, ankle, heel, place: 0, ahead: 0, short: false, roll: 0, back: heel.x > 0 ? 1 : -1, nose: ankle < 0 ? 0 : noseOf(tip, ankle, heel.x > 0 ? -1 : 1), chain };
     });
     // each foot's place in the footfall: the front pair is the two furthest forward (some rigs stand the front feet behind
     // the root), the side is which way off the middle it stands
@@ -1181,7 +1206,7 @@ export class Puppet {
     // rolls onto the standing side, from the feet's own steps (last frame's) rather than a free sine
     let gait = 0, sway = 0;
     if (grounded) for (const ft of this.feet) if (ft.t < 1) {
-      const lift = Math.sin(ft.t * Math.PI) ** 2;   // squared, it starts and ends still, so a step doesn't kick the hips
+      const lift = Math.sin(ft.t * Math.PI) ** (this.footing ? 2 : 1);   // squared, it starts and ends still, so a step doesn't kick the hips
       gait = Math.max(gait, lift);
       sway -= Math.sign(ft.home.z - this.rest.z) * lift;
     }
@@ -1385,7 +1410,7 @@ export class Puppet {
       const swinging = this.feet.filter((ft) => ft.t < 1).length;
       const due = this.feet.filter((ft) => ft.t >= 1)
         .map((ft) => ({ ft, d: ft.planted.distanceTo(this.homeWorld(ft, this.tmp)) }))
-        .filter(({ d }) => d > this.stride(speed) * (reeling ? 0.45 : this.footing && speed < CLOCK_MIN ? SQUARE : 1)).sort((a, b) => b.d - a.d);
+        .filter(({ ft, d }) => ft.short || d > this.stride(speed) * (reeling ? 0.45 : this.footing && speed < CLOCK_MIN ? SQUARE : 1)).sort((a, b) => b.d - a.d);
       let budget = Math.max(1, Math.floor(this.feet.length / 2)) - swinging;
       const stride = this.stride(speed);
       // moving, the feet keep time (#7224): the cycle runs with the ground covered, one cycle a foot's step, and each foot
@@ -1407,7 +1432,10 @@ export class Puppet {
         // reach, and the legs dragged them. On four feet (or a hop) a leg with less room than the rest, a hare's short
         // fronts, keeps the same clock but swings longer and stands shorter, up to `AIR_MAX` of the cycle.
         const flat = (q: Foot) => 2 * Math.sqrt(Math.max(0, (LEG_FLAT * q.reach) ** 2 - q.hip.y ** 2)) * s;
-        const hold = (q: Foot) => Math.min(flat(q), HOLD_USE * (q.fore + q.aft) * s);
+        // in the open world the room is no more than the bones' length gives either: the solver, asked at rest, leans
+        // the body to help. Ahead, the leg must reach the ankle of a flat foot; behind, the foot rolls onto its toe
+        const room = (q: Foot) => { const at = flat(q) / 2 / s, lead = Math.sqrt(Math.max(0, (LEG_FLAT * (q.reach - q.heel.length())) ** 2 - (q.hip.y - q.heel.y) ** 2)); return this.footing ? { fore: Math.max(0, Math.min(q.fore, q.hip.x + lead - q.home.x - q.heel.x)), aft: Math.max(0, Math.min(q.aft, q.home.x - q.hip.x + at)) } : q; };
+        const hold = (q: Foot) => { const { fore, aft } = room(q); return Math.min(flat(q), HOLD_USE * (fore + aft) * s); };
         const quick = this.footing ? speed * Math.max(STRIDE_TIME.least, Math.min(STRIDE_TIME.most, STRIDE_TIME.tall * Math.sqrt(tall))) : 0, fly = this.footing ? STRIDE_TIME.air : AIR_MAX;
         const share = four || hop || quick * (1 - air) > Math.min(...this.feet.map(hold));
         const longest = Math.min(...this.feet.map((q) => (share ? Math.min(flat(q) / (1 - air), hold(q) / (1 - AIR_MAX)) : hold(q) / (1 - air))));
@@ -1432,7 +1460,8 @@ export class Puppet {
           ft.swing = Math.max(0.03, Math.min(0.6, (up * span) / speed));
           // land where home will be when it comes down, half a stance ahead of it, so the foot stands as far ahead of
           // home as behind it while it bears weight, centred in the room the leg holds it in
-          const centre = Math.max(-stance / 2, Math.min(stance / 2, ((fwd >= 0 ? ft.fore - ft.aft : ft.aft - ft.fore) * Math.abs(fwd) * s) / 2));
+          const { fore, aft } = room(ft);
+          const centre = Math.max(-stance / 2, Math.min(stance / 2, ((fwd >= 0 ? fore - aft : aft - fore) * Math.abs(fwd) * s) / 2));
           ft.ahead = stance / 2 + centre;
           this.aim(ft, f, speed, ft.swing, ft.to);
           ft.t = 0;
@@ -1454,10 +1483,11 @@ export class Puppet {
         if (ft.t < 1) {
           ft.t = Math.min(1, ft.t + dt / ft.swing);
           // the body turns or slows while the foot is up: it goes on being aimed at where it will be wanted
-          if (ft.ahead && ft.t < AIMS && speed > CLOCK_MIN) ft.to.lerp(this.aim(ft, f, speed, ft.swing * (1 - ft.t), this.tmp), 1 - Math.exp(-14 * dt));
-          // it leaves the ground from still and comes to rest on it, rather than starting and stopping dead
-          ft.planted.lerpVectors(ft.from, ft.to, smooth(ft.t));
-          ft.planted.y += Math.sin(ft.t * Math.PI) ** 2 * LIFT * h * s;
+          if (this.footing && ft.ahead && ft.t < AIMS && speed > CLOCK_MIN) ft.to.lerp(this.aim(ft, f, speed, ft.swing * (1 - ft.t), this.tmp), 1 - Math.exp(-14 * dt));
+          // there it leaves the ground from still and comes to rest on it, rather than starting and stopping dead (a fight's
+          // quick steps keep the plain swing: the solver alone can't follow the eased one's faster middle)
+          ft.planted.lerpVectors(ft.from, ft.to, this.footing ? smooth(ft.t) : ft.t);
+          ft.planted.y += (this.footing ? arc(ft.t) : Math.sin(ft.t * Math.PI)) * LIFT * h * s;
           if (ft.t >= 1) this.onStep?.(ft.planted, speed);
         }
         this.tmp.copy(ft.planted).applyMatrix4(this.inv);
@@ -1551,8 +1581,10 @@ export class Puppet {
       // eased, so a foot leaving the ground doesn't pop the hips back up in one frame
       const want = ry > cap ? Math.min(ry - cap, G.sink * h) : 0;
       this.sink += (want - this.sink) * (1 - Math.exp(-(want > this.sink ? 30 : 12) * dt));
-      ry -= this.sink;
-    } else this.sink = 0;
+      // in the open world the drop starts and ends as gently as it goes
+      this.sunk += (this.sink - this.sunk) * (1 - Math.exp(-RIDE * dt));
+      ry -= this.footing ? this.sunk : this.sink;
+    } else this.sink = this.sunk = 0;
     this.ik.moveRoot(this.rest.x + rx, this.rest.y + ry, this.rest.z);
     // a foot goal the leg can't reach (the hips lunged away, rose, or dropped) comes up off the floor to the leg's
     // full stretch instead of folding the leg in half chasing it
@@ -1561,6 +1593,8 @@ export class Puppet {
       if (!g) continue;
       this.tmp.set(g[0] - (ft.hip.x + rx), g[1] - (ft.hip.y + ry), g[2] - ft.hip.z);
       const d = this.tmp.length(), max = ft.reach * 0.96;
+      const over = ft.t >= 1 && d > max * 1.03;   // past stretching: it lifts next frame (`closeLegs` adds to this)
+      ft.short = over;
       if (d > max) { this.tmp.multiplyScalar(max / d); this.ik.moveGoal(ft.tip, ft.hip.x + rx + this.tmp.x, ft.hip.y + ry + this.tmp.y, ft.hip.z + this.tmp.z); }
     }
     // the foot stays flat on its leg (#4685 round 22): with only the toe as a goal, a blow that stepped a foot back had
@@ -1576,8 +1610,12 @@ export class Puppet {
       for (const ft of this.feet) {
         const goal = ft.ankle >= 0 ? this.ik.goalPosition(ft.tip) : null;
         if (!goal) continue;
-        this.tmp.copy(ft.heel).multiplyScalar(s).applyAxisAngle(ACROSS, this.toe(ft)).applyQuaternion(this.gq).applyMatrix4(this.inv).sub(this.tmp2);
-        this.ik.moveGoal(ft.ankle, goal[0] + this.tmp.x, goal[1] + this.tmp.y, goal[2] + this.tmp.z);
+        ft.roll = this.toe(ft, goal, rx, ry);
+        this.tmp.copy(ft.heel).multiplyScalar(s).applyAxisAngle(ACROSS, ft.roll).applyQuaternion(this.gq).applyMatrix4(this.inv).sub(this.tmp2);
+        // rolled up, the foot stands on its nose, not on the joint behind it
+        const up = ft.nose * Math.sin(Math.abs(ft.roll));
+        if (up) this.ik.moveGoal(ft.tip, goal[0], goal[1] + up, goal[2]);
+        this.ik.moveGoal(ft.ankle, goal[0] + this.tmp.x, goal[1] + up + this.tmp.y, goal[2] + this.tmp.z);
       }
     }
     // the head rides the body and turns a little toward what it looks at, pulls back in the coil and thrusts
@@ -1762,13 +1800,25 @@ export class Puppet {
     }
   }
 
-  /** How far a foot is tipped toe-down now: only through its swing, and only in the open world. */
-  private toe(ft: Foot) { return this.footing && ft.t < 1 ? -TOE_DOWN * Math.sin(Math.PI * Math.sqrt(ft.t)) ** 2 : 0; }
+  /** How far a foot is tipped onto its toe now, in the open world: through its swing, and behind the body as far as it takes
+   *  for the leg to reach the ankle (the heel comes up and the foot rolls off its toe, as a walker's does). `hx`, `hy`: the
+   *  hips' shift this frame. */
+  private toe(ft: Foot, goal: readonly number[], hx: number, hy: number) {
+    if (!this.footing) return 0;
+    const swing = ft.t < 1 ? TOE_DOWN * arc(ft.t) : 0, max = (ft.reach - ft.heel.length()) * 0.97, x = goal[0]! - ft.hip.x - hx, y = goal[1]! - ft.hip.y - hy, z = goal[2]! + ft.heel.z - ft.hip.z;
+    const out = Math.abs(ft.heel.x), side = ft.back;
+    const far = (a: number) => Math.hypot(x + side * (out * Math.cos(a) - ft.heel.y * Math.sin(a)), y + ft.heel.y * Math.cos(a) + (out + ft.nose) * Math.sin(a), z) > max;
+    if (x * side < 0 || !far(swing)) return side * swing;
+    let lo = swing, hi = ROLL_OFF;
+    for (let i = 0; i < 10; i++) { const a = (lo + hi) / 2; if (far(a)) lo = a; else hi = a; }
+    // it comes on as the foot passes the hip, not all at once
+    return side * (swing + (hi - swing) * smooth(Math.min(1, Math.abs(x) / (0.12 * this.beast.sheet.height))));
+  }
 
   /** Finish the solver's answer (#8226). It weighs every goal against the others, so the hips sit a little off theirs and
    *  the joints shiver as it changes its mind: put the hips exactly on their goal and ease each joint's turn after it. */
   private settle(dt: number, flying: boolean, rx: number, ry: number) {
-    const [a, b] = this.eased, k = this.easedSet ? 1 - Math.exp(-(flying ? FOLLOW.fly : FOLLOW.walk) * dt) : 1, q = this.q;
+    const k = this.easedSet ? 1 - Math.exp(-(flying ? FOLLOW.fly : FOLLOW.walk) * dt) : 1, q = this.q;
     this.easedSet = true;
     this.bones.forEach((bone, j) => {
       for (const e of this.eased) { q.fromArray(e, j * 4); if (k < 1) bone.quaternion.copy(q.slerp(bone.quaternion, k)); bone.quaternion.toArray(e, j * 4); }
@@ -1812,12 +1862,12 @@ export class Puppet {
         });
       }
       // what the joints can't give (a rig whose leg has one, or none of its own) the last bone does, up to `GIVES`
-      ft.short = ft.t >= 1 && y.length() > GIVES * h;
-      if (ft.short) y.setLength(GIVES * h);
+      ft.short ||= ft.t >= 1 && y.length() > GIVES * h;
+      if (y.length() > GIVES * h) y.setLength(GIVES * h);
       bones[last]!.position.add(y.applyQuaternion(inv.copy(at).invert()));
       if (ft.ankle < 0) continue;
       // the foot lies as the ground does, tipped by its swing; the toe hangs off it as built
-      bones[ft.ankle]!.quaternion.copy(at.invert()).multiply(ground).multiply(inv.setFromAxisAngle(ACROSS, this.toe(ft)));
+      bones[ft.ankle]!.quaternion.copy(at.invert()).multiply(ground).multiply(inv.setFromAxisAngle(ACROSS, ft.roll));
       bones[ft.tip]!.position.copy(ft.heel).negate(); bones[ft.tip]!.quaternion.identity();
     }
   }
@@ -1849,6 +1899,12 @@ export class Puppet {
 
   /** Where joint `j` is now, in the model's own space (for audits). */
   jointLocal(j: number): [number, number, number] { return this.ik.worldPosition(j); }
+
+  /** The furthest (m) a planted foot is drawn above or below `floor`; 0 in the air. */
+  offGround(floor: (x: number, z: number) => number) {
+    if (!this.landed) return 0;
+    return Math.max(0, ...this.feet.map((ft) => { const at = this.bones[ft.tip]!.getWorldPosition(this.tmp); return ft.t < 1 ? 0 : Math.abs(at.y - floor(at.x, at.z)); }));
+  }
 
   /** Where each foot is right now, in the world. */
   feetWorld(): THREE.Vector3[] {

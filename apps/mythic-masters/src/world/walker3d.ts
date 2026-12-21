@@ -9,6 +9,7 @@ import { bakedLoader, detailAt, type Detail } from "../baked.ts";
 import { creatureModel } from "../model.ts";
 import type { Creature } from "../roster.ts";
 import { newMatch, type Fighter } from "../sim.ts";
+import { Eased, wrap } from "./ease.ts";
 
 const FPS = 60;      // the puppet's idle sways count sim ticks
 const JUMP = 6;      // a move further than this in one frame is a teleport: the feet are put down again, not dragged
@@ -25,21 +26,6 @@ const FACES = { none: 0.15, full: 0.5 } as const;
 const BANK = { share: 0.5, most: 0.16 } as const;
 /** The steepest ground (rise over run) the body tilts to. */
 const STEEPEST = 0.8;
-
-const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
-
-/** A value drawn to its goal by a critically damped spring, solved exactly, so any frame length gives the same curve. */
-class Eased {
-  v = 0;
-  constructor(public x = 0) {}
-  put(x: number) { this.x = x; this.v = 0; }
-  to(goal: number, k: number, dt: number) {
-    const d = this.x - goal, n = this.v + k * d, e = Math.exp(-k * dt);
-    this.x = goal + (d + n * dt) * e;
-    this.v = (this.v - k * n * dt) * e;
-    return this.x;
-  }
-}
 
 /** Compiles an object's shaders off the frame (main.ts sets it to the renderer's compileAsync). A beast's materials are its
  * own, so the first of a kind to walk in would otherwise stop a frame while they compile. */
@@ -135,6 +121,10 @@ export class Walker3d {
   }
 
   get loaded(): boolean { return this.puppet !== null; }
+  /** The furthest (m) a foot that bears weight is drawn off the ground. */
+  off(floor: (x: number, z: number) => number) { return this.puppet?.offGround(floor) ?? 0; }
+  /** Where the body is now (it eases after where it is told to walk), its heading, and how fast it goes (m/s). */
+  get at() { const { pos, vel, yaw } = this.f; return { ...pos, yaw, speed: Math.hypot(vel.x, vel.z) }; }
 
   /** A walker in a crowd (a friend's line-up) poses its limbs every `every`th frame, staggered so a crowd's poses fall on
    * different frames, with `iterations` of IK (the solver starts from the last pose); its body moves every frame. */
@@ -166,10 +156,11 @@ export class Walker3d {
     }
     this.placed = true;
     // the ground under the hips is a plane laid over the four points round the body, eased; the feet find their own
-    const px = bx.x, pz = bz.x, c = Math.cos(this.turn.x), s = Math.sin(this.turn.x), r = Math.max(0.3, f.b.radius);
-    let ground = at(px, pz), along = 0, across = 0;
+    // (read as far ahead as the easing lags behind, or a body climbing a hill would ride low, its legs folded)
+    const px = bx.x, pz = bz.x, hx = px + (bx.v * 2) / EASE.ground, hz = pz + (bz.v * 2) / EASE.ground, c = Math.cos(this.turn.x), s = Math.sin(this.turn.x), r = Math.max(0.3, f.b.radius);
+    let ground = at(hx, hz), along = 0, across = 0;
     if (typeof floor !== "number") {
-      const a = floor(px + c * r, pz + s * r), b = floor(px - c * r, pz - s * r), q = floor(px - s * r, pz + c * r), w = floor(px + s * r, pz - c * r);
+      const a = floor(hx + c * r, hz + s * r), b = floor(hx - c * r, hz - s * r), q = floor(hx - s * r, hz + c * r), w = floor(hx + s * r, hz - c * r);
       const hold = (v: number) => Math.max(-STEEPEST, Math.min(STEEPEST, v));
       ground = (a + b + q + w) / 4; along = hold((a - b) / (2 * r)); across = hold((q - w) / (2 * r));
     }
