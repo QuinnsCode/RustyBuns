@@ -15,7 +15,7 @@ import type { Spot } from "./posts.ts";
 import type { BelieverId } from "../believers.ts";
 import { esc } from "@rustybuns/util";
 import { icon } from "../icons.ts";
-import { folk, type Folk } from "./people.ts";
+import { folkSoon, type Folk } from "./people.ts";
 import { hash } from "./poi.ts";
 
 /** Whose clothes a figure wears: a faction's, or a believers' group's. */
@@ -141,9 +141,10 @@ export function rivalsView(scene: THREE.Scene, groundY: (x: number, z: number) =
   let last = 0, madeAt = -1;
   function person(f: Figure, clock: number): Folk | undefined {
     const key = `${f.faction}:${f.id}`, had = near.get(key);
-    if (had || clock - madeAt < 0.12) return had;
+    if (had || clock - madeAt < 0.05) return had;
+    const p = folkSoon(f.faction, hash(f.id) % FACES, { coat: COAT[f.faction], lantern: f.faction === "lamplighters" && !f.resting }); // a resting Lamplighter's lamp is out
+    if (!p) return undefined;
     madeAt = clock;
-    const p = folk(f.faction, hash(f.id) % FACES, { coat: COAT[f.faction], lantern: f.faction === "lamplighters" && !f.resting }); // a resting Lamplighter's lamp is out
     wear(f.faction, p); group.add(p.root); near.set(key, p);
     return p;
   }

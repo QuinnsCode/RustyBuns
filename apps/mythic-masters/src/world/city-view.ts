@@ -9,7 +9,7 @@ import { blocked, cityToWorld, CITIES, floorY, lifeOf, passers, peopleOf, RING, 
 import { hurrying } from "./city-life.ts";
 import { dressStreets, livelyStreets } from "./city-life-view.ts";
 import { volcanoes } from "../arena-sets.ts";
-import { folk, type Folk } from "./people.ts";
+import { folkInto, folkSoon, type Folk } from "./people.ts";
 import { sign } from "./town-view.ts";
 
 type RGB = readonly [number, number, number];
@@ -494,8 +494,7 @@ export function buildCity(c: City) {
   pools.frustumCulled = false; group.add(pools);
   const lights = Array.from({ length: LIGHTS }, () => { const l = new THREE.PointLight(0xffb468, 0, 21, 1.4); group.add(l); return l; });
   // the people
-  const six = peopleOf(c.n).map((x, i) => ({ x, f: folk(x.id, c.n * 40 + i) })), crowd = new Map<number, Folk>();
-  for (const s of six) group.add(s.f.root);
+  const six = peopleOf(c.n).map((x, i) => ({ x, f: folkInto(group, x.id, c.n * 40 + i) })), crowd = new Map<number, Folk>();
   const blobs = new THREE.InstancedMesh(sprite(), M.blob, 48); blobs.frustumCulled = false; group.add(blobs);
   // whom you have not talked to yet has a small light over their head
   const markMat = new THREE.MeshBasicMaterial({ color: 0xffd27a }), marks = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.11), markMat, 6); marks.frustumCulled = false; group.add(marks);
@@ -505,7 +504,7 @@ export function buildCity(c: City) {
   const street = livelyStreets(c, life, (seed) => new Bag(seed), M.solid, shadow), working = new Map<number, Folk>(), homing = new Map<number, Folk>();
   group.add(street.group);
   /** Someone of the street's, made the first time they are out, one a frame. */
-  const one = (from: Map<number, Folk>, id: number, seed: number, lantern: boolean) => { let f = from.get(id); if (!f) { if (made++) return null; f = folk("", seed, { lantern }); from.set(id, f); group.add(f.root); } return f; };
+  const one = (from: Map<number, Folk>, id: number, seed: number, lantern: boolean) => { let f = from.get(id); if (!f) { if (made || !(f = folkSoon("", seed, { lantern }))) return null; made++; from.set(id, f); group.add(f.root); } return f; };
   return {
     group,
     /** One frame at `clock` seconds: `you` in the city's metres, `cam` the camera's place in them; `met` whom you have talked to at this hour. */
@@ -535,7 +534,7 @@ export function buildCity(c: City) {
         // by day and by night the same person keeps the same id, except the pairs
         const id = q.id + (dark && q.talking ? 40 : 0); seen.add(id);
         let f = crowd.get(id);
-        if (!f) { if (made++) continue; f = folk("", c.n * 131 + (id % 11), { lantern: dark && !q.talking && id % 4 === 0 }); crowd.set(id, f); group.add(f.root); }
+        if (!f) { if (made || !(f = folkSoon("", c.n * 131 + (id % 11), { lantern: dark && !q.talking && id % 4 === 0 }))) continue; made++; crowd.set(id, f); group.add(f.root); }
         const by = Math.hypot(you.x - q.x, you.z - q.z);
         f.update(dt, by < 1.1 && !q.talking ? { ...q, yaw: Math.atan2(you.x - q.x, you.z - q.z), speed: 0 } : q, Math.hypot(cam.x - q.x, cam.z - q.z));
         shadow(q);

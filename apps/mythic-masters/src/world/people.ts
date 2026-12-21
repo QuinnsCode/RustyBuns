@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { mulberry32 } from "@rustybuns/util";
 import type { Act } from "./city-life.ts";
-import { BUILDS, human, type BoneName, type Build, type Human, type Outfit, type Palette } from "@rustybuns/models/human";
+import { BUILDS, hasBody, human, keepBody, type Ask, type Body, type BoneName, type Build, type Human, type Outfit, type Palette } from "@rustybuns/models/human";
 
 /** What they carry or wear over their clothes. */
 type Kit = "apron" | "bag" | "book" | "rod" | "tails" | "lantern";
@@ -132,6 +132,25 @@ function work(h: Human, act: Act, t: number) {
   else if (act === "shovel") { const k = 0.5 + 0.5 * Math.sin(t * 2.4); arm("R", 0.45 + 0.75 * k, 0.5); arm("L", 0.7 + 0.75 * k, 0.35, -0.1); }
 }
 const STOOP: Partial<Record<Act, number>> = { saw: 0.25, hammer: 0.15, stir: 0.1, mend: 0.2, shovel: 0.35 }; // how far they bend to it
+let sculptor: Worker | null = null;
+const asked = new Set<string>();
+/** `folk`, once their body is sculpted: until then nobody, and a worker is at it. Without workers, at once. */
+export function folkSoon(role: string, seed: number, o: { coat?: number; lantern?: boolean } = {}): Folk | undefined {
+  const { build, outfit } = dressed(role, seed, o.coat), ask: Ask = { build, outfit, seed };
+  if (typeof Worker === "undefined" || hasBody(ask)) return folk(role, seed, o);
+  const key = JSON.stringify(ask);
+  if (asked.has(key)) return undefined;
+  if (!sculptor) { sculptor = new Worker(new URL("./people-worker.ts", import.meta.url), { type: "module" }); sculptor.onmessage = (e: MessageEvent<Body>) => keepBody(e.data); }
+  asked.add(key); sculptor.postMessage(ask);
+  return undefined;
+}
+/** Someone who walks into `into` as soon as they are sculpted. */
+export function folkInto(into: THREE.Object3D, role: string, seed: number, o: { coat?: number; lantern?: boolean } = {}): Pick<Folk, "update" | "dispose"> {
+  let f: Folk | undefined;
+  const come = () => { if (!f && (f = folkSoon(role, seed, o))) into.add(f.root); return f; };
+  come();
+  return { update(dt, at, off) { come()?.update(dt, at, off); }, dispose() { f?.dispose(); } };
+}
 /** A person: `role` picks the clothes ("doctor", "cook"; anything else is a passer-by), `seed` who they are. */
 export function folk(role: string, seed: number, o: { coat?: number; lantern?: boolean } = {}): Folk {
   const look = dressed(role, seed, o.coat), h: Human = human(look.build, look.outfit, look.palette, seed), full = h.mesh.geometry, less = lite(full);

@@ -5,7 +5,7 @@
 import * as THREE from "three";
 import { CEILING, ROOM, TABLE, type Lodge, type Piece } from "./lodges.ts";
 import { FRONT } from "./towns.ts";
-import { folk } from "./people.ts";
+import { folkInto } from "./people.ts";
 import { hash } from "./poi.ts";
 
 const mat = (color: THREE.ColorRepresentation, o: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, ...o });
@@ -134,7 +134,7 @@ export function buildLodge(l: Lodge): { group: THREE.Group; tick: (time: number,
   for (const x of [TABLE.x0 + 0.1, TABLE.x1 - 0.1]) for (const z of [TABLE.z0 + 0.1, TABLE.z1 - 0.1]) group.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.08, TABLE.h, 0.08), mat(WOOD)), x, TABLE.h / 2, z));
   group.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 8), mat(BRONZE, { emissive: look.light, emissiveIntensity: 0.4 })), 0, TABLE.h + 0.12, (TABLE.z0 + TABLE.z1) / 2));
   // the members, at the back, in the society's colour (people.ts)
-  const folks = l.s.members.map((m, i) => { const f = folk("member", hash(`${l.id}:${m.id}`) % 997, { coat: new THREE.Color(look.light).multiplyScalar(0.42 + i * 0.12).getHex() }); group.add(f.root); return { f, at: m.at }; });
+  const folks = l.s.members.map((m, i) => ({ f: folkInto(group, "member", hash(`${l.id}:${m.id}`) % 997, { coat: new THREE.Color(look.light).multiplyScalar(0.42 + i * 0.12).getHex() }), at: m.at }));
   const lamp = new THREE.PointLight(look.light, 18, 12, 1.4);
   lamp.position.set(0, CEILING - 0.4, cz);
   group.add(lamp);
