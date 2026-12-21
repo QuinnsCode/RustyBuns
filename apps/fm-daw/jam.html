@@ -13,7 +13,7 @@
     <p id="hint" class="low"></p>
     <p id="heard"></p>
     <p id="room-clock" title="This room closes when the clock runs out. Its groove is kept." hidden><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg><b id="room-clock-time" class="tick" aria-label="Time until this room closes"></b></p>
-    <div id="controls-host"></div>
+    <div id="controls-host" hidden></div>
   </div>
   <!-- data-wait: the coming panel, drawn as itself and inert, until main.ts knows who you are (src/studio/door-wait.ts) -->
   <section id="menu" data-wait aria-busy="true">
@@ -128,5 +128,5 @@
 </main>
 <script type="module">import { startWait } from "/src/studio/door-wait.ts"; startWait();</script>
 <script type="module" src="/src/studio/main.ts"></script>
-<script type="module">import { mountScope } from "/src/scope-button.ts"; mountScope();</script>
+<script type="module">import { mountScope } from "/src/scope-button.ts"; mountScope({ into: ".qs-faces" });</script>
 </body></html>

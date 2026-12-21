@@ -46,14 +46,12 @@ import { localMe } from "../ui/me.ts";
 import { PLAN_LESSON, PLAN_ROOM } from "./plan-lesson.ts";
 import { speakers } from "../sound-card.ts";
 
-// The shared bar (shell.ts), so the builder's corners are the Green Room's: the logo home, the page's name and the
+// The shared bar (shell.ts), so the builder's corners are the Green Room's: the logo menu, then the
 // room you start from in the name slot (no scope: nothing here plays music), the clap's mute in sound, the light or dark look in
 // settings. Its search is the page's Cmd+K.
 followTheme();
-const qs = mountShell({ search: "Add a source…" });
-const named = document.createElement("span");
-named.className = "page-name"; named.textContent = "Stage Builder";
-qs.slot("name").append(named, document.getElementById("room-pick") ?? "");
+const qs = mountShell({ name: "Stage Builder", search: "Add a source…" });
+qs.slot("name").append(document.getElementById("room-pick") ?? "");
 // lucide (ISC): volume-2, volume-x
 const LOUD = '<path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6A1.4 1.4 0 0 1 5.4 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.4 18.4a9 9 0 0 0 0-12.8"/>';
 const HUSH = '<path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6A1.4 1.4 0 0 1 5.4 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5z"/><line x1="22" x2="16" y1="9" y2="15"/><line x1="16" x2="22" y1="9" y2="15"/>';

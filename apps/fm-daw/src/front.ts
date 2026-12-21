@@ -251,7 +251,7 @@ for (const s of SECTORS) {
 const eq = eqosys({ app: APP, url: EQOSYS, from: SIGN_IN_FROM, prefix: "qollab-studio", skin: SKIN });
 // the shared bar (shell.ts): see-through over the field, solid once you have scrolled off it (door.html), the logo,
 // the look in settings, You and the account where every page has them; the chip is the door's own, in the bar's slot
-const qs = mountShell({ see: true, eq, account: false, search: "Learn, Studio, Event…" });
+const qs = mountShell({ name: "Front door", see: true, eq, account: false, search: "Learn, Studio, Event…" });
 const chips = [qs.slot("account")];
 // once signed in, the door is the Green Room (src/green-room.ts); the full map (?map=1) stays where it is
 const toGreenRoom = () => { if (eq.login() && new URLSearchParams(location.search).get("map") !== "1") location.replace(DOOR); };

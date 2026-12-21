@@ -44,8 +44,9 @@ function loadChip() {
   return { chip, setPercent, percent, state };
 }
 
-/** The button sits in the decks' header while the decks are up (their own page, or over the jam room), else beside the
- * room pill (way.ts) on a page that has one, else in the top-right corner; given `into`, in that element of the page's own. */
+/** The button sits in the decks' header while the decks are up (their own page, or over the jam room), else in `into`,
+ * an element of the page's own, else in the top-right corner. In a folded bar (shell.ts `menu`) only the busy chip shows:
+ * the scope opens from Cmd+K there, under the bar's right end. */
 export function mountScope(o: { into?: string } = {}) {
   if (document.getElementById("q-scope")) return;
   const button = document.createElement("button");
@@ -110,7 +111,7 @@ export function mountScope(o: { into?: string } = {}) {
 
   /** Open it under or over the button, whichever side has the room, and inside the window. */
   const place = () => {
-    const b = button.getBoundingClientRect(), w = canvas.offsetWidth, h = canvas.offsetHeight;
+    const b = (button.getClientRects().length ? button : button.closest(".qs-shell .qs-right") ?? button).getBoundingClientRect(), w = canvas.offsetWidth, h = canvas.offsetHeight;
     canvas.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, b.left + b.width / 2 - w / 2))}px`;
     canvas.style.top = `${b.top > innerHeight / 2 ? b.top - h - 8 : b.bottom + 8}px`;
   };
@@ -141,19 +142,13 @@ export function mountScope(o: { into?: string } = {}) {
       if (bar.parentElement !== host) host.append(bar);
       return;
     }
-    const way = document.getElementById("qs-way");
-    if (way?.style.position === "relative") { bar.className = "q-scope-in"; way.style.marginLeft = "0"; if (bar.nextElementSibling !== way) way.before(bar); return; }
     bar.className = "";
     if (bar.parentElement !== document.body) document.body.append(bar);
-    const r = way?.getBoundingClientRect();
-    if (!r?.width) return;
-    bar.style.top = `${r.top + (r.height - 36) / 2}px`;
-    bar.style.right = `${document.documentElement.clientWidth - r.left + 6}px`;
   };
-  // pages draw their headers and pills after this runs, and the decks come and go: look again until each is found, and
+  // pages draw their headers after this runs, and the decks come and go: look again until each is found, and
   // each time one of them changes size (shown or hidden)
   const resized = new ResizeObserver(dock), found = new Set<Element>();
-  const wanted = [...hosts, "#qs-way"];
+  const wanted = hosts;
   const look = () => {
     let fresh = false;
     for (const sel of wanted) {
