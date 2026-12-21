@@ -17,8 +17,8 @@ const GAIN = { path: "builtin:gain", index: 0, name: "Gain (web)", web: true, va
 
 /** Track `t` alone with a web effect in its Insert, at `pan` and `send`, holding a note for `beats`; no Squash. */
 function alone(t: number, pan: number, send: number, space = 0, beats = 4): Project {
-  const p = apply(demoProject(), { t: "insert", track: t, insert: GAIN });
-  return { ...p, space, squash: 0, eqLinear: false, tracks: p.tracks.map((tr, i) => ({ ...tr, solo: i === t, mute: false, auto: [], ...(i === t ? { amp: undefined, notes: [{ s: 0, l: beats, m: 60, v: 1 }], params: tr.params.map((v, j) => (j === P.PAN ? pan : j === P.SEND ? send : v)) } : {}) })) };
+  const p = apply(demoProject(), { t: "device", track: t, device: { id: "gain", on: true, kind: "web", plugin: GAIN } });
+  return { ...p, space, squash: 0, eqLinear: false, tracks: p.tracks.map((tr, i) => ({ ...tr, solo: i === t, mute: false, auto: [], ...(i === t ? { notes: [{ s: 0, l: beats, m: 60, v: 1 }], params: tr.params.map((v, j) => (j === P.PAN ? pan : j === P.SEND ? send : v)) } : {}) })) };
 }
 const rms = (pcm: Float32Array, side: number, from: number, to: number) => { let e = 0; for (let f = from; f < to; f++) e += pcm[2 * f + side] ** 2; return Math.sqrt(e / (to - from)); };
 

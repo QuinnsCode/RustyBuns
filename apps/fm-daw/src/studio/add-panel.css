@@ -1,0 +1,93 @@
+/* Add, as a shop (add-panel.ts): aisles, shelves, the picked thing on its stand, and the room's slots along the bottom.
+   The panel's frame, head and close button are curate.css's (a video screen's panel wears them too). */
+.qs-add.qs-shop { display: grid; grid-template: "head head head" auto "aisles shelves pick" minmax(0, 1fr) "slots slots slots" auto / 148px minmax(0, 1fr) 300px;
+  gap: 12px 16px; width: min(1080px, calc(100vw - 32px)); height: min(720px, calc(100dvh - 32px)); max-height: none; overflow: hidden; }
+.qs-shop > .qs-add-head { grid-area: head; margin: 0; }
+.qs-shop :is(h3, h4, p, ul) { margin: 0; }
+.qs-shop button:focus-visible { outline: 2px solid var(--qs-main-text); outline-offset: 2px; }
+
+.qs-shop-aisles { grid-area: aisles; display: flex; flex-direction: column; gap: 4px; }
+.qs-shop-aisle { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-radius: 12px; background: none; font-weight: 600 !important; text-align: left; }
+.qs-shop-aisle svg { flex: none; color: var(--qs-soft); }
+.qs-shop-aisle:hover { background: var(--qs-bg); }
+.qs-shop-aisle[aria-pressed="true"] { background: var(--qs-main); color: var(--qs-on-main); }
+.qs-shop-aisle[aria-pressed="true"] svg { color: inherit; }
+
+.qs-shop-shelves { grid-area: shelves; overflow: auto; padding: 2px; overscroll-behavior: contain; }
+.qs-shop-shelves section + section { margin-top: 16px; }
+.qs-shop h4 { margin-bottom: 8px; font: 700 14px var(--q-thin, sans-serif); color: var(--qs-soft); }
+.qs-shop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 10px; }
+.qs-shop-card { position: relative; }
+.qs-shop-face { display: flex; flex-direction: column; width: 100%; height: 100%; padding: 0; border-radius: 14px; overflow: hidden; background: var(--qs-bg); box-shadow: inset 0 0 0 1px var(--qs-line); }
+.qs-shop-face:hover { box-shadow: inset 0 0 0 1px var(--qs-main); }
+.qs-shop-face[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--qs-main); }
+/* lit from above, so black gear reads on it in either theme */
+.qs-shop-pic, .qs-shop-stage, .qs-shop-slot[data-key] { background: radial-gradient(ellipse at 50% 35%, #7b858c, #434b51 80%); }
+.qs-shop-pic { display: grid; place-items: center; margin: 4px 4px 0; aspect-ratio: 4 / 3; border-radius: 10px; color: #eef1f2; }
+.qs-shop-pic canvas { display: block; width: 100%; height: 100%; }
+.qs-shop-name { display: flex; align-items: center; flex: 1; min-height: 44px; box-sizing: border-box; padding: 4px 46px 4px 10px; font-size: 13px; font-weight: 600; line-height: 1.2; text-align: left; }
+.qs-shop-plus { position: absolute; right: 6px; bottom: 6px; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--qs-panel); box-shadow: inset 0 0 0 1px var(--qs-line); }
+.qs-shop-plus:hover { background: var(--qs-main); color: var(--qs-on-main) !important; }
+.qs-shop-count { position: absolute; left: 10px; top: 10px; padding: 3px 8px; border-radius: 999px; background: var(--qs-main); color: var(--qs-on-main); font-size: 12px; font-weight: 700; pointer-events: none; }
+.qs-shop-count:empty { display: none; }
+
+.qs-shop-pick { grid-area: pick; display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow: auto; }
+.qs-shop-stage { flex: none; aspect-ratio: 4 / 3; border-radius: 14px; overflow: hidden; }
+.qs-shop-stage canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; }
+.qs-shop-stage canvas:active { cursor: grabbing; }
+.qs-shop-about { display: flex; flex-direction: column; gap: 10px; flex: 1; min-width: 0; }
+.qs-shop h3 { font: 700 20px/1.15 var(--q-thick, sans-serif); }
+.qs-shop-line { color: var(--qs-soft); }
+.qs-shop-forms { display: grid; gap: 6px; }
+.qs-shop-forms[hidden], .qs-shop-out[hidden] { display: none; }
+.qs-shop-form { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 12px; border-radius: 10px; background: var(--qs-bg); box-shadow: inset 0 0 0 1px var(--qs-line); font-weight: 600 !important; text-align: left; }
+.qs-shop-form[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--qs-main); }
+.qs-shop-facts { list-style: none; padding: 0; display: grid; gap: 6px; font-size: 13px; line-height: 1.35; }
+.qs-shop-facts li { display: flex; gap: 8px; }
+.qs-shop-facts svg { flex: none; margin-top: 1px; color: var(--qs-soft); }
+.qs-shop-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; }
+.qs-shop-buy, .qs-shop-out { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 14px; border-radius: 12px; font-weight: 700 !important; white-space: nowrap; }
+.qs-shop-buy { background: var(--qs-main); color: var(--qs-on-main) !important; }
+.qs-shop-buy:hover { background: color-mix(in srgb, var(--qs-main) 85%, #fff); }
+.qs-shop-buy:disabled { background: var(--qs-line); color: var(--qs-soft) !important; cursor: default; }
+.qs-shop-out { background: var(--qs-bg); box-shadow: inset 0 0 0 1px var(--qs-line); }
+.qs-shop-out:hover { box-shadow: inset 0 0 0 1px var(--qs-main); }
+
+.qs-shop-slots { grid-area: slots; display: flex; align-items: center; gap: 14px; min-width: 0; padding-top: 12px; border-top: 1px solid var(--qs-line); }
+.qs-shop-left { flex: none; color: var(--qs-soft); font-variant-numeric: tabular-nums; }
+.qs-shop-left b { color: var(--qs-text); font-size: 16px; }
+.qs-shop-row { display: flex; gap: 6px; min-width: 0; overflow-x: auto; padding: 2px; scrollbar-width: thin; }
+.qs-shop-slot { flex: none; display: grid; place-items: center; box-sizing: border-box; width: 52px; height: 44px; padding: 0 !important; border-radius: 10px; background: var(--qs-bg); box-shadow: inset 0 0 0 1px var(--qs-line); overflow: hidden; }
+.qs-shop-slot[data-key] { color: #eef1f2 !important; }
+.qs-shop-slot[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--qs-main); }
+.qs-shop-slot canvas { width: 100%; height: 100%; object-fit: contain; }
+
+/* a tablet or a phone: the aisles run along the top, the picked thing lies under the shelves */
+@media (max-width: 900px) {
+  .qs-add.qs-shop { grid-template: "head" auto "aisles" auto "shelves" minmax(0, 1fr) "pick" auto "slots" auto / minmax(0, 1fr); gap: 10px; width: calc(100vw - 20px); height: calc(100dvh - 20px); }
+  .qs-shop-aisles { flex-direction: row; overflow-x: auto; padding: 2px; scrollbar-width: none; }
+  .qs-shop-aisle { flex: none; gap: 6px; min-height: 40px; background: var(--qs-bg); white-space: nowrap; }
+  .qs-shop-pick { flex-direction: row; align-items: flex-start; padding-top: 10px; border-top: 1px solid var(--qs-line); }
+  .qs-shop-stage { width: 34%; max-width: 260px; }
+  .qs-shop-about { gap: 6px; }
+  .qs-shop h3 { font-size: 17px; }
+  .qs-shop-forms { grid-auto-flow: column; }
+  .qs-shop-buy, .qs-shop-out { min-height: 44px; }
+}
+@media (max-width: 520px) {
+  .qs-shop-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .qs-shop-line { display: none; }
+  .qs-shop-forms { grid-auto-flow: row; }
+  .qs-shop-slots { flex-direction: column; align-items: stretch; gap: 6px; }
+}
+/* a phone on its side: no room under the shelves, so the picked thing goes beside them */
+@media (max-height: 520px) {
+  .qs-add.qs-shop { grid-template: "head head" auto "aisles aisles" auto "shelves pick" minmax(0, 1fr) "slots slots" auto / minmax(0, 1fr) 260px; gap: 6px 12px; height: calc(100dvh - 12px); }
+  .qs-shop-aisles { flex-direction: row; overflow-x: auto; }
+  .qs-shop-pick { flex-direction: column; padding: 0; border: 0; }
+  .qs-shop-stage, .qs-shop-line { display: none; }
+  .qs-shop-about { width: 100%; }
+  .qs-shop-forms { grid-auto-flow: row; }
+  .qs-shop-acts { position: sticky; bottom: 0; background: var(--qs-panel); }
+  .qs-shop-slots { flex-direction: row; padding-top: 6px; }
+}

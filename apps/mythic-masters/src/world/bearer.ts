@@ -17,6 +17,7 @@ import { clone as cloneRig } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { clamp } from "@rustybuns/util";
 import { hum, PALETTE } from "./hues.ts";
 import { gltfOf } from "../baked.ts";
+import { Eased, wrap } from "./ease.ts";
 
 /** The figure is this tall (metres), hair to sole: a name tag sits a little over it. */
 export const HEIGHT = 1.96;
@@ -282,6 +283,9 @@ export class Gaits {
   }
 }
 
+/** How fast (rad/s, src/world/ease.ts) the figure turns to a new heading and follows the ground's height. */
+const TURN = 18, LIFT = 26;
+
 /** One player in the world: their figure, the disc of their ground under it, and the trail of prints behind. */
 export class Bearer {
   readonly group = new THREE.Group();
@@ -295,6 +299,8 @@ export class Bearer {
   private laid = { x: NaN, y: NaN, z: NaN };
   private last = { x: NaN, z: NaN };
   private worn: number;
+  private readonly turn = new Eased();
+  private readonly lift = new Eased();
 
   /** `ground(x, z)` is the height to stand and lay the disc on; `colour` is one of the 64 (world/hues.ts), or null for a
    *  figure who isn't a player (Gary). */
@@ -342,8 +348,11 @@ export class Bearer {
     this.then = now;
     // a jump (travel, a new region) is not a sprint
     this.gaits?.update(moved < 2 ? moved : 0, dt);
-    this.body.position.set(x, y, z);
-    this.body.rotation.y = -yaw;
+    // the figure comes round to a new heading and rides over the ground's facets, quickly enough that a key still feels like one
+    if (moved < 2 && dt > 0) { this.turn.to(this.turn.x + wrap(yaw - this.turn.x), TURN, dt); this.lift.to(y, LIFT, dt); }
+    else { this.turn.put(yaw); this.lift.put(y); }
+    this.body.position.set(x, this.lift.x, z);
+    this.body.rotation.y = -this.turn.x;
     if (Math.hypot(x - this.laid.x, z - this.laid.z) < 0.1 && Math.abs(y - this.laid.y) < 0.02) return;
     this.laid = { x, y, z };
     const p = this.pos;

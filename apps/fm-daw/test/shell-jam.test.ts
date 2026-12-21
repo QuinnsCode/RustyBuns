@@ -1,7 +1,7 @@
 // The app shell (src/shell.ts) on the studio's lobby (/jam.html) in headless Chrome: signed in, from the Green Room to
 // the lobby, the logo keeps its box, within 1px, under the same 64px bar. The logo is
-// the menu (#7512), and the account is in You. In the gear room the tools slot is the scope's 44px button alone: a
-// hidden busy chip takes no room (#7295).
+// the menu (#7512), and the account is in You. On the speaker builder the tools slot is the scope's 44px button
+// alone: a hidden busy chip takes no room (#7295).
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { load } from "../../../scripts/chrome.ts";
 import { chrome, hasChrome, noDraws, openTab, useBrowser, vite, waitFor } from "./browser-kit.ts";
@@ -34,8 +34,8 @@ test.skipIf(!hasChrome)("Green Room to the studio lobby: the logo stays in the s
   // your name shows once: in the You chip, the account folded into its panel
   expect(await tab.eval<boolean>(`!document.querySelector('.qs-shell .qs-account') && !!document.querySelector('.qs-shell #qs-you')`)).toBe(true);
 
-  // the gear room docks the scope in the tools slot, 44px alone: a hidden busy chip takes no room
-  await load(chrome.cdp, tab, `${vite.url}studio.html`, 0);
-  await waitFor(tab, "the gear room", "!!document.querySelector('.qs-tools #q-scope')", 60_000);
+  // the speaker builder docks the scope in the tools slot, 44px alone: a hidden busy chip takes no room
+  await load(chrome.cdp, tab, `${vite.url}speakers.html`, 0);
+  await waitFor(tab, "the speaker builder", "!!document.querySelector('.qs-tools #q-scope')", 60_000);
   expect(await tab.eval<number>("Math.round(document.querySelector('.qs-tools').getBoundingClientRect().width)")).toBe(44);
 });

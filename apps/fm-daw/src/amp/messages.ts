@@ -62,6 +62,8 @@ export interface AmpSettings {
 export type ToAmp =
   | { t: "set"; settings: AmpSettings; v?: number; cuts?: number[] }
   | { t: "rings"; rings: SharedArrayBuffer[] | null }
+  /** This amp is done with: its processor ends, so one taken off a stack costs nothing. */
+  | { t: "stop" }
   /** A scope on one link's net, numbered across the whole rig (`ScopeAt`), or none: the thread playing that link sends its volts back. */
   | { t: "scope"; at: ScopeAt | null };
 /** A worker playing part `index` of a split rig (part-worker.ts): its rings first, then the same settings as the audio thread. */

@@ -8,6 +8,7 @@ import { withChannel, withSend, type Channel } from "../desk.ts";
 import { icon } from "../amp/icons.ts";
 import { shapeName } from "../mixer.ts";
 import type { Project } from "../project.ts";
+import { webPlugins } from "../stack.ts";
 import { openShape } from "../ui/shape-overlay.tsx";
 import type { DeskModel } from "./desk-model.ts";
 import type { Seat } from "./lane-model.ts";
@@ -152,7 +153,7 @@ export function mountSources(host: SourceHost) {
     meter = null;
     if (s.app === "plugins") {
       const p = host.project();
-      const rows = p.tracks.flatMap((t, i) => [t.plugin, t.insert].flatMap((plug) => (plug ? [el("li", {}, el("b", {}, plug.name), el("span", {}, ` on ${t.name}${host.voicing(i).length ? `, played by ${host.voicing(i).join(", ")}` : ""}`))] : [])));
+      const rows = p.tracks.flatMap((t, i) => webPlugins(t).map((plug) => el("li", {}, el("b", {}, plug.name), el("span", {}, ` on ${t.name}${host.voicing(i).length ? `, played by ${host.voicing(i).join(", ")}` : ""}`))));
       into.replaceChildren(rows.length ? el("ul", { class: "sa-rack" }, ...rows) : el("p", {}, "No plugin on any track yet."),
         el("p", { class: "sa-note" }, "Add a plugin and open its own window in FM DAW, on this sesh."),
         el("a", { class: "sa-plug", href: host.daw(), target: "_blank", rel: "noopener" }, icon("cpu"), "Open FM DAW"));
@@ -228,7 +229,7 @@ export function mountSources(host: SourceHost) {
   setInterval(() => {
     if (meter) meter.style.width = `${Math.round(Math.min(1, host.input.level()) * 100)}%`;
     if (!panel) return;
-    const key = JSON.stringify([panel, host.input.on(), !!channel(), panel === "plugins" ? host.project().tracks.map((t, i) => [t.plugin?.name, t.insert?.name, host.voicing(i)]) : null]);
+    const key = JSON.stringify([panel, host.input.on(), !!channel(), panel === "plugins" ? host.project().tracks.map((t, i) => [webPlugins(t).map((w) => w.name), host.voicing(i)]) : null]);
     if (key !== was) { const first = !was.startsWith(`["${panel}"`); was = key; if (!first) redraw(); }
   }, 100);
   setInterval(draw, 250);
