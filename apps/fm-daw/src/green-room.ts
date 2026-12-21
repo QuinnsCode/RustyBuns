@@ -12,7 +12,7 @@ import "./brand.css";
 import "./studio/fonts.css";
 import "./green-room.css";
 import { eqosys, hub, type HubFriend } from "@rustybuns/util/eqosys";
-import { getJson, parseJson } from "@rustybuns/util/http";
+import { getJson } from "@rustybuns/util/http";
 import { addCommands } from "@rustybuns/util/commands";
 import { check, obj, oneOf, str } from "@rustybuns/util/guard";
 import { APP, EQOSYS, SIGN_IN_FROM } from "./account.ts";

@@ -32,6 +32,12 @@ const Land: Guard<TabId> = (v) => (v === "home" ? "tours" : oneOf(TABS)(v));
 /** The things to try on the Tours tab (src/tours.ts), here so the Worker checks a layout without the pages. */
 export const TOUR_IDS = ["daw", "decks", "world", "jam", "circuits", "lessons", "event", "festival", "model", "speaker", "board", "rack"] as const;
 export type TourId = (typeof TOUR_IDS)[number];
+const KeptTours = arr(oneOf([...TOUR_IDS, "upload"] as const), TOUR_IDS.length + 1, { drop: true });
+/** The tours ticked. "upload" was one tour, your own circuit and your own model both: a tick kept from it is a tick on each. */
+const Tours: Guard<TourId[]> = (v) => {
+  const kept = KeptTours(v);
+  return kept && [...new Set(kept.flatMap((t): TourId[] => (t === "upload" ? ["board", "model"] : [t])))];
+};
 /** How many places News keeps pinned. */
 export const PLACES_MAX = 12;
 /**
@@ -44,7 +50,7 @@ export type Place = Of<typeof Place>;
 export const Layout = obj({
   favorites: apps(APPS.length), recent: apps(RECENT_MAX), order: sections, folded: sections, icons: or(bool(), false),
   places: or(arr(Place, PLACES_MAX, { drop: true }), []), land: or(Land, "tours"),
-  tours: or(arr(oneOf(TOUR_IDS), TOUR_IDS.length, { drop: true }), []),
+  tours: or(Tours, []),
 });
 export type Layout = Of<typeof Layout>;
 /** The most characters a kept layout may take on the way in. */
@@ -52,14 +58,11 @@ export const LAYOUT_MAX = 4096;
 
 export const FRESH: Layout = { favorites: [], recent: [], order: [...SECTIONS], folded: [], icons: false, places: [], land: "tours", tours: [] };
 
-/** "upload" was one tour, your own circuit and your own model both: a tick kept from it is a tick on each. */
-const Upload = obj({ tours: arr(oneOf(["upload"] as const), TOUR_IDS.length, { drop: true }) });
-
 /** A layout read from anywhere (the account, this browser), made whole: every section once, in its order, new ones at the end. */
 export function layoutOf(v: unknown): Layout {
   const l = check(Layout, v) ?? FRESH;
-  const order = [...new Set(l.order)], tours = check(Upload, v)?.tours.length ? [...new Set<TourId>([...l.tours, "board", "model"])] : l.tours;
-  return { ...l, tours, favorites: [...new Set(l.favorites)], recent: [...new Set(l.recent)], order: [...order, ...SECTIONS.filter((s) => !order.includes(s))] };
+  const order = [...new Set(l.order)];
+  return { ...l, favorites: [...new Set(l.favorites)], recent: [...new Set(l.recent)], order: [...order, ...SECTIONS.filter((s) => !order.includes(s))] };
 }
 
 /** Stars `id`, or takes its star off. */
