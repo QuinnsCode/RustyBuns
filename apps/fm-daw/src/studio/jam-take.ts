@@ -108,7 +108,12 @@ export function takeOps(p0: Project, hits: readonly Hit[], to: number): Landed |
 }
 
 /** QDAW's page for sesh `room`, carrying `back` (the room's own path and query) for its Back to the room. */
-export const dawHref = (room: string, back: string) => `/?room=${encodeURIComponent(room)}&back=${encodeURIComponent(back)}`;
+export const dawHref = (room: string, back: string, track = -1) => `/?room=${encodeURIComponent(room)}&back=${encodeURIComponent(back)}${track >= 0 ? `&track=${track}` : ""}`;
+/** The track QDAW was asked to open on (?track=, the one you sat at), or null when there's no such track. */
+export function trackAsked(search: string, tracks: number): number | null {
+  const t = new URLSearchParams(search).get("track");
+  return t && /^\d{1,3}$/.test(t) && Number(t) < tracks ? Number(t) : null;
+}
 /** The room QDAW's page was opened from (?back=), or null: only a jam room's path on this site, never another address. */
 export function backToRoom(search: string): string | null {
   const back = new URLSearchParams(search).get("back");

@@ -16,11 +16,19 @@ export type AddableId = (typeof ADDABLE_IDS)[number];
 export const FORMS = ["3d", "app"] as const;
 export type Form = (typeof FORMS)[number];
 
+/** The shop's aisles (add-panel.ts), in order. */
+export const AISLES = { play: "Instruments", sound: "Sound", screens: "Screens and lights" } as const;
+export type Aisle = keyof typeof AISLES;
+
 /** The page a screen opens: one of the apps (its href carries the room along, curate.ts appLink) or a page of its own. */
 export interface AppScreen { name: string; path?: PathId; href: string }
 export interface Addable {
   id: AddableId;
   name: string;
+  /** The shop aisle it's in. */
+  aisle: Aisle;
+  /** One line on what it is, under its name in the shop. */
+  say: string;
   /** A Lucide icon's name, as amp/icons.ts draws it. */
   icon: string;
   /** What it stands as in 3D, when it can: added-3d.ts builds the model. */
@@ -38,32 +46,39 @@ const QAMPS: AppScreen = { name: "Amps & Pedals", path: "amps", href: "/amp.html
 const QDJS: AppScreen = { name: "QDJs", path: "instruments", href: "/decks.html" };
 
 export const ADDABLES: Record<AddableId, Addable> = {
-  "drum-machine": { id: "drum-machine", name: "Drum machine", icon: "keyboard", model: true },
-  sampler: { id: "sampler", name: "Sampler", icon: "audio-waveform", model: true },
-  keys: { id: "keys", name: "Keys", icon: "keyboard-music", model: true },
-  "bass-synth": { id: "bass-synth", name: "Bass synth", icon: "waves", model: true },
-  kit: { id: "kit", name: "Drum kit", icon: "circle-dot", model: true },
-  decks: { id: "decks", name: "Decks", icon: "disc-3", model: true, app: QDJS },
-  "speaker-stack": { id: "speaker-stack", name: "Speaker stack", icon: "speaker", model: true },
-  "amp-pedals": { id: "amp-pedals", name: "Guitar amp and pedals", icon: "guitar", model: true, app: QAMPS },
-  "synth-wall": { id: "synth-wall", name: "Synth wall", icon: "circuit-board", model: true, app: { name: "The gear room", href: "/studio.html" } },
-  "mixing-desk": { id: "mixing-desk", name: "Mixing desk", icon: "sliders-horizontal", model: true, app: QDAW },
-  monitors: { id: "monitors", name: "Studio monitors", icon: "volume-2", model: true },
-  mic: { id: "mic", name: "Mic", icon: "mic", model: true },
-  "qdaw-screen": { id: "qdaw-screen", name: "QDAW screen", icon: "chart-column", app: QDAW },
-  "qamps-screen": { id: "qamps-screen", name: "Amps & Pedals screen", icon: "power", app: QAMPS },
-  "qdjs-screen": { id: "qdjs-screen", name: "QDJs screen", icon: "headphones", app: QDJS },
-  "planner-screen": { id: "planner-screen", name: "Stage Builder screen", icon: "calendar", app: { name: "Stage Builder", path: "planner", href: "/rooms.html" } },
-  "cameras-lights": { id: "cameras-lights", name: "Cameras and lights", icon: "camera", model: true },
-  "video-screen": { id: "video-screen", name: "Video screen", icon: "monitor-play", model: true, video: "stand" },
-  "video-wall": { id: "video-wall", name: "Video wall", icon: "tv", model: true, video: "wall" },
-  "eurorack-wall": { id: "eurorack-wall", name: "Eurorack wall", icon: "circuit-board", model: true, opens: true, app: { name: "Eurorack builder", href: "/eurorack.html" } },
+  "drum-machine": { id: "drum-machine", name: "Drum machine", aisle: "play", say: "A beat box on a table.", icon: "keyboard", model: true },
+  sampler: { id: "sampler", name: "Sampler", aisle: "play", say: "A pad sampler on a table.", icon: "audio-waveform", model: true },
+  keys: { id: "keys", name: "Keys", aisle: "play", say: "A stage synth on its stand.", icon: "keyboard-music", model: true },
+  "bass-synth": { id: "bass-synth", name: "Bass synth", aisle: "play", say: "A small synth for the low end.", icon: "waves", model: true },
+  kit: { id: "kit", name: "Drum kit", aisle: "play", say: "A full red drum kit.", icon: "circle-dot", model: true },
+  decks: { id: "decks", name: "Decks", aisle: "play", say: "Two players and a club mixer.", icon: "disc-3", model: true, app: QDJS },
+  "speaker-stack": { id: "speaker-stack", name: "Speaker stack", aisle: "sound", say: "One club stack, floor to top.", icon: "speaker", model: true },
+  "amp-pedals": { id: "amp-pedals", name: "Guitar amp and pedals", aisle: "play", say: "A half stack with a guitar and pedals.", icon: "guitar", model: true, app: QAMPS },
+  "synth-wall": { id: "synth-wall", name: "Synth wall", aisle: "play", say: "A rack with a modular case on top.", icon: "circuit-board", model: true, app: { name: "The gear room", href: "/studio.html" } },
+  "mixing-desk": { id: "mixing-desk", name: "Mixing desk", aisle: "sound", say: "A wide console on its table.", icon: "sliders-horizontal", model: true, app: QDAW },
+  monitors: { id: "monitors", name: "Studio monitors", aisle: "sound", say: "A pair, on stands.", icon: "volume-2", model: true },
+  mic: { id: "mic", name: "Mic", aisle: "sound", say: "A mic on a boom stand.", icon: "mic", model: true },
+  "qdaw-screen": { id: "qdaw-screen", name: "QDAW screen", aisle: "screens", say: "Your tracks and steps, one click away.", icon: "chart-column", app: QDAW },
+  "qamps-screen": { id: "qamps-screen", name: "Amps & Pedals screen", aisle: "screens", say: "Build an amp or a pedal from here.", icon: "power", app: QAMPS },
+  "qdjs-screen": { id: "qdjs-screen", name: "QDJs screen", aisle: "screens", say: "The decks page, one click away.", icon: "headphones", app: QDJS },
+  "planner-screen": { id: "planner-screen", name: "Stage Builder screen", aisle: "screens", say: "Plan a stage and its sound from here.", icon: "calendar", app: { name: "Stage Builder", path: "planner", href: "/rooms.html" } },
+  "cameras-lights": { id: "cameras-lights", name: "Cameras and lights", aisle: "screens", say: "A camera on legs and a tall lamp.", icon: "camera", model: true },
+  "video-screen": { id: "video-screen", name: "Video screen", aisle: "screens", say: "Play a video on a stand.", icon: "monitor-play", model: true, video: "stand" },
+  "video-wall": { id: "video-wall", name: "Video wall", aisle: "screens", say: "Play a video, wall size.", icon: "tv", model: true, video: "wall" },
+  "eurorack-wall": { id: "eurorack-wall", name: "Eurorack wall", aisle: "play", say: "Modular cases on a shop wall.", icon: "circuit-board", model: true, opens: true, app: { name: "Eurorack builder", href: "/eurorack.html" } },
 };
 
 /** A thing's forms, 3D first. */
 export const formsOf = (a: Addable): Form[] => [...(a.model ? ["3d" as const] : []), ...(a.app ? ["app" as const] : [])];
 
-/** At most this many things added to one room: the oldest goes when there'd be more. */
+/** What a thing does once it's in the room as this form, said before you put it there: most 3D gear only stands there. */
+export function doesWhat(a: Addable, f: Form): string {
+  if (a.video) return "Click it to play a video for everyone.";
+  if (a.app && (f === "app" || a.opens)) return `Click it to open ${a.app.name}.`;
+  return "A set piece: it fills the room, but it makes no sound.";
+}
+
+/** At most this many things added to one room: with this many in, one has to go before another fits. */
 export const MAX_ADDED = 24;
 
 /**

@@ -148,6 +148,9 @@ pub struct Act {
     pub mv: Move,
     pub hit: bool,
     pub dive: bool,
+    /// Landed on a body, not a guard or armour (LANDED); the light hits its armour has taken.
+    pub clean: bool,
+    pub ate: f64,
     pub tired: bool,
     pub aim: Option<Aim>,
     pub key: Option<Key>,
@@ -200,6 +203,8 @@ pub struct Fighter<'a> {
     pub heat: f64,
     pub fresh: bool,
     pub drop: f64,
+    /// Frames left wide open after its swing met a perfect dodge or guard (sim.ts PERFECT).
+    pub open: f64,
     pub marks: Marks,
     /// Which side of the fight it is on (one on one, its own index), and whether it is out: knocked out or rung out
     /// while a teammate fights on.
@@ -243,6 +248,12 @@ pub enum Event {
         who: usize,
         speed: f64,
     },
+    Perfect {
+        who: usize,
+        on: usize,
+        guard: bool,
+        at: V3,
+    },
     Clipped {
         who: usize,
     },
@@ -271,18 +282,74 @@ pub struct Frames {
     pub active: f64,
     pub recovery: f64,
 }
-pub fn frames(m: &Move, tired: bool) -> Frames {
+pub fn frames(m: &Move, tired: bool, pace: f64) -> Frames {
     let ult = if m.slot == Slot::Ultimate { 12.0 } else { 0.0 };
     let (wind, rest) = WEIGHT[m.slot as usize];
     let recovery = round(8.0 + m.power / 8.0) + ult + rest;
-    let startup = round((round(4.0 + m.power / 10.0) + ult + wind) * HEAVY);
+    let startup = round((round(4.0 + m.power / 10.0) + ult + wind) * HEAVY * pace);
     let active = if m.slot == Slot::Beam || m.slot == Slot::Special { 1.0 } else { 5.0 };
     Frames {
         startup,
         active,
-        recovery: round((if tired { round(recovery * 1.5) } else { recovery }) * HEAVY),
+        recovery: round((if tired { round(recovery * 1.5) } else { recovery }) * HEAVY * pace),
     }
 }
+/// sim.ts LANDED and BLOCKED: the share of its recovery a swing still owes once it landed clean, or on a guard or armour.
+const LANDED: [f64; 6] = [0.45, 0.35, 0.4, 0.5, 0.2, 0.25];
+const BLOCKED: [f64; 6] = [0.6, 1.0, 1.0, 0.8, 0.8, 1.0];
+/// sim.ts swingOf: the frames of the swing `f` is in.
+pub fn swing_of(b: &Body, a: &Act) -> Frames {
+    let fr = frames(&a.mv, a.tired, b.pace);
+    let owes = if a.clean {
+        LANDED[a.mv.slot as usize]
+    } else if a.hit {
+        BLOCKED[a.mv.slot as usize]
+    } else {
+        1.0
+    };
+    Frames {
+        recovery: round(fr.recovery * owes),
+        ..fr
+    }
+}
+#[derive(PartialEq, Eq, Clone, Copy)]
+pub enum Poise {
+    Armour,
+    Safe,
+    Open,
+}
+const ARMOUR_BIG: f64 = 0.55;
+/// sim.ts poise: what a swing is while it winds up.
+pub fn poise(f: &Fighter) -> Option<Poise> {
+    let a = f.act.as_ref()?;
+    let slot = a.mv.slot;
+    if f.state != State::Attack || a.dive || slot == Slot::Light {
+        return None;
+    }
+    let fr = swing_of(&f.b, a);
+    if f.t >= fr.startup + fr.active {
+        return None;
+    }
+    if slot == Slot::Launcher {
+        return Some(if f.invuln > 0.0 { Poise::Safe } else { Poise::Open });
+    }
+    if slot != Slot::Heavy && slot != Slot::Ultimate {
+        return Some(Poise::Open);
+    }
+    let takes = if f.b.armour > ARMOUR_BIG { 2.0 } else { 1.0 };
+    Some(if f.t >= round(fr.startup * (1.0 - f.b.armour)) && a.ate < takes {
+        Poise::Armour
+    } else {
+        Poise::Open
+    })
+}
+const CAUGHT_HURT: f64 = 0.5;
+const CAUGHT_STUN: f64 = 10.0;
+const PERFECT_LATE: f64 = 12.0;
+pub const PERFECT_GUARD: f64 = 6.0;
+const PERFECT_STAGGER: f64 = 20.0;
+const PERFECT_WORTH: f64 = 1.3;
+const GETUP: f64 = 18.0;
 pub const HEAVY: f64 = 1.4;
 const WEIGHT: [(f64, f64); 6] = [(0.0, 2.0), (8.0, 10.0), (5.0, 8.0), (0.0, 4.0), (4.0, 6.0), (4.0, 8.0)];
 pub const COST: [f64; 6] = [0.0, 0.0, 0.0, 15.0, 35.0, 100.0];
@@ -329,6 +396,7 @@ fn fighter<'a>(c: &'a Creature, side: usize, z: f64) -> Fighter<'a> {
         heat: 0.0,
         fresh: true,
         drop: 0.0,
+        open: 0.0,
         marks: Marks::default(),
         team: if side == 1 { 1 } else { 0 },
         down: false,
@@ -505,15 +573,21 @@ const LUNGE_LOCK: f64 = 0.5;
 const LUNGE_STEP: f64 = 0.6;
 const LUNGE_RUSH: f64 = 2.5;
 const SWEEP_LIGHT: f64 = 0.7;
-const SWEEP_HEAVY: f64 = 1.1;
+const SWEEP_HEAVY: f64 = 0.65;
 const SWEEP_AHEAD_LIGHT: f64 = 0.35;
 const SWEEP_AHEAD_HEAVY: f64 = 0.5;
+/// How high over its own head a launcher reaches (sim.ts RISE).
+pub const RISE: f64 = 2.6;
+/// sim.ts arm: the farthest `o`'s middle can be from `f`'s for a swing to touch it, before any step in.
+pub fn arm(f: &Fighter, o: &Fighter, slot: Slot) -> f64 {
+    f.b.front + o.b.hurt + (if slot == Slot::Light { SWEEP_LIGHT } else { SWEEP_HEAVY })
+}
 /// sim.ts sweep: (reach, ahead).
 pub fn sweep(f: &Fighter, o: &Fighter, slot: Slot) -> (f64, f64) {
     let heavy = slot == Slot::Heavy || slot == Slot::Launcher;
     let step = if heavy || slot == Slot::Ultimate { LUNGE_STEP + f.b.radius } else { 0.0 };
     (
-        f.b.radius + o.b.radius + (if slot == Slot::Light { SWEEP_LIGHT } else { SWEEP_HEAVY }) + step,
+        arm(f, o, slot) + step,
         if heavy { SWEEP_AHEAD_HEAVY } else { SWEEP_AHEAD_LIGHT },
     )
 }
@@ -530,7 +604,7 @@ pub fn through(f: &Fighter) -> bool {
     if f.state != State::Attack || !a.hit || !f.on_ground || !a.mv.delivery.is_touch() {
         return false;
     }
-    let fr = frames(&a.mv, a.tired);
+    let fr = swing_of(&f.b, a);
     f.t >= fr.startup + fr.active
 }
 pub fn swing_phase(f: &Fighter, at: Option<&Fighter>) -> Option<Phase> {
@@ -539,7 +613,7 @@ pub fn swing_phase(f: &Fighter, at: Option<&Fighter>) -> Option<Phase> {
     if f.state != State::Attack || a.dive || !a.mv.delivery.is_touch() || (slot != Slot::Heavy && slot != Slot::Launcher) {
         return None;
     }
-    let fr = frames(&a.mv, a.tired);
+    let fr = swing_of(&f.b, a);
     if f.t >= fr.startup + fr.active {
         return None;
     }
@@ -551,9 +625,9 @@ pub fn swing_phase(f: &Fighter, at: Option<&Fighter>) -> Option<Phase> {
 }
 const HANG_MAX: f64 = 90.0;
 const HANG_SAFE: f64 = 24.0;
-const HANG_CLIMB: f64 = 12.0;
+const HANG_CLIMB: f64 = 6.0;
 const HANG_ROLL: f64 = 3.2;
-const HANG_ROLL_SAFE: f64 = 18.0;
+const HANG_ROLL_SAFE: f64 = 12.0;
 const HANG_REGRAB: f64 = 20.0;
 const SPIKE_DOWN: f64 = 0.75;
 const SPIKE_STUN: f64 = 14.0;
@@ -597,6 +671,8 @@ fn start(m: &mut Match, side: usize, slot: Slot, i: &Input) {
         mv,
         hit: false,
         dive,
+        clean: false,
+        ate: 0.0,
         tired,
         aim: None,
         key: None,
@@ -625,7 +701,7 @@ fn start(m: &mut Match, side: usize, slot: Slot, i: &Input) {
         f.vel.x = cos(a) * sp;
         f.vel.z = sin(a) * sp;
         f.vel.y = -DIVE_FALL;
-        f.t = max(0.0, frames(&mv, false).startup - DIVE_TUCK);
+        f.t = max(0.0, frames(&mv, false, f.b.pace).startup - DIVE_TUCK);
     }
     if slot == Slot::Launcher && !f.on_ground && f.rise {
         f.rise = false;
@@ -655,7 +731,7 @@ fn control(m: &mut Match, side: usize, i: &Input) {
     }
     let chain = f.state == State::Attack
         && f.act.as_ref().is_some_and(|a| {
-            let fr = frames(&a.mv, a.tired);
+            let fr = swing_of(&b, a);
             a.hit && a.mv.slot == Slot::Light && f.t >= fr.startup + fr.active && matches!(f.buf, Some((Key::Light | Key::Heavy, _)))
         });
     if f.state != State::Free && f.state != State::Guard && !chain {
@@ -711,6 +787,7 @@ fn control(m: &mut Match, side: usize, i: &Input) {
     if i.guard && f.on_ground && !f.exhausted {
         if f.state != State::Guard {
             f.stamina = max(0.0, f.stamina - GUARD_COST);
+            f.t = 0.0;
         }
         f.state = State::Guard;
         return;
@@ -752,19 +829,19 @@ fn ledge(m: &mut Match, side: usize, i: &Input, inward: bool) {
     if k == Some(Key::Light) || k == Some(Key::Heavy) {
         f.buf = None;
         onto(f, 0.2);
-        f.invuln = HANG_CLIMB;
+        f.invuln = f.b.dodge + HANG_CLIMB;
         return start(m, side, Slot::Light, i);
     }
     if k == Some(Key::Dash) {
         f.buf = None;
         onto(f, HANG_ROLL);
-        f.invuln = HANG_ROLL_SAFE;
+        f.invuln = f.b.dodge + HANG_ROLL_SAFE;
         return;
     }
     if k == Some(Key::Up) || inward {
         f.buf = None;
         onto(f, 0.2);
-        f.invuln = HANG_CLIMB;
+        f.invuln = f.b.dodge + HANG_CLIMB;
         return;
     }
     if i.guard || i.down || f.t >= HANG_MAX {
@@ -1031,7 +1108,7 @@ fn attack_frames(m: &mut Match, side: usize, i: &Input) {
     }
     let (mv, dive, fr, down) = {
         let a = f.act.as_ref().unwrap();
-        (a.mv, a.dive, frames(&a.mv, a.tired), a.key.is_some_and(|k| i.get(k)))
+        (a.mv, a.dive, swing_of(&f.b, a), a.key.is_some_and(|k| i.get(k)))
     };
     let tempo = mv.tempo;
     f.t += 1.0;
@@ -1111,6 +1188,9 @@ fn attack_frames(m: &mut Match, side: usize, i: &Input) {
     }
     let melee = mv.delivery.is_touch();
     let live = f.t >= fr.startup && f.t < fr.startup + fr.active;
+    if melee && mv.slot == Slot::Launcher && f.t == fr.startup - f.b.dodge {
+        f.invuln = max(f.invuln, f.b.dodge + fr.active);
+    }
     if melee && !f.act.as_ref().unwrap().hit && f.on_ground && matches!(mv.slot, Slot::Heavy | Slot::Launcher | Slot::Ultimate) && live {
         let k = fwd(f.yaw);
         let room = flat(f.pos, o.pos) - f.b.radius - o.b.radius - 0.2;
@@ -1123,24 +1203,37 @@ fn attack_frames(m: &mut Match, side: usize, i: &Input) {
         f.pos.x += k.0 * step_by;
         f.pos.z += k.1 * step_by;
     }
-    if melee && !f.act.as_ref().unwrap().hit && live && o.invuln == 0.0 {
-        let reach = f.b.radius + o.b.radius + (if mv.slot == Slot::Light { SWEEP_LIGHT } else { SWEEP_HEAVY });
+    if melee && !f.act.as_ref().unwrap().hit && live && f.open == 0.0 && (o.invuln == 0.0 || o.state == State::Dash) {
+        let reach = arm(f, o, mv.slot);
         let k = fwd(f.yaw);
         let dx = o.pos.x - f.pos.x;
         let dz = o.pos.z - f.pos.z;
         let d = hypot(dx, dz);
         let ahead = d < 0.01 || (dx * k.0 + dz * k.1) / d > sweep(f, o, mv.slot).1;
         let dy = o.pos.y - f.pos.y;
-        let v_reach = if mv.slot == Slot::Launcher { 4.5 } else { f.b.height + 0.5 };
+        let v_reach = f.b.height + (if mv.slot == Slot::Launcher { RISE } else { 0.5 });
         let below = if dive || f.flying { -o.b.height * DIVE_REACH } else { -1.5 };
-        if d <= reach && ahead && dy > below && dy < v_reach {
+        let lands = d <= reach && ahead && dy > below && dy < v_reach;
+        if lands && o.invuln > 0.0 {
+            f.open = fr.startup + fr.active + fr.recovery - f.t + PERFECT_LATE;
+            o.state = State::Free;
+            o.t = 0.0;
+            o.stamina = min(o.b.stamina, o.stamina + o.b.dash_cost);
+            let at = o.pos;
+            m.events.push(Event::Perfect {
+                who: foe,
+                on: side,
+                guard: false,
+                at,
+            });
+        } else if lands {
             let at = if d < 0.01 {
                 o.pos
             } else {
                 V3 {
-                    x: o.pos.x - (dx / d) * o.b.radius,
+                    x: o.pos.x - (dx / d) * o.b.hurt,
                     y: o.pos.y + o.b.height * 0.55,
-                    z: o.pos.z - (dz / d) * o.b.radius,
+                    z: o.pos.z - (dz / d) * o.b.hurt,
                 }
             };
             let power = mv.power
@@ -1154,6 +1247,9 @@ fn attack_frames(m: &mut Match, side: usize, i: &Input) {
             let on = foe_of(m, side);
             hit(m, side, on, &mv, power, from, at, false);
             let f = &mut m.f[side];
+            if f.act.is_none() {
+                return;
+            }
             if dive {
                 f.vel.y = f.b.jump;
                 f.vel.x *= -0.4;
@@ -1166,7 +1262,8 @@ fn attack_frames(m: &mut Match, side: usize, i: &Input) {
         }
     }
     let f = &mut m.f[side];
-    if f.t >= fr.startup + fr.active + fr.recovery {
+    let Some(end) = f.act.as_ref().map(|a| swing_of(&f.b, a)) else { return };
+    if f.t >= end.startup + end.active + end.recovery && f.open == 0.0 {
         f.state = State::Free;
         f.act = None;
         f.t = 0.0;
@@ -1177,7 +1274,7 @@ fn attack_frames(m: &mut Match, side: usize, i: &Input) {
 fn hit(m: &mut Match, by: usize, on: usize, mv: &Move, power: f64, from: V3, at: V3, repeat: bool) {
     let selfhit = by == on;
     let ranged = !mv.delivery.is_touch();
-    let (atk, a_edge, corner, a_yaw, a_pos_y, a_dive) = {
+    let (atk, a_edge, corner, a_yaw, a_pos, a_dive, a_full) = {
         let a = &m.f[by];
         let d = &m.f[on];
         (
@@ -1185,8 +1282,9 @@ fn hit(m: &mut Match, by: usize, on: usize, mv: &Move, power: f64, from: V3, at:
             a.c.edge,
             cornered(a, d),
             a.yaw,
-            a.pos.y,
+            a.pos,
             a.act.as_ref().is_some_and(|x| x.dive),
+            a.act.as_ref().map_or(0.0, level),
         )
     };
     let chart = m.chart;
@@ -1196,6 +1294,26 @@ fn hit(m: &mut Match, by: usize, on: usize, mv: &Move, power: f64, from: V3, at:
     let def = if ranged { d.c.will() } else { d.c.guard() };
     let facing_away = wrap(angle_to(d.pos, from) - d.yaw).abs();
     let guarded = d.state == State::Guard && facing_away < 1.2 && !mv.delivery.is_blast();
+    if guarded && d.t <= PERFECT_GUARD && !ranged && !selfhit {
+        let back = angle_to(d.pos, a_pos);
+        d.stamina = min(d.b.stamina, d.stamina + GUARD_COST);
+        d.energy = min(100.0, d.energy + ENERGY_DEALT);
+        let a = &mut m.f[by];
+        a.state = State::Stun;
+        a.act = None;
+        a.t = 0.0;
+        a.stun = PERFECT_STAGGER + round(power / 6.0);
+        a.open = a.stun + 6.0;
+        a.vel.x = cos(back) * 3.0;
+        a.vel.z = sin(back) * 3.0;
+        m.events.push(Event::Perfect {
+            who: on,
+            on: by,
+            guard: true,
+            at,
+        });
+        return;
+    }
     let rear = !ranged && facing_away > 2.2;
     let mut damage = 1.1 * pow(power, 0.7) * (atk / def).sqrt() * chart.type_mul(mv.field, &d.c.fields);
     damage *= a_edge * corner * shrug;
@@ -1204,6 +1322,11 @@ fn hit(m: &mut Match, by: usize, on: usize, mv: &Move, power: f64, from: V3, at:
     }
     if rear {
         damage *= 1.35;
+    }
+    let full = if d.state == State::Attack { d.act.as_ref().map_or(0.0, level) } else { 0.0 };
+    damage *= 1.0 + CAUGHT_HURT * full;
+    if d.open > 0.0 {
+        damage *= PERFECT_WORTH;
     }
     if !guarded {
         if d.hurt < RED_WINDOW {
@@ -1234,7 +1357,7 @@ fn hit(m: &mut Match, by: usize, on: usize, mv: &Move, power: f64, from: V3, at:
         && (mv.slot == Slot::Heavy || a_dive)
         && !selfhit
         && !d.on_ground
-        && a_pos_y + 0.3 >= d.pos.y
+        && a_pos.y + 0.3 >= d.pos.y
         && (d.state == State::Ledge || hypot(d.pos.x, d.pos.z) > ARENA_RADIUS - 0.3);
     m.events.push(Event::Hit {
         by,
@@ -1248,14 +1371,29 @@ fn hit(m: &mut Match, by: usize, on: usize, mv: &Move, power: f64, from: V3, at:
         at,
     });
     if guarded {
-        d.stamina -= power / 100.0;
+        d.stamina = if !ranged && !selfhit && mv.slot == Slot::Heavy && a_full >= 1.0 {
+            0.0
+        } else {
+            d.stamina - power / 100.0
+        };
         return;
     }
     mark(d, mv.field, damage);
 
-    if !rear && mv.field != SHADOW && d.state == State::Attack && d.act.as_ref().is_some_and(|x| x.mv.power >= 60.0) && power < 70.0 && d.b.armour > 0.3 {
+    if !rear && !selfhit && mv.slot == Slot::Light && mv.field != SHADOW && poise(d) == Some(Poise::Armour) {
+        if let Some(a) = d.act.as_mut() {
+            a.ate += 1.0;
+        }
         return;
     }
+    if !selfhit {
+        if let Some(a) = m.f[by].act.as_mut() {
+            if a.mv.slot == mv.slot {
+                a.clean = true;
+            }
+        }
+    }
+    let d = &mut m.f[on];
     let up = if spike {
         -SPIKE_DOWN
     } else {
@@ -1286,9 +1424,10 @@ fn hit(m: &mut Match, by: usize, on: usize, mv: &Move, power: f64, from: V3, at:
         d.on_ground = false;
     }
     d.state = State::Stun;
-    d.stun = round((10.0 + power / 6.0 + d.launch / 12.0 + (if rear { 4.0 } else { 0.0 }) + (if mv.field == STORM { 6.0 } else { 0.0 })) * pile);
+    d.stun = round((10.0 + power / 6.0 + d.launch / 12.0 + (if rear { 4.0 } else { 0.0 }) + (if mv.field == STORM { 6.0 } else { 0.0 }) + CAUGHT_STUN * full) * pile);
     d.act = None;
     d.t = 0.0;
+    d.open = 0.0;
     if spike {
         d.stun = min(d.stun, SPIKE_STUN);
     }
@@ -1461,7 +1600,7 @@ pub fn warning(m: &Match, side: usize) -> Option<Area> {
         return None;
     }
     let act = f.act.as_ref()?;
-    if act.mv.delivery.is_touch() || f.t >= frames(&act.mv, act.tired).startup {
+    if act.mv.delivery.is_touch() || f.t >= swing_of(&f.b, act).startup {
         return None;
     }
     Some(loose(f, side, &act.mv, act.mv.delivery, m.f[foe_of(m, side)].pos))
@@ -1469,7 +1608,7 @@ pub fn warning(m: &Match, side: usize) -> Option<Area> {
 
 /// sim.ts under.
 pub fn under(a: &Area, t: &Fighter) -> bool {
-    let r = t.b.radius;
+    let r = t.b.hurt;
     let dx = t.pos.x - a.at.x;
     let dz = t.pos.z - a.at.z;
     let h = or1(hypot(a.dir.x, a.dir.z));
@@ -1489,7 +1628,7 @@ pub fn under(a: &Area, t: &Fighter) -> bool {
 
 /// sim.ts covers.
 pub fn covers(a: &Area, t: &Fighter) -> bool {
-    let r = t.b.radius;
+    let r = t.b.hurt;
     let dx = t.pos.x - a.at.x;
     let dz = t.pos.z - a.at.z;
     let h = or1(hypot(a.dir.x, a.dir.z));
@@ -1633,10 +1772,21 @@ pub fn step(m: &mut Match, inputs: &[Input]) {
     let input = |k: usize| if down[k] { IDLE } else { inputs.get(k).copied().unwrap_or(IDLE) };
     for &side in &up {
         let f = &mut m.f[side];
+        if f.open > 0.0 {
+            f.open -= 1.0;
+        }
+        if f.state == State::Guard {
+            f.t += 1.0;
+        }
         if f.state == State::Stun {
+            f.t += 1.0;
             f.stun -= 1.0;
             if f.stun <= 0.0 {
                 f.state = State::Free;
+                if f.t >= GETUP && f.open == 0.0 {
+                    f.invuln = max(f.invuln, f.b.getup);
+                }
+                f.t = 0.0;
             }
         }
         if f.state == State::Dash {

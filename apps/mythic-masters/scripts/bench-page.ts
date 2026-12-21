@@ -5,9 +5,13 @@ import * as THREE from "three";
 import { loadBeast, Puppet } from "../src/beasts.ts";
 import { body, ROSTER } from "../src/roster.ts";
 import { frames, newMatch } from "../src/sim.ts";
+import { PACE } from "../src/net/party.ts";
+import { Walker3d } from "../src/world/walker3d.ts";
 
 export type Run = "walk" | "strike" | "hit" | "fly";
-declare global { interface Window { bench: (id: string, run: Run, perHeight: number) => Promise<string> } }
+/** A walk in the open world (#8226), through `Walker3d`: on the flat, at a run, and up a slope. */
+export type Roam = "stroll" | "dash" | "hill";
+declare global { interface Window { bench: (id: string, run: Run, perHeight: number) => Promise<string>; roam: (id: string, run: Roam) => Promise<string> } }
 
 const W = 240, H = 240, N = 10;
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
@@ -26,14 +30,48 @@ function grid(scene: THREE.Scene) {
   floor.rotation.x = -Math.PI / 2; floor.position.set(80, -0.002, 0); scene.add(floor);
 }
 
-window.bench = async (id, run, perHeight) => {
-  const c = ROSTER.find((x) => x.id === id);
-  const b = c && await loadBeast(id);
-  if (!c || !b) throw new Error(`no beast ${id}`);
+const SLOPE = 0.3;
+/** The light both films share. */
+function stage() {
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0xe8e4da);
   scene.add(new THREE.HemisphereLight(0xffffff, 0x666655, 1.6));
   const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(2, 5, 6); scene.add(sun);
   grid(scene);
+  return scene;
+}
+
+/** Ten frames, a twentieth of a second apart, of a beast roaming the way the open world drives it. */
+window.roam = async (id, run) => {
+  const c = ROSTER.find((x) => x.id === id);
+  if (!c) throw new Error(`no beast ${id}`);
+  const scene = stage(), up = run === "hill" ? SLOPE : 0, v = run === "dash" ? PACE.run : PACE.walk, w = new Walker3d(c, scene, c.archetype === "flyer");
+  if (up) scene.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-40, -40 * up, 5), new THREE.Vector3(200, 200 * up, 5)]), new THREE.LineBasicMaterial({ color: 0xb03020 })));
+  for (let i = 0; i < 2000 && !w.loaded; i++) await new Promise((r) => setTimeout(r, 5));
+  const tall = body(c).height, half = Math.max(tall, body(c).radius * 2) * (c.archetype === "flyer" ? 1.1 : 0.75), lift = c.archetype === "flyer" ? 2 : 0;
+  const cam = new THREE.OrthographicCamera(-half, half, half * 1.7, -half * 0.3, 0.1, 50);
+  const out = document.createElement("canvas"); out.width = W * N; out.height = H;
+  const g = out.getContext("2d")!;
+  for (let i = 0, k = 0; k < N; i++) {
+    const x = (v * i) / 60;
+    w.update(x, (at) => at * up, 0, 0, 1 / 60);
+    if (i < 180 || (i - 180) % 3) continue;
+    const at = w.at;
+    cam.position.set(at.x, at.y - lift * 1.1, 10); cam.lookAt(at.x, at.y - lift * 1.1, 0);
+    if (lift) { cam.position.y = at.y - half * 0.4; cam.lookAt(at.x, at.y - half * 0.4, 0); }
+    renderer.render(scene, cam);
+    g.drawImage(renderer.domElement, k * W, 0);
+    g.fillStyle = "#222"; g.font = "13px sans-serif"; g.fillText(`${((i - 180) / 60).toFixed(2)}s`, k * W + 6, H - 8);
+    k++;
+  }
+  w.dispose();
+  return out.toDataURL("image/png");
+};
+
+window.bench = async (id, run, perHeight) => {
+  const c = ROSTER.find((x) => x.id === id);
+  const b = c && await loadBeast(id);
+  if (!c || !b) throw new Error(`no beast ${id}`);
+  const scene = stage();
   const p = new Puppet(b, body(c), c.archetype); scene.add(p.group);
   const top = run === "walk" && p.feetWorld().length === 0;
   const f = newMatch(c, c).f[0];

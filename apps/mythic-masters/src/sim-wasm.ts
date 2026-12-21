@@ -26,7 +26,7 @@ export function walkFighter(m: Match, f: Fighter, n: Sink) {
   n(f.buf ? key(f.buf.k) : -1); n(f.buf ? f.buf.left : 0);
   flag(f.hop);
   n(f.ring); n(f.spin); n(f.orbit); n(f.bearing); n(f.red); n(f.hurt); n(f.heat);
-  flag(f.fresh); n(f.drop); n(f.team); flag(f.down);
+  flag(f.fresh); n(f.drop); n(f.open); n(f.team); flag(f.down);
   const k = f.marks;
   n(k.dot); n(k.dotPer); n(k.dotField ? FIELDS.indexOf(k.dotField) : -1); n(k.chill); n(k.root);
   const p = f.prev;
@@ -34,7 +34,7 @@ export function walkFighter(m: Match, f: Fighter, n: Sink) {
   for (const b of KEYS) flag(p[b]);
   const a = f.act;
   if (!a) return n(-1);
-  n(slot(a.move.slot)); flag(a.hit); flag(a.dive); flag(!!a.tired);
+  n(slot(a.move.slot)); flag(a.hit); flag(a.dive); flag(!!a.clean); n(a.ate ?? 0); flag(!!a.tired);
   if (a.aim) { n(1); n(a.aim.yaw); n(a.aim.pitch); } else n(0);
   n(a.key ? key(a.key) : -1); n(a.hold ?? 0); n(a.lead ?? 0);
   n(a.area ? m.areas.indexOf(a.area) : -2);
@@ -67,6 +67,7 @@ export function walk(m: Match, n: Sink) {
     else if (e.kind === "land") { n(2); n(e.who); n(e.speed); }
     else if (e.kind === "clipped") { n(3); n(e.who); }
     else if (e.kind === "ledge") { n(4); n(e.who); }
+    else if (e.kind === "perfect") { n(6); n(e.who); n(e.on); flag(e.how === "guard"); n(e.at.x); n(e.at.y); n(e.at.z); }
     else { n(5); n(e.who); n(HOW.indexOf(e.how)); }
   }
 }
@@ -107,7 +108,7 @@ export function readInto(m: Match, s: ArrayLike<number>): Spans {
     f.buf = bk < 0 ? null : { k: KEYS[bk] as NonNullable<Fighter["buf"]>["k"], left };
     f.hop = flag();
     f.ring = n(); f.spin = n(); f.orbit = n(); f.bearing = n(); f.red = n(); f.hurt = n(); f.heat = n();
-    f.fresh = flag(); f.drop = n(); f.team = n() ? 1 : 0; f.down = flag();
+    f.fresh = flag(); f.drop = n(); f.open = n(); f.team = n() ? 1 : 0; f.down = flag();
     const k = f.marks;
     k.dot = n(); k.dotPer = n();
     const df = n();
@@ -119,11 +120,11 @@ export function readInto(m: Match, s: ArrayLike<number>): Spans {
     const sl = n();
     if (sl < 0) { f.act = null; held.push(null); }
     else {
-      const move = f.moves[SLOTS[sl]!], hit = flag(), dive = flag(), tired = flag();
+      const move = f.moves[SLOTS[sl]!], hit = flag(), dive = flag(), clean = flag(), ate = n(), tired = flag();
       const aim = flag() ? { yaw: n(), pitch: n() } : undefined, kk = n(), hold = n(), lead = n(), area = n();
       // A stream no longer among the live shapes (-1) is still the one it held.
       const gone = area === -1 ? (f.act?.area ?? stub(move)) : undefined;
-      f.act = { move, hit, dive, tired, aim, key: kk < 0 ? undefined : (KEYS[kk] as NonNullable<Fighter["act"]>["key"]), hold, lead, area: gone };
+      f.act = { move, hit, dive, clean, ate, tired, aim, key: kk < 0 ? undefined : (KEYS[kk] as NonNullable<Fighter["act"]>["key"]), hold, lead, area: gone };
       held.push(area >= 0 ? area : null);
     }
     spans.push([from, at]);
@@ -155,6 +156,7 @@ export function readInto(m: Match, s: ArrayLike<number>): Spans {
     } else if (kind === 2) events.push({ kind: "land", who: n(), speed: n() });
     else if (kind === 3) events.push({ kind: "clipped", who: n() });
     else if (kind === 4) events.push({ kind: "ledge", who: n() });
+    else if (kind === 6) events.push({ kind: "perfect", who: n(), on: n(), how: flag() ? "guard" : "dodge", at: v3() });
     else events.push({ kind: "ko", who: n(), how: HOW[n()]! });
   }
   m.events = events;
