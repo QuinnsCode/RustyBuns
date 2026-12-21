@@ -8,6 +8,12 @@
 #show-desk[hidden] { display: none; }
 #show-desk header { display: flex; align-items: center; justify-content: space-between; }
 #show-desk h2 { margin: 0; font-size: 18px; }
+#show-desk .sd-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 12px 0; }
+#show-desk .sd-tabs button { justify-content: center; }
+#show-desk .sd-tabs button[aria-selected="true"] { background: var(--hot); border-color: var(--hot); color: var(--qs-on-main); }
+#show-desk [hidden] { display: none; }
+#show-desk fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+#show-desk fieldset:disabled { opacity: 0.5; }
 #show-desk h3 { margin: 16px 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--dim); }
 #show-desk .sd-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0; }
 #show-desk .sd-row > span { flex: 0 0 56px; }

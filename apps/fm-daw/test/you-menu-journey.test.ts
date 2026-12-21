@@ -29,6 +29,23 @@ test.skipIf(!hasChrome)("You: open it, change the music, reload, still set", asy
     expect(await page<{ open: boolean; section: string }>("qjam.you()")).toMatchObject({ open: true, section: "sound" });
     expect(await page<string>(`document.querySelector("#qs-you-panel h3").textContent`)).toBe("Sound");
     expect(await page<boolean>(`!!document.querySelector("#qs-you-panel #level-music")?.getClientRects().length`)).toBe(true);
+    // You is yours: it says so, and nothing in it is a light or a leader's switch. Those are the show desk's, a tab each,
+    // which says it is everyone's, and Setup is the admin's
+    const level = (at: string) => page<string | undefined>(`document.querySelector("${at} .scope-line")?.dataset.level`);
+    expect(await level("#qs-you-panel")).toBe("you");
+    expect(await level("#settings")).toBe("admin");
+    expect(await page<string[]>(`[...document.querySelectorAll("#qs-you-panel [data-section=sound] button")].map((b) => b.textContent).filter((t) => /^(Full|Dim|Dark|Lasers|On|Off)$/.test(t))`)).toEqual([]);
+    await page(`(document.querySelector("#qs-you-panel .x").click(), document.getElementById("show-open").click(), 1)`);
+    const pane = () => page<{ tab: string; level: string; ranges: number; dim: boolean }>(`(() => { const p = document.querySelector("#show-desk [role=tabpanel]:not([hidden])"); return { tab: p.ariaLabel, level: p.querySelector(".scope-line").dataset.level, ranges: p.querySelectorAll("input[type=range]").length, dim: [...p.querySelectorAll("button")].some((b) => b.textContent === "Dim") }; })()`);
+    const tabTo = (name: string) => page(`([...document.querySelectorAll("#show-desk [role=tab]")].find((t) => t.textContent === ${JSON.stringify(name)}).click(), 1)`);
+    expect(await pane()).toEqual({ tab: "Room lights", level: "event", ranges: 0, dim: true });
+    await page(`([...document.querySelectorAll("#show-desk button")].find((b) => b.textContent === "Dim").click(), 1)`);
+    expect(await page<string>("qjam.state().lights.level")).toBe("dim");
+    await tabTo("Sound");
+    expect(await pane()).toEqual({ tab: "Sound", level: "event", ranges: 1, dim: false });
+    await tabTo("Connections");
+    expect(await pane()).toMatchObject({ level: "you", dim: false });
+    await page(`(document.querySelector("#show-desk [aria-label^=Close]").click(), document.getElementById("qs-you").click(), 1)`);
     await page(`(() => { const el = document.getElementById("level-music"); el.value = "0.3"; el.dispatchEvent(new Event("input", { bubbles: true })); return 1; })()`);
     expect(await page<number>("qjam.you().music")).toBe(0.3);
 
