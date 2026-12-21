@@ -39,7 +39,7 @@ export interface GreyPose {
   lean: number; tilt: number;
   /** Screen-left hand, screen-right hand. */
   left: Hand; right: Hand;
-  /** 0..1 lids down; 0..1 talking; 0..1 legs kicking in mid-air. */
+  /** 0..1 lids down (below 0, wide with alarm); 0..1 talking; 0..1 legs kicking in mid-air. */
   blink: number; talk: number; kick: number;
   /** Seconds, for breath and nerves. */
   t: number;
@@ -129,18 +129,18 @@ const badge = (name: string, no: string) => drawn(128, 176, (g) => {
 });
 
 export type Grey = ReturnType<typeof makeGrey>;
-export function makeGrey(o: { colour: number; bumps: THREE.Texture; mottle: THREE.Texture; name: string; no: string; tie: boolean; size: number; seed: number }) {
+export function makeGrey(o: { colour: number; bumps: THREE.Texture; mottle: THREE.Texture; name: string; no: string; tie: boolean; size: number; seed: number; /** How far its lids slope down at the outside: worried is more, stern is less. */ worry: number; /** Half its head's width, height and depth. */ skull: readonly [number, number, number] }) {
   const root = new THREE.Group(), trunk = new THREE.Group(), body = new THREE.Group(), head = new THREE.Group();
   const skin = new THREE.MeshPhysicalMaterial({ color: o.colour, map: o.mottle, roughness: 0.6, bumpMap: o.bumps, bumpScale: 1.6, vertexColors: true, sheen: 0.25, sheenRoughness: 0.5, sheenColor: 0x7fb8a4 });
   const plain = skin.clone(); plain.vertexColors = false; plain.color.multiplyScalar(0.93);
   root.scale.setScalar(o.size); root.add(trunk); trunk.position.y = HIP; trunk.add(body); body.position.y = -HIP;
   body.add(mesh(trunkGeometry(), skin));
   // the head, big for the neck, and the eyes set into it
-  const face = mesh(headGeometry(), skin); face.scale.set(0.152, 0.172, 0.158); head.add(face); head.position.set(0, 1.13, 0.022); body.add(head);
+  const face = mesh(headGeometry(), skin); face.scale.set(...o.skull); head.add(face); head.position.set(0, 1.13, 0.022); body.add(head);
   const eyeball = new THREE.MeshPhysicalMaterial({ color: 0x020303, roughness: 0.07, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 2.4 }), lids: THREE.Mesh[] = [];
   for (const s of [-1, 1]) {
     const eye = new THREE.Group(); eye.position.set(s * 0.06, -0.008, 0.112); eye.rotation.set(0.06, s * 0.42, s * 0.42); eye.scale.set(0.058, 0.041, 0.031);
-    const lid = mesh(new THREE.SphereGeometry(1.09, 28, 12, 0, Math.PI * 2, 0, Math.PI / 2), plain); lids.push(lid);
+    const lid = mesh(new THREE.SphereGeometry(1.05, 28, 12, 0, Math.PI * 2, 0, Math.PI / 2), plain); lid.rotation.order = "ZYX"; lid.rotation.z = -s * o.worry; lids.push(lid);
     eye.add(mesh(new THREE.SphereGeometry(1, 32, 20), eyeball), lid); head.add(eye);
   }
   const mouth = mesh(new THREE.SphereGeometry(1, 16, 10), new THREE.MeshStandardMaterial({ color: 0x1a1413, roughness: 0.5 }), V(0, -0.138, 0.083)); head.add(mouth);

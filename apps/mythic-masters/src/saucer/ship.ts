@@ -91,7 +91,7 @@ export function shipSet(env: THREE.Texture | null): Place {
         float murk = 0.75 + 0.25 * sin(vUv.x * 19.0 + sin(vUv.y * 6.0 + uTime * 0.5) * 2.0) * sin(vUv.y * 9.0 - uTime * 0.35);
         gl_FragColor = vec4(uC * murk * (0.16 + 1.15 * pow(vUv.y, 2.2) + 0.4 * pow(1.0 - vUv.y, 3.0)), 1.0); }` });
   const glass = new THREE.MeshPhysicalMaterial({ color: 0x9fe8d8, transparent: true, opacity: 0.13, roughness: 0.06, metalness: 0, envMapIntensity: 3, depthWrite: false }), asleep = new THREE.MeshStandardMaterial({ color: 0x0c1c1a, roughness: 0.8 });
-  const pods = ([[-1.42, -5.1, 0, 0x2fb49a], [1.44, -5.1, 1, 0x2fb49a], [-2.8, -4.05, 1, 0xb8842a], [2.85, -4.0, 0, 0x2fb49a]] as const).map(([x, z, who, colour], i) => {
+  const pods = ([[-1.42, -5.1, 0, 0x2fb49a], [1.44, -5.1, 1, 0x2fb49a], [-2.62, -3.8, 1, 0xb8842a], [2.66, -3.8, 0, 0x2fb49a]] as const).map(([x, z, who, colour], i) => {
     const g = new THREE.Group(), inside = new THREE.Group(), wet = fluid(colour); g.position.set(x, 0, z); g.rotation.y = -Math.atan2(x, -z); scene.add(g);
     g.add(mesh(new THREE.CylinderGeometry(0.44, 0.44, 1.78, 36, 1, true), wet, V(0, 1.16, 0)), mesh(new THREE.CylinderGeometry(0.47, 0.47, 1.78, 36, 1, true), glass, V(0, 1.16, 0)), mesh(new THREE.CylinderGeometry(0.54, 0.62, 0.3, 36), trim, V(0, 0.15, 0)), mesh(new THREE.CylinderGeometry(0.34, 0.56, 0.32, 36), trim, V(0, 2.2, 0)), inside);
     for (const h of [0.72, 1.62]) { const hoop = mesh(new THREE.TorusGeometry(0.485, 0.02, 8, 48), trim, V(0, h, 0)); hoop.rotation.x = Math.PI / 2; g.add(hoop); }
@@ -119,7 +119,7 @@ export function shipSet(env: THREE.Texture | null): Place {
   const dust = motes(150, dot, 0xcffff0, 0.016, 0.5, (i, t, o) => o.set(Math.sin(i * 12.9) * 1.7 + Math.sin(t * 0.13 + i) * 0.12, ((i * 0.618 + t * 0.012) % 1) * 2.3 + 0.2, -0.45 - ((i * 0.377) % 1) * 3.6)); scene.add(dust.points);
 
   // --- midground: two civil servants and a form
-  const A = makeGrey({ colour: 0x7f8f84, bumps, mottle, name: "ZORN", no: "FIELD OFFICER", tie: false, size: 1, seed: 1 }), B = makeGrey({ colour: 0x748483, bumps, mottle, name: "MAUD", no: "SUPERVISOR", tie: true, size: 0.94, seed: 2.6 }); scene.add(A.root, B.root);
+  const A = makeGrey({ colour: 0x7f8f84, bumps, mottle, name: "ZORN", no: "FIELD OFFICER", tie: false, size: 1, seed: 1, worry: 1.05, skull: [0.148, 0.182, 0.158] }), B = makeGrey({ colour: 0x748483, bumps, mottle, name: "MAUD", no: "SUPERVISOR", tie: true, size: 0.94, seed: 2.6, worry: 0.5, skull: [0.168, 0.16, 0.162] }); scene.add(A.root, B.root);
   const board = new THREE.Group(), paper = new THREE.MeshStandardMaterial({ map: orderForm(), roughness: 0.85 });
   board.add(mesh(new THREE.BoxGeometry(0.235, 0.32, 0.008), new THREE.MeshStandardMaterial({ color: 0x6b4527, roughness: 0.7 })), mesh(new THREE.PlaneGeometry(0.212, 0.283), paper, V(0, -0.009, 0.0052)), mesh(new THREE.BoxGeometry(0.09, 0.022, 0.016), y.steel, V(0, 0.148, 0.006))); A.body.add(board);
 
@@ -136,25 +136,25 @@ export function shipSet(env: THREE.Texture | null): Place {
     const { t, now } = c, jolt = c.still ? 0 : lurch(t), tip = V(from.x + 0.01, from.y + 0.02, from.z - 0.1);
     you.copy(from).add(V(0, 0.01, 0));
     const near = ease((t - 8.5) / 1.5), jump = during(t, 2.35, 3.0, 0.16), x = mix(0.32, 0.66, c.wide);
-    aAt.set(mix(-x, mix(-0.1, -0.2, c.wide), near), 0, mix(-1.72, -0.7, near) - 0.14 * jump); bAt.set(mix(0.33, 0.62, c.wide) - 0.05 * near, 0, mix(-2.35, -2.0, c.wide) - 0.2 * jump);
+    aAt.set(mix(-x, mix(-0.17, -0.36, c.wide), near), 0, mix(-1.72, -0.7, near) - 0.14 * jump); bAt.set(mix(0.33, 0.62, c.wide) - 0.05 * near, 0, mix(-2.35, -2.0, c.wide) - 0.2 * jump);
     a.root.position.copy(aAt); a.root.rotation.y = Math.atan2(you.x - aAt.x, you.z - aAt.z) * 0.8; b.root.position.copy(bAt); b.root.rotation.y = Math.atan2(you.x - bAt.x, you.z - bAt.z) * 0.8;
     a.root.position.y = b.root.position.y = 0.05 * Math.sin(Math.PI * clamp01((t - 2.3) / 0.3)); // off the floor, both of them, when you wake
     a.root.updateMatrixWorld(true); b.root.updateMatrixWorld(true);
     const show = during(t, 2.95, 5.2, 0.35), read = Math.max(during(t, -1, 2.1), 1 - ease((t - 5) / 0.4)) * (1 - show);
-    board.position.set(mix(0.015, mix(0.1, 0.02, c.wide), show), mix(0.76, 0.92, show) - 0.12 * ease((t - 8) / 0.6), mix(0.24, 0.34, show)); board.rotation.set(mix(-0.75, -0.04, show), mix(Math.PI, 0.12, ease(show * 1.2)), mix(0, 0.05, show), "YXZ");
+    board.position.set(mix(0.015, mix(0.1, 0.02, c.wide), show), mix(0.76, mix(1.0, 0.92, c.wide), show) - 0.12 * ease((t - 8) / 0.6), mix(0.24, 0.34, show)); board.rotation.set(mix(-0.75, -0.04, show), mix(Math.PI, 0.12, ease(show * 1.2)), mix(0, 0.05, show), "YXZ");
     const boardLook = a.body.localToWorld(board.position.clone()), aHead = a.body.localToWorld(V(0, 1.12, 0.05)), bHead = b.body.localToWorld(V(0, 1.12, 0.05));
     const glance = (base: THREE.Vector3, to: THREE.Vector3, k: number) => base.lerp(to, k);
     // by its edges, thumbs in front, so the form can be read
     const grip = (s: 1 | -1) => ({ ...HANDS.board, p: V(0.15 + s * board.position.x, board.position.y - mix(0.14, 0.09, show), board.position.z - 0.035), d: V(-0.35, 0.9, 0.25).normalize() });
     a.pose({
       t: now, look: glance(glance(you.clone(), boardLook, Math.max(read, 0.8 * during(t, 3.0, 3.5))), bHead, during(t, 5.6, 7.9)),
-      lean: 0.2 - 0.3 * jump + 0.1 * near + jolt * 0.35, tilt: jolt * 1.1, blink: Math.max(0.2 * (1 - jump), blinking(now, 1)), talk: c.says[0], kick: 0,
-      left: grip(-1), right: layered(HANDS.wring, [HANDS.startled, jump], [grip(1), show], [HANDS.brow, during(t, 5.2, 7.6)], [a.pointing(1, tip, mix(0.06, 0.34, ease((t - 9.2) / 1.3)), V(0.1, 1.05, 0.08)), ease((t - 8.4) / 0.6)]),
+      lean: 0.2 - 0.3 * jump + 0.1 * near + jolt * 0.35, tilt: jolt * 1.1, blink: Math.max(-0.14 - 0.12 * jump, blinking(now, 1) - 0.14), talk: c.says[0], kick: 0,
+      left: grip(-1), right: layered(HANDS.wring, [HANDS.startled, jump], [grip(1), show], [HANDS.brow, during(t, 5.2, 7.6)], [a.pointing(1, tip, mix(0.06, 0.34, ease((t - 9.2) / 1.3)), V(mix(0.27, 0.1, ease((t - 9.5) / 1)), 1.03, 0.1)), ease((t - 8.4) / 0.6)]),
     });
     const aim = during(t, 5.5, 6.7), over = during(t, 8.0, 9.4);
     b.pose({
       t: now, look: glance(glance(you.clone(), aHead, Math.max(during(t, 3.2, 4.6), during(t, 7.6, 9.2))), tray.position, during(t, 6.6, 7.4)),
-      lean: 0.16 - 0.34 * jump + 0.12 * aim + jolt * 0.3, tilt: jolt * 1.3, blink: blinking(now, 2.2), talk: c.says[1], kick: 0,
+      lean: 0.16 - 0.34 * jump + 0.12 * aim + jolt * 0.3, tilt: jolt * 1.3, blink: Math.max(mix(0.2, -0.26, jump), blinking(now, 2.2)), talk: c.says[1], kick: 0,
       left: layered(HANDS.wring, [HANDS.startled, jump], [HANDS.startled, 0.8 * during(t, 4.5, 5.2, 0.15)], [b.pointing(-1, aHead), over]),
       right: layered(shiver(HANDS.wring, now), [HANDS.startled, jump], [HANDS.startled, 0.8 * during(t, 4.5, 5.2, 0.15)], [b.pointing(1, you), aim], [b.pointing(1, tray.position), during(t, 6.6, 7.5)]),
     });
@@ -168,7 +168,7 @@ export function shipSet(env: THREE.Texture | null): Place {
       at.set(0, 2.68, -1.32).lerp(V(0.06 * Math.sin((t - 2.6) * 0.62), 1.1, -2), wake).lerp(V(0, 0.93, -0.8), struggle).lerp(V(0, 2.3, -1.6), out * 0.45);
       const spread = mix(0.155, 0.36, wide), rest = mix(0.79, 0.86, wide);
       arms.forEach((a, i) => { const s = i ? 1 : -1; a.step(V(s * spread, rest + 0.05, mix(-0.62, -0.54, wide)), clamp01(pull), now); rests[i]!.position.set(s * spread, rest - 0.05, mix(-0.44, -0.36, wide)); });
-      for (const k of knees) k.g.position.set(k.s * mix(0.1, 0.2, wide), 0.79 + 0.012 * pull * Math.sin(now * 23 + k.s), mix(-1.0, -0.94, wide));
+      for (const k of knees) k.g.position.set(k.s * mix(0.1, 0.2, wide), mix(0.7, 0.79, wide) + 0.012 * pull * Math.sin(now * 23 + k.s), mix(-1.0, -0.94, wide));
       tray.position.set(mix(0.4, 0.68, wide), mix(0.86, 0.88, wide), mix(-1.02, -0.92, wide)); tray.rotation.set(0.24, -0.42, 0); warm.position.copy(tray.position).add(V(0.1, 0.42, 0.12));
       cable.rotation.z = (c.still ? 0.2 : 0.34 * Math.sin(now * 1.75)) * (1 + 0.9 * during(t, 4.5, 7, 0.4)) + jolt * 2; cable.rotation.x = c.still ? 0 : 0.05 * Math.sin(now * 1.2);
       acting(c, A, B);
@@ -177,8 +177,8 @@ export function shipSet(env: THREE.Texture | null): Place {
       pane.uniforms.uTime!.value = now; dust.step(now);
       for (const p of pods) { p.wet.uniforms.uTime!.value = now + p.i * 9; p.bubbles.step(now + p.i * 5); p.inside.rotation.set(0, 0.12 * Math.sin(now * 0.22 + p.i), 0.03 * Math.sin(now * 0.3 + p.i)); p.inside.position.y = 1.12 + 0.025 * Math.sin(now * 0.5 + p.i * 2); }
       // The eye finds its focus on a hand's straps, on whoever is talking, on the window for a second, on the finger.
-      const talker = from.distanceTo(aAt) * (1 - ease((t - 5.4) / 0.4)) + from.distanceTo(bAt) * ease((t - 5.4) / 0.4), window = during(t, 7.6, 8.3, 0.35), focus = mix(mix(mix(mix(1.4, talker * 0.94, wake), 0.62, struggle * 1.8), 6, window), mix(0.85, 0.34, ease((t - 9.6) / 1)), ease((t - 8.7) / 0.6));
-      return { from, at, fov: mix(68, 50, wide), roll: jolt * 1.6 + drift * 0.012 * Math.sin(t * 0.7), focus, aperture: 9, flare: 0.5 * (1 - wake) * ease((t - 0.8) / 1.2) };
+      const talker = from.distanceTo(aAt) * (1 - ease((t - 5.4) / 0.4)) + from.distanceTo(bAt) * ease((t - 5.4) / 0.4), window = during(t, 7.6, 8.3, 0.35), focus = mix(mix(mix(mix(1.4, talker * 0.94, wake), 0.62, struggle * 1.8), 6, window), mix(0.82, 0.34, ease((t - 9.7) / 0.9)), ease((t - 8.7) / 0.6));
+      return { from, at, fov: mix(68, 50, wide), roll: jolt * 1.6 + drift * 0.012 * Math.sin(t * 0.7), focus, aperture: mix(8, 5.5, during(t, 8.6, 9.8)), flare: 0.5 * (1 - wake) * ease((t - 0.8) / 1.2) };
     },
     marks: () => ({ grey: A.body.localToWorld(V(0, 1.13, 0)), other: B.body.localToWorld(V(0, 1.13, 0)), window: V(PORT.x, PORT.y, PORT.z), wrist: V(arms[0].root.children[1]!.position.x, arms[0].root.children[1]!.position.y, arms[0].root.children[1]!.position.z) }),
   };

@@ -15,11 +15,12 @@ const DROPS = 35.05, LANDS = 36.1, WAKES = 36.6;
 const CHEST = V(0, 0.262, -0.5);
 
 /** One pine bough on a card: a stem and its needles. */
-const bough = () => drawn(256, 128, (g) => {
+const bough = () => drawn(512, 256, (g) => {
+  g.scale(2, 2);
   const r = dice(31); g.lineCap = "round"; g.strokeStyle = "#3a2b1d"; g.lineWidth = 5; g.beginPath(); g.moveTo(0, 64); g.quadraticCurveTo(130, 56, 246, 70); g.stroke();
-  for (let i = 0; i < 620; i++) {
-    const k = r(), x = 14 + k * 232, y = 64 - Math.sin(k * 3) * 6 + k * 5, side = r() > 0.5 ? 1 : -1, len = (26 + r() * 32) * (1 - k * 0.45), a = side * (0.7 + r() * 0.6);
-    g.strokeStyle = `hsl(${105 + r() * 35},${26 + r() * 20}%,${14 + r() * 22}%)`; g.lineWidth = 1.7; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len); g.stroke();
+  for (let i = 0; i < 1500; i++) {
+    const k = r(), x = 14 + k * 232, y = 64 - Math.sin(k * 3) * 6 + k * 5, side = r() > 0.5 ? 1 : -1, len = (16 + 14 * Math.abs(Math.sin(k * 21)) + r() * 26) * (1 - k * 0.5), a = side * (0.7 + r() * 0.6);
+    g.strokeStyle = `hsl(${100 + r() * 45},${22 + r() * 20}%,${12 + (i / 1500) * 34 + r() * 10}%)`; g.lineWidth = 0.55 + r() * 0.6; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len); g.stroke();
   }
 });
 /** Pine needles, cones and twigs underfoot. */
@@ -38,10 +39,10 @@ const plates = () => drawn(512, 256, (g) => {
 const HULL = [[0.82, 0.3], [0.82, 0], [1.02, -0.06], [1.2, -0.06], [1.24, 0.05], [1.36, 0.05], [1.4, 0], [2.1, 0.14], [2.14, 0.26], [2.3, 0.28], [2.34, 0.18], [3.05, 0.36], [3.1, 0.52], [3.5, 0.6], [3.54, 0.44], [4.3, 0.82], [4.52, 1.02], [4.5, 1.12], [4.2, 1.26], [3.1, 1.6], [1.9, 1.95], [1.8, 2.3], [1.2, 2.75], [0, 2.9]] as const;
 function makeSaucer(dot: THREE.Texture) {
   const root = new THREE.Group(), ship = new THREE.Group(), plate = plates(); plate.repeat.set(6, 3); root.add(ship);
-  const metal = new THREE.MeshStandardMaterial({ color: 0x9aa6aa, metalness: 0.45, roughness: 0.42, bumpMap: plate, bumpScale: 6, roughnessMap: plate, envMapIntensity: 1.5, fog: false }), dark = new THREE.MeshStandardMaterial({ color: 0x2a3033, metalness: 0.7, roughness: 0.5, fog: false });
+  const metal = new THREE.MeshStandardMaterial({ color: 0x9aa6aa, metalness: 0.45, roughness: 0.42, bumpMap: plate, bumpScale: 6, roughnessMap: plate, envMapIntensity: 1.5, fog: false }), dark = new THREE.MeshStandardMaterial({ color: 0x76827f, metalness: 0.5, roughness: 0.55, bumpMap: plate, bumpScale: 3, fog: false });
   ship.add(mesh(toCreasedNormals(new THREE.LatheGeometry(HULL.map(([r, h]) => new THREE.Vector2(r, h)), 96), 0.35), metal));
   const r = dice(61), boxes = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), dark, 120), m = new THREE.Matrix4(), q = new THREE.Quaternion();
-  for (let i = 0; i < 120; i++) { const ring = i % 3, a = r() * Math.PI * 2, rad = [1.72, 2.68, 3.95][ring]! + (r() - 0.5) * 0.4, h = [0.05, 0.25, 0.63][ring]!; boxes.setMatrixAt(i, m.compose(V(Math.cos(a) * rad, h, Math.sin(a) * rad), q.setFromAxisAngle(V(0, 1, 0), -a), V(0.08 + r() * 0.3, 0.06 + r() * 0.08, 0.05 + r() * 0.26))); }
+  for (let i = 0; i < 120; i++) { const ring = i % 3, a = r() * Math.PI * 2, rad = [1.72, 2.68, 3.95][ring]! + (r() - 0.5) * 0.4, h = [0.05, 0.25, 0.63][ring]!; boxes.setMatrixAt(i, m.compose(V(Math.cos(a) * rad, h, Math.sin(a) * rad), q.setFromAxisAngle(V(0, 1, 0), -a), V(0.08 + r() * 0.2, 0.05 + r() * 0.05, 0.05 + r() * 0.18))); }
   ship.add(boxes);
   for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2, strut = mesh(new THREE.BoxGeometry(2.9, 0.1, 0.12), metal, V(Math.cos(a) * 2.75, 0.33, Math.sin(a) * 2.75)); strut.rotation.set(0, -a, 0.215, "YXZ"); ship.add(strut); }
   // the ring of lights: every bulb its own brightness, a bright patch running round
@@ -72,7 +73,7 @@ const heaven = () => new THREE.ShaderMaterial({ uniforms: { uDawn: { value: 0 } 
       gl_FragColor = vec4(mix(c, d, uDawn), 1.0); }` });
 
 export function pinesSet(env: THREE.Texture | null): Place {
-  const scene = new THREE.Scene(), mottle = mottled(), bumps = speckle(7, 128, 0.16), dot = spot(), r = dice(77), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+  const scene = new THREE.Scene(), mottle = mottled(), bumps = speckle(7, 128, 0.16), dot = spot(), r = dice(77), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), shade = new THREE.Color();
   const fog = new THREE.FogExp2(0x0a1c22, 0.05), nightFog = new THREE.Color(0x0a1c22), dawnFog = new THREE.Color(0xc9a68a); scene.fog = fog; scene.environment = env;
   const sky = heaven(), dome = mesh(new THREE.SphereGeometry(55, 32, 20), sky); dome.renderOrder = -2; dome.frustumCulled = false; scene.add(dome);
 
@@ -86,13 +87,13 @@ export function pinesSet(env: THREE.Texture | null): Place {
     trees.push({ x, z, r: 0.15 + r() * 0.17, h: 12 + r() * 6 });
   }
   const trunks = new THREE.InstancedMesh(trunk, bark, trees.length); trunks.frustumCulled = false; scene.add(trunks);
-  const needles = new THREE.MeshStandardMaterial({ map: bough(), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.9, color: 0xb9c7b0 }), card = new THREE.PlaneGeometry(1, 0.55, 3, 1); card.translate(0.5, 0, 0); card.rotateX(-Math.PI / 2);
+  const needles = new THREE.MeshStandardMaterial({ map: bough(), alphaTest: 0.28, side: THREE.DoubleSide, roughness: 0.9, color: 0xb9c7b0 }), card = new THREE.PlaneGeometry(1, 0.55, 3, 1); card.translate(0.5, 0, 0); card.rotateX(-Math.PI / 2);
   { const p = card.getAttribute("position"); for (let i = 0; i < p.count; i++) p.setY(i, -0.22 * p.getX(i) ** 2); card.computeVertexNormals(); }
   const PER = 22, boughs = new THREE.InstancedMesh(card, needles, trees.length * PER); boughs.frustumCulled = false; scene.add(boughs);
   trees.forEach((t, i) => {
     e.set((r() - 0.5) * 0.07, r() * 6, (r() - 0.5) * 0.07); trunks.setMatrixAt(i, m.compose(V(t.x, -0.1, t.z), q.setFromEuler(e), V(t.r, t.h, t.r)));
     for (let k = 0; k < PER; k++) { const up = 0.42 + 0.58 * (k / PER), len = (1 - up) * 3.6 + 0.8 + r() * 0.5; e.set((r() - 0.5) * 0.5, k * 2.4 + i, 0.18 - r() * 0.3, "YXZ"); const to = V(t.x, t.h * up - 0.32, t.z), over = to.length() < 13.5 && to.angleTo(HOVER) < 0.5 + (len * 0.8) / t.h; // nothing hangs between you and the saucer
-      boughs.setMatrixAt(i * PER + k, m.compose(V(t.x, t.h * up, t.z), q.setFromEuler(e), over ? V() : V(len, 1, len * 1.1))); }
+      boughs.setMatrixAt(i * PER + k, m.compose(V(t.x, t.h * up, t.z), q.setFromEuler(e), over ? V() : V(len, 1, len * 1.1))); const lit = clamp01(1.35 - Math.hypot(t.x - HOVER.x, t.z - HOVER.z) / 9), v = 0.4 + r() * 0.5 + lit * 1.5; boughs.setColorAt(i * PER + k, shade.setRGB(v * (1 + lit * 0.15), v * (1 + lit * 0.35), v)); }
   });
   const floorMap = litter(); floorMap.repeat.set(16, 16); const ground = mesh(new THREE.CircleGeometry(26, 48), new THREE.MeshStandardMaterial({ map: floorMap, bumpMap: floorMap, bumpScale: 4, roughness: 1 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
   // ferns: a fringe round your head at night, a carpet at dawn
@@ -110,7 +111,7 @@ export function pinesSet(env: THREE.Texture | null): Place {
   const mist = Array.from({ length: 9 }, (_, i) => { const s = glow(dot, 0x9fd8c8, 7, 0.05); s.position.set((i - 4) * 1.9, 0.9 + (i % 3) * 0.5, -5.5 - (i % 4) * 1.6); scene.add(s); return s; });
 
   // --- the two of them, the form, the Book, and the paperwork they shed
-  const A = makeGrey({ colour: 0x7f8f84, bumps, mottle, name: "ZORN", no: "FIELD OFFICER", tie: false, size: 1, seed: 1 }), B = makeGrey({ colour: 0x748483, bumps, mottle, name: "MAUD", no: "SUPERVISOR", tie: true, size: 0.94, seed: 2.6 }); scene.add(A.root, B.root);
+  const A = makeGrey({ colour: 0x7f8f84, bumps, mottle, name: "ZORN", no: "FIELD OFFICER", tie: false, size: 1, seed: 1, worry: 1.05, skull: [0.148, 0.182, 0.158] }), B = makeGrey({ colour: 0x748483, bumps, mottle, name: "MAUD", no: "SUPERVISOR", tie: true, size: 0.94, seed: 2.6, worry: 0.5, skull: [0.168, 0.16, 0.162] }); scene.add(A.root, B.root);
   const book = makeBook(dot); scene.add(book.root);
   const form = new THREE.MeshStandardMaterial({ map: orderForm(), side: THREE.DoubleSide, roughness: 0.9, emissive: 0xb8c8a0, emissiveIntensity: 0.35 }), sheet = new THREE.PlaneGeometry(0.21, 0.28), sheets = Array.from({ length: 5 }, () => { const o = mesh(sheet, form); scene.add(o); return o; });
 
@@ -138,10 +139,10 @@ export function pinesSet(env: THREE.Texture | null): Place {
     const aHead = A.body.localToWorld(V(0, 1.12, 0.05)), bHead = B.body.localToWorld(V(0, 1.12, 0.05)), offer = Math.max(during(t, 16.6, 19.6, 0.6), during(t, 23.7, 25.2, 0.5)), pat = during(t, 25.2, 27.2);
     const flail = (s: number, k: number) => ({ ...HANDS.big, p: V(0.3 + 0.14 * Math.sin(now * 9 + s * 2), 1.02 + 0.22 * Math.sin(now * 11 + s), 0.12) , spread: 0.3 * k });
     if (kA > 0) lift(A, a, kA, 5.2, now); if (kB > 0) lift(B, b, kB, -6.4, now);
-    A.pose({ t: now, look: eye.clone().lerp(bHead, Math.max(during(t, 20.4, 22.6), 0.8 * during(t, 27.8, 29.6))).lerp(book.root.position, 0.7 * pat).lerp(sky2, snap), lean: mix(0.42 + 0.1 * offer, 0.05, Math.max(snap * 0.8, ease(kA * 4))), tilt: -0.1 * wide, blink: Math.max(0.2 * (1 - snap), blinking(now, 1)), talk: c.says[0], kick: ease(kA * 5),
+    A.pose({ t: now, look: eye.clone().lerp(bHead, Math.max(during(t, 20.4, 22.6), 0.8 * during(t, 27.8, 29.6))).lerp(book.root.position, 0.7 * pat).lerp(sky2, snap), lean: mix(0.42 + 0.1 * offer, 0.05, Math.max(snap * 0.8, ease(kA * 4))), tilt: -0.1 * wide, blink: Math.max(-0.14 - 0.12 * snap, blinking(now, 1) - 0.14), talk: c.says[0], kick: ease(kA * 5),
       left: layered(HANDS.hug, [HANDS.offer, offer], [flail(1, 1), ease(kA * 5) * 0.9]), right: layered(HANDS.hug, [HANDS.offer, offer], [{ ...HANDS.hug, p: V(0.04, 0.8 + 0.03 * Math.sin(now * 8), 0.275) }, pat], [HANDS.startled, snap * 0.9], [flail(2, 1), ease(kA * 5)]) });
     const tall = during(t, 20.3, 21.4), claw = during(t, 21.7, 22.9), wag = during(t, 27.6, 30.3), upward = during(t, 22.9, 23.7), point = B.pointing(-1, eye, 0.2, V(0.17, 1.0, 0.1)); point.p.x += 0.03 * Math.sin(now * 9) * wag; point.p.y += 0.05 + 0.04 * Math.sin(now * 9) * wag;
-    B.pose({ t: now, look: eye.clone().lerp(aHead, Math.max(during(t, 17.2, 18.8), during(t, 24.4, 26.4))).lerp(sky2, Math.max(snap, 0.7 * upward)), lean: mix(0.4 - 0.16 * tall + 0.12 * claw + 0.1 * wag, 0.02, Math.max(snap * 0.8, ease(kB * 4))), tilt: 0.12 * wide + 0.05 * Math.sin(now * 2) * claw, blink: blinking(now, 2.2), talk: c.says[1], kick: ease(kB * 5),
+    B.pose({ t: now, look: eye.clone().lerp(aHead, Math.max(during(t, 17.2, 18.8), during(t, 24.4, 26.4))).lerp(sky2, Math.max(snap, 0.7 * upward)), lean: mix(0.4 - 0.16 * tall + 0.12 * claw + 0.1 * wag, 0.02, Math.max(snap * 0.8, ease(kB * 4))), tilt: 0.12 * wide + 0.05 * Math.sin(now * 2) * claw, blink: Math.max(mix(0.16, -0.26, snap), blinking(now, 2.2)), talk: c.says[1], kick: ease(kB * 5),
       left: layered(HANDS.wring, [HANDS.big, tall], [HANDS.claws, claw], [point, wag], [HANDS.startled, snap], [flail(3, 1), ease(kB * 5)]), right: layered({ ...HANDS.wring, p: HANDS.wring.p.clone().add(V(0.018 * Math.sin(now * 5), 0.016 * Math.sin(now * 4.2), 0.012)) }, [HANDS.big, tall], [HANDS.claws, claw], [B.pointing(1, sky2), Math.max(upward, snap)], [flail(4, 1), ease(kB * 5)]) });
     // the Book: hugged, held out to you, dropped out of the beam, and on your chest
     held.set(0, mix(0.72, 0.765, offer), mix(0.2, 0.42, offer)); A.body.localToWorld(held); A.root.updateMatrixWorld(true);
@@ -178,7 +179,7 @@ export function pinesSet(env: THREE.Texture | null): Place {
       mist.forEach((s, i) => { s.material.opacity = dawn ? 0.13 : 0.05 + 0.05 * lit; s.material.color.setHex(dawn ? 0xffc890 : 0x9fd8c8); s.position.x = (i - 4) * 1.9 + 0.5 * Math.sin(now * 0.12 + i); });
       dome.position.copy(from);
       const drop = clamp01((t - DROPS) / 0.2), head = from.distanceTo(A.body.localToWorld(V(0, 1.12, 0.1))), other = from.distanceTo(B.body.localToWorld(V(0, 1.12, 0.1))), saw = mix(head, other, Math.max(c.says[1], during(t, 19.8, 23.5), during(t, 27.4, 30.5))), onBook = Math.max(during(t, 17.4, 19.2, 0.5), during(t, 24, 25.2, 0.4)) * 0.8;
-      const focus = dawn ? mix(1.6, from.distanceTo(CHEST), ease((t - 37.2) / 0.8)) : mix(mix(mix(saw, from.distanceTo(book.root.position), onBook), 9, Math.max(rush * 0.9, 1 - ease((t - 15) / 1))), from.distanceTo(book.root.position), drop);
+      const focus = dawn ? mix(1.6, from.distanceTo(CHEST), ease((t - 37.2) / 0.8)) : mix(mix(mix(saw, from.distanceTo(book.root.position), onBook), 9, Math.max(rush * 0.9, 1 - ease((t - 13.7) / 0.9))), from.distanceTo(book.root.position), drop);
       return { from, at, fov: dawn ? mix(74, 58, wide) : mix(76, 62, wide), roll: drift * (0.02 * Math.sin(t * 0.5) + shake * 2 * Math.sin(now * 40)), focus: Math.max(0.25, focus), aperture: dawn ? 5 : 6, flare: opens * 0.95 * dawn };
     },
     marks: () => ({ grey: A.body.localToWorld(V(0, 1.13, 0)), other: B.body.localToWorld(V(0, 1.13, 0)), saucer: saucer.root.position.clone(), book: book.root.position.clone() }),

@@ -21,10 +21,10 @@ const lensShader = (taps: number) => new THREE.ShaderMaterial({
     // how wide a point smears there, in 1/720ths of the view's height
     float smear(float w) { return min(20.0, uAperture * abs(1.0 / uFocus - 1.0 / max(w, 0.05))) + uBlur; }
     // a smeared highlight is read from a smaller copy of the picture, as wide as the gap between taps, so it never breaks into dots
-    vec3 soft(vec2 p, float c) { return min(textureLod(tColor, p, log2(max(1.0, c * uSize.y / 720.0 * 3.2 / sqrt(float(TAPS))))).rgb, vec3(6.0)); }
+    vec3 soft(vec2 p, float c) { return min(textureLod(tColor, p, log2(max(1.0, c * uSize.y / 720.0 * 2.2 / sqrt(float(TAPS))))).rgb, vec3(6.0)); }
     float rnd(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
     void main() {
-      vec2 px = vec2(uSize.y / uSize.x, 1.0) / 720.0; float here = far(vUv), own = smear(here), turn = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 1.2;
+      vec2 px = vec2(uSize.y / uSize.x, 1.0) / 720.0; float here = far(vUv), own = smear(here), turn = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 0.5;
       vec3 sum = soft(vUv, own); float all = 1.0, reach = 20.0 + uBlur;
       for (int i = 1; i < TAPS; i++) {
         float k = sqrt(float(i) / float(TAPS)), a = float(i) * 2.39996 + turn, r = k * reach; vec2 p = clamp(vUv + vec2(cos(a), sin(a)) * r * px, 0.001, 0.999);

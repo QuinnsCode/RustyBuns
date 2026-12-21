@@ -198,7 +198,7 @@ export function abduction(): Scene {
   const clock = introClock();
   const pov = (t: number): Pov => t < PINES
     ? { t, where: "ship", lids: t < 9.6 ? lift(t, 1) : 1 - smooth((t - 10.4) / 1.6), blur: t < 9.6 ? 10 * (1 - smooth((t - 1) / 1.8)) : 14 * smooth((t - 10.2) / 1.8), up: 0 }
-    : { t, where: "pines", lids: t < 36.3 ? lift(t, PINES + 0.3) * (1 - smooth((t - 36.05) / 0.12)) : lift(t, 36.6), blur: 13 * (1 - smooth((t - PINES - 0.6) / 2.2)) + (t > 36.3 ? 10 * (1 - smooth((t - 36.8) / 1.4)) : 0), up: smooth((t - 32.2) / 3.2) };
+    : { t, where: "pines", lids: t < 36.3 ? lift(t, PINES + 0.3) * (1 - smooth((t - 36.05) / 0.12)) : lift(t, 36.6), blur: 13 * (1 - smooth((t - PINES - 0.4) / 1.5)) + (t > 36.3 ? 10 * (1 - smooth((t - 36.8) / 1.4)) : 0), up: smooth((t - 32.2) / 3.2) };
   const saucer = (t: number) => t < PINES ? null : { beam: t < 31.8 ? 0 : t < 35.6 ? smooth((t - 31.8) / 0.6) : 1 - smooth((t - 35.6) / 0.4) };
   return {
     id: "abduction", seconds: clock.seconds, skip: true, hold: true, bars: 0, tape: 0, freeze: 0, label: INTRO.label,
