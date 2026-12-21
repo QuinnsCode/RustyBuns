@@ -2131,7 +2131,14 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       const budget = (p: Patch) => r1 >= 0 || Math.hypot(p.next.x - p.at.x, p.next.z - p.at.z) > p.half ? Infinity : BUILD_MS;
       // the relief patch meets the near one's surface at its edge, so once the near one lands it is laid again
       const nearLanded = () => { relief.dirty = true; relief.build.at = { x: NaN, z: NaN }; return true; };
-      const built = near.dirty ? buildPatch(near, fineY, budget(near)) && nearLanded() : relief.dirty ? buildPatch(relief, reliefY, budget(relief)) : mid.dirty ? buildPatch(mid, midY, budget(mid)) : far.dirty ? buildPatch(far, farY, budget(far)) : false;
+      // A finer patch's heights fade in by where the wider ones stand, so one laid before a wider one has jumped to you (a
+      // travel) is metres off: a stream hung in the air over ground 4 m too low. The wider one's landing lays them again.
+      const wide = (p: Patch, yFn: (x: number, z: number) => number, finer: Patch[]) => {
+        const jumped = Math.hypot(p.next.x - p.at.x, p.next.z - p.at.z) > p.half / 2, done = buildPatch(p, yFn, budget(p));
+        if (done && jumped) { for (const q of finer) { q.dirty = true; q.build.at = { x: NaN, z: NaN }; } floraDirty = true; }
+        return done;
+      };
+      const built = near.dirty ? buildPatch(near, fineY, budget(near)) && nearLanded() : relief.dirty ? buildPatch(relief, reliefY, budget(relief)) : mid.dirty ? wide(mid, midY, [near]) : far.dirty ? wide(far, farY, [mid, near]) : false;
       // Planting waits a frame after a patch lands, so the two never share one.
       const planting = !built && ((floraDirty && !near.dirty) || (farDirty && !mid.dirty));
       if (!built && floraDirty && !near.dirty) regrow();
