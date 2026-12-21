@@ -44,7 +44,7 @@ const COAT: Record<Wear, number> = {
   frogwatch: 0x5a6a58, antlers: 0x8a5a3a, counters: 0x4a5a48, howlback: 0x6a3a3a,
   hellos: 0x2f6a7a,
 };
-const SKIN = 0xc89a78, TIE = 0x22252b, LAMP = 0xffc46b;
+const SKIN = 0xc89a78, TIE = 0x22252b;
 /** Metres: nearer than this someone is a whole person; farther, a body and a head. */
 const NEAR_R = 55;
 /** Different people under the clothes: few, for each one's body takes a moment to make the first time. */
@@ -64,13 +64,14 @@ export function rivalsView(scene: THREE.Scene, groundY: (x: number, z: number) =
 
   // shared by every figure: about 1.8 m from the feet to the top of the head
   const bodyGeo = new THREE.CapsuleGeometry(0.27, 0.95, 4, 10), headGeo = new THREE.SphereGeometry(0.18, 12, 10);
-  const tieGeo = new THREE.BoxGeometry(0.07, 0.42, 0.03), lampGeo = new THREE.SphereGeometry(0.09, 10, 8), markGeo = new THREE.OctahedronGeometry(0.16);
+  const tieGeo = new THREE.BoxGeometry(0.07, 0.42, 0.03), tailsGeo = new THREE.CylinderGeometry(0.17, 0.27, 0.66, 16, 1, true, 0.3, Math.PI * 2 - 0.6).scale(1, 1, 0.92).translate(0, -0.33, 0), markGeo = new THREE.OctahedronGeometry(0.16);
   const cloth = (color: number, dim: boolean) => new THREE.MeshStandardMaterial({ color: new THREE.Color(color).multiplyScalar(dim ? DIM : 1), roughness: 0.8 });
   const coats = new Map<string, THREE.Material>(), marks = new Map<Wear, THREE.Material>();
   const coat = (f: Wear, dim: boolean) => { const key = `${f}:${dim}`; let m = coats.get(key); if (!m) coats.set(key, (m = cloth(COAT[f], dim))); return m; };
   const mark = (f: Wear) => { let m = marks.get(f); if (!m) marks.set(f, (m = new THREE.MeshBasicMaterial({ color: COAT[f] }))); return m; };
   const skin = [cloth(SKIN, false), cloth(SKIN, true)] as const;
-  const tieMat = cloth(TIE, false), lampMat = new THREE.MeshBasicMaterial({ color: LAMP });
+  const tieMat = cloth(TIE, false);
+  const coatMats = new Map<Wear, THREE.Material>(), coatMat = (f: Wear) => { let c = coatMats.get(f); if (!c) coatMats.set(f, (c = new THREE.MeshStandardMaterial({ color: COAT[f], roughness: 0.85, side: THREE.DoubleSide }))); return c; };
   // the believers' kit, shared too
   const hatGeo = new THREE.ConeGeometry(0.2, 0.42, 7), wingGeo = new THREE.CircleGeometry(0.55, 14, 0, Math.PI);
   const shadesGeo = new THREE.BoxGeometry(0.3, 0.07, 0.05), mirrorGeo = new THREE.CircleGeometry(0.075, 14);
@@ -102,8 +103,10 @@ export function rivalsView(scene: THREE.Scene, groundY: (x: number, z: number) =
     onHead.position.set(0, 0.09, 0.012); onHead.scale.setScalar(0.64); b.head.add(onHead);
     const put = (to: THREE.Object3D, o: THREE.Object3D, x: number, y: number, z: number) => { o.position.set(x, y, z); to.add(o); return o; };
     const m = (g: THREE.BufferGeometry, mat: THREE.Material) => new THREE.Mesh(g, mat);
+    // a coat has tails: long on the Institute and the Lamplighters, short on a suit
+    const tails = f === "office" ? 0.42 : f === "institute" || f === "lamplighters" ? 1 : 0;
+    if (tails) put(b.hips, m(tailsGeo, coatMat(f)), 0, 0.1, 0).scale.y = tails;
     if (f === "office") put(b.chest, m(tieGeo, tieMat), 0, 0.02, 0.135);
-    else if (f === "lamplighters") put(b.handR, m(lampGeo, lampMat), 0, -0.2, 0.03);
     else if (f === "hatters") put(onHead, m(hatGeo, foilMat), 0, 0.27, -0.02).rotation.z = 0.12;
     else if (f === "porchlight") {
       put(onHead, m(shadesGeo, darkMat), 0, 0.03, 0.17);
@@ -140,7 +143,7 @@ export function rivalsView(scene: THREE.Scene, groundY: (x: number, z: number) =
     const key = `${f.faction}:${f.id}`, had = near.get(key);
     if (had || clock - madeAt < 0.12) return had;
     madeAt = clock;
-    const p = folk(f.faction, hash(f.id) % FACES, { coat: COAT[f.faction] });
+    const p = folk(f.faction, hash(f.id) % FACES, { coat: COAT[f.faction], lantern: f.faction === "lamplighters" && !f.resting }); // a resting Lamplighter's lamp is out
     wear(f.faction, p); group.add(p.root); near.set(key, p);
     return p;
   }

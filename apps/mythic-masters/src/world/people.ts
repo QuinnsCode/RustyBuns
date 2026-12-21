@@ -40,8 +40,8 @@ function dressed(role: string, seed: number, coat?: number): Look {
     case "fisher": return over({ kit: "rod", hat: "bucket", top: "puffer" }, { ...cloth("#dba62e", "#46503e"), hat: "#b8862a", hatDark: "#8a641e", boot: "#2f4a3a" });
     case "kid": return over({ child: true, top: "tee", build: { ...BUILDS.petite, height: 1.24, bust: 0, legs: -0.35 } }, { ...cloth(pick(mulberry32(seed), ["#d8503a", "#3a8aa0", "#e0a030", "#6a9a4a"]), "#4a5a78"), ...(GREY.includes(a.palette.hair ?? "") ? { hair: HAIR[0]!, brow: dark(HAIR[0]!) } : {}) });
     // the factions (rivals-view.ts): a grey suit, a white coat with a clipboard, a brown coat and boots; and the Frog Watch, in waders
-    case "office": return over({ kit: "bag" }, { ...cloth("#6f747e", "#4c5058"), trim: "#22252b", boot: "#1c1c20" });
-    case "institute": return over({ kit: "book", top: "puffer" }, cloth("#eceae2", "#5a6470"));
+    case "office": return over({ kit: "bag" }, { ...cloth("#7d828c", "#5a5f69"), trim: "#22252b", boot: "#1c1c20" });
+    case "institute": return over({ kit: "book", top: "puffer" }, cloth("#e9ecee", "#5a6470"));
     case "lamplighters": return over({ hat: "cap", top: "puffer" }, { ...cloth("#8a5a2e", "#4a3a2a"), hat: "#4a3420", hatDark: "#33241a" });
     case "frogwatch": return over({ hat: "bucket" }, { ...cloth(c ?? "#5a6a58", "#3f6a2e"), hat: "#6f7a4a", hatDark: "#4c5432", boot: "#2c4a20" });
     case "stranger": return over({ kit: "tails", hat: "campaign", top: "puffer", build: BUILDS.lanky }, { ...cloth("#2c2a30", "#1e1e22"), hat: "#26242a", hatDark: "#17161a", band: "#7a2a2a" });
