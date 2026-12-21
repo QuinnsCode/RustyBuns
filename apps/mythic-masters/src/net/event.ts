@@ -48,8 +48,8 @@ export interface WatchOpts {
   onWarn: (stage: Stage, e: Called) => boolean;
   /** It is time. False when it can't happen here now: asked again until LATE_MS after its moment. */
   onEvent: (what: LegendId, region: number) => boolean;
-  /** It was called off after this page had warned of it. */
-  onOff?: (e: Called) => void;
+  /** It was called off after this page had warned of it. False when it can't be heard now: it is said again until its moment. */
+  onOff?: (e: Called) => boolean;
   now?: () => number;
   /** The last event this browser brought up, kept over a reload. */
   kept?: { get(): number; set(n: number): void };
@@ -60,6 +60,8 @@ export class EventWatch {
   /** The edge's clock less ours, so a page whose clock is wrong is still on time. */
   private skew = 0;
   private said: Stage[] = [];
+  /** Called off, and not yet told. */
+  private off: Called | null = null;
   private stops: (() => void)[] = [];
   constructor(private readonly o: WatchOpts) {}
 
@@ -84,11 +86,15 @@ export class EventWatch {
     const was = this.next;
     if (was?.n === r.event?.n) return;
     this.next = r.event;
-    if (was && this.said.length && this.now() < was.at) this.o.onOff?.(was);
+    if (was && this.said.length && this.now() < was.at) this.off = was;
     this.said = [];
+    this.tellOff();
   }
 
+  private tellOff() { if (this.off && (this.now() >= this.off.at || this.o.onOff?.(this.off) !== false)) this.off = null; }
+
   tick() {
+    this.tellOff();
     const e = this.next;
     if (!e) return;
     const left = e.at - this.now();

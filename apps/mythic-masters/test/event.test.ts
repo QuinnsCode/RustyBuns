@@ -86,7 +86,7 @@ test("the page's watch: warns in stages, waits while you are busy, brings it up 
     url: "", now: () => mine, kept: { get: () => kept, set: (n) => { kept = n; } },
     onWarn: (stage) => !busy && !!heard.push(stage),
     onEvent: (what, region) => !busy && !!heard.push(`${what} ${region}`),
-    onOff: () => heard.push("off"),
+    onOff: () => !busy && !!heard.push("off"),
   });
   const event: Called = { n: 1, what: "blue-ox", region: 3, at: edge + 10 * 60_000 };
   const to = (left: number) => { mine = 1_000_000 + 10 * 60_000 - left; w.tick(); w.tick(); };
@@ -106,10 +106,13 @@ test("the page's watch: warns in stages, waits while you are busy, brings it up 
   to(-LATE_MS - 1);
   expect(w.next).toBeNull();
 
-  // the next one is called off after a warning
+  // the next one is called off after a warning, while you are busy: you are told once you can hear it, and only once
   const next = { ...event, n: 2, at: edge + 30 * 60_000 };
   mine = 1_000_000 + 26 * 60_000;
   w.hear({ event: next, now: edge + 26 * 60_000 }); w.tick();
-  w.hear({ event: null, now: edge + 27 * 60_000 });
+  busy = true;
+  w.hear({ event: null, now: edge + 27 * 60_000 }); w.tick();
+  expect(heard.slice(2)).toEqual(["nervous"]);
+  busy = false; w.tick(); w.tick();
   expect(heard.slice(2)).toEqual(["nervous", "off"]);
 });

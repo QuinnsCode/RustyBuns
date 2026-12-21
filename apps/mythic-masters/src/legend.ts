@@ -85,7 +85,7 @@ export function mountLegend(o: LegendOpts) {
       else if (watch.next && far !== watch.next.n) { far = watch.next.n; o.say(lineFor(WORDS.up, { what, region }, 0) + way(what, region)); }
       return up;
     },
-    onOff: () => { if (o.here() !== null) o.say(WORDS.off); },
+    onOff: () => { if (o.here() === null) return false; o.say(WORDS.off); return true; },
     kept: {
       get: () => { try { return Number(localStorage.getItem(KEPT)) || 0; } catch { return 0; } },
       set: (n) => { try { localStorage.setItem(KEPT, String(n)); } catch { /* no storage: a reload may bring it up twice */ } },
