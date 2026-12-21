@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import * as THREE from "three";
-import { LooseLag, cardParts, looseParts, reachOf, rootOf } from "../src/loose.ts";
+import { LooseLag, cardParts, looseParts, reachOf, rootOf, soundNormals } from "../src/loose.ts";
 
 test("the cards and quills are loose, the body and the hard bits are not", () => {
   // a furred beast: its own fur is the body; the mane cards swing, a spike at half reach, an eye and a claw stay put
