@@ -1,0 +1,129 @@
+// What a titan stirs up and carries: its wake and foam, the spray, snow and breath it throws, and the gulls that follow
+// it. The small things are true size: they are how you read the big one. Each is one draw call, lit by the scene's own
+// sun and sky so it goes dark at night.
+import * as THREE from "three";
+import { mulberry32 } from "@rustybuns/util";
+import { NOISE, type V3 } from "./skin.ts";
+
+/** A place fixed in the world, as the titan (going `speed` along +x, turning `turn` rad/s toward +z) sees it `dt` later. */
+export function carry(p: { x: number; z: number }, speed: number, turn: number, dt: number) {
+  const a = turn * dt, c = Math.cos(a), s = Math.sin(a), x = p.x - speed * dt, z = p.z;
+  p.x = x * c + z * s; p.z = z * c - x * s;
+}
+
+const HITS = 10;
+/** Where a body goes through the water: its middle (x, z), how wide, how hard it pushes. */
+export interface Hit { x: number; z: number; r: number; push: number }
+/** The foam on the sea round a titan: a broken ring where each coil or fin goes in, and the two arms of its wake behind. */
+export function wake(length: number, width: number) {
+  const uniforms = { uTime: { value: 0 }, uGone: { value: 0 }, uHit: { value: Array.from({ length: HITS }, () => new THREE.Vector4()) }, uSize: { value: new THREE.Vector2(length / 2, width / 2) } };
+  const material = new THREE.MeshLambertMaterial({ color: 0xeef6f8, transparent: true, depthWrite: false });
+  material.customProgramCacheKey = () => "titan-wake";
+  material.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, uniforms);
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vAt;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvAt = position.xz;");
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
+varying vec2 vAt; uniform float uTime, uGone; uniform vec4 uHit[ ${HITS} ]; uniform vec2 uSize;\n${NOISE}`)
+      .replace("#include <color_fragment>", `#include <color_fragment>
+{ float w = 0.0; vec2 here = vec2( vAt.x + uGone, vAt.y ); float px = length( fwidth( vAt ) );
+  float n = tFbm( vec3( here, uTime * 0.12 ), 0.09, px ), fine = tFbm( vec3( here * 1.0, uTime * 0.3 + 9.0 ), 0.6, px );
+  for ( int i = 0; i < ${HITS}; i++ ) { vec4 h = uHit[ i ]; if ( h.w <= 0.0 ) continue;
+    vec2 d = vAt - h.xy; float back = - d.x, off = abs( d.y ), r = length( d * vec2( 0.8, 1.0 ) ) + ( n - 0.5 ) * h.z * 1.6;
+    float ring = ( 1.0 - smoothstep( h.z * 0.7, h.z * 1.9, r ) ) * 0.95;
+    float to = ( off - h.z * 0.8 - back * 0.24 ) / ( h.z * 0.3 + max( back, 0.0 ) * 0.05 ), arm = back > 0.0 ? exp( - to * to ) * exp( - back / ( h.z * 13.0 ) ) : 0.0;
+    float churn = back > 0.0 ? ( 1.0 - smoothstep( h.z * 0.5, h.z * 1.1, off ) ) * exp( - back / ( h.z * 8.0 ) ) * 0.75 : 0.0;
+    w = max( w, max( ring, max( arm * 0.8, churn ) ) * h.w ); }
+  float lace = smoothstep( 1.0 - w, 1.32 - w, 0.62 * n + 0.55 * fine );
+  vec2 e = 1.0 - smoothstep( uSize * 0.7, uSize, abs( vAt ) );
+  diffuseColor.a = lace * 0.92 * e.x * e.y; if ( diffuseColor.a < 0.01 ) discard; }`);
+  };
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(length, width).rotateX(-Math.PI / 2), material);
+  mesh.position.y = 0.4; mesh.frustumCulled = false; mesh.renderOrder = 2; mesh.name = "wake";
+  return {
+    mesh,
+    update(dt: number, speed: number, hits: readonly Hit[]) {
+      uniforms.uTime.value += dt; uniforms.uGone.value += speed * dt;
+      uniforms.uHit.value.forEach((v, i) => { const h = hits[i]; if (h) v.set(h.x, h.z, h.r, h.push); else v.w = 0; });
+    },
+  };
+}
+
+interface Bit { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; from: number; to: number; fall: number; drag: number; alpha: number }
+/** Soft round clouds that grow, drift and fade: spray, snow, dust, breath. `throwUp` starts one. */
+export function clouds(max: number, seed: number, color = 0xf2f7fa) {
+  const g = new THREE.InstancedBufferGeometry(), at = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4), look = new THREE.InstancedBufferAttribute(new Float32Array(max * 2), 2), rnd = mulberry32(seed);
+  g.setAttribute("position", new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
+  g.setAttribute("normal", new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
+  g.setIndex([0, 1, 2, 0, 2, 3]);
+  g.setAttribute("aAt", at); g.setAttribute("aLook", look); g.instanceCount = 0;
+  at.setUsage(THREE.DynamicDrawUsage); look.setUsage(THREE.DynamicDrawUsage);
+  const material = new THREE.MeshLambertMaterial({ color, emissive: 0x8fa0ac, emissiveIntensity: 0.22, transparent: true, depthWrite: false });
+  material.customProgramCacheKey = () => "titan-clouds";
+  material.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 aAt; attribute vec2 aLook; varying vec2 vUvc, vLook;")
+      .replace("#include <project_vertex>", "vUvc = position.xy; vLook = aLook; vec4 mvPosition = modelViewMatrix * vec4( aAt.xyz, 1.0 ); mvPosition.xy += position.xy * aAt.w; gl_Position = projectionMatrix * mvPosition;");
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec2 vUvc, vLook;\n${NOISE}`)
+      .replace("#include <color_fragment>", `#include <color_fragment>
+float puff = tFbm( vec3( vUvc * 1.3, vLook.y ), 1.5, 0.0 ), edge = 1.0 - smoothstep( 0.15, 1.0, length( vUvc ) + ( puff - 0.5 ) * 1.1 );
+diffuseColor.a = edge * vLook.x; if ( diffuseColor.a < 0.008 ) discard;`);
+  };
+  const mesh = new THREE.Mesh(g, material), bits: Bit[] = [];
+  mesh.frustumCulled = false; mesh.renderOrder = 3; mesh.name = "clouds";
+  return {
+    mesh, get count() { return bits.length; },
+    throwUp(p: V3, v: V3, o: { life: number; from: number; to: number; fall?: number; drag?: number; alpha?: number }) {
+      if (bits.length >= max) bits.shift();
+      bits.push({ x: p[0], y: p[1], z: p[2], vx: v[0], vy: v[1], vz: v[2], age: 0, life: o.life, from: o.from, to: o.to, fall: o.fall ?? 0, drag: o.drag ?? 0, alpha: o.alpha ?? 0.8 });
+    },
+    rnd,
+    /** Bits hang in the world while the titan goes on: they drift back by its own speed and turn. */
+    update(dt: number, speed: number, turn: number) {
+      for (let i = bits.length - 1; i >= 0; i--) {
+        const b = bits[i]!;
+        b.age += dt;
+        if (b.age >= b.life || b.y < -3) { bits.splice(i, 1); continue; }
+        const k = Math.exp(-b.drag * dt);
+        b.vx *= k; b.vz *= k; b.vy = b.vy * k - b.fall * dt;
+        b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
+        carry(b, speed, turn, dt);
+      }
+      bits.forEach((b, i) => {
+        const t = b.age / b.life;
+        at.setXYZW(i, b.x, b.y, b.z, b.from + (b.to - b.from) * Math.sqrt(t));
+        look.setXY(i, b.alpha * Math.min(1, t * 8) * (1 - t) ** 1.3, (i * 7.13 + b.life * 31) % 50);
+      });
+      g.instanceCount = bits.length; at.needsUpdate = look.needsUpdate = true;
+      mesh.visible = bits.length > 0;
+    },
+  };
+}
+
+/** Gulls (or crows) wheeling round `centre` out to `reach` m, each with a wingspan of 1.8 to 2.4 m, flapping then gliding. */
+export function gulls(n: number, centre: V3, reach: V3, seed: number, color = 0xf4f4f0) {
+  const g = new THREE.InstancedBufferGeometry(), rnd = mulberry32(seed);
+  // a body of two triangles and two wings of an arm and a hand each; x is forward, z out along the wing
+  const P = [0.32, 0, 0, -0.3, 0.02, 0.07, -0.3, 0.02, -0.07, -0.45, 0, 0,  0.1, 0.03, 0.05, -0.12, 0.03, 0.05, 0.13, 0.03, 0.55, -0.1, 0.03, 0.5, -0.12, 0.03, 1.1,  0.1, 0.03, -0.05, -0.12, 0.03, -0.05, 0.13, 0.03, -0.55, -0.1, 0.03, -0.5, -0.12, 0.03, -1.1];
+  g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3));
+  g.setAttribute("normal", new THREE.Float32BufferAttribute(P.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+  g.setIndex([0, 1, 2, 1, 3, 2, 4, 6, 5, 6, 7, 5, 6, 8, 7, 9, 10, 11, 11, 10, 12, 11, 12, 13]);
+  const a = new Float32Array(n * 4), b = new Float32Array(n * 4);
+  for (let i = 0; i < n; i++) { a.set([0.35 + rnd() * 0.65, rnd() * 6.28, (rnd() - 0.5) * 2, 0.9 + rnd() * 0.3], i * 4); b.set([(rnd() < 0.3 ? -1 : 1) * (6 + rnd() * 5), rnd() * 9, rnd(), rnd() * 6.28], i * 4); }
+  g.setAttribute("aWay", new THREE.InstancedBufferAttribute(a, 4)); g.setAttribute("aGait", new THREE.InstancedBufferAttribute(b, 4));
+  const uniforms = { uTime: { value: 0 }, uMid: { value: new THREE.Vector3(...centre) }, uReach: { value: new THREE.Vector3(...reach) } };
+  const material = new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide });
+  material.customProgramCacheKey = () => "titan-gulls";
+  material.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, uniforms);
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 aWay, aGait; uniform float uTime; uniform vec3 uMid, uReach;")
+      .replace("#include <begin_vertex>", `
+float far = max( uReach.x, uReach.z ) * aWay.x, w = aGait.x / far, g = aWay.y + uTime * w;
+float flying = smoothstep( -0.2, 0.5, sin( uTime * 0.45 + aGait.w ) ), out_ = abs( position.z );
+vec3 q = position * aWay.w; q.y += ( out_ * out_ * 0.75 * sin( uTime * 13.0 + aGait.y - out_ * 0.9 ) * flying + out_ * 0.12 ) * aWay.w;
+float lean = 0.5 * sign( w ); q.yz = mat2( cos( lean ), - sin( lean ), sin( lean ), cos( lean ) ) * q.yz;
+vec2 dir = vec2( - sin( g ) * uReach.x, cos( g ) * uReach.z ) * sign( w ); dir = normalize( dir );
+vec3 transformed = uMid + vec3( cos( g ) * uReach.x * aWay.x, aWay.z * uReach.y + sin( uTime * 0.31 + aGait.w ) * uReach.y * 0.35, sin( g ) * uReach.z * aWay.x ) + vec3( q.x * dir.x - q.z * dir.y, q.y, q.x * dir.y + q.z * dir.x );`);
+  };
+  const mesh = new THREE.Mesh(g, material);
+  mesh.frustumCulled = false; mesh.name = "gulls";
+  return { mesh, centre: uniforms.uMid.value, update(dt: number) { uniforms.uTime.value += dt; } };
+}

@@ -1,0 +1,290 @@
+// The Blue Ox: 90 m of shaggy blue ox with a hill on its back, pines and snow and somebody's cabin. Lying down it is a
+// hill. It gets up the way cattle do, hind end first, and walks one hoof at a time: a slow lift, a fast drop, and then
+// the whole of it sinks and settles on the leg that landed.
+import * as THREE from "three";
+import { clamp, lerp, mulberry32 } from "@rustybuns/util";
+import { carry, clouds, gulls } from "./extras.ts";
+import { blend, Clay, cone, curve, ellipsoid, ramp, skin as skinned, titanSkin, type Field, type Paint, type Rig, type V3 } from "./skin.ts";
+import { disposeAll, ease, type Hoof, type Titan } from "./titan.ts";
+
+const HEIGHT = 90, STRIDE = 40, LIFT = 15;
+// Bones, each resting unturned at its joint. A leg is an upper, a lower and a foot; front-left, front-right, back-left, back-right.
+const BODY = 0, NECK = 1, HEAD = 2, JAW = 3, EARS = 4, TAIL = 6, LEGS = 9;
+const JOINT: V3[] = [[0, 50, 0], [38, 60, 0], [58, 58, 0], [61, 46, 0], [56, 62, -10], [56, 62, 10], [-53, 66, 0], [-57, 52, 0], [-58, 38, 0]];
+const LEG = ([[1, -1], [1, 1], [-1, -1], [-1, 1]] as const).map(([fore, side]) => fore > 0
+  ? { fore, side, hip: [34, 62, 12 * side] as V3, knee: [36, 25, 13 * side] as V3, ankle: [34, 10, 13 * side] as V3 }
+  : { fore, side, hip: [-30, 62, 12 * side] as V3, knee: [-39.5, 25, 13 * side] as V3, ankle: [-34, 10, 13 * side] as V3 });
+for (const l of LEG) JOINT.push(l.hip, l.knee, l.ankle);
+const on = (bone: number): Rig => [bone + 1, 0, 0, 0]; // held by one bone; 0 is worked out from where the vertex is
+
+const HIDE: Paint = { color: 0x4a86bf, rough: 0.85, kind: 0 }, TUFT: Paint = { ...HIDE, kind: 6 };
+const HORN: Paint = { color: 0xeaddb8, rough: 0.4, kind: 2 }, HOOF: Paint = { color: 0x3d3a42, rough: 0.5, kind: 3 };
+
+/** A tube along a curve of [t, x, y, z, r] rows. */
+function tube(clay: Clay, rows: readonly (readonly number[])[], nu: number, nv: number, paint: Paint, rig: Rig | ((u: number) => Rig)) {
+  const p = new THREE.Vector3(), q = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3();
+  clay.grid(nu, nv, (u, v) => {
+    const c = curve(rows, u), n = curve(rows, Math.min(u + 0.01, 1)), o = curve(rows, Math.max(u - 0.01, 0)), g = v * Math.PI * 2;
+    p.set(c[0]!, c[1]!, c[2]!); q.set(n[0]! - o[0]!, n[1]! - o[1]!, n[2]! - o[2]!).normalize();
+    a.set(Math.abs(q.x) > 0.8 ? 0 : 1, 0, Math.abs(q.x) > 0.8 ? 1 : 0).cross(q).normalize(); b.crossVectors(q, a);
+    p.addScaledVector(a, Math.cos(g) * c[3]!).addScaledVector(b, Math.sin(g) * c[3]!);
+    return [p.x, p.y, p.z];
+  }, paint, typeof rig === "function" ? (u) => rig(u) : rig);
+}
+
+interface Tree { x: number; y: number; z: number; tall: number }
+function body(): { geometry: THREE.BufferGeometry; trees: Tree[]; chimney: V3 } {
+  const clay = new Clay(), rnd = mulberry32(90), S = [1, -1] as const;
+  const legs = LEG.map(({ fore, side: s }) => fore > 0
+    ? blend([ellipsoid([33, 50, 11 * s], [11, 19, 8]), cone([34, 45, 13 * s], [36, 26, 13 * s], 8.6, 5.9), ellipsoid([36.6, 25, 13 * s], [6, 6.4, 6]), cone([36, 24, 13 * s], [34, 10, 13 * s], 5.2, 4.8), cone([33.5, 11, 13 * s], [33.6, 6, 13 * s], 5.2, 7.2)], 5)
+    : blend([ellipsoid([-32, 51, 11 * s], [15, 20, 9]), cone([-31, 44, 13 * s], [-38, 27, 13 * s], 10, 5.9), ellipsoid([-39.5, 26, 13 * s], [5.4, 6, 5.2]), cone([-39, 25, 13 * s], [-34.5, 10, 13 * s], 5.1, 4.8), cone([-34.5, 11, 13 * s], [-34.2, 6, 13 * s], 5.2, 7.2)], 5));
+  const trunk = blend([
+    ellipsoid([26, 57, 0], [25, 23, 19]), ellipsoid([-5, 55, 0], [36, 23, 21]), ellipsoid([-35, 58, 0], [19, 20, 18]), ellipsoid([19, 74, 0], [21, 12, 13]), ellipsoid([-22, 72, 3], [16, 8, 11]),
+    cone([32, 63, 0], [57, 58, 0], 17.5, 12.5), ellipsoid([47, 44, 0], [14, 12, 4.5], -0.5),
+    ellipsoid([62, 58, 0], [12, 11.5, 11.2]), cone([65, 54, 0], [77.5, 44, 0], 9.2, 7.4, 1.12), ellipsoid([79.5, 43.5, 0], [4.6, 5.2, 8.2]),
+    ...S.map((s) => ellipsoid([60, 52, 6.5 * s], [8, 7.5, 5])), ...S.map((s) => ellipsoid([68, 62.5, 6.8 * s], [4.4, 2.2, 3.8], -0.3)), ellipsoid([62, 69.5, 0], [8, 4.5, 8.5]),
+  ], 6);
+  const all: Field = (x, y, z) => {
+    const d = trunk(x, y, z);
+    if (y > 72) return d;
+    const l = legs[(x > 0 ? 0 : 2) + (z > 0 ? 1 : 0)]!(x, y, z), h = Math.max(7 - Math.abs(d - l), 0) / 7;
+    return Math.min(d, l) - h * h * 1.75;
+  };
+  const [from, to] = skinned(clay, all, [-58, 3, -26], [87, 90, 26], 1.75, () => HIDE);
+  // the hill: where the back is flat enough, pines, but for a clearing round the cabin
+  const g0 = clay.bake(), n = g0.getAttribute("normal"), spots: V3[] = [], trees: Tree[] = [], home = [-27, 3] as const;
+  const off = (p: V3) => Math.hypot(p[0] - home[0], p[2] - home[1]);
+  for (let i = from; i < to; i++) { const x = clay.pos[i * 3]!, y = clay.pos[i * 3 + 1]!, z = clay.pos[i * 3 + 2]!; if (y > 66 && n.getY(i) > 0.62 && x < 44 && x > -53) spots.push([x, y, z]); }
+  g0.dispose();
+  for (let tries = 0; tries < 2600 && trees.length < 165; tries++) {
+    const p = spots[Math.floor(rnd() * spots.length)]!, tall = 5.5 + rnd() ** 1.6 * 9.5;
+    if (off(p) < 8.5 || trees.some((t) => Math.hypot(t.x - p[0], t.y - p[1], t.z - p[2]) < 1.6 + (t.tall + tall) * 0.095)) continue;
+    trees.push({ x: p[0], y: p[1] - 0.7, z: p[2], tall });
+  }
+  // the lower jaw, the wet nose, the tongue
+  skinned(clay, blend([cone([61, 46, 0], [75.5, 37.5, 0], 6.2, 4.6, 1.15), ellipsoid([76.5, 37, 0], [3.8, 3.2, 5])], 2), [50, 28, -12], [84, 56, 12], 1.5, () => TUFT, () => on(JAW));
+  clay.ball([72, 41, 0], [8, 2, 4.4], { color: 0xb4606c, rough: 0.35, kind: 1 }, 6, 10, on(JAW));
+  clay.ball([82.4, 45.4, 0], [2.6, 3.4, 6.6], { color: 0x2b3346, rough: 0.28, kind: 3 }, 9, 14, on(HEAD));
+  for (const s of S) {
+    clay.ball([84.2, 46, 3.4 * s], [1.1, 1.3, 1.5], { color: 0x07080c, rough: 0.6, kind: 3 }, 6, 10, on(HEAD));
+    // the eye: big and dark and kind, under a snowy brow
+    clay.ball([67.6, 57.6, 9.6 * s], [3.7, 3.5, 2.2], { color: 0x2d5680, rough: 0.7, kind: 3 }, 8, 14, on(HEAD));
+    clay.ball([68.3, 57.5, 10.2 * s], [3.0, 2.9, 2.15], { color: 0x1b120e, rough: 0.05, kind: 3 }, 9, 16, on(HEAD));
+    clay.ball([69.9, 58.8, 11.85 * s], [0.62, 0.62, 0.35], { color: 0xffffff, rough: 0.1, glow: 0.7, kind: 3 }, 4, 8, on(HEAD));
+    clay.ball([69.4, 56.5, 12.0 * s], [1.2, 0.9, 0.3], { color: 0x6b3f22, rough: 0.1, glow: 0.12, kind: 3 }, 4, 8, on(HEAD));
+    tube(clay, [[0, 60, 64, 7 * s, 4.4], [0.25, 57.5, 66, 17 * s, 4.0], [0.5, 58, 70.5, 27 * s, 3.3], [0.78, 63, 80, 32.5 * s, 2.0], [1, 69.5, 90, 31 * s, 0.25]], 22, 12, HORN, on(HEAD));
+    // the ear, a long furry leaf hung out sideways
+    for (const front of [true, false]) clay.grid(8, 6, (u, v) => {
+      const w = Math.sin(Math.PI * u ** 0.65) * 3.6, a = (v - 0.5) * 2, dish = 1 - a * a;
+      return [55.5 + a * w + (front ? 0.5 : -0.4) * dish * (1 - u), 61 - u * 5 + (front ? -0.9 : 0.4) * dish, s * (9.5 + u * 14)];
+    }, front ? { color: 0xc79a98, rough: 0.85, kind: 1 } : TUFT, on(EARS + (s > 0 ? 1 : 0)), (s > 0) === front);
+  }
+  LEG.forEach(({ ankle: [ax, , az] }, i) => { // a cloven hoof
+    for (const s of S) clay.grid(5, 12, (u, v) => {
+      const a = v * Math.PI * 2, down = Math.min(u / 0.8, 1), r = u === 1 ? 0 : lerp(4.0, 5.7, down), z = Math.sin(a) * r * 0.62;
+      return [ax + Math.cos(a) * r * 1.06 + 0.8 + u * 0.7, 8 - down * 8, az + s * 3.0 + (s * z < 0 ? z * 0.78 : z)];
+    }, HOOF, on(LEGS + i * 3 + 2), true);
+  });
+  tube(clay, [[0, -51, 68, 0, 3.0], [0.15, -55.5, 63, 0, 2.4], [0.5, -58, 45, 0, 1.6], [0.72, -58, 33, 0, 1.7], [0.86, -58.5, 25, 0, 4.0], [1, -59, 14, 0, 0.3]], 26, 10, TUFT, (u) => on(TAIL + (u < 0.3 ? 0 : u < 0.62 ? 1 : 2)));
+  // boulders on the hill, icicles under the belly and the chin
+  for (let i = 0; i < 26; i++) { const p = spots[Math.floor(rnd() * spots.length)]!, r = 0.8 + rnd() ** 2 * 2.2; if (off(p) > 6) clay.ball(p, [r * 1.2, r, r], { color: 0x8a8a92, rough: 0.9, kind: 4 }, 4, 7, on(BODY)); }
+  const hang = (from_: number, to_: number, want: (x: number, y: number) => boolean, count: number, bone: number) => {
+    for (let tries = 0, made = 0; tries < 4000 && made < count; tries++) {
+      const k = (from_ + Math.floor(rnd() * (to_ - from_))) * 3, x = clay.pos[k]!, y = clay.pos[k + 1]!, z = clay.pos[k + 2]!;
+      if (!want(x, y)) continue;
+      made++; clay.spike([x, y + 0.4, z], [0, -1, 0], 2 + rnd() * 5, 0.34 + rnd() * 0.3, { color: 0xcfe9f5, rough: 0.1, kind: 5 }, { sides: 5, rig: on(bone) });
+    }
+  };
+  hang(from, to, (x, y) => y < 36.5 && y > 31 && Math.abs(x) < 24, 26, BODY); hang(from, to, (x, y) => x > 42 && x < 52 && y < 42, 12, NECK);
+  // the cabin, its windows lit
+  const [hx, hy, hz] = spots.reduce((a, p) => (off(p) < off(a) ? p : a), spots[0]!), turned = new THREE.Matrix4().makeRotationY(0.5).setPosition(hx, hy + 0.2, hz);
+  const put = (g: THREE.BufferGeometry, x: number, y: number, z: number, paint: Paint) => clay.add(g, turned.clone().multiply(new THREE.Matrix4().makeTranslation(x, y, z)), paint, on(BODY));
+  const lit: Paint = { color: 0xffb84a, glow: 1.6, kind: 3 };
+  put(new THREE.BoxGeometry(5.4, 4.2, 4.2), 0, 1, 0, { color: 0x7a5236, rough: 0.9, kind: 4 });
+  put(new THREE.CylinderGeometry(0.1, 3.7, 2.3, 4, 1).rotateY(Math.PI / 4).scale(1.25, 1, 1), 0, 4.2, 0, { color: 0xeef4fa, rough: 0.8, kind: 4 });
+  put(new THREE.BoxGeometry(0.8, 3, 0.8), 1.7, 4.4, 0.8, { color: 0x77706c, rough: 0.9, kind: 4 });
+  for (const s of S) {
+    for (const x of S) put(new THREE.BoxGeometry(0.9, 0.9, 0.1), 1.6 * x, 1.7, 2.12 * s, lit);
+    put(new THREE.BoxGeometry(0.95, 1.9, 0.12), 0, 1.0, 2.12 * s, { color: 0x4a2f1f, rough: 0.9, kind: 4 });
+  }
+  const geometry = clay.bake();
+  weigh(geometry);
+  return { geometry, trees, chimney: [hx + 1.8, hy + 6.6, hz - 0.1] };
+}
+
+/** Which bones each vertex follows: the one it was given, else by where it is on the ox. */
+function weigh(g: THREE.BufferGeometry) {
+  const p = g.getAttribute("position"), rig = g.getAttribute("aRig"), idx = new Uint16Array(p.count * 4), w = new Float32Array(p.count * 4);
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), given = rig.getX(i), to: [number, number][] = [];
+    if (given > 0) to.push([given - 1, 1]);
+    else if (x > 38 && y > 34) { const n = ramp(34, 52, x), h = ramp(53, 63, x); to.push([BODY, 1 - n], [NECK, n * (1 - h)], [HEAD, n * h]); }
+    else {
+      const l = (x > 0 ? 0 : 2) + (z > 0 ? 1 : 0), leg = LEG[l]!, at = LEGS + l * 3, mid = (leg.hip[0] + leg.knee[0]) / 2;
+      const pull = ramp(60, 37, y) * ramp(2, 9, Math.abs(z)) * (1 - ramp(12, 21, Math.abs(x - mid)) * ramp(30, 38, y)), low = ramp(30, 20.5, y), foot = ramp(12, 7.5, y);
+      to.push([BODY, 1 - pull], [at, pull * (1 - low)], [at + 1, pull * low * (1 - foot)], [at + 2, pull * low * foot]);
+    }
+    to.forEach(([b, v], k) => { idx[i * 4 + k] = b; w[i * 4 + k] = v; });
+  }
+  g.setAttribute("skinIndex", new THREE.BufferAttribute(idx, 4)); g.setAttribute("skinWeight", new THREE.BufferAttribute(w, 4));
+}
+
+/** Pines, one instanced draw: three snowy skirts on a trunk, bending more toward the tip when a hoof lands. */
+function pines(trees: readonly Tree[], pivot: V3) {
+  const clay = new Clay(), rnd = mulberry32(12), green: Paint = { color: 0x2f5d42 }, snow: Paint = { color: 0xdfeaf2 };
+  clay.spike([0, -0.1, 0], [0, 1, 0], 0.4, 0.035, { color: 0x5a4030 }, { sides: 4, tip: 0.03 });
+  for (const [y, h, r] of [[0.14, 0.42, 0.24], [0.36, 0.36, 0.185], [0.58, 0.42, 0.125]] as const) { clay.spike([0, y, 0], [0, 1, 0], h, r, green, { sides: 7 }); clay.spike([0, y + h * 0.36, 0], [0, 1, 0], h * 0.66, r * 0.68, snow, { sides: 6 }); }
+  const g = clay.bake(); for (const a of ["aMat", "aRig"]) g.deleteAttribute(a);
+  const uniforms = { uTime: { value: 0 }, uShake: { value: new THREE.Vector2() } }, material = new THREE.MeshLambertMaterial({ vertexColors: true });
+  material.customProgramCacheKey = () => "titan-pines";
+  material.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, uniforms);
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nuniform float uTime; uniform vec2 uShake;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nfloat own = instanceMatrix[3].x * 0.7 + instanceMatrix[3].z; transformed.xz += position.y * position.y * ( uShake * ( 0.8 + 0.4 * sin( own ) ) + 0.02 * vec2( sin( uTime * 1.6 + own ), cos( uTime * 1.3 + own ) ) );");
+  };
+  const mesh = new THREE.InstancedMesh(g, material, trees.length), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+  trees.forEach((t, i) => mesh.setMatrixAt(i, m.compose(new THREE.Vector3(t.x - pivot[0], t.y - pivot[1], t.z - pivot[2]), q.setFromAxisAngle(up, rnd() * 6.28), new THREE.Vector3(t.tall, t.tall, t.tall))));
+  mesh.frustumCulled = false; mesh.name = "pines";
+  return { mesh, uniforms };
+}
+
+const PELT = `
+  if ( kind > 2.5 && kind < 3.5 ) { if ( rough > 0.3 && rough < 0.55 ) { float g = tFbm( p * vec3( 1.0, 3.0, 1.0 ), 0.4, px ); col *= 0.7 + 0.6 * g; h = g * 0.1; } return; }
+  if ( kind > 5.5 ) kind = 0.0;
+  if ( kind > 4.5 ) { col *= 0.85 + 0.3 * tNoise( p ); return; }
+  if ( kind > 3.5 ) { float g = tFbm( p, 0.9, px ); col *= 0.7 + 0.55 * g; col = mix( col, vec3( 0.86, 0.91, 0.97 ), smoothstep( 0.55, 0.8, n.y + 0.4 * ( g - 0.5 ) ) ); h = g * 0.12; return; }
+  if ( kind > 1.5 ) { float g = tFbm( p, 0.5, px ), ring = 0.5 + 0.5 * sin( abs( p.z ) * 3.2 + p.y * 1.1 + g * 3.0 ); col *= 0.72 + 0.22 * ring + 0.2 * g; col = mix( col, vec3( 0.28, 0.24, 0.24 ), smoothstep( 80.0, 90.0, p.y ) * 0.8 ); h = ring * 0.12; col = mix( col, vec3( 0.88, 0.93, 0.98 ), smoothstep( 0.6, 0.85, n.y + 0.5 * ( g - 0.5 ) ) ); return; }
+  if ( kind > 0.5 ) { col *= 0.8 + 0.4 * tFbm( p, 0.8, px ); return; }
+  // the coat: long hair hanging, in locks, strands inside the locks, hairs inside the strands
+  float big = tFbm( p, 0.05, px ); vec3 hang = vec3( p.x + sin( p.y * 0.35 + big * 9.0 ) * 0.9, p.y * 0.16, p.z + cos( p.y * 0.3 + big * 7.0 ) * 0.9 );
+  float face = smoothstep( 52.0, 60.0, p.x ), lock = tFbm( hang, 0.42, px ), strand = tNoise( hang * vec3( 3.2, 1.6, 3.2 ) ) * ( 1.0 - smoothstep( 0.1, 0.3, px ) ), hair = tNoise( hang * vec3( 15.0, 5.0, 15.0 ) ) * ( 1.0 - smoothstep( 0.02, 0.07, px ) );
+  col *= ( 0.58 + 0.72 * lock ) * ( 0.88 + 0.24 * strand ) * ( 0.92 + 0.16 * hair ) * ( 0.8 + 0.4 * big );
+  col = mix( col, vec3( 0.1, 0.2, 0.36 ), 0.45 * smoothstep( 26.0, 12.0, p.y ) + 0.35 * smoothstep( 0.1, -0.7, n.y ) );
+  // a pale muzzle and a star on the brow
+  float muzzle = smoothstep( 71.0, 76.0, p.x - ( p.y - 44.0 ) * 0.3 ); col = mix( col, vec3( 0.7, 0.78, 0.84 ) * ( 0.8 + 0.3 * lock ), 0.8 * muzzle );
+  col = mix( col, vec3( 0.75, 0.83, 0.9 ), 0.85 * ( 1.0 - smoothstep( 2.6, 3.4, length( vec2( p.z * 1.2, ( p.y - 62.0 ) * 0.8 ) ) + lock ) ) * smoothstep( 66.0, 69.0, p.x ) );
+  h = lock * 0.9 * ( 1.0 - 0.5 * face ) + strand * 0.14 + hair * 0.02;
+  // the hill: earth and moss where the back is flat, snow over it, snow blown onto the brow, the flanks and the fetlocks
+  float flat_ = n.y + ( big - 0.5 ) * 0.7 + ( lock - 0.5 ) * 0.35, hill = smoothstep( 0.32, 0.5, flat_ ) * smoothstep( 62.0, 68.0, p.y ) * ( 1.0 - smoothstep( 40.0, 50.0, p.x ) );
+  float ground = tFbm( p, 0.35, px ); vec3 earth = mix( vec3( 0.13, 0.17, 0.07 ), vec3( 0.24, 0.17, 0.1 ), smoothstep( 0.42, 0.6, ground ) ) * ( 0.7 + 0.6 * tFbm( p + 9.0, 1.6, px ) );
+  col = mix( col, earth, hill ); h = mix( h, ground * 0.8, hill );
+  float snow = max( hill * smoothstep( 0.5, 0.62, flat_ + ( ground - 0.5 ) * 0.9 ), smoothstep( 0.66, 0.82, flat_ ) * 0.95 ); snow = max( snow, smoothstep( 13.0, 7.0, p.y + ( lock - 0.5 ) * 9.0 ) * 0.7 );
+  col = mix( col, vec3( 0.84, 0.9, 0.97 ) * ( 0.9 + 0.12 * ground ), snow ); h = mix( h, ground * 0.35, snow ); rough = mix( rough, 0.6, snow );`;
+
+export function blueOx(): Titan {
+  const group = new THREE.Group(), skin = titanSkin({ pelt: PELT, length: HEIGHT, sea: false }), made = body(), mesh = new THREE.SkinnedMesh(made.geometry, skin.material);
+  const bones = JOINT.map((p, i) => { const b = new THREE.Bone(); b.position.set(...p); b.name = `ox-${i}`; group.add(b); return b; });
+  const wood = pines(made.trees, JOINT[BODY]!), puff = clouds(150, 91), birds = gulls(26, [0, 104, 0], [60, 14, 34], 92, 0x2a2a30), mouth = new THREE.Object3D();
+  group.add(mesh, puff.mesh, birds.mesh, mouth); bones[BODY]!.add(wood.mesh);
+  group.updateMatrixWorld(true); mesh.bind(new THREE.Skeleton(bones)); mesh.frustumCulled = false;
+  mesh.name = "blue ox"; mouth.name = "mouth"; group.name = "titan blue-ox";
+
+  const V = () => new THREE.Vector3(), E = new THREE.Euler(), rest = JOINT.map((p) => new THREE.Vector3(...p));
+  const feet = LEG.map((l) => ({ x: l.ankle[0], z: l.ankle[2], up: 0, k: -1, fromX: 0, fromZ: 0, high: 0 }));
+  let time = 0, next = 0, wait = 0, front = 30, back = 30, dy = 0, vy = 0, lean = 0, nod = 0, vn = 0, breath = 0, gape = 0, turn = 0, shiver = 0;
+  const a = V(), b = V(), c = V(), d = V(), q = new THREE.Quaternion(), qb = new THREE.Quaternion(), r = puff.rnd;
+  /** A hoof lands: the body drops onto it, the pines whip, snow and dust go up in a ring. */
+  const land = (i: number, x: number, z: number, high: number) => {
+    const hard = clamp(high, 0.2, 1), l = LEG[i]!;
+    vy -= 7.5 * hard; vn -= 0.16 * hard; shiver = Math.max(shiver, 0.22 * hard);
+    for (let k = 0; k < 16; k++) { const g = r() * 6.28, s = 7 + r() * 9; puff.throwUp([x + Math.cos(g) * 5, 1 + r() * 2, z + Math.sin(g) * 5], [Math.cos(g) * s, 1.5 + r() * 4, Math.sin(g) * s], { life: 3 + r() * 2.5, from: 2, to: 8 + r() * 6, fall: 1.2, drag: 0.9, alpha: 0.6 }); }
+    // and what was lying on its back comes off that side
+    for (let k = 0; k < 7; k++) puff.throwUp([l.hip[0] + (r() - 0.5) * 26, 70 - r() * 10, l.side * (15 + r() * 5)], [0, -1, l.side * (1 + r() * 2)], { life: 3.4, from: 1, to: 4 + r() * 3, fall: 6, drag: 0.3, alpha: 0.5 });
+  };
+  /** Turns and moves one bone: its joint at `at`, turned by `turned`. */
+  const pose = (i: number, at: THREE.Vector3, turned: THREE.Quaternion) => { bones[i]!.position.copy(at); bones[i]!.quaternion.copy(turned); };
+  /** Hangs bone i on another, turned a little of its own. */
+  const child = (i: number, parent: number, x: number, y: number, z: number) => {
+    const p = bones[parent]!;
+    pose(i, a.copy(rest[i]!).sub(rest[parent]!).applyQuaternion(p.quaternion).add(p.position), q.copy(p.quaternion).multiply(qb.setFromEuler(E.set(x, y, z))));
+  };
+  /** A place on the head as it rests, where it is now. */
+  const onHead = (x: number, y: number, z: number, out: THREE.Vector3) => out.set(x, y, z).applyQuaternion(bones[HEAD]!.quaternion).add(bones[HEAD]!.position);
+
+  const walk = (dt: number, v: number, w: number) => {
+    const T = STRIDE / Math.max(v, 3.2), swing = T * 0.235, moving = v > 0.4 || Math.abs(w) > 0.01, up = front < 4 && back < 4;
+    for (const f of feet) if (f.k < 0) carry(f, v, w, dt);
+    if (up && moving && !feet.some((f) => f.k >= 0) && (wait -= dt) <= 0) { // back-left, front-left, back-right, front-right
+      const f = feet[[2, 0, 3, 1][next]!]!;
+      next = (next + 1) % 4; f.k = 0; f.fromX = f.x; f.fromZ = f.z; wait = T * 0.25 - swing;
+    }
+    feet.forEach((f, i) => {
+      if (f.k < 0) return;
+      const l = LEG[i]!, from = { x: f.fromX, z: f.fromZ };
+      f.k += dt / swing; carry(from, v, w, dt); f.fromX = from.x; f.fromZ = from.z;
+      // it comes down where the leg will be straight half a stance from now, and hangs before it falls
+      const k = clamp(f.k, 0, 1), to = { x: l.ankle[0], z: l.ankle[2] }, s = ramp(0.08, 0.86, k);
+      carry(to, -v, -w, T * 0.38 + swing * (1 - k));
+      f.x = lerp(f.fromX, to.x, s); f.z = lerp(f.fromZ, to.z, s);
+      f.up = k < 0.64 ? Math.sin((k / 0.64) * Math.PI / 2) ** 1.3 : 1 - ((k - 0.64) / 0.36) ** 2.2;
+      if (f.k >= 1) { f.k = -1; f.up = 0; land(i, f.x, f.z, 1); }
+    });
+  };
+  const follow = (dt: number, given: readonly Hoof[]) => given.forEach((g, i) => {
+    const f = feet[i]; if (!f) return;
+    const down = f.up > 0.03 && g.up <= 0.03;
+    if (g.up > 0.03) f.high = Math.max(f.high, g.up);
+    f.x = ease(f.x, g.x, dt, 0.05); f.z = ease(f.z, g.z, dt, 0.05); f.up = clamp(g.up, 0, 1); f.k = -1;
+    if (down) { land(i, g.x, g.z, f.high); f.high = 0; }
+  });
+
+  return {
+    group, length: HEIGHT, mouth: 80,
+    update(dt, s) {
+      dt = Math.min(dt, 0.1); time += dt;
+      const v = Math.max(s.speed, 0), lying = s.phase === "omen";
+      // lying is a hill; it gets up hind end first
+      back = lying ? ease(back, 30, dt, 2.5) : Math.max(0, back - dt * (0.6 + 6.7 * ramp(-3, 8, back)));
+      front = lying ? ease(front, 30, dt, 2) : back > 9 ? front : Math.max(0, front - dt * (0.6 + 7.5 * ramp(-3, 8, front)));
+      if (!lying && (front > 0.5 || back > 0.5) && r() < dt * 16) puff.throwUp([(r() - 0.5) * 80, 70 - Math.max(front, back), (r() < 0.5 ? -1 : 1) * 16], [0, -1, (r() - 0.5) * 6], { life: 3.6, from: 1.5, to: 6 + r() * 4, fall: 5, drag: 0.3, alpha: 0.55 });
+      if (s.feet && !lying) follow(dt, s.feet); else walk(dt, v, s.turn);
+      // the body: carried over the feet that are down, sinking on a landing and coming back up slowly
+      vy += (-dy * 4.4 - vy * 1.5) * dt; dy += vy * dt;
+      let reach = 0, tip = 0, rock = 0;
+      feet.forEach((f, i) => { const l = LEG[i]!; reach = Math.max(reach, Math.abs(f.x - l.ankle[0]) * (1 - f.up)); tip += f.up * l.fore; rock += f.up * l.side; });
+      lean = ease(lean, rock, dt, 0.5); turn = ease(turn, clamp(s.turn * 3, -0.35, 0.35), dt, 1.5);
+      const breathing = Math.sin(time * 0.7), sink = Math.min(reach, 26) ** 2 * 0.0105, drop = (front + back) / 2;
+      qb.setFromEuler(E.set(-lean * 0.035, 0, Math.atan2(back - front, 68) + tip * 0.018 + vy * 0.0022));
+      pose(BODY, a.set(0, 50 - drop - sink + dy + breathing * 0.35, -lean * 1.9), qb);
+      bones[BODY]!.scale.set(1, 1, 1 + 0.018 * breathing);
+      // the head hangs from the neck and arrives late
+      gape = ease(gape, clamp(s.jaw, 0, 1), dt, 0.25);
+      vn += (-nod * 3 - vn * 1.4) * dt; nod += vn * dt;
+      const low = drop / 30, call = gape * 0.42;
+      child(NECK, BODY, turn * 0.2, -turn * 0.6, nod + call - low * 0.42 + Math.sin(time * 0.5) * 0.025);
+      child(HEAD, NECK, 0, -turn * 0.7 + Math.sin(time * 0.31) * 0.06, nod * 0.7 + call * 0.5 + low * 0.3 - 0.05);
+      child(JAW, HEAD, 0, 0, -gape * 0.3 - Math.max(0, Math.sin(time * 1.1)) * 0.03 * (1 - gape));
+      for (const k of [0, 1]) child(EARS + k, HEAD, (k ? -1 : 1) * (nod * 1.5 + Math.max(0, Math.sin(time * 0.9 + k * 2.4) - 0.93) * 3 * Math.sin(time * 22) - 0.1), 0, 0);
+      for (let k = 0; k < 3; k++) child(TAIL + k, k ? TAIL + k - 1 : BODY, Math.sin(time * 0.62 - k * 0.9) * (0.1 + k * 0.05) + lean * 0.05, 0, low * (k ? -0.1 : 0.5));
+      // the legs: hip to hoof, the knee bending forward in front and the hock back behind
+      feet.forEach((f, i) => {
+        const l = LEG[i]!, at = LEGS + i * 3, fold = (l.fore > 0 ? front : back) / 30, hold = bones[BODY]!;
+        const hip = rest[at]!.clone().sub(rest[BODY]!).applyQuaternion(hold.quaternion).add(hold.position);
+        const foot = new THREE.Vector3(lerp(f.x, l.ankle[0] + l.fore * 9 + 4, fold), 10 + f.up * LIFT - fold * 4, lerp(f.z, l.ankle[2] + l.side * 5, fold));
+        const l1 = rest[at]!.distanceTo(rest[at + 1]!), l2 = rest[at + 1]!.distanceTo(rest[at + 2]!), way = b.copy(foot).sub(hip), far = way.length(), near = Math.min(far, (l1 + l2) * 0.999);
+        way.normalize();
+        const along = (l1 * l1 - l2 * l2 + near * near) / (2 * near), out = Math.sqrt(Math.max(l1 * l1 - along * along, 0)), pole = c.set(l.fore, 0, 0);
+        pole.addScaledVector(way, -pole.dot(way)).normalize();
+        const knee = hip.clone().addScaledVector(way, along * (far / near)).addScaledVector(pole, out);
+        const aim = (from: number, start: THREE.Vector3, end: THREE.Vector3) => q.setFromUnitVectors(a.copy(rest[from + 1]!).sub(rest[from]!).normalize(), d.copy(end).sub(start).normalize());
+        pose(at, hip, aim(at, hip, knee)); pose(at + 1, knee, aim(at + 1, knee, foot)); pose(at + 2, foot, q.setFromEuler(E.set(0, 0, -f.up * 0.75 - fold * 0.9)));
+      });
+      onHead(24, -14, 0, mouth.position);
+      // breath like weather: out for three seconds, in for six
+      breath = (breath + dt / 9) % 1;
+      const calling = gape > 0.4;
+      if ((breath < 0.34 || calling) && r() < dt * (calling ? 26 : 13)) {
+        const z = (r() < 0.5 ? -1 : 1) * 3.4; onHead(27, -12, z, a);
+        puff.throwUp([a.x, a.y, a.z], [11 + v, -5 + r() * 2, z * 0.9], { life: 6 + r() * 3, from: 1.6, to: 13 + r() * 9, drag: 0.55, fall: -0.35, alpha: 0.42 });
+      }
+      if (r() < dt * 1.6) { // the cabin's stove
+        a.set(...made.chimney).sub(rest[BODY]!).applyQuaternion(bones[BODY]!.quaternion).add(bones[BODY]!.position);
+        puff.throwUp([a.x, a.y, a.z], [v * 0.4, 1.6, 0], { life: 6, from: 0.35, to: 2.4, drag: 0.4, fall: -0.4, alpha: 0.4 });
+      }
+      shiver *= Math.exp(-dt * 1.1);
+      wood.uniforms.uTime.value = time; wood.uniforms.uShake.value.set(shiver * Math.sin(time * 5.2) - v * 0.002, shiver * 0.7 * Math.sin(time * 4.3 + 1)); skin.uniforms.uTime!.value = time;
+      puff.update(dt, v, s.turn); birds.update(dt);
+    },
+    dispose() { mesh.skeleton.dispose(); disposeAll(group); },
+  };
+}

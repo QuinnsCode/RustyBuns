@@ -2718,7 +2718,7 @@ function frame(now: number) {
     world.hue(hue);
     if (online) { const p = world.pose(); online.update(p.region, p.x, p.z, p.yaw, p.lead, now, p.follow, hue); if (online.you) world.seat(online.you); world.friends(friendsNow(online, p.region, now), dt); }
   }
-  else if (m) { const t = director.stage.freeze > 0.5 ? 0 : dt * director.stage.slow; draw(m, t); moveFx.update(t); cosmic.update(m, t); } else if (shelf) shelf.update(dt); else if (crowdView) crowdCam(now); else { camera.position.set(Math.cos(now / 4000) * 22, 9, Math.sin(now / 4000) * 22); camera.lookAt(0, 0, 0); }
+  else if (m) { const t = director.stage.freeze > 0.5 ? 0 : dt * director.stage.slow; draw(m, t); moveFx.update(t); cosmic.update(m, t); } else if (titans) titans.update(dt); else if (shelf) shelf.update(dt); else if (crowdView) crowdCam(now); else { camera.position.set(Math.cos(now / 4000) * 22, 9, Math.sin(now / 4000) * 22); camera.lookAt(0, 0, 0); }
   frameShot(director.stage.shot);
   stageSaucer(director.stage.saucer);
   cinema(director.stage);
@@ -2771,10 +2771,22 @@ function showCrowd(clip: string | null) {
     $("#hud").querySelectorAll("[data-clip]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
   }));
 }
+// `?titan=<id>`: the titans' bench (src/world/titan-models/bench.ts), one at full size beside a 2 m person.
+let titans: ReturnType<typeof import("./world/titan-models/bench.ts").titanBench> | null = null;
+async function showTitan(id: string | null) {
+  const { titanBench } = await import("./world/titan-models/bench.ts");
+  shelf?.dispose(); shelf = null; crowdView = false;
+  for (const o of [...models, ...puppets.map((p) => p?.group), arena]) if (o) scene.remove(o);
+  arena = null; m = null; world.hide(); moveFx.clear(); titans?.dispose();
+  pages.show(null); $("#hud").hidden = false;
+  titans = titanBench(scene, camera, $("#hud"), id);
+  return titans.state();
+}
 // Back from eqosys with ?code=&state=: read the handoff before any screen below puts its own address up (the title wipes
 // the query), or the code is lost and the title still offers Sign in. It reads the address now; the login lands later.
 const signedIn = finishSignIn();
 if (params.get("cards") === "1") showDeck(true);
+else if (params.get("titan") !== null) void showTitan(params.get("titan"));
 else if (params.get("crowd") !== null) showCrowd(params.get("crowd") || null);
 else if (params.get("gallery") !== null) {
   mountAgent({ shelf: () => shelf, page: () => shelfPage, pages: Math.ceil(ROSTER.length / PAGE), show: showGallery });
@@ -2980,6 +2992,9 @@ Object.assign(window, {
     crowd: { state: () => crowdOf(arena)?.state() ?? null, show: (clip: string | null = null) => showCrowd(clip), play: (clip: string | null) => crowdOf(arena)?.play(clip) ?? false, cheer: (n = 1) => crowdOf(arena)?.cheer(n) },
     /** Page `n` (0-3) of the roster standing in a 4 x 4 grid, to judge the art as a set; `detail` 1 or 2 stands the lower-detail baked copies. */
     gallery: (n: number, detail: Detail = 0) => showGallery(n, detail),
+    /** The titans' bench (?titan=<id>): `show(id)` opens it on megalodon, leviathan or blue-ox; `bench()` is what is open:
+     * `show(id, phase)`, `look(view, near, round, lift)`, `bite(0..1 | null)`, `drive(speed, turn)`, `hold(on)` + `step(dt)`, `state()`. */
+    titan: { show: (id: string) => showTitan(id), bench: () => titans },
     /** The open gallery page (its beasts, `focus(id, view)`, `silhouette(on)`), for a harness without WebMCP. */
     shelf: () => shelf,
     /** The bestiary of cards; `false` closes it. Each card's \`data-show\` says which picture is up. */
