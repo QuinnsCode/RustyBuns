@@ -1,4 +1,4 @@
-/* Qollab Studio's front door (jam.html): sign in, the lobby, a room's entry panel and Settings (#6420). One card, every screen size, labels that never wrap. */
+/* Qollab Studio's front door (jam.html): sign in, the lobby, and a room's card (#6420). One card, every screen size, labels that never wrap. */
 /* see-through, so the room carries on behind the menu */
 #menu { max-height: calc(100% - 32px); overflow-y: auto; background: color-mix(in srgb, var(--card) 72%, transparent); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
 /* under the row of rooms (way.ts) and clear of a phone's notch, and as wide as the screen allows: wide on a desktop
@@ -66,80 +66,73 @@
 /* small text in Inter, headings and buttons in this viewer's font (fonts.css --qs-head) */
 #menu, #settings { font-family: var(--qs-body), system-ui, sans-serif; }
 
-/* a room's entry panel (#6420): its name, whose it is and who's here, Settings, Leave, a big Enter, one row of share
-   buttons. Wide on a landscape screen, along the bottom with the room above it; stacked on a phone. */
-#menu:has(> #door-room:not([hidden])) { top: auto; bottom: calc(40px + env(safe-area-inset-bottom, 0px)); width: calc(100% - 144px); max-width: 1600px; padding: 32px 40px; border-radius: 24px; background: var(--glass); border-color: rgba(var(--tint), 0.12); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45); }
+/* a room's card (#6420): top left on every screen, the room beside or under it. Its name, a divider, the tabs
+   (card-tabs.ts), the pane showing, then Enter, Look around and Leave, the same on every tab. */
+#menu:not([hidden]):has(> #door-room:not([hidden])) { left: calc(var(--qs-inset, 16px) + env(safe-area-inset-left, 0px)); transform: none; width: min(420px, calc(100% - 2 * var(--qs-inset, 16px))); padding: 20px; border-radius: 22px; overflow: hidden; display: flex; flex-direction: column; background: var(--glass); border-color: rgba(var(--tint), 0.12); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45); }
 #menu:has(> #door-room:not([hidden])) > h1 { display: none; }
-#menu .entry { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 40px; row-gap: 22px; }
-#menu .entry-who { min-width: 0; display: grid; gap: 12px; }
-#menu .entry h2 { margin: 0; font: 700 clamp(40px, 5vw, 72px)/0.95 var(--qs-head), sans-serif; letter-spacing: 0.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#menu .entry-here { margin: 0; display: flex; align-items: center; gap: 12px; color: var(--soft); font-size: 17px; min-width: 0; }
+#menu .entry { min-height: 0; display: flex; flex-direction: column; gap: 14px; }
+#menu .entry > * { flex: none; }
+#menu .entry h2 { margin: 0; padding-bottom: 14px; border-bottom: 1px solid rgba(var(--tint), 0.14); font: 700 34px/1.1 var(--qs-head), sans-serif; letter-spacing: 0.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#menu .entry svg { flex: none; }
+#menu .entry-tabs { display: flex; align-items: center; gap: 8px; }
+#menu .entry-tabs kbd { display: none; flex: none; padding: 3px 6px; border-radius: 6px; border: 1px solid rgba(var(--tint), 0.24); color: var(--soft); font: 600 12px var(--qs-body), sans-serif; }
+#menu.has-pad .entry-tabs kbd { display: block; }
+#entry-tabs { flex: 1; min-width: 0; display: flex; gap: 8px; touch-action: pan-y; }
+#menu #entry-tabs button { flex: 1 1 0; min-width: 0; height: 48px; padding: 0 6px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 12px; cursor: pointer; color: var(--soft); background: rgba(var(--tint), 0.06); border: 1px solid rgba(var(--tint), 0.14); font: 600 15px var(--qs-body), sans-serif; }
+#menu #entry-tabs button[aria-selected="true"] { color: var(--ink); background: color-mix(in srgb, var(--qs-main) 18%, transparent); border-color: var(--hot); }
+/* the panes, side by side: their window is as tall as the one showing, and shrinks to what the screen has left */
+#menu .entry > .entry-view { flex: 0 1 auto; min-height: 0; display: flex; overflow: hidden; margin: 0 -20px; touch-action: pan-y; transition: height 0.2s ease-out; }
+#entry-track { flex: 1; min-width: 0; display: flex; transition: transform 0.24s ease-out; }
+#entry-track.dragging { transition: none; cursor: grabbing; user-select: none; }
+#entry-track > * { flex: 0 0 100%; min-width: 0; box-sizing: border-box; padding: 0 20px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; }
+#entry-track > * > div { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 2px 0; }
+@media (prefers-reduced-motion: reduce) { #entry-track, #menu .entry > .entry-view { transition: none; } }
+#menu .entry-here { margin: 0; display: flex; align-items: center; gap: 12px; max-width: 100%; color: var(--ink); font-size: 16px; min-width: 0; }
 #menu .entry-here > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#menu .entry-studio { margin: 0; color: var(--soft); font-size: 15px; line-height: 1.4; }
 #menu .faces { display: flex; flex: none; }
 #menu .faces span { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--qs-bg); display: flex; align-items: center; justify-content: center; font: 600 13px var(--qs-body), sans-serif; color: var(--qs-on-main); background: var(--qs-main); }
 #menu .faces span + span { margin-left: -8px; }
 #menu .faces span[data-i="1"] { background: #6fa8dc; color: #0e1a26; }
 #menu .faces span[data-i="2"] { background: #9ccf8a; color: #13210e; }
 #menu .faces span[data-i="3"] { background: #e3c46a; color: #231c08; }
-#menu .entry-go { display: flex; align-items: center; gap: 14px; }
-#menu .entry-go .ghost { height: 64px; border-radius: 16px; padding: 0 24px; gap: 10px; background: rgba(var(--tint), 0.06); border-color: rgba(var(--tint), 0.16); font: 600 26px var(--qs-head), sans-serif; }
-#menu .entry-go .square { width: 64px; padding: 0; justify-content: center; }
-#menu .entry-go .square .lbl { display: none; }
-#menu #play.enter { height: 80px; padding: 0 52px; border-radius: 18px; display: inline-flex; align-items: center; gap: 14px; font: 700 38px var(--qs-head), sans-serif; box-shadow: 0 10px 30px color-mix(in srgb, var(--qs-accent) 35%, transparent); }
-#menu .entry-share { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; padding-top: 20px; border-top: 1px solid rgba(var(--tint), 0.1); flex-wrap: wrap; }
-#menu .entry-share .bring { color: var(--dim); font-size: 14px; margin-right: 6px; }
-#menu .entry-share .ghost { height: 44px; min-height: 44px; padding: 0 16px; gap: 8px; border-radius: 12px; background: rgba(var(--tint), 0.06); border-color: rgba(var(--tint), 0.14); font: 500 15px var(--qs-body), sans-serif; }
-#menu .entry-friends { grid-column: 1 / -1; }
-#menu .entry svg { flex: none; }
-/* a phone held upright: Enter on top, Settings and Leave side by side, the share buttons as icons below */
-@media (max-width: 600px) {
-  #menu:has(> #door-room:not([hidden])) { width: calc(100% - 32px); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); padding: 22px 20px; border-radius: 22px; }
-  #menu .entry { grid-template-columns: minmax(0, 1fr); row-gap: 16px; }
-  #menu .entry h2 { font-size: 44px; line-height: 1; }
-  #menu .entry-here { font-size: 15px; }
-  #menu .entry-go { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  #menu #play.enter { grid-column: 1 / -1; order: -1; height: 64px; font-size: 32px; justify-content: center; padding: 0; }
-  #menu .entry-go .ghost, #menu .entry-go .square { width: auto; height: 52px; justify-content: center; padding: 0 12px; border-radius: 14px; font: 600 16px var(--qs-body), sans-serif; }
-  #menu .entry-go .square .lbl { display: inline; }
-  #menu .entry-share { flex-wrap: nowrap; gap: 10px; padding-top: 14px; }
-  #menu .entry-share .bring, #menu .entry-share .lbl { display: none; }
-  #menu .entry-share .ghost { flex: 1; height: 48px; justify-content: center; padding: 0; }
-}
-/* a phone on its side: the panel low and slim, so the room still shows above it */
+#menu .entry .ghost { height: 44px; padding: 0 14px; gap: 8px; justify-content: center; border-radius: 12px; background: rgba(var(--tint), 0.06); border-color: rgba(var(--tint), 0.14); font: 500 15px var(--qs-body), sans-serif; }
+#menu .entry-share { width: 100%; display: flex; gap: 10px; }
+#menu .entry-share .ghost { flex: 1; }
+#here-names { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px; }
+#here-names li { padding: 6px 12px; border-radius: 999px; background: rgba(var(--tint), 0.08); font-size: 14px; }
+#friends-box { width: 100%; }
+#menu #friends-box h3 { margin: 4px 0 8px; font: 600 18px var(--qs-head), sans-serif; }
+#friends { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+#friends li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 6px 6px 12px; border-radius: 12px; background: rgba(var(--tint), 0.04); }
+#friends li > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#friends small { color: var(--dim); }
+#menu .entry-go { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+#menu #play.enter { grid-column: 1 / -1; height: 60px; padding: 0; border-radius: 16px; display: inline-flex; align-items: center; justify-content: center; gap: 12px; font: 700 30px var(--qs-head), sans-serif; box-shadow: 0 10px 30px color-mix(in srgb, var(--qs-accent) 35%, transparent); }
+#menu .entry :is(button, a):focus-visible { outline: 2px solid var(--hot); outline-offset: 2px; }
+#menu #play.enter:focus-visible { outline-color: var(--ink); }
+/* a phone on its side: Enter, Look around and Leave stand in a column beside the rest, so the pane keeps its height */
 @media (max-height: 520px) and (orientation: landscape) {
-  #menu:has(> #door-room:not([hidden])) { width: calc(100% - 48px); bottom: 12px; padding: 16px 22px; }
-  #menu .entry { row-gap: 12px; }
-  #menu .entry h2 { font-size: 38px; }
-  #menu .entry-go .ghost { height: 52px; }
-  #menu #play.enter { height: 60px; font-size: 30px; padding: 0 36px; }
-  #menu .entry-share { padding-top: 12px; }
+  #menu:not([hidden]):has(> #door-room:not([hidden])) { width: min(620px, calc(100% - 2 * var(--qs-inset, 16px))); padding: 14px 20px; }
+  #menu .entry { display: grid; grid-template-columns: minmax(0, 1fr) 170px; grid-template-rows: auto auto minmax(0, 1fr); gap: 10px 20px; }
+  #menu .entry > :not(.entry-go) { grid-column: 1; }
+  #menu .entry h2 { font-size: 26px; padding-bottom: 8px; }
+  #menu #entry-tabs button { height: 44px; }
+  #menu .entry > .entry-view { max-height: 100%; }
+  #menu .entry-go { grid-column: 2; grid-row: 1 / -1; grid-template-columns: 1fr; align-content: start; }
 }
+/* Look around has the screen: one way back, for a finger (any key or press does it too) */
+#sweep-back { position: absolute; z-index: 20; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); height: 48px; padding: 0 26px; border-radius: 14px; border: 1px solid rgba(var(--tint), 0.16); background: var(--glass); color: var(--ink); cursor: pointer; font: 600 18px var(--qs-head), sans-serif; }
+#sweep-back[hidden] { display: none; }
 
-/* Settings over the room (settings.ts): the gathering (the owner's) and You. The picked one on a third of the width,
-   the lists on the other two thirds, each in its own scroll box; on a tall or thin screen the picked one on top. */
-#settings { position: absolute; inset: calc(64px + env(safe-area-inset-top, 0px)) 48px calc(24px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 22px; box-sizing: border-box; padding: 28px 34px; border-radius: 24px; background: var(--sheet); border: 1px solid rgba(var(--tint), 0.12); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5); color: var(--ink); z-index: 20; }
-#settings[hidden] { display: none; }
-#settings header { display: flex; align-items: center; flex-wrap: wrap; gap: 14px 20px; }
-#settings header h2 { margin: 0; font: 700 44px/1 var(--qs-head), sans-serif; }
-#settings-done { height: 48px; padding: 0 26px; border-radius: 14px; border: 0; background: var(--hot); color: var(--qs-on-main); font: 700 24px var(--qs-head), sans-serif; cursor: pointer; }
-#settings .set-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 32px; }
-#settings .set-body[hidden] { display: none; }
-#settings .set-pick { display: flex; flex-direction: column; gap: 14px; min-width: 0; min-height: 0; overflow-y: auto; }
-#settings .set-shot svg { display: block; width: 100%; height: 220px; background: var(--bg); border-radius: 16px; }
-#settings h3 { margin: 0; font: 700 44px/1 var(--qs-head), sans-serif; }
-#settings h4 { margin: 0; font: 600 22px var(--qs-head), sans-serif; }
+/* the Setup tab (settings.ts), the owner's; You's lists (#qs-you-panel) share its rows and chips */
+#settings h4 { margin: 0; font: 600 18px var(--qs-head), sans-serif; }
 #settings h5 { margin: 4px 0 0; font: 400 13px var(--qs-body), sans-serif; color: var(--dim); }
-#settings p { margin: 0; }
-#settings .keys { color: var(--dim); font-size: 14px; line-height: 1.45; }
-#settings #set-studio-about { color: var(--soft); font-size: 15px; }
-:is(#settings, #qs-you-panel) .set-chips { display: flex; flex-wrap: wrap; gap: 8px; font-size: 14px; }
-:is(#settings, #qs-you-panel) .set-chips span { padding: 6px 12px; border-radius: 999px; background: rgba(var(--tint), 0.08); }
-:is(#settings, #qs-you-panel) .set-chips span[hidden] { display: none; }
-#settings .set-lock { display: flex; align-items: center; gap: 8px; font-size: 13px; }
-#settings .set-lists { min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: 20px 24px; }
+#settings .set-col { width: 100%; }
+#settings .set-row { white-space: normal; }
+#settings .set-row b { font-size: 17px; }
 :is(#settings, #qs-you-panel) .set-col { display: flex; flex-direction: column; gap: 8px; min-height: 0; min-width: 0; }
 :is(#settings, #qs-you-panel) .set-col[hidden] { display: none; }
-:is(#settings, #qs-you-panel) .set-wide { grid-column: 1 / -1; }
 :is(#settings, #qs-you-panel) .set-list { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; padding-right: 4px; overscroll-behavior: contain; }
 /* a picked row is filled and fully outlined, never a stripe down one side */
 :is(#settings, #qs-you-panel) .set-row { box-sizing: border-box; width: 100%; flex: none; display: flex; flex-direction: column; gap: 2px; padding: 12px 16px; border-radius: 12px; text-align: left; cursor: pointer; color: var(--ink); background: rgba(var(--tint), 0.04); border: 2px solid transparent; font: inherit; }
@@ -179,26 +172,11 @@
 #qs-you-panel .set-gfx-knobs { display: flex; flex-direction: column; gap: 14px; margin-top: 12px; }
 #qs-you-panel .keys { margin: 6px 0 0; color: var(--dim); font-size: 13px; line-height: 1.45; }
 #qs-you-panel .set-row b { font-size: 17px; }
-@media (max-width: 900px), (max-aspect-ratio: 1/1) {
-  #settings { inset: calc(60px + env(safe-area-inset-top, 0px)) 12px calc(12px + env(safe-area-inset-bottom, 0px)); padding: 18px 16px; border-radius: 20px; gap: 16px; overflow-y: auto; }
-  #settings header h2 { font-size: 34px; }
-  #settings .set-body, #settings .set-lists { display: flex; flex-direction: column; gap: 18px; flex: none; }
-  #settings .set-pick { overflow: visible; }
-  #settings .set-shot svg { height: 130px; }
-  #settings h3 { font-size: 32px; }
-  #settings .set-list { flex: none; max-height: 260px; }
-}
-@media (max-height: 520px) and (orientation: landscape) {
-  #settings { inset: 52px 12px 8px; padding: 14px 18px; gap: 12px; }
-  #settings header h2 { font-size: 30px; }
-  #settings .set-shot svg { height: 110px; }
-  #settings h3 { font-size: 28px; }
-}
 /* why an event's room turned this page away (door.ts turnedAway) */
-#menu .entry-why { margin: 4px 0 0; color: #f0c674; font-size: 15px; max-width: 46ch; }
+#menu .entry-why { margin: 0; color: #f0c674; font-size: 15px; max-width: 46ch; }
 #menu .entry-why[hidden] { display: none; }
 /* the room's tier (src/tiers.ts): its seats and a clock counting down to when it closes, and a guest's way to more */
-#menu .entry-tier { margin: 6px 0 0; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; color: var(--soft); font-size: 15px; }
+#menu .entry-tier { margin: 0; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; color: var(--soft); font-size: 15px; }
 #menu .entry-tier[hidden], #menu .tier-facts[hidden], #room-clock[hidden] { display: none; }
 #menu .tier-facts { display: inline-flex; align-items: center; gap: 6px; }
 #menu .tier-facts b + svg { margin-left: 10px; }
@@ -207,8 +185,8 @@
 #room-clock.soon { color: #f0c674; }
 /* a phone: the way pill and the scope button beside it reach the middle of the top, so the clock takes the empty top-left (#6671) */
 @media (max-width: 640px) { #room-clock { left: calc(12px + env(safe-area-inset-left)); top: calc(12px + env(safe-area-inset-top)); transform: none; } }
-/* the room's password, asked on the entry panel only when the room has one (main.ts gated), and set in the owner's Room box */
-#menu .entry-code { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 4px 0 0; }
+/* the room's password, asked on the room card only when the room has one (main.ts gated), and set in the owner's Setup tab */
+#menu .entry-code { width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0; }
 #menu .entry-code[hidden] { display: none; }
 #menu .entry-code label { color: var(--soft); font-size: 15px; }
 #menu .entry-code input { flex: 1 1 220px; max-width: 360px; height: 48px; font: 400 17px var(--qs-body), sans-serif; border-radius: 12px; padding: 0 14px; }

@@ -201,7 +201,7 @@ export function padCard(gp: { left: { y: number }; raw: number[] }, card: HTMLEl
   const dir = Math.abs(gp.left.y) > 0.5 ? Math.sign(gp.left.y) : 0, flick = dir !== padStick ? dir : 0;
   padStick = dir;
   const move = gp.raw.includes(PAD_DOWN) ? 1 : gp.raw.includes(PAD_UP) ? -1 : flick;
-  const stops = [...card.querySelectorAll<HTMLElement>("summary, button")].filter((e) => e.getClientRects().length);
+  const stops = [...card.querySelectorAll<HTMLElement>("summary, button, a.ghost")].filter((e) => e.getClientRects().length && !e.closest("[inert]"));
   const at = stops.findIndex((e) => e === document.activeElement);
   if (move) {
     const to = stops[at < 0 ? (move > 0 ? 0 : stops.length - 1) : clamp(at + move, 0, stops.length - 1)];
