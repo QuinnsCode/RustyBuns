@@ -182,22 +182,20 @@ const editView = (v: string | null): EditView => (v === "steps" ? "quantize" : E
 
 export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
   // the desk's palette first (a second mountPalette, the shell's, answers with it), then the shared bar (shell.ts),
-  // once, its logo the menu (a full-screen app keeps one slim row): index.html docks the room menu and the scope in its panel
+  // once, its logo menu the top bar (a full-screen app keeps one slim row); index.html docks the busy chip in its faces
   const [shell] = useState(() => {
     mountPalette({ placeholder: PALETTE_WORDS, foot: "Every command here is a WebMCP tool an agent in the browser can call too." });
-    const s = mountShell({ slim: true, search: PALETTE_WORDS, menu: { word: "QDAW", room: roomName() ?? "My desk" } });
-    if (!s.menu) throw new Error("QDAW's bar has no menu");
-    return { ...s, mid: s.menu.mid };
+    return mountShell({ slim: true, search: PALETTE_WORDS, menu: { word: "QDAW", room: roomName() ?? "My desk" } });
   });
   // the transport sits in the bar while it fits there, else in a row under it (a phone, a long account name)
   const transportEl = useRef<HTMLDivElement>(null);
   const [narrow, setNarrow] = useState(false);
   const fitTransport = useRef(() => {});
-  fitTransport.current = () => { const t = transportEl.current; if (t) setNarrow(!fitsInBar(t, shell.mid)); };
+  fitTransport.current = () => { const t = transportEl.current; if (t) setNarrow(!fitsInBar(t, shell.menu.mid)); };
   useEffect(() => {
     const look = new ResizeObserver(() => fitTransport.current());
     look.observe(shell.bar);
-    look.observe(shell.mid);
+    look.observe(shell.menu.mid);
     return () => look.disconnect();
   }, [shell]);
   // the track colours from your colour scheme (src/scheme.ts): a change repaints every track
@@ -1395,14 +1393,14 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
   return (
     <div className="app">
       {/* the shared bar (shell.ts), one slim row: the logo menu, the sesh's dot and the transport in its middle (under it on a
-          phone), the level and All off by the You chip. Master and the full meter are in the logo menu's Sound */}
+          phone), the level and All off by the You chip. Master and the full meter are in the logo menu's QDAW tab */}
       {createPortal(
         <div className="page-name">
           <h1>QDAW</h1>
           <span className={`dot ${solo ? "online" : netStatus.state}`} role="img" aria-label={statusText} title={statusText} />
           {roomBack && <a className="room-back" href={roomBack} title="Back to the jam room this take came from">Back to the room</a>}
-        </div>, shell.mid)}
-      {narrow ? <div className="phone-bar">{transport}</div> : createPortal(transport, shell.mid)}
+        </div>, shell.menu.mid)}
+      {narrow ? <div className="phone-bar">{transport}</div> : createPortal(transport, shell.menu.mid)}
       {createPortal(
         <div className="desk-sound">
           <label className="field inline master"><span className="silk">Master {masterDb <= -60 ? "−∞" : `${masterDb} dB`}</span>

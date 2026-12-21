@@ -55,6 +55,10 @@ h2 { font: 600 calc(1.2 * var(--rem, 1rem))/1.1 var(--silk); margin: 0; }
 .qs-mid > .page-name { order: 0; }
 .qs-mid > .transport { order: 1; }
 .qs-faces > .desk-live { order: 1; }
+/* the busy chip keeps its box here, so the warning moves nothing in the row; a phone has no room to keep, so there the
+   menu's words make way while it shows */
+@media (min-width: 481px) { .qs-shell.has-menu .qs-faces #q-scope-bar#q-scope-bar { display: flex; } .qs-shell .qs-faces #q-load:not([data-show]) { display: grid; } }
+@media (max-width: 480px) { .qs-shell:has(#q-load[data-show]) .qs-lm-words { display: none; } }
 /* the badge is enough here: the name is one press away */
 .qs-right > #qs-you { padding: 4px; }
 .qs-right > #qs-you :is(.nm, svg) { display: none; }
@@ -69,8 +73,8 @@ h2 { font: 600 calc(1.2 * var(--rem, 1rem))/1.1 var(--silk); margin: 0; }
 .transport .seg { flex-wrap: nowrap; border-radius: calc(12 * var(--u, 1px)); }
 .transport .seg button { height: calc(42 * var(--u, 1px)); padding: 0 calc(8 * var(--u, 1px)); }
 .desk-sound .master input[type="range"] { width: calc(80 * var(--u, 1px)); }
-/* in the menu: Master and the full meter on a row of their own, over the scope and the sound card */
-.qs-pm-foot .qs-sound:has(> .desk-sound) { order: -1; flex: 1 0 100%; }
+/* in the menu: Master and the full meter on a row of their own */
+.qs-pm-extra .qs-sound:has(> .desk-sound) { order: -1; flex: 1 0 100%; }
 .desk-sound { flex: 1; justify-content: space-between; }
 .desk-sound .meter .bars { width: calc(100 * var(--u, 1px)); }
 .desk-sound .meter .fill { background-size: calc(100 * var(--u, 1px)) 100%; }

@@ -80,14 +80,9 @@
     border-radius: var(--qs-r); border: 1px solid var(--qs-line); background: var(--qs-panel); box-shadow: 0 8px 24px color-mix(in srgb, var(--qs-bg) 70%, transparent); }
   .qs-right.open .qs-drop { visibility: visible; }
   .qs-drop .qs-tools:empty { margin: 0; }
-  .qs-name #qs-way, .qs-name #qs-way > button { min-width: 0; max-width: 100%; }
-  .qs-name #qs-way > button { overflow: hidden; text-overflow: ellipsis; }
 }
 
-/* what other modules dock into the slots: the room menu (way.ts) in the name slot, the scope (scope-button.ts) in tools */
-.qs-name #qs-way { margin-left: 0 !important; } /* way.ts sets margin-left: auto inline when it docks */
-.qs-name #qs-way > button { height: var(--qs-ctl); padding: 0 14px; border-radius: var(--qs-r); border-color: var(--qs-line); background: var(--qs-panel); color: var(--qs-text); box-shadow: none; font: 600 14px var(--qs-body), system-ui, sans-serif; }
-.qs-name #qs-way > div { left: 0; right: auto; }
+/* what other modules dock into the slots: the scope (scope-button.ts) in tools */
 .qs-shell #q-scope-bar.q-scope-in { margin-left: 0; }
 .qs-shell #q-scope { width: var(--qs-ctl); height: var(--qs-ctl); border-radius: var(--qs-r); border: 1px solid var(--qs-line); background: var(--qs-panel); color: var(--qs-text); box-shadow: none; }
 .qs-shell #q-scope[aria-pressed="true"] { background: var(--qs-main); color: var(--qs-on-main); }
@@ -95,8 +90,8 @@
    one gap from the logo in the name slot and the tools slot is the 44px button alone (#7295) */
 .qs-shell #q-load:not([data-show]) { display: none; }
 
-/* the logo menu (#7512, `menu`): the logo, the menu's word over the room's name and a chevron, as one button; under it
-   one panel holds every menu. The bar keeps only that button at the left and the faces and You chip at the right. */
+/* the logo menu (#7512): the logo, the menu's word over the page's or room's name and a chevron, as one button, with its
+   panel under it. A folded bar (`menu`) keeps only that button at the left and the faces and You chip at the right. */
 .qs-shell.has-menu { grid-template-columns: minmax(0, 1fr) auto; }
 /* a page that keeps something in the middle (QDAW's transport): the bar is a full-screen app's one row, 52px */
 .qs-shell.has-menu:has(> .qs-mid:not(:empty)) { grid-template-columns: auto minmax(0, 1fr) auto; }
@@ -112,35 +107,44 @@
 .qs-logo-menu > svg { flex: none; color: var(--qs-soft); transition: transform .15s; }
 .qs-logo-menu[aria-expanded="true"] > svg { transform: rotate(180deg); }
 .qs-left:has(> .qs-logo-menu) { position: relative; }
-.qs-panel { position: absolute; z-index: 45; top: calc(100% + 8px); left: 0; box-sizing: border-box; width: min(460px, calc(100vw - 2 * var(--qs-inset)));
-  max-height: calc(100dvh - var(--qs-under) - 16px); overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 14px;
-  border-radius: 16px; background: var(--qs-panel); color: var(--qs-text); box-shadow: inset 0 0 0 1px var(--qs-line), 0 20px 44px -12px rgba(0, 0, 0, .65); }
-.qs-panel[hidden] { display: none; }
-.qs-pm-body { display: flex; flex-direction: column; gap: 14px; }
-.qs-pm-sec { display: flex; flex-direction: column; gap: 8px; }
-.qs-pm-sec > h3 { margin: 0; font: 600 12px var(--q-thin, sans-serif); color: var(--qs-soft); letter-spacing: .05em; text-transform: uppercase; }
-.qs-pm-room, .qs-pm-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--qs-gap); padding-top: 12px; box-shadow: inset 0 1px 0 var(--qs-line); }
-/* no sections showing (the lobby): no empty row and no line over the room switch */
+/* the panel: the tabs and the foot stay put, the page between them scrolls when the window is short */
+.qs-panel { position: absolute; z-index: 45; top: calc(100% + 8px); left: 0; box-sizing: border-box; width: min(420px, calc(100vw - 2 * var(--qs-inset)));
+  max-height: calc(100dvh - var(--qs-under) - 8px); display: flex; flex-direction: column; gap: 8px; padding: 10px; pointer-events: auto;
+  border-radius: 16px; background: var(--qs-panel); color: var(--qs-text); font: 600 14px/1.2 var(--qs-body), system-ui, sans-serif; white-space: normal; box-shadow: inset 0 0 0 1px var(--qs-line), 0 20px 44px -12px rgba(0, 0, 0, .65); }
+.qs-panel [hidden], .qs-panel[hidden], .qs-lm-words[hidden] { display: none !important; }
+.qs-pm-tabs { flex: none; display: flex; gap: 2px; padding: 3px; border-radius: 12px; background: var(--qs-bg); }
+.qs-pm-tabs button { flex: 1; min-height: 38px; padding: 0 12px; border: 0; border-radius: 9px; background: none; color: var(--qs-soft); font: inherit; cursor: pointer; }
+.qs-pm-tabs button:hover { color: var(--qs-text); }
+.qs-pm-tabs button[aria-selected="true"] { background: var(--qs-line); color: var(--qs-text); }
+.qs-pm-page { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 8px; }
+.qs-pm-page > * { flex: none; }
+.qs-pm-body { display: flex; flex-direction: column; gap: 10px; }
 .qs-pm-body:not(:has(> :not([hidden]))) { display: none; }
-.qs-pm-body:not(:has(> :not([hidden]))) + .qs-pm-room { padding-top: 0; box-shadow: none; }
-/* the panel scrolls, so a list hanging off the room switch would be cut at its edge: here the list opens in the panel,
-   a full row under the line, and nothing on the line moves */
-.qs-panel .qs-pm-room :is(.qs-name, #qs-way) { display: contents; }
-.qs-panel .qs-pm-room #qs-way.open > div { order: 1; position: static; flex: 1 0 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); box-sizing: border-box; min-width: 0; max-height: none; box-shadow: none; }
-.qs-panel .qs-pm-room #qs-way > div > a { display: flex; align-items: center; min-height: 44px; box-sizing: border-box; }
-.qs-pm-foot .qs-drop .qs-tools:empty { margin-left: calc(-1 * var(--qs-gap)); }
-.qs-pm-green, .qs-pm-find { box-sizing: border-box; display: inline-flex; align-items: center; gap: 8px; height: var(--qs-ctl); padding: 0 14px; border: 0; border-radius: var(--qs-r);
-  background: var(--qs-bg); color: var(--qs-text); box-shadow: inset 0 0 0 1px var(--qs-line); font: 600 14px var(--qs-body, var(--q-thin)), sans-serif; text-decoration: none; cursor: pointer; }
-.qs-pm-green:hover, .qs-pm-find:hover { box-shadow: inset 0 0 0 1px var(--qs-soft); }
-.qs-pm-find kbd { font: inherit; font-size: 12px; color: var(--qs-soft); padding: 1px 6px; border-radius: 6px; box-shadow: inset 0 0 0 1px var(--qs-line); }
-.qs-pm-foot .qs-drop { display: contents; position: static; visibility: visible; }
-.qs-pm-foot .qs-slot { position: relative; }
+.qs-pm-sec { display: flex; flex-direction: column; gap: 6px; }
+.qs-pm-sec > h3 { margin: 0; font: 600 12px var(--q-thin, sans-serif); color: var(--qs-soft); letter-spacing: .05em; text-transform: uppercase; }
+/* what a folded bar's slots hold (Master, a scope): a row under the app's own sections */
+.qs-pm-extra { display: flex; flex-wrap: wrap; align-items: center; gap: var(--qs-gap); }
+.qs-pm-extra:not(:has(.qs-slot:not(:empty))) { display: none; }
+.qs-pm-extra .qs-tools:empty { display: none; }
+.qs-candies { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.qs-panel .candy { min-height: 62px; padding: 8px 10px; }
+.qs-panel .candy-does { position: absolute; right: 10px; bottom: 8px; margin: 0; }
+.qs-panel .candy[aria-current] { box-shadow: inset 0 0 0 2px var(--qs-main); }
+.qs-pm-more { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.qs-pm-more a, .qs-pm-foot > * { box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 10px; border: 0; border-radius: var(--qs-r);
+  background: var(--qs-bg); color: var(--qs-text); box-shadow: inset 0 0 0 1px var(--qs-line); font: inherit; text-decoration: none; white-space: nowrap; cursor: pointer; }
+.qs-pm-more a[aria-current] { box-shadow: inset 0 0 0 2px var(--qs-main); }
+.qs-pm-more a:not([aria-current]):hover, .qs-pm-foot > :hover { box-shadow: inset 0 0 0 1px var(--qs-soft); }
+.qs-pm-foot { flex: none; display: flex; gap: 6px; }
+.qs-pm-foot > * { flex: 1 1 auto; min-height: 44px; }
+.qs-pm-foot svg { flex: none; }
+/* a folded bar shows only the busy warning; the scope is in Cmd+K */
+.qs-shell.has-menu .qs-faces #q-scope, .qs-shell.has-menu .qs-faces #q-scope-bar:not(:has([data-show])) { display: none; }
 /* the account in You > Character: its chip as a row */
 .qs-you-account { display: flex; height: auto; margin-top: 10px; }
 .qs-you-account:empty { display: none; }
 @media (max-width: 720px) {
   .qs-shell.has-menu:not(:has(> .qs-mid:not(:empty))) { grid-template-columns: minmax(0, 1fr) auto; }
-  .qs-pm-foot .qs-drop { display: contents; position: static; visibility: visible; padding: 0; box-shadow: none; }
   .qs-lm-words b { max-width: 34vw; }
 }
 @media (max-width: 420px) { .qs-lm-words b { max-width: 30vw; font-size: 14px; } .qs-logo-menu { padding-right: 8px; gap: 8px; } }

@@ -15,7 +15,6 @@ import { clamp, lerp } from "@rustybuns/util";
 import { defaultAvatar, drawAvatar, type Avatar } from "@rustybuns/util/avatar";
 import { eqosys, hub, type HubView } from "@rustybuns/util/eqosys";
 import { APP, EQOSYS, SIGN_IN_FROM, eqosysAvatar, eqosysKept, saveEqosysAvatar } from "../account.ts";
-import { mountWay } from "../way.ts";
 import { mountYou, type Section } from "../you-menu.ts";
 import { joinOnce, pickedDone, pickedFor } from "../join-flow.ts";
 import { loadYou, setYou, youOnAccount } from "../you-keep.ts";
@@ -32,6 +31,7 @@ import type { Session } from "../tiers.ts";
 import { doorWords, turnedAway, follow, friendOrder, fromLink, inviteLink, inviteNote, invitesIn, loadRecent, remember, roomId, saveRecent, studios } from "./door.ts";
 import { sideways } from "./picker.ts";
 import { mountSettings, row, studioLine } from "./settings.ts";
+import type { BuildMode } from "./build-mode.ts";
 import { cardTabs } from "./card-tabs.ts";
 import { apply, loopBeats, roomGain, TOPS, type Live, type Op, type Project, type Tops } from "../project.ts";
 import { newProject } from "../presets.ts";
@@ -112,7 +112,8 @@ import { dress, loadGraphics, loadQuality, metreUV, paintFor, runningLook, saveG
 import { preset, PRESETS, stepWords, type Graphics } from "./graphics.ts";
 import { graphicsCommands, renderGraphics, watchPicture } from "./graphics-panel.ts";
 import { mountShell } from "../shell.ts";
-import { appLink, clockShows, curateStudio } from "./curate.ts";
+import { clockShows, curateStudio } from "./curate.ts";
+import { appLink } from "../menu-apps.ts";
 import { gearKit, gearKitLook } from "./gear-kit.ts";
 import { Keys, Kit, lowC, partOf, type Part } from "./played.ts";
 import { drumKit } from "@rustybuns/models/drums";
@@ -122,7 +123,7 @@ import { fadeSlice, mountTune, stageMix, stageSpl } from "./hear.ts";
 import { mountSocial } from "./social.ts";
 import type { ToWorklet } from "../engine/messages.ts";
 import { PaLine } from "./pa-line.ts";
-import { paBoxes, PaRoom, roomCrossover, paSpeakers, rigStacks, roomLevel, roomRig, stagePas } from "./pa-room.ts";
+import { paBoxes, PaRoom, roomCrossover, paSpeakers, rigStacks, roomLevel, roomRig, stagePas, withRig } from "./pa-room.ts";
 import { crossoverCommands, crossoverState, resetCrossover, setCrossover, type CrossoverDeps } from "./crossover-commands.ts";
 import { crossoverPanel } from "@rustybuns/gear/crossover-panel";
 import { CROSSOVER_STEPS } from "@rustybuns/gear/crossover-lesson";
@@ -183,9 +184,7 @@ const rigAsked = new URLSearchParams(location.search).get("rig");
 const keysAsked = POLY_KINDS.find((k) => k === new URLSearchParams(location.search).get("keys"));
 // ?tops= stands the rig's tops on the subs, a pole or their own stands (the sesh's pick, the owner's Setup tab)
 const topsAsked = TOPS.find((t) => t === new URLSearchParams(location.search).get("tops"));
-const def: StudioDef = picked.outdoor && (rigAsked || topsAsked)
-  ? { ...picked, outdoor: { ...picked.outdoor, ...(rigAsked ? { rig: system(rigAsked).id, stacks: picked.outdoor.stacks.map(({ rows: _own, ...st }) => st) } : {}), ...(topsAsked ? { tops: topsAsked } : {}) } }
-  : picked;
+const def: StudioDef = withRig(picked, rigAsked ? system(rigAsked).id : null, topsAsked);
 const jam = newJam(def);
 const eq = eqosys({ app: APP, url: EQOSYS, from: SIGN_IN_FROM, prefix: "qollab-studio", skin: SKIN });
 // Back from eqosys? Read before anything else waits: in the small sign-in window this hands the code to the room that
@@ -198,7 +197,7 @@ const signedIn = () => !!eq.login();
 const token = () => { const l = eq.login(); return l && eq.fresh(l, 5_000) ? l.token : null; };
 // your colour scheme (src/scheme.ts): the lanes' track colours and the house tokens
 keepScheme({ token });
-// your own settings, on your account when signed in (../you-menu.ts): its chip sits beside the room pill
+// your own settings, on your account when signed in (../you-menu.ts): its chip sits top right
 const you = mountYou({ token, ready: eq.ready, name: () => eq.login()?.name || localMe().name });
 const name = eq.login()?.name || localMe().name || "Someone";
 let look: Avatar = savedLook(name);
@@ -220,29 +219,15 @@ const character = characterDialog({
   },
   wear: (a) => { look = a; wear(); door(); },
 });
-// the shared bar (shell.ts), see-through over the room, its logo the menu (#7512): the room switch in its name slot,
-// your room mute (N) in sound, Controls in settings, all in the logo's panel. Its search is the page's Cmd+K.
-const qs = mountShell({ see: true, slim: true, search: "Sit, stand, graphics…", menu: { word: "Studio", room: here?.name || def.name, keys: () => help.open() } });
-qs.menu?.onToggle((open) => { if (open) { releaseAll(); document.exitPointerLock?.(); } });
+// the shared bar (shell.ts), see-through over the room, folded into its logo menu (#7512). Your own
+// settings (the room mute in Sound, the key bindings in Controls) are in You, top right. Its search is the page's Cmd+K.
+const qs = mountShell({ see: true, slim: true, search: "Sit, stand, graphics…", menu: { word: "Studio", room: here ? here.name || def.name : "Lobby", keys: () => help.open() } });
+qs.menu.onToggle((open) => { if (open) { releaseAll(); document.exitPointerLock?.(); } });
 /** The studio screen, curated (curate.ts): made once the room's own buttons are, in a room (not the lobby). */
 let curated: ReturnType<typeof curateStudio> | null = null;
-const way = mountWay("jam", { character: () => void character.open(), into: ".qs-name" });
-qs.slot("settings").append($("controls-host"));
 // seated, whether the letters are the instrument's notes or the room's shortcuts (record, decks, hand up): key-mode.ts
 const letters = mountKeyMode({ into: qs.slot("faces"), changed: () => releaseAll(), keys: () => overlay.toggle() });
 letters.show(false);
-// lucide (ISC): volume-2, volume-x
-const LOUD = '<path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6A1.4 1.4 0 0 1 5.4 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.4 18.4a9 9 0 0 0 0-12.8"/>';
-const HUSH = '<path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6A1.4 1.4 0 0 1 5.4 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5z"/><line x1="22" x2="16" y1="9" y2="15"/><line x1="16" x2="22" y1="9" y2="15"/>';
-const roomMute = document.createElement("button");
-roomMute.type = "button"; roomMute.title = "Mute the room for you (N)"; roomMute.setAttribute("aria-label", "Mute room");
-const showMute = (on: boolean) => {
-  roomMute.setAttribute("aria-pressed", String(on));
-  roomMute.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${on ? HUSH : LOUD}</svg>`;
-};
-showMute(false);
-roomMute.addEventListener("click", () => muteAll());
-qs.slot("sound").append(roomMute);
 
 let phase: "menu" | "play" = "menu";
 /** The room card's Look around is on, and its path round this room (lookAround). */
@@ -1306,7 +1291,6 @@ function roster() {
 function people() {
   const list = $("people"), lead = iLead();
   $("mute-room").textContent = mutes.room ? "Unmute room" : "Mute room";
-  showMute(mutes.room);
   list.replaceChildren();
   for (const [peer, o] of jam.others) {
     const li = document.createElement("li"), n = document.createElement("span");
@@ -1538,7 +1522,15 @@ function walkOver(p: Project) {
   if (!to || movingTo) return;
   movingTo = to;
   flash = { text: `Moving to ${studios().find((x) => x.id === p.studio)?.name ?? "another studio"}`, until: performance.now() + 2000 };
-  setTimeout(() => location.replace(to), 300);
+  setTimeout(() => location.replace((p.studio === "yours" ? p.built : ROOMS[p.studio ?? ""])?.outdoor ? withSpeakers(to) : to), 300);
+}
+/** This link with the sesh's speakers on it, read as the page leaves: build mode sends the studio, the rig and the tops
+ *  one behind the other, and one load brings them all. */
+function withSpeakers(href: string): string {
+  const to = new URL(href);
+  if (project.rig) to.searchParams.set("rig", project.rig);
+  if (project.tops) to.searchParams.set("tops", project.tops);
+  return to.toString();
 }
 /** The leader moves the whole sesh to this studio; anyone else is told no (the World refuses it too). */
 function moveStudio(id: string): Answer {
@@ -1565,12 +1557,9 @@ function rigOver(p: Project) {
   if (!def.outdoor || !here || movingTo) return;
   const rig = p.rig && p.rig !== roomRig(def).id ? p.rig : null, tops = p.tops && p.tops !== (def.outdoor.tops ?? "subs") ? p.tops : null;
   if (!rig && !tops) return;
-  const to = new URL(location.href);
-  if (rig) to.searchParams.set("rig", rig);
-  if (tops) to.searchParams.set("tops", tops);
-  movingTo = to.toString();
+  movingTo = withSpeakers(location.href);
   flash = { text: rig ? `Bringing out the ${SYSTEMS[rig].name.toLowerCase()}` : TOPS_MOVE[tops ?? "subs"], until: performance.now() + 2000 };
-  setTimeout(() => location.replace(to.toString()), 300);
+  setTimeout(() => location.replace(withSpeakers(location.href)), 300);
 }
 /** What the crew is doing while the tops move. */
 const TOPS_MOVE: Record<Tops, string> = { subs: "Stacking the tops on the subs", pole: "Putting the tops up on poles", stands: "Setting the tops on their stands" };
@@ -1874,14 +1863,34 @@ const help = mountHelp({
   parent: document.body, hint: $("hint"), seat: () => spotOf(jam, jam.me.seat)?.kind ?? null,
   onToggle: (open) => { if (open) document.exitPointerLock?.(); else if (phase === "play") { lock(); addCardOnce(); } },
   learn: (id) => void learn(id),
+  add: () => addPanel?.toggle(true),
 });
+/** Build the room (build-mode.ts), from the Setup tab: its model and steps load the first time it opens. */
+let building: BuildMode | null = null;
+async function openBuild() {
+  if (!owner()) return;
+  const { mountBuild } = await import("./build-mode.ts");
+  building ??= mountBuild({
+    studios,
+    now: () => ({ studio: here?.studio ?? pick, rig: def.outdoor ? roomRig(def).id : project.rig ?? null, tops: project.tops ?? def.outdoor?.tops ?? "subs" }),
+    // the studio first, so the one load that follows brings the speakers with it (walkOver)
+    build: (plan) => {
+      if (!owner()) return { ok: false, why: "Only the owner changes the room" };
+      if (plan.studio !== (here?.studio ?? pick)) { const r = moveStudio(plan.studio); if (!r.ok) return r; }
+      if (studios().find((s) => s.id === plan.studio)?.def.outdoor) {
+        if (plan.rig && plan.rig !== project.rig) player.edit({ t: "rig", id: plan.rig });
+        if (plan.tops !== project.tops) player.edit({ t: "setup", tops: plan.tops });
+      }
+      return { ok: true };
+    },
+  });
+  building.open();
+}
 settings = mountSettings({
   owner,
   setup: () => ({ studio: here?.studio ?? pick, rig: def.outdoor ? roomRig(def).id : null, tops: project.tops ?? def.outdoor?.tops ?? "subs", locked: !!status.locked }),
   studios,
-  pickStudio: (id) => void moveStudio(id),
-  pickRig: (id) => { if (owner()) player.edit({ t: "rig", id }); },
-  pickTops: (tops) => { if (owner()) { player.edit({ t: "setup", tops }); settings?.render(); } },
+  build: () => void openBuild(),
   // the World takes it from the room's maker only, and tells everyone in the new one so their reconnects still work
   setPassword: (code) => { if (owner()) net?.lock(code); },
 });
@@ -1889,7 +1898,8 @@ settings = mountSettings({
 const tabs = cardTabs($("entry-tabs"), $("entry-track"), () => settings?.render());
 // ---- the You menu (../you-menu.ts, #7385): your own settings, this room's part of each section ----
 you.add("sound", $("set-sound"));
-you.add("controls", { name: "Keys, mouse, gamepad", line: () => "What you can do here, and the keys for it", run: () => { you.close(); help.open(); } });
+you.add("controls", { name: "Keys, mouse, gamepad", line: () => "What you can do here, and the keys for it", run: () => { you.close(); help.open(); } },
+  { name: "Change the controls", line: () => "Your own keys, mouse and gamepad buttons", run: () => { you.close(); bindings.open(); } });
 you.add("look", $("you-gfx"));
 you.add("character", { name: "How you look", line: () => "Your character", run: () => { you.close(); void character.open(); } });
 you.add("plug", { name: "Your instrument", line: () => myGuitar === null ? "Plug in a guitar or a mic" : "Plugged in: press to unplug", run: () => void guitar().then(() => you.render()) });
@@ -1906,7 +1916,7 @@ const states = mountRoomStates({
   items: () => [
     lessons.state()
       ? { id: "lesson", label: "Leave the lesson", icon: "graduation-cap", run: () => { lessons.leave(); lessonCard.frame(); play(); } }
-      : { id: "lesson", label: "Lessons", icon: "graduation-cap", run: () => help.open() },
+      : { id: "lesson", label: "Lessons", icon: "graduation-cap", run: () => help.open("gear") },
     // your own settings, one door: sound, controls, look, character, plug in
     { id: "you", label: "You", icon: "user-round", run: () => you.open() },
     // the room's setup is the owner's alone
@@ -2159,14 +2169,14 @@ function openModules(open: boolean) {
 }
 $("modules-close").addEventListener("click", () => openModules(false));
 /** Something over the room has the mouse: a panel, the decks, the help card, the module list. */
-const panelOpen = () => viewHeld || you.isOpen() || character.isOpen() || !$("modules").hidden || !!lane?.isOpen() || help.isOpen() || desk.isOpen() || !!decks?.isOpen() || !!social?.isOpen() || sources.isOpen();
+const panelOpen = () => viewHeld || !!building?.isOpen() || you.isOpen() || character.isOpen() || !$("modules").hidden || !!lane?.isOpen() || help.isOpen() || desk.isOpen() || !!decks?.isOpen() || !!social?.isOpen() || sources.isOpen();
 /** Esc in the menu takes you back into the room; out of it, Esc steps back out of whatever is over the room, one at a time. */
 document.addEventListener("keydown", (e) => {
   if (e.code !== "Escape" || e.repeat) return;
   // the decks and the help card close themselves on Esc
   if (decks?.isOpen() || help.isOpen()) return;
-  // the character dialog closes itself on Esc, back to wherever you were
-  if (character.isOpen()) return;
+  // the character dialog and build mode close themselves on Esc, back to wherever you were
+  if (character.isOpen() || building?.isOpen()) return;
   if (phase === "menu" && here && !$("door-room").hidden && !waiting()) return play();
   if (phase !== "play") return;
   if (social?.isOpen()) return void social.open(false);
@@ -2475,7 +2485,7 @@ function addCardOnce() {
 }
 if (here && peopleBtn) curated = curateStudio({ shell: qs, add: () => addPanel?.toggle(true), room: [$("sources-open"), $("desk-open"), decksBtn, states.button], plug: (input) => void guitar(input), take: takeBar.el, seat: $("seat"), main: $("source-near"), people: peopleBtn, heard: $("heard") });
 
-function menu() { if (phase !== "play") seatBar.sync(false); states.button.hidden = phase !== "play" || !here; social?.show(phase === "play"); tune.show(!!here && phase === "play"); decksBtn.hidden = phase !== "play"; way.fold(phase === "play"); $("menu").hidden = phase === "play" || sweeping || states.paused; door(); people(); invites(); if (phase === "menu") void refreshHub(); }
+function menu() { if (phase !== "play") seatBar.sync(false); states.button.hidden = phase !== "play" || !here; social?.show(phase === "play"); tune.show(!!here && phase === "play"); decksBtn.hidden = phase !== "play"; $("menu").hidden = phase === "play" || sweeping || states.paused; door(); people(); invites(); if (phase === "menu") void refreshHub(); }
 /** The room has a password and turned this page away for it (world.ts locked): the entry panel asks for it. */
 function gated() { return !!here && status.state === "full" && (status.full === "code" || status.full === "tries"); }
 /** Enter with the password typed: kept in this browser for this room (net.ts saveCode), and the page knocks again with it. */
@@ -2524,7 +2534,7 @@ function sweepOver() {
 $("sweep").addEventListener("click", lookAround);
 $("sweep-back").addEventListener("click", sweepOver);
 $("look").addEventListener("click", () => void character.open());
-mountControls({
+const bindings = mountControls({
   key: CONTROLS, pad, parent: $("controls-host"), title: "Controls", skin: "house",
   keys: keysTable(),
   onChange: (s) => { ctl = s; },
@@ -2616,6 +2626,12 @@ function frame(now: number) {
   else if (states.paused) { const card = states.active; if (card && padCard(gp, card, card.querySelector(".rs-resume")) === "start") play(); }
   else if (phase === "play" && here && gp.raw.includes(9) && !panelOpen()) pauseRoom();
   else if (sweeping) { if (gp.raw.length) sweepOver(); }
+  else if (building?.isOpen()) {
+    // build mode: the bumpers turn its cards, Start locks the step in
+    if (gp.raw.includes(4)) building.turn(-1);
+    if (gp.raw.includes(5)) building.turn(1);
+    if (padCard(gp, building.dialog, null) === "start") building.lockIn();
+  }
   else if (phase === "menu" && here && !waiting() && !panelOpen()) {
     // the room card: the bumpers turn its tabs, the d-pad or stick walks it, A presses, Start walks in
     $("menu").classList.toggle("has-pad", gp.connected);
@@ -2714,7 +2730,7 @@ function frame(now: number) {
   for (const o of jam.others.values()) if (o.seat) playing.push(`${o.name || "Someone"} at ${spotOf(jam, o.seat)?.label ?? o.seat}`);
   setText($("heard"), `${netWords(status)}${playing.length ? `. ${playing.join(", ")}` : ""}${out ? "" : ". M brings the speakers up"}${walkSet ? ". Walk-through: the planned PA plays a test set, walk the site to hear it" : ""}${mutes.room ? ". The room is muted (N)" : ""}${rights.grants && isMuted(rights.grants, rights.me ?? undefined) ? ". The leader muted you: nobody hears your notes" : ""}${hands.length && iLead() ? `. ${hands.length} hand${hands.length > 1 ? "s" : ""} up: Esc to answer` : ""}${[...plugged.keys()].map((p) => `. ${lagWords(jam.others.get(p)?.name || "Someone", lags.get(p) ?? null, mics.has(p) ? "mic" : "guitar", band.listen === "now")}`).join("")}${myGuitar !== null ? `. Your ${myInput} is in (I)` : ""}${stepped ? `. ${stepped}` : ""}`);
   videos?.frame(roomNow(), camera);
-  picture.render(camera);
+  if (!building?.isOpen()) picture.render(camera); // build mode covers the room and draws its own
   videos?.render(camera);
   requestAnimationFrame(frame);
 }
@@ -2906,6 +2922,8 @@ const harness = {
   /** The studio: this page's and the sesh's, and every one the picker shows; with an id, the leader moves the sesh there. */
   /** The room card's Setup tab (settings.ts, the owner's): "open" it, or with nothing just read it: owner, the gathering's setup. */
   settings: (to?: "open") => { if (to) tabs.go("tab-setup"); return settings?.state() ?? null; },
+  /** Build the room (build-mode.ts): "open" it, or with nothing read it: the step it's on, the plan as picked, what's locked in. */
+  build: async (to?: "open") => { if (to) await openBuild(); return building?.state() ?? null; },
   /** The You menu (../you-menu.ts): open it on a section, close it, or with nothing just read it. */
   you: (to?: Section | "close") => { if (to === "close") you.close(); else if (to) you.open(to); return you.state(); },
   studio: (id?: string) => ({ ...(id ? moveStudio(id) : {}), here: pick, sesh: project.studio ?? null, lead: iLead(), owner: owner(), studios: studios().map((x) => x.id), moving: movingTo }),

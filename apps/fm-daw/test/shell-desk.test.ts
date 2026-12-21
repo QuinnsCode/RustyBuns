@@ -1,6 +1,6 @@
 // QDAW (the desk, /desk) has the full command of the screen, in headless Chrome: its bar is one 52px row with the logo
-// menu, the transport, the level, All off and your badge; the desk starts right under it; the room menu, search and
-// Master are in the logo's panel. A phone's transport is a row under the bar.
+// menu, the transport, the level, All off and your badge; the desk starts right under it; search, the other
+// apps and Master are in the logo's panel. A phone's transport is a row under the bar.
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, openTab } from "../../../scripts/chrome.ts";
 import { chrome, hasChrome, useBrowser, vite, waitFor, SHELL_BOXES } from "./browser-kit.ts";
@@ -38,8 +38,8 @@ test.skipIf(!hasChrome)("the desk's bar is one slim row with the transport in it
     expect(at.clear).toBeGreaterThanOrEqual(0);
     expect(at.tops).toEqual([52, 52, 52]);
 
-    // All off is one press away; the room menu, search and Master are out of sight until the logo's menu opens
-    const seen = () => tab.eval<boolean[]>(`[".panic", "#qs-way > button", ".qs-pm-find", "input[aria-label=Master]"].map((q) => !!document.querySelector(q)?.getClientRects().length)`);
+    // All off is one press away; Master, search and the apps tab are out of sight until the logo's menu opens
+    const seen = () => tab.eval<boolean[]>(`[".panic", "[aria-controls=qs-pm-apps]", ".qs-pm-find", "input[aria-label=Master]"].map((q) => !!document.querySelector(q)?.getClientRects().length)`);
     expect(await seen()).toEqual([true, false, false, false]);
     await tab.eval(`document.querySelector(".qs-logo-menu").click()`);
     expect(await seen()).toEqual([true, true, true, true]);

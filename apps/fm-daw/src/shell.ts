@@ -1,6 +1,6 @@
 // The app shell: one top bar that every Qollab Studio page wears, so going from page to page nothing in the
 // corners moves. 64px tall; every control in it is a 44px square with one radius and border (shell.css). Its slots
-// stand in fixed places: the logo (home, the Green Room) at the top left, the page's or room's name beside it,
+// stand in fixed places: the logo at the top left, always this app's menu (home, the Green Room, is in it), the page's own controls beside it,
 // search in the middle, then at the right the page's own tools, sound and your You menu, the one menu of the corner (the account is in its Character, #7936). A page puts its
 // own controls into the slots (`slot`); an empty slot takes no room, and the ones right of it stay put. Over a 3D
 // room the bar is see-through (`see`) and only the controls show. The left nav and right rail under it line up on
@@ -12,9 +12,12 @@ import { eqosys } from "@rustybuns/util/eqosys";
 import { mountPalette, type Palette } from "@rustybuns/util/palette";
 import { APP, EQOSYS, SIGN_IN_FROM } from "./account.ts";
 import { SKIN } from "./guest-list.ts";
+import { appsList } from "./menu-apps.ts";
 import { DOOR } from "./paths.ts";
-import { mountSoundCard } from "./sound-card-panel.ts";
+import { mountSoundCard, openSoundCard } from "./sound-card-panel.ts";
+import { followTheme } from "./ui/theme.ts";
 import { markVisit } from "./visits.ts";
+import { placeAt, PLACES } from "./way.ts";
 import { mountYou, type You } from "./you-menu.ts";
 
 export const SLOTS = ["name", "search", "tools", "sound", "settings", "account", "faces"] as const;
@@ -27,15 +30,15 @@ export interface Shell {
   palette: Palette;
   /** The You menu top right, where a page puts its own settings (`you.add`). */
   you: You;
-  /** The logo menu, on a page that asked for one (`menu`), else null. */
-  menu: LogoMenu | null;
+  /** The logo menu, where a page puts its own tools (`menu.section`). */
+  menu: LogoMenu;
 }
 
-/** The logo as a menu button (#7512): the page's one panel under the logo, holding every menu. */
+/** The logo as a menu button (#7512): the page's one panel under the logo, the app's own tools and the other apps. */
 export interface LogoMenu {
   /** The bar's middle, for the one thing the page keeps in reach (QDAW's transport); empty, it takes no room. */
   mid: HTMLElement;
-  /** The panel's body, where the page adds its own sections (`section`) before the room line and the foot. */
+  /** The panel's body, where the page adds its own sections (`section`) in the app's own tab. */
   panel: HTMLElement;
   /** A titled section in the panel, in order of calls. */
   section(title: string, cls?: string): HTMLElement;
@@ -55,24 +58,24 @@ const SOUND = '<path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6A1.4 1.4 0 0 1 5.4 8H3a
 type SignIn = Pick<ReturnType<typeof eqosys>, "login" | "fresh" | "ready" | "accountChip">;
 
 /**
- * Draws the bar once, at the top of `into` (the body unless given). `name` is the page's name in words (a page can
- * put its own element in the name slot instead), `search` the search's words, which open Cmd+K (`slim`: a 44px search button by the right corner, not the field). The account slot
+ * Draws the bar once, at the top of `into` (the body unless given). `name` is the page's name on the logo menu's button
+ * (else its place's, way.ts), `menu` folds the bar into that menu (a 3D room), `search` the search's words, which open Cmd+K (`slim`: a 44px search button by the right corner, not the field). The account slot
  * sits in You > Character and holds the eqosys chip unless `account` is false (a page that draws its own there). A page with its own eqosys
  * sign-in passes it as `eq`, so the page has one.
  */
 export function mountShell(o: { name?: string; search?: string; slim?: boolean; see?: boolean; into?: HTMLElement; account?: false; eq?: SignIn; menu?: { word: string; room: string; keys?: () => void } } = {}): Shell {
   markVisit(location.pathname);
+  followTheme();
   const words = o.search ?? "Search Qollab Studio";
   const bar = document.createElement("header");
   bar.className = `qs-shell${o.see ? " see" : ""}${o.slim ? " slim" : ""}${o.menu ? " has-menu" : ""}`;
   bar.innerHTML = `
-  <div class="qs-left"><a class="qs-logo qs-ctl" href="${DOOR}" title="Green Room" aria-label="Green Room"><img src="/brand/qollab-mark.svg" alt="" width="34" height="34"></a><div class="qs-slot qs-name"></div></div>
+  <div class="qs-left"><button class="qs-logo-menu" type="button" title="Menu" aria-haspopup="dialog" aria-expanded="false"><span class="qs-logo qs-ctl"><img src="/brand/qollab-mark.svg" alt="" width="34" height="34"></span>${icon(CHEVRON, 16)}</button><div class="qs-slot qs-name"></div></div>
   <div class="qs-slot qs-search"><button class="qs-where" type="button" aria-label="${words}">${icon(SEARCH, 18)}<span></span><kbd>⌘K</kbd></button></div>
   <div class="qs-right"><div class="qs-slot qs-faces"></div><button class="qs-ctl qs-sound-btn" type="button" aria-label="Sound" title="Sound" aria-expanded="false">${icon(SOUND)}</button><div class="qs-drop"><div class="qs-slot qs-tools"></div><div class="qs-slot qs-sound"></div><div class="qs-card-at"></div></div><div class="qs-slot qs-settings"></div><div class="qs-slot qs-account"></div></div>`;
   // kept by name: the account slot moves into the You menu, and the logo menu takes others into its panel
   const slots = new Map(SLOTS.map((s) => [s, bar.querySelector<HTMLElement>(`.qs-${s}`)!]));
   const slot = (s: Slot) => slots.get(s)!;
-  if (o.name) slot("name").textContent = o.name;
   bar.querySelector(".qs-where span")!.textContent = words;
   const palette = mountPalette({ placeholder: words });
   bar.querySelector(".qs-where")!.addEventListener("click", () => palette.open());
@@ -83,7 +86,7 @@ export function mountShell(o: { name?: string; search?: string; slim?: boolean; 
   document.addEventListener("click", (e) => { if (!right.contains(e.target instanceof Node ? e.target : null)) drop(false); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") drop(false); });
   // its own spot after the sound slot, so a page's own sound controls stay first in theirs
-  mountSoundCard(bar.querySelector<HTMLElement>(".qs-card-at")!);
+  const cardButton = mountSoundCard(bar.querySelector<HTMLElement>(".qs-card-at")!);
   (o.into ?? document.body).prepend(bar);
   // one sign-in a page: a page that makes its own passes it, or the two race for the login kept in localStorage
   const eq = o.eq ?? eqosys({ app: APP, url: EQOSYS, from: SIGN_IN_FROM, prefix: "qollab-studio", skin: SKIN });
@@ -95,56 +98,72 @@ export function mountShell(o: { name?: string; search?: string; slim?: boolean; 
   acct.replaceWith(you.chip);
   acct.classList.add("qs-you-account");
   you.add("character", acct);
-  const menu = o.menu ? logoMenu(bar, slot, palette, o.menu) : null;
+  // a folded bar has no room for the sound card's button: it is a setting of yours, so a row in You > Sound
+  if (o.menu) { cardButton.remove(); you.add("sound", { name: "Sound card", line: () => "Your input, and where the sound comes out", run: () => { you.close(); openSoundCard(); } }); }
+  const at = placeAt(location.pathname);
+  const menu = logoMenu(bar, slot, palette, { word: "Qollab Studio", room: o.name ?? (at ? PLACES[at].label : ""), ...o.menu, fold: !!o.menu });
   return { bar, slot, palette, you, menu };
 }
 
-// lucide (ISC): chevron-down, keyboard
+// lucide (ISC): chevron-down, keyboard, house
 const CHEVRON = '<path d="m6 9 6 6 6-6"/>';
 const KEYS = '<path d="M10 8h.01M12 12h.01M14 8h.01M16 12h.01M18 8h.01M6 8h.01M7 16h10M8 12h.01"/><rect width="20" height="16" x="2" y="4" rx="2"/>';
+const HOME = '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .7-1.5l7-6a2 2 0 0 1 2.6 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>';
 
-/** The logo becomes the menu's button (the logo, the menu's word over the room's name, a chevron) and the bar's
- * search, sound and settings move into the panel's foot; Esc or a click outside closes it. */
-function logoMenu(bar: HTMLElement, slot: (s: Slot) => HTMLElement, palette: Palette, o: { word: string; room: string; keys?: () => void }): LogoMenu {
-  const left = bar.querySelector<HTMLElement>(".qs-left")!, logo = bar.querySelector<HTMLElement>(".qs-logo")!;
-  const button = document.createElement("button");
-  button.type = "button"; button.className = "qs-logo-menu";
-  button.setAttribute("aria-haspopup", "dialog"); button.setAttribute("aria-expanded", "false"); button.title = "Menu";
-  const tile = document.createElement("span");
-  tile.className = "qs-logo qs-ctl"; tile.innerHTML = logo.innerHTML;
+/** The logo is this app's menu, never a link (owner, 2026-12-20): a button (the logo, the app's word over its name or the
+ * room's, a chevron) that opens one panel. Its first tab is the app's own tools, the second the other apps; the Green
+ * Room (home), Search and Keys stay along its foot. What is yours (settings, your sound) is in You, top right. `fold`
+ * takes the bar's search, tools and sound into the panel too. Esc or a click outside closes it. */
+function logoMenu(bar: HTMLElement, slot: (s: Slot) => HTMLElement, palette: Palette, o: { word: string; room: string; keys?: () => void; fold: boolean }): LogoMenu {
+  const left = bar.querySelector<HTMLElement>(".qs-left")!, button = bar.querySelector<HTMLButtonElement>(".qs-logo-menu")!;
   const words = document.createElement("span"), word = document.createElement("small"), room = document.createElement("b");
-  words.className = "qs-lm-words"; word.textContent = o.word; room.textContent = o.room;
+  words.className = "qs-lm-words"; word.textContent = o.word;
   words.append(word, room);
-  button.append(tile, words);
-  button.insertAdjacentHTML("beforeend", icon(CHEVRON, 16));
-  logo.replaceWith(button);
-  button.setAttribute("aria-label", `Menu: ${o.word}, ${o.room}`);
+  button.querySelector(".qs-logo")!.after(words);
+  const name = (n: string) => { room.textContent = n; words.hidden = !n; button.setAttribute("aria-label", n ? `Menu: ${o.word}, ${n}` : "Menu"); };
+  name(o.room);
 
   const panel = document.createElement("div");
   panel.className = "qs-panel qs-lock"; panel.hidden = true;
   panel.setAttribute("role", "dialog"); panel.setAttribute("aria-label", "Menu");
-  const body = document.createElement("div"); body.className = "qs-pm-body";
-  // the room line: the room switch (the name slot, where way.ts docks), the Green Room, then Cmd+K
-  const line = document.createElement("div"); line.className = "qs-pm-room";
-  const green = Object.assign(document.createElement("a"), { href: DOOR, className: "qs-pm-green", textContent: "Green Room" });
-  const find = document.createElement("button");
-  find.type = "button"; find.className = "qs-pm-find"; find.innerHTML = `${icon(SEARCH, 16)}<span>Search</span><kbd>⌘K</kbd>`;
-  find.addEventListener("click", () => { show(false); palette.open(); });
-  line.append(slot("name"), green, find);
-  // the foot: Sound, Settings, Keys
+  // the two tabs: the app's own page (only when it has something in it), and the apps
+  const tabs = document.createElement("div"); tabs.className = "qs-pm-tabs"; tabs.setAttribute("role", "tablist");
+  const own = document.createElement("div"), apps = document.createElement("div"), body = document.createElement("div"), extra = document.createElement("div");
+  body.className = "qs-pm-body"; extra.className = "qs-pm-extra";
+  own.append(body, extra); apps.append(...appsList());
+  const pages = [[own, o.word, "app"], [apps, "Apps", "apps"]] as const;
+  const buttons = pages.map(([page, label, id]) => {
+    page.className = "qs-pm-page"; page.id = `qs-pm-${id}`; page.setAttribute("role", "tabpanel"); page.setAttribute("aria-label", label);
+    const t = Object.assign(document.createElement("button"), { type: "button", textContent: label });
+    t.setAttribute("role", "tab"); t.setAttribute("aria-controls", page.id);
+    t.addEventListener("click", () => pick(page));
+    tabs.append(t);
+    return t;
+  });
+  tabs.addEventListener("keydown", (e) => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault(); e.stopPropagation();
+    pick(own.hidden ? own : apps);
+    buttons.find((b) => b.tabIndex === 0)?.focus();
+  });
+  const pick = (page: HTMLElement) => pages.forEach(([p], i) => {
+    p.hidden = p !== page;
+    buttons[i]!.setAttribute("aria-selected", String(p === page)); buttons[i]!.tabIndex = p === page ? 0 : -1;
+  });
+  const hasOwn = () => [...body.children].some((c) => c instanceof HTMLElement && !c.hidden) || !!extra.querySelector(".qs-slot:not(:empty)");
+
+  // the foot: home, Cmd+K, the keys
   const foot = document.createElement("div"); foot.className = "qs-pm-foot";
-  foot.append(bar.querySelector(".qs-drop")!, slot("settings"));
-  if (o.keys) {
-    const keys = document.createElement("button");
-    keys.type = "button"; keys.className = "qs-ctl qs-pm-keys"; keys.title = "Keys"; keys.setAttribute("aria-label", "Keys");
-    keys.innerHTML = icon(KEYS);
-    const run = o.keys;
-    keys.addEventListener("click", () => { show(false); run(); });
-    foot.append(keys);
+  const act = (e: HTMLElement, cls: string, ic: string, label: string) => { e.className = cls; e.innerHTML = `${icon(ic, 16)}<span>${label}</span>`; foot.append(e); return e; };
+  act(Object.assign(document.createElement("a"), { href: DOOR }), "qs-pm-green", HOME, "Green Room");
+  act(Object.assign(document.createElement("button"), { type: "button" }), "qs-pm-find", SEARCH, "Search").addEventListener("click", () => { show(false); palette.open(); });
+  const run = o.keys;
+  if (run) act(Object.assign(document.createElement("button"), { type: "button" }), "qs-pm-keys", KEYS, "Keys").addEventListener("click", () => { show(false); run(); });
+  if (o.fold) {
+    extra.append(slot("name"), slot("tools"), slot("sound"), slot("settings"));
+    for (const q of [".qs-drop", ".qs-search", ".qs-sound-btn"]) bar.querySelector(q)?.remove();
   }
-  slot("search").remove();
-  bar.querySelector(".qs-sound-btn")?.remove();
-  panel.append(body, line, foot);
+  panel.append(tabs, own, apps, foot);
   left.append(panel);
   const mid = document.createElement("div"); mid.className = "qs-slot qs-mid";
   left.after(mid);
@@ -152,13 +171,14 @@ function logoMenu(bar: HTMLElement, slot: (s: Slot) => HTMLElement, palette: Pal
   const toggles = new Set<(open: boolean) => void>();
   const show = (on: boolean) => {
     if (on === !panel.hidden) return;
+    if (on) { const has = hasOwn(); tabs.hidden = !has; pick(has ? own : apps); }
     panel.hidden = !on; button.setAttribute("aria-expanded", String(on));
     for (const f of toggles) f(on);
   };
   button.addEventListener("click", (e) => { e.stopPropagation(); show(!!panel.hidden); });
   // a click on the room (or anywhere else) closes it; a link or button inside that leaves for elsewhere closes it too
   document.addEventListener("pointerdown", (e) => { const t = e.target instanceof Node ? e.target : null; if (!panel.hidden && t && !panel.contains(t) && !button.contains(t)) show(false); }, true);
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !panel.hidden) { e.stopPropagation(); show(false); } }, true);
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !panel.hidden) { e.stopPropagation(); show(false); button.focus(); } }, true);
   return {
     mid,
     panel: body,
@@ -172,8 +192,7 @@ function logoMenu(bar: HTMLElement, slot: (s: Slot) => HTMLElement, palette: Pal
     },
     open: (on = true) => show(on),
     isOpen: () => !panel.hidden,
-    room(name) { room.textContent = name; button.setAttribute("aria-label", `Menu: ${o.word}, ${name}`); },
+    room: name,
     onToggle(f) { toggles.add(f); },
   };
 }
-

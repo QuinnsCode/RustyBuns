@@ -16,7 +16,6 @@ import { hear as toScope } from "../scope-tap.ts";
 import "../brand.css";
 import "./studio.css";
 import { mountShell } from "../shell.ts";
-import { mountWay } from "../way.ts";
 import { mountScope } from "../scope-button.ts";
 import * as THREE from "three";
 import { DEFAULTS, loadPad, mountControls, type Settings } from "@rustybuns/game-controls";
@@ -746,12 +745,11 @@ $("menu").addEventListener("click", (e) => {
 });
 lessonShown();
 tapTips(document);
-// the shared bar (shell.ts), see-through over the room, its logo the menu as in the studio (#7512): the room menu, search,
-// the scope, the speakers' mute and Controls are in the logo's panel, so the room has the screen
+// the shared bar (shell.ts), see-through over the room and folded into the logo menu, as in the studio (#7512): the
+// speakers' mute and Controls are in its panel, the scope in Cmd+K, so the room has the screen
 const shell = mountShell({ see: true, slim: true, search: "Search the gear room", menu: { word: "Qollab Studio", room: "Gear room" } });
-shell.menu?.onToggle((open) => { if (open) { keys.clear(); document.exitPointerLock?.(); } });
-mountWay("gear", { into: ".qs-name" });
-mountScope({ into: ".qs-tools" });
+shell.menu.onToggle((open) => { if (open) { keys.clear(); document.exitPointerLock?.(); } });
+mountScope({ into: ".qs-faces" });
 const letters = mountKeyMode({
   into: shell.slot("faces"), start: "walk", other: "walk",
   changed(to) {
