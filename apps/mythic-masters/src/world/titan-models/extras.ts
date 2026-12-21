@@ -16,14 +16,14 @@ const HITS = 10;
 export interface Hit { x: number; z: number; r: number; push: number }
 /** The foam on the sea round a titan: a broken ring where each coil or fin goes in, and the two arms of its wake behind. */
 export function wake(length: number, width: number) {
-  const uniforms = { uTime: { value: 0 }, uGone: { value: 0 }, uHit: { value: Array.from({ length: HITS }, () => new THREE.Vector4()) }, uSize: { value: new THREE.Vector2(length / 2, width / 2) } };
+  const uniforms = { uTime: { value: 0 }, uGone: { value: 0 }, uBow: { value: new THREE.Vector4() }, uHit: { value: Array.from({ length: HITS }, () => new THREE.Vector4()) }, uSize: { value: new THREE.Vector2(length / 2, width / 2) } };
   const material = new THREE.MeshLambertMaterial({ color: 0xeef6f8, transparent: true, depthWrite: false });
   material.customProgramCacheKey = () => "titan-wake";
   material.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniforms);
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vAt;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvAt = position.xz;");
     s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
-varying vec2 vAt; uniform float uTime, uGone; uniform vec4 uHit[ ${HITS} ]; uniform vec2 uSize;\n${NOISE}`)
+varying vec2 vAt; uniform float uTime, uGone; uniform vec4 uBow, uHit[ ${HITS} ]; uniform vec2 uSize;\n${NOISE}`)
       .replace("#include <color_fragment>", `#include <color_fragment>
 { float w = 0.0; vec2 here = vec2( vAt.x + uGone, vAt.y ); float px = length( fwidth( vAt ) );
   float n = tFbm( vec3( here, uTime * 0.12 ), 0.09, px ), fine = tFbm( vec3( here * 1.0, uTime * 0.3 + 9.0 ), 0.6, px );
@@ -35,13 +35,19 @@ varying vec2 vAt; uniform float uTime, uGone; uniform vec4 uHit[ ${HITS} ]; unif
     w = max( w, max( ring, max( arm * 0.8, churn ) ) * h.w ); }
   float lace = smoothstep( 1.0 - w, 1.32 - w, 0.62 * n + 0.55 * fine );
   vec2 e = 1.0 - smoothstep( uSize * 0.7, uSize, abs( vAt ) );
-  diffuseColor.a = lace * 0.92 * e.x * e.y; if ( diffuseColor.a < 0.01 ) discard; }`);
+  // the bow wave's two arms, whole from the shoulders back: broken water along their crests, never a gap
+  float aft = uBow.x - vAt.x, wing = abs( vAt.y - uBow.y * exp( - max( aft, 0.0 ) / 30.0 ) ) - uBow.z - aft * 0.34 + ( n - 0.5 ) * 9.0, thick = 0.9 + max( aft, 0.0 ) * 0.045;
+  float vee = uBow.w * smoothstep( -1.0, 5.0, aft ) * exp( - max( aft, 0.0 ) / 42.0 ) * exp( - wing * wing / ( thick * thick * ( wing > 0.0 ? 0.35 : 2.4 ) ) );
+  lace = max( lace, vee * ( 0.5 + 0.7 * smoothstep( 0.3, 0.65, n ) + 0.25 * fine ) );
+  diffuseColor.a = min( lace, 1.0 ) * 0.92 * e.x * e.y; if ( diffuseColor.a < 0.01 ) discard; }`);
   };
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(length, width).rotateX(-Math.PI / 2), material);
   mesh.position.y = 0.4; mesh.frustumCulled = false; mesh.renderOrder = 2; mesh.name = "wake";
   return {
     mesh,
-    update(dt: number, speed: number, hits: readonly Hit[]) {
+    /** `bow`: where its shoulders part the water, and how hard: the V of its wake runs back from there. */
+    update(dt: number, speed: number, hits: readonly Hit[], bow?: Hit) {
+      if (bow) uniforms.uBow.value.set(bow.x, bow.z, bow.r, bow.push); else uniforms.uBow.value.w = 0;
       uniforms.uTime.value += dt; uniforms.uGone.value += speed * dt;
       uniforms.uHit.value.forEach((v, i) => { const h = hits[i]; if (h) v.set(h.x, h.z, h.r, h.push); else v.w = 0; });
     },
