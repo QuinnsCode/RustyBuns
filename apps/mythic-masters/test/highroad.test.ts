@@ -1,8 +1,8 @@
 // The high roads (src/world/highroad.ts, #8280): in each of the first nine regions you can leave the trail and climb.
 import { expect, test } from "bun:test";
 import { deckOf } from "../src/world/causeway.ts";
-import { highPlanks, LINES, offRoad, slideAt } from "../src/world/highroad.ts";
-import { ROADS } from "../src/world/landform.ts";
+import { highPlanks, LINES, slideAt } from "../src/world/highroad.ts";
+import { offTrail, ROADS } from "../src/world/landform.ts";
 import { pointAt, TRAILS } from "../src/world/trail.ts";
 import { groundFrom, heightAt, onLake, refine, waterAt } from "../src/world/world.ts";
 import { climb, copy, RUN, seen, whyNot } from "../scripts/high-roads.ts";
@@ -16,7 +16,8 @@ test("each high road climbs from its trail to a top 25 m over it in one to two m
     // on the ground as it first stands, and on the region's own fine ground once that has come in
     const real = copy();
     refine(real, r.n, groundFrom(new Uint8Array(await Bun.file(new URL(`../public/ground/${r.n}.bin`, import.meta.url)).arrayBuffer())));
-    expect(offRoad(r, r.site.x, r.site.z)).toBeLessThan(6);
+    // its foot is a few steps from the trail, near enough to see where it starts
+    expect([r.n, offTrail(r.n, r.path[0]!.x, r.path[0]!.z) < 25]).toEqual([r.n, true]);
     for (const [on, w] of [["coarse", copy()], ["fine", real]] as const) {
       const c = climb(w, r);
       if (c.rise < 25 || c.t < 60 || c.t > 120 || c.step > 0.9 || c.wet) wrong.push({ n: r.n, on, ...c });
