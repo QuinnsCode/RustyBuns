@@ -5,7 +5,8 @@ import { EventEmitter } from "node:events";
 import { PGlite } from "@electric-sql/pglite";
 import { SessionQueue } from "@rustybuns/shell-bun/pglite-session";
 import postgres from "postgres";
-import { serveWire, type Queue } from "../do/src/wire.ts";
+import { MAX_ENVS } from "../do/memory.ts";
+import { envQueue, serveWire, type Queue } from "../do/src/wire.ts";
 
 setDefaultTimeout(60_000); // a PGlite boot
 
@@ -42,6 +43,27 @@ test("two envs in one database keep their own tables, the same name in each", as
   const where = await a`select table_schema from information_schema.tables where table_name = 'notes' order by 1`;
   expect(where.map((r) => r.table_schema)).toEqual(["env_pr_1", "env_pr_2"]);
   await Promise.all([a.end(), b.end()]);
+  await db.close();
+});
+
+test("the env past the cap is refused with an error, and the envs already there keep working", async () => {
+  const db = await PGlite.create();
+  // A new queue by default, as after a restart: the cap counts what the database holds, not what this queue made.
+  const ask = async (envName: string, queue = envQueue(db)) => {
+    const viaWire = { socket: () => connection(queue) };
+    const sql = postgres(`postgres://postgres@me/${envName}`, { max: 1, fetch_types: false, ...viaWire });
+    try { return (await sql`select current_schema() as s`)[0]?.s; } finally { await sql.end(); }
+  };
+  const first = envQueue(db);
+  for (let i = 1; i <= MAX_ENVS; i++) expect(await ask(`pr-${i}`, first)).toBe(`env_pr_${i}`);
+
+  const refused = await ask("one-more").then(() => null, (e: unknown) => e);
+  expect(refused).toMatchObject({ code: "53400", message: expect.stringContaining(`limit of ${MAX_ENVS} env_* schemas`) });
+  expect((await db.query("select 1 from pg_namespace where nspname = 'env_one_more'")).rows).toEqual([]);
+
+  expect(await ask("pr-1")).toBe("env_pr_1");
+  await db.exec("drop schema env_pr_2 cascade");
+  expect(await ask("one-more")).toBe("env_one_more");
   await db.close();
 });
 

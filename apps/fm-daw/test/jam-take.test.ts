@@ -3,7 +3,7 @@
 import { expect, test } from "bun:test";
 import { apply, decodeClient, loopBeats } from "../src/project.ts";
 import { demoProject } from "../src/presets.ts";
-import { NoteTape, backToRoom, dawHref, takeOps } from "../src/studio/jam-take.ts";
+import { NoteTape, backToRoom, dawHref, takeOps, trackAsked } from "../src/studio/jam-take.ts";
 
 test("a take three loops long grows the loop to three copies, every other track's notes repeating into it", () => {
   const p = demoProject(), L = loopBeats(p), drums = p.tracks.findIndex((t) => t.kind === "drum" && t.notes.length);
@@ -34,4 +34,7 @@ test("the room's Record message passes with a beat and is turned away without on
   expect(backToRoom(new URL(href, "https://x").search)).toBe("/jam.html?room=my-studio-ab12&studio=live-room&name=My+studio&sit=keys");
   expect(backToRoom("?back=https%3A%2F%2Fevil.example%2Fjam.html%3Froom%3Dx")).toBeNull();
   expect(backToRoom("?back=%2F%2Fevil.example%2Fjam.html")).toBeNull();
+  // sat at a track, QDAW opens on it; a track the sesh hasn't got opens nothing
+  expect(trackAsked(new URL(dawHref("r", "/jam.html?room=r", 6), "https://x").search, 12)).toBe(6);
+  expect([trackAsked("?track=12", 12), trackAsked("?track=-1", 12), trackAsked("?track=", 12), trackAsked("", 12)]).toEqual([null, null, null, null]);
 });

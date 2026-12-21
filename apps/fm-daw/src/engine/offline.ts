@@ -14,19 +14,20 @@ import { TakeDeck, clipsOf, deckClips } from "../take.ts";
 import { AmpInserts } from "../amp/insert.ts";
 import type { AmpSettings } from "../amp/messages.ts";
 import { faderGain, RigReturn, shapeStage, UNITY } from "../mixer.ts";
+import { frontAmp, pageStack } from "../stack.ts";
 import { InsertReturns, sides } from "./insert-return.ts";
 import { Ducks } from "./duck.ts";
 
 /**
- * A bounce's web effects (#5551), in two passes. `tap`: each FM track with an Insert (no amp) is tapped out of the
- * mix and its sound kept here, mono, `bounceFrames` long (filled in by renderProject), for its effect to play
- * offline. `back`: what an effect played (interleaved stereo, as long), mixed in down the track's PAN and SEND; a
+ * The part of a bounce's stacks after an amp at the front (src/stack.ts), in two passes. `tap`: each such track is tapped out of
+ * the mix (its synth and takes, through that amp) and its sound kept here, mono, `bounceFrames` long (filled in by
+ * renderProject), for the devices to play offline. `back`: what they played (interleaved stereo, as long), mixed in down the track's PAN and SEND; a
  * track with none stays in the engine's sum, dry.
  */
 export interface BounceInserts { tap?: Map<number, Float32Array>; back?: (track: number) => Float32Array | undefined }
 
-/** The FM tracks a bounce puts through their Insert: an effect and no amp (an amp has the track first) or plugin. */
-export const insertedTracks = (p: Project) => p.tracks.flatMap((t, i) => (t.insert && !t.amp && !t.plugin && i < TRACKS ? [i] : []));
+/** The tracks a bounce taps for the rest of their stack (a plugin track's stack plays its own sound, src/ui/plugins.ts). */
+export const insertedTracks = (p: Project) => p.tracks.flatMap((t, i) => (!t.plugin && i < TRACKS && pageStack(t).some((d) => d.on) ? [i] : []));
 
 /** Frames a bounce of `seconds` renders: linear phase holds the mix back, so that much more, dropped off the front. */
 export const bounceFrames = (p: Project, sampleRate: number, seconds: number) => Math.round(seconds * sampleRate) + (p.eqLinear ? linearLatency(sampleRate) : 0);
@@ -76,13 +77,15 @@ export function renderProject(engine: FmEngine, p: Project, sampleRate: number, 
   const deck = new TakeDeck(p.tracks.length, sampleRate);
   p.tracks.forEach((t, ti) => deck.set(ti, deckClips(clipsOf(t), (id) => takes?.(id))));
   const amps = new AmpInserts(p.tracks.length, sampleRate);
-  p.tracks.forEach((t, ti) => { if (t.amp) amps.set(ti, t.amp); });
   // the tracks through a web effect: tapped out for it, or its return mixed in where the tap was
   const fxTap = fx?.tap, rets = new Map<number, [Float32Array, Float32Array]>();
   for (const t of insertedTracks(p)) {
     if (fxTap) fxTap.set(t, new Float32Array(frames + late));
     else { const b = fx?.back?.(t); if (b) rets.set(t, sides(b)); }
   }
+  // a track whose stack already came back needs no amp of its own again
+  p.tracks.forEach((t, ti) => { if (!rets.has(ti)) amps.set(ti, frontAmp(t)); });
+  const blocks = new Map([...(fxTap?.keys() ?? []), ...rets.keys()].map((t) => [t, new Float32Array(128)]));
   const tapped = (t: number) => amps.has(t) || fxTap?.has(t) || rets.has(t);
   // the sidechain on what the engine doesn't play (clips, plugins): the track each ducks under is tapped, a copy
   const ducks = new Ducks(sampleRate);
@@ -90,6 +93,8 @@ export function renderProject(engine: FmEngine, p: Project, sampleRate: number, 
   const tapOf = (t: number): Tap => tapped(t) || (ducks.source(t) ? "listen" : false);
   const tapping = amps.any || !!fxTap?.size || rets.size > 0 || ducks.any, returns = new InsertReturns();
   const hears = audible(p), beats = loopBeats(p);
+  /** Where a track's sound goes this block when the rest of its stack plays it (src/amp/insert.ts `to`). */
+  const leaving = (t: number, n: number) => { const b = blocks.get(t); if (!b || b.length >= n) return b; const more = new Float32Array(n); blocks.set(t, more); return more; };
   const ret = p.desk?.aux2 ?? { fader: UNITY, mute: false };
   const rig = aux2 && !ret.mute && p.tracks.some((t) => t.params[P.SEND2] > 0) ? new RigReturn(sampleRate, aux2) : null;
   const send2 = rig ? new Float32Array((frames + late) * 2) : undefined;
@@ -129,7 +134,7 @@ export function renderProject(engine: FmEngine, p: Project, sampleRate: number, 
     seq.onEq = (i, v) => { const d = withEqLane(played, i, v); if (d !== played) { played = d; eq.set(d); } };
   }, send, (block, n, taps) => {
     if (ducks.any && taps) { ducks.set(param); ducks.run(taps, n, keys); }
-    if (deck.any || tapping) amps.mix(deck, block, n, pos(),p.bpm, beats, (t) => hears[t], masterGain, true, undefined, taps, undefined, duck);
+    if (deck.any || tapping) amps.mix(deck, block, n, pos(),p.bpm, beats, (t) => hears[t], masterGain, true, undefined, taps, undefined, duck, (t) => leaving(t, n));
     if (rig && send2) {
       for (let f = 0; f < n; f++) bus[f] = (send2[(at + f) * 2] + send2[(at + f) * 2 + 1]) * 0.5;
       rig.process(bus, wet, n);
@@ -137,8 +142,7 @@ export function renderProject(engine: FmEngine, p: Project, sampleRate: number, 
       for (let f = 0; f < n * 2; f++) block[f] += wet[f] * back;
     }
     if (route.any) route.mix(block, n, strip, send.subarray(at * 2, (at + n) * 2));
-    // the tap is (L+R)/√2 as an amp hears it; to an effect (L+R)/2, so a centred track comes back as loud (as live)
-    if (taps) fxTap?.forEach((mono, t) => { for (let f = 0; f < n; f++) mono[at + f] = taps[f * TRACKS + t] * Math.SQRT1_2; });
+    fxTap?.forEach((mono, t) => mono.set(leaving(t, n)?.subarray(0, Math.max(0, Math.min(n, mono.length - at))) ?? [], at));
     rets.forEach(([l, r], t) => returns.mix(t, l, r, at, block, n, { gain: () => masterGain, pan: (tr) => param(tr, P.PAN), send: (tr) => param(tr, P.SEND) }, send.subarray(at * 2, (at + n) * 2)));
     at += n;
     eq.process(block, n);

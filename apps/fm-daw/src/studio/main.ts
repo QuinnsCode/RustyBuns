@@ -35,6 +35,7 @@ import type { BuildMode } from "./build-mode.ts";
 import { cardTabs } from "./card-tabs.ts";
 import { apply, loopBeats, roomGain, TOPS, type Live, type Op, type Project, type Tops } from "../project.ts";
 import { newProject } from "../presets.ts";
+import { stackAmp } from "../stack.ts";
 import { AudioOut, CALL_SENDS, START_DB, dbToGain } from "../ui/audio.ts";
 import { startMidi } from "../ui/input.ts";
 import { DeskFeed, loadMsg, type HeardPlayer } from "../ui/load.ts";
@@ -53,6 +54,7 @@ import { TakeShelf, clipsOf, encodeTake } from "../take.ts";
 import { Recorder } from "./take-rec.ts";
 import { NoteTape, dawHref, recordStart, takeOps } from "./jam-take.ts";
 import { mountTakeBar } from "./jam-take-bar.ts";
+import { mountStrip } from "./daw-strip.tsx";
 import { b64url } from "@rustybuns/util/bytes";
 import { OpusOut, webOpus, type MakeEncoder } from "./opus.ts";
 import { FarSound } from "./plugin-line.ts";
@@ -120,6 +122,7 @@ import { drumKit } from "@rustybuns/models/drums";
 import { GuitarLine, askIce } from "./guitar-line.ts";
 import { openRack } from "../rack/open.ts";
 import { fadeSlice, mountTune, stageMix, stageSpl } from "./hear.ts";
+import { mountChat } from "./chat-box.ts";
 import { mountSocial } from "./social.ts";
 import type { ToWorklet } from "../engine/messages.ts";
 import { PaLine } from "./pa-line.ts";
@@ -887,10 +890,10 @@ function hearGuitars() {
   // a guitar cabled through the gear wall to a cab plays through that chain, from the cab, for everyone in the sesh
   const rig = atWall.rig();
   if (myGuitar !== null && onBoard && myInput === "guitar") { guitars.set("me", boardSettings(myBoard)); guitars.place("me", jam.me.x, jam.me.z); }
-  else if (myGuitar !== null) { guitars.set("me", rig?.settings ?? guitarSettings(project.tracks[myGuitar]?.amp)); if (rig) guitars.place("me", ...rig.at); }
+  else if (myGuitar !== null) { guitars.set("me", rig?.settings ?? guitarSettings(stackAmp(project.tracks[myGuitar]))); if (rig) guitars.place("me", ...rig.at); }
   for (const [peer, track] of plugged) {
     const o = jam.others.get(peer), own = peerBoards.get(peer), wall = own ? null : rig;
-    guitars.set(peer, own ? boardSettings(own) : wall?.settings ?? guitarSettings(project.tracks[track]?.amp));
+    guitars.set(peer, own ? boardSettings(own) : wall?.settings ?? guitarSettings(stackAmp(project.tracks[track])));
     // a loop late or at the desk their guitar comes in stamped slices (the audio thread plays it); the call is for "now"
     guitars.level(peer, callLevel(peer));
     if (wall) guitars.place(peer, ...wall.at); else if (o) guitars.place(peer, o.at[0], o.at[1]);
@@ -1011,7 +1014,7 @@ function dawLink(): string {
   if (!here) return "/";
   const back = new URL(inviteLink(location.origin, here.room, here.studio, here.name));
   if (jam.me.seat) back.searchParams.set("sit", jam.me.seat);
-  return dawHref(here.room, back.pathname + back.search);
+  return dawHref(here.room, back.pathname + back.search, mySeat()?.track);
 }
 /** Lands what the tape holds from `from` to now in the sesh, and tells the room it's landed. */
 function landTake(from: number): boolean {
@@ -1054,6 +1057,17 @@ function countClick(left: number) {
   o.connect(g).connect(bus?.music ?? out.speakers); o.start(); o.stop(ctx.currentTime + 0.2);
 }
 const takeBar = mountTakeBar($("hud"), { jam: jamMode, record: recordMode, keep: keepThat });
+/** Where you sit, as QDAW sees it: the track the seat plays, or null on your feet. */
+function mySeat(): Seat | null {
+  const s = spotOf(jam, jam.me.seat);
+  return s && phase === "play" ? { label: s.label, drums: s.kind === "drums", track: trackFor(s, project) } : null;
+}
+// sat down, QDAW's own Play, Rec, BPM and your track's M and S, in the dock (curate.ts)
+const strip = mountStrip({
+  project: () => project, seat: mySeat, may: () => may(player), edit: (op) => player.edit(op),
+  playing: () => transport.playing, play: (on) => playGroove(on),
+  rec: () => ({ on: recFrom !== null, left: recFrom === null ? 0 : Math.min(4, Math.max(0, Math.ceil(recFrom - nowBeat()))) }), record: toggleTake,
+});
 const takeNow = () => ({ mode: recFrom === null ? "jam" : "rec", open: taken });
 addCommands([
   { group: "Studio", name: "studio_jam", title: "Jam", description: "Jam: play freely, nothing to set up. From Record it stops and leaves the take in QDAW (\\ or Start switches).", execute: () => { jamMode(); return takeNow(); } },
@@ -1066,7 +1080,8 @@ setInterval(() => {
   tape.trim(b, project.bpm);
   if (recFrom !== null && left > 0 && left <= 4) countClick(left);
   takeBar.show(phase === "play");
-  takeBar.paint({ rec: recFrom !== null, by: recFrom !== null && recBy ? jam.others.get(recBy)?.name || "Someone" : "", countIn: Math.max(0, left), seconds: recFrom === null || left > 0 ? 0 : ((b - recFrom) * 60) / project.bpm, open: taken });
+  takeBar.paint({ rec: recFrom !== null, by: recFrom !== null && recBy ? jam.others.get(recBy)?.name || "Someone" : "", countIn: Math.max(0, left), seconds: recFrom === null || left > 0 ? 0 : ((b - recFrom) * 60) / project.bpm, open: mySeat() ? dawLink() : taken });
+  if (phase === "play") strip.paint();
 }, 100);
 /**
  * The sesh's desk beyond the tracks, as FM DAW's Mixer tab sets it (src/mixer.ts): the sound that comes here in slices
@@ -1309,6 +1324,7 @@ function people() {
   }
   $("people-none").hidden = jam.others.size > 0;
   social?.redraw();
+  chatBox?.redraw();
   curated?.faces([...jam.others.values()].map((o) => o.name || "Someone"));
   hereLine();
   const me = marksOf(rights.me ?? undefined);
@@ -1693,9 +1709,9 @@ if (show) { addCommands(show.commands); $("show-open").addEventListener("click",
 let sourceSeat: Seat | null = null;
 lane = mountLane({
   project: () => project, edit: player.edit, may: () => may(player),
-  seat: () => { if (sourceSeat) return phase === "play" ? sourceSeat : null; const s = spotOf(jam, jam.me.seat); return s && phase === "play" ? { label: s.label, drums: s.kind === "drums", track: trackFor(s, project) } : null; },
+  seat: () => (sourceSeat ? (phase === "play" ? sourceSeat : null) : mySeat()),
   audition: (track) => { const midi = project.tracks[track]?.root ?? 60; noteOn("lane", { track, midi }, 0.8); setTimeout(() => noteOff("lane"), 220); },
-  onToggle: (open) => { if (open) document.exitPointerLock?.(); else { sourceSeat = null; if (phase === "play") lock(); } },
+  onToggle: (open) => { document.documentElement.classList.toggle("qs-laned", open); if (open) document.exitPointerLock?.(); else { sourceSeat = null; if (phase === "play") lock(); } },
 });
 // the full desk over the room (desk-panel.ts): the button, Tab standing, or sitting at the control room's desk
 const desk = mountDesk({
@@ -1974,7 +1990,7 @@ if (here) net = connect({
     if (away || gated() !== gateWas) door();
     settings?.render();
   },
-  onChat(m) { if (m.t === "chat") rights.me = m.you; social?.heard(m); },
+  onChat(m) { if (m.t === "chat") rights.me = m.you; chatBox?.heard(m); },
   onSession(s) { session = s; tierChip(); },
   onTakeBytes(m) { if (takes.add(m)) syncTakes(project); },
   hello: () => ({ key: myKey(), name }),
@@ -2057,7 +2073,6 @@ function towardGoal(dt: number): { forward: number; right: number } | null {
 }
 const touch = touchScreen() ? new TouchControls(canvas, {
   tap: tapRoom,
-  stand: () => { if (jam.me.seat) sitOrStand(); },
   note(code, down) {
     if (!down) return noteOff(`touch:${code}`);
     const n = jam.me.seat && phase === "play" ? keyNote(jam, project, code, octave) : null;
@@ -2165,7 +2180,7 @@ function openModules(open: boolean) {
 }
 $("modules-close").addEventListener("click", () => openModules(false));
 /** Something over the room has the mouse: a panel, the decks, the help card, the module list. */
-const panelOpen = () => viewHeld || !!building?.isOpen() || you.isOpen() || character.isOpen() || !$("modules").hidden || !!lane?.isOpen() || help.isOpen() || desk.isOpen() || !!decks?.isOpen() || !!social?.isOpen() || !!show?.isOpen() || sources.isOpen();
+const panelOpen = () => viewHeld || !!building?.isOpen() || you.isOpen() || character.isOpen() || !$("modules").hidden || !!lane?.isOpen() || help.isOpen() || desk.isOpen() || !!decks?.isOpen() || !!social?.isOpen() || !!chatBox?.busy() || !!show?.isOpen() || sources.isOpen();
 /** Esc in the menu takes you back into the room; out of it, Esc steps back out of whatever is over the room, one at a time. */
 document.addEventListener("keydown", (e) => {
   if (e.code !== "Escape" || e.repeat) return;
@@ -2177,6 +2192,7 @@ document.addEventListener("keydown", (e) => {
   if (phase === "menu" && here && !$("door-room").hidden && !waiting()) return play();
   if (phase !== "play") return;
   if (social?.isOpen()) return void social.open(false);
+  if (chatBox?.isOpen()) return void chatBox.open(false);
   if (sources.isOpen()) return sources.close();
   if (lane?.isOpen()) return lane.close();
   if (desk.isOpen()) return desk.close();
@@ -2433,14 +2449,19 @@ $("share").addEventListener("click", () => {
   void navigator.share?.({ title: here.name || "Qollab Studio", text: inviteNote(here.name, def.name), url: shareLink() }).catch(() => {});
 });
 
-// the one social panel on the HUD (social.ts), and its symbol and the stage's in the palette
+// the people panel (social.ts) and the room's chat (chat-box.ts), one open at a time, and their buttons and the stage's in the palette
 const social = here ? mountSocial({
   app: APP, hub: friendHub, view: () => hubView, refresh: () => refreshHub(true), link: shareLink, signedIn, canSignIn: () => eq.canSignIn(),
-  signIn: () => $("sign-in").click(), invite: inviteFriend, asked, roster, hands: () => (iLead() ? handsUp(lastGrants).length : 0), maySpeak: () => may(player).speak, send: (text) => net?.chat({ t: "say", text }), online: () => status.state === "online",
-  opened: () => { releaseAll(); keys.clear(); document.exitPointerLock?.(); },
+  signIn: () => $("sign-in").click(), invite: inviteFriend, asked, roster, hands: () => (iLead() ? handsUp(lastGrants).length : 0),
+  opened: () => { chatBox?.open(false); releaseAll(); keys.clear(); document.exitPointerLock?.(); },
+}) : null;
+const chatBox = here ? mountChat({
+  send: (text) => net?.chat({ t: "say", text }), online: () => status.state === "online", maySpeak: () => may(player).speak,
+  opened: () => { social?.open(false); releaseAll(); keys.clear(); document.exitPointerLock?.(); },
 }) : null;
 addCommands([
-  buttonCommand("#social-open", { group: "Studio", name: "studio_people", title: "People: invite, chat, friends", description: "Open or close the social panel." }),
+  buttonCommand("#social-open", { group: "Studio", name: "studio_people", title: "People: invite, friends", description: "Open or close the people panel." }),
+  buttonCommand("#chat-open", { group: "Studio", name: "studio_chat", title: "Chat with the room", description: "Open or close the room's chat." }),
   buttonCommand("#tune-in", { group: "Studio", name: "studio_tune", title: "Tune in to the stage", description: "Hear the stage's set at full level wherever you stand, or from where you stand again." }),
 ]);
 // the logo menu holds Sources, the mixer and the decks; sat down, the dock holds the seat's buttons and the instrument's own
@@ -2480,9 +2501,10 @@ function addCardOnce() {
     addCard.show();
   });
 }
-if (here && peopleBtn) curated = curateStudio({ shell: qs, add: () => addPanel?.toggle(true), room: [$("sources-open"), $("desk-open"), decksBtn, states.button], plug: (input) => void guitar(input), take: takeBar.el, seat: $("seat"), main: $("source-near"), people: peopleBtn, heard: $("heard") });
+if (here && peopleBtn) curated = curateStudio({ shell: qs, add: () => addPanel?.toggle(true), room: [$("sources-open"), $("desk-open"), decksBtn, states.button], plug: (input) => void guitar(input), take: takeBar.el, strip: strip.el, stand: () => { if (jam.me.seat) sitOrStand(); }, seat: $("seat"), main: $("source-near"), people: peopleBtn, heard: $("heard") });
 
-function menu() { if (phase !== "play") seatBar.sync(false); states.button.hidden = phase !== "play" || !here; social?.show(phase === "play"); tune.show(!!here && phase === "play"); decksBtn.hidden = phase !== "play"; $("menu").hidden = phase === "play" || sweeping || states.paused; door(); people(); invites(); if (phase === "menu") void refreshHub(); }
+if (chatBox) qs.slot("faces").append(chatBox.button);
+function menu() { if (phase !== "play") seatBar.sync(false); states.button.hidden = phase !== "play" || !here; social?.show(phase === "play"); chatBox?.show(phase === "play"); tune.show(!!here && phase === "play"); decksBtn.hidden = phase !== "play"; $("menu").hidden = phase === "play" || sweeping || states.paused; door(); people(); invites(); if (phase === "menu") void refreshHub(); }
 /** The room has a password and turned this page away for it (world.ts locked): the entry panel asks for it. */
 function gated() { return !!here && status.state === "full" && (status.full === "code" || status.full === "tries"); }
 /** Enter with the password typed: kept in this browser for this room (net.ts saveCode), and the page knocks again with it. */
@@ -2839,8 +2861,10 @@ const harness = {
   /** Mute a peer for you (on left out: the other way round), the whole room, or (the leader) a peer for everyone. */
   mute: (peer: number, on?: boolean) => { mutePerson(peer, on); return harness.state().muted; },
   muteRoom: (on?: boolean) => { muteAll(on); return harness.state().muted; },
-  /** The social panel (social.ts): open or close it (left out: as it is), then the chat as this page has it. */
-  social: (open?: boolean) => { if (open !== undefined) social?.open(open); return social?.state() ?? null; },
+  /** The people panel (social.ts): open or close it (left out: as it is), and whether it is. */
+  social: (open?: boolean) => (open === undefined ? social?.isOpen() : social?.open(open)) ?? null,
+  /** The chat (chat-box.ts): open or close it (left out: as it is), then the chat as this page has it. */
+  chat: (open?: boolean) => { if (open !== undefined) chatBox?.open(open); return chatBox?.state() ?? null; },
   /** Tune in to a stage by number from 0 (true: the main one), or back out (false; left out: as it is); then the stage tuned in to, or null. */
   tune: (on?: boolean | number) => { if (on !== undefined) tune.set(on); return tune.on(); },
   muteForAll: (peer: number, on = true) => muteForAll(peer, on),

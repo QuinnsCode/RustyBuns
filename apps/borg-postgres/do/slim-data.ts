@@ -22,7 +22,8 @@ export const ZONES = [
   "Europe/London", "Europe/Paris", "Europe/Berlin", "Asia/Tokyo", "Asia/Singapore", "Asia/Kolkata", "Australia/Sydney",
 ];
 
-/** Modules in lib/postgresql a preview loads. The rest are encoding conversions (clients speak UTF8, the
+/** Modules in lib/postgresql a preview loads; workerd can't compile them, so setup.ts loads each one and ships it
+ *  precompiled. The rest are encoding conversions (clients speak UTF8, the
  *  server's encoding), replication (pgoutput, libpqwalreceiver), snowball stemmers (full text search with a
  *  language config; `simple` still works) and pgxs build files. */
 export const MODULES = ["plpgsql.so"];

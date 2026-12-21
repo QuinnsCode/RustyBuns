@@ -8,6 +8,7 @@ import worker, { ICE_TTL_S } from "../src/worker.ts";
 import { TrackAmp } from "../src/amp/track-amp.ts";
 import { demoProject } from "../src/presets.ts";
 import { apply } from "../src/project.ts";
+import { stackAmp } from "../src/stack.ts";
 
 const CHROME_OFFER = [
   "v=0", "m=audio 9 UDP/TLS/RTP/SAVPF 111 63 9", "a=mid:0", "a=sendonly",
@@ -106,16 +107,16 @@ test("a guitar goes into the seat's track when it has an amp, else the first tra
   expect(guitarTrack(p, 2)).toBe(-1);                                 // no amps anywhere: heard dry
   expect(guitarSettings(undefined).bypass).toBe(true);
   const amp = TrackAmp({ amp: "lead", gain: 8 });
-  p = apply(p, { t: "amp", track: 4, amp });
+  p = apply(p, { t: "device", track: 4, device: { id: "amp", on: true, kind: "amp", amp } });
   expect(guitarTrack(p, 2)).toBe(4);
   expect(guitarTrack(p, -1)).toBe(4);
-  p = apply(p, { t: "amp", track: 2, amp });
+  p = apply(p, { t: "device", track: 2, device: { id: "amp", on: true, kind: "amp", amp } });
   expect(guitarTrack(p, 2)).toBe(2);
-  expect(guitarSettings(p.tracks[2].amp)).toMatchObject({ amp: "lead", bypass: false, oversample: 2, pedal: null, knobs: { gain: 8, noise: 0 } });
+  expect(guitarSettings(stackAmp(p.tracks[2]))).toMatchObject({ amp: "lead", bypass: false, oversample: 2, pedal: null, knobs: { gain: 8, noise: 0 } });
 });
 
 test("in the vocal booth your input is the mic: straight in past every amp, its echo cancelled, said as a mic", () => {
-  const p = apply(demoProject(), { t: "amp", track: 2, amp: TrackAmp({ amp: "lead" }) });
+  const p = apply(demoProject(), { t: "device", track: 2, device: { id: "amp", on: true, kind: "amp", amp: TrackAmp({ amp: "lead" }) } });
   for (const [seat, input, track, echo] of [["bass", "guitar", 2, false], [undefined, "guitar", 2, false], ["booth", "mic", -1, true]] as const) {
     const got = inputAt(seat);
     expect(got).toBe(input);
