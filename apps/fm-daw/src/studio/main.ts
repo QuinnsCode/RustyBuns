@@ -2676,6 +2676,8 @@ function view(t: number) {
   if (mode === "sweep" && t - turnAt > SWEEP.lap) sweepOver();
   return { c: shot, settled: mode === "own" && (!flyFrom || k >= 1) };
 }
+/** The last frame the camera moved in, for the harness: what's on the page holds still once it has. */
+let cameraMoved = 0;
 function frame(now: number) {
   const dt = Math.min(0.05, (now - last) / 1000), t = now / 1000;
   last = now;
@@ -2773,6 +2775,7 @@ function frame(now: number) {
   const tubeEars = tune.ears(jam.me), tubeAt = tubeEars ? roomLevel(tubeSpeakers, tubeEars) : 0;
   roomTubes.follow(booth.sides, roomNow(), (peer) => tubeLevel(peer, tubeAt));
   const shown = guideCam.pose(c, t) ?? c;
+  if (Math.hypot(camera.position.x - shown.at[0], camera.position.y - shown.at[1], camera.position.z - shown.at[2]) > 0.001 || Math.abs(camera.rotation.y - shown.yaw) + Math.abs(camera.rotation.x - shown.pitch) > 0.001) cameraMoved = now;
   camera.position.set(...shown.at);
   camera.rotation.set(shown.pitch, shown.yaw, 0);
   if (phase !== "play" && arrange?.on()) arrange.close(false);
@@ -2973,6 +2976,8 @@ const harness = {
   added: () => ({ added: project.added ?? [], drawn: addedGroup.children.length, panel: addPanel?.isOpen() ?? false, card: addCard?.isOpen() ?? false }),
   /** An added screen's middle on the page (px), to tap or click it; null when it's off the page. */
   addedOnScreen: (key: string) => addedOnScreen(key),
+  /** The camera has come to rest (it swings round behind you after a look, a walk or a stand): a place on the page is good to press. */
+  cameraStill: () => last - cameraMoved > 200,
   /** What's being arranged (arrange.ts), and where an added thing's middle is on the page (px), to press it. */
   arranging: () => arrange?.state() ?? null,
   addedOnPage: (key: string) => arrange?.onPage(key) ?? null,

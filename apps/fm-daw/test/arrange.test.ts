@@ -88,7 +88,7 @@ for (const [name, w, h] of [["laptop", 1280, 800], ["phone", 390, 844]] as const
       await page(`qjam.look(${Math.atan2(-(drum!.at[0]! - me.x), -(drum!.at[1]! - me.z))}, -0.2)`);
       await until(tab, `!!qjam.addedOnPage(${key})`, "it in view");
       // the camera swings round behind you as you stand up: press once it's still
-      await until(tab, `(async () => { const a = qjam.addedOnPage(${key}); await new Promise((r) => setTimeout(r, 300)); const b = qjam.addedOnPage(${key}); return !!a && !!b && Math.hypot(a[0] - b[0], a[1] - b[1]) < 1; })()`, "the camera still");
+      await until(tab, "qjam.cameraStill()", "the camera still");
       let at = await page<At>(`qjam.addedOnPage(${key})`);
       if (phone) { await touch("touchStart", at); await until(tab, `!!qjam.arranging().picked`, "it picked by a held finger"); await touch("touchEnd"); }
       else { await mouse("mousePressed", at, "right"); await mouse("mouseReleased", at, "right"); await until(tab, `!!qjam.arranging().picked`, "it picked by a right-click"); }
