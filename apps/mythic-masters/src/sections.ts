@@ -1,4 +1,4 @@
-// The twelve sections of regions 2-8, written by hand like the Pine Barrens' (src/journey.ts): each one a real place
+// The twelve sections of regions 2-9, written by hand like the Pine Barrens' (src/journey.ts): each one a real place
 // along the way and one thing about it that can be checked, in the order you would meet them. The last is the
 // region's mythic at its lair, with the legend as its page. Wild ones are the region's own and its neighbours'
 // (never a starter); a keeper is one of the section's wild ones, a step tougher as you go.
@@ -103,5 +103,19 @@ export const HAND: Record<string, Row[]> = {
     ["Fouke", "In May 1971 the Ford family of Fouke, Arkansas, said a tall hairy creature reached through their window.", ["rougarou", "hoop-snake"], "rougarou"],
     ["Boggy Creek", "The Legend of Boggy Creek, a 1972 film shot around Texarkana, made the Fouke monster famous.", ["chupacabra", "lizard-man"], "chupacabra"],
     ["The howler's hollow", "The Ozark howler, a bear-sized black cat with horns, appears in stories only from the late 1990s and is widely held to be a hoax.", [], "ozark-howler"],
+  ],
+  "valley-of-mexico": [
+    ["Tula", "At Tula four stone warriors, each about 4.6 metres tall, once held up a temple roof; the Toltecs ruled from here from about 900 to 1150.", ["hoop-snake", "ozark-howler"], "hoop-snake"],
+    ["Santa María Regla", "The basalt columns at Santa María Regla, some of them over 30 metres tall, were drawn by Alexander von Humboldt in 1803.", ["ozark-howler", "chupacabra"], "ozark-howler"],
+    ["Real del Monte", "Cornish miners came to Real del Monte in the 1820s to drain its flooded silver mines, and the town still bakes the pasty they brought. It is called a paste.", ["chupacabra", "hoop-snake"], "chupacabra"],
+    ["Teotihuacan", "The Pyramid of the Sun stands about 65 metres high. The name Teotihuacan was given by Nahuatl speakers centuries after the city fell; nobody knows what its builders called it.", ["fresno-nightcrawler", "chupacabra"], "fresno-nightcrawler"],
+    ["Cerro Pelón", "Every winter millions of monarch butterflies, some from as far as Canada, hang in the oyamel firs of Cerro Pelón and the hills round it. Scientists only learned where in 1975.", ["cadejo", "fresno-nightcrawler"], "cadejo"],
+    ["Nevado de Toluca", "Nevado de Toluca is a sleeping volcano about 4,680 metres high with two lakes in its crater. Divers have found incense there, and wooden sceptres carved like lightning.", ["ozark-howler", "cadejo"], "ozark-howler"],
+    ["Cuicuilco", "About 1,700 years ago lava from the small volcano Xitle half buried the round pyramid of Cuicuilco. A university campus stands on part of that lava now.", ["hoop-snake", "chupacabra"], "chupacabra"],
+    ["Paso de Cortés", "Paso de Cortés is the saddle between two volcanoes, Iztaccíhuatl and Popocatépetl. Popocatépetl woke in December 1994, and the villages under it call it Don Goyo.", ["cadejo", "fresno-nightcrawler"], "cadejo"],
+    ["Xochimilco", "The chinampas of Xochimilco are garden islands built up out of lake mud. Their canals are the last place on Earth where axolotls live wild.", ["lizard-man", "cadejo"], "lizard-man"],
+    ["Coyoacán", "Around 1499 the ruler Ahuitzotl, who had the water beast's name, brought the springs of Coyoacán to his capital by aqueduct. The water came too fast and flooded the city.", ["lizard-man", "chupacabra"], "chupacabra"],
+    ["Nezahualcóyotl's dike", "In the mid-1400s Nezahualcóyotl, ruler of Texcoco, planned a dike about 16 kilometres long that kept the lake's salt water apart from the fresh.", ["cadejo", "lizard-man"], "lizard-man"],
+    ["The last spring", "The Florentine Codex tells of the ahuizotl: small as a dog, black and slick, with a hand on the end of its tail. It cried like a child at the water's edge and pulled under whoever came to help.", [], "ahuizotl"],
   ],
 };

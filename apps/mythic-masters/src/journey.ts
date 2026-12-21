@@ -363,5 +363,8 @@ export function maul(j: Journey): number {
 
 /** Every playable region, for the journal's region pages. */
 export const TRAIL_REGIONS = REGIONS.filter(hasTrail);
-/** Every trail's mythic beaten (#3279): the Book's title reads "Contacts" from then on, and its pages name each beast's friends. */
-export const contacted = (j: Journey | null) => !!j && TRAIL_REGIONS.every((g) => cleared(j, g.n) >= SECTIONS);
+/** The first list: North America's trails, the ones the Book asked for. The road south is more country, not more of the list. */
+export const FIRST_LIST = TRAIL_REGIONS.filter((g) => g.block === "North America");
+/** Every mythic on the first list beaten (#3279): the Book's title reads "Contacts" from then on, and its pages name each
+ * beast's friends. A save that got there before the road south opened keeps it. */
+export const contacted = (j: Journey | null) => !!j && FIRST_LIST.every((g) => cleared(j, g.n) >= SECTIONS);

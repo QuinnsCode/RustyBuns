@@ -840,6 +840,31 @@
     ]
   },
   {
+    "id": "mythic-valley",
+    "beat": "mythic",
+    "region": "valley-of-mexico",
+    "recall": [
+      {
+        "of": "mythic-ozarks.done",
+        "line": "{Ago} you told me you were done. Look how far south done goes."
+      }
+    ],
+    "ask": "{mythic} is down. It cried like a child until you beat it. It never was one. I checked. Twice.",
+    "replies": [
+      {
+        "id": "note",
+        "say": "I can still hear a note.",
+        "book": "So can I. It is not the water dog. It comes from further south, and it is louder here than in the Ozarks. Keep walking."
+      },
+      {
+        "id": "worried",
+        "say": "You checked twice?",
+        "book": "I was thorough. Do not write that down. That is my job.",
+        "note": "Caught me being thorough, in the valley."
+      }
+    ]
+  },
+  {
     "id": "end-3",
     "beat": "trail-end",
     "from": 4,
@@ -1157,6 +1182,29 @@
         "id": "title",
         "say": "What's the title?",
         "book": "You will see. You will want to see it twice."
+      }
+    ]
+  },
+  {
+    "id": "leader-valley",
+    "beat": "leader",
+    "region": "valley-of-mexico",
+    "lead": [
+      "The valley. {mythic}. People have written about it here for five hundred years, and they all wrote the same advice.",
+      "If a child cries by the water at night, call out before you go near. A child answers.",
+      "You are going to go near. I know. I have met you."
+    ],
+    "ask": "So go. But stand back from the edge. I have only just got you broken in.",
+    "replies": [
+      {
+        "id": "edge",
+        "say": "How far back?",
+        "book": "Further than its tail. Its tail has a hand. I should have led with that."
+      },
+      {
+        "id": "fond",
+        "say": "Are you worried about me?",
+        "book": "I am worried about the pages. They get wet. You are near the pages."
       }
     ]
   },

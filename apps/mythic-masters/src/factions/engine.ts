@@ -139,10 +139,10 @@ export function back(j: Journey, now: number) {
   fs.seen = now;
 }
 /** You walked into region `n`. The factions stop at the Ozarks (docs/FACTIONS.md "The south"): the first time you go
- * past them into the high-level south, once you have met one, it is a deed, and each says it lost the trail. */
+ * past them into the south, once you have met one, it is a deed, and each says it lost the trail. */
 export function arrived(j: Journey, n: number): boolean {
   const fs = factionsOf(j);
-  if (REGIONS[n - 1]?.tier !== "high-level" || !fs.met.length || fs.flags.includes("went-south")) return false;
+  if (REGIONS[n - 1]?.block !== "Central and South America" || !fs.met.length || fs.flags.includes("went-south")) return false;
   deed(j, "went-south");
   return true;
 }

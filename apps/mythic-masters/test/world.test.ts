@@ -287,12 +287,32 @@ describe("beast travel", () => {
     expect(openRegions(beaten).has(2)).toBe(true); // bots and the sim never see a gate
   });
 
+  test("the road to the Valley of Mexico waits on the Ozarks' mythic, whoever is in the line-up", async () => {
+    const { creature } = await import("../src/roster.ts");
+    const { openRegions, opensRoadTo, setTravel, spawn, walk } = await import("../src/world/world.ts");
+    const { REGIONS } = await import("../src/regions.ts");
+    const valley = REGIONS[8]!, north = new Set([1, 2, 3, 5, 4, 6, 7]); // the desert and the bayou touch the valley too
+    try {
+      for (const id of ["hodag", "champ"]) {
+        setTravel([creature(id)]);
+        expect(openRegions(north).has(9)).toBe(false);
+        expect(opensRoadTo(valley, north)?.n).toBe(8);
+        expect(openRegions(new Set([...north, 8])).has(9)).toBe(true);
+      }
+      // a save from before the rule, standing in the valley with the Ozarks unbeaten, can still walk
+      setTravel([creature("hodag")]);
+      expect(walk(spawn(9), 5, 0, north).some((e) => e.kind === "blocked")).toBe(false);
+      // and a save that had beaten the desert only keeps the roads it had elsewhere
+      expect(openRegions(new Set([1, 7])).has(9)).toBe(false);
+    } finally { setTravel(null); }
+  });
+
   test("the south opens to a swimmer, the Andes to a flier as well, and you can walk on where you stand", async () => {
     const { creature } = await import("../src/roster.ts");
     const { arenaOf, openRegions, setTravel, spawn, walk } = await import("../src/world/world.ts");
     const { REGIONS } = await import("../src/regions.ts");
-    const beaten = new Set([1, 2, 3, 5, 7, 8]); // the Bayou and the Ozarks border Mexico, Yucatán and (through the hollows) the Caribbean
-    const south = [9, 10, 11, 12, 14, 15, 16];
+    const beaten = new Set([1, 2, 3, 5, 7, 8]); // the Bayou borders Yucatán and (through the hollows) the Caribbean
+    const south = [10, 11, 12, 14, 15, 16];
     try {
       setTravel([creature("hodag"), creature("jersey-devil")]);
       expect(south.filter((n) => openRegions(beaten).has(n))).toEqual([]);
@@ -301,9 +321,9 @@ describe("beast travel", () => {
       expect(openRegions(beaten).has(13)).toBe(false);
       setTravel([creature("lizard-man"), creature("jersey-devil")]);
       expect(openRegions(beaten).has(13)).toBe(true);
-      // Swap the swimmer out while in Mexico: you can still walk Mexico, but not on into Yucatán.
+      // Swap the swimmer out while in Yucatán: you can still walk Yucatán.
       setTravel([creature("hodag")]);
-      const me = spawn(9), a = arenaOf(REGIONS[8]!);
+      const me = spawn(10), a = arenaOf(REGIONS[9]!);
       expect(walk(me, 5, 0, beaten).some((e) => e.kind === "blocked")).toBe(false);
       expect(Math.hypot(me.x - a.x - 5, me.z - (a.z + 12))).toBeLessThan(1e-6);
     } finally { setTravel(null); }

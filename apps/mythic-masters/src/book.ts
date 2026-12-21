@@ -83,8 +83,8 @@ export function lossBeats(lost: number, more: boolean): Beat[] {
   return lost >= 2 ? ["loss", "streak"] : ["loss"];
 }
 
-/** How the Book names a region in a callback: the first eight by the word you would use there, the rest by name. */
-const PLACES: readonly string[] = ["in the pines", "in the hollows", "in the north woods", "in the rainforest", "by the lakes", "in the desert", "in the bayou", "in the Ozarks"];
+/** How the Book names a region in a callback: the first nine by the word you would use there, the rest by name. */
+const PLACES: readonly string[] = ["in the pines", "in the hollows", "in the north woods", "in the rainforest", "by the lakes", "in the desert", "in the bayou", "in the Ozarks", "in the valley"];
 const NUMBERS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
 const placeOf = (n: number, name?: string) => PLACES[n - 1] ?? (name ? `in ${name}` : "out there");
 /** Where a reply was given, seen from region `now`: here, there, or (an old save that never kept it) somewhere back. */

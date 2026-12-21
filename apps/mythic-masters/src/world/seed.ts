@@ -17,7 +17,7 @@ export const DEN_SALT = { holds: 41, who: 46, level: 47 } as const;
 export const denHead = (cx: number, cz: number): [number, number] => [(cx + 0.25 + 0.5 * hash(cx, cz, 42)) * DEN, (cz + 0.25 + 0.5 * hash(cx, cz, 43)) * DEN];
 
 /** Where each playable region stands on the road (world.ts `road`, which journey.test.ts holds this to): no imports here. */
-const ROAD = [1, 2, 3, 5, 4, 6, 7, 8];
+const ROAD = [1, 2, 3, 5, 4, 6, 7, 8, 9];
 /** How strong the wild ones of region n are: a level either side of where its trail starts (journey.ts `baseLevel`,
  *  eight a place along the road), so a den's fight is worth having all the way down the road (#5973). */
 export const wildLevel = (n: number, roll: number) => { const i = ROAD.indexOf(n); return 1 + 8 * (i < 0 ? n - 1 : i) + Math.floor(roll * 3); };

@@ -1,9 +1,9 @@
 // The 64 regions of the world map, each with the folklore it's known for (#2708). The route runs
 // North America → Central and South America → Africa → Europe → Japan → the rest of Asia → Oceania (#2723).
-// Regions 1-8 are playable, 9-16 are built but high level, 17-64 are coming soon. A region is a row here:
+// Regions 1-9 are playable, 10-16 are built but high level, 17-64 are coming soon. A region is a row here:
 // adding one is a new row and, once it's built, an arena skin.
 //
-// High level means no level number: the roads into 9-16 open like any other, but they hold no arena,
+// High level means no level number: the roads into 10-16 open like any other, but they hold no arena,
 // only strong wild creatures that come at you as you walk (`world/world.ts`) and send you home if you lose.
 //
 // A sacred being is held sacred today, in a living religion or an Indigenous culture. It belongs to
@@ -18,7 +18,7 @@ import { lairOf, POCKETS } from "./pockets.ts";
 
 export const TIERS = ["playable", "high-level", "coming-soon"] as const;
 export type Tier = (typeof TIERS)[number];
-export type Biome = "pine-barrens" | "forest" | "rainforest" | "lake" | "desert" | "swamp" | "plains" | "highlands" | "jungle"
+export type Biome = "pine-barrens" | "forest" | "rainforest" | "lake" | "desert" | "swamp" | "plains" | "highlands" | "valley" | "jungle"
   | "island" | "mountains" | "river" | "coast" | "savanna" | "tundra" | "steppe";
 
 export interface Being { id: string; name: string; sacred: boolean }
@@ -53,8 +53,8 @@ const ROWS: Row[] = [
   ["Southwest desert", "desert", ["Chupacabra", "Jackalope", "Fresno Nightcrawler"], ["skinwalker"], sk("Southwest desert", 0xf0c890, 0xf4dcb4, 0xd09a5f, 0x4a9aa8, 0xa8603a, 0xb0583a, "rocks")],
   ["Bayou and Everglades", "swamp", ["Rougarou", "Honey Island Swamp Monster", "Skunk Ape", "Lizard Man of Scape Ore Swamp"], [], sk("Bayou", 0xa8b08a, 0xb8bc98, 0x4a5a2f, 0x3f4a2a, 0x5a4a30, 0x3a4a28, "trees")],
   ["Ozarks and the southern plains", "plains", ["Ozark Howler", "Fouke Monster", "Hoop Snake"], [], sk("Ozarks", 0xa8c8e8, 0xd0dce4, 0x8a9a4a, 0x3a6a8a, 0x8a7050, 0x4a5a30, "trees")],
-  // 9-16 · Central and South America (high level)
-  ["Valley of Mexico", "highlands", ["Ahuizotl", "nahual"], ["feathered serpent"], sk("Valley of Mexico", 0xa8c0d8, 0xd8d0c0, 0x9a8458, 0x2f7a8a, 0x7a5a3a, 0x8a7a68, "rocks")],
+  // 9-16 · Central and South America (9 playable, the rest high level: docs/ROAD-SOUTH.md)
+  ["Valley of Mexico", "valley", ["Ahuizotl", "nahual"], ["feathered serpent"], sk("Valley of Mexico", 0xa8c0d8, 0xd8d0c0, 0x9a8458, 0x2f7a8a, 0x7a5a3a, 0x8a7a68, "rocks")],
   ["Yucatán and the Maya lowlands", "jungle", ["Xtabay"], ["Alux"], sk("Yucatán", 0x9ac8c0, 0xc0dcd0, 0x5a7a38, 0x2fa0a8, 0xc8bca0, 0x2a5a2a, "trees")],
   ["Central American highlands", "highlands", ["Cadejo", "La Siguanaba", "Sisimite"], [], sk("Central American highlands", 0x8aa8b8, 0xb8c8c8, 0x4a6a3a, 0x3a6a7a, 0x5a4a3a, 0x3a3a38, "rocks")],
   ["Caribbean isles", "island", ["Chupacabra", "Soucouyant", "Lagahoo", "Duppy"], [], sk("Caribbean isles", 0x8fd0f0, 0xd0ecf4, 0xe8d8a8, 0x30c0d0, 0xd8c8a0, 0x3a7a3a, "trees")],
@@ -124,7 +124,7 @@ export const REGIONS: Region[] = ROWS.map(([name, biome, folk, sacred = [], skin
   const n = i + 1;
   return {
     n, id: slug(name), name, block: blockOf(n), biome, skin: skin && { ...skin, biome, region: slug(name) }, lore: LORE[slug(name)],
-    tier: n <= 8 ? "playable" : n <= 16 ? "high-level" : "coming-soon",
+    tier: n <= 9 ? "playable" : n <= 16 ? "high-level" : "coming-soon",
     folklore: [...folk.map((f) => being(f)), ...sacred.map((s) => being(s, true))],
   };
 });
