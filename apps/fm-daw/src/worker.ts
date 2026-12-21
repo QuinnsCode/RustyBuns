@@ -132,6 +132,9 @@ export default {
       // the jam room's Open in QDAW (src/studio/jam-take.ts) brings its way back along
       const back = url.searchParams.get("back");
       if (back) to.searchParams.set("back", back);
+      // and the track you sat at there (studio/jam-take.ts trackAsked)
+      const track = url.searchParams.get("track");
+      if (track && /^\d{1,3}$/.test(track)) to.searchParams.set("track", track);
       // the front door's "Just record" picks (src/quick-start.ts): what you play comes along to the new sesh's Start card
       const play = url.searchParams.get("play");
       if (play && /^[a-z]{1,12}$/.test(play)) to.searchParams.set("play", play);

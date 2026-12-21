@@ -1,0 +1,152 @@
+{
+  "region": "southwest-desert",
+  "title": "The dry goats",
+  "open": "Three ranches, nineteen goats, two small holes in each one and not a drop left inside. Everybody has a theory and a shotgun.",
+  "answers": {
+    "what": [
+      {
+        "id": "chupa",
+        "text": "A grey, hairless thing with a row of spines"
+      },
+      {
+        "id": "coyote",
+        "text": "A coyote with mange"
+      },
+      {
+        "id": "saucer",
+        "text": "Visitors, with a clipboard"
+      }
+    ],
+    "when": [
+      {
+        "id": "moonless",
+        "text": "In the dead of night, long after the bats go out"
+      },
+      {
+        "id": "siesta",
+        "text": "In the heat, when nobody will go outside"
+      },
+      {
+        "id": "bats",
+        "text": "At dusk, inside the bat cloud"
+      }
+    ],
+    "where": [
+      {
+        "id": "ranch",
+        "text": "The dry well at the last ranch",
+        "k": 11
+      },
+      {
+        "id": "meteor",
+        "text": "The floor of Meteor Crater",
+        "k": 4
+      },
+      {
+        "id": "roswell",
+        "text": "A hangar near Roswell",
+        "k": 1
+      }
+    ]
+  },
+  "truth": {
+    "what": "chupa",
+    "when": "moonless",
+    "where": "ranch"
+  },
+  "hour": 0,
+  "clues": [
+    {
+      "id": "mange",
+      "at": "town:6:1:clerk",
+      "who": "Rockhound",
+      "line": "Mange. Coyote loses its hair, looks like the end of the world. Poor thing wants a bath.",
+      "says": "coyote",
+      "note": "True nine times in ten. We are here about the tenth."
+    },
+    {
+      "id": "teeth",
+      "at": "city:6:doctor",
+      "or": "town:6:6:clerk",
+      "time": "day",
+      "who": "Someone who patches up animals",
+      "line": "A coyote tears. These are two clean holes, a pencil wide, a hand apart. And the goats were cold before they were dry. Write that down, because I cannot explain it.",
+      "says": "chupa",
+      "strikes": [
+        "coyote"
+      ],
+      "note": "Cold before they were dry. I have written it down twice."
+    },
+    {
+      "id": "clipboard",
+      "at": "town:6:1:manager",
+      "who": "Court manager",
+      "line": "Two little grey fellas checked in, paid in dimes, asked if the goats were asleep. You tell me.",
+      "says": "saucer",
+      "note": "I know those two. They were asking because they were frightened."
+    },
+    {
+      "id": "alibi",
+      "at": "trail:6:1",
+      "who": "A visitors' book, face down in the dust",
+      "line": "Two neat grey entries: WE DID NOT DO THE GOATS. PLEASE. WE LIKE THE GOATS. The nearest hangar is a tyre shop, and it is locked, and it is empty.",
+      "strikes": [
+        "saucer",
+        "roswell"
+      ],
+      "note": "They like the goats. That is the saddest thing I own."
+    },
+    {
+      "id": "heat",
+      "at": "town:6:1:cook",
+      "who": "Cafe cook",
+      "line": "Middle of the day. Has to be. Nobody's out to see it, so that's when.",
+      "says": "siesta",
+      "note": "By that reasoning it is also under my bed."
+    },
+    {
+      "id": "thermometer",
+      "at": "city:6:stranger",
+      "or": "town:6:6:cook",
+      "time": "night",
+      "who": "Someone who does not give a name",
+      "line": "A hundred and fifteen at noon. A thing with no hair and no sweat would cook in ten minutes. And the bats go out at dusk and come home fat and calm. Whatever it is, the bats have never met it.",
+      "says": "moonless",
+      "strikes": [
+        "siesta",
+        "bats"
+      ],
+      "note": "No name, good reasoning. Watch the hands."
+    },
+    {
+      "id": "crater",
+      "at": "trail:6:4",
+      "time": "day",
+      "who": "Tracks on the crater rim",
+      "line": "Three toes, a drag mark, coming UP out of the crater, fast. None going in. It came out of the desert, looked down there once, and ran for the ranches.",
+      "says": "ranch",
+      "strikes": [
+        "meteor"
+      ],
+      "note": "What does a thing like that run from. Do not answer. Walk."
+    },
+    {
+      "id": "well",
+      "at": "cave:6",
+      "who": "A rancher on the tape",
+      "line": "It's in the old well. I hear it. It isn't drinking. It's got the goats' warm in it and it's shaking.",
+      "says": "ranch",
+      "note": "It is cold. All this time. It is only cold."
+    }
+  ],
+  "solved": "Grey, bald, spined and shivering. It comes in the dead of night, long after the bats, and it goes to ground in the dry well at the last ranch. It will fight like something that is freezing.",
+  "thread": "It never wanted the blood. It wanted the heat. Something came up through that crater and took the warmth out of the ground, and it left the sand singing one low note.",
+  "day": [
+    "You do not know {missing}. Drink some water. Then ask somebody. In that order.",
+    "The desert knows {missing}. The desert will not say. Try the cafe."
+  ],
+  "dusk": [
+    "Dark, and it gets cold fast. You do not know {missing}. Put a coat on. That is a business instruction.",
+    "You do not know {missing}. If you hear a goat, that is good. If you stop hearing a goat, run."
+  ]
+}

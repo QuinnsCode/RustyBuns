@@ -1,0 +1,215 @@
+// The page's side of the tracks' stacks (src/stack.ts): every device after an amp at the front is an audio node here,
+// an amp on Q Amp's own worklet or a web plugin (src/ui/wam.ts), joined in the stack's order between the engine's
+// second output and its returns. A device still loading, off or stopped is passed by, so the rest plays on. There is
+// no limit on how many: each amp says its share of the audio thread, and the desk shows the sum.
+import { useSyncExternalStore } from "react";
+import { check, num, obj, oneOf, type Of } from "@rustybuns/util/guard";
+import type { AmpSettings, ToAmp } from "../amp/messages.ts";
+import type { TrackAmp } from "../amp/track-amp.ts";
+import { guitarSettings } from "../guitar.ts";
+import type { ParamChange, PluginParam } from "../plugin-track.ts";
+import type { Project } from "../project.ts";
+import { pageStack, type StackDevice } from "../stack.ts";
+import type { AudioOut } from "./audio.ts";
+import type { WamRack } from "./wam.ts";
+
+/** What the desk shows for a device the page plays: a web plugin's sliders once it runs, or why it isn't playing. */
+export interface DeviceShown { params: PluginParam[]; error: string | null; starting: boolean; editor: boolean; /** It waits for this player to say its site may run code here. */ site?: string }
+
+/** The part of an amp's meter (src/amp/messages.ts FromAmp) the machine meter reads. */
+export const AmpMeter = obj({ t: oneOf(["meter"]), load: num(0, Infinity), misses: num(0, Infinity) });
+export type AmpMeter = Of<typeof AmpMeter>;
+
+/** An amp as a node of its own. */
+export interface AmpNode { node: unknown; turn(s: AmpSettings): void; stop(): void }
+export interface StackDeps {
+  web: Pick<WamRack, "start" | "stop" | "param" | "open" | "trust" | "node">;
+  amp(onMeter: (m: AmpMeter) => void): Promise<AmpNode>;
+  /** Track `t`'s sound through `nodes` in this order; none: straight into the mix again. */
+  chain(t: number, nodes: unknown[]): void;
+  /** Knobs turned in a plugin's own panel: the desk moves its sliders to match. */
+  onChanges(t: number, id: string, changes: ParamChange[]): void;
+}
+
+interface Run { t: number; id: string; key: string; slot: number; node: unknown; amp: AmpNode | null; settings: string; values: Map<number, number>; meter: AmpMeter | null }
+
+const nameOf = (t: number, id: string) => `${t}:${id}`;
+const keyOf = (d: StackDevice) => (d.kind === "amp" ? "amp" : `web:${d.plugin.path}#${d.plugin.index}`);
+const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
+/** An amp's settings in a stack; off, it is bypassed, which costs next to nothing. */
+const settingsOf = (amp: TrackAmp, on: boolean): AmpSettings => ({ ...guitarSettings(amp), bypass: !on });
+
+export class StackPump {
+  private runs = new Map<string, Run>();
+  private wired = new Map<number, string>();
+  private project: Project | null = null;
+  private nextSlot = 0;
+  private shown: ReadonlyMap<string, DeviceShown> = new Map();
+  private subs = new Set<() => void>();
+  constructor(private d: StackDeps) {}
+
+  /** Every device as the project says: started, stopped, its knobs sent on, and joined in order. */
+  sync(p: Project) {
+    this.project = p;
+    const want = new Set<string>();
+    p.tracks.forEach((track, t) => {
+      for (const d of pageStack(track)) {
+        const name = nameOf(t, d.id), run = this.runs.get(name);
+        want.add(name);
+        if (!run || run.key !== keyOf(d)) this.start(t, d);
+        else this.turn(run, d);
+      }
+    });
+    const gone = [...this.runs.values()].filter((r) => !want.has(nameOf(r.t, r.id)));
+    for (const r of gone) this.runs.delete(nameOf(r.t, r.id));
+    p.tracks.forEach((_, t) => this.join(t));
+    // out of the chain first, then gone, so nothing plays through a node that's shut
+    for (const r of gone) { this.shut(r); this.show(nameOf(r.t, r.id), null); }
+  }
+
+  /** Track `t`'s live nodes in the stack's order; nothing touched when they're the ones already joined. */
+  private join(t: number) {
+    const track = this.project?.tracks[t];
+    const runs = track ? pageStack(track).flatMap((d) => { const r = this.runs.get(nameOf(t, d.id)); return d.on && r?.node ? [r] : []; }) : [];
+    const is = runs.map((r) => r.slot).join(",");
+    if ((this.wired.get(t) ?? "") === is) return;
+    this.wired.set(t, is);
+    this.d.chain(t, runs.map((r) => r.node));
+  }
+
+  private start(t: number, d: StackDevice) {
+    const name = nameOf(t, d.id), was = this.runs.get(name);
+    const run: Run = { t, id: d.id, key: keyOf(d), slot: ++this.nextSlot, node: null, amp: null, settings: "", values: new Map(), meter: null };
+    this.runs.set(name, run);
+    if (was) { this.join(t); this.shut(was); }
+    const here = () => this.runs.get(name) === run;
+    this.show(name, { params: [], error: null, starting: true, editor: false });
+    const failed = (e: unknown) => { if (here()) this.show(name, { params: [], error: why(e), starting: false, editor: false }); };
+    if (d.kind === "amp") {
+      void this.d.amp((m) => { run.meter = m; }).then((amp) => {
+        if (!here()) return amp.stop();
+        run.amp = amp; run.node = amp.node;
+        this.ready(run, { params: [], error: null, starting: false, editor: false });
+      }).catch(failed);
+      return;
+    }
+    run.values = new Map(d.plugin.values.map((x) => [x.id, x.v]));
+    void this.d.web.start(run.slot, d.plugin).then((w) => {
+      if (!here()) return this.d.web.stop(run.slot);
+      if ("error" in w) return this.show(name, { params: [], error: w.error, starting: false, editor: false, ...(w.site ? { site: w.site } : {}) });
+      run.node = this.d.web.node(run.slot);
+      this.ready(run, { params: w.params, error: null, starting: false, editor: w.editor });
+    }).catch(failed);
+  }
+
+  /** `run` plays: what moved while it loaded is sent on, and it takes its place. */
+  private ready(run: Run, s: DeviceShown) {
+    this.show(nameOf(run.t, run.id), s);
+    const d = this.device(run.t, run.id);
+    if (d) this.turn(run, d);
+    this.join(run.t);
+  }
+
+  private device(t: number, id: string) { return this.project?.tracks[t]?.stack?.find((d) => d.id === id); }
+
+  /** What changed on a running device, sent on. */
+  private turn(run: Run, d: StackDevice) {
+    if (d.kind === "amp") {
+      if (!run.amp) return;
+      const s = settingsOf(d.amp, d.on), as = JSON.stringify(s);
+      if (as !== run.settings) { run.settings = as; run.amp.turn(s); }
+      return;
+    }
+    if (!run.node) return;
+    const name = nameOf(run.t, run.id);
+    for (const { id, v } of d.plugin.values) {
+      if (run.values.get(id) === v) continue;
+      run.values.set(id, v);
+      this.d.web.param(run.slot, id, v);
+      const s = this.shown.get(name);
+      if (s) this.show(name, { ...s, params: s.params.map((q) => (q.id === id ? { ...q, value: v } : q)) });
+    }
+  }
+
+  private shut(r: Run) { r.meter = null; if (r.amp) r.amp.stop(); else if (r.key !== "amp") this.d.web.stop(r.slot); }
+
+  /** This player says the site a plugin comes from may run code here: every one waiting on that site loads. */
+  trust(t: number, id: string) {
+    const site = this.shown.get(nameOf(t, id))?.site;
+    if (!site) return;
+    this.d.web.trust(site);
+    for (const [name, r] of [...this.runs]) {
+      const d = this.shown.get(name)?.site === site ? this.device(r.t, r.id) : undefined;
+      if (d) this.start(r.t, d);
+    }
+  }
+
+  /** Opens a plugin's own panel; a string says why it couldn't. */
+  async openEditor(t: number, id: string, title: string): Promise<string | null> {
+    const run = this.runs.get(nameOf(t, id));
+    const open = run && await this.d.web.open(run.slot, title, (changes) => {
+      if (this.runs.get(nameOf(t, id)) !== run || !changes.length) return;
+      for (const c of changes) run.values.set(c.id, c.value);
+      this.d.onChanges(t, id, changes);
+    });
+    return open ? null : "This plugin has no panel of its own; its sliders are here.";
+  }
+
+  /** The amps' share of the audio thread, 0 to 1 and past it when they can't keep up, and the samples their circuits missed. */
+  meter(): { load: number; misses: number } {
+    let load = 0, misses = 0;
+    for (const r of this.runs.values()) { load += r.meter?.load ?? 0; misses += r.meter?.misses ?? 0; }
+    return { load, misses };
+  }
+
+  /** What's joined on track `t` now, by device id in order (a probe's look at what really plays). */
+  joined(t: number): string[] {
+    const by = new Map([...this.runs.values()].map((r) => [String(r.slot), r.id]));
+    return (this.wired.get(t) ?? "").split(",").flatMap((s) => by.get(s) ?? []);
+  }
+
+  private show(name: string, s: DeviceShown | null) {
+    const next = new Map(this.shown);
+    if (s) next.set(name, s); else next.delete(name);
+    this.shown = next;
+    for (const f of this.subs) f();
+  }
+  get state(): ReadonlyMap<string, DeviceShown> { return this.shown; }
+  of(t: number, id: string): DeviceShown | undefined { return this.shown.get(nameOf(t, id)); }
+  subscribe = (f: () => void) => { this.subs.add(f); return () => { this.subs.delete(f); }; };
+}
+
+const NONE: ReadonlyMap<string, DeviceShown> = new Map();
+/** The desk drawn again when a device's sliders or its trouble change. */
+export function useStacks(pump: StackPump | null): ReadonlyMap<string, DeviceShown> {
+  return useSyncExternalStore((f) => pump?.subscribe(f) ?? (() => {}), () => pump?.state ?? NONE);
+}
+
+/** The pump on the page's audio: `a`'s engine, amps as nodes on its context (Q Amp's worklet, at `ampWorklet`), web plugins on `web`. */
+export function pageStacks(a: AudioOut, web: WamRack, ampWorklet: string, onChanges: StackDeps["onChanges"]): StackPump {
+  const { ctx } = a, wired = new Map<number, AudioNode[]>();
+  let worklet: Promise<void> | null = null;
+  return new StackPump({
+    web, onChanges,
+    async amp(onMeter) {
+      await (worklet ??= ctx.audioWorklet.addModule(ampWorklet));
+      const node = new AudioWorkletNode(ctx, "q-amp", { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 1, channelCountMode: "explicit" });
+      node.onprocessorerror = (e) => console.error("an amp in a stack stopped", e);
+      node.port.onmessage = (e: MessageEvent<unknown>) => { const m = check(AmpMeter, e.data); if (m) onMeter(m); };
+      const say = (m: ToAmp) => node.port.postMessage(m);
+      return { node, turn: (settings) => say({ t: "set", settings }), stop: () => { node.port.onmessage = null; say({ t: "stop" }); node.disconnect(); } };
+    },
+    chain(t, list) {
+      const fxIn = a.fxIn[t], fxOut = a.fxOut[t], nodes = list.filter((n) => n instanceof AudioNode), was = wired.get(t);
+      if (!fxIn || !fxOut) return;
+      if (was?.[0]) { fxIn.disconnect(was[0]); for (const n of was) n.disconnect(); }
+      // out of the engine and back into it is a loop, and the audio graph only plays a loop with a delay in it: one render quantum
+      const path = nodes.length ? [was?.[0] ?? new DelayNode(ctx, { delayTime: 0, maxDelayTime: 0.01 }), ...nodes] : [];
+      if (path.length) wired.set(t, path); else wired.delete(t);
+      path.reduce<AudioNode>((from, n) => from.connect(n), fxIn);
+      path.at(-1)?.connect(fxOut);
+      a.routeWeb(t, nodes.length > 0);
+      a.send({ t: "insert", track: t, on: nodes.length > 0 });
+    },
+  });
+}

@@ -11,6 +11,11 @@
 /** What a Durable Object's PGlite starts with, and stays at for a preview's data. */
 export const WASM_MEMORY = 64 * 1024 * 1024;
 
+/** The most envs (schemas) one person's DO holds; the next one is refused (wire.ts). WASM memory has to stay at
+ *  WASM_MEMORY: with the rest of the DO's share, its first growth (to 77 MB) can pass 128 MB. Envs of 50 tables
+ *  reach that growth at the 140th, so 100 leaves room. Numbers: README, "How many envs fit". */
+export const MAX_ENVS = 100;
+
 /** initdb's flags for the template cluster: 1 MB WAL segments instead of 16. */
 export const INITDB_PARAMS = ["--wal-segsize=1"];
 

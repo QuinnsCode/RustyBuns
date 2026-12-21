@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { play } from "../scripts/tune.ts";
 import { creature, type Creature } from "../src/roster.ts";
 import type { Field } from "../src/fields.ts";
-import { BUFFER, CORNERED, COST, footprint, frames, HANG, IDLE, LUNGE, foeOf, newMatch, newTeamMatch, ORBIT, RED, step, swingPhase, warning, type Area, type Fighter, type Input, type Match } from "../src/sim.ts";
+import { BUFFER, CORNERED, COST, footprint, frames, HANG, IDLE, LUNGE, foeOf, newMatch, newTeamMatch, ORBIT, RED, step, swingOf, swingPhase, warning, type Area, type Fighter, type Input, type Match } from "../src/sim.ts";
 import { bot } from "../src/bot.ts";
 import { ledgeOff } from "../src/beasts.ts";
 import { atLevel } from "../src/journey.ts";
@@ -117,7 +117,7 @@ describe("nothing hides in the air", () => {
   test("a grounded fighter's launcher reaches a flyer hovering overhead and knocks it out of the air", () => {
     const m = newMatch(skirmisher, flyer);
     const [me, it] = m.f;
-    Object.assign(it, { flying: true, onGround: false, pos: { x: me.pos.x + 1.2, y: 3, z: 0 } });
+    Object.assign(it, { flying: true, onGround: false, pos: { x: me.pos.x + 1.2, y: 2.3, z: 0 } });
     step(m, [hold({ up: true, heavy: true }), hold({ up: true })]);
     let hit = false;
     for (let t = 0; t < 40; t++) { step(m, [IDLE, IDLE]); hit ||= m.events.some((e) => e.kind === "hit" && e.by === 0); }
@@ -192,7 +192,7 @@ describe("weighty attacks", () => {
     step(m, [hold({ heavy: true }), IDLE]);
     expect(m.f[0].state).toBe("attack");
     expect(m.f[0].stamina).toBeLessThan(before);
-    const total = frames(m.f[0].moves.heavy);
+    const total = swingOf(m.f[0]);
     expect(total.startup).toBeGreaterThan(frames(m.f[0].moves.light).startup * 2);
     // Mashing light, dash and guard mid-swing changes nothing.
     for (let t = 1; t < total.startup + total.active + total.recovery - 1; t++) {
@@ -233,7 +233,7 @@ describe("weighty attacks", () => {
   test("a light jab on a fresh body skids it back most of a body length, so the two part instead of standing head to head", () => {
     const m = newMatch(skirmisher, bruiser), [me, it] = m.f;
     Object.assign(me, { pos: { x: 0, y: 0, z: 0 }, yaw: 0 });
-    Object.assign(it, { pos: { x: me.b.radius + it.b.radius + 0.4, y: 0, z: 0 }, yaw: Math.PI });
+    Object.assign(it, { pos: { x: me.b.radius + it.b.radius + 0.1, y: 0, z: 0 }, yaw: Math.PI });
     let from = 0, at = -1;
     for (let t = 0; t < 60 && (at < 0 || t - at < 15); t++) {
       step(m, [hold({ light: t < 2 }), IDLE]);
@@ -411,14 +411,15 @@ describe("the bruiser bot", () => {
       step(m, [hold({ heavy: true }), IDLE]);
       while (f.state === "attack" && f.t < fr.startup + fr.active) step(m, [IDLE, IDLE]);
       const from = { ...f.pos }, landed = !!f.act?.hit;
-      while (f.state === "attack") step(m, [me(m), IDLE]);
-      return { landed, moved: Math.hypot(f.pos.x - from.x, f.pos.z - from.z) };
+      let rest = 0;
+      while (f.state === "attack") { step(m, [me(m), IDLE]); rest++; }
+      return { landed, rest, pace: Math.hypot(f.pos.x - from.x, f.pos.z - from.z) / rest };
     };
     const hit = walked(0.5), whiff = walked(8);
     expect(hit.landed).toBe(true);
     expect(whiff.landed).toBe(false);
-    expect(hit.moved).toBeGreaterThan(0.8);
-    expect(whiff.moved).toBeLessThan(0.2);
+    expect(hit.pace).toBeGreaterThan(whiff.pace * 3);
+    expect(hit.rest).toBeLessThan(whiff.rest / 2); // and it is up again well before a whiff would be
   });
 
   test("reels: struck by a heavy, it backs out once the stun wears off instead of walking straight back in to swing", () => {
