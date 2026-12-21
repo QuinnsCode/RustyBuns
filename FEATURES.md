@@ -2015,6 +2015,20 @@ The next tab, **News**, has Qollab Studio news and your feed: every app, back to
 
 </details>
 
+### Host a night: answer When, Who and What on a gig poster
+
+In the Green Room, open **Event**. A poster fills in as you tap: **When** (now, tonight, Friday), **Who** (anyone, RSVP or invite only) and **What** (only artists play, a VIP jam, or everyone). Two taps make the night and open its room. Each level has its own pass to send: promoter, security, crew, artist, VIP and guest.
+
+<details><summary>More</summary>
+
+It works like a club. You open the room first. Those who work it walk in any time after, VIPs 30 minutes before the doors, guests when they open. Security can block people but can't touch the host. **What** is a desk with a fader for each instrument: slide it up and VIPs, then everyone, can play it. **Dial it in** has exact times, doors, the acts in order with their set times, and a fader for each drum. **How the night goes for** tells each level what they do before, during and after, and the event's page tells each person their own.
+
+- Changes save by themselves after the night is made. **Run it again** copies a finished one to next week.
+- The room stays open four hours from the first person let in, soundcheck included.
+- The plan is `apps/fm-daw/src/event-plan.ts`; the levels and their run sheet are in `packages/util/src/events.ts`.
+
+</details>
+
 ### Ask for help in a studio room: type a word, or pick one of two rows
 
 In a studio room, press `?` or the keyboard icon in the logo menu. You get a box to type a word in ("walk", "guitar", "speaker") and two rows: **Move around** and **Place sound equipment**. Each row opens on a little more: the first keys, then the rest; Add and the first lessons, then the harder ones. **Show everything** lists it all at once.

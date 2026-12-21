@@ -3,7 +3,7 @@
 // read or change it, a wrong shape is refused, and deleting the account takes its events with it.
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { EventList, EventMade } from "@rustybuns/util/events";
-import { bool, check, obj, opt, str } from "@rustybuns/util/guard";
+import { arr, bool, check, int, num, obj, opt, str } from "@rustybuns/util/guard";
 import { newKey } from "@rustybuns/util/token";
 import { handle } from "../src/handle.ts";
 import { asks, boot, codeIn, ORIGIN, PARK, PASSWORD } from "./kit.ts";
@@ -31,7 +31,7 @@ test("make an event, change its date, list it on the account; nobody else reads 
   const { event: wedding } = await read(await ask("POST", "/q/events", ada.token, { kind: "wedding", name: "  Ada & Cy  " }), EventMade);
   expect(wedding).toMatchObject({ kind: "wedding", name: "Ada & Cy", line: "", who: { access: "invite" }, there: { asks: ["plus-one", "food-needs", "song"] } });
   expect(wedding.guests).toMatchObject({ owner: wedding.guests.owner, ownerName: "Ada", guests: {} });
-  expect(wedding.guests.roles.map((r) => r.id)).toEqual(["promoter", "crew", "artist", "guest"]);
+  expect(wedding.guests.roles.map((r) => r.id)).toEqual(["promoter", "security", "crew", "artist", "vip", "guest"]);
 
   // When, then where: each part sent replaces that part; the rest stay.
   const set = await read(await ask("PUT", `/q/events/${wedding.id}`, ada.token, { when: { doors: JUNE - 3_600_000, start: JUNE, loadIn: JUNE - 6 * 3_600_000 }, where: { address: "The Old Mill, Leeds" } }), EventMade);
@@ -68,6 +68,23 @@ test("make an event, change its date, list it on the account; nobody else reads 
   expect(await doorOf(wedding.id, ada.token)).toEqual({ access: "invite", in: true, role: "owner" });
   expect(await doorOf(club.id)).toEqual({ access: "anyone", in: true });
   expect((await ask("GET", "/q/events/nope/door", bo.token)).status).toBe(404);
+
+  // A night with a plan of who plays what: the door gives each level its time and its channels, and a pass by role.
+  const night = obj({ access: str(10), in: bool(), role: opt(str(24)), opens: opt(num(0, 1e15)), channels: opt(arr(int(0, 11), 12)) }), at = async (token?: string) => read(await ask("GET", `/q/events/${club.id}/door`, token), night);
+  await read(await ask("PUT", `/q/events/${club.id}`, ada.token, { sound: { channels: ["guest", "artist", "vip"] } }), EventMade);
+  expect(await at(bo.token)).toEqual({ access: "anyone", in: true, opens: MAY, channels: [0] });
+  const passes = async (who: string, role: string) => ask("POST", `/q/events/${club.id}/invite`, who, { role });
+  expect((await passes(bo.token, "vip")).status).toBe(404);
+  expect((await passes(ada.token, "owner")).status).toBe(403);
+  const { code } = await read(await passes(ada.token, "vip"), obj({ code: str(40) }));
+  await call(`/e/${club.id}/join`, { form: { invite: code }, cookie: bo.cookie });
+  expect(await at(bo.token)).toEqual({ access: "anyone", in: true, role: "vip", opens: MAY - 30 * 60_000, channels: [0, 2] });
+  // Security reads the list, but never a pass that would rank them as high or higher.
+  const cy = await signUp("Cy"), sec = await read(await passes(ada.token, "security"), obj({ code: str(40) }));
+  await passes(ada.token, "promoter");
+  await call(`/e/${club.id}/join`, { form: { invite: sec.code }, cookie: cy.cookie });
+  expect(await at(cy.token)).toEqual({ access: "anyone", in: true, role: "security" });
+  expect((await read(await ask("GET", `/q/events/${club.id}`, cy.token), EventMade)).event.guests.invites.map((i) => i.role)).toEqual(["vip"]);
 
   // The owner deletes one; deleting the account takes the rest.
   expect((await ask("DELETE", `/q/events/${later.id}`, ada.token)).status).toBe(200);
