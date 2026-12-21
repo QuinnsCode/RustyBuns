@@ -13,13 +13,13 @@ import { Sockets, type RoomCtx, type RoomSocket } from "@rustybuns/util/room";
 import { TokenBucket } from "@rustybuns/util/limits";
 import { arr, bool, check, int, maybe, num, obj, oneOf, opt, raw, rec, str } from "@rustybuns/util/guard";
 import { closesAt, Session, tier as tierRow, tierNamed, type Tier } from "../../src/tiers.ts";
-import { decodeGrantClient, floorCans, voice, grant, handOn, isMuted, mute, needs, noGrants, queued, rankOf, reorder, trackOf, sanitizeGrants, type Can, type GrantClient, type Grants, type GrantServer } from "../../src/grants.ts";
+import { decodeGrantClient, floorCans, voice, grant, handOn, isMuted, leaders, MAX_GRANTED, mute, needs, noGrants, queued, rankOf, reorder, trackOf, sanitizeGrants, type Can, type GrantClient, type Grants, type GrantServer } from "../../src/grants.ts";
 import { act, guestList, GuestList, type GuestAct } from "@rustybuns/util/guests";
 import { EventDoor } from "@rustybuns/util/events";
 import { EQOSYS } from "../../src/account.ts";
 import { eqosysAt, type EqosysBinding } from "@rustybuns/util/token";
 import { EventSlot } from "../../src/lobby.ts";
-import { decodeGuestClient, eventCans, listFor, mayHere, STUDIO_ROLES, withNewPerms, type GuestServer } from "../../src/guest-list.ts";
+import { decodeGuestClient, eventCans, listFor, mayHere, nightOf, STUDIO_ROLES, withNewPerms, withSecurity, type GuestServer } from "../../src/guest-list.ts";
 import { applySpin, decodeSpinClient, leave as leaveSpin, mayDeck, noSpin, onNow, sanitizeSpin, stepUp, type Spin, type SpinOp, type SpinServer } from "../../src/spin.ts";
 import type { DeckPress, DeckSay, MixSay } from "../../src/dj/booth.ts";
 import { decodeRtcClient, type RtcClient, type RtcServer } from "../../src/guitar.ts";
@@ -59,7 +59,7 @@ const LIMITS = {
 const REFUSED: Record<Full, string> = {
   room: "this room is full", rooms: "every room is taken", closed: "the maker closed this sesh", code: "this sesh needs its code", tries: "too many wrong codes", blocked: "you can't come in here",
   rsvp: "this event lets in those who RSVPed", invite: "this event is invite only", unchecked: "the event's list couldn't be read",
-  over: "this event's time is up", busy: "the maker's other event is open",
+  over: "this event's time is up", busy: "the maker's other event is open", early: "the doors aren't open yet",
   time: "this room's time is up", day: "today's practice rooms are used",
 };
 /** The Lobby's answer to a room checking in: no, with why and the cap it met when a tier turned it away (src/tiers.ts). */
@@ -121,7 +121,7 @@ export interface WorldEnv {
 type DeckHeld = { peer: number; who: string | undefined; name: string; playing: boolean };
 /** `invite`: the code the page brought on ?invite=, run as a join once its hello names the person. `tab`: the hash of the
  *  page's own name for itself, when it sent one: a reconnect with the same name gets its peer number back. */
-type Seat = { userId: string; peer: number; room: string; host: boolean; me?: string; invite?: string; tab?: string; /** What they last said they plugged in is their mic. */ mic?: boolean; /** Their role on the room's event, as its door said. */ role?: string; /** The track their page has selected (src/presence.ts). */ on?: number | null };
+type Seat = { userId: string; peer: number; room: string; host: boolean; me?: string; invite?: string; tab?: string; /** What they last said they plugged in is their mic. */ mic?: boolean; /** The channels their level plays at the room's event, when its door named them. */ tracks?: number[]; /** Their role on the room's event, as its door said. */ role?: string; /** The track their page has selected (src/presence.ts). */ on?: number | null };
 /** An invite code as a page brings it. */
 const INVITE = /^[A-Za-z0-9_-]{4,40}$/;
 /** An invite's code: random and too long to guess. */
@@ -259,6 +259,15 @@ export default class World {
     const stale = tab ? this.sockets.open().filter((w) => this.sockets.who(w)?.tab === tab) : [];
     // before anyone claims it: a reset sesh gets its maker and floor back along with the groove
     if (!this.project && this.bucket && room) await this.restore(this.bucket, room);
+    // an event's night (guest-list.ts nightRoom): the room is the event's, so only the event's owner opens it, from any
+    // browser they're signed in on; anyone else waits till they have
+    const night = nightOf(room), token = request.headers.get("X-Eqosys-Token");
+    const knock = night && !(hash && hash === this.host) ? await this.eventDoor(night, token) : null;
+    if (knock) {
+      const owner = !!hash && knock.role === "owner";
+      if (!this.host && !owner) return this.refuse(userId, knock.why ?? "early");
+      if (owner) { this.host = hash; this.backupDirty = true; await this.ctx.storage.put("host", hash); }
+    }
     if (hash && !this.host) { this.host = hash; this.backupDirty = true; await this.ctx.storage.put("host", hash); }
     const host = !!hash && hash === this.host;
     if (this.floor === "closed" && !host) return this.refuse(userId, "closed");
@@ -271,20 +280,20 @@ export default class World {
     const locked = !host && room ? await this.locked(room, request) : null;
     if (locked) return this.refuse(userId, locked);
     // an event's room: the maker's page names the event, and everyone else comes in only if the event lets them (#6428)
-    const event = new URL(request.url).searchParams.get("event") ?? "";
+    const event = night ?? new URL(request.url).searchParams.get("event") ?? "";
     if (host && room && EVENT.test(event) && event !== this.event) {
       this.event = event; this.backupDirty = true; await this.ctx.storage.put("event", event);
       await this.setUntil(0);
       // an event's guests come to watch: they speak and listen until the leader grants more (or sets the floor free)
       if (this.floor === "free") { this.floor = "held"; await this.ctx.storage.put("floor", this.floor); }
     }
-    const token = request.headers.get("X-Eqosys-Token");
     if (host && this.event) {
       const by = token ? `u:${userId}`.slice(0, 80) : this.by || `k:${hash}`;
       if (by !== this.by) { this.by = by; await this.ctx.storage.put("eventBy", by); }
     }
-    const door = !host && room && this.event ? await this.eventDoor(this.event, token) : null;
+    const door = !host && room && this.event ? knock ?? await this.eventDoor(this.event, token) : null;
     if (door?.why) return this.refuse(userId, door.why);
+    if (night && door?.opens && Date.now() < door.opens) return this.refuse(userId, "early", Math.ceil((door.opens - Date.now()) / 60_000));
     // online, a room that isn't an event's opens in the tier of whoever walks into it empty, and stays in it until its
     // last one leaves or its time is up (src/tiers.ts). An event's room has no tier, so anyone the event lets in walks
     // in; its maker opening it signed out still gets a guest's, or naming an event would be the way round the guest tier.
@@ -311,7 +320,7 @@ export default class World {
     if (room && room !== this.room) { this.room = room; await this.ctx.storage.put("room", room); }
     const invite = new URL(request.url).searchParams.get("invite") ?? "";
     const peer = this.peerFor(tab);
-    const { server, response } = this.sockets.upgrade({ userId, peer, room, host, ...(INVITE.test(invite) ? { invite } : {}), ...(tab ? { tab } : {}), ...(door?.role ? { role: door.role } : {}) });
+    const { server, response } = this.sockets.upgrade({ userId, peer, room, host, ...(INVITE.test(invite) ? { invite } : {}), ...(tab ? { tab } : {}), ...(door?.role ? { role: door.role } : {}), ...(door?.tracks ? { tracks: door.tracks } : {}) });
     // back within the grace: nobody heard it go, so nothing is said now; its old socket closes without a word
     const back = this.leaving.get(peer);
     if (back) { clearTimeout(back.timer); this.leaving.delete(peer); }
@@ -419,17 +428,18 @@ export default class World {
 
   /**
    * An event's door: eqosys says who the event lets in and whether this is one of them (GET /q/events/<id>/door, with the
-   * guest's own token, X-Eqosys-Token from the Worker). No `why` is come in, as the `role` eqosys names; an event that's
+   * guest's own token, X-Eqosys-Token from the Worker). No `why` is come in, as the `role` eqosys names (a guest when it
+   * names none), from when its level may (`opens`) and with the channels it plays (`tracks`); an event that's
    * `gone` lets everyone in (its room stays a room).
    * eqosys out of reach shuts the door rather than opening an invite-only event to anyone.
    */
-  private async eventDoor(id: string, token: string | null): Promise<{ why?: Full; role?: string; gone?: boolean }> {
+  private async eventDoor(id: string, token: string | null): Promise<{ why?: Full; role?: string; gone?: boolean; opens?: number | undefined; tracks?: number[] | undefined }> {
     const { eqosys, get = fetch } = this.eqosys;
     const r = await get(`${eqosys}/q/events/${encodeURIComponent(id)}/door`,{ headers: token ? { authorization: `Bearer ${token}` } : {} }).catch(() => null);
     if (r?.status === 404) { await this.setUntil(0); return { gone: true }; }
     const d = r?.ok ? check(EventDoor, await r.json().catch(() => null)) : null;
     if (!d) return { why: "unchecked" };
-    return d.in ? { role: d.role } : { why: d.access === "anyone" ? "blocked" : d.access };
+    return d.in ? { role: d.role ?? "guest", opens: d.opens, tracks: d.channels } : { why: d.access === "anyone" ? "blocked" : d.access };
   }
 
   /** Why the Lobby won't let one more guest into this room's event now, or null: then `until` is when it ends. */
@@ -861,9 +871,7 @@ export default class World {
       // someone new is in: everyone's strip lists them
       this.broadcast(this.tracksOnMsg());
       await this.helloGuests(ws, seat, me);
-      // an event's artist or crew walks in with their role's grant, unless the leader or the room's list has had a say
-      const cans = seat.role && !seat.host && this.host && !this.guests?.guests[me] && !this.grants.who[me] ? eventCans(seat.role, this.floor) : null;
-      if (cans) await this.setGrants(grant(this.grants, me, cans));
+      await this.seatEvent(seat, me);
     } else {
       if (m.t === "say") {
         if (!this.may(seat, "speak")) return;
@@ -896,6 +904,8 @@ export default class World {
         try { ws.close(CLOSE_FULL, "the maker closed this sesh"); } catch { /* closing */ }
       } else this.sockets.send(ws, { t: "floor", state, host: seat.host });
     }
+    // held after a free spell: the event's people who came in meanwhile get what their level plays
+    if (state === "held") for (const ws of this.sockets.open()) { const seat = this.sockets.who(ws); if (seat?.me) await this.seatEvent(seat, seat.me); }
     this.broadcastPeers();
   }
 
@@ -903,6 +913,28 @@ export default class World {
   private may(seat: Seat | null | undefined, can: Can | null, track?: number): boolean {
     if (!seat?.peer) return false;
     return can === null || mayHere(this.guests, this.grants, this.floor, seat.me, seat.host, can, track);
+  }
+
+  /** What someone's role on the event gives them here, unless the leader or the room's list has had a say: security goes on
+   *  the room's list, artists and crew get their grant, and a guest or a VIP the channels their level plays. */
+  private async seatEvent(seat: Seat, me: string) {
+    if (!seat.role || seat.host || !this.host) return;
+    if (this.guests) {
+      const l = withSecurity(this.guests, me, this.chat.names[me] || "Someone", seat.role, Date.now());
+      if (l !== this.guests) await this.setGuests(l);
+    }
+    if (this.guests?.guests[me] || this.grants.who[me]) return;
+    const cans = eventCans(seat.role, this.floor), some = seat.tracks?.length && this.floor !== "free" ? seat.tracks : null;
+    if (!cans && !some) return;
+    await this.setGrants(grant(this.withSpace(), me, cans ?? ["speak"], some ?? undefined));
+  }
+  /** The grants with room for one more: a full list forgets a gone guest's channels, which they walk back in with. */
+  private withSpace(): Grants {
+    const ids = Object.keys(this.grants.who);
+    if (ids.length < MAX_GRANTED) return this.grants;
+    const here = new Set(this.sockets.open().map((w) => this.sockets.who(w)?.me));
+    const gone = ids.find((id) => !here.has(id) && this.grants.tracks?.[id] && this.grants.who[id]?.join() === "speak");
+    return gone ? grant(this.grants, gone, null) : this.grants;
   }
 
   /**
@@ -925,6 +957,8 @@ export default class World {
     const seat = this.sockets.who(ws), me = seat?.me;
     if (!seat?.peer || !me) return;
     if (!this.guests) { this.sockets.send(ws, { t: "guest-said", ok: false, why: "This sesh has no maker yet." }); return; }
+    // whoever leads by a grant isn't on the list, so the list's ranks don't cover them: only another leader blocks one
+    if (a.t === "block" && leaders(this.grants).includes(a.who) && !this.may(seat, "lead")) { this.sockets.send(ws, { t: "guest-said", ok: false, why: "They run this room." }); return; }
     const r = act(this.guests, me, a, Date.now(), a.t === "invite" ? inviteCode() : "");
     if (!r.ok) { this.sockets.send(ws, { t: "guest-said", ok: false, why: r.why }); return; }
     await this.setGuests(r.list);

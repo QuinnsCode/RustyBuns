@@ -198,7 +198,7 @@ if (import.meta.main) {
       const rows = await each(n, { rust }), off = rows.filter((r) => r.wins < 0.4 || r.wins > 0.6).length;
       console.log(`round ${round}: ${off} off target, spread ${pct(Math.min(...rows.map((r) => r.wins)))}-${pct(Math.max(...rows.map((r) => r.wins)))}`);
       // A nudge, not a jump: halfway in log space toward what would make it even, the same seeds next round.
-      for (const { c, wins } of rows) c.edge = Math.round(clamp(c.edge * (0.5 / clamp(wins, 0.05, 0.95)) ** 0.5, 0.4, 2.5) * 1000) / 1000;
+      for (const { c, wins } of rows) c.edge = Math.round(clamp(c.edge * (0.5 / clamp(wins, 0.05, 0.95)) ** 0.5, 0.4, 3) * 1000) / 1000;
     }
     await Bun.write(join(import.meta.dir, "../src/balance.json"), JSON.stringify(Object.fromEntries(ROSTER.map((c) => [c.id, c.edge])), null, 1) + "\n");
     console.log("wrote src/balance.json");

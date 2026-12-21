@@ -1,0 +1,154 @@
+{
+  "region": "pacific-northwest-rainforest",
+  "title": "Big feet, going uphill",
+  "open": "The prints are eighteen inches long. That is not news here. What is news is that this year they all go the same way.",
+  "answers": {
+    "what": [
+      {
+        "id": "ape",
+        "text": "A great hairy walker, eight feet high and shy"
+      },
+      {
+        "id": "boots",
+        "text": "A man with carved wooden feet and a free weekend"
+      },
+      {
+        "id": "stump",
+        "text": "A burned stump, and a hopeful person"
+      }
+    ],
+    "when": [
+      {
+        "id": "night",
+        "text": "At night, in the rain"
+      },
+      {
+        "id": "shutter",
+        "text": "Whenever a camera is out of film"
+      },
+      {
+        "id": "noon",
+        "text": "Midday, down on the creek bed"
+      }
+    ],
+    "where": [
+      {
+        "id": "ridge",
+        "text": "The ridge over the whole coast",
+        "k": 11
+      },
+      {
+        "id": "creek",
+        "text": "The sandbar at Bluff Creek",
+        "k": 6
+      },
+      {
+        "id": "crater",
+        "text": "The island in Crater Lake",
+        "k": 9
+      }
+    ]
+  },
+  "truth": {
+    "what": "ape",
+    "when": "night",
+    "where": "ridge"
+  },
+  "hour": 21,
+  "clues": [
+    {
+      "id": "wood",
+      "at": "town:4:1:clerk",
+      "who": "Bait seller",
+      "line": "My uncle had the feet. Carved alder. He'd stamp about on a Saturday and read about himself on the Monday.",
+      "says": "boots",
+      "note": "Every family has one uncle. Every family should count its feet."
+    },
+    {
+      "id": "depth",
+      "at": "trail:4:2",
+      "time": "day",
+      "who": "A cast somebody left behind",
+      "line": "Plaster, eighteen inches. The toes grip. Beside it, the caster's own boot, half as deep. Written on the back: 800 lb, and it stepped OVER the log.",
+      "says": "ape",
+      "strikes": [
+        "boots"
+      ],
+      "note": "Eight hundred pounds. The uncle would have needed a sandwich."
+    },
+    {
+      "id": "stump",
+      "at": "city:4:doctor",
+      "or": "town:4:1:witness",
+      "who": "Someone who has seen a lot of stumps",
+      "line": "I am a sceptic. I have photographed two hundred and six stumps. The two hundred and seventh got up.",
+      "says": "ape",
+      "strikes": [
+        "stump"
+      ],
+      "note": "This is the best witness we will ever have. Two hundred and six."
+    },
+    {
+      "id": "film",
+      "at": "town:4:6:cook",
+      "who": "Chowder cook",
+      "line": "It knows when you're out of film. My nephew's sure of it. He's had eleven chances.",
+      "says": "shutter",
+      "note": "The nephew leaves the cap on."
+    },
+    {
+      "id": "trap",
+      "at": "city:4:kid",
+      "or": "town:4:6:clerk",
+      "time": "day",
+      "who": "Someone with a trail camera",
+      "line": "My camera had lots of film. A whole summer. Every picture's at night and every picture's raining and they're ALL of its back. It's always walking away. Going up.",
+      "says": "night",
+      "strikes": [
+        "shutter",
+        "noon"
+      ],
+      "note": "Always walking away. I felt that."
+    },
+    {
+      "id": "sandbar",
+      "at": "trail:4:6",
+      "who": "A surveyor's stake at the creek",
+      "line": "Watched here thirty nights. It crosses. It does not stop. It is always carrying something.",
+      "says": "ridge",
+      "strikes": [
+        "creek"
+      ],
+      "note": "Carrying something. Well now. Carrying what."
+    },
+    {
+      "id": "boat",
+      "at": "town:4:6:manager",
+      "who": "Ferry agent",
+      "line": "There's an island in that crater. Nobody goes. So that's where I'd be.",
+      "says": "crater",
+      "note": "This is not evidence. This is a man who needs a holiday."
+    },
+    {
+      "id": "rim",
+      "at": "cave:4",
+      "who": "A ranger on the tape",
+      "line": "Checked the crater island. No prints, no dung, no bed. But from the rim you can see the coast ridge, and there is a wall on it now. Dry stone. It was not there in spring.",
+      "says": "ridge",
+      "strikes": [
+        "crater"
+      ],
+      "note": "It is building something. I would like to know who asked it to."
+    }
+  ],
+  "solved": "It is real, it is shy, it weighs eight hundred pounds, and on wet nights it is up on the ridge. It has a job up there. Be polite, and be ready.",
+  "thread": "The stones it carries uphill are for a wall, chest high to it, a mile long already, and it faces the sea. You do not build a wall that size against people.",
+  "day": [
+    "You are wet and you do not know {missing}. One of those can be fixed by talking to somebody.",
+    "They know {missing} in town. They will also try to sell you a mug. Buy the mug."
+  ],
+  "dusk": [
+    "It is dark and it is raining and you do not know {missing}. My pages curl, you know. In case you care.",
+    "You do not know {missing}. Do not follow footprints uphill in the dark. I have read that story. I have been that story."
+  ]
+}

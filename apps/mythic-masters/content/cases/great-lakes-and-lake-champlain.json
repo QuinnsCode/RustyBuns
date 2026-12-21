@@ -1,0 +1,152 @@
+{
+  "region": "great-lakes-and-lake-champlain",
+  "title": "Something under the ferry",
+  "open": "The ferry stopped twice this month in open water with the engine running. The company says weeds.",
+  "answers": {
+    "what": [
+      {
+        "id": "champ",
+        "text": "A long neck, a hump, and a body like an upturned boat"
+      },
+      {
+        "id": "sturgeon",
+        "text": "A sturgeon older than the ferry"
+      },
+      {
+        "id": "log",
+        "text": "A waterlogged pine that rolls in the wake"
+      }
+    ],
+    "when": [
+      {
+        "id": "bell",
+        "text": "After midnight, when the water is flat"
+      },
+      {
+        "id": "morning",
+        "text": "Early, in the mist off the fields"
+      },
+      {
+        "id": "regatta",
+        "text": "On race days, for the noise"
+      }
+    ],
+    "where": [
+      {
+        "id": "deepwater",
+        "text": "The deep water off the breakwater, at Champ's end of the lake",
+        "k": 11
+      },
+      {
+        "id": "wrecks",
+        "text": "The wrecks under Valcour Island",
+        "k": 10
+      },
+      {
+        "id": "falls",
+        "text": "The pool under the falls",
+        "k": 0
+      }
+    ]
+  },
+  "truth": {
+    "what": "champ",
+    "when": "bell",
+    "where": "deepwater"
+  },
+  "hour": 1,
+  "clues": [
+    {
+      "id": "log",
+      "at": "town:5:1:clerk",
+      "who": "Tackle shop owner",
+      "line": "It's a log. Winter sinks it, spring gas lifts it, tourists scream at it. I sell the film.",
+      "says": "log",
+      "note": "This one is happy. Leave this one be."
+    },
+    {
+      "id": "wake",
+      "at": "trail:5:3",
+      "who": "A lake chart, left on a wall",
+      "line": "Somebody drew its path by hand for a whole summer. It goes against the wind. It goes round the buoys. On the ninth of August it stops, and goes round a swimmer, and leaves.",
+      "says": "champ",
+      "strikes": [
+        "log"
+      ],
+      "note": "Logs do not go round people. That was kindly done, whatever it is."
+    },
+    {
+      "id": "fish",
+      "at": "town:5:1:cook",
+      "who": "Lighthouse keeper",
+      "line": "Sturgeon get to seven feet and a hundred and fifty years. My money is on a grudge with fins.",
+      "says": "sturgeon",
+      "note": "A hundred and fifty years. Barely a chapter."
+    },
+    {
+      "id": "net",
+      "at": "city:5:fisher",
+      "or": "town:5:6:clerk",
+      "time": "day",
+      "who": "Someone who pulled the net",
+      "line": "It took the net and it gave it back. Folded. You show me the sturgeon that folds.",
+      "says": "champ",
+      "strikes": [
+        "sturgeon"
+      ],
+      "note": "Folded. I am not crying, I am foxed at the edges."
+    },
+    {
+      "id": "divers",
+      "at": "city:5:doctor",
+      "or": "town:5:6:cook",
+      "who": "Someone who dives",
+      "line": "I have been down on every wreck at Valcour. There are guns, there are plates, there are eels. It has never slept there. The silt has not been pressed.",
+      "strikes": [
+        "wrecks"
+      ],
+      "note": "They checked the silt. Hire this person."
+    },
+    {
+      "id": "pool",
+      "at": "trail:5:0",
+      "time": "day",
+      "who": "A brass plate by the railing",
+      "line": "THE POOL WAS DRAINED IN 1969 AND WALKED ACROSS. Under it somebody has scratched: found two dimes.",
+      "strikes": [
+        "falls"
+      ],
+      "note": "They did turn off the falls once. People will do anything to avoid asking a book."
+    },
+    {
+      "id": "regatta",
+      "at": "town:5:6:manager",
+      "who": "Boat builder",
+      "line": "It loves a race. Hears the guns, comes up for a look.",
+      "says": "regatta",
+      "note": "He built three of the boats. He would say that."
+    },
+    {
+      "id": "watch",
+      "at": "cave:5",
+      "who": "A keeper's log on the tape",
+      "line": "Forty years on the light. Never on a race day. Never in the morning mist. Always one, two o'clock, flat calm, and always a minute after the bell buoy rings with no wind to ring it.",
+      "says": "bell",
+      "strikes": [
+        "regatta",
+        "morning"
+      ],
+      "note": "What rang the bell. Nobody ever asks what rang the bell."
+    }
+  ],
+  "solved": "A neck, a hump, a kind heart and very large teeth. It comes up in the flat calm after midnight, in the deep water at its own end of the lake. Bring something that swims. Do not bring a net.",
+  "thread": "It comes up to get away from the bottom. The bell buoy rings from below, on the same low note as the sand in the pines, and each time it rings Champ takes the shallows and stays there until light.",
+  "day": [
+    "The lake is large and you do not know {missing}. Try the harbour. Harbours leak.",
+    "You have not learned {missing}. Somebody on a dock has been waiting for years to tell you."
+  ],
+  "dusk": [
+    "The water has gone flat. You do not know {missing}. Stand back from the edge. Further. Thank you.",
+    "I am made of paper and you are walking me round a lake in the dark. Find out {missing}."
+  ]
+}

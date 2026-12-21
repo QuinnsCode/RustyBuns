@@ -1,0 +1,163 @@
+{
+  "region": "appalachian-hollows",
+  "title": "Red eyes by the river",
+  "open": "In the river country people saw a grey winged shape with red eyes for thirteen months, and then they stopped. Now somebody has seen it again.",
+  "answers": {
+    "what": [
+      {
+        "id": "moth",
+        "text": "A man-high grey thing with folded wings and eyes that burn red"
+      },
+      {
+        "id": "owl",
+        "text": "A barn owl in a headlight"
+      },
+      {
+        "id": "balloon",
+        "text": "Something the old munitions plant let go of"
+      }
+    ],
+    "when": [
+      {
+        "id": "late",
+        "text": "In the small hours, when the river fogs"
+      },
+      {
+        "id": "dusk",
+        "text": "Right at sundown, with the swallows"
+      },
+      {
+        "id": "full",
+        "text": "Only under a full moon"
+      }
+    ],
+    "where": [
+      {
+        "id": "point",
+        "text": "The river bank at Point Pleasant",
+        "k": 11
+      },
+      {
+        "id": "igloos",
+        "text": "The concrete igloos at McClintic",
+        "k": 9
+      },
+      {
+        "id": "dish",
+        "text": "The big quiet dish at Green Bank",
+        "k": 5
+      }
+    ]
+  },
+  "truth": {
+    "what": "moth",
+    "when": "late",
+    "where": "point"
+  },
+  "hour": 2,
+  "clues": [
+    {
+      "id": "owl",
+      "at": "town:2:1:clerk",
+      "who": "Store clerk",
+      "line": "Barn owl. White face, eyes shine red in your headlights. Goes right over your hood and you lose five years.",
+      "says": "owl",
+      "note": "A sensible person. They are no use to us."
+    },
+    {
+      "id": "height",
+      "at": "city:2:doctor",
+      "or": "town:2:1:witness",
+      "who": "Someone who measured",
+      "line": "It stood by the road sign and its head was level with the top of it. I went back with a tape. Six foot eleven. There is no owl.",
+      "says": "moth",
+      "strikes": [
+        "owl"
+      ],
+      "note": "They went back with a tape measure. I like them."
+    },
+    {
+      "id": "listening",
+      "at": "trail:2:5",
+      "time": "night",
+      "who": "A logbook page, blown against the fence",
+      "line": "Engineer on shift: nothing on the dish, nothing near the dish. In eleven years the only thing that has come here at night is a raccoon.",
+      "strikes": [
+        "dish"
+      ],
+      "note": "Eleven years with one raccoon. That is a marriage."
+    },
+    {
+      "id": "plant",
+      "at": "town:2:6:cook",
+      "who": "Union steward",
+      "line": "That plant made powder in the war and nobody wrote down what went in the ponds. You ask me, it leaked and grew legs.",
+      "says": "balloon",
+      "note": "People do love a chemical."
+    },
+    {
+      "id": "igloo",
+      "at": "trail:2:9",
+      "time": "day",
+      "who": "Chalk on an igloo door",
+      "line": "Rows of dates, one for each night someone kept watch in here. At the bottom: IT DOES NOT LIVE HERE. IT ONLY LOOKS IN.",
+      "says": "point",
+      "strikes": [
+        "igloos",
+        "balloon"
+      ],
+      "note": "It only looks in. That is worse. You see why that is worse."
+    },
+    {
+      "id": "swallows",
+      "at": "city:2:fisher",
+      "or": "town:2:6:clerk",
+      "time": "day",
+      "who": "Someone who fishes the river",
+      "line": "I pack up at sundown every night of my life. Never seen it. My brother stays for the fog, two, three in the morning. He's seen it nine times and he doesn't fish any more.",
+      "says": "late",
+      "strikes": [
+        "dusk"
+      ],
+      "note": "Tell the brother I said good evening."
+    },
+    {
+      "id": "almanac",
+      "at": "town:2:6:manager",
+      "or": "city:2:editor",
+      "who": "Landlady",
+      "line": "I keep an almanac by the bed. Every night a lodger came in white as milk, I put a cross. New moon, half moon, no moon. It doesn't care about the moon.",
+      "strikes": [
+        "full"
+      ],
+      "note": "She charges for breakfast, but the crosses are free."
+    },
+    {
+      "id": "face",
+      "at": "cave:2",
+      "who": "A miner's voice on the tape",
+      "line": "It never chased us. It stood at the top of the cut and looked at the hill behind us. We looked too. We should have gone home when it looked.",
+      "says": "moth",
+      "note": "It was not looking at them. Remember that."
+    }
+  ],
+  "solved": "It is as tall as a door, it comes with the river fog in the small hours, and it stands at Point Pleasant. People there lost a great deal. Walk softly, and take your hat off to them.",
+  "thread": "Every sighting is a day or two ahead of something bad, and it never once turned toward the people. It faced north. Each time, it was looking at the same piece of sky over the timber country.",
+  "day": [
+    "You still owe me {missing}. The hollows are full of porches. Porches are full of people.",
+    "Ask about {missing}. Ask twice. The first answer up here is always an owl."
+  ],
+  "dusk": [
+    "The fog is coming up and you do not know {missing}. Stay by the lights. That is advice, not concern.",
+    "It is dark. You do not know {missing}. One of us is going to be very calm about this."
+  ],
+  "range": {
+    "creature": "wampus-cat",
+    "k": 6,
+    "reach": 2600,
+    "cold": "Cold ground. The dogs are asleep and the deer do not look up. The cat has not been here.",
+    "cool": "Cool ground. One claw mark, high on a laurel, grown over. It passed here once, in no hurry.",
+    "warm": "Warm ground. The laurel is pressed flat and there is a smell like a wet penny. It slept here.",
+    "hot": "Hot ground. Nothing sings. If you can smell it, it finished smelling you a while ago."
+  }
+}

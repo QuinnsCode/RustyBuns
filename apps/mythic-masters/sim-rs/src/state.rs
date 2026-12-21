@@ -135,6 +135,15 @@ pub fn walk(m: &Match, h: &mut impl Sink) {
                 h.num(*who as f64);
                 h.num(*speed);
             }
+            Event::Perfect { who, on, guard, at } => {
+                h.num(6.0);
+                h.num(*who as f64);
+                h.num(*on as f64);
+                h.flag(*guard);
+                h.num(at.x);
+                h.num(at.y);
+                h.num(at.z);
+            }
             Event::Clipped { who } => {
                 h.num(3.0);
                 h.num(*who as f64);
@@ -180,6 +189,7 @@ pub fn walk_fighter(m: &Match, f: &Fighter, h: &mut impl Sink) {
     }
     h.flag(f.fresh);
     h.num(f.drop);
+    h.num(f.open);
     h.num(f.team as f64);
     h.flag(f.down);
     let k = &f.marks;
@@ -200,6 +210,8 @@ pub fn walk_fighter(m: &Match, f: &Fighter, h: &mut impl Sink) {
             h.num(a.mv.slot as u32 as f64);
             h.flag(a.hit);
             h.flag(a.dive);
+            h.flag(a.clean);
+            h.num(a.ate);
             h.flag(a.tired);
             match a.aim {
                 Some(aim) => {
@@ -266,7 +278,7 @@ pub fn load_fighter(m: &mut Match, side: usize, s: &[f64]) -> Result<(), String>
     let buf_left = r.num()?;
     let hop = r.flag()?;
     let (ring, spin, orbit, bearing, red, hurt, heat) = (r.num()?, r.num()?, r.num()?, r.num()?, r.num()?, r.num()?, r.num()?);
-    let (fresh, drop) = (r.flag()?, r.num()?);
+    let (fresh, drop, open) = (r.flag()?, r.num()?, r.num()?);
     let team = r.index(2, "team")?.ok_or("fighter: team")?;
     let down = r.flag()?;
     let (dot, dot_per) = (r.num()?, r.num()?);
@@ -284,7 +296,7 @@ pub fn load_fighter(m: &mut Match, side: usize, s: &[f64]) -> Result<(), String>
         None => None,
         Some(slot) => {
             let mv = *m.f[side].mv(SLOTS[slot]);
-            let (hit, dive, tired) = (r.flag()?, r.flag()?, r.flag()?);
+            let (hit, dive, clean, ate, tired) = (r.flag()?, r.flag()?, r.flag()?, r.num()?, r.flag()?);
             let aim = if r.flag()? {
                 Some(Aim {
                     yaw: r.num()?,
@@ -310,6 +322,8 @@ pub fn load_fighter(m: &mut Match, side: usize, s: &[f64]) -> Result<(), String>
                 mv,
                 hit,
                 dive,
+                clean,
+                ate,
                 tired,
                 aim,
                 key,
@@ -331,6 +345,7 @@ pub fn load_fighter(m: &mut Match, side: usize, s: &[f64]) -> Result<(), String>
     (f.team, f.down) = (team, down);
     (f.ring, f.spin, f.orbit, f.bearing, f.red, f.hurt, f.fresh, f.drop) = (ring, spin, orbit, bearing, red, hurt, fresh, drop);
     f.heat = heat;
+    f.open = open;
     f.marks = Marks {
         dot,
         dot_per,

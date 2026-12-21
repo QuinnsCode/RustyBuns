@@ -5,6 +5,7 @@ import { playerId } from "../desk.ts";
 import { guitarTrack } from "../guitar.ts";
 import { trackId } from "../mixer.ts";
 import type { Project } from "../project.ts";
+import { webPlugins } from "../stack.ts";
 import { trackFor } from "./jam.ts";
 import type { Spot, SpotKind } from "./room.ts";
 
@@ -60,7 +61,7 @@ export function sourceChannels(id: SourceId, p: Project, spots: readonly Spot[],
     }
     case "piano": return tracks([sourceTrack("piano", p, spots)]);
     case "drums": return tracks(every((t) => t.kind === "drum"));
-    case "plugins": return tracks(every((t) => !!t.plugin || !!t.insert));
+    case "plugins": return tracks(every((t) => webPlugins(t).length > 0));
     case "console": return [];
   }
 }

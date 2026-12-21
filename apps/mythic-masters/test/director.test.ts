@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { abduction, arrival, Director, faceoff, FACEOFF, freeze, HOVER, introClock, PINES, SCENES, trail } from "../src/director.ts";
+import { abduction, arrival, Director, faceoff, FACEOFF, freeze, introClock, PINES, SCENES, trail } from "../src/director.ts";
 import { identified, intro, type Subject } from "../src/casefile.ts";
 import INTRO from "../content/intro.json";
 /** A line of content/intro.json as the caption shows it, whatever the writer made it say. */
@@ -22,7 +22,7 @@ const wampus: Subject = { id: "wampus-cat", name: "Wampus Cat", sub: "Keeper of 
 
 describe("the director", () => {
   test("the intro's lines, however long the writer made them in content/intro.json, each stay up long enough to read", () => {
-    const s = abduction({ x: 0, y: 0, z: 0 });
+    const s = abduction();
     s.lines.forEach(([t, line], i) => {
       const until = s.lines[i + 1]?.[0] ?? s.seconds;
       expect(until - t).toBeGreaterThanOrEqual(line.slice(line.indexOf(":") + 1).trim().length / 15);
@@ -31,7 +31,7 @@ describe("the director", () => {
 
   test("a new journey: you come to twice, the greys go up the beam, a standoff waits its turn, then a freeze frame", () => {
     const d = new Director();
-    d.play(abduction(at));
+    d.play(abduction());
     // A keeper walked into mid-scene waits behind it.
     d.play(intro({ ...wampus, known: "known" }, at, 1.2, 0));
     // Strapped in the saucer: your eyes open on the room, blurry, and the greys panic.
@@ -46,19 +46,16 @@ describe("the director", () => {
     // Put back under: the lids close.
     run(d, real(12.5) - real(5));
     expect(d.stage.pov!.lids).toBeLessThan(0.05);
-    // On your back in the pines: the camera on the ground looking up, the greys over you, the saucer waiting.
+    // On your back in the pines: your eyes open again, and the saucer has its beam down for them.
     const pines = run(d, real(33) - real(12.5));
     expect(PINES).toBeLessThan(33);
     expect(d.stage.pov).toMatchObject({ where: "pines" });
-    expect(d.stage.pov!.figures).toBeGreaterThan(0.9);
-    expect(d.stage.shot!.from.y).toBeLessThan(at.y + 0.5);
-    expect(d.stage.shot!.at.y).toBeGreaterThan(at.y + 10);
-    expect(d.stage.saucer!.y).toBeGreaterThan(at.y + HOVER - 1);
+    expect(d.stage.pov!.lids).toBeGreaterThan(0.9);
+    expect(d.stage.saucer!.beam).toBeGreaterThan(0.9);
     expect(pines.some((l) => l.includes(heard(INTRO.inThePines[0]!.say)))).toBe(true);
     // Called home: up the beam they go.
     run(d, real(34.5) - real(33));
-    expect(d.stage.saucer!.beam).toBeGreaterThan(0.9);
-    expect(d.stage.pov!.up).toBeGreaterThan(0);
+    expect(d.stage.pov!.up).toBeGreaterThan(0.5);
     const said = run(d, seconds - real(34.5) - 0.1);
     expect(said.some((l) => l.startsWith("Book:"))).toBe(true);
     run(d, 0.2);

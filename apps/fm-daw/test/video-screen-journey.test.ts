@@ -43,7 +43,7 @@ test.skipIf(!hasChrome)("a Video screen plays the same video at the same second 
     await a.until("the menu open", "qjam.screen().menu");
     await a.page(`document.querySelector('.qs-tile[data-tile="add"]').click()`);
     await a.until("the Add panel", "qjam.added().panel");
-    await a.page(`document.querySelector('[data-add="video-screen"] button').click()`);
+    await a.page(`document.querySelector('[data-add="video-screen"] .qs-shop-plus').click()`);
     await a.until("the screen in the room", `qjam.added().added.some((x) => x.id === "video-screen")`);
     await a.page(`document.querySelector("#qs-add .qs-add-close").click()`);
     const scr = (await a.page<{ added: Added[] }>("qjam.added()")).added.find((x) => x.id === "video-screen")!;
