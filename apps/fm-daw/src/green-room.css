@@ -72,7 +72,7 @@
 #green.icons .gr-sec.shut ul { display: block; }
 #green.icons .gr-sec .app { justify-content: center; padding: 0; }
 #green.icons .gr-foot { flex-direction: column; align-items: center; }
-/* a phone: Home's plates hold every app, so the column gives its room away */
+/* a phone: News's plates hold every app, so the column gives its room away */
 @media (max-width: 720px) { #green .gr-nav { display: none; } }
 
 /* pop-ups */
@@ -84,10 +84,9 @@
 #green dialog .x:hover { background: var(--line); color: var(--text); }
 /* the middle */
 .gr-main { flex: 1; min-width: 0; box-sizing: border-box; padding: 8px 12px 32px; }
-.gr-eyebrow { margin: 0; font: 700 10px var(--qs-body); letter-spacing: .24em; color: var(--soft); }
-#green .qs-name h1 { margin: 2px 0 0; font: 400 18px/1.1 var(--qs-head); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gr-sub { margin: 3px 0 0; font: 600 12px/1.2 var(--qs-body); color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#green .qs-name h1 { margin: 0; font: 400 22px/1.1 var(--qs-head); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #green .qs-name .hi { min-width: 0; }
-#green .gr-name { color: inherit; } /* the door colours every h1 span; here your name is plain */
 .gr-h { margin: 4px 0 -4px; font: 400 16px var(--qs-head); }
 
 .gr-body { display: flex; flex-direction: column; gap: 12px; }
@@ -95,8 +94,8 @@
 .gr-panel { display: flex; flex-direction: column; gap: 12px; }
 .gr-panel[hidden] { display: none; }
 .gr-kit { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; }
-.gr-land { display: flex; align-items: center; gap: 6px; flex: none; height: 32px; padding: 0 10px; border: 0; border-radius: 8px; background: none; color: var(--soft); font-size: 13px; white-space: nowrap; }
-.gr-land:hover:not(:disabled) { background: var(--hover); color: var(--text); }
+:is(.gr-land, .gr-custom) { display: flex; align-items: center; gap: 6px; flex: none; height: 32px; padding: 0 10px; border: 0; border-radius: 8px; background: none; color: var(--soft); font-size: 13px; white-space: nowrap; }
+:is(.gr-land, .gr-custom):hover:not(:disabled) { background: var(--hover); color: var(--text); }
 .gr-land:disabled { cursor: default; }
 .gr-top { display: flex; align-items: center; gap: 8px; }
 .gr-tabs { flex: 1; min-width: 0; display: flex; gap: 2px; }
@@ -104,7 +103,7 @@
 .gr-tab svg, .gr-plate .blk svg { fill: none; stroke: currentColor; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; }
 .gr-tab:hover { background: var(--hover); color: var(--text); }
 .gr-tab[aria-selected="true"] { background: color-mix(in srgb, var(--qs-main) 18%, var(--panel)); color: var(--qs-main-text); }
-@media (max-width: 700px) { .gr-tab { flex: 1; justify-content: center; gap: 4px; padding: 0; font-size: 13px; } .gr-land { display: none; } }
+@media (max-width: 700px) { .gr-tab { flex: 1; justify-content: center; gap: 4px; padding: 0; font-size: 13px; } .gr-tab svg { display: none; } .gr-land, .gr-custom span { display: none; } }
 
 /* a plate: one lane's blocks, or one journey's steps. Its colour is the lane's, from the house colours */
 .gr-map { display: flex; flex-wrap: wrap; gap: 10px; }
@@ -121,10 +120,26 @@
 .gr-plate .blk svg { width: 19px; height: 19px; }
 .gr-plate :is(a, button):hover .blk { transform: translateY(-2px); box-shadow: 0 7px 0 color-mix(in srgb, var(--c) 60%, #2b2e31); }
 .gr-plate :is(a, button):active .blk { transform: translateY(4px); box-shadow: 0 1px 0 color-mix(in srgb, var(--c) 60%, #2b2e31); }
-.gr-plate .plus .blk { box-sizing: border-box; background: none; box-shadow: none; border: 1.5px dashed var(--soft); color: var(--soft); }
+/* an app's own name, under what it is */
+.gr-plate small { margin-top: -8px; font-size: 11px; line-height: 1.1; color: color-mix(in srgb, var(--c) 30%, var(--soft)); }
 /* a journey's blocks are joined, first to last */
 .gr-plate.walk li + li::before { content: ""; position: absolute; top: 17px; right: calc(50% + 19px); width: 42px; border-top: 2px dotted color-mix(in srgb, var(--c) 55%, #fff); }
 @media (max-width: 700px) { .gr-plate { flex: 1 1 auto; } }
+
+/* Tours: things to try, a card each; the picture dims once it is done, the next one is ringed */
+.gr-asks { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 12px; }
+.ask { box-sizing: border-box; height: 100%; display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 8px 14px; align-items: center; padding: 12px; border-radius: 16px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
+a.ask:hover { background: var(--hover); }
+.ask .shot { grid-row: span 2; aspect-ratio: 4 / 3; border-radius: 10px; overflow: hidden; background: var(--line); }
+.ask .shot img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.ask .txt { display: flex; flex-direction: column; gap: 4px; }
+.ask b { font: 400 17px/1.2 var(--qs-head); text-wrap: balance; }
+.ask .txt span { font-size: 13px; color: var(--soft); }
+.ask .mark { justify-self: start; align-self: end; display: flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 8px; background: var(--bg); color: var(--soft); font-size: 13px; font-weight: 600; white-space: pre; }
+.ask.done .mark { background: color-mix(in srgb, var(--qs-main) 18%, var(--panel)); color: var(--qs-main-text); }
+.ask.next { box-shadow: inset 0 0 0 2px var(--qs-main); }
+.ask.next .mark { background: var(--qs-main); color: var(--qs-on-main); }
+.ask.soon { opacity: .6; }
 
 /* carry on: one big way back in, three small things beside it */
 .gr-cont { display: grid; grid-template-columns: minmax(0, 2fr) minmax(240px, 1fr); gap: 10px; align-items: start; }
@@ -168,7 +183,8 @@
 
 /* the picker */
 .gr-pick { width: min(560px, calc(100vw - 24px)); max-height: min(720px, calc(100vh - 40px)); }
-.gr-pick .lists { padding: 0 16px 16px; overflow-y: auto; max-height: calc(min(720px, 100vh - 40px) - 70px); }
+.gr-pick .say { margin: 0; padding: 0 20px; font-size: 14px; color: var(--soft); }
+.gr-pick .lists { padding: 0 16px 16px; overflow-y: auto; max-height: calc(min(720px, 100vh - 40px) - 94px); }
 .gr-pick h3 { margin: 14px 4px 6px; font: 700 11px var(--qs-body); letter-spacing: .18em; text-transform: uppercase; color: var(--soft); }
 .gr-pick ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .gr-pick li { display: flex; align-items: center; gap: 12px; padding: 6px; border-radius: 12px; }
@@ -185,7 +201,7 @@
 .gr-trail { display: flex; flex-direction: column; gap: 18px; }
 /* the board runs the width of the page here: the shelf goes all the way across (the front page keeps its 860px column) */
 .gr-trail > .lb { width: 100%; }
-.gr-trail-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.gr-trail-head { flex: none; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .gr-trail-head .bar { flex: 1 1 200px; height: 10px; border-radius: 5px; background: var(--line); }
 .gr-trail-head .bar i { display: block; height: 100%; border-radius: inherit; background: var(--qs-main); }
 .gr-trail-head span { color: var(--soft); font-size: 14px; }
@@ -229,7 +245,7 @@
 #green .gr-scheme { width: min(520px, calc(100vw - 24px)); }
 #green .gr-scheme .body { padding: 4px 20px 20px; }
 
-/* Back to the room you were last in (#7532): one big card, what's new since under it, above the rest of Home */
+/* Back to the room you were last in (#7532): one big card, what's new since under it, above the rest of News */
 .gr-back { display: flex; flex-direction: column; gap: 12px; margin-bottom: 16px; }
 .gr-back[hidden] { display: none; }
 .gr-back .gr-place.big .shot { aspect-ratio: 32 / 9; }

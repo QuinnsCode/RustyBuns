@@ -1937,15 +1937,17 @@ Every studio you can pick has a star: **Pick your studio** on your first visit, 
 
 </details>
 
-### The Green Room shows the whole sound world at a glance
+### The Green Room opens on things to try, ticked as you do them
 
-The Green Room now opens like a console home screen. Along the top are five big destinations: **Home**, **Learn**, **Studio**, **Build** and **Event**. Each says in one line what you do there. The one you are in is lit and says **You are here**, and the title under it reads Green Room / where you are. Home shows **Featured** first (a night out, Q Amps, Speakers, the decks), then **Your feed**: back to your last room, your studio and pinned places, the next lesson and who's on. The new **Studio** tab lists every studio tool with what it has in it. **Where next**, under every tab, points at the other four.
+Sign in and the Green Room opens on **Tours**: a list of questions like "Have you been to the Music DAW?", "Have you made a 3D environment?" and "Have you run your own event?". Each card takes you straight there. It ticks itself once you have really done it, and the tick follows your account. The next one to try says **Start here**. Running a festival is on the list, marked Soon.
+
+The next tab, **News**, has Qollab Studio news and your feed: every app, back to your last room, the next lesson and who's on. Then come **Learn**, **Studio**, **Build** and **Event**. Apps are titled by what they are, with their own name small under it: Music DAW (QDAW), DJ decks (Q2Decks), Circuit lab (Q Builder). **Customize your Green Room**, at the top, picks what is pinned on News.
 
 <details><summary>More</summary>
 
-- `apps/fm-daw/src/green-room.ts`: `TAB_SAY` holds each destination's word, rune, title and line; `FEATURED` is the Featured list. `TABS` in `src/green-room-layout.ts` gained `studio`, so Studio can be the tab you land on.
-- On a phone the five stay in one row as icons and words, and the lines hide.
-- `qgreen.state()` gives `destinations`, `here`, `next`, `featured` and `tools`. `test/green-room.test.ts` checks them.
+- The list is `TOURS` in `apps/fm-daw/src/tours.ts`, with the rule that ticks each one. `src/visits.ts` marks an app opened by any door. The done ones are `tours` in the kept layout (`src/green-room-layout.ts`).
+- An account that landed on the old Home tab lands on Tours. **Open here** still makes any tab the one you land on.
+- `qgreen.state()` gives `tours`, `destinations`, `here` and `tools`. `test/green-room.test.ts` checks them.
 
 </details>
 

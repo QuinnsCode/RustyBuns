@@ -61,6 +61,7 @@ test.skipIf(!hasChrome)("a returning account opens Home on Back to the last room
   const b = await back();
   expect(b).toMatchObject({ name: "Friday jam", picture: true, since: [] });
   expect(new URL(b!.href, vite.url).searchParams.get("room")).toBe("friday-jam");
+  await tab.eval("(qgreen.tab('news'), 1)");
   expect(await tab.eval<boolean>("document.querySelector('.gr-mine').hidden && document.querySelector('.gr-back').getBoundingClientRect().width > document.querySelector('.gr-list').getBoundingClientRect().width")).toBe(true);
 
   // last there a week before the mixing room came: it's under the card as new

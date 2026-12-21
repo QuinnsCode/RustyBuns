@@ -59,7 +59,10 @@ test("a body that isn't an app column is refused, and an unknown app is left out
   expect((await put(ana, { ...FRESH, places: [{ kind: "app", id: "../evil", path: "daw" }, { kind: "app", id: "daw", path: "daw" }] })).places.map((p: { id: string }) => p.id)).toEqual(["daw"]); // a place that isn't one is left out
   // a kept layout from before places and tabs reads whole
   const old = await put(ana, { favorites: [], recent: [], order: [], folded: [], icons: false });
-  expect([old.places, old.land]).toEqual([[], "home"]);
+  expect([old.places, old.land, old.tours]).toEqual([[], "tours", []]);
+  // one that landed on the old Home lands on the tours, with the rest of it kept; an unknown tour is left out
+  const home = await put(ana, { ...FRESH, favorites: ["amps"], land: "home", tours: ["daw", "moon"] });
+  expect([home.land, home.favorites, home.tours]).toEqual(["tours", ["amps"], ["daw"]]);
   const kept = await put(ana, { ...FRESH, favorites: ["daw", "kazoo"], order: ["event"] });
   expect(kept.favorites).toEqual(["daw"]);
   expect(kept.order).toEqual(["event", "favorites", "recent", "learn", "studio"]); // every section once, the missing ones after
