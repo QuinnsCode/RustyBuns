@@ -2383,7 +2383,7 @@ let strode: { x: number; z: number } | null = null;
 function chatterFrame(dt: number) {
   const fighting = !!m && !m.over && !world.shown;
   const hold: Hold | null = fighting ? "fight" : versusOn || params.has("duel") || !world.shown ? "menu"
-    : !cineEl.hidden || director.holding ? "beat" : paused || journalOpen || !!talking || !!sheet || !!camp ? "menu" : world.foe() < 40 ? "foe" : null;
+    : !cineEl.hidden || director.holding || world.hunted ? "beat" : paused || journalOpen || !!talking || !!sheet || !!camp ? "menu" : world.foe() < 40 ? "foe" : null;
   let walked = 0;
   if (world.shown) { const p = world.pose(); if (strode) walked = Math.min(5, Math.hypot(p.x - strode.x, p.z - strode.z)) / STRIDE; strode = { x: p.x, z: p.z }; } else strode = null;
   if (hold && hold !== "foe") voice.hush();
