@@ -5,8 +5,7 @@ import { expect, setDefaultTimeout, test } from "bun:test";
 import { chromePath, launchChrome, load, openTab, startVite, waitFor } from "./chrome-kit.ts";
 import { CITIES, cityToWorld, heard, WHO } from "../src/world/cities.ts";
 
-// slow: vite serves the game cold, then the world builds in headless Chrome
-setDefaultTimeout(180_000);
+setDefaultTimeout(180_000); // slow: vite serves the game cold, then the world builds in headless Chrome
 
 test.skipIf(!chromePath())("walk in at Quillpoint's gate, talk to all six, and walk out", async () => {
   const c = CITIES.get(1)!, before = cityToWorld(c, { x: 0, z: 9 }), gate = cityToWorld(c, { x: 0, z: 0 }), CITY = "mythicMasters.world.state().city";
@@ -48,7 +47,7 @@ test.skipIf(!chromePath())("walk in at Quillpoint's gate, talk to all six, and w
     await walk("keyDown");
     await waitFor(tab, "the open ground", `${CITY} === null`, 60_000, CITY);
     await walk("keyUp");
-    await Bun.sleep(800);
+    await Bun.sleep(800); // sleep: nothing to wait for: it must go on not happening
     expect(await tab.eval(CITY)).toBeNull();
   } finally {
     chrome.stop(); vite.stop();
