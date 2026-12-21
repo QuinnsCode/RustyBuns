@@ -2288,6 +2288,16 @@ Our aim is WCAG 2.2 AA. The reading settings and the theme are also WebMCP tools
 
 </details>
 
+### Regions you can tell apart by their skyline
+
+In Mythic Masters, each region now has its own kind of land: mesas and arches in the desert, a wall of mountains along the northwest coast, granite domes and lakes in the north woods. Rivers fall off cliffs. From the trail you can see one huge landmark far off. Each region also has high places with a red flag on top. Climb one and the map clears round you, and you are told which way the trail goes on.
+
+<details><summary>More</summary>
+
+`src/world/landform.ts` stands one landform per region on the real elevation. It only raises ground, and it keeps back from trails, rivers and places, so an old save finds everything where it was. A cliff slows you to a scramble but never stops you. Lakes have one water level each. Agents use `world.landform(n)` to find the landmark, lookouts, lakes, arches and waterfalls.
+
+</details>
+
 ### Caves you walk down into, on real underground ground
 
 In Mythic Masters, each playable region has a cave mouth on its open ground. Walk in and you go down through 3 to 6 chambers. You wade a pool, push through a squeeze and drop off a ledge into the deepest chamber, where the region's wild ones wait a level or two higher beside a cache. A long slope takes you back up.

@@ -21,6 +21,7 @@ import type { Biome, Region } from "../regions.ts";
 import { sceneryKinds } from "@rustybuns/models/scenery";
 import { clamp01, mulberry32 } from "@rustybuns/util";
 import type { World } from "./world.ts";
+import { coldAt, inView } from "./landform.ts";
 import type { Quality } from "@rustybuns/util/quality";
 import { Culled } from "./cull.ts";
 import { gltfOf } from "../baked.ts";
@@ -485,6 +486,9 @@ function draw(spec: { kinds: Plant[] }, roll: number): Plant {
   for (const k of spec.kinds) if ((r -= k[1]) < 0) return k;
   return spec.kinds[0]!;
 }
+const RUBBLE: Plant = ["rock", 1, 0.7, 2.2], BLOCK: Plant = ["boulder", 1, 2.4, 6.5], DEADFALL: Plant = ["log", 1, 5, 10];
+/** How steeply the ground stands up over (x, z), a dozen metres off, the steepest of four ways: over 1 is the foot of a cliff. */
+const footing = (yAt: (x: number, z: number) => number, x: number, z: number, y: number) => (Math.max(yAt(x + 13, z), yAt(x - 13, z), yAt(x, z + 13), yAt(x, z - 13)) - y) / 13;
 /** Steepness at (x, z): rise over a 2 m run, from `yAt`. */
 const slopeAt = (yAt: (x: number, z: number) => number, x: number, z: number, y: number, run = 2) => Math.max(Math.abs(yAt(x + run, z) - y), Math.abs(yAt(x, z + run) - y)) / run;
 
@@ -510,7 +514,8 @@ export function scatterFlora(f: Flora, cx: number, cz: number, radius: number, r
       const pad = w.pads.get(g.n);
       if (pad && Math.hypot(x - pad.x, z - pad.z) < 24) continue; // the arena stands in a clearing
       const y = yAt(x, z);
-      if (y > BARE) continue;
+      const cold = coldAt(x, z, y), sight = inView(g.n, x, z);
+      if (cold > BARE) continue;
       let [kind, , lo, hi] = wall ? bank! : draw(spec, hash(gx, gz, 4));
       // The water's edge grows reeds and nothing else; reeds grow nowhere else.
       const above = y - waterAt(x, z);
@@ -523,10 +528,16 @@ export function scatterFlora(f: Flora, cx: number, cz: number, radius: number, r
       if (BANKS.has(kind) && !side) [kind, , lo, hi] = spec.kinds[0]!;
       else if (side && hash(gx, gz, 15) < SWAMP) [kind, , lo, hi] = bank;
       // In a glade the trees stand back: a tree there is a flower or grass instead, twice as often. A cedar swamp has no glades.
+      if (sight && TALL.has(kind) && hash(gx, gz, 32) > 0.1) continue;
       if (open && TALL.has(kind) && !(side && BANKS.has(kind))) { if (hash(gx, gz, 13) > 0.5) continue; [kind, , lo, hi] = spec.kinds.find((k) => k[0] === "flower") ?? spec.kinds.find((k) => k[0] === "sage") ?? ["grass", 1, 0.4, 0.7]; }
       // Above the treeline, and on steep faces, only rock stands.
       const slope = slopeAt(yAt, x, z, y);
-      if ((y > TREELINE && TALL.has(kind)) || (slope > 0.6 && kind !== "rock")) { if (hash(gx, gz, 6) > 0.3) continue; kind = "rock"; lo = 0.5; hi = 2; }
+      // Under a cliff lies what fell off it: blocks, the biggest at the foot, and now and then a dead tree across them.
+      const scree = slope < 0.6 && above > 0.5 ? clamp01((footing(yAt, x, z, y) - 0.75) / 0.8) : 0;
+      if (scree > 0 && hash(gx, gz, 17) < scree * 0.75) { const big = hash(gx, gz, 18) < 0.3; [kind, , lo, hi] = hash(gx, gz, 19) < 0.1 ? DEADFALL : big ? BLOCK : RUBBLE; }
+      // One tree in thirty is the old one the rest grew up round.
+      else if (TALL.has(kind) && hash(gx, gz, 20) < 0.034) { lo *= 1.5; hi *= 1.55; }
+      if ((cold > TREELINE && TALL.has(kind)) || (slope > 0.6 && kind !== "rock")) { if (hash(gx, gz, 6) > 0.3) continue; kind = "rock"; lo = 0.5; hi = 2; }
       const far = f.lo.has(kind) && Math.hypot(x - cx, z - cz) > budget.lod, m = far ? f.lo.get(kind) : f.meshes.get(kind), key = far ? `${kind}-lo` : kind, n = counts.get(key) ?? 0;
       if (!m || n >= CAP) continue;
       const size = lo + (hi - lo) * hash(gx, gz, 5), girth = kind === "rock" ? 1.2 + hash(gx, gz, 7) : TALL.has(kind) ? (0.85 + 0.3 * hash(gx, gz, 7)) * (GIRTH[kind] ?? 1) : kind === "log" ? 0.6 : 1.1;
@@ -538,7 +549,7 @@ export function scatterFlora(f: Flora, cx: number, cz: number, radius: number, r
       o.scale.set(size * girth, kind === "log" ? size * 0.5 : size, size * girth * (kind === "rock" ? 0.8 + 0.4 * hash(gx, gz, 9) : 1));
       o.updateMatrix();
       m.setMatrixAt(n, o.matrix);
-      m.setColorAt(n, tint(gx, gz, y));
+      m.setColorAt(n, tint(gx, gz, cold));
       counts.set(key, n + 1);
     }
   f.spots = 0;
@@ -596,17 +607,17 @@ export function scatterFar(f: Flora, cx: number, cz: number, inner: number, oute
       const wall = !!bank && (thin ? hash(gx, gz, 28) < WALL : hash(gx, gz, 29) < SWAMP) && streamside(waterAt, x, z);
       if (thin && !wall) continue;
       let [kind, , lo, hi] = wall ? bank! : draw(spec, hash(gx, gz, 24));
-      if (!TALL.has(kind)) continue;
+      if (!TALL.has(kind) || (hash(gx, gz, 33) > 0.1 && inView(g.n, x, z))) continue;
       if (BANKS.has(kind) && !streamside(waterAt, x, z)) [kind, , lo, hi] = spec.kinds[0]!;
       const y = yAt(x, z);
-      if (y - waterAt(x, z) < 0.3 || y > TREELINE || slopeAt(yAt, x, z, y, 6) > 0.6) continue;
+      if (y - waterAt(x, z) < 0.3 || coldAt(x, z, y) > TREELINE || slopeAt(yAt, x, z, y, 6) > 0.6) continue;
       const mats = j.mats.get(kind), n = counts.get(kind) ?? 0;
       if (!mats || n >= FAR_CAP) continue;
       const size = lo + (hi - lo) * hash(gx, gz, 25), girth = (0.9 + 0.3 * hash(gx, gz, 26)) * (GIRTH[kind] ?? 1);
       o.position.set(x, y - 0.3, z); o.rotation.set(0, hash(gx, gz, 27) * Math.PI, 0); o.scale.set(size * girth, size, size * girth);
       o.updateMatrix();
       o.matrix.toArray(mats, n * 16);
-      tint(gx, gz, y).toArray(j.cols.get(kind)!, n * 3);
+      tint(gx, gz, coldAt(x, z, y)).toArray(j.cols.get(kind)!, n * 3);
       counts.set(kind, n + 1);
     }
   }
@@ -649,7 +660,7 @@ export function scatterTurf(f: Flora, cx: number, cz: number, regionOf: (x: numb
         if (!g) continue;
         const turf = TURF[g.biome], y = yAt(x, z);
         const lump = clumped(turf.clump ?? CLUMP, x, z);
-        if (y - waterAt(x, z) < 0.3 || y > TREELINE + 6 || hash(gx, gz, salt + 2) > turfAt(g.biome, x, z) * lump.chance) continue;
+        if (y - waterAt(x, z) < 0.3 || (y > TREELINE && coldAt(x, z, y) > TREELINE + 6) || hash(gx, gz, salt + 2) > turfAt(g.biome, x, z) * lump.chance || slopeAt(yAt, x, z, y) > 0.85) continue; // nor on a cliff's face
         const h = turf.height * (0.7 + 0.6 * hash(gx, gz, salt + 3)) * lump.size * (size > 1 ? 1.25 : 1);
         const k = turf.scrub ? 1 + Math.min(j.ring, 1) : 0, wide = turf.scrub ? 2.6 : 2.2;
         if (ns[k]! >= cap) continue;

@@ -43,6 +43,11 @@ export function coarseOf(fine: Int16Array): Int16Array {
  * 50 m rise is a 7 m hill you notice on foot. */
 export const toGame = (m: number) => (m >= 0 ? Math.sqrt(m) : -0.15 * Math.sqrt(-m));
 
+/** A lake: its middle, its radius and its water's level, and how high the island in its middle stands (0: none). */
+export interface Lake { x: number; z: number; r: number; level: number; isle: number }
+/** What stands on the plain ground (src/world/landform.ts): metres the land's form raises it, and the lake there, if any. */
+export interface Landform { rise(x: number, z: number): number; lakeAt(x: number, z: number): Lake | undefined }
+
 export interface World {
   cols: number; rows: number; // samples
   y: Float32Array;            // game height per sample, row-major, row 0 the north edge
@@ -57,6 +62,9 @@ export interface World {
   coarse: Map<number, Int16Array>;
   /** Game height per sample before the borders are eased, and how far each sample is from another region's. */
   raw: Float32Array; edge: Float32Array;
+  /** The landforms, once they stand (landform.ts `landscape`). Without them this is the plain ground every trail, town
+   * and place was laid on, which is why nothing in a save moves when a form changes. */
+  land?: Landform;
 }
 
 /** A region's [column, row] on the world grid. Every region has a place; a missing one would be open sea at -1, -1. */
@@ -74,7 +82,7 @@ export const regionAtCell = (cx: number, cz: number): Region | undefined => byCe
 export const COLS = GRID.w * (GROUND_N - 1) + 1, ROWS = GRID.h * (GROUND_N - 1) + 1;
 
 /** Smooth value noise in [-1, 1]. */
-function noise(x: number, y: number, s: number) {
+export function noise(x: number, y: number, s: number) {
   const xi = Math.floor(x), yi = Math.floor(y), tx = x - xi, ty = y - yi;
   const sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
   return 2 * lerp(lerp(hash(xi, yi, s), hash(xi + 1, yi, s), sx), lerp(hash(xi, yi + 1, s), hash(xi + 1, yi + 1, s), sx), sy) - 1;
@@ -297,7 +305,7 @@ export function detailAt(w: World, x: number, z: number, base: number, lo = 0, h
   return d * rough * (0.7 + 0.3 * clamp(base / 30, 0, 1)) * clamp(base / 1.5, 0, 1);
 }
 /** Bilinear between samples of a per-sample field. */
-function sample(f: Float32Array, w: World, x: number, z: number) {
+export function sample(f: Float32Array, w: Pick<World, "cols" | "rows">, x: number, z: number) {
   const fx = clamp(x / STEP, 0, w.cols - 1.001), fz = clamp(z / STEP, 0, w.rows - 1.001);
   const c = Math.floor(fx), r = Math.floor(fz), tx = fx - c, tz = fz - r, i = r * w.cols + c;
   return lerp(lerp(f[i]!, f[i + 1]!, tx), lerp(f[i + w.cols]!, f[i + w.cols + 1]!, tx), tz);
@@ -308,18 +316,31 @@ const baseAt = (w: World, x: number, z: number) => sample(w.y, w, x, z);
 // stands above the sea. Its water lies a little under the uncut ground, so the banks are dry and the middle a wade.
 // The sea is water at 0 everywhere.
 const RIVER_D = 2.6, RIVER_FILL = 0.55; // the water stands this much of the depth above the channel floor
+/** The slow noise whose zero is a river's midstream; about 0.008 of it is a bank. */
+export const riverLine = (x: number, z: number) => noise(x / 1100, z / 1100, 81) + 0.35 * noise(x / 380, z / 380, 82);
 /** How much of a river's channel (x, z) is in, 0 (bank) to 1 (midstream); 0 away from any river. */
 export function riverAt(x: number, z: number): number {
-  const n = noise(x / 1100, z / 1100, 81) + 0.35 * noise(x / 380, z / 380, 82), t = 1 - Math.abs(n) / 0.008;
+  const t = 1 - Math.abs(riverLine(x, z)) / 0.008;
   return t <= 0 ? 0 : t * t * (3 - 2 * t);
 }
 /** How deep a river may run where the ground stands `base` high: nothing in the sea, full a couple of metres up. */
 const riverDepth = (base: number) => RIVER_D * clamp((base - 1) / 2, 0, 1);
 /** Metres a river cuts out of ground that stands `base` high at (x, z). */
 const riverCut = (x: number, z: number, base: number) => riverDepth(base) * riverAt(x, z);
-/** The water's surface at (x, z): a river's where one runs (under the uncut ground), else the sea's at 0. */
+const LAKE_D = 1.5; // metres deep in the middle: a wade, like a river
+/** Whether (x, z) is out on lake l's water. */
+export const onLake = (l: Lake | undefined, x: number, z: number): l is Lake => !!l && Math.hypot(l.x - x, l.z - z) < l.r;
+/** The ground where a lake lies: its bed and its island measured from the water's level, a beach round it a step above the
+ * water, and then the land's own height `h` again. */
+function lakeBed(l: Lake, x: number, z: number, h: number): number {
+  const d = Math.hypot(l.x - x, l.z - z) / l.r, ease = (a: number, b: number) => { const t = clamp((d - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  const bed = l.level + lerp(-LAKE_D, 0.7, ease(0.72, 1.06)) + (l.isle ? (l.isle + LAKE_D) * (1 - ease(0.1, 0.34)) : 0);
+  return lerp(bed, h, ease(1.06, 1.5));
+}
+/** The water's surface at (x, z): a lake's, a river's where one runs (under the uncut ground), else the sea's at 0. */
 export function waterAt(w: World, x: number, z: number): number {
-  const base = baseAt(w, x, z);
+  const base = baseAt(w, x, z), lake = w.land?.lakeAt(x, z);
+  if (onLake(lake, x, z)) return lake.level;
   if (riverAt(x, z) <= 0 || riverDepth(base) <= 0) return 0;
   return Math.max(0, surface(w, x, z, base, 1, 1, 1, 0) - riverDepth(base) * (1 - RIVER_FILL));
 }
@@ -331,11 +352,15 @@ export const dry = (w: World, x: number, z: number, min = 0.3) => heightAt(w, x,
 /**
  * The ground at (x, z) from a coarse height `base` (the real one, or a lower one while a piece is unformed):
  * `big` of the big octaves' hills added, `small` of the texture underfoot, `pad` of the way flattened onto an
- * arena's pad, and `river` of the river channels cut. heightAt is all of all four.
+ * arena's pad, and `river` of the river channels cut. heightAt is all of all four. `rise` is what the landform there
+ * adds (landform.ts; a coarse patch passes its own, read off its grid), by `pad` like the pads.
  */
-export function surface(w: World, x: number, z: number, base: number, big = 1, small = big, pad = 1, river = 1): number {
+export function surface(w: World, x: number, z: number, base: number, big = 1, small = big, pad = 1, river = 1, rise = w.land && pad > 0 ? w.land.rise(x, z) : 0): number {
   let h = base + (big === small ? big * detailAt(w, x, z, base) : big * detailAt(w, x, z, base, 0, LARGE) + small * detailAt(w, x, z, base, LARGE));
+  h += pad * rise;
   if (river > 0) h -= river * riverCut(x, z, base);
+  const lake = pad > 0 ? w.land?.lakeAt(x, z) : undefined;
+  if (lake) h = lerp(h, lakeBed(lake, x, z, h), pad);
   const p = pad > 0 ? w.pads.get(ownerAt(x, z)) : undefined;
   if (p) { const d = Math.hypot(x - p.x, z - p.z); if (d < PAD_R) h = lerp(h, lerp(p.y, h, clamp((d - PAD_R / 2) / (PAD_R / 2), 0, 1)), pad); }
   return h;
@@ -426,15 +451,17 @@ export const canTravel = (t: Travel) => !can || can.has(t);
 
 export const PACE_MAX = 20;  // m/s: no beast carries you faster than the ground streams in (a near patch every 3 s)
 const GLIDE_SLOPE = -0.08;   // the ground falling this steeply ahead (metres down per metre on) and a flier glides
-export type Gait = "walk" | "wade" | "swim" | "glide";
+const STEEP = 0.8;           // the ground climbing more steeply than this ahead and you scramble up it on your hands
+export type Gait = "walk" | "wade" | "swim" | "glide" | "climb";
 /**
  * How fast you cross the ground, and how: `v` is the pace on dry level ground (walking or running), `depth` the water over the ground where you
  * stand (above WADE_DEPTH is a wade at under half pace, or a swim with a swimmer along), `slope` the ground's fall ahead
- * (negative is downhill: a flier glides it half as fast again). Never past PACE_MAX.
+ * (negative is downhill: a flier glides it half as fast again; a cliff is a slow scramble up, never a wall, so nobody is
+ * shut in anywhere). Never past PACE_MAX.
  */
 export function pace(v: number, depth: number, slope: number): { v: number; gait: Gait } {
-  const wet = depth > WADE_DEPTH, gait: Gait = wet ? (can?.has("swimmer") ? "swim" : "wade") : slope < GLIDE_SLOPE && can?.has("flier") ? "glide" : "walk";
-  const k = gait === "wade" ? 0.45 : gait === "swim" ? 1.25 : gait === "glide" ? 1.5 : 1;
+  const wet = depth > WADE_DEPTH, gait: Gait = wet ? (can?.has("swimmer") ? "swim" : "wade") : slope < GLIDE_SLOPE && can?.has("flier") ? "glide" : slope > STEEP ? "climb" : "walk";
+  const k = gait === "wade" ? 0.45 : gait === "swim" ? 1.25 : gait === "glide" ? 1.5 : gait === "climb" ? Math.max(0.12, 0.45 * STEEP / slope) : 1;
   return { v: Math.min(PACE_MAX, v * k), gait };
 }
 export const WADE_DEPTH = 0.1; // water this deep over the ground is a wade (or a swim)
@@ -546,12 +573,12 @@ for (const n of FOG_OWNER) if (n) FOG_SIZE.set(n, (FOG_SIZE.get(n) ?? 0) + 1);
 export const newSeen = () => new Uint8Array(Math.ceil((FOG_W * FOG_H) / 8));
 export const isSeen = (seen: Uint8Array, i: number) => (seen[i >> 3]! & (1 << (i & 7))) !== 0;
 
-/** Clears the fog around (x, z). How many cells it cleared. */
-export function explore(seen: Uint8Array, x: number, z: number): number {
+/** Clears the fog around (x, z), `sight` metres off. How many cells it cleared. */
+export function explore(seen: Uint8Array, x: number, z: number, sight = SIGHT): number {
   let fresh = 0;
-  const r = Math.ceil(SIGHT / FOG), cx = Math.floor(x / FOG), cz = Math.floor(z / FOG);
+  const r = Math.ceil(sight / FOG), cx = Math.floor(x / FOG), cz = Math.floor(z / FOG);
   for (let j = cz - r; j <= cz + r; j++) for (let k = cx - r; k <= cx + r; k++) {
-    if (k < 0 || j < 0 || k >= FOG_W || j >= FOG_H || Math.hypot((k + 0.5) * FOG - x, (j + 0.5) * FOG - z) > SIGHT) continue;
+    if (k < 0 || j < 0 || k >= FOG_W || j >= FOG_H || Math.hypot((k + 0.5) * FOG - x, (j + 0.5) * FOG - z) > sight) continue;
     const i = j * FOG_W + k;
     if (!isSeen(seen, i)) { seen[i >> 3]! |= 1 << (i & 7); fresh++; }
   }
@@ -610,6 +637,7 @@ export function wildsNear(w: World, x: number, z: number, t: number, open: Reado
       const g = regionAt(hx, hz), pool = g && poolOf(g.n, date, night);
       if (!g || g.tier !== "playable" || !open.has(g.n) || !pool?.length || heightAt(w, hx, hz) <= 0.3) continue;
       const a = arenaOf(g);
+      if (w.land?.lakeAt(hx, hz)) continue; // nor on a lake's bed
       if (Math.hypot(hx - a.x, hz - a.z) < PAD_R * 3) continue; // the arena's doorstep is kept clear
       // It circles its den: a slow lap with the radius breathing in and out.
       const ph = hash(cx, cz, 44) * 6.283, spin = hash(cx, cz, 45) < 0.5 ? -1 : 1, ang = ph + spin * t * 0.05, rr = 14 + 8 * Math.sin(t * 0.11 + ph);
