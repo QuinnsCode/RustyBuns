@@ -106,6 +106,27 @@ These are the bones. Every taste option below changes how they look or are named
 | Strongpoint and supply | Hulls inside, none of theirs: the hold swings your way in 20 s. Held, it pays 0.25 supply a second. Supply builds wings in the yards, or buys thermal sensors (+1 to every sensor). Hold all four for 60 s and the system falls. | `Strongpoint`, `addSupply`, `fitSensors` |
 | Yard | A carrier, a station or the flagship builds wings from a queue of up to 5, each paid in supply when queued and built over its time; done, it waits on deck in the hunt. Every battle has supply; the lessons start with none. | `YARD`, `queueWing`, `cancelWing`, `Ship.queue` |
 
+## The ground (the owner's rethink, 2026-12-20, step 1)
+
+Space fought like a trench war starts with ground worth holding. Three things make it, in the quick battle and the
+Armada (`World.ground`, `src/sim/ground.ts`). No new controls: every helm uses what its side knows.
+
+- **Lane exits.** One behind each line, a turning ring on the table and the minimap. Their jump ship can only leave
+  from its own: once the drive is nearly full it runs there, so the last minute is a fight for the exit. Yours is
+  drawn but does nothing yet. The reinforcement lane on the flank is as it was.
+- **Mine belts.** A strip of mines with one or two safe paths. Any hull that crosses elsewhere strikes a mine every 200
+  units (7% of its strength each, most of it past the shields) and makes less than half speed; craft fly over. The side
+  that laid the belt knows its paths. The other learns one by sweeping it with a scout wing or a sensor ship, or by
+  seeing an enemy hull use it. Until then the table shows mines there like anywhere else. The flagship's yard builds
+  Kites (scouts) in these battles for that. A helm takes a known path, or goes round the end, when that is
+  not too far; otherwise it goes straight through, and pays (`BELT`).
+- **Blind spots.** A planet or a moon blocks sensors. A hull with no clear line from any enemy eye is hidden until it
+  fires, then seen for 4 s. The table shades them: blue where yours can hide, orange where theirs can. They move as the
+  eyes move, so a wing sent round the side opens one up.
+
+A battle's setup says where they are (`GroundPlan`: `BattleSpec.ground`, `armada(seed, ground)`; null for open space).
+A later step makes them come from the sector map. Economy, brigades and new plays are later steps too.
+
 ## The Theater (the owner's turn, 2026-11-23)
 
 The owner's direction: "rethink this like a top-down RTS, but with the fighters in gravity well areas". You know the

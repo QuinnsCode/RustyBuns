@@ -4,12 +4,13 @@
 import * as THREE from "three";
 import type { Role, Side } from "../names.ts";
 import { HULL, LINE, alive, gunRange, pdRange, type Fx, type Ship, type World } from "../sim/world.ts";
-import { SENSOR } from "../sim/theater.ts";
+import { SENSOR } from "../sim/sensors.ts";
 import { craftGeometry, craftMaterial } from "./craft.ts";
 import { ENGINE, dotTexture, planetTexture } from "./models.ts";
 import { wearHull } from "./hull-glb.ts";
 import { sheetModel } from "./ships.ts";
 import { Fog } from "./fog.ts";
+import { GroundView } from "./ground.ts";
 import { Blasts, CAPITAL } from "./blasts.ts";
 
 export type Look = "cinema" | "holo";
@@ -97,6 +98,8 @@ export class Bridge {
   private fogTex: THREE.CanvasTexture | null = null;
   private mineMesh: THREE.InstancedMesh;
   fog: Fog | null = null;
+  /** Lane exits, mine belts, moons and blind spots. */
+  readonly ground: GroundView;
   private sky = new THREE.Group();
   /** Far off: a chevron per hull and a dot per craft, a side each. */
   private icons = {} as Record<Side, THREE.InstancedMesh>;
@@ -185,6 +188,7 @@ export class Bridge {
     this.mineMesh = new THREE.InstancedMesh(new THREE.OctahedronGeometry(14), new THREE.MeshBasicMaterial({ color: 0xff7a2a, wireframe: true }), 128);
     this.mineMesh.frustumCulled = false; this.mineMesh.count = 0; s.add(this.mineMesh);
     this.blasts = new Blasts(s, dot);
+    this.ground = new GroundView(s, seed);
     this.setLook(this.look);
   }
 
@@ -284,6 +288,7 @@ export class Bridge {
     this.atmo.visible = this.look === "cinema";
 
     this.drawField(w, overlay, now);
+    this.ground.draw(w, now, this.look === "holo");
     this.drawShips(w, now, overlay.sees);
     this.drawCraft(w, overlay.sees);
     this.p = w.planet;

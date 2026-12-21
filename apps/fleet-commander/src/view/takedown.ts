@@ -27,7 +27,7 @@ export function drawTakedown(w: World, roleIcon: Record<Role, IconNode>) {
   let html = "";
   if (s) {
     const c = s.core!, dead = c.drive <= 0, left = Math.ceil(c.spool - c.spooled);
-    html += `<span class="spool${dead ? " stopped" : ""}" ${tip(dead ? "Drive dead" : "Jump drive", dead ? `${s.name} can't jump` : `${s.name} jumps when this fills`)}>${svg(dead ? ZapOff : Orbit)}<em>${dead ? "Their drive is dead" : "They jump in"}</em>${meter(c.spooled / c.spool, "jmp")}<b class="num">${dead ? "" : mmss(left)}</b></span>`;
+    html += `<span class="spool${dead ? " stopped" : ""}" ${tip(dead ? "Drive dead" : "Jump drive", dead ? `${s.name} can't jump` : w.ground ? `${s.name} jumps from their lane exit once this fills` : `${s.name} jumps when this fills`)}>${svg(dead ? ZapOff : Orbit)}<em>${dead ? "Their drive is dead" : left > 0 ? "They jump in" : "They run for their lane"}</em>${meter(c.spooled / c.spool, "jmp")}<b class="num">${dead || left <= 0 ? "" : mmss(left)}</b></span>`;
   }
   if (dying) html += `<span class="cornered" ${tip("Cornered", `${dying.name}'s engines are going: she'll launch everything`)}>${svg(TriangleAlert, 20)}<em>All her fighters in</em><b class="num">${Math.ceil(dying.core!.diesAt - w.t)}</b></span>`;
   // The marines aboard: their capture clock, the way the jump bar is shown.

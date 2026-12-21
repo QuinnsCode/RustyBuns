@@ -10,19 +10,9 @@
 import * as dm from "@rustybuns/util/dmath";
 import type { Role, ShipKind, Side } from "../names.ts";
 import { brains } from "./ai.ts";
+import { CRAFT_SENSOR, POINT_BLANK, SENSOR } from "./sensors.ts";
 import { HULL, LAYER, addShip, addSupply, addWing, alive, emptyWorld, fx, hitCraft, hitShip, nextCall, rand, say, sees, type Brain, type Field, type World } from "./world.ts";
 
-/** How far each hull sees, and how deep into the veils (0: open space only, 1: into rifts, 2: into the shear). */
-export const SENSOR: Record<ShipKind, { range: number; tier: number }> = {
-  dreadnought: { range: 2200, tier: 0 }, destroyer: { range: 1800, tier: 0 }, frigate: { range: 1500, tier: 0 }, sensor: { range: 3400, tier: 2 },
-  corvette: { range: 2000, tier: 0 }, cruiser: { range: 1600, tier: 0 }, carrier: { range: 1500, tier: 0 }, station: { range: 2200, tier: 0 },
-  bulwark: { range: 1600, tier: 0 }, minelayer: { range: 1300, tier: 0 }, tender: { range: 1200, tier: 0 },
-};
-export const CRAFT_SENSOR: Record<Role, { range: number; tier: number }> = {
-  interceptor: { range: 700, tier: 0 }, bomber: { range: 600, tier: 0 }, escort: { range: 700, tier: 0 }, scout: { range: 1700, tier: 1 },
-};
-/** Inside this, anything is seen: no veil hides a hull you could hit with a thrown spanner. */
-export const POINT_BLANK = 320;
 export const MINE = { dmg: 520, bypass: 0.45, trigger: 70, see: 450, lay: 18, most: 40 };
 export const PING = { reach: 4200, lasts: 8, every: 35, loud: 15 };
 /** Thermal sensors for the whole fleet, in supply. Wings come from the yards (`queueWing` in world.ts). */

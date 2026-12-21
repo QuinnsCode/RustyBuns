@@ -2,8 +2,9 @@
 // wings, the Liberation ones your sensors see, the planet, the strongpoints by owner, the wells, and the patch the
 // camera sees with a tick on the side that is up on screen. A click or drag on it moves the view there; the page turns
 // a right-click into an order at that point.
-import type { World } from "../sim/world.ts";
-import type { Fog } from "./fog.ts";
+import { sees as canSee, type World } from "../sim/world.ts";
+import type { Blind, Fog } from "./fog.ts";
+import { mapGround } from "./ground.ts";
 
 /** A patch of the table: its middle and half-sizes. */
 export interface Box { x: number; z: number; hw: number; hd: number }
@@ -19,6 +20,7 @@ export function mapBounds(w: World): Box {
   const take = (x: number, z: number) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); };
   for (const s of w.ships) if (!s.dead) take(s.x, s.z);
   for (const g of w.wings) if (g.state === "out") take(g.x, g.z);
+  if (w.ground) for (const e of Object.values(w.ground.exits)) take(e.x, e.z);
   const old = seen.get(w);
   if (old) { take(old.x - old.hw, old.z - old.hd); take(old.x + old.hw, old.z + old.hd); }
   const pad = 0.08 * Math.max(x1 - x0, z1 - z0) + 300;
@@ -44,7 +46,7 @@ export class Minimap {
   }
 
   /** `view`: the four table corners the camera sees, top-left first, clockwise. */
-  draw(w: World, fog: Fog | null, sel: Set<number>, target: number, view: { x: number; z: number }[] | null, ghosts?: Map<number, { x: number; z: number }>) {
+  draw(w: World, fog: Fog | null, sel: Set<number>, target: number, view: { x: number; z: number }[] | null, ghosts?: Map<number, { x: number; z: number }>, blind: Blind[] = []) {
     const f = w.field;
     const c = this.cx, cv = this.canvas, dpr = Math.min(2, devicePixelRatio);
     const bw = Math.round(cv.clientWidth * dpr), bh = Math.round(cv.clientHeight * dpr);
@@ -54,7 +56,7 @@ export class Minimap {
     const u = (x: number) => ((x - b.x + b.hw) / (2 * b.hw)) * W, v = (z: number) => ((z - b.z + b.hd) / (2 * b.hd)) * H, k = (r: number) => (r / (2 * b.hw)) * W;
     const dot = (x: number, z: number, r: number, color: string) => { c.fillStyle = color; c.beginPath(); c.arc(u(x), v(z), r * dpr, 0, Math.PI * 2); c.fill(); };
     c.fillStyle = "#020b12"; c.fillRect(0, 0, W, H);
-    const sees = (id: number) => !f || f.sees.navy.has(id);
+    const sees = (id: number) => canSee(w, "navy", id);
     if (f) {
       for (const g of f.wells) {
         c.strokeStyle = g.kind === "rift" ? "rgba(150,110,255,0.35)" : "rgba(60,140,190,0.3)"; c.lineWidth = dpr;
@@ -71,6 +73,7 @@ export class Minimap {
     } else {
       // A battle: the planet it is fought over.
       c.fillStyle = "#3a6a8a"; c.beginPath(); c.arc(u(w.planet.x), v(w.planet.z), Math.max(3 * dpr, k(w.planet.r)), 0, Math.PI * 2); c.fill();
+      mapGround(c, w, blind, u, v, k, dpr);
     }
     dot(w.lane.x, w.lane.z, 4, "rgba(140,120,230,0.6)");
     const goal = w.goal?.escort;

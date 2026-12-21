@@ -393,6 +393,8 @@ character, set and ship is a placeholder until a GLB named after its id lands in
 | `src/view/craft-sheets.ts`, `craft.ts` | the eight craft's sheets, each baked to one vertex-painted geometry of a few hundred triangles so a wing stays one instanced draw. `/ships.html?ship=rim-scout`, or `?ship=craft` for all eight |
 | `src/main.ts` | the page: input, the HUD, the harness |
 | `src/view/hud.ts` | the symbol buttons, their keycaps and the one tooltip (`data-tip`, `data-more`, `data-key`) |
+| `src/sim/ground.ts`, `src/view/ground.ts` | the ground: lane exits, mine belts and their safe paths, blind spots (DESIGN.md, "The ground"); how it is drawn. Where they are is in `scenarios.ts` (`QUICK_GROUND`, `ARMADA_GROUND`) |
+| `src/sim/sensors.ts` | how far each hull and craft sees |
 | `src/view/takedown.ts` | the takedown on the HUD: the launch reveal, their jump bar, the cornered warning, drive and engine bars. The rules are in `world.ts` (`TAKEDOWN`, `Core`, `boardable`, and `BOARD`/`board` for the shuttles and the capture clock); jump times are in `scenarios.ts` (`JUMP`) and each level |
 | `src/names.ts` | every faction, hull and wing name the player reads |
 
