@@ -11,7 +11,7 @@
 import type { ServerWebSocket } from "bun";
 import type { RoomSocket } from "@rustybuns/util/room";
 import type { EqosysBinding } from "@rustybuns/util/token";
-import worker, { Duel, Region } from "../src/edge/worker.ts";
+import worker, { Duel, LegendCall, Region } from "../src/edge/worker.ts";
 
 /** How long a Durable Object with only hibernatable sockets stays in memory after its last event before it sleeps. */
 export const IDLE_MS = 10_000;
@@ -57,7 +57,7 @@ let meterFor: Meter | null = null;
 Object.assign(globalThis, { WebSocketPair: class { 0: Sock; 1: Sock; constructor() { this[0] = new Sock(); this[1] = new Sock(meterFor); made = [this[0], this[1]]; } } });
 
 /** `guests: false` is the live door: every join needs an eqosys token. */
-export function serveParty(port = 0, o: { guests?: boolean; eqosys?: EqosysBinding } = {}) {
+export function serveParty(port = 0, o: { guests?: boolean; eqosys?: EqosysBinding; owners?: string } = {}) {
   const rooms = new Map<string, Room>();
   const last: { room: Room | null } = { room: null };
   /** The room the Worker just routed to (read through a call, so the null set before the await doesn't narrow it). */
@@ -81,7 +81,10 @@ export function serveParty(port = 0, o: { guests?: boolean; eqosys?: EqosysBindi
     },
   });
   const REGION = binding((ctx) => new Region(ctx, {})), DUEL = binding((ctx) => new Duel(ctx));
-  const env = { GUESTS: o.guests === false ? undefined : "1", EQOSYS: o.eqosys, ASSETS: { fetch: async () => new Response("the page is served by vite here", { status: 404 }) }, REGION, DUEL };
+  const kept = new Map<string, unknown>(); // the shared event's object: storage and no sockets
+  const event = new LegendCall({ storage: { get: async <T,>(k: string) => structuredClone(kept.get(k)) as T | undefined, put: async (k, v) => { kept.set(k, structuredClone(v)); } } });
+  const EVENT = { idFromName: (n: string) => n, get: () => ({ fetch: (r: Request) => event.fetch(r) }) };
+  const env = { GUESTS: o.guests === false ? undefined : "1", OWNERS: o.owners, EVENT, EQOSYS: o.eqosys, ASSETS: { fetch: async () => new Response("the page is served by vite here", { status: 404 }) }, REGION, DUEL };
   // One upgrade at a time, so the pair a Region made is the one this request gets.
   let line: Promise<unknown> = Promise.resolve();
 

@@ -1,0 +1,20 @@
+{
+  "names": {
+    "megalodon": "The Megalodon",
+    "leviathan": "The Leviathan",
+    "blue-ox": "The Blue Ox"
+  },
+  "nervous": {
+    "here": "My pages are shaking. That is not the wind. Something very large is on its way to the {region}. You are in the {region}.",
+    "away": "Something is about to get up in the {region}. I ringed it on your map so you can stay away. You are not going to stay away."
+  },
+  "birds": {
+    "here": "The birds have gone. All of them, at once. They have never been wrong about this.",
+    "away": "One minute. Every bird in the {region} just left. I can hear the quiet from here."
+  },
+  "up": {
+    "here": "{name}. Here. Now. Run first. Be amazed later.",
+    "away": "{name} is up in the {region}. Everyone there is running. So that is where you want to go, is it?"
+  },
+  "off": "False alarm. It rolled over and went back to sleep. You will not tell anyone how loudly I screamed."
+}

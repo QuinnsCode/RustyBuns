@@ -38,6 +38,7 @@ import { mountFieldChart } from "./fieldchart.ts";
 import { MAX_LIVE, MAX_LIVE_PHONE, MoveFx, shakeOf } from "./fx.ts";
 import { gallery, PAGE } from "./gallery.ts";
 import { sparring, STATS, type Stat } from "./spar.ts";
+import { mountLegend } from "./legend.ts";
 import { BELIEVERS, CAMPS, campers, campOf, carrying, conventionHints, visit as visitCamp } from "./believers.ts";
 import { TRAILS } from "./world/trail.ts";
 import { mountAgent } from "./gallery-agent.ts";
@@ -54,7 +55,7 @@ import { applyQuality, budgetQuality, type Quality, QUALITY } from "@rustybuns/u
 import { CHOICES, type Choice, choose, looksOf, qualityNote, startChoice } from "./display.ts";
 import { music as score, SCORE, type Cue } from "./music.ts";
 import { tutorial } from "@rustybuns/util/tutorial";
-import { accountChip, achieve, achievements, canSignIn, finishSignIn, fresh, login, ready, reportButton } from "./account.ts";
+import { accountChip, achieve, achievements, canSignIn, finishSignIn, fresh, login, ready, reportButton, SIGN_IN_FROM } from "./account.ts";
 import { asCreature, atLevel, bind, boundLine, PARTY_MAX, downed, heal, hpOf, wound, bindBelow, bindChance, clearSection, cleared, shareXp, INK, loadJourney, moveUp, mythicOf, newJourney, nextUp, call, owns, OWN_MAX, PICKS, release, rest, roomLeft, SAVE_KEY, SECTIONS, sections, see, slots, STARTERS, TRAIL_REGIONS, toNext, bookSays, type Journey, mend, maul, contacted } from "./journey.ts";
 import { LORE } from "./lore.ts";
 import { Lore as LoreGuard, type Lore as LoreFile } from "./lore/corpus.ts";
@@ -873,6 +874,7 @@ function drawAccount() {
 /** A login came back from eqosys's window beside the game: everything that reads it, again, and no reload. */
 function heardLogin() {
   signInNote = "";
+  legend.signedIn();
   drawAccount(); drawReaders();
   if (world.shown) drawTogether();
   if (askedParty && !readersCode) joinReaders(askedParty);
@@ -1187,6 +1189,7 @@ function stepRivals(now: number) {
     world.pins([
       ...waits.flatMap((w) => { const at = stageSpot(w.faction, w.stage.n, w.stage.k); return at ? [{ ...at, colour: COAT_CSS[w.faction], quest: true }] : []; }),
       ...figures.filter((f) => f.post).map((f) => ({ x: f.x, z: f.z, colour: COAT_CSS[f.faction], dim: f.resting })),
+      ...legend.pins(), // a legend on its way, or up
       // after the convention, every believer's hint at once: a gold ring on the stone of the section they point at
       ...conventionHints(j).flatMap((h) => { const at = TRAILS.get(h.n)?.stones[h.k]; return at ? [{ x: at.x, z: at.z, colour: "#d4a73a", hint: true }] : []; }),
     ]);
@@ -2810,6 +2813,17 @@ void signedIn.then((back) => {
   else if (askedParty) { signInNote = "Sign in to read the Book with this party."; drawAccount(); }
   drawReaders();
 });
+// The event the whole game shares (src/legend.ts). /event is only behind the live page (or a local edge, `?event`);
+// anywhere else nothing asks. `onEvent` is the one hook: once titans are in, it is `(what) => world.titans.summon(what)`.
+const legend = mountLegend({
+  here: () => (journey && world.shown && !m && !director.beat && !paused && !journalOpen && !talking && !sheet && !camp && (!guideUp || guideUp.el.hidden) ? world.pose().region : null),
+  say: (line) => world.note(`<p class="demand">${hand(line, true)}</p>`, 7000),
+  startle: () => world.startle(),
+  onEvent: () => true,
+  token: () => { const l = login(); return l && fresh(l) ? l.token : null; },
+});
+legend.start(SIGN_IN_FROM.includes(location.origin) || params.has("event"));
+void Promise.all([ready, signedIn]).then(() => legend.signedIn());
 requestAnimationFrame(frame);
 
 const view = (f: Fighter, at?: Fighter) => ({
@@ -2900,6 +2914,10 @@ Object.assign(window, {
       pick: (id: string) => { world.lifeHeard({ k: "pick", id }); online?.life("pick", id); },
       seen: () => world.seen(),
     },
+    /** The event the whole game shares (src/legend.ts): `preview(what, region, inMs)` plays one on this page only, `off()`
+     *  calls it off, `state()`; `open()` the owner's sheet, `call(what, region, at)` and `clear()` ask the edge, which
+     *  refuses anyone but an owner. */
+    legend,
     world: { enter: enterWorld, state: world.state, friends: world.friends, online: () => online && { room: online.room, status: online.status, clock: online.clock(performance.now()), sentBytes: online.sentBytes, friends: friendsNow(online, world.pose().region, performance.now()) }, travel: world.travel, beat: world.beat, teleport: world.teleport, face: world.face, eye: world.eye, setHour: world.setHour, peace: world.peace, setWeather: world.setWeather, layer: world.layer, reset: world.reset, trails: world.trails, places: world.places, hunts: world.hunts, fastTravel: world.fastTravel, enterTown: world.enterTown, standInside: world.standInside, leaveTown: world.leaveTown, enterCave: world.enterCave, standCave: world.standCave, leaveCave: world.leaveCave, enterLodge: world.enterLodge, standLodge: world.standLodge, leaveLodge: world.leaveLodge, lodges: world.lodges, ferry: world.ferry, standIsle: world.standIsle },
     /** The journey: `state()` (line-up, journal, sections cleared, pages), `begin([a, b, c])` a fresh one with three starters, `bind()` tries the ink
      * in a world fight, `journal(open)`, `trip()` what the current world fight is. */
