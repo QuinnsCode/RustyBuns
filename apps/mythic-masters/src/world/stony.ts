@@ -4,7 +4,8 @@
 import * as THREE from "three";
 import { mulberry32 } from "@rustybuns/util";
 
-const NOISE = `varying vec3 vStone;
+/** The stone's noise in GLSL: `sNoise` 0 to 1 at a spot in space, `sHigh` how far the rock stands out there. */
+export const STONE_GLSL = `
 float sHash(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
 float sNoise(vec3 p) {
   vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -25,7 +26,7 @@ export function stony(mat: THREE.MeshStandardMaterial, floor = false): THREE.Mes
   sAt = instanceMatrix * sAt;
   #endif
   vStone = (modelMatrix * sAt).xyz;`);
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\n" + NOISE)
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vStone;" + STONE_GLSL)
       .replace("#include <map_fragment>", `#include <map_fragment>
   float sFar = 1.0 - smoothstep(10.0, 26.0, distance(vStone, cameraPosition));
   float sH = sHigh(vStone), sBig = sNoise(vStone * 0.35 + 7.0);
