@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { arr, obj, opt, raw, str } from "@rustybuns/util/guard";
 import { wranglerDev, wranglerIn, type WranglerDev } from "../../../scripts/wrangler-dev.ts";
 
-setDefaultTimeout(120_000); // setup.ts's initdb, then wrangler dev
+setDefaultTimeout(120_000); // slow: setup.ts's initdb, then wrangler dev
 
 const APP = join(import.meta.dir, "..");
 const bin = wranglerIn(APP);
