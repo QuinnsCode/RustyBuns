@@ -2,9 +2,9 @@
 // region with a new disguise and a worse vehicle; and the chance meetings, small things at the verge between two stones.
 // Pure: no three.js, no DOM. road-view.ts draws them, road-desk.ts gives them the floor. Words: content/second-opinion.json
 // and content/chance.json. Where a thing stands comes from a hash, so the same journey meets the same road.
-import { arr, int, obj, oneOf, opt, str, tuple, type Of } from "@rustybuns/util/guard";
+import { arr, bool, int, obj, oneOf, opt, str, type Of } from "@rustybuns/util/guard";
 import type { Foe } from "./factions/engine.ts";
-import { sections, TRAIL_REGIONS, type Journey } from "./journey.ts";
+import { sections, type Journey } from "./journey.ts";
 import { REGIONS } from "./regions.ts";
 import { hash } from "./world/seed.ts";
 import { pointAt, TRAILS, WORLD } from "./world/trail.ts";
@@ -20,11 +20,11 @@ export const PROPS = ["person", "cart", "light", "pie", "phone", "prints", "bird
 export type Prop = (typeof PROPS)[number];
 
 const Person = obj({ name: str(40), sub: str(60) });
-const Line = tuple(oneOf(CREW), str(260));
+const Line = obj({ who: oneOf(CREW), line: str(260) });
 const Show = obj({
-  n: int(1, 64), vehicle: oneOf(VEHICLES), disguise: str(80), /** What each of their three creatures is billed as. */ title: str(30),
+  n: int(1, 64), vehicle: oneOf(VEHICLES), disguise: str(80), /** What each of their three creatures is billed as. */ title: opt(str(30)),
   says: arr(Line, 6), /** What they shout first, by how the last meeting went. */ since: obj({ won: opt(str(160)), lost: opt(str(160)), new: opt(str(160)) }),
-  won: arr(Line, 4), lost: arr(Line, 4), book: str(200), /** They hand you ink instead of a fight. */ help: opt(oneOf([true])),
+  won: arr(Line, 4), lost: arr(Line, 4), book: str(200), /** They hand you ink instead of a fight. */ help: opt(bool()),
 });
 export const Opinion = obj({ name: str(40), people: obj({ delve: Person, level: Person, nil: Person }), shows: arr(Show, 16) });
 export type Show = Of<typeof Show>;
@@ -94,16 +94,16 @@ export function lastShow(j: Road, n: number): "won" | "lost" | "new" {
   for (let i = order.indexOf(n); i >= 0; i--) { const r = j.road?.crew[order[i]!]; if (r) return r; }
   return "new";
 }
-const named = (l: readonly [CrewId, string]) => `${OPINION.people[l[0]].name}: ${l[1]}`;
+const named = (l: Of<typeof Line>) => `${OPINION.people[l.who].name}: ${l.line}`;
 /** What they say when you walk up, first to last. */
 export function hail(j: Road, s: Show): string[] {
   const first = s.since[lastShow(j, s.n)];
-  return [...(first ? [named(["level", first])] : []), ...s.says.map(named)];
+  return [...(first ? [named({ who: "level", line: first })] : []), ...s.says.map(named)];
 }
 /** Their three creatures: that section's own wild ones, billed as exhibits. */
 export function crewTeam(s: Show): Foe[] {
   const g = REGIONS[s.n - 1]!, sec = sections(g)[CREW_K]!;
-  return s.help ? [] : [0, 1, 2].map((i) => ({ id: sec.wilds[i % sec.wilds.length]!, level: sec.level, title: `${s.title} ${"ABC"[i]}` }));
+  return s.help ? [] : [0, 1, 2].map((i) => ({ id: sec.wilds[i % sec.wilds.length]!, level: sec.level, title: `${s.title ?? "Exhibit"} ${"ABC"[i]}` }));
 }
 /** Their fight is over: kept, and what they say about it. */
 export function crewFought(j: Road, n: number, won: boolean): string {
@@ -121,8 +121,8 @@ const ready = (j: Road, m: Meeting) => {
 /** What waits in each section of region n at this hour: one meeting a section at most, never one you have had, and never
  * the same one twice. One that pays off an earlier meeting comes before a new one. */
 export function meetingsIn(j: Road, n: number, dark: boolean): { m: Meeting; k: number; at: Spot }[] {
-  const left = MEETINGS.filter((m) => j.road?.met[m.id] === undefined && ready(j, m) && (!m.at || m.at.includes(n)) && (!m.when || (m.when === "night") === dark))
-    .map((m, i) => ({ m, w: (m.needs ? 0 : m.at ? 1 : 2) + hash(n, i, 73) })).sort((a, b) => a.w - b.w);
+  const left = MEETINGS.flatMap((m, i) => (j.road?.met[m.id] === undefined && ready(j, m) && (!m.at || m.at.includes(n)) && (!m.when || (m.when === "night") === dark)
+    ? [{ m, w: (m.needs ? 0 : m.at ? 1 : 2) + hash(n, i, 73) }] : [])).sort((a, b) => a.w - b.w);
   const out: { m: Meeting; k: number; at: Spot }[] = [];
   for (let k = 0; k < 10 && left.length; k++) {
     const at = meetingSpot(n, k);
@@ -144,4 +144,3 @@ export function giveInk(j: Pick<Journey, "talk">, n: number) {
   const t = (j.talk ??= { heard: [], said: {} });
   t.ink = Math.min(3, (t.ink ?? 0) + n);
 }
-export const CREW_REGIONS = TRAIL_REGIONS.map((g) => g.n);
