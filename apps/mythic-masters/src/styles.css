@@ -468,3 +468,5 @@ body:has(#hud[hidden]) .hud-chooser { display: none; }
    and just above the touch buttons on a phone */
 .eq-coach.mm-guide.in-fight { top: auto; bottom: 64px; }
 @media (max-width: 600px) { .eq-coach.mm-guide.in-fight { top: auto; bottom: calc(236px + env(safe-area-inset-bottom)); } }
+/* On the trail, on a wide screen, the guide stands in the left margin under where you are, not over your own back. */
+@media (min-width: 900px) { .eq-coach.mm-guide:not(.in-fight) { top: 176px; left: 12px; right: auto; translate: none; transform: none; margin: 0; width: min(330px, 30vw); } }
