@@ -4,9 +4,13 @@
 import * as THREE from "three";
 import { mulberry32 } from "@rustybuns/util";
 import type { Print, Spot, Thing, Track } from "./ground-of.ts";
+import { crag } from "./stony.ts";
 
 const unit = (g: THREE.BufferGeometry) => { const n = g.index ? g.toNonIndexed() : g; return (n.getAttribute("position").array as Float32Array); };
-const BOX = unit(new THREE.BoxGeometry(1, 1, 1)), BALL = unit(new THREE.IcosahedronGeometry(1, 1)), ROCK = unit(new THREE.DodecahedronGeometry(1)), CONE = unit(new THREE.ConeGeometry(1, 1, 7)), TUBE = unit(new THREE.CylinderGeometry(1, 1, 1, 8)), HOOP = unit(new THREE.TorusGeometry(1, 0.12, 5, 14));
+const BOX = unit(new THREE.BoxGeometry(1, 1, 1)), BALL = unit(new THREE.IcosahedronGeometry(1, 1)), CONE = unit(new THREE.ConeGeometry(1, 1, 7)), TUBE = unit(new THREE.CylinderGeometry(1, 1, 1, 8)), HOOP = unit(new THREE.TorusGeometry(1, 0.12, 5, 14));
+/** Broken stones (stony.ts), a few of each: plainer ones for what you could lift. */
+const stoneOf = (seed: number, detail: number) => { const g = crag(seed, detail); g.computeBoundingSphere(); const k = 1 / (g.boundingSphere!.center.length() + g.boundingSphere!.radius); return unit(g.scale(k, k, k)); };
+const BLOCKS = [2, 5, 9].map((s) => stoneOf(s, 2)), STONES = [3, 7, 11].map((s) => stoneOf(s, 1)), PEBBLES = [4, 8, 12].map((s) => stoneOf(s, 0));
 const c = new THREE.Color(), v = new THREE.Vector3(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), at = new THREE.Vector3(), sc = new THREE.Vector3();
 type P3 = readonly [number, number, number];
 
@@ -33,7 +37,19 @@ export class Pile {
   }
   box(p: P3, s: P3, hex: number, r?: P3, glow?: number) { this.add(BOX, p, s, hex, r, glow); }
   ball(p: P3, s: P3, hex: number, r?: P3, glow?: number) { this.add(BALL, p, s, hex, r, glow); }
-  rock(p: P3, s: P3, hex: number, r?: P3, glow?: number) { this.add(ROCK, p, s, hex, r, glow); }
+  /** A broken stone, its faces each a little lighter or darker and its top caught by the sky and grown over. */
+  rock(p: P3, s: P3, hex: number, r?: P3, glow?: number) {
+    const pick = Math.abs(Math.round((p[0] * 7 + p[2] * 13 + s[0] * 31) * 10)) % 3, from = this.pos.length;
+    const wide = Math.max(...s) * this.k;
+    this.add((wide > 1 ? BLOCKS : wide > 0.35 ? STONES : PEBBLES)[pick]!, p, s, hex, r, glow);
+    if (glow) return;
+    const P = this.pos, a = new THREE.Vector3(), b = new THREE.Vector3();
+    for (let i = from; i < P.length; i += 9) {
+      a.set(P[i + 3]! - P[i]!, P[i + 4]! - P[i + 1]!, P[i + 5]! - P[i + 2]!); b.set(P[i + 6]! - P[i]!, P[i + 7]! - P[i + 1]!, P[i + 8]! - P[i + 2]!);
+      const up = Math.max(0, a.cross(b).normalize().y), k = 0.85 + 0.45 * Math.abs(Math.sin(i * 12.9)) + up * 0.7;
+      for (let j = i; j < i + 9; j += 3) { this.col[j] = this.col[j]! * k + up * up * 0.012; this.col[j + 1] = this.col[j + 1]! * k + up * up * 0.028; this.col[j + 2] = this.col[j + 2]! * k; }
+    }
+  }
   cone(p: P3, r0: number, h: number, hex: number, r?: P3, glow?: number) { this.add(CONE, p, [r0, h, r0], hex, r, glow); }
   hoop(p: P3, s: P3, hex: number, r?: P3, glow?: number) { this.add(HOOP, p, s, hex, r, glow); }
   /** A post of radius `r0` at its foot and `r1` at its top, its middle at `p`. */
