@@ -6,8 +6,9 @@ import type { Journey } from "./journey.ts";
 import { REGIONS } from "./regions.ts";
 
 export interface CaseHooks {
-  /** Asks a place (`town:<n>:<k>:<role>`, `city:<n>:<who>`, `cave:<n>`): what they say, as a toast's line, or null. */
-  ask(place: string, dark: boolean): string | null;
+  /** Asks a place (`town:<n>:<k>:<role>`, `city:<n>:<who>`, `cave:<n>`): what they say, as a toast's line, or null.
+   *  `as` is their name, when the place knows it. */
+  ask(place: string, dark: boolean, as?: string): string | null;
   /** The trail signs of region n you have not read. */
   signs(n: number, dark: boolean): { x: number; z: number }[];
   /** You stand at (x, z) in region n: a sign read or the ground's warmth changing, as a toast's line, or null. */
@@ -19,16 +20,16 @@ export interface CaseHooks {
 /** `say` is the Book speaking on the trail; `saved` runs once a clue is written. */
 export function caseDesk(journey: () => Journey | null, say: (line: string) => void, saved: () => void) {
   let felt = "", turn = 0, wasDark: boolean | null = null;
-  function take(j: Journey, n: number, clue: Clue): string {
+  function take(j: Journey, n: number, clue: Clue, as = clue.who): string {
     const did = hear(j, n, clue.id), c = CASES.get(n)!;
     saved();
     say(did === "solved" ? c.solved : clue.note);
-    return `${clue.who}: ${clue.line}`;
+    return `${as}: ${clue.line}`;
   }
   const hooks: CaseHooks = {
-    ask(place, dark) {
+    ask(place, dark, as) {
       const j = journey(), t = toldAt(j, place, dark)[0];
-      return j && t ? take(j, t.n, t.clue) : null;
+      return j && t ? take(j, t.n, t.clue, as) : null;
     },
     signs: (n, dark) => signs(journey(), n, dark).map((s) => s.at),
     at(n, x, z, dark) {

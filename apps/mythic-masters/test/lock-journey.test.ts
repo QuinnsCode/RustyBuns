@@ -43,7 +43,8 @@ test.skipIf(!chromePath())("the way to the Jersey Devil is the cedar works, once
     const tab = await openTab(chrome.cdp, { w: 1280, h: 720 }, false, true);
     await load(chrome.cdp, tab, new URL("/?world=1&a=hodag&draw=0&quality=low", vite.url).href, 3000);
     await waitFor(tab, "the world", "!!mythicMasters.world.state()", 60_000);
-    await tab.eval("mythicMasters.journey.clearTo(1, 10)");
+    // the lair opens only once the region's case is solved (#8224)
+    await tab.eval("mythicMasters.journey.clearTo(1, 10); mythicMasters.cases.solve(1)");
     expect(await tab.eval<unknown>(APPROACH)).toEqual({ lock: 1, foe: null });
 
     const used = await tab.eval<string[]>(WALK);

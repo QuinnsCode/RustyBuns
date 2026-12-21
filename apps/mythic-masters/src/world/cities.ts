@@ -176,9 +176,9 @@ export function beside(n: number, at: P3, dark: boolean): Person | undefined {
 }
 /** You talked to `who` in region n's city: what they say. `ask` is the case's (src/case-desk.ts, #8224): what it has for
  *  this place and hour is said in place of their usual line. */
-export function heard(n: number, who: Who, dark = false, ask?: (place: string, dark: boolean) => string | null): string {
+export function heard(n: number, who: Who, dark = false, ask?: (place: string, dark: boolean, as?: string) => string | null): string {
   const p = peopleOf(n).find((x) => x.id === who);
-  return ask?.(placeOf(n, who), dark) || (p ? `${p.who}: ${dark ? p.night : p.day}` : "");
+  return ask?.(placeOf(n, who), dark, p?.who) || (p ? `${p.who}: ${dark ? p.night : p.day}` : "");
 }
 
 // --- the passers-by -----------------------------------------------------------------------------------------------------

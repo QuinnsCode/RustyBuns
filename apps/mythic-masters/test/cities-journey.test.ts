@@ -29,7 +29,8 @@ test.skipIf(!chromePath())("walk in at Quillpoint's gate, talk to all six, and w
       expect(await tab.eval<boolean>(`mythicMasters.world.standCity("${who}")`)).toBe(true);
       await waitFor(tab, `${who} talking`, `${CITY}.near === "${who}:${dark}"`, 30_000, CITY);
       const said = (await tab.eval<string>(`${CITY}.said`))!.trim();
-      expect(said).toBe(heard(1, who, dark));
+      // their own line, or a clue to the region's case (#8224), in their own name
+      expect(said.split(":")[0]).toBe(heard(1, who, dark).split(":")[0]);
       return said;
     };
     const day: Partial<Record<(typeof WHO)[number], string>> = {};
