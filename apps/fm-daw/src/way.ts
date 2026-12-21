@@ -1,10 +1,8 @@
 // Qollab Studio as one place: your character on eqosys, the lobby, the jam room, and the rooms off it (the gear room,
-// Q Amp, the speaker plans, the FM DAW desk, the remote). Each page draws the same row of doors (`mountWay`), and a door carries the room you came from
-// (?room, ?studio, ?name), so the jam room's door brings you back into the same sesh. Pure up to `mountWay`.
+// Q Amp, the speaker plans, the FM DAW desk, the remote). The logo menu's Apps tab (menu-apps.ts) lists them, and a door carries the room you came from
+// (?room, ?studio, ?name), so the jam room's door brings you back into the same sesh. Pure.
 import { EQOSYS } from "./account.ts";
 import { DOOR } from "./paths.ts";
-import { followTheme } from "./ui/theme.ts";
-import { mountYou } from "./you-menu.ts";
 
 export type Here = "paths" | "character" | "jam" | "gear" | "amp" | "builder" | "speakers" | "desk" | "remote" | "surface";
 /** Each place, its page and the word on its door. The lobby and the jam room are one page (jam.html): no ?room is the lobby. */
@@ -31,75 +29,8 @@ export function doors(here: Here, search: string): { to: Here; href: string; lab
   return ORDER.flatMap((to) => to === here ? [] : [{ to, href: to === "character" || to === "paths" ? PLACES[to].page : PLACES[to].page + tail, label: PLACES[to].label, title: PLACES[to].title }]);
 }
 
-/** One pill in the top-right corner (under a phone's notch): the place you're in, which drops the other rooms down
- * under it. Kept small so it sits clear of each page's own header. */
-const WAY_CSS = `#qs-way{--w-bg:rgba(21,23,27,.82);--w-list:rgba(21,23,27,.96);--w-ink:#f4f1ea;--w-line:rgba(244,241,234,.14);--w-hover:#2a2d33;--w-on:#0f766e;--w-on-ink:#f4f1ea;position:fixed;top:calc(8px + env(safe-area-inset-top,0px));right:calc(8px + env(safe-area-inset-right,0px));z-index:50;display:flex;align-items:center;gap:6px;font:600 13px/1 system-ui,sans-serif}
-:root[data-theme="light"] #qs-way{--w-bg:rgba(240,241,243,.9);--w-list:rgba(246,247,248,.98);--w-ink:#17191c;--w-line:rgba(23,25,28,.16);--w-hover:#dcdfe2;--w-on:#0f766e;--w-on-ink:#fff}
-#qs-way>button{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;padding:8px 12px;border-radius:999px;border:1px solid var(--w-line);background:var(--w-bg);color:var(--w-ink);font:inherit;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.35)}
-#qs-way>button:hover,#qs-way>button:focus-visible{background:var(--w-on);color:var(--w-on-ink);outline:none}
-#qs-way>button svg{transition:transform .15s}
-#qs-way.open>button[aria-current]{background:var(--w-on);color:var(--w-on-ink)}
-#qs-way.open>button[aria-current] svg{transform:rotate(180deg)}
-#qs-way>div{position:absolute;top:calc(100% + 6px);right:0;display:none;flex-direction:column;min-width:170px;max-height:calc(100vh - 70px);overflow-y:auto;padding:4px;border-radius:12px;border:1px solid var(--w-line);background:var(--w-list);box-shadow:0 8px 24px rgba(0,0,0,.45)}
-#qs-way.open>div{display:flex}
-#qs-way>div>a{white-space:nowrap;padding:9px 12px;border-radius:8px;text-decoration:none;color:var(--w-ink)}
-#qs-way>div>a:hover,#qs-way>div>a:focus-visible{background:var(--w-hover);outline:none}`;
-const CHEVRON = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>`;
-
-/** Draws the way to the other rooms, once: one pill naming the place you're in, which opens a list of the others
- * (Paths first). Your You chip goes top right (by the shared bar's account slot), or beside it. With `character`, the Character door opens it over the page (the jam room's dialog, #5819) rather
- * than leaving for eqosys. `fold(true)` closes the list (the jam room does once you play). */
-export function mountWay(here: Here, o: { character?: () => void; right?: number; into?: string } = {}): { fold: (on: boolean) => void } {
-  const found = document.getElementById("qs-way");
-  const show = (on: boolean) => { const n = document.getElementById("qs-way"); n?.classList.toggle("open", on); n?.querySelector("button")?.setAttribute("aria-expanded", String(on)); };
-  const fold = (on: boolean) => { if (on) show(false); };
-  followTheme();
-  if (found) return { fold };
-  const style = document.createElement("style");
-  style.textContent = WAY_CSS;
-  document.head.append(style);
-  const nav = document.createElement("nav");
-  nav.id = "qs-way";
-  nav.setAttribute("aria-label", "Qollab Studio");
-  const current = document.createElement("button");
-  current.type = "button";
-  current.innerHTML = CHEVRON;
-  current.prepend(PLACES[here].label);
-  current.title = "The other rooms";
-  current.setAttribute("aria-current", "page");
-  current.setAttribute("aria-expanded", "false");
-  current.addEventListener("click", (e) => { e.stopPropagation(); show(!nav.classList.contains("open")); });
-  const list = document.createElement("div");
-  for (const d of doors(here, location.search)) {
-    const a = document.createElement("a");
-    a.href = d.href; a.textContent = d.label; a.title = d.title; a.dataset.to = d.to;
-    const open = o.character;
-    if (d.to === "character" && open) { a.title = "Your character"; a.addEventListener("click", (e) => { e.preventDefault(); show(false); open(); }); }
-    list.append(a);
-  }
-  nav.append(current, list);
-  // your own settings (you-menu.ts; light or dark is there now, in Look): top right, just before the bar's account
-  // slot where the page wears the shared bar (shell.ts; the account chip redraws its own slot), else beside this pill
-  // (a page whose shell already placed the chip keeps it where it is: the logo menu's bar, #7512)
-  const chip = mountYou().chip, account = document.querySelector(".qs-shell .qs-account");
-  if (chip.isConnected) { /* placed */ } else if (account) account.before(chip); else nav.append(chip);
-  // a click anywhere else, or Esc, closes it
-  document.addEventListener("click", (e) => { if (!nav.contains(e.target instanceof Node ? e.target : null)) show(false); });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape") show(false); });
-  // clear of a page's own corner button (the jam room's and gear room's cog), or inside its header bar (Q Amp's)
-  if (o.right) nav.style.right = `calc(${o.right}px + env(safe-area-inset-right,0px))`;
-  document.body.append(nav);
-  const sel = o.into;
-  if (sel) {
-    const settle = () => {
-      const host = document.querySelector(sel);
-      if (!host) return false;
-      nav.style.cssText = "position:relative;top:auto;right:auto;margin-left:auto";
-      host.append(nav);
-      return true;
-    };
-    if (!settle()) { const watch = new MutationObserver(() => { if (settle()) watch.disconnect(); }); watch.observe(document.body, { childList: true, subtree: true }); }
-  }
-  return { fold };
+/** The place a page is, by its path (with or without .html), or null for a page that is none of them. */
+export function placeAt(pathname: string): Here | null {
+  const bare = (p: string) => p.replace(/\.html$/, "");
+  return ORDER.find((h) => bare(PLACES[h].page) === bare(pathname)) ?? null;
 }
-
