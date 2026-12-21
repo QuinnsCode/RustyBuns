@@ -4,7 +4,7 @@
       "id": "travel",
       "title": "Travel",
       "steps": [
-        { "id": "walk", "cue": "world", "where": "world", "title": "Walk, then run", "say": "Hold the run key and the ground goes faster under you. I go with you either way.", "keys": ["forward", "left", "back", "right", "dash"], "show": "keys" },
+        { "id": "walk", "cue": "world", "where": "world", "title": "Walk, then run", "say": "Hold run and the ground goes faster under you, faster still on the trail. I go with you either way.", "keys": ["forward", "left", "back", "right", "dash"], "show": "keys" },
         { "id": "map", "cue": "strode", "where": "world", "title": "The corner map", "say": "The map in the corner is the whole country. Open it big and the trail is the dashed line.", "keys": ["map"], "show": "map" },
         { "id": "fires", "cue": "fire", "where": "world", "title": "Lit fires", "say": "A fire you light is yours. Rest at it to mend, and travel back to it from the map.", "show": "map" },
         { "id": "curtain", "cue": "keeper", "where": "world", "title": "The bog-light curtain", "say": "Green light across the trail means shut. Its keeper stands by the stone. Beat it and the light lifts.", "show": "keeper" },

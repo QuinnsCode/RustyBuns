@@ -1849,7 +1849,7 @@ function inkWord(m: Match): string {
   const line = say ? inkLine(inkTake, say, c) : "";
   return inkTell ? `${inkFirst(inkTake, c)} ${line}`.trim() : line;
 }
-const GAP_SHOW = 7000;
+const GAP_SHOW = 7000, INK_FIRST = 60 * 9; // ticks
 const gapEl = Object.assign(document.createElement("aside"), { id: "gapNote", className: "gapnote paper", hidden: true });
 gapEl.setAttribute("role", "status");
 document.body.append(gapEl);
@@ -1860,7 +1860,9 @@ function drawGap() {
   const w = live ? weighed : null;
   if (w && w.at === null) w.at = performance.now();
   const gapOn = !!w && w.at !== null && performance.now() - w.at < GAP_SHOW;
-  const line = !live || !m ? "" : gapOn ? w!.line : inkWord(m);
+  if (inkTell && live && m && m.tick > INK_FIRST) inkTell = false; // what ink is, once; then only what to do
+  const teaching = coach.state().running && !gapOn && !(m && inkNow() && bindView(m)!.chance > 0); // the keys first; the ink speaks up when it can hold
+  const line = !live || !m || teaching ? "" : gapOn ? w!.line : inkWord(m);
   if (line && gapEl.dataset.line !== line) {
     const t = thumbAt(weighed?.n ?? 0);
     gapEl.dataset.line = line;
@@ -2187,17 +2189,20 @@ const cap = (id: string) => `<b>${keymap.get(id).map((c) => esc(keyName(c))).joi
 const walk = () => { const f = (id: string) => keyName(keymap.get(id)[0] ?? ""); return `<b>${esc(["forward", "left", "back", "right"].map(f).join(""))}</b>`; };
 /** The first-time tutorial (@rustybuns/util/tutorial): a first fight's five things to do, each ticked once the player
  *  has done it (`did`, set from their own input in playerInput). It starts with the first fight you pick or walk into. */
+let coached = 0; // seconds of fight the step on screen has had: a step you never do gives way, so the card can't follow you about
+const COACH_SECS = 10;
 const did = { move: false, jump: false, attack: false, guard: false, special: false };
 const caps = (...ids: string[]) => ids.map((id) => keyName(keymap.get(id)[0] ?? "")).filter(Boolean);
+const late = () => { if (coached < COACH_SECS) return false; coached = 0; return true; };
 const coach = tutorial({
   prefix: "mm",
   account: { achieve, achievements },
   steps: [
-    { title: "Move", keys: caps("forward", "left", "back", "right"), say: "Or the stick. Moves go from the camera: forward is away from you.", done: () => did.move },
-    { title: "Jump", keys: caps("jump"), say: "Tap for a hop, hold to go higher.", done: () => did.jump },
-    { title: "Attack", keys: caps("light"), say: "Or click. A right click is a strong swing that costs stamina.", done: () => did.attack },
-    { title: "Guard", keys: caps("guard"), say: "Hold it as they swing: a guarded hit does a fraction.", done: () => did.guard },
-    { title: "A special", keys: caps("special"), say: "Every beast has its own. It costs energy: land hits, or stand still, to fill it back up.", done: () => did.special },
+    { title: "Move", keys: caps("forward", "left", "back", "right"), say: "Or the stick. Moves go from the camera: forward is away from you.", done: () => did.move || late() },
+    { title: "Jump", keys: caps("jump"), say: "Tap for a hop, hold to go higher.", done: () => did.jump || late() },
+    { title: "Attack", keys: caps("light"), say: "Or click. A right click is a strong swing that costs stamina.", done: () => did.attack || late() },
+    { title: "Guard", keys: caps("guard"), say: "Hold it as they swing: a guarded hit does a fraction.", done: () => did.guard || late() },
+    { title: "A special", keys: caps("special"), say: "Every beast has its own. It costs energy: land hits, or stand still, to fill it back up.", done: () => did.special || late() },
   ],
 });
 /** A fight you walked into from your own journey: the tutorial, if this is the first. */
@@ -2648,6 +2653,9 @@ function frame(now: number) {
   const raw = (now - last) / 1000, dt = Math.min(0.1, raw); last = now;
   padEdges();
   spar?.show(!$("#starters").hidden);
+  // the keys to fight with, only while you can use them
+  const card = document.querySelector<HTMLElement>(".eq-coach:not(.mm-guide):not(.eq-coach-done)");
+  if (card) { const up = !!m && !m.over && !world.shown && !paused && !director.holding && !versusOn && cineEl.hidden; card.hidden = !up; if (up) coached += dt; }
   // the first goal stays on screen in the world until it is done: the first keeper of the Pine Barrens beaten
   goalEl.hidden = !(world.shown && journey && cleared(journey, 1) === 0 && !talking && cineEl.hidden);
   crowdOf(arena)?.update(dt);
