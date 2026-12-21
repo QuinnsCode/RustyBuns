@@ -9,6 +9,7 @@
 //   turn    the fastest the body spins, in degrees a second
 //   ms      what one update costs
 import { join } from "node:path";
+import { num, obj, type Of, rec } from "@rustybuns/util/guard";
 import * as THREE from "three";
 import type { Puppet } from "../src/beasts.ts";
 import { PACE } from "../src/net/party.ts";
@@ -49,7 +50,10 @@ export function linePath(place: number): Path {
 }
 const wildPath: Path = (t) => { const ang = t * 0.05, rr = 14 + 8 * Math.sin(t * 0.11); return { x: Math.cos(ang) * rr, z: Math.sin(ang) * rr, yaw: ang + Math.PI / 2 }; };
 
-export interface Smooth { hips: number; head: number; feet: number; slide: number; drag: number; turn: number; ms: number }
+const n = num(0, Infinity), smooth = obj({ hips: n, head: n, feet: n, slide: n, drag: n, turn: n, ms: n });
+export type Smooth = Of<typeof smooth>;
+/** What `--json` writes and `--against` reads: both walks of each beast. */
+const walks = rec(obj({ line: smooth, wild: smooth }));
 
 const p99 = (a: number[]) => a.sort((x, y) => x - y)[Math.floor(a.length * 0.99)] ?? 0;
 
@@ -108,8 +112,8 @@ if (import.meta.main) {
   const argv = process.argv.slice(2), opt = (k: string) => { const i = argv.indexOf(k); return i < 0 ? undefined : argv.splice(i, 2)[1]; };
   const json = opt("--json"), against = opt("--against");
   serveFiles();
-  const was: Record<string, { line: Smooth; wild: Smooth }> = against ? await Bun.file(against).json() : {};
-  const all: typeof was = {};
+  const was = walks(against ? await Bun.file(against).json() : {});
+  const all: Of<typeof walks> = {};
   const cell = (k: keyof Smooth, now: Smooth, old?: Smooth) => {
     const f = (v: number) => (k === "ms" ? v.toFixed(2) : k === "slide" || k === "drag" ? `${(v * 100).toFixed(0)}%` : v.toFixed(0));
     return old ? `${f(old[k])} → ${f(now[k])}` : f(now[k]);
