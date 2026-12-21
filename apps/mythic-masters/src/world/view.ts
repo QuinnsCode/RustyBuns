@@ -586,7 +586,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   const litter = litterOf();
   const grounds = groundView(group, camera, hooks.cleared); // each keeper's and mythic's own land round its den (#8262)
   /** Open ground whose piece has fully risen, where things may grow: not on a town's lot. */
-  const grows = (x: number, z: number) => { const g = regionAt(x, z), open = openRegions(beaten); return g && open.has(g.n) && rise[g.n] === 1 && !onLot(x, z) && !onLodge(x, z) && !alongRoad(g.n, x, z) && !cityAt(x, z, 5) && !rooted(x, z) && !(g.n === PINE_N && (cleared(x, z) || trailDist(PINE_N, x, z) < SUGAR_W - 1.2)) ? g : undefined; };
+  const grows = (x: number, z: number) => { const g = regionAt(x, z), open = openRegions(beaten); return g && open.has(g.n) && rise[g.n] === 1 && !onLot(x, z) && !onLodge(x, z) && !alongRoad(g.n, x, z, 3, 10) && !cityAt(x, z, 5) && !rooted(x, z) && !(g.n === PINE_N && (cleared(x, z) || trailDist(PINE_N, x, z) < SUGAR_W - 1.2)) ? g : undefined; };
   /** Plants only grow on a piece that has fully risen. */
   function regrow() {
     scatterFlora(plants, near.at.x, near.at.z, HOLE - 10, (x, z) => (grounds.taken(x, z) || inSight(x, z) ? undefined : grows(x, z)), (x, z) => patchY(near, x, z) ?? fineY(x, z), w, waterLevel);

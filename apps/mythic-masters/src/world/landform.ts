@@ -317,7 +317,7 @@ const nearLakes = byCell(LAKES, 200, (l) => l.r * 2.2);
 export const ROADS: ReadonlyMap<number, HighRoad> = new Map(Object.entries(SITES).map(([n, site]) => [+n, standRoad(+n, site, WORLD)]));
 
 /** Whether (x, z) is within `r` metres of region n's high road, or in the pool under it: nothing grows there. */
-export const alongRoad = (n: number, x: number, z: number, r = 3) => { const h = ROADS.get(n); return inReach(h, x, z) && (offRoad(h, x, z) < r || (!!h.pool && Math.hypot(h.pool.x - x, h.pool.z - z) < h.pool.r * 1.3)); };
+export const alongRoad = (n: number, x: number, z: number, r = 3, top = 0) => { const h = ROADS.get(n); return inReach(h, x, z) && (offRoad(h, x, z) < r || topOf(n, x, z, top) || (!!h.pool && Math.hypot(h.pool.x - x, h.pool.z - z) < h.pool.r * 1.3)); };
 /** Whether (x, z) is within `r` metres of the top of region n's high road. */
 const topOf = (n: number, x: number, z: number, r: number) => { const h = ROADS.get(n); return !!h && Math.hypot(h.top.x - x, h.top.z - z) < r; };
 
