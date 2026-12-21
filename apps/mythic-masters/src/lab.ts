@@ -40,7 +40,7 @@ export class Lab {
     this.group.renderOrder = 10;
     this.panel.id = "lab";
     this.panel.setAttribute("aria-label", "Frame lab");
-    this.panel.innerHTML = `<style>#lab{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);z-index:30;width:min(720px,calc(100vw - 16px));padding:8px 10px;background:#12151bdd;color:#eef;font:600 12px/1.35 ui-monospace,Menlo,monospace;border-radius:8px;box-sizing:border-box}
+    this.panel.innerHTML = `<style>#moveKeys{display:none!important}#lab{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);z-index:30;width:min(720px,calc(100vw - 16px));padding:8px 10px;background:#12151bdd;color:#eef;font:600 12px/1.35 ui-monospace,Menlo,monospace;border-radius:8px;box-sizing:border-box}
 #lab .row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;margin-top:6px}#lab .row b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#lab .bar{grid-column:1/-1;display:flex;height:12px;position:relative;background:#252b35}#lab .bar i{height:100%}#lab .bar u{position:absolute;top:-2px;bottom:-2px;width:2px;background:#fff}
 #lab nav{display:flex;gap:4px;align-items:center;flex-wrap:wrap}#lab button{font:inherit;color:inherit;background:#2b3240;border:0;border-radius:5px;padding:5px 9px;min-height:28px}#lab button[aria-pressed=true]{background:#ffc94d;color:#12151b}#lab .worth{margin-left:auto}</style>
 <nav>${SPEEDS.map((s) => `<button data-speed="${s}">${s ? `${s}x` : "Pause"}</button>`).join("")}<button data-step>Step</button><span class="worth"></span></nav><div class="rows"></div>`;
