@@ -5,7 +5,7 @@ import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, openTab, until } from "../../../scripts/chrome.ts";
 import { chrome, hasChrome, useBrowser, vite } from "./browser-kit.ts";
 
-setDefaultTimeout(240_000); // the gear room is a 3D scene, drawn in software on CI's runners
+setDefaultTimeout(240_000); // slow: the gear room is a 3D scene, drawn in software on CI's runners
 useBrowser();
 
 type Box = { x: number; y: number };
@@ -36,7 +36,7 @@ test.skipIf(!hasChrome)("on a phone the gear room walks with the stick, looks wi
     // a drag across the room turns you
     const turned = (await you()).yaw;
     await touch("touchStart", { x: 300, y: 380 });
-    for (let i = 1; i <= 6; i++) await touch("touchMove", { x: 300 - i * 18, y: 380 });
+    for (const x of [282, 264, 246, 228, 210, 192]) await touch("touchMove", { x, y: 380 });
     await touch("touchEnd");
     await until(tab, `Math.abs(qstudio.state().you.yaw - ${turned}) > 10`, "a look", 20_000);
 
