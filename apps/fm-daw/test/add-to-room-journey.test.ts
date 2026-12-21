@@ -1,6 +1,6 @@
 // Add anything to a room (#7529, src/studio/addables.ts), in headless Chrome at a phone's, a tablet's and a laptop's
-// size: the logo menu's Add opens the catalog, a drum machine goes in as 3D and stands in the room, a QDAW screen goes
-// in as an app, and a click on that screen opens QDAW's full page.
+// size: the logo menu's Add opens the shop, a drum machine goes in off its shelf and stands in the room, the decks go in
+// as their app's screen and come out again by their slot, a QDAW screen goes in, and a click on it opens QDAW's full page.
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, openTab, until } from "../../../scripts/chrome.ts";
 import { chrome, hasChrome, noDraws, useBrowser, vite } from "./browser-kit.ts";
@@ -13,7 +13,7 @@ const BEEN = `localStorage.setItem("qs-keystrip-seen", "1"); localStorage.setIte
 type Added = { key: string; id: string; form: string; at: [number, number] };
 
 for (const [name, w, h] of [["phone", 390, 844], ["tablet", 820, 1180], ["laptop", 1280, 800]] as const) {
-  test.skipIf(!hasChrome)(`at a ${name}'s size: Add a drum machine in 3D, a QDAW screen, and the screen opens QDAW`, async () => {
+  test.skipIf(!hasChrome)(`at a ${name}'s size: Add a drum machine, the decks' screen in and out, a QDAW screen, and it opens QDAW`, async () => {
     const tab = await openTab(chrome.cdp, { w, h });
     const page = <T>(js: string) => tab.eval(js) as Promise<T>;
     await noDraws(tab); // nothing here reads pixels
@@ -38,12 +38,22 @@ for (const [name, w, h] of [["phone", 390, 844], ["tablet", 820, 1180], ["laptop
       expect(await panelIn("light")).toBe("rgb(251, 250, 248)");
       expect(await panelIn("dark")).toBe("rgb(25, 28, 31)");
 
-      // a drum machine in 3D: it stands in the room
-      await page(`document.querySelector('[data-add="drum-machine"] button').click()`);
+      // the + on a drum machine's card: it stands in the room
+      await page(`document.querySelector('[data-add="drum-machine"] .qs-shop-plus').click()`);
       await until(tab, `qjam.added().added.some((a) => a.id === "drum-machine" && a.form === "3d") && qjam.added().drawn === 1`, "the drum machine in the room");
 
+      // the decks, picked, as their app's screen, with the button in view; then out again by their slot
+      await page(`document.querySelector('[data-add="decks"] .qs-shop-face').click()`);
+      await page(`document.querySelector('.qs-shop-form[data-form="app"]').click()`);
+      expect(await page<boolean>(`(() => { const b = document.querySelector(".qs-shop-buy"), r = b.getBoundingClientRect(); return b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); })()`), "the Add button in view").toBe(true);
+      await page(`document.querySelector(".qs-shop-buy").click()`);
+      await until(tab, `qjam.added().added.some((a) => a.id === "decks" && a.form === "app") && qjam.added().drawn === 2`, "the decks' screen in the room");
+      await page(`document.querySelector('.qs-shop-slot[data-key^="decks"]').click()`);
+      await page(`document.querySelector(".qs-shop-out").click()`);
+      await until(tab, `!qjam.added().added.some((a) => a.id === "decks") && qjam.added().drawn === 1`, "the decks' screen out again");
+
       // QDAW as a screen
-      await page(`document.querySelector('[data-add="qdaw-screen"] button').click()`);
+      await page(`document.querySelector('[data-add="qdaw-screen"] .qs-shop-plus').click()`);
       await until(tab, `qjam.added().drawn === 2`, "the QDAW screen in the room");
       const scr = (await page<{ added: Added[] }>(`qjam.added()`)).added.find((a) => a.id === "qdaw-screen");
       expect(scr?.form).toBe("app");
