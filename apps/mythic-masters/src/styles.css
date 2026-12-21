@@ -370,6 +370,11 @@ button.info svg { width: 18px; height: 18px; margin: 0; flex: none; }
 @keyframes drown { 50% { filter: blur(2.6px); translate: 0 1px; } }
 @keyframes glitch { 0%, 100% { translate: 0; filter: none; } 7% { translate: calc(var(--glitch) * 6px) 0; filter: hue-rotate(80deg) invert(calc(var(--glitch) * 0.15)); } 9% { translate: calc(var(--glitch) * -4px) 1px; } 11% { translate: 0; filter: none; } 53% { translate: 0 calc(var(--glitch) * -3px); clip-path: inset(20% 0 35% 0); } 55% { clip-path: none; translate: 0; } }
 @media (max-width: 600px) { .cine .file { top: calc(var(--bars) * 11vh + 70px); left: 16px; width: calc(100vw - 32px); font-size: 11px; }   .cine .file .stamp { font-size: 14px; } .cine:has(.file:not([hidden])) .title-card { top: 50%; } .cine .scan span { right: 16px; font-size: 11px; } }
+/* a mythic's film (#8258): the Book's line sits in the bar under the picture, never on it, and the fight's bars are away */
+.filming .hud { visibility: hidden; }
+.filming .cine .caption { bottom: 0; height: 11vh; display: flex; flex-direction: column; justify-content: center; padding-block: 0; border: 0; background: none; text-align: center; }
+.filming .cine .skip { left: auto; right: 16px; bottom: calc(5.5vh - 8px); transform: none; }
+@media (max-width: 900px) { .filming .cine .skip { bottom: calc(11vh + 6px); } }
 @media (prefers-reduced-motion: reduce) { .cine .file, .cine .file.glitchy, .cine .file .stamp, .cine .caption.muffled span { animation: none; } }
 body.cine-hold .world-hud > :not(.arrive) { visibility: hidden; }
 @media (max-width: 600px) { .cine .caption { font-size: 15px; bottom: calc(var(--bars) * 11vh + 48px); } .cine .tape { font-size: 12px; } .cine .rec, .cine .sp { left: 26px; } .cine .label { left: 26px; top: calc(var(--bars) * 11vh + 46px); } .cine .timecode { right: 26px; } }

@@ -20,6 +20,8 @@
 //   gag        a three-second line on an event: a ring-out, the ink running dry, the last of the line-up stepping up.
 //   faceoff    every fight's start: the two fighters' cards slide in from either edge and meet at the middle, VS
 //              between them, while the camera spirals down over the arena; the cards slide off as the bars slide in.
+//   film       a mythic's own: how it enters, how it goes into the Book, what it does with you (src/films/), each whole
+//              the first time and its best two seconds after that.
 //
 // The cameras are reels (@rustybuns/util reel.ts): takes of truck, orbit, crane and dolly-zoom shots joined by cuts,
 // blends, whips, dips and flashes. The scene layer (playing, queueing, seek and pause, lines, a reel's look) is the
@@ -29,12 +31,13 @@
 //
 // No three.js and no DOM: main.ts draws the stage, the tests play it. The clock is the page's (real seconds).
 import { identified } from "./casefile.ts";
+import { film, FILMED, PARTS, type Rolling } from "./films/script.ts";
 import INTRO from "../content/intro.json";
 import TAPE from "../content/tape.json";
 import { cheese, clamp, crane, dollyZoom, follow, inOut, orbit, reel, smoothstep as smooth, spiralShot, sweepShot, truck, type Vec3 } from "@rustybuns/util";
 import { Director as Base, type Look, type Scene as BaseScene, type SceneShot, type SceneTable } from "@rustybuns/util/director";
 
-export type BeatId = "abduction" | "arrival" | "lookout" | "trail" | "standoff" | "freeze" | "found" | "gag" | "faceoff";
+export type BeatId = "abduction" | "arrival" | "lookout" | "trail" | "standoff" | "freeze" | "found" | "gag" | "faceoff" | "film";
 
 /** A camera the page puts over its own: a lens (vertical degrees, null: the page's) and a tilt (radians) as well. */
 export type StageShot = SceneShot;
@@ -76,6 +79,8 @@ export interface Stage {
   muffle: number;
   /** The two fighters' cards at a fight's start, `in` 0 (off the edges) to 1 (met at the middle), `vs` the badge between. */
   versus: { a: VsCard; b: VsCard; in: number; vs: number } | null;
+  /** A mythic's film: src/films/stage.ts draws its set in the arena's place. */
+  film: Rolling | null;
   /** 0..1: how far the fight HUD has slid in. Out while a scene holds the fight, in when it lets go. */
   hud: number;
 }
@@ -138,6 +143,7 @@ export interface Scene extends BaseScene {
   file?: (t: number) => Dossier | null;
   muffle?: number | ((t: number) => number);
   versus?: (t: number) => Stage["versus"];
+  film?: (t: number) => Rolling;
   /** A held scene lets the HUD slide back in from this second (by default only once it ends). */
   hudAt?: number;
 }
@@ -301,7 +307,7 @@ export function faceoff(a: VsCard, b: VsCard, at: Vec3, k = 0): Scene {
 
 // --- the director ------------------------------------------------------------------------------------------------
 
-const QUIET: Stage = { bars: 0, tape: 0, freeze: 0, caption: null, seat: "", title: null, label: "", timecode: "", shot: null, saucer: null, pov: null, file: null, muffle: 0, versus: null, hud: 1,
+const QUIET: Stage = { bars: 0, tape: 0, freeze: 0, caption: null, seat: "", title: null, label: "", timecode: "", shot: null, saucer: null, pov: null, file: null, muffle: 0, versus: null, film: null, hud: 1,
   dip: 0, flash: 0, whip: 0, speed: 0, slow: 1 };
 
 /** A hand on the camera: a slow wander, the same for the same clock. */
@@ -364,7 +370,7 @@ export class Director extends Base<Scene> {
     const tc = Math.floor(f.clock * 30), ff = tc % 30, ss = Math.floor(tc / 30) % 60, mm = Math.floor(tc / 1800) % 60;
     this.stage = {
       bars, tape, freeze: frozen, title, shot, saucer: s?.saucer?.(t) ?? null, pov: s?.pov?.(t) ?? null, file: s?.file?.(t) ?? null, muffle: (typeof s?.muffle === "function" ? s.muffle(t) : s?.muffle ?? 0) * out,
-      caption: f.line, seat: s?.pov && f.line ? seat(f.line.who) : "", versus: s?.versus?.(t) ?? null, hud: smooth(hud),
+      caption: f.line, seat: s?.pov && f.line ? seat(f.line.who) : "", versus: s?.versus?.(t) ?? null, film: s?.film?.(t) ?? null, hud: smooth(hud),
       dip: f.look.dip, flash: f.look.flash, whip: f.look.whip, speed: f.look.speed * out, slow: s ? slow : 1,
       label: this.label, timecode: `${String(mm).padStart(2, "0")}:${String(ss).padStart(2, "0")}:${String(ff).padStart(2, "0")}`,
     };
@@ -393,5 +399,7 @@ export const SCENES = {
   lost: (w: Where) => freeze("lost", w.at, w.k),
   found: (w: Where) => found(w.name, w.lines ?? ["Gary: Is this thing on?", "You: It's on. It's always on."], w.at, w.k, w.label),
   identified: (w: Where) => identified(w.creature ?? "jersey-devil", w.name, Math.max(1, w.n), w.at, w.k),
+  // a mythic's films: "champ-entrance", "champ-bind", "champ-loss", and "champ-entrance-short" for the two-second one
+  ...Object.fromEntries(FILMED.flatMap((id) => PARTS.flatMap((part) => [[`${id}-${part}`, () => film(id, part)], [`${id}-${part}-short`, () => film(id, part, true)]]))),
 } satisfies SceneTable<Where, Scene>;
 export type SceneName = keyof typeof SCENES;

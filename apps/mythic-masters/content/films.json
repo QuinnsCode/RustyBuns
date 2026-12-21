@@ -1,0 +1,10 @@
+{
+  "jersey-devil": { "entrance": "Book: Hoofprints. On a roof. I would not call out to it.", "bind": "Book: It came down the chimney of me. They do, here.", "loss": "Book: It left you on the chimney. In 1909 they had to fetch a ladder." },
+  "mothman": { "entrance": "Book: A car, at this hour. How civilised.", "bind": "Book: I left a light on. That was all it took.", "loss": "Book: You were found on a bridge. You had been warned about bridges." },
+  "hidebehind": { "entrance": "Book: There is nothing behind you. I looked. I looked quickly.", "bind": "Book: It hid behind me. An understandable mistake.", "loss": "Book: Nobody saw where you went. That is rather the point of it." },
+  "sasquatch": { "entrance": "Book: Cedar. Cedar. Cedar. Not cedar.", "bind": "Book: Pressed, like a fern. It asked for the page by the window.", "loss": "Book: It put you to bed. I have never been so insulted on your behalf." },
+  "champ": { "entrance": "Book: Not a ripple. I should like a ripple.", "bind": "Book: Eighteen metres. I had to turn the page sideways.", "loss": "Book: It gave the boat back. It is only a little high." },
+  "chupacabra": { "entrance": "Book: Goats never agree on anything.", "bind": "Book: Over the fence and in. One. I am not counting any more of them.", "loss": "Book: It put you with the others. They seem to like you." },
+  "rougarou": { "entrance": "Book: He counts. Twelve is as far as they go.", "bind": "Book: I showed it thirteen marks. It is still counting them.", "loss": "Book: The band went home at four. You did not." },
+  "ozark-howler": { "entrance": "Book: Wind, I expect.", "bind": "Book: The howl went in first. The rest of it followed out of manners.", "loss": "Book: It only shouted at you. You were in the next county at the time." }
+}
