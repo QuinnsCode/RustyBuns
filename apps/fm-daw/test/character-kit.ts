@@ -1,5 +1,5 @@
-// Your character as a dialog over the jam room (#5819), in headless Chrome over CDP (scripts/chrome.ts): the top bar's
-// Character door opens the picker over the room, a new hair and Save close it, and the figure in the room wears the new
+// Your character as a dialog over the jam room (#5819), in headless Chrome over CDP (scripts/chrome.ts): You >
+// Character's How you look opens the picker over the room, a new hair and Save close it, and the figure in the room wears the new
 // hair with no page load; Cancel leaves the look as it was. On a laptop and at phone width, where it fills the screen.
 // One screen size a file (character-*.test.ts), so CI's lanes can run them side by side (#5922).
 import { expect, test } from "bun:test";
@@ -23,8 +23,8 @@ async function dialog(w: number, h: number) {
     await page("(window.__same = true)");
     const before = await page<{ hair: string }>("qjam.state().me.avatar");
 
-    // the Character door opens the dialog over the room, with the picker in it
-    await page(`document.querySelector('#qs-way a[data-to="character"]').click()`);
+    // How you look opens the dialog over the room, with the picker in it
+    await page(`[...document.querySelectorAll('#qs-you-panel [data-section="character"] button.act')].find((b) => b.textContent.includes("How you look")).click()`);
     await until("the picker", "typeof qjam.state().character === 'object' && qjam.state().character !== null");
     const box = await page<{ w: number; h: number; open: boolean }>(`(() => { const d = document.getElementById("character"), r = d.getBoundingClientRect(); return { w: r.width, h: r.height, open: d.open }; })()`);
     expect(box.open).toBe(true);
@@ -37,7 +37,7 @@ async function dialog(w: number, h: number) {
     expect((await page<{ hair: string }>("qjam.state().me.avatar")).hair).toBe(before.hair);
 
     // again: the Hair tab, another hair, Save
-    await page(`document.querySelector('#qs-way a[data-to="character"]').click()`);
+    await page(`[...document.querySelectorAll('#qs-you-panel [data-section="character"] button.act')].find((b) => b.textContent.includes("How you look")).click()`);
     await until("the picker again", "typeof qjam.state().character === 'object' && qjam.state().character !== null");
     await page(`document.querySelector('#character .ch-tab[data-value="hair"]').click()`);
     const hair = await page<string>(`(() => { const b = document.querySelector('#character [data-part="hair"]:not([aria-pressed="true"])'); b.click(); return b.dataset.value; })()`);

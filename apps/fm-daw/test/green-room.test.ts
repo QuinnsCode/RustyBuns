@@ -49,7 +49,9 @@ test.skipIf(!hasChrome)("signed in, the door is the Green Room: star an app, pin
     // the column; no counts on the heads, and a row's star only shows on an app you starred (or the row pointed at)
     expect(g.column).toEqual(["learn", "sandbox", "music", "circuits"]);
     // the gear room is named for what it opens, so nobody takes it for the Book's lessons (those are the Learn tab)
-    expect(await tab.eval<string>(`document.querySelector('[data-app="learn"]').textContent.trim()`)).toBe("Gear Setup");
+    expect(await tab.eval<string>(`document.querySelector('[data-sec="learn"] [data-app="learn"]').textContent.trim()`)).toBe("Gear Setup");
+    // and the logo menu's card, which adds what it does under the name, says the same name
+    expect(await tab.eval<string>(`document.querySelector('#qs-pm-apps [data-app="learn"] .candy-name').textContent`)).toBe("Gear Setup");
     expect(await tab.eval<string[]>("[...document.querySelectorAll('.gr-head .fold')].map((b) => b.textContent.trim())")).toEqual(["Learn", "3D Sandbox", "Make Music", "Circuit Sandbox"]);
     expect(await tab.eval<string>("getComputedStyle(document.querySelector('.gr-sec .star')).opacity")).toBe("0");
     // one row of tabs, News open: a plate per group with every app on it once, then yours, then what to carry on with
