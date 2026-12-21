@@ -6,12 +6,12 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { mulberry32 } from "@rustybuns/util";
 import { creature } from "../roster.ts";
 import { Walker3d } from "./walker3d.ts";
-import { alongTunnel, chamberFloor, type Cave, type P3, type Tunnel } from "./caves.ts";
+import { alongTunnel, chamberFloor, type Cave, type P3, type Rock, type Tunnel } from "./caves.ts";
 
 const CELL = 0.5; // the floor's grid, metres
 
 /** The floor as drawn: the highest floor of every chamber and tunnel there, bar the ledge (drawn as its own shelf). */
-function drawnFloor(c: Cave, x: number, z: number, pad: number): number | undefined {
+function drawnFloor(c: Rock, x: number, z: number, pad: number): number | undefined {
   let y: number | undefined;
   for (const h of c.chambers) if (Math.hypot(x - h.x, z - h.z) < h.r + pad) { const f = chamberFloor(h, x, z); if (y === undefined || f > y) y = f; }
   for (const t of c.tunnels) {
@@ -22,7 +22,7 @@ function drawnFloor(c: Cave, x: number, z: number, pad: number): number | undefi
   return y;
 }
 /** How high the rock stands over (x, z): a chamber's roof, or a tunnel's height (a squeeze is low). */
-function roofAt(c: Cave, x: number, z: number): number {
+function roofAt(c: Rock, x: number, z: number): number {
   let h = 2.2;
   for (const ch of c.chambers) if (Math.hypot(x - ch.x, z - ch.z) < ch.r + 1.5) h = Math.max(h, ch.roof);
   for (const t of c.tunnels) if (alongTunnel(t, x, z).off < t.w / 2 + 1.5) h = Math.max(h, t.h);
@@ -45,9 +45,11 @@ function spaced(t: Tunnel, every: number): { p: P3; dir: number }[] {
   return out;
 }
 
-/** The inside of cave `c`, in its own local metres (the mouth at the origin, the open ground toward +z). `shroud`
- *  says which wild ones are still unknowns (a dark shape). */
-export function buildCave(c: Cave, shroud: (id: string) => boolean) {
+/** The bare rock of `c`, in its own local metres (the mouth at the origin, the open ground toward +z): its floor, walls,
+ *  pools, lamps and props. A lair's dungeon is drawn on it too (lock-view.ts): `doors`
+ *  stands the walls upright and further back, so none leans over a doorway. */
+export function buildRock(c: Rock, doors = false) {
+  const clear = doors ? 1.35 : 0.9, lean = doors ? 0.3 : 3;
   const group = new THREE.Group(), th = c.theme, rnd = mulberry32(c.n * 977 + 5), lamps: { l: THREE.PointLight; power: number }[] = [];
   const mat = (color: number, extra: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.92, ...extra });
   const add = (gs: THREE.BufferGeometry[], m: THREE.Material) => { if (!gs.length) return; const mesh = new THREE.Mesh(mergeGeometries(gs) ?? gs[0]!, m); mesh.castShadow = mesh.receiveShadow = true; group.add(mesh); return mesh; };
@@ -79,13 +81,13 @@ export function buildCave(c: Cave, shroud: (id: string) => boolean) {
     const out = OUT.filter(([di, dj]) => ys[at(i + di, j + dj)] === undefined);
     if (!out.length) continue;
     const ox = out.reduce((a, [di]) => a + di, 0), oz = out.reduce((a, [, dj]) => a + dj, 0), d = Math.hypot(ox, oz) || 1;
-    edges.push({ x: x0 + i * CELL + (ox / d) * 0.9, z: z0 + j * CELL + (oz / d) * 0.9, y, h: roofAt(c, x0 + i * CELL, z0 + j * CELL) });
+    edges.push({ x: x0 + i * CELL + (ox / d) * clear, z: z0 + j * CELL + (oz / d) * clear, y, h: roofAt(c, x0 + i * CELL, z0 + j * CELL) });
   }
   const rock = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), mat(th.rock, { flatShading: true }), edges.length);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e3 = new THREE.Euler(), v = new THREE.Vector3(), s3 = new THREE.Vector3();
   edges.forEach((p, i) => {
     const r = 0.8 + rnd() * 0.5;
-    rock.setMatrixAt(i, m4.compose(v.set(p.x, p.y + p.h * 0.45, p.z), q.setFromEuler(e3.set(rnd() * 3, rnd() * 3, rnd() * 3)), s3.set(r, p.h * (0.55 + rnd() * 0.25), r)));
+    rock.setMatrixAt(i, m4.compose(v.set(p.x, p.y + p.h * 0.45, p.z), q.setFromEuler(e3.set(rnd() * lean, rnd() * 3, rnd() * lean)), s3.set(r, p.h * (0.55 + rnd() * 0.25), r)));
   });
   rock.castShadow = rock.receiveShadow = true; group.add(rock);
 
@@ -157,6 +159,20 @@ export function buildCave(c: Cave, shroud: (id: string) => boolean) {
     return new THREE.CylinderGeometry(0.03, 0.12, len, 5).translate(h.x + Math.cos(a) * r, h.y + h.roof - len / 2, h.z + Math.sin(a) * r);
   })), mat(0x3a2a1a));
 
+  return {
+    group, mat,
+    /** The lamps flicker; `dim` (0 to 1) takes their light down. */
+    tick(time: number, dim = 0) {
+      lamps.forEach(({ l, power }, i) => { l.intensity = power * (1 - dim) * (th.light === "lamps" ? 0.9 + 0.1 * Math.sin(time * 9 + i * 5) * Math.sin(time * 2.3 + i) : 1); });
+    },
+    dispose() { group.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); const ms = Array.isArray(o.material) ? o.material : [o.material]; for (const m of ms) m.dispose(); } }); },
+  };
+}
+
+/** The inside of cave `c`: its rock, the cache, and the wild ones at the bottom. `shroud` says which of them are still
+ *  unknowns (a dark shape). */
+export function buildCave(c: Cave, shroud: (id: string) => boolean) {
+  const rock = buildRock(c), { group, mat } = rock, deep = c.chambers[c.chambers.length - 1]!;
   // --- the cache: a tin with a tape glowing on it, until you take it
   const cache = new THREE.Group();
   const tin = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.4, 0.5), mat(0x7a6a5a, { metalness: 0.4 })), tape = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.1, 0.3), new THREE.MeshBasicMaterial({ color: 0xf2e27a }));
@@ -174,7 +190,7 @@ export function buildCave(c: Cave, shroud: (id: string) => boolean) {
     group,
     /** The lamps flicker; the wild ones breathe where they stand; the tape on the cache turns. */
     tick(time: number, dt: number) {
-      lamps.forEach(({ l, power }, i) => { l.intensity = power * (th.light === "lamps" ? 0.9 + 0.1 * Math.sin(time * 9 + i * 5) * Math.sin(time * 2.3 + i) : 1); });
+      rock.tick(time);
       for (const x of wild) x.b.update(x.w.at.x, x.y, x.w.at.z, x.yaw, dt);
       tape.rotation.y = time * 0.8;
     },
@@ -182,7 +198,7 @@ export function buildCave(c: Cave, shroud: (id: string) => boolean) {
     took() { tape.visible = false; },
     dispose() {
       for (const x of wild) x.b.dispose();
-      group.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); const ms = Array.isArray(o.material) ? o.material : [o.material]; for (const m of ms) m.dispose(); } });
+      rock.dispose();
     },
   };
 }

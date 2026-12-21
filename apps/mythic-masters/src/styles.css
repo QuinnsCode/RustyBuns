@@ -131,6 +131,9 @@ button.go { background: var(--hot); color: #1b1408; border-color: transparent; f
 .titan-soul .paper p { margin: 0; }
 @media (max-width: 600px) { .titan-eye { bottom: auto; top: calc(200px + env(safe-area-inset-top)); } }
 .world-hud .toast { position: absolute; z-index: 1; left: 50%; top: 30%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; width: max-content; max-width: calc(100% - 32px); }
+/* down in a lair's dungeon the line stands clear of the doorway ahead */
+.world-hud.delving .toast { top: 16px; max-width: min(440px, calc(100vw - 24px)); }
+@media (max-width: 900px) { .world-hud.delving .toast { top: 162px; } }
 /* Over the mist of the closed piece you face: its name, and what opens the road. */
 .world-hud .road { position: absolute; transform: translate(-50%, -100%); display: grid; justify-items: center; gap: 2px; text-align: center; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; width: max-content; max-width: min(260px, calc(100% - 32px)); font-size: 12px; }
 .world-hud .road b { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; }

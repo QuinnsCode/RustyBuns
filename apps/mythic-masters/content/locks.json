@@ -1,0 +1,222 @@
+{
+  "rude": ["", "Again, since you are still here.", "I have been in lost-property boxes that moved faster.", "I am a book and I would be out by now.", "I am writing this down. All of it. With your name on it."],
+  "passed": "The way through stays open now. Next time, walk straight in.",
+  "locks": [
+    {
+      "n": 1, "name": "The drowned cedar works",
+      "rooms": [
+        { "name": "The gatehouse", "omen": "Something heavy lands on the roof, walks four steps on hooves, and stops over your head.", "hint": "That pipe is full of water. The wheel by the wall empties it. You have hands." },
+        { "name": "The wheel pit", "omen": "", "hint": "Keep the water down and the plank is dry. Walk on it. That is what planks are for." },
+        { "name": "The saw floor", "omen": "Hoofprints in the wet sawdust. They go up the wall.", "hint": "The log floats. Logs do. Give it something to float on: turn the sluice." },
+        { "name": "The log pond", "omen": "The lamps lean over together, as if something large had breathed in.", "hint": "Too low and you cannot reach the weir, too high and it takes you off your feet. Put the stop boards in, let the water out, then fill it again. Half is a number too." },
+        { "name": "The Leeds chimney", "omen": "A scream comes down the chimney. Bricks follow it.", "hint": "It never used the door. It went up the chimney. Take the stop boards out before you come in here, then fill the stack to the top and ride." },
+        { "name": "The old hearth", "omen": "The boards over the hearth are warm. It is breathing on the other side.", "hint": "The way out is in front of you. I will be right here, which is not a promise I enjoy." }
+      ],
+      "ways": {
+        "culvert": "The culvert is full to the roof. Nobody holds their breath that long.",
+        "plank": "The plank is under fast water. Let some out first.",
+        "raft": "The log lies at the bottom of its trench, far below the ledge. It would have to float.",
+        "weir": "The weir wants the water halfway: too low to reach it now, or too high to stand.",
+        "chimney": "The iron lid hangs far up the chimney. You would have to float to it."
+      },
+      "devices": {
+        "plate": { "name": "The mill's brass plate", "says": ["LEEDS POINT CEDAR WORKS. Wheel shut, the works fill. Wheel open, they drain. Stop boards in, they fill by half."] },
+        "headgate": { "name": "The headgate wheel", "says": ["The wheel groans. The works drain, all the way down.", "The works fill to the brim."] },
+        "sluice": { "name": "The sluice wheel", "says": ["The sluice opens. The water runs out from under you.", "The sluice shuts. The water comes up, and the log comes up with it."] },
+        "boards": { "name": "The stop boards", "says": ["You pull the stop boards out. Next time, the works fill to the brim.", "You drop the stop boards in. Next time, the works fill only halfway."] },
+        "pondgate": { "name": "The pond gate", "says": ["The pond gate opens and the water drops away.", "The pond gate shuts. The water comes up to the boards, and no higher.", "The pond gate shuts. The water comes up to the brim."] },
+        "bellows": { "name": "The bellows wheel", "says": ["The stack empties with a long gulp.", "The water rises halfway up the stack and stops. The boards are still in.", "The water carries you up the bricks toward the light."] },
+        "folk": { "name": "Chalk on the hearth stone", "says": ["What they say in the pines: it was born, it changed, and it went UP THE CHIMNEY. It never once used a door."] }
+      }
+    },
+    {
+      "n": 2, "name": "The powder bunkers",
+      "rooms": [
+        { "name": "The guard post", "omen": "Two red lights at the end of the passage. They do not blink together.", "hint": "The lamp hits the mirror. The mirror hits the wall. Turn the mirror until it hits something useful." },
+        { "name": "The magazine", "omen": "", "hint": "Every eye over a door wants the light. Send it on to the next room and the next door opens." },
+        { "name": "The fuse room", "omen": "Moths, hundreds of them, all walking the same way along the wall.", "hint": "Same trick. Turn the mirror. I would do it for you, but: no hands." },
+        { "name": "The switch house", "omen": "Something tall unfolds in front of the door and sits down in the light, like a cat.", "hint": "It sits where the light is. So put the light somewhere you do not want to go." },
+        { "name": "The long igloo", "omen": "Wings, once, very close. The dust on the floor lifts and settles.", "hint": "It followed your light in here. Point the last mirror up the vent and it will go and look. It cannot help it." },
+        { "name": "The blast door", "omen": "Two red lights, just the other side of the glass.", "hint": "Go on. It has already seen you." }
+      ],
+      "ways": {
+        "guard": "The steel door is shut. The glass eye over it is dark.",
+        "fuse": "Shut. The eye over this door wants light.",
+        "switch": "Shut. Its eye is dark.",
+        "heave": "A blast door rusted off its runners. Only something very heavy would shift it.",
+        "perch": "It is sitting in the light, right in front of the door. You are not going past that.",
+        "blast": "It is between you and the door. Give it something better to look at."
+      },
+      "devices": {
+        "plate": { "name": "A stencil on the wall", "says": ["TNT AREA. DOORS OPEN BY LAMP. KEEP EVERY EYE LIT. TURN THE MIRRORS BY HAND."] },
+        "m0": { "name": "The first mirror", "says": ["The light falls on bare concrete.", "The light strikes the eye over the door, and the door rolls back."] },
+        "m1": { "name": "The magazine mirror", "says": ["The light falls on empty racks.", "The light goes through to the fuse room, and that door rolls back.", "The light goes in at a gap in the fallen door, and on into the room behind. Your arm would fit. You would not."] },
+        "m2": { "name": "The fuse room mirror", "says": ["The light falls on a shelf of fuses.", "The light runs on into the switch house. The door opens. Something in there turns to look."] },
+        "m3": { "name": "The switch house mirror", "says": ["The light falls on the far door. It settles down in front of it, pleased.", "The light goes out by a hole in the roof. It goes after it. The door is clear.", "The light goes down the long igloo. It goes in ahead of you."] },
+        "m4": { "name": "The last mirror", "says": ["The light lies on the blast door, and so does it.", "The light falls on the back wall. It looks at the wall, then at you.", "The light goes up the vent. Wings, then nothing. The blast door stands clear."] },
+        "folk": { "name": "A flyer from the town", "says": ["What they say at Point Pleasant: it goes to the LAMP. It would sooner look at any light than at you."] }
+      }
+    },
+    {
+      "n": 3, "name": "The camp hoist",
+      "rooms": [
+        { "name": "The root cellar", "omen": "You hear one more footstep than you took.", "hint": "You weigh two stones. Put two stones in the other bucket and the cage goes up. It is a seesaw. You have met a seesaw." },
+        { "name": "The hoist head", "omen": "The cage settles again after you step off it. As if someone else had.", "hint": "Two was right last time. Two is not right now. So who else is in the cage? Do not look." },
+        { "name": "The root loft", "omen": "Your lantern shows your shadow. It shows part of another.", "hint": "Fewer stones and the cage goes down. One landing for each stone you take out." },
+        { "name": "The tool drift", "omen": "A saw is still swinging on its nail.", "hint": "That is a spare stone. Pick it up. Then go back and go one landing lower." },
+        { "name": "The rigging hall", "omen": "Breath on your neck. When you turn, there is only the way you came.", "hint": "The door weighs two, you weigh two, and it weighs one. Five. The rack holds four. You did pick up the spare, did you not?" },
+        { "name": "The windfall", "omen": "Nothing is ahead of you. That is the bad news.", "hint": "In. Quickly. And whatever I say, do not turn round." }
+      ],
+      "ways": {
+        "first": "The cage does not move. The bucket on the other end has the wrong weight in it.",
+        "second": "The cage sinks back. It holds more than you.",
+        "tools": "The cage hangs at another landing.",
+        "deep": "The cage hangs at another landing, higher up.",
+        "door": "The door lifts a hand's width and drops. The bucket needs more in it."
+      },
+      "devices": {
+        "plate": { "name": "The rigger's rule", "says": ["RIGGER'S RULE. One man weighs two stones. Match the bucket to the load and the cage rides."] },
+        "b0": { "name": "The cellar bucket", "says": ["The bucket is empty.", "One stone in the bucket.", "Two stones. The cage shivers and hangs level.", "Three stones. The cage bangs up against the beam."] },
+        "b1": { "name": "The head bucket", "says": ["The bucket is empty.", "One stone in the bucket.", "Two stones. It should hang level. It does not.", "Three stones. The cage hangs level with one of you in it."] },
+        "b2": { "name": "The loft bucket", "says": ["The bucket is empty. The cage drops out of sight, then comes back.", "One stone left. The cage hangs at the lowest landing.", "Two stones left. The cage hangs at the middle landing.", "Three stones. The cage hangs level with the loft."] },
+        "spare": { "name": "A loose stone", "says": ["You already have the stone.", "You take the stone. It is somebody's doorstop, or was."] },
+        "b4": { "name": "The door bucket", "says": ["The bucket is empty.", "One stone in the bucket.", "Two stones.", "Three stones.", "Four stones, and the rack is bare. The door lifts a hand's width.", "Five, with the spare. The door goes up and stays up."] },
+        "folk": { "name": "Carved in a bunk", "says": ["What they say in the camps: it is always BEHIND you. So count the crew, then COUNT ONE MORE."] }
+      }
+    },
+    {
+      "n": 4, "name": "The dark tube",
+      "rooms": [
+        { "name": "The skylight", "omen": "Far down in the dark, wood on wood. Once.", "hint": "Hit the log. It will answer. I did not say I would like it." },
+        { "name": "The fork", "omen": "It answers before you have finished knocking.", "hint": "Two ways on. One said stay away with two knocks. One said come on with three. Manners." },
+        { "name": "The dripping room", "omen": "A smell like wet dog and old pennies. It was standing here.", "hint": "Three ways now. You want the one that knocks three. Count them out loud if you must." },
+        { "name": "The knocking hall", "omen": "A stone the size of a stove rolls out of the dark and stops at your feet. Politely.", "hint": "It wants YOU to ask this time. Three knocks means come on. So knock three, and then stop knocking." },
+        { "name": "The last bend", "omen": "The dark ahead is a different shape than it was.", "hint": "It let you in. I would thank it. I would do that from here." }
+      ],
+      "ways": {
+        "drip": "Black as the inside of a boot. You will not walk into that until something answers.",
+        "fork": "You could take any of them. Knock first and hear which.",
+        "deep": "You could take any of them. Knock first and hear which.",
+        "sky": "The next room shows through a gap high in the roof. A flier could lift you through it.",
+        "last": "It is holding a slab across the way. It is waiting for you to ask properly.",
+        "loop": "The tube bends, and bends again, and you come out where you went in."
+      },
+      "devices": {
+        "plate": { "name": "A note in a jar", "says": ["For whoever is next: the lamps die in here. Hit the hollow logs. It knocks back."] },
+        "k0": { "name": "The hollow log", "says": ["You knock. From the way ahead: knock, knock, knock. Come on."] },
+        "k1": { "name": "The hollow log", "says": ["You knock. From the left: two knocks. From the right: three."] },
+        "k2": { "name": "The hollow log", "says": ["You knock. From the left: one knock, a falling branch. Straight on: two. From the right: three."] },
+        "k3": { "name": "The great log", "says": ["You put the stick down. It is quiet, and so are you.", "One knock. That is only a tree. Nothing moves.", "Two knocks. Stay away, you told it. It stays.", "Three knocks. Come on. The slab slides back.", "Four knocks. It has no idea what you mean, and the slab shuts."] },
+        "folk": { "name": "Paint on the wall", "says": ["What they say on the coast: ONE knock is a tree. TWO is stay away. THREE is come on."] }
+      }
+    },
+    {
+      "n": 5, "name": "The tide stairs",
+      "rooms": [
+        { "name": "The boat slip", "omen": "A wave comes in with no wind behind it.", "hint": "The lake goes in and out. When it is out, there is a floor. Wait, then walk. Waiting is free." },
+        { "name": "The shingle hall", "omen": "", "hint": "The ledge is too high. The water is going to be high. Stand here and let it lift you." },
+        { "name": "The wreck ledge", "omen": "Wet scrapes along the rock, one long curve, wider than the boat.", "hint": "There is a bell in the room below, and you can only walk there when the water is out. The chain holds the water where it is, if you are in a hurry." },
+        { "name": "The bell room", "omen": "Something passes under the floor for a long time. All of it is the same something.", "hint": "It is a bell. Ring it." },
+        { "name": "The deep gallery", "omen": "A neck, or a wave, or a neck. It looks in at the window and goes on.", "hint": "The last stair is at the bottom of the water. Pull the chain when the water is out and hold it there. Timing. You do have some." },
+        { "name": "The water door", "omen": "The pool behind the door is moving against the tide.", "hint": "It came when you rang. That is on you. In we go." }
+      ],
+      "ways": {
+        "slip": "The water is over the stair. It will go out again.",
+        "ledge": "The ledge is over your head. High water would lift you to it.",
+        "bell": "The bell room is under water. Wait for it to go out.",
+        "swell": "Even high water falls short of the gallery. It would take something very big, coming up under it.",
+        "door": "The stair to the door is under water, or soon will be. Hold the water out and it stays dry."
+      },
+      "devices": {
+        "plate": { "name": "The ferryman's board", "says": ["THE LAKE ROCKS LIKE A BATH. Out, then rising, then in, then falling. Count it before you trust it."] },
+        "chain": { "name": "The gate chain", "says": ["You let the chain go. The lake breathes again.", "You haul the chain. The gate drops, and the water stays just where it is."] },
+        "bell": { "name": "The ferry bell", "says": ["The bell rings.", "The bell rings under the water. Far off, something turns round. High water will be higher now."] },
+        "chain2": { "name": "The gallery chain", "says": ["You let the chain go. The lake breathes again.", "You haul the chain. The gate drops, and the water stays just where it is."] },
+        "folk": { "name": "A tin sign", "says": ["What they say on the lake: it comes up A MINUTE AFTER THE BELL, and THE LAKE COMES UP WITH IT."] }
+      }
+    },
+    {
+      "n": 6, "name": "The sun mine",
+      "rooms": [
+        { "name": "The adit", "omen": "Two goat bells on the floor, side by side. No goats.", "hint": "The floor burns where the sun falls. The chain turns the roof shutters. Move the sun." },
+        { "name": "The sun court", "omen": "A thin shadow crosses the light in the roof. It has spines.", "hint": "The shade you came in on is the evening shade. The next hall wants the morning one. Go back and pull the chain again. Yes, back." },
+        { "name": "The cart bay", "omen": "", "hint": "The cart has a canvas on it. Canvas makes shade. Push the cart." },
+        { "name": "The glass hall", "omen": "Three-toed prints, burnt into the glass. It hops from dark to dark.", "hint": "The cart must be at the far end and the sun low in the evening. You have a rope and a chain. That is one each." },
+        { "name": "The cistern", "omen": "Something slept curled round the warm pipe here. The dust still has the shape of its spines.", "hint": "At noon all the shade is under the rock, and so is the door. And wet the floor. It hisses, but it stops." },
+        { "name": "The dry well", "omen": "It is cold here. Close by, a row of spines is rattling. It is shivering.", "hint": "Down there. It is freezing, it is frightened, and it bites. Be quick about it." }
+      ],
+      "ways": {
+        "court": "The noon sun lies all along the floor. The stones glow. Too hot.",
+        "morning": "No shade on this side until morning. Too hot.",
+        "cart": "The glass burns white. Only the canvas cart could shade it.",
+        "evening": "Half shade is no shade. It wants the evening sun, and the cart at the far end.",
+        "noon": "The stair to the door is scorching. Only noon puts it under the rock, and even then it wants water on it."
+      },
+      "devices": {
+        "plate": { "name": "A miner's notice", "says": ["DO NOT WALK IN THE SUN. Pull the chain to turn the shutters: morning, noon, evening. Walk in the shade it leaves. Wet the last stair."] },
+        "chain": { "name": "The shutter chain", "says": ["The shutters turn. Morning light, and long shade from the east.", "The shutters turn. Noon. No shade but under the rock.", "The shutters turn. Evening light, and long shade from the west."] },
+        "cart": { "name": "The canvas cart", "says": ["You push the cart back into its bay.", "The cart rolls out over the glass, and its shade goes with it.", "The cart rolls on to the far end."] },
+        "rope": { "name": "The cart rope", "says": ["You haul the cart all the way back to its bay.", "You haul the cart back to the middle of the glass.", "You haul the cart up to the far end."] },
+        "chain3": { "name": "The hall chain", "says": ["The shutters turn. Morning light, and long shade from the east.", "The shutters turn. Noon. No shade but under the rock.", "The shutters turn. Evening light, and long shade from the west."] },
+        "chain4": { "name": "The cistern chain", "says": ["The shutters turn. Morning light, and long shade from the east.", "The shutters turn. Noon. The stair to the door goes dark under the rock.", "The shutters turn. Evening light, and long shade from the west."] },
+        "trough": { "name": "The trough", "says": ["The stair is dry again.", "You tip the trough. The water runs down the stair and hisses."] },
+        "folk": { "name": "Scratched on a tank", "says": ["What they say on the ranch: NOON would cook it. So at NOON it lies where the only shade is: straight down, UNDER THE ROCK."] }
+      }
+    },
+    {
+      "n": 7, "name": "The breathing roots",
+      "rooms": [
+        { "name": "The landing", "omen": "The roots turn over in their sleep.", "hint": "They do not like the lantern. Take the lantern. This is not a hard one." },
+        { "name": "The knee hall", "omen": "A howl, then a man's voice, trying to say a word.", "hint": "Carry the light with you. They pull back from it. Nobody ever held a door open by leaving the light behind. Yet." },
+        { "name": "The fork", "omen": "A Sunday shoe, split along the seam.", "hint": "Two doors, one root. It leaves whichever door is furthest from the light. So leave the light somewhere, and go without it. I know. I do not like it either." },
+        { "name": "The blind end", "omen": "", "hint": "This room goes nowhere. That makes it a good place to leave a lantern." },
+        { "name": "The seed room", "omen": "It is counting, on the other side of the wall. Ten. Eleven. Twelve. It starts again.", "hint": "Open the jar for light. Then the beads on the sill: it can only count to twelve. Give it one too many." },
+        { "name": "The hollow", "omen": "The counting stops.", "hint": "It lost its place. Go now, while it is cross about that." }
+      ],
+      "ways": {
+        "landing": "The roots are shut like fingers. They would let go of a light.",
+        "knees": "The roots close the gap in the dark. Bring the light.",
+        "blind": "Roots, wall to wall. They only move from a light.",
+        "slip": "The root has bunched up here, away from your light. If the light were down in the blind end, it would have to let go.",
+        "sill": "The roots hold the door, and behind them something is counting. It wants light, and it wants to lose count."
+      },
+      "devices": {
+        "plate": { "name": "A trapper's tag", "says": ["Roots here move off from a light. Set the lantern down on any stand and it stays lit."] },
+        "stand0": { "name": "The landing stand", "says": ["The stand is empty. Your lantern is somewhere else.", "You set the lantern down.", "You take the lantern. The roots flinch."] },
+        "stand1": { "name": "The knee hall stand", "says": ["The stand is empty. Your lantern is somewhere else.", "You set the lantern down.", "You take the lantern. The roots flinch."] },
+        "stand2": { "name": "The fork stand", "says": ["The stand is empty. Your lantern is somewhere else.", "You set the lantern down. It is no use to either door from here.", "You take the lantern. The roots flinch."] },
+        "stand3": { "name": "The blind end stand", "says": ["The stand is empty. Your lantern is somewhere else.", "You set the lantern down. Back at the fork, something large lets go.", "You take the lantern. Back at the fork, something large takes hold."] },
+        "jar": { "name": "The firefly jar", "says": ["You put the lid back. Dark again.", "You lift the lid. The fireflies come up, and the roots draw in."] },
+        "beads": { "name": "The beads on the sill", "says": ["You take the extra beads away. Ten on the sill. It counts them, and is content.", "Eleven beads. It counts them, and is content.", "Twelve beads. It counts them, twice, and is content.", "Thirteen beads. It counts. It starts again. It starts again."] },
+        "folk": { "name": "Paint over the lintel", "says": ["What they say on the bayou: leave THIRTEEN small things on the sill. It can only count to TWELVE, and it will be there till sunrise."] }
+      }
+    },
+    {
+      "n": 8, "name": "The singing cave",
+      "rooms": [
+        { "name": "The ticket hall", "omen": "The tour rope is still swinging.", "hint": "The cave sang two notes: low, then high. Sing them back. Touch the stones in that order." },
+        { "name": "The organ room", "omen": "The echo of your footsteps arrives from in front of you.", "hint": "It does not want its song. It wants its ECHO. The last note comes back first." },
+        { "name": "The curtain", "omen": "Claw marks in the stone, as deep as your hand. The stone is older than the claws. Only just.", "hint": "The same, but longer. Backwards. Write it on your sleeve, not on me." },
+        { "name": "The dark choir", "omen": "One of the voices in here is not the cave.", "hint": "Four sounds, and one of them was a howl. That is not a note, that is a guest. Leave it out, and sing the rest backwards." },
+        { "name": "The cold gallery", "omen": "It howls once, close by, and the cave does not answer.", "hint": "You have an audience. Do try to look like someone I would travel with." }
+      ],
+      "ways": {
+        "ticket": "The stone curtain hangs shut. It wants its two notes back.",
+        "organ": "The stone curtain hangs shut. It wants its echo.",
+        "curtain": "The stone curtain hangs shut. It wants its echo, all four notes.",
+        "choir": "The last curtain hangs shut. It wants the cave's own notes, and nothing else."
+      },
+      "devices": {
+        "plate": { "name": "The tour guide's board", "says": ["THE SINGING CAVE. It sings to every party. Touch the stones and sing it back, and the curtains part."] },
+        "sing0": { "name": "The listening post", "says": ["The cave sings: low, high."] },
+        "sing1": { "name": "The listening post", "says": ["The cave sings: low, middle, high. Then it waits for its echo."] },
+        "sing2": { "name": "The listening post", "says": ["The cave sings: low, low, high, middle. Then it waits for its echo."] },
+        "sing3": { "name": "The listening post", "says": ["The cave sings: low, high, a HOWL, middle. Then it waits."] },
+        "low": { "name": "The low stone", "says": ["Low. Wrong note: the cave goes quiet, and waits for you to start again.", "Low.", "Low. The curtain folds back."] },
+        "mid": { "name": "The middle stone", "says": ["Middle. Wrong note: the cave goes quiet, and waits for you to start again.", "Middle.", "Middle. The curtain folds back."] },
+        "high": { "name": "The high stone", "says": ["High. Wrong note: the cave goes quiet, and waits for you to start again.", "High.", "High. The curtain folds back."] },
+        "folk": { "name": "A card at the till", "says": ["What they say in the hollows: a cave gives your words back TAIL FIRST. And one voice in there is NOT THE CAVE'S."] }
+      }
+    }
+  ]
+}
