@@ -358,7 +358,7 @@ function sleeve(pos: number[], col: number[], lo: number[][], hi: number[][], pa
 /** A dead standing tree, 1 m tall: bark gone silver with dark strips still on it, a flared foot, a bow in the trunk, five
  * broken limbs and a top snapped off in splinters. */
 function deadTree(): THREE.BufferGeometry {
-  const pos: number[] = [], col: number[] = [], rnd = mulberry32(23), silver = [0.52, 0.49, 0.44], bark = [0.2, 0.15, 0.11], heart = [0.62, 0.47, 0.3];
+  const pos: number[] = [], col: number[] = [], rnd = mulberry32(23), silver = [0.27, 0.25, 0.215], bark = [0.055, 0.04, 0.03], heart = [0.42, 0.28, 0.15];
   const paint = (p: number[], i: number) => { const strip = Math.sin(i * 1.9 + p[1]! * 5) > 0.45 - (1 - p[1]!) * 0.7; const k = 0.85 + 0.3 * Math.abs(Math.sin(i * 7.3 + p[1]! * 21)); return (strip ? bark : silver).map((v) => v * k); };
   const bow = (y: number) => [0.035 * Math.sin(y * 3.1), 0.028 * Math.sin(y * 2.3 + 1) - 0.0236] as const;
   const rings = [[0, 0.085], [0.05, 0.056], [0.2, 0.046], [0.4, 0.041], [0.6, 0.035], [0.76, 0.03]].map(([y, w]) => hoop(y!, w!, ...bow(y!), y! * 1.3, y === 0 ? 0.35 : 0.12));
@@ -377,7 +377,7 @@ function deadTree(): THREE.BufferGeometry {
 }
 /** A sawn stump, 1 m tall and as wide: roots spread at the foot, a pale cut on top with its rings, one side left torn. */
 function stump(): THREE.BufferGeometry {
-  const pos: number[] = [], col: number[] = [], bark = [0.27, 0.2, 0.14], moss = [0.24, 0.31, 0.13], pale = [0.7, 0.57, 0.38], ring = [0.5, 0.36, 0.21];
+  const pos: number[] = [], col: number[] = [], bark = [0.11, 0.075, 0.05], moss = [0.12, 0.17, 0.05], pale = [0.7, 0.57, 0.38], ring = [0.5, 0.36, 0.21];
   const paint = (p: number[], i: number) => { const k = 0.8 + 0.4 * Math.abs(Math.sin(i * 5.1)); return (p[1]! < 0.35 && i % 3 === 0 ? moss : bark).map((v) => v * k); };
   const lift = (h: number[][]) => h.map(([x, y, z], i) => [x!, y! + (i < 2 ? 0.22 : 0), z!]);
   const foot = hoop(0, 0.72, 0, 0, 0, 0.42), waist = hoop(0.32, 0.5), rim = lift(hoop(0.86, 0.46)), inner = hoop(0.86, 0.25, 0, 0, 0, 0.05);
