@@ -19,6 +19,7 @@ import { APP, EQOSYS, SIGN_IN_FROM } from "./account.ts";
 import { SKIN } from "./guest-list.ts";
 import { learnDone, lessonsDone } from "./lessons-done.ts";
 import { mountLearnBoard } from "./learn-board.ts";
+import { lessonHref, lessonOpen, roles, rolesFrom } from "./lesson-lock.ts";
 import { COURSE_PAGE, DOOR, FLOWS, LESSONS, type LearnPath, type Lesson, PATHS, pathOf, savedHref, SECTORS, stepHref, STUDIO_START, type PathId, type SectorId } from "./paths.ts";
 import { appsIn, folded, isPinned, Layout, layoutOf, moved, opened, pinned, starred, TABS, type Place, type SectionId, type TabId } from "./green-room-layout.ts";
 import { runeButton, RUNES, type RuneId } from "./runes.ts";
@@ -348,7 +349,7 @@ function drawHome() {
 function drawNext() {
   const done = lessonsDone(), next = LESSONS.find((l) => !done.includes(l.id)), last = layout.recent.find((id) => id !== "learn" && id !== "event") ?? "daw";
   const items: { id: string; say: string; name: string; href: string; pic: string | undefined; opens: PathId }[] = [
-    { id: "lesson", say: `Next lesson, ${done.length} of ${LESSONS.length} done`, name: next ? next.name : "See the whole course", href: next ? next.href : COURSE_PAGE, pic: APP_PIC.learn, opens: "learn" },
+    { id: "lesson", say: `Next lesson, ${done.length} of ${LESSONS.length} done`, name: next ? next.name : "See the whole course", href: next ? lessonHref(next, roles()) : COURSE_PAGE, pic: APP_PIC.learn, opens: "learn" },
     { id: "app", say: layout.recent.includes(last) ? "Last open" : "Make a beat", name: shortName(last), href: pathOf(last).href, pic: APP_PIC[last], opens: last },
     { id: "host", say: "Take a planned party live", name: "Host a night", href: pathOf("event").href, pic: APP_PIC.event, opens: "event" },
   ];
@@ -445,7 +446,7 @@ function drawLearn() {
   head.innerHTML = `<div class="bar"><i style="width:${Math.round((done.length / LESSONS.length) * 100)}%"></i></div><span></span><a class="act"></a>`;
   head.querySelector("span")!.textContent = `${done.length} of ${LESSONS.length} done`;
   const act = head.querySelector("a")!;
-  act.href = next ? next.href : COURSE_PAGE; act.textContent = next ? `${done.length ? "Carry on" : "Start"}: ${next.name}` : "See the course";
+  act.href = next ? lessonHref(next, roles()) : COURSE_PAGE; act.textContent = next ? `${done.length ? "Carry on" : "Start"}: ${next.name}` : "See the course";
   box.append(head);
   // the paths under it, the tune-your-view quiz on a first visit (learn-board.ts); an open path is its trail of stops
   const board = document.createElement("div");
@@ -462,11 +463,11 @@ function trail(p: LearnPath, done: readonly string[], next: Lesson | undefined) 
     leg.className = "leg"; h.textContent = g.say;
     for (const l of g.lessons) {
       n++;
-      const li = document.createElement("li"), a = document.createElement("a"), state = done.includes(l.id) ? "done" : l === next ? "next" : "";
-      a.href = l.href; a.className = `stop ${state}`;
+      const li = document.createElement("li"), a = document.createElement("a"), open = lessonOpen(l.id, roles()), state = done.includes(l.id) ? "done" : l === next ? "next" : "";
+      a.href = lessonHref(l, roles()); a.dataset.locked = String(!open); a.className = `stop ${state}`;
       a.innerHTML = `<span class="no"></span><span class="txt"><b></b><span></span></span>`;
       a.querySelector(".no")!.textContent = state === "done" ? "✓" : String(n);
-      a.querySelector("b")!.textContent = l.name; a.querySelector(".txt span")!.textContent = `${l.minutes} min${state === "next" ? " · up next" : ""}`;
+      a.querySelector("b")!.textContent = l.name; a.querySelector(".txt span")!.textContent = `${open ? `${l.minutes} min` : "Locked"}${state === "next" ? " · up next" : ""}`;
       li.append(a); ol.append(li);
     }
     leg.append(h, ol); legs.append(leg);
@@ -640,6 +641,7 @@ const drawChip = () => eq.accountChip(chip, { onSignIn: () => { drawName(); void
 
 drawName(); draw(); drawJourneys(); drawLearn(); drawEvent(); drawChip();
 void eq.ready.then(() => { drawName(); if (!eq.login()) location.replace(MAP); });
+void rolesFrom(eq).then(() => { drawLearn(); drawNext(); }); // the lessons their roles open (lesson-lock.ts)
 void pull(); void loadSaved(); void drawOnNow(); void loadBack();
 // a new account is asked what it's into, and walked into a room that fits, once (src/join-flow.ts)
 void joinOnce({ token, ready: eq.ready });

@@ -114,6 +114,8 @@ a.lb-path:focus-visible { box-shadow: 0 0 0 2px var(--qs-text), 0 28px 40px -12p
 .lb-fn b { color: var(--qs-main-text); }
 .lb-tick { display: inline-flex; align-items: center; gap: 4px; }
 .lb-entry.done .lb-tick { color: #5fa79d; font-weight: 700; }
+.lb-entry.locked .lb-plate { opacity: .45; }
+.lb-locked-say { margin: 0; color: var(--qs-soft); font-size: 14px; }
 .lb-title { margin: 4px 4px 0; font-weight: 600; line-height: 1.3; }
 .lb-does { margin: 5px 4px 0; color: var(--qs-soft); font-size: 13px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
 

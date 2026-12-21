@@ -2,6 +2,7 @@
 // each takes, what it teaches and where it runs, on one page that prints on paper (Print, or Cmd+P). The list is
 // paths.ts's LESSON_GROUPS, the one the door's Learn card and each lesson's card read, so they never disagree.
 import "./brand.css";
+import { lessonHref, roles } from "./lesson-lock.ts";
 import { addCommands } from "@rustybuns/util/commands";
 import { mountShell } from "./shell.ts";
 import { COURSE_MINUTES, ICON, iconSvg, LESSON_GROUPS, LESSONS, pathOf } from "./paths.ts";
@@ -49,7 +50,7 @@ document.head.append(style);
 const done = new Set(lessonsDone());
 const groups = LESSON_GROUPS.map((g) => `<h2>${esc(g.say)}</h2><ol>${g.lessons.map((l) => {
   const n = LESSONS.indexOf(l) + 1, where = l.href.startsWith("/studio.html") ? "the gear room" : l.href.startsWith("/jam.html") ? "the studio room, at its gear wall" : pathOf(l.on).name;
-  return `<li data-lesson="${l.id}"><span class="n">${n}</span><span class="name"><a href="${esc(l.href)}">${esc(l.name)}</a>${done.has(l.id) ? iconSvg(ICON.done, 18) : ""}</span><span class="min">${l.minutes} min</span>`
+  return `<li data-lesson="${l.id}"><span class="n">${n}</span><span class="name"><a href="${esc(lessonHref(l, roles()))}">${esc(l.name)}</a>${done.has(l.id) ? iconSvg(ICON.done, 18) : ""}</span><span class="min">${l.minutes} min</span>`
     + `<p class="does">${esc(l.does)}</p><ul class="learn">${l.learn.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`
     + `<p class="where">Runs in ${esc(where)}${l.signIn ? ", signed in" : ""}. After it, students can ${esc(l.canNow)}.</p></li>`;
 }).join("")}</ol>`).join("");

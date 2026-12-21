@@ -55,7 +55,7 @@ test.skipIf(!hasChrome)("First lesson on the door starts lesson one in the gear 
     await load(chrome.cdp, tab, `${vite.url}door.html`, 0);
     await until("the door with lesson one ticked", `!!document.querySelector('.lane li.done a[data-lesson="guitar"]')`);
     expect(await page<string[]>(`[...document.querySelectorAll(".lane li.done a")].map((a) => a.dataset.lesson)`)).toEqual(["guitar"]);
-    expect(await page<string>(`document.querySelector(".lane a[data-course]").textContent`)).toBe("1 of 13 done · Course plan");
+    expect(await page<string>(`document.querySelector(".lane a[data-course]").textContent`)).toBe("1 of 18 done · Course plan");
     // lesson two from its link, left from the frame's tab: the lesson is off and the frame goes
     await load(chrome.cdp, tab, `${vite.url}studio.html?lesson=signal`, 0);
     await until("lesson two, framed", `!!window.qstudio && qstudio.lesson().lesson?.id === "signal" && !document.querySelector(".lesson-tab")?.hidden`);

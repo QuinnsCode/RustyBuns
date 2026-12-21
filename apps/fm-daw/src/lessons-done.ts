@@ -19,7 +19,7 @@ export function learnDone(store: Pick<Storage, "getItem"> | undefined = globalTh
   return IDS.filter((id) => got.has(id));
 }
 
-/** The course's lessons finished here, in course order (its "N of 13 done"): a concept lesson isn't one of them. */
+/** The course's lessons finished here, in course order (its "N of 18 done"): a concept lesson isn't one of them. */
 export const lessonsDone = (store: Pick<Storage, "getItem"> | undefined = globalThis.localStorage): string[] => learnDone(store).filter((id) => COURSE.has(id));
 
 /** Mark a lesson finished (an id that isn't a Learn lesson, the crossover say, is left out). */

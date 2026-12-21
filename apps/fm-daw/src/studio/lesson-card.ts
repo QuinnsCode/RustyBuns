@@ -10,6 +10,7 @@ import { icon } from "../amp/icons.ts";
 import { type Guide, pageGuide } from "./lesson-guide.ts";
 import type { LessonView } from "./page-lesson.ts";
 import { LESSONS, lessonOf, nextLesson } from "../paths.ts";
+import { lessonHref, roles } from "../lesson-lock.ts";
 import { markLessonDone } from "../lessons-done.ts";
 import { mountLessonFrame } from "./lesson-frame.ts";
 
@@ -121,7 +122,7 @@ export function mountLessonCard(parent: HTMLElement, lessons: LessonHost, o: Car
         now.append(el("b", undefined, "You can now"), el("p", undefined, `${course.canNow[0]!.toUpperCase()}${course.canNow.slice(1)}.`));
         if (next) {
           const a = el("a", "lesson-next");
-          a.href = next.href; a.append(el("span", undefined, `Next: ${LESSONS.indexOf(next) + 1}. ${next.name}`), icon("chevron-right", 16));
+          a.href = lessonHref(next, roles()); a.append(el("span", undefined, `Next: ${LESSONS.indexOf(next) + 1}. ${next.name}`), icon("chevron-right", 16));
           now.append(a);
         } else now.append(el("p", undefined, "That is the whole course. Well done."));
         extra.push(now);

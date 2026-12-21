@@ -14,6 +14,7 @@ import { learnDone } from "./lessons-done.ts";
 import { plate } from "./learn/plates.ts";
 import { certShelf, certTile } from "./learn-certs.ts";
 import { pathMap } from "./learn-map.ts";
+import { lessonHref, lessonOpen, LOCK, LOCKED_SAY, roles } from "./lesson-lock.ts";
 import { ICON, iconSvg, LEARN_PATHS, learnPathOf, TOUR_PAGE, type LearnPath, type Subject } from "./paths.ts";
 import { arrange, keepLearnView, LearnView, learnView, QUIZ, SAY, tuned } from "./learn-view.ts";
 
@@ -50,13 +51,13 @@ function lessonList(p: LearnPath): Node {
     const ol = el("ol", "lb-run");
     ol.setAttribute("aria-label", g.say);
     for (const l of g.lessons) {
-      const ok = done.includes(l.id), li = el("li", ok ? "lb-entry done" : "lb-entry"), a = el("a");
-      a.href = l.href; a.dataset.lesson = l.id;
+      const ok = done.includes(l.id), open = lessonOpen(l.id, roles()), li = el("li", `lb-entry${ok ? " done" : ""}${open ? "" : " locked"}`), a = el("a");
+      a.href = lessonHref(l, roles()); a.dataset.lesson = l.id;
       const pic = el("div", "lb-plate");
       pic.innerHTML = plate(l.id);
       const fn = el("span", "lb-fn"), tick = el("span", "lb-tick");
-      tick.innerHTML = iconSvg(ok ? ICON.done : ICON.play, 14);
-      tick.append(ok ? "Done" : `${l.minutes} min`);
+      tick.innerHTML = iconSvg(ok ? ICON.done : open ? ICON.play : LOCK, 14);
+      tick.append(ok ? "Done" : !open ? "Locked" : `${l.minutes} min`);
       fn.append(el("b", undefined, `Fig. ${++fig}`), tick);
       a.append(pic, fn, el("span", "lb-title", l.name), el("span", "lb-does", l.does));
       li.append(a); ol.append(li);
@@ -158,7 +159,7 @@ export function mountLearnBoard(box: HTMLElement, o: { body?: (p: LearnPath) => 
 
   /** Page 2: one path, its lessons, and one button that opens the next lesson to read. */
   function volume(p: LearnPath): HTMLElement {
-    const done = learnDone(), ls = lessonsOf(p), next = ls.find((l) => !done.includes(l.id));
+    const done = learnDone(), ls = lessonsOf(p), next = ls.find((l) => !done.includes(l.id)), to = next ?? ls[0]!, open = lessonOpen(to.id, roles());
     const sec = el("section", "lb-volume");
     sec.dataset.path = p.id;
     const back = el("a", "lb-back");
@@ -169,10 +170,11 @@ export function mountLearnBoard(box: HTMLElement, o: { body?: (p: LearnPath) => 
     head(p, top, name);
     top.append(el("span", "lb-count", sizeOf(p)));
     const start = el("a", "lb-start");
-    start.href = (next ?? ls[0]!).href; start.dataset.lesson = (next ?? ls[0]!).id;
-    start.innerHTML = iconSvg(ICON.play, 18);
-    start.append(!next ? "Read it again" : next === ls[0] ? "Start" : "Carry on", el("span", "lb-start-what", (next ?? ls[0]!).name));
+    start.href = lessonHref(to, roles()); start.dataset.lesson = to.id;
+    start.innerHTML = iconSvg(open ? ICON.play : LOCK, 18);
+    start.append(!open ? "Locked" : !next ? "Read it again" : next === ls[0] ? "Start" : "Carry on", el("span", "lb-start-what", to.name));
     top.append(start);
+    if (ls.some((l) => !lessonOpen(l.id, roles()))) top.append(el("p", "lb-locked-say", LOCKED_SAY));
     // its certificate beside the head: earned, or how far along (learn-certs.ts)
     const intro = el("div", "lb-volume-top");
     intro.append(top, certTile({ kind: "path", path: p }, done, who));
