@@ -1458,7 +1458,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
    *  `room` would stand between you and it. */
   const sightline = new THREE.Raycaster(), sightTo = new THREE.Vector3();
   function underCam(x: number, y: number, z: number, dt: number, room: THREE.Object3D) {
-    const full = Math.min(eye?.back ?? 4.6, 3.4), up = eye?.up ?? 2.4;
+    const full = eye?.back ?? 4.8, up = eye?.up ?? 2.4;
     sightline.ray.origin.set(x, y + 1.5, z);
     sightTo.set(-Math.sin(yaw) * full, up - 1.5, Math.cos(yaw) * full); sightline.far = sightTo.length(); sightline.near = 0.35; sightline.ray.direction.copy(sightTo).normalize(); sightline.camera = camera;
     const wall = sightline.intersectObject(room, true).find((h) => h.object instanceof THREE.Mesh && h.object.visible && !(Array.isArray(h.object.material) ? h.object.material[0] : h.object.material)?.transparent);

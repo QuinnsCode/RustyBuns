@@ -46,6 +46,15 @@ function spaced(t: Tunnel, every: number): { p: P3; dir: number }[] {
   return out;
 }
 
+let glowTex: THREE.DataTexture | null = null;
+/** A soft white spot fading to nothing at its edge, made once. */
+function glowMap(): THREE.DataTexture {
+  if (glowTex) return glowTex;
+  const n = 64, px = new Uint8Array(n * n * 4).fill(255);
+  for (let i = 0; i < n * n; i++) { const d = Math.hypot((i % n) - n / 2 + 0.5, Math.floor(i / n) - n / 2 + 0.5) / (n / 2); px[i * 4 + 3] = 255 * Math.max(0, 1 - d) ** 2.2; }
+  glowTex = new THREE.DataTexture(px, n, n); glowTex.magFilter = glowTex.minFilter = THREE.LinearFilter; glowTex.needsUpdate = true;
+  return glowTex;
+}
 /** The bare rock of `c`, in its own local metres (the mouth at the origin, the open ground toward +z): its floor, walls,
  *  pools, lamps and props. A lair's dungeon is drawn on it too (lock-view.ts): `doors`
  *  stands the walls upright and further back, so none leans over a doorway. */
@@ -110,7 +119,9 @@ export function buildRock(c: Rock, doors = false) {
     const sky = th.light === "sky" && i === 1, color = sky ? 0xfff4dc : th.lamp, power = sky ? 260 : th.light === "glow" ? 70 : 110;
     const l = new THREE.PointLight(color, power, h.r * 4.5, 1.3);
     l.position.set(h.x + (sky ? 0 : h.r * 0.5), h.y + (sky ? h.roof : 2.4), h.z); group.add(l); lamps.push({ l, power });
-    if (!sky) { const bulb = new THREE.Mesh(new THREE.SphereGeometry(th.light === "glow" ? 0.12 : 0.18, 8, 6), new THREE.MeshBasicMaterial({ color })); bulb.position.copy(l.position); group.add(bulb); }
+    if (!sky) { const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.6).multiplyScalar(5) })); bulb.position.copy(l.position); group.add(bulb);
+      // the air round it takes the light: a soft ball of its colour
+      const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowMap(), color, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false })); halo.position.copy(l.position); halo.scale.setScalar(3.2); halo.raycast = () => undefined; group.add(halo); }
   });
   if (th.light === "glow") {
     // glowing specks all over the rock
