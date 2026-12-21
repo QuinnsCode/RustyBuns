@@ -2,7 +2,7 @@
 // BPM as on the desk's bar, and the track's name in its colour with M and S as in the desk's track list
 // (../ui/Transport.tsx is both). What the room adds is Stand up, in the dock beside this.
 import { createRoot } from "react-dom/client";
-import { opNeeds, type Can } from "../grants.ts";
+import type { Can } from "../grants.ts";
 import type { Op, Project } from "../project.ts";
 import { trackColor } from "../ui/colors.ts";
 import { Bpm, MuteSolo, PlayButton, RecButton } from "../ui/Transport.tsx";
@@ -23,7 +23,7 @@ export interface StripHost {
 }
 
 /** The tracks a seat plays: its own, or at the kit every drum. */
-export function seatTracks(p: Project, seat: Seat | null): number[] {
+function seatTracks(p: Project, seat: Seat | null): number[] {
   if (!seat) return [];
   if (seat.drums) return p.tracks.flatMap((t, i) => (t.kind === "drum" ? [i] : []));
   return p.tracks[seat.track] ? [seat.track] : [];
@@ -50,18 +50,23 @@ const CSS = `
 }
 `;
 
-function Strip({ host }: { host: StripHost }) {
-  const p = host.project(), seat = host.seat(), t = stripTrack(p, seat), may = host.may(), rec = host.rec(), on = host.playing();
+/** What the strip shows, read once: React draws a moment later, when you may already have stood up or sat down again. */
+const look = (host: StripHost) => {
+  const p = host.project(), seat = host.seat(), t = stripTrack(p, seat), can = host.may();
+  return { bpm: p.bpm, t, tracks: seatTracks(p, seat), color: t && trackColor(t.first), edit: can.edit, mix: can.mix, rec: host.rec(), on: host.playing() };
+};
+
+function Strip({ host, now: { bpm, t, tracks, color, edit, mix, rec, on } }: { host: StripHost; now: ReturnType<typeof look> }) {
   return (
     <div className="ds" role="group" aria-label="QDAW: this sesh's transport and your track">
       <PlayButton on={on} press={() => host.play(!on)} tip="Play / stop the groove (P)" />
-      <RecButton on={rec.on} left={rec.left} press={() => host.record()} disabled={!may.edit} tip={"Record everyone's notes, each on their own track (\\)"} />
-      <Bpm bpm={p.bpm} disabled={!may[opNeeds({ t: "global", bpm: p.bpm })]} onBpm={(bpm) => host.edit({ t: "global", bpm })} />
+      <RecButton on={rec.on} left={rec.left} press={() => host.record()} disabled={!edit} tip={"Record everyone's notes, each on their own track (\\)"} />
+      <Bpm bpm={bpm} disabled={!edit} onBpm={(bpm) => host.edit({ t: "global", bpm })} />
       {t && (
-        <div className="ds-track" style={{ "--track": trackColor(t.first) } as React.CSSProperties} title={`You're on QDAW's ${t.name} track`}>
+        <div className="ds-track" style={{ "--track": color } as React.CSSProperties} title={`You're on QDAW's ${t.name} track`}>
           <i aria-hidden="true" /><span>{t.name}</span>
-          <MuteSolo mute={t.mute} solo={t.solo} disabled={!may[opNeeds({ t: "track", track: t.first, mute: true })]}
-            onChange={(to) => { for (const track of seatTracks(p, seat)) host.edit({ t: "track", track, ...to }); }} />
+          <MuteSolo mute={t.mute} solo={t.solo} disabled={!mix}
+            onChange={(to) => { for (const track of tracks) host.edit({ t: "track", track, ...to }); }} />
         </div>
       )}
     </div>
@@ -79,11 +84,10 @@ export function mountStrip(host: StripHost): { el: HTMLElement; paint(): void } 
   return {
     el,
     paint() {
-      const p = host.project(), t = stripTrack(p, host.seat());
-      const key = JSON.stringify([p.bpm, t, t && trackColor(t.first), host.may(), host.rec(), host.playing()]);
+      const now = look(host), key = JSON.stringify(now);
       if (key === was) return;
       was = key;
-      root.render(<Strip host={host} />);
+      root.render(<Strip host={host} now={now} />);
     },
   };
 }
