@@ -1328,6 +1328,18 @@ On every page that plays notes, a switch beside You says what your computer's le
 
 </details>
 
+### Qollab Studio: chat has its own button in the room
+
+Chat used to sit at the foot of the people panel. Now it has its own button beside it. On a computer, chat is a box at the bottom right, and the room plays on beside it. On a phone it slides up over half the screen, so you still see the show. Drag it up for all of it, or down to close it. While you type, it takes the whole screen above the keyboard. While chat is closed, a new message shows under the button for 4 seconds, then a count stays.
+
+<details><summary>More</summary>
+
+- `apps/fm-daw/src/studio/chat-box.ts` and `chat-box.css`. The lines are the room's own (`src/chat.ts`), the same ones QDAW shows.
+- The people panel (`src/studio/social.ts`) keeps the room's link, who is here and your friends.
+- `test/social-hear.test.ts` types on a phone and reads on a laptop, through the real World.
+
+</details>
+
 ### Qollab Studio: Home is small blocks on plates
 
 Signed in, Home shows every app as a small block on its lane's plate, with your own places beside them and what to carry on with underneath. Learn, Studio and Event each open on their journeys, step by step, such as World, Sound, Set and Show for your own festival.

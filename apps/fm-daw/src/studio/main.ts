@@ -120,6 +120,7 @@ import { drumKit } from "@rustybuns/models/drums";
 import { GuitarLine, askIce } from "./guitar-line.ts";
 import { openRack } from "../rack/open.ts";
 import { fadeSlice, mountTune, stageMix, stageSpl } from "./hear.ts";
+import { mountChat } from "./chat-box.ts";
 import { mountSocial } from "./social.ts";
 import type { ToWorklet } from "../engine/messages.ts";
 import { PaLine } from "./pa-line.ts";
@@ -1317,6 +1318,7 @@ function people() {
   }
   $("people-none").hidden = jam.others.size > 0;
   social?.redraw();
+  chatBox?.redraw();
   curated?.faces([...jam.others.values()].map((o) => o.name || "Someone"));
   hereLine();
   const me = marksOf(rights.me ?? undefined);
@@ -1978,7 +1980,7 @@ if (here) net = connect({
     if (away || gated() !== gateWas) door();
     settings?.render();
   },
-  onChat(m) { if (m.t === "chat") rights.me = m.you; social?.heard(m); },
+  onChat(m) { if (m.t === "chat") rights.me = m.you; chatBox?.heard(m); },
   onSession(s) { session = s; tierChip(); },
   onTakeBytes(m) { if (takes.add(m)) syncTakes(project); },
   hello: () => ({ key: myKey(), name }),
@@ -2169,7 +2171,7 @@ function openModules(open: boolean) {
 }
 $("modules-close").addEventListener("click", () => openModules(false));
 /** Something over the room has the mouse: a panel, the decks, the help card, the module list. */
-const panelOpen = () => viewHeld || !!building?.isOpen() || you.isOpen() || character.isOpen() || !$("modules").hidden || !!lane?.isOpen() || help.isOpen() || desk.isOpen() || !!decks?.isOpen() || !!social?.isOpen() || sources.isOpen();
+const panelOpen = () => viewHeld || !!building?.isOpen() || you.isOpen() || character.isOpen() || !$("modules").hidden || !!lane?.isOpen() || help.isOpen() || desk.isOpen() || !!decks?.isOpen() || !!social?.isOpen() || !!chatBox?.busy() || sources.isOpen();
 /** Esc in the menu takes you back into the room; out of it, Esc steps back out of whatever is over the room, one at a time. */
 document.addEventListener("keydown", (e) => {
   if (e.code !== "Escape" || e.repeat) return;
@@ -2180,6 +2182,7 @@ document.addEventListener("keydown", (e) => {
   if (phase === "menu" && here && !$("door-room").hidden && !waiting()) return play();
   if (phase !== "play") return;
   if (social?.isOpen()) return void social.open(false);
+  if (chatBox?.isOpen()) return void chatBox.open(false);
   if (sources.isOpen()) return sources.close();
   if (lane?.isOpen()) return lane.close();
   if (desk.isOpen()) return desk.close();
@@ -2436,14 +2439,19 @@ $("share").addEventListener("click", () => {
   void navigator.share?.({ title: here.name || "Qollab Studio", text: inviteNote(here.name, def.name), url: shareLink() }).catch(() => {});
 });
 
-// the one social panel on the HUD (social.ts), and its symbol and the stage's in the palette
+// the people panel (social.ts) and the room's chat (chat-box.ts), one open at a time, and their buttons and the stage's in the palette
 const social = here ? mountSocial({
   app: APP, hub: friendHub, view: () => hubView, refresh: () => refreshHub(true), link: shareLink, signedIn, canSignIn: () => eq.canSignIn(),
-  signIn: () => $("sign-in").click(), invite: inviteFriend, asked, roster, hands: () => (iLead() ? handsUp(lastGrants).length : 0), maySpeak: () => may(player).speak, send: (text) => net?.chat({ t: "say", text }), online: () => status.state === "online",
-  opened: () => { releaseAll(); keys.clear(); document.exitPointerLock?.(); },
+  signIn: () => $("sign-in").click(), invite: inviteFriend, asked, roster, hands: () => (iLead() ? handsUp(lastGrants).length : 0),
+  opened: () => { chatBox?.open(false); releaseAll(); keys.clear(); document.exitPointerLock?.(); },
+}) : null;
+const chatBox = here ? mountChat({
+  send: (text) => net?.chat({ t: "say", text }), online: () => status.state === "online", maySpeak: () => may(player).speak,
+  opened: () => { social?.open(false); releaseAll(); keys.clear(); document.exitPointerLock?.(); },
 }) : null;
 addCommands([
-  buttonCommand("#social-open", { group: "Studio", name: "studio_people", title: "People: invite, chat, friends", description: "Open or close the social panel." }),
+  buttonCommand("#social-open", { group: "Studio", name: "studio_people", title: "People: invite, friends", description: "Open or close the people panel." }),
+  buttonCommand("#chat-open", { group: "Studio", name: "studio_chat", title: "Chat with the room", description: "Open or close the room's chat." }),
   buttonCommand("#tune-in", { group: "Studio", name: "studio_tune", title: "Tune in to the stage", description: "Hear the stage's set at full level wherever you stand, or from where you stand again." }),
 ]);
 // the logo menu holds Sources, the mixer and the decks; sat down, the dock holds the seat's buttons and the instrument's own
@@ -2485,7 +2493,8 @@ function addCardOnce() {
 }
 if (here && peopleBtn) curated = curateStudio({ shell: qs, add: () => addPanel?.toggle(true), room: [$("sources-open"), $("desk-open"), decksBtn, states.button], plug: (input) => void guitar(input), take: takeBar.el, seat: $("seat"), main: $("source-near"), people: peopleBtn, heard: $("heard") });
 
-function menu() { if (phase !== "play") seatBar.sync(false); states.button.hidden = phase !== "play" || !here; social?.show(phase === "play"); tune.show(!!here && phase === "play"); decksBtn.hidden = phase !== "play"; $("menu").hidden = phase === "play" || sweeping || states.paused; door(); people(); invites(); if (phase === "menu") void refreshHub(); }
+if (chatBox) qs.slot("faces").append(chatBox.button);
+function menu() { if (phase !== "play") seatBar.sync(false); states.button.hidden = phase !== "play" || !here; social?.show(phase === "play"); chatBox?.show(phase === "play"); tune.show(!!here && phase === "play"); decksBtn.hidden = phase !== "play"; $("menu").hidden = phase === "play" || sweeping || states.paused; door(); people(); invites(); if (phase === "menu") void refreshHub(); }
 /** The room has a password and turned this page away for it (world.ts locked): the entry panel asks for it. */
 function gated() { return !!here && status.state === "full" && (status.full === "code" || status.full === "tries"); }
 /** Enter with the password typed: kept in this browser for this room (net.ts saveCode), and the page knocks again with it. */
@@ -2842,8 +2851,10 @@ const harness = {
   /** Mute a peer for you (on left out: the other way round), the whole room, or (the leader) a peer for everyone. */
   mute: (peer: number, on?: boolean) => { mutePerson(peer, on); return harness.state().muted; },
   muteRoom: (on?: boolean) => { muteAll(on); return harness.state().muted; },
-  /** The social panel (social.ts): open or close it (left out: as it is), then the chat as this page has it. */
-  social: (open?: boolean) => { if (open !== undefined) social?.open(open); return social?.state() ?? null; },
+  /** The people panel (social.ts): open or close it (left out: as it is), and whether it is. */
+  social: (open?: boolean) => (open === undefined ? social?.isOpen() : social?.open(open)) ?? null,
+  /** The chat (chat-box.ts): open or close it (left out: as it is), then the chat as this page has it. */
+  chat: (open?: boolean) => { if (open !== undefined) chatBox?.open(open); return chatBox?.state() ?? null; },
   /** Tune in to a stage by number from 0 (true: the main one), or back out (false; left out: as it is); then the stage tuned in to, or null. */
   tune: (on?: boolean | number) => { if (on !== undefined) tune.set(on); return tune.on(); },
   muteForAll: (peer: number, on = true) => muteForAll(peer, on),
