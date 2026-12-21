@@ -12,6 +12,7 @@ import { connectSocket, type Link } from "@rustybuns/util/socket";
 import type { Command } from "@rustybuns/util/commands";
 import { arr, check, num, obj, or, rec, str } from "@rustybuns/util/guard";
 import { icon } from "../amp/icons.ts";
+import { scopeLine } from "../scope-line.ts";
 import { CHANNELS, enttecFrame, FOOTPRINT, litAt, slot, UNIVERSE, type Channel } from "../control/dmx.ts";
 import { fixturesIn, type Fixture } from "../control/fixtures.ts";
 import { controlMap, learnedMap, type Control, type Drove, type Signal } from "../control/map.ts";
@@ -46,9 +47,11 @@ export interface ShowDeps {
   /** Start a setup lesson, or leave it (null): why not, or null. */
   lesson(id: string | null): string | null;
   /** The room's light desk: its level, and a change to it (the desk's lamps among them), why not or null. */
-  lights: { level(): StageLights["level"]; set(change: Partial<StageLights>): string | null; truss: boolean };
+  lights: { now(): StageLights; set(change: Partial<StageLights>): string | null; truss: boolean };
+  /** Whether you hold the grant: the lights, or the console for the room's level. */
+  may(can: "lights" | "mix"): boolean;
   say(text: string): void;
-  onOpen(): void;
+  onToggle(open: boolean): void;
 }
 
 const SCENES = { full: null, warm: [255, 170, 90], cool: [90, 150, 255], blackout: null, release: null } as const;
@@ -300,7 +303,7 @@ export function mountShow(o: ShowDeps) {
     return input;
   }
 
-  const lightRows = el("div"), roomLights = el("div", { className: "sd-row" }), pick = el("select"), pairs = el("ul"), obsLive = el("div"), startRow = el("div");
+  const lightRows = el("div"), roomLights = el("div"), pick = el("select"), pairs = el("ul"), obsLive = el("div"), startRow = el("div");
   const cueName = el("input", { type: "text", placeholder: "New cue name", spellcheck: false });
   cueName.setAttribute("aria-label", "New cue name");
   const startTarget = el("select"), startAction = el("select");
@@ -331,21 +334,36 @@ export function mountShow(o: ShowDeps) {
   obsUrl.setAttribute("aria-label", "OBS address");
   const obsPass = el("input", { type: "password", placeholder: "OBS password", autocomplete: "off" });
   obsPass.setAttribute("aria-label", "OBS password");
-  const close = button("", () => { box.hidden = true; });
+  const shut = () => { if (box.hidden) return; box.hidden = true; o.onToggle(false); };
+  const close = button("", shut);
   close.append(icon("x")); close.title = "Close"; close.setAttribute("aria-label", "Close the show desk");
-  const box = el("section", { id: "show-desk", hidden: true },
-    el("header", {}, el("h2", {}, "Show desk"), close),
-    lightRows,
-    el("h3", {}, "Room"), row(el("span", {}, "Level"), fader("room.level", "Room level")), roomLights,
-    el("h3", {}, "From outside"),
-    row(button("MIDI", () => void connectMidi().then(note)), button("USB DMX", () => void connectSerial().then(note))),
-    row(bridgeUrl, button("Bridge", () => void connectBridge(bridgeUrl.value).then((ok) => note(ok ? "Bridge connected: OSC, Art-Net and sACN go through it" : "No bridge there: bun scripts/show-bridge.ts in apps/fm-daw")))),
-    row(pick, learnButton),
-    pairs,
-    el("h3", {}, "OBS"), row(obsUrl), row(obsPass, button("Connect", () => void obsConnect(obsUrl.value, obsPass.value).then(note))),
-    obsLive,
-    el("h3", {}, "When this starts"), startRow, row(cueName, saveCueBtn),
-    status);
+  // One tab for each thing the desk changes, so the room's lights, the stage's lamps and the sound never share one.
+  // The first three are the event's, each behind its grant; Connections is this computer's own.
+  const tab = (name: string, can: "lights" | "mix" | null, line: HTMLElement, ...kids: Node[]) => {
+    const refused = el("p", { className: "sd-status", hidden: true }, `The leader grants ${can === "mix" ? "Console" : "Lights"}.`);
+    const body = el("fieldset", {}, ...kids), pane = el("div", { hidden: true }, line, refused, body);
+    const pick = button(name, () => { on = name; paint(); });
+    pick.setAttribute("role", "tab"); pane.setAttribute("role", "tabpanel"); pane.setAttribute("aria-label", name);
+    return { name, can, refused, body, pane, pick };
+  };
+  const tabs = [
+    tab("Room lights", "lights", scopeLine("event", "How bright the whole room is, for everyone."), roomLights),
+    tab("Stage DMX", "lights", scopeLine("event", "Each stage lamp, for everyone. A lamp set here no longer follows the room lights."), lightRows),
+    tab("Sound", "mix", scopeLine("event", "The room's level, for everyone. Your own volume is in You."), row(el("span", {}, "Level"), fader("room.level", "Room level"))),
+    tab("Connections", null, scopeLine("you", "This computer's MIDI, DMX and OBS, and what they drive."),
+      row(button("MIDI", () => void connectMidi().then(note)), button("USB DMX", () => void connectSerial().then(note))),
+      row(bridgeUrl, button("Bridge", () => void connectBridge(bridgeUrl.value).then((ok) => note(ok ? "Bridge connected: OSC, Art-Net and sACN go through it" : "No bridge there: bun scripts/show-bridge.ts in apps/fm-daw")))),
+      row(pick, learnButton),
+      pairs,
+      el("h3", {}, "OBS"), row(obsUrl), row(obsPass, button("Connect", () => void obsConnect(obsUrl.value, obsPass.value).then(note))),
+      obsLive,
+      el("h3", {}, "When this starts"), startRow, row(cueName, saveCueBtn),
+      status),
+  ];
+  let on = "Room lights";
+  const tabRow = el("div", { className: "sd-tabs" }, ...tabs.map((t) => t.pick));
+  tabRow.setAttribute("role", "tablist"); tabRow.setAttribute("aria-label", "What the desk changes");
+  const box = el("section", { id: "show-desk", hidden: true }, el("header", {}, el("h2", {}, "Show desk"), close), tabRow, ...tabs.map((t) => t.pane));
   box.setAttribute("aria-label", "Show desk");
   // typing and fader keys here aren't walking or playing
   for (const t of ["keydown", "keyup"]) box.addEventListener(t, (e) => { if (e instanceof KeyboardEvent && e.code !== "Escape") e.stopPropagation(); });
@@ -356,7 +374,7 @@ export function mountShow(o: ShowDeps) {
     const l = lamps();
     faders.splice(0, faders.length, ...faders.filter((f) => f.id === "room.level"));
     swatches.length = 0;
-    lightRows.replaceChildren(el("h3", {}, "Lights"), ...(l.length ? [
+    lightRows.replaceChildren(...(l.length ? [
       row(el("span", {}, "All"), fader("lights.dimmer", "All lights: dimmer"), swatch("lights", "All lights")),
       row(el("span", {}, "Pan"), fader("lights.pan", "All lights: pan")),
       row(el("span", {}, "Tilt"), fader("lights.tilt", "All lights: tilt")),
@@ -386,11 +404,22 @@ export function mountShow(o: ShowDeps) {
   function paint(again = false) {
     if (box.hidden) return;
     if (again) build();
+    for (const t of tabs) {
+      const yours = !t.can || o.may(t.can);
+      t.pick.setAttribute("aria-selected", String(t.name === on));
+      t.pane.hidden = t.name !== on; t.refused.hidden = yours; t.body.disabled = !yours;
+    }
     const all = controls();
     const at = (id: string) => all.find((c) => c.id === id)?.value?.() ?? 0;
     for (const f of faders) if (document.activeElement !== f.input) f.input.value = String(at(f.id));
     for (const s of swatches) s.input.value = `#${hex(Uint8Array.from(COLOURS, (c) => Math.round(at(`${s.prefix}.${c}`) * 255)))}`;
-    roomLights.replaceChildren(el("span", {}, "Lights"), ...LIGHT_LEVELS.map((v) => { const b = button(cap(v), () => drive(`room.lights.${v}`)); b.setAttribute("aria-pressed", String(o.lights.level() === v)); return b; }));
+    const l = o.lights.now(), picks = (name: string, ...of: [string, string, boolean][]) => row(el("span", {}, name), ...of.map(([word, id, lit]) => { const b = button(word, () => drive(id)); b.setAttribute("aria-pressed", String(lit)); return b; }));
+    roomLights.replaceChildren(
+      picks("Room", ...LIGHT_LEVELS.map((v): [string, string, boolean] => [cap(v), `room.lights.${v}`, l.level === v])),
+      ...(o.lights.truss ? [
+        picks("Heads", ...["Mixed", ...BEAM_WORDS].map((w, i): [string, string, boolean] => [w, `room.heads.${w.toLowerCase()}`, l.beam === i - 1])),
+        picks("Lasers", ["On", "room.lasers.on", l.lasers], ["Off", "room.lasers.off", !l.lasers]),
+      ] : []));
     learnButton.textContent = map.armed() ? "Move a control…" : "Learn";
     learnButton.setAttribute("aria-pressed", String(!!map.armed()));
     pairs.replaceChildren(...Object.entries(learned.all()).flatMap(([source, keys]) => Object.entries(keys).map(([key, id]) => {
@@ -403,7 +432,7 @@ export function mountShow(o: ShowDeps) {
   function open() {
     if (o.stream) return;
     box.hidden = false;
-    o.onOpen();
+    o.onToggle(true);
     paint(true);
   }
 
@@ -446,7 +475,7 @@ export function mountShow(o: ShowDeps) {
   }
 
   return {
-    commands, open, drive, midi, lessonStarted, saveCue, setLessonPresses,
+    commands, open, close: shut, isOpen: () => !box.hidden, paint, drive, midi, lessonStarted, saveCue, setLessonPresses,
     /** Let go of OBS from here (the test's way to have it gone). */
     obsClose: () => { obs?.close(); obs = null; paint(true); }, connectBridge, obsConnect, follow,
     learn: (id: string | null) => { const armed = map.arm(id); paint(); return armed; },
