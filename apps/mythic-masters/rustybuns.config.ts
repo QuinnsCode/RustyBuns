@@ -12,6 +12,10 @@ export default defineConfig({
   bindings: {
     REGION: { type: "durable_object", className: "Region" },
     DUEL: { type: "durable_object", className: "Duel" },
+    // The one event the whole game shares (src/edge/event.ts), and who may call it: eqosys account ids, commas between.
+    // Read from OWNERS in the environment of the deploy; without it, nobody may.
+    EVENT: { type: "durable_object", className: "LegendCall" },
+    OWNERS: { type: "secret", optional: true },
     // eqosys's public keys over a service binding when it is deployed beside this app, else over the internet.
     EQOSYS: { type: "service", app: "eqosys", optional: true },
   },

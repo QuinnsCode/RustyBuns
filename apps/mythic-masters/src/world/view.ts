@@ -1634,6 +1634,13 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     ctx.strokeStyle = "#1a1612"; ctx.lineWidth = 0.4;
     for (const pin of pins) {
       const x = pin.x * k, y = pin.z * k, r = pin.quest ? 3.2 : 1.8;
+      if (pin.omen) {
+        ctx.strokeStyle = pin.colour; ctx.lineWidth = 1.8;
+        for (const lag of [0, 0.5]) { const t = (performance.now() / 2400 + lag) % 1; ctx.globalAlpha = 1 - t * 0.8; ctx.beginPath(); ctx.arc(x, y, 3 + t * 9, 0, Math.PI * 2); ctx.stroke(); }
+        ctx.globalAlpha = 1; ctx.fillStyle = pin.colour; ctx.beginPath(); ctx.arc(x, y, 2.4, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "#1a1612"; ctx.lineWidth = 0.4;
+        continue;
+      }
       ctx.fillStyle = pin.colour; ctx.globalAlpha = pin.dim ? 0.5 : 1;
       ctx.beginPath();
       if (pin.hint) { ctx.arc(x, y, 3, 0, Math.PI * 2); ctx.strokeStyle = pin.colour; ctx.lineWidth = 1.4; ctx.stroke(); ctx.strokeStyle = "#1a1612"; ctx.lineWidth = 0.4; continue; }
@@ -1912,6 +1919,8 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       if (!lair && !stone) calm.set(den, performance.now() + CALM_MS);
       toast(`${icon("users")} ${esc(who || "A friend")} is fighting ${esc(shrouded(id) ? "something" : creature(id).name)}${lair ? " at its lair. Go and help" : den.startsWith("mythic:") ? " in the cave. Go and help" : stone ? " at the lit stone" : ""}.`);
     },
+    /** Every bird near you goes up at once: something is coming. */
+    startle: () => life.flushAll(me),
     /** A line in the world's toast: the party's (src/net/online.ts), the Book's; `ms` keeps a long one up longer. */
     note: (html: string, ms?: number) => toast(html, ms),
     /** Walk as the line-up's lead, the rest of it following; an empty line-up is you alone (a new game's Tape 1). */
@@ -2226,6 +2235,6 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
 }
 /** A friend as the world draws them (src/net/party.ts Ghost, placed for this frame). */
 /** A mark on the map: where, in what colour, a quest step's (bigger) or a post's, dimmed while it rests. */
-export interface MapPin { x: number; z: number; colour: string; quest?: boolean; dim?: boolean; /** a believer's hint after the convention: a ring */ hint?: boolean }
+export interface MapPin { x: number; z: number; colour: string; quest?: boolean; dim?: boolean; /** a believer's hint after the convention: a ring */ hint?: boolean; /** a legend is on its way there (src/legend.ts): red rings going out */ omen?: boolean }
 export interface Friend { id: string; name: string; lead: string; follow: readonly string[]; x: number; z: number; yaw: number; colour: number }
 export type WorldView = ReturnType<typeof worldView>;

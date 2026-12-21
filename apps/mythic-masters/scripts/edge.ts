@@ -22,6 +22,8 @@ export interface EdgeOpts {
   eqosys?: string;
   /** How long a seat may go without a ping before the room closes it (the Region's DEAD_MS, 90 s live). */
   deadMs?: number;
+  /** The account ids that may call a legend up (the Worker's OWNERS, edge/event.ts). */
+  owners?: string;
   /** The wrangler to run (the pinned one by default). */
   bin?: string;
 }
@@ -42,6 +44,7 @@ export async function serveEdge(port = 0, o: EdgeOpts = {}): Promise<Edge> {
   if (o.guests !== false) vars.GUESTS = "1";
   if (o.eqosys) vars.EQOSYS_URL = o.eqosys;
   if (o.deadMs) vars.DEAD_MS = String(o.deadMs);
+  if (o.owners) vars.OWNERS = o.owners;
   const { host, log, stop } = await wranglerDev({ bin, cwd: APP, port, vars });
   return { url: `ws://${host}`, log, stop };
 }

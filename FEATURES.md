@@ -1822,6 +1822,18 @@ After you have walked a while, the Book speaks unasked, in blood ink that bleeds
 
 </details>
 
+### The owner calls one event for everyone playing
+
+The owner of Mythic Masters can call a legend up like a game master: pick the legend, the region and the time from the Cmd+K menu. Every open page warns its player first, then brings it up at the same moment. Nobody else sees the menu entry, and the server refuses anyone else who tries.
+
+<details><summary>More</summary>
+
+- One small Durable Object (`src/edge/event.ts`) holds the next event and the last 50 calls. The Worker checks the eqosys token and that the account is in `OWNERS`, a setting of the deploy. With no `OWNERS`, nobody may call.
+- A page asks `/event` once a minute while it is on screen (`src/net/event.ts`) and counts down on the server's clock. "Now" lands 75 seconds later, so every page has asked by then.
+- Of two calls at once, one lands. The other gets a 409 with what is there now.
+
+</details>
+
 ### The Book teaches one thing at a time
 
 The first time something matters, the Book shows one short card about it: walking and running, the corner map, lit fires, the bog-light curtain, water and gorges, then moving and facing in a fight, the attack and the heavy, guarding, binding a worn-down beast, and what happens when your lead falls. Later it explains the line-up, sighting boards and letting a cryptid go. Each card shows once per journey. "Show me" rings the key or button, or turns the camera to the keeper. On a phone it rings the touch control instead: the move stick or the matching button. A step with nothing on screen to ring shows no "Show me". The Book's Guides chapter lists every step and shows any you have seen again.
