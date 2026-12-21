@@ -294,7 +294,7 @@ const RAW: Record<number, Raw> = {
   // w: where the one spring runs, 0 the old pipe, 1 the canal, 2 the dike. b: the dike board is shut. k: you have called out.
   // The reed beds' wheel and the pool's turn the other way.
   9: {
-    theme: { light: "glow", props: ["roots"], water: 0x1f8a86, lamp: 0x7ae0d0, fog: { color: 0x0c1a1c, near: 8, far: 34 } },
+    theme: { ...LAMPS, props: ["roots"], rock: 0x7a4e40, floor: 0x5e4a40, water: 0x1f8a86, lamp: 0xffb868, fog: { color: 0x0c1a1c, near: 9, far: 38 } },
     rooms: [[0, -10, 5, -0.6], [8, -23, 4.8, -1.2], [-6, -33, 5.2, -1.6], [-21, -42, 4.4, -2], [6, -46, 5.2, -1.8], [-8, -58, 5, -2.2]],
     ways: [
       { id: "canal", a: 0, b: 1, look: "float", dip: -0.7, by: "swimmer", shut: (s) => v(s, "w") !== 1, full: (s) => v(s, "w") === 1 },

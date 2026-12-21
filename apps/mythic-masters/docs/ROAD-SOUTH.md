@@ -48,6 +48,7 @@ Region 9's change is the list. One row or entry in each, and the tests say which
 - **The land:** a biome with its own plants and ground (`flora.ts`, `ground.ts`, `litter.ts`, `nature.ts`, `life.ts`), and a skyline.
 - **The rooms:** a lair in `src/pockets.ts`, a ring in `src/arena-sets.ts`, a cave in `src/world/caves.ts`, a town kit in `src/world/town-kits.ts`.
 - **The words:** town folk in `content/towns.json`, six tapes in `src/world/tapes.ts`, the Book's two talks in `content/book.json`, its threads in `content/story.json`.
+- **What the other regions have:** a city (its words in `content/cities.json`, its plan in `src/world/city-plans.ts`), a case (`content/cases/`), a dungeon (`content/locks.json` and `RAW` in `src/world/locks.ts`), the con artists' show (`content/second-opinion.json`), a meeting or two of its own (`content/chance.json`, `at`), a camp (`content/believers.json`, and its kit in `src/world/rivals-view.ts`) and a lodge (`content/society-<id>.json`).
 - **The map:** a dot on the Book's chart (`src/compendium.ts`).
 - Then run `bun scripts/dens.ts`, `bun run rules` and `bun run story`.
 

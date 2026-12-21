@@ -244,7 +244,9 @@ function thing(g: Bags, t: Thing, c: City, i: number) {
     }
     case "boat": {
       const cc = [0xc84a3a, 0x3a6a8a, 0xe8dcc0, 0x4a7a5a][i % 4]!, hull = new THREE.CylinderGeometry(0.95, 0.55, 0.9, 10, 1).scale(1, 1, 2.5);
-      s.add(hull.translate(0, 0.25, 0), cc); s.add(new THREE.CylinderGeometry(0.99, 0.95, 0.12, 10).scale(1, 1, 2.5).translate(0, 0.72, 0), 0xe8dcc4); s.add(new THREE.CylinderGeometry(0.78, 0.78, 0.04, 10).scale(1, 1, 2.45).translate(0, 0.79, 0), 0x5a4230); for (const z of [-0.8, 0.5]) s.box(0, 0.86, z, 1.5, 0.08, 0.32, 0xa07a4e); if (i % 2) { s.cyl(0, 0.8, -0.2, 0.05, 0.07, 3.4, 0x7a5a3a, 6); s.box(0, 1.6, -1.2, 1.1, 1.1, 1, 0xe8e0d0); s.box(0, 2.2, -1.2, 1.3, 0.12, 1.2, cc); } break;
+      s.add(hull.translate(0, 0.25, 0), cc); s.add(new THREE.CylinderGeometry(0.99, 0.95, 0.12, 10).scale(1, 1, 2.5).translate(0, 0.72, 0), 0xe8dcc4); s.add(new THREE.CylinderGeometry(0.78, 0.78, 0.04, 10).scale(1, 1, 2.45).translate(0, 0.79, 0), 0x5a4230); for (const z of [-0.8, 0.5]) s.box(0, 0.86, z, 1.5, 0.08, 0.32, 0xa07a4e); if (i % 2) { s.cyl(0, 0.8, -0.2, 0.05, 0.07, 3.4, 0x7a5a3a, 6); s.box(0, 1.6, -1.2, 1.1, 1.1, 1, 0xe8e0d0); s.box(0, 2.2, -1.2, 1.3, 0.12, 1.2, cc); }
+      if (c.n === 9) { s.bar([0, 0.8, 2], [0, 2, 2.2], 0.04, IRON); g.lamp.lump(0, 1.8, 2.3, 0.2, 0xffc870, 1, 1); } // every boat carries a light
+      break;
     }
     case "tree": {
       // the region's own: a round-headed pitch pine by the shore, a spire in the north, a broadleaf elsewhere

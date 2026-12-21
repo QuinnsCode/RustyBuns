@@ -53,7 +53,7 @@ export function buildLock(l: Lock, loudness: () => number) {
     let top = -Infinity;
     const full = w.full;
     if (full) {
-      const [a, , b] = w.tunnel.pts as [P3, P3, P3], strip = new THREE.Mesh(new THREE.PlaneGeometry(W2 + 1.2, Math.hypot(b.x - a.x, b.z - a.z) * 0.96).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: l.rock.theme.water, emissive: l.rock.theme.water, emissiveIntensity: 0.25, roughness: 0.25, metalness: 0.1, transparent: true, opacity: 0.82 }));
+      const [a, , b] = w.tunnel.pts as [P3, P3, P3], strip = new THREE.Mesh(new THREE.PlaneGeometry(W2 + 0.5, Math.hypot(b.x - a.x, b.z - a.z) * 0.86).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: l.rock.theme.water, emissive: l.rock.theme.water, emissiveIntensity: 0.25, roughness: 0.25, metalness: 0.1, transparent: true, opacity: 0.82 }));
       g.add(strip);
       eased((s) => (full(s) ? 1 : 0), 1.3, (v, t) => { strip.position.y = -0.5 + v * (w.look === "flood" ? 1.9 : 1.05) + Math.sin(t * 1.3) * 0.02; strip.visible = v > 0.05; top = m.y + strip.position.y; });
     }
