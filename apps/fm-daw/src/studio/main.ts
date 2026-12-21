@@ -98,7 +98,7 @@ import { facing, muteRoom, mutePeer, noMutes, sounds } from "./mute.ts";
 import { heard as heardAt, loadLevels, peerLevel, saveLevels, setPeer } from "./levels.ts";
 import { floorCans, isMuted, leaders, type Can, type GrantServer } from "../grants.ts";
 import { mayHere } from "../guest-list.ts";
-import { BEAM_WORDS, HOUSE_LIGHTS, LEVEL_GAIN, LIGHT_LEVELS, type StageLights } from "./stage-lights.ts";
+import { HOUSE_LIGHTS, LEVEL_GAIN, type StageLights } from "./stage-lights.ts";
 import { bool, check, obj, oneOf, opt, str } from "@rustybuns/util/guard";
 import { mayCue, runs as runsDecks, Spin, type SpinServer } from "../spin.ts";
 import { spinCard } from "./spin-card.ts";
@@ -159,6 +159,8 @@ import { Dust } from "./dust.ts";
 import { gear as gearModel } from "@rustybuns/models/gear";
 import { SKIN } from "../guest-list.ts";
 import { mountShow } from "./show.ts";
+import { scopeLine } from "../scope-line.ts";
+import { icon } from "../amp/icons.ts";
 import { fixtureOf } from "../control/fixtures.ts";
 import { masterOp } from "../remote/remote.ts";
 import { keepScheme } from "../scheme-client.ts";
@@ -1191,18 +1193,20 @@ function enforce() {
   const allow = may(player);
   if (myGuitar !== null && !(myInput === "mic" && !myAux ? allow.speak : allow.play)) void guitar();
   if (myPa && !allow.play) void playToRoom(null);
-  lightDesk();
+  showDrawn();
 }
-/** The room's lamps and the truss as the light desk has them (stage-lights.ts), and the desk's own buttons. */
+/** The room's lamps and the truss as the light desk has them (stage-lights.ts). */
 const lampBase = new WeakMap<THREE.Light, number>();
 let lit0: number | null = null, lightsWere = "";
 /** The show desk's lamps as the room has them, handed to the desk once it's up (show.ts follow). */
 let showLamps: (data: readonly number[] | undefined) => void = () => {};
+/** The show desk drawn again, once it's up: the room's lights or your grants changed. */
+let showDrawn: () => void = () => {};
 function lightRoom() {
   const l = project.lights ?? HOUSE_LIGHTS, { lamps, ...room } = l, key = JSON.stringify(room);
   showLamps(lamps);
   // a room nobody has touched the desk of is left as it was built
-  if (key === lightsWere || (!lightsWere && !project.lights)) return lightDesk();
+  if (key === lightsWere || (!lightsWere && !project.lights)) return showDrawn();
   lightsWere = key;
   const gain = LEVEL_GAIN[l.level];
   scene.traverse((o) => {
@@ -1217,25 +1221,12 @@ function lightRoom() {
   lit0 ??= scene.environmentIntensity;
   scene.environmentIntensity = lit0 * gain;
   picture.stage?.(l);
-  lightDesk();
+  showDrawn();
 }
 function setLights(change: Partial<StageLights>) {
   if (!may(player).lights) return say({ ok: false, why: "The lights aren't yours to run: the leader grants Lights" });
   player.edit({ t: "lights", lights: { ...(project.lights ?? HOUSE_LIGHTS), ...change } });
   return { ok: true as const };
-}
-function lightDesk() {
-  const l = project.lights ?? HOUSE_LIGHTS, yours = may(player).lights, row = (id: string, label: string, picks: [string, boolean, Partial<StageLights>][]) => {
-    $(id).replaceChildren(...(yours ? [Object.assign(document.createElement("span"), { textContent: label }), ...picks.map(([name, on, change]) => toggle(name, on, () => void setLights(change)))] : []));
-  };
-  row("light-level", "Room", LIGHT_LEVELS.map((v) => [v[0]!.toUpperCase() + v.slice(1), l.level === v, { level: v }]));
-  const truss = !!def.outdoor?.truss;
-  $("light-beam").hidden = $("light-lasers").hidden = !truss;
-  if (truss) {
-    row("light-beam", "Heads", ["Mixed", ...BEAM_WORDS].map((name, i) => [name, l.beam === i - 1, { beam: i - 1 }]));
-    row("light-lasers", "Lasers", [["On", l.lasers, { lasers: true }], ["Off", !l.lasers, { lasers: false }]]);
-  }
-  $("light-none").hidden = yours;
 }
 function toggle(name: string, on: boolean, act: () => void) {
   const b = document.createElement("button");
@@ -1289,23 +1280,32 @@ function mutePerson(peer: number, on?: boolean) { letGo(mutePeer(mutes, jam, pee
 function muteAll(on?: boolean) { letGo(muteRoom(mutes, jam, on)); people(); }
 /** The leader mutes this person for everyone (the World checks it's the leader). */
 function muteForAll(peer: number, on: boolean) { const who = peerIds[peer]; if (who) net?.grant({ t: "mute", who, on }); }
-/** Everyone else in the room for the social panel: their grants as symbols (switches for the leader), and a raised hand. */
+/** Everyone else in the room for the social panel: their grants as words, and for the leader a raised hand to answer,
+ *  the switches and the mute for everyone, under the line that says they are the event's. */
 function roster() {
   const lead = iLead();
-  return [...jam.others].map(([peer, o]) => {
+  const rows = [...jam.others].map(([peer, o]) => {
     const who = peerIds[peer], m = marksOf(who), name = o.name || "Someone";
     const li = document.createElement("li"), n = document.createElement("span");
     n.textContent = [name, ...words(m)].join(", ");
     li.append(n);
     if (lead && who && m.hand) li.append(answers(who, m.hand, name));
     if (lead && who && !leaders(rights.grants!).includes(who)) li.append(switches(who, name));
+    if (lead) {
+      const was = leaderMuted(peer), label = was ? `Unmute ${name} for everyone` : `Mute ${name} for everyone`;
+      const all = toggle("", was, () => muteForAll(peer, !was));
+      all.append(icon(was ? "volume-x" : "volume-2", 20)); all.title = label; all.setAttribute("aria-label", label);
+      li.append(all);
+    }
     return li;
   });
+  if (lead && rows.length) { const top = document.createElement("li"); top.append(scopeLine("event", "What each person may do, for the whole room.")); rows.unshift(top); }
+  return rows;
 }
-/** The people list on the room's page: each one with your mute, and the leader's mute for everyone. */
+/** The people list in You > Sound: each one with your mute and your level for them. What the leader does to them is the roster's. */
 function people() {
-  const list = $("people"), lead = iLead();
-  $("mute-room").textContent = mutes.room ? "Unmute room" : "Mute room";
+  const list = $("people");
+  $("mute-room").textContent = mutes.room ? "Unmute for me" : "Mute for me";
   showMute(mutes.room);
   list.replaceChildren();
   for (const [peer, o] of jam.others) {
@@ -1321,14 +1321,6 @@ function people() {
     vol.value = String(peerLevel(levels, peer)); vol.title = `${o.name || "Someone"}'s volume, for you`; vol.setAttribute("aria-label", vol.title);
     vol.addEventListener("input", () => setPersonLevel(peer, Number(vol.value)));
     li.append(n, vol, b);
-    if (lead) {
-      const all = document.createElement("button"), was = leaderMuted(peer);
-      all.type = "button"; all.className = "ghost"; all.textContent = was ? "Unmute for everyone" : "Mute for everyone";
-      all.addEventListener("click", () => muteForAll(peer, !was));
-      li.append(all);
-      if (m.hand && who) li.append(answers(who, m.hand, o.name || "Someone"));
-      if (who && rights.grants && !leaders(rights.grants).includes(who)) li.append(switches(who, o.name || "Someone"));
-    }
     list.append(li);
   }
   $("people-none").hidden = jam.others.size > 0;
@@ -1698,14 +1690,15 @@ const show = here ? mountShow({
   master: { value: () => project.master ?? 0, set: (db) => { if (!may(player).mix) return "The console isn't yours: the leader grants it"; player.edit(masterOp(db)); return null; } },
   lesson: (id) => { if (id === null) { lessons.leave(); return null; } const a = say(lessons.start(id, jam)); return a.ok ? null : a.why; },
   lights: {
-    level: () => (project.lights ?? HOUSE_LIGHTS).level,
+    now: () => project.lights ?? HOUSE_LIGHTS,
     set: (change) => { const a = setLights(change); return a.ok ? null : a.why; },
     truss: !!def.outdoor?.truss,
   },
+  may: (can) => may(player)[can],
   say: (text) => { flash = { text, until: performance.now() + 2500 }; },
-  onOpen: () => { document.exitPointerLock?.(); },
+  onToggle: (open) => { if (open) document.exitPointerLock?.(); else if (phase === "play") lock(); },
 }) : null;
-if (show) { addCommands(show.commands); $("show-open").addEventListener("click", () => show.open()); showLamps = show.follow; show.follow(project.lights?.lamps); }
+if (show) { addCommands(show.commands); $("show-open").addEventListener("click", () => show.open()); showLamps = show.follow; showDrawn = () => show.paint(); show.follow(project.lights?.lamps); }
 // Tab, seated: the track's lane over the room (lane.tsx), its edits over the sesh as the player's
 /** A source's lane opened without sitting at it (the source list, sources.ts). */
 let sourceSeat: Seat | null = null;
@@ -1888,6 +1881,7 @@ settings = mountSettings({
 /** The room card's tabs: Room, People, and the owner's Setup. */
 const tabs = cardTabs($("entry-tabs"), $("entry-track"), () => settings?.render());
 // ---- the You menu (../you-menu.ts, #7385): your own settings, this room's part of each section ----
+$("settings").firstElementChild?.prepend(scopeLine("admin"));
 you.add("sound", $("set-sound"));
 you.add("controls", { name: "Keys, mouse, gamepad", line: () => "What you can do here, and the keys for it", run: () => { you.close(); help.open(); } });
 you.add("look", $("you-gfx"));
@@ -1909,6 +1903,8 @@ const states = mountRoomStates({
       : { id: "lesson", label: "Lessons", icon: "graduation-cap", run: () => help.open() },
     // your own settings, one door: sound, controls, look, character, plug in
     { id: "you", label: "You", icon: "user-round", run: () => you.open() },
+    // the event's lights and sound, for whoever runs either
+    ...(show && (may(player).lights || may(player).mix) ? [{ id: "show-desk", label: "Show desk", icon: "sliders-horizontal", run: () => show.open() }] : []),
     // the room's setup is the owner's alone
     ...(owner() ? [{ id: "room-setup", label: "Room setup", icon: "settings", run: () => { states.pause(false); menu(); tabs.go("tab-setup"); } }] : []),
     { id: "room", label: "Room and invites", icon: "users", run: () => { states.pause(false); menu(); tabs.go("tab-people"); } },
@@ -1919,7 +1915,7 @@ const states = mountRoomStates({
   retry: () => net?.retry(),
   // song edits go through the socket's queue (net.ts send); gear wall moves are dropped offline and the World sends its own back
   safe: "The music here plays on. Song edits wait on this page and go to the room when it is back; gear wall moves made now are not kept.",
-  coveredBy: () => help.isOpen() || character.isOpen() || you.isOpen(),
+  coveredBy: () => help.isOpen() || character.isOpen() || you.isOpen() || !!show?.isOpen(),
   canIdle: () => phase === "play" && !panelOpen(),
   onIdle: () => document.exitPointerLock?.(),
 });
@@ -2159,7 +2155,7 @@ function openModules(open: boolean) {
 }
 $("modules-close").addEventListener("click", () => openModules(false));
 /** Something over the room has the mouse: a panel, the decks, the help card, the module list. */
-const panelOpen = () => viewHeld || you.isOpen() || character.isOpen() || !$("modules").hidden || !!lane?.isOpen() || help.isOpen() || desk.isOpen() || !!decks?.isOpen() || !!social?.isOpen() || sources.isOpen();
+const panelOpen = () => viewHeld || you.isOpen() || character.isOpen() || !$("modules").hidden || !!lane?.isOpen() || help.isOpen() || desk.isOpen() || !!decks?.isOpen() || !!social?.isOpen() || !!show?.isOpen() || sources.isOpen();
 /** Esc in the menu takes you back into the room; out of it, Esc steps back out of whatever is over the room, one at a time. */
 document.addEventListener("keydown", (e) => {
   if (e.code !== "Escape" || e.repeat) return;
@@ -2167,6 +2163,7 @@ document.addEventListener("keydown", (e) => {
   if (decks?.isOpen() || help.isOpen()) return;
   // the character dialog closes itself on Esc, back to wherever you were
   if (character.isOpen()) return;
+  if (show?.isOpen()) return show.close();
   if (phase === "menu" && here && !$("door-room").hidden && !waiting()) return play();
   if (phase !== "play") return;
   if (social?.isOpen()) return void social.open(false);

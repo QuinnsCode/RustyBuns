@@ -63,7 +63,7 @@ test.skipIf(!hasChrome)("an event's room: two guests see each other and the perf
   expect((await performer.state()).lights.level).toBe("full");
 
   // "just lights": the performer presses Lights beside one guest, who then dims the room for everyone
-  const press = (word: string) => performer.page(`([...document.querySelector("#people .cans").children].find((b) => b.ariaLabel === ${JSON.stringify(word)}).click(), 1)`);
+  const press = (word: string) => performer.page(`(qjam.social(true), [...document.querySelector("#social .social-here .cans").children].find((b) => b.ariaLabel === ${JSON.stringify(word)}).click(), 1)`);
   await press("Lights");
   await waitFor(performer.tab, "a guest given the lights", `Object.values(qjam.state().grants.others).some((m) => m.as === "Lights")`, 30_000);
   // the performer's page shows the grant before the guest's has it, so one look at one guest can't say which got it

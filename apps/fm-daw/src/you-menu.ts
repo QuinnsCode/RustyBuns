@@ -7,6 +7,7 @@
 import { eqosys } from "@rustybuns/util/eqosys";
 import { APP, EQOSYS, SIGN_IN_FROM } from "./account.ts";
 import { localMe } from "./ui/me.ts";
+import { scopeLine } from "./scope-line.ts";
 import { saveTheme } from "./ui/theme.ts";
 import { wearFont } from "./studio/font-pick.ts";
 import { loadYou, onYou, setYou, youOnAccount } from "./you-keep.ts";
@@ -172,7 +173,7 @@ export function mountYou(o: { token?: () => string | null; ready?: Promise<unkno
     b.append(e); empties[s] = e; bodies[s] = b;
   }
   const saved = document.createElement("p"); saved.className = "saved";
-  pane.append(x, title, ...SECTIONS.map((s) => bodies[s]), saved);
+  pane.append(x, title, scopeLine("you"), ...SECTIONS.map((s) => bodies[s]), saved);
   panel.append(rail, pane);
   document.body.append(panel);
 

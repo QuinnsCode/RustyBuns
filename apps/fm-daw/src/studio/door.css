@@ -157,13 +157,7 @@
 :is(#settings, #qs-you-panel) .set-sound button, :is(#settings, #qs-you-panel) .set-sound select { font: 600 16px var(--qs-head), sans-serif; border-radius: 10px; padding: 8px 14px; min-height: 44px; background: transparent; color: var(--ink); border: 1px solid var(--line); cursor: pointer; white-space: nowrap; }
 :is(#settings, #qs-you-panel) .set-sound select { background: var(--well); font: 400 15px var(--qs-body), sans-serif; }
 :is(#settings, #qs-you-panel) .set-sound [hidden] { display: none !important; }
-/* what each person may do (the leader's switches) and the light desk: a pressed one is filled. The name keeps room to be read */
 :is(#settings, #qs-you-panel) #people li > span { flex: 1 1 120px; }
-:is(#settings, #qs-you-panel) #people .cans { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 6px; font-size: 14px; }
-:is(#settings, #qs-you-panel) .set-sound .cans button, :is(#settings, #qs-you-panel) .set-sound .answer button { min-width: 40px; min-height: 40px; padding: 4px; display: grid; place-items: center; }
-:is(#settings, #qs-you-panel) #people .answer { display: flex; align-items: center; gap: 6px; }
-:is(#settings, #qs-you-panel) #people .answer > span { flex: none; display: flex; }
-:is(#settings, #qs-you-panel) .set-sound .cans button[aria-pressed="true"], :is(#settings, #qs-you-panel) .set-sound [id^="light-"] button[aria-pressed="true"] { background: var(--hot); color: var(--qs-on-main); border-color: var(--hot); }
 :is(#settings, #qs-you-panel) #people { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 :is(#settings, #qs-you-panel) #people li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 10px; background: var(--well); border: 1px solid var(--line); border-radius: 10px; }
 :is(#settings, #qs-you-panel) #people span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
