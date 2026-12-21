@@ -99,8 +99,8 @@ export interface Pov {
   up: number;
 }
 
-/** Where a line sits in the abduction: by the first grey (left), by the other grey (right), under the saucer (up top), or "" (the usual place). */
-export type Seat = "grey" | "other" | "saucer" | "";
+/** Where a line sits in the abduction: by the first grey (left), by the other grey (right), under the saucer (up top), "high" (up top on a phone, clear of the Book while it is held out), or "" (the usual place). */
+export type Seat = "grey" | "other" | "saucer" | "high" | "";
 /** The seat of whoever is talking, from the name before a line's colon in content/intro.json. */
 export const seat = (who: string): Seat => /saucer/i.test(who) ? "saucer" : /^other grey/i.test(who) ? "other" : /^grey/i.test(who) ? "grey" : "";
 
@@ -356,9 +356,10 @@ export class Director extends Base<Scene> {
     const shown = s?.title && t >= s.title[0] && t < s.title[1] ? s.title[2] : null;
     const title = shown && s?.titleAt ? { ...shown, text: s.titleAt(t) } : shown;
     const tc = Math.floor(f.clock * 30), ff = tc % 30, ss = Math.floor(tc / 30) % 60, mm = Math.floor(tc / 1800) % 60;
+    const here = s?.pov?.(t) ?? null;
     this.stage = {
-      bars, tape, freeze: frozen, title, shot, saucer: s?.saucer?.(t) ?? null, pov: s?.pov?.(t) ?? null, file: s?.file?.(t) ?? null, muffle: (typeof s?.muffle === "function" ? s.muffle(t) : s?.muffle ?? 0) * out,
-      caption: f.line, seat: s?.pov && f.line ? seat(f.line.who) : "", versus: s?.versus?.(t) ?? null, film: s?.film?.(t) ?? null, hud: smooth(hud),
+      bars, tape, freeze: frozen, title, shot, saucer: s?.saucer?.(t) ?? null, pov: here, file: s?.file?.(t) ?? null, muffle: (typeof s?.muffle === "function" ? s.muffle(t) : s?.muffle ?? 0) * out,
+      caption: f.line, seat: here && f.line ? seat(f.line.who) || (here.t < 31 ? "high" : "") : "", versus: s?.versus?.(t) ?? null, film: s?.film?.(t) ?? null, hud: smooth(hud),
       dip: f.look.dip, flash: f.look.flash, whip: f.look.whip, speed: f.look.speed * out, slow: s ? slow : 1,
       label: this.label, timecode: `${String(mm).padStart(2, "0")}:${String(ss).padStart(2, "0")}:${String(ff).padStart(2, "0")}`,
     };

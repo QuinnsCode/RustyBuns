@@ -3,9 +3,9 @@
 // a ribbed hull, the Earth turning in a porthole, and pods with something asleep in them.
 import * as THREE from "three";
 import { gltfOf } from "../baked.ts";
-import { blend, type Grey, HANDS, layered, makeGrey } from "./grey.ts";
-import { clamp01, drawn, during, ease, dice, glow, mesh, mix, motes, mottled, shaft, speckle, spot, V, wander, wire } from "./kit.ts";
-import { blinking, type Cue, type Lens, makeBook, orderForm, type Place, strappedArm, toolTray, yours } from "./things.ts";
+import { blend, clasp, type Grey, HANDS, layered, makeGrey } from "./grey.ts";
+import { clamp01, drawn, during, ease, dice, glow, Limb, mesh, mix, motes, mottled, shaft, speckle, spot, V, wander, wire } from "./kit.ts";
+import { blinking, type Cue, type Lens, makeBook, orderForm, type Place, strap, strappedArm, toolTray, yours } from "./things.ts";
 
 const PORT = { x: 0.02, y: 2.02, z: -6.0, r: 0.82 }, EYE = V(0, 1.15, 0);
 /** The room's shell, floor to crown: [radius, height]. */
@@ -126,7 +126,7 @@ export function shipSet(env: THREE.Texture | null): Place {
   // --- foreground: you, the tray, the cable
   const arms = [strappedArm(y, -1), strappedArm(y, 1)] as const; for (const a of arms) scene.add(a.root);
   const chair = new THREE.MeshStandardMaterial({ color: 0x1b2423, metalness: 0.5, roughness: 0.5, bumpMap: bumps, bumpScale: 1 }), rests = [-1, 1].map(() => { const o = mesh(new THREE.CapsuleGeometry(0.066, 0.5, 6, 18), chair); o.rotation.x = Math.PI / 2; o.scale.y = 1; o.receiveShadow = true; scene.add(o); return o; });
-  const knees = [-1, 1].map((s) => { const g = new THREE.Group(), thigh = mesh(new THREE.CapsuleGeometry(0.08, 0.46, 10, 24), y.denim), shin = mesh(new THREE.CapsuleGeometry(0.078, 0.5, 8, 20), y.denim); thigh.rotation.x = Math.PI / 2 + 0.2; thigh.position.set(0, -0.055, 0.25); shin.position.set(0, -0.32, -0.06); shin.rotation.x = -0.2; g.add(thigh, shin); g.traverse((m) => { if (m instanceof THREE.Mesh) m.castShadow = m.receiveShadow = true; }); scene.add(g); return { s, g }; });
+  const knees = [-1, 1].map((s) => { const g = new THREE.Group(), leg = new Limb(y.denim, [0.104, 0.094, 0.084, 0.08, 0.074], 72, 28, 0.013), band = strap(y, 0.094); leg.bend(V(0, -0.1, 0.52), V(0, -0.004, -0.02), V(0, -0.6, -0.14)); band.position.set(0, -0.026, 0.13); band.rotation.x = 0.16; g.add(leg.mesh, band); g.traverse((m) => { if (m instanceof THREE.Mesh) m.castShadow = m.receiveShadow = true; }); scene.add(g); return { s, g }; });
   const book = makeBook(dot), tray = toolTray(y.steel, book.root); scene.add(tray);
   const cable = new THREE.Group(), rubber = new THREE.MeshStandardMaterial({ color: 0x15191a, roughness: 0.55 }); cable.position.set(-0.08, 2.5, -0.5); scene.add(cable);
   cable.add(wire([V(0, 0, 0), V(0.03, -0.4, 0.01), V(-0.02, -0.8, 0), V(0.012, -1.12, 0)], 0.011, rubber), mesh(new THREE.CylinderGeometry(0.019, 0.016, 0.075, 14), new THREE.MeshStandardMaterial({ color: 0xc27a2a, metalness: 0.8, roughness: 0.35 }), V(0.012, -1.15, 0)), mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.03, 8), y.steel, V(0.012, -1.2, 0)));
@@ -140,23 +140,25 @@ export function shipSet(env: THREE.Texture | null): Place {
     a.root.position.copy(aAt); a.root.rotation.y = Math.atan2(you.x - aAt.x, you.z - aAt.z) * 0.8; b.root.position.copy(bAt); b.root.rotation.y = Math.atan2(you.x - bAt.x, you.z - bAt.z) * 0.8;
     a.root.position.y = b.root.position.y = 0.05 * Math.sin(Math.PI * clamp01((t - 2.3) / 0.3)); // off the floor, both of them, when you wake
     a.root.updateMatrixWorld(true); b.root.updateMatrixWorld(true);
-    const show = during(t, 2.95, 5.2, 0.35), read = Math.max(during(t, -1, 2.1), 1 - ease((t - 5) / 0.4)) * (1 - show);
-    board.position.set(mix(0.015, mix(0.1, 0.02, c.wide), show), mix(0.76, mix(1.0, 0.92, c.wide), show) - 0.12 * ease((t - 8) / 0.6), mix(0.24, 0.34, show)); board.rotation.set(mix(-0.75, -0.04, show), mix(Math.PI, 0.12, ease(show * 1.2)), mix(0, 0.05, show), "YXZ");
+    // you wake: the first one flinches and goes back over the form, scratching its head, then holds it up to you; the
+    // other one knows whose fault this is: hands to its cheeks, then one over its eyes
+    const check = during(t, 2.62, 3.55, 0.22), show = during(t, 3.6, 5.2, 0.35), read = Math.max(during(t, -1, 2.1), check, 1 - ease((t - 5) / 0.4)) * (1 - show), flinch = during(t, 2.35, 2.5, 0.14), aghast = during(t, 2.5, 5.2, 0.2), cannot = during(t, 4.3, 5.3, 0.22);
+    board.position.set(mix(0.015, mix(0.1, 0.02, c.wide), show), mix(0.76 + 0.1 * check, mix(1.0, 0.92, c.wide), show) - 0.12 * ease((t - 8) / 0.6), mix(0.24, 0.34, show)); board.rotation.set(mix(-0.75, -0.04, show), mix(Math.PI, 0.12, ease(show * 1.2)), mix(0, 0.05, show), "YXZ");
     const boardLook = a.body.localToWorld(board.position.clone()), aHead = a.body.localToWorld(V(0, 1.12, 0.05)), bHead = b.body.localToWorld(V(0, 1.12, 0.05));
     const glance = (base: THREE.Vector3, to: THREE.Vector3, k: number) => base.lerp(to, k);
     // by its edges, thumbs in front, so the form can be read
-    const grip = (s: 1 | -1) => ({ ...HANDS.board, p: V(0.15 + s * board.position.x, board.position.y - mix(0.14, 0.09, show), board.position.z - 0.035), d: V(-0.35, 0.9, 0.25).normalize() });
+    const grip = (s: 1 | -1) => clasp(s, board.position, 0.117, mix(0.03, 0.07, show));
     a.pose({
-      t: now, look: glance(glance(you.clone(), boardLook, Math.max(read, 0.8 * during(t, 3.0, 3.5))), bHead, during(t, 5.6, 7.9)),
-      lean: 0.2 - 0.3 * jump + 0.1 * near + jolt * 0.35, tilt: jolt * 1.1, blink: Math.max(-0.14 - 0.12 * jump, blinking(now, 1) - 0.14), talk: c.says[0], kick: 0,
-      left: grip(-1), right: layered(HANDS.wring, [HANDS.startled, jump], [grip(1), show], [HANDS.brow, during(t, 5.2, 7.6)], [a.pointing(1, tip, mix(0.06, 0.34, ease((t - 9.2) / 1.3)), V(mix(0.27, 0.1, ease((t - 9.5) / 1)), 1.03, 0.1)), ease((t - 8.4) / 0.6)]),
+      t: now, look: glance(glance(you.clone(), boardLook, read), bHead, during(t, 5.6, 7.9)),
+      lean: 0.2 - 0.3 * flinch + 0.1 * near + jolt * 0.35, tilt: jolt * 1.1, blink: Math.max(-0.14 - 0.12 * flinch, blinking(now, 1) - 0.14), talk: c.says[0], kick: 0,
+      left: grip(-1), right: layered(HANDS.wring, [HANDS.startled, flinch], [{ ...HANDS.scratch, p: HANDS.scratch.p.clone().add(V(0.01 * Math.sin(now * 14), 0.012 * Math.sin(now * 14 + 1), 0)) }, check], [grip(1), show], [HANDS.brow, during(t, 5.2, 7.6)], [a.pointing(1, tip, mix(0.06, 0.34, ease((t - 9.2) / 1.3)), V(mix(0.27, 0.1, ease((t - 9.5) / 1)), 1.03, 0.1)), ease((t - 8.4) / 0.6)]),
     });
     const aim = during(t, 5.5, 6.7), over = during(t, 8.0, 9.4);
     b.pose({
       t: now, look: glance(glance(you.clone(), aHead, Math.max(during(t, 3.2, 4.6), during(t, 7.6, 9.2))), tray.position, during(t, 6.6, 7.4)),
-      lean: 0.16 - 0.34 * jump + 0.12 * aim + jolt * 0.3, tilt: jolt * 1.3, blink: Math.max(mix(0.2, -0.26, jump), blinking(now, 2.2)), talk: c.says[1], kick: 0,
-      left: layered(HANDS.wring, [HANDS.startled, jump], [HANDS.startled, 0.8 * during(t, 4.5, 5.2, 0.15)], [b.pointing(-1, aHead), over]),
-      right: layered(shiver(HANDS.wring, now), [HANDS.startled, jump], [HANDS.startled, 0.8 * during(t, 4.5, 5.2, 0.15)], [b.pointing(1, you), aim], [b.pointing(1, tray.position), during(t, 6.6, 7.5)]),
+      roll: 0.09 * Math.sin(now * 5.5) * aghast, lean: 0.16 - 0.34 * jump + 0.12 * aim + 0.1 * cannot + jolt * 0.3, tilt: jolt * 1.3, blink: Math.max(mix(0.2, -0.26, aghast * (1 - cannot)), blinking(now, 2.2)), talk: c.says[1], kick: 0,
+      left: layered(HANDS.wring, [HANDS.cheek, aghast], [HANDS.hide, cannot], [b.pointing(-1, aHead), over]),
+      right: layered(shiver(HANDS.wring, now), [HANDS.cheek, aghast], [b.pointing(1, you), aim], [b.pointing(1, tray.position), during(t, 6.6, 7.5)]),
     });
   };
   return {

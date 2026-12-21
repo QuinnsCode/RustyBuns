@@ -87,6 +87,7 @@ import { giantOf } from "./giants.ts";
 import { darken, warmWith } from "./world/walker3d.ts";
 import { abduction, arrival, Director, faceoff, found, freeze, lookout, SCENES, trail, type Scene as CutScene, type Stage, type VsCard, type Where } from "./director.ts";
 import { opening as opening3d } from "./saucer.ts";
+import { sitCaption } from "./saucer/captions.ts";
 import { mountScenes, playNamed, sceneLink } from "@rustybuns/util/director";
 import { Memories } from "@rustybuns/util/memories";
 import { identified, intro, type Subject } from "./casefile.ts";
@@ -2707,7 +2708,6 @@ function cinema(st: Stage) {
   cine.querySelector<HTMLElement>(".timecode")!.textContent = st.timecode;
   const cap = cine.querySelector<HTMLElement>(".caption")!, said = st.caption ? `${st.caption.who}|${st.caption.text}` : "";
   cap.hidden = !st.caption;
-  cap.dataset.seat = st.seat;
   // A drowned-out line: the noise blurred, and under it the reminder that you don't know what that is yet.
   const drowned = !!st.caption && st.muffle > 0.05 && st.caption.who === "???";
   cap.classList.toggle("muffled", drowned);
@@ -2716,6 +2716,7 @@ function cinema(st: Stage) {
     const [heard, ...why] = drowned ? st.caption.text.split(" · ") : [st.caption.text];
     cap.innerHTML = `${st.caption.who ? `<b>${esc(st.caption.who)}</b>` : ""}<span>${esc(heard!)}</span>${why.length ? `<small>${esc(why.join(" · "))}</small>` : ""}`;
   }
+  sitCaption(cap, st.seat, st.pov ? tape.heads() : null);
   // The case file (src/casefile.ts): typed rows, stamps slammed on, the scan across the screen.
   const file = cine.querySelector<HTMLElement>(".file")!, scan = cine.querySelector<HTMLElement>(".scan")!, f = st.file;
   file.hidden = !f;

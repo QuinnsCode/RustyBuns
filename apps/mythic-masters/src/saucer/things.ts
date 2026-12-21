@@ -44,7 +44,7 @@ export function makeBook(spot: THREE.Texture) {
   for (const [x, y, r] of [[W, -H / 2, Math.PI / 2], [W, H / 2, Math.PI], [0, H / 2, -Math.PI / 2], [0, -H / 2, 0]] as const) { const c = mesh(capG, brass, V(x, y, 0.003)); c.rotation.z = r; cover.add(c); }
   // what is between its boards when it opens: a leaf of light, never a page you can read
   const leaf = new THREE.MeshBasicMaterial({ color: 0xffd58a, transparent: true, opacity: 0, fog: false }), sheet = mesh(new THREE.PlaneGeometry(W - 0.018, H - 0.018), leaf, V(0, 0, D / 2 - 0.0035)); root.add(sheet);
-  const halo = glow(spot, 0xffb45a, 0.7, 0); halo.position.z = D / 2 + 0.02; root.add(halo);
+  const halo = glow(spot, 0xffb45a, 0.7, 0); halo.position.z = D / 2 + 0.02; halo.material.depthTest = false; root.add(halo); // or the cover cuts it in half
   root.traverse((m) => { if (m instanceof THREE.Mesh && m !== sheet) m.castShadow = m.receiveShadow = true; });
   return { root, set(open: number, light: number) { cover.rotation.y = -open; leaf.opacity = Math.min(1, light * 1.4); leaf.color.setRGB(1 + light * 2, 0.7 + light * 1.4, 0.32 + light * 0.7); halo.material.opacity = light * 0.8; } };
 }
@@ -74,7 +74,16 @@ export const receipt = () => drawn(384, 256, (g) => {
 /** Your clothes: a plaid jacket, denim, boots, and your own skin. */
 export function yours(bumps: THREE.Texture) {
   const plaid = drawn(128, 128, (g) => { g.fillStyle = "#6e1f1a"; g.fillRect(0, 0, 128, 128); g.fillStyle = "rgba(14,12,14,0.6)"; for (const k of [0, 64]) { g.fillRect(k, 0, 32, 128); g.fillRect(0, k, 128, 32); } g.fillStyle = "rgba(226,196,140,0.4)"; for (const k of [47, 111]) { g.fillRect(k, 0, 3, 128); g.fillRect(0, k, 128, 3); } });
-  const denim = drawn(128, 128, (g) => { const r = dice(12); g.fillStyle = "#2e4160"; g.fillRect(0, 0, 128, 128); for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(${r() > 0.5 ? "170,190,220" : "8,14,30"},0.16)`; g.fillRect(r() * 128, r() * 128, 1, 3 + r() * 6); } });
+  // denim: its weave, worn pale along the top of the thigh, and a felled seam down each side in orange thread
+  const denim = drawn(512, 256, (g) => {
+    const r = dice(12); g.fillStyle = "#2c3f5e"; g.fillRect(0, 0, 512, 256);
+    const worn = g.createLinearGradient(40, 0, 216, 0); worn.addColorStop(0, "rgba(150,176,208,0)"); worn.addColorStop(0.5, "rgba(150,176,208,0.3)"); worn.addColorStop(1, "rgba(150,176,208,0)"); g.fillStyle = worn; g.fillRect(40, 0, 176, 256);
+    for (let i = 0; i < 9000; i++) { g.fillStyle = `rgba(${r() > 0.5 ? "176,196,226" : "8,14,30"},0.15)`; g.fillRect(r() * 512, r() * 256, 1, 2 + r() * 6); }
+    for (const x of [58, 314]) {
+      g.fillStyle = "rgba(6,10,22,0.6)"; g.fillRect(x - 1, 0, 3, 256); for (let y = 0; y < 256; y += 8) { g.fillStyle = "rgba(170,192,222,0.3)"; g.fillRect(x + 3, y + r() * 3, 12, 3); }
+      g.fillStyle = "#c98238"; for (const at of [x + 5, x + 13]) for (let y = 0; y < 256; y += 8) g.fillRect(at, y, 2, 5);
+    }
+  });
   return {
     jacket: new THREE.MeshStandardMaterial({ map: plaid, roughness: 0.95, bumpMap: bumps, bumpScale: 1.4 }), denim: new THREE.MeshStandardMaterial({ map: denim, roughness: 0.92, bumpMap: bumps, bumpScale: 1.6 }),
     skin: new THREE.MeshStandardMaterial({ color: 0xb98264, roughness: 0.6, bumpMap: bumps, bumpScale: 0.4 }), boot: new THREE.MeshStandardMaterial({ color: 0x4a3222, roughness: 0.7, bumpMap: bumps, bumpScale: 1.5 }),
@@ -82,20 +91,32 @@ export function yours(bumps: THREE.Texture) {
   };
 }
 export type Yours = ReturnType<typeof yours>;
+/** A leather strap done up round a limb `r` thick that runs along z: rolled edges, two rows of stitches, holes, and a
+ *  steel buckle on top with its tongue through it. */
+export function strap(y: Yours, r: number) {
+  const root = new THREE.Group(), stitched = drawn(1024, 64, (g) => {
+    const n = dice(17); g.fillStyle = "#ffffff"; g.fillRect(0, 0, 1024, 64); for (let i = 0; i < 700; i++) { g.fillStyle = `rgba(40,20,8,${n() * 0.22})`; g.fillRect(n() * 1024, n() * 64, 4 + n() * 30, 1 + n() * 2); }
+    g.fillStyle = "#ffe9b8"; for (let x = 0; x < 1024; x += 14) for (const v of [10, 51]) g.fillRect(x, v, 9, 3);
+    g.fillStyle = "#120a05"; for (let x = 20; x < 1024; x += 56) { g.beginPath(); g.arc(x, 32, 5, 0, 7); g.fill(); }
+  });
+  const hide = new THREE.MeshStandardMaterial({ color: 0x8a5630, map: stitched, bumpMap: stitched, bumpScale: 2, roughness: 0.55 }), half = 0.021;
+  const band = mesh(new THREE.LatheGeometry([[r - 0.001, -half], [r + 0.005, -half], [r + 0.0075, -half * 0.8], [r + 0.0075, half * 0.8], [r + 0.005, half], [r - 0.001, half]].map(([x, h]) => new THREE.Vector2(x, h)), 56), hide); band.rotation.x = Math.PI / 2;
+  const buckle = new THREE.Group(), w = 0.021, h = half + 0.006; buckle.add(wire([V(-w, -h, 0), V(w, -h, 0), V(w, h, 0), V(-w, h, 0)], 0.0032, y.steel, true), mesh(new THREE.CylinderGeometry(0.0022, 0.0022, w * 2.1, 8), y.steel)); buckle.children[1]!.rotation.z = Math.PI / 2;
+  buckle.position.set(0, r + 0.011, 0); buckle.rotation.x = -Math.PI / 2; root.add(band, buckle);
+  return root;
+}
 export const HUMAN = [[-0.03, 0.082, 0.04, 0.0098], [-0.01, 0.088, 0.044, 0.0102], [0.01, 0.085, 0.041, 0.0098], [-0.036, 0.03, 0.038, 0.0115], [0.028, 0.076, 0.034, 0.0086]] as const;
 /** Your forearm, strapped: sleeve, cuff, hand on the end of the armrest, a leather strap with its buckle. */
 export function strappedArm(y: Yours, side: 1 | -1) {
-  const root = new THREE.Group(), sleeve = new Limb(y.jacket, [0.062, 0.056, 0.05, 0.047, 0.044]), fist = makeHand(y.skin, side, HUMAN, [0.041, 0.05, 0.016]);
-  root.add(sleeve.mesh, fist.root);
-  const band = mesh(new THREE.TorusGeometry(0.056, 0.0075, 6, 36), y.leather); band.scale.z = 3.2; const buckle = new THREE.Group(); root.add(band, buckle);
-  buckle.add(wire([V(-0.016, -0.019, 0), V(0.016, -0.019, 0), V(0.016, 0.019, 0), V(-0.016, 0.019, 0)], 0.0028, y.steel, true), mesh(new THREE.BoxGeometry(0.003, 0.032, 0.003), y.steel));
+  const root = new THREE.Group(), sleeve = new Limb(y.jacket, [0.064, 0.058, 0.052, 0.049, 0.047], 56, 22, 0.009), cuff = mesh(new THREE.CylinderGeometry(0.047, 0.05, 0.036, 24, 1, true), y.jacket), fist = makeHand(y.skin, side, HUMAN, [0.041, 0.05, 0.016]);
+  cuff.rotation.x = -Math.PI / 2; const band = strap(y, 0.057); root.add(sleeve.mesh, cuff, fist.root, band);
   root.traverse((m) => { if (m instanceof THREE.Mesh) m.castShadow = m.receiveShadow = true; });
   const pose: Hand = { p: V(), d: V(0, -0.2, -1), n: V(0, -1, 0.1), curl: [0, 0, 0, 0], spread: 0.1 };
   return { root, /** `at` the wrist, `pull` 0..1 how hard you strain against it. */ step(at: THREE.Vector3, pull: number, now: number) {
     const lift = pull * 0.018 * (1 + 0.5 * Math.sin(now * 31)), wrist = at.clone().add(V(0, lift, pull * 0.01)), c = 0.45 + pull * 0.75 + 0.05 * Math.sin(now * 1.7 + side);
     sleeve.bend(V(at.x + side * 0.05, at.y - 0.02, at.z + 0.42), V(at.x + side * 0.03, at.y + 0.004, at.z + 0.2), wrist);
     pose.p.copy(wrist).setX(wrist.x * side).add(V(0, 0.002, -0.008)); pose.d.set(-0.12, -0.12 - pull * 0.1, -1); pose.curl = [c, c * 1.05, c * 1.1, 0.4 + pull * 0.4, c * 1.12]; fist.set(pose);
-    band.position.set(at.x + side * 0.008, at.y + 0.002 + lift * 0.6, at.z + 0.075); buckle.position.copy(band.position).add(V(0, 0.062, 0)); buckle.rotation.x = -Math.PI / 2;
+    cuff.position.copy(wrist).add(V(0, 0, 0.014)); band.position.set(at.x + side * 0.008, at.y + 0.002 + lift * 0.6, at.z + 0.085);
   } };
 }
 

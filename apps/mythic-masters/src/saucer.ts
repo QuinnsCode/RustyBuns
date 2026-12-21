@@ -19,7 +19,8 @@ const lensShader = (taps: number) => new THREE.ShaderMaterial({
     // the page's depth buffer is logarithmic: this is how far off a pixel is, in metres
     float far(vec2 p) { return exp2(texture2D(tDepth, p).x * log2(uFar + 1.0)) - 1.0; }
     // how wide a point smears there, in 1/720ths of the view's height
-    float smear(float w) { return min(20.0, uAperture * abs(1.0 / uFocus - 1.0 / max(w, 0.05))) + uBlur; }
+    // (half as wide in front of the focus, so your own sleeves stay cloth and not a blob)
+    float smear(float w) { return min(20.0, uAperture * (w < uFocus ? 0.45 : 1.0) * abs(1.0 / uFocus - 1.0 / max(w, 0.05))) + uBlur; }
     // a smeared highlight is read from a smaller copy of the picture, as wide as the gap between taps, so it never breaks into dots
     vec3 soft(vec2 p, float c) { return min(textureLod(tColor, p, log2(max(1.0, c * uSize.y / 720.0 * 2.2 / sqrt(float(TAPS))))).rgb, vec3(6.0)); }
     float rnd(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -87,6 +88,13 @@ export function opening(host: Host) {
       const u = through(place); if (!picture) return false;
       u.tColor!.value = picture.texture; u.tDepth!.value = picture.depthTexture; u.uSize!.value.copy(size); u.uFar!.value = eye.far; u.uFocus!.value = lens.focus; u.uAperture!.value = lens.aperture; u.uBlur!.value = p.blur; u.uFlare!.value = lens.flare; u.uTime!.value = clock;
       return true;
+    },
+    /** The two greys' heads and the ship's window in the picture, for captions to sit by: the middle (0..1 from the top left) and half
+     *  the height, as a share of the view's. */
+    heads() {
+      if (!sets || !on) return null;
+      const { grey, other } = sets[on].marks(), port = sets[on].marks().window, head = (v: THREE.Vector3 | undefined, size = 0.19) => { if (!v) return null; const r = size / v.distanceTo(eye.position) / Math.tan(THREE.MathUtils.degToRad(eye.fov / 2)) / 2; v.project(eye); return { x: v.x / 2 + 0.5, y: 0.5 - v.y / 2, r }; }, a = head(grey), b = head(other);
+      return a && b && { grey: a, other: b, window: head(port, 0.95) };
     },
     /** Where each thing stands on screen (0..1 from the top left, and how far off), for a probe. */
     state() {
