@@ -132,15 +132,15 @@ function work(h: Human, act: Act, t: number) {
   else if (act === "shovel") { const k = 0.5 + 0.5 * Math.sin(t * 2.4); arm("R", 0.45 + 0.75 * k, 0.5); arm("L", 0.7 + 0.75 * k, 0.35, -0.1); }
 }
 const STOOP: Partial<Record<Act, number>> = { saw: 0.25, hammer: 0.15, stir: 0.1, mend: 0.2, shovel: 0.35 }; // how far they bend to it
-let sculptor: Worker | null = null;
+let sculptor: Worker | null = null, alone = typeof Worker === "undefined";
 const asked = new Set<string>();
-/** `folk`, once their body is sculpted: until then nobody, and a worker is at it. Without workers, at once. */
+/** `folk`, once their body is sculpted: until then nobody, and a worker is at it. Without workers (none here, or it broke), at once. */
 export function folkSoon(role: string, seed: number, o: { coat?: number; lantern?: boolean } = {}): Folk | undefined {
   const { build, outfit } = dressed(role, seed, o.coat), ask: Ask = { build, outfit, seed };
-  if (typeof Worker === "undefined" || hasBody(ask)) return folk(role, seed, o);
+  if (alone || hasBody(ask)) return folk(role, seed, o);
   const key = JSON.stringify(ask);
   if (asked.has(key)) return undefined;
-  if (!sculptor) { sculptor = new Worker(new URL("./people-worker.ts", import.meta.url), { type: "module" }); sculptor.onmessage = (e: MessageEvent<Body>) => keepBody(e.data); }
+  if (!sculptor) { sculptor = new Worker(new URL("./people-worker.ts", import.meta.url), { type: "module" }); sculptor.onmessage = (e: MessageEvent<Body>) => keepBody(e.data); sculptor.onerror = () => { alone = true; }; }
   asked.add(key); sculptor.postMessage(ask);
   return undefined;
 }
