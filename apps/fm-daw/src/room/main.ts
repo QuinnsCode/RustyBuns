@@ -528,7 +528,7 @@ function play() { phase = "play"; states.away(false); menu(); lock(); }
 // in the middle of the view (F, or a click, on the keys) ----
 const touch = touchScreen() ? new TouchControls(canvas, {
   tap: () => { if (phase === "play") say(use(room, aimed(room))); },
-  note: () => {}, octave: () => {},
+  hold: () => false, unhold: () => {}, note: () => {}, octave: () => {},
 }) : null;
 
 // ---- a pad (../room-states.ts padCard) on the start card or the pause menu: Start walks in or resumes; in the room, Start pauses ----
