@@ -84,10 +84,10 @@ test.skipIf(!chromePath())("in the running game: the lab pauses a fight, steps a
     const phase = (want: string) => waitFor(tab, want, `mythicMasters.lab().fighters[0].phase === "${want}"`, 20_000, "mythicMasters.lab()");
     await phase("armour");
     expect(await tab.eval<string>(`document.querySelector("#lab .row").innerText`)).toContain("armour");
-    await Bun.sleep(300);
-    const still = await tab.eval<number>("mythicMasters.lab().tick");
-    await Bun.sleep(300);
-    expect(await tab.eval<number>("mythicMasters.lab().tick")).toBe(still); // paused is paused
+    // the tick after `n` more drawn frames: the 26 steps play out over the first few, then paused is paused
+    const tickAfter = (n: number) => tab.eval<number>(`new Promise((done) => { let n = ${n}; const next = () => (n-- > 0 ? requestAnimationFrame(next) : done(mythicMasters.lab().tick)); next(); })`);
+    const still = await tickAfter(20);
+    expect(await tickAfter(20)).toBe(still);
     await tab.eval("mythicMasters.hold([]); mythicMasters.lab({ step: 12 })");
     await phase("recovering");
     await tab.eval(`document.querySelector('#lab [data-speed="1"]').click()`);

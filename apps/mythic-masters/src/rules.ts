@@ -215,10 +215,10 @@ export const RULES: Rule[] = [
   },
   {
     n: 17, title: "Fights against more than one, and co-op", from: "src/journey.ts OUTNUMBERED; src/net/party.ts MAX_PLAYERS; src/coop.ts",
-    numbers: { MAX_PLAYERS, "OUTNUMBERED[2].edge": OUTNUMBERED[2].edge, "OUTNUMBERED[3].edge": OUTNUMBERED[3].edge, "OUTNUMBERED[4].edge": OUTNUMBERED[4].edge },
+    numbers: { MAX_PLAYERS, "OUTNUMBERED[2].edge": OUTNUMBERED[2].edge, "OUTNUMBERED[3].edge": OUTNUMBERED[3].edge, "OUTNUMBERED[4].edge": OUTNUMBERED[4].edge, "OUTNUMBERED[2].hp": OUTNUMBERED[2].hp, "OUTNUMBERED[3].hp": OUTNUMBERED[3].hp, "OUTNUMBERED[4].hp": OUTNUMBERED[4].hp },
     says: [
       `A friend joins your world through a party link. Up to ${MAX_PLAYERS} players share a region.`,
-      `When you walk into a wild one or a keeper, friends in the region can join the fight. A lone creature that faces a team hits harder: ${OUTNUMBERED[2].edge} times against two, ${OUTNUMBERED[3].edge} against three, ${OUTNUMBERED[4].edge} against four.`,
+      `When you walk into a wild one or a keeper, friends in the region can join the fight. A lone creature that faces a team hits harder: ${OUTNUMBERED[2].edge} times against two, ${OUTNUMBERED[3].edge} against three, ${OUTNUMBERED[4].edge} against four. It has more health too: ${OUTNUMBERED[2].hp}, ${OUTNUMBERED[3].hp} and ${OUTNUMBERED[4].hp} times.`,
       `Each player's own beast earns the XP (the rest of that player's line-up gets half), and each player has the usual ${INK} tries of ink. The first bind that holds takes the creature. A keeper beaten together clears the stone only for a player whose next stone it is.`,
     ],
   },

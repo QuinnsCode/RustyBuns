@@ -140,7 +140,7 @@ From the code: src/demand.ts demandOf; src/book.ts spendInk.
 ## 17. Fights against more than one, and co-op
 
 - A friend joins your world through a party link. Up to 6 players share a region.
-- When you walk into a wild one or a keeper, friends in the region can join the fight. A lone creature that faces a team hits harder: 2.5 times against two, 3.5 against three, 5 against four.
+- When you walk into a wild one or a keeper, friends in the region can join the fight. A lone creature that faces a team hits harder: 2.5 times against two, 3.5 against three, 4.25 against four. It has more health too: 1.25, 1.75 and 2.5 times.
 - Each player's own beast earns the XP (the rest of that player's line-up gets half), and each player has the usual 3 tries of ink. The first bind that holds takes the creature. A keeper beaten together clears the stone only for a player whose next stone it is.
 
 From the code: src/journey.ts OUTNUMBERED; src/net/party.ts MAX_PLAYERS; src/coop.ts.
