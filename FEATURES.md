@@ -1895,6 +1895,7 @@ An ape-like beast walks like an ape: low on bent knees, pitched forward, rolling
 
 - Mythic Masters keeps a table of gaits in `src/beasts.ts` (`gaitOf`), checked frame by frame against Muybridge's baboon walk (plate 747). The sasquatch and the agropelter walk as apes; every other beast keeps the plain walk. Only the drawn puppet changes; the fight sim doesn't.
 - In Mythic Masters' open world, creatures ease after where they are told to walk (`src/world/walker3d.ts`): your line-up follows your path without jumps, turns in arcs, leans into slopes, and keeps each planted foot on its own patch of ground. `bun scripts/walk-smooth.ts` measures it for every beast.
+- Those walks stand beside real motion plates (#8254): Muybridge's dog (704), elephant (733), man (1), kangaroo (752) and vulture (765), and Marey's lizard and adder (*Movement*, 1895, figs. 186 and 189). A walking creature keeps each foot down about 0.7 of the time, as they do. A leg whose rig gives it no joint of its own swings from the hip in one piece, a lizard bends toward the front foot that reaches, and a hopper's feet leave and land together. `feetDown` in `scripts/walk-smooth.ts` measures it.
 
 </details>
 

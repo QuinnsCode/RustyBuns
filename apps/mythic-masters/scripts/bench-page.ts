@@ -2,7 +2,7 @@
 // it (light lines every 25 cm), the puppet driven at a steady pace. `window.bench(id, run, pace)` draws ten frames of a
 // walk, a heavy strike, a blow taken or a second on the wing (#7352) side by side into one strip and returns it as a PNG data URL.
 import * as THREE from "three";
-import { loadBeast, Puppet } from "../src/beasts.ts";
+import { loadBeast, Puppet, quadOf } from "../src/beasts.ts";
 import { body, ROSTER } from "../src/roster.ts";
 import { frames, newMatch } from "../src/sim.ts";
 import { PACE } from "../src/net/party.ts";
@@ -41,7 +41,7 @@ function stage() {
 }
 
 /** Ten frames of a beast roaming the way the open world drives it, over one stride (or one wingbeat), as a motion plate
- * shows one (#8254); a crawl is drawn from above. */
+ * shows one (#8254); a crawl, and a lizard's stroll, are drawn from above. */
 window.roam = async (id, run) => {
   const c = ROSTER.find((x) => x.id === id);
   if (!c) throw new Error(`no beast ${id}`);
@@ -49,7 +49,7 @@ window.roam = async (id, run) => {
   if (up) scene.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-40, -40 * up, 5), new THREE.Vector3(200, 200 * up, 5)]), new THREE.LineBasicMaterial({ color: 0xb03020 })));
   for (let i = 0; i < 2000 && !w.loaded; i++) await new Promise((r) => setTimeout(r, 5));
   const tall = body(c).height, half = Math.max(tall, body(c).radius * 2) * (c.archetype === "flyer" ? 1.1 : 0.75), lift = c.archetype === "flyer" ? 2 : 0;
-  const p = w["puppet"]!, top = p.feetWorld().length === 0, cam = new THREE.OrthographicCamera(-half, half, half * (top ? 1 : 1.7), -half * (top ? 1 : 0.3), 0.1, 50);
+  const p = w["puppet"]!, top = p.feetWorld().length === 0, above = top || (run === "stroll" && quadOf(id) === "sprawl"), cam = new THREE.OrthographicCamera(-half, half, half * (above ? 1 : 1.7), -half * (above ? 1 : 0.3), 0.1, 50);
   const out = document.createElement("canvas"); out.width = W * N; out.height = H;
   const g = out.getContext("2d")!;
   // how far round its stride, crawl or wingbeat it is; the strip's frames fall a tenth of a turn apart
@@ -66,7 +66,7 @@ window.roam = async (id, run) => {
     const at = w.at;
     cam.position.set(at.x, at.y - lift * 1.1, 10); cam.lookAt(at.x, at.y - lift * 1.1, 0);
     if (lift) { cam.position.y = at.y - half * 0.4; cam.lookAt(at.x, at.y - half * 0.4, 0); }
-    if (top) { cam.position.set(at.x, at.y + 10, 0); cam.up.set(0, 0, -1); cam.lookAt(at.x, at.y, 0); }
+    if (above) { cam.position.set(at.x, at.y + 10, 0); cam.up.set(0, 0, -1); cam.lookAt(at.x, at.y, 0); }
     renderer.render(scene, cam);
     g.drawImage(renderer.domElement, k * W, 0);
     g.fillStyle = "#222"; g.font = "13px sans-serif"; g.fillText(`${((i - from) / 60).toFixed(2)}s`, k * W + 6, H - 8);
