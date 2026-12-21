@@ -55,10 +55,9 @@ h2 { font: 600 calc(1.2 * var(--rem, 1rem))/1.1 var(--silk); margin: 0; }
 .qs-name:has(.transport) { flex: 1; }
 .qs-left:has(.transport) { flex: 1; min-width: 0; }
 .qs-name > .page-name { order: 0; }
-.qs-name > #qs-way { order: 1; }
 .qs-name > .transport { order: 2; }
 .page-name { flex: none; display: flex; align-items: center; gap: calc(8 * var(--u, 1px)); min-width: 0; }
-/* the room menu beside it names the page (as in the gear room); the heading stays for screen readers */
+/* the logo menu beside it names the page (as in the gear room); the heading stays for screen readers */
 .page-name h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .page-name .room-back { padding: calc(6 * var(--u, 1px)) calc(12 * var(--u, 1px)); border-radius: calc(999 * var(--u, 1px)); background: var(--qs-main); color: var(--qs-on-main); font-weight: 600; font-size: calc(.8 * var(--rem, 1rem)); text-decoration: none; white-space: nowrap; }
 .transport, .desk-sound { display: flex; align-items: center; gap: calc(10 * var(--u, 1px)); min-width: 0; color: var(--ink); font: calc(14 * var(--u, 1px))/1.45 var(--body); }
