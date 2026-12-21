@@ -31,7 +31,8 @@ import { endWait, keepDoor, NO_ROOMS, waiting } from "./door-wait.ts";
 import type { Session } from "../tiers.ts";
 import { doorWords, turnedAway, follow, friendOrder, fromLink, inviteLink, inviteNote, invitesIn, loadRecent, remember, roomId, saveRecent, studios } from "./door.ts";
 import { sideways } from "./picker.ts";
-import { mountSettings, row } from "./settings.ts";
+import { mountSettings, row, studioLine } from "./settings.ts";
+import { cardTabs } from "./card-tabs.ts";
 import { apply, loopBeats, roomGain, TOPS, type Live, type Op, type Project, type Tops } from "../project.ts";
 import { newProject } from "../presets.ts";
 import { AudioOut, CALL_SENDS, START_DB, dbToGain } from "../ui/audio.ts";
@@ -59,7 +60,7 @@ import { brickWall, peerCeilingSetting } from "./limiter.ts";
 import { openInput, type CardInput } from "../sound-card.ts";
 import { connect, roomName, savedCode, saveCode, type Net, type NetStatus } from "../ui/net.ts";
 import { localMe, myKey, saveLook, savedLook } from "../ui/me.ts";
-import { type Answer, BODY_HZ, DRUM_KEYS, SIT_REACH, sitter, blendShot, body, cameraPose, orbitPose, gone, hear, hop, keyNote, nearSpot, newJam, sit, snapshot, spotOf, stand, step, toggleCam, trackFor, walkOthers, walkTo } from "./jam.ts";
+import { type Answer, BODY_HZ, DRUM_KEYS, SIT_REACH, sitter, blendShot, body, cameraPose, orbitPose, SWEEP, type Sweep, sweepOf, sweepPose, gone, hear, hop, keyNote, nearSpot, newJam, sit, snapshot, spotOf, stand, step, toggleCam, trackFor, walkOthers, walkTo } from "./jam.ts";
 import { trips } from "./marks.ts";
 import { eventTools } from "./event-tools.ts";
 import { figure, handsOn, type Figure } from "./figure.ts";
@@ -180,7 +181,7 @@ const picked = (pick === "yours" ? fromBuilt(location.search) ?? seshBuilt() ?? 
 const rigAsked = new URLSearchParams(location.search).get("rig");
 // ?keys= tries another family at the keys seat (wood-poly, fm-slab, drawbar, tine-ep, combo, strings); the spot's id picks one otherwise
 const keysAsked = POLY_KINDS.find((k) => k === new URLSearchParams(location.search).get("keys"));
-// ?tops= stands the rig's tops on the subs, a pole or their own stands (the sesh's pick, the owner's Room box)
+// ?tops= stands the rig's tops on the subs, a pole or their own stands (the sesh's pick, the owner's Setup tab)
 const topsAsked = TOPS.find((t) => t === new URLSearchParams(location.search).get("tops"));
 const def: StudioDef = picked.outdoor && (rigAsked || topsAsked)
   ? { ...picked, outdoor: { ...picked.outdoor, ...(rigAsked ? { rig: system(rigAsked).id, stacks: picked.outdoor.stacks.map(({ rows: _own, ...st }) => st) } : {}), ...(topsAsked ? { tops: topsAsked } : {}) } }
@@ -244,6 +245,8 @@ roomMute.addEventListener("click", () => muteAll());
 qs.slot("sound").append(roomMute);
 
 let phase: "menu" | "play" = "menu";
+/** The room card's Look around is on, and its path round this room (lookAround). */
+let sweeping = false, sweepPath: Sweep | null = null;
 let ctl: Settings = DEFAULTS;
 let flash = { text: "", until: 0 };
 let octave = 0;
@@ -1553,7 +1556,7 @@ function moveStudio(id: string): Answer {
  * edit of it from anyone it doesn't grant Lead.
  */
 const owner = () => iLead() || (!rights.grants && status.state !== "online");
-/** Settings (settings.ts), once it's mounted below; the sesh changing redraws it. */
+/** The room card's Setup tab (settings.ts), once it's mounted below; the sesh changing redraws it. */
 let settings: ReturnType<typeof mountSettings> | null = null;
 function roomStudios() { settings?.render(); }
 /** The sesh's rig isn't the one standing here, or its tops sit elsewhere: reload onto it, as a studio move does (the
@@ -1735,7 +1738,7 @@ const sources = mountSources({
   closeLane: () => lane?.close(),
   rack: { open: pedalRack, close: () => shutRack?.(), isOpen: () => !!shutRack },
   laneSource: () => (lane?.isOpen() ? SOURCES.find((x) => x.name === sourceSeat?.label)?.id ?? sourceAt(spotOf(jam, jam.me.seat)?.kind)?.id ?? null : null),
-  busy: () => !!lane?.isOpen() || desk.isOpen() || !!decks?.isOpen() || help.isOpen() || !!settings?.isOpen() || seatBar.isOpen(),
+  busy: () => !!lane?.isOpen() || desk.isOpen() || !!decks?.isOpen() || help.isOpen() || seatBar.isOpen(),
   input: {
     on: () => (myGuitar === null ? null : myAux ? "aux" : myInput === "mic" ? "vocal" : "guitar"),
     plug: (id, from) => {
@@ -1881,9 +1884,9 @@ settings = mountSettings({
   pickTops: (tops) => { if (owner()) { player.edit({ t: "setup", tops }); settings?.render(); } },
   // the World takes it from the room's maker only, and tells everyone in the new one so their reconnects still work
   setPassword: (code) => { if (owner()) net?.lock(code); },
-  onClose: () => menu(),
 });
-$("settings-open").addEventListener("click", () => { $("menu").hidden = true; settings?.open(); });
+/** The room card's tabs: Room, People, and the owner's Setup. */
+const tabs = cardTabs($("entry-tabs"), $("entry-track"), () => settings?.render());
 // ---- the You menu (../you-menu.ts, #7385): your own settings, this room's part of each section ----
 you.add("sound", $("set-sound"));
 you.add("controls", { name: "Keys, mouse, gamepad", line: () => "What you can do here, and the keys for it", run: () => { you.close(); help.open(); } });
@@ -1907,8 +1910,8 @@ const states = mountRoomStates({
     // your own settings, one door: sound, controls, look, character, plug in
     { id: "you", label: "You", icon: "user-round", run: () => you.open() },
     // the room's setup is the owner's alone
-    ...(owner() ? [{ id: "room-setup", label: "Room setup", icon: "settings", run: () => { states.pause(false); $("menu").hidden = true; settings?.open(); } }] : []),
-    { id: "room", label: "Room and invites", icon: "users", run: () => { states.pause(false); menu(); } },
+    ...(owner() ? [{ id: "room-setup", label: "Room setup", icon: "settings", run: () => { states.pause(false); menu(); tabs.go("tab-setup"); } }] : []),
+    { id: "room", label: "Room and invites", icon: "users", run: () => { states.pause(false); menu(); tabs.go("tab-people"); } },
     { id: "leave", label: "Leave room", icon: "log-out", run: () => { location.href = "/jam.html"; } },
   ],
   resume: () => play(),
@@ -1916,7 +1919,7 @@ const states = mountRoomStates({
   retry: () => net?.retry(),
   // song edits go through the socket's queue (net.ts send); gear wall moves are dropped offline and the World sends its own back
   safe: "The music here plays on. Song edits wait on this page and go to the room when it is back; gear wall moves made now are not kept.",
-  coveredBy: () => !!settings?.isOpen() || help.isOpen() || character.isOpen() || you.isOpen(),
+  coveredBy: () => help.isOpen() || character.isOpen() || you.isOpen(),
   canIdle: () => phase === "play" && !panelOpen(),
   onIdle: () => document.exitPointerLock?.(),
 });
@@ -2156,7 +2159,7 @@ function openModules(open: boolean) {
 }
 $("modules-close").addEventListener("click", () => openModules(false));
 /** Something over the room has the mouse: a panel, the decks, the help card, the module list. */
-const panelOpen = () => viewHeld || !!settings?.isOpen() || you.isOpen() || character.isOpen() || !$("modules").hidden || !!lane?.isOpen() || help.isOpen() || desk.isOpen() || !!decks?.isOpen() || !!social?.isOpen() || sources.isOpen();
+const panelOpen = () => viewHeld || you.isOpen() || character.isOpen() || !$("modules").hidden || !!lane?.isOpen() || help.isOpen() || desk.isOpen() || !!decks?.isOpen() || !!social?.isOpen() || sources.isOpen();
 /** Esc in the menu takes you back into the room; out of it, Esc steps back out of whatever is over the room, one at a time. */
 document.addEventListener("keydown", (e) => {
   if (e.code !== "Escape" || e.repeat) return;
@@ -2164,7 +2167,6 @@ document.addEventListener("keydown", (e) => {
   if (decks?.isOpen() || help.isOpen()) return;
   // the character dialog closes itself on Esc, back to wherever you were
   if (character.isOpen()) return;
-  if (settings?.isOpen()) return settings.close();
   if (phase === "menu" && here && !$("door-room").hidden && !waiting()) return play();
   if (phase !== "play") return;
   if (social?.isOpen()) return void social.open(false);
@@ -2230,8 +2232,10 @@ function hereLine() {
   const count = jam.others.size + 1;
   const line = `${ownerName ? `${ownerName}'s gathering · ` : ""}${count} here`;
   $("here-line").textContent = line;
+  $("here-studio").textContent = `${def.name}: ${studioLine(def)}`;
   // the room's setup is the owner's: a guest's own settings are the You menu's
-  $("settings-open").hidden = !owner();
+  $("tab-setup").hidden = !owner();
+  tabs.sync();
   const faces = [name, ...[...jam.others.values()].map((o) => o.name || "Someone")].slice(0, 4).map((n, i) => {
     const s = document.createElement("span");
     s.textContent = n.trim().charAt(0).toUpperCase() || "?";
@@ -2239,6 +2243,7 @@ function hereLine() {
     return s;
   });
   $("here-faces").replaceChildren(...faces);
+  $("here-names").replaceChildren(...[`${name} (you)`, ...[...jam.others.values()].map((o) => o.name || "Someone")].map((n) => { const li = document.createElement("li"); li.textContent = n; return li; }));
 }
 /** This room's link to hand a friend, signed with your name when you're signed in ("Ada invited you" on their door). */
 const shareLink = () => here ? inviteLink(location.origin, here.room, here.studio, here.name, signedIn() ? name : "") : location.href;
@@ -2374,18 +2379,11 @@ async function refreshHub(force = false) {
   hubView = await friendHub.state();
   invites();
 }
-/** Invite friends opens your eqosys friends under the share row, each with an Invite. */
-let friendsOpen = false;
-$("friends-open").addEventListener("click", () => {
-  if (!signedIn()) { flash = { text: "Sign in with eqosys to invite friends: Copy link works for anyone", until: performance.now() + 2500 }; return; }
-  friendsOpen = !friendsOpen;
-  invites();
-  void refreshHub(true);
-});
+$("friends-sign-in").addEventListener("click", () => $("sign-in").click());
 function invites() {
   const box = $("friends-box"), list = $("friends");
-  box.hidden = !friendsOpen || !here || !signedIn() || !hubView;
-  $("friends-open").setAttribute("aria-expanded", String(!box.hidden));
+  box.hidden = !here || !signedIn() || !hubView;
+  $("friends-sign-in").hidden = signedIn() || !eq.canSignIn();
   const shareable = typeof navigator.share === "function";
   $("share").hidden = !here || !shareable;
   const add = $("friends-add");
@@ -2477,20 +2475,20 @@ function addCardOnce() {
 }
 if (here && peopleBtn) curated = curateStudio({ shell: qs, add: () => addPanel?.toggle(true), room: [$("sources-open"), $("desk-open"), decksBtn, states.button], plug: (input) => void guitar(input), take: takeBar.el, seat: $("seat"), main: $("source-near"), people: peopleBtn, heard: $("heard") });
 
-function menu() { if (phase !== "play") seatBar.sync(false); states.button.hidden = phase !== "play" || !here; social?.show(phase === "play"); tune.show(!!here && phase === "play"); decksBtn.hidden = phase !== "play"; way.fold(phase === "play"); $("menu").hidden = phase === "play" || !!settings?.isOpen() || states.paused; door(); people(); invites(); if (phase === "menu") void refreshHub(); }
+function menu() { if (phase !== "play") seatBar.sync(false); states.button.hidden = phase !== "play" || !here; social?.show(phase === "play"); tune.show(!!here && phase === "play"); decksBtn.hidden = phase !== "play"; way.fold(phase === "play"); $("menu").hidden = phase === "play" || sweeping || states.paused; door(); people(); invites(); if (phase === "menu") void refreshHub(); }
 /** The room has a password and turned this page away for it (world.ts locked): the entry panel asks for it. */
 function gated() { return !!here && status.state === "full" && (status.full === "code" || status.full === "tries"); }
 /** Enter with the password typed: kept in this browser for this room (net.ts saveCode), and the page knocks again with it. */
 function tryCode(): boolean {
   const input = $("room-code"), v = input instanceof HTMLInputElement ? input.value.trim() : "";
-  if (!here || v.length < 4) { input.focus(); return false; }
+  if (!here || v.length < 4) { tabs.go("tab-room"); input.focus(); return false; }
   saveCode(here.room, v);
   location.reload();
   return true;
 }
 $("code-gate").addEventListener("submit", (e) => { e.preventDefault(); tryCode(); });
 function play() {
-  if (!here) return; if (gated()) { tryCode(); return; } states.pause(false); states.away(false); phase = "play"; menu();
+  if (!here) return; if (gated()) { tryCode(); return; } sweepOver(); states.pause(false); states.away(false); phase = "play"; menu();
   // walked up to it first: sit() only takes a spot within reach
   const spot = sitAsked ? spotOf(jam, sitAsked) : null;
   sitAsked = null;
@@ -2504,6 +2502,27 @@ function play() {
   if (recAsked) { recAsked = false; recordMode(); const u = new URL(location.href); u.searchParams.delete("rec"); history.replaceState(null, "", u); }
 }
 $("play").addEventListener("click", play);
+// ---- Look around, on the room card: the card steps aside and the camera goes once round the room (jam.ts sweepPose).
+// Any key, a press anywhere, a pad's button or the end of the lap brings the card back.
+function lookAround() {
+  sweeping = true; sweepPath = sweepOf(jam.def);
+  menu();
+  $("sweep-back").hidden = false;
+  addEventListener("keydown", sweepKey, true);
+  addEventListener("pointerdown", sweepOver, true);
+}
+function sweepKey(e: KeyboardEvent) { e.preventDefault(); e.stopPropagation(); sweepOver(); }
+function sweepOver() {
+  if (!sweeping) return;
+  sweeping = false;
+  $("sweep-back").hidden = true;
+  removeEventListener("keydown", sweepKey, true);
+  removeEventListener("pointerdown", sweepOver, true);
+  menu();
+  $("sweep").focus({ preventScroll: true });
+}
+$("sweep").addEventListener("click", lookAround);
+$("sweep-back").addEventListener("click", sweepOver);
 $("look").addEventListener("click", () => void character.open());
 mountControls({
   key: CONTROLS, pad, parent: $("controls-host"), title: "Controls", skin: "house",
@@ -2579,13 +2598,14 @@ const overlay = new Overlay((track, semis) => {
 let last = performance.now(), sentAt = 0, sentBody = "";
 // paused, the camera circles you (orbitPose); it flies between that and your own view over FLY seconds
 const FLY = 0.9;
-let orbiting = false, orbitFrom = 0, orbitAt = 0, flyFrom: ReturnType<typeof cameraPose> | null = null, flyAt = 0, shot: ReturnType<typeof cameraPose> | null = null;
+let mode: "own" | "orbit" | "sweep" = "own", turnFrom = 0, turnAt = 0, flyFrom: ReturnType<typeof cameraPose> | null = null, flyAt = 0, shot: ReturnType<typeof cameraPose> | null = null;
 function view(t: number) {
-  const own = cameraPose(jam), paused = phase === "menu";
-  if (paused !== orbiting) { orbiting = paused; flyFrom = shot; flyAt = t; if (paused) { orbitFrom = shot?.yaw ?? jam.me.yaw; orbitAt = t; } }
-  const goal = orbiting ? orbitPose(jam, orbitFrom, t - orbitAt) : own, k = (t - flyAt) / FLY;
+  const own = cameraPose(jam), next = phase !== "menu" ? "own" : sweeping ? "sweep" : "orbit";
+  if (next !== mode) { mode = next; flyFrom = shot; flyAt = turnAt = t; turnFrom = shot?.yaw ?? jam.me.yaw; }
+  const goal = mode === "orbit" ? orbitPose(jam, turnFrom, t - turnAt) : mode === "sweep" && sweepPath ? sweepPose(sweepPath, turnFrom, t - turnAt) : own, k = (t - flyAt) / FLY;
   shot = flyFrom && k < 1 ? blendShot(flyFrom, goal, k) : goal;
-  return { c: shot, settled: !orbiting && (!flyFrom || k >= 1) };
+  if (mode === "sweep" && t - turnAt > SWEEP.lap) sweepOver();
+  return { c: shot, settled: mode === "own" && (!flyFrom || k >= 1) };
 }
 function frame(now: number) {
   const dt = Math.min(0.05, (now - last) / 1000), t = now / 1000;
@@ -2595,6 +2615,14 @@ function frame(now: number) {
   if (states.isAway) { if (gp.raw.length) { states.away(false); lock(); } }
   else if (states.paused) { const card = states.active; if (card && padCard(gp, card, card.querySelector(".rs-resume")) === "start") play(); }
   else if (phase === "play" && here && gp.raw.includes(9) && !panelOpen()) pauseRoom();
+  else if (sweeping) { if (gp.raw.length) sweepOver(); }
+  else if (phase === "menu" && here && !waiting() && !panelOpen()) {
+    // the room card: the bumpers turn its tabs, the d-pad or stick walks it, A presses, Start walks in
+    $("menu").classList.toggle("has-pad", gp.connected);
+    if (gp.raw.includes(4)) tabs.step(-1);
+    if (gp.raw.includes(5)) tabs.step(1);
+    if (padCard(gp, $("menu"), $("play")) === "start") play();
+  }
   if (phase === "play") {
     const k = 2.4 * dt;
     jam.me.pitch = clamp(jam.me.pitch - gp.right.y * k * ctl.lookY * (ctl.invertY ? -1 : 1), -1.2, 1.1);
@@ -2692,7 +2720,7 @@ function frame(now: number) {
 }
 if (here) requestAnimationFrame(frame); // the front door has no room to draw or walk in
 // the menu's lists are sideways rows of cards, like the studios: a wheel or a drag scrolls them, touch swipes
-for (const id of ["rooms", "invites", "friends"]) { $(id).classList.add("cards"); sideways($(id)); }
+for (const id of ["rooms", "invites"]) { $(id).classList.add("cards"); sideways($(id)); }
 menu();
 // ?view=stream, an OBS browser source: the room alone, no menu and no mouse (show.css hides the page's own parts)
 if (here && streamView) { phase = "play"; if (jam.me.cam !== "first") toggleCam(jam); menu(); void startAudio(); }
@@ -2876,8 +2904,8 @@ const harness = {
   /** How you hear the others: "loop" (a loop late), "now", or (the leader) "desk"; then the clock. */
   listen: (l: Listen) => { setListen(l); return harness.clock(); },
   /** The studio: this page's and the sesh's, and every one the picker shows; with an id, the leader moves the sesh there. */
-  /** The Room box (settings.ts, the owner's): "open" or "close" it, or with nothing just read it: open, owner, the gathering's setup. */
-  settings: (to?: "open" | "close") => { if (to === "close") settings?.close(); else if (to) { $("menu").hidden = true; settings?.open(); } return settings?.state() ?? null; },
+  /** The room card's Setup tab (settings.ts, the owner's): "open" it, or with nothing just read it: owner, the gathering's setup. */
+  settings: (to?: "open") => { if (to) tabs.go("tab-setup"); return settings?.state() ?? null; },
   /** The You menu (../you-menu.ts): open it on a section, close it, or with nothing just read it. */
   you: (to?: Section | "close") => { if (to === "close") you.close(); else if (to) you.open(to); return you.state(); },
   studio: (id?: string) => ({ ...(id ? moveStudio(id) : {}), here: pick, sesh: project.studio ?? null, lead: iLead(), owner: owner(), studios: studios().map((x) => x.id), moving: movingTo }),
