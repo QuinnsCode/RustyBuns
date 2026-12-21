@@ -114,6 +114,8 @@ import { preset, PRESETS, stepWords, type Graphics } from "./graphics.ts";
 import { graphicsCommands, renderGraphics, watchPicture } from "./graphics-panel.ts";
 import { mountShell } from "../shell.ts";
 import { appLink, clockShows, curateStudio } from "./curate.ts";
+import { mountPlugIn, type Plug } from "./plug-in.ts";
+import { openSoundCard } from "../sound-card-panel.ts";
 import { gearKit, gearKitLook } from "./gear-kit.ts";
 import { Keys, Kit, lowC, partOf, type Part } from "./played.ts";
 import { drumKit } from "@rustybuns/models/drums";
@@ -147,7 +149,7 @@ import { mountClassCard } from "./class-card.ts";
 import { keysTable } from "./actions.ts";
 import { TABS, type LaneModel, type Seat, type Tab } from "./lane-model.ts";
 import { mountDesk } from "./desk-panel.ts";
-import { mountSources } from "./source-apps.ts";
+import { mountSources, type Input as LiveInput } from "./source-apps.ts";
 import { sourceModel } from "./source-models.ts";
 import { sourceAt, sourceChannels, SOURCES, type SourceId } from "./sources.ts";
 import { mountDecks, type DecksPanel, type Dj } from "../dj/panel.ts";
@@ -799,6 +801,8 @@ let lags = new Map<number, Lag>();
  */
 /** Your line is an aux input (a line, an interface, a tab): routed as a mic is, straight in, but it takes the play grant. */
 let myAux = false;
+/** Where that aux comes from: a device's id, "card" (the sound card's picked jack), "tab", or "" the default input. */
+let auxFrom = "";
 /** You hear your own input here (the sources' "Hear myself"). */
 let monitor = true;
 async function guitar(want?: Input, aux?: () => Promise<MediaStream>): Promise<void> {
@@ -821,7 +825,7 @@ async function guitar(want?: Input, aux?: () => Promise<MediaStream>): Promise<v
     // the sound card's picked channel (sound-card.ts), not just the first one of a multi-input interface
     stream = aux ? await aux() : (myCard = await openInput(out.ctx, { echo: echoOf(input) })).stream();
   } catch (e) {
-    refused = (e as Error).name === "NotAllowedError" ? `Your browser refused the ${input === "mic" ? "mic" : "audio input"}. Allow the microphone for this site (by the address bar), then press again` : `No ${input}: ${(e as Error).message}`;
+    refused = (e as Error).name === "NotAllowedError" ? `Your browser refused the ${input === "mic" && !aux ? "mic" : "audio input"}. Allow the microphone for this site (by the address bar), then press again` : `No ${aux ? "sound" : input}: ${(e as Error).message}`;
     return void say({ ok: false, why: refused });
   }
   refused = "";
@@ -1389,6 +1393,8 @@ const allAdded = (): readonly Added[] => [...(def.added ?? []), ...(project.adde
 const videos = here ? new VideoScreens(canvas, scene) : null;
 let addedKey = "";
 let addPanel: ReturnType<typeof mountAddPanel> | null = null;
+/** Plug in (plug-in.ts): the bar's button and its panel, in a room. */
+let plugIn: ReturnType<typeof mountPlugIn> | null = null;
 function drawAdded() {
   const key = JSON.stringify(project.added ?? []);
   if (key === addedKey) return;
@@ -1735,6 +1741,31 @@ const desk = mountDesk({
 });
 // every sound source and its 2D app (sources.ts): the list, the button by the thing, Cmd+K and WebMCP
 const sourceChannelIds = (id: SourceId) => sourceChannels(id, project, jam.def.spots, rights.me);
+/** Your live input, as the sources' panels and Plug in both work it. */
+const liveInput: LiveInput = {
+  on: () => (myGuitar === null ? null : myAux ? "aux" : myInput === "mic" ? "vocal" : "guitar"),
+  plug: (id, from) => {
+    if (id !== "aux") return guitar(id === "vocal" ? "mic" : "guitar");
+    if (myGuitar === null) auxFrom = from ?? "";
+    return guitar("mic", async () => {
+      // the jack picked in the sound card picker, as the mic and the guitar have it
+      if (from === "card" && out) return (myCard = await openInput(out.ctx)).stream();
+      const raw = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
+      if (from !== "tab") return navigator.mediaDevices.getUserMedia({ audio: from ? { ...raw, deviceId: { exact: from } } : raw });
+      // a tab's sound only comes with its picture: the picture is dropped at once
+      const shared = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: raw }).catch((e: unknown) => {
+        throw e instanceof DOMException && e.name === "NotAllowedError" ? new Error("no tab was shared") : e;
+      });
+      for (const t of shared.getVideoTracks()) t.stop();
+      if (!shared.getAudioTracks().length) throw new Error("that tab shared no sound (tick Share tab audio)");
+      // the browser's own Stop sharing pulls it out here too (unplugging it here stops the track, which says nothing)
+      shared.getAudioTracks()[0]?.addEventListener("ended", () => { if (myGuitar !== null && myAux && auxFrom === "tab") void guitar(); });
+      return new MediaStream(shared.getAudioTracks());
+    });
+  },
+  level: () => guitarLevel("me") ?? 0,
+  monitor: (on) => { if (on !== undefined) { monitor = on; guitars?.level("me", on ? 1 : 0); } return monitor; },
+};
 const sources = mountSources({
   project: () => project, spots: () => jam.def.spots, me: () => rights.me, ready: () => phase === "play" && !!here, desk,
   here: () => ({ seat: jam.me.seat, near: jam.me.seat ? null : nearSpot(jam)?.id ?? null }),
@@ -1743,23 +1774,7 @@ const sources = mountSources({
   rack: { open: pedalRack, close: () => shutRack?.(), isOpen: () => !!shutRack },
   laneSource: () => (lane?.isOpen() ? SOURCES.find((x) => x.name === sourceSeat?.label)?.id ?? sourceAt(spotOf(jam, jam.me.seat)?.kind)?.id ?? null : null),
   busy: () => !!lane?.isOpen() || desk.isOpen() || !!decks?.isOpen() || help.isOpen() || seatBar.isOpen(),
-  input: {
-    on: () => (myGuitar === null ? null : myAux ? "aux" : myInput === "mic" ? "vocal" : "guitar"),
-    plug: (id, from) => {
-      if (id !== "aux") return guitar(id === "vocal" ? "mic" : "guitar");
-      return guitar("mic", async () => {
-        const raw = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
-        if (from !== "tab") return navigator.mediaDevices.getUserMedia({ audio: from ? { ...raw, deviceId: { exact: from } } : raw });
-        // a tab's sound only comes with its picture: the picture is dropped at once
-        const shared = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: raw });
-        for (const t of shared.getVideoTracks()) t.stop();
-        if (!shared.getAudioTracks().length) throw new Error("that tab shared no sound (tick Share tab audio)");
-        return new MediaStream(shared.getAudioTracks());
-      });
-    },
-    level: () => guitarLevel("me") ?? 0,
-    monitor: (on) => { if (on !== undefined) { monitor = on; guitars?.level("me", on ? 1 : 0); } return monitor; },
-  },
+  input: liveInput,
   voicing: (track) => far.voicing(track).map((v) => jam.others.get(v.peer)?.name || "someone"),
   daw: dawLink,
   onToggle: (open) => { if (open) { releaseAll(); document.exitPointerLock?.(); } else if (phase === "play") lock(); },
@@ -1915,7 +1930,6 @@ you.add("sound", $("set-sound"));
 you.add("controls", { name: "Keys, mouse, gamepad", line: () => "What you can do here, and the keys for it", run: () => { you.close(); help.open(); } });
 you.add("look", $("you-gfx"));
 you.add("character", { name: "How you look", line: () => "Your character", run: () => { you.close(); void character.open(); } });
-you.add("plug", { name: "Your instrument", line: () => myGuitar === null ? "Plug in a guitar or a mic" : "Plugged in: press to unplug", run: () => void guitar().then(() => you.render()) });
 you.onToggle((open) => {
   // the graphics as they stand now (a pick keeps them and loads the room again)
   if (open) { renderGraphics($("set-gfx-presets"), $("set-gfx-knobs"), graphicsDeps, row); document.exitPointerLock?.(); }
@@ -1930,7 +1944,7 @@ const states = mountRoomStates({
     lessons.state()
       ? { id: "lesson", label: "Leave the lesson", icon: "graduation-cap", run: () => { lessons.leave(); lessonCard.frame(); play(); } }
       : { id: "lesson", label: "Lessons", icon: "graduation-cap", run: () => help.open() },
-    // your own settings, one door: sound, controls, look, character, plug in
+    // your own settings, one door: sound, controls, look, character
     { id: "you", label: "You", icon: "user-round", run: () => you.open() },
     // the room's setup is the owner's alone
     ...(owner() ? [{ id: "room-setup", label: "Room setup", icon: "settings", run: () => { states.pause(false); menu(); tabs.go("tab-setup"); } }] : []),
@@ -2161,6 +2175,7 @@ function keyDown(code: string, shift = false) {
 document.addEventListener("keydown", (e) => {
   if (decks?.isOpen()) return; // the decks have the keys (src/dj/panel.ts)
   if (you.isOpen()) return; // so does the You menu (a show name typed there walks nobody)
+  if (plugIn?.isOpen()) return; // and Plug in, whose Esc is below
   // a source's panel or the list has the keys too: Tab closes it, and the rest are its own (a slider, a select)
   if (sources.isOpen() && e.code !== "Tab") return;
   if (e.code === "Space" || e.code === "Tab") e.preventDefault();
@@ -2182,7 +2197,7 @@ function openModules(open: boolean) {
 }
 $("modules-close").addEventListener("click", () => openModules(false));
 /** Something over the room has the mouse: a panel, the decks, the help card, the module list. */
-const panelOpen = () => viewHeld || !!building?.isOpen() || you.isOpen() || character.isOpen() || !$("modules").hidden || !!lane?.isOpen() || help.isOpen() || desk.isOpen() || !!decks?.isOpen() || !!social?.isOpen() || sources.isOpen();
+const panelOpen = () => viewHeld || !!building?.isOpen() || you.isOpen() || character.isOpen() || !$("modules").hidden || !!lane?.isOpen() || help.isOpen() || desk.isOpen() || !!decks?.isOpen() || !!social?.isOpen() || sources.isOpen() || !!plugIn?.isOpen();
 /** Esc in the menu takes you back into the room; out of it, Esc steps back out of whatever is over the room, one at a time. */
 document.addEventListener("keydown", (e) => {
   if (e.code !== "Escape" || e.repeat) return;
@@ -2190,6 +2205,8 @@ document.addEventListener("keydown", (e) => {
   if (decks?.isOpen() || help.isOpen()) return;
   // the character dialog and build mode close themselves on Esc, back to wherever you were
   if (character.isOpen() || building?.isOpen()) return;
+  // the sound card picker, open over Plug in, closes alone
+  if (plugIn?.isOpen()) return e.target instanceof Element && e.target.closest(".qs-card") ? undefined : plugIn.toggle(false);
   if (phase === "menu" && here && !$("door-room").hidden && !waiting()) return play();
   if (phase !== "play") return;
   if (social?.isOpen()) return void social.open(false);
@@ -2217,16 +2234,24 @@ document.addEventListener("pointerlockchange", () => {
 /** In the room without the mouse (back from another tab): a quiet word, not the menu. */
 const away = () => phase === "play" && !locked() && !panelOpen() && matchMedia("(pointer: fine)").matches;
 // a MIDI keyboard plays wherever you sit, note for note (the kit takes its notes as the home row's drums, in order)
-void startMidi({
-  on(note, vel) {
-    const s = spotOf(jam, jam.me.seat);
-    if (!s || phase !== "play") return;
-    const n = keyNote(jam, project, s.kind === "drums" ? DRUM_KEYS[note % DRUM_KEYS.length] : "KeyA", 0);
-    if (n) noteOn(`midi:${note}`, s.kind === "drums" ? n : { track: n.track, midi: note }, vel);
-  },
-  off(note) { noteOff(`midi:${note}`); },
-  panic: releaseAll, bend(x) { overlay.wheels.midi(x); }, cc(n, v) { if (n === 1) overlay.wheels.mod = v; }, devices() {},
-});
+let midiNames: string[] | null = null, midiHeardAt = 0, midiStop: (() => void) | null = null;
+/** Listen to every MIDI input there is, now and as they come; again when Plug in asks (the browser said no the first time). */
+async function hookMidi() {
+  midiStop?.();
+  midiStop = await startMidi({
+    on(note, vel) {
+      midiHeardAt = performance.now();
+      const s = spotOf(jam, jam.me.seat);
+      if (!s || phase !== "play") return;
+      const n = keyNote(jam, project, s.kind === "drums" ? DRUM_KEYS[note % DRUM_KEYS.length] : "KeyA", 0);
+      if (n) noteOn(`midi:${note}`, s.kind === "drums" ? n : { track: n.track, midi: note }, vel);
+    },
+    off(note) { noteOff(`midi:${note}`); },
+    panic: releaseAll, bend(x) { overlay.wheels.midi(x); }, cc(n, v) { midiHeardAt = performance.now(); if (n === 1) overlay.wheels.mod = v; }, devices(names) { midiNames = names; },
+  });
+  if (!midiStop) midiNames = null;
+}
+void hookMidi();
 
 // ---- a party's join link (#5963): the owner's live party, asked every few seconds; a scene switch walks everyone over ----
 const partyOwner = here ? partyFrom(location.search) : null;
@@ -2475,6 +2500,28 @@ const videoPanel = here ? mountVideoPanel({
   toggle: playPauseVideo,
   onToggle: (open) => { if (open) { releaseAll(); keys.clear(); document.exitPointerLock?.(); } },
 }) : null;
+if (here) {
+  const source = (what: Plug) => (what === "mic" ? "vocal" : what === "guitar" ? "guitar" : "aux");
+  const now = (): Plug | null => (myGuitar === null ? null : myAux ? (auxFrom === "tab" ? "tab" : "line") : myInput);
+  plugIn = mountPlugIn({
+    now,
+    async plug(what) {
+      flash = { text: "", until: 0 };
+      await liveInput.plug(source(what), what === "tab" ? "tab" : what === "line" ? "card" : undefined);
+      return now() === what ? null : flash.text || "That didn't go in";
+    },
+    unplug: () => (myGuitar === null ? Promise.resolve() : guitar()),
+    level: liveInput.level, monitor: liveInput.monitor,
+    tune: (what) => say(sources.open(source(what))),
+    card: openSoundCard,
+    midi: () => ({ names: midiNames, heardAt: midiHeardAt, plays: spotOf(jam, jam.me.seat)?.label ?? null }),
+    findMidi: hookMidi,
+    onToggle: (open) => { if (open) { releaseAll(); keys.clear(); document.exitPointerLock?.(); } else if (phase === "play") lock(); },
+  });
+  qs.slot("faces").prepend(plugIn.button);
+  addCommands([buttonCommand("#plug-open", { group: "Studio", name: "studio_plug_in", title: "Plug in: a mic, a guitar, a tab's sound, MIDI", description: "Open or close Plug in: add an audio source, tap into another tab's sound, or hook up MIDI gear." })]);
+  setInterval(() => plugIn?.draw(), 500); // I and the seat's own buttons plug in too: the button in the bar follows
+}
 /** The join's checklist (../join-flow.ts, #7531): what it ticked for this room goes in through the Add path, once you're in and the room is live. */
 function addPicked() {
   if (!here || phase !== "play" || status.state !== "online") return;
@@ -2496,9 +2543,9 @@ function addCardOnce() {
     addCard.show();
   });
 }
-if (here && peopleBtn) curated = curateStudio({ shell: qs, add: () => addPanel?.toggle(true), room: [$("sources-open"), $("desk-open"), decksBtn, states.button], plug: (input) => void guitar(input), take: takeBar.el, seat: $("seat"), main: $("source-near"), people: peopleBtn, heard: $("heard") });
+if (here && peopleBtn) curated = curateStudio({ shell: qs, add: () => addPanel?.toggle(true), room: [$("sources-open"), $("desk-open"), decksBtn, states.button], take: takeBar.el, seat: $("seat"), main: $("source-near"), people: peopleBtn, heard: $("heard") });
 
-function menu() { if (phase !== "play") seatBar.sync(false); states.button.hidden = phase !== "play" || !here; social?.show(phase === "play"); tune.show(!!here && phase === "play"); decksBtn.hidden = phase !== "play"; way.fold(phase === "play"); $("menu").hidden = phase === "play" || sweeping || states.paused; door(); people(); invites(); if (phase === "menu") void refreshHub(); }
+function menu() { if (phase !== "play") seatBar.sync(false); states.button.hidden = phase !== "play" || !here; social?.show(phase === "play"); if (plugIn) { plugIn.button.hidden = phase !== "play"; if (phase !== "play") plugIn.toggle(false); } tune.show(!!here && phase === "play"); decksBtn.hidden = phase !== "play"; way.fold(phase === "play"); $("menu").hidden = phase === "play" || sweeping || states.paused; door(); people(); invites(); if (phase === "menu") void refreshHub(); }
 /** The room has a password and turned this page away for it (world.ts locked): the entry panel asks for it. */
 function gated() { return !!here && status.state === "full" && (status.full === "code" || status.full === "tries"); }
 /** Enter with the password typed: kept in this browser for this room (net.ts saveCode), and the page knocks again with it. */
@@ -2937,6 +2984,8 @@ const harness = {
   settings: (to?: "open") => { if (to) tabs.go("tab-setup"); return settings?.state() ?? null; },
   /** Build the room (build-mode.ts): "open" it, or with nothing read it: the step it's on, the plan as picked, what's locked in. */
   build: async (to?: "open") => { if (to) await openBuild(); return building?.state() ?? null; },
+  /** Plug in (plug-in.ts): what's in, what it says and the MIDI gear it lists; with an argument, "open" or "close" it first. */
+  plugIn: (to?: "open" | "close") => { if (to) plugIn?.toggle(to === "open"); return plugIn?.state() ?? null; },
   /** The You menu (../you-menu.ts): open it on a section, close it, or with nothing just read it. */
   you: (to?: Section | "close") => { if (to === "close") you.close(); else if (to) you.open(to); return you.state(); },
   studio: (id?: string) => ({ ...(id ? moveStudio(id) : {}), here: pick, sesh: project.studio ?? null, lead: iLead(), owner: owner(), studios: studios().map((x) => x.id), moving: movingTo }),

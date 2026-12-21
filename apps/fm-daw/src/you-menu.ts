@@ -1,7 +1,7 @@
 // The You menu (#7385): one chip in the top-right corner of every Qollab Studio page, your initial and your show name,
 // which opens your own settings in five sections, each titled by its own name: Sound, Controls, Look, Character and
-// Plug in. What is the same on every page is drawn here (light or dark, the font, your show name); a page adds its own
-// (the jam room's levels and people, its keys card, its graphics, its instrument) with `add`. The room's setup is not
+// Interests. What is the same on every page is drawn here (light or dark, the font, your show name); a page adds its own
+// (the jam room's levels and people, its keys card, its graphics) with `add`. The room's setup is not
 // yours alone, so it stays in the room's own Room box. Your choices are kept by you-keep.ts, on your account when
 // signed in. Drawn once a page: mountWay puts the chip beside the room pill.
 import { eqosys } from "@rustybuns/util/eqosys";
@@ -15,17 +15,16 @@ import { addCommands } from "@rustybuns/util/commands";
 import { POWERS, POWER_WORDS } from "./power.ts";
 import { FONTS, showName, SHOW_MAX, SHOW_MIN, THEMES, typedShow, type Theme } from "./you.ts";
 
-export const SECTIONS = ["sound", "controls", "look", "character", "interests", "plug"] as const;
+export const SECTIONS = ["sound", "controls", "look", "character", "interests"] as const;
 export type Section = (typeof SECTIONS)[number];
-const NAMES: Record<Section, string> = { sound: "Sound", controls: "Controls", look: "Look", character: "Character", interests: "Interests", plug: "Plug in" };
-// lucide (ISC): volume-2, gamepad-2, sun-moon, user-round, heart, plug
+const NAMES: Record<Section, string> = { sound: "Sound", controls: "Controls", look: "Look", character: "Character", interests: "Interests" };
+// lucide (ISC): volume-2, gamepad-2, sun-moon, user-round, heart
 const ICONS: Record<Section, string> = {
   sound: '<path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6A1.4 1.4 0 0 1 5.4 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.4 18.4a9 9 0 0 0 0-12.8"/>',
   controls: '<path d="M6 11h4M8 9v4M15 12h.01M18 10h.01"/><path d="M17.3 5H6.7a4 4 0 0 0-4 3.6l-.7 6.4a3 3 0 0 0 5.4 2.1L9 15h6l1.6 2.1a3 3 0 0 0 5.4-2.1l-.7-6.4A4 4 0 0 0 17.3 5z"/>',
   look: '<path d="M12 8a2.8 2.8 0 0 0 4 4 4 4 0 1 1-4-4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4"/>',
   character: '<circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/>',
   interests: '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
-  plug: '<path d="M12 22v-5M9 8V2M15 8V2M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8z"/>',
 };
 /** What a section says while the page has added nothing to it. */
 const EMPTY: Record<Section, string> = {
@@ -34,7 +33,6 @@ const EMPTY: Record<Section, string> = {
   look: "",
   character: "",
   interests: "",
-  plug: "Plug in a guitar, a mic or a keyboard inside a room.",
 };
 const THEME_WORDS: Record<Theme, string> = { system: "System", light: "Light", dark: "Dark" };
 const CHEVRON = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>`;
@@ -100,7 +98,7 @@ export interface You {
   add(section: Section, ...kids: (HTMLElement | Act)[]): void;
   /** Called with true on opening, false on closing (the jam room lets go of the mouse). */
   onToggle(f: (open: boolean) => void): void;
-  /** Redraw the rows' lines (Plug in's says Unplug once plugged). */
+  /** Redraw the rows' lines (a page's own may have changed). */
   render(): void;
   /** For the harness: open, the section, the sections there are, your show name and the choices as they stand. */
   state(): { open: boolean; section: Section; show: string; theme: Theme; font: string; music: number; crowd: number };

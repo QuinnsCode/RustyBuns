@@ -108,7 +108,7 @@ async function wayIn(tab: Awaited<ReturnType<typeof openTab>>, w: number, h: num
   // the You chip mounts on its own after the entry panel: a page that loads fast gets here before it does
   await until(tab, `!!document.getElementById("qs-you")`, "the You chip", 30_000);
   await page(`(document.getElementById("qs-you").click(), 1)`);
-  expect(await page<string[]>(`[...document.querySelectorAll("#qs-you-panel .tab")].map((t) => t.title)`)).toEqual(["Sound", "Controls", "Look", "Character", "Interests", "Plug in"]);
+  expect(await page<string[]>(`[...document.querySelectorAll("#qs-you-panel .tab")].map((t) => t.title)`)).toEqual(["Sound", "Controls", "Look", "Character", "Interests"]);
   const you = await box("qs-you-panel");
   expect(you.x).toBeGreaterThanOrEqual(0);
   expect(you.x + you.w).toBeLessThanOrEqual(w);

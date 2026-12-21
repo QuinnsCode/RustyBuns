@@ -1,5 +1,5 @@
 // The studio screen, curated (#7512, src/studio/curate.ts), in headless Chrome at a phone's, a tablet's and a laptop's
-// size: walking, only the logo menu, the people button and the You chip are there to press; the logo opens one panel
+// size: walking, only the logo menu, Plug in, the people button and the You chip are there to press; the logo opens one panel
 // with the apps as candy bars and Keep that in it; sat at the keys, the dock rises with the instrument's own button
 // and Keep that; stood up, it goes. Nothing runs off the side at any size.
 import { expect, setDefaultTimeout, test } from "bun:test";
@@ -30,10 +30,10 @@ for (const [name, w, h] of [["phone", 390, 844], ["tablet", 820, 1180], ["laptop
       await page(`document.getElementById("play").click()`);
       await until(tab, `qjam.state().you.seat === "keys"`, "sat at the keys", 60_000);
 
-      // walking: the logo, the people, You, and one prompt
+      // walking: the logo, Plug in, the people, You, and one prompt
       await page(`qjam.stand()`);
       await until(tab, `qjam.state().you.seat === null && qjam.screen().docked === false`, "on your feet");
-      expect((await page<string[]>(PRESSABLE)).sort()).toEqual(["logo", "people", "you"]);
+      expect((await page<string[]>(PRESSABLE)).sort()).toEqual(["Plug in", "logo", "people", "you"]);
       expect(await page<boolean>(`document.getElementById("keystrip").hidden`), "the key strip had its visit").toBe(true);
       expect(await page<boolean>(WIDE)).toBe(true);
 

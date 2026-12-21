@@ -1885,9 +1885,23 @@ While the jam room works out who you are, the card already shows the panel you a
 
 </details>
 
+### Plug in: add a sound, tap into one, or hook up MIDI
+
+In a Qollab Studio room, the top bar has a **Plug in** button. It opens one panel with three choices. **Add an audio source** puts in your mic, your guitar or a line in. **Tap into a sound** takes the sound of another browser tab. **Hook up MIDI** lists the MIDI gear connected to your computer and says which instrument it plays.
+
+<details><summary>More</summary>
+
+- One sound goes in at a time. A new one takes the place of the one that is in. MIDI works at the same time as a sound.
+- When a sound is in, the button is gold. The top of the panel shows its level, **Hear myself**, its settings and **Unplug**.
+- **Choose the input and jack** opens the sound card picker. The mic, the guitar and the line in all use that choice.
+- If something does not go in, the panel says why. A browser that cannot share a tab's sound or has no MIDI says so too.
+- The code is `apps/fm-daw/src/studio/plug-in.ts`. `test/plug-in-journey.test.ts` plugs each one in at three screen sizes.
+
+</details>
+
 ### Your own settings in one You menu, on your account
 
-Every Qollab Studio page with the top bar has one chip in the top-right corner: your initial and a short show name. Press it to open your own settings in six sections: Sound, Controls, Look, Character, Interests and Plug in. Each section has its own name as its title. The pause menu in the jam room has one **You** entry for it. The room's setup (studio, speakers, tops, password) is the owner's alone. It stays in the room's **Room** box.
+Every Qollab Studio page with the top bar has one chip in the top-right corner: your initial and a short show name. Press it to open your own settings in five sections: Sound, Controls, Look, Character and Interests. Each section has its own name as its title. The pause menu in the jam room has one **You** entry for it. The room's setup (studio, speakers, tops, password) is the owner's alone. It stays in the room's **Room** box.
 
 <details><summary>More</summary>
 

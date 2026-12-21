@@ -32,8 +32,6 @@ export interface CurateParts {
   shell: Shell;
   /** This room's tools for "In this room": Sources, the mixer, the decks, Pause (their own buttons, moved in). */
   room: HTMLElement[];
-  /** Plug in (or pull out) your mic or guitar: the menu's tiles while there's no dock. */
-  plug: (input: "mic" | "guitar") => void;
   /** Open the Add panel (add-panel.ts): the one Add entry, first in "In this room". */
   add: () => void;
   /** Keep that and Record (jam-take-bar.ts). */
@@ -68,11 +66,10 @@ export function curateStudio(p: CurateParts) {
     return b;
   };
   const addTile = tile("add", "Add", "plus", p.add);
-  const mic = tile("mic", "Mic", "mic", () => p.plug("mic")), guitar = tile("guitar", "Guitar", "guitar", () => p.plug("guitar"));
   // an icon-only button (the pause button) gets its name under the icon, like the rest
   for (const e of p.room) if (!e.textContent?.trim()) e.append(Object.assign(document.createElement("span"), { textContent: e.getAttribute("aria-label") ?? "" }));
   for (const e of p.room) { e.classList.add("qs-tile"); e.addEventListener("click", () => menu.open(false)); }
-  tiles.append(addTile, ...p.room, mic, guitar);
+  tiles.append(addTile, ...p.room);
   roomSec.append(tiles);
   const jamSec = menu.section("This jam", "qs-pm-jam");
   jamSec.append(p.take);
@@ -111,7 +108,6 @@ export function curateStudio(p: CurateParts) {
       }
       if (want) label.textContent = n.seat ?? "";
       label.hidden = !n.seat;
-      mic.hidden = guitar.hidden = want;
       jamSec.hidden = want;
       const t = p.heard.textContent ?? "";
       if (t !== heardText) { heardText = t; heardAt = now; }
