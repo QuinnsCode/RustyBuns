@@ -398,7 +398,12 @@ interface Foot { tip: number; home: THREE.Vector3; planted: THREE.Vector3; from:
    * units) lies past the toe's joint: what the foot rolls over. */
   back: number; nose: number;
   /** The leg's joints, hip down, that turn for this foot alone: what `closeLegs` bends to put it exactly on its spot. */
-  chain: number[] }
+  chain: number[];
+  /** A leg with no joint of its own (the rig hangs its ankle straight off the body): from the top of the leg to its toe, at rest,
+   *  and from the joint the rig hangs it on up to there. In the open world it swings from there in one piece, as an elephant's does (#8254); null for a leg that bends. */
+  peg: THREE.Vector3 | null; top: THREE.Vector3;
+  /** Where a peg leg's toe is to be this frame (model units): the solver isn't asked for it, or it would bend the back to help. */
+  spot: THREE.Vector3 }
 
 /** The hit's twist spring: stiffness (a swing of about 0.6 s), damping ratio, and the kick a full blow gives it (it peaks
  * near 0.55 of a turn unit about 0.12 s on, swings about 0.2 the other way by 0.45 s, and is under 0.05 by 0.9 s). */
@@ -677,6 +682,9 @@ const PACE_HOLD = 0.08;
 const FOLLOW = { walk: 40, fly: 90 } as const;
 /** How far (of the height) a leg's last bone may stretch to keep its foot down. */
 const GIVES = 0.08;
+/** A leg that swings in one piece (`Foot.peg`): how far to each side of upright (radians), as an elephant's in Muybridge's
+ *  plate 733; how much of that its foot tips with it; and how far (of the height) its ankle may leave where the rig hangs it. */
+const PEG = { swing: 0.42, foot: 0.3, gives: 0.3 } as const;
 /** The quickest stride (seconds) of a beast a metre tall, by the square root of its height, and the shortest and longest that
  *  gives: a hare strides about four times a second flat out, a horse a little over two. Going faster than its legs hold the
  *  ground for, it flies further between steps, up to `air` of the stride, rather than scurrying a step every few frames. */
@@ -1012,7 +1020,9 @@ export class Puppet {
       const chain: number[] = [];
       for (let j = rig.parents[ankle < 0 ? tip : ankle]!; j > 0 && !others(tip).has(j); j = rig.parents[j]!) chain.unshift(j);
       const heel = ankle < 0 ? new THREE.Vector3() : new THREE.Vector3(rig.joints[a * 3]! - x, rig.joints[a * 3 + 1]! - rig.joints[tip * 3 + 1]!, rig.joints[a * 3 + 2]! - z);
-      return { tip, home, planted: new THREE.Vector3(), from: new THREE.Vector3(), to: new THREE.Vector3(), t: 1, swing: SWING, hip, reach, fore: 0, aft: 0, ankle, heel, place: 0, ahead: 0, short: false, roll: 0, back: heel.x > 0 ? 1 : -1, nose: ankle < 0 ? 0 : noseOf(tip, ankle, heel.x > 0 ? -1 : 1), chain };
+      const on = rig.parents[ankle < 0 ? tip : ankle]!, joint = (j: number) => new THREE.Vector3().fromArray(rig.joints, j * 3);
+      const peg = chain.length || on < 0 ? null : joint(tip).sub(hip).setX(0), socket = on < 0 ? hip.clone() : hip.clone().setX(x).sub(joint(on));
+      return { tip, home, planted: new THREE.Vector3(), from: new THREE.Vector3(), to: new THREE.Vector3(), t: 1, swing: SWING, hip, reach, fore: 0, aft: 0, ankle, heel, place: 0, ahead: 0, short: false, roll: 0, back: heel.x > 0 ? 1 : -1, nose: ankle < 0 ? 0 : noseOf(tip, ankle, heel.x > 0 ? -1 : 1), chain, peg, top: socket, spot: new THREE.Vector3() };
     });
     // each foot's place in the footfall: the front pair is the two furthest forward (some rigs stand the front feet behind
     // the root), the side is which way off the middle it stands
@@ -1465,14 +1475,20 @@ export class Puppet {
         // is the solver's, measured at load (#7222): the bones' straight length alone let a stance plant feet past their
         // reach, and the legs dragged them. On four feet (or a hop) a leg with less room than the rest, a hare's short
         // fronts, keeps the same clock but swings longer and stands shorter, up to `AIR_MAX` of the cycle.
-        const flat = (q: Foot) => 2 * Math.sqrt(Math.max(0, (LEG_FLAT * q.reach) ** 2 - q.hip.y ** 2)) * s;
+        // walking there, the hips ride as low as the gait's crouch and half its sink take them: from its rest height a
+        // straight-legged front reached no ground at all, and only pattered (#8254)
+        const low = this.footing ? (walking * G.crouch + G.sink / 2) * h : 0;
+        const flat = (q: Foot) => 2 * Math.sqrt(Math.max(0, (LEG_FLAT * q.reach) ** 2 - (q.hip.y - low) ** 2)) * s;
         // in the open world the room is no more than the bones' length gives either: the solver, asked at rest, leans
         // the body to help. Ahead, the leg must reach the ankle of a flat foot; behind, the foot rolls onto its toe
-        const room = (q: Foot) => { const at = flat(q) / 2 / s, lead = Math.sqrt(Math.max(0, (LEG_FLAT * (q.reach - q.heel.length())) ** 2 - (q.hip.y - q.heel.y) ** 2)); return this.footing ? { fore: Math.max(0, Math.min(q.fore, q.hip.x + lead - q.home.x - q.heel.x)), aft: Math.max(0, Math.min(q.aft, q.home.x - q.hip.x + at)) } : q; };
+        const room = (q: Foot) => { if (this.footing && q.peg) { const d = Math.min(q.hip.y * Math.tan(PEG.swing), PEG.gives * 0.8 * h); return { fore: d, aft: d }; } const at = flat(q) / 2 / s, lead = Math.sqrt(Math.max(0, (LEG_FLAT * (q.reach - q.heel.length())) ** 2 - (q.hip.y - low - q.heel.y) ** 2)); return this.footing ? { fore: Math.max(0, Math.min(q.fore, q.hip.x + lead - q.home.x - q.heel.x)), aft: Math.max(0, Math.min(q.aft, q.home.x - q.hip.x + at)) } : q; };
         const hold = (q: Foot) => { const { fore, aft } = room(q); return Math.min(flat(q), HOLD_USE * (fore + aft) * s); };
         const quick = this.footing ? speed * Math.max(STRIDE_TIME.least, Math.min(STRIDE_TIME.most, STRIDE_TIME.tall * Math.sqrt(tall))) : 0, fly = this.footing ? STRIDE_TIME.air : AIR_MAX;
+        // walking or trotting there, a short leg shortens the stride rather than hang in the air: an elephant's feet are
+        // down about 0.7 of the time and a dog's 0.65 (Muybridge's plates 733 and 704), and never all off at once (#8254)
+        const airy = this.footing && (this.paced === "walk" || this.paced === "trot") ? air : AIR_MAX;
         const share = four || hop || quick * (1 - air) > Math.min(...this.feet.map(hold));
-        const longest = Math.min(...this.feet.map((q) => (share ? Math.min(flat(q) / (1 - air), hold(q) / (1 - AIR_MAX)) : hold(q) / (1 - air))));
+        const longest = Math.min(...this.feet.map((q) => (share ? Math.min(flat(q) / (1 - air), hold(q) / (1 - airy)) : hold(q) / (1 - air))));
         const span = Math.max((share ? SPAN_MIN : SET_SPAN_MIN) * stride, Math.min(2.2 * stride, longest), quick), was = this.cycle;
         // which way the walk goes against the heading: going ahead a foot lands toward its `fore`, backing up its `aft`
         const fwd = (f.vel.x * Math.cos(f.yaw) + f.vel.z * Math.sin(f.yaw)) / Math.max(speed, 1e-6);
@@ -1642,6 +1658,7 @@ export class Puppet {
       if (this.footing) this.gq.multiply(this.tilt);   // flat on the slope, not on the level
       this.tmp2.set(0, 0, 0).applyMatrix4(this.inv);
       for (const ft of this.feet) {
+        if (this.pegged(ft, rx, ry)) continue;
         const goal = ft.ankle >= 0 ? this.ik.goalPosition(ft.tip) : null;
         if (!goal) continue;
         ft.roll = this.toe(ft, goal, rx, ry);
@@ -1866,13 +1883,14 @@ export class Puppet {
     const [ground, at, inv] = this.fq, [end, y] = this.fv, h = this.beast.sheet.height, bones = this.bones, parents = this.ik.parents;
     this.inner.getWorldQuaternion(ground).invert().multiply(this.gq);
     for (const ft of this.feet) {
-      const last = ft.ankle < 0 ? ft.tip : ft.ankle, goal = this.ik.goalPosition(last);
+      const last = ft.ankle < 0 ? ft.tip : ft.ankle, goal = ft.peg ? ft.spot.toArray() : this.ik.goalPosition(last);
       if (!goal) continue;
       // where the leg hangs from: down the body from the root
       const over: number[] = [];
       for (let j = parents[ft.chain[0] ?? last]!; j >= 0; j = parents[j]!) over.unshift(j);
       const base = this.tmp.set(0, 0, 0), baseQ = this.q.identity();
       for (const j of over) { base.add(this.tmp2.copy(bones[j]!.position).applyQuaternion(baseQ)); baseQ.multiply(bones[j]!.quaternion); }
+      if (ft.peg) { this.swingPeg(ft, ft.peg, last, base, baseQ, ground); continue; }
       for (let step = 0; step < 4; step++) {
         const pos = this.legAt;
         end.copy(base); at.copy(baseQ);
@@ -1904,6 +1922,31 @@ export class Puppet {
       bones[ft.ankle]!.quaternion.copy(at.invert()).multiply(ground).multiply(inv.setFromAxisAngle(ACROSS, ft.roll));
       bones[ft.tip]!.position.copy(ft.heel).negate(); bones[ft.tip]!.quaternion.identity();
     }
+  }
+  /** Keep a peg leg's goal for `swingPeg` and rest the solver's own under the body. False for a leg that bends. */
+  private pegged(ft: Foot, rx: number, ry: number) {
+    if (!this.footing || !ft.peg) return false;
+    ft.spot.fromArray(this.ik.goalPosition(ft.tip)!);
+    ft.roll = ft.t < 1 ? ft.back * TOE_DOWN * arc(ft.t) : 0;
+    const x = ft.home.x + rx, y = ft.home.y + ry, z = ft.home.z;
+    this.ik.moveGoal(ft.tip, x, y, z);
+    if (ft.ankle >= 0) this.ik.moveGoal(ft.ankle, x + ft.heel.x, y + ft.heel.y, z + ft.heel.z);
+    return true;
+  }
+  /** Swing a leg with no joint of its own about the joint it hangs on, so its toe is on its spot: the ankle goes round as
+   *  if on a straight thigh, and the foot tips a little with it. */
+  private swingPeg(ft: Foot, peg: THREE.Vector3, last: number, base: THREE.Vector3, baseQ: THREE.Quaternion, ground: THREE.Quaternion) {
+    const [, turn, back] = this.fq, [from, to] = this.fv, bone = this.bones[last]!, most = PEG.gives * this.beast.sheet.height;
+    from.copy(peg).applyQuaternion(ground).normalize(); to.copy(ft.top).applyQuaternion(baseQ).add(base).negate().add(ft.spot).normalize();
+    turn.setFromUnitVectors(from, to).slerp(back.identity(), 1 - PEG.foot).multiply(ground);
+    if (ft.ankle >= 0) turn.multiply(back.setFromAxisAngle(ACROSS, ft.roll));
+    back.copy(baseQ).invert();
+    to.copy(ft.ankle >= 0 ? ft.heel : from.set(0, 0, 0)).applyQuaternion(turn).add(ft.spot).sub(base).applyQuaternion(back).sub(bone.position);
+    ft.short ||= ft.t >= 1 && to.length() > most;
+    bone.position.add(to.clampLength(0, most));
+    if (ft.ankle < 0) return;
+    bone.quaternion.copy(back).multiply(turn);
+    this.bones[ft.tip]!.position.copy(ft.heel).negate(); this.bones[ft.tip]!.quaternion.identity();
   }
   private readonly legAt: THREE.Vector3[] = [];
 
