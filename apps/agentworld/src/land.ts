@@ -58,6 +58,17 @@ export function pose(m: Mover, t: number) {
   return { x, y: y + (m.bob ?? 0) * Math.sin(w), z, yaw, turn: (m.spin ?? 0) * k + (m.swing ?? 0) * beat, scale: 1 + (m.pulse ?? 0) * Math.sin(w) };
 }
 
+/** Whether a ride's mover came within reach of its stop at any time from `from` to `to` seconds, not only at the ends: a
+ *  slow device's frames can be further apart than the moment a train is at its platform. */
+export function cameBy(m: Mover, ride: Ride, from: number, to: number): boolean {
+  // One lap back is every spot it passes.
+  for (let t = to, end = Math.max(from, to - (m.s ?? 20)); ; t = Math.max(end, t - 1 / 30)) {
+    const p = pose(m, t);
+    if (Math.hypot(p.x - ride.x, p.z - ride.z) <= ride.r) return true;
+    if (t <= end) return false;
+  }
+}
+
 const Spot = obj({ x: num(-PLOT / 2, PLOT / 2), y: num(0, 120), z: num(-PLOT / 2, PLOT / 2) });
 /** The air over a plot: the sky's two colours, fog, the sun and the sky's fill, how much lights bloom, what falls or
  *  floats there, where chimneys smoke and whether cars fly. */

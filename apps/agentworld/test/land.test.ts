@@ -1,6 +1,6 @@
 // What a world's frame says its land is: kept only when it is well formed and stays on its own plot.
 import { describe, expect, test } from "bun:test";
-import { DAY, landFrom, PLOT, pose, walkable, WALLS } from "../src/land.ts";
+import { cameBy, DAY, landFrom, PLOT, pose, walkable, WALLS } from "../src/land.ts";
 
 const triangle = (x: number) => ({ p: [x, 0, 0, x + 1, 0, 0, x, 1, 0], c: "#3f7a3a" });
 const copyAt = (x: number, big = 1) => [big, 0, 0, 0, 0, big, 0, 0, 0, 0, big, 0, x, 0, 0, 1];
@@ -69,6 +69,18 @@ describe("what moves on a land", () => {
     expect([said(on)?.hop, said(on)?.chimes?.length]).toEqual([3, 1]);
     expect(landFrom({ parts: [triangle(0)], hop: 99, chimes: [{ x: PLOT, z: 0, r: 10, f: 660 }] })).toEqual({ parts: [triangle(0)] });
   });
+});
+
+describe("a train that comes by its stop", () => {
+  // Out from the stop and back in 10 s: within 6 of it for the first and last half second of each lap.
+  const train = { at: [0, 0, 0], path: [-60, 10, 0, 60, 10, 0], s: 10 }, stop = { a: 0, x: -60, z: 0, r: 6 };
+  test.each([
+    ["between two frames 2 s apart, away from the stop at both", 9, 11, true],
+    ["just now, on your first frame at the stop", 10, 10, true],
+    ["a lap or more ago, after a hidden tab", 3, 9000, true],
+    ["not in this frame", 4, 4.1, false],
+    ["before you stood there", 11, 11, false],
+  ] as const)("%s", (_, from, to, came) => expect(cameBy(train, stop, from, to)).toBe(came));
 });
 
 describe("a plot's walls", () => {

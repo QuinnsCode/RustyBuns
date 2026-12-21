@@ -373,7 +373,7 @@ and whose lands are read. Signed out, the locked tile is the way to sign in.
   coaster, whales and hammers move there too; any world can use it. `bounce(h)` makes walkers hop (the Moon Garden,
   the Space Vortex), `chime(x, z, { note })` rings as you walk near (the Crystal Caverns), and `ride(o, { x, z, r, h })`
   is a stop: stand there still and what `move` carries picks you up as it comes by (the Cloud Railway's last
-  carriage, on its roof), until you step. `agentGalaxy.state().riding` says whether you are on.
+  carriage, on its roof), until you step. It counts what passed since the last frame, so a slow device never misses it. `agentGalaxy.state().riding` says whether you are on.
 - **Room for a wonder.** A plot is 200 units square, plus 12 units of overhang and 250 up (`land.ts`), and every
   wonder fits: the dragon's loop and the coaster stay within 90 of the middle. Something that truly needed more
   (a railway running between two plots) would be a wonder standing on 2 by 2 cells, its land read once and placed
