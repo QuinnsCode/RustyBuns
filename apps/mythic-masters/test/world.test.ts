@@ -10,7 +10,7 @@ import type { Gait } from "../src/world/world.ts";
 import { lightFire, POIS, shelterAt, SHELTER_R } from "../src/world/poi.ts";
 import { BOSS_EVERY, CATCH_FAR, CATCH_NEAR, DARK_LEN, darkSounds, HUSH_R, GAP, HOUSES, LANTERN_OUT, SWEEP, glow, lantern, lightsNear, nightOf, safePaths, stalk, toSafety } from "../src/world/night.ts";
 import { DAY } from "../src/world/nature.ts";
-import { arenaOf, groundFrom, buildWorld, CELL, cell, COLS, detailAt, dry, explore, explored, heightAt, meet, NIGHT_MEET_R, newSeen, openRegions, opensRoadTo, OWNER, refine, ROWS, spawn, STEP, walk, wildsNear, type WalkEvent, type Walker } from "../src/world/world.ts";
+import { arenaOf, groundFrom, buildWorld, CELL, cell, COLS, detailAt, dry, explore, explored, heightAt, meet, NIGHT_MEET_R, newSeen, openRegions, opensRoadTo, OWNER, refine, ROWS, scattered, spawn, STEP, walk, wildsNear, type WalkEvent, type Walker } from "../src/world/world.ts";
 
 /** The world with every region's fine ground in, as it stands once you have walked everywhere. */
 function fullWorld() {
@@ -169,6 +169,15 @@ describe("night (#3773)", () => {
     expect(cabins.map((p) => p.k)).toEqual([2, 4, 6]);
     expect(shelterAt(j, { x: cabins[0]!.x + 5, z: cabins[0]!.z })?.id).toBe(cabins[0]!.id);
     expect(shelterAt(j, { x: arena.x, z: arena.z + 10 })?.id).toBe("arena:1");
+  });
+
+  test("a night fight in a crowd ends in a walk, not in the next fight: the noise sends the others off (#8259)", () => {
+    const me = { x: 0, z: 0 } as Walker, at = (den: string, x: number) => ({ den, id: "yule-cat", region: 1, level: 5, x, z: 0, heading: 0 });
+    const wilds = [at("1,1", 2), at("1,2", 6), at("2,1", 8), at("9,9", 90), at("hunt:first", 20)];
+    const first = meet(me, wilds, new Set(), NIGHT_MEET_R)!, quiet = new Set(scattered(me, wilds, first.den));
+    expect(first.den).toBe("1,1");
+    expect(meet(me, wilds, quiet, NIGHT_MEET_R)).toBeUndefined(); // it was "1,2", half a second later, without a step taken
+    expect([...quiet].toSorted()).toEqual(["1,1", "1,2", "2,1"]);  // one far off still roams, and a contract's creature stays at its lair
   });
 });
 
