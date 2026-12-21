@@ -278,6 +278,10 @@ export function gag(g: Gag): Scene {
   return { id: "gag", seconds: 3, skip: false, hold: false, bars: 0, tape: g === "hurt" || g === "lastUp" ? 1 : 0, freeze: 0, lines: [[0, GAGS[g]]], label: "TAPE ?" };
 }
 
+/** Someone went over the ring's edge: the fight's end holds while they fall, and the page waits for it (#8259). `line`
+ *  has the narrator say so, in the shot and not over the page. */
+export const overEdge = (line: boolean): Scene => ({ ...gag("ringOut"), seconds: line ? 3 : 1.3, skip: true, hold: true, ...(line ? {} : { lines: [] }) });
+
 /** How long a faceoff runs. */
 export const FACEOFF = 3.4;
 /** A fight's start: `a` and `b` slide in to meet, and the camera spirals down onto `at` (between them). */
@@ -322,6 +326,12 @@ export class Director extends Base<Scene> {
     if (!this.play(gag(g))) return false;
     this.told.add(g);
     return true;
+  }
+  /** The end of a ring-out, with the narrator's line the first time you win by one. */
+  edge(won: boolean): boolean {
+    const line = won && !this.told.has("ringOut");
+    if (line) this.told.add("ringOut");
+    return this.play(overEdge(line));
   }
   /** Cuts whatever is playing (and what waits) without a word: leaving the fight or the world. */
   override cut() { super.cut(); this.eased = { bars: 0, tape: 0, freeze: 0, hud: 1, slow: 1 }; this.stage = { ...QUIET }; }

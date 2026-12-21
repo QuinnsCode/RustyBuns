@@ -16,7 +16,7 @@ import { type Bindings, keyName, loadPad, mountControls, parseSettings, volumeOf
 import { ACTIONS, actionOf, keymap, KEY, moveKeys, PRESETS } from "./binds.ts";
 import { clamp, esc } from "@rustybuns/util";
 import { field as arg, check, obj, oneOf, str } from "@rustybuns/util/guard";
-import { buildArena, crowdOf, floorOf, gradeOf, SKINS, tickArena, type Skin } from "./arena.ts";
+import { buildArena, crowdOf, floorOf, gradeOf, OUTSIDE, SKINS, tickArena, type Skin } from "./arena.ts";
 import { beastSources, forgetBeast, loadBeast, Puppet } from "./beasts.ts";
 import { DETAILS, useBaked, type Detail } from "./baked.ts";
 import { bot, type Bot } from "./bot.ts";
@@ -2030,10 +2030,17 @@ function chooser() {
   if (span.textContent !== label) { span.textContent = label; span.title = s.idea; }
 }
 
+/** The height a fighter is drawn at. The sim's ring stands over a drop; where the arena has grass out there instead,
+ *  whoever goes over lands on it and isn't seen sinking through (#8259). */
+let lawn: { of: THREE.Object3D; y: number } | null = null;
+function shownY(f: Match["f"][number]): number {
+  if (arena && lawn?.of !== arena) lawn = { of: arena, y: arena.getObjectByName(OUTSIDE)?.position.y ?? -Infinity };
+  return f.state !== "ledge" && Math.hypot(f.pos.x, f.pos.z) > ARENA.radius ? Math.max(f.pos.y, lawn?.y ?? -Infinity) : f.pos.y;
+}
 function draw(m: Match, alpha: number) {
   m.f.forEach((f, i) => {
     const g = models[i]!;
-    g.position.set(f.pos.x, f.pos.y, f.pos.z);
+    g.position.set(f.pos.x, shownY(f), f.pos.z);
     g.rotation.y = -f.yaw;
     for (const w of g.children) if (w.name === "wing") w.rotation.x = f.flying ? Math.sin(m.tick / 4) * 0.5 : 0.9 * Math.sign(w.position.z);
     // A hit flashes white for a few ticks and fades; holding the flash through the stun hid the creature's colours.
@@ -2045,7 +2052,7 @@ function draw(m: Match, alpha: number) {
     const flash = Math.max(struck, armoured ? 0.07 + 0.2 * full : holding(f) > 0 ? 0.3 : f.invuln ? (m.tick % 8 < 4 ? (f.state === "ledge" ? 0.2 : 0.12) : 0) : 0); // brighter in the lip's shadow
     const p = puppets[i];
     // a blow lands as a hot pulse in the hide, not a white wash: white on a grey hide reads as the texture failing
-    if (p) { const foe = m.f[foeOf(m, i)]!; p.square = m.over ? 0 : clamp((Math.hypot(foe.pos.x - f.pos.x, foe.pos.z - f.pos.z) - f.b.radius - foe.b.radius - 0.8) / 1.2, 0, 1); p.update(f, alpha, m.tick, foe.pos, foe.b.radius); p.flash(armoured ? (full > 0.6 ? 0xffee88 : 0xe8a020) : holding(f) > 0 ? 0xffee88 : struck > 0.01 ? 0xff6a30 : 0xffe8d0, flash); return; }
+    if (p) { const foe = m.f[foeOf(m, i)]!; p.square = m.over ? 0 : clamp((Math.hypot(foe.pos.x - f.pos.x, foe.pos.z - f.pos.z) - f.b.radius - foe.b.radius - 0.8) / 1.2, 0, 1); p.update(f, alpha, m.tick, foe.pos, foe.b.radius); if (shownY(f) > f.pos.y) p.group.position.y = shownY(f); p.flash(armoured ? (full > 0.6 ? 0xffee88 : 0xe8a020) : holding(f) > 0 ? 0xffee88 : struck > 0.01 ? 0xff6a30 : 0xffe8d0, flash); return; }
     const torso = g.children[0] as THREE.Mesh, mat = torso.material as THREE.MeshStandardMaterial;
     mat.emissive.setHex(holding(f) > 0 ? 0xffee88 : 0xffffff); mat.emissiveIntensity = flash;
   });
@@ -2081,6 +2088,11 @@ function draw(m: Match, alpha: number) {
     want.y = Math.max(want.y, CAM_FLOOR - low.pos.y * 1.5);
   }
   want.y = Math.max(want.y, CAM_FLOOR);
+  // Past saving, the shot cuts to the lip where they went, high and a step to the side, looking down at them (#8259).
+  // From further in, the lip hides the drop; from outside it, the trees round the ring do.
+  const gone = low.pos.y < FALL_CUT && fr > ARENA.radius, cutTo = gone && fallShot !== m;
+  if (gone) { const r = (ARENA.radius - 1.6) / fr, up = 3.4 + low.b.height * 0.8; want.set(low.pos.x * r - (low.pos.z / fr) * 3, up, low.pos.z * r + (low.pos.x / fr) * 3); }
+  fallShot = gone ? m : null;
   // The close camera (src/duel-camera.ts) has its own easing; the wide one still takes a giant and a fall off the ring.
   const closeUp = fightShot === "close" && camMode === "lock" && !boss && !falling;
   closeness = closeUp || closeness > 0.001 ? closeness + ((closeUp ? 1 : 0) - closeness) * (1 - Math.exp(-5 * alpha)) : 0;
@@ -2088,6 +2100,7 @@ function draw(m: Match, alpha: number) {
   const close = closeness > 0 ? duelCam.step(me, them, camera.aspect, alpha, looks.still) : null;
   if (!close) duelCam.reset();
   else if (closeness === 1) shove = { x: 0, z: 0 }; // it has kicks of its own
+  if (cutTo) { camera.position.copy(want); if (shownY(low) > low.pos.y) moveFx.dust({ x: low.pos.x, y: shownY(low), z: low.pos.z }, 14, 1.2); }
   camera.position.lerp(close ? want.lerp(inRing(close.pos), closeness) : want, close ? clamp(alpha * 6, 0, 1) * (1 - closeness) + closeness : clamp(alpha * 6, 0, 1));
   // a hit shakes the camera, hardest on the tick it lands
   shake *= Math.exp(-9 * alpha);
@@ -2102,6 +2115,7 @@ function draw(m: Match, alpha: number) {
   const aim = camMode === "side" ? 0.5 : 0.58, chest = 0.3 + tall * 0.35;
   const lookY = boss ? them.pos.y + them.b.height * GIANT_SHOT.up : me.pos.y + (them.pos.y - me.pos.y) * aim + chest;
   const look = new THREE.Vector3(me.pos.x + dx * aim, lookY, me.pos.z + dz * aim);
+  if (gone) look.set(low.pos.x, shownY(low) + low.b.height * 0.5, low.pos.z);
   camera.lookAt(close ? look.lerp(lookTo.copy(close.look), closeness) : look);
   if (close) camera.rotateZ(close.roll * closeness);
   duelLook?.update(camera, me.pos, them.pos, tall, alpha);
@@ -2131,6 +2145,9 @@ const GIANT_SHOT = { back: 1.3, eye: 1.2, up: 0.55 } as const;
 let sideLine = 0, sideOf: Match | null = null;
 /** The lowest the fight camera stands: over the ring's top (y 0), and higher by about the drop of a body below it. */
 const CAM_FLOOR = 1.2;
+/** A body this far below the ring's top isn't coming back; and the match whose fall is being shown. */
+const FALL_CUT = -1.2;
+let fallShot: Match | null = null;
 
 /** A fight is over: a keeper's or a mythic's end, a bind or the whole line-up down holds still on a freeze frame
  * first, then the result. */
@@ -2141,7 +2158,7 @@ function ended(m: Match, bound = false) {
   const big = !!t && (bound || wiped || (won && (t.kind === "keeper" || t.kind === "mythic")));
   if (!big) {
     const ko = m.events.find((e) => e.kind === "ko");
-    if (t && won && ko?.kind === "ko" && ko.how === "ring-out") director.gag("ringOut");
+    if (t && ko?.kind === "ko" && ko.how === "ring-out" && director.edge(won)) { pending = { m, bound }; return; }
     finish(m, bound); return;
   }
   // The first of its kind the totem binds is the moment you find out what it was (src/casefile.ts).
