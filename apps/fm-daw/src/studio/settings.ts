@@ -2,7 +2,7 @@
 // Stage Builder's build for the studio, speakers and tops, #6053; the room's password), and with no event the desert
 // gathering: nobody picks it at the door. Who can come in (anyone with the link, or with the room's password), then the
 // room as it stands and Build the room, which picks the studio and speakers on a model of it (build-mode.ts). A change
-// goes on the sesh, so it reaches everyone in the room. Your own settings (sound, controls, look, character, plug in)
+// goes on the sesh, so it reaches everyone in the room. Your own settings (sound, controls, look, character)
 // are the You menu's (../you-menu.ts).
 import { SYSTEMS, type SystemId } from "@rustybuns/gear";
 import type { Tops } from "../project.ts";
