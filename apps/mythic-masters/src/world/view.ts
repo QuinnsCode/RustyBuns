@@ -161,7 +161,6 @@ export interface WorldHooks {
   /** The titans (titan-view.ts): whether one may rise now, and what the Book makes of it afterwards. */
   titans?: TitanHooks;
   /** The region's case (#8224): what a place (`city:<n>:<who>`) has to tell you at this hour, or null. */
-  cases?: { ask(place: string, dark: boolean): string | null };
   /** The Book's one objective (src/next.ts): its line under where you are, and the region (and section) the map's ink line points at. */
   next?(): { line: string; n?: number; k?: number } | null;
 }
