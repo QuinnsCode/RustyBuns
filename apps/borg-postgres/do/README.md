@@ -91,9 +91,12 @@ the bill: it's no second vendor, no key, and a database that exists 0.3 s after 
 - **No initdb in workerd.** Emscripten's `addFunction` compiles a tiny WASM module at runtime for each JS callback,
   and workerd forbids compiling WASM at runtime. So `setup.ts` runs initdb once in Bun and saves the empty cluster.
   The Worker keeps it in a `__template` DO (`POST /seed`), and every new database starts as a copy. A branch is the same copy, from another database.
-- **Precompiled callbacks.** PGlite itself also uses `addFunction` (two trampolines). `setup.ts` records their bytes,
-  the bundle ships them as `.wasm` modules, and `src/shim.ts` hands back the precompiled one when
-  `new WebAssembly.Module(bytes)` asks for the same bytes.
+- **Precompiled modules.** PGlite itself also uses `addFunction` (two trampolines), and the first plpgsql function or
+  `DO` block loads `plpgsql.so`, a WASM file it compiles on the spot. `setup.ts` records the bytes of all three, the
+  bundle ships them as `.wasm` modules, and `src/shim.ts` hands back the precompiled one when
+  `new WebAssembly.Module(bytes)` asks for the same bytes (matched by size, then a digest). Another Postgres extension
+  needs its `.so` in `MODULES` (`slim-data.ts`) and a line in `setup.ts`'s boot that loads it; `setup.ts` fails if one
+  didn't load. `test/do-plpgsql.test.ts` runs plpgsql under `wrangler dev`.
 - **No `nodejs_compat`, and a fixed `import.meta.url`.** With the flag, Emscripten takes its Node path and calls
   `process.binding`. Without it, it reads `self.location`, which the shim fills.
 
@@ -122,8 +125,7 @@ the CPU limit would end it, but look for a hang first when this breaks.
    add it to `ZONES`), full text search with a language config (`could not access file "dict_snowball"`; `simple`
    works; add `dict_snowball.so` and the stop files back for it), ICU collations such as `"unicode"`, and client
    encodings other than UTF8.
-   In workerd a plpgsql function still fails, as it did on the stock data: loading `plpgsql.so` compiles WASM at
-   runtime, which the shim refuses (it only hands back the precompiled callbacks).
+   plpgsql functions, triggers and `DO` blocks run in workerd (#7016, "Precompiled modules" above).
 2. **Saving.** Done: `src/pagefs.ts` keeps Postgres's 8 KB pages as DO SQLite rows (all-zero pages take no row),
    written in one `transactionSync` after each query, before the reply goes out. Tested in Bun over bun:sqlite
    (`test/pagefs.test.ts`) and run in local workerd by `bench.ts` (numbers above).
@@ -139,9 +141,9 @@ the CPU limit would end it, but look for a hang first when this breaks.
    local workerd (2026-12-03), warm requests 8 to 60 ms.
    Two things it found: PGlite 0.5.8 hands an `execProtocolRaw` reply to the last stream's `onRawData` as well, so the
    queue's own messages (the `SET`, a leaving connection's rollback) now go through a stream that drops them; and a
-   leaving connection's statements were dropped with a plpgsql `DO` block, which can't load here, so 21 statements
-   stayed behind per story run. Parse statements now close with Close messages (0 left); SQL `PREPARE` still uses
-   the `DO` block and leaks in a DO until the instance restarts.
+   leaving connection's statements were dropped with a plpgsql `DO` block, which couldn't load here then, so 21
+   statements stayed behind per story run. Parse statements now close with Close messages (0 left); SQL `PREPARE`
+   still uses the `DO` block, which loads since #7016.
 4. **The binding.** A `hyperdrive` binding with an edge twin (the DO, in place of Neon) that the Alchemy stack emits
    instead of `Neon.Branch` plus `Hyperdrive`.
 
