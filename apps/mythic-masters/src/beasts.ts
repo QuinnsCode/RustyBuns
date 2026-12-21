@@ -455,7 +455,7 @@ const CLOCK_MIN = 0.25;
 export interface Idle { breath: number; shift: number; crouch: number }
 const IDLE: Idle = { breath: 1, shift: 0, crouch: 0 };
 /** Squared up: how low the hips go (of the height) and how far the body turns side-on (radians). */
-const SQUARE = { low: 0.07, turn: 0.5 } as const;
+const STANCE = { low: 0.07, turn: 0.5 } as const;
 /** Seconds one slow rock of the standing weight takes, there and back. */
 const SHIFT_PERIOD = 4.5;
 /** The four-legged kinds (#7224), each split as the references are, its walk and its stand. The footfall order is
@@ -1259,8 +1259,8 @@ export class Puppet {
       const round = (f.vel.z * Math.cos(f.yaw) - f.vel.x * Math.sin(f.yaw)) / Math.max(1, f.b.topSpeed);
       if (Math.abs(round) > 0.3) this.shoulderTo = Math.sign(round);
       this.shoulder += (this.shoulderTo - this.shoulder) * (1 - Math.exp(-5 * dt));
-      dip += SQUARE.low * this.squared; pitch += run * 0.1 * this.squared;
-      twist -= this.shoulder * SQUARE.turn * this.squared;
+      dip += STANCE.low * this.squared; pitch += run * 0.1 * this.squared;
+      twist -= this.shoulder * STANCE.turn * this.squared;
     }
     // a legless body crawls (#7352): no feet to step, so the body itself moves on a clock run by the ground it covers, a
     // wave swinging the head and tail across each other and yawing the body, or the length stretching and bunching with
