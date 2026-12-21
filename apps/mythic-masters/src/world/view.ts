@@ -43,7 +43,8 @@ import { HUNTS, isleHunts, stageOf, waiting } from "./hunts.ts";
 import { beside, DOORSTEP, line as townLine, onLot, outside, roomAt, roomNames, step as townStep, toWorld, TOWNS, type Town } from "./towns.ts";
 import { buildTown } from "./town-view.ts";
 import { atCache, CAVES, metAt, MOUTH as CAVE_MOUTH, outside as caveOutside, pace as cavePace, step as caveStep, toWorld as caveToWorld, chamberAt, floors, landing, type Cave, type P3 } from "./caves.ts";
-import { buildCave, type CaveRoom } from "./cave-view.ts";
+import { buildCave, type CaveRoom, glowMap } from "./cave-view.ts";
+import { HOLE_UP, holedStone, stony } from "./stony.ts";
 import { again, beastsOf, LOCKS, newRun, pass, PASSED, play, skipTo, solve, type Lock, type Run } from "./locks.ts";
 import { buildLock, type LockRoom } from "./lock-view.ts";
 import { beside as lodgeBeside, DOORSTEP as LODGE_STEP, LODGES, lodgeNear, onLodge, open as openLodge, outside as lodgeOutside, press, reachAt, stageOf as lodgeStage, step as lodgeStep, talk, type Lodge } from "./lodges.ts";
@@ -772,7 +773,8 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
 
   // --- trails: the switchback, a stone per section, the keeper on the next one, bog-light across the gate ---------------
   const trailBits = new Map<number, { path: THREE.Line; stones: THREE.Object3D[]; lights: THREE.MeshBasicMaterial[] }>();
-  const stoneGeo = new THREE.BoxGeometry(1.1, 3, 0.7), stoneMat = new THREE.MeshStandardMaterial({ color: 0x6f6a60, roughness: 0.95 }), lightGeo = new THREE.SphereGeometry(0.42, 12, 8);
+  // a keeper's place: a standing stone with a hole worn through it, the light in the hole, facing along the trail
+  const stoneGeo = holedStone(), stoneMat = stony(new THREE.MeshStandardMaterial({ color: 0x8d877b, roughness: 0.95, flatShading: true })), lightGeo = new THREE.SphereGeometry(0.2, 14, 10);
   // Where the trail meets water it goes over on planks (causeway.ts), and they hold you up.
   const plankGeo = new THREE.BoxGeometry(0.74, 0.12, DECK_HALF * 2), plankMat = new THREE.MeshStandardMaterial({ color: 0x8a7252, roughness: 0.95 }), decks = new Map<number, { mesh: THREE.InstancedMesh | null; at: ReturnType<typeof deckOf> }>();
   const deckY = (x: number, z: number) => decks.get(me.region)?.at(x, z);
@@ -830,15 +832,19 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     bits.path.geometry.dispose();
     bits.path.geometry = new THREE.BufferGeometry().setFromPoints(pts);
     bits.path.computeLineDistances();
-    bits.stones.forEach((o, i) => { const st = t.stones[i >> 1]!, y = Math.max(0, heightAt(w, st.x, st.z)); o.position.set(st.x, y + (i & 1 ? 3.4 : 1.3), st.z); });
+    bits.stones.forEach((o, i) => { const st = t.stones[i >> 1]!, y = Math.max(0, heightAt(w, st.x, st.z)); o.position.set(st.x, y + (i & 1 ? HOLE_UP : 0), st.z); });
   }
   for (const t of TRAILS.values()) {
     const path = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineDashedMaterial({ color: PARCHMENT, dashSize: 1.6, gapSize: 1.1, transparent: true, opacity: 0.85 }));
     const stones: THREE.Object3D[] = [], lights: THREE.MeshBasicMaterial[] = [];
     for (let k = 0; k < t.stones.length - 1; k++) {
       const stone = new THREE.Mesh(stoneGeo, stoneMat), light = new THREE.MeshBasicMaterial({ color: 0x8a8f99 });
-      stone.castShadow = true;
-      stones.push(stone, new THREE.Mesh(lightGeo, light)); lights.push(light);
+      stone.castShadow = stone.receiveShadow = true;
+      const at = t.stones[k]!, from = t.pts.reduce((a, p) => { const d = Math.hypot(p.x - at.x, p.z - at.z); return d > 4 && d < Math.hypot(a.x - at.x, a.z - at.z) ? p : a; }, { x: at.x + 1e6, z: at.z });
+      stone.rotation.set(0.05 * Math.sin(k * 7), Math.atan2(at.x - from.x, at.z - from.z), 0.06 * Math.sin(k * 5 + 1));
+      const orb = new THREE.Mesh(lightGeo, light), halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowMap(), color: 0xffb347, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
+      halo.scale.setScalar(3); orb.add(halo);
+      stones.push(stone, orb); lights.push(light);
     }
     placeTrail(t, { path, stones });
     group.add(path, ...stones);
@@ -855,7 +861,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       const deck = decks.get(n)?.mesh;
       if (deck) deck.visible = on;
       for (const o of bits.stones) o.visible = on;
-      bits.lights.forEach((m, k) => m.color.setHex(k < done ? 0x6ad37a : k === done ? 0xffb347 : 0x5a5e66));
+      bits.lights.forEach((m, k) => { m.color.setHex(k < done ? 0x6ad37a : k === done ? 0xffb347 : 0x5a5e66).multiplyScalar(k === done ? 3 : 1); bits.stones[k * 2 + 1]!.children[0]!.visible = k === done; });
     }
     keeper?.b.dispose();
     keeper = null;

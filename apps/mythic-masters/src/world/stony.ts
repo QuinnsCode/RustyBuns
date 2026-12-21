@@ -58,3 +58,17 @@ export function crag(seed: number, detail = 1): THREE.BufferGeometry {
   g.computeVertexNormals();
   return g;
 }
+
+/** Metres up a holed stone its hole is. */
+export const HOLE_UP = 2.5;
+/** The trail's standing stone, on its foot and half a metre into the ground: a slab a person and a half tall, rough all
+ * round, with a hole worn through it near the top. It faces along z. */
+export function holedStone(): THREE.BufferGeometry {
+  const rnd = mulberry32(77), edge: [number, number][] = [[-0.72, -0.5], [-0.78, 0.4], [-0.66, 1.2], [-0.7, 1.9], [-0.6, 2.6], [-0.42, 3.1], [-0.1, 3.38], [0.26, 3.26], [0.5, 2.9], [0.62, 2.3], [0.58, 1.6], [0.7, 0.9], [0.76, 0.2], [0.7, -0.5]];
+  const slab = new THREE.Shape(edge.map(([x, y]) => new THREE.Vector2(x, y))), hole = new THREE.Path();
+  for (let i = 0; i <= 12; i++) { const a = -(i / 12) * Math.PI * 2, r = 0.31 + (i % 12 ? 0.05 * rnd() : 0); if (i) hole.lineTo(Math.cos(a) * r, HOLE_UP + Math.sin(a) * r); else hole.moveTo(r, HOLE_UP); }
+  slab.holes.push(hole);
+  const g = new THREE.ExtrudeGeometry(slab, { depth: 0.34, bevelEnabled: true, bevelThickness: 0.13, bevelSize: 0.1, bevelOffset: -0.1, bevelSegments: 2 }).translate(0, 0, -0.17);
+  g.computeVertexNormals();
+  return g;
+}

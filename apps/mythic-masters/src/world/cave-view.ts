@@ -48,7 +48,7 @@ function spaced(t: Tunnel, every: number): { p: P3; dir: number }[] {
 
 let glowTex: THREE.DataTexture | null = null;
 /** A soft white spot fading to nothing at its edge, made once. */
-function glowMap(): THREE.DataTexture {
+export function glowMap(): THREE.DataTexture {
   if (glowTex) return glowTex;
   const n = 64, px = new Uint8Array(n * n * 4).fill(255);
   for (let i = 0; i < n * n; i++) { const d = Math.hypot((i % n) - n / 2 + 0.5, Math.floor(i / n) - n / 2 + 0.5) / (n / 2); px[i * 4 + 3] = 255 * Math.max(0, 1 - d) ** 2.2; }
