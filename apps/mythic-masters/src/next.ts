@@ -42,7 +42,7 @@ export function next(j: Journey): Next {
     const k = cleared(j, f.n), sec = sections(REGIONS.find((g) => g.n === f.n)!)[k]!;
     if (k === SECTIONS - 1 && !solved(j, f.n)) return { kind: "case", line: say(w.case, { missing: missing(j, f.n) }), n: f.n, k };
     const kind = k === SECTIONS - 1 ? "mythic" : "keeper";
-    return { kind, line: say(w[kind], { keeper: creature(sec.keeper).name, section: sec.name }), n: f.n, k };
+    return { kind, line: say(w[kind], { keeper: kind === "mythic" || j.seen.includes(sec.keeper) ? creature(sec.keeper).name : "keeper", section: sec.name }), n: f.n, k };
   }
   if (f.gate) {
     const { n, needs } = f.gate, region = regionName(n), carrier = j.journal.find((m) => travels([m.id]).has(needs));

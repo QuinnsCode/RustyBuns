@@ -11,6 +11,7 @@ import { NO_STICK, push, type Stick } from "../controls.ts";
 import { icon } from "../icons.ts";
 import { NIGHT, tierOf } from "../tiers.ts";
 import { PACE } from "../net/party.ts";
+import { deckOf, HALF as DECK_HALF, onRoad, planksOf, ROAD_PACE } from "./causeway.ts";
 import { alongTrail, type Crumb, Walker3d } from "./walker3d.ts";
 import { Bearer, HEIGHT, NO_ID } from "./bearer.ts";
 import { body, creature, ROSTER, type Creature } from "../roster.ts";
@@ -739,12 +740,30 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   // --- trails: the switchback, a stone per section, the keeper on the next one, bog-light across the gate ---------------
   const trailBits = new Map<number, { path: THREE.Line; stones: THREE.Object3D[]; lights: THREE.MeshBasicMaterial[] }>();
   const stoneGeo = new THREE.BoxGeometry(1.1, 3, 0.7), stoneMat = new THREE.MeshStandardMaterial({ color: 0x6f6a60, roughness: 0.95 }), lightGeo = new THREE.SphereGeometry(0.42, 12, 8);
+  // Where the trail meets water it goes over on planks (causeway.ts), and they hold you up.
+  const plankGeo = new THREE.BoxGeometry(0.74, 0.12, DECK_HALF * 2), plankMat = new THREE.MeshStandardMaterial({ color: 0x8a7252, roughness: 0.95 }), decks = new Map<number, { mesh: THREE.InstancedMesh | null; at: ReturnType<typeof deckOf> }>();
+  const deckY = (x: number, z: number) => decks.get(me.region)?.at(x, z);
+  function placeDeck(t: Trail) {
+    const planks = planksOf(t, (x, z) => heightAt(w, x, z), waterLevel), old = decks.get(t.n)?.mesh;
+    old?.removeFromParent(); old?.dispose();
+    const mesh = planks.length ? new THREE.InstancedMesh(plankGeo, plankMat, planks.length) : null, m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), shade = new THREE.Color();
+    if (mesh) {
+      planks.forEach((p, i) => {
+        const odd = Math.sin(i * 12.9898) * 43758.5453, r = odd - Math.floor(odd); // no two laid quite alike
+        mesh.setMatrixAt(i, m.compose(new THREE.Vector3(p.x, p.y - 0.06, p.z), q.setFromEuler(e.set((r - 0.5) * 0.03, -p.yaw + (r - 0.5) * 0.08, 0)), new THREE.Vector3(1, 1, 0.92 + r * 0.16)));
+        mesh.setColorAt(i, shade.setScalar(0.78 + r * 0.4));
+      });
+      mesh.receiveShadow = true; mesh.visible = old?.visible ?? false; mesh.computeBoundingSphere(); group.add(mesh);
+    }
+    decks.set(t.n, { mesh, at: deckOf(planks) });
+  }
   /** The trail's dashes and stones on the ground as it is now. */
   function placeTrail(t: Trail, bits: { path: THREE.Line; stones: THREE.Object3D[] }) {
+    placeDeck(t);
     const pts: THREE.Vector3[] = [];
     for (let i = 0; i + 1 < t.pts.length; i++) {
       const a = t.pts[i]!, b = t.pts[i + 1]!, n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 3));
-      for (let j = 0; j < n; j++) { const x = lerp(a.x, b.x, j / n), z = lerp(a.z, b.z, j / n); pts.push(new THREE.Vector3(x, Math.max(0, heightAt(w, x, z)) + 0.2, z)); }
+      for (let j = 0; j < n; j++) { const x = lerp(a.x, b.x, j / n), z = lerp(a.z, b.z, j / n); pts.push(new THREE.Vector3(x, Math.max(0, heightAt(w, x, z), decks.get(t.n)?.at(x, z) ?? 0) + 0.2, z)); }
     }
     bits.path.geometry.dispose();
     bits.path.geometry = new THREE.BufferGeometry().setFromPoints(pts);
@@ -771,6 +790,8 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     for (const [n, bits] of trailBits) {
       const on = open.has(n), done = hooks.cleared(n);
       bits.path.visible = on;
+      const deck = decks.get(n)?.mesh;
+      if (deck) deck.visible = on;
       for (const o of bits.stones) o.visible = on;
       bits.lights.forEach((m, k) => m.color.setHex(k < done ? 0x6ad37a : k === done ? 0xffb347 : 0x5a5e66));
     }
@@ -1447,7 +1468,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   const onPier = (x: number, z: number) => ports.some((p) => onDock(p.slip, x, z));
   const pierY = (x: number, z: number) => { for (const p of ports) { const y = p.view.deck(x, z); if (y !== undefined) return y; } return undefined; };
   /** Where you and your line-up stand on the continent: the ground, or a pier's deck over it. */
-  const footY = (x: number, z: number) => Math.max(onFloor(x, z), pierY(x, z) ?? -0.6);
+  const footY = (x: number, z: number) => Math.max(onFloor(x, z), pierY(x, z) ?? -0.6, deckY(x, z) ?? -0.6);
   interface Isle { port: Port; w: World; slip: ReturnType<typeof isleSlip>; view: ReturnType<typeof isleView>; places: ReturnType<typeof poiView>; at: { x: number; z: number }; you: Bearer; armed: boolean; lair?: { x: number; z: number; armed: boolean } }
   const ISLE_OPEN: ReadonlySet<number> = new Set([ISLE_N]);
   let isle: Isle | null = null, sailing = false, portArmed = true;
@@ -2018,7 +2039,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       if (mx || mz) {
         facing = Math.atan2(mz, mx);
         const m = Math.hypot(mx, mz), ahead = footY(me.x + (mx / m) * 2, me.z + (mz / m) * 2) - footY(me.x, me.z);
-        const p = pace(on("dash") ? PACE.run : PACE.walk, waterLevel(me.x, me.z) - footY(me.x, me.z), dark && safeD === 0 ? Math.min(ahead / 2, 0.5) : ahead / 2); // a lit path has steps cut in it: nobody scrambles on one
+        const p = pace(on("dash") ? PACE.run * (onRoad(TRAILS.get(me.region), me.x, me.z) ? ROAD_PACE : 1) : PACE.walk, waterLevel(me.x, me.z) - footY(me.x, me.z), dark && safeD === 0 ? Math.min(ahead / 2, 0.5) : ahead / 2); // a lit path has steps cut in it: nobody scrambles on one
         if (p.gait !== gait && (p.gait === "swim" || p.gait === "glide") && !told.has(p.gait)) {
           told.add(p.gait);
           const who = followers.map((f) => f.c).find((c) => travelOf(c).includes(p.gait === "swim" ? "swimmer" : "flier"));
