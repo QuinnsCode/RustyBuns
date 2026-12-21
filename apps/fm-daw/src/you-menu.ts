@@ -3,7 +3,7 @@
 // Plug in. What is the same on every page is drawn here (light or dark, the font, your show name); a page adds its own
 // (the jam room's levels and people, its keys card, its graphics, its instrument) with `add`. The room's setup is not
 // yours alone, so it stays in the room's own Room box. Your choices are kept by you-keep.ts, on your account when
-// signed in. Drawn once a page: mountWay puts the chip beside the room pill.
+// signed in. Drawn once a page, in the shared bar (shell.ts).
 import { eqosys } from "@rustybuns/util/eqosys";
 import { APP, EQOSYS, SIGN_IN_FROM } from "./account.ts";
 import { localMe } from "./ui/me.ts";
@@ -41,9 +41,9 @@ const CHEVRON = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" str
 const CLOSE = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>`;
 const icon = (s: Section, size = 18) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[s]}</svg>`;
 
-// the chip wears the room pill's colours (way.ts WAY_CSS); the panel is Qollab's graphite and gold
-const CSS = `#qs-you,#qs-way>#qs-you{display:inline-flex;width:auto;height:auto;flex:none;align-items:center;gap:6px;max-width:160px;padding:3px 10px 3px 3px;border-radius:999px;border:1px solid var(--w-line,rgba(244,241,234,.14));background:var(--w-bg,rgba(21,23,27,.82));color:var(--w-ink,#f4f1ea);font:600 13px/1 system-ui,sans-serif;white-space:nowrap;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.35)}
-#qs-you:hover,#qs-you:focus-visible,#qs-you[aria-expanded="true"],#qs-way>#qs-you:hover,#qs-way>#qs-you:focus-visible{background:var(--qs-main,#ffb000);border-color:var(--qs-main,#ffb000);color:var(--qs-on-main,#111315);outline:none}
+// the chip wears the bar's colours; the panel is Qollab's graphite and gold
+const CSS = `#qs-you{display:inline-flex;width:auto;height:auto;flex:none;align-items:center;gap:6px;max-width:160px;padding:3px 10px 3px 3px;border-radius:999px;border:1px solid var(--w-line,rgba(244,241,234,.14));background:var(--w-bg,rgba(21,23,27,.82));color:var(--w-ink,#f4f1ea);font:600 13px/1 system-ui,sans-serif;white-space:nowrap;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+#qs-you:hover,#qs-you:focus-visible,#qs-you[aria-expanded="true"]{background:var(--qs-main,#ffb000);border-color:var(--qs-main,#ffb000);color:var(--qs-on-main,#111315);outline:none}
 #qs-you[aria-expanded="true"]>svg{transform:rotate(180deg)}
 #qs-you:hover .ini,#qs-you:focus-visible .ini,#qs-you[aria-expanded="true"] .ini{background:#fff;color:#8f5a33}
 /* in the shared bar: as tall as its other controls, the initial's circle 5px in all round, so it sits concentric in the pill's end */
@@ -52,7 +52,7 @@ const CSS = `#qs-you,#qs-way>#qs-you{display:inline-flex;width:auto;height:auto;
 .qs-right>#qs-you .ini{width:34px;height:34px;font-size:15px}
 #qs-you .ini{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--qs-main,#ffb000);color:var(--qs-on-main,#111315);font:700 13px/1 var(--qs-head,system-ui),sans-serif}
 #qs-you .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-@media (max-width:600px){#qs-you,#qs-way>#qs-you,.qs-right>#qs-you{padding:3px}.qs-right>#qs-you{padding:4px}#qs-you .nm,#qs-you>svg{display:none}}
+@media (max-width:600px){#qs-you,.qs-right>#qs-you{padding:3px}.qs-right>#qs-you{padding:4px}#qs-you .nm,#qs-you>svg{display:none}}
 #qs-you-panel{--y-bg:#1e2124;--y-rail:#191b1d;--y-ink:#ece8e3;--y-mute:#a5a09a;--y-line:#2d3134;--y-hover:#26292c;--y-on:color-mix(in srgb,var(--qs-main,#ffb000) 20%,#1e2124);--y-on-ink:color-mix(in srgb,var(--qs-main,#ffb000) 65%,#fff);--y-gold:var(--qs-main,#ffb000);position:fixed;z-index:70;top:calc(56px + env(safe-area-inset-top,0px));right:calc(8px + env(safe-area-inset-right,0px));width:min(560px,calc(100vw - 16px));max-height:calc(100dvh - 72px);display:grid;grid-template-columns:auto minmax(0,1fr);border-radius:16px;overflow:hidden;background:var(--y-bg);color:var(--y-ink);box-shadow:0 0 0 1px var(--y-line),0 24px 50px -10px rgba(0,0,0,.6);font:14px/1.45 system-ui,sans-serif}
 :root[data-theme="light"] #qs-you-panel{--y-bg:#fbfaf8;--y-rail:#f1eee9;--y-ink:#1f2326;--y-mute:#5d646a;--y-line:#ddd6ce;--y-hover:#e9e4dd;--y-on:color-mix(in srgb,var(--qs-main,#ffb000) 18%,#fbfaf8);--y-on-ink:color-mix(in srgb,var(--qs-main,#ffb000) 40%,#1f2326)}
 #qs-you-panel[hidden]{display:none}
@@ -91,7 +91,7 @@ const CSS = `#qs-you,#qs-way>#qs-you{display:inline-flex;width:auto;height:auto;
 /** A row a page adds: a button that does something, with a line under its name (or a link). */
 export interface Act { name: string; line?: () => string; run?: () => void; href?: string }
 export interface You {
-  /** The chip, for mountWay to set beside the room pill. */
+  /** The chip, for the shared bar to place. */
   chip: HTMLButtonElement;
   open(section?: Section): void;
   close(): void;
@@ -107,7 +107,7 @@ export interface You {
 }
 
 let made: You | null = null;
-/** Who the chip names, from whichever caller knows: the room pill (way.ts) can make the menu before the shell that
+/** Who the chip names, from whichever caller knows: a page can make the menu before the shell that
  *  holds the sign-in, and the desk's chip then said "You" where every other page said your name (#7606). */
 let nameOf: (() => string) | undefined;
 let redraw = () => {};

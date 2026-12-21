@@ -1,5 +1,5 @@
 // The studio screen, curated (#7512, src/studio/curate.ts), in headless Chrome at a phone's, a tablet's and a laptop's
-// size: walking, only the logo menu, the people button and the You chip are there to press; the logo opens one panel
+// size: walking, only the logo menu, the people and chat buttons and the You chip are there to press; the logo opens one panel
 // with the apps as candy bars and Keep that in it; sat at the keys, the dock rises with the instrument's own button
 // and Keep that; stood up, it goes. Nothing runs off the side at any size.
 import { expect, setDefaultTimeout, test } from "bun:test";
@@ -14,7 +14,7 @@ const BEEN = `localStorage.setItem("qs-keystrip-seen", "1"); localStorage.setIte
 /** Every button and link a person can see and press, by its name. */
 const PRESSABLE = `[...document.querySelectorAll("button, a")].filter((e) => { const r = e.getBoundingClientRect(), s = getComputedStyle(e);
   return r.width > 0 && r.height > 0 && s.visibility !== "hidden" && Number(s.opacity) > 0 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth; })
-  .map((e) => e.classList.contains("qs-logo-menu") ? "logo" : e.id === "qs-you" ? "you" : e.id === "social-open" ? "people" : e.getAttribute("aria-label") || e.textContent.trim())`;
+  .map((e) => e.classList.contains("qs-logo-menu") ? "logo" : e.id === "qs-you" ? "you" : e.id === "social-open" ? "people" : e.id === "chat-open" ? "chat" : e.getAttribute("aria-label") || e.textContent.trim())`;
 const WIDE = `Math.max(...[".qs-panel", "#qs-dock", ".qs-shell"].map((q) => document.querySelector(q)).filter((e) => e && e.getClientRects().length).map((e) => Math.round(e.getBoundingClientRect().right))) <= innerWidth`;
 
 for (const [name, w, h] of [["phone", 390, 844], ["tablet", 820, 1180], ["laptop", 1280, 800]] as const) {
@@ -33,16 +33,16 @@ for (const [name, w, h] of [["phone", 390, 844], ["tablet", 820, 1180], ["laptop
       // walking: the logo, the people, You, and one prompt
       await page(`qjam.stand()`);
       await until(tab, `qjam.state().you.seat === null && qjam.screen().docked === false`, "on your feet");
-      expect((await page<string[]>(PRESSABLE)).sort()).toEqual(["logo", "people", "you"]);
+      expect((await page<string[]>(PRESSABLE)).sort()).toEqual(["chat", "logo", "people", "you"]);
       expect(await page<boolean>(`document.getElementById("keystrip").hidden`), "the key strip had its visit").toBe(true);
       expect(await page<boolean>(WIDE)).toBe(true);
 
       // the logo menu: the room's tools, Keep that, then the apps as candy bars; Esc closes it
       await page(`document.querySelector(".qs-logo-menu").click()`);
       await until(tab, `qjam.screen().menu`, "the menu open");
-      expect(await page<string[]>(`qjam.screen().apps`)).toEqual(["amps", "builder", "daw", "instruments", "speakers", "planner"]);
-      // this room first, the apps (which leave it) last
-      expect(await page<string[]>(`qjam.screen().sections`)).toEqual(["In this room", "This jam", "Open an app"]);
+      expect(await page<string[]>(`qjam.screen().apps`)).toEqual(["learn", "planner", "speakers", "playground", "event", "daw", "instruments", "amps", "builder"]);
+      // the room's own tools open first; the apps, which leave it, wait behind the second tab
+      expect(await page<string[]>(`qjam.screen().sections`)).toEqual(["In this room", "This jam"]);
       expect(await page<boolean>(`!!document.querySelector(".qs-pm-jam #take-bar .tb-keep") && !!document.querySelector(".qs-panel #sources-open") && !!document.querySelector(".qs-panel .rs-pause-btn")`)).toBe(true);
       expect(await page<boolean>(WIDE)).toBe(true);
       await page(`document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))`);
@@ -55,8 +55,18 @@ for (const [name, w, h] of [["phone", 390, 844], ["tablet", 820, 1180], ["laptop
       await until(tab, `!!document.querySelector("#qs-dock #source-near:not([hidden])") && !!document.querySelector("#qs-dock #take-bar .tb-keep")`, "the main button and Keep that in the dock");
       expect(await page<boolean>(WIDE)).toBe(true);
 
-      // stood up: it goes, and Keep that is back in the menu
-      await page(`qjam.stand()`);
+      // the seat is a QDAW track, with QDAW's own Play, M and S on it, and QDAW opens on that track
+      const strip = (sel: string) => `document.getElementById("daw-strip").shadowRoot.querySelector(${JSON.stringify(sel)})`;
+      const track = await page<number>(`qjam.state().you.plays`);
+      await until(tab, `!!${strip(".ds-track .ms")}`, "your track in the dock");
+      await page(`${strip(".play")}.click()`);
+      await until(tab, `qjam.clock().transport.playing && ${strip(".play")}.classList.contains("on")`, "the groove playing");
+      await page(`${strip(".ds-track .ms")}.click()`);
+      await until(tab, `qjam.sources().list.find((s) => s.id === "synth").mute || ${strip(".ds-track .ms")}.getAttribute("aria-pressed") === "true"`, "your track muted");
+      expect(await page<string>(`document.querySelector("#take-bar .tb-open").getAttribute("href")`)).toEndWith(`&track=${track}`);
+
+      // Stand up: the dock goes, and Keep that is back in the menu
+      await page(`document.querySelector(".dock-stand").click()`);
       await until(tab, `!qjam.screen().docked && document.getElementById("qs-dock").hidden && !!document.querySelector(".qs-pm-jam #take-bar")`, "the dock gone");
     } finally { await tab.close(); }
   });

@@ -11,3 +11,15 @@ export function gone(pid: number | undefined): boolean {
     return e instanceof Error && "code" in e && e.code === "ESRCH";
   }
 }
+
+/**
+ * What's typed into an agent's terminal, less Ctrl+Z. Claude Code takes Ctrl+Z as "suspend me, the shell will `fg` me", but
+ * a worker's agent has no shell around it: it stopped reading keys for good, still alive and not even in state T, so
+ * neither `gone` nor the reaper saw it. Ctrl+Z sends SIGCONT instead, which does nothing to a running agent and brings
+ * back one that was suspended before this fix.
+ */
+export function noSuspend(data: string, pid: number | undefined): string {
+  if (!data.includes("\x1a")) return data;
+  if (pid) try { process.kill(pid, "SIGCONT"); } catch {}
+  return data.replaceAll("\x1a", "");
+}

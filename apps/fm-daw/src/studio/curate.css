@@ -1,10 +1,9 @@
 /* The studio screen, curated (curate.ts, #7512). House colours: graphite, gold, berry red. Rings all the way round. */
-.qs-candies { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.qs-tiles { display: flex; flex-wrap: wrap; gap: 8px; }
+.qs-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 /* the room's own buttons (Sources, Mixer, Decks) as tiles: out of their fixed corners, into the menu */
 .qs-panel .qs-tile, .qs-panel #sources-open.qs-tile, .qs-panel #desk-open.qs-tile, .qs-panel #decks-open.qs-tile {
   position: static; box-sizing: border-box; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
-  width: 76px; height: 64px; padding: 6px; border: 0; border-radius: 12px; background: var(--qs-bg); color: var(--qs-text);
+  width: auto; height: 58px; padding: 6px; border: 0; border-radius: 12px; background: var(--qs-bg); color: var(--qs-text);
   box-shadow: inset 0 0 0 1px var(--qs-line); font: 600 12px var(--q-thin, sans-serif); cursor: pointer; transform: none; }
 .qs-panel .qs-tile:is(:hover, :focus-visible) { box-shadow: inset 0 0 0 1px var(--qs-main); outline: none; }
 .qs-panel .qs-tile[hidden] { display: none; }
@@ -24,17 +23,30 @@
 .qs-face-row i.more { background: var(--qs-line); color: var(--qs-text); font-size: 11px; }
 
 /* the dock: sat at an instrument, bottom centre */
-#qs-dock { position: fixed; z-index: 31; left: 50%; bottom: calc(var(--qs-above-strip, 86px) + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; max-width: calc(100vw - 20px); }
+#qs-dock { position: fixed; z-index: 31; left: 50%; bottom: calc(var(--qs-above-strip, 86px) + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; width: max-content; max-width: calc(100vw - 20px); }
 #qs-dock[hidden] { display: none; }
 .dock-label { margin: 0; padding: 3px 10px; border-radius: 999px; background: color-mix(in srgb, var(--qs-bg) 80%, transparent); color: var(--qs-soft); font: 600 12px var(--q-thin, sans-serif); letter-spacing: .04em; text-transform: uppercase; }
 .dock-label[hidden] { display: none; }
-.dock-row { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: 8px; padding: 6px; border-radius: 18px; background: color-mix(in srgb, var(--qs-bg) 82%, transparent); box-shadow: inset 0 0 0 1px var(--qs-line); }
+.dock-room { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: 8px; }
+.dock-row { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 6px; border-radius: 18px; background: color-mix(in srgb, var(--qs-bg) 82%, transparent); box-shadow: inset 0 0 0 1px var(--qs-line); }
 #qs-dock #seat { position: static; transform: none; flex-direction: column-reverse; max-width: none; }
 #qs-dock #source-near { position: static; transform: none; height: 46px; border: 0; border-radius: 12px; background: var(--qs-main); color: var(--qs-on-main); box-shadow: none; }
 #qs-dock #source-near kbd { border: 0; background: color-mix(in srgb, var(--qs-on-main) 18%, transparent); }
 #qs-dock .take-bar { position: static; height: 46px; box-sizing: border-box; padding: 3px; border-radius: 12px; background: var(--qs-panel); }
 #qs-dock .take-bar button, #qs-dock .take-bar a { height: 40px; border-radius: 10px; }
-#qs-dock .take-bar .tb-switch { border-radius: 10px; }
+/* QDAW's strip has Rec, which is also the way back to Jam: the switch is the menu's */
+#qs-dock .take-bar .tb-switch { display: none; }
+/* back on your feet: the room's own colour, apart from the desk's controls */
+.dock-stand { display: inline-flex; align-items: center; gap: 8px; height: 46px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--qs-text); color: var(--qs-bg); font: 700 15px var(--q-thin, sans-serif); white-space: nowrap; cursor: pointer; }
+.dock-stand[hidden] { display: none; }
+.dock-stand:focus-visible { outline: 2px solid var(--qs-main); outline-offset: 2px; }
+.dock-stand kbd { font: 600 12px var(--q-thin, sans-serif); padding: 2px 6px; border-radius: 5px; background: color-mix(in srgb, var(--qs-bg) 16%, transparent); }
+@media (pointer: coarse) { .dock-stand kbd { display: none; } }
+@media (max-width: 640px) { .dock-row, .dock-room { gap: 6px; } .dock-label { display: none; } #qs-dock #source-near { padding: 0 10px; } }
+/* the track's editor open (lane.tsx, on the right): the dock moves beside it, or steps aside where there is no beside */
+:root.qs-laned #qs-dock { left: 12px; transform: none; max-width: calc(100vw - 756px); }
+:root.qs-laned .dock-row { align-items: flex-start; } :root.qs-laned .dock-room { justify-content: flex-start; }
+@media (max-width: 1100px) { :root.qs-laned #qs-dock { display: none; } }
 
 /* sat down, the see-through keys stand on the dock, and its main button is the lane's way in (the lane's own Tab button steps aside) */
 :root.qs-docked .qo { bottom: calc(var(--qs-above-strip, 86px) + var(--qs-dock-h, 0px)) !important; }

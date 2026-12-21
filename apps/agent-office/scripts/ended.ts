@@ -2,6 +2,7 @@
 // written into a terminal nobody reads. The worker manager now checks the process (live/ended.ts, built to
 // server/rb-ended.js) before it types, on a keystroke, and every 10 s: a gone one ends its session as an exit would.
 // A prompt then wakes it with that prompt, from a desk as from `office-workers tell`, instead of being lost.
+// The other way a terminal went deaf: Ctrl+Z, which suspends an agent that has no shell to `fg` it (noSuspend).
 import { once } from "./once.ts";
 
 const NOT_RUNNING = "        if (!w.pty)\n            return 'Worker is not running';\n";
@@ -11,7 +12,11 @@ export function endedManager(js: string) {
   const rel = "workers/manager.js";
   js = once(js, rel, NOT_RUNNING, "        this.__rbReap(w);\n" + NOT_RUNNING);
   js = once(js, rel, "        if (!w.pty)\n            return;\n        w.pty.write(data);\n",
-    "        this.__rbReap(w);\n        if (!w.pty)\n            return;\n        w.pty.write(data);\n");
+    "        this.__rbReap(w);\n" +
+    // an ended session's terminal says "press R to resume", and R typed there does it; upstream only took R at the desk
+    "        if (!w.pty) {\n            if (/^r$/i.test(data) && __rbAsleep.has(w.info.status))\n                this.resume(id);\n            return;\n        }\n" +
+    "        if (w.info.kind === 'agent')\n            data = __rbNoSuspend(data, w.pty.pid);\n" +
+    "        if (!data)\n            return;\n        w.pty.write(data);\n");
   js = once(js, rel, "                this.scanUsage(w);\n                this.worktrees.watchFolder(w);\n",
     "                this.scanUsage(w);\n                this.worktrees.watchFolder(w);\n                this.__rbReap(w);\n");
   js = once(js, rel, "    startFailed(w, message) {\n",
@@ -34,7 +39,7 @@ export function endedManager(js: string) {
     "        this.events.toast(`${info.name}'s session had ended`, 'warn');\n" +
     "        this.emitUpdate(w);\n        this.persist();\n" +
     "        return true;\n    }\n    startFailed(w, message) {\n");
-  return "import { gone as __rbGone } from '../rb-ended.js';\n" + js;
+  return "import { gone as __rbGone, noSuspend as __rbNoSuspend } from '../rb-ended.js';\nconst __rbAsleep = new Set(['exited', 'offline']);\n" + js;
 }
 
 /** server/ws/handlers/workers.js: a prompt typed at a desk whose agent isn't running wakes it with that prompt, as a told one does. */
