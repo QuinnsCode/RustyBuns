@@ -129,7 +129,7 @@ export function mountPlugIn(host: PlugHost) {
     const now = host.now(), m = host.midi(), hear = host.monitor(), heard = m.heardAt > 0 && performance.now() - m.heardAt < HEARD_MS;
     button.classList.toggle("in", !!now);
     button.title = now ? `${PLUGS[now].name} is in` : "Plug in a sound or MIDI gear";
-    if (panel.hidden) return;
+    if (!isOpen()) return;
     const level = Math.round(Math.min(1, now ? host.level() : 0) * 100);
     bar.style.width = `${level}%`; meter.setAttribute("aria-valuenow", `${level}`);
     gear.classList.toggle("heard", heard);
@@ -151,8 +151,10 @@ export function mountPlugIn(host: PlugHost) {
     midiSaid.textContent = midiWords(m, canMidi);
   }
 
-  function toggle(want = panel.hidden) {
-    if (want !== panel.hidden) return;
+  // hidden can also be "until-found", which is shut too
+  const isOpen = () => panel.hidden === false;
+  function toggle(want = !isOpen()) {
+    if (want === isOpen()) return;
     panel.hidden = !want;
     button.setAttribute("aria-expanded", String(want));
     clearInterval(timer);
@@ -163,7 +165,7 @@ export function mountPlugIn(host: PlugHost) {
 
   return {
     button, toggle, draw, swap,
-    isOpen: () => !panel.hidden,
-    state: () => ({ open: !panel.hidden, now: host.now(), said: said.textContent ?? "", midi: midiSaid.textContent ?? "", gear: [...gear.children].map((x) => x.textContent ?? "") }),
+    isOpen,
+    state: () => ({ open: isOpen(), now: host.now(), said: said.textContent ?? "", midi: midiSaid.textContent ?? "", gear: [...gear.children].map((x) => x.textContent ?? "") }),
   };
 }
