@@ -6,7 +6,7 @@ import { clearSection, hasTrail, loadJourney, newJourney, SECTIONS } from "../sr
 import { REGIONS } from "../src/regions.ts";
 import { creature } from "../src/roster.ts";
 import { landing, type P3 } from "../src/world/caves.ts";
-import { beastsOf, deviceAt, isOpen, LOCKS, LockBook, lockStep, newRun, pass, passed, play, reachable, roomAt, solve, STUCK, type Beast, type Lock, type LockEvent, type Move, type Run, type State } from "../src/world/locks.ts";
+import { beastsOf, dead, deviceAt, isOpen, LOCKS, LockBook, lockStep, newRun, pass, passed, play, reachable, roomAt, solve, STUCK, type Beast, type Lock, type LockEvent, type Move, type Run, type State } from "../src/world/locks.ts";
 import WORDS from "../content/locks.json";
 
 const NONE: ReadonlySet<Beast> = new Set(), EVERY: Beast[] = ["swimmer", "flier", "heavy", "quick"];
@@ -88,7 +88,7 @@ describe("the dungeon on the way to each lair (#8228)", () => {
   test("any line-up finishes it, from every state it can be got into: no beast is needed and nothing is lost for good", () => {
     for (const l of all) for (let k = 0; k < 16; k++) {
       const set = new Set(EVERY.filter((_, i) => k & (1 << i)));
-      const stuck = reachable(l, set).filter((x) => !solve(l, set, x.room, x.s));
+      const stuck = dead(l, set);
       expect([l.n, [...set], stuck.slice(0, 2)]).toEqual([l.n, [...set], []]);
     }
   });

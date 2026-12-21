@@ -492,6 +492,15 @@ function moves(l: Lock, room: number, s: State, beasts: ReadonlySet<Beast>): { r
 }
 /** Every place a run could be in, from (`room`, `s`), the nearest first. */
 export function reachable(l: Lock, beasts: ReadonlySet<Beast>, room = 0, s = l.start): { room: number; s: State }[] { return search(l, beasts, room, s, () => false).all; }
+/** The places a run could get into that the lair's door can't be reached from: one flood back from the door over every
+ * move, not a search from each place. */
+export function dead(l: Lock, beasts: ReadonlySet<Beast>): { room: number; s: State }[] {
+  const all = reachable(l, beasts), into = new Map<string, string[]>(), door = l.rock.chambers.length - 1;
+  for (const n of all) for (const m of moves(l, n.room, n.s, beasts)) { const k = keyOf(m.room, m.s), from = into.get(k); if (from) from.push(keyOf(n.room, n.s)); else into.set(k, [keyOf(n.room, n.s)]); }
+  const out = new Set(all.filter((n) => n.room === door).map((n) => keyOf(n.room, n.s)));
+  for (const k of out) for (const from of into.get(k) ?? []) out.add(from);
+  return all.filter((n) => !out.has(keyOf(n.room, n.s)));
+}
 /** The shortest way from (`room`, `s`) to the lair's door, or null if there is none. */
 export function solve(l: Lock, beasts: ReadonlySet<Beast>, room = 0, s = l.start): Move[] | null {
   let n: Node | undefined = search(l, beasts, room, s, (x) => x.room === l.rock.chambers.length - 1).hit;
