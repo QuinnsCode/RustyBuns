@@ -83,8 +83,8 @@ export function titanView(group: THREE.Group, w: World, hud: HTMLElement, hooks:
   let make: ((id: TitanId) => TitanModel) | null = null;
   const load: (() => Promise<{ titanModel(id: TitanId): TitanModel }>) | undefined = models["./titan-models/index.ts"];
   /** Fetched the first time a titan is due, so a walk without one pays nothing. */
-  let loading: Promise<void> | null = null;
-  const fetchModels = () => loading ??= (load ? load().then((m) => { make = m.titanModel; }, (e: unknown) => console.warn("titan models did not load; a stand-in walks", e)) : Promise.resolve());
+  let loading: Promise<void> | null = null, looked = false; // looked: the real models are in, or there are none to have
+  const fetchModels = () => loading ??= (load ? load().then((m) => { make = m.titanModel; }, (e: unknown) => console.warn("titan models did not load; a stand-in walks", e)) : Promise.resolve()).then(() => { looked = true; });
 
   // Prints: a mud rim round dark water, and the shadow of a hoof on its way down.
   const paint = (g: THREE.BufferGeometry, hex: number) => lump(g, hex, 0, 0, 0, 1, 1, 1);
@@ -127,8 +127,7 @@ export function titanView(group: THREE.Group, w: World, hud: HTMLElement, hooks:
     if (!hunt) return;
     const h = hunt;
     if (!model) {
-      // The body, once the real one has been looked for: its omens need none.
-      if (load && !make && h.phase === "omen" && h.k < 0.6) return;
+      if (!looked) return; // built under its omens, before there is much to see
       model = make?.(h.titan.id) ?? standIn(h.titan);
       group.add(model.group);
       if (h.titan.swims && model.mouth) h.titan = { ...h.titan, mouth: model.mouth }; // it bites where its jaws are drawn
