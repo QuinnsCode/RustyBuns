@@ -5,6 +5,7 @@ import { esc } from "@rustybuns/util";
 import { addCommands } from "@rustybuns/util/commands";
 import { check, obj, str, type Of } from "@rustybuns/util/guard";
 import { getJson } from "@rustybuns/util/http";
+import { peek } from "@rustybuns/util/token";
 import raw from "../content/legend-calls.json";
 import { EventWatch, LATE_MS, LEGENDS, Reply, REGIONS_BUILT, type Ask, type Called, type LegendId } from "./net/event.ts";
 import { REGIONS } from "./regions.ts";
@@ -170,6 +171,7 @@ ${calls.length ? `<details><summary>Last calls</summary><ul>${calls.map((c) => `
     /** The sheet as a guest sees it is no sheet at all: `open` is for a picture of it, and the edge still refuses its calls. */
     open, close: () => sheet.close(),
     call: (what: LegendId, region: number, at: number | null = null) => send({ what, region, at }), clear: () => send(null), poll: () => watch.poll(),
-    state: () => ({ ...watch.state(), owner: known?.owner ?? false, offered, note, sheet: sheet.open }),
+    /** `account` is your own eqosys id, which is what the edge's OWNERS lists. */
+    state: () => ({ ...watch.state(), account: peek(o.token() ?? "")?.sub ?? null, owner: known?.owner ?? false, offered, note, sheet: sheet.open }),
   };
 }
