@@ -4,8 +4,8 @@ import { generateAlchemy } from "../src/gen/alchemy.ts";
 
 const RETRYABLE = "@distilled.cloud/error/retryable";
 const CATEGORIES = "@distilled.cloud/error/categories";
-// The marks Cloudflare's SDK puts on its errors (@distilled.cloud/core category.ts).
-const limited = { _tag: "TooManyRequests", [RETRYABLE]: { throttling: true }, [CATEGORIES]: { ThrottlingError: true } };
+// The marks Cloudflare's SDK puts on its errors (@distilled.cloud/core category.ts): on the prototype, so inherited here too.
+const limited = Object.create({ _tag: "TooManyRequests", [RETRYABLE]: { throttling: true }, [CATEGORIES]: { ThrottlingError: true } });
 const authBlip = { _tag: "Unauthorized", [RETRYABLE]: {}, [CATEGORIES]: { AuthError: true } };
 const badGateway = { _tag: "BadGateway", [CATEGORIES]: { ServerError: true } };
 const dropped = { _tag: "HttpClientError", reason: { _tag: "TransportError" } };
