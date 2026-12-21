@@ -109,17 +109,17 @@ export function armadillo(k: Kit) {
 /** A covey of bobwhite, five round birds in a huddle, facing out. They all go at once. */
 export function quail(k: Kit) {
   const b = 0x9a5f38, d = 0x3f281b;
-  for (const [i, a] of [0.2, 1.4, 2.6, 3.8, 5].entries()) k.at(Math.cos(a) * 0.36 + 0.03, 0, Math.sin(a) * 0.36, { ry: [-0.1, -1.1, -2.3, 2.4, 1.1][i]!, s: 1.15 + (i % 2) * 0.15 }, () => {
-    const o = i * 0.17, c = i % 2 ? 0xe9cd96 : P.white, nod = i === 1 || i === 3 ? -0.075 : 0; // two of them peck
+  for (const [i, a] of [0.35, 1.95, 3.5, 5].entries()) k.at(Math.cos(a) * 0.5, 0, Math.sin(a) * 0.5, { ry: [-0.35, 0.5, 2.6, 0.9][i]!, s: 1.15 + (i % 2) * 0.15 }, () => {
+    const o = i * 0.17, c = i % 2 ? 0xe9cd96 : P.white, nod = i === 2 ? -0.075 : 0; // hens are buff where cocks are white; one of them pecks
     // Scalloped breast, streaked flanks, a barred back.
     const coat = (x: number, y: number, z: number) => { const s = Math.sin(x * 105 + (Math.round(y * 34) % 2) * 1.6) * Math.sin(y * 105); if (x > 0.045 && y < 0.2) return s > 0.42 ? d : P.cream; if (Math.abs(z) > 0.075 && y < 0.18) return Math.sin(x * 90 + y * 40) > 0.35 ? P.cream : b; return Math.sin(x * 80) * Math.sin(z * 90 + 1.5) > 0.5 ? d : b; };
     k.flesh([{ a: [-0.055, 0.14, 0], b: [0.045, 0.155, 0], r: 0.085, r1: 0.098 }, { a: [0.045, 0.17, 0], b: [0.09, 0.225 + nod * 0.6, 0], r: 0.075, r1: 0.05 }], coat, 0.0155, 0.018);
     k.at(0.02 - nod * 0.35, nod, 0, { ry: (i % 3 - 1) * 0.4 }, () => {
       // Brow and throat pale, the dark stripe through the eye between them.
-      k.flesh([{ a: [0.085, 0.262, 0], r: 0.056 }, { a: [0.115, 0.257, 0], r: 0.038 }], (x, y, z) => (y > 0.3 ? d : y > 0.281 && Math.abs(z) > 0.014 ? c : y > 0.25 ? (x > 0.13 && y > 0.27 ? c : d) : y > 0.225 ? c : d), 0.0115, 0.01);
-      k.tube([[0.143, 0.262, 0], [0.176, 0.248, 0]], [0.016, 0.004], P.tar, { seg: 5 }); k.mid(() => k.eyes(0.0115, 0.121, 0.266, 0.037, 0x1c130c));
+      k.flesh([{ a: [0.08, 0.265, 0], r: 0.064 }, { a: [0.115, 0.258, 0], r: 0.044 }], (_x, y) => (y > 0.3 ? 0x6d4128 : y > 0.279 ? c : y > 0.258 ? 0x21140e : y > 0.222 ? c : 0x21140e), 0.0085, 0.01);
+      k.tube([[0.15, 0.266, 0], [0.188, 0.25, 0]], [0.018, 0.004], P.tar, { seg: 5 }); k.mid(() => k.eyes(0.0125, 0.118, 0.27, 0.046, 0x4a2a14));
     });
-    for (const s of [1, -1]) { k.smallWing(s, [0.03, 0.195, 0.07], 0.2, 0.14, b, d, o); k.mid(() => k.leg([0, 0.08, s * 0.035], [0, 0.045, s * 0.035], [0.01, 0.005, s * 0.035], 0.01, 0xc78a4a, s > 0 ? 0 : 0.5, () => { for (const q of [-0.5, 0, 0.5]) k.tube([[0, 0.004, 0], [Math.cos(q) * 0.04, 0, Math.sin(q) * 0.03]], [0.008, 0.003], 0xc78a4a, { seg: 3, steps: 1 }); })); }
-    k.sheet([[-0.1, 0.185, 0.04], [-0.19, 0.13, 0.045], [-0.205, 0.12, 0], [-0.19, 0.13, -0.045], [-0.1, 0.185, -0.04]], d, 0.014);
+    for (const s of [1, -1]) { k.smallWing(s, [0.035, 0.19, 0.075], 0.15, 0.12, b, 0x5e3a24, o); k.mid(() => k.leg([0, 0.08, s * 0.035], [0, 0.045, s * 0.035], [0.01, 0.005, s * 0.035], 0.01, 0xc78a4a, s > 0 ? 0 : 0.5, () => { for (const q of [-0.5, 0, 0.5]) k.tube([[0, 0.004, 0], [Math.cos(q) * 0.04, 0, Math.sin(q) * 0.03]], [0.008, 0.003], 0xc78a4a, { seg: 3, steps: 1 }); })); }
+    k.sheet([[-0.1, 0.185, 0.04], [-0.155, 0.14, 0.04], [-0.165, 0.135, 0], [-0.155, 0.14, -0.04], [-0.1, 0.185, -0.04]], d, 0.014);
   });
 }

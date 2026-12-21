@@ -81,7 +81,7 @@ export function pirogueRack(k: Kit) {
   k.apron(3, P.mud, 0.08, 1.1);
   // The boat comes first: long, low on two chocks, and tipped so you see into her.
   for (const x of [-1.25, 1.3]) { for (const s of [1, -1]) k.beam([x, 0, s * 0.62], [x, 0.5, s * 0.5], 0.18, P.oak); k.beam([x, 0.46, -0.85], [x, 0.46, 0.85], 0.2, P.oak); }
-  k.at(0, 0.62, 0.35, { rx: 0.36, s: 1.42 }, () => pirogue(k, 0x4f8a4a));
+  k.at(0, 0.62, 0.35, { rx: 0.36, s: 1.6 }, () => pirogue(k, 0x4f8a4a));
   const trap = (x: number, y: number, z: number, ry: number) => k.at(x, y, z, { ry }, () => {
     for (const q of k.d < 2 ? [0.12, 0.31, 0.5] : []) for (const s of [1, -1]) k.beam([s * 0.43, q, -0.4], [s * 0.43, q, 0.4], 0.022, P.tin); // wire, both ways
     k.mid(() => { for (const s of [1, -1]) { k.at(0, 0.31, s * 0.41, { rx: s * Math.PI / 2 }, () => k.lathe([[0.23, 0], [0.25, 0.02], [0.23, 0.04]], 0, 0, 0, P.oak, { seg: 12 })); for (let i = 0; i < 8; i++) { const a = i * 0.785; k.beam([Math.cos(a) * 0.23, 0.31 + Math.sin(a) * 0.23, s * 0.42], [Math.cos(a) * 0.09, 0.31 + Math.sin(a) * 0.09, s * 0.1], 0.018, P.tin); } } }); // the funnel a crab walks in by
@@ -89,13 +89,12 @@ export function pirogueRack(k: Kit) {
     for (const a of [1, -1]) for (const s of [1, -1]) k.beam([a * 0.42, 0, s * 0.4], [a * 0.42, 0.62, s * 0.4], 0.055, P.oak);
     k.mid(() => { const n = k.d === 0 ? 6 : 3; for (let i = 1; i < n; i++) { const u = -0.42 + (0.84 * i) / n; for (const s of [1, -1]) { k.beam([u, 0, s * 0.4], [u, 0.62, s * 0.4], 0.02, P.tin); k.beam([s * 0.42, 0, u * 0.95], [s * 0.42, 0.62, u * 0.95], 0.02, P.tin); } k.beam([u, 0.62, -0.4], [u, 0.62, 0.4], 0.02, P.tin); } });
   });
-  for (const [x, y, z, ry] of [[-2.55, 0.05, 1.7, 0.25], [-1.55, 0.05, 1.95, -0.12], [-2.05, 0.77, 1.8, 0.1]] as const) k.at(x, y, z, { ry, s: 1.12 }, () => trap(0, 0, 0, 0));
-  for (const [x, z, c] of [[0.25, 2.1, P.red], [0.6, 1.8, P.white], [-2.05, 1.8, P.yellow]] as const) k.ball(0.17, 0.23, 0.17, x, c === P.yellow ? 1.63 : 0.18, z, c, { seg: 9, rx: c === P.yellow ? 0 : 1.3 });
+  for (const [x, y, z, ry] of [[-2.95, 0.05, 1.85, 0.25], [-2.9, 0.77, 1.8, -0.1]] as const) k.at(x, y, z, { ry, s: 1.12 }, () => trap(0, 0, 0, 0));
+  for (const [x, z, c] of [[-1.9, 2.2, P.red]] as const) k.ball(0.2, 0.27, 0.2, x, 0.2, z, c, { seg: 10, rx: 1.3 });
   k.mid(() => {
-    k.tube([[-0.2, 0.1, 1.95], [0.4, 0.09, 2.3], [1, 0.09, 2.1], [0.9, 0.09, 1.7], [0.5, 0.09, 1.9]], 0.025, P.rope, { seg: 5 });
+    k.tube([[-2.5, 0.1, 2], [-2.2, 0.09, 2.5], [-1.5, 0.09, 2.5], [-1.6, 0.09, 2.1], [-1.9, 0.09, 2.2]], 0.025, P.rope, { seg: 5 });
     // The tar pot over its coals, and a brush.
     k.at(1.95, 0, 1.5, {}, () => { k.lit(() => k.ball(0.26, 0.08, 0.26, 0, 0.1, 0, P.ember, { seg: 8 })); for (let i = 0; i < 6; i++) { const a = i * 1.047; k.rock(0.15, Math.cos(a) * 0.36, 0.08, Math.sin(a) * 0.36, P.slab); } k.lathe([[0.14, 0], [0.27, 0.1], [0.29, 0.28], [0.24, 0.4], [0.27, 0.44], [0.2, 0.44], [0.2, 0.38], [0, 0.38]], 0, 0.2, 0, P.tar, { seg: 13 }); k.log([0.05, 0.5, 0], [0.4, 1.15, 0.1], 0.025, P.sawn, { seg: 5 }); });
-    barrel(k, 2.2, 0, -0.9, 0.36);
   });
 }
 

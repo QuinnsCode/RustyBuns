@@ -23,20 +23,20 @@ function sapling(k: Kit, x: number, y: number, z: number, h: number) {
 export function sparTree(k: Kit) {
   k.apron(4.4, P.earth, 0.2);
   k.top = [P.moss, 0.4];
-  k.lathe([[2.9, -0.4], [2.2, 0.5], [1.75, 1.8], [1.6, 5], [1.34, 12]], 0, 0, 0, FIR, { seg: 16 }); k.lathe([[1.3, 11.8], [1.16, 16], [0.92, 28], [0.8, 35.6], [0.66, 36], [0, 36.05]], 0, 0, 0, 0xb98a5c, { seg: 16 }); // barked at the foot, peeled above by the climber's axe
-  k.mid(() => { for (let i = 0; i < 12; i++) { const a = (i / 12) * 6.28; k.sheet([[Math.cos(a - 0.24) * 1.35, 11.7, Math.sin(a - 0.24) * 1.35], [Math.cos(a) * 1.32, 12.4 + (i % 3) * 0.7, Math.sin(a) * 1.32], [Math.cos(a + 0.24) * 1.35, 11.7, Math.sin(a + 0.24) * 1.35]], FIR, 0.08); } });
-  k.mid(() => { let last: V3 | undefined; for (let i = 0; i <= 60; i++) { const y = 2 + i * 0.5, r = (y < 12 ? 1.72 - y * 0.03 : 1.34 - (y - 12) * 0.0215) + 0.05, a = i * 0.9, p: V3 = [Math.cos(a) * r, y, Math.sin(a) * r]; if (last && k.d === 0) k.log(last, p, 0.05, P.rope, { seg: 4 }); last = p; } });
+  k.lathe([[3.7, -0.4], [2.9, 0.5], [2.4, 1.8], [2.22, 5], [1.88, 12]], 0, 0, 0, FIR, { seg: 16 }); k.lathe([[1.82, 11.8], [1.62, 16], [1.29, 28], [1.12, 35.6], [0.92, 36], [0, 36.05]], 0, 0, 0, 0xb98a5c, { seg: 16 }); // barked at the foot, peeled above by the climber's axe
+  k.mid(() => { for (let i = 0; i < 12; i++) { const a = (i / 12) * 6.28; k.sheet([[Math.cos(a - 0.24) * 1.9, 11.7, Math.sin(a - 0.24) * 1.9], [Math.cos(a) * 1.85, 12.4 + (i % 3) * 0.7, Math.sin(a) * 1.85], [Math.cos(a + 0.24) * 1.9, 11.7, Math.sin(a + 0.24) * 1.9]], FIR, 0.08); } });
+  k.mid(() => { let last: V3 | undefined; for (let i = 0; i <= 60; i++) { const y = 2 + i * 0.5, r = (y < 12 ? 2.4 - y * 0.043 : 1.88 - (y - 12) * 0.03) + 0.05, a = i * 0.9, p: V3 = [Math.cos(a) * r, y, Math.sin(a) * r]; if (last && k.d === 0) k.log(last, p, 0.05, P.rope, { seg: 4 }); last = p; } });
   k.mid(() => { for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2 + 0.3; k.tube([[Math.cos(a) * 0.9, 1.5, Math.sin(a) * 0.9], [Math.cos(a) * 1.6, 0.45, Math.sin(a) * 1.6], [Math.cos(a) * 2.7, -0.2, Math.sin(a) * 2.7]], [0.3, 0.42, 0.2], FIR, { seg: 6 }); } });
   // Bark ridges, and the scars of its limbs.
-  k.fine(() => { for (let i = 0; i < 26; i++) { const a = k.roll(0, 6.28), y = k.roll(1.5, 27), r = y < 12 ? 1.72 - y * 0.03 : 1.36 - (y - 12) * 0.0215; if (y > 12 && i % 3) continue; k.at(Math.cos(a) * r, y, Math.sin(a) * r, { ry: -a }, () => (i % 3 ? k.box(0.14, k.roll(1.6, 4), 0.2, 0, 0, 0, P.dark, { b: 0.04 }) : k.log([-0.1, 0, 0], [0.26, 0.05, 0], 0.15, FIR, { end: P.sawn, seg: 7 }))); } });
+  k.fine(() => { for (let i = 0; i < 26; i++) { const a = k.roll(0, 6.28), y = k.roll(1.5, 27), r = y < 12 ? 2.4 - y * 0.043 : 1.9 - (y - 12) * 0.03; if (y > 12 && i % 3) continue; k.at(Math.cos(a) * r, y, Math.sin(a) * r, { ry: -a }, () => (i % 3 ? k.box(0.14, k.roll(1.6, 4), 0.2, 0, 0, 0, P.dark, { b: 0.04 }) : k.log([-0.1, 0, 0], [0.26, 0.05, 0], 0.15, FIR, { end: P.sawn, seg: 7 }))); } });
   // Three iron bands of guylines, and the high lead block.
-  for (const [y, r, n] of [[34.2, 0.84, 5], [23, 1.05, 4]] as const) {
+  for (const [y, r, n] of [[34.2, 1.18, 5], [23, 1.47, 4]] as const) {
     k.lathe([[r, 0], [r + 0.16, 0.06], [r + 0.16, 0.8], [r, 0.86]], 0, y, 0, P.red, { seg: 14 });
-    for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + y, R = y * 0.36; k.log([Math.cos(a) * r, y + 0.25, Math.sin(a) * r], [Math.cos(a) * R, 0.7, Math.sin(a) * R], k.d === 2 ? 0.14 : 0.1, P.iron, { seg: 5 }); k.cyl(1.15, 0.86, 1.7, Math.cos(a) * R, -0.4, Math.sin(a) * R, FIR, { seg: 11 }); k.cyl(0.86, 0.84, 0.06, Math.cos(a) * R, 1.28, Math.sin(a) * R, P.sawn, { seg: 11 }); k.at(Math.cos(a) * R, 0.62, Math.sin(a) * R, {}, () => k.lathe([[0.96, 0], [1.06, 0.1], [0.94, 0.2]], 0, 0, 0, P.iron, { seg: 11 })); }
+    for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + y, R = y * 0.36; k.log([Math.cos(a) * r, y + 0.25, Math.sin(a) * r], [Math.cos(a) * R, 0.7, Math.sin(a) * R], k.d === 2 ? 0.2 : 0.17, P.iron, { seg: 5 }); k.cyl(1.15, 0.86, 1.7, Math.cos(a) * R, -0.4, Math.sin(a) * R, FIR, { seg: 11 }); k.cyl(0.86, 0.84, 0.06, Math.cos(a) * R, 1.28, Math.sin(a) * R, P.sawn, { seg: 11 }); k.at(Math.cos(a) * R, 0.62, Math.sin(a) * R, {}, () => k.lathe([[0.96, 0], [1.06, 0.1], [0.94, 0.2]], 0, 0, 0, P.iron, { seg: 11 })); }
   }
-  k.at(1.95, 30.8, 0, { s: 1.5 }, () => { k.tube([[-0.7, 2.4, 0], [-0.2, 1.8, 0], [0, 0.9, 0]], 0.12, P.iron, { seg: 6 }); k.wheel(0.75, 0, 0, 0, P.rust, P.iron, 6, 0.22); for (const s of [1, -1]) k.box(0.95, 1.9, 0.12, 0, 0.1, s * 0.27, P.red, { b: 0.05 }); });
-  k.log([3.05, 30.7, 0], [6.6, 9.2, 1], 0.11, P.iron, { seg: 5 }); k.log([0.9, 30.7, 0], [-9.5, 0.6, -2], 0.11, P.iron, { seg: 5 });
-  k.at(6.6, 8.6, 1, {}, () => { for (const s of [1, -1]) k.tube([[0, 0.7, 0], [s * 1.2, -0.6, 0], [s * 1.35, -1.1, 0.25]], 0.06, P.iron, { seg: 5 }); k.at(0, -1.7, 0, { ry: 0.2, rz: 0.1 }, () => k.log([-4.6, 0, 0], [4.6, 0, 0], 0.85, FIR, { r1: 0.72, end: P.sawn, seg: 13 })); });
+  k.at(2.75, 30, 0, { s: 2.1 }, () => { k.tube([[-0.7, 2.4, 0], [-0.2, 1.8, 0], [0, 0.9, 0]], 0.12, P.iron, { seg: 6 }); k.wheel(0.75, 0, 0, 0, P.rust, P.iron, 6, 0.22); for (const s of [1, -1]) k.box(0.95, 1.9, 0.12, 0, 0.1, s * 0.27, P.red, { b: 0.05 }); });
+  k.log([4.25, 29.9, 0], [6.6, 9.2, 1], 0.18, P.iron, { seg: 5 }); k.log([1.3, 29.9, 0], [-9.5, 0.6, -2], 0.18, P.iron, { seg: 5 });
+  k.at(6.6, 8.6, 1, { s: 1.3 }, () => { for (const s of [1, -1]) k.tube([[0, 0.7, 0], [s * 1.2, -0.6, 0], [s * 1.35, -1.1, 0.25]], 0.13, P.iron, { seg: 5 }); k.at(0, -1.7, 0, { ry: 0.2, rz: 0.1 }, () => k.log([-4.6, 0, 0], [4.6, 0, 0], 0.85, FIR, { r1: 0.72, end: P.sawn, seg: 13 })); });
   k.mid(() => { fern(k, 2.6, 0, 1.6, 1.1); fern(k, -2.2, 0, 2.3, 1.3); fern(k, -1.4, 0, -2.6, 1); });
 }
 
@@ -118,15 +118,16 @@ export function springboardStump(k: Kit) {
 
 /** A banana slug the length of your forearm. Its eyes go in first. */
 export function slug(k: Kit) {
-  const y0 = 0xe6bc34, spots = Array.from({ length: 13 }, (_, i) => [k.roll(-0.3, 0.24), (i % 2 ? 1 : -1) * k.roll(0.01, 0.075), k.roll(0.014, 0.034)] as const);
+  const y0 = 0xe6bc34, spots = Array.from({ length: 8 }, (_, i) => [-0.27 + i * 0.065, (i % 2 ? 1 : -1) * k.roll(0.02, 0.055), k.roll(0.014, 0.026)] as const);
   k.at(0, 0, 0, { s: 2.1 }, () => {
     const hide = (x: number, y: number, z: number) => {
-      if (y < 0.03) return Math.sin(x * 160) > 0 ? 0xb98a22 : 0xd0a02c; // the foot's frill
-      if (y > 0.06 && spots.some(([sx, sz, r]) => Math.hypot(x - sx, z - sz) < r)) return 0x4c3c1c;
+      if (y < 0.014) return 0xb98a22; // the edge of its foot
+      if (Math.hypot(x - 0.12, y - 0.1) < 0.014 && z > 0.03) return 0x2a2214; // it breathes on the right
+      if (y > 0.085 && spots.some(([sx, sz, r]) => Math.hypot(x - sx, z - sz) < r)) return 0x4c3c1c;
       const m = Math.hypot((x - 0.15) / 0.125, z / 0.085); return m > 0.93 && m < 1.12 && y > 0.05 ? 0xa87c1e : m < 0.93 && y > 0.08 ? 0xdcae30 : y0;
     };
-    k.flesh([{ a: [-0.33, 0.045, 0.045], b: [-0.18, 0.072, 0.01], r: 0.032, r1: 0.066 }, { a: [-0.18, 0.072, 0.01], b: [0.08, 0.088, -0.015], r: 0.066, r1: 0.082 }, { a: [0.08, 0.088, -0.015], b: [0.26, 0.082, 0.01], r: 0.082, r1: 0.062 }, { a: [0.26, 0.082, 0.01], b: [0.33, 0.076, 0.02], r: 0.06, r1: 0.05 }, { a: [0.15, 0.125, 0], r: 0.066, sz: 1.05 },
-      { a: [-0.36, 0.016, 0.05], b: [0.3, 0.016, 0.01], r: 0.055, r1: 0.085, sy: 0.32 }], hide, 0.0145, 0.016);
+    k.flesh([{ a: [-0.42, 0.028, 0.06], b: [-0.18, 0.072, 0.01], r: 0.014, r1: 0.064 }, { a: [-0.18, 0.072, 0.01], b: [0.08, 0.088, -0.015], r: 0.066, r1: 0.082 }, { a: [0.08, 0.088, -0.015], b: [0.26, 0.082, 0.01], r: 0.082, r1: 0.062 }, { a: [0.26, 0.082, 0.01], b: [0.33, 0.076, 0.02], r: 0.06, r1: 0.05 }, { a: [0.07, 0.108, -0.01], b: [0.2, 0.1, 0], r: 0.069, r1: 0.062 },
+      { a: [-0.36, 0.016, 0.05], b: [0.3, 0.012, 0.01], r: 0.05, r1: 0.08, sy: 0.17 }], hide, 0.0115, 0.014);
     for (const s of [1, -1]) {
       k.limb("head", [0.31, 0.09, s * 0.02], 0, () => { k.tube([[0.335, 0.1, s * 0.024], [0.365, 0.15, s * 0.04], [0.385, 0.185, s * 0.05]], [0.017, 0.012, 0.011], y0, { seg: 7 }); k.ball(0.014, 0.014, 0.014, 0.388, 0.193, s * 0.051, 0x2a2214, { seg: 7 }); });
       k.limb("head", [0.33, 0.05, s * 0.02], 0, () => k.tube([[0.36, 0.06, s * 0.025], [0.41, 0.042, s * 0.04]], [0.012, 0.009], y0, { seg: 6 }));

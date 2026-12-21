@@ -121,8 +121,9 @@ export function mineCart(k: Kit) {
 export function salamanders(k: Kit) {
   k.top = [0x5d7a45, 0.75];
   k.lathe([[0.74, -0.12], [0.78, 0.04], [0.72, 0.13], [0.55, 0.19], [0, 0.205]], 0, 0, 0, 0x59646a, { seg: 13 }); k.rock(0.2, 0.62, 0.03, 0.42, 0x66706f, { sy: 0.55 }); k.rock(0.17, -0.6, 0.03, -0.42, 0x59646a, { sy: 0.6 });
+  k.mid(() => { for (let i = 0; i < 12; i++) { const a = 2.2 + i * 0.36, r = k.roll(0.55, 0.74); k.ball(k.roll(0.05, 0.1), k.roll(0.03, 0.055), k.roll(0.05, 0.09), Math.cos(a) * r, 0.17 - (r - 0.55) * 0.3, Math.sin(a) * r, i % 2 ? P.moss : 0x86a34c, { seg: 7 }); } });
   k.top = [0xffffff, 0];
-  for (const [x, z, ry, s, c] of [[0.1, 0.24, 0.15, 1.5, 0xd8402a], [-0.08, -0.26, 2.75, 1.25, 0xe5682a]] as const) k.limb("head", [x * 0.4, -0.12, z * 0.4], 0, () => k.at(x, 0.19, z, { ry, s }, () => {
+  for (const [x, z, ry, s, c] of [[0.12, 0.34, 0.12, 1.4, 0xd8402a], [-0.2, -0.3, 0.95, 1.15, 0xee7a2a]] as const) k.limb("head", [x * 0.4, -0.12, z * 0.4], 0, () => k.at(x, 0.19, z, { ry, s }, () => {
     const hide = (X: number, Y: number, Z: number) => (Y < 0.028 ? 0xf0a06a : Math.sin(X * 95 + 1) * Math.sin(Z * 105 + X * 40) > 0.5 && Y > 0.05 ? 0x2a1416 : c);
     // A fat S of a body that thins into the tail, a flat round head, four splayed legs.
     k.flesh([{ a: [0.2, 0.055, 0.03], b: [0.06, 0.06, -0.025], r: 0.05, r1: 0.062 }, { a: [0.06, 0.06, -0.025], b: [-0.1, 0.058, 0.02], r: 0.062, r1: 0.055 }, { a: [-0.1, 0.058, 0.02], b: [-0.24, 0.045, 0.075], r: 0.05, r1: 0.036 }, { a: [-0.24, 0.045, 0.075], b: [-0.37, 0.034, 0.03], r: 0.036, r1: 0.024 }, { a: [-0.37, 0.034, 0.03], b: [-0.46, 0.026, -0.07], r: 0.024, r1: 0.009 },
@@ -132,7 +133,7 @@ export function salamanders(k: Kit) {
       k.tube([[lx, 0.052, lz * 0.03], [lx + sw * 0.7, 0.058, lz * 0.1], [fx, 0.014, fz]], [0.03, 0.023, 0.019], c, { seg: 7, steps: 5 });
       k.mid(() => { for (const a of [-0.8, -0.1, 0.6]) k.tube([[fx, 0.012, fz], [fx + Math.cos(a) * 0.045, 0.005, fz + lz * 0.018 + Math.sin(a) * 0.03]], [0.013, 0.007], c, { seg: 4, steps: 1 }); });
     }
-    k.at(0, 0, 0.052, {}, () => k.eyes(0.022, 0.315, 0.095, 0.042, 0xe9b52c));
+    k.at(0, 0, 0.052, {}, () => k.eyes(0.0145, 0.322, 0.082, 0.043, 0xd9a52c));
   }));
 }
 

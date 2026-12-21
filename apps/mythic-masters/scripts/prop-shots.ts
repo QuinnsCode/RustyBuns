@@ -37,10 +37,10 @@ try {
       const t = TRAILS.get(n)!, ps = propsOf(n);
       let best = { v: -1, s: 0, to: pointAt(t, 10) };
       for (let s = 60; s < t.length - 60; s += 20) for (const f of [1, -1]) {
-        const p = pointAt(t, s), q = pointAt(t, s + f * 30), ux = (q.x - p.x) / 30, uz = (q.z - p.z) / 30, seen = new Map<string, number>();
-        for (const o of ps) { const dx = o.x - p.x, dz = o.z - p.z, d = Math.hypot(dx, dz), c = (dx * ux + dz * uz) / d; if (c > (d < 30 ? 0.86 : 0.84) && d < 380) { const v = o.range === "near" ? (d > 11 && d < 27 ? (o.kind.class === "walk" ? 5 : 1.5) : 0) : o.range === "middle" ? (d > 35 && d < 100 ? 4 : 0) : d < 260 ? 1.5 : 0.5; seen.set(o.range + o.kind.id, Math.max(v, seen.get(o.range + o.kind.id) ?? 0)); } }
+        const p = pointAt(t, s), q = pointAt(t, s + f * 30), ux = (q.x - p.x) / 30, uz = (q.z - p.z) / 30, seen = new Map<string, number>(); let ax = ux * 3, az = uz * 3;
+        for (const o of ps) { const dx = o.x - p.x, dz = o.z - p.z, d = Math.hypot(dx, dz), c = (dx * ux + dz * uz) / d; if (c > (d < 30 ? 0.86 : 0.84) && d < 380) { const v = o.range === "near" ? (d > 11 && d < 27 ? (o.kind.class === "walk" ? 5 : 1.5) : 0) : o.range === "middle" ? (d > 35 && d < 100 ? 4 : 0) : d < 260 ? 1.5 : 0.5; ax += (dx / d) * v; az += (dz / d) * v; seen.set(o.range + o.kind.id, Math.max(v, seen.get(o.range + o.kind.id) ?? 0)); } }
         const v = ownerAt(p.x, p.z) === n ? [...seen.values()].reduce((a, b) => a + b, 0) : -1;
-        if (v > best.v) best = { v, s, to: { x: p.x + ux * 60, z: p.z + uz * 60 } };
+        if (v > best.v) best = { v, s, to: { x: p.x + ax * 20, z: p.z + az * 20 } };
       }
       const here = pointAt(t, best.s), views = [{ name: `trail-${n}`, at: here, to: best.to }];
       if (argv.includes("--each")) for (const id of [...new Set(ps.map((p) => p.kind.id))]) {

@@ -37,7 +37,7 @@ const alive = (n: number, id: string, name: string, mind: Mind, tall: number, fl
 /** The forty-eight, six to a region, in prop-models/index.ts's order. */
 export const KINDS: readonly PropKind[] = [
   big(1, "fire-tower", "Fire tower", [5.6, 5.6], 27.4), big(1, "iron-furnace", "Bog-iron furnace", [7.5, 7.5], 14.4, [3.9, 3.9]),
-  walk(1, "charcoal-kiln", "Charcoal pit", [3.7, 3.7], 6.3, [2.8, 2.8]), walk(1, "cranberry-cart", "Cranberry cart", [3, 2], 2.1, [1.5, 0.9]),
+  walk(1, "charcoal-kiln", "Charcoal pit", [3.9, 3.7], 6, [2.8, 2.8]), walk(1, "cranberry-cart", "Cranberry cart", [3, 2], 2.1, [1.5, 0.9]),
   alive(1, "heron", "Great blue heron", "fly", 1.9), alive(1, "box-turtle", "Box turtle", "tuck", 0.5),
   big(2, "tipple", "Coal tipple", [15.5, 7], 20.5), big(2, "trestle", "Rail trestle", [17, 4.5], 14.5),
   walk(2, "still", "Moonshine still", [2.9, 2.9], 3.9, [1.5, 1.2]), walk(2, "mine-cart", "Mine mouth", [3.7, 4], 5, [2.6, 1.9]),
@@ -55,7 +55,7 @@ export const KINDS: readonly PropKind[] = [
   walk(6, "freight-wagon", "Freight wagon", [3.7, 2.4], 3.4, [2, 0.9]), walk(6, "gas-pump", "Dry gas pump", [2.4, 2.1], 4, [0.8, 0.6]),
   alive(6, "roadrunner", "Roadrunner", "pace", 1.05), alive(6, "collared-lizard", "Collared lizard", "bolt", 0.5, 2),
   big(7, "steamer", "Stranded steamer", [17, 6.5], 15.5, [11.6, 3.5]), big(7, "stilt-cabin", "Stilt cabin", [6.5, 11.5], 9.2),
-  walk(7, "pirogue", "Pirogue and traps", [3.2, 2.7], 1.7, [2.6, 0.9]), walk(7, "crab-boil", "Crab boil", [2.7, 2.2], 3, [1.7, 0.8]),
+  walk(7, "pirogue", "Pirogue and traps", [3.6, 2.7], 1.7, [2.9, 0.9]), walk(7, "crab-boil", "Crab boil", [2.7, 2.2], 3, [1.7, 0.8]),
   alive(7, "spoonbill", "Roseate spoonbill", "fly", 1.6, 3), alive(7, "gator", "Young alligator", "stare", 0.5),
   big(8, "grist-mill", "Grist mill", [10, 7], 11.2, [4.5, 3.6]), big(8, "derrick", "Oil derrick", [9, 5.5], 26.2),
   walk(8, "storm-cellar", "Storm cellar", [3.1, 3.4], 2.5, [2.1, 1.6]), walk(8, "hay-wagon", "Hay wagon", [3.7, 1.9], 4.3, [2.4, 1]),
@@ -95,7 +95,7 @@ const PATH_ALIVE = 3.4;
 const STONE_R = 26;    // a keeper's stone, a hunt's lair: room to fight in
 const APART = 9;       // metres between two of them, edge to edge
 const TRIES = 26;
-const AHEAD = 60;      // metres short of a big one that its glade starts (nearer for a walk-up)
+const AHEAD = { near: 60, middle: 95, far: 60 }; // metres short of one that its glade starts
 const reach = (k: PropKind) => Math.max(k.foot[0], k.foot[1]);
 
 /** Whether the ground takes `k` at (x, z): this region's, dry, level enough across its foot, and nobody else's. */
@@ -134,7 +134,7 @@ function place(t: Trail): Prop[] {
         const off = reach(kind) + beat.off[0] + (beat.off[1] - beat.off[0]) * r(1), x = p.x + nx * off, z = p.z + nz * off;
         if (!fits(t, kind, x, z, taken)) continue;
         taken.push({ x, z, r: reach(kind) + APART });
-        out.push({ id: `${t.n}:${beat.name}:${i}`, kind, x, z, yaw: Math.atan2(-nx, -nz) + (r(2) - 0.5) * 1.1, s: 0.92 + 0.16 * r(4), from: p, seen: [-AHEAD, AHEAD].map((o) => pointAt(t, clamp(s + o * (beat.class === "big" ? 1 : 0.7), 0, t.length))), range: beat.range });
+        out.push({ id: `${t.n}:${beat.name}:${i}`, kind, x, z, yaw: Math.atan2(-nx, -nz) + (r(2) - 0.5) * 1.1, s: 0.92 + 0.16 * r(4), from: p, seen: [-1, 1].map((o) => pointAt(t, clamp(s + o * AHEAD[beat.range], 0, t.length))), range: beat.range });
         // The rest of a flock stands round the first, a couple of metres apart.
         const lead = out.at(-1)!;
         for (let c = 1; c < (kind.flock ?? 1); c++) { const w = r(5) * 6 + c * 2.2, x1 = x + Math.cos(w) * (1.5 + c * 0.5), z1 = z + Math.sin(w) * (1.5 + c * 0.5); if (lineDist(t.pts, x1, z1) > PATH_ALIVE && dry(WORLD, x1, z1, 0.6)) out.push({ ...lead, id: `${lead.id}.${c}`, x: x1, z: z1, s: 0.8 + 0.25 * r(6 + c) }); }
@@ -197,8 +197,8 @@ export function inSight(x: number, z: number): boolean {
   const n = ownerAt(x, z);
   if (!n || n > 8) return false;
   for (const p of indexOf(n).sight.get(keyOf(x, z)) ?? []) {
-    const wide = p.kind.foot[0] + (p.kind.class === "big" ? LANE : 2) - 3, [a, b] = p.seen, side = (f: { x: number; z: number }, g: { x: number; z: number }) => (g.x - f.x) * (z - f.z) - (g.z - f.z) * (x - f.x) > 0;
-    if (a && b && side(a, b) === side(b, p) && side(b, p) === side(p, a)) return hash(Math.round(x), Math.round(z), 733) > 0.14; // a glade keeps a bush here and there
+    const wide = p.kind.foot[0] + LANE - 3, [a, b] = p.seen, side = (f: { x: number; z: number }, g: { x: number; z: number }) => (g.x - f.x) * (z - f.z) - (g.z - f.z) * (x - f.x) > 0;
+    if (a && b && side(a, b) === side(b, p) && side(b, p) === side(p, a)) return hash(Math.round(x), Math.round(z), 733) > 0.05; // a glade keeps a bush here and there
     for (const f of p.seen) {
       const dx = p.x - f.x, dz = p.z - f.z, L = dx * dx + dz * dz || 1, u = clamp01(((x - f.x) * dx + (z - f.z) * dz) / L);
       if (Math.hypot(x - f.x - dx * u, z - f.z - dz * u) < 3 + wide * u) return true;

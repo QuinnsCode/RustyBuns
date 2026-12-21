@@ -70,31 +70,33 @@ export function charcoalKiln(k: Kit) {
   k.apron(3.9, P.coal, 0.1);
   k.top = [P.moss, 0.3];
   // The wood itself, a cone of billets leaned in to the chimney; turf covers all but the side still open.
-  const n = k.d === 0 ? 34 : k.d === 1 ? 20 : 11, open = (a: number) => a > 0.35 && a < 2.55;
-  k.lathe([[2.55, 0], [2.3, 0.9], [1.2, 2.7], [0.5, 3.5]], 0, 0, 0, P.tar, { seg: 14 });
-  for (const [r0, r1, y0, y1, th] of [[2.95, 1.75, 0, 2.15, 0.2], [1.95, 0.62, 1.75, 3.75, 0.17]] as const) for (let i = 0; i < n; i++) {
+  const n = k.d === 0 ? 34 : k.d === 1 ? 20 : 11, open = (a: number) => a > 0.75 && a < 2.4;
+  const dome = [[3.45, -0.1], [3.42, 0.6], [3.15, 1.4], [2.55, 2.2], [1.6, 2.8], [0.75, 3.05]] as const, wide = (y: number) => { const j = Math.max(1, dome.findIndex((q) => q[1] >= y)), [r0, y0] = dome[j - 1]!, [r1, y1] = dome[j]!; return r0 + (r1 - r0) * ((y - y0) / (y1 - y0)); };
+  k.lathe([[2.6, 0], [2.4, 1.2], [1.4, 2.5], [0.5, 2.8]], 0, 0, 0, P.tar, { seg: 14 });
+  for (const [r0, r1, y0, y1, th] of [[3.05, 2.72, 0, 1.45, 0.19], [2.5, 1.35, 1.35, 2.62, 0.16]] as const) for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2 + y0; if (!open(a % (Math.PI * 2))) continue;
     const q = a + k.roll(-0.03, 0.03), up = k.roll(-0.06, 0.16);
     k.log([Math.cos(q) * r0, y0, Math.sin(q) * r0], [Math.cos(q) * r1, y1 + up, Math.sin(q) * r1], th * k.roll(0.85, 1.1), [P.bark, 0x80604a, P.dark][i % 3]!, { r1: th * 0.8, end: P.sawn, seg: 8 });
   }
   // The turf coat: thick, ragged at its edge, scorched round the vents.
-  const m = k.d === 0 ? 40 : k.d === 1 ? 22 : 12, rows = [[3.25, -0.1], [3.2, 0.5], [2.75, 1.4], [2.05, 2.45], [1.25, 3.35], [0.72, 3.8]] as const, pos: number[] = [];
-  const skin = (i: number, j: number, inner: number) => { const u = i / m, rag = (i === 0 ? 1 : i === m ? -1 : 0) * 0.13 * Math.sin(j * 2.7 + 1), a = 2.5 + u * 4.15 + rag, [r, y] = rows[j]!, R = r * (1 + 0.025 * Math.sin(a * 9 + j * 2)) - inner; return [Math.cos(a) * R, y - inner * 0.3, Math.sin(a) * R] as V3; };
+  const m = k.d === 0 ? 40 : k.d === 1 ? 22 : 12, rows = dome, pos: number[] = [];
+  const skin = (i: number, j: number, inner: number) => { const u = i / m, rag = (i === 0 ? 1 : i === m ? -1 : 0) * 0.13 * Math.sin(j * 2.7 + 1), a = 2.28 + u * 4.75 + rag, [r, y] = rows[j]!, R = r * (1 + 0.025 * Math.sin(a * 9 + j * 2)) - inner; return [Math.cos(a) * R, y - inner * 0.3, Math.sin(a) * R] as V3; };
   const quad = (a: V3, b: V3, c: V3, d: V3) => pos.push(...a, ...b, ...c, ...a, ...c, ...d);
   for (let j = 0; j + 1 < rows.length; j++) { for (let i = 0; i < m; i++) quad(skin(i, j, 0), skin(i, j + 1, 0), skin(i + 1, j + 1, 0), skin(i + 1, j, 0)); quad(skin(0, j, 0.34), skin(0, j + 1, 0.34), skin(0, j + 1, 0), skin(0, j, 0)); quad(skin(m, j, 0), skin(m, j + 1, 0), skin(m, j + 1, 0.34), skin(m, j, 0.34)); }
   for (let i = 0; i < m; i++) quad(skin(i, 5, 0), skin(i, 5, 0.3), skin(i + 1, 5, 0.3), skin(i + 1, 5, 0));
   const turf = new BufferGeometry(); turf.setAttribute("position", new Float32BufferAttribute(pos, 3)); turf.computeVertexNormals();
   const vents = [2.95, 3.9, 4.9, 5.9];
-  k.add(turf, (x, y, z) => { const a = (Math.atan2(z, x) + Math.PI * 2) % (Math.PI * 2), burn = Math.min(...vents.map((v) => Math.hypot((a - v) * 2.9, (y - 0.9) * 0.6 - 0.12))); return y > 3.2 || burn < 0.42 ? 0x2b2622 : burn < 0.62 ? 0x4d3b2c : Math.sin(a * 13 + y * 5) > 0.5 ? P.green : P.needles; }, 0.03);
-  k.mid(() => { for (let i = 0; i < (k.d ? 14 : 34); i++) { const a = 2.75 + k.roll(0, 3.75), u = k.roll(0.12, 0.72), r = 3.22 - u * u * 1.6 - u * 0.55; k.at(Math.cos(a) * r, 0.1 + u * 3, Math.sin(a) * r, { ry: -a + Math.PI / 2 }, () => k.box(k.roll(0.5, 0.9), 0.42, 0.16, 0, 0, 0, i % 3 ? P.earth : P.green, { rx: -0.35 - u * 0.5, b: 0.05 })); } });
+  k.add(turf, (x, y, z) => { const a = (Math.atan2(z, x) + Math.PI * 2) % (Math.PI * 2), burn = Math.min(...vents.map((v) => Math.hypot((a - v) * 2.9, (y - 0.9) * 0.6 - 0.12))); return y > 2.95 || burn < 0.42 ? 0x2b2622 : burn < 0.62 ? 0x4d3b2c : Math.sin(a * 13 + y * 5) > 0.5 ? P.green : P.needles; }, 0.03);
+  k.mid(() => { for (let i = 0; i < (k.d ? 14 : 34); i++) { const a = 2.75 + k.roll(0, 3.75), u = k.roll(0.08, 0.75), y = 0.1 + u * 2.7, r = wide(y) - 0.03; k.at(Math.cos(a) * r, y, Math.sin(a) * r, { ry: -a + Math.PI / 2 }, () => k.box(k.roll(0.5, 0.9), 0.42, 0.16, 0, 0, 0, i % 3 ? P.earth : P.green, { rx: -0.1 - u * u * 1.5, b: 0.05 })); } });
   // It burns: coals in the vents and between the billets, a glowing throat, smoke rolling off the top.
-  for (const a of vents) k.lit(() => k.ball(0.17, 0.15, 0.17, Math.cos(a) * 3.05, 0.85, Math.sin(a) * 3.05, P.ember, { seg: 7 }), 1);
+  for (const a of vents) k.lit(() => k.ball(0.17, 0.15, 0.17, Math.cos(a) * 3.28, 0.85, Math.sin(a) * 3.28, P.ember, { seg: 7 }), 1);
   for (const a of [0.8, 1.4, 2]) k.lit(() => k.ball(0.2, 0.3, 0.2, Math.cos(a) * 2.5, 0.5, Math.sin(a) * 2.5, P.ember, { seg: 6 }), 1);
-  k.lit(() => k.ball(0.62, 0.16, 0.62, 0, 3.72, 0, P.ember, { seg: 10 }), 1);
-  for (const [x, y, z, r] of [[0.1, 4.15, 0, 0.4], [0.4, 4.7, 0.12, 0.52], [0.95, 5.3, 0.1, 0.62], [1.6, 5.85, -0.1, 0.45]] as const) k.ball(r, r * 0.8, r * 0.9, x, y, z, 0xb9b4ac, { seg: 9 });
+  k.lit(() => k.ball(0.62, 0.16, 0.62, 0, 3, 0, P.ember, { seg: 10 }), 1);
+  // One soft plume that swells as it leans away.
+  k.flesh([{ a: [0, 3.05, 0], b: [0.15, 3.6, 0], r: 0.2, r1: 0.3 }, { a: [0.3, 4.05, 0.08], r: 0.42 }, { a: [0.72, 4.6, 0], r: 0.56 }, { a: [1.35, 5.15, 0.1], r: 0.7 }, { a: [2.1, 5.5, -0.05], r: 0.5 }], (_x, y) => (y < 3.4 ? 0xcfc4b4 : y < 4.4 ? 0xe2dbd0 : 0xf0ece4), 0.13, 0.12);
   k.mid(() => {
-    for (const s of [0.28, -0.28]) k.log([-3.9, 0, s], [-1.3, 3.4, s], 0.07, P.oak, { seg: 6 });
-    for (let i = 0; i < 7; i++) k.log([-3.65 + i * 0.36, 0.35 + i * 0.475, -0.34], [-3.65 + i * 0.36, 0.35 + i * 0.475, 0.34], 0.05, P.plank, { seg: 5 });
+    for (const s of [0.28, -0.28]) k.log([-4.3, 0, s], [-1.7, 3.1, s], 0.07, P.oak, { seg: 6 });
+    for (let i = 0; i < 7; i++) k.log([-4.02 + i * 0.36, 0.33 + i * 0.429, -0.34], [-4.02 + i * 0.36, 0.33 + i * 0.429, 0.34], 0.05, P.plank, { seg: 5 });
     barrel(k, 2.8, 0, -2.7, 0.5); k.log([3.5, 0, -1.5], [2.65, 2.1, -1.75], 0.05, P.oak, { seg: 5 });
     for (let i = 0; i < 5; i++) k.box(0.05, 0.24, 0.05, 2.55 + i * 0.09, 2.2, -1.9 + i * 0.08, P.iron, { b: 0 });
     for (let i = 0; i < 6; i++) k.log([-0.9 + i * 0.3 - (i > 3 ? 1.1 : 0), i > 3 ? 0.55 : 0.2, -4], [-0.9 + i * 0.3 - (i > 3 ? 1.1 : 0), i > 3 ? 0.55 : 0.2, -3.1], 0.16, P.bark, { end: P.sawn, seg: 8 });
