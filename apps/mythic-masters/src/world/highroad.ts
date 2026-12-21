@@ -8,7 +8,7 @@
 import { clamp, lerp } from "@rustybuns/util";
 import { arr, int, obj, str } from "@rustybuns/util/guard";
 import raw from "../../content/high-roads.json";
-import { GAP, type Plank } from "./causeway.ts";
+import { deckOf, GAP, type Plank } from "./causeway.ts";
 import { heightAt, noise, type Lake, type World } from "./world.ts";
 
 export interface Spot { x: number; z: number }
@@ -158,18 +158,18 @@ export function hillAt(r: HighRoad, x: number, z: number): { h: number; own: num
 }
 
 // --- planks -----------------------------------------------------------------------------------------------------------------
-export interface HighPlank extends Plank { half: number; /** A bridge hangs; anything else stands on posts. */ hung: boolean }
+export interface HighPlank extends Plank { half: number; /** A bridge hangs; anything else stands on posts. */ hung: boolean; /** The plank you jump from: no legs, no rail, and nothing under it. */ jump?: boolean }
 /** Every plank of road r, on the ground as it is now. A run of them starts at the ground's height where it leaves it and,
  *  if it lands on ground again, meets it there. */
 export function highPlanks(r: HighRoad, ground: (x: number, z: number) => number): HighPlank[] {
   const out: HighPlank[] = [];
   /** Lays the run pts[0] (where it starts) to its last, from height y0; answers the last one's height. */
-  const lay = (pts: readonly Pt3[], y0: number, y1: number | undefined, hung: boolean) => {
+  const lay = (pts: readonly Pt3[], y0: number, y1: number | undefined, hung: boolean, jump = false) => {
     const segs = segsOf(pts), L = segs.reduce((t, g) => t + Math.hypot(g.b.x - g.a.x, g.b.z - g.a.z), 0), h0 = pts[0]!.h, fix = y1 === undefined ? 0 : y1 - (y0 + pts.at(-1)!.h - h0);
     let s = 0;
     for (const g of segs) {
       const dx = g.b.x - g.a.x, dz = g.b.z - g.a.z, l = Math.hypot(dx, dz), n = Math.max(1, Math.round(l / GAP)), yaw = Math.atan2(dz, dx);
-      for (let j = 0; j <= n; j++) { const u = j / n, v = (s + l * u) / L, x = g.a.x + dx * u, z = g.a.z + dz * u, y = y0 + lerp(g.a.h, g.b.h, u) - h0 + fix * v - (hung ? L * 0.045 * Math.sin(Math.PI * v) ** 2 : 0); out.push({ x, z, y: Math.max(y, hung ? ground(x, z) : -Infinity) + 0.08, yaw, half: HIGH_HALF, hung }); }
+      for (let j = 0; j <= n; j++) { const u = j / n, v = (s + l * u) / L, x = g.a.x + dx * u, z = g.a.z + dz * u, y = y0 + lerp(g.a.h, g.b.h, u) - h0 + fix * v - (hung ? L * 0.028 * Math.sin(Math.PI * v) ** 2 : 0); out.push({ x, z, y: Math.max(y, hung ? ground(x, z) : -Infinity) + 0.08, yaw, half: jump ? 1.25 : HIGH_HALF, hung, jump }); }
       s += l;
     }
     return y0 + pts.at(-1)!.h - h0 + fix;
@@ -187,8 +187,8 @@ export function highPlanks(r: HighRoad, ground: (x: number, z: number) => number
   const [from] = r.leap;
   if (from) {
     // off a bridge, off a planked floor, or off the rock
-    const on = out.find((p) => Math.hypot(p.x - from.x, p.z - from.z) < 1.5);
-    lay(r.leap, on ? on.y - 0.08 : ground(from.x, from.z), undefined, false);
+    const on = deckOf(out)(from.x, from.z);
+    lay(r.leap, on === undefined ? ground(from.x, from.z) : on - 0.08, undefined, false, true);
   }
   return out;
 }

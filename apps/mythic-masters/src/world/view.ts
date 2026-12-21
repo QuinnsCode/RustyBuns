@@ -810,7 +810,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     const foot = footY(me.x, me.z), step = Math.min(dt, 0.05);
     if (fallV > 0 || youY - foot > 0.9) {
       if (!fallV) fellFrom = youY;
-      fallV += 22 * step; youY -= fallV * step;
+      fallV += 22 * step; youY -= fallV * step; follow.y -= fallV * step; // the camera comes down with you
       if (youY > foot) return youY;
       const wet = !!r.pool && onLake(r.pool, me.x, me.z);
       if (fellFrom - foot > 5) highs.splash(me.x, wet ? waterLevel(me.x, me.z) : foot, me.z, wet);
@@ -1544,7 +1544,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   const onPier = (x: number, z: number) => ports.some((p) => onDock(p.slip, x, z));
   const pierY = (x: number, z: number) => { for (const p of ports) { const y = p.view.deck(x, z); if (y !== undefined) return y; } return undefined; };
   /** Where you and your line-up stand on the continent: the ground, or a pier's deck over it. */
-  const footY = (x: number, z: number, from = youY) => { const p = ROADS.get(me.region)?.pool; return Math.max(onFloor(x, z), pierY(x, z) ?? -0.6, deckY(x, z) ?? -0.6, highY(x, z, from) ?? -0.6, onLake(p, x, z) ? p.level - 1.35 : -0.6); }; // over your depth you float
+  const footY = (x: number, z: number, from = youY) => { const p = ROADS.get(me.region)?.pool; return Math.max(onFloor(x, z), pierY(x, z) ?? -0.6, deckY(x, z) ?? -0.6, highY(x, z, from) ?? -0.6, onLake(p, x, z) ? p.level - 1.1 : -0.6); }; // over your depth you float
   interface Isle { port: Port; w: World; slip: ReturnType<typeof isleSlip>; view: ReturnType<typeof isleView>; places: ReturnType<typeof poiView>; at: { x: number; z: number }; you: Bearer; armed: boolean; lair?: { x: number; z: number; armed: boolean } }
   const ISLE_OPEN: ReadonlySet<number> = new Set([ISLE_N]);
   let isle: Isle | null = null, sailing = false, portArmed = true;
@@ -2159,7 +2159,10 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
         }
         gait = p.gait; speed = p.v * Math.min(1, Math.hypot(mx, mz));
         const v = Math.max(p.v, slideV) * dt;
-        for (const e of trek(me, trekAt, mx * v, mz * v, beaten, hooks.cleared, (x, z) => inWalls(x, z) || inBuilding(x, z) || inArch(x, z) || railed(x, z) || (!(dark && safeD === 0) && against(x, z, me)), onPier)) say(e); // a lit night path is never blocked
+        // along a rail, not stopped by it
+        let sx1 = mx * v, sz1 = mz * v;
+        if (road && railed(me.x + sx1, me.z + sz1)) { const a = highs.yawAt(road.n, me.x, youY, me.z), k = sx1 * Math.cos(a) + sz1 * Math.sin(a); if (!railed(me.x + Math.cos(a) * k, me.z + Math.sin(a) * k)) { sx1 = Math.cos(a) * k; sz1 = Math.sin(a) * k; } }
+        for (const e of trek(me, trekAt, sx1, sz1, beaten, hooks.cleared, (x, z) => inWalls(x, z) || inBuilding(x, z) || inArch(x, z) || railed(x, z) || (!(dark && safeD === 0) && against(x, z, me)), onPier)) say(e); // a lit night path is never blocked
         look();
         const last = crumbs[0];
         if (!last || Math.hypot(last.x - me.x, last.z - me.z) > 0.8) { crumbs.unshift({ x: me.x, z: me.z, yaw: facing }); crumbs.length = Math.min(crumbs.length, 40); }
@@ -2256,6 +2259,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       // A tall phone screen sees less sideways: stand further back, higher (over the line-up behind you) and nearer your shoulder.
       const narrow = Math.sqrt(Math.min(1, camera.aspect)), at = camAt(camV);
       const e = eye ? { ...eye, side: 0 } : { ...at, back: at.back / narrow, up: at.up / narrow, side: at.side * narrow };
+      if (fallV > 0 && !eye) { e.back = 3.6; e.up = 2.8; } // near, so what you jumped off is behind it
       const heading = yaw, seen = titans.toward(me), sight = heading + (glancing ? Math.PI : 0);
       const awe = titans.awe * (seen === null ? 0 : clamp(Math.cos(seen - (sight - Math.PI / 2)) * 1.5, 0, 1)); // only while it is in front of you: running from it, you need the ground
       if (!eye && awe > 0) { e.look = lerp(e.look, 1.5 + e.back * 0.32, awe); e.up = lerp(e.up, 1.5, awe); } // low and tipped back, so the height of it fits
@@ -2264,7 +2268,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       const hill = !eye && hereRoad() !== undefined;
       if (hill) offHill(cam, y);
       cam.y = Math.max(cam.y, risenY(cam.x, cam.z) + (eye ? 0.4 : 1.2));
-      follow.lerp(cam, snap ? 1 : clamp(dt * 5, 0, 1)); snap = false;
+      follow.lerp(cam, snap ? 1 : clamp(dt * (fallV > 0 ? 12 : 5), 0, 1)); snap = false;
       if (hill) { offHill(follow, y); follow.y = Math.max(follow.y, risenY(follow.x, follow.z) + 0.8); }
       followLook.set(me.x + rx * 0.5, y + e.look, me.z + rz * 0.5);
       if (shot) {

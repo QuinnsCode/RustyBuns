@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import { lerp } from "@rustybuns/util";
 import { deckOf } from "./causeway.ts";
-import { highPlanks, inReach, lipOf, type HighPlank, type HighRoad, type Spot } from "./highroad.ts";
+import { highPlanks, inReach, type HighPlank, type HighRoad, type Spot } from "./highroad.ts";
 import { ROADS } from "./landform.ts";
 import { hash } from "./seed.ts";
 
@@ -43,23 +43,23 @@ export function highRoadsView(group: THREE.Group, ground: (x: number, z: number)
       }
     }
     // planks, and at every few of them a post either side, a rope between, and legs down to the ground
+    let gap = false; // whether the post before stood by the jump too
     let last: { l: THREE.Vector3; r: THREE.Vector3; at: HighPlank } | null = null;
-    const lip = lipOf(r);
     planks.forEach((p, i) => {
       const k = hash(i, 1, 613 + r.n);
       boxes.push({ x: p.x, y: p.y - 0.07, z: p.z, yaw: p.yaw + (k - 0.5) * 0.06, sx: 0.8, sy: 0.12, sz: p.half * 2 * (0.95 + 0.08 * k), tint: WOOD });
-      const next = planks[i + 1], ends = !next || Math.hypot(next.x - p.x, next.z - p.z) > 2 || next.half !== p.half, wide = p.half > 2, starts = !last || Math.hypot(last.at.x - p.x, last.at.z - p.z) > 6 || last.at.half !== p.half;
+      const next = planks[i + 1], byJump = !p.jump && planks.some((q) => q.jump && Math.hypot(q.x - p.x, q.z - p.z) < 2.2), ends = !next || Math.hypot(next.x - p.x, next.z - p.z) > 2 || next.half !== p.half, wide = p.half > 2, starts = !last || Math.hypot(last.at.x - p.x, last.at.z - p.z) > 6 || last.at.half !== p.half;
       const onFloor = !!r.spec.floor && p.half < 2 && Math.hypot(p.x - r.top.x, p.z - r.top.z) < r.spec.floor[2] - 0.5;
-      if (wide || onFloor || (!starts && !ends && i % 4)) return;
+      if (wide || onFloor || p.jump || (!starts && !ends && i % 4)) return;
       const c = Math.cos(p.yaw), s = Math.sin(p.yaw), side = (v: number) => new THREE.Vector3(p.x - s * v, p.y, p.z + c * v), here = { l: side(-p.half), r: side(p.half), at: p };
-      const open = !!lip && Math.hypot(lip.x - p.x, lip.z - p.z) < 1.2; // nothing to hold on to at the end of the jump
+      const open = byJump; // the rail has a gap where the jump goes out
       for (const q of ["l", "r"] as const) {
         const v = here[q], g = ground(v.x, v.z), high = v.y - g;
         if (!open) boxes.push(beam({ x: v.x, y: v.y - 0.2, z: v.z }, { x: v.x, y: v.y + 1.05, z: v.z }, 0.11, WOOD));
         if (!p.hung && high > 0.5 && (i % 8 === 0 || ends)) boxes.push(beam({ x: v.x, y: g - 0.6, z: v.z }, { x: v.x, y: v.y - 0.1, z: v.z }, 0.2, 0x5f4b34));
-        if (last && !starts) { boxes.push(beam({ ...last[q], y: last[q].y + 1 }, { x: v.x, y: v.y + 1, z: v.z }, p.hung ? 0.07 : 0.08, p.hung ? ROPE : WOOD)); boxes.push(beam({ ...last[q], y: last[q].y - 0.16 }, { x: v.x, y: v.y - 0.16, z: v.z }, 0.12, p.hung ? ROPE : 0x5f4b34)); }
+        if (last && !starts && !(open && gap)) { boxes.push(beam({ ...last[q], y: last[q].y + 1 }, { x: v.x, y: v.y + 1, z: v.z }, p.hung ? 0.07 : 0.08, p.hung ? ROPE : WOOD)); boxes.push(beam({ ...last[q], y: last[q].y - 0.16 }, { x: v.x, y: v.y - 0.16, z: v.z }, 0.12, p.hung ? ROPE : 0x5f4b34)); }
       }
-      last = here;
+      last = here; gap = open;
     });
     const f = r.spec.floor, top = r.top, topY = deck(top.x, top.z) ?? ground(top.x, top.z);
     if (f) {
@@ -112,6 +112,8 @@ export function highRoadsView(group: THREE.Group, ground: (x: number, z: number)
     place(n: number) { const r = ROADS.get(n); if (!r) return; drop(n); const planks = highPlanks(r, ground); stood.set(n, { planks, deck: deckOf(planks), root: null, flags: [] }); },
     /** How high region n's planks stand at (x, z), none higher than `under`. */
     deckY: (n: number, x: number, z: number, under?: number) => (inReach(ROADS.get(n), x, z) ? stood.get(n)?.deck(x, z, under) : undefined),
+    /** Which way the planks run at the one nearest (x, y, z). */
+    yawAt(n: number, x: number, y: number, z: number): number { let best = Infinity, yaw = 0; for (const p of stood.get(n)?.planks ?? []) { const d = Math.hypot(p.x - x, (p.y - y) * 3, p.z - z); if (d < best && !p.jump) { best = d; yaw = p.yaw; } } return yaw; },
     /** You came down in water, or in sand. */
     splash(x: number, y: number, z: number, wet: boolean) { splash = 0; drops.position.set(x, y, z); drops.material.color.setHex(wet ? 0xe4f2f4 : 0xe0d2ac); },
     /** One frame: `next` is the stone the trail goes on to while you stand on a top. */

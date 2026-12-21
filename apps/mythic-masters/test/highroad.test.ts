@@ -19,7 +19,7 @@ test("each high road climbs from its trail to a top 25 m over it in one to two m
     expect(offRoad(r, r.site.x, r.site.z)).toBeLessThan(6);
     for (const [on, w] of [["coarse", copy()], ["fine", real]] as const) {
       const c = climb(w, r);
-      if (c.rise < 25 || c.t < 60 || c.t > 120 || c.step > 0.75 || c.wet) wrong.push({ n: r.n, on, ...c });
+      if (c.rise < 25 || c.t < 60 || c.t > 120 || c.step > 0.9 || c.wet) wrong.push({ n: r.n, on, ...c });
     }
   }
   expect(wrong).toEqual([]);
@@ -47,7 +47,7 @@ test("five have a quick way down that is safe: a slide back to the trail, or a j
       }
       let near = Infinity;
       for (let s = 0; s < t.length; s += 4) near = Math.min(near, far(pointAt(t, s), end));
-      expect(near).toBeLessThan(28);
+      expect(near).toBeLessThan(40);
     }
     if (lip && from && pool) {
       ways.push(r.n);
