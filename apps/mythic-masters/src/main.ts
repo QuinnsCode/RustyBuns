@@ -16,13 +16,13 @@ import { type Bindings, keyName, loadPad, mountControls, parseSettings, volumeOf
 import { ACTIONS, actionOf, keymap, KEY, moveKeys, PRESETS } from "./binds.ts";
 import { clamp, esc } from "@rustybuns/util";
 import { field as arg, check, obj, oneOf, str } from "@rustybuns/util/guard";
-import { buildArena, crowdOf, floorOf, gradeOf, SKINS, tickArena, type Skin } from "./arena.ts";
+import { buildArena, crowdOf, floorOf, gradeOf, OUTSIDE, SKINS, tickArena, type Skin } from "./arena.ts";
 import { beastSources, forgetBeast, loadBeast, Puppet } from "./beasts.ts";
 import { DETAILS, useBaked, type Detail } from "./baked.ts";
 import { bot, type Bot } from "./bot.ts";
 import { DEFAULT_FEEL, FEELS, temper } from "./opener.ts";
 import { DEFAULT_GAP, GAP_TAKES, gapLine, gapTag } from "./gap.ts";
-import { cryptidLines, next as nextStep, recap, usesOf } from "./next.ts";
+import { frontier, cryptidLines, next as nextStep, recap, usesOf } from "./next.ts";
 import { DEFAULT_INK, INK_TAKES, inkFirst, inkLine, type InkSay } from "./ink.ts";
 import { coopTeams, mountVersus } from "./versus.ts";
 import { coopCode, duelCode, mintDuel, sum } from "./net/duel.ts";
@@ -32,12 +32,14 @@ import { icon } from "./icons.ts";
 import { ART, radar, tradingCard } from "./card.ts";
 import { moveLine, shapeSvg } from "./moveline.ts";
 import { captureSheet, entry, folio, friendsOf, halves, neighbour, notePlate, ordinal, regionChart, societyTokens, spread, stepTo, type Dir, type Known } from "./compendium.ts";
+import { passed } from "./world/locks.ts";
 import { tokensOf } from "./world/lodges.ts";
 import { FIELDS, hex, type Field } from "./fields.ts";
 import { mountFieldChart } from "./fieldchart.ts";
 import { MAX_LIVE, MAX_LIVE_PHONE, MoveFx, shakeOf } from "./fx.ts";
 import { gallery, PAGE } from "./gallery.ts";
 import { sparring, STATS, type Stat } from "./spar.ts";
+import { mountLegend } from "./legend.ts";
 import { BELIEVERS, CAMPS, campers, campOf, carrying, conventionHints, visit as visitCamp } from "./believers.ts";
 import { TRAILS } from "./world/trail.ts";
 import { mountAgent } from "./gallery-agent.ts";
@@ -48,13 +50,13 @@ import { creatureModel } from "./model.ts";
 import { ALL_SKINS, fightSkin, REGIONS, type Region } from "./regions.ts";
 import { body, creature as rosterCreature, learnset, ROSTER, teach, type Creature } from "./roster.ts";
 import { worldView, type Foe } from "./world/view.ts";
-import { travelOf } from "./world/world.ts";
+import { road as roadOrder, travelOf } from "./world/world.ts";
 import { plantBudget, setPlantBudget } from "./world/flora.ts";
 import { applyQuality, budgetQuality, type Quality, QUALITY } from "@rustybuns/util/quality";
-import { CHOICES, type Choice, choose, looksOf, qualityNote, startChoice } from "./display.ts";
+import { CHOICES, type Choice, choose, FIGHT_VIEWS, fightView, keepFightView, looksOf, qualityNote, startChoice } from "./display.ts";
 import { music as score, SCORE, type Cue } from "./music.ts";
 import { tutorial } from "@rustybuns/util/tutorial";
-import { accountChip, achieve, achievements, canSignIn, finishSignIn, fresh, login, ready, reportButton } from "./account.ts";
+import { accountChip, achieve, achievements, canSignIn, finishSignIn, fresh, login, ready, reportButton, SIGN_IN_FROM } from "./account.ts";
 import { asCreature, atLevel, bind, boundLine, PARTY_MAX, downed, heal, hpOf, wound, bindBelow, bindChance, clearSection, cleared, shareXp, INK, loadJourney, moveUp, mythicOf, newJourney, nextUp, call, owns, OWN_MAX, PICKS, release, rest, roomLeft, SAVE_KEY, SECTIONS, sections, see, slots, STARTERS, TRAIL_REGIONS, toNext, bookSays, type Journey, mend, maul, contacted } from "./journey.ts";
 import { LORE } from "./lore.ts";
 import { Lore as LoreGuard, type Lore as LoreFile } from "./lore/corpus.ts";
@@ -70,6 +72,8 @@ import { stitchUrl } from "./stitch.ts";
 import { quill } from "./quill.ts";
 import { bleed } from "./bleed.ts";
 import { caseDesk } from "./case-desk.ts";
+import { solved } from "./cases.ts";
+import { CITIES } from "./world/cities.ts";
 import { chatter, CHATTER, type Chatter, type Hold } from "./chatter.ts";
 import { ALL as GUIDE_STEPS, byKey, due, GUIDES, mark as markGuide, seen as guideSeen, touchTargets, type Cue as GuideCue, type Due, type Where as GuideWhere } from "./guides.ts";
 import { wearSkin } from "@rustybuns/util/skin";
@@ -85,15 +89,21 @@ import { giantOf } from "./giants.ts";
 import { darken, warmWith } from "./world/walker3d.ts";
 import { abduction, arrival, Director, faceoff, found, freeze, lookout, SCENES, trail, type Scene as CutScene, type Stage, type VsCard, type Where } from "./director.ts";
 import { opening as opening3d } from "./saucer.ts";
+import { sitCaption } from "./saucer/captions.ts";
 import { mountScenes, playNamed, sceneLink } from "@rustybuns/util/director";
 import { Memories } from "@rustybuns/util/memories";
 import { identified, intro, type Subject } from "./casefile.ts";
 import { drowner } from "./drown.ts";
+import { film, FILMED, filmed, type Mythic, type Part, seenFilms } from "./films/script.ts";
+import { filmSound } from "./films/sound.ts";
+import { filmStage } from "./films/stage.ts";
 import { ambience } from "./world/ambience.ts";
 import { findTape, ISLE_N, isleTapesFound, lightFire, sight, tapeOf, tapesFound, type Poi } from "./world/poi.ts";
 import { lairLook, PACKS, type Pack } from "./packs.ts";
 import { approach as approachFaction, arrived as arrivedFactions, back as backAgain, deed, FACTION, factionsOf, fought as foughtFaction, hail as hailPost, postFought, postsIn, record as questRecord, reply as replyFaction, sectionCleared, waitingAll, type Ctx as FactionCtx, type Foe as FactionFoe, type Manned, type Scene } from "./factions/engine.ts";
 import { postSpot, stageSpot, walkedUp } from "./world/posts.ts";
+import { answer, CREW_K, crewFought, crewSpot, crewTeam, giveInk, hail, MEETINGS, meetingsIn, OPINION, showIn, type Meeting, type Show } from "./road.ts";
+import { roadView, type RoadThing } from "./world/road-view.ts";
 import { COAT_CSS, rivalsView, type Figure } from "./world/rivals-view.ts";
 import { FACTIONS, type FactionId } from "./factions/model.ts";
 import { bandOf, pressure, reading, trendOf } from "./factions/read.ts";
@@ -101,6 +111,7 @@ import { ledgerOf, type Ledger } from "./factions/ledger.ts";
 import { jumpTo, stepOf } from "./factions/jump.ts";
 import { close as closeHunt, HUNTS, huntOf, isleHunts, stageOf, take, CLUES } from "./world/hunts.ts";
 import { FORAGE_MEND } from "./world/nature.ts";
+import { TITANS, WORDS } from "./world/titans.ts";
 import { Online, roomCode, uid } from "./net/online.ts";
 import { COOP_MS, HURT_FULL } from "./net/party.ts";
 import { COLOURS, css as hueCss, firstColour, wornColour } from "./world/hues.ts";
@@ -109,6 +120,9 @@ import type { Friend } from "./world/view.ts";
 import { ARENA, foeOf, head, held as holding, HZ, IDLE, poise, swingPhase, warning, type Fighter, type Input, type Match } from "./sim.ts";
 import { face, Lab } from "./lab.ts";
 import { lockCamera, sideTurn } from "./lock-camera.ts";
+import { DuelCamera } from "./duel-camera.ts";
+import { DuelLook, SOFT } from "./duel-look.ts";
+import { dodgeNow, handsOf, type Moment as Staged, MOMENTS, stand } from "./duel-stage.ts";
 import { tsSim, wasmSim, type Live, type Sim } from "./sim-wasm.ts";
 import simWasm from "./sim.wasm?url";
 
@@ -156,9 +170,9 @@ camera.position.set(-14, 7, 0);
 // skips the extra passes and draws straight to the screen, until Settings > Display turns Bloom on there.
 const PHONE = matchMedia("(max-width: 700px), (pointer: coarse)").matches;
 const grade = new ShaderPass({
-  uniforms: { tDiffuse: { value: null }, tint: { value: new THREE.Color(1, 1, 1) }, saturation: { value: 1 } },
+  uniforms: { tDiffuse: { value: null }, tint: { value: new THREE.Color(1, 1, 1) }, saturation: { value: 1 }, ...SOFT.uniforms },
   vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-  fragmentShader: "uniform sampler2D tDiffuse; uniform vec3 tint; uniform float saturation; varying vec2 vUv; void main() { vec4 c = texture2D(tDiffuse, vUv); float l = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722)); gl_FragColor = vec4(mix(vec3(l), c.rgb, saturation) * tint, c.a); }",
+  fragmentShader: SOFT.pars + "uniform sampler2D tDiffuse; uniform vec3 tint; uniform float saturation; varying vec2 vUv; void main() { vec4 c = look(tDiffuse, vUv); float l = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722)); gl_FragColor = vec4(mix(vec3(l), c.rgb, saturation) * tint, c.a); }",
 });
 let composer: EffectComposer | null = null;
 /** The bloom chain: made at load on a desktop not on Low, else the first time Bloom is wanted on a tier that has it. */
@@ -169,6 +183,10 @@ function composeBloom() {
   c.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.45, 0.5, 0.88));
   c.addPass(grade);
   c.addPass(new OutputPass());
+  // the picture's depth, for the grade pass to soften what stands well behind a fight (src/duel-look.ts)
+  for (const t of [c.renderTarget1, c.renderTarget2]) t.depthTexture = new THREE.DepthTexture(t.width, t.height);
+  const plain = grade.render.bind(grade);
+  grade.render = (r, write, read, dt, mask) => { grade.uniforms.tDepth!.value = read.depthTexture; grade.uniforms.px!.value.set(1 / read.width, 1 / read.height); plain(r, write, read, dt, mask); };
   c.setPixelRatio(renderer.getPixelRatio()); c.setSize(innerWidth, innerHeight);
   return c;
 }
@@ -516,6 +534,12 @@ let hitStop = 0; // seconds the fight holds still after a big hit lands, so the 
 let shove = { x: 0, z: 0 }; // a heavy hit's push on the camera along the blow, metres, easing back
 let shake = 0; // how hard the camera is shaking after a hit, in metres, easing off
 let camMode: "lock" | "side" = "lock"; // behind you looking at them, or side-on to both (for judging the art)
+let fightShot = fightView(((): Storage | null => { try { return localStorage; } catch { return null; } })()); // Settings > Display > Fight camera
+const duelCam = new DuelCamera();
+let closeness = 0; // 1 the close camera, 0 the wide one: eased, so a ring-out or a pick in Settings glides over
+let duelLook: DuelLook | null = null;
+/** A moment being set up for a harness (src/duel-stage.ts): the ticks it has run, whether it holds still now, and who waits for that. */
+let staged: { mo: Staged; n: number; still: boolean; ready: () => void } | null = null;
 const keys = new Set<string>(); // the keys and mouse buttons down, by code; `actionOf` reads them as actions
 let held: Set<string> | null = null; // the actions an agent asked to hold, instead of the keyboard
 // --- the director's scenes (src/director.ts): the tape, the standoffs, the freeze frames --------------------------
@@ -524,6 +548,17 @@ const director = new Director();
 // (@rustybuns/util/memories). Only what is wrapped in memories.mark below is kept: the tapes, the arrivals, the
 // landmarks, a first binding. A passing gag or a fight's faceoff never is.
 const memories = new Memories("mythic-masters.memories");
+// The mythics' films (src/films/): a set built while you are on the last stretch of its trail, never waited for.
+const films = filmStage({ env: () => scene.environment, still: () => matchMedia("(prefers-reduced-motion: reduce)").matches, low: () => drawn === "low", warm: (s, c) => compileFor(s, c, s) });
+const filmsSeen = seenFilms(localStorage);
+/** Plays `id`'s film if its set is up: whole the first time, its two seconds after that. False: the plain scene plays instead. */
+function rollFilm(id: string, part: Part): boolean {
+  if (!filmed(id) || !films.ready(id)) return false;
+  const short = filmsSeen.has(id, part), s = film(id, part, short), name = creature(id).name;
+  if (!director.play(short ? s : memories.mark(s, { id: `film:${id}:${part}`, scene: `${id}-${part}`, title: { entrance: `${name}: how it came in`, bind: `${name}: how it went into the Book`, loss: `${name}: what it did with you` }[part], sub: "Film" }))) return false;
+  filmsSeen.add(id, part);
+  return true;
+}
 let poke = false; // a key or a tap this frame, to cut a scene short
 let skipped: CutScene | null = null; // the scene a key cut short, while it fades out on real time (frame)
 let pending: { m: Match; bound: boolean } | null = null; // a fight over, its result waiting on a freeze frame
@@ -544,7 +579,7 @@ drawPicker(); // after the journey is loaded: the book's ribbons are its line-up
 // A "rival" is a faction's team (src/factions/engine.ts): its creatures come at you one after another, and none of them can be bound.
 interface Trip { region: Region; kind: "keeper" | "wild" | "mythic" | "deadly" | "rival"; k: number; foe: Foe; slot: number; out: Set<number>; ink: number; foeHp: number | null; known: "new" | "met" | "known"; friendsHp: number; rival?: Rival }
 /** A faction's fight: a quest step's (`stage`) or a post's, its team, and which of them is up. */
-interface Rival { faction: FactionId; stage?: string; post?: Manned; team: FactionFoe[]; i: number }
+interface Rival { faction?: FactionId; stage?: string; post?: Manned; /** The Second Opinion's show in this region (src/road.ts). */ crew?: number; team: FactionFoe[]; i: number }
 let trip: Trip | null = null;
 /** The Book's word on the fight's level gap: shown for GAP_SHOW ms once the HUD is up after the intro (src/gap.ts). */
 let weighed: { line: string; at: number | null; n: number } | null = null;
@@ -566,12 +601,13 @@ const matesOf = (v: string | null) => (v ?? "").split(",").filter(Boolean).slice
 function fight(a: Creature, b: Creature, skin: string, watch = false, vs = false, teams?: [Creature[], Creature[]]) {
   versusOn = vs; if (!vs) mine = 0;
   if (!teams || !vs) wildBot = null;
-  world.hide(); shelf?.dispose(); shelf = null;
+  const night = trip || coopAt ? world.ambient().night : 0; // read before the world is put away
+  staged = null; world.hide(); shelf?.dispose(); shelf = null;
   for (const o of [arena, ...models, ...puppets.map((p) => p?.group)]) if (o) scene.remove(o);
   puppets = [null, null]; moveFx.clear();
   const look = ALL_SKINS[skin] ?? SKINS.stadium!;
   arenaLook = ALL_SKINS[skin] ? skin : "stadium";
-  arena = buildArena(scene, look); setGrade(look); moveFx.setGround(floorOf(look));
+  arena = buildArena(scene, look); setGrade(look); duelLook = new DuelLook(scene, arena, look, night); duelCam.reset(); closeness = 1; moveFx.setGround(floorOf(look));
   camera.far = 300; camera.updateProjectionMatrix();
   // A team fight plays on sim.ts (#4400; sim.wasm plays teams too since #4412, a later step).
   if (teams) live = tsSim(teams[0], teams[1]);
@@ -683,7 +719,7 @@ function fightTrip() {
   // The director's: a keeper or a mythic gets its intro the first round, and so does a wild one you've never met;
   // the last of the line-up gets a word.
   const f = m?.f[1];
-  if (f && trip.foeHp === null && (kind === "keeper" || kind === "mythic" || (kind === "wild" && (trip.known === "new" || !!foe.title)))) {
+  if (f && trip.foeHp === null && !(kind === "mythic" && rollFilm(foe.id, "entrance")) && (kind === "keeper" || kind === "mythic" || (kind === "wild" && (trip.known === "new" || !!foe.title)))) {
     const place = kind === "keeper" ? sections(region)[trip.k]!.name : region.name;
     const sub = kind === "mythic" ? `The mythic of ${region.name} · Lv ${foe.level}` : kind === "keeper" ? `Keeper of ${place} · Lv ${foe.level}` : foe.title ? `${foe.title} · Sighting · Lv ${foe.level}` : `Wild · Lv ${foe.level}`;
     director.play(intro(subject(foe.id, region, { kind, known: trip.known, bound: boundCount(journey), place, sub }), f.pos, f.b.height, trip.k));
@@ -710,7 +746,7 @@ function faceUp(round = "") {
 /** How many different creatures the totem holds: the intros get louder with it (src/casefile.ts). */
 const boundCount = (j: Journey) => new Set([...j.party, ...j.journal, ...(j.released ?? [])].map((mm) => mm.id)).size;
 /** Where you sat down at a campfire last: the Compendium's resting ones are in reach while you stay by it (#3031). */
-let fireAt: { x: number; z: number } | null = null;
+let fireAt: { x: number; z: number } | null = null, restedAt: string | null = null;
 const FIRE_NEAR = 15;
 const atFire = () => { if (!fireAt) return false; const h = world.here(); return Math.hypot(h.x - fireAt.x, h.z - fireAt.z) < FIRE_NEAR; };
 /** The intro's subject: creature `id` met in `region`. */
@@ -755,6 +791,8 @@ const world = worldView(scene, camera, {
     const shut = desk.shut(g.n), hour = desk.hour(g.n);
     if (shut) { voice.say(shut); return; }
     if (hour !== undefined && !online) world.waitFor(hour);
+    // the first time, the way to a region's mythic is its lair's dungeon (world/locks.ts); its last door comes back here
+    if (journey && !passed(journey, g.n) && world.enterLock(g.n)) return;
     meet.arena(g); learn();
   },
   wild: (g, foe) => { meet.wild(g, foe); learn(); },
@@ -765,17 +803,20 @@ const world = worldView(scene, camera, {
   stir: (id, h) => online?.stir(id, h),
   cleared: (n) => (journey ? cleared(journey, n) : 0),
   owns: (id) => !!journey && owns(journey, id),
+  knows: (id) => !journey || owns(journey, id) || journey.seen.includes(id),
   next: () => (journey ? nextStep(journey) : null),
   cases: desk.hooks,
   gapTag: (level) => { const lead = journey?.party[0]; return lead ? gapTag(gapTake, level, lead.level) : ""; },
   released: () => journey?.released ?? [],
   rumours: () => (journey?.factions?.met ?? []).flatMap((f) => FACTION[f].rumours),
   lodges: { log: () => journey, saved: () => saveJourney() },
+  locks: { log: () => journey, saved: () => saveJourney(), loud: () => (paused ? 0 : volumeOf(controls.get(), "sfx", "wild")) },
   firstNight: () => { if (!journey || journey.nights) return false; journey.nights = 1; saveJourney(); return true; },
   arrived: (g, fresh) => {
+    landedAt = performance.now();
     if (journey?.factions && arrivedFactions(journey, g.n)) saveJourney(); // the factions stop at the Ozarks
     if (fresh) chat.mark("arrival");
-    if (fresh && worldUp && world.shown && journey) director.play(memories.mark(arrival(g.n, world.here(), world.vista()), { id: `arrival:${g.n}`, scene: "arrival", title: `Arriving in ${g.name}`, args: { n: g.n } })); },
+    if (fresh && worldUp && world.shown && journey && !world.hunted) director.play(memories.mark(arrival(g.n, world.here(), world.vista()), { id: `arrival:${g.n}`, scene: "arrival", title: `Arriving in ${g.name}`, args: { n: g.n } })); },
   places: {
     log: () => journey,
     // A tape plays where it lies, once, and the journal keeps it. A fire is where you rest: lit the first time, saved every time.
@@ -810,7 +851,7 @@ const world = worldView(scene, camera, {
       }
       const fresh = lightFire(journey, p), mended = heal(journey); saveJourney();
       cue("fire");
-      fireAt = world.here();
+      fireAt = world.here(); restedAt = p.id;
       if (CAMPS.has(p.id)) sitAtCamp(p.id);
       else if (fresh) {
         // An island's fire is the island's (its pack id is the Book's region), not the port region the boat left from.
@@ -833,8 +874,20 @@ const world = worldView(scene, camera, {
     travelled: (p) => { if (sitAtCamp(p.id)) return p.name; },
     sign: (h) => { saveJourney(); const s = journey && stageOf(journey, h.id); if (s != null) online?.hunt(h.id, s); },
   },
+  // A titan (src/world/titans.ts): never in the first section of a new journey, nor over a scene. Living through one
+  // writes its page; being taken costs you nothing but the Book's good opinion.
+  titans: {
+    ready: () => !!journey && Object.values(journey.cleared).some((k) => k > 0) && !director.beat && !m,
+    shake: () => looks.shake,
+    fire: () => (journey && restedAt && journey.fires.includes(restedAt) ? restedAt : journey?.fires.at(-1) ?? null),
+    over: (id, how) => {
+      const words = WORDS[id], was = journey?.titans?.[id] ?? { lived: 0, taken: 0 }, line = words[how][was[how] % words[how].length]!;
+      if (journey) { (journey.titans ??= {})[id] = { ...was, [how]: was[how] + 1 }; saveJourney(); }
+      return `<p class="demand">${hand(line, how === "taken")}</p>${how === "lived" && !was.lived ? `<p class="dim">${icon("book-open")} A new page: ${esc(words.name)}</p>` : ""}`;
+    },
+  },
   section: (g, k) => {
-    if (!journey) return; // a new game's Tape 1 has the pines to itself
+    if (!journey || world.hunted) return; // a new game's Tape 1 has the pines to itself, and nothing talks over a titan
     const key = `${g.n}:${k}`;
     if (!talked.has(key) && director.play(trail(g.id, k))) talked.add(key);
     // the Book's monologue for the region's mythic (#3279), else its trail's-end line
@@ -875,8 +928,14 @@ function enterWorld() {
 /** Back to a saved journey: into the world, and the Book recaps it on its scrap while you walk (src/next.ts, #7208). */
 function comeBack() {
   enterWorld();
+  // The world opens in region 1: go on to the region the recap names, at your next stone there (#8259).
+  const at = journey ? frontier(journey).n : undefined;
+  if (at !== undefined && world.pose().region !== at) world.travel(at);
   if (journey) world.note(recap(journey).map((l) => `<p class="demand">${hand(l, false)}</p>`).join(""), RECAP_MS);
+  recapUntil = performance.now() + RECAP_MS;
 }
+/** Until when the recap is up: the Book doesn't talk over its own note. */
+let recapUntil = 0;
 /** How long the Book's recap stays up: long enough to read three lines. */
 const RECAP_MS = 9000;
 
@@ -889,6 +948,7 @@ function drawAccount() {
 /** A login came back from eqosys's window beside the game: everything that reads it, again, and no reload. */
 function heardLogin() {
   signInNote = "";
+  legend.signedIn();
   drawAccount(); drawReaders();
   if (world.shown) drawTogether();
   if (askedParty && !readersCode) joinReaders(askedParty);
@@ -978,7 +1038,11 @@ const handsLater = (root: Element) => {
   handsOn.observe(root);
   requestAnimationFrame(() => hands(root));
 };
-function hand(ask: string, signed: boolean) { return `<span class="ask">${esc(ask)}</span>${signed ? `<span class="sig">${esc(SIGNATURE)}</span>` : ""}`; }
+function hand(ask: string, signed: boolean) {
+  // a short ask is underlined whole; in a longer note only the sentence that says what to press
+  const said = ask.length <= 120 ? `<span class="ask">${esc(ask)}</span>` : `<span class="ask long">${ask.split(/(?<=[.!?:]) /).map((s) => (/\bpress\b/i.test(s) ? `<span class="do">${esc(s)}</span>` : esc(s))).join(" ")}</span>`;
+  return `${said}${signed ? `<span class="sig">${esc(SIGNATURE)}</span>` : ""}`;
+}
 /** The book's line on a result note, under its heading (src/demand.ts reactionOf). */
 const reaction = (o: Outcome) => { const r = reactionOf(o, journey); return `<p class="demand">${hand(r.ask, r.signed)}</p>`; };
 /** The book's line in the world's toast once a fight is behind you (src/demand.ts worldLineOf), on a scrap of its
@@ -1077,7 +1141,8 @@ function jumpToStage(id: string) {
 let facing: Scene | null = null;
 /** The sheet over the world while someone of a faction has the floor: who, what they have said so far, your replies (a
  * quest step's question), the team waiting when a fight is on offer, and whose fight that is. */
-let sheet: { who: string; said: string[]; replies: Scene["replies"]; team: FactionFoe[] | null; rival: Pick<Rival, "faction" | "stage" | "post">; n: number; k: number } | null = null;
+let sheet: { who: string; said: string[]; replies: { id: string; say: string }[]; team: FactionFoe[] | null; rival: Pick<Rival, "faction" | "stage" | "post" | "crew">; n: number; k: number;
+  /** A chance meeting's answer (src/road.ts): what comes of reply `id`. Yours alone, party or not. */ take?: (id: string) => string[] } | null = null;
 const factionEl = Object.assign(document.createElement("div"), { id: "factionTalk", className: "booktalk" });
 factionEl.hidden = true;
 document.body.append(factionEl);
@@ -1093,7 +1158,7 @@ const postAt = (id: string): Manned | undefined => (journey ? postsIn(journey, N
 function drawSheet() {
   factionEl.hidden = !sheet;
   if (!sheet) { factionEl.innerHTML = ""; return; }
-  const h = sheet.replies.length ? sheetHold() : { canAnswer: true, note: null };
+  const h = sheet.replies.length && !sheet.take ? sheetHold() : { canAnswer: true, note: null };
   const buttons = sheet.replies.length ? sheet.replies.map((r) => `<button data-r="${esc(r.id)}"${h.canAnswer ? "" : " disabled"}>${esc(r.say)}</button>`).join("")
     : sheet.team?.length ? `<button class="go" data-fight>${icon("shield")} Fight their ${sheet.team.length}</button><button data-go>${icon("map")} Walk on</button>`
     : `<button class="go" data-go>${icon("arrow-right")} Go on</button>`;
@@ -1123,6 +1188,7 @@ function facePost(p: Manned): boolean {
 /** Answer the step's question with reply `id`: what they say back, and their team if that starts the fight. This page's
  * click (held in a party until the host answers), or the host's answer arriving; the host's own goes out to the party. */
 function answerSheet(id: string, fromHost = false): string | null {
+  if (sheet?.take) { sheet.said = sheet.take(id); sheet.replies = []; delete sheet.take; drawSheet(); return sheet.said.join(" "); }
   if (!journey || !sheet || !facing || !sheet.replies.length || (!fromHost && !sheetHold().canAnswer)) return null;
   const got = replyFaction(journey, facing, id, factionCtx());
   if (!got) return null;
@@ -1139,13 +1205,15 @@ function fightSheet(): boolean {
   if (!s?.team?.length || !region || !journey) return false;
   sheet = null; drawSheet();
   setOut(region, "rival", rivalFoe(s.team[0]!), s.k);
-  online?.rival(s.rival.faction);
+  if (s.rival.faction) online?.rival(s.rival.faction);
   if (trip) trip.rival = { ...s.rival, team: s.team, i: 0 };
   return !!trip;
 }
 /** A faction's fight is over, won or lost: the engine keeps it, and what they say goes on the result note. */
 function rivalSays(r: Rival, won: boolean): string {
   if (!journey) return "";
+  if (r.crew !== undefined) { const said = crewFought(journey, r.crew, won); saveJourney(); return `<b>${esc(OPINION.name)}.</b> ${esc(said)}`; }
+  if (!r.faction) return "";
   const ctx = factionCtx(), said = r.stage ? foughtFaction(journey, r.faction, r.stage, won, ctx) : r.post ? postFought(journey, r.post, won, ctx) : "";
   return `<b>${esc(FACTION[r.faction].short)}.</b> ${esc(said || "They say nothing.")}`;
 }
@@ -1203,20 +1271,73 @@ function stepRivals(now: number) {
     world.pins([
       ...waits.flatMap((w) => { const at = stageSpot(w.faction, w.stage.n, w.stage.k); return at ? [{ ...at, colour: COAT_CSS[w.faction], quest: true }] : []; }),
       ...figures.filter((f) => f.post).map((f) => ({ x: f.x, z: f.z, colour: COAT_CSS[f.faction], dim: f.resting })),
+      ...legend.pins(), // a legend on its way, or up
       // after the convention, every believer's hint at once: a gold ring on the stone of the section they point at
       ...conventionHints(j).flatMap((h) => { const at = TRAILS.get(h.n)?.stones[h.k]; return at ? [{ x: at.x, z: at.z, colour: "#d4a73a", hint: true }] : []; }),
     ]);
   }
   rivals.update(figures, now / 1000, p);
-  if (sheet || talking || director.beat) return;
+  if (sheet || talking || director.beat || world.hunted) return;
   const up = walkedUp(p, figures, rivalsReached)[0];
   if (up?.stage) faceStage(up.stage); else if (up?.post) facePost(up.post);
+}
+
+// Who you meet on the road (src/road.ts): the Second Opinion's show in this region, and a chance meeting in some sections.
+const road = roadView(scene, (x, z) => world.groundAt(x, z), camera, $("#worldHud"));
+const roadReached = new Set<string>();
+let roadAt = -1e9, onRoad: RoadThing[] = [], show: Show | undefined, meetings: ReturnType<typeof meetingsIn> = [];
+/** The Second Opinion have the floor: their piece, then their fight; at the last one, their ink. */
+function faceCrew(s: Show): boolean {
+  if (!journey || sheet) return false;
+  keys.clear();
+  sheet = { who: OPINION.name, said: hail(journey, s), replies: [], team: s.help ? null : crewTeam(s), rival: { crew: s.n }, n: s.n, k: CREW_K };
+  if (s.help) { giveInk(journey, 3); crewFought(journey, s.n, true); saveJourney(); sheet.said.push("They hand you 3 drops of ink for your next fight."); }
+  drawSheet(); voice.say(s.book); roadAt = -1e9;
+  return true;
+}
+function faceMeeting(m: Meeting, n: number, k: number): boolean {
+  if (!journey || sheet) return false;
+  keys.clear();
+  sheet = { who: m.who, said: [...m.says], replies: m.replies, team: null, rival: {}, n, k, take: (id) => {
+    const got = journey && answer(journey, m, id);
+    if (!got) return [];
+    saveJourney(); voice.say(m.book);
+    return spoken(got.said, got.ink ? `You have ${got.ink === 1 ? "a drop" : `${got.ink} drops`} more ink for your next fight.` : null);
+  } };
+  drawSheet();
+  return true;
+}
+function stepRoad(now: number) {
+  if (!journey) { road.hide(); return; }
+  const p = world.pose(), j = journey;
+  if (now - roadAt > 500) {
+    roadAt = now;
+    // a meeting stays put while you are near it, though it is done or the sun goes down
+    const fresh = meetingsIn(j, p.region, world.ambient().night > 0.5), near = meetings.filter((q) => Math.hypot(q.at.x - p.x, q.at.z - p.z) < 60);
+    meetings = [...near, ...fresh.filter((q) => !near.some((o) => (o.k === q.k && o.at.x === q.at.x) || o.m.id === q.m.id))];
+    const was = show;
+    show = showIn(j, p.region);
+    if (!show && was && crewSpot(was.n) && Math.hypot(crewSpot(was.n)!.x - p.x, crewSpot(was.n)!.z - p.z) < 60) show = was;
+    const at = show && crewSpot(show.n);
+    onRoad = [...(show && at ? [{ id: `crew:${show.n}`, crew: show.vehicle, name: OPINION.name, sub: show.disguise, ...at }] : []),
+      ...meetings.map((q) => ({ id: q.m.id, prop: q.m.prop, name: q.m.who, sub: "", ...q.at }))];
+  }
+  road.update(onRoad, now / 1000, p);
+  if (sheet || talking || camp || director.beat || world.foe() < 40 || roadAt === Infinity) return;
+  const up = walkedUp(p, onRoad, roadReached)[0];
+  if (!up) return;
+  const mt = meetings.find((q) => q.m.id === up.id);
+  if (mt) { if (j.road?.met[mt.m.id] === undefined) faceMeeting(mt.m, p.region, mt.k); }
+  else if (show && up.id === `crew:${show.n}` && j.road?.crew[show.n] !== "won") faceCrew(show);
 }
 
 /** Opens the next queued moment when nothing else has the screen. */
 function nextTalk() {
   // the ink tearing free stops the fight itself; everything else waits for the fight to end
-  if (talking || !talks.length || director.beat || (m && !m.over && talks[0]!.talk.beat !== "bind-fail")) return;
+  if (talking || !talks.length || director.beat || world.shown && world.hunted || (m && !m.over && talks[0]!.talk.beat !== "bind-fail")) return;
+  if (talks[0]!.talk.beat === "bind-fail" && (!m || m.over)) { talks.shift(); return; } // it held in the end, or the fight is done: that word is stale
+  // you get to look at what you won first: what it has to say about it waits for the page to close
+  if (!$("#result").hidden && (talks[0]!.talk.beat === "bind" || talks[0]!.talk.beat === "mythic")) return;
   talking = { m: talks.shift()!, said: null, page: 0 }; keys.clear(); drawTalk();
   readers?.opened();
 }
@@ -1469,6 +1590,11 @@ function drawJournal(edit = true) {
       r.map(side).join("") + (book.length && book.length < FACTIONS.length ? `<p class="unwalked">${FACTIONS.length - book.length === 1 ? "One more has" : "Two more have"} not shown themselves yet.</p>` : "") + societyTokens(tokensOf(j)) + `<i class="vignette rest" aria-hidden="true">${emblem("factions")}</i>`);
   } else {
     const reel = (p: Poi) => { const t = tapeOf(p); return `<li><b>${esc(t.title)}</b> ${esc(t.lines.join(" "))}</li>`; };
+    /** The titans you lived through in region n: too big to bind, so a page is all the Book gets. */
+    const titanPages = (jj: Journey, n: number) => {
+      const met = TITANS.filter((t) => t.region === n && (jj.titans?.[t.id]?.lived ?? 0) > 0);
+      return met.length ? `<p class="dim">Too big to bind</p><ol class="pages">${met.map((t) => { const s = jj.titans![t.id]!; return `<li><b>${esc(WORDS[t.id].name)}</b> ${esc(WORDS[t.id].page)}${s.taken ? ` It has had you ${s.taken === 1 ? "once" : `${s.taken} times`}.` : ""}</li>`; }).join("")}</ol>` : "";
+    };
     // a pack's island (src/packs.ts): its tapes found there, under its name, once you've found one
     const isles = PACKS.map((pk) => ({ pk, reels: isleTapesFound(j, pk) })).filter((i) => i.reels.length)
       .map(({ pk, reels }) => `<h3>${esc(pk.name)}</h3><p class="dim">Found tapes · ${reels.length}</p><ol class="pages">${reels.map(reel).join("")}</ol>`).join("");
@@ -1482,6 +1608,7 @@ function drawJournal(edit = true) {
       return `<h3>${g.n}. ${esc(g.name)} · ${done} of ${SECTIONS}</h3><ol class="pages">${secs.map((sec) =>
         j.pages.includes(`${g.n}:${sec.k}`) ? `<li><b>${esc(sec.name)}</b> ${esc(sec.lore)}</li>` : sec.k === done ? `<li class="dim">${esc(sec.name)}</li>` : "").join("")}`
         + `${blank ? `<li class="unwritten">and ${blank} ${blank === 1 ? "page" : "pages"} still unwritten</li>` : ""}</ol>`
+        + titanPages(j, g.n)
         + (reels.length ? `<p class="dim">Found tapes · ${reels.length}</p><ol class="pages">${reels.map(reel).join("")}</ol>` : "")
         + (lore ? `<div class="lore"><p>${esc(lore.legend)}</p><p><b>From</b> ${esc(lore.from)}</p></div>` : "");
     };
@@ -1867,7 +1994,7 @@ function inkWord(m: Match): string {
   const line = say ? inkLine(inkTake, say, c) : "";
   return inkTell ? `${inkFirst(inkTake, c)} ${line}`.trim() : line;
 }
-const GAP_SHOW = 7000;
+const GAP_SHOW = 7000, INK_FIRST = 60 * 9; // ticks
 const gapEl = Object.assign(document.createElement("aside"), { id: "gapNote", className: "gapnote paper", hidden: true });
 gapEl.setAttribute("role", "status");
 document.body.append(gapEl);
@@ -1878,7 +2005,9 @@ function drawGap() {
   const w = live ? weighed : null;
   if (w && w.at === null) w.at = performance.now();
   const gapOn = !!w && w.at !== null && performance.now() - w.at < GAP_SHOW;
-  const line = !live || !m ? "" : gapOn ? w!.line : inkWord(m);
+  if (inkTell && live && m && m.tick > INK_FIRST) inkTell = false; // what ink is, once; then only what to do
+  const teaching = (coach.state().running || (!!guideUp && !guideUp.el.hidden)) && !gapOn && !(m && inkNow() && bindView(m)!.chance > 0); // the keys first; the ink speaks up when it can hold
+  const line = !live || !m || teaching ? "" : gapOn ? w!.line : inkWord(m);
   if (line && gapEl.dataset.line !== line) {
     const t = thumbAt(weighed?.n ?? 0);
     gapEl.dataset.line = line;
@@ -1888,7 +2017,6 @@ function drawGap() {
 }
 function hud(m: Match) {
   const root = $("#hud");
-  drawGap();
   dressHud(root);
   root.style.setProperty("--hud-in", director.stage.hud.toFixed(3));
   const party = trip && journey ? { size: journey.party.length, down: [...trip.out], up: trip.slot } : null;
@@ -1916,10 +2044,17 @@ function chooser() {
   if (span.textContent !== label) { span.textContent = label; span.title = s.idea; }
 }
 
+/** The height a fighter is drawn at. The sim's ring stands over a drop; where the arena has grass out there instead,
+ *  whoever goes over lands on it and isn't seen sinking through (#8259). */
+let lawn: { of: THREE.Object3D; y: number } | null = null;
+function shownY(f: Match["f"][number]): number {
+  if (arena && lawn?.of !== arena) lawn = { of: arena, y: arena.getObjectByName(OUTSIDE)?.position.y ?? -Infinity };
+  return f.state !== "ledge" && Math.hypot(f.pos.x, f.pos.z) > ARENA.radius ? Math.max(f.pos.y, lawn?.y ?? -Infinity) : f.pos.y;
+}
 function draw(m: Match, alpha: number) {
   m.f.forEach((f, i) => {
     const g = models[i]!;
-    g.position.set(f.pos.x, f.pos.y, f.pos.z);
+    g.position.set(f.pos.x, shownY(f), f.pos.z);
     g.rotation.y = -f.yaw;
     for (const w of g.children) if (w.name === "wing") w.rotation.x = f.flying ? Math.sin(m.tick / 4) * 0.5 : 0.9 * Math.sign(w.position.z);
     // A hit flashes white for a few ticks and fades; holding the flash through the stun hid the creature's colours.
@@ -1927,10 +2062,11 @@ function draw(m: Match, alpha: number) {
     // A faint, quick pulse: the hit reads at the contact point (fx.ts), not as the whole body turning one colour (#4645).
     const struck = moveFx.flashOf(i, m.tick) ** 2 * 0.1;
     const armoured = poise(f) === "armour"; // planted behind its swing: the hide goes gold, and a jab glances off
-    const flash = Math.max(struck, armoured ? 0.15 : holding(f) > 0 ? 0.3 : f.invuln ? (m.tick % 8 < 4 ? (f.state === "ledge" ? 0.2 : 0.12) : 0) : 0); // brighter in the lip's shadow
+    const tempo = f.act?.move.tempo, full = tempo?.kind === "charge" ? Math.min(1, holding(f) / (tempo.full * HZ)) ** 2 : 0; // a held swing pales as it fills, so you see it is about to go: a full strong breaks a guard
+    const flash = Math.max(struck, armoured ? 0.15 + 0.2 * full : holding(f) > 0 ? 0.3 : f.invuln ? (m.tick % 8 < 4 ? (f.state === "ledge" ? 0.2 : 0.12) : 0) : 0); // brighter in the lip's shadow
     const p = puppets[i];
     // a blow lands as a hot pulse in the hide, not a white wash: white on a grey hide reads as the texture failing
-    if (p) { const foe = m.f[foeOf(m, i)]!; p.update(f, alpha, m.tick, foe.pos, foe.b.radius); p.flash(armoured ? 0xe8a020 : holding(f) > 0 ? 0xffee88 : struck > 0.01 ? 0xff6a30 : 0xffe8d0, flash); return; }
+    if (p) { const foe = m.f[foeOf(m, i)]!; p.square = m.over ? 0 : clamp((Math.hypot(foe.pos.x - f.pos.x, foe.pos.z - f.pos.z) - f.b.radius - foe.b.radius - 0.8) / 1.2, 0, 1); p.update(f, alpha, m.tick, foe.pos, foe.b.radius); if (shownY(f) > f.pos.y) p.group.position.y = shownY(f); p.flash(armoured ? (full > 0.6 ? 0xffee88 : 0xe8a020) : holding(f) > 0 ? 0xffee88 : struck > 0.01 ? 0xff6a30 : 0xffe8d0, flash); return; }
     const torso = g.children[0] as THREE.Mesh, mat = torso.material as THREE.MeshStandardMaterial;
     mat.emissive.setHex(holding(f) > 0 ? 0xffee88 : 0xffffff); mat.emissiveIntensity = flash;
   });
@@ -1966,7 +2102,20 @@ function draw(m: Match, alpha: number) {
     want.y = Math.max(want.y, CAM_FLOOR - low.pos.y * 1.5);
   }
   want.y = Math.max(want.y, CAM_FLOOR);
-  camera.position.lerp(want, clamp(alpha * 6, 0, 1));
+  // Past saving, the shot cuts to the lip where they went, high and a step to the side, looking down at them (#8259).
+  // From further in, the lip hides the drop; from outside it, the trees round the ring do.
+  const gone = low.pos.y < FALL_CUT && fr > ARENA.radius, cutTo = gone && fallShot !== m;
+  if (gone) { const r = (ARENA.radius - 1.6) / fr, up = 3.4 + low.b.height * 0.8; want.set(low.pos.x * r - (low.pos.z / fr) * 3, up, low.pos.z * r + (low.pos.x / fr) * 3); }
+  fallShot = gone ? m : null;
+  // The close camera (src/duel-camera.ts) has its own easing; the wide one still takes a giant and a fall off the ring.
+  const closeUp = fightShot === "close" && camMode === "lock" && !boss && !falling;
+  closeness = closeUp || closeness > 0.001 ? closeness + ((closeUp ? 1 : 0) - closeness) * (1 - Math.exp(-5 * alpha)) : 0;
+  if (closeness > 0.99 && closeUp) closeness = 1;
+  const close = closeness > 0 ? duelCam.step(me, them, camera.aspect, alpha, looks.still) : null;
+  if (!close) duelCam.reset();
+  else if (closeness === 1) shove = { x: 0, z: 0 }; // it has kicks of its own
+  if (cutTo) { camera.position.copy(want); if (shownY(low) > low.pos.y) moveFx.dust({ x: low.pos.x, y: shownY(low), z: low.pos.z }, 14, 1.2); }
+  camera.position.lerp(close ? want.lerp(inRing(close.pos), closeness) : want, close ? clamp(alpha * 6, 0, 1) * (1 - closeness) + closeness : clamp(alpha * 6, 0, 1));
   // a hit shakes the camera, hardest on the tick it lands
   shake *= Math.exp(-9 * alpha);
   shove.x *= Math.exp(-7 * alpha); shove.z *= Math.exp(-7 * alpha);
@@ -1974,12 +2123,34 @@ function draw(m: Match, alpha: number) {
   const cr = Math.hypot(camera.position.x, camera.position.z), out = cr > 0.01 ? (shove.x * camera.position.x + shove.z * camera.position.z) / cr : 0;
   const cut = out > 0 && cr > ARENA.radius - 2 ? out / cr : 0;
   camera.position.x += shove.x - camera.position.x * cut; camera.position.z += shove.z - camera.position.z * cut;
-  const sk = shake * looks.shake; // Settings > Display > Screen shake (none with Reduce motion)
+  const sk = shake * looks.shake * (1 - 0.5 * closeness); // half as much from half as far // Settings > Display > Screen shake (none with Reduce motion)
   if (sk > 0.002) camera.position.add(new THREE.Vector3((Math.random() - 0.5) * sk, (Math.random() - 0.5) * sk, (Math.random() - 0.5) * sk));
   // at chest height, a little past the middle toward them: you stay at the frame's edge, they hold its centre
   const aim = camMode === "side" ? 0.5 : 0.58, chest = 0.3 + tall * 0.35;
   const lookY = boss ? them.pos.y + them.b.height * GIANT_SHOT.up : me.pos.y + (them.pos.y - me.pos.y) * aim + chest;
-  camera.lookAt(me.pos.x + dx * aim, lookY, me.pos.z + dz * aim);
+  const look = new THREE.Vector3(me.pos.x + dx * aim, lookY, me.pos.z + dz * aim);
+  if (gone) look.set(low.pos.x, shownY(low) + low.b.height * 0.5, low.pos.z);
+  camera.lookAt(close ? look.lerp(lookTo.copy(close.look), closeness) : look);
+  if (close) camera.rotateZ(close.roll * closeness);
+  duelLook?.update(camera, me.pos, them.pos, tall, alpha);
+  grade.uniforms.soft!.value = duelLook?.soft ?? 0;
+  grade.uniforms.focus!.value = camera.position.distanceTo(lookTo.set(them.pos.x, them.pos.y, them.pos.z)) + 5;
+}
+const lookTo = new THREE.Vector3();
+/** Kept off the scenery round the ring: past this far out, the camera is slid back in and lifted a little to look over your shoulder. */
+const CAM_OUT = ARENA.radius + 2.6;
+function inRing(p: { x: number; y: number; z: number }) {
+  const r = Math.hypot(p.x, p.z), over = r - CAM_OUT;
+  return over > 0 ? { x: (p.x * CAM_OUT) / r, y: p.y + over * 0.35, z: (p.z * CAM_OUT) / r } : p;
+}
+/** What just happened, as the close camera feels it: a blow you land or take, one you guard, a dodge that slips a swing. */
+function camKicks(cur: Match) {
+  const me = cur.f[mine]!, foe = cur.f[foeOf(cur, mine)]!, side = me.vel.x * Math.sin(foe.yaw) - me.vel.z * Math.cos(foe.yaw) > 0 ? 1 : -1;
+  for (const e of cur.events) if (e.kind === "hit" && (e.by === mine || e.on === mine)) {
+    if (e.guarded) { if (e.on === mine) duelCam.kick("guard", 0.7 + Math.min(0.3, e.damage / 30)); }
+    else duelCam.kick(e.by === mine ? "land" : "hurt", Math.min(1, 0.25 + e.damage / 22), e.at.x * 7.3 + e.at.z * 3.1 > 0 ? 1 : -1);
+  }
+  if (me.state === "dash" && me.t === 1 && foe.state === "attack") duelCam.kick("dodge", 1, side);
 }
 /** The boss shot against a giant: how much further back than the lock camera, its eye height in your own heights, and
  *  how far up the giant it looks (in its heights). */
@@ -1988,6 +2159,9 @@ const GIANT_SHOT = { back: 1.3, eye: 1.2, up: 0.55 } as const;
 let sideLine = 0, sideOf: Match | null = null;
 /** The lowest the fight camera stands: over the ring's top (y 0), and higher by about the drop of a body below it. */
 const CAM_FLOOR = 1.2;
+/** A body this far below the ring's top isn't coming back; and the match whose fall is being shown. */
+const FALL_CUT = -1.2;
+let fallShot: Match | null = null;
 
 /** A fight is over: a keeper's or a mythic's end, a bind or the whole line-up down holds still on a freeze frame
  * first, then the result. */
@@ -1998,19 +2172,21 @@ function ended(m: Match, bound = false) {
   const big = !!t && (bound || wiped || (won && (t.kind === "keeper" || t.kind === "mythic")));
   if (!big) {
     const ko = m.events.find((e) => e.kind === "ko");
-    if (t && won && ko?.kind === "ko" && ko.how === "ring-out") director.gag("ringOut");
+    if (t && ko?.kind === "ko" && ko.how === "ring-out" && director.edge(won)) { pending = { m, bound }; return; }
     finish(m, bound); return;
   }
   // The first of its kind the totem binds is the moment you find out what it was (src/casefile.ts).
   const first = bound && journey && !owns(journey, t.foe.id) && t.kind !== "deadly" ? journey : null;
-  director.play(first ? memories.mark(identified(t.foe.id, creature(t.foe.id).name, boundCount(first) + 1, { ...loser.pos }, t.k), { id: `identified:${t.foe.id}`, scene: "identified", title: creature(t.foe.id).name, sub: "Bound for the first time", args: { creature: t.foe.id, name: creature(t.foe.id).name, n: boundCount(first) + 1, k: t.k } }) : freeze(bound ? "bound" : won ? "won" : "lost", { ...loser.pos }, t.k));
+  // A mythic goes into the Book its own way, and does its own thing with you (src/films/); a first bind's name comes after it.
+  const own = t.kind === "mythic" && (bound ? rollFilm(t.foe.id, "bind") : wiped && rollFilm(t.foe.id, "loss"));
+  if (first || !own) director.play(first ? memories.mark(identified(t.foe.id, creature(t.foe.id).name, boundCount(first) + 1, { ...loser.pos, y: loser.pos.y - loser.b.height * 0.45 }, t.k, loser.b.height), { id: `identified:${t.foe.id}`, scene: "identified", title: creature(t.foe.id).name, sub: "Bound for the first time", args: { creature: t.foe.id, name: creature(t.foe.id).name, n: boundCount(first) + 1, k: t.k } }) : freeze(bound ? "bound" : won ? "won" : "lost", { ...loser.pos }, t.k));
   pending = { m, bound };
 }
 function finish(m: Match, bound = false) {
   const ko = m.events.find((e) => e.kind === "ko");
   const w = m.f.find((f) => f.team === m.winner && !f.down) ?? m.f[m.winner!]!, how = ko?.kind === "ko" ? { hp: "was knocked out", "ring-out": "was pushed out of the ring", time: "had less health when time ran out" }[ko.how] : "";
   const lost = bound ? "" : `${esc(m.f[ko?.kind === "ko" ? ko.who : m.winner ? 0 : 1]!.c.name)} ${how}.`;
-  if (trip && journey) { tripOver(m, bound, lost); return; }
+  if (trip && journey) { tripOver(m, bound, lost, ko?.kind === "ko" && ko.how === "ring-out"); return; }
   const you = versusOn ? mine : 0;
   const won = m.winner === m.f[you]!.team;
   remember({ kind: versusOn ? "duel" : bots[0] ? "watched" : "practice", you: m.f[you]!.c.name, foe: m.f[foeOf(m, you)]!.c.name, won, how: ko?.kind === "ko" ? ko.how : "none" });
@@ -2102,13 +2278,14 @@ function captured(foe: Creature, level: number, went: "party" | "journal") {
 
 /** A world fight ended: XP, a bound creature into the line-up or the journal, a section cleared and its page written,
  * a region's roads opened; or, lost, the next of the line-up steps in, until none is left. */
-function tripOver(m: Match, bound: boolean, how: string) {
+function tripOver(m: Match, bound: boolean, how: string, ringOut = false) {
   const t = trip!, j = journey!, won = m.winner === 0, me = j.party[t.slot]!, foe = creature(t.foe.id);
   online?.fought(foe.id, t.foe.level, won, bound, m.tick / HZ); // the room checks it against the den we walked into
   void achieve("first-fight");
   if (won) void achieve("first-win");
   if (bound) void achieve("first-bind");
   const lines: string[] = [], repeat = owns(j, foe.id);
+  let onward: Region | undefined; // a region won: the next one, a button away (its first stone is miles off, #8259)
   // beaten but not bound (and not a sighting closed for good), nothing goes into the Compendium: the page says it got away
   const loose = won && !bound && !t.foe.hunt && (t.kind === "wild" || t.kind === "mythic");
   let title = "", outcome: Outcome = { kind: "won", foe: t.kind === "rival" ? "wild" : t.kind }, go = `${icon("map")} Back to the world`, again: (() => void) | null = null, back: Back | null = null;
@@ -2123,16 +2300,23 @@ function tripOver(m: Match, bound: boolean, how: string) {
     const watched = j.party.filter((o, i) => o !== me && grew[i]).map((o) => `${esc(creature(o.id).name)} to ${o.level}`);
     wound(me, m.f[0].hp / m.f[0].b.hp);
     // the section clears first, so a mythic's new line-up slot is there for the mythic itself when it's bound
-    if (t.kind === "keeper" || t.kind === "mythic") { clearSection(j, t.region.n, t.k); behindYou = sectionCleared(j, t.region.n, t.k, Date.now()); }
+    if (t.kind === "keeper" || t.kind === "mythic") { clearSection(j, t.region.n, t.k); behindYou = sectionCleared(j, t.region.n, t.k, Date.now());
+      // the case is told on the road by its city, at the first stone: by the lair the city is miles behind you (#8259)
+      const city = CITIES.get(t.region.n);
+      if (t.k === 0 && city && !solved(j, t.region.n)) behindYou.push(`Nobody agrees what lives at the end of this trail. Ask in ${city.name}, the town by this stone, or tap it on the map later.`);
+    }
     title = bound ? `${esc(foe.name)} is bound` : loose ? `${esc(foe.name)} got away` : `${esc(creature(me.id).name)} wins`;
     if (bound) { const sec = sections(t.region)[t.k]; went = bind(j, foe.id, t.foe.level, sec ? `${sec.name}, ${t.region.name}` : t.region.name); lines.push(boundLine(esc(foe.name), t.foe.level, went)); }
     else lines.push(how);
+    if (bound && roomLeft(j) === 0) lines.push(`That makes ${OWN_MAX}, and ${OWN_MAX} is all I hold. Release one at a lit fire, or I can't take the next.`);
     if (ups) lines.push(`${esc(creature(me.id).name)} grows to level ${me.level}.`);
     if (grew.length > 1) lines.push(`The rest of the line-up watched and gets half the XP${watched.length ? `: ${watched.join(", ")}` : ""}.`);
     if (t.kind === "keeper" || t.kind === "mythic") {
       const sec = sections(t.region)[t.k]!;
       lines.push(`<span class="page">${icon("book-open")}<b>${esc(sec.name)}</b> ${esc(sec.lore)}</span>`);
-      if (t.kind === "mythic") { world.beat(t.region.n); lines.push(`The roads out of ${esc(t.region.name)} are open.${bound ? "" : ` ${esc(foe.name)} ran into the dark. It waits for you at the arena: go back and bind it.`}${slots(j) > had ? ` Your line-up has room for ${slots(j)} now.` : ""}`); }
+      if (t.kind === "mythic") { world.beat(t.region.n); const on = roadOrder(), ahead = REGIONS.find((g) => g.n === on[on.indexOf(t.region.n) + 1]); const w = world.state(), to = on.find((n) => w.open.includes(n) && !w.beaten.includes(n)); // not one whose gate your line-up cannot cross
+        onward = REGIONS.find((g) => g.n === to);
+        lines.push(`${ahead ? "" : `The roads out of ${esc(t.region.name)} are open.`}${bound ? "" : ` ${esc(foe.name)} ran into the dark. It waits for you at the arena: go back and bind it.`}${slots(j) > had ? ` Your line-up has room for ${slots(j)} now.` : ""}`); }
       else lines.push(`The bog-light lifts. Section ${t.k + 2} of ${SECTIONS} is open.`);
     }
     // the factions hear of it (src/factions/model.ts HOOKS): a mythic bound or let go, a contract closed, the Book's count
@@ -2140,7 +2324,7 @@ function tripOver(m: Match, bound: boolean, how: string) {
     if (bound && !repeat && boundCount(j) === 8) deed(j, "binds-8");
     if (bound && !repeat && boundCount(j) === 16) deed(j, "binds-16");
     if (t.foe.hunt && closeHunt(j, t.foe.hunt)) { deed(j, "hunt-closed"); lines.push(`The sighting is closed: ${esc(t.foe.title ?? foe.name)} won't trouble ${esc(HUNTS.has(t.foe.hunt) ? sections(t.region)[HUNTS.get(t.foe.hunt)!.k]!.name : t.region.name)} again.`); }
-    else if (t.kind === "wild" && !bound) lines.push(`It runs off into the trees. You cannot bind a beast that is knocked out. Next time, get its health under ${Math.round(bindBelow(false) * 100)}%. Then press ${esc(bindKey())} before it falls.`);
+    else if (t.kind === "wild" && !bound) lines.push(`It runs off into the trees. You cannot bind a beast that is ${ringOut ? "out of the ring" : "knocked out"}. Next time, get its health under ${Math.round(bindBelow(false) * 100)}%. Then press ${esc(bindKey())} before it ${ringOut ? "goes over the edge" : "falls"}.`);
     if (bound) outcome = { kind: "bound", item: boundCount(j), repeat };
     if (bound) back = { kind: "bound", repeat };
     else if (t.kind === "keeper" || t.kind === "mythic") back = { kind: "cleared", section: sections(t.region)[t.k]!.name, k: t.k, of: SECTIONS, mythic: t.kind === "mythic" ? foe.name : mythicOf(t.region).name, beat: t.kind === "mythic" };
@@ -2158,7 +2342,7 @@ function tripOver(m: Match, bound: boolean, how: string) {
     const at = { n: t.region.n, regionId: t.region.id, region: t.region.name };
     if (t.kind === "mythic") say("mythic", { ...at, mythic: foe.name, item: boundCount(j) });
     // every trail's mythic beaten: the Book reads as its Contacts, and says so (#3279)
-    if (t.kind === "mythic" && contacted(j)) { say("contacts", at); void achieve("contacts"); }
+    if (t.kind === "mythic" && t.region.block === "North America" && contacted(j)) { say("contacts", at); void achieve("contacts"); }
     if (t.kind === "keeper" && t.k === SECTIONS - 2) say("last-stone", { ...at, mythic: mythicOf(t.region).name });
   } else {
     t.out.add(t.slot);
@@ -2191,12 +2375,14 @@ function tripOver(m: Match, bound: boolean, how: string) {
   // no folio on a page that kept nothing, and the facing leaf says why
   if (loose) $("#result").dataset.verso = "This page stays empty.\nI only keep what you bind.\n\n\u2014\u00a0the Book";
   else delete $("#result").dataset.verso;
-  $("#result").innerHTML = `<div class="note paper o-${outcome.kind}"${torn ? ` style="--tear: ${torn.clip}"` : ""}>${mark}<p class="leaf-head" aria-hidden="true">${loose ? "Field notes" : bookTitle()}<span></span></p>${plate}<h2>${title}</h2>${reaction(outcome)}${lines.map((l) => `<p>${l}</p>`).join("")}<div class="row"><button class="go" id="back">${go}</button>${again ? `<button id="flee">${icon("map")} Run back</button>` : ""}</div></div>`;
+  $("#result").innerHTML = `<div class="note paper o-${outcome.kind}"${torn ? ` style="--tear: ${torn.clip}"` : ""}>${mark}<p class="leaf-head" aria-hidden="true">${loose ? "Field notes" : bookTitle()}<span></span></p>${plate}<h2>${title}</h2>${reaction(outcome)}${lines.map((l) => `<p>${l}</p>`).join("")}<div class="row">${onward ? `<button class="go" id="onward">${icon("footprints")} Set out for ${esc(onward.name)}</button>` : ""}<button${onward ? "" : ' class="go"'} id="back">${onward ? "Stay here" : go}</button>${again ? `<button id="flee">${icon("map")} Run back</button>` : ""}</div></div>`;
   $("#result").classList.toggle("capture", !!went && went !== "full");
   if (went && went !== "full") captured(foe, t.foe.level, went);
   pages.show($("#result"));
   const home = () => { trip = null; enterWorld(); world.afterFight(won); if (back) world.note(bookToast(back)); for (const line of behindYou) world.note(`${icon("footprints")}${esc(line)}`); };
   $("#back").onclick = again ?? home;
+  const road = onward, leave = document.querySelector<HTMLElement>("#onward");
+  if (road && leave) leave.onclick = () => { home(); world.travel(road.n); };
   const flee = document.querySelector<HTMLElement>("#flee");
   if (flee) flee.onclick = home;
 }
@@ -2207,17 +2393,20 @@ const cap = (id: string) => `<b>${keymap.get(id).map((c) => esc(keyName(c))).joi
 const walk = () => { const f = (id: string) => keyName(keymap.get(id)[0] ?? ""); return `<b>${esc(["forward", "left", "back", "right"].map(f).join(""))}</b>`; };
 /** The first-time tutorial (@rustybuns/util/tutorial): a first fight's five things to do, each ticked once the player
  *  has done it (`did`, set from their own input in playerInput). It starts with the first fight you pick or walk into. */
+let coached = 0; // seconds of fight the step on screen has had: a step you never do gives way, so the card can't follow you about
+const COACH_SECS = 10;
 const did = { move: false, jump: false, attack: false, guard: false, special: false };
 const caps = (...ids: string[]) => ids.map((id) => keyName(keymap.get(id)[0] ?? "")).filter(Boolean);
+const late = () => { if (coached < COACH_SECS) return false; coached = 0; return true; };
 const coach = tutorial({
   prefix: "mm",
   account: { achieve, achievements },
   steps: [
-    { title: "Move", keys: caps("forward", "left", "back", "right"), say: "Or the stick. Moves go from the camera: forward is away from you.", done: () => did.move },
-    { title: "Jump", keys: caps("jump"), say: "Tap for a hop, hold to go higher.", done: () => did.jump },
-    { title: "Attack", keys: caps("light"), say: "Or click. A right click is a strong swing that costs stamina.", done: () => did.attack },
-    { title: "Guard", keys: caps("guard"), say: "Hold it as they swing: a guarded hit does a fraction.", done: () => did.guard },
-    { title: "A special", keys: caps("special"), say: "Every beast has its own. It costs energy: land hits, or stand still, to fill it back up.", done: () => did.special },
+    { title: "Move", keys: caps("forward", "left", "back", "right"), say: "Or the stick. Moves go from the camera: forward is away from you.", done: () => did.move || late() },
+    { title: "Jump", keys: caps("jump"), say: "Tap for a hop, hold to go higher.", done: () => did.jump || late() },
+    { title: "Attack", keys: caps("light"), say: "Or click. A right click is a strong swing that costs stamina.", done: () => did.attack || late() },
+    { title: "Guard", keys: caps("guard"), say: "Hold it as they swing: a guarded hit does a fraction.", done: () => did.guard || late() },
+    { title: "A special", keys: caps("special"), say: "Every beast has its own. It costs energy: land hits, or stand still, to fill it back up.", done: () => did.special || late() },
   ],
 });
 /** A fight you walked into from your own journey: the tutorial, if this is the first. */
@@ -2235,13 +2424,19 @@ let chatterPace: Chatter = (() => { try { const v = localStorage.getItem(CHATTER
 const voice = bleed(() => document.getElementById("openJournal"), (n, step) => pen.write(n, step));
 let strode: { x: number; z: number } | null = null;
 /** One frame of the Book's chatter: what holds it quiet, the steps walked, and a line when it speaks. */
+let landedAt = -1e9;
+/** The name of the place stands alone this long (ms) before the Book says anything about it. */
+const HUSH = 4600;
 function chatterFrame(dt: number) {
   const fighting = !!m && !m.over && !world.shown;
   const hold: Hold | null = fighting ? "fight" : versusOn || params.has("duel") || !world.shown ? "menu"
-    : !cineEl.hidden || director.holding ? "beat" : paused || journalOpen || !!talking || !!sheet || !!camp ? "menu" : world.foe() < 40 ? "foe" : null;
+    : !cineEl.hidden || director.holding || world.hunted || performance.now() < Math.max(recapUntil, landedAt + HUSH) ? "beat" : paused || journalOpen || !!talking || !!sheet || !!camp ? "menu" : world.foe() < 40 ? "foe" : null;
   let walked = 0;
   if (world.shown) { const p = world.pose(); if (strode) walked = Math.min(5, Math.hypot(p.x - strode.x, p.z - strode.z)) / STRIDE; strode = { x: p.x, z: p.z }; } else strode = null;
   if (hold && hold !== "foe") voice.hush();
+  // whose land you are on comes before anything else it might say, foe near or not (src/world/ground-of.ts, #8262)
+  const told = chatterPace !== "off" && (!hold || hold === "foe") && !voice.speaking && !guideUp ? world.told() : null;
+  if (told) { voice.say(told); chat.mark("arrival"); return; }
   const said = chat.tick({ dt, walked, hold }, chatterPace, () => (journey ? nextStep(journey).line : null));
   if (said) voice.say(said.line);
 }
@@ -2425,6 +2620,11 @@ function huePicker(pane: HTMLElement) {
   pane.append(Object.assign(document.createElement("p"), { textContent: "Your ground: the colour the waves round your feet hum in, which friends know you by. A colour a friend in your room wears is taken." }), box);
 }
 
+function pickView(id: string) {
+  fightShot = id === "wide" ? "wide" : "close";
+  try { keepFightView(fightShot, localStorage); } catch { /* this session only */ }
+}
+
 /** The Account tab: the shared eqosys chip (who is signed in, the way in or out) under a line of the Book's, and your ground's colour. */
 function accountPane(pane: HTMLElement) {
   pane.classList.add("gc-acct");
@@ -2449,6 +2649,7 @@ const controls = mountControls({
   hide: ["lookX", "lookY", "invertY", "zoom", "tilt"], labels: { touch: "Camera turn by touch" },
   // Settings > Display: the quality picker heads Rendering (with Bloom); Vision has brightness, shake and reduce motion
   enable: ["bloom", "shake", "reduceMotion"], lean: true, // a row the game doesn't honour isn't shown at all
+  picks: [{ id: "fightCamera", label: "Fight camera", icon: "Camera", tiers: FIGHT_VIEWS, get: () => fightShot, set: pickView, note: () => (fightShot === "close" ? "Low, over your shoulder." : "Further back and higher: more of the ring.") }],
   quality: { tiers: CHOICES, get: () => qualityChoice, set: (id) => { const c = CHOICES.find(([k]) => k === id); if (c) pickTier(c[0]); }, note: () => qualityNote(drawn, qualityChoice, QUAL.antialias) },
   account: accountPane,
   extras: layoutRows, pad,
@@ -2481,6 +2682,7 @@ function settingsNote(dialog: HTMLElement, over: boolean) {
 const chart = mountFieldChart($("#controls-host"), (open) => { paused = open; keys.clear(); fingers.clear(); });
 
 const drown = drowner(() => volumeOf(controls.get(), "sfx", "drown"));
+const filmNoise = filmSound(() => volumeOf(controls.get(), "sfx", "wild"));
 const wilds = ambience(() => (world.shown && !paused ? volumeOf(controls.get(), "sfx", "wild") : 0));
 const pen = quill(() => volumeOf(controls.get(), "sfx", "quill"));
 penSound((lines, step) => pen.write(lines, step));
@@ -2518,9 +2720,9 @@ function frameShot(shot: Stage["shot"]) {
 }
 /** Tape 1's sets (src/saucer.ts): the saucer's room and the pines, drawn in the world's place while the scene plays. */
 const tape = opening3d({ renderer, env: () => scene.environment, still: () => matchMedia("(prefers-reduced-motion: reduce)").matches, tier: () => drawn, warm: (s, c) => compileFor(s, c, s) });
-/** Points the page's drawing at the world and its camera, or at a set and its own; the answer draws it. */
-function onStage(set: boolean) {
-  const s = set ? tape.scene : scene, c = set ? tape.camera : camera, pass = composer?.passes[0];
+/** Points the page's drawing at the world and its camera, or at a set and its own (tape 1's, or a mythic's film); the answer draws it. */
+function onStage(set: { scene: THREE.Scene; camera: THREE.PerspectiveCamera } | null) {
+  const { scene: s, camera: c } = set ?? { scene, camera }, pass = composer?.passes[0];
   if (pass instanceof RenderPass) { pass.scene = s; pass.camera = c; }
   return () => { if (composer) composer.render(); else renderer.render(s, c); };
 }
@@ -2531,6 +2733,7 @@ function cinema(st: Stage) {
   const on = st.bars > 0.001 || st.tape > 0.001 || st.freeze > 0.001 || st.dip > 0.001 || st.flash > 0.001 || st.speed > 0.001 || !!st.caption || !!st.title || !!st.versus || !!st.pov;
   cine.hidden = !on;
   document.body.classList.toggle("cine-hold", director.holding);
+  document.body.classList.toggle("filming", !!st.film);
   const filter = [st.tape > 0.01 ? `saturate(${(1 - 0.5 * st.tape).toFixed(2)}) contrast(${(1 + 0.2 * st.tape).toFixed(2)}) sepia(${(0.15 * st.tape).toFixed(2)})` : "",
     st.muffle > 0.01 || st.whip > 0.01 ? `blur(${(3 * st.muffle + 7 * st.whip).toFixed(2)}px)` : "", // you can't make it out either; or the camera whipped round
     st.freeze > 0.01 ? `sepia(${(0.75 * st.freeze).toFixed(2)}) contrast(${(1 + 0.12 * st.freeze).toFixed(2)})` : ""].filter(Boolean).join(" ");
@@ -2551,7 +2754,6 @@ function cinema(st: Stage) {
   cine.querySelector<HTMLElement>(".timecode")!.textContent = st.timecode;
   const cap = cine.querySelector<HTMLElement>(".caption")!, said = st.caption ? `${st.caption.who}|${st.caption.text}` : "";
   cap.hidden = !st.caption;
-  cap.dataset.seat = st.seat;
   // A drowned-out line: the noise blurred, and under it the reminder that you don't know what that is yet.
   const drowned = !!st.caption && st.muffle > 0.05 && st.caption.who === "???";
   cap.classList.toggle("muffled", drowned);
@@ -2560,6 +2762,7 @@ function cinema(st: Stage) {
     const [heard, ...why] = drowned ? st.caption.text.split(" · ") : [st.caption.text];
     cap.innerHTML = `${st.caption.who ? `<b>${esc(st.caption.who)}</b>` : ""}<span>${esc(heard!)}</span>${why.length ? `<small>${esc(why.join(" · "))}</small>` : ""}`;
   }
+  sitCaption(cap, st.seat, st.pov ? tape.heads() : null);
   // The case file (src/casefile.ts): typed rows, stamps slammed on, the scan across the screen.
   const file = cine.querySelector<HTMLElement>(".file")!, scan = cine.querySelector<HTMLElement>(".scan")!, f = st.file;
   file.hidden = !f;
@@ -2600,6 +2803,9 @@ addEventListener("pointerdown", () => { if (director.skippable) poke = true; });
  *  A second `t` jumps there and holds it. No name: the scenes' names. */
 function playScene(name: string | undefined, k = 0, t: number | null = null): boolean | string[] {
   if (!name) return Object.keys(SCENES);
+  const id = FILMED.find((m) => name.startsWith(`${m}-`));
+  // a film asked for by name waits for its set; the fights never do
+  if (id && Object.hasOwn(SCENES, name) && !films.ready(id)) { void films.want(id).then((up) => { if (up) playNamed(director, SCENES, name, whereNow(k), t); }); return true; }
   return playNamed(director, SCENES, name, whereNow(k), t);
 }
 /** Where a scene played by name happens: where you stand in the world, or over the fight. */
@@ -2619,7 +2825,7 @@ function recall(id: string, t: number | null = null): boolean {
   const where: Where = { ...w, n: n("n") ?? w.n, name: txt("name") ?? w.name, label: txt("label"), creature: txt("creature"),
     ...(Array.isArray(lines) ? { lines } : {}), ...(vx !== undefined && vy !== undefined && vz !== undefined ? { view: { x: vx, y: vy, z: vz } } : {}) };
   if (journalOpen) openJournal(false);
-  return playNamed(director, SCENES, mem.scene, where, t);
+  return FILMED.some((m) => mem.scene.startsWith(`${m}-`)) ? playScene(mem.scene, 0, t) === true : playNamed(director, SCENES, mem.scene, where, t);
 }
 mountScenes({ list: () => Object.keys(SCENES), play: (name, t) => playScene(name, 0, t ?? null) === true, state: () => ({ beat: director.beat, paused: director.paused, ...director.stage }) });
 
@@ -2629,6 +2835,9 @@ function frame(now: number) {
   let dt = Math.min(0.1, raw);
   padEdges();
   spar?.show(!$("#starters").hidden);
+  // the keys to fight with, only while you can use them
+  const card = document.querySelector<HTMLElement>(".eq-coach:not(.mm-guide):not(.eq-coach-done)");
+  if (card) { const up = !!m && !m.over && !world.shown && !paused && !director.holding && !versusOn && cineEl.hidden; card.hidden = !up; if (up) coached += dt; }
   // the first goal stays on screen in the world until it is done: the first keeper of the Pine Barrens beaten
   goalEl.hidden = !(world.shown && journey && cleared(journey, 1) === 0 && !talking && cineEl.hidden);
   crowdOf(arena)?.update(dt);
@@ -2652,12 +2861,13 @@ function frame(now: number) {
   if (pending && !director.holding) { const p = pending; pending = null; finish(p.m, p.bound); }
   nextTalk();
   chatterFrame(dt);
+  drawGap(); // every frame, not with the HUD: a film and a result page have no HUD, and its scrap must not stay on them
   guideFrame(dt);
   const step =versusOn ? versus.link()?.step ?? null : null;
   shareLair();
   // A fight against a friend never pauses: a menu open over it only stops your hands.
   if (lab && m && !step) dt = lab.pace(dt); // the frame lab's slow motion and step: the fight and its drawing run on this
-  if (m && live && !m.over && (step || ((!paused && !journalOpen) && !versusOn)) && !director.holding && !talking) {
+  if (m && live && !m.over && !staged?.still && (step || ((!paused && !journalOpen) && !versusOn)) && !director.holding && !talking) {
     pollPad();
     if (hitStop > 0) hitStop -= dt; else acc += dt;
     while (acc >= 1 / HZ && !m.over && hitStop <= 0) {
@@ -2667,7 +2877,7 @@ function frame(now: number) {
       if (!both) { acc = Math.min(acc, 0.25); break; } // the friend's input isn't in yet: wait a frame, never guess
       live.step(both);
       if (step && coopAt) coopRoll(cur, step.binds);
-      moveFx.events(cur, cur.events); cosmic.events(cur, cur.events);
+      moveFx.events(cur, cur.events); cosmic.events(cur, cur.events); camKicks(cur);
       rememberHud(hudMem.now, cur);
       // a perfect dodge or guard holds the fight a longer beat than any hit: the beat to see the opening and take it
       for (const e of cur.events) if (e.kind === "perfect") { hitStop = Math.max(hitStop, 0.16); shake = Math.max(shake, 0.12); acc = 0; crowdOf(arena)?.cheer(0.8); }
@@ -2683,15 +2893,16 @@ function frame(now: number) {
         hitStop = Math.max(hitStop, Math.min(0.13, 0.04 + e.damage / 300)); acc = 0;
       }
       acc -= 1 / HZ;
+      if (staged && staged.n > 0 && (staged.mo.until?.(cur) || staged.n >= staged.mo.ticks)) { staged.still = true; staged.ready(); break; }
       if (cur.over) ended(cur);
     }
     if (step) versus.link()?.flush(m);
     hud(m);
   }
   if (!m) cosmic.stop();
-  if (!world.shown) rivals.hide();
+  if (!world.shown) { rivals.hide(); road.hide(); }
   if (world.shown && !paused && !journalOpen && !talking && !sheet && !camp) {
-    stepRivals(now);
+    stepRivals(now); stepRoad(now);
     pollPad();
     const still = director.holding, turn = held || still ? 0 : padAim.sx * 1.8 * dt + lookTurn;
     lookTurn = 0;
@@ -2702,18 +2913,24 @@ function frame(now: number) {
     world.hue(hue);
     if (online) { const p = world.pose(); online.update(p.region, p.x, p.z, p.yaw, p.lead, now, p.follow, hue); if (online.you) world.seat(online.you); world.friends(friendsNow(online, p.region, now), dt); }
   }
-  else if (m) { const t = director.stage.freeze > 0.5 ? 0 : dt * director.stage.slow; draw(m, t); moveFx.update(t); cosmic.update(m, t); } else if (shelf) shelf.update(dt); else if (crowdView) crowdCam(now); else { camera.position.set(Math.cos(now / 4000) * 22, 9, Math.sin(now / 4000) * 22); camera.lookAt(0, 0, 0); }
+  else if (m) { const t = director.stage.freeze > 0.5 || staged?.still ? 0 : dt * director.stage.slow; draw(m, t); moveFx.update(t); cosmic.update(m, t); } else if (titans) titans.update(dt); else if (shelf) shelf.update(dt); else if (crowdView) crowdCam(now); else { camera.position.set(Math.cos(now / 4000) * 22, 9, Math.sin(now / 4000) * 22); camera.lookAt(0, 0, 0); }
   frameShot(director.stage.shot);
   cinema(director.stage);
   drown.update(director.stage);
+  filmNoise.update(director.paused ? null : director.stage.film);
+  if (world.shown && journey) { const g = REGIONS[world.pose().region - 1]; if (g?.tier === "playable" && cleared(journey, g.n) >= SECTIONS - 1) { const id = mythicOf(g).id; if (filmed(id)) void films.want(id); } }
+  const reel = films.step(director.stage.film, dt, camera.aspect);
   const wild = world.ambient();
   wilds.update(wild, dt);
-  tune.tick(cueNow(wild.night), nearTheEnd(), paused);
+  tune.tick(cueNow(wild.night), nearTheEnd(), paused || !!director.stage.film);
   const rim = arena?.getObjectByName("rim");
-  if (rim) rim.position.set(-camera.position.x, Math.max(6, camera.position.y * 0.6 + 6), -camera.position.z); // behind what you see, edging it
-  const st = director.stage, set = DRAW && tape.step(st.pov, st.seat, st.saucer?.beam ?? 0, dt), draws = onStage(set);
+  if (rim && duelLook?.kind !== "duel") rim.position.set(-camera.position.x, Math.max(6, camera.position.y * 0.6 + 6), -camera.position.z); // behind what you see, edging it
+  const st = director.stage, set = reel ? { scene: reel, camera: films.camera } : DRAW && tape.step(st.pov, st.seat, st.saucer?.beam ?? 0, dt) ? tape : null, draws = onStage(set);
   // the world's ground was coloured for a straight render; filmic lifts its midtones, so it walks a stop darker
   renderer.toneMappingExposure = (world.shown && !set ? 0.62 : 1) * looks.brightness; // Settings > Display > Scene brightness
+  // what glows is what is brighter than the screen can show, so the bar moves with the exposure: a fixed one made plain sunlit sand glow and hid you in it
+  for (const p of composer?.passes ?? []) if (p instanceof UnrealBloomPass) p.threshold = 0.88 / renderer.toneMappingExposure;
+  if (!m) grade.uniforms.soft!.value = 0;
   grade.enabled = !world.shown && !set; // the open world is graded by its own ground; only an arena wears its skin's grade
   renderer.info.reset();
   if (world.shown && worldWarm === "cold") { worldWarm = "warming"; void compileFor(scene).finally(() => { worldWarm = "warm"; }); }
@@ -2755,10 +2972,22 @@ function showCrowd(clip: string | null) {
     $("#hud").querySelectorAll("[data-clip]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
   }));
 }
+// `?titan=<id>`: the titans' bench (src/world/titan-models/bench.ts), one at full size beside a 2 m person.
+let titans: ReturnType<typeof import("./world/titan-models/bench.ts").titanBench> | null = null;
+async function showTitan(id: string | null) {
+  const { titanBench } = await import("./world/titan-models/bench.ts");
+  shelf?.dispose(); shelf = null; crowdView = false;
+  for (const o of [...models, ...puppets.map((p) => p?.group), arena]) if (o) scene.remove(o);
+  arena = null; m = null; world.hide(); moveFx.clear(); titans?.dispose();
+  pages.show(null); $("#hud").hidden = false;
+  titans = titanBench(scene, camera, $("#hud"), id);
+  return titans.state();
+}
 // Back from eqosys with ?code=&state=: read the handoff before any screen below puts its own address up (the title wipes
 // the query), or the code is lost and the title still offers Sign in. It reads the address now; the login lands later.
 const signedIn = finishSignIn();
 if (params.get("cards") === "1") showDeck(true);
+else if (params.get("titan") !== null) void showTitan(params.get("titan"));
 else if (params.get("crowd") !== null) showCrowd(params.get("crowd") || null);
 else if (params.get("gallery") !== null) {
   mountAgent({ shelf: () => shelf, page: () => shelfPage, pages: Math.ceil(ROSTER.length / PAGE), show: showGallery });
@@ -2794,6 +3023,19 @@ void signedIn.then((back) => {
   else if (askedParty) { signInNote = "Sign in to read the Book with this party."; drawAccount(); }
   drawReaders();
 });
+// The event the whole game shares (src/legend.ts). /event is only behind the live page (or a local edge, `?event`);
+// anywhere else nothing asks. `onEvent` is the one hook: once titans are in, it is `(what) => world.titans.summon(what)`.
+const legend = mountLegend({
+  here: () => (journey && world.shown && !m && !director.beat && !paused && !journalOpen && !talking && !sheet && !camp && (!guideUp || guideUp.el.hidden) ? world.pose().region : null),
+  say: (line) => world.note(`<p class="demand">${hand(line, true)}</p>`, 7000),
+  startle: () => world.startle(),
+  onEvent: (what) => world.titans.summon(what),
+  meet: (what, region) => world.titans.stage(what, region),
+  me: () => world.pose(),
+  token: () => { const l = login(); return l && fresh(l) ? l.token : null; },
+});
+legend.start(SIGN_IN_FROM.includes(location.origin) || params.has("event"));
+void Promise.all([ready, signedIn]).then(() => legend.signedIn());
 requestAnimationFrame(frame);
 
 const view = (f: Fighter, at?: Fighter) => ({
@@ -2869,6 +3111,37 @@ Object.assign(window, {
       if (fill && g && !m.over) g.energy = 100;
       return { scale: g?.c.giant ?? null, tall: puppets.map((p) => (p ? +p.tall.toFixed(2) : null)), sky: cosmic.state() };
     },
+    /** The fight as it is shot (#8261). `camera` picks Settings' close or wide, `light: false` puts the arena's own light back,
+     *  and `moment` (`moments` lists them) stands two fighters, plays them to that moment and holds the picture there until
+     *  the next fight. Reads back where each body sits in the frame (0 to 1, from the top left). */
+    shoot: async (o: { camera?: string; light?: boolean; moment?: string; skin?: string } = {}) => {
+      if (o.camera) { pickView(o.camera); controls.refresh(); }
+      const mo = o.moment === undefined ? undefined : MOMENTS[o.moment];
+      if (mo) {
+        start(mo.a, mo.b, o.skin ?? "pine-barrens"); director.cut();
+        for (let i = 0; i < 200 && !(puppets[0] && puppets[1]); i++) await new Promise((ok) => setTimeout(ok, 50));
+        const cur = m;
+        if (!cur) return null;
+        stand(cur, mo.gap); duelCam.reset(); held = new Set();
+        bots[1] = (x) => {
+          const s = staged;
+          if (!s) return IDLE;
+          if (++s.n < 0) { stand(x, mo.gap); return IDLE; } // the camera settles first
+          held = new Set([...mo.hold, ...(o.moment === "dodge" && dodgeNow(x) ? ["dash", "right"] : [])]);
+          return handsOf(mo, x, s.n);
+        };
+        if (o.light !== undefined) duelLook?.light(o.light);
+        await new Promise<void>((ready) => { staged = { mo, n: -110, still: false, ready }; });
+        held = null;
+      } else if (o.light !== undefined) duelLook?.light(o.light);
+      const at = (f: Fighter) => {
+        const mid = new THREE.Vector3(f.pos.x, f.pos.y, f.pos.z), side = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion).setY(0).setLength(f.b.radius);
+        const on = (v: THREE.Vector3) => { const p = v.project(camera); return [+((p.x + 1) / 2).toFixed(3), +((1 - p.y) / 2).toFixed(3)] as const; };
+        const head = on(mid.clone().setY(f.pos.y + f.b.height)), feet = on(mid.clone()), l = on(mid.clone().sub(side)), r = on(mid.clone().add(side));
+        return { id: f.c.id, left: l[0], right: r[0], top: head[1], bottom: feet[1] };
+      };
+      return { camera: fightShot, light: duelLook?.soft === 1 ? duelLook.kind : "plain", lead: +duelCam.lead.toFixed(2), tick: m?.tick ?? null, moments: Object.keys(MOMENTS), you: m && at(m.f[mine]!), foe: m && at(m.f[foeOf(m, mine)]!) };
+    },
     /** Where the camera stands in a fight: "lock" (behind you) or "side" (side-on to both, to judge a move). */
     camera: (mode: "lock" | "side") => { camMode = mode; },
     /** Pixels the scene draws that are not a number: the bloom spreads even one into a black block. 0 is right. */
@@ -2893,7 +3166,7 @@ Object.assign(window, {
       return tune.state();
     },
     hud: (id?: string) => { if (id !== undefined && !useSkin(String(id))) return null; if (id !== undefined && m) hud(m); return { now: skinNow().id, skins: HUD_SKINS.map((s) => ({ id: s.id, name: s.name, idea: s.idea })) }; },
-    /** The open world: `enter()`, `state()` (where you are, what you've beaten, what's open and rising), `travel(n)` to an open region n's arena, `places(n?)` the region's tapes, campfires, landmarks and sighting boards (also in `state().places`), `hunts(n?)` its sighting-board contracts (stage, next sign, lair; also `state().hunts`), `fastTravel(id)` to a lit campfire, `enterCave(id)` down a cave (`standCave(x, z)`, `leaveCave()`), `enterTown(id)` into a sighting board's town (its door does it too; `state().town` says where you stand inside, the board and the people), `standInside(x, z)` there in the town's own metres and `leaveTown()`, `lodges()` the secret society lodges (door, pieces, the order, how far along), `enterLodge(id)` into an open one (`state().lodge`), `standLodge(x, z)` and `leaveLodge()`, `ferry()` takes the boat to the Yule Isle or back (`state().isle` on the island: where you stand, its slip and landing fire; `state().ports` the piers) and `standIsle(x, z)` on it, `teleport(x, z)` onto open ground or a port town's pier, `face(x, z)` to turn the camera toward a spot (`state().wilds` says where the wild ones roam, `trails()` where each keeper's stone is), `walkers()` every creature walking (your line-up, then the wild ones: heading, speed, how far its planted feet are off the ground), `setHour(h)` for the time of day, `setWeather({ rain, snow, mist })` (or null) to hold the weather, `layer(name, on)` to hide a drawn layer, `beat(n)` as if you won its arena, `reset()`. */
+    /** The open world: `enter()`, `state()` (where you are, what you've beaten, what's open and rising), `travel(n)` to an open region n's arena, `highroad(n?)` the climb beside the trail (its line, slide and jump, and how high you stand), `steer(x, z)` turns you a little toward a spot, `landform(n?)` where its far landmark, lookouts, lakes, arches and waterfalls stand, `places(n?)` the region's tapes, campfires, landmarks and sighting boards (also in `state().places`), `hunts(n?)` its sighting-board contracts (stage, next sign, lair; also `state().hunts`), `fastTravel(id)` to a lit campfire, `enterCity(n)` into region n's city (`state().cities` where their gates are, `state().city` where you stand in it, its six and what was last said), `standCity(x, z, y?)` or `standCity("doctor")` in it, `faceCity(a)`, `leaveCity()`, `enterCave(id)` down a cave (`standCave(x, z)`, `leaveCave()`), `enterTown(id)` into a sighting board's town (its door does it too; `state().town` says where you stand inside, the board and the people), `standInside(x, z)` there in the town's own metres and `leaveTown()`, `lodges()` the secret society lodges (door, pieces, the order, how far along), `enterLodge(id)` into an open one (`state().lodge`), `standLodge(x, z)` and `leaveLodge()`, `enterLock(n)` into the dungeon before region n's lair (`state().lock`: its rooms, devices, state and the shortest way on from where you stand), `lockRoom(k)` jumps to its room k, `standLock(x, z)`, `leaveLock()`, `ferry()` takes the boat to the Yule Isle or back (`state().isle` on the island: where you stand, its slip and landing fire; `state().ports` the piers) and `standIsle(x, z)` on it, `teleport(x, z)` onto open ground or a port town's pier, `face(x, z)` to turn the camera toward a spot (`state().wilds` says where the wild ones roam, `trails()` where each keeper's stone is), `walkers()` every creature walking (your line-up, then the wild ones: heading, speed, how far its planted feet are off the ground), `setHour(h)` for the time of day, `setWeather({ rain, snow, mist })` (or null) to hold the weather, `layer(name, on)` to hide a drawn layer, `beat(n)` as if you won its arena, `reset()`. */
     /** Walking together, for an agent or the two-page journey: the party's view, and a contract told to the room. */
     together: {
       state: () => online && { room: online.room, status: online.status, where: online.where(), fights: fights.map((f) => ({ ...f })), lair: trip?.foe.hunt && m ? { den: `hunt:${trip.foe.hunt}`, hp: m.f[1].hp / m.f[1].b.hp, friends: Object.fromEntries(lairHurt.get(`hunt:${trip.foe.hunt}`) ?? []) } : null },
@@ -2902,7 +3175,14 @@ Object.assign(window, {
       pick: (id: string) => { world.lifeHeard({ k: "pick", id }); online?.life("pick", id); },
       seen: () => world.seen(),
     },
-    world: { enter: enterWorld, state: world.state, friends: world.friends, online: () => online && { room: online.room, status: online.status, clock: online.clock(performance.now()), sentBytes: online.sentBytes, friends: friendsNow(online, world.pose().region, performance.now()) }, travel: world.travel, beat: world.beat, teleport: world.teleport, face: world.face, eye: world.eye, setHour: world.setHour, peace: world.peace, walkers: world.walkers, setWeather: world.setWeather, layer: world.layer, reset: world.reset, trails: world.trails, places: world.places, hunts: world.hunts, fastTravel: world.fastTravel, enterTown: world.enterTown, standInside: world.standInside, leaveTown: world.leaveTown, enterCave: world.enterCave, standCave: world.standCave, leaveCave: world.leaveCave, enterLodge: world.enterLodge, standLodge: world.standLodge, leaveLodge: world.leaveLodge, lodges: world.lodges, ferry: world.ferry, standIsle: world.standIsle },
+    /** The titans (src/world/titan-view.ts): `summon("blue-ox" | "megalodon" | "leviathan")` near you now, `stage(id)` a spot
+     *  in its own region to meet it from (teleport there first), `skipTo("hunt")`, `clear()`, `state()`. */
+    titans: world.titans,
+    /** The event the whole game shares (src/legend.ts): `preview(what, region, inMs)` plays one on this page only, `off()`
+     *  calls it off, `state()`; `open()` the owner's sheet, `call(what, region, at)` and `clear()` ask the edge, which
+     *  refuses anyone but an owner. */
+    legend,
+    world: { enter: enterWorld, state: world.state, friends: world.friends, online: () => online && { room: online.room, status: online.status, clock: online.clock(performance.now()), sentBytes: online.sentBytes, friends: friendsNow(online, world.pose().region, performance.now()) }, travel: world.travel, beat: world.beat, teleport: world.teleport, face: world.face, ground: (id: string, metres?: number) => world.ground(id, metres), eye: world.eye, setHour: world.setHour, peace: world.peace, walkers: world.walkers, setWeather: world.setWeather, layer: world.layer, reset: world.reset, trails: world.trails, places: world.places, landform: world.landform, highroad: world.highroad, steer: world.steer, hunts: world.hunts, props: world.props, under: world.under, toProp: (kind: string, back?: number) => world.toProp(kind, back), fastTravel: world.fastTravel, enterTown: world.enterTown, standInside: world.standInside, leaveTown: world.leaveTown, enterCity: world.enterCity, leaveCity: world.leaveCity, standCity: world.standCity, faceCity: world.faceCity, enterCave: world.enterCave, standCave: world.standCave, leaveCave: world.leaveCave, enterLodge: world.enterLodge, standLodge: world.standLodge, leaveLodge: world.leaveLodge, lodges: world.lodges, enterLock: world.enterLock, lockRoom: world.lockRoom, standLock: world.standLock, faceLock: world.faceLock, leaveLock: world.leaveLock, ferry: world.ferry, standIsle: world.standIsle },
     /** The journey: `state()` (line-up, journal, sections cleared, pages), `begin([a, b, c])` a fresh one with three starters, `bind()` tries the ink
      * in a world fight, `journal(open)`, `trip()` what the current world fight is. */
     /** The region cases (src/case-desk.ts): `cases.state(n)`, `cases.hear(n, clueId)`, `cases.solve(n)`. */
@@ -2933,6 +3213,18 @@ Object.assign(window, {
       },
       /** Clears region n's sections up to k (for a harness to stand later on the trail). */
       clearTo: (n: number, k: number) => { if (!journey) return; for (let i = 0; i <= k; i++) clearSection(journey, n, i); saveJourney(); world.cleared(); },
+      /** Jumps down the road (for a harness): every region before n won and its trail walked, n's trail walked up to section k,
+       * and you standing just short of that section's stone. False with no journey, or when n has no trail. */
+      goTo: (n: number, k = 0) => {
+        const way = roadOrder(), at = way.indexOf(n), stone = world.trails().find((t) => t.n === n)?.stones[k];
+        if (!journey || at < 0 || !stone) return false;
+        for (const o of way.slice(0, at)) { for (let i = 0; i < SECTIONS; i++) clearSection(journey, o, i); world.beat(o, false); }
+        for (let i = 0; i < k; i++) clearSection(journey, n, i);
+        saveJourney(); world.cleared();
+        const stood = world.teleport(stone.x + 12, stone.z - 12);
+        if (stood) world.face(stone.x, stone.z);
+        return stood;
+      },
     },
     /** The Book's talks (src/book.ts): `state()` the open moment (its line, replies, the Book's answer once given) and how many wait,
      * `say(beat, ctx)` as if that beat happened, `turn()` the next lead-in page, `answer(id)` a reply (a guest's page gets the host's this way), `close()` reads past the answer,
@@ -2966,6 +3258,23 @@ Object.assign(window, {
       hail: (id: string) => { const p = postAt(id); return !!p && facePost(p) && sheet; },
       postFought: (id: string, won: boolean) => { const p = postAt(id); const said = journey && p ? postFought(journey, p, won, factionCtx()) : ""; saveJourney(); return said; },
     },
+    /** Who you meet on the road (src/road.ts): `road.state()` what stands where in this region and what you kept, `road.crew(n)` and
+     * `road.meet(id)` give one the floor where you are, `road.reply(id)` answers a meeting, `road.fought(n, won)` ends a show. */
+    road: {
+      state: () => journey && { here: onRoad.map((r) => ({ id: r.id, name: r.name, x: r.x, z: r.z })), crew: journey.road?.crew ?? {}, met: journey.road?.met ?? {}, sheet: sheet && { who: sheet.who, said: sheet.said, replies: sheet.replies, team: sheet.team } },
+      crew: (n: number) => { const s = OPINION.shows.find((q) => q.n === n); return !!s && faceCrew(s); },
+      meet: (id: string) => { const m = MEETINGS.find((q) => q.id === id); return !!m && faceMeeting(m, world.pose().region, 0); },
+      reply: (id: string) => answerSheet(id),
+      /** Stands every one of them (`"crew"`: the shows; `"props"`: the meetings) in rows of `wide` ahead of (x, z), for a look; null lets the road back. */
+      parade: (what: "crew" | "props" | null, x = 0, z = 0, from = 0, count = 8, wide = 4) => {
+        roadAt = what ? Infinity : -1e9;
+        const all = what === "crew" ? OPINION.shows.map((s) => ({ id: `crew:${s.n}`, crew: s.vehicle, name: OPINION.name, sub: s.disguise })) : MEETINGS.map((m) => ({ id: m.id, prop: m.prop, name: m.who, sub: "" }));
+        const gap = what === "crew" ? 8 : 4;
+        onRoad = what ? all.slice(from, from + count).map((r, i) => ({ ...r, x: x + (i % wide - (wide - 1) / 2) * gap, z: z - Math.floor(i / wide) * gap, yaw: 0 })) : [];
+        return onRoad.length;
+      },
+      fought: (n: number, won: boolean) => { const said = journey ? crewFought(journey, n, won) : ""; sheet = null; drawSheet(); saveJourney(); return said; },
+    },
     /** The believers (src/believers.ts): `state()` each group, its camp's fire id and what it last saw (sections cleared,
      * undefined before you meet them) and the visit open now; `sit(id)` sits you at group id's camp as if you walked up. */
     believers: {
@@ -2984,6 +3293,9 @@ Object.assign(window, {
     crowd: { state: () => crowdOf(arena)?.state() ?? null, show: (clip: string | null = null) => showCrowd(clip), play: (clip: string | null) => crowdOf(arena)?.play(clip) ?? false, cheer: (n = 1) => crowdOf(arena)?.cheer(n) },
     /** Page `n` (0-3) of the roster standing in a 4 x 4 grid, to judge the art as a set; `detail` 1 or 2 stands the lower-detail baked copies. */
     gallery: (n: number, detail: Detail = 0) => showGallery(n, detail),
+    /** The titans' bench (?titan=<id>): `show(id)` opens it on megalodon, leviathan or blue-ox; `bench()` is what is open:
+     * `show(id, phase)`, `look(view, near, round, lift)`, `bite(0..1 | null)`, `drive(speed, turn)`, `hold(on)` + `step(dt)`, `state()`. */
+    titan: { show: (id: string) => showTitan(id), bench: () => titans },
     /** The open gallery page (its beasts, `focus(id, view)`, `silhouette(on)`), for a harness without WebMCP. */
     shelf: () => shelf,
     /** The bestiary of cards; `false` closes it. Each card's \`data-show\` says which picture is up. */
@@ -3007,6 +3319,8 @@ Object.assign(window, {
     regions: () => REGIONS.map(({ skin, ...r }) => ({ ...r, built: !!skin })),
     /** Tape 1's set (src/saucer.ts): `at(t)` plays it held at second t; `state()` which set is drawn, where each thing stands on screen and what is in focus. */
     saucer: { at: (t: number) => playScene("abduction", 0, t), state: () => tape.state() },
+    /** The mythics' films (src/films/): `ids`; `want(id)` builds one's set (true once it can play); `play(id, part, t?)` plays "entrance", "bind" or "loss" when it is up, held at second t; `state()` the set that is up and the shot on; `seen(id, part)`; `forget()` so each plays whole again. */
+    films: { ids: FILMED, want: (id: Mythic) => films.want(id), play: async (id: Mythic, part: Part = "entrance", t?: number, short = false) => await films.want(id) && playScene(`${id}-${part}${short ? "-short" : ""}`, 0, t ?? null), state: films.state, seen: filmsSeen.has, forget: () => localStorage.removeItem("mythic-masters.films") },
     /** The director's scene playing (src/director.ts): `state()` its id, seconds in and what's on screen; `skip()` cuts it short. */
     director: { state: () => ({ beat: director.beat, holding: director.holding, paused: director.paused, ...director.stage }), skip: () => { poke = true; }, cut: () => director.cut(),
       /** Plays a scene by name (SCENES in src/director.ts; none: their names) where you stand; `k` picks a variant. */
@@ -3023,7 +3337,7 @@ Object.assign(window, {
       /** The scenes you've seen to their end, to watch again; `recall(id)` plays one (`t`: held at that second). */
       memories: () => memories.list(), recall: (id: string, t?: number) => recall(id, t ?? null),
       /** Plays the reveal of binding the foe as the `bound`-th creature (src/casefile.ts). */
-      identified: (bound = 3) => { const f = m?.f[1]; return !!f && director.play(identified(f.c.id, f.c.name, bound, f.pos, 0)); } },
+      identified: (bound = 3) => { const f = m?.f[1]; return !!f && director.play(identified(f.c.id, f.c.name, bound, { ...f.pos, y: f.pos.y - f.b.height * 0.45 }, 0, f.b.height)); } },
   },
 });
 
@@ -3093,6 +3407,9 @@ addCommands([
   { name: "mm_teleport", title: "Teleport", group: "World", palette: false, description: "Stand at world x, z if that ground is open; answers with whether it was.",
     inputSchema: { type: "object", properties: { x: { type: "number" }, z: { type: "number" } }, required: ["x", "z"] },
     execute: (x) => { const px = numArg(x, "x"), pz = numArg(x, "z"); if (px === undefined || pz === undefined) throw new Error("x and z: numbers"); return { moved: world.teleport(px, pz), at: world.state() }; } },
+  { name: "mm_titan", title: "Summon a titan", group: "World", ask: "blue-ox, megalodon or leviathan", description: "Bring a titan up near you now: blue-ox anywhere on land, megalodon or leviathan with the sea within 900 m. Run, or it takes you and you wake at your last fire.",
+    inputSchema: { type: "object", properties: { id: { type: "string", enum: TITANS.map((t) => t.id) } }, required: ["id"] },
+    execute: (x) => { const id = String(arg(x, "id")); if (!TITANS.some((t) => t.id === id)) throw new Error(`no titan "${id}": ${TITANS.map((t) => t.id).join(", ")}`); if (!world.titans.summon(id)) throw new Error("it can't come here: go outside, and to the coast for one that swims"); return world.titans.state(); } },
   { name: "mm_world_reset", title: "Reset the world", group: "World", description: "Forget every region beaten, explored and visited, and go back to region 1.",
     annotations: { destructiveHint: true }, execute: () => { world.reset(); return world.state(); } },
   { name: "mm_journey", title: "Look at the journey", group: "Journey", description: "The line-up, journal, sections cleared and pages; null when there is no journey yet.",

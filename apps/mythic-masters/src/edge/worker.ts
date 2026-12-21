@@ -3,19 +3,21 @@
 // /ws?room=CODE (the room an eqosys party started, net/online.ts) to that party's Region Durable Object: one per party,
 // never one per player. Solo play never comes here (no party, no socket). A player signed in through eqosys
 // sends its token (`whoIs` in @rustybuns/util/token); only where GUESTS is set (the local edge) may a guest join with the uid its browser made. The Worker checks the id and
-// name, strips any identity headers the client sent, and vouches its own.
+// name, strips any identity headers the client sent, and vouches its own. /event is the one event
+// the whole game shares (edge/event.ts).
 import { RoomMintGate, originAllowed } from "@rustybuns/util/limits";
 import { refuseSocket } from "@rustybuns/util/room";
 import { eqosysAt, startTicket, whoIs, type Door, type EqosysBinding } from "@rustybuns/util/token";
 import { APP, EQOSYS } from "../account.ts";
 import { DUEL_CODE } from "../net/duel.ts";
 import { Duel } from "./duel.ts";
+import { eventRoute, LegendCall, type EventEnv } from "./event.ts";
 import { MEMBER_HEADER, Region } from "./region.ts";
 // The Durable Object classes are the only named exports: workerd takes every named export of the Worker's module for an
 // entrypoint and refuses to start on a constant (test/edge.test.ts runs it there).
-export { Duel, Region };
+export { Duel, LegendCall, Region };
 
-interface Env {
+interface Env extends EventEnv {
   ASSETS: { fetch(r: Request): Promise<Response> };
   /** The eqosys that signs players' tokens; the live one when unset. */
   EQOSYS_URL?: string;
@@ -49,6 +51,7 @@ async function inParty(ticket: string | null, uid: string, room: string, env: Pi
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
+    if (url.pathname === "/event") return eventRoute(req, env, door(env));
     const duel = url.pathname === "/duel";
     if (url.pathname !== "/ws" && !duel) return env.ASSETS.fetch(req);
     if (req.headers.get("Upgrade")?.toLowerCase() !== "websocket") return new Response("websocket only", { status: 426 });

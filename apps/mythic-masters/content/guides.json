@@ -4,7 +4,7 @@
       "id": "travel",
       "title": "Travel",
       "steps": [
-        { "id": "walk", "cue": "world", "where": "world", "title": "Walk, then run", "say": "Hold the run key and the ground goes faster under you. I go with you either way.", "keys": ["forward", "left", "back", "right", "dash"], "show": "keys" },
+        { "id": "walk", "cue": "world", "where": "world", "title": "Walk, then run", "say": "Hold run and the ground goes faster under you, faster still on the trail. I go with you either way.", "keys": ["forward", "left", "back", "right", "dash"], "show": "keys" },
         { "id": "map", "cue": "strode", "where": "world", "title": "The corner map", "say": "The map in the corner is the whole country. Open it big and the trail is the dashed line.", "keys": ["map"], "show": "map" },
         { "id": "fires", "cue": "fire", "where": "world", "title": "Lit fires", "say": "A fire you light is yours. Rest at it to mend, and travel back to it from the map.", "show": "map" },
         { "id": "curtain", "cue": "keeper", "where": "world", "title": "The bog-light curtain", "say": "Green light across the trail means shut. Its keeper stands by the stone. Beat it and the light lifts.", "show": "keeper" },
@@ -18,6 +18,7 @@
         { "id": "face", "cue": "fight", "where": "fight", "title": "Move and face", "say": "Forward is away from the camera. Keep it on them: whatever you face, you hit.", "keys": ["forward", "left", "back", "right"], "show": "keys" },
         { "id": "swing", "cue": "fought", "where": "fight", "title": "The attack and the heavy", "say": "The attack is quick. The heavy is slow, costs stamina, and hurts.", "keys": ["light", "heavy"], "show": "keys" },
         { "id": "guard", "cue": "hurt", "where": "fight", "title": "Guard", "say": "That hurt. Hold guard as they swing and a hit does a fraction.", "keys": ["guard"], "show": "keys" },
+        { "id": "dodge", "cue": "hurt", "where": "fight", "title": "Dodge into it", "say": "Dash toward the swing, just as it comes. It goes through where you were and they are left wide open. Dash away and you are only safe.", "keys": ["dash"], "show": "keys" },
         { "id": "bind", "cue": "worn", "where": "fight", "title": "Wear it down, then bind", "say": "It is weak now. Press bind. Three drops of ink a fight, so three tries. I am thirsty.", "keys": ["bind"], "show": "keys" },
         { "id": "next", "cue": "fell", "where": "fight", "title": "When your lead falls", "say": "It is down, not gone. The next in your line-up steps in. Wake the flat ones at a lit fire." }
       ]

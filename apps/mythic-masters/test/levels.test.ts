@@ -36,7 +36,7 @@ test("levels follow the road: each trail on it starts at the level of the boss b
   setTravel([{ archetype: "tank", fields: ["grove"] }]); // no flier, no swimmer: the gates hold for the game, not for the road
   try {
     const road = route();
-    expect(road).toEqual([1, 2, 3, 5, 4, 6, 7, 8]);
+    expect(road).toEqual([1, 2, 3, 5, 4, 6, 7, 8, 9]);
     for (let i = 1; i < road.length; i++) expect(baseLevel(road[i]!)).toBe(sectionLevel(road[i - 1]!, SECTIONS - 1));
   } finally { setTravel(null); }
 });

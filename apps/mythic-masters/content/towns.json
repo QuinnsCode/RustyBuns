@@ -71,6 +71,15 @@
         { "id": "cook", "who": "Fiddler", "line": "Pull up a bench, we play till the strings give out. The board's on the back wall, the far side from the bandstand.", "taken": "I'll play one slow for you tonight. Come back and hear the fast one." },
         { "id": "manager", "who": "Float outfitter", "line": "Canoes by the day. Folks have been coming off the river early, and they won't say what they heard.", "done": "Every canoe's out on the river today. That's a good sign round here." }
       ]
+    },
+    {
+      "n": 9,
+      "rooms": ["The market stall", "The fonda", "The boat landing"],
+      "staff": [
+        { "id": "clerk", "who": "Market seller", "line": "Tomatoes, candles, batteries. A dog with a limp was in here last night, looking at the prices. I sold it nothing. I'm not saying what I think it was." },
+        { "id": "cook", "who": "Fonda cook", "line": "Sit, eat, there's soup. The board is on the back wall, past the end of the counter. My niece pins them up straight.", "taken": "If you hear a child crying by the water, you call out first. You don't go to the edge. Promise me, then finish your soup." },
+        { "id": "manager", "who": "Boat keeper", "line": "My boats come home by dark now. Out past {town} there's one note in the water, all night long. It comes from the south, and it's closer than it was.", "done": "I took my mother out on the canal last night, with lanterns. First time this year. The note's still there. But nothing sang along." }
+      ]
     }
   ]
 }

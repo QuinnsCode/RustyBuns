@@ -40,7 +40,11 @@ test("the trail's corners: a flat line-up, the mythic, the gorge that wants a fl
   // the lair is empty until its case is solved (#8224): the case comes first, then the mythic
   expect(next(j)).toMatchObject({ kind: "case", n: 1, k: 11 });
   expect(next(j).line).toContain("what it is, when it walks and where it sleeps");
-  for (const c of CASES.get(1)!.clues) hear(j, 1, c.id);
+  // and it names the next place that can help: the city, then the mine a kilometre off the road
+  expect(next(j).line).toContain("Quillpoint");
+  for (const c of CASES.get(1)!.clues) if (!c.at.startsWith("cave:")) hear(j, 1, c.id);
+  expect(next(j).line).toContain("the old bog-iron mine");
+  hear(j, 1, "swim");
   expect(next(j)).toMatchObject({ kind: "mythic", n: 1, k: 11 });
   clearSection(j, 1, 11);
   // the Devil got away: the next region's gorge needs a flier, or the third along the road opens first

@@ -119,7 +119,28 @@ button.go { background: var(--hot); color: #1b1408; border-color: transparent; f
 .world-hud .dread { position: fixed; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, transparent 25%, rgba(45, 0, 0, 0.7) 60%, rgba(5, 0, 0, 0.98) 100%); animation: dread-beat 0.9s ease-in-out infinite; }
 @keyframes dread-beat { 0%, 100% { filter: brightness(1); } 15% { filter: brightness(1.6); } }
 @media (prefers-reduced-motion: reduce) { .world-hud .dread { animation: none; } }
+/* A titan is hunting (src/world/titan-view.ts): whether it sees you, how far off it is and which way. */
+.titan-eye { pointer-events: auto; touch-action: none; user-select: none; position: fixed; left: 50%; bottom: calc(28px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 8px; width: max-content; padding: 8px 14px; background: #3a0d0a; color: #ffe3d6; border: 1px solid #c8412e; border-radius: 8px; pointer-events: none; }
+.titan-eye small { font-size: 12px; opacity: 0.85; } .titan-eye kbd { border: 1px solid currentColor; border-radius: 4px; padding: 0 5px; }
+@media (hover: none) and (pointer: coarse) { .titan-eye small { display: none; } } /* there, a thumb on the pill looks back */
+.titan-eye.calm { background: #14261c; color: #d6f0dc; border-color: #4f8a62; }
+.titan-eye[hidden], .titan-soul[hidden] { display: none; }
+/* the shot of a titan rising has the screen to itself */
+#worldHud > * { transition: opacity .3s; }
+#worldHud.titan-shot > *, body:has(#worldHud.titan-shot) :is(#moveKeys, .bleed) { opacity: 0; pointer-events: none; }
+.titan-eye svg { width: 18px; height: 18px; display: block; }
+.titan-eye span { min-width: 48px; text-align: right; font-variant-numeric: tabular-nums; }
+/* It took you: the light goes, and the Book has hold of your soul. */
+.titan-soul { --k: 0; position: fixed; inset: 0; z-index: 3; display: grid; place-items: center; padding: 24px; background: #0b1016; opacity: var(--k); }
+.titan-soul .paper { max-width: 460px; padding: 22px 28px; border-radius: 4px; font-size: 24px; text-align: center; }
+.titan-soul .paper p { margin: 0; }
+@media (max-width: 600px) { .titan-eye { bottom: auto; top: calc(200px + env(safe-area-inset-top)); } }
 .world-hud .toast { position: absolute; z-index: 1; left: 50%; top: 30%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; width: max-content; max-width: calc(100% - 32px); }
+/* down in a lair's dungeon the line stands clear of the doorway ahead */
+.world-hud.delving :is(.goal, .map) { display: none; } /* the trail and the map have nothing to say down here */
+@media (min-width: 701px) and (max-width: 1360px) { .world-hud.delving .toast { left: auto; right: 72px; transform: none; max-width: min(440px, calc(100% - 480px)); } }
+.world-hud.delving .toast { top: 16px; max-width: min(440px, calc(100vw - 24px)); }
+@media (max-width: 900px) { .world-hud.delving .toast { top: 162px; } }
 /* Over the mist of the closed piece you face: its name, and what opens the road. */
 .world-hud .road { position: absolute; transform: translate(-50%, -100%); display: grid; justify-items: center; gap: 2px; text-align: center; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; width: max-content; max-width: min(260px, calc(100% - 32px)); font-size: 12px; }
 .world-hud .road b { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; }
@@ -157,8 +178,8 @@ button.go { background: var(--hot); color: #1b1408; border-color: transparent; f
 .five { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; max-width: 1300px; }
 .card.starter.on { border-color: #7dffb0; box-shadow: 0 0 0 2px #7dffb0; background: #1d2a22; }
 .card.starter .pick { font-style: normal; margin-left: 8px; display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #7dffb0; color: #10141a; font-size: 12px; }
-#setOut { margin-top: 16px; }
-#setOut:disabled { opacity: 0.5; cursor: default; }
+#setOut { margin-top: 16px; position: sticky; bottom: 10px; z-index: 2; }
+#setOut:disabled { opacity: 1; cursor: default; background-color: #e9d9b4; }
 .t-common { --tier: var(--t-common); } .t-uncommon { --tier: var(--t-uncommon); } .t-rare { --tier: var(--t-rare); }
 .t-legendary { --tier: var(--t-legendary); } .t-mythic { --tier: var(--t-mythic); } .t-event { --tier: var(--t-event); } .t-unknown { --tier: var(--t-unknown); }
 .world-hud .tag[class*="t-"] { border-color: var(--tier); }
@@ -278,20 +299,18 @@ button.info svg { width: 18px; height: 18px; margin: 0; flex: none; }
 .cine .caption { position: absolute; left: 50%; bottom: calc(var(--bars) * 11vh + 64px); transform: translateX(-50%); width: max-content; max-width: min(680px, calc(100vw - 32px));
   background: rgba(10, 12, 14, 0.78); border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 6px; padding: 8px 12px; font: 17px/1.35 "IM Fell English", Georgia, serif; text-align: left; white-space: pre-line; }
 .cine .caption b { display: block; font: 600 12px/1.2 ui-monospace, Menlo, monospace; letter-spacing: 0.12em; text-transform: uppercase; color: var(--hot); margin-bottom: 2px; }
-/* through your own eyes a line sits by whoever says it (Stage.seat): the first grey's on the left, the other grey's on
- * the right, the saucer's up top, each with a tail towards the speaker */
+/* through your own eyes a line sits over the head of whoever says it (Stage.seat; src/saucer/captions.ts puts it there),
+ * and the saucer's up top, each with a tail towards the speaker; the narrator's is up top on a phone, clear of the Book */
 .cine .caption:is([data-seat="grey"], [data-seat="other"], [data-seat="saucer"]) { bottom: auto; }
-.cine .caption:is([data-seat="grey"], [data-seat="other"], [data-seat="saucer"])::after { content: ""; position: absolute; border: 9px solid transparent; }
+.cine .caption:is([data-seat="grey"], [data-seat="other"], [data-seat="saucer"])::after { content: ""; position: absolute; top: 100%; left: calc(var(--tail, 50%) - 9px); border: 9px solid transparent; border-top-color: rgba(10, 12, 14, 0.78); }
+.cine .caption:is([data-seat="grey"], [data-seat="other"]) { transform: none; }
+.cine .caption.drift { transition: left 0.6s ease, top 0.6s ease; }
 .cine .caption[data-seat="saucer"] { top: calc(var(--bars) * 11vh + 22px); border-color: rgba(184, 255, 176, 0.5); }
 .cine .caption[data-seat="saucer"] b { color: #b8ffb0; }
-.cine .caption[data-seat="saucer"]::after { top: 100%; left: calc(50% - 9px); border-top-color: rgba(10, 12, 14, 0.78); }
-.cine .caption[data-seat="grey"] { left: max(16px, 11vw); top: 6vh; transform: none; max-width: min(520px, calc(100vw - 32px)); }
-.cine .caption[data-seat="grey"]::after { top: 100%; left: 22%; border-top-color: rgba(10, 12, 14, 0.78); }
-.cine .caption[data-seat="other"] { left: auto; right: max(16px, 11vw); top: 10vh; transform: none; max-width: min(520px, calc(100vw - 32px)); }
-.cine .caption[data-seat="other"]::after { top: 100%; right: 22%; border-top-color: rgba(10, 12, 14, 0.78); }
-@media (min-width: 1000px) { .cine .caption[data-seat="grey"] { left: 3vw; max-width: 28vw; } .cine .caption[data-seat="grey"]::after { left: 86%; } .cine .caption[data-seat="other"] { right: max(70px, 5.5vw); top: 6vh; max-width: 28vw; } .cine .caption[data-seat="other"]::after { right: 86%; } } /* clear of the saucer between them */
-@media (max-width: 700px) { .cine .caption:is([data-seat="grey"], [data-seat="other"], [data-seat="saucer"]) { left: 16px; right: auto; top: 16px; transform: none; max-width: calc(100vw - 88px); } } /* clear of the buttons top right */
-@media (max-height: 480px) { .cine .caption[data-seat="grey"] { top: 8px; font-size: 14px; } .cine .caption[data-seat="other"] { top: 14px; font-size: 14px; } .cine .caption[data-seat="saucer"] { top: calc(var(--bars) * 11vh + 8px); } }
+.cine .caption[data-seat="high"] { bottom: 36px; max-width: 350px; } /* between the two of them */
+@media (max-width: 700px) { .cine .caption:is([data-seat="saucer"], [data-seat="high"]) { left: 16px; bottom: auto; top: 16px; transform: none; max-width: calc(100vw - 88px); } } /* clear of the buttons top right */
+@media (max-height: 480px) { .cine .caption:is([data-seat="grey"], [data-seat="other"]) { font-size: 14px; } .cine .caption[data-seat="saucer"] { top: calc(var(--bars) * 11vh + 8px); } }
+@media (prefers-reduced-motion: reduce) { .cine .caption.drift { transition: none; } }
 .cine .title-card { position: absolute; left: 50%; top: calc(var(--bars) * 11vh + 7%); transform: translateX(-50%); display: grid; justify-items: center; gap: 2px; max-width: calc(100vw - 32px);
   animation: slam 0.45s cubic-bezier(0.2, 1.8, 0.4, 1); text-align: center; }
 .cine .title-card b { font: 600 clamp(36px, 8vw, 72px)/1 "Grenze Gotisch", Georgia, serif; color: #f4ead2; text-shadow: 0 3px 0 #2a1b10, 0 0 24px rgba(0, 0, 0, 0.8); }
@@ -329,8 +348,14 @@ button.info svg { width: 18px; height: 18px; margin: 0; flex: none; }
 @keyframes drown { 50% { filter: blur(2.6px); translate: 0 1px; } }
 @keyframes glitch { 0%, 100% { translate: 0; filter: none; } 7% { translate: calc(var(--glitch) * 6px) 0; filter: hue-rotate(80deg) invert(calc(var(--glitch) * 0.15)); } 9% { translate: calc(var(--glitch) * -4px) 1px; } 11% { translate: 0; filter: none; } 53% { translate: 0 calc(var(--glitch) * -3px); clip-path: inset(20% 0 35% 0); } 55% { clip-path: none; translate: 0; } }
 @media (max-width: 600px) { .cine .file { top: calc(var(--bars) * 11vh + 70px); left: 16px; width: calc(100vw - 32px); font-size: 11px; }   .cine .file .stamp { font-size: 14px; } .cine:has(.file:not([hidden])) .title-card { top: 50%; } .cine .scan span { right: 16px; font-size: 11px; } }
+/* a mythic's film (#8258): the Book's line sits in the bar under the picture, never on it, and the fight's bars are away */
+.filming .hud { visibility: hidden; }
+.filming .cine .caption { bottom: 0; height: 11vh; display: flex; flex-direction: column; justify-content: center; padding-block: 0; border: 0; background: none; text-align: center; }
+.filming .cine .skip { left: auto; right: 16px; bottom: calc(5.5vh - 8px); transform: none; }
+@media (max-width: 900px) { .filming .cine .skip { bottom: calc(11vh + 6px); } }
 @media (prefers-reduced-motion: reduce) { .cine .file, .cine .file.glitchy, .cine .file .stamp, .cine .caption.muffled span { animation: none; } }
 body.cine-hold :is(.world-hud > :not(.arrive), #touch) { visibility: hidden; }
+body:has(.cine:not([hidden]) .pov:not([hidden])) .world-hud .arrive { visibility: hidden; } /* Tape 1 is through your own eyes: no card over it */
 @media (max-width: 600px) { .cine .caption { font-size: 15px; bottom: calc(var(--bars) * 11vh + 48px); } .cine .tape { font-size: 12px; } .cine .rec, .cine .sp { left: 26px; } .cine .label { left: 26px; top: calc(var(--bars) * 11vh + 46px); } .cine .timecode { right: 26px; } }
 @media (prefers-reduced-motion: reduce) { .cine .grain, .cine .title-card { animation: none; } }
 /* a line on tape while you walk (the HUD stays up): no viewfinder corners, the REC light rides in the caption, which sits clear of the map */
@@ -368,12 +393,41 @@ body:has(#hud[hidden]) .hud-chooser { display: none; }
 .booktalk .wait { margin: 12px 0 0; font-style: italic; opacity: 0.75; }
 .paper .demand .ledger { display: block; margin-top: 6px; font-size: 17px; color: var(--ink-faded); text-decoration: none; }
 .paper .demand .ledger::before { content: "My notes on you: "; }
+/* The owner's sheet (src/legend.ts): a leaf over the world, its picks as inked tabs. */
+.legend-call { border: 0; padding: 16px; background: none; color: inherit; max-width: none; max-height: none; width: 100%; height: 100%; margin: 0; }
+.legend-call[open] { display: grid; place-items: center; overflow: auto; overscroll-behavior: contain; }
+.legend-call::backdrop { background: rgba(5, 3, 1, 0.6); }
+.legend-call .note { width: min(540px, calc(100vw - 32px)); padding: 28px 32px 24px; }
+.legend-call h2, .legend-call .dim { margin: 0; }
+.legend-call .standing { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; margin: 12px 0; padding: 6px 0; border-block: 1px solid var(--ink-line); }
+.legend-call .set { margin: 0; font-size: 18px; font-variant-numeric: tabular-nums; }
+.legend-call .set.none { color: var(--ink-faded); font-style: italic; }
+.legend-call fieldset { border: 0; padding: 0; margin: 0 0 14px; }
+.legend-call legend, .legend-call .where { font-family: var(--f-title); font-size: 19px; }
+.legend-call .picks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 6px; }
+.legend-call .picks label { position: relative; display: grid; }
+.legend-call .picks input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.legend-call .picks span { display: grid; place-content: center; text-align: center; min-height: 48px; padding: 6px 8px; font-family: var(--f-hand); font-size: 19px; line-height: 1.1; border: 1.5px solid var(--ink-line); border-radius: 6px; background: rgba(255, 248, 228, 0.28); }
+.legend-call .picks small { font-family: var(--f-book); font-size: 13px; }
+.legend-call .picks input:checked + span { border-color: var(--blood); background: rgba(255, 248, 228, 0.7); box-shadow: inset 0 0 0 1px var(--blood); }
+.legend-call .picks input:focus-visible + span { outline: 2px dashed var(--blood); outline-offset: 3px; }
+.legend-call .where { display: grid; gap: 6px; margin-bottom: 14px; }
+.legend-call select { font-family: var(--f-hand); font-size: 19px; min-height: 44px; color: var(--ink-b); background: rgba(255, 248, 228, 0.5); border: 1.5px solid var(--ink-line); border-radius: 6px; padding: 6px 10px; width: 100%; }
+.legend-call .told { margin: 0 0 10px; min-height: 1.45em; color: var(--blood); }
+.legend-call .row { display: flex; gap: 10px; }
+.legend-call .row button, .legend-call [data-clear] { min-height: 44px; white-space: nowrap; }
+.legend-call details { margin-top: 14px; font-size: 15px; color: var(--ink-faded); }
+.legend-call ul { margin: 6px 0 0; padding: 0; list-style: none; }
+@media (max-width: 480px) { .legend-call .note { padding: 24px 20px 20px; } }
 /* The Book weighs a fight (src/gap.ts): a torn scrap of its paper under the bind box for the first seconds. */
-.gapnote { position: fixed; left: 50%; top: 168px; z-index: 40; width: min(460px, calc(100vw - 32px)); padding: 14px 20px 10px; transform: translateX(-50%) rotate(-1deg); pointer-events: none; animation: gapnote-in 0.35s ease-out; }
-.gapnote .demand { margin: 0; font-size: 21px; }
+.gapnote { position: fixed; left: 14px; top: 104px; z-index: 40; width: min(300px, 27vw); padding: 12px 16px 8px; transform: rotate(-1deg); pointer-events: none; animation: gapnote-in 0.35s ease-out; }
+.gapnote .demand { margin: 0; font-size: 18px; }
+/* the keys to fight with stand under the foe's bar, across from the Book's scrap: neither is over the fight */
+.eq-coach:not(.mm-guide) { left: auto; right: 14px; top: 104px; width: min(300px, 27vw); }
+.eq-coach[hidden] { display: none; }
 .gapnote .demand .sig { display: inline; font-size: 16px; margin-left: 0.6em; }
-@keyframes gapnote-in { from { opacity: 0; transform: translateX(-50%) translateY(-10px) rotate(-3deg); } }
-@media (max-width: 640px) { .gapnote { top: 132px; } .gapnote .demand { font-size: 17px; } }
+@keyframes gapnote-in { from { opacity: 0; transform: translateY(-10px) rotate(-3deg); } }
+@media (max-width: 640px) { .gapnote { top: 118px; width: calc(100vw - 28px); padding: 8px 12px 6px; } .gapnote .demand { font-size: 15px; } .eq-coach:not(.mm-guide) { top: 118px; left: 14px; right: 14px; width: auto; } .world-hud .goal { top: 158px; font-size: 15px; padding: 8px 12px; width: max-content; } }
 @media (prefers-reduced-motion: reduce) { .gapnote { animation: none; } }
 /* Your ground's colour (Settings, Account): 64 swatches, 8 across; a friend's is crossed out, yours ringed. Over the tome's
    own .paper button look (tome.css), hover included. */
@@ -402,6 +456,9 @@ body:has(#hud[hidden]) .hud-chooser { display: none; }
 .bleed-line { position: absolute; left: 50%; top: clamp(150px, 22vh, 200px); transform: translateX(-50%); width: max-content; max-width: min(30ch, calc(100% - 40px)); margin: 0; text-align: center;
   font-family: "Fondamento", "Covered By Your Grace", "Bradley Hand", cursive; font-size: clamp(21px, 2.6vw, 32px); line-height: 1.3; color: #9c2a1c;
   text-shadow: 0 0 1px #4d0f09, 0 0 10px rgba(246, 232, 205, 0.55), 0 0 22px rgba(246, 232, 205, 0.25); transition: color 0.9s, opacity 1.4s, filter 1.4s; }
+/* a smear of lamplit page behind the ink, feathered to nothing: blood red alone went missing against the night */
+.bleed-line::before { content: ""; position: absolute; z-index: -1; inset: -8px -20px; border-radius: 26px; background: rgba(238, 222, 186, 0.92); filter: blur(12px); }
+body:has(.bleed:not([hidden])) .world-hud .toast { top: 52%; }
 .bleed-line span { display: inline-block; position: relative; opacity: 0; filter: blur(3px); transform: translateY(-3px) scale(1.06); animation: bleed-in 0.5s ease-out forwards; }
 .bleed-line span.drip::after { content: ""; position: absolute; left: 55%; top: 82%; width: 2px; height: 0; border-radius: 0 0 2px 2px; background: currentColor; animation: bleed-drip 1.8s 0.35s ease-in forwards; animation-delay: inherit; }
 .bleed.dry .bleed-line { color: #5a1610; }
@@ -426,8 +483,11 @@ body:has(#hud[hidden]) .hud-chooser { display: none; }
 /* in a fight the Book's ink scrap (.gapnote) holds the top, and grows as it says more: the guide sits at the bottom on a desk,
    and just above the touch buttons on a phone */
 .eq-coach.mm-guide.in-fight { top: auto; bottom: 64px; }
-@media (max-width: 600px) { .eq-coach.mm-guide.in-fight { top: auto; bottom: calc(236px + env(safe-area-inset-bottom)); } }
+@media (max-width: 600px) { .eq-coach.mm-guide.in-fight { top: calc(168px + env(safe-area-inset-top)); bottom: auto; } }
 /* On a middling window the goal keeps to the space between where you are and the two buttons, not over the card. */
 @media (min-width: 701px) and (max-width: 1360px) { .world-hud .goal { left: auto; right: 72px; transform: none; max-width: calc(100% - 520px); font-size: 16px; } .world-hud .arrive { top: 150px; } }
 /* On the trail, on a wide screen, the guide stands in the left margin under where you are, not over your own back. */
 @media (min-width: 900px) { .eq-coach.mm-guide:not(.in-fight) { top: 176px; left: 12px; right: auto; translate: none; transform: none; margin: 0; width: min(330px, 30vw); } }
+/* a message in the world while that card is up: in the space beside it, or under it where the card is across the top (#8259) */
+body:has(.mm-guide:not([hidden], .in-fight)) .world-hud:not(.delving) .toast { top: 62%; }
+@media (min-width: 900px) { body:has(.mm-guide:not([hidden], .in-fight)) .world-hud:not(.delving) .toast { top: 30%; left: calc(50% + 177px); max-width: calc(100% - 390px); } }

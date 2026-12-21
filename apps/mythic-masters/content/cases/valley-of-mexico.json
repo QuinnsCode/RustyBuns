@@ -1,0 +1,151 @@
+{
+  "region": "valley-of-mexico",
+  "title": "The one that cries back",
+  "open": "Something cries by the water at night. Everyone here was told what to do about it by a grandmother. Nobody was told what it is.",
+  "answers": {
+    "what": [
+      {
+        "id": "ahuizotl",
+        "text": "A small water beast with a hand on the end of its tail"
+      },
+      {
+        "id": "child",
+        "text": "A lost child"
+      },
+      {
+        "id": "dog",
+        "text": "That dog with the limp"
+      }
+    ],
+    "when": [
+      {
+        "id": "lanterns",
+        "text": "After the last lantern on the water goes out"
+      },
+      {
+        "id": "smoke",
+        "text": "When the volcano smokes"
+      },
+      {
+        "id": "music",
+        "text": "On music nights, when the boats are full"
+      }
+    ],
+    "where": [
+      {
+        "id": "spring",
+        "text": "The last spring, under the dry lake",
+        "k": 11
+      },
+      {
+        "id": "canals",
+        "text": "The garden canals of Xochimilco",
+        "k": 8
+      },
+      {
+        "id": "crater",
+        "text": "The crater lakes, up in the cold",
+        "k": 5
+      }
+    ]
+  },
+  "truth": {
+    "what": "ahuizotl",
+    "when": "lanterns",
+    "where": "spring"
+  },
+  "hour": 1,
+  "clues": [
+    {
+      "id": "limp",
+      "at": "town:9:1:clerk",
+      "who": "Market seller",
+      "line": "A dog with a limp goes by, and that night there is crying. I only sell tomatoes. I am only saying.",
+      "says": "dog",
+      "note": "She is only saying. People who are only saying have said it to everyone."
+    },
+    {
+      "id": "thorn",
+      "at": "city:9:editor",
+      "or": "town:9:6:witness",
+      "who": "Someone with a warm stove",
+      "line": "That dog sleeps by my stove. He was there every night it cried, with his feet in the air. He limped because of a thorn. I took it out on Sunday.",
+      "strikes": [
+        "dog"
+      ],
+      "note": "The dog has an alibi and a stove. I have neither."
+    },
+    {
+      "id": "father",
+      "at": "town:9:1:manager",
+      "who": "Boat keeper",
+      "line": "I raised four. I know crying. I was in to the knees before my wife got hold of my collar. That was a child, I would swear to it.",
+      "says": "child",
+      "note": "He would have gone in for a stranger's child. That is what it counts on."
+    },
+    {
+      "id": "hand",
+      "at": "trail:9:3",
+      "time": "day",
+      "who": "A print on a wet stone",
+      "line": "One small hand, pressed in the mud on top of the stone. Behind it there is no arm, no knee, no foot. There is one long line, like a rope pulled backwards into the water.",
+      "says": "ahuizotl",
+      "strikes": [
+        "child"
+      ],
+      "note": "A hand on a rope. Children come with more parts. I have a list."
+    },
+    {
+      "id": "station",
+      "at": "city:9:stranger",
+      "or": "town:9:6:clerk",
+      "who": "Someone who reads the night logs",
+      "line": "I put the crying beside the volcano's log, and beside the band's bookings. Neither one matches. Then I put it beside the lamp oil. It starts when the last boat puts its light out. Every time.",
+      "says": "lanterns",
+      "strikes": [
+        "smoke",
+        "music"
+      ],
+      "note": "Volcano, trumpets, lamp oil. The dull one was the answer. Remember that about dull ones."
+    },
+    {
+      "id": "gardens",
+      "at": "town:9:6:manager",
+      "who": "Boat keeper",
+      "line": "It is in the garden canals. Where else? That is where the water is.",
+      "says": "canals",
+      "note": "It is where the water is NOW. The lake was here first, and it was bigger."
+    },
+    {
+      "id": "divers",
+      "at": "trail:9:5",
+      "who": "A divers' board by the path",
+      "line": "CRATER LAKES: DIVED TWICE THIS MONTH. FOUND: COLD. ALSO FOUND: MORE COLD. NOTHING LIVES HERE THAT CRIES, EXCEPT THE DIVERS.",
+      "strikes": [
+        "crater"
+      ],
+      "note": "Honest work. I would like to shake their hands, once those thaw."
+    },
+    {
+      "id": "springs",
+      "at": "cave:9",
+      "who": "A boatman on the tape",
+      "line": "The gardens hear it last. It comes along the old pipes, from under the dry lake, where one spring still runs. I put my ear on the stone. There is a low note down there too. The crying is not singing with it. It is crying because of it.",
+      "says": "spring",
+      "strikes": [
+        "canals"
+      ],
+      "note": "Because of it. I do not like that sentence. I am keeping it anyway."
+    }
+  ],
+  "solved": "It is small, it is wet, and it has five hands. It waits until the last lantern is out, and it sleeps at the last spring under the dry lake. It cries like a child because that works. Tonight, call out first. A child answers.",
+  "thread": "The volcano hears the note. The pipes hear it. The thing with the hand on its tail lies awake because of it. It is still further south, and it is still louder there. I have stopped telling you it is nothing.",
+  "day": [
+    "You do not know {missing}. Somebody's grandmother does. Start with the grandmothers.",
+    "Ask about {missing}. They will feed you first. Let them. Then ask."
+  ],
+  "dusk": [
+    "The lanterns are going out and you do not know {missing}. Stand back from the water. Further. Thank you.",
+    "If you hear crying, call out. If nobody answers, we find out {missing}, and we find it out from over here."
+  ]
+}

@@ -3,8 +3,8 @@
 // of lights going round, a hatch and a beam with dust going up it. They leave in it; the Book falls out of it onto
 // your chest; and when you open your eyes again it is dawn and it has something to say.
 import * as THREE from "three";
-import { toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { type Grey, HANDS, layered, makeGrey, makeHand } from "./grey.ts";
+import { mergeGeometries, toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { clasp, type Grey, HANDS, layered, makeGrey, makeHand } from "./grey.ts";
 import { clamp01, dice, drawn, during, ease, glow, Limb, mesh, mix, motes, mottled, shaft, speckle, spot, V, wander } from "./kit.ts";
 import { blinking, type Cue, HUMAN, type Lens, makeBook, orderForm, type Place, receipt, yours } from "./things.ts";
 
@@ -13,16 +13,46 @@ const HOVER = V(0, 9.6, -6.4), FOOT = V(0, 0, -2.7);
 /** The Book leaves the beam, and lands; you are out again a moment later, and wake at dawn. */
 const DROPS = 35.05, LANDS = 36.1, WAKES = 36.6;
 const CHEST = V(0, 0.262, -0.5);
+/** While the other grey says "big ones, hairy ones, spooky ones", the only seconds of the tape not through your eyes: from
+ * the trees, over the shoulder of one of them. */
+const WATCHED = [21.15, 23.55] as const, HIDE = V(4.3, 1.75, 3.5);
 
-/** One pine bough on a card: a stem and its needles. */
-const bough = () => drawn(512, 256, (g) => {
-  g.scale(2, 2);
-  const r = dice(31); g.lineCap = "round"; g.strokeStyle = "#3a2b1d"; g.lineWidth = 5; g.beginPath(); g.moveTo(0, 64); g.quadraticCurveTo(130, 56, 246, 70); g.stroke();
-  for (let i = 0; i < 1500; i++) {
-    const k = r(), x = 14 + k * 232, y = 64 - Math.sin(k * 3) * 6 + k * 5, side = r() > 0.5 ? 1 : -1, len = (16 + 14 * Math.abs(Math.sin(k * 21)) + r() * 26) * (1 - k * 0.5), a = side * (0.7 + r() * 0.6);
-    g.strokeStyle = `hsl(${100 + r() * 45},${22 + r() * 20}%,${12 + (i / 1500) * 34 + r() * 10}%)`; g.lineWidth = 0.55 + r() * 0.6; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len); g.stroke();
+/** One pine bough on a card: a stem, the twigs off it, and a tuft of long needles every few inches along each. */
+const BOUGH = [1024, 512] as const;
+const bough = () => drawn(...BOUGH, (g) => {
+  const r = dice(31), [W, H] = BOUGH, mid = (k: number) => H / 2 + 22 * Math.sin(k * 5) * k; g.lineCap = "round";
+  const tuft = (x: number, y: number, a: number, len: number) => {
+    for (let i = 0; i < 40; i++) {
+      const b = a + (r() - 0.5) * 2.5, l = len * (0.6 + r() * 0.5), bow = (r() - 0.5) * 7; g.strokeStyle = `hsl(${98 + r() * 50},${13 + r() * 15}%,${18 + (i / 40) * 28 + r() * 12}%)`; g.lineWidth = 1.4 + r() * 1.0;
+      g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(b) * l * 0.5 - Math.sin(b) * bow, y + Math.sin(b) * l * 0.5 + Math.cos(b) * bow, x + Math.cos(b) * l, y + Math.sin(b) * l); g.stroke();
+    }
+  };
+  const wood = (x: number, y: number, a: number, long: number, w: number) => { g.strokeStyle = "#4a3826"; g.lineWidth = w; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * long, y + Math.sin(a) * long); g.stroke(); };
+  for (let k = 0; k < 0.94; k += 0.02) { const x = k * W, y = mid(k); wood(x, y, Math.atan2(mid(k + 0.02) - y, 0.02 * W), 0.02 * W + 1, 9 * (1 - k) + 2); }
+  for (let i = 0; i < 17; i++) {
+    const k = 0.1 + (i / 17) * 0.82, side = i % 2 ? 1 : -1, a = side * (0.62 + r() * 0.36), long = H * 0.44 * (1 - k * 0.62) * (0.72 + r() * 0.34), x = k * W, y = mid(k);
+    wood(x, y, a, long, 3.2); for (let q = 0.3; q <= 1.01; q += 0.23) tuft(x + Math.cos(a) * long * q, y + Math.sin(a) * long * q, a, 46 - q * 6);
   }
+  for (const k of [0.84, 0.9, 0.95]) tuft(k * W, mid(k), 0, 40);
 });
+/** Needles with light behind them: the outermost glow where the saucer is past them, and trees farther off go pale
+ *  with the air between. `uGlow` how bright, `uFrom` where from, `uAir` the air's colour, `uHaze` how thick. */
+function needleShade(m: THREE.MeshStandardMaterial) {
+  const u = { uFrom: { value: HOVER.clone() }, uGlow: { value: new THREE.Color(0) }, uAir: { value: new THREE.Color().setRGB(0.045, 0.1, 0.115) }, uHaze: { value: 0 } };
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, u);
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vNeedle;").replace("#include <project_vertex>", "#include <project_vertex>\nvNeedle = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;");
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vNeedle; uniform vec3 uFrom, uGlow, uAir; uniform float uHaze;")
+      // a smaller copy averages needles with the gaps between them: undo that in the colour, and keep them from thinning out
+      .replace("#include <map_fragment>", `vec4 leaf = texture2D(map, vMapUv); leaf.rgb /= max(leaf.a, 0.06); vec2 tx = vMapUv * vec2(${BOUGH.map((n) => n.toFixed(1)).join(", ")});
+        leaf.a = min(1.0, leaf.a * (1.0 + 0.24 * max(0.0, 0.5 * log2(max(dot(dFdx(tx), dFdx(tx)), dot(dFdy(tx), dFdy(tx))))))); diffuseColor *= leaf;`)
+      .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+        vec3 toLight = uFrom - vNeedle; float past = pow(max(0.0, dot(normalize(vNeedle - cameraPosition), normalize(toLight))), 5.0), rim = 1.0 - smoothstep(0.12, 0.62, texture2D(map, vMapUv, 3.0).a);
+        totalEmissiveRadiance += uGlow * (0.12 + rim) * past / (1.0 + 0.035 * dot(toLight, toLight));`)
+      .replace("#include <fog_fragment>", "#include <fog_fragment>\ngl_FragColor.rgb = mix(gl_FragColor.rgb, uAir, uHaze * smoothstep(9.0, 24.0, distance(vNeedle, cameraPosition)));");
+  };
+  return u;
+}
 /** Pine needles, cones and twigs underfoot. */
 const litter = () => drawn(512, 512, (g) => {
   const r = dice(44); g.fillStyle = "#4a3524"; g.fillRect(0, 0, 512, 512);
@@ -72,6 +102,58 @@ const heaven = () => new THREE.ShaderMaterial({ uniforms: { uDawn: { value: 0 } 
       vec3 d = mix(vec3(0.92, 0.6, 0.36), vec3(0.3, 0.45, 0.62), pow(y, 0.45)) + vec3(1.0, 0.55, 0.2) * pow(max(0.0, dot(vD, normalize(vec3(0.5, 0.14, -1.0)))), 7.0) * 0.9;
       gl_FragColor = vec4(mix(c, d, uDawn), 1.0); }` });
 
+/** Your front, lying down: a rounded trunk whose plaid runs straight down it, pulled into folds across the belly. */
+function front() {
+  const g = new THREE.SphereGeometry(1, 96, 72), p = g.getAttribute("position"), uv = g.getAttribute("uv");
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i) * 0.25, z = p.getZ(i) * 0.44, y = p.getY(i), fold = 1 - Math.abs(Math.sin(z * 34 + 2.2 * Math.sin(x * 9) + 1.3 * Math.sin(x * 23 + 1))), small = 1 - Math.abs(Math.sin(z * 71 - x * 26));
+    p.setXYZ(i, x, y * 0.145 + Math.max(0, y) * (0.02 * fold + 0.008 * small - 0.016), z); uv.setXY(i, x / 0.37, z / 0.37);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
+/** How high your front stands `x` across and `z` along it, in the set. */
+const belly = (x: number, z: number) => 0.09 + 0.145 * Math.sqrt(Math.max(0, 1 - (x / 0.25) ** 2 - ((z + 0.4) / 0.44) ** 2));
+/** A strip of your shirt laid over your front: `w` wide round `x`, from `z0` down to `z1`, `off` proud of it. */
+function strip(cloth: THREE.Material, x: number, w: number, z0: number, z1: number, off: number) {
+  const g = new THREE.BoxGeometry(w, 0.006, z0 - z1, 6, 1, 40), p = g.getAttribute("position"), uv = g.getAttribute("uv");
+  for (let i = 0; i < p.count; i++) { const at = p.getX(i) + x, z = p.getZ(i) + (z0 + z1) / 2; p.setXYZ(i, at, p.getY(i) + belly(at, z) + off + 0.003 * Math.sin(z * 60 + at * 20), z); uv.setXY(i, at / 0.37 + 0.06, z / 0.37); }
+  g.computeVertexNormals();
+  return mesh(g, cloth);
+}
+const button = (steel: THREE.Material, x: number, z: number, off: number) => { const b = mesh(new THREE.CylinderGeometry(0.0075, 0.0085, 0.005, 18), steel, V(x, belly(x, z) + off, z)); b.rotation.z = -x * 3; return b; };
+/** The front your shirt does up by, and its snaps. */
+function placket(cloth: THREE.Material, steel: THREE.Material) {
+  const g = new THREE.Group(); g.add(strip(cloth, 0, 0.038, -0.06, -0.76, 0.012)); for (let z = -0.12; z > -0.76; z -= 0.095) g.add(button(steel, 0, z, 0.018));
+  return g;
+}
+/** A chest pocket with its flap snapped down, on side `s`. */
+function pocket(cloth: THREE.Material, steel: THREE.Material, s: number) {
+  const g = new THREE.Group(); g.add(strip(cloth, s * 0.115, 0.09, -0.2, -0.31, 0.008), strip(cloth, s * 0.115, 0.096, -0.18, -0.225, 0.014), button(steel, s * 0.115, -0.213, 0.021));
+  return g;
+}
+
+/** Whoever is watching: big shoulders and a head sunk between them, all long hair, near enough to the lens to be a dark
+ * shape. `head` turns by itself, and has one eye to catch the light. */
+function watcher() {
+  const root = new THREE.Group(), head = new THREE.Group(), r = dice(5), hide = new THREE.MeshStandardMaterial({ color: 0x24180f, roughness: 0.7 }), hair = new THREE.ConeGeometry(0.0055, 0.2, 4), m = new THREE.Matrix4(), q = new THREE.Quaternion(), n = V(), up = V(0, 1, 0);
+  hair.translate(0, 0.085, 0);
+  /** One rounded lump of it with `count` hairs `long` as the rest, lying down over it and falling at the ends. */
+  const lump = (into: THREE.Group, c: THREE.Vector3, s: THREE.Vector3, count: number, long: number) => {
+    const body = mesh(new THREE.SphereGeometry(1, 32, 20), hide, c), coat = new THREE.InstancedMesh(hair, hide, count); body.scale.copy(s); coat.frustumCulled = false; into.add(body, coat);
+    for (let i = 0; i < count; i++) {
+      n.set(r() * 2 - 1, r() * 2 - 1, r() * 2 - 1).normalize(); const at = c.clone().add(n.clone().multiply(s)), out = n.clone();
+      n.multiplyScalar(-n.y).add(up).negate().addScaledVector(out, 0.13); n.x += (r() - 0.5) * 0.3; n.z += (r() - 0.5) * 0.3; coat.setMatrixAt(i, m.compose(at, q.setFromUnitVectors(up, n.normalize()), V(1, long * (0.6 + r() * 0.8), 1)));
+    }
+  };
+  for (const s of [-1, 1]) lump(root, V(s * 0.3, -0.34, 0), V(0.25, 0.23, 0.22), 2200, 0.62);
+  lump(root, V(0, -0.36, 0), V(0.4, 0.33, 0.24), 2600, 0.62);
+  lump(head, V(0, 0.1, 0), V(0.125, 0.165, 0.15), 2600, 0.36); lump(head, V(0, 0.02, -0.125), V(0.07, 0.062, 0.085), 700, 0.16); lump(head, V(0, 0.135, -0.115), V(0.085, 0.026, 0.05), 300, 0.16); // the skull, the muzzle off it and the shelf of its brow
+  const eye = mesh(new THREE.SphereGeometry(0.0135, 12, 8), new THREE.MeshStandardMaterial({ color: 0x120a04, roughness: 0.1, emissive: 0xff9a3c, emissiveIntensity: 1.6 }), V(0.062, 0.092, -0.142)); head.add(eye); root.add(head);
+  return { root, head };
+}
+
 export function pinesSet(env: THREE.Texture | null): Place {
   const scene = new THREE.Scene(), mottle = mottled(), bumps = speckle(7, 128, 0.16), dot = spot(), r = dice(77), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), shade = new THREE.Color();
   const fog = new THREE.FogExp2(0x0a1c22, 0.05), nightFog = new THREE.Color(0x0a1c22), dawnFog = new THREE.Color(0xc9a68a); scene.fog = fog; scene.environment = env;
@@ -87,18 +169,20 @@ export function pinesSet(env: THREE.Texture | null): Place {
     trees.push({ x, z, r: 0.15 + r() * 0.17, h: 12 + r() * 6 });
   }
   const trunks = new THREE.InstancedMesh(trunk, bark, trees.length); trunks.frustumCulled = false; scene.add(trunks);
-  const needles = new THREE.MeshStandardMaterial({ map: bough(), alphaTest: 0.28, side: THREE.DoubleSide, roughness: 0.9, color: 0xb9c7b0 }), card = new THREE.PlaneGeometry(1, 0.55, 3, 1); card.translate(0.5, 0, 0); card.rotateX(-Math.PI / 2);
+  const needles = new THREE.MeshStandardMaterial({ map: bough(), alphaTest: 0.24, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 0.9, color: 0xb9c7b0 }), lights = needleShade(needles), card = new THREE.PlaneGeometry(1, 0.55, 3, 1); card.translate(0.5, 0, 0); card.rotateX(-Math.PI / 2);
   { const p = card.getAttribute("position"); for (let i = 0; i < p.count; i++) p.setY(i, -0.22 * p.getX(i) ** 2); card.computeVertexNormals(); }
-  const PER = 22, boughs = new THREE.InstancedMesh(card, needles, trees.length * PER); boughs.frustumCulled = false; scene.add(boughs);
+  // a bough is three of them round one stem, so from below it has a near side and a far one
+  const spray = mergeGeometries([0, 0.75, -0.75].map((a) => { const c = card.clone(); if (a) c.scale(0.92, 1, 0.8); return c.rotateX(a); }));
+  const PER = 32, boughs = new THREE.InstancedMesh(spray, needles, trees.length * PER); boughs.frustumCulled = false; scene.add(boughs);
   trees.forEach((t, i) => {
     e.set((r() - 0.5) * 0.07, r() * 6, (r() - 0.5) * 0.07); trunks.setMatrixAt(i, m.compose(V(t.x, -0.1, t.z), q.setFromEuler(e), V(t.r, t.h, t.r)));
-    for (let k = 0; k < PER; k++) { const up = 0.42 + 0.58 * (k / PER), len = (1 - up) * 3.6 + 0.8 + r() * 0.5; e.set((r() - 0.5) * 0.5, k * 2.4 + i, 0.18 - r() * 0.3, "YXZ"); const to = V(t.x, t.h * up - 0.32, t.z), over = to.length() < 13.5 && to.angleTo(HOVER) < 0.5 + (len * 0.8) / t.h; // nothing hangs between you and the saucer
-      boughs.setMatrixAt(i * PER + k, m.compose(V(t.x, t.h * up, t.z), q.setFromEuler(e), over ? V() : V(len, 1, len * 1.1))); const lit = clamp01(1.35 - Math.hypot(t.x - HOVER.x, t.z - HOVER.z) / 9), v = 0.4 + r() * 0.5 + lit * 1.5; boughs.setColorAt(i * PER + k, shade.setRGB(v * (1 + lit * 0.15), v * (1 + lit * 0.35), v)); }
+    for (let k = 0; k < PER; k++) { const up = 0.42 + 0.58 * (k / PER), len = (1 - up) * 3.6 + 0.8 + r() * 0.5; e.set((r() - 0.5) * 0.9, k * 2.4 + i + r() * 0.5, 0.26 - r() * 0.45, "YXZ"); const to = V(t.x, t.h * up - 0.32, t.z), over = to.length() < 13.5 && to.angleTo(HOVER) < 0.5 + (len * 0.75) / t.h; // nothing hangs between you and the saucer
+      boughs.setMatrixAt(i * PER + k, m.compose(V(t.x, t.h * up, t.z), q.setFromEuler(e), over ? V() : V(len, 1, len * 1.1))); const lit = clamp01(1.35 - Math.hypot(t.x - HOVER.x, t.z - HOVER.z) / 9), v = 0.35 + r() * 0.45 + lit * 0.35; boughs.setColorAt(i * PER + k, shade.setRGB(v * (1 + lit * 0.15), v * (1 + lit * 0.35), v)); }
   });
   const floorMap = litter(); floorMap.repeat.set(16, 16); const ground = mesh(new THREE.CircleGeometry(26, 48), new THREE.MeshStandardMaterial({ map: floorMap, bumpMap: floorMap, bumpScale: 4, roughness: 1 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
   // ferns: a fringe round your head at night, a carpet at dawn
   const ferns = new THREE.InstancedMesh(card, needles, 260); ferns.frustumCulled = false; scene.add(ferns);
-  for (let i = 0; i < 260; i++) { const near = i < 26, s = i % 2 ? 1 : -1, x = near ? s * (0.42 + r() * 0.35) : s * (0.75 + r() ** 1.3 * 7), z = near ? -0.2 - r() * 0.75 : -0.8 - r() * 9; e.set((r() - 0.5) * 0.6, near ? (s > 0 ? 2.6 : 0.5) + r() * 0.6 : r() * 6.3, near ? 0.85 + r() * 0.45 : 0.45 + r() * 0.6, "YXZ"); const l = near ? 0.3 + r() * 0.22 : 0.35 + r() * 0.4; ferns.setMatrixAt(i, m.compose(V(x, 0, z), q.setFromEuler(e), V(l, l, l * 0.8))); }
+  for (let i = 0, x = 0, z = 0; i < 260; i++) { const near = i < 28, s = i % 14 < 7 ? 1 : -1; if (i % 7 === 0) { x = near ? s * (0.6 + r() * 0.22) : s * (0.85 + r() ** 1.3 * 7); z = near ? -0.3 - r() * 0.6 : -0.9 - r() * 9; } e.set((r() - 0.5) * 0.5, (i % 7) * 0.9 + r() * 0.5, 0.5 + r() * 0.75, "YXZ"); const l = near ? 0.2 + r() * 0.14 : 0.24 + r() * 0.26; ferns.setMatrixAt(i, m.compose(V(x, 0, z), q.setFromEuler(e), V(l, l, l * 0.8))); }
 
   // --- light: the saucer behind them, a little back off the ground so faces read, the moon; then the sun
   const back = new THREE.SpotLight(0xd4ffbe, 0, 26, 0.5, 0.9, 1.5), moon = new THREE.DirectionalLight(0x7fa8d8, 0.5), sun = new THREE.DirectionalLight(0xffb070, 0), air = new THREE.HemisphereLight(0x4f7f92, 0x14160e, 0.5), bounce = new THREE.PointLight(0xcfeadb, 0, 3.4, 1.4), warm = new THREE.PointLight(0xffb458, 0, 2.6, 1.6), under = new THREE.PointLight(0xd8ffc0, 0, 7, 1.3);
@@ -117,14 +201,19 @@ export function pinesSet(env: THREE.Texture | null): Place {
 
   // --- you, from the chest down, for when you sit up
   const y = yours(speckle(8, 128, 0.2)), you = new THREE.Group(); scene.add(you); y.jacket.map!.repeat.set(3, 3);
-  const chest = mesh(new THREE.SphereGeometry(1, 40, 28), y.jacket, V(0, 0.09, -0.4)); chest.scale.set(0.25, 0.145, 0.44); const belt = mesh(new THREE.SphereGeometry(1, 32, 20), y.denim, V(0, 0.075, -0.82)); belt.scale.set(0.2, 0.115, 0.2); you.add(chest, belt);
+  const chest = mesh(front(), y.jacket, V(0, 0.09, -0.4)); const belt = mesh(new THREE.SphereGeometry(1, 32, 20), y.denim, V(0, 0.075, -0.82)); belt.scale.set(0.2, 0.115, 0.2); you.add(chest, belt, placket(y.jacket, y.steel));
   for (const s of [-1, 1]) {
-    const leg = new Limb(y.denim, [0.1, 0.088, 0.072, 0.07, 0.058]), boot = new THREE.Group(); leg.bend(V(s * 0.1, 0.08, -0.86), V(s * 0.15, mix(0.11, 0.2, s > 0 ? 1 : 0), -1.28), V(s * 0.19, 0.08, -1.72));
+    const leg = new Limb(y.denim, [0.1, 0.088, 0.072, 0.07, 0.058], 64, 24, 0.018), boot = new THREE.Group(); leg.bend(V(s * 0.1, 0.08, -0.86), V(s * 0.15, mix(0.11, 0.2, s > 0 ? 1 : 0), -1.28), V(s * 0.19, 0.08, -1.72));
     const upper = mesh(new THREE.CapsuleGeometry(0.058, 0.13, 6, 16), y.boot, V(0, 0.07, 0)), sole = mesh(new THREE.BoxGeometry(0.098, 0.26, 0.026), new THREE.MeshStandardMaterial({ color: 0x17120e, roughness: 0.9 }), V(0, 0.08, -0.068)); boot.add(upper, sole); boot.position.set(s * 0.2, 0.05, -1.8); boot.rotation.set(-0.12, 0, -s * 0.42);
-    const sleeve = new Limb(y.jacket, [0.07, 0.062, 0.052, 0.046]); sleeve.bend(V(s * 0.27, 0.1, -0.1), V(s * 0.42, 0.07, -0.42), V(s * 0.36, 0.05, -0.74)); const palm = makeHand(y.skin, s, HUMAN, [0.041, 0.05, 0.016]); palm.set({ p: V(0.36, 0.045, -0.74), d: V(-0.25, -0.05, -1), n: V(0, -1, 0), curl: [0.25, 0.28, 0.32, 0.2, 0.3], spread: 0.16 });
-    you.add(leg.mesh, boot, sleeve.mesh, palm.root);
+    const sleeve = new Limb(y.jacket, [0.078, 0.064, 0.053, 0.05], 56, 22, 0.016); sleeve.bend(V(s * 0.27, 0.1, -0.1), V(s * 0.42, 0.07, -0.42), V(s * 0.36, 0.05, -0.74)); const palm = makeHand(y.skin, s, HUMAN, [0.041, 0.05, 0.016]); palm.set({ p: V(0.36, 0.045, -0.74), d: V(-0.25, -0.05, -1), n: V(0, -1, 0), curl: [0.25, 0.28, 0.32, 0.2, 0.3], spread: 0.16 });
+    palm.root.scale.setScalar(1.18); const cuff = mesh(new THREE.CylinderGeometry(0.05, 0.055, 0.045, 24, 1, true), y.jacket, V(s * 0.363, 0.05, -0.725)); cuff.rotation.set(-Math.PI / 2, 0, s * 0.18);
+    you.add(leg.mesh, boot, sleeve.mesh, cuff, palm.root, pocket(y.jacket, y.steel, s));
   }
   const slip = mesh(new THREE.PlaneGeometry(0.17, 0.113, 8, 1), new THREE.MeshStandardMaterial({ map: receipt(), side: THREE.DoubleSide, roughness: 0.9 }), V(0.12, 0.27, -0.83)); slip.rotation.set(-0.95, 0.06, -0.16); you.add(slip);
+
+  // the back of your own head, for the one look at you from outside, and who is looking
+  const crown = new THREE.Group(), skull = mesh(new THREE.SphereGeometry(0.105, 24, 18), new THREE.MeshStandardMaterial({ color: 0x2a1c14, roughness: 0.9 }), V(0, 0.12, 0.13)), brow = mesh(new THREE.SphereGeometry(0.092, 24, 18), y.skin, V(0, 0.145, 0.1)); crown.add(skull, brow);
+  const lurker = watcher(); const rim = new THREE.PointLight(0xa4dcd0, 0, 1.35, 1.2); scene.add(crown, lurker.root, rim); crown.visible = lurker.root.visible = false;
 
   const eye = V(), from = V(), at = V(), hook = V(), fly = V(), held = V(), turn = new THREE.Quaternion(), flat = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2 + 0.28, 0, 0.08, "YXZ"));
   const lift = (g: Grey, stand: THREE.Vector3, k: number, spin: number, now: number) => { // from where it stood, into the light, up to the hatch
@@ -138,14 +227,18 @@ export function pinesSet(env: THREE.Texture | null): Place {
     for (const [g, p] of [[A, a], [B, b]] as const) { g.root.position.copy(p); g.root.rotation.set(0, Math.atan2(eye.x - p.x, eye.z - p.z) * 0.85, 0); g.root.scale.setScalar(g === A ? 1 : 0.94); g.root.visible = t < 36.2; g.root.updateMatrixWorld(true); }
     const aHead = A.body.localToWorld(V(0, 1.12, 0.05)), bHead = B.body.localToWorld(V(0, 1.12, 0.05)), offer = Math.max(during(t, 16.6, 19.6, 0.6), during(t, 23.7, 25.2, 0.5)), pat = during(t, 25.2, 27.2);
     const flail = (s: number, k: number) => ({ ...HANDS.big, p: V(0.3 + 0.14 * Math.sin(now * 9 + s * 2), 1.02 + 0.22 * Math.sin(now * 11 + s), 0.12) , spread: 0.3 * k });
+    // the Book: hugged, then held out over you, across to the middle of your view, a hand on either edge
+    held.set(0.17 * offer, mix(0.72, 0.86, offer), mix(0.2, 0.42, offer)); const give = (s: number) => clasp(s, held, 0.112, 0.05, 0.036);
+    // fingers wiggled at half height, one hand lower than the other
+    const spook = (k: number, high: number) => ({ ...HANDS.spook, p: V(HANDS.spook.p.x + 0.012 * Math.sin(now * 3 + k), high + 0.02 * Math.sin(now * 4.2 + k), HANDS.spook.p.z), curl: [0.4 + 0.2 * Math.sin(now * 5 + k), 0.5 + 0.2 * Math.sin(now * 5 + k + 0.8), 0.6 + 0.2 * Math.sin(now * 5 + k + 1.6), 0.25] as const });
     if (kA > 0) lift(A, a, kA, 5.2, now); if (kB > 0) lift(B, b, kB, -6.4, now);
-    A.pose({ t: now, look: eye.clone().lerp(bHead, Math.max(during(t, 20.4, 22.6), 0.8 * during(t, 27.8, 29.6))).lerp(book.root.position, 0.7 * pat).lerp(sky2, snap), lean: mix(0.42 + 0.1 * offer, 0.05, Math.max(snap * 0.8, ease(kA * 4))), tilt: -0.1 * wide, blink: Math.max(-0.14 - 0.12 * snap, blinking(now, 1) - 0.14), talk: c.says[0], kick: ease(kA * 5),
-      left: layered(HANDS.hug, [HANDS.offer, offer], [flail(1, 1), ease(kA * 5) * 0.9]), right: layered(HANDS.hug, [HANDS.offer, offer], [{ ...HANDS.hug, p: V(0.04, 0.8 + 0.03 * Math.sin(now * 8), 0.275) }, pat], [HANDS.startled, snap * 0.9], [flail(2, 1), ease(kA * 5)]) });
-    const tall = during(t, 20.3, 21.4), claw = during(t, 21.7, 22.9), wag = during(t, 27.6, 30.3), upward = during(t, 22.9, 23.7), point = B.pointing(-1, eye, 0.2, V(0.17, 1.0, 0.1)); point.p.x += 0.03 * Math.sin(now * 9) * wag; point.p.y += 0.05 + 0.04 * Math.sin(now * 9) * wag;
+    A.pose({ t: now, look: eye.clone().lerp(bHead, Math.max(during(t, 20.4, 22.6), 0.8 * during(t, 27.8, 29.6))).lerp(book.root.position, 0.7 * pat).lerp(sky2, snap), lean: mix(0.42 + 0.17 * offer, 0.05, Math.max(snap * 0.8, ease(kA * 4))), tilt: -0.1 * wide - 0.17 * during(t, 21.3, 23.1, 0.5), blink: Math.max(-0.14 - 0.12 * snap, blinking(now, 1) - 0.14), talk: c.says[0], kick: ease(kA * 5),
+      left: layered(give(-1), [flail(1, 1), ease(kA * 5) * 0.9]), right: layered(give(1), [{ ...HANDS.hug, p: V(0.04, 0.8 + 0.03 * Math.sin(now * 8), 0.275) }, pat], [HANDS.startled, snap * 0.9], [flail(2, 1), ease(kA * 5)]) });
+    const tall = during(t, 20.3, 21.4), claw = during(t, 21.7, 22.9, 0.5), wag = during(t, 27.6, 30.3), upward = during(t, 22.9, 23.7), point = B.pointing(-1, eye, 0.2, V(0.17, 1.0, 0.1)); point.p.x += 0.03 * Math.sin(now * 9) * wag; point.p.y += 0.05 + 0.04 * Math.sin(now * 9) * wag;
     B.pose({ t: now, look: eye.clone().lerp(aHead, Math.max(during(t, 17.2, 18.8), during(t, 24.4, 26.4))).lerp(sky2, Math.max(snap, 0.7 * upward)), lean: mix(0.4 - 0.16 * tall + 0.12 * claw + 0.1 * wag, 0.02, Math.max(snap * 0.8, ease(kB * 4))), tilt: 0.12 * wide + 0.05 * Math.sin(now * 2) * claw, blink: Math.max(mix(0.16, -0.26, snap), blinking(now, 2.2)), talk: c.says[1], kick: ease(kB * 5),
-      left: layered(HANDS.wring, [HANDS.big, tall], [HANDS.claws, claw], [point, wag], [HANDS.startled, snap], [flail(3, 1), ease(kB * 5)]), right: layered({ ...HANDS.wring, p: HANDS.wring.p.clone().add(V(0.018 * Math.sin(now * 5), 0.016 * Math.sin(now * 4.2), 0.012)) }, [HANDS.big, tall], [HANDS.claws, claw], [B.pointing(1, sky2), Math.max(upward, snap)], [flail(4, 1), ease(kB * 5)]) });
+      left: layered(HANDS.wring, [HANDS.big, tall], [spook(0, 0.9), claw], [point, wag], [HANDS.startled, snap], [flail(3, 1), ease(kB * 5)]), right: layered({ ...HANDS.wring, p: HANDS.wring.p.clone().add(V(0.018 * Math.sin(now * 5), 0.016 * Math.sin(now * 4.2), 0.012)) }, [HANDS.big, tall], [spook(1.9, 0.8), claw], [B.pointing(1, sky2), Math.max(upward, snap)], [flail(4, 1), ease(kB * 5)]) });
     // the Book: hugged, held out to you, dropped out of the beam, and on your chest
-    held.set(0, mix(0.72, 0.765, offer), mix(0.2, 0.42, offer)); A.body.localToWorld(held); A.root.updateMatrixWorld(true);
+    A.body.localToWorld(held); A.root.updateMatrixWorld(true);
     book.root.quaternion.setFromRotationMatrix(m.extractRotation(A.body.matrixWorld)).multiply(turn.setFromEuler(e.set(mix(-0.1, -0.34, offer), 0, mix(0.12, 0, offer))));
     book.root.position.copy(held); hook.copy(FOOT).addScaledVector(down, -long * 0.5);
     const fall = clamp01((t - DROPS) / (LANDS - DROPS)), up = clamp01((t - 33.4) / 0.6);
@@ -167,20 +260,30 @@ export function pinesSet(env: THREE.Texture | null): Place {
         const sit = ease((t - WAKES - 0.2) / 1.5), leans = ease((t - 38.7) / 1.9);
         from.set(drift * 0.012 * wander(now, 5), mix(0.4, 0.62, sit) - 0.07 * leans, mix(0.14, 0.08, sit) - 0.09 * leans); at.set(0, mix(0.34, 0.3, sit) - 0.02 * leans, mix(-1.4, -0.92, sit) + 0.24 * leans);
       }
+      // the push in on the Book while its own line is said, and the look from the trees
+      const near = dawn ? 0 : during(t, 24.1, 26.9, 0.9), outside = t > WATCHED[0] && t < WATCHED[1], since = t - WATCHED[0];
+      if (near > 0) at.lerp(book.root.position, 0.34 * near);
+      if (outside) { from.copy(HIDE).add(V(-0.16 * since * drift, 0.012 * drift * wander(now, 6), -0.05 * since * drift)); at.set(mix(-0.1, -1.4, wide), mix(3.1, 3.75, wide), -1.9); }
+      crown.visible = lurker.root.visible = outside;
+      if (outside) { // hung off the lens, a little to the right, its breath lifting it
+        lurker.root.position.copy(at).sub(from).normalize(); const right = V(-lurker.root.position.z, 0, lurker.root.position.x).normalize();
+        lurker.root.position.multiplyScalar(1.25).addScaledVector(right, mix(-0.27, -0.86, wide) - 1.0 * (1 - ease((since - 0.15) / 0.95))).add(from); lurker.root.position.y += mix(-0.02, -0.34, wide) + 0.016 * Math.sin(now * 1.7); lurker.root.rotation.set(0, Math.atan2(from.x - at.x, from.z - at.z), 0); lurker.root.scale.setScalar(mix(0.62, 1, wide)); lurker.head.rotation.set(0.1, -0.75 - 0.8 * ease((t - 22.45) / 0.6), 0.06);
+      }
+      rim.intensity = outside ? 9 : 0; if (outside) rim.position.copy(lurker.root.position).add(V(0.75, 0.7, -0.5));
       cast(c, rush);
       const gone = ease((t - 35.7) / 0.5), power = c.beam, park = t < 30.6 ? 0.42 : 0.55, hover = c.still ? 0 : 1;
       saucer.root.visible = beamAt.visible = rising.points.visible = !dawn; saucer.root.position.copy(HOVER).add(V(0.12 * hover * Math.sin(now * 0.7) - gone * 9, 0.14 * hover * Math.sin(now * 1.1) + gone * 16, -gone * 12)); saucer.root.rotation.set(0.05 * hover * Math.sin(now * 0.9) - gone * 0.5, 0, 0.05 * hover * Math.sin(now * 0.8) + gone * 0.5);
       const lit = (t < 30.6 ? park : Math.max(park, power)) * (1 - ease((t - 35.6) / 0.25)); saucer.set(now, 1 - ease((t - 35.5) / 0.3), rush, power);
       beamAt.position.copy(HOVER).add(V(0, 0.1, 0)); beam.u.uTime.value = core.u.uTime.value = now; beam.u.uPower.value = lit * mix(0.34, 0.75, power); core.u.uPower.value = lit * mix(0.16, 0.9, power); rising.step(now); rising.mat.opacity = 0.9 * lit;
-      back.intensity = dawn ? 0 : 330 * lit * mix(0.8, 1.5, power); under.intensity = dawn ? 0 : 30 * lit; moon.intensity = dawn ? 0 : 0.55; bounce.intensity = dawn ? 0.25 : 0.95 + 0.5 * power;
+      back.intensity = dawn ? 0 : 330 * lit * mix(0.8, 1.5, power); under.intensity = dawn ? 0 : 30 * lit; moon.intensity = dawn ? 0 : 0.55; lights.uFrom.value.copy(saucer.root.position); lights.uGlow.value.setRGB(0.6, 0.86, 0.46).multiplyScalar(dawn ? 0 : 8 * lit); lights.uHaze.value = dawn ? 0 : 0.42; needles.color.setHex(dawn ? 0x8f8468 : 0xb9c7b0); bounce.intensity = dawn ? 0.25 : 0.95 + 0.5 * power;
       const speak = dawn * during(t, 38.75, 42, 0.12) * (0.55 + 0.25 * Math.sin(now * 13) + 0.2 * Math.sin(now * 7.3)), opens = ease((t - 40.1) / 0.85), light = clamp01(speak * 0.5 + opens * 0.8);
       book.set(dawn ? (0.05 + 0.13 * Math.abs(Math.sin(now * 7))) * during(t, 38.75, 40.2, 0.12) + opens * 1.9 : 0, light); warm.position.copy(book.root.position).add(V(0, dawn ? 0.16 : -0.12, 0.1)); warm.intensity = dawn ? light * 2.4 : 0.35;
-      sun.intensity = dawn * 3.6; air.intensity = dawn ? 1.15 : 0.42; air.color.setHex(dawn ? 0xb9c8d6 : 0x4f7f92); sky.uniforms.uDawn!.value = dawn; fog.color.copy(dawn ? dawnFog : nightFog); fog.density = dawn ? 0.075 : 0.05; scene.environmentIntensity = dawn ? 0.4 : 0.14; you.visible = dawn > 0;
+      sun.intensity = dawn * 3.6; air.intensity = dawn ? 1.15 : 0.42; air.color.setHex(dawn ? 0xb9c8d6 : 0x4f7f92); sky.uniforms.uDawn!.value = dawn; fog.color.copy(dawn ? dawnFog : nightFog); fog.density = dawn ? 0.075 : 0.05; scene.environmentIntensity = dawn ? 0.4 : 0.14; you.visible = dawn > 0 || outside;
       mist.forEach((s, i) => { s.material.opacity = dawn ? 0.13 : 0.05 + 0.05 * lit; s.material.color.setHex(dawn ? 0xffc890 : 0x9fd8c8); s.position.x = (i - 4) * 1.9 + 0.5 * Math.sin(now * 0.12 + i); });
       dome.position.copy(from);
       const drop = clamp01((t - DROPS) / 0.2), head = from.distanceTo(A.body.localToWorld(V(0, 1.12, 0.1))), other = from.distanceTo(B.body.localToWorld(V(0, 1.12, 0.1))), saw = mix(head, other, Math.max(c.says[1], during(t, 19.8, 23.5), during(t, 27.4, 30.5))), onBook = Math.max(during(t, 17.4, 19.2, 0.5), during(t, 24, 25.2, 0.4)) * 0.8;
       const focus = dawn ? mix(1.6, from.distanceTo(CHEST), ease((t - 37.2) / 0.8)) : mix(mix(mix(saw, from.distanceTo(book.root.position), onBook), 9, Math.max(rush * 0.9, 1 - ease((t - 13.7) / 0.9))), from.distanceTo(book.root.position), drop);
-      return { from, at, fov: dawn ? mix(74, 58, wide) : mix(76, 62, wide), roll: drift * (0.02 * Math.sin(t * 0.5) + shake * 2 * Math.sin(now * 40)), focus: Math.max(0.25, focus), aperture: dawn ? 5 : 6, flare: opens * 0.95 * dawn };
+      return { from, at, fov: dawn ? mix(74, 58, wide) : outside ? mix(76, 64, wide) : mix(76, 62, wide) - 9 * near, roll: outside ? 0 : drift * (0.02 * Math.sin(t * 0.5) + shake * 2 * Math.sin(now * 40)), focus: outside ? 6.4 : Math.max(0.25, focus), aperture: dawn ? 2.6 : 3, flare: opens * 0.95 * dawn };
     },
     marks: () => ({ grey: A.body.localToWorld(V(0, 1.13, 0)), other: B.body.localToWorld(V(0, 1.13, 0)), saucer: saucer.root.position.clone(), book: book.root.position.clone() }),
   };

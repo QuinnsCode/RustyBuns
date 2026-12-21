@@ -7,6 +7,7 @@
 // the shader fades a feature where the feel has none, so a forest's loam is not a desert's cracked pan.
 import { record } from "@rustybuns/util";
 import * as THREE from "three";
+import { STONE_GLSL } from "./stony.ts";
 import type { Biome } from "../regions.ts";
 
 export const LAYERS = ["needles", "leaves", "turf", "dirt", "mud", "sand", "rock", "snow"] as const;
@@ -18,7 +19,7 @@ export const LAYER_COUNT = LAYERS.length;
 const BASE: Record<Biome, Partial<Record<Layer, number>>> = {
   "pine-barrens": { needles: 0.55, sand: 0.25, dirt: 0.2 }, forest: { leaves: 0.5, needles: 0.2, dirt: 0.3 }, rainforest: { leaves: 0.6, mud: 0.2, dirt: 0.2 },
   lake: { dirt: 0.4, sand: 0.2, turf: 0.4 }, desert: { sand: 0.75, dirt: 0.15, rock: 0.1 }, swamp: { mud: 0.6, leaves: 0.2, dirt: 0.2 },
-  plains: { dirt: 0.4, turf: 0.6 }, highlands: { turf: 0.4, rock: 0.2, dirt: 0.4 }, jungle: { leaves: 0.5, mud: 0.25, dirt: 0.25 },
+  plains: { dirt: 0.4, turf: 0.6 }, highlands: { turf: 0.4, rock: 0.2, dirt: 0.4 }, valley: { dirt: 0.55, turf: 0.25, rock: 0.2 }, jungle: { leaves: 0.5, mud: 0.25, dirt: 0.25 },
   island: { sand: 0.6, dirt: 0.2, turf: 0.2 }, mountains: { rock: 0.5, dirt: 0.3, needles: 0.2 }, river: { dirt: 0.4, turf: 0.3, mud: 0.3 },
   coast: { sand: 0.4, dirt: 0.3, turf: 0.3 }, savanna: { dirt: 0.6, turf: 0.2, sand: 0.2 }, tundra: { dirt: 0.4, rock: 0.3, turf: 0.3 },
   steppe: { dirt: 0.5, turf: 0.5 },
@@ -28,7 +29,7 @@ export const GROUND_BIOMES = Object.keys(BASE) as Biome[];
 
 /** What falls from the biome's trees, laid under them (Cover.litter); no entry, nothing. */
 const LITTER: Partial<Record<Biome, Layer>> = {
-  "pine-barrens": "needles", forest: "leaves", rainforest: "leaves", lake: "needles", swamp: "leaves", plains: "leaves", highlands: "needles",
+  "pine-barrens": "needles", forest: "leaves", rainforest: "leaves", lake: "needles", swamp: "leaves", plains: "leaves", highlands: "needles", valley: "needles",
   jungle: "leaves", island: "leaves", mountains: "needles", river: "leaves", coast: "needles", savanna: "leaves",
 };
 
@@ -56,7 +57,7 @@ export function groundWeights(biome: Biome | undefined, c: Cover, out: ArrayLike
 const FEEL: Record<Biome, { crack: number; ripple: number; damp: number }> = {
   "pine-barrens": { crack: 0.1, ripple: 0, damp: 0.2 }, forest: { crack: 0.05, ripple: 0, damp: 0.4 }, rainforest: { crack: 0, ripple: 0, damp: 0.75 },
   lake: { crack: 0.15, ripple: 0.3, damp: 0.45 }, desert: { crack: 1, ripple: 1, damp: 0 }, swamp: { crack: 0.2, ripple: 0, damp: 0.8 },
-  plains: { crack: 0.5, ripple: 0.2, damp: 0.15 }, highlands: { crack: 0.3, ripple: 0.1, damp: 0.35 }, jungle: { crack: 0, ripple: 0.2, damp: 0.7 },
+  plains: { crack: 0.5, ripple: 0.2, damp: 0.15 }, highlands: { crack: 0.3, ripple: 0.1, damp: 0.35 }, valley: { crack: 0.6, ripple: 0.1, damp: 0.15 }, jungle: { crack: 0, ripple: 0.2, damp: 0.7 },
   island: { crack: 0.2, ripple: 0.8, damp: 0.3 }, mountains: { crack: 0.4, ripple: 0.2, damp: 0.2 }, river: { crack: 0.15, ripple: 0.4, damp: 0.55 },
   coast: { crack: 0.2, ripple: 0.9, damp: 0.35 }, savanna: { crack: 0.9, ripple: 0.4, damp: 0.05 }, tundra: { crack: 0.5, ripple: 0.3, damp: 0.3 },
   steppe: { crack: 0.7, ripple: 0.3, damp: 0.1 },
@@ -118,6 +119,10 @@ varying vec4 vGw1;
 varying vec4 vGk;
 varying vec3 vGp;
 varying vec3 vGn;
+${STONE_GLSL}
+// a cliff: how much of one stands here (0 to 1), and which way its beds and joints lean it, in the world
+float gCliff;
+vec3 gCliffN;
 float gHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float gNoise(vec2 p) {
   vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -216,7 +221,9 @@ const GLSL_FRAG_MAIN = `
         gWet = max(gWet, gShore);
       }
     }
-    gRelief *= 1.0 - gPud;
+    gCliff = smoothstep(0.3, 0.52, 1.0 - normalize(vGn).y) * (1.0 - w[7]); gCliffN = vec3(0.0);
+    gPud *= 1.0 - gCliff; gShore *= 1.0 - gCliff; gWet *= 1.0 - 0.6 * gCliff;
+    gRelief *= (1.0 - gPud) * (1.0 - gCliff);
     for (int i = 0; i < 8; i++) w[i] *= 1.0 - gPan - gMat;
     w[3] += gPan * (1.0 - gGravel); w[6] += gPan * gGravel;
     w[0] += gMat * (1.0 - gMatI); w[1] += gMat * gMatI;
@@ -297,6 +304,23 @@ const GLSL_FRAG_MAIN = `
     gDetail *= mix(1.0, clamp(1.0 + (gH - 0.5) * 1.6, 0.55, 1.18), gRel * (1.0 - gPud));
     gDetail *= 1.0 - 0.3 * gShore;
     gDetail = mix(gDetail, gDetail * vec3(0.28, 0.3, 0.27), gPud);
+    // the ground's pictures are laid from above, so down a steep face they smear like wood grain: a cliff is cut rock
+    // instead, read in space: flat beds that wander, upright joints, stains the water left, grit near by
+    if (gCliff > 0.01) {
+      vec3 cp = vGp;
+      float cH = sHigh(cp * 0.7), cBig = sNoise(cp * 0.09 + 7.0), cY = cp.y + 3.0 * cBig + 0.5 * cH;
+      float cBed = sNoise(vec3(3.1, cY * 0.42, 8.0)), cThin = sNoise(vec3(cp.x * 0.02, cY * 1.9, cp.z * 0.02));
+      float cJoint = 1.0 - smoothstep(0.0, 0.035, abs(sNoise(vec3(cp.x * 0.3, cp.y * 0.05, cp.z * 0.3) + 0.12 * cH) - 0.5));
+      float cStain = smoothstep(0.55, 0.8, sNoise(vec3(cp.x * 0.7, cp.y * 0.035, cp.z * 0.7) + 21.0));
+      vec3 cut = vec3((0.62 + 0.7 * mix(0.5, cH, gGrain)) * mix(0.72, 1.22, cBed) * mix(0.82, 1.14, cThin) * (1.0 - 0.45 * cJoint) * (1.0 - 0.28 * cStain));
+      gDetail = mix(gDetail, cut * mix(vec3(1.06, 1.0, 0.94), vec3(0.95, 1.0, 1.05), cBig), gCliff);
+      gNormal *= 1.0 - gCliff; gGrey *= 1.0 - gCliff;
+      float cNear = 1.0 - smoothstep(14.0, 38.0, gDist);
+      if (cNear > 0.0) {
+        const float E = 0.06;
+        gCliffN = (vec3(sHigh((cp + vec3(E, 0, 0)) * 0.7), sHigh((cp + vec3(0, E, 0)) * 0.7), sHigh((cp + vec3(0, 0, E)) * 0.7)) - cH) / E * 0.55 * cNear * gCliff;
+      }
+    }
   }
 `;
 
@@ -318,12 +342,14 @@ export function groundLook(mat: THREE.MeshStandardMaterial, tex: GroundTextures,
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>\n${GLSL_FRAG_DECL}`)
       .replace("#include <map_fragment>", `#include <map_fragment>\n${GLSL_FRAG_MAIN}\n  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15))), gGrey) * gDetail;`)
       .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor * (1.0 - 0.45 * smoothstep(0.4, 1.0, gWet)), 0.06, gPud);")
-      // standing water shows the sky at a slant (the room's reflection is too dim to): the hemisphere light's sky, by Fresnel
+      // standing water shows the sky at a slant, by Fresnel, and not the room three lights things with, whose lamps came up
+      // off it as sheets of white
+      .replace("#include <lights_fragment_end>", "#include <lights_fragment_end>\n  reflectedLight.indirectSpecular *= 1.0 - gPud;")
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
   #if NUM_HEMI_LIGHTS > 0 && !defined(FLAT_SHADED)
   if (gPud > 0.01) {
-    float gF = 0.04 + 0.96 * pow(1.0 - clamp(dot(normalize(vViewPosition), normalize(vNormal)), 0.0, 1.0), 5.0);
-    totalEmissiveRadiance += hemisphereLights[0].skyColor * gF * gPud * 0.22;
+    float gF = 0.1 + 0.9 * pow(1.0 - clamp(dot(normalize(vViewPosition), normalize(vNormal)), 0.0, 1.0), 3.0);
+    totalEmissiveRadiance += hemisphereLights[0].skyColor * gF * gPud * 0.8;
   }
   #endif`)
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
@@ -331,6 +357,8 @@ export function groundLook(mat: THREE.MeshStandardMaterial, tex: GroundTextures,
     vec3 gT = normalize((viewMatrix * vec4(1.0, 0.0, 0.0, 0.0)).xyz), gB = normalize((viewMatrix * vec4(0.0, 0.0, 1.0, 0.0)).xyz);
     gT = normalize(gT - normal * dot(gT, normal)); gB = normalize(gB - normal * dot(gB, normal));
     normal = normalize(normal + (gT * gNormal.x + gB * gNormal.y) * ${NORMAL_STRENGTH} * (1.0 - gPud) + gT * gRelief.x + gB * gRelief.y);
+    vec3 gC = (viewMatrix * vec4(gCliffN, 0.0)).xyz;
+    normal = normalize(normal - (gC - normal * dot(gC, normal)));
   }`);
     if (hole) {
       sh.uniforms.uHole = hole.centre;

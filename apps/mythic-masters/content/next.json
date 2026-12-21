@@ -2,7 +2,12 @@
   "next": {
     "keeper": "Beat or bind the {keeper} at {section}.",
     "mythic": "The {keeper} waits at {section}. Beat it, then bind it.",
-    "case": "The lair is empty until you know {missing}. Ask in the towns, and read the signs on the trail.",
+    "case": "The lair is empty until you know {missing}. {lead}",
+    "leadCity": "Somebody in {city} knows. Ask{when}.",
+    "leadTrail": "There is a sign to read{when} on the trail by {section}.",
+    "leadCave": "Go down {cave}: it is ringed on the map.",
+    "leadTown": "Ask{when} in the town at {town}: it is ringed on the map.",
+    "leadTowns": "Ask in the towns, and read the signs on the trail.",
     "heal": "Everyone you carry is flat. Sit at a lit campfire first.",
     "fill": "Your line-up has an empty slot. Bind a wild one to fill it.",
     "call": "Your line-up has an empty slot. Call the {name} up from my back pages at a campfire.",

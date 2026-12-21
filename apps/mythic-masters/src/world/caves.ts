@@ -45,19 +45,18 @@ export const THEMES: Record<number, Theme> = {
   6: { name: "The slot canyon mine", rock: 0xb8643a, floor: 0x9a5434, water: 0x5a6a5a, lamp: 0xffb060, fog: { color: 0x24140c, near: 10, far: 42 }, light: "sky", props: ["timbers", "rails"] },
   7: { name: "The drowned sinkhole", rock: 0x4a4a34, floor: 0x3a3a26, water: 0x3a4a2a, lamp: 0xb8f070, fog: { color: 0x10160c, near: 6, far: 28 }, light: "glow", props: ["roots"] },
   8: { name: "The show cave", rock: 0xa89a84, floor: 0x8a7a64, water: 0x4a7a8a, lamp: 0xfff0d0, fog: { color: 0x1a1612, near: 10, far: 40 }, light: "lamps", props: ["formations", "fence"] },
+  9: { name: "The springs under the dry lake", rock: 0x4a3430, floor: 0x5a4a40, water: 0x1f8a86, lamp: 0x7ae0d0, fog: { color: 0x0c1a1c, near: 8, far: 34 }, light: "glow", props: ["boulders", "roots"] },
 };
 
-export interface Cave {
+/** Rock with rooms and tunnels in it: all that walking and drawing the inside needs (a lair's dungeon is one too, locks.ts). */
+export interface Rock { n: number; theme: Theme; chambers: Chamber[]; tunnels: Tunnel[] }
+export interface Cave extends Rock {
   /** Its mouth's place id. */
   id: string;
-  n: number;
   name: string;
-  theme: Theme;
   /** The mouth on the open ground, and which way the cave faces out. */
   door: Spot;
   yaw: number;
-  chambers: Chamber[];
-  tunnels: Tunnel[];
   /** The wild ones in the deepest chamber (the last), a level or two over the region's. */
   wilds: { id: string; level: number; at: Spot }[];
   /** The cache in the deepest chamber: a tape (poi.ts tapeOf plays it). */
@@ -69,7 +68,7 @@ export const MOUTH: P3 = { x: 0, z: -0.5, y: 0 };
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 /** The point `d` metres from chamber c's middle toward (x, z). */
-function toward(c: Chamber, x: number, z: number, d: number): P3 {
+export function toward(c: Chamber, x: number, z: number, d: number): P3 {
   const a = Math.atan2(z - c.z, x - c.x);
   return { x: c.x + Math.cos(a) * d, z: c.z + Math.sin(a) * d, y: c.y };
 }
@@ -131,7 +130,7 @@ export const CAVES = new Map<string, Cave>([...POIS.values()].flat().filter((p) 
 export const caveOf = (n: number) => [...CAVES.values()].find((c) => c.n === n);
 
 /** A spot in cave `c` (local metres) on the open ground, and back (as towns.ts does it). */
-export function toWorld(c: Cave, at: Spot): Spot {
+export function toWorld(c: Pick<Cave, "door" | "yaw">, at: Spot): Spot {
   const co = Math.cos(c.yaw), s = Math.sin(c.yaw);
   return { x: c.door.x + at.x * co + at.z * s, z: c.door.z - at.x * s + at.z * co };
 }
@@ -157,38 +156,46 @@ export function alongTunnel(t: Tunnel, x: number, z: number): { off: number; y: 
   return best;
 }
 /** Every floor at (x, z) you could stand on: each chamber's and tunnel's that reaches there, short of the rock. */
-export function floors(c: Cave, x: number, z: number): number[] {
+export function floors(c: Rock, x: number, z: number): number[] {
   const out: number[] = [];
   for (const ch of c.chambers) if (Math.hypot(x - ch.x, z - ch.z) < ch.r - BODY) out.push(chamberFloor(ch, x, z));
   for (const t of c.tunnels) { const a = alongTunnel(t, x, z); if (a.off < Math.max(0.2, t.w / 2 - BODY)) out.push(a.y); }
   return out;
 }
 /** The floor you land on stepping to (x, z) from height y: the highest no more than a step up, or none. */
-export function landing(c: Cave, x: number, z: number, y: number): number | undefined {
+export function landing(c: Rock, x: number, z: number, y: number): number | undefined {
   let best: number | undefined;
   for (const f of floors(c, x, z)) if (f <= y + STEP && (best === undefined || f > best)) best = f;
   return best;
 }
+/** Straight on, then a little either way: radians. */
+const SLIDES = [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05];
+/** How far to each side it looks for a way through, metres. */
+const ASIDE = [0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.7, -1.7];
 /** A step by (dx, dz): straight on if there is floor to land on, else sliding along the rock, else not at all. Off a
  *  ledge you drop to the floor below. */
-export function step(c: Cave, at: P3, dx: number, dz: number): P3 {
-  for (const [x, z] of [[at.x + dx, at.z + dz], [at.x + dx, at.z], [at.x, at.z + dz]] as const) {
-    const y = landing(c, x, z, at.y);
-    if (y !== undefined) return { x, z, y };
-  }
+export function step(c: Rock, at: P3, dx: number, dz: number): P3 {
+  const to = (x: number, z: number): P3 | undefined => { const y = landing(c, x, z, at.y); return y === undefined ? undefined : { x, z, y }; };
+  const L = Math.hypot(dx, dz);
+  if (!L) return at;
+  for (const a of SLIDES) { const k = Math.cos(a), s = Math.sin(a), p = to(at.x + (dx * k - dz * s) * k, at.z + (dz * k + dx * s) * k); if (p) return p; }
+  // Flat against the rock, with a way through just to one side of where you are heading: along the wall to it. Aiming a
+  // little off a tunnel's middle used to stop you dead beside it.
+  const ux = dx / L, uz = dz / L;
+  for (const s of ASIDE) if (to(at.x + ux - uz * s, at.z + uz + ux * s)) { const p = to(at.x - uz * L * Math.sign(s), at.z + ux * L * Math.sign(s)); if (p) return p; }
   return at;
 }
 /** The water over the floor where you stand: the first chamber's pool, filled to just under its rim. */
-export function depth(c: Cave, at: P3): number {
+export function depth(c: Rock, at: P3): number {
   const ch = c.chambers.find((h) => h.pool && Math.hypot(at.x - h.x, at.z - h.z) < h.pool.r);
   return ch ? Math.max(0, ch.y - 0.12 - at.y) : 0;
 }
 /** How fast you go: half pace wading. */
-export const pace = (c: Cave, at: P3) => (depth(c, at) > WADE ? 0.5 : 1);
+export const pace = (c: Rock, at: P3) => (depth(c, at) > WADE ? 0.5 : 1);
 /** Out of the mouth: past it, you are back on the open ground. */
 export const outside = (at: Spot) => at.z > OUT_Z;
 /** The chamber you stand in (its index), if any. */
-export const chamberAt = (c: Cave, at: Spot) => c.chambers.findIndex((h) => Math.hypot(at.x - h.x, at.z - h.z) < h.r);
+export const chamberAt = (c: Rock, at: Spot) => c.chambers.findIndex((h) => Math.hypot(at.x - h.x, at.z - h.z) < h.r);
 /** The wild one you walked into, if any. */
 export const metAt = (c: Cave, at: Spot) => c.wilds.find((w) => Math.hypot(w.at.x - at.x, w.at.z - at.z) < MEET_R);
 /** Whether you stand at the cache. */

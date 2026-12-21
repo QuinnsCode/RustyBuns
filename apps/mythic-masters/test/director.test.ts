@@ -97,6 +97,18 @@ describe("the director", () => {
     expect(d.gag("inkSpent")).toBe(false);
   });
 
+  test("a ring-out holds the end of the fight while they fall; the narrator speaks in the shot, once, and never for your own fall (#8259)", () => {
+    const d = new Director(), heard = () => { let line = ""; for (let i = 0; i < 90 && d.holding; i++) { run(d, 0.1); line ||= d.stage.caption?.text ?? ""; } return line; };
+    expect(d.edge(false)).toBe(true);
+    expect(heard()).toBe("");
+    expect(d.edge(true)).toBe(true);
+    expect(d.holding).toBe(true); // the result page waits for this
+    expect(heard()).toContain("edge");
+    expect(d.holding).toBe(false);
+    d.edge(true);
+    expect(heard()).toBe("");
+  });
+
   test("a creature you don't know is drowned out; one you know gets a file as loud as everything you know", () => {
     // [how well you know it, creatures bound] -> what the intro shows by its last second.
     const cases: [Subject["known"], number, { muffled: boolean; name: string; rows: number; stamps: string[] }][] = [

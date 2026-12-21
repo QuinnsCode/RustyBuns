@@ -9,7 +9,7 @@ import { regionAt, type World } from "./world.ts";
 const SEE_R = 320;      // metres: flocks and patches further off aren't laid out
 const BIRD_CAP = 400, PATCH_CAP = 160, MOTE_R = 60, MOTE_GRID = 24, MOTE_CAP = 600;
 const FIREFLY: ReadonlySet<string> = new Set(["pine-barrens", "forest", "swamp", "river", "lake", "rainforest", "jungle"]);
-const BUTTERFLY: ReadonlySet<string> = new Set(["plains", "steppe", "savanna", "lake", "river", "forest", "pine-barrens", "island", "highlands"]);
+const BUTTERFLY: ReadonlySet<string> = new Set(["plains", "steppe", "savanna", "lake", "river", "forest", "pine-barrens", "island", "highlands", "valley"]);
 const WING = [0xf0c040, 0xe86a3a, 0xf6f2e8, 0x6a8ad8];
 function hash(x: number, y: number, s: number) {
   let h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(s, 1442695041);
@@ -53,12 +53,12 @@ export function lifeView(group: THREE.Group, w: World) {
      * One frame. Lays out the birds and the patches near `me` on `open` ground (`yAt` is the drawn ground), flushes
      * any flock you've walked into, and returns the patches you've just picked. `still` holds everything in place.
      */
-    update(dt: number, me: { x: number; z: number }, open: ReadonlySet<number>, yAt: (x: number, z: number) => number, still = false, night = 0): Patch[] {
+    update(dt: number, me: { x: number; z: number }, open: ReadonlySet<number>, yAt: (x: number, z: number) => number, still = false, night = 0, quiet: (x: number, z: number) => number = () => 0): Patch[] {
       clock += dt;
       const got: Patch[] = [];
       flushed = false;
       // Birds.
-      lastFlocks = flocksNear(w, me.x, me.z, SEE_R, open, roost);
+      lastFlocks = flocksNear(w, me.x, me.z, SEE_R, open, roost).filter((f) => flown.has(f.id) || quiet(f.x, f.z) < 0.5); // none roosts on land that belongs to something (ground-of.ts)
       birds.count = 0;
       for (const f of lastFlocks) {
         let fl = flown.get(f.id);
@@ -107,7 +107,7 @@ export function lifeView(group: THREE.Group, w: World) {
           const sx = (gx + hash(gx, gz, 72)) * MOTE_GRID, sz = (gz + hash(gx, gz, 73)) * MOTE_GRID, g = regionAt(sx, sz);
           if (!g || !open.has(g.n) || Math.hypot(sx - me.x, sz - me.z) > MOTE_R || !(glow ? FIREFLY : BUTTERFLY).has(g.biome)) continue;
           const y0 = yAt(sx, sz);
-          if (y0 < 0.3) continue;
+          if (y0 < 0.3 || quiet(sx, sz) > 0.5) continue;
           for (let i = 0; i < 6 && motes.count < MOTE_CAP; i++) {
             const ph = hash(gx, gz, 80 + i) * 6.28, r = 2 + 3 * hash(gx, gz, 90 + i), sp = glow ? 0.35 : 0.9;
             const x = sx + Math.cos(ph + clock * sp * 0.4) * r + Math.sin(clock * 1.7 + ph) * 0.4, z = sz + Math.sin(ph + clock * sp * 0.4) * r;
@@ -155,6 +155,8 @@ export function lifeView(group: THREE.Group, w: World) {
     }),
     /** Flocks a friend saw land somewhere new. */
     roosted(list: readonly { id: string; x: number; z: number }[]) { for (const r of list) if (!flown.has(r.id)) roost.set(r.id, { x: r.x, z: r.z }); },
+    /** Every flock near goes up at once, away from `me`: something is coming (titans.ts). */
+    flushAll(me: { x: number; z: number }) { for (const f of lastFlocks) if (!flown.has(f.id)) { flown.set(f.id, { at: clock, heading: flushHeading(f, me) }); flushed = true; } },
     /** A friend flushed that flock or picked that patch: here too. */
     hear(e: LifeEvent, at = clock) { if (e.k === "pick") picked.set(e.id, at); else if (!flown.has(e.id)) flown.set(e.id, { at, heading: e.h }); },
   };

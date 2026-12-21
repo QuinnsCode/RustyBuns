@@ -227,11 +227,20 @@ export const Journey = obj({
   /** Letters between the fires (believers.ts `ROAD`): how many camps along the road have read the last one and handed
    * you the next; 8 once the Howl-Back Club held the convention. Missing until the Hatters give you the first. */
   letters: opt(int(0, 8)),
+  /** Who you met on the road (src/road.ts): how each show of the Second Opinion went, by region, and your answer at each
+   * chance meeting. Missing until the first. */
+  road: opt(obj({ crew: rec(oneOf(["won", "lost"] as const), 64), met: rec(str(16), 200) })),
   /** Secret society lodges (src/world/lodges.ts), by society id: 1 once its puzzle opened it, 2 once a member handed you
    * its token and quest step. Missing until the first opens. */
   lodges: opt(rec(int(0, 2), 64)),
+  /** Regions whose lair's dungeon you have beaten (src/world/locks.ts), by number: 1. Missing on a save from before the
+   * dungeons, whose lairs stay open if you had walked their trails. */
+  locks: opt(rec(int(0, 1), 64)),
   /** The cryptids you let go, where and at what level: the wild ones there answer to them (src/released.ts). */
   released: opt(arr(Released, 200, { drop: true })),
+  /** The titans (src/world/titans.ts), by id: times you lived through one (the first writes its page) and times it took
+   * you. Missing until the first. */
+  titans: opt(rec(obj({ lived: int(0, 100_000), taken: int(0, 100_000) }), 16)),
   /** The last thing that happened on the journey, for the Book's recap when you come back (src/next.ts): a bind (its
    * creature and where), a release (its creature, in region n) or a keeper beaten (section k of region n). Missing on a
    * save from before the recap, and until the first. */
@@ -265,7 +274,7 @@ export function bookSays(id: (typeof STARTERS)[number], last: Journey | null): s
 export function newJourney(picks: readonly string[], at = Date.now()): Journey | null {
   const ids = [...new Set(picks)];
   if (ids.length !== PICKS || !ids.every((id) => STARTERS.some((s) => s === id))) return null;
-  return { v: 1, starter: ids[0]!, party: ids.map((id) => ({ id, level: START_LEVEL, xp: 0, caught: { at, where: BOOK_PAGE, level: START_LEVEL } })), journal: [], seen: [...ids], cleared: {}, pages: [], found: [], fires: [], sights: [], cases: {} };
+  return { v: 1, starter: ids[0]!, party: ids.map((id) => ({ id, level: START_LEVEL, xp: 0, caught: { at, where: BOOK_PAGE, level: START_LEVEL } })), journal: [], seen: [...ids], cleared: {}, pages: [], found: [], fires: [], sights: [], cases: {}, locks: {} };
 }
 /** A stored journey, or null when it's missing or not one (a broken save starts a new game, it doesn't crash this one). */
 export function loadJourney(text: string | null): Journey | null {
@@ -366,5 +375,8 @@ export function maul(j: Journey): number {
 
 /** Every playable region, for the journal's region pages. */
 export const TRAIL_REGIONS = REGIONS.filter(hasTrail);
-/** Every trail's mythic beaten (#3279): the Book's title reads "Contacts" from then on, and its pages name each beast's friends. */
-export const contacted = (j: Journey | null) => !!j && TRAIL_REGIONS.every((g) => cleared(j, g.n) >= SECTIONS);
+/** The first list: North America's trails, the ones the Book asked for. The road south is more country, not more of the list. */
+export const FIRST_LIST = TRAIL_REGIONS.filter((g) => g.block === "North America");
+/** Every mythic on the first list beaten (#3279): the Book's title reads "Contacts" from then on, and its pages name each
+ * beast's friends. A save that got there before the road south opened keeps it. */
+export const contacted = (j: Journey | null) => !!j && FIRST_LIST.every((g) => cleared(j, g.n) >= SECTIONS);

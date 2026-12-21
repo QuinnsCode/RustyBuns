@@ -30,6 +30,8 @@ export interface Light {
   /** 0 by day, 1 in the deep of night. */
   night: number;
   sky: RGB; fog: RGB; sunColor: RGB;
+  /** The sky straight overhead, as linear light, and how much of a sunrise or sunset there is, 0 to 1. */
+  zenith: RGB; low: number;
   /** The sun's strength and the sky's glow, as light intensities. */
   sunlight: number; ambient: number;
   /** How far you see, metres: haze draws in at dusk and at night. */
@@ -38,8 +40,10 @@ export interface Light {
 const rgb = (hex: number): RGB => [((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255];
 const mix = (a: RGB, b: RGB, t: number): RGB => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
 const SKY_DAY = rgb(0xa8c8e8), SKY_DUSK = rgb(0xe8a070), SKY_NIGHT = rgb(0x0f1a2c);
-const FOG_DAY = rgb(0xc8d8e4), FOG_DUSK = rgb(0xd8a888), FOG_NIGHT = rgb(0x18243a);
-const SUN_DAY = rgb(0xfff2dc), SUN_LOW = rgb(0xffb070), MOON = rgb(0x9fb4d8);
+// The haze and the zenith are linear light (three.js reads them so): a colour picked off a screen comes out washed white.
+const FOG_DAY: RGB = [0.5, 0.66, 0.8], FOG_DUSK: RGB = [0.78, 0.4, 0.24], FOG_NIGHT: RGB = [0.05, 0.08, 0.16];
+const TOP_DAY: RGB = [0.07, 0.22, 0.56], TOP_DUSK: RGB = [0.09, 0.1, 0.3], TOP_NIGHT: RGB = [0.006, 0.013, 0.04];
+const SUN_DAY = rgb(0xfff2dc), SUN_LOW = rgb(0xffb070), MOON = rgb(0x6d92ee);
 
 /** The sun, the sky and the haze at `t` seconds into the walk (or at `hour`, given). */
 export function daylight(t: number, hour = hourAt(t)): Light {
@@ -52,11 +56,12 @@ export function daylight(t: number, hour = hourAt(t)): Light {
   const dayness = clamp(up * 4, 0, 1);
   const sky = mix(mix(SKY_NIGHT, SKY_DAY, dayness), SKY_DUSK, low * 0.6);
   const fog = mix(mix(FOG_NIGHT, FOG_DAY, dayness), FOG_DUSK, low * 0.6);
+  const zenith = mix(mix(TOP_NIGHT, TOP_DAY, dayness), TOP_DUSK, low * 0.8);
   const sunColor = night > 0.5 ? MOON : mix(SUN_LOW, SUN_DAY, clamp(up * 2, 0, 1));
   return {
-    hour, sun, night, sky, fog, sunColor,
-    sunlight: lerp(2.2 * clamp(up * 1.5, 0.12, 1), 0.3, night),
-    ambient: lerp(1.1, 0.3, night),
+    hour, sun, night, sky, fog, sunColor, zenith, low,
+    sunlight: lerp(2 * clamp(up * 1.5, 0.12, 1), 1.55, night),
+    ambient: lerp(0.72, 0.5, night),
     fogNear: lerp(700, 250, Math.max(night, low * 0.5)), fogFar: lerp(9000, 2600, Math.max(night, low * 0.5)),
   };
 }
@@ -72,9 +77,9 @@ export function wind(t: number): number {
 // Rain comes and goes on its own slow noise, more in the wet biomes and never in the desert; it falls as snow where
 // it is cold. Mist lies in the low wet country in the early morning. All three are 0 to 1.
 export interface Weather { rain: number; snow: number; mist: number }
-const WET: Partial<Record<Biome, number>> = { rainforest: 1, swamp: 0.9, jungle: 0.9, forest: 0.6, coast: 0.6, lake: 0.55, river: 0.55, "pine-barrens": 0.45, highlands: 0.5, mountains: 0.5, island: 0.5, plains: 0.3, savanna: 0.2, steppe: 0.2, tundra: 0.5, desert: 0 };
+const WET: Partial<Record<Biome, number>> = { rainforest: 1, swamp: 0.9, jungle: 0.9, forest: 0.6, coast: 0.6, lake: 0.55, river: 0.55, "pine-barrens": 0.45, highlands: 0.5, valley: 0.4, mountains: 0.5, island: 0.5, plains: 0.3, savanna: 0.2, steppe: 0.2, tundra: 0.5, desert: 0 };
 const COLD: ReadonlySet<Biome> = new Set(["tundra", "mountains"]);
-const MISTY: ReadonlySet<Biome> = new Set(["lake", "swamp", "river", "forest", "rainforest", "pine-barrens"]);
+const MISTY: ReadonlySet<Biome> = new Set(["lake", "swamp", "river", "forest", "rainforest", "pine-barrens", "valley"]);
 export function weather(t: number, biome: Biome, hour = hourAt(t)): Weather {
   const front = smooth1(t / 420, 91) * 0.7 + smooth1(t / 95, 92) * 0.3, wet = WET[biome] ?? 0.4;
   const fall = clamp((front - (1 - wet * 0.55)) / 0.25, 0, 1);
@@ -92,7 +97,7 @@ export function weather(t: number, biome: Biome, hour = hourAt(t)): Weather {
 export type Forage = "berries" | "mushrooms" | "fruit" | "herbs";
 export const FORAGE: Record<Biome, { kind: Forage; name: string }> = {
   "pine-barrens": { kind: "berries", name: "Highbush blueberries" }, forest: { kind: "berries", name: "Blackberries" }, lake: { kind: "berries", name: "Wild raspberries" },
-  river: { kind: "fruit", name: "Pawpaws" }, coast: { kind: "berries", name: "Beach plums" }, highlands: { kind: "berries", name: "Huckleberries" }, tundra: { kind: "berries", name: "Cloudberries" },
+  river: { kind: "fruit", name: "Pawpaws" }, coast: { kind: "berries", name: "Beach plums" }, highlands: { kind: "berries", name: "Huckleberries" }, valley: { kind: "fruit", name: "Tejocotes" }, tundra: { kind: "berries", name: "Cloudberries" },
   rainforest: { kind: "mushrooms", name: "Chanterelles" }, swamp: { kind: "mushrooms", name: "Oyster mushrooms" }, jungle: { kind: "fruit", name: "Breadnuts" },
   desert: { kind: "fruit", name: "Prickly pear" }, savanna: { kind: "fruit", name: "Marula fruit" }, steppe: { kind: "fruit", name: "Wild apples" }, island: { kind: "fruit", name: "Coconuts" },
   plains: { kind: "herbs", name: "Wild onions" }, mountains: { kind: "herbs", name: "Pine nuts" },
@@ -134,7 +139,7 @@ export type Bird = "crows" | "gulls" | "sparrows" | "herons";
 const BIRD_OF: Record<Biome, Bird> = {
   "pine-barrens": "crows", forest: "crows", rainforest: "crows", highlands: "crows", mountains: "crows",
   lake: "gulls", coast: "gulls", island: "gulls",
-  swamp: "herons", river: "herons", jungle: "herons",
+  swamp: "herons", river: "herons", jungle: "herons", valley: "herons",
   plains: "sparrows", steppe: "sparrows", savanna: "sparrows", desert: "sparrows", tundra: "sparrows",
 };
 /** Birds in a flock, how long they stay up, how high they fly, and how big they are (wingspan, metres). */

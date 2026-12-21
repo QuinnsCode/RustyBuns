@@ -1,0 +1,57 @@
+// The titans' rules (src/world/titans.ts, #8223), headless: stand still and each one takes you; keep moving and you live;
+// a fire keeps you safe; and the clock brings one up a region about every third day, the same for a whole party.
+import { expect, test } from "bun:test";
+import { DAY } from "../src/world/day.ts";
+import { dueAt, EVERY, LASTS, newHunt, riseAt, stepHunt, TITANS, type Ground, type Prey, type Titan } from "../src/world/titans.ts";
+
+const RUN = 5; // metres a second on foot (net/party.ts PACE.run)
+/** A straight coast: the sea where x < 0, land where x > 0; for the ox, land everywhere. */
+const coast: Ground = (x) => (x < 0 ? Math.max(-3, x * 0.05) : Math.min(8, x * 0.05));
+const land: Ground = () => 5;
+
+/** Plays a whole visit against `move`, who starts by the water's edge (or in a field). True when it took them. */
+function visit(titan: Titan, move: (me: Prey, h: ReturnType<typeof newHunt>, dt: number) => void, seed = 1): boolean {
+  const ground = titan.swims ? coast : land, me: Prey = { id: "you", x: 6, z: 0, hidden: false, safe: false };
+  const at = riseAt(titan, me, ground, seed);
+  if (!at) throw new Error(`${titan.id} has nowhere to rise`);
+  const h = newHunt(titan, at, me), dt = 1 / 60;
+  for (let t = 0; t < LASTS + 1; t += dt) {
+    if (h.phase === "hunt") move(me, h, dt);
+    for (const e of stepHunt(h, dt, [me], ground)) { if (e.kind === "took") return true; if (e.kind === "gone") return false; }
+  }
+  throw new Error("it never left");
+}
+
+for (const titan of TITANS) {
+  test(`${titan.id}: stand still and it takes you, wherever it comes up`, () => {
+    for (let seed = 1; seed <= 8; seed++) expect({ seed, took: visit(titan, () => {}, seed) }).toEqual({ seed, took: true });
+  });
+  test(`${titan.id}: run and you live`, () => {
+    for (let seed = 1; seed <= 8; seed++) {
+      // off a coast, inland; from the ox, across its path
+      const took = visit(titan, (me, h, dt) => {
+        const a = titan.swims ? 0 : h.yaw + Math.PI / 2;
+        me.x += Math.cos(a) * RUN * dt; me.z += Math.sin(a) * RUN * dt;
+      }, seed);
+      expect({ seed, took }).toEqual({ seed, took: false });
+    }
+  });
+  test(`${titan.id}: by a fire it can't touch you`, () => expect(visit(titan, (me) => { me.safe = true; })).toBe(false));
+}
+
+test("trees hide you: it goes to where it last saw you, not to where you are", () => {
+  const ox = TITANS.find((t) => t.id === "blue-ox")!;
+  expect(visit(ox, (me, _h, dt) => { me.hidden = true; if (me.z < 60) me.z += RUN * dt; })).toBe(false);
+});
+
+test("a region's titan is up once every few days, at its own hour, the same whoever asks", () => {
+  for (const titan of TITANS) {
+    let up = 0;
+    for (let d = 0; d < EVERY * 4; d++) {
+      const rose = Array.from({ length: DAY }, (_, s) => dueAt(titan.region, d * DAY + s)).filter((x) => x !== null);
+      if (rose.length) { up++; expect(rose.every((r) => r.titan.id === titan.id)).toBe(true); }
+    }
+    expect(up).toBe(4);
+  }
+  expect(dueAt(2, 12345)).toBeNull(); // no titan lives there
+});

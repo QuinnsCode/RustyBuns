@@ -1,0 +1,148 @@
+{
+  "cities": [
+    {
+      "n": 1, "name": "Quillpoint", "about": "A boardwalk harbour where the pines stop at the salt.",
+      "people": {
+        "doctor": { "who": "Doc Applegate", "day": "Splinters, sunburn, and three people this month who won't say what scared them. I write down 'nerves'. I don't believe it.", "night": "Clinic's shut. If you're bleeding I'm open. If you're only frightened, join the queue." },
+        "editor": { "who": "Editor Voss", "day": "I print what two people saw. One person saw it, that's a letter. Bring me a second and you've got a front page.", "night": "Press runs at midnight. Every night I leave a hole on page one, and every night something fills it." },
+        "barkeep": { "who": "Marguerite, the barkeep", "day": "Birch beer or birch beer. Come back when the lamps are lit, people get honest around nine.", "night": "Now you're asking at the right hour. They all sit with their backs to the wall and their faces to the pines. You never see that in a bar by the sea." },
+        "fisher": { "who": "Old Tice", "day": "Bluefish are in, stripers are out. Gulls won't land on the north rail. Forty years, they always landed on the north rail.", "night": "I don't fish at night. I sit at night. It's the same thing with less fish." },
+        "kid": { "who": "Junie", "day": "I've been on the wheel nineteen times. From the top you can see where the trees go wrong.", "night": "I'm allowed up till ten if I stay where the lights are. I counted the lights. There's one more than there was." },
+        "stranger": { "who": "A stranger in a long coat", "day": "Don't get up. I'm only passing through. I've been only passing through since spring.", "night": "You walked in by the gate. Good. Some things don't." }
+      },
+      "passing": { "day": ["Two walkers: You left the porch light on again. No, I left it on on purpose.", "Someone: Taffy's half off if you don't ask why.", "A dog walker: He won't go past the last lamp. He used to love it past the last lamp."], "night": ["Someone, hurrying: Not now. Lamps are lit. Ask me in the morning.", "Two voices: Did you bolt it? I bolted it. Did you bolt the other one?"] }
+    },
+    {
+      "n": 2, "name": "Black Damp", "about": "A coal town so steep the houses stand on each other's shoulders.",
+      "people": {
+        "doctor": { "who": "Company doctor", "day": "I'm paid to say everyone's fit to go down. I've started saying it in a different voice, so they know.", "night": "Up here at night I can hear the whole hill breathing. That's the fans, I tell people. The fans have been off since March." },
+        "editor": { "who": "Miss Halloran, editor", "day": "The company owns the store, the houses and the hill. It doesn't own my printing press. It has asked.", "night": "I keep two copies of everything now. One here. I'm not telling you where the other is, and that's a compliment." },
+        "barkeep": { "who": "Big Orla, the barkeep", "day": "Day shift's down, night shift's asleep. You've got the place to yourself and one biscuit.", "night": "Listen to them sing. They only sing that loud when somebody saw something and nobody's said it yet. Buy one a drink and wait." },
+        "fisher": { "who": "Creek fisher", "day": "Creek runs orange below the tipple and clear above. Fish know the line to the inch. So does whatever drinks there.", "night": "Something came down to the water ahead of me. I let it have the good spot." },
+        "kid": { "who": "Dell", "day": "I can ride the incline car for free if I lie flat. You didn't hear that. Lie flatter than you think.", "night": "Ma says come in when the whistle goes. Whistle went. Then something else went, sort of the same note." },
+        "stranger": { "who": "A surveyor with no survey", "day": "Fine hill. Holes all through it. I'm just counting the holes that weren't dug.", "night": "They closed the lower gallery on paper. You'd be amazed what lives on paper." }
+      },
+      "passing": { "day": ["A miner: Fourteen flights to my door. My legs are the only rich thing I've got.", "Two neighbours: Your washing's black again. It's Tuesday, it's always black by Tuesday.", "Someone: Mind the car. It doesn't mind you."], "night": ["A miner with a lamp: Going down's nothing. It's the walk to work I don't like.", "Two voices: Count the lamps on the hill. I did. Count them again."] }
+    },
+    {
+      "n": 3, "name": "Boomchain", "about": "A timber town that floats at the edges and smokes in the middle.",
+      "people": {
+        "doctor": { "who": "Doctor Ouellette", "day": "Fingers, mostly. I've a drawer for the ones they want back. Mind the wet logs.", "night": "A man came in with his axe cut clean through. The axe. He was fine. He couldn't stop laughing." },
+        "editor": { "who": "Editor of the Log", "day": "The paper is called the Log. Yes, we know. Yes, everybody has told us.", "night": "I sleep over the press. Best thing for a bad night is a machine that's louder than it." },
+        "barkeep": { "who": "Hap, the barkeep", "day": "Kitchen's beans. Beans till Thursday. Thursday's also beans.", "night": "Loggers will tell you a tall one for free. When one of them goes quiet halfway through, that's the part you want." },
+        "fisher": { "who": "Lake fisher", "day": "Trout are deep. They went deep the same morning the camp dogs went under the bunkhouse.", "night": "Put your hand flat on the boom. Feel that? That's the lake knocking. It isn't always the lake." },
+        "kid": { "who": "Remy", "day": "I can cross the whole boom without getting wet. I've done it twice and been wet eleven times.", "night": "If you're the last one on the logs you have to say goodnight to the water. It's just manners." },
+        "stranger": { "who": "A timber cruiser", "day": "I count standing trees for a living. My number keeps coming out low by one, and it's never the same one.", "night": "Stand still a minute and look at the tree line. Now look again. That's my whole job." }
+      },
+      "passing": { "day": ["A logger: Mill whistle's at noon. Set your watch and hold your hat.", "Two loggers: He said it was as big as the cookhouse. He says that about the cookhouse too.", "Someone: Don't step on the thin ones."], "night": ["Someone: Burner's banked. Stay where it's warm.", "Two voices: You walk behind me. No, you walk behind me."] }
+    },
+    {
+      "n": 4, "name": "Highwalk", "about": "A town hung between the big trees, because the ground was already taken.",
+      "people": {
+        "doctor": { "who": "Doctor Lindqvist", "day": "Falls, or the fear of falls. I treat both with tea. Hold the rope, not the railing.", "night": "The bell at the bottom rings if something heavy leans on the root stair. I've stopped going down to see." },
+        "editor": { "who": "Editor Pell", "day": "I print on one side of the page so the other side can be used for lists. That's journalism up here.", "night": "Every story I'm sent about the big fellow ends the same way. He was gone when I came back with the camera." },
+        "barkeep": { "who": "Moss, the barkeep", "day": "House rule: nobody jumps to see if the floor's sound. It's sound. Sit.", "night": "They don't whisper because they're scared. They whisper because sound carries down, and down is listening." },
+        "fisher": { "who": "Salmon fisher", "day": "I share the river. I take the near bank. Nobody told me to take the near bank, I just worked out it was wise.", "night": "I left two fish on the flat rock. It's not a gift. It's rent." },
+        "kid": { "who": "Fern", "day": "I dropped a boot off the third bridge and somebody put it back on the stair. Cleaned.", "night": "If you hoot, it hoots back. If you hoot twice, Mum makes you come inside." },
+        "stranger": { "who": "Somebody very tall in a hood", "day": "I am a regular person. I am here for the regular pie.", "night": "It is better up here. The ground remembers who walks on it." }
+      },
+      "passing": { "day": ["Two neighbours: Your bridge squeaks. It's meant to squeak, it's how I know it's you.", "Someone: Look up, it's a fine day. Now look where you're going.", "A rope maker: Four hundred knots and I know them all by name."], "night": ["Someone with a lantern: Keep to the lit side.", "Two voices: That was an owl. Owls don't have knuckles."] }
+    },
+    {
+      "n": 5, "name": "Cold Harbour", "about": "A stone port at the end of a long wall, with a light that never misses.",
+      "people": {
+        "doctor": { "who": "Port doctor", "day": "Hands like that, you're either a sailor or you've been holding on to something. Show me.", "night": "Three sailors off three boats drew me the same picture. None of them can draw." },
+        "editor": { "who": "Shipping editor", "day": "I print arrivals, departures and weather. Lately I've needed a fourth column.", "night": "The lake gives a paper good stories and bad readers. They stop reading at the word 'neck'." },
+        "barkeep": { "who": "Captain Ines, retired, the barkeep", "day": "Chowder's hot. The window seat's reserved for whoever's watching the wall.", "night": "Every glass on that shelf hums when it goes by under the quay. See? Don't look at the water. Look at the glasses." },
+        "fisher": { "who": "Net mender", "day": "Net's torn from the inside. I've mended nets since I was six and I'll thank you not to explain it to me.", "night": "I don't haul after dark. After dark I'm not sure who's hauling." },
+        "kid": { "who": "Callum", "day": "I skip stones off the end of the wall. Best is eleven. One time it skipped back.", "night": "The light goes round every twelve seconds. You can run from here to there in twelve. I've checked. Twice it was thirteen." },
+        "stranger": { "who": "A passenger with no ship", "day": "I missed my boat. I've been told it was never on the timetable.", "night": "Stand in the dark between two sweeps of the lamp. That's when they talk." }
+      },
+      "passing": { "day": ["A docker: Mind the ropes. Mind the gulls more.", "Two sailors: She's a good boat. She's a good boat in good weather. Same as you.", "Someone: Wind's off the lake. Button up."], "night": ["Someone: Fog's coming. I can smell the iron in it.", "Two voices: Did the light just stop? No. Did it?"] }
+    },
+    {
+      "n": 6, "name": "Last Chance", "about": "One long road, too many lights, and nothing after it.",
+      "people": {
+        "doctor": { "who": "Doctor Yazzie", "day": "Drink some water. That's the whole consultation, that'll be nothing. Next.", "night": "I set the clinic sign to buzz so people can find it with their eyes shut. Some of them come in that way." },
+        "editor": { "who": "Editor, Desert Whisper", "day": "Lights in the sky, I'm full up. Goats, now. I'd pay for a good clear goat.", "night": "I count headlights from up here. More come in than go out, and the motel's never full." },
+        "barkeep": { "who": "Lucky, the barkeep", "day": "Air's cold, coffee's old. Sun goes down, the tips and the truth both get better.", "night": "Ranchers sit at that end, watchers sit at this end. When both ends go quiet together, I turn the music off and listen too." },
+        "fisher": { "who": "A fisher, somehow", "day": "There was a lake here. I'm early for the next one, that's all.", "night": "Cast a line into the dark and you do feel a tug. I always let it have the hook." },
+        "kid": { "who": "Marisol", "day": "I sell lizards. They're free. You pay for the box.", "night": "Our dog sleeps on the roof now. She worked out how to do the ladder by herself." },
+        "stranger": { "who": "A man in a very clean suit", "day": "There's nothing to see out there. I've been sent to look at it for eleven weeks.", "night": "Nice evening. You'll remember it as a nice evening." }
+      },
+      "passing": { "day": ["A driver: I only stopped for gas. That was four years ago.", "Two tourists: Is that sign on in the day? That sign is on in the DAY.", "Someone: Shade's that side. Fight you for it."], "night": ["Someone: Pretty, isn't it. Don't look straight at the big one.", "Two voices: It crossed the road on two legs. Then it crossed back on four."] }
+    },
+    {
+      "n": 7, "name": "Belle Perdue", "about": "A town on legs, wading out into the warm dark water.",
+      "people": {
+        "doctor": { "who": "Doctor Thibodeaux", "day": "Bites. Everything bites here. I sort them by how many teeth, and I've had to start a new page.", "night": "Don't put your feet over the edge while we talk. Habit of mine. Humour me." },
+        "editor": { "who": "Editor Broussard", "day": "Half my readers can't stand the other half, so I print it twice and swap the names.", "night": "The lights out on the water spelled something once. I had no film. I've had film ever since." },
+        "barkeep": { "who": "Mama Odile, the barkeep", "day": "Gumbo's been on since my mother. Sit down, you're letting the heat out, and then in.", "night": "Now they'll dance. Watch who won't dance near the open side. That's who you want to talk to, cher." },
+        "fisher": { "who": "Crawfish fisher", "day": "Traps came up empty and shut. Think about that. Empty, and shut.", "night": "Pole your boat slow and hum a little. You want it to know you're you." },
+        "kid": { "who": "Zuzu", "day": "I fell in nine times and I only got scared the once. That time I hadn't fallen.", "night": "Count to thirteen out loud. It can't get past thirteen. Everybody's cousin knows that." },
+        "stranger": { "who": "A gambler with one boot", "day": "I won this boot. I'd rather not say from who.", "night": "I'll bet you a dollar you hear it before you see it. I'd be glad to lose." }
+      },
+      "passing": { "day": ["Someone: Mind the loose board. No, the other loose board.", "Two cousins: That's not how she made it. That's exactly how she made it, she just told you wrong.", "A boatman: Tide's in the kitchen again."], "night": ["Someone: You hear the frogs? Good. Worry when you don't.", "Two voices: Leave the lamp. It's not for us, leave it."] }
+    },
+    {
+      "n": 8, "name": "Echo Bluff", "about": "A stone town built over a cave, which it charges you to look at.",
+      "people": {
+        "doctor": { "who": "Doctor Mayhew", "day": "Sprained ankles from the cave, sore necks from looking at the bluff. This town is two injuries and a gift shop.", "night": "I put cotton in my ears to sleep. It isn't the noise. It's how nearly it's a word." },
+        "editor": { "who": "Editor Crabb", "day": "I'll print any story once. The bluff repeats everything, so it seems only fair somebody shouldn't.", "night": "Shout your name off the edge. Then listen to who says it back, and how long they waited." },
+        "barkeep": { "who": "Cousin Earl, the barkeep", "day": "Everybody here's a cousin. You'll be one by Friday. Root beer?", "night": "The tour closes at six and the lights stay on till ten. Ask yourself who the lights are for. I did, and then I bought curtains." },
+        "fisher": { "who": "Cave-pool fisher", "day": "Fish down there have no eyes. They all turn and look at you anyway.", "night": "The pool goes up and down with no rain. Up when it breathes in, I suppose." },
+        "kid": { "who": "Birdie", "day": "I give the tour better than the tour. Mine's a nickel and it's got more bats.", "night": "There's a howl that comes out of the cave and a howl that goes in. They're friends." },
+        "stranger": { "who": "A salesman with an empty case", "day": "I sell echoes. This one's a sample. Go on, say something.", "night": "The case isn't empty at night. Please don't ask me to open it at night." }
+      },
+      "passing": { "day": ["A guide: Next tour's in ten minutes. Last tour is still down there.", "Two visitors: It said bottomless. It did not. It said nearly.", "Someone: You can see three counties. Two of them can see you."], "night": ["Someone: Hush a minute. No. Gone.", "Two voices: That wasn't my echo. You didn't say anything. That's what I mean."] }
+    },
+    {
+      "n": 9,
+      "name": "Puente Farol",
+      "about": "A canal town under an old aqueduct, where every boat carries a light.",
+      "people": {
+        "doctor": {
+          "who": "Doctora Salas",
+          "day": "Wet feet, sore backs, and one man who fell in twice to prove he had not been pushed. A quiet week.",
+          "night": "If you go near the water, take someone taller than you. That is medicine. Write it down."
+        },
+        "editor": {
+          "who": "Don Beto, the editor",
+          "day": "I print the boat times on page one. People laugh. Then they miss a boat.",
+          "night": "There is a dog asleep by my stove. He comes to dinner and he leaves at breakfast. I never ask where he goes. He never asks me either."
+        },
+        "barkeep": {
+          "who": "Chayo, at the counter",
+          "day": "Hot chocolate or hotter chocolate. Sit on the side away from the canal, that chair is dry.",
+          "night": "Every boat hangs its lantern on my wall when it comes home. I count them. I do not close until I have them all."
+        },
+        "fisher": {
+          "who": "Abuelo Nacho",
+          "day": "This was all lake. My grandfather rowed to the market. I walk, and I still bring the oar, out of respect.",
+          "night": "Shh. You call, and you wait. If something answers with words, you help it. If it only cries, you go home and lock the boat."
+        },
+        "kid": {
+          "who": "Lupita",
+          "day": "The bridge is the best place. You can drop a leaf on one side and beat it to the other. My record is nine leaves.",
+          "night": "My grandmother says never answer the crying. I said, what if it is sad? She said, then be sad from up here."
+        },
+        "stranger": {
+          "who": "A technician off shift",
+          "day": "I listen to a mountain for a living. It mostly says nothing, very loudly.",
+          "night": "There is one note under the mountain and one under the canal. It is the same note. I came down here to be sure, and now I am sorry I am."
+        }
+      },
+      "passing": {
+        "day": [
+          "A boatman: Duck! ... That was the bridge. I always say duck.",
+          "Two neighbours: Is it going to rain? It rained. Is it going to rain again?",
+          "Someone: The aqueduct only leaks on the people it likes."
+        ],
+        "night": [
+          "Someone with a lantern: Is that your light or mine? Good. As long as it is one of ours.",
+          "Two voices: Did you count them? Eleven boats. Eleven lights. Then we can sleep."
+        ]
+      }
+    }
+  ]
+}

@@ -1093,6 +1093,18 @@ A game's cutscenes are director scenes. `?scene=<name>&t=<seconds>` holds any fr
 
 </details>
 
+### A game can cut to a film set of its own
+
+A scene can show a different set from the game. Mythic Masters has 24 of these films: each of its eight mythics has an entrance, a finish when you bind it, and a finish when you lose.
+
+<details><summary>More</summary>
+
+A director scene names the film and the second to show. `apps/mythic-masters/src/films/stage.ts` builds the set before the fight, prepares the shaders of every shot, and then draws the set in place of the arena. A film plays in full one time on each device. After that, the game plays only its best two seconds. Any key skips a film. With reduced motion, the camera does not move.
+
+If the set is not ready, the game plays the usual intro, and thus a fight never waits. `bun scripts/film-strips.ts <dir>` shoots each film as one page of frames, a frame for each half second. A reviewer can then read a film without playing it.
+
+</details>
+
 ### Bake a game's models smaller, with lower-detail copies and a credits list
 
 `bun run bake <app>` shrinks every GLB under the app's `public/`, turns its textures into KTX2, and makes two lower-detail copies of each. The originals are not changed. Mythic Masters' 124 models go from 31 MB to 17 MB, and its beasts now load the baked copies, the lower-detail ones when far off.
@@ -1159,6 +1171,7 @@ Start a new game and you wake up strapped to a chair in a saucer. Two aliens cam
 <details><summary>More</summary>
 
 - Both places are 3D sets (`apps/mythic-masters/src/saucer.ts`), drawn in the world's place while the scene plays. A lens pass keeps whoever is talking sharp and blurs what is nearer and farther.
+- When you wake, one alien goes back over its form and the other cannot look. What each one says sits over its own head, at any screen size.
 - Any key still skips it, it is no longer than before, and Reduce motion holds the camera still.
 - `mythicMasters.saucer.at(t)` holds any second of it, and `bun scripts/opening-shots.ts <dir>` shoots it at desk and phone size.
 
@@ -1841,6 +1854,16 @@ The Electrical engineering path reaches the gear you play, with five lessons: wh
 
 </details>
 
+### People and odd things on the road
+
+In Mythic Masters, three con artists called the Second Opinion wait for you once in every region. One says the Earth is hollow, one says it is flat, and one says there is no Earth. They want the Book for their show. Between the stones you also find 42 chance meetings, and your answers come back to you later on the road.
+
+<details><summary>More</summary>
+
+Each time the Second Opinion come back, they have a new disguise and a worse vehicle, and they remember how the last fight went. In the last region they help you. The meetings are small things beside the path: a ringing phone box with a cut wire, two raccoons with one pie, footprints that join yours. Some come only at night, and some give you ink. The words are in `content/second-opinion.json` and `content/chance.json`. Agents use `mythicMasters.road`.
+
+</details>
+
 ### The Book speaks up while you walk
 
 After you have walked a while, the Book speaks unasked, in blood ink that bleeds out of its edge and writes across the top of the screen. Sometimes it says where to go next. Sometimes it is only hungry for more creatures. It never speaks close to a fight or a story scene, and it never pauses the game.
@@ -1848,6 +1871,18 @@ After you have walked a while, the Book speaks unasked, in blood ink that bleeds
 <details><summary>More</summary>
 
 - Mythic Masters decides when with a pure, seeded scheduler (`src/chatter.ts`). It counts the steps walked and speaks only in a dead zone, with buffers around a fight, a beast close by, a story beat, an arrival and a lookout. There is a minimum gap and a soft maximum. `src/bleed.ts` draws the voice with no bubble and the quill's scratch. The lines are in `content/chatter.json`. Settings > Controls > Book chatter sets it to often, normal, rare or off.
+
+</details>
+
+### The owner calls one event for everyone playing
+
+The owner of Mythic Masters can call a legend up like a game master: pick the legend, the region and the time from the Cmd+K menu. Every open page warns its player first, then brings it up at the same moment. Nobody else sees the menu entry, and the server refuses anyone else who tries.
+
+<details><summary>More</summary>
+
+- One small Durable Object (`src/edge/event.ts`) holds the next event and the last 50 calls. The Worker checks the eqosys token and that the account is in `OWNERS`, a setting of the deploy. With no `OWNERS`, nobody may call.
+- A page asks `/event` once a minute while it is on screen (`src/net/event.ts`) and counts down on the server's clock. "Now" lands 75 seconds later, so every page has asked by then.
+- Of two calls at once, one lands. The other gets a 409 with what is there now.
 
 </details>
 
@@ -1871,6 +1906,17 @@ Each region's sighting-board towns are built from that region's own buildings. T
 
 </details>
 
+### A city in every region
+
+Each of the first eight regions has one city beside its trail, and you can see its landmark over the trees before you reach the gate. Quillpoint is a boardwalk harbour under a big wheel. Black Damp is a coal town so steep that a cable car climbs past the houses. Boomchain floats at its edges on chained logs. Highwalk hangs between giant trees. Cold Harbour is a stone port with a lighthouse at the end of its wall. Last Chance is one long desert road of neon. Belle Perdue stands on legs in the bayou beside a lit paddle steamer. Echo Bluff is built over a show cave. Walk in through the gate and six people have something to tell you: a doctor, an editor, a barkeep, someone fishing, a kid and a stranger. Other people walk the streets and stop to talk. After dark the shutters close, the lamps and windows come on, fewer people are out, and all six stand somewhere else and say something else.
+
+<details><summary>More</summary>
+
+- Mythic Masters lays each city out in `src/world/city-plans.ts`, as floors, buildings and things on a plan in metres. `src/world/cities.ts` has the walking, the six and the passers-by, with no drawing in it. The names and lines are in `content/cities.json`. A test walks every plan from the gate to each of the six, by day and by night.
+- `src/world/people.ts` dresses the shared human from `packages/models` by role. The towns and the society lodges use the same people.
+
+</details>
+
 ### Beasts that walk their own way
 
 An ape-like beast walks like an ape: low on bent knees, pitched forward, rolling side to side, its arms hanging to the ground ahead and swinging with its steps. The agropelter's long arms flop and trail like rubber hoses. A four-legged beast walks one foot at a time, trots on the diagonals when it speeds up, and gallops faster still. Each moves like the animal its legend draws on: a dog trots light and springy, a cat slinks low, a horse walks level with its head up, a heavy beast rolls onto each leg and rocks as it stands, and a dragon swings its spine side to side, its belly low. They fight that way too: a cat gathers low and pounces, a horse rears to strike down, a heavy beast's weight carries on past its blow and it gets up slowly, and a dragon's tail whips round against its bite. The jackalope and the wolpertinger bound like hares. Two-legged beasts move one of three ways: an upright one walks like a person, its shoulders turning against its hips and its arms swinging; a frog-like hopper pushes off and lands on both feet at once and springs from a deep crouch; and a long-legged one strides pitched forward and rears up to kick. Winged beasts beat their wings their own way: a bat-winged one fast and deep, folding close on the upstroke; a bird steadily; the roc slowly, each stroke heaving its body up. Legless beasts crawl: a serpent in side-to-side waves, a worm stretching long and bunching short, the Lambton worm in folds. The six-legged ushi-oni walks on two tripods, three feet down at a time.
@@ -1889,6 +1935,20 @@ An ape-like beast walks like an ape: low on bent knees, pitched forward, rolling
 
 - Mythic Masters keeps a table of gaits in `src/beasts.ts` (`gaitOf`), checked frame by frame against Muybridge's baboon walk (plate 747). The sasquatch and the agropelter walk as apes; every other beast keeps the plain walk. Only the drawn puppet changes; the fight sim doesn't.
 - In Mythic Masters' open world, creatures ease after where they are told to walk (`src/world/walker3d.ts`): your line-up follows your path without jumps, turns in arcs, leans into slopes, and keeps each planted foot on its own patch of ground. `bun scripts/walk-smooth.ts` measures it for every beast.
+- Those walks stand beside real motion plates (#8254): Muybridge's dog (704), elephant (733), man (1), kangaroo (752) and vulture (765), and Marey's lizard and adder (*Movement*, 1895, figs. 186 and 189). A walking creature keeps each foot down about 0.7 of the time, as they do. A leg whose rig gives it no joint of its own swings from the hip in one piece, a lizard bends toward the front foot that reaches, and a hopper's feet leave and land together. `feetDown` in `scripts/walk-smooth.ts` measures it.
+
+</details>
+
+### The road south opens, on foot, into the Valley of Mexico
+
+In Mythic Masters, beating the Ozarks' mythic now opens a road south. You walk over the border into the Valley of Mexico: a high dry basin of maguey and red rock, with two snow volcanoes on the skyline and one of them smoking. It plays end to end. Twelve sections run from the stone warriors of Tula to the last spring under a dry lake, with two towns, a cave and fourteen tapes to find. The ahuizotl waits in the spring, the water beast with a hand on its tail that the Florentine Codex wrote down in the 1570s. Beat it, bind it, and it swims you over the gulf to the next ring of the world.
+
+<details><summary>More</summary>
+
+- The world after region 8 opens in rings, by who is in your line-up and never by level. The plan for regions 9 to 16 is `apps/mythic-masters/docs/ROAD-SOUTH.md`, with the list of what a new region needs.
+- A road can wait on one region's mythic from whichever side you come: `WAITS` in `src/world/world.ts`. A save already standing in the valley can still walk there.
+- The feathered serpent is sacred, so it is setting only. The nahual is a rumour you never find.
+- An agent jumps to any section with `mythicMasters.journey.goTo(9, k)`.
 
 </details>
 
@@ -2341,7 +2401,7 @@ Each game gets the same cog menu for controls and gamepads, and the same soft, b
 
 <details><summary>More</summary>
 
-- **`@rustybuns/game-controls`** is the Controls panel that each game shares: look sensitivity for mouse, stick and touch, invert Y, a key list, gamepad support and profiles, saved for each game. Its sections fold, and a game can wear the house skin or its own theme. A game that passes `quality` gets a Rendering section (Auto, Low, Mid, High, and a Display tab when it uses tabs), and `lean` leaves out the rows it does not honour instead of greying them.
+- **`@rustybuns/game-controls`** is the Controls panel that each game shares: look sensitivity for mouse, stick and touch, invert Y, a key list, gamepad support and profiles, saved for each game. Its sections fold, and a game can wear the house skin or its own theme. A game that passes `quality` gets a Rendering section (Auto, Low, Mid, High, and a Display tab when it uses tabs), and `lean` leaves out the rows it does not honour instead of greying them. `picks` adds a game's own one-of-a-few choices to the Vision section: Mythic Masters uses it for **Fight camera** (Close or Wide).
 - **`@rustybuns/ui`** is the house kit: design tokens and small DOM components (button, chip, toggle, slider, tabs, panel, dialog, toast) with no dependencies. A game changes its look with CSS custom properties, not by forking the components. codeSplitter, eqosys, the Playground and the games use it.
 - The eqosys surfaces in a game (the account chip, the report form, the lobby, the spaces panel, the tutorial card) take the same tokens, so they look like part of the game.
 
@@ -2357,6 +2417,26 @@ Our aim is WCAG 2.2 AA. The reading settings and the theme are also WebMCP tools
 
 </details>
 
+### A path to climb in each region
+
+In each of the first nine regions of Mythic Masters, one side path leaves the trail and climbs for one to two minutes. At the top you see where you go next, and the Book says a line it says nowhere else.
+
+<details><summary>More</summary>
+
+There is a fire tower on a dune, a rope bridge, a walk round a dead cypress, and more. In five of them there is a fast way down: slide on the sand, or jump. You always land in sand or in deep water. The trail stays as it was, and the climb is a choice.
+
+</details>
+
+### Regions you can tell apart by their skyline
+
+In Mythic Masters, each region now has its own kind of land: mesas and arches in the desert, a wall of mountains along the northwest coast, granite domes and lakes in the north woods. Rivers fall off cliffs. From the trail you can see one huge landmark far off. Each region also has high places with a red flag on top. Climb one and the map clears round you, and you are told which way the trail goes on.
+
+<details><summary>More</summary>
+
+`src/world/landform.ts` stands one landform per region on the real elevation. It only raises ground, and it keeps back from trails, rivers and places, so an old save finds everything where it was. A cliff slows you to a scramble but never stops you. Lakes have one water level each. Agents use `world.landform(n)` to find the landmark, lookouts, lakes, arches and waterfalls.
+
+</details>
+
 ### Caves you walk down into, on real underground ground
 
 In Mythic Masters, each playable region has a cave mouth on its open ground. Walk in and you go down through 3 to 6 chambers. You wade a pool, push through a squeeze and drop off a ledge into the deepest chamber, where the region's wild ones wait a level or two higher beside a cache. A long slope takes you back up.
@@ -2364,6 +2444,26 @@ In Mythic Masters, each playable region has a cave mouth on its open ground. Wal
 <details><summary>More</summary>
 
 `src/world/caves.ts` is a pure layout, seeded from the region's number. Chambers are discs and tunnels are lines, and each has its own floor height. A step climbs no more than 45 cm and drops any distance, so a ledge goes one way only. Each region has its own theme: a bog-iron mine, a coal seam with rails and carts, a talus cave, a lava tube with a skylight, a sea cave with a wreck, a slot canyon mine, a drowned sinkhole and a show cave. `src/world/cave-view.ts` draws it. Agents use `world.enterCave(id)`, `standCave(x, z)` and `state().cave`.
+
+</details>
+
+### Titans: legends too big to fight, that you run from
+
+In Mythic Masters, some legends are too big to fight. A 60 m megalodon hunts off the Pine Barrens coast, a 300 m leviathan off the Pacific Northwest, and a blue ox 90 m tall walks the Great North Woods. The birds go up, the ground shakes, and it comes. Run, or hide in the trees, at a fire, in a town or at a cave mouth. If it gets you, the Book pulls your soul back to your last fire and complains about it. You lose nothing you bound.
+
+<details><summary>More</summary>
+
+`src/world/titans.ts` holds the rules with no drawing: the titans as data, the phases (omen, rise, hunt, leave), and one step of a hunt. The world clock and the region decide when one rises, about one day in three, so a party sees the same one. Each titan is faster than you and much slower to turn. The ox aims each hoof at where you stood when it lifted, a shadow shows where it will land, and its print fills to a pond. Live through one and the Book writes its page. The words are in `content/titans.json`. Agents use `mythicMasters.titans.summon(id)`, `stage(id)`, `skipTo(phase)` and `state()`; a person uses "Summon a titan" in the Cmd+K menu.
+
+</details>
+
+### A puzzle dungeon guards each mythic's lair
+
+In Mythic Masters, the first eight lairs each have a short dungeon in front of the fight. Work the water in a drowned cedar mill, turn a beam of light with mirrors, or knock on a drum to hear your way in the dark. If your party has a swimmer, a flyer, a heavy beast or a quick one, it can open a shorter way. If you are stuck for a minute, the Book gives you a hint. You beat each dungeon once, and then the lair stays open.
+
+<details><summary>More</summary>
+
+`apps/mythic-masters/src/world/locks.ts` has the rooms and the rules, with no drawing in it. A solver in the same file finds the shortest way out of any state, and a test uses it to prove that no line-up can get stuck. `lock-view.ts` draws the rooms and `lock-sound.ts` makes the sounds. A saved game that already reached a lair keeps it open. Agents use `world.enterLock(n)`, `lockRoom(k)` and `state().lock`.
 
 </details>
 

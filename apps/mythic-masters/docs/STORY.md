@@ -22,21 +22,21 @@ Open `docs/story.html` for the map: regions as columns, the four kinds as rows, 
 | S1 | every playable region has 1 main, 2 sub, 3 side, 1 unlock | 100% | 1.00 |
 | S2 | every playable region's world names all 7 senses (place, life, weather, sound, people, history, craft) | 100% | 1.00 |
 | S3 | written beats tied to another arc (40% is full marks) | 100% | 1.00 |
-| S4 | written beats the game plays (built) | 34% | 0.34 |
-| S5 | world wants the game has (built) | 35% | 0.35 |
-| | **total** | | **3.69 of 5** |
+| S4 | written beats the game plays (built) | 43% | 0.43 |
+| S5 | world wants the game has (built) | 38% | 0.38 |
+| | **total** | | **3.81 of 5** |
 
 ## Threads
 
 | thread | kind | beats | built | pitch |
 | --- | --- | --- | --- | --- |
-| The ledger: every region's mythic *(game)* | main | 8 | 8 | The trail of each playable region ends at its mythic. The Book wants them all. |
-| The roads *(game)* | unlock | 7 | 7 | Each mythic beaten opens the roads to its neighbours; some need a flier or a swimmer in the line-up. |
+| The ledger: every region's mythic *(game)* | main | 9 | 9 | The trail of each playable region ends at its mythic. The Book wants them all. |
+| The roads *(game)* | unlock | 8 | 8 | Each mythic beaten opens the roads to its neighbours; some need a flier or a swimmer in the line-up. |
 | The line-up grows *(game)* | unlock | 2 | 2 | The line-up starts at 3 and gains a place for each of the first mythics, up to 5. |
 | The Office of Unlisted Fauna *(game)* | sub | 8 | 8 | The Book is government property. It is a register. It left its shelf without Form 9-C. The Office will log it, seize it and file it. A register does not talk. Reports that this register talks are errors in the report. |
 | The Halloway Institute *(game)* | sub | 8 | 8 | The Book is a field instrument. It is a catalogue that sorts specimens by a measure. We do not have that measure yet. We will have it before the grant ends. Then we will not need the Carrier. |
 | The Lamplighters *(game)* | sub | 8 | 8 | The Book is a cage with pages. A cage cannot walk, so it hires a hand. You are the hand. We read the tracks for years and we are sure. Do not ask the cage. A cage says what a cage says. |
-| Sighting boards *(game)* | side | 16 | 16 | Two cryptid contracts a region, pinned in a town: read the report, follow three signs, find the named creature. |
+| Sighting boards *(game)* | side | 18 | 18 | Two cryptid contracts a region, pinned in a town: read the report, follow three signs, find the named creature. |
 | The Book wakes | main | 11 | 1 | The Book's ledger, region by region. Each mythic you bring it is a name it already knew, and each region shows a little more of why something is waking the cryptids. What the Book is stays the owner's to write; these beats only point at it. |
 | Gary's documentary | sub | 8 | 6 | Gary narrates the found tapes, always one region ahead of you and always just missing the shot. His tapes get stranger and closer, until you meet him at Fouke, where the old drive-in still shows a monster film. |
 | The Office's lost reels | sub | 8 | 8 | The Office films its subjects too, and Agent Quist loses a reel in every region. Each one is a page of the Office's file on you and the Book, read over the history of the place, with what the agents would never log said off the record. The last one says where Quist keeps the rest. |
@@ -44,6 +44,9 @@ Open `docs/story.html` for the map: regions as columns, the four kinds as rows, 
 | Letters between the fires | sub | 8 | 8 | The eight believer groups write to each other but never meet. Carry their letters camp to camp along the road and, at the end, they hold their first convention at the Howl-Back Club's ridge. Each letter makes the next camp trust you sooner. |
 | Evenings in the east | side | 6 | 0 | One place, one evening each: a fire tower, a flooded bog, a logging train, a feud, a county fair, a portage. |
 | Evenings in the west | side | 6 | 0 | A fallen giant, a missing reel, an island with no cars, a wolf count, a cave of bats, a crater survey. |
+| The low note | sub | 3 | 3 | One note sounds under the roads. It comes from the south, and each region down the road hears it louder. Nobody in the valley will say what it is, and nobody there thinks it is the ahuizotl. What it is stays the owner's to write (docs/ROAD-SOUTH.md). |
+| Evenings in the valley | side | 6 | 6 | A shopkeeper's rumour, a paste in a mining town, a child crying by a canal. |
+| Over the gulf | unlock | 1 | 1 | The south opens by who walks with you: the ahuizotl swims, and past the valley the road is water. |
 | Evenings in the south | side | 4 | 0 | A faith healer, a smugglers' bay, a diamond field, a storm chase. |
 | Tools of the road | unlock | 8 | 1 | What you carry decides where you can go: a lamp for the night, a radio for rumours, a canoe for the lakes, a bicycle for the island, a second pen for the Book. Each comes from someone you meet, at a level. |
 | The under-roads | sub | 8 | 0 | Under every cave on the road the Underkin hide cryptids, and the Deepcut Company is buying the caves out from under them to clear the cryptids off a humming seam. Each region's cave is a pen to empty and a lease to break, and the last cave opens a road south that no faction follows. Bible: docs/UNDERGROUND.md. |
@@ -402,7 +405,7 @@ Region 8, from level 58.
 **main**
 
 - **Ozark Howler at The howler's hollow** (Ozarks and the southern plains: The howler's hollow, level 66; built, from the game). The last stone of the Ozarks and the southern plains trail: the region's mythic, Ozark Howler, in its lair. Beat it and the Book can hold it.
-- **The last page of the north** (Ozarks and the southern plains: The howler's hollow, level 66; idea). With the Ozark Howler bound, every North American mythic is in the Book. It turns to a new block of pages, all blank but one name, and points south over the gulf. The road needs a swimmer. *Opens: the south: regions 9-16, with a swimmer in the line-up.* *After: The curse passes, Ozark Howler at The howler's hollow.*
+- **The last page of the north** (Ozarks and the southern plains: The howler's hollow, level 66; idea). With the Ozark Howler bound, every North American mythic is in the Book. It turns to a new block of pages, all blank but one name, and points south. The road to the Valley of Mexico is dry land, and it was waiting for this. *Opens: the south: region 9, the Valley of Mexico, on foot.* *After: The curse passes, Ozark Howler at The howler's hollow.*
 
 **sub**
 
@@ -424,6 +427,7 @@ Region 8, from level 58.
 **unlock**
 
 - **The float trip** (Ozarks and the southern plains: Buffalo River, level 58; idea). An outfitter on the Buffalo River rents you a jon boat. Float the river from bluff to bluff; each gravel bar you camp on is a fire to travel back to. *Opens: floating rivers downstream, gravel-bar fires.* *After: The Buffalo River Brute.*
+- **The road to the Valley of Mexico** (Ozarks and the southern plains: The howler's hollow, level 66; built, from the game). Beating Ozark Howler opens the road from the Ozarks and the southern plains to the Valley of Mexico. *Opens: region 9, Valley of Mexico, from level 66.* *After: Ozark Howler at The howler's hollow.*
 
 **world**
 
@@ -437,6 +441,49 @@ Region 8, from level 58.
 - [x] people: The Howl-Back Club with earmuffs and tin cups; storm spotters; float-trip outfitters.
 - [x] history: The Fouke Monster sightings of the 1970s and the 1972 film; the old Route 66.
 - [ ] craft: Jon boats, quilts, fiddles, a diamond sieve at the crater park.
+
+## 9. Valley of Mexico
+
+Region 9, from level 66.
+
+*A high bright basin ringed by volcanoes, with a drowned lake under it: maguey and red rock by day, lanterns on black canals by night, and one low note that never quite stops.*
+
+**main**
+
+- **Ahuizotl at The last spring** (Valley of Mexico: The last spring, level 74; built, from the game). The last stone of the Valley of Mexico trail: the region's mythic, Ahuizotl, in its lair. Beat it and the Book can hold it.
+
+**sub**
+
+- **The second signal** (Valley of Mexico: Paso de Cortés, level 70; built). A technician who listens to the volcano at night has a second signal under it: one note, on every microphone. The north has it too, but fainter. Each week the line toward it leaves the map at the bottom. *After: Ozark Howler at The howler's hollow.*
+- **The boats come home by dark** (Valley of Mexico: Xochimilco, level 70; built). The boat keeper at the landing hears the note in the canal all night. It is closer than it was. After the contract is closed the boats go out again, with lanterns, and the note is still there. *After: The second signal.*
+- **It was not the water dog** (Valley of Mexico: The last spring, level 74; built). The ahuizotl is beaten and the note does not stop. The Book hears it as well, and says to keep walking. *After: The boats come home by dark, Ahuizotl at The last spring.*
+
+**side**
+
+- **The dog with a limp** (Valley of Mexico: Teotihuacan, level 67; built). A dog with a limp looks at the prices in the market at night, and the next day a neighbour limps. Everyone in town has a cousin who saw it. You never find it, and the shopkeeper would rather you stopped asking.
+- **A tree that breathes** (Valley of Mexico: Cerro Pelón, level 68; built). A guide in the monarch firs tells her group to stop talking. The whole forest is orange and it is all moving. Then every wing closes at once.
+- **The two lakes** (Valley of Mexico: Nevado de Toluca, level 69; built). Divers work in the cold crater lakes of Nevado de Toluca, where people left gifts for the rain long ago. They measure and draw, and put each thing back in the water.
+- **The library on the lava** (Valley of Mexico: Cuicuilco, level 69; built). A night guard at the university built on Xitle's lava hears knocking under the stone. He knocks back, politely, once.
+- **The Santa María Regla Brute** (The Santa María Regla Brute, level 70; built, from the game). A sighting board in Santa María Regla: the fonda cook saw the Ozark Howler. Three signs lead to its lair.
+- **Call out first** (Valley of Mexico: Coyoacán, level 71; built). A child cries by the water after dark. Call out, and if nobody answers, step back from the edge. Walk to it instead and a small hand has your ankle. *After: The Cuicuilco Prowler.*
+- **The dike keeper's count** (Valley of Mexico: Nezahualcóyotl's dike, level 72; built). A keeper on Nezahualcóyotl's old line counts wet footprints that come up out of dry ground: four small hands, and then one more.
+- **The Cuicuilco Prowler** (The Cuicuilco Prowler, level 73; built, from the game). A sighting board in Cuicuilco: the farmhand saw the Hoop Snake. Three signs lead to its lair.
+
+**unlock**
+
+- **It knows the water** (Valley of Mexico: The last spring, level 74; built). The ahuizotl is a beast of the water. Beat it, bind it and keep it in your line-up, and it carries you over the gulf to the Yucatán, the highlands and the isles. *Opens: regions 10, 11 and 12, with the ahuizotl in the line-up.* *After: Ahuizotl at The last spring.*
+
+**world**
+
+- [x] place: Two volcanoes on the south-east sky, one a smoking snowy cone, one long and low like someone asleep.
+- [ ] place: The canals and garden islands of Xochimilco, with painted flat boats tied up under old willows.
+- [x] place: The spring tunnels under the dry bed of Lake Texcoco, lit green from below.
+- [x] life: Maguey, prickly pear, pines and ahuehuetes; herons on the water; monarch butterflies by the million in the firs in winter.
+- [ ] weather: Cold clear mornings with mist on the lake bed, warm noons, and a storm most summer afternoons.
+- [ ] sound: A market waking up, a boat pole in a canal, church bells far off, and the low note under all of it.
+- [x] people: A market seller with an opinion about dogs, a fonda cook, a boat keeper who is home by dark.
+- [x] history: The Toltecs' stone warriors, the dike of Nezahualcóyotl, and the ruler Ahuitzotl, whose aqueduct flooded his own city.
+- [x] craft: Painted trajineras with flower arches, chinampa gardens, Cornish pasties baked in a mining town.
 
 ## Threads as a graph
 
@@ -508,6 +555,22 @@ flowchart LR
     bat_flight("The bat flight")
     crater_survey("Crater survey")
   end
+  subgraph low_note_arc ["The low note"]
+    note_under_the_pass("The second signal")
+    note_in_the_water("The boats come home by dark")
+    note_goes_on("It was not the water dog")
+  end
+  subgraph evenings_valley_arc ["Evenings in the valley"]
+    nahual_rumour("The dog with a limp")
+    crying_canal("Call out first")
+    firs_in_winter("A tree that breathes")
+    crater_lakes("The two lakes")
+    lava_campus("The library on the lava")
+    dike_keeper("The dike keeper's count")
+  end
+  subgraph gulf_arc ["Over the gulf"]
+    ahuizotl_swims("It knows the water")
+  end
   subgraph sides_south_arc ["Evenings in the south"]
     traiteur("The traiteur")
     smugglers_pirogue("By pirogue to Barataria")
@@ -555,6 +618,8 @@ flowchart LR
   board_4_6["The Bluff Creek Prowler"]
   board_5_6["The Isle Royale Brute"]
   institute_6["Field Strength"]
+  mythic_valley_of_mexico["Ahuizotl at The last spring"]
+  board_9_6["The Cuicuilco Prowler"]
   lamplighters_7["Smugglers' Bay"]
   board_8_1["The Buffalo River Brute"]
   lamplighters_2["Dead Drop"]
@@ -614,6 +679,12 @@ flowchart LR
   office_4 --> no_cars
   board_5_6 --> wolf_count
   institute_6 --> crater_survey
+  mythic_ozarks_and_the_southern_plains --> note_under_the_pass
+  note_under_the_pass --> note_in_the_water
+  note_in_the_water --> note_goes_on
+  mythic_valley_of_mexico --> note_goes_on
+  board_9_6 --> crying_canal
+  mythic_valley_of_mexico --> ahuizotl_swims
   lamplighters_7 --> smugglers_pirogue
   board_8_1 --> diamond_dig
   lamplighters_1 --> the_lamp

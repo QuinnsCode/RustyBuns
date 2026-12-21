@@ -160,6 +160,43 @@
         { "cleared": 9, "first": "\"Nine. We knitted you earmuffs. Red ones. So we can see you on the ridge.\"", "again": "\"Your earmuffs are on the stool. Still warm.\"" },
         { "cleared": 12, "first": "\"The Howler's quiet tonight. Not sad quiet. Asleep quiet. You did that. One howl for you, everyone. Owwooo.\"", "again": "\"Back home? Howl once, so the hills know.\"" }
       ]
+    },
+    {
+      "id": "hellos",
+      "n": 9,
+      "name": "The Hello Committee",
+      "camp": "The Committee's shore",
+      "meet": "Four deck chairs in a row, facing a lake that is not there any more. Everyone wears an orange lifebelt, on dry land, at a campfire. One of them has a megaphone. \"Every evening we say hello over the water, and we write down who says it back. No, there is no water. We have still had eleven replies. Sit. Belts are under the chair.\"",
+      "hint": "The one with the megaphone calls hello to the dark. Something calls back. Everybody writes. \"That was {section}. The {creature}, by the vowels. Very friendly. Do not go alone.\"",
+      "lair": "They call hello. Far off, a child starts to cry. Nobody moves. The megaphone is put down, gently. \"{section}. That is the {creature}. We said hello, and it did not say hello. You see? That is how you tell.\"",
+      "allHeld": "\"We called, and all we got was an echo. We put it down as a reply. It was very polite.\"",
+      "visits": [
+        {
+          "cleared": 0,
+          "first": "\"Belt on? Good. It is thirty kilometres to the nearest deep water. You cannot be too careful.\"",
+          "again": "\"Say hello to the lake. Louder. It is a bit deaf. It is also gone.\""
+        },
+        {
+          "cleared": 3,
+          "first": "\"Three keepers! We put it in the minutes, under 'Any Other Business'.\"",
+          "again": "\"Coffee's in the red flask. The blue flask is a spare lifebelt.\""
+        },
+        {
+          "cleared": 6,
+          "first": "\"Half the valley. Last night the volcano said hello. It may have been smoke. We voted. It was hello.\"",
+          "again": "\"The up-north clubs wrote to us about a convention. We said hello. They said hello back. Lovely people.\""
+        },
+        {
+          "cleared": 9,
+          "first": "\"Nine! We made you Honorary Lifeguard. There is no pay and there is no lake.\"",
+          "again": "\"Your chair is the one with the whistle on it.\""
+        },
+        {
+          "cleared": 12,
+          "first": "\"It cried last night, and we called hello, and this time a small voice tried to say it back. It got the H right. You did that.\"",
+          "again": "\"Hello! See? It never gets old. Hello!\""
+        }
+      ]
     }
   ]
 }

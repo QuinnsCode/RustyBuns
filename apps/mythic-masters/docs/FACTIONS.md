@@ -152,12 +152,11 @@ in Monument Valley.
 
 ## The south
 
-The factions stop at the Ozarks. Regions 9 to 16, the high-level south, have no trail and no sections, so there is no
-stone for a step to wait at and no section for a post to hold. Nobody follows the Book there. The first time you go
+The factions stop at the Ozarks. The Valley of Mexico (9) has a trail, and nobody from the north follows you down it;
+regions 10 to 16 have no trail and no sections, so there is no stone for a step to wait at and no section for a post to hold. Nobody follows the Book there. The first time you go
 south after you have met one of them, it is a deed (`went-south`): each faction you have met says once, when you are
 back on its ground, that it lost the trail. The Office has no jurisdiction there, the Institute's grant does not cover
-it, and the Lamplighters' lamps stop at the Ozarks. Steps and posts in the south wait for the south to have a trail of
-its own (#4317).
+it, and the Lamplighters' lamps stop at the Ozarks. Steps and posts for the valley are not written yet (#4317).
 
 ## Hooks
 

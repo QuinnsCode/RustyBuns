@@ -259,6 +259,32 @@ const PLANS: Plan[] = [
     byBoard: { x: 3, z: -5.6 },
     extras: [{ kind: "porch", room: 0 }, { kind: "dock", room: 2 }],
   },
+  { // 9 Valley of Mexico: the market stall, the fonda, the boat landing
+    n: 9,
+    rooms: [
+      { id: "market", x0: -16, x1: -6, look: { floor: 0x8a5a44, wall: 0xe0a040, light: 0xffe0a8, power: 30, neon: 0xffb030, front: 0xd86a3a, h: 3.8, roof: "flat", roofColor: 0x8a3a2a, sign: "bag" } },
+      { id: "fonda", x0: -6, x1: 7, look: { floor: 0x9a5038, wall: 0x2f7a8a, light: 0xffd090, power: 34, neon: 0xff5a8a, front: 0x2f6f9a, h: 4.4, roof: "flat", roofColor: 0x9a3a2a, sign: "bowl" } },
+      { id: "landing", x0: 7, x1: 16, look: { floor: 0x7a6040, wall: 0xc84a7a, light: 0xf4f0d8, power: 26, neon: 0x50e0c0, front: 0xe0b040, h: 3.4, roof: "shed", roofColor: 0x5a4a3a, sign: "boat" } },
+    ],
+    doorways: [{ x: -6, z0: -6.2, z1: -4.2 }, { x: 7, z0: -6.2, z1: -4.2 }],
+    props: [
+      { what: "shelf", x0: -15.6, x1: -14.8, z0: -8, z1: -1.5, h: 1.8 },
+      { what: "counter", x0: -12.5, x1: -8, z0: -8.6, z1: -7.8, h: 1.05 },
+      { what: "barrel", x0: -12, x1: -11, z0: -2.8, z1: -1.8, h: 0.9 },
+      { what: "barrel", x0: -10.4, x1: -9.4, z0: -2.8, z1: -1.8, h: 0.9 },
+      { what: "pot", x0: -4.6, x1: -2.8, z0: -8.6, z1: -7.6, h: 1.0 },
+      { what: "counter", x0: -2.4, x1: 1.4, z0: -8.6, z1: -7.8, h: 1.05 },
+      { what: "table", x0: -4.8, x1: -2.2, z0: -3, z1: -1.6, h: 0.8 },
+      { what: "table", x0: 2.6, x1: 5.2, z0: -3, z1: -1.6, h: 0.8 },
+      { what: "boat", x0: 9.4, x1: 15.2, z0: -8.6, z1: -7.4, h: 0.9 },
+      { what: "rack", x0: 15, x1: 15.6, z0: -6, z1: -1, h: 1.8 },
+      { what: "bench", x0: 8.2, x1: 11, z0: -1.6, z1: -1, h: 0.5 },
+    ],
+    board: { x: 4.8, z: D, read: { x: 4.8, z: -7.9 } },
+    staff: { clerk: { at: { x: -10.2, z: -7.0 }, coat: 0xc83a5a }, cook: { at: { x: -0.6, z: -7.0 }, coat: 0xf0e8d8 }, manager: { at: { x: 12, z: -5.6 }, coat: 0x2a5a7a } },
+    byBoard: { x: 2.6, z: -5.6 },
+    extras: [{ kind: "canopy", room: 0 }, { kind: "dock", room: 2 }],
+  },
 ];
 
 function kit(p: Plan): TownKit {

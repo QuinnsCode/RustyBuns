@@ -5,6 +5,8 @@
 // crickets fall silent and a low rumble rises (night.ts darkSounds, #4388).
 // Plain Web Audio, made on first use (after a key or a tap, so the browser lets it play), silent where there is no
 // AudioContext, and at the "The wilds" volume in Settings > Audio.
+import type { Kind } from "./ground-of.ts";
+
 export interface Ambient { wind: number; rain: number; night: number; birds: number; flush: boolean; water: number;
   /** How many shrieks there have been: each new one plays once. */
   shrieks: number;
@@ -15,11 +17,15 @@ export interface Ambient { wind: number; rain: number; night: number; birds: num
   startle?: boolean; fire?: number;
   pines?: number; hour?: number;
   /** How near the Pine Barrens diner's neon sign you are, 0 to 1: its tubes hum (pines.ts neonHum). */
-  hum?: number }
+  hum?: number;
+  /** In a city's streets (city-life-view.ts): a shutter closed or a radio was switched off this frame, and how near one that is playing you are, 0 to 1. */
+  clack?: boolean; radio?: number;
+  /** Whose land you are on (ground-of.ts): how quiet the birds and insects are there (0 to 1), what sort of thing lives there and how close, how many times it has made itself heard, and how many times the birds have come back as you left. */
+  land?: { hush: number; kind: Kind | null; close: number; calls: number; homes: number } }
 
 export function ambience(loudness: () => number) {
   let ctx: AudioContext | null = null, out: GainNode | null = null, windG: GainNode | null = null, rainG: GainNode | null = null, cricketG: GainNode | null = null, waterG: GainNode | null = null, rumbleG: GainNode | null = null, humG: GainNode | null = null, windF: BiquadFilterNode | null = null;
-  let nextPop = 0, nextChirp = 0, nextBeat = 0, nextWhip = 4, nextFrog = 2, nextThunder = 6, heard: number | null = null;
+  let nextPop = 0, nextChirp = 0, nextBeat = 0, nextWhip = 4, nextFrog = 2, nextThunder = 6, nextNote = 0, note = 0, heard: number | null = null, calls: number | null = null, homes: number | null = null;
 
   /** A loop of noise through a filter into a gain at 0. */
   function bed(c: AudioContext, into: GainNode, type: BiquadFilterType, freq: number, q: number, brown: boolean) {
@@ -117,6 +123,31 @@ export function ambience(loudness: () => number) {
     src.start(t);
   }
 
+  /** A knock of wood on wood: a shutter pulled to, a switch turned off. */
+  function clack(c: AudioContext, vol: number) { pop(c, vol * 0.5); setTimeout(() => pop(c, vol * 0.3), 90); }
+  /** One note of a small tune on a small radio, thin as its speaker. */
+  function tinny(c: AudioContext, vol: number) {
+    const TUNE = [0, 4, 7, 9, 7, 4, 2, 4, 0, -3, 0, 2, 4, 2, 0, -5], t = c.currentTime, step = TUNE[note++ % TUNE.length]!, g = new GainNode(c, { gain: 0 }), o = new OscillatorNode(c, { type: "sawtooth", frequency: 392 * 2 ** (step / 12) });
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol * 0.05, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.34);
+    o.connect(new BiquadFilterNode(c, { type: "bandpass", frequency: 1500, Q: 1.6 })).connect(g).connect(out!); o.start(t); o.stop(t + 0.36);
+  }
+
+  /** What keeps the land you are on, somewhere off in the quiet: a cat's low rasp, slow wings, a slap on water, thuds underfoot, or three knocks on wood. */
+  function call(c: AudioContext, vol: number, kind: Kind, close: number) {
+    const t = c.currentTime, v = vol * (0.25 + 0.75 * close);
+    const hit = (at: number, f0: number, f1: number, len: number, g0: number, type: OscillatorType = "sine") => {
+      const o = new OscillatorNode(c, { type, frequency: f0 }), g = new GainNode(c, { gain: 0 }), s = t + at;
+      o.frequency.setValueAtTime(f0, s); o.frequency.exponentialRampToValueAtTime(f1, s + len);
+      g.gain.setValueAtTime(0, s); g.gain.linearRampToValueAtTime(v * g0, s + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, s + len);
+      o.connect(new BiquadFilterNode(c, { type: "lowpass", frequency: 500 + 1500 * close })).connect(g).connect(out!); o.start(s); o.stop(s + len + 0.02);
+    };
+    if (kind === "cat") for (let i = 0; i < 22; i++) hit(i * 0.055, 95 + 12 * Math.sin(i * 0.3), 60, 0.05, 0.16 * Math.sin((i / 22) * Math.PI), "sawtooth");
+    else if (kind === "bird") for (let i = 0; i < 4; i++) hit(i * 0.42, 130, 45, 0.3, 0.2);
+    else if (kind === "water") { hit(0, 420, 90, 0.18, 0.2); hit(0.22, 700, 240, 0.1, 0.07); hit(0.36, 620, 200, 0.1, 0.05); }
+    else if (kind === "digger") for (let i = 0; i < 6; i++) hit(i * 0.16, 75, 40, 0.13, 0.24);
+    else for (let i = 0; i < 3; i++) hit(i * 0.55, 330, 180, 0.09, 0.3, "triangle");
+  }
+
   /** One heartbeat: lub-dub, two low thumps. */
   function beat(c: AudioContext, vol: number) {
     const t = c.currentTime;
@@ -148,8 +179,9 @@ export function ambience(loudness: () => number) {
   return {
     /** Each frame: `a` is what is round you now; `dt` seconds. */
     update(a: Ambient, dt: number) {
-      const vol = loudness(), cried = heard !== null && a.shrieks > heard;
+      const vol = loudness(), cried = heard !== null && a.shrieks > heard, l = a.land, near = !!l && calls !== null && l.calls > calls, home = !!l && homes !== null && l.homes > homes, hush = l?.hush ?? 0;
       heard = a.shrieks;
+      if (l) { calls = l.calls; homes = l.homes; }
       if (!ctx && vol <= 0) return;
       const c = wake();
       if (!c || !out || !windG || !rainG || !cricketG || !waterG || !rumbleG || !windF) return;
@@ -159,15 +191,21 @@ export function ambience(loudness: () => number) {
       windG.gain.setTargetAtTime(0.03 + 0.35 * a.wind, t, k);
       windF.frequency.setTargetAtTime(300 + 500 * a.wind, t, k);
       rainG.gain.setTargetAtTime(0.25 * a.rain, t, k);
-      cricketG.gain.setTargetAtTime(0.06 * a.night * (1 - a.rain) * (1 - a.near), t, k);
+      cricketG.gain.setTargetAtTime(0.06 * a.night * (1 - a.rain) * (1 - a.near) * (1 - hush), t, k);
       rumbleG.gain.setTargetAtTime(0.5 * a.near, t, k);
       waterG.gain.setTargetAtTime(0.18 * a.water, t, k);
       humG?.gain.setTargetAtTime(0.035 * (a.hum ?? 0) ** 2, t, k);
       if (vol <= 0) return;
       nextChirp -= dt;
-      if (a.birds > 0 && (1 - a.night) > 0.3 && nextChirp <= 0) { chirp(c, vol); nextChirp = 1.5 + Math.random() * 6 / Math.min(3, a.birds); }
+      if (a.birds > 0 && (1 - a.night) > 0.3 && hush < 0.9 && nextChirp <= 0) { chirp(c, vol * (1 - hush)); nextChirp = (1.5 + Math.random() * 6 / Math.min(3, a.birds)) * (1 + 3 * hush); }
+      // out of its land again: the birds come back, several at once
+      if (home) { nextChirp = 0.6; for (let i = 0; i < 4; i++) setTimeout(() => chirp(c, vol * 1.3), i * 260); }
+      if (near && l?.kind) call(c, vol, l.kind, l.close);
       if (a.flush) flap(c, vol);
       if (a.startle) hooves(c, vol);
+      if (a.clack) clack(c, vol);
+      nextNote -= dt;
+      if ((a.radio ?? 0) > 0 && nextNote <= 0) { tinny(c, vol * a.radio! ** 2); nextNote = note % 4 === 3 ? 0.56 : 0.28; }
       nextPop -= dt;
       if ((a.fire ?? 0) > 0 && a.rain < 0.6 && nextPop <= 0) { pop(c, vol * 0.25 * a.fire!); nextPop = 0.08 + Math.random() * 0.6; }
       nextBeat -= dt;

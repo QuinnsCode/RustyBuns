@@ -10,7 +10,7 @@ import type { Gait } from "../src/world/world.ts";
 import { lightFire, POIS, shelterAt, SHELTER_R } from "../src/world/poi.ts";
 import { BOSS_EVERY, CATCH_FAR, CATCH_NEAR, DARK_LEN, darkSounds, HUSH_R, GAP, HOUSES, LANTERN_OUT, SWEEP, glow, lantern, lightsNear, nightOf, safePaths, stalk, toSafety } from "../src/world/night.ts";
 import { DAY } from "../src/world/nature.ts";
-import { arenaOf, groundFrom, buildWorld, CELL, cell, COLS, detailAt, dry, explore, explored, heightAt, meet, NIGHT_MEET_R, newSeen, openRegions, opensRoadTo, OWNER, refine, ROWS, spawn, STEP, walk, wildsNear, type WalkEvent, type Walker } from "../src/world/world.ts";
+import { arenaOf, groundFrom, buildWorld, CELL, cell, COLS, detailAt, dry, explore, explored, heightAt, meet, NIGHT_MEET_R, newSeen, openRegions, opensRoadTo, OWNER, refine, ROWS, scattered, spawn, STEP, walk, wildsNear, type WalkEvent, type Walker } from "../src/world/world.ts";
 
 /** The world with every region's fine ground in, as it stands once you have walked everywhere. */
 function fullWorld() {
@@ -170,6 +170,15 @@ describe("night (#3773)", () => {
     expect(shelterAt(j, { x: cabins[0]!.x + 5, z: cabins[0]!.z })?.id).toBe(cabins[0]!.id);
     expect(shelterAt(j, { x: arena.x, z: arena.z + 10 })?.id).toBe("arena:1");
   });
+
+  test("a night fight in a crowd ends in a walk, not in the next fight: the noise sends the others off (#8259)", () => {
+    const me = { x: 0, z: 0 } as Walker, at = (den: string, x: number) => ({ den, id: "yule-cat", region: 1, level: 5, x, z: 0, heading: 0 });
+    const wilds = [at("1,1", 2), at("1,2", 6), at("2,1", 8), at("9,9", 90), at("hunt:first", 20)];
+    const first = meet(me, wilds, new Set(), NIGHT_MEET_R)!, quiet = new Set(scattered(me, wilds, first.den));
+    expect(first.den).toBe("1,1");
+    expect(meet(me, wilds, quiet, NIGHT_MEET_R)).toBeUndefined(); // it was "1,2", half a second later, without a step taken
+    expect([...quiet].toSorted()).toEqual(["1,1", "1,2", "2,1"]);  // one far off still roams, and a contract's creature stays at its lair
+  });
 });
 
 describe("safe paths at night", () => {
@@ -264,6 +273,7 @@ describe("trailheads", () => {
     const { heightAt } = await import("../src/world/world.ts");
     for (const t of TRAILS.values()) {
       for (const p of [...t.pts, ...t.stones]) expect(heightAt(WORLD, p.x, p.z)).toBeGreaterThan(0.3);
+      const set = trailhead(t.n, 0)!; expect(Math.hypot(set.x - t.stones[0]!.x, set.z - t.stones[0]!.z)).toBeGreaterThan(100); // a walk to the first keeper, never on top of it
       for (let done = 0; done < 12; done++) { const h = trailhead(t.n, done)!; expect(heightAt(WORLD, h.x, h.z)).toBeGreaterThan(0.3); }
     }
   });
@@ -287,12 +297,32 @@ describe("beast travel", () => {
     expect(openRegions(beaten).has(2)).toBe(true); // bots and the sim never see a gate
   });
 
+  test("the road to the Valley of Mexico waits on the Ozarks' mythic, whoever is in the line-up", async () => {
+    const { creature } = await import("../src/roster.ts");
+    const { openRegions, opensRoadTo, setTravel, spawn, walk } = await import("../src/world/world.ts");
+    const { REGIONS } = await import("../src/regions.ts");
+    const valley = REGIONS[8]!, north = new Set([1, 2, 3, 5, 4, 6, 7]); // the desert and the bayou touch the valley too
+    try {
+      for (const id of ["hodag", "champ"]) {
+        setTravel([creature(id)]);
+        expect(openRegions(north).has(9)).toBe(false);
+        expect(opensRoadTo(valley, north)?.n).toBe(8);
+        expect(openRegions(new Set([...north, 8])).has(9)).toBe(true);
+      }
+      // a save from before the rule, standing in the valley with the Ozarks unbeaten, can still walk
+      setTravel([creature("hodag")]);
+      expect(walk(spawn(9), 5, 0, north).some((e) => e.kind === "blocked")).toBe(false);
+      // and a save that had beaten the desert only keeps the roads it had elsewhere
+      expect(openRegions(new Set([1, 7])).has(9)).toBe(false);
+    } finally { setTravel(null); }
+  });
+
   test("the south opens to a swimmer, the Andes to a flier as well, and you can walk on where you stand", async () => {
     const { creature } = await import("../src/roster.ts");
     const { arenaOf, openRegions, setTravel, spawn, walk } = await import("../src/world/world.ts");
     const { REGIONS } = await import("../src/regions.ts");
-    const beaten = new Set([1, 2, 3, 5, 7, 8]); // the Bayou and the Ozarks border Mexico, Yucatán and (through the hollows) the Caribbean
-    const south = [9, 10, 11, 12, 14, 15, 16];
+    const beaten = new Set([1, 2, 3, 5, 7, 8]); // the Bayou borders Yucatán and (through the hollows) the Caribbean
+    const south = [10, 11, 12, 14, 15, 16];
     try {
       setTravel([creature("hodag"), creature("jersey-devil")]);
       expect(south.filter((n) => openRegions(beaten).has(n))).toEqual([]);
@@ -301,9 +331,9 @@ describe("beast travel", () => {
       expect(openRegions(beaten).has(13)).toBe(false);
       setTravel([creature("lizard-man"), creature("jersey-devil")]);
       expect(openRegions(beaten).has(13)).toBe(true);
-      // Swap the swimmer out while in Mexico: you can still walk Mexico, but not on into Yucatán.
+      // Swap the swimmer out while in Yucatán: you can still walk Yucatán.
       setTravel([creature("hodag")]);
-      const me = spawn(9), a = arenaOf(REGIONS[8]!);
+      const me = spawn(10), a = arenaOf(REGIONS[9]!);
       expect(walk(me, 5, 0, beaten).some((e) => e.kind === "blocked")).toBe(false);
       expect(Math.hypot(me.x - a.x - 5, me.z - (a.z + 12))).toBeLessThan(1e-6);
     } finally { setTravel(null); }

@@ -43,6 +43,11 @@ export function coarseOf(fine: Int16Array): Int16Array {
  * 50 m rise is a 7 m hill you notice on foot. */
 export const toGame = (m: number) => (m >= 0 ? Math.sqrt(m) : -0.15 * Math.sqrt(-m));
 
+/** A lake: its middle, its radius and its water's level, and how high the island in its middle stands (0: none). */
+export interface Lake { x: number; z: number; r: number; level: number; isle: number; /** How deep its middle is, and by how many radii the land is its own height again, where it is not like the rest: a pool you jump into. */ deep?: number; rim?: number }
+/** What stands on the plain ground (src/world/landform.ts): metres the land's form raises it, and the lake there, if any. */
+export interface Landform { rise(x: number, z: number): number; lakeAt(x: number, z: number): Lake | undefined }
+
 export interface World {
   cols: number; rows: number; // samples
   y: Float32Array;            // game height per sample, row-major, row 0 the north edge
@@ -57,6 +62,9 @@ export interface World {
   coarse: Map<number, Int16Array>;
   /** Game height per sample before the borders are eased, and how far each sample is from another region's. */
   raw: Float32Array; edge: Float32Array;
+  /** The landforms, once they stand (landform.ts `landscape`). Without them this is the plain ground every trail, town
+   * and place was laid on, which is why nothing in a save moves when a form changes. */
+  land?: Landform;
 }
 
 /** A region's [column, row] on the world grid. Every region has a place; a missing one would be open sea at -1, -1. */
@@ -74,7 +82,7 @@ export const regionAtCell = (cx: number, cz: number): Region | undefined => byCe
 export const COLS = GRID.w * (GROUND_N - 1) + 1, ROWS = GRID.h * (GROUND_N - 1) + 1;
 
 /** Smooth value noise in [-1, 1]. */
-function noise(x: number, y: number, s: number) {
+export function noise(x: number, y: number, s: number) {
   const xi = Math.floor(x), yi = Math.floor(y), tx = x - xi, ty = y - yi;
   const sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
   return 2 * lerp(lerp(hash(xi, yi, s), hash(xi + 1, yi, s), sx), lerp(hash(xi, yi + 1, s), hash(xi + 1, yi + 1, s), sx), sy) - 1;
@@ -271,7 +279,7 @@ export function refine(w: World, n: number, fine?: Int16Array): [number, number,
 // crests are sharp and its hollows wide, the way eroded ranges run. The small ones are the texture underfoot.
 // Rough in the mountains, gentle on the plains and the swamp, none under the sea, and fading out on the beach.
 const ROUGH: Record<Biome, number> = {
-  "pine-barrens": 1.2, forest: 2.4, rainforest: 2.6, lake: 1.2, desert: 2, swamp: 0.4, plains: 0.8, highlands: 3.6, jungle: 2.2,
+  "pine-barrens": 1.2, forest: 2.4, rainforest: 2.6, lake: 1.2, desert: 2, swamp: 0.4, plains: 0.8, highlands: 3.6, valley: 2.4, jungle: 2.2,
   island: 1.4, mountains: 6, river: 1, coast: 1.8, savanna: 1, tundra: 1.4, steppe: 0.8,
 };
 const OCTAVES: [number, number][] = [[1500, 3], [620, 1.7], [190, 1], [72, 0.5], [27, 0.24], [10, 0.1]]; // wavelength m, weight
@@ -297,7 +305,7 @@ export function detailAt(w: World, x: number, z: number, base: number, lo = 0, h
   return d * rough * (0.7 + 0.3 * clamp(base / 30, 0, 1)) * clamp(base / 1.5, 0, 1);
 }
 /** Bilinear between samples of a per-sample field. */
-function sample(f: Float32Array, w: World, x: number, z: number) {
+export function sample(f: Float32Array, w: Pick<World, "cols" | "rows">, x: number, z: number) {
   const fx = clamp(x / STEP, 0, w.cols - 1.001), fz = clamp(z / STEP, 0, w.rows - 1.001);
   const c = Math.floor(fx), r = Math.floor(fz), tx = fx - c, tz = fz - r, i = r * w.cols + c;
   return lerp(lerp(f[i]!, f[i + 1]!, tx), lerp(f[i + w.cols]!, f[i + w.cols + 1]!, tx), tz);
@@ -308,18 +316,31 @@ const baseAt = (w: World, x: number, z: number) => sample(w.y, w, x, z);
 // stands above the sea. Its water lies a little under the uncut ground, so the banks are dry and the middle a wade.
 // The sea is water at 0 everywhere.
 const RIVER_D = 2.6, RIVER_FILL = 0.55; // the water stands this much of the depth above the channel floor
+/** The slow noise whose zero is a river's midstream; about 0.008 of it is a bank. */
+export const riverLine = (x: number, z: number) => noise(x / 1100, z / 1100, 81) + 0.35 * noise(x / 380, z / 380, 82);
 /** How much of a river's channel (x, z) is in, 0 (bank) to 1 (midstream); 0 away from any river. */
 export function riverAt(x: number, z: number): number {
-  const n = noise(x / 1100, z / 1100, 81) + 0.35 * noise(x / 380, z / 380, 82), t = 1 - Math.abs(n) / 0.008;
+  const t = 1 - Math.abs(riverLine(x, z)) / 0.008;
   return t <= 0 ? 0 : t * t * (3 - 2 * t);
 }
 /** How deep a river may run where the ground stands `base` high: nothing in the sea, full a couple of metres up. */
 const riverDepth = (base: number) => RIVER_D * clamp((base - 1) / 2, 0, 1);
 /** Metres a river cuts out of ground that stands `base` high at (x, z). */
 const riverCut = (x: number, z: number, base: number) => riverDepth(base) * riverAt(x, z);
-/** The water's surface at (x, z): a river's where one runs (under the uncut ground), else the sea's at 0. */
+const LAKE_D = 1.5; // metres deep in the middle: a wade, like a river
+/** Whether (x, z) is out on lake l's water. */
+export const onLake = (l: Lake | undefined, x: number, z: number): l is Lake => !!l && Math.hypot(l.x - x, l.z - z) < l.r;
+/** The ground where a lake lies: its bed and its island measured from the water's level, a beach round it a step above the
+ * water, and then the land's own height `h` again. */
+function lakeBed(l: Lake, x: number, z: number, h: number): number {
+  const d = Math.hypot(l.x - x, l.z - z) / l.r, ease = (a: number, b: number) => { const t = clamp((d - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  const bed = l.level + lerp(-(l.deep ?? LAKE_D), 0.7, ease(0.72, 1.06)) + (l.isle ? (l.isle + LAKE_D) * (1 - ease(0.1, 0.34)) : 0);
+  return lerp(bed, h, ease(1.06, l.rim ?? 1.5));
+}
+/** The water's surface at (x, z): a lake's, a river's where one runs (under the uncut ground), else the sea's at 0. */
 export function waterAt(w: World, x: number, z: number): number {
-  const base = baseAt(w, x, z);
+  const base = baseAt(w, x, z), lake = w.land?.lakeAt(x, z);
+  if (onLake(lake, x, z)) return lake.level;
   if (riverAt(x, z) <= 0 || riverDepth(base) <= 0) return 0;
   return Math.max(0, surface(w, x, z, base, 1, 1, 1, 0) - riverDepth(base) * (1 - RIVER_FILL));
 }
@@ -331,11 +352,15 @@ export const dry = (w: World, x: number, z: number, min = 0.3) => heightAt(w, x,
 /**
  * The ground at (x, z) from a coarse height `base` (the real one, or a lower one while a piece is unformed):
  * `big` of the big octaves' hills added, `small` of the texture underfoot, `pad` of the way flattened onto an
- * arena's pad, and `river` of the river channels cut. heightAt is all of all four.
+ * arena's pad, and `river` of the river channels cut. heightAt is all of all four. `rise` is what the landform there
+ * adds (landform.ts; a coarse patch passes its own, read off its grid), by `pad` like the pads.
  */
-export function surface(w: World, x: number, z: number, base: number, big = 1, small = big, pad = 1, river = 1): number {
+export function surface(w: World, x: number, z: number, base: number, big = 1, small = big, pad = 1, river = 1, rise = w.land && pad > 0 ? w.land.rise(x, z) : 0): number {
   let h = base + (big === small ? big * detailAt(w, x, z, base) : big * detailAt(w, x, z, base, 0, LARGE) + small * detailAt(w, x, z, base, LARGE));
+  h += pad * rise;
   if (river > 0) h -= river * riverCut(x, z, base);
+  const lake = pad > 0 ? w.land?.lakeAt(x, z) : undefined;
+  if (lake) h = lerp(h, lakeBed(lake, x, z, h), pad);
   const p = pad > 0 ? w.pads.get(ownerAt(x, z)) : undefined;
   if (p) { const d = Math.hypot(x - p.x, z - p.z); if (d < PAD_R) h = lerp(h, lerp(p.y, h, clamp((d - PAD_R / 2) / (PAD_R / 2), 0, 1)), pad); }
   return h;
@@ -405,16 +430,20 @@ export function road(): number[] {
 }
 
 // Some roads need more than an arena: a creature in your line-up that can get you across. Beat the Jersey Devil, bind it,
-// keep it in the line-up, and the flier crosses the gorge to Mothman's hollows. The south is over water: a swimmer
-// (a beast of the lakes and rivers, Champ or the Lizard Man) carries you over the gulf, and the Andes past it need a
-// flier for the passes. So the map opens by what you have collected, not by your level.
+// keep it in the line-up, and the flier crosses the gorge to Mothman's hollows. The road south to the Valley of Mexico
+// is dry land all the way: it waits on one mythic (`WAITS`), not on a beast. Past it is water: a swimmer (Champ, the
+// Lizard Man, or the ahuizotl you just beat) carries you over the gulf, and the Andes need a flier for the passes. So
+// the map opens by what you have collected, not by your level (docs/ROAD-SOUTH.md).
 export type Travel = "flier" | "swimmer";
 const GULF = "the gulf is too wide to wade: bring a swimmer in your line-up (Champ, the Lizard Man, the Loveland Frogman: a beast of the water you have bound)";
 export const GATES: Record<number, { needs: Travel; why: string }> = {
   2: { needs: "flier", why: "a gorge too wide to walk: bring a flier in your line-up (the Jersey Devil, once you have beaten it and bound it)" },
-  ...Object.fromEntries([9, 10, 11, 12, 14, 15, 16].map((n) => [n, { needs: "swimmer" as const, why: GULF }])),
+  ...Object.fromEntries([10, 11, 12, 14, 15, 16].map((n) => [n, { needs: "swimmer" as const, why: GULF }])),
   13: { needs: "flier", why: "passes too high to climb: bring a flier in your line-up to glide them" },
 };
+/** Roads that wait on one region's mythic, whichever neighbour you come from: the road south starts at the Ozarks. */
+export const WAITS: Readonly<Record<number, number>> = { 9: 8 };
+const mayOpen = (n: number, beaten: ReadonlySet<number>) => WAITS[n] === undefined || beaten.has(WAITS[n]!) || beaten.has(n);
 /** What a creature can carry you over: a flyer flies, a beast whose first field is the tide swims. */
 export const travelOf = (c: { archetype: string; fields?: readonly string[] }): Travel[] =>
   [...(c.archetype === "flyer" ? ["flier" as const] : []), ...(c.fields?.[0] === "tide" ? ["swimmer" as const] : [])];
@@ -426,15 +455,17 @@ export const canTravel = (t: Travel) => !can || can.has(t);
 
 export const PACE_MAX = 20;  // m/s: no beast carries you faster than the ground streams in (a near patch every 3 s)
 const GLIDE_SLOPE = -0.08;   // the ground falling this steeply ahead (metres down per metre on) and a flier glides
-export type Gait = "walk" | "wade" | "swim" | "glide";
+const STEEP = 0.8;           // the ground climbing more steeply than this ahead and you scramble up it on your hands
+export type Gait = "walk" | "wade" | "swim" | "glide" | "climb";
 /**
  * How fast you cross the ground, and how: `v` is the pace on dry level ground (walking or running), `depth` the water over the ground where you
  * stand (above WADE_DEPTH is a wade at under half pace, or a swim with a swimmer along), `slope` the ground's fall ahead
- * (negative is downhill: a flier glides it half as fast again). Never past PACE_MAX.
+ * (negative is downhill: a flier glides it half as fast again; a cliff is a slow scramble up, never a wall, so nobody is
+ * shut in anywhere). Never past PACE_MAX.
  */
 export function pace(v: number, depth: number, slope: number): { v: number; gait: Gait } {
-  const wet = depth > WADE_DEPTH, gait: Gait = wet ? (can?.has("swimmer") ? "swim" : "wade") : slope < GLIDE_SLOPE && can?.has("flier") ? "glide" : "walk";
-  const k = gait === "wade" ? 0.45 : gait === "swim" ? 1.25 : gait === "glide" ? 1.5 : 1;
+  const wet = depth > WADE_DEPTH, gait: Gait = wet ? (can?.has("swimmer") ? "swim" : "wade") : slope < GLIDE_SLOPE && can?.has("flier") ? "glide" : slope > STEEP ? "climb" : "walk";
+  const k = gait === "wade" ? 0.45 : gait === "swim" ? 1.25 : gait === "glide" ? 1.5 : gait === "climb" ? Math.max(0.12, 0.45 * STEEP / slope) : 1;
   return { v: Math.min(PACE_MAX, v * k), gait };
 }
 export const WADE_DEPTH = 0.1; // water this deep over the ground is a wade (or a swim)
@@ -449,7 +480,7 @@ export function reach(beaten: ReadonlySet<number>): Set<number> {
     const g = REGIONS.find((x) => x.n === n);
     if (!g) continue;
     open.add(n);
-    for (const o of neighbours(g)) if (o.tier !== "coming-soon") open.add(o.n);
+    for (const o of neighbours(g)) if (o.tier !== "coming-soon" && mayOpen(o.n, beaten)) open.add(o.n);
   }
   const queue = REGIONS.filter((g) => g.tier === "high-level" && open.has(g.n));
   while (queue.length) for (const o of neighbours(queue.pop()!)) if (o.tier === "high-level" && !open.has(o.n)) { open.add(o.n); queue.push(o); }
@@ -458,11 +489,12 @@ export function reach(beaten: ReadonlySet<number>): Set<number> {
 
 /**
  * The arena that opens the road to closed region g: an open, unbeaten playable neighbour, the one you're
- * in (`from`) first when it qualifies. Undefined when g is already open, or no such arena borders it.
+ * in (`from`) first when it qualifies; a road that waits on one mythic names that one. Undefined when g is already open, or no such arena borders it.
  */
 export function opensRoadTo(g: Region, beaten: ReadonlySet<number>, from = 0): Region | undefined {
   const open = openRegions(beaten);
   if (open.has(g.n)) return undefined;
+  if (WAITS[g.n]) return REGIONS.find((o) => o.n === WAITS[g.n]);
   const near = neighbours(g).filter((o) => o.tier === "playable" && open.has(o.n) && !beaten.has(o.n));
   return near.find((o) => o.n === from) ?? near[0];
 }
@@ -546,12 +578,12 @@ for (const n of FOG_OWNER) if (n) FOG_SIZE.set(n, (FOG_SIZE.get(n) ?? 0) + 1);
 export const newSeen = () => new Uint8Array(Math.ceil((FOG_W * FOG_H) / 8));
 export const isSeen = (seen: Uint8Array, i: number) => (seen[i >> 3]! & (1 << (i & 7))) !== 0;
 
-/** Clears the fog around (x, z). How many cells it cleared. */
-export function explore(seen: Uint8Array, x: number, z: number): number {
+/** Clears the fog around (x, z), `sight` metres off. How many cells it cleared. */
+export function explore(seen: Uint8Array, x: number, z: number, sight = SIGHT): number {
   let fresh = 0;
-  const r = Math.ceil(SIGHT / FOG), cx = Math.floor(x / FOG), cz = Math.floor(z / FOG);
+  const r = Math.ceil(sight / FOG), cx = Math.floor(x / FOG), cz = Math.floor(z / FOG);
   for (let j = cz - r; j <= cz + r; j++) for (let k = cx - r; k <= cx + r; k++) {
-    if (k < 0 || j < 0 || k >= FOG_W || j >= FOG_H || Math.hypot((k + 0.5) * FOG - x, (j + 0.5) * FOG - z) > SIGHT) continue;
+    if (k < 0 || j < 0 || k >= FOG_W || j >= FOG_H || Math.hypot((k + 0.5) * FOG - x, (j + 0.5) * FOG - z) > sight) continue;
     const i = j * FOG_W + k;
     if (!isSeen(seen, i)) { seen[i >> 3]! |= 1 << (i & 7); fresh++; }
   }
@@ -578,7 +610,8 @@ export const TICK_R = 2;         // dens further than this many regions from you
 export interface Wild { den: string; id: string; region: number; level: number; x: number; z: number; heading: number }
 
 /** Who may roam region n on a day: its own creatures three times over and the ones from the regions either side
- * once, each as often as its tier turns up (src/tiers.ts); mythics stay home, event creatures keep their season (and
+ * once, each as often as its tier turns up (src/tiers.ts); a mythic never roams: it is what its region's case asks after
+ * (src/cases.ts), so nothing wild may tell you its name first, and it waits in its lair; event creatures keep their season (and
  * an in-season pack's, src/packs.ts, roam every region, so you meet the pack before its island), and the night
  * ones (`NIGHT` there) come out only when `night` is set. */
 const pools = new Map<string, Map<number, string[]>>();
@@ -589,7 +622,7 @@ export function poolOf(n: number, date: Date, night = false): string[] {
     const roaming = roamingEvents(date);
     byRegion = new Map(REGIONS.map((g) => [g.n, CREATURES.flatMap((c) => {
       const home = c.region === g.n, t = tierOf(c.id);
-      if (!inSeason(c.id, date) || !awake(c.id, night) || !(home || roaming.has(c.id) || (Math.abs(c.region - g.n) === 1 && t !== "mythic"))) return [];
+      if (!inSeason(c.id, date) || !awake(c.id, night) || t === "mythic" || !(home || roaming.has(c.id) || Math.abs(c.region - g.n) === 1)) return [];
       return Array<string>(ROAM_WEIGHT[t] * (home ? 3 : 1)).fill(c.id);
     })]));
     if (pools.size > 1) pools.clear();
@@ -610,6 +643,7 @@ export function wildsNear(w: World, x: number, z: number, t: number, open: Reado
       const g = regionAt(hx, hz), pool = g && poolOf(g.n, date, night);
       if (!g || g.tier !== "playable" || !open.has(g.n) || !pool?.length || heightAt(w, hx, hz) <= 0.3) continue;
       const a = arenaOf(g);
+      if (w.land?.lakeAt(hx, hz)) continue; // nor on a lake's bed
       if (Math.hypot(hx - a.x, hz - a.z) < PAD_R * 3) continue; // the arena's doorstep is kept clear
       // It circles its den: a slow lap with the radius breathing in and out.
       const ph = hash(cx, cz, 44) * 6.283, spin = hash(cx, cz, 45) < 0.5 ? -1 : 1, ang = ph + spin * t * 0.05, rr = 14 + 8 * Math.sin(t * 0.11 + ph);
@@ -620,6 +654,12 @@ export function wildsNear(w: World, x: number, z: number, t: number, open: Reado
     }
   return out;
 }
+
+export const SCATTER_R = 60; // a fight's noise sends off the wild ones this near
+/** The dens gone quiet after your fight at `den`: its own, and every roamer's near you, so the next one along isn't on
+ *  you before you've taken a step. A hunt's lair and a stone's keeper stay put. */
+export const scattered = (me: Walker, wilds: readonly Wild[], den: string): string[] =>
+  [den, ...wilds.flatMap((c) => c.den !== den && !/^(hunt|keeper|mythic):/.test(c.den) && Math.hypot(c.x - me.x, c.z - me.z) < SCATTER_R ? [c.den] : [])];
 
 /** The wild creature you've walked into, if any: the nearest within `reach` whose den isn't calm. */
 export function meet(me: Walker, wilds: readonly Wild[], calm: ReadonlySet<string>, reach = MEET_R): Wild | undefined {

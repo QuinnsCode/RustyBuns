@@ -1,6 +1,6 @@
 import type { Tape } from "./poi.ts";
 
-// Found tapes for the seven playable regions after the Pine Barrens (those live in poi.ts), six apiece, three lines
+// Found tapes for the eight playable regions after the Pine Barrens (those live in poi.ts), six apiece, three lines
 // each, in the director's voices. Every fact is one a ranger would sign: only the voices are made up.
 export const TAPES: Record<string, Tape[]> = {
   "appalachian-hollows": [
@@ -225,6 +225,38 @@ export const TAPES: Record<string, Tape[]> = {
       "Storm chaser: Tornado Alley. The Gulf warms the air from below, the Rockies dry it from above, and the plains take the argument.",
       "Storm chaser: On a bad day you can see the funnel for twenty miles. On a worse day, you can't.",
       "Storm chaser: Out in the fields after one, I've found things where they shouldn't be. I stopped asking.",
+    ] },
+  ],
+  "valley-of-mexico": [
+    { title: "Camper's log, two volcanoes", lines: [
+      "Camper: Paso de Cortés. One volcano on my left, one on my right. The one on the right is smoking. I was told that's normal.",
+      "Camper: There's a note in the ground here. Low, like a truck that never gets any closer. I first heard it in the Ozarks. It was quieter there.",
+      "Camper: I walked south for an hour to see if it would stop. It got louder. I'm walking north now.",
+    ] },
+    { title: "Boatman, Xochimilco", lines: [
+      "Boatman: If you hear a child crying by the canal at night, you do not go to the edge. My grandmother said it, and hers said it.",
+      "Boatman: You shout. You bring a light and a neighbour. If it's a child, somebody answers. If it stops, you go home.",
+      "Boatman: Last week it stopped. I went home. I'm telling you what works.",
+    ] },
+    { title: "Gary narrates", lines: [
+      "Gary: We're on the bed of Lake Texcoco, which is a lake with no lake in it. They drained it. Took about four hundred years.",
+      "Gary: So why are my boots wet? That's my question. For the lake. Why are my boots wet.",
+      "Gary: There's a little hand on the tripod. That's not my hand. I've got both of mine. Cut. CUT.",
+    ] },
+    { title: "The one they don't name", lines: [
+      "Shopkeeper: You want to ask about the nahual. A person who puts on an animal at night. Everybody has a cousin who saw one.",
+      "Shopkeeper: A dog that limps, and next day a neighbour who limps. That's all it ever is. That's all anyone should say.",
+      "Shopkeeper: You won't find it. If it's true, it has already bought bread from you. Good night.",
+    ] },
+    { title: "The scribe's page", lines: [
+      "Narrator: In the 1570s Nahua scholars, working with the friar Bernardino de Sahagún, wrote down what their elders knew. Twelve books of it.",
+      "Narrator: Book Eleven is about earthly things. Birds, stones, medicines. And one water animal with a hand on its tail.",
+      "Narrator: They drew it, too. It's a small drawing. The person beside it is looking the other way.",
+    ] },
+    { title: "Station log, the south wall", lines: [
+      "Technician: The volcano has its own cameras and its own microphones. Everybody in the valley watches it. That's my job, nights.",
+      "Technician: There's a second signal under it. One note. I sent it to the north as a fault. The north says they have it too, but fainter.",
+      "Technician: Each week I draw a line toward where it's loudest. The line leaves the map at the bottom.",
     ] },
   ],
 };

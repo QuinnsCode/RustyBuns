@@ -3,15 +3,18 @@
 // when you open a saved journey; `usesOf` and `cryptidLines` are the line-up page's. Worked out from the save alone.
 // No three.js and no DOM: main.ts and world/view.ts draw it, the tests play it.
 import { BOOK_PAGE, cleared, downed, sections, slots, PARTY_MAX, OWN_MAX, SECTIONS, TRAIL_REGIONS, type Journey } from "./journey.ts";
-import { missing, solved } from "./cases.ts";
+import { caseOf, heardIn, missing, solved, standing, trailSpot, type Ask } from "./cases.ts";
 import { REGIONS } from "./regions.ts";
 import { creature, ROSTER, type Creature } from "./roster.ts";
 import { GATES, reach, road, travelOf, type Travel } from "./world/world.ts";
+import { CAVES } from "./world/caves.ts";
+import { CITIES } from "./world/cities.ts";
+import { TOWNS } from "./world/towns.ts";
 import WORDS from "../content/next.json";
 
-export type NextKind = keyof typeof WORDS.next;
+export type NextKind = Exclude<keyof typeof WORDS.next, `lead${string}`>;
 /** The objective: what kind it is, the Book's line, and the region (and section) it points at, for the map's ink line. */
-export interface Next { kind: NextKind; line: string; n?: number; k?: number }
+export interface Next { kind: NextKind; line: string; n?: number; k?: number; at?: { x: number; z: number } }
 
 const say = (text: string, vars: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (all, k: string) => String(vars[k] ?? all));
 const regionName = (n: number) => REGIONS.find((g) => g.n === n)?.name ?? `region ${n}`;
@@ -19,7 +22,7 @@ const travels = (ids: readonly string[]) => new Set(ids.flatMap((id) => travelOf
 
 /** The trail you are on: the first region along the road that is open, crossable with this line-up and not walked to its
  *  end. A region shut by a gate the line-up can't cross is `gate` (the first such), when nothing nearer is left. */
-function frontier(j: Journey): { n?: number; gate?: { n: number; needs: Travel } } {
+export function frontier(j: Journey): { n?: number; gate?: { n: number; needs: Travel } } {
   const beaten = new Set(TRAIL_REGIONS.filter((g) => cleared(j, g.n) >= SECTIONS).map((g) => g.n)), open = reach(beaten);
   const can = travels(j.party.map((m) => m.id));
   let gate: { n: number; needs: Travel } | undefined;
@@ -32,6 +35,28 @@ function frontier(j: Journey): { n?: number; gate?: { n: number; needs: Travel }
   return { gate };
 }
 
+/** Where region n's case can move on: a clue you have not heard that strikes an answer still standing, the city's first,
+ *  then the trail's, then the mine's (most regions need the mine, and nothing else says so, #8259). */
+function lead(j: Journey, n: number): { line: string; at?: { x: number; z: number } } {
+  const w = WORDS.next, had = new Set(heardIn(j, n).map((c) => c.id));
+  const open = new Set((["what", "when", "where"] satisfies Ask[]).flatMap((a) => standing(j, n, a).map((x) => x.id)));
+  const left = (caseOf(n)?.clues ?? []).filter((c) => !had.has(c.id) && c.strikes?.some((s) => open.has(s)));
+  const when = (time?: "day" | "night") => (time ? time === "night" ? " after dark" : " in daylight" : "");
+  const city = CITIES.get(n), asked = left.find((c) => [c.at, c.or].some((p) => p?.startsWith("city:")));
+  if (city && asked) return { line: say(w.leadCity, { city: city.name, when: when(asked.time) }), at: city.door };
+  for (const c of left) {
+    const k = Number(/^trail:\d+:(\d+)$/.exec(c.at)?.[1] ?? NaN), at = trailSpot(n, k), sec = sections(REGIONS.find((g) => g.n === n)!)[k];
+    if (at && sec) return { line: say(w.leadTrail, { section: sec.name, when: when(c.time) }), at };
+  }
+  const cave = left.some((c) => c.at.startsWith("cave:")) && [...CAVES.values()].find((c) => c.n === n);
+  if (cave) return { line: say(w.leadCave, { cave: cave.name.replace(/^The /, "the ") }), at: cave.door };
+  for (const c of left) {
+    const k = Number(/^town:\d+:(\d+):/.exec(c.at)?.[1] ?? NaN), town = [...TOWNS.values()].find((t) => t.n === n && t.hunt.k === k);
+    if (town) return { line: say(w.leadTown, { town: town.name, when: when(c.time) }), at: town.door };
+  }
+  return { line: w.leadTowns };
+}
+
 /** The one thing to do next: wake a flat line-up, the next keeper (or the region's mythic) on your trail, the beast a gate
  *  needs, an empty line-up slot, then every cryptid still loose. */
 export function next(j: Journey): Next {
@@ -40,9 +65,9 @@ export function next(j: Journey): Next {
   const f = frontier(j);
   if (f.n !== undefined) {
     const k = cleared(j, f.n), sec = sections(REGIONS.find((g) => g.n === f.n)!)[k]!;
-    if (k === SECTIONS - 1 && !solved(j, f.n)) return { kind: "case", line: say(w.case, { missing: missing(j, f.n) }), n: f.n, k };
+    if (k === SECTIONS - 1 && !solved(j, f.n)) { const l = lead(j, f.n); return { kind: "case", line: say(w.case, { missing: missing(j, f.n), lead: l.line }), n: f.n, k, ...(l.at && { at: { x: l.at.x, z: l.at.z } }) }; }
     const kind = k === SECTIONS - 1 ? "mythic" : "keeper";
-    return { kind, line: say(w[kind], { keeper: creature(sec.keeper).name, section: sec.name }), n: f.n, k };
+    return { kind, line: say(w[kind], { keeper: kind === "mythic" || j.seen.includes(sec.keeper) ? creature(sec.keeper).name : "keeper", section: sec.name }), n: f.n, k };
   }
   if (f.gate) {
     const { n, needs } = f.gate, region = regionName(n), carrier = j.journal.find((m) => travels([m.id]).has(needs));

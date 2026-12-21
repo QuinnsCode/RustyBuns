@@ -1,0 +1,210 @@
+// Titans (#8223): legends so big you can't fight them. One rises in the open world, hunts, and leaves; you run and hide,
+// or it takes you and the Book pulls your soul back to your last fire. Never in the fight sim: no health, no bind, no score.
+//
+// When one rises comes from the world clock and the region, so a party sees the same one. Everyone's page runs the same
+// hunt from the same place: it goes for whoever is nearest, and each page decides only whether it was taken itself.
+// No three.js and no DOM: titan-view.ts draws it, view.ts feeds it the ground and the walkers, the tests run from it.
+import { clamp } from "@rustybuns/util";
+import { arr, obj, str, type Of } from "@rustybuns/util/guard";
+import { DAWN_HOUR, DAY } from "./day.ts";
+import raw from "../../content/titans.json";
+
+export type Phase = "omen" | "rise" | "hunt" | "leave";
+export type TitanId = "megalodon" | "leviathan" | "blue-ox";
+export interface Spot { x: number; z: number }
+
+/** What is said about each: content/titans.json. A broken file fails at load. */
+const Words = obj({ name: str(60), omen: str(200), far: str(200), rise: str(200), page: str(600), lived: arr(str(240), 12, { min: 2 }), taken: arr(str(240), 12, { min: 2 }) });
+export type Words = Of<typeof Words>;
+export const WORDS: Record<TitanId, Words> = obj({ megalodon: Words, leviathan: Words, "blue-ox": Words })(raw);
+
+export interface Titan {
+  id: TitanId;
+  /** Metres nose to tail, and to the top of its back. */
+  length: number; tall: number;
+  /** The region it lives in, and the hour of the day its omens begin. */
+  region: number; hour: number;
+  /** It keeps to the water, and slides its middle up to `beach` metres onto the sand after you. */
+  swims: boolean; beach: number;
+  /** Metres a second flat out, and radians a second it can turn: it is faster than you and far slower to turn. */
+  speed: number; turn: number;
+  /** Metres from its middle to its jaws, and how near them (or under a hoof) you must be to be taken. */
+  mouth: number; bite: number;
+  /** How far off it comes up, metres. */
+  from: number;
+}
+export const TITANS: readonly Titan[] = [
+  { id: "megalodon", length: 60, tall: 14, region: 1, hour: 18.2, swims: true, beach: 26, speed: 15, turn: 0.34, mouth: 22, bite: 7, from: 230 },
+  { id: "leviathan", length: 300, tall: 34, region: 4, hour: 20.4, swims: true, beach: 12, speed: 16, turn: 0.36, mouth: 60, bite: 12, from: 380 },
+  { id: "blue-ox", length: 110, tall: 90, region: 3, hour: 5.4, swims: false, beach: 0, speed: 8, turn: 0.17, mouth: 50, bite: 5.5, from: 190 },
+];
+export const titanOf = (id: string): Titan | undefined => TITANS.find((t) => t.id === id);
+
+// --- when -------------------------------------------------------------------------------------------------------------
+/** Seconds each phase lasts, in order. */
+export const PHASES: readonly (readonly [Phase, number])[] = [["omen", 15], ["rise", 9], ["hunt", 75], ["leave", 16]];
+export const LASTS = PHASES.reduce((a, [, s]) => a + s, 0);
+/** The phase `t` seconds after its omens began, and how far through it is (0 to 1); null before and after. */
+export function phaseAt(t: number): { phase: Phase; k: number } | null {
+  if (t < 0) return null;
+  for (const [phase, s] of PHASES) { if (t < s) return { phase, k: t / s }; t -= s; }
+  return null;
+}
+/** A region's titan comes up one day in this many. */
+export const EVERY = 3;
+/** The titan up in region n at world time `t` (seconds, as nature.ts hourAt), and how long since its omens began. `day0`
+ *  shifts the days: a walk alone starts its clock at nought each time, so it passes the real date. */
+export function dueAt(n: number, t: number, day0 = 0): { titan: Titan; since: number; day: number } | null {
+  const titan = TITANS.find((x) => x.region === n);
+  if (!titan) return null;
+  const into = (((titan.hour - DAWN_HOUR + 24) % 24) / 24) * DAY, day = Math.floor((t - into) / DAY), since = t - into - day * DAY;
+  return since < LASTS && (((day + day0 + n) % EVERY) + EVERY) % EVERY === 2 ? { titan, since, day } : null;
+}
+
+// --- where ------------------------------------------------------------------------------------------------------------
+/** The ground's height at (x, z) (the sea is at 0), and whether it is ground (or sea) the titan may use. */
+export type Ground = (x: number, z: number) => number;
+/** Deeper than this and a swimmer swims. */
+export const AFLOAT = -0.25;
+/** A swimmer ploughs over a shoal no higher than this. */
+const SHOAL = 0.15;
+/** The furthest from you a swimmer comes up: with no water nearer, you only hear about it. */
+export const FAR_OFF = 900;
+const turnOf = (seed: number) => { const s = Math.sin(seed * 12.9898 + 4.1) * 43758.5453; return (s - Math.floor(s)) * Math.PI * 2; };
+
+/** Where it comes up for whoever stands at `by`: `from` metres off, in open water for a swimmer and on land for the rest,
+ *  the bearing from `seed`. Null when there is nowhere. */
+export function riseAt(titan: Titan, by: Spot, ground: Ground, seed: number): Spot | null {
+  const a0 = turnOf(seed), fits = (x: number, z: number) => titan.swims
+    ? [0, 1, 2, 3, 4, 5].every((i) => ground(x + Math.cos(i * 1.047) * titan.mouth, z + Math.sin(i * 1.047) * titan.mouth) < AFLOAT) && ground(x, z) < AFLOAT
+    : ground(x, z) > 0.4;
+  /** A clear run in: water all the way to where its jaws can reach whoever stands at `by`, shoals aside. */
+  const runs = (x: number, z: number) => {
+    const d = Math.hypot(by.x - x, by.z - z), stop = d - titan.mouth - titan.beach;
+    for (let r = 0; r < stop; r += 15) if (ground(x + ((by.x - x) * r) / d, z + ((by.z - z) * r) / d) >= SHOAL) return false;
+    return true;
+  };
+  const steps = titan.swims ? 14 : 4;
+  for (let i = 0; i < steps; i++) for (const r of i ? [titan.from + i * 50, titan.from - i * 50] : [titan.from]) {
+    if (r < 90 || r > FAR_OFF) continue;
+    for (let k = 0; k < 24; k++) { const a = a0 + (k * Math.PI) / 12, x = by.x + Math.cos(a) * r, z = by.z + Math.sin(a) * r; if (fits(x, z) && (!titan.swims || runs(x, z))) return { x, z }; }
+  }
+  return null;
+}
+
+// --- the hunt ---------------------------------------------------------------------------------------------------------
+/** Someone it could take: `hidden` breaks its line of sight (trees), `safe` it can't touch at all (a fire, a cave, a town). */
+export interface Prey extends Spot { id: string; hidden: boolean; safe: boolean }
+/** One hoof: where it stands, or on its way up and over, where it will come down. `up` is 0 on the ground to 1 at the top. */
+export interface Hoof extends Spot { up: number; to: Spot; flying: boolean }
+export interface Hunt {
+  titan: Titan; t: number; phase: Phase; k: number;
+  x: number; z: number; yaw: number; speed: number; turn: number; jaw: number;
+  /** Where it last saw someone, and for how many seconds it has seen no one. */
+  last: Spot; blind: number;
+  /** Seconds it has left sliding back off the sand. */
+  back: number;
+  /** The ox's walk: how far round its stride it is, and its hooves. */
+  stride: number; hooves: Hoof[];
+}
+export type HuntEvent = { kind: "phase"; phase: Phase } | { kind: "stamp"; x: number; z: number } | { kind: "took"; id: string } | { kind: "gone" };
+
+/** The ox's hips: metres ahead of its middle and to its right. Hooves lift in this order round a walk. */
+export const HIPS: readonly (readonly [number, number])[] = [[34, -13], [34, 13], [-34, -13], [-34, 13]];
+const LIFTS = [0.25, 0.75, 0, 0.5];
+export const STRIDE = 40;
+/** The part of a stride a hoof is in the air: a slow lift, then a fast drop at the end of it. */
+const AIR = 0.36;
+/** How far it can shift a hoof to land on you. */
+const AIM = 20;
+/** Seconds without seeing anyone before it gives up on where you were and casts about. */
+export const FORGETS = 5;
+
+const around = (h: { x: number; z: number; yaw: number }, [f, r]: readonly [number, number]): Spot => ({ x: h.x + Math.cos(h.yaw) * f - Math.sin(h.yaw) * r, z: h.z + Math.sin(h.yaw) * f + Math.cos(h.yaw) * r });
+const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+const far = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
+
+/** A hunt that begins `since` seconds in at `at`, looking toward `by`. */
+export function newHunt(titan: Titan, at: Spot, by: Spot, since = 0): Hunt {
+  const h: Hunt = { titan, t: since, phase: phaseAt(since)?.phase ?? "leave", k: 0, x: at.x, z: at.z, yaw: Math.atan2(by.z - at.z, by.x - at.x), speed: 0, turn: 0, jaw: 0, last: { x: by.x, z: by.z }, blind: 0, back: 0, stride: 0, hooves: [] };
+  if (!titan.swims) h.hooves = HIPS.map((p) => { const s = around(h, p); return { ...s, up: 0, to: s, flying: false }; });
+  return h;
+}
+/** Its jaws, in the world. */
+export const jaws = (h: Hunt): Spot => around(h, [h.titan.mouth, 0]);
+
+/** One step of the hunt: where it goes, whose hoof comes down, who it takes. The prey nearest it that it can see is the one it wants. */
+export function stepHunt(h: Hunt, dt: number, prey: readonly Prey[], ground: Ground): HuntEvent[] {
+  const out: HuntEvent[] = [], T = h.titan;
+  h.t += dt;
+  const now = phaseAt(h.t);
+  if (!now) return [{ kind: "gone" }];
+  if (now.phase !== h.phase) { h.phase = now.phase; out.push({ kind: "phase", phase: now.phase }); }
+  h.k = now.k;
+  const hunting = h.phase === "hunt", at = T.swims ? jaws(h) : h;
+  const seen = prey.filter((p) => !p.hidden && !p.safe).sort((a, b) => far(a, at) - far(b, at))[0];
+  if (seen) { h.last = { x: seen.x, z: seen.z }; h.blind = 0; } else h.blind += dt;
+
+  // Where it wants to go: at you, round where it lost you, or away.
+  let goal: Spot = h.last;
+  if (h.phase === "leave") goal = { x: h.x * 2 - h.last.x, z: h.z * 2 - h.last.z };
+  else if (h.blind > FORGETS) { const a = h.t * 0.12; goal = { x: h.last.x + Math.cos(a) * 180, z: h.last.z + Math.sin(a) * 180 }; }
+  const off = wrap(Math.atan2(goal.z - h.z, goal.x - h.x) - h.yaw), still = h.phase === "omen" || h.phase === "rise";
+  h.turn = still ? 0 : clamp(off * 1.5, -T.turn, T.turn);
+  // It has to slow right down to come about, so its circle tightens the longer it takes; you still turn inside it.
+  const want = still ? 0 : T.speed * clamp(0.35 + 0.65 * Math.cos(off), 0.35, 1);
+  h.speed += clamp(want - h.speed, -T.speed * dt, T.speed * 0.5 * dt);
+  h.yaw = wrap(h.yaw + h.turn * dt);
+
+  if (h.back > 0) {
+    // Off the sand: it wriggles back the way it came, jaws last, and comes round again from the water.
+    h.back -= dt; h.speed = 0;
+    const nx = h.x - Math.cos(h.yaw) * 9 * dt, nz = h.z - Math.sin(h.yaw) * 9 * dt;
+    if (ground(nx, nz) < AFLOAT || ground(h.x, h.z) >= AFLOAT) { h.x = nx; h.z = nz; } else h.back = 0;
+  } else {
+    // Where it may go: anywhere on land; a swimmer while its middle, less what it can beach, is afloat. In the shallows it
+    // works along the shore toward you, and with nowhere nearer to go it slides back to come again.
+    const cx = Math.cos(h.yaw) * T.beach, cz = Math.sin(h.yaw) * T.beach;
+    const fits = (x: number, z: number) => !T.swims || ground(x, z) < SHOAL || ground(x - cx, z - cz) < SHOAL;
+    const go = (a: number, v: number) => { const x = h.x + Math.cos(a) * v * dt, z = h.z + Math.sin(a) * v * dt; if (!fits(x, z) || (a !== h.yaw && far({ x, z }, goal) >= far(h, goal))) return false; h.x = x; h.z = z; return true; };
+    if (!go(h.yaw, h.speed) && ![0.7, -0.7, 1.3, -1.3].some((a) => go(h.yaw + a, h.speed * 0.5))) h.back = 5;
+  }
+
+  if (T.swims) {
+    const j = jaws(h), d = seen ? far(seen, j) : Infinity;
+    h.jaw += clamp((hunting ? clamp(1.4 - d / 45, 0, 1) : h.phase === "rise" ? Math.sin(h.k * Math.PI) : 0) - h.jaw, -2 * dt, 2 * dt);
+    if (hunting) for (const p of prey) if (!p.safe && far(p, j) < T.bite) out.push({ kind: "took", id: p.id });
+  } else walkOx(h, dt, prey, seen, out);
+  return out;
+}
+
+/** The ox's feet: each lifts in turn, comes over slowly toward where you stood as it lifted, and drops. */
+function walkOx(h: Hunt, dt: number, prey: readonly Prey[], seen: Prey | undefined, out: HuntEvent[]) {
+  h.stride += (h.speed * dt) / STRIDE;
+  h.hooves.forEach((f, i) => {
+    const u = (((h.stride - LIFTS[i]!) % 1) + 1) % 1;
+    if (!f.flying && u < AIR && h.speed > 0.5) {
+      f.flying = true;
+      const p = around(h, HIPS[i]!), lead = STRIDE * (AIR + (1 - AIR) / 2);
+      f.to = { x: p.x + Math.cos(h.yaw) * lead, z: p.z + Math.sin(h.yaw) * lead };
+      if (seen && h.phase === "hunt" && far(seen, f.to) < AIM) f.to = { x: seen.x, z: seen.z };
+    }
+    if (!f.flying) return;
+    if (u >= AIR) {
+      Object.assign(f, f.to, { up: 0, flying: false });
+      out.push({ kind: "stamp", x: f.x, z: f.z });
+      if (h.phase === "hunt") for (const p of prey) if (!p.safe && far(p, f) < h.titan.bite) out.push({ kind: "took", id: p.id });
+      return;
+    }
+    const k = u / AIR, step = clamp((dt * h.speed) / (STRIDE * AIR * Math.max(0.05, 1 - k)), 0, 1);
+    f.x += (f.to.x - f.x) * step; f.z += (f.to.z - f.z) * step;
+    f.up = k < 0.75 ? Math.sin((k / 0.75) * (Math.PI / 2)) : 1 - ((k - 0.75) / 0.25) ** 2;
+  });
+}
+
+// --- cover ------------------------------------------------------------------------------------------------------------
+/** How near a cave's mouth or a town's door it can't follow you, metres. */
+export const DOOR_R = 14;
+
+/** How hard the ground shakes under you, 0 to 1: `d` metres from it, by its phase; a hoof adds its own. */
+export const shakeAt = (h: Hunt, d: number) => (h.phase === "omen" ? 0.12 + 0.3 * h.k : h.phase === "rise" ? 0.8 : h.phase === "hunt" ? 0.25 : 0.12) * clamp(1.15 - d / 600, 0, 1);

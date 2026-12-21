@@ -9,7 +9,7 @@ import { REGIONS, type Region } from "../regions.ts";
 import { NIGHT, TIER_LEVEL, tierOf } from "../tiers.ts";
 import coarse from "./coarse.json";
 import { nightLevel, sectionPick } from "./seed.ts";
-import { ARENA_R, arenaOf, buildWorld, COLS, dry, ownerAt, OWNER, regionAt, ROWS, STEP, walk, type WalkEvent, type Walker, type Wild } from "./world.ts";
+import { ARENA_R, arenaOf, buildWorld, COLS, dry, ownerAt, OWNER, regionAt, ROWS, STEP, WAITS, walk, type WalkEvent, type Walker, type Wild } from "./world.ts";
 
 /** The world's ground, built once here for the trails and handed to view.ts. */
 export const WORLD = buildWorld(coarse);
@@ -50,12 +50,16 @@ function build(g: Region): Trail {
   // Equal areas: rank every walkable sample by its distance from the arena; the outermost twelfth is section 1.
   const byDist = [...own].sort((a, b) => b.d - a.d), rings: typeof own[] = Array.from({ length: SECTIONS }, () => []);
   byDist.forEach((o, r) => { const k = Math.min(SECTIONS - 1, Math.floor((r / byDist.length) * SECTIONS)); rings[k]!.push(o); RING[o.i] = k + 1; });
-  const start = byDist[0]?.p ?? end;
+  // It sets out from the far edge, or, on a road that waits on one region's mythic, from the edge you walk in over.
+  const from = REGIONS.find((o) => o.n === WAITS[g.n]), gate = from && arenaOf(from);
+  const start = (gate ? rings[0]!.reduce((b, o) => (far(o.p, gate) < far(b.p, gate) ? o : b), byDist[0]!) : byDist[0])?.p ?? end;
   const L = far(start, end) || 1, ux = (end.x - start.x) / L, uz = (end.z - start.z) / L;
   // A stone per ring: the sample of that ring nearest the straight line from the far edge to the arena, so the
   // path walks inward through them (and stays on the piece even when the piece is not a straight shot).
-  const stones: Pt[] = rings.map((ring, k) => {
+  const stones: Pt[] = rings.map((all, k) => {
     if (k === SECTIONS - 1) return end;
+    // The first stone is never where you set out, or you would arrive standing in it.
+    const off = k === 0 ? all.filter((o) => far(o.p, start) > 0) : all, ring = off.length ? off : all;
     const mid = ring.reduce((a, o) => a + o.d, 0) / (ring.length || 1);
     const want = { x: end.x - ux * mid, z: end.z - uz * mid };
     return (ring.reduce((b, o) => (far(o.p, want) < far(b.p, want) ? o : b), ring[0] ?? { p: want } as (typeof own)[number])).p;

@@ -214,6 +214,7 @@ const CHART: Record<number, { at: [number, number]; name: string; label: ["start
   6: { at: geo(-111, 34), name: "Southwest desert", label: ["start", 6, 4] },
   7: { at: geo(-91, 30), name: "Bayou", label: ["start", 6, 8] },
   8: { at: geo(-93, 36), name: "Ozarks", label: ["end", -6, 4] },
+  9: { at: geo(-99, 19.4), name: "Valley of Mexico", label: ["start", 7, 3] },
 };
 /** The coast of the lower forty-eight as a traveller would sketch it: west coast, the border, the Gulf and Florida,
  * the Atlantic up to Maine, and the northern line back across the lakes. */
@@ -222,6 +223,10 @@ const COAST = ([[-124.7, 48.4], [-124, 46], [-124.2, 42], [-122.4, 37.8], [-120.
   [-80.1, 26], [-80.6, 28.5], [-81.4, 30.7], [-79, 33], [-75.5, 35.3], [-76, 37], [-74.5, 39.5], [-74, 40.6], [-70.6, 41.6], [-70, 42], [-70.6, 43],
   [-67, 44.8], [-67.8, 47.1], [-69.2, 47.4], [-71.5, 45], [-74.8, 45], [-76.5, 43.6], [-79, 43.3], [-83, 42], [-82.4, 43], [-82.5, 45.3], [-84.5, 46.5],
   [-89, 48], [-95, 49], [-123, 49]] as [number, number][]).map(([lo, la], i) => `${i ? "L" : "M"}${geo(lo, la).map((v) => v.toFixed(1)).join(" ")}`).join("") + "z";
+
+/** The country past the border, sketched on once you have walked into it: down the Pacific side, round to the gulf. */
+const SOUTH = ([[-117.1, 32.5], [-114.7, 31.7], [-112.4, 29], [-109.4, 25.8], [-105.8, 22.8], [-105.4, 20.4], [-102, 18], [-98.5, 16.4], [-95, 16.1], [-94.4, 18.2],
+  [-96, 19.1], [-97.3, 20.8], [-97.8, 23], [-97.2, 26]] as [number, number][]).map(([lo, la], i) => `${i ? "L" : "M"}${geo(lo, la).map((v) => v.toFixed(1)).join(" ")}`).join("");
 
 let chartN = 0; // each chart's fog gets its own ids (a page can draw two: one leaf and two)
 /** The terrain as a traveller sketches it (#3604 round 66): little hachured peaks down the Rockies and the
@@ -241,7 +246,9 @@ const TERRAIN = (() => {
 /** The Regions chapter's chart: the coast, a dotted route from the first region to the last, and each region a ring
  * at its place, inked solid once walked (with how many of its pages are written), faint and dashed while it is
  * still unknown country. Inline SVG, a few kilobytes. */
-export function regionChart(regions: readonly { n: number; done: number; walked: boolean }[], of: number): string {
+export function regionChart(all: readonly { n: number; done: number; walked: boolean }[], of: number): string {
+  // the sheet runs on past the border once you have walked there; until then the south is not on it
+  const south = all.some((g) => g.n > 8 && g.walked), regions = all.filter((g) => g.n <= 8 || south), H = south ? 140 : 112;
   const place = (n: number) => CHART[n] ?? { at: [115, 56] as [number, number], name: "", label: ["start", 6, 4] as ["start", number, number] };
   const route = regions.map((g, i) => `${i ? "L" : "M"}${place(g.n).at.map((v) => v.toFixed(1)).join(" ")}`).join("");
   const marks = regions.map((g) => {
@@ -256,8 +263,8 @@ export function regionChart(regions: readonly { n: number; done: number; walked:
   const clear = regions.values().filter((g) => g.walked).map((g) => { const [x, y] = place(g.n).at; return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="20" fill="url(#${id}-r)"/>`; }).toArray().join("");
   const fog = `<defs><pattern id="${id}-p" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><path d="M0 0v3" stroke="#5e4630" stroke-width="0.6" opacity="0.32"/></pattern>`
     + `<radialGradient id="${id}-r"><stop offset="0.55" stop-color="#000"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>`
-    + `<mask id="${id}-m"><rect width="230" height="112" fill="#fff"/>${clear}</mask></defs><path d="${COAST}" fill="url(#${id}-p)" mask="url(#${id}-m)" class="fog"/>`;
-  return `<figure class="chart" aria-label="A chart of the trail"><svg viewBox="0 0 230 112" role="img"><path d="${COAST}" class="coast"/><path d="${COAST}" class="coast-hatch"/>${fog}${TERRAIN}`
+    + `<mask id="${id}-m"><rect width="230" height="${H}" fill="#fff"/>${clear}</mask></defs><path d="${COAST}" fill="url(#${id}-p)" mask="url(#${id}-m)" class="fog"/>`;
+  return `<figure class="chart" aria-label="A chart of the trail"><svg viewBox="0 0 230 ${H}" role="img"><path d="${COAST}" class="coast"/>${south ? `<path d="${SOUTH}" class="coast"/>` : ""}<path d="${COAST}" class="coast-hatch"/>${fog}${TERRAIN}`
     + `<path d="${route}" class="route"/>${marks}<text x="205" y="88" text-anchor="middle" class="motto">here be</text><text x="205" y="95" text-anchor="middle" class="motto">what the Book wants</text></svg></figure>`;
 }
 

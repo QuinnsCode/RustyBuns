@@ -150,6 +150,21 @@ export const POCKETS: Record<string, Pocket> = {
     rooms: [{ at: 180, r: 5 }, { at: 290, r: 4.5 }],
     critters: [{ kind: "bats", n: 30 }, { kind: "moths", n: 12 }],
   },
+  "valley-of-mexico-lair": {
+    name: "The last spring under Lake Texcoco",
+    region: "valley-of-mexico",
+    walls: { out: 6, height: 11, jag: 1.3, color: 0x5a3630 }, // red volcanic rock, the lake's old floor over it
+    roof: { height: 14, color: 0x32242a },
+    fog: { near: 13, far: 46, color: 0x0c1a1e },
+    lights: [
+      { at: [12, 1, 3], color: 0x5ae0d0, power: 110, flicker: 0.35 }, // the spring, lit from under
+      { at: [6, 0.8, 11], color: 0x5ae0d0, power: 45, flicker: 0.5 },
+      { at: [-10, 3, 8], color: lantern, power: 80, flicker: 0.45 }, // a boatman's lantern, set down in a hurry
+      { at: [-9, 2.5, -10], color: 0xffc46a, power: 50, flicker: 0.6 }, // marigolds and candle stubs on a ledge
+    ],
+    rooms: [{ at: 200, r: 5.5, light: { color: 0x5ae0d0, power: 26, flicker: 0.4 } }, { at: 300, r: 4.5 }],
+    critters: [{ kind: "glowworms", n: 70 }, { kind: "bats", n: 14 }, { kind: "crayfish", n: 12 }],
+  },
 };
 
 /** A seeded bump for the rock: the same pocket always has the same walls. */

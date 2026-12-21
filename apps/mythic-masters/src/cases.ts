@@ -19,6 +19,7 @@ import lakes from "../content/cases/great-lakes-and-lake-champlain.json";
 import desert from "../content/cases/southwest-desert.json";
 import bayou from "../content/cases/bayou-and-everglades.json";
 import ozarks from "../content/cases/ozarks-and-the-southern-plains.json";
+import valley from "../content/cases/valley-of-mexico.json";
 
 export const ASKS = ["what", "when", "where"] as const;
 export type Ask = (typeof ASKS)[number];
@@ -81,7 +82,7 @@ export const Case: Guard<CaseFile> = (v) => {
 };
 
 /** Every case, by region number. A broken file stops the game here, not on the trail. */
-export const CASES = new Map<number, CaseFile>([pines, hollows, north, northwest, lakes, desert, bayou, ozarks].map((raw) => {
+export const CASES = new Map<number, CaseFile>([pines, hollows, north, northwest, lakes, desert, bayou, ozarks, valley].map((raw) => {
   const c = Case(raw), g = REGIONS.find((r) => r.id === c.region);
   if (!g) throw new Bad("a region", ["region"]);
   return [g.n, c];

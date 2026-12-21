@@ -71,7 +71,7 @@ export function inkLine(take: InkTake, say: InkSay, c: InkCtx): string {
       : say === "spent" ? `Ink spent.`
       : `Full at ${max}. Release one.`;
   }
-  return say === "wear" ? `Under ${pct}%, press ${key}: my ink holds ${line} there, ${best} as it fades; ${half}. Don't knock it out: that I can't bind.`
+  return say === "wear" ? `Under ${pct}%, press ${key}: my ink holds ${line} there, ${best} as it fades. Don't knock it out: that I can't bind.`
     : say === "now" ? `At this health my ink holds ${now}, better the weaker it gets. ${key} now, before it drops: I can't bind one knocked out.`
     : say === "early" ? `It has too much fight in it: over ${pct}% my ink never holds. Under that, ${line}, better as it weakens; ${half}. Don't knock it out.`
     : say === "tore" ? `It tore free: at this health it holds ${now}. ${drops(left)} left. Wear it lower, not out, and the odds climb.`
