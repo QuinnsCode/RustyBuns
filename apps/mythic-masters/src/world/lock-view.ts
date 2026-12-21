@@ -8,6 +8,7 @@ import { buildRock } from "./cave-view.ts";
 import { alongTunnel, chamberFloor, type P3 } from "./caves.ts";
 import { isOpen, TUNES, type Beast, type Device, type Lock, type LockEvent, type Run, type State, type Way } from "./locks.ts";
 import { lockSounds } from "./lock-sound.ts";
+import { stony } from "./stony.ts";
 
 const WOOD = 0x6a4a2c, IRON = 0x4a4844, BRASS = 0xb08a3e, STONE = 0x8a8478;
 /** Region -> how high its water stands for a state, if it has any. */
@@ -25,7 +26,7 @@ export function buildLock(l: Lock, loudness: () => number) {
   const box = (w: number, h: number, d: number, m: THREE.Material, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; return o; };
   const rod = (r: number, h: number, m: THREE.Material, x = 0, y = 0, z = 0, r2 = r) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r2, h, 10), m); o.position.set(x, y, z); o.castShadow = true; return o; };
   const glow = (color: number, opacity = 1) => new THREE.MeshBasicMaterial({ color, transparent: opacity < 1, opacity, depthWrite: opacity >= 1 });
-  const wood = mat(WOOD), iron = mat(IRON, { metalness: 0.5, roughness: 0.55 }), brass = mat(BRASS, { metalness: 0.6, roughness: 0.4 }), stone = mat(STONE, { flatShading: true }), wall = mat(l.rock.theme.rock, { flatShading: true });
+  const wood = mat(WOOD), iron = mat(IRON, { metalness: 0.5, roughness: 0.55 }), brass = mat(BRASS, { metalness: 0.6, roughness: 0.4 }), stone = mat(STONE, { flatShading: true }), wall = stony(mat(l.rock.theme.rock, { flatShading: true }));
   /** What moves each frame: `s` the state, `t` the time, `dt`, `at` where you stand. */
   type Tick = (s: State, t: number, dt: number, at: P3) => void;
   const ticks: Tick[] = [];
