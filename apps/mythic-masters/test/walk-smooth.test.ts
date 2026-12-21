@@ -5,8 +5,7 @@ import { alongTrail, type Crumb } from "../src/world/walker3d.ts";
 import { lineWalk, serveFiles, wildWalk } from "../scripts/walk-smooth.ts";
 import { chromePath, launchChrome, load, openTab, startVite, waitFor } from "./chrome-kit.ts";
 
-// slow: vite serves the game cold, then the world builds in headless Chrome
-setDefaultTimeout(180_000);
+setDefaultTimeout(180_000); // slow: vite serves the game cold, then the world builds in headless Chrome
 
 describe("one of each family", () => {
   const stop = serveFiles();
