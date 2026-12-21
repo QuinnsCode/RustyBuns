@@ -40,7 +40,14 @@ describe("the cities' streets (#8279)", () => {
     test(`${c.name}: three at work by day and three hurrying after dark, all on their feet in the street`, () => {
       const jobs = life.workers.filter((w) => w.act !== "wait");
       expect(jobs.length).toBe(3);
-      for (const w of life.workers) expect([w.act, standY(p, w.x, w.z, w.y), blocked(p, w.x, w.y, w.z, 0.1)]).toEqual([w.act, w.y, false]);
+      // the plan by itself, with nothing of the street's in it: a copy has no kit
+      const walls = { ...p };
+      for (const w of life.workers) {
+        expect([w.act, standY(p, w.x, w.z, w.y), blocked(walls, w.x, w.y, w.z, 0.1)]).toEqual([w.act, w.y, false]);
+        // a bench is walked round in a circle wider than it is deep, so whoever works at it stands inside that one, and no other
+        const within = life.solids.filter((o) => Math.abs(o.y - w.y) < 1.4 && flat(o, w) < o.r + 0.1), own = life.mids.find((m) => within.some((o) => flat(o, m) < 0.01));
+        expect([w.act, within.length <= (w.act === "wait" ? 0 : 1), !within.length || (!!own && Math.cos(Math.atan2(own.x - w.x, own.z - w.z) - w.yaw) > 0.99)]).toEqual([w.act, true, true]);
+      }
       for (let t = 0; t < 200; t += 0.9) for (const h of hurrying(c, t)) if (standY(p, h.x, h.z, h.y) === null || blocked(p, h.x, h.y, h.z, 0.15)) throw new Error(`${h.id} is off the street at ${h.x}, ${h.z}`);
       expect(new Set(life.reacts.map((q) => q.kind)).size).toBeGreaterThanOrEqual(2);
       expect(life.reacts.length).toBeLessThanOrEqual(4);
