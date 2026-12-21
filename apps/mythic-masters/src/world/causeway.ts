@@ -3,7 +3,7 @@
 // what holds you up. No three.js: view.ts draws the planks and asks `deck` how high you stand.
 import type { Trail } from "./trail.ts";
 
-export interface Plank { x: number; y: number; z: number; yaw: number }
+export interface Plank { x: number; y: number; z: number; yaw: number; /** Half its width, where it isn't the trail's. */ half?: number }
 /** Metres from one plank to the next, half the deck's width, and how far it stands over the water. */
 export const GAP = 0.9, HALF = 1.7, LIFT = 0.45;
 /** Running on the trail, this many times your pace; and how near its line counts as on it, metres. */
@@ -31,15 +31,20 @@ export function planksOf(t: Pick<Trail, "pts">, ground: (x: number, z: number) =
   return out;
 }
 
-/** How high the deck stands at (x, z), or undefined off it. */
-export function deckOf(planks: readonly Plank[]): (x: number, z: number) => number | undefined {
+/** How high the deck stands at (x, z), or undefined off it. `under`: only planks no higher than this count, so you can
+ *  walk below a bridge. */
+export function deckOf(planks: readonly Plank[]): (x: number, z: number, under?: number) => number | undefined {
   const cells = new Map<string, Plank[]>();
-  for (const p of planks) for (const dx of [-HALF, 0, HALF]) for (const dz of [-HALF, 0, HALF]) { const k = key(p.x + dx, p.z + dz), at = cells.get(k); if (!at) cells.set(k, [p]); else if (!at.includes(p)) at.push(p); }
-  return (x, z) => {
+  for (const p of planks) {
+    const h = p.half ?? HALF, n = Math.ceil(h / CELL) * 2, c = Math.cos(p.yaw), s = Math.sin(p.yaw), into = new Set<string>();
+    for (let i = -n; i <= n; i++) for (const g of [-GAP, 0, GAP]) { const v = (i / n) * h; into.add(key(p.x + g * c - v * s, p.z + g * s + v * c)); }
+    for (const k of into) { const at = cells.get(k); if (at) at.push(p); else cells.set(k, [p]); }
+  }
+  return (x, z, under = Infinity) => {
     let y: number | undefined;
     for (const p of cells.get(key(x, z)) ?? []) {
       const dx = x - p.x, dz = z - p.z, c = Math.cos(p.yaw), s = Math.sin(p.yaw);
-      if (Math.abs(dx * c + dz * s) <= GAP && Math.abs(dz * c - dx * s) <= HALF && (y === undefined || p.y > y)) y = p.y;
+      if (p.y <= under && Math.abs(dx * c + dz * s) <= GAP && Math.abs(dz * c - dx * s) <= (p.half ?? HALF) && (y === undefined || p.y > y)) y = p.y;
     }
     return y;
   };

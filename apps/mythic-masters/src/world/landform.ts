@@ -12,6 +12,7 @@
 // All of it comes from the seed and the bundled coarse ground, never from what is loaded, so a party sees the same land.
 import { clamp, lerp } from "@rustybuns/util";
 import { REGIONS } from "../regions.ts";
+import { hillAt, inReach, offRoad, SITES, standRoad, type HighRoad } from "./highroad.ts";
 import { HUNTS } from "./hunts.ts";
 import { LODGES } from "./lodges.ts";
 import { SIGHTS } from "./pines.ts";
@@ -174,7 +175,7 @@ export function offTrail(n: number, x: number, z: number): number {
   return Math.max(0, best);
 }
 const nearPlaces = byCell(PLACES, 100, (p) => p.r + SHOULDER);
-const clearOf = (x: number, z: number, pad: number) => PLACES.every((p) => Math.hypot(p.x - x, p.z - z) > p.r + pad);
+export const clearOf = (x: number, z: number, pad: number) => PLACES.every((p) => Math.hypot(p.x - x, p.z - z) > p.r + pad);
 
 /** Region n's samples, for looking over the whole of it. */
 function* ground(n: number): Generator<Pt & { i: number }> { for (let i = 0; i < OWNER.length; i++) if (OWNER[i] === n) yield { i, x: (i % COLS) * STEP, z: Math.floor(i / COLS) * STEP }; }
@@ -222,8 +223,8 @@ export const LOOKOUTS: readonly Lookout[] = [...TRAILS.values()].flatMap((t) => 
   return [];
 }));
 const nearLookouts = byCell(LOOKOUTS, 200, () => HILL_R);
-/** Whether a tree at (x, z) would stand in a view worth having: on a line of sight, or on top of a lookout. */
-export const inView = (n: number, x: number, z: number) => offSight(n, x, z) < 34 || !!lookoutNear(x, z, 48);
+/** Whether a tree at (x, z) would stand in a view worth having: on a line of sight, on top of a lookout, or along a high road. */
+export const inView = (n: number, x: number, z: number) => offSight(n, x, z) < 34 || !!lookoutNear(x, z, 48) || alongRoad(n, x, z, 9) || topOf(n, x, z, 30);
 export const lookoutNear = (x: number, z: number, r = HILL_TOP): Lookout | undefined => nearLookouts(x, z).find((l) => Math.hypot(l.x - x, l.z - z) < r);
 
 /** A step in the land that a river falls over: where it stands, 0 to 1. The one thing a river's bed goes up with. */
@@ -311,12 +312,23 @@ export const LAKES: readonly Lake[] = Object.entries(FORMS).flatMap(([k, f]) => 
 });
 const nearLakes = byCell(LAKES, 200, (l) => l.r * 2.2);
 
-/** The land's shape as world.ts lays it: the forms, and the lakes. */
+// --- the high roads -------------------------------------------------------------------------------------------------------
+/** Each region's side path up (highroad.ts), standing where SITES says. Its hill takes the place of the form round it. */
+export const ROADS: ReadonlyMap<number, HighRoad> = new Map(Object.entries(SITES).map(([n, site]) => [+n, standRoad(+n, site, WORLD)]));
+
+/** Whether (x, z) is within `r` metres of region n's high road, or in the pool under it: nothing grows there. */
+export const alongRoad = (n: number, x: number, z: number, r = 3) => { const h = ROADS.get(n); return inReach(h, x, z) && (offRoad(h, x, z) < r || (!!h.pool && Math.hypot(h.pool.x - x, h.pool.z - z) < h.pool.r * 1.3)); };
+/** Whether (x, z) is within `r` metres of the top of region n's high road. */
+const topOf = (n: number, x: number, z: number, r: number) => { const h = ROADS.get(n); return !!h && Math.hypot(h.top.x - x, h.top.z - z) < r; };
+
+/** The land's shape as world.ts lays it: the forms, the high roads' hills, and the lakes. */
 export const LANDFORM: Landform = {
   rise(x, z) {
     const n = ownerAt(x, z), form = FORMS[n];
     if (!form) return 0;
     let h = shaped(n, form, x, z);
+    const road = ROADS.get(n);
+    if (road) { const hill = hillAt(road, x, z); if (hill.own > 0) h = Math.max(lerp(h, 0, hill.own), hill.h) * smooth(7, 18, offTrail(n, x, z)); }
     // The land falls to a lake's beach.
     for (const l of nearLakes(x, z)) h *= smooth(l.r * 1.15, l.r * 2.2, Math.hypot(l.x - x, l.z - z));
     for (const p of nearPlaces(x, z)) {
@@ -325,7 +337,7 @@ export const LANDFORM: Landform = {
     }
     return h;
   },
-  lakeAt: (x, z) => nearLakes(x, z).find((l) => Math.hypot(l.x - x, l.z - z) < l.r * SHORE),
+  lakeAt: (x, z) => { const p = ROADS.get(ownerAt(x, z))?.pool; return p && Math.hypot(p.x - x, p.z - z) < p.r * SHORE ? p : nearLakes(x, z).find((l) => Math.hypot(l.x - x, l.z - z) < l.r * SHORE); },
 };
 const levels = new Map<Round, number>();
 /** The height the form levels off to round a place: what it is at its middle. */

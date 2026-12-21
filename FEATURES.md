@@ -2361,6 +2361,16 @@ Our aim is WCAG 2.2 AA. The reading settings and the theme are also WebMCP tools
 
 </details>
 
+### A path to climb in each region
+
+In each of the first nine regions of Mythic Masters, one side path leaves the trail and climbs for one to two minutes. At the top you see where you go next, and the Book says a line it says nowhere else.
+
+<details><summary>More</summary>
+
+There is a fire tower on a dune, a rope bridge, a walk round a dead cypress, and more. In five of them there is a fast way down: slide on the sand, or jump. You always land in sand or in deep water. The trail stays as it was, and the climb is a choice.
+
+</details>
+
 ### Regions you can tell apart by their skyline
 
 In Mythic Masters, each region now has its own kind of land: mesas and arches in the desert, a wall of mountains along the northwest coast, granite domes and lakes in the north woods. Rivers fall off cliffs. From the trail you can see one huge landmark far off. Each region also has high places with a red flag on top. Climb one and the map clears round you, and you are told which way the trail goes on.
