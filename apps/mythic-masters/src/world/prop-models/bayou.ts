@@ -1,6 +1,6 @@
 // Region 7, the Bayou and the Everglades: a stranded paddle steamer, a cabin on stilts, a pirogue and its traps, a crab
 // boil, a roseate spoonbill and a young alligator.
-import { barrel, wader } from "./pines.ts";
+import { wader } from "./pines.ts";
 import { P } from "./paint.ts";
 import type { Kit, V3 } from "./kit.ts";
 

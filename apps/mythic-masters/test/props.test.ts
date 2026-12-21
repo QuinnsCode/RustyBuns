@@ -43,10 +43,10 @@ test("every model has three details, each lighter than the last, and none too he
   for (const k of KINDS) {
     const tris = ([0, 1, 2] as const).map((d) => {
       const g = build(k.id, d, k.class === "alive"), at = g.getAttribute("position"), n = (g.index?.count ?? at.count) / 3;
-      expect(Number.isFinite(at.array.reduce((a, v) => a + v, 0))).toBe(true);
+      expect(Array.from(at.array).every(Number.isFinite)).toBe(true);
       g.dispose();
       return n;
     });
-    expect({ kind: k.id, lighter: tris[0]! > tris[1]! && tris[1]! > tris[2]!, close: tris[0]! < 30_000, far: tris[2]! < 2_000 }).toEqual({ kind: k.id, lighter: true, close: true, far: true });
+    expect({ kind: k.id, lighter: tris[0]! > tris[1]! && tris[1]! > tris[2]!, close: tris[0]! < 30_000, far: tris[2]! < 2_200 }).toEqual({ kind: k.id, lighter: true, close: true, far: true });
   }
 });

@@ -1,5 +1,6 @@
 // Region 1, the Pine Barrens: a fire tower, a bog-iron furnace, a charcoal pit, a cranberry cart, a heron and a box turtle.
 import { BufferGeometry, Float32BufferAttribute, SphereGeometry } from "three";
+import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { clamp01 } from "@rustybuns/util";
 import { P } from "./paint.ts";
 import type { Kit, V3 } from "./kit.ts";
@@ -68,7 +69,7 @@ export function ironFurnace(k: Kit) {
 /** A charcoal pit burning: billets stacked on end under turf, smoke holes, the collier's ladder, rake and barrel. */
 export function charcoalKiln(k: Kit) {
   k.apron(3.9, P.coal, 0.1);
-  k.top = [P.moss, 0.3];
+  k.top = [P.moss, 0.12];
   // The wood itself, a cone of billets leaned in to the chimney; turf covers all but the side still open.
   const n = k.d === 0 ? 34 : k.d === 1 ? 20 : 11, open = (a: number) => a > 0.75 && a < 2.4;
   const dome = [[3.45, -0.1], [3.42, 0.6], [3.15, 1.4], [2.55, 2.2], [1.6, 2.8], [0.75, 3.05]] as const, wide = (y: number) => { const j = Math.max(1, dome.findIndex((q) => q[1] >= y)), [r0, y0] = dome[j - 1]!, [r1, y1] = dome[j]!; return r0 + (r1 - r0) * ((y - y0) / (y1 - y0)); };
@@ -79,16 +80,19 @@ export function charcoalKiln(k: Kit) {
     k.log([Math.cos(q) * r0, y0, Math.sin(q) * r0], [Math.cos(q) * r1, y1 + up, Math.sin(q) * r1], th * k.roll(0.85, 1.1), [P.bark, 0x80604a, P.dark][i % 3]!, { r1: th * 0.8, end: P.sawn, seg: 8 });
   }
   // The turf coat: thick, ragged at its edge, scorched round the vents.
-  const m = k.d === 0 ? 40 : k.d === 1 ? 22 : 12, rows = dome, pos: number[] = [];
-  const skin = (i: number, j: number, inner: number) => { const u = i / m, rag = (i === 0 ? 1 : i === m ? -1 : 0) * 0.13 * Math.sin(j * 2.7 + 1), a = 2.28 + u * 4.75 + rag, [r, y] = rows[j]!, R = r * (1 + 0.02 * Math.sin(a * 9 + j * 2) + 0.018 * Math.sin(a * 23 + j * 3.1)) - inner; return [Math.cos(a) * R, y - inner * 0.3, Math.sin(a) * R] as V3; };
+  const m = k.d === 0 ? 40 : k.d === 1 ? 22 : 12, rows = Array.from({ length: k.d ? 9 : 16 }, (_, j, y = -0.1 + 3.15 * Math.sin((j / (k.d ? 8 : 15)) * Math.PI * 0.5)) => [wide(y), y] as const), last = rows.length - 1, pos: number[] = [];
+  const skin = (i: number, j: number, inner: number) => { const u = i / m, rag = (i === 0 ? 1 : i === m ? -1 : 0) * 0.1 * Math.sin((rows[j]![1]) * 5 + 1), a = 2.28 + u * 4.75 + rag, [r, y] = rows[j]!, R = r * (1 + 0.02 * Math.sin(a * 9 + rows[j]![1] * 3) + 0.018 * Math.sin(a * 17 + rows[j]![1] * 5)) - inner; return [Math.cos(a) * R, y - inner * 0.3, Math.sin(a) * R] as V3; };
   const quad = (a: V3, b: V3, c: V3, d: V3) => pos.push(...a, ...b, ...c, ...a, ...c, ...d);
   for (let j = 0; j + 1 < rows.length; j++) { for (let i = 0; i < m; i++) quad(skin(i, j, 0), skin(i, j + 1, 0), skin(i + 1, j + 1, 0), skin(i + 1, j, 0)); quad(skin(0, j, 0.34), skin(0, j + 1, 0.34), skin(0, j + 1, 0), skin(0, j, 0)); quad(skin(m, j, 0), skin(m, j + 1, 0), skin(m, j + 1, 0.34), skin(m, j, 0.34)); }
-  for (let i = 0; i < m; i++) quad(skin(i, 5, 0), skin(i, 5, 0.3), skin(i + 1, 5, 0.3), skin(i + 1, 5, 0));
-  const turf = new BufferGeometry(); turf.setAttribute("position", new Float32BufferAttribute(pos, 3)); turf.computeVertexNormals();
+  for (let i = 0; i < m; i++) quad(skin(i, last, 0), skin(i, last, 0.3), skin(i + 1, last, 0.3), skin(i + 1, last, 0));
+  const loose = new BufferGeometry(); loose.setAttribute("position", new Float32BufferAttribute(pos, 3));
+  const turf = mergeVertices(loose, 0.002); turf.computeVertexNormals(); // welded, so the dome is round
   const vents = [2.95, 3.9, 4.9, 5.9];
   k.add(turf, (x, y, z) => { const a = (Math.atan2(z, x) + Math.PI * 2) % (Math.PI * 2), burn = Math.min(...vents.map((v) => Math.hypot((a - v) * 2.9, (y - 0.9) * 0.6 - 0.12))); return y > 2.95 || burn < 0.42 ? 0x2b2622 : burn < 0.62 ? 0x4d3b2c : Math.sin(a * 13 + y * 5) > 0.2 ? 0x584430 : 0x665038; }, 0.03);
+  // Where it stops short of the wood, a thick broken rim of cut turf.
+  for (const a0 of [2.36, 0.8]) for (let i = 0, n1 = k.d === 0 ? 13 : 7; i < n1; i++) { const y = 0.1 + (i / (n1 - 1)) * 2.75, r = wide(y) - 0.02, a = a0 + k.roll(-0.05, 0.05) * (3 / r); k.at(Math.cos(a) * r, y, Math.sin(a) * r, { ry: -a + Math.PI / 2, rx: -0.1 - (y / 3) ** 2 * 1.1 }, () => { k.box(k.roll(0.4, 0.62), k.roll(0.26, 0.38), 0.4, 0, 0, 0, i % 2 ? P.earth : 0x7d6746, { b: 0.08, rz: k.roll(-0.2, 0.2) }); k.box(k.roll(0.4, 0.6), k.roll(0.24, 0.34), 0.13, 0, 0.02, 0.23, i % 3 ? P.moss : 0x86a34c, { b: 0.05, rz: k.roll(-0.2, 0.2) }); }); }
   // Sods bedded in it, and grass that took root in a few.
-  k.mid(() => { for (let i = 0; i < (k.d ? 24 : 70); i++) { const a = 2.45 + k.roll(0, 4.4), y = 0.15 + k.roll(0, 1) * 2.55, r = wide(y) - 0.1; k.ball(k.roll(0.3, 0.5), k.roll(0.2, 0.32), k.roll(0.24, 0.36), Math.cos(a) * r, y, Math.sin(a) * r, i % 4 ? [0x584430, 0x4d3b2a, 0x6b543a][i % 3]! : 0x3a2e24, { seg: 8 }); if (i % 6 === 0) for (let j = 0; j < 5; j++) { const b = a + (j - 2) * 0.05, q = wide(y) + 0.12; k.sheet([[Math.cos(b - 0.02) * q, y + 0.1, Math.sin(b - 0.02) * q], [Math.cos(b) * (q + 0.2), y + 0.5, Math.sin(b) * (q + 0.2)], [Math.cos(b + 0.02) * q, y + 0.1, Math.sin(b + 0.02) * q]], P.moss, 0.012); } } });
+  k.mid(() => { for (let i = 0; i < (k.d ? 12 : 30); i++) { const a = 2.45 + k.roll(0, 4.4), y = 0.15 + k.roll(0, 1) * 2.55, r = wide(y) - 0.17; k.ball(k.roll(0.3, 0.5), k.roll(0.2, 0.32), k.roll(0.24, 0.36), Math.cos(a) * r, y, Math.sin(a) * r, i % 4 ? [0x584430, 0x4d3b2a, 0x6b543a][i % 3]! : 0x3a2e24, { seg: 8 }); if (i % 6 === 0) for (let j = 0; j < 5; j++) { const b = a + (j - 2) * 0.05, q = wide(y) + 0.12; k.sheet([[Math.cos(b - 0.02) * q, y + 0.1, Math.sin(b - 0.02) * q], [Math.cos(b) * (q + 0.2), y + 0.5, Math.sin(b) * (q + 0.2)], [Math.cos(b + 0.02) * q, y + 0.1, Math.sin(b + 0.02) * q]], P.moss, 0.012); } } });
   // It burns: coals in the vents and between the billets, a glowing throat, smoke rolling off the top.
   for (const a of vents) k.lit(() => k.ball(0.17, 0.15, 0.17, Math.cos(a) * 3.28, 0.85, Math.sin(a) * 3.28, P.ember, { seg: 7 }), 1);
   for (const a of [0.8, 1.4, 2]) k.lit(() => k.ball(0.2, 0.3, 0.2, Math.cos(a) * 2.5, 0.5, Math.sin(a) * 2.5, P.ember, { seg: 6 }), 1);

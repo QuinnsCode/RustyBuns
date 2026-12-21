@@ -118,16 +118,17 @@ export function springboardStump(k: Kit) {
 
 /** A banana slug the length of your forearm. Its eyes go in first. */
 export function slug(k: Kit) {
-  const y0 = 0xe6bc34, spots = Array.from({ length: 8 }, (_, i) => [-0.27 + i * 0.065, (i % 2 ? 1 : -1) * k.roll(0.02, 0.055), k.roll(0.014, 0.026)] as const);
+  const y0 = 0xe6bc34, spots = Array.from({ length: 8 }, (_, i) => [-0.3 + i * 0.075, (i % 2 ? 1 : -1) * k.roll(0.02, 0.05), k.roll(0.02, 0.036)] as const);
   k.at(0, 0, 0, { s: 2.1 }, () => {
     const hide = (x: number, y: number, z: number) => {
       if (y < 0.014) return 0xb98a22; // the edge of its foot
       if (Math.hypot(x - 0.12, y - 0.1) < 0.014 && z > 0.03) return 0x2a2214; // it breathes on the right
-      if (y > 0.085 && spots.some(([sx, sz, r]) => Math.hypot(x - sx, z - sz) < r)) return 0x4c3c1c;
-      return y > 0.13 && x > 0.02 && x < 0.24 ? 0xf0cc50 : y < 0.045 ? 0xcf9f2a : y0;
+      if (y > 0.075 && (x < 0.03 || x > 0.24) && spots.some(([sx, sz, r]) => Math.hypot((x - sx) * 0.75, z - sz) < r * (1 + 0.3 * Math.sin(Math.atan2(z - sz, x - sx) * 3 + sx * 40)))) return 0x5c4820;
+      const m = Math.hypot((x - 0.13) / 0.125, z / 0.09); return y > 0.07 && m > 0.95 && m < 1.1 ? 0xb98a22 : y > 0.07 && m <= 0.95 ? 0xf0cc50 : y < 0.04 ? 0xcf9f2a : y0;
     };
-    k.flesh([{ a: [-0.46, 0.03, 0.07], b: [-0.26, 0.068, 0.02], r: 0.02, r1: 0.062 }, { a: [-0.26, 0.068, 0.02], b: [0.08, 0.078, -0.015], r: 0.062, r1: 0.07 }, { a: [0.08, 0.078, -0.015], b: [0.26, 0.078, 0.01], r: 0.07, r1: 0.06 }, { a: [0.26, 0.082, 0.01], b: [0.33, 0.076, 0.02], r: 0.06, r1: 0.05 }, { a: [0.07, 0.108, -0.01], b: [0.2, 0.1, 0], r: 0.069, r1: 0.062 },
-      { a: [-0.36, 0.016, 0.05], b: [0.3, 0.012, 0.01], r: 0.05, r1: 0.08, sy: 0.17 }], hide, 0.0115, 0.014);
+    const spine = [[-0.5, 0.018, 0.09, 0.008], [-0.38, 0.034, 0.05, 0.03], [-0.24, 0.05, 0.01, 0.048], [-0.08, 0.062, -0.015, 0.06], [0.1, 0.066, -0.01, 0.063], [0.24, 0.064, 0.01, 0.056], [0.34, 0.066, 0.025, 0.043]] as const;
+    k.flesh([...spine.slice(1).map((q, i) => { const p = spine[i]!; return { a: [p[0], p[1], p[2]] as V3, b: [q[0], q[1], q[2]] as V3, r: p[3], r1: q[3] }; }),
+      { a: [0.06, 0.094, -0.01], b: [0.2, 0.09, 0.003], r: 0.05, r1: 0.044, sz: 1.2 }, { a: [-0.42, 0.01, 0.06], b: [0.3, 0.01, 0.015], r: 0.045, r1: 0.078, sy: 0.14 }], hide, 0.0095, 0.011);
     for (const s of [1, -1]) {
       k.limb("head", [0.31, 0.09, s * 0.02], 0, () => { k.tube([[0.335, 0.1, s * 0.024], [0.365, 0.15, s * 0.04], [0.385, 0.185, s * 0.05]], [0.015, 0.0085, 0.0075], y0, { seg: 7 }); k.ball(0.0095, 0.0095, 0.0095, 0.388, 0.193, s * 0.051, 0x2a2214, { seg: 7 }); });
       k.limb("head", [0.33, 0.05, s * 0.02], 0, () => k.tube([[0.36, 0.06, s * 0.025], [0.41, 0.042, s * 0.04]], [0.012, 0.009], y0, { seg: 6 }));
