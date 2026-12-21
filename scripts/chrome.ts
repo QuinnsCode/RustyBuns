@@ -4,7 +4,7 @@
 import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { check, raw, rec } from "../packages/util/src/guard.ts";
+import { check, obj, opt, raw, rec, str } from "../packages/util/src/guard.ts";
 
 /** Just enough of the protocol to load a page, run a script and take a picture. */
 export class Cdp {
@@ -365,13 +365,30 @@ export function boundaryGlue(cwd: string): boolean {
   return true;
 }
 
+const StaticSite = obj({ assets: opt(obj({ directory: str(200) })), build: opt(obj({ command: str(2000) })) });
+/** Where vite serves from. A static app (no vite config, no index.html of its own: the playground, coffeelamp) is its
+ *  wrangler assets folder, and the scripts its pages load (public/menu.js...) are made by wrangler's build step on
+ *  `bun run dev` and aren't committed: that step runs first, or there's nothing to serve (#7917). */
+export function siteRoot(cwd: string): string {
+  const file = join(cwd, "wrangler.jsonc");
+  if (viteConfig(cwd) || existsSync(join(cwd, "index.html")) || !existsSync(file)) return cwd;
+  const site = check(StaticSite, Bun.JSONC.parse(readFileSync(file, "utf8")));
+  if (!site?.assets) return cwd;
+  if (site.build) {
+    const r = Bun.spawnSync(["sh", "-c", site.build.command], { cwd, stdout: "pipe", stderr: "pipe" });
+    if (r.exitCode !== 0) throw new Error(`wrangler's build step failed in ${cwd}:\n${r.stderr.toString().trim().split("\n").slice(-8).join("\n")}`);
+  }
+  return join(cwd, site.assets.directory);
+}
+
 /** The app's `vite` dev server on a free port; resolves once it answers. Runs vite on Node when the config needs it (`needsNode`) or `node` says so.
  *  freePort's port is only free when asked: something else can take it before vite binds it (Chrome starts alongside),
  *  so a port taken in between gets a new one, up to three tries (#7341). */
 export async function startVite(cwd: string, node = needsNode(cwd)): Promise<{ url: string; stop: () => void }> {
   boundaryGlue(cwd);
+  const root = siteRoot(cwd);
   for (let tries = 1; ; tries++) {
-    try { return await viteOn(cwd, node, await freePort()); }
+    try { return await viteOn(root, node, await freePort()); }
     catch (e) { if (tries >= 3 || !(e instanceof Error && e.message.includes("is already in use"))) throw e; }
   }
 }

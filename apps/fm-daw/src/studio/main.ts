@@ -1874,7 +1874,7 @@ const help = mountHelp({
 });
 settings = mountSettings({
   owner,
-  setup: () => ({ studio: here?.studio ?? pick, rig: def.outdoor ? roomRig(def).id : null, tops: project.tops ?? "subs", locked: !!status.locked }),
+  setup: () => ({ studio: here?.studio ?? pick, rig: def.outdoor ? roomRig(def).id : null, tops: project.tops ?? def.outdoor?.tops ?? "subs", locked: !!status.locked }),
   studios,
   pickStudio: (id) => void moveStudio(id),
   pickRig: (id) => { if (owner()) player.edit({ t: "rig", id }); },
