@@ -26,7 +26,7 @@ import { landMarks } from "./land-view.ts";
 import { highRoadsView } from "./highroad-view.ts";
 import { inReach, LINES as TOP_LINES, lipOf, nearTop, SLIDE_V, slideAt } from "./highroad.ts";
 import { alongRoad, ROADS, coldAt, fallsOf, ARCHES, inArch, landscape, lookoutNear, type Lookout, LOOKOUTS, GIANTS, LAKES, FORMS, rockOf } from "./landform.ts";
-import { FLORA, flora, grove, scatterFar, scatterFlora, scatterTurf, TREELINE, turfAt as grassCover, TURF } from "./flora.ts";
+import { clearSight, FLORA, flora, grove, scatterFar, scatterFlora, scatterTurf, TREELINE, turfAt as grassCover, TURF } from "./flora.ts";
 import { litter as litterOf, scatterLitter } from "./litter.ts";
 import { lifeView, type LifeEvent } from "./life.ts";
 import { trailLifeView } from "./trail-life-view.ts";
@@ -1939,12 +1939,13 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     stoodAt = l?.id ?? null;
   }
   /** Up on a lookout: the map clears for a mile round, and you are told which way the trail goes on. */
+  let topSaid = 0; // until when the Book's line at a top holds the toast
   let topped = 0; // the region whose high road you are at the top of
   const toldTops = new Set<number>();
   function atTop(dt: number, open: ReadonlySet<number>) {
     const r = hereRoad(), up = r && !isle && nearTop(r, me.x, me.z) && !fallV && youY - risenY(r.path[0]!.x, r.path[0]!.z) > 20 ? r : undefined, k = Math.min(hooks.cleared(me.region), SECTIONS - 1);
     highs.update(dt, me, open, up ? TRAILS.get(up.n)!.stones[k]! : null);
-    if (up && topped !== up.n && !titans.on) { overlook({ n: up.n, name: up.name, x: up.top.x, z: up.top.z }, toldTops.has(up.n) ? "" : `<p class="demand">${esc(TOP_LINES.get(up.n)!)}</p>`); toldTops.add(up.n); }
+    if (up && topped !== up.n && !titans.on) { overlook({ n: up.n, name: up.name, x: up.top.x, z: up.top.z }, toldTops.has(up.n) ? "" : `<p class="demand">${esc(TOP_LINES.get(up.n)!)}</p>`); if (!toldTops.has(up.n)) topSaid = performance.now() + 8000; toldTops.add(up.n); }
     if (up || !r || Math.hypot(me.x - r.top.x, me.z - r.top.z) > 40) topped = up?.n ?? 0;
   }
   function overlook(l: Pick<Lookout, "n" | "name" | "x" | "z">, says = "") {
@@ -2254,7 +2255,9 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
         f.update(at.x, (x, z) => footY(x, z, youY + 3), at.z, grounds.turn(at.x, at.z, at.yaw, !speed), dt);
       });
       if (keeper) keeper.b.update(keeper.x, Math.max(0, onFloor(keeper.x, keeper.z)), keeper.z, Math.PI / 2, dt);
-      plants.you.set(me.x, y + 1, me.z);
+      const gaze = titans.gaze;
+      if (gaze) plants.you.set(gaze.x, gaze.y, gaze.z); else plants.you.set(me.x, y + 1, me.z);
+      clearSight(gaze ? 16 : undefined);
       camV = snap ? speed : lerp(camV, speed, clamp(dt * CAM_EASE, 0, 1));
       // A tall phone screen sees less sideways: stand further back, higher (over the line-up behind you) and nearer your shoulder.
       const narrow = Math.sqrt(Math.min(1, camera.aspect)), at = camAt(camV);
@@ -2286,7 +2289,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       }
       camera.updateMatrixWorld();
       drawRoad(); drawTag(); nearPorts();
-      for (const t of places.update(dt, me, open, shot !== null)) toast(t);
+      for (const t of places.update(dt, me, open, shot !== null)) if (performance.now() > topSaid) toast(t);
       if (!shot) { const told = hooks.cases?.at(me.region, me.x, me.z, dark); if (told) toast(`${icon("footprints")}${esc(told)}`, readMs(told)); }
       lodgeFrame(); cityFrame();
       marks.update(me);
