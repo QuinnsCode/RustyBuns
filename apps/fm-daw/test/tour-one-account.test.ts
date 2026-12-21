@@ -35,10 +35,10 @@ test.skipIf(!hasChrome)("One account: the map of every door, one sign-in opens t
     await page(`(document.querySelector('[data-part="green-room"]').scrollIntoView({ block: "center" }), 0)`);
     const col = `document.querySelector('[data-part="green-room"] [data-figure-id="green-column"]')`;
     await until("the column", `${col}.dataset.figure === "on"`);
-    await page(`${col}.querySelector('.gc-screen button[aria-label="Open Amps & Pedals on the phone"]').click()`);
+    await page(`${col}.querySelector('.gc-screen button[aria-label="Open QPedals & QAmps on the phone"]').click()`);
     await until("the laptop following", `${col}.dataset.recent === "amps"`);
     expect(await page<string[]>(`[...${col}.querySelectorAll(".gc-screen")].map((s) => s.querySelector(".gc-sec:nth-of-type(2) button")?.getAttribute("aria-label") ?? "")`))
-      .toEqual(["Open Amps & Pedals on the phone", "Open Amps & Pedals on the laptop"]);
+      .toEqual(["Open QPedals & QAmps on the phone", "Open QPedals & QAmps on the laptop"]);
 
     expect(await page<string>(`document.querySelector("a[data-try]").getAttribute("href")`)).toBe("/door.html");
     expect(await page<number>("document.documentElement.scrollWidth - innerWidth")).toBe(0);

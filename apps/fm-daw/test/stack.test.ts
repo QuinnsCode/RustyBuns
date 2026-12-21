@@ -10,7 +10,8 @@ import { opNeeds } from "../src/grants.ts";
 import { withValue, type TrackPlugin } from "../src/plugin-track.ts";
 import { demoProject } from "../src/presets.ts";
 import { apply, decodeOp, sanitize, type Op, type Project } from "../src/project.ts";
-import { frontAmp, pageStack, type StackDevice } from "../src/stack.ts";
+import type { StackDevice } from "../src/stack.ts";
+import { frontRig, pageStack } from "../src/amp/stack-rig.ts";
 import { loadMsg } from "../src/ui/load.ts";
 import { bounceInserts } from "../src/ui/plugins.ts";
 import { StackPump, type StackDeps } from "../src/ui/stack-pump.ts";
@@ -52,7 +53,7 @@ test("a project saved before stacks: its amp and its effect are the stack, and i
 });
 
 test("an amp at the front is the audio thread's, the rest the page's; a page plugin's whole stack is the page's", () => {
-  const split = (p: Project) => ({ front: !!frontAmp(p.tracks[T]!), page: pageStack(p.tracks[T]!).map((d) => d.id) });
+  const split = (p: Project) => ({ front: !!frontRig(p.tracks[T]!), page: pageStack(p.tracks[T]!).map((d) => d.id) });
   expect(split(stacked(amp("a"), web("b"), amp("c")))).toEqual({ front: true, page: ["b", "c"] });
   expect(split(stacked(web("b"), amp("a")))).toEqual({ front: false, page: ["b", "a"] });
   expect(split(stacked(web("b", false), amp("a")))).toEqual({ front: true, page: ["b"] });

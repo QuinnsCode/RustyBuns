@@ -17,7 +17,7 @@ import { Ducks } from "./duck.ts";
 import { TAKE_RATE, TakeCapture, TakeDeck } from "../take.ts";
 import { SOUND_FRAMES, gridBeatAt } from "../clock.ts";
 import { AmpInserts } from "../amp/insert.ts";
-import type { TrackAmp } from "../amp/track-amp.ts";
+import type { AmpSettings } from "../amp/messages.ts";
 import { Mixer, RigReturn, shapeStage, trackId } from "../mixer.ts";
 import type { FromWorklet, ToWorklet } from "./messages.ts";
 import { clipCurve, dbGain, shaped } from "../studio/limiter.ts";
@@ -416,7 +416,7 @@ class FmProcessor extends AudioWorkletProcessor {
 
   /** What the player hears is late by the output and the EQ: a key played along lands where they heard it. */
   /** A track's amp, and its synth tapped out of the engine's sum to play through it. */
-  private setAmp(t: number, amp: TrackAmp | null) {
+  private setAmp(t: number, amp: AmpSettings | null) {
     this.amps.set(t, amp);
     this.engine.setTap(t, this.tapOf(t));
   }

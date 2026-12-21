@@ -348,6 +348,51 @@ body:has(.lesson-ask.lesson-float) .sesh { margin-bottom: calc(46 * var(--u, 1px
 .stack-load b { display: block; height: 100%; background: var(--warn); }
 .stack-load output { min-width: 4ch; font: 600 calc(.85 * var(--rem, 1rem)) var(--mono); text-align: right; }
 .stack-load.over b { background: var(--ok); }
+.stack-art { grid-column: 1 / -1; width: 100%; height: calc(74 * var(--u, 1px)); border-radius: calc(5 * var(--u, 1px)); background: var(--cell); }
+/* QPedals and QAmps in a window of their own (DeviceWindow.tsx) */
+.dev-win { width: min(100vw - calc(24 * var(--u, 1px)), calc(1280 * var(--u, 1px))); max-width: none; max-height: calc(100dvh - 24 * var(--u, 1px)); padding: calc(16 * var(--u, 1px)); border: 1px solid var(--edge); border-radius: calc(12 * var(--u, 1px)); background: var(--panel); color: var(--ink); overflow: auto; }
+.dev-win:focus { outline: none; }
+.dev-win::backdrop { background: var(--shade); }
+.dev-win header { display: flex; flex-wrap: wrap; align-items: center; gap: calc(10 * var(--u, 1px)); margin-bottom: calc(12 * var(--u, 1px)); }
+.dev-win header input { width: calc(170 * var(--u, 1px)); padding: calc(7 * var(--u, 1px)) calc(10 * var(--u, 1px)); border: 1px solid var(--edge); border-radius: calc(6 * var(--u, 1px)); background: var(--bg); }
+.dev-win h3 { font: 600 calc(1.05 * var(--rem, 1rem))/1.2 var(--silk); margin: 0; }
+.dev-win p { margin: 0; }
+.dev-win button.ghost { min-height: calc(38 * var(--u, 1px)); }
+.q-pedals, .q-amps { display: grid; gap: calc(12 * var(--u, 1px)); }
+.q-scroll { overflow-x: auto; border-radius: calc(10 * var(--u, 1px)); }
+.q-board, .q-stage { display: block; width: 100%; min-width: calc(740 * var(--u, 1px)); user-select: none; -webkit-user-select: none; touch-action: pan-x pan-y; }
+.q-board { background: #0b0c0e; }
+.q-stage { max-height: 52vh; }
+.q-under { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: calc(28 * var(--u, 1px)); }
+.q-under section { display: grid; align-content: start; gap: calc(10 * var(--u, 1px)); }
+.q-tools, .q-case { display: flex; flex-wrap: wrap; gap: calc(8 * var(--u, 1px)); }
+.q-case button { display: inline-flex; align-items: center; gap: calc(8 * var(--u, 1px)); }
+.q-case i { width: calc(14 * var(--u, 1px)); height: calc(20 * var(--u, 1px)); border-radius: calc(3 * var(--u, 1px)); }
+.q-inner { display: grid; gap: calc(8 * var(--u, 1px)); max-width: calc(320 * var(--u, 1px)); padding: calc(10 * var(--u, 1px)); border: 1px solid var(--edge); border-radius: calc(8 * var(--u, 1px)); background: var(--raised); }
+.q-inner.off .stack-name { opacity: .55; }
+/* the gear itself keeps its own colours on any scheme: it is a picture of metal, not of the page */
+:is(.q-board, .q-stage, .stack-art) text { fill: #fff; font-family: var(--silk); font-weight: 700; text-anchor: middle; pointer-events: none; }
+.q-board-rim { fill: #2a2f33; } .q-board-bed { fill: #17191b; }
+.q-box.picked { stroke: #fff; stroke-width: 4; }
+.q-led { fill: #3c1512; } .q-led.on { fill: #ff4b3a; }
+.q-dial { fill: #17191c; } .q-dial-hand { stroke: #fff; stroke-width: 3; stroke-linecap: round; }
+.q-foot-ring { fill: #8d9499; } .q-foot { fill: #b9bfc3; } .q-foot.on { fill: #f3f5f6; }
+.q-wire path { fill: none; stroke-linecap: round; }
+.q-wire-grab { stroke: transparent; stroke-width: 24; } .q-wire-dark { stroke: rgb(0 0 0 / .5); stroke-width: 11; } .q-wire-line { stroke: #7b8388; stroke-width: 6; }
+.q-wire.live .q-wire-line { stroke: var(--warn); }
+.q-board .q-wire { cursor: pointer; } .q-board .q-wire:hover .q-wire-line { stroke: #fff; }
+.q-wire-loose { fill: none; stroke: #fff; stroke-width: 6; stroke-dasharray: 4 10; stroke-linecap: round; pointer-events: none; }
+.q-board .q-ped { cursor: grab; touch-action: none; }
+.q-board .q-ped:focus-visible { outline: none; } .q-board .q-ped:focus-visible .q-box { stroke: var(--warn); stroke-width: 5; }
+.q-jack { cursor: crosshair; touch-action: none; }
+.q-jack-ring { fill: #0c0d0f; stroke: #c9ced1; stroke-width: 4; } .q-jack:hover .q-jack-ring { stroke: #fff; }
+.q-wall { fill: #3d2718; } .q-floor { fill: #4d4038; } .q-rug { fill: #74302a; }
+.q-amp-box { fill: #26221d; stroke: #5a5248; stroke-width: 3; }
+.q-cone { fill: #121212; stroke: #8d8477; stroke-width: 3; } .q-cap { fill: #3a352e; }
+.q-tube { fill: #ffb35c; } .q-plate { fill: #b98f3c; }
+:is(.q-stage, .stack-art) text.q-plate-text { fill: #201c18; } :is(.q-stage, .stack-art) text.name { text-anchor: start; }
+.q-mic { cursor: ew-resize; touch-action: none; } .q-mic-stand { stroke: #8d9499; stroke-width: 7; } .q-mic-head { fill: #e4e7e9; stroke: #15181a; stroke-width: 3; }
+@media (max-width: 760px) { .q-under { grid-template-columns: minmax(0, 1fr); } .q-stage { min-width: 0; height: calc(320 * var(--u, 1px)); } }
 @media (max-width: 760px) { .stack-tools button { height: calc(40 * var(--u, 1px)); } .stack-add { width: calc(40 * var(--u, 1px)); height: calc(40 * var(--u, 1px)); } }
 .fader { display: grid; grid-template-columns: calc(62 * var(--u, 1px)) 1fr calc(58 * var(--u, 1px)); align-items: center; gap: calc(6 * var(--u, 1px)); }
 .fader .silk { font-size: calc(.72 * var(--rem, 1rem)); }

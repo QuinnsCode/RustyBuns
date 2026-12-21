@@ -1,22 +1,29 @@
 // A track's stack: the devices its sound goes through, in order, as many as you like (a heavy stack is the machine's
-// problem, shown by its load, never a limit here). A device is one of Q Amp's heads or a web plugin (a Web Audio
-// Module). The project, the world and the page read it, so it imports no audio and no DOM.
+// problem, shown by its load, never a limit here). A device is a pedalboard (QPedals), an amp (QAmps, with boards of
+// its own in its effects loop) or a web plugin (a Web Audio Module). The project, the world and the page read it, so it
+// imports no audio and no DOM.
 //
-// An amp at the front plays on FM DAW's own audio thread (src/amp/insert.ts), so a guitar played live through it comes
-// no later than before; everything after it is a chain of audio nodes in the page (src/ui/stack-pump.ts).
-import { bool, check, obj, oneOf, str, type Guard, type Of } from "@rustybuns/util/guard";
+// How it plays is src/amp/stack-rig.ts: boards and an amp at the front are one rig on FM DAW's own audio thread
+// (src/amp/insert.ts), so a guitar played live through them comes no later than before; everything after is a chain of
+// audio nodes in the page (src/ui/stack-pump.ts).
+import { arr, bool, check, obj, oneOf, opt, str, type Guard, type Of } from "@rustybuns/util/guard";
+import { Board } from "./amp/pedals.ts";
 import { TrackAmp } from "./amp/track-amp.ts";
 import { TrackPlugin } from "./plugin-track.ts";
 
 const DEVICE_ID = str(40, { min: 1 });
-const AmpDevice = obj({ id: DEVICE_ID, on: bool(true), kind: oneOf(["amp"]), amp: TrackAmp });
+const PedalsDevice = obj({ id: DEVICE_ID, on: bool(true), kind: oneOf(["pedals"]), board: Board });
+export type PedalsDevice = Of<typeof PedalsDevice>;
+/** `inside`: boards in the amp's effects loop, after its gain and before its power tubes. */
+const AmpDevice = obj({ id: DEVICE_ID, on: bool(true), kind: oneOf(["amp"]), amp: TrackAmp, inside: opt(arr(PedalsDevice, Number.MAX_SAFE_INTEGER, { drop: true })) });
+export type AmpDevice = Of<typeof AmpDevice>;
 const WebDevice = obj({ id: DEVICE_ID, on: bool(true), kind: oneOf(["web"]), plugin: TrackPlugin });
 /** One thing in a track's stack. `on` false: it stays in its place and the sound passes it by. */
-export type StackDevice = Of<typeof AmpDevice> | Of<typeof WebDevice>;
-export const StackDevice: Guard<StackDevice> = (v) => check(AmpDevice, v) ?? WebDevice(v);
+export type StackDevice = PedalsDevice | AmpDevice | Of<typeof WebDevice>;
+export const StackDevice: Guard<StackDevice> = (v) => check(AmpDevice, v) ?? check(PedalsDevice, v) ?? WebDevice(v);
 
 /** What a track needs to have for this file. */
-interface Stacked { stack?: StackDevice[]; plugin?: TrackPlugin }
+export interface Stacked { stack?: StackDevice[]; plugin?: TrackPlugin }
 
 /**
  * A saved track's stack. One saved before stacks had an `amp` and an `insert` (a web effect, unheard under an amp):
@@ -41,25 +48,6 @@ export function withDevice(stack: readonly StackDevice[], d: StackDevice, at?: n
   const was = stack.findIndex((x) => x.id === d.id), rest = stack.filter((x) => x.id !== d.id);
   rest.splice(Math.min(rest.length, at ?? (was < 0 ? rest.length : was)), 0, d);
   return rest;
-}
-
-/**
- * The amp the audio thread plays itself: the first device that's on, when it is one. A web plugin's track has none
- * (its sound is in the page, so its whole stack is too).
- */
-export function frontAmp(t: Stacked): TrackAmp | null {
-  if (t.plugin?.web) return null;
-  const first = t.stack?.find((d) => d.on);
-  return first?.kind === "amp" ? first.amp : null;
-}
-
-/** The devices the page plays, in order: all but the front amp. None on a desktop plugin's track, whose sound isn't in the page. */
-export function pageStack(t: Stacked): StackDevice[] {
-  if (t.plugin && !t.plugin.web) return [];
-  const front = frontAmp(t), stack = t.stack ?? [];
-  if (!front) return stack;
-  const first = stack.findIndex((d) => d.on);
-  return stack.filter((_, i) => i !== first);
 }
 
 /** The first amp in the stack that's on: what a guitar plugged into this track plays through in the 3D studio. */

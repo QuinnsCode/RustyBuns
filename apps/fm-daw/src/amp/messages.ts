@@ -53,6 +53,8 @@ export interface AmpSettings {
   cable?: number;
   /** No amp: the pedal and the loop straight into a desk insert's return, at line level (no power stage, no cab). */
   direct?: boolean;
+  /** With `direct`: as loud out as in where nothing on the board changes it, as a board on a track wants (a desk's return hears volts). */
+  unity?: boolean;
 }
 
 /**

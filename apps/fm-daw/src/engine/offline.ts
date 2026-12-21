@@ -14,7 +14,7 @@ import { TakeDeck, clipsOf, deckClips } from "../take.ts";
 import { AmpInserts } from "../amp/insert.ts";
 import type { AmpSettings } from "../amp/messages.ts";
 import { faderGain, RigReturn, shapeStage, UNITY } from "../mixer.ts";
-import { frontAmp, pageStack } from "../stack.ts";
+import { frontRig, pageStack } from "../amp/stack-rig.ts";
 import { InsertReturns, sides } from "./insert-return.ts";
 import { Ducks } from "./duck.ts";
 
@@ -84,7 +84,7 @@ export function renderProject(engine: FmEngine, p: Project, sampleRate: number, 
     else { const b = fx?.back?.(t); if (b) rets.set(t, sides(b)); }
   }
   // a track whose stack already came back needs no amp of its own again
-  p.tracks.forEach((t, ti) => { if (!rets.has(ti)) amps.set(ti, frontAmp(t)); });
+  p.tracks.forEach((t, ti) => { if (!rets.has(ti)) amps.set(ti, frontRig(t)); });
   const blocks = new Map([...(fxTap?.keys() ?? []), ...rets.keys()].map((t) => [t, new Float32Array(128)]));
   const tapped = (t: number) => amps.has(t) || fxTap?.has(t) || rets.has(t);
   // the sidechain on what the engine doesn't play (clips, plugins): the track each ducks under is tapped, a copy

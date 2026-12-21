@@ -1,15 +1,13 @@
 // The page's side of the tracks' stacks (src/stack.ts): every device after an amp at the front is an audio node here,
-// an amp on Q Amp's own worklet or a web plugin (src/ui/wam.ts), joined in the stack's order between the engine's
+// a rig of pedals and an amp (src/amp/stack-rig.ts) on Q Amp's own worklet or a web plugin (src/ui/wam.ts), joined in the stack's order between the engine's
 // second output and its returns. A device still loading, off or stopped is passed by, so the rest plays on. There is
 // no limit on how many: each amp says its share of the audio thread, and the desk shows the sum.
 import { useSyncExternalStore } from "react";
 import { check, num, obj, oneOf, type Of } from "@rustybuns/util/guard";
 import type { AmpSettings, ToAmp } from "../amp/messages.ts";
-import type { TrackAmp } from "../amp/track-amp.ts";
-import { guitarSettings } from "../guitar.ts";
+import { pageStack, type Segment } from "../amp/stack-rig.ts";
 import type { ParamChange, PluginParam } from "../plugin-track.ts";
 import type { Project } from "../project.ts";
-import { pageStack, type StackDevice } from "../stack.ts";
 import type { AudioOut } from "./audio.ts";
 import type { WamRack } from "./wam.ts";
 
@@ -31,13 +29,11 @@ export interface StackDeps {
   onChanges(t: number, id: string, changes: ParamChange[]): void;
 }
 
-interface Run { t: number; id: string; key: string; slot: number; node: unknown; amp: AmpNode | null; settings: string; values: Map<number, number>; meter: AmpMeter | null }
+interface Run { t: number; id: string; ids: readonly string[]; key: string; slot: number; node: unknown; amp: AmpNode | null; settings: string; values: Map<number, number>; meter: AmpMeter | null }
 
 const nameOf = (t: number, id: string) => `${t}:${id}`;
-const keyOf = (d: StackDevice) => (d.kind === "amp" ? "amp" : `web:${d.plugin.path}#${d.plugin.index}`);
+const keyOf = (d: Segment) => (d.kind === "rig" ? "rig" : `web:${d.device.plugin.path}#${d.device.plugin.index}`);
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
-/** An amp's settings in a stack; off, it is bypassed, which costs next to nothing. */
-const settingsOf = (amp: TrackAmp, on: boolean): AmpSettings => ({ ...guitarSettings(amp), bypass: !on });
 
 export class StackPump {
   private runs = new Map<string, Run>();
@@ -77,15 +73,15 @@ export class StackPump {
     this.d.chain(t, runs.map((r) => r.node));
   }
 
-  private start(t: number, d: StackDevice) {
+  private start(t: number, d: Segment) {
     const name = nameOf(t, d.id), was = this.runs.get(name);
-    const run: Run = { t, id: d.id, key: keyOf(d), slot: ++this.nextSlot, node: null, amp: null, settings: "", values: new Map(), meter: null };
+    const run: Run = { t, id: d.id, ids: d.ids, key: keyOf(d), slot: ++this.nextSlot, node: null, amp: null, settings: "", values: new Map(), meter: null };
     this.runs.set(name, run);
     if (was) { this.join(t); this.shut(was); }
     const here = () => this.runs.get(name) === run;
     this.show(name, { params: [], error: null, starting: true, editor: false });
     const failed = (e: unknown) => { if (here()) this.show(name, { params: [], error: why(e), starting: false, editor: false }); };
-    if (d.kind === "amp") {
+    if (d.kind === "rig") {
       void this.d.amp((m) => { run.meter = m; }).then((amp) => {
         if (!here()) return amp.stop();
         run.amp = amp; run.node = amp.node;
@@ -93,8 +89,8 @@ export class StackPump {
       }).catch(failed);
       return;
     }
-    run.values = new Map(d.plugin.values.map((x) => [x.id, x.v]));
-    void this.d.web.start(run.slot, d.plugin).then((w) => {
+    run.values = new Map(d.device.plugin.values.map((x) => [x.id, x.v]));
+    void this.d.web.start(run.slot, d.device.plugin).then((w) => {
       if (!here()) return this.d.web.stop(run.slot);
       if ("error" in w) return this.show(name, { params: [], error: w.error, starting: false, editor: false, ...(w.site ? { site: w.site } : {}) });
       run.node = this.d.web.node(run.slot);
@@ -105,24 +101,25 @@ export class StackPump {
   /** `run` plays: what moved while it loaded is sent on, and it takes its place. */
   private ready(run: Run, s: DeviceShown) {
     this.show(nameOf(run.t, run.id), s);
-    const d = this.device(run.t, run.id);
+    const d = this.segment(run.t, run.id);
     if (d) this.turn(run, d);
     this.join(run.t);
   }
 
-  private device(t: number, id: string) { return this.project?.tracks[t]?.stack?.find((d) => d.id === id); }
+  private segment(t: number, id: string) { const track = this.project?.tracks[t]; return track && pageStack(track).find((d) => d.id === id); }
 
   /** What changed on a running device, sent on. */
-  private turn(run: Run, d: StackDevice) {
-    if (d.kind === "amp") {
+  private turn(run: Run, d: Segment) {
+    run.ids = d.ids;
+    if (d.kind === "rig") {
       if (!run.amp) return;
-      const s = settingsOf(d.amp, d.on), as = JSON.stringify(s);
-      if (as !== run.settings) { run.settings = as; run.amp.turn(s); }
+      const as = JSON.stringify(d.settings);
+      if (as !== run.settings) { run.settings = as; run.amp.turn(d.settings); }
       return;
     }
     if (!run.node) return;
     const name = nameOf(run.t, run.id);
-    for (const { id, v } of d.plugin.values) {
+    for (const { id, v } of d.device.plugin.values) {
       if (run.values.get(id) === v) continue;
       run.values.set(id, v);
       this.d.web.param(run.slot, id, v);
@@ -131,7 +128,7 @@ export class StackPump {
     }
   }
 
-  private shut(r: Run) { r.meter = null; if (r.amp) r.amp.stop(); else if (r.key !== "amp") this.d.web.stop(r.slot); }
+  private shut(r: Run) { r.meter = null; if (r.amp) r.amp.stop(); else if (r.key !== "rig") this.d.web.stop(r.slot); }
 
   /** This player says the site a plugin comes from may run code here: every one waiting on that site loads. */
   trust(t: number, id: string) {
@@ -139,7 +136,7 @@ export class StackPump {
     if (!site) return;
     this.d.web.trust(site);
     for (const [name, r] of [...this.runs]) {
-      const d = this.shown.get(name)?.site === site ? this.device(r.t, r.id) : undefined;
+      const d = this.shown.get(name)?.site === site ? this.segment(r.t, r.id) : undefined;
       if (d) this.start(r.t, d);
     }
   }
@@ -164,7 +161,7 @@ export class StackPump {
 
   /** What's joined on track `t` now, by device id in order (a probe's look at what really plays). */
   joined(t: number): string[] {
-    const by = new Map([...this.runs.values()].map((r) => [String(r.slot), r.id]));
+    const by = new Map([...this.runs.values()].map((r) => [String(r.slot), r.ids]));
     return (this.wired.get(t) ?? "").split(",").flatMap((s) => by.get(s) ?? []);
   }
 
@@ -175,7 +172,11 @@ export class StackPump {
     for (const f of this.subs) f();
   }
   get state(): ReadonlyMap<string, DeviceShown> { return this.shown; }
-  of(t: number, id: string): DeviceShown | undefined { return this.shown.get(nameOf(t, id)); }
+  /** A device's state; a pedalboard played with an amp has that amp's. */
+  of(t: number, id: string): DeviceShown | undefined {
+    const run = [...this.runs.values()].find((r) => r.t === t && r.ids.includes(id));
+    return this.shown.get(nameOf(t, run?.id ?? id));
+  }
   subscribe = (f: () => void) => { this.subs.add(f); return () => { this.subs.delete(f); }; };
 }
 

@@ -103,14 +103,14 @@ export const inputTrack = (input: Input, p: Project, seatTrack: number): number 
 export const echoOf = (input: Input): boolean => input === "mic";
 
 /**
- * Q Amp's settings for a track's amp: no pedal, the mic where the page starts it, no hiss while the track is quiet.
+ * Q Amp's settings for a track's amp: no pedal, its cab and mic, no hiss while the track is quiet.
  * A track's Amp insert plays its take through it (src/amp/insert.ts) and the jam room a guitar plugged into that
  * track; with no amp, the dry input straight through. It lives here because the jam page doesn't load the circuits.
  */
 export function guitarSettings(a: TrackAmp | undefined): AmpSettings {
-  const { amp, gain, bass, mid, treble, master, rate, depth } = a ?? TrackAmp({});
+  const { amp, gain, bass, mid, treble, master, rate, depth, cab, mic } = a ?? TrackAmp({});
   return {
-    amp, pedal: null, drive: 0, swaps: {}, mic: DEFAULT_MIC, bypass: !a, oversample: INSERT_OVERSAMPLE,
+    amp, pedal: null, drive: 0, swaps: {}, mic: { ...DEFAULT_MIC, box: cab, at: mic / 10 }, bypass: !a, oversample: INSERT_OVERSAMPLE,
     knobs: { gain, bass, mid, treble, master, rate, depth, noise: 0 },
   };
 }

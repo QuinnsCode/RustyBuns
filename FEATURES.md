@@ -1277,6 +1277,21 @@ Every QDAW track has a **Stack**: amps and effects in a row, in any order, with 
 
 </details>
 
+### QPedals and QAmps: your pedalboard and your amp, on any track
+
+**QPedals** is a pedalboard you lay out yourself. Drag the pedals where you want them and run cables from jack to jack, in any order. **QAmps** is an amp head, a speaker cab and a microphone you slide across the speaker. Stack as many as you like on a QDAW track: pedals before the amp, inside it, or after it. Every pedal and amp is a real circuit being solved while you play.
+
+<details><summary>More</summary>
+
+- 19 pedals: fuzz, drive, compressor, wah, chorus, tape echo, spring reverb and more. Click a pedal for its knobs, or its footswitch to turn it off.
+- Pedals next to an amp are wired straight into it, so a boost really does push the amp harder.
+- Save a pedalboard or an amp by name and put it on another track. Saved setups stay in this browser for now.
+- **QPedals & QAmps** on the front door opens it. Q Amp's own page is still there for the lessons.
+- Not yet: the 3D studio plays the first amp without its pedals.
+- Built in `apps/fm-daw/src/amp/pedals.ts`, `src/amp/stack-rig.ts`, `src/ui/PedalsWindow.tsx` and `src/ui/AmpWindow.tsx`; the journey test is `apps/fm-daw/test/qpedals-journey.test.ts`.
+
+</details>
+
 ### QDAW: Perform, in three layers
 
 Perform plays many tracks at once, and each control sits where it acts. On top, one stutter for the whole song, with its V B N M keys printed. Then a card per track: a pad labelled Wobble (up) and Bright (across), four studio knobs with their values, and a stutter for that track alone. At the bottom, a strip named for the selected track: a spring bend wheel, the wobble rate, the moves Rec kept and MIDI learn.

@@ -1,6 +1,6 @@
 // What the audio thread needs to mirror a project: the DAW and the jam room (src/studio/) both send it.
 import { audible, loopBeats, voiceless, type Project } from "../project.ts";
-import { frontAmp } from "../stack.ts";
+import { frontRig } from "../amp/stack-rig.ts";
 import { flatEq } from "../engine/eq.ts";
 import type { ToWorklet } from "../engine/messages.ts";
 import type { AmpSettings } from "../amp/messages.ts";
@@ -11,7 +11,7 @@ export function loadMsg(p: Project): ToWorklet {
   return {
     t: "load", params: p.tracks.flatMap((t) => t.params), notes: p.tracks.map((t) => t.notes), auto: p.tracks.map((t) => t.auto ?? []),
     bpm: p.bpm, swing: p.swing, loopBeats: loopBeats(p), audible: audible(p), space: p.space, squash: p.squash, warmth: p.warmth ?? 0, eq: p.eq, eqAuto: p.eqAuto ?? [], eqLinear: !!p.eqLinear,
-    trackEq: p.tracks.map((t) => t.eq ?? flatEq()), amps: p.tracks.map(frontAmp), plugins: p.tracks.map((t) => !!t.plugin), voiceless: voiceless(p),
+    trackEq: p.tracks.map((t) => t.eq ?? flatEq()), amps: p.tracks.map(frontRig), plugins: p.tracks.map((t) => !!t.plugin), voiceless: voiceless(p),
   };
 }
 
