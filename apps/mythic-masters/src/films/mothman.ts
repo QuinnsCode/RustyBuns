@@ -78,9 +78,9 @@ export function set(env: THREE.Texture | null, low: boolean) {
       { cam: (u) => ({ from: [-1.5, 0.35, 5], at: mix([0.7, 2.2, 0], [0.7, 4.4, 0], u), fov: 56 }), act: (u, s, dt) => {
         kit.lit([0, 1, 0], 9); mist(s); const y = 4 * over(u, 0.1, 1.2) ** 1.5; you.at([0.8, y, 0], -Math.PI / 2, "look", s * 2, -0.15); moth.at([0.8, y + 0.5, 0], -Math.PI / 2, s, dt, { fly: true }); stare(1, 0.34, -0.2);
       } },
-      { cam: (u) => ({ from: mix([2.6, DECK + 0.75, 1.75], [3, DECK + 0.9, 1.8], u), at: mix([-0.2, DECK + 1.9, -2], [-0.9, DECK + 2.6, -4], u), fov: 50 }), act: (u, s, dt) => {
-        kit.lit([0, DECK, 0], 11); bridge.on(); river(s); you.at([0.2, DECK, 0], -Math.PI * 0.75, "look", 0.8 + s); bulb.power(1);
-        const p = mix([-2, DECK + 1.9, -8], [-14, DECK + 40, -100], over(s, 0, 4.1)); moth.at(p, -Math.PI / 2 - 0.15, s, dt, { fly: true }); dark();
+      { cam: (u) => ({ from: mix([2.6, DECK + 0.75, 1.75], [3, DECK + 0.9, 1.8], u), at: mix([1.05, DECK + 1.9, -2], [0.5, DECK + 2.6, -4], u), fov: 50 }), act: (u, s, dt) => {
+        kit.lit([0, DECK, 0], 11); bridge.on(); river(s); you.at([0.9, DECK, -1.1], -Math.PI * 0.6, "look", 0.8 + s); bulb.power(1);
+        const p = mix([0.5, DECK + 1.9, -8], [-14, DECK + 40, -100], over(s, 0, 4.1)); moth.at(p, -Math.PI / 2 - 0.15, s, dt, { fly: true }); dark();
       } },
     ],
   };

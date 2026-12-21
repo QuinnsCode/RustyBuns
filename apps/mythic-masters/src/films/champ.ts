@@ -21,8 +21,8 @@ export function set(env: THREE.Texture | null, low: boolean) {
   // the dock, its lamp, a boat tied to it
   const wood = 0x7d6a56; for (let i = 0; i < 26; i++) kit.add(box(1.7, 0.07, 0.28, i % 3 ? wood : 0x6d5b49, [Math.sin(i * 5) * 0.02, 0.56, 2.4 - i * 0.32]));
   for (let i = 0; i < 5; i++) for (const x of [-0.92, 0.92]) kit.add(post(0.09, 1.75 + (i % 2) * 0.15, 0x54473a, [x, -0.8, 2 - i * 1.95]));
-  const pole = kit.add(group(post(0.05, 1.7, 0x54473a, [0, 0, 0]), box(0.44, 0.05, 0.05, 0x54473a, [0.18, 1.66, 0])), [0.92, 0.9, -2.9]); void pole;
-  const lamp = kit.lamp(0xffc070, 9, 9, 0.6); lamp.position.set(1.28, 2.4, -2.9);
+  const pole = kit.add(group(post(0.05, 1.7, 0x54473a, [0, 0, 0]), box(0.44, 0.05, 0.05, 0x54473a, [0.18, 1.66, 0])), [0.92, 0.9, -3.85]); void pole;
+  const lamp = kit.lamp(0xffc070, 9, 9, 0.6); lamp.position.set(1.28, 2.4, -3.85);
   const hull = () => { const g = new THREE.SphereGeometry(1, 20, 10, 0, 6.3, 1.57, 1.57).scale(1.55, 0.55, 0.62), shell = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0xa8432e, roughness: 0.7, side: THREE.DoubleSide })); shell.castShadow = true; const rim = solid(new THREE.TorusGeometry(1, 0.045, 6, 28).rotateX(Math.PI / 2).scale(1.55, 1, 0.62), 0xe6ddc8); return group(shell, rim, box(0.28, 0.05, 1.1, 0xc9b189, [-0.35, -0.12, 0]), box(0.28, 0.05, 0.98, 0xc9b189, [0.6, -0.12, 0])); };
   const boat = kit.prop(hull());
   // the lighthouse across the bay, so you can tell how big the rest is
@@ -52,10 +52,10 @@ export function set(env: THREE.Texture | null, low: boolean) {
         const knock = Math.max(0, Math.sin((s - 0.25) * 3.9)) * (s < 1.7 ? 1 : 0); boat.on([-1.95 + 0.2 * knock, 0.1 + 0.03 * knock, -3.4], 1.3 - 0.06 * knock); boat.rotation.x = 0.07 * knock; } },
       { cam: (u) => ({ from: mix([0.9, 8.4, -2.4], [0.9, 9.4, -2.6], u), at: [0.5, 0, -5.4], fov: 52 }), act: (u, s) => {
         depth(0.86); kit.lit([0, 0, -4], 9); you.at(END, -Math.PI / 2 - 0.4, "look", 1 + s); boat.on([-1.95, 0.1, -3.4], 1.3); shadow.on([lerp(17, -9, u), 0.012, lerp(-9.2, -6.9, u)], 0.09 + 0.08 * Math.sin(s * 1.6)); shadow.material.opacity = 0.95; } },
-      { cam: (u, s) => ({ from: mix([1.75, 1.75, 1.3], [1.6, 1.55, 0.8], u), at: mix([-0.6, 1.7, -10], [-1, 3, -12], over(s, 0.2, 1.6)), fov: 50 }), act: (u, s, dt) => {
-        depth(0.3); kit.lit([0, 3, -9], 14); spray(8.8 + s); ripple([-1.5, 0, -13], s - 0.1, 11); you.at(mix(END, [0, 0.62, -4.7], over(s, 1.7, 2.4)), -Math.PI / 2, s > 1.7 && s < 2.4 ? "walk" : "idle", s); boat.on([-1.95, 0.12 + 0.12 * Math.sin(s * 4) * over(s, 0.4, 1), -3.4], 1.3); boat.rotation.x = 0.12 * Math.sin(s * 4 + 1) * over(s, 0.4, 1);
+      { cam: (u, s) => ({ from: mix([0.45, 1.75, 1.3], [0.35, 1.55, 0.8], u), at: mix([-0.4, 1.7, -10], [-0.8, 3, -12], over(s, 0.2, 1.6)), fov: 50 }), act: (u, s, dt) => {
+        depth(0.3); kit.lit([0, 3, -9], 14); spray(8.8 + s); ripple([-1.5, 0, -13], s - 0.1, 11); you.at(mix([0.55, END[1], END[2]], [0.55, END[1], -4.7], over(s, 1.7, 2.4)), -Math.PI / 2, s > 1.7 && s < 2.4 ? "walk" : "idle", s); boat.on([-1.95, 0.12 + 0.12 * Math.sin(s * 4) * over(s, 0.4, 1), -3.4], 1.3); boat.rotation.x = 0.12 * Math.sin(s * 4 + 1) * over(s, 0.4, 1);
         // up, and up, side on, so the rest of it comes up past the far side of the dock; and then it looks down
-        champ.at([0, lerp(-high * 1.05, -high * 0.12, over(s, 0, 1.7)) + 0.08 * Math.sin(s * 2), -14], Math.PI - 0.45, s, dt, { look: s > 1.4 ? [0, 1.6, -5] : [2, 9, 6], pitch: 0.12 - 0.3 * over(s, 1.8, 2.8) });
+        champ.at([0.7, lerp(-high * 1.05, -high * 0.12, over(s, 0, 1.7)) + 0.08 * Math.sin(s * 2), -14], Math.PI - 0.45, s, dt, { look: s > 1.4 ? [0, 1.6, -5] : [2, 9, 6], pitch: 0.12 - 0.3 * over(s, 1.8, 2.8) });
       } },
     ],
     bind: [

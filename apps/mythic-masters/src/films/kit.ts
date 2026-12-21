@@ -60,8 +60,8 @@ export interface Doing {
   pitch?: number; roll?: number;
   /** Where its head looks. */
   look?: P;
-  /** Holding its arms out in front, bent, with something across them. */
-  cradle?: boolean;
+  /** Holding its arms out in front, bent, with something across them: 0 hanging, 1 held. */
+  cradle?: number;
   /** Drawn into a point: 0 its own size where it stands, 1 gone into it. */
   into?: { p: P; k: number };
 }
@@ -235,7 +235,7 @@ export function gable(w: number, d: number, h: number, color: number) {
   return group(...[-1, 1].map((s) => { const m = box(w, 0.18, l, color, [0, h / 2 - 0.05, (s * d) / 4 + s * 0.08]); m.rotation.x = s * a; return m; }));
 }
 
-const UP = new THREE.Vector3(0, 1, 0);
+const UP = new THREE.Vector3(0, 1, 0), STILL = new THREE.Quaternion();
 /** The corner nearest the middle of the eye on each side of an eye skin. */
 function eyesOn(skin: THREE.SkinnedMesh) {
   const at = skin.geometry.getAttribute("position"), v = new THREE.Vector3(), mid = [-1, 1].map(() => ({ p: new THREE.Vector3(), n: 0 })), all = Array.from({ length: at.count }, (_, i) => i);
@@ -305,7 +305,7 @@ export class Actor {
       // a frame off the ground puts every foot back under the body after a cut
       if (jumped && !o.fly) { f.onGround = false; body.update(f, 1 / 60, s * 60, look); f.onGround = true; }
       body.update(f, dt, s * 60, look);
-      if (o.cradle) this.cradle(yaw);
+      if (o.cradle) this.cradle(yaw, o.cradle);
     }
     // a lean turns the whole body about its feet
     if (o.pitch || o.roll) {
@@ -325,14 +325,14 @@ export class Actor {
     const all = this.arms.map(({ joints }) => this.bones[joints.at(-1)!]!.getWorldPosition(new THREE.Vector3())), mid = all.reduce((a, v) => a.add(v), new THREE.Vector3()).divideScalar(all.length || 1);
     return [mid.x, mid.y, mid.z];
   }
-  private cradle(yaw: number) {
+  private cradle(yaw: number, k: number) {
     const here = new THREE.Vector3(), next = new THREE.Vector3(), way = new THREE.Vector3(), turn = new THREE.Quaternion(), up = new THREE.Quaternion(), face = new THREE.Quaternion().setFromAxisAngle(UP, -yaw);
     for (const { joints, side } of this.arms) for (let i = 0; i + 1 < joints.length; i++) {
       const bone = this.bones[joints[i]!]!, [ahead, high, out] = CRADLE[Math.min(i, CRADLE.length - 1)]!;
       this.bones[joints[0]!]!.updateWorldMatrix(true, true);
       this.bones[joints[i + 1]!]!.getWorldPosition(next).sub(bone.getWorldPosition(here)).normalize();
       turn.setFromUnitVectors(next, way.set(ahead, high, out * side).normalize().applyQuaternion(face));
-      // the turn is the world's: put it in the frame the bone hangs in
+      turn.slerp(STILL, 1 - k); // the turn is the world's: put it in the frame the bone hangs in
       bone.parent!.getWorldQuaternion(up); bone.quaternion.premultiply(up.clone().invert().multiply(turn).multiply(up));
     }
   }
