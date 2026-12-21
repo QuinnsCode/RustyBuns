@@ -119,6 +119,17 @@ button.go { background: var(--hot); color: #1b1408; border-color: transparent; f
 .world-hud .dread { position: fixed; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, transparent 25%, rgba(45, 0, 0, 0.7) 60%, rgba(5, 0, 0, 0.98) 100%); animation: dread-beat 0.9s ease-in-out infinite; }
 @keyframes dread-beat { 0%, 100% { filter: brightness(1); } 15% { filter: brightness(1.6); } }
 @media (prefers-reduced-motion: reduce) { .world-hud .dread { animation: none; } }
+/* A titan is hunting (src/world/titan-view.ts): whether it sees you, how far off it is and which way. */
+.titan-eye { position: fixed; left: 50%; bottom: calc(28px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 8px; width: max-content; padding: 8px 14px; background: #3a0d0a; color: #ffe3d6; border: 1px solid #c8412e; border-radius: 8px; pointer-events: none; }
+.titan-eye.calm { background: #14261c; color: #d6f0dc; border-color: #4f8a62; }
+.titan-eye[hidden], .titan-soul[hidden] { display: none; }
+.titan-eye svg { width: 18px; height: 18px; display: block; }
+.titan-eye span { min-width: 48px; text-align: right; font-variant-numeric: tabular-nums; }
+/* It took you: the light goes, and the Book has hold of your soul. */
+.titan-soul { --k: 0; position: fixed; inset: 0; z-index: 3; display: grid; place-items: center; padding: 24px; background: #0b1016; opacity: var(--k); }
+.titan-soul .paper { max-width: 460px; padding: 22px 28px; border-radius: 4px; font-size: 24px; text-align: center; }
+.titan-soul .paper p { margin: 0; }
+@media (max-width: 600px) { .titan-eye { bottom: auto; top: calc(200px + env(safe-area-inset-top)); } }
 .world-hud .toast { position: absolute; z-index: 1; left: 50%; top: 30%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; width: max-content; max-width: calc(100% - 32px); }
 /* Over the mist of the closed piece you face: its name, and what opens the road. */
 .world-hud .road { position: absolute; transform: translate(-50%, -100%); display: grid; justify-items: center; gap: 2px; text-align: center; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; width: max-content; max-width: min(260px, calc(100% - 32px)); font-size: 12px; }

@@ -155,6 +155,8 @@ export function lifeView(group: THREE.Group, w: World) {
     }),
     /** Flocks a friend saw land somewhere new. */
     roosted(list: readonly { id: string; x: number; z: number }[]) { for (const r of list) if (!flown.has(r.id)) roost.set(r.id, { x: r.x, z: r.z }); },
+    /** Every flock near goes up at once, away from `me`: something is coming (titans.ts). */
+    flushAll(me: { x: number; z: number }) { for (const f of lastFlocks) if (!flown.has(f.id)) { flown.set(f.id, { at: clock, heading: flushHeading(f, me) }); flushed = true; } },
     /** A friend flushed that flock or picked that patch: here too. */
     hear(e: LifeEvent, at = clock) { if (e.k === "pick") picked.set(e.id, at); else if (!flown.has(e.id)) flown.set(e.id, { at, heading: e.h }); },
   };

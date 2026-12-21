@@ -99,6 +99,7 @@ import { ledgerOf, type Ledger } from "./factions/ledger.ts";
 import { jumpTo, stepOf } from "./factions/jump.ts";
 import { close as closeHunt, HUNTS, huntOf, isleHunts, stageOf, take, CLUES } from "./world/hunts.ts";
 import { FORAGE_MEND } from "./world/nature.ts";
+import { TITANS, WORDS } from "./world/titans.ts";
 import { Online, roomCode, uid } from "./net/online.ts";
 import { COOP_MS, HURT_FULL } from "./net/party.ts";
 import { COLOURS, css as hueCss, firstColour, wornColour } from "./world/hues.ts";
@@ -705,7 +706,7 @@ function faceUp(round = "") {
 /** How many different creatures the totem holds: the intros get louder with it (src/casefile.ts). */
 const boundCount = (j: Journey) => new Set([...j.party, ...j.journal, ...(j.released ?? [])].map((mm) => mm.id)).size;
 /** Where you sat down at a campfire last: the Compendium's resting ones are in reach while you stay by it (#3031). */
-let fireAt: { x: number; z: number } | null = null;
+let fireAt: { x: number; z: number } | null = null, restedAt: string | null = null;
 const FIRE_NEAR = 15;
 const atFire = () => { if (!fireAt) return false; const h = world.here(); return Math.hypot(h.x - fireAt.x, h.z - fireAt.z) < FIRE_NEAR; };
 /** The intro's subject: creature `id` met in `region`. */
@@ -759,7 +760,7 @@ const world = worldView(scene, camera, {
   arrived: (g, fresh) => {
     if (journey?.factions && arrivedFactions(journey, g.n)) saveJourney(); // the factions stop at the Ozarks
     if (fresh) chat.mark("arrival");
-    if (fresh && worldUp && world.shown && journey) director.play(memories.mark(arrival(g.n, world.here(), world.vista()), { id: `arrival:${g.n}`, scene: "arrival", title: `Arriving in ${g.name}`, args: { n: g.n } })); },
+    if (fresh && worldUp && world.shown && journey && !world.hunted) director.play(memories.mark(arrival(g.n, world.here(), world.vista()), { id: `arrival:${g.n}`, scene: "arrival", title: `Arriving in ${g.name}`, args: { n: g.n } })); },
   places: {
     log: () => journey,
     // A tape plays where it lies, once, and the journal keeps it. A fire is where you rest: lit the first time, saved every time.
@@ -794,7 +795,7 @@ const world = worldView(scene, camera, {
       }
       const fresh = lightFire(journey, p), mended = heal(journey); saveJourney();
       cue("fire");
-      fireAt = world.here();
+      fireAt = world.here(); restedAt = p.id;
       if (CAMPS.has(p.id)) sitAtCamp(p.id);
       else if (fresh) {
         // An island's fire is the island's (its pack id is the Book's region), not the port region the boat left from.
@@ -817,8 +818,20 @@ const world = worldView(scene, camera, {
     travelled: (p) => { if (sitAtCamp(p.id)) return p.name; },
     sign: (h) => { saveJourney(); const s = journey && stageOf(journey, h.id); if (s != null) online?.hunt(h.id, s); },
   },
+  // A titan (src/world/titans.ts): never in the first section of a new journey, nor over a scene. Living through one
+  // writes its page; being taken costs you nothing but the Book's good opinion.
+  titans: {
+    ready: () => !!journey && Object.values(journey.cleared).some((k) => k > 0) && !director.beat && !m,
+    shake: () => looks.shake,
+    fire: () => (journey && restedAt && journey.fires.includes(restedAt) ? restedAt : journey?.fires.at(-1) ?? null),
+    over: (id, how) => {
+      const words = WORDS[id], was = journey?.titans?.[id] ?? { lived: 0, taken: 0 }, line = words[how][was[how] % words[how].length]!;
+      if (journey) { (journey.titans ??= {})[id] = { ...was, [how]: was[how] + 1 }; saveJourney(); }
+      return `<p class="demand">${hand(line, how === "taken")}</p>${how === "lived" && !was.lived ? `<p class="dim">${icon("book-open")} A new page: ${esc(words.name)}</p>` : ""}`;
+    },
+  },
   section: (g, k) => {
-    if (!journey) return; // a new game's Tape 1 has the pines to itself
+    if (!journey || world.hunted) return; // a new game's Tape 1 has the pines to itself, and nothing talks over a titan
     const key = `${g.n}:${k}`;
     if (!talked.has(key) && director.play(trail(g.id, k))) talked.add(key);
     // the Book's monologue for the region's mythic (#3279), else its trail's-end line
@@ -1192,7 +1205,7 @@ function stepRivals(now: number) {
     ]);
   }
   rivals.update(figures, now / 1000, p);
-  if (sheet || talking || director.beat) return;
+  if (sheet || talking || director.beat || world.hunted) return;
   const up = walkedUp(p, figures, rivalsReached)[0];
   if (up?.stage) faceStage(up.stage); else if (up?.post) facePost(up.post);
 }
@@ -1200,7 +1213,7 @@ function stepRivals(now: number) {
 /** Opens the next queued moment when nothing else has the screen. */
 function nextTalk() {
   // the ink tearing free stops the fight itself; everything else waits for the fight to end
-  if (talking || !talks.length || director.beat || (m && !m.over && talks[0]!.talk.beat !== "bind-fail")) return;
+  if (talking || !talks.length || director.beat || world.shown && world.hunted || (m && !m.over && talks[0]!.talk.beat !== "bind-fail")) return;
   talking = { m: talks.shift()!, said: null, page: 0 }; keys.clear(); drawTalk();
   readers?.opened();
 }
@@ -1453,6 +1466,11 @@ function drawJournal(edit = true) {
       r.map(side).join("") + (book.length && book.length < FACTIONS.length ? `<p class="unwalked">${FACTIONS.length - book.length === 1 ? "One more has" : "Two more have"} not shown themselves yet.</p>` : "") + societyTokens(tokensOf(j)) + `<i class="vignette rest" aria-hidden="true">${emblem("factions")}</i>`);
   } else {
     const reel = (p: Poi) => { const t = tapeOf(p); return `<li><b>${esc(t.title)}</b> ${esc(t.lines.join(" "))}</li>`; };
+    /** The titans you lived through in region n: too big to bind, so a page is all the Book gets. */
+    const titanPages = (jj: Journey, n: number) => {
+      const met = TITANS.filter((t) => t.region === n && (jj.titans?.[t.id]?.lived ?? 0) > 0);
+      return met.length ? `<p class="dim">Too big to bind</p><ol class="pages">${met.map((t) => { const s = jj.titans![t.id]!; return `<li><b>${esc(WORDS[t.id].name)}</b> ${esc(WORDS[t.id].page)}${s.taken ? ` It has had you ${s.taken === 1 ? "once" : `${s.taken} times`}.` : ""}</li>`; }).join("")}</ol>` : "";
+    };
     // a pack's island (src/packs.ts): its tapes found there, under its name, once you've found one
     const isles = PACKS.map((pk) => ({ pk, reels: isleTapesFound(j, pk) })).filter((i) => i.reels.length)
       .map(({ pk, reels }) => `<h3>${esc(pk.name)}</h3><p class="dim">Found tapes · ${reels.length}</p><ol class="pages">${reels.map(reel).join("")}</ol>`).join("");
@@ -1466,6 +1484,7 @@ function drawJournal(edit = true) {
       return `<h3>${g.n}. ${esc(g.name)} · ${done} of ${SECTIONS}</h3><ol class="pages">${secs.map((sec) =>
         j.pages.includes(`${g.n}:${sec.k}`) ? `<li><b>${esc(sec.name)}</b> ${esc(sec.lore)}</li>` : sec.k === done ? `<li class="dim">${esc(sec.name)}</li>` : "").join("")}`
         + `${blank ? `<li class="unwritten">and ${blank} ${blank === 1 ? "page" : "pages"} still unwritten</li>` : ""}</ol>`
+        + titanPages(j, g.n)
         + (reels.length ? `<p class="dim">Found tapes · ${reels.length}</p><ol class="pages">${reels.map(reel).join("")}</ol>` : "")
         + (lore ? `<div class="lore"><p>${esc(lore.legend)}</p><p><b>From</b> ${esc(lore.from)}</p></div>` : "");
     };
@@ -2900,6 +2919,9 @@ Object.assign(window, {
       pick: (id: string) => { world.lifeHeard({ k: "pick", id }); online?.life("pick", id); },
       seen: () => world.seen(),
     },
+    /** The titans (src/world/titan-view.ts): `summon("blue-ox" | "megalodon" | "leviathan")` near you now, `stage(id)` a spot
+     *  in its own region to meet it from (teleport there first), `skipTo("hunt")`, `clear()`, `state()`. */
+    titans: world.titans,
     world: { enter: enterWorld, state: world.state, friends: world.friends, online: () => online && { room: online.room, status: online.status, clock: online.clock(performance.now()), sentBytes: online.sentBytes, friends: friendsNow(online, world.pose().region, performance.now()) }, travel: world.travel, beat: world.beat, teleport: world.teleport, face: world.face, eye: world.eye, setHour: world.setHour, peace: world.peace, setWeather: world.setWeather, layer: world.layer, reset: world.reset, trails: world.trails, places: world.places, hunts: world.hunts, fastTravel: world.fastTravel, enterTown: world.enterTown, standInside: world.standInside, leaveTown: world.leaveTown, enterCave: world.enterCave, standCave: world.standCave, leaveCave: world.leaveCave, enterLodge: world.enterLodge, standLodge: world.standLodge, leaveLodge: world.leaveLodge, lodges: world.lodges, ferry: world.ferry, standIsle: world.standIsle },
     /** The journey: `state()` (line-up, journal, sections cleared, pages), `begin([a, b, c])` a fresh one with three starters, `bind()` tries the ink
      * in a world fight, `journal(open)`, `trip()` what the current world fight is. */
@@ -3087,6 +3109,9 @@ addCommands([
   { name: "mm_teleport", title: "Teleport", group: "World", palette: false, description: "Stand at world x, z if that ground is open; answers with whether it was.",
     inputSchema: { type: "object", properties: { x: { type: "number" }, z: { type: "number" } }, required: ["x", "z"] },
     execute: (x) => { const px = numArg(x, "x"), pz = numArg(x, "z"); if (px === undefined || pz === undefined) throw new Error("x and z: numbers"); return { moved: world.teleport(px, pz), at: world.state() }; } },
+  { name: "mm_titan", title: "Summon a titan", group: "World", ask: "blue-ox, megalodon or leviathan", description: "Bring a titan up near you now: blue-ox anywhere on land, megalodon or leviathan with the sea within 900 m. Run, or it takes you and you wake at your last fire.",
+    inputSchema: { type: "object", properties: { id: { type: "string", enum: TITANS.map((t) => t.id) } }, required: ["id"] },
+    execute: (x) => { const id = String(arg(x, "id")); if (!TITANS.some((t) => t.id === id)) throw new Error(`no titan "${id}": ${TITANS.map((t) => t.id).join(", ")}`); if (!world.titans.summon(id)) throw new Error("it can't come here: go outside, and to the coast for one that swims"); return world.titans.state(); } },
   { name: "mm_world_reset", title: "Reset the world", group: "World", description: "Forget every region beaten, explored and visited, and go back to region 1.",
     annotations: { destructiveHint: true }, execute: () => { world.reset(); return world.state(); } },
   { name: "mm_journey", title: "Look at the journey", group: "Journey", description: "The line-up, journal, sections cleared and pages; null when there is no journey yet.",

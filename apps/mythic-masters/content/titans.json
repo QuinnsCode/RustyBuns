@@ -1,0 +1,56 @@
+{
+  "megalodon": {
+    "name": "The Megalodon",
+    "omen": "The gulls all go up at once. The water is leaving the beach. So should you.",
+    "far": "Something enormous just turned over, out past the breakers. I felt it in my spine. I have a very long spine.",
+    "rise": "That is not a sandbar. Get off the sand and into the trees.",
+    "page": "Sixty metres, nose to tail. Fossil teeth as big as a hand wash out of New Jersey's streams, millions of years old. Everyone agrees their owner is gone. Nobody told the owner.",
+    "lived": [
+      "You are alive. I had already started your obituary. It was good, too.",
+      "It has gone back out. Write this down: we do not swim. Not ever.",
+      "You ran from a fish. Correct. That was the correct thing to do."
+    ],
+    "taken": [
+      "I let go of you for one tide. One.",
+      "It chewed twice. I counted. Get up.",
+      "Do you know how hard it is to turn wet pages? Stay off the sand.",
+      "You were bait. You were very good at it. Never do it again."
+    ]
+  },
+  "leviathan": {
+    "name": "The Leviathan",
+    "omen": "The tide is going out the wrong way. The birds have the right idea.",
+    "far": "Out west, the sea just stood up and lay down again. Do not go and look. You are going to go and look.",
+    "rise": "I know that shape. It is drawn in the margins, where the charts give up. Run inland.",
+    "page": "Old sailors' charts ran out of coast and filled the empty sea with coils. I took it for decoration. It is three hundred metres of not decoration. There is no page to bind it to. There is no page that big.",
+    "lived": [
+      "It looked at you and went home. Take that as a compliment and never repeat it.",
+      "Here be exactly what the chart said here be.",
+      "You saw the edge of the map and came back with both shoes. I am almost proud."
+    ],
+    "taken": [
+      "The chart had a drawing of it. A large one. With teeth. You walked toward it.",
+      "I had to go down there. In the dark. For you. I am made of paper.",
+      "It did not even notice you. I am sorry, I thought you should know.",
+      "Breathe out. No, out. There is a herring in there."
+    ]
+  },
+  "blue-ox": {
+    "name": "The Blue Ox",
+    "omen": "Every bird in the woods has left. The puddles are shaking. One. Two. One. Two.",
+    "far": "Something is walking, a long way north. Each step fills a pond. I am counting ponds.",
+    "rise": "That hill has legs. When a shadow falls on you, be somewhere else.",
+    "page": "The lumber camps said the lakes up here are its footprints, filled with rain. I put that down as a tall tale. I have now measured the tale. It is ninety metres tall.",
+    "lived": [
+      "You went between its legs. On purpose. I felt my own binding creak.",
+      "Mind the new pond. You were nearly the bottom of it.",
+      "It never meant you any harm. That is the worst part. You were just in the way."
+    ],
+    "taken": [
+      "Flat. You were flat. I am the only one here who gets to be flat.",
+      "The shadow is the warning. The hoof is the rest of the sentence.",
+      "I peeled you up by one corner. You owe me a corner.",
+      "Somewhere up there it felt a small bump. That was your whole career."
+    ]
+  }
+}
