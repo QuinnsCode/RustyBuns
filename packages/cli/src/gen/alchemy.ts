@@ -255,6 +255,7 @@ export function generateAlchemy(c: RustyBunsConfig, guests: readonly BoxGuest[] 
   lines.push(`//   rustybuns eject   (keeps this file, you own it from then on)`);
   lines.push(`import * as Alchemy from "alchemy";`);
   if (edge) lines.push(`import * as Cloudflare from "@alchemy.run/cloudflare";`);
+  if (edge) lines.push(`import { cloudflareRetry } from "@rustybuns/cli/cloudflare-retry";`);
   if (edge && w.build) lines.push(`import * as Command from "alchemy/Command";`);
   if (edge && w.assets && !w.notFoundHandling) lines.push(`import { spaFallback } from "@rustybuns/cli/spa-fallback";`);
   if (box) lines.push(`import * as Hetzner from "@alchemy.run/hetzner";`);
@@ -264,12 +265,13 @@ export function generateAlchemy(c: RustyBunsConfig, guests: readonly BoxGuest[] 
   lines.push(`import * as Effect from "effect/Effect";`);
   if (store.kind === "postgres") lines.push(`import { postgresState } from "@alchemy.run/sql/PostgresState";`);
   if (edge || store.kind === "postgres") lines.push(`import * as Config from "effect/Config";`);
+  if (edge) lines.push(`import * as Context from "effect/Context";`);
   if (pg) lines.push(`import * as Redacted from "effect/Redacted";`);
   // Without the edge, Random's provider has to be named: Railway.providers() registers it but its type doesn't say so.
   const randomProvider = minted.size > 0 && !edge;
   const providerList = [edge && "Cloudflare.providers()", box ? "Hetzner.providers()" : rail ? "Railway.providers()" : null,
     randomProvider && "Alchemy.RandomProvider()", neon.length && "Neon.providers()"].filter((p): p is string => !!p);
-  if (providerList.length > 1) lines.push(`import * as Layer from "effect/Layer";`);
+  if (edge || providerList.length > 1) lines.push(`import * as Layer from "effect/Layer";`);
   lines.push(``);
 
   if (pg) {
@@ -483,9 +485,16 @@ export function generateAlchemy(c: RustyBunsConfig, guests: readonly BoxGuest[] 
   if (((box || rail) && secrets.length) || (box && guests.some((g) => g.secrets.length)) || optional)
     lines.splice(lines.findIndex((l) => l === ""), 0, `declare const process: { env: Record<string, string | undefined> };`);
 
-  const providers = providerList.length > 1 ? `Layer.mergeAll(${providerList.join(", ")})` : providerList[0]!;
+  const merged = providerList.length > 1 ? `Layer.mergeAll(${providerList.join(", ")})` : providerList[0]!;
+  // Under and beside the providers: a call may look for its retry policy in either context.
+  const providers = edge ? `${merged}.pipe(Layer.provideMerge(RateLimitWait))` : merged;
   const shared = box ? guests.map((g) => `${JSON.stringify(g.name)}: (yield* ${guestId(g)}).url`) : [];
   const out = [edge && "url: worker.url", (box || rail) && "box: service.url", shared.length && `apps: { ${shared.join(", ")} }`].filter(Boolean).join(", ");
+  if (edge) {
+    lines.push(`// A rate-limited Cloudflare call waits the 5 minute block out, instead of failing the deploy after 20 seconds.`);
+    lines.push(`const RateLimitWait = Layer.succeed(Context.Service<unknown, unknown>("CloudflareRetry"), cloudflareRetry);`);
+    lines.push(``);
+  }
   lines.push(`export default Alchemy.Stack(`);
   lines.push(`  ${JSON.stringify(c.name)},`);
   lines.push(`  { providers: ${providers}, state: ${stateLayer(store)} },`);

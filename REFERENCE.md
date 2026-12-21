@@ -74,6 +74,13 @@ The desktop and box hosts are the same generated program. The desktop build bind
 | secrets | Worker secrets | env file on the server | service variables | n/a |
 | native (FFI, `SharedArrayBuffer`) | no | yes | yes (crates built in the image) | yes |
 
+## When Cloudflare rate limits a deploy
+
+Cloudflare takes 1,200 API calls per 5 minutes from one user, the dashboard and every token counted together. Past that it
+refuses them all for the next 5 minutes ([limits](https://developers.cloudflare.com/fundamentals/api/reference/limits/)).
+`rustybuns deploy` says so and waits, up to 6 minutes a call: leave it running. If it still fails, wait 5 minutes and run the
+same deploy again. Deploys running at once share the same 1,200, so run them one after another.
+
 ## What a deploy does to live sessions
 
 On Cloudflare a deploy goes live at once; it does not wait for games to end. A Durable Object's **storage is kept**
