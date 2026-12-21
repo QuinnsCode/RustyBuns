@@ -830,7 +830,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   // On a trail, a den holds one of its section's own wild ones at the section's level, so each stretch has its cryptids.
   // Each walks in its own beast (walker3d.ts); a flyer roams on the wing. An unknown you haven't bound is shrouded.
   const roamers = new Map<string, { b: Walker3d; c: Wild }>(), calm = new Map<string, number>();
-  let fought: string | null = null; // the den whose fight you are in, until you are back
+  let fought: string | null = null, noise: string | null = null; // the den whose fight you are in; the one you are just back from
   let clock = 0, nearest: Wild | null = null;
   // After dark (#3773) the night ones come out, and out in the open the wilds come at you from further off. A lit
   // campfire, a cabin or the arena's ring is shelter (poi.ts shelterAt): none comes into it; they circle at its edge,
@@ -1009,6 +1009,10 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     // The stalker, wherever it came from, is drawn closing in (once, though a den may be listed twice).
     const seenDen = new Set<string>();
     for (let i = wilds.length - 1; i >= 0; i--) { const c = wilds[i]!; if (seenDen.has(c.den)) wilds.splice(i, 1); else { seenDen.add(c.den); if (stalker && c.den === stalker.den) wilds[i] = closeIn(c); } }
+    // Back from a wild fight, wherever that left you (a loss puts you at the last stone): the noise sends everything near
+    // off, the stalker too, and the quiet starts now, not when the fight did (#8259).
+    if (noise) { woke(); for (const den of scattered(me, wilds, noise)) calm.set(den, performance.now() + CALM_MS); }
+    noise = null;
     nearest = null;
     for (const c of wilds) {
       keep.add(c.den);
@@ -1964,8 +1968,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     note: (html: string, ms?: number) => toast(html, ms),
     /** Walk as the line-up's lead, the rest of it following; an empty line-up is you alone (a new game's Tape 1). */
     show(party: Creature[]) {
-      // Back from a wild fight: the noise of it sent everything near off, and the quiet starts now, not when it began (#8259).
-      if (fought) for (const den of scattered(me, [...roamers.values()].map((r) => r.c), fought)) calm.set(den, performance.now() + CALM_MS);
+      noise = fought;
       fought = null;
       setTravel(party);
       wear(party[0] ?? null);
