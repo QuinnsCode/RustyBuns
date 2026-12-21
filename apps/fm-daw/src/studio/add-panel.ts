@@ -126,13 +126,14 @@ export function mountAddPanel(d: AddDeps) {
       return b;
     }));
     const at = shelves.scrollTop;
-    shelves.replaceChildren(...there.filter((s) => aisle === "all" || aisle === s).map((s) => {
+    shelves.replaceChildren(...there.flatMap((s) => {
+      if (aisle !== "all" && aisle !== s) return [];
       // a thing on your list stands on that shelf only, while every shelf is out
       const ids = ADDABLE_IDS.filter((id) => (s === "mine" ? mine.has(id) : ADDABLES[id].aisle === s && (aisle !== "all" || !mine.has(id))));
       const shelf = el("section"), grid = el("div", "qs-shop-grid");
       grid.append(...ids.map((id) => cards.get(id)!.root));
       if (ids.length) shelf.append(el("h4", undefined, SHELVES[s].name), grid);
-      return shelf;
+      return [shelf];
     }));
     shelves.scrollTop = at;
     for (const [id, c] of cards) {
