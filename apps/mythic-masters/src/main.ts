@@ -3181,7 +3181,7 @@ Object.assign(window, {
       crew: (n: number) => { const s = OPINION.shows.find((q) => q.n === n); return !!s && faceCrew(s); },
       meet: (id: string) => { const m = MEETINGS.find((q) => q.id === id); return !!m && faceMeeting(m, world.pose().region, 0); },
       reply: (id: string) => answerSheet(id),
-      /** Stands every one of them (`"crew"`: the eight shows; `"props"`: the meetings) in rows of `wide` ahead of (x, z), for a look; null lets the road back. */
+      /** Stands every one of them (`"crew"`: the shows; `"props"`: the meetings) in rows of `wide` ahead of (x, z), for a look; null lets the road back. */
       parade: (what: "crew" | "props" | null, x = 0, z = 0, from = 0, count = 8, wide = 4) => {
         roadAt = what ? Infinity : -1e9;
         const all = what === "crew" ? OPINION.shows.map((s) => ({ id: `crew:${s.n}`, crew: s.vehicle, name: OPINION.name, sub: s.disguise })) : MEETINGS.map((m) => ({ id: m.id, prop: m.prop, name: m.who, sub: "" }));

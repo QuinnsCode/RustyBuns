@@ -2,7 +2,7 @@
 import { describe, expect, test } from "bun:test";
 import { hasTrail } from "../src/journey.ts";
 import { REGIONS } from "../src/regions.ts";
-import { beside, blocked, CITIES, cityAt, clearBack, GATE, heard, outside, passers, peopleOf, standY, step, WHO, type City, type P3 } from "../src/world/cities.ts";
+import { beside, blocked, CITIES, cityAt, clearBack, firstStretch, GATE, heard, outside, passers, peopleOf, standY, step, WHO, type City, type P3 } from "../src/world/cities.ts";
 import { pointAt, TRAILS } from "../src/world/trail.ts";
 
 /** Everywhere you can walk to from the gate, on a 0.5 m grid (and the height you are at there). */
@@ -28,7 +28,7 @@ describe("the cities (#8225)", () => {
     for (const c of CITIES.values()) {
       const t = TRAILS.get(c.n)!;
       let near = Infinity;
-      for (let s = 0; s < t.stoneAt[0]!; s += 4) { const p = pointAt(t, s); near = Math.min(near, Math.hypot(p.x - c.door.x, p.z - c.door.z)); expect(cityAt(p.x, p.z)).toBeUndefined(); }
+      for (let s = 0; s < firstStretch(t); s += 4) { const p = pointAt(t, s); near = Math.min(near, Math.hypot(p.x - c.door.x, p.z - c.door.z)); expect(cityAt(p.x, p.z)).toBeUndefined(); }
       expect(near).toBeLessThan(90);
     }
   });

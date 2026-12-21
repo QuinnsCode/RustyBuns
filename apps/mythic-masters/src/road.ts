@@ -14,7 +14,7 @@ import chance from "../content/chance.json";
 
 export const CREW = ["delve", "level", "nil"] as const;
 export type CrewId = (typeof CREW)[number];
-export const VEHICLES = ["bus", "van", "hearse", "sidecar", "tandem", "trolley", "barrow", "feet"] as const;
+export const VEHICLES = ["bus", "van", "hearse", "sidecar", "tandem", "trolley", "barrow", "feet", "punt"] as const;
 export type Vehicle = (typeof VEHICLES)[number];
 export const PROPS = ["person", "cart", "light", "pie", "phone", "prints", "bird", "piano", "chair", "radio", "sign", "dog", "goat", "door", "scarecrow", "table", "box", "well", "scope"] as const;
 export type Prop = (typeof PROPS)[number];

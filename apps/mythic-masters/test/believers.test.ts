@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { bind, clearSection, loadJourney, newJourney, SECTIONS, sections } from "../src/journey.ts";
+import { bind, clearSection, loadJourney, newJourney, SECTIONS, sections, TRAIL_REGIONS } from "../src/journey.ts";
 import { arrive, fireSpot, lightFire, poiById } from "../src/world/poi.ts";
 import { BELIEVERS, campers, campOf, CAMPS, carrying, conventionHints, Lines, ROAD, visit } from "../src/believers.ts";
 import { WORLD } from "../src/world/trail.ts";
@@ -9,8 +9,7 @@ import { creature } from "../src/roster.ts";
 
 describe("the believers at each region's first campfire", () => {
   test("every group has a camp you can walk up to and travel back to, named for them on the map", () => {
-    // one group in each of North America's eight playable regions
-    expect(BELIEVERS.groups.map((g) => g.n).sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(BELIEVERS.groups.map((g) => g.n).sort((a, b) => a - b)).toEqual(TRAIL_REGIONS.map((g) => g.n));
     expect(CAMPS.size).toBe(BELIEVERS.groups.length);
     const j = newJourney(["squonk", "hodag", "jackalope"])!;
     for (const g of BELIEVERS.groups) {
@@ -89,9 +88,9 @@ describe("the believers at each region's first campfire", () => {
     for (const [i, id] of ROAD.entries()) {
       const g = group(id), v = visit(j, g);
       expect([v.letter, v.convention]).toEqual([true, i === ROAD.length - 1]);
-      expect(v.said).toContain(g.letter);
+      expect(v.said).toContain(g.letter!);
       if (v.convention) expect(v.said.slice(-BELIEVERS.convention.said.length)).toEqual(BELIEVERS.convention.said);
-      expect(carrying(j)).toBe(g.carry);
+      expect(carrying(j)).toBe(g.carry!);
       // once per camp: sitting again hands you nothing new
       expect(visit(j, g).letter).toBe(false);
       // the save keeps the letter (an old save without one loads too)

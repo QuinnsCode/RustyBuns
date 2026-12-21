@@ -6,6 +6,7 @@
 import * as THREE from "three";
 import { clamp, lerp, mulberry32 } from "@rustybuns/util";
 import { blocked, cityToWorld, CITIES, floorY, passers, peopleOf, RING, standY, type Building, type City, type Floor, type Ground, type LandmarkKind, type P3, type Plan, type Thing } from "./cities.ts";
+import { volcanoes } from "../arena-sets.ts";
 import { folk, type Folk } from "./people.ts";
 import { sign } from "./town-view.ts";
 
@@ -243,7 +244,9 @@ function thing(g: Bags, t: Thing, c: City, i: number) {
     }
     case "boat": {
       const cc = [0xc84a3a, 0x3a6a8a, 0xe8dcc0, 0x4a7a5a][i % 4]!, hull = new THREE.CylinderGeometry(0.95, 0.55, 0.9, 10, 1).scale(1, 1, 2.5);
-      s.add(hull.translate(0, 0.25, 0), cc); s.add(new THREE.CylinderGeometry(0.99, 0.95, 0.12, 10).scale(1, 1, 2.5).translate(0, 0.72, 0), 0xe8dcc4); s.add(new THREE.CylinderGeometry(0.78, 0.78, 0.04, 10).scale(1, 1, 2.45).translate(0, 0.79, 0), 0x5a4230); for (const z of [-0.8, 0.5]) s.box(0, 0.86, z, 1.5, 0.08, 0.32, 0xa07a4e); if (i % 2) { s.cyl(0, 0.8, -0.2, 0.05, 0.07, 3.4, 0x7a5a3a, 6); s.box(0, 1.6, -1.2, 1.1, 1.1, 1, 0xe8e0d0); s.box(0, 2.2, -1.2, 1.3, 0.12, 1.2, cc); } break;
+      s.add(hull.translate(0, 0.25, 0), cc); s.add(new THREE.CylinderGeometry(0.99, 0.95, 0.12, 10).scale(1, 1, 2.5).translate(0, 0.72, 0), 0xe8dcc4); s.add(new THREE.CylinderGeometry(0.78, 0.78, 0.04, 10).scale(1, 1, 2.45).translate(0, 0.79, 0), 0x5a4230); for (const z of [-0.8, 0.5]) s.box(0, 0.86, z, 1.5, 0.08, 0.32, 0xa07a4e); if (i % 2) { s.cyl(0, 0.8, -0.2, 0.05, 0.07, 3.4, 0x7a5a3a, 6); s.box(0, 1.6, -1.2, 1.1, 1.1, 1, 0xe8e0d0); s.box(0, 2.2, -1.2, 1.3, 0.12, 1.2, cc); }
+      if (c.n === 9) { s.bar([0, 0.8, 2], [0, 2, 2.2], 0.04, IRON); g.lamp.lump(0, 1.8, 2.3, 0.2, 0xffc870, 1, 1); } // every boat carries a light
+      break;
     }
     case "tree": {
       // the region's own: a round-headed pitch pine by the shore, a spire in the north, a broadleaf elsewhere
@@ -374,6 +377,19 @@ function landmark(g: Bags, kind: LandmarkKind, moving: Bags) {
       s.add(new THREE.ConeGeometry(3.2, 1.8, 4).rotateY(Math.PI / 4).translate(0, 16.5, 0), 0x7a3a30); g.lamp.lump(0, 17.6, 0, 0.3, 0xff7a4a, 1, 1);
       break;
     }
+    case "aqueduct": {
+      // two tiers of stone arches with the water along the top, a lantern in every arch, and the leak it is known for
+      const tier = (n: number, span: number, y0: number, h: number, thick: number, hue: number) => {
+        const w = n * span, q = span / 2 - 0.75, spring = h - q - 0.7;
+        for (let i = 0; i <= n; i++) { const x = -w / 2 + i * span; for (let y = 0; y < h; y += 1.1) s.box(x, y0 + y + 0.5, 0, 1.5, 1.06, thick, shade(hue, 0.86 + ((i * 7 + Math.round(y * 5)) % 5) * 0.05), 0.04); }
+        for (let i = 0; i < n; i++) { const x = -w / 2 + (i + 0.5) * span; for (let j = 0; j < 9; j++) { const a = ((j + 0.5) / 9) * Math.PI; s.add(new THREE.BoxGeometry(0.7, (Math.PI * (q + 0.3)) / 9 + 0.06, thick + 0.16).rotateZ(a).translate(x + Math.cos(a) * (q + 0.3), y0 + spring + Math.sin(a) * (q + 0.3), 0), shade(hue, 0.95 + (j % 2) * 0.1), 0.04); } g.lamp.lump(x, y0 + spring + q - 0.7, 0, 0.24, 0xffc870, 1, 0); s.bar([x, y0 + spring + q - 0.5, 0], [x, y0 + spring + q, 0], 0.03, IRON); }
+        s.box(0, y0 + h - 0.2, 0, w + 1.5, 0.9, thick + 0.3, hue, 0.03);
+      };
+      tier(6, 7, 0, 9.4, 2.6, 0xb08a68); tier(12, 3.5, 9.6, 5.6, 1.9, 0xbc9672);
+      s.box(0, 15.5, 1, 43.4, 0.7, 0.3, 0xa88260); s.box(0, 15.5, -1, 43.4, 0.7, 0.3, 0xa88260); s.box(0, 15.45, 0, 43, 0.2, 1.8, 0x3a9a98, 0);
+      s.box(8.75, 12.4, 1.35, 0.5, 6.4, 0.08, 0x9adcd8, 0); s.lump(8.75, 9.4, 1.5, 0.7, 0xc8f0ec, 0.4, 1);
+      break;
+    }
   }
 }
 /** The show cave in Echo Bluff's cliff: a mouth of rock with lights strung into the dark. */
@@ -395,7 +411,7 @@ function skyline(g: Bags, p: Plan, r: () => number) {
     const a = (i / 120) * TAU + r() * 0.04, far = 120 + r() * 90, x = Math.cos(a) * far, z = -45 + Math.sin(a) * far, k = p.far.sky;
     if (k === "water" && Math.sin(a) < 0.1) continue; // open lake that way
     if (k === "mesas") { if (i % 9 === 0) { const h = 14 + r() * 22, w = 14 + r() * 16; for (let j = 0; j < 4; j++) s.cyl(x * 1.5, y + (j * h) / 4, z * 1.5, w * (1 - j * 0.07), w * (1.04 - j * 0.07), h / 4, [0xb8623e, 0xc87a4e, 0xa85638, 0xd08a5a][j]!, 9, 0.04); } continue; }
-    if (k === "hills" || k === "bluffs" || k === "water") { if (i % 3 === 0) s.lump(x * 1.25, y - 4, z * 1.25, 26 + r() * 22, k === "hills" ? shade(0x4e5a3c, 0.8 + r() * 0.35) : shade(0x64704a, 0.8 + r() * 0.35), k === "hills" ? 1.1 : 0.55, 1); if (k === "water") continue; }
+    if (k === "hills" || k === "bluffs" || k === "water" || k === "volcanoes") { if (i % 3 === 0) s.lump(x * 1.25, y - 4, z * 1.25, 26 + r() * 22, k === "hills" ? shade(0x4e5a3c, 0.8 + r() * 0.35) : shade(0x64704a, 0.8 + r() * 0.35), k === "hills" ? 1.1 : 0.55, 1); if (k === "water" || k === "volcanoes") continue; }
     const h = k === "firs" ? 20 + r() * 22 : 7 + r() * 7;
     if (k === "cypress" || k === "bluffs" || k === "hills") { s.cyl(x, y, z, 0.3, 0.7, h, 0x6a5a48, 5); s.lump(x, y + h, z, 3 + r() * 2, shade(0x54683e, 0.75 + r() * 0.4), 0.7); }
     else { s.cyl(x, y, z, 0.3, 0.6, h * 0.5, 0x5a4232, 5); for (let j = 0; j < 3; j++) s.add(new THREE.ConeGeometry((h * 0.24) * (1 - j * 0.22), h * 0.42, 6).translate(x, y + h * (0.4 + j * 0.24), z), shade(k === "firs" ? 0x31503a : 0x4a5e38, 0.8 + r() * 0.35)); }
@@ -447,6 +463,9 @@ export function buildCity(c: City) {
   group.add(solid, lamp, lit, day, dusk);
   // the part that moves: the wheel turns, the car climbs, the paddles roll
   const mover = new THREE.Group(), L = p.landmark;
+  // the valley's two volcanoes, south-east as they are from the trail (view.ts)
+  let smoke: ((t: number) => void) | null = null;
+  if (p.far.sky === "volcanoes") { const peaks = new THREE.Group(); smoke = volcanoes(peaks, 18); peaks.scale.set(9, 7, 9); peaks.rotation.y = -Math.PI / 4 - c.yaw; group.add(peaks); }
   if (!moving.solid.empty) { const m = moving.solid.mesh(M.solid); m.castShadow = true; mover.add(m); }
   if (!moving.lamp.empty) mover.add(moving.lamp.mesh(lampMat));
   const car = new THREE.Group();
@@ -482,6 +501,7 @@ export function buildCity(c: City) {
       if (wasDark !== dark) { wasDark = dark; day.visible = !dark; dusk.visible = lit.visible = dark; }
       lampMat.color.setScalar(lerp(0.75, 1.6, night)); litMat.color.setScalar(lerp(0.5, 1.15, night));
       M.pool.uniforms.uPower!.value = 0.5 * night; M.blob.uniforms.uPower!.value = lerp(0.6, 0.35, night); pools.visible = night > 0.02;
+      smoke?.(clock);
       if (L.kind === "wheel") mover.rotation.z = clock * 0.09; else if (L.kind === "tipple") mover.rotation.z = clock * 0.7; else if (L.kind === "steamer") mover.rotation.x = clock * 0.25;
       if (L.kind === "tipple") { const u = 0.5 - 0.5 * Math.cos(clock * 0.09); car.position.set(29, 0.4 + u * 15.7, -9 - u * 68); car.rotation.x = 0.21; }
       if (beam) { beam.rotation.y = -(clock * TAU) / 12; (beam.material as THREE.MeshBasicMaterial).opacity = 0.16 * night; beam.visible = night > 0.05; }

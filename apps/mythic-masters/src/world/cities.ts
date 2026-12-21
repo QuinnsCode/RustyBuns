@@ -11,7 +11,7 @@ import { arr, int, obj, str, type Of } from "@rustybuns/util/guard";
 import raw from "../../content/cities.json";
 import { hash, POIS } from "./poi.ts";
 import { BODY, TALK_R, toLocal, toWorld } from "./towns.ts";
-import { bandAt, pointAt, TRAILS, WORLD } from "./trail.ts";
+import { bandAt, pointAt, TRAILS, WORLD, type Trail } from "./trail.ts";
 import type { Pictogram } from "./town-kits.ts";
 import { dry, ownerAt } from "./world.ts";
 import { PLANS } from "./city-plans.ts";
@@ -34,7 +34,7 @@ export interface Thing { kind: ThingKind; x: number; z: number; y: number; yaw: 
 export type ThingKind = "lamp" | "barrel" | "crates" | "bench" | "stall" | "boat" | "tree" | "bigtree" | "cactus" | "cypress" | "rock" | "logpile" | "well" | "cart" | "rail" | "statue" | "neon";
 /** How wide each thing is to walk into; the rest you walk past. */
 export const SOLID: Partial<Record<ThingKind, number>> = { lamp: 0.15, barrel: 0.45, crates: 0.8, stall: 1.3, tree: 0.5, bigtree: 2.4, cactus: 0.5, cypress: 0.9, rock: 1.4, logpile: 1.6, well: 1.1, cart: 1.1, statue: 1.3, neon: 0.5, boat: 0.9 };
-export type LandmarkKind = "wheel" | "tipple" | "burner" | "elder" | "lighthouse" | "star" | "steamer" | "cavemouth";
+export type LandmarkKind = "wheel" | "tipple" | "burner" | "elder" | "lighthouse" | "star" | "steamer" | "cavemouth" | "aqueduct";
 export type Spot3 = [x: number, z: number, y?: number];
 
 export interface Plan {
@@ -48,7 +48,7 @@ export interface Plan {
   /** The rounds the passers-by walk, there and back; and where pairs stand talking, by day and by night. */
   walks: Spot3[][]; pairs: { day: Spot3[]; night: Spot3[] };
   /** The ground past the city, and what stands on the skyline. */
-  far: { ground: number; sky: "pines" | "hills" | "firs" | "mesas" | "cypress" | "bluffs" | "water" };
+  far: { ground: number; sky: "pines" | "hills" | "firs" | "mesas" | "cypress" | "bluffs" | "water" | "volcanoes" };
 }
 
 const Line = str(240, { min: 1 });
@@ -75,12 +75,14 @@ export interface Person { id: Who; who: string; day: string; night: string; at: 
 /** The city's ring on the open ground: walk into it anywhere and you are at the gate. Its middle is behind the gate. */
 export const RING = { back: 27, r: 25 };
 const middle = (at: { door: { x: number; z: number }; yaw: number }) => toWorld(at, { x: 0, z: -RING.back });
+/** How far down its trail a region's first stretch goes: to the first stone past where you walk in (region 9's first is right there). */
+export const firstStretch = (t: Pick<Trail, "stoneAt">) => t.stoneAt.find((s) => s > 0)!;
 /** Beside the first stretch of the trail, its gate toward the path: on dry ground, clear of every other place and of the
  *  path itself. So a journey's first morning walks past it. */
 function site(n: number): Pick<City, "door" | "yaw"> | null {
   const t = TRAILS.get(n);
   if (!t) return null;
-  const first = t.stoneAt[0]!, pois = POIS.get(n) ?? [];
+  const first = firstStretch(t), pois = POIS.get(n) ?? [];
   const clear = (x: number, z: number, r: number) => { for (let s = 0; s < first + 400; s += 8) { const p = pointAt(t, s); if (Math.hypot(p.x - x, p.z - z) < r) return false; } return true; };
   for (const off of [34, 46, 60, 80]) for (let i = 0; i < 24; i++) {
     const s = first * (0.3 + 0.022 * i), p = pointAt(t, s), q = pointAt(t, s + 1), d = Math.hypot(q.x - p.x, q.z - p.z) || 1;
