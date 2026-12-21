@@ -56,8 +56,10 @@ function build(g: Region): Trail {
   const L = far(start, end) || 1, ux = (end.x - start.x) / L, uz = (end.z - start.z) / L;
   // A stone per ring: the sample of that ring nearest the straight line from the far edge to the arena, so the
   // path walks inward through them (and stays on the piece even when the piece is not a straight shot).
-  const stones: Pt[] = rings.map((ring, k) => {
+  const stones: Pt[] = rings.map((all, k) => {
     if (k === SECTIONS - 1) return end;
+    // The first stone is never where you set out, or you would arrive standing in it.
+    const off = k === 0 ? all.filter((o) => far(o.p, start) > 0) : all, ring = off.length ? off : all;
     const mid = ring.reduce((a, o) => a + o.d, 0) / (ring.length || 1);
     const want = { x: end.x - ux * mid, z: end.z - uz * mid };
     return (ring.reduce((b, o) => (far(o.p, want) < far(b.p, want) ? o : b), ring[0] ?? { p: want } as (typeof own)[number])).p;

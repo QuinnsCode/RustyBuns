@@ -264,6 +264,7 @@ describe("trailheads", () => {
     const { heightAt } = await import("../src/world/world.ts");
     for (const t of TRAILS.values()) {
       for (const p of [...t.pts, ...t.stones]) expect(heightAt(WORLD, p.x, p.z)).toBeGreaterThan(0.3);
+      const set = trailhead(t.n, 0)!; expect(Math.hypot(set.x - t.stones[0]!.x, set.z - t.stones[0]!.z)).toBeGreaterThan(100); // a walk to the first keeper, never on top of it
       for (let done = 0; done < 12; done++) { const h = trailhead(t.n, done)!; expect(heightAt(WORLD, h.x, h.z)).toBeGreaterThan(0.3); }
     }
   });
