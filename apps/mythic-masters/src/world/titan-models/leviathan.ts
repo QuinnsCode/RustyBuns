@@ -159,7 +159,7 @@ export function leviathan(): Titan {
   group.add(mesh, foam.mesh, spray.mesh, birds.mesh, pool, mouth); group.name = "titan leviathan";
   const spine = new Spine(skin, NOSE, LENGTH), u = skin.uniforms;
   (u.uHinge!.value as THREE.Vector2).set(NOSE - 22.5, -1.4);
-  let time = 0, run = 0, yaw = 0, base = -16, coil = 0.2, rear = 0, look = 0, gape = 0, splash = 0, sway = 0, lunge = 0, headWas = -9, dry = 99;
+  let time = 0, run = 0, yaw = 0, base = -16, coil = 0.2, rear = 0, rearing = 0, look = 0, gape = 0, splash = 0, sway = 0, lunge = 0, headWas = -9, dry = 99;
   // where it was heading, every 4 m of the way it has come: the body follows the head's own path
   const past: number[] = new Array(90).fill(0); let since = 0;
   const heading = (back: number) => { const k = (back + since) / 4, i = Math.min(Math.floor(k), past.length - 2), f = Math.min(k - i, 1); return back <= 0 ? yaw : back < since ? lerp(yaw, past[0]!, back / Math.max(since, 0.01)) : lerp(past[Math.max(0, i - 1)]!, past[i]!, f); };
@@ -173,7 +173,9 @@ export function leviathan(): Titan {
       while (since >= 4) { since -= 4; past.unshift(yaw); past.pop(); }
       base = ease(base, p === "omen" ? -15 : p === "leave" ? -46 : -4.2, dt, p === "leave" ? 7 : 3.2);
       coil = ease(coil, p === "omen" ? 0.3 : 1, dt, 3.5);
-      rear = ease(rear, p === "omen" ? 0.12 : p === "rise" ? 1.32 : p === "leave" ? -0.55 : 1.02, dt, p === "rise" ? 2.2 : 2.8);
+      // the neck is a spring: it rears past where it means to stop, and settles
+      const aim = p === "omen" ? 0.12 : p === "rise" ? 1.25 : p === "leave" ? -0.55 : 1.02;
+      rearing += ((aim - rear) * 0.55 - rearing * 0.62) * dt; rear += rearing * dt;
       gape = ease(gape, clamp(s.jaw, 0, 1), dt, 0.16); lunge = ease(lunge, gape, dt, 0.35);
       look = ease(look, p === "leave" ? -0.7 : p === "omen" ? 0 : -0.2 - 0.1 * lunge, dt, 0.8);
       sway = ease(sway, clamp(s.turn * 2.2, -0.6, 0.6), dt, 1.2);

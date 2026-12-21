@@ -245,7 +245,7 @@ export function blueOx(): Titan {
       let reach = 0, tip = 0, rock = 0;
       feet.forEach((f, i) => { const l = LEG[i]!; reach = Math.max(reach, Math.abs(f.x - l.ankle[0]) * (1 - f.up)); tip += f.up * l.fore; rock += f.up * l.side; });
       lean = ease(lean, rock, dt, 0.5); turn = ease(turn, clamp(s.turn * 3, -0.35, 0.35), dt, 1.5);
-      const breathing = Math.sin(time * 0.7), sink = Math.min(reach, 26) ** 2 * 0.0105, drop = (front + back) / 2;
+      const breathing = Math.sin(time * 0.7), sink = Math.min(reach, 26) ** 2 * 0.0065, drop = (front + back) / 2;
       qb.setFromEuler(E.set(-lean * 0.055, 0, Math.atan2(back - front, 68) + tip * 0.024 + vy * 0.0022));
       pose(BODY, a.set(0, 50 - drop - sink + dy + breathing * 0.35, -lean * 3), qb);
       bones[BODY]!.scale.set(1, 1, 1 + 0.018 * breathing);

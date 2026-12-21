@@ -11,7 +11,7 @@ test("each titan can be called up from the page, rises and hunts, and its shader
   const tab = await openTab(chrome.cdp, { w: 480, h: 300 });
   await load(chrome.cdp, tab, `${vite.url}?titan=megalodon&quality=low`, 200);
   const T = "mythicMasters.titan.bench()";
-  await tab.eval(`(async () => { while (!${T}) await new Promise((r) => setTimeout(r, 100)); })()`);
+  await tab.eval(`mythicMasters.titan.show("megalodon")`);
   for (const id of ["megalodon", "leviathan", "blue-ox"]) {
     const got = await tab.eval<{ low: number; high: number; id: string; phase: string }>(`(async () => {
       const t = ${T}, click = (k, v) => document.querySelector("[data-" + k + "=" + v + "]").click(), run = (s) => { for (let i = 0; i < s * 30; i++) t.step(1 / 30); return t.state().mouth[1]; };
@@ -24,4 +24,4 @@ test("each titan can be called up from the page, rises and hunts, and its shader
   }
   expect(tab.noise.filter((n) => /shader|WebGL|titan/i.test(n))).toEqual([]);
   await tab.close();
-}, 120_000);
+}, 120_000); // slow: CI's software GL compiles three titans' shaders
