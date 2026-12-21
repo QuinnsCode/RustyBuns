@@ -65,6 +65,11 @@ export function set(env: THREE.Texture | null, low: boolean) {
         rings.forEach((g, i) => { const v = s * 1.5 - 0.5 - i * 0.16; if (v <= 0 || v >= 1.3) return; g.on(mix(on(0.7, 1.4, 2), [-2.6, 1.6, 8], v)); g.rotation.set(0, -0.5, 0); g.scale.setScalar(0.4 + v * 2.4); g.material.opacity = 0.2 * (1 - v / 1.3); });
         const go = over(s, 0.7, 2.2); you.at([lerp(-1.6, -8, go ** 1.3), 0.1 + 2.7 * Math.sin(go * 2.2), lerp(4.6, 7.5, go)], -1, go ? "run" : "idle", s, go * 0.8);
       } },
+      // over the farm and across the moon, end over end
+      { cam: (u) => ({ from: [-4.4,1.6,10.6], at: mix([-1.6600000000000001, 3.39, 4.22], [-2.66, 3.39, 4.22], u), fov: 40 }), act: (u, s) => {
+        kit.lit([-2.16, 3.39, 4.22], 8); blow(3 + s, 0.5); lit(0); out(); howler.hide();
+        you.at([lerp(0.43999999999999995, -4.76, u), 3.39 - 0.6 + 1.2 * Math.sin(u * 3.1), 4.22], -1, "run", s * 2, 0.6 + u * 3.4);
+      } },
       { cam: (u) => ({ from: mix([-4.6, 2.6, 3.4], [-4.1, 2.7, 5.2], u), at: mix([-7.1, 1.9, -0.6], [-6.1, 2.3, -4.4], over(u, 0.2, 1)), fov: 44 }), act: (u, s, dt) => {
         kit.lit([-6, 0, -1], 11); mist(s); chaff(s - 0.3); blow(2 + s, 0.15 * (1 - u)); lit(s > 1.5 ? 1 : 0); out();
         // you come down head first, and the hay has you to the waist: all there is to see is legs

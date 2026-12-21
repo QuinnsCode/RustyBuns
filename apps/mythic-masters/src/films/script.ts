@@ -72,7 +72,7 @@ export const CUTS: Record<Mythic, Record<Part, Cuts>> = {
   "ozark-howler": {
     entrance: { cuts: [5, 3, 2.6, 3.2], short: 11.5, say: [1.4, 3.9], sounds: [[0.1, "howl"], [5.2, "howl-far"], [8.2, "wind"], [10.8, "breath"], ...every(11.8, 0.4, 3, "thump")] },
     bind: { cuts: [2.6, 2.3], short: 1, say: [3.2, 4.8], sounds: [[0, "howl-far"], [2.5, "clap"], [3.9, "thump"]] },
-    loss: { cuts: [1.7, 3.2], short: 0.4, say: [2.4, 4.7], sounds: [[0, "howl"], [1.7, "wind"], [2, "thump"]] },
+    loss: { cuts: [1.6, 0.8, 3], short: 0.4, say: [3.1, 5.2], sounds: [[0, "howl"], [1.6, "wind"], [2.7, "thump"]] },
   },
 };
 export const secondsOf = (id: Mythic, part: Part) => CUTS[id][part].cuts.reduce((a, b) => a + b, 0);
