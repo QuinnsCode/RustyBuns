@@ -1,4 +1,4 @@
-// One lesson on a BUILD sector's own page (#6085, PATHWAYS.md): the Event Planner's on /rooms.html, Q Amps' and Q
+// One lesson on a BUILD sector's own page (#6085, PATHWAYS.md): Stage Builder's on /rooms.html, Amps & Pedals' and Q
 // Builder's on /amp.html. The same @rustybuns/gear step checker the gear room's lessons (lessons.ts) and Sound Guy
 // Simulator run on, read from the page's own state as it stands: a step is done when the page's real model says so, and
 // the next one not done says what to do and, when something is in the way, what and why. Nothing is locked: leave
@@ -46,7 +46,7 @@ export const askedFor = (search: string, id: string) => new URLSearchParams(sear
 /** A lesson as a page holds it, whatever state it reads. */
 export type HeldLesson = { readonly def: { id: string; title: string }; readonly on: boolean; start(): void; leave(): void; state(): LessonView | null };
 
-/** A page with more than one lesson (Q Amp holds Q Amps' and Q Builder's): one on at a time, the card drawing that one. */
+/** A page with more than one lesson (Q Amp holds Amps & Pedals' and Circuit Lab's): one on at a time, the card drawing that one. */
 export function oneAtATime(list: readonly HeldLesson[]) {
   return {
     list,

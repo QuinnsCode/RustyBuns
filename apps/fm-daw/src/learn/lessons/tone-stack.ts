@@ -16,7 +16,7 @@ export const lesson: ConceptLesson = {
     { say: "A tone control is a filter: it turns some frequencies down more than others. The simplest is one resistor and one capacitor, an RC low-pass: below its corner it passes, above it the treble falls 6 dB for each doubling of frequency.", figure: "rc-filter" },
     { say: "A capacitor's opposition to AC falls as the frequency rises. At low notes it is nearly an open circuit; at high notes it is nearly a short. That one fact is how every tone circuit picks out bass or treble.",
       term: { word: "reactance", means: "a capacitor's opposition to AC, X_C = 1/(2πfC), in ohms. It falls as the frequency rises." } },
-    { say: "A one-knob tone control moves the corner. Put a pot in series with the R: turn it up and R grows, so the corner falls and the sound darkens. Q Dist's tone is fixed: R5 (10 kΩ) and C3 (10 nF), a corner near 1.6 kHz. Q Builder lets you swap C3, which moves the corner the same way." },
+    { say: "A one-knob tone control moves the corner. Put a pot in series with the R: turn it up and R grows, so the corner falls and the sound darkens. Q Dist's tone is fixed: R5 (10 kΩ) and C3 (10 nF), a corner near 1.6 kHz. Circuit Lab lets you swap C3, which moves the corner the same way." },
     { say: "An amp's three-knob tone stack is one passive network: a treble cap to the treble pot, and a slope resistor feeding the bass and mid caps to the bass and mid pots. It has no amplifier in it, so it can only lose level.",
       term: { word: "passive", means: "made only of resistors, capacitors and coils, with no amplifier. A passive circuit cannot give out more signal than it gets." } },
     { say: "The parts are shared. The bass and mid caps both hang off the same slope resistor, and the treble and bass paths meet at the same output. So turning one knob changes what the others do: the knobs interact. On Q Brit 3, with Mid and Treble left at 5, Bass alone moves 300 Hz from −14.5 dB (Bass 0) to −7.1 dB (Bass 10): it lifts the low mids too.",
@@ -45,7 +45,7 @@ export const lesson: ConceptLesson = {
   },
   problems: [
     { ask: "Q Drive's tone is R4 (1 kΩ) and C4 (220 nF). Where is its corner?", answer: "1/(2π × 1000 × 220 × 10⁻⁹) = 1/(1.382 × 10⁻³) ≈ 723 Hz." },
-    { ask: "In Q Builder, Q Dist's C3 can be swapped up to 4.7 times its value: 47 nF. Where does R5's corner go?", answer: "1/(2π × 10 000 × 47 × 10⁻⁹) = 1/(2.953 × 10⁻³) ≈ 339 Hz." },
+    { ask: "In Circuit Lab, Q Dist's C3 can be swapped up to 4.7 times its value: 47 nF. Where does R5's corner go?", answer: "1/(2π × 10 000 × 47 × 10⁻⁹) = 1/(2.953 × 10⁻³) ≈ 339 Hz." },
     { ask: "What is the 470 pF treble cap's reactance at 100 Hz and at 10 kHz?", answer: "1/(2π × 100 × 4.7 × 10⁻¹⁰) ≈ 3.39 MΩ, and 1/(2π × 10 000 × 4.7 × 10⁻¹⁰) ≈ 33.9 kΩ: a hundred times the frequency, a hundredth the reactance." },
     { ask: "At 5, 5, 5, Q Brit 3's stack is −3.3 dB at 100 Hz and −10.9 dB at 1 kHz. How much louder are the lows than the mids, in dB and as a voltage ratio?", answer: "−3.3 − (−10.9) = 7.6 dB, a ratio of 10^(7.6/20) ≈ 2.40." },
     { ask: "Why can't a passive tone stack boost the mids above what went in?", answer: "It has no amplifier: resistors and capacitors only lose energy or store it for a moment, so no band can come out bigger than it went in. \"Boost\" on a passive stack means \"cut the others less\"." },

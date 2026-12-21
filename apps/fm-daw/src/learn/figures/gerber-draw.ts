@@ -1,6 +1,6 @@
 // The fab-files lesson's wonder (#7360): Q Dist's own fab files, read one command at a time, each drawing what it says
 // as it is read: the outline, the top and bottom copper, the solder mask, the silkscreen, then the drill file's holes.
-// Beside the drawing, the file's text runs past with the command being read lit. Reading is Q Builder's own reader
+// Beside the drawing, the file's text runs past with the command being read lit. Reading is Circuit Lab's own reader
 // (../../kit/gerber.ts), fed the file up to the command the slider is on, so what you see is what a fab's viewer sees.
 import edge from "../../../circuits/q-dist/gerbers/Edge_Cuts.gbr?raw";
 import fcu from "../../../circuits/q-dist/gerbers/F_Cu.gbr?raw";

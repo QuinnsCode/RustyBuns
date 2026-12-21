@@ -152,7 +152,7 @@ export interface Moved { ctl: string; hi: number; lo: number }
 
 /**
  * Diodes a board names by part number (tscircuit's `manufacturerPartNumber`), with their junctions tuned to the forward
- * drop at about 1 mA. A diode with no part number, or one not here, is a silicon 1N4148. A remade board (Q Builder)
+ * drop at about 1 mA. A diode with no part number, or one not here, is a silicon 1N4148. A remade board (Circuit Lab)
  * carries its clipper swaps this way, so it plays the same read on its own.
  */
 /** A B5819W Schottky's junction (about 0.25 V at 10 mA): a clipper swap, and the sound wall's gate diode (wall/sims.ts). */

@@ -18,7 +18,7 @@ export const lesson: ExploreLesson = {
     { say: "Silicon is in between. Its electrons sit in bonds too, but the jump is small, so at room warmth a few shake loose and a trickle flows. This in-between stuff is what chips are made of.", figure: "toy-conduct", set: { stuff: "silicon" },
       term: { word: "semiconductor", means: "stuff in between a conductor and an insulator, such as silicon." } },
   ],
-  tryIt: { say: "Open Q Builder and look at the pedal's board. Its lines are copper tracks that carry the signal, the music as a voltage; the board under them is an insulator that keeps each track apart from the next.", href: "/builder.html" },
+  tryIt: { say: "Open Circuit Lab and look at the pedal's board. Its lines are copper tracks that carry the signal, the music as a voltage; the board under them is an insulator that keeps each track apart from the next.", href: "/builder.html" },
   real: { say: "See where the gap comes from: atoms' energy levels spreading into bands.", lesson: "bands" },
   canNow: "say why copper conducts and plastic doesn't",
 };

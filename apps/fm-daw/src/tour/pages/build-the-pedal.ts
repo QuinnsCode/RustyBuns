@@ -57,7 +57,7 @@ export const page: TourPage = {
         "A factory does not open your design program. It gets plain files: one picture per layer, and a list of holes to drill.",
         "Drag along the file. Each command draws what it says as it is read: the outline, the copper, the mask, the letters, then the holes.",
       ],
-      why: "These are the files Q Builder zips for you. Send them to a board house and the board comes in the post.",
+      why: "These are the files Circuit Lab zips for you. Send them to a board house and the board comes in the post.",
       more: { name: "The fab files", href: conceptHref("fab-files") },
     },
     {
@@ -77,7 +77,7 @@ export const page: TourPage = {
     "Teachers who want a project that goes from a drawing to a real thing.",
   ],
   tryIt: {
-    name: "Open Q Dist in Q Builder",
+    name: "Open Q Dist in Circuit Lab",
     href: "/builder.html",
     say: "Pick Q Dist, swap a part and scope it. Your change is on Q Amp's pedal too, so you hear it there. When it sounds right, press Kit for the files and the parts list.",
   },

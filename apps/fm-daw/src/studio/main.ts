@@ -851,7 +851,7 @@ let paRoom: PaRoom | null = null;
 /** The other stages' PAs, each its own set (#6622). */
 let farStages: PaRoom[] = [];
 let nightAir: NightAir | null = null;
-/** A client walk-through (/jam.html?walk=1, from the Event Planner's Client walk-through): the site before the show. */
+/** A client walk-through (/jam.html?walk=1, from Stage Builder's Client walk-through): the site before the show. */
 const walking = new URLSearchParams(location.search).get("walk") === "1";
 let walkSet: { stop(): void } | null = null;
 let shownStep: number | null = null;

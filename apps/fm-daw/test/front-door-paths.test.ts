@@ -79,7 +79,7 @@ test.skipIf(!hasChrome)("someone new: the demo picker offers four apps, an agent
     // the foot of the door draws each flow, every step a link to its tool
     expect((await tab.eval<{ flows: { id: string; steps: string[] }[] }>("qdoor.starts()")).flows).toEqual(FLOWS.map((f) => ({ id: f.id, steps: f.steps.map((s) => s.href ?? pathOf(s.path).href) })));
     // Event's card says more is coming, on a line that is no link; Learn's is a whole course and ends on its plan for teachers
-    expect(await tab.eval<unknown>("qdoor.starts().soon")).toEqual([{ lane: "event", say: "… soon", links: 0 }]);
+    expect(await tab.eval<unknown>("qdoor.starts().soon")).toEqual([{ lane: "event", say: "More soon!", links: 0 }]);
     expect(await tab.eval<string | null>(`document.querySelector('.lane a[data-course]')?.getAttribute("href") ?? null`)).toBe("/course.html");
     expect(starts).toEqual(SECTORS.map((s) => expect.objectContaining({ lane: s.id, href: s.start.href, shown: true })));
     // not sure: the pill under the title opens four demos, each an app's own first step

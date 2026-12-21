@@ -19,7 +19,7 @@ export const lesson: ExploreLesson = {
       term: { word: "drill file", means: "a list of a board's holes: where each goes and how wide it is." } },
     { say: "Before it makes anything, the fab checks the files against what its machines can do: no gap or trace too thin, no hole too small, no copper too close to the edge. Q Dist's outline is a plain 58 by 68 mm rectangle.", figure: "toy-films", set: { file: "outline" } },
   ],
-  tryIt: { say: "In Q Builder, choose Q Dist, then press Kit. The zip it saves is what you would send a fab: inside, find one Gerber file for each layer, and the drill file.", href: "/builder.html" },
+  tryIt: { say: "In Circuit Lab, choose Q Dist, then press Kit. The zip it saves is what you would send a fab: inside, find one Gerber file for each layer, and the drill file.", href: "/builder.html" },
   real: { say: "Read Gerber commands line by line, and find which of Q Dist's holes a low-cost fab would turn down.", lesson: "fab-files" },
   canNow: "say what a fab needs, and what a Gerber file and a drill file hold",
 };

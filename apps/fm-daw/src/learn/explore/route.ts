@@ -19,7 +19,7 @@ export const lesson: ExploreLesson = {
     { say: "A trace gets to the other side through a via: a tiny hole with copper on its inside wall, joining a trace on top to one underneath. Q Dist has 16 of them, ringed in this picture.", figure: "toy-layers", set: { side: "both" },
       term: { word: "via", means: "a small hole lined with copper that joins traces on two layers of a board." } },
   ],
-  tryIt: { say: "In Q Builder, choose Q Dist, then press Top, then Bottom, above its board. Find a spot where a copper line ends on the top and carries on underneath from the same place: that spot is a via.", href: "/builder.html" },
+  tryIt: { say: "In Circuit Lab, choose Q Dist, then press Top, then Bottom, above its board. Find a spot where a copper line ends on the top and carries on underneath from the same place: that spot is a via.", href: "/builder.html" },
   real: { say: "Size a trace for the current it carries, keep nets apart, and place parts so noise stays out.", lesson: "layout-routing" },
   canNow: "say what placing parts and laying copper mean, and what a via is",
 };

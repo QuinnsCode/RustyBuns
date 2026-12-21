@@ -1,4 +1,4 @@
-// The real amp, baked (#7509, the Tour's "Why it sounds like that"): the dry riff Q Builder plays when no guitar is
+// The real amp, baked (#7509, the Tour's "Why it sounds like that"): the dry riff Circuit Lab plays when no guitar is
 // plugged in (circuit/riff.ts) run through one of Q Amp's heads at five knobs, on the same rig Q Amp plays through
 // (@rustybuns/gear/circuit headRig: the tube stages, the tone stack, the push-pull power stage, the cab through a mic).
 // It is heavy (a Newton solve per tube per sample, four times oversampled: about 1.5 s for the 4.7 s riff), so the

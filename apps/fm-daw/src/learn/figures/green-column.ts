@@ -7,13 +7,12 @@
 // network: the real one goes through /layout and the Worker's token check. No sound.
 // Presets: data-mode="open|star" (default open), data-start="<path ids, comma separated>" (opened at the start, oldest
 // first). The host's data-recent and data-favorites list each, comma separated, once both screens agree.
-import { APP_SECTORS, appsIn, FRESH, LAYOUT_MAX, layoutOf, opened, starred, type Layout, type SectionId } from "../../green-room-layout.ts";
+import { APP_SECTORS, appsIn, FRESH, LAYOUT_MAX, layoutOf, opened, SECTION_SAY, starred, type Layout } from "../../green-room-layout.ts";
 import { pathOf, TONES, type PathId } from "../../paths.ts";
 import { RUNES } from "../../runes.ts";
 import type { MountFigure } from "./index.ts";
 import { choice, dataPick, figureFrame, note, setReadout } from "./figure-ui.ts";
 
-const SAY: Record<SectionId, string> = { favorites: "Favorites", recent: "Recent", learn: "Learn", studio: "Studio", event: "Event" };
 /** How long the trip to the account and back takes on the page, so the eye can follow it (ms). */
 const TRIP = 650;
 const APPS = APP_SECTORS.map(([id]) => id);
@@ -90,7 +89,7 @@ export const mount: MountFigure = (el) => {
       for (const sec of s.l.order) {
         const wrap = document.createElement("div"), label = document.createElement("span"), apps = document.createElement("div");
         wrap.className = "gc-sec";
-        label.textContent = SAY[sec];
+        label.textContent = SECTION_SAY[sec];
         apps.className = "gc-row";
         const list = appsIn(s.l, sec);
         if (!list.length) apps.innerHTML = `<em>${sec === "favorites" ? "Star an app" : "Open an app"}</em>`;

@@ -82,6 +82,6 @@ export const page: TourPage = {
   tryIt: {
     name: "Plan a stage",
     href: PLANNER,
-    say: "Open the Event Planner: draw the room, place and aim real stacks, and see the coverage, the power and the gear list for your own show.",
+    say: "Open Stage Builder: draw the room, place and aim real stacks, and see the coverage, the power and the gear list for your own show.",
   },
 };

@@ -1,4 +1,4 @@
-// Q Builder's bench, pure: the nets on a pedal's board a scope can sit on, the riff through the pedal with the volts
+// Circuit Lab's bench, pure: the nets on a pedal's board a scope can sit on, the riff through the pedal with the volts
 // on one of them, and the remake: the board with your parts written into it, as circuit JSON and as tscircuit source
 // (`circuits/<board>.tsx` with your values), retested against the board you played with the same riff.
 // A swap is a value in the same holes, so the remake keeps the stock board's layout and footprints; an `Edit` (#6423)
@@ -13,7 +13,7 @@ import { riff } from "./riff.ts";
 import { readBoard } from "./tscircuit.ts";
 
 /**
- * The pedals Q Builder opens: every one with a board. The clip pedals are the board and its knob; the effects also
+ * The pedals Circuit Lab opens: every one with a board. The clip pedals are the board and its knob; the effects also
  * have an LFO or an envelope moving a part (their `mods`), which the bench steps as Q Amp's rig does.
  */
 export const BUILDER_PEDALS = ["fuzz", "drive", "dist", "germ", "octave", "phase", "vibe", "trem", "wah", "autowah", "comp", "boost", "ring", "sustain", "grit", "echo"] as const;
@@ -303,7 +303,7 @@ export function remakeTsx(board: BoardId, tsx: string, swaps: Swaps, name: strin
   const layout = edits.length
     ? "New parts or wiring: the stock board's layout and Gerbers don't fit this circuit. Route a new layout in tscircuit before you order it."
     : "Same holes and footprints as the stock board.";
-  return [`// Your ${name}, remade in Q Builder${what ? `: ${what}` : ", stock"}. ${layout}`, ...lines].join("\n");
+  return [`// Your ${name}, remade in Circuit Lab${what ? `: ${what}` : ", stock"}. ${layout}`, ...lines].join("\n");
 }
 
 /** The remake retested: the riff through your board, its remake and the stock board. */

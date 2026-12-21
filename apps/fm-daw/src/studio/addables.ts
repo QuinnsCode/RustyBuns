@@ -34,7 +34,7 @@ export interface Addable {
 }
 
 const QDAW: AppScreen = { name: "QDAW", path: "daw", href: "/desk" };
-const QAMPS: AppScreen = { name: "Q Amps", path: "amps", href: "/amp.html" };
+const QAMPS: AppScreen = { name: "Amps & Pedals", path: "amps", href: "/amp.html" };
 const QDJS: AppScreen = { name: "QDJs", path: "instruments", href: "/decks.html" };
 
 export const ADDABLES: Record<AddableId, Addable> = {
@@ -51,9 +51,9 @@ export const ADDABLES: Record<AddableId, Addable> = {
   monitors: { id: "monitors", name: "Studio monitors", icon: "volume-2", model: true },
   mic: { id: "mic", name: "Mic", icon: "mic", model: true },
   "qdaw-screen": { id: "qdaw-screen", name: "QDAW screen", icon: "chart-column", app: QDAW },
-  "qamps-screen": { id: "qamps-screen", name: "Q Amps screen", icon: "power", app: QAMPS },
+  "qamps-screen": { id: "qamps-screen", name: "Amps & Pedals screen", icon: "power", app: QAMPS },
   "qdjs-screen": { id: "qdjs-screen", name: "QDJs screen", icon: "headphones", app: QDJS },
-  "planner-screen": { id: "planner-screen", name: "Event Planner screen", icon: "calendar", app: { name: "Event Planner", path: "planner", href: "/rooms.html" } },
+  "planner-screen": { id: "planner-screen", name: "Stage Builder screen", icon: "calendar", app: { name: "Stage Builder", path: "planner", href: "/rooms.html" } },
   "cameras-lights": { id: "cameras-lights", name: "Cameras and lights", icon: "camera", model: true },
   "video-screen": { id: "video-screen", name: "Video screen", icon: "monitor-play", model: true, video: "stand" },
   "video-wall": { id: "video-wall", name: "Video wall", icon: "tv", model: true, video: "wall" },

@@ -52,7 +52,7 @@ export const lesson: ConceptLesson = {
     { ask: "A scope across a speaker shows a sine wave 56.6 V peak-to-peak. What is the RMS voltage?", answer: "V_peak = 56.6 V / 2 = 28.3 V. V_RMS = 28.3 V / √2 ≈ 20.0 V." },
     { ask: "A 9 V battery pushes 2 C of charge through a pedal. How much energy does it give?", answer: "W = VQ = 9 J/C × 2 C = 18 J." },
   ],
-  check: { say: "Open Q Builder and put the scope on the net at the pedal's input while the riff plays. You see AC: the trace goes above and below 0 V. Read how high the peaks go, then halve the distance from the lowest to the highest point to get the peak. For a pure tone, the RMS is that peak divided by 1.414. The riff is many notes at once, not one sine, so its RMS is not exactly that.", href: "/builder.html" },
+  check: { say: "Open Circuit Lab and put the scope on the net at the pedal's input while the riff plays. You see AC: the trace goes above and below 0 V. Read how high the peaks go, then halve the distance from the lowest to the highest point to get the peak. For a pure tone, the RMS is that peak divided by 1.414. The riff is many notes at once, not one sine, so its RMS is not exactly that.", href: "/builder.html" },
   why: { say: "Why does charge flow at all, and what is it that moves? In a copper wire it is free electrons, pushed along by the voltage. The electron lesson shows how fast they really go: much slower than you would think.", lesson: "electron" },
   gear: { say: "Q Amp's floor: the pedals run on 9 V DC, and the guitar signal that goes through them is AC of about 100 mV. The head's output into the cab is tens of volts.", href: "/amp.html" },
   canNow: "say what voltage and current are, and work out the RMS and the period of a sine wave",

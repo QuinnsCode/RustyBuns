@@ -197,7 +197,7 @@ async function things(id: SectorId): Promise<HTMLElement[]> {
     if (token()) {
       const { myDesigns } = await import("./studio/my-designs.ts");
       const mine = (await myDesigns(location.origin, token, localStorage).list()) ?? [];
-      if (mine.length) out.push(group("Your rooms", mine.slice(0, 8).map((m) => tile(`/rooms.html?design=${encodeURIComponent(m.design.id)}`, HOUSE, m.design.name, "Open it in the Event Planner", { room: m.design.id }))));
+      if (mine.length) out.push(group("Your rooms", mine.slice(0, 8).map((m) => tile(`/rooms.html?design=${encodeURIComponent(m.design.id)}`, HOUSE, m.design.name, "Open it in Stage Builder", { room: m.design.id }))));
     }
     // the DAW and nothing else: a new sesh on a free track, ready to record what you play (quick-start.ts)
     out.push(group("Just record", [...QUICK_STARTS.map((q) => tile(quickHref(q.kind), q.icon, q.say, q.line)), tile(STUDIO_RECORD, pathOf("playground").icon, "In your studio", "Walk in at the keys, already in Record.")]));

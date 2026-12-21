@@ -117,7 +117,7 @@ const appList = (id: SectorId) => {
     li.append(a, feat); ul.append(li);
   }
   const soon = SECTORS.find((s) => s.id === id)!.soon;
-  if (soon) { const li = document.createElement("li"), say = document.createElement("span"); li.className = "soon"; say.textContent = "… soon"; say.title = soon; li.append(say); ul.append(li); }
+  if (soon) { const li = document.createElement("li"), say = document.createElement("span"); li.className = "soon"; say.textContent = "More soon!"; say.title = soon; li.append(say); ul.append(li); }
   return ul;
 };
 const shelf = mountShelf();
@@ -241,7 +241,7 @@ for (const s of SECTORS) {
     a.href = p.href; a.title = p.does; a.innerHTML = iconSvg(p.icon, 18); a.append(p.name);
     row.append(a);
   }
-  if (s.soon) { const more = document.createElement("span"); more.className = "more"; more.textContent = "… soon"; more.title = s.soon; row.append(more); }
+  if (s.soon) { const more = document.createElement("span"); more.className = "more"; more.textContent = "More soon!"; more.title = s.soon; row.append(more); }
   col.append(word, row); live.append(col);
 }
 

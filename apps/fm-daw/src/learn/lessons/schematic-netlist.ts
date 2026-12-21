@@ -52,7 +52,7 @@ export const lesson: ConceptLesson = {
     { ask: "You move R5 to the other side of Q Dist's board and route its two nets again. What changes in the netlist?", answer: "Nothing. R5's two pins are still on the same two nets. Only the layout (where the copper runs) changes." },
     { ask: "A part is 3.2 mm by 1.6 mm. What is its size in inches, and what is its imperial package code?", answer: "3.2 / 25.4 ≈ 0.126 in and 1.6 / 25.4 ≈ 0.063 in: about 0.12 in by 0.06 in, which is the 1206 package." },
   ],
-  check: { say: "Open Q Builder and pick Q Dist. The net list names each net: by its name (OUT, TONE) or by the parts on it. Click a trace on the board: the scope goes onto that net, and its line in the list lights up. Find the net that joins U1's output to R3 and R4.", href: "/builder.html" },
+  check: { say: "Open Circuit Lab and pick Q Dist. The net list names each net: by its name (OUT, TONE) or by the parts on it. Click a trace on the board: the scope goes onto that net, and its line in the list lights up. Find the net that joins U1's output to R3 and R4.", href: "/builder.html" },
   why: { say: "Why does joining pins into nets set what the circuit does? Two parts whose pins share both of their nets are in parallel; two parts that share one net, with nothing else on it, are in series. The netlist is a list of series and parallel joins, and those set every current and voltage.", lesson: "series-parallel" },
   gear: { say: "Q Dist's board is written as a netlist first (circuits/q-dist.tsx). The simulator plays that netlist, and the same netlist was laid out and routed into the board you can order.", href: "/builder.html" },
   canNow: "read a netlist, name a part from its designator, and find a pin from its footprint's pitch",

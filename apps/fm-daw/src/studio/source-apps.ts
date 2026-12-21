@@ -220,7 +220,7 @@ export function mountSources(host: SourceHost) {
         return el("div", { class: "src-row", "data-source": r.id },
           button({ class: "src-open", title: `Open ${s.name.toLowerCase()}'s app` }, () => void show(r.id), icon(s.icon), el("b", {}, s.name), el("small", {}, [r.channels.join(", ") || "no channel yet", ...(r.inRoom ? [] : ["not in the room"])].join(" · "))),
           ...(r.id === "console" || !r.channels.length ? [] : [flag("mute", "M"), flag("solo", "S")]));
-      }), el("a", { class: "src-add", href: "/rooms.html" }, icon("plus"), "Add sources in the studio builder"));
+      }), el("a", { class: "src-add", href: "/rooms.html" }, icon("plus"), "Add sources in Stage Builder"));
   }
 
   // the input panels: the meter moves every frame it's up; the rest is drawn again when what it shows has changed

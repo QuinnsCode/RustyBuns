@@ -7,8 +7,8 @@ import { bench, type Bench } from "../circuit/bench.ts";
 import type { Netlist } from "@rustybuns/gear/circuit";
 import { h, iconButton } from "./dom.ts";
 import { knob } from "./knob.ts";
+import { BENCH_KEY } from "../visits.ts";
 
-const KEY = "q-amp-bench";
 const Kept = obj({ name: str(80), board: raw, knobs: rec(num(0, 10, 5), 64) });
 
 export interface BenchSlot {
@@ -29,7 +29,7 @@ export function benchSlot(floor: HTMLElement, o: { toggle: () => void; changed: 
   let kept: ReturnType<typeof Kept> | null = null;
   let result: Bench | null = null;
   try {
-    const s = localStorage.getItem(KEY);
+    const s = localStorage.getItem(BENCH_KEY);
     kept = s ? check(Kept, JSON.parse(s)) : null;
   } catch { /* private window or bad JSON: an empty bench */ }
 
@@ -39,7 +39,7 @@ export function benchSlot(floor: HTMLElement, o: { toggle: () => void; changed: 
   file.addEventListener("change", () => { const f = file.files?.[0]; if (f) void readFile(f); file.value = ""; });
   const pick = iconButton("upload", "Put a tscircuit board on the bench (its circuit JSON)", () => file.click());
 
-  const save = () => { try { if (kept) localStorage.setItem(KEY, JSON.stringify(kept)); } catch { /* too big or blocked: not kept, fine */ } };
+  const save = () => { try { if (kept) localStorage.setItem(BENCH_KEY, JSON.stringify(kept)); } catch { /* too big or blocked: not kept, fine */ } };
 
   function draw() {
     el.classList.remove("empty", "broken");

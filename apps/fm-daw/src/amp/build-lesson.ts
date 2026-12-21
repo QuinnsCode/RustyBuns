@@ -1,4 +1,4 @@
-// Q Builder's lesson (#6173, PATHWAYS.md section 6), on /amp.html with the board view open (B): swap one part and hear
+// Circuit Lab's lesson (#6173, PATHWAYS.md section 6), on /amp.html with the board view open (B): swap one part and hear
 // why. Switch Q Drive on and open its board, swap its clipping diodes (D1 and D2, silicon from the factory) for
 // germanium or LEDs, then the other end. Every step reads the page's own state (the playing pedal, the board view, Q
 // Drive's swaps) and what the solved circuit puts out with those parts in (bench.ts tryPlay, the run the bench makes

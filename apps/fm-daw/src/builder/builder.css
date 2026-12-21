@@ -1,4 +1,4 @@
-/* Q Builder (main.ts): a rail of modes on the left (Signal, Circuit, Edit, PCB), the picked one filling the rest; the rail is a row on a phone. */
+/* Circuit Lab (main.ts): a rail of modes on the left (Signal, Circuit, Edit, PCB), the picked one filling the rest; the rail is a row on a phone. */
 :root {
   --ink: #eceef1; --dim: #9aa1ab; --warn: #ffb000; --ok: #4fd18b; --probe: #38bdf8;
   --silk: var(--q-thin); --body: var(--q-thin); --mono: "IBM Plex Mono", ui-monospace, monospace;

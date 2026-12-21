@@ -169,7 +169,7 @@
 .dj-prefs-keys { display: grid; grid-template-columns: minmax(0, 1fr) 96px; gap: 3px 8px; align-items: center; }
 .dj-prefs-keys span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
 #dj .dj-prefs button.on { background: var(--acc); border-color: var(--acc); color: var(--qs-on-main); }
-/* Q Instruments' lesson (lesson.ts): its card over the decks, clear of deck A's CUE and play, and its cap button
+/* Q2Decks' lesson (lesson.ts): its card over the decks, clear of deck A's CUE and play, and its cap button
    one more in the header once the decks are open (main.ts moves it there) */
 body > #lesson.lesson-float { z-index: 41; top: auto; bottom: 96px; font-family: var(--q-thin); }
 body > .lesson-ask.lesson-float { z-index: 41; }

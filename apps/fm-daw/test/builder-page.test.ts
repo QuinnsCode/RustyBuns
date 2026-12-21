@@ -1,4 +1,4 @@
-// Q Builder in headless Chrome on /builder.html (#6021): the fuzz's board with the scope on the net its diodes to
+// Circuit Lab in headless Chrome on /builder.html (#6021): the fuzz's board with the scope on the net its diodes to
 // ground clip (R3 · D3 · D4 · R4). Swap those diodes for germanium and the wave clips lower and flatter; click a trace
 // on the schematic and the scope moves to that net; remake and retest, and the remake plays the riff as your board does.
 import { expect, setDefaultTimeout, test } from "bun:test";
@@ -33,7 +33,7 @@ test.skipIf(!hasChrome)("scope the fuzz's clipper net, swap its diodes, see the 
     await load(chrome.cdp, tab, `${vite.url}/builder.html`, 0);
     const page = <T>(expr: string) => tab.eval<T>(`(async () => (${expr}))()`);
     const state = async () => { await page("qbuilder.idle()"); return page<State>("qbuilder.state()"); };
-    await waitFor(tab, "Q Builder", "!!window.qbuilder && !!qbuilder.state().probe", 60_000);
+    await waitFor(tab, "Circuit Lab", "!!window.qbuilder && !!qbuilder.state().probe", 60_000);
     await page("(localStorage.clear(), qbuilder.pick('fuzz'), qbuilder.swap(null, null))");
 
     expect(await page<boolean>("qbuilder.probe('R3 · D3 · D4 · R4')")).toBe(true);
@@ -71,7 +71,7 @@ test.skipIf(!hasChrome)("add a capacitor across the fuzz's clipping diodes: less
     await load(chrome.cdp, tab, `${vite.url}/builder.html`, 0);
     const page = <T>(expr: string) => tab.eval<T>(`(async () => (${expr}))()`);
     const state = async () => { await page("qbuilder.idle()"); return page<State>("qbuilder.state()"); };
-    await waitFor(tab, "Q Builder", "!!window.qbuilder && !!qbuilder.state().probe", 60_000);
+    await waitFor(tab, "Circuit Lab", "!!window.qbuilder && !!qbuilder.state().probe", 60_000);
     await page("(localStorage.clear(), qbuilder.pick('fuzz'), qbuilder.swap(null, null), qbuilder.unedit(null))");
     expect(await page<boolean>("qbuilder.probe('R3 · D3 · D4 · R4')")).toBe(true);
     const stock = await state();
@@ -112,15 +112,15 @@ test.skipIf(!hasChrome)("add a capacitor across the fuzz's clipping diodes: less
   } finally { await tab.eval("window.qbuilder?.unedit(null)"); await tab.close(); }
 });
 
-// #6446: the circuit changed on Q Builder is the pedal Q Amp plays, in a tab already open: a 1 µF across the fuzz's
+// #6446: the circuit changed on Circuit Lab is the pedal Q Amp plays, in a tab already open: a 1 µF across the fuzz's
 // clipping diodes squashes what its audio thread reads on that net, and its build sheet says the stock board doesn't fit.
-test.skipIf(!hasChrome)("a capacitor added on Q Builder is on Q Amp's fuzz as it plays, and on its build sheet", async () => {
+test.skipIf(!hasChrome)("a capacitor added on Circuit Lab is on Q Amp's fuzz as it plays, and on its build sheet", async () => {
   const builder = await openTab(chrome.cdp, { w: 1280, h: 860 }), amp = await openTab(chrome.cdp, { w: 1280, h: 860 });
   try {
     await load(chrome.cdp, builder, `${vite.url}/builder.html`, 0);
     const page = <T>(expr: string) => builder.eval<T>(`(async () => (${expr}))()`);
     const onAmp = <T>(expr: string) => amp.eval<T>(`(async () => (${expr}))()`);
-    await waitFor(builder, "Q Builder", "!!window.qbuilder && !!qbuilder.state().probe", 60_000);
+    await waitFor(builder, "Circuit Lab", "!!window.qbuilder && !!qbuilder.state().probe", 60_000);
     await page("(localStorage.clear(), qbuilder.pick('fuzz'), qbuilder.swap(null, null), qbuilder.unedit(null))");
 
     await load(chrome.cdp, amp, `${vite.url}/amp.html`, 0);
@@ -142,7 +142,7 @@ test.skipIf(!hasChrome)("a capacitor added on Q Builder is on Q Amp's fuzz as it
     expect(await afterLook(amp, "qamp", () => page<string>("qbuilder.add('cap', '1u', 'R3 · D3 · D4 · R4', 'GND')"))).toBe("");
     expect(await onAmp<number>("qamp.state().edits.length")).toBe(1);
     expect(await swing()).toBeLessThan(stock * 0.7);
-    expect(await onAmp<string>("document.body.textContent")).toContain("rewired in Q Builder");
+    expect(await onAmp<string>("document.body.textContent")).toContain("rewired in Circuit Lab");
     await waitFor(amp, "C5 on Q Amp's board view", "!!document.querySelector('.board-view [data-part=C5]')", 10_000);
 
     const sheet = await onAmp<{ made: boolean; fits: boolean; note: string }>("qamp.sheet()");
@@ -152,7 +152,7 @@ test.skipIf(!hasChrome)("a capacitor added on Q Builder is on Q Amp's fuzz as it
     expect(await onAmp<unknown>("qamp.sheetDownload()")).toBeNull();
     expect(await onAmp<string>(`(document.querySelector('.build-sheet [aria-label="Circuit board"]').click(), document.querySelector('.build-sheet .sheet-files:not([hidden])')?.textContent)`)).toContain("needs a new layout");
 
-    // a knob saved on Q Amp keeps Q Builder's edit; back to stock there, and Q Amp's board fits again
+    // a knob saved on Q Amp keeps Circuit Lab's edit; back to stock there, and Q Amp's board fits again
     await onAmp("qamp.footswitch('drive', true)");
     expect(await page<number>("qbuilder.state().edits.length")).toBe(1);
     expect(await afterLook(amp, "qamp", () => page<string>("qbuilder.unedit(null)"))).toBe("");
@@ -177,7 +177,7 @@ test.skipIf(!hasChrome)("Q Phase: the scope on GATE moves with the Rate knob, an
     await load(chrome.cdp, builder, `${vite.url}/builder.html`, 0);
     const page = <T>(expr: string) => builder.eval<T>(`(async () => (${expr}))()`);
     const state = async () => { await page("qbuilder.idle()"); return page<State>("qbuilder.state()"); };
-    await waitFor(builder, "Q Builder", "!!window.qbuilder && !!qbuilder.state().probe", 60_000);
+    await waitFor(builder, "Circuit Lab", "!!window.qbuilder && !!qbuilder.state().probe", 60_000);
     await page("(localStorage.clear(), qbuilder.pick('phase'), qbuilder.swap(null, null))");
     expect(await page<boolean>("qbuilder.probe('GATE')")).toBe(true);
 
@@ -226,7 +226,7 @@ test.skipIf(!hasChrome)("Build it: the fuzz's board from its Gerbers, the print 
     const page = <T>(expr: string) => tab.eval<T>(`(async () => (${expr}))()`);
     type Board = { kit: string; side: string; made: boolean; size: number[] | null; holes: number };
     const board = async () => { await page("qbuilder.idle()"); return page<Board>("qbuilder.state().board"); };
-    await waitFor(tab, "Q Builder", "!!window.qbuilder && !!qbuilder.state().probe", 60_000);
+    await waitFor(tab, "Circuit Lab", "!!window.qbuilder && !!qbuilder.state().probe", 60_000);
     await page("(localStorage.clear(), qbuilder.pick('fuzz'), qbuilder.swap(null, null))");
 
     const top = await board();
@@ -255,7 +255,7 @@ test.skipIf(!hasChrome)("the mode rail: PCB alone fills the page, it is kept ove
     await load(chrome.cdp, tab, `${vite.url}/builder.html`, 0);
     const page = <T>(expr: string) => tab.eval<T>(`(async () => (${expr}))()`);
     const shown = () => page<string[]>("[...document.querySelectorAll('.qb-panel')].filter((p) => p.checkVisibility()).map((p) => p.id)");
-    await waitFor(tab, "Q Builder", "!!window.qbuilder && !!qbuilder.state().probe", 60_000);
+    await waitFor(tab, "Circuit Lab", "!!window.qbuilder && !!qbuilder.state().probe", 60_000);
     await page("(localStorage.clear(), qbuilder.pick('fuzz'))");
 
     await page("document.querySelector('.qb-mode[data-mode=pcb]').click()");
@@ -264,7 +264,7 @@ test.skipIf(!hasChrome)("the mode rail: PCB alone fills the page, it is kept ove
     expect(await page<number>("document.querySelector('#qb-panel-pcb .qb-card').getBoundingClientRect().width")).toBeGreaterThan(900);
 
     await load(chrome.cdp, tab, `${vite.url}/builder.html`, 0);
-    await waitFor(tab, "Q Builder again", "!!window.qbuilder && !!qbuilder.state().probe", 60_000);
+    await waitFor(tab, "Circuit Lab again", "!!window.qbuilder && !!qbuilder.state().probe", 60_000);
     expect(await page<string>("qbuilder.state().mode")).toBe("pcb");
     expect(await shown()).toEqual(["qb-panel-pcb"]);
 

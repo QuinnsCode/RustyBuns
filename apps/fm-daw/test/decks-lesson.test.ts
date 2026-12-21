@@ -1,4 +1,4 @@
-// Q Instruments' lesson (#6172), walked as a beginner does it on the decks' own state (engine.ts's DeckState as the
+// Q2Decks' lesson (#6172), walked as a beginner does it on the decks' own state (engine.ts's DeckState as the
 // demo tracks give it, mixer.ts's crossfader, assigns, faders and cues): both demo tracks loaded, A playing, B at its
 // own tempo first, then started where the room hears it, then off the beat, each read back with why, put right, and
 // the crossfader across with the lesson done.
@@ -8,7 +8,7 @@ import { decksNow, MIX_LESSON, watchDecks, type DecksAt } from "../src/dj/lesson
 import type { XAssign } from "../src/dj/mixer.ts";
 import { PageLesson } from "../src/studio/page-lesson.ts";
 
-test("Q Instruments: mix 124 into 128, B at its own tempo, started on the floor, then off the beat, then across", () => {
+test("Q2Decks: mix 124 into 128, B at its own tempo, started on the floor, then off the beat, then across", () => {
   const [A, B] = DEMOS;
   // each deck: its track's grid, a tempo fader (a rate), and a clock that moves it on while it plays
   const deck = (d: typeof A) => ({ name: d!.name, playing: false, pos: 0, rate: 1, grid: { bpm: d!.bpm, offset: d!.lead } });

@@ -20,7 +20,7 @@ export const lesson: ExploreLesson = {
     { say: "On the board, each pin is soldered to a pad. The straight lines only tell you which pads are joined. Show the copper and the real path appears: here the 9 V supply net bends round other parts on its way.", figure: "toy-nets", set: { net: "V9", copper: "1" },
       term: { word: "pad", means: "a small patch of copper on a board where one pin is soldered." } },
   ],
-  tryIt: { say: "In Q Builder, choose Q Dist, then click one of the copper lines (traces) on its board. The scope moves to that line's net and shows the signal all its pins share.", href: "/builder.html" },
+  tryIt: { say: "In Circuit Lab, choose Q Dist, then click one of the copper lines (traces) on its board. The scope moves to that line's net and shows the signal all its pins share.", href: "/builder.html" },
   real: { say: "Read Q Dist's whole netlist, learn what each part's footprint is, and see how a check finds a missing wire.", lesson: "schematic-netlist" },
   canNow: "say what a schematic, a net and a netlist are",
 };

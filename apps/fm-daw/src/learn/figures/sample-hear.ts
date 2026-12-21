@@ -1,4 +1,4 @@
-// Figure `sample-hear` (the Tour's "What is a sound?", #7509): the dry guitar riff Q Builder plays when nothing is
+// Figure `sample-hear` (the Tour's "What is a sound?", #7509): the dry guitar riff Circuit Lab plays when nothing is
 // plugged in (circuit/riff.ts) turned into numbers and back, so you hear what too few samples and too few bits do.
 // Sample rate: how many numbers a second; each one is held until the next, as a DAC puts it out. The converter has no
 // filter in front of it, so pitches above half the rate fold down into wrong ones. Bits: each number is rounded to one

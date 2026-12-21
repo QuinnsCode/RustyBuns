@@ -17,7 +17,7 @@ export const lesson: ExploreLesson = {
     { say: "Side by side, the battery feeds both paths at once: 600 mA, twice as much as for one lamp. It hands out its energy twice as fast, so it lasts about half as long.", figure: "toy-lamps", set: { way: "side" } },
     { say: "The lights in a house are wired side by side. Each gets the full push, and one can be off while the rest stay on. In a row, one broken lamp opens the only path, and every lamp goes out.", figure: "toy-lamps", set: { way: "row" } },
   ],
-  tryIt: { say: "Open Q Builder and follow the tracks on the pedal's board. Two parts joined end to end, with nothing else joined where they meet, are in series. Parts whose two ends join the same two tracks are in parallel.", href: "/builder.html" },
+  tryIt: { say: "Open Circuit Lab and follow the tracks on the pedal's board. Two parts joined end to end, with nothing else joined where they meet, are in series. Parts whose two ends join the same two tracks are in parallel.", href: "/builder.html" },
   real: { say: "See how two resistors in a row split a push: the voltage divider inside every volume knob.", lesson: "series-parallel" },
   canNow: "tell parts in series from parts in parallel, and say what each does to the current",
 };

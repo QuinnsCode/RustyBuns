@@ -1,6 +1,6 @@
 // The front door's hero (#6019): a field at dusk, two stacks at its head, and the coverage map of their highs on the
 // grass, over the night's air and (when asked) a bank across the field. It is @rustybuns/gear's own model, the one the
-// Event Planner's outdoor map uses (field.ts: ISO 9613-1 air, ISO 9613-2 ground, a bank as a thin screen), worked at
+// Stage Builder's outdoor map uses (field.ts: ISO 9613-1 air, ISO 9613-2 ground, a bank as a thin screen), worked at
 // one band you can hear go: the highs, 4 kHz, where the air takes the most. The colours are against one fixed level
 // (the middle of the field on the starting night), so a dry cold evening darkens the back of the field. Pure: the page is
 // src/front-hero.ts.
@@ -10,7 +10,7 @@ import { banks, source, speedOfSound, splAt, sumPower, type Bank, type Field, ty
 export type HeroAir = { tempC: number; humidity: number; bank: boolean };
 /** A mild late-summer evening on grass. */
 export const HERO_START: HeroAir = { tempC: 18, humidity: 60, bank: false };
-/** The sliders' ends, as the Event Planner's own (builder.ts TEMP_C, HUMIDITY). */
+/** The sliders' ends, as Stage Builder's own (builder.ts TEMP_C, HUMIDITY). */
 export const TEMP_RANGE = [-10, 40] as const, HUMIDITY_RANGE = [10, 100] as const;
 
 /** The field: x across, z away from the stacks (they stand at z = 0 and face +z), metres. */
@@ -42,7 +42,7 @@ export const heroLevel = (src: readonly Source[], f: Field, x: number, z: number
   sumPower(src.map((s) => splAt(s, { x, y: EAR_Y, z }, f, hz)));
 
 const REF_AT = { x: 0, z: (FIELD.z0 + FIELD.z1) / 2 } as const;
-/** The map's fixed reference at each band: the middle of the field, on the starting night (the Event Planner's map is against its floor's middle too). */
+/** The map's fixed reference at each band: the middle of the field, on the starting night (Stage Builder's map is against its floor's middle too). */
 const refAt = (hz: number) => heroLevel(heroSources(), heroField(HERO_START), REF_AT.x, REF_AT.z, hz);
 
 /** The map: the highs over the whole field, a cell a metre, row by row along z. */

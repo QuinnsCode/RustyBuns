@@ -1,4 +1,4 @@
-// Q Amps' lesson (#6085, PATHWAYS.md section 6), on /amp.html: a clean amp, a drive in front, an echo in the loop. Turn
+// Amps & Pedals' lesson (#6085, PATHWAYS.md section 6), on /amp.html: a clean amp, a drive in front, an echo in the loop. Turn
 // the amp's Gain down so it plays clean, switch Q Drive on at a low Drive to push it, then switch Q Tape on in the amp's
 // effects loop, after the preamp, where its repeats stay clean. Every step reads the page's own state: the amp's knobs,
 // the pedals switched on, the board's order (pedalboard.ts) and what the cables let the speakers hear (circuit/patch.ts

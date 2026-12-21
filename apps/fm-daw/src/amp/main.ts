@@ -128,9 +128,9 @@ function loadState(): State {
   return { ...fresh, drive: parts.drive, swaps: parts.swaps };
 }
 const S = loadState();
-/** Q Builder's added, removed and rewired parts, by pedal: read here, never written (parts-store.ts). */
+/** Circuit Lab's added, removed and rewired parts, by pedal: read here, never written (parts-store.ts). */
 let edits = readParts().edits;
-/** The page's store, and the knobs and swaps into parts-store only if they changed (so a save never undoes Q Builder's). */
+/** The page's store, and the knobs and swaps into parts-store only if they changed (so a save never undoes Circuit Lab's). */
 const save = () => {
   if (following) return;
   // whatever is switched on is on the rack, and stays there when it is bypassed
@@ -783,7 +783,7 @@ function showBoard() {
   ui.sheetBtn.hidden = !def?.board;
   const why = refused;
   refused = ""; // said once, on the change it turned away
-  const rewired = def && edits[def.id]?.length ? "rewired in Q Builder" : "";
+  const rewired = def && edits[def.id]?.length ? "rewired in Circuit Lab" : "";
   const scoped = probedNet(S.pedal);
   // The scope's note goes after the rewired one: probing a net doesn't make the board stock again.
   const hint = why ? `won't play, kept your last parts: ${why}` : [rewired, scoped && `scope on ${scoped.label} · click it again for the output`].filter(Boolean).join(" · ");
@@ -1012,7 +1012,7 @@ function frame(now: number) {
 }
 requestAnimationFrame(frame);
 
-// A part swapped, added or rewired, or a knob turned, on Q Builder (another tab) is on this amp's pedals too, as it plays: listened for
+// A part swapped, added or rewired, or a knob turned, on Circuit Lab (another tab) is on this amp's pedals too, as it plays: listened for
 // once, at load, so a tab in the background (no frames) still takes the change.
 onParts((p) => {
   S.swaps = p.swaps;
@@ -1023,12 +1023,12 @@ onParts((p) => {
   showBoard();
 });
 
-/** Q Amps' lesson (lesson.ts) and Q Builder's (build-lesson.ts), read from the page's state as it stands, one on at a
+/** Amps & Pedals' lesson (lesson.ts) and Circuit Lab's (build-lesson.ts), read from the page's state as it stands, one on at a
  *  time; the cap button in the corner lists them, and ?lesson=amp or ?lesson=build starts one. */
 const ampLesson = new PageLesson(AMP_LESSON, () => ({
   gain: (S.knobs[S.amp] ?? ampOf(S.amp).knobs).gain, lit: S.lit, drive: S.drive, tape: loopOf().tape.on === 1, order: S.order, driveHeard: sound.heard.includes("drive"),
 }));
-/** The parts Q Drive's D1 and D2 have held while Q Builder's lesson is on: its last step asks for both ends. */
+/** The parts Q Drive's D1 and D2 have held while Circuit Lab's lesson is on: its last step asks for both ends. */
 const tried = new Set<string>();
 const buildLesson = new PageLesson(BUILD_LESSON, () => {
   const swaps = S.swaps.drive ?? {};
@@ -1094,7 +1094,7 @@ Object.assign(window, {
     /** The input meter's peak right now, 0 to 1: what reaches the amp from the guitar (or the riff). */
     inLevel: () => { inMeter?.getFloatTimeDomainData(inWave); return peak(inWave); },
     setAmp,
-    /** The page's lessons: "amp" (Q Amps', lesson.ts) or "build" (Q Builder's, build-lesson.ts) starts one, null leaves it; then the lesson as it stands. */
+    /** The page's lessons: "amp" (Amps & Pedals', lesson.ts) or "build" (Circuit Lab's, build-lesson.ts) starts one, null leaves it; then the lesson as it stands. */
     lesson: (id?: string | null) => {
       if (id === null) lessons.leave(); else if (id) lessons.start(id);
       lessonCard.frame();
