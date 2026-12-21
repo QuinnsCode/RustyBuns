@@ -13,6 +13,9 @@ const HOVER = V(0, 9.6, -6.4), FOOT = V(0, 0, -2.7);
 /** The Book leaves the beam, and lands; you are out again a moment later, and wake at dawn. */
 const DROPS = 35.05, LANDS = 36.1, WAKES = 36.6;
 const CHEST = V(0, 0.262, -0.5);
+/** While the other grey says "big ones, hairy ones, spooky ones", the only seconds of the tape not through your eyes: from
+ * the trees, over the shoulder of one of them. */
+const WATCHED = [21.15, 23.55] as const, HIDE = V(4.3, 1.75, 3.5);
 
 /** One pine bough on a card: a stem, the twigs off it, and a tuft of long needles every few inches along each. */
 const BOUGH = [1024, 512] as const;
@@ -131,6 +134,26 @@ function pocket(cloth: THREE.Material, steel: THREE.Material, s: number) {
   return g;
 }
 
+/** Whoever is watching: big shoulders and a head sunk between them, all long hair, near enough to the lens to be a dark
+ * shape. `head` turns by itself, and has one eye to catch the light. */
+function watcher() {
+  const root = new THREE.Group(), head = new THREE.Group(), r = dice(5), hide = new THREE.MeshStandardMaterial({ color: 0x2b1f16, roughness: 0.75 }), hair = new THREE.ConeGeometry(0.0055, 0.2, 4), m = new THREE.Matrix4(), q = new THREE.Quaternion(), n = V(), up = V(0, 1, 0);
+  hair.translate(0, 0.085, 0);
+  /** One rounded lump of it with `count` hairs `long` as the rest, lying down over it and falling at the ends. */
+  const lump = (into: THREE.Group, c: THREE.Vector3, s: THREE.Vector3, count: number, long: number) => {
+    const body = mesh(new THREE.SphereGeometry(1, 32, 20), hide, c), coat = new THREE.InstancedMesh(hair, hide, count); body.scale.copy(s); coat.frustumCulled = false; into.add(body, coat);
+    for (let i = 0; i < count; i++) {
+      n.set(r() * 2 - 1, r() * 2 - 1, r() * 2 - 1).normalize(); const at = c.clone().add(n.clone().multiply(s)), out = n.clone();
+      n.multiplyScalar(-n.y).add(up).negate().addScaledVector(out, 0.13); n.x += (r() - 0.5) * 0.3; n.z += (r() - 0.5) * 0.3; coat.setMatrixAt(i, m.compose(at, q.setFromUnitVectors(up, n.normalize()), V(1, long * (0.6 + r() * 0.8), 1)));
+    }
+  };
+  for (const s of [-1, 1]) lump(root, V(s * 0.3, -0.34, 0), V(0.25, 0.23, 0.22), 2200, 0.62);
+  lump(root, V(0, -0.36, 0), V(0.4, 0.33, 0.24), 2600, 0.62);
+  lump(head, V(0, 0.1, 0), V(0.125, 0.165, 0.15), 2600, 0.36); lump(head, V(0, 0.02, -0.125), V(0.07, 0.062, 0.085), 700, 0.16); lump(head, V(0, 0.135, -0.115), V(0.085, 0.026, 0.05), 300, 0.16); // the skull, the muzzle off it and the shelf of its brow
+  const eye = mesh(new THREE.SphereGeometry(0.0135, 12, 8), new THREE.MeshStandardMaterial({ color: 0x120a04, roughness: 0.1, emissive: 0xff9a3c, emissiveIntensity: 1.6 }), V(0.062, 0.092, -0.142)); head.add(eye); root.add(head);
+  return { root, head };
+}
+
 export function pinesSet(env: THREE.Texture | null): Place {
   const scene = new THREE.Scene(), mottle = mottled(), bumps = speckle(7, 128, 0.16), dot = spot(), r = dice(77), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), shade = new THREE.Color();
   const fog = new THREE.FogExp2(0x0a1c22, 0.05), nightFog = new THREE.Color(0x0a1c22), dawnFog = new THREE.Color(0xc9a68a); scene.fog = fog; scene.environment = env;
@@ -188,6 +211,10 @@ export function pinesSet(env: THREE.Texture | null): Place {
   }
   const slip = mesh(new THREE.PlaneGeometry(0.17, 0.113, 8, 1), new THREE.MeshStandardMaterial({ map: receipt(), side: THREE.DoubleSide, roughness: 0.9 }), V(0.12, 0.27, -0.83)); slip.rotation.set(-0.95, 0.06, -0.16); you.add(slip);
 
+  // the back of your own head, for the one look at you from outside, and who is looking
+  const crown = new THREE.Group(), skull = mesh(new THREE.SphereGeometry(0.105, 24, 18), new THREE.MeshStandardMaterial({ color: 0x2a1c14, roughness: 0.9 }), V(0, 0.12, 0.13)), brow = mesh(new THREE.SphereGeometry(0.092, 24, 18), y.skin, V(0, 0.145, 0.1)); crown.add(skull, brow);
+  const lurker = watcher(); const rim = new THREE.PointLight(0xc4ffb0, 0, 3, 1.4); scene.add(crown, lurker.root, rim); crown.visible = lurker.root.visible = false;
+
   const eye = V(), from = V(), at = V(), hook = V(), fly = V(), held = V(), turn = new THREE.Quaternion(), flat = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2 + 0.28, 0, 0.08, "YXZ"));
   const lift = (g: Grey, stand: THREE.Vector3, k: number, spin: number, now: number) => { // from where it stood, into the light, up to the hatch
     fly.copy(FOOT).add(V(0, 0.5, 0)); g.root.position.copy(stand).lerp(fly, ease(k / 0.28)); const rise = clamp01((k - 0.16) / 0.84) ** 1.7; g.root.position.addScaledVector(down, -rise * (long - 0.3));
@@ -233,6 +260,16 @@ export function pinesSet(env: THREE.Texture | null): Place {
         const sit = ease((t - WAKES - 0.2) / 1.5), leans = ease((t - 38.7) / 1.9);
         from.set(drift * 0.012 * wander(now, 5), mix(0.4, 0.62, sit) - 0.07 * leans, mix(0.14, 0.08, sit) - 0.09 * leans); at.set(0, mix(0.34, 0.3, sit) - 0.02 * leans, mix(-1.4, -0.92, sit) + 0.24 * leans);
       }
+      // the push in on the Book while its own line is said, and the look from the trees
+      const near = dawn ? 0 : during(t, 24.1, 26.9, 0.9), outside = t > WATCHED[0] && t < WATCHED[1], since = t - WATCHED[0];
+      if (near > 0) at.lerp(book.root.position, 0.62 * near);
+      if (outside) { from.copy(HIDE).add(V(-0.16 * since * drift, 0.012 * drift * wander(now, 6), -0.05 * since * drift)); at.set(mix(-0.7, -1.5, wide), 2.75, -1.9); }
+      crown.visible = lurker.root.visible = outside;
+      if (outside) { // hung off the lens, a little to the right, its breath lifting it
+        lurker.root.position.copy(at).sub(from).normalize(); const right = V(-lurker.root.position.z, 0, lurker.root.position.x).normalize();
+        lurker.root.position.multiplyScalar(1.25).addScaledVector(right, mix(-0.27, -0.86, wide)).add(from); lurker.root.position.y += mix(0.07, -0.13, wide) + 0.016 * Math.sin(now * 1.7); lurker.root.rotation.set(0, Math.atan2(from.x - at.x, from.z - at.z), 0); lurker.root.scale.setScalar(mix(0.62, 1, wide)); lurker.head.rotation.set(0.1, -0.75 - 0.8 * ease((t - 22.1) / 0.7), 0.06);
+      }
+      rim.intensity = outside ? 2.6 : 0; if (outside) rim.position.copy(lurker.root.position).add(V(0.75, 0.7, -0.5));
       cast(c, rush);
       const gone = ease((t - 35.7) / 0.5), power = c.beam, park = t < 30.6 ? 0.42 : 0.55, hover = c.still ? 0 : 1;
       saucer.root.visible = beamAt.visible = rising.points.visible = !dawn; saucer.root.position.copy(HOVER).add(V(0.12 * hover * Math.sin(now * 0.7) - gone * 9, 0.14 * hover * Math.sin(now * 1.1) + gone * 16, -gone * 12)); saucer.root.rotation.set(0.05 * hover * Math.sin(now * 0.9) - gone * 0.5, 0, 0.05 * hover * Math.sin(now * 0.8) + gone * 0.5);
@@ -241,12 +278,12 @@ export function pinesSet(env: THREE.Texture | null): Place {
       back.intensity = dawn ? 0 : 330 * lit * mix(0.8, 1.5, power); under.intensity = dawn ? 0 : 30 * lit; moon.intensity = dawn ? 0 : 0.55; lights.uFrom.value.copy(saucer.root.position); lights.uGlow.value.setRGB(0.6, 0.86, 0.46).multiplyScalar(dawn ? 0 : 8 * lit); lights.uHaze.value = dawn ? 0 : 0.42; needles.color.setHex(dawn ? 0x8f8468 : 0xb9c7b0); bounce.intensity = dawn ? 0.25 : 0.95 + 0.5 * power;
       const speak = dawn * during(t, 38.75, 42, 0.12) * (0.55 + 0.25 * Math.sin(now * 13) + 0.2 * Math.sin(now * 7.3)), opens = ease((t - 40.1) / 0.85), light = clamp01(speak * 0.5 + opens * 0.8);
       book.set(dawn ? (0.05 + 0.13 * Math.abs(Math.sin(now * 7))) * during(t, 38.75, 40.2, 0.12) + opens * 1.9 : 0, light); warm.position.copy(book.root.position).add(V(0, dawn ? 0.16 : -0.12, 0.1)); warm.intensity = dawn ? light * 2.4 : 0.35;
-      sun.intensity = dawn * 3.6; air.intensity = dawn ? 1.15 : 0.42; air.color.setHex(dawn ? 0xb9c8d6 : 0x4f7f92); sky.uniforms.uDawn!.value = dawn; fog.color.copy(dawn ? dawnFog : nightFog); fog.density = dawn ? 0.075 : 0.05; scene.environmentIntensity = dawn ? 0.4 : 0.14; you.visible = dawn > 0;
+      sun.intensity = dawn * 3.6; air.intensity = dawn ? 1.15 : 0.42; air.color.setHex(dawn ? 0xb9c8d6 : 0x4f7f92); sky.uniforms.uDawn!.value = dawn; fog.color.copy(dawn ? dawnFog : nightFog); fog.density = dawn ? 0.075 : 0.05; scene.environmentIntensity = dawn ? 0.4 : 0.14; you.visible = dawn > 0 || outside;
       mist.forEach((s, i) => { s.material.opacity = dawn ? 0.13 : 0.05 + 0.05 * lit; s.material.color.setHex(dawn ? 0xffc890 : 0x9fd8c8); s.position.x = (i - 4) * 1.9 + 0.5 * Math.sin(now * 0.12 + i); });
       dome.position.copy(from);
       const drop = clamp01((t - DROPS) / 0.2), head = from.distanceTo(A.body.localToWorld(V(0, 1.12, 0.1))), other = from.distanceTo(B.body.localToWorld(V(0, 1.12, 0.1))), saw = mix(head, other, Math.max(c.says[1], during(t, 19.8, 23.5), during(t, 27.4, 30.5))), onBook = Math.max(during(t, 17.4, 19.2, 0.5), during(t, 24, 25.2, 0.4)) * 0.8;
       const focus = dawn ? mix(1.6, from.distanceTo(CHEST), ease((t - 37.2) / 0.8)) : mix(mix(mix(saw, from.distanceTo(book.root.position), onBook), 9, Math.max(rush * 0.9, 1 - ease((t - 13.7) / 0.9))), from.distanceTo(book.root.position), drop);
-      return { from, at, fov: dawn ? mix(74, 58, wide) : mix(76, 62, wide), roll: drift * (0.02 * Math.sin(t * 0.5) + shake * 2 * Math.sin(now * 40)), focus: Math.max(0.25, focus), aperture: dawn ? 2.6 : 3, flare: opens * 0.95 * dawn };
+      return { from, at, fov: dawn ? mix(74, 58, wide) : outside ? mix(74, 58, wide) : mix(76, 62, wide) - 15 * near, roll: outside ? 0 : drift * (0.02 * Math.sin(t * 0.5) + shake * 2 * Math.sin(now * 40)), focus: outside ? 6.4 : Math.max(0.25, focus), aperture: dawn ? 2.6 : 3, flare: opens * 0.95 * dawn };
     },
     marks: () => ({ grey: A.body.localToWorld(V(0, 1.13, 0)), other: B.body.localToWorld(V(0, 1.13, 0)), saucer: saucer.root.position.clone(), book: book.root.position.clone() }),
   };
