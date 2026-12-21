@@ -1,0 +1,38 @@
+/* The room's chat (chat-box.ts): a box bottom right, or a sheet on a phone. Tokens as social.css. */
+.qs-faces #chat-open { position: relative; flex: none; width: var(--qs-ctl); height: var(--qs-ctl); margin-left: 8px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 999px; background: var(--qs-panel); color: var(--qs-text); box-shadow: inset 0 0 0 1px var(--qs-line); cursor: pointer; }
+.qs-faces #chat-open[hidden] { display: none; }
+.qs-faces #chat-open[aria-expanded="true"] { box-shadow: inset 0 0 0 2px var(--qs-main); }
+
+/* a new line while it's closed, under the buttons: the bottom of the screen is the stick's and the instruments' */
+#chat-peek { position: fixed; z-index: 29; top: calc(var(--qs-under, 64px) + 4px + env(safe-area-inset-top, 0px)); right: 16px; max-width: min(320px, calc(100vw - 32px)); min-height: 44px; padding: 8px 14px; overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; font: 15px var(--q-thin), sans-serif; background: var(--sheet); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; cursor: pointer; }
+#chat-peek[hidden] { display: none; }
+
+#chat { position: fixed; z-index: 40; right: 16px; bottom: 16px; box-sizing: border-box; width: 340px; height: min(420px, calc(100% - 96px)); display: flex; flex-direction: column; gap: 8px; padding: 10px; background: var(--qs-panel); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; }
+#chat[hidden] { display: none; }
+#chat header, #chat form { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#chat h2 { margin: 0; font: 400 17px var(--q-thick), sans-serif; }
+#chat .social-symbol { flex: none; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; background: var(--well); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+#chat .social-symbol:disabled { opacity: 0.5; cursor: default; }
+#chat .chat-lines { flex: 1; min-height: 0; margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; overflow-wrap: anywhere; overscroll-behavior: contain; }
+#chat .chat-lines li { display: block; padding: 0; border: 0; font-size: 15px; }
+/* a few lines sit at the bottom, by the field */
+#chat .chat-lines li:first-child { margin-top: auto; }
+#chat .chat-lines li.mine b { color: var(--hot); }
+#chat .chat-lines li.none { color: var(--dim); }
+/* 16px, or a phone zooms the page in on the field */
+#chat input { flex: 1; min-width: 0; height: 44px; box-sizing: border-box; padding: 0 12px; font: 16px var(--q-thin), sans-serif; background: var(--well); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; }
+
+/* a phone (the same line as SHEET in chat-box.ts): half, or full, or full above the keyboard while typing */
+@media (max-width: 520px), (pointer: coarse) and (max-height: 520px) {
+  #chat { left: 0; right: 0; bottom: 0; width: auto; height: 50%; border-radius: 18px 18px 0 0; padding: 18px max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
+  #chat::before { content: ""; position: absolute; top: 8px; left: 50%; width: 40px; height: 4px; margin-left: -20px; border-radius: 2px; background: var(--line); }
+  #chat header { touch-action: none; cursor: grab; }
+}
+/* on its side: the sheet stands at the right, the room beside it */
+@media (pointer: coarse) and (max-height: 520px) and (min-width: 521px) {
+  #chat { left: auto; width: 50%; height: 100%; border-radius: 18px 0 0 18px; }
+}
+@media (max-width: 520px), (pointer: coarse) and (max-height: 520px) {
+  #chat[data-size="full"], #chat.typing { left: 0; width: auto; top: var(--chat-top, 0); bottom: auto; height: var(--chat-h, 100%); border-radius: 0; border: 0; padding-top: calc(18px + env(safe-area-inset-top, 0px)); }
+  #chat.typing { padding-bottom: 10px; }
+}

@@ -47,6 +47,7 @@ import { buildIsland, islandFrom, type World } from "./world.ts";
 import { atSlip, isleGround, isleSlip, onDock, portSlip, REARM_R } from "./ferry.ts";
 import { isleView, portView } from "./isle-view.ts";
 import { lairLook, PACKS, type Pack } from "../packs.ts";
+import type { CaseHooks } from "../case-desk.ts";
 
 const SAVE = "mythic-masters.world.beaten", SAVE_SEEN = "mythic-masters.world.seen", SAVE_VISITED = "mythic-masters.world.visited";
 // The ground near you is drawn again, twice over: a near patch FINE metres a vertex with every octave of the fine
@@ -146,6 +147,8 @@ export interface WorldHooks {
   ferry?(p: Pack, lines: "crossing" | "arrival" | "leaving", then?: () => void): void;
   /** Walked into the mouth of pack p's lair on its island (pack.json `lair`): its fight, in the pocket's look. */
   lair?(p: Pack): void;
+  /** The region's case (src/case-desk.ts): who tells you what, the signs on the trail, the search ring on the map. */
+  cases?: CaseHooks;
   /** The Book's one objective (src/next.ts): its line under where you are, and the region (and section) the map's ink line points at. */
   next?(): { line: string; n?: number; k?: number } | null;
 }
@@ -1048,7 +1051,9 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   // A toast's 3.5 s run only while the world does: the Book talking over it, a pause or a fight holds it (#4145).
   let toastUntil = 0, ranAt = 0, mapAt = 0, mapStale = false;
   function toast(html: string, ms = 3500) { toastEl.innerHTML = html; toastEl.hidden = false; toastUntil = (ranAt = performance.now()) + ms; }
-  const places = poiView(group, camera, drawnY, hooks.places, (p) => p.kind === "cave" ? enterCave(p.id) : enterTown(p.id));
+  /** How long a line stays up: long enough to read it twice. */
+  const readMs = (line: string) => clamp(line.length * 60, 3500, 14_000);
+  const places = poiView(group, camera, drawnY, hooks.places, (p) => p.kind === "cave" ? enterCave(p.id) : enterTown(p.id), undefined, () => hooks.cases?.signs(me.region, dark) ?? []);
   const pines = pinesView(group, groundY);
   // The rivers turn the colour of tea, and less clear, over a few seconds as you come into the Pine Barrens, and back as
   // you leave; the inlets and the bay go a dark olive, where the cedar rivers run out into them.
@@ -1131,7 +1136,11 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       s.near = key;
       const p = poiById(t.id);
       if (by && "board" in by && p) { const said = hooks.places?.reach(p, !marked(log, p)); if (said) toast(`${icon("binoculars")}${esc(said)}`); }
-      else if (by && "person" in by) toast(`${icon("message-circle")}${esc(townLine(t, by.person, stageOf(log, t.id), hooks.rumours?.() ?? [], (visits.get(t.id) ?? 1) - 1))}`);
+      else if (by && "person" in by) {
+        const told = hooks.cases?.ask(`town:${t.n}:${t.hunt.k}:${by.person.id}`, dark);
+        if (told) toast(`${icon("message-circle")}${esc(told)}`, readMs(told));
+        else toast(`${icon("message-circle")}${esc(townLine(t, by.person, stageOf(log, t.id), hooks.rumours?.() ?? [], (visits.get(t.id) ?? 1) - 1))}`);
+      }
     }
     if (toastUntil && performance.now() > toastUntil) { toastEl.hidden = true; toastUntil = 0; }
     s.you.update(s.at.x, 0, s.at.z, s.facing);
@@ -1189,7 +1198,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     clock += dt;
     const met = metAt(c, s.at), g = REGIONS[c.n - 1];
     if (met && g) { hooks.wild(g, { id: met.id, level: met.level }); return; }
-    if (atCache(c, s.at)) { const p = c.cache.tape, first = !marked(hooks.places?.log() ?? null, p), said = first && hooks.places?.reach(p, true); if (said) { toast(`${icon("clapperboard")}${esc(said)}`); s.room.took(); } }
+    if (atCache(c, s.at)) { const p = c.cache.tape, first = !marked(hooks.places?.log() ?? null, p), said = first && hooks.places?.reach(p, true); if (said) { toast(`${icon("clapperboard")}${esc(said)}`); s.room.took(); } else { const told = hooks.cases?.ask(`cave:${c.n}`, dark); if (told) toast(`${icon("clapperboard")}${esc(told)}`, readMs(told)); } }
     if (toastUntil && performance.now() > toastUntil) { toastEl.hidden = true; toastUntil = 0; }
     s.you.update(s.at.x, s.at.y, s.at.z, s.facing);
     s.room.tick(clock, dt);
@@ -1377,6 +1386,13 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       const a = arenaOf(g);
       ctx.fillStyle = beaten.has(g.n) ? "#6ad37a" : "#ff4a3a";
       ctx.beginPath(); ctx.arc(a.x * k, a.z * k, 2, 0, Math.PI * 2); ctx.fill();
+    }
+    // the case's search ring: dashed while answers are left, solid round the lair once it is solved
+    for (const n of open) {
+      const c = hooks.cases?.ring(n);
+      if (!c) continue;
+      ctx.strokeStyle = c.sure ? "#ff5a3a" : "#f2e27a"; ctx.lineWidth = 1.6; ctx.setLineDash(c.sure ? [] : [4, 3]);
+      ctx.beginPath(); ctx.arc(c.x * k, c.z * k, Math.max(c.r * k, 6), 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
     }
     // a lair's cave mouth, once you've seen its ground: a dark arch over a black throat
     for (const g of REGIONS) if (g.tier === "playable" && open.has(g.n) && !beaten.has(g.n) && lairOf(g.id)) {
@@ -1827,6 +1843,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       camera.updateMatrixWorld();
       drawRoad(); drawTag(); nearPorts();
       for (const t of places.update(dt, me, open, shot !== null)) toast(t);
+      if (!shot) { const told = hooks.cases?.at(me.region, me.x, me.z, dark); if (told) toast(`${icon("footprints")}${esc(told)}`, readMs(told)); }
       lodgeFrame();
       pines.update(me, dt);
       cedarWater(me.region === PINE_N, dt);
@@ -1902,6 +1919,8 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       woke();
       return true;
     },
+    /** Sits out the hours until `hour` comes round (alone only: a party's clock is the room's). */
+    waitFor(hour: number) { dayOff += ((((hour - hourAt(tod())) % 24) + 24) % 24 / 24) * DAY; },
     /** Sets the hour of the day (0 to 24), for an agent's screenshot of dusk or the fireflies. */
     setHour(h: number) { dayOff = ((h - DAWN_HOUR) / 24) * DAY - clock; },
     /** While on, walking into a wild one starts no fight (they still roam): for a measured walk, scripts/walk-budget.ts. */

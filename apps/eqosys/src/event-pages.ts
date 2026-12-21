@@ -1,10 +1,11 @@
 // An event's public page and door (QOLLAB.md "Events"), the parts that aren't HTML (the pages are app/events.tsx): what each
 // page shows, the calendar file, the CSV and what the forms post. These are eqosys's own pages, so the signed-in person is the
 // session cookie's; reading the page, its picture and the calendar file takes no account. The host's forms are event-host.ts.
-import { Answers, type Event } from "@rustybuns/util/events";
+import { Answers, opensFor, RUN_SHEET, type Event } from "@rustybuns/util/events";
 import { can, isIn, rankOf } from "@rustybuns/util/guests";
 import { hostPost, newEvent, pictureFile, pictureUrl } from "./event-host.ts";
 import { qrSvg } from "@rustybuns/util/qr";
+import { APPS } from "./apps.ts";
 import { authOn, isAdmin, meOf, type Me } from "./auth.ts";
 import { answerEvent, isDown, reportEvent, whyOf } from "./event-reports.ts";
 import { issuer } from "./door.ts";
@@ -30,6 +31,12 @@ export function eventBack(req: Request): string | null {
 /** Who still reads a taken-down event: the admin, and the crew who can change what was wrong with it. */
 const seesDown = (e: Event, me: Me | null, conf: Env) => !!me && (isAdmin(me, conf) || can(e.guests, me.id, "edit"));
 
+/** The event's room, only when it is Qollab Studio's own page: the link is what a host's page sent, and this page offers it as a button. */
+function studioRoom(link: string | undefined): string | null {
+  const at = link && URL.canParse(link) ? new URL(link) : null, ours = APPS.find((a) => a.id === "fm-daw")?.origins ?? [];
+  return at && at.pathname === "/jam.html" && (ours.includes(at.origin) || at.protocol === "http:") ? at.href : null;
+}
+
 /** What a public page may show: never the guest list, the plan's link or the crew's day. */
 export async function eventView(req: Request, conf: Env, id: string) {
   const e = (await eventRow(conf, id))?.event;
@@ -40,6 +47,8 @@ export async function eventView(req: Request, conf: Env, id: string) {
   const role = code ? inviteRole(e.guests, code) : null;
   const on = !!me && isIn(await listWith(conf, e, me.id), me.id), mine = me ? await rsvpOf(conf, id, me.id) : null;
   const may = (perm: string) => !!me && can(e.guests, me.id, perm);
+  const letIn = on || (e.who.access === "anyone" && !(me && e.guests.blocked[me.id])), level = (me && (e.guests.owner === me.id ? "owner" : e.guests.guests[me.id]?.role)) || "guest";
+  const room = studioRoom(e.where.room);
   // Your own invite links, and (a role that revokes) those of anyone below you: the ones you may cancel.
   const links = me ? e.guests.invites.filter((i) => i.by === me.id || (may("revoke") && rankOf(e.guests, i.by) < rankOf(e.guests, me.id))) : [];
   const roles = me && may("invite") ? e.guests.roles.filter((r) => r.rank < rankOf(e.guests, me.id)) : [];
@@ -54,6 +63,8 @@ export async function eventView(req: Request, conf: Env, id: string) {
     me: me ? { name: me.name } : null, said: q.get("said") ?? "", answers: mine, tickets,
     /** The invite this link carries, and whether it hands out a place on the crew. */
     code: role ? code : "", crewRole: role && role !== "guest" && !(me && isIn(e.guests, me.id)) ? e.guests.roles.find((r) => r.id === role)?.name ?? null : null,
+    /** Your night there, before, during and after, and its online room's link: for someone the event lets in. */
+    night: letIn && room ? { room, opens: opensFor(level, e.when), sheet: RUN_SHEET.find((r) => r.role === level) ?? null } : null,
     mayRsvp: e.who.access !== "invite" || on || !!role,
     host: {
       owner: !!me && e.guests.owner === me.id, door: may("door"), manage: may("edit") || may("revoke") || may("block"), roles: roles.map((r) => ({ id: r.id, name: r.name })),

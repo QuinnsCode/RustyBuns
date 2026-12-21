@@ -97,7 +97,7 @@ export type ToWorklet =
 
 export type FromWorklet =
   /** `tracks`: each track's peak since the last tick, after its fader and mute, while "meters" is on. */
-  | { t: "tick"; pos: number; abs: number; synced: boolean; late: number; playing: boolean; countIn: number; peakL: number; peakR: number; minGain: number; nans: number; ampMisses: number; pluginMisses: number; tracks?: number[] }
+  | { t: "tick"; pos: number; abs: number; synced: boolean; late: number; playing: boolean; countIn: number; peakL: number; peakR: number; minGain: number; nans: number; ampMisses: number; /** This engine's share of the audio thread's time since the last tick, 0 to 1. */ load: number; pluginMisses: number; tracks?: number[] }
   | { t: "rec"; track: number; note: Note }
   /** The master EQ as its automation plays it right now, sent when it changes (null: as saved). */
   | { t: "eqPlayed"; doc: EqDoc | null }

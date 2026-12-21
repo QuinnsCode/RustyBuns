@@ -36,6 +36,8 @@ export interface Shell {
 
 /** The logo as a menu button (#7512): the page's one panel under the logo, the app's own tools and the other apps. */
 export interface LogoMenu {
+  /** The bar's middle, for the one thing the page keeps in reach (QDAW's transport); empty, it takes no room. */
+  mid: HTMLElement;
   /** The panel's body, where the page adds its own sections (`section`) in the app's own tab. */
   panel: HTMLElement;
   /** A titled section in the panel, in order of calls. */
@@ -163,6 +165,8 @@ function logoMenu(bar: HTMLElement, slot: (s: Slot) => HTMLElement, palette: Pal
   }
   panel.append(tabs, own, apps, foot);
   left.append(panel);
+  const mid = document.createElement("div"); mid.className = "qs-slot qs-mid";
+  left.after(mid);
 
   const toggles = new Set<(open: boolean) => void>();
   const show = (on: boolean) => {
@@ -176,6 +180,7 @@ function logoMenu(bar: HTMLElement, slot: (s: Slot) => HTMLElement, palette: Pal
   document.addEventListener("pointerdown", (e) => { const t = e.target instanceof Node ? e.target : null; if (!panel.hidden && t && !panel.contains(t) && !button.contains(t)) show(false); }, true);
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !panel.hidden) { e.stopPropagation(); show(false); button.focus(); } }, true);
   return {
+    mid,
     panel: body,
     section(title, cls) {
       const s = document.createElement("section");

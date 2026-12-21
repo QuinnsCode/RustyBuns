@@ -63,8 +63,9 @@ export interface Fighter {
   state: State; t: number;             // frames in this state
   /** `aim` is where a ranged move goes, locked on the target when it was pressed (yaw and pitch, radians). A charge or a
    * stream keeps `key` held: `hold` counts the frames it was held past the wind-up, `lead` pushes a lob's landing spot
-   * out (+) or in, and `area` is a stream's live shape. */
-  act: { move: Move; hit: boolean; dive: boolean; tired?: boolean; aim?: { yaw: number; pitch: number }; key?: Button; hold?: number; lead?: number; area?: Area } | null;
+   * out (+) or in, and `area` is a stream's live shape. `clean`: it landed on a body, not a guard or armour (LANDED).
+   * `ate`: the light hits its armour has taken (ARMOUR). */
+  act: { move: Move; hit: boolean; dive: boolean; clean?: boolean; ate?: number; tired?: boolean; aim?: { yaw: number; pitch: number }; key?: Button; hold?: number; lead?: number; area?: Area } | null;
   stun: number; clipped: number;       // frames left: hitstun, wings clipped
   flying: boolean; onGround: boolean; airJumps: number; rise: boolean; exhausted: boolean;
   prev: Input; invuln: number;
@@ -87,6 +88,8 @@ export interface Fighter {
   /** A grab of the ledge is safe (HANG.safe) only the first time since your feet were last on the ring; `drop`
    * frames after letting go you can't grab it again. */
   fresh: boolean; drop: number;
+  /** Frames left wide open, after its swing met a perfect dodge or guard (PERFECT): every hit on it is worth more. */
+  open: number;
   /** Which side of the fight it is on (one on one, its own index), and whether it is out: knocked out or rung out while a teammate fights on. */
   team: 0 | 1; down: boolean;
   /** Marks a field's hit left (fields.ts MARK): frames left, and damage a tick for a burn or poison. */
@@ -103,21 +106,63 @@ export type Event =
   | { kind: "hit"; by: number; on: number; move: string; slot: Slot; fx: Fx; field: Field; damage: number; guarded: boolean; rear: boolean; spike: boolean; at: V3 }
   | { kind: "move"; by: number; move: Move; at: V3; yaw: number; target: V3 } // a move goes off (its first live frame)
   | { kind: "land"; who: number; speed: number } // feet back on the ring, at this fall speed
+  | { kind: "perfect"; who: number; on: number; how: "dodge" | "guard"; at: V3 } // `who` dodged or guarded `on`'s swing on the beat
   | { kind: "clipped"; who: number }
   | { kind: "ledge"; who: number }
   | { kind: "ko"; who: number; how: "hp" | "ring-out" | "time" };
 /** `f` is every fighter, two or more; `winner` is a team (one on one, the winning fighter's index). */
 export interface Match { tick: number; f: [Fighter, Fighter, ...Fighter[]]; areas: Area[]; events: Event[]; winner: 0 | 1 | null; over: boolean }
 
-/** Frame data comes from a move's power: big moves wind up longer and leave you open longer. */
-export function frames(m: Move, tired = false) {
+/** Frame data comes from a move's power: big moves wind up longer and leave you open longer. `pace` is the body's (roster.ts
+ * Body): the light swing sooner and are up again sooner. */
+export function frames(m: Move, tired = false, pace = 1) {
   const ult = m.slot === "ultimate" ? 12 : 0;
   // Commitment: heavies and launchers wind up in a readable beat and leave you open after; lights stay quick.
   const [wind, rest] = WEIGHT[m.slot];
   const recovery = Math.round(8 + m.power / 8) + ult + rest;
-  const startup = Math.round((Math.round(4 + m.power / 10) + ult + wind) * HEAVY);
-  return { startup, active: m.slot === "beam" || m.slot === "special" ? 1 : 5, recovery: Math.round((tired ? Math.round(recovery * 1.5) : recovery) * HEAVY) };
+  const startup = Math.round((Math.round(4 + m.power / 10) + ult + wind) * HEAVY * pace);
+  return { startup, active: m.slot === "beam" || m.slot === "special" ? 1 : 5, recovery: Math.round((tired ? Math.round(recovery * 1.5) : recovery) * HEAVY * pace) };
 }
+/** The share of its recovery a swing still owes once it has landed clean, and once a guard or armour took it. A clean hit
+ * leaves you a step ahead, so it is worth following up; a guarded jab is nearly even; a guarded heavy is still a gift to them. */
+export const LANDED: Record<Slot, number> = { light: 0.45, heavy: 0.35, launcher: 0.4, special: 0.5, beam: 0.2, ultimate: 0.25 };
+export const BLOCKED: Record<Slot, number> = { light: 0.6, heavy: 1, launcher: 1, special: 0.8, beam: 0.8, ultimate: 1 };
+/** The frames of the swing `f` is in: its body's pace, a tired arm, and what it landed on, all counted. */
+export function swingOf(f: Fighter) {
+  const a = f.act!, fr = frames(a.move, a.tired, f.b.pace);
+  return { ...fr, recovery: Math.round(fr.recovery * (a.clean ? LANDED[a.move.slot] : a.hit ? BLOCKED[a.move.slot] : 1)) };
+}
+/**
+ * What a swing is while it winds up, one of three on purpose (#8229), and the pose shows which (beasts.ts):
+ * - `armour`: a heavy or a finisher planted into its wind-up takes a light hit and keeps coming. The bigger the body the
+ *   sooner it plants, and past ARMOUR.big it takes two; the lightest have it only on the last frames, or while they hold.
+ * - `safe`: the launcher can't be hit from just before it rises until it is out, for as long as the body's dodge.
+ * - `open`: everything thrown (and a wind-up not planted yet) loses to a jab.
+ * A jab is too quick to be any of them (null). So a jab beats a held special, a held special beats a held heavy (armour
+ * takes light hits only), and a held heavy walks through a jab.
+ */
+export type Poise = "armour" | "safe" | "open";
+export const ARMOUR = { big: 0.55 } as const;
+export function poise(f: Fighter): Poise | null {
+  if (f.state !== "attack" || !f.act || f.act.dive || f.act.move.slot === "light") return null;
+  const slot = f.act.move.slot, fr = swingOf(f);
+  if (f.t >= fr.startup + fr.active) return null;
+  if (slot === "launcher") return f.invuln > 0 ? "safe" : "open";
+  if (slot !== "heavy" && slot !== "ultimate") return "open";
+  return f.t >= Math.round(fr.startup * (1 - f.b.armour)) && (f.act.ate ?? 0) < (f.b.armour > ARMOUR.big ? 2 : 1) ? "armour" : "open";
+}
+/** Holding a charge is a gamble: a hit that catches it deals up to `hurt` more and stuns up to `stun` frames longer, the
+ * fuller it was; a strong swing let go at full breaks a guard. */
+export const CAUGHT = { hurt: 0.5, stun: 10 } as const;
+/**
+ * On the beat (#6304). A swing that would have landed on a body in its dodge frames is a perfect dodge: the swinger
+ * overbalances (`late` frames past its recovery) and the dodger is free at once, its stamina back. A guard raised no more
+ * than `guard` frames before a blow is a perfect guard: no damage, and the swinger reels for `stagger` frames and more for
+ * a bigger move. Either way the swinger is wide open: hits on it do `worth` times the damage.
+ */
+export const PERFECT = { late: 12, guard: 6, stagger: 20, worth: 1.3 } as const;
+/** A stun this long is a real blow: getting up from it can't be hit for the body's `getup` frames. */
+export const GETUP = 18;
 /** Weight of combat: every wind-up and recovery is this much longer, so a swing is a commitment with an opening after it (owner feel check, #2964: 30-50% slower). */
 export const HEAVY = 1.4;
 /** Extra wind-up and recovery frames per slot, on top of what power gives. */
@@ -137,7 +182,7 @@ function fighter(c: Creature, side: number, z = 0): Fighter {
     hp: b.hp, launch: 0, stamina: b.stamina, energy: 20,
     state: "free", t: 0, act: null, stun: 0, clipped: 0,
     flying: false, onGround: true, airJumps: 1, rise: true, exhausted: false, prev: IDLE, invuln: 0, ring: 0, buf: null, hop: false,
-    spin: 0, orbit: 0, bearing: side ? 0 : Math.PI, red: 0, hurt: 999, heat: 0, fresh: true, drop: 0,
+    spin: 0, orbit: 0, bearing: side ? 0 : Math.PI, red: 0, hurt: 999, heat: 0, fresh: true, drop: 0, open: 0,
     marks: { dot: 0, dotPer: 0, dotField: null, chill: 0, root: 0 },
   };
 }
@@ -256,16 +301,20 @@ function level(act: NonNullable<Fighter["act"]>) {
  * set until the blow is out, so a sidestep late in the wind-up beats it. It steps in on its live frames (m, plus the
  * body's radius); a melee ultimate steps in too, `rush` m further when fully charged. */
 export const LUNGE = { track: 3, lock: 0.5, step: 0.6, rush: 2.5 } as const;
-/** How far a melee blow reaches past both bodies' radii (m), and how wide: the struck body's direction must be within
+/** How far a melee blow reaches past the swinger's drawn front to the struck body's edge (m), and how wide: the struck body's direction must be within
  * this cosine of the swing's facing (a heavy or launcher sweeps narrower than a light, so a sidestep gets out of it). */
-export const SWEEP = { light: 0.7, heavy: 1.1, ahead: { light: 0.35, heavy: 0.5 } } as const;
+export const SWEEP = { light: 0.7, heavy: 0.65, ahead: { light: 0.35, heavy: 0.5 } } as const;
+/** The farthest `o`'s middle can be from `f`'s for a swing to touch it, before any step in. */
+export const arm = (f: Fighter, o: Fighter, slot: Slot) => f.b.front + o.b.hurt + (slot === "light" ? SWEEP.light : SWEEP.heavy);
+/** How high over its own head a launcher reaches (m): a small body can't swat what a big one can. */
+export const RISE = 2.6;
 /** Where a heavy or launcher swing on the ground is: `tracking` while its wind-up still turns to follow the target,
  * `locked` from LUNGE.lock of the wind-up to the end of its live frames, when its facing is set; null for anything else. */
 /** Where `f`'s swing lands on `o`: `reach`, the farthest the struck body's centre can be (its step in included), and
  * `ahead`, the cosine of the sweep's half-width. The page draws this on the ground; the bots read it to step out. */
 export function sweep(f: Fighter, o: Fighter, slot: Slot) {
   const heavy = slot === "heavy" || slot === "launcher", step = heavy || slot === "ultimate" ? LUNGE.step + f.b.radius : 0;
-  return { reach: f.b.radius + o.b.radius + (slot === "light" ? SWEEP.light : SWEEP.heavy) + step, ahead: heavy ? SWEEP.ahead.heavy : SWEEP.ahead.light };
+  return { reach: arm(f, o, slot) + step, ahead: heavy ? SWEEP.ahead.heavy : SWEEP.ahead.light };
 }
 /** Follow-through: a blow that landed doesn't plant its swinger. Through that swing's recovery it walks at this share
  * of its pace (any other swing, a whiff included, at 0.3), so it presses on or circles instead of standing square (#5235 round 10). */
@@ -273,22 +322,22 @@ export const FOLLOW = 0.6;
 /** Is `f` in the recovery of a melee swing on the ground that landed? */
 export function through(f: Fighter): boolean {
   if (f.state !== "attack" || !f.act || !f.act.hit || !f.onGround || f.act.move.delivery.shape !== "touch") return false;
-  const fr = frames(f.act.move, f.act.tired);
+  const fr = swingOf(f);
   return f.t >= fr.startup + fr.active;
 }
 /** `at`, the one it swings at: a heavy keeps tracking longer the hotter they sidestep (STEP.curl). */
 export function swingPhase(f: Fighter, at?: Fighter): "tracking" | "locked" | null {
   const slot = f.act?.move.slot;
   if (f.state !== "attack" || !f.act || f.act.dive || f.act.move.delivery.shape !== "touch" || (slot !== "heavy" && slot !== "launcher")) return null;
-  const fr = frames(f.act!.move, f.act!.tired);
+  const fr = swingOf(f);
   if (f.t >= fr.startup + fr.active) return null;
   return f.t < Math.round(fr.startup * (LUNGE.lock + STEP.curl * stepHeat(at))) ? "tracking" : "locked";
 }
 /**
  * The ledge: hang up to `max` frames (then you drop), safe for `safe` of them on a fresh grab. Climbing is safe for
- * `climb` frames; a roll comes in `roll` m and is safe for `rollSafe`. Let go and you can't grab again for `regrab`.
+ * `climb` frames more than the body's dodge; a roll comes in `roll` m and is safe for `rollSafe` more. Let go and you can't grab again for `regrab`.
  */
-export const HANG = { max: 90, safe: 24, climb: 12, roll: 3.2, rollSafe: 18, regrab: 20 } as const;
+export const HANG = { max: 90, safe: 24, climb: 6, roll: 3.2, rollSafe: 12, regrab: 20 } as const;
 /** A spike: knockback mostly down (this much of it), and the hitstun it leaves is short, so there's a jump left to save it. */
 export const SPIKE = { down: 0.75, stun: 14 } as const;
 /** Knockback that parts them (#6042 round 13): a melee blow sends the struck body off at no less than `skid` m/s for each
@@ -319,7 +368,7 @@ function start(m: Match, side: number, slot: Slot, i: Input) {
     // Straight at the target and down, live after a short tuck instead of the heavy's full wind-up.
     const o = foe(m, side), a = angleTo(f.pos, o.pos), sp = Math.min(f.b.topSpeed * 1.6, flat(f.pos, o.pos) * 3.5);
     f.vel.x = cos(a) * sp; f.vel.z = sin(a) * sp; f.vel.y = -DIVE.fall;
-    f.t = Math.max(0, frames(move).startup - DIVE.tuck);
+    f.t = Math.max(0, frames(move, false, f.b.pace).startup - DIVE.tuck);
   }
   // The launcher in the air is a rising strike, once per trip off the ground: everyone's way back to the ledge.
   if (slot === "launcher" && !f.onGround && f.rise) {
@@ -336,7 +385,7 @@ function control(m: Match, side: number, i: Input) {
   const fresh = PRESSES.find((k) => pressed(f, i, k));
   if (fresh) f.buf = { k: fresh, left: BUFFER };
   // A light that landed is cancelled into the next light or heavy once its hit is out: a jab string.
-  const fr = f.act && frames(f.act.move, f.act.tired);
+  const fr = f.act && swingOf(f);
   const chain = f.state === "attack" && f.act?.hit && f.act.move.slot === "light" && fr && f.t >= fr.startup + fr.active && (f.buf?.k === "light" || f.buf?.k === "heavy");
   if (f.state !== "free" && f.state !== "guard" && !chain) return;
   const use = (k: Press) => f.buf?.k === k && (f.buf = null, true);
@@ -360,7 +409,7 @@ function control(m: Match, side: number, i: Input) {
     f.invuln = Math.round(b.dodge * push); // the quick creatures' dodge is the vanish
     return;
   }
-  if (i.guard && f.onGround && !f.exhausted) { if (f.state !== "guard") f.stamina = Math.max(0, f.stamina - GUARD_COST); f.state = "guard"; return; }
+  if (i.guard && f.onGround && !f.exhausted) { if (f.state !== "guard") { f.stamina = Math.max(0, f.stamina - GUARD_COST); f.t = 0; } f.state = "guard"; return; }
 
   // Jump, air jump, or take off. Flying needs rested wings (TAKEOFF) that aren't clipped.
   if (f.buf?.k === "up" && f.marks.root === 0) {
@@ -381,9 +430,9 @@ function ledge(m: Match, side: number, i: Input, inward: boolean) {
     f.state = "free"; f.t = 0; f.onGround = true; f.fresh = true;
   };
   const k = f.buf?.k;
-  if (k === "light" || k === "heavy") { f.buf = null; onto(0.2); f.invuln = HANG.climb; return start(m, side, "light", i); }
-  if (k === "dash") { f.buf = null; onto(HANG.roll); f.invuln = HANG.rollSafe; return; }
-  if (k === "up" || inward) { f.buf = null; onto(0.2); f.invuln = HANG.climb; return; }
+  if (k === "light" || k === "heavy") { f.buf = null; onto(0.2); f.invuln = f.b.dodge + HANG.climb; return start(m, side, "light", i); }
+  if (k === "dash") { f.buf = null; onto(HANG.roll); f.invuln = f.b.dodge + HANG.rollSafe; return; }
+  if (k === "up" || inward) { f.buf = null; onto(0.2); f.invuln = f.b.dodge + HANG.climb; return; }
   if (i.guard || i.down || f.t >= HANG.max) { f.state = "free"; f.t = 0; f.drop = HANG.regrab; f.vel.y = -1; }
 }
 
@@ -510,7 +559,7 @@ function nudge(m: Match, side: number, i: Input) {
 function attackFrames(m: Match, side: number, i: Input) {
   const f = m.f[side], o = foe(m, side);
   if (f.state !== "attack" || !f.act) return;
-  const { move, dive } = f.act, fr = frames(move, f.act.tired), tempo = move.tempo, down = !!f.act.key && i[f.act.key];
+  const { move, dive } = f.act, fr = swingOf(f), tempo = move.tempo, down = !!f.act.key && i[f.act.key];
   f.t++;
   // A charge held to the end of its wind-up waits there, growing, until it is let go or full.
   if (tempo.kind === "charge" && down && f.t === fr.startup && (f.act.hold ?? 0) < tempo.full * HZ) { f.t--; f.act.hold = (f.act.hold ?? 0) + 1; nudge(m, side, i); return; }
@@ -541,6 +590,8 @@ function attackFrames(m: Match, side: number, i: Input) {
     m.events.push({ kind: "move", by: side, move, at: { ...f.pos }, yaw: f.yaw, target: area.d.shape === "blast" ? { ...area.at } : { ...o.pos } });
   }
   const melee = move.delivery.shape === "touch";
+  // The launcher can't be hit from just before it rises until it is out (`poise`).
+  if (melee && move.slot === "launcher" && f.t === fr.startup - f.b.dodge) f.invuln = Math.max(f.invuln, f.b.dodge + fr.active);
   // A heavy or launcher steps into its live frames, the big bodies further: a slow turner closes the gap it can't circle.
   // A charged rush (a rampage held) carries further, up to LUNGE.rush m more at full.
   if (melee && !f.act.hit && f.onGround && (move.slot === "heavy" || move.slot === "launcher" || move.slot === "ultimate") && f.t >= fr.startup && f.t < fr.startup + fr.active) {
@@ -548,23 +599,31 @@ function attackFrames(m: Match, side: number, i: Input) {
     const stepBy = Math.min(Math.max(0, room), (LUNGE.step + f.b.radius + (move.slot === "ultimate" ? LUNGE.rush * level(f.act) : 0)) / fr.active);
     f.pos.x += k.x * stepBy; f.pos.z += k.z * stepBy;
   }
-  if (melee && !f.act.hit && f.t >= fr.startup && f.t < fr.startup + fr.active && o.invuln === 0) {
-    const reach = f.b.radius + o.b.radius + (move.slot === "light" ? SWEEP.light : SWEEP.heavy);
+  if (melee && !f.act.hit && f.t >= fr.startup && f.t < fr.startup + fr.active && f.open === 0 && (o.invuln === 0 || o.state === "dash")) {
+    const reach = arm(f, o, move.slot);
     const k = fwd(f.yaw), dx = o.pos.x - f.pos.x, dz = o.pos.z - f.pos.z, d = hypot(dx, dz);
     const ahead = d < 0.01 || (dx * k.x + dz * k.z) / d > sweep(f, o, move.slot).ahead; // in its sweep, not beside or behind
     const dy = o.pos.y - f.pos.y;
-    const vReach = move.slot === "launcher" ? 4.5 : f.b.height + 0.5;  // the launcher is everyone's anti-air
+    const vReach = f.b.height + (move.slot === "launcher" ? RISE : 0.5);  // the launcher is everyone's anti-air
     const below = dive || f.flying ? -o.b.height * DIVE.reach : -1.5;  // a flyer comes down to what it hits
-    if (d <= reach && ahead && dy > below && dy < vReach) {
+    const lands = d <= reach && ahead && dy > below && dy < vReach;
+    if (lands && o.invuln > 0) {
+      // A perfect dodge: it swings through where they were, and is open until it has its balance back.
+      f.open = fr.startup + fr.active + fr.recovery - f.t + PERFECT.late;
+      o.state = "free"; o.t = 0; o.stamina = Math.min(o.b.stamina, o.stamina + o.b.dashCost);
+      m.events.push({ kind: "perfect", who: foeOf(m, side), on: side, how: "dodge", at: { ...o.pos } });
+    } else if (lands) {
       // it lands on the near side of the struck body at chest height, where the sparks fly from, not at its feet
-      const at = d < 0.01 ? o.pos : { x: o.pos.x - (dx / d) * o.b.radius, y: o.pos.y + o.b.height * 0.55, z: o.pos.z - (dz / d) * o.b.radius };
+      const at = d < 0.01 ? o.pos : { x: o.pos.x - (dx / d) * o.b.hurt, y: o.pos.y + o.b.height * 0.55, z: o.pos.z - (dz / d) * o.b.hurt };
       const power = move.power * (tempo.kind === "charge" ? lerp(1, tempo.grow, level(f.act)) : 1);
       f.act.hit = true; hit(m, side, foeOf(m, side), move, power, f.pos, at);
+      if (!f.act) return; // a perfect guard threw it back
       // A dive that lands bounces off the target and recovers in the air; one that misses recovers on the ground.
       if (dive) { f.vel.y = f.b.jump; f.vel.x *= -0.4; f.vel.z *= -0.4; f.onGround = false; f.act.dive = false; }
     }
   }
-  if (f.t >= fr.startup + fr.active + fr.recovery) { f.state = "free"; f.act = null; f.t = 0; }
+  const end = swingOf(f); // what it landed on this tick counts
+  if (f.t >= end.startup + end.active + end.recovery && f.open === 0) { f.state = "free"; f.act = null; f.t = 0; }
 }
 
 /** `by` lands `move` on `on` (the same side when your own blast catches you); it came from `from`, and struck at `at`.
@@ -575,6 +634,15 @@ function hit(m: Match, by: number, on: number, move: Move, power: number, from: 
   const atk = ranged ? a.c.stats.focus : a.c.stats.might, def = ranged ? d.c.stats.will : d.c.stats.guard;
   // A guard faces what comes at it; a blast comes from above, so no guard stops it.
   const facingAway = Math.abs(wrap(angleTo(d.pos, from) - d.yaw)), guarded = d.state === "guard" && facingAway < 1.2 && move.delivery.shape !== "blast";
+  // Raised on the beat: nothing gets through, and a swing is thrown back wide open (PERFECT).
+  if (guarded && d.t <= PERFECT.guard && !ranged && !self) {
+    a.state = "stun"; a.act = null; a.t = 0; a.stun = PERFECT.stagger + Math.round(power / 6); a.open = a.stun + 6;
+    const back = angleTo(d.pos, a.pos);
+    a.vel.x = cos(back) * 3; a.vel.z = sin(back) * 3;
+    d.stamina = Math.min(d.b.stamina, d.stamina + GUARD_COST); d.energy = Math.min(100, d.energy + ENERGY.dealt);
+    m.events.push({ kind: "perfect", who: on, on: by, how: "guard", at: { ...at } });
+    return;
+  }
   // From behind, in the blind spot a slow turner can't cover: harder, longer stun, no armour.
   const rear = !ranged && facingAway > 2.2;
   // Power is squashed (a 120 move is ~2.6x a 30, not 4x) so quick light hits add up.
@@ -582,6 +650,10 @@ function hit(m: Match, by: number, on: number, move: Move, power: number, from: 
   damage *= a.c.edge * cornered(a, d) * shrugged(m, d);
   if (guarded) damage *= move.field === "iron" ? 0.4 : 0.2;
   if (rear) damage *= 1.35;
+  // Caught holding a charge, or wide open after a perfect dodge or guard.
+  const full = d.state === "attack" && d.act ? level(d.act) : 0;
+  damage *= 1 + CAUGHT.hurt * full;
+  if (d.open > 0) damage *= PERFECT.worth;
   // Hit again while red: it turns real. Then part of this hit is red, to come back if you get clear.
   if (!guarded) { if (d.hurt < RED.window) d.red = 0; d.red += damage * RED.share; d.hurt = 0; }
   d.hp -= damage;
@@ -593,11 +665,13 @@ function hit(m: Match, by: number, on: number, move: Move, power: number, from: 
   const spike = !guarded && (move.slot === "heavy" || !!a.act?.dive) && !self && !d.onGround && a.pos.y + 0.3 >= d.pos.y
     && (d.state === "ledge" || hypot(d.pos.x, d.pos.z) > ARENA.radius - 0.3);
   m.events.push({ kind: "hit", by, on, move: move.name, slot: move.slot, fx: move.fx, field: move.field, damage, guarded, rear, spike, at: { ...at } });
-  if (guarded) { d.stamina -= power / 100; return; }
+  // A strong swing let go at full breaks the guard (moveBody: a guard out of stamina).
+  if (guarded) { d.stamina = !ranged && !self && move.slot === "heavy" && a.act && level(a.act) >= 1 ? 0 : d.stamina - power / 100; return; }
   mark(d, move.field, damage);
 
-  // Super armour: a heavy body winding up a big move takes a light hit without flinching (dread gets through).
-  if (!rear && move.field !== "shadow" && d.state === "attack" && d.act && d.act.move.power >= 60 && power < 70 && d.b.armour > 0.3) return;
+  // Armour (`poise`): it takes the light hit and keeps coming, unless it came from behind or from dread.
+  if (!rear && !self && move.slot === "light" && move.field !== "shadow" && d.act && poise(d) === "armour") { d.act.ate = (d.act.ate ?? 0) + 1; return; }
+  if (!self && a.act?.move.slot === move.slot) a.act.clean = true;
   // A heavy blow drives the body back along the ground (a short hop, then a skid), not up into a floating arc (#5198).
   const up = spike ? -SPIKE.down : Math.min(0.95, (move.slot === "launcher" ? 0.9 : move.slot === "heavy" || move.slot === "ultimate" ? 0.18 : 0.25) + (move.field === "gale" ? 0.15 : 0));
   const kb = (2.5 + power * 0.05) * (1 + d.launch / 80) * pow(70 / (d.b.mass + 10), 0.4) * (1 - d.b.armour * 0.4) * (move.field === "tide" ? 1.2 : 1) * piled(m, d);
@@ -605,7 +679,7 @@ function hit(m: Match, by: number, on: number, move: Move, power: number, from: 
   const along = ranged || spike || repeat ? kb * h : Math.max(kb * h, PART.skid * 2 * d.b.radius * piled(m, d));
   d.vel.x = cos(ang) * along; d.vel.z = sin(ang) * along; d.vel.y = kb * up;
   if (d.vel.y > 0) d.onGround = false;
-  d.state = "stun"; d.stun = Math.round((10 + power / 6 + d.launch / 12 + (rear ? 4 : 0) + (move.field === "storm" ? 6 : 0)) * piled(m, d)); d.act = null; d.t = 0;
+  d.state = "stun"; d.stun = Math.round((10 + power / 6 + d.launch / 12 + (rear ? 4 : 0) + (move.field === "storm" ? 6 : 0) + CAUGHT.stun * full) * piled(m, d)); d.act = null; d.t = 0; d.open = 0;
   if (spike) d.stun = Math.min(d.stun, SPIKE.stun);
   if (repeat) d.stun = Math.min(d.stun, PULSE.stun);
   if (d.flying && power >= 70) { d.flying = false; d.clipped = 3 * HZ; m.events.push({ kind: "clipped", who: on }); }
@@ -686,7 +760,7 @@ export function head(a: Area): V3 {
  * outside a ranged move's wind-up: what the page draws on the ground so the other side can step out of it (ATTACKS.md step 4). */
 export function warning(m: Match, side: number): Area | null {
   const f = m.f[side], act = f.state === "attack" ? f.act : null;
-  if (!act || act.move.delivery.shape === "touch" || f.t >= frames(act.move, act.tired).startup) return null;
+  if (!act || act.move.delivery.shape === "touch" || f.t >= swingOf(f).startup) return null;
   return loose(f, side, act.move, act.move.delivery, foe(m, side).pos);
 }
 
@@ -714,7 +788,7 @@ export function footprint(a: Area): [number, number][] {
 /** Does fighter `t` stand anywhere in `a`'s footprint, its whole reach on the ground (not just where its front is this
  * frame)? What a bot reads off a `warning` to know it has to move. */
 export function under(a: Area, t: Fighter): boolean {
-  const r = t.b.radius, dx = t.pos.x - a.at.x, dz = t.pos.z - a.at.z;
+  const r = t.b.hurt, dx = t.pos.x - a.at.x, dz = t.pos.z - a.at.z;
   const h = hypot(a.dir.x, a.dir.z) || 1, ux = a.dir.x / h, uz = a.dir.z / h;
   const along = dx * ux + dz * uz, side = Math.abs(-dx * uz + dz * ux), dist = hypot(dx, dz);
   switch (a.d.shape) {
@@ -725,9 +799,9 @@ export function under(a: Area, t: Fighter): boolean {
   }
 }
 
-/** Is fighter `t` inside live shape `a` this frame? Its body counts: a capsule `b.radius` wide and `b.height` tall. */
+/** Is fighter `t` inside live shape `a` this frame? Its body counts: a capsule `b.hurt` round and `b.height` tall. */
 export function covers(a: Area, t: Fighter): boolean {
-  const r = t.b.radius, dx = t.pos.x - a.at.x, dz = t.pos.z - a.at.z;
+  const r = t.b.hurt, dx = t.pos.x - a.at.x, dz = t.pos.z - a.at.z;
   const h = hypot(a.dir.x, a.dir.z) || 1, ux = a.dir.x / h, uz = a.dir.z / h;
   const along = dx * ux + dz * uz, side = Math.abs(-dx * uz + dz * ux);
   const s = a.t / HZ;
@@ -809,7 +883,16 @@ export function step(m: Match, inputs: Input[]) {
   const sides = m.f.map((_, k) => k), up = sides.filter((k) => !m.f[k]!.down), input = (k: number) => (m.f[k]!.down ? IDLE : inputs[k] ?? IDLE);
   for (const side of up) {
     const f = m.f[side]!;
-    if (f.state === "stun" && --f.stun <= 0) f.state = "free";
+    if (f.open > 0) f.open--;
+    if (f.state === "guard") f.t++;
+    if (f.state === "stun") {
+      f.t++;
+      if (--f.stun <= 0) {
+        f.state = "free";
+        if (f.t >= GETUP && f.open === 0) f.invuln = Math.max(f.invuln, f.b.getup);
+        f.t = 0;
+      }
+    }
     if (f.state === "dash" && ++f.t >= 12) { f.state = "free"; f.t = 0; }
     if (f.state === "ledge") f.t++;
     if (f.invuln > 0) f.invuln--;

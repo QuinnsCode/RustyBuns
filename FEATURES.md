@@ -1152,6 +1152,18 @@ Walk out of Agent World's common town and twelve lands we built are always there
 
 </details>
 
+### Mythic Masters opens in a saucer you can look into
+
+Start a new game and you wake up strapped to a chair in a saucer. Two aliens came for someone taller and hairier. They put you back in the woods and leave you a book.
+
+<details><summary>More</summary>
+
+- Both places are 3D sets (`apps/mythic-masters/src/saucer.ts`), drawn in the world's place while the scene plays. A lens pass keeps whoever is talking sharp and blurs what is nearer and farther.
+- Any key still skips it, it is no longer than before, and Reduce motion holds the camera still.
+- `mythicMasters.saucer.at(t)` holds any second of it, and `bun scripts/opening-shots.ts <dir>` shoots it at desk and phone size.
+
+</details>
+
 ### Come back to a saved game and know what to do next
 
 Open a saved journey and the game recaps it: where you are, the last thing that happened and the one thing to do now. That one thing stays on screen while you play.
@@ -1214,6 +1226,20 @@ The desktop app has all of Qollab Studio's pages, not only QDAW: the front door,
 
 </details>
 
+### Sat at an instrument, you have QDAW's controls
+
+In a studio, sitting down puts you on a track of the room's QDAW sesh, and the dock now has QDAW's own controls for it: **Play**, **Rec**, **BPM**, and your track's name in its colour with **M** and **S**. **Open synth** (Tab) opens the track's editor with the dock beside it. **Open in QDAW** opens the whole desk on the track you sat at, and **Back to the room** puts you back in the same seat. The one thing the room adds is **Stand up** (Space), and you are walking in 3D again. A sesh you opened on the desk has **Walk in** at the top left.
+
+<details><summary>More</summary>
+
+- The buttons are `apps/fm-daw/src/ui/Transport.tsx`, used by both the desk (`src/ui/App.tsx`) and the dock (`src/studio/daw-strip.tsx`), so a change to one is a change to both. At the kit, M and S are every drum at once.
+- What the leader lets you do holds here too: without edit, Rec and BPM are off; without mix, M and S are.
+- On a phone the dock stands on the touch keyboard, with the wheels and the octave buttons above it.
+- `?track=<n>` on QDAW's page opens it on that track.
+- The tests are `test/studio-screen.test.ts`, `test/jam-touch.test.ts`, `test/jam-record-journey.test.ts` and `test/jam-take.test.ts`.
+
+</details>
+
 ### QDAW: just record
 
 For someone who wants only the DAW. QDAW's Start card asks what you play: **Guitar or mic**, **Synth** or **MIDI keyboard**. One press turns the sound on and puts you on a free track, ready to record. A guitar's input opens and you hear it through the track's amp. A synth plays on the letter keys, and a MIDI keyboard plays as soon as it is plugged in. R records. Every desk is a shared sesh, so **Copy the link** brings friends in to play along live. The front door's **Just record** row (and the Studio level's) opens a new sesh with that pick ready.
@@ -1222,6 +1248,19 @@ For someone who wants only the DAW. QDAW's Start card asks what you play: **Guit
 
 - The picks and the track choice are `apps/fm-daw/src/quick-start.ts`: the first synth track with no notes, no audio and no plugin (a guitar takes the last one, and is named Guitar), so a take never lands over the groove. With no free track, the selected one.
 - `/desk?play=guitar` (or `synth`, `midi`) carries the pick through the Worker's new-sesh redirect and puts that button first. `fmdaw.quick("synth")` presses one; `fmdaw.state().quick` reads which. The test is `test/quick-start.test.ts`.
+
+</details>
+
+### QDAW: stack as many amps and effects as you like
+
+Every QDAW track has a **Stack**: amps and effects in a row, in any order, with no limit. Press **+** in any gap to add QAmps or a web plugin, before the amp, after it, or between two amps. Switch one off, move it, open it for its knobs, or take it off. A meter shows how hard your computer is working. It warns you past 100%, and still lets you add more.
+
+<details><summary>More</summary>
+
+- Notes, recorded audio and your live guitar all go through the stack, and a bounce plays it in the same order.
+- Projects saved with one amp or one effect on a track open with it already in the stack.
+- Not yet: a desktop plugin's own sound (CLAP, VST3, Audio Units) skips the stack, and the 3D studio plays only the first amp in it.
+- Built in `apps/fm-daw/src/stack.ts`, `src/ui/stack-pump.ts` and `src/ui/StackPanel.tsx`; the journey test is `apps/fm-daw/test/stack-journey.test.ts`.
 
 </details>
 
@@ -1325,6 +1364,18 @@ On every page that plays notes, a switch beside You says what your computer's le
 - In QDAW the piano roll's tool keys used to work only while the mouse was over the roll. Now they work anywhere, on Shortcuts.
 - In the gear room the other side is **Walk**, and Z still flips it.
 - The test is `test/key-mode-journey.test.ts`.
+
+</details>
+
+### Qollab Studio: chat has its own button in the room
+
+Chat used to sit at the foot of the people panel. Now it has its own button beside it. On a computer, chat is a box at the bottom right, and the room plays on beside it. On a phone it slides up over half the screen, so you still see the show. Drag it up for all of it, or down to close it. While you type, it takes the whole screen above the keyboard. While chat is closed, a new message shows under the button for 4 seconds, then a count stays.
+
+<details><summary>More</summary>
+
+- `apps/fm-daw/src/studio/chat-box.ts` and `chat-box.css`. The lines are the room's own (`src/chat.ts`), the same ones QDAW shows.
+- The people panel (`src/studio/social.ts`) keeps the room's link, who is here and your friends.
+- `test/social-hear.test.ts` types on a phone and reads on a laptop, through the real World.
 
 </details>
 
@@ -1976,6 +2027,20 @@ The next tab, **News**, has Qollab Studio news and your feed: every app, back to
 
 </details>
 
+### Host a night: answer When, Who and What on a gig poster
+
+In the Green Room, open **Event**. A poster fills in as you tap: **When** (now, tonight, Friday), **Who** (anyone, RSVP or invite only) and **What** (only artists play, a VIP jam, or everyone). Two taps make the night and open its room. Each level has its own pass to send: promoter, security, crew, artist, VIP and guest.
+
+<details><summary>More</summary>
+
+It works like a club. You open the room first. Those who work it walk in any time after, VIPs 30 minutes before the doors, guests when they open. Security can block people but can't touch the host. **What** is a desk with a fader for each instrument: slide it up and VIPs, then everyone, can play it. **Dial it in** has exact times, doors, the acts in order with their set times, and a fader for each drum. **How the night goes for** tells each level what they do before, during and after, and the event's page tells each person their own.
+
+- Changes save by themselves after the night is made. **Run it again** copies a finished one to next week.
+- The room stays open four hours from the first person let in, soundcheck included.
+- The plan is `apps/fm-daw/src/event-plan.ts`; the levels and their run sheet are in `packages/util/src/events.ts`.
+
+</details>
+
 ### Ask for help in a studio room: type a word, or pick one of two rows
 
 In a studio room, press `?` or the keyboard icon in the logo menu. You get a box to type a word in ("walk", "guitar", "speaker") and two rows: **Move around** and **Place sound equipment**. Each row opens on a little more: the first keys, then the rest; Add and the first lessons, then the harder ones. **Show everything** lists it all at once.
@@ -1989,13 +2054,13 @@ In a studio room, press `?` or the keyboard icon in the logo menu. You get a box
 
 ### Add anything to a studio room, as 3D gear or as its app on a screen
 
-In a studio room, press the logo, then **Add**, or type "add" in Cmd+K. The panel lists everything you can put in the room: a drum machine, sampler, keys, bass synth, drum kit, decks, speaker stack, guitar amp and pedals, synth wall, mixing desk, monitors, mic, cameras and lights, screens for QDAW, Q Amps, QDJs and the Event Planner, and a video screen or wall. Press the thing (or **3D** or **App** when it comes both ways) and it stands on the floor in front of you, facing you. A screen opens that app's full page when you click or tap it. Everyone in the room sees what you add, and it stays with the room. Take something away with its bin under **In this room**. Everything is open to everyone for now.
+In a studio room, press the logo, then **Add**, or type "add" in Cmd+K. It opens as a shop. Every thing is shown as the 3D model that lands in the room, on three shelves: Instruments, Sound, and Screens and lights (your own gear list comes first). There are a drum machine, sampler, keys, bass synth, drum kit, decks, speaker stack, guitar amp and pedals, synth wall, mixing desk, monitors, mic, cameras and lights, screens for QDAW, Q Amps, QDJs and the Event Planner, and a video screen or wall. Press one and it turns on a stand beside the shelves, with what it does, its size, and a choice of the 3D model or a screen that opens its app when it comes both ways. **Add to room**, or the **+** on its card, stands it on the floor in front of you, facing you. Most 3D things are set pieces: they fill the room and make no sound, and the shop says so. A screen opens that app's full page when you click or tap it. Everyone in the room sees what you add, and it stays with the room. A room has 24 slots, along the bottom of the shop. Press a filled one, then **Take it out**, to remove that thing; a full room takes nothing more until you do. Nothing costs money.
 
 <details><summary>More</summary>
 
-- The catalog is `apps/fm-daw/src/studio/addables.ts`: each thing's id (the join's checklist ids, `src/join-picks.ts`), name, icon, forms (`3d`, `app`) and the page its screen opens. The 3D forms are built from the gear the rooms already stand (`src/studio/added-3d.ts`); the panel is `src/studio/add-panel.ts`, behind the logo menu's Add tile (`src/studio/curate.ts`).
+- The catalog is `apps/fm-daw/src/studio/addables.ts`: each thing's id (the join's checklist ids, `src/join-picks.ts`), name, icon, forms (`3d`, `app`) and the page its screen opens. The 3D forms are built from the gear the rooms already stand (`src/studio/added-3d.ts`); the shop is `src/studio/add-panel.ts`, its pictures `src/studio/add-show.ts`, behind the logo menu's Add tile (`src/studio/curate.ts`).
 - What's added rides the sesh as one list, `added` on the project, changed by the `added` edit (24 things at most, needs play), so the World keeps it with the room's other edits and an undo leaves it standing. A new thing takes the nearest clear floor in front of you (`place` in `src/studio/instrument.ts`).
-- Agents use `studio_add` (`thing`, `form`), `studio_added` and `studio_remove`. `qjam.added()` reads the list and how many are drawn, `qjam.addedOnScreen(key)` gives a screen's place on the page. `test/add-to-room-journey.test.ts` adds a drum machine in 3D and a QDAW screen and clicks the screen into QDAW, at phone, tablet and laptop sizes.
+- Agents use `studio_add` (`thing`, `form`), `studio_added` and `studio_remove`. `qjam.added()` reads the list and how many are drawn, `qjam.addedOnScreen(key)` gives a screen's place on the page. `test/add-to-room-journey.test.ts` adds a drum machine and a QDAW screen, puts the decks' screen in and takes it out, and clicks the QDAW screen into QDAW, at phone, tablet and laptop sizes.
 
 </details>
 
@@ -2094,7 +2159,7 @@ In the studio room, walking around shows only the Qollab logo at the top left, t
 
 - The room clock is hidden until the last 15 minutes, then shows at the top in clay. The key hints show on your first visit only; after that they are behind `?`. A status line fades 4 seconds after it changes. The account is in You > Character, sign-out too, so your name shows once.
 - The candy bar is one shared card (`apps/fm-daw/src/candy-bar.ts`): the app's name, its rune and three dots in its colour, what it does, a mini picture, and a graphite to clay or pine teal wipe that slides on hover.
-- The logo menu is in `src/shell.ts`; `mountShell({ menu })` also folds the page's search, tools and sound into it. `src/studio/curate.ts` moves the room's own buttons into the menu and the dock. `qjam.screen()` reads it; `test/studio-screen.test.ts` walks, opens the menu, sits and stands at a phone's, a tablet's and a laptop's size.
+- The logo menu is in `src/shell.ts`; `mountShell({ menu })` also folds the page's search, tools and sound into it, as the studio, the gear room and QDAW do. QDAW is one slim row with Play, Rec, BPM, Bars and All off, and Master is in its menu. `src/studio/curate.ts` moves the room's own buttons into the menu and the dock. `qjam.screen()` reads it; `test/studio-screen.test.ts` walks, opens the menu, sits and stands at a phone's, a tablet's and a laptop's size.
 
 </details>
 
@@ -2395,5 +2460,17 @@ In a Qollab Studio sesh, two people can turn the same knob at the same moment. E
 - Edits are stamped only after the page's clock has synced. The desk, the jam room, the gear room's mixer, the phone remote and agents all stamp their own edits. The remote and the gear room keep the shared clock only for the stamps.
 - `test/world-fuzz.test.ts`: eight seeds with every player on one knob, and one where the maker reorders the queue mid-sesh.
 - `test/agent-stamps.test.ts`: an agent turns a knob first but its edit arrives last, and the World, the page and the agent all keep the page's later turn.
+
+</details>
+
+### Mythic Masters: how a creature is built decides when it can be hit
+
+A light creature swings sooner and dodges for longer. A heavy one plants its feet and walks through a quick hit. Dash or raise your guard just as a blow lands and the attacker is left open: a red ring closes on them while it lasts. Quick, strong and big moves beat each other in a circle.
+
+<details><summary>More</summary>
+
+- `bun scripts/frames.ts` (in `apps/mythic-masters`) plays every move of every creature and prints its frames, what it is worth on a hit and on a guard, its reach, and its box against the drawn model. `--odd` prints only what breaks a rule, `--circle` plays the circle, `--fights` says what the bots do with it.
+- `?a=sasquatch&b=hodag&lab=1` draws the boxes and frame states over a fight, with slow motion and frame step.
+- `src/shape.json` holds each model's measured reach and width. Run `bun scripts/frames.ts --shapes` after a model is rebuilt.
 
 </details>
