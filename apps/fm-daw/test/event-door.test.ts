@@ -5,7 +5,8 @@ import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
 import { heard, setup, useWorld, type Sock } from "./world-kit.ts";
 import { CLOSE_FULL, type WorldEnv } from "../packages/desktop/world.ts";
 import Lobby, { EVENT_MS, EVENT_REST_MS } from "../src/lobby.ts";
-import type { EventDoor } from "@rustybuns/util/events";
+import { newEventId, type EventDoor } from "@rustybuns/util/events";
+import { nightRoom } from "../src/guest-list.ts";
 
 useWorld();
 const EQ = "https://eq.test", MAKER = "m".repeat(32);
@@ -102,8 +103,9 @@ test("an event's artist walks in able to play, the room closes at its time, and 
 
 test("a night's room: only its host opens it, each level gets in at its time, plays its channels, and security blocks", async () => {
   const start = Date.now() + 60 * 60_000;
-  events = { fri: { access: "anyone", list: [], roles: { host: "owner", art: "artist", sec: "security", vip: "vip" }, opens: { guest: start, vip: start - 30 * 60_000 }, channels: [6] } };
-  const room = await setup({ EQOSYS_URL: EQ }, "night-fri"), said = (ws: Sock, m: unknown) => room.world.webSocketMessage(ws, JSON.stringify(m));
+  const fri = newEventId();
+  events = { [fri]: { access: "anyone", list: [], roles: { host: "owner", art: "artist", sec: "security", vip: "vip" }, opens: { guest: start, vip: start - 30 * 60_000 }, channels: [6] } };
+  const room = await setup({ EQOSYS_URL: EQ }, nightRoom(fri)), said = (ws: Sock, m: unknown) => room.world.webSocketMessage(ws, JSON.stringify(m));
   const come = async (token: string, key = "") => (await room.join(token ? { "X-Eqosys-Token": token } : {}, key)).ws;
   const hello = async (ws: Sock, k: string) => { said(ws, { t: "hello", key: k.repeat(48), name: k }); return (await heard(ws, "chat")).you as string; };
   // nobody can take the room before its host, not even an artist, whatever key their page brings

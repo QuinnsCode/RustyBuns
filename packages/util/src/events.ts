@@ -17,6 +17,10 @@ export const OFFERS = ["bar", "food", "merch", "step-free"] as const;
 export const ASKS = ["plus-one", "food-needs", "song"] as const;
 /** How many events one account owns at once, and the most people an event is for. */
 export const EVENTS_OWNED = 50, CAP_MAX = 100_000;
+/** An event's id: eqosys makes each one here, and Qollab Studio tells an event's own room from anyone's by its shape
+ *  (apps/fm-daw/src/guest-list.ts nightOf), so the two change together. */
+export const newEventId = (): string => crypto.randomUUID().replaceAll("-", "").slice(0, 16);
+export const isEventId = (id: string): boolean => /^[0-9a-f]{16}$/.test(id);
 
 const AT = int(0, Number.MAX_SAFE_INTEGER);
 /** Qollab Studio's plan of the place: a link, kept as given. */

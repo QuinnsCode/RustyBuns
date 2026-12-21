@@ -3,6 +3,7 @@
 // The sesh World keeps one list beside the grants (packages/desktop/world.ts): `GuestClient` asks it to act, `GuestServer`
 // is the list it fans out and its answer to the asker. `mayHere` is who may do what with the list counted in.
 import type { Skin } from "@rustybuns/util/skin";
+import { isEventId } from "@rustybuns/util/events";
 import { bool, check, obj, oneOf, opt, str, type Of } from "@rustybuns/util/guard";
 import { can, GuestAct, GuestList, isIn, LIMITS, rankOf, type Role } from "@rustybuns/util/guests";
 import { CANS, may, type Can, type Grants } from "./grants.ts";
@@ -47,9 +48,13 @@ export function eventCans(role: string, floor: Floor): Can[] | null {
   return c && (floor !== "free" || c.includes("lead")) ? c : null;
 }
 
-/** An event's night has a room of its own, named for it: only the event's owner opens it, and nothing else can take the name. */
+/** An event's night has a room of its own, named for it: only the event's owner opens it, and nothing else can take the name.
+ *  Any other `night-` room (night-set, night-shift-k3xp) is a person's, and opens like the rest. */
 export const nightRoom = (event: string) => `night-${event}`;
-export const nightOf = (room: string): string | null => /^night-([\w-]{1,40})$/.exec(room)?.[1] ?? null;
+export const nightOf = (room: string): string | null => {
+  const id = room.startsWith("night-") ? room.slice("night-".length) : "";
+  return isEventId(id) ? id : null;
+};
 
 /** How the room's list marks a line the event put there, so it comes off again when the event says so. */
 const BY_EVENT = "event";

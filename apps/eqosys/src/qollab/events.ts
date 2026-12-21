@@ -3,7 +3,7 @@
 // one, and GET, PUT and DELETE /q/events/<id> read, change and delete it. Its owner and its crew (roles on its guest list with
 // `edit`) change it; only the owner deletes it. The public page, RSVPs, tickets and the door are on the same row
 // (rsvp.ts, ../event-pages.ts).
-import { channelsFor, draftOf, EVENT_ROLES, EventDoor, EventDraft, EventList, EventMade, EVENTS_OWNED, EventEdit, NewEvent, opensFor, withEventRoles, type Event } from "@rustybuns/util/events";
+import { channelsFor, draftOf, EVENT_ROLES, EventDoor, EventDraft, EventList, EventMade, EVENTS_OWNED, EventEdit, NewEvent, newEventId, opensFor, withEventRoles, type Event } from "@rustybuns/util/events";
 import { check, obj, str } from "@rustybuns/util/guard";
 import { can, guestList, GuestList, isIn, rankOf } from "@rustybuns/util/guests";
 import { studioGame } from "../apps.ts";
@@ -48,7 +48,7 @@ export async function makeEvent(conf: Env, who: { id: string; name: string }, se
   if (!draft) return { status: 400, error: "send { kind, name } and any of line, when, where, who, there" };
   const owned = await conf.DB.prepare("SELECT COUNT(*) AS n FROM events WHERE owner_id = ?").bind(who.id).first<number>("n");
   if ((owned ?? 0) >= EVENTS_OWNED) return { status: 409, error: `that's ${EVENTS_OWNED} events on your account; delete an old one first` };
-  const id = crypto.randomUUID().replaceAll("-", "").slice(0, 16), guests = guestList(who.id, who.name.slice(0, 60) || "Someone", EVENT_ROLES);
+  const id = newEventId(), guests = guestList(who.id, who.name.slice(0, 60) || "Someone", EVENT_ROLES);
   await conf.DB.prepare("INSERT INTO events (id, owner_id, start, body, guests, at, edited) VALUES (?, ?, ?, ?, ?, ?, ?)")
     .bind(id, who.id, draft.when.start ?? null, JSON.stringify(draft), JSON.stringify(guests), now, now).run();
   return { id, ...draft, guests, at: now, edited: now };

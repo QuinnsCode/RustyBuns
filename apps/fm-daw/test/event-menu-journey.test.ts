@@ -2,7 +2,7 @@
 // guards and defaults): pick a date, name it, open the keys to VIPs, make it, copy a pass, change it after, and find it
 // again on a reload. What the room does with it is test/event-door.test.ts.
 import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
-import { draftOf, EVENT_ROLES, EventDraft, EventEdit, NewEvent, type Event } from "@rustybuns/util/events";
+import { draftOf, EVENT_ROLES, EventDraft, EventEdit, NewEvent, newEventId, type Event } from "@rustybuns/util/events";
 import { check } from "@rustybuns/util/guard";
 import { guestList } from "@rustybuns/util/guests";
 import { load, openTab, until } from "../../../scripts/chrome.ts";
@@ -14,7 +14,7 @@ useBrowser();
 /** A login whose token reads as good for a day; the stand-in checks no signature. */
 const secs = Math.floor(Date.now() / 1000), part = (v: unknown) => Buffer.from(JSON.stringify(v)).toString("base64url");
 const TOKEN = `${part({ alg: "none" })}.${part({ iss: "x", aud: "fm-daw", sub: "ada", email: "ada@b.test", name: "Ada", source: "password", access: [], iat: secs, exp: secs + 86_400 })}.x`;
-const kept = new Map<string, Event>();
+const kept = new Map<string, Event>(), FRI = newEventId();
 const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" };
 const eqosys = Bun.serve({ port: 0, async fetch(req) {
   if (req.method === "OPTIONS") return new Response(null, { headers: cors });
@@ -26,7 +26,7 @@ const eqosys = Bun.serve({ port: 0, async fetch(req) {
   if (!id) {
     const asked = check(NewEvent, sent);
     if (!asked) return say({ error: "bad event" }, 400);
-    const made: Event = { id: "fri1", ...draftOf(asked), guests: guestList("ada", "Ada", EVENT_ROLES), at: now, edited: now };
+    const made: Event = { id: FRI, ...draftOf(asked), guests: guestList("ada", "Ada", EVENT_ROLES), at: now, edited: now };
     kept.set(made.id, made);
     return say({ event: made });
   }
@@ -59,11 +59,11 @@ test.skipIf(!hasChrome)("host a night: when, who, what, make it, hand out a pass
     await set('[data-k="ch-6"]', "1");
     await click('[data-act="make"]');
     await on("!!qgreen.event.state().open");
-    const made = kept.get("fri1")!;
+    const made = kept.get(FRI)!;
     expect(made).toMatchObject({ name: "Low End Friday", who: { access: "anyone" }, sound: { channels: ["artist", "artist", "artist", "artist", "artist", "artist", "vip", "artist", "artist", "artist", "artist", "artist"] } });
     expect(made.when.start).toBeGreaterThan(Date.now());
     const room = new URL(made.where.room!);
-    expect([room.pathname, room.searchParams.get("room"), room.searchParams.get("event")]).toEqual(["/jam.html", "night-fri1", "fri1"]);
+    expect([room.pathname, room.searchParams.get("room"), room.searchParams.get("event")]).toEqual(["/jam.html", `night-${FRI}`, FRI]);
 
     // a pass: copied, or shown to copy by hand where the browser won't
     await click('[data-act="pass"][data-v="vip"]');
@@ -73,12 +73,12 @@ test.skipIf(!hasChrome)("host a night: when, who, what, make it, hand out a pass
     // changed after it's made, it saves itself; a reload finds it with the same answers
     await click('[data-act="access"][data-v="invite"]');
     await tab.eval("qgreen.event.settled()");
-    expect(kept.get("fri1")!.who.access).toBe("invite");
+    expect(kept.get(FRI)!.who.access).toBe("invite");
     await signIn(); // a kept login doesn't carry its token over a reload
     await load(chrome.cdp, tab, `${vite.url}door.html?again=1#event`, 0);
     await on("!!window.qgreen && qgreen.event.state().nights.length === 1");
-    await click('[data-act="night"][data-v="fri1"]');
-    await on("qgreen.event.state().on === 'fri1'");
+    await click(`[data-act="night"][data-v="${FRI}"]`);
+    await on(`qgreen.event.state().on === '${FRI}'`);
     expect(await tab.eval<unknown>("(({ name, access, channels }) => [name, access, channels[6]])(qgreen.event.state().plan)")).toEqual(["Low End Friday", "invite", "vip"]);
     // on a phone nothing runs off the side
     await tab.call("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
