@@ -14,7 +14,7 @@ import { lerp } from "@rustybuns/util";
 import type { Floor } from "./arena.ts";
 import { COLOR, type Field } from "./fields.ts";
 import type { Fx, Slot } from "./moves.ts";
-import { foeOf, footprint, frames, head, held, HZ, LUNGE, sweep, swingPhase, warning, type Area, type Event, type Fighter, type Match, type V3 } from "./sim.ts";
+import { foeOf, footprint, head, held, HZ, LUNGE, poise, sweep, swingOf, swingPhase, warning, type Area, type Event, type Fighter, type Match, type V3 } from "./sim.ts";
 
 /** How fast a live shape's front moves (m/s), from where it is now and next frame. */
 function flight(a: Area): V3 {
@@ -61,7 +61,7 @@ function softTexture(): THREE.Texture {
   return t;
 }
 const SOFT = softTexture();
-const DUST = 0xb8a888, WHITE = 0xffffff, SMOKE = 0x160c20;
+const DUST = 0xb8a888, WHITE = 0xffffff, SMOKE = 0x160c20, ARMOURED = 0xd9a441, OPENED = 0xff3b4e;
 /** A shield's glass: clear where you look straight through it, glowing at the rim where you see it edge-on. */
 function rimMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
@@ -149,6 +149,7 @@ export class MoveFx {
   private readonly v = new THREE.Vector3();
   private readonly x = new THREE.Vector3(1, 0, 0);
   private readonly guards: THREE.Mesh[] = [];
+  private readonly openings: THREE.Mesh[] = []; // the punish window's ring, one a fighter
   private readonly blocked = [-99, -99]; // the tick each fighter last blocked a hit, for the guard shell's flash
   private readonly plates: THREE.Mesh[] = []; // the Chladni lines under each fighter
   private readonly arcs: { fill: THREE.Mesh; rim: THREE.Mesh; key: string }[] = []; // each fighter's heavy-swing reach on the ground
@@ -173,6 +174,12 @@ export class MoveFx {
     for (const e of events) {
       if (e.kind === "move") this.cast(e.move.fx, e.move.field, e.at, e.yaw, e.target, m.f[e.by].b.height, m.f[e.by].b.radius);
       else if (e.kind === "hit") { const d = e.on; this.impact(e, m.f[d]); if (e.guarded) this.blocked[d] = m.tick; else { this.struck[d] = m.tick; if (e.fx === "nova" && e.field === "shadow") this.dimmed[d] = m.tick; } }
+      else if (e.kind === "perfect") {
+        // on the beat: a white ring off the one who read it, a crack of light where the swing met nothing or a guard
+        const f = m.f[e.who]!, at = { x: f.pos.x, y: f.pos.y + f.b.height * 0.55, z: f.pos.z };
+        this.ring(WHITE, { ...at, y: f.pos.y + 0.06 }, 3 + f.b.radius, 0.35); this.flash(WHITE, e.how === "guard" ? e.at : at, 1.6, 0.16);
+        this.burst(f.c.fields[0]!, e.how === "guard" ? e.at : at, 14, 1.8); this.blocked[e.who] = m.tick;
+      }
       else if (e.kind === "land") this.land(m.f[e.who], e.speed);
       else if (e.kind === "ledge") this.dust(m.f[e.who].pos, 5, 0.6);
       else if (e.kind === "clipped") {
@@ -221,7 +228,7 @@ export class MoveFx {
     if (held(f) > 0 && m.tick % 9 === 0) this.cymatics(COLOR[field], f.pos, 1 + r, ORDER.special, 0.5);
     if (f.state === "dash" && m.tick % 2 === 0) this.spawn("glow", COLOR[field], chest, { x: 0, y: 0, z: 0 }, h * 0.9, 0.22, { alpha: 0.3 });
     if (f.state !== "attack" || !f.act) return;
-    const { move } = f.act, fr = frames(move), t = f.t, color = COLOR[move.field];
+    const { move } = f.act, fr = swingOf(f), t = f.t, color = COLOR[move.field];
     const front = { x: f.pos.x + fwd.x * (r + 0.5), y: f.pos.y + h * 0.55, z: f.pos.z + fwd.z * (r + 0.5) };
     if (move.slot === "ultimate" && t < fr.startup) {
       // the wind-up of an ultimate: rings close in and rise, light is pulled into the chest, the aura blazes
@@ -608,7 +615,7 @@ export class MoveFx {
       let field = f.c.fields[0]!, glow = 0.1 + 0.03 * Math.sin(m.tick * 0.1 + i * 2), size = 1.5;
       if (held(f) > 0) glow += 0.3 + 0.08 * Math.sin(m.tick * 0.8);
       if (f.state === "attack" && f.act) {
-        const fr = frames(f.act.move), t = f.t;
+        const fr = swingOf(f), t = f.t;
         field = f.act.move.field;
         if (f.act.move.slot === "ultimate") { glow += t < fr.startup ? 0.7 * (t / fr.startup) : 0.7 * Math.max(0, 1 - (t - fr.startup) / (fr.active + fr.recovery)); size = 1.5 + 0.8 * Math.min(1, t / fr.startup); }
         else if (t < fr.startup) glow += 0.15 * (t / fr.startup);
@@ -616,7 +623,7 @@ export class MoveFx {
       if (f.exhausted) glow *= 0.4;
       const dim = Math.max(0, 1 - (m.tick - (this.dimmed[i] ?? -99)) / 90); // a shadow nova's hit puts the aura out for a moment
       glow *= 1 - dim * 0.85;
-      this.guard(f, i, m.tick); this.plate(f, i, m.tick); this.arc(f, m.f[foeOf(m, i)]!, i); this.warn(m, i);
+      this.guard(f, i, m.tick); this.opening(f, i); this.plate(f, i, m.tick); this.arc(f, m.f[foeOf(m, i)]!, i); this.warn(m, i);
       const hit = this.flashOf(i, m.tick);
       mat.color.setHex(COLOR[field]).lerp(new THREE.Color(WHITE), hit * 0.8);
       mat.opacity = Math.min(1, glow + hit * 0.5);
@@ -631,7 +638,7 @@ export class MoveFx {
   private plate(f: Fighter, i: number, tick: number) {
     let p = this.plates[i];
     if (!p) { p = new THREE.Mesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), chladniMaterial()); p.renderOrder = -1; this.scene.add(p); this.plates[i] = p; }
-    const act = f.state === "attack" ? f.act : undefined, fr = act && frames(act.move), t = f.t;
+    const act = f.state === "attack" ? f.act : undefined, fr = act && swingOf(f), t = f.t;
     p.visible = !!act && !!fr && t < fr.startup;
     if (!p.visible || !act || !fr) return;
     const u = (p.material as THREE.ShaderMaterial).uniforms, [n, m] = chladniModes(ORDER[act.move.slot]), ramp = t / fr.startup;
@@ -664,7 +671,7 @@ export class MoveFx {
       a.rim.geometry = new THREE.RingGeometry(outer - 0.16, outer, 28, 1, -half, half * 2).rotateX(-Math.PI / 2);
       a.key = key;
     }
-    const fr = frames(act.move, act.tired), lockAt = Math.round(fr.startup * LUNGE.lock), t = f.t, color = COLOR[act.move.field];
+    const fr = swingOf(f), lockAt = Math.round(fr.startup * LUNGE.lock), t = f.t, color = COLOR[act.move.field];
     const live = t >= fr.startup, locked = phase === "locked" && !live;
     const fill = live ? 0.6 : locked ? 0.38 + 0.14 * ((t - lockAt) / Math.max(1, fr.startup - lockAt)) : 0.25 * Math.min(1, t / Math.max(1, lockAt));
     const rim = live || locked ? 1 : 0.5 * Math.min(1, t / Math.max(1, lockAt));
@@ -697,7 +704,7 @@ export class MoveFx {
     for (let k = 1; k + 1 < pts.length; k++) tri.push(...flat.slice(0, 3), ...flat.slice(k * 3, k * 3 + 3), ...flat.slice(k * 3 + 3, k * 3 + 6));
     w.fill.geometry.setAttribute("position", new THREE.Float32BufferAttribute(tri, 3));
     w.fill.geometry.computeBoundingSphere(); w.rim.geometry.computeBoundingSphere();
-    const act = f.act, fr = act && frames(act.move, act.tired), ramp = a === lob || !fr ? 1 : Math.min(1, f.t / Math.max(1, fr.startup));
+    const act = f.act, fr = act && swingOf(f), ramp = a === lob || !fr ? 1 : Math.min(1, f.t / Math.max(1, fr.startup));
     const color = COLOR[a.move.field];
     (w.fill.material as THREE.MeshBasicMaterial).color.setHex(color);
     (w.fill.material as THREE.MeshBasicMaterial).opacity = 0.08 + 0.22 * ramp;
@@ -706,14 +713,26 @@ export class MoveFx {
     w.fill.visible = w.rim.visible = true;
   }
 
+  /** The punish window: a red ring on the ground closing in on the one left open, gone when it has its feet back. */
+  private opening(f: Fighter, i: number) {
+    let r = this.openings[i];
+    if (!r) { r = new THREE.Mesh(new THREE.RingGeometry(0.93, 1, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: OPENED, transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide })); r.renderOrder = -1; this.scene.add(r); this.openings[i] = r; }
+    r.visible = f.open > 0;
+    if (!r.visible) return;
+    r.position.set(f.pos.x, f.pos.y + 0.05, f.pos.z);
+    r.scale.setScalar(f.b.radius * 1.1 + Math.min(1.6, f.open * 0.035));
+    (r.material as THREE.MeshBasicMaterial).opacity = Math.min(0.9, 0.35 + f.open / 40);
+  }
+
   /** The guard: a shell of the beast's own field on the body while it holds, flaring white when a hit is blocked. */
   private guard(f: Fighter, i: number, tick: number) {
     let g = this.guards[i];
     if (!g) { g = new THREE.Mesh(GEO.shell, rimMaterial()); this.scene.add(g); this.guards[i] = g; }
     const flare = Math.max(0, 1 - (tick - (this.blocked[i] ?? -99)) / 8), u = (g.material as THREE.ShaderMaterial).uniforms;
-    g.visible = f.state === "guard" || flare > 0;
+    const armour = poise(f) === "armour"; // a planted swing wears a dull gold shell: a jab glances off it
+    g.visible = f.state === "guard" || flare > 0 || armour;
     if (!g.visible) return;
-    (u.color!.value as THREE.Color).setHex(COLOR[f.c.fields[0]!]).lerp(new THREE.Color(WHITE), flare * 0.8);
+    (u.color!.value as THREE.Color).setHex(armour ? ARMOURED : COLOR[f.c.fields[0]!]).lerp(new THREE.Color(WHITE), flare * 0.8);
     u.opacity!.value = 0.75 + 0.15 * Math.sin(tick * 0.3) + flare * 0.9;
     g.position.set(f.pos.x, f.pos.y + f.b.height * 0.5, f.pos.z);
     g.scale.set(f.b.radius * 1.5 * (1 + flare * 0.15), f.b.height * 0.62, f.b.radius * 1.5 * (1 + flare * 0.15));
@@ -722,7 +741,7 @@ export class MoveFx {
   clear() {
     while (this.live.length) this.retire(this.live.length - 1);
     for (const { core, glow } of this.shots) core.visible = glow.visible = false;
-    for (const a of this.auras) a.visible = false;
+    for (const a of [...this.auras, ...this.openings]) a.visible = false;
     for (const g of this.guards) g.visible = false;
     for (const p of this.plates) p.visible = false;
     for (const a of this.arcs) a.fill.visible = a.rim.visible = false;

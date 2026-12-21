@@ -18,7 +18,7 @@ import {
 import { MAX_PLAYERS } from "./net/party.ts";
 import { REGIONS } from "./regions.ts";
 import { creature, ROSTER } from "./roster.ts";
-import { COST, ENERGY, newMatch } from "./sim.ts";
+import { CAUGHT, COST, ENERGY, newMatch, PERFECT } from "./sim.ts";
 import { NIGHT, ROAM_WEIGHT, SEASON, TIER_LEVEL, type Tier } from "./tiers.ts";
 import { DAY } from "./world/day.ts";
 import { CLUES, HUNTS, LEVEL_UP, STEP } from "./world/hunts.ts";
@@ -64,12 +64,14 @@ const seasons = Object.entries(SEASON).flatMap(([id, [a, b]]) => { const c = ROS
 
 export const RULES: Rule[] = [
   {
-    n: 1, title: "Controls, stamina and energy", from: "src/binds.ts ACTIONS; src/sim.ts COST, ENERGY, SWING",
-    numbers: { "COST.special": COST.special, "COST.beam": COST.beam, "COST.ultimate": COST.ultimate, "ENERGY.dealt": ENERGY.dealt, "ENERGY.taken": ENERGY.taken, "ENERGY.still": ENERGY.still, "start energy": START_ENERGY },
+    n: 1, title: "Controls, stamina and energy", from: "src/binds.ts ACTIONS; src/sim.ts COST, ENERGY, SWING, PERFECT, CAUGHT, poise",
+    numbers: { "COST.special": COST.special, "COST.beam": COST.beam, "COST.ultimate": COST.ultimate, "ENERGY.dealt": ENERGY.dealt, "ENERGY.taken": ENERGY.taken, "ENERGY.still": ENERGY.still, "start energy": START_ENERGY, "PERFECT.worth %": pc(PERFECT.worth - 1), "CAUGHT.hurt %": pc(CAUGHT.hurt) },
     says: [
       `On a keyboard: move with ${key("forward")} ${key("left")} ${key("back")} ${key("right")}, jump with ${key("jump")}, dash with ${key("dash")}, attack with ${key("light")}, strong attack with ${key("heavy")}, guard with ${key("guard")}. Your special is ${key("special")}, your big move is ${key("big")}, your ultimate is ${key("ultimate")}, and ${key("bind")} binds. You can change every key in Settings.`,
       `Stamina is your breath. Attacks, dashes, guarding, running and flying use it. Standing on the ground without attacking gives it back. At zero you are exhausted: you move slowly and cannot dash, guard or take off until some of it returns.`,
       `Energy pays for the strong moves. A fight starts with ${START_ENERGY}. A clean hit gives you ${ENERGY.dealt}, a hit you take gives you ${ENERGY.taken}, and standing still gives ${ENERGY.still} a second. A special costs ${COST.special}, a big move ${COST.beam}, an ultimate ${COST.ultimate}.`,
+      `Dash or raise your guard just as a blow would land, and the attacker is left wide open. A red ring closes on them while it lasts, and your hits do ${pc(PERFECT.worth - 1)}% more.`,
+      `Quick, strong and big moves beat each other in a circle. A strong attack held until the body glows gold takes a quick hit and keeps coming. A quick hit stops a big move while it is held. A big move stops a held strong attack. Hold longer and it hits harder, but get caught holding and you take up to ${pc(CAUGHT.hurt)}% more.`,
     ],
   },
   {
