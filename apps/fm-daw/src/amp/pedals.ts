@@ -41,8 +41,8 @@ export const BOXES: Record<BoxId, Box> = {
 /** No limit on pedals or cables: a heavy board is the machine's problem, shown on its meter. */
 const ANY = Number.MAX_SAFE_INTEGER;
 const ID = str(40, { min: 1 });
-/** One pedal on a board. `x`, `y`: its top left corner (`BOARD_W` across); `knobs`: 0 to 10, in `BOXES`' order. */
-const Pedal = obj({ id: ID, box: oneOf(BOX_IDS), x: num(0, 100_000), y: num(0, 100_000), on: bool(true), knobs: arr(num(0, 10), 8) });
+/** One pedal on a board. `x`, `y`: its top left corner (`BOARD_W` across); `knobs`: 0 to 10, in `BOXES`' order. A place or a knob out of range is clamped: it never costs the pedal. */
+const Pedal = obj({ id: ID, box: oneOf(BOX_IDS), x: num(0, 100_000, 0), y: num(0, 100_000, 0), on: bool(true), knobs: arr(num(0, 10, 5), 8) });
 export type Pedal = Of<typeof Pedal>;
 /** The board's own jacks. */
 export const IN = "in", OUT = "out";

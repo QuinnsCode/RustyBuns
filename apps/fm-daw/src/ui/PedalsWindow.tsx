@@ -78,6 +78,8 @@ type Drag = { pedal: string; foot: boolean; dx: number; dy: number; from: Spot; 
 export function PedalsEditor(props: { board: Board; /** `group` joins one drag of a knob into one undo step. */ onBoard(b: Board, group?: string): void }) {
   const { board } = props, svg = useRef<SVGSVGElement>(null);
   const [picked, setPicked] = useState<string | null>(null), [drag, setDrag] = useState<Drag | null>(null), [say, setSay] = useState("");
+  // the drag as the pointer last left it: a quick drag lets go before the page has drawn its last move
+  const held = useRef<Drag | null>(null), hold = (d: Drag | null) => { held.current = d; setDrag(d); };
   const roll = useRef<HTMLDivElement>(null);
   useEffect(() => { const id = requestAnimationFrame(() => { const r = roll.current; if (r) r.scrollLeft = r.scrollWidth; }); return () => cancelAnimationFrame(id); }, []);   // a narrow screen starts at In, where the sound does
   const moving = drag && "pedal" in drag && drag.at ? drag : null;
@@ -97,20 +99,22 @@ export function PedalsEditor(props: { board: Board; /** `group` joins one drag o
     if (!(e.target instanceof Element) || e.button) return;
     const q = spot(e), jack = e.target.closest<SVGElement>("[data-jack]"), ped = e.target.closest<SVGElement>("[data-pedal]");
     const p = board.pedals.find((x) => x.id === ped?.dataset.pedal);
-    if (jack?.dataset.jack) setDrag({ jack: jack.dataset.jack, out: jack.dataset.out === "true", at: q });
-    else if (p) setDrag({ pedal: p.id, foot: !!e.target.closest("[data-foot]"), dx: q.x - p.x, dy: q.y - p.y, from: q, at: null });
+    if (jack?.dataset.jack) hold({ jack: jack.dataset.jack, out: jack.dataset.out === "true", at: q });
+    else if (p) hold({ pedal: p.id, foot: !!e.target.closest("[data-foot]"), dx: q.x - p.x, dy: q.y - p.y, from: q, at: null });
     else return;
     e.currentTarget.setPointerCapture(e.pointerId);
   };
   const move = (e: PointerEvent) => {
+    const drag = held.current;
     if (!drag) return;
     const q = spot(e);
-    if ("jack" in drag) setDrag({ ...drag, at: q });
-    else if (drag.at || Math.hypot(q.x - drag.from.x, q.y - drag.from.y) > 6) setDrag({ ...drag, at: inside(q.x - drag.dx, q.y - drag.dy) });
+    if ("jack" in drag) hold({ ...drag, at: q });
+    else if (drag.at || Math.hypot(q.x - drag.from.x, q.y - drag.from.y) > 6) hold({ ...drag, at: inside(q.x - drag.dx, q.y - drag.dy) });
   };
   const up = (e: PointerEvent) => {
+    const drag = held.current;
     if (!drag) return;
-    setDrag(null);
+    hold(null);
     if ("pedal" in drag) {
       const p = board.pedals.find((x) => x.id === drag.pedal);
       setPicked(drag.pedal);
@@ -131,7 +135,7 @@ export function PedalsEditor(props: { board: Board; /** `group` joins one drag o
   return (
     <div className="q-pedals">
       <div className="q-scroll" ref={roll}>
-        <svg ref={svg} className="q-board" viewBox={`0 0 ${BOARD_W} ${h}`} role="group" aria-label="Pedalboard" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => setDrag(null)}>
+        <svg ref={svg} className="q-board" viewBox={`0 0 ${BOARD_W} ${h}`} role="group" aria-label="Pedalboard" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => hold(null)}>
           <BoardArt board={shown} picked={picked} onPull={(c) => { put({ ...board, cables: board.cables.filter((x) => x.from !== c.from || x.to !== c.to) }); setSay("Cable out."); }}
             onKey={(e, id) => { const p = board.pedals.find((x) => x.id === id); if (p && e.key === "Enter") { e.preventDefault(); setPicked(id); } }} />
           {jack(IN, true)}{jack(OUT, false)}
