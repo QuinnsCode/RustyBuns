@@ -19,7 +19,7 @@ export const lesson: ExploreLesson = {
     { say: "That is why the toy has a resistor in the loop. Without it, a little more push would make so much current that the LED burns out.", figure: "toy-led", set: { push: "4.5" },
       term: { word: "resistor", means: "a part that holds the current down. Its size is in ohms (Ω): the more ohms, the less current for the same push." } },
   ],
-  tryIt: { say: "Open the Swap a part lesson and change the pedal's clipping diodes for LEDs. LEDs need more push to open, so the pedal clips later and sounds more open.", href: "/amp.html?lesson=build" },
+  tryIt: { say: "Open the Swap a circuit part lesson and change the pedal's clipping diodes for LEDs. LEDs need more push to open, so the pedal clips later and sounds more open.", href: "/amp.html?lesson=build" },
   real: { say: "See the junction's bands, the voltage built into the join, and how a push moves the barrier.", lesson: "pn-junction" },
   canNow: "say what a diode does, and light an LED the right way round",
 };

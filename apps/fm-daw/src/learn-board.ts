@@ -192,7 +192,7 @@ export function mountLearnBoard(box: HTMLElement, o: { body?: (p: LearnPath) => 
     again.addEventListener("click", () => keep({ all: view.all }));
     // the Tour: the whole line, electron to stage, as pages to show someone new (src/tour/)
     const tour = el("a", "lb-tour");
-    tour.href = TOUR_PAGE; tour.innerHTML = iconSvg(COMPASS, 16); tour.append("Take the Tour");
+    tour.href = TOUR_PAGE; tour.innerHTML = iconSvg(COMPASS, 16); tour.append("Take the Tour of Courses!");
     bar.append(tour, all, again);
     const done = learnDone(), shown = arrange(view).filter((s) => !s.hidden);
     const reading = shown.filter((s) => !finished(s.path, done)), read = shown.filter((s) => finished(s.path, done));
