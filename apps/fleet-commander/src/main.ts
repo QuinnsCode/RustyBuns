@@ -45,7 +45,7 @@ const brainsOf = (w: World) => brainsFor(w) ?? (w.field ? theaterBrains : brains
 /** In the theater you only see (and so only click) the Liberation ships your sensors have. */
 const visible = (w: World, side: "navy" | "rim", id: number) => side === "navy" || sees(w, "navy", id);
 /** Every enemy hull and wing in sight, for the view; undefined when nothing is hidden. */
-const inSight = (w: World) => w.field?.sees.navy ?? (w.ground?.hidden.navy.size ? new Set([...w.ships, ...w.wings].filter((o) => o.side === "rim" && sees(w, "navy", o.id)).map((o) => o.id)) : undefined);
+const inSight = (w: World) => w.field?.sees.navy ?? (w.ground?.hidden.navy.size ? new Set([...w.ships, ...w.wings].flatMap((o) => (o.side === "rim" && sees(w, "navy", o.id) ? [o.id] : []))) : undefined);
 const shipAt = (w: World, x: number, z: number, slop: number) => {
   const s = anyShipAt(w, x, z, slop);
   return s && visible(w, s.side, s.id) ? s : undefined;
