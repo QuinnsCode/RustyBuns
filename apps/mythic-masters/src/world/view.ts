@@ -279,7 +279,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   /** `at` is where the drawn patch stands, `next` where it is being built (they differ while `dirty`). `heave`, on the
    * relief patch only, is each vertex's mound noise and how much of it the vertex carries (HEAVE_ATTR). */
   interface Patch { n: number; sp: number; half: number; at: { x: number; z: number }; next: { x: number; z: number }; pos: Float32Array; col: Float32Array; wts: Uint8Array; feel: Uint8Array; geo: THREE.BufferGeometry; mesh: THREE.Mesh; dirty: boolean; build: Build; centre: { value: THREE.Vector2 }; water: THREE.Mesh | null; heave: Uint8Array | null }
-  const ripple = { value: 0 }, teaU = { value: 0 };
+  const ripple = { value: 0 }, teaU = { value: 0 }, zenith = { value: new THREE.Color() };
   const groundTex = loadGround();
   /** The rivers' water: the sea's colour, a little clearer, with a slow ripple over it (cedar water in the Pine Barrens,
    *  `cedarWater`). */
@@ -291,7 +291,9 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
         vec2 lean = (vec2(sin(wx * 1.3 + wz * 0.5 + wt * 1.1), sin(wz * 1.6 - wx * 0.4 - wt * 1.3)) + 0.6 * vec2(sin(wx * 3.1 - wz * 2.3 - wt * 2.1), sin(wz * 3.7 + wx * 2.6 + wt * 1.9))) * 0.075 * calm;
         vec3 up = normalize((viewMatrix * vec4(lean.x, 1.0, lean.y, 0.0)).xyz);
         float fr = (0.06 + 0.94 * pow(clamp(1.0 - abs(dot(up, normalize(vViewPosition))), 0.0, 1.0), 2.6)) * ${much};
-        gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor * vec3(0.92, 1.0, 1.08), fr * 0.85);
+        // the haze along the far edge, the sky overhead nearer you, and the lit face of each wave
+        vec3 held = mix(uZenith, fogColor * vec3(0.92, 1.0, 1.08), smoothstep(0.35, 0.95, fr)) * (1.0 + 2.2 * (lean.x + lean.y));
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, held, fr * 0.85);
         gl_FragColor.a = mix(gl_FragColor.a, 1.0, fr);
         #endif`;
   function waterMaterial(under?: Patch, holeR = 0) {
@@ -302,12 +304,12 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     mat.onBeforeCompile = (sh, r) => {
       was.call(mat, sh, r);
       sh.uniforms.uRipple = ripple;
-      sh.uniforms.uTea = teaU;
+      sh.uniforms.uTea = teaU; sh.uniforms.uZenith = zenith;
       sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float uRipple;\nvarying vec3 vFallAt;")
         .replace("#include <begin_vertex>", "#include <begin_vertex>\nvFallAt = position;\ntransformed.y += 0.05 * sin(uRipple * 1.8 + position.x * 0.9 + position.z * 0.7);");
       // Cedar water is black-brown looking down and holds the sky across it, the way a still tannin stream does: a cheap
       // Fresnel toward the sky's colour, and more opaque where it takes the sky, so it reads as water, not a muddy ditch.
-      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uTea;\nuniform float uRipple;\nvarying vec3 vFallAt;")
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uTea;\nuniform float uRipple;\nuniform vec3 uZenith;\nvarying vec3 vFallAt;")
         .replace("#include <dithering_fragment>", `#include <dithering_fragment>
         ${skyIn("vFallAt", "(0.6 + 0.4 * uTea) * (1.0 - fall)")}`)
         // Where the water stands on end it is a fall: white, in ropes that run down it.
@@ -593,9 +595,9 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   const sea = new THREE.Mesh(new THREE.PlaneGeometry(w.width * 3, w.depth * 3), new THREE.MeshStandardMaterial({ color: SEA, roughness: 0.25, transparent: true, opacity: 0.82 }));
   sea.rotation.x = -Math.PI / 2; sea.position.set(w.width / 2, 0, w.depth / 2);
   sea.material.onBeforeCompile = (sh) => {
-    sh.uniforms.uRipple = ripple;
+    sh.uniforms.uRipple = ripple; sh.uniforms.uZenith = zenith;
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vSeaAt;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvSeaAt = (modelMatrix * vec4(position, 1.0)).xyz;");
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uRipple;\nvarying vec3 vSeaAt;").replace("#include <dithering_fragment>", `#include <dithering_fragment>
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uRipple;\nuniform vec3 uZenith;\nvarying vec3 vSeaAt;").replace("#include <dithering_fragment>", `#include <dithering_fragment>
         ${skyIn("vSeaAt", "1.0")}`);
   };
   const sun = new THREE.DirectionalLight(0xffffff, 2), hemi = new THREE.HemisphereLight(0xbcd6ea, 0x5f7a4c, 1.1);
@@ -675,7 +677,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     scene.environmentIntensity = ROOM * (0.08 + 0.92 * (1 - L.night)) * (1 - dull * 0.5);
     sun.position.set(me.x + dir[0]! * 600, dir[1]! * 600, me.z + dir[2]! * 600); sun.target.position.set(me.x, 0, me.z);
     sun.color.setRGB(...L.sunColor); sun.intensity = L.sunlight;
-    hemi.intensity = L.ambient; hemi.color.setRGB(...L.sky);
+    hemi.intensity = L.ambient; hemi.color.setRGB(...L.sky); zenith.value.copy(hemi.color);
     if (scene.background instanceof THREE.Color) scene.background.setRGB(...L.sky);
     sky.position.set(camera.position.x, camera.position.y, camera.position.z); sky.scale.setScalar(camera.far * 0.8);
     skyU.uZenith.value.setRGB(...L.zenith).lerp(skyU.uHorizon.value, dull); skyU.uLow.value = L.low * (1 - dull); skyU.uHorizon.value.setRGB(...L.fog); skyU.uSunColor.value.setRGB(...L.sunColor);

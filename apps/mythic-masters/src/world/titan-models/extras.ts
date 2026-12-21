@@ -72,6 +72,13 @@ if ( diffuseColor.a < 0.008 ) discard;
 #ifdef USE_LOGARITHMIC_DEPTH_BUFFER
 // a lumpy ball of a depth, not a flat card's: what it meets goes into it raggedly instead of being sliced
 gl_FragDepth = log2( max( vFragDepth - vWide * ( 0.5 * ( 1.0 - dot( vUvc, vUvc ) ) + 3.2 * ( tFbm( vec3( vUvc * 2.0, vLook.y + 5.0 ), 1.6, 0.0 ) - 0.5 ) ), 1e-6 ) ) * logDepthBufFC * 0.5;
+#endif`)
+      // Thrown water is brighter than the haze behind it whatever the hour: fogged like a hill, it read as smoke.
+      .replace("#include <fog_fragment>", `#ifdef USE_FOG
+if ( vLook.z > 0.5 ) gl_FragColor.rgb = max( gl_FragColor.rgb, fogColor * 1.15 ) * ( 0.95 + 0.4 * diffuseColor.r );
+else {
+#include <fog_fragment>
+}
 #endif`);
   };
   const mesh = new THREE.Mesh(g, material), bits: Bit[] = [];
