@@ -1,0 +1,52 @@
+/* Build the room (build-mode.ts): the model fills the screen, its steps and cards in a dock under it. */
+dialog.bm { position: fixed; inset: 0; box-sizing: border-box; width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0; overflow: hidden; color: var(--ink); background: #1a1c20; font-family: var(--qs-body), system-ui, sans-serif; }
+dialog.bm[open] { display: flex; flex-direction: column; }
+.bm-top { position: absolute; z-index: 1; inset: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: calc(16px + env(safe-area-inset-top, 0px)) calc(20px + env(safe-area-inset-right, 0px)) 0 calc(20px + env(safe-area-inset-left, 0px)); pointer-events: none; }
+.bm-top h2 { margin: 0; font: 700 28px/1.1 var(--qs-head), sans-serif; color: #f4f2ec; }
+.bm button { font-family: var(--qs-body), sans-serif; color: var(--ink); cursor: pointer; }
+.bm-shut { pointer-events: auto; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 12px; border: 1px solid rgba(var(--tint), 0.16); background: var(--glass); }
+.bm-view { flex: 1 1 0; min-height: 0; min-width: 0; width: 100%; display: block; touch-action: none; cursor: grab; }
+.bm-view:active { cursor: grabbing; }
+.bm-dock { flex: none; box-sizing: border-box; width: 100%; display: flex; flex-direction: column; gap: 12px; padding: 14px 20px calc(16px + env(safe-area-inset-bottom, 0px)); background: var(--glass); border-top: 1px solid rgba(var(--tint), 0.12); }
+.bm-steps { display: flex; gap: 8px; }
+.bm-step { flex: 1 1 0; min-width: 0; max-width: 260px; min-height: 48px; display: flex; align-items: center; gap: 10px; padding: 6px 12px; border-radius: 12px; border: 1px solid rgba(var(--tint), 0.12); background: rgba(var(--tint), 0.05); text-align: left; }
+.bm-step[aria-current] { border-color: var(--hot); background: color-mix(in srgb, var(--qs-main) 16%, transparent); }
+.bm-n { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: rgba(var(--tint), 0.12); font: 600 13px var(--qs-body), sans-serif; }
+.bm-n svg { width: 14px; height: 14px; }
+.bm-step.in .bm-n { background: var(--hot); color: var(--qs-on-main); }
+.bm-words { min-width: 0; display: flex; flex-direction: column; }
+.bm-words > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bm-words b { font: 600 15px var(--qs-head), sans-serif; }
+.bm-words small { font-size: 13px; color: var(--dim); }
+.bm-cards { display: flex; gap: 10px; overflow-x: auto; overscroll-behavior: contain; padding: 2px; scrollbar-width: thin; }
+.bm-cards.dragging { cursor: grabbing; }
+.bm-cards > * { box-sizing: border-box; flex: 0 0 230px; }
+.bm-cards .set-row { box-sizing: border-box; min-height: 84px; display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 12px; text-align: left; border: 1px solid rgba(var(--tint), 0.1); background: rgba(var(--tint), 0.05); }
+.bm-cards .home-cell .set-row b { padding-right: 36px; }
+.bm-cards .set-row b { font: 600 17px var(--qs-head), sans-serif; max-width: 100%; box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bm-cards .set-row small { font-size: 13px; line-height: 1.35; color: var(--dim); }
+.bm-cards .set-row[aria-pressed="true"] { border-color: var(--hot); background: color-mix(in srgb, var(--qs-main) 16%, transparent); }
+.bm :is(.set-row, .bm-step, .bm-shut, .bm-lock):focus-visible { outline: 2px solid rgba(var(--tint), 0.7); outline-offset: -2px; }
+.bm-foot { display: flex; align-items: center; justify-content: flex-end; gap: 14px; }
+.bm-why { flex: 1; min-width: 0; margin: 0; font-size: 14px; color: var(--dim); }
+.bm-lock { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 168px; height: 48px; padding: 0 20px; border: 0; border-radius: 12px; background: var(--hot); }
+.bm .bm-lock { color: var(--qs-on-main); font: 600 18px var(--qs-head), sans-serif; }
+.bm-lock:disabled { opacity: 0.6; cursor: default; }
+@media (max-width: 600px) {
+  .bm-cards > * { flex-basis: 200px; }
+}
+/* a phone either way up: the step's word needs the room its number takes; the lock still shows */
+@media (max-width: 600px), (max-height: 480px) {
+  .bm-step { padding: 6px 8px; gap: 6px; }
+  .bm-step:not(.in) .bm-n { display: none; }
+  .bm-step .bm-n { width: 20px; height: 20px; }
+  .bm-words b { font-size: 14px; }
+}
+/* a phone on its side: the dock stands beside the model */
+@media (max-height: 480px) and (orientation: landscape) {
+  dialog.bm[open] { flex-direction: row; }
+  .bm-view { height: 100%; }
+  .bm-dock { width: min(400px, 52%); justify-content: flex-end; border-top: 0; padding: 64px calc(12px + env(safe-area-inset-right, 0px)) 12px 12px; gap: 8px; }
+  .bm-top h2 { font-size: 22px; }
+  .bm-words small { display: none; }
+}
