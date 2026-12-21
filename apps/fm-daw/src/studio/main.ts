@@ -77,7 +77,7 @@ import { lookBack, may, studioTools, syncRoom, type Player, type Rights } from "
 import { MADE_THING, madeSpot, place, roomWith } from "./instrument.ts";
 import { ADDABLE_IDS, ADDABLES, MAX_ADDED, addableNamed, firstForm, formsOf, FORMS, type Added, type AddableId, type Form, type ScreenVideo } from "./addables.ts";
 import { VideoScreens, mountVideoPanel, sourceOf, toggled } from "./video-screen.ts";
-import { addedThing, screenMiddle } from "./added-3d.ts";
+import { addedThing, dropAdded, screenMiddle } from "./added-3d.ts";
 import { mountAddCard, mountAddPanel } from "./add-panel.ts";
 import { bassReach, bassSynth, keysKind, keysSynth, madeKind, seedOf } from "./gear-models.ts";
 import { mountSeatBar, type SeatState } from "./seat-bar.ts";
@@ -1388,7 +1388,7 @@ function drawAdded() {
   addedKey = key;
   for (const c of [...addedGroup.children]) {
     addedGroup.remove(c);
-    c.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); for (const mt of [o.material].flat()) { if (mt instanceof THREE.MeshBasicMaterial) mt.map?.dispose(); mt.dispose(); } } });
+    dropAdded(c);
   }
   for (const a of project.added ?? []) addedGroup.add(addedThing(a));
   videos?.sync(project.added ?? [], addedGroup);
@@ -1402,12 +1402,13 @@ function addThing(id: AddableId, want?: Form): { ok: true; added: Added } | { ok
   const a = ADDABLES[id], form = firstForm(a, want);
   const fx = -Math.sin(jam.me.yaw), fz = -Math.cos(jam.me.yaw), ahead: [number, number] = [jam.me.x + fx * 1.8, jam.me.z + fz * 1.8];
   const now = project.added ?? [];
+  if (now.length >= MAX_ADDED) return { ok: false, why: `The room is full (${MAX_ADDED} things): take one out first` };
   // what's added already stands as a seat to keep clear of
   const room = roomWith(def, project), kept = { ...room, spots: [...room.spots, ...now.map((x): Spot => ({ id: x.key, kind: "keys", label: "", at: [x.at[0], x.at[1]], yaw: x.yaw, thing: MADE_THING }))] };
   const at = place(kept, ahead)?.at ?? ahead;
   const yaw = Math.round(Math.atan2(jam.me.x - at[0], jam.me.z - at[1]) * 1000) / 1000;
   const added: Added = { key: `${id.slice(0, 20)}-${Date.now().toString(36)}`, id, form, at: [at[0], at[1]], yaw };
-  player.edit({ t: "added", added: [...now, added].slice(-MAX_ADDED) });
+  player.edit({ t: "added", added: [...now, added] });
   return { ok: true, added };
 }
 function removeThing(key: string): string | null {
@@ -2180,7 +2181,7 @@ function openModules(open: boolean) {
 }
 $("modules-close").addEventListener("click", () => openModules(false));
 /** Something over the room has the mouse: a panel, the decks, the help card, the module list. */
-const panelOpen = () => viewHeld || !!building?.isOpen() || you.isOpen() || character.isOpen() || !$("modules").hidden || !!lane?.isOpen() || help.isOpen() || desk.isOpen() || !!decks?.isOpen() || !!social?.isOpen() || !!chatBox?.busy() || !!show?.isOpen() || sources.isOpen();
+const panelOpen = () => viewHeld || !!building?.isOpen() || you.isOpen() || character.isOpen() || !$("modules").hidden || !!lane?.isOpen() || help.isOpen() || desk.isOpen() || !!decks?.isOpen() || !!social?.isOpen() || !!chatBox?.busy() || !!show?.isOpen() || sources.isOpen() || !!addPanel?.isOpen() || !!videoPanel?.isOpen();
 /** Esc in the menu takes you back into the room; out of it, Esc steps back out of whatever is over the room, one at a time. */
 document.addEventListener("keydown", (e) => {
   if (e.code !== "Escape" || e.repeat) return;

@@ -1,7 +1,10 @@
 // What's added to a room (src/studio/addables.ts) off the wire: the `added` edit takes the catalog's things and
 // refuses anything else, a saved room keeps them, an undo leaves them standing, and Cmd+K's words find the thing.
 import { expect, test } from "bun:test";
+import * as THREE from "three";
 import { addableNamed, ADDABLE_IDS, type Added } from "../src/studio/addables.ts";
+import { addedThing } from "../src/studio/added-3d.ts";
+import { useKit } from "../src/studio/look.ts";
 import { PICKS } from "../src/join-picks.ts";
 import { apply, decodeOp, sanitize } from "../src/project.ts";
 import { demoProject } from "../src/presets.ts";
@@ -28,4 +31,10 @@ test("every join pick names a catalog thing, and Cmd+K's words find them", () =>
   expect(addableNamed("QDAW")?.id).toBe("qdaw-screen");
   expect(addableNamed("add the kit")?.id).toBe("kit");
   expect(addableNamed("nothing like it")).toBeNull();
+});
+
+test("a pair of monitors stands apart, each at its own side", () => {
+  useKit(() => new THREE.MeshStandardMaterial()); // flat: no canvas to paint on here
+  const pair = addedThing({ key: "m", id: "monitors", form: "3d", at: [0, 0], yaw: 0 });
+  expect(new THREE.Box3().setFromObject(pair).getSize(new THREE.Vector3()).x).toBeGreaterThan(1.6);
 });

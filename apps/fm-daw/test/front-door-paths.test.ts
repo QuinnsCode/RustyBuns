@@ -109,7 +109,8 @@ test.skipIf(!hasChrome)("a lesson's link on Learn's card starts that lesson: a r
     await load(chrome.cdp, tab, `${vite.url}${DOOR.slice(1)}`, 0);
     await until(tab, "!!window.qdoor");
     await tab.eval(`document.querySelector('.lane a[data-lesson="voice"]').click()`);
-    await until(tab, `location.pathname === "/jam.html" && new URLSearchParams(location.search).get("lesson") === "voice" && !!window.qjam && !!document.getElementById("play")`);
+    // ?lesson=voice makes a room of your own and replaces the page with its link (main.ts): press Enter on that page, not the one going away
+    await until(tab, `location.pathname === "/jam.html" && new URLSearchParams(location.search).has("room") && new URLSearchParams(location.search).get("lesson") === "voice" && !!window.qjam && !!document.getElementById("play")`);
     await tab.eval("document.getElementById('play').click()");
     await until(tab, `qjam.lesson().lesson?.id === "voice"`);
   } finally { await tab.close(); }
