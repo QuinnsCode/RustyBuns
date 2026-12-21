@@ -1152,6 +1152,18 @@ Walk out of Agent World's common town and twelve lands we built are always there
 
 </details>
 
+### Mythic Masters opens in a saucer you can look into
+
+Start a new game and you wake up strapped to a chair in a saucer. Two aliens came for someone taller and hairier. They put you back in the woods and leave you a book.
+
+<details><summary>More</summary>
+
+- Both places are 3D sets (`apps/mythic-masters/src/saucer.ts`), drawn in the world's place while the scene plays. A lens pass keeps whoever is talking sharp and blurs what is nearer and farther.
+- Any key still skips it, it is no longer than before, and Reduce motion holds the camera still.
+- `mythicMasters.saucer.at(t)` holds any second of it, and `bun scripts/opening-shots.ts <dir>` shoots it at desk and phone size.
+
+</details>
+
 ### Come back to a saved game and know what to do next
 
 Open a saved journey and the game recaps it: where you are, the last thing that happened and the one thing to do now. That one thing stays on screen while you play.
