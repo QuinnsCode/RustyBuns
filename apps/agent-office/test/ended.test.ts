@@ -114,10 +114,16 @@ pinnedTest("Ctrl+Z in an open terminal doesn't leave the agent deaf: what's type
   const desk = await deadDesk();
   const w = desk.manager.workers.get("w1");
   const proc = pty.spawn(process.execPath, ["-e", AGENT], { cols: 80, rows: 24 });
-  let screen = "";
-  proc.onData((s: string) => (screen += s));
+  let screen = "", drawn = () => {};
+  proc.onData((s: string) => { screen += s; drawn(); });
+  // resolves on the output that shows it; after 5 s, fails with what the screen last showed
   const shows = async (text: string) => {
-    for (const end = Date.now() + 5000; !screen.includes(text) && Date.now() < end;) await Bun.sleep(10);
+    const { promise, resolve } = Promise.withResolvers<void>();
+    const late = setTimeout(resolve, 5000);
+    drawn = () => { if (screen.includes(text)) resolve(); };
+    drawn();
+    await promise;
+    clearTimeout(late);
     expect(screen).toContain(text);
   };
   try {
