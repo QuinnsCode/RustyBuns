@@ -39,7 +39,9 @@ varying vec2 vAt; uniform float uTime, uGone; uniform vec4 uBow, uHit[ ${HITS} ]
   float aft = uBow.x - vAt.x, wing = abs( vAt.y - uBow.y * exp( - max( aft, 0.0 ) / 30.0 ) ) - uBow.z - aft * 0.34 + ( n - 0.5 ) * 9.0, thick = 0.9 + max( aft, 0.0 ) * 0.045;
   float vee = uBow.w * smoothstep( -1.0, 5.0, aft ) * exp( - max( aft, 0.0 ) / 42.0 ) * exp( - wing * wing / ( thick * thick * ( wing > 0.0 ? 0.35 : 2.4 ) ) );
   lace = max( lace, vee * ( 0.5 + 0.7 * smoothstep( 0.3, 0.65, n ) + 0.25 * fine ) );
-  diffuseColor.a = min( lace, 1.0 ) * 0.92 * e.x * e.y; if ( diffuseColor.a < 0.01 ) discard; }`);
+  // it brings its own deep: dark water spreads under it wherever it goes, so it never swims in what you could wade
+  float pit = length( vAt / ( uSize * vec2( 0.66, 0.6 ) ) ) + ( n - 0.5 ) * 0.5, abyss = 0.8 * ( 1.0 - smoothstep( 0.45, 1.0, pit ) ), white = min( lace, 1.0 ) * 0.92 * e.x * e.y;
+  diffuseColor.a = white + abyss * ( 1.0 - white ); diffuseColor.rgb = mix( vec3( 0.012, 0.07, 0.1 ) * ( 0.8 + 0.9 * n ), diffuseColor.rgb, white / max( diffuseColor.a, 0.001 ) ); if ( diffuseColor.a < 0.01 ) discard; }`);
   };
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(length, width).rotateX(-Math.PI / 2), material);
   mesh.position.y = 0.4; mesh.frustumCulled = false; mesh.renderOrder = 2; mesh.name = "wake";
