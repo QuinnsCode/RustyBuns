@@ -50,7 +50,7 @@ import { creatureModel } from "./model.ts";
 import { ALL_SKINS, fightSkin, REGIONS, type Region } from "./regions.ts";
 import { body, creature as rosterCreature, learnset, ROSTER, teach, type Creature } from "./roster.ts";
 import { worldView, type Foe } from "./world/view.ts";
-import { travelOf } from "./world/world.ts";
+import { road, travelOf } from "./world/world.ts";
 import { plantBudget, setPlantBudget } from "./world/flora.ts";
 import { applyQuality, budgetQuality, type Quality, QUALITY } from "@rustybuns/util/quality";
 import { CHOICES, type Choice, choose, looksOf, qualityNote, startChoice } from "./display.ts";
@@ -2239,7 +2239,7 @@ function tripOver(m: Match, bound: boolean, how: string) {
     const at = { n: t.region.n, regionId: t.region.id, region: t.region.name };
     if (t.kind === "mythic") say("mythic", { ...at, mythic: foe.name, item: boundCount(j) });
     // every trail's mythic beaten: the Book reads as its Contacts, and says so (#3279)
-    if (t.kind === "mythic" && contacted(j)) { say("contacts", at); void achieve("contacts"); }
+    if (t.kind === "mythic" && t.region.block === "North America" && contacted(j)) { say("contacts", at); void achieve("contacts"); }
     if (t.kind === "keeper" && t.k === SECTIONS - 2) say("last-stone", { ...at, mythic: mythicOf(t.region).name });
   } else {
     t.out.add(t.slot);
@@ -3040,6 +3040,18 @@ Object.assign(window, {
       },
       /** Clears region n's sections up to k (for a harness to stand later on the trail). */
       clearTo: (n: number, k: number) => { if (!journey) return; for (let i = 0; i <= k; i++) clearSection(journey, n, i); saveJourney(); world.cleared(); },
+      /** Jumps down the road (for a harness): every region before n won and its trail walked, n's trail walked up to section k,
+       * and you standing just short of that section's stone. False with no journey, or when n has no trail. */
+      goTo: (n: number, k = 0) => {
+        const way = road(), at = way.indexOf(n), stone = world.trails().find((t) => t.n === n)?.stones[k];
+        if (!journey || at < 0 || !stone) return false;
+        for (const o of way.slice(0, at)) { for (let i = 0; i < SECTIONS; i++) clearSection(journey, o, i); world.beat(o, false); }
+        for (let i = 0; i < k; i++) clearSection(journey, n, i);
+        saveJourney(); world.cleared();
+        const stood = world.teleport(stone.x + 12, stone.z - 12);
+        if (stood) world.face(stone.x, stone.z);
+        return stood;
+      },
     },
     /** The Book's talks (src/book.ts): `state()` the open moment (its line, replies, the Book's answer once given) and how many wait,
      * `say(beat, ctx)` as if that beat happened, `turn()` the next lead-in page, `answer(id)` a reply (a guest's page gets the host's this way), `close()` reads past the answer,

@@ -279,7 +279,7 @@ export function refine(w: World, n: number, fine?: Int16Array): [number, number,
 // crests are sharp and its hollows wide, the way eroded ranges run. The small ones are the texture underfoot.
 // Rough in the mountains, gentle on the plains and the swamp, none under the sea, and fading out on the beach.
 const ROUGH: Record<Biome, number> = {
-  "pine-barrens": 1.2, forest: 2.4, rainforest: 2.6, lake: 1.2, desert: 2, swamp: 0.4, plains: 0.8, highlands: 3.6, jungle: 2.2,
+  "pine-barrens": 1.2, forest: 2.4, rainforest: 2.6, lake: 1.2, desert: 2, swamp: 0.4, plains: 0.8, highlands: 3.6, valley: 2.4, jungle: 2.2,
   island: 1.4, mountains: 6, river: 1, coast: 1.8, savanna: 1, tundra: 1.4, steppe: 0.8,
 };
 const OCTAVES: [number, number][] = [[1500, 3], [620, 1.7], [190, 1], [72, 0.5], [27, 0.24], [10, 0.1]]; // wavelength m, weight
@@ -430,16 +430,20 @@ export function road(): number[] {
 }
 
 // Some roads need more than an arena: a creature in your line-up that can get you across. Beat the Jersey Devil, bind it,
-// keep it in the line-up, and the flier crosses the gorge to Mothman's hollows. The south is over water: a swimmer
-// (a beast of the lakes and rivers, Champ or the Lizard Man) carries you over the gulf, and the Andes past it need a
-// flier for the passes. So the map opens by what you have collected, not by your level.
+// keep it in the line-up, and the flier crosses the gorge to Mothman's hollows. The road south to the Valley of Mexico
+// is dry land all the way: it waits on one mythic (`WAITS`), not on a beast. Past it is water: a swimmer (Champ, the
+// Lizard Man, or the ahuizotl you just beat) carries you over the gulf, and the Andes need a flier for the passes. So
+// the map opens by what you have collected, not by your level (docs/ROAD-SOUTH.md).
 export type Travel = "flier" | "swimmer";
 const GULF = "the gulf is too wide to wade: bring a swimmer in your line-up (Champ, the Lizard Man, the Loveland Frogman: a beast of the water you have bound)";
 export const GATES: Record<number, { needs: Travel; why: string }> = {
   2: { needs: "flier", why: "a gorge too wide to walk: bring a flier in your line-up (the Jersey Devil, once you have beaten it and bound it)" },
-  ...Object.fromEntries([9, 10, 11, 12, 14, 15, 16].map((n) => [n, { needs: "swimmer" as const, why: GULF }])),
+  ...Object.fromEntries([10, 11, 12, 14, 15, 16].map((n) => [n, { needs: "swimmer" as const, why: GULF }])),
   13: { needs: "flier", why: "passes too high to climb: bring a flier in your line-up to glide them" },
 };
+/** Roads that wait on one region's mythic, whichever neighbour you come from: the road south starts at the Ozarks. */
+export const WAITS: Readonly<Record<number, number>> = { 9: 8 };
+const mayOpen = (n: number, beaten: ReadonlySet<number>) => WAITS[n] === undefined || beaten.has(WAITS[n]!) || beaten.has(n);
 /** What a creature can carry you over: a flyer flies, a beast whose first field is the tide swims. */
 export const travelOf = (c: { archetype: string; fields?: readonly string[] }): Travel[] =>
   [...(c.archetype === "flyer" ? ["flier" as const] : []), ...(c.fields?.[0] === "tide" ? ["swimmer" as const] : [])];
@@ -476,7 +480,7 @@ export function reach(beaten: ReadonlySet<number>): Set<number> {
     const g = REGIONS.find((x) => x.n === n);
     if (!g) continue;
     open.add(n);
-    for (const o of neighbours(g)) if (o.tier !== "coming-soon") open.add(o.n);
+    for (const o of neighbours(g)) if (o.tier !== "coming-soon" && mayOpen(o.n, beaten)) open.add(o.n);
   }
   const queue = REGIONS.filter((g) => g.tier === "high-level" && open.has(g.n));
   while (queue.length) for (const o of neighbours(queue.pop()!)) if (o.tier === "high-level" && !open.has(o.n)) { open.add(o.n); queue.push(o); }
@@ -485,11 +489,12 @@ export function reach(beaten: ReadonlySet<number>): Set<number> {
 
 /**
  * The arena that opens the road to closed region g: an open, unbeaten playable neighbour, the one you're
- * in (`from`) first when it qualifies. Undefined when g is already open, or no such arena borders it.
+ * in (`from`) first when it qualifies; a road that waits on one mythic names that one. Undefined when g is already open, or no such arena borders it.
  */
 export function opensRoadTo(g: Region, beaten: ReadonlySet<number>, from = 0): Region | undefined {
   const open = openRegions(beaten);
   if (open.has(g.n)) return undefined;
+  if (WAITS[g.n]) return REGIONS.find((o) => o.n === WAITS[g.n]);
   const near = neighbours(g).filter((o) => o.tier === "playable" && open.has(o.n) && !beaten.has(o.n));
   return near.find((o) => o.n === from) ?? near[0];
 }

@@ -18,7 +18,7 @@ export const LAYER_COUNT = LAYERS.length;
 const BASE: Record<Biome, Partial<Record<Layer, number>>> = {
   "pine-barrens": { needles: 0.55, sand: 0.25, dirt: 0.2 }, forest: { leaves: 0.5, needles: 0.2, dirt: 0.3 }, rainforest: { leaves: 0.6, mud: 0.2, dirt: 0.2 },
   lake: { dirt: 0.4, sand: 0.2, turf: 0.4 }, desert: { sand: 0.75, dirt: 0.15, rock: 0.1 }, swamp: { mud: 0.6, leaves: 0.2, dirt: 0.2 },
-  plains: { dirt: 0.4, turf: 0.6 }, highlands: { turf: 0.4, rock: 0.2, dirt: 0.4 }, jungle: { leaves: 0.5, mud: 0.25, dirt: 0.25 },
+  plains: { dirt: 0.4, turf: 0.6 }, highlands: { turf: 0.4, rock: 0.2, dirt: 0.4 }, valley: { dirt: 0.55, turf: 0.25, rock: 0.2 }, jungle: { leaves: 0.5, mud: 0.25, dirt: 0.25 },
   island: { sand: 0.6, dirt: 0.2, turf: 0.2 }, mountains: { rock: 0.5, dirt: 0.3, needles: 0.2 }, river: { dirt: 0.4, turf: 0.3, mud: 0.3 },
   coast: { sand: 0.4, dirt: 0.3, turf: 0.3 }, savanna: { dirt: 0.6, turf: 0.2, sand: 0.2 }, tundra: { dirt: 0.4, rock: 0.3, turf: 0.3 },
   steppe: { dirt: 0.5, turf: 0.5 },
@@ -28,7 +28,7 @@ export const GROUND_BIOMES = Object.keys(BASE) as Biome[];
 
 /** What falls from the biome's trees, laid under them (Cover.litter); no entry, nothing. */
 const LITTER: Partial<Record<Biome, Layer>> = {
-  "pine-barrens": "needles", forest: "leaves", rainforest: "leaves", lake: "needles", swamp: "leaves", plains: "leaves", highlands: "needles",
+  "pine-barrens": "needles", forest: "leaves", rainforest: "leaves", lake: "needles", swamp: "leaves", plains: "leaves", highlands: "needles", valley: "needles",
   jungle: "leaves", island: "leaves", mountains: "needles", river: "leaves", coast: "needles", savanna: "leaves",
 };
 
@@ -56,7 +56,7 @@ export function groundWeights(biome: Biome | undefined, c: Cover, out: ArrayLike
 const FEEL: Record<Biome, { crack: number; ripple: number; damp: number }> = {
   "pine-barrens": { crack: 0.1, ripple: 0, damp: 0.2 }, forest: { crack: 0.05, ripple: 0, damp: 0.4 }, rainforest: { crack: 0, ripple: 0, damp: 0.75 },
   lake: { crack: 0.15, ripple: 0.3, damp: 0.45 }, desert: { crack: 1, ripple: 1, damp: 0 }, swamp: { crack: 0.2, ripple: 0, damp: 0.8 },
-  plains: { crack: 0.5, ripple: 0.2, damp: 0.15 }, highlands: { crack: 0.3, ripple: 0.1, damp: 0.35 }, jungle: { crack: 0, ripple: 0.2, damp: 0.7 },
+  plains: { crack: 0.5, ripple: 0.2, damp: 0.15 }, highlands: { crack: 0.3, ripple: 0.1, damp: 0.35 }, valley: { crack: 0.6, ripple: 0.1, damp: 0.15 }, jungle: { crack: 0, ripple: 0.2, damp: 0.7 },
   island: { crack: 0.2, ripple: 0.8, damp: 0.3 }, mountains: { crack: 0.4, ripple: 0.2, damp: 0.2 }, river: { crack: 0.15, ripple: 0.4, damp: 0.55 },
   coast: { crack: 0.2, ripple: 0.9, damp: 0.35 }, savanna: { crack: 0.9, ripple: 0.4, damp: 0.05 }, tundra: { crack: 0.5, ripple: 0.3, damp: 0.3 },
   steppe: { crack: 0.7, ripple: 0.3, damp: 0.1 },

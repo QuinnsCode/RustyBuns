@@ -122,6 +122,8 @@ export const FLORA: Record<Biome, { density: number; kinds: Plant[] }> = {
   swamp: B(0.65, ["bald-cypress", 0.22, 14, 24], ["live-oak", 0.07, 9, 14], ["palmetto", 0.22, 1, 2], ["cypress-knees", 0.06, 0.4, 0.9], ["snag", 0.08, 5, 10], ["sword-fern", 0.1, 0.8, 1.6], ["flower", 0.04, 0.3, 0.6], ["reed", 0.12, 1.6, 2.6], ["mushroom", 0.02, 0.15, 0.4], ["log", 0.04, 3, 6]),
   plains: B(0.3, ["eastern-redcedar", 0.1, 5, 11], ["sumac", 0.1, 2, 4], ["coneflower", 0.26, 0.6, 1.1], ["bluestem", 0.22, 1.1, 2], ["flower", 0.12, 0.3, 0.6], ["sage", 0.1, 0.4, 0.9], ["sugar-maple", 0.04, 8, 14], ["rock", 0.06, 0.4, 1.2]),
   highlands: B(0.45, ["scots-pine", 0.14, 10, 20], ["rowan", 0.06, 5, 9], ["heather", 0.3, 0.3, 0.6], ["bracken", 0.14, 0.7, 1.3], ["rock", 0.21, 0.5, 2.5], ["flower", 0.06, 0.3, 0.5], ["snag", 0.04, 3, 6], ["boulder", 0.05, 2.5, 7]),
+  // the high basin: maguey and prickly pear on the dry slopes, ahuehuetes (Mexico's bald cypress) and tule reeds by the water, pines above
+  valley: B(0.42, ["agave", 0.3, 1.1, 2.6], ["prickly-pear", 0.2, 1.4, 3], ["bald-cypress", 0.05, 12, 20], ["pine", 0.03, 7, 13], ["oak", 0.06, 5, 9], ["flower", 0.12, 0.3, 0.7], ["cattail", 0.06, 1.6, 2.6], ["rock", 0.13, 0.4, 1.8], ["boulder", 0.05, 2, 6]),
   jungle: B(0.85, ["palm", 0.33, 7, 14], ["fern", 0.28, 1, 2.2], ["bush", 0.18, 1, 2], ["sequoia", 0.1, 18, 30], ["flower", 0.05, 0.3, 0.7], ["mushroom", 0.03, 0.15, 0.4], ["log", 0.03, 3, 7]),
   island: B(0.5, ["coconut-palm", 0.28, 7, 14], ["pandanus", 0.12, 3, 7], ["hibiscus", 0.14, 1.2, 2.6], ["ti-plant", 0.1, 1.2, 2.4], ["bush", 0.08, 0.8, 1.5], ["flower", 0.12, 0.3, 0.6], ["rock", 0.1, 0.5, 1.8], ["reed", 0.06, 1.2, 2]),
   mountains: B(0.5, ["norway-spruce", 0.22, 14, 28], ["golden-larch", 0.08, 10, 20], ["mountain-pine", 0.1, 1.2, 2.4], ["alpenrose", 0.08, 0.5, 1], ["pine", 0.05, 6, 14], ["rock", 0.29, 0.6, 3], ["snag", 0.06, 3, 7], ["sage", 0.06, 0.3, 0.7], ["boulder", 0.06, 3, 9]),
@@ -137,7 +139,7 @@ export const FLORA: Record<Biome, { density: number; kinds: Plant[] }> = {
 export const TURF: Record<Biome, { cover: number; colour: number; height: number; clump?: number; scrub?: boolean }> = {
   "pine-barrens": { cover: 1, colour: 0x7c7442, height: 0.9, clump: 0.25, scrub: true }, forest: { cover: 0.55, colour: 0x5f8a3c, height: 0.4 }, rainforest: { cover: 0.6, colour: 0x4d8040, height: 0.5 },
   lake: { cover: 0.7, colour: 0x7a9a48, height: 0.4 }, desert: { cover: 0.12, colour: 0xc0a868, height: 0.3, clump: 1 }, swamp: { cover: 0.75, colour: 0x6a8a3a, height: 0.6 },
-  plains: { cover: 0.9, colour: 0x9ab050, height: 0.55 }, highlands: { cover: 0.6, colour: 0x8a9a50, height: 0.3 }, jungle: { cover: 0.5, colour: 0x4f8a3a, height: 0.6 },
+  plains: { cover: 0.9, colour: 0x9ab050, height: 0.55 }, highlands: { cover: 0.6, colour: 0x8a9a50, height: 0.3 }, valley: { cover: 0.6, colour: 0xb0a058, height: 0.45, clump: 0.6 }, jungle: { cover: 0.5, colour: 0x4f8a3a, height: 0.6 },
   island: { cover: 0.5, colour: 0x8ab058, height: 0.35 }, mountains: { cover: 0.35, colour: 0x8a9460, height: 0.22, clump: 0.7 }, river: { cover: 0.8, colour: 0x80a850, height: 0.5 },
   coast: { cover: 0.55, colour: 0xa0a868, height: 0.4 }, savanna: { cover: 0.85, colour: 0xc0b060, height: 0.7 }, tundra: { cover: 0.5, colour: 0x98a080, height: 0.15 }, steppe: { cover: 0.85, colour: 0xb0a860, height: 0.4 },
 };

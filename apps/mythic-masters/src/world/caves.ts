@@ -45,6 +45,7 @@ export const THEMES: Record<number, Theme> = {
   6: { name: "The slot canyon mine", rock: 0xb8643a, floor: 0x9a5434, water: 0x5a6a5a, lamp: 0xffb060, fog: { color: 0x24140c, near: 10, far: 42 }, light: "sky", props: ["timbers", "rails"] },
   7: { name: "The drowned sinkhole", rock: 0x4a4a34, floor: 0x3a3a26, water: 0x3a4a2a, lamp: 0xb8f070, fog: { color: 0x10160c, near: 6, far: 28 }, light: "glow", props: ["roots"] },
   8: { name: "The show cave", rock: 0xa89a84, floor: 0x8a7a64, water: 0x4a7a8a, lamp: 0xfff0d0, fog: { color: 0x1a1612, near: 10, far: 40 }, light: "lamps", props: ["formations", "fence"] },
+  9: { name: "The springs under the dry lake", rock: 0x4a3430, floor: 0x5a4a40, water: 0x1f8a86, lamp: 0x7ae0d0, fog: { color: 0x0c1a1c, near: 8, far: 34 }, light: "glow", props: ["boulders", "roots"] },
 };
 
 /** Rock with rooms and tunnels in it: all that walking and drawing the inside needs (a lair's dungeon is one too, locks.ts). */

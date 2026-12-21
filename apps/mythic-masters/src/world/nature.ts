@@ -77,9 +77,9 @@ export function wind(t: number): number {
 // Rain comes and goes on its own slow noise, more in the wet biomes and never in the desert; it falls as snow where
 // it is cold. Mist lies in the low wet country in the early morning. All three are 0 to 1.
 export interface Weather { rain: number; snow: number; mist: number }
-const WET: Partial<Record<Biome, number>> = { rainforest: 1, swamp: 0.9, jungle: 0.9, forest: 0.6, coast: 0.6, lake: 0.55, river: 0.55, "pine-barrens": 0.45, highlands: 0.5, mountains: 0.5, island: 0.5, plains: 0.3, savanna: 0.2, steppe: 0.2, tundra: 0.5, desert: 0 };
+const WET: Partial<Record<Biome, number>> = { rainforest: 1, swamp: 0.9, jungle: 0.9, forest: 0.6, coast: 0.6, lake: 0.55, river: 0.55, "pine-barrens": 0.45, highlands: 0.5, valley: 0.4, mountains: 0.5, island: 0.5, plains: 0.3, savanna: 0.2, steppe: 0.2, tundra: 0.5, desert: 0 };
 const COLD: ReadonlySet<Biome> = new Set(["tundra", "mountains"]);
-const MISTY: ReadonlySet<Biome> = new Set(["lake", "swamp", "river", "forest", "rainforest", "pine-barrens"]);
+const MISTY: ReadonlySet<Biome> = new Set(["lake", "swamp", "river", "forest", "rainforest", "pine-barrens", "valley"]);
 export function weather(t: number, biome: Biome, hour = hourAt(t)): Weather {
   const front = smooth1(t / 420, 91) * 0.7 + smooth1(t / 95, 92) * 0.3, wet = WET[biome] ?? 0.4;
   const fall = clamp((front - (1 - wet * 0.55)) / 0.25, 0, 1);
@@ -97,7 +97,7 @@ export function weather(t: number, biome: Biome, hour = hourAt(t)): Weather {
 export type Forage = "berries" | "mushrooms" | "fruit" | "herbs";
 export const FORAGE: Record<Biome, { kind: Forage; name: string }> = {
   "pine-barrens": { kind: "berries", name: "Highbush blueberries" }, forest: { kind: "berries", name: "Blackberries" }, lake: { kind: "berries", name: "Wild raspberries" },
-  river: { kind: "fruit", name: "Pawpaws" }, coast: { kind: "berries", name: "Beach plums" }, highlands: { kind: "berries", name: "Huckleberries" }, tundra: { kind: "berries", name: "Cloudberries" },
+  river: { kind: "fruit", name: "Pawpaws" }, coast: { kind: "berries", name: "Beach plums" }, highlands: { kind: "berries", name: "Huckleberries" }, valley: { kind: "fruit", name: "Tejocotes" }, tundra: { kind: "berries", name: "Cloudberries" },
   rainforest: { kind: "mushrooms", name: "Chanterelles" }, swamp: { kind: "mushrooms", name: "Oyster mushrooms" }, jungle: { kind: "fruit", name: "Breadnuts" },
   desert: { kind: "fruit", name: "Prickly pear" }, savanna: { kind: "fruit", name: "Marula fruit" }, steppe: { kind: "fruit", name: "Wild apples" }, island: { kind: "fruit", name: "Coconuts" },
   plains: { kind: "herbs", name: "Wild onions" }, mountains: { kind: "herbs", name: "Pine nuts" },
@@ -139,7 +139,7 @@ export type Bird = "crows" | "gulls" | "sparrows" | "herons";
 const BIRD_OF: Record<Biome, Bird> = {
   "pine-barrens": "crows", forest: "crows", rainforest: "crows", highlands: "crows", mountains: "crows",
   lake: "gulls", coast: "gulls", island: "gulls",
-  swamp: "herons", river: "herons", jungle: "herons",
+  swamp: "herons", river: "herons", jungle: "herons", valley: "herons",
   plains: "sparrows", steppe: "sparrows", savanna: "sparrows", desert: "sparrows", tundra: "sparrows",
 };
 /** Birds in a flock, how long they stay up, how high they fly, and how big they are (wingspan, metres). */

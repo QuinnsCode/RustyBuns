@@ -75,7 +75,7 @@ From the code: src/journey.ts PICKS, PARTY_FIRST, PARTY_MAX, OWN_MAX, call, rest
 
 - Each region's trail has 12 sections. A keeper stands on the stone of each one. Beat it or bind it and the next section opens. You cannot skip a stone.
 - The keeper of section 12 is the region's boss, in its lair.
-- Levels rise along the trail. The boss is 8 levels over the first keeper, and each region starts 8 levels over the one before it on the road (1, 2, 3, 5, 4, 6, 7, 8), at the level of that region's boss.
+- Levels rise along the trail. The boss is 8 levels over the first keeper, and each region starts 8 levels over the one before it on the road (1, 2, 3, 5, 4, 6, 7, 8, 9), at the level of that region's boss.
 - The wild ones in a region's dens stand at the level its trail starts, a level either side, so they are worth fighting on the way.
 
 From the code: src/journey.ts SECTIONS, baseLevel, sectionLevel, clearSection.
@@ -83,7 +83,7 @@ From the code: src/journey.ts SECTIONS, baseLevel, sectionLevel, clearSection.
 ## 10. Roads and gates
 
 - Only the first region is open at the start. When you beat a region's boss, the roads to all its neighbours open.
-- Some roads also need a beast in your line-up to carry you. Appalachian hollows and The Andes need a flier. Valley of Mexico, Yucatán and the Maya lowlands, Central American highlands, Caribbean isles, Amazon basin, Pampas and Chiloé and the southern fjords need a swimmer: a creature whose first field is tide.
+- Some roads also need a beast in your line-up to carry you. Appalachian hollows and The Andes need a flier. Yucatán and the Maya lowlands, Central American highlands, Caribbean isles, Amazon basin, Pampas and Chiloé and the southern fjords need a swimmer: a creature whose first field is tide.
 - The beast must be in the line-up, not resting in the Compendium.
 
 From the code: src/world/world.ts reach, GATES, travelOf.

@@ -58,11 +58,11 @@ describe("the Book talks back", () => {
     expect(momentFor("mythic", j, { n: 8, regionId: "ozarks-and-the-southern-plains" })!.recall).toContain("Seven regions ago");
   });
 
-  test("the contacts reveal: the Book monologues at each trail's mythic, and only the last one turns it into Contacts", () => {
+  test("the contacts reveal: the Book monologues at each trail's mythic, and the last one in North America turns it into Contacts", () => {
     const j = newJourney(["hodag", "squonk", "jackalope"])!;
     const said: string[] = [];
     for (const g of TRAIL_REGIONS) {
-      expect(contacted(j)).toBe(false);
+      expect(contacted(j)).toBe(g.n > 8); // a save that filled the first list keeps its title when the road south opens
       const ctx = { n: g.n, regionId: g.id, region: g.name, mythic: mythicOf(g).name };
       const mono = momentFor("leader", j, ctx)!; // reaching the last stone: this region's own monologue, a few pages long
       expect(mono.lead.length).toBeGreaterThanOrEqual(2);

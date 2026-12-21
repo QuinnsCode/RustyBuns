@@ -119,13 +119,13 @@
         {
           "id": "last-page-north",
           "title": "The last page of the north",
-          "text": "With the Ozark Howler bound, every North American mythic is in the Book. It turns to a new block of pages, all blank but one name, and points south over the gulf. The road needs a swimmer.",
+          "text": "With the Ozark Howler bound, every North American mythic is in the Book. It turns to a new block of pages, all blank but one name, and points south. The road to the Valley of Mexico is dry land, and it was waiting for this.",
           "at": "mythic:8",
           "needs": [
             "curse-passes",
             "mythic-ozarks-and-the-southern-plains"
           ],
-          "opens": "the south: regions 9-16, with a swimmer in the line-up",
+          "opens": "the south: region 9, the Valley of Mexico, on foot",
           "status": "idea"
         }
       ]
@@ -676,6 +676,184 @@
             "institute-6"
           ],
           "status": "idea"
+        }
+      ]
+    },
+    {
+      "id": "low-note",
+      "kind": "sub",
+      "title": "The low note",
+      "pitch": "One note sounds under the roads. It comes from the south, and each region down the road hears it louder. Nobody in the valley will say what it is, and nobody there thinks it is the ahuizotl. What it is stays the owner's to write (docs/ROAD-SOUTH.md).",
+      "beats": [
+        {
+          "id": "note-under-the-pass",
+          "title": "The second signal",
+          "text": "A technician who listens to the volcano at night has a second signal under it: one note, on every microphone. The north has it too, but fainter. Each week the line toward it leaves the map at the bottom.",
+          "at": "section:9:7",
+          "needs": [
+            "mythic-ozarks-and-the-southern-plains"
+          ],
+          "status": "built",
+          "tape": {
+            "title": "The night technician",
+            "lines": [
+              "Technician: Don Goyo is quiet tonight. A little steam. I say good evening to it. Everyone who works here does.",
+              "Technician: Under it there's the other signal. One note. Not the mountain. The mountain never holds a note.",
+              "Technician: I turned the needle toward it. It points south. It has always pointed south. It just used to be fainter."
+            ]
+          }
+        },
+        {
+          "id": "note-in-the-water",
+          "title": "The boats come home by dark",
+          "text": "The boat keeper at the landing hears the note in the canal all night. It is closer than it was. After the contract is closed the boats go out again, with lanterns, and the note is still there.",
+          "at": "section:9:8",
+          "needs": [
+            "note-under-the-pass"
+          ],
+          "status": "built",
+          "tape": {
+            "title": "Two boats, one lantern",
+            "lines": [
+              "Boatman: You hear it best with an ear on the bottom of the boat. My son says it's the pumps. There are no pumps out here.",
+              "Boatman's son: It's the pumps.",
+              "Boatman: The axolotls hear it. They all face the same way when it's loud. South. Pumps, he says."
+            ]
+          }
+        },
+        {
+          "id": "note-goes-on",
+          "title": "It was not the water dog",
+          "text": "The ahuizotl is beaten and the note does not stop. The Book hears it as well, and says to keep walking.",
+          "at": "mythic:9",
+          "needs": [
+            "note-in-the-water",
+            "mythic-valley-of-mexico"
+          ],
+          "status": "built"
+        }
+      ]
+    },
+    {
+      "id": "evenings-valley",
+      "kind": "side",
+      "title": "Evenings in the valley",
+      "pitch": "A shopkeeper's rumour, a paste in a mining town, a child crying by a canal.",
+      "beats": [
+        {
+          "id": "nahual-rumour",
+          "title": "The dog with a limp",
+          "text": "A dog with a limp looks at the prices in the market at night, and the next day a neighbour limps. Everyone in town has a cousin who saw it. You never find it, and the shopkeeper would rather you stopped asking.",
+          "at": "section:9:3",
+          "status": "built",
+          "tape": {
+            "title": "Bread for a neighbour",
+            "lines": [
+              "Baker: A man came in at four in the morning with a limp and mud to the knee. He bought two rolls. Very polite.",
+              "Baker: At three there'd been a dog in the yard with a limp. I threw a shoe at it. I hit it.",
+              "Baker: He put my shoe on the counter. He said, good arm. That's all I know, and I'd like it to stay all I know."
+            ]
+          }
+        },
+        {
+          "id": "crying-canal",
+          "title": "Call out first",
+          "text": "A child cries by the water after dark. Call out, and if nobody answers, step back from the edge. Walk to it instead and a small hand has your ankle.",
+          "at": "section:9:9",
+          "needs": [
+            "board-9-6"
+          ],
+          "fights": [
+            "ahuizotl"
+          ],
+          "status": "built",
+          "tape": {
+            "title": "What my grandmother said",
+            "lines": [
+              "Granddaughter: She said, a child who is lost will answer you. It will say its name, or its mother's name.",
+              "Granddaughter: She said, the other thing only knows how to cry. It learned that part because it works.",
+              "Granddaughter: So I stood on the path and I called out. It stopped. Then I heard one hand clap the water."
+            ]
+          }
+        },
+        {
+          "id": "firs-in-winter",
+          "title": "A tree that breathes",
+          "text": "A guide in the monarch firs tells her group to stop talking. The whole forest is orange and it is all moving. Then every wing closes at once.",
+          "at": "section:9:4",
+          "status": "built",
+          "tape": {
+            "title": "Guide, the monarch firs",
+            "lines": [
+              "Guide: Please don't talk now. If you stand still you can hear them. It sounds like light rain. That's wings.",
+              "Guide: They've never been here before. Their great-grandparents left in spring. Nobody taught them the way. Nobody knows how they do it.",
+              "Guide: There. All closed. All at once. They do that when something big goes under a cloud. ...There isn't a cloud."
+            ]
+          }
+        },
+        {
+          "id": "crater-lakes",
+          "title": "The two lakes",
+          "text": "Divers work in the cold crater lakes of Nevado de Toluca, where people left gifts for the rain long ago. They measure and draw, and put each thing back in the water.",
+          "at": "section:9:5",
+          "status": "built",
+          "tape": {
+            "title": "Diver's log, Nevado de Toluca",
+            "lines": [
+              "Diver: Two lakes in the top of a volcano, over four thousand metres up. The water is about as warm as a refrigerator.",
+              "Diver: People carried incense up here for the rain, hundreds of years ago. We draw each piece where it lies. It was given to the lake. It isn't ours.",
+              "Diver: You feel the note in your teeth down there. I asked the others. They'd all decided not to mention it."
+            ]
+          }
+        },
+        {
+          "id": "lava-campus",
+          "title": "The library on the lava",
+          "text": "A night guard at the university built on Xitle's lava hears knocking under the stone. He knocks back, politely, once.",
+          "at": "section:9:6",
+          "status": "built",
+          "tape": {
+            "title": "Night guard, the lava field",
+            "lines": [
+              "Guard: The whole campus sits on lava. Under the lava there's a town, and in the town there's a round pyramid. I guard the library.",
+              "Guard: Some nights there's a knock from below. One. I knock back, one. That seems to be the correct amount.",
+              "Guard: Last night there were two. I went and guarded the car park."
+            ]
+          }
+        },
+        {
+          "id": "dike-keeper",
+          "title": "The dike keeper's count",
+          "text": "A keeper on Nezahualcóyotl's old line counts wet footprints that come up out of dry ground: four small hands, and then one more.",
+          "at": "section:9:10",
+          "status": "built",
+          "tape": {
+            "title": "Lake warden, the dry bed",
+            "lines": [
+              "Warden: Salt on that side, sweet on this side. That was the king's idea, five hundred and some years ago. The wall's gone. The salt still knows.",
+              "Warden: I found tracks this morning. They start in the middle of dry ground. Two hands, two hands, and one more hand behind.",
+              "Warden: They go south a little way and then they turn back. Whatever's down there, even that one doesn't want to meet it."
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gulf",
+      "kind": "unlock",
+      "title": "Over the gulf",
+      "pitch": "The south opens by who walks with you: the ahuizotl swims, and past the valley the road is water.",
+      "beats": [
+        {
+          "id": "ahuizotl-swims",
+          "title": "It knows the water",
+          "text": "The ahuizotl is a beast of the water. Beat it, bind it and keep it in your line-up, and it carries you over the gulf to the Yucatán, the highlands and the isles.",
+          "at": "mythic:9",
+          "needs": [
+            "mythic-valley-of-mexico"
+          ],
+          "opens": "regions 10, 11 and 12, with the ahuizotl in the line-up",
+          "status": "built"
         }
       ]
     },
@@ -1475,6 +1653,63 @@
           "kind": "craft",
           "what": "Jon boats, quilts, fiddles, a diamond sieve at the crater park.",
           "status": "idea"
+        }
+      ]
+    },
+    {
+      "region": "valley-of-mexico",
+      "feel": "A high bright basin ringed by volcanoes, with a drowned lake under it: maguey and red rock by day, lanterns on black canals by night, and one low note that never quite stops.",
+      "world": [
+        {
+          "kind": "place",
+          "what": "Two volcanoes on the south-east sky, one a smoking snowy cone, one long and low like someone asleep.",
+          "at": "section:9:7",
+          "status": "built"
+        },
+        {
+          "kind": "place",
+          "what": "The canals and garden islands of Xochimilco, with painted flat boats tied up under old willows.",
+          "at": "section:9:8",
+          "status": "idea"
+        },
+        {
+          "kind": "place",
+          "what": "The spring tunnels under the dry bed of Lake Texcoco, lit green from below.",
+          "at": "lair:valley-of-mexico-lair",
+          "status": "built"
+        },
+        {
+          "kind": "life",
+          "what": "Maguey, prickly pear, pines and ahuehuetes; herons on the water; monarch butterflies by the million in the firs in winter.",
+          "status": "built"
+        },
+        {
+          "kind": "weather",
+          "what": "Cold clear mornings with mist on the lake bed, warm noons, and a storm most summer afternoons.",
+          "status": "idea"
+        },
+        {
+          "kind": "sound",
+          "what": "A market waking up, a boat pole in a canal, church bells far off, and the low note under all of it.",
+          "status": "idea"
+        },
+        {
+          "kind": "people",
+          "what": "A market seller with an opinion about dogs, a fonda cook, a boat keeper who is home by dark.",
+          "at": "section:9:1",
+          "status": "built"
+        },
+        {
+          "kind": "history",
+          "what": "The Toltecs' stone warriors, the dike of Nezahualcóyotl, and the ruler Ahuitzotl, whose aqueduct flooded his own city.",
+          "at": "section:9:9",
+          "status": "built"
+        },
+        {
+          "kind": "craft",
+          "what": "Painted trajineras with flower arches, chinampa gardens, Cornish pasties baked in a mining town.",
+          "at": "section:9:2",
+          "status": "built"
         }
       ]
     }

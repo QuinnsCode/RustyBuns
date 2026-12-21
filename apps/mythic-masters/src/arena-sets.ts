@@ -1,6 +1,6 @@
 // What stands outside a regional arena's ring and says where you are: a set piece per playable region (a ruined
 // farmhouse in the Pine Barrens, a boarded mine in the hollows, a lighthouse on the Great Lakes), the region's own
-// horizon (mesas, ridges, a flat lake line), its light and air (the desert's gold noon, the rainforest's grey
+// horizon (mesas, ridges, two volcanoes, a flat lake line), its light and air (the desert's gold noon, the rainforest's grey
 // drizzle), and something small that moves (fireflies on the bayou, fog drifting through the cedars). And one running
 // joke a region: the Bureau's black van parked badly, a trail camera somebody left, a sign that has given up.
 //
@@ -198,6 +198,52 @@ function mesas(g: THREE.Object3D, R: number) {
     m.position.set(Math.cos(a) * d, h / 2 - 1, Math.sin(a) * d); m.scale.z = 0.6 + rnd() * 0.5; m.rotation.y = rnd() * 3; g.add(m);
   }
 }
+/** The valley's two volcanoes past the lake: Popocatépetl, a steep snowy cone with a slow plume, and Iztaccíhuatl beside
+ * it, long and low like someone lying asleep. They stand out along +x from a
+ * ring `R` across; the open world draws the same two, scaled up, far off (world/view.ts). Returns the plume's clock. */
+export function volcanoes(g: THREE.Object3D, R: number): (t: number) => void {
+  const cone = (r: number, h: number, seed: number) => {
+    const geo = new THREE.CylinderGeometry(r * 0.09, r, h, 28, 9, true).toNonIndexed(), p = geo.attributes.position!, col = new Float32Array(p.count * 3), rnd = mulberry32(seed);
+    const jag = Array.from({ length: 29 }, () => rnd()), rock = new THREE.Color(0x5c5a66), low = new THREE.Color(0x6f7a68), snow = new THREE.Color(0xf4f6fa), c = new THREE.Color();
+    for (let i = 0; i < p.count; i++) {
+      const u = p.getY(i) / h + 0.5, a = Math.atan2(p.getZ(i), p.getX(i)), k = jag[Math.round(((a + Math.PI) / (2 * Math.PI)) * 27)]!;
+      const slope = 1 - 0.32 * Math.sin(Math.PI * u) + (k - 0.5) * 0.12 * (1 - u); // a volcano's sides hang in a curve
+      p.setX(i, p.getX(i) * slope); p.setZ(i, p.getZ(i) * slope);
+      c.copy(low).lerp(rock, Math.min(1, u * 2)); if (u > 0.58 + k * 0.16) c.copy(snow);
+      col.set([c.r, c.g, c.b], i * 3);
+    }
+    geo.setAttribute("color", new THREE.BufferAttribute(col, 3)); geo.computeVertexNormals();
+    return new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
+  };
+  const popo = cone(17, 19, 5); popo.position.set(R + 38, 8, 15); g.add(popo);
+  // head, chest, knees, feet: four low cones run together
+  for (const [z, r, h, s] of [[-3, 8, 9, 6], [-11, 11, 13, 7], [-20, 9, 10, 8], [-28, 7, 8, 9]] as const) { const m = cone(r, h, s); m.position.set(R + 39, h / 2 - 1.5, z); g.add(m); }
+  const c = document.createElement("canvas"), x = c.getContext("2d")!;
+  c.width = c.height = 64;
+  const grad = x.createRadialGradient(32, 32, 2, 32, 32, 32); grad.addColorStop(0, "rgba(255,255,255,1)"); grad.addColorStop(1, "rgba(255,255,255,0)");
+  x.fillStyle = grad; x.fillRect(0, 0, 64, 64);
+  const tex = new THREE.CanvasTexture(c), puffs = Array.from({ length: 9 }, (_, i) => {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: 0xe6e2e0, transparent: true, depthWrite: false }));
+    s.userData.u = i / 9; g.add(s);
+    return s;
+  });
+  return (t) => { for (const s of puffs) { const u = ((s.userData.u as number) + t * 0.018) % 1; s.position.set(R + 38, 17.5 + u * 9, 15 + u * u * 16); s.scale.setScalar(2.4 + u * 9); s.material.opacity = 0.75 * Math.min(1, u * 8) * (1 - u); } };
+}
+/** A trajinera: a flat-bottomed canal boat with a painted arch and a canopy, moored to a pole. */
+function trajinera(g: THREE.Object3D, x: number, z: number, ry: number) {
+  const b = new THREE.Group(), post = mat(0xd84a3a, 0.7);
+  box(b, 8, 0.5, 2.2, walls("#3a6a9a", 21, false, 2), 0, 0.35, 0);
+  for (const s of [-1, 1]) box(b, 1.2, 0.4, 2.1, mat(0xe8b030, 0.7), s * 4.3, 0.55, 0, 0, s * 0.35);
+  for (const px of [-2.8, 0, 2.8]) for (const pz of [-0.95, 0.95]) cyl(b, 0.06, 0.06, 2, post, px, 1.6, pz, 6);
+  box(b, 6.4, 0.12, 2.3, mat(0xe8dcb8, 0.9), 0, 2.65, 0);
+  // the arch at the bow, a half ring of flowers over a painted board
+  const board = new THREE.Mesh(new THREE.CircleGeometry(1.1, 20, 0, Math.PI), mat(0xe8c040, 0.8, { side: THREE.DoubleSide })); board.position.set(3.4, 2.7, 0); board.rotation.y = Math.PI / 2; b.add(board);
+  const rnd = mulberry32(12), hues = [0xe84a8a, 0xf07a2a, 0xf6d040, 0xd83a3a];
+  for (let i = 0; i <= 14; i++) { const a = (i / 14) * Math.PI, f = new THREE.Mesh(new THREE.IcosahedronGeometry(0.2 + rnd() * 0.08, 0), mat(hues[i % 4]!, 0.8, { flatShading: true })); f.position.set(3.45, 2.7 + Math.sin(a) * 1.15, Math.cos(a) * 1.15); b.add(f); }
+  box(b, 4.6, 0.1, 0.7, mat(0x8a5a34, 0.9), -0.6, 1.1, 0); // the long table down the middle
+  cyl(b, 0.07, 0.07, 4.2, mat(0x7a5a3a, 0.9), -5.2, 1.6, 1.2, 6);
+  b.position.set(x, -0.35, z); b.rotation.y = ry; g.add(b);
+}
 /** An adobe ruin: thick melted walls, a doorway, vigas poking out. */
 function adobe(g: THREE.Object3D, x: number, z: number, ry: number) {
   const a = new THREE.Group(), mud = mat(0xb87a4a, 1), viga = mat(0x5a4030, 0.9);
@@ -280,7 +326,7 @@ function fogBanks(g: THREE.Object3D, colour: number, R: number, n = 7, opacity =
   return (t) => { for (const s of sheets) { const u = s.userData as { a: number; d: number; y: number; v: number }, a = u.a + t * u.v; s.position.set(Math.cos(a) * u.d, u.y, Math.sin(a) * u.d); } };
 }
 
-// --- the eight playable regions -----------------------------------------------------------------------------------
+// --- the nine playable regions ------------------------------------------------------------------------------------
 const deg = Math.PI / 180;
 /** Polar to x, z round the ring: `a` degrees from the far side (+x), `d` metres out. */
 const at = (a: number, d: number): [number, number] => [Math.cos(a * deg) * d, Math.sin(a * deg) * d];
@@ -355,6 +401,17 @@ export const SETS: Record<string, RegionSet> = {
       barn(g, ...at(32, R + 14), -1.9);
       sign(g, ["HOWLER", "HUNTING", "SEASON: NEVER"], ...at(-50, R + 4), 1.0);
       trailCam(g, ...at(55, R + 3));
+    },
+  },
+  "valley-of-mexico": {
+    horizon: "flat", mood: { sun: [-14, 22, 10], sunColour: 0xffeccc, sunPower: 2.6, fog: [44, 150], fill: 0.8, haze: 0.3 },
+    build(g, R) {
+      const smoke = volcanoes(g, R);
+      trajinera(g, ...at(-24, R + 7), 0.7);
+      sign(g, ["CANAL TOURS", "PLEASE KEEP HANDS", "(ALL OF THEM) INSIDE"], ...at(-52, R + 4), 1.0, "#d84a8a", "#fff4d8");
+      trailCam(g, ...at(52, R + 3));
+      const mist = fogBanks(g, 0xd8e0de, R, 4, 0.16);
+      return (t) => { smoke(t); mist(t); };
     },
   },
 };

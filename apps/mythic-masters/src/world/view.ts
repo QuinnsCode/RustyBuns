@@ -44,6 +44,7 @@ import { beside as cityBeside, blocked, CITIES, cityAt, cityToLocal, cityToWorld
 import { buildCity, cityGates, type CityRoom } from "./city-view.ts";
 import { caveMouth, lairOf, POCKETS } from "../pockets.ts";
 import { poiView, type PlaceHooks } from "./poi-view.ts";
+import { volcanoes } from "../arena-sets.ts";
 import { pinesView } from "./pines-view.ts";
 import { cleared, inBuilding, neonHum, PINE_N } from "./pines.ts";
 import { cellAt, cellsApart, createStream, type Box } from "./stream.ts";
@@ -102,7 +103,7 @@ export function camAt(v: number): { back: number; up: number; look: number; side
 const TIER = { playable: "", "high-level": "High level: deadly wild creatures", "coming-soon": "Coming soon" } as const;
 // The land's colour: a built region's arena ground, else its biome's.
 const BIOME: Record<Biome, number> = { "pine-barrens": 0xc9b98a, forest: 0x4f6b3a, rainforest: 0x3f5f32, lake: 0x7a9a5a, desert: 0xd09a5f, swamp: 0x4a5a2f,
-  plains: 0x8a9a4a, highlands: 0x7a7a50, jungle: 0x3a6a2a, island: 0xc8c090, mountains: 0x8a8068, river: 0x6a8a48, coast: 0x6a8a58, savanna: 0xb0a058, tundra: 0xa8b0a0, steppe: 0xa8a068 };
+  plains: 0x8a9a4a, highlands: 0x7a7a50, valley: 0x9a8458, jungle: 0x3a6a2a, island: 0xc8c090, mountains: 0x8a8068, river: 0x6a8a48, coast: 0x6a8a58, savanna: 0xb0a058, tundra: 0xa8b0a0, steppe: 0xa8a068 };
 const landOf = (g: Region) => g.skin?.ground ?? BIOME[g.biome];
 /** The legends a region is known for; an unknown you haven't bound yet is "???" (`hide` takes a creature's name). */
 const tales = (g: Region, hide: (name: string) => boolean = () => false) => g.folklore.filter((b) => !b.sacred).map((b) => (hide(b.name) ? "???" : b.name)).join(", ");
@@ -1126,6 +1127,9 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   const readMs = (line: string) => clamp(line.length * 60, 3500, 14_000);
   const places = poiView(group, camera, landY, hooks.places, (p) => p.kind === "cave" ? enterCave(p.id) : enterTown(p.id), undefined, () => hooks.cases?.signs(me.region, dark) ?? []);
   const pines = pinesView(group, groundY), marks = landMarks(group, fineY);
+  // The Valley of Mexico's own skyline: its two volcanoes far off to the south-east, wherever in the basin you stand.
+  const peaks = new THREE.Group(), volcano = new THREE.Group(), smoke = volcanoes(volcano, 18);
+  peaks.scale.set(64, 46, 64); peaks.rotation.y = -Math.PI / 4; peaks.visible = false; group.add(peaks.add(volcano));
   // The rivers turn the colour of tea, and less clear, over a few seconds as you come into the Pine Barrens, and back as
   // you leave; the inlets and the bay go a dark olive, where the cedar rivers run out into them.
   const seaMat = sea.material, seaC = new THREE.Color(SEA), estC = new THREE.Color(ESTUARY), sc = new THREE.Color();
@@ -2130,15 +2134,17 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       lodgeFrame(); cityFrame();
       marks.update(me);
       pines.update(me, dt);
+      peaks.visible = me.region === 9 && !isle;
+      if (peaks.visible) { peaks.position.set(camera.position.x, 0, camera.position.z); smoke(clock); }
       cedarWater(me.region === PINE_N, dt);
       if (performance.now() > mapAt) { mapAt = performance.now() + 250; if (mapStale) { paintMap(); mapStale = false; } drawMap(); if (seenDirty) saveSeen(); }
     },
-    beat(n: number) {
+    beat(n: number, show = true) {
       const before = openRegions(beaten);
       beaten.add(n); save();
       const fresh = REGIONS.filter((g) => !before.has(g.n) && openRegions(beaten).has(g.n));
       refresh(true);
-      toReveal.push(...fresh);
+      if (show) toReveal.push(...fresh);
     },
     /** Back from a fight. Lost: on your last arena's doorstep. */
     afterFight(won: boolean) { if (!won) { sendHome(me); onTrail(); } snap = true; drawTrails(openRegions(beaten)); drawWhere(); drawMap(); },
@@ -2180,9 +2186,9 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     landform: (n = me.region) => { const g = GIANTS.get(n), at = (p: { x: number; z: number }) => ({ x: Math.round(p.x), z: Math.round(p.z) }); return { n, name: FORMS[n]?.name, rise: +(w.land?.rise(me.x, me.z) ?? 0).toFixed(1), giant: g && at(g), lookouts: LOOKOUTS.filter((l) => l.n === n).map((l) => ({ id: l.id, ...at(l) })), lakes: LAKES.filter((l) => regionAt(l.x, l.z)?.n === n).map((l) => ({ ...at(l), r: Math.round(l.r) })), arches: ARCHES.filter((a) => regionAt(a.x, a.z)?.n === n).map(at), falls: fallsOf(n).slice(0, 5).map((p) => ({ ...at(p), drop: Math.round(p.drop) })) }; },
     trails: () => [...TRAILS.values()].map((t) => ({ n: t.n, stones: t.stones.map((p) => ({ x: +p.x.toFixed(1), z: +p.z.toFixed(1) })) })),
     reset() { beaten.clear(); save(); seen = newSeen(); saveSeen(); visited.clear(); saveVisited(); arrived.n = 0; toReveal = []; shot = null; calm.clear(); life.reset(); trailLife.reset(); titans.clear(); dayOff = 0; travel(1); refresh(); },
-    /** Shows or hides one drawn layer, for an agent telling them apart: "near", "mid", "far" (the ground patches), "nearWater", "midWater", "land", "plants", "precip", "sky". */
+    /** Shows or hides one drawn layer, for an agent telling them apart: "near", "mid", "far" (the ground patches), "nearWater", "midWater", "land", "plants", "precip", "sky", "sea", "volcano" (the Valley of Mexico's two). */
     layer(name: string, on: boolean) {
-      const o: Record<string, THREE.Object3D | null> = { relief: relief.mesh, near: near.mesh, mid: mid.mesh, far: far.mesh, nearWater: near.water, midWater: mid.water, land, plants: plants.group, precip, sky, sea };
+      const o: Record<string, THREE.Object3D | null> = { relief: relief.mesh, near: near.mesh, mid: mid.mesh, far: far.mesh, nearWater: near.water, midWater: mid.water, land, plants: plants.group, precip, sky, sea, volcano };
       const t = o[name]; if (t) t.visible = on; return !!t;
     },
     /** Holds the weather (rain, snow and mist each 0 to 1), or lets it run again with null: for an agent's screenshot in the rain. */

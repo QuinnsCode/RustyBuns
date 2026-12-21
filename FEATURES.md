@@ -1886,6 +1886,19 @@ An ape-like beast walks like an ape: low on bent knees, pitched forward, rolling
 
 </details>
 
+### The road south opens, on foot, into the Valley of Mexico
+
+In Mythic Masters, beating the Ozarks' mythic now opens a road south. You walk over the border into the Valley of Mexico: a high dry basin of maguey and red rock, with two snow volcanoes on the skyline and one of them smoking. It plays end to end. Twelve sections run from the stone warriors of Tula to the last spring under a dry lake, with two towns, a cave and fourteen tapes to find. The ahuizotl waits in the spring, the water beast with a hand on its tail that the Florentine Codex wrote down in the 1570s. Beat it, bind it, and it swims you over the gulf to the next ring of the world.
+
+<details><summary>More</summary>
+
+- The world after region 8 opens in rings, by who is in your line-up and never by level. The plan for regions 9 to 16 is `apps/mythic-masters/docs/ROAD-SOUTH.md`, with the list of what a new region needs.
+- A road can wait on one region's mythic from whichever side you come: `WAITS` in `src/world/world.ts`. A save already standing in the valley can still walk there.
+- The feathered serpent is sacred, so it is setting only. The nahual is a rumour you never find.
+- An agent jumps to any section with `mythicMasters.journey.goTo(9, k)`.
+
+</details>
+
 ### Secret society lodges behind small puzzles
 
 In Mythic Masters, a secret society keeps a hidden lodge beside a landmark in every region. From outside it looks like nothing much: a boarded root cellar in the Pine Barrens, an old well in the hollows, an ice house on a north woods lake, a hollow stump in the rainforest, a boathouse on stilts by Niagara, a sundial in the desert, a tin-roofed oil shack in the bayou, a rail switch stand in the Ozarks. Each quest step points to the next region's lodge. Use the things around it in the order its carved sign shows, and it opens. Inside, the members each say a line. The first one you talk to gives you the society's token and a quest step. The Compendium keeps both in its Factions chapter.

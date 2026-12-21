@@ -12,18 +12,19 @@ The rules a player lives under, each written once with its numbers read from the
 - **Start.** Tape 1 (the saucer), then the Book opens, says the job and offers the five it caught long ago (hodag,
   squonk, agropelter, jackalope, tatzelwurm); you take three.
   Only the Pine Barrens is open. (`STARTERS`, `newJourney` in `src/journey.ts`; `reach` in `src/world/world.ts`)
-- **A trail per region.** Each playable region (1-8) is 12 sections in rings round its arena. A keeper stands on each
+- **A trail per region.** Each playable region (1-9) is 12 sections in rings round its arena. A keeper stands on each
   section's stone: beat or bind it and the next ring opens. Section 12 is the region's mythic, in its lair.
   (`sections`, `clearSection` in `src/journey.ts`; `src/world/trail.ts`; lairs in `src/pockets.ts`)
 - **Beating the mythic** marks the region beaten. That opens the road to **every neighbouring region** and adds a
   line-up slot (3 to start, 5 at most: `PARTY_FIRST`, `PARTY_MAX`). (`reach`, `slots`)
 - **Gates.** Some roads also need a beast in the line-up: a **flier** (archetype `flyer`) for region 2 and the Andes
-  (13), a **swimmer** (first field `tide`) for the rest of the south. (`GATES`, `travelOf`)
-- **The south** (9-16) has no trail and no arena. Once one high-level region is open, every high-level region joined
+  (13), a **swimmer** (first field `tide`) for 10-12 and 14-16. The Valley of Mexico (9) needs no beast: its
+  road waits on the Ozarks' mythic, from whichever side you come. (`GATES`, `travelOf`, `WAITS`)
+- **The far south** (10-16, [the plan](ROAD-SOUTH.md)) has no trail and no arena. Once one high-level region is open, every high-level region joined
   to it is too (gates still apply). A strong wild one attacks every 400 m; a loss sends you to your last playable
   region. (`reach`, `WILD_EVERY`, `sendHome`)
 - **Regions 17-64** are coming soon and never open.
-- **Levels** follow the road (`road`: 1, 2, 3, 5, 4, 6, 7, 8): the region in place i on it (0 for the Pine Barrens) starts at `2 + 8i`
+- **Levels** follow the road (`road`: 1, 2, 3, 5, 4, 6, 7, 8, 9): the region in place i on it (0 for the Pine Barrens) starts at `2 + 8i`
   and its mythic is level `10 + 8i`, the level the next region on the road starts at. (`baseLevel`, `sectionLevel`)
 
 ## The road graph (regions 1-16)
@@ -67,6 +68,6 @@ These are open questions for the next design pass, not bugs filed yet.
    so a level-42 or level-50 boss must fall before a level-26 region opens.
 4. **No flier means a level jump.** Without one, region 3 (trail from level 18) is the only road out of region 1
    (boss at level 10).
-5. **The south has no finish.** Regions 9-16 have no boss and no cleared state.
+5. **The far south has no finish.** Regions 10-16 have no boss and no cleared state.
 6. **Roads to the coming-soon map already exist.** Region 1 borders Ireland (30) and Iceland (34), region 2 Iberia
    (39), the Amazon (14) Italy and Sicily (40), the Maghreb (19) and Senegambia (20).

@@ -741,11 +741,14 @@ export class MoveFx {
   clear() {
     while (this.live.length) this.retire(this.live.length - 1);
     for (const { core, glow } of this.shots) core.visible = glow.visible = false;
-    for (const a of [...this.auras, ...this.openings]) a.visible = false;
-    for (const g of this.guards) g.visible = false;
-    for (const p of this.plates) p.visible = false;
-    for (const a of this.arcs) a.fill.visible = a.rim.visible = false;
-    for (const w of this.warns) w.fill.visible = w.rim.visible = false;
+    // each is made the first time its fighter needs one, so a seat that never did is a gap: forEach steps over it, and a
+    // for-of threw there, which left you stuck on the result page when only the foe had wound up a heavy
+    this.auras.forEach((a) => { a.visible = false; });
+    this.openings.forEach((a) => { a.visible = false; });
+    this.guards.forEach((g) => { g.visible = false; });
+    this.plates.forEach((p) => { p.visible = false; });
+    this.arcs.forEach((a) => { a.fill.visible = a.rim.visible = false; });
+    this.warns.forEach((w) => { w.fill.visible = w.rim.visible = false; });
     for (const a of [this.struck, this.blocked, this.dimmed]) { a.length = 2; a.fill(-99); }
   }
 }
