@@ -14,7 +14,8 @@ import { addCommands } from "@rustybuns/util/commands";
 import { mountShell } from "./shell.ts";
 import { APP, EQOSYS, SIGN_IN_FROM } from "./account.ts";
 import { SKIN } from "./guest-list.ts";
-import { DOOR_OPEN, FLOWS, HOW_IT_WORKS, iconSvg, LESSON_GROUPS, PATHS, pathLessons, pathOf, SECTORS, STUDIO_RECORD, stepHref, TONES, type LearnPath, type Path, type Sector, type SectorId, type Subject } from "./paths.ts";
+import { DOOR_OPEN, FLOWS, HOW_IT_WORKS, iconSvg, LESSON_GROUPS, PATHS, pathLessons, pathOf, SECTORS, STUDIO_RECORD, stepHref, TONES, type LearnPath, type Lesson, type Path, type Sector, type SectorId, type Subject } from "./paths.ts";
+import { lessonHref, lessonOpen, LOCK, roles, rolesFrom } from "./lesson-lock.ts";
 import { joinDialog } from "./join-dialog.ts";
 import { QUICK_STARTS, quickHref } from "./quick-start.ts";
 import { followTheme } from "./ui/theme.ts";
@@ -137,6 +138,7 @@ levels.addEventListener("click", (e) => { if (swiped) { swiped = false; e.stopPr
 // --- the landings --------------------------------------------------------------------------------------------------
 
 const eq = eqosys({ app: APP, url: EQOSYS, from: SIGN_IN_FROM, prefix: "qollab-studio", skin: SKIN });
+void rolesFrom(eq); // which lessons are open (lesson-lock.ts), for Learn's landing
 // the shared bar (shell.ts), see-through over the sky: the logo home, the look in settings, You and the account top
 // right where every page has them; the account chip is this page's own (it redraws on sign-in), in the bar's slot
 const qs = mountShell({ see: true, eq, account: false, search: "Learn, Studio, Event…" });
@@ -161,6 +163,8 @@ function group(say: string, tiles: HTMLElement[]) {
   h.textContent = say; ul.append(...tiles); sec.append(h, ul);
   return sec;
 }
+/** A lesson's tile: a lock for its picture, and the page that says so, when it isn't open to you (lesson-lock.ts). */
+const lessonTile = (l: Lesson, icon: string) => tile(lessonHref(l, roles()), lessonOpen(l.id, roles()) ? icon : LOCK, l.name, l.does, { lesson: l.id });
 const appTile = (p: Path) => tile(p.href, p.icon, p.name, p.features, { app: p.id });
 /** A "How it works" path's picture: its subject's (the atom, a bolt, the board; the set-up course's cap). */
 const SUBJECT_ICON: Record<Subject, string> = { physics: ATOM, ee: ZAP, boards: pathOf("builder").icon, setup: pathOf("learn").icon };
@@ -176,7 +180,7 @@ function learnGroups(): HTMLElement[] {
   const out: HTMLElement[] = [], formal = HOW_IT_WORKS.filter((p) => p.level === "path"), explore = HOW_IT_WORKS.filter((p) => p.level === "explore"), stops = flowStops();
   if (formal.length) out.push(group("How it works", formal.map(pathTile)));
   if (explore.length) out.push(group("Explore", explore.map(pathTile)));
-  if (stops.length) out.push(group("Stops on the walks", stops.map(({ p, l }) => tile(l.href, SUBJECT_ICON[p.subject], l.name, l.does, { lesson: l.id }))));
+  if (stops.length) out.push(group("Stops on the walks", stops.map(({ p, l }) => lessonTile(l, SUBJECT_ICON[p.subject]))));
   return out;
 }
 /** The concept lessons a flow step opens that no path tile already does: on the landing too, so the walk's stop is. */
@@ -188,7 +192,7 @@ function flowStops() {
 /** What a level's landing holds below its Enter: Learn its lessons, Studio your rooms and the tools, Event its way in. */
 async function things(id: SectorId): Promise<HTMLElement[]> {
   if (id === "learn") return [
-    ...LESSON_GROUPS.map((g) => group(g.say, g.lessons.map((l) => tile(l.href, pathOf(l.on).icon, l.name, l.does, { lesson: l.id })))),
+    ...LESSON_GROUPS.map((g) => group(g.say, g.lessons.map((l) => lessonTile(l, pathOf(l.on).icon)))),
     group("The gear room", [appTile(pathOf("learn"))]),
     ...learnGroups(),
   ];

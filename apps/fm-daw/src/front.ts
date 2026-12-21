@@ -17,6 +17,7 @@ import { keepScheme } from "./scheme-client.ts";
 import { SKIN } from "./guest-list.ts";
 import { lessonsDone } from "./lessons-done.ts";
 import { mountLearnBoard } from "./learn-board.ts";
+import { lessonHref, lessonOpen, LOCK, LOCKED_SAY, roles } from "./lesson-lock.ts";
 import { COURSE_PAGE, DEMOS, DOOR, FLOWS, ICON, iconSvg, LESSON_GROUPS, LESSONS, PATHS, pathOf, SECTORS, STUDIO_RECORD, stepHref, TONES, TOUR_PAGE, type Newest, type PathId, type Sector, type SectorId } from "./paths.ts";
 import { myDesigns } from "./studio/my-designs.ts";
 import { newest } from "./studio/designs.ts";
@@ -89,12 +90,12 @@ const appList = (id: SectorId) => {
     const head = document.createElement("li"), say = document.createElement("span");
     head.className = "group"; say.className = "feat"; say.textContent = g.say; head.append(say); ul.append(head);
     for (const l of g.lessons) {
-      const li = document.createElement("li"), a = document.createElement("a"), n = LESSONS.indexOf(l) + 1, finished = done.includes(l.id);
+      const li = document.createElement("li"), a = document.createElement("a"), n = LESSONS.indexOf(l) + 1, finished = done.includes(l.id), open = lessonOpen(l.id, roles());
       li.className = `${n <= 4 ? "lesson" : "lesson more"}${finished ? " done" : ""}`;
-      a.href = l.href; a.dataset.lesson = l.id; a.textContent = l.name;
-      a.title = `Lesson ${n} of ${LESSONS.length}, about ${l.minutes} minutes${finished ? ", done" : ""}. ${l.does}`;
+      a.href = lessonHref(l, roles()); a.dataset.lesson = l.id; a.textContent = l.name;
+      a.title = `Lesson ${n} of ${LESSONS.length}, about ${l.minutes} minutes${finished ? ", done" : ""}. ${l.does}${open ? "" : ` ${LOCKED_SAY}`}`;
       if (finished) a.setAttribute("aria-label", `${l.name}, done`);
-      li.insertAdjacentHTML("afterbegin", iconSvg(finished ? ICON.done : pathOf(l.on).icon, 18));
+      li.insertAdjacentHTML("afterbegin", iconSvg(finished ? ICON.done : open ? pathOf(l.on).icon : LOCK, 18));
       li.append(a); ul.append(li);
     }
   });

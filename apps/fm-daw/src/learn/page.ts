@@ -8,7 +8,8 @@ import { addCommands } from "@rustybuns/util/commands";
 import { check, oneOf } from "@rustybuns/util/guard";
 import { mountPalette } from "@rustybuns/util/palette";
 import { learnDone, markLessonDone } from "../lessons-done.ts";
-import { DOOR, ICON, iconSvg, learnPathOf } from "../paths.ts";
+import { DOOR, ICON, iconSvg, learnPathOf, LESSONS, type Lesson } from "../paths.ts";
+import { lessonOpen, LOCK, LOCKED_SAY, roles, rolesFrom } from "../lesson-lock.ts";
 import { conceptHref, type ConceptLesson, type ConceptPath, type LessonHead } from "./concept.ts";
 import type { ExploreLesson } from "./explore.ts";
 import { CONCEPT_HEADS, EXPLORE_HEADS } from "./heads.ts";
@@ -212,11 +213,30 @@ function failed(h: Head): HTMLElement {
   return main;
 }
 
+/** A lesson that isn't open to whoever is here (lesson-lock.ts): what it teaches, and the ways on. */
+function lockedCard(l: { id: string; minutes: number; title: string; does: string }, path: string): HTMLElement {
+  const main = el("main", "lc lc-locked"), row = el("div", "lc-failed-row"), say = el("p", "lc-failed-say"), back = el("a", "lc-go");
+  main.dataset.lesson = l.id;
+  say.append(icon(LOCK), ` ${LOCKED_SAY}`);
+  back.href = DOOR; back.append(icon(BACK), "Back to Learn");
+  row.append(back);
+  main.append(header(path, l.minutes, l.title), el("p", undefined, l.does), say, el("p", undefined, "Do you have access? Sign in from the front page, then open this lesson again."), row);
+  return main;
+}
+/** Whether whoever is on this page may open `id`: a free lesson at once, any other once the sign-in is back. */
+async function mayOpen(id: string): Promise<boolean> {
+  if (lessonOpen(id, roles())) return true;
+  const [{ eqosys }, { APP, EQOSYS, SIGN_IN_FROM }] = await Promise.all([import("@rustybuns/util/eqosys"), import("../account.ts")]);
+  return lessonOpen(id, await rolesFrom(eqosys({ app: APP, url: EQOSYS, from: SIGN_IN_FROM, prefix: "qollab-studio" })));
+}
+
 const asked = check(oneOf([...CONCEPT_HEADS, ...EXPLORE_HEADS].map((h) => h.id)), new URLSearchParams(location.search).get("lesson"));
 const conceptHead = CONCEPT_HEADS.find((h) => h.id === asked), youngHead = EXPLORE_HEADS.find((h) => h.id === asked);
 const asHead = conceptHead ?? youngHead ?? null;
-let concept: ConceptLesson | null = null, young: ExploreLesson | null = null, broke = false, ready = false;
-const shown = asHead ? frame(asHead) : missing();
+// a lesson on the gear or a tool comes here only while it looks locked (lesson-lock.ts lessonHref): open, it goes on to its own page
+const course: Lesson | null = LESSONS.find((l) => l.id === new URLSearchParams(location.search).get("lesson")) ?? null;
+let concept: ConceptLesson | null = null, young: ExploreLesson | null = null, broke = false, ready = false, locked = false;
+const shown = asHead ? frame(asHead) : course ? el("main", "lc") : missing();
 document.body.append(shown);
 if (asHead) document.title = `${asHead.title} · Qollab Studio Learn`;
 
@@ -233,6 +253,7 @@ const state = () => {
     // the lesson's body is on the page (#7460): false on the frame drawn from its head, on the failed card and on "No lesson here"
     ready,
     failed: broke,
+    locked,
     still,
   };
 };
@@ -245,5 +266,10 @@ addCommands([
 mountPalette({ button: true, placeholder: "Lesson…" });
 
 // only the asked lesson's body loads, from its own file (#7441), into the frame drawn above
-const body = conceptHead ? conceptHead.body().then((l) => draw(concept = l)) : youngHead ? youngHead.body().then((l) => drawExplore(young = l)) : null;
+const target = asHead ?? course;
+if (target && !(await mayOpen(target.id))) {
+  locked = true;
+  shown.replaceWith(asHead ? lockedCard(asHead, asHead.path) : lockedCard({ ...course!, title: course!.name }, "setup"));
+} else if (course && !asHead) location.replace(course.href);
+const body = locked ? null : conceptHead ? conceptHead.body().then((l) => draw(concept = l)) : youngHead ? youngHead.body().then((l) => drawExplore(young = l)) : null;
 if (body && asHead) { shown.replaceWith(await body.catch(() => { broke = true; return failed(asHead); })); ready = !broke; }

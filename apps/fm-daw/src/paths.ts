@@ -55,9 +55,9 @@ export const TONES: Record<SectorId, string> = { learn: shade(mainOf(FRESH_SCHEM
  *  and `canNow` how its "You can now" line ends. Words are Simplified Technical English at high-school level. */
 export interface Lesson { id: string; name: string; does: string; href: string; on: PathId; signIn: boolean; minutes: number; learn: readonly string[]; canNow: string }
 /** Learn's lessons as one course, in the order a class takes them, from zero: a guitar into an amp first, then what that
- *  teaches (the signal, gain, a safe volume), the PA, then the tools. Grouped under where each is done. The eight at the
+ *  teaches (the signal, gain, a safe volume), the PA, then the tools. Grouped under where each is done. Those at the
  *  gear wall are src/studio/lessons.ts's: the four on the guitar rig run in the gear room (`/studio.html?lesson=`, signed
- *  out), the four that bring a kit in the studio room (`/jam.html?lesson=`); the five on the tools each run on that tool's
+ *  out), as are the last ones past the basics; those that bring a kit are in the studio room (`/jam.html?lesson=`); the five on the tools each run on that tool's
  *  own page, signed out. The teacher's page (`/course.html`, src/course-page.ts) prints this list. */
 export const LESSON_GROUPS: readonly { say: string; lessons: readonly Lesson[] }[] = [
   { say: "Learn real gear", lessons: [
@@ -77,6 +77,16 @@ export const LESSON_GROUPS: readonly { say: string; lessons: readonly Lesson[] }
       learn: ["How power gets to each box from a distro", "Why power cables stay away from audio cables", "How an amp drives passive speakers"], canNow: "power and connect an amp rack without hum or thumps" },
     { id: "voice", name: "Patch a synth", does: "On the sound wall: connect an oscillator, a filter and a level to the output.", href: "/jam.html?lesson=voice", on: "learn", signIn: false, minutes: 10,
       learn: ["The parts of a synth voice: oscillator, filter, level", "How to patch them in order"], canNow: "patch a simple synth voice" },
+    { id: "wall", name: "Play the sound wall", does: "On a patched voice: a sequencer plays the notes, an envelope shapes each one, an LFO moves the filter.", href: "/studio.html?lesson=wall", on: "learn", signIn: false, minutes: 15,
+      learn: ["How a sequencer plays notes", "How an envelope gives a note its start and end", "How an LFO makes a sound move"], canNow: "make a patched synth play by itself" },
+    { id: "split", name: "Two pedals side by side", does: "On Q Split: one pedal on side A, one on side B, both into the amp, then blend them.", href: "/studio.html?lesson=split", on: "learn", signIn: false, minutes: 10,
+      learn: ["The difference between pedals in a row and side by side", "How to blend two sounds from one guitar"], canNow: "split a guitar to two pedals and blend them" },
+    { id: "loop", name: "Echo in the amp's loop", does: "A drive in front of the amp, an echo in the loop on its back, set under the notes.", href: "/studio.html?lesson=loop", on: "learn", signIn: false, minutes: 10,
+      learn: ["What an amp's effects loop is", "Why an echo sounds cleaner in the loop"], canNow: "put an echo in an amp's effects loop" },
+    { id: "subs", name: "Two subs, one amp channel", does: "Link two big subs on one channel, read the amp's warning, then give each its own channel.", href: "/jam.html?lesson=subs", on: "learn", signIn: false, minutes: 15,
+      learn: ["Why two speakers on one channel are a harder load", "What an amp's low-load warning means"], canNow: "connect two subs without overloading an amp" },
+    { id: "sheet", name: "Order a board", does: "Read a pedal's build sheet: its board, its parts list, its Gerbers, and the kit for a board maker.", href: "/studio.html?lesson=sheet", on: "learn", signIn: false, minutes: 10,
+      learn: ["What a parts list and a Gerber file are", "What a board maker needs from you"], canNow: "get the files to order a pedal's board" },
   ] },
   { say: "Learn the sound software tools", lessons: [
     { id: "amp", name: "Dial in an amp", does: "Set a clean amp, push it with a drive pedal, and add an echo after it.", href: "/amp.html?lesson=amp", on: "amps", signIn: false, minutes: 10,

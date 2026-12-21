@@ -143,6 +143,7 @@ export const PLATE: Readonly<Record<string, string>> = {
   "schematic-netlist": "schem", "layout-routing": "layout", "ground-planes": "plane", "fab-files": "fab", soldering: "solder", "board-test": "meter",
   microcontroller: "mcu", "adc-dac": "adc", firmware: "fw", midi: "midi",
   guitar: "guitar", signal: "chain", gain: "meterbar", safe: "knob", pa: "pa", plugs: "xlr", rack: "rack", voice: "patch",
+  wall: "patch", split: "pedals", loop: "loop", subs: "stack", sheet: "fab",
   amp: "amp", build: "swap", beat: "beat", mix: "decks", plan: "field",
   "explore-electricity": "loop", "explore-conductors": "cond", "explore-silicon": "lattice:free", "explore-diode": "diode", "explore-squash": "clip:soft",
   "explore-push-flow": "acdc", "explore-resistor": "res", "explore-row-side": "lamps", "explore-capacitor": "rc", "explore-decibels": "db", "explore-speaker": "spk:buzz",

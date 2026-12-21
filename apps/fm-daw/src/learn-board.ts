@@ -14,6 +14,7 @@ import { learnDone } from "./lessons-done.ts";
 import { plate } from "./learn/plates.ts";
 import { certShelf, certTile } from "./learn-certs.ts";
 import { pathMap } from "./learn-map.ts";
+import { lessonHref, lessonOpen, LOCK, LOCKED_SAY, roles } from "./lesson-lock.ts";
 import { ICON, iconSvg, LEARN_PATHS, learnPathOf, TOUR_PAGE, type LearnPath, type Lesson, type Subject } from "./paths.ts";
 import { arrange, keepLearnView, LearnView, learnView, QUIZ, SAY, tuned } from "./learn-view.ts";
 
@@ -45,18 +46,21 @@ const finished = (p: LearnPath, done: readonly string[]) => lessonsOf(p).length 
  *  and its minutes. A finished one is ticked (lessons-done.ts), `next` is the one to read now. The rows share the
  *  window's height (--rows, the CSS), so a whole path is on screen at once on a desktop. */
 function lessonList(p: LearnPath, done: readonly string[], next: Lesson | undefined): Node {
-  const box = el("div", "lb-lessons"), titled = p.groups.length > 1;
-  box.style.setProperty("--rows", String(lessonsOf(p).length + (titled ? p.groups.length : 0)));
+  const titled = p.groups.length > 1, rows = lessonsOf(p).length + (titled ? p.groups.length : 0), box = el("div", rows > 18 ? "lb-lessons long" : "lb-lessons");
+  box.style.setProperty("--rows", String(rows));
   let n = 0;
   for (const g of p.groups) {
     const ol = el("ol");
     ol.setAttribute("aria-label", g.say);
     for (const l of g.lessons) {
-      const ok = done.includes(l.id), li = el("li"), a = el("a", ok ? "lb-row done" : l === next ? "lb-row next" : "lb-row");
-      a.href = l.href; a.dataset.lesson = l.id; a.title = l.does;
+      const ok = done.includes(l.id), open = lessonOpen(l.id, roles()), li = el("li"), a = el("a", ok ? "lb-row done" : l === next ? "lb-row next" : "lb-row");
+      a.classList.toggle("locked", !open);
+      a.href = lessonHref(l, roles()); a.dataset.lesson = l.id; a.title = l.does;
       const no = el("span", "lb-no", String(++n));
       if (ok) { no.innerHTML = iconSvg(ICON.done, 22); no.setAttribute("aria-label", "Done"); }
-      a.append(no, el("span", "lb-title", l.name), el("span", "lb-does", l.does), el("span", "lb-min", `${l.minutes} min`));
+      const min = el("span", "lb-min", open ? `${l.minutes} min` : "Locked");
+      if (!open) min.insertAdjacentHTML("afterbegin", iconSvg(LOCK, 14));
+      a.append(no, el("span", "lb-title", l.name), el("span", "lb-does", l.does), min);
       li.append(a); ol.append(li);
     }
     if (titled) box.append(el("h4", undefined, g.say));
@@ -157,7 +161,7 @@ export function mountLearnBoard(box: HTMLElement, o: { who?: () => string | null
   /** Page 2: one path. Its lessons, a row each, and beside them the same panel for every path: its name and size, one
    *  button that opens the next lesson to read (its plate over it), and the certificate. */
   function volume(p: LearnPath): HTMLElement {
-    const done = learnDone(), ls = lessonsOf(p), next = ls.find((l) => !done.includes(l.id)), open = next ?? ls[0]!;
+    const done = learnDone(), ls = lessonsOf(p), next = ls.find((l) => !done.includes(l.id)), to = next ?? ls[0]!, open = lessonOpen(to.id, roles());
     const sec = el("section", "lb-volume");
     sec.dataset.path = p.id;
     const back = el("a", "lb-back");
@@ -167,12 +171,12 @@ export function mountLearnBoard(box: HTMLElement, o: { who?: () => string | null
     name.tabIndex = -1;
     head(p, side, name);
     const pic = el("div", "lb-plate"), start = el("a", "lb-start");
-    pic.innerHTML = plate(open.id);
-    start.href = open.href; start.dataset.lesson = open.id;
-    start.innerHTML = iconSvg(ICON.play, 18);
-    start.append(!next ? "Read it again" : next === ls[0] ? "Start" : "Carry on", el("span", "lb-start-what", open.name));
+    pic.innerHTML = plate(to.id);
+    start.href = lessonHref(to, roles()); start.dataset.lesson = to.id;
+    start.innerHTML = iconSvg(open ? ICON.play : LOCK, 18);
+    start.append(!open ? "Locked" : !next ? "Read it again" : next === ls[0] ? "Start" : "Carry on", el("span", "lb-start-what", to.name));
     // the certificate: earned, or how far along (learn-certs.ts)
-    side.append(el("span", "lb-count", sizeOf(p)), pic, start, certTile({ kind: "path", path: p }, done, who));
+    side.append(el("span", "lb-count", sizeOf(p)), pic, start, ...(ls.some((l) => !lessonOpen(l.id, roles())) ? [el("p", "lb-locked-say", LOCKED_SAY)] : []), certTile({ kind: "path", path: p }, done, who));
     sec.append(back, side, lessonList(p, done, next));
     return sec;
   }

@@ -33,12 +33,14 @@
 
 **The door as a level select (trying it out):** `/door.html?menu=1` shows the three lanes as a game's levels over the eqosys night sky: Learn, Studio and Event, one in front at a time as a small 3D diorama on a plinth with a glow, its name and one line, and who is signed in in the corner. Left and right (arrow keys, a swipe, the chevrons) switch levels and stop at the ends; Enter or a click on the diorama opens that level's landing: the diorama small, a big **Enter** (its way in), **Settings** (light or dark, the headings' font, your account) and its things: Learn its lessons, Studio your saved rooms (signed in) and its tools, Event Host, **Join** and Live Show. Esc goes back. Cmd+K has **Learn**, **Studio** and **Event**. Only the diorama in front moves; without WebGL (or with `&flat=1`) they are flat pictures. The door without `?menu=1` is as it was (`src/menu.ts`, `src/menu-scene.ts`; probe handle `qmenu.state()`, journey `test/front-door-menu.test.ts`).
 
-**Learn is one course of 13 lessons** (`LESSON_GROUPS` in `src/paths.ts`, in the order a class takes them), each a link on
-Learn's card that starts it: eight at the gear wall (the four on the guitar rig in the gear room, signed out:
-`/studio.html?lesson=guitar`, `signal`, `gain`, `safe`; then `/jam.html?lesson=pa`, `plugs`, `rack`, `voice`: a room of your own
-with no form, and Enter puts the lesson's card up) and five on the tools' own pages (`?lesson=amp`, `build`, `beat`, `mix`,
-`plan`). **First lesson** is the guitar one. Every step is Simplified Technical English at high-school level: one action,
-short, a term explained the first time. A lesson's card opens on "Lesson n of 13. You will learn" (until a step goes
+**Learn is one course of 18 lessons** (`LESSON_GROUPS` in `src/paths.ts`, in the order a class takes them), each a link on
+Learn's card that starts it: 13 at the gear wall (the four on the guitar rig in the gear room, signed out:
+`/studio.html?lesson=guitar`, `signal`, `gain`, `safe`; then `/jam.html?lesson=pa`, `plugs`, `rack`, `voice`, `subs`: a room of your own
+with no form, and Enter puts the lesson's card up; then `/studio.html?lesson=wall`, `split`, `loop`, `sheet`) and five on the tools' own pages (`?lesson=amp`, `build`, `beat`, `mix`,
+`plan`). **First lesson** is the guitar one. The first lesson of each Learn path is free; the rest open to an account with the role
+`learn` or `alpha` for FM DAW on eqosys's People tab (`src/lesson-lock.ts`). A locked one's link goes to `/learn.html?lesson=<id>`,
+which says so. The dev server has every lesson open. Every step is Simplified Technical English at high-school level: one action,
+short, a term explained the first time. A lesson's card opens on "Lesson n of 18. You will learn" (until a step goes
 green) and ends on "You can now" and a link to the next lesson; finishing one ticks it on Learn's card, kept in this
 browser (`src/lessons-done.ts`, read through a guard). Learn's card ends on the course plan for teachers,
 `/course.html` (`src/course-page.ts`): every lesson, its minutes, what it teaches, to print. The crossover lesson, out
