@@ -397,14 +397,24 @@ export function stump(): THREE.BufferGeometry {
   for (let i = 0; i < SIDES; i++) tri(pos, col, inner[i]!, [0, 0.86, 0], inner[(i + 1) % SIDES]!, ring, pale, ring);
   return coloured(pos, col);
 }
-/** A trunk on its side, 1 m long and a quarter as tall: `size` is its length. */
+/** A fallen trunk, 1 m long and a quarter as tall (`size` is its length): bark with moss along its top, torn roots at one
+ * end, the other snapped, and the stubs of three limbs. */
 function log(): THREE.BufferGeometry {
-  const g = new THREE.CylinderGeometry(0.12, 0.14, 1, 7).toNonIndexed();
-  g.rotateZ(Math.PI / 2); g.translate(0, 0.12, 0);
-  const n = g.attributes.position!.count, a = new Float32Array(n * 3), p = g.attributes.position!;
-  for (let i = 0; i < n; i++) { const end = Math.abs(p.getX(i)) > 0.49; a.set(end ? [0.72, 0.6, 0.42] : [0.36, 0.26, 0.17], i * 3); }
-  g.setAttribute("color", new THREE.BufferAttribute(a, 3));
-  g.deleteAttribute("uv");
+  const pos: number[] = [], col: number[] = [], bark = [0.12, 0.085, 0.058], moss = [0.1, 0.17, 0.045], pale = [0.5, 0.38, 0.24], rot = [0.1, 0.06, 0.04];
+  // built standing, foot at 0 and tip at 1, then laid along x: what was +x comes out on top
+  const paint = (p: number[], i: number) => { const k = 0.75 + 0.5 * Math.abs(Math.sin(i * 5.1)); return (p[0]! > 0.045 + 0.05 * Math.sin(p[1]! * 23 + i) ? moss : bark).map((v) => v * k); };
+  const rings = [hoop(0.02, 0.17, 0, 0, 0, 0.35), hoop(0.09, 0.135, 0, 0, 0, 0.14), hoop(0.24, 0.124, 0.004, 0, 0.12, 0.16), hoop(0.4, 0.118, 0.004, 0, 0, 0.16), hoop(0.56, 0.112, -0.006, 0, 0.12, 0.16), hoop(0.72, 0.104, -0.004, 0, 0, 0.16), hoop(0.86, 0.098, 0.003, 0, 0.1, 0.16)];
+  const snapped = hoop(0.96, 0.085).map(([x, y, z], i) => [x!, y! + (i % 3) * 0.035, z!]);
+  rings.forEach((r, i) => sleeve(pos, col, r, rings[i + 1] ?? snapped, paint));
+  for (let i = 0; i < SIDES; i++) {
+    tri(pos, col, snapped[i]!, [0, 0.93, 0], snapped[(i + 1) % SIDES]!, pale, rot, pale);
+    tri(pos, col, rings[0]![(i + 1) % SIDES]!, [0, 0.05, 0], rings[0]![i]!, rot, bark, rot);
+  }
+  const spike = (at: number[], to: number[], r: number, c: number[]) => { for (let i = 0; i < 4; i++) { const p = (k: number) => { const a = (k / 4) * Math.PI * 2; return [at[0]! + Math.cos(a) * r * 0.4, at[1]! + Math.sin(a) * r, at[2]! + Math.sin(a + 0.8) * r]; }; tri(pos, col, p(i), to, p(i + 1), c, c, c); } };
+  for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2, r = 0.24 + 0.09 * Math.abs(Math.sin(i * 4.7)); spike([Math.cos(a) * 0.09, 0.05, Math.sin(a) * 0.09], [Math.cos(a) * r, -0.05 + 0.05 * Math.sin(i * 3.1), Math.sin(a) * r], 0.035, i % 3 ? bark : rot); }
+  spike([0.05, 0.42, 0.08], [0.17, 0.52, 0.2], 0.024, bark); spike([0.06, 0.6, -0.07], [0.15, 0.68, -0.21], 0.022, bark); spike([0.09, 0.76, 0], [0.21, 0.82, 0.03], 0.02, pale);
+  const g = coloured(pos, col);
+  g.rotateZ(Math.PI / 2).translate(0.5, 0.1, 0);
   return g;
 }
 /** The far card of a tall kind: two crossed silhouettes, a trunk and a canopy in the kind's own colour. */
