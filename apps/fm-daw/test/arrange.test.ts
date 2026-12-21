@@ -124,6 +124,27 @@ for (const [name, w, h] of [["laptop", 1280, 800], ["phone", 390, 844]] as const
       await page(`document.body.dispatchEvent(new KeyboardEvent("keydown", { code: "Escape", bubbles: true }))`);
       expect(await state()).toMatchObject({ picked: null, spot: null });
       expect(await page<string>(`qjam.state().phase`)).toBe("play");
+      if (!phone) return;
+
+      // a slow page hears of a drag or a tap only after its hold timer ran: by the events' own stamps neither was a hold
+      const heardLate = async (from: At, ms: number, to?: At) => {
+        const timestamp = Date.now() / 1000, send = (type: string, after: number, ...on: At[]) => tab.call("Input.dispatchTouchEvent", { type, touchPoints: on.map(([x, y]) => ({ x, y, id: 1 })), timestamp: timestamp + after / 1000 });
+        await send("touchStart", 0, from);
+        await until(tab, `!!(qjam.arranging().picked || qjam.arranging().spot)`, "the hold timer first");
+        if (to) await send("touchMove", ms / 2, to);
+        await send("touchEnd", ms);
+      };
+      const face = async ([x, z]: At) => { await page(`(({ x, z }) => qjam.look(Math.atan2(x - ${x}, z - ${z}), -0.2))(qjam.state().you)`); await settled(); await until(tab, "qjam.cameraStill()", "the camera still"); };
+      const stood = await added();
+      await face([stood[0]!.at[0]!, stood[0]!.at[1]!]);
+      at = await page<At>(`qjam.addedOnPage(${key})`);
+      await heardLate(at, 200, [at[0] - 80, at[1]]);
+      expect(await state(), "a drag opens nothing").toMatchObject({ picked: null, spot: null, drag: null });
+      expect(await added(), "and moves nothing").toEqual(stood);
+      await face(await page<At>(`qjam.state().spots.find((s) => s.id === "keys").at`));
+      await heardLate(await page<At>(`qjam.onScreen("keys")`), 80);
+      await until(tab, `qjam.state().you.seat === "keys"`, "the tap sat you down", 20_000);
+      expect(await state()).toMatchObject({ picked: null, spot: null });
     } finally { await tab.close(); }
   });
 }

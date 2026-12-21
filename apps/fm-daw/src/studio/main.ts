@@ -2105,6 +2105,7 @@ function towardGoal(dt: number): { forward: number; right: number } | null {
 const touch = touchScreen() ? new TouchControls(canvas, {
   tap: tapRoom,
   hold: (x, y, pointer) => phase === "play" && !panelOpen() && !!arrange?.hold(x, y, pointer),
+  unhold: () => arrange?.close(false),
   stand: () => { if (jam.me.seat) sitOrStand(); },
   note(code, down) {
     if (!down) return noteOff(`touch:${code}`);
