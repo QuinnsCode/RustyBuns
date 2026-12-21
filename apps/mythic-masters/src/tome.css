@@ -1849,3 +1849,15 @@ body.still #hud.bind-ready .bind { animation: none; filter: brightness(1.3) drop
   .journal .tome .leaf > .page.recto > h2:first-child { margin-top: 0; }
 }
 @media (max-width: 640px) { .journal .tome .leaf > .page.recto { --pad: 14px; } }
+
+/* A region's case (src/case-desk.ts): three questions, the struck answers, and what people said. */
+.paper .case { margin: 0 0 22px; }
+.paper .case h4 { margin: 12px 0 2px; font-size: 1em; }
+.paper .case ul.answers, .paper .case ol.clues { list-style: none; margin: 0; padding: 0; }
+.paper .case ul.answers li { padding: 1px 0; }
+.paper .case li.struck { opacity: 0.55; }
+.paper .case li.sure { font-weight: 700; color: var(--blood); }
+.paper .case ol.clues { margin-top: 14px; }
+.paper .case ol.clues li { padding: 6px 0; }
+.paper .case ol.clues li.wrong { opacity: 0.6; text-decoration: line-through; }
+.paper .case .jot { display: inline-block; width: 100%; font-family: var(--f-hand); color: var(--blood); font-size: 1.1em; }

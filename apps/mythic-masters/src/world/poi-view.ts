@@ -37,7 +37,7 @@ const DRAW_R = 1800; // metres: places farther than this aren't laid out
 const WISP = 0xe8f4ff;
 const DOOR = 0x4e3220, LAMP = 0xffc766, SHED = 0x7a3b30, CORK = 0xc89b5e, LOGS = 0x9a6a44, FLAME = 0xff9a2e, EMBER = 0x4a3a30, STUMP = 0x6b4a2b, ROCK = 0x6a6258, THROAT = 0x050403, TAPE = 0xf2e27a, MAST = 0xc9c2b4, CAP = 0xd0442e;
 /** `door`: walked up to a town's front door (a sighting board's place) or a cave's mouth; the world walks you in. */
-export function poiView(group: THREE.Group, camera: THREE.Camera, groundY: (x: number, z: number) => number, hooks: PlaceHooks | undefined, door?: (p: Poi) => void, set = CONTINENT) {
+export function poiView(group: THREE.Group, camera: THREE.Camera, groundY: (x: number, z: number) => number, hooks: PlaceHooks | undefined, door?: (p: Poi) => void, set = CONTINENT, caseSigns: () => readonly { x: number; z: number }[] = () => []) {
   const cap = set.all.length || 1;
   const mesh = (g: THREE.BufferGeometry, color: number, basic = false) => {
     const m = new THREE.InstancedMesh(g, basic ? new THREE.MeshBasicMaterial({ color }) : new THREE.MeshLambertMaterial({ color }), cap);
@@ -114,6 +114,8 @@ export function poiView(group: THREE.Group, camera: THREE.Camera, groundY: (x: n
         const y = Math.max(0, groundY(c.at.x, c.at.z)), s = 1 + Math.sin(clock * 3 + c.i) * 0.15;
         put(wisps, c.at.x, y + 2.2 + Math.sin(clock * 1.7 + c.i) * 0.3, c.at.z, clock * 0.8, s, s * 1.6);
       }
+      // The case's signs on the trail (src/cases.ts): the same wisp, lower and quicker.
+      for (const [i, p] of caseSigns().entries()) if (Math.hypot(p.x - me.x, p.z - me.z) < DRAW_R) put(wisps, p.x, Math.max(0, groundY(p.x, p.z)) + 1.5 + Math.sin(clock * 2.6 + i) * 0.2, p.z, clock * 1.4, 0.8, 1);
       for (const im of all) im.instanceMatrix.needsUpdate = true;
       if (!j || still) return out;
       // Walking up to a tape or a fire.

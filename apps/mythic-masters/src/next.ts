@@ -3,6 +3,7 @@
 // when you open a saved journey; `usesOf` and `cryptidLines` are the line-up page's. Worked out from the save alone.
 // No three.js and no DOM: main.ts and world/view.ts draw it, the tests play it.
 import { BOOK_PAGE, cleared, downed, sections, slots, PARTY_MAX, OWN_MAX, SECTIONS, TRAIL_REGIONS, type Journey } from "./journey.ts";
+import { missing, solved } from "./cases.ts";
 import { REGIONS } from "./regions.ts";
 import { creature, ROSTER, type Creature } from "./roster.ts";
 import { GATES, reach, road, travelOf, type Travel } from "./world/world.ts";
@@ -39,6 +40,7 @@ export function next(j: Journey): Next {
   const f = frontier(j);
   if (f.n !== undefined) {
     const k = cleared(j, f.n), sec = sections(REGIONS.find((g) => g.n === f.n)!)[k]!;
+    if (k === SECTIONS - 1 && !solved(j, f.n)) return { kind: "case", line: say(w.case, { missing: missing(j, f.n) }), n: f.n, k };
     const kind = k === SECTIONS - 1 ? "mythic" : "keeper";
     return { kind, line: say(w[kind], { keeper: creature(sec.keeper).name, section: sec.name }), n: f.n, k };
   }
