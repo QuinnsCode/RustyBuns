@@ -14,9 +14,11 @@ float sNoise(vec3 p) {
 // lumps, then grit; the beds lie flat, so a wall is cut in shelves
 float sHigh(vec3 p) { return 0.55 * sNoise(p * vec3(1.1, 2.6, 1.1)) + 0.3 * sNoise(p * vec3(3.4, 6.0, 3.4)) + 0.15 * sNoise(p * 13.0); }
 `;
-/** Dresses `mat` as rock; `floor` packs it into trodden earth with grit and damp in the hollows. */
+/** Dresses `mat` as rock, on top of whatever it already does; `floor` packs it into trodden earth with grit and damp in the hollows. */
 export function stony(mat: THREE.MeshStandardMaterial, floor = false): THREE.MeshStandardMaterial {
-  mat.onBeforeCompile = (sh) => {
+  const was = mat.onBeforeCompile, key = mat.customProgramCacheKey.call(mat);
+  mat.onBeforeCompile = (sh, r) => {
+    was.call(mat, sh, r);
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vStone;").replace("#include <project_vertex>", `#include <project_vertex>
   vec4 sAt = vec4(transformed, 1.0);
   #ifdef USE_INSTANCING
@@ -41,7 +43,7 @@ export function stony(mat: THREE.MeshStandardMaterial, floor = false): THREE.Mes
     normal = normalize(normal - (sG - normal * dot(sG, normal)) * ${floor ? "0.2" : "0.26"} * sFar * (1.0 - 0.7 * sDamp));
   }`);
   };
-  mat.customProgramCacheKey = () => `stony-${floor}`;
+  mat.customProgramCacheKey = () => `stony-${floor}-${key}`;
   return mat;
 }
 

@@ -21,7 +21,7 @@ import type { Biome, Region } from "../regions.ts";
 import { sceneryKinds } from "@rustybuns/models/scenery";
 import { clamp01, mulberry32 } from "@rustybuns/util";
 import type { World } from "./world.ts";
-import { crag } from "./stony.ts";
+import { crag, stony } from "./stony.ts";
 import { coldAt, inView } from "./landform.ts";
 import type { Quality } from "@rustybuns/util/quality";
 import { Culled } from "./cull.ts";
@@ -334,21 +334,21 @@ function mushroom(): THREE.BufferGeometry {
   g.computeVertexNormals();
   return g;
 }
-/** A stone 1 m tall on its foot, `wide` for its height: broken faces in flat beds, dark and damp at the ground, paler on
+/** A stone 1 m tall over the ground and a third of that under it, so it sits into a slope; `wide` for its height: broken faces in flat beds, dark and damp at the ground, paler on
  * the shoulders, lichen on the side away from the sun and moss in the shelves. Every face has its own shade. */
 function rock(seed: number, wide: number, detail: number): THREE.BufferGeometry {
   const g = crag(seed, detail).toNonIndexed(), p = g.getAttribute("position"), rnd = mulberry32(seed + 1), pos: number[] = [], col: number[] = [];
   const at = (i: number) => {
-    const y = Math.max(-0.42, p.getY(i)), bed = Math.round(y * 4) / 4; // pulled toward its bed, so it breaks in steps
-    return [p.getX(i) * wide * 0.7, (y + (bed - y) * 0.45 + 0.42) / 1.5, p.getZ(i) * wide * 0.56];
+    const y = Math.max(-0.48, p.getY(i)), bed = Math.round(y * 4) / 4; // pulled toward its bed, so it breaks in steps
+    return [p.getX(i) * wide * 0.7, (y + (bed - y) * 0.45 + 0.08) / 1.1, p.getZ(i) * wide * 0.56];
   };
   for (let i = 0; i < p.count; i += 3) {
     const c = [at(i), at(i + 1), at(i + 2)], u = c[1]!.map((v, k) => v - c[0]![k]!), w = c[2]!.map((v, k) => v - c[0]![k]!);
     const nx = u[1]! * w[2]! - u[2]! * w[1]!, ny = u[2]! * w[0]! - u[0]! * w[2]!, nz = u[0]! * w[1]! - u[1]! * w[0]!, up = ny / (Math.hypot(nx, ny, nz) || 1), north = nz / (Math.hypot(nx, ny, nz) || 1);
-    const grey = 0.2 + 0.1 * rnd(), moss = up > 0.55 && rnd() < 0.5, lichen = north < -0.2 && rnd() < 0.4;
+    const grey = 0.15 + 0.05 * rnd(), moss = up > 0.55 && rnd() < 0.5, lichen = north < -0.2 && rnd() < 0.4;
     const shade = c.map(([, y]) => {
-      const k = grey * (0.42 + 0.7 * Math.min(1, y! * 1.6)) * (1 + 0.2 * up);
-      return moss ? [k * 0.72, k * 0.86, k * 0.4] : lichen ? [k * 1.12, k * 1.1, k * 0.82] : [k * 1.04, k, k * 0.93];
+      const k = grey * (0.42 + 0.7 * clamp01(y! * 1.6)) * (1 + 0.2 * up);
+      return moss ? [k * 0.5, k * 0.68, k * 0.22] : lichen ? [k * 1.12, k * 1.1, k * 0.82] : [k * 1.04, k, k * 0.93];
     });
     tri(pos, col, c[0]!, c[1]!, c[2]!, shade[0]!, shade[1]!, shade[2]!);
   }
@@ -503,6 +503,7 @@ export function flora(loaded: () => void): Flora {
   };
   const add = (kind: Kind, geo: THREE.BufferGeometry, far: THREE.BufferGeometry | undefined) => {
       const smooth = isGrown(kind), mat = plantMaterial(f.you, time, gust, SWAY[kind] ?? 0.02, smooth || kind === "grass" || kind === "reed", undefined, smooth);
+      if (kind === "rock" || kind === "boulder") stony(mat);
       const m = new THREE.InstancedMesh(geo, mat, CAP);
       m.count = 0; m.frustumCulled = false; m.visible = false;
       f.meshes.set(kind, m); f.group.add(m); f.culled.set(m, new Culled(m));
@@ -591,6 +592,7 @@ export function scatterFlora(f: Flora, cx: number, cz: number, radius: number, r
       if (open && TALL.has(kind) && !(side && BANKS.has(kind))) { if (hash(gx, gz, 13) > 0.5) continue; [kind, , lo, hi] = spec.kinds.find((k) => k[0] === "flower") ?? spec.kinds.find((k) => k[0] === "sage") ?? ["grass", 1, 0.4, 0.7]; }
       // Above the treeline, and on steep faces, only rock stands.
       const slope = slopeAt(yAt, x, z, y);
+      if (Math.max(slope, Math.abs(slopeAt(yAt, x, z, y, -2))) > 1.4) continue; // a wall: a stone would hang there
       // Under a cliff lies what fell off it: blocks, the biggest at the foot, and now and then a dead tree across them.
       const scree = slope < 0.6 && above > 0.5 ? clamp01((footing(yAt, x, z, y) - 0.75) / 0.8) : 0;
       if (scree > 0 && hash(gx, gz, 17) < scree * 0.75) { const big = hash(gx, gz, 18) < 0.3; [kind, , lo, hi] = hash(gx, gz, 19) < 0.1 ? DEADFALL : big ? BLOCK : RUBBLE; }
@@ -600,7 +602,7 @@ export function scatterFlora(f: Flora, cx: number, cz: number, radius: number, r
       const far = f.lo.has(kind) && Math.hypot(x - cx, z - cz) > budget.lod, m = far ? f.lo.get(kind) : f.meshes.get(kind), key = far ? `${kind}-lo` : kind, n = counts.get(key) ?? 0;
       if (!m || n >= CAP) continue;
       const size = lo + (hi - lo) * hash(gx, gz, 5), girth = kind === "rock" ? 1.2 + hash(gx, gz, 7) : TALL.has(kind) ? (0.85 + 0.3 * hash(gx, gz, 7)) * (GIRTH[kind] ?? 1) : kind === "log" ? 0.6 : 1.1;
-      o.position.set(x, y - (kind === "rock" ? size * 0.25 : 0.05), z);
+      o.position.set(x, y - (kind === "rock" || kind === "boulder" ? size * (0.2 + 0.5 * Math.min(1, slope)) : 0.05), z);
       // A tree stands up; a rock, a log and a tuft lie with the ground.
       const lean = CROOKED[kind] ?? 0;
       if (TALL.has(kind) || kind === "mushroom") o.rotation.set((hash(gx, gz, 10) - 0.5) * 2 * lean, hash(gx, gz, 8) * Math.PI * 2, (hash(gx, gz, 11) - 0.5) * 2 * lean);
@@ -608,7 +610,8 @@ export function scatterFlora(f: Flora, cx: number, cz: number, radius: number, r
       o.scale.set(size * girth, kind === "log" ? size * 0.5 : size, size * girth * (kind === "rock" ? 0.8 + 0.4 * hash(gx, gz, 9) : 1));
       o.updateMatrix();
       m.setMatrixAt(n, o.matrix);
-      m.setColorAt(n, tint(gx, gz, cold));
+      const stone = kind === "rock" || kind === "boulder" ? STONE[g.biome] : undefined, shade = tint(gx, gz, cold);
+      m.setColorAt(n, stone ? shade.multiply(stone) : shade);
       counts.set(key, n + 1);
     }
   f.spots = 0;
@@ -618,6 +621,8 @@ export function scatterFlora(f: Flora, cx: number, cz: number, radius: number, r
   stale = true;
 }
 
+/** The colour of the stones by the land they broke from; the rest are plain grey. */
+const STONE: Partial<Record<string, THREE.Color>> = { desert: new THREE.Color(2.5, 0.95, 0.5), savanna: new THREE.Color(1.7, 1.15, 0.7), valley: new THREE.Color(1.25, 1.05, 0.88), plains: new THREE.Color(1.5, 1.35, 1.05), island: new THREE.Color(1.3, 1.2, 1) };
 let stale = true;
 const lastEye = new THREE.Vector3(Infinity, 0, 0), lastLook = new THREE.Vector3(), look = new THREE.Vector3(), frustum = new THREE.Frustum(), viewProj = new THREE.Matrix4();
 let lastProj = 0;
