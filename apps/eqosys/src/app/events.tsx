@@ -106,6 +106,15 @@ export function EventPage({ v }: { v: EventView }) {
           {e.there.lineup.length > 0 && <p>Line-up: {e.there.lineup.join(", ")}</p>}
         </section>
       </div>
+      {v.night && !v.crewRole && (
+        <>
+          <h2>Your night{v.night.sheet && `: ${v.night.sheet.name}`}</h2>
+          <section className="card">
+            {v.night.sheet && <><p><b>Before.</b> {v.night.sheet.before}</p><p><b>During.</b> {v.night.sheet.during}</p><p><b>After.</b> {v.night.sheet.after}</p></>}
+            <p><a className={btn(true)} href={v.night.room}>Walk in</a>{v.night.opens !== undefined && <span className="mut"> open to you from <Time at={v.night.opens} /></span>}</p>
+          </section>
+        </>
+      )}
       <h2>RSVP</h2>
       <section className="card"><Rsvp v={v} /></section>
       {v.tickets.length > 0 && (

@@ -65,6 +65,8 @@ class FmProcessor extends AudioWorkletProcessor {
   private taps = new Float32Array(256 * TRACKS);
   private meter = new Float32Array(4);
   private sinceReport = 0;
+  /** Time spent rendering since the last report, ms: the desk's share of the machine meter. */
+  private busyMs = 0;
   /** The tracks' takes, played after the engine; and the input, recorded onto `armed` while recording. */
   private deck = new TakeDeck(TRACKS, sampleRate);
   private capture = new TakeCapture(sampleRate);
@@ -119,7 +121,7 @@ class FmProcessor extends AudioWorkletProcessor {
   private blockBpf = 0;
   /** The remote sound bound for amped tracks, as the Amp inserts ask for it. */
   private remoteIn = {
-    has: (t: number) => { for (const r of this.remotes.values()) if (r.track === t) return true; return false; },
+    has: (t: number) => { if (!this.played(t)) return false; for (const r of this.remotes.values()) if (r.track === t) return true; return false; },
     add: (t: number, dry: Float32Array, n: number) => { this.remoteInto(t, dry, n, this.blockBeat, this.blockBpf); },
   };
   /** Your input going out in slices, each stamped with its beat. */
@@ -131,7 +133,7 @@ class FmProcessor extends AudioWorkletProcessor {
   /** Those of them played by a plugin in the page: their sound is on the fourth input, a channel each. */
   private webOut = new Set<number>();
   private hush = new Float32Array(128);
-  /** Tracks whose sound goes out to a web effect on the second output (an amp on the track has it first). */
+  /** Tracks whose sound goes out on the second output to the rest of their stack in the page (after an amp at its front). */
   private inserts = new Set<number>();
   /** What comes back from those effects (the fifth input, two channels a track): panned and sent here, under the master. */
   private returns = new InsertReturns();
@@ -311,7 +313,7 @@ class FmProcessor extends AudioWorkletProcessor {
     if (!this.remotes.size) return;
     if (this.far.length < frames) this.far = new Float32Array(frames);
     for (const r of this.remotes.values()) {
-      if ((r.track >= 0 && (this.muted[r.track] || this.amps.has(r.track)))) continue;
+      if ((r.track >= 0 && (this.muted[r.track] || this.played(r.track)))) continue;
       const id = this.deskOf.get(r.peer), strip = id === undefined ? undefined : this.deskIn.get(id), duck = this.ducks.gain(r.track);
       if (strip && !duck) { r.line.mix(strip, frames, beat0, bpf, this.master); this.deskFed = true; continue; }
       this.far.fill(0, 0, frames);
@@ -420,6 +422,8 @@ class FmProcessor extends AudioWorkletProcessor {
   }
   /** A track out of the engine's sum: through its amp, or out to its web effect. */
   private tapped(t: number) { return this.amps.has(t) || this.inserts.has(t); }
+  /** A track whose takes, live input and players' guitars go through its stack: one with an amp here, or a stack in the page (a page plugin's track plays only the plugin through it). */
+  private played(t: number) { return this.amps.has(t) || (this.inserts.has(t) && !this.plugins.has(t)); }
   /** A track's tap in the engine: out of the sum, a copy while its Shape is open, or none. */
   private tapOf(t: number): Tap { return this.tapped(t) || (t === this.listenTrack || this.ducks.source(t) || this.metering ? "listen" : false); }
   /** The studio console's meters on or off: every track tapped for a copy while on. */
@@ -443,7 +447,7 @@ class FmProcessor extends AudioWorkletProcessor {
     if (this.plugins.has(t)) {
       this.plugins.peek(t, mono, frames, this.params[t * NPARAMS + P.GAIN]);
       const l = back?.[2 * t], r = back?.[2 * t + 1] ?? l;
-      if (l && r && !this.amps.has(t)) for (let f = 0; f < frames; f++) mono[f] += (l[f] + r[f]) / 2;
+      if (l && r) for (let f = 0; f < frames; f++) mono[f] += (l[f] + r[f]) / 2;
     }
     for (const r of this.remotes.values()) if (r.track === t) r.line.peek(mono, frames, beat0, bpf);
   }
@@ -462,18 +466,9 @@ class FmProcessor extends AudioWorkletProcessor {
     if (this.listenTrack >= 0) this.engine.setTap(this.listenTrack, this.tapOf(this.listenTrack));
   }
 
-  /**
-   * Each inserted track's sound (after its fader, before the master) on its channel of the second output, for its
-   * effect: the tap is (L+R)/√2, as an amp hears it; out here it is (L+R)/2, so a centred track comes back as loud.
-   */
-  private sendInserts(out: Float32Array[] | undefined, taps: Float32Array, frames: number) {
-    if (!out) return;
-    for (let t = 0; t < out.length; t++) {
-      const ch = out[t];
-      if (!this.inserts.has(t) || this.amps.has(t)) { ch.fill(0); continue; }
-      for (let f = 0; f < frames; f++) ch[f] = taps[f * TRACKS + t] * Math.SQRT1_2;
-    }
-  }
+  /** Where a track's sound leaves for the rest of its stack: its channel of the second output, after its fader and front amp, before the master. */
+  private toPage: Float32Array[] | undefined;
+  private readonly rest = (t: number) => (this.inserts.has(t) && !this.plugins.has(t) ? this.toPage?.[t] : undefined);
 
   /**
    * Each track's return from the page (the fifth input: a track's left on channel 2t, right on 2t + 1) down its PAN and
@@ -484,7 +479,7 @@ class FmProcessor extends AudioWorkletProcessor {
     if (!back?.length) return;
     for (let t = 0; t < TRACKS; t++) {
       const l = back[2 * t], r = back[2 * t + 1] ?? l;
-      if (!l || !r || this.amps.has(t)) continue;
+      if (!l || !r) continue;
       const [sl, sr] = this.plugins.has(t) ? this.shapeReturn(t, l, r, frames) : [l, r];
       this.returns.mix(t, sl, sr, 0, this.buf, frames, this.returnStrip, this.send);
     }
@@ -547,7 +542,7 @@ class FmProcessor extends AudioWorkletProcessor {
   process(inputs: Float32Array[][], outputs: Float32Array[][]): boolean {
     const out = outputs[0];
     const L = out[0], R = out[1] ?? out[0];
-    const frames = L.length;
+    const frames = L.length, t0 = Date.now();
     if (this.buf.length < frames * 2) { this.buf = new Float32Array(frames * 2); this.send = new Float32Array(frames * 2); this.send2 = new Float32Array(frames * 2); this.taps = new Float32Array(frames * TRACKS); this.heard = new Float32Array(frames); }
     try {
       const grid = this.gridNow();
@@ -561,15 +556,16 @@ class FmProcessor extends AudioWorkletProcessor {
       this.seq.process(this.buf, frames, this.send, taps, this.rig ? this.send2 : undefined, keys);
       if (taps && this.metering) for (let f = 0, i = 0; f < frames; f++) for (let t = 0; t < TRACKS; t++, i++) { const a = Math.abs(taps[i]!) * Math.SQRT1_2; if (a > this.trackPeaks[t]!) this.trackPeaks[t] = a; }
       if (taps && this.ducks.any) this.ducks.run(taps, frames, keys);
-      const hear = this.monitor && this.armed >= 0 && this.amps.has(this.armed) ? { track: this.armed, input: this.downmix(inputs[0], frames) } : undefined;
+      const hear = this.monitor && this.armed >= 0 && this.played(this.armed) ? { track: this.armed, input: this.downmix(inputs[0], frames) } : undefined;
       this.blockBeat = abs0; this.blockBpf = bpf;
-      this.amps.mix(this.deck, this.buf, frames, pos, this.seq.bpm, this.seq.loopBeats, (t) => !this.muted[t], this.master, playing, hear, taps, this.remotes.size ? this.remoteIn : undefined, this.duck);
+      this.toPage = outputs[1];
+      if (this.toPage) for (const ch of this.toPage) ch.fill(0);
+      this.amps.mix(this.deck, this.buf, frames, pos, this.seq.bpm, this.seq.loopBeats, (t) => !this.muted[t], this.master, playing, hear, taps, this.remotes.size ? this.remoteIn : undefined, this.duck, this.rest);
       this.mixRemote(frames, abs0, bpf);
       this.tap = inputs[2]?.length ? inputs[2] : null;
       this.heard.fill(0, 0, frames);
       this.mixDesk(frames);
       if (this.plugins.any) this.mixPlugins(frames, abs0, bpf);
-      if (this.inserts.size) this.sendInserts(outputs[1], this.taps, frames);
       this.mixReturns(inputs[4], frames);
       if (this.webOut.size) this.sendWeb(inputs[3], frames, abs0, bpf);
       if (this.sending) this.sendSlices(inputs[0], frames, abs0, bpf);
@@ -593,13 +589,16 @@ class FmProcessor extends AudioWorkletProcessor {
     const heard = outputs[2]?.[0];
     if (heard) heard.set(this.heard.subarray(0, frames));
     this.frames += frames;
+    // whole milliseconds, but summed over a report they average out (as the amp's own thread counts them)
+    this.busyMs += Date.now() - t0;
     this.sinceReport += frames / sampleRate;
     if (this.sinceReport >= REPORT_EVERY) {
-      this.sinceReport = 0;
+      const load = this.busyMs / (this.sinceReport * 1000);
+      this.sinceReport = 0; this.busyMs = 0;
       this.engine.meter(this.meter);
       this.port.postMessage({
         t: "tick", pos: this.seq.pos, abs: this.seq.abs, synced: this.seq.synced, late: [...this.remotes.values()].reduce((n, r) => n + r.line.late, 0), playing: this.seq.playing, countIn: this.seq.countIn,
-        peakL: this.meter[0], peakR: this.meter[1], minGain: this.meter[2], nans: this.meter[3], ampMisses: this.amps.misses, pluginMisses: this.plugins.misses,
+        peakL: this.meter[0], peakR: this.meter[1], minGain: this.meter[2], nans: this.meter[3], ampMisses: this.amps.misses, load, pluginMisses: this.plugins.misses,
         ...(this.metering ? { tracks: Array.from(this.trackPeaks) } : {}),
       });
       if (this.metering) this.trackPeaks.fill(0);

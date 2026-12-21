@@ -83,14 +83,14 @@ test.skipIf(!hasChrome)("an event's room: two guests see each other and the perf
   await waitFor(performer.tab, "a hand on the social symbol", `!document.querySelector("#social-open .social-hand").hidden`, 30_000);
   await performer.page(`(qjam.social(true), document.querySelector('#social .social-here button[aria-label^="Yes"]').click(), 1)`);
   await other.until("let to play", "qjam.state().grants.may.play");
-  await lighting.page("qjam.social(true)");
-  expect(await lighting.page<boolean>(`document.querySelector("#social .social-say input").disabled`)).toBe(false);
+  await lighting.page("qjam.chat(true)");
+  expect(await lighting.page<boolean>(`document.querySelector("#chat input").disabled`)).toBe(false);
 
   // listen only: that same row's switch takes speaking away too
   await press("Listen only");
   await lighting.until("listen only", "!qjam.state().grants.may.speak && !qjam.state().grants.may.lights");
-  // and with no Speak grant the panel's chat box is off
-  await lighting.until("the chat box off", `document.querySelector("#social .social-say input").disabled`);
+  // and with no Speak grant the chat's field is off
+  await lighting.until("the chat's field off", `document.querySelector("#chat input").disabled`);
 
   await shell.stop();
   eqosys.stop(true);

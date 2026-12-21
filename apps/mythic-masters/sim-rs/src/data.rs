@@ -100,6 +100,8 @@ pub enum Archetype {
 pub struct Body {
     pub mass: f64,
     pub radius: f64,
+    pub front: f64,
+    pub hurt: f64,
     pub height: f64,
     pub top_speed: f64,
     pub accel: f64,
@@ -113,7 +115,9 @@ pub struct Body {
     pub hp: f64,
     pub armour: f64,
     pub dash_cost: f64,
+    pub pace: f64,
     pub dodge: f64,
+    pub getup: f64,
 }
 
 #[derive(Clone, Debug)]
@@ -254,6 +258,8 @@ fn creature_of(v: &Json) -> Result<Creature, String> {
     let body = Body {
         mass: b.field("mass")?,
         radius: b.field("radius")?,
+        front: b.field("front")?,
+        hurt: b.field("hurt")?,
         height: b.field("height")?,
         top_speed: b.field("topSpeed")?,
         accel: b.field("accel")?,
@@ -267,7 +273,9 @@ fn creature_of(v: &Json) -> Result<Creature, String> {
         hp: b.field("hp")?,
         armour: b.field("armour")?,
         dash_cost: b.field("dashCost")?,
+        pace: b.field("pace")?,
         dodge: b.field("dodge")?,
+        getup: b.field("getup")?,
     };
     let ms = v.get("moves")?.arr()?;
     if ms.len() != 6 {

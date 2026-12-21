@@ -1,0 +1,156 @@
+{
+  "region": "great-north-woods",
+  "title": "Do not look round",
+  "open": "Lumberjacks go missing between the cookhouse and the bunkhouse. The one thing they agree on is that nobody has seen what does it.",
+  "answers": {
+    "what": [
+      {
+        "id": "hide",
+        "text": "A thing as thin as a pole that is always behind you"
+      },
+      {
+        "id": "bear",
+        "text": "A black bear that learned the dinner bell"
+      },
+      {
+        "id": "debts",
+        "text": "Nothing: the men owe money and run"
+      }
+    ],
+    "when": [
+      {
+        "id": "walk",
+        "text": "Late, when one man walks home alone"
+      },
+      {
+        "id": "dawn",
+        "text": "At first light, before the whistle"
+      },
+      {
+        "id": "blizzard",
+        "text": "Only when it snows sideways"
+      }
+    ],
+    "where": [
+      {
+        "id": "deep",
+        "text": "The standing pines nobody ever cut",
+        "k": 11
+      },
+      {
+        "id": "camp",
+        "text": "Under the old logging camp",
+        "k": 2
+      },
+      {
+        "id": "katahdin",
+        "text": "High on Katahdin, over the treeline",
+        "k": 8
+      }
+    ]
+  },
+  "truth": {
+    "what": "hide",
+    "when": "walk",
+    "where": "deep"
+  },
+  "hour": 22,
+  "clues": [
+    {
+      "id": "bear",
+      "at": "town:3:1:cook",
+      "who": "Camp cook",
+      "line": "Bear. I ring the bell, the bear comes. I have started ringing it quieter.",
+      "says": "bear",
+      "note": "The bear has manners, at least."
+    },
+    {
+      "id": "scale",
+      "at": "trail:3:2",
+      "time": "day",
+      "who": "Boot tracks in old mud",
+      "line": "One man, walking. Behind his tracks, a second set, narrow as a broom handle. Where he stopped and turned round, they stop too, exactly behind the tree he passed.",
+      "says": "hide",
+      "strikes": [
+        "bear"
+      ],
+      "note": "Do not turn round. I am only saying it because I have to live in your bag."
+    },
+    {
+      "id": "under",
+      "at": "town:3:1:manager",
+      "who": "Bunkhouse boss",
+      "line": "It's under the camp. You can hear it scratching.",
+      "says": "camp",
+      "note": "That is mice. That is so many mice."
+    },
+    {
+      "id": "floor",
+      "at": "city:3:kid",
+      "or": "town:3:1:witness",
+      "time": "day",
+      "who": "Someone small enough to fit",
+      "line": "I went under the bunkhouse on my belly. All the way. It's mice and a boot. I kept the boot.",
+      "strikes": [
+        "camp"
+      ],
+      "note": "The bravest person in this county, and they are nine."
+    },
+    {
+      "id": "ledger",
+      "at": "city:3:editor",
+      "or": "town:3:6:clerk",
+      "who": "Someone who kept the camp accounts",
+      "line": "I have the pay books. Eleven men gone and the company owed every one of them. Nobody runs away from money.",
+      "strikes": [
+        "debts"
+      ],
+      "note": "An honest ledger. I need a moment."
+    },
+    {
+      "id": "peak",
+      "at": "trail:3:8",
+      "who": "A note in a summit tin",
+      "line": "Four of us sat up on the top all night to see it. There is nothing to hide behind up here. We think that is the point.",
+      "says": "deep",
+      "strikes": [
+        "katahdin"
+      ],
+      "note": "Four clever people. Note how they are alive."
+    },
+    {
+      "id": "whistle",
+      "at": "town:3:6:cook",
+      "or": "city:3:barkeep",
+      "time": "night",
+      "who": "Camp cook",
+      "line": "Everybody who's gone was gone before midnight. By first light the ones who were going to make it have made it.",
+      "says": "walk",
+      "strikes": [
+        "dawn"
+      ],
+      "note": "So hurry up or sit down. Do not dawdle in between."
+    },
+    {
+      "id": "snow",
+      "at": "cave:3",
+      "who": "A trapper on the tape",
+      "line": "Bad snow, I was safe as a church mouse. It can't stand behind you in a blizzard. There's no behind. It's the clear nights I hum.",
+      "says": "hide",
+      "strikes": [
+        "blizzard"
+      ],
+      "note": "He hums. Learn a song."
+    }
+  ],
+  "solved": "Thin as a pole, always behind, and it takes the ones who walk alone before midnight. It keeps to the pines nobody cut. Walk in a line and count each other. Out loud.",
+  "thread": "It has been hiding behind people for two hundred years, and now three witnesses say they saw it from the front. It was not hunting them. It had put them between itself and the lake.",
+  "day": [
+    "You do not know {missing}. Go and ask. I will watch behind you. That is a joke. Nobody can.",
+    "They will tell you about {missing} if you buy the coffee. The coffee is bad. Buy it."
+  ],
+  "dusk": [
+    "Dark. You do not know {missing}. Do not look round. There is nothing there. That is how it works.",
+    "I count your footsteps at night, you know. So do not add any, and find out {missing}."
+  ]
+}
