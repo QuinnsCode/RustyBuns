@@ -556,12 +556,6 @@ function rollFilm(id: string, part: Part): boolean {
   filmsSeen.add(id, part);
   return true;
 }
-/** Points the page's drawing at the arena and its camera, or at a film's set and its own; the answer draws it. */
-function onStage(set: THREE.Scene | null) {
-  const s = set ?? scene, c = set ? films.camera : camera, pass = composer?.passes[0];
-  if (pass instanceof RenderPass) { pass.scene = s; pass.camera = c; }
-  return () => { if (composer) composer.render(); else renderer.render(s, c); };
-}
 let poke = false; // a key or a tap this frame, to cut a scene short
 let skipped: CutScene | null = null; // the scene a key cut short, while it fades out on real time (frame)
 let pending: { m: Match; bound: boolean } | null = null; // a fight over, its result waiting on a freeze frame
@@ -2678,9 +2672,9 @@ function frameShot(shot: Stage["shot"]) {
 }
 /** Tape 1's sets (src/saucer.ts): the saucer's room and the pines, drawn in the world's place while the scene plays. */
 const tape = opening3d({ renderer, env: () => scene.environment, still: () => matchMedia("(prefers-reduced-motion: reduce)").matches, tier: () => drawn, warm: (s, c) => compileFor(s, c, s) });
-/** Points the page's drawing at the world and its camera, or at a set and its own; the answer draws it. */
-function onStage(set: boolean) {
-  const s = set ? tape.scene : scene, c = set ? tape.camera : camera, pass = composer?.passes[0];
+/** Points the page's drawing at the world and its camera, or at a set and its own (tape 1's, or a mythic's film); the answer draws it. */
+function onStage(set: { scene: THREE.Scene; camera: THREE.PerspectiveCamera } | null) {
+  const { scene: s, camera: c } = set ?? { scene, camera }, pass = composer?.passes[0];
   if (pass instanceof RenderPass) { pass.scene = s; pass.camera = c; }
   return () => { if (composer) composer.render(); else renderer.render(s, c); };
 }
@@ -2876,13 +2870,13 @@ function frame(now: number) {
   drown.update(director.stage);
   filmNoise.update(director.paused ? null : director.stage.film);
   if (world.shown && journey) { const g = REGIONS[world.pose().region - 1]; if (g?.tier === "playable" && cleared(journey, g.n) >= SECTIONS - 1) { const id = mythicOf(g).id; if (filmed(id)) void films.want(id); } }
-  const set = films.step(director.stage.film, dt, camera.aspect), draws = onStage(set);
+  const reel = films.step(director.stage.film, dt, camera.aspect);
   const wild = world.ambient();
   wilds.update(wild, dt);
   tune.tick(cueNow(wild.night), nearTheEnd(), paused || !!director.stage.film);
   const rim = arena?.getObjectByName("rim");
   if (rim && duelLook?.kind !== "duel") rim.position.set(-camera.position.x, Math.max(6, camera.position.y * 0.6 + 6), -camera.position.z); // behind what you see, edging it
-  const st = director.stage, set = DRAW && tape.step(st.pov, st.seat, st.saucer?.beam ?? 0, dt), draws = onStage(set);
+  const st = director.stage, set = reel ? { scene: reel, camera: films.camera } : DRAW && tape.step(st.pov, st.seat, st.saucer?.beam ?? 0, dt) ? tape : null, draws = onStage(set);
   // the world's ground was coloured for a straight render; filmic lifts its midtones, so it walks a stop darker
   renderer.toneMappingExposure = (world.shown && !set ? 0.62 : 1) * looks.brightness; // Settings > Display > Scene brightness
   // what glows is what is brighter than the screen can show, so the bar moves with the exposure: a fixed one made plain sunlit sand glow and hid you in it
