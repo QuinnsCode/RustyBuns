@@ -6,14 +6,13 @@ import { REGIONS } from "../src/regions.ts";
 import { arenaOf } from "../src/world/world.ts";
 import { chromePath, launchChrome, load, openTab, startVite, waitFor } from "./chrome-kit.ts";
 
-// slow: vite serves the game cold, then about 200 m of dungeon is walked in real time in headless Chrome
-setDefaultTimeout(240_000);
+setDefaultTimeout(240_000); // slow: vite serves the game cold, then about 200 m of dungeon is walked in real time in headless Chrome
 
 /** Runs in the page: holds the keys and turns toward one spot after another, by the dungeon's own shortest way (`state().lock.way`). */
 const WALK = `(async () => {
   const w = mythicMasters.world, key = (type, code) => window.dispatchEvent(new KeyboardEvent(type, { code, key: code, bubbles: true }));
-  const nap = (ms) => new Promise((r) => setTimeout(r, ms)), end = Date.now() + 170000, used = [];
-  const go = async (p, near) => { for (;;) { const s = w.state()?.lock; if (!s || Date.now() > end) return false; if (Math.hypot(p.x - s.x, p.z - s.z) < near) return true; w.faceLock(p.x, p.z); await nap(16); } };
+  const frame = () => new Promise(requestAnimationFrame), end = Date.now() + 170000, used = [];
+  const go = async (p, near) => { for (;;) { const s = w.state()?.lock; if (!s || Date.now() > end) return false; if (Math.hypot(p.x - s.x, p.z - s.z) < near) return true; w.faceLock(p.x, p.z); await frame(); } };
   key("keydown", "ShiftLeft"); key("keydown", "KeyW");
   try {
     for (;;) {
@@ -33,7 +32,7 @@ const APPROACH = `(async () => {
   const w = mythicMasters.world, a = ${JSON.stringify(arenaOf(REGIONS[0]!))}, key = (type) => window.dispatchEvent(new KeyboardEvent(type, { code: "KeyW", key: "w", bubbles: true }));
   w.peace(true); w.teleport(a.x + 9.5, a.z); mythicMasters.director.cut();
   key("keydown");
-  for (let i = 0; i < 1500 && w.state() && !w.state().lock && !mythicMasters.journey.trip(); i++) { w.face(a.x, a.z); if (i % 20 === 0) mythicMasters.director.cut(); await new Promise((r) => setTimeout(r, 16)); }
+  for (let i = 0; i < 1500 && w.state() && !w.state().lock && !mythicMasters.journey.trip(); i++) { w.face(a.x, a.z); if (i % 20 === 0) mythicMasters.director.cut(); await new Promise(requestAnimationFrame); }
   key("keyup");
   return { lock: w.state()?.lock?.n ?? null, foe: mythicMasters.journey.trip()?.foe.id ?? null };
 })()`;
