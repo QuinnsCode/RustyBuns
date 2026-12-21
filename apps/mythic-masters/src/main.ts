@@ -22,7 +22,7 @@ import { DETAILS, useBaked, type Detail } from "./baked.ts";
 import { bot, type Bot } from "./bot.ts";
 import { DEFAULT_FEEL, FEELS, temper } from "./opener.ts";
 import { DEFAULT_GAP, GAP_TAKES, gapLine, gapTag } from "./gap.ts";
-import { cryptidLines, next as nextStep, recap, usesOf } from "./next.ts";
+import { frontier, cryptidLines, next as nextStep, recap, usesOf } from "./next.ts";
 import { DEFAULT_INK, INK_TAKES, inkFirst, inkLine, type InkSay } from "./ink.ts";
 import { coopTeams, mountVersus } from "./versus.ts";
 import { coopCode, duelCode, mintDuel, sum } from "./net/duel.ts";
@@ -925,8 +925,14 @@ function enterWorld() {
 /** Back to a saved journey: into the world, and the Book recaps it on its scrap while you walk (src/next.ts, #7208). */
 function comeBack() {
   enterWorld();
+  // The world opens in region 1: go on to the region the recap names, at your next stone there (#8259).
+  const at = journey ? frontier(journey).n : undefined;
+  if (at !== undefined && world.pose().region !== at) world.travel(at);
   if (journey) world.note(recap(journey).map((l) => `<p class="demand">${hand(l, false)}</p>`).join(""), RECAP_MS);
+  recapUntil = performance.now() + RECAP_MS;
 }
+/** Until when the recap is up: the Book doesn't talk over its own note. */
+let recapUntil = 0;
 /** How long the Book's recap stays up: long enough to read three lines. */
 const RECAP_MS = 9000;
 
@@ -2403,7 +2409,7 @@ let strode: { x: number; z: number } | null = null;
 function chatterFrame(dt: number) {
   const fighting = !!m && !m.over && !world.shown;
   const hold: Hold | null = fighting ? "fight" : versusOn || params.has("duel") || !world.shown ? "menu"
-    : !cineEl.hidden || director.holding || world.hunted ? "beat" : paused || journalOpen || !!talking || !!sheet || !!camp ? "menu" : world.foe() < 40 ? "foe" : null;
+    : !cineEl.hidden || director.holding || world.hunted || performance.now() < recapUntil ? "beat" : paused || journalOpen || !!talking || !!sheet || !!camp ? "menu" : world.foe() < 40 ? "foe" : null;
   let walked = 0;
   if (world.shown) { const p = world.pose(); if (strode) walked = Math.min(5, Math.hypot(p.x - strode.x, p.z - strode.z)) / STRIDE; strode = { x: p.x, z: p.z }; } else strode = null;
   if (hold && hold !== "foe") voice.hush();

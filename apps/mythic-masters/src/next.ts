@@ -19,7 +19,7 @@ const travels = (ids: readonly string[]) => new Set(ids.flatMap((id) => travelOf
 
 /** The trail you are on: the first region along the road that is open, crossable with this line-up and not walked to its
  *  end. A region shut by a gate the line-up can't cross is `gate` (the first such), when nothing nearer is left. */
-function frontier(j: Journey): { n?: number; gate?: { n: number; needs: Travel } } {
+export function frontier(j: Journey): { n?: number; gate?: { n: number; needs: Travel } } {
   const beaten = new Set(TRAIL_REGIONS.filter((g) => cleared(j, g.n) >= SECTIONS).map((g) => g.n)), open = reach(beaten);
   const can = travels(j.party.map((m) => m.id));
   let gate: { n: number; needs: Travel } | undefined;

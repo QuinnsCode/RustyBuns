@@ -489,5 +489,5 @@ body:has(.bleed:not([hidden])) .world-hud .toast { top: 52%; }
 /* On the trail, on a wide screen, the guide stands in the left margin under where you are, not over your own back. */
 @media (min-width: 900px) { .eq-coach.mm-guide:not(.in-fight) { top: 176px; left: 12px; right: auto; translate: none; transform: none; margin: 0; width: min(330px, 30vw); } }
 /* a message in the world while that card is up: in the space beside it, or under it where the card is across the top (#8259) */
-body:has(.mm-guide:not([hidden], .in-fight)) .world-hud:not(.delving) .toast { top: 52%; }
+body:has(.mm-guide:not([hidden], .in-fight)) .world-hud:not(.delving) .toast { top: 62%; }
 @media (min-width: 900px) { body:has(.mm-guide:not([hidden], .in-fight)) .world-hud:not(.delving) .toast { top: 30%; left: calc(50% + 177px); max-width: calc(100% - 390px); } }
