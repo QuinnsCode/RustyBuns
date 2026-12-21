@@ -36,11 +36,15 @@ describe("move effects", () => {
     expect(r.live()).toBeLessThanOrEqual(2); // only the two auras stay
   });
 
-  test("a fight where only the foe swung is cleared for the next one (#8259: Rematch and Run back did nothing)", () => {
+  test("a fight where only the foe swung, or only the foe guarded, is cleared for the next one (#8259: Rematch and Run back did nothing)", () => {
     const r = rig(creature("squonk"), creature("hodag"));
     for (let t = 0; t < 10; t++) r.tick([IDLE, hold({ heavy: true })]);
     expect(r.m.f[1].act?.move.slot).toBe("heavy");
     expect(() => r.fx.clear()).not.toThrow();
+    const g = rig(creature("squonk"), creature("hodag"));
+    for (let t = 0; t < 10; t++) g.tick([IDLE, hold({ guard: true })]);
+    expect(g.m.f[1].state).toBe("guard");
+    expect(() => g.fx.clear()).not.toThrow();
   });
 
   test("a long fight pools its particles: the scene stops growing", () => {
