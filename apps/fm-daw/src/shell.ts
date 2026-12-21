@@ -14,6 +14,7 @@ import { APP, EQOSYS, SIGN_IN_FROM } from "./account.ts";
 import { SKIN } from "./guest-list.ts";
 import { DOOR } from "./paths.ts";
 import { mountSoundCard } from "./sound-card-panel.ts";
+import { markVisit } from "./visits.ts";
 import { mountYou, type You } from "./you-menu.ts";
 
 export const SLOTS = ["name", "search", "tools", "sound", "settings", "account", "faces"] as const;
@@ -58,6 +59,7 @@ type SignIn = Pick<ReturnType<typeof eqosys>, "login" | "fresh" | "ready" | "acc
  * sign-in passes it as `eq`, so the page has one.
  */
 export function mountShell(o: { name?: string; search?: string; slim?: boolean; see?: boolean; into?: HTMLElement; account?: false; eq?: SignIn; menu?: { word: string; room: string; keys?: () => void } } = {}): Shell {
+  markVisit(location.pathname);
   const words = o.search ?? "Search Qollab Studio";
   const bar = document.createElement("header");
   bar.className = `qs-shell${o.see ? " see" : ""}${o.slim ? " slim" : ""}${o.menu ? " has-menu" : ""}`;

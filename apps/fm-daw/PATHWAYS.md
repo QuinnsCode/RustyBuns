@@ -7,9 +7,9 @@ like the real one. Three words split it, and every task names the problem it sho
   checked on the real gear as you go. LEARN and Sound Guy Simulator (`apps/load-in`) are one thing with two
   storylines: the same gear, models and step checker (`packages/gear` `steps.ts`), told as lessons here and as a
   career from the garage to the arena there. A speaker, amp or rig model built in Qollab Studio is one the game uses.
-- **STUDIO** is everything before an event (#6527): the Event Planner, QDAW, Q Instruments, Q Amps, Q Builder, Speakers,
+- **STUDIO** is everything before an event (#6527): Stage Builder, QDAW, Q2Decks, Amps & Pedals, Circuit Lab, Speakers,
   and **Playground**, your own sesh that friends drop in on from the link (the jam lobby).
-- **EVENT** is the live show and the place it happens, for guests, hosts and performers: **The Event**, a planned party
+- **EVENT** is the live show and the place it happens, for guests, hosts and performers: **Live Show**, a planned party
   taken live with its guest list and a listen link for the crowd.
 
 Every app starts on the front door, `/door.html` (`src/paths.ts`, `src/front.ts`). The Door column is where its card lands.
@@ -17,22 +17,22 @@ Every app starts on the front door, `/door.html` (`src/paths.ts`, `src/front.ts`
 | Lane | App | The real problem | Who | Door | Works end to end today? |
 |---|---|---|---|---|---|
 | LEARN | [Learn the setup](#1-learn-learn-the-setup) | Nobody teaches cabling, gain staging or a PA unless a tech stands next to you; breaking real gear is a dear way to learn | beginners, students, teachers | `/studio.html`, the gear room; the studio's `?` card | Yes: an 18-lesson course from zero, done marks on the door, a printable plan for teachers |
-| STUDIO | [Event Planner](#5-studio-event-planner) | Crews guess whether the rig covers the room or the field and whether the power holds, and find out on the night | sound engineers, venues, festival and wedding crews | `/rooms.html`, the studio builder | Yes indoors and out: coverage, delay, power, gear list; out of doors over the night's air, the ground and banks on the field. No wind, forecast or captured terrain yet |
+| STUDIO | [Stage Builder](#5-studio-stage-builder) | Crews guess whether the rig covers the room or the field and whether the power holds, and find out on the night | sound engineers, venues, festival and wedding crews | `/rooms.html`, the studio builder | Yes indoors and out: coverage, delay, power, gear list; out of doors over the night's air, the ground and banks on the field. No wind, forecast or captured terrain yet |
 | STUDIO | [QDAW](#2-studio-qdaw) | A music maker in the browser is a toy, or an install and an account first | bedroom producers | `/`, the desk with the demo beat | Yes, one loop at a time (no song mode yet) |
-| STUDIO | [Q Instruments](#4-studio-q-instruments) | Synths, classic keys and decks cost a lot and you can't try them first | players, synth-curious, DJs | `/decks.html`, the decks; the sound wall in the gear room | Yes: decks into the room, to a file, to any stream app, a listen link |
-| STUDIO | [Q Amps](#6-studio-q-amps-and-q-builder) | Amp sims are black boxes: you can't see why a pedal sounds the way it does | guitarists, speaker DIYers | `/amp.html`, Q Amp; `/speakers.html` | Yes: an amp and pedals solved as circuits; speaker boxes from the makers' drawings |
-| STUDIO | [Q Builder](#6-studio-q-amps-and-q-builder) | A DIY kit is a parts list with no feedback: it hums and you can't tell which part did it | pedal and synth DIYers, EE students | `/amp.html`, B on a pedal (its board and build sheet) | Mostly: change parts, add, remove or rewire parts, scope a net, remake and retest, see the board drawn from its Gerbers, print it, download the Gerbers or the kit; a new layout for a changed circuit is still routed in the repo |
-| STUDIO | [Playground](#3-event-the-event) | Playing together means a video call, not a place | the band, friends in other cities | `/jam.html`, the lobby (sign in, make a room) | Yes indoors: invite link, guest list, the room's PA from where you stand |
-| EVENT | [The Event](#3-event-the-event) | A plan is a drawing until someone stands in it; a far-away crowd gets a flat stream | the client, the crowd | `/rooms.html#party`, the Event Planner's Party panel (Open as event) | Yes: the plan live on its stacks, its guest list and a listen link |
+| STUDIO | [Q2Decks](#4-studio-q2decks) | Synths, classic keys and decks cost a lot and you can't try them first | players, synth-curious, DJs | `/decks.html`, the decks; the sound wall in the gear room | Yes: decks into the room, to a file, to any stream app, a listen link |
+| STUDIO | [Amps & Pedals](#6-studio-amps--pedals-and-circuit-lab) | Amp sims are black boxes: you can't see why a pedal sounds the way it does | guitarists, speaker DIYers | `/amp.html`, Q Amp; `/speakers.html` | Yes: an amp and pedals solved as circuits; speaker boxes from the makers' drawings |
+| STUDIO | [Circuit Lab](#6-studio-amps--pedals-and-circuit-lab) | A DIY kit is a parts list with no feedback: it hums and you can't tell which part did it | pedal and synth DIYers, EE students | `/amp.html`, B on a pedal (its board and build sheet) | Mostly: change parts, add, remove or rewire parts, scope a net, remake and retest, see the board drawn from its Gerbers, print it, download the Gerbers or the kit; a new layout for a changed circuit is still routed in the repo |
+| STUDIO | [Playground](#3-event-live-show) | Playing together means a video call, not a place | the band, friends in other cities | `/jam.html`, the lobby (sign in, make a room) | Yes indoors: invite link, guest list, the room's PA from where you stand |
+| EVENT | [Live Show](#3-event-live-show) | A plan is a drawing until someone stands in it; a far-away crowd gets a flat stream | the client, the crowd | `/rooms.html#party`, Stage Builder's Party panel (Open as event) | Yes: the plan live on its stacks, its guest list and a listen link |
 
 All of them share one account (eqosys), one saved project (the sesh's world) and one gear catalogue, so a person can
-move from one sector to the next without starting over: the pedal built in Q Builder is a pedal on Q Amp's floor, the
-track recorded through it plays at The Event, and the rig planned in the Event Planner is the PA it plays through.
+move from one sector to the next without starting over: the pedal built in Circuit Lab is a pedal on Q Amp's floor, the
+track recorded through it plays at Live Show, and the rig planned in Stage Builder is the PA it plays through.
 
 **The build order** (visual plan: https://claude.ai/artifact/EvSXowEP4iSpRvfjL5zEs5): 0. this regroup;
-1. the Event Planner outdoors, sound that travels the way it does in the weather and over the ground
+1. Stage Builder outdoors, sound that travels the way it does in the weather and over the ground
    ([below](#out-of-doors-the-air-the-ground-and-the-land)); 2. the landing page, which shows that off;
-3. The Event opened straight from a plan; 4. Q Builder's loop (scope a net, remake it in tscircuit, retest: `/builder.html`, #6021);
+3. Live Show opened straight from a plan; 4. Circuit Lab's loop (scope a net, remake it in tscircuit, retest: `/builder.html`, #6021);
 5. a lesson in every sector, and QDAW's song mode.
 
 ## 1. LEARN: Learn the setup
@@ -53,15 +53,15 @@ track recorded through it plays at The Event, and the rig planned in the Event P
 - A class card for the teacher (**L**, `src/studio/class.ts`, [#6087](https://github.com/QuinnsCode/RustyBuns/issues/6087)): everyone in the studio, the lesson each is in, a dot per step done, the step they are on and what is in their way, live. Whoever is stuck comes first. A class is the people in one room: the teacher sends the room's link, and nobody needs an account beyond what the studio already asks.
 - A fifth, "Run an amp rack: power apart from audio" ([#6030](https://github.com/QuinnsCode/RustyBuns/issues/6030)): a power distro, a mixer, a rolling amp rack and two passive 15" tops. Mains go on cables of their own: a cord from the distro into the rack's blue powerCON and the mixer's IEC, and a box whose cord isn't in stays dark with its switch up. The mixer's outs into the amp's XLR inputs, a speakON from each amp channel to a speaker. Then keep the mains off the signal: carry the mixer out front and its cord from the distro lies along its XLRs, so the step asks you to move the distro until the cords leave them at an angle. Power on mixer first, amp last, or it thumps. Every jack in the PA kits now has its real socket from `@rustybuns/util/connectors`, and a cable only goes between sockets that carry the same thing: an XLR out into a speakON, or an amp's speaker line into a powered speaker's combo, is refused in the connector list's words.
 - "Two subs on one amp channel" ([#7425](https://github.com/QuinnsCode/RustyBuns/issues/7425), `/jam.html?lesson=subs`): Learn's wire-a-stack, on the room's own patch. An amp rack and two triple 21" subs (8/3 Ω, a speakON in and a speakON link each) land on the floor. Link both on amp out 1 and the step under it reads the patch checker's own warning (`@rustybuns/gear` `low-load`: 1.33 Ω, under the amp's 2 Ω floor); then move the second sub to out 2. Wiring one sub a channel before ever linking them sends you back to link them first, so the warning is read. Learn's wire-a-stack check links here as its second check (`check.then`).
-- A lesson on a STUDIO app's own page ([#6085](https://github.com/QuinnsCode/RustyBuns/issues/6085)), started from the round cap button at its bottom left or `?lesson=<id>`, on the same checker and card (`src/studio/page-lesson.ts`, `lesson-card.ts`): the Event Planner's "Plan the PA for a field" (`/rooms.html?lesson=plan`, `src/studio/plan-lesson.ts`: two stacks 10 m or more apart either side of the front, aimed at the middle, a generator that holds the rig, the gear list) and Q Amps' "A clean amp, a drive, an echo" (`/amp.html?lesson=amp`, `src/amp/lesson.ts`: Gain down, Q Drive in front at a low Drive, Q Tape in the amp's loop), and Q Builder's "Swap one part and hear why" ([#6173](https://github.com/QuinnsCode/RustyBuns/issues/6173), `/amp.html?lesson=build`, `src/amp/build-lesson.ts`: Q Drive on with its board open, its clipping diodes D1 and D2 swapped for germanium, then LEDs, each read off the solved circuit as the volts it peaks at against silicon's, and a capacitor or resistor swapped by mistake told what it does instead). The cap button on `/amp.html` lists both of its lessons. QDAW's and Q Instruments' wait in [#6171](https://github.com/QuinnsCode/RustyBuns/issues/6171) and [#6172](https://github.com/QuinnsCode/RustyBuns/issues/6172). The journeys are `test/sector-lessons.test.ts` and `test/pa-lesson.test.ts`.
-- **Four of them in the gear room, past the basics** (`/studio.html?lesson=split`, `loop`, `wall`, `sheet`; `RIG_LESSONS` in `src/studio/lessons.ts`): two pedals side by side on Q Split, blended toward B; a drive in front and Q Tape in the amp's effects loop, its Mix under the notes; the sound wall played (Q Steps' CV into Q Saw's V/Oct, its Gate into Q Swell, Q Swell into Q Level's CV, Q Wobble into Q Filter's CV); and a pedal's build sheet read (its board, parts list and Gerbers) and its kit downloaded, which is how a board is ordered. The start card's Lesson section lists every gear room lesson with its own Start. Not in the 13-lesson course yet. A PT2399 echo pedal to build and a lesson on scoping a net in Q Builder wait for gear the gear room doesn't have.
+- A lesson on a STUDIO app's own page ([#6085](https://github.com/QuinnsCode/RustyBuns/issues/6085)), started from the round cap button at its bottom left or `?lesson=<id>`, on the same checker and card (`src/studio/page-lesson.ts`, `lesson-card.ts`): Stage Builder's "Plan the PA for a field" (`/rooms.html?lesson=plan`, `src/studio/plan-lesson.ts`: two stacks 10 m or more apart either side of the front, aimed at the middle, a generator that holds the rig, the gear list) and Amps & Pedals' "A clean amp, a drive, an echo" (`/amp.html?lesson=amp`, `src/amp/lesson.ts`: Gain down, Q Drive in front at a low Drive, Q Tape in the amp's loop), and Circuit Lab's "Swap one part and hear why" ([#6173](https://github.com/QuinnsCode/RustyBuns/issues/6173), `/amp.html?lesson=build`, `src/amp/build-lesson.ts`: Q Drive on with its board open, its clipping diodes D1 and D2 swapped for germanium, then LEDs, each read off the solved circuit as the volts it peaks at against silicon's, and a capacitor or resistor swapped by mistake told what it does instead). The cap button on `/amp.html` lists both of its lessons. QDAW's and Q2Decks' wait in [#6171](https://github.com/QuinnsCode/RustyBuns/issues/6171) and [#6172](https://github.com/QuinnsCode/RustyBuns/issues/6172). The journeys are `test/sector-lessons.test.ts` and `test/pa-lesson.test.ts`.
+- **Four of them in the gear room, past the basics** (`/studio.html?lesson=split`, `loop`, `wall`, `sheet`; `RIG_LESSONS` in `src/studio/lessons.ts`): two pedals side by side on Q Split, blended toward B; a drive in front and Q Tape in the amp's effects loop, its Mix under the notes; the sound wall played (Q Steps' CV into Q Saw's V/Oct, its Gate into Q Swell, Q Swell into Q Level's CV, Q Wobble into Q Filter's CV); and a pedal's build sheet read (its board, parts list and Gerbers) and its kit downloaded, which is how a board is ordered. The start card's Lesson section lists every gear room lesson with its own Start. Not in the 13-lesson course yet. A PT2399 echo pedal to build and a lesson on scoping a net in Circuit Lab wait for gear the gear room doesn't have.
 - **Lesson mode, plain to see:** while any lesson is on (the gear room, the jam room's, or a tool page's), a teal frame runs round the whole view and a small tab on it reads "Lesson: <name> · Step n of m" with **Leave** (`src/studio/lesson-frame.ts`, hung on the lesson card, so every lesson page has it). Done or left, both go and it is the open studio again. The frame takes no clicks; the tab stands on the bottom edge, between the front door link and Cmd+K, off the tools' own top bars. `test/first-lesson-journey.test.ts` checks it on at the start and gone after Leave.
 - The studio's "What you can do here" card (`?`, `src/studio/help.ts`) and the key strip: what each key does where you stand.
 - The studio builder's Why line and ring time per seat (`/rooms.html`): change a wall's material and hear and see the room change.
 - QDAW's lesson, "Make a beat" ([#6171](https://github.com/QuinnsCode/RustyBuns/issues/6171)), on the desk (`/?lesson=beat`, or the cap button at the bottom left; `src/beat-lesson.ts`): starting it empties the groove's Kick, Snare and Hat rows (one undo puts them back), then a kick on every beat, a snare on 2 and 4, hats on every "and", and play it. Each step reads the project's own drum rows as the grid lights them, and says why when a hit is missing or the snare lands on 1 and 3 with the kick. The journey is `test/qdaw-lesson.test.ts`.
 - **Lessons that point:** every lesson's next step is shown, not just said (`src/studio/lesson-guide.ts`): the 3D rooms fly the view to the gear, light it and dot the cable's path; the tools' pages scroll to the control and ring it. Show me goes again, a wrong move shows its why by the target, and reduced motion cuts.
 - The sound wall's build sheets explain each module in plain words (`B` in the gear room, [WALL.md](WALL.md)).
-- Q Instruments' lesson, "Mix one track into the next" ([#6172](https://github.com/QuinnsCode/RustyBuns/issues/6172), `/decks.html?lesson=mix` or the round cap button at the bottom left, `src/dj/lesson.ts`): a track on each deck, play A, match B's tempo to A's, start B on A's beat in the headphones, cross the fader over. Each step reads the decks' own tempo, beat grid, cue and crossfader, so the card says why when B runs at another tempo (how many seconds it takes to slip a beat), starts where the room can hear it, or lands so many ms off A's kick. The journey is `test/decks-lesson.test.ts`.
+- Q2Decks' lesson, "Mix one track into the next" ([#6172](https://github.com/QuinnsCode/RustyBuns/issues/6172), `/decks.html?lesson=mix` or the round cap button at the bottom left, `src/dj/lesson.ts`): a track on each deck, play A, match B's tempo to A's, start B on A's beat in the headphones, cross the fader over. Each step reads the decks' own tempo, beat grid, cue and crossfader, so the card says why when B runs at another tempo (how many seconds it takes to slip a beat), starts where the room can hear it, or lands so many ms off A's kick. The journey is `test/decks-lesson.test.ts`.
 - Sound Guy Simulator (`apps/load-in`) already teaches load-in, cabling and aiming speakers as a game, level by level.
 
 **Missing:** gain staging on a mixing desk, and why a room rings (gain staging is taught on the guitar rig). The lessons need the sesh's gear room, so a page with no World (plain `vite`) can't take them.
@@ -72,9 +72,9 @@ lesson is checked on our real tools, and the circuits are all in the audio range
 | Path | Level | What it teaches | Runs on | Issue |
 |---|---|---|---|---|
 | Set up the gear | path | The 18-lesson course | gear room, the tools | — |
-| Electrical engineering | path | Parts, then circuit basics, then audio circuits, then 100 W power: output stages, speaker loads, load boxes. Built so far, as concept lessons (`/learn.html?lesson=<id>`): `voltage-current`, `ohms-law`, `series-parallel`, `decibels`, `capacitors-rc`, `inductors-impedance`, `ground-hum`; and at the end, `power-amp-classes`, `rails-heat`, `tube-output-stage`, `speaker-load`, then the Speakers stop on Run the show for crew, wire a stack (`wire-a-stack`, [#7408](https://github.com/QuinnsCode/RustyBuns/issues/7408)); Circuits advanced A: what an op-amp does (`op-amp`), buffers and gain (`buffers-gain`), the tone stack (`tone-stack`), where a pedal clips (`clipping`), the order of pedals (`pedal-floor`) | Q Builder, Q Amp's circuits, the bench | [#7358](https://github.com/QuinnsCode/RustyBuns/issues/7358) |
+| Electrical engineering | path | Parts, then circuit basics, then audio circuits, then 100 W power: output stages, speaker loads, load boxes. Built so far, as concept lessons (`/learn.html?lesson=<id>`): `voltage-current`, `ohms-law`, `series-parallel`, `decibels`, `capacitors-rc`, `inductors-impedance`, `ground-hum`; and at the end, `power-amp-classes`, `rails-heat`, `tube-output-stage`, `speaker-load`, then the Speakers stop on Run the show for crew, wire a stack (`wire-a-stack`, [#7408](https://github.com/QuinnsCode/RustyBuns/issues/7408)); Circuits advanced A: what an op-amp does (`op-amp`), buffers and gain (`buffers-gain`), the tone stack (`tone-stack`), where a pedal clips (`clipping`), the order of pedals (`pedal-floor`) | Circuit Lab, Q Amp's circuits, the bench | [#7358](https://github.com/QuinnsCode/RustyBuns/issues/7358) |
 | Solid-state physics | path | Why parts behave as they do: bands, doping, the PN junction, forward drop, Zener and avalanche breakdown, saturation, tubes | concept lessons, built: electron, atoms, bands, silicon, doping, pn-junction, diode-drop, breakdown (on Q Dist's clipper and Q Germ), how a transistor amplifies (`bjt`), how a field switches a current (`fet`), how a vacuum tube amplifies (`tube`), why tubes and transistors distort differently (`soft-hard-clipping`); explorers tied to the parts in our circuits | [#7359](https://github.com/QuinnsCode/RustyBuns/issues/7359) |
-| Computer engineering | path | Making the boards: schematic, layout, Gerbers, soldering, firmware. Built: From a schematic to a netlist, Placing the parts and routing the copper, Ground planes and the way current comes back, The files a board house needs (all on Q Dist's own kit); then Soldering, Testing a board before and after power (on Q Dist), A microcontroller, From a smooth voltage to numbers and back, Firmware: from a key press to a note (on Q Keys' chip and firmware), MIDI: what travels on the wire (on Q Keys' opto input and firmware) | the tscircuit boards, Q Builder, wall kits | [#7360](https://github.com/QuinnsCode/RustyBuns/issues/7360) |
+| Computer engineering | path | Making the boards: schematic, layout, Gerbers, soldering, firmware. Built: From a schematic to a netlist, Placing the parts and routing the copper, Ground planes and the way current comes back, The files a board house needs (all on Q Dist's own kit); then Soldering, Testing a board before and after power (on Q Dist), A microcontroller, From a smooth voltage to numbers and back, Firmware: from a key press to a note (on Q Keys' chip and firmware), MIDI: what travels on the wire (on Q Keys' opto input and firmware) | the tscircuit boards, Circuit Lab, wall kits | [#7360](https://github.com/QuinnsCode/RustyBuns/issues/7360) |
 | Explore | explore | The same subjects for kids to high school, sorted by subject; each lesson links to the full lesson in the matching path. Built: What's inside a part (`explore-electricity`, `explore-conductors`, `explore-silicon`, `explore-diode`, `explore-squash`); Circuits (`explore-push-flow`, `explore-resistor`, `explore-row-side`, `explore-capacitor`, `explore-decibels`, `explore-speaker`); Make a board (`explore-schematic`, `explore-route`, `explore-layers`, `explore-fab`, `explore-solder`, `explore-test`, on Q Dist's real board); Make it loud (`explore-sound`, `explore-mic`, `explore-gain`, `explore-hum`, `explore-filter`: toys you can hear, through `toySound`) | toys and pictures | [#7361](https://github.com/QuinnsCode/RustyBuns/issues/7361) |
 
 How the paths are shown ([#7356](https://github.com/QuinnsCode/RustyBuns/issues/7356), shipped): the paths are data,
@@ -160,7 +160,7 @@ catalog and the gear package's checkers. The Speakers stop is `wire-a-stack`, in
 into a whole song), a sidechain from the kick, drawing automation by hand, input monitoring, MIDI clock. The synth
 voices can't go through the Amp insert yet ([CIRCUITS.md: Next](CIRCUITS.md#next)).
 
-## 3. EVENT: The Event
+## 3. EVENT: Live Show
 
 **Who:** a band, or friends in different cities who want to play together in a place, not a video call.
 
@@ -174,7 +174,7 @@ voices can't go through the Amp insert yet ([CIRCUITS.md: Next](CIRCUITS.md#next
 
 **Works today:** all six steps (front door `src/studio/door.ts`, grants `src/grants.ts`, guest lists `src/guest-list.ts`).
 
-**From the Event Planner** (#6020): the Party panel's **Open as event** puts the open party live (with none open, it makes
+**From Stage Builder** (#6020): the Party panel's **Open as event** puts the open party live (with none open, it makes
 one from the room as planned) and opens its room, which plays from the same stacks, aim and power, with the sesh's own
 guest list and the decks' listen link. **Client walk-through** opens the same room with `?walk=1`: the planned PA plays a
 test set (`src/studio/walk-set.ts`) on that page alone, so a client walks the site and hears it before the show.
@@ -194,7 +194,7 @@ dropped collection file.
 rooms' look is a climb ([#5365](https://github.com/QuinnsCode/RustyBuns/issues/5365)). Pedals, amps and cables
 stand on the gear wall in every room (`src/studio/gear-wall.ts`, #5393).
 
-## 4. STUDIO: Q Instruments
+## 4. STUDIO: Q2Decks
 
 **Who:** a DJ who practises at home, plays a party in a room, and wants the set heard outside the room too.
 
@@ -228,7 +228,7 @@ mixer channel 1 or 4. Picking an output needs Chrome, Edge or Firefox; Safari pl
 Listen object there); a listener on an iPhone needs Safari 17.1's MediaSource for WebM. There is no saved
 library either (tracks load each visit), and MIDI learn is checked only with fed messages, not a real controller.
 
-## 5. STUDIO: Event Planner
+## 5. STUDIO: Stage Builder
 
 **Who:** a sound engineer, a venue owner or a festival crew who must decide which speakers, where, aimed how, on
 what power, before the truck is loaded.
@@ -254,7 +254,7 @@ what power, before the truck is loaded.
   Walk-in sound all cross the same field ([below](#out-of-doors-the-air-the-ground-and-the-land)).
 - Step 4: Walk in opens the room; `pa-room.ts` plays each speaker from its place, aimed, late by distance, with the room's ring.
   The Party panel's Client walk-through does the same with a test set on the PA, and Open as event makes the plan The
-  Event ([path 3](#3-event-the-event)).
+  Event ([path 3](#3-event-live-show)).
 - Step 5: the PA panel's power check (`@rustybuns/gear` `powerPlan`): the amp racks, each rack's and each powered stack's
   breaker, and the generator (the smallest that holds, or the one you pick), with the reason when one gives out.
 - Step 6: **Gear list** saves every box, amp rack, the generator and distro, each cable run cut to a reel's length,
@@ -264,12 +264,12 @@ what power, before the truck is loaded.
 
 ### The Stage Builder
 
-The Event Planner's quick build (#6053): **Stage Builder** on `/rooms.html`. **+** offers New (arena 10 × 8 to 200 × 150 m,
+Stage Builder's quick build (#6053): **Stage Builder** on `/rooms.html`. **+** offers New (arena 10 × 8 to 200 × 150 m,
 a one-piece stage 4 × 3 to 24 × 16 m, one stack of 1 to 3 boxes) or Old (locked-in orders: the whole build, or just its
 stage or stack). Things are placed on an isometric view of the builder's own 3D: set pieces solid, the one in hand a
 green outline snapping to 0.5 m and 15°. The crowd zone says its area and cap (2 a square metre). Test it is the
 coverage map and `walk-set.ts` through `PaRoom` from a tapped spot. Each change is a save (60 kept per build, 8 builds,
-24 orders, in this browser), so Undo and History work between visits. Lock in freezes an order; The Event makes it a
+24 orders, in this browser), so Undo and History work between visits. Lock in freezes an order; Live Show makes it a
 live party. A stage is `StudioDef.stage`, set by the builder's `stage` edit, so the studio draws what was placed.
 Code: `stage-build.ts` (model and storage), `stage-page.ts` (the screen), `stage-model.ts`; `window.qstage`; the journey
 is `test/stage-page.test.ts`. Not yet: stage parts, several stages and flown arrays.
@@ -302,10 +302,10 @@ No wave solver: a fair try at the physics from the standards.
 - Wind, a forecast for the date, noise at the site's edge and wind load on the stacks (later, by the owner's call).
 
 
-## 6. STUDIO: Q Amps and Q Builder
+## 6. STUDIO: Amps & Pedals and Circuit Lab
 
-Q Amps is playing it (step 1, and the speaker boxes on `/speakers.html`); Q Builder is opening it up (steps 2 to 7).
-Q Builder has a page of its own, `/builder.html` ([#6021](https://github.com/QuinnsCode/RustyBuns/issues/6021)): every pedal with a board, with a scope, the remake, and **Build it**: the board as a fab would make it, drawn from the kit's own Gerbers and drill file (top and bottom, `src/kit/gerber.ts`), Print (the schematic, both sides of the board and the parts list with your swaps, on A4), and the Gerbers or the whole kit as a zip. Q Amp's build sheet (B on a pedal) has the same kit.
+Amps & Pedals is playing it (step 1, and the speaker boxes on `/speakers.html`); Circuit Lab is opening it up (steps 2 to 7).
+Circuit Lab has a page of its own, `/builder.html` ([#6021](https://github.com/QuinnsCode/RustyBuns/issues/6021)): every pedal with a board, with a scope, the remake, and **Build it**: the board as a fab would make it, drawn from the kit's own Gerbers and drill file (top and bottom, `src/kit/gerber.ts`), Print (the schematic, both sides of the board and the parts list with your swaps, on A4), and the Gerbers or the whole kit as a zip. Q Amp's build sheet (B on a pedal) has the same kit.
 
 **Who:** a guitarist or synth DIYer who wants to hear a pedal or a module, change its parts, and solder the real one.
 
@@ -327,7 +327,7 @@ Q Builder has a page of its own, `/builder.html` ([#6021](https://github.com/Qui
    instead of 0.5, flatter. Remake and retest writes your parts into the board (`<board>-yours.tsx`, tscircuit
    source with your values and diode part numbers, and its circuit JSON), plays the same riff through the remake and
    your board, and says whether they match, and how far yours is from the stock board (`src/circuit/builder.ts`).
-5. Build it: Q Builder's Build it card (or B on Q Amp) shows the board from its Gerbers and prints the sheet; download the kit zip: Gerbers, `bom.csv`, `pnp.csv`, `order.csv` (a part
+5. Build it: Circuit Lab's Build it card (or B on Q Amp) shows the board from its Gerbers and prints the sheet; download the kit zip: Gerbers, `bom.csv`, `pnp.csv`, `order.csv` (a part
    number for every part), the front panel and a plain-words build sheet (`src/kit/`). `bom.csv` and `order.csv`
    carry your parts. A swap is a value in the same holes, so the Gerbers stay the stock board's, and the
    sheet says so. A changed circuit (a part added, removed or rewired) doesn't fit the stock board: Build it says it
@@ -342,7 +342,7 @@ circuit on its own thread, not your guitar through Q Amp's audio thread, and onl
 **Missing:**
 - Routing a new layout for a changed circuit (or a new footprint) happens in the repo (`circuits/<board>.tsx` from
   the remake, then `bun scripts/boards.ts <board>`), not in the app. The schematic doesn't redraw a changed circuit,
-  and Q Amp's pedal plays the stock circuit with your swaps, not Q Builder's added or rewired parts. tscircuit runs only in those scripts, from the workspace (the repo's one zod 4 build).
+  and Q Amp's pedal plays the stock circuit with your swaps, not Circuit Lab's added or rewired parts. tscircuit runs only in those scripts, from the workspace (the repo's one zod 4 build).
 - A board dropped on the bench plays and turns its knobs, but has no board view yet, so its parts can't be changed in the app.
 - No board has been built yet, so step 7 has never run. A prototype order is the owner's call, with its price.
 - Selling kits or built boards needs owner decisions first (compliance, the hardware licence, price per board: [ANALOG.md](ANALOG.md#8-from-the-screen-to-your-hands)).
@@ -365,11 +365,11 @@ name and Sign out) sits top right over the sky, and at the right end of the tabs
 room's own client, so one sign-in is both. Each lane's paths
 stand down the page like a console's memory card screen (`src/front-shelf.ts`): each a thing turning in the dark (the guitar,
 a speaker stack, the desk's own screen from `public/door/daw.jpg`, a turntable, an amp on its cab, the drive's real board from
-`circuits/drive.pcb.svg`, a mic for Playground, a stage wedge for The Event), each swinging a quarter turn each way of its front, the one nearest the middle fastest, scrolling swinging them all, and each glass card sliding
+`circuits/drive.pcb.svg`, a mic for Playground, a stage wedge for Live Show), each swinging a quarter turn each way of its front, the one nearest the middle fastest, scrolling swinging them all, and each glass card sliding
 in as it comes onto the screen. One WebGL renderer draws only the things on the screen, at 30 frames a second at most; with
 reduced motion each is drawn once. Beside each thing, a Lucide icon, a short name, a line on what you do there, and Open,
 on that app's first step ([#5860](https://github.com/QuinnsCode/RustyBuns/issues/5860)). Only the
-Playground and The Event ask you to sign in; the rest work signed out. Every page has a way back: **Paths** first in the row of doors
+Playground and Live Show ask you to sign in; the rest work signed out. Every page has a way back: **Paths** first in the row of doors
 along the top (`src/way.ts`), or the round house button in the corner of the decks and the studio builder
 (`mountBack`). Then the pedal-to-show chain, what works today and a word for crews and classes (`CHAIN`, `LIVE`, `PITCHES` in `src/paths.ts`).
 `qdoor.state()`, `qdoor.lane("studio")` (null closes it), `qdoor.shelf()` (each thing: on the screen, picked, drawn) and `qdoor.hero.state()` / `qdoor.hero.set({ tempC, humidity, bank })` for probes; `test/front-door.test.ts` opens each lane and checks its cards, and that the field darkens at the back with dry air and behind a bank, and `test/front-door-paths.test.ts` walks every card to its first step and back at

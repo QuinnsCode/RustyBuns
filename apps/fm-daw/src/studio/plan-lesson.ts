@@ -1,4 +1,4 @@
-// The Event Planner's lesson (#6085, PATHWAYS.md section 5), on /rooms.html: plan the PA for a field. On the Desert
+// Stage Builder's lesson (#6085, PATHWAYS.md section 5), on /rooms.html: plan the PA for a field. On the Desert
 // Gathering with its stacks taken away, stand two stacks apart either side of the front, aim them at the middle of the
 // ground, put the rig on a generator that holds it, and take the gear list away. Every step reads the room the
 // builder's own edits made (builder.ts) and the same coverage map and power plan the PA panel shows (coverage.ts,

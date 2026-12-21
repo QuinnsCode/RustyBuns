@@ -817,7 +817,7 @@ const SHEET: Lesson = [
       const o = s.sheet?.open;
       if (!o) return "The sheet is shut: look at Q Drive and press B again";
       if (!o.made) return "This pedal has no fab files yet, so there is nothing to order. Open Q Drive's sheet";
-      if (!o.fits) return "You changed this pedal's circuit in Q Builder, so the stock board does not fit it. Open a pedal you have not changed";
+      if (!o.fits) return "You changed this pedal's circuit in Circuit Lab, so the stock board does not fit it. Open a pedal you have not changed";
       return null;
     },
     mark: () => null,

@@ -40,13 +40,13 @@ const get = async (t: string | null) => { const r = await fetch(at(t)); return r
 const put = async (t: string | null, body: unknown) => { const r = await fetch(at(t), { method: "PUT", body: typeof body === "string" ? body : JSON.stringify(body) }); return r.ok ? r.json() : r.status; };
 
 test("the column arranged on the laptop is the phone's, and nobody else's", async () => {
-  const mine: Layout = { ...moved(starred(opened(FRESH, "daw"), "amps"), "studio", { before: "favorites" }), folded: ["learn"], icons: true, land: "build" };
+  const mine: Layout = { ...moved(starred(opened(FRESH, "daw"), "amps"), "sandbox", { before: "favorites" }), folded: ["learn"], icons: true, land: "build" };
   const placed = pinned(pinned(mine, { kind: "room", id: "moon-fire-abcd", path: "playground", studio: "desert-gathering", name: "Desert night" }), { kind: "app", id: "amps", path: "amps", studio: "", name: "" });
   expect(await put(ana, placed)).toEqual(placed);
   expect((await get(ana)).places.map((p: { id: string }) => p.id)).toEqual(["moon-fire-abcd", "amps"]);
   expect(await put(ana, mine)).toEqual(mine);
   expect(await get(ana)).toEqual(mine); // the phone, signed in as the same person
-  expect((await get(ana)).order).toEqual(["studio", "favorites", "recent", "learn", "event"]);
+  expect((await get(ana)).order).toEqual(["sandbox", "favorites", "recent", "learn", "music", "circuits"]);
   expect(await get(bo)).toEqual(FRESH);
   expect(await get(null)).toBe(401);
 });
@@ -59,10 +59,13 @@ test("a body that isn't an app column is refused, and an unknown app is left out
   expect((await put(ana, { ...FRESH, places: [{ kind: "app", id: "../evil", path: "daw" }, { kind: "app", id: "daw", path: "daw" }] })).places.map((p: { id: string }) => p.id)).toEqual(["daw"]); // a place that isn't one is left out
   // a kept layout from before places and tabs reads whole
   const old = await put(ana, { favorites: [], recent: [], order: [], folded: [], icons: false });
-  expect([old.places, old.land]).toEqual([[], "home"]);
-  const kept = await put(ana, { ...FRESH, favorites: ["daw", "kazoo"], order: ["event"] });
+  expect([old.places, old.land, old.tours]).toEqual([[], "tours", []]);
+  // one that landed on the old Home lands on the tours, with the rest of it kept; an unknown tour is left out
+  const home = await put(ana, { ...FRESH, favorites: ["amps"], land: "home", tours: ["daw", "moon"] });
+  expect([home.land, home.favorites, home.tours]).toEqual(["tours", ["amps"], ["daw"]]);
+  const kept = await put(ana, { ...FRESH, favorites: ["daw", "kazoo"], order: ["event", "music"] }); // "event" was a section once
   expect(kept.favorites).toEqual(["daw"]);
-  expect(kept.order).toEqual(["event", "favorites", "recent", "learn", "studio"]); // every section once, the missing ones after
+  expect(kept.order).toEqual(["music", "favorites", "recent", "learn", "sandbox", "circuits"]); // every section once, the missing ones after
 });
 
 test("a colour scheme picked on one browser is the next one's, and a body that isn't a scheme is refused", async () => {

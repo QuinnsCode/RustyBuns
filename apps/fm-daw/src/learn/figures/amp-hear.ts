@@ -1,4 +1,4 @@
-// Figure `amp-hear` (the Tour's "Why it sounds like that", #7509): hear it on the amp. A dry guitar riff (Q Builder's,
+// Figure `amp-hear` (the Tour's "Why it sounds like that", #7509): hear it on the amp. A dry guitar riff (Circuit Lab's,
 // circuit/riff.ts) through one of Q Amp's real heads, baked in a worker on the very rig Q Amp plays (amp-bake.ts):
 // three or four 12AX7 stages, the passive tone stack, the push-pull power stage and a 4x12 cab through a mic. Turn a
 // knob and, a moment later, the new bake lands: the wave of one held note (the riff's last, an E at 330 Hz) over the

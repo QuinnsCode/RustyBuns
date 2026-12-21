@@ -23,7 +23,7 @@ export interface Sector {
   weigh?: string;
   /** The lane's one way in for someone new: two or three words, an icon, and where it lands. */
   start: { say: string; href: string; icon: string; fork?: { host: string; join: string; icon: string } };
-  /** More of this lane is on the way: its card ends on a greyed "… soon" line, and this says what is coming. */
+  /** More of this lane is on the way: its card ends on a greyed "More soon!" line, and this says what is coming. */
   soon?: string;
 }
 
@@ -43,7 +43,7 @@ export const SECTORS: readonly Sector[] = [
   // the owner's copy (#6527): Studio's line is a console prompt whose last word rolls through what you build, each word
   // opening the app that builds it; `line` is the one still sentence a screen reader gets
   { id: "studio", word: "Studio", tag: "Build your sound and jam it with friends.", line: "Build your set, speaker, signal, pedal, song or plugin.", rolls: [["set", "instruments"], ["speaker", "speakers"], ["signal", "planner"], ["pedal", "amps"], ["song", "daw"], ["plugin", "builder"]], start: { say: "Walk in and play", href: STUDIO_START, icon: PIANO } },
-  { id: "event", word: "Event", tag: "Take it live for a crowd.", line: "Take your studio pieces to a 3D hangout and experience the sound and the worlds.", weigh: "experience", start: { say: "Host or join", href: "/rooms.html#party", icon: TICKET, fork: { host: "Host", join: "Join", icon: LOG_IN } }, soon: "More is on the way" },
+  { id: "event", word: "Event", tag: "Take it live for a crowd.", line: "Take your studio pieces to a 3D hangout and experience the sound and the worlds.", weigh: "experience", start: { say: "Host or join", href: "/rooms.html#party", icon: TICKET, fork: { host: "Host", join: "Join", icon: LOG_IN } }, soon: "Hang out online, make events, and combine them into festivals." },
 ];
 
 /** Each lane's colour, on the front door and the level select: steps of the house main colour and accent (src/scheme.ts),
@@ -60,7 +60,7 @@ export interface Lesson { id: string; name: string; does: string; href: string; 
  *  out), as are the last ones past the basics; those that bring a kit are in the studio room (`/jam.html?lesson=`); the five on the tools each run on that tool's
  *  own page, signed out. The teacher's page (`/course.html`, src/course-page.ts) prints this list. */
 export const LESSON_GROUPS: readonly { say: string; lessons: readonly Lesson[] }[] = [
-  { say: "At the gear wall", lessons: [
+  { say: "Learn real gear", lessons: [
     { id: "guitar", name: "Guitar to amp", does: "Guitar to pedal to amp to its cab, with the gain set so it doesn't fizz.", href: "/studio.html?lesson=guitar", on: "learn", signIn: false, minutes: 10,
       learn: ["How sound goes from a guitar to a speaker", "What a pedal, an amp and a cab do", "What gain is, and why too much makes fizz"], canNow: "connect a guitar through a pedal to an amp and set its gain" },
     { id: "signal", name: "Follow the signal", does: "Put two pedals in a row and follow the sound from the guitar to the speaker.", href: "/studio.html?lesson=signal", on: "learn", signIn: false, minutes: 10,
@@ -88,7 +88,7 @@ export const LESSON_GROUPS: readonly { say: string; lessons: readonly Lesson[] }
     { id: "sheet", name: "Order a board", does: "Read a pedal's build sheet: its board, its parts list, its Gerbers, and the kit for a board maker.", href: "/studio.html?lesson=sheet", on: "learn", signIn: false, minutes: 10,
       learn: ["What a parts list and a Gerber file are", "What a board maker needs from you"], canNow: "get the files to order a pedal's board" },
   ] },
-  { say: "On the tools", lessons: [
+  { say: "Learn the sound software tools", lessons: [
     { id: "amp", name: "Dial in an amp", does: "Set a clean amp, push it with a drive pedal, and add an echo after it.", href: "/amp.html?lesson=amp", on: "amps", signIn: false, minutes: 10,
       learn: ["How to set a clean amp", "Why a drive pedal goes before the amp", "Why an echo goes after it"], canNow: "build a guitar sound with an amp and two pedals" },
     { id: "build", name: "Swap a circuit part", does: "Open a drive pedal's board, swap two parts, and hear what changes.", href: "/amp.html?lesson=build", on: "builder", signIn: false, minutes: 10,
@@ -168,6 +168,8 @@ export interface Path {
   sector: SectorId;
   /** The short name on its card (one line at every size). */
   name: string;
+  /** What it is, in two or three words: small under its name in the Green Room. */
+  is: string;
   /** What's in it, a few words each, under its name on the lane's card. */
   features: string;
   /** What you do there, in one line. */
@@ -176,7 +178,7 @@ export interface Path {
   href: string;
   /** What that first step is, for the card's title and the journey test. */
   first: string;
-  /** Asks you to sign in (with eqosys) before you can start: the Playground and The Event, each a room you share. */
+  /** Asks you to sign in (with eqosys) before you can start: the Playground and Live Show, each a room you share. */
   signIn: boolean;
   /** A Lucide icon's inner SVG (ISC). */
   icon: string;
@@ -187,52 +189,52 @@ export { DOOR } from "./sesh.ts";
 // lucide (ISC): graduation-cap, tent, audio-lines, disc-3, speaker, circuit-board, volume-2, users, ticket
 export const PATHS: readonly Path[] = [
   {
-    id: "learn", sector: "learn", name: "Learn the setup", features: "Guitar into an amp · patch a synth · set up a PA · know your plugs", does: "Plug a guitar into an amp, patch a synth, set up a PA, and hear what each cable and knob does.",
+    id: "learn", sector: "learn", name: "Gear Setup", is: "Plug in real gear", features: "Guitar into an amp · patch a synth · set up a PA · know your plugs", does: "Plug a guitar into an amp, patch a synth, set up a PA, and hear what each cable and knob does.",
     href: "/studio.html", first: "The gear room: the guitar on its stand, the amps on the rack", signIn: false,
     icon: '<path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/>',
   },
   {
-    id: "planner", sector: "studio", name: "Event Planner", features: "Coverage and aim · delay · power · gear list", does: "Draw the room or the field, place and aim the stacks, see the coverage, the power and the gear list.",
-    href: "/rooms.html", first: "The studio builder", signIn: false,
+    id: "planner", sector: "studio", name: "Stage Builder", is: "Build a 3D space", features: "Rooms and fields · speaker coverage · delay · power", does: "Build a 3D room or field, place and aim the speakers, and see how the sound covers it, with the power and the gear list.",
+    href: "/rooms.html", first: "Stage Builder", signIn: false,
     icon: '<path d="M3.5 21 14 3"/><path d="M20.5 21 10 3"/><path d="M15.5 21 12 15l-3.5 6"/><path d="M2 21h20"/>',
   },
   {
-    id: "daw", sector: "studio", name: "QDAW", features: "Play · record · mix · bounce to a file", does: "Press Space and the beat plays: play notes, record, mix, bounce it to a file.",
+    id: "daw", sector: "studio", name: "QDAW", is: "Build tracks", features: "MIDI clips · audio clips · mix · export", does: "Build tracks from MIDI and audio clips in a traditional DAW: record, edit, mix and save the song to a file.",
     href: "/desk", first: "The desk with the demo beat loaded", signIn: false,
     icon: '<path d="M2 10v3"/><path d="M6 6v11"/><path d="M10 3v18"/><path d="M14 8v7"/><path d="M18 5v13"/><path d="M22 10v3"/>',
   },
   {
-    id: "instruments", sector: "studio", name: "Q Instruments", features: "Two decks and a mixer · sync, cue, loop, scratch", does: "Two decks and a mixer with demo tracks on them: sync, cue, loop, scratch.",
+    id: "instruments", sector: "studio", name: "Q2Decks", is: "DJ two decks", features: "Two decks and a mixer · sync, cue, loop, scratch", does: "Two decks and a mixer with demo tracks on them: sync, cue, loop, scratch.",
     href: "/decks.html", first: "The decks with the demo tracks", signIn: false,
     icon: '<circle cx="12" cy="12" r="10"/><path d="M6 12c0-1.7.7-3.2 1.8-4.2"/><circle cx="12" cy="12" r="2"/><path d="M18 12c0 1.7-.7 3.2-1.8 4.2"/>',
   },
   {
-    id: "amps", sector: "studio", name: "Q Amps", features: "Amp and pedals solved as real circuits", does: "Play an amp and pedals solved as real circuits as you play.",
+    id: "amps", sector: "studio", name: "Amps & Pedals", is: "Play real circuits", features: "Amp and pedals solved as real circuits", does: "Play an amp and pedals solved as real circuits as you play.",
     href: "/amp.html", first: "Q Amp", signIn: false,
     icon: '<rect width="16" height="20" x="4" y="2" rx="2"/><path d="M12 6h.01"/><circle cx="12" cy="14" r="4"/><path d="M12 14h.01"/>',
   },
   {
-    id: "builder", sector: "studio", name: "Q Builder", features: "Swap parts · scope any net · remake and retest", does: "Open a pedal's board, swap its parts, scope any net, remake it in tscircuit and retest it.",
-    href: "/builder.html", first: "Q Builder: the fuzz's board with a scope on it", signIn: false,
+    id: "builder", sector: "studio", name: "Circuit Lab", is: "Change the parts", features: "Swap parts · scope any net · remake and retest", does: "Open a pedal's board, swap its parts, scope any net, remake it in tscircuit and retest it.",
+    href: "/builder.html", first: "Circuit Lab: the fuzz's board with a scope on it", signIn: false,
     icon: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M11 9h4a2 2 0 0 0 2-2V3"/><circle cx="9" cy="9" r="2"/><path d="M7 21v-4a2 2 0 0 1 2-2h4"/><circle cx="15" cy="15" r="2"/>',
   },
   {
-    id: "speakers", sector: "studio", name: "Speakers", features: "Makers' drawings · sizes, drivers, cut sheets", does: "Speaker boxes from the makers' drawings: their sizes, drivers and cut sheets.",
+    id: "speakers", sector: "studio", name: "Speaker Builder", is: "Boxes and physics", features: "Speaker boxes · how they sound · cut sheets", does: "Build speaker boxes from real plans, hear how the box and its walls change the sound, and get the cut sheets.",
     href: "/speakers.html", first: "Speaker Plans", signIn: false,
     icon: '<path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/>',
   },
   {
-    id: "playground", sector: "studio", name: "Playground", features: "Your own room · invite link · jam with friends", does: "Your own sesh: make a room in your studio, send the link, and friends drop in to jam.",
+    id: "playground", sector: "studio", name: "Playground", is: "Jam in 3D", features: "Your own room · invite link · jam with friends", does: "Your own sesh: make a room in your studio, send the link, and friends drop in to jam.",
     href: "/jam.html", first: "The studio's lobby: make a room", signIn: true,
     icon: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/>',
   },
   {
-    id: "event", sector: "event", name: "The Event", features: "Guest list · performers on the stacks · a listen link for the crowd", does: "The live show: take a planned party live, with its guest list and a listen link for the crowd.",
-    href: "/rooms.html#party", first: "The Event Planner's Party panel: open as event", signIn: true,
+    id: "event", sector: "event", name: "Live Show", is: "Let guests in", features: "Guest list · performers on the stacks · a listen link for the crowd", does: "The live show: take a planned party live, with its guest list and a listen link for the crowd.",
+    href: "/rooms.html#party", first: "Stage Builder's Party panel: open as event", signIn: true,
     icon: '<path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/>',
   },
 ];
-const lanes = (l: readonly (readonly [string, string])[]) => l.map(([id, sector]) => `${id}:${sector}`).join();
+const lanes = (l: readonly (readonly [string, string, ...unknown[]])[]) => l.map(([id, sector]) => `${id}:${sector}`).join();
 if (lanes(PATHS.map((p) => [p.id, p.sector])) !== lanes(APP_SECTORS)) throw new Error("APP_SECTORS in src/green-room-layout.ts is out of step with PATHS");
 
 /** A Lucide icon as an inline SVG at `size` px. */
@@ -305,7 +307,7 @@ export const FLOWS: readonly Flow[] = [
 export type Opens = "designs" | "pedals" | "stacks" | "sets";
 /** The newest saved id of each kind, signed in. */
 export type Newest = Partial<Record<Opens, string | null>>;
-/** A flow step's tool that can open one of your saved things: the Event Planner a room, Q Amps a board, Speakers a stack, Q Instruments a set. */
+/** A flow step's tool that can open one of your saved things: Stage Builder a room, Amps & Pedals a board, Speakers a stack, Q2Decks a set. */
 const DESIGN_OPENS: Partial<Record<PathId, { kind: Opens; href: (id: string) => string }>> = {
   planner: { kind: "designs", href: (id) => `/rooms.html?design=${encodeURIComponent(id)}` },
   amps: { kind: "pedals", href: (id) => `/amp.html?board=${encodeURIComponent(id)}` },
@@ -344,5 +346,5 @@ export const DEMOS: readonly { id: string; say: string; path: PathId }[] = [
 
 /** A path by its id. */
 export const pathOf = (id: PathId): Path => PATHS.find((p) => p.id === id)!;
-/** Where one of your saved things opens: the tool that made it, at it (the Event Planner a room, Q Amps a board, Speakers a stack, Q Instruments a set). */
+/** Where one of your saved things opens: the tool that made it, at it (Stage Builder a room, Amps & Pedals a board, Speakers a stack, Q2Decks a set). */
 export const savedHref = (path: PathId, id: string): string => DESIGN_OPENS[path]?.href(id) ?? pathOf(path).href;

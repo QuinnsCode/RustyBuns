@@ -21,7 +21,7 @@ export const lesson: ExploreLesson = {
       term: { word: "volt", means: "the unit of push. One AA battery gives 1.5 volts, and two in a row give 3." } },
     { say: "Each electron creeps slowly, much less than a millimetre a second. But the push reaches the whole loop almost at once, so they all start together, and the lamp lights the moment you switch it on.", figure: "wire-drift" },
   ],
-  tryIt: { say: "Open Q Builder and click a copper track on the pedal's board. That puts the scope on it: a screen that draws a voltage as a moving line. Play, and the line moves with the music: it is the push on that track's electrons.", href: "/builder.html" },
+  tryIt: { say: "Open Circuit Lab and click a copper track on the pedal's board. That puts the scope on it: a screen that draws a voltage as a moving line. Play, and the line moves with the music: it is the push on that track's electrons.", href: "/builder.html" },
   real: { say: "Count how many electrons go past each second, and work out just how slowly they creep.", lesson: "electron" },
   canNow: "say what electricity is: electrons pushed round a loop",
 };

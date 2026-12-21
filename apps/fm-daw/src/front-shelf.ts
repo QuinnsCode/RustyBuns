@@ -1,7 +1,7 @@
 // The front door's shelf (#6019): once a lane is open, each of its paths stands as a thing turning slowly in the dark,
 // the way a console's memory card screen turns its saves' icons: the guitar for Learn the setup, a speaker stack for the
-// Event Planner, the desk's own screen for QDAW, a turntable, an amp on its cab, a real pedal's board (circuits/
-// drive.pcb.svg) for Q Builder, a mic for Playground and a stage wedge for The Event. One WebGL renderer draws them all, only the ones on the screen,
+// Stage Builder, the desk's own screen for QDAW, a turntable, an amp on its cab, a real pedal's board (circuits/
+// drive.pcb.svg) for Circuit Lab, a mic for Playground and a stage wedge for Live Show. One WebGL renderer draws them all, only the ones on the screen,
 // at 30 frames a second at most, into a 2D canvas each. Each swings like a pendulum, a quarter turn each way of its
 // front, rather than spinning round to its back. The one nearest the middle of the screen swings fastest, and
 // scrolling swings them all a little faster. With reduced motion each is drawn once, facing you.

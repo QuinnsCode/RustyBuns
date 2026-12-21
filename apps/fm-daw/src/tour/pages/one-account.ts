@@ -20,7 +20,7 @@ export const page: TourPage = {
       id: "sign-in", kicker: "One sign-in", title: "Most doors are already open", figure: "room-map", set: { lane: "locked" },
       say: [
         "Nearly everything opens with no account at all: the lessons, the amps, the desk, the decks, the speakers and the planner.",
-        "Two doors have a lock: the Playground and The Event. Those are rooms you share with other people, so they need to know who you are. Tap Show signed in and both open at once.",
+        "Two doors have a lock: the Playground and Live Show. Those are rooms you share with other people, so they need to know who you are. Tap Show signed in and both open at once.",
       ],
       why: "You sign in with eqosys, one account for every app here. The room checks your pass, so friends see your name and your character, not a stranger.",
     },
@@ -54,7 +54,7 @@ export const page: TourPage = {
     {
       id: "event", kicker: "An event", title: "Take it to a stage", figure: "stack-stage",
       say: [
-        "An event starts in the Event Planner: place the stacks, aim them, and see the power you need. Here, wire a stack and stand in front of it.",
+        "An event starts in Stage Builder: place the stacks, aim them, and see the power you need. Here, wire a stack and stand in front of it.",
         "Move where you stand and tap Play. The sound gets quieter and later the further back you go.",
       ],
       why: "Take a planned party live as an event with a guest list, and the crowd gets a link to listen in.",

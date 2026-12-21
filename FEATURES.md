@@ -1181,7 +1181,7 @@ Qollab Studio's Learn shows paths: Set up the gear (the 18-lesson course), Elect
 <details><summary>More</summary>
 
 - The paths read like an illustrated book: a shelf of spines on top, each lesson a card with a drawn plate, its figure number and minutes, in rows that scroll sideways. A path you finish leaves the shelf for Finished at the bottom.
-- Two pages ([#7940](https://github.com/QuinnsCode/RustyBuns/issues/7940)): the shelf and the path cards first; a card or a spine goes to that path's own page, with its lessons (the Green Room's trail of stops there) and one Start or Carry on button to the next lesson. "All paths" or the browser's Back returns, since the path is in the URL (`?path=ee`). A lesson's "Learn" link goes back to its path's page.
+- Two pages ([#7940](https://github.com/QuinnsCode/RustyBuns/issues/7940)): the shelf and the path cards first; a card or a spine goes to that path's own page, with one row per lesson (number, title, what it does, minutes) and a panel beside them: the next lesson's picture, one Start or Carry on button, and the certificate. On a desktop the whole path fits one window in the Green Room, with no scrolling. "All paths" or the browser's Back returns, since the path is in the URL (`?path=ee`). A lesson's "Learn" link goes back to its path's page.
 - The first lesson of each path is free. The rest show a lock until the account has the role `learn` or `alpha` for FM DAW, given on eqosys's People tab (`apps/fm-daw/src/lesson-lock.ts`). The lock is on Learn's links and the lesson page; the repo is public, so it doesn't hide the text.
 - Under the cards, a map of where each path sits: across, how deep it goes; up, how much maths and engineering against hands-on setup (`src/learn-map.ts`). A dot goes to the path's page. On a narrow screen the dots show numbers and a key names them.
 - Certificates (`src/learn-certs.ts`): every lesson of a path finished earns "Qollab Studio Certified" for it, and every path earns "Knowledge Wizard". They are read from the lessons done, so nothing extra is kept. An earned one opens full size with the house logo, your name (signed in) and the date, and prints or saves as a PDF on its own. Each path's page shows its certificate too. On screen it is a 3D card the size of a credit card (`src/learn-cert-3d.ts`): slow oil marbling with thin sand-picture bands under foil letters, a metal edge, and a signature strip with your name on the back. Point to tilt it; drag, press or Turn over to flip it. Graphite with clay and teal; Knowledge Wizard is black and gold. With reduced motion the oil stands still. Print still gives the paper, which also stands in with no WebGL. three.js loads only when a certificate opens.
@@ -1938,15 +1938,17 @@ Every studio you can pick has a star: **Pick your studio** on your first visit, 
 
 </details>
 
-### The Green Room shows the whole sound world at a glance
+### The Green Room opens on things to try, ticked as you do them
 
-The Green Room now opens like a console home screen. Along the top are five big destinations: **Home**, **Learn**, **Studio**, **Build** and **Event**. Each says in one line what you do there. The one you are in is lit and says **You are here**, and the title under it reads Green Room / where you are. Home shows **Featured** first (a night out, Q Amps, Speakers, the decks), then **Your feed**: back to your last room, your studio and pinned places, the next lesson and who's on. The new **Studio** tab lists every studio tool with what it has in it. **Where next**, under every tab, points at the other four.
+Sign in and the Green Room opens on **Tours**: a list of questions like "Have you built a track in QDAW?", "Have you made a 3D environment?" and "Have you run your own event?". Each card takes you straight there. It ticks itself once you have really done it, and the tick follows your account. The next one to try says **Start here**. Running a festival is on the list, marked Soon.
 
 <details><summary>More</summary>
 
-- `apps/fm-daw/src/green-room.ts`: `TAB_SAY` holds each destination's word, rune, title and line; `FEATURED` is the Featured list. `TABS` in `src/green-room-layout.ts` gained `studio`, so Studio can be the tab you land on.
-- On a phone the five stay in one row as icons and words, and the lines hide.
-- `qgreen.state()` gives `destinations`, `here`, `next`, `featured` and `tools`. `test/green-room.test.ts` checks them.
+The next tab, **News**, has Qollab Studio news and your feed: every app, back to your last room, the next lesson and who's on. Then come **Learn**, **Studio**, **Build** and **Event**. Apps are named for what they are, here and on every page: Stage Builder (was Event Planner), Amps & Pedals (was Q Amps), Circuit Lab (was Q Builder), Speaker Builder (was Speakers) and Live Show (was The Event). They stand in clear groups: the **3D Sandbox** (build a space, build its speakers, jam in it, put on a show), **Make Music** (QDAW and Q2Decks) and the **Circuit Sandbox**. Each says what it is in a few words under its name. **Customize your Green Room**, at the top, picks what is pinned on News.
+
+- The list is `TOURS` in `apps/fm-daw/src/tours.ts`, with the rule that ticks each one. `src/visits.ts` marks an app opened by any door. The done ones are `tours` in the kept layout (`src/green-room-layout.ts`).
+- An account that landed on the old Home tab lands on Tours. **Open here** still makes any tab the one you land on.
+- `qgreen.state()` gives `tours`, `destinations`, `here` and `tools`. `test/green-room.test.ts` checks them.
 
 </details>
 

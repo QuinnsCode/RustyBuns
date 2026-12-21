@@ -168,7 +168,7 @@ const isStep = (v: string | undefined): v is (typeof STEPS)[number] => STEPS.som
 
 /**
  * The board options a set of swaps comes to. Unknown sockets and choices are ignored, and so is a swapped part that
- * isn't on `json` (a changed circuit in Q Builder that took it off).
+ * isn't on `json` (a changed circuit in Circuit Lab that took it off).
  */
 export function swapOptions(board: BoardId, swaps: Swaps = {}, json?: unknown): Required<Pick<BoardOptions, "values" | "diodes" | "chips">> {
   const values: Record<string, number> = {}, diodes: Record<string, Junction | null> = {}, chips: Record<string, OpampChip> = {};
@@ -186,7 +186,7 @@ export function swapOptions(board: BoardId, swaps: Swaps = {}, json?: unknown): 
   return { values: kept(values), diodes: kept(diodes), chips: kept(chips) };
 }
 
-/** `json` reads another copy of the board in place of `BOARDS[board]`: a remake of it (Q Builder's retest). */
+/** `json` reads another copy of the board in place of `BOARDS[board]`: a remake of it (Circuit Lab's retest). */
 const pedal = (board: BoardId, pot: number, swaps?: Swaps, o: BoardOptions = {}, json: unknown = BOARDS[board]): Netlist => {
   const s = swapOptions(board, swaps, json);
   return boardToNetlist(json, { ...o, diodes: s.diodes, chips: s.chips, values: { ...s.values, RV1: pot } });

@@ -8,7 +8,7 @@ import { chrome, hasChrome, useBrowser, vite, waitFor } from "./browser-kit.ts";
 import { FREE_LESSONS, lessonHref, lessonOpen, LOCK_KEY, rolesFrom } from "../src/lesson-lock.ts";
 import { LEARN_PATHS, lessonOf, pathLessons } from "../src/paths.ts";
 
-setDefaultTimeout(60_000);
+setDefaultTimeout(30_000);
 useBrowser();
 
 test("the first lesson of each path is free; a role on the account opens the rest", async () => {
@@ -30,7 +30,7 @@ test("the first lesson of each path is free; a role on the account opens the res
 test.skipIf(!hasChrome)("signed out, the board and the lesson page show the lock, and a free lesson opens", async () => {
   const tab = await openTab(chrome.cdp, { w: 1280, h: 800 });
   const page = <T>(expr: string) => tab.eval<T>(`(async () => (${expr}))()`);
-  const until = (what: string, expr: string) => waitFor(tab, what, expr, 30_000, undefined, 100);
+  const until = (what: string, expr: string) => waitFor(tab, what, expr, 20_000, undefined, 100);
   try {
     await load(chrome.cdp, tab, `${vite.url}learn.html?lesson=electron`, 0);
     await tab.eval(`localStorage.setItem("${LOCK_KEY}", "on"); localStorage.setItem("qollab-studio:learn-view", '{"skipped":true}')`);
@@ -42,8 +42,8 @@ test.skipIf(!hasChrome)("signed out, the board and the lesson page show the lock
       expect(await page<{ ready: boolean; parts: string[] }>("qlearn.state()")).toMatchObject({ ready: false, parts: [] });
     }
     await load(chrome.cdp, tab, `${vite.url}door.html?path=setup`, 0);
-    await until("the set-up path", "!!document.querySelector('.lb-volume .lb-entry')");
-    expect(await page<string[]>(`[...document.querySelectorAll(".lb-entry:not(.locked) a")].map((a) => a.dataset.lesson)`)).toEqual(["guitar"]);
+    await until("the set-up path", "!!document.querySelector('.lb-volume .lb-row')");
+    expect(await page<string[]>(`[...document.querySelectorAll(".lb-row:not(.locked)")].map((a) => a.dataset.lesson)`)).toEqual(["guitar"]);
     // without the key the dev server is open, and a gear lesson's address goes on to the gear
     await tab.eval(`localStorage.removeItem("${LOCK_KEY}")`);
     await load(chrome.cdp, tab, `${vite.url}learn.html?lesson=signal`, 0);

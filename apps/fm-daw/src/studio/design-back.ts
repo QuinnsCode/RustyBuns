@@ -1,4 +1,4 @@
-// Change a studio design's layout (#6742): the Design desk's "Change layout" opens the Event Planner on
+// Change a studio design's layout (#6742): the Design desk's "Change layout" opens Stage Builder on
 // `/rooms.html?room=<studio>&design=<id>`. Here the page joins that studio, lays the design out to change, and its one
 // "Put back in the studio" button sends the changed design over the same message the desk's rename uses (`design-put`,
 // keeping the id), so everyone in the studio has it live. Opened any other way, none of this runs.

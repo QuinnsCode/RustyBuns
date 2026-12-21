@@ -52,7 +52,7 @@ import { speakers } from "../sound-card.ts";
 followTheme();
 const qs = mountShell({ search: "Add a source…" });
 const named = document.createElement("span");
-named.className = "page-name"; named.textContent = "Studio builder";
+named.className = "page-name"; named.textContent = "Stage Builder";
 qs.slot("name").append(named, document.getElementById("room-pick") ?? "");
 // lucide (ISC): volume-2, volume-x
 const LOUD = '<path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6A1.4 1.4 0 0 1 5.4 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.4 18.4a9 9 0 0 0 0-12.8"/>';
@@ -88,7 +88,7 @@ let picked: string | undefined = room.spots[0]?.id;
 let why = "";
 /** The PA stack picked on the plan (an index into the room's stacks), and whether the coverage map and the delay view show. */
 let stackPicked: number | null = null, showMap = false, showDelay = false;
-/** The Event Planner's lesson (plan-lesson.ts) and its card, and whether the gear list went out while it was on. */
+/** Stage Builder's lesson (plan-lesson.ts) and its card, and whether the gear list went out while it was on. */
 let listed = false, lessonCard: { frame(): void } | null = null;
 
 /** Keep the room: in the open party's scene, and as the room /jam.html walks into (the live party's stage while one is live). */
@@ -306,7 +306,7 @@ const stage = mountStage({
     const link = eventLink(false);
     parties = { ...parties, open: undefined };
     save();
-    if (!link) return { why: "The Event couldn't be opened" };
+    if (!link) return { why: "Live Show couldn't be opened" };
     window.open(link, "_blank", "noopener");
     return { link };
   },
@@ -959,7 +959,7 @@ function joinLink(): string | null {
   u.searchParams.set("party", owner);
   return u.href;
 }
-/** The Event's room (#6020): the join link signed in, else this browser's own room for the live party, carrying its
+/** Live Show's room (#6020): the join link signed in, else this browser's own room for the live party, carrying its
  *  scene on stage. `walk` makes it the client walk-through: the planned PA plays a test set to walk the site by. */
 function eventLink(walk = false): string | null {
   const p = parties.parties.find((q) => q.id === parties.live), on = liveStudio(parties);
@@ -971,7 +971,7 @@ function eventLink(walk = false): string | null {
   if (p.event) u.searchParams.set("event", p.event);
   return u.href;
 }
-/** Open the plan as The Event: live as it stands, in a new tab (a walk-through, or the room itself). */
+/** Open the plan as Live Show: live as it stands, in a new tab (a walk-through, or the room itself). */
 function openEvent(walk: boolean): string | null {
   if (!partyDo(openAsEvent(parties, room.name, room))) return null;
   const link = eventLink(walk);
@@ -1155,7 +1155,7 @@ const harness = {
   pick: (id: string) => { picked = id; render(); },
   /** The link into /jam.html (in sesh `sesh`) that carries this room (builder.ts builtLink), for a probe whose browser has none of this page's storage. */
   enter: (sesh?: string) => builtLink(location.origin, room, sesh),
-  /** The Event Planner's lesson (plan-lesson.ts): "plan" starts it, null leaves it; then the lesson as it stands. */
+  /** Stage Builder's lesson (plan-lesson.ts): "plan" starts it, null leaves it; then the lesson as it stands. */
   lesson: (id?: string | null) => { if (id === null) lesson.leave(); else if (id === PLAN_LESSON.id) lesson.start(); lessonCard?.frame(); return { lesson: lesson.state(), finished: lesson.finished }; },
 };
 window.qrooms = harness;
@@ -1174,7 +1174,7 @@ if (askedFor(location.search, PLAN_LESSON.id)) lesson.start();
 const startOn = START_FROM.find((r) => r.id === new URLSearchParams(location.search).get("start"));
 if (startOn) takeOutside(startOn);
 render();
-// the front door's The Event (#6440) opens on the Party panel, where Open as event takes the plan live
+// the front door's Live Show (#6440) opens on the Party panel, where Open as event takes the plan live
 if (location.hash === "#party") $("party").scrollIntoView({ block: "start" });
 // your account's parties: what it keeps opens here (another device's work); an account with none takes this browser's
 void eq.ready.then(() => sync.pull()).then(async (got) => {

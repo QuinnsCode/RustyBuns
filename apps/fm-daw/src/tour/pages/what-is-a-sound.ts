@@ -1,6 +1,6 @@
 // Tour page "What is a sound?" (#7509, brief 7): air pushed by a cone, a microphone and a speaker, your ear, then the
 // same sound as numbers in a computer and back out. The live demos are the Explore toys and the adc-dac lesson's own
-// figure; sample-hear plays Q Builder's dry riff through a converter whose rate, bits and smoothing you set, so you
+// figure; sample-hear plays Circuit Lab's dry riff through a converter whose rate, bits and smoothing you set, so you
 // hear what too few samples and too few bits do.
 import { conceptHref } from "../../learn/concept.ts";
 import type { TourPage } from "../tour.ts";

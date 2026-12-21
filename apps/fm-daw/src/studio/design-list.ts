@@ -10,7 +10,7 @@ export type DesignListDeps = {
   send(m: DesignClient): void;
   /** May this player change the studio's designs (the World lets anyone who may play)? */
   may(): boolean;
-  /** Where Change layout goes for one of the studio's designs (the Event Planner), or null when the room has no name. */
+  /** Where Change layout goes for one of the studio's designs (Stage Builder), or null when the room has no name. */
   planner(id: string): string | null;
   mine: ReturnType<typeof myDesigns>;
 };

@@ -21,7 +21,7 @@ export const lesson: ExploreLesson = {
     { say: "Copper sitting out in air slowly gets a thin, dull skin: the picture calls it oxide. Solder can't grip it, so the flux clears it as it warms. SAC, on the picture's slider, is a lead-free solder: mostly tin, plus small amounts of silver and copper.", figure: "solder-joint",
       term: { word: "oxide", means: "the thin skin a metal grows where air touches it." } },
   ],
-  tryIt: { say: "In Q Builder, choose Q Dist. Every round or square pad on its board is one spot that gets a joint of solder: there are 69.", href: "/builder.html" },
+  tryIt: { say: "In Circuit Lab, choose Q Dist. Every round or square pad on its board is one spot that gets a joint of solder: there are 69.", href: "/builder.html" },
   real: { say: "Learn what flux does to copper's oxide, how tin bonds to copper, and the order to fit a board's parts.", lesson: "soldering" },
   canNow: "say what solder is, why the iron heats the metal, and how to stay safe",
 };

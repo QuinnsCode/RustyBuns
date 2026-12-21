@@ -1,9 +1,9 @@
-// Each pedal's knob, part swaps and circuit edits (../circuit/edits.ts), kept in one place: localStorage "q-amp-parts". Q Amp, Q Builder and the build
+// Each pedal's knob, part swaps and circuit edits (../circuit/edits.ts), kept in one place: localStorage "q-amp-parts". Q Amp, Circuit Lab and the build
 // sheet read and write them here, so a part swapped (or added, or rewired) on one page is on the other, and an open page takes the other's
 // change as it happens (the `storage` event). They have a key of their own, away from Q Amp's store ("q-amp"):
 // Q Amp saves that one on every footswitch and knob, and a save of its old copy of the swaps there could land after
-// Q Builder's swap and undo it (#6459). Here a page writes only when the knobs or swaps themselves change, and only
-// Q Builder writes the edits (`writeEdits`): every other save carries over the ones in storage.
+// Circuit Lab's swap and undo it (#6459). Here a page writes only when the knobs or swaps themselves change, and only
+// Circuit Lab writes the edits (`writeEdits`): every other save carries over the ones in storage.
 import { arr, check, isRecord, num, obj, or, rec, str } from "@rustybuns/util/guard";
 import type { Swaps } from "../circuit/circuits.ts";
 import { Edit } from "../circuit/edits.ts";
@@ -11,7 +11,7 @@ import { Edit } from "../circuit/edits.ts";
 export const PARTS_KEY = "q-amp-parts";
 /** Q Amp's own store, where the knobs and swaps lived before they had their key: read once if that key is empty. */
 const OLD_KEY = "q-amp";
-/** Q Builder's own store, where the circuit edits lived before they came here (#6446). */
+/** Circuit Lab's own store, where the circuit edits lived before they came here (#6446). */
 const OLD_EDITS_KEY = "qbuilder:v1";
 
 /** Each pedal's knob where nobody has turned it, by pedal id (5 for the rest). */
@@ -33,7 +33,7 @@ const stored = (): unknown => {
     const kept = parse(localStorage.getItem(PARTS_KEY)) ?? parse(localStorage.getItem(OLD_KEY)) ?? {};
     const old = parse(localStorage.getItem(OLD_EDITS_KEY));
     if (!isRecord(kept) || kept.edits || !isRecord(old) || !old.edits) return kept;
-    // Written at once: Q Builder's next save of its own store leaves the edits out.
+    // Written at once: Circuit Lab's next save of its own store leaves the edits out.
     const moved = check(Parts, { ...kept, edits: old.edits });
     if (moved) put(moved);
     return moved ?? kept;
@@ -70,7 +70,7 @@ function put(p: Parts) {
 }
 
 /** Every pedal's knobs and swaps, written only if this page changed them since it last read or wrote them. A save of
- *  the page's old copy (a Q Amp footswitch just after Q Builder's swap, before its `storage` event lands) then never
+ *  the page's old copy (a Q Amp footswitch just after Circuit Lab's swap, before its `storage` event lands) then never
  *  undoes the other page's newer change (#6459). */
 export function keepParts(p: Pick<Parts, "drive" | "swaps">): void {
   try {
@@ -95,7 +95,7 @@ export function writeEdits(pedal: string, edits: readonly Edit[]): void {
   try { put({ ...p, edits: kept }); } catch { /* private window or full: not kept, fine */ }
 }
 
-/** Calls `then` with the parts whenever another page (a tab of Q Amp or Q Builder) changes them. Chrome can change a
+/** Calls `then` with the parts whenever another page (a tab of Q Amp or Circuit Lab) changes them. Chrome can change a
  *  tab's copy of the store and fire no `storage` event: one queued while the page is frozen, or one in flight when it
  *  reloads its copy after dropping it to save memory (a busy CI runner). So a look at the key every half second
  *  catches a change no event brought (#7172). A hidden tab's timers can wait far longer than that (Chrome throttles

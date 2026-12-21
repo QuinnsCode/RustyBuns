@@ -1,5 +1,5 @@
 // Figure `pedal-parts` (the Tour's "Build the pedal you played", #7509): Q Dist's own parts list, the kit's bom.csv
-// read the way Q Builder's build sheet reads it (kit.ts: readBom, partsOf, bomLines), so the sockets and part names are
+// read the way Circuit Lab's build sheet reads it (kit.ts: readBom, partsOf, bomLines), so the sockets and part names are
 // the ones you would order. Pick a kind of part and the board (q-dist.ts) lights every pad it goes in; the list under
 // it says how many, what value, and where. Presets as data attributes:
 // data-kind="res|cap|semi|chip|pot|off" (default res).

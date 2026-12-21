@@ -1,4 +1,4 @@
-// Q Instruments' lesson (#6172, PATHWAYS.md's LEARN), on /decks.html: mix one track into the next. A track on each
+// Q2Decks' lesson (#6172, PATHWAYS.md's LEARN), on /decks.html: mix one track into the next. A track on each
 // deck, play A, match B's tempo to A's, start B on A's beat in the headphones, then cross the fader over to B. Every
 // step reads the decks' own state (engine.ts's DeckState, mixer.ts's crossfader, curve, assigns, faders and cues), so
 // the card can say why when B runs at another tempo, drifts or starts off the beat, or the room heard B start.
