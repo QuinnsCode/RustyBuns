@@ -157,6 +157,18 @@ Flame Breath   ember  cone 60 deg x 6 m   build-up 2 s   6-30    35 over its run
 Stone Toss     stone  blast r 2 m @ 9 m   quick          10-20   15 energy
 ```
 
+## Poise: what a wind-up is (#8229)
+
+| In the wind-up | Which moves | What it does | How you see it |
+|---|---|---|---|
+| **Armour** | strong, ultimate | takes one light hit (two past 0.55 armour) and keeps coming | planted low, the hide edged in gold |
+| **Safe** | launcher | can't be hit from just before it rises until it is out | the flicker every safe frame has |
+| **Open** | special, big, and a strong not planted yet | a jab stops it | reared back, chest bare, swaying |
+
+The bigger the body, the earlier in the swing it plants: about a third of the way in for the heaviest, only the last frames
+for the lightest. A shadow jab goes through armour (the field's own edge). A clean hit cuts the rest of your swing short,
+so landing one leaves you ahead; a guarded one doesn't. `bun scripts/frames.ts` measures all of it.
+
 ## Build order
 
 Each step is one PR off `main` that leaves the game playable.
