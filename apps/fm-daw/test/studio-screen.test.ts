@@ -1,5 +1,5 @@
 // The studio screen, curated (#7512, src/studio/curate.ts), in headless Chrome at a phone's, a tablet's and a laptop's
-// size: walking, only the logo menu, the people button and the You chip are there to press; the logo opens one panel
+// size: walking, only the logo menu, the people and chat buttons and the You chip are there to press; the logo opens one panel
 // with the apps as candy bars and Keep that in it; sat at the keys, the dock rises with the instrument's own button
 // and Keep that; stood up, it goes. Nothing runs off the side at any size.
 import { expect, setDefaultTimeout, test } from "bun:test";
@@ -14,7 +14,7 @@ const BEEN = `localStorage.setItem("qs-keystrip-seen", "1"); localStorage.setIte
 /** Every button and link a person can see and press, by its name. */
 const PRESSABLE = `[...document.querySelectorAll("button, a")].filter((e) => { const r = e.getBoundingClientRect(), s = getComputedStyle(e);
   return r.width > 0 && r.height > 0 && s.visibility !== "hidden" && Number(s.opacity) > 0 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth; })
-  .map((e) => e.classList.contains("qs-logo-menu") ? "logo" : e.id === "qs-you" ? "you" : e.id === "social-open" ? "people" : e.getAttribute("aria-label") || e.textContent.trim())`;
+  .map((e) => e.classList.contains("qs-logo-menu") ? "logo" : e.id === "qs-you" ? "you" : e.id === "social-open" ? "people" : e.id === "chat-open" ? "chat" : e.getAttribute("aria-label") || e.textContent.trim())`;
 const WIDE = `Math.max(...[".qs-panel", "#qs-dock", ".qs-shell"].map((q) => document.querySelector(q)).filter((e) => e && e.getClientRects().length).map((e) => Math.round(e.getBoundingClientRect().right))) <= innerWidth`;
 
 for (const [name, w, h] of [["phone", 390, 844], ["tablet", 820, 1180], ["laptop", 1280, 800]] as const) {
@@ -33,7 +33,7 @@ for (const [name, w, h] of [["phone", 390, 844], ["tablet", 820, 1180], ["laptop
       // walking: the logo, the people, You, and one prompt
       await page(`qjam.stand()`);
       await until(tab, `qjam.state().you.seat === null && qjam.screen().docked === false`, "on your feet");
-      expect((await page<string[]>(PRESSABLE)).sort()).toEqual(["logo", "people", "you"]);
+      expect((await page<string[]>(PRESSABLE)).sort()).toEqual(["chat", "logo", "people", "you"]);
       expect(await page<boolean>(`document.getElementById("keystrip").hidden`), "the key strip had its visit").toBe(true);
       expect(await page<boolean>(WIDE)).toBe(true);
 
