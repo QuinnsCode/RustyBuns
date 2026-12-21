@@ -1936,12 +1936,12 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     camera.updateMatrixWorld();
   }
   /** Brings a camera spot in toward you, over the hill first and then nearer, until no ground stands between you and it. */
-  function offHill(cam: THREE.Vector3, y: number) {
+  function offHill(cam: THREE.Vector3, y: number, sunk: number) {
     const ey = y + 1.7, n = 10, x = cam.x, z = cam.z, y0 = cam.y;
     let far = 0, up = 0;
     for (const lift of [0, 1.2, 2.6]) {
       let k = 1;
-      while (k <= n && lerp(ey, y0 + lift, k / n) > risenY(lerp(me.x, x, k / n), lerp(me.z, z, k / n)) + 0.5) k++;
+      while (k <= n && lerp(ey, y0 + lift, k / n) > risenY(lerp(me.x, x, k / n), lerp(me.z, z, k / n)) - sunk + 0.5) k++;
       if (k - 1 > far) { far = k - 1; up = lift; }
       if (far === n) break;
     }
@@ -2286,10 +2286,12 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       const rx = Math.cos(sight) * e.side, rz = Math.sin(sight) * e.side;
       const cam = new THREE.Vector3(me.x - Math.sin(sight) * e.back + rx, y + e.up, me.z + Math.cos(sight) * e.back + rz);
       const hill = !eye && hereRoad() !== undefined;
-      if (hill) offHill(cam, y);
-      cam.y = Math.max(cam.y, risenY(cam.x, cam.z) + (eye ? 0.4 : 1.2));
+      // just after you travel the land is still coming up: the camera goes by the ground you stand on, not by where it will be
+      const sunk = hill ? Math.max(0, risenY(me.x, me.z) - y) : 0;
+      if (hill) offHill(cam, y, sunk);
+      cam.y = Math.max(cam.y, risenY(cam.x, cam.z) - sunk + (eye ? 0.4 : 1.2));
       follow.lerp(cam, snap ? 1 : clamp(dt * (fallV > 0 ? 12 : 5), 0, 1)); snap = false;
-      if (hill) { offHill(follow, y); follow.y = Math.max(follow.y, risenY(follow.x, follow.z) + 0.8); }
+      if (hill) { offHill(follow, y, sunk); follow.y = Math.max(follow.y, risenY(follow.x, follow.z) - sunk + 0.8); }
       followLook.set(me.x + rx * 0.5, y + e.look, me.z + rz * 0.5);
       if (shot) {
         shot.t += dt;
