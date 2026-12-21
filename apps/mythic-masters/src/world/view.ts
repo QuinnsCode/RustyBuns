@@ -17,8 +17,10 @@ import { body, creature, ROSTER, type Creature } from "../roster.ts";
 import { stir, stirOf, type Released } from "../released.ts";
 import { REGIONS, type Biome, type Region } from "../regions.ts";
 import { SECTIONS, sections, type Journey } from "../journey.ts";
-import { arenaOf, COLS, explore, explored, gateShut, setTravel, travelOf, pace, WADE_DEPTH, type Gait, FOG, FOG_W, isSeen, meet, NIGHT_MEET_R, newSeen, openRegions, opensRoadTo, OWNER, regionAt, riverAt, ROWS, sendHome, spawn, STEP, GROUND_N, surface, waterAt, wildsNear, heightAt, type Wild } from "./world.ts";
+import { arenaOf, COLS, explore, explored, gateShut, setTravel, travelOf, pace, WADE_DEPTH, type Gait, FOG, FOG_W, isSeen, meet, NIGHT_MEET_R, newSeen, openRegions, opensRoadTo, OWNER, regionAt, onLake, riverAt, ROWS, sendHome, spawn, STEP, GROUND_N, surface, waterAt, wildsNear, heightAt, type Wild } from "./world.ts";
 import { FEEL_ATTR, groundFeel, groundLook, groundWeights, HEAVE_ATTR, heaveOf, loadGround, moundNoise, WEIGHT_ATTRS, LAYER_COUNT, type Cover } from "./ground.ts";
+import { landMarks } from "./land-view.ts";
+import { coldAt, fallsOf, ARCHES, inArch, landscape, lookoutNear, type Lookout, LOOKOUTS, GIANTS, LAKES, FORMS, rockOf } from "./landform.ts";
 import { FLORA, flora, grove, scatterFar, scatterFlora, scatterTurf, TREELINE, turfAt as grassCover, TURF } from "./flora.ts";
 import { litter as litterOf, scatterLitter } from "./litter.ts";
 import { lifeView, type LifeEvent } from "./life.ts";
@@ -156,7 +158,7 @@ export interface WorldHooks {
 }
 
 export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, hooks: WorldHooks) {
-  const w = WORLD;
+  const w = landscape(WORLD);
   const group = new THREE.Group();
   /** An unknown you haven't bound yet: a shrouded shape, its name and level hidden (src/tiers.ts). */
   const shrouded = (id: string) => tierOf(id) === "unknown" && !hooks.owns(id);
@@ -276,15 +278,27 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       was.call(mat, sh, r);
       sh.uniforms.uRipple = ripple;
       sh.uniforms.uTea = teaU;
-      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float uRipple;")
-        .replace("#include <begin_vertex>", "#include <begin_vertex>\ntransformed.y += 0.05 * sin(uRipple * 1.8 + position.x * 0.9 + position.z * 0.7);");
+      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float uRipple;\nvarying vec3 vFallAt;")
+        .replace("#include <begin_vertex>", "#include <begin_vertex>\nvFallAt = position;\ntransformed.y += 0.05 * sin(uRipple * 1.8 + position.x * 0.9 + position.z * 0.7);");
       // Cedar water is black-brown looking down and holds the sky across it, the way a still tannin stream does: a cheap
       // Fresnel toward the sky's colour, and more opaque where it takes the sky, so it reads as water, not a muddy ditch.
-      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uTea;")
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uTea;\nuniform float uRipple;\nvarying vec3 vFallAt;")
         .replace("#include <dithering_fragment>", `#include <dithering_fragment>
         float fr = (0.05 + 0.95 * pow(clamp(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 0.0, 1.0), 2.5)) * uTea;
         gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.74, 0.78, 0.82), fr * 0.3);
-        gl_FragColor.a = mix(gl_FragColor.a, 1.0, fr);`);
+        gl_FragColor.a = mix(gl_FragColor.a, 1.0, fr);`)
+        // Where the water stands on end it is a fall: white, in ropes that run down it.
+        .replace("#include <color_fragment>", `#include <color_fragment>
+        vec3 face = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));
+        float fall = smoothstep(0.05, 0.16, 1.0 - abs(dot(face, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz))));
+        float rope = 0.8 + 0.2 * sin(vFallAt.x * 2.1 + vFallAt.z * 2.7 + 1.5 * sin(vFallAt.y * 0.7 + uRipple * 9.0));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.92, 0.95) * rope, fall);
+        diffuseColor.a = mix(diffuseColor.a, 0.94, fall);`)
+        // The water has no normals for the sun to fall on: a fall takes the haze's light, so it is white by day and dim at night.
+        .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+        #ifdef USE_FOG
+        totalEmissiveRadiance = mix(totalEmissiveRadiance, fogColor * rope, fall);
+        #endif`);
     };
     mat.side = THREE.DoubleSide;
     mat.customProgramCacheKey = () => `water-hole${holeR.toFixed(1)}`;
@@ -355,6 +369,9 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     land.add(mesh);
     tiles.push({ r0: cz * PER, c0: cx * PER, cx, cz, mesh, lod: -1, dirty: true, shown: false });
   }
+  // The landform at each sample, kept once asked for: it never changes.
+  const forms = new Float32Array(N).fill(NaN);
+  const formAt = (i: number) => { let h = forms[i]!; if (Number.isNaN(h)) forms[i] = h = w.land?.rise(pos[i * 3]!, pos[i * 3 + 2]!) ?? 0; return h; };
   function drawTile(t: Tile, lod: number) {
     const st = STRIDE[lod]!, n = PER / st + 1, per = tilePerimeter[lod]!, V = n * n + per.length;
     let g = t.mesh.geometry;
@@ -368,7 +385,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     }
     const P = g.attributes.position as THREE.BufferAttribute, C = g.attributes.color as THREE.BufferAttribute;
     const put = (v: number, src: number, drop: number) => {
-      P.setXYZ(v, pos[src * 3]!, pos[src * 3 + 1]! - drop, pos[src * 3 + 2]!);
+      P.setXYZ(v, pos[src * 3]!, pos[src * 3 + 1]! + formAt(src) * ease(lift[src]!) - drop, pos[src * 3 + 2]!);
       C.setXYZ(v, col[src * 3]!, col[src * 3 + 1]!, col[src * 3 + 2]!);
     };
     const at = (v: number) => (t.r0 + Math.floor(v / n) * st) * COLS + t.c0 + (v % n) * st;
@@ -401,13 +418,33 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   const lf = (x: number, z: number) => ease(between(lift, x, z));
   /** How much of a patch's own detail shows at (x, z): all of it inside fade0 of its centre, none at its hole's edge. */
   const fadeOf = (p: Patch, x: number, z: number, fade0: number, hole: number) => 1 - clamp((Math.hypot(x - p.at.x, z - p.at.z) - fade0) / (hole - fade0), 0, 1);
+  // A coarse grid's corners, kept once worked out: many vertices of the finer patch share each.
+  const corners = new Map<number, number>();
+  const corner = (sp: number, c: number, r: number) => {
+    const key = ((r + 8) * 8192 + c + 8) * 256 + sp;
+    let h = corners.get(key);
+    if (h === undefined) { if (corners.size > 60_000) corners.clear(); corners.set(key, h = w.land?.rise(c * sp, r * sp) ?? 0); }
+    return h;
+  };
+  /** The landform at (x, z), `k` of it its true shape and the rest as a grid `sp` metres apart draws it: a patch turns to
+   * the shape of the coarser one round it toward its edge, so a cliff that crosses the edge has no gap in it. */
+  const riseOn = (sp: number, x: number, z: number, k: number): number => {
+    const L = w.land;
+    if (!L) return 0;
+    if (k >= 1) return L.rise(x, z);
+    const c = Math.floor(x / sp), r = Math.floor(z / sp), u = x / sp - c, v = z / sp - r;
+    const g = lerp(lerp(corner(sp, c, r), corner(sp, c + 1, r), u), lerp(corner(sp, c, r + 1), corner(sp, c + 1, r + 1), u), v);
+    return k <= 0 ? g : lerp(g, L.rise(x, z), k);
+  };
   /** The ground as the far patch draws it: the big octaves' hills, fading toward its edge, lowered with an unformed piece. */
-  const farY = (x: number, z: number) => { const l = lf(x, z); return surface(w, x, z, drawnY(x, z), l * fadeOf(far, x, z, FAR_FADE0, FAR_HOLE), 0, l, 0); };
+  const farY = (x: number, z: number) => { const l = lf(x, z), y = surface(w, x, z, drawnY(x, z), l * fadeOf(far, x, z, FAR_FADE0, FAR_HOLE), 0, l, 0, riseOn(STEP, x, z, fadeOf(far, x, z, FAR_FADE0, FAR_HOLE))), k = w.land?.lakeAt(x, z); return onLake(k, x, z) ? Math.max(y, k.level) : y; };
   /** The ground as the mid patch draws it: the far patch's hills, and the rivers cut. */
-  const midY = (x: number, z: number) => { const l = lf(x, z); return surface(w, x, z, drawnY(x, z), l * fadeOf(far, x, z, FAR_FADE0, FAR_HOLE), 0, l, l); };
+  const midY = (x: number, z: number) => { const l = lf(x, z); return surface(w, x, z, drawnY(x, z), l * fadeOf(far, x, z, FAR_FADE0, FAR_HOLE), 0, l, l, riseOn(FAR, x, z, fadeOf(mid, x, z, MID_HOLE - 200, MID_HOLE))); };
   /** The ground as the near patch draws it: the mid patch's, with the texture underfoot, that fading toward its edge. */
-  const fineY = (x: number, z: number) => { const l = lf(x, z); return surface(w, x, z, drawnY(x, z), l * fadeOf(far, x, z, FAR_FADE0, FAR_HOLE), l * fadeOf(near, x, z, FADE0, HOLE), l, l); };
+  const fineY = (x: number, z: number) => { const l = lf(x, z); return surface(w, x, z, drawnY(x, z), l * fadeOf(far, x, z, FAR_FADE0, FAR_HOLE), l * fadeOf(near, x, z, FADE0, HOLE), l, l, riseOn(MID, x, z, fadeOf(near, x, z, FADE0, HOLE))); };
   const waterLevel = (x: number, z: number) => waterAt(w, x, z);
+  /** The land's height at (x, z) without its texture: how high a far thing stands. */
+  const landY = (x: number, z: number) => drawnY(x, z) + lf(x, z) * riseOn(STEP, x, z, 1);
   /** The height of patch p's drawn surface at (x, z), read off its vertices; undefined outside it. */
   function patchY(p: Patch, x: number, z: number): number | undefined {
     const fx = (x - (p.at.x - p.half)) / p.sp, fz = (z - (p.at.z - p.half)) / p.sp;
@@ -416,7 +453,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     return lerp(lerp(yy(i), yy(i + 1), fx - c0), lerp(yy(i + p.n), yy(i + p.n + 1), fx - c0), fz - r0);
   }
   /** The drawn ground wherever you ask: the near patch's, the mid patch's, else the coarse land's. */
-  const groundY = (x: number, z: number) => patchY(relief, x, z) ?? patchY(near, x, z) ?? patchY(mid, x, z) ?? patchY(far, x, z) ?? drawnY(x, z);
+  const groundY = (x: number, z: number) => patchY(relief, x, z) ?? patchY(near, x, z) ?? patchY(mid, x, z) ?? patchY(far, x, z) ?? landY(x, z);
   /** How much of the relief patch's own surface shows at (x, z) when it stands at `at`: 1 inside RELIEF_FADE0, 0 at RELIEF_R. */
   const reliefIn = (at: { x: number; z: number }, x: number, z: number) => 1 - clamp((Math.hypot(x - at.x, z - at.z) - RELIEF_FADE0) / (RELIEF_R - RELIEF_FADE0), 0, 1);
   /** The ground as the relief patch lays it before its mounds: the near patch's surface, the true one inside (the near
@@ -463,12 +500,12 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       const shade = clamp(1 + (y - base) * 0.05, 0.84, 1.14) * (0.95 + 0.1 * (((k * 73856093) ^ (r * 19349663)) % 97) / 97);
       vc.setRGB(between(colAll, x, z, 3, 0) * shade, between(colAll, x, z, 3, 1) * shade, between(colAll, x, z, 3, 2) * shade);
       // Water only where the piece has fully risen: an unformed piece lies under its rivers.
-      const g = regionAt(x, z), river = p.water ? riverAt(x, z) : 0, wl = river > 0 && lf(x, z) > 0.999 ? waterLevel(x, z) : 0;
+      const g = regionAt(x, z), lake = w.land?.lakeAt(x, z), out = onLake(lake, x, z), river = p.water ? (out ? 1 : riverAt(x, z)) : 0, wl = river > 0 && lf(x, z) > 0.999 ? waterLevel(x, z) : 0, cold = coldAt(x, z, y);
       cover.litter = cover.grass = cover.sand = cover.mud = cover.path = cover.rock = cover.snow = 0;
       // the groves (where scatterFlora stands its trees thickest) drop their needles or leaves and shade the ground
-      const canopy = g && y > 0.3 && y < TREELINE ? clamp((grove(x, z) - 0.45) / 0.3, 0, 1) * FLORA[g.biome].density : 0;
+      const canopy = g && y > 0.3 && cold < TREELINE ? clamp((grove(x, z) - 0.45) / 0.3, 0, 1) * FLORA[g.biome].density : 0;
       cover.litter = canopy;
-      if (g && y > 0.3 && y < TREELINE + 6) { cover.grass = Math.min(1, 0.8 * grassCover(g.biome, x, z)); vc.lerp(turfC.setHex(TURF[g.biome].colour).multiplyScalar(0.8), 0.55 * grassCover(g.biome, x, z)); }
+      if (g && y > 0.3 && cold < TREELINE + 6) { cover.grass = Math.min(1, 0.8 * grassCover(g.biome, x, z)); vc.lerp(turfC.setHex(TURF[g.biome].colour).multiplyScalar(0.8), 0.55 * grassCover(g.biome, x, z)); }
       if (y < 1.5) { const a = clamp((1.5 - y) / 1.5, 0, 1); cover.sand = Math.min(1, a * 0.95); vc.lerp(sandC, a * 0.7); }
       if (river > 0 && y - wl < 1.2) { const a = clamp((1.2 - (y - wl)) / 1.2, 0, 1); cover.mud = Math.min(1, a * 0.95); vc.lerp(mudC, a * 0.75); }
       // In the Pine Barrens the trail is a sugar-sand road: white, soft and wider, the pines close on both sides (pines.ts).
@@ -477,10 +514,11 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
         if (d < half) { const a = clamp((half - d) / 1.4, 0, 1); if (sugar) { cover.sand = Math.max(cover.sand, a); cover.path = a * 0.35; vc.lerp(sugarC, a * 0.9); } else { cover.path = Math.min(1, a); vc.lerp(dirtC, a * 0.8); } }
       }
       if (y > 0.3) {
-        const rock = clamp((slope - 0.45) / 0.5, 0, 1) + clamp((y - ROCK_Y + 6) / 12, 0, 1);
-        if (rock > 0) { cover.rock = Math.min(1, rock); vc.lerp(rockC, Math.min(1, rock)).multiplyScalar(1 - 0.14 * Math.min(1, rock) * Math.sin(y * 1.9 + x * 0.013 + z * 0.007)); }
-        if (y > SNOW_Y - 8) { cover.snow = clamp((y - SNOW_Y + 8) / 10, 0, 1) * (1 - clamp((slope - 0.6) / 0.6, 0, 1)); vc.lerp(snowC, cover.snow); }
+        const rock = clamp((slope - 0.45) / 0.5, 0, 1) + clamp((cold - ROCK_Y + 6) / 12, 0, 1);
+        if (rock > 0) { cover.rock = Math.min(1, rock); vc.lerp(rockC.setHex(rockOf(g?.n ?? 0, ROCK)), Math.min(1, rock)).multiplyScalar(1 - 0.14 * Math.min(1, rock) * Math.sin(y * 1.9 + x * 0.013 + z * 0.007)); }
+        if (cold > SNOW_Y - 8) { cover.snow = clamp((cold - SNOW_Y + 8) / 10, 0, 1) * (1 - clamp((slope - 0.6) / 0.6, 0, 1)); vc.lerp(snowC, cover.snow); }
       }
+      if (out && !p.water) vc.setHex(SEA); // too far off for water of its own
       groundWeights(g?.biome, cover, wv);
       for (let k = 0; k < LAYER_COUNT; k++) wts[i * LAYER_COUNT + k] = Math.round(wv[k]! * 255);
       groundFeel(g?.biome, canopy, fv);
@@ -665,7 +703,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
         hits.push([lerp(p % COLS, q % COLS, t) * STEP, lerp(Math.floor(p / COLS), Math.floor(q / COLS), t) * STEP, n]);
       }
       for (let h = 0; h + 1 < hits.length; h += 2) {
-        const [x0, z0, n] = hits[h]!, [x1, z1] = hits[h + 1]!, y0 = Math.max(0, drawnY(x0, z0)), y1 = Math.max(0, drawnY(x1, z1));
+        const [x0, z0, n] = hits[h]!, [x1, z1] = hits[h + 1]!, y0 = Math.max(0, landY(x0, z0)), y1 = Math.max(0, landY(x1, z1));
         const tone = REGIONS[n - 1]!.tier === "coming-soon" ? grey : amber;
         v.push(x0, y0 - 1, z0, x1, y1 - 1, z1, x1, y1 + 10, z1, x0, y0 - 1, z0, x1, y1 + 10, z1, x0, y0 + 10, z0);
         for (const alpha of [0.32, 0.32, 0, 0.32, 0, 0]) vc.push(tone.r, tone.g, tone.b, alpha);
@@ -1050,7 +1088,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   }
   function drawRoad() {
     const f = shot || hud.classList.contains("big-map") ? null : faced();
-    const p = f && new THREE.Vector3(f.x, Math.max(0, drawnY(f.x, f.z)) + 7, f.z).project(camera);
+    const p = f && new THREE.Vector3(f.x, Math.max(0, landY(f.x, f.z)) + 7, f.z).project(camera);
     if (!f || !p || p.z >= 1 || Math.abs(p.x) > 1 || Math.abs(p.y) > 1) { roadEl.hidden = true; roadFor = 0; return; }
     if (roadFor !== f.g.n) { roadFor = f.g.n; roadEl.innerHTML = `<b>${icon("lock")}${esc(f.g.name)}</b><small>${esc(whatOpens(f.g))}</small>`; }
     roadEl.hidden = false;
@@ -1066,8 +1104,8 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   function toast(html: string, ms = 3500) { toastEl.innerHTML = html; toastEl.hidden = false; toastUntil = (ranAt = performance.now()) + ms; }
   /** How long a line stays up: long enough to read it twice. */
   const readMs = (line: string) => clamp(line.length * 60, 3500, 14_000);
-  const places = poiView(group, camera, drawnY, hooks.places, (p) => p.kind === "cave" ? enterCave(p.id) : enterTown(p.id), undefined, () => hooks.cases?.signs(me.region, dark) ?? []);
-  const pines = pinesView(group, groundY);
+  const places = poiView(group, camera, landY, hooks.places, (p) => p.kind === "cave" ? enterCave(p.id) : enterTown(p.id), undefined, () => hooks.cases?.signs(me.region, dark) ?? []);
+  const pines = pinesView(group, groundY), marks = landMarks(group, fineY);
   // The rivers turn the colour of tea, and less clear, over a few seconds as you come into the Pine Barrens, and back as
   // you leave; the inlets and the bay go a dark olive, where the cedar rivers run out into them.
   const seaMat = sea.material, seaC = new THREE.Color(SEA), estC = new THREE.Color(ESTUARY), sc = new THREE.Color();
@@ -1520,7 +1558,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     const l = lodgeNear(me.x, me.z, 400);
     for (const [id, f] of fronts) f.group.visible = id === l?.id;
     if (!l) { lodgeAt = null; return; }
-    fronts.get(l.id)?.place(drawnY);
+    fronts.get(l.id)?.place(landY);
     const j = hooks.lodges?.log() ?? null, r = reachAt(l, j, me), key = r && ("door" in r ? `${l.id}:door` : `${l.id}:${r.piece.id}`);
     if (key === lodgeAt) return;
     lodgeAt = key;
@@ -1589,7 +1627,20 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     camera.lookAt(followLook.set(here.x, s.y + (eye?.look ?? 1.3), here.z));
     camera.updateMatrixWorld();
   }
-  function look() { if (explore(seen, me.x, me.z)) { seenDirty = true; drawWhere(); } }
+  let stoodAt: string | null = null; // the lookout you are on top of
+  function look() {
+    if (explore(seen, me.x, me.z)) { seenDirty = true; drawWhere(); }
+    const l = lookoutNear(me.x, me.z);
+    if (l?.id !== stoodAt && l) overlook(l);
+    stoodAt = l?.id ?? null;
+  }
+  /** Up on a lookout: the map clears for a mile round, and you are told which way the trail goes on. */
+  function overlook(l: Lookout) {
+    if (explore(seen, l.x, l.z, 1500)) { seenDirty = true; drawWhere(); }
+    const next = TRAILS.get(l.n)!.stones[Math.min(hooks.cleared(l.n), SECTIONS - 1)]!, far = Math.hypot(next.x - l.x, next.z - l.z);
+    const way = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"][((Math.round(Math.atan2(next.x - l.x, l.z - next.z) / (Math.PI / 4)) % 8) + 8) % 8]!;
+    toast(`${icon("map")} From ${l.name}: the trail goes on to the ${way}, ${far > 950 ? `${(far / 1000).toFixed(1)} km` : `${Math.round(far / 10) * 10} m`} off.`, 6000);
+  }
   function travel(n: number) { if (!openRegions(beaten).has(n)) return; dropTown(); dropLodge(); leaveIsle(); Object.assign(me, spawn(n)); onTrail(); snap = true; look(); drawWhere(); drawMap(); arrive(regionN(n)); }
 
   // Friends walking the same region (#3663, src/net/online.ts): each one a figure with the Book like you, told apart by
@@ -1751,7 +1802,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       if (mx || mz) {
         facing = Math.atan2(mz, mx);
         const m = Math.hypot(mx, mz), ahead = footY(me.x + (mx / m) * 2, me.z + (mz / m) * 2) - footY(me.x, me.z);
-        const p = pace(on("dash") ? PACE.run : PACE.walk, waterLevel(me.x, me.z) - footY(me.x, me.z), ahead / 2);
+        const p = pace(on("dash") ? PACE.run : PACE.walk, waterLevel(me.x, me.z) - footY(me.x, me.z), dark && safeD === 0 ? Math.min(ahead / 2, 0.5) : ahead / 2); // a lit path has steps cut in it: nobody scrambles on one
         if (p.gait !== gait && (p.gait === "swim" || p.gait === "glide") && !told.has(p.gait)) {
           told.add(p.gait);
           const who = followers.map((f) => f.c).find((c) => travelOf(c).includes(p.gait === "swim" ? "swimmer" : "flier"));
@@ -1759,7 +1810,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
         }
         gait = p.gait; speed = p.v * Math.min(1, Math.hypot(mx, mz));
         const v = p.v * dt;
-        for (const e of trek(me, trekAt, mx * v, mz * v, beaten, hooks.cleared, (x, z) => inWalls(x, z) || inBuilding(x, z), onPier)) say(e);
+        for (const e of trek(me, trekAt, mx * v, mz * v, beaten, hooks.cleared, (x, z) => inWalls(x, z) || inBuilding(x, z) || inArch(x, z), onPier)) say(e);
         look();
         const last = crumbs[0];
         if (!last || Math.hypot(last.x - me.x, last.z - me.z) > 0.8) { crumbs.unshift({ x: me.x, z: me.z, yaw: facing }); crumbs.length = Math.min(crumbs.length, 40); }
@@ -1863,6 +1914,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       for (const t of places.update(dt, me, open, shot !== null)) toast(t);
       if (!shot) { const told = hooks.cases?.at(me.region, me.x, me.z, dark); if (told) toast(`${icon("footprints")}${esc(told)}`, readMs(told)); }
       lodgeFrame();
+      marks.update(me);
       pines.update(me, dt);
       cedarWater(me.region === PINE_N, dt);
       if (performance.now() > mapAt) { mapAt = performance.now() + 250; if (mapStale) { paintMap(); mapStale = false; } drawMap(); if (seenDirty) saveSeen(); }
@@ -1895,7 +1947,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     /** Where you stand, on the ground. */
     here: () => { if (isle) { const s = isle; return { x: s.at.x, y: isleY(s, s.at.x, s.at.z), z: s.at.z }; } if (inside) { const p = toWorld(inside.t, inside.at); return { x: p.x, y: inside.y, z: p.z }; } const y = fineY(me.x, me.z); return { x: me.x, y: Number.isFinite(y) ? y : drawnY(me.x, me.z), z: me.z }; },
     /** The ground's height at (x, z), the drawn one where it is near. */
-    groundAt: (x: number, z: number) => { if (isle) return heightAt(isle.w, x, z); const y = fineY(x, z); return Number.isFinite(y) ? y : drawnY(x, z); },
+    groundAt: (x: number, z: number) => { if (isle) return heightAt(isle.w, x, z); const y = fineY(x, z); return Number.isFinite(y) ? y : landY(x, z); },
     /** The land worth a look from where you stand (the highest rise in your eye, @rustybuns/util vista): the director aims its reveals there. */
     vista: () => isle ? vista((x, z) => heightAt(isle!.w, x, z), { ...isle.at, y: Math.max(0, heightAt(isle.w, isle.at.x, isle.at.z)) }) : vista((x, z) => heightAt(w, x, z), { x: me.x, y: Math.max(0, fineY(me.x, me.z)), z: me.z }),
     /** A scratch run from here on (a jump link): what it opens and walks is not kept. */
@@ -1909,6 +1961,9 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     teleport(x: number, z: number) { const pier = ports.find((p) => onDock(p.slip, x, z)), g = regionAt(x, z) ?? (pier && REGIONS[pier.p.land.port - 1]); if (!g || !openRegions(beaten).has(g.n)) return false; dropTown(); dropLodge(); leaveIsle(); me.x = x; me.z = z; me.region = g.n; trekAt.band = bandAt(x, z); trekAt.armed = true; snap = true; look(); drawWhere(); return true; },
     /** Turns the camera to look from where you stand toward (x, z): shots of a landmark. */
     face(x: number, z: number) { yaw = Math.atan2(x - me.x, me.z - z); snap = true; },
+    /** Region n's land (default: where you are), for a probe to stand in front of: its landform's name, the huge far thing
+     * (`giant`), the lookouts, lakes, arches and waterfalls, and how high the form stands under you. */
+    landform: (n = me.region) => { const g = GIANTS.get(n), at = (p: { x: number; z: number }) => ({ x: Math.round(p.x), z: Math.round(p.z) }); return { n, name: FORMS[n]?.name, rise: +(w.land?.rise(me.x, me.z) ?? 0).toFixed(1), giant: g && at(g), lookouts: LOOKOUTS.filter((l) => l.n === n).map((l) => ({ id: l.id, ...at(l) })), lakes: LAKES.filter((l) => regionAt(l.x, l.z)?.n === n).map((l) => ({ ...at(l), r: Math.round(l.r) })), arches: ARCHES.filter((a) => regionAt(a.x, a.z)?.n === n).map(at), falls: fallsOf(n).slice(0, 5).map((p) => ({ ...at(p), drop: Math.round(p.drop) })) }; },
     trails: () => [...TRAILS.values()].map((t) => ({ n: t.n, stones: t.stones.map((p) => ({ x: +p.x.toFixed(1), z: +p.z.toFixed(1) })) })),
     reset() { beaten.clear(); save(); seen = newSeen(); saveSeen(); visited.clear(); saveVisited(); arrived.n = 0; toReveal = []; shot = null; calm.clear(); life.reset(); trailLife.reset(); titans.clear(); dayOff = 0; travel(1); refresh(); },
     /** Shows or hides one drawn layer, for an agent telling them apart: "near", "mid", "far" (the ground patches), "nearWater", "midWater", "land", "plants", "precip", "clouds", "sky". */
