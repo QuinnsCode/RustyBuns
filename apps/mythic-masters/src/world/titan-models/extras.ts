@@ -60,12 +60,12 @@ export function clouds(max: number, seed: number, color = 0xf2f7fa) {
   const material = new THREE.MeshLambertMaterial({ color, emissive: 0x8fa0ac, emissiveIntensity: 0.15, transparent: true, depthWrite: false });
   material.customProgramCacheKey = () => "titan-clouds";
   material.onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 aAt; attribute vec2 aLook; varying vec2 vUvc, vLook;")
-      .replace("#include <project_vertex>", "vUvc = position.xy; vLook = aLook; vec4 mvPosition = modelViewMatrix * vec4( aAt.xyz, 1.0 ); mvPosition.xy += position.xy * aAt.w; gl_Position = projectionMatrix * mvPosition;");
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec2 vUvc, vLook;\n${NOISE}`)
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 aAt; attribute vec2 aLook; varying vec2 vUvc, vLook; varying float vOver;")
+      .replace("#include <project_vertex>", "vUvc = position.xy; vLook = aLook; vOver = aAt.y / aAt.w + position.y; vec4 mvPosition = modelViewMatrix * vec4( aAt.xyz, 1.0 ); mvPosition.xy += position.xy * aAt.w; gl_Position = projectionMatrix * mvPosition;");
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec2 vUvc, vLook; varying float vOver;\n${NOISE}`)
       .replace("#include <color_fragment>", `#include <color_fragment>
 float puff = tFbm( vec3( vUvc * 1.3, vLook.y ), 1.5, 0.0 ), edge = 1.0 - smoothstep( 0.15, 1.0, length( vUvc ) + ( puff - 0.5 ) * 1.1 );
-diffuseColor.rgb *= 0.72 + 0.5 * puff + 0.1 * vUvc.y; diffuseColor.a = edge * vLook.x * ( 0.55 + 0.8 * puff ); if ( diffuseColor.a < 0.008 ) discard;`);
+diffuseColor.rgb *= 0.72 + 0.5 * puff + 0.1 * vUvc.y; diffuseColor.a = edge * vLook.x * ( 0.55 + 0.8 * puff ) * smoothstep( -0.05, 0.55, vOver ); if ( diffuseColor.a < 0.008 ) discard;`);
   };
   const mesh = new THREE.Mesh(g, material), bits: Bit[] = [];
   mesh.frustumCulled = false; mesh.renderOrder = 3; mesh.name = "clouds";

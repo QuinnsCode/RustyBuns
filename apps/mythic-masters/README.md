@@ -162,6 +162,18 @@ in `ROSTER` (`src/roster.ts`).
 
 **The game loads baked beasts.** It reads `public/baked/models/<id>.glb`, with meshopt geometry and KTX2 textures, and the `.lod1`/`.lod2` copies for wild ones far off (`src/baked.ts`). Each copy has its own rig sidecar. The plants read theirs too (`public/baked/models/flora/`, through `gltfOf`). After you rebuild a beast, bake again, or `test/baked.test.ts` fails. Run `bun run bake mythic-masters --go` from the repo root (a few minutes for all 124 models), then `bun scripts/baked-rigs.ts` here (a few seconds). Until you bake, a page that rebuilt the beast with `--watch` shows the original. Credits for every model are in `credits.json`.
 
+## The titans are code
+
+Three things far too big to fight, made in three.js with no model files: a 60 m megalodon, a 300 m leviathan and a 90 m
+blue ox with a wood on its back (`src/world/titan-models/`). `titanModel(id)` builds one. The world moves its group at
+`speed` along +x and turns it at `turn` rad/s, and the model does the rest from `phase` and `jaw`: its depth, the breach,
+the coils, the hooves, the foam, the breath and the gulls. The sea ones are modelled straight and bent on the GPU along a
+spine of 48 joints. The ox is skinned to bones worked out in code. Each keeps to 6 draw calls and 60k triangles
+(`test/titan-models.test.ts`).
+
+See one: `?titan=megalodon`, `leviathan` or `blue-ox`, beside a 2 m person. Film a move and read it frame by frame:
+`bun scripts/titan-strip.ts out.jpg blue-ox hunt side --from 12 --every 0.4` (more strips after a `+`).
+
 ## The roster is data
 
 The same sheet holds the fighter, written by hand from the legend: its archetype (which bot plays it), elements, height and mass, six stats, and six moves (light, heavy, launcher, special, beam, ultimate) named for what it does in its tale. The Jersey Devil's ultimate is *Up the Chimney*, the hodag's beam the *Buzzard Stench* it was said to reek of, and the agropelter's beam a *Widowmaker*, the loggers' word for a dead branch that falls on you. Frame data comes from a move's power in `src/sim.ts`; the body comes from mass and stats in `src/roster.ts`. Balancing is an edit to a sheet or to those two tables, then `bun run tune`. `bun scripts/tune.ts --fit 6` keeps every creature near a 50% win rate overall (44-57% today); `--each` counts the locks, pairings the underdog wins under 20% of the time over 20 matches (fewer is noise: at 6 an even pairing shows as a lock 22% of the time). Two rules keep a pick from being hopeless (#3501): the field chart leans a hit +12.5% or -10%, not +25% or -20%, and a fighter behind on health is cornered, hitting up to 50% harder (not one a few levels down: a journey's wall stays a wall). Locks went from 520 to 249 of 2,850 on 2026-11-04 (82 to 91/100), then to 167 (94/100) on 2026-11-05 once flyers had to land (#3518): a flyer rests its wings on the ground brawling like a bruiser, and the flyers' pairings went from 111 locks of 834 to 36, none of them flyer against flyer.

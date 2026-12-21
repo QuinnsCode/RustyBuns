@@ -141,19 +141,25 @@ const PELT = `
 
 const WAVE = 96, HIGH = 14.2, ROPE = 0.72; // metres of body to a coil, half its height, how much of the body's run goes forward
 
+/** The coils along its way, no two alike: some higher, some longer, each fixed where it stands in the sea. */
+const swell = (k: number) => (1 + 0.2 * Math.sin(k * 2.33 + 1)) * Math.sin(k * Math.PI * 2 + 0.55 * Math.sin(k * 1.71)) - 0.08;
+
 export function leviathan(): Titan {
   const lit = { value: 1 }, group = new THREE.Group(), skin = titanSkin({ pelt: PELT, helpers: HELPERS, length: LENGTH, sea: true, uniforms: { uLit: lit } });
   const mesh = new THREE.Mesh(body(), skin.material), foam = wake(420, 260), spray = clouds(170, 301), birds = gulls(30, [-20, 42, 0], [70, 20, 60], 302), mouth = new THREE.Object3D();
   mesh.name = "leviathan"; mesh.frustumCulled = false; mouth.name = "mouth";
-  // the light of its eyes lying on the water over them
-  const pool = new THREE.Mesh(new THREE.PlaneGeometry(46, 46).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uOn: { value: 0 }, uTime: skin.uniforms.uTime! },
-    vertexShader: "#include <common>\n#include <logdepthbuf_pars_vertex>\nvarying vec2 q; void main() { q = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );\n#include <logdepthbuf_vertex>\n}",
-    fragmentShader: "#include <common>\n#include <logdepthbuf_pars_fragment>\nvarying vec2 q; uniform float uOn, uTime; void main() {\n#include <logdepthbuf_fragment>\nvec2 w = q + vec2( sin( q.y * 0.9 + uTime * 1.3 ), sin( q.x * 0.7 - uTime ) ) * 0.7; float a = exp( - dot( w - vec2( 0.0, 5.0 ), w - vec2( 0.0, 5.0 ) ) / 22.0 ) + exp( - dot( w + vec2( 0.0, 5.0 ), w + vec2( 0.0, 5.0 ) ) / 22.0 ); float haze = exp( - dot( q, q ) / 110.0 ); gl_FragColor = vec4( vec3( 1.0, 0.7, 0.22 ) * ( a * 0.4 + haze * 0.3 ) * uOn, 1.0 ); }" }));
-  pool.name = "eyes on the water"; pool.renderOrder = 4; pool.position.y = 0.5; pool.frustumCulled = false;
+  // its eyes seen through the water: the sea is drawn over the body, so while they are under their light is drawn over the sea
+  const lamps = new THREE.BufferGeometry(), lamp = { uOn: { value: 0 }, uTime: skin.uniforms.uTime! };
+  lamps.setAttribute("position", new THREE.Float32BufferAttribute([-1, 1].flatMap(() => [-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3));
+  lamps.setAttribute("aSide", new THREE.Float32BufferAttribute([-1, 1].flatMap((side) => [side, side, side, side]), 1)); lamps.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
+  const pool = new THREE.Mesh(lamps, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, uniforms: lamp,
+    vertexShader: "attribute float aSide; varying vec2 q; varying float vSide; void main() { q = position.xy; vSide = aSide; vec4 at = modelViewMatrix * vec4( 0.6, 0.0, aSide * 5.6, 1.0 ); at.xy += q * 13.0; gl_Position = projectionMatrix * at; }",
+    fragmentShader: "varying vec2 q; varying float vSide; uniform float uOn, uTime; void main() { vec2 w = q + vec2( sin( q.y * 9.0 + uTime * 1.7 ), sin( q.x * 7.0 - uTime * 1.3 + vSide ) ) * 0.035; float r = dot( w, w ); gl_FragColor = vec4( ( vec3( 1.0, 0.86, 0.4 ) * exp( - r * 55.0 ) * 1.5 + vec3( 1.0, 0.55, 0.12 ) * ( exp( - r * 9.0 ) - 0.0001 ) * 0.38 * ( 1.0 - smoothstep( 0.6, 1.0, r ) ) ) * uOn, 1.0 ); }" }));
+  pool.name = "eyes under water"; pool.renderOrder = 4; pool.frustumCulled = false;
   group.add(mesh, foam.mesh, spray.mesh, birds.mesh, pool, mouth); group.name = "titan leviathan";
   const spine = new Spine(skin, NOSE, LENGTH), u = skin.uniforms;
   (u.uHinge!.value as THREE.Vector2).set(NOSE - 22.5, -1.4);
-  let time = 0, run = 0, yaw = 0, base = -16, coil = 0.2, rear = 0, look = 0, gape = 0, splash = 0, sway = 0, lunge = 0;
+  let time = 0, run = 0, yaw = 0, base = -16, coil = 0.2, rear = 0, look = 0, gape = 0, splash = 0, sway = 0, lunge = 0, headWas = -9, dry = 99;
   // where it was heading, every 4 m of the way it has come: the body follows the head's own path
   const past: number[] = new Array(90).fill(0); let since = 0;
   const heading = (back: number) => { const k = (back + since) / 4, i = Math.min(Math.floor(k), past.length - 2), f = Math.min(k - i, 1); return back <= 0 ? yaw : back < since ? lerp(yaw, past[0]!, back / Math.max(since, 0.01)) : lerp(past[Math.max(0, i - 1)]!, past[i]!, f); };
@@ -172,7 +178,7 @@ export function leviathan(): Titan {
       look = ease(look, p === "leave" ? -0.7 : p === "omen" ? 0 : -0.2 - 0.1 * lunge, dt, 0.8);
       sway = ease(sway, clamp(s.turn * 2.2, -0.6, 0.6), dt, 1.2);
       u.uTime!.value = time; u.uJaw!.value = gape * 0.62; u.uFlap!.value = Math.sin(time * 0.9) * 2.6 * coil; u.uPump!.value = time;
-      const wave = (d: number) => base + HIGH * coil * ramp(72, 118, d) * lerp(1, 0.55, ramp(200, 295, d)) * Math.sin(((d - run) / WAVE) * Math.PI * 2);
+      const wave = (d: number) => base + HIGH * coil * ramp(72, 118, d) * lerp(1, 0.55, ramp(200, 295, d)) * swell((d - run) / WAVE);
       // back from the origin: the height is the coil's, and what is left of each joint's length goes along the path
       let x = 0, z = 0, y = wave(NOSE);
       spine.at[ROOT]!.set(0, y, 0, 0);
@@ -183,7 +189,7 @@ export function leviathan(): Titan {
       }
       // forward: the neck climbs, then the head levels off, looking a little down and into the turn
       x = z = 0; y = wave(NOSE); let climb = 0;
-      const slow = Math.sin(time * 0.5) * 0.07, side = Math.sin(time * 0.37) * 0.16;
+      const slow = (Math.sin(time * 0.5) * 0.12 + Math.sin(time * 0.23) * 0.07) * ramp(0.35, 0.9, coil), side = Math.sin(time * 0.31) * 0.3;
       for (let i = ROOT - 1; i >= 0; i--) {
         const d = (i + 0.5) * RUN, neck = ramp(72, 58, d) * (1 - ramp(38, 25, d)), pitch = neck * (rear * (1 - 0.24 * lunge) + slow) + ramp(36, 24, d) * (look + slow * 0.6), h = (sway + side) * ramp(70, 10, d);
         climb = Math.cos(pitch) * RUN; x += climb * Math.cos(h); z += climb * Math.sin(h); y += Math.sin(pitch) * RUN;
@@ -192,7 +198,7 @@ export function leviathan(): Titan {
       spine.point(NOSE - 13.6, P); const eyes = P.y + 3;
       lit.value = lerp(0.55, 6, ramp(1, -4, eyes)) * (0.94 + 0.06 * Math.sin(time * 1.7));
       pool.position.x = P.x; pool.position.z = P.z; const f = spine.at[1]!, b = spine.at[4]!; pool.rotation.y = -Math.atan2(f.z - b.z, f.x - b.x);
-      (pool.material as THREE.ShaderMaterial).uniforms.uOn!.value = ramp(0.5, -2, eyes) * ramp(-26, -7, eyes); pool.visible = eyes < 0.5;
+      pool.position.y = eyes; lamp.uOn.value = ramp(0.5, -2, eyes) * ramp(-34, -9, eyes); pool.visible = eyes < 0.5;
       // every place the body goes in or comes out
       hits.length = 0;
       for (let i = 1; i < JOINTS && hits.length < 10; i++) {
@@ -207,6 +213,12 @@ export function leviathan(): Titan {
         const a = r() * 6.28, big = p === "rise" ? 1.6 : 1;
         spray.throwUp([h.x + Math.cos(a) * h.r, 0.5, h.z + Math.sin(a) * h.r], [Math.cos(a) * 3 + v * 0.2, (4 + r() * 6) * big, Math.sin(a) * 4], { life: 2.4 + r() * 1.4, from: 1.2, to: (5 + r() * 4) * big, fall: 6, drag: 0.4, alpha: 0.6 });
       }
+      // the head breaks the surface: a dome of water bursts, and it pours off the jaw for seconds after
+      spine.point(NOSE - 12, P);
+      if (P.y > -2 && headWas <= -2 && dt > 0) for (let k = 0; k < 56; k++) { const a = r() * 6.28, s = 4 + r() * 12; spray.throwUp([P.x + Math.cos(a) * 8 * r(), 0, P.z + Math.sin(a) * 8 * r()], [v * 0.3 + Math.cos(a) * s, 9 + r() * 15, Math.sin(a) * s], { life: 3.2 + r() * 2, from: 2, to: 9 + r() * 7, fall: 8, drag: 0.2, alpha: 0.85 }); }
+      if (P.y > 1) dry += dt; else dry = 0;
+      headWas = P.y;
+      if (dry > 0 && dry < 7 && r() < dt * 40 * (1 - dry / 7)) { spine.point(NOSE - 2 - r() * 30, P); spray.throwUp([P.x, P.y - 4, P.z + (r() - 0.5) * 9], [v * 0.8, -1, 0], { life: 2.4, from: 0.7, to: 3, fall: 9.8, alpha: 0.6 }); }
       // each arch drips like a gutter
       const j = ROOT + 4 + Math.floor(r() * 26), c = spine.at[j]!, w = curve(BODY, j * RUN)[1]!;
       if (c.y - w > 1 && r() < dt * 24) spray.throwUp([c.x, c.y - w * 0.9, c.z + (r() - 0.5) * w], [0, -1, 0], { life: 1.5, from: 0.5, to: 1.9, fall: 9.8, alpha: 0.45 });

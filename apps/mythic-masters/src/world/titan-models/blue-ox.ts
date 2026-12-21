@@ -7,7 +7,7 @@ import { carry, clouds, gulls } from "./extras.ts";
 import { blend, Clay, cone, curve, ellipsoid, ramp, skin as skinned, titanSkin, type Field, type Paint, type Rig, type V3 } from "./skin.ts";
 import { disposeAll, ease, type Hoof, type Titan } from "./titan.ts";
 
-const HEIGHT = 90, STRIDE = 40, LIFT = 11;
+const HEIGHT = 90, STRIDE = 40, LIFT = 6.5;
 // Bones, each resting unturned at its joint. A leg is an upper, a lower and a foot; front-left, front-right, back-left, back-right.
 const BODY = 0, NECK = 1, HEAD = 2, JAW = 3, EARS = 4, TAIL = 6, LEGS = 9;
 const JOINT: V3[] = [[0, 50, 0], [38, 60, 0], [58, 58, 0], [61, 46, 0], [56, 62, -10], [56, 62, 10], [-53, 66, 0], [-57, 52, 0], [-58, 38, 0]];
@@ -187,7 +187,7 @@ export function blueOx(): Titan {
   /** A hoof lands: the body drops onto it, the pines whip, snow and dust go up in a ring. */
   const land = (i: number, x: number, z: number, high: number) => {
     const hard = clamp(high, 0.2, 1), l = LEG[i]!;
-    vy -= 7.5 * hard; vn -= 0.16 * hard; shiver = Math.max(shiver, 0.22 * hard);
+    vy -= 10 * hard; vn -= 0.26 * hard; shiver = Math.max(shiver, 0.22 * hard);
     for (let k = 0; k < 16; k++) { const g = r() * 6.28, s = 7 + r() * 9; puff.throwUp([x + Math.cos(g) * 5, 1 + r() * 2, z + Math.sin(g) * 5], [Math.cos(g) * s, 1.5 + r() * 4, Math.sin(g) * s], { life: 3 + r() * 2.5, from: 2, to: 8 + r() * 6, fall: 1.2, drag: 0.9, alpha: 0.6 }); }
     // and what was lying on its back comes off that side
     for (let k = 0; k < 7; k++) puff.throwUp([l.hip[0] + (r() - 0.5) * 26, 70 - r() * 10, l.side * (15 + r() * 5)], [0, -1, l.side * (1 + r() * 2)], { life: 3.4, from: 1, to: 4 + r() * 3, fall: 6, drag: 0.3, alpha: 0.5 });
@@ -246,8 +246,8 @@ export function blueOx(): Titan {
       feet.forEach((f, i) => { const l = LEG[i]!; reach = Math.max(reach, Math.abs(f.x - l.ankle[0]) * (1 - f.up)); tip += f.up * l.fore; rock += f.up * l.side; });
       lean = ease(lean, rock, dt, 0.5); turn = ease(turn, clamp(s.turn * 3, -0.35, 0.35), dt, 1.5);
       const breathing = Math.sin(time * 0.7), sink = Math.min(reach, 26) ** 2 * 0.0105, drop = (front + back) / 2;
-      qb.setFromEuler(E.set(-lean * 0.035, 0, Math.atan2(back - front, 68) + tip * 0.018 + vy * 0.0022));
-      pose(BODY, a.set(0, 50 - drop - sink + dy + breathing * 0.35, -lean * 1.9), qb);
+      qb.setFromEuler(E.set(-lean * 0.055, 0, Math.atan2(back - front, 68) + tip * 0.024 + vy * 0.0022));
+      pose(BODY, a.set(0, 50 - drop - sink + dy + breathing * 0.35, -lean * 3), qb);
       bones[BODY]!.scale.set(1, 1, 1 + 0.018 * breathing);
       // the head hangs from the neck and arrives late
       gape = ease(gape, clamp(s.jaw, 0, 1), dt, 0.25);
@@ -269,15 +269,15 @@ export function blueOx(): Titan {
         pole.addScaledVector(way, -pole.dot(way)).normalize();
         const knee = hip.clone().addScaledVector(way, along * (far / near)).addScaledVector(pole, out);
         const aim = (from: number, start: THREE.Vector3, end: THREE.Vector3) => q.setFromUnitVectors(a.copy(rest[from + 1]!).sub(rest[from]!).normalize(), d.copy(end).sub(start).normalize());
-        pose(at, hip, aim(at, hip, knee)); pose(at + 1, knee, aim(at + 1, knee, foot)); pose(at + 2, foot, q.setFromEuler(E.set(0, 0, -f.up * 0.75 - fold * 0.9)));
+        pose(at, hip, aim(at, hip, knee)); pose(at + 1, knee, aim(at + 1, knee, foot)); pose(at + 2, foot, q.setFromEuler(E.set(0, 0, -f.up * 0.5 - fold * 0.9)));
       });
       onHead(24, -14, 0, mouth.position);
       // breath like weather: out for three seconds, in for six
       breath = (breath + dt / 9) % 1;
       const calling = gape > 0.4;
       if ((breath < 0.34 || calling) && r() < dt * (calling ? 26 : 13)) {
-        const z = (r() < 0.5 ? -1 : 1) * 3.4; onHead(27, -12, z, a);
-        puff.throwUp([a.x, a.y, a.z], [11 + v, -5 + r() * 2, z * 0.9], { life: 6 + r() * 3, from: 1.6, to: 13 + r() * 9, drag: 0.55, fall: -0.35, alpha: 0.42 });
+        const z = (r() < 0.5 ? -1 : 1) * 3.4; onHead(29, -13, z, a);
+        puff.throwUp([a.x, a.y, a.z], [11 + v, -5 + r() * 2, z * 0.9], { life: 6 + r() * 3, from: 1.6, to: 13 + r() * 9, drag: 0.55, fall: -0.35, alpha: 0.27 });
       }
       if (r() < dt * 1.6) { // the cabin's stove
         a.set(...made.chimney).sub(rest[BODY]!).applyQuaternion(bones[BODY]!.quaternion).add(bones[BODY]!.position);
