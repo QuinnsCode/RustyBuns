@@ -894,6 +894,13 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   // --- wild creatures roaming the open regions (world.ts `wildsNear`): walk into one and it fights ------------------
   // On a trail, a den holds one of its section's own wild ones at the section's level, so each stretch has its cryptids.
   // Each walks in its own beast (walker3d.ts); a flyer roams on the wing. An unknown you haven't bound is shrouded.
+  const eyeDir = new THREE.Vector3();
+  /** How many frames a beast at (x, z) goes between poses: `near` of them close by, more far off, and most behind the
+   * camera (its legs are most of its cost, and it is drawn blending from pose to pose). `eyeDir` is where the camera looks. */
+  const poseEvery = (x: number, z: number, near: number) => {
+    const dx = x - camera.position.x, dz = z - camera.position.z, off = Math.hypot(dx, dz);
+    return dx * eyeDir.x + dz * eyeDir.z < -3 ? 10 : off < 30 ? near : off < 70 ? near + 2 : 10;
+  };
   const roamers = new Map<string, { b: Walker3d; c: Wild }>(), calm = new Map<string, number>();
   let fought: string | null = null, noise: string | null = null; // the den whose fight you are in; the one you are just back from
   let clock = 0, nearest: Wild | null = null;
@@ -1079,6 +1086,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     if (noise) { woke(); for (const den of scattered(me, wilds, noise)) calm.set(den, performance.now() + CALM_MS); }
     noise = null;
     nearest = null;
+    camera.getWorldDirection(eyeDir);
     for (const c of wilds) {
       keep.add(c.den);
       let r = roamers.get(c.den);
@@ -1086,7 +1094,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       if (!r) { const cr = creature(c.id); r = { b: new Walker3d(cr, group, cr.archetype === "flyer", shrouded(c.id)), c }; roamers.set(c.den, r); }
       r.c = c; r.b.visible = !calm.has(c.den); r.b.update(c.x, onFloor, c.z, c.heading, dt);
       const d = Math.hypot(c.x - me.x, c.z - me.z);
-      r.b.lod(d < 30 ? 2 : d < 70 ? 3 : 5, 3); // legs are most of a frame's sums (IK): solved every few frames, fewer the further off
+      r.b.lod(poseEvery(c.x, c.z, 2), 3); // legs are most of a frame's sums (IK): solved every few frames, fewer the further off
       r.b.far(d); // far off, a lower-detail copy of its beast
       if (!calm.has(c.den) && (!nearest || Math.hypot(c.x - me.x, c.z - me.z) < Math.hypot(nearest.x - me.x, nearest.z - me.z))) nearest = c;
     }
@@ -1990,7 +1998,6 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   type Shown = { b: Bearer; lead: string; tag: HTMLElement; name: string | null; team: Walker3d[]; crumbs: Crumb[]; seen: number };
   const friends = new Map<string, Shown>();
   const FRIENDS_A_FRAME = 1;
-  const FRIEND_LOD = { every: 2, iterations: 3 };
   const tagAt = new THREE.Vector3();
   let friendGen = 0;
   /** The line-up walking behind a friend is their lead and then the rest. */
@@ -1998,6 +2005,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   const drop = (o: Shown) => { o.b.dispose(); o.team.forEach((t) => t.dispose()); o.tag.remove(); };
   function drawFriends(list: readonly Friend[], dt: number) {
     const gen = ++friendGen;
+    camera.getWorldDirection(eyeDir);
     let built = 0;
     for (const f of list) {
       if (!group.visible) break;
@@ -2010,9 +2018,9 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
         tag.hidden = true;
         tagEl.after(tag);
         const team = [f.lead, ...f.follow].map((id) => { const cf = creature(id); return new Walker3d(cf, group, cf.archetype === "flyer"); });
-        // the IK is most of a beast's frame (#3709's flame graph): a friend's line-up poses every other frame, staggered, with
-        // half the iterations; yours and the wild ones keep every frame
-        for (const w of team) w.lod(FRIEND_LOD.every, FRIEND_LOD.iterations, true);
+        // the IK is most of a beast's frame (#3709's flame graph): a friend's line-up poses every few frames, staggered, with
+        // half the iterations, and is drawn blending from pose to pose
+        for (const w of team) w.lod(4, 3, true);
         o = { b: new Bearer(f.id, group, standY, f.colour), lead: f.lead, tag, name: null, team, crumbs: [], seen: 0 };
         friends.set(f.id, o);
       }
@@ -2029,6 +2037,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       }
       for (let i = 0; i < o.team.length; i++) {
         const at = alongTrail(crumbs, f.x, f.z, f.yaw, i + 1);
+        o.team[i]!.lod(poseEvery(at.x, at.z, 4), 3, true);
         o.team[i]!.update(at.x, up, at.z, at.yaw, dt);
       }
       const near = !shot && Math.hypot(f.x - me.x, f.z - me.z) < 120;

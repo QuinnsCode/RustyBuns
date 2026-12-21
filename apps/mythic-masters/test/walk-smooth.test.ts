@@ -24,7 +24,9 @@ describe("one of each family", () => {
 
   // legs with no joint of their own (the first four) were dropped and stepped again a frame after they landed: the afanc's
   // feet were down a seventh of the time (#8254)
-  test.each(["afanc", "grootslang", "nue", "emela-ntouka", "mokele-mbembe", "black-shuck", "minotaur"])("%s keeps each foot down at a walk about as long as a real animal does", async (id) => {
+  test.each(["afanc", "grootslang", "nue", "emela-ntouka", "mokele-mbembe", "black-shuck", "minotaur",
+    // legs that stand straight, and a foot set down ahead of its leg (#8277)
+    "qilin", "dover-demon", "jersey-devil", "bunyip"])("%s keeps each foot down at a walk about as long as a real animal does", async (id) => {
     expect((await feetDown(id))[0]).toBeGreaterThan(0.5);
   });
 });

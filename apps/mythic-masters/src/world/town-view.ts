@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { CEILING, DEEP, FRONT, type Prop, type Room, type Town, type TownKit } from "./towns.ts";
 import type { Extra, Look, Pictogram } from "./town-kits.ts";
-import { folk, type Folk } from "./people.ts";
+import { folkInto, type Folk } from "./people.ts";
 import { hash } from "./poi.ts";
 
 const PROP_COLOR: Record<string, number> = {
@@ -142,10 +142,10 @@ export function buildTown(t: Town): { group: THREE.Group; tick: (time: number, d
   for (let i = 0; i < papers.count; i++) papers.setMatrixAt(i, m4.compose(new THREE.Vector3(B.x - 0.8 + i * 0.4, 1.6 + ((i * 37) % 5 - 2) * 0.1, B.z + 0.1), q.setFromEuler(e.set(0, 0, ((i * 53) % 7 - 3) * 0.05)), new THREE.Vector3(1, 1, 1)));
   group.add(board, papers);
   // the people, dressed for their work in their coat's colour (people.ts)
-  const folks: { f: Folk; at: { x: number; z: number }; yaw: number }[] = [];
+  const folks: { f: Pick<Folk, "update" | "dispose">; at: { x: number; z: number }; yaw: number }[] = [];
   for (const p of t.people) {
-    const f = folk(p.id === "witness" ? "fisher" : p.id, hash(`${t.id}:${p.id}`) % 997, { coat: k.staff.find((s) => s.id === p.id)?.coat ?? WITNESS });
-    group.add(f.root); folks.push({ f, at: p.at, yaw: 0 });
+    const f = folkInto(group, p.id === "witness" ? "fisher" : p.id, hash(`${t.id}:${p.id}`) % 997, { coat: k.staff.find((s) => s.id === p.id)?.coat ?? WITNESS });
+    folks.push({ f, at: p.at, yaw: 0 });
   }
   const shared = new Set<THREE.Material>(glow.values());
   return {

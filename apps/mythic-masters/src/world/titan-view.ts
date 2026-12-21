@@ -11,7 +11,7 @@ import { icon } from "../icons.ts";
 import { regionAt, type World, heightAt } from "./world.ts";
 import { FLORA, GLADE, glade, grove } from "./flora.ts";
 import { POIS, shelterAt, type Log } from "./poi.ts";
-import { DOOR_R, dueAt, HIPS, jaws, LASTS, newHunt, PHASES, riseAt, shakeAt, stepHunt, titanOf, TITANS, WORDS, type Hunt, type Phase, type Prey, type Spot, type Titan, type TitanId } from "./titans.ts";
+import { DEEP, DOOR_R, dueAt, HIPS, jaws, LASTS, newHunt, PHASES, riseAt, shakeAt, stepHunt, titanOf, TITANS, WORDS, type Hunt, type Phase, type Prey, type Spot, type Titan, type TitanId } from "./titans.ts";
 
 /** What a titan's body is told each frame; `feet` are the ox's hooves in its own metres (front left, front right, back left, back right). */
 export interface TitanState { speed: number; phase: Phase; jaw: number; turn: number; feet?: readonly { x: number; z: number; up: number }[] }
@@ -297,14 +297,17 @@ export function titanView(group: THREE.Group, w: World, hud: HTMLElement, hooks:
       const t = titanOf(id);
       if (!t) return null;
       const pois = POIS.get(region) ?? [];
+      let shoal: (Spot & { region: number }) | null = null;
       for (let z = 0; z < w.depth; z += 50) for (let x = 0; x < w.width; x += 50) {
         if (regionAt(x, z)?.n !== region) continue;
         const h = ground(x, z);
         if (h < 0.35 || h > (t.swims ? 0.9 : 12) || wooded(w, x, z) || pois.some((p) => Math.hypot(p.x - x, p.z - z) < 60)) continue;
         const up = riseAt(t, { x, z }, ground, 1);
-        if (up && Math.hypot(up.x - x, up.z - z) < t.from + 60) return { x, z, region };
+        if (!up || Math.hypot(up.x - x, up.z - z) >= t.from + 60) continue;
+        if (!t.swims || ground(up.x, up.z) < DEEP) return { x, z, region };
+        shoal ??= { x, z, region };
       }
-      return null;
+      return shoal;
     },
     state: () => ({ soul: soul && +soul.t.toFixed(1), titans: TITANS.map((t) => t.id), ponds: pond.count, hunt: hunt && { id: hunt.titan.id, phase: hunt.phase, t: +hunt.t.toFixed(1), x: +hunt.x.toFixed(1), z: +hunt.z.toFixed(1), yaw: +hunt.yaw.toFixed(2), speed: +hunt.speed.toFixed(1), jaw: +hunt.jaw.toFixed(2), d: +nearest.toFixed(1), hidden: !!prey[0]?.hidden, safe: !!prey[0]?.safe, real: !!make } }),
     /** Skips ahead to phase `p` of the one that is up, for an agent's screenshot. */

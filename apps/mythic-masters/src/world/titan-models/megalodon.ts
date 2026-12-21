@@ -169,14 +169,16 @@ const BREACH = 9; // seconds from the first swell to the last of the splash
 
 export function megalodon(): Titan {
   const group = new THREE.Group(), skin = titanSkin({ pelt: PELT, helpers: HELPERS, length: LENGTH, sea: true });
-  const mesh = new THREE.Mesh(body(), skin.material), foam = wake(260, 150), spray = clouds(150, 60), birds = gulls(22, [-6, 26, 0], [34, 11, 34], 61), mouth = new THREE.Object3D();
+  const mesh = new THREE.Mesh(body(), skin.material), foam = wake(260, 150), spray = clouds(230, 60), birds = gulls(22, [-6, 26, 0], [34, 11, 34], 61), mouth = new THREE.Object3D();
   mesh.name = "megalodon"; mesh.frustumCulled = false; mouth.name = "mouth";
   group.add(mesh, foam.mesh, spray.mesh, birds.mesh, mouth); group.name = "titan megalodon";
   const spine = new Spine(skin, NOSE, 57), u = skin.uniforms;
   (u.uHinge!.value as THREE.Vector2).set(NOSE - 12, -1.1);
-  let beat = 0, time = 0, depth = -13, rise = 99, was: string = "", bend = 0, roll = 0, gape = 0, push = 0, lift = 0, drive = 0.5, splash = 0, before = 99;
+  let beat = 0, time = 0, depth = -13, rise = 99, was: string = "", bend = 0, roll = 0, gape = 0, push = 0, lift = 0, drive = 0.5, splash = 0, pour = 0, before = 99;
   /** How high its middle is `t` seconds into the breach: a swell, a leap as slow as its weight, and the fall back. */
-  const arc = (t: number) => (t < 1.6 ? lerp(-13, -9, ramp(0, 1.6, t)) : t < 7.2 ? -9 + 36 * Math.sin(((t - 1.6) / 5.6) * Math.PI) : lerp(-9, -2.7, ramp(7.2, BREACH, t)));
+  /** Out fast, a hang at the top, and down hard. */
+  const leap = (k: number) => Math.sin((k + (0.42 * Math.sin(k * Math.PI * 2)) / (Math.PI * 2)) * Math.PI);
+  const arc = (t: number) => (t < 1.6 ? lerp(-13, -9, ramp(0, 1.6, t)) : t < 7.2 ? -9 + 37 * leap((t - 1.6) / 5.6) : lerp(-9, -2.7, ramp(7.2, BREACH, t)));
   const white: { x: number; z: number; age: number }[] = [], hits: Hit[] = [], P = new THREE.Vector3();
   return {
     group, length: LENGTH, mouth: NOSE - 5,
@@ -198,13 +200,13 @@ export function megalodon(): Titan {
       u.uPump!.value += dt * (1.1 + v * 0.03); u.uFlap!.value = Math.sin(beat - 1.2) * 0.7 * drive - 0.4 + roll;
       for (let i = 0; i < JOINTS; i++) {
         const d = i * spine.run, f = d / 57, mid = d - NOSE;
-        // the wave: hardly there at the snout (which counters the tail a little), a tenth of the length at the tail
-        const swing = LENGTH * (0.042 - 0.1 * f + 0.175 * f * f) * drive, z = swing * Math.sin(beat - f * 5.2) + bend * mid * mid * 0.5;
+        // the wave: hardly there at the snout (which counters the tail a little), a fifth of the length at the tail, which comes last
+        const swing = LENGTH * (0.05 - 0.11 * f + 0.27 * f * f) * drive, z = swing * Math.sin(beat - f * 4.4) + bend * mid * mid * 0.5;
         // each part of it goes through the same air the head went through, so it comes out and over in a curve
-        const y = up ? arc(clamp(rise - mid / 19, 0, BREACH)) : depth + Math.sin(time * 0.7 - f * 2) * 0.45 - (s.phase === "leave" ? Math.max(0, -mid) * 0.12 : 0) + (s.phase === "hunt" || s.phase === "rise" ? 1.9 * ramp(26, 50, d) : 0);
+        const y = up ? arc(clamp(rise - mid / 19, 0, BREACH)) : depth + Math.sin(beat * 0.5 - f * 2.6) * (0.35 + 1.1 * drive * ramp(0, 14, v)) - (s.phase === "leave" ? Math.max(0, -mid) * 0.12 : 0) + (s.phase === "hunt" || s.phase === "rise" ? 1.9 * ramp(26, 50, d) : 0);
         // closing on someone, the front of it rears up out of the water, so what comes at you is a mouth and not a back
         const nod = lift * (2.6 * ramp(13, 0, d) + (s.phase === "hunt" ? 8.5 * ramp(34, 4, d) : 0));
-        spine.at[i]!.set(-mid - (up ? 0 : Math.abs(bend) * mid * mid * 0.1), y + nod, z, roll + 0.07 * drive * Math.sin(beat - f * 5.2 + 1.2));
+        spine.at[i]!.set(-mid - (up ? 0 : Math.abs(bend) * mid * mid * 0.1), y + nod, z, roll + (up ? 0.07 : 0.2) * drive * Math.sin(beat - f * 3.2 + 1.2));
       }
       // where it goes through the water: the back, the fin and the tail in turn
       hits.length = 0;
@@ -214,8 +216,9 @@ export function megalodon(): Titan {
         if (through > 0.02) hits.push({ x: P.x, z: P.z, r, push: through * (up ? 1 : clamp(0.35 + v / 22, 0, 1)) });
       }
       // where it came out and where it went in, the sea stays white, spreading, for ten seconds
-      for (const w of white) { w.age += dt; carry(w, v, s.turn, dt); if (w.age < 10) hits.push({ x: w.x, z: w.z, r: 5 + 9 * Math.sqrt(w.age), push: 0.95 * (1 - w.age / 10) ** 0.7 }); }
-      foam.update(dt, v, hits);
+      for (const w of white) { w.age += dt; carry(w, v, s.turn, dt); if (w.age < 10) hits.push({ x: w.x, z: w.z, r: w === white[1] ? 7 + 17 * Math.sqrt(w.age) : 5 + 9 * Math.sqrt(w.age), push: 0.95 * (1 - w.age / 10) ** 0.7 }); }
+      spine.point(NOSE - 8, P);
+      foam.update(dt, v, hits, { x: P.x, z: P.z, r: 5.4, push: up || s.phase === "leave" || s.phase === "omen" ? 0 : ramp(3, 12, v) });
       const r = spray.rnd;
       if (up && ((rise > 1 && rise < 3.8) || (rise > 5.6 && rise < 7.6))) for (splash += dt * 34; splash > 1; splash--) {
         const h = hits[Math.floor(r() * hits.length)], a = r() * 6.28, k = 5 + r() * 9;
@@ -229,14 +232,18 @@ export function megalodon(): Titan {
       } }
       // sixty metres of it comes out, and goes back in: a column, a ring thrown outward, and sheets that fall for seconds after
       const out = rise > 1.25 && before <= 1.25, back = rise > 5.7 && before <= 5.7;
-      if (up && (out || back)) { spine.point(NOSE - 14, P); white[out ? 0 : 1] = { x: P.x, z: P.z, age: 0 }; for (let k = 0; k < (out ? 52 : 64); k++) {
-        const a = r() * 6.28, tall = k < 26, side = k % 2 ? 1 : -1; spine.point(NOSE - 4 - r() * 22, P);
-        if (tall) spray.throwUp([P.x + (r() - 0.5) * 8, 0, P.z + side * (6 + r() * 3)], [v * 0.7 + (r() - 0.5) * 6, 13 + r() * 14, side * (4 + r() * 8)], { life: 4.4 + r() * 1.6, from: 2.2, to: 6 + r() * 4, fall: 9.8, drag: 0.08, alpha: 1, wet: k % 5 !== 0 });
-        else spray.throwUp([P.x + Math.cos(a) * 6, 1, P.z + Math.sin(a) * 6], [v * 0.6 + Math.cos(a) * 19, 4 + r() * 5, Math.sin(a) * 19], { life: 3 + r() * 1.4, from: 2, to: 8 + r() * 5, fall: 7, drag: 0.35, alpha: 0.95, wet: k % 4 !== 0 });
+      if (up && (out || back)) { spine.point(NOSE - 14, P); white[out ? 0 : 1] = { x: P.x, z: P.z, age: 0 }; for (let k = 0; k < (out ? 52 : 96); k++) {
+        const a = r() * 6.28, tall = k < (out ? 26 : 52), side = k % 2 ? 1 : -1; spine.point(NOSE - 4 - r() * 22, P);
+        if (tall) spray.throwUp([P.x + (r() - 0.5) * 8, 0, P.z + side * (6 + r() * 3)], [v * 0.7 + (r() - 0.5) * 6, (out ? 12 : 19) + r() * 14, side * (4 + r() * 8)], { life: 4.4 + r() * 1.6, from: out ? 2.2 : 3, to: (out ? 6 : 8.5) + r() * 4, fall: 9.8, drag: 0.08, alpha: 1, wet: k % 5 !== 0 });
+        else spray.throwUp([P.x + Math.cos(a) * 6, 1, P.z + Math.sin(a) * 6], [v * 0.6 + Math.cos(a) * (out ? 19 : 31), 4 + r() * (out ? 5 : 8), Math.sin(a) * (out ? 19 : 31)], { life: 3 + r() * 1.4, from: 2, to: 8 + r() * 5, fall: 7, drag: 0.35, alpha: 0.95, wet: k % 4 !== 0 });
       } }
       before = rise;
       // water still pouring off it in the air
-      if (up && rise > 1.6 && rise < 7 && r() < dt * 45) { spine.point(NOSE - 8 - r() * 44, P); spray.throwUp([P.x, P.y - 5, P.z + (r() - 0.5) * 8], [v * 0.6, -1, 0], { life: 2.2, from: 1.2, to: 4.6, fall: 9.8, alpha: 0.95, wet: true }); }
+      if (up && rise > 1.6 && rise < 6.6) for (pour += dt * 60; pour > 1; pour--) {
+        // off the belly in sheets, and in strings off the tips of its two great fins
+        const fin = r() < 0.35, side = r() < 0.5 ? 1 : -1, d = fin ? 21 + r() * 4 : 8 + r() * 40; spine.point(NOSE - d, P);
+        if (P.y > 1) spray.throwUp([P.x - (fin ? 4 : 0), P.y - (fin ? 6 + r() * 5 : 5.5), P.z + side * (fin ? 9 + r() * 6 : r() * 4)], [v * 0.75, -2 - r() * 3, side * r() * 1.5], { life: 1.7 + r() * 0.8, from: fin ? 0.7 : 1.5, to: fin ? 2.6 : 4.4, fall: 9.8, alpha: 1, wet: true });
+      }
       spray.update(dt, v, s.turn); birds.update(dt);
       birds.mesh.visible = s.phase !== "leave";
       spine.point(NOSE - 6, mouth.position); mouth.position.y -= 3;

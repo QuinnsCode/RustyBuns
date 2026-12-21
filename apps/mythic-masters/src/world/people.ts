@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { mulberry32 } from "@rustybuns/util";
 import type { Act } from "./city-life.ts";
-import { BUILDS, human, type BoneName, type Build, type Human, type Outfit, type Palette } from "@rustybuns/models/human";
+import { BUILDS, hasBody, human, keepBody, type Ask, type Body, type BoneName, type Build, type Human, type Outfit, type Palette } from "@rustybuns/models/human";
 
 /** What they carry or wear over their clothes. */
 type Kit = "apron" | "bag" | "book" | "rod" | "tails" | "lantern";
@@ -39,6 +39,11 @@ function dressed(role: string, seed: number, coat?: number): Look {
     case "barkeep": case "cook": return over({ kit: "apron" }, cloth(c ?? "#a8483a", "#3a3430"));
     case "fisher": return over({ kit: "rod", hat: "bucket", top: "puffer" }, { ...cloth("#dba62e", "#46503e"), hat: "#b8862a", hatDark: "#8a641e", boot: "#2f4a3a" });
     case "kid": return over({ child: true, top: "tee", build: { ...BUILDS.petite, height: 1.24, bust: 0, legs: -0.35 } }, { ...cloth(pick(mulberry32(seed), ["#d8503a", "#3a8aa0", "#e0a030", "#6a9a4a"]), "#4a5a78"), ...(GREY.includes(a.palette.hair ?? "") ? { hair: HAIR[0]!, brow: dark(HAIR[0]!) } : {}) });
+    // the factions (rivals-view.ts): a grey suit, a white coat with a clipboard, a brown coat and boots; and the Frog Watch, in waders
+    case "office": return over({ kit: "bag" }, { ...cloth("#7d828c", "#5a5f69"), trim: "#22252b", boot: "#1c1c20" });
+    case "institute": return over({ kit: "book", top: "puffer" }, cloth("#e9ecee", "#5a6470"));
+    case "lamplighters": return over({ hat: "cap", top: "puffer" }, { ...cloth("#8a5a2e", "#4a3a2a"), hat: "#4a3420", hatDark: "#33241a" });
+    case "frogwatch": return over({ hat: "bucket" }, { ...cloth(c ?? "#5a6a58", "#3f6a2e"), hat: "#6f7a4a", hatDark: "#4c5432", boot: "#2c4a20" });
     case "stranger": return over({ kit: "tails", hat: "campaign", top: "puffer", build: BUILDS.lanky }, { ...cloth("#2c2a30", "#1e1e22"), hat: "#26242a", hatDark: "#17161a", band: "#7a2a2a" });
     default: return c ? over({}, cloth(c, "#3e3a38")) : a;
   }
@@ -108,6 +113,8 @@ export function lite(geo: THREE.BufferGeometry, cell = 0.036): THREE.BufferGeome
 const NEAR = 7, FAR = 34, GONE = 64; // metres: every triangle inside the first; past the second a pose every third frame and nothing in their hands but a light; past the last not drawn
 export interface Folk {
   root: THREE.Group;
+  /** To hang things on: a hat on the head, a cup in a hand. */
+  bones: Human["bones"];
   /** Stands or walks them at `at`, facing `yaw`, `off` metres from the camera. */
   update(dt: number, at: { x: number; y: number; z: number; yaw: number; speed: number; /** What their hands are at (city-life.ts). */ act?: Act }, off: number): void;
   dispose(): void;
@@ -125,6 +132,25 @@ function work(h: Human, act: Act, t: number) {
   else if (act === "shovel") { const k = 0.5 + 0.5 * Math.sin(t * 2.4); arm("R", 0.45 + 0.75 * k, 0.5); arm("L", 0.7 + 0.75 * k, 0.35, -0.1); }
 }
 const STOOP: Partial<Record<Act, number>> = { saw: 0.25, hammer: 0.15, stir: 0.1, mend: 0.2, shovel: 0.35 }; // how far they bend to it
+let sculptor: Worker | null = null, alone = typeof Worker === "undefined";
+const asked = new Set<string>();
+/** `folk`, once their body is sculpted: until then nobody, and a worker is at it. Without workers (none here, or it broke), at once. */
+export function folkSoon(role: string, seed: number, o: { coat?: number; lantern?: boolean } = {}): Folk | undefined {
+  const { build, outfit } = dressed(role, seed, o.coat), ask: Ask = { build, outfit, seed };
+  if (alone || hasBody(ask)) return folk(role, seed, o);
+  const key = JSON.stringify(ask);
+  if (asked.has(key)) return undefined;
+  if (!sculptor) { sculptor = new Worker(new URL("./people-worker.ts", import.meta.url), { type: "module" }); sculptor.onmessage = (e: MessageEvent<Body>) => keepBody(e.data); sculptor.onerror = () => { alone = true; }; }
+  asked.add(key); sculptor.postMessage(ask);
+  return undefined;
+}
+/** Someone who walks into `into` as soon as they are sculpted. */
+export function folkInto(into: THREE.Object3D, role: string, seed: number, o: { coat?: number; lantern?: boolean } = {}): Pick<Folk, "update" | "dispose"> {
+  let f: Folk | undefined;
+  const come = () => { if (!f && (f = folkSoon(role, seed, o))) into.add(f.root); return f; };
+  come();
+  return { update(dt, at, off) { come()?.update(dt, at, off); }, dispose() { f?.dispose(); } };
+}
 /** A person: `role` picks the clothes ("doctor", "cook"; anything else is a passer-by), `seed` who they are. */
 export function folk(role: string, seed: number, o: { coat?: number; lantern?: boolean } = {}): Folk {
   const look = dressed(role, seed, o.coat), h: Human = human(look.build, look.outfit, look.palette, seed), full = h.mesh.geometry, less = lite(full);
@@ -141,7 +167,7 @@ export function folk(role: string, seed: number, o: { coat?: number; lantern?: b
   let turn = NaN, frame = seed % 3, owed = 0, worked = seed * 1.7;
   h.pose({ speed: 0 }, 0.016);
   return {
-    root: h.root,
+    root: h.root, bones: h.bones,
     update(dt, at, off) {
       h.root.position.set(at.x, at.y, at.z);
       if (Number.isNaN(turn)) turn = at.yaw;

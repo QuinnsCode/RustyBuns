@@ -452,6 +452,10 @@ const PACES = { trot: 1.1, gallop: 2.4 } as const;
 const TWO_AIR = 0.42;
 /** The share of a straight leg a planted foot may sit off its hip (the IK lifts a foot past 0.96). */
 const LEG_FLAT = 0.9;
+/** The same out in the open world, where the hips come down to meet a straight leg: `past` how straight it stands, up to
+ * `most`. Legs that stand straight (the qilin's
+ * fronts, the dover demon's) reached no ground by the figure above, and only tapped it (#8277). */
+const LEG_OUT = { past: 0.05, most: 0.96 } as const;
 /** A foot further than this (of the height) from the spot it was asked to stand on is past what its leg reaches (#7222). */
 const HOLD_MISS = 0.02;
 /** The share of the room a leg holds its foot down in (`Foot.fore` + `Foot.aft`) a stance may use. */
@@ -1496,10 +1500,11 @@ export class Puppet {
         // walking there, the hips ride as low as the gait's crouch and half its sink take them (a quarter of the sink on two feet, which drag past that): from its rest height a
         // straight-legged front reached no ground at all, and only pattered (#8254)
         const low = this.footing ? (this.feet.length === 4 ? walking * G.crouch + G.sink / 2 : G.sink / 4) * h : 0;
-        const flat = (q: Foot) => 2 * Math.sqrt(Math.max(0, (LEG_FLAT * q.reach) ** 2 - (q.hip.y - low) ** 2)) * s;
+        const most = (q: Foot) => (this.footing ? Math.max(LEG_FLAT, Math.min(LEG_OUT.most, q.hip.y / q.reach + LEG_OUT.past)) : LEG_FLAT);
+        const flat = (q: Foot) => 2 * Math.sqrt(Math.max(0, (most(q) * q.reach) ** 2 - (q.hip.y - low) ** 2)) * s;
         // in the open world the room is no more than the bones' length gives either: the solver, asked at rest, leans
         // the body to help. Ahead, the leg must reach the ankle of a flat foot; behind, the foot rolls onto its toe
-        const room = (q: Foot) => { if (this.footing && q.peg) { const d = Math.min(q.hip.y * Math.tan(PEG.swing), PEG.gives * 0.8 * h); return { fore: d, aft: d }; } const at = flat(q) / 2 / s, lead = Math.sqrt(Math.max(0, (LEG_FLAT * (q.reach - q.heel.length())) ** 2 - (q.hip.y - low - q.heel.y) ** 2)); return this.footing ? { fore: Math.max(0, Math.min(q.fore, q.hip.x + lead - q.home.x - q.heel.x)), aft: Math.max(0, Math.min(q.aft, q.home.x - q.hip.x + at)) } : q; };
+        const room = (q: Foot) => { if (this.footing && q.peg) { const d = Math.min(q.hip.y * Math.tan(PEG.swing), PEG.gives * 0.8 * h); return { fore: d, aft: d }; } const at = flat(q) / 2 / s, lead = Math.sqrt(Math.max(0, (most(q) * (q.reach - q.heel.length())) ** 2 - (q.hip.y - low - q.heel.y) ** 2)); return this.footing ? { fore: Math.max(0, Math.min(q.fore, q.hip.x + lead - q.home.x - q.heel.x)), aft: Math.max(0, Math.min(q.aft, q.home.x - q.hip.x + at)) } : q; };
         const hold = (q: Foot) => { const { fore, aft } = room(q); return Math.min(flat(q), HOLD_USE * (fore + aft) * s); };
         const quick = this.footing ? speed * Math.max(STRIDE_TIME.least, Math.min(STRIDE_TIME.most, STRIDE_TIME.tall * Math.sqrt(tall))) : 0, fly = this.footing ? STRIDE_TIME.air : AIR_MAX;
         // walking or trotting there, a short leg shortens the stride rather than hang in the air: an elephant's feet are
@@ -1513,10 +1518,13 @@ export class Puppet {
         this.cycle = (this.cycle + (speed * dt) / span) % 1;
         const passed = (o: number) => (was <= this.cycle ? o > was && o <= this.cycle : o > was || o <= this.cycle);
         // a hopper's feet leave together, the one that ran out of reach taking the other along (#8254)
-        const short = this.feet.some((q) => q.short);
+        // out there a foot that lands a little past its leg, ahead of the body, stays down: the body is on its way to it.
+        // Only one left behind is late (#8277)
+        const late = (q: Foot) => q.short && (!this.footing || this.homeWorld(q, this.tmp).sub(q.planted).dot(f.vel) > 0);
+        const short = this.feet.some(late);
         for (const ft of this.feet) {
           const o = four ? ff.at[ft.place]! : hop ? 0 : ft.place === 0 || ft.place === -1 ? 0 : 0.5;
-          if (passed(o) || ft.short || (hop && short)) this.waiting.add(ft);
+          if (passed(o) || late(ft) || (hop && short)) this.waiting.add(ft);
         }
         // a due foot already stepping is done; on fewer or more than four feet, it waits until another foot is down
         for (const ft of this.waiting) {
