@@ -115,7 +115,7 @@ export type Plant = [kind: Kind, share: number, min: number, max: number];
 const B = (density: number, ...kinds: Plant[]) => ({ density, kinds });
 export const FLORA: Record<Biome, { density: number; kinds: Plant[] }> = {
   "pine-barrens": B(0.78, ["pitch-pine", 0.41, 3, 8], ["white-cedar", 0.1, 9, 15], ["blueberry", 0.2, 1, 2], ["sword-fern", 0.08, 0.6, 1.1], ["pitcher-plant", 0.04, 0.3, 0.6], ["snag", 0.08, 3, 8], ["flower", 0.04, 0.3, 0.6], ["mushroom", 0.03, 0.12, 0.3], ["log", 0.04, 2.5, 5], ["reed", 0.02, 1.2, 2]),
-  forest: B(0.7, ["hemlock", 0.2, 12, 22], ["sugar-maple", 0.2, 12, 20], ["paper-birch", 0.12, 9, 16], ["rhododendron", 0.14, 2, 4], ["oak", 0.05, 8, 15], ["sword-fern", 0.12, 0.6, 1.2], ["stump", 0.02, 0.4, 0.8], ["rock", 0.05, 0.5, 1.6], ["mushroom", 0.05, 0.12, 0.35], ["log", 0.05, 3, 6]),
+  forest: B(0.7, ["hemlock", 0.2, 12, 22], ["sugar-maple", 0.2, 12, 20], ["paper-birch", 0.12, 9, 16], ["rhododendron", 0.14, 2, 4], ["bigleaf-maple", 0.05, 8, 15], ["sword-fern", 0.12, 0.6, 1.2], ["stump", 0.02, 0.4, 0.8], ["rock", 0.05, 0.5, 1.6], ["mushroom", 0.05, 0.12, 0.35], ["log", 0.05, 3, 6]),
   rainforest: B(0.85, ["red-cedar", 0.26, 22, 40], ["bigleaf-maple", 0.14, 14, 22], ["sword-fern", 0.37, 0.8, 2], ["skunk-cabbage", 0.05, 0.5, 1], ["stump", 0.03, 0.5, 1], ["rock", 0.03, 0.6, 1.8], ["mushroom", 0.06, 0.15, 0.4], ["log", 0.06, 4, 9]),
   lake: B(0.5, ["white-pine", 0.22, 14, 26], ["tamarack", 0.12, 9, 15], ["red-osier", 0.16, 1.5, 2.6], ["cattail", 0.12, 1.6, 2.6], ["paper-birch", 0.08, 9, 15], ["flower", 0.12, 0.3, 0.6], ["rock", 0.1, 0.5, 1.6], ["reed", 0.06, 1.4, 2.4]),
   desert: B(0.22, ["prickly-pear", 0.18, 0.8, 1.6], ["barrel-cactus", 0.08, 0.6, 1.3], ["ocotillo", 0.07, 3, 5.5], ["agave", 0.14, 0.6, 1.2], ["saguaro", 0.06, 4, 9], ["joshua", 0.06, 3, 6], ["sage", 0.2, 0.5, 1.1], ["rock", 0.15, 0.4, 2.2], ["snag", 0.02, 2, 4], ["boulder", 0.03, 2.5, 6]),
@@ -123,13 +123,13 @@ export const FLORA: Record<Biome, { density: number; kinds: Plant[] }> = {
   plains: B(0.3, ["eastern-redcedar", 0.1, 5, 11], ["sumac", 0.1, 2, 4], ["coneflower", 0.26, 0.6, 1.1], ["bluestem", 0.22, 1.1, 2], ["flower", 0.12, 0.3, 0.6], ["sage", 0.1, 0.4, 0.9], ["sugar-maple", 0.04, 8, 14], ["rock", 0.06, 0.4, 1.2]),
   highlands: B(0.45, ["scots-pine", 0.14, 10, 20], ["rowan", 0.06, 5, 9], ["heather", 0.3, 0.3, 0.6], ["bracken", 0.14, 0.7, 1.3], ["rock", 0.21, 0.5, 2.5], ["flower", 0.06, 0.3, 0.5], ["snag", 0.04, 3, 6], ["boulder", 0.05, 2.5, 7]),
   // the high basin: maguey and prickly pear on the dry slopes, ahuehuetes (Mexico's bald cypress) and tule reeds by the water, pines above
-  valley: B(0.42, ["agave", 0.3, 1.1, 2.6], ["prickly-pear", 0.2, 1.4, 3], ["bald-cypress", 0.05, 12, 20], ["pine", 0.03, 7, 13], ["oak", 0.06, 5, 9], ["flower", 0.12, 0.3, 0.7], ["cattail", 0.06, 1.6, 2.6], ["rock", 0.13, 0.4, 1.8], ["boulder", 0.05, 2, 6]),
+  valley: B(0.42, ["agave", 0.3, 1.1, 2.6], ["prickly-pear", 0.2, 1.4, 3], ["bald-cypress", 0.05, 12, 20], ["white-pine", 0.03, 9, 16], ["live-oak", 0.06, 5, 9], ["flower", 0.12, 0.3, 0.7], ["cattail", 0.06, 1.6, 2.6], ["rock", 0.13, 0.4, 1.8], ["boulder", 0.05, 2, 6]),
   jungle: B(0.85, ["palm", 0.33, 7, 14], ["fern", 0.28, 1, 2.2], ["bush", 0.18, 1, 2], ["sequoia", 0.1, 18, 30], ["flower", 0.05, 0.3, 0.7], ["mushroom", 0.03, 0.15, 0.4], ["log", 0.03, 3, 7]),
   island: B(0.5, ["coconut-palm", 0.28, 7, 14], ["pandanus", 0.12, 3, 7], ["hibiscus", 0.14, 1.2, 2.6], ["ti-plant", 0.1, 1.2, 2.4], ["bush", 0.08, 0.8, 1.5], ["flower", 0.12, 0.3, 0.6], ["rock", 0.1, 0.5, 1.8], ["reed", 0.06, 1.2, 2]),
-  mountains: B(0.5, ["norway-spruce", 0.22, 14, 28], ["golden-larch", 0.08, 10, 20], ["mountain-pine", 0.1, 1.2, 2.4], ["alpenrose", 0.08, 0.5, 1], ["pine", 0.05, 6, 14], ["rock", 0.29, 0.6, 3], ["snag", 0.06, 3, 7], ["sage", 0.06, 0.3, 0.7], ["boulder", 0.06, 3, 9]),
-  river: B(0.55, ["oak", 0.22, 7, 13], ["bush", 0.22, 0.8, 1.6], ["fern", 0.16, 0.6, 1.2], ["flower", 0.16, 0.3, 0.6], ["palm", 0.08, 6, 10], ["reed", 0.16, 1.4, 2.4]),
-  coast: B(0.45, ["stone-pine", 0.15, 8, 16], ["pine", 0.07, 6, 13], ["gorse", 0.16, 0.8, 1.6], ["harakeke", 0.1, 1.2, 2.2], ["marram", 0.15, 0.6, 1.1], ["rock", 0.22, 0.6, 2.4], ["reed", 0.05, 1, 1.8], ["sage", 0.06, 0.4, 0.8], ["boulder", 0.04, 2, 6]),
-  savanna: B(0.3, ["oak", 0.12, 5, 9], ["sage", 0.4, 0.5, 1], ["rock", 0.2, 0.5, 1.6], ["joshua", 0.08, 3, 5], ["flower", 0.2, 0.3, 0.5]),
+  mountains: B(0.5, ["norway-spruce", 0.22, 14, 28], ["golden-larch", 0.08, 10, 20], ["mountain-pine", 0.1, 1.2, 2.4], ["alpenrose", 0.08, 0.5, 1], ["scots-pine", 0.05, 6, 14], ["rock", 0.29, 0.6, 3], ["snag", 0.06, 3, 7], ["sage", 0.06, 0.3, 0.7], ["boulder", 0.06, 3, 9]),
+  river: B(0.55, ["live-oak", 0.22, 7, 13], ["bush", 0.22, 0.8, 1.6], ["fern", 0.16, 0.6, 1.2], ["flower", 0.16, 0.3, 0.6], ["palm", 0.08, 6, 10], ["reed", 0.16, 1.4, 2.4]),
+  coast: B(0.45, ["stone-pine", 0.15, 8, 16], ["scots-pine", 0.07, 6, 13], ["gorse", 0.16, 0.8, 1.6], ["harakeke", 0.1, 1.2, 2.2], ["marram", 0.15, 0.6, 1.1], ["rock", 0.22, 0.6, 2.4], ["reed", 0.05, 1, 1.8], ["sage", 0.06, 0.4, 0.8], ["boulder", 0.04, 2, 6]),
+  savanna: B(0.3, ["live-oak", 0.12, 5, 9], ["sage", 0.4, 0.5, 1], ["rock", 0.2, 0.5, 1.6], ["joshua", 0.08, 3, 5], ["flower", 0.2, 0.3, 0.5]),
   tundra: B(0.22, ["rock", 0.46, 0.4, 1.8], ["sage", 0.3, 0.2, 0.5], ["flower", 0.19, 0.15, 0.35], ["boulder", 0.05, 2, 5]),
   steppe: B(0.28, ["sage", 0.5, 0.3, 0.8], ["flower", 0.3, 0.2, 0.5], ["rock", 0.2, 0.4, 1.4]),
 };
@@ -343,6 +343,49 @@ function boulder(): THREE.BufferGeometry {
   g.deleteAttribute("uv"); g.deleteAttribute("normal"); g.computeVertexNormals();
   return g;
 }
+/** Points round a trunk at height y, r wide, bowed off its foot by (bx, bz) and fluted a little: SIDES of them. */
+const SIDES = 9;
+function hoop(y: number, r: number, bx = 0, bz = 0, turn = 0, rough = 0.12): number[][] {
+  return Array.from({ length: SIDES }, (_, i) => { const a = (i / SIDES) * Math.PI * 2 + turn, k = r * (1 + rough * Math.sin(i * 2.7 + y * 9)); return [bx + Math.cos(a) * k, y, bz + Math.sin(a) * k]; });
+}
+/** The skin between two hoops, each corner coloured by paint(corner, i). */
+function sleeve(pos: number[], col: number[], lo: number[][], hi: number[][], paint: (p: number[], i: number) => number[]): void {
+  for (let i = 0; i < lo.length; i++) {
+    const j = (i + 1) % lo.length, a = lo[i]!, b = lo[j]!, c = hi[j]!, d = hi[i]!;
+    tri(pos, col, a, d, b, paint(a, i), paint(d, i), paint(b, j)); tri(pos, col, b, d, c, paint(b, j), paint(d, i), paint(c, j));
+  }
+}
+/** A dead standing tree, 1 m tall: bark gone silver with dark strips still on it, a flared foot, a bow in the trunk, five
+ * broken limbs and a top snapped off in splinters. */
+function deadTree(): THREE.BufferGeometry {
+  const pos: number[] = [], col: number[] = [], rnd = mulberry32(23), silver = [0.52, 0.49, 0.44], bark = [0.2, 0.15, 0.11], heart = [0.62, 0.47, 0.3];
+  const paint = (p: number[], i: number) => { const strip = Math.sin(i * 1.9 + p[1]! * 5) > 0.45 - (1 - p[1]!) * 0.7; const k = 0.85 + 0.3 * Math.abs(Math.sin(i * 7.3 + p[1]! * 21)); return (strip ? bark : silver).map((v) => v * k); };
+  const bow = (y: number) => [0.035 * Math.sin(y * 3.1), 0.028 * Math.sin(y * 2.3 + 1) - 0.0236] as const;
+  const rings = [[0, 0.085], [0.05, 0.056], [0.2, 0.046], [0.4, 0.041], [0.6, 0.035], [0.76, 0.03]].map(([y, w]) => hoop(y!, w!, ...bow(y!), y! * 1.3, y === 0 ? 0.35 : 0.12));
+  // the top: each side of the trunk tears off at its own height, pale inside
+  const [tx, tz] = bow(0.86), top = hoop(0.86, 0.024, tx, tz, 1.1).map(([x, , z], i) => [x!, i % 3 === 0 ? 1 : 0.8 + rnd() * 0.1, z!]);
+  rings.push(top);
+  for (let k = 0; k + 1 < rings.length; k++) sleeve(pos, col, rings[k]!, rings[k + 1]!, paint);
+  for (let i = 0; i < SIDES; i++) tri(pos, col, top[i]!, [tx, 0.74, tz], top[(i + 1) % SIDES]!, heart, bark, heart);
+  for (const [y, a, len, up] of [[0.42, 0.5, 0.16, 0.05], [0.55, 2.7, 0.2, 0.09], [0.63, 4.6, 0.13, 0.03], [0.7, 1.5, 0.15, 0.1], [0.78, 3.6, 0.09, 0.06]] as const) {
+    const [bx, bz] = bow(y), dx = Math.cos(a), dz = Math.sin(a), w = 0.013;
+    const at = (d: number, h: number, s: number) => [0, 1, 2].map((i) => { const q = (i / 3) * Math.PI * 2; return [bx + dx * d - dz * Math.cos(q) * s, y + h + Math.sin(q) * s, bz + dz * d + dx * Math.cos(q) * s]; });
+    const root = at(0.02, 0, w), knee = at(len * 0.6, up * 0.35, w * 0.7), tip = at(len, up, w * 0.18);
+    sleeve(pos, col, knee, root, () => bark); sleeve(pos, col, tip, knee, (_, i) => silver.map((v) => v * (0.8 + i * 0.1)));
+  }
+  return coloured(pos, col);
+}
+/** A sawn stump, 1 m tall and as wide: roots spread at the foot, a pale cut on top with its rings, one side left torn. */
+function stump(): THREE.BufferGeometry {
+  const pos: number[] = [], col: number[] = [], bark = [0.27, 0.2, 0.14], moss = [0.24, 0.31, 0.13], pale = [0.7, 0.57, 0.38], ring = [0.5, 0.36, 0.21];
+  const paint = (p: number[], i: number) => { const k = 0.8 + 0.4 * Math.abs(Math.sin(i * 5.1)); return (p[1]! < 0.35 && i % 3 === 0 ? moss : bark).map((v) => v * k); };
+  const lift = (h: number[][]) => h.map(([x, y, z], i) => [x!, y! + (i < 2 ? 0.22 : 0), z!]);
+  const foot = hoop(0, 0.72, 0, 0, 0, 0.42), waist = hoop(0.32, 0.5), rim = lift(hoop(0.86, 0.46)), inner = hoop(0.86, 0.25, 0, 0, 0, 0.05);
+  sleeve(pos, col, foot, waist, paint); sleeve(pos, col, waist, rim, paint);
+  sleeve(pos, col, rim, inner, (p) => (Math.hypot(p[0]!, p[2]!) > 0.35 ? pale : ring));
+  for (let i = 0; i < SIDES; i++) tri(pos, col, inner[i]!, [0, 0.86, 0], inner[(i + 1) % SIDES]!, ring, pale, ring);
+  return coloured(pos, col);
+}
 /** A trunk on its side, 1 m long and a quarter as tall: `size` is its length. */
 function log(): THREE.BufferGeometry {
   const g = new THREE.CylinderGeometry(0.12, 0.14, 1, 7).toNonIndexed();
@@ -427,6 +470,8 @@ const made = (): Map<Kind, THREE.BufferGeometry> => new Map<Kind, THREE.BufferGe
   ["mushroom", mushroom()],
   ["log", log()],
   ["boulder", boulder()],
+  ["snag", deadTree()],
+  ["stump", stump()],
 ]);
 
 /** The plants' meshes, empty until the scenery set loads (a moment after the world first shows); then `loaded`. */
