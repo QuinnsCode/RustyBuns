@@ -144,3 +144,12 @@
   .qs-lm-words b { max-width: 34vw; }
 }
 @media (max-width: 420px) { .qs-lm-words b { max-width: 30vw; font-size: 14px; } .qs-logo-menu { padding-right: 8px; gap: 8px; } }
+
+/* Every dropdown draws its own arrow: the browser's sits hard against the right edge and ignores padding. Two
+   gradients in the text's colour, sized in em, so it follows any scheme and size. !important because pages set
+   `background` and `padding` on their own selects, and those would take the arrow or its room away. */
+select:not([multiple], [size]) { -webkit-appearance: none; appearance: none; padding-left: .8em !important; padding-right: 2.2em !important; text-overflow: ellipsis;
+  background-image: linear-gradient(to top right, transparent 40%, currentColor 42% 58%, transparent 60%), linear-gradient(to top left, transparent 40%, currentColor 42% 58%, transparent 60%) !important;
+  background-repeat: no-repeat !important; background-size: .4em .4em !important;
+  background-position: right calc(.8em + .38em) center, right .8em center !important; }
+@media (forced-colors: active) { select:not([multiple], [size]) { -webkit-appearance: auto; appearance: auto; background-image: none !important; } }
