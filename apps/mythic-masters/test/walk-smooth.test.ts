@@ -2,7 +2,7 @@
 // prints for all of them, held to limits a little over what they walk at now; and your line-up in the running game.
 import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { alongTrail, type Crumb } from "../src/world/walker3d.ts";
-import { lineWalk, serveFiles, wildWalk } from "../scripts/walk-smooth.ts";
+import { feetDown, lineWalk, serveFiles, wildWalk } from "../scripts/walk-smooth.ts";
 import { chromePath, launchChrome, load, openTab, startVite, waitFor } from "./chrome-kit.ts";
 
 setDefaultTimeout(180_000); // slow: vite serves the game cold, then the world builds in headless Chrome
@@ -20,6 +20,12 @@ describe("one of each family", () => {
       expect(r.drag).toBeLessThan(0.08);
       expect(r.turn).toBeLessThan(260);
     }
+  });
+
+  // legs with no joint of their own (the first four) were dropped and stepped again a frame after they landed: the afanc's
+  // feet were down a seventh of the time (#8254)
+  test.each(["afanc", "grootslang", "nue", "emela-ntouka", "mokele-mbembe", "black-shuck", "minotaur"])("%s keeps each foot down at a walk about as long as a real animal does", async (id) => {
+    expect((await feetDown(id))[0]).toBeGreaterThan(0.5);
   });
 });
 

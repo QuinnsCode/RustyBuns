@@ -592,7 +592,7 @@ function start(a: string, b: string, skin: string, watch = false, mates: string[
   const teams: [Creature[], Creature[]] | undefined = mates.length || foes.length ? [[creature(a), ...mates.map(creature)], [creature(b), ...foes.map(creature)]] : undefined;
   fight(creature(a), creature(b), skin, watch, false, teams);
   faceUp();
-  history.replaceState(null, "", `?${new URLSearchParams({ a, b, ...(mates.length ? { with: mates.join(",") } : {}), ...(foes.length ? { and: foes.join(",") } : {}), skin, ...(watch ? { watch: "1" } : {}) })}`);
+  history.replaceState(null, "", `?${new URLSearchParams({ a, b, ...(mates.length ? { with: mates.join(",") } : {}), ...(foes.length ? { and: foes.join(",") } : {}), skin, ...(watch ? { watch: "1" } : {}), ...(lab ? { lab: "1" } : {}) })}`);
 }
 /** `?with=` and `?and=`: the teammates and extra foes a practice link names, at most three each (four a side). */
 const matesOf = (v: string | null) => (v ?? "").split(",").filter(Boolean).slice(0, 3).map((id) => creature(id).id);
@@ -1328,6 +1328,7 @@ function stepRoad(now: number) {
 function nextTalk() {
   // the ink tearing free stops the fight itself; everything else waits for the fight to end
   if (talking || !talks.length || director.beat || world.shown && world.hunted || (m && !m.over && talks[0]!.talk.beat !== "bind-fail")) return;
+  if (talks[0]!.talk.beat === "bind-fail" && (!m || m.over)) { talks.shift(); return; } // it held in the end, or the fight is done: that word is stale
   // you get to look at what you won first: what it has to say about it waits for the page to close
   if (!$("#result").hidden && (talks[0]!.talk.beat === "bind" || talks[0]!.talk.beat === "mythic")) return;
   talking = { m: talks.shift()!, said: null, page: 0 }; keys.clear(); drawTalk();
@@ -2055,7 +2056,7 @@ function draw(m: Match, alpha: number) {
     const struck = moveFx.flashOf(i, m.tick) ** 2 * 0.1;
     const armoured = poise(f) === "armour"; // planted behind its swing: the hide goes gold, and a jab glances off
     const tempo = f.act?.move.tempo, full = tempo?.kind === "charge" ? Math.min(1, holding(f) / (tempo.full * HZ)) ** 2 : 0; // a held swing pales as it fills, so you see it is about to go: a full strong breaks a guard
-    const flash = Math.max(struck, armoured ? 0.07 + 0.2 * full : holding(f) > 0 ? 0.3 : f.invuln ? (m.tick % 8 < 4 ? (f.state === "ledge" ? 0.2 : 0.12) : 0) : 0); // brighter in the lip's shadow
+    const flash = Math.max(struck, armoured ? 0.15 + 0.2 * full : holding(f) > 0 ? 0.3 : f.invuln ? (m.tick % 8 < 4 ? (f.state === "ledge" ? 0.2 : 0.12) : 0) : 0); // brighter in the lip's shadow
     const p = puppets[i];
     // a blow lands as a hot pulse in the hide, not a white wash: white on a grey hide reads as the texture failing
     if (p) { const foe = m.f[foeOf(m, i)]!; p.square = m.over ? 0 : clamp((Math.hypot(foe.pos.x - f.pos.x, foe.pos.z - f.pos.z) - f.b.radius - foe.b.radius - 0.8) / 1.2, 0, 1); p.update(f, alpha, m.tick, foe.pos, foe.b.radius); if (shownY(f) > f.pos.y) p.group.position.y = shownY(f); p.flash(armoured ? (full > 0.6 ? 0xffee88 : 0xe8a020) : holding(f) > 0 ? 0xffee88 : struck > 0.01 ? 0xff6a30 : 0xffe8d0, flash); return; }
@@ -2277,6 +2278,7 @@ function tripOver(m: Match, bound: boolean, how: string, ringOut = false) {
   if (won) void achieve("first-win");
   if (bound) void achieve("first-bind");
   const lines: string[] = [], repeat = owns(j, foe.id);
+  let onward: Region | undefined; // a region won: the next one, a button away (its first stone is miles off, #8259)
   // beaten but not bound (and not a sighting closed for good), nothing goes into the Compendium: the page says it got away
   const loose = won && !bound && !t.foe.hunt && (t.kind === "wild" || t.kind === "mythic");
   let title = "", outcome: Outcome = { kind: "won", foe: t.kind === "rival" ? "wild" : t.kind }, go = `${icon("map")} Back to the world`, again: (() => void) | null = null, back: Back | null = null;
@@ -2300,7 +2302,9 @@ function tripOver(m: Match, bound: boolean, how: string, ringOut = false) {
     if (t.kind === "keeper" || t.kind === "mythic") {
       const sec = sections(t.region)[t.k]!;
       lines.push(`<span class="page">${icon("book-open")}<b>${esc(sec.name)}</b> ${esc(sec.lore)}</span>`);
-      if (t.kind === "mythic") { world.beat(t.region.n); const on = roadOrder(), ahead = REGIONS.find((g) => g.n === on[on.indexOf(t.region.n) + 1]); lines.push(`The roads out of ${esc(t.region.name)} are open.${ahead ? ` Open the map and tap ${esc(ahead.name)} to set out.` : ""}${bound ? "" : ` ${esc(foe.name)} ran into the dark. It waits for you at the arena: go back and bind it.`}${slots(j) > had ? ` Your line-up has room for ${slots(j)} now.` : ""}`); }
+      if (t.kind === "mythic") { world.beat(t.region.n); const on = roadOrder(), ahead = REGIONS.find((g) => g.n === on[on.indexOf(t.region.n) + 1]); const w = world.state(), to = on.find((n) => w.open.includes(n) && !w.beaten.includes(n)); // not one whose gate your line-up cannot cross
+        onward = REGIONS.find((g) => g.n === to);
+        lines.push(`${ahead ? "" : `The roads out of ${esc(t.region.name)} are open.`}${bound ? "" : ` ${esc(foe.name)} ran into the dark. It waits for you at the arena: go back and bind it.`}${slots(j) > had ? ` Your line-up has room for ${slots(j)} now.` : ""}`); }
       else lines.push(`The bog-light lifts. Section ${t.k + 2} of ${SECTIONS} is open.`);
     }
     // the factions hear of it (src/factions/model.ts HOOKS): a mythic bound or let go, a contract closed, the Book's count
@@ -2359,12 +2363,14 @@ function tripOver(m: Match, bound: boolean, how: string, ringOut = false) {
   // no folio on a page that kept nothing, and the facing leaf says why
   if (loose) $("#result").dataset.verso = "This page stays empty.\nI only keep what you bind.\n\n\u2014\u00a0the Book";
   else delete $("#result").dataset.verso;
-  $("#result").innerHTML = `<div class="note paper o-${outcome.kind}"${torn ? ` style="--tear: ${torn.clip}"` : ""}>${mark}<p class="leaf-head" aria-hidden="true">${loose ? "Field notes" : bookTitle()}<span></span></p>${plate}<h2>${title}</h2>${reaction(outcome)}${lines.map((l) => `<p>${l}</p>`).join("")}<div class="row"><button class="go" id="back">${go}</button>${again ? `<button id="flee">${icon("map")} Run back</button>` : ""}</div></div>`;
+  $("#result").innerHTML = `<div class="note paper o-${outcome.kind}"${torn ? ` style="--tear: ${torn.clip}"` : ""}>${mark}<p class="leaf-head" aria-hidden="true">${loose ? "Field notes" : bookTitle()}<span></span></p>${plate}<h2>${title}</h2>${reaction(outcome)}${lines.map((l) => `<p>${l}</p>`).join("")}<div class="row">${onward ? `<button class="go" id="onward">${icon("footprints")} Set out for ${esc(onward.name)}</button>` : ""}<button${onward ? "" : ' class="go"'} id="back">${onward ? "Stay here" : go}</button>${again ? `<button id="flee">${icon("map")} Run back</button>` : ""}</div></div>`;
   $("#result").classList.toggle("capture", !!went && went !== "full");
   if (went && went !== "full") captured(foe, t.foe.level, went);
   pages.show($("#result"));
   const home = () => { trip = null; enterWorld(); world.afterFight(won); if (back) world.note(bookToast(back)); for (const line of behindYou) world.note(`${icon("footprints")}${esc(line)}`); };
   $("#back").onclick = again ?? home;
+  const road = onward, leave = document.querySelector<HTMLElement>("#onward");
+  if (road && leave) leave.onclick = () => { home(); world.travel(road.n); };
   const flee = document.querySelector<HTMLElement>("#flee");
   if (flee) flee.onclick = home;
 }
@@ -3123,6 +3129,14 @@ Object.assign(window, {
     },
     /** Where the camera stands in a fight: "lock" (behind you) or "side" (side-on to both, to judge a move). */
     camera: (mode: "lock" | "side") => { camMode = mode; },
+    /** Pixels the scene draws that are not a number: the bloom spreads even one into a black block. 0 is right. */
+    badPixels: () => {
+      const [w, h] = [innerWidth, innerHeight], rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.FloatType }), px = new Float32Array(w * h * 4), was = renderer.getRenderTarget();
+      renderer.setRenderTarget(rt); renderer.render(scene, camera); renderer.readRenderTargetPixels(rt, 0, 0, w, h, px); renderer.setRenderTarget(was); rt.dispose();
+      let n = 0;
+      for (let i = 0; i < px.length; i += 4) if (!Number.isFinite(px[i]! + px[i + 1]! + px[i + 2]!)) n++;
+      return n;
+    },
     /** The fight HUD's skins (src/hud/skins/): `hud()` lists them and names the one showing, `hud(id)` wears one (an id or its index). */
     /** The quality tier drawn at `now` (low, mid or high), each step the frame budget took to get there (`?quality=` sets where it starts), and the plant budget that tier set. */
     /** `choice` is Settings > Display's pick (auto, low, mid, high; `quality(choice)` picks as its buttons do); `bloom`, `pixelRatio`, `shadows` and `exposure` what the renderer does now, `looks` the Display rows. */

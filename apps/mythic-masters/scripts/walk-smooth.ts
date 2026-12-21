@@ -108,6 +108,21 @@ const hill = (x: number, z: number) => flat(x, z) + Math.max(0, x - 8) * 0.25;
 export const lineWalk = (id: string, lod: [number, number] = [1, 3]) => measure(id, linePath(1), 9, hill, lod);
 export const wildWalk = (id: string) => measure(id, wildPath, 5, flat);
 
+/** The share of a walk on the flat each foot spends on the ground (#8254): about 0.7 for a walking elephant, dog or man in
+ *  Muybridge's plates 733, 704 and 1, half at a trot. Fewest first; empty for a beast with no feet, or one on the wing. */
+export async function feetDown(id: string, secs = 5): Promise<number[]> {
+  const c = creature(id), w = new Walker3d(c, new THREE.Group());
+  for (let i = 0; i < 500 && !w.loaded; i++) await Bun.sleep(2);
+  if (!w.loaded) throw new Error(`${id} did not load`);
+  const feet = w["puppet"]!["feet"], down = feet.map(() => 0), hz = 60, from = 2 * hz;
+  for (let i = 0; i < from + secs * hz; i++) {
+    w.update((PACE.walk * i) / hz, () => 0, 0, 0, 1 / hz);
+    if (i >= from) feet.forEach((f, k) => { if (f.t >= 1) down[k]! += 1 / (secs * hz); });
+  }
+  w.dispose();
+  return down.sort((a, b) => a - b);
+}
+
 if (import.meta.main) {
   const argv = process.argv.slice(2), opt = (k: string) => { const i = argv.indexOf(k); return i < 0 ? undefined : argv.splice(i, 2)[1]; };
   const json = opt("--json"), against = opt("--against");

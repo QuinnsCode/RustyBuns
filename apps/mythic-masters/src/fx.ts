@@ -63,12 +63,13 @@ function softTexture(): THREE.Texture {
 const SOFT = softTexture();
 const DUST = 0xb8a888, WHITE = 0xffffff, SMOKE = 0x160c20, ARMOURED = 0xd9a441, OPENED = 0xff3b4e;
 /** A shield's glass: clear where you look straight through it, glowing at the rim where you see it edge-on. */
+// max(0.0, ...): dead on, rounding takes the dot past 1, and a negative pow is a NaN that the bloom spreads over most of the screen
 function rimMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     uniforms: { color: { value: new THREE.Color() }, opacity: { value: 1 } },
     vertexShader: "varying vec3 n; varying vec3 v; void main() { vec4 p = modelViewMatrix * vec4(position, 1.0); n = normalize(normalMatrix * normal); v = normalize(-p.xyz); gl_Position = projectionMatrix * p; }",
-    fragmentShader: "uniform vec3 color; uniform float opacity; varying vec3 n; varying vec3 v; void main() { float r = pow(1.0 - abs(dot(normalize(n), normalize(v))), 2.2); gl_FragColor = vec4(color * r * opacity, 1.0); }",
+    fragmentShader: "uniform vec3 color; uniform float opacity; varying vec3 n; varying vec3 v; void main() { float r = pow(max(0.0, 1.0 - abs(dot(normalize(n), normalize(v)))), 2.2); gl_FragColor = vec4(color * r * opacity, 1.0); }",
   });
 }
 export const MAX_LIVE = 700, MAX_LIVE_PHONE = 400; // past this the oldest particles go, so a long combo can't bury the frame rate
@@ -708,7 +709,8 @@ export class MoveFx {
     const color = COLOR[a.move.field];
     (w.fill.material as THREE.MeshBasicMaterial).color.setHex(color);
     (w.fill.material as THREE.MeshBasicMaterial).opacity = 0.08 + 0.22 * ramp;
-    (w.rim.material as THREE.LineBasicMaterial).color.setHex(color).lerp(new THREE.Color(WHITE), 0.3 * ramp);
+    // a planted swing's edge is gold: don't jab this one
+    (w.rim.material as THREE.LineBasicMaterial).color.setHex(f && poise(f) === "armour" ? ARMOURED : color).lerp(new THREE.Color(WHITE), 0.3 * ramp);
     (w.rim.material as THREE.LineBasicMaterial).opacity = 0.35 + 0.65 * ramp;
     w.fill.visible = w.rim.visible = true;
   }
