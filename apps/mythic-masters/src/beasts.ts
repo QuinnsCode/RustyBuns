@@ -310,7 +310,11 @@ export function reloadBeast(id: string): Promise<Beast | null> {
  * sky fill in shadow against the warm sun, a view-dependent rim, and a value gradient dark at the feet to
  * bright at the head. `top` is the model's height, shared by every material of one beast.
  */
-const SHADE_KEY = "beast-shade-v2";
+const SHADE_KEY = "beast-shade-v3";
+/** How much each material is flashing now (0 or 1), as its shader reads it: a flash sits on the edges of the body, so a
+ * charging beast keeps its own colours. Over the whole hide it washed out to cream. */
+const flashing = new WeakMap<THREE.Material, { value: number }>();
+const flashOf = (m: THREE.Material) => { let u = flashing.get(m); if (!u) flashing.set(m, u = { value: 0 }); return u; };
 /** A spot on a model whose normals cancel out has none to normalize: a NaN pixel, which the bloom spreads into a black block
  * over most of the screen. There it faces the camera instead. (`!( x > y )` is also true of a NaN.) */
 const WHOLE_NORMAL = "if ( !( dot( normal, normal ) > 0.5 ) ) normal = normalize( vViewPosition );";
@@ -324,7 +328,7 @@ function stylize(m: THREE.MeshStandardMaterial, top: { value: number }, name: st
   else m.roughness = Math.max(0.78, Math.min(m.roughness, 0.9)); // hide, fur and scale take light softly: no vinyl sheen
   if (card) { m.roughness = 1; m.metalness = 0; }
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uTop = top;
+    sh.uniforms.uTop = top; sh.uniforms.uFlash = flashOf(m);
     if (fx) { sh.uniforms.uFxTime = FX_TIME; sh.uniforms.uFxAmt = amt; }
     sh.vertexShader = "varying float vBeastY;\nuniform float uTop;\n" + (fx ? "varying vec3 vFxPos;\n" : "") + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n" + (fx ? "vFxPos = position / max(uTop, 1e-4);\n" : "") + "vBeastY = clamp(position.y / max(uTop, 1e-4), 0.0, 1.0);" + (hd ? hd.vert : ""));
     if (hd) sh.vertexShader = "varying vec3 vHideP;\n" + sh.vertexShader;
@@ -340,7 +344,8 @@ function stylize(m: THREE.MeshStandardMaterial, top: { value: number }, name: st
     const pars = THREE.ShaderChunk.lights_physical_pars_fragment.replace(
       "reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseContribution ) * ( 1.0 - F );",
       "float wrap = saturate( dot( geometryNormal, directLight.direction ) * 0.5 + 0.5 );\n\tfloat band = mix( wrap * wrap, smoothstep( 0.3, 0.7, wrap ), 0.6 );\n\treflectedLight.directDiffuse += band * directLight.color * BRDF_Lambert( material.diffuseContribution ) * ( 1.0 - F );");
-    sh.fragmentShader = "varying float vBeastY;\n" + sh.fragmentShader
+    sh.fragmentShader = "varying float vBeastY;\nuniform float uFlash;\n" + sh.fragmentShader
+      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance *= mix( 1.0, 0.12 + 2.4 * pow( 1.0 - saturate( abs( dot( normalize( normal ), normalize( vViewPosition ) ) ) ), 2.2 ), uFlash );")
       .replace("#include <lights_physical_pars_fragment>", pars)
       .replace("#include <lights_fragment_end>", `#include <lights_fragment_end>
         // How much edge light this surface takes (the rim below and a field look's sheen, effects.ts), 0 to 1. A slick
@@ -2040,7 +2045,7 @@ export class Puppet {
   /** Light the skin up (a hit, a charge) by `intensity` in `color`; at 0 every part glows as modelled again. */
   flash(color: number, intensity: number) {
     this.materials.forEach((m, i) => {
-      const own = this.glow[i]!;
+      const own = this.glow[i]!; flashOf(m).value = intensity > 0 ? 1 : 0;
       if (intensity > 0) { m.emissive.setHex(color); m.emissiveIntensity = intensity; }
       else { m.emissive.copy(own.color); m.emissiveIntensity = own.intensity; }
     });
