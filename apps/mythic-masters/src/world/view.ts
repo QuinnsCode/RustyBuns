@@ -18,7 +18,7 @@ import { body, creature, ROSTER, type Creature } from "../roster.ts";
 import { stir, stirOf, type Released } from "../released.ts";
 import { REGIONS, type Biome, type Region } from "../regions.ts";
 import { SECTIONS, sections, type Journey } from "../journey.ts";
-import { ARENA_R, arenaOf, COLS, explore, explored, gateShut, setTravel, travelOf, pace, WADE_DEPTH, type Gait, FOG, FOG_W, isSeen, meet, NIGHT_MEET_R, newSeen, openRegions, opensRoadTo, OWNER, regionAt, onLake, riverAt, ROWS, sendHome, spawn, STEP, GROUND_N, surface, waterAt, wildsNear, heightAt, type Wild } from "./world.ts";
+import { ARENA_R, arenaOf, COLS, explore, explored, gateShut, setTravel, travelOf, pace, WADE_DEPTH, type Gait, FOG, FOG_W, isSeen, meet, NIGHT_MEET_R, newSeen, openRegions, opensRoadTo, OWNER, regionAt, onLake, riverAt, ROWS, sendHome, spawn, STEP, GROUND_N, scattered, surface, waterAt, wildsNear, heightAt, type Wild } from "./world.ts";
 import { FEEL_ATTR, groundFeel, groundLook, groundWeights, HEAVE_ATTR, heaveOf, loadGround, moundNoise, WEIGHT_ATTRS, LAYER_COUNT, type Cover } from "./ground.ts";
 import { landMarks } from "./land-view.ts";
 import { coldAt, fallsOf, ARCHES, inArch, landscape, lookoutNear, type Lookout, LOOKOUTS, GIANTS, LAKES, FORMS, rockOf } from "./landform.ts";
@@ -830,6 +830,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   // On a trail, a den holds one of its section's own wild ones at the section's level, so each stretch has its cryptids.
   // Each walks in its own beast (walker3d.ts); a flyer roams on the wing. An unknown you haven't bound is shrouded.
   const roamers = new Map<string, { b: Walker3d; c: Wild }>(), calm = new Map<string, number>();
+  let fought: string | null = null; // the den whose fight you are in, until you are back
   let clock = 0, nearest: Wild | null = null;
   // After dark (#3773) the night ones come out, and out in the open the wilds come at you from further off. A lit
   // campfire, a cabin or the arena's ring is shelter (poi.ts shelterAt): none comes into it; they circle at its edge,
@@ -1963,6 +1964,9 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     note: (html: string, ms?: number) => toast(html, ms),
     /** Walk as the line-up's lead, the rest of it following; an empty line-up is you alone (a new game's Tape 1). */
     show(party: Creature[]) {
+      // Back from a wild fight: the noise of it sent everything near off, and the quiet starts now, not when it began (#8259).
+      if (fought) for (const den of scattered(me, [...roamers.values()].map((r) => r.c), fought)) calm.set(den, performance.now() + CALM_MS);
+      fought = null;
       setTravel(party);
       wear(party[0] ?? null);
       for (const f of followers) f.dispose();
@@ -2128,6 +2132,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       dreadEl.style.opacity = Math.min(1, Math.max(dread * 1.6, titans.fear * 0.55)).toFixed(3);
       if (met) {
         calm.set(met.den, performance.now() + CALM_MS);
+        fought = met.den;
         hooks.met?.(met.den, met.id, met.level);
         const hunt = met.den.startsWith("hunt:") ? HUNTS.get(met.den.slice(5)) : undefined;
         hooks.wild(regionN(met.region), { id: met.id, level: met.level, ...(hunt ? { hunt: hunt.id, title: hunt.title } : {}), ...(met === caught ? { caught: true } : {}) });
