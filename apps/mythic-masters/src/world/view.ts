@@ -28,12 +28,14 @@ import type { Ambient } from "./ambience.ts";
 import { fireSpot, inWalls, ISLE_N, isleLair, islePlaces, LAIR_R, marked, poiById, shelterAt, SHELTER_R, type Shelter } from "./poi.ts";
 import { darkSounds, glow as lampGlow, lantern, LANTERN_OUT, lightsNear, nightOf, safePaths, stalk, toSafety, type Light, type Night } from "./night.ts";
 import { HUNTS, isleHunts, stageOf, waiting } from "./hunts.ts";
-import { beside, DEEP, DOORSTEP, line as townLine, onLot, outside, roomAt, roomNames, step as townStep, toLocal, toWorld, TOWNS, type Town } from "./towns.ts";
+import { beside, DOORSTEP, line as townLine, onLot, outside, roomAt, roomNames, step as townStep, toWorld, TOWNS, type Town } from "./towns.ts";
 import { buildTown } from "./town-view.ts";
 import { atCache, CAVES, metAt, MOUTH as CAVE_MOUTH, outside as caveOutside, pace as cavePace, step as caveStep, toWorld as caveToWorld, chamberAt, floors, type Cave, type P3 } from "./caves.ts";
 import { buildCave, type CaveRoom } from "./cave-view.ts";
-import { beside as lodgeBeside, DOORSTEP as LODGE_STEP, LODGES, lodgeNear, onLodge, open as openLodge, outside as lodgeOutside, press, reachAt, ROOM as LODGE_ROOM, stageOf as lodgeStage, step as lodgeStep, talk, type Lodge } from "./lodges.ts";
+import { beside as lodgeBeside, DOORSTEP as LODGE_STEP, LODGES, lodgeNear, onLodge, open as openLodge, outside as lodgeOutside, press, reachAt, stageOf as lodgeStage, step as lodgeStep, talk, type Lodge } from "./lodges.ts";
 import { buildLodge, lodgeFront } from "./lodge-view.ts";
+import { beside as cityBeside, blocked, CITIES, cityAt, cityToLocal, cityToWorld, clearBack, GATE, heard, outside as cityOutside, overheard, passers, peopleOf, standY as cityY, step as cityStep, type City, type P3 as CityP3 } from "./cities.ts";
+import { buildCity, cityGates, type CityRoom } from "./city-view.ts";
 import { caveMouth, lairOf, POCKETS } from "../pockets.ts";
 import { poiView, type PlaceHooks } from "./poi-view.ts";
 import { pinesView } from "./pines-view.ts";
@@ -144,6 +146,8 @@ export interface WorldHooks {
   ferry?(p: Pack, lines: "crossing" | "arrival" | "leaving", then?: () => void): void;
   /** Walked into the mouth of pack p's lair on its island (pack.json `lair`): its fight, in the pocket's look. */
   lair?(p: Pack): void;
+  /** The region's case (#8224): what a place (`city:<n>:<who>`) has to tell you at this hour, or null. */
+  cases?: { ask(place: string, dark: boolean): string | null };
   /** The Book's one objective (src/next.ts): its line under where you are, and the region (and section) the map's ink line points at. */
   next?(): { line: string; n?: number; k?: number } | null;
 }
@@ -506,7 +510,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   const plants = flora(() => { floraDirty = farDirty = true; });
   const litter = litterOf();
   /** Open ground whose piece has fully risen, where things may grow: not on a town's lot. */
-  const grows = (x: number, z: number) => { const g = regionAt(x, z), open = openRegions(beaten); return g && open.has(g.n) && rise[g.n] === 1 && !onLot(x, z) && !onLodge(x, z) && !(g.n === PINE_N && (cleared(x, z) || trailDist(PINE_N, x, z) < SUGAR_W - 1.2)) ? g : undefined; };
+  const grows = (x: number, z: number) => { const g = regionAt(x, z), open = openRegions(beaten); return g && open.has(g.n) && rise[g.n] === 1 && !onLot(x, z) && !onLodge(x, z) && !cityAt(x, z, 5) && !(g.n === PINE_N && (cleared(x, z) || trailDist(PINE_N, x, z) < SUGAR_W - 1.2)) ? g : undefined; };
   /** Plants only grow on a piece that has fully risen. */
   function regrow() {
     scatterFlora(plants, near.at.x, near.at.z, HOLE - 10, grows, (x, z) => patchY(near, x, z) ?? fineY(x, z), w, waterLevel);
@@ -1087,6 +1091,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   }
   /** Puts the town away, wherever you stand on the open ground (still the door, unless something moved you). */
   function dropTown() {
+    dropCity();
     const s = inside;
     if (!s) return;
     inside = null;
@@ -1111,7 +1116,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     facing = Math.atan2(Math.cos(s.t.yaw), Math.sin(s.t.yaw)); yaw = Math.PI - s.t.yaw;
   }
   /** One frame in town: the same keys walk you round the rooms, the board is read and the people talk as you come up to
-   * them, and the camera stays a few metres behind you, under the ceiling and inside the walls. */
+   * them, and the camera stays a few metres behind you, whichever wall that takes it through. */
   function walkInside(s: Inside, dt: number, keys: ReadonlySet<string>, stick: Stick, turn: number) {
     const on = (k: string) => keys.has(k), t = s.t;
     yaw += ((on("turnRight") ? 1 : 0) - (on("turnLeft") ? 1 : 0)) * 1.8 * dt + turn;
@@ -1132,14 +1137,96 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     }
     if (toastUntil && performance.now() > toastUntil) { toastEl.hidden = true; toastUntil = 0; }
     s.you.update(s.at.x, 0, s.at.z, s.facing);
-    s.room.tick(clock);
+    s.room.tick(clock, dt, s.at);
     const here = toWorld(t, s.at), back = eye?.back ?? 4.6;
-    const cam = toLocal(t, { x: here.x - Math.sin(yaw) * back, z: here.z + Math.cos(yaw) * back });
-    const kept = toWorld(t, { x: clamp(cam.x, t.kit.rooms[0].x0 + 0.4, t.kit.rooms[2].x1 - 0.4), z: clamp(cam.z, -DEEP + 0.4, -0.3) });
+    // the walls and ceiling only show from inside (town-view.ts), so the camera goes out through them, as in a doll's house:
+    // held inside, at the door it sat 0.7 m from your back and saw your legs (#8225)
+    const kept = { x: here.x - Math.sin(yaw) * back, z: here.z + Math.cos(yaw) * back };
     follow.lerp(new THREE.Vector3(kept.x, s.y + (eye?.up ?? 2.4), kept.z), snap ? 1 : clamp(dt * 6, 0, 1)); snap = false;
     camera.position.copy(follow);
     camera.lookAt(followLook.set(here.x, s.y + (eye?.look ?? 1.3), here.z));
     camera.updateMatrixWorld();
+  }
+  // --- cities (cities.ts, city-view.ts, #8225): a gate beside each region's trail walks you into its city, a scene of its own
+  // under the open world's own sky and hour: the sun, the sky and the sky's glow come in with you and go back when you leave.
+  interface InCity { c: City; at: CityP3; facing: number; y: number; room: CityRoom; you: Bearer; near: string | null; passed: number | null; met: Set<string> }
+  let city: InCity | null = null, heardTurn = 0, cityArmed = true;
+  const cityFronts = cityGates(group, groundY);
+  /** Whom you have talked to in each city, by day and by night: the light over their head goes out. */
+  const talked = new Map<string, Set<string>>();
+  const talkedIn = (n: number) => { const key = `${n}:${dark}`; let s = talked.get(key); if (!s) talked.set(key, (s = new Set())); return s; };
+  /** Walks into region n's city at its gate. False if it has none or you are somewhere inside. */
+  function enterCity(n: number): boolean {
+    const c = CITIES.get(n);
+    if (!c || city || inside || !group.visible) return false;
+    const y = Math.max(0, groundY(c.door.x, c.door.z)), room = buildCity(c);
+    room.group.position.set(c.door.x, y, c.door.z); room.group.rotation.y = c.yaw;
+    scene.add(room.group, sun, sun.target, hemi, sky);
+    Object.assign(sun.shadow.camera, { left: -75, right: 75, top: 75, bottom: -75, near: 350, far: 850 }); sun.shadow.camera.updateProjectionMatrix();
+    sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.06; sun.castShadow = true;
+    city = { c, at: { ...GATE }, facing: -Math.PI / 2, y, room, you: new Bearer(bearer?.id ?? NO_ID, room.group, (x, z) => (city && cityY(c.plan, x, z, city.at.y)) ?? city?.at.y ?? 0, colour), near: null, passed: null, met: talkedIn(n) };
+    group.visible = false;
+    yaw = -c.yaw; snap = true;
+    toast(`${icon("landmark")} ${esc(c.name)}. ${esc(c.about)}`, 5000);
+    return true;
+  }
+  function dropCity() {
+    const s = city;
+    if (!s) return;
+    city = null; sun.castShadow = false;
+    scene.remove(s.room.group); s.you.dispose(); s.room.dispose();
+    group.add(sun, sun.target, hemi, sky);
+    outdoors();
+  }
+  /** Out of the gate, facing the trail; it does not take you back in until you have stepped away. */
+  function leaveCity() {
+    const s = city;
+    if (!s) return;
+    dropCity();
+    const out = cityToWorld(s.c, { x: 0, z: 5 });
+    me.x = out.x; me.z = out.z; cityArmed = false;
+    facing = Math.atan2(Math.cos(s.c.yaw), Math.sin(s.c.yaw)); yaw = Math.PI - s.c.yaw;
+  }
+  /** Each frame on the open ground: the cities near you drawn, and the ring you walk into. */
+  function cityFrame() {
+    cityFronts.update(me.x, me.z, (n) => openRegions(beaten).has(n) && rise[n] === 1, L.night);
+    const c = cityAt(me.x, me.z, 1.5);
+    if (!c) { if (!cityAt(me.x, me.z, 5)) cityArmed = true; return; }
+    if (cityArmed && !shot) enterCity(c.n);
+  }
+  function walkCity(s: InCity, dt: number, keys: ReadonlySet<string>, stick: Stick, turn: number) {
+    const on = (k: string) => keys.has(k), c = s.c, p = c.plan;
+    yaw += ((on("turnRight") ? 1 : 0) - (on("turnLeft") ? 1 : 0)) * 1.8 * dt + turn;
+    const { fx, sx } = push(keys, stick), mx = Math.sin(yaw) * fx + Math.cos(yaw) * sx, mz = -Math.cos(yaw) * fx + Math.sin(yaw) * sx, co = Math.cos(c.yaw), sn = Math.sin(c.yaw);
+    if (mx || mz) {
+      const lx = mx * co - mz * sn, lz = mx * sn + mz * co, v = (on("dash") ? PACE.run : 2.2) * Math.min(dt, 0.05);
+      s.at = cityStep(p, s.at, lx * v, lz * v); s.facing = Math.atan2(lz, lx);
+      if (cityOutside(s.at)) { leaveCity(); return; }
+    }
+    clock += dt;
+    lightUp(tod());
+    hemi.intensity *= lerp(1, 2.1, L.night); // a street at night has light coming off every wall of it
+    dark = L.night >= 0.5; s.met = talkedIn(c.n);
+    const mid = cityToWorld(c, { x: 0, z: -45 });
+    sun.position.x += mid.x - me.x; sun.position.z += mid.z - me.z; sun.position.y += s.y; sun.target.position.set(mid.x, s.y, mid.z); sun.target.updateMatrixWorld();
+    if (scene.fog instanceof THREE.Fog) { scene.fog.near = lerp(90, 40, L.night); scene.fog.far = lerp(620, 330, L.night); }
+    const who = cityBeside(c.n, s.at, dark), key = who ? `${who.id}:${dark}` : null, near = who ? undefined : passers(c, clock, dark).find((q) => Math.hypot(q.x - s.at.x, q.z - s.at.z) < 1.9 && Math.abs(q.y - s.at.y) < 1);
+    if (key !== s.near) {
+      s.near = key;
+      if (who) { s.met.add(who.id); const said = heard(c.n, who.id, dark, hooks.cases?.ask); toast(`${icon("message-circle")}${esc(said)}`, clamp(said.length * 60, 3500, 14_000)); }
+    }
+    if ((near?.id ?? null) !== s.passed) { s.passed = near?.id ?? null; if (near && toastEl.hidden) toast(`${icon("message-circle")}${esc(overheard(c.n, heardTurn++, dark))}`); }
+    if (toastUntil && performance.now() > toastUntil) { toastEl.hidden = true; toastUntil = 0; }
+    s.you.update(s.at.x, s.at.y, s.at.z, s.facing);
+    // the camera: behind you, in close where a wall is, never inside one
+    const bx = -Math.sin(yaw), bz = Math.cos(yaw), up = eye?.up ?? 2.7, want = eye?.back ?? 6.2, back = eye ? want : clearBack(p, s.at, bx * co - bz * sn, bx * sn + bz * co, want, up);
+    const here = cityToWorld(c, s.at), top = s.y + s.at.y;
+    follow.lerp(new THREE.Vector3(here.x + bx * back, top + lerp(2.1, up, clamp(back / want, 0, 1)), here.z + bz * back), snap ? 1 : clamp(dt * 7, 0, 1)); snap = false;
+    camera.position.copy(follow);
+    camera.lookAt(followLook.set(here.x, top + (eye?.look ?? 1.6), here.z));
+    camera.updateMatrixWorld();
+    const cl = cityToLocal(c, camera.position);
+    s.room.update(clock, dt, L.night, dark, s.at, { x: cl.x, y: camera.position.y - s.y, z: cl.z }, s.met);
   }
   // --- caves (caves.ts, cave-view.ts, #7564): a cave mouth walks you down into its own scene, as a town's door does.
   // Walk into a wild one at the bottom and its fight starts; you come back out at the mouth.
@@ -1383,6 +1470,8 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       ctx.fillStyle = "#5a4a3a"; ctx.beginPath(); ctx.arc(x, y + 1.5, 3.5, Math.PI, 0); ctx.closePath(); ctx.fill();
       ctx.fillStyle = "#0a0806"; ctx.beginPath(); ctx.arc(x, y + 1.5, 1.8, Math.PI, 0); ctx.closePath(); ctx.fill();
     }
+    // the cities: a small gold house by the trail
+    for (const q of CITIES.values()) if (open.has(q.n)) { const x = q.door.x * k, y = q.door.z * k; ctx.fillStyle = "#ffd27a"; ctx.strokeStyle = "#3a2a1a"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x - 4, y + 3.5); ctx.lineTo(x - 4, y - 1); ctx.lineTo(x, y - 5); ctx.lineTo(x + 4, y - 1); ctx.lineTo(x + 4, y + 3.5); ctx.closePath(); ctx.fill(); ctx.stroke(); }
     places.marks(ctx, k, open, (x, z) => isSeen(seen, Math.floor(z / FOG) * FOG_W + Math.floor(x / FOG)));
     // the faction people (src/world/posts.ts): a diamond where a quest step waits, a dot for a post, in their coat's colour
     ctx.strokeStyle = "#1a1612"; ctx.lineWidth = 0.4;
@@ -1548,10 +1637,9 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     }
     if (toastUntil && performance.now() > toastUntil) { toastEl.hidden = true; toastUntil = 0; }
     s.you.update(s.at.x, 0, s.at.z, s.facing);
-    s.room.tick(clock);
+    s.room.tick(clock, dt, s.at);
     const here = toWorld(l, s.at), back = Math.min(eye?.back ?? 4.6, 3.6);
-    const cam = toLocal(l, { x: here.x - Math.sin(yaw) * back, z: here.z + Math.cos(yaw) * back });
-    const kept = toWorld(l, { x: clamp(cam.x, LODGE_ROOM.x0 + 0.3, LODGE_ROOM.x1 - 0.3), z: clamp(cam.z, LODGE_ROOM.z0 + 0.3, -0.3) });
+    const kept = { x: here.x - Math.sin(yaw) * back, z: here.z + Math.cos(yaw) * back };
     follow.lerp(new THREE.Vector3(kept.x, s.y + Math.min(eye?.up ?? 2.4, 2.2), kept.z), snap ? 1 : clamp(dt * 6, 0, 1)); snap = false;
     camera.position.copy(follow);
     camera.lookAt(followLook.set(here.x, s.y + (eye?.look ?? 1.3), here.z));
@@ -1674,7 +1762,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     },
     // A fight keeps you on the island (its view put away until show); the boat, travel or a reset take you off it.
     hide() { dropTown(); dropCave(); dropLodge(); if (isle) isle.view.group.visible = false; group.visible = false; hud.hidden = true; scene.environmentIntensity = ROOM; },
-    get shown() { return group.visible || inside !== null || down !== null || lodge !== null || isle !== null; },
+    get shown() { return group.visible || inside !== null || city !== null || down !== null || lodge !== null || isle !== null; },
     /** Walks into town `id` (a sighting board's place id) as its door does; false if you are in one already. */
     enterTown,
     /** Out of the town's front door onto the street. */
@@ -1684,6 +1772,25 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     standInside(x: number, z: number) { if (!inside) return false; inside.at = { x, z }; snap = true; return true; },
     /** Walks into cave `id` (a cave mouth's place id) as its mouth does; out of its mouth again; stand at (x, z) in it (its
      *  own metres, the mouth at 0, 0, the open ground toward +z) on the highest floor there, for an agent. */
+    /** Into region n's city at its gate, and out of it (#8225). */
+    enterCity, leaveCity,
+    /** Stand at (x, z) in the city you are in, at the floor nearest height y, or beside one of its six ("doctor"): for an agent. */
+    standCity(x: number | string, z = 0, y = 0) {
+      if (!city) return false;
+      const p = city.c.plan;
+      if (typeof x === "string") {
+        const w = peopleOf(city.c.n).find((q) => q.id === x)?.at[dark ? "night" : "day"];
+        if (!w) return false;
+        // a clear spot an arm's length off, to look at them from
+        for (const r of [1.8, 1.4]) for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2, sx = w.x + Math.sin(a) * r, sz = w.z + Math.cos(a) * r, sy = cityY(p, sx, sz, w.y); if (sy !== null && !blocked(p, sx, sy, sz) && clearBack(p, { x: sx, y: sy, z: sz }, Math.sin(a), Math.cos(a), 4, 2.5) >= 4) { city.at = { x: sx, y: sy, z: sz }; yaw = -a - city.c.yaw; city.facing = Math.atan2(-Math.cos(a), -Math.sin(a)); snap = true; return true; } }
+        return false;
+      }
+      const at = [y, 0, 2, 5, 8, 10, 15].map((h) => cityY(p, x, z, h)).find((h) => h !== null);
+      if (at === undefined || at === null) return false;
+      city.at = { x, y: at, z }; snap = true; return true;
+    },
+    /** Turn the camera in a city: radians from looking in at the gate. */
+    faceCity(a: number) { if (city) { yaw = a - city.c.yaw; snap = true; } },
     enterCave, leaveCave,
     standCave(x: number, z: number) { if (!down) return false; const f = floors(down.c, x, z); if (!f.length) return false; down.at = { x, z, y: Math.max(...f) }; snap = true; return true; },
     /** Walks into a society's lodge (lodges.ts) as its door does, once its puzzle has opened it; out of its door; stand at
@@ -1703,6 +1810,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       ranAt = tick;
       if (isle) { walkIsle(isle, dt, keys, stick, turn); return; }
       if (inside) { walkInside(inside, dt, keys, stick, turn); return; }
+      if (city) { walkCity(city, dt, keys, stick, turn); return; }
       if (down) { walkCave(down, dt, keys, stick, turn); return; }
       if (lodge) { walkLodge(lodge, dt, keys, stick, turn); return; }
       const on = (k: string) => keys.has(k);
@@ -1823,7 +1931,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       camera.updateMatrixWorld();
       drawRoad(); drawTag(); nearPorts();
       for (const t of places.update(dt, me, open, shot !== null)) toast(t);
-      lodgeFrame();
+      lodgeFrame(); cityFrame();
       pines.update(me, dt);
       cedarWater(me.region === PINE_N, dt);
       if (performance.now() > mapAt) { mapAt = performance.now() + 250; if (mapStale) { paintMap(); mapStale = false; } drawMap(); if (seenDirty) saveSeen(); }
@@ -1848,7 +1956,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     /** Region n's sighting-board contracts (default: where you are): each one's board, creature, stage, next sign and lair. */
     hunts: (n = me.region) => places.hunts(n),
     /** Where you stand, on the ground. */
-    here: () => { if (isle) { const s = isle; return { x: s.at.x, y: isleY(s, s.at.x, s.at.z), z: s.at.z }; } if (inside) { const p = toWorld(inside.t, inside.at); return { x: p.x, y: inside.y, z: p.z }; } const y = fineY(me.x, me.z); return { x: me.x, y: Number.isFinite(y) ? y : drawnY(me.x, me.z), z: me.z }; },
+    here: () => { if (isle) { const s = isle; return { x: s.at.x, y: isleY(s, s.at.x, s.at.z), z: s.at.z }; } if (inside) { const p = toWorld(inside.t, inside.at); return { x: p.x, y: inside.y, z: p.z }; } if (city) { const p = cityToWorld(city.c, city.at); return { x: p.x, y: city.y + city.at.y, z: p.z }; } const y = fineY(me.x, me.z); return { x: me.x, y: Number.isFinite(y) ? y : drawnY(me.x, me.z), z: me.z }; },
     /** The ground's height at (x, z), the drawn one where it is near. */
     groundAt: (x: number, z: number) => { if (isle) return heightAt(isle.w, x, z); const y = fineY(x, z); return Number.isFinite(y) ? y : drawnY(x, z); },
     /** The land worth a look from where you stand (the highest rise in your eye, @rustybuns/util vista): the director aims its reveals there. */
@@ -1905,6 +2013,8 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
         day: { hour: +L.hour.toFixed(2), dark, shelter: shelter?.id ?? null, wind: +wind(clock).toFixed(2), rain: +W.rain.toFixed(2), snow: +W.snow.toFixed(2), mist: +W.mist.toFixed(2) }, life: life.state(), trailLife: trailLife.state(), places: places.state(g.n), pines: pines.state(), hunts: places.hunts(g.n),
         lodge: lodge && { id: lodge.l.id, name: lodge.l.s.name, x: +lodge.at.x.toFixed(2), z: +lodge.at.z.toFixed(2), near: lodge.near, members: lodge.l.s.members.map((m) => ({ id: m.id, who: m.who, ...m.at })) },
         town: inside && { id: inside.t.id, name: inside.t.name, x: +inside.at.x.toFixed(2), z: +inside.at.z.toFixed(2), room: roomAt(inside.t, inside.at)?.id ?? null, near: inside.near, board: inside.t.kit.board.read, people: inside.t.people.map((p) => ({ id: p.id, who: p.who, ...p.at })) },
+        cities: [...CITIES.values()].flatMap((c) => open.has(c.n) ? [{ n: c.n, name: c.name, x: c.door.x, z: c.door.z, yaw: +c.yaw.toFixed(2) }] : []),
+        city: city && { n: city.c.n, name: city.c.name, x: +city.at.x.toFixed(2), y: +city.at.y.toFixed(2), z: +city.at.z.toFixed(2), dark, near: city.near, met: [...city.met], said: toastEl.hidden ? null : toastEl.textContent, out: city.room.people(), people: peopleOf(city.c.n).map((q) => ({ id: q.id, who: q.who, ...q.at[dark ? "night" : "day"] })) },
         cave: down && { id: down.c.id, name: down.c.name, x: +down.at.x.toFixed(2), z: +down.at.z.toFixed(2), y: +down.at.y.toFixed(2), chamber: chamberAt(down.c, down.at), deepest: down.c.chambers.length - 1, chambers: down.c.chambers.map((h) => ({ x: +h.x.toFixed(1), z: +h.z.toFixed(1), y: +h.y.toFixed(1), r: +h.r.toFixed(1) })), wilds: down.c.wilds, cache: down.c.cache.at },
         sailing, ports: ports.map((p) => ({ id: p.p.id, x: p.slip.x, z: p.slip.z, d: +Math.hypot(me.x - p.slip.x, me.z - p.slip.z).toFixed(1) })),
         isle: isle && { id: isle.port.p.id, x: +isle.at.x.toFixed(1), z: +isle.at.z.toFixed(1), y: +isleY(isle, isle.at.x, isle.at.z).toFixed(2), slip: { x: +isle.slip.x.toFixed(1), z: +isle.slip.z.toFixed(1) }, fire: isle.slip.fire, toSlip: +Math.hypot(isle.at.x - isle.slip.x, isle.at.z - isle.slip.z).toFixed(1), places: islePlaces(isle.port.p).map((p) => ({ id: p.id, kind: p.kind, name: p.name, x: +p.x.toFixed(1), z: +p.z.toFixed(1), done: marked(hooks.places?.log() ?? null, p) })) } };

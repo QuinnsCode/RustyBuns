@@ -5,6 +5,8 @@
 import * as THREE from "three";
 import { CEILING, ROOM, TABLE, type Lodge, type Piece } from "./lodges.ts";
 import { FRONT } from "./towns.ts";
+import { folk } from "./people.ts";
+import { hash } from "./poi.ts";
 
 const mat = (color: THREE.ColorRepresentation, o: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, ...o });
 const WOOD = 0x6a4a2c, STONE = 0x8a8478, IRON = 0x3a3a3e, BRONZE = 0xb08a3e;
@@ -112,7 +114,7 @@ export type LodgeFront = ReturnType<typeof lodgeFront>;
 
 /** The inside of lodge `l`, in its own metres (the door at the origin, the open ground toward +z), and the tick that
  *  flickers its lamp. */
-export function buildLodge(l: Lodge): { group: THREE.Group; tick: (time: number) => void; dispose: () => void } {
+export function buildLodge(l: Lodge): { group: THREE.Group; tick: (time: number, dt: number, you: { x: number; z: number }) => void; dispose: () => void } {
   const group = new THREE.Group(), r = ROOM, w = r.x1 - r.x0, d = r.z1 - r.z0, cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
   const look = l.s.room;
   group.add(new THREE.HemisphereLight(0xfff0d8, 0x201810, 0.5));
@@ -131,19 +133,14 @@ export function buildLodge(l: Lodge): { group: THREE.Group; tick: (time: number)
   group.add(at(new THREE.Mesh(new THREE.BoxGeometry(TABLE.x1 - TABLE.x0, 0.08, TABLE.z1 - TABLE.z0), mat(WOOD)), (TABLE.x0 + TABLE.x1) / 2, TABLE.h, (TABLE.z0 + TABLE.z1) / 2));
   for (const x of [TABLE.x0 + 0.1, TABLE.x1 - 0.1]) for (const z of [TABLE.z0 + 0.1, TABLE.z1 - 0.1]) group.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.08, TABLE.h, 0.08), mat(WOOD)), x, TABLE.h / 2, z));
   group.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 8), mat(BRONZE, { emissive: look.light, emissiveIntensity: 0.4 })), 0, TABLE.h + 0.12, (TABLE.z0 + TABLE.z1) / 2));
-  // the members, at the back, each a body and a head
-  l.s.members.forEach((m, i) => {
-    const f = new THREE.Group(), hue = new THREE.Color().setHSL(((i * 0.29) + 0.05) % 1, 0.35, 0.35);
-    f.add(at(new THREE.Mesh(new THREE.CapsuleGeometry(0.26, 0.9, 4, 10), mat(hue)), 0, 0.75, 0), at(new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 10), mat(0xc89a78)), 0, 1.55, 0));
-    f.position.set(m.at.x, 0, m.at.z);
-    group.add(f);
-  });
+  // the members, at the back, in the society's colour (people.ts)
+  const folks = l.s.members.map((m, i) => { const f = folk("member", hash(`${l.id}:${m.id}`) % 997, { coat: new THREE.Color(look.light).multiplyScalar(0.42 + i * 0.12).getHex() }); group.add(f.root); return { f, at: m.at }; });
   const lamp = new THREE.PointLight(look.light, 18, 12, 1.4);
   lamp.position.set(0, CEILING - 0.4, cz);
   group.add(lamp);
   return {
     group,
-    tick: (time) => { lamp.intensity = 18 * (0.92 + 0.08 * Math.sin(time * 7.1) * Math.sin(time * 2.3)); },
-    dispose: () => dispose(group),
+    tick: (time, dt, you) => { for (const p of folks) { const d = Math.hypot(you.x - p.at.x, you.z - p.at.z); p.f.update(dt, { ...p.at, y: 0, yaw: d < 4 ? Math.atan2(you.x - p.at.x, you.z - p.at.z) : 0, speed: 0 }, d); } lamp.intensity = 18 * (0.92 + 0.08 * Math.sin(time * 7.1) * Math.sin(time * 2.3)); },
+    dispose: () => { for (const p of folks) p.f.dispose(); dispose(group); },
   };
 }
