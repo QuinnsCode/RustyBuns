@@ -5,7 +5,7 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, openTab, until as pageUntil } from "../../../scripts/chrome.ts";
 import { chrome, hasChrome, useBrowser, vite } from "./browser-kit.ts";
-import { DOOR, FLOWS, PATHS, stepHref } from "../src/paths.ts";
+import { DOOR, FLOWS, LEARN_PATHS, pathLessons, PATHS, stepHref } from "../src/paths.ts";
 import { FINGERNAILS } from "../../../scripts/fingernails.ts";
 
 setDefaultTimeout(180_000);
@@ -113,5 +113,27 @@ test.skipIf(!hasChrome)("signed in, the door is the Green Room: star an app, pin
     // each lane's app list rings its card on all four sides, no fingernail under the button (#7364)
     await until(tab, "document.querySelectorAll('.lane .apps li').length > 0");
     expect(await tab.eval<string[]>(FINGERNAILS)).toEqual([]);
+  } finally { await tab.close(); }
+});
+
+test.skipIf(!hasChrome)("a path opened on the Learn tab fits one desktop window: a row per lesson, Start and the certificate beside them, no scroll", async () => {
+  const tab = await openTab(chrome.cdp, { w: 1440, h: 800 }, false);
+  try {
+    await load(chrome.cdp, tab, `${vite.url}${DOOR.slice(1)}`, 0);
+    await tab.eval(`localStorage.setItem("qollab-studio.eqosys", "http://127.0.0.1:9"); localStorage.setItem("qollab-studio.login", ${JSON.stringify(LOGIN)}); localStorage.setItem("qollab-studio:green-room", JSON.stringify(${JSON.stringify({ ...OPENED, land: "learn" })}))`);
+    for (const p of LEARN_PATHS) {
+      await load(chrome.cdp, tab, `${vite.url}${DOOR.slice(1)}?path=${p.id}`, 0);
+      await until(tab, `!!document.querySelector('#gr-learn:not([hidden]) .lb-volume[data-path="${p.id}"]')`);
+      await tab.eval("document.fonts.ready.then(() => 1)");
+      const got = await tab.eval<{ tops: number[]; hidden: string[] }>(`(() => {
+        const rows = [...document.querySelectorAll(".lb-lessons a[data-lesson]")];
+        const inView = (e) => { const b = e.getBoundingClientRect(); return b.width > 0 && b.top >= 0 && b.bottom <= innerHeight && b.right <= innerWidth; };
+        return { tops: rows.map((r) => Math.round(r.getBoundingClientRect().top)),
+          hidden: [...rows, ...document.querySelectorAll(".lb-back, .lb-start, .lb-side .lbc-tile")].filter((e) => !inView(e)).map((e) => e.textContent) };
+      })()`);
+      expect(got.hidden).toEqual([]);
+      expect(got.tops.length).toBe(pathLessons(p).length);
+      expect(new Set(got.tops).size).toBe(got.tops.length); // one lesson to a row
+    }
   } finally { await tab.close(); }
 });
