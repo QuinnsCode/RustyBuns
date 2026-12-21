@@ -25,13 +25,11 @@ import { changedJson, type AddKind, type Edit } from "../circuit/edits.ts";
 import { onParts, partsLooks, readParts, writeEdits, writeParts } from "../amp/parts-store.ts";
 import type { BenchReply, Unsent } from "./messages.ts";
 import { mountShell } from "../shell.ts";
-import { mountWay } from "../way.ts";
 import { mountScope } from "../scope-button.ts";
 
-// The shared bar (shell.ts), so Circuit Lab's corners are the Green Room's: the room pill in its name slot, the scope in
+// The shared bar (shell.ts), so Circuit Lab's corners are the Green Room's: the scope in
 // tools, the light or dark look in settings. Its search is the page's Cmd+K.
 mountShell({ search: "Pick a pedal, scope a net…" });
-mountWay("builder", { into: ".qs-name" });
 mountScope({ into: ".qs-tools" });
 
 /** The page's own: the pedal open and the net the scope sits on. The knobs, swaps and edits are parts-store's. */

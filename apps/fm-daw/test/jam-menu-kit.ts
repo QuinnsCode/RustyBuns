@@ -5,12 +5,11 @@
 // it with no live line you are its owner, so the Room box shows it, and an edit there goes on the sesh. Your own
 // settings are the You menu's, beside the room pill: a font picked in its Look is kept with them. (The password's door
 // is world.test.ts's: the World holds it.) (A guest's view, no Room box, rests on the World refusing their edits:
-// door.test.ts.) The way to the other rooms is one pill that drops them down, and closes once you play.
+// door.test.ts.)
 // One screen size a file (jam-menu-*.test.ts), so CI's lanes can run them side by side (#5922).
 import { expect, test } from "bun:test";
 import { load, openTab, until } from "../../../scripts/chrome.ts";
 import { chrome, hasChrome, useBrowser, vite } from "./browser-kit.ts";
-import { PLACES } from "../src/way.ts";
 
 /** The way in's journey on a `w` x `h` screen, as this file's one test. */
 export function menuOn(screen: string, w: number, h: number) {
@@ -99,16 +98,4 @@ async function wayIn(tab: Awaited<ReturnType<typeof openTab>>, w: number, h: num
   expect(await page<string>(`qjam.you().font`)).toBe("Oswald");
   await page(`qjam.you("close")`);
 
-  // the way to the other rooms is one pill naming this one; pressing it drops a door to each of the others (Paths
-  // first, #5880), and playing closes it again
-  const doors = () => page<string[]>(`[...document.querySelectorAll("#qs-way a")].filter((e) => e.getClientRects().length).map((a) => a.dataset.to)`);
-  expect(await doors()).toEqual([]);
-  // the studio keeps the pill in its logo menu (shell.ts, #7512): open that first
-  await page(`(document.querySelector(".qs-logo-menu[aria-expanded=false]")?.click(), 1)`);
-  await page(`(document.querySelector("#qs-way [aria-current]").click(), 1)`);
-  const open = await doors();
-  expect(open.length).toBe(Object.keys(PLACES).length - 1);
-  expect(open[0]).toBe("paths");
-  await page(`window.qjam.start()`);
-  expect(await doors()).toEqual([]);
 }

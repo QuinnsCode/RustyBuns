@@ -1,6 +1,6 @@
 // The lobby (/jam.html with no room), as someone with rooms meets it at phone and laptop size: every card shows its
-// room's name with nothing over it, the star is a small square inside the card, and the logo menu's room switch opens
-// its whole list where you can see and press it.
+// room's name with nothing over it, the star is a small square inside the card, and the logo menu shows
+// the apps and the places where you can see and press them, with no scope or settings icons in it.
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { load } from "../../../scripts/chrome.ts";
 import { chrome, hasChrome, noDraws, openTab, useBrowser, vite, waitFor } from "./browser-kit.ts";
@@ -20,7 +20,7 @@ const ROOMS = JSON.stringify([
 const SEEN = `const seen = (e) => { const r = e.getBoundingClientRect(), at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return r.width > 20 && !!at && (e === at || e.contains(at)) ? "seen" : [r.left, r.top, r.width, r.height].map(Math.round).join() + " under " + (at ? at.tagName + "#" + at.id + "." + at.className : "nothing"); };`;
 
 for (const size of [{ name: "phone", w: 390, h: 844, mobile: true }, { name: "laptop", w: 1440, h: 900, mobile: false }]) {
-  test.skipIf(!hasChrome)(`${size.name}: the lobby's rooms can be read and starred, and the menu's room list is all there`, async () => {
+  test.skipIf(!hasChrome)(`${size.name}: the lobby's rooms can be read and starred, and the logo menu's list is all there`, async () => {
     const tab = await openTab(chrome.cdp, { w: size.w, h: size.h }, size.mobile);
     await noDraws(tab);
     const jam = `${vite.url}jam.html`;
@@ -41,9 +41,12 @@ for (const size of [{ name: "phone", w: 390, h: 844, mobile: true }, { name: "la
     // however many rooms, the row scrolls in its card: Make a room is all on the screen
     expect(await tab.eval<{ button: string; inside: boolean }>(`(() => { ${SEEN} const b = document.querySelector("#make button"), r = b.getBoundingClientRect(), m = document.getElementById("menu").getBoundingClientRect(); return { button: seen(b), inside: r.right <= m.right }; })()`)).toEqual({ button: "seen", inside: true });
 
-    await tab.eval(`(document.querySelector(".qs-logo-menu").click(), document.querySelector("#qs-way [aria-current]").click(), 1)`);
-    const list = await tab.eval<{ to: string; is: string }[]>(`(() => { ${SEEN} return [...document.querySelectorAll("#qs-way a")].map((a) => ({ to: a.dataset.to, is: seen(a) })); })()`);
-    expect(list.length).toBeGreaterThan(5);
-    expect(list.filter((l) => l.is !== "seen")).toEqual([]);
+    // the logo opens the menu (it goes nowhere): the apps, the places, home and search, each in words and on the screen
+    await tab.eval(`(document.querySelector(".qs-logo").click(), 1)`);
+    const menu = await tab.eval<{ words: string; is: string }[]>(`(() => { ${SEEN} return [...document.querySelectorAll(".qs-panel :is(a, button)")].filter((e) => e.getClientRects().length).map((e) => ({ words: e.textContent.trim(), is: seen(e) })); })()`);
+    expect(menu.length).toBeGreaterThan(10);
+    expect(menu.filter((m) => m.is !== "seen" || !m.words)).toEqual([]);
+    expect(menu.map((m) => m.words)).toContain("Green Room");
+    expect(await tab.eval<number>(`[...document.querySelectorAll("#q-scope")].filter((e) => e.getClientRects().length).length`)).toBe(0);
   });
 }

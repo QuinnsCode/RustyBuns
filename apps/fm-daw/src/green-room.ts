@@ -109,7 +109,7 @@ root.innerHTML = `
 <dialog class="gr-scheme" aria-labelledby="gr-scheme-h"><header><h2 id="gr-scheme-h">Colours</h2><button class="x" type="button" aria-label="Close">${svg(X, 18)}</button></header><div class="body"></div></dialog>`;
 document.body.append(root);
 // the shared bar (shell.ts) over the column and the middle: the page's name in its name slot, Where to? its search, the account at its right
-const shell = mountShell({ into: root, search: "Where to?", account: false, eq });
+const shell = mountShell({ name: "Green Room", into: root, search: "Where to?", account: false, eq });
 shell.slot("name").innerHTML = `<div class="hi"><h1>Green Room</h1><p class="gr-sub"></p></div>`;
 const $ = <T extends HTMLElement>(sel: string) => root.querySelector<T>(sel)!;
 

@@ -2039,15 +2039,27 @@ In the room builder (`/rooms.html`), the **What it sounds like** panel now shows
 
 </details>
 
+### One rule for every Qollab Studio menu: the app is top left, you are top right
+
+On every Qollab Studio page the logo at the top left opens that app's menu. It never takes you away by itself. The menu lists the apps and places, with the one you are in ringed in gold, and has the Green Room (home) and Search along the bottom. In a studio room, a first tab holds the room's own tools. Your name at the top right opens your own settings: sound, sound card, controls, look and character. If the window is short, the middle of the menu scrolls and the tabs and bottom row stay in place.
+
+<details><summary>More</summary>
+
+- The lobby's menu has no scope, sound or settings icons now. In a room, the scope opens from Cmd+K, the sound card is in You > Sound, and changing the keys is in You > Controls.
+- The room pill that listed the other pages is gone. Its list is the Apps tab (`apps/fm-daw/src/menu-apps.ts`), the same on every page, and each link still carries the room you came from.
+- A page adds its own tools with `shell.menu.section(title)`; the first tab shows once there is one. `test/lobby-journey.test.ts` opens the menu at a phone's and a laptop's size.
+
+</details>
+
 ### The studio room shows one thing at a time; the logo holds the menus
 
-In the studio room, walking around shows only the Qollab logo at the top left, the faces of who is here and your You chip at the top right, and one prompt at the bottom ("E or click: sit at the bass synth"). Press the logo to open one panel with everything else: this room's tools first (Add, Sources, Mixer, Decks, Mic, Guitar), then Keep that and Record, then the apps as candy bars under Open an app (each one leaves the room for its own page), the room switch, the Green Room and search, then Sound, Settings and Keys. Esc or a click on the room closes it. Sit at an instrument and a small dock comes up at the bottom with the instrument's name, your mic and guitar, the instrument's own button and Keep that / Record. Stand up and it goes.
+In the studio room, walking around shows only the Qollab logo at the top left, the faces of who is here and your You chip at the top right, and one prompt at the bottom ("E or click: sit at the bass synth"). Press the logo to open one panel with everything else, in two tabs. **Studio** has this room's tools (Add, Sources, Mixer, Decks, Mic, Guitar), then Keep that and Record. **Apps** has the other apps and places. The Green Room, Search and Keys stay along the bottom. Esc or a click on the room closes it. Sit at an instrument and a small dock comes up at the bottom with the instrument's name, your mic and guitar, the instrument's own button and Keep that / Record. Stand up and it goes.
 
 <details><summary>More</summary>
 
 - The room clock is hidden until the last 15 minutes, then shows at the top in clay. The key hints show on your first visit only; after that they are behind `?`. A status line fades 4 seconds after it changes. The account is in You > Character, sign-out too, so your name shows once.
 - The candy bar is one shared card (`apps/fm-daw/src/candy-bar.ts`): the app's name, its rune and three dots in its colour, what it does, a mini picture, and a graphite to clay or pine teal wipe that slides on hover.
-- The logo menu is `mountShell({ menu })` in `src/shell.ts`; other pages keep their bar. `src/studio/curate.ts` moves the room's own buttons into the menu and the dock. `qjam.screen()` reads it; `test/studio-screen.test.ts` walks, opens the menu, sits and stands at a phone's, a tablet's and a laptop's size.
+- The logo menu is in `src/shell.ts`; `mountShell({ menu })` also folds the page's search, tools and sound into it. `src/studio/curate.ts` moves the room's own buttons into the menu and the dock. `qjam.screen()` reads it; `test/studio-screen.test.ts` walks, opens the menu, sits and stands at a phone's, a tablet's and a laptop's size.
 
 </details>
 
