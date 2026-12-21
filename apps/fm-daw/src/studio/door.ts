@@ -26,6 +26,7 @@ export function turnedAway(full: Full | undefined, signedIn: boolean, n?: number
   if (full === "blocked") return "You can't come in to this room.";
   if (full === "over") return "This event's four hours are up.";
   if (full === "busy") return "Whoever made this room has another event open, and it's one at a time. Try again when that one is done.";
+  if (full === "early") return n ? `The doors open to you in ${n < 60 ? `${n} minute${n === 1 ? "" : "s"}` : n < 2880 ? `about ${Math.round(n / 60)} hour${Math.round(n / 60) === 1 ? "" : "s"}` : `${Math.round(n / 1440)} days`}.${who}` : `The host hasn't opened this room yet. Try again soon.${signedIn ? "" : " If you're the host, sign in with eqosys to open it."}`;
   if (full === "unchecked") return "This room couldn't check the event's guest list just now. Try again in a minute.";
   return null;
 }

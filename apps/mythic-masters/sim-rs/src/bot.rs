@@ -3,8 +3,8 @@
 use crate::data::{Archetype, Slot};
 use crate::dmath::{atan2, cos, hypot, max, min, or1, sin};
 use crate::sim::{
-    covers, foe_of, frames, head, held, sweep, swing_phase, through, under, warning, Area, Fighter, Input, Key, Match, Phase, State, ARENA_RADIUS, COST, DIVE_REACH,
-    DIVE_TUCK, HZ, IDLE, ORBIT_FREE, ROUND_TICKS, TAKEOFF,
+    arm, covers, foe_of, frames, head, held, poise, sweep, swing_of, swing_phase, through, under, warning, Area, Fighter, Input, Key, Match, Phase, Poise, State, ARENA_RADIUS, COST, DIVE_REACH,
+    DIVE_TUCK, HZ, IDLE, ORBIT_FREE, PERFECT_GUARD, RISE, ROUND_TICKS, TAKEOFF,
 };
 
 const RING: f64 = 0.8;
@@ -20,6 +20,17 @@ fn sidestep(a: Archetype) -> f64 {
     }
 }
 const PUNISH: f64 = 60.0;
+/// bot.ts BEAT: the chance each tick, late in a wind-up, of (dodging, guarding) it right on time.
+fn beat(a: Archetype) -> (f64, f64) {
+    match a {
+        Archetype::Skirmisher => (0.12, 0.02),
+        Archetype::Flyer => (0.1, 0.02),
+        Archetype::Bruiser => (0.08, 0.05),
+        Archetype::Tank => (0.03, 0.16),
+    }
+}
+/// bot.ts HOLD.beat.
+const HOLD_BEAT: f64 = 14.0;
 const RUN_TICKS: f64 = 40.0;
 const REEL_STUN: f64 = 24.0;
 const REEL_TICKS: f64 = 30.0;
@@ -175,6 +186,16 @@ impl Bot {
                 }
             }
         }
+        // A strong swing: held to break a guard, or a beat to bait a jab into the armour (bot.ts).
+        if me.state == State::Attack && swing_phase(me, Some(o)).is_some() {
+            if let Some(a) = me.act.as_ref().filter(|a| a.key == Some(Key::Heavy)) {
+                let gap = hypot(o.pos.x - me.pos.x, o.pos.z - me.pos.z);
+                let near = gap < sweep(me, o, Slot::Heavy).0;
+                let mut i = IDLE;
+                i.heavy = near && o.open == 0.0 && (o.state == State::Guard || (o.state == State::Free && me.b.armour > 0.45 && a.hold < HOLD_BEAT));
+                return i;
+            }
+        }
         // Follow-through (bot.ts): our blow landed, so walk on round the target through its recovery.
         if through(me) && me.c.archetype != Archetype::Skirmisher {
             let dx = o.pos.x - me.pos.x;
@@ -201,7 +222,7 @@ impl Bot {
         let dz = o.pos.z - me.pos.z;
         let d = or1(hypot(dx, dz));
         let above = o.pos.y - me.pos.y;
-        let reach = me.b.radius + o.b.radius + 1.0;
+        let reach = arm(me, o, Slot::Light) + 0.3;
         let facing = (dx * cos(me.yaw) + dz * sin(me.yaw)) / d > 0.6;
         let in_reach = |slot: Slot| me.mv(slot).delivery.reach() + me.b.radius + o.b.radius;
 
@@ -267,7 +288,7 @@ impl Bot {
             return c.i;
         }
         if o_dive && me.on_ground && d < reach + 4.0 && c.bot.rnd.float() < 0.5 {
-            if frames(me.mv(Slot::Launcher), false).startup <= DIVE_TUCK + 6.0 || me.exhausted {
+            if frames(me.mv(Slot::Launcher), false, me.b.pace).startup <= DIVE_TUCK + 6.0 || me.exhausted {
                 c.i.up = true;
                 c.press(me, Key::Heavy);
                 return c.i;
@@ -276,14 +297,45 @@ impl Bot {
             return c.i;
         }
 
-        if above > 1.2 && above < 4.5 && d < reach + 1.0 && c.bot.rnd.float() < 0.5 {
+        if above > 1.2 && above < me.b.height + RISE - 0.2 && d < reach + 1.0 && c.bot.rnd.float() < 0.5 {
             c.i.up = true;
             c.press(me, Key::Heavy);
             return c.i;
         }
 
+        // On the beat (bot.ts BEAT): dodged in its last frames, or met with a guard raised just in time.
+        if let Some(a) = o.act.as_ref().filter(|a| o.state == State::Attack && !a.dive && !a.mv.ranged) {
+            let left = swing_of(&o.b, a).startup - o.t;
+            if left > 0.0 && left < me.b.dodge && me.on_ground && !me.exhausted && held(o) == 0.0 {
+                let s = sweep(o, me, a.mv.slot);
+                let due = d < s.0 + 0.2 && (-dx * cos(o.yaw) - dz * sin(o.yaw)) / d > s.1;
+                if due && me.state == State::Guard {
+                    c.i.guard = true;
+                    return c.i;
+                }
+                if due && left < PERFECT_GUARD && facing && c.bot.rnd.float() < beat(me.c.archetype).1 {
+                    c.i.guard = true;
+                    let mut h = IDLE;
+                    h.guard = true;
+                    c.bot.hold = h;
+                    c.bot.hold_for = left + 2.0;
+                    return c.i;
+                }
+                if due && me.stamina >= me.b.dash_cost && c.bot.rnd.float() < beat(me.c.archetype).0 {
+                    let k = if -dx * -sin(o.yaw) + -dz * cos(o.yaw) >= 0.0 { 1.0 } else { -1.0 };
+                    c.i.mx = -sin(o.yaw) * k;
+                    c.i.mz = cos(o.yaw) * k;
+                    c.press(me, Key::Dash);
+                    if c.i.dash {
+                        c.bot.punish = PUNISH;
+                        return c.i;
+                    }
+                }
+            }
+        }
+
         if swing_phase(o, Some(me)) == Some(Phase::Locked)
-            && o.act.as_ref().is_some_and(|a| o.t < frames(&a.mv, a.tired).startup)
+            && o.act.as_ref().is_some_and(|a| o.t < swing_of(&o.b, a).startup)
             && me.on_ground
             && !me.exhausted
             && me.stamina >= me.b.dash_cost
@@ -308,7 +360,7 @@ impl Bot {
             c.bot.punish -= 1.0;
             let left = match o.act.as_ref() {
                 Some(a) if o.state == State::Attack => {
-                    let fr = frames(&a.mv, a.tired);
+                    let fr = swing_of(&o.b, a);
                     if o.t >= fr.startup + fr.active {
                         fr.startup + fr.active + fr.recovery - o.t
                     } else {
@@ -317,6 +369,7 @@ impl Bot {
                 }
                 _ => 0.0,
             };
+            let left = max(o.open, left);
             if left > 0.0 && me.on_ground {
                 c.i.mx = dx / d;
                 c.i.mz = dz / d;
@@ -324,7 +377,7 @@ impl Bot {
                     c.i.mx = 0.0;
                     c.i.mz = 0.0;
                     c.bot.punish = 0.0;
-                    let k = if frames(me.mv(Slot::Heavy), false).startup < left {
+                    let k = if frames(me.mv(Slot::Heavy), false, me.b.pace).startup < left {
                         Key::Heavy
                     } else {
                         Key::Light
@@ -340,6 +393,24 @@ impl Bot {
                 }
                 return c.i;
             }
+        }
+
+        // Thrown wide open by our guard: the same opening.
+        if o.open > 6.0 && c.bot.punish == 0.0 && d < reach + 4.0 {
+            c.bot.punish = o.open;
+        }
+        // The circle (bot.ts): a strong swing held out of our reach is planted against jabs, not against anything thrown.
+        if o.act.as_ref().is_some_and(|a| a.key == Some(Key::Heavy))
+            && held(o) > 4.0
+            && d > reach + 0.5
+            && d < in_reach(Slot::Special)
+            && facing
+            && me.on_ground
+            && me.energy >= COST[Slot::Special as usize]
+            && c.bot.rnd.float() < 0.2
+        {
+            c.press(me, Key::Special);
+            return c.i;
         }
 
         let w = (0..m.f.len())
@@ -424,7 +495,7 @@ impl Bot {
                 let open = behind
                     || o.state == State::Stun
                     || held(o) > 0.0
-                    || (o.state == State::Attack && o.act.as_ref().is_some_and(|a| o.t > frames(&a.mv, false).startup + 2.0));
+                    || (o.state == State::Attack && o.act.as_ref().is_some_and(|a| poise(o) == Some(Poise::Open) || o.t > swing_of(&o.b, a).startup + 2.0));
                 let orbit = c.bot.orbit;
                 if !behind && d < reach + 3.0 && me.stamina > me.b.dash_cost * 3.0 && c.bot.rnd.float() < 0.05 {
                     c.i.mx = (-dz / d) * orbit + (dx / d) * 0.4;
@@ -488,7 +559,12 @@ impl Bot {
                     c.press(me, Key::Special);
                     return c.i;
                 }
-                if d > 7.0 && d < in_reach(Slot::Special) && me.energy >= COST[Slot::Special as usize] && c.bot.rnd.float() < 0.04 {
+                let caster = me.c.focus() > me.c.might(); // it hurts more from range than up close, so it throws more
+                if d > (if caster { 4.5 } else { 7.0 })
+                    && d < in_reach(Slot::Special)
+                    && me.energy >= COST[Slot::Special as usize]
+                    && c.bot.rnd.float() < (if caster { 0.12 } else { 0.04 })
+                {
                     c.i.mx = 0.0;
                     c.i.mz = 0.0;
                     c.press(me, Key::Special);
@@ -521,7 +597,7 @@ impl Bot {
                 } else if me.flying {
                     c.i.down = true;
                 }
-                let busy = o.state == State::Attack && o.act.as_ref().is_some_and(|a| o.t < frames(&a.mv, false).startup);
+                let busy = o.state == State::Attack && o.act.as_ref().is_some_and(|a| o.t < swing_of(&o.b, a).startup);
                 if me.flying && -above > 2.0 && d > 1.5 && d < 3.0 + -above && !busy && c.bot.rnd.float() < 0.2 {
                     c.i.mx = dx / d;
                     c.i.mz = dz / d;
@@ -554,10 +630,12 @@ impl Bot {
                 c.i
             }
             _ => {
-                let fr = o.act.as_ref().map(|a| frames(&a.mv, false));
+                let fr = o.act.as_ref().map(|a| swing_of(&o.b, a));
                 let wind = o.state == State::Attack && fr.as_ref().is_some_and(|fr| o.t < fr.startup);
                 let recovering = o.state == State::Attack && fr.as_ref().is_some_and(|fr| o.t >= fr.startup + fr.active);
-                let open = recovering || o.state == State::Stun || held(o) > 0.0;
+                // A wind-up a jab stops is an opening; a planted one is not (sim.ts poise).
+                let jab = wind && poise(o) == Some(Poise::Open) && fr.as_ref().is_some_and(|fr| fr.startup - o.t > 9.0);
+                let open = recovering || o.state == State::Stun || jab;
                 let winding = wind && o.act.as_ref().is_some_and(|a| a.mv.power >= 60.0 && !a.mv.ranged) && !o.b.flight;
                 if me.c.archetype == Archetype::Tank && winding && d < reach + 1.5 && facing && !me.exhausted {
                     c.i.guard = true;
@@ -621,7 +699,10 @@ impl Bot {
                     }
                     c.bot.rest = COMMIT_REST + (c.bot.rnd.float() * COMMIT_REST).floor();
                     c.bot.commit = 0.0;
-                    let k = if c.i.up || open || c.bot.rnd.float() < 0.5 { Key::Heavy } else { Key::Light };
+                    if jab {
+                        c.i.up = false;
+                    }
+                    let k = if !jab && (c.i.up || open || c.bot.rnd.float() < 0.5) { Key::Heavy } else { Key::Light };
                     c.press(me, k);
                     return c.i;
                 }

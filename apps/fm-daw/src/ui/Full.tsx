@@ -23,7 +23,7 @@ function SignupCard(props: CardProps) {
   return (
     <div className="gate" role="dialog" aria-modal="true" aria-labelledby="full-title">
       <div className="gate-card">
-        <h2 id="full-title">{props.why === "time" ? "This sesh's time is up" : props.why === "day" ? "Today's seshes are used" : props.why === "room" ? "This sesh is full" : props.why === "closed" ? "This sesh is closed" : props.why === "blocked" ? "You can't come in here" : props.why === "over" ? "This event is over" : props.why === "busy" ? "Their other event is open" : "Every room is taken"}</h2>
+        <h2 id="full-title">{props.why === "time" ? "This sesh's time is up" : props.why === "day" ? "Today's seshes are used" : props.why === "room" ? "This sesh is full" : props.why === "closed" ? "This sesh is closed" : props.why === "blocked" ? "You can't come in here" : props.why === "over" ? "This event is over" : props.why === "busy" ? "Their other event is open" : props.why === "early" ? "The doors aren't open yet" : "Every room is taken"}</h2>
         <p>{props.why === "time" || props.why === "day"
           ? "A shared sesh runs for a set time, a few a day. The groove is kept: play on alone (saved here), or try again for another."
           : props.why === "room"
@@ -34,10 +34,12 @@ function SignupCard(props: CardProps) {
             ? "Its four hours are up. Play on alone (saved here), or start your own sesh."
           : props.why === "busy"
             ? "Whoever made this room has another event open, and it's one at a time."
+          : props.why === "early"
+            ? "The host opens this room, and each pass gets in at its own time. Try again nearer the start."
           : props.why === "blocked"
             ? "Someone who runs this sesh's guest list blocked you. Play on alone (saved here), or start your own sesh."
             : "FM DAW keeps a few rooms open at once while it grows. Leave your email and you're on the list for more."}</p>
-        {props.why === "closed" || props.why === "blocked" || props.why === "over" || props.why === "busy" || props.why === "time" || props.why === "day" ? null : state.place
+        {props.why === "closed" || props.why === "blocked" || props.why === "over" || props.why === "busy" || props.why === "early" || props.why === "time" || props.why === "day" ? null : state.place
           ? <p role="status">You're on the list, number {state.place}.</p>
           : <form className="signup" onSubmit={signUp}>
               <input type="email" required placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.currentTarget.value)} aria-label="Email" />

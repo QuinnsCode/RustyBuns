@@ -13,7 +13,7 @@ import { check, field, num, obj, opt, raw, rec, str } from "@rustybuns/util/guar
 import type { ParamChange, PluginChoice, PluginEvent, PluginParam, TrackPlugin } from "../plugin-track.ts";
 import { speakers } from "../sound-card.ts";
 
-/** The modules FM DAW carries itself: no site to trust, and there with no network. `effect`: one for a track's Insert. */
+/** The modules FM DAW carries itself: no site to trust, and there with no network. `effect`: one for a track's stack. */
 export const BUILT_IN: Record<string, { name: string; effect?: boolean; load: () => Promise<unknown> }> = {
   "builtin:tone": { name: "Test Tone (web)", load: () => import("../wam/tone.ts") },
   // recorded piano notes, streamed from /samples/ (#7998)
@@ -21,7 +21,7 @@ export const BUILT_IN: Record<string, { name: string; effect?: boolean; load: ()
   "builtin:gain": { name: "Gain (web)", effect: true, load: () => import("../wam/gain.ts") },
 };
 const builtIns = (effect: boolean): PluginChoice[] => Object.entries(BUILT_IN).filter(([, b]) => !!b.effect === effect).map(([path, b]) => ({ path, index: 0, name: b.name, vendor: "FM DAW", web: true }));
-/** The instruments for a track's Plays menu, and the effects for its Insert menu. */
+/** The instruments for a track's Plays menu, and the effects for its stack. */
 export const WEB_CHOICES = builtIns(false), WEB_EFFECTS = builtIns(true);
 
 /** A slider as a WAM describes it (WamParameterInfo, the fields a desk shows). */
@@ -94,8 +94,6 @@ export interface RackDeps {
    * before the fader, to track `track`'s own tap, so the sesh can hear it (src/studio/plugin-line.ts).
    */
   fader(node: WamNode, track: number): Fader;
-  /** An effect rack's: `node` between track `track`'s own sound out of the engine and the engine's second input. */
-  insert?(node: WamNode, track: number): Fader;
   /** Puts a plugin's own panel on the page under `title`; `closed` runs when the player shuts it. */
   show?(el: Element, title: string, closed: () => void): void;
   store?: Pick<Storage, "getItem" | "setItem">;
@@ -119,7 +117,7 @@ export interface OfflineRig {
 /** How often a plugin's own panel, while open, says which knobs were turned in it. */
 const PANEL_POLL_MS = 400;
 
-interface Slot { node: WamNode; inst: WamInstance; gain: Fader; names: Map<number, string>; params: PluginParam[]; gui?: Element }
+interface Slot { node: WamNode; inst: WamInstance; /** Its track's fader (an instrument's). */ gain?: Fader; names: Map<number, string>; params: PluginParam[]; gui?: Element }
 
 /** What a module's descriptor says it is: an instrument (plays notes), an effect (sound in, sound out), or it doesn't say. */
 const Descriptor = obj({ isInstrument: opt(raw), hasAudioInput: opt(raw) });
@@ -131,7 +129,7 @@ function kindOf(inst: WamInstance): "instrument" | "effect" | null {
 
 export class WamRack {
   private slots = new Map<number, Slot>();
-  /** `kind`: what this rack holds, a track's instrument (Plays) or the effect on its sound (Insert). */
+  /** `kind`: what this rack holds, the tracks' instruments (Plays, a slot a track) or the effects in their stacks (a slot each, joined by src/ui/stack-pump.ts). */
   constructor(private d: RackDeps, private kind: "instrument" | "effect" = "instrument") {}
 
   /** This player says `site` may run plugins in this page, from now on. */
@@ -159,10 +157,9 @@ export class WamRack {
       const is = kindOf(inst);
       if (is && is !== this.kind) {
         try { node.destroy(); } catch { /* gone either way */ }
-        return { error: is === "instrument" ? `${plug.name} is an instrument: it plays notes, so it goes under Plays` : `${plug.name} is an effect: it goes in a track's Insert` };
+        return { error: is === "instrument" ? `${plug.name} is an instrument: it plays notes, so it goes under Plays` : `${plug.name} is an effect: it goes in a track's stack` };
       }
-      const gain = this.kind === "effect" ? this.d.insert?.(node, t) : this.d.fader(node, t);
-      if (!gain) { try { node.destroy(); } catch { /* gone either way */ } return { error: "this page can't put an effect on a track" }; }
+      const gain = this.kind === "effect" ? undefined : this.d.fader(node, t);
       this.slots.set(t, { node, inst, gain, names, params });
       return { params: params.map((q) => ({ ...q })), editor: typeof inst.createGui === "function" && !!this.d.show };
     } catch (e) {
@@ -265,7 +262,7 @@ export class WamRack {
   /** The track's fader (0 when it's muted), moved without a click. */
   level(t: number, g: number) {
     const s = this.slots.get(t);
-    if (s) s.gain.gain.setTargetAtTime(g, this.d.now(), 0.01);
+    s?.gain?.gain.setTargetAtTime(g, this.d.now(), 0.01);
   }
 
   /** Shows the plugin's own panel; false when it has none. `moved` gets the sliders turned in it as they're turned, and once more when it's shut. */
@@ -302,8 +299,11 @@ export class WamRack {
     this.slots.delete(t);
     if (s.gui) { s.gui.remove(); s.inst.destroyGui?.(s.gui); }
     try { s.node.destroy(); } catch { /* a module that throws on the way out is still gone */ }
-    s.gain.disconnect();
+    s.gain?.disconnect();
   }
+
+  /** The sound node of the plugin in slot `t`, to join in a stack. */
+  node(t: number): unknown { return this.slots.get(t)?.node ?? null; }
 }
 
 /** A plugin's own panel in a small window over the desk, shut with its Close button. */
@@ -333,7 +333,7 @@ function wamHost(ctx: BaseAudioContext): Promise<string> {
 }
 
 /** What the page's rack plays into: src/ui/audio.ts's AudioOut, as the page hands it over. */
-export interface PageAudio { ctx: AudioContext; taps: AudioNode; fxIn: AudioNode[]; webIn: AudioNode[]; fxOut: AudioNode[]; web(t: number, fader: AudioNode | null): void; route(t: number, on: boolean): void }
+export interface PageAudio { ctx: AudioContext; taps: AudioNode; webIn: AudioNode[]; web(t: number, fader: AudioNode | null): void }
 
 /** A module rendered on an OfflineAudioContext of its own: the bounce's copy of a web plugin. */
 export function offlineRig(sampleRate: number, frames: number): OfflineRig {
@@ -362,10 +362,9 @@ export function offlineRig(sampleRate: number, frames: number): OfflineRig {
 /**
  * The page's rack: modules play into their track's `webIn` on `ctx`, each also into its track's channel of `taps` (one
  * per track), the WAM SDK's host half loaded when the first one starts. Before the audio is on (`audio` null) it can
- * only bounce. From `webIn` a module's sound goes through the track's effect, if any (`route`), then its fader (`web`),
- * then back into the engine, which pans and sends it as a bounce does (#5617). An `effect` rack's modules each take
- * their track's `fxIn` (its channel of the engine's second output, and its page plugin while it has an effect) and play
- * into its `fxOut` (#5551).
+ * only bounce. From `webIn` a module's sound goes through the track's stack, if any, then its fader (`web`),
+ * then back into the engine, which pans and sends it as a bounce does (#5617). An `effect` rack's modules are
+ * joined by the stacks (src/ui/stack-pump.ts).
  */
 export function pageRack(audio: () => PageAudio | null, kind: "instrument" | "effect" = "instrument"): WamRack {
   const on = () => { const a = audio(); if (!a) throw new Error("the audio isn't on"); return a; };
@@ -382,21 +381,6 @@ export function pageRack(audio: () => PageAudio | null, kind: "instrument" | "ef
       live.web(track, g);
       node.connect(taps, 0, track);
       return { gain: g.gain, disconnect: () => { live.web(track, null); g.disconnect(); try { node.disconnect?.(into); } catch { /* already off it */ } try { node.disconnect?.(taps); } catch { /* already off it */ } } };
-    },
-    insert: (node, track) => {
-      if (!(node instanceof AudioNode)) throw new Error("that module's node isn't on this page's audio");
-      const live = on(), fxIn = live.fxIn[track], fxOut = live.fxOut[track];
-      if (!fxIn || !fxOut) throw new Error("no such track");
-      // a mono effect comes back on both sides (fxOut is two); a stereo one as it is
-      const g = new GainNode(live.ctx, { gain: 1 });
-      // out of the engine and back into it is a loop, and the audio graph only plays a loop with a delay in it: one render quantum
-      const d = new DelayNode(live.ctx, { delayTime: 0, maxDelayTime: 0.01 });
-      fxIn.connect(d);
-      d.connect(node);
-      node.connect(g);
-      g.connect(fxOut);
-      live.route(track, true);
-      return { gain: g.gain, disconnect: () => { live.route(track, false); try { fxIn.disconnect(d); } catch { /* already off it */ } d.disconnect(); g.disconnect(); } };
     },
     offline: offlineRig,
     show: showPanel,

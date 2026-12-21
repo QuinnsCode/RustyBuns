@@ -2,6 +2,7 @@
   "next": {
     "keeper": "Beat or bind the {keeper} at {section}.",
     "mythic": "The {keeper} waits at {section}. Beat it, then bind it.",
+    "case": "The lair is empty until you know {missing}. Ask in the towns, and read the signs on the trail.",
     "heal": "Everyone you carry is flat. Sit at a lit campfire first.",
     "fill": "Your line-up has an empty slot. Bind a wild one to fill it.",
     "call": "Your line-up has an empty slot. Call the {name} up from my back pages at a campfire.",

@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { CASES, hear } from "../src/cases.ts";
 import { bind, clearSection, loadJourney, newJourney, sections, wound } from "../src/journey.ts";
 import { next, recap, usesOf } from "../src/next.ts";
 import { REGIONS } from "../src/regions.ts";
@@ -36,7 +37,11 @@ test("the trail's corners: a flat line-up, the mythic, the gorge that wants a fl
   expect(next(j).kind).toBe("heal");
   for (const m of j.party) wound(m, 1);
   for (let k = 0; k < 11; k++) clearSection(j, 1, k);
-  expect(next(j)).toMatchObject({ kind: "mythic", k: 11 });
+  // the lair is empty until its case is solved (#8224): the case comes first, then the mythic
+  expect(next(j)).toMatchObject({ kind: "case", n: 1, k: 11 });
+  expect(next(j).line).toContain("what it is, when it walks and where it sleeps");
+  for (const c of CASES.get(1)!.clues) hear(j, 1, c.id);
+  expect(next(j)).toMatchObject({ kind: "mythic", n: 1, k: 11 });
   clearSection(j, 1, 11);
   // the Devil got away: the next region's gorge needs a flier, or the third along the road opens first
   const n = next(j);
