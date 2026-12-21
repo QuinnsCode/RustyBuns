@@ -3,15 +3,17 @@
 // one, and GET, PUT and DELETE /q/events/<id> read, change and delete it. Its owner and its crew (roles on its guest list with
 // `edit`) change it; only the owner deletes it. The public page, RSVPs, tickets and the door are on the same row
 // (rsvp.ts, ../event-pages.ts).
-import { draftOf, EVENT_ROLES, EventDoor, EventDraft, EventList, EventMade, EVENTS_OWNED, EventEdit, NewEvent, type Event } from "@rustybuns/util/events";
-import { check } from "@rustybuns/util/guard";
-import { can, guestList, GuestList, isIn } from "@rustybuns/util/guests";
+import { channelsFor, draftOf, EVENT_ROLES, EventDoor, EventDraft, EventList, EventMade, EVENTS_OWNED, EventEdit, NewEvent, opensFor, withEventRoles, type Event } from "@rustybuns/util/events";
+import { check, obj, str } from "@rustybuns/util/guard";
+import { can, guestList, GuestList, isIn, rankOf } from "@rustybuns/util/guests";
 import { studioGame } from "../apps.ts";
 import { bearerOf, cors, tokenOf } from "../door.ts";
 import { json, type Env } from "../env.ts";
+import { invite } from "./rsvp.ts";
 
 /** The paths this file answers. */
-export const isEvents = (pathname: string) => /^\/q\/events(?:\/[\w-]{1,40}(?:\/door)?)?$/.test(pathname);
+export const isEvents = (pathname: string) => /^\/q\/events(?:\/[\w-]{1,40}(?:\/(?:door|invite))?)?$/.test(pathname);
+const INVITE = /^\/q\/events\/([\w-]{1,40})\/invite$/, Asked = obj({ role: str(24) });
 const DOOR = /^\/q\/events\/([\w-]{1,40})\/door$/;
 
 export type Row = { id: string; body: string; guests: string; at: number; edited: number };
@@ -71,9 +73,11 @@ export async function deleteEvent(conf: Env, id: string): Promise<void> {
 
 /** The list as `me` may read it. Anyone may RSVP their way onto it, so a plain guest sees only their own line: never the
  *  other guests, and never an invite code (a crew one would put them on the door). Those who `revoke` run the whole list,
- *  those who `edit` see who is on it, and everyone else sees only the invites they made. */
+ *  but for the invites that hand out their own rank or higher; those who `edit` see who is on it, and everyone else sees
+ *  only the invites they made. */
 function seenBy(l: GuestList, me: string): GuestList {
-  if (can(l, me, "revoke")) return l;
+  const rank = rankOf(l, me), rankIs = (role: string) => l.roles.find((r) => r.id === role)?.rank ?? 0;
+  if (can(l, me, "revoke")) return { ...l, invites: l.invites.filter((i) => i.by === me || rankIs(i.role) < rank), ...(me === l.owner ? {} : { log: [] }) };
   const mine = l.guests[me];
   return { ...l, guests: can(l, me, "edit") ? l.guests : mine ? { [me]: mine } : {}, invites: l.invites.filter((i) => i.by === me), blocked: {}, log: [] };
 }
@@ -81,7 +85,7 @@ function seenBy(l: GuestList, me: string): GuestList {
 /** A kept row as an event, or null if it no longer reads as one (so nothing half-read ever reaches a page). */
 export function toEvent(r: Row): Event | null {
   const draft = check(EventDraft, JSON.parse(r.body)), guests = check(GuestList, JSON.parse(r.guests));
-  return draft && guests ? { id: r.id, ...draft, guests, at: r.at, edited: r.edited } : null;
+  return draft && guests ? { id: r.id, ...draft, guests: withEventRoles(guests), at: r.at, edited: r.edited } : null;
 }
 
 /** An event's door (#6428): who it lets in and whether that's the caller, for a guest who isn't on its list and so can't
@@ -94,7 +98,9 @@ async function eventDoor(req: Request, conf: Env, id: string, head: Record<strin
   const me = t?.who.id;
   const ok = e.who.access === "anyone" ? !(me && e.guests.blocked[me]) : !!me && isIn(await listWith(conf, e, me), me);
   const role = !ok || !me ? undefined : e.guests.owner === me ? "owner" : e.guests.guests[me]?.role;
-  return json({ access: e.who.access, in: ok, ...(role ? { role } : {}) } satisfies EventDoor, 200, { ...head, "cache-control": "private, no-store" });
+  // when their level walks into its room, and the channels it plays there; signed out they are a guest
+  const level = role ?? "guest", opens = ok ? opensFor(level, e.when) : undefined, channels = ok ? channelsFor(level, e.sound) : undefined;
+  return json({ access: e.who.access, in: ok, ...(role ? { role } : {}), ...(opens === undefined ? {} : { opens }), ...(channels ? { channels } : {}) } satisfies EventDoor, 200, { ...head, "cache-control": "private, no-store" });
 }
 
 export async function events(req: Request, conf: Env): Promise<Response> {
@@ -117,16 +123,22 @@ export async function events(req: Request, conf: Env): Promise<Response> {
     return "error" in e ? json({ error: e.error }, e.status, head) : made(e);
   }
 
-  const id = pathname.slice("/q/events/".length);
+  const inviting = INVITE.exec(pathname)?.[1], id = inviting ?? pathname.slice("/q/events/".length);
   const e = (await eventRow(conf, id))?.event;
   // Someone not on it hears the same as for an event that isn't there.
   const mine = e && await listWith(conf, e, me);
   if (!e || !mine || !isIn(mine, me)) return json({ error: "no event of yours has that id" }, 404, head);
+  if (inviting) {
+    const role = req.method === "POST" ? check(Asked, await req.json().catch(() => null))?.role : undefined;
+    if (!role) return json({ error: "POST { role } for an invite link's code" }, 400, head);
+    const got = await invite(conf, id, me, role);
+    return "code" in got ? json(got, 200, { ...head, "cache-control": "private, no-store" }) : json({ error: "you can't hand out that pass" }, 403, head);
+  }
   if (req.method === "GET") return made({ ...e, guests: seenBy(mine, me) });
   if (req.method === "PUT") {
     if (!can(e.guests, me, "edit")) return json({ error: "your role on this event can't change it" }, 403, head);
     const next = await editEvent(conf, e, await req.json().catch(() => null));
-    return next ? made({ ...next, guests: seenBy(next.guests, me) }) : json({ error: "send any of kind, name, line, when, where, who, there" }, 400, head);
+    return next ? made({ ...next, guests: seenBy(next.guests, me) }) : json({ error: "send any of kind, name, line, when, where, who, there, sound" }, 400, head);
   }
   if (req.method === "DELETE") {
     if (e.guests.owner !== me) return json({ error: "only its owner deletes an event" }, 403, head);

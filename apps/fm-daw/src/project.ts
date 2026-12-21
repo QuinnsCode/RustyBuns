@@ -510,10 +510,11 @@ const FLOOR = oneOf(["free", "held", "closed"]);
  * closed it, the sesh is private and the code was missing or wrong, this address got it wrong too often lately, or the
  * room is an event's and the event lets in only those who RSVPed or were invited (`unchecked`: its list couldn't be read, #6428),
  * its four hours are up (`over`), or its maker has another event open (`busy`, #6554).
+ * `early`: an event's night whose host hasn't opened the room, or whose doors aren't open to this level yet (`n`: minutes to go).
  * Online a room has a tier (src/tiers.ts): `time` is its time running out, `day` a guest's address with a room open or
  * today's rooms used, and `room` and `time` bring the cap they met as `n` (seats, hours).
  */
-export const FULL = ["room", "rooms", "closed", "code", "tries", "blocked", "rsvp", "invite", "unchecked", "over", "busy", "time", "day"] as const;
+export const FULL = ["room", "rooms", "closed", "code", "tries", "blocked", "rsvp", "invite", "unchecked", "over", "busy", "early", "time", "day"] as const;
 export type Full = (typeof FULL)[number];
 /** A private sesh's code: what the maker types and every joiner types after. */
 export const CODE = str(32, { min: 4 });

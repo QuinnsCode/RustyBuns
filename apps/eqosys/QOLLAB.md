@@ -320,9 +320,13 @@ picks an event up for the stage and the sound, and Qollab keeps only the link to
   (`kindDefaults`: a wedding is invite only and asks about plus-ones, food and a song); every part can be changed.
 - **Where it lives:** one D1 row an event (`events`, its draft and its guest list as JSON read back through their guards),
   no Durable Object: nothing about it is live. `edited` moves forward on every change, so a calendar file can follow it.
-- **The crew:** roles on the event's guest list (`@rustybuns/util/guests`, `EVENT_ROLES`: promoter, crew, artist, guest).
+- **The crew:** roles on the event's guest list (`@rustybuns/util/guests`, `EVENT_ROLES`: promoter, security, crew, artist, vip, guest).
   The owner is all of them; a role with `edit` changes the event; only the owner deletes it.
-  `GET /q/events/<id>/door` says who the event lets in and the caller's own role, which its studio turns into grants (#6554).
+  `GET /q/events/<id>/door` says who the event lets in and the caller's own role, which its studio turns into grants (#6554), with
+  when that level may walk in (`opensFor`) and the channels it plays (`channelsFor`, from the event's `sound`).
+  `POST /q/events/<id>/invite` with `{ role }` answers an invite link's code for a role below the caller's.
+  `where.room` is the online room: the event's page shows those it lets in a Walk in button and their own night
+  (`RUN_SHEET`: before, during, after), only for a Qollab Studio link.
 - **Routes:** `GET /q/events` lists yours (soonest first, undated last), `POST` makes one from `{ kind, name }` and any parts,
   `GET`, `PUT` (the parts sent replace those parts whole) and `DELETE /q/events/<id>`. Someone not on its list hears 404.
   Up to 50 events an account. `events()` in the same module is a page's side. Deleting the account deletes its events.

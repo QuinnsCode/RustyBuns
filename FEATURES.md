@@ -1976,6 +1976,20 @@ The next tab, **News**, has Qollab Studio news and your feed: every app, back to
 
 </details>
 
+### Host a night: answer When, Who and What on a gig poster
+
+In the Green Room, open **Event**. A poster fills in as you tap: **When** (now, tonight, Friday), **Who** (anyone, RSVP or invite only) and **What** (only artists play, a VIP jam, or everyone). Two taps make the night and open its room. Each level has its own pass to send: promoter, security, crew, artist, VIP and guest.
+
+<details><summary>More</summary>
+
+It works like a club. You open the room first. Those who work it walk in any time after, VIPs 30 minutes before the doors, guests when they open. Security can block people but can't touch the host. **What** is a desk with a fader for each instrument: slide it up and VIPs, then everyone, can play it. **Dial it in** has exact times, doors, the acts in order with their set times, and a fader for each drum. **How the night goes for** tells each level what they do before, during and after, and the event's page tells each person their own.
+
+- Changes save by themselves after the night is made. **Run it again** copies a finished one to next week.
+- The room stays open four hours from the first person let in, soundcheck included.
+- The plan is `apps/fm-daw/src/event-plan.ts`; the levels and their run sheet are in `packages/util/src/events.ts`.
+
+</details>
+
 ### Add anything to a studio room, as 3D gear or as its app on a screen
 
 In a studio room, press the logo, then **Add**, or type "add" in Cmd+K. The panel lists everything you can put in the room: a drum machine, sampler, keys, bass synth, drum kit, decks, speaker stack, guitar amp and pedals, synth wall, mixing desk, monitors, mic, cameras and lights, screens for QDAW, Q Amps, QDJs and the Event Planner, and a video screen or wall. Press the thing (or **3D** or **App** when it comes both ways) and it stands on the floor in front of you, facing you. A screen opens that app's full page when you click or tap it. Everyone in the room sees what you add, and it stays with the room. Take something away with its bin under **In this room**. Everything is open to everyone for now.

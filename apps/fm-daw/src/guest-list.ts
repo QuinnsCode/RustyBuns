@@ -4,7 +4,7 @@
 // is the list it fans out and its answer to the asker. `mayHere` is who may do what with the list counted in.
 import type { Skin } from "@rustybuns/util/skin";
 import { bool, check, obj, oneOf, opt, str, type Of } from "@rustybuns/util/guard";
-import { can, GuestAct, GuestList, LIMITS, rankOf, type Role } from "@rustybuns/util/guests";
+import { can, GuestAct, GuestList, isIn, LIMITS, rankOf, type Role } from "@rustybuns/util/guests";
 import { CANS, may, type Can, type Grants } from "./grants.ts";
 import type { Floor } from "./project.ts";
 
@@ -13,6 +13,7 @@ export const STUDIO_PERMS: Record<Can, string> = { play: "Play", edit: "Edit gro
 
 export const STUDIO_ROLES: Role[] = [
   { id: "lead", name: "Co-lead", rank: 60, perms: ["play", "edit", "mix", "lights", "speak", "lead", "invite", "revoke", "block", "roles"] },
+  { id: "security", name: "Security", rank: 50, perms: ["speak", "revoke", "block"] },
   { id: "band", name: "Band", rank: 40, perms: ["play", "edit", "mix", "lights", "speak", "invite"] },
   { id: "player", name: "Player", rank: 20, perms: ["play", "speak"] },
   { id: "console", name: "Console", rank: 20, perms: ["mix", "speak"] },
@@ -44,6 +45,27 @@ const EVENT_CANS = new Map<string, Can[]>([["owner", [...CANS]], ["promoter", [.
 export function eventCans(role: string, floor: Floor): Can[] | null {
   const c = EVENT_CANS.get(role);
   return c && (floor !== "free" || c.includes("lead")) ? c : null;
+}
+
+/** An event's night has a room of its own, named for it: only the event's owner opens it, and nothing else can take the name. */
+export const nightRoom = (event: string) => `night-${event}`;
+export const nightOf = (room: string): string | null => /^night-([\w-]{1,40})$/.exec(room)?.[1] ?? null;
+
+/** How the room's list marks a line the event put there, so it comes off again when the event says so. */
+const BY_EVENT = "event";
+/** The room's list with this person on it as the event's security (they block there), or off it when the event no longer
+ *  says so. The same list back when nothing changes; a line the room's own leader made is never touched. */
+export function withSecurity(l: GuestList, who: string, name: string, role: string, now: number): GuestList {
+  const had = l.guests[who];
+  if (role !== "security") {
+    if (had?.via !== BY_EVENT) return l;
+    const { [who]: _, ...guests } = l.guests;
+    return { ...l, guests };
+  }
+  if (isIn(l, who) || l.blocked[who] || Object.keys(l.guests).length >= LIMITS.guests) return l;
+  const row = STUDIO_ROLES.find((r) => r.id === "security")!;
+  const roles = l.roles.some((r) => r.id === row.id) ? l.roles : [...l.roles, row].slice(0, LIMITS.roles).sort((a, b) => b.rank - a.rank);
+  return { ...l, roles, guests: { ...l.guests, [who]: { name, role: row.id, by: l.owner, at: now, via: BY_EVENT } } };
 }
 
 /** What someone on the list may do in the sesh: the owner leads, a guest gets their role's grants, anyone else none. */

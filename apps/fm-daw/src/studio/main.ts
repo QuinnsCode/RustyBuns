@@ -97,7 +97,7 @@ import { TouchControls, touchScreen } from "./touch.ts";
 import { RUN_PAD, runHeld, stickRuns } from "./walk.ts";
 import { facing, muteRoom, mutePeer, noMutes, sounds } from "./mute.ts";
 import { heard as heardAt, loadLevels, peerLevel, saveLevels, setPeer } from "./levels.ts";
-import { floorCans, isMuted, leaders, type Can, type GrantServer } from "../grants.ts";
+import { floorCans, isMuted, leaders, playTracks, type Can, type GrantServer } from "../grants.ts";
 import { mayHere } from "../guest-list.ts";
 import { BEAM_WORDS, HOUSE_LIGHTS, LEVEL_GAIN, LIGHT_LEVELS, type StageLights } from "./stage-lights.ts";
 import { bool, check, obj, oneOf, opt, str } from "@rustybuns/util/guard";
@@ -747,10 +747,12 @@ async function startAudio() {
 }
 /** Notes you hold now, by what holds them (a key, a MIDI note), so letting go turns off the right one. */
 const holding = new Map<string, { track: number; midi: number }>();
+/** Whether you may play this track: the whole seat, or a grant of just some (an event's VIP or guest channels). */
+const mayTrack = (track: number) => may(player).play || !!(rights.grants && rights.me && playTracks(rights.grants, rights.me)?.includes(track));
 function noteOn(by: string, n: { track: number; midi: number }, vel: number) {
   if (holding.has(by)) return;
   // the World passes on no note without a play grant, so a listen-only seat says so rather than going quiet
-  if (!may(player).play) return void say({ ok: false, why: rights.asked === "play" ? "Listen only: your hand is up, the leader answers Yes or No" : "Listen only: the leader hasn't let you play. H raises your hand" });
+  if (!mayTrack(n.track)) return void say({ ok: false, why: rights.asked === "play" ? "Listen only: your hand is up, the leader answers Yes or No" : "Listen only: the leader hasn't let you play. H raises your hand" });
   // the bass synth is mono: a new note takes over from the one you hold
   if (spotOf(jam, jam.me.seat)?.kind === "bass") for (const b of monoSteal(holding, n.track)) noteOff(b);
   holding.set(by, n);
@@ -2568,7 +2570,7 @@ function hint(): string {
   const s = spotOf(jam, jam.me.seat);
   if (s) {
     const n = keyNote(jam, project, "KeyA", octave);
-    if (!may(player).play) return `At ${s.label}, listen only: ${rights.asked === "play" ? "your hand is up" : "H raises your hand to play"}. Space stands up`;
+    if (!may(player).play && !(n && mayTrack(n.track))) return `At ${s.label}, listen only: ${rights.asked === "play" ? "your hand is up" : "H raises your hand to play"}. Space stands up`;
     if (s.kind === "drums") return `At ${s.label}: A S D F G H J K L are the drums. Tab opens the instrument's panel. Space stands up`;
     if (n) return `At ${s.label}, playing ${project.tracks[n.track].name}: A to ' are notes, Z / X octave (${octave >= 0 ? "+" : ""}${octave}), arrows bend, Q holds the view for the wheels, / the keys. Tab opens the instrument's panel. Space stands up`;
     return `At ${s.label}. Space stands up, V camera, P the groove`;
