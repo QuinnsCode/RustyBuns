@@ -1259,10 +1259,10 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
         dropLock(); hooks.arena(g);
         return;
       }
-      if (e.kind === "room") { const r = l.words.rooms[e.room]!; toast(`<span><b>${esc(r.name)}</b>${e.omen ? `<br>${esc(e.omen)}` : ""}</span>`, readMs(e.omen)); }
-      else if (e.kind === "loop" || e.kind === "shut") toast(`${icon(e.kind === "loop" ? "footprints" : "lock")}${esc(e.text)}`, readMs(e.text));
-      else if (e.kind === "hint") toast(`${icon("book-open")}${esc(e.text)}`, readMs(e.text));
-      else if (e.kind === "use") toast(`${icon(e.device.look === "sign" ? "binoculars" : "sparkle")}<span><b>${esc(l.words.devices[e.device.word]!.name)}</b><br>${esc(e.text)}</span>`, readMs(e.text));
+      if (e.kind === "room") { const r = l.words.rooms[e.room]!; toast(`<span><b>${esc(r.name)}</b>${e.omen ? `<br>${esc(e.omen)}` : ""}</span>`, lockReadMs(e.omen)); }
+      else if (e.kind === "loop" || e.kind === "shut") toast(`${icon(e.kind === "loop" ? "footprints" : "lock")}${esc(e.text)}`, lockReadMs(e.text));
+      else if (e.kind === "hint") toast(`${icon("book-open")}${esc(e.text)}`, lockReadMs(e.text));
+      else if (e.kind === "use") toast(`${icon(e.device.look === "sign" ? "binoculars" : "sparkle")}<span><b>${esc(l.words.devices[e.device.word]!.name)}</b><br>${esc(e.text)}</span>`, lockReadMs(e.text));
     }
     if (toastUntil && performance.now() > toastUntil) { toastEl.hidden = true; toastUntil = 0; }
     const y = s.room.stand(run.at), here = caveToWorld(s, run.at);
@@ -1271,7 +1271,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     underCam(here.x, s.y + y, here.z, dt);
   }
   /** How long a dungeon's line stays up: long enough to read it. */
-  const readMs = (line: string) => clamp(line.length * 60, 3500, 12_000);
+  const lockReadMs = (line: string) => clamp(line.length * 60, 3500, 12_000);
   // --- the boat to a pack's island (ferry.ts, isle-view.ts, #4405): a port town with a pier in the pack's port region.
   // Walk out along the pier to the boat and it takes you over (hooks.ferry plays the director's lines first): the continent is put
   // away and the island shown in its place, as a town's rooms are, and you land by its first fire. Its own slip takes
@@ -1747,7 +1747,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       // The first time in, everything is already where it stands; after that, a piece that opened rises.
       refresh(shownOnce); shownOnce = true; look(); drawWhere(); arrive(regionN(me.region));
       if (isle) onIsle(isle); // back from the island's lair: still on the island
-      if (opened) { opened = false; toast(`${icon("sparkle")} ${esc(PASSED)}`, readMs(PASSED)); }
+      if (opened) { opened = false; toast(`${icon("sparkle")} ${esc(PASSED)}`, lockReadMs(PASSED)); }
     },
     // A fight keeps you on the island (its view put away until show); the boat, travel or a reset take you off it.
     hide() { dropTown(); dropCave(); dropLodge(); dropLock(); if (isle) isle.view.group.visible = false; group.visible = false; hud.hidden = true; scene.environmentIntensity = ROOM; },
