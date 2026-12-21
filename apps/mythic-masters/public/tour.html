@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mythic Masters: last night's build</title>
+<style>
+:root{--ink:#f1e6cf;--dim:#b7a98a;--paper:#1c1712;--card:#2a221a;--line:#4a3c2b;--red:#c9452f;--gold:#e0b84a}
+*{box-sizing:border-box}body{margin:0;height:100dvh;display:grid;grid-template-columns:340px 1fr;background:#0c0a08;color:var(--ink);font:15px/1.45 ui-sans-serif,system-ui,sans-serif}
+aside{overflow:auto;padding:16px 14px;background:var(--paper);border-right:1px solid var(--line)}
+h1{font:600 22px/1.15 Georgia,serif;margin:0 0 4px}aside>p{margin:0 0 14px;color:var(--dim)}
+ol{list-style:none;margin:0;padding:0;display:grid;gap:8px}li{border:1px solid var(--line);border-radius:10px;background:var(--card)}
+li>button{all:unset;display:flex;gap:10px;align-items:baseline;width:100%;padding:10px 12px;cursor:pointer;box-sizing:border-box;border-radius:10px}
+li>button:focus-visible,.row button:focus-visible{outline:2px solid var(--gold)}li>button b{flex:1;font-weight:600}li>button small{color:var(--dim);white-space:nowrap}
+li.on{border-color:var(--gold)}.more{display:none;padding:0 12px 12px}li.on .more{display:block}.more p{margin:0 0 8px}.more .q{color:var(--gold)}
+.row{display:flex;gap:6px;margin:8px 0}.row button{flex:1;min-height:36px;border:1px solid var(--line);border-radius:8px;background:#1c1712;color:var(--ink);font:inherit;cursor:pointer}
+.row button[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:#1c1712}textarea{width:100%;min-height:52px;border:1px solid var(--line);border-radius:8px;background:#14100c;color:var(--ink);font:inherit;padding:8px}
+main{position:relative}iframe{width:100%;height:100%;border:0;display:block}#wait{position:absolute;inset:0;display:grid;place-items:center;background:#0c0a08;color:var(--dim);font:20px Georgia,serif}#wait[hidden]{display:none}
+#copy{width:100%;margin-top:14px;min-height:42px;border:0;border-radius:8px;background:var(--red);color:#fff;font:600 15px system-ui;cursor:pointer}
+@media(max-width:760px){body{grid-template-columns:1fr;grid-template-rows:42dvh 1fr}aside{border-right:0;border-bottom:1px solid var(--line)}}
+</style></head><body>
+<aside><h1>Last night's build</h1><p>Pick a stop. The game sets itself up beside it. Click in the game to play.</p><ol id="stops"></ol><button id="copy" type="button">Copy my answers</button></aside>
+<main><div id="wait">Pick a stop</div><iframe id="game" title="Mythic Masters" allow="autoplay; gamepad; fullscreen"></iframe></main>
+<script type="module">
+const W="/?world=1&a=hodag", z=(ms)=>new Promise(r=>setTimeout(r,ms));
+const fresh=async(mm)=>{mm.journey.begin(["hodag","squonk","agropelter"]);await z(300);quiet(mm)};
+const quiet=(mm)=>{mm.director.skip();mm.director.cut()};
+const clear={rain:0,snow:0,mist:0};
+const go=async(mm,n)=>{for(let i=1;i<n;i++)mm.world.beat(i);mm.world.travel(n);await z(2500);quiet(mm)};
+// the land loads at its own pace, so ask again until the titan has somewhere to come up
+const titan=async(mm,id,hour)=>{for(let i=0;i<12;i++){const s=mm.titans.stage(id);if(s){mm.world.teleport(s.x,s.z);mm.world.setWeather(clear);mm.world.setHour(hour);await z(1200);quiet(mm);if(mm.titans.summon(id))break}await z(800)}
+ const h=mm.titans.state().hunt;if(!h)throw new Error("no titan came up");mm.world.face(h.x,h.z);await z(1200);mm.titans.skipTo("rise")};
+const STOPS=[
+ {t:"The aliens",m:"1 min",u:"/?scene=abduction",look:"The whole opening. The greys lean in, the saucer is over you, the Book lands on your chest. Any key skips.",q:"Is the joke in the right place between funny and creepy?"},
+ {t:"First steps",m:"1 min",u:W,look:"Walk with W A S D. It is just before sunset. Turn all the way round: the screen used to go black here.",q:"Does the sky feel like our world?",run:async(mm)=>{await fresh(mm);mm.world.setWeather(clear);mm.world.setHour(17.2)}},
+ {t:"The Second Opinion",m:"1 min",u:W,look:"Walk to the red bus. Three con artists, three different planets. Fight them or walk on.",q:"Are they our comic villains?",run:async(mm)=>{await fresh(mm);const c=mm.road.state().here.find(h=>h.id==="crew:1");mm.world.teleport(c.x+22,c.z+14);await z(1500);quiet(mm);mm.world.face(c.x,c.z)}},
+ {t:"All eight of their shows",m:"30 sec",u:W,look:"Every disguise and every vehicle in one field, from the bus to walking home.",q:"Which one is weakest?",run:async(mm)=>{await fresh(mm);mm.world.setWeather(clear);mm.world.setHour(11);mm.world.peace(true);const p=mm.world.state();mm.road.parade("crew",p.x,p.z-10,0,8,4);mm.world.face(p.x,p.z-20)}},
+ {t:"Quillpoint, the first city",m:"2 min",u:W,look:"Walk up to people. By day they give you clues, and some of them are wrong. Press J for the Book and open Regions to see the case.",q:"Do you want to talk to the next person?",run:async(mm)=>{await fresh(mm);mm.world.setHour(15);mm.world.enterCity(1);await z(1500);quiet(mm)}},
+ {t:"The dungeon under the lair",m:"2 min",u:W,look:"The case is solved, so the lair is open. Use your beasts to get through the rooms. The Jersey Devil is behind the last door.",q:"Is the first room clear without help?",run:async(mm)=>{await fresh(mm);mm.cases.solve(1);mm.world.enterLock(1);await z(1500);quiet(mm)}},
+ {t:"The blue ox, at dawn",m:"2 min",u:W,look:"A hill gets up. It is 90 metres tall and it wants you. Hold Shift to run. Watch for the shadow of each hoof.",q:"Big enough? Fair enough?",run:async(mm)=>{await fresh(mm);await go(mm,3);await z(1000);mm.world.setWeather(clear);mm.world.setHour(6.2);await titan(mm,"blue-ox",6.2)}},
+ {t:"The megalodon, at sunset",m:"2 min",u:W,look:"Stand still to see what happens when it gets you. The Book pulls your soul back.",q:"Is dying funny and scary at once?",run:async(mm)=>{await fresh(mm);await z(2000);await titan(mm,"megalodon",17.4)}},
+ {t:"A fight, light against heavy",m:"2 min",u:"/?a=jackalope&b=sasquatch",look:"Dodge or guard just as it swings and it is left open. The heavy one walks through your light hits, so hold a strong one.",q:"Does your dodge feel like it was you?"},
+ {t:"The skyline of the north woods",m:"1 min",u:W,look:"Walk and look far off. Each region should be a place you could name from its outline.",q:"Could you tell this from the Pine Barrens with the sound off?",run:async(mm)=>{await fresh(mm);await go(mm,3);mm.world.setWeather(clear);mm.world.setHour(16.6);await z(1500);quiet(mm)}},
+ {t:"The desert strip",m:"1 min",u:W,look:"Last Chance: one long road and too many lights. Come back at night with the button in Cmd+K.",q:"Different enough from Quillpoint?",run:async(mm)=>{await fresh(mm);await go(mm,6);mm.world.setHour(19.5);mm.world.enterCity(6);await z(1500);quiet(mm)}},
+];
+const KEY="mm-tour-answers",ans=JSON.parse(localStorage.getItem(KEY)??"{}"),save=()=>localStorage.setItem(KEY,JSON.stringify(ans));
+const list=document.querySelector("#stops"),game=document.querySelector("#game"),wait=document.querySelector("#wait");let turn=0;
+async function play(i){const s=STOPS[i],me=++turn;[...list.children].forEach((l,k)=>l.classList.toggle("on",k===i));wait.hidden=false;wait.textContent="Setting up: "+s.t;history.replaceState(null,"","#"+(i+1));
+ game.src="about:blank";await z(50);game.src=s.u+"&stop="+i;
+ if(s.run){for(let n=0;n<240;n++){await z(250);if(me!==turn)return;const mm=game.contentWindow.mythicMasters;try{if(mm?.world?.state()&&mm.road)break}catch{}}
+  try{await s.run(game.contentWindow.mythicMasters)}catch(e){console.error(e);wait.textContent="This stop did not start: "+e.message;return}}
+ else await z(1200);
+ if(me!==turn)return;wait.hidden=true;game.contentWindow.focus()}
+STOPS.forEach((s,i)=>{const li=document.createElement("li"),a=ans[s.t]??={};
+ li.innerHTML=`<button type="button"><b>${i+1}. ${s.t}</b><small>${s.m}</small></button><div class="more"><p>${s.look}</p><p class="q">${s.q}</p><div class="row"><button type="button" data-v="keep">Keep</button><button type="button" data-v="change">Change</button></div><textarea aria-label="A note on ${s.t}" placeholder="A note, if you have one"></textarea></div>`;
+ li.firstElementChild.onclick=()=>play(i);const bs=[...li.querySelectorAll("[data-v]")],show=()=>bs.forEach(b=>b.setAttribute("aria-pressed",String(a.v===b.dataset.v)));show();
+ bs.forEach(b=>b.onclick=()=>{a.v=a.v===b.dataset.v?undefined:b.dataset.v;save();show()});const t=li.querySelector("textarea");t.value=a.note??"";t.oninput=()=>{a.note=t.value;save()};list.append(li)});
+document.querySelector("#copy").onclick=async(e)=>{const b=e.currentTarget,text=STOPS.map((s,i)=>{const a=ans[s.t];return a?.v||a?.note?`${i+1}. ${s.t}: ${a.v??"no answer"}${a.note?` (${a.note})`:""}`:""}).filter(Boolean).join("\n");await navigator.clipboard.writeText(text||"No answers yet");b.textContent="Copied";setTimeout(()=>b.textContent="Copy my answers",1500)};
+window.tour={play,stops:STOPS.map(s=>s.t),ready:()=>wait.hidden,why:()=>wait.textContent};
+if(location.hash)play(Math.max(0,Math.min(STOPS.length-1,+location.hash.slice(1)-1)));
+</script></body></html>

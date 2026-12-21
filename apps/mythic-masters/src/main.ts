@@ -2792,6 +2792,8 @@ function frame(now: number) {
   const st = director.stage, set = DRAW && tape.step(st.pov, st.seat, st.saucer?.beam ?? 0, dt), draws = onStage(set);
   // the world's ground was coloured for a straight render; filmic lifts its midtones, so it walks a stop darker
   renderer.toneMappingExposure = (world.shown && !set ? 0.62 : 1) * looks.brightness; // Settings > Display > Scene brightness
+  // what glows is what is brighter than the screen can show, so the bar moves with the exposure: a fixed one made plain sunlit sand glow and hid you in it
+  for (const p of composer?.passes ?? []) if (p instanceof UnrealBloomPass) p.threshold = 0.88 / renderer.toneMappingExposure;
   grade.enabled = !world.shown && !set; // the open world is graded by its own ground; only an arena wears its skin's grade
   renderer.info.reset();
   if (world.shown && worldWarm === "cold") { worldWarm = "warming"; void compileFor(scene).finally(() => { worldWarm = "warm"; }); }

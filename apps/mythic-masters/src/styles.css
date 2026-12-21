@@ -123,6 +123,9 @@ button.go { background: var(--hot); color: #1b1408; border-color: transparent; f
 .titan-eye { position: fixed; left: 50%; bottom: calc(28px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 8px; width: max-content; padding: 8px 14px; background: #3a0d0a; color: #ffe3d6; border: 1px solid #c8412e; border-radius: 8px; pointer-events: none; }
 .titan-eye.calm { background: #14261c; color: #d6f0dc; border-color: #4f8a62; }
 .titan-eye[hidden], .titan-soul[hidden] { display: none; }
+/* the shot of a titan rising has the screen to itself */
+#worldHud > * { transition: opacity .3s; }
+#worldHud.titan-shot > *, body:has(#worldHud.titan-shot) #moveKeys { opacity: 0; pointer-events: none; }
 .titan-eye svg { width: 18px; height: 18px; display: block; }
 .titan-eye span { min-width: 48px; text-align: right; font-variant-numeric: tabular-nums; }
 /* It took you: the light goes, and the Book has hold of your soul. */

@@ -202,7 +202,8 @@ export function megalodon(): Titan {
         const swing = LENGTH * (0.042 - 0.1 * f + 0.175 * f * f) * drive, z = swing * Math.sin(beat - f * 5.2) + bend * mid * mid * 0.5;
         // each part of it goes through the same air the head went through, so it comes out and over in a curve
         const y = up ? arc(clamp(rise - mid / 19, 0, BREACH)) : depth + Math.sin(time * 0.7 - f * 2) * 0.45 - (s.phase === "leave" ? Math.max(0, -mid) * 0.12 : 0) + (s.phase === "hunt" || s.phase === "rise" ? 1.9 * ramp(26, 50, d) : 0);
-        const nod = lift * 2.6 * ramp(13, 0, d);
+        // closing on someone, the front of it rears up out of the water, so what comes at you is a mouth and not a back
+        const nod = lift * (2.6 * ramp(13, 0, d) + (s.phase === "hunt" ? 8.5 * ramp(34, 4, d) : 0));
         spine.at[i]!.set(-mid - (up ? 0 : Math.abs(bend) * mid * mid * 0.1), y + nod, z, roll + 0.07 * drive * Math.sin(beat - f * 5.2 + 1.2));
       }
       // where it goes through the water: the back, the fin and the tail in turn

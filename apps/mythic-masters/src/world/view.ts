@@ -603,7 +603,8 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
           vec3 shade = mix(uHorizon, uZenith, 0.35) * 0.82, top = mix(uHorizon, vec3(1.0), 0.55 * (1.0 - uNight)) + uSunColor * (0.10 + 0.5 * pow(d, 6.0)) * uGlow;
           vec3 cloud = mix(shade, top, lit * (1.0 - 0.45 * thick * (0.4 + uCover)));
           float up = smoothstep(0.015, 0.16, vDir.y);
-          vec2 q = vDir.xz / (vDir.y + 0.35) * 90.0, cell = floor(q); float r = h2(cell);
+          vec3 a = abs(vDir); // stars on the faces of a cube round you, so they stay round down to the horizon
+          vec2 q = (a.y > max(a.x, a.z) ? vDir.xz / a.y : a.x > a.z ? vDir.yz / a.x + 5.0 : vDir.xy / a.z + 9.0) * 75.0, cell = floor(q); float r = h2(cell);
           c += vec3(0.8, 0.88, 1.0) * uNight * (1.0 - k) * up * step(0.985, r) * smoothstep(0.32, 0.0, length(fract(q) - 0.5)) * (0.35 + 0.65 * h2(cell + 7.0));
           c = mix(c, cloud, k * up * 0.92);
         }

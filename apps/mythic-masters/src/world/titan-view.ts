@@ -69,7 +69,7 @@ function standIn(t: Titan): TitanModel {
 const models = import.meta.glob<{ titanModel(id: TitanId): TitanModel }>("./titan-models/index.ts");
 
 // --- the view ---------------------------------------------------------------------------------------------------------
-const PONDS = 40, PRINT_R = 7, SOUL = 7.5, DRAG = 3; // seconds the soul's trip lasts, and when the Book has hold of it
+const PONDS = 40, PRINT_R = 7, SHOT = 6.2, SOUL = 7.5, DRAG = 3; // seconds the soul's trip lasts, and when the Book has hold of it
 /** Trees thick enough to hide in: ground the planting (flora.ts) fills, outside the glades. */
 function wooded(w: World, x: number, z: number): boolean {
   const g = regionAt(x, z);
@@ -94,6 +94,8 @@ export function titanView(group: THREE.Group, w: World, hud: HTMLElement, hooks:
   const shade = new THREE.InstancedMesh(flat(new THREE.CircleGeometry(PRINT_R, 28), 0), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.5, depthWrite: false, depthTest: false, fog: false }), 4);
   for (const m of [pond, shade]) { m.count = 0; m.frustumCulled = false; group.add(m); }
   let printed = 0;
+  /** The shot of it rising: how long it has run, where you stood as it began, and how far round it the camera went (-1 to 1; null until it has looked). */
+  let shot: { t: number; me: Spot; from: number | null } | null = null;
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), at = new THREE.Vector3(), one = new THREE.Vector3();
 
   const eye = Object.assign(document.createElement("div"), { className: "titan-eye", hidden: true });
@@ -111,7 +113,7 @@ export function titanView(group: THREE.Group, w: World, hud: HTMLElement, hooks:
   wisp.add(...lights); wisp.visible = false; group.add(wisp);
 
   const drop = () => { model?.group.removeFromParent(); model?.dispose(); model = null; };
-  function end() { hunt = null; drop(); eye.hidden = true; shade.count = 0; }
+  function end() { hunt = null; shot = null; hud.classList.remove("titan-shot"); drop(); eye.hidden = true; shade.count = 0; }
   function begin(t: Titan, by: Spot, seed: number, since: number): boolean {
     const spot = riseAt(t, by, ground, seed);
     if (!spot) return false;
@@ -221,7 +223,7 @@ export function titanView(group: THREE.Group, w: World, hud: HTMLElement, hooks:
       for (const e of events) {
         if (e.kind === "stamp") stamp(e.x, e.z, o.me);
         else if (e.kind === "took") { if (e.id === o.id) take(o.me, !o.company.length); }
-        else if (e.kind === "phase") { if (e.phase === "rise") { kick = 1; say.push(`${icon("triangle-alert")} ${esc(WORDS[h.titan.id].rise)}`); } }
+        else if (e.kind === "phase") { if (e.phase === "rise") { kick = 1; if (hooks?.shake() && !o.company.length) shot = { t: 0, me: { ...o.me }, from: null }; say.push(`${icon("triangle-alert")} ${esc(WORDS[h.titan.id].rise)}`); } }
         else { const line = soul ? "" : hooks?.over(h.titan.id, "lived"); end(); if (line) say.push(line); return say; }
       }
       if (o.indoors) return say;
@@ -250,6 +252,27 @@ export function titanView(group: THREE.Group, w: World, hud: HTMLElement, hooks:
         camera.lookAt(at.set(s.from.x, s.from.y + up + 1, s.from.z));
       } else wisp.visible = false;
       if (!hunt) return;
+      if (shot) {
+        // While it rises and can't touch you yet, one shot from low beside it: the sea, then it, then you, tiny, on the
+        // shore behind. Take a step and you have your own eyes back.
+        const s = shot, h = hunt, T = h.titan;
+        hud.classList.toggle("titan-shot", s.t < SHOT);
+        s.t += dt;
+        if (s.t < SHOT && Math.hypot(me.x - s.me.x, me.z - s.me.z) > 1.5) s.t = SHOT;
+        const u = clamp((s.t - SHOT) / 0.9, 0, 1), k = 1 - u * u * (3 - 2 * u);
+        const d = Math.hypot(me.x - h.x, me.z - h.z) || 1, ax = (h.x - me.x) / d, az = (h.z - me.z) / d;
+        // a swimmer is seen from the sea side, looking in; the ox from between you and it, looking up
+        const off = T.swims ? Math.min(95, T.length * 0.9) : -T.tall * 1.25, wide = T.swims ? Math.min(60, T.length * 0.4) : T.tall * 0.42, creep = s.t * T.length * 0.006;
+        const spot = (side: number) => ({ x: h.x + ax * (off - creep) - az * wide * side, z: h.z + az * (off - creep) + ax * wide * side });
+        // the first place with no trees between it and the titan
+        if (s.from === null) s.from = [1, -1, 0.6, -0.6, 0.2, -0.2].find((side) => { const c = spot(side); return [0, 0.1, 0.2, 0.3, 0.45].every((v) => !wooded(w, lerp(c.x, h.x, v), lerp(c.z, h.z, v))); }) ?? 1;
+        const { x, z } = spot(s.from);
+        const q0 = q.copy(camera.quaternion), y0 = Math.max(ground(x, z), 0) + (T.swims ? 2.2 : wooded(w, x, z) ? 26 : 1.6);
+        const px = lerp(camera.position.x, x, k), py = lerp(camera.position.y, y0, k), pz = lerp(camera.position.z, z, k);
+        camera.position.set(x, y0, z); camera.lookAt(at.set(h.x, T.tall * (T.swims ? 0.55 : 0.62), h.z));
+        const q1 = camera.quaternion.clone(); camera.quaternion.copy(q0).slerp(q1, k); camera.position.set(px, py, pz);
+        if (k <= 0) shot = null;
+      }
       const amp = (hooks?.shake() ?? 1) * (0.1 * shakeAt(hunt, nearest) + 0.55 * kick * kick);
       camera.position.x += Math.sin(clock * 41) * amp; camera.position.y += Math.sin(clock * 53 + 1) * amp; camera.position.z += Math.sin(clock * 47 + 2) * amp;
       const arrow = eye.hidden ? null : eye.querySelector<HTMLElement>("i");
