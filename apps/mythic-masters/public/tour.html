@@ -20,7 +20,7 @@ main{position:relative}iframe{width:100%;height:100%;border:0;display:block}#wai
 <main><div id="wait">Pick a stop</div><iframe id="game" title="Mythic Masters" allow="autoplay; gamepad; fullscreen"></iframe></main>
 <script type="module">
 const W="/?world=1&a=hodag", z=(ms)=>new Promise(r=>setTimeout(r,ms));
-const fresh=async(mm)=>{mm.journey.begin(["hodag","squonk","agropelter"]);await z(300);quiet(mm)};
+const fresh=async(mm)=>{mm.guides(false);mm.journey.begin(["hodag","squonk","agropelter"]);await z(300);quiet(mm)};
 const quiet=(mm)=>{mm.director.skip();mm.director.cut()};
 const clear={rain:0,snow:0,mist:0};
 const go=async(mm,n)=>{for(let i=1;i<n;i++)mm.world.beat(i);mm.world.travel(n);await z(2500);quiet(mm)};
@@ -37,13 +37,14 @@ const STOPS=[
  {t:"The blue ox, at dawn",m:"2 min",u:W,look:"A hill gets up. It is 90 metres tall and it wants you. Hold Shift to run. Watch for the shadow of each hoof.",q:"Big enough? Fair enough?",run:async(mm)=>{await fresh(mm);await go(mm,3);await z(1000);mm.world.setWeather(clear);mm.world.setHour(6.2);await titan(mm,"blue-ox",6.2)}},
  {t:"The megalodon, at sunset",m:"2 min",u:W,look:"Stand still to see what happens when it gets you. The Book pulls your soul back.",q:"Is dying funny and scary at once?",run:async(mm)=>{await fresh(mm);await z(2000);await titan(mm,"megalodon",17.4)}},
  {t:"You call a legend up",m:"1 min",u:W,look:"Your own sheet, for owners only. Here it is a rehearsal: the Book warns everyone, and in 25 seconds the ox gets up.",q:"Is the warning long enough to be scared by?",run:async(mm)=>{await fresh(mm);await go(mm,3);await z(1000);mm.world.setWeather(clear);mm.world.setHour(9);mm.legend.open();await z(5000);document.querySelector("#game").contentWindow.document.querySelectorAll("dialog[open]").forEach(d=>d.close());mm.legend.preview("blue-ox",3,20000)}},
- {t:"A fight, light against heavy",m:"2 min",u:"/?a=jackalope&b=sasquatch",look:"Dodge or guard just as it swings and it is left open. The heavy one walks through your light hits, so hold a strong one.",q:"Does your dodge feel like it was you?"},
+ {t:"A night fight, shot like a duel",m:"2 min",u:W,look:"Circle it. Dodge or guard just as it swings and it is left open. Its big swings can't be interrupted by your light ones. The Book tells you when to bind.",q:"Does your dodge feel like it was you?",run:async(mm)=>{await fresh(mm);mm.world.setHour(22);mm.world.peace(false);mm.journey.fight("wild");await z(2500);quiet(mm)}},
+ {t:"The road over the lake",m:"30 sec",u:W,look:"Hold Shift and run along the dashes. This used to be nearly ten minutes of wading.",q:"Fast enough?",run:async(mm)=>{await fresh(mm);await go(mm,3);mm.world.setWeather(clear);mm.world.setHour(7.5);mm.world.teleport(18688.6,6534.2);await z(2500);quiet(mm);mm.world.face(18902,5893.7)}},
  {t:"The skyline of the north woods",m:"1 min",u:W,look:"Walk and look far off. Each region should be a place you could name from its outline.",q:"Could you tell this from the Pine Barrens with the sound off?",run:async(mm)=>{await fresh(mm);await go(mm,3);mm.world.setWeather(clear);mm.world.setHour(16.6);await z(1500);quiet(mm)}},
  {t:"The desert strip",m:"1 min",u:W,look:"Last Chance: one long road and too many lights. Come back at night with the button in Cmd+K.",q:"Different enough from Quillpoint?",run:async(mm)=>{await fresh(mm);await go(mm,6);mm.world.setHour(19.5);mm.world.enterCity(6);await z(1500);quiet(mm)}},
 ];
 const KEY="mm-tour-answers",ans=JSON.parse(localStorage.getItem(KEY)??"{}"),save=()=>localStorage.setItem(KEY,JSON.stringify(ans));
 const list=document.querySelector("#stops"),game=document.querySelector("#game"),wait=document.querySelector("#wait");let turn=0;
-async function play(i){const s=STOPS[i],me=++turn;[...list.children].forEach((l,k)=>l.classList.toggle("on",k===i));wait.hidden=false;wait.textContent="Setting up: "+s.t;history.replaceState(null,"","#"+(i+1));
+async function play(i){const s=STOPS[i],me=++turn;[...list.children].forEach((l,k)=>l.classList.toggle("on",k===i));wait.hidden=false;wait.textContent="Setting up: "+s.t;list.children[i].scrollIntoView({block:"nearest"});history.replaceState(null,"","#"+(i+1));
  game.src="about:blank";await z(50);game.src=s.u+"&stop="+i;
  if(s.run){for(let n=0;n<240;n++){await z(250);if(me!==turn)return;const mm=game.contentWindow.mythicMasters;try{if(mm?.world?.state()&&mm.road)break}catch{}}
   try{await s.run(game.contentWindow.mythicMasters)}catch(e){console.error(e);wait.textContent="This stop did not start: "+e.message;return}}
