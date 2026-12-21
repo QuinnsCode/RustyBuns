@@ -320,18 +320,18 @@ button.info svg { width: 18px; height: 18px; margin: 0; flex: none; }
 .cine .timecode { position: absolute; bottom: calc(var(--bars) * 11vh + 32px); right: 36px; }
 .cine .sp { position: absolute; bottom: calc(var(--bars) * 11vh + 32px); left: 36px; }
 .cine .caption { position: absolute; left: 50%; bottom: calc(var(--bars) * 11vh + 64px); transform: translateX(-50%); width: max-content; max-width: min(680px, calc(100vw - 32px));
-  background: rgba(10, 12, 14, 0.78); border-left: 3px solid var(--hot); padding: 8px 12px; font: 17px/1.35 "IM Fell English", Georgia, serif; text-align: left; white-space: pre-line; }
+  background: rgba(10, 12, 14, 0.78); border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 6px; padding: 8px 12px; font: 17px/1.35 "IM Fell English", Georgia, serif; text-align: left; white-space: pre-line; }
 .cine .caption b { display: block; font: 600 12px/1.2 ui-monospace, Menlo, monospace; letter-spacing: 0.12em; text-transform: uppercase; color: var(--hot); margin-bottom: 2px; }
 /* through your own eyes a line sits by whoever says it (Stage.seat): the first grey's on the left, the other grey's on
  * the right, the saucer's up top, each with a tail towards the speaker */
 .cine .caption:is([data-seat="grey"], [data-seat="other"], [data-seat="saucer"]) { bottom: auto; }
 .cine .caption:is([data-seat="grey"], [data-seat="other"], [data-seat="saucer"])::after { content: ""; position: absolute; border: 9px solid transparent; }
-.cine .caption[data-seat="saucer"] { top: calc(var(--bars) * 11vh + 22px); border-left-color: #b8ffb0; }
+.cine .caption[data-seat="saucer"] { top: calc(var(--bars) * 11vh + 22px); border-color: rgba(184, 255, 176, 0.5); }
 .cine .caption[data-seat="saucer"] b { color: #b8ffb0; }
 .cine .caption[data-seat="saucer"]::after { top: 100%; left: calc(50% - 9px); border-top-color: rgba(10, 12, 14, 0.78); }
 .cine .caption[data-seat="grey"] { left: max(16px, 11vw); top: 6vh; transform: none; max-width: min(520px, calc(100vw - 32px)); }
 .cine .caption[data-seat="grey"]::after { top: 100%; left: 22%; border-top-color: rgba(10, 12, 14, 0.78); }
-.cine .caption[data-seat="other"] { left: auto; right: max(16px, 11vw); top: 10vh; transform: none; max-width: min(520px, calc(100vw - 32px)); border-left: 0; border-right: 3px solid var(--hot); }
+.cine .caption[data-seat="other"] { left: auto; right: max(16px, 11vw); top: 10vh; transform: none; max-width: min(520px, calc(100vw - 32px)); }
 .cine .caption[data-seat="other"]::after { top: 100%; right: 22%; border-top-color: rgba(10, 12, 14, 0.78); }
 @media (max-width: 700px) { .cine .caption[data-seat="grey"] { left: 16px; } .cine .caption[data-seat="other"] { right: 16px; } }
 @media (max-height: 480px) { .cine .caption[data-seat="grey"] { top: 8px; font-size: 14px; } .cine .caption[data-seat="other"] { top: 14px; font-size: 14px; } .cine .caption[data-seat="saucer"] { top: calc(var(--bars) * 11vh + 8px); } }
@@ -468,5 +468,7 @@ body:has(#hud[hidden]) .hud-chooser { display: none; }
    and just above the touch buttons on a phone */
 .eq-coach.mm-guide.in-fight { top: auto; bottom: 64px; }
 @media (max-width: 600px) { .eq-coach.mm-guide.in-fight { top: auto; bottom: calc(236px + env(safe-area-inset-bottom)); } }
+/* On a middling window the goal keeps to the space between where you are and the two buttons, not over the card. */
+@media (min-width: 701px) and (max-width: 1360px) { .world-hud .goal { left: auto; right: 72px; transform: none; max-width: calc(100% - 520px); font-size: 16px; } .world-hud .arrive { top: 150px; } }
 /* On the trail, on a wide screen, the guide stands in the left margin under where you are, not over your own back. */
 @media (min-width: 900px) { .eq-coach.mm-guide:not(.in-fight) { top: 176px; left: 12px; right: auto; translate: none; transform: none; margin: 0; width: min(330px, 30vw); } }
