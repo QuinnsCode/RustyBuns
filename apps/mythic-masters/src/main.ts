@@ -72,6 +72,8 @@ import { stitchUrl } from "./stitch.ts";
 import { quill } from "./quill.ts";
 import { bleed } from "./bleed.ts";
 import { caseDesk } from "./case-desk.ts";
+import { solved } from "./cases.ts";
+import { CITIES } from "./world/cities.ts";
 import { chatter, CHATTER, type Chatter, type Hold } from "./chatter.ts";
 import { ALL as GUIDE_STEPS, byKey, due, GUIDES, mark as markGuide, seen as guideSeen, touchTargets, type Cue as GuideCue, type Due, type Where as GuideWhere } from "./guides.ts";
 import { wearSkin } from "@rustybuns/util/skin";
@@ -811,6 +813,7 @@ const world = worldView(scene, camera, {
   locks: { log: () => journey, saved: () => saveJourney(), loud: () => (paused ? 0 : volumeOf(controls.get(), "sfx", "wild")) },
   firstNight: () => { if (!journey || journey.nights) return false; journey.nights = 1; saveJourney(); return true; },
   arrived: (g, fresh) => {
+    landedAt = performance.now();
     if (journey?.factions && arrivedFactions(journey, g.n)) saveJourney(); // the factions stop at the Ozarks
     if (fresh) chat.mark("arrival");
     if (fresh && worldUp && world.shown && journey && !world.hunted) director.play(memories.mark(arrival(g.n, world.here(), world.vista()), { id: `arrival:${g.n}`, scene: "arrival", title: `Arriving in ${g.name}`, args: { n: g.n } })); },
@@ -2293,10 +2296,15 @@ function tripOver(m: Match, bound: boolean, how: string, ringOut = false) {
     const watched = j.party.filter((o, i) => o !== me && grew[i]).map((o) => `${esc(creature(o.id).name)} to ${o.level}`);
     wound(me, m.f[0].hp / m.f[0].b.hp);
     // the section clears first, so a mythic's new line-up slot is there for the mythic itself when it's bound
-    if (t.kind === "keeper" || t.kind === "mythic") { clearSection(j, t.region.n, t.k); behindYou = sectionCleared(j, t.region.n, t.k, Date.now()); }
+    if (t.kind === "keeper" || t.kind === "mythic") { clearSection(j, t.region.n, t.k); behindYou = sectionCleared(j, t.region.n, t.k, Date.now());
+      // the case is told on the road by its city, at the first stone: by the lair the city is miles behind you (#8259)
+      const city = CITIES.get(t.region.n);
+      if (t.k === 0 && city && !solved(j, t.region.n)) behindYou.push(`Nobody agrees what lives at the end of this trail. Ask in ${city.name}, the town by this stone, or tap it on the map later.`);
+    }
     title = bound ? `${esc(foe.name)} is bound` : loose ? `${esc(foe.name)} got away` : `${esc(creature(me.id).name)} wins`;
     if (bound) { const sec = sections(t.region)[t.k]; went = bind(j, foe.id, t.foe.level, sec ? `${sec.name}, ${t.region.name}` : t.region.name); lines.push(boundLine(esc(foe.name), t.foe.level, went)); }
     else lines.push(how);
+    if (bound && roomLeft(j) === 0) lines.push(`That makes ${OWN_MAX}, and ${OWN_MAX} is all I hold. Release one at a lit fire, or I can't take the next.`);
     if (ups) lines.push(`${esc(creature(me.id).name)} grows to level ${me.level}.`);
     if (grew.length > 1) lines.push(`The rest of the line-up watched and gets half the XP${watched.length ? `: ${watched.join(", ")}` : ""}.`);
     if (t.kind === "keeper" || t.kind === "mythic") {
@@ -2412,10 +2420,13 @@ let chatterPace: Chatter = (() => { try { const v = localStorage.getItem(CHATTER
 const voice = bleed(() => document.getElementById("openJournal"), (n, step) => pen.write(n, step));
 let strode: { x: number; z: number } | null = null;
 /** One frame of the Book's chatter: what holds it quiet, the steps walked, and a line when it speaks. */
+let landedAt = -1e9;
+/** The name of the place stands alone this long (ms) before the Book says anything about it. */
+const HUSH = 4600;
 function chatterFrame(dt: number) {
   const fighting = !!m && !m.over && !world.shown;
   const hold: Hold | null = fighting ? "fight" : versusOn || params.has("duel") || !world.shown ? "menu"
-    : !cineEl.hidden || director.holding || world.hunted || performance.now() < recapUntil ? "beat" : paused || journalOpen || !!talking || !!sheet || !!camp ? "menu" : world.foe() < 40 ? "foe" : null;
+    : !cineEl.hidden || director.holding || world.hunted || performance.now() < Math.max(recapUntil, landedAt + HUSH) ? "beat" : paused || journalOpen || !!talking || !!sheet || !!camp ? "menu" : world.foe() < 40 ? "foe" : null;
   let walked = 0;
   if (world.shown) { const p = world.pose(); if (strode) walked = Math.min(5, Math.hypot(p.x - strode.x, p.z - strode.z)) / STRIDE; strode = { x: p.x, z: p.z }; } else strode = null;
   if (hold && hold !== "foe") voice.hush();
@@ -3151,7 +3162,7 @@ Object.assign(window, {
       return tune.state();
     },
     hud: (id?: string) => { if (id !== undefined && !useSkin(String(id))) return null; if (id !== undefined && m) hud(m); return { now: skinNow().id, skins: HUD_SKINS.map((s) => ({ id: s.id, name: s.name, idea: s.idea })) }; },
-    /** The open world: `enter()`, `state()` (where you are, what you've beaten, what's open and rising), `travel(n)` to an open region n's arena, `landform(n?)` where its far landmark, lookouts, lakes, arches and waterfalls stand, `places(n?)` the region's tapes, campfires, landmarks and sighting boards (also in `state().places`), `hunts(n?)` its sighting-board contracts (stage, next sign, lair; also `state().hunts`), `fastTravel(id)` to a lit campfire, `enterCity(n)` into region n's city (`state().cities` where their gates are, `state().city` where you stand in it, its six and what was last said), `standCity(x, z, y?)` or `standCity("doctor")` in it, `faceCity(a)`, `leaveCity()`, `enterCave(id)` down a cave (`standCave(x, z)`, `leaveCave()`), `enterTown(id)` into a sighting board's town (its door does it too; `state().town` says where you stand inside, the board and the people), `standInside(x, z)` there in the town's own metres and `leaveTown()`, `lodges()` the secret society lodges (door, pieces, the order, how far along), `enterLodge(id)` into an open one (`state().lodge`), `standLodge(x, z)` and `leaveLodge()`, `enterLock(n)` into the dungeon before region n's lair (`state().lock`: its rooms, devices, state and the shortest way on from where you stand), `lockRoom(k)` jumps to its room k, `standLock(x, z)`, `leaveLock()`, `ferry()` takes the boat to the Yule Isle or back (`state().isle` on the island: where you stand, its slip and landing fire; `state().ports` the piers) and `standIsle(x, z)` on it, `teleport(x, z)` onto open ground or a port town's pier, `face(x, z)` to turn the camera toward a spot (`state().wilds` says where the wild ones roam, `trails()` where each keeper's stone is), `walkers()` every creature walking (your line-up, then the wild ones: heading, speed, how far its planted feet are off the ground), `setHour(h)` for the time of day, `setWeather({ rain, snow, mist })` (or null) to hold the weather, `layer(name, on)` to hide a drawn layer, `beat(n)` as if you won its arena, `reset()`. */
+    /** The open world: `enter()`, `state()` (where you are, what you've beaten, what's open and rising), `travel(n)` to an open region n's arena, `highroad(n?)` the climb beside the trail (its line, slide and jump, and how high you stand), `steer(x, z)` turns you a little toward a spot, `landform(n?)` where its far landmark, lookouts, lakes, arches and waterfalls stand, `places(n?)` the region's tapes, campfires, landmarks and sighting boards (also in `state().places`), `hunts(n?)` its sighting-board contracts (stage, next sign, lair; also `state().hunts`), `fastTravel(id)` to a lit campfire, `enterCity(n)` into region n's city (`state().cities` where their gates are, `state().city` where you stand in it, its six and what was last said), `standCity(x, z, y?)` or `standCity("doctor")` in it, `faceCity(a)`, `leaveCity()`, `enterCave(id)` down a cave (`standCave(x, z)`, `leaveCave()`), `enterTown(id)` into a sighting board's town (its door does it too; `state().town` says where you stand inside, the board and the people), `standInside(x, z)` there in the town's own metres and `leaveTown()`, `lodges()` the secret society lodges (door, pieces, the order, how far along), `enterLodge(id)` into an open one (`state().lodge`), `standLodge(x, z)` and `leaveLodge()`, `enterLock(n)` into the dungeon before region n's lair (`state().lock`: its rooms, devices, state and the shortest way on from where you stand), `lockRoom(k)` jumps to its room k, `standLock(x, z)`, `leaveLock()`, `ferry()` takes the boat to the Yule Isle or back (`state().isle` on the island: where you stand, its slip and landing fire; `state().ports` the piers) and `standIsle(x, z)` on it, `teleport(x, z)` onto open ground or a port town's pier, `face(x, z)` to turn the camera toward a spot (`state().wilds` says where the wild ones roam, `trails()` where each keeper's stone is), `walkers()` every creature walking (your line-up, then the wild ones: heading, speed, how far its planted feet are off the ground), `setHour(h)` for the time of day, `setWeather({ rain, snow, mist })` (or null) to hold the weather, `layer(name, on)` to hide a drawn layer, `beat(n)` as if you won its arena, `reset()`. */
     /** Walking together, for an agent or the two-page journey: the party's view, and a contract told to the room. */
     together: {
       state: () => online && { room: online.room, status: online.status, where: online.where(), fights: fights.map((f) => ({ ...f })), lair: trip?.foe.hunt && m ? { den: `hunt:${trip.foe.hunt}`, hp: m.f[1].hp / m.f[1].b.hp, friends: Object.fromEntries(lairHurt.get(`hunt:${trip.foe.hunt}`) ?? []) } : null },
@@ -3167,7 +3178,7 @@ Object.assign(window, {
      *  calls it off, `state()`; `open()` the owner's sheet, `call(what, region, at)` and `clear()` ask the edge, which
      *  refuses anyone but an owner. */
     legend,
-    world: { enter: enterWorld, state: world.state, friends: world.friends, online: () => online && { room: online.room, status: online.status, clock: online.clock(performance.now()), sentBytes: online.sentBytes, friends: friendsNow(online, world.pose().region, performance.now()) }, travel: world.travel, beat: world.beat, teleport: world.teleport, face: world.face, ground: (id: string, metres?: number) => world.ground(id, metres), eye: world.eye, setHour: world.setHour, peace: world.peace, walkers: world.walkers, setWeather: world.setWeather, layer: world.layer, reset: world.reset, trails: world.trails, places: world.places, landform: world.landform, hunts: world.hunts, props: world.props, under: world.under, toProp: (kind: string, back?: number) => world.toProp(kind, back), fastTravel: world.fastTravel, enterTown: world.enterTown, standInside: world.standInside, leaveTown: world.leaveTown, enterCity: world.enterCity, leaveCity: world.leaveCity, standCity: world.standCity, faceCity: world.faceCity, enterCave: world.enterCave, standCave: world.standCave, leaveCave: world.leaveCave, enterLodge: world.enterLodge, standLodge: world.standLodge, leaveLodge: world.leaveLodge, lodges: world.lodges, enterLock: world.enterLock, lockRoom: world.lockRoom, standLock: world.standLock, faceLock: world.faceLock, leaveLock: world.leaveLock, ferry: world.ferry, standIsle: world.standIsle },
+    world: { enter: enterWorld, state: world.state, friends: world.friends, online: () => online && { room: online.room, status: online.status, clock: online.clock(performance.now()), sentBytes: online.sentBytes, friends: friendsNow(online, world.pose().region, performance.now()) }, travel: world.travel, beat: world.beat, teleport: world.teleport, face: world.face, ground: (id: string, metres?: number) => world.ground(id, metres), eye: world.eye, setHour: world.setHour, peace: world.peace, walkers: world.walkers, setWeather: world.setWeather, layer: world.layer, reset: world.reset, trails: world.trails, places: world.places, landform: world.landform, highroad: world.highroad, steer: world.steer, hunts: world.hunts, props: world.props, under: world.under, toProp: (kind: string, back?: number) => world.toProp(kind, back), fastTravel: world.fastTravel, enterTown: world.enterTown, standInside: world.standInside, leaveTown: world.leaveTown, enterCity: world.enterCity, leaveCity: world.leaveCity, standCity: world.standCity, faceCity: world.faceCity, enterCave: world.enterCave, standCave: world.standCave, leaveCave: world.leaveCave, enterLodge: world.enterLodge, standLodge: world.standLodge, leaveLodge: world.leaveLodge, lodges: world.lodges, enterLock: world.enterLock, lockRoom: world.lockRoom, standLock: world.standLock, faceLock: world.faceLock, leaveLock: world.leaveLock, ferry: world.ferry, standIsle: world.standIsle },
     /** The journey: `state()` (line-up, journal, sections cleared, pages), `begin([a, b, c])` a fresh one with three starters, `bind()` tries the ink
      * in a world fight, `journal(open)`, `trip()` what the current world fight is. */
     /** The region cases (src/case-desk.ts): `cases.state(n)`, `cases.hear(n, clueId)`, `cases.solve(n)`. */

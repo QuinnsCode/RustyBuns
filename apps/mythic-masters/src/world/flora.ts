@@ -21,6 +21,7 @@ import type { Biome, Region } from "../regions.ts";
 import { sceneryKinds } from "@rustybuns/models/scenery";
 import { clamp01, mulberry32 } from "@rustybuns/util";
 import type { World } from "./world.ts";
+import { crag } from "./stony.ts";
 import { coldAt, inView } from "./landform.ts";
 import type { Quality } from "@rustybuns/util/quality";
 import { Culled } from "./cull.ts";
@@ -202,6 +203,9 @@ export interface Flora {
   tick(t: number, wind: number): void;
 }
 const SIGHTLINE = 4; // metres either side of the camera's line to you kept clear
+const sightU = { value: SIGHTLINE };
+/** Keeps the plants `wide` metres either side of the camera's line to `f.you` out of the picture; no number, the walk's own. */
+export const clearSight = (wide = SIGHTLINE) => { sightU.value = wide; };
 
 /** The scenery set's plants, one geometry per kind (vertex-coloured, standing on its foot at 1 m tall), loaded once
  * and shared by the open world and the arenas' set dressing; empty when the set can't load. */
@@ -330,18 +334,25 @@ function mushroom(): THREE.BufferGeometry {
   g.computeVertexNormals();
   return g;
 }
-/** A boulder: a lumpy stone, grey with a lichen-green side. */
-function boulder(): THREE.BufferGeometry {
-  const g = new THREE.IcosahedronGeometry(0.5, 1).toNonIndexed(), p = g.attributes.position!, n = p.count, a = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) {
-    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + 0.18 * Math.sin(x * 9.1 + y * 7.3) * Math.cos(z * 8.7);
-    p.setXYZ(i, x * k * 1.15, (y * k + 0.5) * 0.85, z * k);
-    const lichen = 0.25 + 0.5 * Math.max(0, Math.sin(x * 4 + 1) * 0.5 + y * 0.6);
-    a.set([0.5 - lichen * 0.12, 0.49, 0.46 - lichen * 0.15], i * 3);
+/** A stone 1 m tall on its foot, `wide` for its height: broken faces in flat beds, dark and damp at the ground, paler on
+ * the shoulders, lichen on the side away from the sun and moss in the shelves. Every face has its own shade. */
+function rock(seed: number, wide: number, detail: number): THREE.BufferGeometry {
+  const g = crag(seed, detail).toNonIndexed(), p = g.getAttribute("position"), rnd = mulberry32(seed + 1), pos: number[] = [], col: number[] = [];
+  const at = (i: number) => {
+    const y = Math.max(-0.42, p.getY(i)), bed = Math.round(y * 4) / 4; // pulled toward its bed, so it breaks in steps
+    return [p.getX(i) * wide * 0.7, (y + (bed - y) * 0.45 + 0.42) / 1.5, p.getZ(i) * wide * 0.56];
+  };
+  for (let i = 0; i < p.count; i += 3) {
+    const c = [at(i), at(i + 1), at(i + 2)], u = c[1]!.map((v, k) => v - c[0]![k]!), w = c[2]!.map((v, k) => v - c[0]![k]!);
+    const nx = u[1]! * w[2]! - u[2]! * w[1]!, ny = u[2]! * w[0]! - u[0]! * w[2]!, nz = u[0]! * w[1]! - u[1]! * w[0]!, up = ny / (Math.hypot(nx, ny, nz) || 1), north = nz / (Math.hypot(nx, ny, nz) || 1);
+    const grey = 0.2 + 0.1 * rnd(), moss = up > 0.55 && rnd() < 0.5, lichen = north < -0.2 && rnd() < 0.4;
+    const shade = c.map(([, y]) => {
+      const k = grey * (0.42 + 0.7 * Math.min(1, y! * 1.6)) * (1 + 0.2 * up);
+      return moss ? [k * 0.72, k * 0.86, k * 0.4] : lichen ? [k * 1.12, k * 1.1, k * 0.82] : [k * 1.04, k, k * 0.93];
+    });
+    tri(pos, col, c[0]!, c[1]!, c[2]!, shade[0]!, shade[1]!, shade[2]!);
   }
-  g.setAttribute("color", new THREE.BufferAttribute(a, 3));
-  g.deleteAttribute("uv"); g.deleteAttribute("normal"); g.computeVertexNormals();
-  return g;
+  return coloured(pos, col);
 }
 /** Points round a trunk at height y, r wide, bowed off its foot by (bx, bz) and fluted a little: SIDES of them. */
 const SIDES = 9;
@@ -437,7 +448,7 @@ function plantMaterial(you: THREE.Vector3, time: { value: number }, gust: { valu
   // round on the back face too, or a crown flickers light and dark as it turns.
   if (smooth) mat.customProgramCacheKey = () => "grown";
   mat.onBeforeCompile = (sh) => {
-    sh.uniforms.uYou = { value: you }; sh.uniforms.uTime = time; sh.uniforms.uGust = gust; sh.uniforms.uSway = { value: sway }; sh.uniforms.uNear = { value: near ?? new THREE.Vector3(0, 0, -1) }; sh.uniforms.uReach = reachU;
+    sh.uniforms.uYou = { value: you }; sh.uniforms.uSight = sightU; sh.uniforms.uTime = time; sh.uniforms.uGust = gust; sh.uniforms.uSway = { value: sway }; sh.uniforms.uNear = { value: near ?? new THREE.Vector3(0, 0, -1) }; sh.uniforms.uReach = reachU;
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vPlant;\nvarying float vNear;\nuniform float uTime;\nuniform float uGust;\nuniform float uSway;\nuniform vec3 uNear;\nuniform float uReach;")
       .replace("#include <begin_vertex>", `#include <begin_vertex>
   #ifdef USE_INSTANCING
@@ -450,11 +461,11 @@ function plantMaterial(you: THREE.Vector3, time: { value: number }, gust: { valu
   vNear = 1.0;
   #endif
   vPlant = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;`);
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vPlant;\nvarying float vNear;\nuniform vec3 uYou;")
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vPlant;\nvarying float vNear;\nuniform vec3 uYou;\nuniform float uSight;")
       .replace("void main() {", `void main() {
   if (vNear < 0.0) discard;
   vec3 seg = uYou - cameraPosition; float t = clamp(dot(vPlant - cameraPosition, seg) / dot(seg, seg), 0.0, 1.0);
-  if (t < 0.97 && distance(vPlant, cameraPosition + seg * t) < ${SIGHTLINE.toFixed(1)}) discard;`);
+  if (t < 0.97 && distance(vPlant, cameraPosition + seg * t) < uSight) discard;`);
     if (smooth) sh.fragmentShader = sh.fragmentShader.replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\n  normal *= faceDirection;");
   };
   return mat;
@@ -469,7 +480,8 @@ const made = (): Map<Kind, THREE.BufferGeometry> => new Map<Kind, THREE.BufferGe
   ["reed", tuft(5, 0.06, [0.3, 0.38, 0.14], [0.68, 0.66, 0.34], 0.12)],
   ["mushroom", mushroom()],
   ["log", log()],
-  ["boulder", boulder()],
+  ["boulder", rock(41, 1.35, 2)],
+  ["rock", rock(12, 1.5, 1)],
   ["snag", deadTree()],
   ["stump", stump()],
 ]);

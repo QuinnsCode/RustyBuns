@@ -7,6 +7,7 @@ import { mulberry32 } from "@rustybuns/util";
 import { creature } from "../roster.ts";
 import { Walker3d } from "./walker3d.ts";
 import { alongTunnel, chamberFloor, type Cave, type P3, type Rock, type Tunnel } from "./caves.ts";
+import { crag, stony } from "./stony.ts";
 
 const CELL = 0.5; // the floor's grid, metres
 
@@ -70,7 +71,7 @@ export function buildRock(c: Rock, doors = false) {
   }
   const floorGeo = new THREE.BufferGeometry();
   floorGeo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); floorGeo.setIndex(idx); floorGeo.computeVertexNormals();
-  const floor = new THREE.Mesh(floorGeo, mat(th.floor)); floor.receiveShadow = true; group.add(floor);
+  const floor = new THREE.Mesh(floorGeo, stony(mat(th.floor), true)); floor.receiveShadow = true; group.add(floor);
 
   // --- the rock: a boulder on every other edge of the floor, as tall as the roof there
   const edges: { x: number; z: number; y: number; h: number }[] = [];
@@ -83,7 +84,7 @@ export function buildRock(c: Rock, doors = false) {
     const ox = out.reduce((a, [di]) => a + di, 0), oz = out.reduce((a, [, dj]) => a + dj, 0), d = Math.hypot(ox, oz) || 1;
     edges.push({ x: x0 + i * CELL + (ox / d) * clear, z: z0 + j * CELL + (oz / d) * clear, y, h: roofAt(c, x0 + i * CELL, z0 + j * CELL) });
   }
-  const rock = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), mat(th.rock, { flatShading: true }), edges.length);
+  const rock = new THREE.InstancedMesh(crag(c.n * 31 + 7), stony(mat(th.rock, { flatShading: true })), edges.length);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e3 = new THREE.Euler(), v = new THREE.Vector3(), s3 = new THREE.Vector3();
   edges.forEach((p, i) => {
     const r = 0.8 + rnd() * 0.5;
@@ -95,7 +96,7 @@ export function buildRock(c: Rock, doors = false) {
   const deep = c.chambers[c.chambers.length - 1]!;
   for (const t of c.tunnels.filter((x) => x.kind === "drop")) {
     const [a, b] = t.pts as [P3, P3];
-    add([beam({ ...a, y: a.y }, { ...b, y: b.y }, t.w, a.y - deep.y + 0.4)], mat(th.rock, { flatShading: true }));
+    add([beam({ ...a, y: a.y }, { ...b, y: b.y }, t.w, a.y - deep.y + 0.4)], stony(mat(th.rock, { flatShading: true })));
   }
 
   // --- the pool, filled to just under its rim

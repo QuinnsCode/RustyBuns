@@ -44,7 +44,7 @@ export function coarseOf(fine: Int16Array): Int16Array {
 export const toGame = (m: number) => (m >= 0 ? Math.sqrt(m) : -0.15 * Math.sqrt(-m));
 
 /** A lake: its middle, its radius and its water's level, and how high the island in its middle stands (0: none). */
-export interface Lake { x: number; z: number; r: number; level: number; isle: number }
+export interface Lake { x: number; z: number; r: number; level: number; isle: number; /** How deep its middle is, and by how many radii the land is its own height again, where it is not like the rest: a pool you jump into. */ deep?: number; rim?: number }
 /** What stands on the plain ground (src/world/landform.ts): metres the land's form raises it, and the lake there, if any. */
 export interface Landform { rise(x: number, z: number): number; lakeAt(x: number, z: number): Lake | undefined }
 
@@ -334,8 +334,8 @@ export const onLake = (l: Lake | undefined, x: number, z: number): l is Lake => 
  * water, and then the land's own height `h` again. */
 function lakeBed(l: Lake, x: number, z: number, h: number): number {
   const d = Math.hypot(l.x - x, l.z - z) / l.r, ease = (a: number, b: number) => { const t = clamp((d - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-  const bed = l.level + lerp(-LAKE_D, 0.7, ease(0.72, 1.06)) + (l.isle ? (l.isle + LAKE_D) * (1 - ease(0.1, 0.34)) : 0);
-  return lerp(bed, h, ease(1.06, 1.5));
+  const bed = l.level + lerp(-(l.deep ?? LAKE_D), 0.7, ease(0.72, 1.06)) + (l.isle ? (l.isle + LAKE_D) * (1 - ease(0.1, 0.34)) : 0);
+  return lerp(bed, h, ease(1.06, l.rim ?? 1.5));
 }
 /** The water's surface at (x, z): a lake's, a river's where one runs (under the uncut ground), else the sea's at 0. */
 export function waterAt(w: World, x: number, z: number): number {
@@ -610,7 +610,8 @@ export const TICK_R = 2;         // dens further than this many regions from you
 export interface Wild { den: string; id: string; region: number; level: number; x: number; z: number; heading: number }
 
 /** Who may roam region n on a day: its own creatures three times over and the ones from the regions either side
- * once, each as often as its tier turns up (src/tiers.ts); mythics stay home, event creatures keep their season (and
+ * once, each as often as its tier turns up (src/tiers.ts); a mythic never roams: it is what its region's case asks after
+ * (src/cases.ts), so nothing wild may tell you its name first, and it waits in its lair; event creatures keep their season (and
  * an in-season pack's, src/packs.ts, roam every region, so you meet the pack before its island), and the night
  * ones (`NIGHT` there) come out only when `night` is set. */
 const pools = new Map<string, Map<number, string[]>>();
@@ -621,7 +622,7 @@ export function poolOf(n: number, date: Date, night = false): string[] {
     const roaming = roamingEvents(date);
     byRegion = new Map(REGIONS.map((g) => [g.n, CREATURES.flatMap((c) => {
       const home = c.region === g.n, t = tierOf(c.id);
-      if (!inSeason(c.id, date) || !awake(c.id, night) || !(home || roaming.has(c.id) || (Math.abs(c.region - g.n) === 1 && t !== "mythic"))) return [];
+      if (!inSeason(c.id, date) || !awake(c.id, night) || t === "mythic" || !(home || roaming.has(c.id) || Math.abs(c.region - g.n) === 1)) return [];
       return Array<string>(ROAM_WEIGHT[t] * (home ? 3 : 1)).fill(c.id);
     })]));
     if (pools.size > 1) pools.clear();
