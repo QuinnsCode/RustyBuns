@@ -1866,13 +1866,25 @@ Each society is a file, `content/society-<id>.json`, with its name, what it want
 
 ### A studio's room card has tabs, and a look around before you walk in
 
-A room's link opens on one card at the top left, so you see the room beside it. Its name is on top, then three tabs: Room (whose it is and who's here), People (copy the link, invite friends) and Setup (who can come in, the studio, the speakers), which only the room's owner sees. Turn the tabs with a press, a drag, the wheel or a gamepad's bumpers. Enter, Look around and Leave stay under every tab. Look around puts the card away and takes the camera once round the room.
+A room's link opens on one card at the top left, so you see the room beside it. Its name is on top, then three tabs: Room (whose it is and who's here), People (copy the link, invite friends) and Setup (who can come in, and Build the room), which only the room's owner sees. Turn the tabs with a press, a drag, the wheel or a gamepad's bumpers. Enter, Look around and Leave stay under every tab. Look around puts the card away and takes the camera once round the room.
 
 <details><summary>More</summary>
 
 - `apps/fm-daw/src/studio/card-tabs.ts` is the tabs, `settings.ts` the Setup tab, `sweepOf` and `sweepPose` in `jam.ts` the camera's lap. It stays off the walls in every studio (`test/sweep.test.ts`).
 - Room setup in the pause menu opens the card on Setup, and Room and invites opens it on People.
 - On a phone held sideways, Enter, Look around and Leave stand beside the tabs.
+
+</details>
+
+### Build your room and watch it go up
+
+On a room's Setup tab, the owner presses Build the room, and a model of the room fills the screen. Pick a place: the old room folds down, the new floor spreads out, its walls rise and its gear drops in. Lock it in, and the camera goes to the speakers, which stack up box by box as you pick a rig and what the tops sit on. Build it moves everyone in the room at once. Close it before that and nothing changes.
+
+<details><summary>More</summary>
+
+- `apps/fm-daw/src/studio/build-mode.ts` is the steps, `build-in.ts` the order the pieces arrive in, and `swap` in `build-view.ts` (the Stage Builder's own view) draws it.
+- A room indoors has its own speakers, so Place is its only step.
+- Drag the model to turn it. Arrow keys or a gamepad's bumpers turn the cards. With reduced motion on, a pick shows the room already built.
 
 </details>
 
