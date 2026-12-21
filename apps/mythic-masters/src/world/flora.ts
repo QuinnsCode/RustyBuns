@@ -387,7 +387,7 @@ function deadTree(): THREE.BufferGeometry {
   return coloured(pos, col);
 }
 /** A sawn stump, 1 m tall and as wide: roots spread at the foot, a pale cut on top with its rings, one side left torn. */
-function stump(): THREE.BufferGeometry {
+export function stump(): THREE.BufferGeometry {
   const pos: number[] = [], col: number[] = [], bark = [0.11, 0.075, 0.05], moss = [0.12, 0.17, 0.05], pale = [0.7, 0.57, 0.38], ring = [0.5, 0.36, 0.21];
   const paint = (p: number[], i: number) => { const k = 0.8 + 0.4 * Math.abs(Math.sin(i * 5.1)); return (p[1]! < 0.35 && i % 3 === 0 ? moss : bark).map((v) => v * k); };
   const lift = (h: number[][]) => h.map(([x, y, z], i) => [x!, y! + (i < 2 ? 0.22 : 0), z!]);
@@ -622,7 +622,7 @@ export function scatterFlora(f: Flora, cx: number, cz: number, radius: number, r
 }
 
 /** The colour of the stones by the land they broke from; the rest are plain grey. */
-const STONE: Partial<Record<string, THREE.Color>> = { desert: new THREE.Color(2.5, 0.95, 0.5), savanna: new THREE.Color(1.7, 1.15, 0.7), valley: new THREE.Color(1.25, 1.05, 0.88), plains: new THREE.Color(1.5, 1.35, 1.05), island: new THREE.Color(1.3, 1.2, 1) };
+export const STONE: Partial<Record<string, THREE.Color>> = { desert: new THREE.Color(2.5, 0.95, 0.5), savanna: new THREE.Color(1.7, 1.15, 0.7), valley: new THREE.Color(1.25, 1.05, 0.88), plains: new THREE.Color(1.5, 1.35, 1.05), island: new THREE.Color(1.3, 1.2, 1) };
 let stale = true;
 const lastEye = new THREE.Vector3(Infinity, 0, 0), lastLook = new THREE.Vector3(), look = new THREE.Vector3(), frustum = new THREE.Frustum(), viewProj = new THREE.Matrix4();
 let lastProj = 0;

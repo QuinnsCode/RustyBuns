@@ -1225,7 +1225,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   function toast(html: string, ms = 3500) { toastEl.innerHTML = html; toastEl.hidden = false; toastUntil = (ranAt = performance.now()) + ms; }
   /** How long a line stays up: long enough to read it twice. */
   const readMs = (line: string) => clamp(line.length * 60, 3500, 14_000);
-  const places = poiView(group, camera, landY, hooks.places, (p) => p.kind === "cave" ? enterCave(p.id) : enterTown(p.id), undefined, () => hooks.cases?.signs(me.region, dark) ?? []);
+  const places = poiView(group, camera, onFloor, hooks.places, (p) => p.kind === "cave" ? enterCave(p.id) : enterTown(p.id), undefined, () => hooks.cases?.signs(me.region, dark) ?? []);
   const pines = pinesView(group, groundY), marks = landMarks(group, fineY);
   // The Valley of Mexico's own skyline: its two volcanoes far off to the south-east, wherever in the basin you stand.
   const peaks = new THREE.Group(), volcano = new THREE.Group(), smoke = volcanoes(volcano, 18);
@@ -1876,7 +1876,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     const l = lodgeNear(me.x, me.z, 400);
     for (const [id, f] of fronts) f.group.visible = id === l?.id;
     if (!l) { lodgeAt = null; return; }
-    fronts.get(l.id)?.place(landY);
+    fronts.get(l.id)?.place(onFloor);
     const j = hooks.lodges?.log() ?? null, r = reachAt(l, j, me), key = r && ("door" in r ? `${l.id}:door` : `${l.id}:${r.piece.id}`);
     if (key === lodgeAt) return;
     lodgeAt = key;
