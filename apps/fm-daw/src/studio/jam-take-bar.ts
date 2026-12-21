@@ -13,7 +13,7 @@ export interface TakeBarState {
   countIn: number;
   /** Seconds since Record's first bar. */
   seconds: number;
-  /** QDAW's page with the last take on it, or null before one. */
+  /** QDAW's page: once there is a take, and always while you're sat on one of its tracks. */
   open: string | null;
 }
 
@@ -43,7 +43,7 @@ export function mountTakeBar(host: HTMLElement, on: { jam(): void; record(): voi
   keep.type = "button";
   keep.title = `Keep that: what was played in the last ${TAPE_MINUTES} minutes (notes, everyone's), as a take on each player's track in QDAW`;
   const open = el("a", "tb-open", icon("audio-waveform"), el("span", "tb-word", "Open in QDAW"));
-  open.title = "The take on QDAW's page, every track laid out; its Back to the room brings you here";
+  open.title = "This sesh on QDAW's page, every track laid out; its Back to the room brings you back to this seat";
   const bar = el("div", "take-bar", swap, live, keep, open);
   bar.id = "take-bar";
   bar.hidden = true;

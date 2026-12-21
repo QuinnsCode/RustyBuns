@@ -53,6 +53,7 @@ import { TakeShelf, clipsOf, encodeTake } from "../take.ts";
 import { Recorder } from "./take-rec.ts";
 import { NoteTape, dawHref, recordStart, takeOps } from "./jam-take.ts";
 import { mountTakeBar } from "./jam-take-bar.ts";
+import { mountStrip } from "./daw-strip.tsx";
 import { b64url } from "@rustybuns/util/bytes";
 import { OpusOut, webOpus, type MakeEncoder } from "./opus.ts";
 import { FarSound } from "./plugin-line.ts";
@@ -1024,7 +1025,7 @@ function dawLink(): string {
   if (!here) return "/";
   const back = new URL(inviteLink(location.origin, here.room, here.studio, here.name));
   if (jam.me.seat) back.searchParams.set("sit", jam.me.seat);
-  return dawHref(here.room, back.pathname + back.search);
+  return dawHref(here.room, back.pathname + back.search, mySeat()?.track);
 }
 /** Lands what the tape holds from `from` to now in the sesh, and tells the room it's landed. */
 function landTake(from: number): boolean {
@@ -1067,6 +1068,17 @@ function countClick(left: number) {
   o.connect(g).connect(bus?.music ?? out.speakers); o.start(); o.stop(ctx.currentTime + 0.2);
 }
 const takeBar = mountTakeBar($("hud"), { jam: jamMode, record: recordMode, keep: keepThat });
+/** Where you sit, as QDAW sees it: the track the seat plays, or null on your feet. */
+function mySeat(): Seat | null {
+  const s = spotOf(jam, jam.me.seat);
+  return s && phase === "play" ? { label: s.label, drums: s.kind === "drums", track: trackFor(s, project) } : null;
+}
+// sat down, QDAW's own Play, Rec, BPM and your track's M and S, in the dock (curate.ts)
+const strip = mountStrip({
+  project: () => project, seat: mySeat, may: () => may(player), edit: (op) => player.edit(op),
+  playing: () => transport.playing, play: (on) => playGroove(on),
+  rec: () => ({ on: recFrom !== null, left: recFrom === null ? 0 : Math.min(4, Math.max(0, Math.ceil(recFrom - nowBeat()))) }), record: toggleTake,
+});
 const takeNow = () => ({ mode: recFrom === null ? "jam" : "rec", open: taken });
 addCommands([
   { group: "Studio", name: "studio_jam", title: "Jam", description: "Jam: play freely, nothing to set up. From Record it stops and leaves the take in QDAW (\\ or Start switches).", execute: () => { jamMode(); return takeNow(); } },
@@ -1079,7 +1091,8 @@ setInterval(() => {
   tape.trim(b, project.bpm);
   if (recFrom !== null && left > 0 && left <= 4) countClick(left);
   takeBar.show(phase === "play");
-  takeBar.paint({ rec: recFrom !== null, by: recFrom !== null && recBy ? jam.others.get(recBy)?.name || "Someone" : "", countIn: Math.max(0, left), seconds: recFrom === null || left > 0 ? 0 : ((b - recFrom) * 60) / project.bpm, open: taken });
+  takeBar.paint({ rec: recFrom !== null, by: recFrom !== null && recBy ? jam.others.get(recBy)?.name || "Someone" : "", countIn: Math.max(0, left), seconds: recFrom === null || left > 0 ? 0 : ((b - recFrom) * 60) / project.bpm, open: mySeat() ? dawLink() : taken });
+  if (phase === "play") strip.paint();
 }, 100);
 /**
  * The sesh's desk beyond the tracks, as FM DAW's Mixer tab sets it (src/mixer.ts): the sound that comes here in slices
@@ -1711,9 +1724,9 @@ if (show) { addCommands(show.commands); $("show-open").addEventListener("click",
 let sourceSeat: Seat | null = null;
 lane = mountLane({
   project: () => project, edit: player.edit, may: () => may(player),
-  seat: () => { if (sourceSeat) return phase === "play" ? sourceSeat : null; const s = spotOf(jam, jam.me.seat); return s && phase === "play" ? { label: s.label, drums: s.kind === "drums", track: trackFor(s, project) } : null; },
+  seat: () => (sourceSeat ? (phase === "play" ? sourceSeat : null) : mySeat()),
   audition: (track) => { const midi = project.tracks[track]?.root ?? 60; noteOn("lane", { track, midi }, 0.8); setTimeout(() => noteOff("lane"), 220); },
-  onToggle: (open) => { if (open) document.exitPointerLock?.(); else { sourceSeat = null; if (phase === "play") lock(); } },
+  onToggle: (open) => { document.documentElement.classList.toggle("qs-laned", open); if (open) document.exitPointerLock?.(); else { sourceSeat = null; if (phase === "play") lock(); } },
 });
 // the full desk over the room (desk-panel.ts): the button, Tab standing, or sitting at the control room's desk
 const desk = mountDesk({
@@ -2051,7 +2064,6 @@ function towardGoal(dt: number): { forward: number; right: number } | null {
 }
 const touch = touchScreen() ? new TouchControls(canvas, {
   tap: tapRoom,
-  stand: () => { if (jam.me.seat) sitOrStand(); },
   note(code, down) {
     if (!down) return noteOff(`touch:${code}`);
     const n = jam.me.seat && phase === "play" ? keyNote(jam, project, code, octave) : null;
@@ -2473,7 +2485,7 @@ function addCardOnce() {
     addCard.show();
   });
 }
-if (here && peopleBtn) curated = curateStudio({ shell: qs, add: () => addPanel?.toggle(true), room: [$("sources-open"), $("desk-open"), decksBtn, states.button], plug: (input) => void guitar(input), take: takeBar.el, seat: $("seat"), main: $("source-near"), people: peopleBtn, heard: $("heard") });
+if (here && peopleBtn) curated = curateStudio({ shell: qs, add: () => addPanel?.toggle(true), room: [$("sources-open"), $("desk-open"), decksBtn, states.button], plug: (input) => void guitar(input), take: takeBar.el, strip: strip.el, stand: () => { if (jam.me.seat) sitOrStand(); }, seat: $("seat"), main: $("source-near"), people: peopleBtn, heard: $("heard") });
 
 function menu() { if (phase !== "play") seatBar.sync(false); states.button.hidden = phase !== "play" || !here; social?.show(phase === "play"); tune.show(!!here && phase === "play"); decksBtn.hidden = phase !== "play"; way.fold(phase === "play"); $("menu").hidden = phase === "play" || sweeping || states.paused; door(); people(); invites(); if (phase === "menu") void refreshHub(); }
 /** The room has a password and turned this page away for it (world.ts locked): the entry panel asks for it. */

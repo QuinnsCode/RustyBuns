@@ -37,7 +37,7 @@ test.skipIf(!hasChrome)("on a phone: walk with the stick, look with a drag, tap 
     await until(tab, "!!window.qjam && !!window.qjam.state().me.wearing", "the room", 60_000);
     await page("qjam.start()");
     await until(tab, "qjam.touch()?.shown", "the touch controls", 30_000);
-    expect(await page<unknown>("qjam.touch()")).toMatchObject({ stick: { x: 0, y: 0 }, stand: false, keys: [] });
+    expect(await page<unknown>("qjam.touch()")).toMatchObject({ stick: { x: 0, y: 0 }, keys: [] });
 
     // the stick pushed up walks you forward
     const before = await me(), stick = await centre(".qt-stick");
@@ -62,7 +62,8 @@ test.skipIf(!hasChrome)("on a phone: walk with the stick, look with a drag, tap 
       return s;
     })()`);
     await drawn(); // the camera is where the walk and the look put it, so the bass is where the tap will find it
-    await until(tab, `!!qjam.onScreen(${JSON.stringify(bass.id)})`, "the bass on the screen", 20_000);
+    // and has come to rest: the shoulder camera eases after a walk, and a quick machine tapped where the bass had been
+    await until(tab, `(async () => { const at = () => JSON.stringify(qjam.onScreen(${JSON.stringify(bass.id)})), a = at(); await new Promise((r) => setTimeout(r, 200)); return a !== "null" && a === at(); })()`, "the bass still on the screen", 20_000);
     const [bx, by] = (await page<[number, number]>(`qjam.onScreen(${JSON.stringify(bass.id)})`));
     // on a slow phone (or CI's software GL) a long frame lands between the finger down and up: still a tap
     await tap({ x: bx, y: by }, async () => {
@@ -76,7 +77,12 @@ test.skipIf(!hasChrome)("on a phone: walk with the stick, look with a drag, tap 
 
     // seated: Stand and the keyboard show, the stick doesn't
     await until(tab, "qjam.touch().keys.length > 0", "the touch keyboard", 30_000);
-    expect(await page<unknown>("qjam.touch()")).toMatchObject({ stick: null, stand: true });
+    expect(await page<unknown>("qjam.touch()")).toMatchObject({ stick: null });
+    // the dock stands on the keyboard: neither covers the other, nor the octave buttons
+    expect(await page<string[]>(`(() => {
+      const box = (q) => document.querySelector(q).getBoundingClientRect(), of = { dock: box("#qs-dock"), keys: box(".qt-keys"), octave: box(".qt-bar") }, ids = Object.keys(of);
+      return ids.flatMap((a, i) => ids.slice(i + 1).flatMap((b) => of[a].left < of[b].right && of[b].left < of[a].right && of[a].top < of[b].bottom && of[b].top < of[a].bottom ? [a + " over " + b] : []));
+    })()`)).toEqual([]);
     // a finger on A plays its note; slid onto S, S's note takes over; lifted, nothing is held
     const [a, s] = await Promise.all([centre(`.qt-key[data-code="KeyA"]`), centre(`.qt-key[data-code="KeyS"]`)]);
     await touch("touchStart", a);
@@ -93,8 +99,8 @@ test.skipIf(!hasChrome)("on a phone: walk with the stick, look with a drag, tap 
     await drawn();
     expect((await me()).yaw).toBe(sat);
 
-    // Stand gets you up, and the stick is back
-    await tap(await centre(".qt-stand"));
+    // Stand up gets you up, and the stick is back
+    await tap(await centre(".dock-stand"));
     await until(tab, "qjam.state().you.seat === null", "stood up", 10_000);
     await until(tab, "!!qjam.touch().stick", "the stick back", 10_000);
   } finally { await tab.close(); }
