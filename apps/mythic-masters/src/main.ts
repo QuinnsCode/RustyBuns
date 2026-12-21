@@ -592,7 +592,7 @@ function start(a: string, b: string, skin: string, watch = false, mates: string[
   const teams: [Creature[], Creature[]] | undefined = mates.length || foes.length ? [[creature(a), ...mates.map(creature)], [creature(b), ...foes.map(creature)]] : undefined;
   fight(creature(a), creature(b), skin, watch, false, teams);
   faceUp();
-  history.replaceState(null, "", `?${new URLSearchParams({ a, b, ...(mates.length ? { with: mates.join(",") } : {}), ...(foes.length ? { and: foes.join(",") } : {}), skin, ...(watch ? { watch: "1" } : {}) })}`);
+  history.replaceState(null, "", `?${new URLSearchParams({ a, b, ...(mates.length ? { with: mates.join(",") } : {}), ...(foes.length ? { and: foes.join(",") } : {}), skin, ...(watch ? { watch: "1" } : {}), ...(lab ? { lab: "1" } : {}) })}`);
 }
 /** `?with=` and `?and=`: the teammates and extra foes a practice link names, at most three each (four a side). */
 const matesOf = (v: string | null) => (v ?? "").split(",").filter(Boolean).slice(0, 3).map((id) => creature(id).id);
@@ -2043,7 +2043,7 @@ function draw(m: Match, alpha: number) {
     const struck = moveFx.flashOf(i, m.tick) ** 2 * 0.1;
     const armoured = poise(f) === "armour"; // planted behind its swing: the hide goes gold, and a jab glances off
     const tempo = f.act?.move.tempo, full = tempo?.kind === "charge" ? Math.min(1, holding(f) / (tempo.full * HZ)) ** 2 : 0; // a held swing pales as it fills, so you see it is about to go: a full strong breaks a guard
-    const flash = Math.max(struck, armoured ? 0.07 + 0.2 * full : holding(f) > 0 ? 0.3 : f.invuln ? (m.tick % 8 < 4 ? (f.state === "ledge" ? 0.2 : 0.12) : 0) : 0); // brighter in the lip's shadow
+    const flash = Math.max(struck, armoured ? 0.15 + 0.2 * full : holding(f) > 0 ? 0.3 : f.invuln ? (m.tick % 8 < 4 ? (f.state === "ledge" ? 0.2 : 0.12) : 0) : 0); // brighter in the lip's shadow
     const p = puppets[i];
     // a blow lands as a hot pulse in the hide, not a white wash: white on a grey hide reads as the texture failing
     if (p) { const foe = m.f[foeOf(m, i)]!; p.square = m.over ? 0 : clamp((Math.hypot(foe.pos.x - f.pos.x, foe.pos.z - f.pos.z) - f.b.radius - foe.b.radius - 0.8) / 1.2, 0, 1); p.update(f, alpha, m.tick, foe.pos, foe.b.radius); p.flash(armoured ? (full > 0.6 ? 0xffee88 : 0xe8a020) : holding(f) > 0 ? 0xffee88 : struck > 0.01 ? 0xff6a30 : 0xffe8d0, flash); return; }
@@ -3104,6 +3104,14 @@ Object.assign(window, {
     },
     /** Where the camera stands in a fight: "lock" (behind you) or "side" (side-on to both, to judge a move). */
     camera: (mode: "lock" | "side") => { camMode = mode; },
+    /** Pixels the scene draws that are not a number: the bloom spreads even one into a black block. 0 is right. */
+    badPixels: () => {
+      const [w, h] = [innerWidth, innerHeight], rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.FloatType }), px = new Float32Array(w * h * 4), was = renderer.getRenderTarget();
+      renderer.setRenderTarget(rt); renderer.render(scene, camera); renderer.readRenderTargetPixels(rt, 0, 0, w, h, px); renderer.setRenderTarget(was); rt.dispose();
+      let n = 0;
+      for (let i = 0; i < px.length; i += 4) if (!Number.isFinite(px[i]! + px[i + 1]! + px[i + 2]!)) n++;
+      return n;
+    },
     /** The fight HUD's skins (src/hud/skins/): `hud()` lists them and names the one showing, `hud(id)` wears one (an id or its index). */
     /** The quality tier drawn at `now` (low, mid or high), each step the frame budget took to get there (`?quality=` sets where it starts), and the plant budget that tier set. */
     /** `choice` is Settings > Display's pick (auto, low, mid, high; `quality(choice)` picks as its buttons do); `bloom`, `pixelRatio`, `shadows` and `exposure` what the renderer does now, `looks` the Display rows. */

@@ -77,9 +77,15 @@ describe("on the beat (#6304)", () => {
 test.skipIf(!chromePath())("in the running game: the lab pauses a fight, steps a held strong swing into its armour and out of it, and says so", async () => {
   const [chrome, vite] = await Promise.all([launchChrome(), startVite(new URL("..", import.meta.url).pathname)]);
   try {
-    const tab = await openTab(chrome.cdp, { w: 1280, h: 720 });
+    const tab = await openTab(chrome.cdp, { w: 640, h: 360 }); // small: a CI runner draws in software
     await load(chrome.cdp, tab, `${vite.url}?a=sasquatch&b=hodag&skin=stadium&lab=1`, 1500);
-    await waitFor(tab, "the bell", "(mythicMasters.state()?.tick ?? 0) > 2");
+    // cut the faceoff as any key does: it holds the fight at tick 0, 25 s and more at a CI runner's few frames a second
+    await waitFor(tab, "the fight", "!!globalThis.mythicMasters?.state()");
+    await tab.eval("mythicMasters.director.cut()");
+    await waitFor(tab, "the bell", "(mythicMasters.state()?.tick ?? 0) > 2", 30_000, "({ tick: mythicMasters.state()?.tick, director: mythicMasters.director.state(), at: location.search })");
+    // no pixel of a fight is a NaN: the hodag's hide had a few, and the bloom blacked out most of the screen with them
+    const bad = await tab.eval<number>(`(async () => { mythicMasters.camera("side"); let n = 0; for (let k = 0; k < 24; k++) { n += mythicMasters.badPixels(); for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame); } return n; })()`);
+    expect(bad).toBe(0);
     await tab.eval(`mythicMasters.lab({ speed: 0, gap: 12 }); mythicMasters.hold(["heavy"]); mythicMasters.lab({ step: 26 })`);
     const phase = (want: string) => waitFor(tab, want, `mythicMasters.lab().fighters[0].phase === "${want}"`, 20_000, "mythicMasters.lab()");
     await phase("armour");
