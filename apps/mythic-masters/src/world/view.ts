@@ -1686,6 +1686,11 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       ctx.strokeStyle = c.sure ? "#ff5a3a" : "#f2e27a"; ctx.lineWidth = 1.6; ctx.setLineDash(c.sure ? [] : [4, 3]);
       ctx.beginPath(); ctx.arc(c.x * k, c.z * k, Math.max(c.r * k, 6), 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
     }
+    // the stone to walk to next in each region still to win: a red ring, dark round the outside so it shows on any ground
+    for (const n of open) {
+      const p = beaten.has(n) ? undefined : TRAILS.get(n)?.stones[hooks.cleared(n)];
+      if (p) for (const [r, c, wide] of [[4.5, "#1a120c", 3.2], [4.5, "#ff4a3a", 1.6]] as const) { ctx.strokeStyle = c; ctx.lineWidth = wide; ctx.beginPath(); ctx.arc(p.x * k, p.z * k, r, 0, Math.PI * 2); ctx.stroke(); }
+    }
     // a lair's cave mouth, once you've seen its ground: a dark arch over a black throat
     for (const g of REGIONS) if (g.tier === "playable" && open.has(g.n) && !beaten.has(g.n) && lairOf(g.id)) {
       const a = arenaOf(g);
@@ -1739,9 +1744,12 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     const near = opensRoadTo(g, beaten, me.region);
     return `win ${near ? `${near.name}'s` : "a neighbouring"} arena to open the road`;
   }
+  /** A tap on region n takes you there: one you have won, or the open one ahead, whose first stone is miles from the last
+   *  lair (the first is nearly 12 km, #8259). Not the one you are walking: its trail is for walking. */
+  const goesTo = (n: number) => beaten.has(n) || (n !== me.region && openRegions(beaten).has(n) && TRAILS.has(n));
   map.addEventListener("mousemove", (e) => {
     const g = pointAt(e), shut = g && whatOpens(g);
-    map.title = !g ? "Open sea" : shut ? `${g.n}. ${g.name}: ${shut}` : `${g.n}. ${g.name}${beaten.has(g.n) && hud.classList.contains("big-map") ? ": click to travel to its arena" : ""}`;
+    map.title = !g ? "Open sea" : shut ? `${g.n}. ${g.name}: ${shut}` : `${g.n}. ${g.name}${goesTo(g.n) && hud.classList.contains("big-map") ? `: click to travel to ${beaten.has(g.n) ? "its arena" : "your stone there"}` : ""}`;
   });
   // A tap opens the map big; on the big map a won region travels there, a grey piece says what opens it
   // (the map stays up), anywhere else closes it.
@@ -1751,7 +1759,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     if (fire && fastTravel(fire.id)) { hud.classList.remove("big-map"); return; }
     const g = pointAt(e), shut = g && whatOpens(g);
     if (g && shut) { toast(`${icon("lock")} ${esc(g.name)}: ${esc(shut)}.`); return; }
-    if (g && beaten.has(g.n)) travel(g.n);
+    if (g && goesTo(g.n)) travel(g.n);
     hud.classList.remove("big-map");
   });
   window.addEventListener("keydown", (e: KeyboardEvent) => { if ((group.visible || inside) && actionOf(e.code) === "map") hud.classList.toggle("big-map"); });
