@@ -1,0 +1,43 @@
+// The titans' models (src/world/titan-models): they stay inside their budget, and they move as something that heavy
+// would. Nothing here draws; the journey through the running page is titan-bench.test.ts.
+import { describe, expect, test } from "bun:test";
+import * as THREE from "three";
+import { TITAN_IDS, titanModel, type Phase, type Titan } from "../src/world/titan-models/index.ts";
+
+const run = (t: Titan, secs: number, phase: Phase, speed: number, each?: () => void) => { for (let i = 0; i < secs * 60; i++) { t.update(1 / 60, { phase, speed, jaw: 0, turn: 0 }); each?.(); } };
+const count = (t: Titan) => {
+  let draws = 0, triangles = 0;
+  t.group.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    const g: THREE.BufferGeometry = o.geometry, one = (g.index?.count ?? g.getAttribute("position").count) / 3;
+    const many = o instanceof THREE.InstancedMesh ? o.count : g instanceof THREE.InstancedBufferGeometry ? (g.getAttribute("aAt") ?? g.getAttribute("aWay")).count : 1;
+    draws++; triangles += one * many;
+  });
+  return { draws, triangles };
+};
+
+for (const id of TITAN_IDS) test(`${id}: at most 6 draws and 60k triangles, and every joint is a number`, () => {
+  const t = titanModel(id);
+  for (const phase of ["omen", "rise", "hunt", "leave"] as const) run(t, 4, phase, 9);
+  const { draws, triangles } = count(t), mouth = t.group.getObjectByName("mouth")!.position;
+  expect(draws).toBeLessThanOrEqual(6);
+  expect(triangles).toBeLessThanOrEqual(60_000);
+  expect(Number.isFinite(mouth.x + mouth.y + mouth.z)).toBe(true);
+  t.dispose();
+});
+
+describe("the ox", () => {
+  test("walks one hoof at a time, and a planted hoof stays where it is in the world", () => {
+    const t = titanModel("blue-ox"), foot = [11, 14, 17, 20].map((i) => t.group.getObjectByName(`ox-${i}`)!.position), speed = 7;
+    run(t, 14, "rise", 0);
+    let slip = 0, inAir = 0, steps = 0; const was = foot.map((f) => ({ x: f.x, down: true }));
+    run(t, 20, "hunt", speed, () => {
+      inAir = Math.max(inAir, foot.filter((f) => f.y > 10.3).length);
+      foot.forEach((f, i) => { const w = was[i]!, down = f.y <= 10.001; if (down && w.down) slip = Math.max(slip, Math.abs(f.x - w.x + speed / 60)); if (down && !w.down) steps++; w.x = f.x; w.down = down; });
+    });
+    expect(inAir).toBe(1);
+    expect(slip).toBeLessThan(0.01);
+    expect(steps).toBeGreaterThan(8);
+    t.dispose();
+  });
+});
