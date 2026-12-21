@@ -262,12 +262,12 @@ export function pinesSet(env: THREE.Texture | null): Place {
       }
       // the push in on the Book while its own line is said, and the look from the trees
       const near = dawn ? 0 : during(t, 24.1, 26.9, 0.9), outside = t > WATCHED[0] && t < WATCHED[1], since = t - WATCHED[0];
-      if (near > 0) at.lerp(book.root.position, 0.62 * near);
-      if (outside) { from.copy(HIDE).add(V(-0.16 * since * drift, 0.012 * drift * wander(now, 6), -0.05 * since * drift)); at.set(mix(-0.7, -1.5, wide), 2.75, -1.9); }
+      if (near > 0) at.lerp(book.root.position, 0.34 * near);
+      if (outside) { from.copy(HIDE).add(V(-0.16 * since * drift, 0.012 * drift * wander(now, 6), -0.05 * since * drift)); at.set(mix(-0.1, -1.4, wide), mix(3.1, 3.75, wide), -1.9); }
       crown.visible = lurker.root.visible = outside;
       if (outside) { // hung off the lens, a little to the right, its breath lifting it
         lurker.root.position.copy(at).sub(from).normalize(); const right = V(-lurker.root.position.z, 0, lurker.root.position.x).normalize();
-        lurker.root.position.multiplyScalar(1.25).addScaledVector(right, mix(-0.27, -0.86, wide) - 1.0 * (1 - ease((since - 0.15) / 0.95))).add(from); lurker.root.position.y += mix(0.07, -0.13, wide) + 0.016 * Math.sin(now * 1.7); lurker.root.rotation.set(0, Math.atan2(from.x - at.x, from.z - at.z), 0); lurker.root.scale.setScalar(mix(0.62, 1, wide)); lurker.head.rotation.set(0.1, -0.75 - 0.8 * ease((t - 22.45) / 0.6), 0.06);
+        lurker.root.position.multiplyScalar(1.25).addScaledVector(right, mix(-0.27, -0.86, wide) - 1.0 * (1 - ease((since - 0.15) / 0.95))).add(from); lurker.root.position.y += mix(-0.02, -0.34, wide) + 0.016 * Math.sin(now * 1.7); lurker.root.rotation.set(0, Math.atan2(from.x - at.x, from.z - at.z), 0); lurker.root.scale.setScalar(mix(0.62, 1, wide)); lurker.head.rotation.set(0.1, -0.75 - 0.8 * ease((t - 22.45) / 0.6), 0.06);
       }
       rim.intensity = outside ? 9 : 0; if (outside) rim.position.copy(lurker.root.position).add(V(0.75, 0.7, -0.5));
       cast(c, rush);
@@ -283,7 +283,7 @@ export function pinesSet(env: THREE.Texture | null): Place {
       dome.position.copy(from);
       const drop = clamp01((t - DROPS) / 0.2), head = from.distanceTo(A.body.localToWorld(V(0, 1.12, 0.1))), other = from.distanceTo(B.body.localToWorld(V(0, 1.12, 0.1))), saw = mix(head, other, Math.max(c.says[1], during(t, 19.8, 23.5), during(t, 27.4, 30.5))), onBook = Math.max(during(t, 17.4, 19.2, 0.5), during(t, 24, 25.2, 0.4)) * 0.8;
       const focus = dawn ? mix(1.6, from.distanceTo(CHEST), ease((t - 37.2) / 0.8)) : mix(mix(mix(saw, from.distanceTo(book.root.position), onBook), 9, Math.max(rush * 0.9, 1 - ease((t - 13.7) / 0.9))), from.distanceTo(book.root.position), drop);
-      return { from, at, fov: dawn ? mix(74, 58, wide) : outside ? mix(74, 58, wide) : mix(76, 62, wide) - 15 * near, roll: outside ? 0 : drift * (0.02 * Math.sin(t * 0.5) + shake * 2 * Math.sin(now * 40)), focus: outside ? 6.4 : Math.max(0.25, focus), aperture: dawn ? 2.6 : 3, flare: opens * 0.95 * dawn };
+      return { from, at, fov: dawn ? mix(74, 58, wide) : outside ? mix(76, 64, wide) : mix(76, 62, wide) - 9 * near, roll: outside ? 0 : drift * (0.02 * Math.sin(t * 0.5) + shake * 2 * Math.sin(now * 40)), focus: outside ? 6.4 : Math.max(0.25, focus), aperture: dawn ? 2.6 : 3, flare: opens * 0.95 * dawn };
     },
     marks: () => ({ grey: A.body.localToWorld(V(0, 1.13, 0)), other: B.body.localToWorld(V(0, 1.13, 0)), saucer: saucer.root.position.clone(), book: book.root.position.clone() }),
   };
