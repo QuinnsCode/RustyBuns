@@ -2038,10 +2038,11 @@ function draw(m: Match, alpha: number) {
     // A faint, quick pulse: the hit reads at the contact point (fx.ts), not as the whole body turning one colour (#4645).
     const struck = moveFx.flashOf(i, m.tick) ** 2 * 0.1;
     const armoured = poise(f) === "armour"; // planted behind its swing: the hide goes gold, and a jab glances off
-    const flash = Math.max(struck, armoured ? 0.07 : holding(f) > 0 ? 0.3 : f.invuln ? (m.tick % 8 < 4 ? (f.state === "ledge" ? 0.2 : 0.12) : 0) : 0); // brighter in the lip's shadow
+    const tempo = f.act?.move.tempo, full = tempo?.kind === "charge" ? Math.min(1, holding(f) / (tempo.full * HZ)) ** 2 : 0; // a held swing pales as it fills, so you see it is about to go: a full strong breaks a guard
+    const flash = Math.max(struck, armoured ? 0.07 + 0.2 * full : holding(f) > 0 ? 0.3 : f.invuln ? (m.tick % 8 < 4 ? (f.state === "ledge" ? 0.2 : 0.12) : 0) : 0); // brighter in the lip's shadow
     const p = puppets[i];
     // a blow lands as a hot pulse in the hide, not a white wash: white on a grey hide reads as the texture failing
-    if (p) { const foe = m.f[foeOf(m, i)]!; p.square = m.over ? 0 : clamp((Math.hypot(foe.pos.x - f.pos.x, foe.pos.z - f.pos.z) - f.b.radius - foe.b.radius - 0.8) / 1.2, 0, 1); p.update(f, alpha, m.tick, foe.pos, foe.b.radius); p.flash(armoured ? 0xe8a020 : holding(f) > 0 ? 0xffee88 : struck > 0.01 ? 0xff6a30 : 0xffe8d0, flash); return; }
+    if (p) { const foe = m.f[foeOf(m, i)]!; p.square = m.over ? 0 : clamp((Math.hypot(foe.pos.x - f.pos.x, foe.pos.z - f.pos.z) - f.b.radius - foe.b.radius - 0.8) / 1.2, 0, 1); p.update(f, alpha, m.tick, foe.pos, foe.b.radius); p.flash(armoured ? (full > 0.6 ? 0xffee88 : 0xe8a020) : holding(f) > 0 ? 0xffee88 : struck > 0.01 ? 0xff6a30 : 0xffe8d0, flash); return; }
     const torso = g.children[0] as THREE.Mesh, mat = torso.material as THREE.MeshStandardMaterial;
     mat.emissive.setHex(holding(f) > 0 ? 0xffee88 : 0xffffff); mat.emissiveIntensity = flash;
   });

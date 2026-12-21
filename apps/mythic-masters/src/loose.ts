@@ -199,4 +199,4 @@ export const CARD_COLOR = `
   if ( vCardTip > 0.12 + 0.85 * cardS * cardS + 0.1 * cardS ) discard;
   diffuseColor.rgb = mix( vCardRoot, diffuseColor.rgb, smoothstep( 0.1, 0.8, vCardTip ) ) * mix( 1.0, 0.85, vCardTip * vCardTip ) * mix( 0.75, 1.2, cardS );`;
 /** After the lights and the field look: a card is matte, no sun glint, sky reflection, rim or field-look edge glow. */
-export const CARD_LIGHT = "reflectedLight.directSpecular *= 0.0; reflectedLight.indirectSpecular *= 0.0; totalEmissiveRadiance *= 0.0;";
+export const CARD_LIGHT = "reflectedLight.directSpecular *= 0.0; reflectedLight.indirectSpecular *= 0.0; totalEmissiveRadiance *= 0.55;"; // dimmer than the hide, but lit with it: left dark, a held swing turned the coat to black blotches
