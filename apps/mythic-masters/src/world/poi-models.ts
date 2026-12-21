@@ -94,20 +94,23 @@ export function caveMouth(): G {
   return join(out);
 }
 
-/** An old lookout mast, 28 m: three poles leaning in to a red-roofed lamp house, laced with crossed braces. */
-export function mast(): G {
+/** An old lookout mast, 28 m: three poles leaning in to a red-roofed lamp house, laced with crossed braces. `far`: its poles, a few
+ * braces and its roof, for the skyline. */
+export function mast(far = false): G {
   const rnd = mulberry32(44), out: G[] = [], TOP = 24.5, WOOD = 0x9a8468, r = (y: number) => 2.3 + (0.62 - 2.3) * (y / TOP), at = (i: number, y: number) => V(Math.cos((i * Math.PI * 2) / 3) * r(y), y, Math.sin((i * Math.PI * 2) / 3) * r(y));
   for (let i = 0; i < 3; i++) {
     out.push(paint(pole(at(i, -0.6), at(i, TOP), 0.24, 0.15, 7), WOOD, 0.3, rnd), paint(crag(80 + i, 1).scale(0.7, 0.45, 0.7).translate(at(i, 0).x, 0.05, at(i, 0).z), 0x77706a, 0.3, rnd));
     for (let k = 0; k < 6; k++) {
+      if (far && k % 2) continue;
       const y0 = 1.2 + k * 3.8, y1 = y0 + 3.8;
-      out.push(paint(pole(at(i, y0), at((i + 1) % 3, y0), 0.08, 0.08, 5), WOOD, 0.3, rnd), paint(pole(at(i, y0), at((i + 1) % 3, y1), 0.055, 0.055, 4), 0x7c6a54, 0.3, rnd), paint(pole(at((i + 1) % 3, y0), at(i, y1), 0.055, 0.055, 4), 0x7c6a54, 0.3, rnd));
+      out.push(paint(pole(at(i, y0), at((i + 1) % 3, y0), 0.08, 0.08, 5), WOOD, 0.3, rnd));
+      if (!far) out.push(paint(pole(at(i, y0), at((i + 1) % 3, y1), 0.055, 0.055, 4), 0x7c6a54, 0.3, rnd), paint(pole(at((i + 1) % 3, y0), at(i, y1), 0.055, 0.055, 4), 0x7c6a54, 0.3, rnd));
     }
   }
   // the ladder up one side, the deck and its rail
-  for (let y = 0.5; y < TOP; y += 0.55) { const a = at(0, y), b = at(1, y), m = a.clone().lerp(b, 0.5); out.push(paint(box(0.5, 0.05, 0.05, 0, 0, 0).rotateY(-Math.PI / 6 + Math.PI / 2).translate(m.x, m.y, m.z), 0x7c6a54)); }
+  for (let y = 0.5; y < TOP && !far; y += 0.55) { const a = at(0, y), b = at(1, y), m = a.clone().lerp(b, 0.5); out.push(paint(box(0.5, 0.05, 0.05, 0, 0, 0).rotateY(-Math.PI / 6 + Math.PI / 2).translate(m.x, m.y, m.z), 0x7c6a54)); }
   out.push(paint(new THREE.CylinderGeometry(1.7, 1.5, 0.2, 9).translate(0, TOP, 0), 0x7c6a54, 0.4, rnd));
-  for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2, b = ((i + 1) / 9) * Math.PI * 2, p = V(Math.cos(a) * 1.6, TOP + 1, Math.sin(a) * 1.6); out.push(paint(pole(V(p.x, TOP, p.z), p, 0.05, 0.05, 4), WOOD), paint(pole(p, V(Math.cos(b) * 1.6, TOP + 1, Math.sin(b) * 1.6), 0.045, 0.045, 4), WOOD)); }
+  if (!far) for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2, b = ((i + 1) / 9) * Math.PI * 2, p = V(Math.cos(a) * 1.6, TOP + 1, Math.sin(a) * 1.6); out.push(paint(pole(V(p.x, TOP, p.z), p, 0.05, 0.05, 4), WOOD), paint(pole(p, V(Math.cos(b) * 1.6, TOP + 1, Math.sin(b) * 1.6), 0.045, 0.045, 4), WOOD)); }
   for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2 + 0.4; out.push(paint(pole(V(Math.cos(a) * 1.05, TOP, Math.sin(a) * 1.05), V(Math.cos(a) * 1.05, TOP + 2.3, Math.sin(a) * 1.05), 0.07, 0.07, 5), WOOD)); }
   out.push(paint(new THREE.ConeGeometry(1.95, 1.5, 9).translate(0, TOP + 3, 0), 0xd0442e, 0.25, rnd), paint(new THREE.SphereGeometry(0.16, 8, 6).translate(0, TOP + 3.85, 0), 0xd0442e));
   return join(out);

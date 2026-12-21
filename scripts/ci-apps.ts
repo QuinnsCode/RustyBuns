@@ -105,7 +105,7 @@ export const APPS: Record<string, App> = {
   "tscircuit-desktop": { test: "bun test", prep: "bun run native", perOs: true, boot: true },
   "tanstack-start-example": { test: "bun test test", boot: true },
   "what-would-fantano-say": { test: "bun test test", drop: false },
-  "mythic-masters":    { test: "bun test test", drop: false },
+  "mythic-masters":    { test: "bun test test", shards: 4, drop: false },
 };
 
 const RUNNERS = [

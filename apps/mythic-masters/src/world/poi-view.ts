@@ -39,6 +39,8 @@ export interface PlaceSet { all: readonly Poi[]; near(me: { x: number; z: number
 const CONTINENT: PlaceSet = { all: ALL, near: (me) => POIS.get(ownerAt(me.x, me.z)) ?? [], region: (me) => ownerAt(me.x, me.z) };
 
 const DRAW_R = 1800; // metres: places farther than this aren't laid out
+/** Metres: each kind is drawn as far as you could make it out. A mast is a mark on the skyline, plain past CLOSE. */
+const SEEN: Record<Poi["kind"], number> = { tape: 160, fire: 160, cabin: 420, cave: 420, board: DRAW_R, landmark: DRAW_R }, CLOSE = 200;
 const WISP = 0xe8f4ff;
 const DOOR = 0x4e3220, LAMP = 0xffc766, SHED = 0x7a3b30, CORK = 0xc89b5e, ROCK = 0x6a6258, THROAT = 0x050403;
 /** `door`: walked up to a town's front door (a sighting board's place) or a cave's mouth; the world walks you in. */
@@ -59,7 +61,7 @@ export function poiView(group: THREE.Group, camera: THREE.Camera, groundY: (x: n
   // the ground round a lit fire takes its light
   const glows = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: glowMap(), color: 0xff8a30, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }), cap);
   glows.count = 0; glows.frustumCulled = false; group.add(glows);
-  const masts = painted(mast()), lamps = mesh(new THREE.SphereGeometry(0.45, 12, 8), 0xffd890, true);
+  const masts = painted(mast()), farMasts = painted(mast(true)), lamps = mesh(new THREE.SphereGeometry(0.45, 12, 8), 0xffd890, true);
   lamps.material.color.multiplyScalar(2);
   // A town's fronts, its region's building kit (town-kits.ts): each colour one instanced mesh, laid once per town round
   // its door. A kit's meshes are made the first time one of its towns is near (`fronts` is every kit's made so far).
@@ -91,7 +93,7 @@ export function poiView(group: THREE.Group, camera: THREE.Camera, groundY: (x: n
   const mouths = new THREE.InstancedMesh(caveMouth(), stony(new THREE.MeshStandardMaterial({ color: ROCK, roughness: 0.95, flatShading: true })), cap);
   mouths.count = 0; mouths.frustumCulled = false; mouths.castShadow = mouths.receiveShadow = true; group.add(mouths);
   const throats = mesh(new THREE.CircleGeometry(2.3, 18, 0, Math.PI).scale(1, 1.6, 1).translate(0, 0, 1.6), THROAT, true), plain = new THREE.Color(1, 1, 1);
-  const all: THREE.InstancedMesh[] = [stumps, tapes, fires, flames, glows, masts, lamps, wisps, cabins, doors, panes, sheds, corks, mouths, throats, ...fronts];
+  const all: THREE.InstancedMesh[] = [stumps, tapes, fires, flames, glows, masts, farMasts, lamps, wisps, cabins, doors, panes, sheds, corks, mouths, throats, ...fronts];
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3(), sc = new THREE.Vector3();
   const put = (im: THREE.InstancedMesh, x: number, y: number, z: number, yaw = 0, sx = 1, sy = 1) => {
     q.setFromAxisAngle(up, yaw);
@@ -108,7 +110,8 @@ export function poiView(group: THREE.Group, camera: THREE.Camera, groundY: (x: n
       const j = log(), out: string[] = [];
       for (const im of all) im.count = 0;
       for (const p of set.all) {
-        if (!open.has(p.n) || Math.hypot(p.x - me.x, p.z - me.z) > DRAW_R) continue;
+        const off = Math.hypot(p.x - me.x, p.z - me.z);
+        if (!open.has(p.n) || off > (p.kind === "fire" && marked(j, p) ? 600 : SEEN[p.kind])) continue; // a lit fire shows from farther
         const y = Math.max(0, groundY(p.x, p.z)), yaw = yawOf(p.id), on = marked(j, p);
         if (p.kind === "tape") { put(stumps, p.x, y - 0.05, p.z, yaw, 1.25, 0.9); if (!on) put(tapes, p.x, y + 1.35 + Math.sin(clock * 2 + yaw) * 0.08, p.z, yaw + clock * 0.6); }
         else if (p.kind === "fire") {
@@ -118,7 +121,7 @@ export function poiView(group: THREE.Group, camera: THREE.Camera, groundY: (x: n
         else if (p.kind === "board") { for (const f of frontsOf(p.n)) put(f, p.x, y - 0.15, p.z, yaw); }
         else if (p.kind === "cave") { const land = REGIONS[p.n - 1]; mouths.setColorAt(mouths.count, (land && STONE[land.biome]) ?? plain); put(mouths, p.x, y - 0.4, p.z, yaw); put(throats, p.x, y - 0.4, p.z, yaw); }
         else if (p.kind === "cabin") { put(cabins, p.x, y, p.z, yaw); put(doors, p.x, y, p.z, yaw); put(panes, p.x, y, p.z, yaw); }
-        else { put(masts, p.x, y, p.z, yaw); put(lamps, p.x, y + MAST_LAMP, p.z); }
+        else { put(off < CLOSE ? masts : farMasts, p.x, y, p.z, yaw); put(lamps, p.x, y + MAST_LAMP, p.z); }
       }
       // The next sign of each contract you took here: a wisp bobbing over the spot, seen from a way off.
       for (const c of nextClues(j, set.region(me), set.hunts)) {

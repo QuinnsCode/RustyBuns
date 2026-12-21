@@ -1,5 +1,5 @@
 // Six things only each region has (#8268): where they stand, what they cost to draw, and how the living ones mind you.
-import { expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { build } from "../src/world/prop-models/index.ts";
 import { against, being, BOLT_R, KINDS, LIFT_R, lineOf, mind, propsOf, rooted } from "../src/world/props.ts";
 import { TRAILS } from "../src/world/trail.ts";
@@ -39,8 +39,8 @@ test("a heron lifts off when you come close, a hare bolts away from you", () => 
   }
 });
 
-test("every model has three details, each lighter than the last, and none too heavy to stand by a trail", () => {
-  for (const k of KINDS) {
+describe("three details, each lighter than the last, and none too heavy to stand by a trail", () => {
+  for (const k of KINDS) test(k.id, () => {
     const tris = ([0, 1, 2] as const).map((d) => {
       const g = build(k.id, d, k.class === "alive"), at = g.getAttribute("position"), n = (g.index?.count ?? at.count) / 3;
       expect(Array.from(at.array).every(Number.isFinite)).toBe(true);
@@ -48,5 +48,5 @@ test("every model has three details, each lighter than the last, and none too he
       return n;
     });
     expect({ kind: k.id, lighter: tris[0]! > tris[1]! && tris[1]! > tris[2]!, close: tris[0]! < 30_000, far: tris[2]! < 2_200 }).toEqual({ kind: k.id, lighter: true, close: true, far: true });
-  }
+  });
 });
