@@ -2,7 +2,7 @@
 // which opens your own settings in five sections, each titled by its own name: Sound, Controls, Look, Character and
 // Plug in. What is the same on every page is drawn here (light or dark, the font, your show name); a page adds its own
 // (the jam room's levels and people, its keys card, its graphics, its instrument) with `add`. The room's setup is not
-// yours alone, so it stays in the room card's Setup tab. Your choices are kept by you-keep.ts, on your account when
+// yours alone, so it stays in the room's own Room box. Your choices are kept by you-keep.ts, on your account when
 // signed in. Drawn once a page: mountWay puts the chip beside the room pill.
 import { eqosys } from "@rustybuns/util/eqosys";
 import { APP, EQOSYS, SIGN_IN_FROM } from "./account.ts";
