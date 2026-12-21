@@ -51,7 +51,7 @@ import { worldView, type Foe } from "./world/view.ts";
 import { travelOf } from "./world/world.ts";
 import { plantBudget, setPlantBudget } from "./world/flora.ts";
 import { applyQuality, budgetQuality, type Quality, QUALITY } from "@rustybuns/util/quality";
-import { CHOICES, type Choice, choose, looksOf, qualityNote, startChoice } from "./display.ts";
+import { CHOICES, type Choice, choose, FIGHT_VIEWS, fightView, keepFightView, looksOf, qualityNote, startChoice } from "./display.ts";
 import { music as score, SCORE, type Cue } from "./music.ts";
 import { tutorial } from "@rustybuns/util/tutorial";
 import { accountChip, achieve, achievements, canSignIn, finishSignIn, fresh, login, ready, reportButton } from "./account.ts";
@@ -106,6 +106,9 @@ import { freshTicket, invitedBy, joinParty, openParty, partyCode, signInToJoin }
 import type { Friend } from "./world/view.ts";
 import { ARENA, foeOf, head, held as holding, HZ, IDLE, swingPhase, warning, type Fighter, type Input, type Match } from "./sim.ts";
 import { lockCamera, sideTurn } from "./lock-camera.ts";
+import { DuelCamera } from "./duel-camera.ts";
+import { DuelLook, SOFT } from "./duel-look.ts";
+import { dodgeNow, handsOf, type Moment as Staged, MOMENTS, stand } from "./duel-stage.ts";
 import { tsSim, wasmSim, type Live, type Sim } from "./sim-wasm.ts";
 import simWasm from "./sim.wasm?url";
 
@@ -153,9 +156,9 @@ camera.position.set(-14, 7, 0);
 // skips the extra passes and draws straight to the screen, until Settings > Display turns Bloom on there.
 const PHONE = matchMedia("(max-width: 700px), (pointer: coarse)").matches;
 const grade = new ShaderPass({
-  uniforms: { tDiffuse: { value: null }, tint: { value: new THREE.Color(1, 1, 1) }, saturation: { value: 1 } },
+  uniforms: { tDiffuse: { value: null }, tint: { value: new THREE.Color(1, 1, 1) }, saturation: { value: 1 }, ...SOFT.uniforms },
   vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-  fragmentShader: "uniform sampler2D tDiffuse; uniform vec3 tint; uniform float saturation; varying vec2 vUv; void main() { vec4 c = texture2D(tDiffuse, vUv); float l = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722)); gl_FragColor = vec4(mix(vec3(l), c.rgb, saturation) * tint, c.a); }",
+  fragmentShader: SOFT.pars + "uniform sampler2D tDiffuse; uniform vec3 tint; uniform float saturation; varying vec2 vUv; void main() { vec4 c = look(tDiffuse, vUv); float l = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722)); gl_FragColor = vec4(mix(vec3(l), c.rgb, saturation) * tint, c.a); }",
 });
 let composer: EffectComposer | null = null;
 /** The bloom chain: made at load on a desktop not on Low, else the first time Bloom is wanted on a tier that has it. */
@@ -166,6 +169,10 @@ function composeBloom() {
   c.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.45, 0.5, 0.88));
   c.addPass(grade);
   c.addPass(new OutputPass());
+  // the picture's depth, for the grade pass to soften what stands well behind a fight (src/duel-look.ts)
+  for (const t of [c.renderTarget1, c.renderTarget2]) t.depthTexture = new THREE.DepthTexture(t.width, t.height);
+  const plain = grade.render.bind(grade);
+  grade.render = (r, write, read, dt, mask) => { grade.uniforms.tDepth!.value = read.depthTexture; grade.uniforms.px!.value.set(1 / read.width, 1 / read.height); plain(r, write, read, dt, mask); };
   c.setPixelRatio(renderer.getPixelRatio()); c.setSize(innerWidth, innerHeight);
   return c;
 }
@@ -511,6 +518,12 @@ let hitStop = 0; // seconds the fight holds still after a big hit lands, so the 
 let shove = { x: 0, z: 0 }; // a heavy hit's push on the camera along the blow, metres, easing back
 let shake = 0; // how hard the camera is shaking after a hit, in metres, easing off
 let camMode: "lock" | "side" = "lock"; // behind you looking at them, or side-on to both (for judging the art)
+let fightShot = fightView(((): Storage | null => { try { return localStorage; } catch { return null; } })()); // Settings > Display > Fight camera
+const duelCam = new DuelCamera();
+let closeness = 0; // 1 the close camera, 0 the wide one: eased, so a ring-out or a pick in Settings glides over
+let duelLook: DuelLook | null = null;
+/** A moment being set up for a harness (src/duel-stage.ts): the ticks it has run, whether it holds still now, and who waits for that. */
+let staged: { mo: Staged; n: number; still: boolean; ready: () => void } | null = null;
 const keys = new Set<string>(); // the keys and mouse buttons down, by code; `actionOf` reads them as actions
 let held: Set<string> | null = null; // the actions an agent asked to hold, instead of the keyboard
 // --- the director's scenes (src/director.ts): the tape, the standoffs, the freeze frames --------------------------
@@ -561,12 +574,13 @@ const matesOf = (v: string | null) => (v ?? "").split(",").filter(Boolean).slice
 function fight(a: Creature, b: Creature, skin: string, watch = false, vs = false, teams?: [Creature[], Creature[]]) {
   versusOn = vs; if (!vs) mine = 0;
   if (!teams || !vs) wildBot = null;
-  world.hide(); shelf?.dispose(); shelf = null;
+  const night = trip || coopAt ? world.ambient().night : 0; // read before the world is put away
+  staged = null; world.hide(); shelf?.dispose(); shelf = null;
   for (const o of [arena, ...models, ...puppets.map((p) => p?.group)]) if (o) scene.remove(o);
   puppets = [null, null]; moveFx.clear();
   const look = ALL_SKINS[skin] ?? SKINS.stadium!;
   arenaLook = ALL_SKINS[skin] ? skin : "stadium";
-  arena = buildArena(scene, look); setGrade(look); moveFx.setGround(floorOf(look));
+  arena = buildArena(scene, look); setGrade(look); duelLook = new DuelLook(scene, arena, look, night); duelCam.reset(); closeness = 1; moveFx.setGround(floorOf(look));
   camera.far = 300; camera.updateProjectionMatrix();
   // A team fight plays on sim.ts (#4400; sim.wasm plays teams too since #4412, a later step).
   if (teams) live = tsSim(teams[0], teams[1]);
@@ -1911,7 +1925,7 @@ function draw(m: Match, alpha: number) {
     const flash = Math.max(struck, holding(f) > 0 ? 0.3 : f.invuln ? (m.tick % 8 < 4 ? (f.state === "ledge" ? 0.2 : 0.12) : 0) : 0); // brighter in the lip's shadow
     const p = puppets[i];
     // a blow lands as a hot pulse in the hide, not a white wash: white on a grey hide reads as the texture failing
-    if (p) { const foe = m.f[foeOf(m, i)]!; p.update(f, alpha, m.tick, foe.pos, foe.b.radius); p.flash(holding(f) > 0 ? 0xffee88 : struck > 0.01 ? 0xff6a30 : 0xffe8d0, flash); return; }
+    if (p) { const foe = m.f[foeOf(m, i)]!; p.square = m.over ? 0 : clamp((Math.hypot(foe.pos.x - f.pos.x, foe.pos.z - f.pos.z) - f.b.radius - foe.b.radius - 0.8) / 1.2, 0, 1); p.update(f, alpha, m.tick, foe.pos, foe.b.radius); p.flash(holding(f) > 0 ? 0xffee88 : struck > 0.01 ? 0xff6a30 : 0xffe8d0, flash); return; }
     const torso = g.children[0] as THREE.Mesh, mat = torso.material as THREE.MeshStandardMaterial;
     mat.emissive.setHex(holding(f) > 0 ? 0xffee88 : 0xffffff); mat.emissiveIntensity = flash;
   });
@@ -1946,7 +1960,14 @@ function draw(m: Match, alpha: number) {
     want.y = Math.max(want.y, CAM_FLOOR - low.pos.y * 1.5);
   }
   want.y = Math.max(want.y, CAM_FLOOR);
-  camera.position.lerp(want, clamp(alpha * 6, 0, 1));
+  // The close camera (src/duel-camera.ts) has its own easing; the wide one still takes a giant and a fall off the ring.
+  const closeUp = fightShot === "close" && camMode === "lock" && !boss && !falling;
+  closeness = closeUp || closeness > 0.001 ? closeness + ((closeUp ? 1 : 0) - closeness) * (1 - Math.exp(-5 * alpha)) : 0;
+  if (closeness > 0.99 && closeUp) closeness = 1;
+  const close = closeness > 0 ? duelCam.step(me, them, camera.aspect, alpha, looks.still) : null;
+  if (!close) duelCam.reset();
+  else if (closeness === 1) shove = { x: 0, z: 0 }; // it has kicks of its own
+  camera.position.lerp(close ? want.lerp(inRing(close.pos), closeness) : want, close ? clamp(alpha * 6, 0, 1) * (1 - closeness) + closeness : clamp(alpha * 6, 0, 1));
   // a hit shakes the camera, hardest on the tick it lands
   shake *= Math.exp(-9 * alpha);
   shove.x *= Math.exp(-7 * alpha); shove.z *= Math.exp(-7 * alpha);
@@ -1954,12 +1975,33 @@ function draw(m: Match, alpha: number) {
   const cr = Math.hypot(camera.position.x, camera.position.z), out = cr > 0.01 ? (shove.x * camera.position.x + shove.z * camera.position.z) / cr : 0;
   const cut = out > 0 && cr > ARENA.radius - 2 ? out / cr : 0;
   camera.position.x += shove.x - camera.position.x * cut; camera.position.z += shove.z - camera.position.z * cut;
-  const sk = shake * looks.shake; // Settings > Display > Screen shake (none with Reduce motion)
+  const sk = shake * looks.shake * (1 - 0.5 * closeness); // half as much from half as far // Settings > Display > Screen shake (none with Reduce motion)
   if (sk > 0.002) camera.position.add(new THREE.Vector3((Math.random() - 0.5) * sk, (Math.random() - 0.5) * sk, (Math.random() - 0.5) * sk));
   // at chest height, a little past the middle toward them: you stay at the frame's edge, they hold its centre
   const aim = camMode === "side" ? 0.5 : 0.58, chest = 0.3 + tall * 0.35;
   const lookY = boss ? them.pos.y + them.b.height * GIANT_SHOT.up : me.pos.y + (them.pos.y - me.pos.y) * aim + chest;
-  camera.lookAt(me.pos.x + dx * aim, lookY, me.pos.z + dz * aim);
+  const look = new THREE.Vector3(me.pos.x + dx * aim, lookY, me.pos.z + dz * aim);
+  camera.lookAt(close ? look.lerp(lookTo.copy(close.look), closeness) : look);
+  if (close) camera.rotateZ(close.roll * closeness);
+  duelLook?.update(camera, me.pos, them.pos, tall, alpha);
+  grade.uniforms.soft!.value = duelLook?.soft ?? 0;
+  grade.uniforms.focus!.value = camera.position.distanceTo(lookTo.set(them.pos.x, them.pos.y, them.pos.z)) + 5;
+}
+const lookTo = new THREE.Vector3();
+/** Kept off the scenery round the ring: past this far out, the camera is slid back in and lifted a little to look over your shoulder. */
+const CAM_OUT = ARENA.radius + 2.6;
+function inRing(p: { x: number; y: number; z: number }) {
+  const r = Math.hypot(p.x, p.z), over = r - CAM_OUT;
+  return over > 0 ? { x: (p.x * CAM_OUT) / r, y: p.y + over * 0.35, z: (p.z * CAM_OUT) / r } : p;
+}
+/** What just happened, as the close camera feels it: a blow you land or take, one you guard, a dodge that slips a swing. */
+function camKicks(cur: Match) {
+  const me = cur.f[mine]!, foe = cur.f[foeOf(cur, mine)]!, side = me.vel.x * Math.sin(foe.yaw) - me.vel.z * Math.cos(foe.yaw) > 0 ? 1 : -1;
+  for (const e of cur.events) if (e.kind === "hit" && (e.by === mine || e.on === mine)) {
+    if (e.guarded) { if (e.on === mine) duelCam.kick("guard", 0.7 + Math.min(0.3, e.damage / 30)); }
+    else duelCam.kick(e.by === mine ? "land" : "hurt", Math.min(1, 0.25 + e.damage / 22), e.at.x * 7.3 + e.at.z * 3.1 > 0 ? 1 : -1);
+  }
+  if (me.state === "dash" && me.t === 1 && foe.state === "attack") duelCam.kick("dodge", 1, side);
 }
 /** The boss shot against a giant: how much further back than the lock camera, its eye height in your own heights, and
  *  how far up the giant it looks (in its heights). */
@@ -2405,6 +2447,11 @@ function huePicker(pane: HTMLElement) {
   pane.append(Object.assign(document.createElement("p"), { textContent: "Your ground: the colour the waves round your feet hum in, which friends know you by. A colour a friend in your room wears is taken." }), box);
 }
 
+function pickView(id: string) {
+  fightShot = id === "wide" ? "wide" : "close";
+  try { keepFightView(fightShot, localStorage); } catch { /* this session only */ }
+}
+
 /** The Account tab: the shared eqosys chip (who is signed in, the way in or out) under a line of the Book's, and your ground's colour. */
 function accountPane(pane: HTMLElement) {
   pane.classList.add("gc-acct");
@@ -2429,6 +2476,7 @@ const controls = mountControls({
   hide: ["lookX", "lookY", "invertY", "zoom", "tilt"], labels: { touch: "Camera turn by touch" },
   // Settings > Display: the quality picker heads Rendering (with Bloom); Vision has brightness, shake and reduce motion
   enable: ["bloom", "shake", "reduceMotion"], lean: true, // a row the game doesn't honour isn't shown at all
+  picks: [{ id: "fightCamera", label: "Fight camera", icon: "Camera", tiers: FIGHT_VIEWS, get: () => fightShot, set: pickView, note: () => (fightShot === "close" ? "Low, over your shoulder." : "Further back and higher: more of the ring.") }],
   quality: { tiers: CHOICES, get: () => qualityChoice, set: (id) => { const c = CHOICES.find(([k]) => k === id); if (c) pickTier(c[0]); }, note: () => qualityNote(drawn, qualityChoice, QUAL.antialias) },
   account: accountPane,
   extras: layoutRows, pad,
@@ -2675,7 +2723,7 @@ function frame(now: number) {
   const step =versusOn ? versus.link()?.step ?? null : null;
   shareLair();
   // A fight against a friend never pauses: a menu open over it only stops your hands.
-  if (m && live && !m.over && (step || ((!paused && !journalOpen) && !versusOn)) && !director.holding && !talking) {
+  if (m && live && !m.over && !staged?.still && (step || ((!paused && !journalOpen) && !versusOn)) && !director.holding && !talking) {
     pollPad();
     if (hitStop > 0) hitStop -= dt; else acc += dt;
     while (acc >= 1 / HZ && !m.over && hitStop <= 0) {
@@ -2685,7 +2733,7 @@ function frame(now: number) {
       if (!both) { acc = Math.min(acc, 0.25); break; } // the friend's input isn't in yet: wait a frame, never guess
       live.step(both);
       if (step && coopAt) coopRoll(cur, step.binds);
-      moveFx.events(cur, cur.events); cosmic.events(cur, cur.events);
+      moveFx.events(cur, cur.events); cosmic.events(cur, cur.events); camKicks(cur);
       rememberHud(hudMem.now, cur);
       for (const e of cur.events) if (e.kind === "hit" && !e.guarded) {
         if (trip && e.by === 1 && cur.f[0].hp < cur.f[0].b.hp * 0.3) director.gag("hurt");
@@ -2699,6 +2747,7 @@ function frame(now: number) {
         hitStop = Math.max(hitStop, Math.min(0.13, 0.04 + e.damage / 300)); acc = 0;
       }
       acc -= 1 / HZ;
+      if (staged && staged.n > 0 && (staged.mo.until?.(cur) || staged.n >= staged.mo.ticks)) { staged.still = true; staged.ready(); break; }
       if (cur.over) ended(cur);
     }
     if (step) versus.link()?.flush(m);
@@ -2718,7 +2767,7 @@ function frame(now: number) {
     world.hue(hue);
     if (online) { const p = world.pose(); online.update(p.region, p.x, p.z, p.yaw, p.lead, now, p.follow, hue); if (online.you) world.seat(online.you); world.friends(friendsNow(online, p.region, now), dt); }
   }
-  else if (m) { const t = director.stage.freeze > 0.5 ? 0 : dt * director.stage.slow; draw(m, t); moveFx.update(t); cosmic.update(m, t); } else if (shelf) shelf.update(dt); else if (crowdView) crowdCam(now); else { camera.position.set(Math.cos(now / 4000) * 22, 9, Math.sin(now / 4000) * 22); camera.lookAt(0, 0, 0); }
+  else if (m) { const t = director.stage.freeze > 0.5 || staged?.still ? 0 : dt * director.stage.slow; draw(m, t); moveFx.update(t); cosmic.update(m, t); } else if (shelf) shelf.update(dt); else if (crowdView) crowdCam(now); else { camera.position.set(Math.cos(now / 4000) * 22, 9, Math.sin(now / 4000) * 22); camera.lookAt(0, 0, 0); }
   frameShot(director.stage.shot);
   stageSaucer(director.stage.saucer);
   cinema(director.stage);
@@ -2727,9 +2776,10 @@ function frame(now: number) {
   wilds.update(wild, dt);
   tune.tick(cueNow(wild.night), nearTheEnd(), paused);
   const rim = arena?.getObjectByName("rim");
-  if (rim) rim.position.set(-camera.position.x, Math.max(6, camera.position.y * 0.6 + 6), -camera.position.z); // behind what you see, edging it
+  if (rim && duelLook?.kind !== "duel") rim.position.set(-camera.position.x, Math.max(6, camera.position.y * 0.6 + 6), -camera.position.z); // behind what you see, edging it
   // the world's ground was coloured for a straight render; filmic lifts its midtones, so it walks a stop darker
   renderer.toneMappingExposure = (world.shown ? 0.62 : 1) * looks.brightness; // Settings > Display > Scene brightness
+  if (!m) grade.uniforms.soft!.value = 0;
   grade.enabled = !world.shown; // the open world is graded by its own ground; only an arena wears its skin's grade
   renderer.info.reset();
   if (world.shown && worldWarm === "cold") { worldWarm = "warming"; void compileFor(scene).finally(() => { worldWarm = "warm"; }); }
@@ -2874,6 +2924,37 @@ Object.assign(window, {
       const g = m.f.find((f) => !!f.c.giant);
       if (fill && g && !m.over) g.energy = 100;
       return { scale: g?.c.giant ?? null, tall: puppets.map((p) => (p ? +p.tall.toFixed(2) : null)), sky: cosmic.state() };
+    },
+    /** The fight as it is shot (#8261). `camera` picks Settings' close or wide, `light: false` puts the arena's own light back,
+     *  and `moment` (`moments` lists them) stands two fighters, plays them to that moment and holds the picture there until
+     *  the next fight. Reads back where each body sits in the frame (0 to 1, from the top left). */
+    shoot: async (o: { camera?: string; light?: boolean; moment?: string; skin?: string } = {}) => {
+      if (o.camera) { pickView(o.camera); controls.refresh(); }
+      const mo = o.moment === undefined ? undefined : MOMENTS[o.moment];
+      if (mo) {
+        start(mo.a, mo.b, o.skin ?? "pine-barrens"); director.cut();
+        for (let i = 0; i < 200 && !(puppets[0] && puppets[1]); i++) await new Promise((ok) => setTimeout(ok, 50));
+        const cur = m;
+        if (!cur) return null;
+        stand(cur, mo.gap); duelCam.reset(); held = new Set();
+        bots[1] = (x) => {
+          const s = staged;
+          if (!s) return IDLE;
+          if (++s.n < 0) { stand(x, mo.gap); return IDLE; } // the camera settles first
+          held = new Set([...mo.hold, ...(o.moment === "dodge" && dodgeNow(x) ? ["dash", "right"] : [])]);
+          return handsOf(mo, x, s.n);
+        };
+        if (o.light !== undefined) duelLook?.light(o.light);
+        await new Promise<void>((ready) => { staged = { mo, n: -110, still: false, ready }; });
+        held = null;
+      } else if (o.light !== undefined) duelLook?.light(o.light);
+      const at = (f: Fighter) => {
+        const mid = new THREE.Vector3(f.pos.x, f.pos.y, f.pos.z), side = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion).setY(0).setLength(f.b.radius);
+        const on = (v: THREE.Vector3) => { const p = v.project(camera); return [+((p.x + 1) / 2).toFixed(3), +((1 - p.y) / 2).toFixed(3)] as const; };
+        const head = on(mid.clone().setY(f.pos.y + f.b.height)), feet = on(mid.clone()), l = on(mid.clone().sub(side)), r = on(mid.clone().add(side));
+        return { id: f.c.id, left: l[0], right: r[0], top: head[1], bottom: feet[1] };
+      };
+      return { camera: fightShot, light: duelLook?.soft === 1 ? duelLook.kind : "plain", lead: +duelCam.lead.toFixed(2), tick: m?.tick ?? null, moments: Object.keys(MOMENTS), you: m && at(m.f[mine]!), foe: m && at(m.f[foeOf(m, mine)]!) };
     },
     /** Where the camera stands in a fight: "lock" (behind you) or "side" (side-on to both, to judge a move). */
     camera: (mode: "lock" | "side") => { camMode = mode; },

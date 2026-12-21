@@ -20,6 +20,14 @@ export function choose(c: Choice, store: Store | null) {
   else saveQuality(c, store);
 }
 
+/** Where the fight camera stands: close over your shoulder, or wide, further back and higher. */
+export type FightView = "close" | "wide";
+export const FIGHT_VIEWS: [FightView, string][] = [["close", "Close"], ["wide", "Wide"]];
+const VIEW_KEY = "mythic-masters.fightCamera";
+/** The saved pick; anything else in its place reads as close. */
+export function fightView(store: Pick<Store, "getItem"> | null): FightView { try { return store?.getItem(VIEW_KEY) === "wide" ? "wide" : "close"; } catch { return "close"; } }
+export function keepFightView(v: FightView, store: Store | null) { try { if (v === "close") store?.removeItem(VIEW_KEY); else store?.setItem(VIEW_KEY, v); } catch { /* private window: this session only */ } }
+
 /** What the Display rows ask for: the scene's brightness, how hard a hit shakes the camera (none with reduced motion), still pages, bloom. */
 export function looksOf(s: Settings, osStill: boolean) {
   const still = osStill || s.more.reduceMotion === true;

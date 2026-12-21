@@ -168,7 +168,7 @@ function crowdMaterial(faces: THREE.Texture, clips: Clip[]) {
   vFace = aSlot > 4.5 ? 1. : 0.; vFaceUv = aFaceUv;`);
     s.fragmentShader = "uniform sampler2D uFaces; varying float vFace; varying vec2 vFaceUv;\n" + s.fragmentShader
       .replace("#include <color_fragment>", `#include <color_fragment>
-  if (vFace > 0.5) { vec4 f = texture2D(uFaces, vFaceUv); if (f.a < 0.5) discard; diffuseColor.rgb = f.rgb; } // only the eyes, mouth and glasses: the head shows through`);
+  if (vFace > 0.5) { vec4 f = texture2D(uFaces, vFaceUv); if (f.a < 0.5) discard; diffuseColor.rgb = f.rgb * diffuse; } // only the eyes, mouth and glasses: the head shows through`);
   };
   mat.customProgramCacheKey = () => "crowd";
   return { mat, uniforms };
