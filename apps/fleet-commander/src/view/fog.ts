@@ -2,9 +2,37 @@
 // have been (black until then), and `canvas` is what the table shows now: dark where you have never looked, dimmed
 // where you looked once, clear inside your sensors, with the rifts and the star's heat shear tinted over the top.
 // The 3D table lays `canvas` over the battle plane; the minimap draws both.
-import type { Field } from "../sim/world.ts";
+import type { Side } from "../names.ts";
+import { blockers, lookouts, shadowed, SHADOW } from "../sim/ground.ts";
+import { sees, type Field, type World } from "../sim/world.ts";
 
 export interface Eye { x: number; z: number; r: number }
+
+/** A blind spot behind a planet or moon, outside the theater: who can hide there, and how far out from its middle the
+ *  shadow runs at each bearing (its own radius where there is none). */
+export interface Blind { side: Side; x: number; z: number; r: number; rim: { a: number; out: number }[] }
+
+/** Every blind spot now. Yours are drawn from the enemy eyes you can see, so a hidden one never shows through them. */
+export function blindSpots(w: World, bearings = 56): Blind[] {
+  const out: Blind[] = [];
+  for (const side of ["navy", "rim"] as const) {
+    const foe = side === "navy" ? "rim" : "navy", from = side === "rim" ? w : { ...w, ships: w.ships.filter((s) => s.side === "navy" || sees(w, "navy", s.id)) };
+    const eyes = lookouts(from, foe);
+    for (const b of blockers(w)) {
+      const rim = Array.from({ length: bearings }, (_, i) => {
+        const a = (i / bearings) * Math.PI * 2, dark = (r: number) => shadowed(b, eyes, { x: b.x + Math.cos(a) * r, z: b.z + Math.sin(a) * r });
+        // A shadow starts at the body and ends once along a bearing, so halving finds its edge.
+        let lo = b.r * 1.02, hi = b.r * (1 + SHADOW) - 1;
+        if (!dark(lo)) return { a, out: b.r };
+        if (dark(hi)) return { a, out: hi };
+        for (let n = 0; n < 7; n++) { const mid = (lo + hi) / 2; if (dark(mid)) lo = mid; else hi = mid; }
+        return { a, out: lo };
+      });
+      if (rim.some((p) => p.out > b.r)) out.push({ side, x: b.x, z: b.z, r: b.r, rim });
+    }
+  }
+  return out;
+}
 
 export class Fog {
   readonly canvas = document.createElement("canvas");

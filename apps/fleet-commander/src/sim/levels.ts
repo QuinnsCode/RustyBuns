@@ -384,7 +384,7 @@ export const LEVELS: Level[] = [
   },
   {
     id: "into-the-rift", name: "Into the Rift", stars: 3,
-    teaches: "Rifts hide hulls from everything but scouts. Yours wait at the start: send them in (1) before you send the guns.",
+    teaches: "Rifts hide hulls from everything but Scobs, your scouts. They wait at the start: send them in (1) before you send the guns.",
     build: (seed) => {
       const w = level(seed, 360, "loss", "The relay never came to us.", undefined, SMALL);
       const f = (w.field = newField(4500, 3000));

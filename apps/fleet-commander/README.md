@@ -39,7 +39,7 @@ or break every Lumidian hull to win. Watch for mines round what the Liberation h
 dark and give themselves away when they fire.
 
 **The yards:** your flagship and carriers (and the Liberation's carriers and stations) build wings from supply: a
-Dart 4 supply and 25 s, a Maul 6 and 35 s, a Warden 5 and 30 s, a Kite 3 and 20 s (Theater only). Pick the ship and its
+Dart 4 supply and 25 s, a Maul 6 and 35 s, a Warden 5 and 30 s, a Scob (the scout; short for scout observation) 3 and 20 s (the Theater, the quick battle and the Armada). Pick the ship and its
 card grows a row: the queue (up to 5) as craft in progress rings, tap one to take it off with its supply back, and a
 button per wing. A finished wing waits on deck until you launch it. A quick battle, the Armada and every Chase battle
 start each side with 12 supply; the lessons start with none. Supply only comes in: held strongpoints, and
@@ -300,7 +300,7 @@ for what it is doing. "Fleet Commander" alone is the battle system: drawing play
 goes back. On the chase screen **Enter** is the big button (Engage, Jump, New chase), **← →** set the wait and **Esc**
 goes to the menu. At the debrief **Enter** goes to the Table and **Esc** to the menu. At the Table **1-3** pick who draws, **P**
 pen, **Backspace** take back, **C** wipe, **Enter** keep, **T** test, **G** fight. In battle **Esc** twice leaves; with the
-flagship or a carrier picked on its own, **1 2 3** queue a Dart, Maul or Warden wing on its yard (**4** a Kite, in the Theater),
+flagship or a carrier picked on its own, **1 2 3** queue a Dart, Maul or Warden wing on its yard (**4** a Scob, where there is fog or a mine belt),
 and in the Theater **J** buys thermal sensors.
 
 **Account:** not needed.
@@ -393,6 +393,8 @@ character, set and ship is a placeholder until a GLB named after its id lands in
 | `src/view/craft-sheets.ts`, `craft.ts` | the eight craft's sheets, each baked to one vertex-painted geometry of a few hundred triangles so a wing stays one instanced draw. `/ships.html?ship=rim-scout`, or `?ship=craft` for all eight |
 | `src/main.ts` | the page: input, the HUD, the harness |
 | `src/view/hud.ts` | the symbol buttons, their keycaps and the one tooltip (`data-tip`, `data-more`, `data-key`) |
+| `src/sim/ground.ts`, `src/view/ground.ts` | the ground: lane exits, mine belts and their safe paths, blind spots (DESIGN.md, "The ground"); how it is drawn. Where they are is in `scenarios.ts` (`QUICK_GROUND`, `ARMADA_GROUND`) |
+| `src/sim/sensors.ts` | how far each hull and craft sees |
 | `src/view/takedown.ts` | the takedown on the HUD: the launch reveal, their jump bar, the cornered warning, drive and engine bars. The rules are in `world.ts` (`TAKEDOWN`, `Core`, `boardable`, and `BOARD`/`board` for the shuttles and the capture clock); jump times are in `scenarios.ts` (`JUMP`) and each level |
 | `src/names.ts` | every faction, hull and wing name the player reads |
 

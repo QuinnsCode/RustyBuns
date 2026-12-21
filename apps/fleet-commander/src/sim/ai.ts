@@ -3,7 +3,8 @@
 // doctrines from its temper and what you are doing: rake its world and a zealot throws hulls in the way, a
 // pragmatist turns every gun on your flagship. Foresight shows you its next call before it makes it.
 import * as dm from "@rustybuns/util/dmath";
-import { CRAFT, HOLD, YARD, alive, builds, callTender, phase, coverage, queueWing, flagship, gunRange, launchWings, nearestShip, onDeck, say, sees, setLayer, ship, type Doctrine, type Layer, type Push, type Ship, type Wing, type World } from "./world.ts";
+import { CRAFT, HOLD, YARD, alive, atExit, builds, callTender, phase, coverage, queueWing, flagship, gunRange, hullSpeed, launchWings, nearestShip, onDeck, say, sees, setLayer, ship, type Doctrine, type Layer, type Push, type Ship, type Wing, type World } from "./world.ts";
+import { EXIT, groundBrain } from "./ground.ts";
 import { courier, holding, runPlay, wingsOf, zones, type PlayId } from "./plays.ts";
 import { captainDefense } from "./shape.ts";
 import type { Role } from "../names.ts";
@@ -67,6 +68,13 @@ function launchNow(w: World, s: Ship, focus: Ship): "all" | "fighters" | "none" 
 /** How far, in the gun range of the ship hunting it, a spooling quarry keeps off. */
 const KEEP = 1.25;
 
+/** Whether a spooling quarry has to leave now to be at its lane exit when the drive is full, with `DASH` to spare. */
+const DASH = 1.4;
+function dash(w: World, s: Ship) {
+  const c = s.core!, e = w.ground!.exits[s.side];
+  return c.spool - c.spooled < (dm.hypot(e.x - s.x, e.z - s.z) / hullSpeed(w, s)) * DASH + 10;
+}
+
 /** Seconds after a wing breaks off before its captain sends it again: home, and then the turnaround on deck. A wave
  *  that fell back sits on its deck while it does, so a probe leaves the carrier bare for a while (#6892). */
 const REGROUP = 45;
@@ -120,7 +128,12 @@ export function captain(w: World, s: Ship) {
   // it): its fighters are what hold you off. A captain of yours hunting one stands off just outside that and sends
   // its wings: guns don't take a quarry, strikes do.
   const quarry = w.hunt && s.side === "rim" && !!s.core?.spool && s.core.drive > 0;
-  if (quarry) {
+  if (quarry && w.ground && dash(w, s)) {
+    // Her drive is nearly full: she runs for her lane exit, hunter or no hunter.
+    const e = w.ground.exits[s.side];
+    s.order = atExit(w, s) && dm.hypot(e.x - s.x, e.z - s.z) < EXIT.r / 2 ? { k: "hold" } : { k: "move", x: e.x, z: e.z };
+  }
+  else if (quarry) {
     const keep = gunRange(w, focus) * KEEP, d = Math.max(1, dm.hypot(s.x - focus.x, s.z - focus.z));
     s.order = d < keep ? { k: "move", x: focus.x + ((s.x - focus.x) / d) * keep * 1.2, z: focus.z + ((s.z - focus.z) / d) * keep * 1.2 } : { k: "hold" };
   }
@@ -258,7 +271,7 @@ export function rimTenders(w: World) {
 }
 
 /** The brains a battle runs every tick: the Liberation side, and your captains when you have any. */
-export const brains = [courier, rimAdmiral, rimYards, rimTenders, rimCaptains, navyCaptains];
+export const brains = [groundBrain, courier, rimAdmiral, rimYards, rimTenders, rimCaptains, navyCaptains];
 
 
 /** What the plain commander and sharp micro build, in turn: torpedoes for their plays, fighters to cover them. */

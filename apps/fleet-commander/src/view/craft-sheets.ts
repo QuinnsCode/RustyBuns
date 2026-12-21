@@ -77,9 +77,9 @@ const WARDEN_CRAFT: CraftSheet = {
   drives: [[-8, 0, -5, 0.75], [-8, 0, 5, 0.75]],
 };
 
-/** The Kite: the navy's scout, a thin body with a long sensor probe, a diamond wing and a tall single fin. */
-const KITE: CraftSheet = {
-  title: "Kite", side: "navy", role: "scout",
+/** The Scob (short for scout observation): the navy's scout, a thin body with a long sensor probe, a diamond wing and a tall single fin. */
+const SCOB: CraftSheet = {
+  title: "Scob", side: "navy", role: "scout",
   length: 23, beam: 11, height: 5, gameLength: 20,
   bodies: [
     { stations: [[-8, 0.7, 0.7, 0.6], [-1, 1.2, 1.1, 0.8], [8, 0.3, 0.3, 0.3]], paint: "hull" },
@@ -161,6 +161,6 @@ const MOTH: CraftSheet = {
 };
 
 export const CRAFT_SHEETS: Record<Side, Record<Role, CraftSheet>> = {
-  navy: { interceptor: DART, bomber: MAUL, escort: WARDEN_CRAFT, scout: KITE },
+  navy: { interceptor: DART, bomber: MAUL, escort: WARDEN_CRAFT, scout: SCOB },
   rim: { interceptor: HORNET, bomber: LANCER, escort: SHRIKE, scout: MOTH },
 };

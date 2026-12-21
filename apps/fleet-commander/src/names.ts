@@ -31,7 +31,7 @@ export const RIVAL_CAPTAIN = ["Captain Isra Venn", "Captain Tobiah Marsh", "Capt
 
 /** A wing's craft by side: what the navy flies, and what the Liberation flies in the same job. */
 export const CRAFT_NAME: Record<Side, Record<Role, string>> = {
-  navy: { interceptor: "Dart", bomber: "Maul", escort: "Warden", scout: "Kite" },
+  navy: { interceptor: "Dart", bomber: "Maul", escort: "Warden", scout: "Scob" },
   rim: { interceptor: "Hornet", bomber: "Lancer", escort: "Shrike", scout: "Moth" },
 };
 

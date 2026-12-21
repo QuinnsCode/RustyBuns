@@ -8,6 +8,7 @@
 import * as dm from "@rustybuns/util/dmath";
 import { clamp, len, nextRandom } from "@rustybuns/util";
 import type { Pending } from "./plays.ts";
+import { BELT, EXIT, mined, offMines, wayRound, type Ground } from "./ground.ts";
 import { TENDER_NAMES, WING_CALLS, type Role, type ShipKind, type Side } from "../names.ts";
 
 /** How hard a wing goes at what it is told to: the one place eagerness lives (#6866). Every order carries one.
@@ -112,6 +113,8 @@ export interface Ship {
   reach?: number;
   /** A tender's supply still aboard, and whether it lies docked beside its hull (`boss`) now. See `stepTenders`. */
   load?: number; docked?: boolean;
+  /** Among the mines of a belt: the way made since the last one it struck, and whether it has struck any. */
+  mined?: number; struck?: boolean;
   /** A Lumidian capital ship's drive and engines, the stages under its shields; null on every other hull. */
   core: Core | null;
 }
@@ -221,6 +224,8 @@ export interface World {
   stats: { navyCraftLost: number; rimCraftLost: number; torpsShot: number; torpsHit: number; splits: number; shipsLost: Record<Side, number>; dealt: Record<Side, Record<DmgSrc, number>> };
   groupN: number;
   field: Field | null;
+  /** Lane exits, mine belts and blind spots (`ground.ts`): the quick battle and the Armada. Null elsewhere. */
+  ground: Ground | null;
   /** A level's own rule (`src/sim/levels.ts`); null in the other battles. */
   goal: Goal | null;
   /** Boarding: the shuttles still in your destroyer's hangar, those on their way or docked, the capture clock running
@@ -367,8 +372,9 @@ function outOfCores(w: World, o: { x: number; z: number }, pad: number) {
   return hit;
 }
 
-/** Whether `side` can see the enemy ship, wing or mine `id`. Outside the theater everyone sees everything. */
-export const sees = (w: World, side: Side, id: number) => !w.field || w.field.sees[side].has(id);
+/** Whether `side` can see the enemy ship, wing or mine `id`. Outside the theater everyone sees everything but the hulls
+ *  in a blind spot. */
+export const sees = (w: World, side: Side, id: number) => (w.field ? w.field.sees[side].has(id) : !w.ground?.hidden[side].has(id));
 
 export function emptyWorld(seed: number, mode: World["mode"] = "flagship"): World {
   return {
@@ -379,7 +385,7 @@ export function emptyWorld(seed: number, mode: World["mode"] = "flagship"): Worl
     rimTemper: "zealot", rimDoctrine: "steady", rimIntent: "", rimNext: 0,
     flagship: 0, limit: 480,
     stats: { navyCraftLost: 0, rimCraftLost: 0, torpsShot: 0, torpsHit: 0, splits: 0, shipsLost: { navy: 0, rim: 0 }, dealt: { navy: { guns: 0, torps: 0, craft: 0, rake: 0, mines: 0 }, rim: { guns: 0, torps: 0, craft: 0, rake: 0, mines: 0 } } },
-    groupN: 0, field: null, goal: null, shuttles: BOARD.shuttles, boarders: [], capture: null, taken: [], layers: false, scale: SMALL, hunt: false, supply: { navy: 0, rim: 0 }, tender: { navy: 0, rim: 0 },
+    groupN: 0, field: null, ground: null, goal: null, shuttles: BOARD.shuttles, boarders: [], capture: null, taken: [], layers: false, scale: SMALL, hunt: false, supply: { navy: 0, rim: 0 }, tender: { navy: 0, rim: 0 },
   };
 }
 
@@ -535,8 +541,8 @@ export const QUEUE_MAX = 5;
 export const WING_SIZE: Record<Role, number> = { interceptor: 5, bomber: 4, escort: 5, scout: 3 };
 /** Which hulls have a yard: carriers, a station and your flagship. */
 export const builds = (w: World, s: Ship) => !s.dead && (s.kind === "carrier" || s.kind === "station" || s.id === w.flagship);
-/** What a yard builds here: Darts, Mauls and Wardens everywhere, and Kites (scouts) where there is a fog to scout. */
-export const yardRoles = (w: World): Role[] => (w.field ? ["interceptor", "bomber", "escort", "scout"] : ["interceptor", "bomber", "escort"]);
+/** What a yard builds here: Darts, Mauls and Wardens everywhere, and Scobs (scouts) where there is a fog or a mine belt to scout. */
+export const yardRoles = (w: World): Role[] => (w.field || w.ground?.belts.length ? ["interceptor", "bomber", "escort", "scout"] : ["interceptor", "bomber", "escort"]);
 
 /** Supply in (a held strongpoint, a tender) or out: never below zero. The one door for both. */
 export function addSupply(w: World, side: Side, n: number) {
@@ -827,13 +833,17 @@ function systems(w: World, s: Ship, dmg: number, stern: number) {
   if (c.diesAt) s.hull = Math.max(s.hull, s.hullMax * TAKEDOWN.holds);
 }
 
+/** Whether a ship is at its own side's lane exit (anywhere will do where the ground has none). */
+export const atExit = (w: World, s: Ship) => !w.ground || dist(s.x, s.z, w.ground.exits[s.side].x, w.ground.exits[s.side].z) < EXIT.r;
+
 /** The jump spool, and the moment a carrier's engines die. */
 function stepCore(w: World, s: Ship, dt: number) {
   const c = s.core!;
   if (c.diesAt && w.t >= c.diesAt) { c.diesAt = 0; cornered(w, s); }
   if (!c.spool || c.drive <= 0) return;
   c.spooled += dt;
-  if (c.spooled < c.spool) return;
+  // With lane exits on the ground, a ship jumps from its own side's and nowhere else.
+  if (c.spooled < c.spool || !atExit(w, s)) return;
   c.jumped = true; s.dead = true;
   fx(w, "jump", s.side, s.x + dm.cos(s.a) * 600, s.z + dm.sin(s.a) * 600, s.x, s.z);
   say(w, "navy", "Sensors", `${s.name} has jumped.`);
@@ -880,14 +890,28 @@ export function hitCraft(w: World, g: Wing, c: Craft, dmg: number) {
 function steerShip(w: World, s: Ship, gx: number, gz: number, faceA: number | null, dt: number) {
   const h = HULL[s.kind], speed = hullSpeed(w, s), k = w.scale.spread;
   if (!speed) return;
+  // A helm that knows a way round the mines takes it, at full way past each mouth.
+  const way = w.ground && wayRound(w.ground, s.side, s, { x: gx, z: gz });
+  if (way) { gx = way.x; gz = way.z; faceA = null; }
   const d = dist(s.x, s.z, gx, gz);
   const want = d > 30 * k ? dm.atan2(gz - s.z, gx - s.x) : (faceA ?? s.a);
   const turnTo = d > 30 * k && faceA !== null && d < 160 * k ? faceA : want;
   const da = wrap(turnTo - s.a);
   s.a = wrap(s.a + clamp(da, -h.turn * dt, h.turn * dt));
-  const speedWant = d > 30 * k ? speed * clamp(d / (200 * k), 0.25, 1) * (Math.abs(wrap(want - s.a)) > 1.2 ? 0.35 : 1) : 0;
+  const speedWant = d > 30 * k ? speed * (way ? 1 : clamp(d / (200 * k), 0.25, 1)) * (Math.abs(wrap(want - s.a)) > 1.2 ? 0.35 : 1) : 0;
   s.v += clamp(speedWant - s.v, -speed * 0.3 * dt, speed * 0.3 * dt);
-  if (!w.field) { s.x += dm.cos(s.a) * s.v * dt; s.z += dm.sin(s.a) * s.v * dt; return; }
+  if (!w.field) {
+    const slow = w.ground && mined(w.ground, s) ? BELT.slow : 1;
+    s.x += dm.cos(s.a) * s.v * dt * slow; s.z += dm.sin(s.a) * s.v * dt * slow;
+    // Nothing flies into a moon: it slides round the rim, on the side its goal lies.
+    for (const b of w.ground?.bodies ?? []) {
+      const r = b.r + h.r, off = dist(b.x, b.z, s.x, s.z);
+      if (off >= r) continue;
+      const out = dm.atan2(s.z - b.z, s.x - b.x), round = out + (wrap(want - out) < 0 ? -1 : 1) * ((s.v * dt) / r);
+      s.x = b.x + dm.cos(round) * r; s.z = b.z + dm.sin(round) * r;
+    }
+    return;
+  }
   // In the theater a moving hull falls along the wells it crosses; one holding station keeps its place.
   const f = wellAt(w, s.x, s.z, dm.cos(s.a), dm.sin(s.a)), drift = s.v > 2 ? 1 : 0;
   s.x += (dm.cos(s.a) * s.v * f.boost + f.ax * drift) * dt;
@@ -956,8 +980,8 @@ function moveShip(w: World, s: Ship, dt: number) {
   const toT = dm.atan2(t.z - s.z, t.x - s.x);
   const side = wrap(s.a - toT) > 0 ? 1 : -1;
   const face = wrap(toT + (side * Math.PI) / 2);
-  const gx = t.x - ((t.x - s.x) / d) * range, gz = t.z - ((t.z - s.z) / d) * range;
-  steerShip(w, s, gx, gz, d < range * 1.25 ? face : null, dt);
+  const at = { x: t.x - ((t.x - s.x) / d) * range, z: t.z - ((t.z - s.z) / d) * range }, stand = w.ground ? offMines(w.ground, s, at) : at;
+  steerShip(w, s, stand.x, stand.z, d < range * 1.25 ? face : null, dt);
 }
 
 /** How much of a ship's guns bear on a bearing: broadside full, ahead some, astern little. */

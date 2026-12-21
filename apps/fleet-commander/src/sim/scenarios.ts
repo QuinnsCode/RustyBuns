@@ -3,6 +3,7 @@
 // through. The quick battle is the assault on a Lumidian base; the Armada puts you a level up, on a dreadnought whose
 // destroyers each run their own wings.
 import type { Role } from "../names.ts";
+import { layGround, type GroundPlan } from "./ground.ts";
 import { BIG, ON_DECK, START_SUPPLY, addShip, addWing, emptyWorld, nextCall, rand, say, spool, type Wave, type World } from "./world.ts";
 
 /** The battles' charts, laid out on the big map (#6823). */
@@ -23,7 +24,7 @@ export const FULL_FLEET: Fleet = {
 };
 
 /** Seconds before the Liberation flagship (its first carrier) can jump. */
-export const JUMP = { battle: 280, armada: 360 };
+export const JUMP = { battle: 280, armada: 390 };
 
 export type BattleKind = "assault" | "seize" | "strike";
 
@@ -34,7 +35,27 @@ export interface BattleSpec {
   planet?: string;
   fleet?: Fleet;
   temper?: World["rimTemper"];
+  /** Where the lane exits, mine belts and moons are; `QUICK_GROUND` when left out, null for open space. */
+  ground?: GroundPlan | null;
 }
+
+const at = (x: number, z: number) => ({ x: x * K, z: z * K });
+/** The quick battle's ground: the Liberation's belt across the north flank with one path through it, a moon
+ *  before it to wait behind on the way there, and an exit behind each line. The straight road south of it is open. */
+export const QUICK_GROUND: GroundPlan = {
+  exits: { navy: at(-1750, 0), rim: at(1750, 640) },
+  belts: [{ side: "rim", a: at(-350, -1080), b: at(-450, -160), paths: [{ at: 0.4 }] }],
+  bodies: [{ name: "Vael's moon", ...at(-740, -900), r: 1300 }],
+};
+/** The Armada's: a longer belt of theirs with two paths, a short one of yours on the south flank, and two moons. */
+export const ARMADA_GROUND: GroundPlan = {
+  exits: { navy: at(-2400, 0), rim: at(2400, 760) },
+  belts: [
+    { side: "rim", a: at(-330, -900), b: at(-370, 860), paths: [{ at: 0.24 }, { at: 0.74 }] },
+    { side: "navy", a: at(-900, 1050), b: at(-820, 1650), paths: [{ at: 0.5 }] },
+  ],
+  bodies: [{ name: "Corvanth's near moon", ...at(-450, -1300), r: 1500 }, { name: "Corvanth's far moon", ...at(850, 1350), r: 1200 }],
+};
 
 export const TEMPERS: World["rimTemper"][] = ["zealot", "pragmatist", "cagey"];
 
@@ -52,6 +73,8 @@ export function battle(spec: BattleSpec): World {
   w.planet = { name: spec.planet ?? "Vael", x: 1400 * K, z: 0, r: 420, base: 2600 * (spec.kind === "strike" ? 0.45 : spec.kind === "seize" ? 0.6 : 1) * (0.7 + spec.strength * 0.15), baseMax: 0 };
   w.planet.baseMax = w.planet.base;
   w.lane = { x: -150 * K, z: 1250 * K };
+  const ground = spec.ground === undefined ? QUICK_GROUND : spec.ground;
+  if (ground) w.ground = layGround(ground);
 
   const fl = addShip(w, "navy", "destroyer", "Relentless", -1300 * K, 0, 0, false);
   fl.hull = fl.hullMax * fleet.hull;
@@ -95,7 +118,7 @@ export const quick = (seed: number) => battle({ seed, kind: "assault", strength:
 
 /** One level up: a dreadnought whose three destroyers are captained for you. You set each one's target and
  *  doctrine, they call plays for their own wings. */
-export function armada(seed: number): World {
+export function armada(seed: number, ground: GroundPlan | null = ARMADA_GROUND): World {
   const w = emptyWorld(seed, "armada");
   w.supply = { navy: START_SUPPLY, rim: START_SUPPLY };
   w.scale = BIG;
@@ -103,6 +126,7 @@ export function armada(seed: number): World {
   w.rimTemper = TEMPERS[Math.floor(rand(w) * 3)];
   w.planet = { name: "Corvanth", x: 1900 * K, z: 0, r: 560, base: 6000, baseMax: 6000 };
   w.lane = { x: -200 * K, z: 1700 * K };
+  if (ground) w.ground = layGround(ground);
   w.limit = 600;
   const sov = addShip(w, "navy", "dreadnought", "Sovereign", -1900 * K, 0, 0, false);
   w.flagship = sov.id;

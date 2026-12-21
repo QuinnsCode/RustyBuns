@@ -9,7 +9,7 @@ import { mountPalette } from "@rustybuns/util/palette";
 import { esc } from "@rustybuns/util";
 import { accountChip, finishSignIn } from "./eqosys.ts";
 import { careerAt, CRAFT_NAME, POWER_NAME, RIVAL_CAPTAIN, SHIP_NAME, type CareerStep, type Role } from "./names.ts";
-import { BOARD, COMMS_LAG, DT, FOCUS, HULL, LAYER, PUSH, PUSHES, QUEUE_MAX, TENDER, YARD, alive, board, builds, callTender, cancelWing, queueWing, yardRoles, flagship, layerName, onDeck, shiftLayer, ship, spooling, step, usePower, wing, boardable, zoneGlow, type Doctrine, type Formation, type Power, type Push, type Ship, type Wing, type WingOrder, type World } from "./sim/world.ts";
+import { BOARD, COMMS_LAG, DT, FOCUS, HULL, LAYER, PUSH, PUSHES, QUEUE_MAX, TENDER, YARD, alive, board, builds, callTender, cancelWing, queueWing, sees, yardRoles, flagship, layerName, onDeck, shiftLayer, ship, spooling, step, usePower, wing, boardable, zoneGlow, type Doctrine, type Formation, type Power, type Push, type Ship, type Wing, type WingOrder, type World } from "./sim/world.ts";
 import { PLAYS, landsAt, playById, send, wingsOf, type PlayId, type PlayTarget } from "./sim/plays.ts";
 import { autoCommander, brains } from "./sim/ai.ts";
 import { armada, quick } from "./sim/scenarios.ts";
@@ -43,7 +43,9 @@ const minimap = new Minimap($<HTMLCanvasElement>("minimap"));
 /** The brains a battle runs: the theater adds its sensors, mines and strongpoints in front of the usual ones. */
 const brainsOf = (w: World) => brainsFor(w) ?? (w.field ? theaterBrains : brains);
 /** In the theater you only see (and so only click) the Liberation ships your sensors have. */
-const visible = (w: World, side: "navy" | "rim", id: number) => side === "navy" || !w.field || w.field.sees.navy.has(id);
+const visible = (w: World, side: "navy" | "rim", id: number) => side === "navy" || sees(w, "navy", id);
+/** Every enemy hull and wing in sight, for the view; undefined when nothing is hidden. */
+const inSight = (w: World) => w.field?.sees.navy ?? (w.ground?.hidden.navy.size ? new Set([...w.ships, ...w.wings].flatMap((o) => (o.side === "rim" && sees(w, "navy", o.id) ? [o.id] : []))) : undefined);
 const shipAt = (w: World, x: number, z: number, slop: number) => {
   const s = anyShipAt(w, x, z, slop);
   return s && visible(w, s.side, s.id) ? s : undefined;
@@ -133,7 +135,7 @@ function startBattle(w: World, kind: typeof ui.kind) {
   ui.open = openNow(kind === "level" ? LEVELS[ui.level].id : undefined);
   buildPlays();
   buildHand(w);
-  flash(w.field ? (touchMode ? "The board is dark. Tap the scouts, then the black." : "The board is dark. Send the scouts (3).") : w.mode === "armada" ? "Your captains wait for orders." : `Over ${w.planet.name}. Call a play.`);
+  flash(w.field ? (touchMode ? "The board is dark. Tap the Scobs, then the black." : "The board is dark. Send the Scobs (3).") : w.mode === "armada" ? "Your captains wait for orders." : `Over ${w.planet.name}. Call a play.`);
   cores = new Map(w.ships.map((s) => [s.id, coreMarks(s)]));
   coreSeen = { arrived: false, lost: false };
   // Your career: you are dressed for your step, and its first battle opens on its scene (CAREER in src/names.ts).
@@ -869,7 +871,7 @@ document.addEventListener("keydown", (e) => {
   // 7 8 9 0 call the cards in your hand; an empty place leaves the key picking, as before.
   const card = ui.w?.hand?.[HAND_KEYS.indexOf(key)];
   if (card) { pickCard(card.id); return; }
-  // A yard picked on its own: 1 2 3 (4 in the theater) queue Darts, Mauls, Wardens (Kites), the big-RTS habit.
+  // A yard picked on its own: 1 2 3 (4 where there is something to scout) queue Darts, Mauls, Wardens (Scobs), the big-RTS habit.
   const yd = ui.w && pickedYard(ui.w), role = yd && ui.w ? yardRoles(ui.w)[n - 1] : undefined;
   if (yd && role && !e.shiftKey) { yard(yd.id, role); return; }
   if (n >= 1 && n <= 9) { selectIndex(n - 1, e.shiftKey); return; }
@@ -959,7 +961,7 @@ function buildPlays() {
   const paid = !!w?.field?.points.length;
   const field = w?.field ? group(
     control({ glyph: RadioTower, name: "Ping", word: "Ping", more: `Sensor ship: everything within ${PING.reach / 1000}k shows for ${PING.lasts} s, rifts, heat shear and mines too; the Liberation hears it for ${PING.loud} s. Every ${PING.every} s.`, key: "K", attrs: `data-act="ping"`, cls: "ord" }),
-    ...(paid ? [control({ glyph: Thermometer, name: "Thermal sensors", word: "Thermal", more: `Every ship sees into the rifts, and scouts into the star's heat shear: ${SENSORS_COST} supply.`, key: "J", attrs: `data-buy="sensors"`, cls: "ord buy" }).replace("</button>", `<small class="num">${SENSORS_COST}</small></button>`)] : []),
+    ...(paid ? [control({ glyph: Thermometer, name: "Thermal sensors", word: "Thermal", more: `Every ship sees into the rifts, and Scobs into the star's heat shear: ${SENSORS_COST} supply.`, key: "J", attrs: `data-buy="sensors"`, cls: "ord buy" }).replace("</button>", `<small class="num">${SENSORS_COST}</small></button>`)] : []),
   ) : "";
   const layer = group(
     control({ glyph: ChevronsUp, name: "Climb", word: "Climb", more: `The picked wings climb a layer (${LAYER.shift} s). High sees further. Craft only fight in their own layer, or one apart at half.`, key: "/", attrs: `data-layer="up"`, cls: "ord" }),
@@ -1160,7 +1162,7 @@ function dragLines(w: World, g: Gesture, pv: Preview, o: Overlay, path: (pts: Pt
 }
 
 function overlay(w: World): Overlay {
-  const o: Overlay = { selected: ui.sel, target: visible(w, "rim", ui.target) ? ui.target : 0, lines: [], rings: [], glows: [], sees: w.field?.sees.navy };
+  const o: Overlay = { selected: ui.sel, target: visible(w, "rim", ui.target) ? ui.target : 0, lines: [], rings: [], glows: [], sees: inSight(w) };
   // Every hull's reach: gun, point defence and sensor rings, faint, and bright on what you have picked.
   o.rings.push(...reachRings(w, ui.sel, o.sees));
   // Every zone as a faint glow on the table, no edge to it: yours blue, the Liberation's orange where your sensors see them.
@@ -1260,7 +1262,7 @@ function frame(now: number) {
         if (w.t < w.field.ping.until) es.push({ x: w.field.ping.x, z: w.field.ping.z, r: PING.reach, tier: 9 });
         bridge.fog?.update(es, w.field, now / 1000);
       }
-      minimap.draw(w, w.field ? bridge.fog : null, ui.sel, ui.target, viewBox(), w.field?.known.navy);
+      minimap.draw(w, w.field ? bridge.fog : null, ui.sel, ui.target, viewBox(), w.field?.known.navy, bridge.ground.blind);
     }
     // W A S D and the arrow keys pan the way they point on screen, whichever way the view is turned; Q and E turn it.
     const u = bridge.unitsPerPixel(canvas.clientHeight) * 600 * real;
@@ -1339,6 +1341,7 @@ const harness = {
         aim: ui.aim?.name ?? null,
         huddle: ui.huddle ? { why: ui.huddle.why, calls: ui.huddle.calls.map((c) => ({ play: c.play, line: c.line, target: c.target })) } : null, drag: gesture ? previewWords(w, previewOf(w, gesture)) || null : null,
         ships: w.ships.map((s) => shipState(w, s)), wings: w.wings.map((g) => wingState(w, g)),
+        ground: w.ground ? { exits: w.ground.exits, belts: w.ground.belts.map((b) => ({ side: b.side, paths: b.paths.map((p) => ({ at: p.at, known: p.known.navy })) })), hidden: { ours: w.ground.hidden.rim.size, theirs: w.ground.hidden.navy.size } } : null,
         torps: w.torps.length, stats: w.stats, comms: w.comms.slice(-5),
         field: w.field ? {
           supply: Math.floor(w.supply.navy), sensors: w.field.tier.navy, pingReady: Math.max(0, Math.ceil(w.field.ping.ready - w.t)), heldSince: w.field.heldSince,
