@@ -21,14 +21,10 @@ describe("one of each family", () => {
       expect(r.turn).toBeLessThan(260);
     }
   });
-});
 
-describe("at a walk every foot bears weight about as long as a real animal's", () => {
-  const stop = serveFiles();
-  afterAll(stop);
   // legs with no joint of their own (the first four) were dropped and stepped again a frame after they landed: the afanc's
   // feet were down a seventh of the time (#8254)
-  test.each(["afanc", "grootslang", "nue", "emela-ntouka", "mokele-mbembe", "black-shuck", "minotaur"])("%s", async (id) => {
+  test.each(["afanc", "grootslang", "nue", "emela-ntouka", "mokele-mbembe", "black-shuck", "minotaur"])("%s keeps each foot down at a walk about as long as a real animal does", async (id) => {
     expect((await feetDown(id))[0]).toBeGreaterThan(0.5);
   });
 });
