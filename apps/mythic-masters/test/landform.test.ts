@@ -7,8 +7,7 @@ import { pointAt, TRAILS, WORLD } from "../src/world/trail.ts";
 import { ARCHES, feetOf, GIANTS, LAKES, landscape, LANDFORM, LOOKOUTS, offTrail } from "../src/world/landform.ts";
 import { dry, heightAt, onLake, ownerAt, pace, type World } from "../src/world/world.ts";
 
-// slow: vite serves the game cold, then the world builds in headless Chrome
-setDefaultTimeout(180_000);
+setDefaultTimeout(180_000); // slow: vite serves the game cold, then the world builds in headless Chrome
 
 const plain: World = { ...WORLD, land: undefined }, land = landscape({ ...WORLD });
 
