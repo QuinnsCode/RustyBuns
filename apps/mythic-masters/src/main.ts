@@ -718,11 +718,6 @@ function subject(id: string, region: Region, o: Pick<Subject, "kind" | "known" |
 /** How the world starts a fight with what you walk into; `mythicMasters.journey.fight` starts the same ones for a harness. */
 const meet = {
   arena: (g: Region) => {
-    // the lair stays empty until the case says who, when and where (src/cases.ts); then you wait for its hour, alone
-    const shut = g.tier === "playable" ? desk.shut(g.n) : null;
-    if (shut) { voice.say(shut); return; }
-    const hour = desk.hour(g.n);
-    if (hour !== undefined && !online) world.waitFor(hour);
     const boss = g.tier === "playable" ? mythicOf(g) : champion(g); setOut(g, "mythic", { id: boss.id, level: sections(g)[SECTIONS - 1]!.level }, SECTIONS - 1);
   },
   wild: (g: Region, foe?: Foe) => setOut(g, foe ? "wild" : "deadly", foe ?? { id: champion(g).id, level: 30 }),
@@ -751,7 +746,13 @@ const world = worldView(scene, camera, {
     if (then) boat = { s, then, started: false };
   },
   // Walking into a fight in your own journey is where the tutorial starts (a jump link's scratch journey never does).
-  arena: (g) => { meet.arena(g); learn(); },
+  arena: (g) => {
+    // the lair stays empty until the case says who, when and where (src/cases.ts); then, alone, you wait for its hour
+    const shut = desk.shut(g.n), hour = desk.hour(g.n);
+    if (shut) { voice.say(shut); return; }
+    if (hour !== undefined && !online) world.waitFor(hour);
+    meet.arena(g); learn();
+  },
   wild: (g, foe) => { meet.wild(g, foe); learn(); },
   keeper: (g, k) => { meet.keeper(g, k); learn(); },
   lair: (p) => { meet.lair(p); learn(); },
