@@ -176,7 +176,9 @@ export function megalodon(): Titan {
   (u.uHinge!.value as THREE.Vector2).set(NOSE - 12, -1.1);
   let beat = 0, time = 0, depth = -13, rise = 99, was: string = "", bend = 0, roll = 0, gape = 0, push = 0, lift = 0, drive = 0.5, splash = 0, pour = 0, before = 99;
   /** How high its middle is `t` seconds into the breach: a swell, a leap as slow as its weight, and the fall back. */
-  const arc = (t: number) => (t < 1.6 ? lerp(-13, -9, ramp(0, 1.6, t)) : t < 7.2 ? -9 + 36 * Math.sin(((t - 1.6) / 5.6) * Math.PI) : lerp(-9, -2.7, ramp(7.2, BREACH, t)));
+  /** Out fast, a hang at the top, and down hard. */
+  const leap = (k: number) => Math.sin((k + (0.42 * Math.sin(k * Math.PI * 2)) / (Math.PI * 2)) * Math.PI);
+  const arc = (t: number) => (t < 1.6 ? lerp(-13, -9, ramp(0, 1.6, t)) : t < 7.2 ? -9 + 37 * leap((t - 1.6) / 5.6) : lerp(-9, -2.7, ramp(7.2, BREACH, t)));
   const white: { x: number; z: number; age: number }[] = [], hits: Hit[] = [], P = new THREE.Vector3();
   return {
     group, length: LENGTH, mouth: NOSE - 5,
@@ -214,7 +216,7 @@ export function megalodon(): Titan {
         if (through > 0.02) hits.push({ x: P.x, z: P.z, r, push: through * (up ? 1 : clamp(0.35 + v / 22, 0, 1)) });
       }
       // where it came out and where it went in, the sea stays white, spreading, for ten seconds
-      for (const w of white) { w.age += dt; carry(w, v, s.turn, dt); if (w.age < 10) hits.push({ x: w.x, z: w.z, r: 5 + 9 * Math.sqrt(w.age), push: 0.95 * (1 - w.age / 10) ** 0.7 }); }
+      for (const w of white) { w.age += dt; carry(w, v, s.turn, dt); if (w.age < 10) hits.push({ x: w.x, z: w.z, r: w === white[1] ? 7 + 17 * Math.sqrt(w.age) : 5 + 9 * Math.sqrt(w.age), push: 0.95 * (1 - w.age / 10) ** 0.7 }); }
       spine.point(NOSE - 8, P);
       foam.update(dt, v, hits, { x: P.x, z: P.z, r: 5.4, push: up || s.phase === "leave" || s.phase === "omen" ? 0 : ramp(3, 12, v) });
       const r = spray.rnd;
@@ -233,7 +235,7 @@ export function megalodon(): Titan {
       if (up && (out || back)) { spine.point(NOSE - 14, P); white[out ? 0 : 1] = { x: P.x, z: P.z, age: 0 }; for (let k = 0; k < (out ? 52 : 96); k++) {
         const a = r() * 6.28, tall = k < (out ? 26 : 52), side = k % 2 ? 1 : -1; spine.point(NOSE - 4 - r() * 22, P);
         if (tall) spray.throwUp([P.x + (r() - 0.5) * 8, 0, P.z + side * (6 + r() * 3)], [v * 0.7 + (r() - 0.5) * 6, (out ? 12 : 19) + r() * 14, side * (4 + r() * 8)], { life: 4.4 + r() * 1.6, from: out ? 2.2 : 3, to: (out ? 6 : 8.5) + r() * 4, fall: 9.8, drag: 0.08, alpha: 1, wet: k % 5 !== 0 });
-        else spray.throwUp([P.x + Math.cos(a) * 6, 1, P.z + Math.sin(a) * 6], [v * 0.6 + Math.cos(a) * 19, 4 + r() * 5, Math.sin(a) * 19], { life: 3 + r() * 1.4, from: 2, to: 8 + r() * 5, fall: 7, drag: 0.35, alpha: 0.95, wet: k % 4 !== 0 });
+        else spray.throwUp([P.x + Math.cos(a) * 6, 1, P.z + Math.sin(a) * 6], [v * 0.6 + Math.cos(a) * (out ? 19 : 31), 4 + r() * (out ? 5 : 8), Math.sin(a) * (out ? 19 : 31)], { life: 3 + r() * 1.4, from: 2, to: 8 + r() * 5, fall: 7, drag: 0.35, alpha: 0.95, wet: k % 4 !== 0 });
       } }
       before = rise;
       // water still pouring off it in the air
