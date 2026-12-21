@@ -74,10 +74,12 @@ import { fromBuilt, yours, Studio } from "./builder.ts";
 import { addCommands, buttonCommand } from "@rustybuns/util/commands";
 import { lookBack, may, studioTools, syncRoom, type Player, type Rights } from "./agent.ts";
 import { MADE_THING, madeSpot, place, roomWith } from "./instrument.ts";
-import { ADDABLE_IDS, ADDABLES, MAX_ADDED, addableNamed, firstForm, formsOf, FORMS, type Added, type AddableId, type Form, type ScreenVideo } from "./addables.ts";
+import { ADDABLE_IDS, ADDABLES, MAX_ADDED, addableNamed, firstForm, formsOf, FORMS, MAX_LIFT, type Added, type AddableId, type Form, type ScreenVideo } from "./addables.ts";
 import { VideoScreens, mountVideoPanel, sourceOf, toggled } from "./video-screen.ts";
 import { addedThing, screenMiddle } from "./added-3d.ts";
 import { mountAddCard, mountAddPanel } from "./add-panel.ts";
+import { mountArrange, type Arrange } from "./arrange.ts";
+import { copied, posed, poseOf, settle, type Bounds } from "./arrange-plan.ts";
 import { bassReach, bassSynth, keysKind, keysSynth, madeKind, seedOf } from "./gear-models.ts";
 import { mountSeatBar, type SeatState } from "./seat-bar.ts";
 import { designDesk } from "./design-desk.ts";
@@ -100,7 +102,7 @@ import { heard as heardAt, loadLevels, peerLevel, saveLevels, setPeer } from "./
 import { floorCans, isMuted, leaders, type Can, type GrantServer } from "../grants.ts";
 import { mayHere } from "../guest-list.ts";
 import { BEAM_WORDS, HOUSE_LIGHTS, LEVEL_GAIN, LIGHT_LEVELS, type StageLights } from "./stage-lights.ts";
-import { bool, check, obj, oneOf, opt, str } from "@rustybuns/util/guard";
+import { arr, bool, check, num, obj, oneOf, opt, str } from "@rustybuns/util/guard";
 import { mayCue, runs as runsDecks, Spin, type SpinServer } from "../spin.ts";
 import { spinCard } from "./spin-card.ts";
 import { handsUp, marks, words, type Marks } from "./hands.ts";
@@ -1389,16 +1391,25 @@ const allAdded = (): readonly Added[] => [...(def.added ?? []), ...(project.adde
 const videos = here ? new VideoScreens(canvas, scene) : null;
 let addedKey = "";
 let addPanel: ReturnType<typeof mountAddPanel> | null = null;
+/** Moving, turning, lifting and copying what's added (arrange.ts), and the bare floor the next thing goes on. */
+let arrange: Arrange | null = null, addSpot: [number, number] | null = null;
+/** What each model was drawn from but for where it stands: one that only moved is moved, not built again. */
+const drawnAs = new Map<string, string>();
+const builtFrom = (a: Added) => `${a.id} ${a.form} ${a.video?.src ?? ""}`;
 function drawAdded() {
   const key = JSON.stringify(project.added ?? []);
   if (key === addedKey) return;
   addedKey = key;
+  const list = project.added ?? [];
   for (const c of [...addedGroup.children]) {
+    const k = String(c.userData.added), a = list.find((x) => x.key === k);
+    if (a && drawnAs.get(k) === builtFrom(a)) { c.position.set(a.at[0], a.y ?? 0, a.at[1]); c.rotation.y = a.yaw; continue; }
+    drawnAs.delete(k);
     addedGroup.remove(c);
     c.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); for (const mt of [o.material].flat()) { if (mt instanceof THREE.MeshBasicMaterial) mt.map?.dispose(); mt.dispose(); } } });
   }
-  for (const a of project.added ?? []) addedGroup.add(addedThing(a));
-  videos?.sync(project.added ?? [], addedGroup);
+  for (const a of list) if (!drawnAs.has(a.key)) { drawnAs.set(a.key, builtFrom(a)); addedGroup.add(addedThing(a)); }
+  videos?.sync(list, addedGroup);
   addPanel?.refresh();
   videoPanel?.refresh();
 }
@@ -1407,7 +1418,7 @@ function addThing(id: AddableId, want?: Form): { ok: true; added: Added } | { ok
   if (!here) return { ok: false, why: "Not in a room" };
   if (!may(player).play) return { ok: false, why: "Listen only: the leader hasn't let you play" };
   const a = ADDABLES[id], form = firstForm(a, want);
-  const fx = -Math.sin(jam.me.yaw), fz = -Math.cos(jam.me.yaw), ahead: [number, number] = [jam.me.x + fx * 1.8, jam.me.z + fz * 1.8];
+  const fx = -Math.sin(jam.me.yaw), fz = -Math.cos(jam.me.yaw), ahead: [number, number] = addSpot ?? [jam.me.x + fx * 1.8, jam.me.z + fz * 1.8];
   const now = project.added ?? [];
   // what's added already stands as a seat to keep clear of
   const room = roomWith(def, project), kept = { ...room, spots: [...room.spots, ...now.map((x): Spot => ({ id: x.key, kind: "keys", label: "", at: [x.at[0], x.at[1]], yaw: x.yaw, thing: MADE_THING }))] };
@@ -1415,8 +1426,30 @@ function addThing(id: AddableId, want?: Form): { ok: true; added: Added } | { ok
   const yaw = Math.round(Math.atan2(jam.me.x - at[0], jam.me.z - at[1]) * 1000) / 1000;
   const added: Added = { key: `${id.slice(0, 20)}-${Date.now().toString(36)}`, id, form, at: [at[0], at[1]], yaw };
   player.edit({ t: "added", added: [...now, added].slice(-MAX_ADDED) });
+  addSpot = null;
+  flash = { text: touch ? "Hold a finger on it to move it" : "Right-click it to move it", until: performance.now() + 4000 };
   return { ok: true, added };
 }
+/** The room what's added stays inside. */
+const addBounds = (): Bounds => ({ w: def.size.w, d: def.size.d, up: def.outdoor ? MAX_LIFT : clamp(def.size.h - 0.5, 0, MAX_LIFT) });
+/** Stand an added thing somewhere else, or a copy of it: an agent's way to what arrange.ts does by hand. */
+function arrangeThing(g: { key: string; at?: number[]; turn?: number; up?: number; copy?: boolean }): { ok: true; added: Added } | { ok: false; why: string } {
+  if (!may(player).play) return { ok: false, why: "Listen only: the leader hasn't let you play" };
+  let list = [...(project.added ?? [])], key = g.key;
+  if (g.copy) {
+    const a = list.find((x) => x.key === key), r = copied(list, key, `${(a?.id ?? "").slice(0, 20)}-${Date.now().toString(36)}`, addBounds());
+    if ("why" in r) return { ok: false, why: r.why };
+    list = r.list; key = r.copy.key;
+  }
+  const a = list.find((x) => x.key === key);
+  if (!a) return { ok: false, why: "That isn't in the room" };
+  const was = poseOf(a);
+  list = posed(list, key, settle({ at: [g.at?.[0] ?? was.at[0], g.at?.[1] ?? was.at[1]], yaw: g.turn === undefined ? was.yaw : (g.turn * Math.PI) / 180, y: g.up ?? was.y }, addBounds()));
+  player.edit({ t: "added", added: list });
+  return { ok: true, added: list.find((x) => x.key === key) ?? a };
+}
+/** The added thing nearest you, or null. */
+const nearestAdded = () => [...(project.added ?? [])].sort((a, b) => Math.hypot(a.at[0] - jam.me.x, a.at[1] - jam.me.z) - Math.hypot(b.at[0] - jam.me.x, b.at[1] - jam.me.z))[0] ?? null;
 function removeThing(key: string): string | null {
   if (!may(player).play) return "Listen only: the leader hasn't let you play";
   const now = project.added ?? [];
@@ -1507,6 +1540,15 @@ addCommands([
       const why = (g.link !== undefined ? setVideo(key, g.link) : null)
         ?? (g.playing !== undefined && g.playing !== ((project.added ?? []).find((x) => x.key === key)?.video?.paused === undefined) ? playPauseVideo(key) : null);
       return why ? { ok: false, why } : { ok: true, key };
+    } },
+  { group: "Add", name: "studio_arrange_near", agent: false, icon: "move", title: "Move the nearest thing", description: "Pick the added thing nearest you, to move, turn, lift, copy or remove it.",
+    execute: () => { const a = nearestAdded(); if (a) arrange?.pick(a.key); else say({ ok: false, why: "Nothing's been added here yet" }); } },
+  { group: "Add", name: "studio_arrange", palette: false, title: "Move, turn, lift or copy an added thing",
+    description: "Stand an added thing somewhere else, for everyone in the room (needs play). key: the thing's (studio_added lists them); at: [x, z] in metres; turn: the way it faces, degrees; up: metres off the floor; copy: true makes a copy beside it and stands that instead. Leave out what stays. Answers with the thing as it stands.",
+    inputSchema: { type: "object", properties: { key: { type: "string" }, at: { type: "array", items: { type: "number" }, minItems: 2, maxItems: 2 }, turn: { type: "number" }, up: { type: "number" }, copy: { type: "boolean" } }, required: ["key"] },
+    execute: (args) => {
+      const g = check(obj({ key: str(32), at: opt(arr(num(-1000, 1000), 2, { min: 2 })), turn: opt(num(-3600, 3600)), up: opt(num(0, 100)), copy: opt(bool()) }), args);
+      return g ? arrangeThing(g) : { ok: false, why: "key: a string; at: [x, z]; turn, up: numbers; copy: true or false" };
     } },
   { group: "Add", name: "studio_remove", palette: false, title: "Take a thing out of the room",
     description: "Take an added thing away by its key (studio_added lists them), for everyone in the room (needs play).",
@@ -2043,6 +2085,7 @@ function spotAt(x: number, y: number): string | null {
 let tapGoal: string | null = null, goalWas = Infinity, goalStuck = 0;
 function tapRoom(x: number, y: number) {
   if (phase !== "play") return;
+  if (arrange?.on()) return arrange.close(false);
   if (lane?.isOpen()) return lane.close();
   if (desk.isOpen()) return desk.close();
   if (sources.isOpen()) return sources.close();
@@ -2074,6 +2117,7 @@ function towardGoal(dt: number): { forward: number; right: number } | null {
 }
 const touch = touchScreen() ? new TouchControls(canvas, {
   tap: tapRoom,
+  hold: (x, y, pointer) => phase === "play" && !panelOpen() && !!arrange?.hold(x, y, pointer),
   stand: () => { if (jam.me.seat) sitOrStand(); },
   note(code, down) {
     if (!down) return noteOff(`touch:${code}`);
@@ -2086,6 +2130,9 @@ canvas.addEventListener("mousedown", (e) => {
   if (phase !== "play") return;
   if (lane?.isOpen()) return lane.close();
   if (desk.isOpen()) return desk.close();
+  // right-click, or a Mac's Ctrl-click: what's under it to arrange, but at the gear wall it lets go of a cable (below)
+  if ((e.button === 2 || (e.button === 0 && e.ctrlKey)) && arrange && !atWall.wants(jam)) return void (locked() ? arrange.open(innerWidth / 2, innerHeight / 2) : arrange.open(e.clientX, e.clientY));
+  if (arrange?.on()) return; // the pointer is arrange.ts's
   if (!locked()) { if (e.button === 0 && touchDecks(e)) return; const scr = e.button === 0 ? screenAt(e.clientX, e.clientY) : null; if (scr) return openScreen(scr); return lock(); }
   if (e.button === 0 && touchDecks(e)) return;
   // at the gear wall a click is the gear's: right-click lets go of a cable
@@ -2192,6 +2239,7 @@ document.addEventListener("keydown", (e) => {
   if (character.isOpen() || building?.isOpen()) return;
   if (phase === "menu" && here && !$("door-room").hidden && !waiting()) return play();
   if (phase !== "play") return;
+  if (arrange?.on()) return arrange.close(true);
   if (social?.isOpen()) return void social.open(false);
   if (sources.isOpen()) return sources.close();
   if (lane?.isOpen()) return lane.close();
@@ -2205,17 +2253,17 @@ document.addEventListener("keydown", (e) => {
 // mouse back. Which it was shows a moment later: Esc leaves the page focused and in view.
 document.addEventListener("pointerlockchange", () => {
   if (locked()) return states.away(false);
-  if (phase !== "play" || panelOpen() || states.isAway) return;
+  if (phase !== "play" || panelOpen() || arrange?.on() || states.isAway) return;
   releaseAll();
   setTimeout(() => {
-    if (locked() || phase !== "play" || panelOpen() || states.isAway) return;
+    if (locked() || phase !== "play" || panelOpen() || arrange?.on() || states.isAway) return;
     // another window or tab took the mouse: away, not a pause
     if (document.visibilityState !== "visible" || !document.hasFocus()) { if (matchMedia("(pointer: fine)").matches) states.away(true); return; }
     pauseRoom();
   }, 150);
 });
 /** In the room without the mouse (back from another tab): a quiet word, not the menu. */
-const away = () => phase === "play" && !locked() && !panelOpen() && matchMedia("(pointer: fine)").matches;
+const away = () => phase === "play" && !locked() && !panelOpen() && !arrange?.on() && matchMedia("(pointer: fine)").matches;
 // a MIDI keyboard plays wherever you sit, note for note (the kit takes its notes as the home row's drums, in order)
 void startMidi({
   on(note, vel) {
@@ -2466,7 +2514,18 @@ if (here) addPanel = mountAddPanel({
   add: (id, form) => { const r = addThing(id, form); return r.ok ? null : r.why; },
   mine: () => loadYou().gear,
   remove: removeThing,
-  onToggle: (open) => { if (open) { releaseAll(); keys.clear(); document.exitPointerLock?.(); } },
+  onToggle: (open) => { if (open) { releaseAll(); keys.clear(); document.exitPointerLock?.(); arrange?.close(false); } else addSpot = null; },
+});
+if (here) arrange = mountArrange({
+  canvas, camera, scene, group: addedGroup, bounds: addBounds,
+  added: () => project.added ?? [],
+  barred: () => (may(player).play ? null : "Listen only: the leader hasn't let you play"),
+  change: (added) => player.edit({ t: "added", added }),
+  addAt: (at) => { addPanel?.toggle(true); addSpot = at; },
+  rebuild: () => (owner() ? () => void openBuild() : null),
+  look: (dx, dy) => { jam.me.yaw -= dx * 0.004 * ctl.lookX; jam.me.pitch = clamp(jam.me.pitch - dy * 0.004 * ctl.lookY * (ctl.invertY ? -1 : 1), -1.2, 1.1); },
+  say: (text) => { flash = { text, until: performance.now() + 2600 }; },
+  onToggle: (on, back) => { if (on) document.exitPointerLock?.(); else if (back && !touch && phase === "play") lock(); },
 });
 const addCard = here ? mountAddCard({ open: () => addPanel?.toggle(true) }) : null;
 const videoPanel = here ? mountVideoPanel({
@@ -2693,7 +2752,7 @@ function frame(now: number) {
   const { c, settled } = view(t), first = jam.me.cam === "first" && settled;
   const player = holding.size > 0 ? [jam.me.x, jam.me.z] : [...jam.others.values()].find((o) => o.held.size > 0)?.at;
   watched = player ? new THREE.Vector3(player[0], 1, player[1]) : null;
-  busyNow = musicOn() || !!player || !settled || guideCam.on;
+  busyNow = musicOn() || !!player || !settled || guideCam.on || !!arrange?.on();
   if (c.boom > 0.7 || first) {
     drawPerson("me", look, null, jam.me.x, jam.me.z, jam.me.y, jam.me.yaw, spotOf(jam, jam.me.seat), holding.size > 0, dt, t, true);
     drawn.get("me")?.fig.fade(first ? 0 : c.head);
@@ -2729,7 +2788,10 @@ function frame(now: number) {
   const shown = guideCam.pose(c, t) ?? c;
   camera.position.set(...shown.at);
   camera.rotation.set(shown.pitch, shown.yaw, 0);
-  $("cross").hidden = jam.me.cam !== "first" && !atWall.wants(jam);
+  if (phase !== "play" && arrange?.on()) arrange.close(false);
+  camera.updateMatrixWorld();
+  arrange?.frame();
+  $("cross").hidden = !!arrange?.on() || jam.me.cam !== "first" && !atWall.wants(jam);
   setText($("hint"), now < flash.until ? flash.text : away() ? "Click to look around. Esc: pause" : roomTubes.note() ?? videos?.note() ?? hint());
   help.frame(phase === "play");
   seatBar.sync(phase === "play" && !desk.isOpen() && !decks?.isOpen() && !lane?.isOpen() && !help.isOpen());
@@ -2924,6 +2986,9 @@ const harness = {
   added: () => ({ added: project.added ?? [], drawn: addedGroup.children.length, panel: addPanel?.isOpen() ?? false, card: addCard?.isOpen() ?? false }),
   /** An added screen's middle on the page (px), to tap or click it; null when it's off the page. */
   addedOnScreen: (key: string) => addedOnScreen(key),
+  /** What's being arranged (arrange.ts), and where an added thing's middle is on the page (px), to press it. */
+  arranging: () => arrange?.state() ?? null,
+  addedOnPage: (key: string) => arrange?.onPage(key) ?? null,
   /** The video screens' players (video-screen.ts, #7569): each one's video, the room's second for it and the player's; and its panel open or not. */
   videos: () => ({ screens: videos?.state(roomNow()) ?? [], panel: videoPanel?.isOpen() ?? false }),
   /** What Rec records now (null: nothing), and each track's take. */

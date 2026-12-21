@@ -12,6 +12,8 @@ export const touchScreen = () => matchMedia("(pointer: coarse)").matches;
 export interface TouchHooks {
   /** A short tap on the room, where it landed on the screen. */
   tap(x: number, y: number): void;
+  /** A finger held still on the room. True: whoever answered has the finger now, so it no longer looks about. */
+  hold(x: number, y: number, pointer: number): boolean;
   stand(): void;
   /** A key of the touch keyboard (its computer key's code, as the note keys go), down or up. */
   note(code: string, down: boolean): void;
@@ -25,6 +27,8 @@ export interface TouchFrame { play: boolean; seated: boolean; caps: Cap[] | null
 /** How far (px) a finger may move and how long (ms) it may stay down for its touch to be a tap, not a look. Timed by
  *  the events' own stamps, not by when a handler got to run: a slow frame between the two must not turn a tap into a look. */
 const TAP_PX = 12, TAP_MS = 350;
+/** How long (ms) a finger stays put to be held down. */
+const HOLD_MS = 500;
 /** The stick's reach from its middle, px. */
 const REACH = 46;
 
@@ -79,6 +83,11 @@ export class TouchControls {
       if (e.pointerType !== "touch") return;
       e.preventDefault(); // no mousedown after it (that would ask for the pointer lock)
       this.fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, lastX: e.clientX, lastY: e.clientY, at: e.timeStamp, far: 0 });
+      // a beat later than it's due: after a long frame, a finger that has lifted since gets to say so first, and it's a tap
+      setTimeout(() => setTimeout(() => {
+        const f = this.fingers.get(e.pointerId);
+        if (f?.at === e.timeStamp && f.far < TAP_PX && hooks.hold(f.lastX, f.lastY, e.pointerId)) this.fingers.delete(e.pointerId);
+      }, 30), HOLD_MS);
     });
     canvas.addEventListener("pointermove", (e) => {
       const f = this.fingers.get(e.pointerId);

@@ -27,9 +27,15 @@ const FEET: Partial<Record<AddableId, readonly Foot[]>> = {
 /** A thing with no footprint of its own yet (a new catalog entry): a box about a stand's size. */
 const ANY: readonly Foot[] = [{ w: 0.8, d: 0.8 }];
 
+/** A thing lifted this high has room to walk under it, metres. */
+const HEADROOM = 1.9;
+
+/** How wide a thing stands, metres: the step from it to a copy beside it (arrange-plan.ts). */
+export const footWidth = (a: Added): number => Math.max(...((a.form === "3d" ? FEET[a.id] : undefined) ?? ANY).map((f) => 2 * Math.abs(f.x ?? 0) + f.w));
+
 /** The floor the room's 3D things stand on, turned the way each faces. */
 export function addedSolids(added: readonly Added[]): Rect[] {
-  return added.filter((a) => a.form === "3d").flatMap((a) => (FEET[a.id] ?? ANY).map((f) => {
+  return added.filter((a) => a.form === "3d" && (a.y ?? 0) < HEADROOM).flatMap((a) => (FEET[a.id] ?? ANY).map((f) => {
     const x = f.x ?? 0;
     // the model's +x, turned by its yaw as three.js turns it (rotation.y)
     return { cx: a.at[0] + x * Math.cos(a.yaw), cz: a.at[1] - x * Math.sin(a.yaw), hw: f.w / 2, hd: f.d / 2, turn: a.yaw };

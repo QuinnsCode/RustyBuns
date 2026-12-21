@@ -63,6 +63,8 @@ test.skipIf(!hasChrome)("on a phone: walk with the stick, look with a drag, tap 
     })()`);
     await drawn(); // the camera is where the walk and the look put it, so the bass is where the tap will find it
     await until(tab, `!!qjam.onScreen(${JSON.stringify(bass.id)})`, "the bass on the screen", 20_000);
+    // the camera swings round behind you after a look: tap once it's still
+    await until(tab, `(async () => { const at = () => qjam.onScreen(${JSON.stringify(bass.id)}), a = at(); await new Promise((r) => setTimeout(r, 300)); const b = at(); return !!a && !!b && Math.hypot(a[0] - b[0], a[1] - b[1]) < 1; })()`, "the camera still");
     const [bx, by] = (await page<[number, number]>(`qjam.onScreen(${JSON.stringify(bass.id)})`));
     // on a slow phone (or CI's software GL) a long frame lands between the finger down and up: still a tap
     await tap({ x: bx, y: by }, async () => {
