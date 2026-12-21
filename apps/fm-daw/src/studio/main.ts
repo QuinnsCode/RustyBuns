@@ -1874,6 +1874,7 @@ const help = mountHelp({
   parent: document.body, hint: $("hint"), seat: () => spotOf(jam, jam.me.seat)?.kind ?? null,
   onToggle: (open) => { if (open) document.exitPointerLock?.(); else if (phase === "play") { lock(); addCardOnce(); } },
   learn: (id) => void learn(id),
+  add: () => addPanel?.toggle(true),
 });
 settings = mountSettings({
   owner,
@@ -1906,7 +1907,7 @@ const states = mountRoomStates({
   items: () => [
     lessons.state()
       ? { id: "lesson", label: "Leave the lesson", icon: "graduation-cap", run: () => { lessons.leave(); lessonCard.frame(); play(); } }
-      : { id: "lesson", label: "Lessons", icon: "graduation-cap", run: () => help.open() },
+      : { id: "lesson", label: "Lessons", icon: "graduation-cap", run: () => help.open("gear") },
     // your own settings, one door: sound, controls, look, character, plug in
     { id: "you", label: "You", icon: "user-round", run: () => you.open() },
     // the room's setup is the owner's alone

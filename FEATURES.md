@@ -1964,6 +1964,17 @@ The next tab, **News**, has Qollab Studio news and your feed: every app, back to
 
 </details>
 
+### Ask for help in a studio room: type a word, or pick one of two rows
+
+In a studio room, press `?` or the keyboard icon in the logo menu. You get a box to type a word in ("walk", "guitar", "speaker") and two rows: **Move around** and **Place sound equipment**. Each row opens on a little more: the first keys, then the rest; Add and the first lessons, then the harder ones. **Show everything** lists it all at once.
+
+<details><summary>More</summary>
+
+- Sat at an instrument, **Your keys now** comes first. **Lessons** in the pause menu opens straight on Place sound equipment.
+- The levels and the search are `apps/fm-daw/src/studio/help-tree.ts` (pure), over the keys in `actions.ts`, the lessons in `lessons.ts` and the gear names in `addables.ts`. A new lesson picks its level there (`SHELF`) or the types fail. `qjam.help()` reads the card; `test/help-journey.test.ts` walks it.
+
+</details>
+
 ### Add anything to a studio room, as 3D gear or as its app on a screen
 
 In a studio room, press the logo, then **Add**, or type "add" in Cmd+K. The panel lists everything you can put in the room: a drum machine, sampler, keys, bass synth, drum kit, decks, speaker stack, guitar amp and pedals, synth wall, mixing desk, monitors, mic, cameras and lights, screens for QDAW, Q Amps, QDJs and the Event Planner, and a video screen or wall. Press the thing (or **3D** or **App** when it comes both ways) and it stands on the floor in front of you, facing you. A screen opens that app's full page when you click or tap it. Everyone in the room sees what you add, and it stays with the room. Take something away with its bin under **In this room**. Everything is open to everyone for now.

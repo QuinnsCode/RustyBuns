@@ -2,7 +2,9 @@
 // down, then over to the desk. The card and the key strip follow where you are, and Tab (the instrument's panel) is on
 // both the moment you sit. The menu's keys table reads the same list.
 import { expect, test } from "bun:test";
-import { card, keysTable, strip } from "../src/studio/actions.ts";
+import { ACTIONS, card, keysTable, strip } from "../src/studio/actions.ts";
+import { allRows, findHelp, helpTop, type Row } from "../src/studio/help-tree.ts";
+import { LESSONS } from "../src/studio/lessons.ts";
 import { newJam, sit, spotOf, stand, walkTo } from "../src/studio/jam.ts";
 import { LIVE_ROOM } from "../src/studio/rooms/index.ts";
 
@@ -44,4 +46,20 @@ test("the card and the key strip follow you from the door to a seat to the desk"
   const table = keysTable();
   expect(table).toContainEqual(["Tab (seated)", "The instrument's panel: patch, EQ, mixer strip, notes"]);
   expect(new Set(table.map(([k]) => k)).size).toBe(table.length);
+});
+
+test("every key and lesson is somewhere under the first two rows, and plain words find them", () => {
+  const under = allRows(helpTop(null));
+  for (const a of ACTIONS) expect(under.some((r) => r.t === "key" && r.action === a)).toBe(true);
+  for (const l of LESSONS) expect(under.some((r) => r.t === "lesson" && r.lesson === l)).toBe(true);
+
+  const names = (rows: Row[]) => rows.map((r) => (r.t === "topic" ? r.topic.id : r.t === "add" ? "add" : r.t === "lesson" ? r.lesson.id : r.action.key));
+  expect(names(findHelp("how do I walk", null))[0]).toBe("WASD");
+  expect(names(findHelp("controls", null))).toContain("move");
+  expect(names(findHelp("add a drum kit", null))).toContain("add");
+  expect(names(findHelp("Speakers", null))).toEqual(expect.arrayContaining(["add", "speakers", "pa"]));
+  expect(findHelp("zzz", null)).toEqual([]);
+  // sat down, each key is found once though Your keys now repeats it
+  const seated = findHelp("octave", "keys");
+  expect(new Set(seated.map((r) => (r.t === "key" ? r.action : r))).size).toBe(seated.length);
 });
