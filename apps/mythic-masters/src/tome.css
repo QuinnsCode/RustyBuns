@@ -86,7 +86,7 @@
   .fchart header button::before { -webkit-mask-box-image: url("/paper/deckle.png") 48 / 8px round; box-shadow: inset 0 0 0 3px transparent, inset 0 0 0 4.2px rgba(70, 42, 18, 0.62); } /* small buttons, a finer fray */
 }
 .paper .icon { stroke-width: 1.8; }
-:is(.paper, .select.book) .lore { background: rgba(120, 80, 30, 0.09); border-left: 3px solid var(--ink-line); border-radius: 0; font-size: 15px; }
+:is(.paper, .select.book) .lore { background: rgba(120, 80, 30, 0.09); border: 1px solid var(--ink-line); border-radius: 0; font-size: 15px; }
 :is(.paper, .select.book) .lore b, :is(.paper, .select.book) .lore .src { color: var(--ink-faded); }
 .paper .radar .grid { stroke: var(--ink-line); }
 .paper .radar text { fill: var(--ink-faded); font-family: var(--f-book); }
