@@ -39,6 +39,11 @@ function dressed(role: string, seed: number, coat?: number): Look {
     case "barkeep": case "cook": return over({ kit: "apron" }, cloth(c ?? "#a8483a", "#3a3430"));
     case "fisher": return over({ kit: "rod", hat: "bucket", top: "puffer" }, { ...cloth("#dba62e", "#46503e"), hat: "#b8862a", hatDark: "#8a641e", boot: "#2f4a3a" });
     case "kid": return over({ child: true, top: "tee", build: { ...BUILDS.petite, height: 1.24, bust: 0, legs: -0.35 } }, { ...cloth(pick(mulberry32(seed), ["#d8503a", "#3a8aa0", "#e0a030", "#6a9a4a"]), "#4a5a78"), ...(GREY.includes(a.palette.hair ?? "") ? { hair: HAIR[0]!, brow: dark(HAIR[0]!) } : {}) });
+    // the factions (rivals-view.ts): a grey suit, a white coat with a clipboard, a brown coat and boots; and the Frog Watch, in waders
+    case "office": return over({ kit: "bag" }, { ...cloth("#6f747e", "#4c5058"), trim: "#22252b", boot: "#1c1c20" });
+    case "institute": return over({ kit: "book", top: "puffer" }, cloth("#eceae2", "#5a6470"));
+    case "lamplighters": return over({ hat: "cap", top: "puffer" }, { ...cloth("#8a5a2e", "#4a3a2a"), hat: "#4a3420", hatDark: "#33241a" });
+    case "frogwatch": return over({ hat: "bucket" }, { ...cloth(c ?? "#5a6a58", "#3f6a2e"), hat: "#6f7a4a", hatDark: "#4c5432", boot: "#2c4a20" });
     case "stranger": return over({ kit: "tails", hat: "campaign", top: "puffer", build: BUILDS.lanky }, { ...cloth("#2c2a30", "#1e1e22"), hat: "#26242a", hatDark: "#17161a", band: "#7a2a2a" });
     default: return c ? over({}, cloth(c, "#3e3a38")) : a;
   }
@@ -108,6 +113,8 @@ export function lite(geo: THREE.BufferGeometry, cell = 0.036): THREE.BufferGeome
 const NEAR = 7, FAR = 34, GONE = 64; // metres: every triangle inside the first; past the second a pose every third frame and nothing in their hands but a light; past the last not drawn
 export interface Folk {
   root: THREE.Group;
+  /** To hang things on: a hat on the head, a cup in a hand. */
+  bones: Human["bones"];
   /** Stands or walks them at `at`, facing `yaw`, `off` metres from the camera. */
   update(dt: number, at: { x: number; y: number; z: number; yaw: number; speed: number; /** What their hands are at (city-life.ts). */ act?: Act }, off: number): void;
   dispose(): void;
@@ -141,7 +148,7 @@ export function folk(role: string, seed: number, o: { coat?: number; lantern?: b
   let turn = NaN, frame = seed % 3, owed = 0, worked = seed * 1.7;
   h.pose({ speed: 0 }, 0.016);
   return {
-    root: h.root,
+    root: h.root, bones: h.bones,
     update(dt, at, off) {
       h.root.position.set(at.x, at.y, at.z);
       if (Number.isNaN(turn)) turn = at.yaw;
