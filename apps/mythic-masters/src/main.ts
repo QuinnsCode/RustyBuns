@@ -50,7 +50,7 @@ import { creatureModel } from "./model.ts";
 import { ALL_SKINS, fightSkin, REGIONS, type Region } from "./regions.ts";
 import { body, creature as rosterCreature, learnset, ROSTER, teach, type Creature } from "./roster.ts";
 import { worldView, type Foe } from "./world/view.ts";
-import { road, travelOf } from "./world/world.ts";
+import { road as roadOrder, travelOf } from "./world/world.ts";
 import { plantBudget, setPlantBudget } from "./world/flora.ts";
 import { applyQuality, budgetQuality, type Quality, QUALITY } from "@rustybuns/util/quality";
 import { CHOICES, type Choice, choose, looksOf, qualityNote, startChoice } from "./display.ts";
@@ -3043,7 +3043,7 @@ Object.assign(window, {
       /** Jumps down the road (for a harness): every region before n won and its trail walked, n's trail walked up to section k,
        * and you standing just short of that section's stone. False with no journey, or when n has no trail. */
       goTo: (n: number, k = 0) => {
-        const way = road(), at = way.indexOf(n), stone = world.trails().find((t) => t.n === n)?.stones[k];
+        const way = roadOrder(), at = way.indexOf(n), stone = world.trails().find((t) => t.n === n)?.stones[k];
         if (!journey || at < 0 || !stone) return false;
         for (const o of way.slice(0, at)) { for (let i = 0; i < SECTIONS; i++) clearSection(journey, o, i); world.beat(o, false); }
         for (let i = 0; i < k; i++) clearSection(journey, n, i);
