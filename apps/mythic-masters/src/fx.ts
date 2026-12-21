@@ -725,8 +725,9 @@ export class MoveFx {
     for (const a of this.auras) a.visible = false;
     for (const g of this.guards) g.visible = false;
     for (const p of this.plates) p.visible = false;
-    for (const a of this.arcs) a.fill.visible = a.rim.visible = false;
-    for (const w of this.warns) w.fill.visible = w.rim.visible = false;
+    // forEach skips a fighter with none yet: only the foe swung, and its slot 0 is a hole
+    this.arcs.forEach((a) => { a.fill.visible = a.rim.visible = false; });
+    this.warns.forEach((w) => { w.fill.visible = w.rim.visible = false; });
     for (const a of [this.struck, this.blocked, this.dimmed]) { a.length = 2; a.fill(-99); }
   }
 }

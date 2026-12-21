@@ -36,6 +36,13 @@ describe("move effects", () => {
     expect(r.live()).toBeLessThanOrEqual(2); // only the two auras stay
   });
 
+  test("a fight where only the foe swung is cleared for the next one (#8259: Rematch and Run back did nothing)", () => {
+    const r = rig(creature("squonk"), creature("hodag"));
+    for (let t = 0; t < 10; t++) r.tick([IDLE, hold({ heavy: true })]);
+    expect(r.m.f[1].act?.move.slot).toBe("heavy");
+    expect(() => r.fx.clear()).not.toThrow();
+  });
+
   test("a long fight pools its particles: the scene stops growing", () => {
     const r = rig();
     const bots = (m: Match): [Input, Input] => [hold({ light: m.tick % 20 < 10, heavy: m.tick % 50 === 0, special: m.tick % 70 === 0 }), hold({ light: m.tick % 15 < 8 })];
