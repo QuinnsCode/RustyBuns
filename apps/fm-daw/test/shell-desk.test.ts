@@ -1,6 +1,6 @@
-// QDAW (the desk, /desk) wears the app shell (src/shell.ts) in headless Chrome: signed in, from the Green Room to the
-// desk, the logo and the You chip keep the same box within 1px, the bar is 64px, the desk's tracks, editor
-// and rail start under it, and its transport never runs under the search (in the bar while it fits, else under it).
+// QDAW (the desk, /desk) has the full command of the screen, in headless Chrome: its bar is one 52px row with the logo
+// menu, the transport, the level, All off and your badge; the desk starts right under it; search, the other
+// apps and Master are in the logo's panel. A phone's transport is a row under the bar.
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, openTab } from "../../../scripts/chrome.ts";
 import { chrome, hasChrome, useBrowser, vite, waitFor, SHELL_BOXES } from "./browser-kit.ts";
@@ -13,14 +13,13 @@ const LOGIN = JSON.stringify({ name: "Ada", email: "ada@b.test", token: "x" });
 const SIGN_IN = `localStorage.setItem("qollab-studio.eqosys", "http://127.0.0.1:9"); localStorage.setItem("qollab-studio.login", ${JSON.stringify(LOGIN)})`;
 const SIGNED_IN = "!!document.querySelector('.qs-account .eq-who')";
 
-test.skipIf(!hasChrome)("Green Room to the desk: the logo and the You chip stay in the same place", async () => {
+test.skipIf(!hasChrome)("the desk's bar is one slim row with the transport in it, and the rest is in the logo menu", async () => {
   const tab = await openTab(chrome.cdp, { w: 1280, h: 800 }, false);
   try {
     await load(chrome.cdp, tab, `${vite.url}${DOOR.slice(1)}`, 0);
     await tab.eval(SIGN_IN);
     await load(chrome.cdp, tab, `${vite.url}${DOOR.slice(1)}`, 0);
     await waitFor(tab, "the Green Room", `!!window.qgreen && !!document.querySelector('.qs-shell #qs-you') && ${SIGNED_IN}`, 60_000);
-    const green = await tab.eval<number[][]>(SHELL_BOXES);
 
     await tab.eval(SIGN_IN); // the sign-in moves into IndexedDB in the background: hand it to the next page again
     await load(chrome.cdp, tab, `${vite.url}desk`, 0);
@@ -28,22 +27,42 @@ test.skipIf(!hasChrome)("Green Room to the desk: the logo and the You chip stay 
     const desk = await tab.eval<number[][]>(SHELL_BOXES);
     // the You chip names you here too, not "You": the room pill made it before the shell that holds the sign-in (#7606)
     expect(await tab.eval<string>(`document.querySelector("#qs-you .nm").textContent`)).toBe("Ada");
-    const off = green.map((b, i) => Math.max(...b.map((v, j) => Math.abs(v - desk[i]![j]!))));
-    expect(Math.max(...off), JSON.stringify({ green, desk })).toBeLessThanOrEqual(1);
-    expect(desk[2]![3]).toBe(64);
+    expect(desk[2]![3]).toBe(52);
 
-    // in the bar, the transport's last part ends before the search; under it, the tracks, editor and rail start
-    // under its row, and either way at the bar's bottom or lower
-    const at = await tab.eval<{ inBar: boolean; clear: number; tops: number[]; row: number }>(`(() => {
-      const t = document.querySelector(".transport"), top = (q) => Math.round(document.querySelector(q).getBoundingClientRect().top);
-      return { inBar: !!t.closest(".qs-shell"), clear: document.querySelector(".qs-search").getBoundingClientRect().left - t.lastElementChild.getBoundingClientRect().right,
-        tops: [".tracks", ".center", ".rail"].map(top), row: document.querySelector(".phone-bar") ? Math.round(document.querySelector(".phone-bar").getBoundingClientRect().bottom) : 64 };
+    // the transport is in the bar and ends before All off; the tracks, editor and rail start at the bar's foot
+    const at = await tab.eval<{ inBar: boolean; clear: number; tops: number[] }>(`(() => {
+      const t = document.querySelector(".transport"), box = (q) => document.querySelector(q).getBoundingClientRect();
+      return { inBar: !!t.closest(".qs-shell"), clear: box(".qs-right").left - t.lastElementChild.getBoundingClientRect().right, tops: [".tracks", ".center", ".rail"].map((q) => Math.round(box(q).top)) };
     })()`);
-    if (at.inBar) expect(at.clear).toBeGreaterThanOrEqual(0);
-    expect(at.tops).toEqual([at.row, at.row, at.row]);
+    expect(at.inBar).toBe(true);
+    expect(at.clear).toBeGreaterThanOrEqual(0);
+    expect(at.tops).toEqual([52, 52, 52]);
+
+    // All off is one press away; Master, search and the apps tab are out of sight until the logo's menu opens
+    const seen = () => tab.eval<boolean[]>(`[".panic", "[aria-controls=qs-pm-apps]", ".qs-pm-find", "input[aria-label=Master]"].map((q) => !!document.querySelector(q)?.getClientRects().length)`);
+    expect(await seen()).toEqual([true, false, false, false]);
+    await tab.eval(`document.querySelector(".qs-logo-menu").click()`);
+    expect(await seen()).toEqual([true, true, true, true]);
+    await tab.eval(`document.querySelector(".qs-logo-menu").click()`);
 
     // You opens the desk's set-up pop-ups
     await tab.eval(`document.querySelector(".qs-shell #qs-you").click(); [...document.querySelectorAll("#qs-you-panel .act")].find((e) => e.firstChild.textContent === "Keys and MIDI").click()`);
     await waitFor(tab, "the Keys pop-up", `!!document.querySelector(".pop-keys")`, 10_000);
+  } finally { await tab.close(); }
+});
+
+test.skipIf(!hasChrome)("at a phone's width All off is clear of the You chip, and Master's row stays inside the menu", async () => {
+  const tab = await openTab(chrome.cdp, { w: 390, h: 844 }, false);
+  try {
+    await load(chrome.cdp, tab, `${vite.url}desk`, 0);
+    await waitFor(tab, "the desk", `!!window.fmdaw && !!document.querySelector('.qs-shell #qs-you') && !!document.querySelector('.desk-live .panic')`, 60_000);
+    await tab.eval(`document.querySelector(".qs-logo-menu").click()`);
+    const room = await tab.eval<{ chip: number; menu: number }>(`(() => {
+      const box = (q) => document.querySelector(q).getBoundingClientRect();
+      const row = [...document.querySelectorAll(".desk-sound, .desk-sound *")].map((e) => e.getBoundingClientRect().right);
+      return { chip: box("#qs-you").left - box(".desk-live .panic").right, menu: box(".qs-panel").right - Math.max(...row) };
+    })()`);
+    expect(room.chip).toBeGreaterThanOrEqual(0);
+    expect(room.menu).toBeGreaterThanOrEqual(8);
   } finally { await tab.close(); }
 });

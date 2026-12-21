@@ -120,7 +120,7 @@ describe("a puppet looks, swings its tail, and puts its body into an attack", ()
       f.pos = { x: 0, y: 0, z: 0 }; f.vel = { x: 0, y: 0, z: 0 }; f.yaw = 0; f.onGround = true;
       let head = -Infinity, front = -Infinity;   // the peak while held: the strike is the extreme of the pose, not any one frame
       for (let i = 0; i < 80; i++) {
-        if (attack) { f.state = "attack"; f.act = { move: f.moves[slot], hit: false, dive: false }; f.t = Math.min(i, frames(f.moves[slot]).startup); }
+        if (attack) { f.state = "attack"; f.act = { move: f.moves[slot], hit: false, dive: false }; f.t = Math.min(i, frames(f.moves[slot], false, f.b.pace).startup); }
         p.update(f, 1 / 60, i, { x: 5, y: 0, z: 0 });
         head = Math.max(head, ...p.headWorld().map((v) => v.x)); front = Math.max(front, ...p.feetWorld().filter((v) => v.x > 0).map((v) => v.y));
       }
@@ -139,7 +139,7 @@ describe("a puppet looks, swings its tail, and puts its body into an attack", ()
     const f = newMatch(c, c).f[0];
     f.pos = { x: 0, y: 0, z: 0 }; f.vel = { x: 0, y: 0, z: 0 }; f.yaw = 0; f.onGround = true;
     const move = motion ? f.moves.ultimate : { ...f.moves.ultimate, motion: undefined };
-    const { startup } = frames(move);
+    const { startup } = frames(move, false, f.b.pace);
     for (let i = 0; i < 40; i++) {
       f.state = "attack"; f.act = { move, hit: false, dive: false }; f.t = Math.round(startup * at);
       p.update(f, 1 / 60, i, { x: 5, y: 0, z: 0 });
@@ -176,7 +176,7 @@ describe("a puppet looks, swings its tail, and puts its body into an attack", ()
       f.pos = { x: 0, y: 0, z: 0 }; f.vel = { x: 0, y: 0, z: 0 }; f.yaw = 0; f.onGround = true;
       let head = -Infinity;
       for (let i = 0; i < 60; i++) {
-        f.state = "attack"; f.act = { move: f.moves.heavy, hit: false, dive: false }; f.t = Math.min(i, frames(f.moves.heavy).startup);
+        f.state = "attack"; f.act = { move: f.moves.heavy, hit: false, dive: false }; f.t = Math.min(i, frames(f.moves.heavy, false, f.b.pace).startup);
         p.update(f, 1 / 60, i, { x: foe, y: 0, z: 0 });
         head = Math.max(head, ...p.headWorld().map((v) => v.x));
       }
@@ -376,7 +376,7 @@ test("the agropelter winds its branch arm up behind its shoulder and whips it th
   for (let i = 0; i < 60; i++) p.update(f, 1 / 60, tick++);
   const hand = () => p.limbsWorld().reduce((a, l) => (l.drawn.y > a.y ? l.drawn : a), new THREE.Vector3(0, -Infinity, 0)).clone();
   const ahead = () => p.limbsWorld().reduce((a, l) => (l.drawn.x > a.x ? l.drawn : a), new THREE.Vector3(-Infinity, 0, 0)).clone();
-  const rest = hand(), front = ahead(), fr = frames(f.moves.heavy);
+  const rest = hand(), front = ahead(), fr = frames(f.moves.heavy, false, f.b.pace);
   f.state = "attack"; f.act = { move: f.moves.heavy, hit: false, dive: false };
   let up = rest;
   for (let t = 0; t < Math.round(fr.startup * 0.7); t++) { f.t = t; p.update(f, 1 / 60, tick++); up = hand(); }
@@ -463,7 +463,7 @@ test("a dragon's tail whips through its strike and a kelpie's moves less; a jack
     const p = new Puppet(await beast(c.id), body(c), c.archetype), f = newMatch(c, c).f[0];
     f.pos = { x: 0, y: 0, z: 0 }; f.vel = { x: 0, y: 0, z: 0 }; f.yaw = 0; f.onGround = true;
     for (let i = 0; i < 60; i++) p.update(f, 1 / 60, i);
-    const fr = frames(f.moves.heavy), zs: number[] = [];
+    const fr = frames(f.moves.heavy, false, f.b.pace), zs: number[] = [];
     for (let i = 0; i < fr.startup + fr.active + fr.recovery; i++) {
       f.state = "attack"; f.act = { move: f.moves.heavy, hit: false, dive: false }; f.t = i;
       p.update(f, 1 / 60, 60 + i, { x: 8, y: 0, z: 0 });

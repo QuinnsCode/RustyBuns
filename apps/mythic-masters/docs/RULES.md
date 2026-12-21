@@ -8,8 +8,10 @@ and each number in it is read from the code, so do not edit it by hand: change t
 - On a keyboard: move with W A S D, jump with Space, dash with Shift, attack with J, strong attack with K, guard with ;. Your special is L, your big move is I, your ultimate is U, and B binds. You can change every key in Settings.
 - Stamina is your breath. Attacks, dashes, guarding, running and flying use it. Standing on the ground without attacking gives it back. At zero you are exhausted: you move slowly and cannot dash, guard or take off until some of it returns.
 - Energy pays for the strong moves. A fight starts with 20. A clean hit gives you 6, a hit you take gives you 5, and standing still gives 2 a second. A special costs 15, a big move 35, an ultimate 100.
+- Dash or raise your guard just as a blow would land, and the attacker is left wide open. A red ring closes on them while it lasts, and your hits do 30% more.
+- Quick, strong and big moves beat each other in a circle. A strong attack held until the body glows gold takes a quick hit and keeps coming. A quick hit stops a big move while it is held. A big move stops a held strong attack. Hold longer and it hits harder, but get caught holding and you take up to 50% more.
 
-From the code: src/binds.ts ACTIONS; src/sim.ts COST, ENERGY, SWING.
+From the code: src/binds.ts ACTIONS; src/sim.ts COST, ENERGY, SWING, PERFECT, CAUGHT, poise.
 
 ## 2. Fields: what beats what, and by how much
 
@@ -138,7 +140,7 @@ From the code: src/demand.ts demandOf; src/book.ts spendInk.
 ## 17. Fights against more than one, and co-op
 
 - A friend joins your world through a party link. Up to 6 players share a region.
-- When you walk into a wild one or a keeper, friends in the region can join the fight. A lone creature that faces a team hits harder: 2.5 times against two, 3.5 against three, 5 against four.
+- When you walk into a wild one or a keeper, friends in the region can join the fight. A lone creature that faces a team hits harder: 2.5 times against two, 3.5 against three, 4.25 against four. It has more health too: 1.25, 1.75 and 2.5 times.
 - Each player's own beast earns the XP (the rest of that player's line-up gets half), and each player has the usual 3 tries of ink. The first bind that holds takes the creature. A keeper beaten together clears the stone only for a player whose next stone it is.
 
 From the code: src/journey.ts OUTNUMBERED; src/net/party.ts MAX_PLAYERS; src/coop.ts.

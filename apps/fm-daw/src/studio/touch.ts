@@ -1,5 +1,5 @@
 // The jam room by touch, on a phone or a tablet (#6425): a left-thumb stick to walk, a drag on the room to look about,
-// a tap on the room (main.ts sits you at the instrument tapped), Stand to get up, and seated at the keys or the bass a
+// a tap on the room (main.ts sits you at the instrument tapped), and seated at the keys or the bass a
 // keyboard along the bottom that plays its notes, a finger sliding from key to key as it would on a real one.
 // It knows nothing of the room: main.ts reads the stick and the look each frame and says what to show. On a touch
 // screen the Decks and Mixer buttons move to the right edge, off the stick and the wheels, and the strip of keyboard
@@ -16,7 +16,6 @@ export interface TouchHooks {
   hold(x: number, y: number, pointer: number): boolean;
   /** It was no hold after all: a tap or a drag the page heard of late. Undo what `hold` did. */
   unhold(): void;
-  stand(): void;
   /** A key of the touch keyboard (its computer key's code, as the note keys go), down or up. */
   note(code: string, down: boolean): void;
   /** The octave buttons: -1 down, 1 up. */
@@ -42,7 +41,7 @@ const CSS = `
 .qt [hidden]{display:none!important}
 .qt-stick{position:absolute;left:calc(22px + env(safe-area-inset-left));bottom:calc(28px + env(safe-area-inset-bottom));width:124px;height:124px;border-radius:50%;background:rgba(21,23,27,.3);border:1px solid rgba(244,241,234,.3);pointer-events:auto;touch-action:none}
 .qt-stick i{pointer-events:none;position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:rgba(244,241,234,.55)}
-.qt-bar{position:absolute;right:calc(14px + env(safe-area-inset-right));bottom:calc(132px + env(safe-area-inset-bottom));display:flex;gap:8px;pointer-events:auto}
+.qt-bar{position:absolute;right:calc(14px + env(safe-area-inset-right));bottom:calc(126px + var(--qs-dock-h,0px) + env(safe-area-inset-bottom));display:flex;gap:8px;pointer-events:auto}
 .qt-bar button{min-width:48px;height:44px;padding:0 14px;border-radius:12px;border:1px solid rgba(244,241,234,.4);background:rgba(21,23,27,.55);color:inherit;font:inherit;touch-action:manipulation}
 .qt-keys{position:absolute;left:0;right:0;bottom:env(safe-area-inset-bottom);height:108px;padding:0 6px 6px;display:flex;pointer-events:auto;touch-action:none}
 .qt-key{touch-action:none;flex:1;margin:0 1px;border-radius:0 0 7px 7px;background:rgba(244,241,234,.86);color:#15171b;display:flex;align-items:flex-end;justify-content:center;padding-bottom:6px;font-size:11px}
@@ -50,7 +49,8 @@ const CSS = `
 .qt-key.on{background:#0a9fe0;color:#fff}
 #keystrip{display:none!important}
 #jl-host{--jl-btn-bottom:calc(290px + env(safe-area-inset-bottom))}
-body.qt-playing .qo{inset:auto auto calc(122px + env(safe-area-inset-bottom)) 16px!important}
+body.qt-playing .qo.qo{inset:auto auto calc(126px + var(--qs-dock-h,0px) + env(safe-area-inset-bottom)) 16px!important}
+body.qt-playing #qs-dock{bottom:calc(116px + env(safe-area-inset-bottom))}
 body.qt-playing #hint,body.qt-playing #heard{display:none}
 #decks-open,#desk-open{left:auto!important;right:calc(12px + env(safe-area-inset-right))}
 #decks-open{bottom:calc(240px + env(safe-area-inset-bottom))!important}
@@ -133,7 +133,7 @@ export class TouchControls {
     this.stickEl.addEventListener("pointermove", (e) => { if (this.stickEl.hasPointerCapture(e.pointerId)) aim(e); });
     for (const end of ["pointerup", "pointercancel"]) this.stickEl.addEventListener(end, centre);
 
-    // Stand, and the octave down and up while there are keys
+    // the octave down and up while there are keys (Stand up is in the dock, curate.ts)
     this.bar.className = "qt-bar";
     const button = (text: string, label: string, act: () => void) => {
       const b = document.createElement("button");
@@ -144,7 +144,6 @@ export class TouchControls {
     };
     button("-", "Octave down", () => hooks.octave(-1)).className = "qt-oct";
     button("+", "Octave up", () => hooks.octave(1)).className = "qt-oct";
-    button("Stand", "Stand up", () => hooks.stand()).className = "qt-stand";
 
     // the keyboard: whichever key a finger is over plays, so a slide goes from note to note
     this.keysEl.className = "qt-keys";
@@ -179,15 +178,13 @@ export class TouchControls {
     return l;
   }
 
-  /** Every frame: shows the stick standing, Stand and the keys seated, and lights the keys held. */
+  /** Every frame: shows the stick standing, the keys and their octave seated, and lights the keys held. */
   frame(f: TouchFrame) {
     this.root.hidden = !f.play;
     if (!f.play) { this.fingers.clear(); this.look.x = 0; this.look.y = 0; }
     this.stickEl.hidden = f.seated;
     if (f.seated && (this.stick.x || this.stick.y)) { this.stick.x = 0; this.stick.y = 0; this.knob.style.transform = ""; }
-    this.bar.hidden = !f.seated;
-    for (const b of this.bar.querySelectorAll<HTMLElement>(".qt-oct")) b.hidden = !f.caps;
-    this.keysEl.hidden = !f.seated || !f.caps;
+    this.bar.hidden = this.keysEl.hidden = !f.seated || !f.caps;
     // the keyboard covers the bottom of the screen: the words that sit there (keys to press, who's heard) step aside
     document.body.classList.toggle("qt-playing", f.play && !this.keysEl.hidden);
     const caps = f.seated ? f.caps : null;
@@ -223,6 +220,6 @@ export class TouchControls {
   /** For the harness: what shows, the stick, the keys on the keyboard, and the last finger off the room. */
   state() {
     const shows = (el: HTMLElement) => !this.root.hidden && !el.hidden;
-    return { shown: !this.root.hidden, stick: shows(this.stickEl) ? { ...this.stick } : null, stand: shows(this.bar), keys: shows(this.keysEl) ? [...this.keyEls.keys()] : [], lifted: this.lifted };
+    return { shown: !this.root.hidden, stick: shows(this.stickEl) ? { ...this.stick } : null, keys: shows(this.keysEl) ? [...this.keyEls.keys()] : [], lifted: this.lifted };
   }
 }

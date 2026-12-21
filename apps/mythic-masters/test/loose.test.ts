@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import * as THREE from "three";
-import { LooseLag, cardParts, looseParts, reachOf, rootOf } from "../src/loose.ts";
+import { LooseLag, cardParts, looseParts, reachOf, rootOf, soundNormals } from "../src/loose.ts";
 
 test("the cards and quills are loose, the body and the hard bits are not", () => {
   // a furred beast: its own fur is the body; the mane cards swing, a spike at half reach, an eye and a claw stay put
@@ -42,4 +42,9 @@ test("a lunge leaves the cards behind and a stop throws them on, then they settl
   expect(most).toBeGreaterThan(0.01);                   // flung past the bone
   for (let i = 0; i < 240; i++) step();
   expect(Math.abs(step())).toBeLessThan(1e-3);          // and settled
+});
+
+test("a baked normal with no length points up, so no strand of fur can black out the screen", () => {
+  const n = soundNormals(new Float32Array([0, 0, 1, 0, 0, 0, Number.NaN, 0, 0, 0.6, 0.8, 0]));
+  expect([...n].map((v) => +v.toFixed(3))).toEqual([0, 0, 1, 0, 1, 0, 0, 1, 0, 0.6, 0.8, 0]);
 });

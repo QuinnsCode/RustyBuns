@@ -6,7 +6,7 @@ import { drumKit } from "@rustybuns/models/drums";
 import { gear } from "@rustybuns/models/gear";
 import { ADDABLES, type Added } from "./addables.ts";
 import { bassSynth, keysSynth } from "./gear-models.ts";
-import { surface } from "./look.ts";
+import { isSurface, surface } from "./look.ts";
 import { EURO_WALL, eurorackWall } from "./eurorack-wall.ts";
 import { clubStack } from "./open-air.ts";
 import { prop } from "./props.ts";
@@ -28,7 +28,7 @@ const seatOf = (id: string, w: number, h: number): Spot => ({ id, kind: "keys", 
 const table = (w: number) => front({ kind: "table", w, d: 0.6, h: 0.78, color: "#2a2420" });
 
 function model(a: Added): THREE.Group {
-  const g = new THREE.Group(), add = (o: THREE.Object3D, x = 0, y = 0, z = 0) => { o.position.set(x, y, z); g.add(o); return o; };
+  const g = new THREE.Group(), add = (o: THREE.Object3D, x = 0, y = 0, z = 0) => { o.position.add(new THREE.Vector3(x, y, z)); g.add(o); return o; }; // from where it stands: a prop has its own height and side
   switch (a.id) {
     case "drum-machine": add(table(0.9)); add(front({ kind: "drumMachine", w: 0.56, d: 0.3, h: 0.08, y: 0.8, color: "#8c8f90", seed: 35 })); break;
     case "sampler": add(table(0.9)); add(front({ kind: "sampler", w: 0.5, d: 0.35, h: 0.1, y: 0.8, color: "#8a8478", seed: 36 })); break;
@@ -121,6 +121,19 @@ export function addedThing(a: Added): THREE.Group {
   g.rotation.y = a.yaw;
   g.userData.added = a.key;
   return g;
+}
+
+/** Let go of a thing's shapes, pictures and materials; the room's shared surfaces (look.ts) stay, other gear wears them. */
+export function dropAdded(thing: THREE.Object3D) {
+  thing.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    o.geometry.dispose();
+    for (const m of [o.material].flat()) {
+      if (isSurface(m)) continue;
+      if (m instanceof THREE.MeshBasicMaterial) m.map?.dispose();
+      m.dispose();
+    }
+  });
 }
 
 /** Where a screen's middle (or the middle of a 3D thing a click opens) stands in the room, to see whether a tap or the crosshair lands on it. */

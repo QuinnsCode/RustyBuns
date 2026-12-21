@@ -1,0 +1,156 @@
+{
+  "region": "bayou-and-everglades",
+  "title": "The man who was late home",
+  "open": "A man walks out of the swamp each morning with mud to his elbows and no idea where he has been. He came to you himself. He would like you to find out.",
+  "answers": {
+    "what": [
+      {
+        "id": "loup",
+        "text": "A man with a wolf's head, and he does not remember it"
+      },
+      {
+        "id": "gator",
+        "text": "A gator with a taste for porches"
+      },
+      {
+        "id": "ape",
+        "text": "A tall thing you smell before you see"
+      }
+    ],
+    "when": [
+      {
+        "id": "curse",
+        "text": "Every night, from ten until the birds start"
+      },
+      {
+        "id": "tide",
+        "text": "When the water is high"
+      },
+      {
+        "id": "music",
+        "text": "When the band stops"
+      }
+    ],
+    "where": [
+      {
+        "id": "cypress",
+        "text": "The oldest cypress, out past the last light",
+        "k": 11
+      },
+      {
+        "id": "causeway",
+        "text": "Under the long causeway",
+        "k": 0
+      },
+      {
+        "id": "grass",
+        "text": "Out in the river of grass",
+        "k": 5
+      }
+    ]
+  },
+  "truth": {
+    "what": "loup",
+    "when": "curse",
+    "where": "cypress"
+  },
+  "hour": 22,
+  "clues": [
+    {
+      "id": "gator",
+      "at": "town:7:1:clerk",
+      "who": "Bait-and-ice man",
+      "line": "Gator. It is always a gator. If it's not a gator, it's something running from a gator.",
+      "says": "gator",
+      "note": "In this county that is a full education."
+    },
+    {
+      "id": "porch",
+      "at": "trail:7:3",
+      "time": "day",
+      "who": "Marks on a porch rail",
+      "line": "Claw marks, five to a hand, one of them a thumb. It stood here on two legs a long time. It wiped its feet.",
+      "says": "loup",
+      "strikes": [
+        "gator"
+      ],
+      "note": "It wiped its feet. Somebody raised that boy right."
+    },
+    {
+      "id": "smell",
+      "at": "town:7:1:cook",
+      "who": "Boil cook",
+      "line": "You smell it first. Eggs, wet dog, a bad Tuesday. That's your ape.",
+      "says": "ape",
+      "note": "A bad Tuesday. I am keeping that."
+    },
+    {
+      "id": "shirt",
+      "at": "city:7:barkeep",
+      "or": "town:7:6:cook",
+      "who": "Someone who does the washing",
+      "line": "I wash his shirts. Swamp mud, wolf hair, and his own good soap. An ape doesn't use his soap, cher.",
+      "says": "loup",
+      "strikes": [
+        "ape"
+      ],
+      "note": "The washing always knows."
+    },
+    {
+      "id": "tide",
+      "at": "city:7:fisher",
+      "or": "town:7:6:clerk",
+      "time": "day",
+      "who": "Someone who reads the water",
+      "line": "High water, low water, I'm out there every night, and every night he howls. It isn't the water that calls him.",
+      "says": "curse",
+      "strikes": [
+        "tide"
+      ],
+      "note": "Something calls him. Do write that down in the big letters."
+    },
+    {
+      "id": "fiddle",
+      "at": "town:7:6:manager",
+      "time": "night",
+      "who": "Accordion player",
+      "line": "We tested it. We played till four in the morning. He howled at ten, right through a waltz. He kept good time.",
+      "says": "curse",
+      "strikes": [
+        "music"
+      ],
+      "note": "They played till four for him. I have known kings with worse friends."
+    },
+    {
+      "id": "bridge",
+      "at": "trail:7:0",
+      "who": "A trucker's note under a wiper",
+      "line": "I slept under the causeway three nights to see it. Nobody there but pelicans, and pelicans are enough.",
+      "strikes": [
+        "causeway"
+      ],
+      "note": "Pelicans are enough. Agreed."
+    },
+    {
+      "id": "airboat",
+      "at": "cave:7",
+      "who": "An airboat pilot on the tape",
+      "line": "I followed him. Not the grass. He crossed the grass and never stopped. He went to the oldest cypress there is and knelt down and he listened to the roots.",
+      "says": "cypress",
+      "strikes": [
+        "grass"
+      ],
+      "note": "Listened. They are all listening."
+    }
+  ],
+  "solved": "He is a good man until ten o'clock. Then he is a wolf from the neck up, out at the oldest cypress past the last light. He asked you to stop him. Do it, and then bring him home.",
+  "thread": "In the morning he remembers one thing. He says it is not howling. He says somebody is calling a list of names, very slowly, and that night they had got to his.",
+  "day": [
+    "He asked you to find out {missing}. He asked you. Go on.",
+    "You do not know {missing}. Eat first. Everyone here will make you eat first."
+  ],
+  "dusk": [
+    "It is nearly ten. You do not know {missing}. I would like us to stand near other people.",
+    "You do not know {missing}, and there is howling. I have decided it is the wind. Agree with me."
+  ]
+}
