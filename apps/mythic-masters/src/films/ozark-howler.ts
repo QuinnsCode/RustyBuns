@@ -66,7 +66,9 @@ export function set(env: THREE.Texture | null, low: boolean) {
         const go = over(s, 0.7, 2.2); you.at([lerp(-1.6, -8, go ** 1.3), 0.1 + 2.7 * Math.sin(go * 2.2), lerp(4.6, 7.5, go)], -1, go ? "run" : "idle", s, go * 0.8);
       } },
       { cam: (u) => ({ from: mix([-4.6, 2.6, 3.4], [-4.1, 2.7, 5.2], u), at: mix([-7.1, 1.9, -0.6], [-4.9, 2.6, -6], over(u, 0.2, 1)), fov: 44 }), act: (u, s, dt) => {
-        kit.lit([-6, 0, -1], 11); mist(s); chaff(s); blow(2 + s, 0.15 * (1 - u)); lit(s > 1.5 ? 1 : 0); out(); you.at([-7.2, land(-7.4, -0.4) + 2.02, -0.3], 0.9, "idle", s, 0.92);
+        kit.lit([-6, 0, -1], 11); mist(s); chaff(s - 0.3); blow(2 + s, 0.15 * (1 - u)); lit(s > 1.5 ? 1 : 0); out();
+        // you come down head first, and the hay has you to the waist: all there is to see is legs
+        const fall = over(s, 0, 0.32) ** 2, sunk = over(s, 0.32, 0.5); you.at([lerp(-5.6, -7.35, fall), land(-7.4, -0.4) + lerp(7, 2.95, fall) - 0.1 * sunk, lerp(1.4, -0.4, fall)], 0.9, s < 2.4 ? "run" : "idle", s * (s < 2.4 ? 0.8 : 0.5), 2);
         void dt;
       } },
     ],

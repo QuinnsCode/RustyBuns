@@ -55,7 +55,7 @@ export const CUTS: Record<Mythic, Record<Part, Cuts>> = {
     loss: { cuts: [2.7, 3], short: 3.6, say: [3.2, 5.5], sounds: [...every(0.2, 0.8, 3, "thump"), [3.2, "breath"]] },
   },
   champ: {
-    entrance: { cuts: [3.6, 2.4, 2.8, 3.6], short: 9.4, say: [1, 3.3], sounds: [[4, "tap"], [4.8, "tap"], [6.4, "hum"], [8.9, "splash"], [10.6, "breath"]] },
+    entrance: { cuts: [2.4, 2, 2.4, 3.6], short: 7.4, say: [0.3, 2.3], sounds: [[2.8, "tap"], [3.6, "tap"], [4.8, "hum"], [6.9, "splash"], [8.6, "breath"]] },
     bind: { cuts: [3.2, 1.9], short: 1, say: [3.5, 5], sounds: [...every(0.6, 0.85, 3, "splash"), [3.1, "clap"]] },
     loss: { cuts: [1.8, 3.6], short: 1.6, say: [2.9, 5.2], sounds: [[0, "splash"], [1.2, "splash"], [1.9, "thump"], [2.7, "tap"]] },
   },
@@ -72,7 +72,7 @@ export const CUTS: Record<Mythic, Record<Part, Cuts>> = {
   "ozark-howler": {
     entrance: { cuts: [5, 3, 2.6, 3.2], short: 11.5, say: [1.4, 3.9], sounds: [[0.1, "howl"], [5.2, "howl-far"], [8.2, "wind"], [10.8, "breath"], ...every(11.8, 0.4, 3, "thump")] },
     bind: { cuts: [2.6, 2.3], short: 1, say: [3.2, 4.8], sounds: [[0, "howl-far"], [2.5, "clap"], [3.9, "thump"]] },
-    loss: { cuts: [1.7, 3.2], short: 0.4, say: [2.4, 4.7], sounds: [[0, "howl"], [1.7, "wind"]] },
+    loss: { cuts: [1.7, 3.2], short: 0.4, say: [2.4, 4.7], sounds: [[0, "howl"], [1.7, "wind"], [2, "thump"]] },
   },
 };
 export const secondsOf = (id: Mythic, part: Part) => CUTS[id][part].cuts.reduce((a, b) => a + b, 0);

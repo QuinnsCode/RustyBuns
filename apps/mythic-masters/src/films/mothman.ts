@@ -48,7 +48,7 @@ export function set(env: THREE.Texture | null, low: boolean) {
         kit.lit([0, 0, -12], 14); mist(4 + s); // they pass the sign, and then they are over it
         beam([lerp(0, 0.7, u), lerp(0.9, 4.1, over(u, 0.35, 1)), lerp(-38, -25, u)], 1.5, 1, 1.4);
       } },
-      { cam: (u) => ({ from: mix([-0.55, 1.62, -2.5], [-0.35, 1.6, -2.2], u), at: [1, 1.5, 0.3], fov: 34 }), act: (u, s) => { kit.lit(YOU, 6); you.at([1, 0.02, 0.7 * over(s, 0.1, 0.9)], -Math.PI / 2 - 0.2, "walk", 3 - s); beam([0.6, lerp(3, 4.4, u), lerp(-9, -5, u)], 1.1, 1 + u); run.material.opacity = 0; } },
+      { cam: (u) => ({ from: mix([-0.55, 1.62, -2.5], [-0.35, 1.6, -2.2], u), at: [1, 1.5, 0.3], fov: 34 }), act: (u, s) => { kit.lit(YOU, 6); you.at([1 + 0.012 * Math.sin(s * 60), 0.02, 0.9 * over(s, 0.05, 0.4) ** 0.5], -Math.PI / 2 - 0.35, "idle", s, -0.1 * over(s, 0.05, 0.4)); /* a jump back, and then you can't move for shaking */ beam([0.6, lerp(3, 4.4, u), lerp(-9, -5, u)], 1.1, 1 + u); run.material.opacity = 0; } },
       { cam: (u, s) => ({ from: mix([2.35, 0.55, 5.2], [2.1, 0.5, 4.8], u), at: mix([0.4, 2.7, -4], [0.3, 3.9, -4], over(s, 0, 1)), fov: 46, roll: -0.04 * u }), act: (u, s, dt) => {
         kit.lit([0, 3, -2], 11); mist(8 + s); you.at([1, 0.02, 0.7], -Math.PI / 2 - 0.1, "look", 2 + s);
         const y = lerp(0.9, 1.9, over(s, 0, 1)) + Math.sin(s * 3) * 0.12, z = lerp(-6.5, -5, over(s, 0, 1)) + 5.4 * over(s, 2.5, 3.2) ** 2, p: P = [0.1, y, z];
@@ -75,8 +75,9 @@ export function set(env: THREE.Texture | null, low: boolean) {
       { cam: (u) => ({ from: mix([-1.5, 0.5, -0.2], [-1.7, 0.6, 0.1], u), at: [0.3, 0.45, -4], fov: 42 }), act: (u, s) => { kit.lit(BOOK, 9); mist(5 + s); const o = 1 - over(s, 0, 0.16); book.at(BOOK, 0, o, o); beam([0, 0.3, -2.4], 0.26, s > 0.16 ? 0.35 * (1 - over(s, 0.3, 1)) : 0, 0.24); run.material.opacity = 0; } },
     ],
     loss: [
-      { cam: (u) => ({ from: [-1.5, 0.35, 5], at: mix([0.7, 2.2, 0], [0.7, 4.4, 0], u), fov: 56 }), act: (u, s, dt) => {
-        kit.lit([0, 1, 0], 9); mist(s); const y = 4 * over(u, 0.1, 1.2) ** 1.5; you.at([0.8, y, 0], -Math.PI / 2, "look", s * 2, -0.15); moth.at([0.8, y + 0.5, 0], -Math.PI / 2, s, dt, { fly: true }); stare(1, 0.34, -0.2);
+      // from in front, so you see whose hands you are in: its eyes over your head, and the road falling away under you both
+      { cam: (u) => ({ from: mix([-2.4, 1.5, -6.6], [-1.6, 2.6, -6], u), at: mix([0.6, 2.5, 0], [0.7, 5.1, 0], over(u, 0.15, 1.1)), fov: 54 }), act: (u, s, dt) => {
+        kit.lit([0, 1, 0], 9); mist(s); const y = 4 * over(u, 0.1, 1.2) ** 1.5; you.at([0.8, y, 0], -Math.PI / 2, "look", s * 2); moth.at([0.8, y + 0.95, 0.25], -Math.PI / 2, s, dt, { fly: true }); stare(1, 0.34, -0.2);
       } },
       { cam: (u) => ({ from: mix([2.6, DECK + 0.75, 1.75], [3, DECK + 0.9, 1.8], u), at: mix([1.05, DECK + 1.9, -2], [0.5, DECK + 2.6, -4], u), fov: 50 }), act: (u, s, dt) => {
         kit.lit([0, DECK, 0], 11); bridge.on(); river(s); you.at([0.9, DECK, -1.1], -Math.PI * 0.6, "look", 0.8 + s); bulb.power(1);
