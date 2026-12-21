@@ -80,14 +80,15 @@ export function charcoalKiln(k: Kit) {
   }
   // The turf coat: thick, ragged at its edge, scorched round the vents.
   const m = k.d === 0 ? 40 : k.d === 1 ? 22 : 12, rows = dome, pos: number[] = [];
-  const skin = (i: number, j: number, inner: number) => { const u = i / m, rag = (i === 0 ? 1 : i === m ? -1 : 0) * 0.13 * Math.sin(j * 2.7 + 1), a = 2.28 + u * 4.75 + rag, [r, y] = rows[j]!, R = r * (1 + 0.025 * Math.sin(a * 9 + j * 2)) - inner; return [Math.cos(a) * R, y - inner * 0.3, Math.sin(a) * R] as V3; };
+  const skin = (i: number, j: number, inner: number) => { const u = i / m, rag = (i === 0 ? 1 : i === m ? -1 : 0) * 0.13 * Math.sin(j * 2.7 + 1), a = 2.28 + u * 4.75 + rag, [r, y] = rows[j]!, R = r * (1 + 0.02 * Math.sin(a * 9 + j * 2) + 0.018 * Math.sin(a * 23 + j * 3.1)) - inner; return [Math.cos(a) * R, y - inner * 0.3, Math.sin(a) * R] as V3; };
   const quad = (a: V3, b: V3, c: V3, d: V3) => pos.push(...a, ...b, ...c, ...a, ...c, ...d);
   for (let j = 0; j + 1 < rows.length; j++) { for (let i = 0; i < m; i++) quad(skin(i, j, 0), skin(i, j + 1, 0), skin(i + 1, j + 1, 0), skin(i + 1, j, 0)); quad(skin(0, j, 0.34), skin(0, j + 1, 0.34), skin(0, j + 1, 0), skin(0, j, 0)); quad(skin(m, j, 0), skin(m, j + 1, 0), skin(m, j + 1, 0.34), skin(m, j, 0.34)); }
   for (let i = 0; i < m; i++) quad(skin(i, 5, 0), skin(i, 5, 0.3), skin(i + 1, 5, 0.3), skin(i + 1, 5, 0));
   const turf = new BufferGeometry(); turf.setAttribute("position", new Float32BufferAttribute(pos, 3)); turf.computeVertexNormals();
   const vents = [2.95, 3.9, 4.9, 5.9];
-  k.add(turf, (x, y, z) => { const a = (Math.atan2(z, x) + Math.PI * 2) % (Math.PI * 2), burn = Math.min(...vents.map((v) => Math.hypot((a - v) * 2.9, (y - 0.9) * 0.6 - 0.12))); return y > 2.95 || burn < 0.42 ? 0x2b2622 : burn < 0.62 ? 0x4d3b2c : Math.sin(a * 13 + y * 5) > 0.5 ? P.green : P.needles; }, 0.03);
-  k.mid(() => { for (let i = 0; i < (k.d ? 14 : 34); i++) { const a = 2.75 + k.roll(0, 3.75), u = k.roll(0.08, 0.75), y = 0.1 + u * 2.7, r = wide(y) - 0.03; k.at(Math.cos(a) * r, y, Math.sin(a) * r, { ry: -a + Math.PI / 2 }, () => k.box(k.roll(0.5, 0.9), 0.42, 0.16, 0, 0, 0, i % 3 ? P.earth : P.green, { rx: -0.1 - u * u * 1.5, b: 0.05 })); } });
+  k.add(turf, (x, y, z) => { const a = (Math.atan2(z, x) + Math.PI * 2) % (Math.PI * 2), burn = Math.min(...vents.map((v) => Math.hypot((a - v) * 2.9, (y - 0.9) * 0.6 - 0.12))); return y > 2.95 || burn < 0.42 ? 0x2b2622 : burn < 0.62 ? 0x4d3b2c : Math.sin(a * 13 + y * 5) > 0.2 ? 0x584430 : 0x665038; }, 0.03);
+  // Sods bedded in it, and grass that took root in a few.
+  k.mid(() => { for (let i = 0; i < (k.d ? 24 : 70); i++) { const a = 2.45 + k.roll(0, 4.4), y = 0.15 + k.roll(0, 1) * 2.55, r = wide(y) - 0.1; k.ball(k.roll(0.3, 0.5), k.roll(0.2, 0.32), k.roll(0.24, 0.36), Math.cos(a) * r, y, Math.sin(a) * r, i % 4 ? [0x584430, 0x4d3b2a, 0x6b543a][i % 3]! : 0x3a2e24, { seg: 8 }); if (i % 6 === 0) for (let j = 0; j < 5; j++) { const b = a + (j - 2) * 0.05, q = wide(y) + 0.12; k.sheet([[Math.cos(b - 0.02) * q, y + 0.1, Math.sin(b - 0.02) * q], [Math.cos(b) * (q + 0.2), y + 0.5, Math.sin(b) * (q + 0.2)], [Math.cos(b + 0.02) * q, y + 0.1, Math.sin(b + 0.02) * q]], P.moss, 0.012); } } });
   // It burns: coals in the vents and between the billets, a glowing throat, smoke rolling off the top.
   for (const a of vents) k.lit(() => k.ball(0.17, 0.15, 0.17, Math.cos(a) * 3.28, 0.85, Math.sin(a) * 3.28, P.ember, { seg: 7 }), 1);
   for (const a of [0.8, 1.4, 2]) k.lit(() => k.ball(0.2, 0.3, 0.2, Math.cos(a) * 2.5, 0.5, Math.sin(a) * 2.5, P.ember, { seg: 6 }), 1);

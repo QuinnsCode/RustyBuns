@@ -11,7 +11,7 @@ const lay = (k: Kit, len: number, r: number, x: number, y: number, z: number, he
 /** A horse jammer: the tall A-frame that swung logs onto sleds, on its own runners, a log still in its tongs. */
 export function logJammer(k: Kit) {
   k.apron(6.6, P.needles, 0.12);
-  for (const z of [-2.1, 2.1]) { const Z = z * 1.2; k.log([-5, 0.5, Z], [5, 0.5, Z], 0.62, P.bark, { end: P.sawn, seg: 12 }); for (const s of [1, -1]) k.log([s * 4.9, 0.5, Z], [s * 6.1, 1.35, Z], 0.6, P.bark, { r1: 0.42, end: P.sawn, seg: 12 }); }
+  for (const z of [-2.1, 2.1]) { const Z = z * 1.2; k.log([-5, 0.5, Z], [5, 0.5, Z], 0.62, P.bark, { end: P.sawn, seg: 12 }); for (const s of [1, -1]) k.log([s * 4.8, 0.5, Z], [s * 6.6, 2.1, Z], 0.62, P.bark, { r1: 0.46, end: P.sawn, seg: 12 }); }
   for (const x of [-3, -1, 1, 3]) k.log([x, 0.98, -3.2], [x, 0.98, 3.2], 0.32, P.bark, { end: P.sawn });
   k.at(0, 1.26, 0, { rx: -Math.PI / 2 }, () => k.boards(7, 4.4, -3.5, -2.2, 0, P.plank, { n: 9, lie: true, th: 0.12, ragged: 0.2 }));
   // The A-frame leans out over the landing; a gin pole and guys hold it back.
@@ -24,7 +24,7 @@ export function logJammer(k: Kit) {
   k.at(tip[0], 16.5, 0, {}, () => { k.wheel(0.75, 0, 0, 0, P.red, P.iron, 6, 0.24); });
   k.log([6.95, 16.4, 0], [6.95, 7.9, 0], 0.15, P.rope, { seg: 6 }); k.log([5.85, 16.3, 0], [-1.8, 2.9, 0], 0.15, P.rope, { seg: 6 });
   // The tongs and the log they never put down.
-  k.at(6.95, 7.1, 0, { rz: 0.07 }, () => { k.at(0, 0.95, 0, { rx: Math.PI / 2 }, () => k.lathe([[0.2, -0.07], [0.33, 0], [0.2, 0.07], [0.2, -0.07]], 0, 0, 0, P.iron, { seg: 12 })); for (const s of [1, -1]) k.tube([[0, 0.8, -s * 0.15], [0, 0.25, s * 0.95], [0, -0.75, s * 1.12], [0, -1.35, s * 0.62]], [0.12, 0.15, 0.14, 0.05], P.iron, { seg: 7, steps: 12 }); k.at(0, -0.95, 0, { ry: 0.5 }, () => lay(k, 7.5, 0.78, 0, 0, 0)); });
+  k.at(6.95, 7.1, 0, { rz: 0.07 }, () => { k.at(0, 0.95, 0, { rx: Math.PI / 2 }, () => k.lathe([[0.2, -0.07], [0.33, 0], [0.2, 0.07], [0.2, -0.07]], 0, 0, 0, P.iron, { seg: 12 })); for (const s of [1, -1]) k.tube([[0, 0.8, -s * 0.15], [0, 0.35, s * 1.15], [0, -0.75, s * 1.45], [0, -1.55, s * 0.85]], [0.16, 0.2, 0.19, 0.07], P.iron, { seg: 7, steps: 12 }); k.at(0, -1.05, 0, { ry: 0.6 }, () => k.log([-4.4, 0, 0], [4.4, 0, 0], 1.02, 0x94714f, { r1: 0.9, end: 0xf0cd94, seg: 15 })); });
   // The drum, its crank, and a lantern on a hook.
   k.log([-1.8, 2.75, -1.35], [-1.8, 2.75, 1.35], 0.75, P.oak, { end: P.sawn, seg: 13 }); for (const z of [-0.66, -0.33, 0, 0.33, 0.66]) k.at(-1.8, 2.75, z * 1.25, { rx: Math.PI / 2 }, () => k.lathe([[1.02, -0.2], [1.18, 0], [1.02, 0.2]], 0, 0, 0, P.rope, { seg: 15 }));
   for (const s of [1, -1]) { k.beam([-3, 1.2, s * 1.3], [-1.8, 3.2, s * 1.3], 0.34, P.oak); k.beam([-0.6, 1.2, s * 1.3], [-1.8, 3.2, s * 1.3], 0.34, P.oak); }
@@ -120,16 +120,16 @@ export function grayJay(k: Kit) {
 /** A snowshoe hare caught between coats, brown on top and white below, on feet two sizes too big. */
 export function hare(k: Kit) {
   const b = 0x96704f, w = 0xeee6d8;
-  const fur = (x: number, y: number, z: number) => (x < -0.36 || y < 0.21 + Math.abs(z) * 0.12 || (x > 0.14 && y < 0.36) ? w : Math.sin(x * 31 + z * 19) * Math.sin(y * 37 + z * 23) > 0.72 ? 0x7c5a3e : b);
-  k.flesh([{ a: [-0.2, 0.31, 0], b: [0.02, 0.33, 0], r: 0.18, r1: 0.155 }, { a: [0.02, 0.33, 0], b: [0.16, 0.38, 0], r: 0.15, r1: 0.11 }, { a: [-0.2, 0.25, 0.09], r: 0.13 }, { a: [-0.2, 0.25, -0.09], r: 0.13 }, { a: [-0.4, 0.32, 0], r: 0.062 }], fur, 0.024, 0.035);
+  const fur = (x: number, y: number, z: number) => (x < -0.4 || y < 0.19 ? w : y < 0.225 ? 0xd8c8b4 : y < 0.26 ? 0xb99c80 : y > 0.5 - Math.abs(z) * 0.5 ? 0x80593a : b);
+  k.flesh([{ a: [-0.24, 0.33, 0], b: [-0.08, 0.39, 0], r: 0.17, r1: 0.17 }, { a: [-0.08, 0.38, 0], b: [0.13, 0.34, 0], r: 0.155, r1: 0.105 }, { a: [0.13, 0.35, 0], b: [0.19, 0.42, 0], r: 0.1, r1: 0.075 }, { a: [-0.44, 0.27, 0], r: 0.06 }], fur, 0.024, 0.035);
   k.limb("head", [0.18, 0.42, 0], 0, () => {
-    k.flesh([{ a: [0.17, 0.43, 0], b: [0.25, 0.51, 0], r: 0.08, r1: 0.1 }, { a: [0.25, 0.505, 0], b: [0.36, 0.475, 0], r: 0.1, r1: 0.062 }], (x, y) => (x > 0.33 || y < 0.44 ? w : b), 0.02, 0.022);
+    k.flesh([{ a: [0.17, 0.43, 0], b: [0.25, 0.51, 0], r: 0.08, r1: 0.1 }, { a: [0.25, 0.505, 0], b: [0.36, 0.475, 0], r: 0.1, r1: 0.062 }], (x, y, z) => (y < 0.425 ? w : Math.hypot(x - 0.3, y - 0.535) < 0.045 && Math.abs(z) > 0.05 ? 0xe2cfb4 : x > 0.385 ? 0xb99c80 : b), 0.016, 0.022);
     k.ball(0.02, 0.016, 0.024, 0.42, 0.488, 0, 0xc27a72, { seg: 6 });
     for (const s of [1, -1]) { k.tube([[0.215, 0.57, s * 0.045], [0.175, 0.67, s * 0.07], [0.135, 0.765, s * 0.08]], [0.036, 0.054, 0.013], (x, y) => (y > 0.728 ? 0x2b2220 : b), { seg: 8, steps: 9, flat: 0.5 }); k.tube([[0.232, 0.61, s * 0.055], [0.198, 0.67, s * 0.088], [0.17, 0.725, s * 0.09]], [0.012, 0.03, 0.006], 0xd9a08c, { seg: 5, flat: 0.5 }); }
     k.eyes(0.03, 0.3, 0.535, 0.078, 0x3a2416);
   });
   for (const s of [1, -1]) {
-    k.limb("leg", [-0.18, 0.26, s * 0.12], 0.45, () => { k.flesh([{ a: [-0.2, 0.24, s * 0.13], b: [-0.1, 0.14, s * 0.165], r: 0.115, r1: 0.07 }, { a: [-0.24, 0.05, s * 0.17], b: [0.16, 0.05, s * 0.2], r: 0.06, r1: 0.095, sy: 0.55 }], (_x, y) => (y < 0.1 ? w : b), 0.024, 0.02); k.fine(() => { for (const z of [-0.022, 0.022]) k.box(0.06, 0.035, 0.006, 0.235, 0.055, s * 0.2 + z * 1.4, 0xc9b8a4, { b: 0 }); }); });
+    k.limb("leg", [-0.18, 0.26, s * 0.12], 0.45, () => { k.flesh([{ a: [-0.24, 0.28, s * 0.12], b: [-0.05, 0.25, s * 0.165], r: 0.135, r1: 0.085 }, { a: [-0.05, 0.24, s * 0.165], b: [-0.24, 0.08, s * 0.17], r: 0.06, r1: 0.05 }, { a: [-0.24, 0.05, s * 0.17], b: [0.2, 0.05, s * 0.22], r: 0.06, r1: 0.1, sy: 0.5 }], (_x, y) => (y < 0.11 ? w : y < 0.15 ? 0xc9b196 : b), 0.024, 0.02); k.fine(() => { for (const z of [-0.022, 0.022]) k.box(0.06, 0.035, 0.006, 0.285, 0.055, s * 0.22 + z * 1.4, 0xc9b8a4, { b: 0 }); }); });
     k.limb("leg", [0.14, 0.24, s * 0.08], 0, () => { k.tube([[0.12, 0.3, s * 0.07], [0.16, 0.15, s * 0.08], [0.18, 0.05, s * 0.08]], [0.07, 0.042, 0.036], (_x, y) => (y < 0.12 ? w : b), { seg: 8 }); k.ball(0.07, 0.034, 0.042, 0.205, 0.034, s * 0.08, w, { seg: 8 }); });
   }
 }
