@@ -75,45 +75,53 @@ const JOURNEY = `(async () => {
   for (const type of ["keydown", "keyup"]) window.dispatchEvent(new KeyboardEvent(type, { code: "Digit7", bubbles: true }));
   await until(() => fmdaw.state().selected === 6);
   const K = fmdaw.state().selected;
-  const fx = () => fmdaw.state().tracks[K].insert;
+  const fx = () => fmdaw.state().tracks[K].stack[0];
+  // one effect as the track's whole stack, or none
+  const put = (plugin) => (plugin ? fmdaw.device(K, { id: "fx", on: true, kind: "web", plugin }) : fmdaw.undevice(K, "fx"));
   const hold = async () => { key("keydown"); const p = await peak(); key("keyup"); await wait(600); return p; };
   const dry = await hold();
   const gain = (values) => ({ path: "builtin:gain", index: 0, name: "Gain (web)", web: true, values });
-  fmdaw.insert(K, gain([]));
+  put( gain([]));
   const fxOn = await wait(300).then(() => until(() => fx()?.starting === false));
   const fxError = fx()?.error ?? null, fxSliders = fx()?.sliders ?? [];
   const whole = await hold();
-  fmdaw.insert(K, gain([{ id: ${paramId("gain")}, v: 0.5 }]));
+  put( gain([{ id: ${paramId("gain")}, v: 0.5 }]));
   await wait(200);
   const half = await hold();
-  fmdaw.insert(K, { path: "builtin:tone", index: 0, name: "Test Tone (web)", web: true, values: [] });
+  put( { path: "builtin:tone", index: 0, name: "Test Tone (web)", web: true, values: [] });
   await wait(300).then(() => until(() => fx()?.starting === false));
   const refused = fx()?.error ?? null, refusedHeld = await hold();
-  fmdaw.insert(K, null);
+  put( null);
   await wait(200);
   const back = await hold();
   // the bounce has the effect in it (#5551): the track alone holding a note, dry, through Gain at 1, then at 0.5
   const fxReady = () => wait(300).then(() => until(() => fx()?.starting === false));
   const bDry = await fmdaw.mix(K, 2);
-  fmdaw.insert(K, gain([]));
+  put( gain([]));
   await fxReady();
   const bWhole = await fmdaw.mix(K, 2);
-  fmdaw.insert(K, gain([{ id: ${paramId("gain")}, v: 0.5 }]));
+  put( gain([{ id: ${paramId("gain")}, v: 0.5 }]));
   await wait(200);
   const bHalf = await fmdaw.mix(K, 2);
-  fmdaw.insert(K, null);
+  put( null);
   await wait(200);
-  // a web plugin track has an Insert too: Test Tone through Gain at 0.5, heard and bounced at half
+  // a web plugin track has a stack too: Test Tone through Gain at 0.5, heard and bounced at half
   fmdaw.plays(K, { path: "builtin:tone", index: 0, name: "Test Tone (web)", web: true, values: [] });
   await wait(300).then(() => until(() => fmdaw.state().tracks[K].plays.path === "builtin:tone" && fmdaw.state().tracks[K].plays.starting === false));
   const pDry = await hold(), pbDry = await fmdaw.mix(K, 2);
-  fmdaw.insert(K, gain([{ id: ${paramId("gain")}, v: 0.5 }]));
+  put( gain([{ id: ${paramId("gain")}, v: 0.5 }]));
   const pOn = await fxReady();
   const pFxError = fx()?.error ?? null, pHalf = await hold(), pbHalf = await fmdaw.mix(K, 2);
-  fmdaw.insert(K, null);
+  put( null);
   await wait(200);
   const pBack = await hold();
   // PAN on a web plugin track (#5617): hard left, it is silent on the right, live and bounced
+  // the small room in Warmth plays on both sides, so it is off while the sides are compared
+  document.querySelector('.rail [aria-label^="Feel"]').click();
+  await until(() => [...document.querySelectorAll("label")].some((l) => l.textContent.toLowerCase().includes("warmth")));
+  const warmth = [...document.querySelectorAll("label")].find((l) => l.textContent.toLowerCase().includes("warmth")).querySelector("input");
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(warmth, "0");
+  warmth.dispatchEvent(new Event("input", { bubbles: true }));
   fmdaw.pan(K, -1);
   await wait(200);
   key("keydown");
@@ -142,7 +150,7 @@ const chrome = await launchChrome(["--disable-audio-output"]);
 let ok = false;
 try {
   const tab = await openTab(chrome.cdp, { w: 1280, h: 800 });
-  await load(chrome.cdp, tab, server.url, 3000);
+  await load(chrome.cdp, tab, new URL("desk", server.url).href, 3000);
   // a user gesture, so the page's audio may start
   const res = await tab.call("Runtime.evaluate", { expression: JOURNEY, returnByValue: true, awaitPromise: true, userGesture: true });
   if (res.exceptionDetails) throw new Error(res.exceptionDetails.exception?.description ?? res.exceptionDetails.text);

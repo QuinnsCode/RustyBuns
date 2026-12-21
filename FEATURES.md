@@ -1214,6 +1214,20 @@ The desktop app has all of Qollab Studio's pages, not only QDAW: the front door,
 
 </details>
 
+### Sat at an instrument, you have QDAW's controls
+
+In a studio, sitting down puts you on a track of the room's QDAW sesh, and the dock now has QDAW's own controls for it: **Play**, **Rec**, **BPM**, and your track's name in its colour with **M** and **S**. **Open synth** (Tab) opens the track's editor with the dock beside it. **Open in QDAW** opens the whole desk on the track you sat at, and **Back to the room** puts you back in the same seat. The one thing the room adds is **Stand up** (Space), and you are walking in 3D again. A sesh you opened on the desk has **Walk in** at the top left.
+
+<details><summary>More</summary>
+
+- The buttons are `apps/fm-daw/src/ui/Transport.tsx`, used by both the desk (`src/ui/App.tsx`) and the dock (`src/studio/daw-strip.tsx`), so a change to one is a change to both. At the kit, M and S are every drum at once.
+- What the leader lets you do holds here too: without edit, Rec and BPM are off; without mix, M and S are.
+- On a phone the dock stands on the touch keyboard, with the wheels and the octave buttons above it.
+- `?track=<n>` on QDAW's page opens it on that track.
+- The tests are `test/studio-screen.test.ts`, `test/jam-touch.test.ts`, `test/jam-record-journey.test.ts` and `test/jam-take.test.ts`.
+
+</details>
+
 ### QDAW: just record
 
 For someone who wants only the DAW. QDAW's Start card asks what you play: **Guitar or mic**, **Synth** or **MIDI keyboard**. One press turns the sound on and puts you on a free track, ready to record. A guitar's input opens and you hear it through the track's amp. A synth plays on the letter keys, and a MIDI keyboard plays as soon as it is plugged in. R records. Every desk is a shared sesh, so **Copy the link** brings friends in to play along live. The front door's **Just record** row (and the Studio level's) opens a new sesh with that pick ready.
@@ -1222,6 +1236,19 @@ For someone who wants only the DAW. QDAW's Start card asks what you play: **Guit
 
 - The picks and the track choice are `apps/fm-daw/src/quick-start.ts`: the first synth track with no notes, no audio and no plugin (a guitar takes the last one, and is named Guitar), so a take never lands over the groove. With no free track, the selected one.
 - `/desk?play=guitar` (or `synth`, `midi`) carries the pick through the Worker's new-sesh redirect and puts that button first. `fmdaw.quick("synth")` presses one; `fmdaw.state().quick` reads which. The test is `test/quick-start.test.ts`.
+
+</details>
+
+### QDAW: stack as many amps and effects as you like
+
+Every QDAW track has a **Stack**: amps and effects in a row, in any order, with no limit. Press **+** in any gap to add QAmps or a web plugin, before the amp, after it, or between two amps. Switch one off, move it, open it for its knobs, or take it off. A meter shows how hard your computer is working. It warns you past 100%, and still lets you add more.
+
+<details><summary>More</summary>
+
+- Notes, recorded audio and your live guitar all go through the stack, and a bounce plays it in the same order.
+- Projects saved with one amp or one effect on a track open with it already in the stack.
+- Not yet: a desktop plugin's own sound (CLAP, VST3, Audio Units) skips the stack, and the 3D studio plays only the first amp in it.
+- Built in `apps/fm-daw/src/stack.ts`, `src/ui/stack-pump.ts` and `src/ui/StackPanel.tsx`; the journey test is `apps/fm-daw/test/stack-journey.test.ts`.
 
 </details>
 
@@ -1325,6 +1352,18 @@ On every page that plays notes, a switch beside You says what your computer's le
 - In QDAW the piano roll's tool keys used to work only while the mouse was over the roll. Now they work anywhere, on Shortcuts.
 - In the gear room the other side is **Walk**, and Z still flips it.
 - The test is `test/key-mode-journey.test.ts`.
+
+</details>
+
+### Qollab Studio: chat has its own button in the room
+
+Chat used to sit at the foot of the people panel. Now it has its own button beside it. On a computer, chat is a box at the bottom right, and the room plays on beside it. On a phone it slides up over half the screen, so you still see the show. Drag it up for all of it, or down to close it. While you type, it takes the whole screen above the keyboard. While chat is closed, a new message shows under the button for 4 seconds, then a count stays.
+
+<details><summary>More</summary>
+
+- `apps/fm-daw/src/studio/chat-box.ts` and `chat-box.css`. The lines are the room's own (`src/chat.ts`), the same ones QDAW shows.
+- The people panel (`src/studio/social.ts`) keeps the room's link, who is here and your friends.
+- `test/social-hear.test.ts` types on a phone and reads on a laptop, through the real World.
 
 </details>
 

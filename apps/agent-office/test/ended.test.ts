@@ -3,6 +3,8 @@ import { expect, setDefaultTimeout } from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { endedClicks, endedManager } from "../scripts/ended.ts";
+// @ts-expect-error plain JS shim, no types
+import * as pty from "../shim/node-pty/index.js";
 import { beforePinned, pinnedTest, unpackPinned } from "./pinned.ts";
 
 // the first run downloads the pinned release into .cache, as rustybunsify.ts does
@@ -91,4 +93,70 @@ pinnedTest("a key typed into a dead worker's terminal shows the desk asleep; a l
   } finally {
     agent.kill();
   }
+});
+
+// Takes keys as Claude Code does: raw, and on Ctrl+Z it lets go of the terminal until something sends it SIGCONT
+const AGENT = `
+  const take = () => { process.stdin.setRawMode(true); process.stdin.resume(); };
+  process.stdin.on("data", (d) => {
+    for (const k of d.toString()) {
+      if (k !== "\\x1a") { process.stdout.write("<" + k + ">"); continue; }
+      process.stdin.setRawMode(false); process.stdin.pause();
+      process.stdout.write("suspended");
+      return;
+    }
+  });
+  process.on("SIGCONT", () => { take(); process.stdout.write("back"); });
+  setInterval(() => {}, 1000);
+  take(); process.stdout.write("ready");`;
+
+pinnedTest("Ctrl+Z in an open terminal doesn't leave the agent deaf: what's typed next still reaches it", async () => {
+  const desk = await deadDesk();
+  const w = desk.manager.workers.get("w1");
+  const proc = pty.spawn(process.execPath, ["-e", AGENT], { cols: 80, rows: 24 });
+  let screen = "", drawn = () => {};
+  proc.onData((s: string) => { screen += s; drawn(); });
+  // resolves on the output that shows it; after 5 s, fails with what the screen last showed
+  const shows = async (text: string) => {
+    const { promise, resolve } = Promise.withResolvers<void>();
+    const late = setTimeout(resolve, 5000);
+    drawn = () => { if (screen.includes(text)) resolve(); };
+    drawn();
+    await promise;
+    clearTimeout(late);
+    expect(screen).toContain(text);
+  };
+  try {
+    w.pty = proc;
+    await shows("ready");
+    const ctx = { floor: { workers: desk.manager }, workerFloor: () => ({ workers: desk.manager }) };
+    const type = (data: string) => workerHandlers["term.input"]!(ctx, { peer: { name: "Ryan" }, attached: new Set(["w1"]) }, { workerId: "w1", data });
+    type("a");
+    await shows("<a>");
+    type("\x1a");
+    type("b");
+    await shows("<b>");
+
+    // one already suspended when the office is updated comes back on the next Ctrl+Z
+    proc.write("\x1a");
+    await shows("suspended");
+    screen = "";
+    type("\x1a");
+    await shows("back");
+    type("c");
+    await shows("<c>");
+  } finally {
+    proc.kill("SIGKILL");
+  }
+});
+
+pinnedTest("R in an ended session's terminal resumes it, as the terminal says; other keys don't", async () => {
+  const desk = await deadDesk();
+  desk.manager.write("w1", "y", "Ryan");
+  expect(desk.screen.join("")).toContain("press R to resume");
+  expect(desk.launched).toEqual([]);
+  desk.manager.write("w1", "r", "Ryan");
+  desk.manager.write("w1", "r", "Ryan");
+  expect(desk.launched).toHaveLength(1);
+  expect(desk.info.status).toBe("starting");
 });

@@ -5,7 +5,7 @@ import { readChannels, type ChannelDsp } from "@rustybuns/gear/crossover";
 import { arr, Bad, bool, check, int, maybe, nul, num, obj, oneOf, opt, raw, str, type Guard } from "@rustybuns/util/guard";
 import { beats as stampBeats, Stamp, Stamps, stampKeys } from "./stamps.ts";
 import { EQ_LANES, clampEqLane, eqLaneBand, sanitizeEq, type EqDoc } from "./engine/eq.ts";
-import { TrackAmp } from "./amp/track-amp.ts";
+import { readStack, StackDevice, withDevice } from "./stack.ts";
 import { BoardRig } from "./amp/board-rig.ts";
 import { MIX_PARAMS } from "./grants.ts";
 import { DeskEdit, emptySeshDesk, plainSeshDesk, SeshDesk, withDeskEdit, type Channel } from "./desk.ts";
@@ -51,14 +51,12 @@ export interface TrackDoc {
    * A track has `take` (one whole sound) or `clips`, never both: clipsOf() reads either, withClips() writes the right one.
    */
   clips?: Clip[];
-  /** An Amp insert (src/amp/insert.ts): the take and the live input through a Q Amp head; absent when off. */
-  amp?: TrackAmp;
+  /** What the track's sound, takes and live input go through, in order (src/stack.ts); absent when empty. */
+  stack?: StackDevice[];
   /** A hosted CLAP plugin plays this track's notes instead of its FM voice (src/plugin-track.ts); absent for FM. */
   plugin?: TrackPlugin;
   /** No instrument: the notes stay, show, record and go out (MIDI out, the live line) but make no sound here; absent for a voice. */
   voiceless?: true;
-  /** A web plugin the track's FM sound goes through on its way to the mix (a Web Audio Module effect, src/ui/wam.ts); absent for none. */
-  insert?: TrackPlugin;
   mute: boolean;
   solo: boolean;
 }
@@ -99,12 +97,12 @@ export type Op =
   | { t: "take"; track: number; take: TakeRef | null }
   /** A track's clips as they now are, after a cut, trim, slip, move or delete (cutClip and the rest below). */
   | { t: "clips"; track: number; clips: Clip[] }
-  /** An Amp on a track, at these knobs, or null to take it off. */
-  | { t: "amp"; track: number; amp: TrackAmp | null }
+  /** A device in a track's stack as it now is (src/stack.ts): a new one goes in at `at` (or the end), one already there keeps its place unless `at` moves it. */
+  | { t: "device"; track: number; device: StackDevice; at?: number }
+  /** A device out of a track's stack. */
+  | { t: "undevice"; track: number; id: string }
   /** A plugin playing a track (with the sliders moved), or null to give it its FM voice back. */
   | { t: "plugin"; track: number; plugin: TrackPlugin | null }
-  /** An effect on a track's sound (with its sliders moved), or null to take it off. */
-  | { t: "insert"; track: number; insert: TrackPlugin | null }
   /** No instrument on a track (its notes kept, unheard here), or its sound back. */
   | { t: "voiceless"; track: number; on: boolean }
   /** A new instrument in the jam room: its track gets this patch and its name, emptied of notes, and the room a seat at it. */
@@ -358,12 +356,14 @@ export const deleteClip = (clips: readonly Clip[], i: number): readonly Clip[] =
 
 /** voiceless only when on, so a track with a voice reads as it did before tracks could have none. */
 const voicelessOf = (on: boolean): { voiceless?: true } => (on ? { voiceless: true } : {});
+/** stack only when there's something in it, so a plain track reads as it did before stacks. */
+const stackOf = (stack: StackDevice[] | undefined): { stack?: StackDevice[] } => (stack?.length ? { stack } : {});
 
 function track(v: unknown, ti: number, beats: number): TrackDoc {
   const t = obj({ name: str(24, { min: 0, dflt: `Track ${ti + 1}` }), kind: oneOf(["drum", "synth"], "drum"), root: int(0, 127, 60),
-    params: arr(raw, NPARAMS, { drop: true }), notes: raw, auto: raw, eq: raw, take: maybe(takeRef(beats)), clips: maybe(arr(ClipGuard, MAX_CLIPS, { drop: true })), amp: maybe(TrackAmp), plugin: maybe(TrackPlugin), insert: maybe(TrackPlugin), voiceless: bool(false), mute: bool(false), solo: bool(false) })(typeof v === "object" && v ? v : {});
-  const { eq, take, clips, amp, plugin, insert, voiceless, ...rest } = t;
-  return withTrackEq(withClips({ ...rest, ...(amp ? { amp } : {}), ...(plugin ? { plugin } : {}), ...voicelessOf(voiceless), ...(insert ? { insert } : {}), params: Array.from({ length: NPARAMS }, (_, i) => clampParam(i, Number(t.params[i]))), notes: sanitizeNotes(t.notes, beats), auto: sanitizeLanes(t.auto, beats) }, (clips?.length ? clips : take ? [take] : []).filter((c) => c.beat < beats)), sanitizeEq(eq));
+    params: arr(raw, NPARAMS, { drop: true }), notes: raw, auto: raw, eq: raw, take: maybe(takeRef(beats)), clips: maybe(arr(ClipGuard, MAX_CLIPS, { drop: true })), stack: raw, amp: raw, insert: raw, plugin: maybe(TrackPlugin), voiceless: bool(false), mute: bool(false), solo: bool(false) })(typeof v === "object" && v ? v : {});
+  const { eq, take, clips, stack, amp, insert, plugin, voiceless, ...rest } = t;
+  return withTrackEq(withClips({ ...rest, ...stackOf(readStack({ stack, amp, insert })), ...(plugin ? { plugin } : {}), ...voicelessOf(voiceless), params: Array.from({ length: NPARAMS }, (_, i) => clampParam(i, Number(t.params[i]))), notes: sanitizeNotes(t.notes, beats), auto: sanitizeLanes(t.auto, beats) }, (clips?.length ? clips : take ? [take] : []).filter((c) => c.beat < beats)), sanitizeEq(eq));
 }
 
 const tag = <T extends string>(t: T) => oneOf([t]);
@@ -381,10 +381,10 @@ const OPS: Guard<Op>[] = [
   obj({ t: tag("eqPhase"), linear: bool() }),
   obj({ t: tag("take"), track: TRACK, take: nul(takeRef(MAX_BARS * BEATS_PER_BAR)) }),
   obj({ t: tag("clips"), track: TRACK, clips: arr(ClipGuard, MAX_CLIPS) }),
-  obj({ t: tag("amp"), track: TRACK, amp: nul(TrackAmp) }),
+  obj({ t: tag("device"), track: TRACK, device: StackDevice, at: opt(int(0, Number.MAX_SAFE_INTEGER)) }),
+  obj({ t: tag("undevice"), track: TRACK, id: str(40) }),
   obj({ t: tag("voice"), track: TRACK, params: arr(real, NPARAMS, { min: NPARAMS }) }),
   obj({ t: tag("plugin"), track: TRACK, plugin: nul(TrackPlugin) }),
-  obj({ t: tag("insert"), track: TRACK, insert: nul(TrackPlugin) }),
   obj({ t: tag("voiceless"), track: TRACK, on: bool() }),
   obj({ t: tag("instrument"), inst: Instrument, params: arr(real, NPARAMS, { min: NPARAMS }), root: int(0, 127) }),
   obj({ t: tag("desk"), player: maybe(DeskEdit.player), aux2: maybe(DeskEdit.aux2), space: maybe(DeskEdit.space) }),
@@ -653,19 +653,19 @@ function applyOp(p: Project, op: Op): Project {
     case "voice":
       // the patch only: the desk's own settings (level, pan, sends, cuts, sidechain) stay as the track has them
       return withTrack(p, op.track, (t) => ({ ...t, params: t.params.map((was, i) => (MIX_PARAMS.includes(i) ? was : clampParam(i, op.params[i] ?? was))) }));
-    case "amp":
-      return withTrack(p, op.track, (t) => { const { amp: _, ...rest } = t; return op.amp ? { ...rest, amp: op.amp } : rest; });
+    case "device":
+      return withTrack(p, op.track, (t) => ({ ...t, stack: withDevice(t.stack ?? [], op.device, op.at) }));
+    case "undevice":
+      return withTrack(p, op.track, (t) => { const { stack, ...rest } = t; return { ...rest, ...stackOf(stack?.filter((d) => d.id !== op.id)) }; });
     case "plugin":
       return withTrack(p, op.track, (t) => { const { plugin: _, ...rest } = t; return op.plugin ? { ...rest, plugin: op.plugin } : rest; });
-    case "insert":
-      return withTrack(p, op.track, (t) => { const { insert: _, ...rest } = t; return op.insert ? { ...rest, insert: op.insert } : rest; });
     case "voiceless":
       if (!!p.tracks[op.track]?.voiceless === op.on) return p;
       return withTrack(p, op.track, (t) => { const { voiceless: _, ...rest } = t; return { ...rest, ...voicelessOf(op.on) }; });
     case "instrument": {
       const { inst } = op;
       const was = (p.instruments ?? []).filter((x) => x.id !== inst.id && x.track !== inst.track);
-      const next = withTrack(p, inst.track, (t) => ({ name: inst.name, kind: "synth", root: op.root, params: op.params.map((v, i) => clampParam(i, v)), notes: [], auto: [], mute: false, solo: false, ...(t.eq ? { eq: t.eq } : {}), ...(t.amp ? { amp: t.amp } : {}), ...(t.insert ? { insert: t.insert } : {}) }));
+      const next = withTrack(p, inst.track, (t) => ({ name: inst.name, kind: "synth", root: op.root, params: op.params.map((v, i) => clampParam(i, v)), notes: [], auto: [], mute: false, solo: false, ...(t.eq ? { eq: t.eq } : {}), ...stackOf(t.stack) }));
       // the oldest goes when the room is full
       return { ...next, ...madeOf([...was, inst].slice(-MAX_MADE)) };
     }
