@@ -258,6 +258,8 @@ export function buildArena(scene: THREE.Scene, skin: Skin): THREE.Group {
   return g;
 }
 
+/** The name of the ground outside the ring, where there is some: a ring over lava has a drop instead. */
+export const OUTSIDE = "outside";
 /** What stands round a ring that isn't a stadium: ground running out to the hills, and the open world's plants
  * (trees behind, ferns, bushes and stones at the ring's edge) for the region's biome. A ring over lava (`under`)
  * has no ground, only rock spires rising out of the glow. The plants come in a moment after the ring, when the
@@ -268,7 +270,7 @@ function dressing(skin: Skin, R: number): THREE.Group {
     const ground = new THREE.Mesh(new THREE.RingGeometry(R - 0.3, 70, 96, 4), groundMap(new THREE.MeshStandardMaterial({
       color: new THREE.Color(skin.ground).lerp(new THREE.Color(skin.prop), 0.35).multiplyScalar(0.85), roughness: 1, map: mottle(9, floorOf(skin), 14),
     }), floorOf(skin), 140, 4.5));
-    ground.rotation.x = -Math.PI / 2; ground.position.y = -0.35; ground.receiveShadow = true; g.add(ground);
+    ground.name = OUTSIDE; ground.rotation.x = -Math.PI / 2; ground.position.y = -0.35; ground.receiveShadow = true; g.add(ground);
   }
   void import("./world/flora.ts").then(async ({ scenery, grown, grownMaterial, isGrown, FLORA, TALL }) => {
     const spec: Plant[] = floating ? [["rock", 0.75, 6, 13], ["snag", 0.25, 5, 9]]

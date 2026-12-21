@@ -501,7 +501,7 @@ export class MoveFx {
     }
   }
   /** Grey-brown grit kicked up low off the ground. */
-  private dust(at: V3, n: number, size: number) {
+  dust(at: V3, n: number, size: number) {
     for (let i = 0; i < n; i++) {
       const a = this.rnd() * 6.3, sp = 1 + this.rnd() * 2 * size;
       this.spawn("glow", DUST, { x: at.x, y: at.y + 0.1, z: at.z }, { x: Math.cos(a) * sp, y: 0.4 + this.rnd() * size, z: Math.sin(a) * sp }, 0.2 * size, 0.4 + this.rnd() * 0.25, { alpha: 0.35, grow: 0.5 * size, blend: THREE.NormalBlending, acc: -1 });
