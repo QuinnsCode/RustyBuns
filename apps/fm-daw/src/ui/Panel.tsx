@@ -8,9 +8,9 @@ import { PANEL_SHOWS, type PanelLayout, type PanelShow } from "../profile.ts";
 export const DEVICES = [
   { id: "perform", word: "Perform", tip: "Perform: a pad, four knobs and a stutter per track, arm the ones Rec keeps; bend and MIDI learn on the selected track" },
   { id: "groove", word: "Groove", tip: "Groove and kit: write a drum groove, swap the kit" },
-  { id: "sound", word: "Sound", tip: "Sound: the selected track's instrument, its patch and its insert" },
+  { id: "sound", word: "Sound", tip: "Sound: the selected track's instrument, its patch" },
   { id: "shape", word: "Shape", tip: "Shape: an EQ on the master or on any one track (cuts, shelves, bells, notch)" },
-  { id: "amp", word: "Amp", tip: "Amp: play this track's take, or your guitar live, through a Q Amp head" },
+  { id: "amp", word: "Stack", tip: "Stack: amps and effects on this track, as many as you like in any order; your guitar plays through them live" },
   { id: "desk", word: "Mixer", tip: "Mixer: the sesh's desk, a strip per track (level, pan, Shape, Space send, mute, solo) and the Space return" },
   { id: "engines", word: "Engines", tip: "Engine race: the TypeScript and Rust engines side by side" },
 ] as const;
