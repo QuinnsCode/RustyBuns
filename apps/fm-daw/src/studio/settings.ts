@@ -1,20 +1,18 @@
 // The room card's Setup tab (#6420, #7385), the owner's alone. The setup is the event's, decided when it was made (the
 // Stage Builder's build for the studio, speakers and tops, #6053; the room's password), and with no event the desert
-// gathering: nobody picks it at the door. Who can come in (anyone with the link, or with the room's password), then
-// Studio and Speakers as plain text lists (a gamepad walks them) and what the tops sit on; a change goes on the sesh, so
-// it reaches everyone in the room. Your own settings (sound, controls, look, character, plug in) are the You menu's
-// (../you-menu.ts).
-import { SYSTEM_IDS, SYSTEMS, type SystemId } from "@rustybuns/gear";
-import { TOPS, type Tops } from "../project.ts";
+// gathering: nobody picks it at the door. Who can come in (anyone with the link, or with the room's password), then the
+// room as it stands and Build the room, which picks the studio and speakers on a model of it (build-mode.ts). A change
+// goes on the sesh, so it reaches everyone in the room. Your own settings (sound, controls, look, character, plug in)
+// are the You menu's (../you-menu.ts).
+import { SYSTEMS, type SystemId } from "@rustybuns/gear";
+import type { Tops } from "../project.ts";
 import type { Studio } from "./door.ts";
-import { homeFirst } from "../you.ts";
-import { homeStar, homeStudio, withStar } from "../home-star.ts";
 
 export const TOPS_WORDS: Record<Tops, string> = { subs: "The subs", pole: "A pole over the subs", stands: "Their own stands" };
 /** The shortest and longest password the World takes for a room (world.ts setLock). */
 export const CODE_MIN = 4, CODE_MAX = 32;
 /** One short line per rig, no spec sheet. */
-const RIG_LINES: Record<SystemId, string> = {
+export const RIG_LINES: Record<SystemId, string> = {
   "dance-stack": "Punchy, forward, throws far", synergy: "Flat, coherent, very low", sculpted: "Deep floor, sweet open top",
   "tri-amp": "Mid-forward, long-throwing", "line-array": "Very wide and even",
 };
@@ -41,9 +39,8 @@ export interface SettingsDeps {
   owner(): boolean;
   setup(): Setup;
   studios(): Studio[];
-  pickStudio(id: string): void;
-  pickRig(id: SystemId): void;
-  pickTops(t: Tops): void;
+  /** Open build mode on the room as it stands. */
+  build(): void;
   /** Lock the room with this password, or open it to anyone with the link (""). */
   setPassword(code: string): void;
 }
@@ -60,31 +57,18 @@ export function row(name: string, line: string, on: boolean, pick: () => void, f
   b.addEventListener("click", pick);
   return b;
 }
-function chip(name: string, on: boolean, pick: () => void) {
-  const b = document.createElement("button");
-  b.type = "button"; b.className = "set-chip"; b.setAttribute("aria-pressed", String(on)); b.textContent = name;
-  b.addEventListener("click", pick);
-  return b;
-}
-/** Fill `host` with `kids`, keeping its scroll (a pick redraws the list under the pointer). */
-function fill(host: HTMLElement, kids: HTMLElement[]) { const top = host.scrollTop; host.replaceChildren(...kids); host.scrollTop = top; }
-
 /** The Setup tab (#settings in jam.html), the owner's alone: redrawn when it opens and when the sesh changes. */
 export function mountSettings(d: SettingsDeps) {
   function render() {
     if (!d.owner()) return;
     const s = d.setup(), list = d.studios(), here = list.find((x) => x.id === s.studio) ?? list[0];
-    const outdoor = !!here?.def.outdoor;
-    // your home studio first, each with its star (#8094)
-    fill($("set-studios"), homeFirst(list, homeStudio(), (x) => x.id).map((x) => withStar(row(x.name, studioLine(x), x.id === s.studio, () => d.pickStudio(x.id)), homeStar(x.id, x.name, render))));
-    // speakers stand out of doors only: a room indoors has its own
-    $("set-speakers").hidden = !outdoor;
-    fill($("set-rigs"), SYSTEM_IDS.map((id) => row(SYSTEMS[id].name, RIG_LINES[id], id === s.rig, () => d.pickRig(id))));
-    fill($("set-tops"), TOPS.map((t) => chip(TOPS_WORDS[t], t === s.tops, () => d.pickTops(t))));
+    $("set-place").textContent = here?.name ?? "";
+    $("set-rig").textContent = s.rig ? `${SYSTEMS[s.rig].name}, tops on ${TOPS_WORDS[s.tops].toLowerCase()}` : "Its own speakers";
     $("set-open").setAttribute("aria-pressed", String(!s.locked));
     $("set-lock").setAttribute("aria-pressed", String(s.locked));
     $("set-lock").textContent = s.locked ? "Change password" : "Password";
   }
+  $("set-build").addEventListener("click", () => d.build());
   // who can come in: anyone with the link, or with the room's password (the World's sesh code, world.ts locked)
   const code = $("set-code");
   $("set-open").addEventListener("click", () => { d.setPassword(""); $("set-code-form").hidden = true; render(); });
