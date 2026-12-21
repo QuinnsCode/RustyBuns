@@ -107,7 +107,8 @@ import { COOP_MS, HURT_FULL } from "./net/party.ts";
 import { COLOURS, css as hueCss, firstColour, wornColour } from "./world/hues.ts";
 import { freshTicket, invitedBy, joinParty, openParty, partyCode, signInToJoin } from "./net/lobby.ts";
 import type { Friend } from "./world/view.ts";
-import { ARENA, foeOf, head, held as holding, HZ, IDLE, swingPhase, warning, type Fighter, type Input, type Match } from "./sim.ts";
+import { ARENA, foeOf, head, held as holding, HZ, IDLE, poise, swingPhase, warning, type Fighter, type Input, type Match } from "./sim.ts";
+import { face, Lab } from "./lab.ts";
 import { lockCamera, sideTurn } from "./lock-camera.ts";
 import { tsSim, wasmSim, type Live, type Sim } from "./sim-wasm.ts";
 import simWasm from "./sim.wasm?url";
@@ -510,6 +511,8 @@ let m: Match | null = null, arena: THREE.Group | null = null, models: THREE.Grou
 const moveFx = new MoveFx(scene, Math.random, matchMedia("(max-width: 700px)").matches ? MAX_LIVE_PHONE : MAX_LIVE);
 /** A giant's sky (src/cosmic.ts): off unless a fighter is one. */
 const cosmic = new CosmicSky(scene);
+/** The frame lab (`?lab=1`, src/lab.ts); null when it is not asked for. */
+let lab: Lab | null = params.get("lab") === "1" ? new Lab(scene) : null;
 let hitStop = 0; // seconds the fight holds still after a big hit lands, so the blow reads
 let shove = { x: 0, z: 0 }; // a heavy hit's push on the camera along the blow, metres, easing back
 let shake = 0; // how hard the camera is shaking after a hit, in metres, easing off
@@ -1942,14 +1945,16 @@ function draw(m: Match, alpha: number) {
     // Peaks well short of white: a full flash washed the hide out to a plaster cast. Invulnerability is a flicker.
     // A faint, quick pulse: the hit reads at the contact point (fx.ts), not as the whole body turning one colour (#4645).
     const struck = moveFx.flashOf(i, m.tick) ** 2 * 0.1;
-    const flash = Math.max(struck, holding(f) > 0 ? 0.3 : f.invuln ? (m.tick % 8 < 4 ? (f.state === "ledge" ? 0.2 : 0.12) : 0) : 0); // brighter in the lip's shadow
+    const armoured = poise(f) === "armour"; // planted behind its swing: the hide goes gold, and a jab glances off
+    const flash = Math.max(struck, armoured ? 0.07 : holding(f) > 0 ? 0.3 : f.invuln ? (m.tick % 8 < 4 ? (f.state === "ledge" ? 0.2 : 0.12) : 0) : 0); // brighter in the lip's shadow
     const p = puppets[i];
     // a blow lands as a hot pulse in the hide, not a white wash: white on a grey hide reads as the texture failing
-    if (p) { const foe = m.f[foeOf(m, i)]!; p.update(f, alpha, m.tick, foe.pos, foe.b.radius); p.flash(holding(f) > 0 ? 0xffee88 : struck > 0.01 ? 0xff6a30 : 0xffe8d0, flash); return; }
+    if (p) { const foe = m.f[foeOf(m, i)]!; p.update(f, alpha, m.tick, foe.pos, foe.b.radius); p.flash(armoured ? 0xe8a020 : holding(f) > 0 ? 0xffee88 : struck > 0.01 ? 0xff6a30 : 0xffe8d0, flash); return; }
     const torso = g.children[0] as THREE.Mesh, mat = torso.material as THREE.MeshStandardMaterial;
     mat.emissive.setHex(holding(f) > 0 ? 0xffee88 : 0xffffff); mat.emissiveIntensity = flash;
   });
   moveFx.draw(m);
+  lab?.draw(m, !$("#hud").hidden);
   // Soft lock: behind you, looking past you at them, high enough to see a flyer.
   const me = m.f[mine]!, them = m.f[foeOf(m, mine)]!;
   const dx = them.pos.x - me.pos.x, dz = them.pos.z - me.pos.z, d = Math.hypot(dx, dz) || 1;
@@ -2639,7 +2644,8 @@ mountScenes({ list: () => Object.keys(SCENES), play: (name, t) => playScene(name
 
 let last = performance.now(), acc = 0;
 function frame(now: number) {
-  const raw = (now - last) / 1000, dt = Math.min(0.1, raw); last = now;
+  const raw = (now - last) / 1000; last = now;
+  let dt = Math.min(0.1, raw);
   padEdges();
   spar?.show(!$("#starters").hidden);
   // the first goal stays on screen in the world until it is done: the first keeper of the Pine Barrens beaten
@@ -2669,6 +2675,7 @@ function frame(now: number) {
   const step =versusOn ? versus.link()?.step ?? null : null;
   shareLair();
   // A fight against a friend never pauses: a menu open over it only stops your hands.
+  if (lab && m && !step) dt = lab.pace(dt); // the frame lab's slow motion and step: the fight and its drawing run on this
   if (m && live && !m.over && (step || ((!paused && !journalOpen) && !versusOn)) && !director.holding && !talking) {
     pollPad();
     if (hitStop > 0) hitStop -= dt; else acc += dt;
@@ -2681,6 +2688,8 @@ function frame(now: number) {
       if (step && coopAt) coopRoll(cur, step.binds);
       moveFx.events(cur, cur.events); cosmic.events(cur, cur.events);
       rememberHud(hudMem.now, cur);
+      // a perfect dodge or guard holds the fight a longer beat than any hit: the beat to see the opening and take it
+      for (const e of cur.events) if (e.kind === "perfect") { hitStop = Math.max(hitStop, 0.16); shake = Math.max(shake, 0.12); acc = 0; crowdOf(arena)?.cheer(0.8); }
       for (const e of cur.events) if (e.kind === "hit" && !e.guarded) {
         if (trip && e.by === 1 && cur.f[0].hp < cur.f[0].b.hp * 0.3) director.gag("hurt");
         shake = Math.max(shake, shakeOf(e.damage, e.slot));
@@ -2820,7 +2829,7 @@ requestAnimationFrame(frame);
 
 const view = (f: Fighter, at?: Fighter) => ({
   id: f.c.id, hp: Math.round(f.hp), launch: Math.round(f.launch), stamina: +f.stamina.toFixed(2), energy: Math.round(f.energy),
-  state: f.state, swing: swingPhase(f, at), heat: +f.heat.toFixed(2), flying: f.flying, onGround: f.onGround, invuln: f.invuln, clipped: f.clipped > 0, pos: { x: +f.pos.x.toFixed(2), y: +f.pos.y.toFixed(2), z: +f.pos.z.toFixed(2) },
+  state: f.state, swing: swingPhase(f, at), heat: +f.heat.toFixed(2), flying: f.flying, onGround: f.onGround, invuln: f.invuln, open: f.open, poise: poise(f), clipped: f.clipped > 0, pos: { x: +f.pos.x.toFixed(2), y: +f.pos.y.toFixed(2), z: +f.pos.z.toFixed(2) },
 });
 const fightState = () => m && { tutorial: coach.state(), engine: live?.engine, arena: arenaLook, tick: m.tick, over: m.over, winner: m.winner, fighters: m.f.map((f, k) => view(f, m!.f[foeOf(m!, k)])), shapes: m.areas.map((a) => ({ by: a.owner, shape: a.d.shape, move: a.move.name, head: head(a) })), warnings: ([0, 1] as const).map((i) => warning(m!, i)?.d.shape ?? null), ringRadius: ARENA.radius };
 const tripState = () => trip && { ...trip, out: [...trip.out], region: trip.region.n };
@@ -2850,6 +2859,16 @@ Object.assign(window, {
     moveKeys: (on?: boolean) => { if (on !== undefined) moveCardOn = on; return { shown: !moveCard.hidden, on: moveCardOn, where: moveCardFor, keys: moveKeys(moveCardFor ?? "fight") }; },
     /** Hold these key codes or action ids (["KeyW", "KeyJ"] or ["forward", "light"]) in place of the keyboard; `null` gives it back. */
     hold: (codes: string[] | null) => { held = codes ? new Set(codes.map((c) => actionOf(c) || c)) : null; },
+    /** The frame lab over the fight (src/lab.ts; `?lab=1` opens it): `speed` 1 to 0 (0 is paused), `step` plays that many
+     *  frames from a pause, `gap` stands the two that many metres apart, facing. Reads back each fighter's move, frames and phase. */
+    lab: (o: { on?: boolean; speed?: number; step?: number; gap?: number } = {}) => {
+      if (o.on !== false) lab ??= new Lab(scene);
+      if (!lab || !m) return null;
+      if (o.speed !== undefined) lab.play(o.speed);
+      if (o.gap !== undefined) face(m, o.gap);
+      if (o.step) lab.step(o.step);
+      return { speed: lab.speed, tick: m.tick, worth: lab.worth(), fighters: lab.read(m) };
+    },
     /** Puts fighter `side` just below the ring's lip, rising, so it catches the ledge a few ticks later (the setup the ledge tests use). */
     ledge: (side: 0 | 1 = 0) => {
       if (!m) return null;

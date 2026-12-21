@@ -28,7 +28,7 @@ import type { Archetype, Body, Move } from "./roster.ts";
 import type { Motion } from "./moves.ts";
 import { FX_TIME, fieldLook, type FieldLook } from "./effects.ts";
 import type { Field } from "./fields.ts";
-import { ARENA, frames, HANG, held, type Fighter } from "./sim.ts";
+import { ARENA, HANG, held, poise, RISE, swingOf, type Fighter } from "./sim.ts";
 
 const B64 = str(1 << 24, { min: 0, re: /^[A-Za-z0-9+/=]*$/ });
 /** The rig sidecar: auto-rig's result over the wire, plus which tips are feet. The model is normalized
@@ -118,9 +118,11 @@ export function uprightOf(rig: Pick<RigResult, "joints">, sheet: Pick<BeastRig, 
  * holds while the move is live, and eases off through the recovery. */
 export function attackPose(f: Fighter): { slot: Move["slot"]; fx: Move["fx"]; k: number; wind: number; motion: Motion | undefined } | null {
   if (f.state !== "attack" || !f.act) return null;
-  const fr = frames(f.act.move), t = f.t, ease = (x: number) => { const e = Math.max(0, Math.min(1, x)); return e * e * (3 - 2 * e); };
+  const fr = swingOf(f), t = f.t, ease = (x: number) => { const e = Math.max(0, Math.min(1, x)); return e * e * (3 - 2 * e); };
+  // A charge with its button down stays coiled for as long as it is held: it strikes when it is let go, not before.
+  const coiled = t < fr.startup && f.act.move.tempo.kind === "charge" && !!f.act.key && f.prev[f.act.key];
   const u = t / fr.startup;
-  const k = t < fr.startup ? ease((u - 0.75) / 0.25) : t < fr.startup + fr.active ? 1 : ease(1 - (t - fr.startup - fr.active) / fr.recovery);
+  const k = coiled ? 0 : t < fr.startup ? ease((u - 0.75) / 0.25) : t < fr.startup + fr.active ? 1 : ease(1 - (t - fr.startup - fr.active) / fr.recovery);
   const wind = t < fr.startup ? ease(u / 0.4) * (1 - k) : 0;
   return { slot: f.act.move.slot, fx: f.act.move.fx, k, wind, motion: f.act.move.motion };
 }
@@ -641,9 +643,9 @@ export type LedgeOff = "climb" | "roll" | "swing";
 export const LEDGE_OFF: Record<LedgeOff, number> = { climb: 0.24, roll: 0.36, swing: 0.18 };
 
 /** Which way a fighter that was on the ledge last frame left it: onto the ring swinging, rolling or climbing, or null (let go). */
-export function ledgeOff(f: Pick<Fighter, "state" | "onGround" | "invuln">): LedgeOff | null {
+export function ledgeOff(f: Pick<Fighter, "state" | "onGround" | "invuln" | "b">): LedgeOff | null {
   if (f.state === "ledge" || !f.onGround) return null;
-  return f.state === "attack" ? "swing" : f.invuln > HANG.climb ? "roll" : "climb";
+  return f.state === "attack" ? "swing" : f.invuln > f.b.dodge + HANG.climb ? "roll" : "climb";
 }
 
 export class Puppet {
@@ -724,6 +726,8 @@ export class Puppet {
   /** Getting up: seconds left until the legs are back under it after a stun, and whether it was stunned last frame. */
   private riseT = 0;
   private wasStun = false;
+  private planted = 0;   // 0 to 1: planted behind a swing's armour (sim poise)
+  private bared = 0;     // 0 to 1: reared back over something it will throw, chest open to a jab
   private walk = 0;
   private sway = 0;
   /** A hose-armed beast's throw: how far into the wind-up (0 to 1) and the strike, and which hanging limb throws. */
@@ -1080,6 +1084,16 @@ export class Puppet {
     dip += riseK * riseK * RISE_DIP * H.sink;
     if (f.state === "guard") { dip += 0.09; pitch -= 0.08; }
     if (held(f) > 0) { dip += 0.06 + Math.sin(tick * 1.3) * 0.008; roll = Math.sin(tick * 0.9) * 0.02; }
+    // what a wind-up is shows in the stance (sim `poise`): planted low and square behind its armour, or reared back with
+    // the chest open while it gathers something to throw, which a jab stops
+    const stance = poise(f);
+    const coil = 1 - (pose?.k ?? 0); // gone as the blow goes out
+    this.planted += ((stance === "armour" ? coil : 0) - this.planted) * Math.min(1, dt * 14);
+    this.bared += ((stance === "open" && f.act?.move.delivery.shape !== "touch" ? coil : 0) - this.bared) * Math.min(1, dt * 14);
+    dip += this.planted * 0.08; pitch -= this.planted * 0.06;
+    pitch += this.bared * 0.2; dip -= this.bared * 0.03; roll += Math.sin(tick * 1.7) * 0.025 * this.bared;
+    // overbalanced by a perfect dodge or thrown back by a perfect guard: it reels, sagging, until it has its feet again
+    if (f.open > 0) { const k = Math.min(1, f.open / 12); dip += 0.07 * k; pitch -= 0.16 * k; roll += Math.sin(tick * 0.45) * 0.14 * k; }
     if (f.state === "dash") { pitch -= 0.22; dip += 0.05; }
     // the ledge: hanging, the body stands up nose-high under the lip and sways; leaving, it comes up from where it
     // hung (the sim has already put it on the ring), a climb leaning over the lip, a roll tumbling in, a swing-up rearing
@@ -1241,6 +1255,8 @@ export class Puppet {
       // wide target swallowed the strike: #4645)
       const dx = look.x - f.pos.x, dz = look.z - f.pos.z, d = Math.hypot(dx, dz), gap = d - (foeRadius ?? this.radius) - this.front * s;
       if (d > 0.01 && gap > 0 && gap < 1.5) g.position.add(this.tmp.set(dx / d, 0, dz / d).multiplyScalar(gap * pose.k));
+      // the launcher leaps to what it hits overhead (sim RISE), instead of landing from the ground
+      if (f.act.move.slot === "launcher") g.position.y += Math.min(RISE, Math.max(0, look.y - f.pos.y - f.b.height * 0.7)) * pose.k;
     }
     if (this.kb > 0.001) g.position.addScaledVector(this.kbDir, this.kb);
     if (this.give > 0 && look) {

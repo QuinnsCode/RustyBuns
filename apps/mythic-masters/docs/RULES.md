@@ -8,8 +8,10 @@ and each number in it is read from the code, so do not edit it by hand: change t
 - On a keyboard: move with W A S D, jump with Space, dash with Shift, attack with J, strong attack with K, guard with ;. Your special is L, your big move is I, your ultimate is U, and B binds. You can change every key in Settings.
 - Stamina is your breath. Attacks, dashes, guarding, running and flying use it. Standing on the ground without attacking gives it back. At zero you are exhausted: you move slowly and cannot dash, guard or take off until some of it returns.
 - Energy pays for the strong moves. A fight starts with 20. A clean hit gives you 6, a hit you take gives you 5, and standing still gives 2 a second. A special costs 15, a big move 35, an ultimate 100.
+- Dash or raise your guard just as a blow would land, and the attacker is left wide open. A red ring closes on them while it lasts, and your hits do 30% more.
+- Quick, strong and big moves beat each other in a circle. A strong attack held until the body glows gold takes a quick hit and keeps coming. A quick hit stops a big move while it is held. A big move stops a held strong attack. Hold longer and it hits harder, but get caught holding and you take up to 50% more.
 
-From the code: src/binds.ts ACTIONS; src/sim.ts COST, ENERGY, SWING.
+From the code: src/binds.ts ACTIONS; src/sim.ts COST, ENERGY, SWING, PERFECT, CAUGHT, poise.
 
 ## 2. Fields: what beats what, and by how much
 
