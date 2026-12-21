@@ -41,8 +41,21 @@ export interface LegendOpts {
   startle: () => void;
   /** The hook: bring `what` up in region `region`, where you stand. False when it can't come up here now; it is asked again. */
   onEvent: (what: LegendId, region: number) => boolean;
+  /** Where in region `region` to meet `what`; null when it has nowhere there to come up (a sea beast and no sea). */
+  meet: (what: LegendId, region: number) => { x: number; z: number } | null;
+  /** Where you are, for how far and which way. */
+  me: () => { x: number; z: number };
   /** The signed-in player's token, or null. */
   token: () => string | null;
+}
+
+const WAYS = ["east", "southeast", "south", "southwest", "west", "northwest", "north", "northeast"];
+/** "Be on the shore, 1.9 km north.": how to get from `me` to `to`; nothing once you are there. */
+export function wayTo(me: { x: number; z: number }, to: { x: number; z: number }, sea: boolean): string {
+  const dx = to.x - me.x, dz = to.z - me.z, d = Math.hypot(dx, dz);
+  if (d < 250) return "";
+  const way = WAYS[(Math.round(Math.atan2(dz, dx) / (Math.PI / 4)) + 8) % 8]!;
+  return ` Be ${sea ? "on the shore" : "out in the open"}, ${d < 950 ? `${Math.round(d / 50) * 50} m` : `${(d / 1000).toFixed(1)} km`} ${way}.`;
 }
 
 const KEPT = "mm-event";
@@ -51,21 +64,25 @@ const NO: Record<number, string> = { 401: "Sign in again: your sign-in ran out."
 
 export function mountLegend(o: LegendOpts) {
   let far = 0; // the event you were told of from too far off, so it is said once
+  const met = new Map<string, { x: number; z: number } | null>();
+  const meet = (what: LegendId, region: number) => { const key = `${what}:${region}`; let at = met.get(key); if (at === undefined) met.set(key, at = o.meet(what, region)); return at; };
+  /** The way there, for a sea beast: the ox comes up wherever you stand. */
+  const way = (what: LegendId, region: number) => { const at = what === "blue-ox" ? null : meet(what, region); return at ? wayTo(o.me(), at, true) : ""; };
   const watch = new EventWatch({
     url: "/event",
     onWarn(stage, e) {
       const here = o.here();
       if (here === null) return false;
       if (stage === "birds" && here === e.region) o.startle();
-      o.say(lineFor(WORDS[stage], e, here));
+      o.say(lineFor(WORDS[stage], e, here) + (here === e.region ? way(e.what, e.region) : ""));
       return true;
     },
     onEvent(what, region) {
       const here = o.here();
       if (here === null) return false;
       const up = here !== region || o.onEvent(what, region);
-      if (up) o.say(lineFor(WORDS.up, { what, region }, here));
-      else if (watch.next && far !== watch.next.n) { far = watch.next.n; o.say(lineFor(WORDS.up, { what, region }, 0)); }
+      if (up) { if (here !== region) o.say(lineFor(WORDS.up, { what, region }, here)); } // where you stand, the titan's own omen speaks
+      else if (watch.next && far !== watch.next.n) { far = watch.next.n; o.say(lineFor(WORDS.up, { what, region }, 0) + way(what, region)); }
       return up;
     },
     onOff: () => { if (o.here() !== null) o.say(WORDS.off); },
@@ -91,6 +108,7 @@ export function mountLegend(o: LegendOpts) {
     e.preventDefault();
     const f = new FormData(sheet.querySelector("form")!), what = LEGENDS.find((l) => l.id === f.get("what")), now = Date.now() + skew;
     if (!what) return;
+    if (!meet(what.id, Number(f.get("region")))) { note = `${WORDS.names[what.id]} has nowhere to come up in the ${placeOf(Number(f.get("region")))}. Pick a region with a shore.`; draw(); return; }
     const when = f.get("when");
     void send({ what: what.id, region: Number(f.get("region")), at: when === "five" ? now + 5 * 60_000 : when === "tonight" ? tonight(Date.now()) + skew : null });
   });
@@ -164,7 +182,7 @@ ${calls.length ? `<details><summary>Last calls</summary><ul>${calls.map((c) => `
     /** Signed in: find out whether this player is an owner. */
     signedIn: () => void ask(),
     /** The ring on the map while one is coming or up. */
-    pins(): MapPin[] { const e = watch.marked(); return e ? [{ ...arenaOf(REGIONS[e.region - 1]!), colour: "#c8281a", omen: true }] : []; },
+    pins(): MapPin[] { const e = watch.marked(); return e ? [{ ...(meet(e.what, e.region) ?? arenaOf(REGIONS[e.region - 1]!)), colour: "#c8281a", omen: true }] : []; },
     /** For an agent: play an event `inMs` from now on this page only. Nobody else hears of it. */
     preview(what: LegendId, region: number, inMs = 0) { watch.hear({ event: { n: Math.floor(Date.now() / 1000), what, region, at: Date.now() + inMs }, now: Date.now() }); return watch.state(); },
     off: () => watch.hear({ event: null, now: Date.now() }),

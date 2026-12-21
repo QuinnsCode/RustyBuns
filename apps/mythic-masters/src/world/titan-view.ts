@@ -279,17 +279,17 @@ export function titanView(group: THREE.Group, w: World, hud: HTMLElement, hooks:
       if (arrow) { const dir = camera.getWorldDirection(at), a = Math.atan2(hunt.z - me.z, hunt.x - me.x) - Math.atan2(dir.z, dir.x); arrow.style.transform = `rotate(${a.toFixed(2)}rad)`; }
       void dt;
     },
-    /** Somewhere to meet titan `id` from: dry open ground beside its water, or the open for the ox. Null with none. */
-    stage(id: string): (Spot & { region: number }) | null {
+    /** Somewhere to meet titan `id` from: dry open ground beside its water, or the open for the ox. Null with none. `region`: another region than its own. */
+    stage(id: string, region = titanOf(id)?.region ?? 0): (Spot & { region: number }) | null {
       const t = titanOf(id);
       if (!t) return null;
-      const pois = POIS.get(t.region) ?? [];
+      const pois = POIS.get(region) ?? [];
       for (let z = 0; z < w.depth; z += 50) for (let x = 0; x < w.width; x += 50) {
-        if (regionAt(x, z)?.n !== t.region) continue;
+        if (regionAt(x, z)?.n !== region) continue;
         const h = ground(x, z);
         if (h < 0.35 || h > (t.swims ? 0.9 : 12) || wooded(w, x, z) || pois.some((p) => Math.hypot(p.x - x, p.z - z) < 60)) continue;
         const up = riseAt(t, { x, z }, ground, 1);
-        if (up && Math.hypot(up.x - x, up.z - z) < t.from + 60) return { x, z, region: t.region };
+        if (up && Math.hypot(up.x - x, up.z - z) < t.from + 60) return { x, z, region };
       }
       return null;
     },

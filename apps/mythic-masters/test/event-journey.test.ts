@@ -62,6 +62,6 @@ test.skipIf(!chromePath() || !wranglerPath())("the owner calls a legend up from 
   await ada.eval(call);
   await waitFor(ada, "called again", `!!${legend}.next`, 10_000, legend);
   await bo.eval(`(async () => { await mythicMasters.legend.poll(); const d = Date.now; Date.now = () => d() + 80_000; })()`);
-  await waitFor(bo, "it rose for Bo", `${legend}.done && ${toast}.includes("The Blue Ox. Here.")`, 10_000, `[${legend}, ${toast}]`);
+  await waitFor(bo, "it rose for Bo", `${legend}.done && mythicMasters.titans.state().hunt?.id === "blue-ox"`, 10_000, `[${legend}, ${toast}]`);
   expect(bo.noise.filter((n) => !/favicon|api\/|oauth|40[14]/.test(n))).toEqual([]);
 });

@@ -17,7 +17,7 @@ export const POLL_MS = 60_000;
 /** The soonest a call can land: every open page has asked again by then, so it comes up on all of them together. */
 export const HEADS_UP_MS = POLL_MS + 15_000;
 /** A page busy (a fight, a scene) or only just opened still brings it up this long after its moment. Then it is over. */
-export const LATE_MS = 120_000;
+export const LATE_MS = 6 * 60_000; // long enough to run to the shore from the middle of a region
 /** The Book gets nervous this long before, then the birds leave. */
 export const NERVOUS_MS = 5 * 60_000, BIRDS_MS = 60_000;
 /** The furthest ahead a call can be made. */
