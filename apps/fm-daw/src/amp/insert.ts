@@ -37,14 +37,17 @@ export class AmpInserts {
    * input and the track's synth (`synth`, the engine's taps: `[f * TRACKS + t]`, before master) through its
    * track's amp, and `remote`: the other players' guitars plugged into a track. An amp only runs while it has
    * something to play: a take while the transport runs, the input, a remote guitar, or its synth sounding. `gain` is the master's, as on a take without an amp.
+   * `to`: where a track's sound goes instead of `out` when more of its stack plays in the page (src/stack.ts): the same
+   * sound, amped or not, one side, before the master.
    */
-  mix(deck: TakeDeck, out: Float32Array, frames: number, pos: number, bpm: number, loopBeats: number, audible: (t: number) => boolean, gain: number, playing: boolean, input?: LiveIn, synth?: Float32Array, remote?: RemoteIn, duck?: (t: number) => Float32Array | undefined) {
+  mix(deck: TakeDeck, out: Float32Array, frames: number, pos: number, bpm: number, loopBeats: number, audible: (t: number) => boolean, gain: number, playing: boolean, input?: LiveIn, synth?: Float32Array, remote?: RemoteIn, duck?: (t: number) => Float32Array | undefined, to?: (t: number) => Float32Array | undefined) {
     const n = TRACKS;
-    if (playing && deck.any) deck.mix(out, frames, pos, bpm, loopBeats, (t) => audible(t) && !this.live[t], gain, duck);
+    if (playing && deck.any) deck.mix(out, frames, pos, bpm, loopBeats, (t) => audible(t) && !this.live[t] && !to?.(t), gain, duck);
     if (this.dry.length < frames) { this.dry = new Float32Array(frames); this.wet = new Float32Array(frames); }
     for (let t = 0; t < this.live.length; t++) {
-      const l = this.live[t];
-      if (!l || !audible(t)) continue;
+      const l = this.live[t], sent = to?.(t);
+      sent?.fill(0, 0, frames);
+      if (!(l || sent) || !audible(t)) continue;
       const hear = input?.track === t, take = playing && deck.has(t), far = !!remote?.has(t);
       let voice = false;
       if (synth) for (let f = 0; f < frames && !voice; f++) voice = Math.abs(synth[f * n + t]) > HUSH;
@@ -56,12 +59,27 @@ export class AmpInserts {
       // the sidechain where the engine ducks the synth: into the amp (the synth's tap is ducked already)
       const g = duck?.(t);
       if (g) for (let f = 0; f < frames; f++) dry[f] *= g[f];
-      if (voice && synth) for (let f = 0; f < frames; f++) dry[f] += synth[f * n + t];
-      l.rig.process(dry, wet, frames);
-      for (let f = 0; f < frames; f++) {
+      if (voice && synth) for (let f = 0; f < frames; f++) dry[f] += synth[f * n + t] * (l ? 1 : Math.SQRT1_2);   // the tap is (L+R)/√2, as an amp hears it; without one (L+R)/2, so a centred track comes back as loud
+      if (l) l.rig.process(dry, wet, frames);
+      if (sent) for (let f = 0; f < frames; f++) sent[f] = l ? limit(wet[f] / l.scale) : dry[f];
+      else if (l) for (let f = 0; f < frames; f++) {
         const y = limit(wet[f] / l.scale) * gain;
         out[f * 2] += y; out[f * 2 + 1] += y;
       }
     }
   }
+}
+
+/** `pcm` (interleaved stereo) through a fresh amp, for a bounce: heard as one, played to both sides, as the page's amp node does it. */
+export function bounceAmp(amp: TrackAmp, pcm: Float32Array, sampleRate: number): Float32Array {
+  const l = applySettings(guitarSettings(amp), null, sampleRate), n = pcm.length >> 1, out = new Float32Array(pcm.length);
+  const dry = new Float32Array(128), wet = new Float32Array(128);
+  for (let at = 0; at < n; at += 128) {
+    const k = Math.min(128, n - at);
+    dry.fill(0);
+    for (let f = 0; f < k; f++) dry[f] = (pcm[2 * (at + f)] + pcm[2 * (at + f) + 1]) / 2;
+    l.rig.process(dry, wet, 128);
+    for (let f = 0; f < k; f++) out[2 * (at + f)] = out[2 * (at + f) + 1] = limit(wet[f] / l.scale);
+  }
+  return out;
 }

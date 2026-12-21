@@ -8,7 +8,7 @@ import { mulberry32 } from "@rustybuns/util";
 import { atan2, cos, hypot, sin } from "./dmath.ts";
 import { typeMul } from "./fields.ts";
 import { reachOf } from "./moves.ts";
-import { ARENA, COST, covers, DIVE, foeOf, frames, head, held, HZ, IDLE, ORBIT, ROUND_TICKS, sweep, swingPhase, TAKEOFF, through, under, warning, type Area, type Fighter, type Input, type Match } from "./sim.ts";
+import { arm, ARENA, COST, covers, DIVE, foeOf, frames, head, held, HZ, IDLE, ORBIT, PERFECT, poise, RISE, ROUND_TICKS, sweep, swingOf, swingPhase, TAKEOFF, through, under, warning, type Area, type Fighter, type Input, type Match } from "./sim.ts";
 
 export type Bot = (m: Match) => Input;
 
@@ -22,6 +22,12 @@ export const SIDESTEP = { skirmisher: 0.3, flyer: 0.25, bruiser: 0.2, tank: 0.05
 /** Ticks after that sidestep in which the swing it dodged is the bot's opening: once the whiff is recovering, it comes
  * straight back in (a dash if it's far) and hits before the swinger is up again. */
 export const PUNISH = 60;
+/** Reading the beat (#8229). The chance each tick, in the last frames of a wind-up, of dodging or guarding it right on time
+ * (sim PERFECT), by archetype. The light ones trust their feet, the tank its guard. */
+export const BEAT = { dodge: { skirmisher: 0.12, flyer: 0.1, bruiser: 0.08, tank: 0.03 }, guard: { skirmisher: 0.02, flyer: 0.02, bruiser: 0.05, tank: 0.16 } } as const;
+/** Holding a strong swing: with the foe on its guard it is held to full to break it; planted (armour) with the foe close but
+ * not swinging, up to `beat` frames, to bait the jab it walks through. */
+export const HOLD = { beat: 14 } as const;
 /** Both heavies stepping in on a commit cross the same distance on the same tick, so both swung at once and traded
  * (#3688 round 4: a third of the locked swings that landed caught a defender pressing on that tick). One that sees the
  * other closing in on it (`closing` m/s, facing it) holds its swing with `chance` and backs out past the other's heavy
@@ -78,6 +84,12 @@ export function bot(side: number, seed: number): Bot {
       const keep = a.area ? covers(a.area, o) || h < 30 + a.area.land : hypot(o.pos.x - me.pos.x, o.pos.z - me.pos.z) > 8 && o.state !== "attack" && h < 50;
       return keep ? { ...IDLE, [key]: true } : IDLE;
     }
+    // A strong swing: held to break a guard, or a beat to bait a jab into the armour; let go the moment they come open.
+    if (me.state === "attack" && me.act?.key === "heavy" && swingPhase(me, o) !== null) {
+      const h = me.act.hold ?? 0, gap = hypot(o.pos.x - me.pos.x, o.pos.z - me.pos.z), near = gap < sweep(me, o, "heavy").reach;
+      const keep = near && o.open === 0 && (o.state === "guard" || (o.state === "free" && me.b.armour > 0.45 && h < HOLD.beat));
+      return keep ? { ...IDLE, heavy: true } : IDLE;
+    }
     // Follow-through (sim FOLLOW): our blow landed, so its recovery isn't spent standing square. Walk on round the target,
     // closing in if the blow sent it away and easing out if we're chest to chest; back the other way at the edge. No rnd().
     // Not the skirmisher: it has its own way out (RUN), and walking on round put it back behind the target, jabbing from one spot.
@@ -93,7 +105,7 @@ export function bot(side: number, seed: number): Bot {
     const i: Input = { ...IDLE };
     const dx = o.pos.x - me.pos.x, dz = o.pos.z - me.pos.z, d = hypot(dx, dz) || 1;
     const above = o.pos.y - me.pos.y;
-    const reach = me.b.radius + o.b.radius + 1;
+    const reach = arm(me, o, "light") + 0.3;
     const facing = (dx * cos(me.yaw) + dz * sin(me.yaw)) / d > 0.6;
     // A ranged move is fired only at someone its shape can reach (body widths included).
     const inReach = (slot: "special" | "beam") => reachOf(me.moves[slot].delivery) + me.b.radius + o.b.radius;
@@ -137,16 +149,28 @@ export function bot(side: number, seed: number): Bot {
     // A dive is telegraphed: meet it with the launcher if that comes out in time, else guard it.
     if (o.act?.dive && me.state === "guard") { i.guard = true; return i; }
     if (o.act?.dive && me.onGround && d < reach + 4 && rnd() < 0.5) {
-      if (frames(me.moves.launcher).startup <= DIVE.tuck + 6 || me.exhausted) { i.up = true; press("heavy"); return i; }
+      if (frames(me.moves.launcher, false, me.b.pace).startup <= DIVE.tuck + 6 || me.exhausted) { i.up = true; press("heavy"); return i; }
       i.guard = true; return i;
     }
 
     // Anyone can swat a flyer that hovers low overhead.
-    if (above > 1.2 && above < 4.5 && d < reach + 1 && rnd() < 0.5) { i.up = true; press("heavy"); return i; }
+    if (above > 1.2 && above < me.b.height + RISE - 0.2 && d < reach + 1 && rnd() < 0.5) { i.up = true; press("heavy"); return i; }
+
+    // On the beat: a swing about to land on us is dodged in its last frames, or met with a guard raised just in time.
+    const fo = o.state === "attack" && o.act && !o.act.dive && !o.act.move.ranged ? swingOf(o) : null, left = fo ? fo.startup - o.t : 0;
+    if (fo && left > 0 && left < me.b.dodge && me.onGround && !me.exhausted && held(o) === 0) {
+      const s = sweep(o, me, o.act!.move.slot), due = d < s.reach + 0.2 && (-dx * cos(o.yaw) - dz * sin(o.yaw)) / d > s.ahead;
+      if (due && me.state === "guard") { i.guard = true; return i; }
+      if (due && left < PERFECT.guard && facing && rnd() < BEAT.guard[me.c.archetype]) { i.guard = true; hold = { guard: true }; holdFor = left + 2; return i; }
+      if (due && me.stamina >= me.b.dashCost && rnd() < BEAT.dodge[me.c.archetype]) {
+        const k = (-dx * -sin(o.yaw) + -dz * cos(o.yaw)) >= 0 ? 1 : -1;
+        i.mx = -sin(o.yaw) * k; i.mz = cos(o.yaw) * k; press("dash"); if (i.dash) { punish = PUNISH; return i; }
+      }
+    }
 
     // A heavy swing that has stopped turning to follow: step out of its sweep, to the side we're already on, and its
     // whiff leaves it open (its recovery is the punish).
-    if (swingPhase(o, me) === "locked" && o.act && o.t < frames(o.act.move, o.act.tired).startup && me.onGround && !me.exhausted && me.stamina >= me.b.dashCost) {
+    if (swingPhase(o, me) === "locked" && o.act && o.t < swingOf(o).startup && me.onGround && !me.exhausted && me.stamina >= me.b.dashCost) {
       const { reach, ahead } = sweep(o, me, o.act.move.slot), kx = cos(o.yaw), kz = sin(o.yaw);
       const inSweep = d < reach + 0.4 && (-dx * kx - dz * kz) / d > ahead - 0.15;
       if (inSweep && rnd() < SIDESTEP[me.c.archetype]) {
@@ -159,15 +183,20 @@ export function bot(side: number, seed: number): Bot {
     // it's up again. No rnd() here: the read already happened.
     if (punish > 0) {
       punish--;
-      const fr = o.act ? frames(o.act.move, o.act.tired) : null;
-      const left = o.state === "attack" && fr && o.t >= fr.startup + fr.active ? fr.startup + fr.active + fr.recovery - o.t : 0;
+      const fr = o.act ? swingOf(o) : null;
+      const left = Math.max(o.open, o.state === "attack" && fr && o.t >= fr.startup + fr.active ? fr.startup + fr.active + fr.recovery - o.t : 0);
       if (left > 0 && me.onGround) {
         i.mx = dx / d; i.mz = dz / d;
-        if (d < reach + 0.3) { i.mx = 0; i.mz = 0; punish = 0; press(frames(me.moves.heavy).startup < left ? "heavy" : "light"); return i; }
+        if (d < reach + 0.3) { i.mx = 0; i.mz = 0; punish = 0; press(frames(me.moves.heavy, false, me.b.pace).startup < left ? "heavy" : "light"); return i; }
         if (d > reach + 1.5 && !me.exhausted && me.stamina >= me.b.dashCost) { press("dash"); if (i.dash) return i; }
         return i;
       }
     }
+
+    // Thrown wide open by our guard: the same opening.
+    if (o.open > 6 && punish === 0 && d < reach + 4) punish = o.open;
+    // The circle: a strong swing held out of our reach is planted against jabs, not against anything thrown.
+    if (o.act?.key === "heavy" && held(o) > 4 && d > reach + 0.5 && d < inReach("special") && facing && me.onGround && me.energy >= COST.special && rnd() < 0.2) { press("special"); return i; }
 
     // A ranged move winding up at us paints where it will land (and a lob keeps its ring while it flies): get out of it.
     const w = m.f.flatMap((f, k) => (f.team !== me.team && !f.down ? [warning(m, k)] : [])).find(Boolean) ?? m.areas.find((a) => m.f[a.owner]!.team !== me.team && a.d.shape === "blast" && a.t < a.land);
@@ -213,7 +242,7 @@ export function bot(side: number, seed: number): Bot {
         // (level with it or behind, winding down, stunned), get out when it isn't.
         const back = { x: o.pos.x - cos(o.yaw) * (o.b.radius + 1.3), z: o.pos.z - sin(o.yaw) * (o.b.radius + 1.3) };
         const behind = (dx * cos(o.yaw) + dz * sin(o.yaw)) / d > 0;
-        const open = behind || o.state === "stun" || held(o) > 0 || (o.state === "attack" && !!o.act && o.t > frames(o.act.move).startup + 2);
+        const open = behind || o.state === "stun" || held(o) > 0 || (o.state === "attack" && !!o.act && (poise(o) === "open" || o.t > swingOf(o).startup + 2));
         if (!behind && d < reach + 3 && me.stamina > me.b.dashCost * 3 && rnd() < 0.05) {
           i.mx = (-dz / d) * orbit + (dx / d) * 0.4; i.mz = (dx / d) * orbit + (dz / d) * 0.4; press("dash"); return i;
         }
@@ -240,7 +269,8 @@ export function bot(side: number, seed: number): Bot {
         }
         if (me.energy >= 100 && d < 8) { press("ultimate"); return i; }
         if (above > 1.5 && d > 3 && me.energy >= COST.special && rnd() < 0.12) { i.mx = 0; i.mz = 0; press("special"); return i; }
-        if (d > 7 && d < inReach("special") && me.energy >= COST.special && rnd() < 0.04) { i.mx = 0; i.mz = 0; press("special"); return i; }
+        const caster = me.c.stats.focus > me.c.stats.might; // it hurts more from range than up close, so it throws more
+        if (d > (caster ? 4.5 : 7) && d < inReach("special") && me.energy >= COST.special && rnd() < (caster ? 0.12 : 0.04)) { i.mx = 0; i.mz = 0; press("special"); return i; }
         if (d > 6 && rnd() < 0.08 && me.stamina > me.b.dashCost * 3) { i.mx = dx / d; i.mz = dz / d; press("dash"); }
         return i;
       }
@@ -260,7 +290,7 @@ export function bot(side: number, seed: number): Bot {
         } else if (me.flying) i.down = true;
         // Heavy with up held is the launcher: let go of up before any swing.
         const swing = (k: keyof Input) => { i.up = false; press(k); return i; };
-        const busy = o.state === "attack" && !!o.act && o.t < frames(o.act.move).startup;
+        const busy = o.state === "attack" && !!o.act && o.t < swingOf(o).startup;
         // The dive: from above, onto a target that isn't already swinging.
         if (me.flying && -above > 2 && d > 1.5 && d < 3 + -above && !busy && rnd() < 0.2) { i.mx = dx / d; i.mz = dz / d; i.down = true; return swing("heavy"); }
         // Close in on the wing, it comes down to the target's chest before it swings (sim DIVE.reach): no blows from overhead.
@@ -276,10 +306,12 @@ export function bot(side: number, seed: number): Bot {
       }
       default: {
         // Circle, never charge: a point on a ring around the target, a little ahead of where we stand on it.
-        const fr = o.act ? frames(o.act.move) : null;
+        const fr = o.act ? swingOf(o) : null;
         const wind = o.state === "attack" && !!o.act && !!fr && o.t < fr.startup;
         const recovering = o.state === "attack" && !!o.act && !!fr && o.t >= fr.startup + fr.active;
-        const open = recovering || o.state === "stun" || held(o) > 0;
+        // A wind-up a jab stops is an opening; a planted one is not (sim `poise`).
+        const jab = wind && poise(o) === "open" && fr!.startup - o.t > 9;
+        const open = recovering || o.state === "stun" || jab;
         const winding = wind && o.act!.move.power >= 60 && !o.act!.move.ranged && o.b.air !== "flight";
         // The tank reads a big swing's wind-up from the ground and takes it on the guard (a flyer's comes from anywhere).
         if (me.c.archetype === "tank" && winding && d < reach + 1.5 && facing && !me.exhausted) { i.guard = true; return i; }
@@ -304,7 +336,8 @@ export function bot(side: number, seed: number): Bot {
           // Play the type chart: when the target shrugs off its heavy, the launcher may not be.
           if (typeMul(me.moves.launcher.field, o.c.fields) > typeMul(me.moves.heavy.field, o.c.fields) && rnd() < 0.3) i.up = true;
           rest = COMMIT.rest + Math.floor(rnd() * COMMIT.rest); commit = 0;
-          press(i.up || open || rnd() < 0.5 ? "heavy" : "light"); return i;
+          if (jab) i.up = false;
+          press(!jab && (i.up || open || rnd() < 0.5) ? "heavy" : "light"); return i;
         }
         // Bait: a swing that falls short, to draw its answer and punish the recovery.
         if (!open && !low && !wind && rest === 0 && d > reach + 0.4 && d < reach + 1.4 && facing && rnd() < 0.006) { rest = 40; press("light"); return i; }

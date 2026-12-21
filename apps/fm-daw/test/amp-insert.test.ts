@@ -5,7 +5,8 @@ import { expect, setDefaultTimeout, test } from "bun:test";
 import { SR, posted, processor, run, useWorklet } from "./worklet-kit.ts";
 import { AMPS } from "../src/circuit/amps.ts";
 import { AMP_IDS, TrackAmp } from "../src/amp/track-amp.ts";
-import { apply, audible, decodeOp, loopBeats, sanitize } from "../src/project.ts";
+import { apply, audible, decodeOp, loopBeats, sanitize, type Project } from "../src/project.ts";
+import { stackAmp, type StackDevice } from "../src/stack.ts";
 import { opNeeds } from "../src/grants.ts";
 import { CEILING, TRACKS } from "../src/engine/params.ts";
 import { check } from "@rustybuns/util/guard";
@@ -26,6 +27,9 @@ const pluck = (t: number) => 0.4 * Math.exp(-3 * t) * Math.sin(2 * Math.PI * 82.
 const rms = (x: Float32Array) => Math.sqrt(x.reduce((n, v) => n + v * v, 0) / x.length);
 const peak = (x: Float32Array) => x.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
 const lastTick = () => posted.findLast((m) => m.t === "tick");
+/** `amp` as a track's whole stack. */
+const stackOf = (amp: TrackAmp): StackDevice[] => [{ id: "amp", on: true, kind: "amp", amp }];
+const ampOn = (p: Project | null | undefined, t: number) => stackAmp(p?.tracks[t]);
 const brit = check(TrackAmp, { amp: "brit", ...AMPS[0].knobs });
 if (!brit) throw new Error("no amp");
 
@@ -77,24 +81,24 @@ test("the project keeps a track's amp: picked, knobs clamped, taken off, a desk 
   expect(AMPS.map((a) => a.id).sort()).toEqual([...AMP_IDS].sort());
   const p = sanitize({ v: 1, bpm: 120, bars: 1, tracks: Array.from({ length: TRACKS }, () => ({ params: [], notes: [] })) });
   if (!p) throw new Error("bad project");
-  const op = decodeOp({ t: "amp", track: 1, amp: { ...brit, gain: 14, amp: "clean" } });
+  const op = decodeOp({ t: "device", track: 1, device: { id: "amp", on: true, kind: "amp", amp: { ...brit, gain: 14, amp: "clean" } } });
   if (!op) throw new Error("refused");
   const on = apply(p, op);
-  expect(on.tracks[1].amp).toMatchObject({ amp: "clean", gain: 10 });
-  expect(sanitize(JSON.parse(JSON.stringify(on)))?.tracks[1].amp).toEqual(on.tracks[1].amp);
+  expect(ampOn(on, 1)).toMatchObject({ amp: "clean", gain: 10 });
+  expect(ampOn(sanitize(JSON.parse(JSON.stringify(on))), 1)).toEqual(ampOn(on, 1));
   expect(opNeeds(op)).toBe("mix");
-  const off = decodeOp({ t: "amp", track: 1, amp: null });
-  expect(off && "amp" in apply(on, off).tracks[1]).toBe(false);
+  const off = decodeOp({ t: "undevice", track: 1, id: "amp" });
+  expect(off && "stack" in apply(on, off).tracks[1]).toBe(false);
   // an amp nobody makes reads as the first head, and a track saved without one reads as before
-  expect(sanitize({ ...on, tracks: on.tracks.map((t, i) => (i === 1 ? { ...t, amp: { amp: "stack-of-ten" } } : t)) })?.tracks[1].amp?.amp).toBe("brit");
-  expect("amp" in p.tracks[0]).toBe(false);
+  expect(ampOn(sanitize({ ...p, tracks: p.tracks.map((t, i) => (i === 1 ? { ...t, amp: { amp: "stack-of-ten" } } : t)) }), 1)?.amp).toBe("brit");
+  expect("stack" in p.tracks[0]).toBe(false);
 });
 
 /** Night Shift's womp bass alone (track 5), with or without an amp, through the audio thread on `kind`'s engine. */
 async function womp(kind: "ts" | "rust", amp: TrackAmp | null) {
   const song = nightShift();
   const { p, say } = processor();
-  say(loadMsg({ ...song, tracks: song.tracks.map((t, i) => ({ ...t, solo: i === 5, amp: i === 5 && amp ? amp : undefined })) }));
+  say(loadMsg({ ...song, tracks: song.tracks.map((t, i) => ({ ...t, solo: i === 5, stack: i === 5 && amp ? stackOf(amp) : undefined })) }));
   if (kind === "rust") {
     say({ t: "engine", kind, bytes: new Uint8Array(readFileSync(WASM)).buffer });
     for (let i = 0; i < 100 && !posted.some((m) => m.t === "engine"); i++) await Bun.sleep(10);
@@ -131,9 +135,9 @@ test("a synth track through its amp: out of the engine's sum, after its Shape, b
 
 test("the bounce plays a synth track through its amp too, the engine's taps the same in TS and Rust", async () => {
   const song = nightShift();
-  const p = { ...song, tracks: song.tracks.map((t, i) => ({ ...t, solo: i === 5, amp: i === 5 ? brit : undefined })) };
+  const p = { ...song, tracks: song.tracks.map((t, i) => ({ ...t, solo: i === 5, stack: i === 5 ? stackOf(brit) : undefined })) };
   const ts = renderProject(new TsEngine(SR), p, SR, 1, 0.6);
-  const dry = renderProject(new TsEngine(SR), { ...p, tracks: p.tracks.map((t) => ({ ...t, amp: undefined })) }, SR, 1, 0.6);
+  const dry = renderProject(new TsEngine(SR), { ...p, tracks: p.tracks.map((t) => ({ ...t, stack: undefined })) }, SR, 1, 0.6);
   expect(peak(ts)).toBeLessThanOrEqual(CEILING);
   expect(Math.abs(rms(ts) - rms(dry))).toBeGreaterThan(0.005);
   // the taps themselves, sample for sample: Rust's cdylib against TS
