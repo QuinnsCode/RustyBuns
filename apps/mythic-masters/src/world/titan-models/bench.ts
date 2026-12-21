@@ -91,7 +91,7 @@ export function titanBench(scene: THREE.Scene, camera: THREE.PerspectiveCamera, 
   }
   const draw = () => {
     const row = (name: string, all: readonly string[], now: string) => all.map((x) => `<button data-${name}="${x}" aria-pressed="${x === now}">${x}</button>`).join("");
-    hud.innerHTML = `<div class="shelf titan-bench" style="margin-right:56px">${row("titan", TITAN_IDS, id)}<span>${Math.round(titan?.length ?? 0)} m</span>${row("phase", PHASES, phase)}${row("view", Object.keys(VIEWS[id]), view)}<button data-turn aria-pressed="${turn !== 0}">turn</button></div>`;
+    hud.innerHTML = `<div class="shelf titan-bench" style="margin-right:56px;pointer-events:auto">${row("titan", TITAN_IDS, id)}<span>${Math.round(titan?.length ?? 0)} m</span>${row("phase", PHASES, phase)}${row("view", Object.keys(VIEWS[id]), view)}<button data-turn aria-pressed="${turn !== 0}">turn</button></div>`;
   };
   const click = (e: MouseEvent) => {
     const b = e.target instanceof Element ? e.target.closest("button") : null; if (!b || !hud.contains(b)) return;

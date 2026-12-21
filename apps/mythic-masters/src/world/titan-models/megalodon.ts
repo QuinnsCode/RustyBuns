@@ -191,7 +191,7 @@ export function megalodon(): Titan {
       beat += dt * hz * Math.PI * 2;
       drive = ease(drive, up ? 1.15 : clamp(0.45 + v / 26, 0.45, 1.1), dt, 1.2);
       bend = ease(bend, clamp(s.turn / Math.max(v, 6), -0.02, 0.02), dt, 0.9);
-      roll = ease(roll, clamp(s.turn * 1.5, -0.6, 0.6) + (up ? 0.95 * ramp(1.6, 5, rise) * (1 - ramp(6.2, 8.4, rise)) : 0), dt, 0.8);
+      roll = ease(roll, clamp(s.turn * 1.5, -0.6, 0.6) + (up ? 1.45 * ramp(2.2, 5.2, rise) * (1 - ramp(6.6, 9, rise)) : 0), dt, 0.8);
       // the bite: the snout lifts first, the lower jaw drops, and the upper jaw is thrown out last and pulled in last
       gape = ease(gape, clamp(s.jaw, 0, 1), dt, 0.09); lift = ease(lift, gape, dt, 0.12); push = ease(push, ramp(0.35, 0.95, gape), dt, 0.14);
       u.uTime!.value = time; u.uJaw!.value = gape * 0.62; (u.uUpper!.value as THREE.Vector2).set(push * 1.3, push * -3.1);
@@ -199,7 +199,7 @@ export function megalodon(): Titan {
       for (let i = 0; i < JOINTS; i++) {
         const d = i * spine.run, f = d / 57, mid = d - NOSE;
         // the wave: hardly there at the snout (which counters the tail a little), a tenth of the length at the tail
-        const swing = LENGTH * (0.027 - 0.074 * f + 0.162 * f * f) * drive, z = swing * Math.sin(beat - f * 5.2) + bend * mid * mid * 0.5;
+        const swing = LENGTH * (0.042 - 0.1 * f + 0.175 * f * f) * drive, z = swing * Math.sin(beat - f * 5.2) + bend * mid * mid * 0.5;
         // each part of it goes through the same air the head went through, so it comes out and over in a curve
         const y = up ? arc(clamp(rise - mid / 19, 0, BREACH)) : depth + Math.sin(time * 0.7 - f * 2) * 0.45 - (s.phase === "leave" ? Math.max(0, -mid) * 0.12 : 0) + (s.phase === "hunt" || s.phase === "rise" ? 1.9 * ramp(26, 50, d) : 0);
         const nod = lift * 2.6 * ramp(13, 0, d);
@@ -219,15 +219,18 @@ export function megalodon(): Titan {
       if (up && ((rise > 1 && rise < 3.8) || (rise > 5.6 && rise < 7.6))) for (splash += dt * 34; splash > 1; splash--) {
         const h = hits[Math.floor(r() * hits.length)], a = r() * 6.28, k = 5 + r() * 9;
         if (h) spray.throwUp([h.x + Math.cos(a) * h.r, 0.5, h.z + Math.sin(a) * h.r * 1.5], [Math.cos(a) * k + v, 9 + r() * 14, Math.sin(a) * k], { life: 2.6 + r() * 1.6, from: 1.5, to: 7 + r() * 5, fall: 9.8, drag: 0.25, alpha: 0.9, wet: true });
-      } else if (hits.length && v > 3) for (splash += dt * v * 0.5; splash > 1; splash--) {
+      } else if (hits.length && v > 3) {
+        // the bow wave: water shouldered up and aside where the back meets the sea
+        if (s.phase === "hunt" && r() < dt * v * 0.9) { const side = r() < 0.5 ? 1 : -1; spine.point(NOSE - 9 - r() * 5, P); spray.throwUp([P.x, 0.2, P.z + side * 7.5], [v * 0.5, 2 + r() * 2.4, side * (5 + r() * 3)], { life: 1.7 + r() * 0.6, from: 0.8, to: 2.8 + r() * 1.2, fall: 7, drag: 0.4, alpha: 0.95, wet: true }); }
+        for (splash += dt * v * 0.5; splash > 1; splash--) {
         const h = hits[Math.floor(r() * hits.length)]!, side = r() < 0.5 ? 1 : -1;
         spray.throwUp([h.x + h.r * (r() - 0.2), 0.4, h.z + side * h.r], [v * 0.4, 2 + r() * 3.5, side * (2 + r() * 3)], { life: 1.4 + r(), from: 0.6, to: 2.6 + r() * 2, fall: 8, drag: 0.4, alpha: 0.8, wet: true });
-      }
+      } }
       // sixty metres of it comes out, and goes back in: a column, a ring thrown outward, and sheets that fall for seconds after
       const out = rise > 1.25 && before <= 1.25, back = rise > 5.7 && before <= 5.7;
       if (up && (out || back)) { spine.point(NOSE - 14, P); white[out ? 0 : 1] = { x: P.x, z: P.z, age: 0 }; for (let k = 0; k < (out ? 52 : 64); k++) {
-        const a = r() * 6.28, tall = k < 30; spine.point(NOSE - 4 - r() * 22, P);
-        if (tall) spray.throwUp([P.x + (r() - 0.5) * 6, 0, P.z + (r() - 0.5) * 8], [v + (r() - 0.5) * 5, 17 + r() * 15, (r() - 0.5) * 7], { life: 4.4 + r() * 1.6, from: 2.2, to: 8 + r() * 6, fall: 9.8, drag: 0.08, alpha: 1, wet: k % 5 !== 0 });
+        const a = r() * 6.28, tall = k < 26, side = k % 2 ? 1 : -1; spine.point(NOSE - 4 - r() * 22, P);
+        if (tall) spray.throwUp([P.x + (r() - 0.5) * 8, 0, P.z + side * (6 + r() * 3)], [v * 0.7 + (r() - 0.5) * 6, 13 + r() * 14, side * (4 + r() * 8)], { life: 4.4 + r() * 1.6, from: 2.2, to: 6 + r() * 4, fall: 9.8, drag: 0.08, alpha: 1, wet: k % 5 !== 0 });
         else spray.throwUp([P.x + Math.cos(a) * 6, 1, P.z + Math.sin(a) * 6], [v * 0.6 + Math.cos(a) * 19, 4 + r() * 5, Math.sin(a) * 19], { life: 3 + r() * 1.4, from: 2, to: 8 + r() * 5, fall: 7, drag: 0.35, alpha: 0.95, wet: k % 4 !== 0 });
       } }
       before = rise;

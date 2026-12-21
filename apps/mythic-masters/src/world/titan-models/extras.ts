@@ -66,8 +66,8 @@ export function clouds(max: number, seed: number, color = 0xf2f7fa) {
       .replace("#include <color_fragment>", `#include <color_fragment>
 float puff = tFbm( vec3( vUvc * 1.3, vLook.y ), 1.5, 0.0 ), edge = 1.0 - smoothstep( 0.15, 1.0, length( vUvc ) + ( puff - 0.5 ) * 1.1 );
 diffuseColor.rgb *= 0.72 + 0.5 * puff + 0.1 * vUvc.y; diffuseColor.a = edge * vLook.x * ( 0.55 + 0.8 * puff ) * smoothstep( -0.05, 0.55, vOver ); if ( vLook.z > 0.5 ) { // water: strings and drops with sky between them, thinning toward the rim
-  float torn = 0.55 * tFbm( vec3( vUvc.x * 5.0, vUvc.y * 2.2, vLook.y ), 1.2, 0.0 ) + 0.45 * tNoise( vec3( vUvc.x * 17.0, vUvc.y * 9.0, vLook.y ) ), body = 1.0 - length( vUvc );
-  diffuseColor.rgb = vec3( 0.93, 0.97, 1.0 ) * ( 0.75 + 0.45 * torn ); diffuseColor.a = smoothstep( 0.0, 0.12, torn - 0.62 + 0.42 * body ) * smoothstep( 0.0, 0.15, body ) * min( vLook.x * 1.25, 1.0 ) * smoothstep( -0.05, 0.3, vOver ); }
+  float torn = 0.55 * tFbm( vec3( vUvc.x * 2.6, vUvc.y * 1.3, vLook.y ), 1.2, 0.0 ) + 0.45 * tNoise( vec3( vUvc.x * 9.0, vUvc.y * 5.0, vLook.y ) ), body = 1.0 - length( vUvc );
+  diffuseColor.rgb = vec3( 0.93, 0.97, 1.0 ) * ( 0.75 + 0.45 * torn ); diffuseColor.a = smoothstep( 0.0, 0.16, torn - 0.64 + 0.5 * body ) * smoothstep( 0.0, 0.15, body ) * min( vLook.x * 1.25, 1.0 ) * smoothstep( 0.3, 0.75, vOver ); }
 if ( diffuseColor.a < 0.008 ) discard;
 #ifdef USE_LOGARITHMIC_DEPTH_BUFFER
 // a lumpy ball of a depth, not a flat card's: what it meets goes into it raggedly instead of being sliced
