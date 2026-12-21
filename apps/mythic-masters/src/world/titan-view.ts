@@ -5,6 +5,8 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { clamp, esc, lerp } from "@rustybuns/util";
+import { keyName } from "@rustybuns/game-controls";
+import { keymap } from "../binds.ts";
 import { icon } from "../icons.ts";
 import { regionAt, type World, heightAt } from "./world.ts";
 import { FLORA, GLADE, glade, grove } from "./flora.ts";
@@ -77,6 +79,8 @@ function wooded(w: World, x: number, z: number): boolean {
 }
 export interface Company { id: string; x: number; z: number }
 
+/** How many times its height something this big must be off before trees can hide you from it: right over you it sees between them. */
+export const SEES_OVER = 1.3;
 export function titanView(group: THREE.Group, w: World, hud: HTMLElement, hooks: TitanHooks | undefined, doors: () => readonly Spot[]) {
   const ground = (x: number, z: number) => heightAt(w, x, z);
   let hunt: Hunt | null = null, model: TitanModel | null = null, y = 0, done = "", nearest = Infinity, thud = 0, kick = 0, awe = 0, clock = 0, prey: Prey[] = [], soul: { t: number; id: TitanId; from: THREE.Vector3; away: Spot; said: boolean } | null = null;
@@ -102,6 +106,9 @@ export function titanView(group: THREE.Group, w: World, hud: HTMLElement, hooks:
   const shroud = Object.assign(document.createElement("div"), { className: "titan-soul", hidden: true });
   shroud.setAttribute("role", "status");
   hud.append(eye, shroud);
+  let held = false;
+  eye.addEventListener("pointerdown", () => { held = true; });
+  for (const up of ["pointerup", "pointercancel", "pointerleave"] as const) eye.addEventListener(up, () => { held = false; });
   const glow = new THREE.SpriteMaterial({ color: 0xdff4ff, transparent: true, depthTest: false, fog: false, blending: THREE.AdditiveBlending, map: (() => {
     const c = document.createElement("canvas"); c.width = c.height = 64;
     const x = c.getContext("2d"), g = x?.createRadialGradient(32, 32, 0, 32, 32, 32);
@@ -172,6 +179,10 @@ export function titanView(group: THREE.Group, w: World, hud: HTMLElement, hooks:
     get growl() { return hunt ? Math.max(thud, shakeAt(hunt, nearest)) : 0; },
     /** How far the camera drops and tips back to take in the height of it, 0 to 1. */
     get awe() { return awe; },
+    /** Which way it is from `me`, radians as `atan2(z, x)`; null with none about. */
+    toward(me: Spot) { return hunt && hunt.phase !== "omen" ? Math.atan2(hunt.z - me.z, hunt.x - me.x) : null; },
+    /** A thumb is down on the pill that says it sees you: look behind you. */
+    get glance() { return held; },
     /** How far the sea stands from its level, metres: drawn back while it comes, a swell as it breaks the surface. */
     get tide() { return hunt?.titan.swims ? (hunt.phase === "omen" ? -1.1 * hunt.k : hunt.phase === "rise" ? lerp(-1.1, 0.35, Math.min(1, hunt.k * 2)) * (hunt.k < 0.5 ? 1 : 2 - 2 * hunt.k) : 0) : 0; },
     /** Brings titan `id` up near `by` now, whatever the clock says; false when there is nowhere for it (no sea near). */
@@ -214,8 +225,8 @@ export function titanView(group: THREE.Group, w: World, hud: HTMLElement, hooks:
         }
       }
       if (!hunt) return say;
-      const h = hunt, was = h.t;
-      prey = [{ id: o.id, x: o.me.x, z: o.me.z, safe: !!o.indoors || safeAt(o.log, o.me), hidden: wooded(w, o.me.x, o.me.z) }, ...o.company.map((p) => ({ id: p.id, x: p.x, z: p.z, safe: safeAt(o.log, p), hidden: wooded(w, p.x, p.z) }))];
+      const h = hunt, was = h.t, unseen = (p: Spot) => Math.hypot(p.x - h.x, p.z - h.z) > h.titan.tall * SEES_OVER && wooded(w, p.x, p.z);
+      prey = [{ id: o.id, x: o.me.x, z: o.me.z, safe: !!o.indoors || safeAt(o.log, o.me), hidden: unseen(o.me) }, ...o.company.map((p) => ({ id: p.id, x: p.x, z: p.z, safe: safeAt(o.log, p), hidden: unseen(p) }))];
       const events = stepHunt(h, dt, soul ? prey.slice(1) : prey, ground), from = h.titan.swims ? jaws(h) : h;
       if (was === 0 || was < dt) { if (!say.length) { say.push(`${icon("triangle-alert")} ${esc(WORDS[h.titan.id].omen)}`); o.flush(); } }
       const d = Math.hypot(from.x - o.me.x, from.z - o.me.z);
@@ -235,7 +246,7 @@ export function titanView(group: THREE.Group, w: World, hud: HTMLElement, hooks:
         const word = p.safe ? "Safe here" : p.hidden ? (h.blind > 1 ? "It has lost you" : "Hidden. Keep still or keep going") : "It sees you", html = `${icon(p.safe ? "shield" : p.hidden ? "leaf" : "triangle-alert")}<b>${word}</b>`;
         const cls = `titan-eye${p.safe || p.hidden ? " calm" : ""}`;
         if (eye.className !== cls) eye.className = cls;
-        if (eye.dataset.w !== word) { eye.dataset.w = word; eye.innerHTML = `${html}<span></span><i>${icon("arrow-up")}</i>`; }
+        if (eye.dataset.w !== word) { eye.dataset.w = word; eye.innerHTML = `${html}<span></span><i>${icon("arrow-up")}</i><small><kbd>${esc(keyName(keymap.get("lookBack")[0] ?? ""))}</kbd> look back</small>`; }
         const m = `${Math.round(nearest / 5) * 5} m`, span = eye.querySelector("span")!;
         if (span.textContent !== m) span.textContent = m;
       }

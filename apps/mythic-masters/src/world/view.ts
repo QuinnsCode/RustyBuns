@@ -1096,6 +1096,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   // The camera's shot of them: high above, looking down at them and you, then gliding back to follow you.
   let shot: { t: number; end: number; at: THREE.Vector3; look: THREE.Vector3; back: number } | null = null;
   let eye: { back: number; up: number; look: number } | null = null;
+  let glancing = false; // looking behind you, the look-back key held
   let speed = 0, camV = 0; // how fast you went last frame; the pace the camera has eased to
   const follow = new THREE.Vector3(), followLook = new THREE.Vector3();
   function startShot(rs: Region[]) {
@@ -2027,6 +2028,8 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       if (delve) { walkLock(delve, dt, keys, stick, turn); return; }
       if (lodge) { walkLodge(lodge, dt, keys, stick, turn); return; }
       const on = (k: string) => keys.has(k);
+      const behind = on("lookBack") || titans.glance;
+      if (behind !== glancing) { glancing = behind; snap = true; } // a glance, not a swing: you keep running the way you were
       yaw += ((on("turnRight") ? 1 : 0) - (on("turnLeft") ? 1 : 0)) * 1.8 * dt + turn;
       const { fx: fx0, sx: sx0 } = push(keys, stick);
       // Any move skips the shot of a rising piece; you don't walk blind while it plays.
@@ -2130,9 +2133,11 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       // A tall phone screen sees less sideways: stand further back, higher (over the line-up behind you) and nearer your shoulder.
       const narrow = Math.sqrt(Math.min(1, camera.aspect)), at = camAt(camV);
       const e = eye ? { ...eye, side: 0 } : { ...at, back: at.back / narrow, up: at.up / narrow, side: at.side * narrow };
-      if (!eye && titans.awe > 0) { e.look = lerp(e.look, 1.5 + e.back * 0.32, titans.awe); e.up = lerp(e.up, 1.5, titans.awe); } // low and tipped back, so the height of it fits
-      const rx = Math.cos(yaw) * e.side, rz = Math.sin(yaw) * e.side;
-      const cam = new THREE.Vector3(me.x - Math.sin(yaw) * e.back + rx, y + e.up, me.z + Math.cos(yaw) * e.back + rz);
+      const heading = yaw, seen = titans.toward(me), sight = heading + (glancing ? Math.PI : 0);
+      const awe = titans.awe * (seen === null ? 0 : clamp(Math.cos(seen - (sight - Math.PI / 2)) * 1.5, 0, 1)); // only while it is in front of you: running from it, you need the ground
+      if (!eye && awe > 0) { e.look = lerp(e.look, 1.5 + e.back * 0.32, awe); e.up = lerp(e.up, 1.5, awe); } // low and tipped back, so the height of it fits
+      const rx = Math.cos(sight) * e.side, rz = Math.sin(sight) * e.side;
+      const cam = new THREE.Vector3(me.x - Math.sin(sight) * e.back + rx, y + e.up, me.z + Math.cos(sight) * e.back + rz);
       cam.y = Math.max(cam.y, heightAt(w, cam.x, cam.z) + (eye ? 0.4 : 1.2));
       follow.lerp(cam, snap ? 1 : clamp(dt * 5, 0, 1)); snap = false;
       followLook.set(me.x + rx * 0.5, y + e.look, me.z + rz * 0.5);
