@@ -1792,7 +1792,13 @@ The Electrical engineering path reaches the gear you play, with five lessons: wh
 
 ### People and odd things on the road
 
-In Mythic Masters, three con artists called the Second Opinion wait for you once in every region. One says the Earth is hollow, one says it is flat, and one says there is no Earth. They want the Book for their show, and each time they come back with a new disguise and a worse vehicle. Between the stones you also find 42 chance meetings: a ringing phone box with a cut wire, two raccoons with one pie, footprints that join yours. Your answers come back to you later on the road.
+In Mythic Masters, three con artists called the Second Opinion wait for you once in every region. One says the Earth is hollow, one says it is flat, and one says there is no Earth. They want the Book for their show. Between the stones you also find 42 chance meetings, and your answers come back to you later on the road.
+
+<details><summary>More</summary>
+
+Each time the Second Opinion come back, they have a new disguise and a worse vehicle, and they remember how the last fight went. In the last region they help you. The meetings are small things beside the path: a ringing phone box with a cut wire, two raccoons with one pie, footprints that join yours. Some come only at night, and some give you ink. The words are in `content/second-opinion.json` and `content/chance.json`. Agents use `mythicMasters.road`.
+
+</details>
 
 ### The Book speaks up while you walk
 
