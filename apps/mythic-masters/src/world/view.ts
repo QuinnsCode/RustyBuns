@@ -171,7 +171,7 @@ export interface WorldHooks {
   titans?: TitanHooks;
   /** The region's case (#8224): what a place (`city:<n>:<who>`) has to tell you at this hour, or null. */
   /** The Book's one objective (src/next.ts): its line under where you are, and the region (and section) the map's ink line points at. */
-  next?(): { line: string; n?: number; k?: number } | null;
+  next?(): { line: string; n?: number; k?: number; at?: { x: number; z: number } } | null;
 }
 
 export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, hooks: WorldHooks) {
@@ -1636,11 +1636,20 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     toast(`${icon("flame")} ${esc(line || p.name)}`);
     return true;
   }
+  /** The Book's objective, and how far off it is when it is a place away from the trail. */
+  function goal(): string | undefined {
+    const nx = hooks.next?.();
+    if (!nx?.at) return nx?.line;
+    const dx = nx.at.x - me.x, dz = nx.at.z - me.z, d = Math.hypot(dx, dz);
+    return d < 50 ? nx.line : `${nx.line} ${d < 1000 ? `${Math.round(d / 50) * 50} m` : `${(d / 1000).toFixed(1)} km`} ${COMPASS[(Math.round(Math.atan2(dx, -dz) / (Math.PI / 4)) + 8) % 8]}.`;
+  }
+  let goalShown: string | undefined;
   function drawWhere() {
+    goalShown = goal();
     const g = regionN(me.region), tier = TIER[g.tier], pct = Math.round(explored(seen, g.n) * 100);
     const t = TRAILS.get(g.n), done = hooks.cleared(g.n), b = trekAt.band;
     const sec = t && b ? `<small class="sec">${icon("flag")}${b}/${SECTIONS} ${esc(sections(g)[b - 1]!.name)}${done >= SECTIONS ? "" : ` · ${done} cleared`}</small>` : "";
-    where.innerHTML = `<b>${g.n}. ${esc(g.name)}</b>${sec}${tier ? `<span class="tier ${g.tier}">${icon("triangle-alert")}${tier}</span>` : beaten.has(g.n) ? `<span class="tier won">arena won</span>` : ""}<small>${esc(tales(g, hiddenName))}</small><small class="seen">${icon("footprints")}${pct}% explored</small>${(() => { const nx = hooks.next?.(); return nx ? `<small class="next">${icon("feather")}${esc(nx.line)}</small>` : ""; })()}`;
+    where.innerHTML = `<b>${g.n}. ${esc(g.name)}</b>${sec}${tier ? `<span class="tier ${g.tier}">${icon("triangle-alert")}${tier}</span>` : beaten.has(g.n) ? `<span class="tier won">arena won</span>` : ""}<small>${esc(tales(g, hiddenName))}</small><small class="seen">${icon("footprints")}${pct}% explored</small>${goalShown ? `<small class="next">${icon("feather")}${esc(goalShown)}</small>` : ""}`;
   }
   /** The map's land and sea from the ground's current colours; the fog and you go on top in drawMap. */
   function paintMap() {
@@ -1722,11 +1731,14 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     }
     ctx.globalAlpha = 1;
     // the Book's objective (src/next.ts): a faint dashed ink line from you to its stone, or to its region's arena
-    const nx = hooks.next?.(), to = nx?.n === undefined ? null : (nx.k !== undefined && TRAILS.get(nx.n)?.stones[nx.k]) || arenaOf(regionN(nx.n));
+    const nx = hooks.next?.(), to = nx?.n === undefined ? null : nx.at ?? (nx.k === undefined ? undefined : TRAILS.get(nx.n)?.stones[nx.k]) ?? arenaOf(regionN(nx.n));
+    if (goal() !== goalShown) drawWhere(); // a clue heard moves the goal on where you stand
     if (to) {
       ctx.save(); ctx.strokeStyle = "#2a2118"; ctx.globalAlpha = 0.55; ctx.lineWidth = 1.2; ctx.setLineDash([3, 3]);
       ctx.beginPath(); ctx.moveTo(me.x * k, me.z * k); ctx.lineTo(to.x * k, to.z * k); ctx.stroke();
       ctx.setLineDash([]); ctx.beginPath(); ctx.arc(to.x * k, to.z * k, 3, 0, Math.PI * 2); ctx.stroke();
+      // the place a case needs next (a mine, a town, a sign): the Book says it is ringed, so the ring has to show
+      if (nx?.at) for (const [w, c] of [[4, "#2a2118"], [2, "#ffd23f"]] as const) { ctx.globalAlpha = 1; ctx.lineWidth = w; ctx.strokeStyle = c; ctx.beginPath(); ctx.arc(to.x * k, to.z * k, 7, 0, Math.PI * 2); ctx.stroke(); }
       ctx.restore();
     }
     ctx.save(); ctx.translate(me.x * k, me.z * k); ctx.rotate(facing);
@@ -1755,8 +1767,13 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   // (the map stays up), anywhere else closes it.
   map.addEventListener("click", (e) => {
     if (!hud.classList.contains("big-map")) { hud.classList.add("big-map"); return; }
-    const b = map.getBoundingClientRect(), fire = places.fireAt(((e.clientX - b.left) / b.width) * w.width, ((e.clientY - b.top) / b.height) * w.depth, 30);
+    // a finger's width of map round a fire or a city, whatever that is in metres (a pixel is about 80)
+    const b = map.getBoundingClientRect(), wx = ((e.clientX - b.left) / b.width) * w.width, wz = ((e.clientY - b.top) / b.height) * w.depth, near = (16 / b.width) * w.width;
+    const fire = places.fireAt(wx, wz, near);
     if (fire && fastTravel(fire.id)) { hud.classList.remove("big-map"); return; }
+    // a city whose first stone is behind you: its people are who the region's case is asked of
+    const town = [...CITIES.values()].find((q) => openRegions(beaten).has(q.n) && hooks.cleared(q.n) > 0 && Math.hypot(q.door.x - wx, q.door.z - wz) < near);
+    if (town && enterCity(town.n)) { me.region = town.n; hud.classList.remove("big-map"); return; }
     const g = pointAt(e), shut = g && whatOpens(g);
     if (g && shut) { toast(`${icon("lock")} ${esc(g.name)}: ${esc(shut)}.`); return; }
     if (g && goesTo(g.n)) travel(g.n);
@@ -1895,7 +1912,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   function overlook(l: Lookout) {
     if (explore(seen, l.x, l.z, 1500)) { seenDirty = true; drawWhere(); }
     const next = TRAILS.get(l.n)!.stones[Math.min(hooks.cleared(l.n), SECTIONS - 1)]!, far = Math.hypot(next.x - l.x, next.z - l.z);
-    const way = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"][((Math.round(Math.atan2(next.x - l.x, l.z - next.z) / (Math.PI / 4)) % 8) + 8) % 8]!;
+    const way = COMPASS[((Math.round(Math.atan2(next.x - l.x, l.z - next.z) / (Math.PI / 4)) % 8) + 8) % 8]!;
     toast(`${icon("map")} From ${l.name}: the trail goes on to the ${way}, ${far > 950 ? `${(far / 1000).toFixed(1)} km` : `${Math.round(far / 10) * 10} m`} off.`, 6000);
   }
   function travel(n: number) { if (!openRegions(beaten).has(n)) return; dropTown(); dropLodge(); leaveIsle(); Object.assign(me, spawn(n)); onTrail(); snap = true; look(); drawWhere(); drawMap(); arrive(regionN(n)); }
@@ -2352,6 +2369,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
 }
 /** A friend as the world draws them (src/net/party.ts Ghost, placed for this frame). */
 /** A mark on the map: where, in what colour, a quest step's (bigger) or a post's, dimmed while it rests. */
+const COMPASS = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"] as const;
 export interface MapPin { x: number; z: number; colour: string; quest?: boolean; dim?: boolean; /** a believer's hint after the convention: a ring */ hint?: boolean; /** a legend is on its way there (src/legend.ts): red rings going out */ omen?: boolean }
 export interface Friend { id: string; name: string; lead: string; follow: readonly string[]; x: number; z: number; yaw: number; colour: number }
 export type WorldView = ReturnType<typeof worldView>;

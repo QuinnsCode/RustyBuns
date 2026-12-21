@@ -72,6 +72,8 @@ import { stitchUrl } from "./stitch.ts";
 import { quill } from "./quill.ts";
 import { bleed } from "./bleed.ts";
 import { caseDesk } from "./case-desk.ts";
+import { caseOf, solved } from "./cases.ts";
+import { CITIES } from "./world/cities.ts";
 import { chatter, CHATTER, type Chatter, type Hold } from "./chatter.ts";
 import { ALL as GUIDE_STEPS, byKey, due, GUIDES, mark as markGuide, seen as guideSeen, touchTargets, type Cue as GuideCue, type Due, type Where as GuideWhere } from "./guides.ts";
 import { wearSkin } from "@rustybuns/util/skin";
@@ -2298,6 +2300,7 @@ function tripOver(m: Match, bound: boolean, how: string, ringOut = false) {
     title = bound ? `${esc(foe.name)} is bound` : loose ? `${esc(foe.name)} got away` : `${esc(creature(me.id).name)} wins`;
     if (bound) { const sec = sections(t.region)[t.k]; went = bind(j, foe.id, t.foe.level, sec ? `${sec.name}, ${t.region.name}` : t.region.name); lines.push(boundLine(esc(foe.name), t.foe.level, went)); }
     else lines.push(how);
+    if (bound && roomLeft(j) === 0) lines.push(`That makes ${OWN_MAX}, and ${OWN_MAX} is all I hold. Release one at a lit fire, or I can't take the next.`);
     if (ups) lines.push(`${esc(creature(me.id).name)} grows to level ${me.level}.`);
     if (grew.length > 1) lines.push(`The rest of the line-up watched and gets half the XP${watched.length ? `: ${watched.join(", ")}` : ""}.`);
     if (t.kind === "keeper" || t.kind === "mythic") {
@@ -2307,6 +2310,9 @@ function tripOver(m: Match, bound: boolean, how: string, ringOut = false) {
         onward = REGIONS.find((g) => g.n === to);
         lines.push(`${ahead ? "" : `The roads out of ${esc(t.region.name)} are open.`}${bound ? "" : ` ${esc(foe.name)} ran into the dark. It waits for you at the arena: go back and bind it.`}${slots(j) > had ? ` Your line-up has room for ${slots(j)} now.` : ""}`); }
       else lines.push(`The bog-light lifts. Section ${t.k + 2} of ${SECTIONS} is open.`);
+      // the case is told where its city is, at the first stone: by the lair the city is miles behind you (#8259)
+      const about = caseOf(t.region.n), city = CITIES.get(t.region.n);
+      if (t.k === 0 && about && city && !solved(j, t.region.n)) lines.push(`${esc(about.open)} Ask in ${esc(city.name)}, the town by this stone, or tap it on the map later. The lair stays empty until you know.`);
     }
     // the factions hear of it (src/factions/model.ts HOOKS): a mythic bound or let go, a contract closed, the Book's count
     if (t.kind === "mythic") deed(j, bound ? "mythic-bound" : "mythic-loose");
