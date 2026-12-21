@@ -2298,6 +2298,16 @@ In Mythic Masters, each playable region has a cave mouth on its open ground. Wal
 
 </details>
 
+### Titans: legends too big to fight, that you run from
+
+In Mythic Masters, some legends are too big to fight. A 60 m megalodon hunts off the Pine Barrens coast, a 300 m leviathan off the Pacific Northwest, and a blue ox 90 m tall walks the Great North Woods. The birds go up, the ground shakes, and it comes. Run, or hide in the trees, at a fire, in a town or at a cave mouth. If it gets you, the Book pulls your soul back to your last fire and complains about it. You lose nothing you bound.
+
+<details><summary>More</summary>
+
+`src/world/titans.ts` holds the rules with no drawing: the titans as data, the phases (omen, rise, hunt, leave), and one step of a hunt. The world clock and the region decide when one rises, about one day in three, so a party sees the same one. Each titan is faster than you and much slower to turn. The ox aims each hoof at where you stood when it lifted, a shadow shows where it will land, and its print fills to a pond. Live through one and the Book writes its page. The words are in `content/titans.json`. Agents use `mythicMasters.titans.summon(id)`, `stage(id)`, `skipTo(phase)` and `state()`; a person uses "Summon a titan" in the Cmd+K menu.
+
+</details>
+
 ### Q Builder: one mode at a time, the whole width each
 
 Q Builder has a rail of four modes on the left: Signal (the scope), Circuit (the schematic you click to swap parts), Edit (add, remove or rewire parts, on a card that floats over the schematic so you see what you change; fold it to its title) and PCB (the board from its Gerbers, Print, the kit, and Remake in tscircuit). Pick one and it fills the page beside the rail. The page opens on the mode you used last. On a phone the rail is a row above the panel.

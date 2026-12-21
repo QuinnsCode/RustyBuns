@@ -231,6 +231,9 @@ export const Journey = obj({
   lodges: opt(rec(int(0, 2), 64)),
   /** The cryptids you let go, where and at what level: the wild ones there answer to them (src/released.ts). */
   released: opt(arr(Released, 200, { drop: true })),
+  /** The titans (src/world/titans.ts), by id: times you lived through one (the first writes its page) and times it took
+   * you. Missing until the first. */
+  titans: opt(rec(obj({ lived: int(0, 100_000), taken: int(0, 100_000) }), 16)),
   /** The last thing that happened on the journey, for the Book's recap when you come back (src/next.ts): a bind (its
    * creature and where), a release (its creature, in region n) or a keeper beaten (section k of region n). Missing on a
    * save from before the recap, and until the first. */

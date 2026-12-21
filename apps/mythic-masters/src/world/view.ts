@@ -23,6 +23,8 @@ import { FLORA, flora, grove, scatterFar, scatterFlora, scatterTurf, TREELINE, t
 import { litter as litterOf, scatterLitter } from "./litter.ts";
 import { lifeView, type LifeEvent } from "./life.ts";
 import { trailLifeView } from "./trail-life-view.ts";
+import { titanView, type TitanHooks } from "./titan-view.ts";
+import type { Phase } from "./titans.ts";
 import { DAWN_HOUR, DAY, daylight, hourAt, weather, wind, type Patch as Forage, type Weather } from "./nature.ts";
 import type { Ambient } from "./ambience.ts";
 import { fireSpot, inWalls, ISLE_N, isleLair, islePlaces, LAIR_R, marked, poiById, shelterAt, SHELTER_R, type Shelter } from "./poi.ts";
@@ -147,6 +149,8 @@ export interface WorldHooks {
   lair?(p: Pack): void;
   /** The region's case (src/case-desk.ts): who tells you what, the signs on the trail, the search ring on the map. */
   cases?: CaseHooks;
+  /** The titans (titan-view.ts): whether one may rise now, and what the Book makes of it afterwards. */
+  titans?: TitanHooks;
   /** The Book's one objective (src/next.ts): its line under where you are, and the region (and section) the map's ink line points at. */
   next?(): { line: string; n?: number; k?: number } | null;
 }
@@ -763,6 +767,17 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   // Off the paths something stalks you: `dread` builds to 1 in ten to thirty seconds, the stalker closing in from its
   // den as it does, and at 1 it has you. Back on a path, at a house or by a lit fire, it fades. On a boss night (#4384)
   // the dark rolls down each path and the caps flicker before it: each cap's colour is its light's `glow`.
+  // A titan up near you (titan-view.ts): everything else in the wild has run, so nothing stalks or meets you while it is.
+  const caveDoors = [...CAVES.values()].map((c) => c.door), townDoors = [...TOWNS.values()].map((t) => t.door);
+  const titans = titanView(group, w, document.querySelector<HTMLElement>("#worldHud")!, hooks.titans, () => [...caveDoors, ...townDoors]);
+  let company: readonly Friend[] = [], shared = false;
+  /** A walk alone starts its clock at nought each time, so the real date says whose night it is; a party's clock already agrees. */
+  const DAY0 = Math.floor(Date.now() / 86_400_000);
+  const walkTitans = (dt: number, indoors = false) => {
+    for (const line of titans.update(dt, { me, id: bearer?.id ?? "", region: me.region, t: tod(), day0: shared ? 0 : DAY0, company, log: hooks.places?.log() ?? null, indoors,
+      flush: () => life.flushAll(me),
+      home: (fire) => { if (!fire || !fastTravel(fire)) { sendHome(me); onTrail(); } snap = true; look(); drawWhere(); toastEl.hidden = true; } })) toast(line, 5200);
+  };
   const LAMPS = 700, capMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true }), capOn = new THREE.Color(0xffd49a), capC = new THREE.Color();
   const lamp = [new THREE.InstancedMesh(new THREE.CylinderGeometry(0.04, 0.05, 0.5, 5), new THREE.MeshLambertMaterial({ color: 0x2b2b2b }), LAMPS),
     new THREE.InstancedMesh(new THREE.SphereGeometry(0.13, 6, 4), capMat, LAMPS)] as const;
@@ -860,7 +875,8 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   function darkNow() {
     let d = Infinity;
     for (const { c } of roamers.values()) if (NIGHT.has(c.id)) d = Math.min(d, Math.hypot(c.x - me.x, c.z - me.z));
-    return darkSounds(dark, !!shelter, safeD, dread, d);
+    const s = darkSounds(dark, !!shelter, safeD, dread, d);
+    return { heart: Math.max(s.heart, titans.fear), near: Math.max(s.near, titans.growl) };
   }
 
   const shelterLine = (h: Shelter) => h.id.startsWith("arena:") ? `${icon("shield")} The arena's ring keeps them off. They wait outside it.`
@@ -874,12 +890,12 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     tonight = L.night > 0.15 ? safePaths(me.region, nightOf(tod())) : null;
     safeD = dark && tonight && !shelter ? toSafety(tonight, me.x, me.z, tod()) : 0;
     const was = dread;
-    dread = dark && !peace && !shot ? stalk(dread, dt, safeD) : 0;
+    dread = dark && !peace && !shot && !titans.on ? stalk(dread, dt, safeD) : 0;
     if (!dread) stalkerDen = null;
     stalker = dread > 0 ? stalkerNear(open) : null;
     if (was < 0.15 && dread >= 0.15) toast(`${icon("footprints")} Something is following you. Get back to the lights.`);
     if (dark && !wasDark) {
-      if (hooks.firstNight?.()) {
+      if (!titans.on && hooks.firstNight?.()) {
         const it = stalkerNear(open);
         gary = { b: new Bearer("gary", group, standY, null), t: 0, x: me.x + 2, z: me.z, said: 0, it: it ? creature(it.id).name : "Jersey Devil" };
       } else if (tonight?.boss) toast(`${icon("zap")} The lights are failing tonight. The dark rolls down the paths: when they flicker, run for the next house.`);
@@ -1642,18 +1658,18 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     /** Where you stand and as what, for walking together (src/net/online.ts): the region, metres, facing (0 is +x) and your lead. */
     pose: () => ({ region: me.region, x: me.x, z: me.z, yaw: facing, lead: lead?.id ?? "", follow: followers.slice(1).map((f) => f.c.id) }),
     /** How far off the nearest wild one roams, in metres (Infinity with none): the Book keeps quiet when a fight is close (src/chatter.ts). */
-    foe: () => (nearest ? Math.hypot(nearest.x - me.x, nearest.z - me.z) : Infinity),
+    foe: () => (titans.on ? 0 : nearest ? Math.hypot(nearest.x - me.x, nearest.z - me.z) : Infinity),
     /** Your public id in the room (src/net/online.ts), as your friends' pages know you. */
     seat(id: string) { if (bearer && bearer.id !== id) { bearer.dispose(); bearer = new Bearer(id, group, standY, colour); } },
     /** The colour your ground hums in, one of the 64 (world/hues.ts). */
     hue(n: number) { colour = n; if (bearer) bearer.colour = n; },
     /** Draw the friends in this region where they are now (an empty list clears them); call it once a frame after `update`. */
-    friends: drawFriends,
+    friends(list: readonly Friend[], dt: number) { company = list; drawFriends(list, dt); },
     /** The faction people to mark on the corner map and the big one: a diamond for a quest step, a dot for a post. */
     pins(list: readonly MapPin[]) { pins = list; },
     /** The room's clock in seconds (src/net/party.ts worldClock), before `update`: the wilds circle their dens, the sun and
      *  the weather turn on it, so a party sees one world. */
-    share(t: number) { clock = t; life.share(t); },
+    share(t: number) { clock = t; shared = true; life.share(t); },
     /** A friend flushed a flock or picked a patch (src/net/online.ts). */
     lifeHeard: (e: LifeEvent, at?: number) => life.hear(e, at),
     stirHeard: (id: string, h: number) => trailLife.hear(id, h),
@@ -1718,6 +1734,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       if (toastUntil && tick - ranAt > 250) toastUntil += tick - ranAt;
       ranAt = tick;
       if (isle) { walkIsle(isle, dt, keys, stick, turn); return; }
+      if (inside || down || lodge) walkTitans(dt, true); // what is out there goes on without you
       if (inside) { walkInside(inside, dt, keys, stick, turn); return; }
       if (down) { walkCave(down, dt, keys, stick, turn); return; }
       if (lodge) { walkLodge(lodge, dt, keys, stick, turn); return; }
@@ -1726,7 +1743,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       const { fx: fx0, sx: sx0 } = push(keys, stick);
       // Any move skips the shot of a rising piece; you don't walk blind while it plays.
       if (shot && (fx0 || sx0) && shot.t < shot.end - EASE_CAM) shot.t = shot.end - EASE_CAM;
-      const fx = shot || sailing ? 0 : fx0, sx = shot || sailing ? 0 : sx0;
+      const held = shot || sailing || titans.taken, fx = held ? 0 : fx0, sx = held ? 0 : sx0;
       speed = 0;
       // yaw 0 looks north (-z).
       const mx = Math.sin(yaw) * fx + Math.cos(yaw) * sx, mz = -Math.cos(yaw) * fx + Math.sin(yaw) * sx;
@@ -1796,11 +1813,14 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       if (hooks.life) for (const e of life.drain()) hooks.life(e); // walking together: the party sees the same birds and bushes
       for (const f of trailLife.update(dt, me, open, groundY, shot !== null)) toast(`${icon("footprints")} ${esc(f)}`);
       if (hooks.stir) for (const s of trailLife.drain()) hooks.stir(s.id, s.h);
+      walkTitans(dt);
+      sea.position.y = titans.tide;
+      for (const p of [near, mid, far]) if (p.water) p.water.position.y = titans.tide;
       const caught = dread >= 1 && stalker ? roamers.get(stalker.den)?.c : undefined;
       if (dread >= 1) { dread = 0; stalkerDen = null; }
       const safe = dark && !!tonight && safeD === 0; // on a lit path, at a house or by a fire: nothing touches you
-      const met = caught ?? (!shot && !peace && !safe && meet(me, [...roamers.values()].map((r) => r.c), new Set(calm.keys()), dark && !shelter ? NIGHT_MEET_R : undefined));
-      dreadEl.style.opacity = Math.min(1, dread * 1.6).toFixed(3);
+      const met = caught ?? (!shot && !peace && !safe && !titans.on && meet(me, [...roamers.values()].map((r) => r.c), new Set(calm.keys()), dark && !shelter ? NIGHT_MEET_R : undefined));
+      dreadEl.style.opacity = Math.min(1, Math.max(dread * 1.6, titans.fear * 0.55)).toFixed(3);
       if (met) {
         calm.set(met.den, performance.now() + CALM_MS);
         hooks.met?.(met.den, met.id, met.level);
@@ -1820,6 +1840,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       // A tall phone screen sees less sideways: stand further back, higher (over the line-up behind you) and nearer your shoulder.
       const narrow = Math.sqrt(Math.min(1, camera.aspect)), at = camAt(camV);
       const e = eye ? { ...eye, side: 0 } : { ...at, back: at.back / narrow, up: at.up / narrow, side: at.side * narrow };
+      if (!eye && titans.awe > 0) { e.look = lerp(e.look, 1.5 + e.back * 0.32, titans.awe); e.up = lerp(e.up, 1.5, titans.awe); } // low and tipped back, so the height of it fits
       const rx = Math.cos(yaw) * e.side, rz = Math.sin(yaw) * e.side;
       const cam = new THREE.Vector3(me.x - Math.sin(yaw) * e.back + rx, y + e.up, me.z + Math.cos(yaw) * e.back + rz);
       cam.y = Math.max(cam.y, heightAt(w, cam.x, cam.z) + (eye ? 0.4 : 1.2));
@@ -1835,6 +1856,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       } else {
         camera.position.copy(follow);
         camera.lookAt(followLook);
+        titans.camera(camera, dt, me);
       }
       camera.updateMatrixWorld();
       drawRoad(); drawTag(); nearPorts();
@@ -1854,6 +1876,12 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     },
     /** Back from a fight. Lost: on your last arena's doorstep. */
     afterFight(won: boolean) { if (!won) { sendHome(me); onTrail(); } snap = true; drawTrails(openRegions(beaten)); drawWhere(); drawMap(); },
+    /** A titan is up near you: no scene, talk or arrival cuts in. */
+    get hunted() { return titans.on; },
+    /** The titans (titan-view.ts). `summon(id)` brings one up near you now, whatever the hour: an agent's, the palette's
+     *  and the owner's event button's one door (false with no sea near for a swimmer). `stage(id)` is a spot in its own
+     *  region to meet it from, `skipTo(phase)` hurries it along and `clear()` sends it off. */
+    titans: { summon: (id: string) => !isle && !inside && !down && !lodge && titans.summon(id, me), stage: titans.stage, skipTo: (p: Phase) => titans.skipTo(p), clear: titans.clear, state: titans.state },
     /** A section's keeper was beaten or bound: its gate lifts, the next stone lights. */
     cleared() { drawTrails(openRegions(beaten)); drawWhere(); },
     travel,
@@ -1882,7 +1910,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     /** Turns the camera to look from where you stand toward (x, z): shots of a landmark. */
     face(x: number, z: number) { yaw = Math.atan2(x - me.x, me.z - z); snap = true; },
     trails: () => [...TRAILS.values()].map((t) => ({ n: t.n, stones: t.stones.map((p) => ({ x: +p.x.toFixed(1), z: +p.z.toFixed(1) })) })),
-    reset() { beaten.clear(); save(); seen = newSeen(); saveSeen(); visited.clear(); saveVisited(); arrived.n = 0; toReveal = []; shot = null; calm.clear(); life.reset(); trailLife.reset(); dayOff = 0; travel(1); refresh(); },
+    reset() { beaten.clear(); save(); seen = newSeen(); saveSeen(); visited.clear(); saveVisited(); arrived.n = 0; toReveal = []; shot = null; calm.clear(); life.reset(); trailLife.reset(); titans.clear(); dayOff = 0; travel(1); refresh(); },
     /** Shows or hides one drawn layer, for an agent telling them apart: "near", "mid", "far" (the ground patches), "nearWater", "midWater", "land", "plants", "precip", "clouds", "sky". */
     layer(name: string, on: boolean) {
       const o: Record<string, THREE.Object3D | null> = { relief: relief.mesh, near: near.mesh, mid: mid.mesh, far: far.mesh, nearWater: near.water, midWater: mid.water, land, plants: plants.group, precip, clouds, sky, sea };
