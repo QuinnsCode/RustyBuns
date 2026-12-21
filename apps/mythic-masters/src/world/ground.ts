@@ -318,12 +318,14 @@ export function groundLook(mat: THREE.MeshStandardMaterial, tex: GroundTextures,
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>\n${GLSL_FRAG_DECL}`)
       .replace("#include <map_fragment>", `#include <map_fragment>\n${GLSL_FRAG_MAIN}\n  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15))), gGrey) * gDetail;`)
       .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor * (1.0 - 0.45 * smoothstep(0.4, 1.0, gWet)), 0.06, gPud);")
-      // standing water shows the sky at a slant (the room's reflection is too dim to): the hemisphere light's sky, by Fresnel
+      // standing water shows the sky at a slant, by Fresnel, and not the room three lights things with, whose lamps came up
+      // off it as sheets of white
+      .replace("#include <lights_fragment_end>", "#include <lights_fragment_end>\n  reflectedLight.indirectSpecular *= 1.0 - gPud;")
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
   #if NUM_HEMI_LIGHTS > 0 && !defined(FLAT_SHADED)
   if (gPud > 0.01) {
-    float gF = 0.04 + 0.96 * pow(1.0 - clamp(dot(normalize(vViewPosition), normalize(vNormal)), 0.0, 1.0), 5.0);
-    totalEmissiveRadiance += hemisphereLights[0].skyColor * gF * gPud * 0.22;
+    float gF = 0.1 + 0.9 * pow(1.0 - clamp(dot(normalize(vViewPosition), normalize(vNormal)), 0.0, 1.0), 3.0);
+    totalEmissiveRadiance += hemisphereLights[0].skyColor * gF * gPud * 0.8;
   }
   #endif`)
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
