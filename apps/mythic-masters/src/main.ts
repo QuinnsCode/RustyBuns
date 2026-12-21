@@ -1038,7 +1038,11 @@ const handsLater = (root: Element) => {
   handsOn.observe(root);
   requestAnimationFrame(() => hands(root));
 };
-function hand(ask: string, signed: boolean) { return `<span class="ask">${esc(ask)}</span>${signed ? `<span class="sig">${esc(SIGNATURE)}</span>` : ""}`; }
+function hand(ask: string, signed: boolean) {
+  // a short ask is underlined whole; in a longer note only the sentence that says what to press
+  const said = ask.length <= 120 ? `<span class="ask">${esc(ask)}</span>` : `<span class="ask long">${ask.split(/(?<=[.!?:]) /).map((s) => (/\bpress\b/i.test(s) ? `<span class="do">${esc(s)}</span>` : esc(s))).join(" ")}</span>`;
+  return `${said}${signed ? `<span class="sig">${esc(SIGNATURE)}</span>` : ""}`;
+}
 /** The book's line on a result note, under its heading (src/demand.ts reactionOf). */
 const reaction = (o: Outcome) => { const r = reactionOf(o, journey); return `<p class="demand">${hand(r.ask, r.signed)}</p>`; };
 /** The book's line in the world's toast once a fight is behind you (src/demand.ts worldLineOf), on a scrap of its

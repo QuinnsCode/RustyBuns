@@ -664,7 +664,7 @@ body > .gc-dialog .gc-card button:focus-visible { outline: 2px dashed var(--bloo
  * signed "the Book"; and its one stain, a rust-brown thumbprint somewhere new on every page (src/demand.ts) -------- */
 .paper .demand { font-family: var(--f-hand); font-size: 23px; line-height: 1.15; color: var(--blood); margin: -4px 0 10px; transform: rotate(-1.4deg); text-shadow: 0.4px 0.4px 0 rgba(123, 29, 20, 0.45); }
 .paper .demand:empty { display: none; }
-.paper .demand .ask { text-decoration: underline 1.5px var(--blood); text-underline-offset: 4px; }
+.paper .demand .ask:not(.long), .paper .demand .do { text-decoration: underline 1.5px var(--blood); text-underline-offset: 4px; }
 .paper .demand .sig { display: block; text-align: right; font-size: 20px; color: var(--ink-faded); margin-top: 2px; }
 .paper .demand .sig::before { content: "\2014\00a0"; }
 /* the Settings card is a page of the same book: the Book's margin note under its heading (demand.ts settingsLineOf) */
