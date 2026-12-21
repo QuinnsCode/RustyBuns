@@ -5,8 +5,8 @@ import { useSyncExternalStore } from "react";
 import { check } from "@rustybuns/util/guard";
 import { findPlugins, openPluginEditor, renderPlugin, startPlugin, stopPlugin } from "../actions/plugins.ts";
 import { BOUNCE_SLOT, BlockReply, EditorReply, MAX_PLUGIN_FRAMES, PluginChoices, StartReply, type ParamChange, type PluginChoice, type PluginEvent, type PluginParam, type TrackPlugin } from "../plugin-track.ts";
-import { bounceAmp } from "../amp/insert.ts";
-import { pageStack } from "../stack.ts";
+import { bounceRig } from "../amp/insert.ts";
+import { pageStack } from "../amp/stack-rig.ts";
 import { insertedTracks, pluginScore } from "../engine/offline.ts";
 import type { Project } from "../project.ts";
 import type { FromWorklet, ToWorklet } from "../engine/messages.ts";
@@ -89,11 +89,12 @@ async function throughStack(p: Project, t: number, pcm: Float32Array, sampleRate
   const track = p.tracks[t];
   for (const d of track ? pageStack(track) : []) {
     if (!d.on) continue;
-    if (d.kind === "amp") { out = bounceAmp(d.amp, out ?? pcm, sampleRate); continue; }
+    if (d.kind === "rig") { out = bounceRig(d.settings, out ?? pcm, sampleRate); continue; }
+    const { plugin } = d.device;
     try {
       if (!fx) throw new Error("a web effect plays in FM DAW's own page");
-      out = await fx.bounceEffect(d.plugin, out ?? pcm, sampleRate, frames);
-    } catch (e) { missed.push(`${d.plugin.name} (${why(e)})`); }
+      out = await fx.bounceEffect(plugin, out ?? pcm, sampleRate, frames);
+    } catch (e) { missed.push(`${plugin.name} (${why(e)})`); }
   }
   return out;
 }

@@ -25,7 +25,7 @@ const FIRST: Record<PathId, { ready: string; back: string }> = {
   event: { ready: "!!window.qrooms && !!document.getElementById('event-open')", back: ".qs-pm-green" },
   instruments: { ready: "!!window.qdecks && qdecks.start().library.length >= 2", back: ".qs-pm-green" },
   planner: { ready: "!!window.qrooms && !!qrooms.state()", back: ".qs-pm-green" },
-  amps: { ready: "!!window.qamp && !!qamp.state().amp", back: ".qs-pm-green" },
+  amps: { ready: "!!window.fmdaw && !!document.querySelector('.stack[aria-label^=\"Stack on\"]')", back: ".qs-pm-green" },
   speakers: { ready: "!!window.qspeakers", back: ".qs-pm-green" },
   builder: { ready: "!!window.qbuilder && !!qbuilder.state().probe", back: ".qs-pm-green" },
 };
@@ -55,7 +55,7 @@ test.skipIf(!hasChrome)("each card opens on its first step and leads back", asyn
       await load(chrome.cdp, tab, `${vite.url}${DOOR.slice(1)}`, 0);
       await until(tab, "!!window.qdoor");
       await tab.eval(`qdoor.open(${JSON.stringify(p.id)})`);
-      await until(tab, `location.pathname + location.hash === ${JSON.stringify(p.href)}`);
+      await until(tab, `location.pathname + location.search + location.hash === ${JSON.stringify(p.href)}`);
       await until(tab, FIRST[p.id].ready);
       // the way back is on the page, and it goes home
       await until(tab, `!!document.querySelector(${JSON.stringify(FIRST[p.id].back)})`);

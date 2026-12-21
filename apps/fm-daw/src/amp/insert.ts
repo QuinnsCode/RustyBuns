@@ -2,8 +2,7 @@
 // Shape), its take, and the guitar coming in live when the track is armed and Monitor is on, through one of Q Amp's heads (src/amp/live.ts builds and turns it),
 // out to both sides at line level through the amp's own limiter. The bounce plays it the same way.
 import { applySettings, limit, type Live } from "./live.ts";
-import { guitarSettings } from "../guitar.ts";
-import type { TrackAmp } from "./track-amp.ts";
+import type { AmpSettings } from "./messages.ts";
 import type { TakeDeck } from "../take.ts";
 import { TRACKS } from "../engine/params.ts";
 
@@ -17,14 +16,17 @@ export interface RemoteIn { has(track: number): boolean; add(track: number, dry:
 
 export class AmpInserts {
   private live: (Live | null)[];
+  /** Tracks whose rig is a pedalboard alone: as loud out as in. */
+  private unity: boolean[] = [];
   private dry = new Float32Array(256);
   private wet = new Float32Array(256);
   constructor(tracks: number, private sampleRate: number) { this.live = Array.from({ length: tracks }, () => null); }
 
-  /** A track's amp, or null to take it out. Knobs turn the rig in place; a new head builds a new one. */
-  set(track: number, amp: TrackAmp | null) {
+  /** The front of a track's stack (stack-rig.ts), or null to take it out. Knobs turn the rig in place; a new head or pedal builds a new one. */
+  set(track: number, amp: AmpSettings | null) {
     if (track < 0 || track >= this.live.length) return;
-    this.live[track] = amp ? applySettings(guitarSettings(amp), this.live[track], this.sampleRate) : null;
+    this.live[track] = amp ? applySettings(amp, this.live[track], this.sampleRate) : null;
+    this.unity[track] = !!amp?.unity;
   }
 
   has(track: number) { return !!this.live[track]; }
@@ -59,7 +61,7 @@ export class AmpInserts {
       // the sidechain where the engine ducks the synth: into the amp (the synth's tap is ducked already)
       const g = duck?.(t);
       if (g) for (let f = 0; f < frames; f++) dry[f] *= g[f];
-      if (voice && synth) for (let f = 0; f < frames; f++) dry[f] += synth[f * n + t] * (l ? 1 : Math.SQRT1_2);   // the tap is (L+R)/√2, as an amp hears it; without one (L+R)/2, so a centred track comes back as loud
+      if (voice && synth) for (let f = 0; f < frames; f++) dry[f] += synth[f * n + t] * (l && !this.unity[t] ? 1 : Math.SQRT1_2);   // the tap is (L+R)/√2, as an amp hears it; without one (L+R)/2, so a centred track comes back as loud
       if (l) l.rig.process(dry, wet, frames);
       if (sent) for (let f = 0; f < frames; f++) sent[f] = l ? limit(wet[f] / l.scale) : dry[f];
       else if (l) for (let f = 0; f < frames; f++) {
@@ -70,9 +72,9 @@ export class AmpInserts {
   }
 }
 
-/** `pcm` (interleaved stereo) through a fresh amp, for a bounce: heard as one, played to both sides, as the page's amp node does it. */
-export function bounceAmp(amp: TrackAmp, pcm: Float32Array, sampleRate: number): Float32Array {
-  const l = applySettings(guitarSettings(amp), null, sampleRate), n = pcm.length >> 1, out = new Float32Array(pcm.length);
+/** `pcm` (interleaved stereo) through a fresh rig, for a bounce: heard as one, played to both sides, as the page's amp node does it. */
+export function bounceRig(settings: AmpSettings, pcm: Float32Array, sampleRate: number): Float32Array {
+  const l = applySettings(settings, null, sampleRate), n = pcm.length >> 1, out = new Float32Array(pcm.length);
   const dry = new Float32Array(128), wet = new Float32Array(128);
   for (let at = 0; at < n; at += 128) {
     const k = Math.min(128, n - at);

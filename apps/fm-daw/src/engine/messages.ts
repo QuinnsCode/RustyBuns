@@ -2,14 +2,13 @@
 import type { Lane, Note } from "../project.ts";
 import type { RecordedMove } from "./sequencer.ts";
 import type { EqDoc, EqListen } from "./eq.ts";
-import type { TrackAmp } from "../amp/track-amp.ts";
 import type { PluginEvent } from "../plugin-track.ts";
 import type { Channel, ShapeAt } from "../desk.ts";
 import type { AmpSettings } from "../amp/messages.ts";
 import type { DeckClip } from "../take.ts";
 
 export type ToWorklet =
-  | { t: "load"; params: number[]; notes: Note[][]; auto: Lane[][]; bpm: number; swing: number; loopBeats: number; audible: boolean[]; space: number; squash: number; warmth: number; eq: EqDoc; eqAuto: Lane[]; trackEq: EqDoc[]; eqLinear: boolean; amps: (TrackAmp | null)[]; plugins: boolean[]; voiceless: boolean[] }
+  | { t: "load"; params: number[]; notes: Note[][]; auto: Lane[][]; bpm: number; swing: number; loopBeats: number; audible: boolean[]; space: number; squash: number; warmth: number; eq: EqDoc; eqAuto: Lane[]; trackEq: EqDoc[]; eqLinear: boolean; amps: (AmpSettings | null)[]; plugins: boolean[]; voiceless: boolean[] }
   | { t: "param"; track: number; i: number; v: number }
   | { t: "notes"; track: number; notes: Note[] }
   | { t: "auto"; track: number; lanes: Lane[] }
@@ -30,7 +29,7 @@ export type ToWorklet =
   /** A track's Shape, its EQ insert before the sum (not automated). */
   | { t: "trackEq"; track: number; bands: EqDoc }
   /** A track's Amp insert (src/amp/insert.ts), or null for none. */
-  | { t: "amp"; track: number; amp: TrackAmp | null }
+  | { t: "amp"; track: number; amp: AmpSettings | null }
   /** A hosted plugin plays this track (src/engine/plugin-route.ts), or its FM voice again. */
   | { t: "plugin"; track: number; on: boolean }
   /**

@@ -4,12 +4,13 @@
 // the circuits (a test keeps these lists the same as theirs); src/guitar.ts builds the settings from it.
 import { arr, int, num, obj, oneOf, opt, type Of } from "@rustybuns/util/guard";
 import { AMP_IDS } from "./track-amp.ts";
+import { BOARD_CABS } from "./cabs.ts";
+
+export { BOARD_CABS };
 
 /** PEDALS (src/circuit/amps.ts), by id. */
 export const PEDAL_IDS = ["drive", "fuzz", "dist", "phase", "vibe", "trem", "wah", "autowah", "comp", "octave", "germ", "boost", "ring", "sustain", "grit", "echo"] as const;
 export type PedalId = (typeof PEDAL_IDS)[number];
-/** CAB_IDS (@rustybuns/gear/circuit cab.ts). */
-export const BOARD_CABS = ["1x12", "2x12", "4x12"] as const;
 /** Pedals a board holds: each is a circuit solved at the oversampled rate, and six is what a laptop keeps up with. */
 export const MAX_BOARD = 6;
 /** How much of the loop's pedal goes round again. */

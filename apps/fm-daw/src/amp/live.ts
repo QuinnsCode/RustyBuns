@@ -99,7 +99,7 @@ export function applySettings(s: AmpSettings, live: Live | null, sampleRate: num
 
 /** The whole rig these settings make, what decides whether a change needs a new chain, and its volts for full scale. */
 export function rigSpec(s: AmpSettings): { spec: RigSpec; shape: string; scale: number; where?: ChainAt } {
-  if (s.chain) { const c = chainSpec(s, s.chain); return { spec: c.spec, shape: `chain|${c.order}`, scale: s.direct ? LINE_SCALE : FULL_SCALE, where: c.where }; }
+  if (s.chain) { const c = chainSpec(s, s.chain); return { spec: c.spec, shape: `chain|${c.order}`, scale: s.direct ? (s.unity ? c.spec.inputVolts : LINE_SCALE) : FULL_SCALE, where: c.where }; }
   const amp = AMPS.find((a) => a.id === s.amp) ?? AMPS[0];
   const bench = s.bench;
   const def: PedalDef | undefined = s.pedal === "bench" && bench ? { id: "bench", name: "Bench", blurb: "", net: () => bench } : PEDALS.find((p) => p.id === s.pedal);

@@ -1,22 +1,24 @@
-// A track's stack (src/stack.ts), left to right as the sound goes: QAmps and web plugins, as many as you like, before
-// or after each other. A + sits in every gap. Each device can be passed by, moved, opened and taken off; the one that's
-// open shows its knobs underneath. The machine meter says how hard this computer is working and never refuses one more.
+// A track's stack (src/stack.ts), left to right as the sound goes: QPedals, QAmps and web plugins, as many as you like,
+// before or after each other. A + sits in every gap. Each device can be passed by, moved, opened and taken off: a
+// pedalboard and an amp open a window of their own, a web plugin shows its knobs underneath. The machine meter says how hard this computer is working and never refuses one more.
 // With the input on this track, Monitor plays the guitar through the stack live; it starts off, so a hot input never
 // reaches the speakers until you ask, and the round trip says how late you'll hear yourself.
 import { Fragment, useEffect, useState, type CSSProperties } from "react";
 import { check } from "@rustybuns/util/guard";
 import { AMPS } from "../circuit/amps.ts";
-import { AMP_KNOBS, TREM_KNOBS, TrackAmp } from "../amp/track-amp.ts";
+import { BOARD_W, boardH, newBoard, route, type Board } from "../amp/pedals.ts";
+import { TrackAmp } from "../amp/track-amp.ts";
 import { withValue, type PluginChoice } from "../plugin-track.ts";
 import type { TrackDoc } from "../project.ts";
-import type { StackDevice } from "../stack.ts";
+import type { AmpDevice, PedalsDevice, StackDevice } from "../stack.ts";
+import { AmpArt, AmpEditor, headOf } from "./AmpWindow.tsx";
+import { DeviceWindow } from "./DeviceWindow.tsx";
 import { Glyph, type Glyphs } from "./Panel.tsx";
+import { BoardArt, PedalsEditor } from "./PedalsWindow.tsx";
 import { PluginSlider, WebLink } from "./PluginPanel.tsx";
+import { saveSetup, useSetups, type Setup } from "./setups.ts";
 import type { DeviceShown } from "./stack-pump.ts";
 
-const LABEL: Record<(typeof AMP_KNOBS)[number] | (typeof TREM_KNOBS)[number], string> = {
-  gain: "Gain", bass: "Bass", mid: "Mid", treble: "Treble", master: "Master", rate: "Rate", depth: "Depth",
-};
 // Lucide (ISC): plus, power, chevrons, x
 const ICON = {
   plus: { d: ["M5 12h14", "M12 5v14"] }, power: { d: ["M12 2v10", "M18.4 6.6a9 9 0 1 1-12.77.04"] },
@@ -32,8 +34,16 @@ export function freshAmp(id: string): TrackAmp | null {
   return head ? check(TrackAmp, { amp: head.id, ...head.knobs }) : null;
 }
 const newId = () => crypto.randomUUID().slice(0, 8);
-const headOf = (id: string) => AMPS.find((a) => a.id === id);
-const titleOf = (d: StackDevice) => (d.kind === "amp" ? "QAmps" : d.plugin.name);
+const titleOf = (d: StackDevice) => (d.kind === "amp" ? "QAmps" : d.kind === "pedals" ? "QPedals" : d.plugin.name);
+const freshPedals = (board: Board = newBoard("Pedalboard", ["drive"], newId)): PedalsDevice => ({ id: newId(), on: true, kind: "pedals", board });
+/** A saved setup as a new device: ids of its own, so it can go on twice. */
+const fromSetup = ({ device: d }: Setup): StackDevice => ({ ...d, id: newId(), ...(d.kind === "amp" && d.inside ? { inside: d.inside.map((b) => ({ ...b, id: newId() })) } : {}) });
+/** A setup to start from: a pedalboard into an amp with an echo in its loop. */
+function starter(): StackDevice[] {
+  const amp = freshAmp("lead");
+  return [freshPedals(newBoard("Dirt", ["comp", "drive", "phase"], newId)), ...(amp ? [{ id: newId(), on: true, kind: "amp" as const, amp, inside: [freshPedals(newBoard("Echoes", ["tape", "spring"], newId))] }] : [])];
+}
+const pedalCount = (b: Board) => `${b.pedals.length} ${b.pedals.length === 1 ? "pedal" : "pedals"}`;
 
 /** Where a device sits against the stack's first amp, as a guitarist says it. */
 function placeOf(stack: readonly StackDevice[], i: number): string {
@@ -47,22 +57,29 @@ export interface StackActs {
   remove(id: string): void;
   trust(id: string): void;
   editor(id: string, title: string): Promise<string | null>;
+  undo(): void;
 }
 
 /** The + in a gap: what can go there. */
 function Add(props: { at: number; effects: PluginChoice[]; onAdd(d: StackDevice, at: number): void; onLink(at: number): void }) {
+  const setups = useSetups();
   return (
     <label className="stack-add" title="Add a device here">
       <Glyph {...ICON.plus} />
       <select value="" aria-label={`Add a device at place ${props.at + 1}`} onChange={(e) => {
         const [kind, id = ""] = e.currentTarget.value.split("|");
         if (kind === "link") return props.onLink(props.at);
+        const setup = kind === "saved" ? setups[Number(id)] : undefined;
+        if (kind === "pedals") return props.onAdd(freshPedals(), props.at);
+        if (setup) return props.onAdd(fromSetup(setup), props.at);
         const amp = kind === "amp" ? freshAmp(id) : null, fx = kind === "web" ? props.effects.find((c) => c.path === id) : undefined;
         if (amp) props.onAdd({ id: newId(), on: true, kind: "amp", amp }, props.at);
         else if (fx) props.onAdd({ id: newId(), on: true, kind: "web", plugin: { path: fx.path, index: fx.index, name: fx.name, web: true, values: [] } }, props.at);
       }}>
         <option value="" disabled>Add a device…</option>
+        <optgroup label="QPedals"><option value="pedals">New pedalboard</option></optgroup>
         <optgroup label="QAmps">{AMPS.map((a) => <option key={a.id} value={`amp|${a.id}`}>{a.name}</option>)}</optgroup>
+        {setups.length > 0 && <optgroup label="Saved">{setups.map((x, i) => <option key={`${x.device.kind}:${x.name}`} value={`saved|${i}`}>{x.name}</option>)}</optgroup>}
         <optgroup label="Web plugins">
           {props.effects.map((c) => <option key={c.path} value={`web|${c.path}`}>{c.name}</option>)}
           <option value="link">From a link…</option>
@@ -87,6 +104,8 @@ export function StackPanel(props: {
 }) {
   const { track, acts } = props, stack = track.stack ?? [];
   const [open, setOpen] = useState<string | null>(null);
+  /** The board or amp whose window is open; `inside`: a board in that amp's loop. */
+  const [win, setWin] = useState<{ id: string; inside?: string } | null>(null);
   const [linkAt, setLinkAt] = useState<number | null>(null);
   const [effects, setEffects] = useState<PluginChoice[]>([]);
   const [note, setNote] = useState<string | null>(null);
@@ -96,7 +115,7 @@ export function StackPanel(props: {
 
   const desktop = !!track.plugin && !track.plugin.web;
   const shut = stack.find((d) => d.id === open) ?? null;
-  const add = (d: StackDevice, at: number) => { acts.device(d, { at }); setOpen(d.id); setLinkAt(null); setNote(null); };
+  const add = (d: StackDevice, at: number) => { acts.device(d, { at }); if (d.kind === "web") setOpen(d.id); else setWin({ id: d.id }); setLinkAt(null); setNote(null); };
   const gap = (at: number) => <Add at={at} effects={effects} onAdd={add} onLink={setLinkAt} />;
   const pct = meter ? Math.round(meter.load * 100) : null;
   return (
@@ -127,13 +146,18 @@ export function StackPanel(props: {
         {gap(0)}
         {stack.map((d, i) => {
           const s = props.shown(d.id), name = titleOf(d), place = placeOf(stack, i);
-          const state = !d.on ? "Off" : s?.site ? "Needs your yes" : s?.error ? "Stopped" : s?.starting ? "Starting…" : d.kind === "amp" ? headOf(d.amp.amp)?.name ?? "" : "On";
+          const state = !d.on ? "Off" : d.kind === "pedals" && !route(d.board).through ? "Not cabled through" : s?.site ? "Needs your yes" : s?.error ? "Stopped" : s?.starting ? "Starting…" : d.kind === "amp" ? `${headOf(d.amp.amp)?.name ?? ""}, ${d.amp.cab}` : d.kind === "pedals" ? `${d.board.name}, ${pedalCount(d.board)}` : "On";
+          const own = d.kind !== "web";
           return (
             <Fragment key={d.id}>
               <article role="listitem" className={`stack-card${d.on ? "" : " off"}${d.id === open ? " open" : ""}${s?.error ? " bad" : ""}`} data-device={d.id}>
-                <button className="stack-name" aria-expanded={d.id === open} title={d.id === open ? "Hide its knobs" : "Show its knobs"} onClick={() => { setOpen(d.id === open ? null : d.id); setNote(null); }}>
+                <button className="stack-name" {...(own ? { "aria-haspopup": "dialog", title: `Open ${name}` } : { "aria-expanded": d.id === open, title: d.id === open ? "Hide its knobs" : "Show its knobs" })}
+                  onClick={() => { if (own) setWin({ id: d.id }); else setOpen(d.id === open ? null : d.id); setNote(null); }}>
                   <strong>{name}</strong>{place && <em>{place}</em>}
                   <span>{state}</span>
+                  {d.kind === "pedals" && <svg className="stack-art" viewBox={`0 0 ${BOARD_W} ${boardH(d.board)}`} aria-hidden="true"><BoardArt board={d.board} /></svg>}
+                  {d.kind === "amp" && <svg className="stack-art" viewBox="370 50 460 492" aria-hidden="true"><AmpArt amp={d.amp} /></svg>}
+                  {d.kind === "amp" && !!d.inside?.length && <span>{d.inside.map((b) => b.board.name).join(", ")} inside</span>}
                 </button>
                 <div className="stack-tools">
                   <button aria-pressed={d.on} className={d.on ? "on" : ""} aria-label={`${name} on`} title={d.on ? "On. Press to pass the sound by it" : "Off: the sound passes it by"} onClick={() => acts.device({ ...d, on: !d.on })}><Glyph {...ICON.power} /></button>
@@ -150,39 +174,64 @@ export function StackPanel(props: {
       </div>
 
       {linkAt !== null && <WebLink onCancel={() => setLinkAt(null)} onLink={(plugin) => add({ id: newId(), on: true, kind: "web", plugin }, linkAt)} />}
-      {stack.length === 0 && linkAt === null && <p className="dim">Nothing on this track yet. Press + to add an amp or an effect, as many as you want, in any order.</p>}
-      {shut && <Knobs key={shut.id} d={shut} shown={props.shown(shut.id)} acts={acts} title={`${track.name} · ${titleOf(shut)}`} note={note} onNote={setNote} />}
+      {stack.length === 0 && linkAt === null && <p className="dim">Nothing on this track yet. Press + to add pedals, an amp or an effect, as many as you want, in any order.{" "}
+        <button className="ghost" onClick={() => { for (const d of starter()) acts.device(d, { group: "starter" }); }}>Add a pedalboard and an amp</button></p>}
+      {shut?.kind === "web" && <Knobs key={shut.id} d={shut} shown={props.shown(shut.id)} acts={acts} title={`${track.name} · ${titleOf(shut)}`} note={note} onNote={setNote} />}
+      <OpenDevice stack={stack} win={win} onWin={setWin} acts={acts} on={track.name} />
     </section>
   );
 }
 
-/** The open device's knobs, and how it's doing. */
-function Knobs(props: { d: StackDevice; shown: DeviceShown | undefined; acts: StackActs; title: string; note: string | null; onNote(s: string | null): void }) {
-  const { d, shown: s, acts } = props;
-  if (d.kind === "amp") {
-    const head = headOf(d.amp.amp), knobs = [...AMP_KNOBS, ...(head?.trem ? TREM_KNOBS : [])];
-    return (
-      <div className="stack-knobs">
-        <label className="field inline"><span className="silk">Head</span>
-          <select value={d.amp.amp} aria-label="Amp head" onChange={(e) => { const amp = check(TrackAmp, { ...d.amp, amp: e.currentTarget.value }); if (amp) acts.device({ ...d, amp }); }}>
-            {AMPS.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-          </select>
-        </label>
-        {s?.error && <p className="note-bar" role="alert">{s.error}. The sound passes it by.</p>}
-        <p className="dim">{head?.blurb}</p>
-        <div className="faders">
-          {knobs.map((k) => (
-            <label key={k} className="fader">
-              <span className="silk">{LABEL[k]}</span>
-              <input type="range" min={0} max={100} value={Math.round(d.amp[k] * 10)} aria-label={LABEL[k]}
-                onChange={(e) => acts.device({ ...d, amp: { ...d.amp, [k]: Number(e.currentTarget.value) / 10 } }, { group: `${d.id}:${k}` })} />
-              <output>{d.amp[k].toFixed(1)}</output>
-            </label>
-          ))}
+/** The window of the pedalboard or amp that's open, if it's still there. A board inside an amp opens over it, and shuts back to it. */
+function OpenDevice(props: { stack: readonly StackDevice[]; win: { id: string; inside?: string } | null; onWin(w: { id: string; inside?: string } | null): void; acts: StackActs; on: string }) {
+  const { win, onWin, acts } = props, d = props.stack.find((x) => x.id === win?.id);
+  if (!win || !d || d.kind === "web") return null;
+  const board = (b: PedalsDevice, where: string, put: (b: PedalsDevice, group?: string) => void, close: () => void) => (
+    <DeviceWindow key={b.id} title="QPedals" name={b.board.name} where={where} onName={(name) => put({ ...b, board: { ...b.board, name } })}
+      onSave={(name) => saveSetup(name, { ...b, board: { ...b.board, name } })} onUndo={acts.undo} onClose={close}>
+      <PedalsEditor board={b.board} onBoard={(next, group) => put({ ...b, board: next }, group)} />
+    </DeviceWindow>
+  );
+  const send = (x: StackDevice, group?: string) => acts.device(x, group ? { group: `${x.id}:${group}` } : {});
+  if (d.kind === "pedals") return board(d, `on ${props.on}`, send, () => onWin(null));
+  const inner = d.inside ?? [], within = (list: PedalsDevice[], group?: string) => send({ ...d, inside: list }, group);
+  const deep = inner.find((b) => b.id === win.inside);
+  if (deep) return board(deep, `inside QAmps on ${props.on}`, (b, group) => within(inner.map((x) => (x.id === b.id ? b : x)), group && `${b.id}:${group}`), () => onWin({ id: d.id }));
+  return <AmpOpen d={d} on={props.on} send={send} undo={acts.undo} within={within} onWin={onWin} />;
+}
+
+function AmpOpen(props: { d: AmpDevice; on: string; send(d: StackDevice, group?: string): void; undo(): void; within(list: PedalsDevice[]): void; onWin(w: { id: string; inside?: string } | null): void }) {
+  const { d } = props, inner = d.inside ?? [], setups = useSetups();
+  const add = (b: PedalsDevice) => { props.within([...inner, b]); props.onWin({ id: d.id, inside: b.id }); };
+  return (
+    <DeviceWindow key={d.id} title="QAmps" name={headOf(d.amp.amp)?.name ?? "QAmps"} where={`on ${props.on}`} onSave={(name) => saveSetup(name, d)} onUndo={props.undo} onClose={() => props.onWin(null)}>
+      <AmpEditor d={d} onAmp={(amp, group) => props.send({ ...d, amp }, group)}>
+        {inner.map((b, i) => (
+          <div key={b.id} className={b.on ? "q-inner" : "q-inner off"} data-inner={b.id}>
+            <button className="stack-name" title="Open this pedalboard" onClick={() => props.onWin({ id: d.id, inside: b.id })}>
+              <strong>{b.board.name}</strong><span>{!b.on ? "Off" : route(b.board).through ? pedalCount(b.board) : "Not cabled through"}</span>
+              <svg className="stack-art" viewBox={`0 0 ${BOARD_W} ${boardH(b.board)}`} aria-hidden="true"><BoardArt board={b.board} /></svg>
+            </button>
+            <div className="stack-tools">
+              <button aria-pressed={b.on} className={b.on ? "on" : ""} aria-label={`${b.board.name} on`} onClick={() => props.within(inner.map((x) => (x.id === b.id ? { ...b, on: !b.on } : x)))}><Glyph {...ICON.power} /></button>
+              <button disabled={i === 0} aria-label={`Move ${b.board.name} earlier`} onClick={() => props.within(inner.flatMap((x, k) => (k === i - 1 ? [b, x] : x.id === b.id ? [] : [x])))}><Glyph {...ICON.left} /></button>
+              <button disabled={i === inner.length - 1} aria-label={`Move ${b.board.name} later`} onClick={() => props.within(inner.flatMap((x, k) => (k === i + 1 ? [x, b] : x.id === b.id ? [] : [x])))}><Glyph {...ICON.right} /></button>
+              <button aria-label={`Take ${b.board.name} out`} onClick={() => props.within(inner.filter((x) => x.id !== b.id))}><Glyph {...ICON.x} /></button>
+            </div>
+          </div>
+        ))}
+        <div className="q-case">
+          <button className="ghost" data-add-inside="" onClick={() => add(freshPedals(newBoard("Echoes", ["tape"], newId)))}>Add a pedalboard inside</button>
+          {setups.flatMap((x) => (x.device.kind === "pedals" ? [<button key={x.name} className="ghost" onClick={() => { const b = fromSetup(x); if (b.kind === "pedals") add(b); }}>{x.name}</button>] : []))}
         </div>
-      </div>
-    );
-  }
+      </AmpEditor>
+    </DeviceWindow>
+  );
+}
+
+/** A web plugin's knobs, and how it's doing. */
+function Knobs(props: { d: Extract<StackDevice, { kind: "web" }>; shown: DeviceShown | undefined; acts: StackActs; title: string; note: string | null; onNote(s: string | null): void }) {
+  const { d, shown: s, acts } = props;
   const { name } = d.plugin;
   return (
     <div className="stack-knobs">

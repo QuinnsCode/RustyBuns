@@ -33,7 +33,8 @@ import { withValue, type TrackPlugin } from "../plugin-track.ts";
 import { pageRack, type PageAudio } from "./wam.ts";
 import { pageStacks, useStacks, type StackPump } from "./stack-pump.ts";
 import { StackPanel, type StackActs } from "./StackPanel.tsx";
-import { frontAmp, type StackDevice } from "../stack.ts";
+import type { StackDevice } from "../stack.ts";
+import { frontRig, segments } from "../amp/stack-rig.ts";
 import ampWorkletUrl from "../amp/worklet.ts?worker&url";
 import { loadMine, loadSoloTakes, saveMine, saveSoloTakes } from "./mine.ts";
 import { lastTick, pushEqPlayed, pushTick, useTick } from "./store.ts";
@@ -140,7 +141,7 @@ function opMsg(op: Op, next: Project): ToWorklet {
     case "eqAuto": return { t: "eq", bands: next.eq, lanes: next.eqAuto ?? [] };
     case "eqPhase": return { t: "eqPhase", linear: !!next.eqLinear };
     // the devices after an amp at the front are the page's (src/ui/stack-pump.ts), which tells the worklet once they run
-    case "device": case "undevice": return { t: "amp", track: op.track, amp: frontAmp(next.tracks[op.track]) };
+    case "device": case "undevice": return { t: "amp", track: op.track, amp: frontRig(next.tracks[op.track]) };
     // what plays a track decides where its front amp runs too (src/stack.ts), so all of it goes when it has a stack
     case "plugin": return next.tracks[op.track].stack ? loadMsg(next) : { t: "plugin", track: op.track, on: !!next.tracks[op.track].plugin };
     case "voiceless": return { t: "voiceless", mask: voiceless(next) };
@@ -241,7 +242,8 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
   const midiOut = useRef<MidiOut | null>(null);
   const [outPorts, setOutPorts] = useState<{ ports: string[]; picked: string | null }>({ ports: [], picked: null });
   const [netStatus, setNetStatus] = useState<NetStatus>({ state: "connecting", peers: 0 });
-  const [dev, setDev] = useState<Device>("perform");
+  // ?stack=1 (the front door's QPedals & QAmps) opens on the Stack
+  const [dev, setDev] = useState<Device>(() => (new URLSearchParams(location.search).has("stack") ? "amp" : "perform"));
   const [pop, setPop] = useState<PopId | null>(null);
   /** Which Shape the tab shows: "master", or a channel on the desk by id (`track-1`, `player-<who>`, `aux-1`). */
   const [shapeOn, setShapeOn] = useState("master");
@@ -313,6 +315,7 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
   // the panel under the grid: how it shows and whether it is open are the person's (their profile, src/profile.ts)
   const panel = chat.me.panel;
   const setPanel = (p: PanelLayout) => chat.update({ ...chat.me, panel: p });
+  useEffect(() => { if (dev === "amp" && !panel.open) setPanel({ ...panel, open: true }); }, []);   // opened by ?stack=1: a panel shut last time opens on it
   const view: DeskView = panel.open && isView(dev) ? dev : "pattern";
   // a pop-up closes on a press anywhere else on the page (its own icon toggles it)
   useEffect(() => {
@@ -635,7 +638,7 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
         quick: quickRef.current, bars: proj.current.bars, song: proj.current.song ?? null, bpm: proj.current.bpm, recording: live.current.recording, armed: armedRef.current, perfArmed: live.current.perfArmed,
         tracks: proj.current.tracks.map((tr, i) => {
           const shown = (p: TrackPlugin, s: PluginShown | undefined) => ({ name: p.name, path: p.path, web: !!p.web, starting: s?.starting ?? true, error: s?.error ?? null, site: s?.site ?? null, sliders: (s?.params ?? []).map((q) => ({ name: q.name, value: q.value })) });
-          return { name: tr.name, mute: tr.mute, level: tr.params[P.GAIN], notes: tr.notes.length, moves: (tr.auto ?? []).map((l) => ({ i: l.i, pts: l.pts.length })),take: clipsOf(tr)[0] ? { beat: clipsOf(tr)[0].beat, seconds: clipsOf(tr)[0].frames / TAKE_RATE } : null, clips: clipsOf(tr), plays: tr.voiceless ? "none" : tr.plugin ? shown(tr.plugin, pump.current?.state.get(i)) : "fm", stack: (tr.stack ?? []).map((d) => ({ id: d.id, on: d.on, name: d.kind === "amp" ? d.amp.amp : d.plugin.name, kind: d.kind, starting: stacks.current?.of(i, d.id)?.starting ?? false, error: stacks.current?.of(i, d.id)?.error ?? null, sliders: (stacks.current?.of(i, d.id)?.params ?? []).map((q) => ({ name: q.name, value: q.value })) })), joined: stacks.current?.joined(i) ?? [] };
+          return { name: tr.name, mute: tr.mute, level: tr.params[P.GAIN], notes: tr.notes.length, moves: (tr.auto ?? []).map((l) => ({ i: l.i, pts: l.pts.length })),take: clipsOf(tr)[0] ? { beat: clipsOf(tr)[0].beat, seconds: clipsOf(tr)[0].frames / TAKE_RATE } : null, clips: clipsOf(tr), plays: tr.voiceless ? "none" : tr.plugin ? shown(tr.plugin, pump.current?.state.get(i)) : "fm", stack: (tr.stack ?? []).map((d) => ({ id: d.id, on: d.on, name: d.kind === "amp" ? d.amp.amp : d.kind === "pedals" ? d.board.name : d.plugin.name, kind: d.kind, starting: stacks.current?.of(i, d.id)?.starting ?? false, error: stacks.current?.of(i, d.id)?.error ?? null, sliders: (stacks.current?.of(i, d.id)?.params ?? []).map((q) => ({ name: q.name, value: q.value })) })), joined: stacks.current?.joined(i) ?? [] };
         }),
       }),
       start: startAudio,
@@ -645,6 +648,8 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
       view: (from: number, span: number) => changeView(() => ({ from, span })),
       plays: (track: number, plugin: TrackPlugin | null) => commit({ t: "plugin", track, plugin }),
       // a device onto a track's stack (or as it now is, by its id), at a place; null takes the one with that id off
+      /** What a track's stack plays: the rigs' pedals and amps in order, " | " between what plays apart. */
+      rig: (track: number) => { const t = proj.current.tracks[track]; return t ? segments(t).filter((x) => x.on).map((x) => (x.kind === "web" ? x.device.plugin.name : (x.settings.chain ?? [{ amp: true }]).map((c) => ("pedal" in c ? c.pedal : "machine" in c ? c.machine.kind : "amp")).join(" "))).join(" | ") : ""; },
       device: (track: number, device: StackDevice, at?: number) => commit({ t: "device", track, device, ...(at === undefined ? {} : { at }) }),
       undevice: (track: number, id: string) => commit({ t: "undevice", track, id }),
       load: machineLoad,
@@ -1159,6 +1164,7 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
     remove: (id) => commit({ t: "undevice", track: selected, id }),
     trust: (id) => stacks.current?.trust(selected, id),
     editor: (id, title) => stacks.current?.openEditor(selected, id, title) ?? Promise.resolve("start the sound first"),
+    undo: () => history("undo"),
   };
   // a voice or a plugin, or no instrument: one undo step either way
   const trackSound = <TrackSound track={t} choices={pluginChoices}

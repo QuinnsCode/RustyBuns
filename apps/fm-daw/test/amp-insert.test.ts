@@ -7,6 +7,7 @@ import { AMPS } from "../src/circuit/amps.ts";
 import { AMP_IDS, TrackAmp } from "../src/amp/track-amp.ts";
 import { apply, audible, decodeOp, loopBeats, sanitize, type Project } from "../src/project.ts";
 import { stackAmp, type StackDevice } from "../src/stack.ts";
+import { guitarSettings } from "../src/guitar.ts";
 import { opNeeds } from "../src/grants.ts";
 import { CEILING, TRACKS } from "../src/engine/params.ts";
 import { check } from "@rustybuns/util/guard";
@@ -37,7 +38,7 @@ test("a guitar through a track's amp: muted until Monitor, bounded and converged
   const { p, say } = processor();
   say({ t: "tempo", bpm: 120, swing: 0, loopBeats: 4 });               // a 2 s loop
   say({ t: "master", gain: 1 });
-  say({ t: "amp", track: 3, amp: brit });
+  say({ t: "amp", track: 3, amp: guitarSettings(brit) });
   say({ t: "arm", track: 3, inLatency: 0 });
 
   // the input starts muted: nothing reaches the speakers until Monitor is on

@@ -209,8 +209,8 @@ export const PATHS: readonly Path[] = [
     icon: '<circle cx="12" cy="12" r="10"/><path d="M6 12c0-1.7.7-3.2 1.8-4.2"/><circle cx="12" cy="12" r="2"/><path d="M18 12c0 1.7-.7 3.2-1.8 4.2"/>',
   },
   {
-    id: "amps", sector: "studio", name: "Amps & Pedals", is: "Play real circuits", features: "Amp and pedals solved as real circuits", does: "Play an amp and pedals solved as real circuits as you play.",
-    href: "/amp.html", first: "Q Amp", signIn: false,
+    id: "amps", sector: "studio", name: "QPedals & QAmps", is: "Pedalboards and amps", features: "Build a pedalboard · mic an amp · stack them on a track", does: "Build a pedalboard, cable it your way, run it into an amp, and stack them on any QDAW track.",
+    href: "/desk?stack=1", first: "A QDAW track's Stack: a pedalboard into an amp", signIn: false,
     icon: '<rect width="16" height="20" x="4" y="2" rx="2"/><path d="M12 6h.01"/><circle cx="12" cy="14" r="4"/><path d="M12 14h.01"/>',
   },
   {
