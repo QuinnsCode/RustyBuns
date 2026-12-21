@@ -9,10 +9,10 @@
 // hash, counted by calendar month (UTC). A set that is live holds its whole planned length against its address, so
 // several DJ keys there can't each start on the same hours; when it ends, only the time it ran counts. When a set ends, its usage record lands here, so the limits can be set from
 // real averages (GET /usage).
-import { arr, bool, int, num, obj, oneOf, opt, rec, str, type Guard, type Of } from "@rustybuns/util/guard";
+import { arr, bool, check, int, num, obj, oneOf, opt, rec, str, type Guard, type Of } from "@rustybuns/util/guard";
 import { json, readJson } from "@rustybuns/util/http";
 import { push } from "@rustybuns/util/ntfy";
-import { LISTS, type List } from "./signup-wire.ts";
+import { Ask, LISTS, type List, WANTS } from "./signup-wire.ts";
 import { admit, emptyLedger, markLine, marks, readLedger, release, sweep, TierNameGuard, TierTotal, type Ledger } from "./tiers.ts";
 
 /** A room that never checked out (its Durable Object was reset mid-jam) frees its slot after this. */
@@ -37,7 +37,9 @@ export const EVENT_REST_MS = 24 * HOUR_MS;
 
 /** A room checking in or out; online it names its tier, and a guest's room its address's hash. */
 const ROOM = obj({ room: str(64), tier: opt(TierNameGuard), addr: opt(str(64, { re: /^[0-9a-f]{64}$/ })) });
-const SIGNUP = obj({ email: str(254, { min: 3, re: /^[^\s@]+@[^\s@]+$/ }), room: str(64, { min: 0, dflt: "" }), list: opt(oneOf(LISTS)) });
+const SIGNUP = obj({ email: str(254, { min: 3, re: /^[^\s@]+@[^\s@]+$/ }), room: str(64, { min: 0, dflt: "" }), list: opt(oneOf(LISTS)), ask: opt(Ask) });
+/** A sign-up as the Lobby kept it. */
+const KEPT = obj({ email: str(254), room: str(64, { min: 0 }), at: num(0, 1e15), place: int(1, 1_000_000), ask: opt(Ask) });
 const SAVED_ROOMS: Guard<Record<string, number>> = (v) => {
   const out: Record<string, number> = {};
   if (typeof v === "object" && v !== null) for (const [k, at] of Object.entries(v)) if (typeof at === "number") out[k] = at;
@@ -80,7 +82,7 @@ export type UsageReply = Of<typeof UsageReply>;
 /** The calendar month (UTC) a time falls in: "2026-11". */
 export const monthOf = (ms: number) => new Date(ms).toISOString().slice(0, 7);
 
-export interface Signup { email: string; room: string; at: number; place: number; list: List }
+export interface Signup { email: string; room: string; at: number; place: number; list: List; ask?: Ask }
 export type Status = { open: number; max: number; kept: number; maxKept: number };
 
 interface Ctx {
@@ -220,7 +222,10 @@ export default class Lobby {
     if (req.method === "GET" && path === "/signups") {
       const list = LISTS.find((l) => l === url.searchParams.get("list")) ?? "full";
       const rows = await this.ctx.storage.list<Signup>({ prefix: listPrefix(list) });
-      return json([...rows.values()].sort((a, b) => a.place - b.place));
+      const all = [...rows.values()].sort((a, b) => a.place - b.place);
+      // what the people on it want to learn, most wanted first
+      if (url.searchParams.has("wants")) return json(WANTS.map(([want]) => ({ want, people: all.filter((r) => r.ask?.wants.includes(want)).length })).sort((a, b) => b.people - a.people));
+      return json(all);
     }
     if (req.method === "GET" && path === "/usage") return json({ ...(await this.usage()), rooms: this.ledger.months } satisfies UsageReply);
     if (req.method !== "POST") return json({ error: "not found" }, 404);
@@ -228,11 +233,15 @@ export default class Lobby {
       const s = await readJson(req, SIGNUP);
       if (!s) return json({ error: "an email address, please" }, 400);
       const list = s.list ?? "full", key = `${listPrefix(list)}${s.email.toLowerCase()}`;
-      const had = await this.ctx.storage.get(key);
-      if (typeof had === "object" && had !== null && "place" in had && typeof had.place === "number") return json({ place: had.place });
+      const had = check(KEPT, await this.ctx.storage.get(key));
+      if (had) {
+        // asked again, from another lesson: their ticks add up, and the newest words stand
+        if (s.ask) await this.ctx.storage.put(key, { ...had, list, ask: { wants: [...new Set([...(had.ask?.wants ?? []), ...s.ask.wants])], note: s.ask.note || had.ask?.note || "" } } satisfies Signup);
+        return json({ place: had.place });
+      }
       const count = Number(await this.ctx.storage.get(listCount(list))) || 0;
       if (count >= MAX_SIGNUPS) return json({ error: "the list is full too, sorry" }, 503);
-      const row: Signup = { email: s.email, room: s.room, at: now, place: count + 1, list };
+      const row: Signup = { email: s.email, room: s.room, at: now, place: count + 1, list, ...(s.ask ? { ask: s.ask } : {}) };
       await this.ctx.storage.put(key, row);
       await this.ctx.storage.put(listCount(list), row.place);
       return json({ place: row.place });

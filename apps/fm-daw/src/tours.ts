@@ -11,7 +11,7 @@ export interface Facts {
   saved: readonly PathId[];
   /** Whether you've been in a jam room. */
   jammed: boolean;
-  /** The course's lessons finished, how many it has, and the next one's link. */
+  /** The course's lessons finished, how many it has, and the next one's link; without a role that opens them, the free looks taken of the free looks there are (src/lesson-lock.ts). */
   lessons: { done: number; of: number; next: string };
   /** Whether a board of your own is on the bench, and a 3D model of your own in something you built. */
   board: boolean; model: boolean;

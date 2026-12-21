@@ -14,7 +14,7 @@ import { learnDone } from "./lessons-done.ts";
 import { plate } from "./learn/plates.ts";
 import { certShelf, certTile } from "./learn-certs.ts";
 import { pathMap } from "./learn-map.ts";
-import { lessonHref, lessonOpen, LOCK, LOCKED_SAY, roles } from "./lesson-lock.ts";
+import { lessonHref, lessonOpen, LOCK, lockSay, roles } from "./lesson-lock.ts";
 import { ICON, iconSvg, LEARN_PATHS, learnPathOf, TOUR_PAGE, type LearnPath, type Lesson, type Subject } from "./paths.ts";
 import { arrange, keepLearnView, LearnView, learnView, QUIZ, SAY, tuned } from "./learn-view.ts";
 
@@ -161,7 +161,7 @@ export function mountLearnBoard(box: HTMLElement, o: { who?: () => string | null
   /** Page 2: one path. Its lessons, a row each, and beside them the same panel for every path: its name and size, one
    *  button that opens the next lesson to read (its plate over it), and the certificate. */
   function volume(p: LearnPath): HTMLElement {
-    const done = learnDone(), ls = lessonsOf(p), next = ls.find((l) => !done.includes(l.id)), to = next ?? ls[0]!, open = lessonOpen(to.id, roles());
+    const done = learnDone(), ls = lessonsOf(p), next = ls.find((l) => !done.includes(l.id)), to = next ?? ls[0]!, open = lessonOpen(to.id, roles()), say = lockSay(roles());
     const sec = el("section", "lb-volume");
     sec.dataset.path = p.id;
     const back = el("a", "lb-back");
@@ -176,7 +176,7 @@ export function mountLearnBoard(box: HTMLElement, o: { who?: () => string | null
     start.innerHTML = iconSvg(open ? ICON.play : LOCK, 18);
     start.append(!open ? "Locked" : !next ? "Read it again" : next === ls[0] ? "Start" : "Carry on", el("span", "lb-start-what", to.name));
     // the certificate: earned, or how far along (learn-certs.ts)
-    side.append(el("span", "lb-count", sizeOf(p)), pic, start, ...(ls.some((l) => !lessonOpen(l.id, roles())) ? [el("p", "lb-locked-say", LOCKED_SAY)] : []), certTile({ kind: "path", path: p }, done, who));
+    side.append(el("span", "lb-count", sizeOf(p)), pic, start, ...(say ? [el("p", "lb-locked-say", say)] : []), certTile({ kind: "path", path: p }, done, who));
     sec.append(back, side, lessonList(p, done, next));
     return sec;
   }

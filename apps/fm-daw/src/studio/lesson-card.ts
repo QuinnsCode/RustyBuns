@@ -3,14 +3,16 @@
 // The jam room's setup lessons (lessons.ts) start from its ? card; a BUILD sector's page (page-lesson.ts) offers its
 // own with a round cap button while none is on. Redrawn only when what it says changes. A course lesson (paths.ts)
 // opens on its "You will learn" points until a step goes green, and ends on "You can now" and a link to the next one;
-// finishing it marks it done for the door's Learn card (lessons-done.ts).
+// finishing it marks it done for the door's Learn card (lessons-done.ts). Someone it isn't open to does the first half
+// of its steps, then the lesson is left and the card asks what they want to learn (lesson-lock.ts, ask-lessons.ts).
 import "./help.css";
 import "./lesson-card.css";
 import { icon } from "../amp/icons.ts";
 import { type Guide, pageGuide } from "./lesson-guide.ts";
 import type { LessonView } from "./page-lesson.ts";
 import { LESSONS, lessonOf, nextLesson } from "../paths.ts";
-import { lessonHref, roles } from "../lesson-lock.ts";
+import { askForLessons } from "../ask-lessons.ts";
+import { lessonDoor, lessonHref, roles, rolesRead, taste, tasteSteps, whoHere } from "../lesson-lock.ts";
 import { markLessonDone } from "../lessons-done.ts";
 import { mountLessonFrame } from "./lesson-frame.ts";
 
@@ -73,20 +75,41 @@ export function mountLessonCard(parent: HTMLElement, lessons: LessonHost, o: Car
     seen = why;
   }
 
+  /** The course lesson a free look has run out on, while the card asks. */
+  let ended: LessonView | null = null;
+  /** Whether the look at this lesson is over: half its steps done, or no free look left for it. Not before the sign-in has answered. */
+  function lookOver(s: LessonView): boolean {
+    if (s.done || !lessonOf(s.id)) return false;
+    if (!rolesRead()) { void whoHere().then(() => card.frame()); return false; }
+    const door = lessonDoor(s.id, roles());
+    if (door === "taste") taste(s.id);
+    return door === "locked" || (door === "taste" && s.steps.filter((st) => st.done).length >= tasteSteps(s.steps.length));
+  }
+  function askCard(s: LessonView): void {
+    const head = el("header"), x = el("button", "lesson-x");
+    x.type = "button"; x.title = "Close: what you made stays"; x.setAttribute("aria-label", "Close"); x.append(icon("x"));
+    x.addEventListener("click", () => { ended = null; card.frame(); });
+    head.append(icon("graduation-cap"), el("b", undefined, s.title), x);
+    box.replaceChildren(head, askForLessons(s.id, "setup", lessonDoor(s.id, roles()) === "taste"));
+  }
+
   const card = {
     /** Show me: the guide takes you to the next step's target again (the card's button, a room's key or pad button). */
     show() { const now = lessons.state(); if (now && !now.done) guide.go(now, true); },
     /** The card for the lesson as it stands, or hidden with none on (each frame, or after each change). */
     frame() {
-      const s = lessons.state(), key = JSON.stringify(s);
+      let s = lessons.state();
+      if (s && lookOver(s)) { ended = s; lessons.leave(); s = null; }
+      else if (s) ended = null;
+      const key = ended ? `ended ${ended.id}` : JSON.stringify(s);
       if (key === said) return;
       said = key;
       steer(s);
       framed.show(s);
-      box.hidden = !s;
-      if (ask) ask.hidden = !!s;
+      box.hidden = !s && !ended;
+      if (ask) ask.hidden = !box.hidden;
       if (menu && s) menu.hidden = true;
-      if (!s) return box.replaceChildren();
+      if (!s) return ended ? askCard(ended) : box.replaceChildren();
       const head = el("header"), x = el("button", "lesson-x");
       x.type = "button"; x.title = "Leave the lesson: what you made stays"; x.setAttribute("aria-label", "Leave the lesson");
       x.append(icon("x"));
