@@ -1861,3 +1861,6 @@ body.still #hud.bind-ready .bind { animation: none; filter: brightness(1.3) drop
 .paper .case ol.clues li { padding: 6px 0; }
 .paper .case ol.clues li.wrong { opacity: 0.6; text-decoration: line-through; }
 .paper .case .jot { display: inline-block; width: 100%; font-family: var(--f-hand); color: var(--blood); font-size: 1.1em; }
+/* A region won: two ways on, side by side, and the wax over the short line above them so it covers neither. */
+.result .note:has(#onward) .seal { bottom: calc(74 * var(--u, 1px)); right: calc(6 * var(--u, 1px)); width: calc(96 * var(--u, 1px)); }
+.result .note:has(#onward) .row { flex-wrap: nowrap; }
