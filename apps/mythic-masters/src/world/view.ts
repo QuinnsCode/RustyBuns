@@ -24,7 +24,7 @@ import { ARENA_R, arenaOf, COLS, explore, explored, gateShut, setTravel, travelO
 import { FEEL_ATTR, groundFeel, groundLook, groundWeights, HEAVE_ATTR, heaveOf, loadGround, moundNoise, WEIGHT_ATTRS, LAYER_COUNT, type Cover } from "./ground.ts";
 import { landMarks } from "./land-view.ts";
 import { coldAt, fallsOf, ARCHES, inArch, landscape, lookoutNear, type Lookout, LOOKOUTS, GIANTS, LAKES, FORMS, rockOf } from "./landform.ts";
-import { FLORA, flora, grove, scatterFar, scatterFlora, scatterTurf, TREELINE, turfAt as grassCover, TURF } from "./flora.ts";
+import { clearSight, FLORA, flora, grove, scatterFar, scatterFlora, scatterTurf, TREELINE, turfAt as grassCover, TURF } from "./flora.ts";
 import { litter as litterOf, scatterLitter } from "./litter.ts";
 import { lifeView, type LifeEvent } from "./life.ts";
 import { trailLifeView } from "./trail-life-view.ts";
@@ -2193,7 +2193,9 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
         f.update(at.x, footY, at.z, grounds.turn(at.x, at.z, at.yaw, !speed), dt);
       });
       if (keeper) keeper.b.update(keeper.x, Math.max(0, onFloor(keeper.x, keeper.z)), keeper.z, Math.PI / 2, dt);
-      plants.you.set(me.x, y + 1, me.z);
+      const gaze = titans.gaze;
+      if (gaze) plants.you.set(gaze.x, gaze.y, gaze.z); else plants.you.set(me.x, y + 1, me.z);
+      clearSight(gaze ? 16 : undefined);
       camV = snap ? speed : lerp(camV, speed, clamp(dt * CAM_EASE, 0, 1));
       // A tall phone screen sees less sideways: stand further back, higher (over the line-up behind you) and nearer your shoulder.
       const narrow = Math.sqrt(Math.min(1, camera.aspect)), at = camAt(camV);

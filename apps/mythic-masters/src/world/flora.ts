@@ -202,6 +202,9 @@ export interface Flora {
   tick(t: number, wind: number): void;
 }
 const SIGHTLINE = 4; // metres either side of the camera's line to you kept clear
+const sightU = { value: SIGHTLINE };
+/** Keeps the plants `wide` metres either side of the camera's line to `f.you` out of the picture; no number, the walk's own. */
+export const clearSight = (wide = SIGHTLINE) => { sightU.value = wide; };
 
 /** The scenery set's plants, one geometry per kind (vertex-coloured, standing on its foot at 1 m tall), loaded once
  * and shared by the open world and the arenas' set dressing; empty when the set can't load. */
@@ -437,7 +440,7 @@ function plantMaterial(you: THREE.Vector3, time: { value: number }, gust: { valu
   // round on the back face too, or a crown flickers light and dark as it turns.
   if (smooth) mat.customProgramCacheKey = () => "grown";
   mat.onBeforeCompile = (sh) => {
-    sh.uniforms.uYou = { value: you }; sh.uniforms.uTime = time; sh.uniforms.uGust = gust; sh.uniforms.uSway = { value: sway }; sh.uniforms.uNear = { value: near ?? new THREE.Vector3(0, 0, -1) }; sh.uniforms.uReach = reachU;
+    sh.uniforms.uYou = { value: you }; sh.uniforms.uSight = sightU; sh.uniforms.uTime = time; sh.uniforms.uGust = gust; sh.uniforms.uSway = { value: sway }; sh.uniforms.uNear = { value: near ?? new THREE.Vector3(0, 0, -1) }; sh.uniforms.uReach = reachU;
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vPlant;\nvarying float vNear;\nuniform float uTime;\nuniform float uGust;\nuniform float uSway;\nuniform vec3 uNear;\nuniform float uReach;")
       .replace("#include <begin_vertex>", `#include <begin_vertex>
   #ifdef USE_INSTANCING
@@ -450,11 +453,11 @@ function plantMaterial(you: THREE.Vector3, time: { value: number }, gust: { valu
   vNear = 1.0;
   #endif
   vPlant = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;`);
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vPlant;\nvarying float vNear;\nuniform vec3 uYou;")
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vPlant;\nvarying float vNear;\nuniform vec3 uYou;\nuniform float uSight;")
       .replace("void main() {", `void main() {
   if (vNear < 0.0) discard;
   vec3 seg = uYou - cameraPosition; float t = clamp(dot(vPlant - cameraPosition, seg) / dot(seg, seg), 0.0, 1.0);
-  if (t < 0.97 && distance(vPlant, cameraPosition + seg * t) < ${SIGHTLINE.toFixed(1)}) discard;`);
+  if (t < 0.97 && distance(vPlant, cameraPosition + seg * t) < uSight) discard;`);
     if (smooth) sh.fragmentShader = sh.fragmentShader.replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\n  normal *= faceDirection;");
   };
   return mat;

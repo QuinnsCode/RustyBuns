@@ -177,6 +177,8 @@ export function titanView(group: THREE.Group, w: World, hud: HTMLElement, hooks:
     /** How near its danger is, 0 to 1, for the dark round the screen and your heartbeat; how hard the ground growls. */
     get fear() { return hunt?.phase === "hunt" && !soul ? clamp(1.1 - nearest / 220, 0, 1) * (prey[0]?.safe ? 0 : prey[0]?.hidden ? 0.45 : 1) : 0; },
     get growl() { return hunt ? Math.max(thud, shakeAt(hunt, nearest)) : 0; },
+    /** What the shot of it rising looks at, or null once you have your own eyes back: no tree stands in front of it. */
+    get gaze() { return shot && shot.t < SHOT && hunt ? { x: hunt.x, y: hunt.titan.tall * 0.4, z: hunt.z } : null; },
     /** How far the camera drops and tips back to take in the height of it, 0 to 1. */
     get awe() { return awe; },
     /** Which way it is from `me`, radians as `atan2(z, x)`; null with none about. */
@@ -280,7 +282,7 @@ export function titanView(group: THREE.Group, w: World, hud: HTMLElement, hooks:
         const { x, z } = spot(s.from);
         const q0 = q.copy(camera.quaternion), y0 = Math.max(ground(x, z), 0) + (T.swims ? 2.2 : wooded(w, x, z) ? 26 : 1.6);
         const px = lerp(camera.position.x, x, k), py = lerp(camera.position.y, y0, k), pz = lerp(camera.position.z, z, k);
-        camera.position.set(x, y0, z); camera.lookAt(at.set(h.x, T.tall * (T.swims ? 0.55 : 0.62), h.z));
+        camera.position.set(x, y0, z); camera.lookAt(at.set(h.x, T.swims ? T.tall * 0.55 : Math.max(0, ground(h.x, h.z)) + T.tall * 0.62, h.z));
         const q1 = camera.quaternion.clone(); camera.quaternion.copy(q0).slerp(q1, k); camera.position.set(px, py, pz);
         if (k <= 0) shot = null;
       }
