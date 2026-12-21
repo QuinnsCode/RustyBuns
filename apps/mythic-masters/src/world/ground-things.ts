@@ -113,7 +113,7 @@ function reeds(p: Pile, n: number, spread: number, rnd: () => number) {
   for (let i = 0; i < n; i++) { const a = rnd() * 6.28, r = spread * (0.4 + 0.6 * rnd()), x = Math.cos(a) * r, z = Math.sin(a) * r, h = 1.3 + 1.1 * rnd(); p.stick([x, -0.1, z], [x + 0.2 * (rnd() - 0.5), h, z + 0.2 * (rnd() - 0.5)], 0.03, 0.02, REED); if (i % 3 === 0) p.post([x, h, z], 0.06, 0.06, 0.32, 0x5a3820); }
 }
 /** Water lying there: dark in the middle, the sky in it toward its edge, with a wet rim and a line of light on it. */
-function water(p: Pile, x: number, z: number, r: number, hex = 0x16242a) { p.oval(x, z, r * 1.35, r * 1.2, 0x2a2016, 0.75, 0, 3, 16, 0, 0.12); p.oval(x, z, r, r * 0.85, 0x54707a, 0.95, 0.9, 3, 16, 0, 0.12); p.oval(x + r * 0.05, z, r * 0.86, r * 0.72, hex, 0.97, 0.15, 4, 16, 0, 0.12); p.oval(x - r * 0.2, z - r * 0.25, r * 0.45, r * 0.12, 0xa8c4cc, 0.5, 0, 1, 10, 0.4); }
+function water(p: Pile, x: number, z: number, r: number, hex = 0x16242a) { const sides = r > 4 ? 32 : 16; p.oval(x, z, r * 1.35, r * 1.2, 0x2a2016, 0.75, 0, 3, sides, 0, 0.12); p.oval(x, z, r, r * 0.85, r > 4 ? 0x3a565e : 0x54707a, 0.95, r > 4 ? 0.5 : 0.9, 3, sides, 0, 0.12); p.oval(x + r * 0.05, z, r * 0.86, r * 0.72, hex, 0.97, 0.15, 4, sides, 0, 0.12); p.oval(x - r * 0.2, z - r * 0.25, r * 0.45, r * 0.12, 0xa8c4cc, 0.5, 0, 1, 10, 0.4); }
 function rail(p: Pile, z0: number, z1: number, broken: boolean, rnd: () => number) {
   for (const z of [z0, z1]) p.post([0, 0.65, z], 0.09, 0.08, 1.5, WOOD, [broken ? 0.3 * (rnd() - 0.5) : 0, 0, broken ? 0.7 * (rnd() - 0.5) : 0]);
   for (const y of [0.5, 0.95]) if (broken) { p.stick([0, y, z0], [0.2, y - 0.25, z0 + (z1 - z0) * 0.42], 0.06, 0.05, PALE); p.stick([0.6 * rnd(), 0.08, z0 + (z1 - z0) * 0.5], [0.9 * rnd(), 0.12, z1], 0.06, 0.05, PALE); } else p.stick([0, y, z0], [0, y, z1], 0.06, 0.06, WOOD);
@@ -181,7 +181,7 @@ const MAKE: Record<Thing, Make> = {
     p.oval(0.1, 0.3, 1.5, 1.2, 0xb8a888, 0.7, 0, 2, 12);
   },
   boat(p) { // a rowing boat run up the bank, bow in the air, with a bite the size of a door out of its side
-    const L = 5.6, tilt = 0.2, N = 14, PLANK = [0x2f5876, 0x35638a, 0x3f7396, 0x4a80a4];
+    const L = 5.6, tilt = 0.2, N = 14, PLANK = [0x8a2f24, 0x9c3a2a, 0xe6e0d0, 0xf0ebdc];
     /** The point `u` from stern (0) to bow (1) and `k` from keel (0) to rail (1), on side `w`. */
     const hull = (u: number, k: number, w: number): P3 => {
       const full = u < 0.55 ? 0.78 + 0.22 * Math.sin((u / 0.55) * 1.57) : Math.cos(((u - 0.55) / 0.45) * 1.57) ** 0.8;
@@ -192,33 +192,34 @@ const MAKE: Record<Thing, Make> = {
     for (const w of [-1, 1]) for (let i = 0; i < N; i++) for (let j = 0; j < 4; j++) {
       const u0 = i / N, u1 = (i + 1) / N, k0 = j / 4, k1 = (j + 1) / 4;
       if (w > 0 && bitten((u0 + u1) / 2, (k0 + k1) / 2)) continue;
-      p.plate(hull(u0, k0, w), hull(u1, k0, w), hull(u1, k1, w * 1.03), hull(u0, k1, w * 1.03), PLANK[j]!, 0x6b5238);
+      p.plate(hull(u0, k0, w), hull(u1, k0, w), hull(u1, k1, w * 1.03), hull(u0, k1, w * 1.03), w > 0 ? PLANK[j]! : 0x6b5238, w > 0 ? 0x6b5238 : PLANK[j]!); // painted outside, bare wood in
     }
-    for (let j = 0; j < 4; j++) p.plate(hull(0, j / 4, -1), hull(0, j / 4, 1), hull(0, (j + 1) / 4, 1), hull(0, (j + 1) / 4, -1), 0x35638a, 0x6b5238);
-    for (const w of [-1, 1]) for (let i = 0; i < N; i++) { const u0 = i / N, u1 = (i + 1) / N; if (!(w > 0 && bitten((u0 + u1) / 2, 0.9))) p.stick(hull(u0, 1, w), hull(u1, 1, w), 0.055, 0.055, 0xe8e0cc); } // the painted rail
+    for (let j = 0; j < 4; j++) p.plate(hull(0, j / 4, -1), hull(0, j / 4, 1), hull(0, (j + 1) / 4, 1), hull(0, (j + 1) / 4, -1), PLANK[j]!, 0x6b5238);
+    for (const w of [-1, 1]) for (let i = 0; i < N; i++) { const u0 = i / N, u1 = (i + 1) / N; if (!(w > 0 && bitten((u0 + u1) / 2, 0.9))) p.stick(hull(u0, 1, w), hull(u1, 1, w), 0.06, 0.06, 0x2c4a5e); } // the painted rail
     for (let i = 0; i < 7; i++) { const u = 0.33 + i * 0.043, k = 0.32 + 0.55 * Math.abs((i - 3) / 3) ** 1.5, a = hull(u, k, 1), b = hull(u + 0.02 * ((i % 3) - 1), k + 0.2, 1.04); p.stick(a, b, 0.07, 0.01, PALE); } // splinters round the bite
     for (const u of [0.24, 0.62]) p.plate(hull(u - 0.03, 0.72, -1), hull(u + 0.04, 0.72, -1), hull(u + 0.04, 0.72, 0.95), hull(u - 0.03, 0.72, 0.95), 0xb89060); // the benches
+    p.ball([1.3, 0, 0.1], [2.1, 0.95, 1.25], 0x3a3022); p.ball([-0.6, 0, -0.5], [1.9, 0.42, 1.5], 0x32291c, [0, 0.6, 0]); // the bank of mud it pushed up ahead of it and sits on
     p.stick(hull(0.99, 0.1, 0), hull(1, 1.12, 0), 0.07, 0.06, 0xe8e0cc); // the stem
     p.stick([-0.9, 0.95, -0.8], [1.7, 0.12, -2.4], 0.045, 0.045, 0xc8a878); p.box([1.95, 0.12, -2.55], [0.75, 0.05, 0.24], 0xe8e0cc, [0, 0.55, 0]);
     p.oval(-0.4, 0.3, 3.1, 1.9, 0x2a2016, 0.7, 0, 3, 14, 0, 0.12); p.oval(-2, 0, 1.7, 1.4, 0x16242a, 0.9, 0.7, 2, 14, 0, 0.12); // the mud it was driven up out of
   },
   reeds(p, s, rnd) { water(p, 0, 0, 1.1 + 0.7 * s.near); reeds(p, 16, 1.5 + 0.6 * s.near, rnd); },
   pool(p, s, rnd, id) {
-    const den = s.ring === 3, r = den ? 4.4 : 1.4 + 1.3 * s.near;
-    water(p, 0, 0, r, 0x0c1a20); reeds(p, den ? 26 : 7, r * 1.25, rnd);
+    const den = s.ring === 3, r = den ? (id === "champ" ? 6.4 : 4.4) : (id === "champ" ? 2.2 : 1.4) + 1.3 * s.near;
+    water(p, 0, 0, r, 0x0c1a20); reeds(p, den ? 26 : id === "champ" ? 16 : 7, r * 1.25, rnd);
     if (id === "champ" && !den) for (let i = 0; i < 3; i++) p.ball([Math.cos(i * 2.2) * r * 1.2, 0.08, Math.sin(i * 2.2) * r * 1.2], [0.3, 0.07, 0.11], 0x9ab0b8, [0, i, 0]); // fish, thrown out on the bank
     if (id === "champ" && den) { // rings on still water, and the back of something long going through it
-      for (let i = 1; i < 4; i++) for (let j = 0; j < 22; j++) { const a = (j / 22) * 6.28, d = i * 0.95; p.oval(Math.cos(a) * d, Math.sin(a) * d * 0.85, 0.16, 0.045, 0xb8dce0, 0.6, 0.4, 1, 6, a + 1.57); }
-      // one back, four times out of the water: each hump of it smaller than the last, ridged, the tail's fluke at the end
-      const back = (u: number): P3 => [2.9 - 6.6 * u, (1.15 - 0.85 * u) * Math.sin(u * 4 * Math.PI) - 0.12 - 0.1 * u, 0.55 * Math.sin(u * 5)], thick = (u: number) => 0.44 * (1 - 0.72 * u);
+      for (let i = 1; i < 4; i++) for (let j = 0; j < 22; j++) { const a = (j / 22) * 6.28, d = i * 1.6; p.oval(Math.cos(a) * d, Math.sin(a) * d * 0.85, 0.16, 0.045, 0xb8dce0, 0.6, 0.4, 1, 6, a + 1.57); }
+      // one long back lying along the top of the water, three low swells in it, ridged from end to end, going down to a tail that lifts out
+      const back = (u: number): P3 => [4.6 - 9.4 * u, 0.12 + 0.62 * (1 - 0.5 * u) * Math.sin(u * 6 * Math.PI - 0.5) * Math.min(1, u * 8), 1.1 * Math.sin(u * 5.4)], thick = (u: number) => 0.7 * Math.sin(Math.min(1, u * 3 + 0.3) * 1.57) * (1 - 0.82 * u);
       for (let i = 0; i < 48; i++) {
         const u = i / 48, a = back(u), b = back(u + 1 / 48);
-        if (a[1] < -0.35 && b[1] < -0.35) continue;
+        if (a[1] < -0.9 && b[1] < -0.9) continue;
         p.stick(a, b, thick(u), thick(u + 1 / 48), i % 2 ? 0x24352f : 0x2c4038);
         if (i % 2 && a[1] > 0.1) p.cone([a[0], a[1] + thick(u) * 1.05, a[2]], 0.12, 0.34 * (1 - 0.5 * u), 0x17241f, [0, 0, 0.35]);
       }
-      for (const w of [-1, 1]) p.plate([-3.7, 0.05, 0.4], [-4, 0.75, 0.4 + 0.12 * w], [-4.7, 0.95, 0.4 + 0.75 * w], [-4.3, 0.4, 0.4 + 0.2 * w], 0x24352f);
-      for (const w of [-1, 1]) for (let i = 0; i < 9; i++) p.oval(2.9 - i * 0.55, w * (0.35 + i * 0.32), 0.42, 0.06, 0xcfe8ea, 0.65 - i * 0.05, 0.1, 1, 6, w * -0.5); // the wave it pushes
+      for (const w of [-1, 1]) p.plate([-4.6, 0.05, -0.8], [-5, 0.85, -0.8 + 0.14 * w], [-5.9, 1.15, -0.8 + 0.95 * w], [-5.4, 0.45, -0.8 + 0.25 * w], 0x24352f);
+      for (const w of [-1, 1]) for (let i = 0; i < 9; i++) p.oval(4.7 - i * 0.75, w * (0.35 + i * 0.32), 0.42, 0.06, 0xcfe8ea, 0.65 - i * 0.05, 0.1, 1, 6, w * -0.5); // the wave it pushes
     }
   },
   lamp(p, _s, rnd) { lampPost(p, false, 0.9 * (rnd() - 0.5)); },
@@ -373,7 +374,7 @@ function pebbleVent(p: Pile, x: number, z: number, rnd: () => number) { for (let
 function paleHand(p: Pile, x: number, y: number, z: number) { p.box([x, y, z], [0.05, 0.24, 0.2], 0xf2e8dc, undefined, 0.15); for (let i = 0; i < 4; i++) p.box([x, y + 0.36, z - 0.13 + i * 0.088], [0.045, 0.52, 0.045], 0xf2e8dc, [(i - 1.5) * -0.14, 0, 0], 0.15); }
 
 /** The small ones are made bigger than life, so they read from the path. */
-const BIG: Partial<Record<Thing, number>> = { beads: 1.4, tonic: 1.6, kettle: 1.4, horn: 1.6, goat: 1.25, feather: 1.5, ironfeather: 1.25, boots: 1.25, stack: 1.3 };
+const BIG: Partial<Record<Thing, number>> = { boat: 1.7, beads: 1.4, tonic: 1.6, kettle: 1.4, horn: 1.6, goat: 1.25, feather: 1.5, ironfeather: 1.25, boots: 1.25, stack: 1.3 };
 /** Stands spot `s` of `creature`'s land on ground `y`. */
 export function make(p: Pile, s: Spot, y: number, creature: string) {
   p.stand(s.x, y, s.z, s.yaw, s.size * (BIG[s.thing] ?? 1));
