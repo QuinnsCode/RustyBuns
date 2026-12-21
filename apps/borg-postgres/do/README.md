@@ -86,6 +86,28 @@ So a preview database is $0 on the current plan unless previews run hundreds of 
 (0.5 GB a project, 100 compute-hours a month, per `packages/cli/src/costs.ts`) is also $0 at this size. The gain isn't
 the bill: it's no second vendor, no key, and a database that exists 0.3 s after you name it.
 
+## How many envs fit
+
+One person's DO holds at most **100 envs** (`MAX_ENVS` in `memory.ts`). The next new one is refused before its
+`create schema`, with Postgres error 53400 naming the limit; envs already there keep working. The count is read from
+Postgres, so it survives a restart, and `drop schema env_<name> cascade` makes room.
+
+Why 100: a Durable Object has 128 MB for everything. PGlite starts with 64 MB of that as WASM memory, and the rest goes
+to up to 8 MB of clean pages, 5.2 MB of PGlite's buffers, the Worker's 10.6 MB of code, the JS heap, and up to 32 MB of
+unsaved pages during a big write. That leaves no safe room for WASM memory to grow, and its first growth is 13 MB. An empty
+env costs next to nothing; what adds up is each table an env has touched, which Postgres's one session keeps in its
+caches. Measured in Bun on the fitted build over PageFS, 2026-12-20, each table with three indexes, a check and 20 rows:
+
+| Every env has | WASM memory grows past 64 MB at env | At 100 envs |
+|---|---|---|
+| no tables | not by 1,000 | 64 MB |
+| 20 tables | 241 (to 77 MB) | 64 MB, 233 MB stored |
+| 50 tables | 140 (to 77 MB) | 64 MB, 588 MB stored, plus about 5 MB of JS heap for PageFS's 35,564 file entries (measured in Node) |
+
+So 100 stays under the first growth even when every env has 50 tables, with 40 envs to spare. It counts envs, not what is
+in them: one env with far more tables, or a query that sorts a lot, can still grow the memory. A deployed DO hasn't
+confirmed these numbers yet (the live check, #6203).
+
 ## How it works, and the three things workerd needed
 
 - **No initdb in workerd.** Emscripten's `addFunction` compiles a tiny WASM module at runtime for each JS callback,
