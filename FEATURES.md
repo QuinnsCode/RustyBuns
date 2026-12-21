@@ -2041,19 +2041,19 @@ In the room builder (`/rooms.html`), the **What it sounds like** panel now shows
 
 ### One rule for every Qollab Studio menu: the app is top left, you are top right
 
-On every Qollab Studio page the logo at the top left opens that app's menu. It never takes you away by itself. The menu lists the apps and places, with the one you are in ringed in gold, and has the Green Room (home) and Search along the bottom. In a studio room, a first tab holds the room's own tools. Your name at the top right opens your own settings: sound, sound card, controls, look and character. If the window is short, the middle of the menu scrolls and the tabs and bottom row stay in place.
+On every Qollab Studio page the logo at the top left opens that app's menu. It never takes you away by itself. The menu lists every app under the same headings as the Green Room (Learn, 3D Sandbox, Make Music, Circuit Sandbox), then the two remotes, with the one you are in ringed in gold, and has the Green Room (home) and Search along the bottom. In a studio room, a first tab holds the room's own tools. Your name at the top right opens your own settings: sound, sound card, controls, look and character. If the window is short, the middle of the menu scrolls and the tabs and bottom row stay in place.
 
 <details><summary>More</summary>
 
 - The lobby's menu has no scope, sound or settings icons now. In a room, the scope opens from Cmd+K, the sound card is in You > Sound, and changing the keys is in You > Controls.
-- The room pill that listed the other pages is gone. Its list is the Apps tab (`apps/fm-daw/src/menu-apps.ts`), the same on every page, and each link still carries the room you came from.
+- The room pill that listed the other pages is gone. Its list is the Apps tab (`apps/fm-daw/src/menu-apps.ts`), the same on every page, and each link still carries the room you came from. The headings and what is under them come from `src/green-room-layout.ts`, so the menu and the Green Room can't differ.
 - A page adds its own tools with `shell.menu.section(title)`; the first tab shows once there is one. `test/lobby-journey.test.ts` opens the menu at a phone's and a laptop's size.
 
 </details>
 
 ### The studio room shows one thing at a time; the logo holds the menus
 
-In the studio room, walking around shows only the Qollab logo at the top left, the faces of who is here and your You chip at the top right, and one prompt at the bottom ("E or click: sit at the bass synth"). Press the logo to open one panel with everything else, in two tabs. **Studio** has this room's tools (Add, Sources, Mixer, Decks, Mic, Guitar), then Keep that and Record. **Apps** has the other apps and places. The Green Room, Search and Keys stay along the bottom. Esc or a click on the room closes it. Sit at an instrument and a small dock comes up at the bottom with the instrument's name, your mic and guitar, the instrument's own button and Keep that / Record. Stand up and it goes.
+In the studio room, walking around shows only the Qollab logo at the top left, the faces of who is here and your You chip at the top right, and one prompt at the bottom ("E or click: sit at the bass synth"). Press the logo to open one panel with everything else, in two tabs. **Studio** has this room's tools (Add, Sources, Mixer, Decks, Mic, Guitar), then Keep that and Record. **Apps** has every app under its heading, and the remotes. The Green Room, Search and Keys stay along the bottom. Esc or a click on the room closes it. Sit at an instrument and a small dock comes up at the bottom with the instrument's name, your mic and guitar, the instrument's own button and Keep that / Record. Stand up and it goes.
 
 <details><summary>More</summary>
 
