@@ -83,6 +83,7 @@ import { CosmicSky } from "./cosmic.ts";
 import { giantOf } from "./giants.ts";
 import { darken, warmWith } from "./world/walker3d.ts";
 import { abduction, arrival, Director, faceoff, found, freeze, lookout, SCENES, trail, type Scene as CutScene, type Stage, type VsCard, type Where } from "./director.ts";
+import { opening as opening3d } from "./saucer.ts";
 import { mountScenes, playNamed, sceneLink } from "@rustybuns/util/director";
 import { Memories } from "@rustybuns/util/memories";
 import { identified, intro, type Subject } from "./casefile.ts";
@@ -177,13 +178,13 @@ if (tier !== "low" && !PHONE) composeBloom();
 // each is first used in a task of its own: the page answers between them while the rest compile.
 const PARALLEL = renderer.extensions.has("KHR_parallel_shader_compile");
 const nextTask = () => new Promise((ok) => setTimeout(ok, 0));
-function compileFor(o: THREE.Object3D): Promise<unknown> {
+function compileFor(o: THREE.Object3D, by: THREE.Camera = camera, lit: THREE.Scene = scene): Promise<unknown> {
   if (!DRAW) return Promise.resolve();
   const was = renderer.getRenderTarget();
   renderer.setRenderTarget(composer ? composer.readBuffer : null);
   try {
-    if (PARALLEL) return renderer.compileAsync(o, camera, scene);
-    const materials = [...renderer.compile(o, camera, scene)];
+    if (PARALLEL) return renderer.compileAsync(o, by, lit);
+    const materials = [...renderer.compile(o, by, lit)];
     renderer.getContext().flush();
     return materials.reduce<Promise<unknown>>((p, m) => p.then(nextTask).then(() => {
       // three's first use of a program reads its link status and uniforms: the wait for that one program
@@ -193,7 +194,7 @@ function compileFor(o: THREE.Object3D): Promise<unknown> {
   } finally { renderer.setRenderTarget(was); }
 }
 // A wild one's beast compiles its shaders before it swaps in for its capsule (walker3d.ts).
-warmWith(compileFor);
+warmWith((o) => compileFor(o));
 // The open world compiles its programs the first time it is shown, and draws once they're in. Tape 1 opens in the
 // saucer, drawn over the canvas, so nobody sees the wait.
 let worldWarm: "cold" | "warming" | "warm" = "cold";
@@ -1268,7 +1269,7 @@ function startOpening() {
   try { localStorage.removeItem(SAVE_KEY); } catch { /* a private window */ }
   talks.length = 0; talking = null; drawTalk();
   world.reset(); clearStage(); world.show([]); // the pines, and nobody in them but you
-  director.play(memories.mark(abduction(world.here()), { id: "abduction", scene: "abduction", title: "Tape 1: the saucer", sub: "Nobody will believe this" }));
+  director.play(memories.mark(abduction(), { id: "abduction", scene: "abduction", title: "Tape 1: the saucer", sub: "Nobody will believe this" }));
   say("open", { n: 1, regionId: REGIONS[0]?.id }); // opens once the tape ends or is skipped
 }
 // You take three of the Book's five; the first one you take leads.
@@ -2496,54 +2497,13 @@ function frameShot(shot: Stage["shot"]) {
   if (shot.roll) camera.rotateZ(shot.roll * shot.mix);
   camera.updateMatrixWorld();
 }
-/** The saucer: a flattened hull, a glass dome, a ring of lights, and a beam down to the ground. */
-const saucer = (() => {
-  const g = new THREE.Group(), metal = new THREE.MeshStandardMaterial({ color: 0x9aa3ad, metalness: 0.85, roughness: 0.3 });
-  const hull = new THREE.Mesh(new THREE.SphereGeometry(6, 40, 14), metal); hull.scale.y = 0.22; g.add(hull);
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(2.4, 28, 12, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x9fe8c8, emissive: 0x2a6b55, transparent: true, opacity: 0.85 }));
-  dome.position.y = 0.7; g.add(dome);
-  const lamp = new THREE.MeshBasicMaterial({ color: 0xd8ffb0 });
-  for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2, b = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 6), lamp); b.position.set(Math.cos(a) * 5.4, -0.25, Math.sin(a) * 5.4); g.add(b); }
-  const beamGeo = new THREE.CylinderGeometry(1.4, 5.5, 1, 32, 1, true); beamGeo.translate(0, -0.5, 0); // hangs down from the hull, scaled to the ground
-  const beamMat = new THREE.MeshBasicMaterial({ color: 0xc8ffb0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-  const beam = new THREE.Mesh(beamGeo, beamMat); g.add(beam);
-  g.visible = false; scene.add(g);
-  return { g, beam, beamMat };
-})();
-function stageSaucer(s: Stage["saucer"]) {
-  saucer.g.visible = !!s;
-  if (!s) return;
-  saucer.g.position.set(s.x, s.y, s.z);
-  saucer.g.rotation.y += 0.02;
-  saucer.beam.scale.y = Math.max(1, s.y - (world.shown ? world.here().y : 0));
-  saucer.beamMat.opacity = 0.14 * s.beam; // bloom spreads it
-  saucer.beam.visible = s.beam > 0.01;
-}
-/** A grey, head to foot (viewBox 0 0 100 240): the egg of a head, almond eyes, a thin neck, a pot belly, long arms and legs. */
-const GREY = `<g class="body"><g class="leg"><path class="limb" d="M43 150 L39 194 L41 231 l-11 4"/><path class="limb" d="M57 150 L61 194 L59 231 l11 4"/></g>`
-  + `<g class="arm l"><path class="limb" d="M35 95 L23 131 L26 166"/><path class="limb thin" d="M26 166 l-5 11 M26 166 l0 13 M26 166 l5 11"/></g>`
-  + `<g class="arm r"><path class="limb" d="M65 95 L77 131 L74 166"/><path class="limb thin" d="M74 166 l-5 11 M74 166 l0 13 M74 166 l5 11"/></g>`
-  + `<path class="skin" d="M33 92 Q50 84 67 92 Q71 122 63 150 Q50 157 37 150 Q29 122 33 92Z"/><rect class="skin" x="46" y="76" width="8" height="14"/>`
-  + `<g class="head"><path class="skin" d="M50 2 C80 2 86 30 79 50 C74 68 61 80 50 80 C39 80 26 68 21 50 C14 30 20 2 50 2Z"/>`
-  + `<ellipse class="eye" cx="35" cy="47" rx="11" ry="6.5" transform="rotate(24 35 47)"/><ellipse class="eye" cx="65" cy="47" rx="11" ry="6.5" transform="rotate(-24 65 47)"/></g></g>`;
-for (const g of document.querySelectorAll("#cine .pov .grey")) g.innerHTML = GREY;
-const saucerOn = new THREE.Vector3();
-/** Through your own eyes (the abduction): the lids, the blur, the saucer's room, the greys, and the beam that takes them. */
-function stagePov(el: HTMLElement, p: Stage["pov"], s: Stage["saucer"], says: Stage["seat"]) {
-  el.hidden = !p;
-  if (!p) return;
-  el.dataset.where = p.where;
-  el.dataset.says = says; // whoever is talking nods along
-  // Where the saucer is on screen: the beam comes down from there, and the greys go up into it.
-  if (s && saucerOn.set(s.x, s.y, s.z).project(camera).z < 1) {
-    el.style.setProperty("--sx", `${clamp((saucerOn.x * 0.5 + 0.5) * 100, 10, 90).toFixed(1)}%`);
-    el.style.setProperty("--sy", `${clamp((0.5 - saucerOn.y * 0.5) * 100, 5, 70).toFixed(1)}%`);
-  }
-  el.style.setProperty("--beam", (s?.beam ?? 0).toFixed(3));
-  el.style.setProperty("--lids", p.lids.toFixed(3));
-  el.style.setProperty("--blur", `${p.blur.toFixed(2)}px`);
-  el.style.setProperty("--greys", p.figures.toFixed(3));
-  el.style.setProperty("--up", p.up.toFixed(3));
+/** Tape 1's sets (src/saucer.ts): the saucer's room and the pines, drawn in the world's place while the scene plays. */
+const tape = opening3d({ renderer, env: () => scene.environment, still: () => matchMedia("(prefers-reduced-motion: reduce)").matches, tier: () => drawn, warm: (s, c) => compileFor(s, c, s) });
+/** Points the page's drawing at the world and its camera, or at a set and its own; the answer draws it. */
+function onStage(set: boolean) {
+  const s = set ? tape.scene : scene, c = set ? tape.camera : camera, pass = composer?.passes[0];
+  if (pass instanceof RenderPass) { pass.scene = s; pass.camera = c; }
+  return () => { if (composer) composer.render(); else renderer.render(s, c); };
 }
 /** The overlay: letterbox bars, a caption, a name slammed in, the camcorder's REC light and timecode, the freeze frame. */
 let lastFilter = "";
@@ -2554,7 +2514,6 @@ function cinema(st: Stage) {
   document.body.classList.toggle("cine-hold", director.holding);
   const filter = [st.tape > 0.01 ? `saturate(${(1 - 0.5 * st.tape).toFixed(2)}) contrast(${(1 + 0.2 * st.tape).toFixed(2)}) sepia(${(0.15 * st.tape).toFixed(2)})` : "",
     st.muffle > 0.01 || st.whip > 0.01 ? `blur(${(3 * st.muffle + 7 * st.whip).toFixed(2)}px)` : "", // you can't make it out either; or the camera whipped round
-    st.pov && st.pov.where === "pines" && st.pov.blur > 0.05 ? `blur(${st.pov.blur.toFixed(2)}px)` : "", // coming to on your back
     st.freeze > 0.01 ? `sepia(${(0.75 * st.freeze).toFixed(2)}) contrast(${(1 + 0.12 * st.freeze).toFixed(2)})` : ""].filter(Boolean).join(" ");
   if (filter !== lastFilter) canvas.style.filter = lastFilter = filter;
   if (!on) return;
@@ -2566,7 +2525,9 @@ function cinema(st: Stage) {
   cine.classList.toggle("frozen", st.freeze > 0.5);
   cine.classList.toggle("hold", director.holding);
   cine.classList.toggle("taped", st.tape > 0.5);
-  stagePov(cine.querySelector<HTMLElement>(".pov")!, st.pov, st.saucer, st.seat);
+  const pov = cine.querySelector<HTMLElement>(".pov")!;
+  pov.hidden = !st.pov;
+  pov.style.setProperty("--lids", (st.pov?.lids ?? 1).toFixed(3));
   cine.querySelector<HTMLElement>(".label")!.textContent = st.label;
   cine.querySelector<HTMLElement>(".timecode")!.textContent = st.timecode;
   const cap = cine.querySelector<HTMLElement>(".caption")!, said = st.caption ? `${st.caption.who}|${st.caption.text}` : "";
@@ -2720,7 +2681,6 @@ function frame(now: number) {
   }
   else if (m) { const t = director.stage.freeze > 0.5 ? 0 : dt * director.stage.slow; draw(m, t); moveFx.update(t); cosmic.update(m, t); } else if (shelf) shelf.update(dt); else if (crowdView) crowdCam(now); else { camera.position.set(Math.cos(now / 4000) * 22, 9, Math.sin(now / 4000) * 22); camera.lookAt(0, 0, 0); }
   frameShot(director.stage.shot);
-  stageSaucer(director.stage.saucer);
   cinema(director.stage);
   drown.update(director.stage);
   const wild = world.ambient();
@@ -2728,12 +2688,13 @@ function frame(now: number) {
   tune.tick(cueNow(wild.night), nearTheEnd(), paused);
   const rim = arena?.getObjectByName("rim");
   if (rim) rim.position.set(-camera.position.x, Math.max(6, camera.position.y * 0.6 + 6), -camera.position.z); // behind what you see, edging it
+  const st = director.stage, set = DRAW && tape.step(st.pov, st.seat, st.saucer?.beam ?? 0, dt), draws = onStage(set);
   // the world's ground was coloured for a straight render; filmic lifts its midtones, so it walks a stop darker
-  renderer.toneMappingExposure = (world.shown ? 0.62 : 1) * looks.brightness; // Settings > Display > Scene brightness
-  grade.enabled = !world.shown; // the open world is graded by its own ground; only an arena wears its skin's grade
+  renderer.toneMappingExposure = (world.shown && !set ? 0.62 : 1) * looks.brightness; // Settings > Display > Scene brightness
+  grade.enabled = !world.shown && !set; // the open world is graded by its own ground; only an arena wears its skin's grade
   renderer.info.reset();
   if (world.shown && worldWarm === "cold") { worldWarm = "warming"; void compileFor(scene).finally(() => { worldWarm = "warm"; }); }
-  if (DRAW && worldWarm !== "warming") { if (composer) composer.render(); else renderer.render(scene, camera); }
+  if (DRAW && (set || worldWarm !== "warming")) draws();
   requestAnimationFrame(frame);
 }
 if (!arena) { const look = ALL_SKINS[skinSel.value] ?? SKINS.stadium!; arena = buildArena(scene, look); setGrade(look); }
@@ -3001,6 +2962,8 @@ Object.assign(window, {
     },
     /** All 64 regions; a built one's id is also a skin for start(). */
     regions: () => REGIONS.map(({ skin, ...r }) => ({ ...r, built: !!skin })),
+    /** Tape 1's set (src/saucer.ts): `at(t)` plays it held at second t; `state()` which set is drawn, where each thing stands on screen and what is in focus. */
+    saucer: { at: (t: number) => playScene("abduction", 0, t), state: () => tape.state() },
     /** The director's scene playing (src/director.ts): `state()` its id, seconds in and what's on screen; `skip()` cuts it short. */
     director: { state: () => ({ beat: director.beat, holding: director.holding, paused: director.paused, ...director.stage }), skip: () => { poke = true; }, cut: () => director.cut(),
       /** Plays a scene by name (SCENES in src/director.ts; none: their names) where you stand; `k` picks a variant. */

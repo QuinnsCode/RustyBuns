@@ -66,8 +66,8 @@ export interface Stage {
   speed: number;
   /** How fast time runs for what the page lets a scene slow (the world, the fight): 1 normal, 0.3 slow motion. */
   slow: number;
-  /** The saucer, and how bright its beam is (0..1). */
-  saucer: (Vec3 & { beam: number }) | null;
+  /** The saucer overhead, and how bright its beam is (0..1). */
+  saucer: { beam: number } | null;
   /** Through your own eyes: lids, blur, and who is leaning over you. */
   pov: Pov | null;
   /** A case file on screen (src/casefile.ts). */
@@ -82,14 +82,14 @@ export interface Stage {
 
 /** What you see through your own eyes, coming to. */
 export interface Pov {
-  /** "ship": the saucer's room over the world, strapped in a chair; "pines": the world itself, flat on your back. */
+  /** "ship": the saucer's room over the world, strapped in a chair; "pines": flat on your back in the wood. */
   where: "ship" | "pines";
   /** 0 shut .. 1 open. */
   lids: number;
-  /** How blurry, in pixels. */
+  /** How blurry, in 1/720ths of the view's height. */
   blur: number;
-  /** 0..1: the shapes leaning over you. */
-  figures: number;
+  /** Seconds on the scene's script: src/saucer.ts moves its sets, its camera and the two greys by it. */
+  t: number;
   /** 0..1: how far up the beam they have gone (the other grey goes first, the page staggers them). */
   up: number;
 }
@@ -133,7 +133,7 @@ export interface Scene extends BaseScene {
   /** The title's text as it changes (a name coming out from under its bars). */
   titleAt?: (t: number) => string;
   label?: string;
-  saucer?: (t: number) => (Vec3 & { beam: number }) | null;
+  saucer?: (t: number) => { beam: number } | null;
   pov?: (t: number) => Pov | null;
   file?: (t: number) => Dossier | null;
   muffle?: number | ((t: number) => number);
@@ -150,10 +150,10 @@ export const HUD_SLIDE = 0.45;
 
 // --- the scenes --------------------------------------------------------------------------------------------------
 
-/** How long the abduction runs, and how high the saucer hovers over you. */
-export const ABDUCTION = 41, HOVER = 26;
+/** How long the abduction runs. */
+export const ABDUCTION = 41;
 /** When you wake the second time, on your back in the pines. */
-export const PINES = 14.6;
+export const PINES = 12.6;
 // The words are content/intro.json (`bun run cms`): first in the saucer, then on your back in the pines.
 const ABDUCTED: [number, string][] = [...INTRO.inTheSaucer, ...INTRO.inThePines].map((l) => [l.at, l.say]);
 /** About how many characters a second people read a caption at. */
@@ -190,33 +190,22 @@ const lift = (t: number, from: number) => {
 };
 /**
  * Tape 1, though nobody is filming yet: you come to strapped in a chair in the saucer, the greys panic and put you
- * back under; you come to again flat on your back in the pines (the camera on the ground, looking up at two shapes
- * leaning over you), they tell you how much trouble the planet is in, get called home and go up the beam, and you
- * wake alone with the Book on your chest. `at` is where you lie.
+ * back under; you come to again flat on your back in the pines with the two of them leaning over you, they tell you how
+ * much trouble the planet is in, get called home and go up the beam, the Book falls out of it onto your chest and puts
+ * you out, and you wake at dawn, alone with it. src/saucer.ts draws all of it, in its own sets.
  */
-export function abduction(at: Vec3): Scene {
-  // You lie a few steps from where you will stand (`at`), the lens a hand off the ground looking up past the shapes
-  // at the sky; then you sit up and look down at your chest, where the Book lies. Nobody else is there.
-  const ground = { x: at.x - 2.6, y: at.y + 0.35, z: at.z - 2.6 }, up = { x: ground.x - 1, y: at.y + 12, z: ground.z - 2.5 };
-  const sat = { x: ground.x, y: at.y + 1.1, z: ground.z }, ahead = { x: ground.x + 0.5, y: at.y + 0.3, z: ground.z + 0.5 };
-  const hover = { x: ground.x - 4, y: at.y + HOVER, z: ground.z - 9 }, gone = { x: at.x - 40, y: at.y + 260, z: at.z + 30 };
-  const saucerAt = (t: number) => t < 35.8 ? { ...hover, y: hover.y + Math.sin(t * 1.3) * 0.6 } : mix(hover, gone, smooth((t - 35.8) / 1.4));
+export function abduction(): Scene {
   // Everything below runs on the script's clock; `clock` stretches it where a line needs reading time.
   const clock = introClock();
-  const pov = (t: number): Pov | null => t < PINES
-      ? { where: "ship", lids: t < 9.6 ? lift(t, 1) : 1 - smooth((t - 9.6) / 2.4), blur: t < 9.6 ? 9 - 4 * smooth((t - 1) / 3) : 5 + 14 * smooth((t - 9.6) / 2.2), figures: 1, up: 0 }
-      : t < 37 ? { where: "pines", lids: lift(t, PINES + 0.4), blur: t < 30 ? 14 - 10 * smooth((t - PINES - 0.4) / 4) : 4 * (1 - smooth((t - 30) / 3)),
-        figures: smooth((t - PINES - 1.2) / 1.6) * (1 - smooth((t - 35.3) / 0.4)), up: smooth((t - 32.2) / 3.4) }
-      : null;
-  const saucer = (t: number) => t < PINES ? null : ({ ...saucerAt(t), beam: t < 31.8 ? 0 : t < 35.6 ? smooth((t - 31.8) / 0.6) : 1 - smooth((t - 35.6) / 0.4) });
-  const shot = (t: number) => t < PINES ? null : {
-    from: mix(ground, sat, smooth((t - 36.2) / 1.6)), at: mix(t < 35.8 ? up : saucerAt(t), ahead, smooth((t - 36.4) / 1.6)), mix: 1 - smooth((t - 39.6) / 1.2),
-  };
+  const pov = (t: number): Pov => t < PINES
+    ? { t, where: "ship", lids: t < 9.6 ? lift(t, 1) : 1 - smooth((t - 10.4) / 1.6), blur: t < 9.6 ? 10 * (1 - smooth((t - 1) / 1.8)) : 14 * smooth((t - 10.2) / 1.8), up: 0 }
+    : { t, where: "pines", lids: t < 36.3 ? lift(t, PINES + 0.3) * (1 - smooth((t - 36.05) / 0.12)) : lift(t, 36.6), blur: 13 * (1 - smooth((t - PINES - 0.6) / 2.2)) + (t > 36.3 ? 10 * (1 - smooth((t - 36.8) / 1.4)) : 0), up: smooth((t - 32.2) / 3.2) };
+  const saucer = (t: number) => t < PINES ? null : { beam: t < 31.8 ? 0 : t < 35.6 ? smooth((t - 31.8) / 0.6) : 1 - smooth((t - 35.6) / 0.4) };
   return {
     id: "abduction", seconds: clock.seconds, skip: true, hold: true, bars: 0, tape: 0, freeze: 0, label: INTRO.label,
     lines: ABDUCTED.map(([at, line]) => [clock.real(at), line]),
     title: [clock.real(37.4), clock.real(40.6), { text: INTRO.title, sub: INTRO.subtitle }],
-    pov: (t) => pov(clock.script(t)), saucer: (t) => saucer(clock.script(t)), shot: (t) => shot(clock.script(t)),
+    pov: (t) => pov(clock.script(t)), saucer: (t) => saucer(clock.script(t)),
   };
 }
 
@@ -383,7 +372,7 @@ const SAMPLE_CARD = (name: string, tier: string): VsCard => ({ name, sub: "Lv 5"
  * use it to look at one, and a new scene goes here so they can.
  */
 export const SCENES = {
-  abduction: (w: Where) => abduction(w.at),
+  abduction: () => abduction(),
   arrival: (w: Where) => arrival(w.n, w.at, w.view),
   lookout: (w: Where) => lookout(w.name, w.at, w.view, w.k),
   trail: (w: Where) => trail("pine-barrens", w.k),
