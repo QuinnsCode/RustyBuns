@@ -79,9 +79,11 @@ export function set(env: THREE.Texture | null, low: boolean) {
       { cam: (u) => ({ from: mix([-2.4, 1.5, -6.6], [-1.6, 2.6, -6], u), at: mix([0.6, 2.5, 0], [0.7, 5.1, 0], over(u, 0.15, 1.1)), fov: 54 }), act: (u, s, dt) => {
         kit.lit([0, 1, 0], 9); mist(s); const y = 4 * over(u, 0.1, 1.2) ** 1.5; you.at([0.8, y, 0], -Math.PI / 2, "look", s * 2); moth.at([0.8, y + 0.95, 0.25], -Math.PI / 2, s, dt, { fly: true }); stare(1, 0.34, -0.2);
       } },
-      { cam: (u) => ({ from: mix([2.6, DECK + 0.75, 1.75], [3, DECK + 0.9, 1.8], u), at: mix([1.05, DECK + 1.9, -2], [0.5, DECK + 2.6, -4], u), fov: 50 }), act: (u, s, dt) => {
-        kit.lit([0, DECK, 0], 11); bridge.on(); river(s); you.at([0.9, DECK, -1.1], -Math.PI * 0.6, "look", 0.8 + s); bulb.power(1);
-        const p = mix([0.5, DECK + 1.9, -8], [-14, DECK + 40, -100], over(s, 0, 4.1)); moth.at(p, -Math.PI / 2 - 0.15, s, dt, { fly: true }); dark();
+      { cam: (u) => ({ from: mix([5.4, DECK + 1.9, 1.3], [3.2, DECK + 0.9, 1.7], over(u, 0.3, 0.8)), at: mix([0.9, DECK + 1.6, -1.2], [0.5, DECK + 2.5, -4], over(u, 0.32, 0.75)), fov: 58 }), act: (u, s, dt) => {
+        kit.lit([0, DECK, 0], 11); bridge.on(); river(s); bulb.power(1);
+        // it lets go of you over the deck; you land flat, and by the time you are up it is a speck
+        const drop = over(s, 0.45, 0.85) ** 2, up = over(s, 1.7, 2.4), hung = s < 0.45; you.at([0.9, DECK + 2.1 * (1 - drop), -1.1], -Math.PI * 0.6, hung ? "run" : "look", hung ? s : 0.8 + s, over(s, 0.5, 0.85) * (1 - up));
+        const p = s < 0.45 ? mix([0.9, DECK + 3.3, -1.5], [0.9, DECK + 3.05, -1.35], s / 0.45) : mix([0.9, DECK + 3.05, -1.35], [-14, DECK + 40, -100], over(s, 0.45, 4.3) ** 1.5); moth.at(p, -Math.PI / 2 - 0.15, s, dt, { fly: true }); if (s < 1.2) stare(1 - s / 1.2, 0.26, -0.15); else dark();
       } },
     ],
   };

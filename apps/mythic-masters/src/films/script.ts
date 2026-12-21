@@ -42,7 +42,7 @@ export const CUTS: Record<Mythic, Record<Part, Cuts>> = {
   mothman: {
     entrance: { cuts: [4, 2.4, 0.9, 3.2], short: 8.3, say: [0.9, 3.4], sounds: [[0, "wind"], [2.2, "hum"], [7.3, "wing"], [8.3, "wing"], [9.2, "wing"]] },
     bind: { cuts: [2.7, 2, 1.2], short: 1.9, say: [4.7, 5.8], sounds: [[0, "hum"], ...every(0.2, 0.42, 9, "wing"), [4.6, "clap"]] },
-    loss: { cuts: [1.7, 4], short: 1.7, say: [3.4, 5.5], sounds: [[0, "wing"], [0.8, "wing"], [1.7, "wind"], [2.2, "wing"], [3.4, "wing"]] },
+    loss: { cuts: [1.7, 4], short: 1.7, say: [3.4, 5.5], sounds: [[0, "wing"], [0.8, "wing"], [1.7, "wind"], [2.5, "thump"], [2.7, "wing"], [3.4, "wing"]] },
   },
   hidebehind: {
     entrance: { cuts: [2.8, 2.3, 2.1, 2, 2.6], short: 9.6, say: [0.6, 2.7], sounds: [[0, "wind"], [2.6, "snap"], [4.9, "snap"], [7.1, "breath"], [9.4, "thump"]] },
