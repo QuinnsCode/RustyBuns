@@ -62,6 +62,8 @@ test.skipIf(!hasChrome)("on a phone: walk with the stick, look with a drag, tap 
       return s;
     })()`);
     await drawn(); // the camera is where the walk and the look put it, so the bass is where the tap will find it
+    // the camera swings round behind you after a look: tap once it's still
+    await until(tab, "qjam.cameraStill()", "the camera still");
     // and has come to rest: the shoulder camera eases after a walk, and a quick machine tapped where the bass had been.
     // Still: the same spot on the screen over six drawn frames in a row
     await until(tab, `(async () => { const at = () => JSON.stringify(qjam.onScreen(${JSON.stringify(bass.id)})), a = at(); for (let i = 0; i < 6; i++) { await new Promise((r) => requestAnimationFrame(r)); if (at() !== a) return false; } return a !== "null"; })()`, "the bass still on the screen", 20_000);

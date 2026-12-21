@@ -91,7 +91,7 @@ export class VideoScreens {
         s = this.make(a.key, v, source, VIDEO_SIZE[size].w, VIDEO_SIZE[size].h);
       }
       s.v = v;
-      const { y } = VIDEO_SIZE[size];
+      const y = VIDEO_SIZE[size].y + (a.y ?? 0);
       s.normal.set(Math.sin(a.yaw), 0, Math.cos(a.yaw));
       s.middle.set(a.at[0], y, a.at[1]).addScaledVector(s.normal, 0.04);
       if (s.css) { s.css.position.copy(s.middle); s.css.rotation.set(0, a.yaw, 0); }

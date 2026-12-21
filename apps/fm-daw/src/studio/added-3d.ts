@@ -117,7 +117,7 @@ function screen(a: Added): THREE.Group {
 /** One added thing, standing where it was put. */
 export function addedThing(a: Added): THREE.Group {
   const g = a.form === "app" ? screen(a) : model(a);
-  g.position.set(a.at[0], 0, a.at[1]);
+  g.position.set(a.at[0], a.y ?? 0, a.at[1]);
   g.rotation.y = a.yaw;
   g.userData.added = a.key;
   return g;
@@ -139,5 +139,5 @@ export function dropAdded(thing: THREE.Object3D) {
 /** Where a screen's middle (or the middle of a 3D thing a click opens) stands in the room, to see whether a tap or the crosshair lands on it. */
 export function screenMiddle(a: Added): THREE.Vector3 {
   const v = ADDABLES[a.id].video, y = v ? VIDEO_SIZE[v].y : a.form === "3d" && ADDABLES[a.id].opens ? EURO_WALL.middle : SCREEN.y;
-  return new THREE.Vector3(a.at[0], y, a.at[1]);
+  return new THREE.Vector3(a.at[0], y + (a.y ?? 0), a.at[1]);
 }

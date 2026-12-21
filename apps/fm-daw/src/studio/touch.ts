@@ -12,6 +12,10 @@ export const touchScreen = () => matchMedia("(pointer: coarse)").matches;
 export interface TouchHooks {
   /** A short tap on the room, where it landed on the screen. */
   tap(x: number, y: number): void;
+  /** A finger held still on the room. True: whoever answered has the finger now, so it no longer looks about. */
+  hold(x: number, y: number, pointer: number): boolean;
+  /** It was no hold after all: a tap or a drag the page heard of late. Undo what `hold` did. */
+  unhold(): void;
   /** A key of the touch keyboard (its computer key's code, as the note keys go), down or up. */
   note(code: string, down: boolean): void;
   /** The octave buttons: -1 down, 1 up. */
@@ -21,9 +25,14 @@ export interface TouchHooks {
 /** What to show this frame: in the room or not, seated or not, and the keys to play (null: none here). */
 export interface TouchFrame { play: boolean; seated: boolean; caps: Cap[] | null; held: Iterable<string> }
 
+/** A finger on the room: where it came down, when, how far it has gone, and what its hold found: the room, or a thing now in hand. */
+interface Finger { x: number; y: number; lastX: number; lastY: number; at: number; far: number; held?: "room" | "taken" }
+
 /** How far (px) a finger may move and how long (ms) it may stay down for its touch to be a tap, not a look. Timed by
  *  the events' own stamps, not by when a handler got to run: a slow frame between the two must not turn a tap into a look. */
 const TAP_PX = 12, TAP_MS = 350;
+/** How long (ms) a finger stays put to be held down. */
+const HOLD_MS = 500;
 /** The stick's reach from its middle, px. */
 const REACH = 46;
 
@@ -61,8 +70,8 @@ export class TouchControls {
   private shown = "";
   /** The last finger lifted off the room: how long it was down (ms) and how far it went (px). */
   private lifted: { ms: number; far: number } | null = null;
-  /** Fingers on the room: where each came down, when, and how far it has gone. */
-  private readonly fingers = new Map<number, { x: number; y: number; lastX: number; lastY: number; at: number; far: number }>();
+  /** Fingers on the room. */
+  private readonly fingers = new Map<number, Finger>();
   /** Fingers on the keyboard: the key each is on. */
   private readonly onKey = new Map<number, string>();
 
@@ -79,18 +88,29 @@ export class TouchControls {
       if (e.pointerType !== "touch") return;
       e.preventDefault(); // no mousedown after it (that would ask for the pointer lock)
       this.fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, lastX: e.clientX, lastY: e.clientY, at: e.timeStamp, far: 0 });
+      // a beat later than it's due: after a long frame, a finger that has lifted since gets to say so first, and it's a tap
+      setTimeout(() => setTimeout(() => {
+        const f = this.fingers.get(e.pointerId);
+        if (f?.at === e.timeStamp && f.far < TAP_PX) f.held = hooks.hold(f.lastX, f.lastY, e.pointerId) ? "taken" : "room";
+      }, 30), HOLD_MS);
     });
+    // the hold timer can run before the page hears that the finger moved or lifted in time: the event's own stamp says so
+    const early = (f: Finger, e: PointerEvent) => e.timeStamp - f.at < HOLD_MS;
+    const unhold = (f: Finger) => { f.held = undefined; hooks.unhold(); };
     canvas.addEventListener("pointermove", (e) => {
       const f = this.fingers.get(e.pointerId);
       if (!f) return;
-      this.look.x += e.clientX - f.lastX; this.look.y += e.clientY - f.lastY;
-      f.lastX = e.clientX; f.lastY = e.clientY;
       f.far = Math.max(f.far, Math.hypot(e.clientX - f.x, e.clientY - f.y));
+      // a held finger that drags on looks about, unless it has a thing in hand: that it moves
+      if (f.held && f.far >= TAP_PX && (f.held === "room" || early(f, e))) unhold(f);
+      if (f.held !== "taken") { this.look.x += e.clientX - f.lastX; this.look.y += e.clientY - f.lastY; }
+      f.lastX = e.clientX; f.lastY = e.clientY;
     });
     const lift = (e: PointerEvent) => {
       const f = this.fingers.get(e.pointerId);
       if (!f) return;
       this.fingers.delete(e.pointerId);
+      if (f.held && early(f, e)) unhold(f);
       this.lifted = { ms: Math.round(e.timeStamp - f.at), far: Math.round(f.far) };
       if (e.type === "pointerup" && f.far < TAP_PX && e.timeStamp - f.at < TAP_MS) hooks.tap(e.clientX, e.clientY);
     };
