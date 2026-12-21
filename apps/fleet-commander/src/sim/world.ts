@@ -541,7 +541,7 @@ export const QUEUE_MAX = 5;
 export const WING_SIZE: Record<Role, number> = { interceptor: 5, bomber: 4, escort: 5, scout: 3 };
 /** Which hulls have a yard: carriers, a station and your flagship. */
 export const builds = (w: World, s: Ship) => !s.dead && (s.kind === "carrier" || s.kind === "station" || s.id === w.flagship);
-/** What a yard builds here: Darts, Mauls and Wardens everywhere, and Kites (scouts) where there is a fog to scout. */
+/** What a yard builds here: Darts, Mauls and Wardens everywhere, and Scobs (scouts) where there is a fog or a mine belt to scout. */
 export const yardRoles = (w: World): Role[] => (w.field || w.ground?.belts.length ? ["interceptor", "bomber", "escort", "scout"] : ["interceptor", "bomber", "escort"]);
 
 /** Supply in (a held strongpoint, a tender) or out: never below zero. The one door for both. */

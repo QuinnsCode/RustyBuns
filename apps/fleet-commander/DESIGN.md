@@ -45,7 +45,7 @@ big-RTS way. Built so far, and what comes next:
 - **The supply line (built, #7706).** A tender comes in through the lane when called, docks beside a hull, restocks
   torpedoes, rearms wings on the spot and patches shields; it carries supply. It is slow and soft, so guarding it is a
   play (escort), and killing theirs is one too.
-- **The yards (built, #7705).** Carriers and the flagship build wings from a queue (Dart, Maul, Warden, and Kite in the
+- **The yards (built, #7705).** Carriers and the flagship build wings from a queue (Dart, Maul, Warden, and Scob in the
   Theater), each with a cost in supply and a build time, shown on the ship's card; with one picked, 1 2 3 queue. Up to 5
   queued; a finished wing waits on deck. Supply is `World.supply` in every battle (12 a side to start a quick battle,
   the Armada or the Chase; none in the lessons), and the Liberation's yards queue by temper (`TEMPER_YARD`) to replace what they lose, never past the wings they started with, and not on a carrier spooling its jump. The plain commander (`autoCommander`) keeps the flagship's yard busy too, Mauls and Darts in turn. Supply comes only from tenders and held strongpoints:
@@ -118,7 +118,7 @@ Armada (`World.ground`, `src/sim/ground.ts`). No new controls: every helm uses w
   units (7% of its strength each, most of it past the shields) and makes less than half speed; craft fly over. The side
   that laid the belt knows its paths. The other learns one by sweeping it with a scout wing or a sensor ship, or by
   seeing an enemy hull use it. Until then the table shows mines there like anywhere else. The flagship's yard builds
-  Kites (scouts) in these battles for that. A helm takes a known path, or goes round the end, when that is
+  Scobs (scouts; short for scout observation) in these battles for that. A helm takes a known path, or goes round the end, when that is
   not too far; otherwise it goes straight through, and pays (`BELT`).
 - **Blind spots.** A planet or a moon blocks sensors. A hull with no clear line from any enemy eye is hidden until it
   fires, then seen for 4 s. The table shades them: blue where yours can hide, orange where theirs can. They move as the

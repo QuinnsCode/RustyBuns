@@ -131,7 +131,7 @@ export function fitSensors(w: World, side: Side): string {
   if (w.supply[side] < SENSORS_COST) return `Needs ${SENSORS_COST} supply; you have ${Math.floor(w.supply[side])}.`;
   f.tier[side] = 1;
   addSupply(w, side, -SENSORS_COST);
-  if (side === "navy") say(w, "navy", "Sensors", "Thermal sensors online. Every ship sees into the rifts now, and the scouts into the shear.");
+  if (side === "navy") say(w, "navy", "Sensors", "Thermal sensors online. Every ship sees into the rifts now, and the Scobs into the shear.");
   return "";
 }
 
@@ -254,6 +254,6 @@ export function theater(seed: number): World {
   ];
   sensors(w);
   say(w, "navy", "Helm", "Out of hyperspace at the edge of the Pyre system.");
-  say(w, "navy", "Sensors", "The Liberation is here, but the board is dark: nothing in the rifts or the star's heat. Send the scouts.");
+  say(w, "navy", "Sensors", "The Liberation is here, but the board is dark: nothing in the rifts or the star's heat. Send the Scobs.");
   return w;
 }

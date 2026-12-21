@@ -77,7 +77,7 @@ function show(id = now.id, view: View = now.view) {
   camera.up.set(0, view === "top" ? 0 : 1, view === "top" ? -1 : 0);
   camera.lookAt(mid);
   const kind = id.split("~")[0]!, s = isShip(kind) ? SHEETS[kind] : CRAFT.find((c) => craftId(c) === kind);
-  caption.textContent = s ? `${s.title} · ${s.length} × ${s.beam} × ${s.height} m · ${id.split("~")[1] ?? "whole"} · ${view}` : `Dart, Maul, Warden, Kite · Hornet, Lancer, Shrike, Moth · ${view}`;
+  caption.textContent = s ? `${s.title} · ${s.length} × ${s.beam} × ${s.height} m · ${id.split("~")[1] ?? "whole"} · ${view}` : `Dart, Maul, Warden, Scob · Hornet, Lancer, Shrike, Moth · ${view}`;
   return state();
 }
 

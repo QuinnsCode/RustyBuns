@@ -135,7 +135,7 @@ function startBattle(w: World, kind: typeof ui.kind) {
   ui.open = openNow(kind === "level" ? LEVELS[ui.level].id : undefined);
   buildPlays();
   buildHand(w);
-  flash(w.field ? (touchMode ? "The board is dark. Tap the scouts, then the black." : "The board is dark. Send the scouts (3).") : w.mode === "armada" ? "Your captains wait for orders." : `Over ${w.planet.name}. Call a play.`);
+  flash(w.field ? (touchMode ? "The board is dark. Tap the Scobs, then the black." : "The board is dark. Send the Scobs (3).") : w.mode === "armada" ? "Your captains wait for orders." : `Over ${w.planet.name}. Call a play.`);
   cores = new Map(w.ships.map((s) => [s.id, coreMarks(s)]));
   coreSeen = { arrived: false, lost: false };
   // Your career: you are dressed for your step, and its first battle opens on its scene (CAREER in src/names.ts).
@@ -871,7 +871,7 @@ document.addEventListener("keydown", (e) => {
   // 7 8 9 0 call the cards in your hand; an empty place leaves the key picking, as before.
   const card = ui.w?.hand?.[HAND_KEYS.indexOf(key)];
   if (card) { pickCard(card.id); return; }
-  // A yard picked on its own: 1 2 3 (4 in the theater) queue Darts, Mauls, Wardens (Kites), the big-RTS habit.
+  // A yard picked on its own: 1 2 3 (4 where there is something to scout) queue Darts, Mauls, Wardens (Scobs), the big-RTS habit.
   const yd = ui.w && pickedYard(ui.w), role = yd && ui.w ? yardRoles(ui.w)[n - 1] : undefined;
   if (yd && role && !e.shiftKey) { yard(yd.id, role); return; }
   if (n >= 1 && n <= 9) { selectIndex(n - 1, e.shiftKey); return; }
@@ -961,7 +961,7 @@ function buildPlays() {
   const paid = !!w?.field?.points.length;
   const field = w?.field ? group(
     control({ glyph: RadioTower, name: "Ping", word: "Ping", more: `Sensor ship: everything within ${PING.reach / 1000}k shows for ${PING.lasts} s, rifts, heat shear and mines too; the Liberation hears it for ${PING.loud} s. Every ${PING.every} s.`, key: "K", attrs: `data-act="ping"`, cls: "ord" }),
-    ...(paid ? [control({ glyph: Thermometer, name: "Thermal sensors", word: "Thermal", more: `Every ship sees into the rifts, and scouts into the star's heat shear: ${SENSORS_COST} supply.`, key: "J", attrs: `data-buy="sensors"`, cls: "ord buy" }).replace("</button>", `<small class="num">${SENSORS_COST}</small></button>`)] : []),
+    ...(paid ? [control({ glyph: Thermometer, name: "Thermal sensors", word: "Thermal", more: `Every ship sees into the rifts, and Scobs into the star's heat shear: ${SENSORS_COST} supply.`, key: "J", attrs: `data-buy="sensors"`, cls: "ord buy" }).replace("</button>", `<small class="num">${SENSORS_COST}</small></button>`)] : []),
   ) : "";
   const layer = group(
     control({ glyph: ChevronsUp, name: "Climb", word: "Climb", more: `The picked wings climb a layer (${LAYER.shift} s). High sees further. Craft only fight in their own layer, or one apart at half.`, key: "/", attrs: `data-layer="up"`, cls: "ord" }),

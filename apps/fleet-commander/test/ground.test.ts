@@ -47,7 +47,7 @@ test("a path shows once a scout sweeps it or one of theirs is seen using it, and
   Object.assign(fl, { x: -7500, z });
   run(w, 2);
   expect(path.known).toEqual({ navy: false, rim: true });
-  addWing(w, fl, "scout", "Kite", 3, w.t);
+  addWing(w, fl, "scout", "Scob", 3, w.t);
   run(w, 10);
   expect(path.known.navy).toBe(true);
   fl.order = { k: "move", x: 4000, z: 0 };
