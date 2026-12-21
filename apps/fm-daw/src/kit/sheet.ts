@@ -25,15 +25,15 @@ export async function kitFiles(kit: string): Promise<KitFiles> {
   return out;
 }
 
-/** The pedal's part swaps as Q Amp and Q Builder keep them (../amp/parts-store.ts). */
+/** The pedal's part swaps as Q Amp and Circuit Lab keep them (../amp/parts-store.ts). */
 export const savedSwaps = (pedal: string): Swaps => readParts().swaps[pedal] ?? {};
 /** The pedal's Drive knob as Q Amp last left it, 0 to 10 (5 if never turned). */
 export const savedDrive = (pedal: string): number => readParts().drive[pedal] ?? 5;
-/** The pedal's added, removed and rewired parts, from Q Builder. */
+/** The pedal's added, removed and rewired parts, from Circuit Lab. */
 export const savedEdits = (pedal: string): Edit[] => readParts().edits[pedal] ?? [];
 
 /** What a sheet says where the stock board's files would be, for a pedal whose circuit has changed. */
-const NEW_LAYOUT = "Your circuit has new parts or wiring, so the stock board doesn't fit it: it needs a new layout. Remake it in Q Builder, route the new board in tscircuit, and order that.";
+const NEW_LAYOUT = "Your circuit has new parts or wiring, so the stock board doesn't fit it: it needs a new layout. Remake it in Circuit Lab, route the new board in tscircuit, and order that.";
 
 type Tab = Side | "panel" | "parts" | "files" | "band";
 /** Each tab, and whether a pedal's sheet and a module's have it: a module has its front panel, no tolerance band yet. */

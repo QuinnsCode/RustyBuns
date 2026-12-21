@@ -58,7 +58,7 @@ export const lesson: ConceptLesson = {
     { ask: "A DAW's meter peaks at −6 dBFS. What part of full scale is that?", answer: "10^(−6/20) = 10^(−0.3) ≈ 0.50: half of full scale." },
     { ask: "In front of a PA stack, a meter reads 120 dB SPL. What is the sound pressure?", answer: "p = 20 µPa × 10^(120/20) = 20 × 10⁻⁶ × 10⁶ = 20 Pa." },
   ],
-  check: { say: "Open Q Builder and put the scope on the pedal's input net while the riff plays, and read its biggest swing. Then put it on the output net and read that one. The gain is 20 × log₁₀(out / in) dB. Turn the pedal's knob up and do it again: the gain in dB goes up.", href: "/builder.html" },
+  check: { say: "Open Circuit Lab and put the scope on the pedal's input net while the riff plays, and read its biggest swing. Then put it on the output net and read that one. The gain is 20 × log₁₀(out / in) dB. Turn the pedal's knob up and do it again: the gain in dB goes up.", href: "/builder.html" },
   why: { say: "Why is it 20 for voltage and 10 for power? Because across a resistance R the power is V²/R: that comes from Ohm's law, one stop down.", lesson: "ohms-law" },
   gear: { say: "Q Amp: the head's Gain and Master knobs are two stages of gain staging, one early in the chain and one late. And a 100 W head is only 3 dB louder than a 50 W one.", href: "/amp.html" },
   canNow: "turn power and voltage ratios into dB, read dBu, dBV, dBFS and dB SPL, and add up the gains along a signal chain",

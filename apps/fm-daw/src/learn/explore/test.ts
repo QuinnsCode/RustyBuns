@@ -21,7 +21,7 @@ export const lesson: ExploreLesson = {
     { say: "Now there is a blob of solder across C5's two legs, which sit only 2.5 mm apart. The meter beeps: a short. Don't power the board. Heat the blob with the iron and pull it away, then test again until it is silent.", figure: "toy-beep", set: { pair: "short", bridge: "1" },
       term: { word: "solder bridge", means: "solder that has run across from one pad to the next and joined two nets by mistake." } },
   ],
-  tryIt: { say: "In Q Builder, choose Q Dist, then click one of the copper lines on its board. The scope moves to that line's net: every pin on it is one the meter should beep between.", href: "/builder.html" },
+  tryIt: { say: "In Circuit Lab, choose Q Dist, then click one of the copper lines on its board. The scope moves to that line's net: every pin on it is one the meter should beep between.", href: "/builder.html" },
   real: { say: "Power a board for the first time through a current limit, read the voltages each net must show, and follow a signal to a fault.", lesson: "board-test" },
   canNow: "say how a meter's beep mode checks a board, and why 9 V to ground must stay silent",
 };

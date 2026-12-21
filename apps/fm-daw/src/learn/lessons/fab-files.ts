@@ -53,9 +53,9 @@ export const lesson: ConceptLesson = {
     { ask: "What does %ADD15R,1.600000X1.600000*% define? Which pads on Q Dist use a shape like that?", answer: "Aperture D15: a rectangle 1.6 mm by 1.6 mm, a square. Q Dist's square pads mark pin 1, for example U1's pin 1." },
     { ask: "Q Dist's pick-and-place file says R4,2.46,-15.15,top,-90. What does it tell the machine?", answer: "R4's centre is at x = 2.46 mm, y = −15.15 mm, on the top side, turned by −90° (a quarter turn clockwise) from its footprint's drawn position." },
   ],
-  check: { say: "Open Q Builder, pick Q Dist, go to Build it and press Gerbers. Open the zip: count the files (11), find the drill file, and count the copper layers (F_Cu and B_Cu: 2). The line under the board gives the holes and pads it read from the same files.", href: "/builder.html" },
+  check: { say: "Open Circuit Lab, pick Q Dist, go to Build it and press Gerbers. Open the zip: count the files (11), find the drill file, and count the copper layers (F_Cu and B_Cu: 2). The line under the board gives the holes and pads it read from the same files.", href: "/builder.html" },
   why: { say: "Why do the files look like this? Each one is a drawing of something the layout already holds: the copper, the holes, the parts and where they go. The fab files are the layout, written out so a machine can make it.", lesson: "layout-routing" },
-  gear: { say: "Every Q pedal and every sound wall module has its kit in circuits/: the Gerbers, the drill file, bom.csv and pnp.csv, written by scripts/pcb.ts. Q Builder's Gerbers and Kit buttons zip them.", href: "/builder.html" },
+  gear: { say: "Every Q pedal and every sound wall module has its kit in circuits/: the Gerbers, the drill file, bom.csv and pnp.csv, written by scripts/pcb.ts. Circuit Lab's Gerbers and Kit buttons zip them.", href: "/builder.html" },
   canNow: "read a Gerber line, name the files a fab needs, and check a pad against a fab's rules",
   readMore: [
     { name: "Ucamco: the Gerber format specification", href: "https://www.ucamco.com/en/gerber" },

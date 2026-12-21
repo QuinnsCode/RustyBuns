@@ -1939,11 +1939,11 @@ Every studio you can pick has a star: **Pick your studio** on your first visit, 
 
 ### The Green Room opens on things to try, ticked as you do them
 
-Sign in and the Green Room opens on **Tours**: a list of questions like "Have you been to the Music DAW?", "Have you made a 3D environment?" and "Have you run your own event?". Each card takes you straight there. It ticks itself once you have really done it, and the tick follows your account. The next one to try says **Start here**. Running a festival is on the list, marked Soon.
+Sign in and the Green Room opens on **Tours**: a list of questions like "Have you built a track in QDAW?", "Have you made a 3D environment?" and "Have you run your own event?". Each card takes you straight there. It ticks itself once you have really done it, and the tick follows your account. The next one to try says **Start here**. Running a festival is on the list, marked Soon.
 
 <details><summary>More</summary>
 
-The next tab, **News**, has Qollab Studio news and your feed: every app, back to your last room, the next lesson and who's on. Then come **Learn**, **Studio**, **Build** and **Event**. Apps are titled by what they are, with their own name small under it: Music DAW (QDAW), DJ decks (Q2Decks), Circuit lab (Q Builder). **Customize your Green Room**, at the top, picks what is pinned on News.
+The next tab, **News**, has Qollab Studio news and your feed: every app, back to your last room, the next lesson and who's on. Then come **Learn**, **Studio**, **Build** and **Event**. Apps are named for what they are, here and on every page: Stage Builder (was Event Planner), Amps & Pedals (was Q Amps), Circuit Lab (was Q Builder), Speaker Builder (was Speakers) and Live Show (was The Event). They stand in clear groups: the **3D Sandbox** (build a space, build its speakers, jam in it, put on a show), **Make Music** (QDAW and Q2Decks) and the **Circuit Sandbox**. Each says what it is in a few words under its name. **Customize your Green Room**, at the top, picks what is pinned on News.
 
 - The list is `TOURS` in `apps/fm-daw/src/tours.ts`, with the rule that ticks each one. `src/visits.ts` marks an app opened by any door. The done ones are `tours` in the kept layout (`src/green-room-layout.ts`).
 - An account that landed on the old Home tab lands on Tours. **Open here** still makes any tab the one you land on.

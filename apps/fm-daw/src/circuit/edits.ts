@@ -1,5 +1,5 @@
-// A change to a pedal's circuit past a part's value (#6423): parts added, removed and rewired. Q Builder makes them,
-// they are kept with the swaps (../amp/parts-store.ts), and Q Builder's bench, Q Amp's rig and the build sheet all
+// A change to a pedal's circuit past a part's value (#6423): parts added, removed and rewired. Circuit Lab makes them,
+// they are kept with the swaps (../amp/parts-store.ts), and Circuit Lab's bench, Q Amp's rig and the build sheet all
 // build the pedal from the changed board.
 import { check, isRecord, num, obj, oneOf, opt, str, type Of } from "@rustybuns/util/guard";
 import { BOARDS, farads, ohms, type BoardId } from "./circuits.ts";

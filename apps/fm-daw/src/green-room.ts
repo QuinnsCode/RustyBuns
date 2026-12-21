@@ -1,10 +1,10 @@
 // The Green Room: where a signed-in person lands on /door.html instead of the three-lane front door (src/front.ts,
 // still there signed out and as "Full map", ?map=1). On the left every app in a narrow column, each its rune
-// (src/runes.ts): Favorites (star any app), Recent (the last ten opened), then Learn, Studio and Event; the slider on top
+// (src/runes.ts): Favorites (star any app), Recent (the last ten opened), then Learn, the 3D Sandbox, Make Music and the Circuit Sandbox; the slider on top
 // switches it between words and icons alone. Each section folds; Arrange (the column's foot) lets them move (drag a head,
 // or its arrows), and Done locks them again. Along the top one row of tabs. Everything you can open is a block on a plate
 // (`plate`), one shape everywhere. Tours comes first: things to try, each ticked once you've done it (src/tours.ts). News
-// has a plate per lane and one for what's yours, with what to carry on with under them; Learn, Studio and Event open on their journeys (FLOWS in src/paths.ts), each a plate of numbered steps, then the
+// has a plate per group (the 3D Sandbox, Make Music, the Circuit Sandbox) and one for what's yours, with what to carry on with under them; Learn, Studio and Event open on their journeys (FLOWS in src/paths.ts), each a plate of numbered steps, then the
 // course, every tool, or tonight; Build is your saved things on shelves. Any tab can be the one you land on. All of it is
 // kept on the account (/layout, src/green-room-layout.ts), so it follows the person to any device. `qgreen` is the
 // harness (test/green-room.test.ts).
@@ -20,7 +20,7 @@ import { SKIN } from "./guest-list.ts";
 import { learnDone, lessonsDone } from "./lessons-done.ts";
 import { mountLearnBoard } from "./learn-board.ts";
 import { COURSE_PAGE, DOOR, FLOWS, LESSONS, type LearnPath, type Lesson, PATHS, pathOf, savedHref, SECTORS, stepHref, STUDIO_START, type PathId, type SectorId } from "./paths.ts";
-import { appsIn, folded, isPinned, Layout, layoutOf, moved, opened, pinned, starred, TABS, type Place, type SectionId, type TabId } from "./green-room-layout.ts";
+import { appsIn, folded, isPinned, Layout, layoutOf, moved, opened, pinned, SECTION_SAY, SECTIONS, starred, TABS, type GroupId, type Place, type SectionId, type TabId } from "./green-room-layout.ts";
 import { runeButton, RUNES, type RuneId } from "./runes.ts";
 import { myDesigns } from "./studio/my-designs.ts";
 import { keptClient } from "./kept-client.ts";
@@ -148,13 +148,7 @@ async function pull() {
   draw();
 }
 
-const SAY: Record<SectionId, { word: string; rune: RuneId }> = {
-  favorites: { word: "Favorites", rune: "favorites" }, recent: { word: "Recent", rune: "recent" },
-  learn: { word: SECTORS[0]!.word, rune: "learn" }, studio: { word: SECTORS[1]!.word, rune: "studio" },
-  event: { word: SECTORS[2]!.word, rune: "event" },
-};
-/** An app by what it is ("Music DAW"); its own name ("QDAW") goes small under it. */
-const shortName = (id: PathId) => pathOf(id).is;
+const shortName = (id: PathId) => pathOf(id).name;
 /** Opening an app from the Green Room puts it first in Recent. */
 const opening = (id: PathId) => () => arrange(opened(layout, id), true);
 
@@ -163,7 +157,7 @@ function appRow(id: PathId): HTMLLIElement {
   const p = pathOf(id), fav = layout.favorites.includes(id), li = document.createElement("li");
   li.innerHTML = `<a class="app" href="${p.href}">${runeButton(id)}<span class="nm"></span></a><button class="star" type="button" aria-pressed="${fav}">${svg(STAR, 16)}</button>`;
   const a = li.querySelector<HTMLAnchorElement>("a")!, star = li.querySelector<HTMLButtonElement>(".star")!;
-  a.dataset.app = id; a.title = `${shortName(id)} (${p.name}): ${p.does}`; a.querySelector(".nm")!.textContent = shortName(id);
+  a.dataset.app = id; a.title = `${shortName(id)}: ${p.does}`; a.querySelector(".nm")!.textContent = shortName(id);
   a.addEventListener("click", opening(id));
   star.setAttribute("aria-label", fav ? `Take ${shortName(id)} out of favorites` : `Add ${shortName(id)} to favorites`);
   star.addEventListener("click", () => arrange(starred(layout, id)));
@@ -206,7 +200,7 @@ function listed(s: SectionId): PathId[] {
   return ids.filter((id) => !below.some((b) => appsIn(layout, b).includes(id)));
 }
 function section(s: SectionId, ids: PathId[]): HTMLElement {
-  const say = SAY[s], shut = layout.folded.includes(s);
+  const word = SECTION_SAY[s], shut = layout.folded.includes(s);
   const sec = document.createElement("section");
   sec.className = `gr-sec${shut ? " shut" : ""}`; sec.dataset.sec = s;
   sec.innerHTML = arranging
@@ -215,12 +209,12 @@ function section(s: SectionId, ids: PathId[]): HTMLElement {
     <button class="mv" type="button" data-by="-1">${svg(UP)}</button><button class="mv" type="button" data-by="1">${svg(DOWN)}</button></div><ul></ul>`
     : `<div class="gr-head"><button class="fold" type="button" aria-expanded="${!shut}"><b></b>${svg(DOWN)}</button></div><ul></ul>`;
   const fold = sec.querySelector<HTMLButtonElement>(".fold")!;
-  fold.querySelector("b")!.textContent = say.word;
-  fold.title = `${shut ? "Open" : "Fold"} ${say.word}`;
+  fold.querySelector("b")!.textContent = word;
+  fold.title = `${shut ? "Open" : "Fold"} ${word}`;
   fold.addEventListener("click", () => arrange(folded(layout, s)));
   for (const mv of sec.querySelectorAll<HTMLButtonElement>(".mv")) {
     const by = Number(mv.dataset.by);
-    mv.setAttribute("aria-label", `Move ${say.word} ${by < 0 ? "up" : "down"}`);
+    mv.setAttribute("aria-label", `Move ${word} ${by < 0 ? "up" : "down"}`);
     mv.addEventListener("click", () => arrange(moved(layout, s, by)));
   }
   const head = sec.querySelector<HTMLElement>(".gr-head")!;
@@ -261,7 +255,7 @@ $(".gr-arrange").addEventListener("click", () => {
 // ---- plates: everything you can open, one shape (a coloured plate, small blocks, a word under each) ----
 interface Block { rune: RuneId; word: string; also?: string; href: string; tip: string; opens: PathId | null }
 /** A plate in its lane's colour. `steps` numbers the blocks and joins them up: a journey, done left to right. */
-function plate(title: string, lane: SectorId | "yours", blocks: readonly Block[], steps = false): HTMLElement {
+function plate(title: string, lane: SectorId | GroupId | "yours", blocks: readonly Block[], steps = false): HTMLElement {
   const el = document.createElement("section"), h = document.createElement("h3"), ol = document.createElement(steps ? "ol" : "ul");
   el.className = `gr-plate${steps ? " walk" : ""}`; el.dataset.plate = lane; h.textContent = title;
   ol.append(...blocks.map((b, i) => {
@@ -277,7 +271,7 @@ function plate(title: string, lane: SectorId | "yours", blocks: readonly Block[]
   el.append(h, ol);
   return el;
 }
-const appBlock = (id: PathId): Block => ({ rune: id, word: shortName(id), also: pathOf(id).name, href: pathOf(id).href, tip: pathOf(id).does, opens: id });
+const appBlock = (id: PathId): Block => ({ rune: id, word: shortName(id), also: pathOf(id).is, href: pathOf(id).href, tip: pathOf(id).does, opens: id });
 /** Each lane's journeys (FLOWS), on its own tab. */
 function drawJourneys() {
   for (const box of root.querySelectorAll<HTMLElement>(".gr-map[data-lane]")) box.replaceChildren(...FLOWS.filter((x) => x.lane === box.dataset.lane)
@@ -285,7 +279,7 @@ function drawJourneys() {
 }
 
 // ---- places: a card with a small picture of where it goes (public/places, scripts/place-pictures.ts) ----
-/** Each app's picture: its own page, or the studio it opens into. Q Builder has none yet: its rune stands in. */
+/** Each app's picture: its own page, or the studio it opens into. Circuit Lab has none yet: its rune stands in. */
 const APP_PIC: Partial<Record<PathId, string>> = {
   amps: "tool-amps", instruments: "tool-decks", speakers: "tool-speakers", planner: "tool-planner", daw: "tool-daw",
   playground: HOME_STUDIO, learn: "console-room", event: "sound-stage",
@@ -306,7 +300,7 @@ interface Card { href: string; pic: string | null; rune: RuneId; kind: string; n
 function cardOf(p: Place): Card {
   if (p.kind === "room") return { href: roomHref(p.id, p.studio, p.name), pic: p.studio || HOME_STUDIO, rune: "playground", kind: `ROOM · ${words(p.studio)}`, name: p.name || words(p.id), place: p, opens: "playground" };
   if (p.kind === "saved") return { href: savedHref(p.path, p.id), pic: APP_PIC[p.path] ?? null, rune: p.path, kind: `${kindOf(p.path).toUpperCase()} · ${shortName(p.path)}`, name: p.name || kindOf(p.path), place: p, opens: p.path };
-  return { href: pathOf(p.path).href, pic: APP_PIC[p.path] ?? null, rune: p.path, kind: pathOf(p.path).name, name: shortName(p.path), place: p, opens: p.path };
+  return { href: pathOf(p.path).href, pic: APP_PIC[p.path] ?? null, rune: p.path, kind: pathOf(p.path).is.toUpperCase(), name: shortName(p.path), place: p, opens: p.path };
 }
 const appPlace = (id: PathId): Place => ({ kind: "app", id, path: id, studio: "", name: "" });
 const MY_STUDIO: Card = { href: STUDIO_START, pic: HOME_STUDIO, rune: "studio", kind: "YOUR STUDIO", name: "My studio", place: null, opens: null };
@@ -342,7 +336,7 @@ function pinButton(p: Place, name: string): HTMLButtonElement {
 function drawNews() {
   const yours = plate("Yours", "yours", [{ rune: "studio", word: MY_STUDIO.name, href: MY_STUDIO.href, tip: "Walk back into your studio, at the keys", opens: null },
     ...layout.places.map(cardOf).map((c): Block => ({ rune: c.rune, word: c.name, href: c.href, tip: `${c.name}, ${c.kind.toLowerCase()}`, opens: c.opens }))]);
-  $("#gr-news .gr-map").replaceChildren(...SECTORS.map((x) => plate(x.word, x.id, PATHS.filter((p) => p.sector === x.id).map((p) => appBlock(p.id)))), yours);
+  $("#gr-news .gr-map").replaceChildren(...SECTIONS.flatMap((s) => (s === "favorites" || s === "recent" ? [] : [plate(SECTION_SAY[s], s, appsIn(layout, s).map(appBlock))])), yours);
   $(".gr-mine").replaceChildren(placeCard(MY_STUDIO, { big: true }));
   drawNext();
 }

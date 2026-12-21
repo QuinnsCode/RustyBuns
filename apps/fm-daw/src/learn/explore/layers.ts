@@ -22,7 +22,7 @@ export const lesson: ExploreLesson = {
       term: { word: "ground plane", means: "a whole layer, or a wide patch, of copper given over to ground." } },
     { say: "Q Dist has no ground plane. Light its ground net: it is ordinary traces on both sides, joining 13 pins. For a 9 V pedal with small, slow signals that works well. Boards with fast chips gain far more from a plane.", figure: "toy-layers", set: { side: "both", ground: "1" } },
   ],
-  tryIt: { say: "In Q Builder, choose Q Dist, then press Top, then Bottom. Hunt for a wide sheet of copper on either side. You won't find one: Q Dist carries its ground on thin lines.", href: "/builder.html" },
+  tryIt: { say: "In Circuit Lab, choose Q Dist, then press Top, then Bottom. Hunt for a wide sheet of copper on either side. You won't find one: Q Dist carries its ground on thin lines.", href: "/builder.html" },
   real: { say: "See why a fast signal's return hugs its trace, and what a slot cut in a plane does to it.", lesson: "ground-planes" },
   canNow: "name a board's layers and say what a ground plane is for",
 };

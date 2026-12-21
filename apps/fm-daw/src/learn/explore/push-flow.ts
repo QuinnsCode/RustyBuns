@@ -20,7 +20,7 @@ export const lesson: ExploreLesson = {
     { say: "A guitar's pickup is a magnet wound with fine wire, under the strings. A string shaking over it makes a swinging push of about a tenth of a volt, 82 or more swings a second. The picture draws it far bigger and slower. That swing carries the sound to the amplifier.", figure: "toy-swing", set: { kind: "swing", push: "1" },
       term: { word: "signal", means: "a voltage that changes in step with a sound, so a wire can carry the sound." } },
   ],
-  tryIt: { say: "Open Q Builder and click a copper track near the pedal's input jack. That puts the scope on it: a screen that draws a voltage as a moving line. Play the riff: the line goes above and below the middle, because the guitar's signal swings both ways.", href: "/builder.html" },
+  tryIt: { say: "Open Circuit Lab and click a copper track near the pedal's input jack. That puts the scope on it: a screen that draws a voltage as a moving line. Play the riff: the line goes above and below the middle, because the guitar's signal swings both ways.", href: "/builder.html" },
   real: { say: "Put numbers on a swinging signal: how high it peaks, and how strong it is on average.", lesson: "voltage-current" },
   canNow: "tell voltage from current, and a steady push from a swinging one",
 };

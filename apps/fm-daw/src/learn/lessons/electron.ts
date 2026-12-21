@@ -47,7 +47,7 @@ export const lesson: ConceptLesson = {
     { ask: "The same 5 mA goes through a copper wire half as wide (0.25 mm across). What is the drift speed now?", answer: "The area is πr², so half the width gives a quarter of the area. The drift speed is 4 times larger: about 7.5 × 10⁻⁶ m/s." },
     { ask: "On a schematic, the current arrow in a wire points to the right. Which way do the electrons move?", answer: "To the left. Electrons have a negative charge, so they move opposite to the conventional current." },
   ],
-  check: { say: "Open Q Builder and put the probe on the pedal's output while the riff plays. The swing you see is the push that moves that net's electrons back and forth. Each one moves a very small distance, but the wave gets to the amp at once.", href: "/builder.html" },
+  check: { say: "Open Circuit Lab and put the probe on the pedal's output while the riff plays. The swing you see is the push that moves that net's electrons back and forth. Each one moves a very small distance, but the wave gets to the amp at once.", href: "/builder.html" },
   why: { say: "Why does an electron have this charge and this mass? As far as every test shows, nothing is inside it: physics treats the electron as a fundamental particle, not made of smaller parts. Its charge and mass are measured, not explained by something below. This is the bottom of the line.", lesson: null },
   gear: { say: "The drive pedal on Q Amp's floor: every sound that goes through it is electrons pushed back and forth in its copper and its parts.", href: "/amp.html" },
   canNow: "say what an electron is, and work out a current and a drift speed",

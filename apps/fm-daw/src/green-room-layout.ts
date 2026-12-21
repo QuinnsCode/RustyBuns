@@ -7,15 +7,18 @@ import { arr, bool, check, obj, oneOf, or, str, type Guard, type Of } from "@rus
 import type { PathId, SectorId } from "./paths.ts";
 
 /** The column's sections, in the order a new account sees them. */
-export const SECTIONS = ["favorites", "recent", "learn", "studio", "event"] as const;
+export const SECTIONS = ["favorites", "recent", "learn", "sandbox", "music", "circuits"] as const;
 export type SectionId = (typeof SECTIONS)[number];
 /** How many apps Recent keeps. */
 export const RECENT_MAX = 10;
-/** Each app and its lane, in PATHS order (src/paths.ts checks they agree). Kept here, not read off PATHS, so the Worker
+/** What each section is called: one 3D world to build, jam and put on shows in; the DAW and the decks; and the circuits. */
+export const SECTION_SAY: Record<SectionId, string> = { favorites: "Favorites", recent: "Recent", learn: "Learn", sandbox: "3D Sandbox", music: "Make Music", circuits: "Circuit Sandbox" };
+export type GroupId = Exclude<SectionId, "favorites" | "recent">;
+/** Each app, its lane on the front door and its section here, in PATHS order (src/paths.ts checks they agree). Kept here, not read off PATHS, so the Worker
  *  checks a layout without bundling paths.ts and every Learn lesson it can load (#7456). */
-export const APP_SECTORS: readonly (readonly [PathId, SectorId])[] = [
-  ["learn", "learn"], ["planner", "studio"], ["daw", "studio"], ["instruments", "studio"], ["amps", "studio"],
-  ["builder", "studio"], ["speakers", "studio"], ["playground", "studio"], ["event", "event"],
+export const APP_SECTORS: readonly (readonly [PathId, SectorId, GroupId])[] = [
+  ["learn", "learn", "learn"], ["planner", "studio", "sandbox"], ["daw", "studio", "music"], ["instruments", "studio", "music"], ["amps", "studio", "circuits"],
+  ["builder", "studio", "circuits"], ["speakers", "studio", "sandbox"], ["playground", "studio", "sandbox"], ["event", "event", "sandbox"],
 ];
 const APPS = APP_SECTORS.map(([id]) => id);
 const apps = (max: number) => or(arr(oneOf(APPS), max, { drop: true }), []);
@@ -76,6 +79,6 @@ export const pinned = (l: Layout, p: Place): Layout =>
   l.places.some((x) => same(x, p)) ? { ...l, places: l.places.filter((x) => !same(x, p)) } : l.places.length >= PLACES_MAX ? l : { ...l, places: [...l.places, p] };
 export const isPinned = (l: Layout, p: Pick<Place, "kind" | "id">) => l.places.some((x) => x.kind === p.kind && x.id === p.id);
 
-/** The apps a section lists: the starred ones, the recent ones, or a lane's own. */
+/** The apps a section lists: the starred ones, the recent ones, or a group's own. */
 export const appsIn = (l: Layout, s: SectionId): PathId[] =>
-  s === "favorites" ? l.favorites : s === "recent" ? l.recent : APP_SECTORS.flatMap(([id, sector]) => (sector === (s satisfies SectorId) ? [id] : []));
+  s === "favorites" ? l.favorites : s === "recent" ? l.recent : APP_SECTORS.flatMap(([id, , group]) => (group === s ? [id] : []));

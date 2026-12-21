@@ -40,7 +40,7 @@ export const FIRST_STUDIO = "desert-gathering";
 export function studios(): Studio[] {
   const mine = yours(), rooms = [...ROOM_LIST].sort((a, b) => Number(b.id === FIRST_STUDIO) - Number(a.id === FIRST_STUDIO));
   return [...rooms.map((r) => ({ id: r.id, name: r.name, about: r.about ?? "", def: r })),
-    ...(mine ? [{ id: "yours", name: "The one you built", about: "Your own room, from the studio builder.", def: mine }] : [])];
+    ...(mine ? [{ id: "yours", name: "The one you built", about: "Your own room, from Stage Builder.", def: mine }] : [])];
 }
 
 /**

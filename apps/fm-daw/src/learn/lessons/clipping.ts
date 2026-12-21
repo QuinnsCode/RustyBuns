@@ -27,7 +27,7 @@ export const lesson: ConceptLesson = {
       term: { word: "soft clipping", means: "the gain falling gradually as the wave grows, so the top is rounded, not cut. Here: diodes in the op-amp's feedback." } },
     { say: "Two matched diodes clip both halves alike (symmetric), so only odd harmonics come out: 3rd, 5th, 7th. Make the halves differ (two diodes one way and one the other, or a silicon diode against an LED) and even harmonics come in too: the 2nd is an octave up and sounds full." },
     { say: "The hardest clip is a square wave. Its harmonics are all odd and fall only as 1/n: the 3rd is a third of the first, the 5th a fifth. That slow fall is the buzz of hard clipping; a soft clip's harmonics fall away faster." },
-    { say: "Swap the diodes and the clip moves. Germanium (1N34A) clamps near 0.3 V: quieter, and it starts clipping sooner. A red LED clamps near 1.8 V: louder and more open, and it needs more gain before it clips at all. Silicon sits between. Q Builder lets you swap them in the same socket." },
+    { say: "Swap the diodes and the clip moves. Germanium (1N34A) clamps near 0.3 V: quieter, and it starts clipping sooner. A red LED clamps near 1.8 V: louder and more open, and it needs more gain before it clips at all. Silicon sits between. Circuit Lab lets you swap them in the same socket." },
   ],
   maths: [
     { say: "What the gain stage asks for:", formula: math(V("asked"), o("="), v("G"), V("in")) },
@@ -54,7 +54,7 @@ export const lesson: ConceptLesson = {
     { ask: "One silicon diode one way and one LED the other way. What does the wave look like, and which harmonics come out?", answer: "One half is clamped near 0.64 V, the other near 1.83 V: the halves differ, so even harmonics (2nd, 4th) join the odd ones." },
     { ask: "On our solver, Q Drive at Drive 5 puts out 0.27 V for 10 mV in, 0.41 V for 50 mV and 0.62 V for 200 mV. The input grew 20 times. How much did the output grow, and what does that say?", answer: "0.62 / 0.27 ≈ 2.3 times, about 7.2 dB for a 26 dB rise in. The gain falls as the wave grows: soft clipping. A hard clipper's output would barely move at all once clipping." },
   ],
-  check: { say: "Open Q Builder and pick Q Dist. Click the trace at the diodes (D1 and D2) to put the scope there, and Play: the swing stops near ±0.6 V. Click the diodes and swap them to Germanium, then LED, and Play each time: about half the swing, then about three times it.", href: "/builder.html",
+  check: { say: "Open Circuit Lab and pick Q Dist. Click the trace at the diodes (D1 and D2) to put the scope there, and Play: the swing stops near ±0.6 V. Click the diodes and swap them to Germanium, then LED, and Play each time: about half the swing, then about three times it.", href: "/builder.html",
     then: { say: "Then open Q Dist's Analyse panel on Q Amp. The transfer curve goes flat near ±0.6 V, the harmonics are mostly odd ones, and the last plot shows the input level where the distortion passes 1%. Turn its Drive with the panel open and the plots are drawn again.", href: "/amp.html?analyse=dist" } },
   why: { say: "Why does a diode clamp where it does: about 0.6 V for silicon, 0.3 V for germanium, 1.8 V for a red LED? That is the diode's forward drop, one stop down.", lesson: "diode-drop" },
   gear: { say: "Q Dist clips hard (diodes to the reference after its op-amp), Q Drive soft (diodes in its feedback), and Q Fuzz does both: a ×2000 op-amp into soft diodes, then hard ones. Q Amp's heads clip in their 12AX7 stages instead.", href: "/amp.html" },

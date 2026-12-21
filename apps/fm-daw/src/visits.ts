@@ -4,7 +4,7 @@ import { arr, check, oneOf } from "@rustybuns/util/guard";
 import { PATHS, type PathId } from "./paths.ts";
 
 export const VISITS_KEY = "qollab-studio:visits";
-/** The board of your own on Q Amps' bench (amp/bench-slot.ts): the tours only ask whether there is one. */
+/** The board of your own on Amps & Pedals' bench (amp/bench-slot.ts): the tours only ask whether there is one. */
 export const BENCH_KEY = "q-amp-bench";
 
 const IDS = PATHS.map((p) => p.id);

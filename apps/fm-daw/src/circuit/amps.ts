@@ -20,7 +20,7 @@ export const AMPS: AmpDef[] = HEADS;
  * said), what moves its `VarR`s, and its board (`circuits/<board>.tsx`), if it has one: a pedal dropped on the bench doesn't.
  * A pedal with more knobs names them in `more`; `net` gets their turns by key (`turnsOf` fills in any not given).
  * Every pedal with a board also reads another copy of it as `net`'s `json`: a remake of it, which
- * is how Q Builder retests one, and how a pedal with its circuit edited plays (`pedalLink`).
+ * is how Circuit Lab retests one, and how a pedal with its circuit edited plays (`pedalLink`).
  * An echo pedal's `net` is its buffer and mixer; `echo` is its PT2399 at the same knobs, which the rig runs on that circuit's swing.
  */
 export interface PedalDef { id: string; name: string; blurb: string; knob?: string; more?: PedalKnob[]; board?: BoardId; net: (k: number, swaps?: Swaps, json?: unknown, turns?: Turns) => Netlist; mods?: (k: number) => Mod[]; echo?: (k: number, swaps?: Swaps, json?: unknown, turns?: Turns) => EchoSpec }

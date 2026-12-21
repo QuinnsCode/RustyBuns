@@ -1,11 +1,11 @@
-// The Stage Builder on /rooms.html (#6053): the Event Planner as a level builder. + offers New (a three step picker:
+// The Stage Builder on /rooms.html (#6053): Stage Builder as a level builder. + offers New (a three step picker:
 // arena, stage, sound) or Old (the orders you locked in). Then one isometric view over the builder's own 3D
 // (build-view.ts, its canvas borrowed while this is up): what is set draws solid, what you are placing is a glowing
 // green outline that snaps to 0.5 m and turns in 15° steps. A piece pressed is picked up with a ring round it: WASD carries
 // it, Q/E turn it, and a right-click opens its menu (PIECE: the same actions as Cmd+K). Test it lays the coverage map on the floor and plays the
 // walk-through's test set as heard from where you tap, and its Measure is the measurement rig (stage-measure.ts:
 // a mic you drag, pink noise, RTA, transfer function, subs against tops); History rolls back to any save; Lock in freezes the build as an
-// order, which opens as The Event. The model and what is kept are stage-build.ts; every change goes through the
+// order, which opens as Live Show. The model and what is kept are stage-build.ts; every change goes through the
 // builder's edits (builder.ts). `window.qstage` is the harness: state() and screen(x, z).
 import "./stage.css";
 import { esc } from "@rustybuns/util";
@@ -34,7 +34,7 @@ export type StageDeps = {
   token(): string | null;
   signedIn: Promise<unknown>;
   canvas: HTMLCanvasElement;
-  /** Open `def` as The Event in a new tab: its link, or why not. */
+  /** Open `def` as Live Show in a new tab: its link, or why not. */
   event(def: StudioDef): { link: string } | { why: string };
   /** The Stage Builder is closing: put the room builder's view back. */
   closed(): void;
@@ -419,7 +419,7 @@ export function mountStage(deps: StageDeps) {
   function old() {
     const orders = store.orders;
     open(`<h2>Old: past orders</h2>${orders.length ? `<ul class="sb-list">${orders.map((o, i) => `<li><div><b>${esc(o.name)}</b><span>${esc(orderWords(o))}</span></div>
-      <div class="sb-row" data-order="${i}">${button("whole", "Whole")}${button("just-stage", "Stage", "", "", !o.def.stage)}${button("just-stack", "Stack", "", "", !stacksOf(o.def).length)}${button("event", "The Event")}${button("drop", "Throw away", ICON.trash, "sb-icon")}</div></li>`).join("")}</ul>` : `<p>Nothing locked in yet. Build one with New, then Lock in.</p>`}`);
+      <div class="sb-row" data-order="${i}">${button("whole", "Whole")}${button("just-stage", "Stage", "", "", !o.def.stage)}${button("just-stack", "Stack", "", "", !stacksOf(o.def).length)}${button("event", "Live Show")}${button("drop", "Throw away", ICON.trash, "sb-icon")}</div></li>`).join("")}</ul>` : `<p>Nothing locked in yet. Build one with New, then Lock in.</p>`}`);
   }
 
   /** An order dropped back in: all of it, or its stage or stack as the outline to place (in the build you have up, else a new one on its arena). */
@@ -472,7 +472,7 @@ export function mountStage(deps: StageDeps) {
 
   function event(of: StudioDef) {
     const out = deps.event(of);
-    open("link" in out ? `<h2>The Event is open</h2><p>It plays live through this PA. If no new tab came up, <a href="${esc(out.link)}" target="_blank" rel="noopener">open it here</a>.</p>` : `<h2>The Event</h2><p>${esc(out.why)}</p>`);
+    open("link" in out ? `<h2>Live Show is open</h2><p>It plays live through this PA. If no new tab came up, <a href="${esc(out.link)}" target="_blank" rel="noopener">open it here</a>.</p>` : `<h2>Live Show</h2><p>${esc(out.why)}</p>`);
   }
 
   // ---- presses ----
@@ -527,7 +527,7 @@ export function mountStage(deps: StageDeps) {
       case "lock": open(`<h2>Lock in</h2><p>This freezes the build as it stands as an order, kept under Old.</p><label class="sb-name">Call it<input maxlength="60" value="${esc(openBuild(store)!.name)}"></label><div class="sb-foot">${button("locked", "Lock it in", ICON.lock, "sb-go")}</div>`); return;
       case "locked": {
         store = lockIn(store, dialog.querySelector("input")?.value ?? "", Date.now()); persist();
-        open(`<h2>Locked in</h2><p><b>${esc(store.orders[0]!.name)}</b> is under Old. Keep changing this build, or open the order to play it live.</p><div class="sb-foot">${button("shut", "Keep changing")}${button("event", "Open as The Event", "", "sb-go")}</div>`);
+        open(`<h2>Locked in</h2><p><b>${esc(store.orders[0]!.name)}</b> is under Old. Keep changing this build, or open the order to play it live.</p><div class="sb-foot">${button("shut", "Keep changing")}${button("event", "Open as Live Show", "", "sb-go")}</div>`);
         bars();
         return;
       }
@@ -801,7 +801,7 @@ export function mountStage(deps: StageDeps) {
     { act: "measure", name: "measure", title: "Measure", about: "measure distances on the floor", when: () => on && !!test && !measure },
     { act: "m-done", name: "measure_done", title: "Done measuring", about: "put the tape away", when: () => !!measure },
     { act: "lock", name: "lock", title: "Lock in", about: "freeze the build as an order, kept under Old", when: ready },
-    { act: "event", name: "event", title: "Open the last order as The Event", about: "play the newest order live through its PA", when: () => store.orders.length > 0 },
+    { act: "event", name: "event", title: "Open the last order as Live Show", about: "play the newest order live through its PA", when: () => store.orders.length > 0 },
     { act: "zoom-in", name: "zoom_in", title: "Zoom in", about: "move the view closer", when: () => on },
     { act: "zoom-out", name: "zoom_out", title: "Zoom out", about: "move the view back", when: () => on },
     { act: "spin", name: "spin", title: "Turn the view", about: "turn the view a quarter round", when: () => on },

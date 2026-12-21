@@ -1,4 +1,4 @@
-// Q Builder (/builder.html): change it, scope it, retest it, order it. Any pedal with a board, the clip pedals and the
+// Circuit Lab (/builder.html): change it, scope it, retest it, order it. Any pedal with a board, the clip pedals and the
 // effects: click a diode, capacitor or resistor to swap it (the board view, ../amp/board.ts), click a trace to put the
 // scope on its net, and Play runs the riff through the circuit with the scope following along. An effect's LFO or
 // envelope moves its parts as on Q Amp, and its control net (GATE, LED, FOOT) scopes the control itself.
@@ -28,7 +28,7 @@ import { mountShell } from "../shell.ts";
 import { mountWay } from "../way.ts";
 import { mountScope } from "../scope-button.ts";
 
-// The shared bar (shell.ts), so Q Builder's corners are the Green Room's: the room pill in its name slot, the scope in
+// The shared bar (shell.ts), so Circuit Lab's corners are the Green Room's: the room pill in its name slot, the scope in
 // tools, the light or dark look in settings. Its search is the page's Cmd+K.
 mountShell({ search: "Pick a pedal, scope a net…" });
 mountWay("builder", { into: ".qs-name" });
@@ -78,7 +78,7 @@ const driveVal = h("output", "qb-drive-val");
 driveIn.addEventListener("input", () => { setDrive(Number(driveIn.value)); });
 const playBtn = iconButton("play", "Play the riff through the board", () => void togglePlay());
 playBtn.classList.add("qb-play");
-const head = h("header", "qb-head", h("h1", "", icon("circuit-board", 18), "Q Builder"), h("nav", "qb-pedals", ...pedalTabs),
+const head = h("header", "qb-head", h("h1", "", icon("circuit-board", 18), "Circuit Lab"), h("nav", "qb-pedals", ...pedalTabs),
   h("label", "qb-knob", knobName, driveIn, driveVal), playBtn);
 
 const board = new BoardView((socket, choice) => swap(socket, choice), (key) => setProbe(key));
@@ -314,7 +314,7 @@ async function printSheet(): Promise<string[]> {
     ...(changed ? [h("section", "", h("h2", "", "Circuit board"), h("p", "qp-dim", "Your circuit has new parts or wiring: the stock board doesn't fit it. Route a new layout in tscircuit before ordering."))] : []),
     ...(sides.length && !changed ? [h("section", "", h("h2", "", "Circuit board"), h("p", "qp-dim", `${m?.size.join(" × ")} mm, drawn from the files a board house takes: ${gerbers(kit).join(", ")}.`), h("div", "qp-sides", ...sides))] : []),
     ...(s.lines.length && !changed ? [h("section", "", h("h2", "", "Parts"), table)] : []),
-    h("p", "qp-dim", `Q Builder · ${new Date().toLocaleDateString("en-CA")}`),
+    h("p", "qp-dim", `Circuit Lab · ${new Date().toLocaleDateString("en-CA")}`),
   );
   fit(sch.querySelector("svg"));
   return [...sheetEl.querySelectorAll("h1, h2")].map((e) => e.textContent ?? "");
@@ -543,7 +543,7 @@ addEventListener("resize", () => draw());
 setMode(mode);
 pick(pedal);
 
-// A part swapped or a knob turned on Q Amp, or the circuit changed on another Q Builder: this pedal's board and scope follow. Q Amp saves its whole
+// A part swapped or a knob turned on Q Amp, or the circuit changed on another Circuit Lab: this pedal's board and scope follow. Q Amp saves its whole
 // store often (every amp knob), so only a change to this pedal's own knob or parts reruns the riff.
 onParts((p) => {
   const was = JSON.stringify([drive(), swaps()]), wired = JSON.stringify(edits());

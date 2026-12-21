@@ -1,7 +1,7 @@
 // A kit's Gerbers and drill file read back into shapes, and drawn as the board a fab would send back: green solder
 // mask over the copper, gold pads where the mask is open, white silkscreen, the holes drilled through. This draws the
 // files that go in the zip, not the sim's PCB drawing, so what you see is what you would order. No DOM and no Vite:
-// Q Builder hands in the kit folder's text (sheet.ts's `kitFiles`) and puts the SVG on the page.
+// Circuit Lab hands in the kit folder's text (sheet.ts's `kitFiles`) and puts the SVG on the page.
 //
 // It reads what tscircuit's circuit-json-to-gerber writes: millimetres, absolute, circle and rectangle apertures,
 // straight draws (G01), moves and flashes (D01/D02/D03), and an Excellon drill file. Anything else (arcs, regions,

@@ -109,7 +109,8 @@
 .gr-map { display: flex; flex-wrap: wrap; gap: 10px; }
 .gr-plate { --c: var(--qs-main); box-sizing: border-box; max-width: 100%; padding: 8px 10px 10px; border-radius: 12px; background: color-mix(in srgb, var(--c) 26%, var(--bg)); }
 .gr-plate[data-plate="learn"] { --c: color-mix(in srgb, var(--qs-main) 45%, #fff); }
-.gr-plate[data-plate="event"] { --c: var(--qs-accent); }
+.gr-plate:is([data-plate="event"], [data-plate="music"]) { --c: var(--qs-accent); }
+.gr-plate[data-plate="circuits"] { --c: color-mix(in srgb, var(--qs-main) 50%, var(--qs-accent)); }
 .gr-plate[data-plate="yours"] { --c: var(--qs-soft); }
 .gr-plate h3 { margin: 0 0 7px; font: 400 13px var(--qs-head); color: color-mix(in srgb, var(--c) 40%, #fff); }
 .gr-plate :is(ul, ol) { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 4px; }

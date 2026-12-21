@@ -1,4 +1,4 @@
-// Q Builder's bench thread: the riff through a pedal (about a second of work for the fuzz), so the page never stalls.
+// Circuit Lab's bench thread: the riff through a pedal (about a second of work for the fuzz), so the page never stalls.
 // Each ask is answered once; the page drops an answer to an ask it has since replaced.
 import { builderPedal, play, retest, swing, theRiff } from "../circuit/builder.ts";
 import { changedJson } from "../circuit/edits.ts";

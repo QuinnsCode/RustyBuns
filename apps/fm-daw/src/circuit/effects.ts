@@ -4,7 +4,7 @@
 // moves (a JFET's channel, an LDR under a lamp or in a vactrol, a pot under a foot) and
 // read as `VarR`s through `moved`: the control a rig `Mod` sets, and the range in ohms.
 // No netlist is written here: this file says what moves, what the knob turns, and the
-// player's part swaps. Each also reads another copy of its board as `json` (Q Builder's remake, to retest it).
+// player's part swaps. Each also reads another copy of its board as `json` (Circuit Lab's remake, to retest it).
 import type { Netlist } from "@rustybuns/gear/circuit";
 import { boardToNetlist, type BoardOptions } from "./tscircuit.ts";
 import { BOARDS, swapOptions, type EffectBoard, type Swaps } from "./circuits.ts";

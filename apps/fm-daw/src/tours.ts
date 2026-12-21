@@ -31,8 +31,8 @@ const once = (yes: boolean) => ({ at: yes ? 1 : 0, of: 1 });
 const any = (list: readonly PathId[], ...ids: PathId[]) => ids.some((id) => list.includes(id));
 
 export const TOURS: readonly Tour[] = [
-  { id: "daw", ask: "Have you been to the Music DAW?", does: "Play notes, record, mix and save a song.", opens: "daw", pic: "tool-daw", href: () => pathOf("daw").href, at: (f) => once(any(f.apps, "daw")) },
-  { id: "decks", ask: "Have you been to the DJ decks?", does: "Mix one track into the next.", opens: "instruments", pic: "tool-decks", href: () => pathOf("instruments").href, at: (f) => once(any(f.apps, "instruments") || any(f.saved, "instruments")) },
+  { id: "daw", ask: "Have you built a track in QDAW?", does: "Use MIDI and audio clips, like in any DAW.", opens: "daw", pic: "tool-daw", href: () => pathOf("daw").href, at: (f) => once(any(f.apps, "daw")) },
+  { id: "decks", ask: "Have you been to Q2Decks, the DJ app?", does: "Mix one track into the next.", opens: "instruments", pic: "tool-decks", href: () => pathOf("instruments").href, at: (f) => once(any(f.apps, "instruments") || any(f.saved, "instruments")) },
   { id: "world", ask: "Have you made a 3D environment?", does: "Draw a room or a field and put a stage in it.", opens: "planner", pic: "tool-planner", href: () => pathOf("planner").href, at: (f) => once(any(f.saved, "planner")) },
   { id: "jam", ask: "Have you played music in a 3D environment?", does: "Walk into your studio and sit at the keys.", opens: "playground", pic: "desert-gathering", href: () => STUDIO_START, at: (f) => once(f.jammed) },
   { id: "circuits", ask: "Have you messed with circuits and sounds?", does: "Swap a part in a pedal and hear what changes.", opens: "builder", pic: "tool-amps", href: () => pathOf("builder").href, at: (f) => once(any(f.apps, "amps", "builder") || any(f.saved, "amps")) },
@@ -43,4 +43,4 @@ export const TOURS: readonly Tour[] = [
 ];
 /** The tours done: the ones kept as done, and the ones these facts finish. In TOURS order. */
 export const toursDone = (f: Facts, kept: readonly TourId[]): TourId[] =>
-  TOURS.filter((t) => { const p = t.at(f); return !t.soon && (kept.includes(t.id) || p.at >= p.of); }).map((t) => t.id);
+  TOURS.flatMap((t) => { const p = t.at(f); return !t.soon && (kept.includes(t.id) || p.at >= p.of) ? [t.id] : []; });
