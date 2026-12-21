@@ -78,7 +78,7 @@ bun scripts/edge.ts            # the same edge under workerd (`wrangler dev`); M
 bun scripts/cost.ts            # six bots walk one region for a minute: messages, bytes and the price per player-hour
 bun scripts/factions.ts        # check the factions' words against docs/FACTIONS.md (one of office, institute, lamplighters, weave for one file; --behind 3 lists the creatures a team may hold by region 3)
 bun scripts/bench.ts oni jackalope:1.2   # side-on bench: each beast's walk, heavy strike and a blow taken (--fly adds a second on the wing; a legless crawl is drawn from above), ten frames on a metre grid, PNG strips in .cache/bench to put beside a Muybridge plate before a gait PR (#7352)
-bun scripts/bench.ts oni hodag --world     # the same bench as the open world walks them: a stroll, a run and a hill (#8226)
+bun scripts/bench.ts oni hodag --world     # the same bench as the open world walks them: a stroll, a run and a hill (#8226), ten frames over one whole stride as a motion plate shows one; a snake and a strolling lizard are drawn from above (#8254)
 bun scripts/walk-smooth.ts [id ...]        # how smoothly each beast walks the world, in numbers: jerk of hips, head and feet, foot slide, turning speed (--json out.json, --against before.json, --part 1/3); test/walk-smooth.test.ts holds the limits
 ```
 
