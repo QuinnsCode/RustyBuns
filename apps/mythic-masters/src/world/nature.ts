@@ -43,7 +43,7 @@ const SKY_DAY = rgb(0xa8c8e8), SKY_DUSK = rgb(0xe8a070), SKY_NIGHT = rgb(0x0f1a2
 // The haze and the zenith are linear light (three.js reads them so): a colour picked off a screen comes out washed white.
 const FOG_DAY: RGB = [0.5, 0.66, 0.8], FOG_DUSK: RGB = [0.78, 0.4, 0.24], FOG_NIGHT: RGB = [0.05, 0.08, 0.16];
 const TOP_DAY: RGB = [0.07, 0.22, 0.56], TOP_DUSK: RGB = [0.09, 0.1, 0.3], TOP_NIGHT: RGB = [0.006, 0.013, 0.04];
-const SUN_DAY = rgb(0xfff2dc), SUN_LOW = rgb(0xffb070), MOON = rgb(0x9fb4d8);
+const SUN_DAY = rgb(0xfff2dc), SUN_LOW = rgb(0xffb070), MOON = rgb(0x6d92ee);
 
 /** The sun, the sky and the haze at `t` seconds into the walk (or at `hour`, given). */
 export function daylight(t: number, hour = hourAt(t)): Light {
@@ -60,8 +60,8 @@ export function daylight(t: number, hour = hourAt(t)): Light {
   const sunColor = night > 0.5 ? MOON : mix(SUN_LOW, SUN_DAY, clamp(up * 2, 0, 1));
   return {
     hour, sun, night, sky, fog, sunColor, zenith, low,
-    sunlight: lerp(2 * clamp(up * 1.5, 0.12, 1), 0.3, night),
-    ambient: lerp(0.72, 0.3, night),
+    sunlight: lerp(2 * clamp(up * 1.5, 0.12, 1), 1.55, night),
+    ambient: lerp(0.72, 0.5, night),
     fogNear: lerp(700, 250, Math.max(night, low * 0.5)), fogFar: lerp(9000, 2600, Math.max(night, low * 0.5)),
   };
 }
