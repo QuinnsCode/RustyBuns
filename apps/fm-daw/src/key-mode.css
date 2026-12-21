@@ -1,0 +1,24 @@
+/* the switch is one width whichever side is on, so flipping it moves nothing else in the bar */
+#key-mode { box-sizing: border-box; display: flex; flex: none; gap: 2px; width: 150px; height: var(--qs-ctl, 44px); padding: 3px; border: 1px solid var(--qs-line); border-radius: var(--qs-r, 12px); background: var(--qs-panel); }
+#key-mode[hidden] { display: none; }
+#key-mode button { display: flex; align-items: center; justify-content: center; gap: 7px; min-width: 36px; height: 100%; padding: 0; border: 0; border-radius: 9px; background: none; color: var(--qs-soft); font: 600 13px/1 var(--qs-body, system-ui), sans-serif; cursor: pointer; }
+#key-mode button > span { display: none; }
+#key-mode button:hover { color: var(--qs-text); }
+#key-mode button[aria-pressed="true"] { flex: 1; background: color-mix(in srgb, var(--qs-text) 14%, transparent); color: var(--qs-text); }
+/* gold means one thing: a letter you press now makes a sound */
+#key-mode button[data-keys="notes"][aria-pressed="true"] { background: var(--qs-main); color: var(--qs-on-main); }
+#key-mode button[aria-pressed="true"] > span { display: inline; }
+#key-mode button:focus-visible { outline: 2px solid var(--qs-main-text); outline-offset: 1px; }
+/* no letter keys to speak of */
+@media (hover: none) and (pointer: coarse) { #key-mode { display: none; } }
+@media (max-width: 760px) { #key-mode { width: 82px; } #key-mode button[aria-pressed="true"] > span { display: none; } }
+
+#km-keys { --n: 15; --w: min(46px, calc((100vw - 28px) / var(--n))); position: fixed; z-index: 20; left: 50%; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); box-sizing: content-box; width: calc(var(--w) * var(--n)); height: 84px; padding: 6px; border-radius: 12px; background: var(--qs-panel); box-shadow: 0 0 0 1px var(--qs-line), 0 10px 30px rgba(0, 0, 0, .45); touch-action: none; }
+#km-keys[hidden] { display: none; }
+#km-keys button { position: absolute; top: 6px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; margin: 0; padding: 0 0 6px; border: 0; font: 600 12px/1 var(--qs-body, system-ui), sans-serif; cursor: pointer; }
+#km-keys .white { left: calc(6px + var(--w) * var(--i)); width: calc(var(--w) - 2px); height: 84px; border-radius: 5px; background: #ece8e3; color: #43484d; }
+#km-keys .black { z-index: 1; left: calc(6px + var(--w) * (var(--i) - .3)); width: calc(var(--w) * .6 - 2px); height: 52px; border-radius: 4px; background: #17191c; color: #c9c5bf; }
+#km-keys i { font-style: normal; font-size: 10px; opacity: .65; }
+#km-keys button.on, #km-keys button:active { background: var(--qs-main); color: var(--qs-on-main); }
+:root { --km-h: 0px; }
+:root.km-docked { --km-h: 112px; }

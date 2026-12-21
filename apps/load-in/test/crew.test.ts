@@ -318,6 +318,15 @@ test("a crew member making up cables and switches can't push the room's view pas
   expect(crew.end("ada", { t: "end", key: "cable-0", end: "b", to: { at: "hand" } })).toEqual({ ok: true });
 });
 
+test("a cable end in a leaving crew member's hand drops at their feet, not at the room's middle (#8109)", () => {
+  const crew = new Crew();
+  crew.join("ada", "Ada"); crew.join("bea", "Bea");
+  crew.pose("bea", { t: "pose", x: 4, z: -3, yaw: 0, crouch: false });
+  expect(crew.end("bea", { t: "end", key: "cable-0", end: "a", to: { at: "hand" } })).toEqual({ ok: true });
+  crew.leave("bea");
+  expect(crew.view("ada").cables[0]?.a).toEqual({ at: "loose", x: 4, y: 0, z: -3 });
+});
+
 test("one address can't mint crew rooms past its limit by making up levels: only the game's own levels open a room", async () => {
   const opened: string[] = [];
   const env = {

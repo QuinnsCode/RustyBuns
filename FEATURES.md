@@ -1314,6 +1314,31 @@ The keys, pads and leads no longer play every note exactly the same. Each note s
 
 </details>
 
+### Qollab Studio: one switch says what the letter keys do
+
+On every page that plays notes, a switch beside You says what your computer's letter keys do. **Piano** is gold: the letters are notes, and the on-screen keys come up across the whole screen, up to seven octaves. Z and X move your letters along them. **Shortcuts** means they pick tools, and each tool shows its letter. Option+K (Alt+K on Windows) flips it.
+
+<details><summary>More</summary>
+
+- The switch is `mountKeyMode` in `apps/fm-daw/src/key-mode.ts`, on QDAW, the studio rooms (while you sit at an instrument), the gear room and the Eurorack builder. Each page reads `mode()` in its own key handler.
+- In QDAW the piano roll's tool keys used to work only while the mouse was over the roll. Now they work anywhere, on Shortcuts.
+- In the gear room the other side is **Walk**, and Z still flips it.
+- The test is `test/key-mode-journey.test.ts`.
+
+</details>
+
+### Qollab Studio: Home is small blocks on plates
+
+Signed in, Home shows every app as a small block on its lane's plate, with your own places beside them and what to carry on with underneath. Learn, Studio and Event each open on their journeys, step by step, such as World, Sound, Set and Show for your own festival.
+
+<details><summary>More</summary>
+
+- The plate is `plate()` in `apps/fm-daw/src/green-room.ts`. The journeys are `FLOWS` in `src/paths.ts`, the same list the signed-out door shows.
+- The app column is narrower, and a small slider on top switches it between words and icons.
+- The test is `test/green-room.test.ts`.
+
+</details>
+
 ### QDAW: Notes, Quantize and Audio, and studio knobs on the mixer
 
 QDAW's editor has three tabs over it. **Notes** is the piano roll: a note goes exactly where you put it. **Quantize** is the same roll with the grid showing, and every note you draw or move locks to it. **Audio** is the track's recorded sound as clips. Switching tabs never moves a note. A button on the roll stands it up, with the keys along the top and time running down. The Mixer's EQ, pan, gain and send controls are studio knobs. Zero is straight up: turn left to cut and right to boost. A double click sets a knob back to zero.

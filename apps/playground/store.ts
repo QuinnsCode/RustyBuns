@@ -409,6 +409,8 @@ if (ok && box && canvas) {
   scene.add(world);
   type Facing = { mesh: THREE.Mesh; pad: THREE.Mesh; app: App; base: THREE.Vector3; normal: THREE.Vector3; rest: THREE.Quaternion };
   let faces: Facing[] = [];
+  /** The units' centre panels and end caps: a tap stops on them, so it never picks a tape round the back (#8031). */
+  let walls: THREE.Object3D[] = [];
   // Covers and signs draw at once in whatever fonts are in, and again once the brand fonts land, so a slow line never holds
   // the shelves blank waiting on Google Fonts. `gen` drops a redraw meant for shelves a search has since rebuilt.
   let settled: Promise<unknown> = Promise.resolve(), fontsIn = false, gen = 0;
@@ -438,12 +440,12 @@ if (ok && box && canvas) {
   const gondola = (x: number) => {
     const zc = (G.back + G.front) / 2, L = G.front - G.back;
     add(world, new THREE.BoxGeometry(G.deep, 0.1, L), cream, x, 0.05, zc);
-    add(world, new THREE.BoxGeometry(0.02, G.tall - 0.1, L), white, x, 0.05 + G.tall / 2, zc);
+    walls.push(add(world, new THREE.BoxGeometry(0.02, G.tall - 0.1, L), white, x, 0.05 + G.tall / 2, zc));
     for (const y of [...G.rows, G.tall]) {
       add(world, new THREE.BoxGeometry(G.deep, 0.022, L), white, x, y, zc);
       for (const s of [-1, 1]) add(world, new THREE.BoxGeometry(0.012, 0.04, L), white, x + s * G.deep / 2, y + 0.015, zc);
     }
-    for (const z of [G.back - 0.025, G.front + 0.025]) add(world, new THREE.BoxGeometry(G.deep + 0.06, G.tall + 0.06, 0.05), [blue, blue, blue, blue, slat, slat], x, (G.tall + 0.06) / 2, z);
+    for (const z of [G.back - 0.025, G.front + 0.025]) walls.push(add(world, new THREE.BoxGeometry(G.deep + 0.06, G.tall + 0.06, 0.05), [blue, blue, blue, blue, slat, slat], x, (G.tall + 0.06) / 2, z));
   };
 
   // An app's cover, back and spine, drawn once a stocking and shared by every copy of its tape (the numbered aisles repeat them).
@@ -500,6 +502,7 @@ if (ok && box && canvas) {
     dispose(world);
     world.clear();
     faces = [];
+    walls = [];
     drawn = new Map<App, Looks>();
     const sections = Stock(field(window, "__stock") ?? []).filter((s) => s.apps.length);
     const mine = ++gen;
@@ -698,7 +701,7 @@ if (ok && box && canvas) {
     const r = canvas.getBoundingClientRect();
     ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
-    const m = ray.intersectObjects(faces.map((f) => f.pad))[0]?.object;
+    const m = ray.intersectObjects([...faces.map((f) => f.pad), ...walls])[0]?.object;
     return faces.find((f) => f.pad === m);
   };
   let drag: { x: number; y: number } | null = null;

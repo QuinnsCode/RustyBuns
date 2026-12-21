@@ -38,6 +38,7 @@ import { schemePicker } from "../scheme-picker.ts";
 import { DEVICES, Glyph, Panel, type Device, type Glyphs } from "./Panel.tsx";
 import type { PanelLayout } from "../profile.ts";
 import { mountShell } from "../shell.ts";
+import { mountKeyMode, type KeyModeSwitch } from "../key-mode.ts";
 import { PianoRoll } from "./PianoRoll.tsx";
 import { PatchEditor } from "./PatchEditor.tsx";
 import { Keys } from "./Keys.tsx";
@@ -193,7 +194,7 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
   useEffect(() => {
     const look = new ResizeObserver(() => fitTransport.current());
     look.observe(shell.bar);
-    for (const s of ["name", "account", "sound", "tools"] as const) look.observe(shell.slot(s));
+    for (const s of ["name", "account", "sound", "tools", "faces"] as const) look.observe(shell.slot(s));
     return () => look.disconnect();
   }, [shell]);
   // the track colours from your colour scheme (src/scheme.ts): a change repaints every track
@@ -562,6 +563,7 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
     const a = audioRef.current;
     if (!a) return;
     markTried();
+    if (kind !== "guitar") keysDo.current?.put("notes"); // you came to play the letters: not left on Shortcuts from last time
     const track = quickTrack(proj.current, kind, live.current.selected);
     setSelected(track);
     if (kind === "guitar") {
@@ -954,6 +956,16 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
   }
 
   // ---- keyboard ----
+  // whether the letters play notes or pick tools (key-mode.ts): the switch by the You chip says which
+  const keysDo = useRef<KeyModeSwitch | null>(null);
+  useEffect(() => {
+    keysDo.current ??= mountKeyMode({
+      into: shell.slot("faces"), keep: true, changed: () => releaseAll(),
+      strip: { dock: true, base: () => keyBase(live.current.selected, live.current.octave), note: (m, on) => (on ? noteOn(`ui:${m}`, live.current.selected, m, 0.8) : noteOff(`ui:${m}`)) },
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shell]);
+  useEffect(() => { keysDo.current?.render(held); }, [held, selected, octave]);
   useEffect(() => {
     const typing = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
@@ -980,12 +992,13 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
       if (e.code === "KeyR") { toggleRecord(); return; }
       const stutter = STUTTERS.find((s) => `Key${s.key}` === e.code);
       if (stutter) { setRepeat(stutter.beats); return; }
-      if (e.code === "KeyZ") { setOctave((o) => Math.max(o - 1, -3)); return; }
-      if (e.code === "KeyX") { setOctave((o) => Math.min(o + 1, 3)); return; }
+      const plays = keysDo.current?.mode() !== "shortcuts";
+      if (plays && e.code === "KeyZ") { setOctave((o) => Math.max(o - 1, -3)); return; }
+      if (plays && e.code === "KeyX") { setOctave((o) => Math.min(o + 1, 3)); return; }
       const digit = /^Digit([0-9])$/.exec(e.code);
       if (digit) { setSelected(digit[1] === "0" ? 9 : Number(digit[1]) - 1); return; }
       const semi = QWERTY[e.code];
-      if (semi !== undefined) {
+      if (plays && semi !== undefined) {
         e.preventDefault();
         const { selected, octave } = live.current;
         noteOn(`kb:${e.code}`, selected, keyBase(selected, octave) + semi, e.shiftKey ? 1 : 0.75);

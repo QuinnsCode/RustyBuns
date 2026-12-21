@@ -3,6 +3,7 @@
 :root { --edge: rgba(255, 255, 255, 0.14); --glass: rgba(255, 255, 255, 0.05); --mono: ui-monospace, "IBM Plex Mono", monospace; }
 * { box-sizing: border-box; }
 html, body { margin: 0; min-height: 100%; background: var(--qs-bg); color: var(--qs-text); font: 14px/1.45 var(--q-thin, system-ui, sans-serif); }
+body { padding-bottom: var(--km-h, 0px); } /* room for the on-screen keys (key-mode.css) */
 button, select { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--qs-main-text); outline-offset: 2px; }
 [hidden] { display: none !important; }

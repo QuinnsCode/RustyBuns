@@ -61,11 +61,11 @@ export interface Lesson { id: string; name: string; does: string; href: string; 
  *  own page, signed out. The teacher's page (`/course.html`, src/course-page.ts) prints this list. */
 export const LESSON_GROUPS: readonly { say: string; lessons: readonly Lesson[] }[] = [
   { say: "At the gear wall", lessons: [
-    { id: "guitar", name: "Guitar to amp", does: "Guitar, through a pedal, into an amp and its cab, with the gain set so it doesn't fizz.", href: "/studio.html?lesson=guitar", on: "learn", signIn: false, minutes: 10,
+    { id: "guitar", name: "Guitar to amp", does: "Guitar to pedal to amp to its cab, with the gain set so it doesn't fizz.", href: "/studio.html?lesson=guitar", on: "learn", signIn: false, minutes: 10,
       learn: ["How sound goes from a guitar to a speaker", "What a pedal, an amp and a cab do", "What gain is, and why too much makes fizz"], canNow: "connect a guitar through a pedal to an amp and set its gain" },
     { id: "signal", name: "Follow the signal", does: "Put two pedals in a row and follow the sound from the guitar to the speaker.", href: "/studio.html?lesson=signal", on: "learn", signIn: false, minutes: 10,
       learn: ["What a signal is: sound carried as a small electric wave", "Why the order of the cables matters", "Where the sound stops when a cable is missing"], canNow: "follow a signal from start to end and put gear in order" },
-    { id: "gain", name: "Gain staging", does: "Set each step of the chain so the sound is strong but clean.", href: "/studio.html?lesson=gain", on: "learn", signIn: false, minutes: 10,
+    { id: "gain", name: "Gain staging", does: "Set each step of the chain so sound is strong and clean.", href: "/studio.html?lesson=gain", on: "learn", signIn: false, minutes: 10,
       learn: ["The difference between gain and volume", "How to set the gain at each step of the chain"], canNow: "set gain and volume so the sound is strong and clean" },
     { id: "safe", name: "Safe volume", does: "Start quiet, connect the speaker, then turn up slowly to protect your ears.", href: "/studio.html?lesson=safe", on: "learn", signIn: false, minutes: 5,
       learn: ["Why loud sound can hurt your ears for good", "Start with the volume low, then turn it up slowly"], canNow: "turn gear up without a loud surprise" },
@@ -81,7 +81,7 @@ export const LESSON_GROUPS: readonly { say: string; lessons: readonly Lesson[] }
   { say: "On the tools", lessons: [
     { id: "amp", name: "Dial in an amp", does: "Set a clean amp, push it with a drive pedal, and add an echo after it.", href: "/amp.html?lesson=amp", on: "amps", signIn: false, minutes: 10,
       learn: ["How to set a clean amp", "Why a drive pedal goes before the amp", "Why an echo goes after it"], canNow: "build a guitar sound with an amp and two pedals" },
-    { id: "build", name: "Swap a part", does: "Open a drive pedal's board, swap two parts, and hear what changes.", href: "/amp.html?lesson=build", on: "builder", signIn: false, minutes: 10,
+    { id: "build", name: "Swap a circuit part", does: "Open a drive pedal's board, swap two parts, and hear what changes.", href: "/amp.html?lesson=build", on: "builder", signIn: false, minutes: 10,
       learn: ["What a circuit board in a pedal does", "How the diodes shape the sound"], canNow: "change a part on a pedal's board and say what it does" },
     { id: "beat", name: "Make a beat", does: "Put a kick on every beat, a snare on 2 and 4, a hat between, then play it.", href: "/desk?lesson=beat", on: "daw", signIn: false, minutes: 10,
       learn: ["What a beat and a bar are", "Where the kick, snare and hat go"], canNow: "make a simple drum beat" },
@@ -130,14 +130,14 @@ function exploreGroups(path: ExploreLesson["path"]): LessonGroup[] {
   return lessons.length ? [{ say: "Each with a toy to play with", lessons }] : [];
 }
 export const LEARN_PATHS: readonly LearnPath[] = [
-  { id: "setup", name: "Set up the gear", why: "Plug in, set levels and run a PA, checked on the real gear as you go.", level: "path", subject: "setup", groups: LESSON_GROUPS, sits: { hard: .45, maths: .18 } },
-  { id: "ee", name: "Electrical engineering", why: "The circuits: from one part to a 100 W power stage.", level: "path", subject: "ee", groups: conceptGroups("ee"), sits: { hard: .78, maths: .7 } },
-  { id: "physics", name: "Solid-state physics", why: "Why a diode does what it does: atoms, bands and junctions.", level: "path", subject: "physics", groups: conceptGroups("physics"), sits: { hard: .92, maths: .9 } },
-  { id: "boards", name: "Computer engineering", why: "Make the boards: schematic, layout, fab files and solder.", level: "path", subject: "boards", groups: conceptGroups("boards"), sits: { hard: .62, maths: .45 } },
+  { id: "setup", name: "Setup real gear", why: "Plug in, set levels, run a PA. Check on the real gear as you go.", level: "path", subject: "setup", groups: LESSON_GROUPS, sits: { hard: .45, maths: .18 } },
+  { id: "ee", name: "Electrical Engineering", why: "Circuits: from one component to 100W power-stage.", level: "path", subject: "ee", groups: conceptGroups("ee"), sits: { hard: .78, maths: .7 } },
+  { id: "physics", name: "Solid-state physics", why: "Why a diode does what it does: atoms, bands, junctions, and more.", level: "path", subject: "physics", groups: conceptGroups("physics"), sits: { hard: .92, maths: .9 } },
+  { id: "boards", name: "Computer Engineering", why: "Make circuit boards: schematic, layout, fab files, solder points/pads and more.", level: "path", subject: "boards", groups: conceptGroups("boards"), sits: { hard: .62, maths: .45 } },
   { id: "explore-setup", name: "Make it loud", why: "Plug things in and hear what each box does.", level: "explore", subject: "setup", groups: exploreGroups("explore-setup"), sits: { hard: .06, maths: .1 } },
   { id: "explore-ee", name: "Circuits", why: "Light an LED, make a speaker buzz.", level: "explore", subject: "ee", groups: exploreGroups("explore-ee"), sits: { hard: .18, maths: .52 } },
-  { id: "explore-physics", name: "What's inside a part", why: "See what is inside a diode, and why it squashes a wave.", level: "explore", subject: "physics", groups: exploreGroups("explore-physics"), sits: { hard: .32, maths: .74 } },
-  { id: "explore-boards", name: "Make a board", why: "Draw a circuit and see it become a real board.", level: "explore", subject: "boards", groups: exploreGroups("explore-boards"), sits: { hard: .22, maths: .32 } },
+  { id: "explore-physics", name: "What's inside a part", why: "See what is inside a diode, and how it affects the sound wave.", level: "explore", subject: "physics", groups: exploreGroups("explore-physics"), sits: { hard: .32, maths: .74 } },
+  { id: "explore-boards", name: "Make a circuit board", why: "Draw a circuit and see it become a real board.", level: "explore", subject: "boards", groups: exploreGroups("explore-boards"), sits: { hard: .22, maths: .32 } },
 ];
 export const learnPathOf = (id: string) => LEARN_PATHS.find((p) => p.id === id) ?? null;
 /** A Learn path's lessons, first to last. */
@@ -232,17 +232,30 @@ export const iconSvg = (body: string, size = 24) =>
 // lucide (ISC): door-open
 export const DOOR_OPEN = '<path d="M10 21H2"/><path d="M10 3H7a2 2 0 0 0-2 2v16"/><path d="M14 12h.01"/><path d="M19 21V5a2 2 0 0 0-1.675-1.974l-6.163-1.013A1 1 0 0 0 10 3v18a1 1 0 0 0 1.124.992z"/><path d="M22 21h-3"/>';
 
-/** The foot of the door: the whole walk from nothing to the show, once for each kind of person. A step opens a tool on
+/** The journeys, each in its lane: the whole walk from nothing to the show, once for each kind of person. At the foot of
+ *  the door, and on the Green Room's Learn, Studio and Event tabs. A step opens a tool on
  *  a real first step (its page, a lesson, a seat in your studio); `does` is its hover tip and what an agent reads. */
-export interface Flow { id: string; who: string; icon: PathId; steps: readonly { say: string; does: string; path: PathId; href?: string }[] }
+/** `any`: its steps are ways in, take one, not an order to do them in. */
+export interface Flow { id: string; lane: SectorId; who: string; any?: true; icon: PathId; steps: readonly { say: string; does: string; path: PathId; href?: string }[] }
 export const FLOWS: readonly Flow[] = [
+  { id: "festival", lane: "event", who: "Your festival", icon: "event", steps: [
+    { say: "World", does: "Shape the ground, the stage and the look of the place.", path: "planner" },
+    { say: "Sound", does: "Build the speaker stacks it plays through.", path: "speakers" },
+    { say: "Set", does: "Mix the set on two decks.", path: "instruments" },
+    { say: "Show", does: "Open the gates: walk in, play it, and the crowd dances.", path: "event" },
+  ] },
+  { id: "band", lane: "studio", who: "Band room", icon: "playground", steps: [
+    { say: "Walk in", does: "Sit down at the keys in a 3D studio of your own.", path: "playground", href: STUDIO_START },
+    { say: "Friends", does: "Pick a room and send the link: everyone gets a seat and an instrument.", path: "playground", href: "/jam.html" },
+    { say: "Take", does: "Record what the room plays.", path: "playground", href: STUDIO_RECORD },
+  ] },
   // the DAW and nothing else (src/quick-start.ts): a new sesh, its link the invite, on a free track ready to record
-  { id: "record", who: "Just record", icon: "daw", steps: [
+  { id: "record", lane: "studio", who: "Just record", any: true, icon: "daw", steps: [
     { say: "Guitar", does: "Plug in a guitar or a mic, hear it through an amp, and record over the loop.", path: "daw", href: quickHref("guitar") },
     { say: "Synth", does: "Play a synth on your letter keys and record what you play.", path: "daw", href: quickHref("synth") },
     { say: "MIDI", does: "Plug in a MIDI keyboard and record what you play.", path: "daw", href: quickHref("midi") },
   ] },
-  { id: "scratch", who: "From scratch", icon: "builder", steps: [
+  { id: "scratch", lane: "studio", who: "From scratch", icon: "builder", steps: [
     { say: "Circuit", does: "Swap the parts on a pedal's board and hear why it changes.", path: "builder" },
     { say: "Signal", does: "Plug in and play it through an amp, solved as a circuit.", path: "amps" },
     { say: "Record", does: "Lay the take down and loop it.", path: "daw" },
@@ -250,31 +263,31 @@ export const FLOWS: readonly Flow[] = [
     { say: "Stage", does: "Place the stacks on the field and see who hears what.", path: "planner" },
     { say: "Live", does: "Take it live: the crowd walks in and hears it.", path: "event" },
   ] },
-  { id: "dj", who: "DJ", icon: "instruments", steps: [
+  { id: "dj", lane: "studio", who: "DJ", icon: "instruments", steps: [
     { say: "Speakers", does: "Build your speaker stack from the makers' drawings.", path: "speakers" },
     { say: "Set", does: "Prep a set on two decks and a mixer.", path: "instruments" },
     { say: "Practice", does: "Play it in your studio with friends.", path: "playground", href: STUDIO_START },
     { say: "Layout", does: "Lay the event out and see where the sound reaches.", path: "planner" },
     { say: "Live", does: "Play the same set out, on the stacks you planned.", path: "event" },
   ] },
-  { id: "musician", who: "Musician", icon: "amps", steps: [
+  { id: "musician", lane: "studio", who: "Pedal board", icon: "amps", steps: [
     { say: "Pedals", does: "Build your pedal board, a pedal at a time.", path: "amps" },
     { say: "Tone", does: "A clean amp, a drive in front, an echo in the loop.", path: "amps", href: "/amp.html?lesson=amp" },
     { say: "Band", does: "Sit down at the keys with the drums and the bass around you.", path: "playground", href: STUDIO_START },
     { say: "Record", does: "Lay the take down and loop it.", path: "daw" },
     { say: "Live", does: "Play it live for a crowd.", path: "event" },
   ] },
-  { id: "crew", who: "Crew", icon: "planner", steps: [
-    { say: "Cabling", does: "Lesson one: a guitar through a pedal into an amp, checked as you cable.", path: "learn", href: "/studio.html?lesson=guitar" },
-    { say: "Speakers", does: "Wire boxes to an amp channel: the load it sees, the amp's floor, the watts each box gets.", path: "learn", href: conceptHref("wire-a-stack") },
-    { say: "Coverage", does: "Plan the PA for a field: two stacks, aimed, on a generator that holds them.", path: "planner", href: "/rooms.html?lesson=plan" },
-    { say: "Live", does: "Run it on the night.", path: "event" },
-  ] },
-  { id: "class", who: "Class", icon: "learn", steps: [
+  { id: "class", lane: "learn", who: "Class", icon: "learn", steps: [
     { say: "Cabling", does: "Lesson one: a guitar through a pedal into an amp, checked as you cable.", path: "learn", href: "/studio.html?lesson=guitar" },
     { say: "A beat", does: "A kick on every beat, a snare on 2 and 4, hats between.", path: "daw", href: "/desk?lesson=beat" },
     { say: "A mix", does: "Two decks, tempos matched, one track into the next.", path: "instruments", href: "/decks.html?lesson=mix" },
     { say: "A circuit", does: "Swap one part on a pedal's board and hear why.", path: "builder", href: "/amp.html?lesson=build" },
+  ] },
+  { id: "crew", lane: "learn", who: "Crew", icon: "planner", steps: [
+    { say: "Cabling", does: "Lesson one: a guitar through a pedal into an amp, checked as you cable.", path: "learn", href: "/studio.html?lesson=guitar" },
+    { say: "Speakers", does: "Wire boxes to an amp channel: the load it sees, the amp's floor, the watts each box gets.", path: "learn", href: conceptHref("wire-a-stack") },
+    { say: "Coverage", does: "Plan the PA for a field: two stacks, aimed, on a generator that holds them.", path: "planner", href: "/rooms.html?lesson=plan" },
+    { say: "Live", does: "Run it on the night.", path: "event" },
   ] },
 ];
 

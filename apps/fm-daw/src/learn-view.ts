@@ -16,7 +16,7 @@ export const QUIZ = [
   { id: "gear", ask: "Have you set up a guitar amp or a PA before?", picks: GEAR },
 ] as const;
 export const SAY: Record<(typeof QUIZ)[number]["picks"][number], string> = {
-  play: "Play", pedal: "Build a pedal", why: "Know why a diode does that", boards: "Make boards", new: "I'm just starting out",
+  play: "Play", pedal: "Build a guitar pedal", why: "Know why diodes do that", boards: "Make circuit boards", new: "I'm just starting out",
   kid: "Under 13", teen: "13 to 18", adult: "18 or over", no: "Not yet", some: "A bit", yes: "Lots",
 };
 

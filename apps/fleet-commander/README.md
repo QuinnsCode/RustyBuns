@@ -234,6 +234,17 @@ down; along the screen as it is turned. **The minimap** is in every battle: clic
 box on it is what the camera sees, its tick the way that is up on screen. **F** is back on the flagship, turned
 north again. Test: `test/view.test.ts`.
 
+**The hulls are Blender models:** every hull of both sides is built in Blender from its drawing sheet
+(`blender/hulls.py`, the sheets in `src/view/sheets.ts`) and served as `public/ships/<kind>.glb`. Each holds `near`
+(every piece) and `far` (the silhouette, under half the triangles). The battle and `ships.html` build the sheet-built
+pieces first and swap the GLB in when it loads (`wearHull` in `src/view/hull-glb.ts`). A hull with no GLB keeps its
+pieces. The navy builds clean wedges: pale blue-grey armour, chamfered edges, a deep-blue edge band, a chevron on the
+bow, ruled panel lines and white-blue drives. The Liberation welds what it has: black-iron girders, rust and grey plate
+bay by bay (some bays open), ochre tanks, hazard stripes on the ram, red daubs and orange drives. A material named
+`glow-…` is lit and stays lit in the holo look. Rebuild with `bun scripts/hulls.ts [kind...]`. It queues itself on the
+builder Mac and writes stills and a triangle report to `blender/out/hulls/`. `ships.html?ship=cruiser&hull=sheet`
+shows the old pieces to compare. Test: `test/hull-glb.test.ts`.
+
 **Explosions:** read off the sim's own events (`boom`, `torphit`, `bigboom` in `w.fx`), so the sim stays seeded and
 DOM-free; the scatter is the view's own, seeded by the event's number, so a replay blows up the same way. A fighter
 pops (a flash, sparks, two splinters, as big beside it as the craft are drawn at that zoom); a torpedo hit throws a

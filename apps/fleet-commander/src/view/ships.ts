@@ -376,5 +376,6 @@ export function sheetModel(kind: ShipKind): THREE.Group {
   g.add(lod);
   g.scale.setScalar(sheet.gameLength / sheet.length);
   g.userData.sheet = kind;
+  g.userData.from = "sheet";
   return g;
 }

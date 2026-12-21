@@ -14,13 +14,20 @@ import { learnDone } from "./lessons-done.ts";
 import { plate } from "./learn/plates.ts";
 import { certShelf, certTile } from "./learn-certs.ts";
 import { pathMap } from "./learn-map.ts";
-import { ICON, iconSvg, LEARN_PATHS, learnPathOf, TOUR_PAGE, type LearnPath } from "./paths.ts";
+import { ICON, iconSvg, LEARN_PATHS, learnPathOf, TOUR_PAGE, type LearnPath, type Subject } from "./paths.ts";
 import { arrange, keepLearnView, LearnView, learnView, QUIZ, SAY, tuned } from "./learn-view.ts";
 
 // lucide (ISC): sliders-horizontal, sparkles, compass
 const COMPASS = '<path d="m16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z"/><circle cx="12" cy="12" r="10"/>';
 const TUNE = '<path d="M10 5H3"/><path d="M12 19H3"/><path d="M14 3v4"/><path d="M16 17v4"/><path d="M21 12h-9"/><path d="M21 19h-5"/><path d="M21 5h-7"/><path d="M8 10v4"/><path d="M8 12H3"/>';
 const BACK = '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>';
+// lucide (ISC): plug, zap, atom, cpu: the emblem stamped on a subject's covers
+const EMBLEM: Record<Subject, string> = {
+  setup: '<path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>',
+  ee: '<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>',
+  physics: '<circle cx="12" cy="12" r="1"/><path d="M20.2 20.2c2.04-2.03.02-7.36-4.5-11.9-4.54-4.52-9.87-6.54-11.9-4.5-2.04 2.03-.02 7.36 4.5 11.9 4.54 4.52 9.87 6.54 11.9 4.5Z"/><path d="M15.7 15.7c4.52-4.54 6.54-9.87 4.5-11.9-2.03-2.04-7.36-.02-11.9 4.5-4.52 4.54-6.54 9.87-4.5 11.9 2.03 2.04 7.36.02 11.9-4.5Z"/>',
+  boards: '<rect width="16" height="16" x="4" y="4" rx="2"/><rect width="6" height="6" x="9" y="9" rx="1"/><path d="M15 2v2"/><path d="M15 20v2"/><path d="M2 15h2"/><path d="M2 9h2"/><path d="M20 15h2"/><path d="M20 9h2"/><path d="M9 2v2"/><path d="M9 20v2"/>',
+};
 const SOON = '<path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/>';
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string) => {
@@ -112,31 +119,41 @@ export function mountLearnBoard(box: HTMLElement, o: { body?: (p: LearnPath) => 
   });
   addEventListener("popstate", () => draw());
 
-  const sizeOf = (p: LearnPath) => {
+  /** A path's size in two parts, "13 lessons" and "about 145 min": one line on its page, two at a cover's foot. */
+  const sizeParts = (p: LearnPath) => {
     const count = lessonsOf(p).length, minutes = lessonsOf(p).reduce((m, l) => m + l.minutes, 0);
-    return `${count} lesson${count === 1 ? "" : "s"} · about ${Math.round(minutes / 5) * 5} min`;
+    return [`${count} lesson${count === 1 ? "" : "s"}`, `about ${Math.round(minutes / 5) * 5} min`] as const;
   };
+  const sizeOf = (p: LearnPath) => sizeParts(p).join(" · ");
   const head = (p: LearnPath, into: HTMLElement, name: HTMLElement = el("b", "lb-name", p.name)) => {
     into.append(el("span", "lb-level", p.level === "explore" ? "Explore" : "Path"), name, el("span", "lb-why", p.why));
   };
 
-  /** Page 1's card: the path's name, why and size; a press goes to its page. */
+  /** A card as a bound book's front cover: cloth by level and subject, the subject's emblem stamped in foil, the house's
+   *  imprint at the foot (the CSS lays the parts out). */
+  const cover = (p: LearnPath, c: HTMLElement, foot: HTMLElement) => {
+    c.dataset.path = p.id; c.dataset.level = p.level; c.dataset.subject = p.subject;
+    const mark = el("span", "lb-emblem");
+    mark.setAttribute("aria-hidden", "true");
+    mark.innerHTML = iconSvg(EMBLEM[p.subject], 22);
+    head(p, c);
+    c.append(mark, foot, el("span", "lb-imprint", "Qollab Studio"));
+    return c;
+  };
+
+  /** Page 1's card: the path's name, why and size, as a book cover; a press goes to its page. */
   function card(p: LearnPath): HTMLElement {
     if (!lessonsOf(p).length) {
-      const c = el("div", "lb-path soon");
-      c.dataset.path = p.id;
-      head(p, c);
       const s = el("span", "lb-soon");
       s.innerHTML = iconSvg(SOON, 14); s.append("Coming soon");
-      c.append(s);
-      return c;
+      return cover(p, el("div", "lb-path soon"), s);
     }
     const a = el("a", "lb-path");
-    a.dataset.path = p.id; a.href = hrefOf(p.id);
-    head(p, a);
-    a.append(el("span", "lb-count", sizeOf(p)));
+    a.href = hrefOf(p.id);
     inPlace(a, p.id);
-    return a;
+    const foot = el("span", "lb-count");
+    for (const s of sizeParts(p)) foot.append(el("span", undefined, s));
+    return cover(p, a, foot);
   }
 
   /** Page 2: one path, its lessons, and one button that opens the next lesson to read. */
@@ -175,7 +192,7 @@ export function mountLearnBoard(box: HTMLElement, o: { body?: (p: LearnPath) => 
     again.addEventListener("click", () => keep({ all: view.all }));
     // the Tour: the whole line, electron to stage, as pages to show someone new (src/tour/)
     const tour = el("a", "lb-tour");
-    tour.href = TOUR_PAGE; tour.innerHTML = iconSvg(COMPASS, 16); tour.append("Take the Tour");
+    tour.href = TOUR_PAGE; tour.innerHTML = iconSvg(COMPASS, 16); tour.append("Take the Tour of Courses!");
     bar.append(tour, all, again);
     const done = learnDone(), shown = arrange(view).filter((s) => !s.hidden);
     const reading = shown.filter((s) => !finished(s.path, done)), read = shown.filter((s) => finished(s.path, done));
@@ -203,7 +220,7 @@ export function mountLearnBoard(box: HTMLElement, o: { body?: (p: LearnPath) => 
       const n = lessonsOf(p).length;
       if (!n) continue;
       const b = el("button", "lb-spine");
-      b.type = "button"; b.dataset.spine = p.id; b.dataset.level = p.level;
+      b.type = "button"; b.dataset.spine = p.id; b.dataset.level = p.level; b.dataset.subject = p.subject;
       b.style.height = `${230 + n * 3}px`;
       const left = n - lessonsOf(p).filter((l) => done.includes(l.id)).length;
       b.append(el("span", "lb-spine-name", p.name), el("span", "lb-spine-n", left === n ? String(n) : `${left} left`));

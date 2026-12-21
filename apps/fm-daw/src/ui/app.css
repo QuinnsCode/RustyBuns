@@ -49,7 +49,7 @@ h2 { font: 600 calc(1.2 * var(--rem, 1rem))/1.1 var(--silk); margin: 0; }
 
 /* One screen, no page scroll (#7272 has the multiplayer strip that comes next): under the shared bar (shell.ts, fixed
    over the top), tracks | editor and panel | rail, from --qs-under; each starts its first box 16px in, at --qs-content. */
-.app { position: relative; display: grid; grid-template-rows: minmax(0, 1fr); height: 100dvh; padding-top: var(--qs-under); overflow: hidden; }
+.app { position: relative; display: grid; grid-template-rows: minmax(0, 1fr); height: calc(100dvh - var(--km-h, 0px)); padding-top: var(--qs-under); overflow: hidden; }
 
 /* ---- in the shared bar's slots: the page's name, the transport (the name slot), Master, the meter and All off (sound) ---- */
 .qs-name:has(.transport) { flex: 1; }
@@ -258,6 +258,9 @@ body:has(.lesson-ask.lesson-float) .sesh { margin-bottom: calc(46 * var(--u, 1px
 /* on a phone the label gives way (ellipsis) so the octave and turn buttons stay on screen */
 .roll-snap { margin-left: calc(4 * var(--u, 1px)); white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .roll-tools > button { flex: none; }
+.roll-tools kbd { margin-left: calc(5 * var(--u, 1px)); border: 0; background: none; box-shadow: none; color: inherit; }
+/* the transport shares this bar: on a laptop the switch is its two icons, so Play stays up here */
+@media (max-width: 1500px) { #key-mode { width: 82px; } #key-mode button[aria-pressed="true"] > span { display: none; } .desk-sound .master input[type="range"] { width: 48px; } }
 /* each tool's pointer: the pencil draws on empty space, the others act on notes */
 .tool-pencil .note { cursor: default; }
 .tool-eraser .roll-area, .tool-eraser .note { cursor: not-allowed; }
@@ -363,7 +366,7 @@ body:has(.lesson-ask.lesson-float) .sesh { margin-bottom: calc(46 * var(--u, 1px
 .quick-pick span { font-size: calc(.78 * var(--rem, 1rem)); opacity: .7; }
 .quick-pick:hover, .quick-pick:focus-visible, .quick-pick.first { border-color: var(--hot); }
 @media (max-width: 420px) { .quick-picks { grid-template-columns: minmax(0, 1fr); } .quick-pick { grid-template-columns: auto 1fr; justify-items: start; text-align: left; } .quick-pick span { grid-column: 2; } }
-.first-try { position: fixed; left: 50%; bottom: calc(16 * var(--u, 1px)); transform: translateX(-50%); width: min(calc(420 * var(--u, 1px)), calc(100vw - calc(24 * var(--u, 1px)))); display: grid; gap: calc(10 * var(--u, 1px)); padding: calc(18 * var(--u, 1px)) calc(20 * var(--u, 1px));
+.first-try { position: fixed; left: 50%; bottom: calc(16 * var(--u, 1px) + var(--km-h, 0px)); transform: translateX(-50%); width: min(calc(420 * var(--u, 1px)), calc(100vw - calc(24 * var(--u, 1px)))); display: grid; gap: calc(10 * var(--u, 1px)); padding: calc(18 * var(--u, 1px)) calc(20 * var(--u, 1px));
   background: var(--panel); border: 1px solid var(--edge); border-radius: calc(8 * var(--u, 1px)); box-shadow: 0 calc(12 * var(--u, 1px)) calc(40 * var(--u, 1px)) var(--shade); z-index: 9; }
 .first-try p { margin: 0; padding-right: calc(22 * var(--u, 1px)); }
 @media (pointer: coarse) { .first-try .keys-hint { display: none; } }

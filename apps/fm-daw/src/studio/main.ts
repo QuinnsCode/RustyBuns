@@ -90,6 +90,7 @@ import { KEYS_VOICES, voiceKind, withKeysVoice } from "./keys-voice.ts";
 import { POLY_KINDS, type PolyKind } from "@rustybuns/models/polysynth";
 import { monoSteal, withMonoBass } from "./mono-bass.ts";
 import { Overlay, bendEvent, keyMap } from "./overlay.ts";
+import { mountKeyMode } from "../key-mode.ts";
 import { TouchControls, touchScreen } from "./touch.ts";
 import { RUN_PAD, runHeld, stickRuns } from "./walk.ts";
 import { facing, muteRoom, mutePeer, noMutes, sounds } from "./mute.ts";
@@ -226,6 +227,9 @@ qs.menu?.onToggle((open) => { if (open) { releaseAll(); document.exitPointerLock
 let curated: ReturnType<typeof curateStudio> | null = null;
 const way = mountWay("jam", { character: () => void character.open(), into: ".qs-name" });
 qs.slot("settings").append($("controls-host"));
+// seated, whether the letters are the instrument's notes or the room's shortcuts (record, decks, hand up): key-mode.ts
+const letters = mountKeyMode({ into: qs.slot("faces"), changed: () => releaseAll(), keys: () => overlay.toggle() });
+letters.show(false);
 // lucide (ISC): volume-2, volume-x
 const LOUD = '<path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6A1.4 1.4 0 0 1 5.4 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.4 18.4a9 9 0 0 0 0-12.8"/>';
 const HUSH = '<path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6A1.4 1.4 0 0 1 5.4 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5z"/><line x1="22" x2="16" y1="9" y2="15"/><line x1="16" x2="22" y1="9" y2="15"/>';
@@ -1870,7 +1874,7 @@ const help = mountHelp({
 });
 settings = mountSettings({
   owner,
-  setup: () => ({ studio: here?.studio ?? pick, rig: def.outdoor ? roomRig(def).id : null, tops: project.tops ?? "subs", locked: !!status.locked }),
+  setup: () => ({ studio: here?.studio ?? pick, rig: def.outdoor ? roomRig(def).id : null, tops: project.tops ?? def.outdoor?.tops ?? "subs", locked: !!status.locked }),
   studios,
   pickStudio: (id) => void moveStudio(id),
   pickRig: (id) => { if (owner()) player.edit({ t: "rig", id }); },
@@ -2084,7 +2088,7 @@ function keyDown(code: string, shift = false) {
   if (code === "Backslash") return toggleTake();
   // at an instrument the whole note row is notes (A to ', the kit's home row), ahead of the keys that do other things
   // standing: P is a note there, and so is H once you may play (before that, H still raises your hand)
-  const note = jam.me.seat ? keyNote(jam, project, code, octave) : null;
+  const note = jam.me.seat && letters.mode() === "notes" ? keyNote(jam, project, code, octave) : null;
   if (note && (code !== "KeyH" || may(player).play)) return noteOn(`kb:${code}`, note, shift ? 1 : 0.75);
   if (code === "KeyV") return toggleCam(jam);
   if (code === "KeyN") return muteAll();
@@ -2123,7 +2127,7 @@ function keyDown(code: string, shift = false) {
     if (code === "KeyZ") { releaseAll(); octave = Math.max(-3, octave - 1); return; }
     if (code === "KeyX") { releaseAll(); octave = Math.min(3, octave + 1); return; }
     // the see-through keys and the wheels (overlay.ts)
-    if (code === "Slash") return overlay.toggle();
+    if (code === "Slash") { if (letters.mode() === "notes") overlay.toggle(); else letters.put("notes"); return; }
     if (code === "ArrowUp" || code === "ArrowDown") return overlay.wheels.push(code === "ArrowUp" ? 1 : -1);
     if (code === "BracketLeft" || code === "BracketRight") return overlay.wheels.modPush(code === "BracketRight" ? 1 : -1);
   }
@@ -2657,7 +2661,8 @@ function frame(now: number) {
   dust.frame(dt);
   gearScene.sync(atWall.reach(jam), atWall.aim(jam));
   const atMap = phase === "play" && jam.me.seat ? keyMap(jam, project, octave) : null;
-  overlay.frame(atMap, holding.keys(), dt, t);
+  letters.show(!!jam.me.seat); // standing, the letters always walk
+  overlay.frame(letters.mode() === "notes" ? atMap : null, holding.keys(), dt, t);
   touch?.frame({ play: phase === "play" && !panelOpen(), seated: !!jam.me.seat, caps: atMap?.caps ?? null, held: holding.keys() });
   hearGuitars();
   hearWall();
