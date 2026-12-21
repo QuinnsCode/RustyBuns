@@ -13,7 +13,7 @@ const LOGIN = JSON.stringify({ name: "Ada", email: "ada@b.test", token: "x" });
 const SIGN_IN = `localStorage.setItem("qollab-studio.eqosys", "http://127.0.0.1:9"); localStorage.setItem("qollab-studio.login", ${JSON.stringify(LOGIN)})`;
 const SIGNED_IN = "!!document.querySelector('.qs-account .eq-who')";
 
-test.skipIf(!hasChrome)("Green Room to the gear room: the logo and the You chip stay in the same place", async () => {
+test.skipIf(!hasChrome)("Green Room to the gear room: the logo and the You chip stay in the same place, and the bar is the logo menu", async () => {
   const tab = await openTab(chrome.cdp, { w: 1280, h: 800 }, false);
   await noDraws(tab); // the gear room's boxes, not its pictures
   try {
@@ -40,5 +40,10 @@ test.skipIf(!hasChrome)("Green Room to the gear room: the logo and the You chip 
     const off = green.map((b, i) => Math.max(...b.map((v, j) => Math.abs(v - gear[i]![j]!))));
     expect(Math.max(...off), JSON.stringify({ green, gear })).toBeLessThanOrEqual(1);
     expect(gear[2]![3]).toBe(64);
+    // a 3D world keeps the screen: the room menu, search and the scope wait in the logo's panel
+    const seen = () => tab.eval<boolean[]>(`["#qs-way > button", ".qs-pm-find", ".gc-cog"].map((q) => !!document.querySelector(".qs-shell " + q)?.getClientRects().length)`);
+    expect(await seen()).toEqual([false, false, false]);
+    await tab.eval(`document.querySelector(".qs-logo-menu").click()`);
+    expect(await seen()).toEqual([true, true, true]);
   } finally { await tab.close(); }
 });

@@ -746,9 +746,10 @@ $("menu").addEventListener("click", (e) => {
 });
 lessonShown();
 tapTips(document);
-// the shared bar (shell.ts), see-through over the room: the room menu in its name slot, the scope in its tools, the
-// speakers' mute in sound, Controls in settings, so its corners are the Green Room's
-const shell = mountShell({ see: true, slim: true, search: "Search the gear room" });
+// the shared bar (shell.ts), see-through over the room, its logo the menu as in the studio (#7512): the room menu, search,
+// the scope, the speakers' mute and Controls are in the logo's panel, so the room has the screen
+const shell = mountShell({ see: true, slim: true, search: "Search the gear room", menu: { word: "Qollab Studio", room: "Gear room" } });
+shell.menu?.onToggle((open) => { if (open) { keys.clear(); document.exitPointerLock?.(); } });
 mountWay("gear", { into: ".qs-name" });
 mountScope({ into: ".qs-tools" });
 const letters = mountKeyMode({

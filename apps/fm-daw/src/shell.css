@@ -98,6 +98,9 @@
 /* the logo menu (#7512, `menu`): the logo, the menu's word over the room's name and a chevron, as one button; under it
    one panel holds every menu. The bar keeps only that button at the left and the faces and You chip at the right. */
 .qs-shell.has-menu { grid-template-columns: minmax(0, 1fr) auto; }
+/* a page that keeps something in the middle (QDAW's transport): the bar is a full-screen app's one row, 52px */
+.qs-shell.has-menu:has(> .qs-mid:not(:empty)) { grid-template-columns: auto minmax(0, 1fr) auto; }
+:root:has(.qs-shell.has-menu > .qs-mid:not(:empty)) { --qs-bar: 52px; }
 .qs-logo-menu { display: flex; align-items: center; gap: 10px; min-width: 0; height: var(--qs-ctl); padding: 0 12px 0 0; border: 0; border-radius: var(--qs-r);
   background: color-mix(in srgb, var(--qs-bg) 72%, transparent); color: var(--qs-text); font: inherit; text-align: left; cursor: pointer;
   box-shadow: inset 0 0 0 1px var(--qs-line); }
@@ -136,7 +139,7 @@
 .qs-you-account { display: flex; height: auto; margin-top: 10px; }
 .qs-you-account:empty { display: none; }
 @media (max-width: 720px) {
-  .qs-shell.has-menu { grid-template-columns: minmax(0, 1fr) auto; }
+  .qs-shell.has-menu:not(:has(> .qs-mid:not(:empty))) { grid-template-columns: minmax(0, 1fr) auto; }
   .qs-pm-foot .qs-drop { display: contents; position: static; visibility: visible; padding: 0; box-shadow: none; }
   .qs-lm-words b { max-width: 34vw; }
 }

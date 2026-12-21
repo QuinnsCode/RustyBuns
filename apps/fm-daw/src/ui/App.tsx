@@ -156,13 +156,14 @@ const shapeAtKey = (key: string): ShapeAt => (key === "master" ? { master: true 
 /** What the page's web plugins play into, once the audio is on. */
 const pageAudio = (a: AudioOut | null): PageAudio | null => a && { ctx: a.ctx, taps: a.webTaps, fxIn: a.fxIn, webIn: a.webIn, fxOut: a.fxOut, web: (t, g) => a.web(t, g), route: (t, on) => a.routeWeb(t, on) };
 
-/** Whether the transport (`t`) fits in the bar's name slot, between what else is there and the search: its parts'
- * own widths, so the answer is the same wherever it sits now. */
-function fitsInBar(t: HTMLElement, name: HTMLElement, search: HTMLElement): boolean {
+/** Whether the transport (`t`) fits in the bar's middle, beside what else is there: its parts' own widths, so the
+ * answer is the same wherever it sits now. */
+function fitsInBar(t: HTMLElement, mid: HTMLElement): boolean {
   const kids = [...t.children], gap = 10;
   const need = kids.reduce((w, e) => w + e.getBoundingClientRect().width, 0) + gap * Math.max(0, kids.length - 1);
-  const from = [...name.children].filter((e) => e !== t).reduce((x, e) => Math.max(x, e.getBoundingClientRect().right), name.getBoundingClientRect().left);
-  return need <= search.getBoundingClientRect().left - from - 2 * gap;
+  const box = mid.getBoundingClientRect();
+  const from = [...mid.children].filter((e) => e !== t).reduce((x, e) => Math.max(x, e.getBoundingClientRect().right), box.left);
+  return need <= box.right - from - gap;
 }
 const PALETTE_WORDS = "Quantize, undo, play, a view…";
 
@@ -181,20 +182,22 @@ const editView = (v: string | null): EditView => (v === "steps" ? "quantize" : E
 
 export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
   // the desk's palette first (a second mountPalette, the shell's, answers with it), then the shared bar (shell.ts),
-  // once: index.html docks the room menu in its name slot and the scope in its tools
+  // once, its logo the menu (a full-screen app keeps one slim row): index.html docks the room menu and the scope in its panel
   const [shell] = useState(() => {
     mountPalette({ placeholder: PALETTE_WORDS, foot: "Every command here is a WebMCP tool an agent in the browser can call too." });
-    return mountShell({ slim: true, search: PALETTE_WORDS });
+    const s = mountShell({ slim: true, search: PALETTE_WORDS, menu: { word: "QDAW", room: roomName() ?? "My desk" } });
+    if (!s.menu) throw new Error("QDAW's bar has no menu");
+    return { ...s, mid: s.menu.mid };
   });
   // the transport sits in the bar while it fits there, else in a row under it (a phone, a long account name)
   const transportEl = useRef<HTMLDivElement>(null);
   const [narrow, setNarrow] = useState(false);
   const fitTransport = useRef(() => {});
-  fitTransport.current = () => { const t = transportEl.current; if (t) setNarrow(!fitsInBar(t, shell.slot("name"), shell.slot("search"))); };
+  fitTransport.current = () => { const t = transportEl.current; if (t) setNarrow(!fitsInBar(t, shell.mid)); };
   useEffect(() => {
     const look = new ResizeObserver(() => fitTransport.current());
     look.observe(shell.bar);
-    for (const s of ["name", "account", "sound", "tools", "faces"] as const) look.observe(shell.slot(s));
+    look.observe(shell.mid);
     return () => look.disconnect();
   }, [shell]);
   // the track colours from your colour scheme (src/scheme.ts): a change repaints every track
@@ -1360,7 +1363,7 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
 
   // what changes the transport's width: measured again before it paints
   useLayoutEffect(() => fitTransport.current(), [narrow, transportOn, recording, counting, project.song, project.bars]);
-  // Play, Rec, BPM and Bars: in the shared bar's name slot while they fit there, else a row under the bar
+  // Play, Rec, BPM and Bars: in the shared bar's middle while they fit there, else a row under the bar
   const transport = (
     <div className="transport" aria-label="Transport" ref={transportEl}>
       <button className={transportOn ? "play on" : "play"} onClick={transportOn ? stop : play} disabled={!audio} title="Play / stop (Space)">
@@ -1391,15 +1394,15 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
 
   return (
     <div className="app">
-      {/* the shared bar (shell.ts): the page's name and the transport in its name slot (beside the room menu, way.ts),
-          under it on a phone; Master, the meter and All off in its sound slot */}
+      {/* the shared bar (shell.ts), one slim row: the logo menu, the sesh's dot and the transport in its middle (under it on a
+          phone), the level and All off by the You chip. Master and the full meter are in the logo menu's Sound */}
       {createPortal(
         <div className="page-name">
           <h1>QDAW</h1>
           <span className={`dot ${solo ? "online" : netStatus.state}`} role="img" aria-label={statusText} title={statusText} />
           {roomBack && <a className="room-back" href={roomBack} title="Back to the jam room this take came from">Back to the room</a>}
-        </div>, shell.slot("name"))}
-      {narrow ? <div className="phone-bar">{transport}</div> : createPortal(transport, shell.slot("name"))}
+        </div>, shell.mid)}
+      {narrow ? <div className="phone-bar">{transport}</div> : createPortal(transport, shell.mid)}
       {createPortal(
         <div className="desk-sound">
           <label className="field inline master"><span className="silk">Master {masterDb <= -60 ? "−∞" : `${masterDb} dB`}</span>
@@ -1407,8 +1410,12 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
               onChange={(e) => { const v = Number(e.currentTarget.value); setMasterDb(v); }} />
           </label>
           <Meter />
-          <button className="panic" onClick={panic} title="All off: stop all sound, the panic button (Esc)" aria-label="All off: stop all sound (panic)">All off</button>
         </div>, shell.slot("sound"))}
+      {createPortal(
+        <div className="desk-live">
+          <Meter />
+          <button className="panic" onClick={panic} title="All off: stop all sound, the panic button (Esc)" aria-label="All off: stop all sound (panic)">All off</button>
+        </div>, shell.slot("faces"))}
 
       <div className="notes">
         {engineNote && <p className="note-bar" role="status">{engineNote}</p>}
