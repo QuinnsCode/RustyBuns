@@ -85,8 +85,11 @@ export function filmStage(o: StageOptions) {
       if (!roll || now?.id !== roll.id) { was = null; shot = -1; return null; }
       const gap = was && was.part === roll.part ? roll.t - was.t : NaN;
       // landed on a second out of nowhere (a link, a seek, the short version): run up to it, so the bodies have settled
-      if (!(gap >= 0 && gap < 0.4)) for (let t = Math.max(0, roll.t - 0.7); t < roll.t; t += STEP) pose(now, { ...roll, t }, STEP, aspect);
-      pose(now, roll, gap >= 0 && gap < 0.4 ? gap : dt > 0 ? Math.min(dt, STEP) : 0, aspect);
+      const on = gap >= 0 && gap < 0.4;
+      let at = on ? roll.t - gap : Math.max(0, roll.t - 0.7);
+      // a slow frame is caught up in small steps too: in one big one a body's springs threw it across the picture
+      for (; at + STEP < roll.t; at += STEP) pose(now, { ...roll, t: at + STEP }, STEP, aspect);
+      pose(now, roll, on || dt > 0 ? roll.t - at : 0, aspect);
       was = { ...roll };
       return now.kit.scene;
     },
