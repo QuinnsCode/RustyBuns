@@ -1214,6 +1214,20 @@ The desktop app has all of Qollab Studio's pages, not only QDAW: the front door,
 
 </details>
 
+### Sat at an instrument, you have QDAW's controls
+
+In a studio, sitting down puts you on a track of the room's QDAW sesh, and the dock now has QDAW's own controls for it: **Play**, **Rec**, **BPM**, and your track's name in its colour with **M** and **S**. **Open synth** (Tab) opens the track's editor with the dock beside it. **Open in QDAW** opens the whole desk on the track you sat at, and **Back to the room** puts you back in the same seat. The one thing the room adds is **Stand up** (Space), and you are walking in 3D again. A sesh you opened on the desk has **Walk in** at the top left.
+
+<details><summary>More</summary>
+
+- The buttons are `apps/fm-daw/src/ui/Transport.tsx`, used by both the desk (`src/ui/App.tsx`) and the dock (`src/studio/daw-strip.tsx`), so a change to one is a change to both. At the kit, M and S are every drum at once.
+- What the leader lets you do holds here too: without edit, Rec and BPM are off; without mix, M and S are.
+- On a phone the dock stands on the touch keyboard, with the wheels and the octave buttons above it.
+- `?track=<n>` on QDAW's page opens it on that track.
+- The tests are `test/studio-screen.test.ts`, `test/jam-touch.test.ts`, `test/jam-record-journey.test.ts` and `test/jam-take.test.ts`.
+
+</details>
+
 ### QDAW: just record
 
 For someone who wants only the DAW. QDAW's Start card asks what you play: **Guitar or mic**, **Synth** or **MIDI keyboard**. One press turns the sound on and puts you on a free track, ready to record. A guitar's input opens and you hear it through the track's amp. A synth plays on the letter keys, and a MIDI keyboard plays as soon as it is plugged in. R records. Every desk is a shared sesh, so **Copy the link** brings friends in to play along live. The front door's **Just record** row (and the Studio level's) opens a new sesh with that pick ready.

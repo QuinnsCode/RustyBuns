@@ -55,8 +55,18 @@ for (const [name, w, h] of [["phone", 390, 844], ["tablet", 820, 1180], ["laptop
       await until(tab, `!!document.querySelector("#qs-dock #source-near:not([hidden])") && !!document.querySelector("#qs-dock #take-bar .tb-keep")`, "the main button and Keep that in the dock");
       expect(await page<boolean>(WIDE)).toBe(true);
 
-      // stood up: it goes, and Keep that is back in the menu
-      await page(`qjam.stand()`);
+      // the seat is a QDAW track, with QDAW's own Play, M and S on it, and QDAW opens on that track
+      const strip = (sel: string) => `document.getElementById("daw-strip").shadowRoot.querySelector(${JSON.stringify(sel)})`;
+      const track = await page<number>(`qjam.state().you.plays`);
+      await until(tab, `!!${strip(".ds-track .ms")}`, "your track in the dock");
+      await page(`${strip(".play")}.click()`);
+      await until(tab, `qjam.clock().transport.playing && ${strip(".play")}.classList.contains("on")`, "the groove playing");
+      await page(`${strip(".ds-track .ms")}.click()`);
+      await until(tab, `qjam.sources().list.find((s) => s.id === "synth").mute || ${strip(".ds-track .ms")}.getAttribute("aria-pressed") === "true"`, "your track muted");
+      expect(await page<string>(`document.querySelector("#take-bar .tb-open").getAttribute("href")`)).toEndWith(`&track=${track}`);
+
+      // Stand up: the dock goes, and Keep that is back in the menu
+      await page(`document.querySelector(".dock-stand").click()`);
       await until(tab, `!qjam.screen().docked && document.getElementById("qs-dock").hidden && !!document.querySelector(".qs-pm-jam #take-bar")`, "the dock gone");
     } finally { await tab.close(); }
   });

@@ -27,6 +27,7 @@ import { deskTools, type Desk, type DeskView } from "./desk-tools.ts";
 import { addCommands } from "@rustybuns/util/commands";
 import { mountPalette } from "@rustybuns/util/palette";
 import { SongStrip } from "./SongStrip.tsx";
+import { Bpm, MuteSolo, PlayButton, RecButton } from "./Transport.tsx";
 import { useImports } from "./import.ts";
 import { withValue, type TrackPlugin } from "../plugin-track.ts";
 import { pageRack, type PageAudio } from "./wam.ts";
@@ -86,7 +87,8 @@ import "../brand.css";
 import "@fontsource/ibm-plex-mono/500.css";
 import "./app.css";
 import COPY from "../../content/first-screen.json";
-import { backToRoom } from "../studio/jam-take.ts";
+import { backToRoom, trackAsked } from "../studio/jam-take.ts";
+import { doors } from "../way.ts";
 import { openInput as openCardInput, type CardInput } from "../sound-card.ts";
 import { GUITAR_NAME, QUICK_STARTS, quickAsked, quickTrack, type QuickKind } from "../quick-start.ts";
 
@@ -95,6 +97,8 @@ const UNDO_LIMIT = 100;
 const bounceLoops = (p: Project) => (p.bars > 32 ? 1 : 4);
 /** The jam room this page was opened from (its Open in QDAW), for Back to the room. */
 const roomBack = backToRoom(location.search);
+/** The 3D room of this sesh, for Walk in when the page wasn't opened from it. */
+const roomDoor = doors("desk", location.search).find((d) => d.to === "jam")?.href;
 
 const GROUP_MS = 800;
 const COUNT_IN = 4;
@@ -206,7 +210,7 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
   const [asked] = useState(() => fromAddress(location.search));
   const [project, setProject] = useState<Project>(() => asked?.project ?? newProject());
   const proj = useRef(project);
-  const [selected, setSelected] = useState(asked?.track ?? 0);
+  const [selected, setSelected] = useState(() => asked?.track ?? trackAsked(location.search, project.tracks.length) ?? 0);
   const [audio, setAudio] = useState<AudioOut | null>(null);
   const audioRef = useRef<AudioOut | null>(null);
   const [startError, setStartError] = useState<string | null>(null);
@@ -1367,20 +1371,13 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
   // Play, Rec, BPM and Bars: in the shared bar's name slot while they fit there, else a row under the bar
   const transport = (
     <div className="transport" aria-label="Transport" ref={transportEl}>
-      <button className={transportOn ? "play on" : "play"} onClick={transportOn ? stop : play} disabled={!audio} title="Play / stop (Space)">
-        {transportOn ? "■ Stop" : "▶ Play"}
-      </button>
+      <PlayButton on={transportOn} press={transportOn ? stop : play} disabled={!audio} />
       <div className="rec-wrap">
-        <button className={recording ? "rec on" : "rec"} onClick={toggleRecord} disabled={!audio} title="Record (R)" aria-pressed={recording}>
-          ● {counting ? counting : "Rec"}
-        </button>
+        <RecButton on={recording} left={counting} press={toggleRecord} disabled={!audio} />
         <button className={pop === "rec" ? "rec-more on" : "rec-more"} data-pop="rec" aria-label={POPS.rec.word} title={POPS.rec.word} aria-expanded={pop === "rec"} onClick={() => popOpen("rec")}><Glyph d={["m6 9 6 6 6-6"]} /></button>
         {pop === "rec" && <div className="pop pop-rec" role="dialog" aria-label={POPS.rec.word}>{popBody("rec")}</div>}
       </div>
-      <label className="field inline"><span className="silk">BPM</span>
-        <input type="number" min={40} max={240} value={project.bpm}
-          onChange={(e) => { const v = Number(e.currentTarget.value); if (v >= 40 && v <= 240) commit({ t: "global", bpm: v }, { group: "bpm" }); }} />
-      </label>
+      <Bpm bpm={project.bpm} onBpm={(bpm) => commit({ t: "global", bpm }, { group: "bpm" })} />
       {!project.song && <div className="field inline"><span className="silk">Bars</span>
         <div className="seg">
           {!(BAR_CHOICES as readonly number[]).includes(project.bars) && <button className="on">{project.bars}</button>}
@@ -1401,7 +1398,9 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
         <div className="page-name">
           <h1>QDAW</h1>
           <span className={`dot ${solo ? "online" : netStatus.state}`} role="img" aria-label={statusText} title={statusText} />
-          {roomBack && <a className="room-back" href={roomBack} title="Back to the jam room this take came from">Back to the room</a>}
+          {roomBack
+            ? <a className="room-back" href={roomBack} title="Back to the studio, at the instrument you left">Back to the room</a>
+            : roomName() && !solo && roomDoor && <a className="room-back" href={roomDoor} title="This sesh as a 3D room: walk about, and sit at an instrument to play its track">Walk in</a>}
         </div>, shell.slot("name"))}
       {narrow ? <div className="phone-bar">{transport}</div> : createPortal(transport, shell.slot("name"))}
       {createPortal(
@@ -1428,8 +1427,7 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
               <button className="track-name" data-track={i} onClick={() => { setSelected(i); }} onDoubleClick={() => audition(i)}>
                 {i < 10 && <kbd>{(i + 1) % 10}</kbd>} {tr.name}{clipsOf(tr).length > 0 && <TakeMark />}{!solo && <TrackDots who={Object.keys(onNow).filter((w) => onNow[w] === i)} chat={chat.view} you={you} />}<span className="kind" title={tr.voiceless ? "No instrument: its notes go out, silent here" : undefined}>{tr.voiceless ? "midi" : tr.plugin ? "plugin" : tr.kind}</span>
               </button>
-              <button className={tr.mute ? "ms on" : "ms"} aria-pressed={tr.mute} onClick={() => commit({ t: "track", track: i, mute: !tr.mute })} title="Mute">M</button>
-              <button className={tr.solo ? "ms solo on" : "ms solo"} aria-pressed={tr.solo} onClick={() => commit({ t: "track", track: i, solo: !tr.solo })} title="Solo">S</button>
+              <MuteSolo mute={tr.mute} solo={tr.solo} onChange={(to) => commit({ t: "track", track: i, ...to })} />
             </div>
           ))}
           {roomName() && !solo && (
