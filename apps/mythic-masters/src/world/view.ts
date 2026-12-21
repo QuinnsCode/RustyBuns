@@ -534,7 +534,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     fragmentShader: `varying vec3 vDir; uniform vec3 uZenith; uniform vec3 uHorizon; uniform vec3 uSun; uniform vec3 uSunColor; uniform float uGlow; uniform float uDrift; uniform float uCover; uniform float uNight; uniform float uLow;
       float h2(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
       float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
-      float puff(vec2 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 5; i++) { s += a * n2(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p + 3.1; a *= 0.5; } return s; }
+      float puff(vec2 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a * n2(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p + 3.1; a *= 0.5; } return s; }
       void main() { float h = clamp(vDir.y, 0.0, 1.0); vec3 c = mix(uHorizon, uZenith, pow(h, 0.42));
         // a low sun sets its own side of the sky alight, red at the bottom, and leaves the far side blue
         float side = clamp(0.5 + 0.5 * dot(normalize(vDir.xz + 1e-4), normalize(uSun.xz + 1e-4)), 0.0, 1.0), band = exp(-h * 5.0);
@@ -544,8 +544,8 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
         // their own shadow under the thick of them. Stars where there are none.
         if (vDir.y > 0.015) {
           vec2 p = vDir.xz / (vDir.y + 0.12) * 1.15 + vec2(uDrift, uDrift * 0.35);
-          float edge = 0.72 - 0.42 * uCover, n = puff(p + 0.6 * puff(p * 0.7)), k = smoothstep(edge, edge + 0.2, n);
-          float toSun = puff(p + uSun.xz * 0.16 + 0.6 * puff(p * 0.7)), lit = clamp(0.62 + (n - toSun) * 2.4, 0.0, 1.0), thick = smoothstep(edge + 0.1, edge + 0.42, n);
+          float warp = 0.6 * puff(p * 0.7), edge = 0.69 - 0.42 * uCover, n = puff(p + warp), k = smoothstep(edge, edge + 0.2, n);
+          float toSun = puff(p + uSun.xz * 0.16 + warp), lit = clamp(0.62 + (n - toSun) * 2.4, 0.0, 1.0), thick = smoothstep(edge + 0.1, edge + 0.42, n);
           vec3 shade = mix(uHorizon, uZenith, 0.35) * 0.82, top = mix(uHorizon, vec3(1.0), 0.55 * (1.0 - uNight)) + uSunColor * (0.10 + 0.5 * pow(d, 6.0)) * uGlow;
           vec3 cloud = mix(shade, top, lit * (1.0 - 0.45 * thick * (0.4 + uCover)));
           float up = smoothstep(0.015, 0.16, vDir.y);

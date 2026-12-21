@@ -26,7 +26,7 @@ The plan borrows three map designs from open-world RPGs, described here by how t
 | Water | The sea at 0; rivers cut where a slow noise crosses zero (`riverAt`), their water a mesh on the near and mid grids | 2 draw calls |
 | Relief | Real elevation, square-rooted (the Andes 77 m), plus six octaves of fractal, ridged in rough country, scaled by the land's own relief | `detailAt` in `world.ts` |
 | Plants | 18 kinds (14 from the scenery set, grass, mushrooms, logs and reeds made here), near, each one instanced mesh; grass tufts within 70 m; far cards for the 8 tall kinds out to 1.4 km | about 30 draw calls, a few thousand instances each way |
-| Day and weather | A 24-minute day on a sky dome: sun, dusk, moonlit night, haze; wind gusts that every plant leans to; rain, snow, dawn mist and drifting clouds (`weather`) | `nature.ts` |
+| Day and weather | A 24-minute day on a sky dome: sun, dusk, moonlit night, haze; wind gusts that every plant leans to; rain, snow, dawn mist and clouds and stars drawn on the sky (`weather`) | `nature.ts` |
 | Sound | Wind, rain, river, birdsong, wings, crickets in Web Audio | `ambience.ts` |
 | Life | Flocks that flush and settle (one roost per 110 m at 30%), wild food patches (one per 70 m at 30%) that mend the line-up | `nature.ts`, `life.ts` |
 | Elevation data | `public/ground/<n>.bin`, 2 KB a region, nine loaded round you; `coarse.json` bundled | about 20 KB bundled |
