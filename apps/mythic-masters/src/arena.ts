@@ -213,7 +213,7 @@ export function buildArena(scene: THREE.Scene, skin: Skin): THREE.Group {
   const ring = (n: number, r: number, make: (i: number) => THREE.Object3D) => {
     for (let i = 0; i < n; i++) { const o = make(i), t = (i / n) * Math.PI * 2; o.position.x += Math.cos(t) * r; o.position.z += Math.sin(t) * r; o.rotation.y = -t; g.add(o); }
   };
-  if (skin.props === "stands" && !pocket) g.add(stands(R, skin.prop, g));
+  if (skin.props === "stands" && !pocket) { const bowl = stands(R, skin.prop, g); bowl.name = "stands"; g.add(bowl); }
   if ((skin.props === "rocks" || skin.props === "trees") && !pocket) g.add(dressing(skin, R));
   if (skin.under !== undefined) {
     const glow = new THREE.Mesh(new THREE.CircleGeometry(R + 30, 48), new THREE.MeshBasicMaterial({ color: skin.under }));

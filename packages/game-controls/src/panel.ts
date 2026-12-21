@@ -75,8 +75,12 @@ export interface Opts {
    * this package imports no quality code), `note` a line under it re-read after each pick (what applies now, what
    * needs a reload). With `tabs`, it also gives the panel a Display tab holding Rendering and Vision.
    */
-  quality?: { tiers: [string, string][]; get: () => string; set: (id: string) => void; note?: () => string };
+  quality?: Pick;
+  /** More one-of-a-few choices the game owns, as buttons in a row at the end of the Vision section (e.g. "Fight camera": Close, Wide). */
+  picks?: (Pick & { id: string; label: string; icon: IconName })[];
 }
+/** One choice of a few: `tiers` as [id, label] (the first is what Reset goes back to), `get` the one chosen now, `set` to apply and remember one, `note` a line under it. */
+export interface Pick { tiers: [string, string][]; get: () => string; set: (id: string) => void; note?: () => string }
 
 /** The game's key bindings, restored from what this browser saved under the same `key` the cog uses. */
 export function loadBindings(key: string, actions: Action[]): BindingSet {
@@ -390,31 +394,32 @@ export function mountControls(o: Opts) {
   begin("gamepad");
   buildPad();
   more("gamepad");
+  /** One choice of a few, as buttons in a row (the chosen one lit like a key waiting), and its note under them. */
+  const choice = (q: Pick, name: string, label: string, ic: IconName) => {
+    cur!.live++;
+    const wrap = Object.assign(document.createElement("div"), { className: "gc-choice" });
+    const seg = Object.assign(document.createElement("div"), { className: "gc-seg", role: "group", ariaLabel: label });
+    const hint = Object.assign(document.createElement("p"), { className: "gc-hint" });
+    const paint = () => {
+      const now = q.get();
+      seg.querySelectorAll<HTMLButtonElement>("button").forEach((b) => { const on = b.value === now; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
+      hint.textContent = q.note?.() ?? ""; hint.hidden = !hint.textContent;
+    };
+    for (const [id, text] of q.tiers) {
+      const b = Object.assign(document.createElement("button"), { type: "button", className: "gc-key", name: `${name}-${id}`, value: id, textContent: text });
+      b.addEventListener("click", () => { q.set(id); paint(); });
+      seg.append(b);
+    }
+    wrap.append(Object.assign(document.createElement("span"), { className: "gc-lab" }), seg, hint);
+    wrap.firstElementChild!.append(icon(ic, 16), label);
+    into.append(wrap);
+    syncs.push(paint);
+    resets.push(() => { if (q.tiers[0]) q.set(q.tiers[0][0]); });
+  };
   const q = o.quality;
   if (q || section("render").rows.some((r) => o.enable?.includes(r.id))) {
     begin("render");
-    if (q) {
-      cur!.live++;
-      // one choice of a few, as buttons in a row (the chosen one lit like a key waiting), and its note under them
-      const wrap = Object.assign(document.createElement("div"), { className: "gc-choice" });
-      const seg = Object.assign(document.createElement("div"), { className: "gc-seg", role: "group", ariaLabel: "Quality" });
-      const hint = Object.assign(document.createElement("p"), { className: "gc-hint" });
-      const paint = () => {
-        const now = q.get();
-        seg.querySelectorAll<HTMLButtonElement>("button").forEach((b) => { const on = b.value === now; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
-        hint.textContent = q.note?.() ?? ""; hint.hidden = !hint.textContent;
-      };
-      for (const [id, label] of q.tiers) {
-        const b = Object.assign(document.createElement("button"), { type: "button", className: "gc-key", name: `quality-${id}`, value: id, textContent: label });
-        b.addEventListener("click", () => { q.set(id); paint(); });
-        seg.append(b);
-      }
-      wrap.append(Object.assign(document.createElement("span"), { className: "gc-lab" }), seg, hint);
-      wrap.firstElementChild!.append(icon("Gauge", 16), "Quality");
-      into.append(wrap);
-      syncs.push(paint);
-      resets.push(() => { if (q.tiers[0]) q.set(q.tiers[0][0]); });
-    }
+    if (q) choice(q, "quality", "Quality", "Gauge");
     more("render");
   }
   begin("vision");
@@ -422,6 +427,7 @@ export function mountControls(o: Opts) {
   slider(o.labels?.zoom ?? "Camera zoom", "zoom", "Camera", !view);
   slider(o.labels?.tilt ?? "Camera tilt", "tilt", "Camera", !view);
   more("vision");
+  for (const p of o.picks ?? []) choice(p, p.id, p.label, p.icon);
   if (o.extras) {
     const body = begin("game");
     cur!.live++;
