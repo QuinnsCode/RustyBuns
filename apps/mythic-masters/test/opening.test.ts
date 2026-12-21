@@ -9,6 +9,7 @@ setDefaultTimeout(240_000); // slow: vite serves the game cold, then both sets a
 
 const Mark = obj({ name: str(20), x: num(-1e6, 1e6), y: num(-1e6, 1e6), far: num(0, 1e6), ahead: bool() });
 const Seen = obj({ set: str(10), marks: arr(Mark, 8) });
+const Said = obj({ seat: str(10), left: num(-1e4, 1e4), top: num(-1e4, 1e4), right: num(-1e4, 1e4), bottom: num(-1e4, 1e4) });
 
 test.skipIf(!chromePath())("Tape 1 keeps the greys, the saucer and the Book in view at both sizes, and a key skips it", async () => {
   const [chrome, vite] = await Promise.all([launchChrome(), startVite(new URL("..", import.meta.url).pathname)]);
@@ -25,6 +26,8 @@ test.skipIf(!chromePath())("Tape 1 keeps the greys, the saucer and the Book in v
       const s = Seen(await tab.eval(`(() => { const s = mythicMasters.saucer.state(); return { set: s.set, marks: Object.entries(s.at).map(([name, m]) => ({ name, ...m })) }; })()`));
       return (name: string) => { const m = s.marks.find((x) => x.name === name); if (!m) throw new Error(`no ${name} in ${set}`); return m; };
     };
+    /** The caption's box on the page, and whose line it is. */
+    const caption = async () => Said(await tab.eval(`(() => { const c = document.querySelector("#cine .caption"), r = c.getBoundingClientRect(); return { seat: c.dataset.seat, left: r.left, top: r.top, right: r.right, bottom: r.bottom }; })()`));
     const inView = (m: { x: number; y: number; ahead: boolean }) => m.ahead && m.x > 0.02 && m.x < 0.98 && m.y > 0.02 && m.y < 0.98;
     for (const [w, h] of [[1280, 720], [390, 844]] as const) {
       await tab.call("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: false });
@@ -34,6 +37,16 @@ test.skipIf(!chromePath())("Tape 1 keeps the greys, the saucer and the Book in v
       expect(Math.max(grey.far, other.far)).toBeLessThan(port.far);
       const pines = await at(30, "pines");
       expect([w, inView(pines("grey")), inView(pines("other")), inView(pines("saucer"))]).toEqual([w, true, true, true]);
+      // the second one's line is over its own head, near it, and off the first one's face
+      const line = await caption(), it = pines("other"), first = pines("grey");
+      expect([w, line.seat]).toEqual([w, "other"]);
+      expect(it.y * h - line.bottom).toBeGreaterThan(0);
+      expect(it.y * h - line.bottom).toBeLessThan(h * 0.25);
+      expect(line.right).toBeGreaterThan(it.x * w);
+      expect([w, line.left > first.x * w + 20 || line.bottom < first.y * h - 30]).toEqual([w, true]);
+      // and the narrator's, as you come to, is clear of the Book held out to you
+      const book = (await at(18, "pines"))("book"), told = await caption();
+      expect([w, told.bottom < book.y * h || told.left > book.x * w]).toEqual([w, true]);
       const dawn = await at(65, "pines");
       expect([w, inView(dawn("book"))]).toEqual([w, true]);
       expect(dawn("book").far).toBeLessThan(1);

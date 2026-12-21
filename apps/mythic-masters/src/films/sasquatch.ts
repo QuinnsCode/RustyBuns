@@ -37,7 +37,7 @@ export function set(env: THREE.Texture | null, low: boolean) {
   const tree = (t: number) => { const k = breath(t); live.on([TREE[0], -0.1, TREE[2]], 0.7);
     // it swells where a chest would be, and nowhere else
     for (const { at, was } of rest) { for (let i = 0; i < at.count; i++) { const x = was[i * 3]!, y = was[i * 3 + 1]!, z = was[i * 3 + 2]!, w = 1 + 0.2 * k * Math.exp(-(((y - 2.5) / 1.15) ** 2)); at.setXYZ(i, x * w, y, z * w); } at.needsUpdate = true; } };
-  const go = (x: number, z: number): P => [x, land(x, z), z], tucked = kit.prop(new THREE.Mesh(new THREE.SphereGeometry(1, 28, 14).scale(0.85, 0.3, 0.52), moss));
+  const go = (x: number, z: number): P => [x, land(x, z), z], tucked = kit.prop(new THREE.Mesh(new THREE.SphereGeometry(1, 28, 14).scale(0.9, 0.55, 0.6), moss));
   // one eye, in the bark, a hand's width from yours
   const eye = kit.prop(group(solid(new THREE.SphereGeometry(0.085, 18, 12), 0xd8922c, { emissive: 0xc06a10, emissiveIntensity: 1.1, roughness: 0.15 }), solid(new THREE.SphereGeometry(0.04, 12, 10).translate(-0.055, 0, 0), 0x080402, { roughness: 0.1 })));
 
@@ -68,13 +68,13 @@ export function set(env: THREE.Texture | null, low: boolean) {
       } },
     ],
     loss: [
-      { cam: (u) => ({ from: mix([-2.2, 1, 6.3], [-1.9, 1.05, 5.6], u), at: mix([0.4, 2.6, 0], [0.5, 2.7, -4], u), fov: 54 }), act: (u, s, dt) => {
+      { cam: (u) => ({ from: mix([-2.2, 1, 6.3], [-1.9, 1.05, 5.6], u), at: mix([0.5, 2.9, -2], [0.4, 3.3, -2], u), fov: 46 }), act: (u, s, dt) => {
         kit.lit([0, 1, -2], 11); rain(s); const z = lerp(-5.6, -0.9, u), x = lerp(1, 0.3, u), y = land(x, z);
-        sas.at([x, y, z], 1.7, s, dt); you.at([x + 0.85, y + sas.tall * 0.5 + Math.sin(s * 7.8) * 0.05, z + 0.85], 0, "idle", s, 1); // across its arms, like firewood
+        sas.at([x, y, z], 1.7, s, dt, { cradle: 1 }); const [hx, hy, hz] = sas.hands(); you.at([hx + 0.85, hy + 0.05, hz], 0, "idle", s, 1); // across its arms, like firewood
       } },
       { cam: (u) => ({ from: mix([-2.6, 0.95, 4.9], [-2.35, 0.9, 4.5], u), at: mix([0.5, 1.75, 0.6], [0.6, 1.6, -1], u), fov: 62 }), act: (u, s, dt) => {
-        kit.lit([0, 0, 0], 9); rain(3 + s); you.at([1.1, 0.12, 1.5], -0.2, "idle", s, 1); tucked.on([0.62, 0.12, 1.6], 0.2);
-        const away = over(s, 1.1, 3); sas.at(go(lerp(1.6, 2.4, away), lerp(-0.9, -7.5, away)), lerp(1.7, -1.5, over(s, 0.7, 1.4)), s, dt, { look: [0.2, 0.3, 1.5], pitch: -0.35 * (1 - over(s, 0.4, 1)) });
+        kit.lit([0, 0, 0], 9); rain(3 + s); you.at([1.15, -0.02, 1.5], -0.2, "idle", s, 1); tucked.on([0.85, 0.08, 1.58], 0.2);
+        const away = over(s, 1.1, 3); sas.at(go(lerp(1.6, 2.4, away), lerp(-0.9, -7.5, away)), lerp(1.7, -1.5, over(s, 0.7, 1.4)), s, dt, { cradle: 1 - over(s, 0.15, 0.8), look: [0.2, 0.3, 1.5], pitch: -0.35 * (1 - over(s, 0.4, 1)) });
       } },
     ],
   };

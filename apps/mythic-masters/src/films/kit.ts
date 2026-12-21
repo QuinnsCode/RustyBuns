@@ -6,7 +6,7 @@ import { clone as cloneRig } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { clamp01, lerp, mulberry32, span as over } from "@rustybuns/util";
 import { BUILDS, human, type Human, type Outfit, type Palette } from "@rustybuns/models/human";
 import { tangentNormals } from "../arena.ts";
-import { loadBeast, Puppet } from "../beasts.ts";
+import { type Beast, hangingLimbs, headAndTail, loadBeast, Puppet } from "../beasts.ts";
 import { creature, type Slot } from "../roster.ts";
 import { type Fighter, frames, newMatch } from "../sim.ts";
 import { bearerModel } from "../world/bearer.ts";
@@ -60,6 +60,8 @@ export interface Doing {
   pitch?: number; roll?: number;
   /** Where its head looks. */
   look?: P;
+  /** Holding its arms out in front, bent, with something across them: 0 hanging, 1 held. */
+  cradle?: number;
   /** Drawn into a point: 0 its own size where it stands, 1 gone into it. */
   into?: { p: P; k: number };
 }
@@ -112,11 +114,11 @@ export class Kit {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: soft(), color, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending }));
     s.scale.setScalar(size); return s;
   }
-  /** A light you can see: a point light, its glow and its bright middle. `power(k)` turns them all. */
+  /** A light you can see: a point light, its glow and its bright middle. `power(k)` turns them all; `power(k, glow)` throws less on what is near than it shows. */
   lamp(color: number, power: number, reach: number, size = 0.9) {
     const g = new THREE.Group(), light = new THREE.PointLight(color, power, reach, 1.8), halo = this.glow(color, size, 0.9), core = new THREE.Mesh(new THREE.SphereGeometry(size * 0.07, 10, 8), new THREE.MeshBasicMaterial({ color }));
     g.add(light, halo, core); this.scene.add(g);
-    return Object.assign(g, { power: (k: number) => { light.intensity = power * k; halo.material.opacity = 0.9 * clamp01(k); core.visible = k > 0.02; } });
+    return Object.assign(g, { power: (k: number, glow = k) => { light.intensity = power * k; halo.material.opacity = 0.9 * clamp01(glow); core.visible = glow > 0.02; } });
   }
   /** The ground: `size` metres across, `h` its height at (x, z), one of the baked layers tinted. */
   ground(layer: Layer, tint: number, h: Height = FLAT, size = 170, tile = 4) {
@@ -233,6 +235,29 @@ export function gable(w: number, d: number, h: number, color: number) {
   return group(...[-1, 1].map((s) => { const m = box(w, 0.18, l, color, [0, h / 2 - 0.05, (s * d) / 4 + s * 0.08]); m.rotation.x = s * a; return m; }));
 }
 
+const UP = new THREE.Vector3(0, 1, 0), STILL = new THREE.Quaternion();
+/** The corner nearest the middle of the eye on each side of an eye skin. */
+function eyesOn(skin: THREE.SkinnedMesh) {
+  const at = skin.geometry.getAttribute("position"), v = new THREE.Vector3(), mid = [-1, 1].map(() => ({ p: new THREE.Vector3(), n: 0 })), all = Array.from({ length: at.count }, (_, i) => i);
+  const centre = all.reduce((a, i) => a + at.getZ(i), 0) / at.count, side = (i: number) => at.getZ(i) < centre ? 0 : 1;
+  for (const i of all) { const m = mid[side(i)]!; m.p.add(v.fromBufferAttribute(at, i)); m.n++; }
+  return mid.flatMap(({ p, n }, k) => {
+    if (!n) return [];
+    p.divideScalar(n); let best = -1, near = Infinity;
+    for (const i of all) if (side(i) === k) { const d = v.fromBufferAttribute(at, i).distanceTo(p); if (d < near) { near = d; best = i; } }
+    return [{ skin, i: best }];
+  });
+}
+/** Which way each bone of a cradling arm runs, shoulder to hand: ahead, up, and out to its own side. */
+const CRADLE: readonly P[] = [[0.35, -1, 0.1], [1, -0.35, -0.15], [0.7, 0.2, -0.75]];
+/** Each arm's joints from the shoulder to the hand, and its side (+1 or -1 in z). */
+function armsOf({ rig, sheet, model }: Beast) {
+  return hangingLimbs(rig, sheet, headAndTail(rig, sheet, model.name).head).map(({ top, tip }) => {
+    const joints = [tip]; while (joints[0] !== top) joints.unshift(rig.parents[joints[0]!]!);
+    return { joints, side: Math.sign(rig.joints[top * 3 + 2]!) };
+  });
+}
+
 /** A beast in a film: the game's own puppet, told where to be each frame. */
 export class Actor {
   private readonly holder = new THREE.Group();
@@ -240,6 +265,10 @@ export class Actor {
   private readonly f: Fighter;
   private puppet: Puppet | null = null;
   private placed = false;
+  private arms: ReturnType<typeof armsOf> = [];
+  private bones: THREE.Bone[] = [];
+  /** A point on each eye: the skin it is on and which of its corners. */
+  private lights: { skin: THREE.SkinnedMesh; i: number }[] = [];
   readonly tall: number;
   constructor(kit: Kit, id: string, size: number) {
     const c = creature(id);
@@ -248,7 +277,8 @@ export class Actor {
     kit.jobs.push(loadBeast(id).then((b) => {
       if (!b) return;
       const p = this.puppet = new Puppet(b, this.f.b, c.archetype);
-      p.group.traverse((o) => { if (o instanceof THREE.Mesh) { o.castShadow = true; o.frustumCulled = false; } });
+      p.group.traverse((o) => { if (o instanceof THREE.Mesh) { o.castShadow = true; o.frustumCulled = false; } if (o instanceof THREE.SkinnedMesh) { this.bones = o.skeleton.bones; if (o.material instanceof THREE.Material && o.material.name === "eye") this.lights = eyesOn(o); } });
+      this.arms = armsOf(b);
       this.tilt.add(p.group);
     }));
   }
@@ -275,12 +305,35 @@ export class Actor {
       // a frame off the ground puts every foot back under the body after a cut
       if (jumped && !o.fly) { f.onGround = false; body.update(f, 1 / 60, s * 60, look); f.onGround = true; }
       body.update(f, dt, s * 60, look);
+      if (o.cradle) this.cradle(yaw, o.cradle);
     }
     // a lean turns the whole body about its feet
     if (o.pitch || o.roll) {
       const e = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -yaw, 0)), lean = new THREE.Quaternion().setFromEuler(new THREE.Euler(o.roll ?? 0, 0, o.pitch ?? 0));
       tilt.quaternion.copy(e).multiply(lean).multiply(e.clone().invert());
       tilt.position.set(x, y, z).sub(new THREE.Vector3(x, y, z).applyQuaternion(tilt.quaternion));
+    }
+  }
+  /** Where its eyes are drawn in this frame, after `at`. */
+  eyes(): THREE.Vector3[] {
+    this.holder.updateMatrixWorld(true);
+    return this.lights.map(({ skin, i }) => skin.getVertexPosition(i, new THREE.Vector3()).applyMatrix4(skin.matrixWorld));
+  }
+  /** Halfway between its hands in this frame, after `at`. */
+  hands(): P {
+    this.holder.updateMatrixWorld(true);
+    const all = this.arms.map(({ joints }) => this.bones[joints.at(-1)!]!.getWorldPosition(new THREE.Vector3())), mid = all.reduce((a, v) => a.add(v), new THREE.Vector3()).divideScalar(all.length || 1);
+    return [mid.x, mid.y, mid.z];
+  }
+  private cradle(yaw: number, k: number) {
+    const here = new THREE.Vector3(), next = new THREE.Vector3(), way = new THREE.Vector3(), turn = new THREE.Quaternion(), up = new THREE.Quaternion(), face = new THREE.Quaternion().setFromAxisAngle(UP, -yaw);
+    for (const { joints, side } of this.arms) for (let i = 0; i + 1 < joints.length; i++) {
+      const bone = this.bones[joints[i]!]!, [ahead, high, out] = CRADLE[Math.min(i, CRADLE.length - 1)]!;
+      this.bones[joints[0]!]!.updateWorldMatrix(true, true);
+      this.bones[joints[i + 1]!]!.getWorldPosition(next).sub(bone.getWorldPosition(here)).normalize();
+      turn.setFromUnitVectors(next, way.set(ahead, high, out * side).normalize().applyQuaternion(face));
+      turn.slerp(STILL, 1 - k); // the turn is the world's: put it in the frame the bone hangs in
+      bone.parent!.getWorldQuaternion(up); bone.quaternion.premultiply(up.clone().invert().multiply(turn).multiply(up));
     }
   }
 }

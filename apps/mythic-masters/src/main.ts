@@ -87,6 +87,7 @@ import { giantOf } from "./giants.ts";
 import { darken, warmWith } from "./world/walker3d.ts";
 import { abduction, arrival, Director, faceoff, found, freeze, lookout, SCENES, trail, type Scene as CutScene, type Stage, type VsCard, type Where } from "./director.ts";
 import { opening as opening3d } from "./saucer.ts";
+import { sitCaption } from "./saucer/captions.ts";
 import { mountScenes, playNamed, sceneLink } from "@rustybuns/util/director";
 import { Memories } from "@rustybuns/util/memories";
 import { identified, intro, type Subject } from "./casefile.ts";
@@ -800,6 +801,7 @@ const world = worldView(scene, camera, {
   stir: (id, h) => online?.stir(id, h),
   cleared: (n) => (journey ? cleared(journey, n) : 0),
   owns: (id) => !!journey && owns(journey, id),
+  knows: (id) => !journey || owns(journey, id) || journey.seen.includes(id),
   next: () => (journey ? nextStep(journey) : null),
   cases: desk.hooks,
   gapTag: (level) => { const lead = journey?.party[0]; return lead ? gapTag(gapTake, level, lead.level) : ""; },
@@ -1320,6 +1322,8 @@ function stepRoad(now: number) {
 function nextTalk() {
   // the ink tearing free stops the fight itself; everything else waits for the fight to end
   if (talking || !talks.length || director.beat || world.shown && world.hunted || (m && !m.over && talks[0]!.talk.beat !== "bind-fail")) return;
+  // you get to look at what you won first: what it has to say about it waits for the page to close
+  if (!$("#result").hidden && (talks[0]!.talk.beat === "bind" || talks[0]!.talk.beat === "mythic")) return;
   talking = { m: talks.shift()!, said: null, page: 0 }; keys.clear(); drawTalk();
   readers?.opened();
 }
@@ -2144,7 +2148,7 @@ function ended(m: Match, bound = false) {
   const first = bound && journey && !owns(journey, t.foe.id) && t.kind !== "deadly" ? journey : null;
   // A mythic goes into the Book its own way, and does its own thing with you (src/films/); a first bind's name comes after it.
   const own = t.kind === "mythic" && (bound ? rollFilm(t.foe.id, "bind") : wiped && rollFilm(t.foe.id, "loss"));
-  if (first || !own) director.play(first ? memories.mark(identified(t.foe.id, creature(t.foe.id).name, boundCount(first) + 1, { ...loser.pos }, t.k), { id: `identified:${t.foe.id}`, scene: "identified", title: creature(t.foe.id).name, sub: "Bound for the first time", args: { creature: t.foe.id, name: creature(t.foe.id).name, n: boundCount(first) + 1, k: t.k } }) : freeze(bound ? "bound" : won ? "won" : "lost", { ...loser.pos }, t.k));
+  if (first || !own) director.play(first ? memories.mark(identified(t.foe.id, creature(t.foe.id).name, boundCount(first) + 1, { ...loser.pos, y: loser.pos.y - loser.b.height * 0.45 }, t.k, loser.b.height), { id: `identified:${t.foe.id}`, scene: "identified", title: creature(t.foe.id).name, sub: "Bound for the first time", args: { creature: t.foe.id, name: creature(t.foe.id).name, n: boundCount(first) + 1, k: t.k } }) : freeze(bound ? "bound" : won ? "won" : "lost", { ...loser.pos }, t.k));
   pending = { m, bound };
 }
 function finish(m: Match, bound = false) {
@@ -2706,7 +2710,6 @@ function cinema(st: Stage) {
   cine.querySelector<HTMLElement>(".timecode")!.textContent = st.timecode;
   const cap = cine.querySelector<HTMLElement>(".caption")!, said = st.caption ? `${st.caption.who}|${st.caption.text}` : "";
   cap.hidden = !st.caption;
-  cap.dataset.seat = st.seat;
   // A drowned-out line: the noise blurred, and under it the reminder that you don't know what that is yet.
   const drowned = !!st.caption && st.muffle > 0.05 && st.caption.who === "???";
   cap.classList.toggle("muffled", drowned);
@@ -2715,6 +2718,7 @@ function cinema(st: Stage) {
     const [heard, ...why] = drowned ? st.caption.text.split(" · ") : [st.caption.text];
     cap.innerHTML = `${st.caption.who ? `<b>${esc(st.caption.who)}</b>` : ""}<span>${esc(heard!)}</span>${why.length ? `<small>${esc(why.join(" · "))}</small>` : ""}`;
   }
+  sitCaption(cap, st.seat, st.pov ? tape.heads() : null);
   // The case file (src/casefile.ts): typed rows, stamps slammed on, the scan across the screen.
   const file = cine.querySelector<HTMLElement>(".file")!, scan = cine.querySelector<HTMLElement>(".scan")!, f = st.file;
   file.hidden = !f;
@@ -3126,7 +3130,7 @@ Object.assign(window, {
      *  calls it off, `state()`; `open()` the owner's sheet, `call(what, region, at)` and `clear()` ask the edge, which
      *  refuses anyone but an owner. */
     legend,
-    world: { enter: enterWorld, state: world.state, friends: world.friends, online: () => online && { room: online.room, status: online.status, clock: online.clock(performance.now()), sentBytes: online.sentBytes, friends: friendsNow(online, world.pose().region, performance.now()) }, travel: world.travel, beat: world.beat, teleport: world.teleport, face: world.face, ground: (id: string, metres?: number) => world.ground(id, metres), eye: world.eye, setHour: world.setHour, peace: world.peace, walkers: world.walkers, setWeather: world.setWeather, layer: world.layer, reset: world.reset, trails: world.trails, places: world.places, landform: world.landform, hunts: world.hunts, props: world.props, toProp: (kind: string, back?: number) => world.toProp(kind, back), fastTravel: world.fastTravel, enterTown: world.enterTown, standInside: world.standInside, leaveTown: world.leaveTown, enterCity: world.enterCity, leaveCity: world.leaveCity, standCity: world.standCity, faceCity: world.faceCity, enterCave: world.enterCave, standCave: world.standCave, leaveCave: world.leaveCave, enterLodge: world.enterLodge, standLodge: world.standLodge, leaveLodge: world.leaveLodge, lodges: world.lodges, enterLock: world.enterLock, lockRoom: world.lockRoom, standLock: world.standLock, faceLock: world.faceLock, leaveLock: world.leaveLock, ferry: world.ferry, standIsle: world.standIsle },
+    world: { enter: enterWorld, state: world.state, friends: world.friends, online: () => online && { room: online.room, status: online.status, clock: online.clock(performance.now()), sentBytes: online.sentBytes, friends: friendsNow(online, world.pose().region, performance.now()) }, travel: world.travel, beat: world.beat, teleport: world.teleport, face: world.face, ground: (id: string, metres?: number) => world.ground(id, metres), eye: world.eye, setHour: world.setHour, peace: world.peace, walkers: world.walkers, setWeather: world.setWeather, layer: world.layer, reset: world.reset, trails: world.trails, places: world.places, landform: world.landform, hunts: world.hunts, props: world.props, under: world.under, toProp: (kind: string, back?: number) => world.toProp(kind, back), fastTravel: world.fastTravel, enterTown: world.enterTown, standInside: world.standInside, leaveTown: world.leaveTown, enterCity: world.enterCity, leaveCity: world.leaveCity, standCity: world.standCity, faceCity: world.faceCity, enterCave: world.enterCave, standCave: world.standCave, leaveCave: world.leaveCave, enterLodge: world.enterLodge, standLodge: world.standLodge, leaveLodge: world.leaveLodge, lodges: world.lodges, enterLock: world.enterLock, lockRoom: world.lockRoom, standLock: world.standLock, faceLock: world.faceLock, leaveLock: world.leaveLock, ferry: world.ferry, standIsle: world.standIsle },
     /** The journey: `state()` (line-up, journal, sections cleared, pages), `begin([a, b, c])` a fresh one with three starters, `bind()` tries the ink
      * in a world fight, `journal(open)`, `trip()` what the current world fight is. */
     /** The region cases (src/case-desk.ts): `cases.state(n)`, `cases.hear(n, clueId)`, `cases.solve(n)`. */
@@ -3281,7 +3285,7 @@ Object.assign(window, {
       /** The scenes you've seen to their end, to watch again; `recall(id)` plays one (`t`: held at that second). */
       memories: () => memories.list(), recall: (id: string, t?: number) => recall(id, t ?? null),
       /** Plays the reveal of binding the foe as the `bound`-th creature (src/casefile.ts). */
-      identified: (bound = 3) => { const f = m?.f[1]; return !!f && director.play(identified(f.c.id, f.c.name, bound, f.pos, 0)); } },
+      identified: (bound = 3) => { const f = m?.f[1]; return !!f && director.play(identified(f.c.id, f.c.name, bound, { ...f.pos, y: f.pos.y - f.b.height * 0.45 }, 0, f.b.height)); } },
   },
 });
 

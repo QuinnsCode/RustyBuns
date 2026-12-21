@@ -137,7 +137,7 @@ export function intro(s: Subject, at: Vec3, height: number, k: number): Scene {
  * lift off its name a letter at a time and the file is stamped IDENTIFIED; and when this one takes the totem to a new
  * level (`bound` counts it), the narrator says so.
  */
-export function identified(id: string, name: string, bound: number, at: Vec3, k: number): Scene {
+export function identified(id: string, name: string, bound: number, at: Vec3, k: number, tall = 2): Scene {
   const level = clearance(bound), raised = level > clearance(bound - 1);
   const seconds = 5 + (raised ? 1.4 : 0);
   const lines: [number, string][] = [[0.15, "Totem: Mine."], [1.7, pick(FIGURED, id)]];
@@ -151,7 +151,7 @@ export function identified(id: string, name: string, bound: number, at: Vec3, k:
     title: [0.3, seconds - 0.4, { text: name, sub: raised ? `Identified · clearance: ${LEVELS[level]!.toLowerCase()}` : "Identified" }],
     titleAt: (t) => lift(t),
     file: (t) => fileAt(t, { level: Math.max(1, level), head: `${caseNo(id)} // ${LEVELS[Math.max(1, level)]!.toUpperCase()}`, rows: [`SUBJECT: ${name.toUpperCase()}`, "STATUS: BOUND TO THE TOTEM", `CREATURES BOUND: ${bound}`], stamps, scans: [], glitch: 0 }),
-    shot: (t) => sweepShot(t, at, { radius: 6, height: 2.2, seconds, turn: 0.4, start: k * 0.7 }),
+    shot: (t) => sweepShot(t, at, { radius: Math.max(4.6, 2 + tall * 1.35), height: 1.8, seconds, turn: 0.4, start: k * 0.7 }),
   };
 }
 const FIGURED = [

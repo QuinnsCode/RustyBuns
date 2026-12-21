@@ -299,20 +299,18 @@ button.info svg { width: 18px; height: 18px; margin: 0; flex: none; }
 .cine .caption { position: absolute; left: 50%; bottom: calc(var(--bars) * 11vh + 64px); transform: translateX(-50%); width: max-content; max-width: min(680px, calc(100vw - 32px));
   background: rgba(10, 12, 14, 0.78); border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 6px; padding: 8px 12px; font: 17px/1.35 "IM Fell English", Georgia, serif; text-align: left; white-space: pre-line; }
 .cine .caption b { display: block; font: 600 12px/1.2 ui-monospace, Menlo, monospace; letter-spacing: 0.12em; text-transform: uppercase; color: var(--hot); margin-bottom: 2px; }
-/* through your own eyes a line sits by whoever says it (Stage.seat): the first grey's on the left, the other grey's on
- * the right, the saucer's up top, each with a tail towards the speaker */
+/* through your own eyes a line sits over the head of whoever says it (Stage.seat; src/saucer/captions.ts puts it there),
+ * and the saucer's up top, each with a tail towards the speaker; the narrator's is up top on a phone, clear of the Book */
 .cine .caption:is([data-seat="grey"], [data-seat="other"], [data-seat="saucer"]) { bottom: auto; }
-.cine .caption:is([data-seat="grey"], [data-seat="other"], [data-seat="saucer"])::after { content: ""; position: absolute; border: 9px solid transparent; }
+.cine .caption:is([data-seat="grey"], [data-seat="other"], [data-seat="saucer"])::after { content: ""; position: absolute; top: 100%; left: calc(var(--tail, 50%) - 9px); border: 9px solid transparent; border-top-color: rgba(10, 12, 14, 0.78); }
+.cine .caption:is([data-seat="grey"], [data-seat="other"]) { transform: none; }
+.cine .caption.drift { transition: left 0.6s ease, top 0.6s ease; }
 .cine .caption[data-seat="saucer"] { top: calc(var(--bars) * 11vh + 22px); border-color: rgba(184, 255, 176, 0.5); }
 .cine .caption[data-seat="saucer"] b { color: #b8ffb0; }
-.cine .caption[data-seat="saucer"]::after { top: 100%; left: calc(50% - 9px); border-top-color: rgba(10, 12, 14, 0.78); }
-.cine .caption[data-seat="grey"] { left: max(16px, 11vw); top: 6vh; transform: none; max-width: min(520px, calc(100vw - 32px)); }
-.cine .caption[data-seat="grey"]::after { top: 100%; left: 22%; border-top-color: rgba(10, 12, 14, 0.78); }
-.cine .caption[data-seat="other"] { left: auto; right: max(16px, 11vw); top: 10vh; transform: none; max-width: min(520px, calc(100vw - 32px)); }
-.cine .caption[data-seat="other"]::after { top: 100%; right: 22%; border-top-color: rgba(10, 12, 14, 0.78); }
-@media (min-width: 1000px) { .cine .caption[data-seat="grey"] { left: 3vw; max-width: 28vw; } .cine .caption[data-seat="grey"]::after { left: 86%; } .cine .caption[data-seat="other"] { right: max(70px, 5.5vw); top: 6vh; max-width: 28vw; } .cine .caption[data-seat="other"]::after { right: 86%; } } /* clear of the saucer between them */
-@media (max-width: 700px) { .cine .caption:is([data-seat="grey"], [data-seat="other"], [data-seat="saucer"]) { left: 16px; right: auto; top: 16px; transform: none; max-width: calc(100vw - 88px); } } /* clear of the buttons top right */
-@media (max-height: 480px) { .cine .caption[data-seat="grey"] { top: 8px; font-size: 14px; } .cine .caption[data-seat="other"] { top: 14px; font-size: 14px; } .cine .caption[data-seat="saucer"] { top: calc(var(--bars) * 11vh + 8px); } }
+.cine .caption[data-seat="high"] { bottom: 36px; max-width: 350px; } /* between the two of them */
+@media (max-width: 700px) { .cine .caption:is([data-seat="saucer"], [data-seat="high"]) { left: 16px; bottom: auto; top: 16px; transform: none; max-width: calc(100vw - 88px); } } /* clear of the buttons top right */
+@media (max-height: 480px) { .cine .caption:is([data-seat="grey"], [data-seat="other"]) { font-size: 14px; } .cine .caption[data-seat="saucer"] { top: calc(var(--bars) * 11vh + 8px); } }
+@media (prefers-reduced-motion: reduce) { .cine .caption.drift { transition: none; } }
 .cine .title-card { position: absolute; left: 50%; top: calc(var(--bars) * 11vh + 7%); transform: translateX(-50%); display: grid; justify-items: center; gap: 2px; max-width: calc(100vw - 32px);
   animation: slam 0.45s cubic-bezier(0.2, 1.8, 0.4, 1); text-align: center; }
 .cine .title-card b { font: 600 clamp(36px, 8vw, 72px)/1 "Grenze Gotisch", Georgia, serif; color: #f4ead2; text-shadow: 0 3px 0 #2a1b10, 0 0 24px rgba(0, 0, 0, 0.8); }
@@ -357,6 +355,7 @@ button.info svg { width: 18px; height: 18px; margin: 0; flex: none; }
 @media (max-width: 900px) { .filming .cine .skip { bottom: calc(11vh + 6px); } }
 @media (prefers-reduced-motion: reduce) { .cine .file, .cine .file.glitchy, .cine .file .stamp, .cine .caption.muffled span { animation: none; } }
 body.cine-hold :is(.world-hud > :not(.arrive), #touch) { visibility: hidden; }
+body:has(.cine:not([hidden]) .pov:not([hidden])) .world-hud .arrive { visibility: hidden; } /* Tape 1 is through your own eyes: no card over it */
 @media (max-width: 600px) { .cine .caption { font-size: 15px; bottom: calc(var(--bars) * 11vh + 48px); } .cine .tape { font-size: 12px; } .cine .rec, .cine .sp { left: 26px; } .cine .label { left: 26px; top: calc(var(--bars) * 11vh + 46px); } .cine .timecode { right: 26px; } }
 @media (prefers-reduced-motion: reduce) { .cine .grain, .cine .title-card { animation: none; } }
 /* a line on tape while you walk (the HUD stays up): no viewfinder corners, the REC light rides in the caption, which sits clear of the map */

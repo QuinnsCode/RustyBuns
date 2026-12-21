@@ -16,12 +16,22 @@ export const HANDS = {
   startled: hand(V(0.23, 0.98, 0.19), V(0.25, 1, 0.12), V(-0.1, 0, 1), [0.12, 0.08, 0.15, -0.2], 0.34),
   wring: hand(V(0.03, 0.69, 0.215), V(-0.75, 0.42, 0.1), V(0, -0.2, -1), [0.8, 0.95, 1.05, 0.5], 0.08),
   big: hand(V(0.43, 1.12, 0.12), V(0.35, 0.9, 0.25), V(-0.7, 0, 0.6), [0.2, 0.25, 0.3, 0.1], 0.3),
-  claws: hand(V(0.17, 1.0, 0.26), V(0, 0.75, 0.6), V(0, -0.5, 0.9), [1.0, 1.05, 1.1, 0.7], 0.32),
+  /** "Ooh, spooky": loose fingers wiggled at chest height by somebody who has said it at every house today. */
+  spook: hand(V(0.19, 0.86, 0.26), V(0.12, 0.8, 0.5), V(-0.1, -0.5, 0.9), [0.4, 0.5, 0.6, 0.25], 0.24),
+  /** Mortified: a hand to each cheek. */
+  cheek: hand(V(0.128, 0.945, 0.15), V(-0.12, 1, -0.1), V(-1, 0, -0.35), [0.22, 0.26, 0.32, 0.1], 0.14),
+  /** A hand over the eyes: it cannot look. */
+  hide: hand(V(0.13, 1.03, 0.215), V(-0.72, 0.68, -0.05), V(-0.15, 0, -1), [0.18, 0.2, 0.24, 0.2], 0.1),
+  /** Scratching its head. */
+  scratch: hand(V(0.215, 1.2, 0.07), V(-0.62, 0.72, -0.1), V(-0.75, -0.6, -0.1), [0.55, 0.65, 0.75, 0.3], 0.2),
   offer: hand(V(0.105, 0.74, 0.32), V(-0.25, 0.1, 1), V(0, 1, 0.05), [0.12, 0.15, 0.2, 0.1], 0.16),
   hug: hand(V(0.05, 0.74, 0.17), V(-0.95, 0.25, 0.1), V(0, 0, -1), [0.25, 0.3, 0.35, 0.2], 0.12),
   board: hand(V(0.13, 0.7, 0.24), V(-0.5, 0.3, 0.6), V(-0.4, 0.5, -0.6), [0.7, 0.8, 0.9, 0.4], 0.1),
   brow: hand(V(0.13, 1.14, 0.17), V(-0.7, 0.6, 0), V(0, -0.2, -1), [0.5, 0.4, 0.4, 0.1], 0.12),
 } satisfies Record<string, Hand>;
+/** Holding a flat thing by its side edge, fingers round onto its front: `at` its middle, `half` its width halved,
+ *  `low` how far under the middle, `thick` from there to its front. `s` is the hand, -1 or 1. */
+export const clasp = (s: number, at: { x: number; y: number; z: number }, half: number, low: number, thick = 0): Hand => hand(V(half + 0.016 + s * at.x, at.y - low, at.z - 0.075 + thick), V(0, 0.22, 1), V(-1, 0, 0), [0.92, 0.98, 1.04, 0.5], 0.14);
 export function blend(a: Hand, b: Hand, k: number): Hand {
   if (k <= 0) return a;
   if (k >= 1) return b;
