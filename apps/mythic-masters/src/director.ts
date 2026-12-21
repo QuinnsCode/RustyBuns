@@ -142,7 +142,6 @@ export interface Scene extends BaseScene {
   hudAt?: number;
 }
 
-const mix = (a: Vec3, b: Vec3, k: number): Vec3 => ({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, z: a.z + (b.z - a.z) * k });
 /** Seconds the bars and the tape take to come in and go. */
 export const FADE = 0.4;
 /** Seconds the fight HUD takes to slide off or back. */

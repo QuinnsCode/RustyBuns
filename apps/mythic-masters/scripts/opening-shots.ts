@@ -11,7 +11,8 @@ const out = resolve(dir), times = (arg("--t") ?? "3,6,12,18,26,34").split(",").m
 mkdirSync(out, { recursive: true });
 const [{ cdp, stop }, vite] = await Promise.all([launchChrome(), startVite(new URL("..", import.meta.url).pathname)]);
 try {
-  await Promise.all(([["desk", 1280, 720], ["phone", 390, 844]] as const).filter(([name]) => !only || only === name).map(async ([name, w, h]) => {
+  await Promise.all(([["desk", 1280, 720], ["phone", 390, 844]] as const).map(async ([name, w, h]) => {
+    if (only && only !== name) return;
     const tab = await openTab(cdp, { w, h }, name === "phone", true);
     await load(cdp, tab, vite.url, 2500);
     await tab.eval(`document.querySelector("#newGame").click()`);

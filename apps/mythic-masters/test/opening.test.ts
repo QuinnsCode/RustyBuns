@@ -44,7 +44,7 @@ test.skipIf(!chromePath())("Tape 1 keeps the greys, the saucer and the Book in v
     for (let i = 0; i < 20 && (await tab.eval<boolean>(`mythicMasters.director.state().beat?.id === "abduction"`)); i++) {
       await tab.call("Input.dispatchKeyEvent", { type: "keyDown", key: "x", code: "KeyX", windowsVirtualKeyCode: 88 });
       await tab.call("Input.dispatchKeyEvent", { type: "keyUp", key: "x", code: "KeyX", windowsVirtualKeyCode: 88 });
-      await Bun.sleep(400);
+      await Bun.sleep(400); // sleep: a key is heard only once the tape listens, so press again until one is
     }
     await waitFor(tab, "the Book open and the sets gone", `!!document.querySelector("#bookTalk .demand") && mythicMasters.saucer.state() === null`, 30_000);
     expect(tab.noise.filter((n) => n.startsWith("uncaught"))).toEqual([]);
