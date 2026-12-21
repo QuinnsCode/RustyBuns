@@ -3,11 +3,12 @@
 // 2 days. So, for each package in the release set (check-release.ts --list) that isn't on npm yet:
 //   1. publish a 0.0.0 placeholder (a package.json and a README, no code) from this machine, to claim the name;
 //   2. `npm trust github` it to .github/workflows/npm-publish.yml in the `npm` environment.
+// A name still at 0.0.0 only gets step 2, so running this again finishes a half-done sitting.
 // Then push the release tag within 2 days; the workflow publishes the real versions with provenance.
 //
 //   bun scripts/npm-claim.ts            do it (needs `npm login` and 2FA on the account; asks for 2FA in the browser)
 //   bun scripts/npm-claim.ts --dry-run  only say which names are new and what it would run
-// It never reads or prints a token. Packages already on npm are left alone (their trust is already set).
+// It never reads or prints a token. Packages with a real release on npm are left alone (their trust is already set).
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -25,18 +26,23 @@ const text = (cmd: string[]) => { const r = sh(cmd, true); return r.exitCode ===
 const list = text(["bun", "scripts/check-release.ts", "--list"]);
 if (!list) throw new Error("bun scripts/check-release.ts --list failed");
 const version = text(["bun", "-p", "require('./packages/cli/package.json').version"]);
-// `npm view` exits non-zero for a name npm has never seen.
-const fresh = list.split(" ").map((p) => `@rustybuns/${p}`).filter((name) => text(["npm", "view", name, "name"]) === null);
+// `npm view` exits non-zero for a name npm has never seen; 0.0.0 is a name this script claimed and nothing has released yet.
+const onNpm = new Map(list.split(" ").map((p) => [`@rustybuns/${p}`, text(["npm", "view", `@rustybuns/${p}`, "version"])]));
+const fresh = [...onNpm].flatMap(([name, v]) => v === null || v === "0.0.0" ? [name] : []);
+// npm refuses a trust with no permission flag; npm-publish.yml runs `npm publish`, so that is the one it gets.
+const trust = (name: string) => [...NPM, "trust", "github", name, "--repo", REPO, "--file", "npm-publish.yml", "--env", "npm", "--allow-publish", "--yes"];
+// The tag goes on the commit the stable ring soaked, not on main's head (#4528).
+const TAG = "push the tag with the line in the newest \"stable ring taste walk\" issue (bun run manual), which names the soaked commit";
 
 if (!fresh.length) {
-  console.log(`Every package in the set is on npm already. Push the tag: git tag v${version} origin/main && git push origin v${version}`);
+  console.log(`Every package in the set is on npm already. To release, ${TAG}.`);
   process.exit(0);
 }
 console.log(`New on npm (${fresh.length}): ${fresh.join(" ")}`);
 if (dry) {
   for (const name of fresh) {
-    console.log(`  ${NPM.join(" ")} publish <placeholder ${name}@0.0.0> --access public`);
-    console.log(`  ${NPM.join(" ")} trust github ${name} --repo ${REPO} --file npm-publish.yml --env npm --yes`);
+    if (onNpm.get(name) === null) console.log(`  ${NPM.join(" ")} publish <placeholder ${name}@0.0.0> --access public`);
+    console.log(`  ${trust(name).join(" ")}`);
   }
   process.exit(0);
 }
@@ -46,7 +52,7 @@ if (!who) { console.error("Not signed in to npm. Run `npm login` (it opens the b
 console.log(`Signed in to npm as ${who}.`);
 
 const failed: string[] = [];
-for (const name of fresh) {
+const claim = (name: string): boolean => {
   const dir = mkdtempSync(join(tmpdir(), "rustybuns-claim-"));
   writeFileSync(join(dir, "package.json"), JSON.stringify({
     name, version: "0.0.0", license: "Apache-2.0",
@@ -55,14 +61,17 @@ for (const name of fresh) {
   }, null, 2));
   writeFileSync(join(dir, "README.md"), `# ${name}\n\nPlaceholder. Install ${version} or later: https://github.com/${REPO}\n`);
   console.log(`\n${name}: claiming with 0.0.0`);
-  if (sh([...NPM, "publish", dir, "--access", "public"]).exitCode !== 0) { failed.push(`${name} (publish)`); continue; }
+  return sh([...NPM, "publish", dir, "--access", "public"]).exitCode === 0;
+};
+for (const name of fresh) {
+  if (onNpm.get(name) === null && !claim(name)) { failed.push(`${name} (publish)`); continue; }
   await Bun.sleep(2000); // npm asks for 2 s between trust calls, and the new name needs a moment
   console.log(`${name}: trusting ${REPO} npm-publish.yml (environment npm)`);
-  if (sh([...NPM, "trust", "github", name, "--repo", REPO, "--file", "npm-publish.yml", "--env", "npm", "--yes"]).exitCode !== 0) failed.push(`${name} (trust)`);
+  if (sh(trust(name)).exitCode !== 0) failed.push(`${name} (trust)`);
 }
 
 if (failed.length) {
-  console.error(`\nNot done: ${failed.join(", ")}. Run this again: it skips the names already claimed, so a failed trust is set on npmjs.com by hand (package Settings > Trusted publishing: GitHub Actions, ${REPO}, npm-publish.yml, environment npm).`);
+  console.error(`\nNot done: ${failed.join(", ")}. Run this again: it only does what's left (a trust that is already set fails again, which is fine). Or set the trust on npmjs.com by hand (package Settings > Trusted publishing: GitHub Actions, ${REPO}, npm-publish.yml, environment npm, npm publish allowed).`);
   process.exit(1);
 }
-console.log(`\nAll ${fresh.length} claimed and trusted. Within 2 days, push the tag and approve the paused npm-publish run:\n  git fetch origin && git tag v${version} origin/main && git push origin v${version}`);
+console.log(`\nAll ${fresh.length} claimed and trusted. Within 2 days, ${TAG}, then approve the paused npm-publish run.`);
