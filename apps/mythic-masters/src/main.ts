@@ -1960,7 +1960,7 @@ function drawGap() {
   if (w && w.at === null) w.at = performance.now();
   const gapOn = !!w && w.at !== null && performance.now() - w.at < GAP_SHOW;
   if (inkTell && live && m && m.tick > INK_FIRST) inkTell = false; // what ink is, once; then only what to do
-  const teaching = coach.state().running && !gapOn && !(m && inkNow() && bindView(m)!.chance > 0); // the keys first; the ink speaks up when it can hold
+  const teaching = (coach.state().running || (!!guideUp && !guideUp.el.hidden)) && !gapOn && !(m && inkNow() && bindView(m)!.chance > 0); // the keys first; the ink speaks up when it can hold
   const line = !live || !m || teaching ? "" : gapOn ? w!.line : inkWord(m);
   if (line && gapEl.dataset.line !== line) {
     const t = thumbAt(weighed?.n ?? 0);
