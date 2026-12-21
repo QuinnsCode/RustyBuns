@@ -169,13 +169,21 @@ export function landing(c: Cave, x: number, z: number, y: number): number | unde
   for (const f of floors(c, x, z)) if (f <= y + STEP && (best === undefined || f > best)) best = f;
   return best;
 }
+/** Straight on, then a little either way: radians. */
+const SLIDES = [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05];
+/** How far to each side it looks for a way through, metres. */
+const ASIDE = [0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.7, -1.7];
 /** A step by (dx, dz): straight on if there is floor to land on, else sliding along the rock, else not at all. Off a
  *  ledge you drop to the floor below. */
 export function step(c: Cave, at: P3, dx: number, dz: number): P3 {
-  for (const [x, z] of [[at.x + dx, at.z + dz], [at.x + dx, at.z], [at.x, at.z + dz]] as const) {
-    const y = landing(c, x, z, at.y);
-    if (y !== undefined) return { x, z, y };
-  }
+  const to = (x: number, z: number): P3 | undefined => { const y = landing(c, x, z, at.y); return y === undefined ? undefined : { x, z, y }; };
+  const L = Math.hypot(dx, dz);
+  if (!L) return at;
+  for (const a of SLIDES) { const k = Math.cos(a), s = Math.sin(a), p = to(at.x + (dx * k - dz * s) * k, at.z + (dz * k + dx * s) * k); if (p) return p; }
+  // Flat against the rock, with a way through just to one side of where you are heading: along the wall to it. Aiming a
+  // little off a tunnel's middle used to stop you dead beside it.
+  const ux = dx / L, uz = dz / L;
+  for (const s of ASIDE) if (to(at.x + ux - uz * s, at.z + uz + ux * s)) { const p = to(at.x - uz * L * Math.sign(s), at.z + ux * L * Math.sign(s)); if (p) return p; }
   return at;
 }
 /** The water over the floor where you stand: the first chamber's pool, filled to just under its rim. */
