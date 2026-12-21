@@ -55,7 +55,7 @@ export function set(env: THREE.Texture | null, low: boolean) {
       } },
     ],
     bind: [
-      { cam: (u) => ({ from: mix([-2.7, 0.75, 1.3], [-2.2, 0.6, 0.9], u), at: [0.1, 1.45, -3], fov: 46 }), act: (u, s, dt) => {
+      { cam: (u) => ({ from: mix([-2.9, 0.75, 2.2], [-2.2, 0.6, 1.1], u), at: mix([0.1, 2.4, -3], [0.1, 1.45, -3], over(u, 0.1, 0.6)), fov: 52 }), act: (u, s, dt) => {
         kit.lit(BOOK, 9); mist(s); book.draw(null); book.at(BOOK, 0, 1, 1);
         // round the light, and round it closer
         const a = 1 + s * 2.9, r = lerp(3.6, 0.7, over(u, 0, 1)), p: P = [Math.cos(a) * r, lerp(1, 0.6, u), BOOK[2] + Math.sin(a) * r];
@@ -73,7 +73,7 @@ export function set(env: THREE.Texture | null, low: boolean) {
       { cam: (u) => ({ from: mix([-1.5, 0.5, -0.2], [-1.7, 0.6, 0.1], u), at: [0.3, 0.45, -4], fov: 42 }), act: (u, s) => { kit.lit(BOOK, 9); mist(5 + s); const o = 1 - over(s, 0, 0.16); book.at(BOOK, 0, o, o); beam([0, 0.3, -2.4], 0.26, s > 0.16 ? 0.35 * (1 - over(s, 0.3, 1)) : 0, 0.24); run.material.opacity = 0; } },
     ],
     loss: [
-      { cam: (u) => ({ from: [-3.2, 0.35, 4.6], at: mix([0.7, 2.2, 0], [0.7, 4.4, 0], u), fov: 56 }), act: (u, s, dt) => {
+      { cam: (u) => ({ from: [-1.5, 0.35, 5], at: mix([0.7, 2.2, 0], [0.7, 4.4, 0], u), fov: 56 }), act: (u, s, dt) => {
         kit.lit([0, 1, 0], 9); mist(s); const y = 4 * over(u, 0.1, 1.2) ** 1.5; you.at([0.8, y, 0], -Math.PI / 2, "look", s * 2, -0.15); moth.at([0.8, y + 0.5, 0], -Math.PI / 2, s, dt, { fly: true }); beam([0.8, y + 0.5 + face, -0.7], 0.36, 0.6, 0.4); run.material.opacity = 0;
       } },
       { cam: (u) => ({ from: mix([2.6, DECK + 0.75, 1.75], [3, DECK + 0.9, 1.8], u), at: mix([-0.2, DECK + 1.9, -2], [-0.9, DECK + 2.6, -4], u), fov: 50 }), act: (u, s, dt) => {

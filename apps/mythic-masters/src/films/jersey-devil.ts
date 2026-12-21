@@ -47,7 +47,7 @@ export function set(env: THREE.Texture | null, low: boolean) {
       { cam: (u) => ({ from: mix([-4.6, 1.35, 16], [-3.9, 1.35, 14.4], u), at: [0.5, 3.1, 0], fov: 42 }), act: (u, s) => { kit.lit([0, 3, 2], 13); mist(s); show(s); you.at(DOOR, -Math.PI / 2 + 0.25, "idle", s); window.intensity = 26; } },
       { cam: (u) => ({ from: mix([-0.9, 3.62, 5.5], [-0.35, 3.72, 5], u), at: mix([1.2, 5.3, 0], [0.9, 4.7, 1.4], u), fov: 46 }), act: (u, s) => { kit.lit([0, 4, 1], 7); show(3.2 + s); } },
       { cam: (u) => ({ from: mix([1.5, 5.95, 0.7], [1.2, 5.75, 1], u), at: mix([-0.7, 2.7, 5], [-1.1, 2.1, 6], u), fov: 48 }), act: (u, s) => { kit.lit([-1, 2, 5], 9); show(6.4 + s); you.at(DOOR, -Math.PI / 2 + 0.25, "look", 1 + s); } },
-      { cam: (u, s) => ({ from: mix([-3.5, 1.1, 12.7], [-3.3, 1, 12.3], u), at: mix([-0.6, 4.4, 0], mix([-0.4, 5, 0], [-1.6, 2.9, 6], over(s, 1.8, 2.8)), over(s, 0, 0.9)), fov: 47, roll: 0.03 * u }), act: (u, s, dt) => {
+      { cam: (u, s) => ({ from: mix([-3.5, 1.1, 12.7], [-3.3, 1, 12.3], u), at: mix([-0.6, 4.4, 0], mix([-0.4, 5, 0], [-1.4, 4.4, 6], over(s, 1.8, 2.6)), over(s, 0, 0.9)), fov: 47, roll: 0.03 * u }), act: (u, s, dt) => {
         kit.lit([0, 5, 3], 11); show(99); leap(8.5 + s); you.at([DOOR[0], 0, DOOR[2] + 0.5 * over(s, 0.9, 1.7)], -Math.PI / 2 + 0.25, "idle", s);
         // it was behind the ridge all along: up over it, wings out, and down the roof at you
         const up = over(s, 0.1, 0.8), dive = over(s, 1.7, 2.95), p = mix([0.4, 3.4 + 2.3 * up, -0.9], [-2.3, -0.7, 10.6], dive ** 1.1);

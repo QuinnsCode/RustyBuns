@@ -46,7 +46,7 @@ export function set(env: THREE.Texture | null, low: boolean) {
       { cam: (u) => ({ from: mix([-4.3, 1.35, 9], [-3.7, 1.4, 8], u), at: mix([0.4, 2.7, -2.4], [0.7, 2.9, -2.4], u), fov: 43 }), act: (u, s) => { kit.lit([0, 1, -1], 13); rain(s); tree(s); you.at(go(lerp(-3.4, -0.5, u), lerp(1.7, 0.6, u)), -0.36, "walk", s * 0.9); } },
       { cam: (u) => ({ from: mix([-2.1, 1.65, 3.1], [-1.75, 1.7, 2.7], u), at: mix([1.2, 2.2, -2.4], [1.3, 2.7, -2.4], u), fov: 42 }), act: (u, s) => { kit.lit([1, 1, -2], 8); rain(3.2 + s); tree(3.2 + s); for (const o of out) o(3.2 + s); you.at(go(-0.5, 0.6), -0.9, "idle", s); } },
       { cam: (u) => ({ from: mix([-1.5, 1.5, -2.9], [-1.2, 1.55, -2.75], u), at: mix([0.6, 1.6, -1.5], [0.5, 1.75, -1.75], over(u, 0.3, 1)), fov: 46 }), act: (u, s) => { const lid = over(s, 1.35, 1.65), r = 1.17 * (1 + 0.166 * breath(6.4 + s)); if (lid) { eye.on([TREE[0] - r * 0.97, 1.95, TREE[2] + r * 0.1], 0); eye.scale.set(1, 0.08 + lid * 0.92, 1.25); } kit.lit([1, 1, -2], 5); rain(6.4 + s); tree(6.4 + s); for (const o of out) o(6.4 + s); you.at(go(0.2, -0.85), -0.85, "cast", 0.35 + s * 0.14); } },
-      { cam: (u, s) => ({ from: mix([-0.3, 0.7, 4.3], [-0.15, 0.62, 3.9], u), at: mix([0.75, 2.3, -2.4], [0.8, 2.7, -2.4], over(s, 0, 1.2)), fov: 50 }), act: (u, s, dt) => {
+      { cam: (u, s) => ({ from: mix([-0.35, 0.7, 5], [-0.2, 0.62, 4.6], u), at: mix([0.75, 2.6, -2.4], [0.8, 2.95, -2.4], over(s, 0, 1.2)), fov: 52 }), act: (u, s, dt) => {
         kit.lit([1, 2, -1], 9); rain(9 + s); // it had its back to you, and now it hasn't
         you.at(go(-0.8 - 0.4 * over(s, 1, 1.8), 0.5 + 0.4 * over(s, 1, 1.8)), -0.95, s > 1 && s < 1.8 ? "walk" : "idle", s);
         sas.at([TREE[0], land(TREE[0], TREE[2]), TREE[2]], lerp(-1.25, 2.2, over(s, 0.25, 1.35)), s, dt, { look: s > 0.7 ? [-0.8, 1.5, 0.9] : [4, 3, -9], pitch: -0.1 * over(s, 1.2, 1.9) + 0.03 * Math.sin(s * 3) });
@@ -55,10 +55,10 @@ export function set(env: THREE.Texture | null, low: boolean) {
     bind: [
       { cam: (u) => ({ from: mix([-3.3, 1.15, 8.2], [-2.2, 1.05, 5.4], over(u, 0.2, 1)), at: mix([0.4, 2.35, -0.4], [0.2, 1.1, 0.4], over(u, 0.35, 1)), fov: 52 }), act: (u, s, dt) => {
         kit.lit(BOOK, 8); rain(s); book.draw(null); book.at(BOOK, 0.1, 1, 0.8); // it leans down to look, as you would at a pond
-        sas.at([0.5, land(0.5, -0.9), -0.9], 1.75, s, dt, { look: BOOK, pitch: -0.75 * over(s, 0.1, 1.5), into: { p: BOOK, k: over(s, 1, 2.5) ** 1.5 } });
+        sas.at([0.5, land(0.5, -0.9), -0.9], 1.75, s, dt, { look: BOOK, pitch: -0.75 * over(s, 0.1, 1.5), into: { p: BOOK, k: over(s, 1.2, 2.6) ** 1.8 } });
       } },
       { cam: (u) => ({ from: mix([0.4, 1.75, 2.3], [0.2, 1.5, 2.15], u), at: [0, 0, 1.22], fov: 40 }), act: (u, s) => {
-        kit.lit(BOOK, 4); rain(2.5 + s); const k = over(s, 0, 0.35);
+        kit.lit(BOOK, 4); rain(2.5 + s); const k = over(s, -0.15, 0.12);
         if (s < 1.05) book.draw((x) => { // pressed flat: a fern, and a footprint the size of the page
           x.globalAlpha = k; x.lineWidth = 7; x.beginPath(); x.moveTo(250, 650); x.quadraticCurveTo(225, 380, 270, 80); x.stroke();
           for (let i = 0; i < 15; i++) { const y = 620 - i * 36, l = 150 * Math.sin(((i + 2) / 17) * Math.PI) + 14; for (const d of [-1, 1]) { x.save(); x.translate(246 + Math.sin(i * 0.4) * 8, y); x.rotate(d * -0.42); x.beginPath(); x.ellipse(d * l * 0.52, 0, l * 0.52, 12, 0, 0, 7); x.fill(); x.restore(); } }
@@ -69,7 +69,7 @@ export function set(env: THREE.Texture | null, low: boolean) {
     ],
     loss: [
       { cam: (u) => ({ from: mix([-2.2, 1, 6.3], [-1.9, 1.05, 5.6], u), at: mix([0.4, 2.6, 0], [0.5, 2.7, -4], u), fov: 54 }), act: (u, s, dt) => {
-        kit.lit([0, 1, -2], 11); rain(s); const z = lerp(-5.2, 0.6, u), x = lerp(1, 0.3, u), y = land(x, z);
+        kit.lit([0, 1, -2], 11); rain(s); const z = lerp(-5.6, -0.9, u), x = lerp(1, 0.3, u), y = land(x, z);
         sas.at([x, y, z], 1.7, s, dt); you.at([x + 0.85, y + sas.tall * 0.5 + Math.sin(s * 7.8) * 0.05, z + 0.85], 0, "idle", s, 1); // across its arms, like firewood
       } },
       { cam: (u) => ({ from: mix([-2.6, 0.95, 4.9], [-2.35, 0.9, 4.5], u), at: mix([0.5, 1.75, 0.6], [0.6, 1.6, -1], u), fov: 62 }), act: (u, s, dt) => {

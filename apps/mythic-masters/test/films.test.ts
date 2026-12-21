@@ -28,12 +28,14 @@ test.skipIf(!chromePath())("walk to the lair, see its film, skip it, and see the
   const [chrome, vite] = await Promise.all([launchChrome(), startVite(new URL("..", import.meta.url).pathname)]);
   try {
     const tab = await openTab(chrome.cdp, { w: 1280, h: 720 }, false, true), now = () => tab.eval<Now>("mythicMasters.films.state().playing");
-    await load(chrome.cdp, tab, new URL("/?world=1&a=hodag&draw=0&quality=low", vite.url).href, 3000);
-    await waitFor(tab, "the world", "!!mythicMasters.world.state()", 60_000);
-
     // The trail cleared up to the lair: its set goes up by itself, while you walk.
-    await tab.eval("mythicMasters.journey.clearTo(1, 99)");
-    await waitFor(tab, "the Jersey Devil's set", "mythicMasters.films.state().ready === 'jersey-devil'", 90_000);
+    const enter = async () => {
+      await load(chrome.cdp, tab, new URL("/?world=1&a=hodag&draw=0&quality=low", vite.url).href, 3000);
+      await waitFor(tab, "the world", "!!mythicMasters.world.state()", 60_000);
+      await tab.eval("mythicMasters.journey.clearTo(1, 99)");
+      await waitFor(tab, "the Jersey Devil's set", "mythicMasters.films.state().ready === 'jersey-devil'", 90_000);
+    };
+    await enter();
 
     // Into the fight: the whole film, and the fight waits for it.
     expect(await tab.eval<string>("mythicMasters.journey.fight('mythic')?.foe.id")).toBe("jersey-devil");
@@ -51,16 +53,17 @@ test.skipIf(!chromePath())("walk to the lair, see its film, skip it, and see the
     await waitFor(tab, "the short one", "mythicMasters.films.state().playing !== null", 30_000);
     expect((await now())!.t).toBeGreaterThanOrEqual(best);
 
-    // Lose with your whole line-up (cut to one here), and it does its own thing with you.
-    await tab.eval("mythicMasters.journey.state().party.length = 1");
-    const fightTo = (what: string, each: string) => waitFor(tab, what, `(() => { const at = mythicMasters.films.state().playing; if (at?.part === "${what}") return true; if (mythicMasters.director.state().beat === "film") return false; mythicMasters.director.cut(); ${each}; return false; })()`, 60_000);
-    await fightTo("loss", "mythicMasters.journey.wear(0.01, 0)");
-
     // Bind it, and it goes into the Book its own way, before the Book says what it was.
-    await tab.eval("mythicMasters.director.cut(); mythicMasters.journey.fight('mythic')");
-    await fightTo("bind", "mythicMasters.journey.wear(1, 0); mythicMasters.journey.wear(0.02); mythicMasters.journey.bind()");
+    const fightTo = (what: string, each: string) => waitFor(tab, what, `(() => { const at = mythicMasters.films.state().playing; if (at?.part === "${what}") return true; if (mythicMasters.director.state().beat?.id === "film") return false; mythicMasters.director.cut(); ${each}; return false; })()`, 60_000);
+    // The ink holds about half the time on a mythic: the dice are fixed for the press.
+    await fightTo("bind", "mythicMasters.journey.wear(1, 0); mythicMasters.journey.wear(0.02); const dice = Math.random; Math.random = () => 0; mythicMasters.journey.bind(); Math.random = dice");
     await tab.eval("mythicMasters.director.skip()");
-    await waitFor(tab, "its name", "mythicMasters.director.state().beat === 'freeze'", 10_000);
+    await waitFor(tab, "its name", "mythicMasters.director.state().beat?.id === 'freeze'", 10_000);
+
+    // Lose with your whole line-up (cut to one here), and it does its own thing with you.
+    await enter();
+    await tab.eval("mythicMasters.journey.state().party.length = 1; mythicMasters.journey.fight('mythic')");
+    await fightTo("loss", "mythicMasters.journey.wear(0.01, 0)");
   } finally {
     chrome.stop(); vite.stop();
   }

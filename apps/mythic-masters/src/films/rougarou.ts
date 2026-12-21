@@ -48,18 +48,21 @@ export function set(env: THREE.Texture | null, low: boolean) {
         const t = 6 + s, halt = t < 7.7 ? 1 : 0; kit.lit([0, 1, 1], 7); marks(t); glow(1 - 0.45 * over(s, 1.6, 2.4)); // twelve. The band stops, and so do they
         dance(halt ? t : 7.7, dt, 4.4, halt || 0.0001); man.at([paces(t), FLOOR, 0.6], Math.PI / 2 + 0.25, halt && STEPS.some((x) => t > x - 0.2 && t < x + 0.05) ? 1 : 0, dt); man.h.bones.head.rotation.x = 0.5 * over(s, 0, 0.8) - 0.6 * over(s, 1.9, 2.5);
       } },
+      // his boots, the twelve marks, and one more
+      { cam: (u) => ({ from: mix([-0.35, 1.5, 4.1], [-0.45, 1.35, 3.7], u), at: [-0.6, 0.75, 1.7], fov: 44 }), act: (u, s, dt) => {
+        const t = 7.9 + s, step = over(t, 8.5, 8.9); kit.lit([-0.5, 0.6, 1.5], 5); marks(t); glow(0.55); dance(7.7, dt, 4.4, 0.0001); man.at([lerp(-0.4, -0.75, step), FLOOR, lerp(0.75, 1.95, step)], Math.PI / 2, step > 0 && step < 1 ? 1 : 0, dt);
+      } },
       { cam: (u, s) => ({ from: mix([-0.35, 0.95, 6.1], [-0.45, 0.95, 5.6], u), at: mix([-0.3, 1.7, 0.4], [-0.35, 2.35, 0.4], over(s, 0.6, 1.4)), fov: 50, roll: -0.03 * u }), act: (u, s, dt) => {
-        const t = 8.6 + s, on = s < 0.32 ? 0.5 : s < 0.75 ? 0 : 0.42 + 0.1 * Math.sin(s * 23); kit.lit([0, 1, 1], 9); marks(t); glow(on); you.at([-1.75, FLOOR, 3.1], -0.95, "idle", s);
-        dance(7.7, dt, 4.4, 0.0001, 1.5 * over(s, 0.8, 1.6)); if (s < 0.55) man.at([-0.4 + 0.3 * over(s, 0, 0.3), FLOOR, 0.6], Math.PI / 2 + 0.25, s < 0.3 ? 1 : 0, dt);
-        else { hat.on([-0.75, FLOOR + 0.01, 1.7], 0); wolf.at([0.1, FLOOR, 0.3], Math.PI / 2 + 0.35, s, dt, { look: [-1.75, 2, 3.1], pitch: lerp(-0.4, 0.06, over(s, 0.75, 1.5)), ...(s > 1.5 && { throws: ["ultimate", Math.min(0.55, (s - 1.5) * 0.38)] }) }); }
+        const t = 9.3 + s, on = s < 0.4 ? 0 : 0.42 + 0.1 * Math.sin(s * 23); kit.lit([0, 1, 1], 9); marks(t); glow(on); you.at([-1.75, FLOOR, 3.1], -0.95, "idle", s);
+        dance(7.7, dt, 4.4, 0.0001, 1.5 * over(s, 0.8, 1.6)); { hat.on([-0.75, FLOOR + 0.01, 1.7], 0); wolf.at([0.1, FLOOR, 0.3], Math.PI / 2 + 0.35, s, dt, { look: [-1.75, 2, 3.1], pitch: lerp(-0.4, 0.06, over(s, 0.75, 1.5)), ...(s > 1.5 && { throws: ["ultimate", Math.min(0.55, (s - 1.5) * 0.38)] }) }); }
       } },
     ],
     bind: [
-      { cam: (u) => ({ from: mix([-2.3, 1.55, 6.2], [-1.4, 1.9, 3.5], over(u, 0.15, 1)), at: mix([0.1, 2.25, -0.4], [0, 1, 0.4], over(u, 0.35, 1)), fov: 54 }), act: (u, s, dt) => {
-        kit.lit(BOOK, 7); mist(s); glow(0.55); dance(9.2, dt, 4.4, 0.0001, 1.5); const n = Math.min(13, Math.floor((s - 0.3) / 0.2) + 1);
+      { cam: (u) => ({ from: mix([2.6, 1.55, 5.2], [1.6, 1.9, 3.4], over(u, 0.15, 1)), at: mix([-0.1, 2, -0.4], [0, 1, 0.4], over(u, 0.35, 1)), fov: 54 }), act: (u, s, dt) => {
+        kit.lit(BOOK, 7); mist(s); glow(0.55); dance(10.4, dt, 4.4, 0.0001, 1.5); const n = Math.min(13, Math.floor((s - 0.3) / 0.2) + 1);
         book.draw((x) => { x.lineWidth = 13; for (let i = 0; i < n; i++) { x.strokeStyle = i === 12 ? "#a02018" : "#3a1c0c"; const c = i % 6, row = Math.floor(i / 6), px = i === 12 ? 780 : (row ? 610 : 100) + c * 58; x.beginPath(); x.moveTo(px, (i === 12 ? 480 : 220) + (c % 2) * 8); x.lineTo(px - 8, i === 12 ? 620 : 390); x.stroke(); } });
         book.at(BOOK, 0, 1 - over(s, 3.05, 3.2), 0.9); // bent double over it, a claw on the page, and the page is winning
-        const k = over(s, 1.75, 3.05); if (k < 0.99) wolf.at([0.1, FLOOR, -0.75], Math.PI / 2, s, dt, { look: BOOK, pitch: -0.5 * over(s, 0, 0.7) - 0.04 * Math.sin(s * 15.7), into: { p: BOOK, k: k ** 1.4 } });
+        const k = over(s, 1.9, 3.05); lights[5]!.power(0); if (k < 0.99) wolf.at([0.1, FLOOR, -0.75], Math.PI / 2, s, dt, { look: BOOK, pitch: -0.5 * over(s, 0, 0.7) - 0.04 * Math.sin(s * 15.7), into: { p: BOOK, k: k ** 1.4 } });
       } },
       { cam: (u) => ({ from: mix([-1.3, 1.45, 2.4], [-1.5, 1.6, 2.9], u), at: [0.3, 0.95, -0.3], fov: 42 }), act: (u, s, dt) => { kit.lit(BOOK, 7); glow(lerp(0.55, 1, u)); book.at(BOOK, 0, 0); hat.on([0.62, FLOOR + 0.01, 0.9], 0.4); dance(7.7 + Math.max(0, s - 0.6) * 0.8, dt, 4.4, s > 0.6 ? 1 : 0.0001, 1.5 * (1 - u)); } },
     ],

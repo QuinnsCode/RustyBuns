@@ -65,7 +65,7 @@ export const CUTS: Record<Mythic, Record<Part, Cuts>> = {
     loss: { cuts: [1.4, 3.6], short: 1.6, say: [2.6, 4.9], sounds: [[0, "breath"], [0.6, "thump"], [1.8, "bell"], [3.4, "bell"]] },
   },
   rougarou: {
-    entrance: { cuts: [2.6, 3.4, 2.6, 3.2], short: 9.6, say: [0.5, 2.5], sounds: [[0, "waltz"], ...each(STEPS, "tap"), [8.9, "thump"], [10, "breath"]] },
+    entrance: { cuts: [2.6, 3.4, 1.9, 1.4, 3], short: 9.6, say: [0.5, 2.5], sounds: [[0, "waltz"], ...each(STEPS, "tap"), [8.9, "thump"], [10, "breath"]] },
     bind: { cuts: [3.2, 1.6], short: 1.6, say: [3.3, 4.7], sounds: [...every(0.3, 0.2, 13, "tap"), [3.1, "clap"]] },
     loss: { cuts: [2.4, 3.2], short: 2.6, say: [3.2, 5.4], sounds: [[0, "waltz"], [2.4, "wind"], ...every(2.7, 0.45, 6, "tap")] },
   },

@@ -97,7 +97,7 @@ export class Kit {
     if (a.disc) {
       const d = a.disc, face = new THREE.Mesh(new THREE.CircleGeometry(d.size / 2, 48), new THREE.MeshBasicMaterial({ color: d.color, fog: false }));
       face.position.set(...d.at); face.lookAt(0, 0, 0);
-      const halo = this.glow(d.color, d.size * 5, d.glow ?? 0.35); halo.position.set(...d.at).multiplyScalar(1.02); halo.material.fog = false;
+      const halo = this.glow(d.color, d.size * 5, d.glow ?? 0.35); halo.position.set(...d.at).multiplyScalar(1.12); halo.material.fog = false;
       scene.add(face, halo);
     }
   }

@@ -42,8 +42,8 @@ export function set(env: THREE.Texture | null, low: boolean) {
   const herd = ([[-2.7, -1.2, 0xd9cdbb], [-1.3, 0.5, 0x8a6a4c], [0.3, -0.7, 0xece4d6], [1.9, 0.9, 0x5a4a40], [2.9, -1.5, 0xb89a74], [-0.7, -2.5, 0x6d5644], [1.4, -2.7, 0xd0bfa6], [-3.6, 1.3, 0xa88a6a], [3.9, 0.6, 0xe4d8c4], [0.5, 2, 0x9a7a58]] as const).map(([x, z, c], i) => ({ ...goat(c, i + 2), p: [x, 0, z] as P, yaw: i * 1.9 }));
   for (const { g, p, yaw } of herd) kit.add(g, p, -yaw);
   /** Every goat's head: chewing at whatever it likes, or (`k` 1, one after another from `t0`) all of them on one spot. */
-  const turn = (t: number, to: P, t0: number, from?: P) => herd.forEach(({ head, p, yaw, off }, i) => {
-    const k = over(t, t0 + i * 0.055, t0 + 0.28 + i * 0.055), aim = (q: P) => { const a = Math.atan2(q[2] - p[2], q[0] - p[0]) - yaw; return Math.max(-2.5, Math.min(2.5, Math.atan2(Math.sin(a), Math.cos(a)))); };
+  const turn = (t: number, to: P, t0: number, from?: P) => herd.forEach(({ g, head, p, yaw, off }, i) => {
+    g.visible = true; const k = over(t, t0 + i * 0.055, t0 + 0.28 + i * 0.055), aim = (q: P) => { const a = Math.atan2(q[2] - p[2], q[0] - p[0]) - yaw; return Math.max(-2.5, Math.min(2.5, Math.atan2(Math.sin(a), Math.cos(a)))); };
     const idle = from ? aim(from) : Math.sin(t * 0.5 + off) * 0.9, a = lerp(idle, aim(to), k);
     head.rotation.set(0, -a, (from ? 0 : lerp(-0.5 + 0.35 * Math.sin(t * 0.7 + off * 2), 0.08, k)) + (k < 0.5 && !from ? 0.05 * Math.sin(t * 11 + off) : 0));
   });
@@ -61,14 +61,14 @@ export function set(env: THREE.Texture | null, low: boolean) {
         // whatever it is, it is walking. They follow it round. They stop at you.
         const a = lerp(Math.PI, Math.PI / 2 - 0.07, over(s, 0.5, 2.1)); turn(9, [Math.cos(a) * 9, 1, 3 + Math.sin(a) * 6], 0); void dt;
       } },
-      { cam: (u, s) => ({ from: mix([3.5, 0.75, 9.6], [3.3, 0.65, 9.3], u), at: mix([0.7, 1.5, 4.9], [1.2, 1.9, 6], over(s, 0.6, 2.2)), fov: 50 }), act: (u, s, dt) => {
-        kit.lit([0, 0, 5], 7); kick(8 + s); rock.on([1.9, 0.1, 6.9]); turn(9, [0.5, 1, 5.5], 0); you.at(YOU, lerp(-Math.PI, -Math.PI * 1.7, over(s, 1.3, 1.9)), "idle", s);
-        const up = over(s, 0.3, 1), go = over(s, 1.9, 2.85) ** 1.6; it.at([lerp(1.9, 3.1, go), lerp(0.72, -0.5, go), lerp(6.9, 8.7, go)], lerp(-2, 1.1, over(s, 1.45, 2)), s, dt, { look: s < 1.45 ? [0.4, 1.4, 4.6] : [3.4, 0.9, 9.4], pitch: lerp(-0.45, -0.15, up), throws: ["ultimate", Math.min(0.5, s * 0.17)] });
+      { cam: (u, s) => ({ from: mix([-0.5, 0.75, 9.9], [-0.3, 0.65, 9.6], u), at: mix([0.9, 1.6, 5.6], [0.9, 2.3, 6.4], over(s, 1.2, 2.2)), fov: 54 }), act: (u, s, dt) => {
+        kit.lit([0, 0, 5], 7); kick(8 + s); rock.on([2.4, 0.1, 6.2]); turn(9, [0.5, 1, 5.5], 0); you.at([-1.1, 0, 4.7], lerp(-Math.PI, -Math.PI * 1.8, over(s, 1.3, 1.9)), "idle", s);
+        const up = over(s, 0.3, 1), go = over(s, 1.9, 2.85) ** 1.6; it.at([lerp(2.4, 0.5, go), lerp(0.72, -0.35, go), lerp(6.2, 7.6, go)], lerp(-2.7, -4.3, over(s, 1.45, 2)), s, dt, { look: s < 1.45 ? [-1.1, 1.4, 4.7] : [-0.3, 0.9, 9.6], pitch: lerp(-0.45, -0.15, up), throws: ["ultimate", Math.min(0.5, s * 0.17)] });
       } },
     ],
     bind: [
-      { cam: (u) => ({ from: mix([1.35, 0.95, -1.5], [1.2, 1.05, -0.9], u), at: mix([0.1, 1.7, 5], [1.1, 0.7, 2], over(u, 0.4, 0.95)), fov: 56 }), act: (u, s, dt) => {
-        kit.lit([0.5, 0, 3], 9); dust(s); hop(s); turn(9, mix([-1, 1, 5], BOOK, over(s, 0.6, 1.8)), 0); book.draw(null); book.at(BOOK, -0.4, 1 - over(s, 1.95, 2.1), 0.8);
+      { cam: (u) => ({ from: mix([0.95, 1.1, -0.35], [1.1, 1.15, 0], u), at: mix([-0.3, 1.6, 5], [1, 0.6, 2], over(u, 0.4, 0.95)), fov: 58 }), act: (u, s, dt) => {
+        kit.lit([0.5, 0, 3], 9); dust(s); hop(s); turn(9, mix([-1, 1, 5], BOOK, over(s, 0.6, 1.8)), 0); herd[9]!.g.visible = false; book.draw(null); book.at(BOOK, -0.4, 1 - over(s, 1.95, 2.1), 0.8);
         const run = over(s, -0.4, 0.7), j = over(s, 0.65, 1.8), p: P = j > 0 ? [lerp(-0.4, 1.2, j), Math.sin(j * Math.PI) * 1.35, lerp(4.6, 1.6, j)] : [lerp(-4, -0.4, run), 0, lerp(6.6, 4.6, run)];
         if (j < 0.99) it.at(p, j > 0 ? -1.08 : -0.5, s, dt, { fly: j > 0, pitch: j > 0 ? lerp(0.6, -0.9, j) : 0, into: { p: BOOK, k: over(j, 0.55, 1) } });
       } },

@@ -53,7 +53,7 @@ export function set(env: THREE.Texture | null, low: boolean) {
         rings.forEach((g, i) => { const v = (s * 1.3 + i / 7) % 1; if (s > 1.6 + i * 0.05) return; g.on(mix(on(0.3, -2.4, 2), BOOK, v)); g.rotation.x = lerp(0.1, 1.5, v); g.scale.setScalar(lerp(0.9, 0.12, v)); g.material.opacity = 0.35 * Math.sin(v * Math.PI); });
         const k = over(s, 1.3, 2.4); if (k < 0.99) howler.at(on(0.3 + 0.05 * Math.sin(s * 20), lerp(-3.6, -1.2, over(s, 0.9, 2.2))), Math.PI / 2 + 0.1, s, dt, { look: BOOK, pitch: -0.2 * over(s, 0.6, 1.6), into: { p: BOOK, k: k ** 1.3 } });
       } },
-      { cam: (u) => ({ from: mix([-1.4, 0.85, 3.4], [-1.55, 0.95, 3.7], u), at: [0.25, 0.4, 0.4], fov: 40 }), act: (u, s) => {
+      { cam: (u) => ({ from: mix([-1.3, 0.42, 3.7], [-1.45, 0.45, 4], u), at: [0.7, 1.05, -2], fov: 46 }), act: (u, s) => {
         kit.lit(BOOK, 6); mist(3 + s); blow(3 + s, 0); lit(s > 1.7 ? 1 : 0); out(); // shut, and then one more, very small, from inside
         const j = s > 1.25 && s < 1.6 ? Math.sin(((s - 1.25) / 0.35) * Math.PI) : 0; book.at([BOOK[0], BOOK[1] + 0.09 * j, BOOK[2]], 0.05 + 0.12 * j, 0.05 * j, 1);
         const g = rings[0]!, v = (s - 1.3) / 0.7; if (v > 0 && v < 1) { g.on([BOOK[0], 0.25 + v * 0.5, BOOK[2]]); g.rotation.x = Math.PI / 2; g.scale.setScalar(0.1 + v * 0.5); g.material.opacity = 0.6 * (1 - v); }
@@ -67,7 +67,7 @@ export function set(env: THREE.Texture | null, low: boolean) {
       } },
       { cam: (u) => ({ from: mix([-4.6, 2.6, 3.4], [-4.1, 2.7, 5.2], u), at: mix([-7.1, 1.9, -0.6], [-4.9, 2.6, -6], over(u, 0.2, 1)), fov: 44 }), act: (u, s, dt) => {
         kit.lit([-6, 0, -1], 11); mist(s); chaff(s); blow(2 + s, 0.15 * (1 - u)); lit(s > 1.5 ? 1 : 0); out(); you.at([-7.2, land(-7.4, -0.4) + 2.02, -0.3], 0.9, "idle", s, 0.92);
-        howler.at(on(TOP[0] - 3 + s * 1.5, TOP[2] + 2.5 - s), -0.55, s, dt);
+        void dt;
       } },
     ],
   };
