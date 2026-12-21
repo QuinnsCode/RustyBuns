@@ -1,0 +1,130 @@
+// Region 3, the Great North Woods: a log jammer, a rollway of pine, a loaded logging sled, a river driver's bateau, a gray
+// jay and a snowshoe hare.
+import { barrel } from "./pines.ts";
+import { P } from "./paint.ts";
+import type { Kit, V3 } from "./kit.ts";
+
+const PINE = 0x7a5a42;
+/** A log lying along x, its ends sawn. */
+const lay = (k: Kit, len: number, r: number, x: number, y: number, z: number, hex: number = PINE) => k.log([x - len / 2, y, z], [x + len / 2, y + k.roll(-0.05, 0.05), z + k.roll(-0.06, 0.06)], r, hex, { r1: r * 0.88, end: P.sawn, seg: 11 });
+
+/** A horse jammer: the tall A-frame that swung logs onto sleds, on its own runners, a log still in its tongs. */
+export function logJammer(k: Kit) {
+  k.apron(6.6, P.needles, 0.12);
+  for (const z of [-2.1, 2.1]) { k.box(9, 0.55, 0.6, 0, 0.45, z, P.oak, { b: 0.08 }); for (const s of [1, -1]) k.at(s * 4.4, 0.5, z, { rz: s * 0.55 }, () => k.box(1.6, 0.42, 0.56, s * 0.55, 0.12, 0, P.oak, { b: 0.08 })); }
+  for (const x of [-3, -1, 1, 3]) k.log([x, 0.95, -2.8], [x, 0.95, 2.8], 0.26, P.bark, { end: P.sawn });
+  k.at(0, 1.26, 0, { rx: -Math.PI / 2 }, () => k.boards(7, 4.4, -3.5, -2.2, 0, P.plank, { n: 9, lie: true, th: 0.12, ragged: 0.2 }));
+  // The A-frame leans out over the landing; a gin pole and guys hold it back.
+  const tip: V3 = [6.4, 17, 0];
+  for (const s of [1, -1]) k.log([2.6, 1.1, s * 2.3], [tip[0], tip[1], s * 0.28], 0.34, PINE, { r1: 0.2, end: P.sawn });
+  for (const u of [0.22, 0.45, 0.68]) k.log([2.6 + 3.8 * u, 1.1 + 15.9 * u, -2.3 * (1 - u) - 0.35], [2.6 + 3.8 * u, 1.1 + 15.9 * u, 2.3 * (1 - u) + 0.35], 0.17, P.oak, { end: P.sawn, seg: 7 });
+  k.log([-2.8, 1.1, 0], [-0.4, 11.4, 0], 0.28, PINE, { r1: 0.18, end: P.sawn });
+  for (const [a, b] of [[tip, [-0.4, 11.2, 0]], [[-0.4, 11.2, 0], [-4.2, 0.9, 1.6]], [[-0.4, 11.2, 0], [-4.2, 0.9, -1.6]]] as const) k.log(a, b, 0.07, P.rope, { seg: 5 });
+  k.log([tip[0], 17.1, -0.7], [tip[0], 17.1, 0.7], 0.2, P.iron, { seg: 9 });
+  k.at(tip[0], 16.5, 0, {}, () => { k.wheel(0.5, 0, 0, 0, P.oak, P.iron, 6, 0.16); });
+  k.log([6.85, 16.4, 0], [6.85, 8.6, 0], 0.06, P.rope, { seg: 5 }); k.log([6.05, 16.4, 0], [-1.8, 2, 0], 0.06, P.rope, { seg: 5 });
+  // The tongs and the log they never put down.
+  k.at(6.85, 8.1, 0, { rz: 0.08 }, () => { for (const s of [1, -1]) k.tube([[0, 0.6, 0], [0, 0.1, s * 0.75], [0, -0.75, s * 0.7], [0, -1.05, s * 0.4]], [0.07, 0.09, 0.08, 0.03], P.iron, { seg: 6 }); k.at(0, -0.75, 0, { ry: 0.35 }, () => lay(k, 7.5, 0.52, 0, 0, 0)); });
+  // The drum, its crank, and a lantern on a hook.
+  k.log([-1.8, 2.1, -1.1], [-1.8, 2.1, 1.1], 0.42, P.oak, { end: P.sawn, seg: 12 }); k.log([-1.8, 2.1, -0.7], [-1.8, 2.1, 0.7], 0.56, P.rope, { seg: 12 });
+  for (const s of [1, -1]) { k.beam([-2.4, 1.2, s * 1.2], [-1.8, 2.7, s * 1.2], 0.24, P.oak); k.beam([-1.2, 1.2, s * 1.2], [-1.8, 2.7, s * 1.2], 0.24, P.oak); }
+  k.at(-1.8, 2.1, 1.5, {}, () => k.wheel(0.9, 0, 0, 0, P.iron, P.red, 6, 0.13));
+  k.lit(() => k.ball(0.16, 0.22, 0.16, 2.2, 3.4, 2.5, P.lamp, { seg: 8 })); k.beam([2.4, 1.2, 2.5], [2.4, 3.9, 2.5], 0.12, P.oak);
+  k.mid(() => { barrel(k, -3, 1.3, 1.5, 0.44); lay(k, 5, 0.42, -1, 0.4, 4.4); lay(k, 5, 0.38, -0.6, 0.38, 5.2); lay(k, 4.6, 0.4, -0.9, 1.05, 4.8); });
+}
+
+/** A rollway: a winter's cut of white pine decked by the river, higher than a cabin, one stake from letting go. */
+export function rollway(k: Kit) {
+  k.apron(9.5, P.needles, 0.1, 1.15);
+  const R = 0.78, rows = 6;
+  for (const x of [-4.5, 4.5]) k.log([x, 0.3, -7.6], [x, 0.3, 7.2], 0.34, P.oak, { end: P.sawn });
+  for (let r = 0; r < rows; r++) for (let i = 0; i < 8 - r; i++) {
+    const s = k.roll(0.82, 1.08);
+    lay(k, 14.5 + k.roll(-1.6, 1.6), R * s, k.roll(-0.6, 0.6), 1.3 + r * R * 1.72, -5.6 + i * R * 2.02 + r * R * 1.01, r === rows - 1 || i % 3 === 0 ? P.bark : PINE);
+  }
+  // Two that rolled, and the stakes that hold the rest.
+  k.at(1.4, 0.75, 9, { ry: 0.22 }, () => lay(k, 11, 0.74, 0, 0, 0)); k.at(-2, 0.7, 11, { ry: -0.35 }, () => lay(k, 9, 0.66, 0, 0, 0));
+  for (const x of [-4.9, 0.2, 4.9]) { k.log([x, -0.6, 7.5], [x, 4.4, 6.9], 0.24, P.oak, { end: P.sawn }); k.beam([x, -0.2, 9.1], [x, 2.7, 7.2], 0.22, P.grey); }
+  // The owner's mark struck in each end is a plain star; a scaler's ladder leans on the face.
+  k.mid(() => {
+    for (const s of [0.3, -0.3]) k.log([3.1 + s, 0, 8.4], [3.1 + s, 6.8, 5.2], 0.08, P.oak, { seg: 6 });
+    for (let i = 0; i < 9; i++) k.log([2.75, 0.6 + i * 0.7, 8.12 - i * 0.33], [3.45, 0.6 + i * 0.7, 8.12 - i * 0.33], 0.05, P.plank, { seg: 5 });
+    for (let i = 0; i < 3; i++) k.at(-3 + i * 0.7, 0, 8.4 + i * 0.12, { rx: -0.25, rz: (i - 1) * 0.12 }, () => { k.log([0, 0, 0], [0, 2.3, 0], 0.05, P.sawn, { seg: 6 }); k.tube([[0, 0.5, 0], [0.22, 0.42, 0.05], [0.24, 0.16, 0.05]], [0.035, 0.03, 0.01], P.iron, { seg: 5 }); });
+  });
+}
+
+/** A logging sled, loaded to sway: two pairs of runners, chained pine, a jam pike and somebody's red mackinaw. */
+export function logSled(k: Kit) {
+  k.apron(3.4, P.needles, 0.08, 1.2);
+  for (const bx of [-1.35, 1.45]) {
+    for (const z of [-0.95, 0.95]) {
+      k.tube([[bx - 1.1, 0.2, z], [bx, 0.17, z], [bx + 0.8, 0.22, z], [bx + 1.2, 0.5, z], [bx + 1.18, 0.75, z]], 0.13, P.oak, { seg: 6, steps: 12 }); k.mid(() => k.tube([[bx - 1.15, 0.07, z], [bx, 0.05, z], [bx + 0.85, 0.1, z], [bx + 1.32, 0.46, z]], 0.06, P.iron, { seg: 5, steps: 10 }));
+      for (const x of [-0.5, 0.4]) k.beam([bx + x, 0.2, z], [bx + x, 0.7, z * 0.92], 0.18, P.dark);
+    }
+    k.box(0.4, 0.34, 2.9, bx, 0.82, 0, P.oak, { b: 0.05 });
+    for (const s of [1, -1]) k.beam([bx, 0.8, s * 1.32], [bx, 1.75, s * 1.5], 0.17, P.oak);
+  }
+  k.beam([-1.4, 0.55, 0], [1.4, 0.55, 0], 0.17, P.dark); k.beam([2.4, 0.5, 0], [3.9, 0.3, 0.1], 0.13, P.oak);
+  const R = 0.42; let n = 0;
+  for (const [row, count] of [[0, 3], [1, 4], [2, 3], [3, 2]] as const) for (let i = 0; i < count; i++) lay(k, 5 + k.roll(-0.5, 0.5), R * k.roll(0.86, 1.05), k.roll(-0.25, 0.25), 1.4 + row * R * 1.68, (i - (count - 1) / 2) * R * 2.02, n++ % 3 ? PINE : P.bark);
+  for (const x of [-1.35, 1.45]) k.tube([[x, 0.95, 1.42], [x, 1.95, 1.62], [x + 0.03, 2.9, 1.12], [x, 3.55, 0.4], [x, 3.55, -0.4], [x - 0.03, 2.9, -1.12], [x, 1.95, -1.62], [x, 0.95, -1.42]], 0.055, P.iron, { seg: 5, steps: 24 });
+  k.mid(() => {
+    k.log([-0.2, 0, 2.1], [0.5, 3.1, 1.2], 0.05, P.sawn, { seg: 6 }); k.cyl(0.05, 0.005, 0.35, 0.5, 3.08, 1.2, P.iron, { seg: 5 });
+    // The mackinaw, thrown over the top log, in checks.
+    for (let i = 0; i < 4; i++) for (const s of [1, -1]) k.at(-0.55 + i * 0.27, 3.62, 0, { rx: s * 0.75 }, () => k.box(0.26, 0.06, 0.62, 0, 0.06, s * 0.36, i % 2 ? P.tar : P.red, { b: 0.02 }));
+  });
+}
+
+/** A river driver's bateau hauled out on trestles: a long red double-ender, flared and raked, poles and caulked boots beside. */
+export function bateau(k: Kit) {
+  k.apron(3.7, P.needles, 0.08, 1.15);
+  for (const x of [-1.9, 1.7]) { for (const s of [1, -1]) k.beam([x + 0.35, 0, s * 0.95], [x - 0.05, 0.98, s * 0.4], 0.14, P.oak); for (const s of [1, -1]) k.beam([x - 0.4, 0, s * 0.95], [x + 0.05, 0.98, s * 0.4], 0.14, P.oak); k.log([x, 0.95, -0.95], [x, 0.95, 0.95], 0.13, P.bark, { end: P.sawn }); }
+  // The hull: ribs of the same section, narrower and higher toward each end, planked between.
+  const N = k.d === 0 ? 14 : k.d === 1 ? 8 : 5, st = (i: number) => { const u = (i / N) * 2 - 1, f = 1 - Math.abs(u) ** 2.4, e = Math.abs(u) ** 2; return { x: u * (3.1 + 0.35), lo: 1.12 + e * 0.95, hi: 1.88 + e * 0.95, b: 0.5 * f, w: 0.95 * f + 0.02 }; };
+  for (let i = 0; i < N; i++) {
+    const a = st(i), b = st(i + 1);
+    for (const s of [1, -1]) {
+      const at = (q: ReturnType<typeof st>, v: number): V3 => [q.x * (0.9 + 0.1 * v), q.lo + (q.hi - q.lo) * v, s * (q.b + (q.w - q.b) * v)];
+      const rows = k.d === 0 ? 3 : 1;
+      for (let r = 0; r < rows; r++) { const v0 = r / rows, v1 = (r + 1) / rows; k.sheet([at(a, v0), at(b, v0), at(b, v1), at(a, v1)], r === rows - 1 && rows > 1 ? P.cream : P.red, 0.06); }
+      k.beam(at(a, 1), at(b, 1), 0.09, P.oak);
+    }
+    k.sheet([[a.x * 0.9, a.lo, a.b], [b.x * 0.9, b.lo, b.b], [b.x * 0.9, b.lo, -b.b], [a.x * 0.9, a.lo, -a.b]], P.dark, 0.06);
+    if (i && i % 3 === 0) k.box(0.26, 0.06, a.w * 1.8, a.x, a.hi - 0.18, 0, P.plank);
+  }
+  k.mid(() => {
+    for (let i = 0; i < 3; i++) k.log([-2.7 + i * 0.15, 0.1, 1.5 + i * 0.2], [2.8 - i * 0.3, 0.12 + i * 0.03, 1.7 + i * 0.12], 0.045, P.sawn, { seg: 6 });
+    for (const s of [1, -1]) k.log([-1.7, 2.02, s * 0.35], [1.9, 2.12, s * 0.5], 0.045, P.sawn, { seg: 6 });
+    for (const s of [0, 0.3]) k.at(0.3 + s, 0.08, -1.75 - s * 0.4, { ry: 0.4 + s }, () => { k.box(0.38, 0.12, 0.16, 0.06, 0.05, 0, P.dark); k.cyl(0.1, 0.12, 0.42, -0.07, 0.08, 0, P.dark, { seg: 8 }); k.fine(() => k.cyl(0.125, 0.125, 0.07, -0.07, 0.46, 0, P.red, { seg: 8 })); });
+    k.tube([[2.9, 2.6, 0.1], [2.95, 1.7, 0.5], [3.1, 0.3, 0.7], [3.4, 0.1, 1.1], [2.9, 0.1, 1.35], [3.1, 0.12, 0.9]], 0.035, P.rope, { seg: 5 });
+  });
+}
+
+/** A gray jay, the camp robber: a soft grey puff with a dark cap that follows you from stump to stump. */
+export function grayJay(k: Kit) {
+  const g = 0x8b939b, d = 0x565e68;
+  k.at(0, 0, 0, { s: 1.35 }, () => {
+    k.ball(0.17, 0.14, 0.125, 0, 0.24, 0, 0xb9bbb8, { rz: 0.35 }); k.ball(0.15, 0.115, 0.115, -0.05, 0.275, 0, g, { rz: 0.4 });
+    k.ball(0.105, 0.1, 0.095, 0.13, 0.385, 0, P.white); k.ball(0.09, 0.08, 0.088, 0.085, 0.42, 0, 0x3a3f46);
+    k.tube([[0.22, 0.385, 0], [0.285, 0.37, 0]], [0.024, 0.005], 0x23252a, { seg: 6 }); k.eyes(0.02, 0.195, 0.41, 0.063, 0x241c16);
+    k.limb("tail", [-0.14, 0.22, 0], 0, () => { for (const z of [-0.035, 0, 0.035]) k.sheet([[-0.13, 0.23, z], [-0.4, 0.12, z * 1.7 + 0.025], [-0.42, 0.115, z * 1.7], [-0.4, 0.12, z * 1.7 - 0.025], [-0.13, 0.21, z - 0.03]], z ? d : g, 0.016); });
+    for (const s of [1, -1]) k.limb("wing", [0.06, 0.3, s * 0.1], 0, () => { const n = k.d === 0 ? 6 : 3; k.ball(0.09, 0.035, 0.1, 0.02, 0.3, s * 0.16, g, { seg: 8 }); for (let i = 0; i < n; i++) { const u = i / (n - 1), z = 0.1 + u * 0.26, w = 0.32 / n; k.sheet([[0.08 - u * 0.03, 0.3, s * z], [-0.17 + u * 0.05, 0.285, s * (z + 0.04 + u * 0.1)], [-0.15 + u * 0.05, 0.285, s * (z + 0.05 + w + u * 0.1)], [0.08 - u * 0.03, 0.305, s * (z + w)]], d, 0.014); } });
+    for (const s of [1, -1]) k.leg([0, 0.15, s * 0.045], [-0.02, 0.08, s * 0.045], [0.01, 0.01, s * 0.045], 0.011, 0x2b2b2e, 0, () => { for (const a of [-0.5, 0, 0.5, Math.PI]) k.tube([[0, 0.005, 0], [Math.cos(a) * 0.05, 0, Math.sin(a) * 0.05]], [0.008, 0.004], 0x2b2b2e, { seg: 3, steps: 1 }); });
+  });
+}
+
+/** A snowshoe hare caught between coats, brown on top and white below, on feet two sizes too big. */
+export function hare(k: Kit) {
+  const b = 0x9a7454, w = 0xeee6d8;
+  k.ball(0.27, 0.2, 0.17, -0.05, 0.3, 0, b, { rz: -0.12 }); k.ball(0.18, 0.19, 0.165, -0.2, 0.28, 0, b); k.ball(0.23, 0.12, 0.145, 0, 0.22, 0, w); k.ball(0.1, 0.12, 0.11, 0.17, 0.33, 0, w);
+  k.ball(0.075, 0.07, 0.075, -0.39, 0.3, 0, w);
+  k.limb("head", [0.18, 0.42, 0], 0, () => {
+    k.ball(0.135, 0.115, 0.1, 0.26, 0.5, 0, b); k.ball(0.075, 0.065, 0.07, 0.355, 0.46, 0, w); k.ball(0.02, 0.016, 0.024, 0.425, 0.478, 0, 0xc27a72, { seg: 6 });
+    for (const s of [1, -1]) { k.tube([[0.2, 0.58, s * 0.05], [0.14, 0.76, s * 0.075], [0.09, 0.94, s * 0.085]], [0.035, 0.055, 0.012], b, { seg: 7, flat: 0.5 }); k.tube([[0.215, 0.62, s * 0.06], [0.165, 0.76, s * 0.092], [0.12, 0.88, s * 0.096]], [0.012, 0.03, 0.006], 0xd9a08c, { seg: 5, flat: 0.5 }); k.fine(() => k.ball(0.022, 0.03, 0.016, 0.093, 0.925, s * 0.086, 0x2b2220, { seg: 6 })); }
+    k.eyes(0.032, 0.305, 0.53, 0.076, 0x3a2416);
+  });
+  for (const s of [1, -1]) {
+    k.limb("leg", [-0.18, 0.26, s * 0.12], 0.45, () => { k.ball(0.14, 0.12, 0.065, -0.18, 0.2, s * 0.14, b); k.ball(0.18, 0.045, 0.06, -0.08, 0.045, s * 0.15, w, { seg: 9 }); });
+    k.limb("leg", [0.14, 0.24, s * 0.08], 0, () => { k.tube([[0.14, 0.24, s * 0.08], [0.16, 0.12, s * 0.08], [0.18, 0.04, s * 0.08]], [0.055, 0.036, 0.036], b, { seg: 6 }); k.ball(0.06, 0.032, 0.036, 0.2, 0.032, s * 0.08, w, { seg: 7 }); });
+  }
+}
