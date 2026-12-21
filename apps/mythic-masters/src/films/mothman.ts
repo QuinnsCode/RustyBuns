@@ -82,11 +82,11 @@ export function set(env: THREE.Texture | null, low: boolean) {
         you.at([0.8, y, 0], kick ? -Math.PI / 2 : lerp(-Math.PI / 2, 0.4, over(s, 0, 0.4)), kick ? "run" : "look", kick ? s * 1.4 : 1 + s, kick ? -0.16 : 0);
         moth.at([0.8, lerp(2.6, 0.95, got) + y, lerp(9, 0.3, got)], -Math.PI / 2, s, dt, { fly: true }); stare(1, 0.34, -0.2);
       } },
-      // from the deck: in it comes with you, and lets go. You land flat; by the time you are up it is a speck on the moon
-      { cam: (u, s) => ({ from: mix([3.1, DECK + 0.95, 1.75], [2.7, DECK + 0.8, 1.75], u), at: mix([0.75, DECK + 1.45, -1.1], [0.45, DECK + 2.35, -3], over(s, 1.6, 2.6)), fov: 66 }), act: (u, s, dt) => {
+      // from the deck: in it comes with you, and lets go. You land flat and stay there, where you will be found, while it shrinks to a speck on the moon
+      { cam: (u, s) => ({ from: mix([3.1, DECK + 0.95, 1.75], [2.5, DECK + 0.6, 1.75], over(u, 0.2, 1)), at: mix([0.75, DECK + 1.45, -1.1], [0.2, DECK + 1.55, -2.2], over(s, 1.4, 3)), fov: 66 }), act: (u, s, dt) => {
         kit.lit([0, DECK, 0], 11); bridge.on(); river(s); bulb.position.set(2, DECK + 3.4, 0.2); bulb.power(1);
-        const inn = over(s, 0, 0.6), drop = over(s, 0.6, 0.95) ** 2, up = over(s, 1.8, 2.5), hung = s < 0.6, x = lerp(-1.6, 0.9, inn), y = DECK + 1.15 + 0.4 * (1 - inn);
-        you.at([x, lerp(y, DECK, drop), -1.1], -Math.PI * 0.4, hung ? "run" : "look", hung ? s * 1.4 : 0.8 + s, hung ? -0.16 : over(s, 0.6, 0.9) * (1 - up));
+        const inn = over(s, 0, 0.6), drop = over(s, 0.6, 0.95) ** 2, hung = s < 0.6, x = lerp(-1.6, 0.9, inn), y = DECK + 1.15 + 0.4 * (1 - inn);
+        you.at([x, lerp(y, DECK, drop), -1.1], -Math.PI * 0.4, hung ? "run" : "look", hung ? s * 1.4 : 1.4, hung ? -0.16 : over(s, 0.6, 0.9));
         moth.at(hung ? [x, y + 0.95, -1.35] : mix([0.9, DECK + 2.1, -1.35], [-14, DECK + 40, -100], over(s, 0.6, 4.3) ** 1.7), hung ? 0 : -Math.PI / 2 - 0.15, s, dt, { fly: true }); if (s < 1.6) stare(1 - s / 1.6, 0.26, -0.15); else dark();
       } },
     ],
