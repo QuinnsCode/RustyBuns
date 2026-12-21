@@ -75,7 +75,7 @@ const text = (r: Row): string => {
   if (r.t === "lesson") return `${r.lesson.title} ${r.lesson.blurb}`;
   return `${r.action.key} ${r.action.does} ${r.action.short ?? ""}`;
 };
-const wordsOf = (s: string) => s.toLowerCase().split(/[^a-z0-9?/\[\]]+/).filter(Boolean);
+const wordsOf = (s: string) => s.toLowerCase().split(/[^a-z0-9?/[\]]+/).filter(Boolean);
 const FILLER = new Set("a an the i to in on my me do how can what where is it of and with".split(" "));
 
 /** What the typed words find: rows with a word starting with each one, or with any of them when none has all. */

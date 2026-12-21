@@ -4,7 +4,7 @@ import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, openTab, until } from "../../../scripts/chrome.ts";
 import { chrome, hasChrome, useBrowser, vite } from "./browser-kit.ts";
 
-setDefaultTimeout(240_000); // a jam room in software GL on CI's runners
+setDefaultTimeout(240_000); // slow: a jam room in software GL on CI's runners
 useBrowser();
 
 test.skipIf(!hasChrome)("the ? card opens on two rows, goes deeper a press at a time, and finds things by word", async () => {
@@ -32,14 +32,16 @@ test.skipIf(!hasChrome)("the ? card opens on two rows, goes deeper a press at a 
 
     // W typed in the box walks nobody; the same key on the page does
     const at = () => page<string>("JSON.stringify([qjam.state().you.x, qjam.state().you.z])");
-    const holdW = (on: string) => page(`(async () => {
-      for (const t of ["keydown", "keyup"]) { ${on}.dispatchEvent(new KeyboardEvent(t, { code: "KeyW", key: "w", bubbles: true })); await new Promise((r) => setTimeout(r, 600)); }
-    })()`);
+    const box = `document.querySelector("#help .help-find")`;
+    const key = (on: string, t: "keydown" | "keyup") => page(`void ${on}.dispatchEvent(new KeyboardEvent("${t}", { code: "KeyW", key: "w", bubbles: true }))`);
     const before = await at();
-    await holdW(`document.querySelector("#help .help-find")`);
+    await key(box, "keydown");
+    await Bun.sleep(600); // sleep: nobody walking has no event to wait for, so W is held long enough to have walked
+    await key(box, "keyup");
     expect(await at()).toBe(before);
-    await holdW("document");
-    expect(await at()).not.toBe(before);
+    await key("document", "keydown");
+    await until(tab, `JSON.stringify([qjam.state().you.x, qjam.state().you.z]) !== ${JSON.stringify(before)}`, "a walk");
+    await key("document", "keyup");
 
     await type("drum kit"); await press("add");
     expect(await page<boolean>("qjam.added().panel && !qjam.help().open")).toBe(true);
