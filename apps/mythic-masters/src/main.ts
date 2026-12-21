@@ -2000,7 +2000,6 @@ function drawGap() {
 }
 function hud(m: Match) {
   const root = $("#hud");
-  drawGap();
   dressHud(root);
   root.style.setProperty("--hud-in", director.stage.hud.toFixed(3));
   const party = trip && journey ? { size: journey.party.length, down: [...trip.out], up: trip.slot } : null;
@@ -2153,7 +2152,7 @@ function finish(m: Match, bound = false) {
   const ko = m.events.find((e) => e.kind === "ko");
   const w = m.f.find((f) => f.team === m.winner && !f.down) ?? m.f[m.winner!]!, how = ko?.kind === "ko" ? { hp: "was knocked out", "ring-out": "was pushed out of the ring", time: "had less health when time ran out" }[ko.how] : "";
   const lost = bound ? "" : `${esc(m.f[ko?.kind === "ko" ? ko.who : m.winner ? 0 : 1]!.c.name)} ${how}.`;
-  if (trip && journey) { tripOver(m, bound, lost); return; }
+  if (trip && journey) { tripOver(m, bound, lost, ko?.kind === "ko" && ko.how === "ring-out"); return; }
   const you = versusOn ? mine : 0;
   const won = m.winner === m.f[you]!.team;
   remember({ kind: versusOn ? "duel" : bots[0] ? "watched" : "practice", you: m.f[you]!.c.name, foe: m.f[foeOf(m, you)]!.c.name, won, how: ko?.kind === "ko" ? ko.how : "none" });
@@ -2245,7 +2244,7 @@ function captured(foe: Creature, level: number, went: "party" | "journal") {
 
 /** A world fight ended: XP, a bound creature into the line-up or the journal, a section cleared and its page written,
  * a region's roads opened; or, lost, the next of the line-up steps in, until none is left. */
-function tripOver(m: Match, bound: boolean, how: string) {
+function tripOver(m: Match, bound: boolean, how: string, ringOut = false) {
   const t = trip!, j = journey!, won = m.winner === 0, me = j.party[t.slot]!, foe = creature(t.foe.id);
   online?.fought(foe.id, t.foe.level, won, bound, m.tick / HZ); // the room checks it against the den we walked into
   void achieve("first-fight");
@@ -2283,7 +2282,7 @@ function tripOver(m: Match, bound: boolean, how: string) {
     if (bound && !repeat && boundCount(j) === 8) deed(j, "binds-8");
     if (bound && !repeat && boundCount(j) === 16) deed(j, "binds-16");
     if (t.foe.hunt && closeHunt(j, t.foe.hunt)) { deed(j, "hunt-closed"); lines.push(`The sighting is closed: ${esc(t.foe.title ?? foe.name)} won't trouble ${esc(HUNTS.has(t.foe.hunt) ? sections(t.region)[HUNTS.get(t.foe.hunt)!.k]!.name : t.region.name)} again.`); }
-    else if (t.kind === "wild" && !bound) lines.push(`It runs off into the trees. You cannot bind a beast that is knocked out. Next time, get its health under ${Math.round(bindBelow(false) * 100)}%. Then press ${esc(bindKey())} before it falls.`);
+    else if (t.kind === "wild" && !bound) lines.push(`It runs off into the trees. You cannot bind a beast that is ${ringOut ? "out of the ring" : "knocked out"}. Next time, get its health under ${Math.round(bindBelow(false) * 100)}%. Then press ${esc(bindKey())} before it ${ringOut ? "goes over the edge" : "falls"}.`);
     if (bound) outcome = { kind: "bound", item: boundCount(j), repeat };
     if (bound) back = { kind: "bound", repeat };
     else if (t.kind === "keeper" || t.kind === "mythic") back = { kind: "cleared", section: sections(t.region)[t.k]!.name, k: t.k, of: SECTIONS, mythic: t.kind === "mythic" ? foe.name : mythicOf(t.region).name, beat: t.kind === "mythic" };
@@ -2384,7 +2383,7 @@ let strode: { x: number; z: number } | null = null;
 function chatterFrame(dt: number) {
   const fighting = !!m && !m.over && !world.shown;
   const hold: Hold | null = fighting ? "fight" : versusOn || params.has("duel") || !world.shown ? "menu"
-    : !cineEl.hidden || director.holding ? "beat" : paused || journalOpen || !!talking || !!sheet || !!camp ? "menu" : world.foe() < 40 ? "foe" : null;
+    : !cineEl.hidden || director.holding || world.hunted ? "beat" : paused || journalOpen || !!talking || !!sheet || !!camp ? "menu" : world.foe() < 40 ? "foe" : null;
   let walked = 0;
   if (world.shown) { const p = world.pose(); if (strode) walked = Math.min(5, Math.hypot(p.x - strode.x, p.z - strode.z)) / STRIDE; strode = { x: p.x, z: p.z }; } else strode = null;
   if (hold && hold !== "foe") voice.hush();
@@ -2815,6 +2814,7 @@ function frame(now: number) {
   if (pending && !director.holding) { const p = pending; pending = null; finish(p.m, p.bound); }
   nextTalk();
   chatterFrame(dt);
+  drawGap(); // every frame, not with the HUD: a film and a result page have no HUD, and its scrap must not stay on them
   guideFrame(dt);
   const step =versusOn ? versus.link()?.step ?? null : null;
   shareLair();

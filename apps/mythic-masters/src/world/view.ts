@@ -2061,6 +2061,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       const tick = performance.now();
       if (toastUntil && tick - ranAt > 250) toastUntil += tick - ranAt;
       ranAt = tick;
+      if (!group.visible) tagEl.hidden = true; // indoors: a roamer's name outside doesn't follow you in
       if (isle) { walkIsle(isle, dt, keys, stick, turn); return; }
       if (inside || down || lodge) walkTitans(dt, true); // what is out there goes on without you
       if (inside) { walkInside(inside, dt, keys, stick, turn); return; }
