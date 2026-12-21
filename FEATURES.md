@@ -1171,6 +1171,7 @@ Start a new game and you wake up strapped to a chair in a saucer. Two aliens cam
 <details><summary>More</summary>
 
 - Both places are 3D sets (`apps/mythic-masters/src/saucer.ts`), drawn in the world's place while the scene plays. A lens pass keeps whoever is talking sharp and blurs what is nearer and farther.
+- When you wake, one alien goes back over its form and the other cannot look. What each one says sits over its own head, at any screen size.
 - Any key still skips it, it is no longer than before, and Reduce motion holds the camera still.
 - `mythicMasters.saucer.at(t)` holds any second of it, and `bun scripts/opening-shots.ts <dir>` shoots it at desk and phone size.
 

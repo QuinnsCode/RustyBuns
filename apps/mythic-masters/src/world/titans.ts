@@ -36,7 +36,7 @@ export interface Titan {
 export const TITANS: readonly Titan[] = [
   { id: "megalodon", length: 60, tall: 14, region: 1, hour: 18.2, swims: true, beach: 26, speed: 15, turn: 0.34, mouth: 22, bite: 7, from: 230 },
   { id: "leviathan", length: 300, tall: 34, region: 4, hour: 20.4, swims: true, beach: 12, speed: 16, turn: 0.36, mouth: 60, bite: 12, from: 380 },
-  { id: "blue-ox", length: 110, tall: 90, region: 3, hour: 5.4, swims: false, beach: 0, speed: 8, turn: 0.17, mouth: 50, bite: 5.5, from: 330 },
+  { id: "blue-ox", length: 110, tall: 90, region: 3, hour: 5.4, swims: false, beach: 0, speed: 8, turn: 0.17, mouth: 50, bite: 5.5, from: 190 },
 ];
 export const titanOf = (id: string): Titan | undefined => TITANS.find((t) => t.id === id);
 

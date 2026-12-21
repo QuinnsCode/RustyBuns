@@ -654,6 +654,12 @@ export function wildsNear(w: World, x: number, z: number, t: number, open: Reado
   return out;
 }
 
+export const SCATTER_R = 60; // a fight's noise sends off the wild ones this near
+/** The dens gone quiet after your fight at `den`: its own, and every roamer's near you, so the next one along isn't on
+ *  you before you've taken a step. A hunt's lair and a stone's keeper stay put. */
+export const scattered = (me: Walker, wilds: readonly Wild[], den: string): string[] =>
+  [den, ...wilds.flatMap((c) => c.den !== den && !/^(hunt|keeper|mythic):/.test(c.den) && Math.hypot(c.x - me.x, c.z - me.z) < SCATTER_R ? [c.den] : [])];
+
 /** The wild creature you've walked into, if any: the nearest within `reach` whose den isn't calm. */
 export function meet(me: Walker, wilds: readonly Wild[], calm: ReadonlySet<string>, reach = MEET_R): Wild | undefined {
   let best: Wild | undefined, bd = reach;

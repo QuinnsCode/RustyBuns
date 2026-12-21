@@ -44,6 +44,13 @@ export class Pile {
     e.setFromQuaternion(q.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()));
     this.post([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], r0, r1, h, hex, [e.x, e.y, e.z], glow);
   }
+  /** A four-cornered plate, seen from both sides: `inner` is the colour of its back. */
+  plate(a: P3, b: P3, cc: P3, d: P3, hex: number, inner = hex) {
+    for (const [tri, h] of [[[a, b, cc, a, cc, d], hex], [[a, cc, b, a, d, cc], inner]] as const) {
+      c.setHex(h);
+      for (const p of tri) { v.set(...p).applyMatrix4(this.base); this.pos.push(v.x, v.y, v.z); this.col.push(c.r, c.g, c.b); this.glow.push(0); }
+    }
+  }
   /** A flat patch lying on the ground: an oval round (x, z) in the piece's own metres, `a0` opaque in the middle and `a1` at its rim, in `rings` steps so it can follow the ground. */
   oval(x: number, z: number, rx: number, rz: number, hex: number, a0: number, a1 = a0, rings = 1, sides = 9, turn = 0, wob = 0) {
     c.setHex(hex);
@@ -89,8 +96,8 @@ function skull(p: Pile, x: number, y: number, z: number, s: number, horns = fals
 function reeds(p: Pile, n: number, spread: number, rnd: () => number) {
   for (let i = 0; i < n; i++) { const a = rnd() * 6.28, r = spread * (0.4 + 0.6 * rnd()), x = Math.cos(a) * r, z = Math.sin(a) * r, h = 1.3 + 1.1 * rnd(); p.stick([x, -0.1, z], [x + 0.2 * (rnd() - 0.5), h, z + 0.2 * (rnd() - 0.5)], 0.03, 0.02, REED); if (i % 3 === 0) p.post([x, h, z], 0.06, 0.06, 0.32, 0x5a3820); }
 }
-/** Water lying there: dark, with a wet rim and a line of light on it. */
-function water(p: Pile, x: number, z: number, r: number, hex = 0x16242a) { p.oval(x, z, r * 1.35, r * 1.2, 0x2a2016, 0.75, 0, 3, 16, 0, 0.12); p.oval(x, z, r, r * 0.85, hex, 0.95, 0.9, 3, 16, 0, 0.12); p.oval(x - r * 0.2, z - r * 0.25, r * 0.45, r * 0.12, 0xa8c4cc, 0.5, 0, 1, 10, 0.4); }
+/** Water lying there: dark in the middle, the sky in it toward its edge, with a wet rim and a line of light on it. */
+function water(p: Pile, x: number, z: number, r: number, hex = 0x16242a) { p.oval(x, z, r * 1.35, r * 1.2, 0x2a2016, 0.75, 0, 3, 16, 0, 0.12); p.oval(x, z, r, r * 0.85, 0x54707a, 0.95, 0.9, 3, 16, 0, 0.12); p.oval(x + r * 0.05, z, r * 0.86, r * 0.72, hex, 0.97, 0.15, 4, 16, 0, 0.12); p.oval(x - r * 0.2, z - r * 0.25, r * 0.45, r * 0.12, 0xa8c4cc, 0.5, 0, 1, 10, 0.4); }
 function rail(p: Pile, z0: number, z1: number, broken: boolean, rnd: () => number) {
   for (const z of [z0, z1]) p.post([0, 0.65, z], 0.09, 0.08, 1.5, WOOD, [broken ? 0.3 * (rnd() - 0.5) : 0, 0, broken ? 0.7 * (rnd() - 0.5) : 0]);
   for (const y of [0.5, 0.95]) if (broken) { p.stick([0, y, z0], [0.2, y - 0.25, z0 + (z1 - z0) * 0.42], 0.06, 0.05, PALE); p.stick([0.6 * rnd(), 0.08, z0 + (z1 - z0) * 0.5], [0.9 * rnd(), 0.12, z1], 0.06, 0.05, PALE); } else p.stick([0, y, z0], [0, y, z1], 0.06, 0.06, WOOD);
@@ -157,13 +164,27 @@ const MAKE: Record<Thing, Make> = {
     for (const z of [0.0, 0.13]) p.ball([0.8, 0.41, z], [0.045, 0.035, 0.045], 0xb01010);
     p.oval(0.1, 0.3, 1.5, 1.2, 0xb8a888, 0.7, 0, 2, 12);
   },
-  boat(p) {
-    for (const w of [-1, 1]) for (let i = 0; i < 5; i++) { const x = -1.8 + i * 0.9, z = w * (0.75 - Math.abs(i - 1.8) * 0.13); p.box([x, 0.55, z], [0.98, 0.62, 0.08], i % 2 ? 0x3a6a8a : 0x457a9c, [0.3 * w, w * (i > 2 ? 0.2 * (i - 2) : 0), 0.05]); }
-    p.box([0, 0.24, 0], [3.7, 0.08, 1], 0x5a4632); p.box([2.35, 0.68, 0], [0.7, 0.5, 0.1], 0x3a6a8a, [0, 0, 0.6]); p.box([-2.2, 0.55, 0], [0.08, 0.6, 1.2], 0x3a6a8a);
-    for (const x of [-0.9, 0.7]) p.box([x, 0.66, 0], [0.3, 0.06, 1.3], PALE);
-    p.stick([-1.2, 0.8, 0.8], [1.2, 0.3, 2.1], 0.04, 0.04, PALE); p.box([1.5, 0.24, 2.25], [0.6, 0.04, 0.22], PALE, [0, -0.5, -0.2]);
-    for (let i = 0; i < 6; i++) p.stick([-1.5 + i * 0.6, 0.86, -0.75], [-1.45 + i * 0.6, 0.2, -0.95], 0.035, 0.015, 0x4a7a3a); // waterweed over the side
-    water(p, 0, 0, 2.3);
+  boat(p) { // a rowing boat run up the bank, bow in the air, with a bite the size of a door out of its side
+    const L = 5.6, tilt = 0.2, N = 14, PLANK = [0x2f5876, 0x35638a, 0x3f7396, 0x4a80a4];
+    /** The point `u` from stern (0) to bow (1) and `k` from keel (0) to rail (1), on side `w`. */
+    const hull = (u: number, k: number, w: number): P3 => {
+      const full = u < 0.55 ? 0.78 + 0.22 * Math.sin((u / 0.55) * 1.57) : Math.cos(((u - 0.55) / 0.45) * 1.57) ** 0.8;
+      const x = (u - 0.4) * L + 0.35 * k * Math.max(0, u - 0.7) * 3, y = (0.78 + 0.55 * Math.max(0, u - 0.45) ** 1.6 * 2) * k + 0.3 * Math.max(0, u - 0.72) ** 1.2 * (1 - k) * 2;
+      return [x * Math.cos(tilt) - y * Math.sin(tilt), 0.1 + (x + 0.4 * L) * Math.sin(tilt) + y * Math.cos(tilt), w * 0.95 * full * Math.sin(k * 1.35 + 0.05) ** 0.75];
+    };
+    const bitten = (u: number, k: number) => ((u - 0.46) / 0.15) ** 2 + ((k - 1.05) / (0.72 + 0.12 * Math.sin(u * 95))) ** 2 < 1;
+    for (const w of [-1, 1]) for (let i = 0; i < N; i++) for (let j = 0; j < 4; j++) {
+      const u0 = i / N, u1 = (i + 1) / N, k0 = j / 4, k1 = (j + 1) / 4;
+      if (w > 0 && bitten((u0 + u1) / 2, (k0 + k1) / 2)) continue;
+      p.plate(hull(u0, k0, w), hull(u1, k0, w), hull(u1, k1, w * 1.03), hull(u0, k1, w * 1.03), PLANK[j]!, 0x6b5238);
+    }
+    for (let j = 0; j < 4; j++) p.plate(hull(0, j / 4, -1), hull(0, j / 4, 1), hull(0, (j + 1) / 4, 1), hull(0, (j + 1) / 4, -1), 0x35638a, 0x6b5238);
+    for (const w of [-1, 1]) for (let i = 0; i < N; i++) { const u0 = i / N, u1 = (i + 1) / N; if (!(w > 0 && bitten((u0 + u1) / 2, 0.9))) p.stick(hull(u0, 1, w), hull(u1, 1, w), 0.055, 0.055, 0xe8e0cc); } // the painted rail
+    for (let i = 0; i < 7; i++) { const u = 0.33 + i * 0.043, k = 0.32 + 0.55 * Math.abs((i - 3) / 3) ** 1.5, a = hull(u, k, 1), b = hull(u + 0.02 * ((i % 3) - 1), k + 0.2, 1.04); p.stick(a, b, 0.07, 0.01, PALE); } // splinters round the bite
+    for (const u of [0.24, 0.62]) p.plate(hull(u - 0.03, 0.72, -1), hull(u + 0.04, 0.72, -1), hull(u + 0.04, 0.72, 0.95), hull(u - 0.03, 0.72, 0.95), 0xb89060); // the benches
+    p.stick(hull(0.99, 0.1, 0), hull(1, 1.12, 0), 0.07, 0.06, 0xe8e0cc); // the stem
+    p.stick([-0.9, 0.95, -0.8], [1.7, 0.12, -2.4], 0.045, 0.045, 0xc8a878); p.box([1.95, 0.12, -2.55], [0.75, 0.05, 0.24], 0xe8e0cc, [0, 0.55, 0]);
+    p.oval(-0.4, 0.3, 3.1, 1.9, 0x2a2016, 0.7, 0, 3, 14, 0, 0.12); p.oval(-2, 0, 1.7, 1.4, 0x16242a, 0.9, 0.7, 2, 14, 0, 0.12); // the mud it was driven up out of
   },
   reeds(p, s, rnd) { water(p, 0, 0, 1.1 + 0.7 * s.near); reeds(p, 16, 1.5 + 0.6 * s.near, rnd); },
   pool(p, s, rnd, id) {
@@ -172,7 +193,16 @@ const MAKE: Record<Thing, Make> = {
     if (id === "champ" && !den) for (let i = 0; i < 3; i++) p.ball([Math.cos(i * 2.2) * r * 1.2, 0.08, Math.sin(i * 2.2) * r * 1.2], [0.3, 0.07, 0.11], 0x9ab0b8, [0, i, 0]); // fish, thrown out on the bank
     if (id === "champ" && den) { // rings on still water, and the back of something long going through it
       for (let i = 1; i < 4; i++) for (let j = 0; j < 22; j++) { const a = (j / 22) * 6.28, d = i * 0.95; p.oval(Math.cos(a) * d, Math.sin(a) * d * 0.85, 0.16, 0.045, 0xb8dce0, 0.6, 0.4, 1, 6, a + 1.57); }
-      for (const [x, r2] of [[0.9, 0.85], [-0.9, 0.65], [-2.4, 0.45]] as const) for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI, b = ((i + 1) / 8) * Math.PI; p.stick([x + Math.cos(a) * r2, Math.sin(a) * r2 * 1.5 - 0.15, 0.2 * x], [x + Math.cos(b) * r2, Math.sin(b) * r2 * 1.5 - 0.15, 0.2 * x], 0.3 * r2 + 0.08, 0.3 * r2 + 0.08, 0x2c5a4e); } // three loops of its back
+      // one back, four times out of the water: each hump of it smaller than the last, ridged, the tail's fluke at the end
+      const back = (u: number): P3 => [2.9 - 6.6 * u, (1.15 - 0.85 * u) * Math.sin(u * 4 * Math.PI) - 0.12 - 0.1 * u, 0.55 * Math.sin(u * 5)], thick = (u: number) => 0.44 * (1 - 0.72 * u);
+      for (let i = 0; i < 48; i++) {
+        const u = i / 48, a = back(u), b = back(u + 1 / 48);
+        if (a[1] < -0.35 && b[1] < -0.35) continue;
+        p.stick(a, b, thick(u), thick(u + 1 / 48), i % 2 ? 0x24352f : 0x2c4038);
+        if (i % 2 && a[1] > 0.1) p.cone([a[0], a[1] + thick(u) * 1.05, a[2]], 0.12, 0.34 * (1 - 0.5 * u), 0x17241f, [0, 0, 0.35]);
+      }
+      for (const w of [-1, 1]) p.plate([-3.7, 0.05, 0.4], [-4, 0.75, 0.4 + 0.12 * w], [-4.7, 0.95, 0.4 + 0.75 * w], [-4.3, 0.4, 0.4 + 0.2 * w], 0x24352f);
+      for (const w of [-1, 1]) for (let i = 0; i < 9; i++) p.oval(2.9 - i * 0.55, w * (0.35 + i * 0.32), 0.42, 0.06, 0xcfe8ea, 0.65 - i * 0.05, 0.1, 1, 6, w * -0.5); // the wave it pushes
     }
   },
   lamp(p, _s, rnd) { lampPost(p, false, 0.9 * (rnd() - 0.5)); },
