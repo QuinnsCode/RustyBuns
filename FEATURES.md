@@ -2079,7 +2079,7 @@ Every studio you can pick has a star: **Pick your studio** on your first visit, 
 
 ### The Green Room opens on things to try, ticked as you do them
 
-Sign in and the Green Room opens on **Tours**: a list of questions like "Have you built a track in QDAW?", "Have you made a 3D environment?" and "Have you run your own event?". Each card takes you straight there. It ticks itself once you have really done it, and the tick follows your account. The next one to try says **Start here**. Running a festival is on the list, marked Soon.
+Sign in and the Green Room opens on **Tours**: a list of questions like "Have you built a track in QDAW?", "Have you built a speaker?", "Have you planned a Eurorack?" and "Have you run your own event?", each with a picture of the very place it opens. Each card takes you straight there. It ticks itself once you have really done it, and the tick follows your account. The next one to try says **Start here**. Running a festival is on the list, marked Soon.
 
 <details><summary>More</summary>
 

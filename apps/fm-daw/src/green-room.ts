@@ -40,7 +40,7 @@ import { sinceLines } from "./since.ts";
 import { homeFirst } from "./you.ts";
 import { homeStar, homeStudio } from "./home-star.ts";
 import { TOURS, toursDone, type Facts } from "./tours.ts";
-import { BENCH_KEY, visits } from "./visits.ts";
+import { BENCH_KEY, RACK_KEY, visits } from "./visits.ts";
 import { PARTIES, PartiesReply, stored } from "./studio/party.ts";
 
 followTheme();
@@ -449,9 +449,8 @@ async function loadParties() {
 function facts(): Facts {
   // someone the lessons aren't open to finishes the lessons tour with their free looks: they can't finish a lesson
   const free = rolesRead() && lockSay(roles()) !== null, done = free ? tasted() : lessonsDone(), next = LESSONS.find((l) => !done.includes(l.id));
-  let board = false;
-  try { board = !!localStorage.getItem(BENCH_KEY); } catch { /* no storage: no board */ }
-  return { apps: [...visits(), ...layout.recent], saved: saved.map((s) => s.path), jammed: !!loadYou().last, board, model: ownModel,
+  const keeps = (key: string) => { try { return !!localStorage.getItem(key); } catch { return false; } }; // no storage: nothing kept
+  return { apps: [...visits(), ...layout.recent], saved: saved.map((s) => s.path), jammed: !!loadYou().last, board: keeps(BENCH_KEY), rack: keeps(RACK_KEY), model: ownModel,
     lessons: { done: done.length, of: free ? TASTES : LESSONS.length, next: next ? lessonHref(next, roles()) : COURSE_PAGE },
     hosted: !!parties.live || parties.parties.some((p) => p.when !== null && p.when < Date.now()) };
 }
@@ -470,7 +469,7 @@ function drawTours() {
     if (state === "done") mark.innerHTML = svg(CHECK, 16);
     mark.append({ soon: "Soon", done: "Done", next: "Start here", todo: "Not yet" }[state]);
     if (state !== "done" && p.of > 1 && p.at) mark.append(` · ${p.at} of ${p.of}`);
-    if (a instanceof HTMLAnchorElement) { a.href = t.href(f); a.addEventListener("click", opening(t.opens)); }
+    if (a instanceof HTMLAnchorElement) { a.href = t.href(f); if (t.opens) a.addEventListener("click", opening(t.opens)); }
     li.append(a);
     return li;
   }));

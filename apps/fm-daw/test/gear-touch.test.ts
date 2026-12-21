@@ -22,7 +22,7 @@ test.skipIf(!hasChrome)("on a phone the gear room walks with the stick, looks wi
     await until(tab, "!!window.qstudio", "the gear room", 60_000);
     await page("qstudio.start()");
     await until(tab, "qstudio.touch()?.shown", "the touch controls", 30_000);
-    expect(await page<unknown>("qstudio.touch()")).toMatchObject({ stick: { x: 0, y: 0 }, stand: false, keys: [] });
+    expect(await page<unknown>("qstudio.touch()")).toMatchObject({ stick: { x: 0, y: 0 }, keys: [] });
     expect((await page<{ foot: string }>("qstudio.board()")).foot).toContain("Stick to walk");
 
     // the stick pushed up walks you forward

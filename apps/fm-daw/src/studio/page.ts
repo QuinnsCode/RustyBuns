@@ -877,7 +877,7 @@ function renderEdit() {
     <h2>Seats</h2>
     <div class="row"><label>Kind<select id="sk">${KINDS.map((k) => `<option>${k}</option>`).join("")}</select></label><button type="button" id="add-spot">Add seat</button>
       ${picked ? `<button type="button" id="del-spot">Take out ${esc(picked)}</button>` : ""}</div>
-    <p class="hint">Build with Add piece over the view: move, draw walls on the grid, knock doorways through, put up booths, place seats from the catalog, turn and remove them. Right-drag (or the arrows) turns the 3D view, the wheel zooms.</p>`;
+    <p class="hint">Add piece over the view is the shop: walls, doorways, booths, instruments, furniture and speakers. Move, Turn and Remove stand beside it. Right-drag (or the arrows) turns the 3D view, the wheel zooms.</p>`;
   const q = <T extends Element>(sel: string) => [...$("edit").querySelectorAll<T>(sel)];
   for (const i of q<HTMLInputElement>("[data-size]")) i.addEventListener("change", () => {
     const v = (k: string) => Number(q<HTMLInputElement>(`[data-size="${k}"]`)[0].value);
