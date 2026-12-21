@@ -15,7 +15,8 @@ import { deckHeight, inStage, stagesOf, thingBox, wallPieces, type Prop, type Si
 import { stageModel } from "./stage-model.ts";
 import type { Crowd, Guide } from "./stage-build.ts";
 import { prop } from "./props.ts";
-import { bankMounds, paStack } from "./open-air.ts";
+import { bankMounds, boothMonitor, clubStack, paStack, subBlock } from "./open-air.ts";
+import { doneAt, inTurn, OUT_S, pose, type Piece } from "./build-in.ts";
 import { firePit } from "@rustybuns/models/fire";
 import { doorways } from "./doors.ts";
 import { placedModel } from "./model-files.ts";
@@ -23,7 +24,7 @@ import type { ModelFile } from "@rustybuns/models/glb";
 /** The doors' vision panels in the builder: one material for every build. */
 const DOOR_GLASS = new THREE.MeshPhysicalMaterial({ color: "#bcd6e6", roughness: 0.05, transparent: true, opacity: 0.35 });
 import { van } from "@rustybuns/models/van";
-import { rigStacks, roomRig } from "./pa-room.ts";
+import { paSpeakers, rigStacks, roomRig } from "./pa-room.ts";
 import { cotton, drape, rugs, tapestry } from "./tapestry.ts";
 import { wallMaterial, type Material } from "./sound.ts";
 import { VenueSplat } from "./venue-splat.ts";
@@ -97,6 +98,9 @@ export function spotModel(s: Spot, bass?: StudioDef["bass"], keys?: StudioDef["k
   return g;
 }
 
+/** Where the camera is: round the room and up (radians), how far out, and what it looks at. */
+interface Shot { dist: number; target: THREE.Vector3; yaw: number; pitch: number }
+
 export class BuildView {
   readonly renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
@@ -128,7 +132,8 @@ export class BuildView {
   /** The captured venue round the room, when it has one (venue-splat.ts). */
   readonly venue: VenueSplat;
 
-  constructor(readonly canvas: HTMLCanvasElement) {
+  /** `model`: the room to look at, not to edit (build-mode.ts): lit brighter, and none of the builder's own marks. */
+  constructor(readonly canvas: HTMLCanvasElement, private readonly model = false) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
     this.renderer.setPixelRatio(Math.min(2, devicePixelRatio));
     this.renderer.shadowMap.enabled = true;
@@ -140,6 +145,7 @@ export class BuildView {
     sun.position.set(6, 14, 8); sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
     Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 40 });
+    if (model) { this.sky.intensity = 4.2; sun.intensity = 4; }
     this.scene.add(sun, this.root, this.preview, this.matrix, this.lines);
     this.venue = new VenueSplat(this.scene, this.renderer);
     new ResizeObserver(() => this.resize()).observe(canvas);
@@ -154,6 +160,131 @@ export class BuildView {
     this.room = room; this.picked = picked; this.walls = walls; this.heatMap = heat;
     if (fresh) this.fit();
     this.build();
+  }
+
+  // ---- the room put together in front of you (the room card's build mode, build-mode.ts)
+  /** What is on its way: the old room or stacks going, the new one's pieces coming, and the camera gliding to its view. */
+  private going: { what: "room" | "stacks"; pieces: Piece[]; from: number } | null = null;
+  private coming: { pieces: Piece[]; from: number } | null = null;
+  private glide: { was: Shot; to: Shot; from: number } | null = null;
+  private next: StudioDef | null = null;
+  private playing = false;
+  /** Whether anything is still on its way in or out. */
+  get busy() { return !!(this.going || this.coming || this.glide || this.next); }
+
+  /**
+   * Swap `room` in: the whole room folds down and the new one is built up off the floor, or only its speakers lift out
+   * and the new ones stack up box by box. A pick made while the last one is still arriving takes its place. `still`
+   * (reduced motion) shows it as built.
+   */
+  swap(room: StudioDef, what: "room" | "stacks", still = false) {
+    if (still) { this.going = null; this.next = room; this.arrive(what, 0); if (this.coming) pose(this.coming.pieces, Infinity); this.coming = this.glide = null; this.face(what); return; }
+    this.next = room;
+    // already folding away: whatever was picked last is what comes up
+    if (this.going) { if (what === "room") this.going.what = "room"; return; }
+    const from = performance.now();
+    if (!this.room) { this.arrive(what, from); return this.play(); }
+    if (this.coming) { pose(this.coming.pieces, Infinity); this.coming = null; }
+    const out = what === "room" ? [this.root] : this.stackPieces();
+    this.going = { what, from, pieces: out.map((o) => ({ o, how: what === "room" ? "grow" : "drop", at: 0, took: 1, y: o.position.y })) };
+    this.play();
+  }
+
+  /** Fly the camera to the whole room, or in on its speakers; a swap on its way takes it there itself. */
+  look(what: "room" | "stacks", still = false) {
+    if (this.busy && this.next) { if (this.going && what === "room") this.going.what = "room"; return; }
+    const was = this.shot();
+    this.face(what);
+    if (!still) { this.flyFrom(was, performance.now()); this.play(); }
+  }
+  private shot = (): Shot => ({ dist: this.dist, target: this.target.clone(), yaw: this.yaw, pitch: this.pitch });
+  private aim(s: Shot) { this.dist = s.dist; this.target.copy(s.target); this.yaw = s.yaw; this.pitch = s.pitch; }
+  /** The camera, set where it's going, flown there from where it `was`. */
+  private flyFrom(was: Shot, now: number) { this.glide = { was, to: this.shot(), from: now }; this.aim(was); }
+
+  /** What the camera was last sent to, so a resize on the way there still ends on it. */
+  private on: "room" | "stacks" = "room";
+  /** The camera on the whole room from above, or low in front of its speakers, as near as holds all of it. */
+  private face(what: "room" | "stacks") {
+    const room = this.room;
+    this.on = what;
+    if (!room) return;
+    this.glide = null;
+    this.fit();
+    const box = new THREE.Box3();
+    if (what === "stacks") for (const o of this.stackPieces()) box.expandByObject(o);
+    const near = !box.isEmpty();
+    // out of doors there are no walls to hold: just the ground and what stands on it
+    if (!near) box.set(new THREE.Vector3(-room.size.w / 2, 0, -room.size.d / 2), new THREE.Vector3(room.size.w / 2, room.outdoor ? 2 : room.size.h * 0.8, room.size.d / 2));
+    [this.yaw, this.pitch] = near ? [0.42, 0.36] : [Math.PI / 5, 0.72];
+    box.getCenter(this.target);
+    // how far back each corner needs the camera to stay inside the view, with a little round it
+    const c = Math.cos(this.pitch), back = new THREE.Vector3(Math.sin(this.yaw) * c, Math.sin(this.pitch), Math.cos(this.yaw) * c);
+    const right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw)), up = back.clone().cross(right), v = new THREE.Vector3();
+    const tall = Math.tan(THREE.MathUtils.degToRad(this.persp.fov / 2)) * 0.88, wide = tall * this.persp.aspect;
+    let far = 0;
+    for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) {
+      v.set(x, y, z).sub(this.target);
+      far = Math.max(far, v.dot(back) + Math.max(Math.abs(v.dot(right)) / wide, Math.abs(v.dot(up)) / tall));
+    }
+    this.dist = far / this.standBack();
+    this.placeCamera(); this.draw();
+  }
+
+  /** The room's speakers: each stack, then the subs and the DJ's monitors that go with the rig. */
+  private stackPieces() { return this.root.children.filter((o) => { const hit: Hit = o.userData.hit ?? null; return o.userData.rig === true || (!!hit && "stack" in hit); }); }
+
+  /** Build `next` and set its pieces going from where they start. */
+  private arrive(what: "room" | "stacks", now: number) {
+    const room = this.next, was = this.room ? this.shot() : null;
+    if (!room) return;
+    this.next = null;
+    this.room = room; this.picked = undefined;
+    // the camera first for a room, so its walls are cut for the view it flies to; the speakers have to stand to be framed
+    if (what === "room") this.face(what);
+    this.build();
+    if (what === "stacks") this.face(what);
+    if (was) this.flyFrom(was, now);
+    const rig = this.stackPieces(), rigs = new Set<THREE.Object3D>(rig), rest = this.root.children.filter((o) => !rigs.has(o));
+    // box by box: a placed stack is a holder round a group of its boxes
+    const boxes = rig.flatMap((o) => (o.userData.rig ? o : o.children[0] ?? o).children);
+    const pieces: Piece[] = [];
+    if (what === "room") {
+      const floor = rest.filter((o) => o.userData.ground), things = rest.filter((o) => { const hit: Hit = o.userData.hit ?? null; return o.userData.thing || (!!hit && !("side" in hit || "wall" in hit || "floor" in hit)); });
+      const done = new Set<THREE.Object3D>([...floor, ...things]);
+      pieces.push(...inTurn(floor, "spread", 0, 0, 0.4), ...inTurn(rest.filter((o) => !done.has(o)), "grow", 0.2, 0.4, 0.45), ...inTurn(things, "drop", 0.5, 0.8, 0.4));
+    }
+    pieces.push(...inTurn(boxes, "drop", what === "room" ? 1.2 : 0, 0.9, 0.35));
+    pose(pieces, 0);
+    this.coming = { pieces, from: now };
+  }
+
+  /** Every frame until all of it is in place. */
+  private play() {
+    if (this.playing) return;
+    this.playing = true;
+    const step = (now: number) => {
+      if (this.going) {
+        const k = Math.min(1, (now - this.going.from) / 1000 / OUT_S);
+        if (k < 1) pose(this.going.pieces, 1 - k);
+        else { const { what } = this.going; this.going = null; this.arrive(what, now); }
+      }
+      if (this.coming) {
+        const t = (now - this.coming.from) / 1000;
+        pose(this.coming.pieces, t);
+        if (t >= doneAt(this.coming.pieces)) this.coming = null;
+      }
+      if (this.glide) {
+        const { was, to, from } = this.glide, k = Math.min(1, (now - from) / 700), e = k * k * (3 - 2 * k);
+        const mix = (a: number, b: number) => a + (b - a) * e;
+        this.aim({ dist: mix(was.dist, to.dist), target: was.target.clone().lerp(to.target, e), yaw: mix(was.yaw, to.yaw), pitch: mix(was.pitch, to.pitch) });
+        this.placeCamera();
+        if (k >= 1) this.glide = null;
+      }
+      this.renderer.render(this.scene, this.camera);
+      if (this.busy) requestAnimationFrame(step); else this.playing = false;
+    };
+    requestAnimationFrame(step);
   }
 
   /** The whole arena in view, from its middle. */
@@ -237,6 +368,8 @@ export class BuildView {
     // free what the last build made (the shared surfaces stay: look.ts caches them)
     this.root.traverse((o) => { if ((o as THREE.Mesh).isMesh || (o as THREE.LineSegments).isLineSegments) (o as THREE.Mesh).geometry.dispose(); });
     this.root.clear(); this.pickables = []; this.keyed.clear();
+    // a build while pieces were still arriving (a turn, a resize) stands them all in place
+    this.root.scale.set(1, 1, 1); this.root.position.y = 0; this.coming = null;
     // the venue loads once per file; Spark sorts its points over the next frames, so draw a few once it is in
     void this.venue.show(room.venue).then(() => { for (let i = 0; i < 30; i++) setTimeout(() => this.draw(), i * 50); });
     this.placeCamera();
@@ -250,6 +383,7 @@ export class BuildView {
     // the floor, in metres so its grain is its real size, and the grid over it
     const floor = new THREE.Mesh(metreUV(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2)), surface(room.materials?.floor ?? "floorboards", room.colors.floor));
     floor.receiveShadow = true;
+    floor.userData.ground = true;
     add(floor, undefined, { floor: true });
     const lines: number[] = [];
     // past 60 m a half metre grid is a grey wash: lines every 5 m (things still snap to 0.5 m)
@@ -257,6 +391,7 @@ export class BuildView {
     for (let x = -Math.floor(w / 2 / step) * step; x <= w / 2 + 1e-6; x += step) lines.push(x, 0.003, -d / 2, x, 0.003, d / 2);
     for (let z = -Math.floor(d / 2 / step) * step; z <= d / 2 + 1e-6; z += step) lines.push(-w / 2, 0.003, z, w / 2, 0.003, z);
     const grid = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(lines, 3)), new THREE.LineBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.13, depthWrite: false }));
+    grid.userData.ground = true;
     this.root.add(grid);
     // the outside walls: a wall between you and the room is cut down to a skirting (in cutaway)
     const cam = this.camera.position, T = 0.14;
@@ -264,6 +399,8 @@ export class BuildView {
     // the stacks you placed, indoors or out (pa-room.ts rigStacks)
     const rig = roomRig(room);
     for (const [i, st] of rigStacks(room).entries()) add(new THREE.Group().add(paStack(st, undefined, rig.stack)), `stack:${i}`, { stack: i });
+    // decks indoors with no stacks placed play a club's pair, as the room draws them
+    if (!room.outdoor && !room.pa?.stacks.length) for (const sp of paSpeakers(room)) { const o = clubStack(sp.at, sp.yaw); o.userData.rig = true; add(o); }
     // the coverage map laid on the floor, just over the grid
     this.heatTex?.dispose(); this.heatTex = null;
     if (this.heatMap) {
@@ -276,8 +413,11 @@ export class BuildView {
       this.root.add(bankMounds(room.outdoor.banks ?? []));
       this.root.add(rugs(room.outdoor));
       // the fire pit and the parked vans, as the room stands them
-      if (room.outdoor.fire) { const f = firePit(room.outdoor.seed + 5).group; f.position.set(room.outdoor.fire.at[0], 0, room.outdoor.fire.at[1]); this.root.add(f); }
-      (room.outdoor.vans ?? []).forEach((v, i) => { const m = van(room.outdoor!.seed + 31 * i, { awning: v.awning }); m.position.set(v.at[0], 0, v.at[1]); m.rotation.y = v.yaw; this.root.add(m); });
+      if (room.outdoor.fire) { const f = firePit(room.outdoor.seed + 5).group; f.position.set(room.outdoor.fire.at[0], 0, room.outdoor.fire.at[1]); f.userData.thing = true; this.root.add(f); }
+      (room.outdoor.vans ?? []).forEach((v, i) => { const m = van(room.outdoor!.seed + 31 * i, { awning: v.awning }); m.position.set(v.at[0], 0, v.at[1]); m.rotation.y = v.yaw; m.userData.thing = true; this.root.add(m); });
+      // the sub block and the DJ's monitors, which come with the rig
+      const { subs, monitors = [] } = room.outdoor;
+      for (const o of [...(subs ? [subBlock(subs.at, subs.yaw, subs.wide, subs.high, rig.sub)] : []), ...monitors.map((m) => boothMonitor(m.at, m.yaw))]) { o.userData.rig = true; add(o); }
     }
     for (const [side, x, z, sw, sd] of room.outdoor || room.venue ? [] : sides) {
       const toward = side === "front" ? cam.z > d / 2 : side === "back" ? cam.z < -d / 2 : side === "left" ? cam.x < -w / 2 : cam.x > w / 2;
@@ -318,7 +458,7 @@ export class BuildView {
     const fp = footprint(room), shape = new THREE.Shape(fp.map(([x, z]) => new THREE.Vector2(x, -z)));
     const pad = new THREE.Mesh(new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: "#c98a3a", transparent: true, opacity: 0.28, depthWrite: false }));
     pad.position.y = 0.006;
-    const gearG = new THREE.Group(); gearG.add(pad);
+    const gearG = new THREE.Group(); if (!this.model) gearG.add(pad);
     const [a, b] = [fp[0]!, fp[1]!], rack = new THREE.Mesh(new THREE.BoxGeometry(Math.hypot(b[0] - a[0], b[1] - a[1]), 1.6, 0.5), surface("tolex", "#1a1a1a"));
     rack.position.set((a[0] + b[0]) / 2, 0.8, (a[1] + b[1]) / 2); rack.rotation.y = -Math.atan2(b[1] - a[1], b[0] - a[0]);
     gearG.add(rack);
@@ -327,7 +467,7 @@ export class BuildView {
     // the way in: a chevron on the floor
     const [dx, dz] = room.door.at, chev = new THREE.Mesh(new THREE.RingGeometry(0.22, 0.3, 3, 1, -Math.PI / 6, Math.PI * 2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: MAIN }));
     chev.position.set(dx, 0.01, dz); chev.rotation.y = room.door.yaw;
-    const doorG = new THREE.Group(); doorG.add(chev); if (!this.iso) add(doorG, "door", { door: true });
+    const doorG = new THREE.Group(); doorG.add(chev); if (!this.iso && !this.model) add(doorG, "door", { door: true });
     if (room.stage) add(stageModel(room.stage, this.iso), "stage", { stage: true });
     (room.stages ?? []).forEach((st, i) => add(stageModel(st, this.iso), `stage:${i + 1}`)); // the other stages (#6622): seen, not yet picked up here
     // models brought in from files (model-files.ts): a box their size until the file is read
@@ -344,7 +484,7 @@ export class BuildView {
       model.position.set(b.cx, up, b.cz); model.rotation.y = b.turn;
       g.add(model);
       const seat = new THREE.Mesh(new THREE.CircleGeometry(0.2, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: s.id === this.picked ? MAIN : new THREE.Color("#c9ccd2"), transparent: true, opacity: 0.7 }));
-      seat.position.set(s.at[0], 0.008, s.at[1]); if (!this.iso) g.add(seat);
+      seat.position.set(s.at[0], 0.008, s.at[1]); if (!this.iso && !this.model) g.add(seat);
       if (s.id === this.picked) {
         const r = Math.hypot(b.hw, b.hd) + 0.12, ring = new THREE.Mesh(new THREE.RingGeometry(r, r + 0.05, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: MAIN }));
         ring.position.set(b.cx, 0.01, b.cz); g.add(ring);
@@ -356,14 +496,15 @@ export class BuildView {
     this.draw();
   }
 
+  /** How much further back a tall, narrow view (a phone) stands, so the whole room still fits across it. */
+  private standBack = () => Math.max(1, 1 / this.persp.aspect) ** 0.8;
   private placeCamera() {
-    // a tall, narrow view (a phone) stands further back, so the whole room still fits across it
     const aspect = this.persp.aspect;
     if (this.iso) {
       Object.assign(this.ortho, { left: -this.dist * aspect, right: this.dist * aspect, top: this.dist, bottom: -this.dist });
       this.ortho.updateProjectionMatrix();
     }
-    const c = Math.cos(this.pitch), r = this.iso ? 600 : this.dist * Math.max(1, 1 / aspect) ** 0.8;
+    const c = Math.cos(this.pitch), r = this.iso ? 600 : this.dist * this.standBack();
     const o = this.target;
     this.camera.position.set(o.x + Math.sin(this.yaw) * c * r, Math.sin(this.pitch) * r, o.z + Math.cos(this.yaw) * c * r);
     this.camera.lookAt(o);
@@ -384,6 +525,7 @@ export class BuildView {
   }
 
   orbit(dyaw: number, dpitch = 0, k = 1) {
+    if (this.glide) { this.aim(this.glide.to); this.glide = null; }
     this.yaw += dyaw; this.pitch = Math.min(1.45, Math.max(0.35, this.pitch + dpitch));
     const room = this.room, far = room ? Math.max(room.size.w, room.size.d) * 2.5 + 6 : 40;
     this.dist = Math.min(far, Math.max(3, this.dist * k));
@@ -493,6 +635,7 @@ export class BuildView {
     if (!r.width || !r.height) return;
     this.renderer.setSize(r.width, r.height, false);
     this.persp.aspect = r.width / r.height; this.persp.updateProjectionMatrix();
+    if (this.model) this.face(this.on);
     if (this.room) this.build(); else this.draw();
   }
 
