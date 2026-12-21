@@ -72,8 +72,13 @@ export function clouds(max: number, seed: number, color = 0xf2f7fa) {
       .replace("#include <color_fragment>", `#include <color_fragment>
 float puff = tFbm( vec3( vUvc * 1.3, vLook.y ), 1.5, 0.0 ), edge = 1.0 - smoothstep( 0.15, 1.0, length( vUvc ) + ( puff - 0.5 ) * 1.1 );
 diffuseColor.rgb *= 0.72 + 0.5 * puff + 0.1 * vUvc.y; diffuseColor.a = edge * vLook.x * ( 0.55 + 0.8 * puff ) * smoothstep( -0.05, 0.55, vOver ); if ( vLook.z > 0.5 ) { // water: strings and drops with sky between them, thinning toward the rim
-  float torn = 0.55 * tFbm( vec3( vUvc.x * 2.6, vUvc.y * 1.3, vLook.y ), 1.2, 0.0 ) + 0.45 * tNoise( vec3( vUvc.x * 9.0, vUvc.y * 5.0, vLook.y ) ), body = 1.0 - length( vUvc );
-  diffuseColor.rgb = vec3( 0.93, 0.97, 1.0 ) * ( 0.75 + 0.45 * torn ); diffuseColor.a = smoothstep( 0.0, 0.16, torn - 0.64 + 0.5 * body ) * smoothstep( 0.0, 0.15, body ) * min( vLook.x * 1.25, 1.0 ) * smoothstep( 0.3, 0.75, vOver ); }
+  // streaks that hang from where they were thrown, beads between them, a denser white heart and a rim you see the sea through
+  vec2 fall = vec2( vUvc.x * 7.0 + 1.6 * tNoise( vec3( vUvc * 2.0, vLook.y ) ), vUvc.y * 1.9 );
+  float lump = tFbm( vec3( vUvc * 1.7, vLook.y ), 1.2, 0.0 ), streak = tFbm( vec3( fall, vLook.y + 3.0 ), 1.0, 0.0 ), bead = tNoise( vec3( vUvc * vec2( 13.0, 7.0 ), vLook.y ) ), body = 1.0 - length( vUvc * vec2( 1.15, 1.0 ) );
+  float mass = 0.4 * lump + 0.55 * streak + 0.1 * bead + 0.66 * body - 0.6, thick = smoothstep( 0.0, 0.42, mass );
+  float lit = clamp( 0.5 + 0.55 * vUvc.y + 1.1 * ( lump - 0.5 ) + 0.5 * ( streak - 0.5 ), 0.0, 1.0 );
+  diffuseColor.rgb = mix( vec3( 0.66, 0.76, 0.8 ), vec3( 1.0, 1.0, 0.99 ), lit * ( 0.45 + 0.55 * thick ) );
+  diffuseColor.a = ( 0.92 * thick + 0.4 * smoothstep( 0.0, 0.05, mass ) * smoothstep( 0.5, 0.75, bead ) ) * smoothstep( 0.0, 0.2, body ) * min( vLook.x * 1.2, 1.0 ) * smoothstep( 0.3, 0.75, vOver ); }
 if ( diffuseColor.a < 0.008 ) discard;
 #ifdef USE_LOGARITHMIC_DEPTH_BUFFER
 // a lumpy ball of a depth, not a flat card's: what it meets goes into it raggedly instead of being sliced
@@ -81,7 +86,7 @@ gl_FragDepth = log2( max( vFragDepth - vWide * ( 0.5 * ( 1.0 - dot( vUvc, vUvc )
 #endif`)
       // Thrown water is brighter than the haze behind it whatever the hour: fogged like a hill, it read as smoke.
       .replace("#include <fog_fragment>", `#ifdef USE_FOG
-if ( vLook.z > 0.5 ) gl_FragColor.rgb = max( gl_FragColor.rgb, fogColor * 1.15 ) * ( 0.95 + 0.4 * diffuseColor.r );
+if ( vLook.z > 0.5 ) gl_FragColor.rgb = max( gl_FragColor.rgb, fogColor * ( 0.5 + 0.8 * diffuseColor.r ) );
 else {
 #include <fog_fragment>
 }
