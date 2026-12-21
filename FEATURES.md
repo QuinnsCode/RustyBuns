@@ -1865,13 +1865,25 @@ Each society is a file, `content/society-<id>.json`, with its name, what it want
 
 ### A studio's room card has tabs, and a look around before you walk in
 
-A room's link opens on one card at the top left, so you see the room beside it. Its name is on top, then three tabs: Room (whose it is and who's here), People (copy the link, invite friends) and Setup (who can come in, the studio, the speakers), which only the room's owner sees. Turn the tabs with a press, a drag, the wheel or a gamepad's bumpers. Enter, Look around and Leave stay under every tab. Look around puts the card away and takes the camera once round the room.
+A room's link opens on one card at the top left, so you see the room beside it. Its name is on top, then three tabs: Room (whose it is and who's here), People (copy the link, invite friends) and Setup (who can come in, and Build the room), which only the room's owner sees. Turn the tabs with a press, a drag, the wheel or a gamepad's bumpers. Enter, Look around and Leave stay under every tab. Look around puts the card away and takes the camera once round the room.
 
 <details><summary>More</summary>
 
 - `apps/fm-daw/src/studio/card-tabs.ts` is the tabs, `settings.ts` the Setup tab, `sweepOf` and `sweepPose` in `jam.ts` the camera's lap. It stays off the walls in every studio (`test/sweep.test.ts`).
 - Room setup in the pause menu opens the card on Setup, and Room and invites opens it on People.
 - On a phone held sideways, Enter, Look around and Leave stand beside the tabs.
+
+</details>
+
+### Build your room and watch it go up
+
+On a room's Setup tab, the owner presses Build the room, and a model of the room fills the screen. Pick a place: the old room folds down, the new floor spreads out, its walls rise and its gear drops in. Lock it in, and the camera goes to the speakers, which stack up box by box as you pick a rig and what the tops sit on. Build it moves everyone in the room at once. Close it before that and nothing changes.
+
+<details><summary>More</summary>
+
+- `apps/fm-daw/src/studio/build-mode.ts` is the steps, `build-in.ts` the order the pieces arrive in, and `swap` in `build-view.ts` (the Stage Builder's own view) draws it.
+- A room indoors has its own speakers, so Place is its only step.
+- Drag the model to turn it. Arrow keys or a gamepad's bumpers turn the cards. With reduced motion on, a pick shows the room already built.
 
 </details>
 
@@ -1977,6 +1989,17 @@ The next tab, **News**, has Qollab Studio news and your feed: every app, back to
 
 </details>
 
+### Ask for help in a studio room: type a word, or pick one of two rows
+
+In a studio room, press `?` or the keyboard icon in the logo menu. You get a box to type a word in ("walk", "guitar", "speaker") and two rows: **Move around** and **Place sound equipment**. Each row opens on a little more: the first keys, then the rest; Add and the first lessons, then the harder ones. **Show everything** lists it all at once.
+
+<details><summary>More</summary>
+
+- Sat at an instrument, **Your keys now** comes first. **Lessons** in the pause menu opens straight on Place sound equipment.
+- The levels and the search are `apps/fm-daw/src/studio/help-tree.ts` (pure), over the keys in `actions.ts`, the lessons in `lessons.ts` and the gear names in `addables.ts`. A new lesson picks its level there (`SHELF`) or the types fail. `qjam.help()` reads the card; `test/help-journey.test.ts` walks it.
+
+</details>
+
 ### Add anything to a studio room, as 3D gear or as its app on a screen
 
 In a studio room, press the logo, then **Add**, or type "add" in Cmd+K. The panel lists everything you can put in the room: a drum machine, sampler, keys, bass synth, drum kit, decks, speaker stack, guitar amp and pedals, synth wall, mixing desk, monitors, mic, cameras and lights, screens for QDAW, Q Amps, QDJs and the Event Planner, and a video screen or wall. Press the thing (or **3D** or **App** when it comes both ways) and it stands on the floor in front of you, facing you. A screen opens that app's full page when you click or tap it. Everyone in the room sees what you add, and it stays with the room. Take something away with its bin under **In this room**. Everything is open to everyone for now.
@@ -2064,15 +2087,27 @@ In the room builder (`/rooms.html`), the **What it sounds like** panel now shows
 
 </details>
 
+### One rule for every Qollab Studio menu: the app is top left, you are top right
+
+On every Qollab Studio page the logo at the top left opens that app's menu. It never takes you away by itself. The menu lists every app under the same headings as the Green Room (Learn, 3D Sandbox, Make Music, Circuit Sandbox), then the two remotes, with the one you are in ringed in gold, and has the Green Room (home) and Search along the bottom. In a studio room, a first tab holds the room's own tools. Your name at the top right opens your own settings: sound, sound card, controls, look and character. If the window is short, the middle of the menu scrolls and the tabs and bottom row stay in place.
+
+<details><summary>More</summary>
+
+- The lobby's menu has no scope, sound or settings icons now. In a room, the scope opens from Cmd+K, the sound card is in You > Sound, and changing the keys is in You > Controls.
+- The room pill that listed the other pages is gone. Its list is the Apps tab (`apps/fm-daw/src/menu-apps.ts`), the same on every page, and each link still carries the room you came from. The headings and what is under them come from `src/green-room-layout.ts`, so the menu and the Green Room can't differ.
+- A page adds its own tools with `shell.menu.section(title)`; the first tab shows once there is one. `test/lobby-journey.test.ts` opens the menu at a phone's and a laptop's size.
+
+</details>
+
 ### The studio room shows one thing at a time; the logo holds the menus
 
-In the studio room, walking around shows only the Qollab logo at the top left, the faces of who is here and your You chip at the top right, and one prompt at the bottom ("E or click: sit at the bass synth"). Press the logo to open one panel with everything else: this room's tools first (Add, Sources, Mixer, Decks, Mic, Guitar), then Keep that and Record, then the apps as candy bars under Open an app (each one leaves the room for its own page), the room switch, the Green Room and search, then Sound, Settings and Keys. Esc or a click on the room closes it. Sit at an instrument and a small dock comes up at the bottom with the instrument's name, your mic and guitar, the instrument's own button and Keep that / Record. Stand up and it goes.
+In the studio room, walking around shows only the Qollab logo at the top left, the faces of who is here and your You chip at the top right, and one prompt at the bottom ("E or click: sit at the bass synth"). Press the logo to open one panel with everything else, in two tabs. **Studio** has this room's tools (Add, Sources, Mixer, Decks, Mic, Guitar), then Keep that and Record. **Apps** has every app under its heading, and the remotes. The Green Room, Search and Keys stay along the bottom. Esc or a click on the room closes it. Sit at an instrument and a small dock comes up at the bottom with the instrument's name, your mic and guitar, the instrument's own button and Keep that / Record. Stand up and it goes.
 
 <details><summary>More</summary>
 
 - The room clock is hidden until the last 15 minutes, then shows at the top in clay. The key hints show on your first visit only; after that they are behind `?`. A status line fades 4 seconds after it changes. The account is in You > Character, sign-out too, so your name shows once.
 - The candy bar is one shared card (`apps/fm-daw/src/candy-bar.ts`): the app's name, its rune and three dots in its colour, what it does, a mini picture, and a graphite to clay or pine teal wipe that slides on hover.
-- The logo menu is `mountShell({ menu })` in `src/shell.ts`; other pages keep their bar. `src/studio/curate.ts` moves the room's own buttons into the menu and the dock. `qjam.screen()` reads it; `test/studio-screen.test.ts` walks, opens the menu, sits and stands at a phone's, a tablet's and a laptop's size.
+- The logo menu is in `src/shell.ts`; `mountShell({ menu })` also folds the page's search, tools and sound into it. `src/studio/curate.ts` moves the room's own buttons into the menu and the dock. `qjam.screen()` reads it; `test/studio-screen.test.ts` walks, opens the menu, sits and stands at a phone's, a tablet's and a laptop's size.
 
 </details>
 

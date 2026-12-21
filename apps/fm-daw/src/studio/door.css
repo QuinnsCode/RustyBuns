@@ -127,10 +127,7 @@
 
 /* the Setup tab (settings.ts), the owner's; You's lists (#qs-you-panel) share its rows and chips */
 #settings h4 { margin: 0; font: 600 18px var(--qs-head), sans-serif; }
-#settings h5 { margin: 4px 0 0; font: 400 13px var(--qs-body), sans-serif; color: var(--dim); }
 #settings .set-col { width: 100%; }
-#settings .set-row { white-space: normal; }
-#settings .set-row b { font-size: 17px; }
 :is(#settings, #qs-you-panel) .set-col { display: flex; flex-direction: column; gap: 8px; min-height: 0; min-width: 0; }
 :is(#settings, #qs-you-panel) .set-col[hidden] { display: none; }
 :is(#settings, #qs-you-panel) .set-list { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; padding-right: 4px; overscroll-behavior: contain; }
@@ -140,8 +137,6 @@
 :is(#settings, #qs-you-panel) .set-row small { font-size: 13px; color: var(--dim); }
 :is(#settings, #qs-you-panel) .set-row[aria-pressed="true"] { background: color-mix(in srgb, var(--qs-main) 16%, transparent); border-color: var(--hot); }
 :is(#settings, #qs-you-panel) .set-row:hover, :is(#settings, #qs-you-panel) .set-row:focus-visible { border-color: rgba(var(--tint), 0.3); outline: none; }
-#settings .set-list > .home-cell { flex: none; }
-#settings .home-cell > .set-row { flex: 1; width: auto; }
 :is(#settings, #qs-you-panel) .set-row[aria-pressed="true"]:hover, :is(#settings, #qs-you-panel) .set-row[aria-pressed="true"]:focus-visible { border-color: var(--hot); box-shadow: 0 0 0 2px rgba(var(--tint), 0.5); }
 :is(#settings, #qs-you-panel) .set-chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
 :is(#settings, #qs-you-panel) .set-chip { height: 44px; padding: 0 16px; border-radius: 12px; cursor: pointer; font: 500 15px var(--qs-body), sans-serif; color: var(--ink); background: rgba(var(--tint), 0.05); border: 1px solid rgba(var(--tint), 0.14); white-space: nowrap; }
@@ -190,6 +185,11 @@
 #menu .entry-code[hidden] { display: none; }
 #menu .entry-code label { color: var(--soft); font-size: 15px; }
 #menu .entry-code input { flex: 1 1 220px; max-width: 360px; height: 48px; font: 400 17px var(--qs-body), sans-serif; border-radius: 12px; padding: 0 14px; }
+#settings .set-now { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+#settings .set-now p { flex: 1 1 160px; min-width: 0; margin: 0; display: flex; flex-direction: column; gap: 2px; }
+#settings .set-now b { font: 600 20px var(--qs-head), sans-serif; }
+#settings .set-now small { font-size: 14px; color: var(--dim); }
+#settings .set-build { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
 #settings .set-code { display: flex; flex-wrap: wrap; gap: 8px; }
 #settings .set-code[hidden] { display: none; }
 #settings .set-code input { flex: 1 1 220px; max-width: 360px; height: 44px; box-sizing: border-box; padding: 0 14px; border-radius: 12px; background: var(--well); color: var(--ink); border: 1px solid var(--line); font: 400 15px var(--qs-body), sans-serif; }

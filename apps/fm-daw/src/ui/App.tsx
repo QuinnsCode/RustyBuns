@@ -184,10 +184,10 @@ const editView = (v: string | null): EditView => (v === "steps" ? "quantize" : E
 
 export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
   // the desk's palette first (a second mountPalette, the shell's, answers with it), then the shared bar (shell.ts),
-  // once: index.html docks the room menu in its name slot and the scope in its tools
+  // once: index.html docks the scope in its tools
   const [shell] = useState(() => {
     mountPalette({ placeholder: PALETTE_WORDS, foot: "Every command here is a WebMCP tool an agent in the browser can call too." });
-    return mountShell({ slim: true, search: PALETTE_WORDS });
+    return mountShell({ name: "QDAW", slim: true, search: PALETTE_WORDS });
   });
   // the transport sits in the bar while it fits there, else in a row under it (a phone, a long account name)
   const transportEl = useRef<HTMLDivElement>(null);
@@ -1395,7 +1395,7 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
 
   return (
     <div className="app">
-      {/* the shared bar (shell.ts): the page's name and the transport in its name slot (beside the room menu, way.ts),
+      {/* the shared bar (shell.ts): the page's name and the transport in its name slot (beside the logo menu),
           under it on a phone; Master, the meter and All off in its sound slot */}
       {createPortal(
         <div className="page-name">

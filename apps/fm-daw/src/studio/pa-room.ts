@@ -11,7 +11,7 @@
 // out here and moved at body rate (jam.ts BODY_HZ), not every frame, with short glides so nothing clicks.
 // `hearSpeaker` and `paSpeakers` are pure, for the test; `PaRoom` is the Web Audio graph.
 import { clamp } from "@rustybuns/util";
-import { airAbsorption, levelAt, MILD_FIELD, screenPath, gear, isTop, rowsSize, source, speedOfSound, stackRows, stackSources, system, systemSound, type Field, type RigPlan, type Source, type StackPlace, type System } from "@rustybuns/gear";
+import { airAbsorption, levelAt, MILD_FIELD, screenPath, gear, isTop, rowsSize, source, speedOfSound, stackRows, stackSources, system, systemSound, type Field, type RigPlan, type Source, type StackPlace, type System, type SystemId, type TopsOn } from "@rustybuns/gear";
 import { BODY_HZ } from "./jam.ts";
 import { roomLand, stagesOf, thingBox, type Outdoor, type RoomPa, type StudioDef } from "./room.ts";
 import { AIR, impulse } from "./sound.ts";
@@ -68,6 +68,13 @@ export function stagePa(def: StudioDef, i: number): StudioDef {
 /** Each stage's PA (stagePa), the main one first: one for a room with one stage or none. */
 export const stagePas = (def: StudioDef): StudioDef[] => stagesOf(def).length > 1 ? stagesOf(def).map((_, i) => stagePa(def, i)) : [def];
 
+/** An open-air room with this rig on its sand and the tops on `tops` (each left as the room has it when not given); any other room as it is. */
+export function withRig(def: StudioDef, rig?: SystemId | null, tops?: TopsOn | null): StudioDef {
+  const out = def.outdoor;
+  if (!out || !(rig || tops)) return def;
+  // another rig stands as its own columns, not a premade's rows of boxes
+  return { ...def, outdoor: { ...out, ...(rig ? { rig, stacks: out.stacks.map(({ rows: _own, ...st }) => st) } : {}), ...(tops ? { tops } : {}) } };
+}
 /** The room's rig, if it has stacks: the rig asked for, else the horn stack. */
 export function roomRig(def: StudioDef): System {
   return system(roomPa(def)?.rig);

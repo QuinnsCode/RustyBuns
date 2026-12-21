@@ -16,7 +16,6 @@ import { hear as toScope } from "../scope-tap.ts";
 import "../brand.css";
 import "./studio.css";
 import { mountShell } from "../shell.ts";
-import { mountWay } from "../way.ts";
 import { mountScope } from "../scope-button.ts";
 import * as THREE from "three";
 import { DEFAULTS, loadPad, mountControls, type Settings } from "@rustybuns/game-controls";
@@ -746,10 +745,9 @@ $("menu").addEventListener("click", (e) => {
 });
 lessonShown();
 tapTips(document);
-// the shared bar (shell.ts), see-through over the room: the room menu in its name slot, the scope in its tools, the
+// the shared bar (shell.ts), see-through over the room: the scope in its tools, the
 // speakers' mute in sound, Controls in settings, so its corners are the Green Room's
 const shell = mountShell({ see: true, slim: true, search: "Search the gear room" });
-mountWay("gear", { into: ".qs-name" });
 mountScope({ into: ".qs-tools" });
 const letters = mountKeyMode({
   into: shell.slot("faces"), start: "walk", other: "walk",
