@@ -21,6 +21,7 @@ import { lessonsDone } from "./lessons-done.ts";
 import { mountLearnBoard } from "./learn-board.ts";
 import { lessonHref, lockSay, roles, rolesFrom, rolesRead, tasted, TASTES } from "./lesson-lock.ts";
 import { COURSE_PAGE, DOOR, FLOWS, LESSONS, PATHS, pathOf, savedHref, SECTORS, stepHref, STUDIO_START, type PathId, type SectorId } from "./paths.ts";
+import { appLinkRow, foldButton, KEEP, keptLayout } from "./app-column.ts";
 import { appsIn, folded, isPinned, Layout, layoutOf, moved, opened, pinned, SECTION_SAY, SECTIONS, starred, TABS, type GroupId, type Place, type SectionId, type TabId } from "./green-room-layout.ts";
 import { runeButton, RUNES, type RuneId } from "./runes.ts";
 import { myDesigns } from "./studio/my-designs.ts";
@@ -81,7 +82,7 @@ root.id = "green";
 root.innerHTML = `
 <nav class="gr-nav" aria-label="Apps">
   <div class="gr-view" role="group" aria-label="The column shows"><button type="button" data-view="icons" aria-label="Icons" title="Just icons">${svg(GRID, 13)}</button><button type="button" data-view="words" aria-label="Words" title="Icons and names">Aa</button></div>
-  <div class="gr-sections"></div>
+  <div class="gr-sections col-secs"></div>
   <div class="gr-foot"><button class="gr-arrange" type="button" aria-pressed="false"></button><button class="gr-colours" type="button" aria-haspopup="dialog" aria-label="Colours" title="Colours">${svg(PALETTE, 16)}</button></div>
 </nav>
 <main class="gr-main">
@@ -125,9 +126,8 @@ const scheme = keepScheme({ token, ready: eq.ready });
 }
 
 // ---- the arrangement: this browser's copy at once, the account's once it answers ----
-const KEEP = "qollab-studio:green-room";
 const layoutAt = (t: string) => `${location.origin}/layout?token=${encodeURIComponent(t)}`;
-let layout = (() => { try { return layoutOf(parseJson(localStorage.getItem(KEEP))); } catch { return layoutOf(null); } })(); // no storage: a fresh one
+let layout = keptLayout(); // no storage: a fresh one
 // the Green Room's own view choices, in You > Look (#7936): after `layout`, as add() draws the rows at once
 shell.you.add("look", { name: "Full map", line: () => "Every place on one map", href: MAP }, { name: "Icons or words", line: () => layout.icons ? "The column shows icons" : "The column shows words", run: () => arrange({ ...layout, icons: !layout.icons }) });
 let pushing = 0;
@@ -157,10 +157,11 @@ const opening = (id: PathId) => () => arrange(opened(layout, id), true);
 
 /** One app's row: its button and name, and its star. */
 function appRow(id: PathId): HTMLLIElement {
-  const p = pathOf(id), fav = layout.favorites.includes(id), li = document.createElement("li");
-  li.innerHTML = `<a class="app" href="${p.href}">${runeButton(id)}<span class="nm"></span></a><button class="star" type="button" aria-pressed="${fav}">${svg(STAR, 16)}</button>`;
-  const a = li.querySelector<HTMLAnchorElement>("a")!, star = li.querySelector<HTMLButtonElement>(".star")!;
-  a.dataset.app = id; a.title = `${shortName(id)}: ${p.does}`; a.querySelector(".nm")!.textContent = shortName(id);
+  const fav = layout.favorites.includes(id), li = document.createElement("li");
+  const a = appLinkRow(id);
+  li.innerHTML = `<button class="star" type="button" aria-pressed="${fav}">${svg(STAR, 16)}</button>`;
+  li.prepend(a);
+  const star = li.querySelector<HTMLButtonElement>(".star")!;
   a.addEventListener("click", opening(id));
   star.setAttribute("aria-label", fav ? `Take ${shortName(id)} out of favorites` : `Add ${shortName(id)} to favorites`);
   star.addEventListener("click", () => arrange(starred(layout, id)));
@@ -205,16 +206,12 @@ function listed(s: SectionId): PathId[] {
 function section(s: SectionId, ids: PathId[]): HTMLElement {
   const word = SECTION_SAY[s], shut = layout.folded.includes(s);
   const sec = document.createElement("section");
-  sec.className = `gr-sec${shut ? " shut" : ""}`; sec.dataset.sec = s;
+  sec.className = `gr-sec col-sec${shut ? " shut" : ""}`; sec.dataset.sec = s;
   sec.innerHTML = arranging
-    ? `<div class="gr-head" draggable="true"><span class="grip">${svg(GRIP)}</span>
-    <button class="fold" type="button" aria-expanded="${!shut}"><b></b>${svg(DOWN)}</button>
-    <button class="mv" type="button" data-by="-1">${svg(UP)}</button><button class="mv" type="button" data-by="1">${svg(DOWN)}</button></div><ul></ul>`
-    : `<div class="gr-head"><button class="fold" type="button" aria-expanded="${!shut}"><b></b>${svg(DOWN)}</button></div><ul></ul>`;
-  const fold = sec.querySelector<HTMLButtonElement>(".fold")!;
-  fold.querySelector("b")!.textContent = word;
-  fold.title = `${shut ? "Open" : "Fold"} ${word}`;
-  fold.addEventListener("click", () => arrange(folded(layout, s)));
+    ? `<div class="gr-head col-head" draggable="true"><span class="grip">${svg(GRIP)}</span><button class="mv" type="button" data-by="-1">${svg(UP)}</button><button class="mv" type="button" data-by="1">${svg(DOWN)}</button></div><ul></ul>`
+    : `<div class="gr-head col-head"></div><ul></ul>`;
+  const fold = foldButton(word, shut, () => arrange(folded(layout, s))), grip = sec.querySelector(".grip");
+  if (grip) grip.after(fold); else sec.querySelector(".gr-head")!.append(fold);
   for (const mv of sec.querySelectorAll<HTMLButtonElement>(".mv")) {
     const by = Number(mv.dataset.by);
     mv.setAttribute("aria-label", `Move ${word} ${by < 0 ? "up" : "down"}`);

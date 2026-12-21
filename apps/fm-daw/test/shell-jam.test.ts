@@ -26,7 +26,7 @@ test.skipIf(!hasChrome)("Green Room to the studio lobby: the logo stays in the s
 
   await tab.eval(SIGN_IN);
   await load(chrome.cdp, tab, `${vite.url}jam.html`, 0);
-  await waitFor(tab, "the lobby", `!!window.qjam && !!document.querySelector('.qs-panel .qs-candies') && !!document.querySelector('#qs-you-panel .qs-account .eq-who')`, 60_000);
+  await waitFor(tab, "the lobby", `!!window.qjam && !!document.querySelector('.qs-panel .col-secs') && !!document.querySelector('#qs-you-panel .qs-account .eq-who')`, 60_000);
   const jam = await tab.eval<number[][]>(BOXES);
   const off = green.map((b, i) => Math.max(...b.map((v, j) => Math.abs(v - jam[i]![j]!))));
   expect(Math.max(...off), JSON.stringify({ green, jam })).toBeLessThanOrEqual(1);

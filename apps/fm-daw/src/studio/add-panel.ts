@@ -4,6 +4,7 @@
 import "./add-panel.css";
 import { ADDABLE_IDS, ADDABLES, AISLES, doesWhat, firstForm, formsOf, MAX_ADDED, type Added, type AddableId, type Aisle, type Form } from "./addables.ts";
 import { mountAddShow } from "./add-show.ts";
+import { button, el, metres } from "./shop-kit.ts";
 import { icon } from "../amp/icons.ts";
 
 export interface AddDeps {
@@ -19,14 +20,6 @@ export interface AddDeps {
   onToggle?(open: boolean): void;
 }
 
-const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string) => {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  if (text) e.textContent = text;
-  return e;
-};
-const button = (cls: string, label?: string) => { const b = el("button", cls); b.type = "button"; if (label) b.setAttribute("aria-label", label); return b; };
-
 type Shelf = Aisle | "mine";
 const SHELVES: Record<Shelf, { name: string; icon: string }> = {
   mine: { name: "Your list", icon: "list" },
@@ -37,7 +30,6 @@ const SHELVES: Record<Shelf, { name: string; icon: string }> = {
 const SHELF_IDS = ["mine", "play", "sound", "screens"] as const;
 /** What a thing is called once it's this form: a screen goes by its app. */
 const called = (id: AddableId, f: Form) => { const a = ADDABLES[id]; return f === "app" && a.model ? `${a.app?.name ?? a.name} screen` : a.name; };
-const metres = (n: number) => n.toFixed(1);
 
 export function mountAddPanel(d: AddDeps) {
   const panel = el("div", "qs-add qs-shop"); panel.id = "qs-add"; panel.hidden = true;

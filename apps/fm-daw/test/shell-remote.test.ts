@@ -28,7 +28,7 @@ test.skipIf(!hasChrome)("the remote on a phone, opened after the Green Room: the
 
   // then the remote in the same tab, still signed in without being told again
   await load(chrome.cdp, tab, `${vite.url}remote.html`, 0);
-  await waitFor(tab, "the remote", `!!window.qremote && !!document.querySelector('.qs-shell #qs-you') && !!document.querySelector('.qs-panel .qs-candies') && !!document.querySelector('.qs-name #net') && ${SIGNED_IN}`, 60_000);
+  await waitFor(tab, "the remote", `!!window.qremote && !!document.querySelector('.qs-shell #qs-you') && !!document.querySelector('.qs-panel .col-secs') && !!document.querySelector('.qs-name #net') && ${SIGNED_IN}`, 60_000);
   const remote = await tab.eval<number[][]>(SHELL_BOXES);
   expect(remote[2]![3]).toBe(64);
   const off = green.map((b, i) => Math.max(...b.map((v, j) => Math.abs(v - remote[i]![j]!))));

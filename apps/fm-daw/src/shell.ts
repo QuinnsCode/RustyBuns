@@ -130,7 +130,7 @@ function logoMenu(bar: HTMLElement, slot: (s: Slot) => HTMLElement, palette: Pal
   const tabs = document.createElement("div"); tabs.className = "qs-pm-tabs"; tabs.setAttribute("role", "tablist");
   const own = document.createElement("div"), apps = document.createElement("div"), body = document.createElement("div"), extra = document.createElement("div");
   body.className = "qs-pm-body"; extra.className = "qs-pm-extra";
-  own.append(body, extra); apps.append(...appsList());
+  own.append(body, extra); apps.append(appsList());
   const pages = [[own, o.word, "app"], [apps, "Apps", "apps"]] as const;
   const buttons = pages.map(([page, label, id]) => {
     page.className = "qs-pm-page"; page.id = `qs-pm-${id}`; page.setAttribute("role", "tabpanel"); page.setAttribute("aria-label", label);

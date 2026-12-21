@@ -10,15 +10,15 @@
 
 /* the rune buttons: raised matte black, a crisp ring, the light caught on the top-left edge only, the mark dim until
    its row is pointed at */
-#green .rune { --size: 34px; position: relative; flex: 0 0 var(--size); width: var(--size); height: var(--size); border-radius: calc(var(--size) * .32);
+#green .rune:not(.col-sec *) { --size: 34px; position: relative; flex: 0 0 var(--size); width: var(--size); height: var(--size); border-radius: calc(var(--size) * .32);
   display: flex; align-items: center; justify-content: center; background: linear-gradient(180deg, var(--panel), var(--bg));
   box-shadow: inset 1px 1px 0 #ffffff0f, inset 0 -1px 0 #0009, 0 0 0 1px #ffffff17, 0 1px 0 1px #000, 0 4px 10px #00000080; transition: box-shadow .15s, transform .15s; }
-#green .rune::after { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
+#green .rune:not(.col-sec *)::after { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
   background: linear-gradient(135deg, #ffffff6b 0%, #ffffff14 28%, transparent 50%);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
-#green .rune svg { width: 58%; height: 58%; fill: none; stroke: var(--text); stroke-width: 2; stroke-linecap: square; stroke-linejoin: miter; color: var(--text); opacity: .6; transition: opacity .15s, filter .15s; }
-#green :is(.app, .gr-place a):is(:hover, :focus-visible) .rune { transform: translateY(-1px); box-shadow: inset 1px 1px 0 #ffffff1a, inset 0 -1px 0 #0009, 0 0 0 1px #ffffff2b, 0 2px 0 1px #000, 0 6px 14px #0000008c; }
-#green :is(.app, .gr-place a):is(:hover, :focus-visible) .rune svg { opacity: 1; filter: drop-shadow(0 0 3px currentColor); }
+#green .rune:not(.col-sec *) svg { width: 58%; height: 58%; fill: none; stroke: var(--text); stroke-width: 2; stroke-linecap: square; stroke-linejoin: miter; color: var(--text); opacity: .6; transition: opacity .15s, filter .15s; }
+#green .gr-place a:is(:hover, :focus-visible) .rune { transform: translateY(-1px); box-shadow: inset 1px 1px 0 #ffffff1a, inset 0 -1px 0 #0009, 0 0 0 1px #ffffff2b, 0 2px 0 1px #000, 0 6px 14px #0000008c; }
+#green .gr-place a:is(:hover, :focus-visible) .rune svg { opacity: 1; filter: drop-shadow(0 0 3px currentColor); }
 
 /* the column */
 .gr-nav { position: sticky; top: var(--qs-under); align-self: flex-start; flex: 0 0 172px; box-sizing: border-box; height: calc(100vh - var(--qs-under)); height: calc(100svh - var(--qs-under)); overflow-y: auto;
@@ -27,32 +27,14 @@
 .gr-view { flex: none; display: flex; gap: 2px; height: 28px; margin-bottom: 4px; padding: 2px; box-sizing: border-box; border-radius: 8px; background: var(--bg); }
 .gr-view button { flex: 1; display: grid; place-items: center; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--soft); font-size: 12px; font-weight: 700; }
 .gr-view button[aria-pressed="true"] { background: color-mix(in srgb, var(--qs-main) 18%, var(--panel)); color: var(--qs-main-text); }
-/* a hairline between sections, named or as icons, so each reads as its own block */
-/* drawn, not a border, so it takes no room: a section head and its icon button keep the same top */
-.gr-sections > * + * { position: relative; margin-top: 7px; }
-.gr-sections > * + *::before { content: ""; position: absolute; left: 0; right: 0; top: -4px; height: 1px; background: var(--line); pointer-events: none; }
-.gr-sec { border-radius: 10px; }
+/* the sections and their rows are app-column.css's, as the logo menu has them; what's below is Arrange, the stars and icons alone */
 .gr-sec.drop-before { box-shadow: 0 -2px 0 var(--qs-main-text); }
 .gr-sec.drop-after { box-shadow: 0 2px 0 var(--qs-main-text); }
 .gr-sec.dragging { opacity: .4; }
-.gr-head { box-sizing: border-box; height: var(--gr-row); display: flex; align-items: center; gap: 2px; padding: 0 2px; }
 #green.arranging .gr-head { cursor: grab; }
 .gr-head .grip { color: var(--dim); line-height: 0; }
-.gr-head .fold { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; background: none; border: 0; padding: 4px; text-align: left; }
-.gr-head .fold b { font-size: 12px; font-weight: 600; color: var(--soft); white-space: nowrap; }
-.gr-head .fold svg { margin-left: auto; transition: transform .15s; }
-.gr-sec.shut .gr-head .fold svg { transform: rotate(-90deg); }
 .gr-head .mv { background: none; border: 0; padding: 3px; color: var(--dim); line-height: 0; border-radius: 6px; }
 .gr-head .mv:hover { color: var(--text); background: var(--line); }
-.gr-sec ul { list-style: none; margin: 0; padding: 0; }
-.gr-sec.shut ul { display: none; }
-.gr-sec li { position: relative; display: flex; align-items: center; }
-.gr-sec .app { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 30px; box-sizing: border-box; padding: 0 5px; border-radius: 8px; }
-#green .gr-sec .rune { --size: 22px !important; background: none; box-shadow: none; }
-#green .gr-sec .rune::after { content: none; }
-#green .gr-sec .rune svg { width: 18px; height: 18px; opacity: .85; }
-.gr-sec .app:hover { background: var(--hover); }
-.gr-sec .app span.nm { font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gr-sec .star { position: absolute; right: 2px; background: none; border: 0; padding: 4px; line-height: 0; color: var(--dim); border-radius: 8px; }
 .gr-sec .star[aria-pressed="true"] { color: var(--text); }
 /* a star shows on the row you point at or tab to, and stays on an app you starred; on a touch screen (no hover, a finger for a pointer) it always shows; a headless browser has neither, so it hides there too */
@@ -104,6 +86,7 @@
 .gr-tab svg, .gr-plate .blk svg { fill: none; stroke: currentColor; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; }
 .gr-tab:hover { background: var(--hover); color: var(--text); }
 .gr-tab[aria-selected="true"] { background: color-mix(in srgb, var(--qs-main) 18%, var(--panel)); color: var(--qs-main-text); }
+@media (max-width: 1100px) { .gr-land { display: none; } } /* no room beside every tab: You > Look has it */
 @media (max-width: 700px) { .gr-tab { flex: 1; justify-content: center; gap: 4px; padding: 0; font-size: 13px; } .gr-tab svg { display: none; } .gr-land, .gr-custom span { display: none; } }
 
 /* a plate: one lane's blocks, or one journey's steps. Its colour is the lane's, from the house colours */

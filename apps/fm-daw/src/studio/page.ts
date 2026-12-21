@@ -42,6 +42,8 @@ import { askedFor, PageLesson } from "./page-lesson.ts";
 import { mountStage } from "./stage-page.ts";
 import { myDesigns } from "./my-designs.ts";
 import { designBack } from "./design-back.ts";
+import { mountPieceShop } from "./piece-shop.ts";
+import { DECOR_NAMES, NAMES, PIECES, SEATS } from "./pieces.ts";
 import { localMe } from "../ui/me.ts";
 import { PLAN_LESSON, PLAN_ROOM } from "./plan-lesson.ts";
 import { speakers } from "../sound-card.ts";
@@ -271,7 +273,6 @@ const TOOLS: { id: Tool; name: string; icon: string }[] = [
 ];
 const X = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>`;
 const icon = (paths: string) => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
-const NAMES: Record<SpotKind, string> = { keys: "keys", drums: "kit", bass: "bass synth", desk: "master console", booth: "mic", couch: "couch", dj: "decks", piano: "piano", guitar: "guitar rig", aux: "aux in", rack: "plugin rack" };
 let painting: Material = "carpet", decorating: DecorKind = "plant";
 let tool: Tool = "move", placing: SpotKind = "keys", view: "3d" | "plan" = "3d", walls: WallsMode = "cutaway";
 const canvas = $("view") as HTMLCanvasElement;
@@ -528,13 +529,12 @@ let thumbs: Partial<Record<SpotKind, string>> = {};
 /** The tool bar, the catalog under it when placing, and which view shows. */
 function renderTools() {
   const b = (attrs: string, name: string, paths: string, on = false) => `<button type="button" class="tool" ${attrs} aria-label="${esc(name)}" title="${esc(name)}" aria-pressed="${on}">${icon(paths)}</button>`;
-  const move = TOOLS[0]!, held = TOOLS.find((t) => t.id === tool && t.id !== "move");
-  $("tools").innerHTML = b(`data-tool="move"`, move.name, move.icon, tool === "move")
+  const inBar = (["move", "turn", "remove"] as const).map((id) => TOOLS.find((t) => t.id === id)!), held = TOOLS.find((t) => t.id === tool && !inBar.includes(t));
+  const holding = held && (PIECES.find((x) => x.hold.tool === tool && (x.hold.tool === "place" ? x.hold.kind === placing : x.hold.tool === "decor" ? x.hold.kind === decorating : x.hold.tool !== "paint" || x.hold.material === painting))?.name ?? word(held));
+  $("tools").innerHTML = inBar.map((t) => b(`data-tool="${t.id}"`, t.name, t.icon, tool === t.id)).join("")
     + `<button type="button" class="tool wide" id="open-build" aria-haspopup="dialog" title="Add piece: walls, doors, seats, furniture, paint, the PA">${icon(ADD_ICON)}<span>Add piece</span></button>`
-    + (held ? `<button type="button" class="tool wide held" data-drop-tool title="${esc(held.name)} (click to put it down)" aria-label="Holding ${esc(word(held))}: put it down">${icon(held.icon)}<span>${esc(word(held))}</span>${X}</button>` : "")
+    + (held ? `<button type="button" class="tool wide held" data-drop-tool title="${esc(held.name)} (click to put it down)" aria-label="Holding ${esc(holding ?? "")}: put it down">${icon(held.icon)}<span>${esc(holding ?? "")}</span>${X}</button>` : "")
     + b(`data-undo="1"${undos.length ? "" : " disabled"}`, "Undo (Ctrl+Z)", UNDO_ICON) + b(`data-undo="0"${redos.length ? "" : " disabled"}`, "Redo (Ctrl+Shift+Z)", REDO_ICON);
-  $("build-tools").innerHTML = TOOLS.slice(1).map((t) => `<button type="button" class="tool piece" data-tool="${t.id}" title="${esc(t.name)}" aria-pressed="${t.id === tool}">${icon(t.icon)}<b>${esc(word(t))}</b><small>${esc(t.name.slice(t.name.indexOf(":") + 1).trim())}</small></button>`).join("")
-    + `<button type="button" class="tool piece" data-furnish="1">${icon(SOFA_ICON)}<b>Furnish</b><small>Dress the room as a working studio: a rug under the kit, lamps, plants, a shelf, a rack, absorbers</small></button>`;
   $("views").innerHTML = (build ? b(`data-view="3d"`, "3D: your studio cut away, from above", VIEW_3D, view === "3d") : "")
     + b(`data-view="plan"`, "Blueprint: the plan from straight above", BLUEPRINT, view === "plan")
     + (view === "3d" ? b(`data-walls`, `${WALL_WORDS[walls]} (click for the next)`, LAYERS) : "")
@@ -550,14 +550,12 @@ function renderTools() {
   }
   if (tool === "paint") cat.innerHTML = MATERIAL_IDS.map((m) => `<button type="button" data-paint="${m}" aria-pressed="${m === painting}" title="${esc(MATERIALS[m].name)}">${swatch(m)}<span>${esc(MATERIALS[m].name)}</span></button>`).join("");
   if (tool === "place") {
-    if (build && !Object.keys(thumbs).length) thumbs = Object.fromEntries(KINDS_ALL.map((k) => [k, build!.thumb(newSpot(`thumb-${k}`, k, [0, 0]))]));
-    cat.innerHTML = KINDS_ALL.map((k) => `<button type="button" data-kind="${k}" aria-pressed="${k === placing}" title="${esc(NAMES[k])}">${thumbs[k] ? `<img src="${thumbs[k]}" alt="">` : ""}${esc(NAMES[k])}</button>`).join("");
+    if (build && !Object.keys(thumbs).length) thumbs = Object.fromEntries(SEATS.map((k) => [k, build!.thumb(newSpot(`thumb-${k}`, k, [0, 0]))]));
+    cat.innerHTML = SEATS.map((k) => `<button type="button" data-kind="${k}" aria-pressed="${k === placing}" title="${esc(NAMES[k])}">${thumbs[k] ? `<img src="${thumbs[k]}" alt="">` : ""}${esc(NAMES[k])}</button>`).join("");
   }
   canvas.hidden = view !== "3d"; plan.toggleAttribute("hidden", view !== "plan");
 }
 const KEYS_NAMES: Record<(typeof POLY_KINDS)[number], string> = { "wood-poly": "Analog poly", "fm-slab": "FM slab", drawbar: "Drawbar organ", "tine-ep": "Tine piano", combo: "Combo organ", strings: "String machine" };
-const KINDS_ALL: SpotKind[] = ["keys", "drums", "bass", "piano", "guitar", "aux", "rack", "dj", "desk", "booth", "couch"];
-const DECOR_NAMES: Record<DecorKind, string> = { shelf: "shelf", lamp: "lamp", plant: "plant", rug: "rug", rack: "rack", piano: "grand piano", micStand: "mic stand", table: "table", cabinet: "cabinet", books: "books", drumMachine: "drum machine", modular: "modular", monitor: "monitor", wedge: "floor wedge", riser: "stage riser", van: "camper van", firePit: "fire pit" };
 let decorThumbs: Partial<Record<DecorKind, string>> = {};
 const swatches = new Map<Material, string>();
 /** A material's swatch for the paint catalog: a square of its own painted texture (look.ts), or its colour. */
@@ -576,11 +574,9 @@ function swatch(m: Material): string {
 function toolClick(e: MouseEvent) {
   const t = e.target instanceof Element ? e.target.closest("button") : null;
   if (!t) return;
-  if (t.id === "open-build") { menu.showModal(); return; }
+  if (t.id === "open-build") return shop.open();
   if (t.hasAttribute("data-drop-tool")) tool = "move";
-  if (menu.contains(t)) menu.close();
   if (t.dataset.undo) return void undo(t.dataset.undo === "1");
-  if (t.dataset.furnish) return void furnishRoom();
   if (t.dataset.tool) tool = t.dataset.tool as Tool;
   if (t.dataset.view) view = t.dataset.view === "3d" && build ? "3d" : "plan";
   if (t.dataset.map) showMap = !showMap;
@@ -588,12 +584,20 @@ function toolClick(e: MouseEvent) {
   if (t.hasAttribute("data-walls")) walls = walls === "cutaway" ? "down" : walls === "down" ? "up" : "cutaway";
   render();
 }
-for (const id of ["tools", "build-tools", "views"]) $(id).addEventListener("click", toolClick);
-const menu = $("build-menu") as HTMLDialogElement;
-$("build-shut").innerHTML = X;
-$("build-shut").addEventListener("click", () => menu.close());
-// a click on the backdrop (the dialog itself, outside its box) closes it
-menu.addEventListener("click", (e) => { if (e.target === menu) menu.close(); });
+for (const id of ["tools", "views"]) $(id).addEventListener("click", toolClick);
+const glyph = (id: Tool) => icon(TOOLS.find((t) => t.id === id)!.icon);
+const shop = mountPieceShop($("build-menu") as HTMLDialogElement, {
+  room: () => room,
+  hold: ({ hold }) => {
+    tool = hold.tool;
+    if (hold.tool === "place") placing = hold.kind;
+    if (hold.tool === "decor") decorating = hold.kind;
+    if (hold.tool === "paint") painting = hold.material;
+    render();
+  },
+  furnish: () => void furnishRoom(),
+  glyphs: { build: glyph("wall"), play: icon(`<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>`), furnish: icon(SOFA_ICON), sound: glyph("pa"), paint: glyph("paint") },
+});
 
 // ---- the panels: buttons down the right of the view, each opening its sheet over the view (one at a time) ----
 type Panel = "info" | "party" | "sound" | "pa" | "edit";
@@ -668,7 +672,7 @@ $("side-shut").addEventListener("click", () => showPanel(null));
 side.addEventListener("close", () => { if (panel) { panel = null; renderPanels(); } });
 $("catalog").addEventListener("click", (e) => {
   const k = e.target instanceof Element ? e.target.closest<HTMLElement>("[data-kind]")?.dataset.kind : undefined;
-  const kind = check(oneOf(KINDS_ALL), k);
+  const kind = check(oneOf(SEATS), k);
   if (kind) { placing = kind; renderTools(); }
   const m = check(oneOf(MATERIAL_IDS), e.target instanceof Element ? e.target.closest<HTMLElement>("[data-paint]")?.dataset.paint : undefined);
   if (m) { painting = m; renderTools(); }

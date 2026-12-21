@@ -1,6 +1,6 @@
 // The studio screen, curated (#7512, src/studio/curate.ts), in headless Chrome at a phone's, a tablet's and a laptop's
 // size: walking, only the logo menu, the people and chat buttons and the You chip are there to press; the logo opens one panel
-// with the apps as candy bars and Keep that in it; sat at the keys, the dock rises with the instrument's own button
+// with the apps as the Green Room's rows and Keep that in it; sat at the keys, the dock rises with the instrument's own button
 // and Keep that; stood up, it goes. Nothing runs off the side at any size.
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, openTab, until } from "../../../scripts/chrome.ts";
@@ -37,7 +37,7 @@ for (const [name, w, h] of [["phone", 390, 844], ["tablet", 820, 1180], ["laptop
       expect(await page<boolean>(`document.getElementById("keystrip").hidden`), "the key strip had its visit").toBe(true);
       expect(await page<boolean>(WIDE)).toBe(true);
 
-      // the logo menu: the room's tools, Keep that, then the apps as candy bars; Esc closes it
+      // the logo menu: the room's tools, Keep that, then the apps as the Green Room's rows; Esc closes it
       await page(`document.querySelector(".qs-logo-menu").click()`);
       await until(tab, `qjam.screen().menu`, "the menu open");
       expect(await page<string[]>(`qjam.screen().apps`)).toEqual(["learn", "planner", "speakers", "playground", "event", "daw", "instruments", "amps", "builder"]);

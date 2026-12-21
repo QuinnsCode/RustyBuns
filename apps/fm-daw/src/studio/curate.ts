@@ -116,7 +116,7 @@ export function curateStudio(p: CurateParts) {
       if (names.length > 3) faceRow.append(Object.assign(document.createElement("i"), { className: "more", textContent: `+${names.length - 3}` }));
       p.people.classList.toggle("has-faces", names.length > 0);
     },
-    state: () => ({ menu: menu.isOpen(), sections: [...menu.panel.querySelectorAll<HTMLElement>(":scope > .qs-pm-sec > h3")].map((h) => h.textContent ?? ""), docked, apps: [...document.querySelectorAll<HTMLElement>(".qs-panel .candy")].map((a) => a.dataset.app ?? ""), label: label.textContent, faces: faceRow.childElementCount, heardFaded: p.heard.classList.contains("qs-faded") }),
+    state: () => ({ menu: menu.isOpen(), sections: [...menu.panel.querySelectorAll<HTMLElement>(":scope > .qs-pm-sec > h3")].map((h) => h.textContent ?? ""), docked, apps: [...document.querySelectorAll<HTMLElement>(".qs-panel .app[data-app]")].map((a) => a.dataset.app ?? ""), label: label.textContent, faces: faceRow.childElementCount, heardFaded: p.heard.classList.contains("qs-faded") }),
   };
 }
 

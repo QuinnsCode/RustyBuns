@@ -24,7 +24,7 @@ test.skipIf(!hasChrome)("Green Room to Q Amp: the logo and the You chip stay in 
 
   await tab.eval(SIGN_IN);
   await load(chrome.cdp, tab, `${vite.url}amp.html`, 0);
-  await waitFor(tab, "Q Amp", `!!window.qamp && !!document.querySelector('.qs-shell #qs-you') && !!document.querySelector('.qs-panel .qs-candies') && !!document.querySelector('.qs-tools #q-scope') && ${SIGNED_IN}`, 60_000);
+  await waitFor(tab, "Q Amp", `!!window.qamp && !!document.querySelector('.qs-shell #qs-you') && !!document.querySelector('.qs-panel .col-secs') && !!document.querySelector('.qs-tools #q-scope') && ${SIGNED_IN}`, 60_000);
   const amp = await tab.eval<number[][]>(SHELL_BOXES);
   const off = green.map((b, i) => Math.max(...b.map((v, j) => Math.abs(v - amp[i]![j]!))));
   expect(Math.max(...off), JSON.stringify({ green, amp })).toBeLessThanOrEqual(1);

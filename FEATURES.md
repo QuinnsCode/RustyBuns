@@ -2222,7 +2222,7 @@ In the studio room, walking around shows only the Qollab logo at the top left, t
 <details><summary>More</summary>
 
 - The room clock is hidden until the last 15 minutes, then shows at the top in clay. The key hints show on your first visit only; after that they are behind `?`. A status line fades 4 seconds after it changes. The account is in You > Character, sign-out too, so your name shows once.
-- The candy bar is one shared card (`apps/fm-daw/src/candy-bar.ts`): the app's name, its rune and three dots in its colour, what it does, a mini picture, and a graphite to clay or pine teal wipe that slides on hover.
+- The logo menu's Apps tab is the Green Room's sidebar: the same rows from `apps/fm-daw/src/app-column.ts`, in the order you arranged them there, with the app you're in marked.
 - The logo menu is in `src/shell.ts`; `mountShell({ menu })` also folds the page's search, tools and sound into it, as the studio, the gear room and QDAW do. QDAW is one slim row with Play, Rec, BPM, Bars and All off, and Master is in its menu. `src/studio/curate.ts` moves the room's own buttons into the menu and the dock. `qjam.screen()` reads it; `test/studio-screen.test.ts` walks, opens the menu, sits and stands at a phone's, a tablet's and a laptop's size.
 
 </details>
@@ -2542,11 +2542,11 @@ To run them from source, see [EXAMPLES.md](EXAMPLES.md). It has two lines for ea
 
 ### The Event Planner is its view, full window, with everything else a button away
 
-On `/rooms.html`, the 3D view (or the blueprint) fills the window under the bar. **Add piece** opens the build tools in a modal: walls, doorways, windows, booths, seats, furniture, paint, the PA, turn, remove and furnish, each with what it does. Pick one and the modal closes, and the tool you hold shows beside it (press it to put it down). Down the right, **Event**, **Sound**, **PA**, **Size** and **Room** open one full-page sheet with a tab each. Each panel's sections are tabs down its side, so one small part shows at a time. The Event tab opens on its name, start time and going live.
+On `/rooms.html`, the 3D view (or the blueprint) fills the window under the bar. **Add piece** opens a shop, the same one a studio room's Add is: walls and booths, instruments, furniture, speakers and materials, each shown as the 3D model you get. The one you pick turns on a stand with what it does and how big it is. Press **Place it** and the shop closes with the piece in your hand, shown beside Add piece (press it to put it down). **Turn** and **Remove** are buttons in the bar, and **Furnish it for me** dresses the whole room. Down the right, **Event**, **Sound**, **PA**, **Size** and **Room** open one full-page sheet with a tab each. Each panel's sections are tabs down its side, so one small part shows at a time. The Event tab opens on its name, start time and going live.
 
 <details><summary>More</summary>
 
-- The page is `apps/fm-daw/rooms.html` and `src/studio/page.ts` (`renderTools`, `renderPanels`, `sections`). A panel's sections are cut at its headings after each redraw, so the panels keep drawing their HTML as before.
+- The page is `apps/fm-daw/rooms.html` and `src/studio/page.ts` (`renderTools`, `renderPanels`, `sections`). The shop is `piece-shop.ts`, its catalog `pieces.ts`, and the stand both shops share `shop-kit.ts`. A panel's sections are cut at its headings after each redraw, so the panels keep drawing their HTML as before.
 - The plan lesson's steps point at Add piece, at the PA button or at the right sub-tab while what they name is out of sight.
 - `test/rooms-full-view.test.ts` opens Add piece and both kinds of tabs at a laptop and a phone size.
 

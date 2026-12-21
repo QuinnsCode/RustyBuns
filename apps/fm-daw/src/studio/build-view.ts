@@ -33,7 +33,7 @@ import { token, tokenShade } from "../tokens.ts";
 /** What the pointer is over. */
 export type Hit = { spot: string } | { booth: string } | { wall: number } | { gear: true } | { prop: number } | { door: true } | { stack: number } | { model: number } | { bank: number } | { side: Side; at?: [number, number] } | { stage: true } | { floor: true } | null;
 /** The room's look for a prop: what it's made of, from the look's surfaces. */
-const propMat = (name: string, color: string) => surface(name, color);
+export const propMat = (name: string, color: string) => surface(name, color);
 /** The outside walls: cut down on the sides toward you, all cut down, or all standing. */
 export type WallsMode = "cutaway" | "down" | "up";
 
@@ -61,7 +61,7 @@ function crowdModel(crowd: Crowd, half: number): THREE.Group {
   return g;
 }
 /** A wall in what it's made of: drywall and plaster are painted (the sound table's drywall colour is the board's own grey). */
-const wallLook = (m: Material) => surface(wallSurface(m), m === "drywall" || m === "plaster" ? "#d9d3c6" : undefined);
+export const wallLook = (m: Material) => surface(wallSurface(m), m === "drywall" || m === "plaster" ? "#d9d3c6" : undefined);
 
 /** A seat's instrument or furniture, its front toward +z, centred on its thing's box (as the jam room draws it). */
 export function spotModel(s: Spot, bass?: StudioDef["bass"], keys?: StudioDef["keys"], cloth?: number): THREE.Group {
