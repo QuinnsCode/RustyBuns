@@ -1997,9 +1997,23 @@ While the jam room works out who you are, the card already shows the panel you a
 
 </details>
 
+### Plug in: add a sound, tap into one, or hook up MIDI
+
+In a Qollab Studio room, the top bar has a **Plug in** button. It opens one panel with three choices. **Add an audio source** puts in your mic, your guitar or a line in. **Tap into a sound** takes the sound of another browser tab. **Hook up MIDI** lists the MIDI gear connected to your computer and says which instrument it plays.
+
+<details><summary>More</summary>
+
+- One sound goes in at a time. A new one takes the place of the one that is in. MIDI works at the same time as a sound.
+- When a sound is in, the button is gold. The top of the panel shows its level, **Hear myself**, its settings and **Unplug**.
+- **Choose the input and jack** opens the sound card picker. The mic, the guitar and the line in all use that choice.
+- If something does not go in, the panel says why. A browser that cannot share a tab's sound or has no MIDI says so too.
+- The code is `apps/fm-daw/src/studio/plug-in.ts`. `test/plug-in-journey.test.ts` plugs each one in at three screen sizes.
+
+</details>
+
 ### Your own settings in one You menu, on your account
 
-Every Qollab Studio page with the top bar has one chip in the top-right corner: your initial and a short show name. Press it to open your own settings in six sections: Sound, Controls, Look, Character, Interests and Plug in. Each section has its own name as its title. The pause menu in the jam room has one **You** entry for it. Nothing in You changes the room for other people. Each menu says at the top whose settings it holds: yours, the event's or the admin's.
+Every Qollab Studio page with the top bar has one chip in the top-right corner: your initial and a short show name. Press it to open your own settings in five sections: Sound, Controls, Look, Character and Interests. Each section has its own name as its title. The pause menu in the jam room has one **You** entry for it. Nothing in You changes the room for other people. Each menu says at the top whose settings it holds: yours, the event's or the admin's.
 
 <details><summary>More</summary>
 
@@ -2118,12 +2132,14 @@ In a studio room, press `?` or the keyboard icon in the logo menu. You get a box
 
 ### Add anything to a studio room, as 3D gear or as its app on a screen
 
-In a studio room, press the logo, then **Add**, or type "add" in Cmd+K. It opens as a shop. Every thing is shown as the 3D model that lands in the room, on three shelves: Instruments, Sound, and Screens and lights (your own gear list comes first). There are a drum machine, sampler, keys, bass synth, drum kit, decks, speaker stack, guitar amp and pedals, synth wall, mixing desk, monitors, mic, cameras and lights, screens for QDAW, Q Amps, QDJs and the Event Planner, and a video screen or wall. Press one and it turns on a stand beside the shelves, with what it does, its size, and a choice of the 3D model or a screen that opens its app when it comes both ways. **Add to room**, or the **+** on its card, stands it on the floor in front of you, facing you. Most 3D things are set pieces: they fill the room and make no sound, and the shop says so. A screen opens that app's full page when you click or tap it. Everyone in the room sees what you add, and it stays with the room. A room has 24 slots, along the bottom of the shop. Press a filled one, then **Take it out**, to remove that thing; a full room takes nothing more until you do. Nothing costs money.
+In a studio room, press the logo, then **Add**, or type "add" in Cmd+K. It opens as a shop. Every thing is shown as the 3D model that lands in the room, on three shelves: Instruments, Sound, and Screens and lights (your own gear list comes first). There are a drum machine, sampler, keys, bass synth, drum kit, decks, speaker stack, guitar amp and pedals, synth wall, mixing desk, monitors, mic, cameras and lights, screens for QDAW, Q Amps, QDJs and the Event Planner, and a video screen or wall. Press one and it turns on a stand beside the shelves, with what it does, its size, and a choice of the 3D model or a screen that opens its app when it comes both ways. **Add to room**, or the **+** on its card, stands it on the floor in front of you, facing you. Most 3D things are set pieces: they fill the room and make no sound, and the shop says so. A screen opens that app's full page when you click or tap it. Right-click a thing, or hold a finger on it, to move, turn, lift, copy or remove it. On bare floor that offers **Add here**. Everyone in the room sees what you add, and it stays with the room. A room has 24 slots, along the bottom of the shop. Press a filled one, then **Take it out**, to remove that thing; a full room takes nothing more until you do. Nothing costs money.
 
 <details><summary>More</summary>
 
 - The catalog is `apps/fm-daw/src/studio/addables.ts`: each thing's id (the join's checklist ids, `src/join-picks.ts`), name, icon, forms (`3d`, `app`) and the page its screen opens. The 3D forms are built from the gear the rooms already stand (`src/studio/added-3d.ts`); the shop is `src/studio/add-panel.ts`, its pictures `src/studio/add-show.ts`, behind the logo menu's Add tile (`src/studio/curate.ts`).
 - What's added rides the sesh as one list, `added` on the project, changed by the `added` edit (24 things at most, needs play), so the World keeps it with the room's other edits and an undo leaves it standing. A new thing takes the nearest clear floor in front of you (`place` in `src/studio/instrument.ts`).
+- With a thing picked (Ctrl-click works too, for a Mac), it drags across the floor, a scroll turns it, and you can still walk. Undo comes up after a remove; Esc, or a press on bare floor, lets go. The room's owner also gets **Change place** on bare floor.
+- Arranging is `apps/fm-daw/src/studio/arrange.ts` (the pointer and the bar) over `arrange-plan.ts` (where a thing may stand, and where a copy goes). A drag moves the model on your page alone, and the room gets one `added` edit when you let go. A thing's height is `y` on `Added`; at 1.9 m or more you walk under it. With one picked, the arrow keys nudge it, Delete removes it and Cmd+D copies it. Agents use `studio_arrange` (`key`, `at`, `turn`, `up`, `copy`). Probe: `qjam.arranging()`, `qjam.addedOnPage(key)`; `test/arrange.test.ts` does it all by mouse and by touch.
 - Agents use `studio_add` (`thing`, `form`), `studio_added` and `studio_remove`. `qjam.added()` reads the list and how many are drawn, `qjam.addedOnScreen(key)` gives a screen's place on the page. `test/add-to-room-journey.test.ts` adds a drum machine and a QDAW screen, puts the decks' screen in and takes it out, and clicks the QDAW screen into QDAW, at phone, tablet and laptop sizes.
 
 </details>

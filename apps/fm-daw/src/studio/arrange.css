@@ -1,0 +1,8 @@
+/* The bar over a thing you're arranging (arrange.ts): a row of icons that rides above it. */
+.qs-arr { position: fixed; z-index: 32; left: 0; top: 0; display: flex; gap: 2px; padding: 4px; border-radius: 14px; background: var(--qs-panel); color: var(--qs-text);
+  box-shadow: inset 0 0 0 1px var(--qs-line), 0 8px 24px rgb(0 0 0 / .35); font: 600 14px var(--q-thin, sans-serif); user-select: none; -webkit-user-select: none; }
+.qs-arr[hidden] { display: none; }
+.qs-arr button { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 44px; height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; white-space: nowrap; cursor: pointer; touch-action: none; }
+.qs-arr button:is(:hover, .on) { background: var(--qs-bg); }
+.qs-arr button.on { color: var(--qs-main-text, var(--qs-main)); }
+.qs-arr button:focus-visible { outline: 2px solid var(--qs-main-text, var(--qs-main)); outline-offset: -2px; }

@@ -75,10 +75,12 @@ import { fromBuilt, yours, Studio } from "./builder.ts";
 import { addCommands, buttonCommand } from "@rustybuns/util/commands";
 import { lookBack, may, studioTools, syncRoom, type Player, type Rights } from "./agent.ts";
 import { MADE_THING, madeSpot, place, roomWith } from "./instrument.ts";
-import { ADDABLE_IDS, ADDABLES, MAX_ADDED, addableNamed, firstForm, formsOf, FORMS, type Added, type AddableId, type Form, type ScreenVideo } from "./addables.ts";
+import { ADDABLE_IDS, ADDABLES, MAX_ADDED, addableNamed, firstForm, formsOf, FORMS, MAX_LIFT, type Added, type AddableId, type Form, type ScreenVideo } from "./addables.ts";
 import { VideoScreens, mountVideoPanel, sourceOf, toggled } from "./video-screen.ts";
 import { addedThing, dropAdded, screenMiddle } from "./added-3d.ts";
 import { mountAddCard, mountAddPanel } from "./add-panel.ts";
+import { mountArrange, type Arrange } from "./arrange.ts";
+import { copied, posed, poseOf, settle, type Bounds } from "./arrange-plan.ts";
 import { bassReach, bassSynth, keysKind, keysSynth, madeKind, seedOf } from "./gear-models.ts";
 import { mountSeatBar, type SeatState } from "./seat-bar.ts";
 import { designDesk } from "./design-desk.ts";
@@ -101,7 +103,7 @@ import { heard as heardAt, loadLevels, peerLevel, saveLevels, setPeer } from "./
 import { floorCans, isMuted, leaders, playTracks, type Can, type GrantServer } from "../grants.ts";
 import { mayHere } from "../guest-list.ts";
 import { HOUSE_LIGHTS, LEVEL_GAIN, type StageLights } from "./stage-lights.ts";
-import { bool, check, obj, oneOf, opt, str } from "@rustybuns/util/guard";
+import { arr, bool, check, num, obj, oneOf, opt, str } from "@rustybuns/util/guard";
 import { mayCue, runs as runsDecks, Spin, type SpinServer } from "../spin.ts";
 import { spinCard } from "./spin-card.ts";
 import { handsUp, marks, words, type Marks } from "./hands.ts";
@@ -116,6 +118,8 @@ import { graphicsCommands, renderGraphics, watchPicture } from "./graphics-panel
 import { mountShell } from "../shell.ts";
 import { clockShows, curateStudio } from "./curate.ts";
 import { appLink } from "../menu-apps.ts";
+import { mountPlugIn, type Plug } from "./plug-in.ts";
+import { openSoundCard } from "../sound-card-panel.ts";
 import { gearKit, gearKitLook } from "./gear-kit.ts";
 import { Keys, Kit, lowC, partOf, type Part } from "./played.ts";
 import { drumKit } from "@rustybuns/models/drums";
@@ -150,7 +154,7 @@ import { mountClassCard } from "./class-card.ts";
 import { keysTable } from "./actions.ts";
 import { TABS, type LaneModel, type Seat, type Tab } from "./lane-model.ts";
 import { mountDesk } from "./desk-panel.ts";
-import { mountSources } from "./source-apps.ts";
+import { mountSources, type Input as LiveInput } from "./source-apps.ts";
 import { sourceModel } from "./source-models.ts";
 import { sourceAt, sourceChannels, SOURCES, type SourceId } from "./sources.ts";
 import { mountDecks, type DecksPanel, type Dj } from "../dj/panel.ts";
@@ -792,6 +796,8 @@ let lags = new Map<number, Lag>();
  */
 /** Your line is an aux input (a line, an interface, a tab): routed as a mic is, straight in, but it takes the play grant. */
 let myAux = false;
+/** Where that aux comes from: a device's id, "card" (the sound card's picked jack), "tab", or "" the default input. */
+let auxFrom = "";
 /** You hear your own input here (the sources' "Hear myself"). */
 let monitor = true;
 async function guitar(want?: Input, aux?: () => Promise<MediaStream>): Promise<void> {
@@ -814,7 +820,7 @@ async function guitar(want?: Input, aux?: () => Promise<MediaStream>): Promise<v
     // the sound card's picked channel (sound-card.ts), not just the first one of a multi-input interface
     stream = aux ? await aux() : (myCard = await openInput(out.ctx, { echo: echoOf(input) })).stream();
   } catch (e) {
-    refused = (e as Error).name === "NotAllowedError" ? `Your browser refused the ${input === "mic" ? "mic" : "audio input"}. Allow the microphone for this site (by the address bar), then press again` : `No ${input}: ${(e as Error).message}`;
+    refused = (e as Error).name === "NotAllowedError" ? `Your browser refused the ${input === "mic" && !aux ? "mic" : "audio input"}. Allow the microphone for this site (by the address bar), then press again` : `No ${aux ? "sound" : input}: ${(e as Error).message}`;
     return void say({ ok: false, why: refused });
   }
   refused = "";
@@ -1384,16 +1390,27 @@ const allAdded = (): readonly Added[] => [...(def.added ?? []), ...(project.adde
 const videos = here ? new VideoScreens(canvas, scene) : null;
 let addedKey = "";
 let addPanel: ReturnType<typeof mountAddPanel> | null = null;
+/** Moving, turning, lifting and copying what's added (arrange.ts), and the bare floor the next thing goes on. */
+let arrange: Arrange | null = null, addSpot: [number, number] | null = null;
+/** What each model was drawn from but for where it stands: one that only moved is moved, not built again. */
+const drawnAs = new Map<string, string>();
+const builtFrom = (a: Added) => `${a.id} ${a.form} ${a.video?.src ?? ""}`;
+/** Plug in (plug-in.ts): the bar's button and its panel, in a room. */
+let plugIn: ReturnType<typeof mountPlugIn> | null = null;
 function drawAdded() {
   const key = JSON.stringify(project.added ?? []);
   if (key === addedKey) return;
   addedKey = key;
+  const list = project.added ?? [];
   for (const c of [...addedGroup.children]) {
+    const k = String(c.userData.added), a = list.find((x) => x.key === k);
+    if (a && drawnAs.get(k) === builtFrom(a)) { c.position.set(a.at[0], a.y ?? 0, a.at[1]); c.rotation.y = a.yaw; continue; }
+    drawnAs.delete(k);
     addedGroup.remove(c);
     dropAdded(c);
   }
-  for (const a of project.added ?? []) addedGroup.add(addedThing(a));
-  videos?.sync(project.added ?? [], addedGroup);
+  for (const a of list) if (!drawnAs.has(a.key)) { drawnAs.set(a.key, builtFrom(a)); addedGroup.add(addedThing(a)); }
+  videos?.sync(list, addedGroup);
   addPanel?.refresh();
   videoPanel?.refresh();
 }
@@ -1402,7 +1419,7 @@ function addThing(id: AddableId, want?: Form): { ok: true; added: Added } | { ok
   if (!here) return { ok: false, why: "Not in a room" };
   if (!may(player).play) return { ok: false, why: "Listen only: the leader hasn't let you play" };
   const a = ADDABLES[id], form = firstForm(a, want);
-  const fx = -Math.sin(jam.me.yaw), fz = -Math.cos(jam.me.yaw), ahead: [number, number] = [jam.me.x + fx * 1.8, jam.me.z + fz * 1.8];
+  const fx = -Math.sin(jam.me.yaw), fz = -Math.cos(jam.me.yaw), ahead: [number, number] = addSpot ?? [jam.me.x + fx * 1.8, jam.me.z + fz * 1.8];
   const now = project.added ?? [];
   if (now.length >= MAX_ADDED) return { ok: false, why: `The room is full (${MAX_ADDED} things): take one out first` };
   // what's added already stands as a seat to keep clear of
@@ -1411,8 +1428,30 @@ function addThing(id: AddableId, want?: Form): { ok: true; added: Added } | { ok
   const yaw = Math.round(Math.atan2(jam.me.x - at[0], jam.me.z - at[1]) * 1000) / 1000;
   const added: Added = { key: `${id.slice(0, 20)}-${Date.now().toString(36)}`, id, form, at: [at[0], at[1]], yaw };
   player.edit({ t: "added", added: [...now, added] });
+  addSpot = null;
+  flash = { text: touch ? "Hold a finger on it to move it" : "Right-click it to move it", until: performance.now() + 4000 };
   return { ok: true, added };
 }
+/** The room what's added stays inside. */
+const addBounds = (): Bounds => ({ w: def.size.w, d: def.size.d, up: def.outdoor ? MAX_LIFT : clamp(def.size.h - 0.5, 0, MAX_LIFT) });
+/** Stand an added thing somewhere else, or a copy of it: an agent's way to what arrange.ts does by hand. */
+function arrangeThing(g: { key: string; at?: number[]; turn?: number; up?: number; copy?: boolean }): { ok: true; added: Added } | { ok: false; why: string } {
+  if (!may(player).play) return { ok: false, why: "Listen only: the leader hasn't let you play" };
+  let list = [...(project.added ?? [])], key = g.key;
+  if (g.copy) {
+    const a = list.find((x) => x.key === key), r = copied(list, key, `${(a?.id ?? "").slice(0, 20)}-${Date.now().toString(36)}`, addBounds());
+    if ("why" in r) return { ok: false, why: r.why };
+    list = r.list; key = r.copy.key;
+  }
+  const a = list.find((x) => x.key === key);
+  if (!a) return { ok: false, why: "That isn't in the room" };
+  const was = poseOf(a);
+  list = posed(list, key, settle({ at: [g.at?.[0] ?? was.at[0], g.at?.[1] ?? was.at[1]], yaw: g.turn === undefined ? was.yaw : (g.turn * Math.PI) / 180, y: g.up ?? was.y }, addBounds()));
+  player.edit({ t: "added", added: list });
+  return { ok: true, added: list.find((x) => x.key === key) ?? a };
+}
+/** The added thing nearest you, or null. */
+const nearestAdded = () => [...(project.added ?? [])].sort((a, b) => Math.hypot(a.at[0] - jam.me.x, a.at[1] - jam.me.z) - Math.hypot(b.at[0] - jam.me.x, b.at[1] - jam.me.z))[0] ?? null;
 function removeThing(key: string): string | null {
   if (!may(player).play) return "Listen only: the leader hasn't let you play";
   const now = project.added ?? [];
@@ -1503,6 +1542,15 @@ addCommands([
       const why = (g.link !== undefined ? setVideo(key, g.link) : null)
         ?? (g.playing !== undefined && g.playing !== ((project.added ?? []).find((x) => x.key === key)?.video?.paused === undefined) ? playPauseVideo(key) : null);
       return why ? { ok: false, why } : { ok: true, key };
+    } },
+  { group: "Add", name: "studio_arrange_near", agent: false, icon: "move", title: "Move the nearest thing", description: "Pick the added thing nearest you, to move, turn, lift, copy or remove it.",
+    execute: () => { const a = nearestAdded(); if (a) arrange?.pick(a.key); else say({ ok: false, why: "Nothing's been added here yet" }); } },
+  { group: "Add", name: "studio_arrange", palette: false, title: "Move, turn, lift or copy an added thing",
+    description: "Stand an added thing somewhere else, for everyone in the room (needs play). key: the thing's (studio_added lists them); at: [x, z] in metres; turn: the way it faces, degrees; up: metres off the floor; copy: true makes a copy beside it and stands that instead. Leave out what stays. Answers with the thing as it stands.",
+    inputSchema: { type: "object", properties: { key: { type: "string" }, at: { type: "array", items: { type: "number" }, minItems: 2, maxItems: 2 }, turn: { type: "number" }, up: { type: "number" }, copy: { type: "boolean" } }, required: ["key"] },
+    execute: (args) => {
+      const g = check(obj({ key: str(32), at: opt(arr(num(-1000, 1000), 2, { min: 2 })), turn: opt(num(-3600, 3600)), up: opt(num(0, 100)), copy: opt(bool()) }), args);
+      return g ? arrangeThing(g) : { ok: false, why: "key: a string; at: [x, z]; turn, up: numbers; copy: true or false" };
     } },
   { group: "Add", name: "studio_remove", palette: false, title: "Take a thing out of the room",
     description: "Take an added thing away by its key (studio_added lists them), for everyone in the room (needs play).",
@@ -1704,7 +1752,7 @@ const show = here ? mountShow({
   },
   may: (can) => may(player)[can],
   say: (text) => { flash = { text, until: performance.now() + 2500 }; },
-  onToggle: (open) => { if (open) document.exitPointerLock?.(); else if (phase === "play") lock(); },
+  onToggle: (open) => { if (open) { document.exitPointerLock?.(); arrange?.close(false); } else if (phase === "play") lock(); },
 }) : null;
 if (show) { addCommands(show.commands); $("show-open").addEventListener("click", () => show.open()); showLamps = show.follow; showDrawn = () => show.paint(); show.follow(project.lights?.lamps); }
 // Tab, seated: the track's lane over the room (lane.tsx), its edits over the sesh as the player's
@@ -1732,6 +1780,31 @@ const desk = mountDesk({
 });
 // every sound source and its 2D app (sources.ts): the list, the button by the thing, Cmd+K and WebMCP
 const sourceChannelIds = (id: SourceId) => sourceChannels(id, project, jam.def.spots, rights.me);
+/** Your live input, as the sources' panels and Plug in both work it. */
+const liveInput: LiveInput = {
+  on: () => (myGuitar === null ? null : myAux ? "aux" : myInput === "mic" ? "vocal" : "guitar"),
+  plug: (id, from) => {
+    if (id !== "aux") return guitar(id === "vocal" ? "mic" : "guitar");
+    if (myGuitar === null) auxFrom = from ?? "";
+    return guitar("mic", async () => {
+      // the jack picked in the sound card picker, as the mic and the guitar have it
+      if (from === "card" && out) return (myCard = await openInput(out.ctx)).stream();
+      const raw = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
+      if (from !== "tab") return navigator.mediaDevices.getUserMedia({ audio: from ? { ...raw, deviceId: { exact: from } } : raw });
+      // a tab's sound only comes with its picture: the picture is dropped at once
+      const shared = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: raw }).catch((e: unknown) => {
+        throw e instanceof DOMException && e.name === "NotAllowedError" ? new Error("no tab was shared") : e;
+      });
+      for (const t of shared.getVideoTracks()) t.stop();
+      if (!shared.getAudioTracks().length) throw new Error("that tab shared no sound (tick Share tab audio)");
+      // the browser's own Stop sharing pulls it out here too (unplugging it here stops the track, which says nothing)
+      shared.getAudioTracks()[0]?.addEventListener("ended", () => { if (myGuitar !== null && myAux && auxFrom === "tab") void guitar(); });
+      return new MediaStream(shared.getAudioTracks());
+    });
+  },
+  level: () => guitarLevel("me") ?? 0,
+  monitor: (on) => { if (on !== undefined) { monitor = on; guitars?.level("me", on ? 1 : 0); } return monitor; },
+};
 const sources = mountSources({
   project: () => project, spots: () => jam.def.spots, me: () => rights.me, ready: () => phase === "play" && !!here, desk,
   here: () => ({ seat: jam.me.seat, near: jam.me.seat ? null : nearSpot(jam)?.id ?? null }),
@@ -1740,23 +1813,7 @@ const sources = mountSources({
   rack: { open: pedalRack, close: () => shutRack?.(), isOpen: () => !!shutRack },
   laneSource: () => (lane?.isOpen() ? SOURCES.find((x) => x.name === sourceSeat?.label)?.id ?? sourceAt(spotOf(jam, jam.me.seat)?.kind)?.id ?? null : null),
   busy: () => !!lane?.isOpen() || desk.isOpen() || !!decks?.isOpen() || help.isOpen() || seatBar.isOpen(),
-  input: {
-    on: () => (myGuitar === null ? null : myAux ? "aux" : myInput === "mic" ? "vocal" : "guitar"),
-    plug: (id, from) => {
-      if (id !== "aux") return guitar(id === "vocal" ? "mic" : "guitar");
-      return guitar("mic", async () => {
-        const raw = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
-        if (from !== "tab") return navigator.mediaDevices.getUserMedia({ audio: from ? { ...raw, deviceId: { exact: from } } : raw });
-        // a tab's sound only comes with its picture: the picture is dropped at once
-        const shared = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: raw });
-        for (const t of shared.getVideoTracks()) t.stop();
-        if (!shared.getAudioTracks().length) throw new Error("that tab shared no sound (tick Share tab audio)");
-        return new MediaStream(shared.getAudioTracks());
-      });
-    },
-    level: () => guitarLevel("me") ?? 0,
-    monitor: (on) => { if (on !== undefined) { monitor = on; guitars?.level("me", on ? 1 : 0); } return monitor; },
-  },
+  input: liveInput,
   voicing: (track) => far.voicing(track).map((v) => jam.others.get(v.peer)?.name || "someone"),
   daw: dawLink,
   onToggle: (open) => { if (open) { releaseAll(); document.exitPointerLock?.(); } else if (phase === "play") lock(); },
@@ -1915,7 +1972,6 @@ you.add("controls", { name: "Keys, mouse, gamepad", line: () => "What you can do
   { name: "Change the controls", line: () => "Your own keys, mouse and gamepad buttons", run: () => { you.close(); bindings.open(); } });
 you.add("look", $("you-gfx"));
 you.add("character", { name: "How you look", line: () => "Your character", run: () => { you.close(); void character.open(); } });
-you.add("plug", { name: "Your instrument", line: () => myGuitar === null ? "Plug in a guitar or a mic" : "Plugged in: press to unplug", run: () => void guitar().then(() => you.render()) });
 you.onToggle((open) => {
   // the graphics as they stand now (a pick keeps them and loads the room again)
   if (open) { renderGraphics($("set-gfx-presets"), $("set-gfx-knobs"), graphicsDeps, row); document.exitPointerLock?.(); }
@@ -1930,7 +1986,7 @@ const states = mountRoomStates({
     lessons.state()
       ? { id: "lesson", label: "Leave the lesson", icon: "graduation-cap", run: () => { lessons.leave(); lessonCard.frame(); play(); } }
       : { id: "lesson", label: "Lessons", icon: "graduation-cap", run: () => help.open("gear") },
-    // your own settings, one door: sound, controls, look, character, plug in
+    // your own settings, one door: sound, controls, look, character
     { id: "you", label: "You", icon: "user-round", run: () => you.open() },
     // the event's lights and sound, for whoever runs either
     ...(show && (may(player).lights || may(player).mix) ? [{ id: "show-desk", label: "Show desk", icon: "sliders-horizontal", run: () => show.open() }] : []),
@@ -2045,6 +2101,7 @@ function spotAt(x: number, y: number): string | null {
 let tapGoal: string | null = null, goalWas = Infinity, goalStuck = 0;
 function tapRoom(x: number, y: number) {
   if (phase !== "play") return;
+  if (arrange?.on()) return arrange.close(false);
   if (lane?.isOpen()) return lane.close();
   if (desk.isOpen()) return desk.close();
   if (sources.isOpen()) return sources.close();
@@ -2076,6 +2133,8 @@ function towardGoal(dt: number): { forward: number; right: number } | null {
 }
 const touch = touchScreen() ? new TouchControls(canvas, {
   tap: tapRoom,
+  hold: (x, y, pointer) => phase === "play" && !panelOpen() && !!arrange?.hold(x, y, pointer),
+  unhold: () => arrange?.close(false),
   note(code, down) {
     if (!down) return noteOff(`touch:${code}`);
     const n = jam.me.seat && phase === "play" ? keyNote(jam, project, code, octave) : null;
@@ -2087,6 +2146,9 @@ canvas.addEventListener("mousedown", (e) => {
   if (phase !== "play") return;
   if (lane?.isOpen()) return lane.close();
   if (desk.isOpen()) return desk.close();
+  // right-click, or a Mac's Ctrl-click: what's under it to arrange, but at the gear wall it lets go of a cable (below)
+  if ((e.button === 2 || (e.button === 0 && e.ctrlKey)) && arrange && !atWall.wants(jam)) return void (locked() ? arrange.open(innerWidth / 2, innerHeight / 2) : arrange.open(e.clientX, e.clientY));
+  if (arrange?.on()) return; // the pointer is arrange.ts's
   if (!locked()) { if (e.button === 0 && touchDecks(e)) return; const scr = e.button === 0 ? screenAt(e.clientX, e.clientY) : null; if (scr) return openScreen(scr); return lock(); }
   if (e.button === 0 && touchDecks(e)) return;
   // at the gear wall a click is the gear's: right-click lets go of a cable
@@ -2162,6 +2224,7 @@ function keyDown(code: string, shift = false) {
 document.addEventListener("keydown", (e) => {
   if (decks?.isOpen()) return; // the decks have the keys (src/dj/panel.ts)
   if (you.isOpen()) return; // so does the You menu (a show name typed there walks nobody)
+  if (plugIn?.isOpen()) return; // and Plug in, whose Esc is below
   // a source's panel or the list has the keys too: Tab closes it, and the rest are its own (a slider, a select)
   if (sources.isOpen() && e.code !== "Tab") return;
   if (e.code === "Space" || e.code === "Tab") e.preventDefault();
@@ -2183,7 +2246,7 @@ function openModules(open: boolean) {
 }
 $("modules-close").addEventListener("click", () => openModules(false));
 /** Something over the room has the mouse: a panel, the decks, the help card, the module list. */
-const panelOpen = () => viewHeld || !!building?.isOpen() || you.isOpen() || character.isOpen() || !$("modules").hidden || !!lane?.isOpen() || help.isOpen() || desk.isOpen() || !!decks?.isOpen() || !!social?.isOpen() || !!chatBox?.busy() || !!show?.isOpen() || sources.isOpen() || !!addPanel?.isOpen() || !!videoPanel?.isOpen();
+const panelOpen = () => viewHeld || !!building?.isOpen() || you.isOpen() || character.isOpen() || !$("modules").hidden || !!lane?.isOpen() || help.isOpen() || desk.isOpen() || !!decks?.isOpen() || !!social?.isOpen() || !!chatBox?.busy() || !!show?.isOpen() || sources.isOpen() || !!plugIn?.isOpen() || !!addPanel?.isOpen() || !!videoPanel?.isOpen();
 /** Esc in the menu takes you back into the room; out of it, Esc steps back out of whatever is over the room, one at a time. */
 document.addEventListener("keydown", (e) => {
   if (e.code !== "Escape" || e.repeat) return;
@@ -2192,8 +2255,11 @@ document.addEventListener("keydown", (e) => {
   // the character dialog and build mode close themselves on Esc, back to wherever you were
   if (character.isOpen() || building?.isOpen()) return;
   if (show?.isOpen()) return show.close();
+  // the sound card picker, open over Plug in, closes alone
+  if (plugIn?.isOpen()) return e.target instanceof Element && e.target.closest(".qs-card") ? undefined : plugIn.toggle(false);
   if (phase === "menu" && here && !$("door-room").hidden && !waiting()) return play();
   if (phase !== "play") return;
+  if (arrange?.on()) return arrange.close(true);
   if (social?.isOpen()) return void social.open(false);
   if (chatBox?.isOpen()) return void chatBox.open(false);
   if (sources.isOpen()) return sources.close();
@@ -2208,28 +2274,36 @@ document.addEventListener("keydown", (e) => {
 // mouse back. Which it was shows a moment later: Esc leaves the page focused and in view.
 document.addEventListener("pointerlockchange", () => {
   if (locked()) return states.away(false);
-  if (phase !== "play" || panelOpen() || states.isAway) return;
+  if (phase !== "play" || panelOpen() || arrange?.on() || states.isAway) return;
   releaseAll();
   setTimeout(() => {
-    if (locked() || phase !== "play" || panelOpen() || states.isAway) return;
+    if (locked() || phase !== "play" || panelOpen() || arrange?.on() || states.isAway) return;
     // another window or tab took the mouse: away, not a pause
     if (document.visibilityState !== "visible" || !document.hasFocus()) { if (matchMedia("(pointer: fine)").matches) states.away(true); return; }
     pauseRoom();
   }, 150);
 });
 /** In the room without the mouse (back from another tab): a quiet word, not the menu. */
-const away = () => phase === "play" && !locked() && !panelOpen() && matchMedia("(pointer: fine)").matches;
+const away = () => phase === "play" && !locked() && !panelOpen() && !arrange?.on() && matchMedia("(pointer: fine)").matches;
 // a MIDI keyboard plays wherever you sit, note for note (the kit takes its notes as the home row's drums, in order)
-void startMidi({
-  on(note, vel) {
-    const s = spotOf(jam, jam.me.seat);
-    if (!s || phase !== "play") return;
-    const n = keyNote(jam, project, s.kind === "drums" ? DRUM_KEYS[note % DRUM_KEYS.length] : "KeyA", 0);
-    if (n) noteOn(`midi:${note}`, s.kind === "drums" ? n : { track: n.track, midi: note }, vel);
-  },
-  off(note) { noteOff(`midi:${note}`); },
-  panic: releaseAll, bend(x) { overlay.wheels.midi(x); }, cc(n, v) { if (n === 1) overlay.wheels.mod = v; }, devices() {},
-});
+let midiNames: string[] | null = null, midiHeardAt = 0, midiStop: (() => void) | null = null;
+/** Listen to every MIDI input there is, now and as they come; again when Plug in asks (the browser said no the first time). */
+async function hookMidi() {
+  midiStop?.();
+  midiStop = await startMidi({
+    on(note, vel) {
+      midiHeardAt = performance.now();
+      const s = spotOf(jam, jam.me.seat);
+      if (!s || phase !== "play") return;
+      const n = keyNote(jam, project, s.kind === "drums" ? DRUM_KEYS[note % DRUM_KEYS.length] : "KeyA", 0);
+      if (n) noteOn(`midi:${note}`, s.kind === "drums" ? n : { track: n.track, midi: note }, vel);
+    },
+    off(note) { noteOff(`midi:${note}`); },
+    panic: releaseAll, bend(x) { overlay.wheels.midi(x); }, cc(n, v) { midiHeardAt = performance.now(); if (n === 1) overlay.wheels.mod = v; }, devices(names) { midiNames = names; },
+  });
+  if (!midiStop) midiNames = null;
+}
+void hookMidi();
 
 // ---- a party's join link (#5963): the owner's live party, asked every few seconds; a scene switch walks everyone over ----
 const partyOwner = here ? partyFrom(location.search) : null;
@@ -2474,7 +2548,18 @@ if (here) addPanel = mountAddPanel({
   add: (id, form) => { const r = addThing(id, form); return r.ok ? null : r.why; },
   mine: () => loadYou().gear,
   remove: removeThing,
-  onToggle: (open) => { if (open) { releaseAll(); keys.clear(); document.exitPointerLock?.(); } },
+  onToggle: (open) => { if (open) { releaseAll(); keys.clear(); document.exitPointerLock?.(); arrange?.close(false); } else addSpot = null; },
+});
+if (here) arrange = mountArrange({
+  canvas, camera, scene, group: addedGroup, bounds: addBounds,
+  added: () => project.added ?? [],
+  barred: () => (may(player).play ? null : "Listen only: the leader hasn't let you play"),
+  change: (added) => player.edit({ t: "added", added }),
+  addAt: (at) => { addPanel?.toggle(true); addSpot = at; },
+  rebuild: () => (owner() ? () => void openBuild() : null),
+  look: (dx, dy) => { jam.me.yaw -= dx * 0.004 * ctl.lookX; jam.me.pitch = clamp(jam.me.pitch - dy * 0.004 * ctl.lookY * (ctl.invertY ? -1 : 1), -1.2, 1.1); },
+  say: (text) => { flash = { text, until: performance.now() + 2600 }; },
+  onToggle: (on, back) => { if (on) document.exitPointerLock?.(); else if (back && !touch && phase === "play") lock(); },
 });
 const addCard = here ? mountAddCard({ open: () => addPanel?.toggle(true) }) : null;
 const videoPanel = here ? mountVideoPanel({
@@ -2483,6 +2568,28 @@ const videoPanel = here ? mountVideoPanel({
   toggle: playPauseVideo,
   onToggle: (open) => { if (open) { releaseAll(); keys.clear(); document.exitPointerLock?.(); } },
 }) : null;
+if (here) {
+  const source = (what: Plug) => (what === "mic" ? "vocal" : what === "guitar" ? "guitar" : "aux");
+  const now = (): Plug | null => (myGuitar === null ? null : myAux ? (auxFrom === "tab" ? "tab" : "line") : myInput);
+  plugIn = mountPlugIn({
+    now,
+    async plug(what) {
+      flash = { text: "", until: 0 };
+      await liveInput.plug(source(what), what === "tab" ? "tab" : what === "line" ? "card" : undefined);
+      return now() === what ? null : flash.text || "That didn't go in";
+    },
+    unplug: () => (myGuitar === null ? Promise.resolve() : guitar()),
+    level: liveInput.level, monitor: liveInput.monitor,
+    tune: (what) => say(sources.open(source(what))),
+    card: openSoundCard,
+    midi: () => ({ names: midiNames, heardAt: midiHeardAt, plays: spotOf(jam, jam.me.seat)?.label ?? null }),
+    findMidi: hookMidi,
+    onToggle: (open) => { if (open) { releaseAll(); keys.clear(); document.exitPointerLock?.(); arrange?.close(false); } else if (phase === "play") lock(); },
+  });
+  qs.slot("faces").prepend(plugIn.button);
+  addCommands([buttonCommand("#plug-open", { group: "Studio", name: "studio_plug_in", title: "Plug in: a mic, a guitar, a tab's sound, MIDI", description: "Open or close Plug in: add an audio source, tap into another tab's sound, or hook up MIDI gear." })]);
+  setInterval(() => plugIn?.draw(), 500); // I and the seat's own buttons plug in too: the button in the bar follows
+}
 /** The join's checklist (../join-flow.ts, #7531): what it ticked for this room goes in through the Add path, once you're in and the room is live. */
 function addPicked() {
   if (!here || phase !== "play" || status.state !== "online") return;
@@ -2504,10 +2611,10 @@ function addCardOnce() {
     addCard.show();
   });
 }
-if (here && peopleBtn) curated = curateStudio({ shell: qs, add: () => addPanel?.toggle(true), room: [$("sources-open"), $("desk-open"), decksBtn, states.button], plug: (input) => void guitar(input), take: takeBar.el, strip: strip.el, stand: () => { if (jam.me.seat) sitOrStand(); }, seat: $("seat"), main: $("source-near"), people: peopleBtn, heard: $("heard") });
+if (here && peopleBtn) curated = curateStudio({ shell: qs, add: () => addPanel?.toggle(true), room: [$("sources-open"), $("desk-open"), decksBtn, states.button], take: takeBar.el, strip: strip.el, stand: () => { if (jam.me.seat) sitOrStand(); }, seat: $("seat"), main: $("source-near"), people: peopleBtn, heard: $("heard") });
 
 if (chatBox) qs.slot("faces").append(chatBox.button);
-function menu() { if (phase !== "play") seatBar.sync(false); states.button.hidden = phase !== "play" || !here; social?.show(phase === "play"); chatBox?.show(phase === "play"); tune.show(!!here && phase === "play"); decksBtn.hidden = phase !== "play"; $("menu").hidden = phase === "play" || sweeping || states.paused; door(); people(); invites(); if (phase === "menu") void refreshHub(); }
+function menu() { if (phase !== "play") seatBar.sync(false); states.button.hidden = phase !== "play" || !here; social?.show(phase === "play"); chatBox?.show(phase === "play"); if (plugIn) { plugIn.button.hidden = phase !== "play"; if (phase !== "play") plugIn.toggle(false); } tune.show(!!here && phase === "play"); decksBtn.hidden = phase !== "play"; $("menu").hidden = phase === "play" || sweeping || states.paused; door(); people(); invites(); if (phase === "menu") void refreshHub(); }
 /** The room has a password and turned this page away for it (world.ts locked): the entry panel asks for it. */
 function gated() { return !!here && status.state === "full" && (status.full === "code" || status.full === "tries"); }
 /** Enter with the password typed: kept in this browser for this room (net.ts saveCode), and the page knocks again with it. */
@@ -2639,6 +2746,8 @@ function view(t: number) {
   if (mode === "sweep" && t - turnAt > SWEEP.lap) sweepOver();
   return { c: shot, settled: mode === "own" && (!flyFrom || k >= 1) };
 }
+/** The last frame the camera moved in, for the harness: what's on the page holds still once it has. */
+let cameraMoved = 0;
 function frame(now: number) {
   const dt = Math.min(0.05, (now - last) / 1000), t = now / 1000;
   last = now;
@@ -2702,7 +2811,7 @@ function frame(now: number) {
   const { c, settled } = view(t), first = jam.me.cam === "first" && settled;
   const player = holding.size > 0 ? [jam.me.x, jam.me.z] : [...jam.others.values()].find((o) => o.held.size > 0)?.at;
   watched = player ? new THREE.Vector3(player[0], 1, player[1]) : null;
-  busyNow = musicOn() || !!player || !settled || guideCam.on;
+  busyNow = musicOn() || !!player || !settled || guideCam.on || !!arrange?.on();
   if (c.boom > 0.7 || first) {
     drawPerson("me", look, null, jam.me.x, jam.me.z, jam.me.y, jam.me.yaw, spotOf(jam, jam.me.seat), holding.size > 0, dt, t, true);
     drawn.get("me")?.fig.fade(first ? 0 : c.head);
@@ -2736,9 +2845,13 @@ function frame(now: number) {
   const tubeEars = tune.ears(jam.me), tubeAt = tubeEars ? roomLevel(tubeSpeakers, tubeEars) : 0;
   roomTubes.follow(booth.sides, roomNow(), (peer) => tubeLevel(peer, tubeAt));
   const shown = guideCam.pose(c, t) ?? c;
+  if (Math.hypot(camera.position.x - shown.at[0], camera.position.y - shown.at[1], camera.position.z - shown.at[2]) > 0.001 || Math.abs(camera.rotation.y - shown.yaw) + Math.abs(camera.rotation.x - shown.pitch) > 0.001) cameraMoved = now;
   camera.position.set(...shown.at);
   camera.rotation.set(shown.pitch, shown.yaw, 0);
-  $("cross").hidden = jam.me.cam !== "first" && !atWall.wants(jam);
+  if (phase !== "play" && arrange?.on()) arrange.close(false);
+  camera.updateMatrixWorld();
+  arrange?.frame();
+  $("cross").hidden = !!arrange?.on() || jam.me.cam !== "first" && !atWall.wants(jam);
   setText($("hint"), now < flash.until ? flash.text : away() ? "Click to look around. Esc: pause" : roomTubes.note() ?? videos?.note() ?? hint());
   help.frame(phase === "play");
   seatBar.sync(phase === "play" && !desk.isOpen() && !decks?.isOpen() && !lane?.isOpen() && !help.isOpen());
@@ -2935,6 +3048,11 @@ const harness = {
   added: () => ({ added: project.added ?? [], drawn: addedGroup.children.length, panel: addPanel?.isOpen() ?? false, card: addCard?.isOpen() ?? false }),
   /** An added screen's middle on the page (px), to tap or click it; null when it's off the page. */
   addedOnScreen: (key: string) => addedOnScreen(key),
+  /** The camera has come to rest (it swings round behind you after a look, a walk or a stand): a place on the page is good to press. */
+  cameraStill: () => last - cameraMoved > 200,
+  /** What's being arranged (arrange.ts), and where an added thing's middle is on the page (px), to press it. */
+  arranging: () => arrange?.state() ?? null,
+  addedOnPage: (key: string) => arrange?.onPage(key) ?? null,
   /** The video screens' players (video-screen.ts, #7569): each one's video, the room's second for it and the player's; and its panel open or not. */
   videos: () => ({ screens: videos?.state(roomNow()) ?? [], panel: videoPanel?.isOpen() ?? false }),
   /** What Rec records now (null: nothing), and each track's take. */
@@ -2948,6 +3066,8 @@ const harness = {
   settings: (to?: "open") => { if (to) tabs.go("tab-setup"); return settings?.state() ?? null; },
   /** Build the room (build-mode.ts): "open" it, or with nothing read it: the step it's on, the plan as picked, what's locked in. */
   build: async (to?: "open") => { if (to) await openBuild(); return building?.state() ?? null; },
+  /** Plug in (plug-in.ts): what's in, what it says and the MIDI gear it lists; with an argument, "open" or "close" it first. */
+  plugIn: (to?: "open" | "close") => { if (to) plugIn?.toggle(to === "open"); return plugIn?.state() ?? null; },
   /** The You menu (../you-menu.ts): open it on a section, close it, or with nothing just read it. */
   you: (to?: Section | "close") => { if (to === "close") you.close(); else if (to) you.open(to); return you.state(); },
   studio: (id?: string) => ({ ...(id ? moveStudio(id) : {}), here: pick, sesh: project.studio ?? null, lead: iLead(), owner: owner(), studios: studios().map((x) => x.id), moving: movingTo }),

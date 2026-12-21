@@ -80,6 +80,8 @@ export function doesWhat(a: Addable, f: Form): string {
 
 /** At most this many things added to one room: with this many in, one has to go before another fits. */
 export const MAX_ADDED = 24;
+/** How high a thing can be lifted, metres, where the ceiling is higher still. */
+export const MAX_LIFT = 8;
 
 /**
  * What a video screen plays, the same for everyone in the room (video-screen.ts): a YouTube id or a video file's
@@ -100,6 +102,8 @@ export const Added = obj({
   form: oneOf(FORMS),
   at: arr(num(-ROOM_M, ROOM_M), 2, { min: 2 }),
   yaw: num(-Math.PI * 2, Math.PI * 2),
+  /** How far it's lifted off the floor, metres (arrange.ts); left out, it stands on it. */
+  y: opt(num(0, MAX_LIFT)),
   /** A video screen's video, once someone picked one. */
   video: opt(ScreenVideo),
 });

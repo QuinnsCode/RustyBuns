@@ -30,6 +30,7 @@ export const ACTIONS: Action[] = [
   { key: "Shift", does: "Hold to run (or the left stick in, the right trigger, or the touch stick pushed to its edge)", icon: "footprints", where: "walk", table: "Run" },
   { key: "Space", does: "Hop", icon: "arrow-up", where: "walk", strip: 3, short: "hop", table: "Hop; seated, stand up" },
   { key: "E", does: "Sit at the instrument or seat in front of you (or click it)", icon: "armchair", where: "walk", strip: 1, short: "sit", table: "Sit at a spot" },
+  { key: "Right-click", does: "Arrange what's been added: move, turn, lift, copy or remove it; on bare floor, add something there (on a touch screen, hold a finger on it)", icon: "move", where: "walk", table: "Arrange a thing" },
   { key: "V", does: "First person, or over the shoulder", icon: "switch-camera", where: "walk", strip: 4, short: "camera" },
   { key: "I", does: "Plug in your guitar (in the vocal booth, your mic)", icon: "guitar", where: "walk", strip: 2, short: "guitar" },
   { key: "K", does: "A new sound wall module in your hands, for the gear wall's case", icon: "circuit-board", where: "walk" },
