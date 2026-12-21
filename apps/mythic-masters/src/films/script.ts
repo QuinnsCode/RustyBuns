@@ -1,0 +1,103 @@
+// The mythics' films (#8258): an entrance each, in its own place and its own manner, and two finishes, one for the bind
+// (it goes into the Book its own way) and one for the loss (what it does with you). This file is the cutting list: how
+// long each shot runs, what is heard and when, where the two-second version starts. No three.js and no DOM: the
+// director plays it and the tests read it. src/films/stage.ts draws it, one set a mythic (src/films/<id>.ts).
+// The words are content/films.json: one line of the Book's at most, over a quiet shot, never over the scare.
+import type { Scene } from "../director.ts";
+import WORDS from "../../content/films.json";
+
+export type Mythic = keyof typeof WORDS;
+export const PARTS = ["entrance", "bind", "loss"] as const;
+export type Part = (typeof PARTS)[number];
+export const filmed = (id: string): id is Mythic => Object.hasOwn(WORDS, id);
+export const FILMED = Object.keys(WORDS).filter(filmed);
+
+/** What a film can sound like (src/films/sound.ts). */
+export type Sound = "hoof" | "wing" | "howl" | "howl-far" | "breath" | "hum" | "snap" | "splash" | "bell" | "tap" | "thump" | "clap" | "shriek" | "wind" | "waltz";
+export interface Cuts {
+  /** Seconds each shot runs, in order: the set has one take for each. */
+  cuts: readonly number[];
+  /** The second the two-second version starts at: the best moment. */
+  short: number;
+  /** When the Book's line comes up, and when it is gone again. */
+  say: readonly [from: number, to: number];
+  sounds: readonly (readonly [at: number, what: Sound])[];
+}
+/** How long a film runs once you have seen it whole. */
+export const SHORT = 2;
+
+const each = (at: readonly number[], what: Sound) => at.map((t): [number, Sound] => [t, what]);
+const every = (from: number, gap: number, n: number, what: Sound) => each(Array.from({ length: n }, (_, i) => from + i * gap), what);
+/** When each hoofprint lands on the roof: the tread quickens, stops, and the last two are close enough to touch. */
+export const PRINTS = [1.1, 1.8, 2.5, 3.3, 3.8, 4.3, 4.75, 5.2, 5.6, 6.0, 6.7, 7.3] as const;
+/** The dancer's steps, one a beat. The thirteenth is late. */
+export const STEPS = [2.6, 3.05, 3.5, 3.95, 4.4, 4.85, 5.3, 5.75, 6.2, 6.65, 7.1, 7.55, 8.9] as const;
+
+export const CUTS: Record<Mythic, Record<Part, Cuts>> = {
+  "jersey-devil": {
+    entrance: { cuts: [3.2, 3.2, 2.1, 3], short: 8.9, say: [0.5, 3], sounds: [[0, "wind"], ...each(PRINTS, "hoof"), [8.9, "wing"], [9.6, "shriek"], [10.3, "wing"]] },
+    bind: { cuts: [2.1, 2.1, 1.5], short: 2.1, say: [4.3, 5.7], sounds: [[0.1, "shriek"], ...every(0.7, 0.28, 5, "hoof"), ...every(2.2, 0.2, 9, "hoof"), [4.25, "clap"]] },
+    loss: { cuts: [1.9, 3.7], short: 1.9, say: [3, 5.4], sounds: [...every(0, 0.6, 3, "wing"), [2, "wind"]] },
+  },
+  mothman: {
+    entrance: { cuts: [4, 2.4, 1.9, 3.2], short: 9.3, say: [0.9, 3.4], sounds: [[0, "wind"], [2.2, "hum"], [8.3, "wing"], [9.3, "wing"], [10.2, "wing"]] },
+    bind: { cuts: [2.7, 2, 1.2], short: 1.9, say: [4.7, 5.8], sounds: [[0, "hum"], ...every(0.2, 0.42, 9, "wing"), [4.6, "clap"]] },
+    loss: { cuts: [1.7, 4], short: 1.7, say: [3.4, 5.5], sounds: [[0, "wing"], [0.8, "wing"], [1.7, "wind"], [2.2, "wing"], [3.4, "wing"]] },
+  },
+  hidebehind: {
+    entrance: { cuts: [2.8, 2.3, 2.1, 2, 2.6], short: 9.6, say: [0.6, 2.7], sounds: [[0, "wind"], [2.6, "snap"], [4.9, "snap"], [7.1, "breath"], [9.4, "thump"]] },
+    bind: { cuts: [3, 1.6], short: 1.3, say: [3.1, 4.5], sounds: [[0.6, "snap"], [1.5, "breath"], [2.9, "clap"]] },
+    loss: { cuts: [4.8], short: 1.2, say: [2.9, 4.7], sounds: [[0, "wind"], [1.5, "snap"], [2, "thump"]] },
+  },
+  sasquatch: {
+    entrance: { cuts: [3.2, 3.2, 2.4, 3.2], short: 9.6, say: [1, 3], sounds: [[0, "wind"], [3.4, "breath"], [5.4, "breath"], [7.3, "breath"], [8.9, "snap"], [9.8, "thump"], [10.7, "breath"]] },
+    bind: { cuts: [2.5, 2.4], short: 1.4, say: [3.3, 4.8], sounds: [[0.3, "breath"], [1.6, "breath"], [2.9, "clap"]] },
+    loss: { cuts: [2.7, 3], short: 3.6, say: [3.2, 5.5], sounds: [...every(0.2, 0.8, 3, "thump"), [3.2, "breath"]] },
+  },
+  champ: {
+    entrance: { cuts: [3.6, 2.4, 2.8, 3.6], short: 9.4, say: [1, 3.3], sounds: [[4, "tap"], [4.8, "tap"], [6.4, "hum"], [8.9, "splash"], [10.6, "breath"]] },
+    bind: { cuts: [3.2, 1.9], short: 1, say: [3.5, 5], sounds: [...every(0.6, 0.85, 3, "splash"), [3.1, "clap"]] },
+    loss: { cuts: [1.8, 3.6], short: 1.6, say: [2.9, 5.2], sounds: [[0, "splash"], [1.2, "splash"], [1.9, "thump"], [2.7, "tap"]] },
+  },
+  chupacabra: {
+    entrance: { cuts: [3, 2.6, 2.4, 3], short: 9, say: [0.7, 2.8], sounds: [[0.4, "bell"], [1.7, "bell"], [3.5, "bell"], [8, "breath"], [9.2, "snap"], [9.7, "shriek"]] },
+    bind: { cuts: [2.5, 2], short: 0.8, say: [2.8, 4.4], sounds: [[0.7, "snap"], [1.9, "clap"], [3, "bell"]] },
+    loss: { cuts: [1.4, 3.6], short: 1.6, say: [2.6, 4.9], sounds: [[0, "breath"], [0.6, "thump"], [1.8, "bell"], [3.4, "bell"]] },
+  },
+  rougarou: {
+    entrance: { cuts: [2.6, 3.4, 1.9, 1.4, 3], short: 9.6, say: [0.5, 2.5], sounds: [[0, "waltz"], ...each(STEPS, "tap"), [8.9, "thump"], [10, "breath"]] },
+    bind: { cuts: [3.2, 1.6], short: 1.6, say: [3.3, 4.7], sounds: [...every(0.3, 0.2, 13, "tap"), [3.1, "clap"]] },
+    loss: { cuts: [2.4, 3.2], short: 2.6, say: [3.2, 5.4], sounds: [[0, "waltz"], [2.4, "wind"], ...every(2.7, 0.45, 6, "tap")] },
+  },
+  "ozark-howler": {
+    entrance: { cuts: [5, 3, 2.6, 3.2], short: 11.5, say: [1.4, 3.9], sounds: [[0.1, "howl"], [5.2, "howl-far"], [8.2, "wind"], [10.8, "breath"], ...every(11.8, 0.4, 3, "thump")] },
+    bind: { cuts: [2.6, 2.3], short: 1, say: [3.2, 4.8], sounds: [[0, "howl-far"], [2.5, "clap"], [3.9, "thump"]] },
+    loss: { cuts: [2.2, 3.2], short: 0.4, say: [2.9, 5.2], sounds: [[0, "howl"], [2.2, "wind"]] },
+  },
+};
+export const secondsOf = (id: Mythic, part: Part) => CUTS[id][part].cuts.reduce((a, b) => a + b, 0);
+
+/** What the stage draws: whose film, which part, and the second of it. */
+export interface Rolling { id: Mythic; part: Part; t: number }
+
+/** A mythic's film, whole or (`short`) its best two seconds. Any key skips it, and it holds the fight as an intro does. */
+export function film(id: Mythic, part: Part, short = false): Scene {
+  const { say, short: from } = CUTS[id][part], seconds = short ? SHORT : secondsOf(id, part), t0 = short ? from : 0;
+  return {
+    id: "film", seconds, skip: true, hold: true, bars: 1, tape: 0, freeze: 0,
+    // the short one is the moment itself, so nobody talks over it
+    lines: short ? [] : [[say[0], WORDS[id][part]], [say[1], ""]],
+    film: (t) => ({ id, part, t: t0 + t }),
+    look: (t) => ({ dip: Math.max(1 - t / 0.35, 1 - (seconds - t) / 0.22, 0) }),
+  };
+}
+
+const SEEN_KEY = "mythic-masters.films";
+/** The films seen (or skipped) on this device: each plays whole once, then its two-second version. */
+export function seenFilms(store: Pick<Storage, "getItem" | "setItem">) {
+  const read = () => { try { return new Set((store.getItem(SEEN_KEY) ?? "").split(",").filter(Boolean)); } catch { return new Set<string>(); } };
+  return {
+    has: (id: Mythic, part: Part) => read().has(`${id}:${part}`),
+    add: (id: Mythic, part: Part) => { try { store.setItem(SEEN_KEY, [...read().add(`${id}:${part}`)].join(",")); } catch { /* a private window: whole again next time */ } },
+  };
+}

@@ -91,6 +91,9 @@ import { mountScenes, playNamed, sceneLink } from "@rustybuns/util/director";
 import { Memories } from "@rustybuns/util/memories";
 import { identified, intro, type Subject } from "./casefile.ts";
 import { drowner } from "./drown.ts";
+import { film, FILMED, filmed, type Mythic, type Part, seenFilms } from "./films/script.ts";
+import { filmSound } from "./films/sound.ts";
+import { filmStage } from "./films/stage.ts";
 import { ambience } from "./world/ambience.ts";
 import { findTape, ISLE_N, isleTapesFound, lightFire, sight, tapeOf, tapesFound, type Poi } from "./world/poi.ts";
 import { lairLook, PACKS, type Pack } from "./packs.ts";
@@ -542,6 +545,23 @@ const director = new Director();
 // (@rustybuns/util/memories). Only what is wrapped in memories.mark below is kept: the tapes, the arrivals, the
 // landmarks, a first binding. A passing gag or a fight's faceoff never is.
 const memories = new Memories("mythic-masters.memories");
+// The mythics' films (src/films/): a set built while you are on the last stretch of its trail, never waited for.
+const films = filmStage({ env: () => scene.environment, still: () => matchMedia("(prefers-reduced-motion: reduce)").matches, low: () => drawn === "low", warm: (s, c) => compileFor(s, c, s) });
+const filmsSeen = seenFilms(localStorage);
+/** Plays `id`'s film if its set is up: whole the first time, its two seconds after that. False: the plain scene plays instead. */
+function rollFilm(id: string, part: Part): boolean {
+  if (!filmed(id) || !films.ready(id)) return false;
+  const short = filmsSeen.has(id, part), s = film(id, part, short), name = creature(id).name;
+  if (!director.play(short ? s : memories.mark(s, { id: `film:${id}:${part}`, scene: `${id}-${part}`, title: { entrance: `${name}: how it came in`, bind: `${name}: how it went into the Book`, loss: `${name}: what it did with you` }[part], sub: "Film" }))) return false;
+  filmsSeen.add(id, part);
+  return true;
+}
+/** Points the page's drawing at the arena and its camera, or at a film's set and its own; the answer draws it. */
+function onStage(set: THREE.Scene | null) {
+  const s = set ?? scene, c = set ? films.camera : camera, pass = composer?.passes[0];
+  if (pass instanceof RenderPass) { pass.scene = s; pass.camera = c; }
+  return () => { if (composer) composer.render(); else renderer.render(s, c); };
+}
 let poke = false; // a key or a tap this frame, to cut a scene short
 let skipped: CutScene | null = null; // the scene a key cut short, while it fades out on real time (frame)
 let pending: { m: Match; bound: boolean } | null = null; // a fight over, its result waiting on a freeze frame
@@ -702,7 +722,7 @@ function fightTrip() {
   // The director's: a keeper or a mythic gets its intro the first round, and so does a wild one you've never met;
   // the last of the line-up gets a word.
   const f = m?.f[1];
-  if (f && trip.foeHp === null && (kind === "keeper" || kind === "mythic" || (kind === "wild" && (trip.known === "new" || !!foe.title)))) {
+  if (f && trip.foeHp === null && !(kind === "mythic" && rollFilm(foe.id, "entrance")) && (kind === "keeper" || kind === "mythic" || (kind === "wild" && (trip.known === "new" || !!foe.title)))) {
     const place = kind === "keeper" ? sections(region)[trip.k]!.name : region.name;
     const sub = kind === "mythic" ? `The mythic of ${region.name} · Lv ${foe.level}` : kind === "keeper" ? `Keeper of ${place} · Lv ${foe.level}` : foe.title ? `${foe.title} · Sighting · Lv ${foe.level}` : `Wild · Lv ${foe.level}`;
     director.play(intro(subject(foe.id, region, { kind, known: trip.known, bound: boundCount(journey), place, sub }), f.pos, f.b.height, trip.k));
@@ -2128,7 +2148,9 @@ function ended(m: Match, bound = false) {
   }
   // The first of its kind the totem binds is the moment you find out what it was (src/casefile.ts).
   const first = bound && journey && !owns(journey, t.foe.id) && t.kind !== "deadly" ? journey : null;
-  director.play(first ? memories.mark(identified(t.foe.id, creature(t.foe.id).name, boundCount(first) + 1, { ...loser.pos }, t.k), { id: `identified:${t.foe.id}`, scene: "identified", title: creature(t.foe.id).name, sub: "Bound for the first time", args: { creature: t.foe.id, name: creature(t.foe.id).name, n: boundCount(first) + 1, k: t.k } }) : freeze(bound ? "bound" : won ? "won" : "lost", { ...loser.pos }, t.k));
+  // A mythic goes into the Book its own way, and does its own thing with you (src/films/); a first bind's name comes after it.
+  const own = t.kind === "mythic" && (bound ? rollFilm(t.foe.id, "bind") : wiped && rollFilm(t.foe.id, "loss"));
+  if (first || !own) director.play(first ? memories.mark(identified(t.foe.id, creature(t.foe.id).name, boundCount(first) + 1, { ...loser.pos }, t.k), { id: `identified:${t.foe.id}`, scene: "identified", title: creature(t.foe.id).name, sub: "Bound for the first time", args: { creature: t.foe.id, name: creature(t.foe.id).name, n: boundCount(first) + 1, k: t.k } }) : freeze(bound ? "bound" : won ? "won" : "lost", { ...loser.pos }, t.k));
   pending = { m, bound };
 }
 function finish(m: Match, bound = false) {
@@ -2618,6 +2640,7 @@ function settingsNote(dialog: HTMLElement, over: boolean) {
 const chart = mountFieldChart($("#controls-host"), (open) => { paused = open; keys.clear(); fingers.clear(); });
 
 const drown = drowner(() => volumeOf(controls.get(), "sfx", "drown"));
+const filmNoise = filmSound(() => volumeOf(controls.get(), "sfx", "wild"));
 const wilds = ambience(() => (world.shown && !paused ? volumeOf(controls.get(), "sfx", "wild") : 0));
 const pen = quill(() => volumeOf(controls.get(), "sfx", "quill"));
 penSound((lines, step) => pen.write(lines, step));
@@ -2668,6 +2691,7 @@ function cinema(st: Stage) {
   const on = st.bars > 0.001 || st.tape > 0.001 || st.freeze > 0.001 || st.dip > 0.001 || st.flash > 0.001 || st.speed > 0.001 || !!st.caption || !!st.title || !!st.versus || !!st.pov;
   cine.hidden = !on;
   document.body.classList.toggle("cine-hold", director.holding);
+  document.body.classList.toggle("filming", !!st.film);
   const filter = [st.tape > 0.01 ? `saturate(${(1 - 0.5 * st.tape).toFixed(2)}) contrast(${(1 + 0.2 * st.tape).toFixed(2)}) sepia(${(0.15 * st.tape).toFixed(2)})` : "",
     st.muffle > 0.01 || st.whip > 0.01 ? `blur(${(3 * st.muffle + 7 * st.whip).toFixed(2)}px)` : "", // you can't make it out either; or the camera whipped round
     st.freeze > 0.01 ? `sepia(${(0.75 * st.freeze).toFixed(2)}) contrast(${(1 + 0.12 * st.freeze).toFixed(2)})` : ""].filter(Boolean).join(" ");
@@ -2737,6 +2761,9 @@ addEventListener("pointerdown", () => { if (director.skippable) poke = true; });
  *  A second `t` jumps there and holds it. No name: the scenes' names. */
 function playScene(name: string | undefined, k = 0, t: number | null = null): boolean | string[] {
   if (!name) return Object.keys(SCENES);
+  const id = FILMED.find((m) => name.startsWith(`${m}-`));
+  // a film asked for by name waits for its set; the fights never do
+  if (id && Object.hasOwn(SCENES, name) && !films.ready(id)) { void films.want(id).then((up) => { if (up) playNamed(director, SCENES, name, whereNow(k), t); }); return true; }
   return playNamed(director, SCENES, name, whereNow(k), t);
 }
 /** Where a scene played by name happens: where you stand in the world, or over the fight. */
@@ -2756,7 +2783,7 @@ function recall(id: string, t: number | null = null): boolean {
   const where: Where = { ...w, n: n("n") ?? w.n, name: txt("name") ?? w.name, label: txt("label"), creature: txt("creature"),
     ...(Array.isArray(lines) ? { lines } : {}), ...(vx !== undefined && vy !== undefined && vz !== undefined ? { view: { x: vx, y: vy, z: vz } } : {}) };
   if (journalOpen) openJournal(false);
-  return playNamed(director, SCENES, mem.scene, where, t);
+  return FILMED.some((m) => mem.scene.startsWith(`${m}-`)) ? playScene(mem.scene, 0, t) === true : playNamed(director, SCENES, mem.scene, where, t);
 }
 mountScenes({ list: () => Object.keys(SCENES), play: (name, t) => playScene(name, 0, t ?? null) === true, state: () => ({ beat: director.beat, paused: director.paused, ...director.stage }) });
 
@@ -2847,9 +2874,12 @@ function frame(now: number) {
   frameShot(director.stage.shot);
   cinema(director.stage);
   drown.update(director.stage);
+  filmNoise.update(director.paused ? null : director.stage.film);
+  if (world.shown && journey) { const g = REGIONS[world.pose().region - 1]; if (g?.tier === "playable" && cleared(journey, g.n) >= SECTIONS - 1) { const id = mythicOf(g).id; if (filmed(id)) void films.want(id); } }
+  const set = films.step(director.stage.film, dt, camera.aspect), draws = onStage(set);
   const wild = world.ambient();
   wilds.update(wild, dt);
-  tune.tick(cueNow(wild.night), nearTheEnd(), paused);
+  tune.tick(cueNow(wild.night), nearTheEnd(), paused || !!director.stage.film);
   const rim = arena?.getObjectByName("rim");
   if (rim && duelLook?.kind !== "duel") rim.position.set(-camera.position.x, Math.max(6, camera.position.y * 0.6 + 6), -camera.position.z); // behind what you see, edging it
   const st = director.stage, set = DRAW && tape.step(st.pov, st.seat, st.saucer?.beam ?? 0, dt), draws = onStage(set);
@@ -3238,6 +3268,8 @@ Object.assign(window, {
     regions: () => REGIONS.map(({ skin, ...r }) => ({ ...r, built: !!skin })),
     /** Tape 1's set (src/saucer.ts): `at(t)` plays it held at second t; `state()` which set is drawn, where each thing stands on screen and what is in focus. */
     saucer: { at: (t: number) => playScene("abduction", 0, t), state: () => tape.state() },
+    /** The mythics' films (src/films/): `ids`; `want(id)` builds one's set (true once it can play); `play(id, part, t?)` plays "entrance", "bind" or "loss" when it is up, held at second t; `state()` the set that is up and the shot on; `seen(id, part)`; `forget()` so each plays whole again. */
+    films: { ids: FILMED, want: (id: Mythic) => films.want(id), play: async (id: Mythic, part: Part = "entrance", t?: number, short = false) => await films.want(id) && playScene(`${id}-${part}${short ? "-short" : ""}`, 0, t ?? null), state: films.state, seen: filmsSeen.has, forget: () => localStorage.removeItem("mythic-masters.films") },
     /** The director's scene playing (src/director.ts): `state()` its id, seconds in and what's on screen; `skip()` cuts it short. */
     director: { state: () => ({ beat: director.beat, holding: director.holding, paused: director.paused, ...director.stage }), skip: () => { poke = true; }, cut: () => director.cut(),
       /** Plays a scene by name (SCENES in src/director.ts; none: their names) where you stand; `k` picks a variant. */
