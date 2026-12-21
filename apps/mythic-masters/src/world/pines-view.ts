@@ -406,8 +406,24 @@ export function pinesView(group: THREE.Group, groundY: (x: number, z: number) =>
     }
     return { s, g, parts, grove, cedars, water, mirrored, reach: s.id === "fire-tower" ? TOWER_SEEN_R : SEEN_R };
   });
-  const disc = new THREE.CircleGeometry(1, 14).rotateX(-Math.PI / 2);
-  const puddles = new THREE.InstancedMesh(disc, new THREE.MeshPhongMaterial({ color: 0x4a2c16, shininess: 90, specular: 0x6a5a48, polygonOffset: true, polygonOffsetFactor: -2 }), PUDDLE_CAP);
+  const disc = new THREE.CircleGeometry(1.35, 20).rotateX(-Math.PI / 2);
+  // tea-coloured water: a ragged shore, damp sand fading out past it, and the low sky (the fog's colour) lying on top
+  const tea = new THREE.MeshLambertMaterial({ color: 0x4a2c16, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+  tea.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vPud; varying vec3 vPudAt;")
+      .replace("#include <project_vertex>", "#include <project_vertex>\n  vPud = position.xz; vPudAt = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;");
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec2 vPud; varying vec3 vPudAt;")
+      .replace("#include <color_fragment>", `float pA = atan(vPud.y, vPud.x), pS = vPudAt.x * 0.7 + vPudAt.z * 0.9;
+  float pR = length(vPud) / (0.86 + 0.13 * sin(pA * 2.0 + floor(pS * 0.05)) + 0.09 * sin(pA * 3.0 + 1.7) + 0.05 * sin(pA * 7.0 + 4.0));
+  float pWet = 1.0 - smoothstep(0.93, 1.0, pR);
+  diffuseColor.a = mix(0.5 * (1.0 - smoothstep(0.95, 1.3, pR)), 0.94, pWet);`)
+      .replace("#include <opaque_fragment>", `#include <opaque_fragment>
+  #ifdef USE_FOG
+  float pF = 0.12 + 0.88 * pow(1.0 - clamp(normalize(cameraPosition - vPudAt).y, 0.0, 1.0), 3.0);
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, pF * pWet * 0.85);
+  #endif`);
+  };
+  const puddles = new THREE.InstancedMesh(disc, tea, PUDDLE_CAP);
   puddles.count = 0; puddles.frustumCulled = false; root.add(puddles);
   // the ruts: packed, a shade darker and warmer than the loose white sand of the crown and the shoulders, soft at the edges
   const strip = new THREE.PlaneGeometry(0.5, 1, 2, 1).rotateX(-Math.PI / 2), edge = new Float32Array(strip.getAttribute("position").count * 3).fill(1);
