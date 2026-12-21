@@ -48,6 +48,8 @@ export interface Look {
   track: Track;
   /** The colour the ground turns, how far (0 to 1), and how much of its grass is gone at the den (0 to 1). */
   soil: number; stain: number; bare: number;
+  /** How much sooner its ground turns than most, in rings: a lake's shore is wet a long way out. */
+  early?: number;
   /** The colour of its mist, and how thick it lies at the den (0 to 1). */
   mist: number; thick: number;
   /** Eyes at the edge of your sight after dark: colour, metres up, metres between, size. `day`: a shape that hangs back at the edge by day too. */
@@ -59,7 +61,7 @@ const LOOKS: Record<string, Look> = {
   "wampus-cat": { kind: "cat", edge: "claws", signs: ["claws", "claws", "claws", "bones"], land: ["claws", "claws", "bones"], den: "ledge", track: "six", soil: 0x3c3226, stain: 0.55, bare: 0.7, mist: 0x4a4e3e, thick: 0.45, eyes: { colour: 0xd8ff4a, up: 0.9, gap: 0.3, size: 0.13 } },
   hidebehind: { kind: "cat", edge: "axe", signs: ["boots", "axe", "boots"], land: ["snag", "boots", "axe"], den: "snag", track: "claw", soil: 0x2a241e, stain: 0.6, bare: 0.8, mist: 0x2e3436, thick: 0.65, eyes: { colour: 0xe8e4d0, up: 1.9, gap: 0.16, size: 0.07, day: true } },
   chupacabra: { kind: "cat", edge: "gate", signs: ["goat", "bones", "goat"], land: ["goat", "bones", "hole"], den: "hole", track: "claw", soil: 0x9a8a6a, stain: 0.6, bare: 0.9, mist: 0x8a6a4c, thick: 0.4, eyes: { colour: 0xff2a1a, up: 0.7, gap: 0.22, size: 0.12 }, drift: "flies" },
-  champ: { kind: "water", edge: "boat", signs: ["boat", "reeds", "pool"], land: ["pool", "boat", "reeds"], den: "pool", track: "drag", soil: 0x3a3a2c, stain: 0.65, bare: 0.3, mist: 0x8fa8b0, thick: 0.75, eyes: { colour: 0x8affd8, up: 2.6, gap: 0.42, size: 0.13 } },
+  champ: { kind: "water", edge: "boat", signs: ["reeds", "boat", "pool"], land: ["pool", "reeds", "reeds"], den: "pool", track: "drag", soil: 0x33362c, early: 0.9, stain: 0.7, bare: 0.7, mist: 0x8fa8b0, thick: 0.75, eyes: { colour: 0x8affd8, up: 2.6, gap: 0.42, size: 0.13 } },
   mothman: { kind: "bird", edge: "mothlamp", signs: ["lamp", "lamp", "feather"], land: ["lamp", "burntpine", "lamp"], den: "bunker", track: "claw", soil: 0x8a8a88, stain: 0.6, bare: 0.6, mist: 0x6a6468, thick: 0.6, eyes: { colour: 0xff1808, up: 3.1, gap: 0.62, size: 0.3 }, drift: "moths" },
   rougarou: { kind: "cat", edge: "beads", signs: ["shirt", "shirt", "bones"], land: ["shirt", "fence", "bones"], den: "leanto", track: "turning", soil: 0x33301f, stain: 0.55, bare: 0.4, mist: 0x5a6a48, thick: 0.65, eyes: { colour: 0xffb020, up: 1.9, gap: 0.26, size: 0.12 } },
   "ozark-howler": { kind: "cat", edge: "blackrock", signs: ["horn", "blackrock", "horn"], land: ["burntpine", "blackrock", "horn"], den: "emberring", track: "cat", soil: 0x191512, stain: 0.75, bare: 0.95, mist: 0x5a3a30, thick: 0.55, eyes: { colour: 0xff5a10, up: 1.3, gap: 0.34, size: 0.15 }, drift: "embers" },
