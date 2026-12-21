@@ -2273,7 +2273,7 @@ function tripOver(m: Match, bound: boolean, how: string, ringOut = false) {
     if (t.kind === "keeper" || t.kind === "mythic") {
       const sec = sections(t.region)[t.k]!;
       lines.push(`<span class="page">${icon("book-open")}<b>${esc(sec.name)}</b> ${esc(sec.lore)}</span>`);
-      if (t.kind === "mythic") { world.beat(t.region.n); lines.push(`The roads out of ${esc(t.region.name)} are open.${bound ? "" : ` ${esc(foe.name)} ran into the dark. It waits for you at the arena: go back and bind it.`}${slots(j) > had ? ` Your line-up has room for ${slots(j)} now.` : ""}`); }
+      if (t.kind === "mythic") { world.beat(t.region.n); const on = roadOrder(), ahead = REGIONS.find((g) => g.n === on[on.indexOf(t.region.n) + 1]); lines.push(`The roads out of ${esc(t.region.name)} are open.${ahead ? ` Open the map and tap ${esc(ahead.name)} to set out.` : ""}${bound ? "" : ` ${esc(foe.name)} ran into the dark. It waits for you at the arena: go back and bind it.`}${slots(j) > had ? ` Your line-up has room for ${slots(j)} now.` : ""}`); }
       else lines.push(`The bog-light lifts. Section ${t.k + 2} of ${SECTIONS} is open.`);
     }
     // the factions hear of it (src/factions/model.ts HOOKS): a mythic bound or let go, a contract closed, the Book's count
