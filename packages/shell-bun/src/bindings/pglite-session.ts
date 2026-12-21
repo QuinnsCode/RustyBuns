@@ -92,7 +92,7 @@ export class SessionQueue {
       await this.db.runExclusive(async () => {
         if (this.open.delete(handlerId)) await this.quiet(SYNC);
         if (this.db.isInTransaction()) await this.quiet(frame("Q", enc.encode("ROLLBACK\0")));
-        // Close messages, not DEALLOCATE ALL's DO block: that needs plpgsql, which a Durable Object can't load
+        // Close messages, not DEALLOCATE ALL's DO block: they need no plpgsql, so a DO that never uses it never loads it
         if (parsed.length) await this.quiet(concat([...parsed.map((n) => frame("C", enc.encode(`S${n}\0`))), SYNC]));
         if (named) await this.quiet(frame("Q", enc.encode(`${deallocateAll(handlerId)}\0`)));
       });
