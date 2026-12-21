@@ -165,7 +165,7 @@ const MAKE: Record<Thing, Make> = {
     p.oval(0.1, 0.3, 1.5, 1.2, 0xb8a888, 0.7, 0, 2, 12);
   },
   boat(p) { // a rowing boat run up the bank, bow in the air, with a bite the size of a door out of its side
-    const L = 5.6, tilt = 0.2, N = 14, PLANK = [0x3f7396, 0xd8d2bf, 0x3f7396, 0x35638a];
+    const L = 5.6, tilt = 0.2, N = 14, PLANK = [0x2f5876, 0x35638a, 0x3f7396, 0x4a80a4];
     /** The point `u` from stern (0) to bow (1) and `k` from keel (0) to rail (1), on side `w`. */
     const hull = (u: number, k: number, w: number): P3 => {
       const full = u < 0.55 ? 0.78 + 0.22 * Math.sin((u / 0.55) * 1.57) : Math.cos(((u - 0.55) / 0.45) * 1.57) ** 0.8;
