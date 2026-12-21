@@ -40,9 +40,9 @@ export const CUTS: Record<Mythic, Record<Part, Cuts>> = {
     loss: { cuts: [1.9, 3.7], short: 1.9, say: [3, 5.4], sounds: [...every(0, 0.6, 3, "wing"), [2, "wind"]] },
   },
   mothman: {
-    entrance: { cuts: [4, 2.4, 0.9, 3.2], short: 8.3, say: [0.9, 3.4], sounds: [[0, "wind"], [2.2, "hum"], [7.3, "wing"], [8.3, "wing"], [9.2, "wing"]] },
+    entrance: { cuts: [3.2, 2.2, 0.9, 3.2], short: 7.3, say: [0.5, 2.9], sounds: [[0, "wind"], [1.8, "hum"], [6.3, "wing"], [7.3, "wing"], [8.2, "wing"]] },
     bind: { cuts: [2.7, 2, 1.2], short: 1.9, say: [4.7, 5.8], sounds: [[0, "hum"], ...every(0.2, 0.42, 9, "wing"), [4.6, "clap"]] },
-    loss: { cuts: [1.7, 4], short: 1.7, say: [3.4, 5.5], sounds: [[0, "wing"], [0.6, "clap"], [1, "wing"], [1.7, "wind"], [2.65, "thump"], [2.9, "wing"], [3.6, "wing"]] },
+    loss: { cuts: [1.7, 3.1], short: 1.7, say: [2.8, 4.7], sounds: [[0, "wing"], [0.6, "clap"], [1, "wing"], [1.7, "wind"], [2.65, "thump"], [2.9, "wing"], [3.5, "wing"]] },
   },
   hidebehind: {
     entrance: { cuts: [2.8, 2.3, 2.1, 2, 2.6], short: 9.6, say: [0.6, 2.7], sounds: [[0, "wind"], [2.6, "snap"], [4.9, "snap"], [7.1, "breath"], [9.4, "thump"]] },
