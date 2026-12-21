@@ -68,9 +68,9 @@ export function set(env: THREE.Texture | null, low: boolean) {
       } },
     ],
     loss: [
-      { cam: (u) => ({ from: mix([-2.2, 1, 6.3], [-1.9, 1.05, 5.6], u), at: mix([0.4, 2.6, 0], [0.5, 2.7, -4], u), fov: 54 }), act: (u, s, dt) => {
+      { cam: (u) => ({ from: mix([-2.2, 1, 6.3], [-1.9, 1.05, 5.6], u), at: mix([0.5, 2.9, -2], [0.4, 3.3, -2], u), fov: 46 }), act: (u, s, dt) => {
         kit.lit([0, 1, -2], 11); rain(s); const z = lerp(-5.6, -0.9, u), x = lerp(1, 0.3, u), y = land(x, z);
-        sas.at([x, y, z], 1.7, s, dt); you.at([x + 0.85, y + sas.tall * 0.5 + Math.sin(s * 7.8) * 0.05, z + 0.85], 0, "idle", s, 1); // across its arms, like firewood
+        sas.at([x, y, z], 1.7, s, dt, { cradle: true }); const [hx, hy, hz] = sas.hands(); you.at([hx + 0.85, hy + 0.05, hz], 0, "idle", s, 1); // across its arms, like firewood
       } },
       { cam: (u) => ({ from: mix([-2.6, 0.95, 4.9], [-2.35, 0.9, 4.5], u), at: mix([0.5, 1.75, 0.6], [0.6, 1.6, -1], u), fov: 62 }), act: (u, s, dt) => {
         kit.lit([0, 0, 0], 9); rain(3 + s); you.at([1.1, 0.12, 1.5], -0.2, "idle", s, 1); tucked.on([0.62, 0.12, 1.6], 0.2);
