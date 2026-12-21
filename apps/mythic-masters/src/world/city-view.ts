@@ -5,7 +5,9 @@
 // mesh and one for the lights on it. No words on any of it: a shop's sign is its pictogram (town-view.ts).
 import * as THREE from "three";
 import { clamp, lerp, mulberry32 } from "@rustybuns/util";
-import { blocked, cityToWorld, CITIES, floorY, passers, peopleOf, RING, standY, type Building, type City, type Floor, type Ground, type LandmarkKind, type P3, type Plan, type Thing } from "./cities.ts";
+import { blocked, cityToWorld, CITIES, floorY, lifeOf, passers, peopleOf, RING, standY, type Building, type City, type Floor, type Ground, type LandmarkKind, type P3, type Plan, type Thing } from "./cities.ts";
+import { hurrying } from "./city-life.ts";
+import { dressStreets, livelyStreets } from "./city-life-view.ts";
 import { volcanoes } from "../arena-sets.ts";
 import { folk, type Folk } from "./people.ts";
 import { sign } from "./town-view.ts";
@@ -13,7 +15,7 @@ import { sign } from "./town-view.ts";
 type RGB = readonly [number, number, number];
 const TAU = Math.PI * 2;
 /** Shapes on their way to being one mesh, each with its colour, placed by `at` (the frame they are drawn in). */
-class Bag {
+export class Bag {
   private pos: number[] = []; private nor: number[] = []; private col: number[] = [];
   private rnd: () => number;
   at = new THREE.Matrix4();
@@ -48,10 +50,10 @@ class Bag {
   }
 }
 /** What a city is sorted into. */
-interface Bags { solid: Bag; /** Lamps and neon: always lit, brighter after dark. */ lamp: Bag; /** Windows with someone in, after dark. */ lit: Bag; /** Only by day, only by night: shutters, goods. */ day: Bag; night: Bag }
-const bagsFor = (seed: number, lamp = new Bag(seed)): Bags => ({ solid: new Bag(seed), lamp, lit: new Bag(seed), day: new Bag(seed + 1), night: new Bag(seed + 1) });
-const place = (bags: Bags, x: number, y: number, z: number, yaw: number, s = 1) => { const m = new THREE.Matrix4().makeRotationY(yaw).scale(new THREE.Vector3(s, s, s)).setPosition(x, y, z); for (const b of Object.values(bags)) b.at = m; };
-const shade = (c: number, k: number) => new THREE.Color(c).multiplyScalar(k).getHex();
+export interface Bags { solid: Bag; /** Lamps and neon: always lit, brighter after dark. */ lamp: Bag; /** Windows with someone in, after dark. */ lit: Bag; /** Only by day, only by night: shutters, goods. */ day: Bag; night: Bag; /** What shines: puddles, and what is wet only after dark. */ wet: Bag; nightWet: Bag; /** Too small, or too high, for its shadow to be worth drawing it twice. */ small: Bag }
+const bagsFor = (seed: number, lamp = new Bag(seed)): Bags => ({ solid: new Bag(seed), lamp, lit: new Bag(seed), day: new Bag(seed + 1), night: new Bag(seed + 1), wet: new Bag(seed), nightWet: new Bag(seed), small: new Bag(seed) });
+export const place = (bags: Bags, x: number, y: number, z: number, yaw: number, s = 1) => { const m = new THREE.Matrix4().makeRotationY(yaw).scale(new THREE.Vector3(s, s, s)).setPosition(x, y, z); for (const b of Object.values(bags)) b.at = m; };
+export const shade = (c: number, k: number) => new THREE.Color(c).multiplyScalar(k).getHex();
 const bright = (c: number) => { const h = new THREE.Color(c); return 0.3 * h.r + 0.59 * h.g + 0.11 * h.b > 0.3; };
 
 // --- buildings ----------------------------------------------------------------------------------------------------------
@@ -223,13 +225,15 @@ function rails(g: Bags, p: Plan, base: number) {
 /** The colours of a roadside sign's tubes, and of the light it throws. */
 const TUBES = [0xff4a8a, 0x3ae0e0, 0xffc040, 0x8aff7a];
 const LEAF = [0x3f6a3a, 0x4a7440, 0x557a3c, 0x38603c];
+/** The one lamp in Black Damp that has gone out: the moths are all round it (city-life-view.ts). */
+const goneOut = (c: City, t: Thing) => c.n === 2 && t.x === 4.4 && t.z === -8.2;
 function thing(g: Bags, t: Thing, c: City, i: number) {
   const s = g.solid, r = mulberry32(i * 91 + c.n * 13);
   place(g, t.x, t.y, t.z, t.yaw, t.s);
   switch (t.kind) {
     case "lamp": {
       const tall = 3.1; s.cyl(0, 0, 0, 0.1, 0.17, 0.5, IRON, 8); s.cyl(0, 0.4, 0, 0.055, 0.07, tall - 0.4, IRON, 7); s.box(0, tall + 0.05, 0, 0.36, 0.07, 0.36, IRON); s.add(new THREE.ConeGeometry(0.32, 0.24, 6).translate(0, tall + 0.66, 0), IRON); s.lump(0, tall + 0.82, 0, 0.06, IRON);
-      g.lamp.cyl(0, tall + 0.1, 0, 0.2, 0.14, 0.44, 0xffd690, 6, 0); break;
+      (goneOut(c, t) ? g.night : g.lamp).cyl(0, tall + 0.1, 0, 0.2, 0.14, 0.44, goneOut(c, t) ? 0x3a3630 : 0xffd690, 6, 0); if (goneOut(c, t)) g.day.cyl(0, tall + 0.1, 0, 0.2, 0.14, 0.44, 0xffd690, 6, 0); break;
     }
     case "barrel": s.cyl(0, 0, 0, 0.36, 0.33, 0.45, 0x8a5e38, 10); s.cyl(0, 0.45, 0, 0.32, 0.36, 0.45, 0x8a5e38, 10); for (const y of [0.14, 0.44, 0.74]) s.cyl(0, y, 0, 0.375, 0.375, 0.06, IRON, 10); break;
     case "crates": for (const [x, y, z, k] of [[-0.35, 0.32, 0, 0.64], [0.4, 0.28, 0.1, 0.56], [-0.1, 0.88, 0.02, 0.5]] as const) { s.box(x, y, z, k, k, k, 0xb08a58, 0.1, y); for (const e of [-1, 1]) s.box(x, y + (e * k) / 2.4, z, k * 1.04, 0.07, k * 1.04, 0x86643c, 0.05, y); } break;
@@ -419,7 +423,7 @@ function skyline(g: Bags, p: Plan, r: () => number) {
 }
 
 // --- a city, walked ---------------------------------------------------------------------------------------------------------------
-let mats: { solid: THREE.MeshStandardMaterial; pool: THREE.ShaderMaterial; blob: THREE.ShaderMaterial } | null = null;
+let mats: { solid: THREE.MeshStandardMaterial; wet: THREE.MeshStandardMaterial; pool: THREE.ShaderMaterial; blob: THREE.ShaderMaterial } | null = null;
 /** A soft round patch: a lamp's light on the ground (added), or someone's shadow (under them). */
 const patch = (color: number, add: boolean) => new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
@@ -427,14 +431,14 @@ const patch = (color: number, add: boolean) => new THREE.ShaderMaterial({
   vertexShader: "#include <common>\n#include <logdepthbuf_pars_vertex>\nvarying vec2 vP; varying vec3 vC; void main() { vP = uv * 2.0 - 1.0; vC = vec3(1.0);\n#ifdef USE_INSTANCING_COLOR\nvC = instanceColor;\n#endif\ngl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);\n#include <logdepthbuf_vertex>\n}",
   fragmentShader: "#include <common>\n#include <logdepthbuf_pars_fragment>\nuniform vec3 uColor; uniform float uPower; varying vec2 vP; varying vec3 vC; void main() {\n#include <logdepthbuf_fragment>\nfloat a = max(0.0, 1.0 - length(vP)); gl_FragColor = vec4(uColor * vC, a * a * uPower); }",
 });
-const shared = () => mats ??= { solid: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 }), pool: patch(0xffffff, true), blob: patch(0x000000, false) };
+const shared = () => mats ??= { solid: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 }), wet: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.06, metalness: 0.35 }), pool: patch(0xffffff, true), blob: patch(0x000000, false) };
 
 const LIGHTS = 5, LIT_R = 26; // the lamps nearest you that light what is round them, and how far off one fades out
 const sprite = () => new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
 
 /** City c built: its group in its own metres, and a frame of it. `night` is 0 by day, 1 in the dark. */
 export function buildCity(c: City) {
-  const p = c.plan, group = new THREE.Group(), g = bagsFor(c.n * 7 + 1), moving = bagsFor(c.n), r = mulberry32(c.n * 331 + 5), base = p.water ?? 0, M = shared();
+  const p = c.plan, group = new THREE.Group(), g = bagsFor(c.n * 7 + 1), moving = bagsFor(c.n), r = mulberry32(c.n * 331 + 5), base = p.water ?? 0, M = shared(), life = lifeOf(p);
   place(g, 0, 0, 0, 0); place(moving, 0, 0, 0, 0);
   for (const l of p.land) {
     const w = l.x1 - l.x0, d = l.z1 - l.z0, cx = (l.x0 + l.x1) / 2, cz = (l.z0 + l.z1) / 2, col = c.n === 8 && l.y > 1 ? 0x76804e : c.n === 2 ? 0x605a40 : EARTH[l.mat];
@@ -455,12 +459,14 @@ export function buildCity(c: City) {
     for (const x of [27.8, 30.2]) g.solid.bar([x, 0.3, -8], [x, 16, -78], 0.1, 0x5a5a5e); for (let i = 0; i < 64; i++) { const u = i / 63; g.solid.box(29, 0.1 + u * 15.7, -8 - u * 70, 3.2, 0.2, 0.34, WOOD); if (i % 5 === 0) for (const x of [27.8, 30.2]) g.solid.box(x, u * 7.8 - 0.6, -8 - u * 70, 0.3, u * 15.7 + 0.8, 0.3, 0x4e3e30); }
     g.solid.box(29, 1.4, -5.4, 4.6, 3.4, 3.4, 0x8a4030); g.solid.box(29, 3.3, -5.4, 5.2, 0.3, 4, 0x3a2e2a);
   }
-  skyline(g, p, r); gateway(g, c);
+  skyline(g, p, r); gateway(g, c); dressStreets(g, c, life);
   const solid = g.solid.mesh(M.solid); solid.castShadow = solid.receiveShadow = true;
   const lampMat = new THREE.MeshBasicMaterial({ vertexColors: true }), litMat = new THREE.MeshBasicMaterial({ vertexColors: true });
   const lamp = g.lamp.mesh(lampMat), lit = g.lit.mesh(litMat), day = g.day.mesh(M.solid), dusk = g.night.mesh(M.solid);
   day.receiveShadow = dusk.receiveShadow = true;
-  group.add(solid, lamp, lit, day, dusk);
+  const small = g.small.mesh(M.solid), wet = g.wet.mesh(M.wet), damp = g.nightWet.mesh(M.wet);
+  wet.visible = wet.geometry.getAttribute("position").count > 0; small.receiveShadow = wet.receiveShadow = true;
+  group.add(solid, small, lamp, lit, day, dusk, wet, damp);
   // the part that moves: the wheel turns, the car climbs, the paddles roll
   const mover = new THREE.Group(), L = p.landmark;
   // the valley's two volcanoes, south-east as they are from the trail (view.ts)
@@ -483,22 +489,28 @@ export function buildCity(c: City) {
   const outer = new THREE.Mesh(new THREE.CircleGeometry(700, 40).rotateX(-Math.PI / 2), p.water === undefined ? new THREE.MeshStandardMaterial({ color: p.far.ground, roughness: 1 }) : new THREE.MeshStandardMaterial({ color: c.n === 7 ? 0x3a4a38 : c.n === 3 ? 0x2e4a50 : 0x2c5a72, roughness: 0.22, metalness: 0.1 }));
   outer.position.set(0, p.water ?? -0.15, -45); outer.receiveShadow = p.water === undefined; group.add(outer);
   // lamps: a pool of light under each, and a few real lights that go to the lamps nearest you
-  const posts = p.things.flatMap((t, i) => t.kind === "lamp" ? [{ ...t, up: 3.1, tint: new THREE.Color(0xffb468) }] : t.kind === "neon" ? [{ ...t, up: 4.6, tint: new THREE.Color(TUBES[i % 4]!) }] : []), pools = new THREE.InstancedMesh(sprite(), M.pool, posts.length), m4 = new THREE.Matrix4(), size = new THREE.Vector3(), flat = new THREE.Quaternion(), v = new THREE.Vector3();
+  const posts = p.things.flatMap((t, i) => t.kind === "lamp" ? goneOut(c, t) ? [] : [{ ...t, up: 3.1, tint: new THREE.Color(0xffb468) }] : t.kind === "neon" ? [{ ...t, up: 4.6, tint: new THREE.Color(TUBES[i % 4]!) }] : []), pools = new THREE.InstancedMesh(sprite(), M.pool, posts.length), m4 = new THREE.Matrix4(), size = new THREE.Vector3(), flat = new THREE.Quaternion(), v = new THREE.Vector3();
   posts.forEach((t, i) => { const w = t.kind === "neon" ? 15 : 9; pools.setMatrixAt(i, m4.compose(v.set(t.x, t.y + 0.07, t.z), flat, size.set(w, 1, w))); pools.setColorAt(i, t.tint); });
   pools.frustumCulled = false; group.add(pools);
   const lights = Array.from({ length: LIGHTS }, () => { const l = new THREE.PointLight(0xffb468, 0, 21, 1.4); group.add(l); return l; });
   // the people
   const six = peopleOf(c.n).map((x, i) => ({ x, f: folk(x.id, c.n * 40 + i) })), crowd = new Map<number, Folk>();
   for (const s of six) group.add(s.f.root);
-  const blobs = new THREE.InstancedMesh(sprite(), M.blob, 32); blobs.frustumCulled = false; group.add(blobs);
+  const blobs = new THREE.InstancedMesh(sprite(), M.blob, 48); blobs.frustumCulled = false; group.add(blobs);
   // whom you have not talked to yet has a small light over their head
   const markMat = new THREE.MeshBasicMaterial({ color: 0xffd27a }), marks = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.11), markMat, 6); marks.frustumCulled = false; group.add(marks);
-  let wasDark: boolean | null = null, made = 0;
+  let wasDark: boolean | null = null, made = 0, b = 0;
+  const shadow = (q: P3, s = 1) => { if (b < 48) blobs.setMatrixAt(b++, m4.compose(v.set(q.x, q.y + 0.055, q.z), flat, size.set(1.15 * s, 1, 1.15 * s))); };
+  // the street's own (city-life.ts): who is at work by day, who hurries home after dark, and what moves
+  const street = livelyStreets(c, life, (seed) => new Bag(seed), M.solid, shadow), working = new Map<number, Folk>(), homing = new Map<number, Folk>();
+  group.add(street.group);
+  /** Someone of the street's, made the first time they are out, one a frame. */
+  const one = (from: Map<number, Folk>, id: number, seed: number, lantern: boolean) => { let f = from.get(id); if (!f) { if (made++) return null; f = folk("", seed, { lantern }); from.set(id, f); group.add(f.root); } return f; };
   return {
     group,
     /** One frame at `clock` seconds: `you` in the city's metres, `cam` the camera's place in them; `met` whom you have talked to at this hour. */
     update(clock: number, dt: number, night: number, dark: boolean, you: P3, cam: P3, met: ReadonlySet<string>) {
-      if (wasDark !== dark) { wasDark = dark; day.visible = !dark; dusk.visible = lit.visible = dark; }
+      if (wasDark !== dark) { wasDark = dark; day.visible = !dark; dusk.visible = lit.visible = damp.visible = dark; for (const f of (dark ? working : homing).values()) f.root.visible = false; }
       lampMat.color.setScalar(lerp(0.75, 1.6, night)); litMat.color.setScalar(lerp(0.5, 1.15, night));
       M.pool.uniforms.uPower!.value = 0.5 * night; M.blob.uniforms.uPower!.value = lerp(0.6, 0.35, night); pools.visible = night > 0.02;
       smoke?.(clock);
@@ -509,8 +521,7 @@ export function buildCity(c: City) {
       const near = posts.map((t) => ({ t, d: Math.hypot(t.x - you.x, t.z - you.z) + Math.abs(t.y - you.y) * 2 })).sort((a, b) => a.d - b.d);
       lights.forEach((l, i) => { const n = near[i]; if (!n) { l.intensity = 0; return; } l.position.set(n.t.x, n.t.y + n.t.up, n.t.z); l.color.copy(n.t.tint); l.intensity = 34 * night * clamp((LIT_R - n.d) / 8, 0, 1); });
       // the six, each turned to you when you stand by them
-      let b = 0, k = 0;
-      const shadow = (q: P3, s = 1) => { if (b < 32) blobs.setMatrixAt(b++, m4.compose(v.set(q.x, q.y + 0.055, q.z), flat, size.set(1.15 * s, 1, 1.15 * s))); };
+      b = 0; let k = 0;
       six.forEach(({ x, f }, i) => {
         const q = x.at[dark ? "night" : "day"], by = Math.hypot(you.x - q.x, you.z - q.z);
         f.update(dt, { ...q, yaw: by < 6 ? Math.atan2(you.x - q.x, you.z - q.z) : (i * 1.9 + (dark ? 2 : 0)) % TAU, speed: 0 }, Math.hypot(cam.x - q.x, cam.z - q.z));
@@ -530,11 +541,18 @@ export function buildCity(c: City) {
         shadow(q);
       }
       for (const [id, f] of crowd) if (!seen.has(id)) { f.dispose(); crowd.delete(id); }
+      if (dark) for (const q of hurrying(c, clock)) { const f = one(homing, q.id, c.n * 211 + q.id, true); if (f) { f.update(dt, q, Math.hypot(cam.x - q.x, cam.z - q.z)); shadow(q); } }
+      else life.workers.forEach((q, i) => { const f = one(working, i, q.seed, false); if (f) { f.update(dt, { ...q, speed: 0 }, Math.hypot(cam.x - q.x, cam.z - q.z)); shadow(q); } });
+      const heard = street.update(clock, dt, night, dark, you);
       blobs.count = b; blobs.instanceMatrix.needsUpdate = true;
+      return heard;
     },
     people: () => six.length + crowd.size,
+    /** What fills the street (city-life.ts), and what in it reacts to you. */
+    street: () => ({ wrong: life.wrong, working: working.size, homing: homing.size, reacts: street.reacts() }),
     dispose() {
-      for (const f of [...six.map((s) => s.f), ...crowd.values()]) f.dispose();
+      for (const f of [...six.map((s) => s.f), ...crowd.values(), ...working.values(), ...homing.values()]) f.dispose();
+      street.dispose();
       group.traverse((o) => { if (o instanceof THREE.InstancedMesh) o.dispose(); if (o instanceof THREE.Mesh) o.geometry.dispose(); });
       for (const m of [lampMat, litMat, markMat, outer.material, beam?.material]) if (m instanceof THREE.Material) m.dispose();
       for (const l of lights) l.dispose();

@@ -1290,7 +1290,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   // --- cities (cities.ts, city-view.ts, #8225): a gate beside each region's trail walks you into its city, a scene of its own
   // under the open world's own sky and hour: the sun, the sky and the sky's glow come in with you and go back when you leave.
   interface InCity { c: City; at: CityP3; facing: number; y: number; room: CityRoom; you: Bearer; near: string | null; passed: number | null; met: Set<string> }
-  let city: InCity | null = null, heardTurn = 0, cityArmed = true;
+  let city: InCity | null = null, heardTurn = 0, cityArmed = true, streetHeard: ReturnType<CityRoom["update"]> | null = null;
   const cityFronts = cityGates(group, groundY);
   /** Whom you have talked to in each city, by day and by night: the light over their head goes out. */
   const talked = new Map<string, Set<string>>();
@@ -1313,7 +1313,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   function dropCity() {
     const s = city;
     if (!s) return;
-    city = null; sun.castShadow = false;
+    city = null; streetHeard = null; sun.castShadow = false;
     scene.remove(s.room.group); s.you.dispose(); s.room.dispose();
     group.add(sun, sun.target, hemi, sky);
     outdoors();
@@ -1366,7 +1366,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     camera.lookAt(followLook.set(here.x, top + (eye?.look ?? 1.6), here.z));
     camera.updateMatrixWorld();
     const cl = cityToLocal(c, camera.position);
-    s.room.update(clock, dt, L.night, dark, s.at, { x: cl.x, y: camera.position.y - s.y, z: cl.z }, s.met);
+    streetHeard = s.room.update(clock, dt, L.night, dark, s.at, { x: cl.x, y: camera.position.y - s.y, z: cl.z }, s.met);
   }
   // --- caves (caves.ts, cave-view.ts, #7564): a cave mouth walks you down into its own scene, as a town's door does.
   // Walk into a wild one at the bottom and its fight starts; you come back out at the mouth.
@@ -2321,7 +2321,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     /** Every creature walking now: whose it is, where its body is, its heading and speed, and how far (m) its planted feet stand off the ground. */
     walkers: () => [...followers.map((b) => ({ den: "", b })), ...[...roamers].map(([den, { b }]) => ({ den, b }))].map(({ den, b }) => ({ den, id: b.c.id, loaded: b.loaded, ...b.at, off: b.off(den ? onFloor : footY) })),
     /** What is round you, for the soundscape (src/world/ambience.ts). */
-    ambient: (): Ambient => ({ wind: wind(clock), rain: W.rain + W.snow * 0.2, night: L.night, birds: life.birds, flush: life.flushed, startle: trailLife.startled || props.startled, fire: trailLife.fire, shrieks, water: clamp(riverAt(me.x, me.z) * 2.5, 0, 1), pines: me.region === PINE_N ? 1 : 0, hum: me.region === PINE_N ? neonHum(me.x, me.z) : 0, hour: L.hour, ...(inTheOpen() ? { land: grounds.sound() } : {}), ...darkNow() }),
+    ambient: (): Ambient => ({ wind: wind(clock), rain: W.rain + W.snow * 0.2, night: L.night, birds: life.birds, flush: streetHeard ? streetHeard.flap : life.flushed, ...(streetHeard && { clack: streetHeard.clack, radio: streetHeard.radio }), startle: trailLife.startled || props.startled, fire: trailLife.fire, shrieks, water: clamp(riverAt(me.x, me.z) * 2.5, 0, 1), pines: me.region === PINE_N ? 1 : 0, hum: me.region === PINE_N ? neonHum(me.x, me.z) : 0, hour: L.hour, ...(inTheOpen() ? { land: grounds.sound() } : {}), ...darkNow() }),
     /** The Book's line for whose land you just walked into, or out of (ground-of.ts); null when there is nothing new. */
     told: () => (inTheOpen() ? grounds.told() : null),
     /** Stands you `metres` short of den `id` (`ground:<n>:<k>`, k from 0) on the way in, looking at it: an agent's way to any ring. False if its region is shut. */
@@ -2339,7 +2339,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
         lodge: lodge && { id: lodge.l.id, name: lodge.l.s.name, x: +lodge.at.x.toFixed(2), z: +lodge.at.z.toFixed(2), near: lodge.near, members: lodge.l.s.members.map((m) => ({ id: m.id, who: m.who, ...m.at })) },
         town: inside && { id: inside.t.id, name: inside.t.name, x: +inside.at.x.toFixed(2), z: +inside.at.z.toFixed(2), room: roomAt(inside.t, inside.at)?.id ?? null, near: inside.near, board: inside.t.kit.board.read, people: inside.t.people.map((p) => ({ id: p.id, who: p.who, ...p.at })) },
         cities: [...CITIES.values()].flatMap((c) => open.has(c.n) ? [{ n: c.n, name: c.name, x: c.door.x, z: c.door.z, yaw: +c.yaw.toFixed(2) }] : []),
-        city: city && { n: city.c.n, name: city.c.name, x: +city.at.x.toFixed(2), y: +city.at.y.toFixed(2), z: +city.at.z.toFixed(2), dark, near: city.near, met: [...city.met], said: toastEl.hidden ? null : toastEl.textContent, out: city.room.people(), people: peopleOf(city.c.n).map((q) => ({ id: q.id, who: q.who, ...q.at[dark ? "night" : "day"] })) },
+        city: city && { n: city.c.n, name: city.c.name, x: +city.at.x.toFixed(2), y: +city.at.y.toFixed(2), z: +city.at.z.toFixed(2), dark, near: city.near, met: [...city.met], said: toastEl.hidden ? null : toastEl.textContent, out: city.room.people(), street: city.room.street(), people: peopleOf(city.c.n).map((q) => ({ id: q.id, who: q.who, ...q.at[dark ? "night" : "day"] })) },
         cave: down && { id: down.c.id, name: down.c.name, x: +down.at.x.toFixed(2), z: +down.at.z.toFixed(2), y: +down.at.y.toFixed(2), chamber: chamberAt(down.c, down.at), deepest: down.c.chambers.length - 1, chambers: down.c.chambers.map((h) => ({ x: +h.x.toFixed(1), z: +h.z.toFixed(1), y: +h.y.toFixed(1), r: +h.r.toFixed(1) })), wilds: down.c.wilds, cache: down.c.cache.at },
         lock: delve && { n: delve.l.n, name: delve.l.name, room: delve.run.room, rooms: delve.l.rock.chambers.map((c) => ({ x: c.x, z: c.z, r: c.r })), x: +delve.run.at.x.toFixed(2), z: +delve.run.at.z.toFixed(2), y: +delve.run.at.y.toFixed(2), state: delve.run.s, near: delve.run.near, beasts: [...helpers()], door: delve.l.door,
           devices: delve.l.devices.map((d) => ({ id: d.id, room: d.room, x: d.at.x, z: d.at.z })), way: solve(delve.l, helpers(), Math.max(0, delve.run.room), delve.run.s)?.map((m) => m.kind === "walk" ? { walk: m.to, by: (m.way.b === m.to ? m.way.tunnel.pts : [...m.way.tunnel.pts].reverse()).map((p) => ({ x: p.x, z: p.z })) } : m.kind === "use" ? { use: m.device.id, x: m.device.at.x, z: m.device.at.z } : { wait: true }) ?? null },

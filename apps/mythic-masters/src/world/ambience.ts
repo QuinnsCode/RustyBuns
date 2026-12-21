@@ -18,12 +18,14 @@ export interface Ambient { wind: number; rain: number; night: number; birds: num
   pines?: number; hour?: number;
   /** How near the Pine Barrens diner's neon sign you are, 0 to 1: its tubes hum (pines.ts neonHum). */
   hum?: number;
+  /** In a city's streets (city-life-view.ts): a shutter closed or a radio was switched off this frame, and how near one that is playing you are, 0 to 1. */
+  clack?: boolean; radio?: number;
   /** Whose land you are on (ground-of.ts): how quiet the birds and insects are there (0 to 1), what sort of thing lives there and how close, how many times it has made itself heard, and how many times the birds have come back as you left. */
   land?: { hush: number; kind: Kind | null; close: number; calls: number; homes: number } }
 
 export function ambience(loudness: () => number) {
   let ctx: AudioContext | null = null, out: GainNode | null = null, windG: GainNode | null = null, rainG: GainNode | null = null, cricketG: GainNode | null = null, waterG: GainNode | null = null, rumbleG: GainNode | null = null, humG: GainNode | null = null, windF: BiquadFilterNode | null = null;
-  let nextPop = 0, nextChirp = 0, nextBeat = 0, nextWhip = 4, nextFrog = 2, nextThunder = 6, heard: number | null = null, calls: number | null = null, homes: number | null = null;
+  let nextPop = 0, nextChirp = 0, nextBeat = 0, nextWhip = 4, nextFrog = 2, nextThunder = 6, nextNote = 0, note = 0, heard: number | null = null, calls: number | null = null, homes: number | null = null;
 
   /** A loop of noise through a filter into a gain at 0. */
   function bed(c: AudioContext, into: GainNode, type: BiquadFilterType, freq: number, q: number, brown: boolean) {
@@ -121,6 +123,15 @@ export function ambience(loudness: () => number) {
     src.start(t);
   }
 
+  /** A knock of wood on wood: a shutter pulled to, a switch turned off. */
+  function clack(c: AudioContext, vol: number) { pop(c, vol * 0.5); setTimeout(() => pop(c, vol * 0.3), 90); }
+  /** One note of a small tune on a small radio, thin as its speaker. */
+  function tinny(c: AudioContext, vol: number) {
+    const TUNE = [0, 4, 7, 9, 7, 4, 2, 4, 0, -3, 0, 2, 4, 2, 0, -5], t = c.currentTime, step = TUNE[note++ % TUNE.length]!, g = new GainNode(c, { gain: 0 }), o = new OscillatorNode(c, { type: "sawtooth", frequency: 392 * 2 ** (step / 12) });
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol * 0.05, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.34);
+    o.connect(new BiquadFilterNode(c, { type: "bandpass", frequency: 1500, Q: 1.6 })).connect(g).connect(out!); o.start(t); o.stop(t + 0.36);
+  }
+
   /** What keeps the land you are on, somewhere off in the quiet: a cat's low rasp, slow wings, a slap on water, thuds underfoot, or three knocks on wood. */
   function call(c: AudioContext, vol: number, kind: Kind, close: number) {
     const t = c.currentTime, v = vol * (0.25 + 0.75 * close);
@@ -192,6 +203,9 @@ export function ambience(loudness: () => number) {
       if (near && l?.kind) call(c, vol, l.kind, l.close);
       if (a.flush) flap(c, vol);
       if (a.startle) hooves(c, vol);
+      if (a.clack) clack(c, vol);
+      nextNote -= dt;
+      if ((a.radio ?? 0) > 0 && nextNote <= 0) { tinny(c, vol * a.radio! ** 2); nextNote = note % 4 === 3 ? 0.56 : 0.28; }
       nextPop -= dt;
       if ((a.fire ?? 0) > 0 && a.rain < 0.6 && nextPop <= 0) { pop(c, vol * 0.25 * a.fire!); nextPop = 0.08 + Math.random() * 0.6; }
       nextBeat -= dt;

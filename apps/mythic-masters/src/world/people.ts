@@ -5,6 +5,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { mulberry32 } from "@rustybuns/util";
+import type { Act } from "./city-life.ts";
 import { BUILDS, human, type BoneName, type Build, type Human, type Outfit, type Palette } from "@rustybuns/models/human";
 
 /** What they carry or wear over their clothes. */
@@ -108,9 +109,22 @@ const NEAR = 7, FAR = 34, GONE = 64; // metres: every triangle inside the first;
 export interface Folk {
   root: THREE.Group;
   /** Stands or walks them at `at`, facing `yaw`, `off` metres from the camera. */
-  update(dt: number, at: { x: number; y: number; z: number; yaw: number; speed: number }, off: number): void;
+  update(dt: number, at: { x: number; y: number; z: number; yaw: number; speed: number; /** What their hands are at (city-life.ts). */ act?: Act }, off: number): void;
   dispose(): void;
 }
+const turned = new THREE.Euler();
+/** Puts both arms to the work, `t` seconds into it: each arm is how far forward it is raised, how far bent, and how far out. */
+function work(h: Human, act: Act, t: number) {
+  const arm = (side: "L" | "R", up: number, bend: number, out = 0) => { const s = side === "L" ? 1 : -1; h.bones[`arm${side}`].quaternion.setFromEuler(turned.set(-up, 0, (0.12 + out) * s, "ZXY")); h.bones[`fore${side}`].quaternion.setFromEuler(turned.set(-bend, 0.2 * s, 0, "YXZ")); };
+  const s = Math.sin(t * 5);
+  if (act === "saw") { arm("R", 0.75 + 0.35 * s, 0.75 - 0.35 * s); arm("L", 0.95, 0.35); }
+  else if (act === "hammer") { const k = Math.max(0, Math.sin(t * 6)); arm("R", 0.8 + 0.9 * k, 0.6 + 0.8 * k); arm("L", 0.95, 0.4); }
+  else if (act === "stir") { arm("R", 0.95 + 0.12 * Math.sin(t * 2.6), 0.55, 0.14 * Math.cos(t * 2.6)); arm("L", 0.3, 1.1, 0.25); }
+  else if (act === "reach") { arm("R", 2.45 + 0.16 * Math.sin(t * 3), 0.3); arm("L", 1.35, 0.7); }
+  else if (act === "mend") { arm("R", 0.8 + 0.08 * Math.sin(t * 4), 1.05 + 0.16 * Math.sin(t * 7)); arm("L", 0.8, 1.05 + 0.06 * Math.sin(t * 4 + 2)); }
+  else if (act === "shovel") { const k = 0.5 + 0.5 * Math.sin(t * 2.4); arm("R", 0.45 + 0.75 * k, 0.5); arm("L", 0.7 + 0.75 * k, 0.35, -0.1); }
+}
+const STOOP: Partial<Record<Act, number>> = { saw: 0.25, hammer: 0.15, stir: 0.1, mend: 0.2, shovel: 0.35 }; // how far they bend to it
 /** A person: `role` picks the clothes ("doctor", "cook"; anything else is a passer-by), `seed` who they are. */
 export function folk(role: string, seed: number, o: { coat?: number; lantern?: boolean } = {}): Folk {
   const look = dressed(role, seed, o.coat), h: Human = human(look.build, look.outfit, look.palette, seed), full = h.mesh.geometry, less = lite(full);
@@ -124,7 +138,7 @@ export function folk(role: string, seed: number, o: { coat?: number; lantern?: b
     const m = new THREE.Mesh(k.geo, carried === "lantern" ? (glowMat ??= new THREE.MeshBasicMaterial({ vertexColors: true })) : (kitMat ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide })));
     h.bones[k.bone].add(m); if (carried !== "lantern") held = m;
   }
-  let turn = NaN, frame = seed % 3, owed = 0;
+  let turn = NaN, frame = seed % 3, owed = 0, worked = seed * 1.7;
   h.pose({ speed: 0 }, 0.016);
   return {
     root: h.root,
@@ -136,8 +150,13 @@ export function folk(role: string, seed: number, o: { coat?: number; lantern?: b
       h.mesh.geometry = off < NEAR ? full : less;
       h.root.visible = off < GONE; if (held) held.visible = off < FAR;
       owed += dt;
-      if (off > FAR && ++frame % 3) return;
-      h.pose({ speed: at.speed }, Math.min(owed, 0.1)); owed = 0;
+      // past the second a pose every third frame; someone stood in one place sooner than that
+      const every = off > FAR ? 3 : at.act && off > 10 ? (at.act === "wait" ? 4 : 2) : 1;
+      if (++frame % every) return;
+      worked += owed;
+      const stoop = at.act && STOOP[at.act];
+      h.pose({ speed: at.speed, ...(stoop ? { crouch: stoop, pitch: -0.35 } : at.act === "reach" ? { pitch: 0.5 } : {}) }, Math.min(owed, 0.1)); owed = 0;
+      if (at.act && at.act !== "wait") work(h, at.act, worked);
     },
     dispose() { h.root.removeFromParent(); less.dispose(); h.mesh.geometry = full; h.dispose(); },
   };

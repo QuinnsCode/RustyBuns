@@ -15,6 +15,7 @@ import { bandAt, pointAt, TRAILS, WORLD, type Trail } from "./trail.ts";
 import type { Pictogram } from "./town-kits.ts";
 import { dry, ownerAt } from "./world.ts";
 import { PLANS } from "./city-plans.ts";
+import { layOut, type Life } from "./city-life.ts";
 
 /** The six who know something, the same ids in every city. */
 export const WHO = ["doctor", "editor", "barkeep", "fisher", "kid", "stranger"] as const;
@@ -133,8 +134,19 @@ export function standY(p: Plan, x: number, z: number, y: number): number | null 
 }
 /** A building's footprint: `w` runs along x when it faces the gate or away from it, along z when it faces across. */
 export const footprint = (b: Building) => { const flat = b.face === "n" || b.face === "s", hx = (flat ? b.w : b.d) / 2, hz = (flat ? b.d : b.w) / 2; return { x0: b.x - hx, x1: b.x + hx, z0: b.z - hz, z1: b.z + hz }; };
+/** What fills region n's streets (city-life.ts, #8279), laid out the first time it is asked for. */
+const LIVES = new Map<Plan, Life>();
+export function lifeOf(p: Plan): Life {
+  let l = LIVES.get(p);
+  if (!l) LIVES.set(p, (l = layOut(Number(Object.entries(PLANS).find(([, q]) => q === p)?.[0] ?? 0), p, { standY, blocked: built, footprint })));
+  return l;
+}
 /** Whether a body of radius `pad` at height `y` is in something solid. */
 export function blocked(p: Plan, x: number, y: number, z: number, pad = BODY): boolean {
+  return built(p, x, y, z, pad) || lifeOf(p).solids.some((o) => Math.abs(o.y - y) < 1.4 && Math.hypot(o.x - x, o.z - z) < o.r + pad);
+}
+/** The same, of what the plan itself puts there: walls, lamps, the landmark. */
+function built(p: Plan, x: number, y: number, z: number, pad = BODY): boolean {
   for (const b of p.buildings) {
     if (y > b.y + b.h || y + 1.7 < b.y) continue;
     const f = footprint(b);
@@ -155,9 +167,9 @@ export function step(p: Plan, at: P3, dx: number, dz: number): P3 {
 /** Out through the gate. */
 export const outside = (at: { z: number }) => at.z > 2;
 /** How far back from `at`, up to `back` metres on heading (dx, dz), a camera `up` over your feet has a clear line: it
- *  comes in close rather than go through a wall. */
+ *  comes in close rather than go through a wall. It passes over the street's own small things (city-life.ts). */
 export function clearBack(p: Plan, at: P3, dx: number, dz: number, back: number, up: number): number {
-  for (let d = 0.6; d <= back; d += 0.3) if (blocked(p, at.x + dx * d, at.y + 0.6 + (up - 0.6) * (d / back), at.z + dz * d, 0.3)) return Math.max(0.9, d - 0.45);
+  for (let d = 0.6; d <= back; d += 0.3) if (built(p, at.x + dx * d, at.y + 0.6 + (up - 0.6) * (d / back), at.z + dz * d, 0.3)) return Math.max(0.9, d - 0.45);
   return back;
 }
 
