@@ -137,7 +137,7 @@ function pocket(cloth: THREE.Material, steel: THREE.Material, s: number) {
 /** Whoever is watching: big shoulders and a head sunk between them, all long hair, near enough to the lens to be a dark
  * shape. `head` turns by itself, and has one eye to catch the light. */
 function watcher() {
-  const root = new THREE.Group(), head = new THREE.Group(), r = dice(5), hide = new THREE.MeshStandardMaterial({ color: 0x2b1f16, roughness: 0.75 }), hair = new THREE.ConeGeometry(0.0055, 0.2, 4), m = new THREE.Matrix4(), q = new THREE.Quaternion(), n = V(), up = V(0, 1, 0);
+  const root = new THREE.Group(), head = new THREE.Group(), r = dice(5), hide = new THREE.MeshStandardMaterial({ color: 0x24180f, roughness: 0.7 }), hair = new THREE.ConeGeometry(0.0055, 0.2, 4), m = new THREE.Matrix4(), q = new THREE.Quaternion(), n = V(), up = V(0, 1, 0);
   hair.translate(0, 0.085, 0);
   /** One rounded lump of it with `count` hairs `long` as the rest, lying down over it and falling at the ends. */
   const lump = (into: THREE.Group, c: THREE.Vector3, s: THREE.Vector3, count: number, long: number) => {
@@ -213,7 +213,7 @@ export function pinesSet(env: THREE.Texture | null): Place {
 
   // the back of your own head, for the one look at you from outside, and who is looking
   const crown = new THREE.Group(), skull = mesh(new THREE.SphereGeometry(0.105, 24, 18), new THREE.MeshStandardMaterial({ color: 0x2a1c14, roughness: 0.9 }), V(0, 0.12, 0.13)), brow = mesh(new THREE.SphereGeometry(0.092, 24, 18), y.skin, V(0, 0.145, 0.1)); crown.add(skull, brow);
-  const lurker = watcher(); const rim = new THREE.PointLight(0xc4ffb0, 0, 3, 1.4); scene.add(crown, lurker.root, rim); crown.visible = lurker.root.visible = false;
+  const lurker = watcher(); const rim = new THREE.PointLight(0xa4dcd0, 0, 1.35, 1.2); scene.add(crown, lurker.root, rim); crown.visible = lurker.root.visible = false;
 
   const eye = V(), from = V(), at = V(), hook = V(), fly = V(), held = V(), turn = new THREE.Quaternion(), flat = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2 + 0.28, 0, 0.08, "YXZ"));
   const lift = (g: Grey, stand: THREE.Vector3, k: number, spin: number, now: number) => { // from where it stood, into the light, up to the hatch
@@ -267,9 +267,9 @@ export function pinesSet(env: THREE.Texture | null): Place {
       crown.visible = lurker.root.visible = outside;
       if (outside) { // hung off the lens, a little to the right, its breath lifting it
         lurker.root.position.copy(at).sub(from).normalize(); const right = V(-lurker.root.position.z, 0, lurker.root.position.x).normalize();
-        lurker.root.position.multiplyScalar(1.25).addScaledVector(right, mix(-0.27, -0.86, wide)).add(from); lurker.root.position.y += mix(0.07, -0.13, wide) + 0.016 * Math.sin(now * 1.7); lurker.root.rotation.set(0, Math.atan2(from.x - at.x, from.z - at.z), 0); lurker.root.scale.setScalar(mix(0.62, 1, wide)); lurker.head.rotation.set(0.1, -0.75 - 0.8 * ease((t - 22.1) / 0.7), 0.06);
+        lurker.root.position.multiplyScalar(1.25).addScaledVector(right, mix(-0.27, -0.86, wide) - 1.0 * (1 - ease((since - 0.15) / 0.95))).add(from); lurker.root.position.y += mix(0.07, -0.13, wide) + 0.016 * Math.sin(now * 1.7); lurker.root.rotation.set(0, Math.atan2(from.x - at.x, from.z - at.z), 0); lurker.root.scale.setScalar(mix(0.62, 1, wide)); lurker.head.rotation.set(0.1, -0.75 - 0.8 * ease((t - 22.45) / 0.6), 0.06);
       }
-      rim.intensity = outside ? 2.6 : 0; if (outside) rim.position.copy(lurker.root.position).add(V(0.75, 0.7, -0.5));
+      rim.intensity = outside ? 9 : 0; if (outside) rim.position.copy(lurker.root.position).add(V(0.75, 0.7, -0.5));
       cast(c, rush);
       const gone = ease((t - 35.7) / 0.5), power = c.beam, park = t < 30.6 ? 0.42 : 0.55, hover = c.still ? 0 : 1;
       saucer.root.visible = beamAt.visible = rising.points.visible = !dawn; saucer.root.position.copy(HOVER).add(V(0.12 * hover * Math.sin(now * 0.7) - gone * 9, 0.14 * hover * Math.sin(now * 1.1) + gone * 16, -gone * 12)); saucer.root.rotation.set(0.05 * hover * Math.sin(now * 0.9) - gone * 0.5, 0, 0.05 * hover * Math.sin(now * 0.8) + gone * 0.5);

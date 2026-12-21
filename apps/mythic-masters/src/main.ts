@@ -811,6 +811,7 @@ const world = worldView(scene, camera, {
   locks: { log: () => journey, saved: () => saveJourney(), loud: () => (paused ? 0 : volumeOf(controls.get(), "sfx", "wild")) },
   firstNight: () => { if (!journey || journey.nights) return false; journey.nights = 1; saveJourney(); return true; },
   arrived: (g, fresh) => {
+    landedAt = performance.now();
     if (journey?.factions && arrivedFactions(journey, g.n)) saveJourney(); // the factions stop at the Ozarks
     if (fresh) chat.mark("arrival");
     if (fresh && worldUp && world.shown && journey && !world.hunted) director.play(memories.mark(arrival(g.n, world.here(), world.vista()), { id: `arrival:${g.n}`, scene: "arrival", title: `Arriving in ${g.name}`, args: { n: g.n } })); },
@@ -2412,10 +2413,13 @@ let chatterPace: Chatter = (() => { try { const v = localStorage.getItem(CHATTER
 const voice = bleed(() => document.getElementById("openJournal"), (n, step) => pen.write(n, step));
 let strode: { x: number; z: number } | null = null;
 /** One frame of the Book's chatter: what holds it quiet, the steps walked, and a line when it speaks. */
+let landedAt = -1e9;
+/** The name of the place stands alone this long (ms) before the Book says anything about it. */
+const HUSH = 4600;
 function chatterFrame(dt: number) {
   const fighting = !!m && !m.over && !world.shown;
   const hold: Hold | null = fighting ? "fight" : versusOn || params.has("duel") || !world.shown ? "menu"
-    : !cineEl.hidden || director.holding || world.hunted || performance.now() < recapUntil ? "beat" : paused || journalOpen || !!talking || !!sheet || !!camp ? "menu" : world.foe() < 40 ? "foe" : null;
+    : !cineEl.hidden || director.holding || world.hunted || performance.now() < Math.max(recapUntil, landedAt + HUSH) ? "beat" : paused || journalOpen || !!talking || !!sheet || !!camp ? "menu" : world.foe() < 40 ? "foe" : null;
   let walked = 0;
   if (world.shown) { const p = world.pose(); if (strode) walked = Math.min(5, Math.hypot(p.x - strode.x, p.z - strode.z)) / STRIDE; strode = { x: p.x, z: p.z }; } else strode = null;
   if (hold && hold !== "foe") voice.hush();
