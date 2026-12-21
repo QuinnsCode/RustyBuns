@@ -8,7 +8,7 @@ import { guestList } from "@rustybuns/util/guests";
 import { load, openTab, until } from "../../../scripts/chrome.ts";
 import { chrome, hasChrome, useBrowser, vite } from "./browser-kit.ts";
 
-setDefaultTimeout(180_000);
+setDefaultTimeout(30_000);
 useBrowser();
 
 /** A login whose token reads as good for a day; the stand-in checks no signature. */
