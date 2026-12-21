@@ -11,7 +11,7 @@ import { NO_STICK, push, type Stick } from "../controls.ts";
 import { icon } from "../icons.ts";
 import { NIGHT, tierOf } from "../tiers.ts";
 import { PACE } from "../net/party.ts";
-import { Walker3d } from "./walker3d.ts";
+import { alongTrail, type Crumb, Walker3d } from "./walker3d.ts";
 import { Bearer, HEIGHT, NO_ID } from "./bearer.ts";
 import { body, creature, ROSTER, type Creature } from "../roster.ts";
 import { stir, stirOf, type Released } from "../released.ts";
@@ -47,6 +47,7 @@ import { buildIsland, islandFrom, type World } from "./world.ts";
 import { atSlip, isleGround, isleSlip, onDock, portSlip, REARM_R } from "./ferry.ts";
 import { isleView, portView } from "./isle-view.ts";
 import { lairLook, PACKS, type Pack } from "../packs.ts";
+import type { CaseHooks } from "../case-desk.ts";
 
 const SAVE = "mythic-masters.world.beaten", SAVE_SEEN = "mythic-masters.world.seen", SAVE_VISITED = "mythic-masters.world.visited";
 // The ground near you is drawn again, twice over: a near patch FINE metres a vertex with every octave of the fine
@@ -146,6 +147,8 @@ export interface WorldHooks {
   ferry?(p: Pack, lines: "crossing" | "arrival" | "leaving", then?: () => void): void;
   /** Walked into the mouth of pack p's lair on its island (pack.json `lair`): its fight, in the pocket's look. */
   lair?(p: Pack): void;
+  /** The region's case (src/case-desk.ts): who tells you what, the signs on the trail, the search ring on the map. */
+  cases?: CaseHooks;
   /** The region's case (#8224): what a place (`city:<n>:<who>`) has to tell you at this hour, or null. */
   cases?: { ask(place: string, dark: boolean): string | null };
   /** The Book's one objective (src/next.ts): its line under where you are, and the region (and section) the map's ink line points at. */
@@ -421,6 +424,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   const reliefY = (x: number, z: number) => { const y = fineY(x, z), yn = patchY(near, x, z); return yn === undefined ? y : lerp(yn, y, reliefIn(relief.next, x, z)); };
   /** Where a foot lands: on the relief patch's mounds round you, else the fine ground. */
   const onFloor = (x: number, z: number) => patchY(relief, x, z) ?? fineY(x, z);
+  const dryFloor = (x: number, z: number) => Math.max(onFloor(x, z), -0.6);
   /** Metres from (x, z) to region n's trail, when it has one. */
   function trailDist(n: number, x: number, z: number): number {
     const t = TRAILS.get(n);
@@ -913,7 +917,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       let r = roamers.get(c.den);
       if (r && r.c.id !== c.id) { r.b.dispose(); r = undefined; }
       if (!r) { const cr = creature(c.id); r = { b: new Walker3d(cr, group, cr.archetype === "flyer", shrouded(c.id)), c }; roamers.set(c.den, r); }
-      r.c = c; r.b.visible = !calm.has(c.den); r.b.update(c.x, onFloor(c.x, c.z), c.z, c.heading, dt);
+      r.c = c; r.b.visible = !calm.has(c.den); r.b.update(c.x, onFloor, c.z, c.heading, dt);
       r.b.far(Math.hypot(c.x - me.x, c.z - me.z)); // far off, a lower-detail copy of its beast
       if (!calm.has(c.den) && (!nearest || Math.hypot(c.x - me.x, c.z - me.z) < Math.hypot(nearest.x - me.x, nearest.z - me.z))) nearest = c;
     }
@@ -979,7 +983,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   const me = spawn(1), trekAt = newTrek(me);
   // You are a shadowy figure carrying the Book, on your own humming ground leaving a trail of prints (bearer.ts, #3774, #3786); your whole line-up walks
   // behind you, each a few steps back along where you went.
-  let followers: Walker3d[] = [], crumbs: { x: number; z: number; yaw: number }[] = [];
+  let followers: Walker3d[] = [], crumbs: Crumb[] = [];
   /** Where a figure stands and lays its patch: the ground as drawn near you. */
   const standY = (x: number, z: number) => Math.max(patchY(relief, x, z) ?? patchY(near, x, z) ?? fineY(x, z), -0.6);
   let bearer: Bearer | null = null;
@@ -1049,7 +1053,9 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   // A toast's 3.5 s run only while the world does: the Book talking over it, a pause or a fight holds it (#4145).
   let toastUntil = 0, ranAt = 0, mapAt = 0, mapStale = false;
   function toast(html: string, ms = 3500) { toastEl.innerHTML = html; toastEl.hidden = false; toastUntil = (ranAt = performance.now()) + ms; }
-  const places = poiView(group, camera, drawnY, hooks.places, (p) => p.kind === "cave" ? enterCave(p.id) : enterTown(p.id));
+  /** How long a line stays up: long enough to read it twice. */
+  const readMs = (line: string) => clamp(line.length * 60, 3500, 14_000);
+  const places = poiView(group, camera, drawnY, hooks.places, (p) => p.kind === "cave" ? enterCave(p.id) : enterTown(p.id), undefined, () => hooks.cases?.signs(me.region, dark) ?? []);
   const pines = pinesView(group, groundY);
   // The rivers turn the colour of tea, and less clear, over a few seconds as you come into the Pine Barrens, and back as
   // you leave; the inlets and the bay go a dark olive, where the cedar rivers run out into them.
@@ -1133,7 +1139,11 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       s.near = key;
       const p = poiById(t.id);
       if (by && "board" in by && p) { const said = hooks.places?.reach(p, !marked(log, p)); if (said) toast(`${icon("binoculars")}${esc(said)}`); }
-      else if (by && "person" in by) toast(`${icon("message-circle")}${esc(townLine(t, by.person, stageOf(log, t.id), hooks.rumours?.() ?? [], (visits.get(t.id) ?? 1) - 1))}`);
+      else if (by && "person" in by) {
+        const told = hooks.cases?.ask(`town:${t.n}:${t.hunt.k}:${by.person.id}`, dark);
+        if (told) toast(`${icon("message-circle")}${esc(told)}`, readMs(told));
+        else toast(`${icon("message-circle")}${esc(townLine(t, by.person, stageOf(log, t.id), hooks.rumours?.() ?? [], (visits.get(t.id) ?? 1) - 1))}`);
+      }
     }
     if (toastUntil && performance.now() > toastUntil) { toastEl.hidden = true; toastUntil = 0; }
     s.you.update(s.at.x, 0, s.at.z, s.facing);
@@ -1273,7 +1283,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     clock += dt;
     const met = metAt(c, s.at), g = REGIONS[c.n - 1];
     if (met && g) { hooks.wild(g, { id: met.id, level: met.level }); return; }
-    if (atCache(c, s.at)) { const p = c.cache.tape, first = !marked(hooks.places?.log() ?? null, p), said = first && hooks.places?.reach(p, true); if (said) { toast(`${icon("clapperboard")}${esc(said)}`); s.room.took(); } }
+    if (atCache(c, s.at)) { const p = c.cache.tape, first = !marked(hooks.places?.log() ?? null, p), said = first && hooks.places?.reach(p, true); if (said) { toast(`${icon("clapperboard")}${esc(said)}`); s.room.took(); } else { const told = hooks.cases?.ask(`cave:${c.n}`, dark); if (told) toast(`${icon("clapperboard")}${esc(told)}`, readMs(told)); } }
     if (toastUntil && performance.now() > toastUntil) { toastEl.hidden = true; toastUntil = 0; }
     s.you.update(s.at.x, s.at.y, s.at.z, s.facing);
     s.room.tick(clock, dt);
@@ -1461,6 +1471,13 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       const a = arenaOf(g);
       ctx.fillStyle = beaten.has(g.n) ? "#6ad37a" : "#ff4a3a";
       ctx.beginPath(); ctx.arc(a.x * k, a.z * k, 2, 0, Math.PI * 2); ctx.fill();
+    }
+    // the case's search ring: dashed while answers are left, solid round the lair once it is solved
+    for (const n of open) {
+      const c = hooks.cases?.ring(n);
+      if (!c) continue;
+      ctx.strokeStyle = c.sure ? "#ff5a3a" : "#f2e27a"; ctx.lineWidth = 1.6; ctx.setLineDash(c.sure ? [] : [4, 3]);
+      ctx.beginPath(); ctx.arc(c.x * k, c.z * k, Math.max(c.r * k, 6), 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
     }
     // a lair's cave mouth, once you've seen its ground: a dark arch over a black throat
     for (const g of REGIONS) if (g.tier === "playable" && open.has(g.n) && !beaten.has(g.n) && lairOf(g.id)) {
@@ -1653,7 +1670,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   // A frame's cost, not a hitch: a party of six is fifteen beasts, so a friend who arrives is built one a frame (FRIENDS_A_FRAME),
   // and the loop allocates nothing: a generation stamp marks who is still here, one vector projects the tags, and a tag's
   // markup is written when its name changes rather than every frame.
-  type Shown = { b: Bearer; lead: string; tag: HTMLElement; name: string | null; team: Walker3d[]; crumbs: { x: number; z: number; yaw: number }[]; seen: number };
+  type Shown = { b: Bearer; lead: string; tag: HTMLElement; name: string | null; team: Walker3d[]; crumbs: Crumb[]; seen: number };
   const friends = new Map<string, Shown>();
   const FRIENDS_A_FRAME = 1;
   const FRIEND_LOD = { every: 2, iterations: 3 };
@@ -1694,9 +1711,8 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
         c.x = f.x; c.z = f.z; c.yaw = f.yaw; crumbs.unshift(c);
       }
       for (let i = 0; i < o.team.length; i++) {
-        const at = crumbs[Math.min(crumbs.length - 1, (i + 1) * 3)];
-        const x = at?.x ?? f.x - (i + 1) * 1.5, z = at?.z ?? f.z;
-        o.team[i]!.update(x, Math.max(onFloor(x, z), -0.6), z, at?.yaw ?? f.yaw, dt);
+        const at = alongTrail(crumbs, f.x, f.z, f.yaw, i + 1);
+        o.team[i]!.update(at.x, dryFloor, at.z, at.yaw, dt);
       }
       const near = !shot && Math.hypot(f.x - me.x, f.z - me.z) < 120;
       if (near) tagAt.set(f.x, ground + HEIGHT + 0.5, f.z).project(camera);
@@ -1902,9 +1918,11 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       if (toastUntil && performance.now() > toastUntil) { toastEl.hidden = true; toastUntil = 0; }
       const y = footY(me.x, me.z);
       bearer?.update(me.x, Math.max(standY(me.x, me.z), y), me.z, facing);
+      // the line behind you is fixed by where you first stood: read off your heading, it would swing round with your first step
+      if (!crumbs.length) crumbs.push({ x: me.x, z: me.z, yaw: facing });
       followers.forEach((f, i) => {
-        const at = crumbs[Math.min(crumbs.length - 1, (i + 1) * 3)] ?? { x: me.x - (i + 1) * 1.5, z: me.z, yaw: facing };
-        f.update(at.x, footY(at.x, at.z), at.z, at.yaw, dt);
+        const at = alongTrail(crumbs, me.x, me.z, facing, i + 1);
+        f.update(at.x, footY, at.z, at.yaw, dt);
       });
       if (keeper) keeper.b.update(keeper.x, Math.max(0, onFloor(keeper.x, keeper.z)), keeper.z, Math.PI / 2, dt);
       plants.you.set(me.x, y + 1, me.z);
@@ -1931,6 +1949,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       camera.updateMatrixWorld();
       drawRoad(); drawTag(); nearPorts();
       for (const t of places.update(dt, me, open, shot !== null)) toast(t);
+      if (!shot) { const told = hooks.cases?.at(me.region, me.x, me.z, dark); if (told) toast(`${icon("footprints")}${esc(told)}`, readMs(told)); }
       lodgeFrame(); cityFrame();
       pines.update(me, dt);
       cedarWater(me.region === PINE_N, dt);
@@ -1995,10 +2014,14 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       woke();
       return true;
     },
+    /** Sits out the hours until `hour` comes round (alone only: a party's clock is the room's). */
+    waitFor(hour: number) { dayOff += ((((hour - hourAt(tod())) % 24) + 24) % 24 / 24) * DAY; },
     /** Sets the hour of the day (0 to 24), for an agent's screenshot of dusk or the fireflies. */
     setHour(h: number) { dayOff = ((h - DAWN_HOUR) / 24) * DAY - clock; },
     /** While on, walking into a wild one starts no fight (they still roam): for a measured walk, scripts/walk-budget.ts. */
     peace(on: boolean) { peace = on; },
+    /** Every creature walking now: whose it is, where its body is, its heading and speed, and how far (m) its planted feet stand off the ground. */
+    walkers: () => [...followers.map((b) => ({ den: "", b })), ...[...roamers].map(([den, { b }]) => ({ den, b }))].map(({ den, b }) => ({ den, id: b.c.id, loaded: b.loaded, ...b.at, off: b.off(den ? onFloor : footY) })),
     /** What is round you, for the soundscape (src/world/ambience.ts). */
     ambient: (): Ambient => ({ wind: wind(clock), rain: W.rain + W.snow * 0.2, night: L.night, birds: life.birds, flush: life.flushed, startle: trailLife.startled, fire: trailLife.fire, shrieks, water: clamp(riverAt(me.x, me.z) * 2.5, 0, 1), pines: me.region === PINE_N ? 1 : 0, hum: me.region === PINE_N ? neonHum(me.x, me.z) : 0, hour: L.hour, ...darkNow() }),
     state: () => {

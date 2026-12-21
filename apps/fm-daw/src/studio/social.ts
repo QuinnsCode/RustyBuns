@@ -1,11 +1,10 @@
-// The jam room's one social panel (#6551): invite people, friends and friend requests, and the sesh's chat, behind one
-// symbol on the HUD. Nothing new on a server: the invite link is the door's, friends and requests are eqosys's hub
-// (a request is answered on eqosys's own page), and the chat is the sesh's own (src/chat.ts), as the sesh page keeps it.
-// Signed out, the link and the chat still work, and one line says what needs signing in.
+// The jam room's people panel (#6551): invite people, friends and friend requests, and who is here, behind one symbol
+// by the You chip. Nothing new on a server: the invite link is the door's, friends and requests are eqosys's hub (a
+// request is answered on eqosys's own page). The room's chat has its own button and box (chat-box.ts). Signed out, the
+// link still works, and one line says what needs signing in.
 import "./social.css";
 import { permSvg } from "../perms.ts";
 import type { HubView, hub } from "@rustybuns/util/eqosys";
-import { heard, LINE_MAX, nameOf, noChat, type ChatServer } from "../chat.ts";
 import { friendOrder, invitesIn } from "./door.ts";
 
 export interface SocialDeps {
@@ -22,10 +21,6 @@ export interface SocialDeps {
   /** Ask a friend into this room, and how each ask went. */
   invite(id: string): Promise<void>;
   asked: ReadonlyMap<string, string>;
-  send(text: string): void;
-  online(): boolean;
-  /** Whether you hold the Speak grant: without it the World passes on no line of yours. */
-  maySpeak(): boolean;
   /** Everyone else in the room, a row each, with their grants. */
   roster(): Node[];
   /** Raised hands waiting on your answer. */
@@ -34,7 +29,7 @@ export interface SocialDeps {
   opened(): void;
 }
 
-// lucide (ISC): users, x, link, share-2, user-plus, log-in, send, check
+// lucide (ISC): users, x, link, share-2, user-plus, log-in, send, check, message-square
 const PATHS = {
   users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
   x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
@@ -44,17 +39,18 @@ const PATHS = {
   signIn: '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="m10 17 5-5-5-5"/><path d="M15 12H3"/>',
   send: '<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',
   check: '<path d="M20 6 9 17l-5-5"/>',
+  chat: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
 };
-const svg = (name: keyof typeof PATHS) => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PATHS[name]}</svg>`;
+export const svg = (name: keyof typeof PATHS) => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PATHS[name]}</svg>`;
 
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: object = {}, ...kids: (Node | string)[]): HTMLElementTagNameMap[K] {
+export function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: object = {}, ...kids: (Node | string)[]): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
   Object.assign(e, props);
   e.append(...kids);
   return e;
 }
 /** A button that is a symbol, with its words for a screen reader and a hover. */
-function symbol(name: keyof typeof PATHS, words: string, act: () => void, id = "") {
+export function symbol(name: keyof typeof PATHS, words: string, act: () => void, id = "") {
   const b = el("button", { type: "button", className: "social-symbol", title: words, innerHTML: svg(name), id });
   b.setAttribute("aria-label", words);
   b.addEventListener("click", act);
@@ -62,13 +58,12 @@ function symbol(name: keyof typeof PATHS, words: string, act: () => void, id = "
 }
 
 export function mountSocial(d: SocialDeps) {
-  let chat = noChat(), unread = 0, open = false;
-  const badge = el("span", { className: "social-badge", hidden: true });
-  const button = el("button", { type: "button", id: "social-open", className: "hud-symbol", title: "People: invite, chat, friends", hidden: true, innerHTML: svg("users") });
+  let open = false;
+  const button = el("button", { type: "button", id: "social-open", className: "hud-symbol", title: "People: invite, friends", hidden: true, innerHTML: svg("users") });
   button.setAttribute("aria-label", button.title);
   button.setAttribute("aria-expanded", "false");
   const hand = el("span", { className: "social-hand", hidden: true, innerHTML: permSvg("hand", 14) });
-  button.append(badge, hand);
+  button.append(hand);
 
   const note = el("p", { className: "social-note" });
   note.setAttribute("role", "status");
@@ -84,22 +79,9 @@ export function mountSocial(d: SocialDeps) {
   const here = el("ul", { className: "social-here" });
   here.setAttribute("aria-label", "In this room");
   const people = el("ul", { className: "social-people" });
-  const log = el("ol", { className: "social-log" });
-  log.setAttribute("aria-live", "polite");
-  const input = el("input", { maxLength: LINE_MAX, autocomplete: "off", enterKeyHint: "send" });
-  input.setAttribute("aria-label", "Message");
-  const send = el("button", { className: "social-symbol", title: "Send", innerHTML: svg("send") });
-  send.setAttribute("aria-label", "Send");
-  const form = el("form", { className: "social-say" }, input, send);
-  form.addEventListener("submit", (e) => {
-    e.preventDefault();
-    if (!input.value.trim() || input.disabled) return;
-    d.send(input.value);
-    input.value = "";
-  });
   const panel = el("section", { id: "social", hidden: true },
     el("header", {}, invite, symbol("x", "Close", () => set(false))),
-    note, here, people, log, form);
+    note, here, people);
   panel.setAttribute("aria-label", "People");
   // what you type here is words, not the room's keys (WASD, Space); a browser or menu shortcut still gets through
   for (const type of ["keydown", "keyup"] as const) panel.addEventListener(type, (e) => {
@@ -119,7 +101,7 @@ export function mountSocial(d: SocialDeps) {
     myLink.hidden = !signed;
     signIn.hidden = signed || !d.canSignIn();
     const rows: Node[] = [];
-    if (!signed) rows.push(el("li", { className: "social-need" }, d.canSignIn() ? "Sign in to invite friends and see friend requests. The link and chat work now." : "Friends need eqosys, which isn't on here. The link and chat work."));
+    if (!signed) rows.push(el("li", { className: "social-need" }, d.canSignIn() ? "Sign in to invite friends and see friend requests. The link works now." : "Friends need eqosys, which isn't on here. The link works."));
     else if (!view) rows.push(el("li", { className: "social-need" }, "eqosys can't be reached yet"));
     else {
       // who asked to be your friend: yes or no is eqosys's page's to take
@@ -145,26 +127,16 @@ export function mountSocial(d: SocialDeps) {
     hand.hidden = !d.hands();
     if (!open) return;
     here.replaceChildren(...d.roster());
-    drawChat();
   }
-  function drawChat() {
-    const online = d.online() && !!chat.you && d.maySpeak();
-    input.disabled = send.disabled = !online;
-    input.placeholder = online ? "Say something" : d.online() && chat.you ? "Listen only: no Speak grant" : "Chat comes with the room";
-    log.replaceChildren(...chat.lines.filter((l) => !l.deleted).slice(-60).map((l) =>
-      el("li", { className: l.from === chat.you ? "mine" : "" }, el("b", {}, l.from === chat.you ? "You" : nameOf(chat, l.from)), " ", l.text)));
-    log.scrollTop = log.scrollHeight;
-  }
-  function drawBadge() { badge.hidden = !unread; badge.textContent = unread > 9 ? "9+" : String(unread); }
   function set(to = !open) {
     if (to === open) return open;
     open = to;
     panel.hidden = !open;
     button.setAttribute("aria-expanded", String(open));
-    if (!open) { input.blur(); return open; }
+    if (!open) return open;
     d.opened();
-    unread = 0; note.textContent = "";
-    drawBadge(); drawPeople(); redraw();
+    note.textContent = "";
+    drawPeople(); redraw();
     void d.refresh().then(drawPeople);
     return open;
   }
@@ -172,17 +144,10 @@ export function mountSocial(d: SocialDeps) {
   document.body.append(button, panel);
 
   return {
-    /** One chat message from the room. */
-    heard(m: ChatServer) {
-      chat = heard(chat, m);
-      if (!open && m.t === "line" && m.line.from !== chat.you) { unread++; drawBadge(); }
-      if (open) drawChat();
-    },
     /** The symbol is on the HUD only while you're in the room. */
     show(to: boolean) { button.hidden = !to; if (!to) set(false); },
     redraw,
     open: set,
     isOpen: () => open,
-    state: () => ({ open, unread, lines: chat.lines.filter((l) => !l.deleted).map((l) => ({ who: nameOf(chat, l.from), mine: l.from === chat.you, text: l.text })) }),
   };
 }

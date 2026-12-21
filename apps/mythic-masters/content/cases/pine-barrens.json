@@ -1,0 +1,158 @@
+{
+  "region": "pine-barrens",
+  "title": "The thirteenth child",
+  "open": "Something screams over the pines and leaves hoofprints on roofs. Everyone here knows what it is. No two of them agree.",
+  "answers": {
+    "what": [
+      {
+        "id": "devil",
+        "text": "Hooves, wings and a forked tail: the Leeds child"
+      },
+      {
+        "id": "crane",
+        "text": "A sandhill crane with a bad temper"
+      },
+      {
+        "id": "hoax",
+        "text": "A kangaroo with paper wings, twenty-five cents a look"
+      }
+    ],
+    "when": [
+      {
+        "id": "midnight",
+        "text": "Deep in the night, when the wind drops"
+      },
+      {
+        "id": "noon",
+        "text": "Broad day, over the bogs"
+      },
+      {
+        "id": "storm",
+        "text": "Only in a thunderstorm"
+      }
+    ],
+    "where": [
+      {
+        "id": "leeds",
+        "text": "The old Leeds house, by the salt marsh",
+        "k": 11
+      },
+      {
+        "id": "bluehole",
+        "text": "Down in Blue Hole, where the water has no bottom",
+        "k": 8
+      },
+      {
+        "id": "tower",
+        "text": "The fire tower on Apple Pie Hill",
+        "k": 4
+      }
+    ]
+  },
+  "truth": {
+    "what": "devil",
+    "when": "midnight",
+    "where": "leeds"
+  },
+  "hour": 23,
+  "clues": [
+    {
+      "id": "crane",
+      "at": "town:1:1:clerk",
+      "who": "Clerk",
+      "line": "It's a crane. Big grey bird, red on the head, voice like a gate. I tell everybody. Nobody buys a crane T-shirt.",
+      "says": "crane",
+      "note": "A crane. He sleeps well, this one."
+    },
+    {
+      "id": "prints",
+      "at": "trail:1:2",
+      "time": "day",
+      "who": "Tracks in the sugar sand",
+      "line": "A line of small hooves, one in front of the other. They cross the road, climb a woodpile, and go on along the top of a fence.",
+      "says": "devil",
+      "strikes": [
+        "crane"
+      ],
+      "note": "Birds do not wear hooves. Cross out the crane."
+    },
+    {
+      "id": "watcher",
+      "at": "city:1:kid",
+      "or": "town:1:1:witness",
+      "who": "Someone who sat up in the tower",
+      "line": "I slept in the fire tower four nights for a bet. Nothing up there but moths and me. It flew under me, headed for the coast.",
+      "says": "leeds",
+      "strikes": [
+        "tower"
+      ],
+      "note": "Under them. I would have stayed in bed."
+    },
+    {
+      "id": "paper",
+      "at": "city:1:editor",
+      "or": "town:1:6:clerk",
+      "time": "day",
+      "who": "Someone who keeps old newspapers",
+      "line": "January 1909. A dime museum in Philadelphia showed the devil in a cage: a kangaroo with a coat of green paint and glued-on wings. The tracks kept coming after they sold the last ticket.",
+      "says": "devil",
+      "strikes": [
+        "hoax"
+      ],
+      "note": "I have met the kangaroo. It was very tired of the paint."
+    },
+    {
+      "id": "berries",
+      "at": "town:1:6:cook",
+      "who": "Diner cook",
+      "line": "Noon. My cousin saw it at noon, over the bogs, plain as a plate. He also saw his dead uncle that week, so.",
+      "says": "noon",
+      "note": "Weigh the cousin before you weigh the story."
+    },
+    {
+      "id": "pickers",
+      "at": "trail:1:6",
+      "time": "day",
+      "who": "A picker's tally board",
+      "line": "Forty years of harvest days scratched on a board, with the weather. Beside every night watch there is a small mark like a hoof. Beside the days there is not one.",
+      "says": "midnight",
+      "strikes": [
+        "noon"
+      ],
+      "note": "Forty years of careful people. My favourite kind."
+    },
+    {
+      "id": "swim",
+      "at": "cave:1",
+      "who": "A voice on the tape in the old mine",
+      "line": "I put a line down Blue Hole with an iron on it. It touched sand. It's a pond. It's cold and it's blue and it's a pond.",
+      "strikes": [
+        "bluehole"
+      ],
+      "note": "It has a bottom. People will be so disappointed."
+    },
+    {
+      "id": "still",
+      "at": "town:1:6:manager",
+      "or": "city:1:barkeep",
+      "time": "night",
+      "who": "Night manager",
+      "line": "You'd think a storm. No. Storm nights I sleep. It's the still ones. The wind goes out like someone shut a door, and then you hear it, off toward Leeds Point.",
+      "says": "leeds",
+      "strikes": [
+        "storm"
+      ],
+      "note": "He has not slept since spring. Be kind to him. I will not be."
+    }
+  ],
+  "solved": "The Leeds child. Still nights, near midnight, at the old house by the marsh. Take someone who can hit a thing that flies. And eat something first, you look thin.",
+  "thread": "It was not hunting. The hooves go round and round one place in the sand, the way you pace outside a door. Put your ear down there and the ground is humming one low note.",
+  "day": [
+    "You have not found out {missing}. There are people in those towns. Talk to them. I would, but I am a book.",
+    "Somebody here knows {missing}. Somebody always does. They want to be asked."
+  ],
+  "dusk": [
+    "It is getting dark and you still do not know {missing}. I am not worried. I am noting it.",
+    "Night. You could go and look for it now. You could also find out {missing} first and stay whole."
+  ]
+}

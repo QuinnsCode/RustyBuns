@@ -1,0 +1,154 @@
+{
+  "region": "ozarks-and-the-southern-plains",
+  "title": "The one they made up",
+  "open": "Everyone agrees the howler was invented on a computer in the nineties. It has not been told.",
+  "answers": {
+    "what": [
+      {
+        "id": "howler",
+        "text": "A black cat as big as a bear, with horns"
+      },
+      {
+        "id": "prank",
+        "text": "Two brothers with a loudspeaker"
+      },
+      {
+        "id": "elk",
+        "text": "An elk in the rut, lonely and loud"
+      }
+    ],
+    "when": [
+      {
+        "id": "answer",
+        "text": "Before dawn, always just after something else"
+      },
+      {
+        "id": "friday",
+        "text": "Friday nights, when the bars shut"
+      },
+      {
+        "id": "twister",
+        "text": "Ahead of a tornado"
+      }
+    ],
+    "where": [
+      {
+        "id": "hollow",
+        "text": "The hollow with no echo",
+        "k": 11
+      },
+      {
+        "id": "mine",
+        "text": "The diamond field",
+        "k": 4
+      },
+      {
+        "id": "line",
+        "text": "Right on the state line, one foot in each",
+        "k": 8
+      }
+    ]
+  },
+  "truth": {
+    "what": "howler",
+    "when": "answer",
+    "where": "hollow"
+  },
+  "hour": 4,
+  "clues": [
+    {
+      "id": "brothers",
+      "at": "town:8:1:clerk",
+      "who": "Storekeeper",
+      "line": "The Pruett boys. They've got a speaker off a school bus and no jobs.",
+      "says": "prank",
+      "note": "It is a fair guess. It has met the Pruett boys."
+    },
+    {
+      "id": "speaker",
+      "at": "city:8:editor",
+      "or": "town:8:1:witness",
+      "who": "Someone who checked",
+      "line": "I have the boys' speaker. It is on my desk. I have had it since March. It howled last night. The hills, I mean. Not the desk.",
+      "says": "howler",
+      "strikes": [
+        "prank"
+      ],
+      "note": "Evidence on a desk since March. If I had hands I would applaud."
+    },
+    {
+      "id": "elk",
+      "at": "town:8:1:cook",
+      "who": "Fiddler",
+      "line": "That's an elk with a broken heart. I know the key.",
+      "says": "elk",
+      "note": "He does know the key. Keep that. He is wrong about the elk and right about the key."
+    },
+    {
+      "id": "horn",
+      "at": "trail:8:3",
+      "time": "day",
+      "who": "Something shed on the rocks",
+      "line": "A black horn, curved like a sickle, warm. Cat hair at the root. An elk was standing over it, shaking.",
+      "says": "howler",
+      "strikes": [
+        "elk"
+      ],
+      "note": "The elk would like it known that it has an alibi."
+    },
+    {
+      "id": "storm",
+      "at": "city:8:stranger",
+      "or": "town:8:6:clerk",
+      "time": "day",
+      "who": "Someone who chases storms",
+      "line": "I've logged every howl for two years against the radar. Clear skies, most of them. It isn't the weather. And it's never a Friday, or not more than any other day.",
+      "says": "answer",
+      "strikes": [
+        "twister",
+        "friday"
+      ],
+      "note": "Two years of careful notes for no money. I could weep ink."
+    },
+    {
+      "id": "fields",
+      "at": "trail:8:4",
+      "who": "A digger's sign",
+      "line": "BEEN DIGGING HERE NIGHTS SINCE '09. FOUND: ONE DIAMOND (SMALL). HEARD IT PLENTY, ALWAYS FAR OFF. SOUTH.",
+      "says": "hollow",
+      "strikes": [
+        "mine"
+      ],
+      "note": "One small diamond in all that time. We are the same, that digger and I."
+    },
+    {
+      "id": "courthouse",
+      "at": "town:8:6:manager",
+      "who": "Float outfitter",
+      "line": "My brother-in-law says it sits on the state line so neither sheriff can touch it.",
+      "says": "line",
+      "note": "Legally sound. Otherwise nonsense."
+    },
+    {
+      "id": "echo",
+      "at": "cave:8",
+      "who": "A cave guide on the tape",
+      "line": "There's a hollow where you shout and nothing comes back. Not the state line, I've stood there, it echoes fine. In that hollow the ground hums first. Low. Then the howler answers it. Every time, in that order.",
+      "says": "hollow",
+      "strikes": [
+        "line"
+      ],
+      "note": "In that order. It is not howling. It is answering."
+    }
+  ],
+  "solved": "They made it up, and it came anyway. A horned black cat, before dawn, in the hollow with no echo. It has been answering something. Tonight it will be answering you.",
+  "thread": "The note under the sand, the bell in the lake, the names in the cypress roots, the hum before the howl: one voice, and it is not here. It comes from the south, and it has started at the top of the list.",
+  "day": [
+    "You do not know {missing}. Nor does anyone here, but they will say so for an hour, and in that hour somebody will slip.",
+    "Go and ask about {missing}. This is the last one in the north. Let us do it properly."
+  ],
+  "dusk": [
+    "It is dark and you do not know {missing}. I have got used to your handwriting. Do not make me start on somebody else's.",
+    "Listen. No, do not listen. Find out {missing}, then listen."
+  ]
+}

@@ -119,12 +119,13 @@ export function atLevel(c: Creature, level: number, wild = false): Creature {
 export const asCreature = (m: Member) => atLevel(creature(m.id), m.level);
 
 /** How a lone wild one grows to face a team of 2, 3 or 4 (#4411), from the tuner's team tables
- * (`bun scripts/tune.ts --teams 20 8 0 1 2.5 2 --rust`, and 3 and 4 friends): at these, the friends win about half
- * the time in 25-30 s, with no ring-outs. Levels barely move a team fight (a wild one 15 levels up still loses 98% to two).
+ * (`bun scripts/tune.ts --teams 20 8 0 1.25 2.5 2 --rust`, and 3 and 4 friends): at these, the friends win 49, 48 and
+ * 57% of the time in 33-43 s, with 2-4% ring-outs. Levels barely move a team fight (a wild one 15 levels up still loses 98% to two).
  * The sim's pile-on (sim.ts PILE_ON, #4441, #4628) cuts the knockback, stun and damage it takes from each foe past the
  * first, so it holds out without growing much health and its hits stay a share of a bar: four friends once needed 18x
- * damage (three bars a hit), then 8x (about one). */
-export const OUTNUMBERED: Record<2 | 3 | 4, { hp: number; edge: number }> = { 2: { hp: 1, edge: 2.5 }, 3: { hp: 1.25, edge: 3.5 }, 4: { hp: 1.25, edge: 5 } };
+ * damage (three bars a hit), then 8x (about one). Friends punish openings too (#8229), so it has the health to take
+ * that, not a harder hit. */
+export const OUTNUMBERED: Record<2 | 3 | 4, { hp: number; edge: number }> = { 2: { hp: 1.25, edge: 2.5 }, 3: { hp: 1.75, edge: 3.5 }, 4: { hp: 2.5, edge: 4.25 } };
 /** A creature facing `foes` at once: one on one it is `c` itself, unchanged. */
 export function outnumbered(c: Creature, foes: number): Creature {
   const g = OUTNUMBERED[Math.min(4, foes) as 2 | 3 | 4];
@@ -199,6 +200,8 @@ export const Journey = obj({
   sights: arr(str(40), 2000, { drop: true }),
   /** Sighting-board contracts (src/world/hunts.ts, by board id): 0 taken, 1-3 signs read, 4 closed. */
   hunts: opt(rec(int(0, 4), 500)),
+  /** The clues heard in each region (src/cases.ts), by region number, in the order heard. Missing on a save from before cases. */
+  cases: opt(rec(arr(str(32), 12), 64)),
   /** Nights begun on this journey (src/world/night.ts); missing until the first, which Gary walks with you. */
   nights: opt(int(0, 1_000_000)),
   /** 1 once the Book has said what ink is (src/ink.ts), on the journey's first fight with ink. */
@@ -262,7 +265,7 @@ export function bookSays(id: (typeof STARTERS)[number], last: Journey | null): s
 export function newJourney(picks: readonly string[], at = Date.now()): Journey | null {
   const ids = [...new Set(picks)];
   if (ids.length !== PICKS || !ids.every((id) => STARTERS.some((s) => s === id))) return null;
-  return { v: 1, starter: ids[0]!, party: ids.map((id) => ({ id, level: START_LEVEL, xp: 0, caught: { at, where: BOOK_PAGE, level: START_LEVEL } })), journal: [], seen: [...ids], cleared: {}, pages: [], found: [], fires: [], sights: [] };
+  return { v: 1, starter: ids[0]!, party: ids.map((id) => ({ id, level: START_LEVEL, xp: 0, caught: { at, where: BOOK_PAGE, level: START_LEVEL } })), journal: [], seen: [...ids], cleared: {}, pages: [], found: [], fires: [], sights: [], cases: {} };
 }
 /** A stored journey, or null when it's missing or not one (a broken save starts a new game, it doesn't crash this one). */
 export function loadJourney(text: string | null): Journey | null {

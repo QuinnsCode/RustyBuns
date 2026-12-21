@@ -11,6 +11,7 @@ import { AUXES, audible, callStrip, faderGain, MAX_CHANNELS, newChannel, playerI
 import { P } from "./engine/params.ts";
 import { Space, type WetShape } from "./engine/space.ts";
 import type { Op, Project } from "./project.ts";
+import { stackAmp } from "./stack.ts";
 
 export * from "./desk.ts";
 
@@ -108,7 +109,7 @@ export function deskPlays(p: Project, players: readonly Player[]): { mask: boole
 export function callStrips(p: Project, players: readonly Player[], calls: readonly { who: string | undefined; track: number }[]): { level: number; sends: number[]; eq?: EqDoc }[] {
   const d = seshDesk(p, players), on = audible(d);
   return calls.map((call) => {
-    const id = call.track >= 0 && p.tracks[call.track]?.amp ? trackId(call.track) : call.who ? playerId(call.who) : "";
+    const id = call.track >= 0 && stackAmp(p.tracks[call.track]) ? trackId(call.track) : call.who ? playerId(call.who) : "";
     const i = d.channels.findIndex((c) => c.id === id);
     return i < 0 ? { level: 1, sends: [] } : callStrip(d.channels[i], on[i]);
   });
