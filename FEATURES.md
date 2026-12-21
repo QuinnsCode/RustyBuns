@@ -1095,7 +1095,7 @@ A game's cutscenes are director scenes. `?scene=<name>&t=<seconds>` holds any fr
 
 ### A game can cut to a film set of its own
 
-A scene can show a different set from the game. Mythic Masters has 24 of these films: each of its eight mythics has an entrance, a finish when you bind it, and a finish when you lose.
+A scene can show a different set from the game. Mythic Masters has 24 of these films: each of its eight mythics has an entrance, a finish when you bind it, and a finish when you lose. If the computer stutters during a film, the creature carries on from where it was, and does not jump across the picture.
 
 <details><summary>More</summary>
 
@@ -2465,7 +2465,7 @@ In Mythic Masters, each playable region has a cave mouth on its open ground. Wal
 
 ### Titans: legends too big to fight, that you run from
 
-In Mythic Masters, some legends are too big to fight. A 60 m megalodon hunts off the Pine Barrens coast, a 300 m leviathan off the Pacific Northwest, and a blue ox 90 m tall walks the Great North Woods. The birds go up, the ground shakes, and it comes. Run, or hide in the trees, at a fire, in a town or at a cave mouth. If it gets you, the Book pulls your soul back to your last fire and complains about it. You lose nothing you bound.
+In Mythic Masters, some legends are too big to fight. A 60 m megalodon hunts off the Pine Barrens coast, a 300 m leviathan off the Pacific Northwest, and a blue ox 90 m tall walks the Great North Woods. The birds go up, the ground shakes, and it comes. Run, or hide in the trees, at a fire, in a town or at a cave mouth. If it gets you, the Book pulls your soul back to your last fire and complains about it. You lose nothing you bound. A titan of the sea comes up only in deep water.
 
 <details><summary>More</summary>
 

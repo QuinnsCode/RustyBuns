@@ -53,9 +53,10 @@ export function set(env: THREE.Texture | null, low: boolean) {
       { cam: (u) => ({ from: mix([0.9, 8.4, -2.4], [0.9, 9.4, -2.6], u), at: [0.5, 0, -5.4], fov: 52 }), act: (u, s) => {
         depth(0.86); kit.lit([0, 0, -4], 9); you.at(END, -Math.PI / 2 - 0.4, "look", 1 + s); boat.on([-1.95, 0.1, -3.4], 1.3); shadow.on([lerp(17, -9, u), 0.012, lerp(-9.2, -6.9, u)], 0.09 + 0.08 * Math.sin(s * 1.6)); shadow.material.opacity = 0.95; } },
       { cam: (u, s) => ({ from: mix([0.45, 1.75, 1.3], [0.35, 1.55, 0.8], u), at: mix([-0.4, 1.7, -10], [-0.8, 3, -12], over(s, 0.2, 1.6)), fov: 50 }), act: (u, s, dt) => {
-        depth(0.3); kit.lit([0, 3, -9], 14); spray(8.8 + s); ripple([-1.5, 0, -13], s - 0.1, 11); you.at(mix([0.55, END[1], END[2]], [0.55, END[1], -4.7], over(s, 1.7, 2.4)), -Math.PI / 2, s > 1.7 && s < 2.4 ? "walk" : "idle", s); boat.on([-1.95, 0.12 + 0.12 * Math.sin(s * 4) * over(s, 0.4, 1), -3.4], 1.3); boat.rotation.x = 0.12 * Math.sin(s * 4 + 1) * over(s, 0.4, 1);
+        depth(0.3); kit.lit([0, 3, -9], 14); spray(8.8 + s); ripple([-1.5, 0, -13], s - 0.1, 11); { const jump = over(s, 0.35, 0.6), back = over(s, 1.9, 2.7); you.at([0.85, END[1], END[2] + 0.35 * jump + 0.75 * back], -Math.PI / 2 - 0.25, s > 1.9 && s < 2.7 ? "walk" : "idle", s > 1.9 && s < 2.7 ? 6 - s : s, 0.14 * jump * (1 - over(s, 0.9, 1.5)) + 0.1 * back); } // you start when it breaks the water, and back off when it leans in
+        boat.on([-1.95, 0.12 + 0.12 * Math.sin(s * 4) * over(s, 0.4, 1), -3.4], 1.3); boat.rotation.x = 0.12 * Math.sin(s * 4 + 1) * over(s, 0.4, 1);
         // up, and up, side on, so the rest of it comes up past the far side of the dock; and then it looks down
-        champ.at([0.7, lerp(-high * 1.05, -high * 0.12, over(s, 0, 1.7)) + 0.08 * Math.sin(s * 2), -14], Math.PI - 0.45, s, dt, { look: s > 1.4 ? [0, 1.6, -5] : [2, 9, 6], pitch: 0.12 - 0.3 * over(s, 1.8, 2.8) });
+        const rise = over(s, 0, 1.5), lean = over(s, 1.7, 2.8); champ.at([lerp(-1.5, -0.7, lean), lerp(-high * 1.05, -high * 0.08, rise) + 0.1 * Math.sin(s * 2) - 0.1 * high * lean, lerp(-14.5, -12, lean)], lerp(Math.PI - 0.45, Math.PI * 0.62, lean), s, dt, { look: s > 1.2 ? [0.8, 1.6, -4.5] : [2, 9, 6], pitch: 0.12 - 0.3 * lean });
       } },
     ],
     bind: [

@@ -66,17 +66,22 @@ export function dueAt(n: number, t: number, day0 = 0): { titan: Titan; since: nu
 export type Ground = (x: number, z: number) => number;
 /** Deeper than this and a swimmer swims. */
 export const AFLOAT = -0.25;
+/** It comes up out of water this deep if there is any in reach: a flat you could wade is no place for a leap. */
+export const DEEP = -1;
 /** A swimmer ploughs over a shoal no higher than this. */
 const SHOAL = 0.15;
 /** The furthest from you a swimmer comes up: with no water nearer, you only hear about it. */
 export const FAR_OFF = 900;
 const turnOf = (seed: number) => { const s = Math.sin(seed * 12.9898 + 4.1) * 43758.5453; return (s - Math.floor(s)) * Math.PI * 2; };
 
-/** Where it comes up for whoever stands at `by`: `from` metres off, in open water for a swimmer and on land for the rest,
+/** Where it comes up for whoever stands at `by`: `from` metres off, in open water (deep, if there is any) for a swimmer and on land for the rest,
  *  the bearing from `seed`. Null when there is nowhere. */
 export function riseAt(titan: Titan, by: Spot, ground: Ground, seed: number): Spot | null {
+  return (titan.swims && riseIn(titan, by, ground, seed, DEEP)) || riseIn(titan, by, ground, seed, AFLOAT);
+}
+function riseIn(titan: Titan, by: Spot, ground: Ground, seed: number, depth: number): Spot | null {
   const a0 = turnOf(seed), fits = (x: number, z: number) => titan.swims
-    ? [0, 1, 2, 3, 4, 5].every((i) => ground(x + Math.cos(i * 1.047) * titan.mouth, z + Math.sin(i * 1.047) * titan.mouth) < AFLOAT) && ground(x, z) < AFLOAT
+    ? [0, 1, 2, 3, 4, 5].every((i) => ground(x + Math.cos(i * 1.047) * titan.mouth, z + Math.sin(i * 1.047) * titan.mouth) < AFLOAT) && ground(x, z) < depth
     : ground(x, z) > 0.4;
   /** A clear run in: water all the way to where its jaws can reach whoever stands at `by`, shoals aside. */
   const runs = (x: number, z: number) => {

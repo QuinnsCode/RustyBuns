@@ -38,7 +38,7 @@ export function set(env: THREE.Texture | null, low: boolean) {
   const bridge = kit.prop(new THREE.Group()), steel = 0x5a6472;
   bridge.add(box(60, 0.3, 4, 0x33363e, [0, DECK - 0.15, 0]));
   for (const z of [-2, 2]) { for (let i = -10; i <= 10; i++) { bridge.add(box(0.16, 4.4, 0.16, steel, [i * 3, DECK + 2.2, z])); const x = box(0.12, 5.2, 0.12, steel, [i * 3 + 1.5, DECK + 2.2, z]); x.rotation.z = i % 2 ? 0.6 : -0.6; bridge.add(x); } bridge.add(box(62, 0.22, 0.22, steel, [0, DECK + 4.4, z]), box(62, 0.1, 0.1, steel, [0, DECK + 1.1, z])); }
-  const bulb = kit.lamp(0xffc080, 16, 13, 0.7); bulb.position.set(3.2, DECK + 4.1, -1.7);
+  const bulb = kit.lamp(0xffc080, 16, 13, 0.7); 
   const river = kit.puffs(0x8fa0c8, [[0, [0, 6, 20]]], 4, 6);
 
   const film: Film = {
@@ -48,7 +48,7 @@ export function set(env: THREE.Texture | null, low: boolean) {
         kit.lit([0, 0, -12], 14); mist(4 + s); // they pass the sign, and then they are over it
         beam([lerp(0, 0.7, u), lerp(0.9, 4.1, over(u, 0.35, 1)), lerp(-38, -25, u)], 1.5, 1, 1.4);
       } },
-      { cam: (u) => ({ from: mix([-0.55, 1.62, -2.5], [-0.35, 1.6, -2.2], u), at: [1, 1.5, 0.3], fov: 34 }), act: (u, s) => { kit.lit(YOU, 6); you.at([1, 0.02, 0.7 * over(s, 0.1, 0.9)], -Math.PI / 2 - 0.2, "walk", 3 - s); beam([0.6, lerp(3, 4.4, u), lerp(-9, -5, u)], 1.1, 1 + u); run.material.opacity = 0; } },
+      { cam: (u) => ({ from: mix([-0.55, 1.62, -2.5], [-0.35, 1.6, -2.2], u), at: [1, 1.5, 0.3], fov: 34 }), act: (u, s) => { kit.lit(YOU, 6); you.at([1 + 0.012 * Math.sin(s * 60), 0.02, 0.9 * over(s, 0.05, 0.4) ** 0.5], -Math.PI / 2 - 0.35, "idle", s, -0.1 * over(s, 0.05, 0.4)); /* a jump back, and then you can't move for shaking */ beam([0.6, lerp(3, 4.4, u), lerp(-9, -5, u)], 1.1, 1 + u); run.material.opacity = 0; } },
       { cam: (u, s) => ({ from: mix([2.35, 0.55, 5.2], [2.1, 0.5, 4.8], u), at: mix([0.4, 2.7, -4], [0.3, 3.9, -4], over(s, 0, 1)), fov: 46, roll: -0.04 * u }), act: (u, s, dt) => {
         kit.lit([0, 3, -2], 11); mist(8 + s); you.at([1, 0.02, 0.7], -Math.PI / 2 - 0.1, "look", 2 + s);
         const y = lerp(0.9, 1.9, over(s, 0, 1)) + Math.sin(s * 3) * 0.12, z = lerp(-6.5, -5, over(s, 0, 1)) + 5.4 * over(s, 2.5, 3.2) ** 2, p: P = [0.1, y, z];
@@ -75,12 +75,19 @@ export function set(env: THREE.Texture | null, low: boolean) {
       { cam: (u) => ({ from: mix([-1.5, 0.5, -0.2], [-1.7, 0.6, 0.1], u), at: [0.3, 0.45, -4], fov: 42 }), act: (u, s) => { kit.lit(BOOK, 9); mist(5 + s); const o = 1 - over(s, 0, 0.16); book.at(BOOK, 0, o, o); beam([0, 0.3, -2.4], 0.26, s > 0.16 ? 0.35 * (1 - over(s, 0.3, 1)) : 0, 0.24); run.material.opacity = 0; } },
     ],
     loss: [
-      { cam: (u) => ({ from: [-1.5, 0.35, 5], at: mix([0.7, 2.2, 0], [0.7, 4.4, 0], u), fov: 56 }), act: (u, s, dt) => {
-        kit.lit([0, 1, 0], 9); mist(s); const y = 4 * over(u, 0.1, 1.2) ** 1.5; you.at([0.8, y, 0], -Math.PI / 2, "look", s * 2, -0.15); moth.at([0.8, y + 0.5, 0], -Math.PI / 2, s, dt, { fly: true }); stare(1, 0.34, -0.2);
+      // it comes down the road at you, takes you by the shoulders without slowing, and you go up kicking
+      { cam: (u, s) => ({ from: mix([-2.5, 0.8, -4.3], [-2.1, 1.4, -4.7], u), at: mix([0.9, 2.1, 0.4], [0.8, 5, 0], over(s, 0.65, 1.6)), fov: 60 }), act: (u, s, dt) => {
+        kit.lit([0, 1, 0], 9); mist(s); bulb.position.set(-3.6, 2.4, -5.6); bulb.power(1.6);
+        const got = over(s, 0.1, 0.65), y = 3.4 * over(s, 0.65, 1.9) ** 1.3, kick = s > 0.62;
+        you.at([0.8, y, 0], kick ? -Math.PI / 2 : lerp(-Math.PI / 2, 0.4, over(s, 0, 0.4)), kick ? "run" : "look", kick ? s * 1.4 : 1 + s, kick ? -0.16 : 0);
+        moth.at([0.8, lerp(2.6, 0.95, got) + y, lerp(9, 0.3, got)], -Math.PI / 2, s, dt, { fly: true }); stare(1, 0.34, -0.2);
       } },
-      { cam: (u) => ({ from: mix([2.6, DECK + 0.75, 1.75], [3, DECK + 0.9, 1.8], u), at: mix([1.05, DECK + 1.9, -2], [0.5, DECK + 2.6, -4], u), fov: 50 }), act: (u, s, dt) => {
-        kit.lit([0, DECK, 0], 11); bridge.on(); river(s); you.at([0.9, DECK, -1.1], -Math.PI * 0.6, "look", 0.8 + s); bulb.power(1);
-        const p = mix([0.5, DECK + 1.9, -8], [-14, DECK + 40, -100], over(s, 0, 4.1)); moth.at(p, -Math.PI / 2 - 0.15, s, dt, { fly: true }); dark();
+      // from the deck: in it comes with you, and lets go. You land flat and stay there, where you will be found, while it shrinks to a speck on the moon
+      { cam: (u, s) => ({ from: mix([3.1, DECK + 0.95, 1.75], [2.5, DECK + 0.6, 1.6], over(s, 0.9, 3)), at: mix([0.75, DECK + 1.45, -1.1], [0.2, DECK + 1.55, -2.2], over(s, 1.4, 3)), fov: 66 }), act: (u, s, dt) => {
+        kit.lit([0, DECK, 0], 11); bridge.on(); river(s); bulb.position.set(1.9, DECK + 2.7, 1.9); bulb.power(2.4);
+        const inn = over(s, 0, 0.6), drop = over(s, 0.6, 0.95) ** 2, hung = s < 0.6, x = lerp(-1.6, 0.9, inn), y = DECK + 1.15 + 0.4 * (1 - inn);
+        you.at([x, lerp(y, DECK, drop), -1.1], -Math.PI * 0.4, hung ? "run" : "look", hung ? s * 1.4 : 1.4, hung ? -0.16 : over(s, 0.6, 0.9));
+        moth.at(hung ? [x, y + 0.95, -1.35] : mix([0.9, DECK + 2.1, -1.35], [-14, DECK + 40, -100], over(s, 0.6, 3.3) ** 1.7), hung ? 0 : -Math.PI / 2 - 0.15, s, dt, { fly: true }); if (s < 1.6) stare(1 - s / 1.6, 0.26, -0.15); else dark();
       } },
     ],
   };
