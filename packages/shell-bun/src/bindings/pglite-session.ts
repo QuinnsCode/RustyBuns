@@ -19,6 +19,14 @@ function concat(parts: Uint8Array[]): Uint8Array {
   return out;
 }
 
+/** At most `max` schemas whose names start with `prefix`; `scope`'s next new one is refused with a SchemaCapError. */
+export interface SchemaCap { prefix: string; max: number }
+export class SchemaCapError extends Error {
+  constructor(readonly schema: string, readonly cap: SchemaCap) {
+    super(`no room for schema ${schema}: this database already holds its limit of ${cap.max} ${cap.prefix}* schemas`);
+  }
+}
+
 /**
  * Stands in for pglite-socket's query queue (same three methods its handlers call) so many
  * connections share PGlite's one session without seeing each other:
@@ -46,9 +54,10 @@ export class SessionQueue {
   private copying = new Map<number, Uint8Array[]>();   // a COPY FROM STDIN query and the data so far
   private schemas = new Map<number, string>();         // a connection's schema, set before each of its turns
   private made = new Set<string>();                    // schemas created since this queue started
-  constructor(private db: PGlite) {}
+  constructor(private db: PGlite, private cap?: SchemaCap) {}
 
-  /** Run `handlerId`'s turns inside `schema` (lowercase letters, digits, _), made if it's missing. */
+  /** Run `handlerId`'s turns inside `schema` (lowercase letters, digits, _), made if it's missing.
+   *  With a cap, a turn that would make one too many rejects with a SchemaCapError and makes nothing. */
   scope(handlerId: number, schema: string) {
     if (!/^[a-z_][a-z0-9_]{0,62}$/.test(schema)) throw new Error(`not a schema name: ${schema}`);
     this.schemas.set(handlerId, schema);
@@ -128,9 +137,19 @@ export class SessionQueue {
   private async enter(handlerId: number) {
     const schema = this.schemas.get(handlerId);
     if (!schema) return;
+    if (this.cap && !this.made.has(schema) && await this.full(schema, this.cap)) throw new SchemaCapError(schema, this.cap);
     const make = this.made.has(schema) ? "" : `CREATE SCHEMA IF NOT EXISTS "${schema}"; `;
     await this.db.runExclusive(() => this.quiet(frame("Q", enc.encode(`${make}SET search_path TO "${schema}"\0`))));
     this.made.add(schema);
+  }
+
+  /** Whether `schema` is new and the cap is reached. Asked of Postgres, so schemas from before a restart count and dropped ones don't. */
+  private async full(schema: string, { prefix, max }: SchemaCap): Promise<boolean> {
+    const sql = `SELECT 1 WHERE NOT EXISTS (SELECT FROM pg_catalog.pg_namespace WHERE nspname = '${schema}')
+      AND (SELECT count(*) FROM pg_catalog.pg_namespace WHERE starts_with(nspname::text, '${prefix}')) >= ${max}`;
+    let reply = "";
+    await this.db.runExclusive(() => this.db.execProtocolRawStream(frame("Q", enc.encode(`${sql}\0`)), { onRawData: (d) => { reply += dec.decode(d); } }));
+    return reply.includes("SELECT 1\0");   // the CommandComplete tag: one row came back
   }
 
   /** Run a message of our own and drop its reply. Not execProtocolRaw: PGlite 0.5.8 hands its reply to the

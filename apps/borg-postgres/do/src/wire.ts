@@ -3,12 +3,17 @@
 // the DO's SessionQueue (the desktop's, from @rustybuns/shell-bun/pglite-session), which sets that schema as
 // search_path before each of the connection's turns. No password: only code holding the DO binding can call
 // connect(), so the startup phase is answered here and PGlite gets a plain one in its place.
-import type { SessionQueue } from "@rustybuns/shell-bun/pglite-session";
+import type { PGlite } from "@electric-sql/pglite";
+import { SchemaCapError, SessionQueue } from "@rustybuns/shell-bun/pglite-session";
 import { Bad, obj, str } from "@rustybuns/util/guard";
+import { MAX_ENVS } from "../memory.ts";
 
 /** The two streams of a socket, as workerd's connect() hands them in. */
 export interface WireSocket { readable: ReadableStream<Uint8Array>; writable: WritableStream<Uint8Array>; close?(): Promise<void> }
 export type Queue = Pick<SessionQueue, "enqueue" | "clearQueueForHandler" | "scope">;
+
+/** The DO's queue: an env past MAX_ENVS is refused before its schema is made. */
+export const envQueue = (db: PGlite) => new SessionQueue(db, { prefix: "env_", max: MAX_ENVS });
 
 const SSL_REQUEST = 80877103, GSSENC_REQUEST = 80877104, PROTOCOL_3 = 196608;
 const MAX_STARTUP = 10_000;
@@ -92,7 +97,11 @@ export async function serveWire(socket: WireSocket, queue: Queue): Promise<void>
           }
           queue.scope(id, schema);
           started = true;
-          await queue.enqueue(id, STARTUP, send);
+          try { await queue.enqueue(id, STARTUP, send); } catch (e) {
+            if (!(e instanceof SchemaCapError)) throw e;
+            send(errorResponse("53400", `rustybuns: ${e.message}. More could run the Durable Object out of memory; drop one you're done with (drop schema env_<name> cascade)`));
+            return;
+          }
           continue;
         }
         if (buf.length < 5) break;
