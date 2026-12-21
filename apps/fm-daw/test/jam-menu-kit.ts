@@ -2,7 +2,7 @@
 // name, then tabs (Room, People, the owner's Setup), then Enter, Look around and Leave, which stay put on every tab. A
 // pad's bumpers, a mouse drag and a wheel turn the tabs. Look around puts the card away for a lap of the room, and any
 // key brings it back. A room made with no event is the desert gathering; alone in it with no live line you are its owner,
-// so Setup shows it, and an edit there goes on the sesh. Your own settings are the You menu's, beside the room pill: a font picked in its Look is kept with them. (The password's door
+// so Setup shows it, and Build the room (build-mode.ts) puts a new plan on the sesh in one go. Your own settings are the You menu's, beside the room pill: a font picked in its Look is kept with them. (The password's door
 // is world.test.ts's: the World holds it.) (A guest's view, no Setup tab, rests on the World refusing their edits:
 // door.test.ts.) The way to the other rooms is one pill that drops them down, and closes once you play.
 // One screen size a file (jam-menu-*.test.ts), so CI's lanes can run them side by side (#5922).
@@ -89,22 +89,18 @@ async function wayIn(tab: Awaited<ReturnType<typeof openTab>>, w: number, h: num
   await tab.call("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
   expect(await page<[number, boolean, string]>(`[document.getElementById("menu").getClientRects().length, document.getElementById("sweep-back").hidden, qjam.state().phase]`)).toEqual([1, true, "menu"]);
 
-  // Setup, the owner's: Desert Gathering picked
+  // Setup, the owner's: what the room is, and Build the room
   await page(`(document.getElementById("tab-setup").click(), 1)`);
   await settled("tab-setup");
-  const opened = await page<{ owner: boolean; setup: { studio: string; tops: string } }>(`qjam.settings()`);
-  expect(opened).toMatchObject({ owner: true, setup: { studio: "desert-gathering" } });
-  expect(await page<string[]>(`[...document.querySelectorAll("#set-studios [aria-pressed=true] b")].map((b) => b.textContent)`)).toEqual(["Desert Gathering"]);
-  // the tops go on their own stands: on the sesh, for everyone. Read in the press's own call: 300 ms later the room
-  // reloads onto ?tops=stands to move the rig (main.ts rigOver), which a slow page used to finish this journey before
-  expect(await page<{ tops: string | undefined; pressed: string[] }>(`(() => {
-    [...document.querySelectorAll("#set-tops button")].find((b) => b.textContent === "Their own stands").click();
-    return { tops: qjam.settings().setup.tops, pressed: [...document.querySelectorAll("#set-tops [aria-pressed=true]")].map((b) => b.textContent) };
-  })()`)).toEqual({ tops: "stands", pressed: ["Their own stands"] });
-  await until(tab, `new URLSearchParams(location.search).get("tops") === "stands" && !!window.qjam && !document.getElementById("door-room").hidden`, "the room on its tops' stands", 60_000);
+  expect(await page<{ owner: boolean }>(`qjam.settings()`)).toMatchObject({ owner: true, setup: { studio: "desert-gathering" } });
+  const says = () => page<string[]>(`["set-place", "set-rig"].map((id) => document.getElementById(id).textContent)`);
+  expect(await says()).toEqual(["Desert Gathering", "Horn stack, tops on the subs"]);
+  await build(tab, w, h);
+  // one load brought the whole plan, and the reloaded room's Setup says what stands there (#8080)
+  await until(tab, `new URLSearchParams(location.search).get("tops") === "stands" && !!window.qjam && !document.getElementById("door-room").hidden`, "the room as it was built", 60_000);
+  expect(await page<string | null>(`new URLSearchParams(location.search).get("rig")`)).toBe("line-array");
   await page(`(document.getElementById("tab-setup").click(), 1)`);
-  // the reloaded room's Settings says what stands there (#8080)
-  expect(await page<{ tops: string; pressed: string[] }>(`({ tops: qjam.settings().setup.tops, pressed: [...document.querySelectorAll("#set-tops [aria-pressed=true]")].map((b) => b.textContent) })`)).toEqual({ tops: "stands", pressed: ["Their own stands"] });
+  expect(await says()).toEqual(["Desert Gathering", "Line array, tops on their own stands"]);
   // who can come in: anyone with the link, until the owner sets a password
   expect(await page<string | null>(`document.getElementById("set-open").getAttribute("aria-pressed")`)).toBe("true");
 
@@ -139,4 +135,44 @@ async function wayIn(tab: Awaited<ReturnType<typeof openTab>>, w: number, h: num
   expect(open[0]).toBe("paths");
   await page(`window.qjam.start()`);
   expect(await doors()).toEqual([]);
+}
+
+/** Build the room, from the Setup tab: a place swapped in and back, then the speakers and their tops locked in one by one. */
+async function build(tab: Awaited<ReturnType<typeof openTab>>, w: number, h: number) {
+  const page = <T>(expr: string) => tab.eval<T>(`(async () => (${expr}))()`);
+  type State = { open: boolean; step: string; plan: { studio: string; rig: string | null; tops: string }; locked: string[] };
+  const state = () => page<State>("qjam.build()");
+  const open = async () => {
+    await page(`(document.getElementById("set-build").click(), 1)`);
+    await until(tab, `!!document.querySelector("#room-build[open]")`, "build mode", 60_000);
+  };
+  const pick = (name: string) => page(`([...document.querySelectorAll("#room-build .set-row")].find((b) => b.querySelector("b").textContent === ${JSON.stringify(name)}).click(), 1)`);
+  const lock = () => page<string>(`(() => { const b = document.querySelector("#room-build .bm-lock"), says = b.textContent; b.click(); return says; })()`);
+  const stands = () => until(tab, `qjam.build().then((b) => !b.busy)`, "the model to finish going up", 60_000);
+
+  // a room indoors has its own speakers: Place is its only step. Esc leaves the room as it was
+  await open();
+  await pick("The barn");
+  expect(await state()).toMatchObject({ step: "place", plan: { studio: "barn", rig: null } });
+  expect(await page<number>(`document.querySelectorAll("#room-build .bm-step").length`)).toBe(1);
+  await stands();
+  for (const type of ["keyDown", "keyUp"]) await tab.call("Input.dispatchKeyEvent", { type, key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+  await until(tab, `!document.querySelector("#room-build[open]")`, "Esc closing build mode", 10_000);
+  expect(await page<[string, string]>(`[qjam.state().phase, qjam.settings().setup.studio]`)).toEqual(["menu", "desert-gathering"]);
+
+  // out of doors: Place, then Speakers, then Tops; nothing goes on the sesh until Build it
+  await open();
+  expect(await state()).toMatchObject({ step: "place", plan: { studio: "desert-gathering", rig: "dance-stack", tops: "subs" }, locked: [] });
+  expect(await lock()).toBe("Lock it in");
+  await pick("Line array");
+  expect(await lock()).toBe("Lock it in");
+  await pick("Their own stands");
+  expect(await state()).toMatchObject({ step: "tops", plan: { rig: "line-array", tops: "stands" }, locked: ["place", "speakers"] });
+  expect(await page<string>("qjam.settings().setup.tops")).toBe("subs");
+  // every step and the button are on the screen
+  for (const r of await page<{ r: number; b: number; h: number }[]>(`[...document.querySelectorAll("#room-build .bm-step, #room-build .bm-lock")].map((e) => { const r = e.getBoundingClientRect(); return { r: r.right, b: r.bottom, h: r.height }; })`)) {
+    expect(r.r).toBeLessThanOrEqual(w); expect(r.b).toBeLessThanOrEqual(h); expect(r.h).toBeGreaterThanOrEqual(44);
+  }
+  await stands();
+  expect(await lock()).toBe("Build it");
 }
