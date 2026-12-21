@@ -6,8 +6,6 @@
   border-radius: 16px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: 14px "IBM Plex Sans", system-ui, sans-serif; box-shadow: 0 12px 40px color-mix(in srgb, var(--qs-bg) 45%, transparent);
 }
 #show-desk[hidden] { display: none; }
-/* at the end of the entry panel's row: it isn't one of the ways to bring people */
-#menu #show-open { margin-left: auto; }
 #show-desk header { display: flex; align-items: center; justify-content: space-between; }
 #show-desk h2 { margin: 0; font-size: 18px; }
 #show-desk h3 { margin: 16px 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--dim); }

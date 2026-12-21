@@ -1,18 +1,16 @@
-// The jam room's Room box (#6420, #7385). The setup is the event's, decided when it was made (the Stage Builder's build for the
-// studio, speakers and tops, #6053; the room's password), and with no event the desert gathering: nobody picks it at the
-// door. Only the owner sees it: the picked studio on a third of the width, then Studio and Speakers as plain text lists
-// in their own scroll boxes (a gamepad walks them), what the tops sit on, and who can come in (anyone with the link, or
-// with the room's password); a change goes on the sesh, so it reaches everyone in the room. Your own settings (sound,
-// controls, look, character, plug in) are the You menu's (../you-menu.ts).
+// The room card's Setup tab (#6420, #7385), the owner's alone. The setup is the event's, decided when it was made (the
+// Stage Builder's build for the studio, speakers and tops, #6053; the room's password), and with no event the desert
+// gathering: nobody picks it at the door. Who can come in (anyone with the link, or with the room's password), then
+// Studio and Speakers as plain text lists (a gamepad walks them) and what the tops sit on; a change goes on the sesh, so
+// it reaches everyone in the room. Your own settings (sound, controls, look, character, plug in) are the You menu's
+// (../you-menu.ts).
 import { SYSTEM_IDS, SYSTEMS, type SystemId } from "@rustybuns/gear";
 import { TOPS, type Tops } from "../project.ts";
 import type { Studio } from "./door.ts";
-import { shot } from "./picker.ts";
 import { homeFirst } from "../you.ts";
 import { homeStar, homeStudio, withStar } from "../home-star.ts";
 
 export const TOPS_WORDS: Record<Tops, string> = { subs: "The subs", pole: "A pole over the subs", stands: "Their own stands" };
-const TOPS_CHIP: Record<Tops, string> = { subs: "tops on the subs", pole: "tops on poles", stands: "tops on stands" };
 /** The shortest and longest password the World takes for a room (world.ts setLock). */
 export const CODE_MIN = 4, CODE_MAX = 32;
 /** One short line per rig, no spec sheet. */
@@ -34,7 +32,7 @@ const STUDIO_LINES: Record<string, string> = {
   "stone-room": "Stone and brick, a booming kit",
   barn: "Old wooden barn, high rafters, warm",
 };
-export const studioLine = (s: Pick<Studio, "id" | "about">) => STUDIO_LINES[s.id] ?? s.about.split(/[.:;]/)[0]?.trim() ?? "";
+export const studioLine = (s: { id: string; about?: string }) => STUDIO_LINES[s.id] ?? (s.about ?? "").split(/[.:;]/)[0]?.trim() ?? "";
 
 /** The gathering as it stands: the sesh's choices, with what the room shows when the owner hasn't picked yet. */
 export interface Setup { studio: string; rig: SystemId | null; tops: Tops; locked: boolean }
@@ -48,7 +46,6 @@ export interface SettingsDeps {
   pickTops(t: Tops): void;
   /** Lock the room with this password, or open it to anyone with the link (""). */
   setPassword(code: string): void;
-  onClose(): void;
 }
 
 const $ = (id: string) => { const e = document.getElementById(id); if (!e) throw new Error(`#${id} is missing`); return e; };
@@ -72,27 +69,12 @@ function chip(name: string, on: boolean, pick: () => void) {
 /** Fill `host` with `kids`, keeping its scroll (a pick redraws the list under the pointer). */
 function fill(host: HTMLElement, kids: HTMLElement[]) { const top = host.scrollTop; host.replaceChildren(...kids); host.scrollTop = top; }
 
-/** The Room box over the room (the #settings section in jam.html), the owner's alone: open, close, redraw when the sesh changes. */
+/** The Setup tab (#settings in jam.html), the owner's alone: redrawn when it opens and when the sesh changes. */
 export function mountSettings(d: SettingsDeps) {
-  const box = $("settings");
-  const isOpen = () => !box.hidden;
   function render() {
-    if (!isOpen()) return;
-    // the owner left, or handed the room on: nothing here is theirs to change now
-    if (!d.owner()) { close(); return; }
-    room();
-  }
-  function room() {
+    if (!d.owner()) return;
     const s = d.setup(), list = d.studios(), here = list.find((x) => x.id === s.studio) ?? list[0];
-    if (here) {
-      $("set-shot").replaceChildren(shot(here.def));
-      $("set-studio-name").textContent = here.name;
-      $("set-studio-about").textContent = here.about;
-    }
     const outdoor = !!here?.def.outdoor;
-    $("set-chip-rig").hidden = !outdoor || !s.rig;
-    $("set-chip-rig").textContent = s.rig ? `${SYSTEMS[s.rig].name}, ${TOPS_CHIP[s.tops]}` : "";
-    $("set-chip-door").textContent = s.locked ? "Password to come in" : "Anyone with the link";
     // your home studio first, each with its star (#8094)
     fill($("set-studios"), homeFirst(list, homeStudio(), (x) => x.id).map((x) => withStar(row(x.name, studioLine(x), x.id === s.studio, () => d.pickStudio(x.id)), homeStar(x.id, x.name, render))));
     // speakers stand out of doors only: a room indoors has its own
@@ -103,9 +85,6 @@ export function mountSettings(d: SettingsDeps) {
     $("set-lock").setAttribute("aria-pressed", String(s.locked));
     $("set-lock").textContent = s.locked ? "Change password" : "Password";
   }
-  function open() { if (!d.owner()) return; box.hidden = false; render(); $("settings-done").focus(); }
-  function close() { if (!isOpen()) return; box.hidden = true; d.onClose(); }
-  $("settings-done").addEventListener("click", close);
   // who can come in: anyone with the link, or with the room's password (the World's sesh code, world.ts locked)
   const code = $("set-code");
   $("set-open").addEventListener("click", () => { d.setPassword(""); $("set-code-form").hidden = true; render(); });
@@ -120,8 +99,8 @@ export function mountSettings(d: SettingsDeps) {
     render();
   });
   return {
-    open, close, isOpen, render,
-    /** For the harness: open or not, whether it's this viewer's to change, and the gathering's setup as it stands. */
-    state: () => ({ open: isOpen(), owner: d.owner(), setup: d.setup() }),
+    render,
+    /** For the harness: whether it's this viewer's to change, and the gathering's setup as it stands. */
+    state: () => ({ owner: d.owner(), setup: d.setup() }),
   };
 }

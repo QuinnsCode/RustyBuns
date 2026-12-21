@@ -140,7 +140,7 @@ export function stand(j: Jam) {
 export function toggleCam(j: Jam) { j.me.cam = j.me.cam === "first" ? "shoulder" : "first"; if (!j.me.seat) j.me.walkCam = j.me.cam; }
 
 /** Is (x, z) somewhere a camera can't be: outside the room, or inside a wall (glass too, or you'd see the room from the next one)? */
-function walled(def: StudioDef, x: number, z: number, pad = 0.15): boolean {
+export function walled(def: StudioDef, x: number, z: number, pad = 0.15): boolean {
   if (Math.abs(x) > def.size.w / 2 - pad || Math.abs(z) > def.size.d / 2 - pad) return true;
   return def.walls.flatMap((w) => wallPieces(w)).some((s) => {
     const c = Math.cos(s.turn), sn = Math.sin(s.turn), dx = x - s.cx, dz = z - s.cz;
@@ -183,6 +183,33 @@ export function orbitPose(j: Jam, from: number, secs: number): Shot {
   for (let b = ORBIT.near; b <= ORBIT.far + 1e-9; b += 0.1) { if (walled(j.def, m.x + Math.sin(a) * b, m.z + Math.cos(a) * b)) break; r = b; }
   const y = eye + ORBIT.up * (r / ORBIT.far);
   return { at: [m.x + Math.sin(a) * r, y, m.z + Math.cos(a) * r], yaw: a, pitch: Math.atan2(eye - 0.35 - y, r), boom: BOOM, head: 1 };
+}
+
+/** The room card's Look around: one lap of the room in `lap` seconds, out as far as `far` metres and `up` off the floor. */
+export const SWEEP = { far: 9, up: 3.4, under: 0.5, lap: 24, spokes: 72, soft: 6 };
+export interface Sweep { at: [number, number]; up: number; out: number[] }
+/**
+ * The lap's path: from the middle of the seats, how far out the camera may go on each spoke before a wall. Each spoke
+ * takes the nearest wall of the ones beside it, then their average, so the camera eases past a corner and never through one.
+ */
+export function sweepOf(def: StudioDef): Sweep {
+  const n = def.spots.length, mid: [number, number] = n ? [def.spots.reduce((s, p) => s + p.at[0], 0) / n, def.spots.reduce((s, p) => s + p.at[1], 0) / n] : [0, 0];
+  const at = walled(def, ...mid, 0.4) ? def.door.at : mid;
+  const reach = Array.from({ length: SWEEP.spokes }, (_, i) => {
+    const a = (i / SWEEP.spokes) * Math.PI * 2;
+    let r = 0;
+    while (r < SWEEP.far && !walled(def, at[0] + Math.sin(a) * (r + 0.1), at[1] + Math.cos(a) * (r + 0.1), 0.3)) r += 0.1;
+    return r;
+  });
+  const near = (list: number[], i: number) => Array.from({ length: SWEEP.soft * 2 + 1 }, (_, k) => list[(i + k - SWEEP.soft + SWEEP.spokes) % SWEEP.spokes] ?? 0);
+  const tight = reach.map((_, i) => Math.min(...near(reach, i)));
+  return { at, up: def.outdoor ? SWEEP.up : Math.min(SWEEP.up, def.size.h - SWEEP.under), out: tight.map((_, i) => near(tight, i).reduce((s, r) => s + r, 0) / (SWEEP.soft * 2 + 1)) };
+}
+/** Where the lap's camera is `secs` in, starting on the side `from` (a yaw) looks from; it looks across the seats. */
+export function sweepPose(s: Sweep, from: number, secs: number): Shot {
+  const a = from + (secs / SWEEP.lap) * Math.PI * 2, spoke = ((a / (Math.PI * 2)) % 1 + 1) % 1 * SWEEP.spokes, i = Math.floor(spoke), k = spoke - i;
+  const r = (s.out[i % SWEEP.spokes] ?? 0) * (1 - k) + (s.out[(i + 1) % SWEEP.spokes] ?? 0) * k;
+  return { at: [s.at[0] + Math.sin(a) * r, s.up, s.at[1] + Math.cos(a) * r], yaw: a, pitch: Math.atan2(1 - s.up, Math.max(r, 2) + 1), boom: BOOM, head: 1 };
 }
 
 /** Part way (`k`, 0 to 1, eased here) from one camera to another: the fly between the paused orbit and your own view. */
