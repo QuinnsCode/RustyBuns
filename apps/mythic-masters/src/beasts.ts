@@ -454,6 +454,8 @@ const CLOCK_MIN = 0.25;
  * height). */
 export interface Idle { breath: number; shift: number; crouch: number }
 const IDLE: Idle = { breath: 1, shift: 0, crouch: 0 };
+/** Squared up: how low the hips go (of the height) and how far the body turns side-on (radians). */
+const STANCE = { low: 0.07, turn: 0.5 } as const;
 /** Seconds one slow rock of the standing weight takes, there and back. */
 const SHIFT_PERIOD = 4.5;
 /** The four-legged kinds (#7224), each split as the references are, its walk and its stand. The footfall order is
@@ -849,6 +851,12 @@ export class Puppet {
   private readonly poses: [Float32Array, Float32Array] = [new Float32Array(0), new Float32Array(0)];
   /** The field tile on the floor under the body (src/tiles.ts), if one was asked for. */
   tile: Tile | null = null;
+  /** Squaring up (#8261): 1 while the other is out of reach in a fight, 0 anywhere else. The body goes low and side-on. */
+  square = 0;
+  private squared = 0;
+  /** Which shoulder leads, -1 to 1: the one on the side it steps round to. */
+  private shoulder = 1;
+  private shoulderTo = 1;
   private radius = 1;
   private readonly contact: THREE.Mesh;      // pitch, smoothed so a hit's recoil and a dash's lean don't snap
 
@@ -1244,6 +1252,16 @@ export class Puppet {
     this.idleT = (this.idleT + dt) % SHIFT_PERIOD;
     roll += Math.sin((this.idleT / SHIFT_PERIOD) * Math.PI * 2) * this.idle.shift * still;
     dip += this.idle.crouch * still;
+    // squared up out of reach (#8261): low and side-on, the shoulder it steps toward leading, and no run's lean
+    const facing = grounded && !pose && f.state === "free" ? this.square : 0;
+    this.squared += (facing - this.squared) * (1 - Math.exp(-(facing < this.squared ? 14 : 5) * dt));
+    if (this.squared > 0.001) {
+      const round = (f.vel.z * Math.cos(f.yaw) - f.vel.x * Math.sin(f.yaw)) / Math.max(1, f.b.topSpeed);
+      if (Math.abs(round) > 0.3) this.shoulderTo = Math.sign(round);
+      this.shoulder += (this.shoulderTo - this.shoulder) * (1 - Math.exp(-5 * dt));
+      dip += STANCE.low * this.squared; pitch += run * 0.1 * this.squared;
+      twist -= this.shoulder * STANCE.turn * this.squared;
+    }
     // a legless body crawls (#7352): no feet to step, so the body itself moves on a clock run by the ground it covers, a
     // wave swinging the head and tail across each other and yawing the body, or the length stretching and bunching with
     // the bunched part humped up
