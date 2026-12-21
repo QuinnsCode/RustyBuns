@@ -19,7 +19,7 @@ import { APP, EQOSYS, SIGN_IN_FROM } from "./account.ts";
 import { SKIN } from "./guest-list.ts";
 import { lessonsDone } from "./lessons-done.ts";
 import { mountLearnBoard } from "./learn-board.ts";
-import { lessonHref, roles, rolesFrom } from "./lesson-lock.ts";
+import { lessonHref, lockSay, roles, rolesFrom, rolesRead, tasted, TASTES } from "./lesson-lock.ts";
 import { COURSE_PAGE, DOOR, FLOWS, LESSONS, PATHS, pathOf, savedHref, SECTORS, stepHref, STUDIO_START, type PathId, type SectorId } from "./paths.ts";
 import { appsIn, folded, isPinned, Layout, layoutOf, moved, opened, pinned, SECTION_SAY, SECTIONS, starred, TABS, type GroupId, type Place, type SectionId, type TabId } from "./green-room-layout.ts";
 import { runeButton, RUNES, type RuneId } from "./runes.ts";
@@ -448,11 +448,12 @@ async function loadParties() {
   if (got) { parties = got.store; drawTours(); }
 }
 function facts(): Facts {
-  const done = lessonsDone(), next = LESSONS.find((l) => !done.includes(l.id));
+  // someone the lessons aren't open to finishes the lessons tour with their free looks: they can't finish a lesson
+  const free = rolesRead() && lockSay(roles()) !== null, done = free ? tasted() : lessonsDone(), next = LESSONS.find((l) => !done.includes(l.id));
   let board = false;
   try { board = !!localStorage.getItem(BENCH_KEY); } catch { /* no storage: no board */ }
   return { apps: [...visits(), ...layout.recent], saved: saved.map((s) => s.path), jammed: !!loadYou().last, board, model: ownModel,
-    lessons: { done: done.length, of: LESSONS.length, next: next ? lessonHref(next, roles()) : COURSE_PAGE },
+    lessons: { done: done.length, of: free ? TASTES : LESSONS.length, next: next ? lessonHref(next, roles()) : COURSE_PAGE },
     hosted: !!parties.live || parties.parties.some((p) => p.when !== null && p.when < Date.now()) };
 }
 function drawTours() {

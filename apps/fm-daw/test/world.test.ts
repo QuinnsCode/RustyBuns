@@ -128,6 +128,17 @@ test("online: rooms past MAX_ROOMS get the sign-up list; a room that empties giv
   expect((await two.join()).ws.closed).toBeNull();
 });
 
+test("online: an ask for lessons keeps what they want to learn, adds up over two asks, and is counted", async () => {
+  const { lobby } = await edge();
+  const ask = (email: string, ask: unknown) => lobby.fetch(new Request("https://lobby/signup", { method: "POST", body: JSON.stringify({ email, room: "lesson:gain", list: "learn", ask }) })).then((r) => r.json());
+  const get = (q: string) => lobby.fetch(new Request(`https://lobby/signups?list=learn${q}`)).then((r) => r.json());
+  expect(await ask("ada@example.com", { wants: ["ee", "not a path"], note: "Fix my amp" })).toEqual({ place: 1 });
+  expect(await ask("ADA@example.com", { wants: ["mixing"], note: "" })).toEqual({ place: 1 });
+  expect(await ask("bo@example.com", { wants: ["mixing"] })).toEqual({ place: 2 });
+  expect(await get("")).toMatchObject([{ email: "ada@example.com", ask: { wants: ["ee", "mixing"], note: "Fix my amp" } }, { email: "bo@example.com", ask: { wants: ["mixing"], note: "" } }]);
+  expect((await get("&wants")).slice(0, 2)).toEqual([{ want: "mixing", people: 2 }, { want: "ee", people: 1 }]);
+});
+
 test("online: a sesh whose Durable Object was reset gets its groove back from the bucket", async () => {
   const { bucket, worldEnv } = await edge();
   const first = await setup(worldEnv, "jolly-plum-yak");
