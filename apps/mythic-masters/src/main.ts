@@ -69,6 +69,7 @@ import { emblem, frame as ring, inkUrl, seal, tear } from "./ornaments.ts";
 import { stitchUrl } from "./stitch.ts";
 import { quill } from "./quill.ts";
 import { bleed } from "./bleed.ts";
+import { caseDesk } from "./case-desk.ts";
 import { chatter, CHATTER, type Chatter, type Hold } from "./chatter.ts";
 import { ALL as GUIDE_STEPS, byKey, due, GUIDES, mark as markGuide, seen as guideSeen, touchTargets, type Cue as GuideCue, type Due, type Where as GuideWhere } from "./guides.ts";
 import { wearSkin } from "@rustybuns/util/skin";
@@ -716,7 +717,14 @@ function subject(id: string, region: Region, o: Pick<Subject, "kind" | "known" |
 }
 /** How the world starts a fight with what you walk into; `mythicMasters.journey.fight` starts the same ones for a harness. */
 const meet = {
-  arena: (g: Region) => { const boss = g.tier === "playable" ? mythicOf(g) : champion(g); setOut(g, "mythic", { id: boss.id, level: sections(g)[SECTIONS - 1]!.level }, SECTIONS - 1); },
+  arena: (g: Region) => {
+    // the lair stays empty until the case says who, when and where (src/cases.ts); then you wait for its hour, alone
+    const shut = g.tier === "playable" ? desk.shut(g.n) : null;
+    if (shut) { voice.say(shut); return; }
+    const hour = desk.hour(g.n);
+    if (hour !== undefined && !online) world.waitFor(hour);
+    const boss = g.tier === "playable" ? mythicOf(g) : champion(g); setOut(g, "mythic", { id: boss.id, level: sections(g)[SECTIONS - 1]!.level }, SECTIONS - 1);
+  },
   wild: (g: Region, foe?: Foe) => setOut(g, foe ? "wild" : "deadly", foe ?? { id: champion(g).id, level: 30 }),
   keeper: (g: Region, k: number) => { const s = sections(g)[k]!; setOut(g, "keeper", { id: s.keeper, level: s.level }, k); },
   /** Pack p's lair on its island: who pack.json says waits there, met as a wild one (the island has no trail to clear),
@@ -734,6 +742,8 @@ const isleRegion = (p: Pack): Region => ({ n: ISLE_N, id: p.id, name: p.name, bl
 let boat: { s: ReturnType<typeof found>; then: () => void; started: boolean } | null = null;
 /** The Book's chatter on the trail (src/chatter.ts), seeded per session; made before the world, whose arrivals hush it. */
 const chat = chatter((Math.random() * 2 ** 32) >>> 0);
+/** The region's case at play (src/case-desk.ts): clues into the journey, the Book's word on each. */
+const desk = caseDesk(() => journey, (line) => { voice.say(line); chat.mark("beat"); }, () => saveJourney());
 const world = worldView(scene, camera, {
   ferry: (p, lines, then) => {
     const s = found(p.name, p.director[lines], world.here(), lines === "arrival" ? 1 : 0, lines === "crossing" ? "THE CROSSING" : lines === "arrival" ? "LANDED" : "LEAVING");
@@ -751,6 +761,7 @@ const world = worldView(scene, camera, {
   cleared: (n) => (journey ? cleared(journey, n) : 0),
   owns: (id) => !!journey && owns(journey, id),
   next: () => (journey ? nextStep(journey) : null),
+  cases: desk.hooks,
   gapTag: (level) => { const lead = journey?.party[0]; return lead ? gapTag(gapTake, level, lead.level) : ""; },
   released: () => journey?.released ?? [],
   rumours: () => (journey?.factions?.met ?? []).flatMap((f) => FACTION[f].rumours),
@@ -1469,6 +1480,8 @@ function drawJournal(edit = true) {
         + (reels.length ? `<p class="dim">Found tapes · ${reels.length}</p><ol class="pages">${reels.map(reel).join("")}</ol>` : "")
         + (lore ? `<div class="lore"><p>${esc(lore.legend)}</p><p><b>From</b> ${esc(lore.from)}</p></div>` : "");
     };
+    // the case you are on opens the chapter; the ones behind you stand with their region
+    const open = TRAIL_REGIONS.find((g) => cleared(j, g.n) < SECTIONS && (j.cases?.[g.n]?.length || cleared(j, g.n))) ?? TRAIL_REGIONS[0]!;
     const walked = (g: (typeof TRAIL_REGIONS)[number]) => !!(cleared(j, g.n) || tapesFound(j, g.n).length || j.pages.some((p) => p.startsWith(`${g.n}:`)));
     const [l, r] = halves(TRAIL_REGIONS, (g) => (walked(g) ? SECTIONS : 1));
     // the right leaf opens on the trail drawn as a traveller's chart: walked regions inked in, the rest unknown country
@@ -1480,7 +1493,7 @@ function drawJournal(edit = true) {
     // what you've seen to its end, kept to watch again (memories): a tape, an arrival, a landmark, a first binding
     const kept = memories.list();
     const recalled = kept.length ? `<h3>Remembered · ${kept.length}</h3><ol class="pages memories">${kept.map((mm) => `<li><button data-recall="${esc(mm.id)}" title="Watch it again" aria-label="Watch ${esc(mm.title)} again">${icon("play")}</button><b>${esc(mm.title)}</b>${mm.sub ? ` <span class="dim">${esc(mm.sub)}</span>` : ""}</li>`).join("")}</ol>` : "";
-    body.innerHTML = spread(chart().replace('class="chart"', 'class="chart one-page"') + still.replace('class="unwalked"', 'class="unwalked one-page"') + recalled + l.map(page).join(""),
+    body.innerHTML = spread(chart().replace('class="chart"', 'class="chart one-page"') + still.replace('class="unwalked"', 'class="unwalked one-page"') + desk.page(open.n) + recalled + l.map(page).join(""),
       chart().replace('class="chart"', 'class="chart two-leaves"') + still.replace('class="unwalked"', 'class="unwalked two-leaves"') + r.map(page).join("") + isles);
   }
   // the book's first opening prints the chapter's engraving, the vine rule and the inscription over what the Book
@@ -2903,6 +2916,8 @@ Object.assign(window, {
     world: { enter: enterWorld, state: world.state, friends: world.friends, online: () => online && { room: online.room, status: online.status, clock: online.clock(performance.now()), sentBytes: online.sentBytes, friends: friendsNow(online, world.pose().region, performance.now()) }, travel: world.travel, beat: world.beat, teleport: world.teleport, face: world.face, eye: world.eye, setHour: world.setHour, peace: world.peace, setWeather: world.setWeather, layer: world.layer, reset: world.reset, trails: world.trails, places: world.places, hunts: world.hunts, fastTravel: world.fastTravel, enterTown: world.enterTown, standInside: world.standInside, leaveTown: world.leaveTown, enterCave: world.enterCave, standCave: world.standCave, leaveCave: world.leaveCave, enterLodge: world.enterLodge, standLodge: world.standLodge, leaveLodge: world.leaveLodge, lodges: world.lodges, ferry: world.ferry, standIsle: world.standIsle },
     /** The journey: `state()` (line-up, journal, sections cleared, pages), `begin([a, b, c])` a fresh one with three starters, `bind()` tries the ink
      * in a world fight, `journal(open)`, `trip()` what the current world fight is. */
+    /** The region cases (src/case-desk.ts): `cases.state(n)`, `cases.hear(n, clueId)`, `cases.solve(n)`. */
+    cases: { state: desk.state, hear: desk.hear, solve: desk.solve },
     journey: {
       state: () => journey, trip: tripState,
       begin,
