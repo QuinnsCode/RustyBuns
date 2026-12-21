@@ -77,7 +77,7 @@ const SUGAR_W = 4.4;           // metres either side of the Pine Barrens' sand r
 const SUGAR = 0xe8dfc8;
 /** The rivers' water, and the Pine Barrens' cedar water: tea-brown from the cedar swamps' tannins, dark and still. */
 const WATER = 0x2a7ac8, WATER_GLOW = 0x08203c, CEDAR_WATER = 0x2c160a, CEDAR_GLOW = 0x0a0402, ESTUARY = 0x3e4634;
-const PRECIP = 1600, CLOUDS = 40; // raindrops or flakes round the camera; clouds overhead
+const PRECIP = 1600; // raindrops or flakes round the camera
 const RISE = 2.8; // seconds a piece takes to rise when its road opens
 const EASE_CAM = 0.9; // seconds the camera takes to climb to the shot of a rising piece, and to come back
 // The follow camera by how fast you go (m/s): over your right shoulder at a walk, further back and higher at a run,
@@ -571,22 +571,41 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   const life = lifeView(group, w);
   const trailLife = trailLifeView(group, camera); // deer, foxes, far shapes, campfires, trucks and litter along the trails (#7207)
   // The sky: a dome round you, the zenith's colour down to the haze at the horizon, with the sun (or moon) drawn on it.
-  const skyU = { uZenith: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunColor: { value: new THREE.Color() }, uGlow: { value: 1 } };
+  const skyU = { uZenith: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunColor: { value: new THREE.Color() }, uGlow: { value: 1 },
+    /** The clouds: how far they have drifted (their own units), how much of the sky they fill, and how dark it is (0 day, 1 night). */
+    uDrift: { value: 0 }, uCover: { value: 0.4 }, uNight: { value: 0 }, uLow: { value: 0 } };
   const sky = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12), new THREE.ShaderMaterial({ uniforms: skyU, side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false,
     vertexShader: "varying vec3 vDir; void main() { vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-    fragmentShader: `varying vec3 vDir; uniform vec3 uZenith; uniform vec3 uHorizon; uniform vec3 uSun; uniform vec3 uSunColor; uniform float uGlow;
-      void main() { float h = clamp(vDir.y, 0.0, 1.0); vec3 c = mix(uHorizon, uZenith, pow(h, 0.55));
+    fragmentShader: `varying vec3 vDir; uniform vec3 uZenith; uniform vec3 uHorizon; uniform vec3 uSun; uniform vec3 uSunColor; uniform float uGlow; uniform float uDrift; uniform float uCover; uniform float uNight; uniform float uLow;
+      float h2(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+      float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
+      float puff(vec2 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a * n2(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p + 3.1; a *= 0.5; } return s; }
+      void main() { float h = clamp(vDir.y, 0.0, 1.0); vec3 c = mix(uHorizon, uZenith, pow(h, 0.42));
+        // a low sun sets its own side of the sky alight, red at the bottom, and leaves the far side blue
+        float side = clamp(0.5 + 0.5 * dot(normalize(vDir.xz + 1e-4), normalize(uSun.xz + 1e-4)), 0.0, 1.0), band = exp(-h * 5.0);
+        c = mix(c, mix(uZenith * 1.6, uHorizon, side), uLow * band * 0.7); c += vec3(0.95, 0.3, 0.06) * uLow * band * pow(side, 3.0) * 0.8;
         float d = max(dot(vDir, uSun), 0.0); c += uSunColor * (smoothstep(0.9985, 0.9995, d) * 1.2 + pow(d, 18.0) * 0.35 * uGlow);
+        // Clouds on a flat layer overhead, so they thin and crowd toward the horizon: bright on the side the sun is on,
+        // their own shadow under the thick of them. Stars where there are none.
+        if (vDir.y > 0.015) {
+          vec2 p = vDir.xz / (vDir.y + 0.12) * 1.15 + vec2(uDrift, uDrift * 0.35);
+          float warp = 0.6 * puff(p * 0.7), edge = 0.69 - 0.42 * uCover, n = puff(p + warp), k = smoothstep(edge, edge + 0.2, n);
+          float toSun = puff(p + uSun.xz * 0.16 + warp), lit = clamp(0.62 + (n - toSun) * 2.4, 0.0, 1.0), thick = smoothstep(edge + 0.1, edge + 0.42, n);
+          vec3 shade = mix(uHorizon, uZenith, 0.35) * 0.82, top = mix(uHorizon, vec3(1.0), 0.55 * (1.0 - uNight)) + uSunColor * (0.10 + 0.5 * pow(d, 6.0)) * uGlow;
+          vec3 cloud = mix(shade, top, lit * (1.0 - 0.45 * thick * (0.4 + uCover)));
+          float up = smoothstep(0.015, 0.16, vDir.y);
+          vec2 q = vDir.xz / (vDir.y + 0.35) * 90.0, cell = floor(q); float r = h2(cell);
+          c += vec3(0.8, 0.88, 1.0) * uNight * (1.0 - k) * up * step(0.985, r) * smoothstep(0.32, 0.0, length(fract(q) - 0.5)) * (0.35 + 0.65 * h2(cell + 7.0));
+          c = mix(c, cloud, k * up * 0.92);
+        }
         gl_FragColor = vec4(c, 1.0); }` }));
   sky.frustumCulled = false; sky.renderOrder = -1;
-  // The weather (src/world/nature.ts): rain or snow falling round the camera in a wrapping box, clouds drifting over.
+  // The weather (src/world/nature.ts): rain or snow falling round the camera in a wrapping box; the clouds are drawn on the sky.
   const precip = new THREE.InstancedMesh(new THREE.BoxGeometry(0.035, 0.7, 0.035), new THREE.MeshBasicMaterial({ color: 0xc8dcee, transparent: true, opacity: 0.55 }), PRECIP);
-  const clouds = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, flatShading: true, transparent: true, opacity: 0.85 }), CLOUDS);
-  for (const m of [precip, clouds]) { m.count = 0; m.frustumCulled = false; }
+  precip.count = 0; precip.frustumCulled = false;
   const phash = (i: number, s: number) => { let h = Math.imul(i + 1, 374761393) ^ Math.imul(s, 1442695041); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
   const pm = new THREE.Matrix4(), pq = new THREE.Quaternion(), pv = new THREE.Vector3(), ps = new THREE.Vector3();
-  let cloudDrift = 0;
-  /** Lays the drops (or flakes) and the clouds for this frame's weather and wind. */
+  /** Lays the drops (or flakes) and moves the clouds for this frame's weather and wind. */
   function drawWeather(W: Weather, gust: number, dt: number) {
     const fall = Math.max(W.rain, W.snow), snow = W.snow > W.rain, BOX = 36;
     precip.count = Math.floor(PRECIP * fall);
@@ -599,20 +618,10 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       precip.setMatrixAt(i, pm.compose(pv.set(camera.position.x + ox + sway + y * lean, camera.position.y - BOX / 2 + y, camera.position.z + oz), pq, snow ? ps.set(2.2, 0.14, 2.2) : ps.set(1, 1, 1)));
     }
     precip.instanceMatrix.needsUpdate = true;
-    // Clouds: a few dozen in a 3 km square that wraps round you, drifting downwind; more and lower when it rains.
-    cloudDrift += dt * (2 + 10 * gust);
-    const SPAN = 3200, cover = 0.35 + 0.65 * fall;
-    clouds.count = Math.floor(CLOUDS * cover);
-    (clouds.material as THREE.MeshStandardMaterial).opacity = 0.7 + 0.2 * fall;
-    for (let i = 0; i < clouds.count; i++) {
-      const wrap = (v: number) => ((v % SPAN) + SPAN) % SPAN - SPAN / 2;
-      const x = me.x + wrap(phash(i, 11) * SPAN + cloudDrift - me.x), z = me.z + wrap(phash(i, 12) * SPAN - me.z), y = 330 + 160 * phash(i, 13) - 120 * fall;
-      const sx = 110 + 160 * phash(i, 14), sz = 80 + 120 * phash(i, 15);
-      clouds.setMatrixAt(i, pm.compose(pv.set(x, y, z), pq.identity(), ps.set(sx, 22 + 18 * phash(i, 16), sz)));
-    }
-    clouds.instanceMatrix.needsUpdate = true;
+    // Clouds drift downwind; more of the sky is theirs as it rains.
+    skyU.uDrift.value = (skyU.uDrift.value + dt * (0.0025 + 0.012 * gust)) % 1000; skyU.uCover.value = 0.4 + 0.6 * fall; skyU.uNight.value = L.night;
   }
-  group.add(land, relief.mesh, near.mesh, near.water!, mid.mesh, mid.water!, far.mesh, plants.group, litter.group, sea, sun, sun.target, hemi, sky, precip, clouds);
+  group.add(land, relief.mesh, near.mesh, near.water!, mid.mesh, mid.water!, far.mesh, plants.group, litter.group, sea, sun, sun.target, hemi, sky, precip);
   let dayOff = 0, L = daylight(0), W = weather(0, "forest"), forced: Weather | null = null;
   const ROOM = 0.35; // main.ts's room environment, which lights everything a little: dimmed with the day here
   /** Seconds into the day: the clock, moved by `setHour`. */
@@ -633,8 +642,9 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     hemi.intensity = L.ambient; hemi.color.setRGB(...L.sky);
     if (scene.background instanceof THREE.Color) scene.background.setRGB(...L.sky);
     sky.position.set(camera.position.x, camera.position.y, camera.position.z); sky.scale.setScalar(camera.far * 0.8);
-    skyU.uZenith.value.setRGB(...L.sky).multiplyScalar(0.85); skyU.uHorizon.value.setRGB(...L.fog); skyU.uSunColor.value.setRGB(...L.sunColor);
-    skyU.uSun.value.set(dir[0]!, dir[1]!, dir[2]!); skyU.uGlow.value = 1 - L.night * 0.8;
+    skyU.uZenith.value.setRGB(...L.zenith).lerp(skyU.uHorizon.value, dull); skyU.uLow.value = L.low * (1 - dull); skyU.uHorizon.value.setRGB(...L.fog); skyU.uSunColor.value.setRGB(...L.sunColor);
+    // the sun is drawn till it has set, though the light has gone over to the moon by then
+    const [ux, uy, uz] = L.sun[1] > -0.05 ? L.sun : dir; skyU.uSun.value.set(ux!, uy!, uz!); skyU.uGlow.value = 1 - L.night * 0.8;
     if (scene.fog instanceof THREE.Fog) { scene.fog.color.setRGB(...L.fog); scene.fog.near = L.fogNear; scene.fog.far = L.fogFar; }
     return L;
   }
@@ -1966,9 +1976,9 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     landform: (n = me.region) => { const g = GIANTS.get(n), at = (p: { x: number; z: number }) => ({ x: Math.round(p.x), z: Math.round(p.z) }); return { n, name: FORMS[n]?.name, rise: +(w.land?.rise(me.x, me.z) ?? 0).toFixed(1), giant: g && at(g), lookouts: LOOKOUTS.filter((l) => l.n === n).map((l) => ({ id: l.id, ...at(l) })), lakes: LAKES.filter((l) => regionAt(l.x, l.z)?.n === n).map((l) => ({ ...at(l), r: Math.round(l.r) })), arches: ARCHES.filter((a) => regionAt(a.x, a.z)?.n === n).map(at), falls: fallsOf(n).slice(0, 5).map((p) => ({ ...at(p), drop: Math.round(p.drop) })) }; },
     trails: () => [...TRAILS.values()].map((t) => ({ n: t.n, stones: t.stones.map((p) => ({ x: +p.x.toFixed(1), z: +p.z.toFixed(1) })) })),
     reset() { beaten.clear(); save(); seen = newSeen(); saveSeen(); visited.clear(); saveVisited(); arrived.n = 0; toReveal = []; shot = null; calm.clear(); life.reset(); trailLife.reset(); titans.clear(); dayOff = 0; travel(1); refresh(); },
-    /** Shows or hides one drawn layer, for an agent telling them apart: "near", "mid", "far" (the ground patches), "nearWater", "midWater", "land", "plants", "precip", "clouds", "sky". */
+    /** Shows or hides one drawn layer, for an agent telling them apart: "near", "mid", "far" (the ground patches), "nearWater", "midWater", "land", "plants", "precip", "sky". */
     layer(name: string, on: boolean) {
-      const o: Record<string, THREE.Object3D | null> = { relief: relief.mesh, near: near.mesh, mid: mid.mesh, far: far.mesh, nearWater: near.water, midWater: mid.water, land, plants: plants.group, precip, clouds, sky, sea };
+      const o: Record<string, THREE.Object3D | null> = { relief: relief.mesh, near: near.mesh, mid: mid.mesh, far: far.mesh, nearWater: near.water, midWater: mid.water, land, plants: plants.group, precip, sky, sea };
       const t = o[name]; if (t) t.visible = on; return !!t;
     },
     /** Holds the weather (rain, snow and mist each 0 to 1), or lets it run again with null: for an agent's screenshot in the rain. */
