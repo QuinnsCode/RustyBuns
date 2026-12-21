@@ -7,7 +7,7 @@ import { next } from "../src/next.ts";
 import { TOWNS } from "../src/world/towns.ts";
 import { arenaOf } from "../src/world/world.ts";
 
-setDefaultTimeout(180_000); // vite serves the game cold, then the world builds in headless Chrome
+setDefaultTimeout(180_000); // slow: vite serves the game cold, then the world builds in headless Chrome
 const fresh = () => newJourney(["hodag", "squonk", "agropelter"])!;
 
 describe("cases (#8224)", () => {

@@ -112,7 +112,7 @@ export function solved(j: Log | null, n: number): boolean {
 export function missing(j: Log | null, n: number): string {
   if (solved(j, n)) return "";
   const say: Record<Ask, string> = { what: "what it is", when: "when it walks", where: "where it sleeps" };
-  const open = ASKS.filter((a) => standing(j, n, a).length > 1).map((a) => say[a]);
+  const open = ASKS.flatMap((a) => (standing(j, n, a).length > 1 ? [say[a]] : []));
   return open.length < 2 ? open.join("") : `${open.slice(0, -1).join(", ")} and ${open.at(-1)}`;
 }
 
