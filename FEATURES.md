@@ -1842,6 +1842,17 @@ Each region's sighting-board towns are built from that region's own buildings. T
 
 </details>
 
+### A city in every region
+
+Each of the first eight regions has one city beside its trail, and you can see its landmark over the trees before you reach the gate. Quillpoint is a boardwalk harbour under a big wheel. Black Damp is a coal town so steep that a cable car climbs past the houses. Boomchain floats at its edges on chained logs. Highwalk hangs between giant trees. Cold Harbour is a stone port with a lighthouse at the end of its wall. Last Chance is one long desert road of neon. Belle Perdue stands on legs in the bayou beside a lit paddle steamer. Echo Bluff is built over a show cave. Walk in through the gate and six people have something to tell you: a doctor, an editor, a barkeep, someone fishing, a kid and a stranger. Other people walk the streets and stop to talk. After dark the shutters close, the lamps and windows come on, fewer people are out, and all six stand somewhere else and say something else.
+
+<details><summary>More</summary>
+
+- Mythic Masters lays each city out in `src/world/city-plans.ts`, as floors, buildings and things on a plan in metres. `src/world/cities.ts` has the walking, the six and the passers-by, with no drawing in it. The names and lines are in `content/cities.json`. A test walks every plan from the gate to each of the six, by day and by night.
+- `src/world/people.ts` dresses the shared human from `packages/models` by role. The towns and the society lodges use the same people.
+
+</details>
+
 ### Beasts that walk their own way
 
 An ape-like beast walks like an ape: low on bent knees, pitched forward, rolling side to side, its arms hanging to the ground ahead and swinging with its steps. The agropelter's long arms flop and trail like rubber hoses. A four-legged beast walks one foot at a time, trots on the diagonals when it speeds up, and gallops faster still. Each moves like the animal its legend draws on: a dog trots light and springy, a cat slinks low, a horse walks level with its head up, a heavy beast rolls onto each leg and rocks as it stands, and a dragon swings its spine side to side, its belly low. They fight that way too: a cat gathers low and pounces, a horse rears to strike down, a heavy beast's weight carries on past its blow and it gets up slowly, and a dragon's tail whips round against its bite. The jackalope and the wolpertinger bound like hares. Two-legged beasts move one of three ways: an upright one walks like a person, its shoulders turning against its hips and its arms swinging; a frog-like hopper pushes off and lands on both feet at once and springs from a deep crouch; and a long-legged one strides pitched forward and rears up to kick. Winged beasts beat their wings their own way: a bat-winged one fast and deep, folding close on the upstroke; a bird steadily; the roc slowly, each stroke heaving its body up. Legless beasts crawl: a serpent in side-to-side waves, a worm stretching long and bunching short, the Lambton worm in folds. The six-legged ushi-oni walks on two tripods, three feet down at a time.

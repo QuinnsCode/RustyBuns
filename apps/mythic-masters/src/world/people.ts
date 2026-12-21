@@ -1,0 +1,144 @@
+// The people of the towns, the lodges and the cities (#7596, #8225): the shared human (@rustybuns/models/human) in this
+// game's house look, a storybook figure with a big head and big hands, dressed for what they do. A person is one mesh,
+// and one more for what they carry. Far off they are drawn with a fifth of the triangles, so a street of twenty holds
+// its frame.
+import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { mulberry32 } from "@rustybuns/util";
+import { BUILDS, human, type BoneName, type Build, type Human, type Outfit, type Palette } from "@rustybuns/models/human";
+
+/** What they carry or wear over their clothes. */
+type Kit = "apron" | "bag" | "book" | "rod" | "tails" | "lantern";
+interface Look { build: Build; outfit: Outfit; palette: Palette; kit?: Kit; child?: boolean }
+
+const SKINS = ["#f0c8a4", "#d9a077", "#c68a5e", "#a86c44", "#8a5636", "#6a4028"], HAIR = ["#2a1b12", "#4a2e1a", "#6b4426", "#a8703a", "#8a8480", "#c9c2b8", "#1a1614", "#7a3420"];
+const COATS = ["#b0523a", "#3f6a78", "#6a7a4a", "#c08a3e", "#7a4a6a", "#4a5a8a", "#8a7a5e", "#a83a4a"], LEGS = ["#3b3f4a", "#5a4632", "#46503e", "#2e3440", "#6a5a48"];
+const pick = <T>(r: () => number, l: readonly T[]) => l[Math.floor(r() * l.length)]!;
+const dark = (c: string, k = 0.28) => `#${new THREE.Color(c).lerp(new THREE.Color("#000"), k).getHexString()}`;
+const cloth = (top: string, bottom: string): Palette => ({ top, topDark: dark(top), trim: dark(top, 0.45), bottom, bottomDark: dark(bottom) });
+const hex = (c: number) => `#${c.toString(16).padStart(6, "0")}`;
+
+/** Someone you might pass in the street, from a seed: the same seed, the same person. */
+function anyone(seed: number): Look {
+  const r = mulberry32(seed * 6151 + 29), skin = pick(r, SKINS), hair = pick(r, HAIR);
+  const builds = ["average", "slender", "curvy", "heavy", "pear", "lanky", "stocky", "strong"] as const;
+  return {
+    build: BUILDS[pick(r, builds)],
+    outfit: { top: pick(r, ["shirt", "shirt", "tee", "puffer"] as const), hair: pick(r, ["short", "curly", "long", "long", "short"] as const), hat: pick(r, ["none", "none", "cap", "beanie", "bucket"] as const) },
+    palette: { ...cloth(pick(r, COATS), pick(r, LEGS)), skin, lips: dark(skin, 0.25), hair, brow: dark(hair), hat: pick(r, COATS), hatDark: "#3a3430" },
+  };
+}
+/** What each role wears over a face of their own. `coat` is the top's colour where the place gives one. */
+function dressed(role: string, seed: number, coat?: number): Look {
+  const a = anyone(seed), over = (o: Partial<Look> & { hat?: Outfit["hat"]; top?: Outfit["top"] }, p: Palette): Look => ({ ...a, ...o, outfit: { ...a.outfit, hat: o.hat ?? "none", top: o.top ?? "shirt" }, palette: { ...a.palette, ...p } });
+  const c = coat === undefined ? undefined : hex(coat);
+  switch (role) {
+    case "doctor": return over({ kit: "bag" }, cloth("#efece2", "#4a5260"));
+    case "editor": case "clerk": return over({ kit: "book", hat: "cap" }, { ...cloth(c ?? "#c79a3e", "#3a3a40"), hat: "#3f5a4a", hatDark: "#2a3e34" });
+    case "barkeep": case "cook": return over({ kit: "apron" }, cloth(c ?? "#a8483a", "#3a3430"));
+    case "fisher": return over({ kit: "rod", hat: "bucket", top: "puffer" }, { ...cloth("#dba62e", "#46503e"), hat: "#b8862a", hatDark: "#8a641e", boot: "#2f4a3a" });
+    case "kid": return over({ child: true, top: "tee", build: { ...BUILDS.petite, height: 1.24, bust: 0, legs: -0.35 } }, cloth(pick(mulberry32(seed), ["#d8503a", "#3a8aa0", "#e0a030", "#6a9a4a"]), "#4a5a78"));
+    case "stranger": return over({ kit: "tails", hat: "campaign", top: "puffer", build: BUILDS.lanky }, { ...cloth("#2c2a30", "#1e1e22"), hat: "#26242a", hatDark: "#17161a", band: "#7a2a2a" });
+    default: return c ? over({}, cloth(c, "#3e3a38")) : a;
+  }
+}
+
+/** A person's kit, hung on a bone: its parts merged, each point in its part's colour. */
+function kitOf(k: Kit): { bone: BoneName; geo: THREE.BufferGeometry } {
+  const parts: THREE.BufferGeometry[] = [];
+  const add = (g: THREE.BufferGeometry, color: number) => {
+    const n = g.getAttribute("position").count, c = new THREE.Color(color), a = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3);
+    g.setAttribute("color", new THREE.BufferAttribute(a, 3)); parts.push(g.index ? g.toNonIndexed() : g);
+  };
+  let bone: BoneName = "hips";
+  if (k === "apron") {
+    // a skirt round the front half, its ties at the back
+    add(new THREE.CylinderGeometry(0.2, 0.27, 0.5, 14, 1, true, -1.25, 2.5).scale(1, 1, 0.92).translate(0, -0.14, 0.01), 0xe8e0cc);
+    add(new THREE.TorusGeometry(0.2, 0.014, 5, 18).rotateX(Math.PI / 2).scale(1, 1, 0.9).translate(0, 0.1, 0), 0xb8ac90);
+    add(new THREE.BoxGeometry(0.16, 0.1, 0.012).translate(0, -0.1, 0.25), 0xcfc4a8);
+  } else if (k === "tails") {
+    add(new THREE.CylinderGeometry(0.2, 0.31, 0.72, 16, 1, true, 0.35, Math.PI * 2 - 0.7).scale(1, 1, 0.9).translate(0, -0.26, 0), 0x2c2a30);
+  } else if (k === "bag") {
+    bone = "handL";
+    add(new THREE.BoxGeometry(0.12, 0.2, 0.3).translate(0, -0.3, 0.02), 0x5a3420);
+    add(new THREE.BoxGeometry(0.13, 0.03, 0.31).translate(0, -0.21, 0.02), 0x3a2014);
+    add(new THREE.TorusGeometry(0.07, 0.012, 5, 10, Math.PI).rotateY(Math.PI / 2).translate(0, -0.19, 0.02), 0x3a2014);
+  } else if (k === "book") {
+    bone = "handL";
+    add(new THREE.BoxGeometry(0.03, 0.24, 0.18).translate(0.01, -0.1, 0.05), 0x8a3a2e);
+    add(new THREE.BoxGeometry(0.02, 0.22, 0.165).translate(0.012, -0.1, 0.058), 0xf0e8d4);
+  } else if (k === "rod") {
+    bone = "handR";
+    add(new THREE.CylinderGeometry(0.008, 0.018, 2.4, 6).rotateX(0.5).translate(0, 0.75, 0.55), 0x7a5230);
+    add(new THREE.CylinderGeometry(0.05, 0.05, 0.05, 10).rotateZ(Math.PI / 2).translate(0, -0.02, 0.12), 0x9aa0a4);
+  } else {
+    bone = "handR";
+    add(new THREE.BoxGeometry(0.12, 0.2, 0.12).translate(0, -0.24, 0), 0xffc860);
+    add(new THREE.BoxGeometry(0.15, 0.03, 0.15).translate(0, -0.13, 0), 0x2a2622);
+    add(new THREE.BoxGeometry(0.15, 0.03, 0.15).translate(0, -0.35, 0), 0x2a2622);
+  }
+  return { bone, geo: mergeGeometries(parts.map((g) => { g.deleteAttribute("uv"); return g; }))! };
+}
+const kits = new Map<Kit, ReturnType<typeof kitOf>>();
+let kitMat: THREE.MeshStandardMaterial | null = null, glowMat: THREE.MeshBasicMaterial | null = null;
+
+/** The mesh with its points gathered `cell` metres at a time: a body forty metres off, for a fraction of the triangles.
+ *  The points are the same, only fewer are joined up, so the colours and the bones still fit. */
+const lites = new WeakMap<THREE.BufferAttribute | THREE.InterleavedBufferAttribute, THREE.BufferAttribute>();
+export function lite(geo: THREE.BufferGeometry, cell = 0.036): THREE.BufferGeometry {
+  const pos = geo.getAttribute("position"), out = new THREE.BufferGeometry();
+  let index = lites.get(pos);
+  if (!index) {
+    const skin = geo.getAttribute("skinIndex"), first = new Map<string, number>(), to = new Uint32Array(pos.count), was = geo.index!, tri: number[] = [];
+    // the head keeps finer cells: it is what you look at
+    for (let i = 0; i < pos.count; i++) {
+      const s = skin.getX(i) === 4 ? cell * 0.55 : cell, key = `${skin.getX(i)}:${Math.round(pos.getX(i) / s)}:${Math.round(pos.getY(i) / s)}:${Math.round(pos.getZ(i) / s)}`;
+      const at = first.get(key); if (at === undefined) first.set(key, i);
+      to[i] = at ?? i;
+    }
+    for (let i = 0; i < was.count; i += 3) { const a = to[was.getX(i)]!, b = to[was.getX(i + 1)]!, c = to[was.getX(i + 2)]!; if (a !== b && b !== c && c !== a) tri.push(a, b, c); }
+    lites.set(pos, (index = new THREE.BufferAttribute(Uint32Array.from(tri), 1)));
+  }
+  for (const name of Object.keys(geo.attributes)) out.setAttribute(name, geo.getAttribute(name));
+  return out.setIndex(index);
+}
+
+const NEAR = 7, FAR = 34, GONE = 64; // metres: every triangle inside the first; past the second a pose every third frame and nothing in their hands but a light; past the last not drawn
+export interface Folk {
+  root: THREE.Group;
+  /** Stands or walks them at `at`, facing `yaw`, `off` metres from the camera. */
+  update(dt: number, at: { x: number; y: number; z: number; yaw: number; speed: number }, off: number): void;
+  dispose(): void;
+}
+/** A person: `role` picks the clothes ("doctor", "cook"; anything else is a passer-by), `seed` who they are. */
+export function folk(role: string, seed: number, o: { coat?: number; lantern?: boolean } = {}): Folk {
+  const look = dressed(role, seed, o.coat), h: Human = human(look.build, look.outfit, look.palette, seed), full = h.mesh.geometry, less = lite(full);
+  h.bones.head.scale.setScalar(look.child ? 1.42 : 1.24); h.bones.handL.scale.setScalar(1.18); h.bones.handR.scale.setScalar(1.18);
+  h.bones.footL.scale.setScalar(1.12); h.bones.footR.scale.setScalar(1.12);
+  h.mesh.frustumCulled = true; h.mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.3); h.mesh.castShadow = false; // a patch underfoot instead: a shadow would draw them all twice
+  const carried = o.lantern ? "lantern" : look.kit;
+  let held: THREE.Mesh | null = null;
+  if (carried) {
+    let k = kits.get(carried); if (!k) kits.set(carried, (k = kitOf(carried)));
+    const m = new THREE.Mesh(k.geo, carried === "lantern" ? (glowMat ??= new THREE.MeshBasicMaterial({ vertexColors: true })) : (kitMat ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide })));
+    h.bones[k.bone].add(m); if (carried !== "lantern") held = m;
+  }
+  let turn = NaN, frame = seed % 3, owed = 0;
+  h.pose({ speed: 0 }, 0.016);
+  return {
+    root: h.root,
+    update(dt, at, off) {
+      h.root.position.set(at.x, at.y, at.z);
+      if (Number.isNaN(turn)) turn = at.yaw;
+      turn += Math.atan2(Math.sin(at.yaw - turn), Math.cos(at.yaw - turn)) * Math.min(1, dt * 6);
+      h.root.rotation.y = turn;
+      h.mesh.geometry = off < NEAR ? full : less;
+      h.root.visible = off < GONE; if (held) held.visible = off < FAR;
+      owed += dt;
+      if (off > FAR && ++frame % 3) return;
+      h.pose({ speed: at.speed }, Math.min(owed, 0.1)); owed = 0;
+    },
+    dispose() { h.root.removeFromParent(); less.dispose(); h.mesh.geometry = full; h.dispose(); },
+  };
+}

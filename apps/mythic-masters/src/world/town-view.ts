@@ -6,6 +6,8 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { CEILING, DEEP, FRONT, type Prop, type Room, type Town, type TownKit } from "./towns.ts";
 import type { Extra, Look, Pictogram } from "./town-kits.ts";
+import { folk, type Folk } from "./people.ts";
+import { hash } from "./poi.ts";
 
 const PROP_COLOR: Record<string, number> = {
   counter: 0xd8d0c0, booth: 0x9a2a2a, shelf: 0x6a7a8a, cooler: 0xb8d8e8, till: 0x3a3a3a, desk: 0x6a4a2a, couch: 0x5a6a3a,
@@ -40,7 +42,7 @@ const PICTOGRAMS: Record<Pictogram, () => THREE.Shape[]> = {
 };
 /** A room's sign, `s` metres square, centred on x = 0 with its top at y = `top`, facing +z: a dark board (`board`)
  *  and, lit on it (`lit`), a neon frame round the room's pictogram. */
-function sign(kind: Pictogram, s: number, top: number): { board: THREE.BufferGeometry; lit: THREE.BufferGeometry } {
+export function sign(kind: Pictogram, s: number, top: number): { board: THREE.BufferGeometry; lit: THREE.BufferGeometry } {
   const frame = hole(rect(-0.94, -0.94, 0.94, 0.94), new THREE.Path([new THREE.Vector2(-0.86, -0.86), new THREE.Vector2(0.86, -0.86), new THREE.Vector2(0.86, 0.86), new THREE.Vector2(-0.86, 0.86)]));
   const lit = mergeGeometries([new THREE.ShapeGeometry(frame), new THREE.ShapeGeometry(PICTOGRAMS[kind](), 12).scale(0.62, 0.62, 1)]) ?? new THREE.ShapeGeometry(frame);
   const half = s / 2, y = top - half;
@@ -90,7 +92,7 @@ const box = (p: Prop) => new THREE.BoxGeometry(p.x1 - p.x0, p.h, p.z1 - p.z0).tr
 
 /** The inside of town `t`, in its own local metres (the front door at the origin, the street toward +z), and the tick
  * that hums its lights. */
-export function buildTown(t: Town): { group: THREE.Group; tick: (time: number) => void; dispose: () => void } {
+export function buildTown(t: Town): { group: THREE.Group; tick: (time: number, dt: number, you: { x: number; z: number }) => void; dispose: () => void } {
   const group = new THREE.Group(), lamps: THREE.PointLight[] = [], k = t.kit;
   group.add(new THREE.HemisphereLight(0xfff4e0, 0x2a2420, 0.6));
   k.rooms.forEach((r, i) => {
@@ -139,24 +141,18 @@ export function buildTown(t: Town): { group: THREE.Group; tick: (time: number) =
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
   for (let i = 0; i < papers.count; i++) papers.setMatrixAt(i, m4.compose(new THREE.Vector3(B.x - 0.8 + i * 0.4, 1.6 + ((i * 37) % 5 - 2) * 0.1, B.z + 0.1), q.setFromEuler(e.set(0, 0, ((i * 53) % 7 - 3) * 0.05)), new THREE.Vector3(1, 1, 1)));
   group.add(board, papers);
-  // the people: a body and a head, in their work colours
+  // the people, dressed for their work in their coat's colour (people.ts)
+  const folks: { f: Folk; at: { x: number; z: number }; yaw: number }[] = [];
   for (const p of t.people) {
-    const color = k.staff.find((s) => s.id === p.id)?.coat ?? WITNESS, figure = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.26, 0.9, 4, 10), new THREE.MeshStandardMaterial({ color, roughness: 0.8 }));
-    body.position.y = 0.75;
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 10), new THREE.MeshStandardMaterial({ color: 0xc89a78, roughness: 0.8 }));
-    head.position.y = 1.55;
-    figure.add(body, head);
-    figure.position.set(p.at.x, 0, p.at.z);
-    for (const o of [body, head]) o.castShadow = true;
-    group.add(figure);
+    const f = folk(p.id === "witness" ? "fisher" : p.id, hash(`${t.id}:${p.id}`) % 997, { coat: k.staff.find((s) => s.id === p.id)?.coat ?? WITNESS });
+    group.add(f.root); folks.push({ f, at: p.at, yaw: 0 });
   }
   const shared = new Set<THREE.Material>(glow.values());
   return {
     group,
     // the strip lights hum: a flicker you only half see
-    tick: (time) => { lamps.forEach((l, i) => { l.intensity = k.rooms[i]!.look.power * (0.96 + 0.04 * Math.sin(time * 40 + i * 7) * Math.sin(time * 3.3 + i)); }); },
-    dispose: () => group.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); const ms = Array.isArray(o.material) ? o.material : [o.material]; for (const m of ms) if (!shared.has(m)) m.dispose(); } }),
+    tick: (time, dt, you) => { for (const p of folks) { const d = Math.hypot(you.x - p.at.x, you.z - p.at.z); p.f.update(dt, { ...p.at, y: 0, yaw: d < 4 ? Math.atan2(you.x - p.at.x, you.z - p.at.z) : p.yaw, speed: 0 }, d); } lamps.forEach((l, i) => { l.intensity = k.rooms[i]!.look.power * (0.96 + 0.04 * Math.sin(time * 40 + i * 7) * Math.sin(time * 3.3 + i)); }); },
+    dispose: () => { for (const p of folks) p.f.dispose(); group.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); const ms = Array.isArray(o.material) ? o.material : [o.material]; for (const m of ms) if (!shared.has(m)) m.dispose(); } }); },
   };
 }
 
