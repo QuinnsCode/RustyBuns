@@ -55,7 +55,7 @@ export const TONES: Record<SectorId, string> = { learn: shade(mainOf(FRESH_SCHEM
  *  and `canNow` how its "You can now" line ends. Words are Simplified Technical English at high-school level. */
 export interface Lesson { id: string; name: string; does: string; href: string; on: PathId; signIn: boolean; minutes: number; learn: readonly string[]; canNow: string }
 /** Learn's lessons as one course, in the order a class takes them, from zero: a guitar into an amp first, then what that
- *  teaches (the signal, gain, a safe volume), the PA, then the tools. Grouped under where each is done. The eight at the
+ *  teaches (the signal, gain, a safe volume), the PA, then the tools. Grouped under where each is done. Those at the
  *  gear wall are src/studio/lessons.ts's: the four on the guitar rig run in the gear room (`/studio.html?lesson=`, signed
  *  out), as are the last ones past the basics; those that bring a kit are in the studio room (`/jam.html?lesson=`); the five on the tools each run on that tool's
  *  own page, signed out. The teacher's page (`/course.html`, src/course-page.ts) prints this list. */
