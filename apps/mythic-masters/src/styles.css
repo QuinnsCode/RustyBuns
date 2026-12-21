@@ -137,6 +137,8 @@ button.go { background: var(--hot); color: #1b1408; border-color: transparent; f
 @media (max-width: 600px) { .titan-eye { bottom: auto; top: calc(200px + env(safe-area-inset-top)); } }
 .world-hud .toast { position: absolute; z-index: 1; left: 50%; top: 30%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; width: max-content; max-width: calc(100% - 32px); }
 /* down in a lair's dungeon the line stands clear of the doorway ahead */
+.world-hud.delving :is(.goal, .map) { display: none; } /* the trail and the map have nothing to say down here */
+@media (min-width: 701px) and (max-width: 1360px) { .world-hud.delving .toast { left: auto; right: 72px; transform: none; max-width: min(440px, calc(100% - 480px)); } }
 .world-hud.delving .toast { top: 16px; max-width: min(440px, calc(100vw - 24px)); }
 @media (max-width: 900px) { .world-hud.delving .toast { top: 162px; } }
 /* Over the mist of the closed piece you face: its name, and what opens the road. */

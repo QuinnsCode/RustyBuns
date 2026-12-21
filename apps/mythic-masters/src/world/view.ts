@@ -1383,11 +1383,17 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     s.you.update(s.at.x, s.at.y, s.at.z, s.facing);
     s.room.tick(clock, dt);
     const here = caveToWorld(c, s.at);
-    underCam(here.x, s.y + s.at.y, here.z, dt);
+    underCam(here.x, s.y + s.at.y, here.z, dt, s.room.group);
   }
-  /** The camera underground: close behind you at (x, y, z), under the rock. */
-  function underCam(x: number, y: number, z: number, dt: number) {
-    const back = Math.min(eye?.back ?? 4.6, 3.4);
+  /** The camera underground: close behind you at (x, y, z), under the rock, and closer still when a beam or a wall of
+   *  `room` would stand between you and it. */
+  const sightline = new THREE.Raycaster(), sightTo = new THREE.Vector3();
+  function underCam(x: number, y: number, z: number, dt: number, room: THREE.Object3D) {
+    const full = Math.min(eye?.back ?? 4.6, 3.4), up = eye?.up ?? 2.4;
+    sightline.ray.origin.set(x, y + 1.5, z);
+    sightTo.set(-Math.sin(yaw) * full, up - 1.5, Math.cos(yaw) * full); sightline.far = sightTo.length(); sightline.near = 0.35; sightline.ray.direction.copy(sightTo).normalize(); sightline.camera = camera;
+    const wall = sightline.intersectObject(room, true).find((h) => h.object instanceof THREE.Mesh && h.object.visible && !(Array.isArray(h.object.material) ? h.object.material[0] : h.object.material)?.transparent);
+    const back = wall ? Math.max(1.2, full * (wall.distance / sightline.far) - 0.35) : full;
     follow.lerp(new THREE.Vector3(x - Math.sin(yaw) * back, y + (eye?.up ?? 2.4), z + Math.cos(yaw) * back), snap ? 1 : clamp(dt * 6, 0, 1)); snap = false;
     camera.position.copy(follow);
     camera.lookAt(followLook.set(x, y + (eye?.look ?? 1.3), z));
@@ -1455,7 +1461,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     const y = s.room.stand(run.at), here = caveToWorld(s, run.at);
     s.you.update(run.at.x, y, run.at.z, s.facing);
     s.room.tick(clock, dt, run, beasts);
-    underCam(here.x, s.y + y, here.z, dt);
+    underCam(here.x, s.y + y, here.z, dt, s.room.group);
   }
   /** How long a dungeon's line stays up: long enough to read it. */
   const lockReadMs = (line: string) => clamp(line.length * 60, 3500, 12_000);
