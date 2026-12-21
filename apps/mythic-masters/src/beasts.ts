@@ -311,6 +311,9 @@ export function reloadBeast(id: string): Promise<Beast | null> {
  * bright at the head. `top` is the model's height, shared by every material of one beast.
  */
 const SHADE_KEY = "beast-shade-v2";
+/** A spot on a model whose normals cancel out has none to normalize: a NaN pixel, which the bloom spreads into a black block
+ * over most of the screen. There it faces the camera instead. (`!( x > y )` is also true of a NaN.) */
+const WHOLE_NORMAL = "if ( !( dot( normal, normal ) > 0.5 ) ) normal = normalize( vViewPosition );";
 function stylize(m: THREE.MeshStandardMaterial, top: { value: number }, name: string, fx: FieldLook | null = null, amt: { value: number } = { value: 1 }, surface: Surface = "hide", loose: LooseLag["uniforms"] | null = null, card = false) {
   // a hide baked into a map (beast.py `hide`) already draws its grain; the shader's own on top washed it out
   // a card is too thin and flat for the grain: its bump tore along the edges and its tips lightened toward white (#5199)
@@ -357,6 +360,9 @@ function stylize(m: THREE.MeshStandardMaterial, top: { value: number }, name: st
         }
         ${fx?.frag ?? ""}
         ${card ? CARD_LIGHT : ""}`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace("#include <normal_fragment_begin>", `#include <normal_fragment_begin>\n${WHOLE_NORMAL}\nnonPerturbedNormal = normal;`)
+      .replace("#include <clearcoat_normal_fragment_begin>", `${WHOLE_NORMAL}\n#include <clearcoat_normal_fragment_begin>`);
     if (hd) sh.fragmentShader = hd.pars + sh.fragmentShader.replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n" + hd.frag);
     if (card) sh.fragmentShader = CARD_FRAG_PARS + sh.fragmentShader.replace("#include <color_fragment>", "#include <color_fragment>\n" + CARD_COLOR).replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\n" + CARD_FACE);
     if (fx) sh.fragmentShader = "varying vec3 vFxPos;\nuniform float uFxTime;\nuniform float uFxAmt;\n" + fx.helpers + sh.fragmentShader;
@@ -1090,10 +1096,10 @@ export class Puppet {
     const coil = 1 - (pose?.k ?? 0); // gone as the blow goes out
     this.planted += ((stance === "armour" ? coil : 0) - this.planted) * Math.min(1, dt * 14);
     this.bared += ((stance === "open" && f.act?.move.delivery.shape !== "touch" ? coil : 0) - this.bared) * Math.min(1, dt * 14);
-    dip += this.planted * 0.08; pitch -= this.planted * 0.06;
-    pitch += this.bared * 0.2; dip -= this.bared * 0.03; roll += Math.sin(tick * 1.7) * 0.025 * this.bared;
+    dip += this.planted * 0.15; pitch -= this.planted * 0.13;
+    pitch += this.bared * 0.36; dip -= this.bared * 0.03; roll += Math.sin(tick * 1.7) * 0.05 * this.bared;
     // overbalanced by a perfect dodge or thrown back by a perfect guard: it reels, sagging, until it has its feet again
-    if (f.open > 0) { const k = Math.min(1, f.open / 12); dip += 0.07 * k; pitch -= 0.16 * k; roll += Math.sin(tick * 0.45) * 0.14 * k; }
+    if (f.open > 0) { const k = Math.min(1, f.open / 12); dip += 0.13 * k; pitch -= 0.28 * k; roll += Math.sin(tick * 0.45) * 0.26 * k; }
     if (f.state === "dash") { pitch -= 0.22; dip += 0.05; }
     // the ledge: hanging, the body stands up nose-high under the lip and sways; leaving, it comes up from where it
     // hung (the sim has already put it on the ring), a climb leaning over the lip, a roll tumbling in, a swing-up rearing
