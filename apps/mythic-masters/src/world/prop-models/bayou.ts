@@ -79,17 +79,20 @@ function pirogue(k: Kit, hex: number) {
 /** A pirogue up on sawhorses, being tarred, and a stack of crab traps with their floats. */
 export function pirogueRack(k: Kit) {
   k.apron(3, P.mud, 0.08, 1.1);
-  for (const x of [-1, 1.05]) { for (const e of [1, -1]) for (const s of [1, -1]) k.beam([x + e * 0.28, 0, s * 0.62], [x, 0.86, s * 0.34], 0.1, P.oak); k.beam([x, 0.88, -0.62], [x, 0.88, 0.62], 0.13, P.oak); }
-  k.at(0, 0.96, 0, {}, () => pirogue(k, P.green));
+  // The boat comes first: long, low on two chocks, and tipped so you see into her.
+  for (const x of [-1.25, 1.3]) { for (const s of [1, -1]) k.beam([x, 0, s * 0.62], [x, 0.5, s * 0.5], 0.18, P.oak); k.beam([x, 0.46, -0.85], [x, 0.46, 0.85], 0.2, P.oak); }
+  k.at(0, 0.62, 0.35, { rx: 0.36, s: 1.42 }, () => pirogue(k, 0x4f8a4a));
   const trap = (x: number, y: number, z: number, ry: number) => k.at(x, y, z, { ry }, () => {
+    for (const q of k.d < 2 ? [0.12, 0.31, 0.5] : []) for (const s of [1, -1]) k.beam([s * 0.43, q, -0.4], [s * 0.43, q, 0.4], 0.022, P.tin); // wire, both ways
+    k.mid(() => { for (const s of [1, -1]) { k.at(0, 0.31, s * 0.41, { rx: s * Math.PI / 2 }, () => k.lathe([[0.23, 0], [0.25, 0.02], [0.23, 0.04]], 0, 0, 0, P.oak, { seg: 12 })); for (let i = 0; i < 8; i++) { const a = i * 0.785; k.beam([Math.cos(a) * 0.23, 0.31 + Math.sin(a) * 0.23, s * 0.42], [Math.cos(a) * 0.09, 0.31 + Math.sin(a) * 0.09, s * 0.1], 0.018, P.tin); } } }); // the funnel a crab walks in by
     for (const q of [0, 0.62]) for (const s of [1, -1]) { k.beam([-0.42, q, s * 0.4], [0.42, q, s * 0.4], 0.055, P.oak); k.beam([s * 0.42, q, -0.4], [s * 0.42, q, 0.4], 0.055, P.oak); }
     for (const a of [1, -1]) for (const s of [1, -1]) k.beam([a * 0.42, 0, s * 0.4], [a * 0.42, 0.62, s * 0.4], 0.055, P.oak);
     k.mid(() => { const n = k.d === 0 ? 6 : 3; for (let i = 1; i < n; i++) { const u = -0.42 + (0.84 * i) / n; for (const s of [1, -1]) { k.beam([u, 0, s * 0.4], [u, 0.62, s * 0.4], 0.02, P.tin); k.beam([s * 0.42, 0, u * 0.95], [s * 0.42, 0.62, u * 0.95], 0.02, P.tin); } k.beam([u, 0.62, -0.4], [u, 0.62, 0.4], 0.02, P.tin); } });
   });
-  trap(-1.9, 0.05, -1.35, 0.1); trap(-0.95, 0.05, -1.45, -0.08); trap(-1.4, 0.72, -1.4, 0.2);
-  for (const [x, z, c] of [[-0.2, -1.9, P.red], [0.15, -1.6, P.white], [-1.25, -1.35, P.yellow]] as const) k.ball(0.15, 0.2, 0.15, x, c === P.yellow ? 1.5 : 0.17, z, c, { seg: 9, rx: c === P.yellow ? 0 : 1.3 });
+  for (const [x, y, z, ry] of [[-2.55, 0.05, 1.7, 0.25], [-1.55, 0.05, 1.95, -0.12], [-2.05, 0.77, 1.8, 0.1]] as const) k.at(x, y, z, { ry, s: 1.12 }, () => trap(0, 0, 0, 0));
+  for (const [x, z, c] of [[0.25, 2.1, P.red], [0.6, 1.8, P.white], [-2.05, 1.8, P.yellow]] as const) k.ball(0.17, 0.23, 0.17, x, c === P.yellow ? 1.63 : 0.18, z, c, { seg: 9, rx: c === P.yellow ? 0 : 1.3 });
   k.mid(() => {
-    k.tube([[-0.2, 0.1, -1.9], [0.5, 0.09, -1.85], [0.8, 0.09, -1.4], [0.3, 0.09, -1.2], [0.1, 0.09, -1.6]], 0.025, P.rope, { seg: 5 });
+    k.tube([[-0.2, 0.1, 1.95], [0.4, 0.09, 2.3], [1, 0.09, 2.1], [0.9, 0.09, 1.7], [0.5, 0.09, 1.9]], 0.025, P.rope, { seg: 5 });
     // The tar pot over its coals, and a brush.
     k.at(1.95, 0, 1.5, {}, () => { k.lit(() => k.ball(0.26, 0.08, 0.26, 0, 0.1, 0, P.ember, { seg: 8 })); for (let i = 0; i < 6; i++) { const a = i * 1.047; k.rock(0.15, Math.cos(a) * 0.36, 0.08, Math.sin(a) * 0.36, P.slab); } k.lathe([[0.14, 0], [0.27, 0.1], [0.29, 0.28], [0.24, 0.4], [0.27, 0.44], [0.2, 0.44], [0.2, 0.38], [0, 0.38]], 0, 0.2, 0, P.tar, { seg: 13 }); k.log([0.05, 0.5, 0], [0.4, 1.15, 0.1], 0.025, P.sawn, { seg: 5 }); });
     barrel(k, 2.2, 0, -0.9, 0.36);
@@ -130,20 +133,21 @@ export function spoonbill(k: Kit) { wader(k, { body: 0xf0a6ad, wing: 0xe8808f, t
 
 /** A young alligator, all grin. It turns to look at you, and opens its mouth when you are close enough to count teeth. */
 export function gator(k: Kit) {
-  const b = 0x55633a, y = 0xc9b257;
-  k.tube([[0.35, 0.2, 0], [0.1, 0.21, 0], [-0.25, 0.2, 0], [-0.55, 0.15, 0.02], [-0.9, 0.1, 0.1], [-1.25, 0.06, 0.02], [-1.5, 0.05, -0.12]], [0.13, 0.18, 0.17, 0.115, 0.07, 0.035, 0.006], b, { seg: 11, steps: 24 });
-  k.ball(0.42, 0.09, 0.145, -0.05, 0.12, 0, P.cream);
-  const n = k.d === 0 ? 13 : 7; // back scutes in two rows, one on the tail
-  for (let i = 0; i < n; i++) { const u = i / (n - 1), x = 0.24 - u * 1.36, h = 0.36 - u * 0.24; for (const s of u > 0.6 ? [0] : [1, -1]) k.at(x, h, s * 0.055 + (u > 0.6 ? 0.09 * Math.sin(u * 5) : 0), {}, () => k.cyl(0.042, 0.004, 0.075, 0, 0, 0, u % 0.3 < 0.15 ? 0x465430 : 0x68763f, { seg: 5, rz: 0.4 })); }
-  k.mid(() => { for (let i = 0; i < 5; i++) k.at(-0.62 - i * 0.15, 0.13 - i * 0.014, 0.05, {}, () => k.lathe([[0.095 - i * 0.016, -0.02], [0.105 - i * 0.017, 0], [0.095 - i * 0.016, 0.02]], 0, 0, 0, y, { seg: 10, rz: Math.PI / 2 })); });
+  const b = 0x4b5a33, y = 0xd9bd4e;
+  const hide = (x: number, Y: number, z: number) => (Y < 0.115 - Math.max(0, -x - 0.45) * 0.08 && x > -0.7 ? P.cream : Math.sin(x * 21 + 0.6) > 0.72 && Math.abs(z) > 0.03 && x < 0.3 ? y : Math.sin(x * 60) * Math.sin(z * 55) > 0.75 ? 0x3b4828 : b);
+  k.flesh([{ a: [0.4, 0.21, 0], b: [0.15, 0.21, 0], r: 0.125, r1: 0.165, sy: 0.85 }, { a: [0.15, 0.21, 0], b: [-0.3, 0.2, 0], r: 0.17, r1: 0.155, sy: 0.85, sz: 1.12 }, { a: [-0.3, 0.2, 0], b: [-0.62, 0.155, 0.02], r: 0.145, r1: 0.105 }], hide, 0.026, 0.03);
+  k.limb("tail", [-0.55, 0.16, 0.02], 0, () => k.tube([[-0.5, 0.17, 0.01], [-0.7, 0.14, 0.05], [-0.95, 0.1, 0.1], [-1.25, 0.065, 0.02], [-1.52, 0.05, -0.12]], [0.125, 0.095, 0.066, 0.036, 0.005], hide, { seg: 12, steps: 34 }));
+  // Raised scutes in rows down the back, drawing together into the tail's saw.
+  const n = k.d === 0 ? 11 : 6; for (let i = 0; i < n; i++) { const x = 0.3 - (i / (n - 1)) * 0.82, h = 0.335 - Math.max(0, -x - 0.05) * 0.19; for (const z of k.d === 2 ? [0.05, -0.05] : [0.115, 0.042, -0.042, -0.115]) k.at(x, h - Math.abs(z) * 0.26, z, { rx: z * 2.2 }, () => k.cyl(0.046, 0.006, 0.065, 0, 0, 0, i % 2 ? 0x38452a : 0x5c6c3c, { seg: 5, rz: 0.45 })); }
+  const m = k.d === 0 ? 13 : 7; k.limb("tail", [-0.55, 0.16, 0.02], 0, () => { for (let i = 0; i < m; i++) { const u = i / m, x = -0.58 - u * 0.86, z = 0.03 + 0.08 * Math.sin(u * 3.6) - Math.max(0, u - 0.7) * 0.42; k.at(x, 0.245 - u * 0.185, z, {}, () => k.cyl(0.045 - u * 0.022, 0.004, 0.09 - u * 0.045, 0, 0, 0, 0x38452a, { seg: 4, rz: 0.5 })); } });
   // The lower jaw stays; the upper lifts.
-  k.ball(0.27, 0.035, 0.1, 0.62, 0.155, 0, y); k.ball(0.22, 0.02, 0.07, 0.62, 0.183, 0, 0xc9685c);
+  k.flesh([{ a: [0.42, 0.165, 0], b: [0.88, 0.16, 0], r: 0.1, r1: 0.075, sy: 0.42, sz: 1.15 }], y, 0.026, 0.015); k.ball(0.24, 0.02, 0.075, 0.64, 0.188, 0, 0xc9685c);
   k.limb("jaw", [0.4, 0.2, 0], 0, () => {
-    k.ball(0.17, 0.085, 0.13, 0.45, 0.245, 0, b); k.ball(0.27, 0.045, 0.1, 0.64, 0.225, 0, b); k.ball(0.06, 0.035, 0.07, 0.86, 0.245, 0, b);
-    for (const s of [1, -1]) { k.ball(0.05, 0.05, 0.04, 0.47, 0.325, s * 0.072, b, { seg: 8 }); k.ball(0.012, 0.01, 0.012, 0.89, 0.28, s * 0.03, P.tar, { seg: 5 }); }
-    k.eyes(0.034, 0.49, 0.337, 0.082, 0xe2b32e);
-    k.mid(() => { for (let i = 0; i < 6; i++) for (const s of [1, -1]) k.cyl(0.003, 0.014, 0.05, 0.5 + i * 0.065, 0.155, s * (0.085 - i * 0.005), P.white, { seg: 4 }); });
+    k.flesh([{ a: [0.4, 0.245, 0], b: [0.52, 0.25, 0], r: 0.11, r1: 0.095, sy: 0.8, sz: 1.15 }, { a: [0.52, 0.235, 0], b: [0.88, 0.226, 0], r: 0.095, r1: 0.085, sy: 0.5, sz: 1.12 }, { a: [0.9, 0.25, 0], r: 0.05, sy: 0.8, sz: 1.4 }, { a: [0.49, 0.31, 0.07], r: 0.045 }, { a: [0.49, 0.31, -0.07], r: 0.045 }], (x, Y, z) => (Math.abs(x - 0.7) < 0.022 && Math.abs(z) > 0.03 ? y : Math.sin(x * 60) * Math.sin(z * 60) > 0.75 ? 0x3b4828 : b), 0.021, 0.018);
+    for (const s of [1, -1]) k.ball(0.013, 0.01, 0.013, 0.925, 0.287, s * 0.034, P.tar, { seg: 5 });
+    k.eyes(0.034, 0.515, 0.325, 0.082, 0xe2b32e);
+    k.mid(() => { for (let i = 0; i < 7; i++) for (const s of [1, -1]) k.cyl(0.003, 0.016, 0.055, 0.54 + i * 0.056, 0.155, s * (0.1 - i * 0.003), P.white, { seg: 4 }); });
   });
-  k.mid(() => { for (let i = 0; i < 5; i++) for (const s of [1, -1]) k.cyl(0.013, 0.003, 0.045, 0.54 + i * 0.065, 0.17, s * (0.078 - i * 0.005), P.white, { seg: 4 }); });
-  for (const s of [1, -1]) for (const [x, o] of [[0.24, s > 0 ? 0.5 : 0], [-0.3, s > 0 ? 0 : 0.5]] as const) k.limb("leg", [x, 0.17, s * 0.13], o, () => { k.tube([[x, 0.17, s * 0.12], [x - 0.05, 0.16, s * 0.27], [x + 0.03, 0.03, s * 0.31]], [0.07, 0.05, 0.042], b, { seg: 7 }); for (const a of [-0.5, 0, 0.5]) k.tube([[x + 0.03, 0.025, s * 0.31], [x + 0.03 + Math.cos(a) * 0.11, 0.012, s * 0.31 + Math.sin(a) * 0.1]], [0.026, 0.007], b, { seg: 4, steps: 1 }); });
+  k.mid(() => { for (let i = 0; i < 6; i++) for (const s of [1, -1]) k.cyl(0.014, 0.003, 0.05, 0.57 + i * 0.056, 0.17, s * (0.094 - i * 0.003), P.white, { seg: 4 }); });
+  for (const s of [1, -1]) for (const [x, o] of [[0.24, s > 0 ? 0.5 : 0], [-0.32, s > 0 ? 0 : 0.5]] as const) k.limb("leg", [x, 0.17, s * 0.13], o, () => { k.tube([[x, 0.18, s * 0.1], [x - 0.05, 0.17, s * 0.27], [x + 0.03, 0.04, s * 0.31]], [0.1, 0.074, 0.056], b, { seg: 9, steps: 8 }); for (const a of [-0.6, 0, 0.6]) k.tube([[x + 0.03, 0.035, s * 0.31], [x + 0.03 + Math.cos(a) * 0.13, 0.014, s * 0.31 + Math.sin(a) * 0.11]], [0.034, 0.008], b, { seg: 5, steps: 1 }); });
 }

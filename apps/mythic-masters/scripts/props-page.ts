@@ -23,7 +23,8 @@ for (const k of list) {
     g.setAttribute("pose", new THREE.InstancedBufferAttribute(new Float32Array(fly ? [0.6, 0, 1, 0] : [0.9, ask.get("pose") === "run" ? 1 : 0, 0, ask.get("pose") === "tuck" ? 1 : 0]), 4)); m = im;
   } else m = new THREE.Mesh(g, still);
   m.rotation.y = (alive ? -0.65 : 0.5) + turn; scene.add(m);
-  g.computeBoundingBox(); const b = g.boundingBox!, w = Math.max(b.max.x - b.min.x, b.max.z - b.min.z), h = b.max.y, R = Math.max(h * 1.15, w * 0.78) / 2 / Math.tan((16 * Math.PI) / 180);
+  g.computeBoundingBox(); const b = g.boundingBox!, w = Math.max(b.max.x - b.min.x, b.max.z - b.min.z), h = b.max.y, mid = b.getCenter(new THREE.Vector3()).setY(0).applyAxisAngle(new THREE.Vector3(0, 1, 0), m.rotation.y), R = Math.max(h * 1.15, w * 0.78) / 2 / Math.tan((16 * Math.PI) / 180);
+  m.position.sub(mid);
   cam.position.set(0, h * 0.5 + R * (alive ? 0.24 : 0.2), R); cam.lookAt(0, h * 0.47, 0);
   r.render(scene, cam);
   const c = document.createElement("canvas"); c.width = r.domElement.width; c.height = r.domElement.height; c.getContext("2d")!.drawImage(r.domElement, 0, 0);

@@ -11,7 +11,7 @@ test("each region has its own six, and all six stand on its ground, off the path
     const mine = KINDS.filter((k) => k.n === n), out = propsOf(n);
     expect(mine.map((k) => k.class).sort()).toEqual(["alive", "alive", "big", "big", "walk", "walk"]);
     for (const k of mine) expect({ kind: k.id, stands: out.some((p) => p.kind === k) }).toEqual({ kind: k.id, stands: true });
-    const path = TRAILS.find((t) => t.n === n)!.pts;
+    const path = TRAILS.get(n)!.pts;
     for (const p of out) {
       const d = Math.min(...path.map((q) => Math.hypot(q.x - p.x, q.z - p.z)));
       expect({ id: p.id, clear: d > (p.kind.class === "alive" ? 2 : 4) }).toEqual({ id: p.id, clear: true });

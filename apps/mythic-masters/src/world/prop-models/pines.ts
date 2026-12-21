@@ -1,6 +1,8 @@
 // Region 1, the Pine Barrens: a fire tower, a bog-iron furnace, a charcoal pit, a cranberry cart, a heron and a box turtle.
+import { BufferGeometry, Float32BufferAttribute, SphereGeometry } from "three";
+import { clamp01 } from "@rustybuns/util";
 import { P } from "./paint.ts";
-import type { Kit } from "./kit.ts";
+import type { Kit, V3 } from "./kit.ts";
 
 /** A timber fire lookout, 27 m to its flag: splayed legs, a zigzag of stairs, a glazed cab you can see lit at night. */
 export function fireTower(k: Kit) {
@@ -65,25 +67,37 @@ export function ironFurnace(k: Kit) {
 
 /** A charcoal pit burning: billets stacked on end under turf, smoke holes, the collier's ladder, rake and barrel. */
 export function charcoalKiln(k: Kit) {
-  k.apron(3.7, P.coal, 0.1);
-  k.top = [P.moss, 0.35];
-  k.lathe([[3, 0], [2.95, 0.7], [2.6, 1.6], [1.9, 2.5], [0.95, 3.05], [0.5, 3.12], [0.42, 2.7]], 0, 0.05, 0, P.needles, { seg: 22 });
-  // The open side, where the billets show.
-  const n = k.d === 0 ? 13 : k.d === 1 ? 8 : 4;
-  for (let row = 0; row < 2; row++) for (let i = 0; i < n; i++) {
-    const a = 0.5 + ((i + row * 0.5) / n) * 1.9, r = 3.12 - row * 0.5, y = row * 1.25;
-    k.log([Math.cos(a) * r, y, Math.sin(a) * r], [Math.cos(a) * (r - 0.42), y + 1.32, Math.sin(a) * (r - 0.42)], 0.17, i % 4 ? P.bark : P.dark, { end: P.sawn, seg: 7 });
+  k.apron(3.9, P.coal, 0.1);
+  k.top = [P.moss, 0.3];
+  // The wood itself, a cone of billets leaned in to the chimney; turf covers all but the side still open.
+  const n = k.d === 0 ? 34 : k.d === 1 ? 20 : 11, open = (a: number) => a > 0.35 && a < 2.55;
+  k.lathe([[2.55, 0], [2.3, 0.9], [1.2, 2.7], [0.5, 3.5]], 0, 0, 0, P.tar, { seg: 14 });
+  for (const [r0, r1, y0, y1, th] of [[2.95, 1.75, 0, 2.15, 0.2], [1.95, 0.62, 1.75, 3.75, 0.17]] as const) for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + y0; if (!open(a % (Math.PI * 2))) continue;
+    const q = a + k.roll(-0.03, 0.03), up = k.roll(-0.06, 0.16);
+    k.log([Math.cos(q) * r0, y0, Math.sin(q) * r0], [Math.cos(q) * r1, y1 + up, Math.sin(q) * r1], th * k.roll(0.85, 1.1), [P.bark, 0x80604a, P.dark][i % 3]!, { r1: th * 0.8, end: P.sawn, seg: 8 });
   }
-  // Turf slabs laid like shingles.
-  k.fine(() => { for (let i = 0; i < 34; i++) { const a = 2.6 + k.roll(0, 3.9), u = k.roll(0.1, 0.8), r = 3.02 - u * u * 1.7; k.at(Math.cos(a) * r, 0.1 + u * 2.6, Math.sin(a) * r, { ry: -a + Math.PI / 2 }, () => k.box(k.roll(0.5, 0.9), 0.4, 0.12, 0, 0, 0, i % 3 ? P.earth : P.green, { rx: -0.35 - u * 0.7, b: 0.04 })); } });
-  for (const a of [0.2, 1.1, 2.1, 3.4, 5]) k.lit(() => k.ball(0.12, 0.12, 0.12, Math.cos(a) * 2.86, 0.8, Math.sin(a) * 2.86, P.ember, { seg: 6 }), 1);
-  k.lit(() => k.ball(0.42, 0.2, 0.42, 0, 3.02, 0, P.ember, { seg: 9 }), 1);
+  // The turf coat: thick, ragged at its edge, scorched round the vents.
+  const m = k.d === 0 ? 40 : k.d === 1 ? 22 : 12, rows = [[3.25, -0.1], [3.2, 0.5], [2.75, 1.4], [2.05, 2.45], [1.25, 3.35], [0.72, 3.8]] as const, pos: number[] = [];
+  const skin = (i: number, j: number, inner: number) => { const u = i / m, rag = (i === 0 ? 1 : i === m ? -1 : 0) * 0.13 * Math.sin(j * 2.7 + 1), a = 2.5 + u * 4.15 + rag, [r, y] = rows[j]!, R = r * (1 + 0.025 * Math.sin(a * 9 + j * 2)) - inner; return [Math.cos(a) * R, y - inner * 0.3, Math.sin(a) * R] as V3; };
+  const quad = (a: V3, b: V3, c: V3, d: V3) => pos.push(...a, ...b, ...c, ...a, ...c, ...d);
+  for (let j = 0; j + 1 < rows.length; j++) { for (let i = 0; i < m; i++) quad(skin(i, j, 0), skin(i, j + 1, 0), skin(i + 1, j + 1, 0), skin(i + 1, j, 0)); quad(skin(0, j, 0.34), skin(0, j + 1, 0.34), skin(0, j + 1, 0), skin(0, j, 0)); quad(skin(m, j, 0), skin(m, j + 1, 0), skin(m, j + 1, 0.34), skin(m, j, 0.34)); }
+  for (let i = 0; i < m; i++) quad(skin(i, 5, 0), skin(i, 5, 0.3), skin(i + 1, 5, 0.3), skin(i + 1, 5, 0));
+  const turf = new BufferGeometry(); turf.setAttribute("position", new Float32BufferAttribute(pos, 3)); turf.computeVertexNormals();
+  const vents = [2.95, 3.9, 4.9, 5.9];
+  k.add(turf, (x, y, z) => { const a = (Math.atan2(z, x) + Math.PI * 2) % (Math.PI * 2), burn = Math.min(...vents.map((v) => Math.hypot((a - v) * 2.9, (y - 0.9) * 0.6 - 0.12))); return y > 3.2 || burn < 0.42 ? 0x2b2622 : burn < 0.62 ? 0x4d3b2c : Math.sin(a * 13 + y * 5) > 0.5 ? P.green : P.needles; }, 0.03);
+  k.mid(() => { for (let i = 0; i < (k.d ? 14 : 34); i++) { const a = 2.75 + k.roll(0, 3.75), u = k.roll(0.12, 0.72), r = 3.22 - u * u * 1.6 - u * 0.55; k.at(Math.cos(a) * r, 0.1 + u * 3, Math.sin(a) * r, { ry: -a + Math.PI / 2 }, () => k.box(k.roll(0.5, 0.9), 0.42, 0.16, 0, 0, 0, i % 3 ? P.earth : P.green, { rx: -0.35 - u * 0.5, b: 0.05 })); } });
+  // It burns: coals in the vents and between the billets, a glowing throat, smoke rolling off the top.
+  for (const a of vents) k.lit(() => k.ball(0.17, 0.15, 0.17, Math.cos(a) * 3.05, 0.85, Math.sin(a) * 3.05, P.ember, { seg: 7 }), 1);
+  for (const a of [0.8, 1.4, 2]) k.lit(() => k.ball(0.2, 0.3, 0.2, Math.cos(a) * 2.5, 0.5, Math.sin(a) * 2.5, P.ember, { seg: 6 }), 1);
+  k.lit(() => k.ball(0.62, 0.16, 0.62, 0, 3.72, 0, P.ember, { seg: 10 }), 1);
+  for (const [x, y, z, r] of [[0.1, 4.15, 0, 0.4], [0.4, 4.7, 0.12, 0.52], [0.95, 5.3, 0.1, 0.62], [1.6, 5.85, -0.1, 0.45]] as const) k.ball(r, r * 0.8, r * 0.9, x, y, z, 0xb9b4ac, { seg: 9 });
   k.mid(() => {
-    for (const s of [0.28, -0.28]) k.log([-3.6, 0, s], [-1.1, 3.4, s], 0.07, P.oak, { seg: 6 });
-    for (let i = 0; i < 7; i++) k.log([-3.35 + i * 0.35, 0.35 + i * 0.475, -0.34], [-3.35 + i * 0.35, 0.35 + i * 0.475, 0.34], 0.05, P.plank, { seg: 5 });
-    barrel(k, 2.6, 0, -2.7, 0.5); k.log([3.4, 0, -1.5], [2.5, 2.1, -1.75], 0.05, P.oak, { seg: 5 });
-    for (let i = 0; i < 5; i++) k.box(0.05, 0.24, 0.05, 2.4 + i * 0.09, 2.2, -1.9 + i * 0.08, P.iron, { b: 0 });
-    for (let i = 0; i < 6; i++) k.log([-0.9 + i * 0.3 - (i > 3 ? 1.1 : 0), i > 3 ? 0.55 : 0.2, -3.9], [-0.9 + i * 0.3 - (i > 3 ? 1.1 : 0), i > 3 ? 0.55 : 0.2, -2.9], 0.16, P.bark, { end: P.sawn, seg: 8 });
+    for (const s of [0.28, -0.28]) k.log([-3.9, 0, s], [-1.3, 3.4, s], 0.07, P.oak, { seg: 6 });
+    for (let i = 0; i < 7; i++) k.log([-3.65 + i * 0.36, 0.35 + i * 0.475, -0.34], [-3.65 + i * 0.36, 0.35 + i * 0.475, 0.34], 0.05, P.plank, { seg: 5 });
+    barrel(k, 2.8, 0, -2.7, 0.5); k.log([3.5, 0, -1.5], [2.65, 2.1, -1.75], 0.05, P.oak, { seg: 5 });
+    for (let i = 0; i < 5; i++) k.box(0.05, 0.24, 0.05, 2.55 + i * 0.09, 2.2, -1.9 + i * 0.08, P.iron, { b: 0 });
+    for (let i = 0; i < 6; i++) k.log([-0.9 + i * 0.3 - (i > 3 ? 1.1 : 0), i > 3 ? 0.55 : 0.2, -4], [-0.9 + i * 0.3 - (i > 3 ? 1.1 : 0), i > 3 ? 0.55 : 0.2, -3.1], 0.16, P.bark, { end: P.sawn, seg: 8 });
   });
 }
 
@@ -150,16 +164,38 @@ export function wader(k: Kit, c: Wader) {
 
 /** An eastern box turtle: a high dome painted in yellow dashes, orange cheeks, and a door it shuts. */
 export function boxTurtle(k: Kit) {
+  const skin = (x: number, y: number, z: number) => (Math.sin(x * 70 + z * 40) + Math.sin(z * 90 - y * 60) > 0.9 ? P.yellow : 0x7a4f28);
+  // Where the shell's plates are centred: five down the back, four a side.
+  const plates: V3[] = [[0.86, 0.5, 0], [0.45, 0.9, 0], [0, 1, 0], [-0.45, 0.9, 0], [-0.86, 0.5, 0]];
+  for (const s of [1, -1]) for (const x of [0.62, 0.22, -0.22, -0.62]) plates.push([x, 0.52, s * (0.85 - Math.abs(x) * 0.35)]);
+  const near = (x: number, y: number, z: number) => { let a = 9, b = 9, best = 0; plates.forEach((p, i) => { const d = Math.hypot(x - p[0], y - p[1], z - p[2]); if (d < a) { b = a; a = d; best = i; } else if (d < b) b = d; }); return { seam: b - a, off: a, p: plates[best]! }; };
   k.at(0, 0, 0, { s: 1.75 }, () => {
-    k.ball(0.27, 0.05, 0.22, 0, 0.1, 0, 0xb98a3a);
-    k.lathe([[0.3, 0], [0.305, 0.03], [0.27, 0.1], [0.19, 0.185], [0.09, 0.225], [0, 0.235]], 0, 0.095, 0, 0x4f3a24, { seg: 18 });
-    const n = k.d === 0 ? 9 : 5;
-    for (let i = 0; i < n; i++) for (const [r, y] of k.d < 2 ? [[0.255, 0.215], [0.13, 0.31]] as const : [[0.24, 0.23]] as const) {
-      const a = (i / n) * Math.PI * 2 + y * 4;
-      for (const o of [-0.35, 0, 0.35]) k.at(Math.cos(a) * r, y, Math.sin(a) * r, { ry: -a }, () => k.ball(0.042, 0.01, 0.011, 0, 0, o * 0.13, P.yellow, { seg: 6, rz: r > 0.2 ? -0.85 : -0.42, ry: -o * 0.9 }));
+    const shell = new SphereGeometry(1, k.seg(56), k.seg(26), 0, Math.PI * 2, 0, Math.PI * 0.52), at = shell.getAttribute("position");
+    const RX = 0.31, RY = 0.245, RZ = 0.26, Y0 = 0.09;
+    for (let i = 0; i < at.count; i++) {
+      const x = at.getX(i), y = at.getY(i), z = at.getZ(i), n = near(x, y, z), rim = y < 0.24, flare = 1 + 0.13 * clamp01((0.24 - y) / 0.24);
+      const up = 1 + (rim ? 0 : 0.055 * clamp01(n.seam / 0.14) + 0.03 * clamp01(1 - n.off / 0.3));
+      at.setXYZ(i, x * RX * up * flare, y * RY * up + Y0, z * RZ * up * flare);
     }
-    k.limb("head", [0.18, 0.13, 0], 0, () => { k.tube([[0.16, 0.12, 0], [0.32, 0.17, 0], [0.38, 0.2, 0]], [0.06, 0.05, 0.05], 0x8a5a2a, { seg: 8 }); k.ball(0.075, 0.062, 0.06, 0.42, 0.21, 0, 0xd07a2c); k.eyes(0.02, 0.445, 0.232, 0.042, 0xc23a22); k.ball(0.03, 0.018, 0.035, 0.485, 0.195, 0, 0x6a4a28, { seg: 6 }); });
-    for (const x of [0.17, -0.17]) for (const s of [1, -1]) k.limb("head", [x * 0.5, 0.13, s * 0.1], 0, () => { k.ball(0.07, 0.045, 0.055, x + Math.sign(x) * 0.05, 0.07, s * 0.21, 0x8a5a2a, { seg: 8 }); k.ball(0.055, 0.03, 0.045, x + Math.sign(x) * 0.09, 0.025, s * 0.24, 0xb0702c, { seg: 7 }); });
-    k.limb("head", [-0.2, 0.12, 0], 0, () => k.tube([[-0.25, 0.1, 0], [-0.38, 0.05, 0]], [0.03, 0.006], 0x8a5a2a, { seg: 5 }));
+    shell.computeVertexNormals();
+    k.add(shell, (X, Y, Z) => {
+      const x = X / RX, y = (Y - Y0) / RY, z = Z / RZ;
+      if (y < 0.24) return Math.sin(Math.atan2(z, x) * 22) > 0.45 ? P.yellow : 0x3b2a1a;
+      const l = Math.hypot(x, y, z) || 1, n = near(x / l, y / l, z / l);
+      if (n.seam < 0.07) return 0x1f1610;
+      const px = n.p[0], pz = n.p[2], ray = Math.sin(Math.atan2(z / l - pz, x / l - px) * 6 + px * 5);
+      return n.off < 0.07 || (ray > 0.35 && n.off < 0.42) ? P.yellow : 0x4a321d;
+    }, 0.02);
+    k.ball(0.29, 0.05, 0.24, 0, 0.095, 0, 0xd2a648);
+    k.limb("head", [0.18, 0.13, 0], 0, () => {
+      k.flesh([{ a: [0.2, 0.12, 0], b: [0.36, 0.2, 0], r: 0.055, r1: 0.05 }, { a: [0.39, 0.225, 0], b: [0.45, 0.215, 0], r: 0.062, r1: 0.045 }, { a: [0.475, 0.2, 0], r: 0.03, sz: 1.2 }], (x, y, z) => (x > 0.47 ? 0x6a4526 : Math.sin(y * 95 + z * z * 300) > 0.35 && x > 0.3 ? P.yellow : 0xc4682a), 0.013, 0.012);
+      k.eyes(0.019, 0.432, 0.24, 0.046, 0xc23a22);
+    });
+    for (const x of [0.19, -0.19]) for (const s of [1, -1]) k.limb("head", [x * 0.5, 0.13, s * 0.1], 0, () => {
+      const o = Math.sign(x) * 0.05;
+      k.flesh([{ a: [x * 0.8, 0.12, s * 0.15], b: [x + o, 0.065, s * 0.235], r: 0.055, r1: 0.05 }, { a: [x + o, 0.065, s * 0.235], b: [x + o * 1.5, 0.03, s * 0.25], r: 0.045, r1: 0.04 }], skin, 0.018, 0.015);
+      k.mid(() => { for (const c of [-0.028, 0, 0.028]) k.tube([[x + o * 1.5 + 0.02, 0.025, s * 0.25 + c], [x + o * 1.5 + 0.075, 0.005, s * 0.255 + c * 1.3]], [0.012, 0.003], 0xe0cfa4, { seg: 4, steps: 1 }); });
+    });
+    k.limb("head", [-0.2, 0.12, 0], 0, () => k.tube([[-0.28, 0.1, 0], [-0.4, 0.04, 0.02]], [0.03, 0.005], 0x7a4f28, { seg: 6 }));
   });
 }

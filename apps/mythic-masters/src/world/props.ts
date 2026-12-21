@@ -37,7 +37,7 @@ const alive = (n: number, id: string, name: string, mind: Mind, tall: number, fl
 /** The forty-eight, six to a region, in prop-models/index.ts's order. */
 export const KINDS: readonly PropKind[] = [
   big(1, "fire-tower", "Fire tower", [5.6, 5.6], 27.4), big(1, "iron-furnace", "Bog-iron furnace", [7.5, 7.5], 14.4, [3.9, 3.9]),
-  walk(1, "charcoal-kiln", "Charcoal pit", [3.7, 3.7], 3.4, [2.5, 2.5]), walk(1, "cranberry-cart", "Cranberry cart", [3, 2], 2.1, [1.5, 0.9]),
+  walk(1, "charcoal-kiln", "Charcoal pit", [3.7, 3.7], 6.3, [2.8, 2.8]), walk(1, "cranberry-cart", "Cranberry cart", [3, 2], 2.1, [1.5, 0.9]),
   alive(1, "heron", "Great blue heron", "fly", 1.9), alive(1, "box-turtle", "Box turtle", "tuck", 0.5),
   big(2, "tipple", "Coal tipple", [15.5, 7], 20.5), big(2, "trestle", "Rail trestle", [17, 4.5], 14.5),
   walk(2, "still", "Moonshine still", [2.9, 2.9], 3.9, [1.5, 1.2]), walk(2, "mine-cart", "Mine mouth", [3.7, 4], 5, [2.6, 1.9]),
@@ -46,7 +46,7 @@ export const KINDS: readonly PropKind[] = [
   walk(3, "log-sled", "Loaded logging sled", [4, 2.4], 3.9, [2.5, 1.3]), walk(3, "bateau", "River driver's bateau", [3.8, 2.4], 2.8, [2.9, 0.8]),
   alive(3, "gray-jay", "Gray jay", "flit", 0.7, 2), alive(3, "hare", "Snowshoe hare", "bolt", 1, 2),
   big(4, "spar-tree", "Spar tree", [9, 7], 36, [1.2, 1.2]), big(4, "nurse-log", "Nurse log", [14, 5], 15, [12.6, 1.9]),
-  walk(4, "steam-donkey", "Steam donkey", [3.9, 2.2], 6, [3, 1.2]), walk(4, "springboard-stump", "Springboard stump", [3.2, 3.2], 5.6, [1.8, 1.8]),
+  walk(4, "steam-donkey", "Steam donkey", [3.9, 2.2], 6, [3, 1.2]), walk(4, "springboard-stump", "Springboard stump", [3.6, 3.6], 4.6, [2.1, 2.1]),
   alive(4, "banana-slug", "Banana slug", "tuck", 0.5, 2), alive(4, "squirrel", "Douglas squirrel", "bolt", 0.8, 2),
   big(5, "lighthouse", "Lighthouse", [6.2, 6.2], 26.4, [3.6, 3.6]), big(5, "shipwreck", "Schooner's bones", [15, 7], 12),
   walk(5, "ice-shanty", "Ice shanty", [2.8, 2.6], 3.8, [1.4, 1.2]), walk(5, "bell-buoy", "Bell buoy", [3, 2.7], 4.6, [1.3, 1.3]),
@@ -55,7 +55,7 @@ export const KINDS: readonly PropKind[] = [
   walk(6, "freight-wagon", "Freight wagon", [3.7, 2.4], 3.4, [2, 0.9]), walk(6, "gas-pump", "Dry gas pump", [2.4, 2.1], 4, [0.8, 0.6]),
   alive(6, "roadrunner", "Roadrunner", "pace", 1.05), alive(6, "collared-lizard", "Collared lizard", "bolt", 0.5, 2),
   big(7, "steamer", "Stranded steamer", [17, 6.5], 15.5, [11.6, 3.5]), big(7, "stilt-cabin", "Stilt cabin", [6.5, 11.5], 9.2),
-  walk(7, "pirogue", "Pirogue and traps", [2.9, 2.4], 1.6, [1.8, 0.5]), walk(7, "crab-boil", "Crab boil", [2.7, 2.2], 3, [1.7, 0.8]),
+  walk(7, "pirogue", "Pirogue and traps", [3.2, 2.7], 1.7, [2.6, 0.9]), walk(7, "crab-boil", "Crab boil", [2.7, 2.2], 3, [1.7, 0.8]),
   alive(7, "spoonbill", "Roseate spoonbill", "fly", 1.6, 3), alive(7, "gator", "Young alligator", "stare", 0.5),
   big(8, "grist-mill", "Grist mill", [10, 7], 11.2, [4.5, 3.6]), big(8, "derrick", "Oil derrick", [9, 5.5], 26.2),
   walk(8, "storm-cellar", "Storm cellar", [3.1, 3.4], 2.5, [2.1, 1.6]), walk(8, "hay-wagon", "Hay wagon", [3.7, 1.9], 4.3, [2.4, 1]),

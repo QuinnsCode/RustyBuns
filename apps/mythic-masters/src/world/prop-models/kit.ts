@@ -12,8 +12,14 @@ export type V3 = readonly [number, number, number];
 /** What a creature's vertex belongs to; critterMaterial (../props-view.ts) moves each kind. */
 export const LIMB = { body: 0, leg: 1, wing: 2, head: 3, tail: 4, jaw: 5 } as const;
 export type Limb = keyof typeof LIMB;
+/** A colour, or one worked out for each point of a piece in its own metres: stripes, spots, a pale belly. */
+export type Paint = number | ((x: number, y: number, z: number) => number);
+/** A piece of a soft body: a round limb from `a` to `b`, `r` thick at one end and `r1` at the other, squashed by `sy` and `sz`. */
+export interface Lump { a: V3; b?: V3; r: number; r1?: number; sy?: number; sz?: number }
 export interface Turn { rx?: number; ry?: number; rz?: number }
 
+/** A cell's twelve edges, by its corners' bits (x 1, y 2, z 4). */
+const EDGES = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]] as const;
 const UP = new THREE.Vector3(0, 1, 0);
 
 export class Kit {
@@ -50,11 +56,13 @@ export class Kit {
   limb(l: Limb, at: V3, off: number, f: () => void) { const p = new THREE.Vector3(...at).applyMatrix4(this.m); this.joint = [p.x, p.y, p.z, LIMB[l] + Math.min(0.99, off)]; f(); this.joint = [0, 0, 0, 0]; }
 
   /** Adds a geometry in one colour, each piece a shade of its own. */
-  add(g: THREE.BufferGeometry, hex: number, shade = 0.07) {
-    const p = (g.index ? g.toNonIndexed() : g).applyMatrix4(this.m);
-    const P = p.getAttribute("position"), N = p.getAttribute("normal"), c = new THREE.Color(hex), t = new THREE.Color(this.top[0]);
-    c.multiplyScalar(1 + (this.rnd() - 0.5) * 2 * shade);
+  add(g: THREE.BufferGeometry, hex: Paint, shade = 0.07) {
+    const p = g.index ? g.toNonIndexed() : g, own = p.getAttribute("position"), mix = 1 + (this.rnd() - 0.5) * 2 * shade;
+    const hues = typeof hex === "number" ? [] : Array.from({ length: own.count }, (_, i) => hex(own.getX(i), own.getY(i), own.getZ(i)));
+    p.applyMatrix4(this.m);
+    const P = p.getAttribute("position"), N = p.getAttribute("normal"), c = new THREE.Color(), t = new THREE.Color(this.top[0]);
     for (let i = 0; i < P.count; i++) {
+      c.set(typeof hex === "number" ? hex : hues[i]!).multiplyScalar(mix);
       this.pos.push(P.getX(i), P.getY(i), P.getZ(i));
       const ny = N.getY(i), up = this.glow ? 0 : this.top[1] * clamp01((ny - 0.35) * 2);
       this.nor.push(N.getX(i), ny, N.getZ(i));
@@ -96,11 +104,11 @@ export class Kit {
     this.at(x, y, z, t, () => this.add(new THREE.CylinderGeometry(r1, r0, h, this.seg(t.seg ?? 12), 1, t.open ?? false).translate(0, h / 2, 0), hex));
   }
   /** A turned shape: [radius, height] from the foot up. */
-  lathe(prof: readonly (readonly [number, number])[], x: number, y: number, z: number, hex: number, t: Turn & { seg?: number } = {}) {
+  lathe(prof: readonly (readonly [number, number])[], x: number, y: number, z: number, hex: Paint, t: Turn & { seg?: number } = {}) {
     this.at(x, y, z, t, () => this.add(new THREE.LatheGeometry(prof.map(([r, h]) => new THREE.Vector2(Math.max(0.001, r), h)), this.seg(t.seg ?? 16)), hex));
   }
   /** A tube along `pts`, `r` thick, or as thick as `r` says at each point: rope, pipe, a neck, a tail. */
-  tube(pts: readonly V3[], r: number | readonly number[], hex: number, o: { seg?: number; steps?: number; flat?: number } = {}) {
+  tube(pts: readonly V3[], r: number | readonly number[], hex: Paint, o: { seg?: number; steps?: number; flat?: number } = {}) {
     const curve = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))), n = Math.max(pts.length - 1, Math.round((o.steps ?? (pts.length - 1) * 3) * [1, 0.6, 0.34][this.d]!)), m = Math.max(3, this.seg(o.seg ?? 6));
     const g = new THREE.TubeGeometry(curve, n, 1, m, false), P = g.getAttribute("position"), N = g.getAttribute("normal"), c = new THREE.Vector3(), flat = o.flat ?? 1;
     for (let i = 0; i <= n; i++) {
@@ -114,6 +122,45 @@ export class Kit {
   ball(rx: number, ry: number, rz: number, x: number, y: number, z: number, hex: number, t: Turn & { seg?: number } = {}) {
     const n = this.seg(t.seg ?? 12);
     this.at(x, y, z, t, () => { const g = new THREE.SphereGeometry(1, n, Math.max(3, Math.round(n * 0.6))); g.scale(rx, ry, rz); g.computeVertexNormals(); this.add(g, hex); });
+  }
+  /** One smooth skin over `lumps`, which run into each other over about `soft` metres, so a haunch grows out of a back. `cell`
+   *  is how fine it is close up; `paint` colours each point. A net is drawn through the cells its surface crosses. */
+  flesh(lumps: readonly Lump[], paint: Paint, cell: number, soft = 0.03) {
+    const s = cell * [1, 1.7, 3.2][this.d]!, lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+    for (const l of lumps) for (const [p, r] of [[l.a, l.r], [l.b ?? l.a, l.r1 ?? l.r]] as const) for (let i = 0; i < 3; i++) { lo[i] = Math.min(lo[i]!, p[i]! - r - soft - s * 2); hi[i] = Math.max(hi[i]!, p[i]! + r + soft + s * 2); }
+    const far = (x: number, y: number, z: number) => {
+      let sum = 0;
+      for (const l of lumps) {
+        const [ax, ay, az] = l.a, [bx, by, bz] = l.b ?? l.a, dx = bx - ax, dy = by - ay, dz = bz - az, u = clamp01(((x - ax) * dx + (y - ay) * dy + (z - az) * dz) / (dx * dx + dy * dy + dz * dz || 1)), sy = l.sy ?? 1, sz = l.sz ?? 1;
+        sum += Math.exp(-((Math.hypot(x - ax - dx * u, (y - ay - dy * u) / sy, (z - az - dz * u) / sz) - l.r - ((l.r1 ?? l.r) - l.r) * u) * Math.min(1, sy, sz)) / soft);
+      }
+      return -soft * Math.log(sum + 1e-30);
+    };
+    const nx = Math.ceil((hi[0]! - lo[0]!) / s) + 1, ny = Math.ceil((hi[1]! - lo[1]!) / s) + 1, nz = Math.ceil((hi[2]! - lo[2]!) / s) + 1, at = (i: number, j: number, k: number) => (k * ny + j) * nx + i;
+    const f = new Float32Array(nx * ny * nz), net = new Map<number, V3>();
+    for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) f[at(i, j, k)] = far(lo[0]! + i * s, lo[1]! + j * s, lo[2]! + k * s);
+    for (let k = 0; k + 1 < nz; k++) for (let j = 0; j + 1 < ny; j++) for (let i = 0; i + 1 < nx; i++) {
+      let n = 0, x = 0, y = 0, z = 0;
+      for (const [a, b] of EDGES) {
+        const p = f[at(i + (a & 1), j + ((a >> 1) & 1), k + (a >> 2))]!, q = f[at(i + (b & 1), j + ((b >> 1) & 1), k + (b >> 2))]!;
+        if (p < 0 === q < 0) continue;
+        const u = p / (p - q); n++;
+        x += (a & 1) + ((b & 1) - (a & 1)) * u; y += ((a >> 1) & 1) + (((b >> 1) & 1) - ((a >> 1) & 1)) * u; z += (a >> 2) + ((b >> 2) - (a >> 2)) * u;
+      }
+      if (n) net.set(at(i, j, k), [lo[0]! + (i + x / n) * s, lo[1]! + (j + y / n) * s, lo[2]! + (k + z / n) * s]);
+    }
+    const pos: number[] = [], step = [1, nx, nx * ny];
+    for (const c of net.keys()) for (let a = 0; a < 3; a++) {
+      const u = step[(a + 1) % 3]!, v = step[(a + 2) % 3]!, inside = f[c]! < 0;
+      if (inside === f[c + step[a]!]! < 0) continue;
+      const q = [net.get(c), net.get(c - u), net.get(c - u - v), net.get(c - v)];
+      if (!q[0] || !q[1] || !q[2] || !q[3]) continue;
+      for (const w of inside ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) pos.push(...q[w]!);
+    }
+    const nor: number[] = [], e = s * 0.5, v = new THREE.Vector3();
+    for (let i = 0; i < pos.length; i += 3) { const x = pos[i]!, y = pos[i + 1]!, z = pos[i + 2]!; v.set(far(x + e, y, z) - far(x - e, y, z), far(x, y + e, z) - far(x, y - e, z), far(x, y, z + e) - far(x, y, z - e)).normalize(); nor.push(v.x, v.y, v.z); }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+    this.add(g, paint, 0.03);
   }
   /** A rough stone about `r` across, squashed by `sy`. */
   rock(r: number, x: number, y: number, z: number, hex: number, o: { sy?: number; sx?: number; cut?: number } = {}) {
@@ -226,6 +273,15 @@ export class Kit {
   /** A two-boned leg from the hip down to a foot on the ground, bending at `knee`. */
   leg(hip: V3, knee: V3, foot: V3, r: number, hex: number, off: number, toes?: () => void) {
     this.limb("leg", hip, off, () => { this.tube([hip, knee, foot], [r * 1.35, r, r * 0.85], hex, { seg: 6, steps: 6 }); this.at(...foot, {}, () => toes?.()); });
+  }
+
+  /** A small bird's folding wing on side `s`: overlapping feathers from the shoulder at (x, y, z), `reach` long, `chord` deep. */
+  smallWing(s: number, [x, y, z]: V3, reach: number, chord: number, cover: number, quill: number, off = 0) {
+    this.limb("wing", [x, y, s * z], off, () => {
+      const n = this.d === 0 ? 7 : 4;
+      for (let i = 0; i < n; i++) { const u = i / (n - 1), a = z + u * reach * 0.8, w = (reach * 1.5) / n; this.sheet([[x + 0.02 - u * u * chord * 0.3, y, s * a], [x - chord * (1 - u * 0.2), y - 0.012, s * (a + u * reach * 0.2)], [x - chord * (1.04 - u * 0.2), y - 0.012, s * (a + w * 0.6 + u * reach * 0.2)], [x + 0.02 - u * u * chord * 0.3, y + 0.004, s * (a + w)]], quill, 0.012); }
+      this.at(x - chord * 0.22, y + 0.008, s * (z + reach * 0.3), { ry: s * 0.25 }, () => this.ball(chord * 0.42, 0.02, reach * 0.42, 0, 0, 0, cover, { seg: 10 }));
+    });
   }
 
   get triangles() { return this.pos.length / 9; }
