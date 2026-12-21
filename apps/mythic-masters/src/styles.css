@@ -125,7 +125,7 @@ button.go { background: var(--hot); color: #1b1408; border-color: transparent; f
 .titan-eye[hidden], .titan-soul[hidden] { display: none; }
 /* the shot of a titan rising has the screen to itself */
 #worldHud > * { transition: opacity .3s; }
-#worldHud.titan-shot > *, body:has(#worldHud.titan-shot) #moveKeys { opacity: 0; pointer-events: none; }
+#worldHud.titan-shot > *, body:has(#worldHud.titan-shot) :is(#moveKeys, .bleed) { opacity: 0; pointer-events: none; }
 .titan-eye svg { width: 18px; height: 18px; display: block; }
 .titan-eye span { min-width: 48px; text-align: right; font-variant-numeric: tabular-nums; }
 /* It took you: the light goes, and the Book has hold of your soul. */
@@ -419,6 +419,9 @@ body:has(#hud[hidden]) .hud-chooser { display: none; }
 .bleed-line { position: absolute; left: 50%; top: clamp(150px, 22vh, 200px); transform: translateX(-50%); width: max-content; max-width: min(30ch, calc(100% - 40px)); margin: 0; text-align: center;
   font-family: "Fondamento", "Covered By Your Grace", "Bradley Hand", cursive; font-size: clamp(21px, 2.6vw, 32px); line-height: 1.3; color: #9c2a1c;
   text-shadow: 0 0 1px #4d0f09, 0 0 10px rgba(246, 232, 205, 0.55), 0 0 22px rgba(246, 232, 205, 0.25); transition: color 0.9s, opacity 1.4s, filter 1.4s; }
+/* a smear of lamplit page behind the ink, feathered to nothing: blood red alone went missing against the night */
+.bleed-line::before { content: ""; position: absolute; z-index: -1; inset: -8px -20px; border-radius: 26px; background: rgba(238, 222, 186, 0.92); filter: blur(12px); }
+body:has(.bleed:not([hidden])) .world-hud .toast { top: 52%; }
 .bleed-line span { display: inline-block; position: relative; opacity: 0; filter: blur(3px); transform: translateY(-3px) scale(1.06); animation: bleed-in 0.5s ease-out forwards; }
 .bleed-line span.drip::after { content: ""; position: absolute; left: 55%; top: 82%; width: 2px; height: 0; border-radius: 0 0 2px 2px; background: currentColor; animation: bleed-drip 1.8s 0.35s ease-in forwards; animation-delay: inherit; }
 .bleed.dry .bleed-line { color: #5a1610; }
