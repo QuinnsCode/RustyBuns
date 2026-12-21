@@ -17,7 +17,7 @@ const VIEWS: Record<TitanId, Record<View, readonly [from: readonly [number, numb
 };
 
 export function titanBench(scene: THREE.Scene, camera: THREE.PerspectiveCamera, hud: HTMLElement, first: string | null) {
-  const stage = new THREE.Group(), sun = new THREE.DirectionalLight(0xfff0dc, 1.5), hemi = new THREE.HemisphereLight(0xbfd6ea, 0x4a5a5a, 0.55), sky = 0x9db8c8;
+  const stage = new THREE.Group(), sun = new THREE.DirectionalLight(0xfff0dc, 1.5), hemi = new THREE.HemisphereLight(0xbfd6ea, 0x4a5a5a, 0.85), sky = 0x9db8c8;
   scene.add(stage); stage.add(sun, sun.target, hemi);
   scene.background = new THREE.Color(sky); scene.fog = new THREE.Fog(sky, 500, 3800);
   // the floor: a sea of the world's colour and clearness, or snow with pines to walk past
@@ -54,8 +54,9 @@ export function titanBench(scene: THREE.Scene, camera: THREE.PerspectiveCamera, 
     const mouth = titan?.group.getObjectByName("mouth")?.position;
     return { id, phase, view, speed, turn, jaw, time, held, length: titan?.length ?? 0, draws, triangles, mouth: mouth ? [mouth.x, mouth.y, mouth.z] : null };
   };
-  function show(next: TitanId = id, to: Phase = phase) {
-    if (next !== id || !titan) { titan?.dispose(); id = next; titan = titanModel(id); stage.add(titan.group); yaw = 0; time = 0; }
+  /** `fresh` builds it again, so a film starts from the same still. */
+  function show(next: TitanId = id, to: Phase = phase, fresh = false) {
+    if (next !== id || !titan || fresh) { titan?.dispose(); id = next; titan = titanModel(id); stage.add(titan.group); yaw = turn = time = 0; }
     phase = to; speed = SPEED[id];
     const land = id === "blue-ox";
     snow.visible = markers.visible = land; sea.visible = raft.visible = !land;
@@ -90,7 +91,7 @@ export function titanBench(scene: THREE.Scene, camera: THREE.PerspectiveCamera, 
   }
   const draw = () => {
     const row = (name: string, all: readonly string[], now: string) => all.map((x) => `<button data-${name}="${x}" aria-pressed="${x === now}">${x}</button>`).join("");
-    hud.innerHTML = `<div class="shelf titan-bench">${row("titan", TITAN_IDS, id)}<span>${Math.round(titan?.length ?? 0)} m</span>${row("phase", PHASES, phase)}${row("view", Object.keys(VIEWS[id]), view)}<button data-turn aria-pressed="${turn !== 0}">turn</button></div>`;
+    hud.innerHTML = `<div class="shelf titan-bench" style="margin-right:56px">${row("titan", TITAN_IDS, id)}<span>${Math.round(titan?.length ?? 0)} m</span>${row("phase", PHASES, phase)}${row("view", Object.keys(VIEWS[id]), view)}<button data-turn aria-pressed="${turn !== 0}">turn</button></div>`;
   };
   const click = (e: MouseEvent) => {
     const b = e.target instanceof Element ? e.target.closest("button") : null; if (!b || !hud.contains(b)) return;

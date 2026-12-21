@@ -57,7 +57,7 @@ export function clouds(max: number, seed: number, color = 0xf2f7fa) {
   g.setIndex([0, 1, 2, 0, 2, 3]);
   g.setAttribute("aAt", at); g.setAttribute("aLook", look); g.instanceCount = 0;
   at.setUsage(THREE.DynamicDrawUsage); look.setUsage(THREE.DynamicDrawUsage);
-  const material = new THREE.MeshLambertMaterial({ color, emissive: 0x8fa0ac, emissiveIntensity: 0.22, transparent: true, depthWrite: false });
+  const material = new THREE.MeshLambertMaterial({ color, emissive: 0x8fa0ac, emissiveIntensity: 0.15, transparent: true, depthWrite: false });
   material.customProgramCacheKey = () => "titan-clouds";
   material.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 aAt; attribute vec2 aLook; varying vec2 vUvc, vLook;")
@@ -65,7 +65,7 @@ export function clouds(max: number, seed: number, color = 0xf2f7fa) {
     s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec2 vUvc, vLook;\n${NOISE}`)
       .replace("#include <color_fragment>", `#include <color_fragment>
 float puff = tFbm( vec3( vUvc * 1.3, vLook.y ), 1.5, 0.0 ), edge = 1.0 - smoothstep( 0.15, 1.0, length( vUvc ) + ( puff - 0.5 ) * 1.1 );
-diffuseColor.a = edge * vLook.x; if ( diffuseColor.a < 0.008 ) discard;`);
+diffuseColor.rgb *= 0.72 + 0.5 * puff + 0.1 * vUvc.y; diffuseColor.a = edge * vLook.x * ( 0.55 + 0.8 * puff ); if ( diffuseColor.a < 0.008 ) discard;`);
   };
   const mesh = new THREE.Mesh(g, material), bits: Bit[] = [];
   mesh.frustumCulled = false; mesh.renderOrder = 3; mesh.name = "clouds";
@@ -110,7 +110,7 @@ export function gulls(n: number, centre: V3, reach: V3, seed: number, color = 0x
   for (let i = 0; i < n; i++) { a.set([0.35 + rnd() * 0.65, rnd() * 6.28, (rnd() - 0.5) * 2, 0.9 + rnd() * 0.3], i * 4); b.set([(rnd() < 0.3 ? -1 : 1) * (6 + rnd() * 5), rnd() * 9, rnd(), rnd() * 6.28], i * 4); }
   g.setAttribute("aWay", new THREE.InstancedBufferAttribute(a, 4)); g.setAttribute("aGait", new THREE.InstancedBufferAttribute(b, 4));
   const uniforms = { uTime: { value: 0 }, uMid: { value: new THREE.Vector3(...centre) }, uReach: { value: new THREE.Vector3(...reach) } };
-  const material = new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide });
+  const material = new THREE.MeshLambertMaterial({ color, emissive: color, emissiveIntensity: 0.35, side: THREE.DoubleSide });
   material.customProgramCacheKey = () => "titan-gulls";
   material.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniforms);

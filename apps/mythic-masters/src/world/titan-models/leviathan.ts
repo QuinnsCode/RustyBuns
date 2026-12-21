@@ -11,7 +11,7 @@ const LENGTH = 300, RUN = LENGTH / (JOINTS - 1), ROOT = 11, NOSE = ROOT * RUN; /
 // metres behind the nose: the back, the belly, half the width
 const BODY = [[26, 4.6, 4.6, 4.4], [34, 5.2, 5.0, 4.9], [60, 5.8, 5.6, 5.4], [100, 7.8, 7.2, 7.4], [150, 8.8, 8.0, 8.4], [195, 8.2, 7.4, 7.8], [235, 5.8, 5.2, 5.4], [270, 3.2, 2.8, 2.9], [292, 1.4, 1.2, 1.2], [301, 0.4, 0.4, 0.3]] as const;
 const round = (d: number, a: number): V3 => { const [t, l, w] = curve(BODY, d) as [number, number, number], c = Math.cos(a); return [NOSE - d, c > 0 ? -l * c * (1 - 0.12 * c * c) : -t * c, w * Math.sin(a)]; };
-const HIDE: Paint = { color: 0x2c8577, rough: 0.5, kind: 0 }, FIN: Paint = { color: 0xd2603f, rough: 0.55, kind: 5 }, GUM: Paint = { color: 0xb2505a, rough: 0.35, kind: 1 }, TOOTH: Paint = { color: 0xf3ead2, rough: 0.3, kind: 2 };
+const HIDE: Paint = { color: 0x2c8577, rough: 0.5, kind: 0 }, FIN: Paint = { color: 0xd2603f, rough: 0.55, kind: 5 }, TOOTH: Paint = { color: 0xf3ead2, rough: 0.3, kind: 2 };
 const JAW: Rig = [1, 0, 0, 0], STILL: Rig = [0, 0, 0, 0];
 
 function body(): THREE.BufferGeometry {
@@ -114,7 +114,7 @@ vec2 scales( vec2 q, float w ) {
 }`;
 const PELT = `
   if ( kind > 5.5 ) { vec2 e = vec2( p.x - ${(NOSE - 13.35).toFixed(2)}, p.y - 3.0 ); float r = length( e ), a = atan( e.y, e.x );
-    col = mix( vec3( 1.0, 0.82, 0.3 ), vec3( 0.95, 0.32, 0.05 ), smoothstep( 0.5, 1.6, r ) ) * ( 0.8 + 0.35 * tNoise( vec3( a * 5.0, r, 1.0 ) ) ); glow = col * uLit; return; }
+    col = mix( vec3( 1.0, 0.82, 0.3 ), vec3( 0.95, 0.32, 0.05 ), smoothstep( 0.5, 1.6, r ) ) * ( 0.8 + 0.35 * tNoise( vec3( a * 5.0, r, 1.0 ) ) ); glow = col * mix( vec3( 1.0 ), vec3( 1.0, 0.72, 0.25 ), smoothstep( 1.0, 4.0, uLit ) ) * uLit; return; }
   if ( kind > 4.5 ) { float w = tFbm( p, 0.35, px ), vein = tNoise( vec3( p.x * 0.9 + p.y * 0.6, p.z * 2.0, 3.0 ) ); col *= 0.62 + 0.7 * w; col = mix( col, vec3( 0.33, 0.06, 0.1 ), 0.55 * smoothstep( 0.62, 0.8, vein ) ); h = vein * 0.16; rough = 0.45; return; }
   if ( kind > 3.5 ) { float g = tFbm( p, 1.2, px ); col *= 0.68 + 0.6 * g; h = g * 0.08; return; }
   if ( kind > 2.5 ) return;
@@ -148,7 +148,7 @@ export function leviathan(): Titan {
   // the light of its eyes lying on the water over them
   const pool = new THREE.Mesh(new THREE.PlaneGeometry(46, 46).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uOn: { value: 0 }, uTime: skin.uniforms.uTime! },
     vertexShader: "#include <common>\n#include <logdepthbuf_pars_vertex>\nvarying vec2 q; void main() { q = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );\n#include <logdepthbuf_vertex>\n}",
-    fragmentShader: "#include <common>\n#include <logdepthbuf_pars_fragment>\nvarying vec2 q; uniform float uOn, uTime; void main() {\n#include <logdepthbuf_fragment>\nvec2 w = q + vec2( sin( q.y * 0.9 + uTime * 1.3 ), sin( q.x * 0.7 - uTime ) ) * 0.7; float a = exp( - dot( w - vec2( 0.0, 5.0 ), w - vec2( 0.0, 5.0 ) ) / 11.0 ) + exp( - dot( w + vec2( 0.0, 5.0 ), w + vec2( 0.0, 5.0 ) ) / 11.0 ); float haze = exp( - dot( q, q ) / 110.0 ); gl_FragColor = vec4( vec3( 1.0, 0.7, 0.22 ) * ( a * 0.9 + haze * 0.28 ) * uOn, 1.0 ); }" }));
+    fragmentShader: "#include <common>\n#include <logdepthbuf_pars_fragment>\nvarying vec2 q; uniform float uOn, uTime; void main() {\n#include <logdepthbuf_fragment>\nvec2 w = q + vec2( sin( q.y * 0.9 + uTime * 1.3 ), sin( q.x * 0.7 - uTime ) ) * 0.7; float a = exp( - dot( w - vec2( 0.0, 5.0 ), w - vec2( 0.0, 5.0 ) ) / 22.0 ) + exp( - dot( w + vec2( 0.0, 5.0 ), w + vec2( 0.0, 5.0 ) ) / 22.0 ); float haze = exp( - dot( q, q ) / 110.0 ); gl_FragColor = vec4( vec3( 1.0, 0.7, 0.22 ) * ( a * 0.4 + haze * 0.3 ) * uOn, 1.0 ); }" }));
   pool.name = "eyes on the water"; pool.renderOrder = 4; pool.position.y = 0.5; pool.frustumCulled = false;
   group.add(mesh, foam.mesh, spray.mesh, birds.mesh, pool, mouth); group.name = "titan leviathan";
   const spine = new Spine(skin, NOSE, LENGTH), u = skin.uniforms;
@@ -169,7 +169,7 @@ export function leviathan(): Titan {
       coil = ease(coil, p === "omen" ? 0.3 : 1, dt, 3.5);
       rear = ease(rear, p === "omen" ? 0.12 : p === "rise" ? 1.32 : p === "leave" ? -0.55 : 1.02, dt, p === "rise" ? 2.2 : 2.8);
       gape = ease(gape, clamp(s.jaw, 0, 1), dt, 0.16); lunge = ease(lunge, gape, dt, 0.35);
-      look = ease(look, p === "leave" ? -0.7 : p === "omen" ? 0 : -0.2 - 0.16 * lunge, dt, 0.8);
+      look = ease(look, p === "leave" ? -0.7 : p === "omen" ? 0 : -0.2 - 0.1 * lunge, dt, 0.8);
       sway = ease(sway, clamp(s.turn * 2.2, -0.6, 0.6), dt, 1.2);
       u.uTime!.value = time; u.uJaw!.value = gape * 0.62; u.uFlap!.value = Math.sin(time * 0.9) * 2.6 * coil; u.uPump!.value = time;
       const wave = (d: number) => base + HIGH * coil * ramp(72, 118, d) * lerp(1, 0.55, ramp(200, 295, d)) * Math.sin(((d - run) / WAVE) * Math.PI * 2);
@@ -185,12 +185,12 @@ export function leviathan(): Titan {
       x = z = 0; y = wave(NOSE); let climb = 0;
       const slow = Math.sin(time * 0.5) * 0.07, side = Math.sin(time * 0.37) * 0.16;
       for (let i = ROOT - 1; i >= 0; i--) {
-        const d = (i + 0.5) * RUN, neck = ramp(72, 58, d) * (1 - ramp(38, 25, d)), pitch = neck * (rear * (1 - 0.42 * lunge) + slow) + ramp(36, 24, d) * (look + slow * 0.6), h = (sway + side) * ramp(70, 10, d);
+        const d = (i + 0.5) * RUN, neck = ramp(72, 58, d) * (1 - ramp(38, 25, d)), pitch = neck * (rear * (1 - 0.24 * lunge) + slow) + ramp(36, 24, d) * (look + slow * 0.6), h = (sway + side) * ramp(70, 10, d);
         climb = Math.cos(pitch) * RUN; x += climb * Math.cos(h); z += climb * Math.sin(h); y += Math.sin(pitch) * RUN;
         spine.at[i]!.set(x, y, z, -h * 0.35 * ramp(60, 20, d));
       }
       spine.point(NOSE - 13.6, P); const eyes = P.y + 3;
-      lit.value = lerp(0.55, 3.4, ramp(3, -3, eyes)) * (0.94 + 0.06 * Math.sin(time * 1.7));
+      lit.value = lerp(0.55, 6, ramp(1, -4, eyes)) * (0.94 + 0.06 * Math.sin(time * 1.7));
       pool.position.x = P.x; pool.position.z = P.z; const f = spine.at[1]!, b = spine.at[4]!; pool.rotation.y = -Math.atan2(f.z - b.z, f.x - b.x);
       (pool.material as THREE.ShaderMaterial).uniforms.uOn!.value = ramp(0.5, -2, eyes) * ramp(-26, -7, eyes); pool.visible = eyes < 0.5;
       // every place the body goes in or comes out

@@ -7,7 +7,7 @@ import { carry, clouds, gulls } from "./extras.ts";
 import { blend, Clay, cone, curve, ellipsoid, ramp, skin as skinned, titanSkin, type Field, type Paint, type Rig, type V3 } from "./skin.ts";
 import { disposeAll, ease, type Hoof, type Titan } from "./titan.ts";
 
-const HEIGHT = 90, STRIDE = 40, LIFT = 15;
+const HEIGHT = 90, STRIDE = 40, LIFT = 11;
 // Bones, each resting unturned at its joint. A leg is an upper, a lower and a foot; front-left, front-right, back-left, back-right.
 const BODY = 0, NECK = 1, HEAD = 2, JAW = 3, EARS = 4, TAIL = 6, LEGS = 9;
 const JOINT: V3[] = [[0, 50, 0], [38, 60, 0], [58, 58, 0], [61, 46, 0], [56, 62, -10], [56, 62, 10], [-53, 66, 0], [-57, 52, 0], [-58, 38, 0]];
@@ -64,10 +64,12 @@ function body(): { geometry: THREE.BufferGeometry; trees: Tree[]; chimney: V3 } 
   // the lower jaw, the wet nose, the tongue
   skinned(clay, blend([cone([61, 46, 0], [75.5, 37.5, 0], 6.2, 4.6, 1.15), ellipsoid([76.5, 37, 0], [3.8, 3.2, 5])], 2), [50, 28, -12], [84, 56, 12], 1.5, () => TUFT, () => on(JAW));
   clay.ball([72, 41, 0], [8, 2, 4.4], { color: 0xb4606c, rough: 0.35, kind: 1 }, 6, 10, on(JAW));
+  clay.ball([70, 45.5, 0], [9, 3.4, 6.4], { color: 0x2a0f16, rough: 0.5, kind: 1 }, 6, 12, on(HEAD));
   clay.ball([82.4, 45.4, 0], [2.6, 3.4, 6.6], { color: 0x2b3346, rough: 0.28, kind: 3 }, 9, 14, on(HEAD));
   for (const s of S) {
     clay.ball([84.2, 46, 3.4 * s], [1.1, 1.3, 1.5], { color: 0x07080c, rough: 0.6, kind: 3 }, 6, 10, on(HEAD));
-    // the eye: big and dark and kind, under a snowy brow
+    // the eye: big and dark and kind, under a heavy lid
+    clay.ball([68.0, 60.1, 10.0 * s], [3.7, 1.7, 2.5], { color: 0x3a6c9e, rough: 0.8, kind: 3 }, 7, 14, on(HEAD));
     clay.ball([67.6, 57.6, 9.6 * s], [3.7, 3.5, 2.2], { color: 0x2d5680, rough: 0.7, kind: 3 }, 8, 14, on(HEAD));
     clay.ball([68.3, 57.5, 10.2 * s], [3.0, 2.9, 2.15], { color: 0x1b120e, rough: 0.05, kind: 3 }, 9, 16, on(HEAD));
     clay.ball([69.9, 58.8, 11.85 * s], [0.62, 0.62, 0.35], { color: 0xffffff, rough: 0.1, glow: 0.7, kind: 3 }, 4, 8, on(HEAD));
@@ -86,16 +88,13 @@ function body(): { geometry: THREE.BufferGeometry; trees: Tree[]; chimney: V3 } 
     }, HOOF, on(LEGS + i * 3 + 2), true);
   });
   tube(clay, [[0, -51, 68, 0, 3.0], [0.15, -55.5, 63, 0, 2.4], [0.5, -58, 45, 0, 1.6], [0.72, -58, 33, 0, 1.7], [0.86, -58.5, 25, 0, 4.0], [1, -59, 14, 0, 0.3]], 26, 10, TUFT, (u) => on(TAIL + (u < 0.3 ? 0 : u < 0.62 ? 1 : 2)));
-  // boulders on the hill, icicles under the belly and the chin
+  // boulders on the hill, icicles under the belly
   for (let i = 0; i < 26; i++) { const p = spots[Math.floor(rnd() * spots.length)]!, r = 0.8 + rnd() ** 2 * 2.2; if (off(p) > 6) clay.ball(p, [r * 1.2, r, r], { color: 0x8a8a92, rough: 0.9, kind: 4 }, 4, 7, on(BODY)); }
-  const hang = (from_: number, to_: number, want: (x: number, y: number) => boolean, count: number, bone: number) => {
-    for (let tries = 0, made = 0; tries < 4000 && made < count; tries++) {
-      const k = (from_ + Math.floor(rnd() * (to_ - from_))) * 3, x = clay.pos[k]!, y = clay.pos[k + 1]!, z = clay.pos[k + 2]!;
-      if (!want(x, y)) continue;
-      made++; clay.spike([x, y + 0.4, z], [0, -1, 0], 2 + rnd() * 5, 0.34 + rnd() * 0.3, { color: 0xcfe9f5, rough: 0.1, kind: 5 }, { sides: 5, rig: on(bone) });
-    }
-  };
-  hang(from, to, (x, y) => y < 36.5 && y > 31 && Math.abs(x) < 24, 26, BODY); hang(from, to, (x, y) => x > 42 && x < 52 && y < 42, 12, NECK);
+  for (let tries = 0, made = 0; tries < 4000 && made < 26; tries++) {
+      const k = (from + Math.floor(rnd() * (to - from))) * 3, x = clay.pos[k]!, y = clay.pos[k + 1]!, z = clay.pos[k + 2]!;
+      if (y > 36.5 || y < 31 || Math.abs(x) > 24) continue;
+      made++; clay.spike([x, y + 0.4, z], [0, -1, 0], 2 + rnd() * 5, 0.34 + rnd() * 0.3, { color: 0xcfe9f5, rough: 0.1, kind: 5 }, { sides: 5, rig: on(BODY) });
+  }
   // the cabin, its windows lit
   const [hx, hy, hz] = spots.reduce((a, p) => (off(p) < off(a) ? p : a), spots[0]!), turned = new THREE.Matrix4().makeRotationY(0.5).setPosition(hx, hy + 0.2, hz);
   const put = (g: THREE.BufferGeometry, x: number, y: number, z: number, paint: Paint) => clay.add(g, turned.clone().multiply(new THREE.Matrix4().makeTranslation(x, y, z)), paint, on(BODY));
@@ -118,10 +117,12 @@ function weigh(g: THREE.BufferGeometry) {
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i), given = rig.getX(i), to: [number, number][] = [];
     if (given > 0) to.push([given - 1, 1]);
-    else if (x > 38 && y > 34) { const n = ramp(34, 52, x), h = ramp(53, 63, x); to.push([BODY, 1 - n], [NECK, n * (1 - h)], [HEAD, n * h]); }
     else {
       const l = (x > 0 ? 0 : 2) + (z > 0 ? 1 : 0), leg = LEG[l]!, at = LEGS + l * 3, mid = (leg.hip[0] + leg.knee[0]) / 2;
-      const pull = ramp(60, 37, y) * ramp(2, 9, Math.abs(z)) * (1 - ramp(12, 21, Math.abs(x - mid)) * ramp(30, 38, y)), low = ramp(30, 20.5, y), foot = ramp(12, 7.5, y);
+      const pull = ramp(60, 37, y) * ramp(2, 9, Math.abs(z)) * (1 - ramp(12, 21, Math.abs(x - mid)) * ramp(24, 32, y)), low = ramp(30, 20.5, y), foot = ramp(12, 7.5, y);
+      // ahead of the shoulder what is left goes to the neck, then the head
+      const neck = ramp(35, 53, x), head = ramp(53, 63, x), own = 1 - pull;
+      if (neck > 0 && y > 24) { to.push([BODY, own * (1 - neck)], [NECK, own * neck * (1 - head)], [HEAD, own * neck * head], [at, pull]); to.forEach(([b, v], k) => { idx[i * 4 + k] = b; w[i * 4 + k] = v; }); continue; }
       to.push([BODY, 1 - pull], [at, pull * (1 - low)], [at + 1, pull * low * (1 - foot)], [at + 2, pull * low * foot]);
     }
     to.forEach(([b, v], k) => { idx[i * 4 + k] = b; w[i * 4 + k] = v; });
@@ -203,7 +204,8 @@ export function blueOx(): Titan {
 
   const walk = (dt: number, v: number, w: number) => {
     const T = STRIDE / Math.max(v, 3.2), swing = T * 0.235, moving = v > 0.4 || Math.abs(w) > 0.01, up = front < 4 && back < 4;
-    for (const f of feet) if (f.k < 0) carry(f, v, w, dt);
+    // getting up, its hooves come in under it; after that a planted hoof stays where it is
+    feet.forEach((f, i) => { if (f.k >= 0) return; if (up) carry(f, v, w, dt); else { f.x = ease(f.x, LEG[i]!.ankle[0], dt, 0.8); f.z = ease(f.z, LEG[i]!.ankle[2], dt, 0.8); } });
     if (up && moving && !feet.some((f) => f.k >= 0) && (wait -= dt) <= 0) { // back-left, front-left, back-right, front-right
       const f = feet[[2, 0, 3, 1][next]!]!;
       next = (next + 1) % 4; f.k = 0; f.fromX = f.x; f.fromZ = f.z; wait = T * 0.25 - swing;
@@ -253,7 +255,7 @@ export function blueOx(): Titan {
       const low = drop / 30, call = gape * 0.42;
       child(NECK, BODY, turn * 0.2, -turn * 0.6, nod + call - low * 0.42 + Math.sin(time * 0.5) * 0.025);
       child(HEAD, NECK, 0, -turn * 0.7 + Math.sin(time * 0.31) * 0.06, nod * 0.7 + call * 0.5 + low * 0.3 - 0.05);
-      child(JAW, HEAD, 0, 0, -gape * 0.3 - Math.max(0, Math.sin(time * 1.1)) * 0.03 * (1 - gape));
+      child(JAW, HEAD, 0, 0, -gape * 0.2 - Math.max(0, Math.sin(time * 1.1)) * 0.03 * (1 - gape));
       for (const k of [0, 1]) child(EARS + k, HEAD, (k ? -1 : 1) * (nod * 1.5 + Math.max(0, Math.sin(time * 0.9 + k * 2.4) - 0.93) * 3 * Math.sin(time * 22) - 0.1), 0, 0);
       for (let k = 0; k < 3; k++) child(TAIL + k, k ? TAIL + k - 1 : BODY, Math.sin(time * 0.62 - k * 0.9) * (0.1 + k * 0.05) + lean * 0.05, 0, low * (k ? -0.1 : 0.5));
       // the legs: hip to hoof, the knee bending forward in front and the hock back behind

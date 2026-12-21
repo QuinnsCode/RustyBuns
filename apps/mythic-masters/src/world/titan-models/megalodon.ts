@@ -26,7 +26,7 @@ function fin(clay: Clay, front: readonly V3[], back: readonly V3[], thick: numbe
   for (const side of [1, -1]) clay.grid(nu, 7, (u, v) => {
     const a = along(front, u), b = along(back, u), rag = v > 0.99 ? 0.12 * Math.sin(u * 37) + 0.1 * Math.sin(u * 91) : 0;
     const w = v ** 1.4 + rag * (1 - u) * 0.12, t = side * thick * (1 - u * 0.82) * 2.6 * Math.sqrt(v) * (1 - v) * (1 - v * 0.35);
-    return [0, 1, 2].map((k) => a[k]! + (b[k]! - a[k]!) * w + axis[k]! * t) as unknown as V3;
+    return [a[0] + (b[0] - a[0]) * w + axis[0] * t, a[1] + (b[1] - a[1]) * w + axis[1] * t, a[2] + (b[2] - a[2]) * w + axis[2] * t];
   }, HIDE, (u) => [0, 0, 0, flap * u], side > 0);
 }
 
@@ -52,11 +52,11 @@ function body(): THREE.BufferGeometry {
   // the upper jaw: a gum that sits up in the head and is pushed out and down, and the teeth on it
   const rnd = mulberry32(60), upperAt = (u: number, side: number): V3 => hull(M(0.02 + 0.9 * u * u), side * lip(M(0.02 + 0.9 * u * u)));
   for (const side of [1, -1]) {
-    clay.grid(14, 4, (u, v) => { const p = upperAt(u, side), q = v * Math.PI; return [p[0] - 0.55 * Math.sin(q) - 0.1, p[1] + 1.75 - 1.35 * v + 0.0, p[2] * (0.93 - 0.05 * v) - side * 0.25 * Math.sin(q)]; }, GUM, UP, side < 0);
-    clay.grid(14, 2, (u, v) => { const p = upperAt(u, side); return [p[0] - 0.1 - 1.0 * v, p[1] + 0.4 + 0.5 * v, p[2] * 0.88 - side * 0.5 * v]; }, GUM, UP, side < 0);
+    clay.grid(14, 4, (u, v) => { const p = upperAt(u, side), q = v * Math.PI; return [p[0] - 0.55 * Math.sin(q) - 0.1, p[1] + 3.25 - 1.35 * v, p[2] * (0.93 - 0.05 * v) - side * 0.25 * Math.sin(q)]; }, GUM, UP, side < 0);
+    clay.grid(14, 2, (u, v) => { const p = upperAt(u, side); return [p[0] - 0.1 - 1.0 * v, p[1] + 1.9 + 0.5 * v, p[2] * 0.88 - side * 0.5 * v]; }, GUM, UP, side < 0);
     for (let row = 0; row < 2; row++) for (let i = 0; i < 11; i++) {
       const u = (i + 0.5 + row * 0.35) / 11, p = upperAt(u, side), size = (1.75 - 1.05 * u) * (0.9 + rnd() * 0.2) * (row ? 0.8 : 1);
-      const at: V3 = [p[0] - 0.2 - row * 0.55, p[1] + 0.62 + row * 0.15, p[2] * (0.9 - row * 0.08)], out = Math.atan2(p[2], p[0] - (NOSE - 11));
+      const at: V3 = [p[0] - 0.2 - row * 0.55, p[1] + 2.12 + row * 0.15, p[2] * (0.9 - row * 0.08)], out = Math.atan2(p[2], p[0] - (NOSE - 11));
       tooth(clay, at, size, 0.62 * size, out, -1, 0.12 + row * 0.5, UP);
       const q = hull(M(0.03 + 0.85 * u * u), side * lip(M(0.03 + 0.85 * u * u))), s2 = (1.35 - 0.75 * u) * (0.9 + rnd() * 0.2) * (row ? 0.8 : 1);
       tooth(clay, [q[0] - 0.45 - row * 0.5, q[1] - 0.25, q[2] * (0.86 - row * 0.09)], s2, 0.4 * s2, out, 1, 0.15 + row * 0.35, JAW);
@@ -135,7 +135,7 @@ float scars( vec3 p, float px ) {
     d = min( d, seg( q, vec2( 9.0, 5.0 ), vec2( -1.5, -0.4 ) ) ); d = min( d, seg( q, vec2( 3.0, 5.2 ), vec2( 6.4, 0.5 ) ) );
     vec2 c = q - vec2( -10.5, 1.2 ); float a = atan( c.y, c.x ); d = min( d, abs( length( c * vec2( 1.0, 1.25 ) ) - 2.9 ) + 0.3 * smoothstep( 0.1, 0.8, abs( fract( a * 2.6 ) - 0.5 ) * 2.0 ) );
   }
-  return 1.0 - smoothstep( 0.1, 0.34 + px, d );
+  return 1.0 - smoothstep( 0.05, 0.24 + px, d );
 }`;
 const PELT = `
   if ( kind > 2.5 ) { if ( kind > 3.5 ) { float g = tFbm( p, 1.5, px ); col *= 0.7 + 0.6 * g; h = g * 0.05; } return; }
@@ -155,7 +155,7 @@ const PELT = `
   col = mix( back, pale, belly );
   if ( p.z * sign( p.z ) > 13.5 ) col = mix( col, vec3( 0.07, 0.09, 0.11 ), smoothstep( 13.5, 16.0, abs( p.z ) + mid ) * 0.8 );
   float cut = abs( p.z ) > 0.6 ? scars( p, px ) : 0.0;
-  col = mix( col, vec3( 0.72, 0.55, 0.53 ), cut * 0.75 ); h -= cut * 0.16;
+  col = mix( col, vec3( 0.62, 0.52, 0.53 ), cut * 0.5 ); h -= cut * 0.16;
   // the pores that smell the current, dotted over the snout
   if ( p.x > 19.0 ) { vec3 c = fract( p * 2.6 ) - 0.5; float dot_ = ( 1.0 - smoothstep( 0.1, 0.2, length( c ) ) ) * step( 0.45, tHash( floor( p * 2.6 ) ) ) * ( 1.0 - smoothstep( 0.06, 0.2, px ) ); col *= 1.0 - 0.55 * dot_; h -= dot_ * 0.04; }
   // creases round the neck, and a skin of tiny teeth that only shows up close
@@ -174,7 +174,7 @@ export function megalodon(): Titan {
   (u.uHinge!.value as THREE.Vector2).set(NOSE - 12, -1.1);
   let beat = 0, time = 0, depth = -13, rise = 99, was: string = "", bend = 0, roll = 0, gape = 0, push = 0, lift = 0, drive = 0.5, splash = 0;
   /** How high its middle is `t` seconds into the breach: a swell, a leap as slow as its weight, and the fall back. */
-  const arc = (t: number) => (t < 2 ? lerp(-13, -9, ramp(0, 2, t)) : t < 7 ? -9 + 25 * Math.sin(((t - 2) / 5) * Math.PI) : lerp(-9, -3.4, ramp(7, BREACH, t)));
+  const arc = (t: number) => (t < 2 ? lerp(-13, -9, ramp(0, 2, t)) : t < 7 ? -9 + 30 * Math.sin(((t - 2) / 5) * Math.PI) : lerp(-9, -3.4, ramp(7, BREACH, t)));
   const hits: Hit[] = [], P = new THREE.Vector3();
   return {
     group, length: LENGTH, mouth: NOSE - 5,
@@ -192,14 +192,14 @@ export function megalodon(): Titan {
       roll = ease(roll, clamp(s.turn * 1.5, -0.6, 0.6) + (up ? 0.5 * ramp(3, 6, rise) * (1 - ramp(6.5, 8, rise)) : 0), dt, 0.8);
       // the bite: the snout lifts first, the lower jaw drops, and the upper jaw is thrown out last and pulled in last
       gape = ease(gape, clamp(s.jaw, 0, 1), dt, 0.09); lift = ease(lift, gape, dt, 0.12); push = ease(push, ramp(0.35, 0.95, gape), dt, 0.14);
-      u.uTime!.value = time; u.uJaw!.value = gape * 0.72; (u.uUpper!.value as THREE.Vector2).set(push * 1.3, push * -2.3);
+      u.uTime!.value = time; u.uJaw!.value = gape * 0.72; (u.uUpper!.value as THREE.Vector2).set(push * 1.3, push * -3.7);
       u.uPump!.value += dt * (1.1 + v * 0.03); u.uFlap!.value = Math.sin(beat - 1.2) * 0.7 * drive - 0.4 + roll;
       for (let i = 0; i < JOINTS; i++) {
         const d = i * spine.run, f = d / 57, mid = d - NOSE;
         // the wave: hardly there at the snout (which counters the tail a little), a tenth of the length at the tail
         const swing = LENGTH * (0.012 - 0.055 * f + 0.143 * f * f) * drive, z = swing * Math.sin(beat - f * 5.9) + bend * mid * mid * 0.5;
         // each part of it goes through the same air the head went through, so it comes out and over in a curve
-        const y = up ? arc(clamp(rise - mid / 15, 0, BREACH)) : depth + Math.sin(time * 0.7 - f * 2) * 0.45 - (s.phase === "leave" ? Math.max(0, -mid) * 0.12 : 0);
+        const y = up ? arc(clamp(rise - mid / 23, 0, BREACH)) : depth + Math.sin(time * 0.7 - f * 2) * 0.45 - (s.phase === "leave" ? Math.max(0, -mid) * 0.12 : 0);
         const nod = lift * 2.6 * ramp(13, 0, d);
         spine.at[i]!.set(-mid - (up ? 0 : Math.abs(bend) * mid * mid * 0.1), y + nod, z, roll);
       }

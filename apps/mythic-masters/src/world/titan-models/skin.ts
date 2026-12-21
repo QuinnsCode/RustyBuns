@@ -57,7 +57,7 @@ export class Clay {
       const t = i / rings, w = r * (1 - t) + tip * t;
       for (let k = 0; k < sides; k++) {
         const g = (k / sides) * Math.PI * 2, ca = Math.cos(g) * w, sb = Math.sin(g) * w * flat;
-        this.vertex([0, 1, 2].map((n) => at[n]! + d.getComponent(n) * len * t + lean[n]! * t * t + a.getComponent(n) * ca + b.getComponent(n) * sb) as unknown as V3, paint, rig);
+        this.vertex([at[0] + d.x * len * t + lean[0] * t * t + a.x * ca + b.x * sb, at[1] + d.y * len * t + lean[1] * t * t + a.y * ca + b.y * sb, at[2] + d.z * len * t + lean[2] * t * t + a.z * ca + b.z * sb], paint, rig);
       }
     }
     for (let i = 0; i < rings; i++) for (let k = 0; k < sides; k++) {
@@ -236,16 +236,16 @@ vec3 tBump( vec3 pos, vec3 n, float h, float face ) {
 }`)
       .replace("#include <color_fragment>", `#include <color_fragment>
 tRough = vMat.x; tGlow = vColor * vMat.y; tH = 0.0;
-{ float px = max( length( dFdx( vRest ) ), length( dFdy( vRest ) ) );
+{ float reach = clamp( uLength / 170.0, 0.35, 1.0 ), px = max( length( dFdx( vRest ) ), length( dFdy( vRest ) ) );
   pelt( vRest, normalize( vRestN ), vMat.z, px, diffuseColor.rgb, tRough, tGlow, tH );
-${o.sea ? `  float wave = ( tNoise( vec3( vRest.x * 0.35, uTime * 0.7, vRest.z * 0.35 ) ) - 0.5 ) * 2.4, wet = vHigh - wave;
-  float under = 1.0 - exp( min( wet, 0.0 ) * 0.09 );
+${o.sea ? `  float wave = ( tNoise( vec3( vRest.x * 0.35, uTime * 0.7, vRest.z * 0.35 ) ) - 0.5 ) * 2.4 * reach, wet = ( vHigh - wave ) / reach;
+  float under = 1.0 - exp( min( vHigh, 0.0 ) * 0.09 );
   diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.02, 0.1, 0.14 ), under * 0.85 );
   float lace = tFbm( vec3( vRest.x, vRest.y - uTime * 1.5, vRest.z ), 0.5, px );
   float foam = smoothstep( 0.42, 0.62, lace + 0.42 * ( 1.0 - smoothstep( 0.0, 2.6, abs( wet ) ) ) - 0.24 ) * ( 1.0 - smoothstep( 0.6, 3.2, abs( wet ) ) );
   float run = smoothstep( 0.6, 0.75, tNoise( vec3( vRest.x * 1.1, vRest.y * 0.12 + uTime * 0.35, vRest.z * 1.1 ) ) ) * ( 1.0 - smoothstep( 0.0, 12.0, wet ) ) * step( 0.0, wet );
-  diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.86, 0.93, 0.95 ), max( foam, run * 0.35 ) );
-  tRough = mix( tRough, 0.28, ( 1.0 - smoothstep( 0.0, 9.0, abs( wet ) ) ) * 0.7 ); tRough = max( tRough, foam * 0.9 );` : ""}
+  diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.86, 0.93, 0.95 ), max( foam * 0.9, run * 0.05 ) );
+  tRough = mix( tRough, 0.4, ( 1.0 - smoothstep( 0.0, 9.0, abs( wet ) ) ) * 0.7 ); tRough = max( tRough, foam * 0.9 );` : ""}
 }`)
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = tRough;")
       .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\nnormal = tBump( -vViewPosition, normal, tH, faceDirection );")

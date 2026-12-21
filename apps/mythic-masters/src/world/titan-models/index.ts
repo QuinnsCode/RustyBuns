@@ -10,4 +10,8 @@ export type { Hoof, Phase, Titan, TitanId, TitanState } from "./titan.ts";
 const MAKE: Readonly<Record<TitanId, () => Titan>> = { megalodon, leviathan, "blue-ox": blueOx };
 export const TITAN_IDS: readonly TitanId[] = ["megalodon", "leviathan", "blue-ox"];
 /** Builds a titan. It takes a moment, so do it before it is seen. */
-export const titanModel = (id: TitanId): Titan => MAKE[id]();
+export function titanModel(id: TitanId): Titan {
+  const t = MAKE[id]();
+  t.update(0, { speed: 0, phase: "omen", jaw: 0, turn: 0 }); // posed from the first frame, not laid out straight
+  return t;
+}
