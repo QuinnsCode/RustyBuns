@@ -18,10 +18,10 @@ const top = (q: string) => `Math.round(document.querySelector(${JSON.stringify(q
 
 /** Each page, what says it has drawn, and its first box of its own (null: a full-screen page with nothing under the bar). */
 const PAGES: { page: string; ready: string; first: string | null }[] = [
-  { page: "builder.html", ready: "!!window.qbuilder && !!document.querySelector('.qs-name #qs-way') && !!document.querySelector('.qs-tools #q-scope')", first: ".qb-head" },
-  { page: "speakers.html", ready: "!!window.qspeakers && !!document.querySelector('.qs-name #qs-way') && !!document.querySelector('.qs-tools #q-scope')", first: ".sp-tabs" },
+  { page: "builder.html", ready: "!!window.qbuilder && !!document.querySelector('.qs-panel .qs-candies') && !!document.querySelector('.qs-tools #q-scope')", first: ".qb-head" },
+  { page: "speakers.html", ready: "!!window.qspeakers && !!document.querySelector('.qs-panel .qs-candies') && !!document.querySelector('.qs-tools #q-scope')", first: ".sp-tabs" },
   { page: "decks.html", ready: "!!window.qdecks && !!document.getElementById('q-scope')", first: "#start button" },
-  { page: "course.html", ready: "!!document.querySelector('#course header') && document.querySelector('.qs-name').textContent === 'The course'", first: "#course header" },
+  { page: "course.html", ready: "!!document.querySelector('#course header') && document.querySelector('.qs-lm-words b').textContent === 'The course'", first: "#course header" },
   { page: "listen.html", ready: "!!document.getElementById('status')?.textContent && !!document.querySelector('.qs-tools #q-scope')", first: "main > small" },
   { page: `${DOOR.slice(1)}?map=1`, ready: "!!window.qdoor", first: null },
   { page: `${DOOR.slice(1)}?menu=1`, ready: "!!window.qmenu", first: null },

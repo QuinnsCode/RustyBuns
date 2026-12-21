@@ -17,7 +17,6 @@ import { Band } from "../studio/band.ts";
 import { levelOp, masterOp, muteOp, myTrack, rights, spaceOp, strips, tone, toneOp, transport } from "./remote.ts";
 import { keepScheme } from "../scheme-client.ts";
 import { mountShell } from "../shell.ts";
-import { mountWay } from "../way.ts";
 
 const $ = (id: string) => { const e = document.getElementById(id); if (!e) throw new Error(`#${id} is missing`); return e; };
 const eq = eqosys({ app: APP, url: EQOSYS, from: SIGN_IN_FROM, prefix: "qollab-studio" });
@@ -28,9 +27,8 @@ void eq.finishSignIn().then((back) => { if (back?.login) location.reload(); });
 await eq.ready;
 const token = () => { const l = eq.login(); return l && eq.fresh(l, 5_000) ? l.token : null; };
 keepScheme({ token }); // the tracks in your colour scheme (src/scheme.ts)
-// the shared bar (shell.ts), slim as on a phone: the room menu and the line's dot in the name slot, settings, the account
+// the shared bar (shell.ts), slim as on a phone: the line's dot in the name slot, settings, the account
 const shell = mountShell({ slim: true, search: "Search the remote", account: false, eq });
-mountWay("remote", { into: ".qs-name" });
 shell.slot("name").append($("net"));
 shell.you.add("controls", { name: "Follow my seat", line: () => "The remote shows your own seat again", run: () => { shell.you.close(); picked = null; draw(); } });
 // eqosys opens in a small window beside the remote (sign in, or make an account there); the remote stays on this room,
