@@ -40,15 +40,21 @@ test.skipIf(!hasChrome)("a busy machine: the warning comes up, the load reads as
     await tab.eval("(document.getElementById('q-load').click(), 1)");
     expect(await state()).toMatchObject({ percent: true, shown: true, text: "100.0%" });
     expect(await tab.eval<Box[]>(BOXES)).toEqual(before);
-
-    await tab.call("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
-    await waitFor(tab, "the phone's bar", "innerWidth === 390 && !!document.querySelector('.phone-bar .transport')", 10_000);
-    const row = await tab.eval<Box[]>(`[".qs-logo-menu", "#q-load", ".desk-live .panic", "#qs-you"].map((q) => { const r = document.querySelector(q).getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; }).sort((a, b) => a.x - b.x)`);
-    expect(await tab.eval<boolean>(SEEN)).toBe(true);
-    row.forEach((b, i) => expect(b.x, JSON.stringify(row)).toBeGreaterThanOrEqual(i ? row[i - 1]!.x + row[i - 1]!.w : 0));
-    expect(row[3]!.x + row[3]!.w).toBeLessThanOrEqual(390);
-
     await tab.eval("(document.getElementById('q-load').click(), 1)"); // the setting back off for the next page
     expect((await state()).percent).toBe(false);
+  } finally { await tab.close(); }
+});
+
+test.skipIf(!hasChrome)("at a phone's width the load is in sight in the bar, on top of nothing", async () => {
+  const tab = await openTab(chrome.cdp, { w: 390, h: 844 }, false);
+  try {
+    await load(chrome.cdp, tab, new URL("desk", vite.url).href, 0);
+    await tab.eval("(localStorage.setItem('qollab-studio:load-percent', '1'), 1)");
+    await load(chrome.cdp, tab, new URL("desk", vite.url).href, 0);
+    await waitFor(tab, "the desk", "!!window.qscope && qscope.load().shown && !!document.querySelector('.qs-faces #q-load') && !!document.querySelector('.desk-live .panic') && !!document.querySelector('.qs-shell #qs-you')", 60_000);
+    expect(await tab.eval<boolean>(SEEN)).toBe(true);
+    const row = await tab.eval<Box[]>(`[".qs-logo-menu", "#key-mode", "#q-load", ".desk-live .panic", "#qs-you"].map((q) => { const r = document.querySelector(q).getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; })`);
+    row.forEach((b, i) => expect(b.x, JSON.stringify(row)).toBeGreaterThanOrEqual(i ? row[i - 1]!.x + row[i - 1]!.w : 0));
+    expect(row.at(-1)!.x + row.at(-1)!.w).toBeLessThanOrEqual(390);
   } finally { await tab.close(); }
 });
