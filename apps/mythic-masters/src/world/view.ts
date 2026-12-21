@@ -132,6 +132,8 @@ export interface WorldHooks {
   cleared(n: number): number;
   /** Whether creature `id` is bound already (the name tag marks the new ones). */
   owns(id: string): boolean;
+  /** Whether you have ever met one: its tag is "???" until its own scene names it. */
+  knows?(id: string): boolean;
   /** The Book's warning on a wild one's tag at `level` when it stands over your lead (src/gap.ts), or "". */
   gapTag?(level: number): string;
   /** The cryptids you let go: the wild ones where each was released answer to it (src/released.ts). */
@@ -1051,10 +1053,10 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     const c = nearest, d = c ? Math.hypot(c.x - me.x, c.z - me.z) : Infinity;
     const p = c && d < 40 && !shot ? new THREE.Vector3(c.x, onFloor(c.x, c.z) + body(creature(c.id)).height + (creature(c.id).archetype === "flyer" ? 3.2 : 1.2), c.z).project(camera) : null;
     if (!c || !p || p.z >= 1 || Math.abs(p.x) > 1 || Math.abs(p.y) > 1) { tagEl.hidden = true; return; }
-    const t = tierOf(c.id), hide = shrouded(c.id);
+    const t = tierOf(c.id), unmet = !(hooks.knows?.(c.id) ?? true), hide = shrouded(c.id) || unmet;
     tagEl.className = `tag t-${t}`;
     const hunt = c.den.startsWith("hunt:") ? HUNTS.get(c.den.slice(5)) : undefined;
-    tagEl.innerHTML = `<b>${NIGHT.has(c.id) && !hide ? icon("moon") : ""}${hunt ? esc(hunt.title) : hide ? "???" : esc(creature(c.id).name)}</b><small>${hide ? `${icon("circle-help")}unknown` : `${t} · Lv ${c.level}${hooks.owns(c.id) ? "" : ` · ${icon("sparkle")}new`}`}</small>${(() => { const w = hide ? "" : hooks.gapTag?.(c.level) ?? ""; return w ? `<em class="gap">${esc(w)}</em>` : ""; })()}`;
+    tagEl.innerHTML = `<b>${NIGHT.has(c.id) && !hide ? icon("moon") : ""}${hunt ? esc(hunt.title) : hide ? "???" : esc(creature(c.id).name)}</b><small>${hide ? `${icon("circle-help")}unknown${unmet ? ` · Lv ${c.level}` : ""}` : `${t} · Lv ${c.level}${hooks.owns(c.id) ? "" : ` · ${icon("sparkle")}new`}`}</small>${(() => { const w = hide ? "" : hooks.gapTag?.(c.level) ?? ""; return w ? `<em class="gap">${esc(w)}</em>` : ""; })()}`;
     tagEl.hidden = false;
     tagEl.style.left = `${((p.x + 1) / 2) * innerWidth}px`; tagEl.style.top = `${((1 - p.y) / 2) * innerHeight}px`;
   }
