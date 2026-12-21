@@ -164,6 +164,12 @@ export const CARD_VERT_PARS = "attribute float aTip;\nattribute vec3 aRoot;\natt
 export const CARD_VERT = "vCardTip = aTip; vCardRoot = aRoot; vCardP = position / max( uTop, 1e-4 );";
 /** Before skinning: a card is lit with the coat's normal where it grows (`rootOf` over the coat's normals), not its own.
  * A flat card's two faces lit one dark and one pale, and lit the same from root to tip it read as a paper plate. */
+/** Normals the shader can use: a baked one with no length points up instead. Normalizing it makes a bad pixel (NaN), and the
+ * glow pass spreads one bad pixel over the whole screen: the hodag had one, and the game went black behind it. */
+export function soundNormals(n: Float32Array): Float32Array {
+  for (let i = 0; i + 2 < n.length; i += 3) if (!(Math.hypot(n[i]!, n[i + 1]!, n[i + 2]!) > 1e-3)) { n[i] = 0; n[i + 1] = 1; n[i + 2] = 0; }
+  return n;
+}
 export const CARD_NORMAL = "objectNormal = normalize( aRootN );";
 /** After the normal is read: both faces of a card take that one normal (a double-sided material flips it on the back). */
 export const CARD_FACE = "#ifndef FLAT_SHADED\n  normal = normalize( vNormal ); nonPerturbedNormal = normal;\n#endif";

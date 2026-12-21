@@ -21,7 +21,7 @@ import { loadGlb, type Model } from "@rustybuns/rig/model";
 import { bakedLoader, bakedPath, DETAILS, type Detail } from "./baked.ts";
 import { pupils } from "./eyes.ts";
 import { Secondary } from "./secondary.ts";
-import { CARD_COLOR, CARD_FACE, CARD_FRAG_PARS, CARD_LIGHT, CARD_NORMAL, CARD_VERT, CARD_VERT_PARS, LOOSE_PARS, LooseLag, looseVert, cardParts, looseParts, reachOf, rootOf, tipOf } from "./loose.ts";
+import { CARD_COLOR, CARD_FACE, CARD_FRAG_PARS, CARD_LIGHT, CARD_NORMAL, CARD_VERT, CARD_VERT_PARS, LOOSE_PARS, LooseLag, looseVert, cardParts, looseParts, reachOf, rootOf, soundNormals, tipOf } from "./loose.ts";
 import { smoothNormals } from "./smooth.ts";
 import { hideDetail, surfaceFor, surfaceOf, type Surface } from "./hide.ts";
 import type { Archetype, Body, Move } from "./roster.ts";
@@ -217,7 +217,7 @@ function cardFor(beast: Beast, part: number, cards: readonly boolean[]): Card {
     for (let i = 0; i < pos.count; i++) { colour[i * 3] = col ? col.getX(i) : 1; colour[i * 3 + 1] = col ? col.getY(i) : 1; colour[i * 3 + 2] = col ? col.getZ(i) : 1; }
     const nrm = cg.getAttribute("normal");
     c = { tip: tipOf(reachOf(own, rest, beast.sheet.height, 1)), root: rootOf(own, pos.array, colour, [m.color.r * mean[0]!, m.color.g * mean[1]!, m.color.b * mean[2]!]),
-      normal: nrm ? rootOf(own, pos.array, nrm.array, [1, 1, 1]) : Float32Array.from(parts[part]!.geometry.getAttribute("normal").array) };
+      normal: soundNormals(nrm ? rootOf(own, pos.array, nrm.array, [1, 1, 1]) : Float32Array.from(parts[part]!.geometry.getAttribute("normal").array)) };
     byPart.set(part, c);
   }
   return c;
