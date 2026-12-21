@@ -1875,14 +1875,13 @@ While the jam room works out who you are, the card already shows the panel you a
 
 ### Your own settings in one You menu, on your account
 
-Every Qollab Studio page with the top bar has one chip in the top-right corner: your initial and a short show name. Press it to open your own settings in six sections: Sound, Controls, Look, Character, Interests and Plug in. Each section has its own name as its title. The pause menu in the jam room has one **You** entry for it. Nothing in You changes the room for other people. Each menu says at the top whose settings it holds:
+Every Qollab Studio page with the top bar has one chip in the top-right corner: your initial and a short show name. Press it to open your own settings in six sections: Sound, Controls, Look, Character, Interests and Plug in. Each section has its own name as its title. The pause menu in the jam room has one **You** entry for it. Nothing in You changes the room for other people. Each menu says at the top whose settings it holds: yours, the event's or the admin's.
+
+<details><summary>More</summary>
 
 - **Your settings:** the You menu. They change only what you hear and see, and how you look.
 - **Event settings:** the **Show desk** and the **People** panel. They change the room for everyone. The show desk has separate tabs for room lights, stage DMX, sound and connections. The leader decides who can use the lights and the console.
 - **Admin settings:** the room's **Setup** tab (studio, speakers, tops, password). Only the owner has them.
-
-<details><summary>More</summary>
-
 - Your choices are kept in one place. When you are signed in, they are kept on your eqosys account, so they follow you to another computer. When you are not signed in, they are kept in this browser. Your sound card and MIDI ports stay in each browser, because they are that computer's hardware.
 - The record is `apps/fm-daw/src/you.ts`. Its guard is shared by the page and the Worker. The page keeps it with `src/you-keep.ts`, and the account keeps it at `/you` (`src/layout-store.ts`). When the two differ, the newer change wins.
 - The show name has 3 to 8 letters. Until you pick one, the chip shows the first 8 letters of your name. On a phone, the chip shows only your initial.
