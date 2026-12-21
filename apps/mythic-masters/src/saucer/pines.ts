@@ -153,8 +153,8 @@ export function pinesSet(env: THREE.Texture | null): Place {
   const PER = 32, boughs = new THREE.InstancedMesh(spray, needles, trees.length * PER); boughs.frustumCulled = false; scene.add(boughs);
   trees.forEach((t, i) => {
     e.set((r() - 0.5) * 0.07, r() * 6, (r() - 0.5) * 0.07); trunks.setMatrixAt(i, m.compose(V(t.x, -0.1, t.z), q.setFromEuler(e), V(t.r, t.h, t.r)));
-    for (let k = 0; k < PER; k++) { const up = 0.42 + 0.58 * (k / PER), len = (1 - up) * 3.6 + 0.8 + r() * 0.5; e.set((r() - 0.5) * 0.9, k * 2.4 + i + r() * 0.5, 0.26 - r() * 0.45, "YXZ"); const to = V(t.x, t.h * up - 0.32, t.z), over = to.length() < 13.5 && to.angleTo(HOVER) < 0.4 + (len * 0.6) / t.h; // nothing hangs between you and the saucer
-      boughs.setMatrixAt(i * PER + k, m.compose(V(t.x, t.h * up, t.z), q.setFromEuler(e), over ? V() : V(len, 1, len * 1.1))); const lit = clamp01(1.35 - Math.hypot(t.x - HOVER.x, t.z - HOVER.z) / 9), v = 0.35 + r() * 0.45 + lit * 0.7; boughs.setColorAt(i * PER + k, shade.setRGB(v * (1 + lit * 0.15), v * (1 + lit * 0.35), v)); }
+    for (let k = 0; k < PER; k++) { const up = 0.42 + 0.58 * (k / PER), len = (1 - up) * 3.6 + 0.8 + r() * 0.5; e.set((r() - 0.5) * 0.9, k * 2.4 + i + r() * 0.5, 0.26 - r() * 0.45, "YXZ"); const to = V(t.x, t.h * up - 0.32, t.z), over = to.length() < 13.5 && to.angleTo(HOVER) < 0.5 + (len * 0.75) / t.h; // nothing hangs between you and the saucer
+      boughs.setMatrixAt(i * PER + k, m.compose(V(t.x, t.h * up, t.z), q.setFromEuler(e), over ? V() : V(len, 1, len * 1.1))); const lit = clamp01(1.35 - Math.hypot(t.x - HOVER.x, t.z - HOVER.z) / 9), v = 0.35 + r() * 0.45 + lit * 0.35; boughs.setColorAt(i * PER + k, shade.setRGB(v * (1 + lit * 0.15), v * (1 + lit * 0.35), v)); }
   });
   const floorMap = litter(); floorMap.repeat.set(16, 16); const ground = mesh(new THREE.CircleGeometry(26, 48), new THREE.MeshStandardMaterial({ map: floorMap, bumpMap: floorMap, bumpScale: 4, roughness: 1 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
   // ferns: a fringe round your head at night, a carpet at dawn
