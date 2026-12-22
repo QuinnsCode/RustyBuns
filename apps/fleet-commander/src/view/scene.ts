@@ -539,7 +539,7 @@ export class Bridge {
   private drawLines(w: World, o: Overlay, now: number) {
     const pos: number[] = [], col: number[] = [];
     const seg = (x1: number, y1: number, z1: number, x2: number, y2: number, z2: number, c: THREE.Color, k = 1) => { pos.push(x1, y1, z1, x2, y2, z2); col.push(c.r * k, c.g * k, c.b * k, c.r * k * 0.1, c.g * k * 0.1, c.b * k * 0.1); };
-    const eng = { navy: new THREE.Color(ENGINE.navy), rim: new THREE.Color(ENGINE.rim) };
+    const eng = { navy: new THREE.Color(ENGINE.navy), rim: new THREE.Color(ENGINE.rim) }, alarm = new THREE.Color(0xff3a20);
     // Craft trails.
     const shown = (side: Side, id: number) => !o.sees || side === "navy" || o.sees.has(id);
     for (const g of w.wings) {
@@ -558,6 +558,15 @@ export class Bridge {
       if (!s) continue;
       const d = Math.max(1, Math.hypot(s.x - b.x, s.z - b.z));
       seg(b.x, 16, b.z, b.x - ((s.x - b.x) / d) * 40, 16, b.z - ((s.z - b.z) / d) * 40, eng.navy, 2);
+    }
+    // Sappers on their way: a dull red streak, blinking; clamped on, a lamp on the hull that quickens.
+    for (const p of w.sappers) {
+      const s = !p.dead && w.ships.find((o) => o.id === p.target);
+      if (!s) continue;
+      const d = Math.max(1, Math.hypot(s.x - p.x, s.z - p.z)), beat = p.until ? 9 - (p.until - w.t) * 0.7 : 2;
+      if (Math.sin(w.t * beat * 3) < -0.2) continue;
+      if (p.until) seg(p.x - 14, 34, p.z, p.x + 14, 34, p.z, alarm, 3);
+      else seg(p.x, 16, p.z, p.x - ((s.x - p.x) / d) * 46, 16, p.z - ((s.z - p.z) / d) * 46, alarm, 2.4);
     }
     // Capital drive plumes.
     for (const s of w.ships) {

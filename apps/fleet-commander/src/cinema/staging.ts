@@ -51,7 +51,7 @@ export interface Staging {
   /** Wreckage already there: how many pieces, round where, how far out, up to what size. */
   wreck?: readonly { at: Vec; spread: Vec; count: number; size: number; drift?: Vec; side?: Side }[];
   /** Lifepods: a dark can drifting with a lamp that blinks every so many seconds, until it stops. */
-  pods?: readonly { id: string; at: Vec; vel: Vec; from: number; every: number; until?: number; tint?: string }[];
+  pods?: readonly { id: string; at: Vec; vel: Vec; from: number; every: number; until?: number; /** It is not there after this. */ gone?: number; tint?: string }[];
   /** How much the camera is held by hand, 0 to 1. */
   hand?: number;
 }

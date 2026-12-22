@@ -7,7 +7,7 @@ import type { Place, SceneStage } from "@rustybuns/util/lab/shotlist";
 import { smoothstep } from "@rustybuns/util";
 import ASSETS from "./assets.json";
 import { faults, wardrobe } from "./wardrobe.ts";
-import { FILMS } from "../cinema/films/index.ts";
+import { filmFor } from "../cinema/films/index.ts";
 import { along, poseOf } from "../cinema/staging.ts";
 
 const at = (x: number, y: number, z: number) => ({ x, y, z });
@@ -109,7 +109,7 @@ export const CUES = ["hands.move", "hail.open", "hangar.open", "launch.go", "car
 
 /** `war.<film>.<actor or flight>`: where a staged film's ship or wing is (src/cinema/films). */
 function filmed(name: string): Place | undefined {
-  const [, film = "", who] = /^war\.([a-z0-9-]+)\.([a-z0-9-]+)$/.exec(name) ?? [], s = FILMS[film];
+  const [, film = "", who] = /^war\.([a-z0-9-]+)\.([a-z0-9-]+)$/.exec(name) ?? [], s = filmFor(film);
   const actor = s?.actors.find((a) => a.id === who), flight = s?.flights?.find((f) => f.id === who);
   if (actor) return (t) => { const p = poseOf(actor, t); return at(p.x, p.y, p.z); };
   if (flight) return (t) => at(...along(flight.path, t));

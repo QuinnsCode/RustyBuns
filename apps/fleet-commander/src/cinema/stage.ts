@@ -142,6 +142,19 @@ export class WarStage {
     this.hulls.clear(); this.scene.remove(...this.pods); this.fire.clear(); this.staged = null;
   }
 
+  /** Draws one small hidden frame of everything, so the first real one finds its shaders built. */
+  async warm() {
+    if (this.staged) return;
+    const at = [0, 0, 0] as const;
+    await this.load("warm", {
+      sky: { deep: "#030509", dust: "#1b2738", glow: "#0d1a2a", sun: [0.4, 0.45, 0.6], sunTint: "#fff0dc" },
+      actors: [{ id: "a", kind: "destroyer", at: [...at], breaks: { at: 1, cuts: [0] } }, { id: "b", kind: "cruiser", at: [0, 0, 300] }],
+      volleys: [{ from: { on: "a" }, to: { on: "b" }, gun: "bolt", side: "navy", start: 0, end: 2, every: 0.3 }],
+    });
+    // Two ends of the battle may have started a film while the hulls loaded: that one has the stage.
+    if (this.state().film === "warm") this.play(1.5, { from: { x: 0, y: 60, z: -260 }, at: { x: 0, y: 0, z: 0 }, mix: 1 }, 64, 36);
+  }
+
   /** Stages a film: its hulls in, its fire laid down. */
   async load(id: string, s: Staging) {
     if (this.staged?.id === id) return;
@@ -163,7 +176,7 @@ export class WarStage {
       const [x, y, z] = craftOf(f, i, t), [ax, ay, az] = craftOf(f, i, t - 0.05), [bx, , bz] = craftOf(f, i, t + 0.2);
       return { side: f.side, role: f.role, x, y, z, dx: (x - ax) / 0.05, dy: (y - ay) / 0.05, dz: (z - az) / 0.05, bank: Math.max(-1.3, Math.min(1.3, ((x - ax) * (bz - z) - (z - az) * (bx - x)) * 0.35)) };
     }).filter((c) => c !== null));
-    s.pods?.forEach((p, i) => { const g = (this.pods[i] ??= this.can()); g.visible = t >= p.from; g.position.set(p.at[0] + p.vel[0] * t, p.at[1] + p.vel[1] * t, p.at[2] + p.vel[2] * t); g.rotation.set(Math.sin(t * 0.16) * 0.3, -0.5 + t * 0.012, 0.35); this.scene.add(g); });
+    s.pods?.forEach((p, i) => { const g = (this.pods[i] ??= this.can()); g.visible = t >= p.from && t < (p.gone ?? Infinity); g.position.set(p.at[0] + p.vel[0] * t, p.at[1] + p.vel[1] * t, p.at[2] + p.vel[2] * t); g.rotation.set(Math.sin(t * 0.16) * 0.3, -0.5 + t * 0.012, 0.35); this.scene.add(g); });
     this.draw(t, shot, { sky: s.sky, world: s.world, grade: s.grade, hand: s.hand ?? 0.4 }, ships, crafts, w, h);
   }
 

@@ -5,8 +5,10 @@
 import { createElement, SkipForward } from "lucide";
 import { addCommands } from "@rustybuns/util/commands";
 import { Director, mountScenes, playNamed, sceneLink, type Frame, type SceneTable } from "@rustybuns/util/director";
-import { compile, type Compiled, type ShotScene } from "@rustybuns/util/lab/shotlist";
+import { compile, shotList, type Compiled, type ShotScene } from "@rustybuns/util/lab/shotlist";
 import { STORY } from "./anchors.ts";
+import { putLive } from "../cinema/films/index.ts";
+import type { Staging } from "../cinema/staging.ts";
 import type { Slots } from "./wardrobe.ts";
 import { Stage } from "./stage.ts";
 import "./story.css";
@@ -16,17 +18,35 @@ const files = import.meta.glob("../../scenes/*.json", { eager: true, import: "de
 /** The setting: scenes at their beats, on unless turned off. A page under automation (tests, probes) starts with them
  *  off; `?scenes=on` or `?scenes=off` wins over both. */
 const SETTING = "fleet-commander.scenes";
-function startsOn(): boolean {
-  const asked = new URLSearchParams(location.search).get("scenes");
+/** The same for the set pieces in a battle: `?moments=on`. */
+const MOMENTS = "fleet-commander.moments";
+function startsOn(what: "scenes" | "moments", key: string): boolean {
+  const asked = new URLSearchParams(location.search).get(what);
   if (asked === "on" || asked === "off") return asked === "on";
-  return !navigator.webdriver && localStorage.getItem(SETTING) !== "off";
+  return !navigator.webdriver && localStorage.getItem(key) !== "off";
 }
+
+/** Films told over several scenes, by name: `?film=last-breath`, and a Cmd+K command each. */
+const FILMS: { readonly [name: string]: { title: string; scenes: readonly string[] } } = {
+  "last-breath": { title: "The Last Breath", scenes: [1, 2, 3, 4, 5].map((n) => `last-breath-${n}`) },
+};
+/** A set piece: its staging, and its shot list (the shape scenes/*.json has). */
+export interface Piece { staging: Staging; list: object }
 
 /** What the game holds: its scenes, each played once a run at its moment. */
 export interface Story {
   /** Plays `name` at its beat, unless scenes are off or it has played this run. `who` renames a speaker
    *  ("Lumidian captain" to this system's rival), `slots` says who fills one ("cast.captain"). True if it plays. */
   beat(name: string, who?: Record<string, string>, slots?: Slots): boolean;
+  /** `beat` for a run of scenes, one after the other; if one is up already, they follow it. True if any will play. */
+  beats(names: readonly string[]): boolean;
+  /** A set piece from the battle (src/cinema/setpiece.ts), over it at once. A key or a click cuts it, and the key still
+   *  reaches the game. False if one can't go up now. */
+  moment(piece: Piece): boolean;
+  /** Whether the battle's set pieces are on. */
+  moments: boolean;
+  /** Builds the war stage while nothing is happening, so the first set piece doesn't wait for its shaders. */
+  warm(): void;
   /** Who fills a slot in every scene from now on, under what a beat's own `slots` say: you, at your career step. */
   dressed: Slots;
   /** A scene is up, or loading: the battle waits and the game hears no keys. */
@@ -34,7 +54,7 @@ export interface Story {
   /** A new run: every beat may play once more. */
   newRun(): void;
   on: boolean;
-  state(): { on: boolean; played: string[]; playing: string | null };
+  state(): { on: boolean; played: string[]; playing: string | null; next: string[]; moments: boolean };
 }
 
 export function mountStory(ended: () => void = () => {}): Story {
@@ -47,11 +67,14 @@ export function mountStory(ended: () => void = () => {}): Story {
   const director = new Director<ShotScene>();
   let view: ReturnType<typeof makeView> | null = null;
   let loop = 0, last = 0, skip = false, loading = false, who: Record<string, string> = {};
-  let on = startsOn();
+  let on = startsOn("scenes", SETTING), moments = startsOn("moments", MOMENTS);
+  /** The scenes to follow the one that is up, and the battle's set piece, if that is what is up. */
+  const next: string[] = [];
+  let piece: Compiled | null = null;
   const played = new Set<string>();
 
   const draw = (f: Frame<ShotScene>) => {
-    const c = f.scene && byId.get(f.scene.id);
+    const c = f.scene && (piece ?? byId.get(f.scene.id));
     if (!view || !c) return;
     view.stage.draw(c, f.t, f.shot);
     view.show(f, who);
@@ -60,6 +83,9 @@ export function mountStory(ended: () => void = () => {}): Story {
     cancelAnimationFrame(loop);
     loop = 0;
     director.cut();
+    piece = null;
+    const after = next.shift();
+    if (after) { void play(after, undefined, {}, story.dressed); return; }
     if (view) view.root.hidden = true;
     who = {};
     ended();
@@ -72,10 +98,13 @@ export function mountStory(ended: () => void = () => {}): Story {
     draw(f);
     loop = requestAnimationFrame(tick);
   };
+  const shown = () => (view ??= makeView(() => { if (piece) return stop(); skip = true; director.paused = false; }));
   const play = async (name: string, t?: number, names: Record<string, string> = {}, slots: Slots = {}): Promise<boolean> => {
     const c = byId.get(name);
     if (!c) return false;
-    view ??= makeView(() => { skip = true; director.paused = false; });
+    const view = shown();
+    piece = null;
+    view.root.classList.remove("live");
     view.root.hidden = false;
     who = names;
     loading = true;
@@ -90,11 +119,30 @@ export function mountStory(ended: () => void = () => {}): Story {
     return true;
   };
 
+  /** A set piece loads with the battle still on the screen, then cuts in. */
+  const cutIn = async ({ staging, list }: Piece) => {
+    const v = shown();
+    loading = true;
+    try {
+      putLive(shotList(list).id, staging);
+      const c = compile(list, STORY.resolve);
+      await v.stage.load(c);
+      piece = c;
+      director.play(c.scene);
+    } catch (e) { console.error(`set piece: ${e instanceof Error ? e.message : String(e)}`); return; } finally { loading = false; }
+    v.root.classList.add("live");
+    v.root.hidden = false;
+    cancelAnimationFrame(loop);
+    last = performance.now();
+    draw(director.step(0));
+    loop = requestAnimationFrame(tick);
+  };
+
   mountScenes({
     list: () => all.map((c) => c.list.id),
     play,
     state: () => {
-      const f = director.frame, c = f.scene && byId.get(f.scene.id);
+      const f = director.frame, c = f.scene && (piece ?? byId.get(f.scene.id));
       if (!c) return { scene: null };
       return { scene: c.list.id, t: Math.round(f.t * 100) / 100, take: f.reel?.take, line: f.line, cards: f.cards.map((k) => k.card.text), cues: c.scene.cues.filter(([at]) => at <= f.t).map(([, cue]) => cue), assets: view?.stage.from(c) };
     },
@@ -104,6 +152,8 @@ export function mountStory(ended: () => void = () => {}): Story {
   // While a scene is up, keys are its own: any one skips, and the game underneath hears none of them.
   window.addEventListener("keydown", (e) => {
     if (!(director.scene || loading) || e.metaKey || e.ctrlKey || e.altKey) return;
+    // A set piece is not worth an order: it goes, and the key does what it does.
+    if (piece) return stop();
     e.stopImmediatePropagation();
     e.preventDefault();
     skip = true;
@@ -112,6 +162,10 @@ export function mountStory(ended: () => void = () => {}): Story {
 
   const link = sceneLink(location.search);
   if (link) void play(link.name, link.t ?? undefined);
+  const film = (name: string) => { const [first, ...rest] = FILMS[name]?.scenes ?? []; next.splice(0, next.length, ...rest); return first ? play(first) : Promise.resolve(false); };
+  const asked = new URLSearchParams(location.search).get("film");
+  if (asked && Object.hasOwn(FILMS, asked)) void film(asked);
+  addCommands(Object.entries(FILMS).map(([name, f]) => ({ name: `fleet_commander_film_${name.replaceAll("-", "_")}`, title: `Film: ${f.title}`, group: "Story", description: `Watch ${f.title} from the start, ${f.scenes.length} scenes in a row. A key skips one.`, execute: () => film(name) })));
 
   const story: Story = {
     beat(name, names, slots) {
@@ -120,14 +174,30 @@ export function mountStory(ended: () => void = () => {}): Story {
       void play(name, undefined, names, { ...story.dressed, ...slots });
       return true;
     },
+    beats(names) {
+      const fresh = names.filter((n) => on && byId.has(n) && !played.has(n) && !next.includes(n));
+      for (const n of fresh) played.add(n);
+      next.push(...fresh);
+      const first = fresh.length && !story.busy ? next.shift() : undefined;
+      if (first) void play(first, undefined, {}, story.dressed);
+      return fresh.length > 0;
+    },
+    moment(p) {
+      if (!moments || story.busy) return false;
+      void cutIn(p);
+      return true;
+    },
+    get moments() { return moments; },
+    set moments(v) { moments = v; localStorage.setItem(MOMENTS, v ? "on" : "off"); },
+    warm() { if (moments && !story.busy) void shown().stage.war.warm(); },
     dressed: {},
     get busy() { return loading || !!director.scene; },
-    newRun: () => played.clear(),
+    newRun: () => { played.clear(); next.length = 0; },
     get on() { return on; },
     set on(v) { on = v; localStorage.setItem(SETTING, v ? "on" : "off"); },
-    state: () => ({ on, played: [...played], playing: director.scene?.id ?? (loading ? "loading" : null) }),
+    state: () => ({ on, played: [...played], playing: director.scene?.id ?? (loading ? "loading" : null), next: [...next], moments }),
   };
-  addCommands([{ name: "fleet_commander_scenes_toggle", title: "Story scenes: on or off", group: "Story", description: "Turn the story scenes at their moments in the game on or off. Answers whether they are on.", execute: () => (story.on = !story.on) }]);
+  addCommands([{ name: "fleet_commander_scenes_toggle", title: "Story scenes: on or off", group: "Story", description: "Turn the story scenes at their moments in the game on or off. Answers whether they are on.", execute: () => (story.on = !story.on) }, { name: "fleet_commander_moments_toggle", title: "Battle set pieces: on or off", group: "Story", description: "Turn the short films of the battle (a ship lost, a mine, a sapper's charge) on or off. Answers whether they are on.", execute: () => (story.moments = !story.moments) }]);
   return story;
 }
 

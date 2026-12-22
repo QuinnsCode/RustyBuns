@@ -5,6 +5,12 @@ import { everything } from "./everything.ts";
 import { flag } from "./flag.ts";
 import { corner, morrow } from "./morrow.ts";
 
+/** The set piece on now, by its id: one at a time (src/cinema/setpiece.ts makes them mid-battle). */
+let live: { id: string; staging: Staging } | null = null;
+export const putLive = (id: string, staging: Staging) => { live = { id, staging }; };
+/** The staging a scene plays: a film, or the set piece on now. */
+export const filmFor = (id: string): Staging | undefined => (live?.id === id ? live.staging : FILMS[id]);
+
 export const FILMS: { readonly [scene: string]: Staging } = {
   "last-breath-1": morrow,
   "last-breath-2": corner,

@@ -8,6 +8,7 @@
 import * as dm from "@rustybuns/util/dmath";
 import { clamp, len, nextRandom } from "@rustybuns/util";
 import type { Pending } from "./plays.ts";
+import { stepSappers, type Sapper } from "./sappers.ts";
 import { BELT, EXIT, mined, offMines, wayRound, type Ground } from "./ground.ts";
 import { TENDER_NAMES, WING_CALLS, type Role, type ShipKind, type Side } from "../names.ts";
 
@@ -115,6 +116,8 @@ export interface Ship {
   load?: number; docked?: boolean;
   /** Among the mines of a belt: the way made since the last one it struck, and whether it has struck any. */
   mined?: number; struck?: boolean;
+  /** Mines it has struck, and sappers' charges that have gone off on it: each new one is a moment for the camera. */
+  strikes?: number; charged?: number;
   /** A Lumidian capital ship's drive and engines, the stages under its shields; null on every other hull. */
   core: Core | null;
 }
@@ -169,7 +172,7 @@ export interface Torp { id: number; side: Side; x: number; z: number; vx: number
 export interface Planet { name: string; x: number; z: number; r: number; base: number; baseMax: number }
 
 /** What dealt a hit on a ship, for the after-action report. */
-export type DmgSrc = "guns" | "torps" | "craft" | "rake" | "mines";
+export type DmgSrc = "guns" | "torps" | "craft" | "rake" | "mines" | "charges";
 export type FxKind = "gun" | "pdc" | "bolt" | "boom" | "bigboom" | "rake" | "jump" | "torphit";
 /** `y`: the height (in layers) it happens at, for craft. */
 export interface Fx { n: number; k: FxKind; side: Side; x1: number; z1: number; x2: number; z2: number; y: number }
@@ -231,6 +234,8 @@ export interface World {
   /** Boarding: the shuttles still in your destroyer's hangar, those on their way or docked, the capture clock running
    *  (null: none), and the Liberation hulls you have taken. See `board`. */
   shuttles: number; boarders: Shuttle[]; capture: { target: number; from: number } | null; taken: number[];
+  /** Liberation sappers out now, and whether this battle has had its team (sappers.ts). */
+  sappers: Sapper[]; sapped: boolean;
   /** The other side's minds (and your plain commanders) fly the three layers too. Off by default and in the
    *  lessons, where every wing stays level unless you move it. */
   layers: boolean;
@@ -384,8 +389,8 @@ export function emptyWorld(seed: number, mode: World["mode"] = "flagship"): Worl
     focus: 30, foresightUntil: 0, tranceUntil: 0, voiceUntil: 0, pending: [],
     rimTemper: "zealot", rimDoctrine: "steady", rimIntent: "", rimNext: 0,
     flagship: 0, limit: 480,
-    stats: { navyCraftLost: 0, rimCraftLost: 0, torpsShot: 0, torpsHit: 0, splits: 0, shipsLost: { navy: 0, rim: 0 }, dealt: { navy: { guns: 0, torps: 0, craft: 0, rake: 0, mines: 0 }, rim: { guns: 0, torps: 0, craft: 0, rake: 0, mines: 0 } } },
-    groupN: 0, field: null, ground: null, goal: null, shuttles: BOARD.shuttles, boarders: [], capture: null, taken: [], layers: false, scale: SMALL, hunt: false, supply: { navy: 0, rim: 0 }, tender: { navy: 0, rim: 0 },
+    stats: { navyCraftLost: 0, rimCraftLost: 0, torpsShot: 0, torpsHit: 0, splits: 0, shipsLost: { navy: 0, rim: 0 }, dealt: { navy: { guns: 0, torps: 0, craft: 0, rake: 0, mines: 0, charges: 0 }, rim: { guns: 0, torps: 0, craft: 0, rake: 0, mines: 0, charges: 0 } } },
+    groupN: 0, field: null, ground: null, goal: null, shuttles: BOARD.shuttles, boarders: [], sappers: [], sapped: false, capture: null, taken: [], layers: false, scale: SMALL, hunt: false, supply: { navy: 0, rim: 0 }, tender: { navy: 0, rim: 0 },
   };
 }
 
@@ -792,6 +797,7 @@ function pressPick(w: World, g: Wing, o: ZoneOrder) {
 export function hitShip(w: World, s: Ship, dmg: number, fromX: number, fromZ: number, bypass = 0, side: Side = s.side === "navy" ? "rim" : "navy", src: DmgSrc = "guns") {
   if (s.dead) return;
   w.stats.dealt[side][src] += dmg;
+  if (src === "mines") s.strikes = (s.strikes ?? 0) + 1;
   const bearing = wrap(dm.atan2(fromZ - s.z, fromX - s.x) - s.a);
   const off = Math.abs(bearing);
   // How well the shield holds from this arc: 1 dead ahead, 0.4 from behind.
@@ -1456,6 +1462,7 @@ export function step(w: World, brains: Brain[] = []) {
   for (const g of w.wings) stepWing(w, g, dt);
   stepTorps(w, dt);
   if (w.boarders.length) stepBoarding(w, dt);
+  stepSappers(w, dt);
   judge(w);
 }
 

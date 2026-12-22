@@ -3,12 +3,12 @@
   "about": "The Last Breath, chapter three: a shuttle under white lights comes to talk terms, and it is too heavy.",
   "seconds": 40,
   "order": 62,
-  "cast": { "sovereign": "war.last-breath-3.sovereign", "shuttle": "war.last-breath-3.shuttle", "anchor": "war.last-breath-3.anchor", "lantern": "war.last-breath-3.lantern" },
+  "cast": { "flagship": "war.last-breath-3.flagship", "shuttle": "war.last-breath-3.shuttle", "anchor": "war.last-breath-3.anchor", "open-hand": "war.last-breath-3.open-hand" },
   "assets": { "set.war": "war.origin" },
   "takes": [
     { "shot": "dolly", "seconds": 9, "from": [ 420, 12, 40 ], "to": [ 330, 8, 34 ], "look": "shuttle", "lens": 38 },
     { "shot": "track", "seconds": 8, "subject": "shuttle", "offset": [ 15, 4, 9 ], "lag": 0.05, "lens": 40 },
-    { "shot": "dolly", "seconds": 6, "from": { "on": "sovereign", "offset": [ 84, 44, -70 ] }, "to": { "on": "sovereign", "offset": [ 104, 42, -62 ] }, "look": "shuttle", "lens": [ 34, 24 ] },
+    { "shot": "dolly", "seconds": 6, "from": { "on": "flagship", "offset": [ 84, 44, -70 ] }, "to": { "on": "flagship", "offset": [ 104, 42, -62 ] }, "look": "shuttle", "lens": [ 34, 24 ] },
     { "shot": "dolly", "seconds": 9, "from": [ -10, 40, 250 ], "to": [ -20, 44, 262 ], "look": [ -20, 2, 40 ], "lens": 46, "slow": 0.7 },
     { "shot": "dolly", "seconds": 8, "from": { "on": "anchor", "offset": [ 60, 14, 96 ] }, "to": { "on": "anchor", "offset": [ 40, 12, 84 ] }, "look": "anchor", "lens": 40, "slow": 0.6 }
   ],

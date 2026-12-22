@@ -10,7 +10,7 @@ import type { SceneShot } from "@rustybuns/util/director";
 import { arr, num, obj, oneOf, opt, rec, str } from "@rustybuns/util/guard";
 import ASSETS from "./assets.json";
 import { dressOf, personOf, wardrobe, type Slots, type Wardrobe } from "./wardrobe.ts";
-import { FILMS } from "../cinema/films/index.ts";
+import { filmFor } from "../cinema/films/index.ts";
 import { WarStage } from "../cinema/stage.ts";
 
 const SHAPES = ["bridge", "flagbridge", "hangar", "box", "figure", "table", "hands", "ring", "ghostlines", "torpedo", "bar", "glow", "ship", "swarm", "fleet", "star", "war"] as const;
@@ -250,7 +250,7 @@ export const DEFAULT_LOOK = {
 } as const satisfies SceneLook;
 
 /** The battle staged for a scene that asks for the war stage (`set.war`). */
-const filmOf = (c: Compiled) => (c.list.assets?.["set.war"] ? FILMS[c.list.id] : undefined);
+const filmOf = (c: Compiled) => (c.list.assets?.["set.war"] ? filmFor(c.list.id) : undefined);
 
 export class Stage {
   private filmStage: WarStage | null = null;
