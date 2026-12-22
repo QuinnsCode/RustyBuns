@@ -61,6 +61,19 @@ the chase. Each system adds its own `orders-*` scenes over the shared ones. Buil
 `datrino-broadcast`, `datrino-right-call` and `last-order`; the flag captain is Captain Ilse Marrow (`cast.flagcaptain`),
 a name the owner may change.
 
+## The owner's turn (2026-12-21): the last breath, and films of your own battle
+
+Two asks. A finale with weight: the group that killed the Commander's family is cornered at the Core, and it has to end
+there without the corner cutting your throat. And small films of the battle itself, set off by what you did.
+
+- **The Last Breath** is five short chapters, told on the radio. It never says who is right. The Commander's grief is one
+  rule of a child's game ("you have to wave back"); the other side is people too, some of them children, and the last
+  shot is one pod with one small life sign. The battle leads into it, and only sinking the Speaker's ship earns the end:
+  board her, and it stays unsaid.
+- **Set pieces** come from what happens, never from a timer: a loss, a mine, sappers, a ship cut to a third. Four to six in a
+  battle. They hold the battle, they never eat an order, and one switch turns them off.
+- **Sappers** are there so a careless screen costs something you can see. The answer is the wing you kept home.
+
 ## Pillars
 
 1. **You are the admiral, not the pilot.** You never fly a fighter. You watch wings go out like sparks and you choose

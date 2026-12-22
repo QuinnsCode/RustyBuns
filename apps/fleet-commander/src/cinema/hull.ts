@@ -136,7 +136,7 @@ function nozzlesOf(level: THREE.Object3D, len: number): Nozzle[] {
     if (!at) out.push({ n: 1, x: p.x, y0: p.y, y1: p.y, z0: p.z, z1: p.z });
     else { at.n++; at.x = Math.min(at.x, p.x); at.y0 = Math.min(at.y0, p.y); at.y1 = Math.max(at.y1, p.y); at.z0 = Math.min(at.z0, p.z); at.z1 = Math.max(at.z1, p.z); }
   }
-  return out.map((c) => ({ x: c.x, y: (c.y0 + c.y1) / 2, z: (c.z0 + c.z1) / 2, r: Math.max(c.y1 - c.y0, c.z1 - c.z0) / 2 })).filter((c) => c.r > len * 0.003).sort((a, b) => b.r - a.r).slice(0, 8);
+  return out.flatMap((c) => { const r = Math.max(c.y1 - c.y0, c.z1 - c.z0) / 2; return r > len * 0.003 ? [{ x: c.x, y: (c.y0 + c.y1) / 2, z: (c.z0 + c.z1) / 2, r }] : []; }).sort((a, b) => b.r - a.r).slice(0, 8);
 }
 
 /** One ship on the war stage. */

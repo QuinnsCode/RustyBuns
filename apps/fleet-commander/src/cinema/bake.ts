@@ -64,7 +64,7 @@ export function pop(f: Fire, d: Dice, at: Vec, vel: Vec, t: number, size = 3) {
 export function burst(f: Fire, d: Dice, at: Vec, vel: Vec, t: number, size: number, plate: number, big = false) {
   f.puff({ at, vel, born: t, life: big ? 0.42 : 0.3, from: size * 1.6, to: size * (big ? 4.6 : 3.6), kind: "flash", heat: big ? 1.1 : 1, tint: 0xfff0dc, seed: d.next() });
   const n = big ? 16 : 8;
-  for (let i = 0; i < n; i++) { const w = d.way(), k = size * d.span(0.15, 0.6); f.puff({ at: add(at, w, k), vel: add(vel, w, size * d.span(0.12, 0.45)), born: t + d.span(0, 0.18), life: d.span(1.4, big ? 5 : 3), from: size * 0.35, to: size * d.span(0.7, 1.5), kind: "fire", heat: d.span(0.75, 1.25), seed: d.next() }); }
+  for (let i = 0; i < n; i++) { const w = d.way(), k = size * d.span(0.15, 0.6); f.puff({ at: add(at, w, k), vel: add(vel, w, size * d.span(0.12, 0.45)), born: t + d.span(0, 0.18), life: d.span(1.4, big ? 5 : 3), from: size * 0.35, to: size * d.span(0.7, 1.5), kind: "fire", heat: d.span(0.6, 1.05), seed: d.next() }); }
   f.puff({ at, vel, born: t, life: big ? 2.6 : 1.3, from: size, to: size * (big ? 9 : 5), kind: "shell", heat: big ? 1 : 0.6, tint: 0xffc890, seed: d.next() });
   sparks(f, d, at, vel, t, big ? 130 : 40, 26 + size * 3, size);
   plates(f, d, at, vel, t, big ? 60 : 14, 8 + size * 0.7, size * 0.2, plate);

@@ -26,7 +26,7 @@ test("a moment of the battle cuts in by itself, holds the battle, and gives way 
   await waitFor(tab, "the film playing on", `(window.__scenes.state().t ?? 0) > ${(up.t ?? 0) + 0.5}`, 30_000);
   expect(await tab.eval<number>("fleetCommander.state().battle.t")).toBe(held);
   // The picture is a picture: not one flat colour.
-  const { data } = await tab.call<{ data: string }>("Page.captureScreenshot", { format: "png" });
+  const { data } = await tab.call("Page.captureScreenshot", { format: "png" });
   expect(data.length).toBeGreaterThan(60_000);
   // F goes back to the flagship and picks her: the film goes, and the key does that.
   await tab.eval("(fleetCommander.pause(true), fleetCommander.select(), 0)");

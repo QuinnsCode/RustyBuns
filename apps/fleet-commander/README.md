@@ -346,7 +346,14 @@ People are dressed from `src/story/wardrobe.json`, one uniform per rank per side
 | `corvanth-question` | Corvanth, ten seconds into your first battle there: Captain Ilse Marrow, your flag captain, asks what you see |
 | `datrino-broadcast` | the jump into the fourth system: the Vox of Lumaria (the Speaker's wardrobe) to every ship |
 | `datrino-right-call` | the fourth system, their first wing down: the flag captain calls the carrier's next move |
+| `last-breath-1`, `-2` | "The Last Breath", the Core's finale: the Morrow, eleven years ago, then the cat in the corner, before the Core's line |
+| `last-breath-3` | the Speaker's own ship in reach: a white flag |
+| `last-breath-4` | her hull under 60%: everything both sides have, and the *Resolute* |
+| `last-breath-5` | the Speaker's ship sunk (not boarded, not jumped): the last breath |
 | `last-order` | the end of the battle at the Core, in place of the debrief: the order that ends the chase |
+
+**The Last Breath** plays from end to end at `/?film=last-breath`, or from Cmd+K "Film: The Last Breath" (about four
+minutes; a key skips a chapter). Its battles are staged films, not boxes: see "The war stage" below.
 
 **Your career:** one step per stretch of the chase (`CAREER` in `src/names.ts`): Recruit, Instructor in training
 (combat engineer school), Blackwing strategist. Each step is a person in the wardrobe (`cast.recruit`, `cast.engineer`,
@@ -369,6 +376,30 @@ The takes' seconds must add up to the scene's. The anchors and cues a scene may 
 (a moving anchor starts from a cue, so the file owns the timing); asset ids are in `src/story/assets.json`. Every
 character, set and ship is a placeholder until a GLB named after its id lands in
 [`public/assets/`](public/assets/README.md).
+
+## The war stage
+
+`src/cinema/` draws a space battle the way a film would shoot it: the game's own hulls under one hard sun, hulls that
+break along a torn, glowing edge, tracers, point defence, flak, fireballs, debris and a camera held by hand. A film is
+plain data (`Staging` in `staging.ts`: who is there, who fires on whom, what breaks and when), and every effect is
+written once with the second it is born, so a scene can be held at any second (`&t=6`) and a slow take slows the guns
+with it. A story scene asks for it by listing the asset `set.war`; its staging is `src/cinema/films/<name>.ts`, and
+`war.<scene>.<actor>` is an anchor for the camera.
+
+**The battle's own set pieces.** When something big happens in a battle the same stage films it, for 6 to 8 seconds,
+with your ships: a capital ship lost (theirs or yours), a hull on a mine, sappers' charges going off, a big ship cut to
+a third of its hull. `moments.ts` watches for one after each tick and rests between them, and `setpiece.ts` turns the
+battle as it stands into a staging and a shot list. Headings, wounds, wings and who is shooting are the battle's;
+distances are drawn in, as a long lens does. The battle waits, any key cuts it **and still does its own work**, and Cmd+K
+"Battle set pieces: on or off" is the setting. They are off in lessons, and off under automation unless `?moments=on`.
+`fleetCommander.moments(on?)` reads or sets it; `fleetCommander.moment("lost", id)` puts one up now. Tests:
+`test/setpiece.test.ts`, `test/setpiece-journey.test.ts`.
+
+**Sappers** (`src/sim/sappers.ts`): once in each big battle, a slow, cold skiff leaves a Liberation carrier, cruiser or
+minelayer for one of your ships, an escort before the flagship. Sensors calls it. Interceptors or escorts near it shoot
+it down in seconds. Left alone it clamps on, and nine seconds later its charges take 6% of that ship's hull; they never
+sink a ship on their own. Over 24 seeds a system, the plain commander (who ignores them) still catches the carrier 75%
+of the time or more in every system.
 
 ## What's in it
 
