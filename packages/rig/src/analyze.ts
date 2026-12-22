@@ -411,7 +411,11 @@ function nearestBone(x: number, y: number, z: number, joints: number[], parents:
   return best;
 }
 
-export function analyze(pos: Float32Array, idx: Uint32Array, opts: Partial<RigOptions> = {}): RigResult {
+/** A skeleton someone drew: joint 0 is the root, each parent before its children, joints inside the mesh. */
+export interface Drawn { joints: number[]; parents: number[] }
+
+/** Finds the skeleton and the skin weights. Given a `drawn` skeleton it keeps that one and only finds the weights. */
+export function analyze(pos: Float32Array, idx: Uint32Array, opts: Partial<RigOptions> = {}, drawn?: Drawn): RigResult {
   const o = { ...DEFAULT_OPTIONS, ...opts };
   o.resolution = Math.min(Math.max(Math.floor(o.resolution), 16), 320);
   o.seal = Math.min(Math.max(Math.floor(o.seal), 0), 4);
@@ -447,7 +451,7 @@ export function analyze(pos: Float32Array, idx: Uint32Array, opts: Partial<RigOp
   const t2 = performance.now();
 
   const diag = Math.sqrt((g.nx - 4 - 2 * o.seal) ** 2 + (g.ny - 4 - 2 * o.seal) ** 2 + (g.nz - 4 - 2 * o.seal) ** 2) * g.h;
-  const sk = buildSkeleton(g, solid, geo, root, o, diag);
+  const sk = drawn ? { joints: Float32Array.from(drawn.joints), jointsF64: drawn.joints, parents: Int32Array.from(drawn.parents) } : buildSkeleton(g, solid, geo, root, o, diag);
   const t3 = performance.now();
 
   const V = pos.length / 3;

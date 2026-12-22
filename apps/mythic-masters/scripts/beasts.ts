@@ -27,12 +27,13 @@ import { readdirSync, watch } from "node:fs";
 import { runBlender, warmBlender, type WarmBlender } from "@rustybuns/cli/blender";
 import { availableParallelism } from "node:os";
 import { join } from "node:path";
-import { int, num, obj, opt } from "@rustybuns/util/guard";
+import { int, num, obj, oneOf, opt } from "@rustybuns/util/guard";
 import { analyze, rigToWire } from "@rustybuns/rig";
 import { loadGlb } from "@rustybuns/rig/model";
 import { feetOf, feetPaired, wingsOf, type BeastRig } from "../src/beasts.ts";
 import { SHEET_WHO } from "../src/roster.ts";
 import { judge, OUT, shoot } from "./beast-loop.ts";
+import { Drawing, rigid, sheetBones } from "./sheet-bones.ts";
 import { help } from "../../../scripts/help.ts";
 import { queued } from "../../../scripts/blender-queue.ts";
 
@@ -43,8 +44,9 @@ const APP = join(import.meta.dir, "..");
 // `rig` (optional): the voxel rigger's bone length (a share of the model's diagonal) and most bones a limb splits into,
 // for a beast whose limbs must bend along their whole length (the agropelter's rubber-hose arms), and its voxel grid
 // (default 96 a side), finer for a beast whose arms hang close to its legs (the sasquatch's hands by its thighs merge
-// into the legs at 96, #7221); others keep the defaults
-const RigKnobs = obj({ resolution: opt(int(16, 320)), boneLength: opt(num(0.01, 0.3)), maxBonesPerChain: opt(int(1, 16)) });
+// into the legs at 96, #7221); others keep the defaults. `from: "sheet"` takes the skeleton from the sheet's own nodes and
+// links instead (sheet-bones.ts): named bones, the left side the right's mirror, a real neck, head and jaw
+const RigKnobs = obj({ resolution: opt(int(16, 320)), boneLength: opt(num(0.01, 0.3)), maxBonesPerChain: opt(int(1, 16)), from: opt(oneOf(["sheet"] as const)) });
 const Sheet = obj({ ...SHEET_WHO, feet: int(0, 8), wings: opt(int(0, 8)), budget: num(100, 20000, 3000), rig: opt(RigKnobs) });
 
 help(import.meta.path);
@@ -129,7 +131,10 @@ async function rig(id: string, feet: number, expectWings?: number, knobs?: Retur
   const glb = Bun.file(join(APP, "public", "models", `${id}.glb`));
   const model = await loadGlb(await glb.arrayBuffer(), id);
   const t0 = performance.now();
-  const r = analyze(model.positions, model.indices, { resolution: 96, ...Object.fromEntries(Object.entries(knobs ?? {}).filter(([, v]) => v !== undefined)) });
+  const { from, ...grid } = knobs ?? {};
+  const drawn = from === "sheet" ? sheetBones(Drawing(await Bun.file(join(APP, SHEETS.get(id)!)).json()), model.bounds) : null;
+  const r = analyze(model.positions, model.indices, { resolution: 96, ...Object.fromEntries(Object.entries(grid).filter(([, v]) => v !== undefined)) }, drawn ?? undefined);
+  if (drawn) rigid(model, r);
   const ms = performance.now() - t0;
   const tips: number[] = [];
   const hasKids = new Array<boolean>(r.parents.length).fill(false);
@@ -140,10 +145,10 @@ async function rig(id: string, feet: number, expectWings?: number, knobs?: Retur
     height = Math.max(height, model.positions[i + 1]!);
     extent = Math.max(extent, Math.abs(model.positions[i]!) * 2, Math.abs(model.positions[i + 2]!) * 2);
   }
-  const found = feetOf(r, tips, height);
+  const found = drawn ? drawn.feet : feetOf(r, tips, height);
   const wings = wingsOf(r, tips.filter((t) => !found.includes(t)), height, extent, expectWings);
   // timings are wall-clock: zeroed in the file, so a rebuild of an unchanged beast is byte for byte the same
-  const sidecar: BeastRig = { ...rigToWire(r), timings: { voxelize: 0, distance: 0, skeleton: 0, weights: 0 }, tips, feet: found, wings, height: +height.toFixed(4), extent: +extent.toFixed(4) };
+  const sidecar: BeastRig = { ...rigToWire(r), timings: { voxelize: 0, distance: 0, skeleton: 0, weights: 0 }, tips, feet: found, wings, height: +height.toFixed(4), extent: +extent.toFixed(4), ...(drawn ? { names: drawn.names } : {}) };
   await Bun.write(join(APP, "public", "models", `${id}.rig.json`), JSON.stringify(sidecar));
   const paired = feetPaired(r, found, extent);
   return { joints: r.parents.length, tips: tips.length, feet: found.length, paired, wings: wings.length, ms, ok: found.length === feet && paired && (expectWings === undefined || wings.length === expectWings), tris: model.triangles };

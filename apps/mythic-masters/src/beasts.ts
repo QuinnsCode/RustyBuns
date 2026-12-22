@@ -40,6 +40,8 @@ export const BeastRig = obj({
   timings: obj({ voxelize: num(0, 1e6), distance: num(0, 1e6), skeleton: num(0, 1e6), weights: num(0, 1e6) }),
   tips: arr(int(0, 1023), 64), feet: arr(int(0, 1023), 8), wings: arr(int(0, 1023), 8), height: num(0.01, 2), extent: num(0.01, 2),
   fitTo: opt(arr(num(-1e4, 1e4), 6, { min: 6 })), from: opt(str(32)),
+  /** Each joint's name, on a rig taken from the beast's sheet (scripts/sheet-bones.ts): `head`, `jaw`, `l_elbow`. */
+  names: opt(arr(str(40), 1024)),
 });
 export type BeastRig = Of<typeof BeastRig>;
 
@@ -686,6 +688,8 @@ export function ledgeOff(f: Pick<Fighter, "state" | "onGround" | "invuln" | "b">
 /** The ground of the open world under a walker (#8226): its height anywhere, so each foot lands on its own, and how the body
  *  rides it (radians): nose up a slope, tipped across one, banked into a turn. */
 export interface Footing { at: (x: number, z: number) => number; pitch: number; roll: number; bank: number }
+/** The ring's floor, level at 0: a fight's bodies plant their feet on it as the open world's do on its ground (#8288). */
+export const RING: Footing = { at: () => 0, pitch: 0, roll: 0, bank: 0 };
 /** How much of a slope an upright body leaves to its legs, standing straight on it. */
 const STANDS = 0.75;
 /** A swinging foot keeps aiming at where it will be wanted for this share of its swing. */
