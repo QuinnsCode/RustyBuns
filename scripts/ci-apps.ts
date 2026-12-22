@@ -60,6 +60,7 @@ export const APPS: Record<string, App> = {
   "agentworld":        { test: "bun test test", drop: false },
   "starter-game":      { test: "bun test test", drop: false },
   "fleet-commander":   { test: "bun test test", drop: false },
+  "stage":             { test: "bun test test", drop: false, with: ["fleet-commander"] },
   "load-in":           { test: "bun test test", drop: false },
   "pwa-example":       { test: "bun test test", drop: false, boot: true },
   "qview3d":           { test: "bun test test", drop: false },
