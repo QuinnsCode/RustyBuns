@@ -56,11 +56,12 @@ From the code: src/journey.ts nextUp, heal; src/main.ts (the result note); src/w
 ## 7. Binding
 
 - You can try to bind a creature when its health is under 45%. For a region's boss it must be under 30%. Press B.
+- You can meet a region's boss before you reach its lair, in the wild or on a trail's stone. You can fight it there, but you cannot bind it until you have beaten it in its own lair.
 - You get 3 tries of ink in each fight. A try holds 30% of the time at the line and up to 95% as its health goes to nothing. A boss is half as easy: 15% up to 47.5%.
 - You cannot bind a creature that is knocked out. If you knock it out first, it gets away.
 - In a fight the Book says this itself, on its scrap of paper under the bind box: how far to wear the foe down, the odds a try holds at the foe's health now (in tenths, from the same chance the fight rolls), that a knocked-out one can't be bound, when to press, and how a try went. On a journey's first fight with ink, it says what ink is.
 
-From the code: src/journey.ts INK, bindBelow, bindChance; src/ink.ts.
+From the code: src/journey.ts INK, bindBelow, bindChance, elusive; src/ink.ts.
 
 ## 8. The line-up and the Compendium
 

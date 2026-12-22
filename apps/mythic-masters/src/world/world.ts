@@ -610,8 +610,8 @@ export const TICK_R = 2;         // dens further than this many regions from you
 export interface Wild { den: string; id: string; region: number; level: number; x: number; z: number; heading: number }
 
 /** Who may roam region n on a day: its own creatures three times over and the ones from the regions either side
- * once, each as often as its tier turns up (src/tiers.ts); a mythic never roams: it is what its region's case asks after
- * (src/cases.ts), so nothing wild may tell you its name first, and it waits in its lair; event creatures keep their season (and
+ * once, each as often as its tier turns up (src/tiers.ts); a mythic never roams; a
+ * region's boss may, but the ink won't hold it before its lair (journey.ts `elusive`); event creatures keep their season (and
  * an in-season pack's, src/packs.ts, roam every region, so you meet the pack before its island), and the night
  * ones (`NIGHT` there) come out only when `night` is set. */
 const pools = new Map<string, Map<number, string[]>>();

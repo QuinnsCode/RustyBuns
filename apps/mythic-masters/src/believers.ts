@@ -12,7 +12,7 @@
 // letter you carry from the last and hands you one for the next; the eighth, the Howl-Back Club, holds the first
 // convention, and from then every group's hint is on the big map at once.
 import { arr, int, obj, oneOf, opt, str, type Of } from "@rustybuns/util/guard";
-import { cleared, owns, SECTIONS, sections, type Journey } from "./journey.ts";
+import { cleared, elusive, owns, SECTIONS, sections, type Journey } from "./journey.ts";
 import { REGIONS } from "./regions.ts";
 import { creature } from "./roster.ts";
 import { POIS } from "./world/poi.ts";
@@ -69,7 +69,7 @@ const fill = (s: string, c: string, section: string) => s.replaceAll("{creature}
 export function hintAt(j: Journey, g: Group): { creature: string; section: string; k: number; lair: boolean } | null {
   const region = REGIONS[g.n - 1], all = region ? sections(region) : [];
   for (let k = cleared(j, g.n); k < all.length; k++) {
-    const s = all[k]!, want = s.wilds.find((id) => !owns(j, id));
+    const s = all[k]!, want = s.wilds.find((id) => !owns(j, id) && !elusive(j, id));
     if (want) return { creature: creature(want).name, section: s.name, k, lair: false };
   }
   const mythic = all.at(-1);
