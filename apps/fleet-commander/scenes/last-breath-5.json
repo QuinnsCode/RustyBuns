@@ -1,0 +1,30 @@
+{
+  "id": "last-breath-5",
+  "about": "The Last Breath, chapter five: the Open Hand alone, one word to say, and what is left after it.",
+  "seconds": 72,
+  "order": 64,
+  "cast": { "open-hand": "war.last-breath-5.open-hand", "flagship": "war.last-breath-5.flagship", "pod": "war.last-breath-5.pod" },
+  "assets": { "set.war": "war.origin" },
+  "takes": [
+    { "shot": "dolly", "seconds": 10, "from": [ 10, 34, 250 ], "to": [ 40, 26, 200 ], "look": "open-hand", "lens": 42 },
+    { "shot": "dolly", "seconds": 8, "from": { "on": "open-hand", "offset": [ 60, 44, 70 ] }, "to": { "on": "open-hand", "offset": [ 52, 38, 62 ] }, "look": { "on": "flagship", "offset": [ 150, -20, 20 ] }, "lens": 48 },
+    { "shot": "dolly", "seconds": 10, "from": { "on": "open-hand", "offset": [ -88, 12, 62 ] }, "to": { "on": "open-hand", "offset": [ -66, 9, 44 ] }, "look": { "on": "open-hand", "offset": [ -34, 0, 10 ] }, "lens": [ 34, 28 ] },
+    { "shot": "dolly", "seconds": 9, "from": { "on": "flagship", "offset": [ 330, 4, 40 ] }, "to": { "on": "flagship", "offset": [ 290, 8, 26 ] }, "look": { "on": "flagship", "offset": [ 180, 14, 0 ] }, "lens": [ 36, 26 ] },
+    { "shot": "dolly", "seconds": 17, "from": { "on": "open-hand", "offset": [ -30, 40, 210 ] }, "to": { "on": "open-hand", "offset": [ -50, 60, 270 ] }, "look": "open-hand", "lens": 44, "slow": 0.5 },
+    { "shot": "dolly", "seconds": 18, "into": { "blend": 1.5 }, "from": { "on": "pod", "offset": [ -22, 10, 58 ] }, "to": { "on": "pod", "offset": [ -6, 3, 17 ] }, "look": "pod", "lens": [ 40, 30 ] }
+  ],
+  "events": [
+    { "at": 0, "card": { "text": "The Last Breath", "sub": "Chapter five", "kind": "chapter" }, "seconds": 2.8 },
+    { "at": 4, "line": { "who": "Sensors", "text": "Her engines are gone. Her jump drive isn't. Ninety seconds and she's away." }, "seconds": 4.4 },
+    { "at": 10.8, "line": { "who": "The Vox of Lumaria", "text": "Commander. There are four hundred of us left. Half of them never held a gun." }, "seconds": 4.6 },
+    { "at": 17, "line": { "who": "Commander", "text": "You have children aboard." }, "seconds": 2.4 },
+    { "at": 21, "line": { "who": "The Vox of Lumaria", "text": "Yes." }, "seconds": 2 },
+    { "at": 25, "line": { "who": "Commander", "text": "So did the Morrow." }, "seconds": 2.8 },
+    { "at": 29.4, "line": { "who": "Captain Marrow", "text": "Say the word, Commander. Or say the other one." }, "seconds": 3.2 },
+    { "at": 35.6, "line": { "who": "Commander", "text": "Fire." }, "seconds": 1.4 },
+    { "at": 56.4, "line": { "who": "Sensors", "text": "One pod. One life sign." }, "seconds": 3 },
+    { "at": 60.4, "line": { "who": "Sensors", "text": "It's small, Commander." }, "seconds": 3 },
+    { "at": 66, "line": { "who": "Captain Marrow", "text": "Commander?" }, "seconds": 2.2 },
+    { "at": 69.6, "card": { "text": "The Last Breath", "sub": "Two hundred ships. One lamp.", "kind": "chapter" }, "seconds": 2.4 }
+  ]
+}

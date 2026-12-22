@@ -1,0 +1,18 @@
+{
+  "id": "last-stand",
+  "about": "Every ship but yours is gone, and three of theirs are closing.",
+  "seconds": 12,
+  "order": 21,
+  "cast": { "flagship": "war.last-stand.flagship", "one": "war.last-stand.one" },
+  "assets": { "set.war": "war.origin" },
+  "takes": [
+    { "shot": "dolly", "seconds": 4, "from": { "on": "flagship", "offset": [ -150, 46, -120 ] }, "to": { "on": "flagship", "offset": [ -130, 40, -100 ] }, "look": { "on": "flagship", "offset": [ 60, 4, 0 ] }, "lens": 44 },
+    { "shot": "dolly", "seconds": 3.6, "from": { "on": "flagship", "offset": [ 128, 16, 58 ] }, "to": { "on": "flagship", "offset": [ 118, 14, 50 ] }, "look": { "on": "flagship", "offset": [ 0, 8, 0 ] }, "lens": [ 38, 32 ] },
+    { "shot": "dolly", "seconds": 4.4, "from": { "on": "flagship", "offset": [ -130, 34, 70 ] }, "to": { "on": "flagship", "offset": [ -120, 32, 62 ] }, "look": { "on": "flagship", "offset": [ 90, 10, 0 ] }, "lens": 46 }
+  ],
+  "events": [
+    { "at": 0.8, "line": { "who": "Tactical", "text": "That's everyone, Commander. It's just us." }, "seconds": 2.8 },
+    { "at": 4.4, "line": { "who": "Commander", "text": "Good. Nobody left to hit by mistake." }, "seconds": 2.6 },
+    { "at": 7.4, "line": { "who": "Commander", "text": "All guns." }, "seconds": 1.4 }
+  ]
+}

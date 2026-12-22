@@ -1,17 +1,15 @@
 {
   "id": "jump-out",
-  "about": "The Liberation fleet stretches and is gone. Hold on empty space.",
+  "about": "The Liberation fleet stretches and is gone. Hold on empty space, our shells still crossing it.",
   "seconds": 9,
   "order": 7,
-  "cast": { "where": "jump.where" },
-  "assets": { "fleet.compact": "jump.fleet" },
+  "cast": { "a": "war.jump-out.a" },
+  "assets": { "set.war": "war.origin" },
   "takes": [
-    { "shot": "dolly", "seconds": 4, "from": [ 110, 34, 130 ], "to": [ 100, 30, 112 ], "look": "where", "lens": 46 },
-    { "shot": "still", "seconds": 5, "from": [ 100, 30, 112 ], "at": "where", "lens": 46 }
+    { "shot": "dolly", "seconds": 4, "from": [ -300, 40, 260 ], "to": [ -280, 36, 240 ], "look": [ -20, 0, 0 ], "lens": 42 },
+    { "shot": "still", "seconds": 5, "from": [ -280, 36, 240 ], "at": [ -20, 0, 0 ], "lens": 42 }
   ],
   "events": [
-    { "at": 2.6, "cue": "jump.go" },
-    { "at": 3, "look": "flash", "seconds": 0.45 },
     { "at": 5.6, "line": { "who": "Commander", "text": "Let them go. They will be back, and I will know how." }, "seconds": 3.2 }
   ]
 }

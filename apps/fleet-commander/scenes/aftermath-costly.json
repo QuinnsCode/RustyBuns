@@ -1,0 +1,19 @@
+{
+  "id": "aftermath-costly",
+  "about": "Won, and a ship of yours is in two. Comms reads the names.",
+  "seconds": 15,
+  "order": 24,
+  "cast": { "lost": "war.aftermath-costly.lost", "aid": "war.aftermath-costly.aid", "pod1": "war.aftermath-costly.pod1" },
+  "assets": { "set.war": "war.origin" },
+  "takes": [
+    { "shot": "dolly", "seconds": 5.5, "from": { "on": "lost", "offset": [ -60, 50, 230 ] }, "to": { "on": "lost", "offset": [ -40, 42, 200 ] }, "look": "lost", "lens": 42 },
+    { "shot": "dolly", "seconds": 4.5, "from": { "on": "aid", "offset": [ 74, 14, 46 ] }, "to": { "on": "aid", "offset": [ 68, 12, 42 ] }, "look": "aid", "lens": 40 },
+    { "shot": "dolly", "seconds": 5, "from": { "on": "lost", "offset": [ 90, 20, 120 ] }, "to": { "on": "lost", "offset": [ 80, 16, 104 ] }, "look": { "on": "lost", "offset": [ 20, 0, 0 ] }, "lens": 38 }
+  ],
+  "events": [
+    { "at": 1, "line": { "who": "Comms", "text": "First names off the list, Commander. Hale. Osei. Osei." }, "seconds": 3.6 },
+    { "at": 5.8, "line": { "who": "Captain Marrow", "text": "Brothers?" }, "seconds": 1.6 },
+    { "at": 8, "line": { "who": "Comms", "text": "Sisters." }, "seconds": 1.6 },
+    { "at": 11.2, "line": { "who": "Commander", "text": "Read me the rest." }, "seconds": 2.4 }
+  ]
+}

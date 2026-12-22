@@ -1,0 +1,25 @@
+{
+  "id": "last-breath-1",
+  "about": "The Last Breath, chapter one: the Morrow, eleven years ago, and why the Commander has come all this way.",
+  "seconds": 37,
+  "order": 60,
+  "cast": { "morrow": "war.last-breath-1.morrow", "escort": "war.last-breath-1.escort", "pod": "war.last-breath-1.pod" },
+  "assets": { "set.war": "war.origin" },
+  "takes": [
+    { "shot": "dolly", "seconds": 8, "from": [ -130, 24, 130 ], "to": [ -80, 18, 110 ], "look": { "on": "morrow", "offset": [ 0, 6, -20 ] }, "lens": 40 },
+    { "shot": "dolly", "seconds": 7, "into": { "blend": 1 }, "from": { "on": "morrow", "offset": [ 62, 12, 44 ] }, "to": { "on": "morrow", "offset": [ 40, 9, 30 ] }, "look": { "on": "morrow", "offset": [ 14, 3, 0 ] }, "lens": [ 40, 30 ] },
+    { "shot": "dolly", "seconds": 7, "from": { "on": "escort", "offset": [ -26, 26, -48 ] }, "to": { "on": "escort", "offset": [ -20, 25, -44 ] }, "look": "morrow", "lens": 30 },
+    { "shot": "dolly", "seconds": 15, "into": { "dip": 1.2 }, "from": { "on": "pod", "offset": [ -34, 9, 52 ] }, "to": { "on": "pod", "offset": [ -13, 4, 20 ] }, "look": "pod", "lens": [ 44, 34 ], "slow": 0.7 }
+  ],
+  "events": [
+    { "at": 0, "card": { "text": "The Last Breath", "sub": "Chapter one: the Morrow", "kind": "chapter" }, "seconds": 3.2 },
+    { "at": 3.6, "card": { "text": "Eleven years ago", "kind": "toll" }, "seconds": 3 },
+    { "at": 4.4, "line": { "who": "Tam, aboard the Morrow", "text": "There you are. She found your ship before I did. Third one along, she says." }, "seconds": 4.2 },
+    { "at": 8.9, "line": { "who": "Tam", "text": "She wants to know if you can see her waving." }, "seconds": 2.6 },
+    { "at": 11.8, "line": { "who": "Commander", "text": "Tell her I see her." }, "seconds": 1.9 },
+    { "at": 14, "line": { "who": "Tam", "text": "She says you have to wave back. It's the rule." }, "seconds": 2.2 },
+    { "at": 25, "line": { "who": "Commander", "text": "I was still waving when the light reached me." }, "seconds": 4 },
+    { "at": 30.6, "card": { "text": "Four hundred and twelve aboard", "sub": "The Liberation called it a message.", "kind": "toll" }, "seconds": 5.6 },
+    { "at": 35.8, "look": "dip", "seconds": 2.4 }
+  ]
+}

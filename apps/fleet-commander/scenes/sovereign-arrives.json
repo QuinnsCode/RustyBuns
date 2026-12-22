@@ -1,0 +1,16 @@
+{
+  "id": "sovereign-arrives",
+  "about": "The Sovereign tears out of hyperspace by the Core's star, over the top of our own ships.",
+  "seconds": 8,
+  "order": 9,
+  "cast": { "sovereign": "war.sovereign-arrives.sovereign", "you": "war.sovereign-arrives.you" },
+  "assets": { "set.war": "war.origin" },
+  "takes": [
+    { "shot": "dolly", "seconds": 4, "from": [ 330, -40, 420 ], "to": [ 310, -36, 390 ], "look": [ 40, 20, 60 ], "lens": 48 },
+    { "shot": "dolly", "seconds": 4, "from": { "on": "you", "offset": [ 130, 0, 90 ] }, "to": { "on": "you", "offset": [ 116, -4, 80 ] }, "look": { "on": "sovereign", "offset": [ 40, 6, 0 ] }, "lens": 50 }
+  ],
+  "events": [
+    { "at": 2.2, "line": { "who": "Sensors", "text": "Hyperspace wake, right on top of us. It's the Sovereign." }, "seconds": 3 },
+    { "at": 5.8, "line": { "who": "Captain Marrow", "text": "They might have knocked." }, "seconds": 1.9 }
+  ]
+}

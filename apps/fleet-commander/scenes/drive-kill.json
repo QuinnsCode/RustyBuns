@@ -1,19 +1,17 @@
 {
   "id": "drive-kill",
-  "about": "A stern torpedo hit, a flash, and the jump bar cracks in slow motion.",
+  "about": "The bombers go in on her stern, let go, and break; the torpedoes find the drive.",
   "seconds": 10,
   "order": 5,
-  "cast": { "torpedo": "drive.torpedo", "stern": "drive.stern", "bar": "drive.bar" },
-  "assets": { "ship.enemy": "drive.ship", "prop.torpedo": "drive.torpedo", "prop.jumpbar": "drive.bar" },
+  "cast": { "carrier": "war.drive-kill.carrier", "mauls": "war.drive-kill.mauls" },
+  "assets": { "set.war": "war.origin" },
   "takes": [
-    { "shot": "track", "seconds": 2.2, "subject": "torpedo", "offset": [ 4, 2, -11 ], "lag": 0.08, "lens": 55, "speed": 0.7 },
-    { "shot": "dolly", "seconds": 3, "from": [ 34, 8, -66 ], "to": [ 24, 6, -56 ], "look": "stern", "lens": 44, "slow": 0.25 },
-    { "shot": "dolly", "seconds": 4.8, "into": { "blend": 0.5 }, "from": [ 30, 18, -52 ], "to": [ 22, 17, -44 ], "look": { "on": "bar", "offset": [ 0, -4.5, 2 ] }, "lens": 56, "slow": 0.4 }
+    { "shot": "track", "seconds": 2.2, "subject": "mauls", "offset": [ -52, 16, 34 ], "lag": 0.08, "lens": 54 },
+    { "shot": "dolly", "seconds": 3.2, "slow": 0.5, "from": { "on": "carrier", "offset": [ -170, 14, 78 ] }, "to": { "on": "carrier", "offset": [ -160, 18, 84 ] }, "look": { "on": "carrier", "offset": [ -66, 0, 0 ] }, "lens": 42 },
+    { "shot": "dolly", "seconds": 4.6, "slow": 0.7, "from": { "on": "carrier", "offset": [ -120, 60, 150 ] }, "to": { "on": "carrier", "offset": [ -110, 70, 170 ] }, "look": { "on": "carrier", "offset": [ -30, 0, 0 ] }, "lens": 44 }
   ],
   "events": [
-    { "at": 0.5, "cue": "torpedo.fire" },
-    { "at": 3.4, "cue": "drive.hit" },
-    { "at": 3.35, "look": "flash", "seconds": 0.5 },
-    { "at": 5.2, "line": { "who": "Sensors", "text": "Her drive is gone. She is staying." }, "seconds": 3.5 }
+    { "at": 0.3, "line": { "who": "Maul lead", "text": "Up the pipe. Let go on my mark. Mark." }, "seconds": 1.9 },
+    { "at": 5.6, "line": { "who": "Sensors", "text": "Her drive is gone. She is staying." }, "seconds": 3.5 }
   ]
 }

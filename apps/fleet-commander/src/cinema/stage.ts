@@ -1,0 +1,329 @@
+// The war stage: a space battle drawn the way a film would shoot it. Hard sunlight and almost no fill, hulls that
+// shadow themselves, fire that lights what is near it, glow in the lens, grain, and a camera somebody is holding. It
+// draws whatever it is handed for a second (`draw`): a staged film's actors (`load`, `play`) or the battle's own ships.
+//
+// Four passes: the solid things (with their depth), the fire (which fades into a hull by that depth), the glow, and the
+// grade (exposure, tone, tint, grain).
+import * as THREE from "three";
+import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
+import type { SceneShot } from "@rustybuns/util/director";
+import type { Role, ShipKind, Side } from "../names.ts";
+import { craftGeometry } from "../view/craft.ts";
+import { bake, TINT } from "./bake.ts";
+import { Fire, NOISE, type Vec } from "./fx.ts";
+import { HullModel, beamOf, heightOf, lengthOf } from "./hull.ts";
+import { craftOf, diesAt, poseOf, present, type Pose, type Sky, type Staging, type World3 } from "./staging.ts";
+
+/** A ship as it is this frame. `broke`: the second it came apart, along `cuts`. */
+export type ShipNow = Pose & { id: string; kind: ShipKind; power: number; drive: number; broke: number; cuts: readonly number[]; apart: number };
+export type CraftNow = { side: Side; role: Role; x: number; y: number; z: number; /** The way it is going, and its bank. */ dx: number; dy: number; dz: number; bank: number };
+export type Air = { sky: Sky; world?: World3 | undefined; grade?: Staging["grade"]; hand: number };
+
+/** Craft are drawn this much of their size in the battle, where they are drawn big to be seen from orbit. */
+const CRAFT_SIZE = 0.42;
+const CRAFT_MOST = 260;
+
+const FULL = /* glsl */ `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`;
+const GRADE = /* glsl */ `
+varying vec2 vUv; uniform sampler2D uMain; uniform float uT, uExpose, uGrain, uBleach; uniform vec3 uDark, uLight; uniform vec2 uSize;
+vec3 film(vec3 x){ return clamp((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14), 0., 1.); }
+float h(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+void main(){
+  vec2 c = vUv - .5; float r2 = dot(c, c);
+  vec3 col = vec3(texture2D(uMain, vUv + c * r2 * .010).r, texture2D(uMain, vUv).g, texture2D(uMain, vUv - c * r2 * .010).b);
+  col = film(col * uExpose); float l = dot(col, vec3(.2126, .7152, .0722));
+  col = mix(col, vec3(l), uBleach); col += uDark * (1. - l) * (1. - l) * .055; col *= mix(vec3(1.), uLight, smoothstep(.2, .9, l));
+  col = pow(col, vec3(1. / 2.2)); col = mix(col, col * col * (3. - 2. * col), .35);
+  col *= 1. - smoothstep(.12, .62, r2) * .5;
+  col += (h(gl_FragCoord.xy + fract(uT * 7.13) * 917.) - .5) * uGrain * (1. - l * .6);
+  gl_FragColor = vec4(col, 1.);
+}`;
+const MIX = /* glsl */ `varying vec2 vUv; uniform sampler2D uSolid, uFire; void main(){ vec4 f = texture2D(uFire, vUv); gl_FragColor = vec4(min(texture2D(uSolid, vUv).rgb * (1. - clamp(f.a, 0., 1.)) + f.rgb, vec3(90.)), 1.); }`;
+
+const SKY = /* glsl */ `
+varying vec3 vDir; uniform vec3 uDeep, uDust, uGlow, uSun, uSunTint;
+${NOISE}
+void main(){ vec3 d = normalize(vDir);
+  float band = exp(-pow(dot(d, normalize(vec3(.25, .85, .45))) * 2.6, 2.)), n = fbm(d * 3.1 + 4.), m = fbm(d * 7.3 + n * 2.), lane = smoothstep(.42, .72, fbm(d * 5. + 11.));
+  vec3 c = uDeep * (.5 + n * .8) + uDust * band * (.25 + m * 1.5) * (1. - lane * .75) + uGlow * smoothstep(.52, .86, fbm(d * 2.2 + 31.)) * .7;
+  float s = max(0., dot(d, uSun)); c += uSunTint * (pow(s, 5.) * .035 + pow(s, 40.) * .16 + pow(s, 420.) * .8);
+  gl_FragColor = vec4(c, 1.); }`;
+
+const WORLD = /* glsl */ `
+varying vec3 vN, vP; uniform vec3 uSun, uLand, uSea, uAir, uEye; uniform float uSeed, uT, uBurning;
+${NOISE}
+void main(){ vec3 n = normalize(vN), v = normalize(uEye - vP); vec3 q = n * 2.4 + uSeed;
+  float land = smoothstep(.47, .53, fbm(q) * .7 + fbm(q * 4.) * .3), h = fbm(q * 9.);
+  float cloud = smoothstep(.5, .78, fbm(q * vec3(2., 3.4, 2.) + vec3(uT * .002, 0., fbm(q * 3.) * 1.4))), day = dot(n, uSun), lit = smoothstep(-.06, .28, day);
+  vec3 ground = mix(uSea * (.7 + h * .4), uLand * (.4 + h * 1.1), land); vec3 half_ = normalize(uSun + v);
+  vec3 c = ground * lit * 1.15 + vec3(1., .85, .6) * pow(max(0., dot(n, half_)), 90.) * (1. - land) * (1. - cloud) * lit * 1.4;
+  c = mix(c, vec3(.95, .97, 1.) * lit * .95, cloud * .85);
+  c += vec3(1., .42, .12) * smoothstep(.02, -.12, day) * land * step(.63, fbm(q * 24.)) * (1. - cloud) * .35;
+  float fires = smoothstep(.6, .8, fbm(q * 6. + 9.)) * smoothstep(.4, .9, fbm(q * 40. + uT * .03)); c += burn(fires) * uBurning * .5;
+  float rim = pow(1. - max(0., dot(n, v)), 3.2); c += uAir * rim * smoothstep(-.25, .5, day) * 1.3 + vec3(1., .4, .15) * rim * exp(-pow(day * 7., 2.)) * .8;
+  gl_FragColor = vec4(c, 1.); }`;
+
+export class WarStage {
+  readonly fire = new Fire();
+  private scene = new THREE.Scene();
+  private camera = new THREE.PerspectiveCamera(45, 16 / 9, 0.6, 60_000);
+  private sun = new THREE.DirectionalLight(0xffffff, 5);
+  /** A cold edge from the far side, so a dark hull still has an outline. */
+  private edge = new THREE.DirectionalLight(0x7fb0ff, 0.9);
+  private fill = new THREE.HemisphereLight(0x8fb4ff, 0x20160e, 0.1);
+  private far = new THREE.Group();
+  private disc: THREE.Mesh<THREE.CircleGeometry, THREE.MeshBasicMaterial>;
+  private sky: THREE.ShaderMaterial;
+  private skyScene = new THREE.Scene();
+  private cube = new THREE.WebGLCubeRenderTarget(512, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+  private pmrem: THREE.PMREMGenerator;
+  private env: THREE.WebGLRenderTarget | null = null;
+  private skyKey = "";
+  private planet: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;
+  private solid: THREE.WebGLRenderTarget;
+  private over: THREE.WebGLRenderTarget;
+  private mixed: THREE.WebGLRenderTarget;
+  private bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.34, 0.7, 1.1);
+  private quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
+  private flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  private mixer: THREE.ShaderMaterial;
+  private grade: THREE.ShaderMaterial;
+  private hulls = new Map<string, HullModel>();
+  private crafts = new Map<string, THREE.InstancedMesh>();
+  private pods: THREE.Group[] = [];
+  private staged: { id: string; s: Staging } | null = null;
+  private dummy = new THREE.Object3D();
+  private size = new THREE.Vector2();
+
+  constructor(private renderer: THREE.WebGLRenderer) {
+    const hdr = { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter };
+    this.solid = new THREE.WebGLRenderTarget(4, 4, { ...hdr, samples: 4, depthTexture: new THREE.DepthTexture(4, 4, THREE.FloatType) });
+    this.over = new THREE.WebGLRenderTarget(4, 4, { ...hdr, depthBuffer: false });
+    this.mixed = new THREE.WebGLRenderTarget(4, 4, { ...hdr, depthBuffer: false });
+    this.pmrem = new THREE.PMREMGenerator(renderer);
+    this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048); this.sun.shadow.normalBias = 0.6; this.sun.shadow.bias = -0.0004;
+    this.scene.add(this.sun, this.sun.target, this.edge, this.fill, this.far, this.fire.solid);
+    this.sky = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { uDeep: { value: new THREE.Color() }, uDust: { value: new THREE.Color() }, uGlow: { value: new THREE.Color() }, uSun: { value: new THREE.Vector3() }, uSunTint: { value: new THREE.Color() } }, vertexShader: "varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }", fragmentShader: SKY });
+    this.skyScene.add(new THREE.Mesh(new THREE.SphereGeometry(100, 48, 32), this.sky));
+    // Stars ride with the camera, past everything.
+    const n = 5200, at = new Float32Array(n * 3), tint = new Float32Array(n * 3), c = new THREE.Color(), rnd = (i: number, k: number) => { const v = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); };
+    for (let i = 0; i < n; i++) {
+      const u = rnd(i, 1) * 2 - 1, a = rnd(i, 2) * Math.PI * 2, r = Math.sqrt(1 - u * u), k = 0.12 + rnd(i, 3) ** 9 * 3.4;
+      at.set([r * Math.cos(a) * 40_000, u * 40_000, r * Math.sin(a) * 40_000], i * 3);
+      c.setHSL(rnd(i, 4) < 0.7 ? 0.6 : 0.08, 0.5 * rnd(i, 5), 0.8).multiplyScalar(k).toArray(tint, i * 3);
+    }
+    const stars = new THREE.BufferGeometry();
+    stars.setAttribute("position", new THREE.BufferAttribute(at, 3)); stars.setAttribute("color", new THREE.BufferAttribute(tint, 3));
+    const dots = new THREE.Points(stars, new THREE.PointsMaterial({ size: 1.7, sizeAttenuation: false, vertexColors: true, depthWrite: false }));
+    dots.frustumCulled = false; dots.renderOrder = -2;
+    this.disc = new THREE.Mesh(new THREE.CircleGeometry(1, 48), new THREE.MeshBasicMaterial({ depthWrite: false }));
+    this.disc.renderOrder = -1;
+    this.far.add(dots, this.disc);
+    this.planet = new THREE.Mesh(new THREE.SphereGeometry(1, 96, 64), new THREE.ShaderMaterial({ uniforms: { uSun: { value: new THREE.Vector3() }, uLand: { value: new THREE.Color() }, uSea: { value: new THREE.Color() }, uAir: { value: new THREE.Color() }, uEye: { value: new THREE.Vector3() }, uSeed: { value: 0 }, uT: { value: 0 }, uBurning: { value: 0 } }, vertexShader: "varying vec3 vN, vP; void main(){ vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }", fragmentShader: WORLD }));
+    this.planet.visible = false; this.scene.add(this.planet);
+    this.mixer = new THREE.ShaderMaterial({ uniforms: { uSolid: { value: this.solid.texture }, uFire: { value: this.over.texture } }, vertexShader: FULL, fragmentShader: MIX, depthTest: false, depthWrite: false });
+    this.grade = new THREE.ShaderMaterial({ uniforms: { uMain: { value: this.mixed.texture }, uT: { value: 0 }, uExpose: { value: 1 }, uGrain: { value: 0.05 }, uBleach: { value: 0 }, uDark: { value: new THREE.Color() }, uLight: { value: new THREE.Color(1, 1, 1) }, uSize: { value: this.size } }, vertexShader: FULL, fragmentShader: GRADE, depthTest: false, depthWrite: false });
+    this.quad.frustumCulled = false;
+  }
+
+  /** A ship's model, built the first time it is asked for. */
+  hull(id: string, kind: ShipKind): HullModel {
+    let h = this.hulls.get(id);
+    if (h && h.kind !== kind) { this.scene.remove(h.root); h = undefined; }
+    if (!h) { h = new HullModel(kind); h.root.visible = false; this.hulls.set(id, h); this.scene.add(h.root); }
+    return h;
+  }
+  /** Half a ship's length, height and beam, in battle units. */
+  half(kind: ShipKind): Vec { return [lengthOf(kind) / 2, heightOf(kind) / 2, beamOf(kind) / 2]; }
+
+  /** Every ship gone, and every spark: before another film or another battle. */
+  clear() {
+    for (const h of this.hulls.values()) this.scene.remove(h.root);
+    this.hulls.clear(); this.scene.remove(...this.pods); this.fire.clear(); this.staged = null;
+  }
+
+  /** Draws one small hidden frame of everything, so the first real one finds its shaders built. */
+  async warm() {
+    if (this.staged) return;
+    const at = [0, 0, 0] as const;
+    await this.load("warm", {
+      sky: { deep: "#030509", dust: "#1b2738", glow: "#0d1a2a", sun: [0.4, 0.45, 0.6], sunTint: "#fff0dc" },
+      actors: [{ id: "a", kind: "destroyer", at: [...at], breaks: { at: 1, cuts: [0] } }, { id: "b", kind: "cruiser", at: [0, 0, 300] }],
+      volleys: [{ from: { on: "a" }, to: { on: "b" }, gun: "bolt", side: "navy", start: 0, end: 2, every: 0.3 }],
+    });
+    // Two ends of the battle may have started a film while the hulls loaded: that one has the stage.
+    if (this.state().film === "warm") this.play(1.5, { from: { x: 0, y: 60, z: -260 }, at: { x: 0, y: 0, z: 0 }, mix: 1 }, 64, 36);
+  }
+
+  /** Stages a film: its hulls in, its fire laid down. */
+  async load(id: string, s: Staging) {
+    if (this.staged?.id === id) return;
+    this.clear();
+    await Promise.all(s.actors.map((a) => this.hull(a.id, a.kind).load()));
+    for (const a of s.actors) this.hulls.get(a.id)?.cut(a.breaks?.cuts ?? []);
+    const kinds = new Map(s.actors.map((a) => [a.id, a.kind]));
+    bake(this.fire, s, this.hulls, (who) => this.half(kinds.get(who) ?? "destroyer"));
+    this.staged = { id, s };
+  }
+
+  /** The staged film at its world's second `t`. */
+  play(t: number, shot: SceneShot | null, w: number, h: number) {
+    const s = this.staged?.s;
+    if (!s) return;
+    const ships = s.actors.flatMap((a): ShipNow[] => (present(a, t) ? [{ id: a.id, kind: a.kind, ...poseOf(a, t), power: a.dark !== undefined && t > a.dark ? Math.max(0, 0.5 - (t - a.dark) * 0.4) : 1, drive: a.dark !== undefined && t > a.dark ? 0 : a.drive ?? 0.7, broke: a.breaks?.at ?? Infinity, cuts: a.breaks?.cuts ?? [], apart: a.breaks?.apart ?? 1 }] : []));
+    const crafts = (s.flights ?? []).flatMap((f) => Array.from({ length: f.count }, (_, i): CraftNow | null => {
+      if (t >= diesAt(f, i) || t < (f.path[0]?.[0] ?? 0)) return null;
+      const [x, y, z] = craftOf(f, i, t), [ax, ay, az] = craftOf(f, i, t - 0.05), [bx, , bz] = craftOf(f, i, t + 0.2);
+      return { side: f.side, role: f.role, x, y, z, dx: (x - ax) / 0.05, dy: (y - ay) / 0.05, dz: (z - az) / 0.05, bank: Math.max(-1.3, Math.min(1.3, ((x - ax) * (bz - z) - (z - az) * (bx - x)) * 0.35)) };
+    }).filter((c) => c !== null));
+    s.pods?.forEach((p, i) => { const g = (this.pods[i] ??= this.can()); g.visible = t >= p.from && t < (p.gone ?? Infinity); g.position.set(p.at[0] + p.vel[0] * t, p.at[1] + p.vel[1] * t, p.at[2] + p.vel[2] * t); g.rotation.set(Math.sin(t * 0.16) * 0.3, -0.5 + t * 0.012, 0.35); this.scene.add(g); });
+    this.draw(t, shot, { sky: s.sky, world: s.world, grade: s.grade, hand: s.hand ?? 0.4 }, ships, crafts, w, h);
+  }
+
+  draw(t: number, shot: SceneShot | null, air: Air, ships: readonly ShipNow[], crafts: readonly CraftNow[], w: number, h: number) {
+    this.fit(w, h);
+    this.dress(air, t);
+    this.fire.frame();
+    const on = new Set(ships.map((s) => s.id));
+    for (const [id, model] of this.hulls) model.root.visible = on.has(id);
+    for (const s of ships) {
+      const m = this.hull(s.id, s.kind);
+      m.root.visible = true;
+      m.root.position.set(s.x, s.y, s.z); m.root.rotation.set(s.roll, s.yaw, s.pitch, "YZX");
+      m.root.updateMatrixWorld(true);
+      m.at(t, s.power, s.broke, s.apart);
+      if (s.drive > 0.02 && t < s.broke) this.plumes(m, s, t);
+    }
+    this.fly(crafts, t);
+    this.aim(shot, air.hand, t, w / Math.max(1, h));
+    this.shadeRound(shot, ships);
+    this.render(t);
+  }
+
+  /** The burning gas behind each drive: a long faint tail and a short hard one. */
+  private plumes(m: HullModel, s: ShipNow, t: number) {
+    const c = TINT[m.side].plume, nose = new THREE.Vector3(1, 0, 0).applyQuaternion(m.root.quaternion), p = new THREE.Vector3();
+    m.nozzles.forEach((n, i) => {
+      p.set(n.x, n.y, n.z).applyMatrix4(m.root.matrixWorld);
+      const r = n.r * m.unit, k = s.drive * (0.9 + 0.1 * Math.sin(t * 31 + i * 2.1)), at: Vec = [p.x + nose.x * r * 0.6, p.y + nose.y * r * 0.6, p.z + nose.z * r * 0.6];
+      const back = (l: number): Vec => [-nose.x * l, -nose.y * l, -nose.z * l];
+      this.fire.trail(at, back(r * 9 * k + 1), r * 1.05, c, 1.5 * k);
+      this.fire.trail(at, back(r * 3.4 * k + 0.5), r * 0.75, 0xffffff, 1.8 * k);
+    });
+  }
+
+  /** A lifepod: a stubby can with a heat shield, two rings and one lit port. */
+  private can() {
+    const g = new THREE.Group(), skin = new THREE.MeshStandardMaterial({ color: 0x9aa4ad, roughness: 0.55, metalness: 0.5 }), dark = new THREE.MeshStandardMaterial({ color: 0x24282d, roughness: 0.8 }), red = new THREE.MeshStandardMaterial({ color: 0xa8481c, roughness: 0.6 });
+    const put = (geo: THREE.BufferGeometry, m: THREE.Material, x: number) => { const o = new THREE.Mesh(geo.rotateZ(Math.PI / 2), m); o.position.x = x; o.castShadow = o.receiveShadow = true; g.add(o); return o; };
+    put(new THREE.CylinderGeometry(1, 1.25, 2.4, 20), skin, 0); put(new THREE.CylinderGeometry(1.3, 1.05, 0.4, 20), dark, -1.4); put(new THREE.CylinderGeometry(0.62, 1, 0.7, 20), skin, 1.55); put(new THREE.CylinderGeometry(0.4, 0.4, 0.3, 12), dark, 2);
+    for (const x of [-0.7, 0.75]) put(new THREE.CylinderGeometry(1.24, 1.26, 0.16, 20), x < 0 ? red : dark, x);
+    for (const a of [0.3, 1.9, 3.5, 5.1]) { const o = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.12, 0.34), dark); o.position.set(-0.1, Math.cos(a) * 1.16, Math.sin(a) * 1.16); o.rotation.x = a; g.add(o); }
+    const port = new THREE.Mesh(new THREE.CircleGeometry(0.34, 18), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffc47a).multiplyScalar(3) })); port.position.set(0.25, 0.25, 1.17); g.add(port);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.07, 8, 20), dark); ring.position.copy(port.position); g.add(ring);
+    return g;
+  }
+
+  private fly(crafts: readonly CraftNow[], t: number) {
+    const count = new Map<string, number>(), d = this.dummy;
+    for (const c of crafts) {
+      const key = `${c.side}-${c.role}`;
+      let m = this.crafts.get(key);
+      if (!m) {
+        m = new THREE.InstancedMesh(craftGeometry(c.role, c.side), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.45, flatShading: true }), CRAFT_MOST);
+        m.frustumCulled = false; m.castShadow = true; this.crafts.set(key, m); this.scene.add(m);
+      }
+      const n = count.get(key) ?? 0, v = Math.hypot(c.dx, c.dy, c.dz) || 1;
+      if (n >= CRAFT_MOST) continue;
+      d.position.set(c.x, c.y, c.z); d.rotation.set(c.bank, -Math.atan2(c.dz, c.dx), Math.asin(c.dy / v), "YZX"); d.scale.setScalar(CRAFT_SIZE); d.updateMatrix();
+      m.setMatrixAt(n, d.matrix); count.set(key, n + 1);
+      const l = 5 + v * 0.07 * (0.9 + 0.2 * Math.sin(t * 40 + n));
+      this.fire.trail([c.x - (c.dx / v) * 1.8, c.y - (c.dy / v) * 1.8, c.z - (c.dz / v) * 1.8], [(-c.dx / v) * l, (-c.dy / v) * l, (-c.dz / v) * l], 0.42, TINT[c.side].plume, 6);
+    }
+    for (const [key, m] of this.crafts) { m.count = count.get(key) ?? 0; m.instanceMatrix.needsUpdate = true; }
+  }
+
+  private aim(shot: SceneShot | null, hand: number, t: number, aspect: number) {
+    const c = this.camera, sway = (k: number) => Math.sin(t * 0.9 * k + k * 5) * 0.55 + Math.sin(t * 2.3 * k + k * 11) * 0.3 + Math.sin(t * 5.1 * k + k) * 0.12;
+    if (shot) {
+      c.position.set(shot.from.x, shot.from.y, shot.from.z);
+      c.up.set(0, 1, 0); c.lookAt(shot.at.x, shot.at.y, shot.at.z);
+      if (shot.roll) c.rotateZ(shot.roll);
+      // A tall screen keeps what a 16:9 one sees across.
+      const lens = shot.fov ?? 45;
+      c.fov = aspect < 1.3 ? (Math.atan(Math.tan((lens * Math.PI) / 360) * (1.3 / aspect)) * 360) / Math.PI : lens;
+    }
+    const shake = this.calm?.matches ? 0 : this.fire.at(t, c.position), k = this.calm?.matches ? 0 : (hand * 0.0065 * c.fov) / 45;
+    if (this.calm?.matches) this.fire.at(t, c.position);
+    c.rotateX(sway(1.1) * k + Math.sin(t * 71) * shake * 0.012); c.rotateY(sway(0.83) * k + Math.sin(t * 59 + 1) * shake * 0.014); c.rotateZ(sway(0.6) * k * 0.7 + Math.sin(t * 43) * shake * 0.008);
+    c.aspect = aspect; c.updateProjectionMatrix(); c.updateMatrixWorld();
+    this.far.position.copy(c.position);
+    this.disc.quaternion.copy(c.quaternion);
+    this.planet.material.uniforms["uEye"]!.value.copy(c.position);
+    const s = this.fire.shared; s.uNear.value = c.near; s.uFar.value = c.far;
+  }
+  /** Reduced motion: the camera is on a tripod. */
+  private calm = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
+
+  /** The sun's shadows over what the shot looks at: as wide as the ships near it. */
+  private shadeRound(shot: SceneShot | null, ships: readonly ShipNow[]) {
+    const eye = this.camera.position, near = ships.map((s) => ({ s, d: Math.hypot(s.x - eye.x, s.y - eye.y, s.z - eye.z) - lengthOf(s.kind) / 2 })).sort((a, b) => a.d - b.d)[0]?.s;
+    const at = near ?? shot?.at ?? { x: 0, y: 0, z: 0 }, r = near ? lengthOf(near.kind) * 0.95 : 300, dir = this.fire.shared.uSun.value, cam = this.sun.shadow.camera;
+    this.sun.target.position.set(at.x, at.y, at.z); this.sun.position.copy(this.sun.target.position).addScaledVector(dir, r * 4);
+    if (cam.right !== r) { cam.left = -r; cam.right = r; cam.top = r; cam.bottom = -r; cam.near = r; cam.far = r * 8; cam.updateProjectionMatrix(); }
+  }
+
+  /** The sky, the sun and the world below, baked again only when they change. */
+  private dress(air: Air, t: number) {
+    const { sky, world, grade } = air, key = JSON.stringify([sky, world?.at, world?.r, world?.seed]), g = this.grade.uniforms;
+    g["uExpose"]!.value = grade?.exposure ?? 1; g["uGrain"]!.value = grade?.grain ?? 0.055; g["uBleach"]!.value = grade?.bleach ?? 0.12;
+    g["uDark"]!.value.set(grade?.dark ?? "#2a4a6a"); g["uLight"]!.value.set(grade?.light ?? "#fff4e4"); g["uT"]!.value = t % 100;
+    this.planet.material.uniforms["uT"]!.value = t;
+    if (key === this.skyKey) return;
+    this.skyKey = key;
+    const sun = new THREE.Vector3(...sky.sun).normalize(), u = this.sky.uniforms, tint = new THREE.Color(sky.sunTint);
+    u["uDeep"]!.value.set(sky.deep); u["uDust"]!.value.set(sky.dust); u["uGlow"]!.value.set(sky.glow); u["uSun"]!.value.copy(sun); u["uSunTint"]!.value.copy(tint);
+    this.fire.shared.uSun.value.copy(sun);
+    this.sun.color.copy(tint); this.edge.position.set(-sun.x, 0.35, -sun.z); this.fill.intensity = sky.fill ?? 0.16;
+    const size = (sky.sunSize ?? 1) * 420;
+    this.disc.position.copy(sun).multiplyScalar(38_000); this.disc.scale.setScalar(size); this.disc.material.color.copy(tint).multiplyScalar(40);
+    const cam = new THREE.CubeCamera(1, 1000, this.cube);
+    cam.update(this.renderer, this.skyScene);
+    this.scene.background = this.cube.texture;
+    this.env?.dispose();
+    this.env = this.pmrem.fromCubemap(this.cube.texture);
+    this.scene.environment = this.env.texture; this.scene.environmentIntensity = 1.6;
+    this.planet.visible = !!world;
+    if (world) {
+      const p = this.planet.material.uniforms;
+      this.planet.position.set(...world.at); this.planet.scale.setScalar(world.r);
+      p["uSun"]!.value.copy(sun); p["uLand"]!.value.set(world.land); p["uSea"]!.value.set(world.sea); p["uAir"]!.value.set(world.air); p["uSeed"]!.value = world.seed; p["uBurning"]!.value = world.burning ?? 0;
+    }
+  }
+
+  private fit(w: number, h: number) {
+    this.renderer.setSize(w, h, false);
+    const k = Math.min(1.5, this.renderer.getPixelRatio()), x = Math.max(2, Math.round(w * k)), y = Math.max(2, Math.round(h * k));
+    if (this.size.x === x && this.size.y === y) return;
+    this.size.set(x, y);
+    for (const r of [this.solid, this.over, this.mixed]) r.setSize(x, y);
+    this.bloom.setSize(x, y);
+    this.fire.shared.uSize.value.set(x, y);
+  }
+
+  private render(t: number) {
+    const r = this.renderer, was = { tone: r.toneMapping, clear: r.autoClear, shadow: r.shadowMap.enabled, colour: r.getClearColor(new THREE.Color()), alpha: r.getClearAlpha() };
+    r.toneMapping = THREE.NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.autoClear = true;
+    r.setRenderTarget(this.solid); r.setClearColor(0x000000, 1); r.render(this.scene, this.camera);
+    this.fire.shared.uDepth.value = this.solid.depthTexture;
+    r.setRenderTarget(this.over); r.setClearColor(0x000000, 0); r.clear(); r.render(this.fire.scene, this.camera);
+    this.quad.material = this.mixer; r.setRenderTarget(this.mixed); r.render(this.quad, this.flat);
+    this.bloom.render(r, this.over, this.mixed, 0, false);
+    this.quad.material = this.grade; r.setRenderTarget(null); r.render(this.quad, this.flat);
+    r.toneMapping = was.tone; r.autoClear = was.clear; r.shadowMap.enabled = was.shadow; r.setClearColor(was.colour, was.alpha);
+    void t;
+  }
+
+  /** What is on stage, for the harness. */
+  state() { return { ships: [...this.hulls.values()].filter((h) => h.root.visible).length, film: this.staged?.id ?? null, fire: this.fire.stats(), calls: this.renderer.info.render.calls }; }
+}

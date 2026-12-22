@@ -24,3 +24,11 @@
 .story-card.order { padding: 12px 18px 14px; max-width: min(560px, 86vw); border: 1px solid #6fb8ff66; border-radius: 12px; background: linear-gradient(180deg, #0b1a2cd9, #050b14e6); box-shadow: 0 0 0 1px #00000080, 0 0 28px #3d7fb840, inset 0 0 22px #6fb8ff14; }
 .story-card.order h2 { font: 700 12px var(--mono); letter-spacing: 0.22em; text-transform: uppercase; color: var(--navy); text-shadow: none; }
 .story-card.order p { margin-top: 6px; font: 600 clamp(17px, 2.2vw, 24px) var(--mono); color: #e8f2ff; text-shadow: 0 0 10px #6fb8ff55; }
+/* A film's chapter: the title alone on black. */
+.story-card.chapter { position: fixed; inset: 0; display: grid; place-content: center; gap: 14px; background: #000; text-align: center; }
+.story-card.chapter h2 { font-size: clamp(30px, 6vw, 78px); color: #f2b84a; text-shadow: none; }
+.story-card.chapter p { font: 600 clamp(15px, 2vw, 24px) "Cinzel", serif; letter-spacing: 0.14em; color: #d9c9a8; text-shadow: none; }
+/* A count, set down low and plain. */
+.story-card.toll { position: fixed; left: 6vw; bottom: 24vh; }
+.story-card.toll h2 { font-size: clamp(20px, 3vw, 34px); }
+.story-card.toll p { color: #c8ccd2; }

@@ -17,6 +17,8 @@ import { LEVELS, startLevel } from "./sim/levels.ts";
 import { PING, SENSORS_COST, eyes, fitSensors, ping, theater, theaterBrains } from "./sim/theater.ts";
 import { Bridge, reachRings, shipAt as anyShipAt, type Look, type Overlay } from "./view/scene.ts";
 import { Minimap, mapBounds } from "./view/minimap.ts";
+import { Watch, type MomentKind } from "./cinema/moments.ts";
+import { setPiece } from "./cinema/setpiece.ts";
 import { mountStory } from "./story/mount.ts";
 import { dressOf, personOf, wardrobe } from "./story/wardrobe.ts";
 import { coreBars, drawTakedown } from "./view/takedown.ts";
@@ -138,8 +140,16 @@ function startBattle(w: World, kind: typeof ui.kind) {
   flash(w.field ? (touchMode ? "The board is dark. Tap the Scobs, then the black." : "The board is dark. Send the Scobs (3).") : w.mode === "armada" ? "Your captains wait for orders." : `Over ${w.planet.name}. Call a play.`);
   cores = new Map(w.ships.map((s) => [s.id, coreMarks(s)]));
   coreSeen = { arrived: false, lost: false };
+  watch = new Watch(w);
+  if (kind !== "level") setTimeout(() => ui.w === w && !w.t && story.warm(), 600);
   // Your career: you are dressed for your step, and its first battle opens on its scene (CAREER in src/names.ts).
   if (kind === "campaign") { const step = careerAt(chase.state()?.system ?? 0); story.dressed = { "cast.commander": step.person }; story.beat(step.scene); }
+  // The Core is "The Last Breath" (scenes/last-breath-*.json): why you came, and the corner, before its line; the white
+  // flag as the Speaker's own ship is in reach. The battle and the end of it come from `battleBeats`.
+  if (kind === "campaign" && chase.state()?.system === CORE) {
+    if (phaseOf(w)?.id === "line") story.beats(["last-breath-1", "last-breath-2"]);
+    if (phaseOf(w)?.id === "anchorage") story.beats(["last-breath-3"]);
+  }
   // Before an anchorage, its captain hails you; a battle with a carrier in it opens on her launch.
   if (phaseOf(w)?.id === "anchorage") story.beat("hail", { "Lumidian captain": RIVAL_CAPTAIN[chase.state()?.system ?? 0] }, { "cast.captain": `cast.${w.rimTemper}` });
   if (w.ships.some((s) => s.side === "rim" && s.kind === "carrier")) story.beat("launch-reveal");
@@ -187,6 +197,14 @@ function callHuddle(i: number) {
 const coreMarks = (s: Ship) => ({ drive: !s.core || s.core.drive > 0, engine: !s.core || s.core.engine > 0, jumped: !!s.core?.jumped });
 let cores = new Map<number, ReturnType<typeof coreMarks>>();
 let coreSeen = { arrived: false, lost: false };
+/** What this battle's camera is watching for (src/cinema/moments.ts). */
+let watch: Watch | null = null;
+/** The battle second a story scene last came up. The films of how a battle stands wait `SPACED` seconds after one: what
+ *  they show is still so then, and scene upon scene is a slide show. */
+let sceneAt = -99;
+const SPACED = 12;
+/** A side's big ships: the ones still there, and how many it had. */
+const standing = (w: World, side: "navy" | "rim") => { const all = w.ships.filter((s) => s.side === side && s.kind !== "corvette" && s.kind !== "tender"); return { left: all.filter((s) => !s.dead), of: all.length }; };
 /** After a tick: the first drive kill, a carrier's engines dying and a capital ship jumping clear each have a scene
  *  (src/story/mount.ts plays each once a run). True if one started, so the battle stops ticking under it. */
 function battleBeats(w: World): boolean {
@@ -201,7 +219,7 @@ function battleBeats(w: World): boolean {
   }
   // The Core: the Director drops in, and the pass ends with the Sovereign gone.
   const k = phaseOf(w)?.core;
-  if (k?.arrived && !coreSeen.arrived) started = story.beat("core-arrival") || started;
+  if (k?.arrived && !coreSeen.arrived) started = story.beats(["sovereign-arrives", "core-arrival"]) || started;
   if (k?.lostAt && !coreSeen.lost) started = story.beat("the-pass") || started;
   coreSeen = { arrived: !!k?.arrived, lost: !!k?.lostAt };
   // The bridge at its orders, outside the lessons: their first shields down, our flagship at half hull, our first
@@ -212,6 +230,14 @@ function battleBeats(w: World): boolean {
     if (fl && fl.hull <= fl.hullMax / 2) started = story.beat("orders-hurt") || started;
     if (w.wings.some((g) => g.side === "navy" && g.wipedAt > 0)) started = story.beat("orders-wing-lost") || started;
     for (const t of turns(w, ui.huddleSeen)) ui.huddleWaits.push(TURN_WHY[t]);
+    // Two lines of battle in range of each other, both firing; and the first of their waves to come through.
+    const ours = standing(w, "navy"), theirs = standing(w, "rim");
+    const stands = (name: string) => { if (!started && w.t - sceneAt >= SPACED) started = story.beat(name); };
+    if (ours.left.length > 2 && theirs.left.length > 1 && phaseOf(w)?.id !== "director" && w.stats.dealt.navy.guns > 0 && w.stats.dealt.rim.guns > 0) stands("lines-meet");
+    if (w.waves.some((v) => v.done && v.ships.length > 1)) stands("their-wave");
+    // How it stands: your destroyer alone against two or more, or one crippled hull of theirs left and no more coming.
+    if (fl?.kind === "destroyer" && ours.left.length === 1 && ours.of > 1 && theirs.left.length > 1) stands("last-stand");
+    if (ours.left.length && theirs.left.length === 1 && theirs.of > 2 && theirs.left[0]!.kind !== "station" && boardable(theirs.left[0]!) && w.waves.every((v) => v.done) && !w.outcome) stands("their-last");
   }
   // The story by system (DESIGN.md "The owner's turn (2026-12-09)"), in the chase only: the second system's first
   // destroyer lost by Brann's book, Corvanth's flag captain asking ten seconds in, and the fourth system's first
@@ -221,7 +247,21 @@ function battleBeats(w: World): boolean {
     if (at === 1 && w.ships.some((s) => s.side === "navy" && s.dead)) started = story.beat("byrne-book") || started;
     if (at === 2 && w.t >= 10) started = story.beat("corvanth-question") || started;
     if (at === 3 && w.wings.some((g) => g.side === "rim" && g.wipedAt > 0)) started = story.beat("datrino-right-call") || started;
+    // The Speaker's flagship: everything, once she is badly hurt, and the last breath if she is sunk (a boarded ship is
+    // a prize and has no such end).
+    const speaker = at === CORE && phaseOf(w)?.id === "anchorage" ? w.ships.find((s) => s.id === phaseOf(w)?.quarry) : undefined;
+    if (speaker && speaker.side === "rim" && !speaker.core?.jumped) {
+      if (speaker.dead) started = story.beats(["last-breath-5"]) || started;
+      else if (speaker.hull < speaker.hullMax * 0.6) started = story.beats(["last-breath-4"]) || started;
+    }
   }
+  // Nothing written for this tick: the battle's own moments (a ship lost, a mine, sappers) get the camera.
+  const m = watch?.see(w, (s) => visible(w, s.side, s.id));
+  if (m && !started && ui.kind !== "level" && story.moments && !story.busy) {
+    const piece = setPiece(w, m);
+    if (piece && story.moment(piece)) { watch?.show(w, m); started = true; }
+  }
+  if (started) sceneAt = w.t;
   return started;
 }
 
@@ -267,9 +307,12 @@ function flash(text: string, ms = 4500) { ui.banner = { text, until: performance
 function endBattle(w: World) {
   const o = w.outcome!;
   // After the battle, the Commander's next order, over the debrief (a lesson has its own).
-  // The Core's end is the chase's: the last order, once a run, over the debrief's own.
-  const last = ui.kind === "campaign" && chase.state()?.system === CORE && story.beat("last-order");
-  if (!last && ui.kind !== "level" && o !== "draw") story.beat(o === "win" ? "debrief-won" : "debrief-lost");
+  // The Core's last battle ends the chase: the last order, once a run, over the debrief's own.
+  const core = ui.kind === "campaign" && chase.state()?.system === CORE, last = core && phaseOf(w)?.id === "director" && story.beat("last-order");
+  // First what it looks like out there: won clean, won at the price of a ship, or your flagship gone. The Core has its
+  // own film for a win (last-breath-5).
+  const ours = standing(w, "navy"), gone = w.ships.some((s) => s.id === w.flagship && s.dead);
+  if (!last && ui.kind !== "level" && o !== "draw") story.beats(o === "win" ? [...(core ? [] : [ours.left.length < ours.of ? "aftermath-costly" : "aftermath-won"]), "debrief-won"] : gone ? ["aftermath-lost", "debrief-lost"] : ["debrief-lost"]);
   $("report-title").textContent = o === "win" ? "Victory" : o === "loss" ? "Defeat" : "No decision";
   $("report-why").textContent = w.why;
   // A chase's debrief says where your career stands: the rank, and the uniform it wears.
@@ -1280,7 +1323,7 @@ function frame(now: number) {
     // The huddle opens when no scene is up, and closes on its own (the harness's pause holds it, for a shot).
     if (ui.huddle && !ui.paused && now > ui.huddle.until) closeHuddle();
     if (!ui.huddle && ui.huddleWaits.length && !story.busy && !w.outcome) openHuddle(ui.huddleWaits.shift()!);
-    if (w.outcome && !ui.paused) { ui.paused = true; setTimeout(() => w.outcome && ui.screen === "battle" && endBattle(w), 2500); }
+    if (w.outcome && !ui.paused && !story.busy) { ui.paused = true; setTimeout(() => w.outcome && ui.screen === "battle" && endBattle(w), 2500); }
   }
   // Behind the menu, a battle plays itself under a slow drifting camera.
   if (w && ui.screen === "menu") {
@@ -1442,6 +1485,10 @@ const harness = {
   /** Answer the Director's order at the Core ("obey", "cover" or "refuse"): false if nothing is asked. */
   pass: (choice: "obey" | "cover" | "refuse") => chase.pass(choice),
   /** The story scenes: on or off (`on` sets it), which have played this run, and the one playing. */
+  /** The battle's set pieces: on, off, or whether they are. */
+  moments: (on?: boolean) => { if (on !== undefined) story.moments = on; return story.moments; },
+  /** Put a set piece of the battle up now: "lost", "mine", "charge" or "crippled", on a ship by id. False if it can't. */
+  moment: (kind: MomentKind, id: number) => { const w = ui.w, piece = w && setPiece(w, { kind, ship: id }); return !!piece && story.moment(piece); },
   scenes: (on?: boolean) => { if (on !== undefined) story.on = on; return story.state(); },
   look: (l: Look) => bridge.setLook(l),
   pause: (on = true) => { ui.paused = on; },

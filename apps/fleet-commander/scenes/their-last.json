@@ -1,0 +1,18 @@
+{
+  "id": "their-last",
+  "about": "Their last ship, burning, with nowhere to go and no wish to.",
+  "seconds": 12,
+  "order": 22,
+  "cast": { "last": "war.their-last.last", "ours": "war.their-last.ours" },
+  "assets": { "set.war": "war.origin" },
+  "takes": [
+    { "shot": "dolly", "seconds": 4, "from": { "on": "last", "offset": [ -110, 20, 100 ] }, "to": { "on": "last", "offset": [ -96, 16, 88 ] }, "look": "last", "lens": 42 },
+    { "shot": "dolly", "seconds": 3.6, "from": { "on": "ours", "offset": [ 130, 30, 60 ] }, "to": { "on": "ours", "offset": [ 124, 28, 54 ] }, "look": { "on": "ours", "offset": [ 20, 10, 0 ] }, "lens": [ 38, 32 ] },
+    { "shot": "dolly", "seconds": 4.4, "from": { "on": "last", "offset": [ 120, 34, 130 ] }, "to": { "on": "last", "offset": [ 130, 40, 145 ] }, "look": "last", "lens": 44 }
+  ],
+  "events": [
+    { "at": 0.6, "line": { "who": "Tactical", "text": "She's the last of them. Her engines are gone." }, "seconds": 2.8 },
+    { "at": 4.1, "line": { "who": "Lumidian captain", "text": "Come a little closer, Commander. I'd like to see your face." }, "seconds": 2.9 },
+    { "at": 7.3, "line": { "who": "Commander", "text": "No." }, "seconds": 1.2 }
+  ]
+}
