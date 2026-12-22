@@ -14,8 +14,9 @@ export const INK_TAKES = ["a", "b", "c"] as const;
 export type InkTake = (typeof INK_TAKES)[number];
 export const DEFAULT_INK: InkTake = "a";
 
-/** What the Book has to say about binding right now: a try just went one way, or what to do next. */
-export type InkSay = "wear" | "now" | "early" | "tore" | "spent" | "full";
+/** What the Book has to say about binding right now: a try just went one way, or what to do next. "elusive": a region's
+ *  boss met away from its lair, which no ink holds yet (journey.ts `elusive`). */
+export type InkSay = "wear" | "now" | "early" | "tore" | "spent" | "full" | "elusive";
 export interface InkCtx {
   /** The press that binds ("B"). */
   key: string;
@@ -56,7 +57,8 @@ export function inkLine(take: InkTake, say: InkSay, c: InkCtx): string {
   const { key, pct, left, max, boss } = c, now = inTen(c.odds), { line, best } = span(boss);
   const half = boss ? "a boss holds half what a wild one does" : "a boss, half that";
   if (take === "b") {
-    return say === "wear" ? `Not yet. Bleed it under ${pct}%: there my ink takes ${line}, ${best} as it fades; ${half}. Knock it out and I get nothing!`
+    return say === "elusive" ? `Ooh, that one! But not here. My ink only takes it once you have beaten it in its own lair.`
+      : say === "wear" ? `Not yet. Bleed it under ${pct}%: there my ink takes ${line}, ${best} as it fades; ${half}. Knock it out and I get nothing!`
       : say === "now" ? `Now! At this health I take it ${now}, more the weaker it gets. ${key}, before it drops: I don't bind corpses.`
       : say === "early" ? `Too much fight in it: over ${pct}% my ink takes nothing. Under that, ${line}. Ha!`
       : say === "tore" ? `It tore free! That was ${now}. ${drops(left)} left. Weaker, and I'll hold.`
@@ -64,14 +66,16 @@ export function inkLine(take: InkTake, say: InkSay, c: InkCtx): string {
       : `I'm full: ${max}. Let one go on the line-up page first.`;
   }
   if (take === "c") {
-    return say === "wear" ? `Under ${pct}%, then ${key}: ${line}, up to ${best}. Not out cold.`
+    return say === "elusive" ? `Not here. Beat it in its own lair first.`
+      : say === "wear" ? `Under ${pct}%, then ${key}: ${line}, up to ${best}. Not out cold.`
       : say === "now" ? `${now[0]!.toUpperCase()}${now.slice(1)}, now. ${key}. Not out cold.`
       : say === "early" ? `Never over ${pct}%. Under: ${line}.`
       : say === "tore" ? `Tore free (${now}). ${drops(left)} left.`
       : say === "spent" ? `Ink spent.`
       : `Full at ${max}. Release one.`;
   }
-  return say === "wear" ? `Under ${pct}%, press ${key}: my ink holds ${line} there, ${best} as it fades. Don't knock it out: that I can't bind.`
+  return say === "elusive" ? `It is only passing through. My ink won't hold it until you have beaten it in its own lair. Drive it off.`
+    : say === "wear" ? `Under ${pct}%, press ${key}: my ink holds ${line} there, ${best} as it fades. Don't knock it out: that I can't bind.`
     : say === "now" ? `At this health my ink holds ${now}, better the weaker it gets. ${key} now, before it drops: I can't bind one knocked out.`
     : say === "early" ? `It has too much fight in it: over ${pct}% my ink never holds. Under that, ${line}, better as it weakens; ${half}. Don't knock it out.`
     : say === "tore" ? `It tore free: at this health it holds ${now}. ${drops(left)} left. Wear it lower, not out, and the odds climb.`

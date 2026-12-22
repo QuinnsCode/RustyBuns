@@ -15,6 +15,14 @@ describe("the book's demands", () => {
     expect(demandOf(j)).toContain(met.name);
   });
 
+  test("it never demands a boss its ink can't hold yet, though you have met it, until you have beaten it at its lair", () => {
+    const j = newJourney(["hodag", "squonk", "jackalope"])!;
+    j.seen.push("mothman");
+    expect(demandOf(j)).not.toContain("Mothman");
+    for (let k = 0; k < 12; k++) clearSection(j, 2, k);
+    expect(demandOf(j)).toContain("Mothman");
+  });
+
   test("with every beast bound it goes quiet", () => {
     const j = newJourney(["hodag", "squonk", "jackalope"])!;
     j.journal = ROSTER.filter((c) => !j.party.some((m) => m.id === c.id)).map((c) => ({ ...j.party[0]!, id: c.id }));

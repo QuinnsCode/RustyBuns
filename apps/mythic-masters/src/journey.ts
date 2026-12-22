@@ -292,6 +292,13 @@ export const cleared = (j: Journey, n: number) => j.cleared[n] ?? 0;
 /** How many the line-up holds now: a slot for every region whose mythic you've beaten (its trail all cleared). */
 export const slots = (j: Journey) => Math.min(PARTY_MAX, PARTY_FIRST + Object.values(j.cleared).filter((k) => k >= SECTIONS).length);
 export const owns = (j: Journey, id: string) => [...j.party, ...j.journal].some((m) => m.id === id);
+let LAIRS: Map<string, number> | undefined;
+/** A region's boss may be met early, in the wild or on another region's stone, but the ink won't hold it until you have
+ *  beaten it in its own lair (the owner's call): its entrance there comes first. One you already hold binds as before. */
+export function elusive(j: Journey, id: string): boolean {
+  const home = (LAIRS ??= new Map(TRAIL_REGIONS.map((g) => [mythicOf(g).id, g.n]))).get(id);
+  return home !== undefined && cleared(j, home) < SECTIONS && !owns(j, id);
+}
 /** How many more the Book has room for before you must release one. */
 export const roomLeft = (j: Journey) => Math.max(0, OWN_MAX - j.party.length - j.journal.length);
 export function see(j: Journey, id: string) { if (!j.seen.includes(id)) j.seen.push(id); }

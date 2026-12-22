@@ -43,6 +43,22 @@ test.skipIf(!chromePath())("the Book names the fight's own bind odds at full, ha
       expect(p?.word).toContain(`holds ${inTen(p?.chance ?? -1)}`);
       expect(p?.word).toContain("knocked out");
     }
+
+    // The next stone's keeper is region 3's boss: worn right down, no ink holds it and none is spent trying. Beaten in
+    // its own lair first, the same fight binds it.
+    const keeper = "mythicMasters.director.cut(); mythicMasters.journey.clearTo(1, 0); mythicMasters.journey.fight('keeper')?.foe.id", owned = "mythicMasters.journey.state().party.concat(mythicMasters.journey.state().journal).some((m) => m.id === 'hidebehind')";
+    const tryIt = `(() => { const dice = Math.random; Math.random = () => 0; mythicMasters.journey.bind(); Math.random = dice; return ${owned}; })()`;
+    expect(await tab.eval<string>(keeper)).toBe("hidebehind");
+    const early2 = await at(0.05);
+    expect(early2).toMatchObject({ chance: 0, ink: 3 });
+    expect(early2?.word).toContain("its own lair");
+    expect(await tab.eval<boolean>(tryIt)).toBe(false);
+    expect((await tab.eval<Prompt>("mythicMasters.journey.prompt()"))?.ink).toBe(3);
+    await tab.eval(`mythicMasters.journey.clearTo(3, 99)`);
+    expect(await tab.eval<string>(keeper)).toBe("hidebehind");
+    expect((await at(0.05))?.chance).toBeCloseTo(bindChance(0.05, false), 2);
+    await tab.eval(tryIt);
+    await waitFor(tab, "it bound", `(mythicMasters.director.skip(), ${owned})`, 20_000);
   } finally {
     chrome.stop(); vite.stop();
   }

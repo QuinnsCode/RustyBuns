@@ -57,7 +57,7 @@ import { CHOICES, type Choice, choose, FIGHT_VIEWS, fightView, keepFightView, lo
 import { music as score, SCORE, type Cue } from "./music.ts";
 import { tutorial } from "@rustybuns/util/tutorial";
 import { accountChip, achieve, achievements, canSignIn, finishSignIn, fresh, login, ready, reportButton, SIGN_IN_FROM } from "./account.ts";
-import { asCreature, atLevel, bind, boundLine, PARTY_MAX, downed, heal, hpOf, wound, bindBelow, bindChance, clearSection, cleared, shareXp, INK, loadJourney, moveUp, mythicOf, newJourney, nextUp, call, owns, OWN_MAX, PICKS, release, rest, roomLeft, SAVE_KEY, SECTIONS, sections, see, slots, STARTERS, TRAIL_REGIONS, toNext, bookSays, type Journey, mend, maul, contacted } from "./journey.ts";
+import { asCreature, atLevel, bind, boundLine, elusive, PARTY_MAX, downed, heal, hpOf, wound, bindBelow, bindChance, clearSection, cleared, shareXp, INK, loadJourney, moveUp, mythicOf, newJourney, nextUp, call, owns, OWN_MAX, PICKS, release, rest, roomLeft, SAVE_KEY, SECTIONS, sections, see, slots, STARTERS, TRAIL_REGIONS, toNext, bookSays, type Journey, mend, maul, contacted } from "./journey.ts";
 import { LORE } from "./lore.ts";
 import { Lore as LoreGuard, type Lore as LoreFile } from "./lore/corpus.ts";
 import { papersOf, sealedBy } from "./lore/papers.ts";
@@ -666,6 +666,9 @@ const coop = { ink: 0, press: false, seed: 1, names: [] as string[], bound: null
 const inCoop = () => versusOn && !!coopAt;
 /** The one a bind is aimed at: a world fight's foe, or a co-op round's wild one (the last fighter). */
 const bindFoe = (m: Match) => (inCoop() ? m.f[m.f.length - 1]! : m.f[1]);
+/** The chance a try holds on the foe as it stands: none on a region's boss met away from its lair (journey.ts `elusive`). */
+const foeElusive = (m: Match) => !!journey && trip?.kind !== "mythic" && elusive(journey, plain(bindFoe(m).c.id));
+const bindOdds = (m: Match) => { const f = bindFoe(m); return foeElusive(m) ? 0 : bindChance(f.hp / f.b.hp, trip?.kind === "mythic"); };
 /** Ink left to bind with in the fight on now, or null when it is no fight you can bind in. */
 const inkNow = () => (inCoop() ? coop.ink : trip && bindable(trip) ? trip.ink : null);
 /** "Join the fight": a friend in this region walked into a den or a keeper and is waiting in a co-op room. */
@@ -1791,7 +1794,8 @@ let inkTell = false;
 function tryBind() {
   if (inCoop()) { coopTry(); return; }
   if (!m || m.over || !trip || !journey || !bindable(trip) || trip.ink <= 0) return;
-  const mythic = trip.kind === "mythic", f = m.f[1], chance = bindChance(f.hp / f.b.hp, mythic);
+  const chance = bindOdds(m);
+  if (foeElusive(m)) return; // the Book has been saying so all fight
   if (!roomLeft(journey)) { inkSaid = "full"; return; }
   if (chance <= 0) { inkSaid = "early"; return; }
   trip.ink--;
@@ -1804,9 +1808,9 @@ function tryBind() {
  *  it on the same tick (`coopRoll`). */
 function coopTry() {
   if (!m || m.over || coop.ink <= 0 || coop.press) return;
+  if (foeElusive(m)) return;
   if (journey && !roomLeft(journey)) { inkSaid = "full"; return; }
-  const f = bindFoe(m);
-  if (bindChance(f.hp / f.b.hp, false) <= 0) { inkSaid = "early"; return; }
+  if (bindOdds(m) <= 0) { inkSaid = "early"; return; }
   coop.ink--; coop.press = true; inkSaid = "";
 }
 /** The tick just played had binds pressed (`pressed`, seats): the same dice on every page say whose ink held. */
@@ -1980,16 +1984,15 @@ const bindKey = () => keymap.get("bind").map(keyName).join(" / ") || "?";
 function bindView(m: Match) {
   const ink = inkNow();
   if (ink === null) return null;
-  const f = bindFoe(m), chance = bindChance(f.hp / f.b.hp, trip?.kind === "mythic");
-  return { chance, ink, key: bindKey(), note: bindNote };
+  return { chance: bindOdds(m), ink, key: bindKey(), note: bindNote };
 }
 /** The Book's word on binding right now, in its voice (src/ink.ts), or "" when there is no ink in this fight. */
 function inkWord(m: Match): string {
   const ink = inkNow();
   if (ink === null) return "";
-  const mythic = trip?.kind === "mythic", f = bindFoe(m), chance = bindChance(f.hp / f.b.hp, mythic);
+  const mythic = trip?.kind === "mythic", chance = bindOdds(m);
   if (chance > 0 && inkSaid === "early") inkSaid = ""; // worn down since: that word no longer holds
-  const say: InkSay | "" = inkSaid || (!ink ? "" : chance > 0 ? "now" : "wear");
+  const say: InkSay | "" = foeElusive(m) ? "elusive" : inkSaid || (!ink ? "" : chance > 0 ? "now" : "wear");
   const c = { key: bindKey(), pct: Math.round(bindBelow(mythic) * 100), left: ink, drops: INK, max: OWN_MAX, odds: chance, boss: mythic };
   const line = say ? inkLine(inkTake, say, c) : "";
   return inkTell ? `${inkFirst(inkTake, c)} ${line}`.trim() : line;
@@ -2026,7 +2029,7 @@ function hud(m: Match) {
     bind: bindView(m), you: mine,
   });
   root.innerHTML = skinNow().render(view) + crewHtml(view);
-  root.classList.toggle("bind-ready", (inkNow() ?? 0) > 0 && bindChance(bindFoe(m).hp / bindFoe(m).b.hp, trip?.kind === "mythic") > 0);
+  root.classList.toggle("bind-ready", (inkNow() ?? 0) > 0 && bindOdds(m) > 0);
   if (choosing) chooser();
 }
 /** ?hud=: a chip in the bottom left that names the skin and steps through them. */
@@ -2288,7 +2291,7 @@ function tripOver(m: Match, bound: boolean, how: string, ringOut = false) {
   let onward: Region | undefined; // a region won: the next one, a button away (its first stone is miles off, #8259)
   // beaten but not bound (and not a sighting closed for good), nothing goes into the Compendium: the page says it got away
   const loose = won && !bound && !t.foe.hunt && (t.kind === "wild" || t.kind === "mythic");
-  let title = "", outcome: Outcome = { kind: "won", foe: t.kind === "rival" ? "wild" : t.kind }, go = `${icon("map")} Back to the world`, again: (() => void) | null = null, back: Back | null = null;
+  let title = "", outcome: Outcome = { kind: "won", foe: t.kind === "rival" ? "wild" : t.kind === "wild" && elusive(j, t.foe.id) ? "elusive" : t.kind }, go = `${icon("map")} Back to the world`, again: (() => void) | null = null, back: Back | null = null;
   /** What you notice behind you once a section is cleared: a faction's next step now waits at that stone (src/factions/engine.ts). */
   let behindYou: string[] = [];
   /** Where a bind put the new creature: the line-up or the Compendium. */
@@ -2324,6 +2327,7 @@ function tripOver(m: Match, bound: boolean, how: string, ringOut = false) {
     if (bound && !repeat && boundCount(j) === 8) deed(j, "binds-8");
     if (bound && !repeat && boundCount(j) === 16) deed(j, "binds-16");
     if (t.foe.hunt && closeHunt(j, t.foe.hunt)) { deed(j, "hunt-closed"); lines.push(`The sighting is closed: ${esc(t.foe.title ?? foe.name)} won't trouble ${esc(HUNTS.has(t.foe.hunt) ? sections(t.region)[HUNTS.get(t.foe.hunt)!.k]!.name : t.region.name)} again.`); }
+    else if (t.kind === "wild" && elusive(j, t.foe.id)) lines.push("It runs off into the trees. The ink can't hold it until you have beaten it in its own lair.");
     else if (t.kind === "wild" && !bound) lines.push(`It runs off into the trees. You cannot bind a beast that is ${ringOut ? "out of the ring" : "knocked out"}. Next time, get its health under ${Math.round(bindBelow(false) * 100)}%. Then press ${esc(bindKey())} before it ${ringOut ? "goes over the edge" : "falls"}.`);
     if (bound) outcome = { kind: "bound", item: boundCount(j), repeat };
     if (bound) back = { kind: "bound", repeat };

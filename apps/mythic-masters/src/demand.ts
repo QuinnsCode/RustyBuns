@@ -4,7 +4,7 @@
 // different each time it is opened, never explained: someone held this page. No DOM here; main.ts and page.ts draw it.
 import { mulberry32 } from "@rustybuns/util";
 import type { Archetype } from "./creatures.ts";
-import { cleared, hpOf, SECTIONS, sections, TRAIL_REGIONS, BOOK_PAGE, type Journey } from "./journey.ts";
+import { cleared, elusive, hpOf, SECTIONS, sections, TRAIL_REGIONS, BOOK_PAGE, type Journey } from "./journey.ts";
 import { ROSTER, type Creature } from "./roster.ts";
 
 export const SIGNATURE = "the Book";
@@ -19,8 +19,8 @@ const LOOKS: Record<Archetype, string> = {
 export function demandOf(j: Journey | null, roster: readonly Creature[] = ROSTER): string {
   if (!j) return "Item 1: every cryptid on earth. Start with three. I'll wait. I'm very good at waiting.";
   const owned = new Set([...j.party, ...j.journal].map((m) => m.id)), item = owned.size + 1;
-  // a reply can ask it to want one kind (book.ts `wants`): it does, while one of that kind is left
-  const all = roster.filter((c) => !owned.has(c.id)), want = j.talk?.wants;
+  // never one its ink can't hold yet, while there is another; a reply can ask it to want one kind (book.ts `wants`): it does, while one of that kind is left
+  const loose = roster.filter((c) => !owned.has(c.id)), ready = loose.filter((c) => !elusive(j, c.id)), all = ready.length ? ready : loose, want = j.talk?.wants;
   const left = want && all.some((c) => c.archetype === want) ? all.filter((c) => c.archetype === want) : all;
   const met = left.find((c) => j.seen.includes(c.id));
   if (met) return `Item ${item}: the ${met.name}. You met it and let it leave. Rude. Bring it.`;
@@ -41,7 +41,7 @@ export function thumbAt(n: number): { x: number; y: number; turn: number; size: 
 /** How a fight ended, as far as the book cares. `item` is the ledger count after a bind. */
 export type Outcome =
   | { kind: "bound"; item: number; repeat: boolean }
-  | { kind: "won"; foe: "wild" | "keeper" | "mythic" | "deadly" }
+  | { kind: "won"; foe: "wild" | "elusive" | "keeper" | "mythic" | "deadly" }
   | { kind: "down"; next: boolean; deadly: boolean }
   | { kind: "versus" };
 
@@ -55,6 +55,7 @@ export function reactionOf(o: Outcome, j: Journey | null): { ask: string; signed
     case "won":
       if (o.foe === "mythic") return { ask: "It ran. I have its smell on this page now. Go back for it.", signed: true };
       if (o.foe === "wild") return { ask: "You beat it, then you let it go. Next time, bind it.", signed: true };
+      if (o.foe === "elusive") return { ask: "It was only passing through. It has a lair. We will call on it.", signed: false };
       if (o.foe === "keeper") return { ask: `A keeper is not an item. ${demandOf(j)}`, signed: true };
       return { ask: "Noted. Not entered.", signed: false };
     case "down":
