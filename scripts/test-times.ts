@@ -8,7 +8,7 @@
 //
 // Writes <app dir>/test-times.json (scripts/app-dirs.ts): { "test/foo.test.ts": ms }, and scripts/test-times.json. A file's time is its tests' own times added up, or the
 // wall time from its header to the next one when that is longer (a slow beforeAll, a browser launch), since bun runs
-// files one after another. Files that no longer exist are dropped; one missing from the record is weighed by its size.
+// files one after another. Files that no longer exist are dropped; one missing from the record weighs what the average one does.
 // A group job ("test borg+qcrm", #5564) gives each of its apps its own part of the log (scripts/ci-group.ts).
 import { appDir } from "./app-dirs.ts";
 import { APPS, SCRIPTS } from "./ci-apps.ts";

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { APPS, appsFor, crateUsers, docRead, dropSample, generatedOnly, importWalk, laneCommands, packageTests, packageUsers, sharedCode, slowRun, sparseDirs, testsReaching, wideLanes } from "./ci-apps.ts";
+import { APPS, appsFor, crateUsers, docRead, dropSample, generatedOnly, importWalk, laneCommands, packageTests, packageUsers, sharedCode, slowRun, sparseDirs, testsReaching, weigh, wideLanes } from "./ci-apps.ts";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -150,6 +150,13 @@ test("a table of file times becomes balanced lanes, with no empty one", () => {
     .toEqual([{ test: "bun test --bail --parallel --timeout 30000 ./test/a.test.ts", ms: 1 }]);
 });
 
+// #8317: four new browser journeys with no recorded time weighed ~0.3 s each, shared one lane, and it was killed at 10 min.
+test("a test file with no recorded time weighs the app's average file, so new ones spread over the lanes", () => {
+  const sized = (...names: string[]) => names.map((name) => ({ name, size: 6000 }));
+  const files = weigh(sized("a.test.ts", "b.test.ts", "new1.test.ts", "new2.test.ts"), { "a.test.ts": 40_000, "b.test.ts": 20_000, "gone.test.ts": 900_000 });
+  expect(files.map((f) => f.ms)).toEqual([40_000, 20_000, 30_000, 30_000]);
+  expect(weigh(sized("a.test.ts"), {})).toEqual([{ name: "a.test.ts", ms: 300 }]); // nothing recorded: its size
+});
 
 // #5920: a lane runs the PR's own test files first and stops at its first failure, so its breakage shows in a minute.
 test("in each lane the PR's changed test files run first", () => {
