@@ -23,7 +23,6 @@ const land = (x: number, z: number) => {
   return -5 * (1 - over(d, 0.72, 1.06)) + 12 * far + 0.9 * over(Math.hypot(x, z), 26, 90) * Math.sin(x * 0.045 + 1) * Math.cos(z * 0.05) * (1 - far)
     + bump(x, z, -215, -430, 95, 90, 58) + bump(x, z, 245, -450, 120, 90, 66) + bump(x, z, -30, -620, 260, 70, 48) + 26 * over(Math.abs(x), 170, 420);
 };
-const on = (x: number, z: number, y = 0): P => [x, land(x, z) + y, z];
 
 /** A blob of an outline, for a puddle and the mud round it. */
 function blob(r: number, seed: number) {
