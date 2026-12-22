@@ -2,7 +2,9 @@
   "compilerOptions": {
     "target": "ESNext", "module": "ESNext", "moduleResolution": "bundler",
     "strict": true, "skipLibCheck": true, "noEmit": true, "allowImportingTsExtensions": true, "exactOptionalPropertyTypes": true,
-    "types": ["bun", "vite/client"], "lib": ["ESNext", "DOM", "DOM.Iterable"]
+    "types": ["bun", "vite/client"],
+    // ES2024, not ESNext: newer calls (iterator helpers) crash the game on an iPhone below iOS 18.4.
+    "lib": ["ES2024", "DOM", "DOM.Iterable", "DOM.AsyncIterable"]
   },
   "include": ["src", "test", "rustybuns.config.ts", "vite.config.ts"]
 }
