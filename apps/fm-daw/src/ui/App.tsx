@@ -8,7 +8,7 @@ import { FullCard } from "./Full.tsx";
 import { ChatDock, useChat } from "./Chat.tsx";
 import { LockButton } from "./Lock.tsx";
 import { People } from "./People.tsx";
-import { NOT_NAMED, SeshStrip, TrackDots } from "./Sesh.tsx";
+import { InviteButton, NOT_NAMED, SeshStrip, TrackDots } from "./Sesh.tsx";
 import { opNeeds, type Can, type GrantServer } from "../grants.ts";
 import { mayHere } from "../guest-list.ts";
 import type { GuestList } from "@rustybuns/util/guests";
@@ -1421,6 +1421,7 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
       {createPortal(
         <div className="desk-live">
           <Meter />
+          {roomName() && !solo && <InviteButton locked={!!netStatus.locked} />}
           <button className="panic" onClick={panic} title="All off: stop all sound, the panic button (Esc)" aria-label="All off: stop all sound (panic)">All off</button>
         </div>, shell.slot("faces"))}
 

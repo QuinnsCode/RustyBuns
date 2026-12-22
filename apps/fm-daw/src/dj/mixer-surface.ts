@@ -130,8 +130,45 @@ export const MIXER_SHORT: Layout<MixerSignalId> = shortOf([
   ["xf-bed", 70, 456, 271, 36], ["xf-curve", 78, 463, 23, 22], ["crossfader", 104, 462, 232, 24],
 ]);
 
-function shortOf(rows: readonly (readonly [MixerSignalId, number, number, number, number])[]): Layout<MixerSignalId> {
+/**
+ * The mixer on a phone: the two channels the decks play on (DECK_CHANNEL, mixer.ts), deck A at the left and deck B at the
+ * right, the master between and the crossfader under them, then the filters, each big enough for a fingertip. Channels 1
+ * and 4 (a line in, which a phone hasn't got) wait in Edit layout's tray.
+ */
+export const MIXER_PHONE: Layout<MixerSignalId> = rowsOf([
+  ...([2, 3] as const).flatMap((n) => {
+    // deck B's channel mirrors deck A's, so each fader stands on the inside
+    const at = (x: number, w: number) => (n === 2 ? x : 486 - x - w);
+    return [
+      [`ch${n}-high`, at(0, 60), 0, 60, 74], [`ch${n}-hi-mid`, at(0, 60), 80, 60, 74], [`ch${n}-lo-mid`, at(0, 60), 160, 60, 74], [`ch${n}-low`, at(0, 60), 240, 60, 74],
+      [`ch${n}-trim`, at(66, 60), 0, 60, 74], [`ch${n}-filter`, at(63, 66), 86, 66, 46], [`ch${n}-xf`, at(63, 66), 142, 66, 46],
+      [`ch${n}-number`, at(72, 48), 204, 48, 22], [`ch${n}-cue`, at(69, 54), 246, 54, 54],
+      [`ch${n}-meter`, at(134, 10), 4, 10, 310], [`ch${n}-fader`, at(148, 48), 0, 48, 316],
+    ] as const;
+  }),
+  ["master-panel", 202, 0, 82, 318], ["master-meter", 232, 6, 22, 104], ["master", 212, 116, 62, 76], ["booth", 212, 196, 62, 76], ["quantize", 218, 278, 50, 36],
+  ["xf-bed", 0, 326, 486, 62], ["xf-curve", 6, 331, 52, 52], ["crossfader", 66, 332, 414, 50],
+  ...([1, 2] as const).flatMap((n) => {
+    const x = n === 1 ? 0 : 246;
+    return [
+      [`f${n}-filter-frame`, x, 398, 240, 152], [`f${n}-lfo-frame`, x, 556, 240, 90],
+      [`f${n}-hpf`, x + 7, 406, 52, 52], [`f${n}-bpf`, x + 65, 406, 52, 52], [`f${n}-lpf`, x + 123, 406, 52, 52], [`f${n}-on`, x + 181, 406, 52, 52],
+      [`f${n}-freq`, x + 7, 466, 66, 78], [`f${n}-res`, x + 80, 466, 62, 78], [`f${n}-curve`, x + 150, 480, 84, 46],
+      [`f${n}-depth`, x + 5, 562, 58, 74], [`f${n}-lfo`, x + 68, 562, 52, 13], [`f${n}-shape`, x + 66, 584, 50, 50], [`f${n}-beats`, x + 120, 584, 38, 50], [`f${n}-tap`, x + 162, 584, 50, 50], [`f${n}-follow`, x + 140, 560, 90, 22],
+    ] as const;
+  }),
+  ["ch2-send1", 4, 656, 50, 50], ["ch2-send2", 60, 656, 50, 50], ["split", 122, 656, 52, 52], ["cue-mix", 182, 648, 56, 66], ["phones", 246, 648, 56, 66], ["night", 312, 656, 52, 52], ["ch3-send1", 376, 656, 50, 50], ["ch3-send2", 432, 656, 50, 50],
+]);
+
+function shortOf(rows: Rows): Layout<MixerSignalId> {
+  const l = rowsOf(rows);
+  if (MIXER.off(l).length) throw new Error("the mixer's short default leaves a control off");
+  return l;
+}
+
+type Rows = readonly (readonly [MixerSignalId, number, number, number, number])[];
+function rowsOf(rows: Rows): Layout<MixerSignalId> {
   const l = check(MIXER.Layout, rows.map(([signal, x, y, w, h]) => ({ signal, x, y, w, h })));
-  if (!l || MIXER.off(l).length) throw new Error("the mixer's short default fails its guard or leaves a control off");
+  if (!l) throw new Error("a second default of the mixer's fails its own guard");
   return l;
 }

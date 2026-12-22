@@ -52,6 +52,8 @@ const CSS = `
 body.qt-playing .qo.qo{inset:auto auto calc(126px + var(--qs-dock-h,0px) + env(safe-area-inset-bottom)) 16px!important}
 body.qt-playing #qs-dock{bottom:calc(116px + env(safe-area-inset-bottom))}
 body.qt-playing #hint,body.qt-playing #heard{display:none}
+/* a phone on its side: shorter keys, the octave buttons between the dock and the top bar, and no room for the wheels */
+@media (max-height:500px){.qt-keys{height:86px}body.qt-playing #qs-dock{bottom:calc(90px + env(safe-area-inset-bottom))}.qt-bar{bottom:calc(92px + var(--qs-dock-h,0px) + env(safe-area-inset-bottom))}body.qt-playing .qo.qo{display:none}}
 #decks-open,#desk-open{left:auto!important;right:calc(12px + env(safe-area-inset-right))}
 #decks-open{bottom:calc(240px + env(safe-area-inset-bottom))!important}
 #desk-open{bottom:calc(190px + env(safe-area-inset-bottom))!important}

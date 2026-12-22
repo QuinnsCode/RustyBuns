@@ -118,26 +118,59 @@
   .dj-row { grid-template-columns: minmax(0, 1fr) minmax(340px, 380px) minmax(0, 1fr); }
 }
 /* narrow: the carousel. Swipe across, or press a tab; the page scrolls down when a piece is taller than the screen */
-@media (max-width: 899px) {
+@media (max-width: 899px), (max-height: 500px) {
   #dj { inset: 0; border-radius: 0; border: 0; overflow-y: auto; overscroll-behavior: contain; padding: 6px 8px; }
-  #dj header { flex-wrap: wrap; }
-  .dj-head-tools { flex: 1 1 auto; min-width: 0; flex-wrap: wrap; justify-content: flex-end; }
+  /* the bar over the decks names the page, and Leave is at the bottom: the tools get one whole row */
+  #dj header { flex-wrap: wrap; row-gap: 6px; }
+  #dj header > h2, #dj .dj-close, #dj .dj-midi-show { display: none; }
+  .dj-head-tools { flex: 1 1 calc(100% - 52px); min-width: 0; gap: 4px; }
+  #dj #q-scope-bar { z-index: auto; }
+  #dj #q-load:not([data-show]) { display: none; }
+  #dj .dj-head-tools > button { flex: 1 1 0; min-width: 0; height: 42px; padding: 0 2px; }
   .dj-src { order: 3; flex-basis: 100%; }
   .dj-tube { max-width: none; }
-  .dj-lib { top: 86px; }
-  .dj-zoom { height: clamp(84px, 14vh, 130px); }
-  .dj-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; flex: none; }
+  #dj .dj-src > button { min-width: 42px; height: 42px; }
+  .dj-tube { height: 42px; }
+  .dj-zoom { height: clamp(64px, 12vh, 130px); }
+  #dj .dj-lane-load, #dj .dj-zoombar button { min-height: 32px; min-width: 36px; }
+  /* the library, the listen link, the sound card, settings and who may play: a sheet from the bottom */
+  #dj :is(.dj-people, .dj-lib) { position: fixed; z-index: 6; top: auto; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); left: 8px; width: auto; max-width: 560px; max-height: calc(100dvh - var(--qs-under, 62px) - 64px); margin: 0 auto; overflow: auto; overscroll-behavior: contain; box-sizing: border-box; padding: 14px; box-shadow: 0 0 0 100vmax rgba(8, 9, 11, 0.5); }
+  #dj :is(.dj-people, .dj-lib) button { min-height: 42px; min-width: 42px; }
+  .dj-tabs { position: sticky; top: -6px; z-index: 5; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; flex: none; margin: 0 -8px; padding: 4px 8px; background: var(--dj-bg); }
+  #dj .dj-tabs button { min-height: 42px; }
+  /* Edit layout under the face, out of the way of the controls */
+  .dj-surface > .dj-face-bar { order: 1; }
+  .phone-face > .dj-stage { flex: none; }
+  #dj .phone-face :is(.dj-loop, .dj-hot, .dj-mt, .dj-mode) { font-size: 17px; }
+  .phone-face .dj-info { font-size: 14px; }
+  .phone-face .dj-pitchread { font-size: 13px; }
+  .phone-face .mx-knob { container-type: size; --d: min(100cqw, 100cqh - 16px); }
+  .dj-deck.phone-face .mx-knob span { font-size: 10px; letter-spacing: 0; }
+  #dj .phone-face .dj-range { appearance: none; -webkit-appearance: none; padding: 0; background-image: none; }
+  .phone-face .mx-knob .mx-dial { width: var(--d); height: var(--d); }
   .dj-row { flex: none; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; gap: 0; }
   .dj-row::-webkit-scrollbar { display: none; }
   .dj-row > * { flex: 0 0 100%; box-sizing: border-box; scroll-snap-align: center; scroll-snap-stop: always; }
   .dj-deck { overflow: visible; }
   .dj-video { max-height: none; }
   /* the bottom bar: Leave stays in reach as the page scrolls */
-  .dj-foot { position: sticky; bottom: -6px; margin: 0 -8px -6px; padding: 6px 8px; background: var(--dj-bg); border-top: 1px solid var(--dj-line); }
+  .dj-foot { position: sticky; bottom: -6px; z-index: 5; margin: 0 -8px -6px; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); background: var(--dj-bg); border-top: 1px solid var(--dj-line); }
   #dj .dj-leave { flex: 1; }
   /* the question over its answer, each on its own line */
   .dj-ask { flex: 1; }
   .dj-ask span { flex: 1; display: flex; flex-direction: column; }
+}
+/* a phone on its side: the music and the tools share a row, two of the three pieces show at once, and Leave scrolls away */
+@media (max-height: 500px) {
+  #dj { padding-left: max(8px, env(safe-area-inset-left)); padding-right: max(8px, env(safe-area-inset-right)); }
+  #dj header { flex-wrap: nowrap; }
+  .dj-head-tools { flex: 1.4 1 0; }
+  .dj-src { order: 0; flex: 1 1 0; }
+  .dj-zoom { height: 64px; }
+  #dj .dj-lane-load { min-height: 26px; }
+  .dj-row { gap: 8px; }
+  .dj-row > * { flex-basis: calc(50% - 4px); scroll-snap-align: start; scroll-snap-stop: normal; }
+  .dj-foot { position: static; }
 }
 @media (max-height: 820px) and (min-width: 900px) {
   .dj-zoom { height: clamp(84px, 14vh, 120px); }

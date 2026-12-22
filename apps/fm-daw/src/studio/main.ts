@@ -2690,7 +2690,7 @@ function hint(): string {
     return `At ${s.label}. Space stands up, V camera, P the groove`;
   }
   const near = nearSpot(jam), gear = atWall.hint(jam);
-  return gear || lit.hint(jam) || (near ? `E or click: sit at ${near.label}` : atDesign() ? "E: the Design desk" : "");
+  return gear || lit.hint(jam) || (near ? `${matchMedia("(pointer: coarse)").matches ? "Tap it to" : "E or click:"} sit at ${near.label}` : atDesign() ? "E: the Design desk" : "");
 }
 
 /** The notes sounding at a spot, as `track:midi`: whoever sits there holds them. */

@@ -37,16 +37,20 @@ export function useChat() {
 /** The dock, wired to the room: your name goes to the room whenever it differs from what the room has. */
 export function ChatDock({ chat, net, online, quiet }: { chat: ReturnType<typeof useChat>; net: Net | null; online: boolean; quiet: boolean }) {
   const { view, me } = chat;
+  // on a phone the chat would cover the grid: it starts closed there, and opening it is this visit's alone
+  const [phone] = useState(() => matchMedia("(max-width: 760px), (max-height: 500px)"));
+  const [phoneOpen, setPhoneOpen] = useState(false);
+  const layout = phone.matches ? { ...me.chat, open: phoneOpen } : me.chat;
   const roomHas = view.you ? view.names[view.you] : undefined;
   useEffect(() => {
     if (online && view.you && me.name && roomHas !== me.name) net?.chat({ t: "rename", name: me.name });
   }, [online, view.you, me.name, roomHas, net]);
   return (
-    <Chat view={view} layout={me.chat} name={me.name} online={online && !!view.you} quiet={quiet}
+    <Chat view={view} layout={layout} name={me.name} online={online && !!view.you} quiet={quiet}
       onSay={(text) => net?.chat({ t: "say", text })}
       onRename={(name) => chat.update({ ...me, name })}
       onUnsay={(id) => net?.chat({ t: "unsay", id })}
-      onLayout={(l) => chat.update({ ...me, chat: l })} />
+      onLayout={(l) => { if (!phone.matches) return chat.update({ ...me, chat: l }); setPhoneOpen(l.open); chat.update({ ...me, chat: { ...l, open: me.chat.open } }); }} />
   );
 }
 

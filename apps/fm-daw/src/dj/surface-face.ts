@@ -9,6 +9,9 @@ import { getJson, parseJson } from "@rustybuns/util/http";
 import { button, el, svg } from "./dom.ts";
 import type { Layout, Slot, Surface } from "./surface.ts";
 
+/** Where the decks are a phone's: narrow, or a phone on its side. panel.css and mixer.css ask the same. */
+export const PHONE = "(max-width: 899px), (max-height: 500px)";
+
 /** The shortest a face drawn to its layout gets, face px: a layout with nearly everything off still has room to drop on. */
 const MIN_FACE = 120;
 
@@ -62,8 +65,10 @@ export function mountSurface<Id extends string>(o: {
   box: HTMLElement; what: string; controls: ReadonlyMap<Id, HTMLElement>; keeper: LayoutKeeper<Id>;
   /** A second default for a short, wide room (the mixer's, #7470): shown in place of the kept default when it draws bigger. */
   short?: Layout<Id>;
+  /** The default on a phone: fewer controls, each big enough for a fingertip, the rest in Edit layout's tray. */
+  phone?: Layout<Id>;
 }) {
-  const { box, controls, keeper, short } = o, s = keeper.surface, noun = s.key, W = s.w, H = s.h;
+  const { box, controls, keeper, short, phone } = o, s = keeper.surface, noun = s.key, W = s.w, H = s.h;
   const has = (l: Layout<Id>) => l.filter((x) => controls.has(x.signal));
   box.classList.add("dj-surface");
   const bar = el("div", { class: "dj-face-bar" });
@@ -82,28 +87,29 @@ export function mountSurface<Id extends string>(o: {
     slots.set(id, slot);
   }
 
-  // ---- what the face shows: the kept layout, but while that is still a default (never moved, or Reset) and the
-  // surface has a short one, whichever of the two draws bigger in this room (#7470). An edit starts from what's shown.
+  // ---- what the face shows: the kept layout, but while that is still a default (never moved, or Reset), the phone's
+  // on a phone, else whichever of the default and the short one draws bigger in this room (#7470). An edit starts from what's shown.
   const same = (a: Layout<Id>, b: Layout<Id>) => a.length === b.length && a.every((x) => b.some((y) => y.signal === x.signal && y.x === x.x && y.y === x.y && y.w === x.w && y.h === x.h));
-  let wantShort = false;
-  const isDefault = (l: Layout<Id>) => !!short && (same(l, keeper.fallback) || same(l, short));
-  const showsShort = () => !!short && wantShort && isDefault(keeper.now());
-  const shown = () => (showsShort() ? short! : keeper.now());
-  const home = (id: Id) => s.home(id, showsShort() ? short : keeper.fallback);
-  /** The face's height, face px: with a short default, down to its lowest control (a layout made from the short one stays short); else the surface's. */
-  const tall = (l: Layout<Id>) => (short ? Math.min(H, Math.max(MIN_FACE, ...l.map((x) => x.y + x.h))) : H);
+  let want: Layout<Id> | undefined;
+  const isDefault = (l: Layout<Id>) => [keeper.fallback, short, phone].some((d) => !!d && same(l, d));
+  /** The other default this room asks for, or undefined: the kept layout. */
+  const other = () => (want && isDefault(keeper.now()) ? want : undefined);
+  const shown = () => other() ?? keeper.now();
+  const home = (id: Id) => s.home(id, other() ?? keeper.fallback);
+  /** The face's height, face px: with a second default, down to its lowest control (a layout made from the short one stays short); else the surface's. */
+  const tall = (l: Layout<Id>) => (short || phone ? Math.min(H, Math.max(MIN_FACE, ...l.map((x) => x.y + x.h))) : H);
   let fh = H;
 
   // ---- scale: the face as big as its room allows (on a phone, its width; the page scrolls)
   let k = 1;
-  const narrow = matchMedia("(max-width: 899px)");
+  const narrow = matchMedia(PHONE);
   const fit = () => {
     const w = stage.clientWidth;
     if (!w) return;
     const room = Math.max(1, stage.clientHeight);
     // the short default only where it is clearly bigger: by width alone (a phone, a tall room) the two tie
-    const want = !!short && !narrow.matches && Math.min(w / W, room / tall(short)) > Math.min(w / W, room / tall(keeper.fallback)) * 1.05;
-    if (want !== wantShort) { wantShort = want; apply(); }
+    const wants = narrow.matches ? phone : short && Math.min(w / W, room / tall(short)) > Math.min(w / W, room / tall(keeper.fallback)) * 1.05 ? short : undefined;
+    if (wants !== want) { want = wants; apply(); }
     if (narrow.matches) { k = w / W; stage.style.height = `${Math.round(fh * k)}px`; }
     else { stage.style.height = ""; k = Math.min(w / W, room / fh); }
     face.style.transform = `translate(${Math.max(0, (w - W * k) / 2)}px, 0) scale(${k})`;
@@ -119,6 +125,7 @@ export function mountSurface<Id extends string>(o: {
     const l = shown();
     fh = tall(l);
     face.style.height = `${fh}px`;
+    box.classList.toggle("phone-face", !!phone && same(l, phone));
     const on = new Set(l.map((x) => x.signal));
     for (const [i, slot] of has(l).entries()) { const e = slots.get(slot.signal)!; put(e, slot); lift(slot.signal, i + 1); if (e.parentElement !== face) face.append(e); }
     for (const [id, e] of slots) if (!on.has(id)) e.remove();

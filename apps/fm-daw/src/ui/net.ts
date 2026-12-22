@@ -82,6 +82,8 @@ function seshKey(room: string): string {
   return key;
 }
 
+/** The link that opens this sesh for a friend. */
+export const seshLink = () => { const room = new URLSearchParams(location.search).get("room"); return location.origin + location.pathname + (!seshFromPath(location.pathname) && room ? `?room=${encodeURIComponent(room)}` : ""); };
 /** Online the sesh is the path (/sesh/fuzzy-black-panda); the desktop has one world and no name. */
 export const roomName = () => seshFromPath(location.pathname) ?? new URLSearchParams(location.search).get("room");
 

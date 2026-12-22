@@ -43,6 +43,8 @@
 #keystrip span { white-space: nowrap; }
 /* narrow: clear of the lane's Tab button at the bottom right */
 @media (max-width: 900px) { #keystrip { left: 12px; transform: none; max-width: calc(100% - 120px); justify-content: flex-start; } }
+/* a phone on its side: the way out stays on screen as the card scrolls */
+@media (max-height: 500px) { #help { padding: 8px; } .help-card { max-height: calc(100dvh - 16px); padding: 12px 16px; } .help-card footer { position: sticky; bottom: -12px; margin: 8px -16px -12px; padding: 6px 16px; background: var(--card); } .help-find { margin: 8px 0; } }
 @media (max-width: 480px) { .help-card { padding: 14px; } .help-card h2 { font-size: 24px; } #keystrip { gap: 4px 10px; font-size: 12px; } }
 /* The setup lessons (lessons.ts): a row of three on the card, and the lesson you're in at the top left (lesson-card.ts). */
 .help-learn { margin-top: 10px; }
