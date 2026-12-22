@@ -14,7 +14,7 @@
   "dependencies": {
     "@cloudflare/puppeteer": "1.4.0",
     "@rustybuns/models": "^0.1.12",
-    "better-auth": "1.7.14",
+    "better-auth": "1.7.16",
     "lucide": "1.55.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
