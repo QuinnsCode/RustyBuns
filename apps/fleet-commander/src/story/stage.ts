@@ -13,7 +13,7 @@ import { dressOf, personOf, wardrobe, type Slots, type Wardrobe } from "./wardro
 import { filmFor } from "../cinema/films/index.ts";
 import { WarStage } from "../cinema/stage.ts";
 
-const SHAPES = ["bridge", "flagbridge", "hangar", "box", "figure", "table", "hands", "ring", "ghostlines", "ship", "star", "war"] as const;
+const SHAPES = ["bridge", "flagbridge", "hangar", "box", "figure", "table", "hands", "ring", "ghostlines", "war"] as const;
 const Asset = obj({
   glb: str(200),
   placeholder: obj({ shape: oneOf(SHAPES), size: arr(num(0.01, 1000), 3, { min: 3 }), color: opt(str(7, { re: /^#[0-9a-f]{6}$/i })) }),
@@ -38,18 +38,6 @@ function mesh(g: THREE.Group, geo: THREE.BufferGeometry, m: THREE.Material, x = 
 const box = (g: THREE.Group, w: number, h: number, d: number, m: THREE.Material, x = 0, y = 0, z = 0) => mesh(g, new THREE.BoxGeometry(w, h, d), m, x, y, z);
 /** The same numbers every run, so a scene's frames are the same twice. */
 const spread = (i: number, k: number) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return (v - Math.floor(v)) * 2 - 1; };
-
-/** A wedge of a hull, nose +z, centred. */
-function hull(g: THREE.Group, w: number, h: number, d: number, color: string): void {
-  const body = mat(color), dark = mat(new THREE.Color(color).multiplyScalar(0.55));
-  const wedge = mesh(g, new THREE.CylinderGeometry(0.06, 0.5, 1, 4, 1), body);
-  wedge.geometry.rotateY(Math.PI / 4);
-  wedge.geometry.rotateX(Math.PI / 2);
-  wedge.scale.set(w * 1.3, h * 0.8, d);
-  box(g, w * 0.22, h * 0.35, d * 0.16, dark, 0, h * 0.38, -d * 0.22);
-  box(g, w * 0.5, h * 0.12, d * 0.4, dark, 0, -h * 0.3, -d * 0.12);
-  for (const x of [-0.22, 0, 0.22]) mesh(g, new THREE.CircleGeometry(h * 0.12, 8), lit("#ff9a55"), x * w, 0, -d / 2 - 0.05).rotation.y = Math.PI;
-}
 
 /** A room seen from inside: a deck, walls with lit window strips, ribs. Base at its floor's middle. */
 function room(g: THREE.Group, w: number, h: number, d: number, color: string, glow: string): void {
@@ -166,13 +154,6 @@ function build(spec: AssetSpec, dress?: Dress): THREE.Group {
         const tube = mesh(g, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 48, 0.018, 6), lit(color, 0.9 - i * 0.25));
         tube.name = "ghost";
       }
-      break;
-    }
-    case "ship": hull(g, w, h, d, color); break;
-    case "star": {
-      // A body too bright to look at, in two halos of its own heat.
-      mesh(g, new THREE.SphereGeometry(w * 0.5, 32, 24), lit(color));
-      for (const [k, o] of [[0.62, 0.3], [0.85, 0.12]] as const) mesh(g, new THREE.SphereGeometry(w * k, 24, 16), lit("#ffd9a0", o));
       break;
     }
   }
@@ -377,8 +358,6 @@ export class Stage {
         });
         break;
       }
-      // The Sovereign shows once it is out of hyperspace.
-      case "ship": if (id === "ship.sovereign") root.visible = after("sovereign.arrive"); break;
     }
   }
 }

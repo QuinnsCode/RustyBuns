@@ -145,3 +145,43 @@ export const lost: Staging = {
   pods: PODS(12, "#8fc4ff", [-20, 0, 60], [120, 30, 60]),
   wreck: [{ at: [0, 0, 0], spread: [280, 90, 260], count: 460, size: 8, side: "navy" }],
 };
+
+/** Two lines of battle come into range of each other. */
+export const linesMeet: Staging = {
+  sky: { ...DEEP, sun: [0.1, 0.22, -1], sunTint: "#ffe2bc", sunSize: 2.2, fill: 0.9 }, hand: 0.6,
+  actors: [
+    { id: "lead", kind: "destroyer", at: [-60, 10, 60], vel: [9, 0, 0], drive: 0.8, wounds: [{ at: 8.4, where: [0.4, 0.3, 0.4], size: 15 }, { at: 11.2, where: [-0.1, 0.3, 0.4], size: 12 }] },
+    { id: "ours2", kind: "destroyer", at: [-210, 60, -120], vel: [9, 0, 0], drive: 0.8 }, { id: "ours3", kind: "frigate", at: [-170, -46, 210], vel: [9, 0, 0], drive: 0.8 }, { id: "ours4", kind: "destroyer", at: [-420, 30, 20], vel: [9, 0, 0], drive: 0.8 },
+    { id: "prow", kind: "cruiser", at: [640, 20, -10], vel: [-9, 0, 0], turn: [PI, 0, 0], drive: 0.8, wounds: [{ at: 7.7, where: [0.5, 0.2, 0.3], size: 17 }, { at: 10.3, where: [0, 0.3, 0.4], size: 15 }] },
+    { id: "rim2", kind: "carrier", at: [820, -20, -170], vel: [-8, 0, 0], turn: [PI + 0.05, 0, 0], drive: 0.7 }, { id: "rim3", kind: "bulwark", at: [760, 50, 190], vel: [-8, 0, 0], turn: [PI - 0.06, 0, 0], drive: 0.7 }, { id: "rim4", kind: "corvette", at: [560, -34, 130], vel: [-11, 0, 0], turn: [PI, 0, 0], drive: 1 },
+  ],
+  volleys: [
+    ...([["lead", "prow", 6], ["ours2", "rim2", 6.3], ["ours3", "rim4", 6.5], ["ours4", "prow", 6.8]] as const).map(([a, b, start]): Volley => ({ ...guns(a, b, "navy", 0.11), start })),
+    ...([["prow", "lead", 6.9], ["rim2", "ours2", 7], ["rim3", "ours3", 7.2], ["rim4", "lead", 7.3]] as const).map(([a, b, start]): Volley => ({ ...guns(a, b, "rim", 0.13), start })),
+    { from: { on: "rim3", where: [0.5, 0.3, 0] }, to: [120, 20, 60], gun: "flak", side: "rim", start: 8, end: 14, every: 0.09, spread: [130, 60, 120] },
+  ],
+  flights: [
+    { id: "darts", side: "navy", role: "interceptor", count: 22, spread: [44, 24, 60], path: [[2, -260, 40, 120], [6, 60, 34, 90], [9.5, 330, 30, 40], [14, 640, 60, -40]], lost: { count: 6, from: 8.4, to: 13 } },
+    { id: "theirs", side: "rim", role: "interceptor", count: 26, spread: [44, 24, 60], path: [[2, 760, 10, -60], [6, 520, 20, -10], [9.5, 250, 40, 50], [14, -80, 50, 130]], lost: { count: 8, from: 8.2, to: 13 } },
+  ],
+};
+
+/** Their reinforcements drop out of hyperspace. */
+export const theirWave: Staging = {
+  sky: DEEP, hand: 0.5,
+  actors: [
+    ...([["one", "cruiser", 0, 0, 0, 1.6], ["two", "corvette", 96, 36, -120, 2.1], ["three", "corvette", 60, -30, 130, 2.4], ["four", "bulwark", -170, 20, -60, 3]] as const).map(([id, kind, x, y, z, comes]): Actor => ({ id, kind, at: [x, y, z], vel: [5, 0, 0], drive: 1, comes })),
+    { id: "ours", kind: "destroyer", at: [560, -20, 210], vel: [2, 0, 0], turn: [2.6, 0, 0], drive: 0.6 },
+  ],
+  volleys: [{ ...guns("one", "ours", "rim", 0.16), start: 5.4 }, { ...guns("two", "ours", "rim", 0.2), start: 5.8 }],
+};
+
+/** The Sovereign comes out of hyperspace by the Core's star, too close to everyone. */
+export const arrival: Staging = {
+  sky: { deep: "#0a0502", dust: "#5a2208", glow: "#7a2c08", sun: [0.5, 0.12, -1], sunTint: "#ffb45a", sunSize: 9, fill: 0.9 }, grade: { exposure: 0.9, light: "#ffe2b0" }, hand: 0.5,
+  actors: [
+    { id: "sovereign", kind: "dreadnought", at: [0, 40, 0], vel: [7, 0, 0], drive: 1, comes: 1.4 },
+    { id: "you", kind: "destroyer", at: [70, -56, 240], vel: [3, 0, 0], drive: 0.4 }, { id: "escort", kind: "frigate", at: [-130, -80, 300], vel: [3, 0, 0], drive: 0.4 },
+  ],
+  flights: [{ id: "scatter", side: "navy", role: "interceptor", count: 12, spread: [26, 10, 22], path: [[0, 60, -10, 110], [1.6, 90, -14, 130], [4, 190, -50, 250], [8, 380, -90, 420]] }],
+};

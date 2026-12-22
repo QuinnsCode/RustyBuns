@@ -199,6 +199,10 @@ let cores = new Map<number, ReturnType<typeof coreMarks>>();
 let coreSeen = { arrived: false, lost: false };
 /** What this battle's camera is watching for (src/cinema/moments.ts). */
 let watch: Watch | null = null;
+/** The battle second a story scene last came up. The films of how a battle stands wait `SPACED` seconds after one: what
+ *  they show is still so then, and scene upon scene is a slide show. */
+let sceneAt = -99;
+const SPACED = 12;
 /** A side's big ships: the ones still there, and how many it had. */
 const standing = (w: World, side: "navy" | "rim") => { const all = w.ships.filter((s) => s.side === side && s.kind !== "corvette" && s.kind !== "tender"); return { left: all.filter((s) => !s.dead), of: all.length }; };
 /** After a tick: the first drive kill, a carrier's engines dying and a capital ship jumping clear each have a scene
@@ -215,7 +219,7 @@ function battleBeats(w: World): boolean {
   }
   // The Core: the Director drops in, and the pass ends with the Sovereign gone.
   const k = phaseOf(w)?.core;
-  if (k?.arrived && !coreSeen.arrived) started = story.beat("core-arrival") || started;
+  if (k?.arrived && !coreSeen.arrived) started = story.beats(["sovereign-arrives", "core-arrival"]) || started;
   if (k?.lostAt && !coreSeen.lost) started = story.beat("the-pass") || started;
   coreSeen = { arrived: !!k?.arrived, lost: !!k?.lostAt };
   // The bridge at its orders, outside the lessons: their first shields down, our flagship at half hull, our first
@@ -226,10 +230,14 @@ function battleBeats(w: World): boolean {
     if (fl && fl.hull <= fl.hullMax / 2) started = story.beat("orders-hurt") || started;
     if (w.wings.some((g) => g.side === "navy" && g.wipedAt > 0)) started = story.beat("orders-wing-lost") || started;
     for (const t of turns(w, ui.huddleSeen)) ui.huddleWaits.push(TURN_WHY[t]);
-    // How it stands: your destroyer alone against two or more, or one crippled hull of theirs left and no more coming.
+    // Two lines of battle in range of each other, both firing; and the first of their waves to come through.
     const ours = standing(w, "navy"), theirs = standing(w, "rim");
-    if (fl?.kind === "destroyer" && ours.left.length === 1 && ours.of > 1 && theirs.left.length > 1) started = story.beat("last-stand") || started;
-    if (ours.left.length && theirs.left.length === 1 && theirs.of > 2 && theirs.left[0]!.kind !== "station" && boardable(theirs.left[0]!) && w.waves.every((v) => v.done) && !w.outcome) started = story.beat("their-last") || started;
+    const stands = (name: string) => { if (!started && w.t - sceneAt >= SPACED) started = story.beat(name); };
+    if (ours.left.length > 2 && theirs.left.length > 1 && phaseOf(w)?.id !== "director" && w.stats.dealt.navy.guns > 0 && w.stats.dealt.rim.guns > 0) stands("lines-meet");
+    if (w.waves.some((v) => v.done && v.ships.length > 1)) stands("their-wave");
+    // How it stands: your destroyer alone against two or more, or one crippled hull of theirs left and no more coming.
+    if (fl?.kind === "destroyer" && ours.left.length === 1 && ours.of > 1 && theirs.left.length > 1) stands("last-stand");
+    if (ours.left.length && theirs.left.length === 1 && theirs.of > 2 && theirs.left[0]!.kind !== "station" && boardable(theirs.left[0]!) && w.waves.every((v) => v.done) && !w.outcome) stands("their-last");
   }
   // The story by system (DESIGN.md "The owner's turn (2026-12-09)"), in the chase only: the second system's first
   // destroyer lost by Brann's book, Corvanth's flag captain asking ten seconds in, and the fourth system's first
@@ -253,6 +261,7 @@ function battleBeats(w: World): boolean {
     const piece = setPiece(w, m);
     if (piece && story.moment(piece)) { watch?.show(w, m); started = true; }
   }
+  if (started) sceneAt = w.t;
   return started;
 }
 

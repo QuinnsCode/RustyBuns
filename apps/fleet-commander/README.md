@@ -340,7 +340,9 @@ People are dressed from `src/story/wardrobe.json`, one uniform per rank per side
 | `cornered-cat` | a carrier's engines die |
 | `jump-out` | a capital ship jumps clear |
 | `director-audience` | the jump from the second system to the third |
-| `core-arrival` | the Sovereign drops in at the Core |
+| `lines-meet` | three or more of your big ships and two or more of theirs, the first time both sides' guns land |
+| `their-wave` | the first of their reinforcements comes through |
+| `sovereign-arrives`, then `core-arrival` | the Sovereign drops in at the Core, and the Director gives the order |
 | `the-pass` | the Sovereign is gone after the pass |
 | `drill-lesson` | your first battle as a Recruit (systems 1 and 2): Chief Dane, your drill instructor |
 | `leapfrog` | your first battle as an Instructor in training (systems 3 and 4): you outrank Chief Dane now |

@@ -66,7 +66,7 @@ export function mountStory(ended: () => void = () => {}): Story {
   const table: SceneTable<void, ShotScene> = Object.fromEntries(all.map((c) => [c.list.id, () => c.scene]));
   const director = new Director<ShotScene>();
   let view: ReturnType<typeof makeView> | null = null;
-  let loop = 0, last = 0, skip = false, loading = false, who: Record<string, string> = {};
+  let loop = 0, last = 0, skip = false, loading = false, cutting = false, who: Record<string, string> = {};
   let on = startsOn("scenes", SETTING), moments = startsOn("moments", MOMENTS);
   /** The scenes to follow the one that is up, and the battle's set piece, if that is what is up. */
   const next: string[] = [];
@@ -83,6 +83,7 @@ export function mountStory(ended: () => void = () => {}): Story {
     cancelAnimationFrame(loop);
     loop = 0;
     director.cut();
+    director.paused = false;
     piece = null;
     const after = next.shift();
     if (after) { void play(after, undefined, {}, story.dressed); return; }
@@ -90,15 +91,17 @@ export function mountStory(ended: () => void = () => {}): Story {
     who = {};
     ended();
   };
+  /** A key, a click or the button: what is up goes now, not at the next frame (a slow machine can be seconds over one).
+   *  A scene still loading goes as soon as it has. */
+  const leave = () => { if (loading) skip = true; else stop(); };
   const tick = (now: number) => {
-    const f = director.step(Math.min(0.1, (now - last) / 1000), skip);
+    const f = director.step(Math.min(0.1, (now - last) / 1000));
     last = now;
-    skip = false;
     if (!f.scene) return stop();
     draw(f);
     loop = requestAnimationFrame(tick);
   };
-  const shown = () => (view ??= makeView(() => { if (piece) return stop(); skip = true; director.paused = false; }));
+  const shown = () => (view ??= makeView(leave));
   const play = async (name: string, t?: number, names: Record<string, string> = {}, slots: Slots = {}): Promise<boolean> => {
     const c = byId.get(name);
     if (!c) return false;
@@ -108,9 +111,11 @@ export function mountStory(ended: () => void = () => {}): Story {
     view.root.hidden = false;
     who = names;
     loading = true;
+    skip = false;
     try { await view.stage.load(c, slots); } finally { loading = false; }
     cancelAnimationFrame(loop);
     playNamed(director, table, name, undefined, t ?? null);
+    if (skip) { stop(); return true; }
     last = performance.now();
     draw(director.step(0));
     loop = requestAnimationFrame(tick);
@@ -122,14 +127,16 @@ export function mountStory(ended: () => void = () => {}): Story {
   /** A set piece loads with the battle still on the screen, then cuts in. */
   const cutIn = async ({ staging, list }: Piece) => {
     const v = shown();
-    loading = true;
+    loading = cutting = true;
+    skip = false;
     try {
       putLive(shotList(list).id, staging);
       const c = compile(list, STORY.resolve);
       await v.stage.load(c);
+      if (skip) return;
       piece = c;
       director.play(c.scene);
-    } catch (e) { console.error(`set piece: ${e instanceof Error ? e.message : String(e)}`); return; } finally { loading = false; }
+    } catch (e) { console.error(`set piece: ${e instanceof Error ? e.message : String(e)}`); return; } finally { loading = cutting = false; }
     v.root.classList.add("live");
     v.root.hidden = false;
     cancelAnimationFrame(loop);
@@ -153,11 +160,10 @@ export function mountStory(ended: () => void = () => {}): Story {
   window.addEventListener("keydown", (e) => {
     if (!(director.scene || loading) || e.metaKey || e.ctrlKey || e.altKey) return;
     // A set piece is not worth an order: it goes, and the key does what it does.
-    if (piece) return stop();
+    if (piece || cutting) return leave();
     e.stopImmediatePropagation();
     e.preventDefault();
-    skip = true;
-    director.paused = false;
+    leave();
   }, { capture: true });
 
   const link = sceneLink(location.search);

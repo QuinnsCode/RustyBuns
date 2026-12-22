@@ -1,0 +1,19 @@
+{
+  "id": "lines-meet",
+  "about": "Two lines of battle close in silence, and then neither of them is silent.",
+  "seconds": 14,
+  "order": 20,
+  "cast": { "lead": "war.lines-meet.lead", "prow": "war.lines-meet.prow", "darts": "war.lines-meet.darts" },
+  "assets": { "set.war": "war.origin" },
+  "takes": [
+    { "shot": "dolly", "seconds": 3.5, "from": { "on": "lead", "offset": [ 150, 22, 74 ] }, "to": { "on": "lead", "offset": [ 136, 18, 60 ] }, "look": { "on": "lead", "offset": [ 0, 8, 0 ] }, "lens": 40 },
+    { "shot": "dolly", "seconds": 3, "from": { "on": "prow", "offset": [ -170, 26, 90 ] }, "to": { "on": "prow", "offset": [ -150, 22, 76 ] }, "look": { "on": "prow", "offset": [ -10, 4, 0 ] }, "lens": 40 },
+    { "shot": "dolly", "seconds": 4, "into": { "whip": 0.25 }, "from": { "on": "lead", "offset": [ -150, 50, 60 ] }, "to": { "on": "lead", "offset": [ -130, 44, 50 ] }, "look": [ 420, 10, 0 ], "lens": 48 },
+    { "shot": "dolly", "seconds": 3.5, "from": [ 290, 130, 430 ], "to": [ 290, 110, 390 ], "look": [ 290, 10, 20 ], "lens": 52 }
+  ],
+  "events": [
+    { "at": 0.8, "line": { "who": "Tactical", "text": "Range in ten. They're not turning." }, "seconds": 2.4 },
+    { "at": 3.8, "line": { "who": "Commander", "text": "No. They wouldn't. All ships, on my word." }, "seconds": 2.1 },
+    { "at": 6, "line": { "who": "Commander", "text": "Fire." }, "seconds": 1.2 }
+  ]
+}

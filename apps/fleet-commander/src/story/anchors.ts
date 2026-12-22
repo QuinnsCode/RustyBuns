@@ -62,15 +62,12 @@ export const ANCHORS: { [name: string]: Place } = {
   "wing.admiral": at(0, 1, -22),
   "wing.you": at(0, 0, -18.6),
 
-  // The Core: the Sovereign drops out of hyperspace by the star, off the flag bridge's bow (x 400, clear of the set).
-  "arrival.star": at(400, 0, -320),
-  "arrival.sovereign": move("sovereign.arrive", 1, [400, 12, 900], [400, 12, 40]),
-  "arrival.where": at(400, 12, 30),
+  // The Core: the Director on the flag bridge, and you.
   "arrival.director": at(0, 1, -22),
   "arrival.commander": at(0, 0, -11),
 };
 
-export const CUES = ["hands.move", "hail.open", "ghost.replay", "walk.go", "sovereign.arrive"] as const;
+export const CUES = ["hands.move", "hail.open", "ghost.replay", "walk.go"] as const;
 
 /** `war.<film>.<actor or flight>`: where a staged film's ship or wing is (src/cinema/films). */
 function filmed(name: string): Place | undefined {

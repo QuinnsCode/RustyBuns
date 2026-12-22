@@ -1,0 +1,16 @@
+{
+  "id": "their-wave",
+  "about": "Four of theirs drop out of hyperspace, already moving.",
+  "seconds": 9,
+  "order": 20,
+  "cast": { "one": "war.their-wave.one", "ours": "war.their-wave.ours" },
+  "assets": { "set.war": "war.origin" },
+  "takes": [
+    { "shot": "dolly", "seconds": 5, "from": [ 230, 26, 170 ], "to": [ 215, 22, 150 ], "look": [ 20, 6, 0 ], "lens": 46 },
+    { "shot": "dolly", "seconds": 4, "from": { "on": "ours", "offset": [ 60, 40, 110 ] }, "to": { "on": "ours", "offset": [ 54, 36, 100 ] }, "look": [ 60, 10, 10 ], "lens": 42 }
+  ],
+  "events": [
+    { "at": 0.2, "line": { "who": "Sensors", "text": "Wakes in the lane. One. No, four." }, "seconds": 2.4 },
+    { "at": 5.4, "line": { "who": "Tactical", "text": "They brought friends, Commander." }, "seconds": 2.4 }
+  ]
+}
