@@ -98,6 +98,18 @@ test.skipIf(!chromePath())("in the running game: the lab pauses a fight, steps a
     await phase("recovering");
     await tab.eval(`document.querySelector('#lab [data-speed="1"]').click()`);
     await phase("free");
+    // a step is that many ticks even when a blow lands in it (#8315): the hit pause used to eat the rest of that drawn frame's
+    const look = () => tab.eval<{ tick: number; hp: number }>("(() => { const s = mythicMasters.state(); return { tick: s.tick, hp: s.fighters[0].hp + s.fighters[1].hp }; })()");
+    await tab.eval(`mythicMasters.lab({ speed: 0, gap: 2 }); mythicMasters.hold(["light"])`);
+    const from = await look();
+    let now = from;
+    for (let round = 1; round <= 5 && now.hp >= from.hp; round++) {
+      await tab.eval("mythicMasters.lab({ step: 24 })");
+      await waitFor(tab, "24 more ticks", `mythicMasters.lab().tick >= ${from.tick + 24 * round}`, 20_000, "mythicMasters.lab()");
+      now = await look();
+      expect(now.tick).toBe(from.tick + 24 * round);
+    }
+    expect(now.hp).toBeLessThan(from.hp);
     expect(tab.noise).toEqual([]);
   } finally { chrome.stop(); vite.stop(); }
 });

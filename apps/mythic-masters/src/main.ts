@@ -2880,9 +2880,12 @@ function frame(now: number) {
   if (lab && m && !step) dt = lab.pace(dt); // the frame lab's slow motion and step: the fight and its drawing run on this
   if (m && live && !m.over && !staged?.still && (step || ((!paused && !journalOpen) && !versusOn)) && !director.holding && !talking) {
     pollPad();
+    // Paused in the frame lab, a step is that many ticks: a blow's hold, from before the pause or in the step, takes none of them.
+    const stepping = !!lab && !step && lab.speed === 0;
+    if (stepping) { hitStop = 0; acc = Math.max(acc, 0); }
     if (hitStop > 0) hitStop -= dt; else acc += dt;
     while (acc >= 1 / HZ && !m.over && hitStop <= 0) {
-      const cur = m;
+      const cur = m, left = acc;
       const seats = step ? step.next(() => { if (paused || journalOpen) return IDLE; const bind = coop.press; coop.press = false; return { ...playerInput(), bind }; }) : null;
       const both: Input[] | null = step ? seats && (wildBot ? [...seats, wildBot(cur)] : seats) : cur.f.map((_, k) => { const b = bots[k]; return b ? b(cur) : k === 0 ? playerInput() : IDLE; });
       if (!both) { acc = Math.min(acc, 0.25); break; } // the friend's input isn't in yet: wait a frame, never guess
@@ -2903,6 +2906,7 @@ function frame(now: number) {
         // every clean blow holds the fight a beat, a heavy one longer; the sim waits, nothing it decides changes
         hitStop = Math.max(hitStop, Math.min(0.13, 0.04 + e.damage / 300)); acc = 0;
       }
+      if (stepping) { hitStop = 0; acc = left; }
       acc -= 1 / HZ;
       if (staged && staged.n > 0 && (staged.mo.until?.(cur) || staged.n >= staged.mo.ticks)) { staged.still = true; staged.ready(); break; }
       if (cur.over) ended(cur);
