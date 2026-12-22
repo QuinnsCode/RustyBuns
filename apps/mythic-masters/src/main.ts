@@ -94,7 +94,7 @@ import { mountScenes, playNamed, sceneLink } from "@rustybuns/util/director";
 import { Memories } from "@rustybuns/util/memories";
 import { identified, intro, type Subject } from "./casefile.ts";
 import { drowner } from "./drown.ts";
-import { film, FILMED, filmed, type Mythic, type Part, seenFilms } from "./films/script.ts";
+import { film, filmed, isLegend, type Part, seenFilms, type Star, STARS } from "./films/script.ts";
 import { filmSound } from "./films/sound.ts";
 import { filmStage } from "./films/stage.ts";
 import { ambience } from "./world/ambience.ts";
@@ -549,7 +549,7 @@ const director = new Director();
 // landmarks, a first binding. A passing gag or a fight's faceoff never is.
 const memories = new Memories("mythic-masters.memories");
 // The mythics' films (src/films/): a set built while you are on the last stretch of its trail, never waited for.
-const films = filmStage({ env: () => scene.environment, still: () => matchMedia("(prefers-reduced-motion: reduce)").matches, low: () => drawn === "low", warm: (s, c) => compileFor(s, c, s) });
+const films = filmStage({ renderer, tier: () => drawn, env: () => scene.environment, still: () => matchMedia("(prefers-reduced-motion: reduce)").matches, low: () => drawn === "low", warm: (s, c) => compileFor(s, c, s) });
 const filmsSeen = seenFilms(localStorage);
 /** Plays `id`'s film if its set is up: whole the first time, its two seconds after that. False: the plain scene plays instead. */
 function rollFilm(id: string, part: Part): boolean {
@@ -2803,7 +2803,7 @@ addEventListener("pointerdown", () => { if (director.skippable) poke = true; });
  *  A second `t` jumps there and holds it. No name: the scenes' names. */
 function playScene(name: string | undefined, k = 0, t: number | null = null): boolean | string[] {
   if (!name) return Object.keys(SCENES);
-  const id = FILMED.find((m) => name.startsWith(`${m}-`));
+  const id = STARS.find((m) => name.startsWith(`${m}-`));
   // a film asked for by name waits for its set; the fights never do
   if (id && Object.hasOwn(SCENES, name) && !films.ready(id)) { void films.want(id).then((up) => { if (up) playNamed(director, SCENES, name, whereNow(k), t); }); return true; }
   return playNamed(director, SCENES, name, whereNow(k), t);
@@ -2825,7 +2825,7 @@ function recall(id: string, t: number | null = null): boolean {
   const where: Where = { ...w, n: n("n") ?? w.n, name: txt("name") ?? w.name, label: txt("label"), creature: txt("creature"),
     ...(Array.isArray(lines) ? { lines } : {}), ...(vx !== undefined && vy !== undefined && vz !== undefined ? { view: { x: vx, y: vy, z: vz } } : {}) };
   if (journalOpen) openJournal(false);
-  return FILMED.some((m) => mem.scene.startsWith(`${m}-`)) ? playScene(mem.scene, 0, t) === true : playNamed(director, SCENES, mem.scene, where, t);
+  return STARS.some((m) => mem.scene.startsWith(`${m}-`)) ? playScene(mem.scene, 0, t) === true : playNamed(director, SCENES, mem.scene, where, t);
 }
 mountScenes({ list: () => Object.keys(SCENES), play: (name, t) => playScene(name, 0, t ?? null) === true, state: () => ({ beat: director.beat, paused: director.paused, ...director.stage }) });
 
@@ -3320,7 +3320,7 @@ Object.assign(window, {
     /** Tape 1's set (src/saucer.ts): `at(t)` plays it held at second t; `state()` which set is drawn, where each thing stands on screen and what is in focus. */
     saucer: { at: (t: number) => playScene("abduction", 0, t), state: () => tape.state() },
     /** The mythics' films (src/films/): `ids`; `want(id)` builds one's set (true once it can play); `play(id, part, t?)` plays "entrance", "bind" or "loss" when it is up, held at second t; `state()` the set that is up and the shot on; `seen(id, part)`; `forget()` so each plays whole again. */
-    films: { ids: FILMED, want: (id: Mythic) => films.want(id), play: async (id: Mythic, part: Part = "entrance", t?: number, short = false) => await films.want(id) && playScene(`${id}-${part}${short ? "-short" : ""}`, 0, t ?? null), state: films.state, seen: filmsSeen.has, forget: () => localStorage.removeItem("mythic-masters.films") },
+    films: { ids: STARS, want: (id: Star) => films.want(id), play: async (id: Star, part: Part = "entrance", t?: number, short = false) => await films.want(id) && playScene(`${id}-${part}${short ? "-short" : ""}`, 0, t ?? null), state: films.state, seen: filmsSeen.has, forget: () => localStorage.removeItem("mythic-masters.films") },
     /** The director's scene playing (src/director.ts): `state()` its id, seconds in and what's on screen; `skip()` cuts it short. */
     director: { state: () => ({ beat: director.beat, holding: director.holding, paused: director.paused, ...director.stage }), skip: () => { poke = true; }, cut: () => director.cut(),
       /** Plays a scene by name (SCENES in src/director.ts; none: their names) where you stand; `k` picks a variant. */

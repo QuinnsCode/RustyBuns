@@ -1,6 +1,6 @@
 // What the mythics' films sound like (#8258): each cue on the cutting list (script.ts) as its second goes by, made from
 // oscillators and noise like the rest of the game's sound. Made on first use, silent where there is no AudioContext.
-import { CUTS, type Rolling, type Sound } from "./script.ts";
+import { cutsOf, type Rolling, type Sound } from "./script.ts";
 
 export function filmSound(loudness: () => number) {
   let ctx: AudioContext | null = null, out: GainNode | null = null, hiss: AudioBuffer | null = null, was: Rolling | null = null;
@@ -50,6 +50,13 @@ export function filmSound(loudness: () => number) {
     shriek: (c) => { const g = swell(c, c.currentTime, 0.2, 0.06, 1.2); tone(c, "sawtooth", [[0, 520], [0.2, 1500], [0.5, 1180], [1.2, 420]], 1.2, g); tone(c, "square", [[0, 533], [0.2, 1560], [0.5, 1130], [1.2, 400]], 1.2, g); noise(c, "bandpass", 1600, 2600, 1, 0.25, 0.05, 1); },
     howl: (c) => howl(c, 4.9, 0.7, 150),
     "howl-far": (c) => howl(c, 2.8, 0.2, 170),
+    // the ground, not a sound: a hoof the size of a barn, somewhere under your feet, and what it shakes loose
+    step: (c) => { noise(c, "lowpass", 130, 32, 1.5, 1, 0.012); tone(c, "sine", [[0, 46], [0.5, 24], [1.6, 19]], 1.7, swell(c, c.currentTime, 1, 0.02, 1.7)); tone(c, "sine", [[0, 92], [0.4, 40]], 0.6, swell(c, c.currentTime, 0.5, 0.01, 0.6)); setTimeout(() => noise(c, "bandpass", 1400, 500, 0.7, 0.07, 0.15, 0.7), 180); },
+    // every bird in the wood at once
+    flock: (c) => { for (let i = 0; i < 26; i++) setTimeout(() => noise(c, "bandpass", 700 + (i % 7) * 160, 1500, 0.09, 0.3 * (1 - i / 34), 0.02, 0.9), i * 62 + (i % 3) * 21); noise(c, "highpass", 1800, 2600, 1.9, 0.14, 0.35); },
+    pour: (c) => { noise(c, "bandpass", 900, 420, 2.6, 0.6, 0.25, 0.5); noise(c, "highpass", 2400, 1700, 2.2, 0.16, 0.4); },
+    // lower than a ship, and in no hurry
+    bellow: (c) => { const throat = new BiquadFilterNode(c, { type: "lowpass", frequency: 260, Q: 2 }); throat.connect(swell(c, c.currentTime, 0.75, 0.9, 4)); for (const [type, by] of [["sawtooth", 1], ["sawtooth", 1.012], ["triangle", 0.5]] as const) tone(c, type, [[0, 44 * by], [0.9, 58 * by], [2.4, 54 * by], [4, 36 * by]], 4, throat); },
     // three beats to the bar on a tired squeezebox
     waltz: (c) => { [57, 64, 64, 62, 65, 65, 60, 64, 64, 57, 60, 60, 56, 62, 62, 57, 64, 64].forEach((midi, i) => { const late = i * 0.45, bass = i % 3 === 0; tone(c, "square", [[0, 440 * 2 ** ((midi - 69 + (bass ? 0 : 12)) / 12)]], 0.38, swell(c, c.currentTime + late, bass ? 0.09 : 0.045, 0.04, 0.38), late); }); },
   };
@@ -62,7 +69,7 @@ export function filmSound(loudness: () => number) {
       const vol = loudness();
       if (out && ctx) out.gain.setTargetAtTime(roll ? vol * 0.6 : 0, ctx.currentTime, roll ? 0.02 : 0.12); // a skipped film goes quiet with its picture
       if (!roll || vol <= 0) return;
-      for (const [at, what] of CUTS[roll.id][roll.part].sounds) if (at >= from && at < roll.t) {
+      for (const [at, what] of cutsOf(roll.id, roll.part).sounds) if (at >= from && at < roll.t) {
         const c = wake();
         if (!c) return;
         if (c.state === "suspended") void c.resume();

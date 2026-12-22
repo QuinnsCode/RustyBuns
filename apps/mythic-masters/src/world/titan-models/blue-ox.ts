@@ -172,8 +172,10 @@ const PELT = `
   float snow = max( hill * smoothstep( 0.5, 0.62, flat_ + ( ground - 0.5 ) * 0.9 ), smoothstep( 0.66, 0.82, flat_ ) * 0.95 ); snow = max( snow, smoothstep( 13.0, 7.0, p.y + ( lock - 0.5 ) * 9.0 ) * 0.7 );
   col = mix( col, vec3( 0.84, 0.9, 0.97 ) * ( 0.9 + 0.12 * ground ), snow ); h = mix( h, ground * 0.35, snow ); rough = mix( rough, 0.6, snow );`;
 
+/** Its shape takes a moment to work out, and two can be up at once (the one in the world and the one in its film): made once. */
+let shape: ReturnType<typeof body> | null = null;
 export function blueOx(): Titan {
-  const group = new THREE.Group(), skin = titanSkin({ pelt: PELT, length: HEIGHT, sea: false }), made = body(), mesh = new THREE.SkinnedMesh(made.geometry, skin.material);
+  const group = new THREE.Group(), skin = titanSkin({ pelt: PELT, length: HEIGHT, sea: false }), made = shape ??= body(), mesh = new THREE.SkinnedMesh(made.geometry, skin.material);
   const bones = JOINT.map((p, i) => { const b = new THREE.Bone(); b.position.set(...p); b.name = `ox-${i}`; group.add(b); return b; });
   const wood = pines(made.trees, JOINT[BODY]!), puff = clouds(150, 91), birds = gulls(26, [0, 104, 0], [60, 14, 34], 92, 0x2a2a30), mouth = new THREE.Object3D();
   group.add(mesh, puff.mesh, birds.mesh, mouth); bones[BODY]!.add(wood.mesh);

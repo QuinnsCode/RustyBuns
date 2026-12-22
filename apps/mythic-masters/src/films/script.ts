@@ -5,15 +5,24 @@
 // The words are content/films.json: one line of the Book's at most, over a quiet shot, never over the scare.
 import type { Scene } from "../director.ts";
 import WORDS from "../../content/films.json";
+import { WORDS as TITANS, type TitanId } from "../world/titans.ts";
 
 export type Mythic = keyof typeof WORDS;
 export const PARTS = ["entrance", "bind", "loss"] as const;
 export type Part = (typeof PARTS)[number];
 export const filmed = (id: string): id is Mythic => Object.hasOwn(WORDS, id);
 export const FILMED = Object.keys(WORDS).filter(filmed);
+/** The boundary legends with a film (the titans, src/world/titans.ts): an entrance only, since nobody binds one. Its line is content/titans.json's. */
+export const LEGENDS = ["blue-ox"] as const satisfies readonly TitanId[];
+export type Legend = (typeof LEGENDS)[number];
+export const isLegend = (id: string): id is Legend => LEGENDS.some((x) => x === id);
+/** Whoever a film is about. */
+export type Star = Mythic | Legend;
+export const STARS: readonly Star[] = [...FILMED, ...LEGENDS];
+export const partsOf = (id: Star): readonly Part[] => (isLegend(id) ? ["entrance"] : PARTS);
 
 /** What a film can sound like (src/films/sound.ts). */
-export type Sound = "hoof" | "wing" | "howl" | "howl-far" | "breath" | "hum" | "snap" | "splash" | "bell" | "tap" | "thump" | "clap" | "shriek" | "wind" | "waltz";
+export type Sound = "hoof" | "wing" | "howl" | "howl-far" | "breath" | "hum" | "snap" | "splash" | "bell" | "tap" | "thump" | "clap" | "shriek" | "wind" | "waltz" | "step" | "flock" | "pour" | "bellow";
 export interface Cuts {
   /** Seconds each shot runs, in order: the set has one take for each. */
   cuts: readonly number[];
@@ -75,18 +84,26 @@ export const CUTS: Record<Mythic, Record<Part, Cuts>> = {
     loss: { cuts: [1.6, 0.8, 3], short: 0.4, say: [3.1, 5.2], sounds: [[0, "howl"], [1.6, "wind"], [2.7, "thump"]] },
   },
 };
-export const secondsOf = (id: Mythic, part: Part) => CUTS[id][part].cuts.reduce((a, b) => a + b, 0);
+/** The legends' own list. The Blue Ox: a puddle, the camp, a hill too many, the hoof out of the lake, over its back, and you under it. */
+const LEGEND_CUTS: Record<Legend, Cuts> = {
+  "blue-ox": { cuts: [4.2, 4.6, 11.4, 5.4, 6.2, 5.6], short: 14.6, say: [9.3, 12.2], sounds: [
+    [0, "wind"], [1.2, "step"], [3, "step"], [4.6, "tap"], [5.3, "tap"], [5.8, "step"], [6.2, "flock"], [6.4, "tap"], [8.8, "wind"],
+    [11.9, "breath"], [13.4, "bellow"], [19.4, "step"], [20.9, "pour"], [22.3, "pour"], [24.2, "step"], [24.3, "splash"], [25.8, "wind"], [27.2, "step"], [29.6, "breath"], [30.6, "step"], [32.6, "wind"], [36, "step"]] },
+};
+export const cutsOf = (id: Star, part: Part): Cuts => (isLegend(id) ? LEGEND_CUTS[id] : CUTS[id][part]);
+const lineOf = (id: Star, part: Part) => (isLegend(id) ? TITANS[id].film ?? "" : WORDS[id][part]);
+export const secondsOf = (id: Star, part: Part) => cutsOf(id, part).cuts.reduce((a, b) => a + b, 0);
 
 /** What the stage draws: whose film, which part, and the second of it. */
-export interface Rolling { id: Mythic; part: Part; t: number }
+export interface Rolling { id: Star; part: Part; t: number }
 
 /** A mythic's film, whole or (`short`) its best two seconds. Any key skips it, and it holds the fight as an intro does. */
-export function film(id: Mythic, part: Part, short = false): Scene {
-  const { say, short: from } = CUTS[id][part], seconds = short ? SHORT : secondsOf(id, part), t0 = short ? from : 0;
+export function film(id: Star, part: Part, short = false): Scene {
+  const { say, short: from } = cutsOf(id, part), seconds = short ? SHORT : secondsOf(id, part), t0 = short ? from : 0;
   return {
     id: "film", seconds, skip: true, hold: true, bars: 1, tape: 0, freeze: 0,
     // the short one is the moment itself, so nobody talks over it
-    lines: short ? [] : [[say[0], WORDS[id][part]], [say[1], ""]],
+    lines: short ? [] : [[say[0], lineOf(id, part)], [say[1], ""]],
     film: (t) => ({ id, part, t: t0 + t }),
     look: (t) => ({ dip: Math.max(1 - t / 0.35, 1 - (seconds - t) / 0.22, 0) }),
   };
@@ -97,7 +114,7 @@ const SEEN_KEY = "mythic-masters.films";
 export function seenFilms(store: Pick<Storage, "getItem" | "setItem">) {
   const read = () => { try { return new Set((store.getItem(SEEN_KEY) ?? "").split(",").filter(Boolean)); } catch { return new Set<string>(); } };
   return {
-    has: (id: Mythic, part: Part) => read().has(`${id}:${part}`),
-    add: (id: Mythic, part: Part) => { try { store.setItem(SEEN_KEY, [...read().add(`${id}:${part}`)].join(",")); } catch { /* a private window: whole again next time */ } },
+    has: (id: Star, part: Part) => read().has(`${id}:${part}`),
+    add: (id: Star, part: Part) => { try { store.setItem(SEEN_KEY, [...read().add(`${id}:${part}`)].join(",")); } catch { /* a private window: whole again next time */ } },
   };
 }

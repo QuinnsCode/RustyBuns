@@ -3,10 +3,12 @@
 // stand on the last stretch of its trail, so the fight never waits for one: a film that isn't ready isn't played.
 import * as THREE from "three";
 import { clamp } from "@rustybuns/util";
+import { lens, type LensHost } from "../lens.ts";
 import { Kit, type Cam, type Film } from "./kit.ts";
-import { CUTS, type Mythic, PARTS, type Rolling } from "./script.ts";
+import { cutsOf, type Legend, type Mythic, partsOf, type Rolling, type Star } from "./script.ts";
 
-const SETS: Record<Mythic, () => Promise<{ set: (env: THREE.Texture | null, low: boolean) => { kit: Kit; film: Film } }>> = {
+type SetOf<F> = () => Promise<{ set: (env: THREE.Texture | null, low: boolean) => { kit: Kit; film: F } }>;
+const SETS: Record<Mythic, SetOf<Film>> & Record<Legend, SetOf<Pick<Film, "entrance">>> = {
   "jersey-devil": () => import("./jersey-devil.ts"),
   mothman: () => import("./mothman.ts"),
   hidebehind: () => import("./hidebehind.ts"),
@@ -15,6 +17,7 @@ const SETS: Record<Mythic, () => Promise<{ set: (env: THREE.Texture | null, low:
   chupacabra: () => import("./chupacabra.ts"),
   rougarou: () => import("./rougarou.ts"),
   "ozark-howler": () => import("./ozark-howler.ts"),
+  "blue-ox": () => import("./blue-ox.ts"),
 };
 
 /** Which shot second `t` falls in, and how far into it. */
@@ -31,15 +34,16 @@ const sway = (t: number, k: number) => Math.sin(t * 0.9 + k) * 0.6 + Math.sin(t 
 /** A step no longer than this between frames, or the puppets' springs jump. */
 const STEP = 1 / 30;
 
-interface Loaded { id: Mythic; kit: Kit; film: Film }
-export interface StageOptions { env: () => THREE.Texture | null; still: () => boolean; low: () => boolean; warm: (scene: THREE.Scene, camera: THREE.Camera) => Promise<unknown> }
+interface Loaded { id: Star; kit: Kit; film: Partial<Film> }
+export interface StageOptions extends LensHost { env: () => THREE.Texture | null; still: () => boolean; low: () => boolean; warm: (scene: THREE.Scene, camera: THREE.Camera) => Promise<unknown> }
 
 export function filmStage(o: StageOptions) {
-  const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 900);
-  let wanted: Mythic | null = null, loading: Promise<boolean> | null = null, now: Loaded | null = null, was: Rolling | null = null, shot = -1;
+  const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 900), glass = lens(o);
+  let through: Cam["lens"], wanted: Star | null = null, loading: Promise<boolean> | null = null, now: Loaded | null = null, was: Rolling | null = null, shot = -1;
 
+  const takesOf = (film: Partial<Film>, part: Rolling["part"]) => film[part] ?? [];
   /** Builds `id`'s set, once; true when it is ready to play. A set nobody wants any more is let go. */
-  function want(id: Mythic): Promise<boolean> {
+  function want(id: Star): Promise<boolean> {
     if (wanted === id && loading) return loading;
     wanted = id; now?.kit.dispose(); now = null; was = null;
     return loading = SETS[id]().then(async ({ set }) => {
@@ -48,8 +52,8 @@ export function filmStage(o: StageOptions) {
       if (wanted !== id) { kit.dispose(); return false; }
       // Every shot lit once out of sight: each has its own lamps on, and a new count of lamps is a new shader.
       const set3 = { id, kit, film };
-      for (const part of PARTS) for (let i = 0, t = 0; i < film[part].length; t += CUTS[id][part].cuts[i++]!) {
-        pose(set3, { id, part, t: t + CUTS[id][part].cuts[i]! / 2 }, 0, 16 / 9);
+      for (const part of partsOf(id)) for (let i = 0, t = 0; i < takesOf(film, part).length; t += cutsOf(id, part).cuts[i++]!) {
+        pose(set3, { id, part, t: t + cutsOf(id, part).cuts[i]! / 2 }, 0, 16 / 9);
         await o.warm(kit.scene, camera).catch(() => {});
         if (wanted !== id) { kit.dispose(); return false; }
       }
@@ -57,7 +61,7 @@ export function filmStage(o: StageOptions) {
       return true;
     }).catch((e) => { console.warn(`${id}'s film can't be shown`, e); if (wanted === id) { wanted = null; loading = null; } return false; });
   }
-  function drop() { wanted = null; loading = null; now?.kit.dispose(); now = null; was = null; }
+  function drop() { wanted = null; loading = null; now?.kit.dispose(); now = null; was = null; glass.close(); }
 
   function aim(c: Cam, t: number, steady: boolean, aspect: number) {
     const far = Math.hypot(c.at[0] - c.from[0], c.at[1] - c.from[1], c.at[2] - c.from[2]), k = steady ? 0 : 0.0035 * Math.min(far, 14);
@@ -70,19 +74,20 @@ export function filmStage(o: StageOptions) {
     camera.aspect = aspect; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
   }
   function pose({ kit, film }: Loaded, { id, part, t }: Rolling, dt: number, aspect: number) {
-    const at = shotAt(CUTS[id][part].cuts, t), take = film[part][at.i]!, still = o.still();
+    const { cuts } = cutsOf(id, part), at = shotAt(cuts, t), take = takesOf(film, part)[at.i]!, still = o.still();
     kit.clear();
     take.act(at.u, at.s, dt);
-    aim(still ? take.cam(HELD, HELD * CUTS[id][part].cuts[at.i]!) : take.cam(at.u, at.s), t, still, aspect);
+    const cam = still ? take.cam(HELD, HELD * cuts[at.i]!) : take.cam(at.u, at.s);
+    aim(cam, t, still, aspect); through = cam.lens;
     shot = at.i;
   }
 
   return {
     camera, want, drop,
-    ready: (id: Mythic) => now?.id === id,
+    ready: (id: Star) => now?.id === id,
     /** Poses the set for what plays now; its scene to draw, or null when no film is on (or its set isn't up yet). */
     step(roll: Rolling | null, dt: number, aspect: number): THREE.Scene | null {
-      if (!roll || now?.id !== roll.id) { was = null; shot = -1; return null; }
+      if (!roll || now?.id !== roll.id) { was = null; shot = -1; if (through) { through = undefined; glass.close(); } return null; }
       const gap = was && was.part === roll.part ? roll.t - was.t : NaN;
       // landed on a second out of nowhere (a link, a seek, the short version): run up to it, so the bodies have settled
       const on = gap >= 0 && gap < 0.4;
@@ -91,7 +96,9 @@ export function filmStage(o: StageOptions) {
       for (; at + STEP < roll.t; at += STEP) pose(now, { ...roll, t: at + STEP }, STEP, aspect);
       pose(now, roll, on || dt > 0 ? roll.t - at : 0, aspect);
       was = { ...roll };
-      return now.kit.scene;
+      if (!through) return now.kit.scene;
+      glass.shoot(now.kit.scene, camera, through, roll.t);
+      return glass.scene;
     },
     /** For an agent: whose set is up, and the shot on. */
     state: () => ({ wanted, ready: now?.id ?? null, playing: was && { ...was, shot } }),
