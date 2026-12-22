@@ -389,8 +389,8 @@ function remember(t: Ship, route: { x: number; z: number }[], wings: Wing[], gro
 // ---------------------------------------------------------------- selection and orders
 
 // Arrays, not iterator helpers: Safari has those only from iOS 18.4, and a phone below it could not start a battle.
-const selWings = (w: World) => [...ui.sel].map((id) => wing(w, id)).filter((g): g is Wing => !!g && g.side === "navy");
-const selShips = (w: World) => [...ui.sel].map((id) => ship(w, id)).filter((s): s is Ship => !!s && s.side === "navy");
+const selWings = (w: World) => [...ui.sel].flatMap((id) => { const g = wing(w, id); return g?.side === "navy" ? [g] : []; });
+const selShips = (w: World) => [...ui.sel].flatMap((id) => { const s = ship(w, id); return s?.side === "navy" ? [s] : []; });
 
 /** Step the line deeper or higher, over the radio like any order. */
 function callLine(by: -1 | 1) {
