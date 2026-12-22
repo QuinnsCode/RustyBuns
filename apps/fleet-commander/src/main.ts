@@ -229,7 +229,7 @@ function battleBeats(w: World): boolean {
     // How it stands: your destroyer alone against two or more, or one crippled hull of theirs left and no more coming.
     const ours = standing(w, "navy"), theirs = standing(w, "rim");
     if (fl?.kind === "destroyer" && ours.left.length === 1 && ours.of > 1 && theirs.left.length > 1) started = story.beat("last-stand") || started;
-    if (ours.left.length && theirs.left.length === 1 && theirs.of > 2 && boardable(theirs.left[0]!) && w.waves.every((v) => v.done) && !w.outcome) started = story.beat("their-last") || started;
+    if (ours.left.length && theirs.left.length === 1 && theirs.of > 2 && theirs.left[0]!.kind !== "station" && boardable(theirs.left[0]!) && w.waves.every((v) => v.done) && !w.outcome) started = story.beat("their-last") || started;
   }
   // The story by system (DESIGN.md "The owner's turn (2026-12-09)"), in the chase only: the second system's first
   // destroyer lost by Brann's book, Corvanth's flag captain asking ten seconds in, and the fourth system's first
@@ -298,11 +298,12 @@ function flash(text: string, ms = 4500) { ui.banner = { text, until: performance
 function endBattle(w: World) {
   const o = w.outcome!;
   // After the battle, the Commander's next order, over the debrief (a lesson has its own).
-  // The Core's end is the chase's: the last order, once a run, over the debrief's own.
-  const last = ui.kind === "campaign" && chase.state()?.system === CORE && story.beat("last-order");
-  // First what it looks like out there: won clean, won at the price of a ship, or your flagship gone.
+  // The Core's last battle ends the chase: the last order, once a run, over the debrief's own.
+  const core = ui.kind === "campaign" && chase.state()?.system === CORE, last = core && phaseOf(w)?.id === "director" && story.beat("last-order");
+  // First what it looks like out there: won clean, won at the price of a ship, or your flagship gone. The Core has its
+  // own film for a win (last-breath-5).
   const ours = standing(w, "navy"), gone = w.ships.some((s) => s.id === w.flagship && s.dead);
-  if (!last && ui.kind !== "level" && o !== "draw") story.beats(o === "win" ? [ours.left.length < ours.of ? "aftermath-costly" : "aftermath-won", "debrief-won"] : gone ? ["aftermath-lost", "debrief-lost"] : ["debrief-lost"]);
+  if (!last && ui.kind !== "level" && o !== "draw") story.beats(o === "win" ? [...(core ? [] : [ours.left.length < ours.of ? "aftermath-costly" : "aftermath-won"]), "debrief-won"] : gone ? ["aftermath-lost", "debrief-lost"] : ["debrief-lost"]);
   $("report-title").textContent = o === "win" ? "Victory" : o === "loss" ? "Defeat" : "No decision";
   $("report-why").textContent = w.why;
   // A chase's debrief says where your career stands: the rank, and the uniform it wears.

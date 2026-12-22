@@ -353,7 +353,7 @@ People are dressed from `src/story/wardrobe.json`, one uniform per rank per side
 | `last-breath-3` | the Speaker's own ship in reach: a white flag |
 | `last-breath-4` | her hull under 60%: everything both sides have, and the *Resolute* |
 | `last-breath-5` | the Speaker's ship sunk (not boarded, not jumped): the last breath |
-| `last-order` | the end of the battle at the Core, in place of the debrief: the order that ends the chase |
+| `last-order` | the end of the Core's last battle (the Director's), in place of the debrief: the order that ends the chase |
 
 **The Last Breath** plays from end to end at `/?film=last-breath`, or from Cmd+K "Film: The Last Breath" (about four
 minutes; a key skips a chapter). Its battles are staged films, not boxes: see "The war stage" below.

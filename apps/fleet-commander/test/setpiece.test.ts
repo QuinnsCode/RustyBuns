@@ -82,7 +82,6 @@ test("sappers left alone blow a hole in an escort and don't sink it; a fighter w
   expect([s.charged, s.dead]).toEqual([1, false]);
 
   const b = sapped(), wing = addWing(b.w, flagship(b.w)!, "interceptor", "Home guard", 6, b.w.t), t = b.w.ships.find((o) => o.id === b.team.target)!;
-  wing.state = "out";
   for (let i = 0; i < 900 && !b.team.dead; i++) { for (const c of alive(wing)) { c.x = b.team.x + 40; c.z = b.team.z; } step(b.w, []); }
   expect([b.team.dead, t.charged ?? 0]).toEqual([true, 0]);
 });

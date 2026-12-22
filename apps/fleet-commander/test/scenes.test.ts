@@ -18,7 +18,7 @@ test("the story scenes check clean and play to their ends", async () => {
     const c = compile(json, STORY.resolve), d = new Director<ShotScene>();
     d.play(c.scene);
     let steps = 0;
-    for (; steps < 2000 && d.scene; steps++) {
+    for (; steps < (c.list.seconds + 1) * 30 && d.scene; steps++) {
       const s = d.step(1 / 30).shot;
       if (s) expect([f, [s.from.x, s.from.y, s.from.z, s.at.x, s.at.y, s.at.z, s.fov ?? 45].every(Number.isFinite)]).toEqual([f, true]);
     }
