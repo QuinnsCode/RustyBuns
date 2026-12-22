@@ -49,5 +49,6 @@ test("the huddle: pick with a key, wave off with Esc, or let it burn down", asyn
   const t0 = await tab.eval<number>("fleetCommander.state().battle.t");
   await waitFor(tab, "the sheet open", shown, 2_000);
   await waitFor(tab, "the sheet to burn down", `fleetCommander.state().battle?.huddle?.why !== ${JSON.stringify(why)}`, 20_000);
-  expect(await tab.eval<number>("fleetCommander.state().battle.t")).toBeGreaterThan(t0 + 3);
+  // A frame moves the battle 0.1 s at most, so a slow runner (under 5 frames a second) fits under 3 s in the sheet's 6.
+  expect(await tab.eval<number>("fleetCommander.state().battle.t")).toBeGreaterThan(t0 + 1);
 });
