@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { deckDemandOf, demandOf, menuLineOf, pageLineOf, reactionOf, settingsLineOf, thumbAt, worldLineOf, type Back, type Outcome } from "../src/demand.ts";
-import { bind, clearSection, newJourney, owns, sections, TRAIL_REGIONS } from "../src/journey.ts";
+import { bind, clearSection, elusive, newJourney, owns, sections, TRAIL_REGIONS } from "../src/journey.ts";
 import { ROSTER } from "../src/roster.ts";
 
 describe("the book's demands", () => {
@@ -10,7 +10,8 @@ describe("the book's demands", () => {
     const fresh = demandOf(j);
     expect(fresh).toStartWith(`Item ${j.party.length + 1}:`);
     expect(fresh).toEndWith("Bring it.");
-    const met = ROSTER.find((c) => !j.party.some((m) => m.id === c.id))!;
+    // not a region's boss: the ink can't hold one before its lair (the next test)
+    const met = ROSTER.find((c) => !j.party.some((m) => m.id === c.id) && !elusive(j, c.id))!;
     j.seen.push(met.id);
     expect(demandOf(j)).toContain(met.name);
   });
