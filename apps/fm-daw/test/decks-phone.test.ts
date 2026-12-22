@@ -5,7 +5,7 @@ import { expect, setDefaultTimeout, test } from "bun:test";
 import { load } from "../../../scripts/chrome.ts";
 import { chrome, hasChrome, openTab, useBrowser, vite, waitFor, warmPage } from "./browser-kit.ts";
 
-setDefaultTimeout(60_000); // the decks page twice, in software GL on CI
+setDefaultTimeout(60_000); // slow: the decks page loads twice, in software GL on CI
 useBrowser("--autoplay-policy=no-user-gesture-required");
 warmPage("decks.html", "!!window.qdecks");
 
