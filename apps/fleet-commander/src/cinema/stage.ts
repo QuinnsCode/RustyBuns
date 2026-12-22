@@ -56,11 +56,11 @@ void main(){ vec3 n = normalize(vN), v = normalize(uEye - vP); vec3 q = n * 2.4 
   float land = smoothstep(.47, .53, fbm(q) * .7 + fbm(q * 4.) * .3), h = fbm(q * 9.);
   float cloud = smoothstep(.5, .78, fbm(q * vec3(2., 3.4, 2.) + vec3(uT * .002, 0., fbm(q * 3.) * 1.4))), day = dot(n, uSun), lit = smoothstep(-.06, .28, day);
   vec3 ground = mix(uSea * (.7 + h * .4), uLand * (.4 + h * 1.1), land); vec3 half_ = normalize(uSun + v);
-  vec3 c = ground * lit * 1.5 + vec3(1., .85, .6) * pow(max(0., dot(n, half_)), 90.) * (1. - land) * (1. - cloud) * lit * 1.4;
-  c = mix(c, vec3(.95, .97, 1.) * lit * 1.35, cloud * .85);
+  vec3 c = ground * lit * 1.15 + vec3(1., .85, .6) * pow(max(0., dot(n, half_)), 90.) * (1. - land) * (1. - cloud) * lit * 1.4;
+  c = mix(c, vec3(.95, .97, 1.) * lit * .95, cloud * .85);
   c += vec3(1., .42, .12) * smoothstep(.02, -.12, day) * land * step(.63, fbm(q * 24.)) * (1. - cloud) * .35;
   float fires = smoothstep(.6, .8, fbm(q * 6. + 9.)) * smoothstep(.4, .9, fbm(q * 40. + uT * .03)); c += burn(fires) * uBurning * .5;
-  float rim = pow(1. - max(0., dot(n, v)), 3.2); c += uAir * rim * smoothstep(-.25, .5, day) * 2.4 + vec3(1., .4, .15) * rim * exp(-pow(day * 7., 2.)) * .8;
+  float rim = pow(1. - max(0., dot(n, v)), 3.2); c += uAir * rim * smoothstep(-.25, .5, day) * 1.3 + vec3(1., .4, .15) * rim * exp(-pow(day * 7., 2.)) * .8;
   gl_FragColor = vec4(c, 1.); }`;
 
 export class WarStage {
@@ -90,6 +90,7 @@ export class WarStage {
   private grade: THREE.ShaderMaterial;
   private hulls = new Map<string, HullModel>();
   private crafts = new Map<string, THREE.InstancedMesh>();
+  private pods: THREE.Group[] = [];
   private staged: { id: string; s: Staging } | null = null;
   private dummy = new THREE.Object3D();
   private size = new THREE.Vector2();
@@ -138,7 +139,7 @@ export class WarStage {
   /** Every ship gone, and every spark: before another film or another battle. */
   clear() {
     for (const h of this.hulls.values()) this.scene.remove(h.root);
-    this.hulls.clear(); this.fire.clear(); this.staged = null;
+    this.hulls.clear(); this.scene.remove(...this.pods); this.fire.clear(); this.staged = null;
   }
 
   /** Stages a film: its hulls in, its fire laid down. */
@@ -162,6 +163,7 @@ export class WarStage {
       const [x, y, z] = craftOf(f, i, t), [ax, ay, az] = craftOf(f, i, t - 0.05), [bx, , bz] = craftOf(f, i, t + 0.2);
       return { side: f.side, role: f.role, x, y, z, dx: (x - ax) / 0.05, dy: (y - ay) / 0.05, dz: (z - az) / 0.05, bank: Math.max(-1.3, Math.min(1.3, ((x - ax) * (bz - z) - (z - az) * (bx - x)) * 0.35)) };
     }).filter((c) => c !== null));
+    s.pods?.forEach((p, i) => { const g = (this.pods[i] ??= this.can()); g.visible = t >= p.from; g.position.set(p.at[0] + p.vel[0] * t, p.at[1] + p.vel[1] * t, p.at[2] + p.vel[2] * t); g.rotation.set(Math.sin(t * 0.16) * 0.3, -0.5 + t * 0.012, 0.35); this.scene.add(g); });
     this.draw(t, shot, { sky: s.sky, world: s.world, grade: s.grade, hand: s.hand ?? 0.4 }, ships, crafts, w, h);
   }
 
@@ -195,6 +197,18 @@ export class WarStage {
       this.fire.trail(at, back(r * 9 * k + 1), r * 1.05, c, 1.5 * k);
       this.fire.trail(at, back(r * 3.4 * k + 0.5), r * 0.75, 0xffffff, 1.8 * k);
     });
+  }
+
+  /** A lifepod: a stubby can with a heat shield, two rings and one lit port. */
+  private can() {
+    const g = new THREE.Group(), skin = new THREE.MeshStandardMaterial({ color: 0x9aa4ad, roughness: 0.55, metalness: 0.5 }), dark = new THREE.MeshStandardMaterial({ color: 0x24282d, roughness: 0.8 }), red = new THREE.MeshStandardMaterial({ color: 0xa8481c, roughness: 0.6 });
+    const put = (geo: THREE.BufferGeometry, m: THREE.Material, x: number) => { const o = new THREE.Mesh(geo.rotateZ(Math.PI / 2), m); o.position.x = x; o.castShadow = o.receiveShadow = true; g.add(o); return o; };
+    put(new THREE.CylinderGeometry(1, 1.25, 2.4, 20), skin, 0); put(new THREE.CylinderGeometry(1.3, 1.05, 0.4, 20), dark, -1.4); put(new THREE.CylinderGeometry(0.62, 1, 0.7, 20), skin, 1.55); put(new THREE.CylinderGeometry(0.4, 0.4, 0.3, 12), dark, 2);
+    for (const x of [-0.7, 0.75]) put(new THREE.CylinderGeometry(1.24, 1.26, 0.16, 20), x < 0 ? red : dark, x);
+    for (const a of [0.3, 1.9, 3.5, 5.1]) { const o = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.12, 0.34), dark); o.position.set(-0.1, Math.cos(a) * 1.16, Math.sin(a) * 1.16); o.rotation.x = a; g.add(o); }
+    const port = new THREE.Mesh(new THREE.CircleGeometry(0.34, 18), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffc47a).multiplyScalar(3) })); port.position.set(0.25, 0.25, 1.17); g.add(port);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.07, 8, 20), dark); ring.position.copy(port.position); g.add(ring);
+    return g;
   }
 
   private fly(crafts: readonly CraftNow[], t: number) {

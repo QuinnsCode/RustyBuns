@@ -149,7 +149,7 @@ export function bake(f: Fire, s: Staging, hulls: ReadonlyMap<string, HullModel>,
       // A wound that has been there a while still leaks a little fire.
       for (let n = 0; n < 16; n++) { const t = Math.max(0, w.at) + n * 0.9 + d.span(0, 0.8); f.puff({ at: on(w.where, t), vel: add(vel, d.way(), 1.5), born: t, life: d.span(0.8, 1.8), from: w.size * 0.12, to: w.size * d.span(0.3, 0.55), kind: n % 3 ? "fire" : "vent", heat: d.span(0.45, 0.8), seed: d.next() }); }
     }
-    if (a.breaks) death(f, d, on, vel, a.breaks.at, long, a.breaks.cuts, TINT[h.side].plate);
+    if (a.breaks) death(f, d, on, vel, a.breaks.at, long, a.breaks.cuts, TINT[h.side].plate, a.breaks.lead);
     for (const t of [a.comes, a.leaves]) if (t !== undefined) { const yaw = a.turn?.[0] ?? 0; jump(f, d, add(a.at, vel, t), [Math.cos(yaw), 0, -Math.sin(yaw)], t, long); }
   });
   s.volleys?.forEach((v, i) => {
@@ -164,11 +164,18 @@ export function bake(f: Fire, s: Staging, hulls: ReadonlyMap<string, HullModel>,
       if (v.miss || v.gun === "pdc") continue;
       const back = add(from, to, -1), n = len(back) || 1, plate = TINT[v.side === "navy" ? "rim" : "navy"].plate;
       if (v.gun === "bolt") hit(f, d, to, velOf(v.to), then, d.span(3, 5.5), plate, add([0, 0, 0], back, 1 / n));
-      else burst(f, d, to, velOf(v.to), then, v.gun === "lance" ? 13 : 10, plate);
+      else burst(f, d, to, velOf(v.to), then, v.gun === "lance" ? 20 : 10, plate, v.gun === "lance");
       if ("on" in v.to && d.next() < (v.gun === "bolt" ? 0.35 : 1)) hulls.get(v.to.on)?.wound([d.span(-0.7, 0.7), 0.2, d.span(-0.5, 0.5)], (v.gun === "bolt" ? 5 : 11) / (hulls.get(v.to.on)?.unit ?? 1), then);
     }
   });
   s.blasts?.forEach((b, i) => strikeAt(f, dice(700 + i), b, at(b.where, b.at), velOf(b.where)));
+  s.pods?.forEach((p, i) => {
+    const d = dice(4000 + i);
+    for (let t = p.from + 0.4; t < Math.min(p.until ?? 200, p.from + 200); t += p.every) {
+      f.puff({ at: add(add(p.at, p.vel, t), [0, 1.6, 0]), vel: p.vel, born: t, life: 0.5, from: 5, to: 6, kind: "flash", heat: 0.9, tint: p.tint ?? 0xffb060, seed: d.next() });
+      f.lamp({ at: add(add(p.at, p.vel, t), [0, 5, 0]), vel: p.vel, born: t, life: 0.45, peak: 1.4, reach: 9, tint: p.tint ?? 0xffb060 });
+    }
+  });
   s.flights?.forEach((g, k) => {
     for (let i = 0; i < g.count; i++) { const t = diesAt(g, i); if (t === Infinity) continue; const p = craftOf(g, i, t), q = craftOf(g, i, t - 0.1); pop(f, dice(5000 + k * 200 + i), p, [(p[0] - q[0]) * 6, (p[1] - q[1]) * 6, (p[2] - q[2]) * 6], t, 3 + chance(i, 8) * 1.5); }
   });

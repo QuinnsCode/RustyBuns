@@ -1,0 +1,28 @@
+{
+  "id": "last-breath-3",
+  "about": "The Last Breath, chapter three: a shuttle under white lights comes to talk terms, and it is too heavy.",
+  "seconds": 40,
+  "order": 62,
+  "cast": { "sovereign": "war.last-breath-3.sovereign", "shuttle": "war.last-breath-3.shuttle", "anchor": "war.last-breath-3.anchor", "lantern": "war.last-breath-3.lantern" },
+  "assets": { "set.war": "war.origin" },
+  "takes": [
+    { "shot": "dolly", "seconds": 9, "from": [ 420, 12, 40 ], "to": [ 330, 8, 34 ], "look": "shuttle", "lens": 38 },
+    { "shot": "track", "seconds": 8, "subject": "shuttle", "offset": [ 15, 4, 9 ], "lag": 0.05, "lens": 40 },
+    { "shot": "dolly", "seconds": 6, "from": { "on": "sovereign", "offset": [ 84, 44, -70 ] }, "to": { "on": "sovereign", "offset": [ 104, 42, -62 ] }, "look": "shuttle", "lens": [ 34, 24 ] },
+    { "shot": "dolly", "seconds": 9, "from": [ -10, 40, 250 ], "to": [ -20, 44, 262 ], "look": [ -20, 2, 40 ], "lens": 46, "slow": 0.7 },
+    { "shot": "dolly", "seconds": 8, "from": { "on": "anchor", "offset": [ 60, 14, 96 ] }, "to": { "on": "anchor", "offset": [ 40, 12, 84 ] }, "look": "anchor", "lens": 40, "slow": 0.6 }
+  ],
+  "events": [
+    { "at": 0, "card": { "text": "The Last Breath", "sub": "Chapter three: a white flag", "kind": "chapter" }, "seconds": 2.8 },
+    { "at": 3.4, "line": { "who": "Comms", "text": "They're sending a shuttle. White lights, guns cold. They want terms." }, "seconds": 4 },
+    { "at": 7.8, "line": { "who": "Captain Marrow", "text": "If that's real, Commander, we take it." }, "seconds": 2.8 },
+    { "at": 11, "line": { "who": "Sensors", "text": "Two aboard. She's heavy, though." }, "seconds": 2.6 },
+    { "at": 13.9, "line": { "who": "Commander", "text": "How heavy?" }, "seconds": 1.4 },
+    { "at": 15.6, "line": { "who": "Sensors", "text": "Eleven tonnes more than she ought to be." }, "seconds": 2.6 },
+    { "at": 18.6, "line": { "who": "Commander", "text": "Let her come on. Nobody raise your voice." }, "seconds": 2.6 },
+    { "at": 21.4, "line": { "who": "Commander", "text": "Six hundred metres. Say good evening." }, "seconds": 2 },
+    { "at": 31, "line": { "who": "Captain Marrow", "text": "That was the Patient Hand. Sixty crew." }, "seconds": 3.2 },
+    { "at": 34.8, "line": { "who": "Commander", "text": "That was the throat." }, "seconds": 2.8 },
+    { "at": 38.8, "look": "dip", "seconds": 2.4 }
+  ]
+}

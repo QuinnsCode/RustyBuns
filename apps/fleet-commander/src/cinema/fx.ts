@@ -196,7 +196,7 @@ void main(){
     col *= smoothstep(1., .8, r);
   } else if (vKind < 1.5) {
     float ang = atan(vP.y, vP.x), rays = pow(abs(sin(ang * 3. + vSeed * 9.)), 18.) * .5 + pow(abs(sin(ang * 5. + vSeed * 31.)), 30.) * .35;
-    float f = exp(-r * 7.) * 9. + exp(-r * 2.6) * .55 + rays * exp(-r * 4.) * 1.3;
+    float f = exp(-r * 7.) * 9. + exp(-r * 3.4) * .3 + rays * exp(-r * 4.) * 1.1;
     col = vTint * f * vHeat * pow(1. - vK, 2.2) * smoothstep(1., .7, r); soft = max(soft, .5);
   } else if (vKind < 2.5) {
     float bulge = sqrt(max(0., 1. - r * r)), n = fbm(vec3(vP * 2.6, vSeed * 53.));
@@ -261,7 +261,7 @@ function plate(s: Shared) {
       vec3 transformed = turn(bent * aSize, ax, aAt.w * 6.28 + age * aVel.w) * show + aAt.xyz + aVel.xyz * age;
       vHot = aTime.z * exp(-age * .55); vTintS = aTint; vBox = position;`);
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vHot; varying vec3 vTintS, vBox;")
-      .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb *= vTintS;")
+      .replace("#include <color_fragment>", "#include <color_fragment>\nfloat grain = fract(sin(dot(floor(vBox * 3.), vec3(12.9, 78.2, 37.7))) * 43758.5); diffuseColor.rgb *= vTintS * (.5 + .3 * grain);")
       .replace("#include <emissivemap_fragment>", "float rim = smoothstep(.22, .5, max(abs(vBox.x), abs(vBox.z))); totalEmissiveRadiance += vec3(1., .3, .06) * vHot * rim * 5. + vec3(1., .75, .4) * pow(vHot, 3.) * rim * 6.;");
   };
   return m;

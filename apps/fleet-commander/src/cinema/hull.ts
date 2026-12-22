@@ -36,9 +36,9 @@ const HEAD = /* glsl */ `
 uniform float uT, uBroke, uPower, uLen; uniform vec2 uKeep; uniform vec4 uWound[${WOUNDS}]; uniform float uWoundAt[${WOUNDS}]; uniform vec3 uWindow;
 varying vec3 vHull;
 ${NOISE}
-float torn(vec3 p){ return (fbm(p * 26. / uLen) - .5) * uLen * .2 + (vnoise(p * 90. / uLen) - .5) * uLen * .035; }
+float torn(vec3 p){ vec3 q = floor(p * 46. / uLen); return (fbm(p * 11. / uLen) - .5) * uLen * .2 + (h13(q) - .5) * uLen * .045 + (vnoise(p * 130. / uLen) - .5) * uLen * .02; }
 /* Metres inside the piece's nearer torn end (negative: torn away). */
-float inside(vec3 p){ float x = p.x + torn(vec3(p.x * .15, p.yz)); return min(x - uKeep.x, uKeep.y - x); }
+float inside(vec3 p){ float x = p.x + torn(vec3(p.x * .5, p.yz)); return min(x - uKeep.x, uKeep.y - x); }
 `;
 
 function skin(src: THREE.MeshStandardMaterial, u: Uniforms): THREE.MeshStandardMaterial {
@@ -79,10 +79,10 @@ function skin(src: THREE.MeshStandardMaterial, u: Uniforms): THREE.MeshStandardM
           float cell = step(.3, wf.x) * step(wf.x, .7) * step(.35, wf.y) * step(wf.y, .62), sharp = clamp(1.6 - fwidth(wq.x) * 2., 0., 1.);
           float dying = uPower >= .99 ? 1. : step(h13(vec3(wc, 11.)), uPower) * step(.3, fract(sin(floor(uT * 17.) * 12.9 + wc.x) * 43.));
           totalEmissiveRadiance += uWindow * row * on * mix(.09, cell, sharp) * 2.4 * dying * (1. - soot); }`}
-        if (uBroke < 1e8) { float age = max(0., uT - uBroke), cool = .3 + .7 * exp(-age * .3);
-          float edge = smoothstep(uLen * .055, 0., keep); totalEmissiveRadiance += burn(edge * cool * (.12 + crack * 1.05)) * .34; diffuseColor.rgb *= 1. - smoothstep(uLen * .14, 0., keep) * .8;
+        if (uBroke < 1e8) { float age = max(0., uT - uBroke), cool = .05 + .95 * exp(-age * .34);
+          float edge = smoothstep(uLen * .03, 0., keep); totalEmissiveRadiance += burn(edge * cool * (crack * 1.9 - .25)) * .3; diffuseColor.rgb *= 1. - smoothstep(uLen * .14, 0., keep) * .8;
           if (!gl_FrontFacing) { float deck = step(.72, fract(vHull.y / 13.)) + step(.8, fract(vHull.x / 17.)); diffuseColor.rgb = vec3(.03);
-            totalEmissiveRadiance += burn(smoothstep(uLen * .3, 0., keep) * cool * (.05 + crack * .8) * (.8 + .2 * sin(uT * 9. + vHull.x * .1))) * (.35 + .4 * min(1., deck)); } }
+            totalEmissiveRadiance += burn(smoothstep(uLen * .22, 0., keep) * cool * (crack * 1.7 - .35) * (.8 + .2 * sin(uT * 9. + vHull.x * .1))) * (.35 + .4 * min(1., deck)); } }
         else if (!gl_FrontFacing) diffuseColor.rgb *= .25;`);
   };
   m.customProgramCacheKey = () => `war-hull-${dark || painted ? "plain" : "ports"}`;

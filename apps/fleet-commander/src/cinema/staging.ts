@@ -15,7 +15,7 @@ export interface Actor {
   /** Its drives, 0 (cold) to 1, and the second its power fails. */
   drive?: number; dark?: number;
   /** It breaks: the second, and where along it (-1 stern, 1 nose). `apart`: how hard the pieces are thrown. */
-  breaks?: { at: number; cuts: readonly number[]; apart?: number };
+  breaks?: { at: number; cuts: readonly number[]; apart?: number; /** Seconds of small blasts before it goes (0: no warning at all). */ lead?: number };
   /** Hits it carries into the scene or takes in it, at fractions of its length, height and beam. */
   wounds?: readonly { at: number; where: Vec; size: number; quiet?: boolean }[];
 }
@@ -50,6 +50,8 @@ export interface Staging {
   blasts?: readonly Blast[];
   /** Wreckage already there: how many pieces, round where, how far out, up to what size. */
   wreck?: readonly { at: Vec; spread: Vec; count: number; size: number; drift?: Vec; side?: Side }[];
+  /** Lifepods: a dark can drifting with a lamp that blinks every so many seconds, until it stops. */
+  pods?: readonly { id: string; at: Vec; vel: Vec; from: number; every: number; until?: number; tint?: string }[];
   /** How much the camera is held by hand, 0 to 1. */
   hand?: number;
 }

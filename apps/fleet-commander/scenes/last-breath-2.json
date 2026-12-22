@@ -1,0 +1,33 @@
+{
+  "id": "last-breath-2",
+  "about": "The Last Breath, chapter two: the last of them in a corner, and the Commander tells a story about cats.",
+  "seconds": 64,
+  "order": 61,
+  "cast": { "lantern": "war.last-breath-2.lantern", "sovereign": "war.last-breath-2.sovereign", "resolute": "war.last-breath-2.resolute", "anchor": "war.last-breath-2.anchor", "harrow": "war.last-breath-2.harrow" },
+  "assets": { "set.war": "war.origin" },
+  "takes": [
+    { "shot": "dolly", "seconds": 7, "from": [ 60, 26, 210 ], "to": [ 90, 20, 170 ], "look": { "on": "lantern", "offset": [ 20, 0, 0 ] }, "lens": 40 },
+    { "shot": "dolly", "seconds": 7, "from": [ 330, 44, 70 ], "to": [ 316, 40, 62 ], "look": [ -300, 0, 0 ], "lens": 44 },
+    { "shot": "dolly", "seconds": 9, "from": { "on": "sovereign", "offset": [ 330, -34, 150 ] }, "to": { "on": "sovereign", "offset": [ 290, -26, 120 ] }, "look": { "on": "sovereign", "offset": [ 60, 10, 0 ] }, "lens": 40 },
+    { "shot": "dolly", "seconds": 13, "from": { "on": "lantern", "offset": [ -150, 16, 74 ] }, "to": { "on": "lantern", "offset": [ -110, 10, 50 ] }, "look": { "on": "lantern", "offset": [ -40, 0, 0 ] }, "lens": [ 36, 30 ] },
+    { "shot": "dolly", "seconds": 12, "from": { "on": "sovereign", "offset": [ 130, 78, 96 ] }, "to": { "on": "sovereign", "offset": [ 90, 72, 74 ] }, "look": { "on": "sovereign", "offset": [ -60, 44, 0 ] }, "lens": [ 34, 26 ] },
+    { "shot": "dolly", "seconds": 16, "from": [ -160, 14, 420 ], "to": [ -150, 10, 380 ], "look": [ -120, -4, 0 ], "lens": 56 }
+  ],
+  "events": [
+    { "at": 0, "card": { "text": "The Last Breath", "sub": "Chapter two: the cat in the corner", "kind": "chapter" }, "seconds": 3 },
+    { "at": 3.6, "card": { "text": "Evercore. Now.", "sub": "Six ships left of two hundred.", "kind": "toll" }, "seconds": 3.4 },
+    { "at": 11.6, "line": { "who": "Lantern, tactical", "text": "That's the Sovereign. That's all of them." }, "seconds": 2.6 },
+    { "at": 15, "line": { "who": "The Vox of Lumaria", "text": "Commander. You came yourself." }, "seconds": 3 },
+    { "at": 19, "line": { "who": "Commander", "text": "My grandmother kept cats." }, "seconds": 2.6 },
+    { "at": 22.2, "line": { "who": "The Vox of Lumaria", "text": "I'm sorry?" }, "seconds": 1.6 },
+    { "at": 24.6, "line": { "who": "Commander", "text": "Barn cats. Sweet as you like, until you had one in a corner with no way out." }, "seconds": 4.4 },
+    { "at": 29.4, "line": { "who": "Commander", "text": "Then it stopped wanting to live. All it wanted was your throat." }, "seconds": 4.4 },
+    { "at": 36.4, "line": { "who": "The Vox of Lumaria", "text": "And what did she do, your grandmother?" }, "seconds": 3 },
+    { "at": 40.4, "line": { "who": "Commander", "text": "She stood in the doorway. Every time. She never once left the door open." }, "seconds": 4.8 },
+    { "at": 48.6, "line": { "who": "The Vox of Lumaria", "text": "There are people on this ship, Commander." }, "seconds": 3.2 },
+    { "at": 52.6, "line": { "who": "Commander", "text": "There were people on the Morrow." }, "seconds": 3 },
+    { "at": 57.2, "line": { "who": "The Vox of Lumaria", "text": "I don't know that name." }, "seconds": 2.4 },
+    { "at": 60.4, "line": { "who": "Commander", "text": "No. I didn't think you would." }, "seconds": 2.8 },
+    { "at": 62.8, "look": "dip", "seconds": 2.4 }
+  ]
+}

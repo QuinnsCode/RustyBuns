@@ -113,6 +113,8 @@ function filmed(name: string): Place | undefined {
   const actor = s?.actors.find((a) => a.id === who), flight = s?.flights?.find((f) => f.id === who);
   if (actor) return (t) => { const p = poseOf(actor, t); return at(p.x, p.y, p.z); };
   if (flight) return (t) => at(...along(flight.path, t));
+  const pod = s?.pods?.find((p) => p.id === who);
+  if (pod) return (t) => at(pod.at[0] + pod.vel[0] * t, pod.at[1] + pod.vel[1] * t, pod.at[2] + pod.vel[2] * t);
   return undefined;
 }
 
