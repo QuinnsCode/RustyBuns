@@ -14,9 +14,11 @@ test("the land you walk onto is read next, before those that asked first, and a 
   expect(order).toEqual([0, 9, 2, 1]);
 });
 
-test("no more than its number run at once", async () => {
-  const read = nearestFirst(3);
+test("no more than its number run at once, and each that ends lets one more in", async () => {
+  const read = nearestFirst(3), holds = Array.from({ length: 10 }, () => Promise.withResolvers<void>());
   let now = 0, most = 0;
-  await Promise.all(Array.from({ length: 10 }, (_, i) => read(() => i, async () => { most = Math.max(most, ++now); await Bun.sleep(1); now--; })));
+  const all = holds.map((hold, i) => read(() => i, async () => { most = Math.max(most, ++now); await hold.promise; now--; }));
+  for (const [i, hold] of holds.entries()) { hold.resolve(); await all[i]; }
   expect(most).toBe(3);
+  expect(now).toBe(0);
 });
