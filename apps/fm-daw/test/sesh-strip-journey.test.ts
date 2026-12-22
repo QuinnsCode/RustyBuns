@@ -91,7 +91,7 @@ test.skipIf(!hasChrome)("two phones: Invite shares the sesh's link, and the frie
   };
   try {
     await open(amy, `${vite.url}desk?room=sesh-strip`);
-    await amy.eval(`[...document.querySelectorAll(".gate-card button")].find((b) => b.textContent.trim() === "Start").click()`);
+    await tap(amy, ".gate-card .play.big"); // a real touch: the sound waits for one
     await until(amy, "!document.querySelector('.gate')", "Amy past Start", 30_000);
     await tap(amy, ".phone-invite");
     await until(amy, "!!window.shared", "the share sheet", 10_000);
