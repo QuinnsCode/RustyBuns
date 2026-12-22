@@ -67,10 +67,10 @@ export const jumpOut: Staging = {
 };
 
 export const pass: Staging = {
-  sky: { deep: "#0a0502", dust: "#5a2208", glow: "#7a2c08", sun: [-0.12, 0.05, -1], sunTint: "#ffb45a", sunSize: 17, fill: 0.55 },
+  sky: { deep: "#0a0502", dust: "#5a2208", glow: "#7a2c08", sun: [-0.52, 0.13, -1], sunTint: "#ffb45a", sunSize: 9, fill: 0.55 },
   grade: { exposure: 0.8, dark: "#5a2410", light: "#ffe2b0", bleach: 0.05 }, hand: 0.6,
   actors: [
-    { id: "sovereign", kind: "dreadnought", at: [-120, 0, 0], vel: [16, 0, 0], drive: 0.9, dark: 7.4, breaks: { at: 8.2, cuts: [-0.34, 0.02, 0.36], apart: 1.1, lead: 2 }, wounds: [{ at: -2, where: [0.1, 0.4, 0.3], size: 26, quiet: true }, { at: 7.1, where: [-0.2, 0.2, 0.4], size: 30 }] },
+    { id: "sovereign", kind: "dreadnought", at: [-120, 0, 0], vel: [16, 0, 0], drive: 0.9, dark: 7.4, breaks: { at: 8.2, cuts: [-0.34, 0.02, 0.36], apart: 1.1, lead: 2, how: "burn" }, wounds: [{ at: -2, where: [0.1, 0.4, 0.3], size: 26, quiet: true }, { at: 7.1, where: [-0.2, 0.2, 0.4], size: 30 }] },
     { id: "you", kind: "destroyer", at: [-330, 26, 190], vel: [16, 0, 0], drive: 0.8 },
   ],
   flights: [{ id: "strike", side: "rim", role: "bomber", count: 16, spread: [50, 18, 30], path: [[3.6, -30, 90, -700], [6.2, 0, 40, -260], [7.6, 40, 40, -40], [11, 130, 90, 330]], lost: { count: 5, from: 5.6, to: 7 } }],

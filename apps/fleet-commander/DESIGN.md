@@ -72,6 +72,9 @@ there without the corner cutting your throat. And small films of the battle itse
   board her, and it stays unsaid.
 - **Set pieces** come from what happens, never from a timer: a loss, a mine, sappers, a ship cut to a third. Four to six in a
   battle. They hold the battle, they never eat an order, and one switch turns them off.
+- **How it is going** has films too: the lines meet, their wave arrives, you are alone, they are down to one, and what is left
+  after a win, a costly win or a loss. Once a run each, and never within twelve seconds of another. In the loss they leave
+  without firing on your pods, which is the only kind thing anyone does in the war, and nobody says so.
 - **Sappers** are there so a careless screen costs something you can see. The answer is the wing you kept home.
 
 ## Pillars
