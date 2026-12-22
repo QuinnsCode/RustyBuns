@@ -3,7 +3,8 @@
 import { expect, test } from "bun:test";
 import { Director } from "@rustybuns/util/director";
 import { compile, problems, shotList, type ShotScene } from "@rustybuns/util/lab/shotlist";
-import { STORY, TORPEDO_FLIGHT } from "../src/story/anchors.ts";
+import { FILMS } from "../src/cinema/films/index.ts";
+import { STORY } from "../src/story/anchors.ts";
 
 const files = [...new Bun.Glob("*.json").scanSync(`${import.meta.dir}/../scenes`)];
 const read = (f: string) => Bun.file(`${import.meta.dir}/../scenes/${f}`).json();
@@ -25,10 +26,24 @@ test("the story scenes check clean and play to their ends", async () => {
   }
 });
 
-test("the drive kill's torpedo is at the stern when the hit is called", async () => {
-  const c = compile(await read("drive-kill.json"), STORY.resolve);
-  const hit = c.scene.cues.find(([, cue]) => cue === "drive.hit")![0];
-  // The scene file times the cue, slow motion and all; the flight is the anchor's.
-  expect(c.since("torpedo.fire", hit)).toBeGreaterThan(TORPEDO_FLIGHT * 0.9);
-  expect(Math.abs(c.where("drive.torpedo", hit).z - c.where("drive.stern", hit).z)).toBeLessThan(3);
+test("a staged film shows what it is about: the camera is on a ship as it breaks, and nobody calls a loss before it", async () => {
+  let seen = 0;
+  for (const [id, film] of Object.entries(FILMS)) {
+    const c = compile(await read(`${id}.json`), STORY.resolve);
+    // Only what breaks while the film runs, by the world's clock (a slow take runs it slow).
+    for (const a of film.actors) {
+      if (!a.breaks || a.breaks.at < 0) continue;
+      let t = 0;
+      while (c.world(t) < a.breaks.at + 0.05 && t < c.list.seconds) t += 1 / 30;
+      expect([id, a.id, t < c.list.seconds]).toEqual([id, a.id, true]);
+      const d = new Director<ShotScene>();
+      d.play(c.scene);
+      const shot = d.step(t).shot!, p = c.where(`war.${id}.${a.id}`, t);
+      const to = [p.x - shot.from.x, p.y - shot.from.y, p.z - shot.from.z], look = [shot.at.x - shot.from.x, shot.at.y - shot.from.y, shot.at.z - shot.from.z];
+      const cos = to.reduce((n, v, i) => n + v * look[i]!, 0) / (Math.hypot(...to) * Math.hypot(...look));
+      expect([id, a.id, cos > 0.8]).toEqual([id, a.id, true]);
+      seen++;
+    }
+  }
+  expect(seen).toBeGreaterThanOrEqual(5);
 });

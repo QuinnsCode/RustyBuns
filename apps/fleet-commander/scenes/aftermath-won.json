@@ -1,0 +1,18 @@
+{
+  "id": "aftermath-won",
+  "about": "A clean win: the flagship drifts through what is left of them, picking up pods.",
+  "seconds": 13,
+  "order": 23,
+  "cast": { "ours": "war.aftermath-won.ours", "a": "war.aftermath-won.a", "pod3": "war.aftermath-won.pod3" },
+  "assets": { "set.war": "war.origin" },
+  "takes": [
+    { "shot": "dolly", "seconds": 5, "from": [ -40, 50, 300 ], "to": [ -10, 40, 270 ], "look": { "on": "ours", "offset": [ 90, 0, 0 ] }, "lens": 44 },
+    { "shot": "dolly", "seconds": 4, "from": { "on": "ours", "offset": [ 120, 20, 64 ] }, "to": { "on": "ours", "offset": [ 112, 18, 58 ] }, "look": { "on": "ours", "offset": [ 0, 8, 0 ] }, "lens": 38 },
+    { "shot": "dolly", "seconds": 4, "from": { "on": "pod3", "offset": [ -16, 5, 30 ] }, "to": { "on": "pod3", "offset": [ -10, 3, 20 ] }, "look": "pod3", "lens": 38 }
+  ],
+  "events": [
+    { "at": 1, "line": { "who": "Tactical", "text": "Nothing moving on their side, Commander." }, "seconds": 2.8 },
+    { "at": 5, "line": { "who": "Flight", "text": "We've got pods out here. They're not ours." }, "seconds": 2.8 },
+    { "at": 9, "line": { "who": "Commander", "text": "I didn't ask whose they were." }, "seconds": 2.8 }
+  ]
+}

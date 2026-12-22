@@ -1,0 +1,18 @@
+{
+  "id": "aftermath-lost",
+  "about": "Lost: your ships in pieces, your pods in the dark, and theirs leaving without a shot at them.",
+  "seconds": 14,
+  "order": 24,
+  "cast": { "flagship": "war.aftermath-lost.flagship", "pod4": "war.aftermath-lost.pod4" },
+  "assets": { "set.war": "war.origin" },
+  "takes": [
+    { "shot": "dolly", "seconds": 5, "from": { "on": "flagship", "offset": [ -170, 44, 190 ] }, "to": { "on": "flagship", "offset": [ -150, 38, 170 ] }, "look": { "on": "flagship", "offset": [ 60, 0, -20 ] }, "lens": 44 },
+    { "shot": "dolly", "seconds": 4, "from": [ -60, 30, 190 ], "to": [ -56, 28, 184 ], "look": [ 330, 6, -120 ], "lens": 40 },
+    { "shot": "dolly", "seconds": 5, "from": { "on": "pod4", "offset": [ -20, 6, 34 ] }, "to": { "on": "pod4", "offset": [ -12, 3, 22 ] }, "look": "pod4", "lens": 38 }
+  ],
+  "events": [
+    { "at": 1, "line": { "who": "Sensors", "text": "They're spooling up. They're leaving." }, "seconds": 2.6 },
+    { "at": 4.6, "line": { "who": "Captain Marrow", "text": "They never fired on the pods." }, "seconds": 2.8 },
+    { "at": 9.4, "line": { "who": "Commander", "text": "They wanted us to know they could have." }, "seconds": 3.2 }
+  ]
+}

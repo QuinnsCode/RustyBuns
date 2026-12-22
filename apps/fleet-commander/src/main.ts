@@ -199,6 +199,8 @@ let cores = new Map<number, ReturnType<typeof coreMarks>>();
 let coreSeen = { arrived: false, lost: false };
 /** What this battle's camera is watching for (src/cinema/moments.ts). */
 let watch: Watch | null = null;
+/** A side's big ships: the ones still there, and how many it had. */
+const standing = (w: World, side: "navy" | "rim") => { const all = w.ships.filter((s) => s.side === side && s.kind !== "corvette" && s.kind !== "tender"); return { left: all.filter((s) => !s.dead), of: all.length }; };
 /** After a tick: the first drive kill, a carrier's engines dying and a capital ship jumping clear each have a scene
  *  (src/story/mount.ts plays each once a run). True if one started, so the battle stops ticking under it. */
 function battleBeats(w: World): boolean {
@@ -224,6 +226,10 @@ function battleBeats(w: World): boolean {
     if (fl && fl.hull <= fl.hullMax / 2) started = story.beat("orders-hurt") || started;
     if (w.wings.some((g) => g.side === "navy" && g.wipedAt > 0)) started = story.beat("orders-wing-lost") || started;
     for (const t of turns(w, ui.huddleSeen)) ui.huddleWaits.push(TURN_WHY[t]);
+    // How it stands: your destroyer alone against two or more, or one crippled hull of theirs left and no more coming.
+    const ours = standing(w, "navy"), theirs = standing(w, "rim");
+    if (fl?.kind === "destroyer" && ours.left.length === 1 && ours.of > 1 && theirs.left.length > 1) started = story.beat("last-stand") || started;
+    if (ours.left.length && theirs.left.length === 1 && theirs.of > 2 && boardable(theirs.left[0]!) && w.waves.every((v) => v.done) && !w.outcome) started = story.beat("their-last") || started;
   }
   // The story by system (DESIGN.md "The owner's turn (2026-12-09)"), in the chase only: the second system's first
   // destroyer lost by Brann's book, Corvanth's flag captain asking ten seconds in, and the fourth system's first
@@ -294,7 +300,9 @@ function endBattle(w: World) {
   // After the battle, the Commander's next order, over the debrief (a lesson has its own).
   // The Core's end is the chase's: the last order, once a run, over the debrief's own.
   const last = ui.kind === "campaign" && chase.state()?.system === CORE && story.beat("last-order");
-  if (!last && ui.kind !== "level" && o !== "draw") story.beat(o === "win" ? "debrief-won" : "debrief-lost");
+  // First what it looks like out there: won clean, won at the price of a ship, or your flagship gone.
+  const ours = standing(w, "navy"), gone = w.ships.some((s) => s.id === w.flagship && s.dead);
+  if (!last && ui.kind !== "level" && o !== "draw") story.beats(o === "win" ? [ours.left.length < ours.of ? "aftermath-costly" : "aftermath-won", "debrief-won"] : gone ? ["aftermath-lost", "debrief-lost"] : ["debrief-lost"]);
   $("report-title").textContent = o === "win" ? "Victory" : o === "loss" ? "Defeat" : "No decision";
   $("report-why").textContent = w.why;
   // A chase's debrief says where your career stands: the rank, and the uniform it wears.

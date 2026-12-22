@@ -71,13 +71,20 @@ export function burst(f: Fire, d: Dice, at: Vec, vel: Vec, t: number, size: numb
   f.lamp({ at, vel, born: t, life: big ? 3.2 : 1.4, peak: big ? 7 : 4, reach: size * 4, tint: 0xffc890 });
 }
 
+/** How a hull goes: its magazines all at once, its back breaking, or burning from end to end. */
+export const DEATHS = ["magazine", "spine", "burn"] as const;
+export type Death = (typeof DEATHS)[number];
 /** The way a hull goes: a run of blasts under its skin for `lead` seconds, then its magazines at each break. `on` says
  *  where a place on it (fractions) is at a second. */
-export function death(f: Fire, d: Dice, on: (where: Vec, t: number) => Vec, vel: Vec, t: number, long: number, cuts: readonly number[], plate: number, lead = 2.4) {
+export function death(f: Fire, d: Dice, on: (where: Vec, t: number) => Vec, vel: Vec, t: number, long: number, cuts: readonly number[], plate: number, lead = 2.4, how: Death = "magazine") {
   for (let i = 0; i < 9; i++) { const at = t - lead * (1 - (i / 9) ** 0.7), where: Vec = [d.span(-0.8, 0.7), d.span(-0.1, 0.5), d.span(-0.45, 0.45)]; hit(f, d, on(where, at), vel, at, long * d.span(0.03, 0.06), plate, [0, where[1] < 0 ? -1 : 1, 0]); }
   cuts.forEach((c, i) => {
     const at = t + i * 0.22;
-    burst(f, d, on([c, 0, 0], at), vel, at, long * (i ? 0.17 : 0.24), plate, true);
+    if (how === "magazine") burst(f, d, on([c, 0, 0], at), vel, at, long * (i ? 0.17 : 0.24), plate, true);
+    // Its back breaks: no fireball, only air and light out of the wound, and the plates going.
+    else if (how === "spine") { burst(f, d, on([c, 0.1, 0], at), vel, at, long * 0.07, plate); for (let j = 0; j < 12; j++) f.puff({ at: on([c, d.span(-0.3, 0.3), d.span(-0.5, 0.5)], at), vel: add(vel, d.way(), long * d.span(0.1, 0.26)), born: at + d.span(0, 0.5), life: d.span(1.6, 3.6), from: long * 0.02, to: long * d.span(0.1, 0.2), kind: "vent", heat: 0.9, seed: d.next() }); }
+    // It burns from the stern forward, one compartment after the next, until it is not a ship.
+    else for (let j = 0; j < 9; j++) burst(f, d, on([-0.8 + j * 0.19 + i * 0.05, d.span(-0.1, 0.3), d.span(-0.3, 0.3)], at + j * 0.24), vel, at + j * 0.24, long * d.span(0.05, 0.1), plate, j % 4 === 3);
     // Fire along the tear, right across the beam.
     for (let j = 0; j < 14; j++) { const z = d.span(-0.6, 0.6), p = on([c + d.span(-0.08, 0.08), d.span(-0.2, 0.3), z], at); f.puff({ at: p, vel: add(vel, d.way(), long * 0.05), born: at + d.span(0, 0.9), life: d.span(1.5, 4.5), from: long * 0.02, to: long * d.span(0.06, 0.15), kind: "fire", heat: d.span(0.6, 1.1), seed: d.next() }); }
     plates(f, d, on([c, 0, 0], at), vel, at, 70, long * 0.16, long * 0.055, plate);
@@ -92,7 +99,7 @@ export function death(f: Fire, d: Dice, on: (where: Vec, t: number) => Vec, vel:
 
 /** The light a ship leaves hyperspace in (or goes into it). */
 export function jump(f: Fire, d: Dice, at: Vec, nose: Vec, t: number, long: number) {
-  f.puff({ at, born: t - 0.05, life: 0.7, from: long * 0.6, to: long * 2.4, kind: "flash", heat: 1.3, tint: 0xbcd8ff, seed: d.next() });
+  f.puff({ at, born: t - 0.05, life: 0.7, from: long * 0.35, to: long * 1.3, kind: "flash", heat: 0.9, tint: 0xbcd8ff, seed: d.next() });
   f.puff({ at, born: t, life: 0.9, from: long * 0.3, to: long * 1.6, kind: "shell", heat: 1, tint: 0x9cc4ff, seed: d.next() });
   for (let i = 0; i < 26; i++) f.streak({ at: add(add(at, nose, -long * d.span(0, 1.4)), d.way(), long * 0.32), vel: add([0, 0, 0], nose, long * 9), born: t - 0.04, life: d.span(0.12, 0.3), len: long * d.span(0.8, 2), width: long * 0.004, tint: 0xa8ccff, glow: 5 });
   f.lamp({ at, born: t, life: 0.8, peak: 4, reach: long, tint: 0xbcd8ff });
@@ -149,7 +156,7 @@ export function bake(f: Fire, s: Staging, hulls: ReadonlyMap<string, HullModel>,
       // A wound that has been there a while still leaks a little fire.
       for (let n = 0; n < 16; n++) { const t = Math.max(0, w.at) + n * 0.9 + d.span(0, 0.8); f.puff({ at: on(w.where, t), vel: add(vel, d.way(), 1.5), born: t, life: d.span(0.8, 1.8), from: w.size * 0.12, to: w.size * d.span(0.3, 0.55), kind: n % 3 ? "fire" : "vent", heat: d.span(0.45, 0.8), seed: d.next() }); }
     }
-    if (a.breaks) death(f, d, on, vel, a.breaks.at, long, a.breaks.cuts, TINT[h.side].plate, a.breaks.lead);
+    if (a.breaks) death(f, d, on, vel, a.breaks.at, long, a.breaks.cuts, TINT[h.side].plate, a.breaks.lead, a.breaks.how);
     for (const t of [a.comes, a.leaves]) if (t !== undefined) { const yaw = a.turn?.[0] ?? 0; jump(f, d, add(a.at, vel, t), [Math.cos(yaw), 0, -Math.sin(yaw)], t, long); }
   });
   s.volleys?.forEach((v, i) => {

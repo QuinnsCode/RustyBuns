@@ -1,19 +1,17 @@
 {
   "id": "cornered-cat",
-  "about": "An engine dies, a beat of silence, then their hangar empties in a swarm.",
+  "about": "An engine dies, a beat of silence, then her hangar empties in a swarm.",
   "seconds": 13,
   "order": 6,
-  "cast": { "carrier": "cat.carrier", "engine": "cat.engine", "swarm": "cat.swarm" },
-  "assets": { "ship.carrier": "cat.carrier", "prop.engine-glow": "cat.engine", "wing.compact": "cat.swarm", "ship.ours": "cat.ours" },
+  "cast": { "carrier": "war.cornered-cat.carrier", "swarm": "war.cornered-cat.swarm" },
+  "assets": { "set.war": "war.origin" },
   "takes": [
-    { "shot": "dolly", "seconds": 3, "from": [ 34, 11, 80 ], "to": [ 26, 8, 68 ], "look": "engine", "lens": 46 },
-    { "shot": "dolly", "seconds": 2, "from": [ 62, 20, -64 ], "to": [ 60, 19, -61 ], "look": "carrier", "lens": 46 },
-    { "shot": "track", "seconds": 4, "into": { "whip": 0.45 }, "subject": "swarm", "offset": [ 30, 11, 6 ], "lag": 0.35, "lens": 56, "speed": 0.8 },
-    { "shot": "dolly", "seconds": 4, "into": { "whip": 0.35 }, "from": [ 110, 45, -190 ], "to": [ 96, 38, -215 ], "look": "swarm", "lens": 50 }
+    { "shot": "dolly", "seconds": 3, "from": { "on": "carrier", "offset": [ -150, 20, 56 ] }, "to": { "on": "carrier", "offset": [ -138, 16, 50 ] }, "look": { "on": "carrier", "offset": [ -70, 0, 0 ] }, "lens": 40 },
+    { "shot": "dolly", "seconds": 2, "from": { "on": "carrier", "offset": [ 40, 16, 150 ] }, "to": { "on": "carrier", "offset": [ 38, 15, 146 ] }, "look": "carrier", "lens": 44 },
+    { "shot": "dolly", "seconds": 4, "into": { "whip": 0.3 }, "from": [ 30, 18, 190 ], "to": [ 20, 16, 230 ], "look": { "on": "carrier", "offset": [ 0, 2, 0 ] }, "lens": 48 },
+    { "shot": "dolly", "seconds": 4, "from": [ 150, 60, 420 ], "to": [ 120, 40, 440 ], "look": [ -20, 4, 200 ], "lens": 48 }
   ],
   "events": [
-    { "at": 1.5, "cue": "engine.die" },
-    { "at": 4.9, "cue": "swarm.launch" },
     { "at": 5.4, "line": { "who": "Sensors", "text": "Cornered. Everything she has is coming out." }, "seconds": 3.5 }
   ]
 }

@@ -13,7 +13,7 @@ import { dressOf, personOf, wardrobe, type Slots, type Wardrobe } from "./wardro
 import { filmFor } from "../cinema/films/index.ts";
 import { WarStage } from "../cinema/stage.ts";
 
-const SHAPES = ["bridge", "flagbridge", "hangar", "box", "figure", "table", "hands", "ring", "ghostlines", "torpedo", "bar", "glow", "ship", "swarm", "fleet", "star", "war"] as const;
+const SHAPES = ["bridge", "flagbridge", "hangar", "box", "figure", "table", "hands", "ring", "ghostlines", "ship", "star", "war"] as const;
 const Asset = obj({
   glb: str(200),
   placeholder: obj({ shape: oneOf(SHAPES), size: arr(num(0.01, 1000), 3, { min: 3 }), color: opt(str(7, { re: /^#[0-9a-f]{6}$/i })) }),
@@ -168,48 +168,11 @@ function build(spec: AssetSpec, dress?: Dress): THREE.Group {
       }
       break;
     }
-    case "torpedo": {
-      mesh(g, new THREE.CylinderGeometry(w * 0.3, w * 0.45, d * 0.7, 8), body).rotation.x = Math.PI / 2;
-      mesh(g, new THREE.SphereGeometry(w * 0.6, 10, 8), lit("#ff8a3d"), 0, 0, -d * 0.42);
-      mesh(g, new THREE.ConeGeometry(w * 0.4, d * 1.5, 8), lit("#ffb36b", 0.45), 0, 0, -d * 1.2).rotation.x = -Math.PI / 2;
-      break;
-    }
-    case "bar": {
-      for (const side of [-1, 1]) {
-        const half = box(g, w / 2 - 0.15, h, d, lit(color, 0.85), (side * w) / 4, 0, 0);
-        half.name = side < 0 ? "left" : "right";
-      }
-      break;
-    }
-    case "glow": {
-      for (const x of [-w * 0.3, 0, w * 0.3]) mesh(g, new THREE.SphereGeometry(h * 0.2, 12, 10), lit(color), x, 0, 0);
-      mesh(g, new THREE.SphereGeometry(w * 0.55, 16, 12), lit(color, 0.18)).scale.set(1, 0.6, 0.6);
-      break;
-    }
     case "ship": hull(g, w, h, d, color); break;
     case "star": {
       // A body too bright to look at, in two halos of its own heat.
       mesh(g, new THREE.SphereGeometry(w * 0.5, 32, 24), lit(color));
       for (const [k, o] of [[0.62, 0.3], [0.85, 0.12]] as const) mesh(g, new THREE.SphereGeometry(w * k, 24, 16), lit("#ffd9a0", o));
-      break;
-    }
-    case "swarm": {
-      const body2 = mat(color, { emissive: new THREE.Color(color).multiplyScalar(0.35) });
-      for (let i = 0; i < 28; i++) {
-        const x = spread(i, 1) * w * 0.5, y = spread(i, 2) * h * 0.5, z = spread(i, 3) * d * 0.5;
-        mesh(g, new THREE.ConeGeometry(0.8, 2.6, 4), body2, x, y, z).rotation.x = Math.PI / 2;
-        mesh(g, new THREE.SphereGeometry(0.28, 6, 4), lit("#ffd9a8"), x, y, z - 1.5);
-      }
-      break;
-    }
-    case "fleet": {
-      for (let i = 0; i < 7; i++) {
-        const one = new THREE.Group();
-        hull(one, w * 0.14, h * 0.2, d * (i ? 0.2 : 0.34), color);
-        one.position.set(i ? spread(i, 1) * w * 0.5 : 0, i ? spread(i, 2) * h * 0.5 : 0, i ? spread(i, 3) * d * 0.4 : 0);
-        one.rotation.y = Math.PI;
-        g.add(one);
-      }
       break;
     }
   }
@@ -414,33 +377,8 @@ export class Stage {
         });
         break;
       }
-      case "torpedo": {
-        root.visible = fired("torpedo.fire") && !fired("drive.hit");
-        const next = c.where(anchor, Math.min(c.list.seconds, t + 0.1));
-        if (Math.hypot(next.x - at.x, next.y - at.y, next.z - at.z) > 0.01) root.lookAt(next.x, next.y, next.z);
-        break;
-      }
-      case "bar": {
-        const s = c.since("drive.hit", t), cracked = fired("drive.hit"), k = Math.min(1, s / 0.8);
-        root.traverse((o) => {
-          if (!(o instanceof THREE.Mesh) || (o.name !== "left" && o.name !== "right")) return;
-          const side = o.name === "left" ? -1 : 1, size = spec.placeholder.size[0]!;
-          o.position.set(side * (size / 4 + 1.6 * k), -0.9 * k * (side > 0 ? 1 : 0.3), 0);
-          o.rotation.z = side * -0.16 * k;
-          if (o.material instanceof THREE.MeshBasicMaterial) o.material.color.set(cracked ? "#ff5a3c" : spec.placeholder.color ?? "#7fd8ff");
-        });
-        break;
-      }
-      case "glow": root.visible = !fired("engine.die"); break;
-      // The Sovereign shows once it is out of hyperspace, and is gone once the Liberation has had its shot.
-      case "ship": if (id === "ship.sovereign") root.visible = after("sovereign.arrive") && !fired("sovereign.lost"); break;
-      case "swarm": root.visible = id === "wing.compact" ? after("carrier.launch", "swarm.launch", "strike.go") : true; break;
-      case "fleet": {
-        const s = c.since("jump.go", t);
-        root.scale.set(1, 1, 1 + s * s * 16);
-        root.visible = !(fired("jump.go") && s >= 0.9);
-        break;
-      }
+      // The Sovereign shows once it is out of hyperspace.
+      case "ship": if (id === "ship.sovereign") root.visible = after("sovereign.arrive"); break;
     }
   }
 }

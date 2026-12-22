@@ -3,20 +3,16 @@
   "about": "The Sovereign crosses the star's face with its shields burned off; the Liberation comes out of the glare and takes its shot.",
   "seconds": 14,
   "order": 10,
-  "cast": { "star": "pass.star", "sovereign": "pass.sovereign", "strike": "pass.strike", "where": "pass.where" },
-  "assets": { "prop.star": "pass.star", "ship.sovereign": "pass.sovereign", "wing.compact": "pass.strike" },
+  "cast": { "sovereign": "war.the-pass.sovereign", "strike": "war.the-pass.strike" },
+  "assets": { "set.war": "war.origin" },
   "takes": [
-    { "shot": "track", "seconds": 5, "subject": "sovereign", "offset": [ -30, 14, 70 ], "lag": 0.2, "look": 1, "lens": 42 },
-    { "shot": "still", "seconds": 4, "from": [ 90, 30, 240 ], "at": "where", "lens": 40 },
-    { "shot": "still", "seconds": 5, "from": [ 90, 30, 240 ], "at": "star", "lens": 34 }
+    { "shot": "dolly", "seconds": 5, "from": { "on": "sovereign", "offset": [ 190, 24, 330 ] }, "to": { "on": "sovereign", "offset": [ 120, 34, 360 ] }, "look": { "on": "sovereign", "offset": [ 20, 20, 0 ] }, "lens": 42 },
+    { "shot": "dolly", "seconds": 4, "from": { "on": "sovereign", "offset": [ -190, 90, 190 ] }, "to": { "on": "sovereign", "offset": [ -170, 84, 200 ] }, "look": { "on": "sovereign", "offset": [ 60, 10, -60 ] }, "lens": 48 },
+    { "shot": "dolly", "seconds": 5, "slow": 0.6, "from": { "on": "sovereign", "offset": [ 60, 60, 480 ] }, "to": { "on": "sovereign", "offset": [ 50, 66, 540 ] }, "look": { "on": "sovereign", "offset": [ 0, 10, 0 ] }, "lens": 42 }
   ],
   "events": [
-    { "at": 0, "cue": "pass.go" },
     { "at": 1.5, "line": { "who": "Sensors", "text": "The Sovereign's shields are gone. The star took them." }, "seconds": 2.8 },
-    { "at": 5.2, "cue": "strike.go" },
-    { "at": 5.4, "line": { "who": "Tactical", "text": "Contacts out of the glare!" }, "seconds": 2 },
-    { "at": 8.2, "cue": "sovereign.lost" },
-    { "at": 8.2, "look": "flash", "seconds": 0.5 },
+    { "at": 5.2, "line": { "who": "Tactical", "text": "Contacts out of the glare!" }, "seconds": 2 },
     { "at": 10, "line": { "who": "Commander", "text": "Log it. All of it. They will want to know whose fault it was." }, "seconds": 3.6 }
   ]
 }

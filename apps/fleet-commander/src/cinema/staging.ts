@@ -15,7 +15,7 @@ export interface Actor {
   /** Its drives, 0 (cold) to 1, and the second its power fails. */
   drive?: number; dark?: number;
   /** It breaks: the second, and where along it (-1 stern, 1 nose). `apart`: how hard the pieces are thrown. */
-  breaks?: { at: number; cuts: readonly number[]; apart?: number; /** Seconds of small blasts before it goes (0: no warning at all). */ lead?: number };
+  breaks?: { at: number; cuts: readonly number[]; apart?: number; /** Seconds of small blasts before it goes (0: no warning at all). */ lead?: number; /** Its magazines (the default), its back, or fire from end to end. */ how?: "magazine" | "spine" | "burn" };
   /** Hits it carries into the scene or takes in it, at fractions of its length, height and beam. */
   wounds?: readonly { at: number; where: Vec; size: number; quiet?: boolean }[];
 }

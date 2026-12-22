@@ -46,20 +46,20 @@ test("open the launch scene, scrub it, move a camera key and a light, save: the 
 
   // Move the first dolly's start key 3 m left: the camera moves with it.
   const key = edit.keys().find((k) => k.take === 0 && k.field === "from")!;
-  expect(key.at).toEqual([-11, 9.5, -39]);
-  expect(edit.moveKey(key, [-14, 9.5, -39])).toEqual([]);
+  expect(key.at).toEqual([118, -34, 52]);
+  expect(edit.moveKey(key, [115, -34, 52])).toEqual([]);
   cinema.reload();
   cinema.hold(0);
-  expect(said(cinema).camera?.from[0]).toBeCloseTo(-14, 1);
+  expect(said(cinema).camera?.from[0]).toBeCloseTo(115, 1);
 
-  // A light at the wing: it follows the wing out of the hangar.
-  const lamp = edit.addLamp("ours");
+  // A light at the wing: it follows the wing out from under the ship.
+  const lamp = edit.addLamp("wing");
   expect(lamp).toBe(0);
   expect(edit.set(["look", "lights", 0, "color"], "#7fd8ff")).toEqual([]);
   cinema.reload();
-  const z0 = said(cinema).lights![0]!.at[2]!;
+  const x0 = said(cinema).lights![0]!.at[0]!;
   cinema.hold(7);
-  expect(said(cinema).lights![0]!.at[2]!).toBeGreaterThan(z0 + 10);
+  expect(said(cinema).lights![0]!.at[0]!).toBeGreaterThan(x0 + 10);
 
   // An edit that breaks the scene is refused, and changes nothing.
   expect(edit.set(["takes", 0, "seconds"], 9)[0]).toContain("the takes add up to");
@@ -72,14 +72,14 @@ test("open the launch scene, scrub it, move a camera key and a light, save: the 
   const had = new Set(before.split("\n")), gone = new Set(after.split("\n"));
   // New lines: the moved key's take and the look block. Gone: the take as it was, and the events' "]" (a comma now).
   expect(after.split("\n").filter((l) => !had.has(l))).toEqual([
-    expect.stringContaining('"from": [ -14, 9.5, -39 ]'),
-    '  "look": { "lights": [ { "name": "lamp-1", "at": "ours", "color": "#7fd8ff", "intensity": 40 } ] }',
+    expect.stringContaining('"from": [ 115, -34, 52 ]'),
+    '  "look": { "lights": [ { "name": "lamp-1", "at": "wing", "color": "#7fd8ff", "intensity": 40 } ] }',
   ]);
-  expect(before.split("\n").filter((l) => !gone.has(l))).toEqual([expect.stringContaining('"from": [ -11, 9.5, -39 ]'), "  ]"]);
+  expect(before.split("\n").filter((l) => !gone.has(l))).toEqual([expect.stringContaining('"from": [ 118, -34, 52 ]'), "  ]"]);
 
   // Opened again, it is the scene as edited.
   const again = new Edit("fleet-commander", "launch-reveal", (await call("/api/scene?app=fleet-commander&id=launch-reveal")).body, STORY);
-  expect(again.keys()[0]!.at).toEqual([-14, 9.5, -39]);
+  expect(again.keys()[0]!.at).toEqual([115, -34, 52]);
   expect(again.dirty).toBe(false);
 });
 

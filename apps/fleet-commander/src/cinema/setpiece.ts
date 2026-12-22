@@ -6,6 +6,7 @@
 // and its distance is drawn in (`near`), or every shot would be of one ship and a dark sky.
 import type { ShipKind } from "../names.ts";
 import { HULL, alive, flagship, gunRange, type Ship, type World } from "../sim/world.ts";
+import { DEATHS } from "./bake.ts";
 import type { Vec } from "./fx.ts";
 import { CORE_GRADE, CORE_SKY } from "./films/core.ts";
 import type { Moment } from "./moments.ts";
@@ -94,7 +95,7 @@ export function setPiece(w: World, m: Moment): { staging: Staging; list: object 
     for (let i = 0; i < worn; i++) wounds.push({ at: -4 - i * 5, where: [(chance(o.id, 10 + i) - 0.5) * 1.5, 0.3, (chance(o.id, 20 + i) - 0.5) * 1.2], size: HALF[o.kind] * (0.09 + chance(o.id, 30 + i) * 0.07), quiet: true });
     const it: Actor = { id: id(o), kind: o.kind, at: o === s ? [0, 0, 0] : [x, y, z], vel: o === s ? [0, 0, 0] : drift(o), turn: [-o.a, 0, (chance(o.id, 5) - 0.5) * 0.12], drive: o.v > 0 ? 0.65 : 0.12, wounds };
     if (o !== s) return it;
-    if (m.kind === "lost") return { ...it, dark: go - 0.5, breaks: { at: go, cuts, apart: 1.25, lead: 2.4 } };
+    if (m.kind === "lost") return { ...it, dark: go - 0.5, breaks: { at: go, cuts, apart: 1.25, lead: 2.4, how: DEATHS[s.id % DEATHS.length]! } };
     const face = side[0] * -ahead[2] + side[2] * ahead[0] > 0 ? 1 : -1, big = half * 0.2;
     if (m.kind === "mine") wounds.push({ at: go, where: [0.62, 0, face * 0.4], size: big }, { at: go + 0.5, where: [0.3, 0.1, face * 0.5], size: big * 0.7 });
     if (m.kind === "charge") for (let i = 0; i < 3; i++) wounds.push({ at: go + i * 0.55, where: [0.35 - i * 0.4, 0.2, face * 0.45], size: big * (0.7 + i * 0.2) });

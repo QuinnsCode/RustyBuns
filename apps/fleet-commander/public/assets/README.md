@@ -2,7 +2,7 @@
 
 Drop a binary glTF here named after its asset id and the scenes use it in place of the placeholder:
 `cast.commander.glb`, `cast.admiral.glb`, `cast.director.glb`, `set.bridge.glb`, `set.hangar.glb`,
-`set.flagbridge.glb`, `prop.holotable.glb`, `ship.ours.glb`, `ship.enemy.glb`, `ship.carrier.glb`, and so on
+`set.flagbridge.glb`, `prop.holotable.glb`, `ship.sovereign.glb`, and so on
 (every id is in `src/story/assets.json`). Nothing else changes.
 
 A model is scaled to the placeholder's size (characters by height, the rest by their longest side), stands on its

@@ -8,7 +8,7 @@ import { Watch, type MomentKind } from "../src/cinema/moments.ts";
 import { setPiece } from "../src/cinema/setpiece.ts";
 import { autoCommander, brains } from "../src/sim/ai.ts";
 import { armada, quick } from "../src/sim/scenarios.ts";
-import { HULL, alive, flagship, hitShip, step, type World } from "../src/sim/world.ts";
+import { HULL, addWing, alive, flagship, hitShip, step, type World } from "../src/sim/world.ts";
 import { STORY } from "../src/story/anchors.ts";
 
 /** The shot list plays from end to end, its camera always somewhere real and never in the middle of a hull. */
@@ -81,7 +81,7 @@ test("sappers left alone blow a hole in an escort and don't sink it; a fighter w
   until(w, () => team.dead);
   expect([s.charged, s.dead]).toEqual([1, false]);
 
-  const b = sapped(), wing = b.w.wings.find((g) => g.side === "navy" && g.role === "interceptor" && alive(g).length)!, t = b.w.ships.find((o) => o.id === b.team.target)!;
+  const b = sapped(), wing = addWing(b.w, flagship(b.w)!, "interceptor", "Home guard", 6, b.w.t), t = b.w.ships.find((o) => o.id === b.team.target)!;
   wing.state = "out";
   for (let i = 0; i < 900 && !b.team.dead; i++) { for (const c of alive(wing)) { c.x = b.team.x + 40; c.z = b.team.z; } step(b.w, []); }
   expect([b.team.dead, t.charged ?? 0]).toEqual([true, 0]);

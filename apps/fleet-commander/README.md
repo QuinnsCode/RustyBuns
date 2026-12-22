@@ -3,6 +3,9 @@
 | `orders-shields` | a Lumidian capital ship's shields first fall |
 | `orders-hurt` | your flagship at half hull |
 | `orders-wing-lost` | your first wing wiped out |
+| `aftermath-won`, `aftermath-costly`, `aftermath-lost` | before that debrief: won clean, won with a ship of yours lost, or your flagship gone |
+| `last-stand` | your destroyer is the last of your big ships, against two or more |
+| `their-last` | one crippled ship of theirs is left and no more are coming |
 | `debrief-won`, `debrief-lost` | a battle (not a lesson) won or lost, over the debrief |
 
 **The bridge at its orders:** the `orders-*` and `debrief-*` scenes are the Commander on the bridge: an officer reads
