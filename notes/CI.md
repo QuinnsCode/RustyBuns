@@ -25,7 +25,7 @@ CI runs `bun run typecheck` repo-wide (`typecheck.yml`) and the tests of each ap
   `scripts/ci-apps.ts` is the knob; `bun scripts/test-times.ts` refreshes the times from CI's own logs). A red
   `test <app> 2/3` is one lane: `bun scripts/ci-apps.ts lanes <app>` prints each lane's planned minutes and `builder run` line.
 - A test file with no recorded time is weighed
-  by its size, which is far too light for a browser test: after adding slow files, run
+  as the app's average file, still too light for a browser journey: after adding slow files, run
   `bun scripts/test-times.ts <app>` once (it reads one green run's logs; no polling) and commit the JSON. A lane killed
   for time says `test <app> k/n (planned m min) Still running after 10 min` and stops none of its sibling lanes.
 - No root `bun test`, no whole-app suites, no repo-wide typecheck "to be safe". Push; CI does it.

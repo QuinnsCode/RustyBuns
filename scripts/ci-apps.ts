@@ -163,10 +163,17 @@ export function laneCommands(test: string, files: { name: string; ms: number }[]
 }
 
 // An app's test files and their weights. A file's weight is its recorded ms (<app dir>/test-times.json, written by
-// scripts/test-times.ts from CI's own logs), or its size when it has none, so a new file still lands somewhere sensible.
+// scripts/test-times.ts from CI's own logs). One with none weighs what the app's average recorded file does, or its size
+// if that is more (or nothing is recorded): by size alone a browser journey counted as ~0.3 s, so four new ones shared
+// one fm-daw lane, planned at 5 min and killed at 10 (#8317).
+export function weigh(files: { name: string; size: number }[], times: Record<string, number>): { name: string; ms: number }[] {
+  const known = files.flatMap((f) => times[f.name] ?? []);
+  const mean = known.reduce((t, ms) => t + ms, 0) / (known.length || 1);
+  return files.map((f) => ({ name: f.name, ms: times[f.name] ?? Math.round(Math.max(mean, f.size / 20)) }));
+}
 async function weighed(app: string, test: string, dir = appDir(app), timesFile = `${dir}/test-times.json`): Promise<{ name: string; ms: number }[]> {
   const times = check(rec(num(0, Infinity)), await Bun.file(timesFile).json().catch(() => null)) ?? {};
-  return testFiles(test, dir).map((name) => ({ name, ms: times[name] ?? Math.round(Bun.file(`${dir}/${name}`).size / 20) }));
+  return weigh(testFiles(test, dir).map((name) => ({ name, size: Bun.file(`${dir}/${name}`).size })), times);
 }
 
 // A wide PR (packages/ or the lockfile) plans ~70 jobs against the account's 20-job ceiling (notes/CI_STALL_2026-11-21.md),
