@@ -36,6 +36,9 @@ export async function parseHull(bytes: ArrayBuffer, loader = new GLTFLoader().se
   return { near, far };
 }
 
+/** A kind's hull once it is in, or null when there is none: shared, so clone it before changing it. */
+export const hullOf = (kind: ShipKind) => load(kind);
+
 const loads = new Map<ShipKind, Promise<Hull | null>>();
 function load(kind: ShipKind): Promise<Hull | null> {
   let p = loads.get(kind);

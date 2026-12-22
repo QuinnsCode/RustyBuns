@@ -1,0 +1,18 @@
+{
+  "id": "last-breath-4",
+  "about": "The Last Breath, chapter four: everything both sides have, and the Resolute lost with all hands.",
+  "seconds": 41,
+  "order": 63,
+  "cast": { "sovereign": "war.last-breath-4.sovereign", "resolute": "war.last-breath-4.resolute", "lantern": "war.last-breath-4.lantern", "harrow": "war.last-breath-4.harrow", "chance": "war.last-breath-4.chance", "mauls": "war.last-breath-4.mauls", "hornets": "war.last-breath-4.hornets" },
+  "assets": { "set.war": "war.origin" },
+  "takes": [
+    { "shot": "dolly", "seconds": 6, "from": [ -800, 60, 250 ], "to": [ -690, 42, 215 ], "look": [ -200, 0, 0 ], "lens": 38 },
+    { "shot": "dolly", "seconds": 5, "from": { "on": "resolute", "offset": [ -62, 26, 34 ] }, "to": { "on": "resolute", "offset": [ -50, 24, 30 ] }, "look": [ 40, 34, -70 ], "lens": 46 },
+    { "shot": "track", "seconds": 5, "subject": "mauls", "offset": [ -46, 9, 26 ], "lag": 0.1, "lens": 52 },
+    { "shot": "dolly", "seconds": 5, "from": { "on": "chance", "offset": [ -96, 16, 76 ] }, "to": { "on": "chance", "offset": [ -84, 14, 70 ] }, "look": "chance", "lens": 44, "slow": 0.6 },
+    { "shot": "dolly", "seconds": 7, "from": { "on": "resolute", "offset": [ 150, 34, 130 ] }, "to": { "on": "resolute", "offset": [ 130, 40, 120 ] }, "look": "resolute", "lens": 40 },
+    { "shot": "dolly", "seconds": 7, "from": { "on": "resolute", "offset": [ -30, 60, 190 ] }, "to": { "on": "resolute", "offset": [ 10, 70, 210 ] }, "look": "resolute", "lens": 46, "slow": 0.5 },
+    { "shot": "dolly", "seconds": 6, "from": { "on": "harrow", "offset": [ -120, -14, 60 ] }, "to": { "on": "harrow", "offset": [ -110, -10, 50 ] }, "look": "harrow", "lens": 46 }
+  ],
+  "events": []
+}

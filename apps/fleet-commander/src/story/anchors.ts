@@ -7,6 +7,8 @@ import type { Place, SceneStage } from "@rustybuns/util/lab/shotlist";
 import { smoothstep } from "@rustybuns/util";
 import ASSETS from "./assets.json";
 import { faults, wardrobe } from "./wardrobe.ts";
+import { FILMS } from "../cinema/films/index.ts";
+import { along, poseOf } from "../cinema/staging.ts";
 
 const at = (x: number, y: number, z: number) => ({ x, y, z });
 /** From `a` to `b` over `seconds` of the world, once `cue` fires. */
@@ -19,6 +21,7 @@ const move = (cue: string, seconds: number, a: [number, number, number], b: [num
 export const TORPEDO_FLIGHT = 2;
 
 export const ANCHORS: { [name: string]: Place } = {
+  "war.origin": at(0, 0, 0),
   // The bridge: the door at +z, the holo table and the Commander behind it at -z.
   "bridge.floor": at(0, 0, 0),
   "bridge.door": at(0, 1.7, 11),
@@ -104,8 +107,17 @@ export const ANCHORS: { [name: string]: Place } = {
 
 export const CUES = ["hands.move", "hail.open", "hangar.open", "launch.go", "carrier.launch", "ghost.replay", "torpedo.fire", "drive.hit", "engine.die", "swarm.launch", "jump.go", "walk.go", "sovereign.arrive", "pass.go", "strike.go", "sovereign.lost"] as const;
 
+/** `war.<film>.<actor or flight>`: where a staged film's ship or wing is (src/cinema/films). */
+function filmed(name: string): Place | undefined {
+  const [, film = "", who] = /^war\.([a-z0-9-]+)\.([a-z0-9-]+)$/.exec(name) ?? [], s = FILMS[film];
+  const actor = s?.actors.find((a) => a.id === who), flight = s?.flights?.find((f) => f.id === who);
+  if (actor) return (t) => { const p = poseOf(actor, t); return at(p.x, p.y, p.z); };
+  if (flight) return (t) => at(...along(flight.path, t));
+  return undefined;
+}
+
 export const STORY: SceneStage = {
-  resolve: (name) => (Object.hasOwn(ANCHORS, name) ? ANCHORS[name] : undefined),
+  resolve: (name) => (Object.hasOwn(ANCHORS, name) ? ANCHORS[name] : filmed(name)),
   assets: Object.keys(ASSETS),
   cues: CUES,
   faults: () => faults(wardrobe),

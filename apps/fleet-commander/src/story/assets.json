@@ -43,5 +43,6 @@
   "wing.compact": {"glb":"assets/wing.compact.glb","placeholder":{"shape":"swarm","size":[14,5,24],"color":"#ffad66"},"origin":"center"},
   "fleet.compact": {"glb":"assets/fleet.compact.glb","placeholder":{"shape":"fleet","size":[90,30,90],"color":"#9a6844"},"origin":"center"},
   "ship.sovereign": {"glb":"assets/ship.sovereign.glb","placeholder":{"shape":"ship","size":[40,18,130],"color":"#dfe7ef"},"origin":"center"},
-  "prop.star": {"glb":"assets/prop.star.glb","placeholder":{"shape":"star","size":[150,150,150],"color":"#ffb347"},"origin":"center"}
+  "prop.star": {"glb":"assets/prop.star.glb","placeholder":{"shape":"star","size":[150,150,150],"color":"#ffb347"},"origin":"center"},
+  "set.war": {"glb":"assets/set.war.glb","placeholder":{"shape":"war","size":[1,1,1]}}
 }

@@ -10,8 +10,10 @@ import type { SceneShot } from "@rustybuns/util/director";
 import { arr, num, obj, oneOf, opt, rec, str } from "@rustybuns/util/guard";
 import ASSETS from "./assets.json";
 import { dressOf, personOf, wardrobe, type Slots, type Wardrobe } from "./wardrobe.ts";
+import { FILMS } from "../cinema/films/index.ts";
+import { WarStage } from "../cinema/stage.ts";
 
-const SHAPES = ["bridge", "flagbridge", "hangar", "box", "figure", "table", "hands", "ring", "ghostlines", "torpedo", "bar", "glow", "ship", "swarm", "fleet", "star"] as const;
+const SHAPES = ["bridge", "flagbridge", "hangar", "box", "figure", "table", "hands", "ring", "ghostlines", "torpedo", "bar", "glow", "ship", "swarm", "fleet", "star", "war"] as const;
 const Asset = obj({
   glb: str(200),
   placeholder: obj({ shape: oneOf(SHAPES), size: arr(num(0.01, 1000), 3, { min: 3 }), color: opt(str(7, { re: /^#[0-9a-f]{6}$/i })) }),
@@ -247,7 +249,13 @@ export const DEFAULT_LOOK = {
   ambient: { sky: "#b8d4ff", ground: "#1a1410", intensity: 1.3 },
 } as const satisfies SceneLook;
 
+/** The battle staged for a scene that asks for the war stage (`set.war`). */
+const filmOf = (c: Compiled) => (c.list.assets?.["set.war"] ? FILMS[c.list.id] : undefined);
+
 export class Stage {
+  private filmStage: WarStage | null = null;
+  /** The war stage (src/cinema), on this canvas: built the first time a film or a set piece needs it. */
+  get war(): WarStage { return (this.filmStage ??= new WarStage(this.renderer)); }
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
   private camera = new THREE.PerspectiveCamera(45, 16 / 9, 0.1, 9000);
@@ -304,6 +312,8 @@ export class Stage {
   /** Every asset `c` lists, built, with its GLB loaded where there is one. */
   async load(c: Compiled, slots: Slots = {}): Promise<void> {
     this.slots = slots;
+    const film = filmOf(c);
+    if (film) return this.war.load(c.list.id, film);
     await Promise.all(Object.keys(c.list.assets ?? {}).map((id) => this.piece(id)?.ready));
   }
   /** What each of `c`'s assets is drawn from. */
@@ -313,6 +323,7 @@ export class Stage {
 
   draw(c: Compiled, t: number, shot: SceneShot | null): void {
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
+    if (filmOf(c)) return this.war.play(c.world(t), shot, w, h);
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / Math.max(1, h);
     this.light(c, t);
