@@ -20,7 +20,7 @@ import { FROM_LABEL } from "./tags.ts";
 import { FAST_TIMES, holdBend, tapShift, type Prefs } from "./prefs.ts";
 import { cuePlay } from "./cue-play.ts";
 import { mountSurface, type LayoutKeeper } from "./surface-face.ts";
-import type { SignalId } from "./surface.ts";
+import { DECK_PHONE, type SignalId } from "./surface.ts";
 
 type Deck = Decks["decks"][number];
 
@@ -371,7 +371,7 @@ export function playerFace(h: PlayerHost) {
     ...hots.map((b, i): [SignalId, HTMLElement] => [`hot-cue-${i + 1}` as SignalId, b]),
     ["cue", cue], ["play", play], ["jump-back", back], ["jump-forward", fwd],
   ];
-  const surface = mountSurface({ box, what: `deck ${letter}'s controls (both decks share it)`, keeper: h.layout, controls: new Map(placed.map(([id, node]) => [id, node])) });
+  const surface = mountSurface({ box, what: `deck ${letter}'s controls (both decks share it)`, keeper: h.layout, phone: DECK_PHONE, controls: new Map(placed.map(([id, node]) => [id, node])) });
   /** Each signal on this deck and the element a hand (or MIDI) drives for it. */
   const signals = placed.map(([signal, node, drives]) => ({ signal, side, el: drives ?? node }));
   box.append(surface.bar, surface.stage, video);

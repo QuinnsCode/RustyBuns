@@ -23,6 +23,7 @@ import { DECK_CHANNEL } from "./mixer.ts";
 import { mountMixer } from "./mixer-panel.ts";
 import { DeckIo, LINE_CHANNELS, type Device } from "./io.ts";
 import { saveTake, SetRecorder, stamp, type OnAir, type Take } from "./record.ts";
+import { shareLink } from "../share-link.ts";
 import { canGoLive, LiveSet, type LiveState } from "./live.ts";
 import { waitlistCard } from "./waitlist.ts";
 import { DEMOS, demoTrack } from "./demo.ts";
@@ -30,7 +31,7 @@ import { bars, coastTau, flickSpeed, FLICK_WINDOW_MS, overTone, peakLevels, TURN
 import { ACTION_LABEL, ACTIONS, actionOf, bindKey, deckAction, DEFAULT_PREFS, FAST_TIMES, keyName, keysOf, loadPrefs, NUDGE_MS, savePrefs, TONE_LUT, TONE_STEPS, type Action, type Prefs } from "./prefs.ts";
 import { Jog, playerFace } from "./player-panel.ts";
 import { mountMidi, type MidiPanel } from "./midi.ts";
-import { keepLayout, type LayoutKeeper } from "./surface-face.ts";
+import { PHONE, keepLayout, type LayoutKeeper } from "./surface-face.ts";
 import { DECK, type SignalId } from "./surface.ts";
 import { MIXER, type MixerSignalId } from "./mixer-surface.ts";
 import { button, el, svg } from "./dom.ts";
@@ -310,7 +311,7 @@ export function mountDecks(o: { ctx: AudioContext; parent?: HTMLElement; onToggl
   }
   liveB.addEventListener("click", () => { liveBox.hidden = !liveBox.hidden; liveB.classList.toggle("open", !liveBox.hidden); drawLive(); });
   liveGo.addEventListener("click", () => void goLive(!live.on));
-  liveCopy.addEventListener("click", () => void navigator.clipboard?.writeText(live.link).then(() => flash("Link copied"), () => liveLink.select()));
+  liveCopy.addEventListener("click", () => void shareLink(live.link, liveName.value).then((did) => { if (did === "copied") flash("Link copied"); else if (!did) liveLink.select(); }));
   const linkRow = el("div", { class: "dj-prefs-row" });
   linkRow.append(liveLink, liveCopy);
   const goRow = el("div", { class: "dj-prefs-row" });
@@ -473,7 +474,7 @@ export function mountDecks(o: { ctx: AudioContext; parent?: HTMLElement; onToggl
     return b;
   });
   const row = el("div", { class: "dj-row" });
-  row.addEventListener("scroll", () => { const i = Math.round(row.scrollLeft / Math.max(1, row.clientWidth)); tabBs.forEach((b, j) => b.classList.toggle("on", j === i)); }, { passive: true });
+  row.addEventListener("scroll", () => { const pane = row.scrollWidth / 3, first = Math.round(row.scrollLeft / Math.max(1, pane)), seen = Math.round(row.clientWidth / Math.max(1, pane)); tabBs.forEach((b, j) => b.classList.toggle("on", j >= first && j < first + seen)); }, { passive: true });
   const lib = el("div", { class: "dj-lib", role: "dialog", "aria-label": "The library" });
   lib.hidden = true;
   libB.addEventListener("click", () => { lib.hidden = !lib.hidden; libB.classList.toggle("on", !lib.hidden); });
@@ -489,6 +490,12 @@ export function mountDecks(o: { ctx: AudioContext; parent?: HTMLElement; onToggl
   ask.append(askWords, askLeave, askStay);
   foot.append(leaveB, ask);
   root.append(head, lib, zoomBox, tabs, row, note, foot);
+  // on a phone each of these is a sheet over the decks: one at a time, and a press beside it puts it away
+  const sheets = [[libB, lib], [liveB, liveBox], [ioB, ioBox], [prefsB, prefsBox], [peopleB, people]] as const, phone = matchMedia(PHONE);
+  root.addEventListener("pointerdown", (e) => {
+    if (!phone.matches || !(e.target instanceof Node)) return;
+    for (const [b, sheet] of sheets) if (!sheet.hidden && !sheet.contains(e.target) && !b.contains(e.target)) b.click();
+  }, true);
   (o.parent ?? document.body).append(root);
 
   // ---- the mixer (mixer-panel.ts): a deck someone else plays dims its channel

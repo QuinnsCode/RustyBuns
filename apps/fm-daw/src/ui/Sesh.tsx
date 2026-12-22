@@ -3,7 +3,9 @@
 // track comes from the room (src/presence.ts); the chat's names and lines from src/chat.ts.
 import { useState } from "react";
 import { nameOf, LINE_MAX, type ChatView } from "../chat.ts";
+import { shareLink } from "../share-link.ts";
 import { hue } from "./Chat.tsx";
+import { seshLink } from "./net.ts";
 
 /** A person's avatar letters: their name's first two, or their tag's. */
 const initials = (name: string) => (name.replace(/[^\p{L}\p{N}]/gu, "").slice(0, 2) || "?").toUpperCase();
@@ -23,8 +25,7 @@ export function SeshStrip(props: {
   const people = Object.keys(on).sort((a, b) => Number(b === you) - Number(a === you));
   const last = [...chat.lines].reverse().find((l) => !l.deleted);
   function invite() {
-    const link = location.origin + location.pathname;
-    void navigator.clipboard?.writeText(link).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); }, () => setCopied(false));
+    void shareLink(seshLink(), "Play along in QDAW").then((did) => { if (did === "copied") { setCopied(true); setTimeout(() => setCopied(false), 2000); } });
   }
   function send(e: React.FormEvent) {
     e.preventDefault();
@@ -63,6 +64,25 @@ export function SeshStrip(props: {
           placeholder={!props.online ? "Offline" : props.quiet ? "Listen only" : "Say something…"} disabled={!props.online || props.quiet} />
       </form>
     </section>
+  );
+}
+
+/** Invite on a phone, where the strip has no room: in the top bar, it opens the phone's share sheet. */
+export function InviteButton({ locked }: { locked: boolean }) {
+  const [said, setSaid] = useState("");
+  const invite = () => void shareLink(seshLink(), "Play along in QDAW").then((did) => {
+    if (did === "shared") return;
+    setSaid(did ? "Link copied" : seshLink());
+    setTimeout(() => setSaid(""), did ? 2000 : 12_000);
+  });
+  return (
+    <>
+      <button className="phone-invite" onClick={invite} aria-label="Invite: share the sesh's link" title={locked ? "Share the sesh's link: they'll need the code too" : "Share the sesh's link"}>
+        {/* lucide (ISC): user-plus */}
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M19 8v6" /><path d="M22 11h-6" /></svg>
+      </button>
+      {said && <p className="phone-said" role="status">{said}</p>}
+    </>
   );
 }
 

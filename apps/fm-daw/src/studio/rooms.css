@@ -27,7 +27,7 @@ html, body { height: 100%; overflow: hidden; }
 .tool.wide { width: auto; padding: 0 12px; display: inline-flex; gap: 8px; align-items: center; font-weight: 600; }
 .float .tool.held { border-color: var(--hot); color: var(--hot-text); }
 .tool.held svg:last-child { opacity: 0.7; }
-@media (max-width: 720px) { .top { right: 64px; } #panels .tool.wide span, .tool.wide.held span { display: none; } #panels .tool.wide { width: 44px; padding: 0; justify-content: center; } }
+@media (max-width: 720px) { .top { right: var(--qs-inset, 12px); } #panels .tool.wide span, .tool.wide.held span { display: none; } #panels .tool.wide { width: 44px; padding: 0; justify-content: center; } }
 
 /* the modals: the panels' full-page sheet, and Add piece's frame (its shop is piece-shop.css) */
 dialog { background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 16px; padding: 0; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5); }
@@ -57,7 +57,8 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.55); }
 }
 .qs-name #room-pick { display: flex; align-items: center; gap: 6px; font: 400 13px var(--qs-body), system-ui, sans-serif; color: var(--qs-soft); white-space: nowrap; min-width: 0; }
 .qs-name #room-pick select { height: 36px; max-width: 220px; }
-@media (max-width: 720px) { .qs-name #room-pick select { max-width: 46vw; } }
+/* a phone: the pick alone, its words left to a screen reader, so the page's name shows whole */
+@media (max-width: 720px) { .qs-name #room-pick { font-size: 0; gap: 0; } .qs-name #room-pick select { max-width: 24vw; } }
 h1 { margin: 0; font: 600 30px/1 var(--q-thick); letter-spacing: 0.02em; }
 h2 { margin: 14px 0 6px; font: 600 18px/1 var(--q-thin); letter-spacing: 0.03em; color: var(--dim); text-transform: uppercase; }
 #about { flex-basis: 100%; margin: 4px 0 0; color: var(--dim); max-width: 72ch; }

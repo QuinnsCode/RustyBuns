@@ -146,6 +146,23 @@ export const DECK = surface({
   ],
 });
 
+/**
+ * The deck on a phone: the owner's arrangement (the overview over the platter, the hot cues at its left, the tempo at its
+ * right, CUE and PLAY in the platter's lower corner), the platter as wide as they leave it, each button big enough for a finger.
+ */
+export const DECK_PHONE: Layout<SignalId> = DECK.layoutOf(([
+  ["deck-letter", 8, 0, 28, 28], ["track-name", 42, 2, 212, 24], ["bpm-key", 262, 6, 80, 16], ["times", 352, 6, 116, 16],
+  ["overview", 0, 32, 476, 42],
+  ["hot-cue-1", 0, 80, 56, 56], ["hot-cue-2", 0, 144, 56, 56], ["hot-cue-3", 0, 208, 56, 56], ["hot-cue-4", 0, 272, 56, 56],
+  ["platter", 68, 76, 340, 340], ["tempo", 418, 80, 56, 270], ["tempo-percent", 412, 354, 64, 16],
+  ["cue", 0, 380, 76, 76], ["play", 86, 386, 76, 76],
+  ["sync", 172, 418, 56, 48], ["jump-back", 234, 418, 56, 48], ["jump-forward", 296, 418, 56, 48], ["upload", 358, 418, 56, 48], ["master-tempo", 420, 418, 56, 48],
+  ["loop-half", 0, 470, 50, 48], ["loop-1", 53, 470, 50, 48], ["loop-2", 106, 470, 50, 48], ["loop-4", 159, 470, 50, 48], ["loop-8", 212, 470, 50, 48], ["loop-16", 265, 470, 50, 48],
+  ["loop-in", 320, 470, 50, 48], ["loop-out", 373, 470, 50, 48], ["reloop", 426, 470, 50, 48],
+  ["jog-mode", 0, 523, 48, 50], ["search-back", 51, 523, 48, 50], ["nudge-back", 102, 523, 48, 50], ["nudge-forward", 153, 523, 48, 50], ["search-forward", 204, 523, 48, 50],
+  ["tempo-range", 256, 523, 68, 50], ["weight", 328, 520, 48, 54], ["start", 379, 520, 48, 54], ["brake", 428, 520, 48, 54],
+] as const).map(([signal, x, y, w, h]) => ({ signal, x, y, w, h })));
+
 export type SignalId = (typeof SIGNALS)[number][0];
 export type DeckLayout = Layout<SignalId>;
 export const { ids: SIGNAL_IDS, w: DECK_W, h: DECK_H, Layout: DeckLayout, max: DECK_LAYOUT_MAX, defaults: DEFAULT_DECK_LAYOUT, kind: signalKind, name: signalName, layoutOf: deckLayoutOf } = DECK;

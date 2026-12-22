@@ -1,4 +1,5 @@
-// QDAW's "In the sesh" strip (#7276, #7272), in headless Chrome over CDP: two people, each in their own browser, open
+// Two phones share a sesh (an iPhone XR's Safari, 414 × 719): Invite hands the phone's share sheet this sesh's own link, and
+// a friend who opens it is in the same sesh. Before that, QDAW's "In the sesh" strip (#7276, #7272), in headless Chrome over CDP: two people, each in their own browser, open
 // one sesh through the real World (world-kit.ts, behind a socket here: plain vite has none). Both are listed, the
 // track one picks shows their dot on the other's track list, and a line said in the strip reaches the other's strip.
 import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
@@ -72,4 +73,35 @@ test.skipIf(!hasChrome)("two people in one sesh: both listed, one's track shows 
     await bo.close();
     await until(amy, "document.querySelectorAll('.sesh-people li').length === 1", "Bo gone from Amy's", 30_000);
   } finally { await amy.close(); }
+});
+
+test.skipIf(!hasChrome)("two phones: Invite shares the sesh's link, and the friend who opens it is in the same sesh", async () => {
+  const size = { w: 414, h: 719 };
+  const amy = await openTab(chrome.cdp, size, true, true), bo = await openTab(chrome.cdp, size, true, true);
+  type Tab = typeof amy;
+  const open = async (tab: Tab, url: string) => {
+    await tab.call("Page.addScriptToEvaluateOnNewDocument", { source: `{ const W = WebSocket; window.WebSocket = class extends W { constructor(u, p) { const url = new URL(u); if (url.pathname === "/ws") url.host = "127.0.0.1:${bridge.port}"; super(url, p); } }; navigator.share = async (d) => { window.shared = d.url; }; }` });
+    await load(chrome.cdp, tab, url, 0);
+    await until(tab, "!!document.querySelector('.phone-invite')", "Invite in the top bar", 60_000);
+  };
+  const tap = async (tab: Tab, sel: string) => {
+    const at = await tab.eval<{ x: number; y: number }>(`(() => { const r = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+    await tab.call("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [at] });
+    await tab.call("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  };
+  try {
+    await open(amy, `${vite.url}desk?room=sesh-strip`);
+    await tap(amy, ".gate-card .play.big"); // a real touch: the sound waits for one
+    await until(amy, "!document.querySelector('.gate')", "Amy past Start", 30_000);
+    await tap(amy, ".phone-invite");
+    await until(amy, "!!window.shared", "the share sheet", 10_000);
+    const link = await amy.eval<string>("window.shared");
+    expect(link).toBe(`${vite.url}desk?room=sesh-strip`);
+    await open(bo, link);
+    // the friend's own dot joins hers on her first track
+    await until(amy, "document.querySelectorAll('.track-name[data-track=\"0\"] .track-who').length === 2", "Bo on Amy's first track", 30_000);
+    // the chat starts closed (it would cover the grid), and nothing hangs off the side
+    expect(await amy.eval<boolean>("!document.querySelector('aside.chat') && !!document.querySelector('.chat-tab')")).toBe(true);
+    expect(await amy.eval<number>("document.documentElement.scrollWidth")).toBe(414);
+  } finally { await amy.close(); await bo.close(); }
 });

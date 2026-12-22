@@ -44,6 +44,16 @@
 #dj .mx .mx-rb { width: 32px; height: 32px; min-height: 0; min-width: 0; padding: 0; border-radius: 50%; border: 2px solid #0b0b0c; background: radial-gradient(circle at 50% 35%, #36383d, #18191c 70%); box-shadow: 0 0 0 2px #2c2e32, 0 2px 4px rgba(0, 0, 0, 0.6); color: #e8eaec; font-size: 10px; }
 #dj .mx .mx-rb.on { background: radial-gradient(circle at 50% 35%, #3a3c41, #18191c 70%); border-color: #18191c; color: #fff; box-shadow: 0 0 0 2px var(--acc), 0 0 12px 2px var(--acc-glow), 0 2px 4px rgba(0, 0, 0, 0.6); }
 #dj .mx .mx-rb:hover:not(.on) { box-shadow: 0 0 0 2px #6b4a35, 0 2px 4px rgba(0, 0, 0, 0.6); }
+/* on a phone (MIXER_PHONE) each control fills its slot, and its print grows with it */
+#dj .mx.phone-face :is(.mx-rb, .mx-follow, .mx-beats, .mx-tap, .mx-shape) { width: 100%; height: 100%; font-size: 16px; }
+#dj .mx.phone-face .mx-follow { font-size: 13px; }
+.mx.phone-face .mx-knob { --d: min(100cqw, 100cqh - 20px); }
+.mx.phone-face [data-signal*="-send"] > .mx-knob { --d: min(100cqw, 100cqh); }
+.mx.phone-face .mx-knob span, .mx.phone-face [data-signal^="ch"] > .mx-m span { font-size: 12px; }
+#dj .mx.phone-face .mx-flip { padding-top: 14px; grid-template-columns: repeat(3, 1fr); }
+#dj .mx.phone-face .mx-flip button { height: 30px; font-size: 14px; }
+.mx.phone-face .mx-fader::-webkit-slider-thumb { width: 44px; height: 28px; }
+.mx.phone-face .mx-num { font-size: 20px; }
 /* a flip switch: a lever in a dark slot over its three positions, each position's print a button */
 .mx-flip { position: relative; cursor: pointer; touch-action: none; display: grid; grid-template-columns: repeat(3, auto); justify-content: center; column-gap: 1px; padding-top: 11px; }
 #dj .mx .mx-flip button { min-height: 0; min-width: 0; height: 12px; padding: 0 2px; border: 0; border-radius: 2px; background: none; box-shadow: none; color: var(--print); font-size: 9px; letter-spacing: 0.04em; }

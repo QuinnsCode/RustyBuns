@@ -21,6 +21,10 @@ const id = setFromPath(location.pathname);
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
 const nameEl = $("#name"), statusEl = $("#status"), list = $<HTMLOListElement>("#cues"), playB = $<HTMLButtonElement>("#play");
 const audio = new Audio();
+// an iPhone has no MediaSource, only the managed one (iOS 17.1 on), which plays once AirPlay is off for the element
+const Source = window.ManagedMediaSource ?? window.MediaSource;
+const canHear = !!Source?.isTypeSupported(LIVE_TYPE);
+audio.disableRemotePlayback = true;
 
 let name = "", live = false, over = false, ears = 0, bytes = 0, wanted = false;
 /** The set turned this page away (full: its listener cap), or a free limit ended it. */
@@ -35,8 +39,9 @@ let level: AnalyserNode | null = null, actx: AudioContext | null = null;
 function draw() {
   nameEl.textContent = name || "QDJs set";
   document.title = `${name || "QDJs set"}: listen live`;
-  statusEl.textContent = !id ? "This isn't a listen link." : full !== null ? "This set is full." : over ? (endedByLimit ? "The set is over: it reached a free set's limit." : "The set is over.") : !live ? "Not live right now: this page plays as soon as the DJ goes live." : `Live${ears ? `: ${ears} listening` : ""}`;
+  statusEl.textContent = !id ? "This isn't a listen link." : !canHear ? "This browser can't play the set. On an iPhone, update iOS, or open the link on a computer." : full !== null ? "This set is full." : over ? (endedByLimit ? "The set is over: it reached a free set's limit." : "The set is over.") : !live ? "Not live right now: this page plays as soon as the DJ goes live." : `Live${ears ? `: ${ears} listening` : ""}`;
   statusEl.classList.toggle("live", live && !over);
+  playB.disabled = !canHear;
   playB.textContent = wanted ? "Stop" : "Play";
   playB.setAttribute("aria-pressed", String(wanted));
   if (full !== cardFor) { cardFor = full; limitEl.replaceChildren(...(full !== null ? [waitlistCard("ears", full, id ?? "")] : [])); }
@@ -51,7 +56,7 @@ function draw() {
 /** A fresh player: the next bytes the set sends start it (a header and a cluster). */
 function newPlayer() {
   queue.length = 0; bytes = 0; sb = null;
-  ms = new MediaSource();
+  ms = new Source();
   const m = ms;
   audio.src = URL.createObjectURL(m);
   m.addEventListener("sourceopen", () => {
@@ -112,6 +117,7 @@ function connect() {
 }
 
 function play(on: boolean) {
+  if (!canHear) return;
   wanted = on;
   if (on) {
     if (!level) {
@@ -139,7 +145,7 @@ function loud(): number {
   return Math.sqrt(d.reduce((s, x) => s + x * x, 0) / d.length);
 }
 
-declare global { interface Window { qlisten: typeof harness } }
+declare global { interface Window { qlisten: typeof harness; ManagedMediaSource?: typeof MediaSource } }
 const harness = {
   play: (on = true) => play(on),
   /** The set as this page has it: its name, live or over, the track list, listeners, and the player's state. */
