@@ -392,8 +392,8 @@ with it. A story scene asks for it by listing the asset `set.war`; its staging i
 `war.<scene>.<actor>` is an anchor for the camera.
 
 **The battle's own set pieces.** When something big happens in a battle the same stage films it, for 6 to 8 seconds,
-with your ships: a capital ship lost (theirs or yours), a hull on a mine, sappers' charges going off, a big ship cut to
-a third of its hull. `moments.ts` watches for one after each tick and rests between them, and `setpiece.ts` turns the
+with your ships: a capital ship lost (theirs or yours), a hull on a mine, sappers' charges going off, a torpedo
+run that goes home (five hits in three seconds, filmed from among the bombers), a big ship cut to a third of its hull. `moments.ts` watches for one after each tick and rests between them, and `setpiece.ts` turns the
 battle as it stands into a staging and a shot list. Headings, wounds, wings and who is shooting are the battle's;
 distances are drawn in, as a long lens does. The battle waits, any key cuts it **and still does its own work**, and Cmd+K
 "Battle set pieces: on or off" is the setting. They are off in lessons, and off under automation unless `?moments=on`.

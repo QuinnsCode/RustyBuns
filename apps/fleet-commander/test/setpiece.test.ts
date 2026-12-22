@@ -58,6 +58,14 @@ test("a mine, sappers' charges and a ship cut to a third are moments; one that j
   expect(watch.see(w)?.kind).toBe("charge");
   fl.hull = fl.hullMax * 0.3;
   expect(watch.see(w)?.kind).toBe("crippled");
+  // Four torpedoes in a row are a bad day; the fifth is a film.
+  for (let i = 0; i < 4; i++) hitShip(w, theirs, 1, theirs.x + 9, theirs.z, 0, "navy", "torps");
+  expect(watch.see(w)).toBeNull();
+  w.t += 1;
+  hitShip(w, theirs, 1, theirs.x + 9, theirs.z, 0, "navy", "torps");
+  const run = watch.see(w)!;
+  expect(run).toEqual({ kind: "strike", ship: theirs.id });
+  plays(setPiece(w, run)!);
   theirs.dead = true;
   theirs.core!.jumped = true;
   expect(watch.see(w)).toBeNull();

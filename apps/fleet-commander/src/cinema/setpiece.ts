@@ -48,6 +48,12 @@ function talk(m: Moment, s: Ship, w: World): Say[] {
     ]);
   }
   if (m.kind === "mine") return ours ? [[0.5, "Sensors", "That's not debris. Mines. Mines, dead ahead!"], [3.2, "Damage control", `The ${n} is open to space, decks four to nine.`]] : [[3, "Tactical", `The ${n} just found a mine. One of ours, I hope.`]];
+  if (m.kind === "strike") return ours
+    ? [[0.3, "Sensors", "Torpedoes, close! All hands, brace!"], [3.6, "Damage control", `${flag ? "We're" : `The ${n} is`} holed on five decks. Still flying. I don't know how.`]]
+    : pick<Say[]>([
+      [[0.2, "Maul lead", "Fish away. Break, break, break!"], [3.6, "Tactical", `Hits. All of them. Look at the ${n}.`]],
+      [[0.2, "Maul lead", "Hold it. Hold it. Now! Get out from under!"], [3.8, "Flight", `That's how you knock on the ${n}'s door.`]],
+    ]);
   if (m.kind === "charge") return [[0.6, "Damage control", `There's somebody on our hull. The ${n}, there's somebody on our hull!`], [4, "Captain Marrow", "Sappers. They walked it over by hand."]];
   return ours ? [[0.8, flag ? "Helm" : n, flag ? "She's answering slow, Commander." : `This is the ${n}. We're still here. Mostly.`], [3.6, "Damage control", "Fires on six decks. We're sealing them with people inside."]] : [[3, "Tactical", `The ${n} is burning. She's still shooting.`]];
 }
@@ -59,7 +65,7 @@ export function setPiece(w: World, m: Moment): { staging: Staging; list: object 
   const half = HALF[s.kind], long = half * 2, seed = s.id * 7 + Math.floor(w.t);
   const seconds = m.kind === "lost" ? 8 : 6;
   /** The world's second it happens at. */
-  const go = m.kind === "lost" ? 2.6 : m.kind === "crippled" ? 1.4 : 1.7;
+  const go = m.kind === "lost" ? 2.6 : m.kind === "crippled" ? 1.4 : m.kind === "strike" ? 2 : 1.7;
 
   // ---- who is there
   const others = w.ships.filter((o) => !o.dead && o !== s && !o.docked).map((o) => ({ o, d: Math.hypot(o.x - s.x, o.z - s.z) })).sort((a, b) => a.d - b.d);
@@ -71,7 +77,7 @@ export function setPiece(w: World, m: Moment): { staging: Staging; list: object 
   if (side[0] * Math.cos(to) + side[2] * Math.sin(to) > 0) side = [-side[0], 0, -side[2]];
   /** A place by the ship: along its nose, up, and out on the camera's side, in half lengths. */
   const by = (along: number, up: number, out: number): Vec => [ahead[0] * along * half + side[0] * out * half, up * half, ahead[2] * along * half + side[2] * out * half];
-  const eyes = m.kind === "lost" ? [by(1.5, 0.3, 1.1), by(-0.5, 0.75, 2.9), by(0.6, 0.5, 3.6)] : [by(1.7, 0.25, 1), by(0.2, 0.5, 2.5), by(-0.9, 0.7, 3)];
+  const eyes = m.kind === "lost" ? [by(1.5, 0.3, 1.1), by(-0.5, 0.75, 2.9), by(0.6, 0.5, 3.6)] : m.kind === "strike" ? [by(0.5, 0.35, 4.2), by(0.9, 0.35, 2.1), by(-0.9, 0.7, 3)] : [by(1.7, 0.25, 1), by(0.2, 0.5, 2.5), by(-0.9, 0.7, 3)];
   const clear = (x: number, z: number, r: number) => eyes.every((e) => {
     // Nothing between the lens and the ship, nor the lens inside a hull.
     const k = Math.max(0, Math.min(1.35, (x * e[0] + z * e[2]) / (e[0] ** 2 + e[2] ** 2)));
@@ -99,6 +105,7 @@ export function setPiece(w: World, m: Moment): { staging: Staging; list: object 
     const face = side[0] * -ahead[2] + side[2] * ahead[0] > 0 ? 1 : -1, big = half * 0.2;
     if (m.kind === "mine") wounds.push({ at: go, where: [0.62, 0, face * 0.4], size: big }, { at: go + 0.5, where: [0.3, 0.1, face * 0.5], size: big * 0.7 });
     if (m.kind === "charge") for (let i = 0; i < 3; i++) wounds.push({ at: go + i * 0.55, where: [0.35 - i * 0.4, 0.2, face * 0.45], size: big * (0.7 + i * 0.2) });
+    if (m.kind === "strike") for (let i = 0; i < 5; i++) wounds.push({ at: go + i * 0.2, where: [0.45 - i * 0.24, 0.15, face * 0.45], size: big * (0.6 + chance(seed, i) * 0.4) });
     if (m.kind === "crippled") for (let i = 0; i < 5; i++) wounds.push({ at: go + i * 0.42, where: [0.6 - i * 0.28, 0.25, face * (0.2 + chance(seed, i) * 0.4)], size: big * (0.45 + chance(seed, i + 9) * 0.5) });
     return it;
   });
@@ -120,6 +127,13 @@ export function setPiece(w: World, m: Moment): { staging: Staging; list: object 
     const from: Vec = [Math.cos(a) * r, y, Math.sin(a) * r], mid: Vec = [-Math.sin(a) * off, y * 0.75, Math.cos(a) * off], out: Vec = [-Math.cos(a) * r * 1.1 - Math.sin(a) * off * 1.4, y * 1.3, -Math.sin(a) * r * 1.1 + Math.cos(a) * off * 1.4];
     flights.push({ id: `w${g.id}`, side: g.side, role: g.role, count, spread: [16, 7, 16], path: [[-1, ...from], [2.4, ...mid], [6.5, ...out]], ...(count > 2 && placed.some((p) => p.o.side !== g.side) ? { lost: { count: Math.ceil(count / 3), from: 1, to: seconds } } : {}) });
   });
+  // The run that did it: in past the lens on the camera's side, their torpedoes gone, and up over the hull.
+  if (m.kind === "strike") {
+    const by3 = (t: number, along: number, up: number, out: number) => [t, ...by(along, up, out)] as const;
+    flights.length = Math.min(flights.length, MOST_WINGS - 1);
+    flights.unshift({ id: "run", side: s.side === "navy" ? "rim" : "navy", role: "bomber", count: 7, spread: [half * 0.42, half * 0.12, half * 0.42], path: [by3(-1, 0.4, 0.55, 7.5), by3(0.7, 0.3, 0.3, 3.4), by3(1.9, 0.1, 0.7, 1.2), by3(3.2, -0.3, 1.5, -1.6), by3(6.5, -1.6, 2.2, -7)], lost: { count: 2, from: 0.8, to: 1.8 } });
+    volleys.push({ from: by(0.3, 0.2, 2.7), to: { on: "focus", where: [0, 0.05, 0] }, gun: "torp", side: s.side === "navy" ? "rim" : "navy", start: 0.5, end: 1.1, every: 0.09, spread: [half * 0.6, 4, half * 0.3] });
+  }
   // Point defence at the first enemy wing over it.
   const over = flights.find((f) => f.side !== s.side);
   if (over && HULL[s.kind].pd) for (const where of [[0.4, 0.4, 0.4], [-0.4, 0.4, -0.3]] as const) volleys.push({ from: { on: "focus", where: [...where] }, to: [over.path[1]![1], over.path[1]![2], over.path[1]![3]], gun: "pdc", side: s.side, start: 0.2, end: m.kind === "lost" ? go : seconds, every: 0.05, spread: [18, 10, 18] });
@@ -128,6 +142,7 @@ export function setPiece(w: World, m: Moment): { staging: Staging; list: object 
   const nose = by(0.92, -0.04, 0.16), blasts: NonNullable<Staging["blasts"]>[number][] = [];
   if (m.kind === "mine") blasts.push({ at: go, where: nose, size: Math.max(10, half * 0.16), kind: "kill" });
   if (m.kind === "charge") for (let i = 0; i < 3; i++) blasts.push({ at: go + i * 0.55, where: by(0.35 - i * 0.4, 0.05, 0.3), size: Math.max(7, half * (0.09 + i * 0.03)), kind: "kill" });
+  if (m.kind === "strike") blasts.push({ at: go + 0.9, where: by(-0.2, 0.1, 0.35), size: Math.max(9, half * 0.15), kind: "kill" });
   if (m.kind === "crippled") blasts.push({ at: go + 1.7, where: by(-0.55, 0.12, 0.25), size: Math.max(8, half * 0.12), kind: "kill" });
   // The rest of the field, lamps blinking red.
   const pods = m.kind === "mine" ? Array.from({ length: 9 }, (_, i) => ({ id: `mine${i}`, at: by(1.2 + chance(i, 1) * 2.4, (chance(i, 2) - 0.5) * 1.2, (chance(i, 3) - 0.35) * 2.6), vel: [0, 0, 0] as Vec, from: -2, every: 0.9 + chance(i, 4) * 0.5, tint: "#ff3020", ...(i ? {} : { at: nose, until: go, gone: go }) })) : [];
@@ -144,6 +159,7 @@ export function setPiece(w: World, m: Moment): { staging: Staging; list: object 
   const [a, b, c] = eyes as [Vec, Vec, Vec], pull = (v: Vec, k: number): Vec => [v[0] * k, v[1] * k, v[2] * k];
   const takes = m.kind === "lost"
     ? [dolly(2.2, a, pull(a, 0.86), by(-0.1, 0.05, 0), 42), dolly(3, b, pull(b, 1.12), look, 44, 0.55), dolly(2.8, c, pull(c, 0.9), look, [42, 36], 0.7)]
+    : m.kind === "strike" ? [dolly(1.6, a, pull(a, 0.8), look, 46), dolly(2.6, b, pull(b, 1.12), look, 46, 0.5), dolly(1.8, c, pull(c, 0.92), look, 40)]
     : [dolly(1.4, a, pull(a, 0.9), m.kind === "mine" ? nose : by(0.2, 0, 0), 42), dolly(2.6, b, pull(b, 1.08), by(m.kind === "mine" ? 0.5 : 0, 0, 0), 44, 0.5), dolly(2, c, pull(c, 0.92), look, 40)];
   const says = talk(m, s, w).filter(([t]) => t < seconds - 0.8);
   return {

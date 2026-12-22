@@ -20,7 +20,7 @@ test("a moment of the battle cuts in by itself, holds the battle, and gives way 
   await tab.eval("(fleetCommander.scenes(false), fleetCommander.armada(1), fleetCommander.pause(true), 0)");
   await until(tab, "(() => { if (!fleetCommander.state().story.playing) fleetCommander.run(2); return !!window.__scenes.state().scene; })()", "a set piece", 180_000, 0);
   const up = await tab.eval<Up>("window.__scenes.state()"), held = await tab.eval<number>("fleetCommander.state().battle.t");
-  expect(up.scene).toMatch(/^live-\d+-(lost|mine|charge|crippled)$/);
+  expect(up.scene).toMatch(/^live-\d+-(lost|mine|charge|strike|crippled)$/);
   // It runs on its own clock while the battle, running again, does not tick.
   await tab.eval("(fleetCommander.pause(false), 0)");
   await waitFor(tab, "the film playing on", `(window.__scenes.state().t ?? 0) > ${(up.t ?? 0) + 0.5}`, 30_000);

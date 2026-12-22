@@ -117,7 +117,7 @@ export interface Ship {
   /** Among the mines of a belt: the way made since the last one it struck, and whether it has struck any. */
   mined?: number; struck?: boolean;
   /** Mines it has struck, and sappers' charges that have gone off on it: each new one is a moment for the camera. */
-  strikes?: number; charged?: number;
+  strikes?: number; charged?: number; torped?: number;
   /** A Lumidian capital ship's drive and engines, the stages under its shields; null on every other hull. */
   core: Core | null;
 }
@@ -798,6 +798,7 @@ export function hitShip(w: World, s: Ship, dmg: number, fromX: number, fromZ: nu
   if (s.dead) return;
   w.stats.dealt[side][src] += dmg;
   if (src === "mines") s.strikes = (s.strikes ?? 0) + 1;
+  if (src === "torps") s.torped = (s.torped ?? 0) + 1;
   const bearing = wrap(dm.atan2(fromZ - s.z, fromX - s.x) - s.a);
   const off = Math.abs(bearing);
   // How well the shield holds from this arc: 1 dead ahead, 0.4 from behind.
