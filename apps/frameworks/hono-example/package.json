@@ -11,7 +11,7 @@
     "test": "bun test test"
   },
   "dependencies": {
-    "hono": "4.13.16"
+    "hono": "4.13.26"
   },
   "devDependencies": {
     "@rustybuns/cli": "^0.1.12",
