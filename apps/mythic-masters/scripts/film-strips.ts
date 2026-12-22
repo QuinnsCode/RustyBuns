@@ -4,21 +4,21 @@
 // each time. Films are shot two at a time, a tab each.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { FILMED, filmed, PARTS, secondsOf } from "../src/films/script.ts";
+import { partsOf, secondsOf, STARS } from "../src/films/script.ts";
 import { launchChrome, load, openTab, startVite, waitFor } from "../../../scripts/chrome.ts";
 
 const args = process.argv.slice(2), flag = (name: string) => { const i = args.indexOf(name); return i < 0 ? undefined : args.splice(i, 2)[1]; };
 const every = Number(flag("--every") ?? 0.5), only = flag("--part"), phone = args.includes("--mobile"), [dir, ...named] = args.filter((a) => !a.startsWith("--"));
 if (!dir) { console.error("usage: bun scripts/film-strips.ts <outdir> [id ...] [--part entrance|bind|loss] [--every 0.5] [--mobile]"); process.exit(2); }
-const out = resolve(dir), size = phone ? { w: 390, h: 844 } : { w: 960, h: 540 }, across = phone ? 8 : 3, wide = phone ? 128 : 341, parts = PARTS.filter((p) => !only || p === only);
+const out = resolve(dir), size = phone ? { w: 390, h: 844 } : { w: 960, h: 540 }, across = phone ? 8 : 3, wide = phone ? 128 : 341;
 mkdirSync(out, { recursive: true });
-const films = named.length ? named.filter(filmed) : FILMED;
+const films = STARS.filter((id) => !named.length || named.includes(id));
 const vite = await startVite(resolve(import.meta.dir, "..")), { cdp, stop } = await launchChrome();
 try {
   const lane = async () => {
     const tab = await openTab(cdp, size, false), sheet = await openTab(cdp, { w: across * wide, h: 200 }, false);
     await load(cdp, tab, `${vite.url}?a=hodag&b=squonk&watch=1&quality=high`, 1500);
-    for (let id = films.shift(); id; id = films.shift()) for (const part of parts) {
+    for (let id = films.shift(); id; id = films.shift()) for (const part of partsOf(id).filter((p) => !only || p === only)) {
       if (!await tab.eval<boolean>(`mythicMasters.films.play("${id}", "${part}", 0)`)) throw new Error(`${id}: its set didn't come up`);
       const frames: string[] = [], n = Math.floor(secondsOf(id, part) / every);
       for (let i = 0; i <= n; i++) {

@@ -31,7 +31,7 @@
 //
 // No three.js and no DOM: main.ts draws the stage, the tests play it. The clock is the page's (real seconds).
 import { identified } from "./casefile.ts";
-import { film, FILMED, PARTS, type Rolling } from "./films/script.ts";
+import { film, partsOf, type Rolling, STARS } from "./films/script.ts";
 import INTRO from "../content/intro.json";
 import TAPE from "../content/tape.json";
 import { cheese, clamp, crane, dollyZoom, follow, inOut, orbit, reel, smoothstep as smooth, spiralShot, sweepShot, truck, type Vec3 } from "@rustybuns/util";
@@ -399,6 +399,6 @@ export const SCENES = {
   found: (w: Where) => found(w.name, w.lines ?? ["Gary: Is this thing on?", "You: It's on. It's always on."], w.at, w.k, w.label),
   identified: (w: Where) => identified(w.creature ?? "jersey-devil", w.name, Math.max(1, w.n), w.at, w.k),
   // a mythic's films: "champ-entrance", "champ-bind", "champ-loss", and "champ-entrance-short" for the two-second one
-  ...Object.fromEntries(FILMED.flatMap((id) => PARTS.flatMap((part) => [[`${id}-${part}`, () => film(id, part)], [`${id}-${part}-short`, () => film(id, part, true)]]))),
+  ...Object.fromEntries(STARS.flatMap((id) => partsOf(id).flatMap((part) => [[`${id}-${part}`, () => film(id, part)], [`${id}-${part}-short`, () => film(id, part, true)]]))),
 } satisfies SceneTable<Where, Scene>;
 export type SceneName = keyof typeof SCENES;

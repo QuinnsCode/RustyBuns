@@ -28,6 +28,8 @@ export interface TitanHooks {
   fire(): string | null;
   /** Settings > Display > Screen shake, 0 with reduced motion. */
   shake(): number;
+  /** Its film (src/films/), for a walk alone: `want` builds its set under the omens, `roll` plays it as it rises (false: none, seen before, or not built in time), `on` while it plays, `drop` lets the set go. */
+  film?: { want(id: TitanId): void; roll(id: TitanId): boolean; on(): boolean; drop(id: TitanId): void };
 }
 
 // --- the stand-ins ----------------------------------------------------------------------------------------------------
@@ -71,7 +73,7 @@ function standIn(t: Titan): TitanModel {
 const models = import.meta.glob<{ titanModel(id: TitanId): TitanModel }>("./titan-models/index.ts");
 
 // --- the view ---------------------------------------------------------------------------------------------------------
-const PONDS = 40, PRINT_R = 7, SHOT = 6.2, SOUL = 7.5, DRAG = 3; // seconds the soul's trip lasts, and when the Book has hold of it
+const HEADSTART = 3, PONDS = 40, PRINT_R = 7, SHOT = 6.2, SOUL = 7.5, DRAG = 3; // seconds the soul's trip lasts, and when the Book has hold of it
 /** Trees thick enough to hide in: ground the planting (flora.ts) fills, outside the glades. */
 function wooded(w: World, x: number, z: number): boolean {
   const g = regionAt(x, z);
@@ -98,6 +100,8 @@ export function titanView(group: THREE.Group, w: World, hud: HTMLElement, hooks:
   const shade = new THREE.InstancedMesh(flat(new THREE.CircleGeometry(PRINT_R, 28), 0), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.5, depthWrite: false, depthTest: false, fog: false }), 4);
   for (const m of [pond, shade]) { m.count = 0; m.frustumCulled = false; group.add(m); }
   let printed = 0;
+  /** Its film is on: the hunt waits, and you get HEADSTART seconds of the rise after it to run. */
+  let filming = false;
   /** The shot of it rising: how long it has run, where you stood as it began, and how far round it the camera went (-1 to 1; null until it has looked). */
   let shot: { t: number; me: Spot; from: number | null } | null = null;
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), at = new THREE.Vector3(), one = new THREE.Vector3();
@@ -120,7 +124,7 @@ export function titanView(group: THREE.Group, w: World, hud: HTMLElement, hooks:
   wisp.add(...lights); wisp.visible = false; group.add(wisp);
 
   const drop = () => { model?.group.removeFromParent(); model?.dispose(); model = null; };
-  function end() { hunt = null; shot = null; hud.classList.remove("titan-shot"); drop(); eye.hidden = true; shade.count = 0; }
+  function end() { if (hunt) hooks?.film?.drop(hunt.titan.id); hunt = null; shot = null; filming = false; hud.classList.remove("titan-shot"); drop(); eye.hidden = true; shade.count = 0; }
   function begin(t: Titan, by: Spot, seed: number, since: number): boolean {
     const spot = riseAt(t, by, ground, seed);
     if (!spot) return false;
@@ -227,16 +231,26 @@ export function titanView(group: THREE.Group, w: World, hud: HTMLElement, hooks:
         }
       }
       if (!hunt) return say;
+      if (filming) {
+        if (hooks?.film?.on()) return say;
+        filming = false;
+        // it stood up while you watched: its body goes through the rise at once, and the hunt is about to begin
+        let up = -HEADSTART; for (const [p, len] of PHASES) { up += len; if (p === "rise") break; }
+        for (let t = hunt.t; t < up; t += 0.1) model?.update(0.1, { speed: 0, phase: "rise", jaw: 0, turn: 0 });
+        hunt.t = Math.max(hunt.t, up);
+        hooks?.film?.drop(hunt.titan.id);
+        say.push(`${icon("triangle-alert")} ${esc(WORDS[hunt.titan.id].rise)}`);
+      }
       const h = hunt, was = h.t, unseen = (p: Spot) => Math.hypot(p.x - h.x, p.z - h.z) > h.titan.tall * SEES_OVER && wooded(w, p.x, p.z);
       prey = [{ id: o.id, x: o.me.x, z: o.me.z, safe: !!o.indoors || safeAt(o.log, o.me), hidden: unseen(o.me) }, ...o.company.map((p) => ({ id: p.id, x: p.x, z: p.z, safe: safeAt(o.log, p), hidden: unseen(p) }))];
       const events = stepHunt(h, dt, soul ? prey.slice(1) : prey, ground), from = h.titan.swims ? jaws(h) : h;
-      if (was === 0 || was < dt) { if (!say.length) { say.push(`${icon("triangle-alert")} ${esc(WORDS[h.titan.id].omen)}`); o.flush(); } }
+      if (was === 0 || was < dt) { if (!say.length) { say.push(`${icon("triangle-alert")} ${esc(WORDS[h.titan.id].omen)}`); o.flush(); } if (!o.company.length) hooks?.film?.want(h.titan.id); }
       const d = Math.hypot(from.x - o.me.x, from.z - o.me.z);
       nearest = h.titan.swims ? d : Math.min(d, ...h.hooves.map((f) => Math.hypot(f.x - o.me.x, f.z - o.me.z)));
       for (const e of events) {
         if (e.kind === "stamp") stamp(e.x, e.z, o.me);
         else if (e.kind === "took") { if (e.id === o.id) take(o.me, !o.company.length); }
-        else if (e.kind === "phase") { if (e.phase === "rise") { kick = 1; if (hooks?.shake() && !o.company.length) shot = { t: 0, me: { ...o.me }, from: null }; say.push(`${icon("triangle-alert")} ${esc(WORDS[h.titan.id].rise)}`); } }
+        else if (e.kind === "phase") { if (e.phase === "rise") { if (!o.company.length && !o.indoors && !soul && hooks?.film?.roll(h.titan.id)) { filming = true; continue; } kick = 1; if (hooks?.shake() && !o.company.length) shot = { t: 0, me: { ...o.me }, from: null }; say.push(`${icon("triangle-alert")} ${esc(WORDS[h.titan.id].rise)}`); } }
         else { const line = soul ? "" : hooks?.over(h.titan.id, "lived"); end(); if (line) say.push(line); return say; }
       }
       if (o.indoors) return say;

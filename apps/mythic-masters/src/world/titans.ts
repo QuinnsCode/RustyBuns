@@ -5,7 +5,7 @@
 // hunt from the same place: it goes for whoever is nearest, and each page decides only whether it was taken itself.
 // No three.js and no DOM: titan-view.ts draws it, view.ts feeds it the ground and the walkers, the tests run from it.
 import { clamp } from "@rustybuns/util";
-import { arr, obj, str, type Of } from "@rustybuns/util/guard";
+import { arr, obj, opt, str, type Of } from "@rustybuns/util/guard";
 import { DAWN_HOUR, DAY } from "./day.ts";
 import raw from "../../content/titans.json";
 
@@ -14,7 +14,7 @@ export type TitanId = "megalodon" | "leviathan" | "blue-ox";
 export interface Spot { x: number; z: number }
 
 /** What is said about each: content/titans.json. A broken file fails at load. */
-const Words = obj({ name: str(60), omen: str(200), far: str(200), rise: str(200), page: str(600), lived: arr(str(240), 12, { min: 2 }), taken: arr(str(240), 12, { min: 2 }) });
+const Words = obj({ name: str(60), omen: str(200), far: str(200), rise: str(200), film: opt(str(200)), page: str(600), lived: arr(str(240), 12, { min: 2 }), taken: arr(str(240), 12, { min: 2 }) });
 export type Words = Of<typeof Words>;
 export const WORDS: Record<TitanId, Words> = obj({ megalodon: Words, leviathan: Words, "blue-ox": Words })(raw);
 

@@ -11,14 +11,15 @@ import { creature, type Slot } from "../roster.ts";
 import { type Fighter, frames, newMatch } from "../sim.ts";
 import { bearerModel } from "../world/bearer.ts";
 import { grown, grownMaterial, isGrown, scenery, type Kind } from "../world/flora.ts";
+import type { Look } from "../lens.ts";
 import type { Part } from "./script.ts";
 
 export { clamp01, lerp, mulberry32, over };
 
 export type P = readonly [x: number, y: number, z: number];
 export const mix = (a: P, b: P, k: number): P => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)];
-/** A camera at an instant: `fov` is the lens (vertical degrees), `roll` a tilt in radians. */
-export interface Cam { from: P; at: P; fov?: number; roll?: number }
+/** A camera at an instant: `fov` is the lens (vertical degrees), `roll` a tilt in radians, `lens` what it is sharp on (src/lens.ts; none: sharp all through). */
+export interface Cam { from: P; at: P; fov?: number; roll?: number; lens?: Look }
 /** One shot: where the camera is and who does what, `u` 0 to 1 through it, `s` seconds into it. */
 export interface Take { cam: (u: number, s: number) => Cam; act: (u: number, s: number, dt: number) => void }
 export type Film = Record<Part, readonly Take[]>;
@@ -103,11 +104,11 @@ export class Kit {
       scene.add(face, halo);
     }
   }
-  /** Points the key light (and its shadow, `r` metres round) at a place. */
-  lit(at: P, r = 14) {
-    const { key, air } = this, c = key.shadow.camera;
-    key.target.position.set(...at); key.position.set(at[0] + air.key[0], at[1] + air.key[1], at[2] + air.key[2]);
-    c.left = c.bottom = -r; c.right = c.top = r; c.near = 1; c.far = 120; c.updateProjectionMatrix();
+  /** Points the key light (and its shadow, `r` metres round) at a place. For something the size of a hill the light stands further off. */
+  lit(at: P, r = 14, from = this.air.key) {
+    const { key } = this, c = key.shadow.camera, k = Math.max(1, r / 20);
+    key.target.position.set(...at); key.position.set(at[0] + from[0] * k, at[1] + from[1] * k, at[2] + from[2] * k);
+    c.left = c.bottom = -r; c.right = c.top = r; c.near = 1; c.far = 120 * k; c.updateProjectionMatrix(); key.shadow.normalBias = 0.04 * k;
   }
   add<T extends THREE.Object3D>(o: T, at?: P, yaw = 0): T { if (at) o.position.set(...at); if (yaw) o.rotation.y = yaw; this.scene.add(o); return o; }
   glow(color: number, size: number, opacity = 0.8) {
@@ -206,9 +207,9 @@ export class Kit {
   you(): You { return this.join(new You(this)); }
   person(build: keyof typeof BUILDS, outfit: Outfit, palette: Palette, seed: number): Person { return this.join(new Person(this, build, outfit, palette, seed)); }
   book(size = 1): Tome { return this.join(new Tome(this, size)); }
-  /** A piece of the set only some shots have: hidden until `on()` in that frame. */
-  prop<T extends THREE.Object3D>(o: T) {
-    this.scene.add(o); this.cast.push({ hide: () => { o.visible = false; } });
+  /** A piece of the set only some shots have: hidden until `on()` in that frame. `dispose` frees what the set can't see is its own. */
+  prop<T extends THREE.Object3D>(o: T, dispose?: () => void) {
+    this.scene.add(o); this.cast.push({ hide: () => { o.visible = false; }, dispose });
     return Object.assign(o, { on: (at?: P, yaw?: number) => { o.visible = true; if (at) o.position.set(...at); if (yaw !== undefined) o.rotation.y = yaw; } });
   }
   /** Before each frame: everybody off, so a shot only has who it asks for. */

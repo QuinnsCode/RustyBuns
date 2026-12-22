@@ -2,7 +2,7 @@
 // stretch of a trail the mythic's set is built, its fight opens on the whole film, a key skips it, and the next time
 // it is the two-second one. The page plays with `?draw=0` (isle-lair.test.ts says why).
 import { expect, setDefaultTimeout, test } from "bun:test";
-import { CUTS, film, FILMED, PARTS, secondsOf, SHORT, seenFilms } from "../src/films/script.ts";
+import { CUTS, cutsOf, film, FILMED, LEGENDS, PARTS, secondsOf, SHORT, seenFilms } from "../src/films/script.ts";
 import { chromePath, launchChrome, load, openTab, startVite, waitFor } from "./chrome-kit.ts";
 
 setDefaultTimeout(180_000); // slow: vite serves the game cold, then a film's set is built in headless Chrome
@@ -13,6 +13,14 @@ test("every mythic has an entrance of 8 to 14 s and two finishes of 4 to 7 s, an
     expect({ id, part, fits: long >= lo! && long <= hi!, shortInside: short >= 0 && short + SHORT <= long }).toEqual({ id, part, fits: true, shortInside: true });
     expect((s.lines ?? []).flatMap(([, line]) => line ? [line] : [])).toHaveLength(1);
     expect(film(id, part, true)).toMatchObject({ seconds: SHORT, lines: [] });
+  }
+});
+
+test("a boundary legend's film is one long entrance, with one line, and every sound in it before it ends", () => {
+  for (const id of LEGENDS) {
+    const long = secondsOf(id, "entrance"), { short, sounds } = cutsOf(id, "entrance");
+    expect({ id, fits: long >= 25 && long <= 45, shortInside: short + SHORT <= long, heard: sounds.every(([at]) => at < long) }).toEqual({ id, fits: true, shortInside: true, heard: true });
+    expect((film(id, "entrance").lines ?? []).flatMap(([, line]) => line ? [line] : [])).toHaveLength(1);
   }
 });
 
