@@ -2494,6 +2494,8 @@ In Mythic Masters, the first eight lairs each have a short dungeon in front of t
 
 <details><summary>More</summary>
 
+The first time you reach the Jersey Devil's lair, a film shows you the way in. You turn an iron wheel, the swamp drains away from a drowned mill, and its doors open. Any key skips the film.
+
 `apps/mythic-masters/src/world/locks.ts` has the rooms and the rules, with no drawing in it. A solver in the same file finds the shortest way out of any state, and a test uses it to prove that no line-up can get stuck. `lock-view.ts` draws the rooms and `lock-sound.ts` makes the sounds. A saved game that already reached a lair keeps it open. Agents use `world.enterLock(n)`, `lockRoom(k)` and `state().lock`.
 
 </details>

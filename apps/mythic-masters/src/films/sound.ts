@@ -55,6 +55,14 @@ export function filmSound(loudness: () => number) {
     // every bird in the wood at once
     flock: (c) => { for (let i = 0; i < 26; i++) setTimeout(() => noise(c, "bandpass", 700 + (i % 7) * 160, 1500, 0.09, 0.3 * (1 - i / 34), 0.02, 0.9), i * 62 + (i % 3) * 21); noise(c, "highpass", 1800, 2600, 1.9, 0.14, 0.35); },
     pour: (c) => { noise(c, "bandpass", 900, 420, 2.6, 0.6, 0.25, 0.5); noise(c, "highpass", 2400, 1700, 2.2, 0.16, 0.4); },
+    // iron that has not turned in a hundred years
+    creak: (c) => { const g = swell(c, c.currentTime, 0.16, 0.08, 0.75), f = new BiquadFilterNode(c, { type: "bandpass", frequency: 900, Q: 5 }); f.connect(g); tone(c, "sawtooth", [[0, 92], [0.2, 148], [0.35, 120], [0.7, 176]], 0.75, f); tone(c, "sawtooth", [[0, 231], [0.3, 310], [0.7, 262]], 0.75, f); noise(c, "bandpass", 700, 1500, 0.6, 0.12, 0.1, 4); },
+    // a swamp going down one hole
+    drain: (c) => { noise(c, "lowpass", 240, 620, 4.4, 0.75, 1.1); noise(c, "bandpass", 520, 260, 4, 0.35, 0.8, 2.4); for (let i = 0; i < 7; i++) tone(c, "sine", [[0, 74 + i * 9], [0.22, 130 + i * 11]], 0.24, swell(c, c.currentTime + 0.6 + i * 0.43, 0.16, 0.05, 0.24), 0.6 + i * 0.43); },
+    // a gas lamp catching
+    catch: (c) => { noise(c, "lowpass", 240, 1300, 0.42, 0.55, 0.05); tone(c, "sine", [[0, 88], [0.3, 62]], 0.4, swell(c, c.currentTime, 0.4, 0.03, 0.4)); },
+    // two doors ten metres high
+    doors: (c) => { noise(c, "lowpass", 170, 90, 3, 0.9, 0.3); tone(c, "sine", [[0, 41], [2.8, 33]], 3, swell(c, c.currentTime, 0.5, 0.3, 3)); const f = new BiquadFilterNode(c, { type: "bandpass", frequency: 420, Q: 3 }); f.connect(swell(c, c.currentTime, 0.2, 0.5, 2.6)); tone(c, "sawtooth", [[0, 61], [0.9, 83], [1.7, 58], [2.6, 71]], 2.6, f); },
     // lower than a ship, and in no hurry
     bellow: (c) => { const throat = new BiquadFilterNode(c, { type: "lowpass", frequency: 260, Q: 2 }); throat.connect(swell(c, c.currentTime, 0.75, 0.9, 4)); for (const [type, by] of [["sawtooth", 1], ["sawtooth", 1.012], ["triangle", 0.5]] as const) tone(c, type, [[0, 44 * by], [0.9, 58 * by], [2.4, 54 * by], [4, 36 * by]], 4, throat); },
     // three beats to the bar on a tired squeezebox

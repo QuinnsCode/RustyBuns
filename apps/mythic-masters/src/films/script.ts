@@ -5,6 +5,7 @@
 // The words are content/films.json: one line of the Book's at most, over a quiet shot, never over the scare.
 import type { Scene } from "../director.ts";
 import WORDS from "../../content/films.json";
+import { LOCKS } from "../world/locks.ts";
 import { WORDS as TITANS, type TitanId } from "../world/titans.ts";
 
 export type Mythic = keyof typeof WORDS;
@@ -16,13 +17,22 @@ export const FILMED = Object.keys(WORDS).filter(filmed);
 export const LEGENDS = ["blue-ox"] as const satisfies readonly TitanId[];
 export type Legend = (typeof LEGENDS)[number];
 export const isLegend = (id: string): id is Legend => LEGENDS.some((x) => x === id);
+/** The lairs whose way in has a film (the dungeons, src/world/locks.ts), and each one's region. Its line is content/locks.json's. */
+export const LAIRS = { "cedar-works": 1 } as const;
+export type Lair = keyof typeof LAIRS;
+export const isLair = (id: string): id is Lair => Object.hasOwn(LAIRS, id);
+export const LAIR_IDS = Object.keys(LAIRS).filter(isLair);
+/** The film of the way in to region n's lair, if it has one. */
+export const lairOf = (n: number) => LAIR_IDS.find((id) => LAIRS[id] === n);
 /** Whoever a film is about. */
-export type Star = Mythic | Legend;
-export const STARS: readonly Star[] = [...FILMED, ...LEGENDS];
-export const partsOf = (id: Star): readonly Part[] => (isLegend(id) ? ["entrance"] : PARTS);
+export type Star = Mythic | Legend | Lair;
+export const STARS: readonly Star[] = [...FILMED, ...LEGENDS, ...LAIR_IDS];
+export const partsOf = (id: Star): readonly Part[] => (isLegend(id) || isLair(id) ? ["entrance"] : PARTS);
+/** Whose name a legend's or a lair's film goes by. */
+export const calledOf = (id: Legend | Lair) => (isLair(id) ? LOCKS.get(LAIRS[id])!.name : TITANS[id].name);
 
 /** What a film can sound like (src/films/sound.ts). */
-export type Sound = "hoof" | "wing" | "howl" | "howl-far" | "breath" | "hum" | "snap" | "splash" | "bell" | "tap" | "thump" | "clap" | "shriek" | "wind" | "waltz" | "step" | "flock" | "pour" | "bellow";
+export type Sound = "hoof" | "wing" | "howl" | "howl-far" | "breath" | "hum" | "snap" | "splash" | "bell" | "tap" | "thump" | "clap" | "shriek" | "wind" | "waltz" | "step" | "flock" | "pour" | "bellow" | "creak" | "drain" | "catch" | "doors";
 export interface Cuts {
   /** Seconds each shot runs, in order: the set has one take for each. */
   cuts: readonly number[];
@@ -90,8 +100,14 @@ const LEGEND_CUTS: Record<Legend, Cuts> = {
     [0, "wind"], [1.2, "step"], [3, "step"], [4.6, "tap"], [5.3, "tap"], [5.8, "step"], [6.2, "flock"], [6.4, "tap"], [8.8, "wind"],
     [11.9, "breath"], [13.4, "bellow"], [19.4, "step"], [20.9, "pour"], [22.3, "pour"], [24.2, "step"], [24.3, "splash"], [25.8, "wind"], [27.2, "step"], [29.6, "breath"], [30.6, "step"], [32.6, "wind"], [36, "step"]] },
 };
-export const cutsOf = (id: Star, part: Part): Cuts => (isLegend(id) ? LEGEND_CUTS[id] : CUTS[id][part]);
-const lineOf = (id: Star, part: Part) => (isLegend(id) ? TITANS[id].film ?? "" : WORDS[id][part]);
+/** The lairs'. The cedar works: black water, the wheel, the swamp going out, the lamps, the doors, and the chimney. */
+const LAIR_CUTS: Record<Lair, Cuts> = {
+  "cedar-works": { cuts: [5, 4.4, 9.6, 4.6, 5.4, 4.6], short: 12, say: [1, 4.2], sounds: [
+    [0, "wind"], [1.4, "tap"], [3.3, "tap"], [5.5, "creak"], [6.2, "creak"], [6.9, "creak"], [7.9, "thump"], [8.3, "drain"], [9.9, "step"], [11, "pour"], [12.4, "drain"], [13, "pour"], [14.6, "pour"], [16.2, "drain"], [17.4, "pour"],
+    [19.6, "catch"], [20.22, "catch"], [20.84, "catch"], [21.46, "catch"], [22.08, "catch"], [23.8, "creak"], [25, "thump"], [25.5, "doors"], [27, "breath"], [29.55, "hoof"], [30.05, "hoof"], [30.5, "hoof"], [31.05, "hoof"], [31.8, "breath"], [32.6, "wing"]] },
+};
+export const cutsOf = (id: Star, part: Part): Cuts => (isLegend(id) ? LEGEND_CUTS[id] : isLair(id) ? LAIR_CUTS[id] : CUTS[id][part]);
+const lineOf = (id: Star, part: Part) => (isLegend(id) ? TITANS[id].film ?? "" : isLair(id) ? LOCKS.get(LAIRS[id])!.words.film ?? "" : WORDS[id][part]);
 export const secondsOf = (id: Star, part: Part) => cutsOf(id, part).cuts.reduce((a, b) => a + b, 0);
 
 /** What the stage draws: whose film, which part, and the second of it. */
