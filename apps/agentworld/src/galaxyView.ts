@@ -29,6 +29,7 @@ import { galaxyLock } from "./lock.ts";
 import { type GallerySigns, gallerySigns } from "./signs.ts";
 import { SignReply } from "./sign.ts";
 import { passportState, type PassportView, passportView } from "./passportView.ts";
+import { nearestFirst } from "./nearestFirst.ts";
 import { wonderById } from "./wonders.ts";
 
 /** Asks for the galaxy (true) or the way back (false), from Cmd+K and window.agentGalaxy: ProfilePage listens. */
@@ -89,9 +90,9 @@ function keepSaved(room: string) {
  *  the galaxy is at once; your own is forgotten when your world changes. */
 const lands = new Map<string, Land | null>();
 const asked = new Map<string, Promise<Land | null>>();
-/** Worlds are read three at a time, each in its own hidden frame. */
-const lanes: Promise<unknown>[] = [Promise.resolve(), Promise.resolve(), Promise.resolve()];
-let turn = 0, myPlot: string | null = null;
+/** Worlds are read three at a time, each in its own hidden frame: the land nearest to where you stand now goes next. */
+const reading = nearestFirst(3);
+let myPlot: string | null = null;
 const forget = (id: string) => { lands.delete(id); asked.delete(id); };
 
 /** Your plot: the server hands one to a signed-in person whose world is made and who has signed, the same one each time.
@@ -162,7 +163,7 @@ export function preloadGalaxy(): Promise<Warm | null> | null {
     void (async () => {
       const plots = me ? [...(w.around ?? [])].sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y)) : [];
       for (const p of plots) { await idle(); if (!live() || taken()) return; show(w, p); }
-      if (me) await Promise.all(plots.filter((p) => p.id && !p.city && near(p, me)).map((p) => read(p.id!, three)));
+      if (me) await Promise.all(plots.filter((p) => p.id && !p.city && near(p, me)).map((p) => read(p, p.id!, three)));
       else await w.early?.land;
       if (!live() || taken()) return;
       for (const p of plots) show(w, p);
@@ -190,11 +191,13 @@ function letGo() {
 const wonderPage = async (id: string): Promise<Page | null> => (await import("./wonderWorlds.ts")).wonderPage(id);
 const savedWorld = async (id: string) => Option.getOrNull(decodePage(await fetch(`/api/galaxy/world/${id}`).then((r) => (r.ok ? r.json() : null), () => null)));
 
-function read(id: string, three: NonNullable<G["three"]>): Promise<Land | null> {
+function read({ x, y }: Plot, id: string, three: NonNullable<G["three"]>): Promise<Land | null> {
   const had = asked.get(id);
   if (had) return had;
-  const lane = turn++ % lanes.length;
-  const next: Promise<Land | null> = lanes[lane]!.then(async () => {
+  const far = () => { const at = g?.me ? g.plot : warm?.plot; return at ? Math.hypot(x - at.x, y - at.y) : 0; };
+  const next: Promise<Land | null> = reading(far, async () => {
+    // Forgotten while it waited: whoever asked since gets the fresh one.
+    if (asked.get(id) !== next) return null;
     // Nobody in the galaxy by the time its turn came: ask again next time.
     if (!g && !warm) { asked.delete(id); return null; }
     await idle();
@@ -204,7 +207,6 @@ function read(id: string, three: NonNullable<G["three"]>): Promise<Land | null> 
     if (asked.get(id) === next) lands.set(id, land);
     return land;
   }).catch(() => null);
-  lanes[lane] = next;
   asked.set(id, next);
   return next;
 }
@@ -226,7 +228,7 @@ function show(s: Pick<G, "scene" | "plot" | "three"> & { signs?: GallerySigns },
   else if (!s.scene?.shows()[`${p.x},${p.y}`] || known === null) set(`picture:${id}`, { kind: "picture", url: `/api/galaxy/picture/${id}` });
   if (known === null || (!next && !wonder) || !s.three) return;
   // Into whichever visit is up when it answers.
-  void read(id, s.three).then((land) => { if (land) (g?.scene ?? warm?.scene)?.setPlot(p.x, p.y, `land:${id}`, { kind: "land", land }); });
+  void read(p, id, s.three).then((land) => { if (land) (g?.scene ?? warm?.scene)?.setPlot(p.x, p.y, `land:${id}`, { kind: "land", land }); });
 }
 
 const visible = (g: G) => [...g.players.values()].filter((p) => p.id !== g.me?.id && near(p, g.plot));
@@ -433,8 +435,8 @@ function mount(room: string) {
   ask.innerHTML = INVITE_ICON;
   document.body.append(layer);
   // Neighbours may have built since your last visit: read their land afresh (a galaxy got ready for this visit just
-  // read it). Yours is forgotten when it changes.
-  if (!warming || preload === "used") for (const id of [...asked.keys()]) if (id !== myPlot) forget(id);
+  // read it). Yours is forgotten when it changes. A wonder never changes: only one that gave no land is asked again.
+  if (!warming || preload === "used") for (const id of [...asked.keys()]) if (id !== myPlot && !(wonderById(id) && lands.get(id) !== null)) forget(id);
   const s: G = {
     layer, canvas, where, three: null, scene: null, lift: 0, since: performance.now(), me: null, error: null, ready: Promise.resolve(),
     plot: { x: 0, y: 0 }, pos: { x: 0.5, z: 0.5 }, cam: null, plots: new Map(), players: new Map(),

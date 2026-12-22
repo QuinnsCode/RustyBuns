@@ -48,6 +48,7 @@ interface Galaxy {
   players: { id: string; x: number; y: number; px: number; pz: number }[];
   live: { kind: string; id: string | null; files: { path: string; bytes: number }[] } | null;
   shows: Record<string, string>;
+  preload: { lands: string[] };
   look: { paint: number; head: string; eyes: string; top: string; feet: string } | null; building: boolean;
   air: { weather: string; fps: number; top: string; bloom: number } | null;
 }
@@ -198,6 +199,8 @@ describe("two rooms in Agent Galaxy", () => {
   test("a new person picks a land with one tap, their AI changes it, and its weather is a visitor's too", async () => {
     // A and B stand aside meanwhile: CI draws every 3D page on its processor.
     await a.leave();
+    await waitFor(b.tab, "a wonder read on B's screen", `agentGalaxy.state().preload.lands.some((id) => id.startsWith("w-"))`, 45_000, "agentGalaxy.state().preload");
+    const wonders = (await b.state()).preload.lands.filter((id) => id.startsWith("w-"));
     await b.leave();
     const room = roomName("c"), tab = await openTab(chrome.cdp, { w: 390, h: 844 }, false, true);
     // Whatever happens here, A is back in and the new tab gone, so the next test fails only for its own reasons.
@@ -219,7 +222,9 @@ describe("two rooms in Agent Galaxy", () => {
       await waitFor(tab, "rain on my own land", `agentGalaxy.state().air?.weather === "rain"`, 45_000, "agentGalaxy.state().air");
       await tab.eval("agentGalaxy.leave().then(() => 1)");
       // B walks over from its own plot, and back again for the tests after this one.
-      const from = (await b.enter()).plot!;
+      const back = await b.enter(), from = back.plot!;
+      // The wonders it had read are still there: read again, they kept the land it walks to waiting (#8304).
+      expect(back.preload.lands).toEqual(expect.arrayContaining(wonders));
       await b.walk(mine.x - from.x, mine.y - from.y);
       await waitFor(b.tab, "the visitor in the rain", `agentGalaxy.state().shows["${mine.x},${mine.y}"] === "land" && agentGalaxy.state().air.weather === "rain"`, 45_000, "agentGalaxy.state().air");
       await b.walk(from.x - mine.x, from.y - mine.y);

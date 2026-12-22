@@ -358,6 +358,8 @@ and whose lands are read. Signed out, the locked tile is the way to sign in.
   The sky and light blend to whichever land you stand on. Each world hands over shapes, colours and bounded numbers
   only, from a hidden sealed frame, checked on arrival (`src/land.ts`), and a neighbour's code never runs in the shared
   space. Anything reaching past its own plot is left out. A world's own animation and stars stay home.
+- Worlds are read three at a time, the one nearest to where you stand now first (`src/nearestFirst.ts`). Neighbours are
+  read afresh on each visit; the wonders are kept, since they never change.
 - A device that can't hold 33 frames a second drops sharpness, then shadows.
 - A world without the kit (a flat canvas drawing, say) shows its latest picture laid on its ground.
 - **The twelve wonders** stand round the common town, on every cell of the second ring out but its corners
