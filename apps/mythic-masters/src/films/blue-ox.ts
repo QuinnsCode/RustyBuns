@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { Reflector } from "three/examples/jsm/objects/Reflector.js";
 import { clouds } from "../world/titan-models/extras.ts";
 import { type Phase, titanModel } from "../world/titan-models/index.ts";
-import { box, type Film, group, Kit, lerp, mix, mulberry32, over, type P, post, solid } from "./kit.ts";
+import { type Film, group, Kit, lerp, mulberry32, over, type P, post, solid } from "./kit.ts";
 
 /** The lake: its middle, half its length and breadth, and how high the water stands. */
 const LAKE = { z: -152, a: 210, b: 74, y: -0.7 };
@@ -73,7 +73,7 @@ function lantern(kit: Kit) {
   return Object.assign(kit.prop(g), { shine(power: number, size: number) { light.intensity = power; halo.scale.setScalar(size); } });
 }
 
-interface Walk { x: number; y: number; z: number; yaw: number; v: number; phase: (s: number) => Phase; settle: number; pace?: number; jaw?: (s: number) => number; feet?: (s: number) => { x: number; z: number; up: number }[] }
+interface Walk { /** Metres it is sunk by, at second s: asleep, it is a hill with its feet in the ground. */ sunk?: (s: number) => number; x: number; y: number; z: number; yaw: number; v: number; phase: (s: number) => Phase; settle: number; pace?: number; jaw?: (s: number) => number; feet?: (s: number) => { x: number; z: number; up: number }[] }
 /** The titan, told where to be by the second of a shot. Its body has a memory (springs, a gait, its breath on the air), so a
  *  shot begins by letting it settle out of sight, and a jump into the middle of one runs up to there. */
 function giant(kit: Kit) {
@@ -85,18 +85,18 @@ function giant(kit: Kit) {
     if (on !== w || s < at - 0.05) { for (let i = 0; i < 90; i++) go(0.1, -1); for (let t = 0; t < w.settle; t += 0.1) go(0.1, 0); on = w; at = 0; }
     const pace = w.pace ?? 1;
     while (at < s) { const dt = Math.min(1 / 24, s - at); at += dt; go(dt * pace, at); }
-    g.on([w.x + Math.cos(w.yaw) * w.v * s, w.y, w.z + Math.sin(w.yaw) * w.v * s], -w.yaw);
+    g.on([w.x + Math.cos(w.yaw) * w.v * s, w.y - (w.sunk?.(s) ?? 0), w.z + Math.sin(w.yaw) * w.v * s], -w.yaw);
   } };
 }
 
 export function set(env: THREE.Texture | null, low: boolean) {
-  const HAZE = 0xd9a988, kit = new Kit({ top: 0x38557f, low: HAZE, fog: [40, 900], key: SUN, keyColor: 0xffc58a, keyPower: 3.6, fill: 1.15, fillColor: 0x9fb6dd, disc: { at: [108, 62, -320], size: 17, color: 0xfff0cc, glow: 0.85 } }, env, low);
+  const HAZE = 0xd9a988, kit = new Kit({ top: 0x38557f, low: HAZE, fog: [60, 1250], key: SUN, keyColor: 0xffc58a, keyPower: 3.6, fill: 1.15, fillColor: 0x9fb6dd, disc: { at: [108, 62, -320], size: 17, color: 0xfff0cc, glow: 0.85 } }, env, low);
   const haze = new THREE.Color(HAZE);
   kit.ground("needles", 0x6a5442, land, 1300, 4);
   kit.ridge(395, 62, 0xb79a98, "hills", 5); kit.ridge(388, 40, 0x9a8792, "trees", 11);
 
   // --- the woods: white pines, birches, tamaracks gone gold. Nothing stands between the camp and the hills.
-  const open = (x: number, z: number) => z < 24 && Math.abs(x - 2) < 6.5 + Math.max(0, 24 - z) * 0.3, wet = (x: number, z: number) => land(x, z) < 0.1 && z < -40;
+  const open = (x: number, z: number) => z < 46 && Math.abs(x - 2) < (z > 12 ? 17 : 6.5 + (24 - z) * 0.3), wet = (x: number, z: number) => land(x, z) < 0.1 && z < -40;
   const stand = (n: number, r: [number, number], h: [number, number], seed: number) => kit.scatter(low ? Math.round(n * 0.5) : n, r, h, seed, (x, z) => !open(x, z) && !wet(x, z) && Math.hypot(x, z - 26) > 6);
   const lean = 0xbfb6a6;
   kit.grow("white-pine", stand(150, [9, 130], [14, 27], 3), land, lean); kit.grow("tamarack", stand(70, [10, 120], [9, 16], 8), land, 0xffd070); kit.grow("paper-birch", stand(60, [9, 90], [9, 15], 15), land, 0xffe0a0);
@@ -108,7 +108,7 @@ export function set(env: THREE.Texture | null, low: boolean) {
   kit.grow("cattail", kit.scatter(150, [70, 140], [1.4, 2.3], 31, (x, z) => { const h = land(x, z); return z < -40 && h > -1.1 && h < -0.3; }), land, 0xd0b080);
   // fallen leaves, a few of them on the water
   const leaf = new THREE.CircleGeometry(0.03, 5).rotateX(-Math.PI / 2).scale(1.5, 1, 1), many = low ? 500 : 1500, fall = new THREE.InstancedMesh(leaf, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8, side: THREE.DoubleSide }), many), o = new THREE.Object3D(), tint = new THREE.Color();
-  for (let i = 0; i < many; i++) { const a = r() * 6.283, d = 0.35 + r() ** 1.6 * 9; o.position.set(POOL[0] + Math.cos(a) * d, 0.02 + r() * 0.02, POOL[2] + Math.sin(a) * d); o.rotation.set((r() - 0.5) * 0.7, r() * 6, (r() - 0.5) * 0.7); o.scale.setScalar(0.7 + r() * 1.1); if (d < 0.95) o.rotation.x = o.rotation.z = 0; o.updateMatrix(); fall.setMatrixAt(i, o.matrix); fall.setColorAt(i, tint.setHSL(0.07 + r() * 0.06, 0.7, 0.22 + r() * 0.26)); }
+  for (let i = 0; i < many; i++) { const a = r() * 6.283, d = 0.35 + r() ** 1.6 * 9; o.position.set(POOL[0] + Math.cos(a) * d, 0.02 + r() * 0.02, POOL[2] + Math.sin(a) * d); o.rotation.set((r() - 0.5) * 0.7, r() * 6, (r() - 0.5) * 0.7); o.scale.setScalar(0.7 + r() * 1.1); if (d < 1.15) { if (i % 9) o.scale.setScalar(0); o.rotation.x = o.rotation.z = 0; } o.updateMatrix(); fall.setMatrixAt(i, o.matrix); fall.setColorAt(i, tint.setHSL(0.07 + r() * 0.06, 0.7, 0.22 + r() * 0.26)); }
   fall.receiveShadow = true; kit.add(fall);
 
   // --- water
@@ -122,7 +122,7 @@ export function set(env: THREE.Texture | null, low: boolean) {
   sheet.setAttribute("position", new THREE.Float32BufferAttribute([-1.1, 0, 1.5, 0, 1.75, 1.5, 0, 1.75, -1.5, -1.1, 0, -1.5, 1.1, 0, 1.5, 1.1, 0, -1.5], 3)); sheet.setIndex([0, 1, 2, 0, 2, 3, 1, 4, 5, 1, 5, 2, 3, 2, 5]); sheet.computeVertexNormals();
   const skin = new THREE.Mesh(sheet, canvas); skin.castShadow = skin.receiveShadow = true;
   const tent = kit.add(group(skin, post(0.03, 1.9, 0x4a3828, [0, 0, 1.52]), post(0.03, 1.9, 0x4a3828, [0, 0, -1.52])), TENT); tent.rotation.y = 0.75;
-  const logs = kit.add(group(...[0, 1, 2, 3, 4].map((i) => { const l = solid(new THREE.CylinderGeometry(0.05, 0.06, 0.62, 8).rotateZ(1.25).translate(0.16, 0.12, 0), 0x2c1c14); l.rotation.y = i * 1.257; return l; })), FIRE); void logs;
+  kit.add(group(...[0, 1, 2, 3, 4].map((i) => { const l = solid(new THREE.CylinderGeometry(0.05, 0.06, 0.62, 8).rotateZ(1.25).translate(0.16, 0.12, 0), 0x2c1c14); l.rotation.y = i * 1.257; return l; })), FIRE);
   const fire = kit.lamp(0xff8a30, 7, 9, 0.8); fire.position.set(FIRE[0], 0.28, FIRE[2]);
   const flames = Array.from({ length: 7 }, () => { const f = kit.glow(0xff7a20, 0.3, 0.8); kit.add(f); return f; });
   for (let i = 0; i < 3; i++) { const a = i * 2.094 + 0.5, p = post(0.022, 1.95, 0x5a4634); p.position.set(0, -0.98, 0); p.position.y = 0; const pole = group(p); p.geometry.translate(0, -0.95, 0); pole.position.set(FIRE[0], 1.72, FIRE[2]); pole.rotation.set(Math.sin(a) * 0.42, 0, Math.cos(a) * 0.42); kit.add(pole); }
@@ -141,7 +141,7 @@ export function set(env: THREE.Texture | null, low: boolean) {
   };
 
   // --- what lives in the air
-  const mist = kit.mist(0xf0cdb4, 0.34, [[-120, 5, -150], [60, 4, -170], [150, 6, -130], [-30, 6, -205], [-210, 9, -260], [190, 12, -270], [30, 13, -275], [-110, 16, -300], [100, 17, -305]], 130), low_ = kit.mist(0xe8c4ac, 0.16, [[-14, 1.2, -26], [12, 1, -34], [-4, 0.8, -46], [24, 1.6, -30]], 26);
+  const mist = kit.mist(0xecc9b2, 0.24, [[-120, 2, -150], [60, 1, -170], [150, 3, -130], [-30, 2, -205], [-210, 6, -240], [190, 8, -250], [30, 8, -262], [-90, 9, -270], [78, 14, -276], [66, 9, -268]], 84), low_ = kit.mist(0xe8c4ac, 0.16, [[-14, 1.2, -26], [12, 1, -34], [-4, 0.8, -46], [24, 1.6, -30]], 26);
   const wing = new THREE.BufferGeometry(); wing.setAttribute("position", new THREE.Float32BufferAttribute([0.16, 0, 0, -0.16, 0, 0, -0.1, 0.12, 0.42, 0.16, 0, 0, -0.1, 0.12, -0.42, -0.16, 0, 0, 0.26, -0.02, 0, -0.34, -0.02, 0.05, -0.34, -0.02, -0.05], 3));
   const N = low ? 120 : 320, birds = kit.prop(new THREE.InstancedMesh(wing, new THREE.MeshBasicMaterial({ color: 0x1a1518, side: THREE.DoubleSide }), N)); birds.frustumCulled = false;
   const nest = Array.from({ length: N }, () => ({ x: -44 + r() * 62, z: -34 - r() * 40, y: 9 + r() * 12, late: r() ** 2 * 1.1, v: 7 + r() * 6, a: 0.5 + r() * 0.8, w: 11 + r() * 5 }));
@@ -150,16 +150,25 @@ export function set(env: THREE.Texture | null, low: boolean) {
   const spray = clouds(220, 17), wetAir = kit.prop(spray.mesh), dirt = clouds(120, 23, 0x8a6a50), dust = kit.prop(dirt.mesh);
   let pouring = -1, digging = -1;
 
+  // what runs off a lifted hoof: long threads of it, off the hair and down
+  const threads = kit.prop(new THREE.InstancedMesh(new THREE.CylinderGeometry(0.02, 0.075, 1, 5).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ color: 0xe8dcd8, transparent: true, opacity: 0.3, depthWrite: false }), 420)); threads.frustumCulled = false;
+  /** Off a hoof at `x, y, z`, `k` (0..1) of it still to come. */
+  const pour = (x: number, y: number, z: number, t: number, k: number) => { if (k <= 0) return; threads.on(); for (let i = 0; i < 420; i++) { const a = i * 2.399, w = 4.6 + 1.7 * ((i * 0.618) % 1), u = (t * 0.95 + i * 0.377) % 1, top = y + 7.5 - 4 * ((i * 0.31) % 1), drop = u * u * 16; o.position.set(x + Math.cos(a) * w * (1 + 0.1 * u), Math.max(LAKE.y, top - drop), z + Math.sin(a) * w); o.rotation.set(0, 0, 0); o.scale.set(1 + u, i / 420 < k && top - drop > LAKE.y ? 0.25 + u * 1.9 : 0, 1 + u); o.updateMatrix(); threads.setMatrixAt(i, o.matrix); } threads.instanceMatrix.needsUpdate = true; };
+  /** Fog lying between the trees, seen only from over it. */
+  const beds = ([[60, 4, 40], [96, 4, -10], [70, 5, -60], [118, 5, 60], [40, 4, 90], [-6, 5, 120], [90, 5, 130], [-50, 4, 60], [150, 6, 20], [30, 4, -70], [-40, 5, 0]] as const).map(([x, y, z], i) => { const b = kit.prop(kit.glow(0xe2c0b0, 1, 0.24)); b.material.blending = THREE.NormalBlending; b.scale.set(90 + (i % 4) * 16, 40 + (i % 3) * 14, 1); return { b, p: [x, y, z] as P }; }), valley = (t: number) => beds.forEach(({ b, p }) => b.on([p[0] + t, p[1] + 13, p[2]]));
+  /** The air, shot by shot: clear to `near`, gone by `far`, and what colour it goes. The titan's own coat takes a haze of it early (titan-models/skin.ts), so against the sun it is a darker one. */
+  const air = (near: number, far: number, color = HAZE) => { const f = kit.scene.fog; if (f instanceof THREE.Fog) { f.near = near; f.far = far; f.color.setHex(color); } };
+
   const you = kit.you(), ox = giant(kit), lamp = lantern(kit);
   /** How far the ground has thrown the lens, \`since\` seconds after a hoof. */
   const jolt = (since: number, k: number): number => (since < 0 ? 0 : k * Math.exp(-since * 5) * Math.sin(since * 46));
 
   // --- its four walks
-  const asleep: Walk = { ...BED, y: land(BED.x, BED.z) - 1, v: 0, settle: 14.9, phase: (s) => (s < 4.6 ? "omen" : "rise"), pace: 1.05, jaw: (s) => 0.8 * over(s, 4.6, 5.6) * (1 - over(s, 7, 8)) };
+  const asleep: Walk = { ...BED, y: land(BED.x, BED.z) - 1, sunk: (s) => 17 * (1 - over(s, 4.4, 9.4)), v: 0, settle: 14.9, phase: (s) => (s < 4.6 ? "omen" : "rise"), pace: 1.05, jaw: (s) => 0.8 * over(s, 4.6, 5.6) * (1 - over(s, 7, 8)) };
   // out of the lake: three feet stay where they are while the fourth comes at you
   const WADE = 3.4, LIFTS = [0.7, 4] as const, wades: Walk = { x: 6, y: -3.4, z: -166, yaw: Math.PI / 2, v: WADE, settle: 0.5, phase: () => "hunt",
     feet: (s) => [[34, -13], [30, 13], [-30, -13], [-38, 13]].map(([x, z], i) => { const t = Math.max(0, s), gone = WADE * t; if (i !== 1) return { x: x! + 5 - gone, z: z!, up: 0 }; const u = over(t, ...LIFTS), k = Math.min(1, Math.max(0, (t - LIFTS[0]) / (LIFTS[1] - LIFTS[0]))); return { x: x! - 6 - gone + 33 * u, z: z!, up: k <= 0 || k >= 1 ? 0 : k < 0.72 ? Math.sin((k / 0.72) * Math.PI / 2) ** 0.8 : 1 - ((k - 0.72) / 0.28) ** 2 }; }) };
-  const strolls: Walk = { x: 0, y: 0, z: -128, yaw: Math.PI / 2, v: 7, settle: 7, phase: () => "hunt" };
+  const strolls: Walk = { x: 26, y: 0, z: -128, yaw: Math.PI / 2, v: 7, settle: 7, phase: () => "hunt" };
   const DOWN = 4.2, over_: Walk = { x: -9, y: 0, z: -58, yaw: Math.PI / 2, v: 5, settle: 0.5, phase: () => "hunt",
     feet: (s) => [[30, -13], [36, 13], [-36, -13], [-28, 13]].map(([x, z], i) => { const t = Math.max(0, s), gone = 5 * t; if (i !== 0) return { x: x! - gone + 4, z: z!, up: 0 }; const u = over(t, 0.6, DOWN), k = Math.min(1, Math.max(0, (t - 0.6) / (DOWN - 0.6))); return { x: x! - 14 - gone + 32 * u, z: z! + 2 * u, up: k <= 0 || k >= 1 ? 0 : k < 0.78 ? Math.sin((k / 0.78) * Math.PI / 2) ** 0.7 : 1 - ((k - 0.78) / 0.22) ** 2 }; }) };
 
@@ -167,44 +176,44 @@ export function set(env: THREE.Texture | null, low: boolean) {
     entrance: [
       // a puddle, with you and the morning in it
       { cam: (u, s) => ({ from: [0.18, 0.4 + jolt(s - 1.2, 0.004) + jolt(s - 3, 0.012), lerp(3.15, 2.95, u)], at: [0.02, 0.08, 0.5], fov: 33, lens: { focus: 2.1, aperture: 5 } }), act: (u, s) => {
-        kit.lit([0, 0, 0], 9); puddle(s); camp(s, s - 1.2); low_(s); pool.ring(0, POOL[0], POOL[2], s - 1.2, 1.5); pool.ring(1, POOL[0], POOL[2], s - 1.42, 1.4); pool.ring(2, POOL[0], POOL[2], s - 3, 1.9); pool.ring(3, POOL[0], POOL[2], s - 3.2, 1.8);
+        kit.lit([0, 0, 0], 9); air(60, 1250); puddle(s); camp(s, s - 1.2); low_(s); pool.ring(0, POOL[0], POOL[2], s - 1.2, 1.5); pool.ring(1, POOL[0], POOL[2], s - 1.42, 1.4); pool.ring(2, POOL[0], POOL[2], s - 3, 1.9); pool.ring(3, POOL[0], POOL[2], s - 3.2, 1.8);
         you.at([0.08, 0, -0.12], Math.PI / 2, s > 1.6 ? "look" : "idle", s); lamp.on([0.62, 0, -0.05]); lamp.shine(2, 0.8);
       } },
       // the camp: the kettle won't hang still, and then the birds
       { cam: (u, s) => ({ from: [lerp(4.55, 4.45, u), 1.16 + jolt(s - 1.6, 0.02), lerp(-0.72, -0.8, u)], at: [lerp(0.4, 0, u), lerp(1.75, 3.1, over(s, 1.8, 3.6)), -9], fov: 42, lens: { focus: lerp(2.1, 9, over(s, 1.7, 2.5)), aperture: 7 } }), act: (u, s) => {
-        kit.lit([0, 0, -4], 14); camp(4.2 + s, s < 1.6 ? 4.2 + s - 3 : s - 1.6); low_(4 + s); flock(s - 1.95); shore(s);
+        kit.lit([0, 0, -4], 14); air(60, 1250); camp(4.2 + s, s < 1.6 ? 4.2 + s - 3 : s - 1.6); low_(4 + s); flock(s - 1.95); shore(s);
         you.at([0.6, 0, -4.6], lerp(0.1, -1.9, over(s, 1.8, 2.4)), "look", 0.4 + s * 0.7); lamp.on([1.05, 0, -4.4]); lamp.shine(3, 0.9);
       } },
       // some hills. Count them.
       { cam: (u, s) => ({ from: [lerp(-8, -4, u), lerp(8.6, 9.6, u) + jolt(s - 10.6, 0.1), 30], at: [lerp(2, 5, u), lerp(38, 46, over(s, 4, 9)), BED.z], fov: lerp(31, 28, u), lens: { focus: 380, aperture: 9 } }), act: (u, s) => {
-        kit.lit([0, 20, -300], 170); shore(s); mist(s); low_(8 + s); camp(8.8 + s, 9); ox.play(asleep, s); flock(4.6 + s); lamp.on([1.2, 0, -4.2]); lamp.shine(3, 1.6); you.at([0.7, 0, -4.4], -Math.PI / 2, "idle", s);
+        kit.lit([0, 20, -300], 170); air(120, 1500, 0x8d7484); shore(s); mist(s); low_(8 + s); camp(8.8 + s, 9); ox.play(asleep, s); flock(4.6 + s); lamp.on([1.2, 0, -4.2]); lamp.shine(3, 1.6); you.at([0.7, 0, -4.4], -Math.PI / 2, "idle", s);
       } },
       // from the water, looking up: a hoof as wide as a barn, and the lake coming off it
-      { cam: (u, s) => ({ from: [16 - u * 1.5, 0.55 + jolt(s - 4, 0.5), -84], at: [lerp(-6, -5, u), lerp(13, 19, over(s, 0.4, 3)) - 5 * over(s, 3.2, 4), -122], fov: 52, lens: { focus: 44, aperture: 40 } }), act: (u, s, dt) => {
-        kit.lit([0, 20, -130], 110); shore(20 + s); mist(20 + s); ox.play(wades, s);
+      { cam: (u, s) => ({ from: [4 - u * 2, 0.55 + jolt(s - 4, 0.5), -80], at: [lerp(-5, -6, u), lerp(11, 16, over(s, 0.4, 3)) - 4 * over(s, 3.2, 4), -122], fov: 64, lens: { focus: 44, aperture: 40 } }), act: (u, s, dt) => {
+        kit.lit([0, 20, -130], 110); air(60, 900); shore(20 + s); mist(20 + s); ox.play(wades, s);
         const f = wades.feet!(s)[1]!, x = wades.x - f.z, z = wades.z + WADE * s + f.x, y = wades.y + f.up * 6.5, a = spray.rnd;
         if (s < pouring || pouring < 0) for (let i = 0; i < 60; i++) spray.update(0.2, 0, 0); pouring = s;
+        pour(x, y, z, s, over(s, LIFTS[0] + 0.3, 1.5) * (1 - 0.75 * over(s, 2, 3.9)));
         wetAir.on(); if (dt > 0) {
-          if (f.up > 0.12 && s < 3.6) for (let i = 0; i < 4; i++) { const g = a() * 6.283, k = 3.5 + a() * 2.6; spray.throwUp([x + Math.cos(g) * k, y + 0.5 + a() * 6, z + Math.sin(g) * k], [Math.cos(g) * 0.8, -1 - a() * 2, Math.sin(g) * 0.8 - 1], { life: 1.5, from: 0.7, to: 2.6 + a() * 1.4, fall: 9, drag: 0.1, alpha: 0.75, wet: true }); }
-          if (s > 4 && s < 4.35) for (let i = 0; i < 9; i++) { const g = a() * 6.283, v = 9 + a() * 12; spray.throwUp([x + Math.cos(g) * 6, -0.4, z + Math.sin(g) * 6], [Math.cos(g) * v, 9 + a() * 13, Math.sin(g) * v], { life: 2.2, from: 1.6, to: 6 + a() * 4, fall: 14, drag: 0.25, alpha: 0.9, wet: true }); }
+          if (f.up > 0.12 && s < 3.6 && a() < 0.7) { const g = a() * 6.283; spray.throwUp([x + Math.cos(g) * 5.5, -0.5, z + Math.sin(g) * 5.5], [Math.cos(g) * 2, 1.5 + a() * 2, Math.sin(g) * 2], { life: 1.1, from: 0.8, to: 3, fall: 5, drag: 0.4, alpha: 0.28, wet: true }); }
+          if (s > 4 && s < 4.3) for (let i = 0; i < 5; i++) { const g = a() * 6.283, v = 10 + a() * 13; spray.throwUp([x + Math.cos(g) * 6.5, -0.4, z + Math.sin(g) * 6.5], [Math.cos(g) * v, 4 + a() ** 2 * 15, Math.sin(g) * v], { life: 1.7, from: 0.8, to: 3 + a() * 3, fall: 13, drag: 0.25, alpha: 0.4, wet: true }); }
           spray.update(dt, 0, 0);
         }
         lake.ring(0, x, z, s - LIFTS[0], 26); lake.ring(1, x, z, s - 1.6, 22); lake.ring(2, x, z, s - 4, 44); lake.ring(3, wades.x + 13, -128, s, 20);
       } },
       // over its back: a wood, a cabin with somebody in, and one lantern, a long way down
-      { cam: (u, s) => { const z = strolls.z + 7 * s, k = over(u, 0, 1); return { from: [lerp(-17, -12, k), lerp(94, 101, k), z + lerp(-62, 2, k)], at: [lerp(2, 1, k), lerp(66, 0, over(u, 0.1, 0.95)), lerp(z + 10, -4, over(u, 0.1, 0.95))], fov: lerp(46, 40, u), lens: { focus: lerp(48, 125, over(u, 0.3, 0.8)), aperture: 60 } }; }, act: (u, s) => {
-        kit.lit([0, 30, -50], 120); shore(25 + s); mist(25 + s); low_(25 + s); camp(25.6 + s, 9); ox.play(strolls, s); you.at([0, 0, 1.6], -Math.PI / 2, "idle", s); lamp.on([0.6, 0, 1.4]); lamp.shine(14, 5.5);
+      { cam: (u, s) => { const z = strolls.z + 7 * s, k = over(u, 0, 1); return { from: [lerp(-16, -8, k), lerp(108, 116, k), z + lerp(-88, -66, k)], at: [lerp(18, 6, k), lerp(72, 14, over(u, 0.15, 0.95)), lerp(z + 10, 4, over(u, 0.15, 0.95))], fov: lerp(46, 33, over(u, 0.2, 1)), lens: { focus: lerp(95, 170, over(u, 0.3, 0.8)), aperture: 90 } }; }, act: (u, s) => {
+        kit.lit([10, 30, -50], 120); air(50, 620, 0xa98a88); valley(s); shore(25 + s); mist(25 + s); low_(25 + s); camp(25.6 + s, 9); ox.play(strolls, s); you.at([0, 0, 1.6], -Math.PI / 2, "idle", s); lamp.on([0.6, 0, 1.4]); lamp.shine(60, 9);
       } },
       // your own eyes
-      { cam: (u, s) => ({ from: [0, 1.72 + jolt(s - DOWN, 0.16) - 0.35 * over(s, DOWN, DOWN + 0.25), 3], at: [lerp(1.5, 2, u), lerp(9, 17, over(s, 0, 2.6)) - 11 * over(s, 3, DOWN + 0.1), lerp(-22, -14, u)], fov: 62, roll: jolt(s - DOWN, 0.05), lens: { focus: 24, aperture: 26 } }), act: (u, s, dt) => {
-        kit.lit([0, 10, -24], 95); low_(31 + s); mist(31 + s); shore(31 + s); camp(31.8 + s, s - DOWN); ox.play(over_, s);
+      { cam: (u, s) => ({ from: [0, 1.72 + jolt(s - DOWN, 0.16) - 0.35 * over(s, DOWN, DOWN + 0.25), 3], at: [lerp(1.5, 2, u), lerp(9, 17, over(s, 0, 2.6)) - 14 * over(s, 3, DOWN + 0.1), lerp(-22, -14, u)], fov: 62, roll: jolt(s - DOWN, 0.05), lens: { focus: 24, aperture: 26 } }), act: (u, s, dt) => {
+        kit.lit([0, 10, -24], 95); air(40, 900); low_(31 + s); mist(31 + s); shore(31 + s); camp(31.8 + s, s - DOWN); ox.play(over_, s);
         const sway = 0.06 * Math.sin(s * 2.1) + 0.5 * jolt(s - DOWN, 1), f = over_.feet!(s)[0]!, x = over_.x - f.z, z = over_.z + 5 * s + f.x, a = dirt.rnd;
-        lamp.on([0.52 + sway * 0.4, 1.16 + jolt(s - DOWN, 0.1) - 0.3 * over(s, DOWN, DOWN + 0.25), 2.05], 0.4); lamp.rotation.z = sway; lamp.shine(1.6, 0.7);
+        lamp.on([0.5 + sway * 0.4, 1.36 + jolt(s - DOWN, 0.1) - 0.3 * over(s, DOWN, DOWN + 0.25), 2.05], 0.4); lamp.rotation.z = sway; lamp.shine(1.6, 0.7);
         if (s < digging || digging < 0) for (let i = 0; i < 60; i++) dirt.update(0.2, 0, 0); digging = s;
-        dust.on(); if (dt > 0) { if (s > DOWN && s < DOWN + 0.3) for (let i = 0; i < 8; i++) { const g = a() * 6.283, v = 8 + a() * 9; dirt.throwUp([x + Math.cos(g) * 5.5, 0.6, z + Math.sin(g) * 5.5], [Math.cos(g) * v, 3 + a() * 6, Math.sin(g) * v], { life: 2.4, from: 1, to: 6 + a() * 4, fall: 5, drag: 0.8, alpha: 0.8 }); } dirt.update(dt, 0, 0); }
+        dust.on(); if (dt > 0) { if (s > DOWN && s < DOWN + 0.3) for (let i = 0; i < 4; i++) { const g = a() * 6.283, v = 8 + a() * 9; dirt.throwUp([x + Math.cos(g) * 5.5, 0.6, z + Math.sin(g) * 5.5], [Math.cos(g) * v, 3 + a() * 6, Math.sin(g) * v], { life: 2.4, from: 1, to: 6 + a() * 4, fall: 5, drag: 0.8, alpha: 0.55 }); } dirt.update(dt, 0, 0); }
       } },
     ],
   };
-  void box; void mix;
   return { kit, film };
 }

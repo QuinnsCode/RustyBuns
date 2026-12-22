@@ -553,8 +553,8 @@ const films = filmStage({ renderer, tier: () => drawn, env: () => scene.environm
 const filmsSeen = seenFilms(localStorage);
 /** Plays `id`'s film if its set is up: whole the first time, its two seconds after that. False: the plain scene plays instead. */
 function rollFilm(id: string, part: Part): boolean {
-  if (!filmed(id) || !films.ready(id)) return false;
-  const short = filmsSeen.has(id, part), s = film(id, part, short), name = creature(id).name;
+  if (!(filmed(id) || isLegend(id)) || !films.ready(id)) return false;
+  const short = filmsSeen.has(id, part), s = film(id, part, short), name = isLegend(id) ? WORDS[id].name : creature(id).name;
   if (!director.play(short ? s : memories.mark(s, { id: `film:${id}:${part}`, scene: `${id}-${part}`, title: { entrance: `${name}: how it came in`, bind: `${name}: how it went into the Book`, loss: `${name}: what it did with you` }[part], sub: "Film" }))) return false;
   filmsSeen.add(id, part);
   return true;
@@ -879,6 +879,13 @@ const world = worldView(scene, camera, {
   titans: {
     ready: () => !!journey && Object.values(journey.cleared).some((k) => k > 0) && !director.beat && !m,
     shake: () => looks.shake,
+    // whole, once: after that it rises where you stand (titan-view.ts)
+    film: {
+      want: (id) => { if (isLegend(id) && !filmsSeen.has(id, "entrance")) void films.want(id); },
+      roll: (id) => isLegend(id) && !filmsSeen.has(id, "entrance") && rollFilm(id, "entrance"),
+      on: () => director.beat?.id === "film",
+      drop: (id) => { if (films.state().wanted === id) films.drop(); },
+    },
     fire: () => (journey && restedAt && journey.fires.includes(restedAt) ? restedAt : journey?.fires.at(-1) ?? null),
     over: (id, how) => {
       const words = WORDS[id], was = journey?.titans?.[id] ?? { lived: 0, taken: 0 }, line = words[how][was[how] % words[how].length]!;
@@ -2918,7 +2925,7 @@ function frame(now: number) {
   cinema(director.stage);
   drown.update(director.stage);
   filmNoise.update(director.paused ? null : director.stage.film);
-  if (world.shown && journey) { const g = REGIONS[world.pose().region - 1]; if (g?.tier === "playable" && cleared(journey, g.n) >= SECTIONS - 1) { const id = mythicOf(g).id; if (filmed(id)) void films.want(id); } }
+  if (world.shown && journey && !world.hunted) { const g = REGIONS[world.pose().region - 1]; if (g?.tier === "playable" && cleared(journey, g.n) >= SECTIONS - 1) { const id = mythicOf(g).id; if (filmed(id)) void films.want(id); } }
   const reel = films.step(director.stage.film, dt, camera.aspect);
   const wild = world.ambient();
   wilds.update(wild, dt);

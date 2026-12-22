@@ -38,7 +38,7 @@ interface Loaded { id: Star; kit: Kit; film: Partial<Film> }
 export interface StageOptions extends LensHost { env: () => THREE.Texture | null; still: () => boolean; low: () => boolean; warm: (scene: THREE.Scene, camera: THREE.Camera) => Promise<unknown> }
 
 export function filmStage(o: StageOptions) {
-  const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 900), glass = lens(o);
+  const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 4000), glass = lens(o);
   let through: Cam["lens"], wanted: Star | null = null, loading: Promise<boolean> | null = null, now: Loaded | null = null, was: Rolling | null = null, shot = -1;
 
   const takesOf = (film: Partial<Film>, part: Rolling["part"]) => film[part] ?? [];
