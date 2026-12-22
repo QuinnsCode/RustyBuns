@@ -32,9 +32,15 @@ test.skipIf(!chromePath())("each titan comes when called; run from one and live,
     await call("leviathan");
     await tab.eval("mythicMasters.titans.clear()");
 
-    // The ox: run across its path until it has had enough.
+    // The ox rises on its film the first time, and waits for it. A key skips it, and the hunt is on: run across its path
+    // until it has had enough.
     await call("blue-ox");
-    await tab.eval(`mythicMasters.titans.skipTo("hunt")`);
+    await waitFor(tab, "the ox's set", "mythicMasters.films.state().ready === 'blue-ox'", 90_000, "mythicMasters.films.state()");
+    await tab.eval(`mythicMasters.titans.skipTo("rise")`);
+    await waitFor(tab, "its film", "mythicMasters.films.state().playing?.t > 1", 60_000, "mythicMasters.films.state()");
+    expect((await tab.eval<Hunt>(`${state}.hunt`))?.phase).toBe("rise");
+    await tab.eval("mythicMasters.director.skip()");
+    await waitFor(tab, "the hunt after the film", `mythicMasters.films.state().playing === null && ${state}.hunt?.phase === "hunt"`, 60_000, state);
     await tab.eval(`window.__run = setInterval(() => { const h = ${state}.hunt, w = mythicMasters.world.state(); if (h) mythicMasters.world.face(w.x - Math.sin(h.yaw) * 50, w.z + Math.cos(h.yaw) * 50); }, 100); mythicMasters.hold(["forward", "dash"])`);
     await waitFor(tab, "twelve seconds of the ox's hunt lived through", `(${state}.hunt?.t ?? 0) > 36`, 60_000, state);
     expect((await tab.eval<{ soul: unknown }>(state)).soul).toBeNull();
