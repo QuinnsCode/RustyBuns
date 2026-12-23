@@ -87,7 +87,7 @@ function record(b: Beast, c: Clip): Take {
   const who = ROSTER.find((x) => x.id === id)!, m = newMatch(who, who);
   place(m, c);
   const made = m.f.map(() => new Puppet(b, body(who), who.archetype, who.fields)), two: [Puppet, Puppet] = [made[0]!, made[1]!]; pair = two;
-  for (const p of two) { p.footing = url.searchParams.has("loose") ? null : RING; if (c.draft) p.legs = { ...p.legs, ...c.draft.legs }; scene.add(p.group); }
+  for (const p of two) { p.footing = url.searchParams.has("loose") ? null : RING; if (c.draft?.legs) p.legs = { ...p.legs, ...c.draft.legs }; if (c.draft?.blow) p.strong = c.draft.blow; scene.add(p.group); }
   const out: Take = { clip: c, frames: c.length, me: track(two[0], b, c.length), foe: track(two[1], b, c.length), phase: [], state: [], move: null };
   const lead = c.lead ?? 0;
   // main.ts's draw(): each body squares up as the gap opens, and looks at its foe

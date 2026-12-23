@@ -1,6 +1,6 @@
 // Every move the animation studio plays (scripts/studio.ts): each is a script of button presses for the real sim, so what
 // you scrub is what a fight shows. The creature starts at the ring's middle facing +x, toward its foe.
-import type { Legs, Paces } from "../src/beasts.ts";
+import type { Blow, Paces } from "../src/beasts.ts";
 import { IDLE, step, type Fighter, type Input, type Match } from "../src/sim.ts";
 
 export interface Clip {
@@ -16,7 +16,7 @@ export interface Clip {
   foeKeys?: (t: number, me: Fighter, foe: Fighter) => Partial<Input>;
   only?: (me: Fighter) => boolean;
   /** Legs to try on, for the owner to judge, that the game doesn't wear yet: this creature's, and at which paces. */
-  draft?: { id: string; legs: Paces };
+  draft?: { id: string; legs?: Paces; blow?: Blow };
 }
 
 const tap = (k: keyof Input, at = 6, long = 3) => (t: number): Partial<Input> => (t >= at && t < at + long ? { [k]: true } : {});
@@ -26,11 +26,13 @@ const flies = (f: Fighter) => f.b.air === "flight";
 const overEdge = (f: Fighter) => { f.pos = { x: -16.35, y: -0.5, z: 0 }; f.vel = { x: 0, y: -2, z: 0 }; f.onGround = false; f.yaw = 0; };
 const ledge = (then: (t: number) => Partial<Input>) => (t: number, me: Fighter): Partial<Input> => (me.state === "ledge" ? then(t) : t < 20 ? { mx: 1 } : {});
 
-/** The hodag giving ground: short low steps on diagonal pairs, the hinds reaching back, its face and weight on the foe. */
-const BACK_DRAFT: Legs = { square: 0, roll: 0.03, bend: 0.08, shift: 0.03, tip: 0.05, turn: 0.4, nod: 0.2, back: 0.04, narrow: 0.85, wide: 1.05, out: 0.03, liftF: 0.4, liftH: 0.4, toeF: 0.4, toeH: 0.4, slow: 1.1, lean: -0.4 };
-/** And going round one: less side-on than the plain stance, so no leg has to cross under it. */
-const SIDE_DRAFT: Legs = { square: 0.3, roll: 0.03, bend: 0.05, shift: 0.03, tip: 0.05, turn: 0.4, nod: 0.2, back: 0.04, narrow: 0.95, wide: 1.05, out: 0, liftF: 0.4, liftH: 0.4, toeF: 0.4, toeH: 0.4, slow: 1.15, lean: 0 };
-const GROUND_DRAFT = { id: "hodag", legs: { back: BACK_DRAFT, side: SIDE_DRAFT } };
+/** The hodag's strong blow, as a rhino or a bison throws one: back over its haunches with the horns brought low, a drive
+ * from the hinds with them still low, then the head and shoulders heave up under the foe. */
+const HOOK: Blow = {
+  gather: { x: -0.24, y: 0.07, pitch: 0.08, yaw: 0.16, roll: 0.05, headX: -0.1, headY: -0.24, headZ: -0.1 },
+  hit: { x: 0.3, y: 0, pitch: -0.08, yaw: 0, roll: 0, headX: 0.2, headY: -0.16, headZ: 0 },
+  past: { x: 0.32, y: 0.05, pitch: 0.4, yaw: -0.18, roll: -0.08, headX: 0.12, headY: 0.5, headZ: 0.12 },
+};
 
 export const CLIPS: Clip[] = [
   { id: "idle", name: "Stand", group: "On its feet", length: 180, lead: 60 },
@@ -38,9 +40,7 @@ export const CLIPS: Clip[] = [
   { id: "trot", name: "Trot", group: "On its feet", length: 120, lead: 60, gap: 14, set: (f) => { f.pos.x = -8; }, keys: () => ({ mx: 0.4 }) },
   { id: "run", name: "Run", group: "On its feet", length: 100, lead: 50, gap: 22, set: (f) => { f.pos.x = -11; }, keys: () => ({ mx: 1 }) },
   { id: "back", name: "Back away", group: "On its feet", length: 100, lead: 40, gap: 4, set: (f) => { f.pos.x = 8; }, keys: () => ({ mx: -1 }) },
-  { id: "back-draft", name: "Back away, proposed", group: "On its feet", length: 100, lead: 40, gap: 4, set: (f) => { f.pos.x = 8; }, keys: () => ({ mx: -1 }), draft: GROUND_DRAFT },
   { id: "circle", name: "Circle the foe", group: "On its feet", length: 120, lead: 40, gap: 5, keys: (_, me, foe) => { const a = Math.atan2(foe.pos.z - me.pos.z, foe.pos.x - me.pos.x); return { mx: -Math.sin(a), mz: Math.cos(a) }; } },
-  { id: "circle-draft", name: "Circle the foe, proposed", group: "On its feet", length: 120, lead: 40, gap: 5, keys: (_, me, foe) => { const a = Math.atan2(foe.pos.z - me.pos.z, foe.pos.x - me.pos.x); return { mx: -Math.sin(a), mz: Math.cos(a) }; }, draft: GROUND_DRAFT },
   { id: "stop", name: "Start and stop", group: "On its feet", length: 120, gap: 14, set: (f) => { f.pos.x = -8; }, keys: (t) => (t > 10 && t < 60 ? { mx: 1 } : {}) },
   { id: "turn", name: "Turn about", group: "On its feet", length: 110, lead: 20, gap: 5, foeKeys: () => ({}), set: (f) => { f.yaw = Math.PI; } },
   { id: "dash", name: "Dash in", group: "On its feet", length: 60, gap: 14, set: (f) => { f.pos.x = -6; }, keys: (t) => ({ ...tap("dash")(t), ...(t >= 5 && t < 20 ? { mx: 1 } : {}) }) },
@@ -54,6 +54,7 @@ export const CLIPS: Clip[] = [
 
   { id: "light", name: "Light", group: "Attacks", length: 60, gap: "touch", keys: tap("light") },
   { id: "heavy", name: "Strong", group: "Attacks", length: 100, gap: "touch", keys: tap("heavy") },
+  { id: "heavy-draft", name: "Strong, proposed", group: "Attacks", length: 100, gap: "touch", keys: tap("heavy"), draft: { id: "hodag", blow: HOOK } },
   { id: "charged", name: "Strong, held", group: "Attacks", length: 150, gap: "touch", keys: tap("heavy", 6, 60) },
   { id: "launcher", name: "Launcher", group: "Attacks", length: 100, gap: "touch", keys: (t) => ({ ...tap("heavy", 8)(t), up: t >= 8 && t < 11 }) },
   { id: "special", name: "Special", group: "Attacks", length: 90, keys: tap("special"), set: full },

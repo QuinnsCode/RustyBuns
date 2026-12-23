@@ -129,6 +129,27 @@ export function attackPose(f: Fighter): { slot: Move["slot"]; fx: Move["fx"]; k:
   return { slot: f.act.move.slot, fx: f.act.move.fx, k, wind, motion: f.act.move.motion };
 }
 
+/** One pose of a blow, off the body's own stance: the hips ahead and up (`x`, `y`), the nose up (`pitch`), the body turned and
+ * leaning (`yaw`, `roll`), and the head ahead, up and aside of the body. Lengths are of the height, angles radians. */
+export interface Stand { x: number; y: number; pitch: number; yaw: number; roll: number; headX: number; headY: number; headZ: number }
+/** A blow the way a kind of skeleton throws it, as the poses it goes through: `gather` through the wind-up, `hit` as it
+ * lands, `past` where its weight carries it on to; then it comes home over the recovery. */
+export interface Blow { gather: Stand; hit: Stand; past: Stand }
+const AT_EASE: Stand = { x: 0, y: 0, pitch: 0, yaw: 0, roll: 0, headX: 0, headY: 0, headZ: 0 };
+const STAND_KEYS = Object.keys(AT_EASE) as (keyof Stand)[];
+/** When a blow is in which pose: gathered by `GATHERED` of the wind-up, let go at `LOOSED` of it; and how fast (per second) the body follows. */
+const GATHERED = 0.5, LOOSED = 0.72, BLOW_EASE = 45;
+/** The two poses a blow is between now and how far along (0 to 1): slow into the gather, ever faster into the hit. */
+function blowAt(b: Blow, f: Fighter): [Stand, Stand, number] {
+  const fr = swingOf(f), t = f.t, u = t / fr.startup, ease = (x: number) => { const e = Math.max(0, Math.min(1, x)); return e * e * (3 - 2 * e); };
+  if (t < fr.startup) {
+    if (u < LOOSED || (f.act?.move.tempo.kind === "charge" && !!f.act.key && f.prev[f.act.key])) return [AT_EASE, b.gather, ease(u / GATHERED)];
+    return [b.gather, b.hit, ((u - LOOSED) / (1 - LOOSED)) ** 2];
+  }
+  const since = t - fr.startup, on = fr.active + 2, held = on + fr.recovery * 0.15;
+  return since < held ? [b.hit, b.past, Math.sin(Math.min(1, since / on) * Math.PI / 2)] : [b.past, AT_EASE, ease((since - held) / (fr.active + fr.recovery - held))];
+}
+
 /** How each archetype throws itself into a move: how big the motion is, how low it crouches to coil, how far it
  * twists at the hips, and whether a slam is a stamp of the front feet. */
 const STYLE: Record<Archetype, { amp: number; crouch: number; twist: number; stomp: number }> = {
@@ -682,6 +703,10 @@ const LEGS: Record<string, Paces> = {
   hodag: {
     walk: { square: 0, roll: 0.05, bend: 0.12, shift: 0.05, tip: 0.05, turn: 0.4, nod: 0.12, back: 0.12, narrow: 0.75, wide: 1.05, out: 0.06, liftF: 0.45, liftH: 0.3, toeF: 0.4, toeH: 0.7, slow: 1.35, lean: 1 },
     trot: HODAG_RUN, gallop: HODAG_RUN,
+    // giving ground: short low steps, the hinds reaching back, its face and weight on the foe
+    back: { square: 0, roll: 0.03, bend: 0.08, shift: 0.03, tip: 0.05, turn: 0.4, nod: 0.2, back: 0.04, narrow: 0.85, wide: 1.05, out: 0.03, liftF: 0.4, liftH: 0.4, toeF: 0.4, toeH: 0.4, slow: 1.1, lean: -0.4 },
+    // going round a foe: less side-on than the plain stance, so no leg has to cross under it
+    side: { square: 0.3, roll: 0.03, bend: 0.05, shift: 0.03, tip: 0.05, turn: 0.4, nod: 0.2, back: 0.04, narrow: 0.95, wide: 1.05, out: 0, liftF: 0.4, liftH: 0.4, toeF: 0.4, toeH: 0.4, slow: 1.15, lean: 0 },
   },
 };
 /** How fast (per second) the legs take up a pace's ways and leave them. */
@@ -829,6 +854,11 @@ export class Puppet {
   private riseT = 0;
   private wasStun = false;
   private planted = 0;   // 0 to 1: planted behind a swing's armour (sim poise)
+  /** Its own strong blow (`Blow`), in place of the plain one; and the pose of it the body is in now. */
+  strong: Blow | null = null;
+  private readonly stand: Stand = { ...AT_EASE };
+  private stepped = false;   // whether its front feet have left for the strong blow under way
+  private readonly met = new THREE.Vector3();   // how far its strong blow slid it to meet the foe
   private bared = 0;     // 0 to 1: reared back over something it will throw, chest open to a jab
   private walk = 0;
   private sway = 0;
@@ -1195,6 +1225,12 @@ export class Puppet {
     for (const m of this.materials) m.dispose();
     this.loose?.dispose();
   }
+  /** Ease the body into its own blow's pose, or out of it. */
+  private stepBlow(f: Fighter, dt: number, on: Blow | null) {
+    const [a, b, k] = on ? blowAt(on, f) : [AT_EASE, AT_EASE, 0], follow = 1 - Math.exp(-BLOW_EASE * dt);
+    for (const n of STAND_KEYS) this.stand[n] += (a[n] + (b[n] - a[n]) * k - this.stand[n]) * follow;
+    return this.stand;
+  }
   /** Ease the legs toward their own ways (`Legs`) for the way the body goes: `ahead` from 1 through 0 (sideways) to -1
    * (backward), or null when it isn't walking, which takes them back to the plain ones. */
   private stepLegs(dt: number, ahead: number | null) {
@@ -1244,9 +1280,10 @@ export class Puppet {
     const pose = attackPose(f);
     // The pose follows how the move looks: a slam, rampage or breath throws the body forward, a rising strike,
     // nova or rain rears up to call it down, a jab, orb or beam thrusts the head. Each first coils the other way.
-    const forward = !!pose && (pose.fx === "slam" || pose.fx === "rampage" || pose.fx === "breath" || pose.fx === "wave");
-    const upward = !!pose && (pose.fx === "rise" || pose.fx === "nova" || pose.fx === "rain");
-    const thrust = !!pose && (pose.fx === "jab" || pose.fx === "orb" || pose.fx === "beam");
+    const strong = grounded && pose?.slot === "heavy" ? this.strong : null, plain = !!pose && !strong, thrown = this.stepBlow(f, dt, strong);
+    const forward = plain && (pose.fx === "slam" || pose.fx === "rampage" || pose.fx === "breath" || pose.fx === "wave");
+    const upward = plain && (pose.fx === "rise" || pose.fx === "nova" || pose.fx === "rain");
+    const thrust = plain && (pose.fx === "jab" || pose.fx === "orb" || pose.fx === "beam");
     const k = pose ? pose.k * A.amp : 0, wind = pose ? pose.wind : 0;
     const mo = pose?.motion, mk = pose ? pose.k : 0, wk = Math.max(wind, mk);   // a signature's own motion, by wind-up and strike
     const S = this.strike, H = this.hit;
@@ -1263,7 +1300,8 @@ export class Puppet {
     // its kind's wind-up (#7291): how deep it gathers, how far the front lifts (and then strikes down), how far the spine swings
     if (forward || thrust) { dip += wind * A.crouch * (S.coil - 1); pitch += wind * S.rear - mk * S.rear * 0.5; twist *= S.twist; }
     // weight: a heavy move sinks the body into its coil and then leans its whole mass through the swing
-    const wt = pose ? WEIGHT[pose.slot] : 0;
+    const wt = plain ? WEIGHT[pose.slot] : 0;
+    pitch += thrown.pitch; twist += thrown.yaw; roll += thrown.roll;
     dip += wind * wt * 0.06; pitch -= mk * wt * 0.1 * A.amp;
     const stunK = f.state === "stun" ? Math.min(1, f.stun / 20) : 0;
     // a blow sits the body down into its legs for the whole stun, deepest on a heavy one (#4046 round 5: struck bodies
@@ -1478,7 +1516,12 @@ export class Puppet {
       // up to the other body's edge, not into it (it stopped at the striker's own radius from the other's centre, so a
       // wide target swallowed the strike: #4645)
       const dx = look.x - f.pos.x, dz = look.z - f.pos.z, d = Math.hypot(dx, dz), gap = d - (foeRadius ?? this.radius) - this.front * s;
-      if (d > 0.01 && gap > 0 && gap < 1.5) g.position.add(this.tmp.set(dx / d, 0, dz / d).multiplyScalar(gap * pose.k));
+      this.tmp.set(0, 0, 0);
+      if (d > 0.01 && gap > 0 && gap < 1.5) this.tmp.set(dx / d, 0, dz / d).multiplyScalar(gap);
+      // its own strong blow stays where it met the foe: measured on after the hit, the gap grew as the foe was knocked away, so
+      // the body flew after it and then let go in one frame
+      if (strong) { if (f.act.hit) this.tmp.copy(this.met); else this.met.copy(this.tmp); }
+      g.position.addScaledVector(this.tmp, pose.k);
       // the launcher leaps to what it hits overhead (sim RISE), instead of landing from the ground
       if (f.act.move.slot === "launcher") g.position.y += Math.min(RISE, Math.max(0, look.y - f.pos.y - f.b.height * 0.7)) * pose.k;
     }
@@ -1528,6 +1571,18 @@ export class Puppet {
           ft.swing = 0.13; ft.t = 0; ft.ahead = 0;
         }
       }
+      // its own strong blow is stepped into: as it lets go, the front feet leave the ground and land where the hit will carry it
+      const fr = strong ? swingOf(f) : null, loosed = !!fr && pose!.wind < 1 && f.t >= fr.startup * LOOSED && f.t <= fr.startup + 1;
+      if (loosed && !this.stepped && strong) {
+        const on = strong.hit.x * h * s, c = Math.cos(f.yaw), n = Math.sin(f.yaw), near = look ? Math.hypot(look.x - f.pos.x, look.z - f.pos.z) - (foeRadius ?? this.radius) - this.front * s : 0;
+        const far = on + (near < 1.5 ? Math.max(0, near) : 0);
+        for (const ft of this.feet) if (ft.place % 2) {
+          ft.from.copy(ft.planted);
+          this.homeWorld(ft, ft.to); ft.to.x += c * far; ft.to.z += n * far; ft.to.y = f.pos.y; this.onLand(ft.to);
+          ft.swing = Math.max(0.05, (fr!.startup - f.t + 1) / 60); ft.t = 0; ft.ahead = 0;
+        }
+      }
+      this.stepped = loosed;
       const reeling = this.stagger > 0.12 || this.kb > 0.05;
       const swinging = this.feet.filter((ft) => ft.t < 1).length;
       const due = this.feet.filter((ft) => ft.t >= 1)
@@ -1687,7 +1742,7 @@ export class Puppet {
     this.ksV += (400 * (kt - this.ks) - 2 * 0.35 * 20 * this.ksV) * kdt;
     this.ks += this.ksV * kdt;
     const past = Math.max(0, this.ks - kt) * this.strike.follow;
-    let rx = (past * 0.18 + lunge * 0.14 + jab * 0.03 - rear * 0.06 - back * 0.08 - stunK * 0.07 - this.stagger * 0.12 * this.hit.shove - curl * 0.14 + rebound * 0.12 - this.recoil * 0.1) * h; // a hit knocks the hips back
+    let rx = (thrown.x + past * 0.18 + lunge * 0.14 + jab * 0.03 - rear * 0.06 - back * 0.08 - stunK * 0.07 - this.stagger * 0.12 * this.hit.shove - curl * 0.14 + rebound * 0.12 - this.recoil * 0.1) * h; // a hit knocks the hips back
     // contact: the bodies meet instead of passing through. Each keeps its front (snout, horns) outside the other's
     // body (taken as wide as its own); a lunge that would cross it stops there, and the stop jars the striker: a squash along
     // the blow, the same spring a hit rings. Already too close, the body leans back from the other, a little.
@@ -1704,7 +1759,7 @@ export class Puppet {
       } else this.blocked = false;
     }
     const bounce = mo === "drum" ? Math.sin(tick * 0.9) * 0.05 * wk : 0, arch = mo === "roll" ? mk * 0.04 : 0;
-    let ry = bodyY + bob + heave + (rear * 0.12 - lunge * 0.06 - dip - this.recoil * 0.07 * this.upright + bounce + arch) * h;
+    let ry = bodyY + bob + heave + (thrown.y + rear * 0.12 - lunge * 0.06 - dip - this.recoil * 0.07 * this.upright + bounce + arch) * h;
     // the standing feet stay down: the hips sit no higher than every planted leg reaches (a bob or a sway that lifted them
     // off it stood the body on a lifted foot, or on none), lowered by up to the gait's sink of the height for it
     if (grounded && !hanging && !rear) {
@@ -1765,6 +1820,7 @@ export class Puppet {
       this.tmp.set(look.x, look.y, look.z).applyMatrix4(this.inv).sub(this.head[0]!.rest);
       if (this.tmp.x > 0) this.look.set(0, Math.max(-1, Math.min(1, this.tmp.y / (this.tmp.length() || 1))), Math.max(-1, Math.min(1, this.tmp.z / (this.tmp.length() || 1)))).multiplyScalar(0.08 * h);
     }
+    this.look.x += thrown.headX * h; this.look.y += thrown.headY * h; this.look.z += thrown.headZ * h;
     this.look.x += (past * 0.3 + lunge * 0.12 + jab * 0.1 + rear * 0.04 - back * 0.08 - stunK * 0.06 + curl * 0.16 - this.snap * 0.3) * h;
     this.look.y += (this.snap * 0.14 - curl * 0.12 + rebound * 0.25) * h;
     this.look.y += (rear * 0.08 - lunge * 0.04 + (upward && !grounded ? k * 0.1 : 0) + stunK * 0.08 - (f.state === "guard" ? 0.06 : 0)) * h;
