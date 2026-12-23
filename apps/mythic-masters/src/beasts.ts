@@ -137,9 +137,15 @@ export interface Stand { x: number; y: number; pitch: number; yaw: number; roll:
 export interface Blow { gather: Stand; hit: Stand; past: Stand }
 export type Blows = Partial<Record<Move["slot"], Blow>>;
 /** Who throws which attacks its own way. The hodag's strong one is a rhino's or a bison's: back over its haunches with the
- * horns brought low, a drive from the hinds with them still low, then the head and shoulders heave up under the foe. */
+ * horns brought low, a drive from the hinds with them still low, then the head and shoulders heave up under the foe. Its
+ * light one is a boar's slash: the head dips to one side, then whips across and up through the foe. */
 const BLOWS: Record<string, Blows> = {
   hodag: {
+    light: {
+      gather: { x: -0.08, y: -0.02, pitch: -0.04, yaw: 0.34, roll: 0.1, headX: -0.06, headY: -0.22, headZ: -0.42 },
+      hit: { x: 0.1, y: 0, pitch: 0.02, yaw: -0.05, roll: 0, headX: 0.14, headY: -0.08, headZ: 0.05 },
+      past: { x: 0.1, y: 0.01, pitch: 0.12, yaw: -0.36, roll: -0.1, headX: 0.02, headY: 0.26, headZ: 0.45 },
+    },
     heavy: {
       gather: { x: -0.24, y: 0.07, pitch: 0.08, yaw: 0.16, roll: 0.05, headX: -0.1, headY: -0.24, headZ: -0.1 },
       hit: { x: 0.3, y: 0, pitch: -0.08, yaw: 0, roll: 0, headX: 0.2, headY: -0.16, headZ: 0 },
