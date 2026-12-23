@@ -85,6 +85,9 @@ export class IkRig {
     this.setRootPinned(true);
   }
 
+  /** Change how far a bending joint may turn each way about its three axes from here on, in radians. */
+  limit(j: number, [x, y, z]: readonly [number, number, number]) { this.joints[j].setMinLimits(-x, -y, -z); this.joints[j].setMaxLimits(x, y, z); }
+
   worldPosition(j: number): [number, number, number] {
     const p: [number, number, number] = [0, 0, 0];
     this.links[j].getWorldPosition(p);

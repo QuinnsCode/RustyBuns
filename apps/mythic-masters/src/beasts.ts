@@ -401,6 +401,8 @@ interface Foot { tip: number; home: THREE.Vector3; planted: THREE.Vector3; from:
   ankle: number; heel: THREE.Vector3;
   /** Its place in a footfall pattern: 0 left hind, 1 left front, 2 right hind, 3 right front; -1 or -2 for the two sets of a body with other than two or four feet. */
   place: number;
+  /** Its home and room before `Legs` moves them. */
+  plain: { x: number; z: number; fore: number; aft: number };
   /** On the clock, how far past home (m) this step lands: it goes on being aimed there as the body turns or slows. 0: it lands where it was sent. */
   ahead: number;
   /** The leg couldn't reach its spot last frame: it lifts now rather than drag its foot. */
@@ -658,6 +660,24 @@ export function gaitOf(id: string): Gait { return GAITS[id] ?? kindOf(id)?.gait 
 export function idleOf(id: string): Idle { return kindOf(id)?.idle ?? IDLE; }
 export function strikeOf(id: string): Strike { return kindOf(id)?.strike ?? STRIKE; }
 export function hitOf(id: string): Hit { return kindOf(id)?.hit ?? HIT; }
+/** How a four-footed beast's front and hind legs share a pace going ahead: the hinds drive from behind, narrow, and roll off
+ * their toes; the fronts stand broad, carry the weight and swing out and round. Lengths are of the height, angles radians.
+ * `square`: how much of the fight's side-on stance it keeps. `roll`, `bend`: the gait's `roll` and `shoulder` at this pace.
+ * `shift`: how far the hips move over the standing side. `tip`, `turn`, `nod`: how far the bones the legs hang from may roll,
+ * turn and pitch to help a foot reach (free, they tipped the shoulders up with every step). `back`: how far behind their
+ * plain place the hinds step. `narrow`, `wide`: the hinds' and fronts' breadth, times the plain one. `out`: how far a front
+ * foot swings out. `liftF`, `liftH`, `toeF`, `toeH`: a front and a hind foot's height and its roll onto the toe, times the
+ * plain ones. `slow`: how much longer a foot takes through its swing. */
+export interface Legs { square: number; roll: number; bend: number; shift: number; tip: number; turn: number; nod: number; back: number; narrow: number; wide: number; out: number; liftF: number; liftH: number; toeF: number; toeH: number; slow: number }
+const PLAIN: Legs = { square: 1, roll: 0, bend: 0, shift: 0, tip: 0.9, turn: 0.9, nod: 0.9, back: 0, narrow: 1, wide: 1, out: 0, liftF: 1, liftH: 1, toeF: 1, toeH: 1, slow: 1 };
+const LEG_KEYS = Object.keys(PLAIN) as (keyof Legs)[];
+export type Paces = Partial<Record<Footfall, Legs>>;
+/** Who walks on legs of two kinds, at which paces. The hodag's walk is timed after a bear's: a foot down about 0.65 of the time. */
+const LEGS: Record<string, Paces> = {
+  hodag: { walk: { square: 0, roll: 0.05, bend: 0.12, shift: 0.05, tip: 0.05, turn: 0.4, nod: 0.12, back: 0.12, narrow: 0.75, wide: 1.05, out: 0.06, liftF: 0.45, liftH: 0.3, toeF: 0.4, toeH: 0.7, slow: 1.35 } },
+};
+/** How fast (per second) the legs take up a pace's ways and leave them. */
+const LEGS_EASE = 6;
 /** A rubber-hose arm: how much looser its spring is (times the archetype's), how much further than a bone it may swing,
  * and how much of its trail (the spring's lag, not the walk's reach) the bones below the shoulder take again, shared
  * out between them, so the arm curls behind the shoulder rather than swinging stiff. */
@@ -870,6 +890,8 @@ export class Puppet {
   private readonly tiltE = new THREE.Euler(0, 0, 0, "YZX");
   /** The last pace's footfall, and the clock the body's side to side swing runs on. */
   private paced: Footfall = "walk";
+  /** This beast's own legs at each pace (LEGS), the plain ones, and how they go now, eased between the two. */
+  legs: Paces | null; private readonly plain: Legs; private readonly leg: Legs;
   private snakeT = 0;
   private readonly ride: [number, number, number, number] = [0, 0, 0, 0];
   /** The joints' turns eased after the solver's, twice over (x, y, z, w a joint, then again), and whether they are set. */
@@ -899,6 +921,8 @@ export class Puppet {
     this.style = STYLE[archetype];
     this.archetype = archetype;
     this.gait = gaitOf(model.name);
+    this.legs = LEGS[model.name] ?? null;
+    this.plain = { ...PLAIN, roll: this.gait.roll, bend: this.gait.shoulder }; this.leg = { ...this.plain };
     this.idle = idleOf(model.name);
     this.strike = strikeOf(model.name);
     this.hit = hitOf(model.name);
@@ -1043,7 +1067,7 @@ export class Puppet {
       const heel = ankle < 0 ? new THREE.Vector3() : new THREE.Vector3(rig.joints[a * 3]! - x, rig.joints[a * 3 + 1]! - rig.joints[tip * 3 + 1]!, rig.joints[a * 3 + 2]! - z);
       const on = rig.parents[ankle < 0 ? tip : ankle]!, joint = (j: number) => new THREE.Vector3().fromArray(rig.joints, j * 3);
       const peg = chain.length || on < 0 ? null : joint(tip).sub(hip).setX(0), socket = on < 0 ? hip.clone() : hip.clone().setX(x).sub(joint(on));
-      return { tip, home, planted: new THREE.Vector3(), from: new THREE.Vector3(), to: new THREE.Vector3(), t: 1, swing: SWING, hip, reach, fore: 0, aft: 0, ankle, heel, place: 0, ahead: 0, short: false, roll: 0, back: heel.x > 0 ? 1 : -1, nose: ankle < 0 ? 0 : noseOf(tip, ankle, heel.x > 0 ? -1 : 1), chain, peg, top: socket, spot: new THREE.Vector3() };
+      return { tip, home, planted: new THREE.Vector3(), from: new THREE.Vector3(), to: new THREE.Vector3(), t: 1, swing: SWING, hip, reach, fore: 0, aft: 0, ankle, heel, place: 0, ahead: 0, short: false, roll: 0, back: heel.x > 0 ? 1 : -1, nose: ankle < 0 ? 0 : noseOf(tip, ankle, heel.x > 0 ? -1 : 1), chain, peg, top: socket, spot: new THREE.Vector3(), plain: { x, z, fore: 0, aft: 0 } };
     });
     // each foot's place in the footfall: the front pair is the two furthest forward (some rigs stand the front feet behind
     // the root), the side is which way off the middle it stands
@@ -1061,7 +1085,7 @@ export class Puppet {
         ft.place = (row + (right ? 1 : 0)) % 2 ? -2 : -1;
       }
     }
-    for (const ft of this.feet) { ft.fore = this.holds(ft, 1); ft.aft = this.holds(ft, -1); }
+    for (const ft of this.feet) { ft.fore = this.holds(ft, 1); ft.aft = this.holds(ft, -1); ft.plain = { x: ft.home.x, z: ft.home.z, fore: ft.fore, aft: ft.aft }; }
     this.ik.reset();
   }
 
@@ -1163,6 +1187,20 @@ export class Puppet {
     for (const m of this.materials) m.dispose();
     this.loose?.dispose();
   }
+  /** Ease the legs toward this pace's own ways (`Legs`), as far as the body goes `ahead` (0 to 1), and back to the plain ones. */
+  private stepLegs(dt: number, ahead: number) {
+    if (!this.legs) return;
+    const L = this.leg, to = this.legs[this.paced], on = to ? ahead : 0, k = 1 - Math.exp(-LEGS_EASE * dt), h = this.beast.sheet.height;
+    for (const n of LEG_KEYS) L[n] += (this.plain[n] + ((to ?? this.plain)[n] - this.plain[n]) * on - L[n]) * k;
+    for (const ft of this.feet) {
+      const front = ft.place % 2, back = front ? 0 : L.back * h, was = ft.plain;
+      ft.home.x = was.x - back; ft.home.z = was.z * (front ? L.wide : L.narrow); ft.fore = was.fore + back; ft.aft = Math.max(0, was.aft - back);
+      const hung = this.ik.parents[ft.chain[0] ?? -1];
+      if (hung) this.ik.limit(hung, [L.tip, L.turn, L.nod]);
+    }
+  }
+  /** Which feet stand on the ground now, in `feetWorld`'s order: not one mid-step, however low it swings. */
+  feetDown() { return this.feet.map((ft) => ft.t >= 1); }
   private homeWorld(ft: Foot, out: THREE.Vector3) { return this.onLand(out.copy(ft.home).multiplyScalar(this.scale).applyMatrix4(this.group.matrixWorld)); }
   /** Put a spot in the world on the ground there (in the ring, at the body's own height, as it is). */
   private onLand(at: THREE.Vector3) { if (this.footing) at.y = this.footing.at(at.x, at.z); return at; }
@@ -1258,6 +1296,8 @@ export class Puppet {
     // the gait (#5185 round 12): the body rises over the standing leg while the other swings and drops as it lands, and
     // rolls onto the standing side, from the feet's own steps (last frame's) rather than a free sine
     let gait = 0, sway = 0;
+    this.stepLegs(dt, grounded && !pose && f.state === "free" && speed > CLOCK_MIN ? Math.max(0, (f.vel.x * Math.cos(f.yaw) + f.vel.z * Math.sin(f.yaw)) / speed) : 0);
+    const own = this.leg;
     if (grounded) for (const ft of this.feet) if (ft.t < 1) {
       const lift = Math.sin(ft.t * Math.PI) ** (this.footing ? 2 : 1);   // squared, it starts and ends still, so a step doesn't kick the hips
       gait = Math.max(gait, lift);
@@ -1272,7 +1312,7 @@ export class Puppet {
       R[0] += (gait - R[0]) * k; R[1] += (R[0] - R[1]) * k; R[2] += (sway - R[2]) * k; R[3] += (R[2] - R[3]) * k;
       gait = R[1]; sway = R[3];
     }
-    roll += sway * G.roll * pace * (0.4 + 0.6 * this.upright);
+    roll += sway * own.roll * pace * (0.4 + 0.6 * this.upright);
     // an ape's walk: pitched forward over its arms, the shoulders rolling against the hips with each step
     // how far into its walk, by its own size: a small beast is in full stride at a slower pace than a giant
     const walking = grounded && !pose && f.state === "free" ? Math.min(1, speed / (0.6 * h * s)) : 0;
@@ -1282,14 +1322,14 @@ export class Puppet {
     // the diagonal feet's sways cancel, and the bend ran on a clock of its own (#8254)
     const right = this.feet.find((ft) => ft.place === 3), left = this.feet.find((ft) => ft.place === 1);
     const reach = this.footing && right && left ? Math.max(-1, Math.min(1, ((right.planted.x - left.planted.x) * Math.cos(f.yaw) + (right.planted.z - left.planted.z) * Math.sin(f.yaw)) / (AHEAD * h * s))) : null;
-    twist += (reach ?? sway) * G.shoulder * walking;
+    twist += (reach ?? sway) * own.bend * walking;
     // standing between moves: the hips settle to its rest and the weight rocks slowly side to side
     const still = grounded && !pose && f.state === "free" ? 1 - walking : 0;
     this.idleT = (this.idleT + dt) % SHIFT_PERIOD;
     roll += Math.sin((this.idleT / SHIFT_PERIOD) * Math.PI * 2) * this.idle.shift * still;
     dip += this.idle.crouch * still;
     // squared up out of reach (#8261): low and side-on, the shoulder it steps toward leading, and no run's lean
-    const facing = grounded && !pose && f.state === "free" ? this.square : 0;
+    const facing = grounded && !pose && f.state === "free" ? this.square * own.square : 0;
     this.squared += (facing - this.squared) * (1 - Math.exp(-(facing < this.squared ? 14 : 5) * dt));
     if (this.squared > 0.001) {
       const round = (f.vel.z * Math.cos(f.yaw) - f.vel.x * Math.sin(f.yaw)) / Math.max(1, f.b.topSpeed);
@@ -1541,7 +1581,7 @@ export class Puppet {
           // (a hopper's two go by the shorter-reaching one, or they land and leave apart: #8254)
           const by = hop ? this.feet.reduce((a, q) => (hold(q) < hold(a) ? q : a)) : ft;
           const up = share ? Math.min(fly, Math.max(air, 1 - hold(by) / span)) : air, stance = (1 - up) * span;
-          ft.swing = Math.max(0.03, Math.min(0.6, (up * span) / speed));
+          ft.swing = Math.max(0.03, Math.min(0.6, ((up * span) / speed) * own.slow));
           // land where home will be when it comes down, half a stance ahead of it, so the foot stands as far ahead of
           // home as behind it while it bears weight, centred in the room the leg holds it in
           const { fore, aft } = room(by);
@@ -1571,11 +1611,12 @@ export class Puppet {
           // there it leaves the ground from still and comes to rest on it, rather than starting and stopping dead (a fight's
           // quick steps keep the plain swing: the solver alone can't follow the eased one's faster middle)
           ft.planted.lerpVectors(ft.from, ft.to, this.footing ? smooth(ft.t) : ft.t);
-          ft.planted.y += (this.footing ? arc(ft.t) : Math.sin(ft.t * Math.PI)) * LIFT * h * s;
+          ft.planted.y += (this.footing ? arc(ft.t) : Math.sin(ft.t * Math.PI)) * (ft.place % 2 ? own.liftF : own.liftH) * LIFT * h * s;
           if (ft.t >= 1) this.onStep?.(ft.planted, speed);
         }
         this.tmp.copy(ft.planted).applyMatrix4(this.inv);
         const front = ft.home.x > this.rest.x;
+        if (ft.t < 1 && ft.place % 2) this.tmp.z += Math.sign(ft.home.z) * own.out * h * Math.sin(Math.PI * ft.t) ** 2;
         // rearing, the front feet come up off the ground and paw the air; a tank's slam is a stamp of them
         if (rear && front) this.tmp.y += rear * 0.16 * h;
         if (forward && front && A.stomp) this.tmp.y += wind * A.stomp * h;
@@ -1669,7 +1710,8 @@ export class Puppet {
       this.sunk += (this.sink - this.sunk) * (1 - Math.exp(-RIDE * dt));
       ry -= this.footing ? this.sunk : this.sink;
     } else this.sink = this.sunk = 0;
-    this.ik.moveRoot(this.rest.x + rx, this.rest.y + ry, this.rest.z);
+    const rz = this.footing && grounded ? sway * own.shift * h : 0;
+    this.ik.moveRoot(this.rest.x + rx, this.rest.y + ry, this.rest.z + rz);
     // a foot goal the leg can't reach (the hips lunged away, rose, or dropped) comes up off the floor to the leg's
     // full stretch instead of folding the leg in half chasing it
     for (const ft of this.feet) {
@@ -1695,7 +1737,7 @@ export class Puppet {
         if (this.pegged(ft, rx, ry)) continue;
         const goal = ft.ankle >= 0 ? this.ik.goalPosition(ft.tip) : null;
         if (!goal) continue;
-        ft.roll = this.toe(ft, goal, rx, ry);
+        ft.roll = this.toe(ft, goal, rx, ry) * (ft.place % 2 ? own.toeF : own.toeH);
         this.tmp.copy(ft.heel).multiplyScalar(s).applyAxisAngle(ACROSS, ft.roll).applyQuaternion(this.gq).applyMatrix4(this.inv).sub(this.tmp2);
         // rolled up, the foot stands on its nose, not on the joint behind it
         const up = ft.nose * Math.sin(Math.abs(ft.roll));
@@ -1788,7 +1830,7 @@ export class Puppet {
     const giveTo = !meet ? 0 : pose && pose.k > 0 ? this.give : Math.min(GIVE.most * this.radius, Math.max(pose ? this.give : 0, this.give + into));
     this.give += (giveTo - this.give) * (1 - Math.exp(-GIVE.rate * dt));
     if (this.give < 1e-4) this.give = 0;
-    if (this.footing) this.settle(dt, f.flying, rx, ry);
+    if (this.footing) this.settle(dt, f.flying, rx, ry, rz);
     if (this.footing && this.anklesHeld) this.closeLegs();
     else if (this.anklesHeld) this.levelFeet();
     this.flexWings(grounded);
@@ -1902,13 +1944,13 @@ export class Puppet {
 
   /** Finish the solver's answer (#8226). It weighs every goal against the others, so the hips sit a little off theirs and
    *  the joints shiver as it changes its mind: put the hips exactly on their goal and ease each joint's turn after it. */
-  private settle(dt: number, flying: boolean, rx: number, ry: number) {
+  private settle(dt: number, flying: boolean, rx: number, ry: number, rz: number) {
     const k = this.easedSet ? 1 - Math.exp(-(flying ? FOLLOW.fly : FOLLOW.walk) * dt) : 1, q = this.q;
     this.easedSet = true;
     this.bones.forEach((bone, j) => {
       for (const e of this.eased) { q.fromArray(e, j * 4); if (k < 1) bone.quaternion.copy(q.slerp(bone.quaternion, k)); bone.quaternion.toArray(e, j * 4); }
     });
-    this.bones[0]!.position.set(this.rest.x + rx, this.rest.y + ry, this.rest.z);
+    this.bones[0]!.position.set(this.rest.x + rx, this.rest.y + ry, this.rest.z + rz);
   }
 
   /** Bend each leg the little the solver left over, so its foot is exactly on its spot and flat on the ground: a damped

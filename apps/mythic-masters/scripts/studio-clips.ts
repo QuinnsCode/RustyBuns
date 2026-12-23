@@ -1,5 +1,6 @@
 // Every move the animation studio plays (scripts/studio.ts): each is a script of button presses for the real sim, so what
 // you scrub is what a fight shows. The creature starts at the ring's middle facing +x, toward its foe.
+import type { Legs, Paces } from "../src/beasts.ts";
 import { IDLE, step, type Fighter, type Input, type Match } from "../src/sim.ts";
 
 export interface Clip {
@@ -14,6 +15,8 @@ export interface Clip {
   keys?: (t: number, me: Fighter, foe: Fighter) => Partial<Input>;
   foeKeys?: (t: number, me: Fighter, foe: Fighter) => Partial<Input>;
   only?: (me: Fighter) => boolean;
+  /** Legs to try on, for the owner to judge, that the game doesn't wear yet: this creature's, and at which paces. */
+  draft?: { id: string; legs: Paces };
 }
 
 const tap = (k: keyof Input, at = 6, long = 3) => (t: number): Partial<Input> => (t >= at && t < at + long ? { [k]: true } : {});
@@ -23,10 +26,15 @@ const flies = (f: Fighter) => f.b.air === "flight";
 const overEdge = (f: Fighter) => { f.pos = { x: -16.35, y: -0.5, z: 0 }; f.vel = { x: 0, y: -2, z: 0 }; f.onGround = false; f.yaw = 0; };
 const ledge = (then: (t: number) => Partial<Input>) => (t: number, me: Fighter): Partial<Input> => (me.state === "ledge" ? then(t) : t < 20 ? { mx: 1 } : {});
 
+/** The hodag's walk (LEGS in src/beasts.ts) carried into its gallop: a longer push, the shoulders steadier than the old run's. */
+const RUN_DRAFT: Legs = { square: 0, roll: 0.04, bend: 0.1, shift: 0.02, tip: 0.05, turn: 0.4, nod: 0.3, back: 0.1, narrow: 0.75, wide: 1.05, out: 0.04, liftF: 0.45, liftH: 0.4, toeF: 0.5, toeH: 1, slow: 1.15 };
+
 export const CLIPS: Clip[] = [
   { id: "idle", name: "Stand", group: "On its feet", length: 180, lead: 60 },
-  { id: "walk", name: "Walk", group: "On its feet", length: 120, lead: 60, gap: 14, set: (f) => { f.pos.x = -8; }, keys: () => ({ mx: 0.4 }) },
+  { id: "walk", name: "Walk", group: "On its feet", length: 190, lead: 90, gap: 14, set: (f) => { f.pos.x = -8; }, keys: () => ({ mx: 0.2 }) },
+  { id: "trot", name: "Trot", group: "On its feet", length: 120, lead: 60, gap: 14, set: (f) => { f.pos.x = -8; }, keys: () => ({ mx: 0.4 }) },
   { id: "run", name: "Run", group: "On its feet", length: 100, lead: 50, gap: 22, set: (f) => { f.pos.x = -11; }, keys: () => ({ mx: 1 }) },
+  { id: "run-draft", name: "Run, proposed", group: "On its feet", length: 100, lead: 50, gap: 22, set: (f) => { f.pos.x = -11; }, keys: () => ({ mx: 1 }), draft: { id: "hodag", legs: { trot: RUN_DRAFT, gallop: RUN_DRAFT } } },
   { id: "back", name: "Back away", group: "On its feet", length: 100, lead: 40, gap: 4, set: (f) => { f.pos.x = 8; }, keys: () => ({ mx: -1 }) },
   { id: "circle", name: "Circle the foe", group: "On its feet", length: 120, lead: 40, gap: 5, keys: (_, me, foe) => { const a = Math.atan2(foe.pos.z - me.pos.z, foe.pos.x - me.pos.x); return { mx: -Math.sin(a), mz: Math.cos(a) }; } },
   { id: "stop", name: "Start and stop", group: "On its feet", length: 120, gap: 14, set: (f) => { f.pos.x = -8; }, keys: (t) => (t > 10 && t < 60 ? { mx: 1 } : {}) },

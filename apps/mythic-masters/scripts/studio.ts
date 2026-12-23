@@ -72,9 +72,9 @@ const was = new WeakMap<Track, THREE.Vector3[]>();
 function keep(t: Track, p: Puppet, b: Beast, i: number) {
   t.nodes.forEach((o, n) => { const k = (i * t.nodes.length + n) * PER; o.position.toArray(t.pose, k); o.quaternion.toArray(t.pose, k + 3); o.scale.toArray(t.pose, k + 7); });
   p.group.updateMatrixWorld(true);
-  const bs = bonesOf(p), now = b.sheet.feet.map((f) => bs[f]!.getWorldPosition(new THREE.Vector3())), last = was.get(t);
-  // a foot is down while its joint is within 4% of the body's height of where it stands at rest
-  now.forEach((v, k) => { const rest = Math.max(0, b.rig.joints[b.sheet.feet[k]! * 3 + 1]!) * (p.tall / b.sheet.height); const down = v.y < rest + 0.04 * p.tall; const foot = t.feet[k]!; foot.down.push(down); foot.slid.push(down && last && foot.down[i - 1] ? Math.hypot(v.x - last[k]!.x, v.z - last[k]!.z) : 0); });
+  const bs = bonesOf(p), now = b.sheet.feet.map((f) => bs[f]!.getWorldPosition(new THREE.Vector3())), last = was.get(t), stood = p.feetDown();
+  // a foot is down while it isn't mid-step and its joint is within 4% of the body's height of where it stands at rest
+  now.forEach((v, k) => { const rest = Math.max(0, b.rig.joints[b.sheet.feet[k]! * 3 + 1]!) * (p.tall / b.sheet.height); const down = stood[k]! && v.y < rest + 0.04 * p.tall; const foot = t.feet[k]!; foot.down.push(down); foot.slid.push(down && last && foot.down[i - 1] ? Math.hypot(v.x - last[k]!.x, v.z - last[k]!.z) : 0); });
   was.set(t, now); t.hips.push(bs[0]!.getWorldPosition(new THREE.Vector3()));
 }
 function pose(t: Track, i: number) { t.nodes.forEach((o, n) => { const k = (i * t.nodes.length + n) * PER; o.position.fromArray(t.pose, k); o.quaternion.fromArray(t.pose, k + 3); o.scale.fromArray(t.pose, k + 7); }); }
@@ -87,7 +87,7 @@ function record(b: Beast, c: Clip): Take {
   const who = ROSTER.find((x) => x.id === id)!, m = newMatch(who, who);
   place(m, c);
   const made = m.f.map(() => new Puppet(b, body(who), who.archetype, who.fields)), two: [Puppet, Puppet] = [made[0]!, made[1]!]; pair = two;
-  for (const p of two) { p.footing = url.searchParams.has("loose") ? null : RING; scene.add(p.group); }
+  for (const p of two) { p.footing = url.searchParams.has("loose") ? null : RING; if (c.draft) p.legs = { ...p.legs, ...c.draft.legs }; scene.add(p.group); }
   const out: Take = { clip: c, frames: c.length, me: track(two[0], b, c.length), foe: track(two[1], b, c.length), phase: [], state: [], move: null };
   const lead = c.lead ?? 0;
   // main.ts's draw(): each body squares up as the gap opens, and looks at its foe
@@ -122,7 +122,7 @@ const calls = (() => { try { return Calls(JSON.parse(localStorage.getItem(KEY) ?
 const slot = () => `${id}/${clip.id}`;
 function mark(change: { call?: "keep" | "change" | ""; note?: string }) { calls[slot()] = { ...(calls[slot()] ?? { call: "", note: "" }), ...change, at: Date.now() }; localStorage.setItem(KEY, JSON.stringify(calls)); side(); }
 
-const shown = () => CLIPS.filter((c) => !c.only || c.only(newMatch(ROSTER.find((x) => x.id === id)!, ROSTER[0]!).f[0]));
+const shown = () => CLIPS.filter((c) => (!c.draft || c.draft.id === id) && (!c.only || c.only(newMatch(ROSTER.find((x) => x.id === id)!, ROSTER[0]!).f[0])));
 function side() {
   const list = $("#list"); list.replaceChildren();
   let group = "";

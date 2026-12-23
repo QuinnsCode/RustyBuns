@@ -30,18 +30,18 @@ test("the hodag walks, backs off, circles and swings on mirrored legs that hold 
     place(m, clip);
     const p = new Puppet(b, body(who), who.archetype);
     p.footing = RING;
-    let went = 0, slid = 0, hip: THREE.Vector3 | null = null, was: THREE.Vector3[] = [];
+    let went = 0, slid = 0, hip: THREE.Vector3 | null = null, was: THREE.Vector3[] = [], stood: boolean[] = [];
     const flat = (a: THREE.Vector3, c: THREE.Vector3) => Math.hypot(a.x - c.x, a.z - c.z);
     for (let t = -(clip.lead ?? 0); t < clip.length; t++) {
       play(m, clip, t);
       p.update(m.f[0], 1 / 60, m.tick, m.f[1].pos, m.f[1].b.radius);
       p.group.updateMatrixWorld(true);
-      const feet = p.feetWorld(), now = p.rootWorld(), low = 0.04 * p.tall;
+      const feet = p.feetWorld(), now = p.rootWorld(), low = 0.04 * p.tall, down = p.feetDown();
       if (t >= 0 && hip) {
         went += flat(now, hip);
-        feet.forEach((f, k) => { if (f.y < low && was[k]!.y < low) slid += flat(f, was[k]!) / feet.length; });
+        feet.forEach((f, k) => { if (down[k] && stood[k] && f.y < low && was[k]!.y < low) slid += flat(f, was[k]!) / feet.length; });
       }
-      hip = now; was = feet;
+      hip = now; was = feet; stood = down;
     }
     expect(slid / went, id).toBeLessThan(0.15);
     p.dispose();
