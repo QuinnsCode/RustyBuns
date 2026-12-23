@@ -37,6 +37,9 @@ export type Chime = Of<typeof Chime>;
 const Ride = obj({ a: int(0, 63), x: num(-PLOT / 2, PLOT / 2), z: num(-PLOT / 2, PLOT / 2), r: num(1, 30), h: opt(num(0, 20)) });
 export type Ride = Of<typeof Ride>;
 
+/** Water that may reach the plot's edge, where the galaxy stands it up as a wall: its surface, colour, middle and size. */
+const Sea = obj({ y: num(-50, 250), c: colour, x: coord, z: coord, w: num(0, 4000), d: num(0, 4000) });
+
 const lap = (u: number) => ((u % 1) + 1) % 1;
 
 /** Where a mover is at `t` seconds: its spot, the way it faces (radians about y), how far it has turned about its axis
@@ -89,9 +92,9 @@ export const DAY: Mood = {
 export const WALLS = 32;
 const Solid = str(WALLS * WALLS, { min: WALLS * WALLS, re: /^[01]+$/ });
 /** `hop`: how high a walker bounces there (low gravity). */
-export const Land = obj({ parts: arr(Part, 300), mood: opt(Mood), solid: opt(Solid), moves: opt(arr(Mover, 64)), hop: opt(num(0, 6)), chimes: opt(arr(Chime, 16)), ride: opt(Ride) });
+export const Land = obj({ parts: arr(Part, 300), mood: opt(Mood), solid: opt(Solid), moves: opt(arr(Mover, 64)), hop: opt(num(0, 6)), chimes: opt(arr(Chime, 16)), ride: opt(Ride), sea: opt(Sea) });
 export type Land = Of<typeof Land>;
-const Said = obj({ parts: arr(Part, 300), mood: opt(raw), solid: opt(raw), moves: opt(raw), hop: opt(raw), chimes: opt(raw), ride: opt(raw) });
+const Said = obj({ parts: arr(Part, 300), mood: opt(raw), solid: opt(raw), moves: opt(raw), hop: opt(raw), chimes: opt(raw), ride: opt(raw), sea: opt(raw) });
 const Moves = arr(Mover, 64), Hop = num(0, 6), Chimes = arr(Chime, 16);
 
 /** Whether a walker may stand at (x, z) on this land, each from 0 to 1 across the plot (x east, z south). */
@@ -103,11 +106,11 @@ export const walkable = (land: Land | null | undefined, x: number, z: number) =>
 
 /** Most triangles one plot may put in the shared scene. */
 const TRIANGLES = 250_000;
-/** How far past its own edge a plot's shape may reach (a tree's crown), and how high. */
-const REACH = PLOT / 2 + 12, HIGH = 250;
+/** How high a plot's shape may reach. How far out doesn't matter: the galaxy cuts every land at its border (border.ts). */
+const HIGH = 250;
 
 /** Where a part's corners (or its copies) reach: the farthest east-west or north-south, and the highest. */
-function reach({ p, m }: Part) {
+export function reach({ p, m }: Part) {
   let out = 0, up = 0;
   const see = (x: number, y: number, z: number, wide = 0) => { out = Math.max(out, Math.abs(x) + wide, Math.abs(z) + wide); up = Math.max(up, y + wide); };
   if (!m) for (let i = 0; i + 2 < p.length; i += 3) see(p[i]!, p[i + 1]!, p[i + 2]!);
@@ -130,18 +133,16 @@ function radius({ p, m }: Part) {
   return out;
 }
 
-/** Whether a part riding `mover` stays on its own plot wherever the mover takes it. */
-function staysOn(part: Part, mover: Mover) {
+/** Whether a part riding `mover` stays under the plot's ceiling wherever the mover takes it. */
+function staysUnder(part: Part, mover: Mover) {
   const r = radius(part) * (1 + (mover.pulse ?? 0)), spots = mover.path ?? mover.at, lift = mover.bob ?? 0;
   if (spots.length % 3) return false;
-  for (let i = 0; i < spots.length; i += 3) {
-    if (Math.abs(spots[i]!) + r > REACH || Math.abs(spots[i + 2]!) + r > REACH || spots[i + 1]! + lift + r > HIGH) return false;
-  }
+  for (let i = 1; i < spots.length; i += 3) if (spots[i]! + lift + r > HIGH) return false;
   return true;
 }
 
-/** The land from what a frame said, or null: only what stays on its own plot (nobody's shape covers a neighbour), up to
- *  a plot's worth of triangles. A mood or walls that don't check out are left behind; the shapes still stand. Moves
+/** The land from what a frame said, or null: what stays under the ceiling, up to a plot's worth of
+ *  triangles. What passes the plot's edge is kept: the scene cuts it there, so nobody's shape covers a neighbour. A mood or walls that don't check out are left behind; the shapes still stand. Moves
  *  that don't check out are left behind with the parts that ride them. */
 export function landFrom(said: unknown): Land | null {
   const land = check(Said, said);
@@ -153,24 +154,27 @@ export function landFrom(said: unknown): Land | null {
     if (part.i?.some((i) => i >= corners)) return false;
     if (part.a !== undefined) {
       const mover = moves[part.a];
-      if (!mover || !staysOn(part, mover)) return false;
-    } else {
-      const { out, up } = reach(part);
-      if (out > REACH || up > HIGH) return false;
-    }
+      if (!mover || !staysUnder(part, mover)) return false;
+    } else if (reach(part).up > HIGH) return false;
     left -= ((part.i?.length ?? corners) / 3) * (part.m ? part.m.length / 16 : 1);
     return left >= 0;
   });
   if (!parts.length) return null;
-  const mood = check(Mood, land.mood), solid = check(Solid, land.solid), hop = check(Hop, land.hop), chimes = check(Chimes, land.chimes);
+  const mood = check(Mood, land.mood), solid = check(Solid, land.solid), hop = check(Hop, land.hop), chimes = check(Chimes, land.chimes), sea = check(Sea, land.sea);
   // A ride only on a mover that goes somewhere, and never off the plot (a rider is a walker).
   const ride = check(Ride, land.ride), carried = ride ? moves[ride.a] : undefined;
   const onPlot = (p: readonly number[]) => p.every((v, i) => i % 3 === 1 || Math.abs(v) < PLOT / 2);
   return {
     parts, ...(mood ? { mood } : {}), ...(solid ? { solid } : {}), ...(parts.some((p) => p.a !== undefined) ? { moves } : {}),
     ...(hop ? { hop } : {}), ...(chimes?.length ? { chimes } : {}), ...(ride && carried?.path && onPlot(carried.path) ? { ride } : {}),
+    ...(sea ? { sea } : {}),
   };
 }
 
+/** Whether a part is nearly half the plot across, both ways: a big fish out by the edge isn't. */
+function wide({ p }: Part) {
+  const across = (axis: number) => { let lo = Infinity, hi = -Infinity; for (let i = axis; i < p.length; i += 3) { lo = Math.min(lo, p[i]!); hi = Math.max(hi, p[i]!); } return hi - lo; };
+  return across(0) >= PLOT * 0.45 && across(2) >= PLOT * 0.45;
+}
 /** A part that covers most of the plot: its ground. */
-export const isGround = (part: Part) => !part.m && !part.s && part.a === undefined && reach(part).out >= PLOT * 0.45 && part.p.length > 300;
+export const isGround = (part: Part) => !part.m && !part.s && part.a === undefined && part.p.length > 300 && reach(part).out >= PLOT * 0.45 && wide(part);
