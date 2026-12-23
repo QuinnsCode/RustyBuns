@@ -667,16 +667,21 @@ export function hitOf(id: string): Hit { return kindOf(id)?.hit ?? HIT; }
  * turn and pitch to help a foot reach (free, they tipped the shoulders up with every step). `back`: how far behind their
  * plain place the hinds step. `narrow`, `wide`: the hinds' and fronts' breadth, times the plain one. `out`: how far a front
  * foot swings out. `liftF`, `liftH`, `toeF`, `toeH`: a front and a hind foot's height and its roll onto the toe, times the
- * plain ones. `slow`: how much longer a foot takes through its swing. */
-export interface Legs { square: number; roll: number; bend: number; shift: number; tip: number; turn: number; nod: number; back: number; narrow: number; wide: number; out: number; liftF: number; liftH: number; toeF: number; toeH: number; slow: number }
-const PLAIN: Legs = { square: 1, roll: 0, bend: 0, shift: 0, tip: 0.9, turn: 0.9, nod: 0.9, back: 0, narrow: 1, wide: 1, out: 0, liftF: 1, liftH: 1, toeF: 1, toeH: 1, slow: 1 };
+ * plain ones. `slow`: how much longer a foot takes through its swing. `lean`: the run's lean forward, times the plain one
+ * (below 0 it leans away). */
+export interface Legs { square: number; roll: number; bend: number; shift: number; tip: number; turn: number; nod: number; back: number; narrow: number; wide: number; out: number; liftF: number; liftH: number; toeF: number; toeH: number; slow: number; lean: number }
+const PLAIN: Legs = { square: 1, roll: 0, bend: 0, shift: 0, tip: 0.9, turn: 0.9, nod: 0.9, back: 0, narrow: 1, wide: 1, out: 0, liftF: 1, liftH: 1, toeF: 1, toeH: 1, slow: 1, lean: 1 };
 const LEG_KEYS = Object.keys(PLAIN) as (keyof Legs)[];
-export type Paces = Partial<Record<Footfall, Legs>>;
+/** Its legs at each pace going ahead, and whatever the pace, going backward (`back`) and sideways (`side`). A beast with
+ * `back` legs backs up on diagonal pairs however fast it goes: no animal gallops backward. */
+export type Paces = Partial<Record<Footfall | "back" | "side", Legs>>;
+/** The hodag's legs once it is past a walk: a longer push behind, the fronts still broad. */
+const HODAG_RUN: Legs = { square: 0, roll: 0.04, bend: 0.1, shift: 0.02, tip: 0.05, turn: 0.4, nod: 0.3, back: 0.1, narrow: 0.75, wide: 1.05, out: 0.04, liftF: 0.45, liftH: 0.4, toeF: 0.5, toeH: 1, slow: 1.15, lean: 1 };
 /** Who walks on legs of two kinds, at which paces. The hodag's walk is timed after a bear's: a foot down about 0.65 of the time. */
 const LEGS: Record<string, Paces> = {
   hodag: {
-    walk: { square: 0, roll: 0.05, bend: 0.12, shift: 0.05, tip: 0.05, turn: 0.4, nod: 0.12, back: 0.12, narrow: 0.75, wide: 1.05, out: 0.06, liftF: 0.45, liftH: 0.3, toeF: 0.4, toeH: 0.7, slow: 1.35 },
-    gallop: { square: 0, roll: 0.04, bend: 0.1, shift: 0.02, tip: 0.05, turn: 0.4, nod: 0.3, back: 0.1, narrow: 0.75, wide: 1.05, out: 0.04, liftF: 0.45, liftH: 0.4, toeF: 0.5, toeH: 1, slow: 1.15 },
+    walk: { square: 0, roll: 0.05, bend: 0.12, shift: 0.05, tip: 0.05, turn: 0.4, nod: 0.12, back: 0.12, narrow: 0.75, wide: 1.05, out: 0.06, liftF: 0.45, liftH: 0.3, toeF: 0.4, toeH: 0.7, slow: 1.35, lean: 1 },
+    trot: HODAG_RUN, gallop: HODAG_RUN,
   },
 };
 /** How fast (per second) the legs take up a pace's ways and leave them. */
@@ -1190,11 +1195,15 @@ export class Puppet {
     for (const m of this.materials) m.dispose();
     this.loose?.dispose();
   }
-  /** Ease the legs toward this pace's own ways (`Legs`), as far as the body goes `ahead` (0 to 1), and back to the plain ones. */
-  private stepLegs(dt: number, ahead: number) {
+  /** Ease the legs toward their own ways (`Legs`) for the way the body goes: `ahead` from 1 through 0 (sideways) to -1
+   * (backward), or null when it isn't walking, which takes them back to the plain ones. */
+  private stepLegs(dt: number, ahead: number | null) {
     if (!this.legs) return;
-    const L = this.leg, to = this.legs[this.paced], on = to ? ahead : 0, k = 1 - Math.exp(-LEGS_EASE * dt), h = this.beast.sheet.height;
-    for (const n of LEG_KEYS) L[n] += (this.plain[n] + ((to ?? this.plain)[n] - this.plain[n]) * on - L[n]) * k;
+    const L = this.leg, P = this.plain, W = this.legs, a = ahead ?? 0, side = ahead === null ? 0 : 1 - Math.abs(a), k = 1 - Math.exp(-LEGS_EASE * dt), h = this.beast.sheet.height;
+    for (const n of LEG_KEYS) {
+      const own = (l: Legs | undefined, share: number) => (l ? (l[n] - P[n]) * share : 0);
+      L[n] += (P[n] + own(W[this.paced], Math.max(0, a)) + own(W.back, Math.max(0, -a)) + own(W.side, side) - L[n]) * k;
+    }
     for (const ft of this.feet) {
       const front = ft.place % 2, back = front ? 0 : L.back * h, was = ft.plain;
       ft.home.x = was.x - back; ft.home.z = was.z * (front ? L.wide : L.narrow); ft.fore = was.fore + back; ft.aft = Math.max(0, was.aft - back);
@@ -1294,12 +1303,12 @@ export class Puppet {
     if (off?.kind === "roll") dip += Math.sin(offE * Math.PI) * 0.12;
     // a run leans into its speed; standing, the weight shifts slowly from side to side; a fresh hit shudders
     const run = grounded ? Math.min(1, speed / Math.max(1, f.b.topSpeed)) : 0;
-    pitch -= run * 0.1;
+    pitch -= run * 0.1 * this.leg.lean;
     if (grounded && !pose && f.state === "free") roll += Math.sin(tick * 0.031) * 0.018 * (1 - run);
     // the gait (#5185 round 12): the body rises over the standing leg while the other swings and drops as it lands, and
     // rolls onto the standing side, from the feet's own steps (last frame's) rather than a free sine
     let gait = 0, sway = 0;
-    this.stepLegs(dt, grounded && !pose && f.state === "free" && speed > CLOCK_MIN ? Math.max(0, (f.vel.x * Math.cos(f.yaw) + f.vel.z * Math.sin(f.yaw)) / speed) : 0);
+    this.stepLegs(dt, grounded && !pose && f.state === "free" && speed > CLOCK_MIN ? (f.vel.x * Math.cos(f.yaw) + f.vel.z * Math.sin(f.yaw)) / speed : null);
     const own = this.leg;
     if (grounded) for (const ft of this.feet) if (ft.t < 1) {
       const lift = Math.sin(ft.t * Math.PI) ** (this.footing ? 2 : 1);   // squared, it starts and ends still, so a step doesn't kick the hips
@@ -1338,7 +1347,7 @@ export class Puppet {
       const round = (f.vel.z * Math.cos(f.yaw) - f.vel.x * Math.sin(f.yaw)) / Math.max(1, f.b.topSpeed);
       if (Math.abs(round) > 0.3) this.shoulderTo = Math.sign(round);
       this.shoulder += (this.shoulderTo - this.shoulder) * (1 - Math.exp(-5 * dt));
-      dip += STANCE.low * this.squared; pitch += run * 0.1 * this.squared;
+      dip += STANCE.low * this.squared; pitch += run * 0.1 * own.lean * this.squared;
       twist -= this.shoulder * STANCE.turn * this.squared;
     }
     // a legless body crawls (#7352): no feet to step, so the body itself moves on a clock run by the ground it covers, a
@@ -1535,6 +1544,9 @@ export class Puppet {
         const tall = h * s, pace = speed / tall;
         const upTo = (p: Footfall, at: number) => pace < at * (this.paced === p ? 1 + PACE_HOLD : 1);
         this.paced = this.bound ? "bound" : upTo("walk", PACES.trot) ? "walk" : upTo("trot", PACES.gallop) ? "trot" : "gallop";
+        // which way the walk goes against the heading: going ahead a foot lands toward its `fore`, backing up its `aft`
+        const fwd = (f.vel.x * Math.cos(f.yaw) + f.vel.z * Math.sin(f.yaw)) / Math.max(speed, 1e-6);
+        if (this.paced === "gallop" && this.legs?.back && fwd < -0.3) this.paced = "trot";
         const ff = FOOTFALL[this.paced];
         // the patterns are for four feet; two feet (or two sets) always alternate, one down while the other swings
         // a two-footed hopper (#7352) lifts both feet together and lands them together, the way a frog does
@@ -1560,8 +1572,6 @@ export class Puppet {
         const share = four || hop || quick * (1 - air) > Math.min(...this.feet.map(hold));
         const longest = Math.min(...this.feet.map((q) => (share ? Math.min(flat(q) / (1 - air), hold(q) / (1 - airy)) : hold(q) / (1 - air))));
         const span = Math.max((share ? SPAN_MIN : SET_SPAN_MIN) * stride, Math.min(2.2 * stride, longest), quick), was = this.cycle;
-        // which way the walk goes against the heading: going ahead a foot lands toward its `fore`, backing up its `aft`
-        const fwd = (f.vel.x * Math.cos(f.yaw) + f.vel.z * Math.sin(f.yaw)) / Math.max(speed, 1e-6);
         this.cycle = (this.cycle + (speed * dt) / span) % 1;
         const passed = (o: number) => (was <= this.cycle ? o > was && o <= this.cycle : o > was || o <= this.cycle);
         // a hopper's feet leave together, the one that ran out of reach taking the other along (#8254)

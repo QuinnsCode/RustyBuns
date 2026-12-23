@@ -26,17 +26,21 @@ const flies = (f: Fighter) => f.b.air === "flight";
 const overEdge = (f: Fighter) => { f.pos = { x: -16.35, y: -0.5, z: 0 }; f.vel = { x: 0, y: -2, z: 0 }; f.onGround = false; f.yaw = 0; };
 const ledge = (then: (t: number) => Partial<Input>) => (t: number, me: Fighter): Partial<Input> => (me.state === "ledge" ? then(t) : t < 20 ? { mx: 1 } : {});
 
-/** The hodag's gallop (LEGS in src/beasts.ts) tried at its trot. */
-const TROT_DRAFT: Legs = { square: 0, roll: 0.04, bend: 0.1, shift: 0.02, tip: 0.05, turn: 0.4, nod: 0.3, back: 0.1, narrow: 0.75, wide: 1.05, out: 0.04, liftF: 0.45, liftH: 0.4, toeF: 0.5, toeH: 1, slow: 1.15 };
+/** The hodag giving ground: short low steps on diagonal pairs, the hinds reaching back, its face and weight on the foe. */
+const BACK_DRAFT: Legs = { square: 0, roll: 0.03, bend: 0.08, shift: 0.03, tip: 0.05, turn: 0.4, nod: 0.2, back: 0.04, narrow: 0.85, wide: 1.05, out: 0.03, liftF: 0.4, liftH: 0.4, toeF: 0.4, toeH: 0.4, slow: 1.1, lean: -0.4 };
+/** And going round one: less side-on than the plain stance, so no leg has to cross under it. */
+const SIDE_DRAFT: Legs = { square: 0.3, roll: 0.03, bend: 0.05, shift: 0.03, tip: 0.05, turn: 0.4, nod: 0.2, back: 0.04, narrow: 0.95, wide: 1.05, out: 0, liftF: 0.4, liftH: 0.4, toeF: 0.4, toeH: 0.4, slow: 1.15, lean: 0 };
+const GROUND_DRAFT = { id: "hodag", legs: { back: BACK_DRAFT, side: SIDE_DRAFT } };
 
 export const CLIPS: Clip[] = [
   { id: "idle", name: "Stand", group: "On its feet", length: 180, lead: 60 },
   { id: "walk", name: "Walk", group: "On its feet", length: 190, lead: 90, gap: 14, set: (f) => { f.pos.x = -8; }, keys: () => ({ mx: 0.2 }) },
   { id: "trot", name: "Trot", group: "On its feet", length: 120, lead: 60, gap: 14, set: (f) => { f.pos.x = -8; }, keys: () => ({ mx: 0.4 }) },
-  { id: "trot-draft", name: "Trot, proposed", group: "On its feet", length: 120, lead: 60, gap: 14, set: (f) => { f.pos.x = -8; }, keys: () => ({ mx: 0.4 }), draft: { id: "hodag", legs: { trot: TROT_DRAFT } } },
   { id: "run", name: "Run", group: "On its feet", length: 100, lead: 50, gap: 22, set: (f) => { f.pos.x = -11; }, keys: () => ({ mx: 1 }) },
   { id: "back", name: "Back away", group: "On its feet", length: 100, lead: 40, gap: 4, set: (f) => { f.pos.x = 8; }, keys: () => ({ mx: -1 }) },
+  { id: "back-draft", name: "Back away, proposed", group: "On its feet", length: 100, lead: 40, gap: 4, set: (f) => { f.pos.x = 8; }, keys: () => ({ mx: -1 }), draft: GROUND_DRAFT },
   { id: "circle", name: "Circle the foe", group: "On its feet", length: 120, lead: 40, gap: 5, keys: (_, me, foe) => { const a = Math.atan2(foe.pos.z - me.pos.z, foe.pos.x - me.pos.x); return { mx: -Math.sin(a), mz: Math.cos(a) }; } },
+  { id: "circle-draft", name: "Circle the foe, proposed", group: "On its feet", length: 120, lead: 40, gap: 5, keys: (_, me, foe) => { const a = Math.atan2(foe.pos.z - me.pos.z, foe.pos.x - me.pos.x); return { mx: -Math.sin(a), mz: Math.cos(a) }; }, draft: GROUND_DRAFT },
   { id: "stop", name: "Start and stop", group: "On its feet", length: 120, gap: 14, set: (f) => { f.pos.x = -8; }, keys: (t) => (t > 10 && t < 60 ? { mx: 1 } : {}) },
   { id: "turn", name: "Turn about", group: "On its feet", length: 110, lead: 20, gap: 5, foeKeys: () => ({}), set: (f) => { f.yaw = Math.PI; } },
   { id: "dash", name: "Dash in", group: "On its feet", length: 60, gap: 14, set: (f) => { f.pos.x = -6; }, keys: (t) => ({ ...tap("dash")(t), ...(t >= 5 && t < 20 ? { mx: 1 } : {}) }) },
