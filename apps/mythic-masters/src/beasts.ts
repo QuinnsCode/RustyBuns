@@ -674,7 +674,10 @@ const LEG_KEYS = Object.keys(PLAIN) as (keyof Legs)[];
 export type Paces = Partial<Record<Footfall, Legs>>;
 /** Who walks on legs of two kinds, at which paces. The hodag's walk is timed after a bear's: a foot down about 0.65 of the time. */
 const LEGS: Record<string, Paces> = {
-  hodag: { walk: { square: 0, roll: 0.05, bend: 0.12, shift: 0.05, tip: 0.05, turn: 0.4, nod: 0.12, back: 0.12, narrow: 0.75, wide: 1.05, out: 0.06, liftF: 0.45, liftH: 0.3, toeF: 0.4, toeH: 0.7, slow: 1.35 } },
+  hodag: {
+    walk: { square: 0, roll: 0.05, bend: 0.12, shift: 0.05, tip: 0.05, turn: 0.4, nod: 0.12, back: 0.12, narrow: 0.75, wide: 1.05, out: 0.06, liftF: 0.45, liftH: 0.3, toeF: 0.4, toeH: 0.7, slow: 1.35 },
+    gallop: { square: 0, roll: 0.04, bend: 0.1, shift: 0.02, tip: 0.05, turn: 0.4, nod: 0.3, back: 0.1, narrow: 0.75, wide: 1.05, out: 0.04, liftF: 0.45, liftH: 0.4, toeF: 0.5, toeH: 1, slow: 1.15 },
+  },
 };
 /** How fast (per second) the legs take up a pace's ways and leave them. */
 const LEGS_EASE = 6;

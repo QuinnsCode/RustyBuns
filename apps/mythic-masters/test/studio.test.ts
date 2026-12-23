@@ -17,7 +17,7 @@ async function beast(id: string): Promise<Beast> {
   return { sheet, model: await loadGlb(await Bun.file(join(MODELS, `${id}.glb`)).arrayBuffer(), id), rig: rigFromWire({ ...sheet, grid: { ...sheet.grid, dims: three(sheet.grid.dims), origin: three(sheet.grid.origin) } }) };
 }
 
-test("the hodag walks, backs off, circles and swings on mirrored legs that hold the ground", async () => {
+test("the hodag walks, runs, backs off, circles and swings on mirrored legs that hold the ground", async () => {
   const b = await beast("hodag"), names = b.sheet.names ?? [], J = b.rig.joints, who = ROSTER.find((c) => c.id === "hodag")!;
   expect(names).toEqual(expect.arrayContaining(["hip", "chest", "neck", "head", "jaw", "l_ffoot", "r_ffoot"]));
   names.forEach((n, j) => {
@@ -25,7 +25,7 @@ test("the hodag walks, backs off, circles and swings on mirrored legs that hold 
     const r = names.indexOf(`r_${n.slice(2)}`);
     for (const [k, side] of [1, 1, -1].entries()) expect(J[r * 3 + k]! * side).toBeCloseTo(J[j * 3 + k]!, 2);
   });
-  for (const id of ["walk", "back", "circle", "heavy"]) {
+  for (const id of ["walk", "run", "back", "circle", "heavy"]) {
     const clip = CLIPS.find((c) => c.id === id)!, m = newMatch(who, who);
     place(m, clip);
     const p = new Puppet(b, body(who), who.archetype);
