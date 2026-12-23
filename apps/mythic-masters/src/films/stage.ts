@@ -5,10 +5,10 @@ import * as THREE from "three";
 import { clamp } from "@rustybuns/util";
 import { lens, type LensHost } from "../lens.ts";
 import { Kit, type Cam, type Film } from "./kit.ts";
-import { cutsOf, type Legend, type Mythic, partsOf, type Rolling, type Star } from "./script.ts";
+import { cutsOf, type Lair, type Legend, type Mythic, partsOf, type Rolling, type Star } from "./script.ts";
 
 type SetOf<F> = () => Promise<{ set: (env: THREE.Texture | null, low: boolean) => { kit: Kit; film: F } }>;
-const SETS: Record<Mythic, SetOf<Film>> & Record<Legend, SetOf<Pick<Film, "entrance">>> = {
+const SETS: Record<Mythic, SetOf<Film>> & Record<Legend | Lair, SetOf<Pick<Film, "entrance">>> = {
   "jersey-devil": () => import("./jersey-devil.ts"),
   mothman: () => import("./mothman.ts"),
   hidebehind: () => import("./hidebehind.ts"),
@@ -18,6 +18,7 @@ const SETS: Record<Mythic, SetOf<Film>> & Record<Legend, SetOf<Pick<Film, "entra
   rougarou: () => import("./rougarou.ts"),
   "ozark-howler": () => import("./ozark-howler.ts"),
   "blue-ox": () => import("./blue-ox.ts"),
+  "cedar-works": () => import("./cedar-works.ts"),
 };
 
 /** Which shot second `t` falls in, and how far into it. */

@@ -1,6 +1,7 @@
 // Region 1's dungeon through the running game (src/world/locks.ts, #8228): walk up to the Jersey Devil's lair and you go
 // down into the cedar works, not into the fight. Walked with the keys all the way: every wheel, the log, the chimney; its
-// last door is the lair's, and the fight starts. Back in the world the way is open: walking up again is the fight itself.
+// last door is the lair's, and the fight starts. The first time down, the film of the way in plays (#8258), and a key skips
+// it. Back in the world the way is open: walking up again is the fight itself.
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { REGIONS } from "../src/regions.ts";
 import { arenaOf } from "../src/world/world.ts";
@@ -45,7 +46,12 @@ test.skipIf(!chromePath())("the way to the Jersey Devil is the cedar works, once
     await waitFor(tab, "the world", "!!mythicMasters.world.state()", 60_000);
     // the lair opens only once the region's case is solved (#8224)
     await tab.eval("mythicMasters.journey.clearTo(1, 10); mythicMasters.cases.solve(1)");
+    await waitFor(tab, "the cedar works' set", "mythicMasters.films.state().ready === 'cedar-works'", 90_000);
     expect(await tab.eval<unknown>(APPROACH)).toEqual({ lock: 1, foe: null });
+    await waitFor(tab, "the film of the way in", "mythicMasters.films.state().playing?.id === 'cedar-works'", 10_000);
+    await tab.eval("dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyJ', key: 'j', bubbles: true }))");
+    await waitFor(tab, "the film to end", "mythicMasters.films.state().playing === null", 10_000);
+    expect(await tab.eval<number>("mythicMasters.world.state().lock?.n")).toBe(1);
 
     const used = await tab.eval<string[]>(WALK);
     expect(used).toContain("bellows");

@@ -3,7 +3,7 @@
   "passed": "The way through stays open now. Next time, walk straight in.",
   "locks": [
     {
-      "n": 1, "name": "The drowned cedar works",
+      "n": 1, "name": "The drowned cedar works", "film": "There is a door. It is under all of that. I did say to bring a towel.",
       "rooms": [
         { "name": "The gatehouse", "omen": "Something heavy lands on the roof, walks four steps on hooves, and stops over your head.", "hint": "That pipe is full of water. The wheel by the wall empties it. You have hands." },
         { "name": "The wheel pit", "omen": "", "hint": "Keep the water down and the plank is dry. Walk on it. That is what planks are for." },

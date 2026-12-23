@@ -94,7 +94,7 @@ import { mountScenes, playNamed, sceneLink } from "@rustybuns/util/director";
 import { Memories } from "@rustybuns/util/memories";
 import { identified, intro, type Subject } from "./casefile.ts";
 import { drowner } from "./drown.ts";
-import { film, filmed, isLegend, type Part, seenFilms, type Star, STARS } from "./films/script.ts";
+import { calledOf, film, filmed, isLair, isLegend, lairOf, type Part, seenFilms, type Star, STARS } from "./films/script.ts";
 import { filmSound } from "./films/sound.ts";
 import { filmStage } from "./films/stage.ts";
 import { ambience } from "./world/ambience.ts";
@@ -553,9 +553,9 @@ const films = filmStage({ renderer, tier: () => drawn, env: () => scene.environm
 const filmsSeen = seenFilms(localStorage);
 /** Plays `id`'s film if its set is up: whole the first time, its two seconds after that. False: the plain scene plays instead. */
 function rollFilm(id: string, part: Part): boolean {
-  if (!(filmed(id) || isLegend(id)) || !films.ready(id)) return false;
-  const short = filmsSeen.has(id, part), s = film(id, part, short), name = isLegend(id) ? WORDS[id].name : creature(id).name;
-  if (!director.play(short ? s : memories.mark(s, { id: `film:${id}:${part}`, scene: `${id}-${part}`, title: { entrance: `${name}: how it came in`, bind: `${name}: how it went into the Book`, loss: `${name}: what it did with you` }[part], sub: "Film" }))) return false;
+  if (!(filmed(id) || isLegend(id) || isLair(id)) || !films.ready(id)) return false;
+  const short = filmsSeen.has(id, part), s = film(id, part, short), name = filmed(id) ? creature(id).name : calledOf(id);
+  if (!director.play(short ? s : memories.mark(s, { id: `film:${id}:${part}`, scene: `${id}-${part}`, title: { entrance: isLair(id) ? `${name}: how you got in` : `${name}: how it came in`, bind: `${name}: how it went into the Book`, loss: `${name}: what it did with you` }[part], sub: "Film" }))) return false;
   filmsSeen.add(id, part);
   return true;
 }
@@ -795,7 +795,7 @@ const world = worldView(scene, camera, {
     if (shut) { voice.say(shut); return; }
     if (hour !== undefined && !online) world.waitFor(hour);
     // the first time, the way to a region's mythic is its lair's dungeon (world/locks.ts); its last door comes back here
-    if (journey && !passed(journey, g.n) && world.enterLock(g.n)) return;
+    if (journey && !passed(journey, g.n) && world.enterLock(g.n)) { const way = lairOf(g.n); if (way && !filmsSeen.has(way, "entrance")) rollFilm(way, "entrance"); return; }
     meet.arena(g); learn();
   },
   wild: (g, foe) => { meet.wild(g, foe); learn(); },
@@ -2933,7 +2933,12 @@ function frame(now: number) {
   cinema(director.stage);
   drown.update(director.stage);
   filmNoise.update(director.paused ? null : director.stage.film);
-  if (world.shown && journey && !world.hunted) { const g = REGIONS[world.pose().region - 1]; if (g?.tier === "playable" && cleared(journey, g.n) >= SECTIONS - 1) { const id = mythicOf(g).id; if (filmed(id)) void films.want(id); } }
+  // (never while a film is on: a new set takes the place of the one that is playing)
+  if (world.shown && journey && !world.hunted && director.beat?.id !== "film") { const g = REGIONS[world.pose().region - 1]; if (g?.tier === "playable" && cleared(journey, g.n) >= SECTIONS - 1) {
+    // the way in to its lair comes first, while that is still to see; once you are down there, or through, it is the mythic's own
+    const way = passed(journey, g.n) || world.state().lock ? undefined : lairOf(g.n), id = way && !filmsSeen.has(way, "entrance") ? way : mythicOf(g).id;
+    if (isLair(id) || filmed(id)) void films.want(id);
+  } }
   const reel = films.step(director.stage.film, dt, camera.aspect);
   const wild = world.ambient();
   wilds.update(wild, dt);

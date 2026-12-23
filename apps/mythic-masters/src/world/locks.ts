@@ -7,7 +7,7 @@
 // adds is a small state (a few whole numbers), devices you walk up to that change it, and ways that are shut or open by
 // it. Nothing is ever lost for good: test/locks.test.ts searches every state you can reach and finds a way on from each.
 // The words are content/locks.json. No three.js and no DOM: lock-view.ts draws it, view.ts walks you through it.
-import { arr, Bad, int, obj, rec, str, type Of } from "@rustybuns/util/guard";
+import { arr, Bad, int, obj, opt, rec, str, type Of } from "@rustybuns/util/guard";
 import { cleared, SECTIONS, type Journey } from "../journey.ts";
 import type { Creature } from "../roster.ts";
 import { alongTunnel, chamberAt, chamberFloor, OUT_Z, step, THEMES, toward, type Chamber, type P3, type Rock, type Theme, type Tunnel } from "./caves.ts";
@@ -24,6 +24,8 @@ const Words = obj({
   passed: said,
   locks: arr(obj({
     n: int(1, 9), name: str(60),
+    /** The Book's one line in the film of the way in (src/films/), where there is one. */
+    film: opt(line),
     /** Each room: its name, what the mythic does there the first time you walk in ("" for nothing), and the Book's hint. */
     rooms: arr(obj({ name: str(60), omen: line, hint: said }), 7, { min: 4 }),
     /** Why a way is shut, by way id. */
