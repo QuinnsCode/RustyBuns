@@ -25,7 +25,7 @@ test("the hodag walks, trots, runs, backs off, circles and swings on mirrored le
     const r = names.indexOf(`r_${n.slice(2)}`);
     for (const [k, side] of [1, 1, -1].entries()) expect(J[r * 3 + k]! * side).toBeCloseTo(J[j * 3 + k]!, 2);
   });
-  for (const id of ["walk", "trot", "run", "back", "circle", "heavy"]) {
+  for (const id of ["walk", "trot", "run", "back", "circle", "heavy", "charged"]) {
     const clip = CLIPS.find((c) => c.id === id)!, m = newMatch(who, who);
     place(m, clip);
     const p = new Puppet(b, body(who), who.archetype);

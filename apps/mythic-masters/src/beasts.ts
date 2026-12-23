@@ -135,6 +135,18 @@ export interface Stand { x: number; y: number; pitch: number; yaw: number; roll:
 /** A blow the way a kind of skeleton throws it, as the poses it goes through: `gather` through the wind-up, `hit` as it
  * lands, `past` where its weight carries it on to; then it comes home over the recovery. */
 export interface Blow { gather: Stand; hit: Stand; past: Stand }
+export type Blows = Partial<Record<Move["slot"], Blow>>;
+/** Who throws which attacks its own way. The hodag's strong one is a rhino's or a bison's: back over its haunches with the
+ * horns brought low, a drive from the hinds with them still low, then the head and shoulders heave up under the foe. */
+const BLOWS: Record<string, Blows> = {
+  hodag: {
+    heavy: {
+      gather: { x: -0.24, y: 0.07, pitch: 0.08, yaw: 0.16, roll: 0.05, headX: -0.1, headY: -0.24, headZ: -0.1 },
+      hit: { x: 0.3, y: 0, pitch: -0.08, yaw: 0, roll: 0, headX: 0.2, headY: -0.16, headZ: 0 },
+      past: { x: 0.32, y: 0.05, pitch: 0.4, yaw: -0.18, roll: -0.08, headX: 0.12, headY: 0.5, headZ: 0.12 },
+    },
+  },
+};
 const AT_EASE: Stand = { x: 0, y: 0, pitch: 0, yaw: 0, roll: 0, headX: 0, headY: 0, headZ: 0 };
 const STAND_KEYS = Object.keys(AT_EASE) as (keyof Stand)[];
 /** When a blow is in which pose: gathered by `GATHERED` of the wind-up, let go at `LOOSED` of it; and how fast (per second) the body follows. */
@@ -854,11 +866,11 @@ export class Puppet {
   private riseT = 0;
   private wasStun = false;
   private planted = 0;   // 0 to 1: planted behind a swing's armour (sim poise)
-  /** Its own strong blow (`Blow`), in place of the plain one; and the pose of it the body is in now. */
-  strong: Blow | null = null;
+  /** Its own attacks (`Blow`), in place of the plain ones; and the pose of one the body is in now. */
+  blows: Blows;
   private readonly stand: Stand = { ...AT_EASE };
-  private stepped = false;   // whether its front feet have left for the strong blow under way
-  private readonly met = new THREE.Vector3();   // how far its strong blow slid it to meet the foe
+  private stepped = false;   // whether its front feet have left for its own blow under way
+  private readonly met = new THREE.Vector3();   // how far its own blow slid it to meet the foe
   private bared = 0;     // 0 to 1: reared back over something it will throw, chest open to a jab
   private walk = 0;
   private sway = 0;
@@ -960,6 +972,7 @@ export class Puppet {
     this.archetype = archetype;
     this.gait = gaitOf(model.name);
     this.legs = LEGS[model.name] ?? null;
+    this.blows = BLOWS[model.name] ?? {};
     this.plain = { ...PLAIN, roll: this.gait.roll, bend: this.gait.shoulder }; this.leg = { ...this.plain };
     this.idle = idleOf(model.name);
     this.strike = strikeOf(model.name);
@@ -1280,7 +1293,7 @@ export class Puppet {
     const pose = attackPose(f);
     // The pose follows how the move looks: a slam, rampage or breath throws the body forward, a rising strike,
     // nova or rain rears up to call it down, a jab, orb or beam thrusts the head. Each first coils the other way.
-    const strong = grounded && pose?.slot === "heavy" ? this.strong : null, plain = !!pose && !strong, thrown = this.stepBlow(f, dt, strong);
+    const blow = grounded && pose ? this.blows[pose.slot] ?? null : null, plain = !!pose && !blow, thrown = this.stepBlow(f, dt, blow);
     const forward = plain && (pose.fx === "slam" || pose.fx === "rampage" || pose.fx === "breath" || pose.fx === "wave");
     const upward = plain && (pose.fx === "rise" || pose.fx === "nova" || pose.fx === "rain");
     const thrust = plain && (pose.fx === "jab" || pose.fx === "orb" || pose.fx === "beam");
@@ -1518,9 +1531,9 @@ export class Puppet {
       const dx = look.x - f.pos.x, dz = look.z - f.pos.z, d = Math.hypot(dx, dz), gap = d - (foeRadius ?? this.radius) - this.front * s;
       this.tmp.set(0, 0, 0);
       if (d > 0.01 && gap > 0 && gap < 1.5) this.tmp.set(dx / d, 0, dz / d).multiplyScalar(gap);
-      // its own strong blow stays where it met the foe: measured on after the hit, the gap grew as the foe was knocked away, so
+      // its own blow stays where it met the foe: measured on after the hit, the gap grew as the foe was knocked away, so
       // the body flew after it and then let go in one frame
-      if (strong) { if (f.act.hit) this.tmp.copy(this.met); else this.met.copy(this.tmp); }
+      if (blow) { if (f.act.hit) this.tmp.copy(this.met); else this.met.copy(this.tmp); }
       g.position.addScaledVector(this.tmp, pose.k);
       // the launcher leaps to what it hits overhead (sim RISE), instead of landing from the ground
       if (f.act.move.slot === "launcher") g.position.y += Math.min(RISE, Math.max(0, look.y - f.pos.y - f.b.height * 0.7)) * pose.k;
@@ -1571,10 +1584,10 @@ export class Puppet {
           ft.swing = 0.13; ft.t = 0; ft.ahead = 0;
         }
       }
-      // its own strong blow is stepped into: as it lets go, the front feet leave the ground and land where the hit will carry it
-      const fr = strong ? swingOf(f) : null, loosed = !!fr && pose!.wind < 1 && f.t >= fr.startup * LOOSED && f.t <= fr.startup + 1;
-      if (loosed && !this.stepped && strong) {
-        const on = strong.hit.x * h * s, c = Math.cos(f.yaw), n = Math.sin(f.yaw), near = look ? Math.hypot(look.x - f.pos.x, look.z - f.pos.z) - (foeRadius ?? this.radius) - this.front * s : 0;
+      // its own blow is stepped into: as it lets go, the front feet leave the ground and land where the hit will carry it
+      const fr = blow ? swingOf(f) : null, loosed = !!fr && pose!.wind < 1 && f.t >= fr.startup * LOOSED && f.t <= fr.startup + 1;
+      if (loosed && !this.stepped && blow) {
+        const on = blow.hit.x * h * s, c = Math.cos(f.yaw), n = Math.sin(f.yaw), near = look ? Math.hypot(look.x - f.pos.x, look.z - f.pos.z) - (foeRadius ?? this.radius) - this.front * s : 0;
         const far = on + (near < 1.5 ? Math.max(0, near) : 0);
         for (const ft of this.feet) if (ft.place % 2) {
           ft.from.copy(ft.planted);
@@ -1878,7 +1891,9 @@ export class Puppet {
     }
     // still and walking, a heavily damped solve keeps a many-headed beast's tips from shivering; an attack's fast
     // swing needs the light one to reach its goals (packages/rig ik.ts DAMP)
-    this.ik.solve(this.ikIterations, pose ? DAMP.strike : DAMP.settle);
+    // its own blow is solved as steadily, in twice the passes: on the light one the planted feet were flung a third of the
+    // body's height off their spots
+    this.ik.solve(blow ? this.ikIterations * 2 : this.ikIterations, plain ? DAMP.strike : DAMP.settle);
     // how far the posed body reaches into the other's (its radius about where it stands), along the line between them:
     // standing close and coiling, a long body's snout and shoulders went into the other (#5185 round 13), so the whole
     // body gives ground by that much (eased, from next frame). Held while a strike is live, so a blow still lands on the hide.

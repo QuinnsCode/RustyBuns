@@ -1,6 +1,6 @@
 // Every move the animation studio plays (scripts/studio.ts): each is a script of button presses for the real sim, so what
 // you scrub is what a fight shows. The creature starts at the ring's middle facing +x, toward its foe.
-import type { Blow, Paces } from "../src/beasts.ts";
+import type { Blow, Blows, Paces } from "../src/beasts.ts";
 import { IDLE, step, type Fighter, type Input, type Match } from "../src/sim.ts";
 
 export interface Clip {
@@ -15,8 +15,8 @@ export interface Clip {
   keys?: (t: number, me: Fighter, foe: Fighter) => Partial<Input>;
   foeKeys?: (t: number, me: Fighter, foe: Fighter) => Partial<Input>;
   only?: (me: Fighter) => boolean;
-  /** Legs to try on, for the owner to judge, that the game doesn't wear yet: this creature's, and at which paces. */
-  draft?: { id: string; legs?: Paces; blow?: Blow };
+  /** Legs or attacks to try on, for the owner to judge, that the game doesn't wear yet: whose, and at which paces or for which attack. */
+  draft?: { id: string; legs?: Paces; blows?: Blows };
 }
 
 const tap = (k: keyof Input, at = 6, long = 3) => (t: number): Partial<Input> => (t >= at && t < at + long ? { [k]: true } : {});
@@ -26,12 +26,12 @@ const flies = (f: Fighter) => f.b.air === "flight";
 const overEdge = (f: Fighter) => { f.pos = { x: -16.35, y: -0.5, z: 0 }; f.vel = { x: 0, y: -2, z: 0 }; f.onGround = false; f.yaw = 0; };
 const ledge = (then: (t: number) => Partial<Input>) => (t: number, me: Fighter): Partial<Input> => (me.state === "ledge" ? then(t) : t < 20 ? { mx: 1 } : {});
 
-/** The hodag's strong blow, as a rhino or a bison throws one: back over its haunches with the horns brought low, a drive
- * from the hinds with them still low, then the head and shoulders heave up under the foe. */
-const HOOK: Blow = {
-  gather: { x: -0.24, y: 0.07, pitch: 0.08, yaw: 0.16, roll: 0.05, headX: -0.1, headY: -0.24, headZ: -0.1 },
-  hit: { x: 0.3, y: 0, pitch: -0.08, yaw: 0, roll: 0, headX: 0.2, headY: -0.16, headZ: 0 },
-  past: { x: 0.32, y: 0.05, pitch: 0.4, yaw: -0.18, roll: -0.08, headX: 0.12, headY: 0.5, headZ: 0.12 },
+/** The hodag's light blow, as a boar slashes with its tusks: the head dips to one side with the weight on its planted feet,
+ * then whips across and up through the foe. */
+const SLASH: Blow = {
+  gather: { x: -0.08, y: -0.02, pitch: -0.04, yaw: 0.34, roll: 0.1, headX: -0.06, headY: -0.22, headZ: -0.42 },
+  hit: { x: 0.1, y: 0, pitch: 0.02, yaw: -0.05, roll: 0, headX: 0.14, headY: -0.08, headZ: 0.05 },
+  past: { x: 0.1, y: 0.01, pitch: 0.12, yaw: -0.36, roll: -0.1, headX: 0.02, headY: 0.26, headZ: 0.45 },
 };
 
 export const CLIPS: Clip[] = [
@@ -53,8 +53,8 @@ export const CLIPS: Clip[] = [
   { id: "fly", name: "Fly", group: "In the air", length: 120, lead: 70, gap: 14, set: (f) => { f.pos.x = -8; }, keys: (t) => ({ up: (t >= -68 && t < -50) || (t >= -44 && t < -20), mx: 0.7 }), only: flies },
 
   { id: "light", name: "Light", group: "Attacks", length: 60, gap: "touch", keys: tap("light") },
+  { id: "light-draft", name: "Light, proposed", group: "Attacks", length: 60, gap: "touch", keys: tap("light"), draft: { id: "hodag", blows: { light: SLASH } } },
   { id: "heavy", name: "Strong", group: "Attacks", length: 100, gap: "touch", keys: tap("heavy") },
-  { id: "heavy-draft", name: "Strong, proposed", group: "Attacks", length: 100, gap: "touch", keys: tap("heavy"), draft: { id: "hodag", blow: HOOK } },
   { id: "charged", name: "Strong, held", group: "Attacks", length: 150, gap: "touch", keys: tap("heavy", 6, 60) },
   { id: "launcher", name: "Launcher", group: "Attacks", length: 100, gap: "touch", keys: (t) => ({ ...tap("heavy", 8)(t), up: t >= 8 && t < 11 }) },
   { id: "special", name: "Special", group: "Attacks", length: 90, keys: tap("special"), set: full },

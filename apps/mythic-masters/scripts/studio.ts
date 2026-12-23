@@ -87,7 +87,7 @@ function record(b: Beast, c: Clip): Take {
   const who = ROSTER.find((x) => x.id === id)!, m = newMatch(who, who);
   place(m, c);
   const made = m.f.map(() => new Puppet(b, body(who), who.archetype, who.fields)), two: [Puppet, Puppet] = [made[0]!, made[1]!]; pair = two;
-  for (const p of two) { p.footing = url.searchParams.has("loose") ? null : RING; if (c.draft?.legs) p.legs = { ...p.legs, ...c.draft.legs }; if (c.draft?.blow) p.strong = c.draft.blow; scene.add(p.group); }
+  for (const p of two) { p.footing = url.searchParams.has("loose") ? null : RING; if (c.draft?.legs) p.legs = { ...p.legs, ...c.draft.legs }; if (c.draft?.blows) p.blows = { ...p.blows, ...c.draft.blows }; scene.add(p.group); }
   const out: Take = { clip: c, frames: c.length, me: track(two[0], b, c.length), foe: track(two[1], b, c.length), phase: [], state: [], move: null };
   const lead = c.lead ?? 0;
   // main.ts's draw(): each body squares up as the gap opens, and looks at its foe
@@ -264,10 +264,10 @@ renderer.setAnimationLoop((now) => {
 const studio = {
   calls: () => calls,
   numbers: () => { if (!beast) return []; const b = beast, back = clip, out = shown().map((c) => { take = record(b, c); const n = measure(take, b); return { id: c.id, move: take.move, states: [...new Set(take.state)], went: +n.went.toFixed(2), slid: +n.slid.toFixed(2), slide: n.slide === null ? null : +n.slide.toFixed(2), jolt: Math.round(n.jolt), down: n.down.map((d) => +d.toFixed(2)) }; }); choose(back); return out; },
-  strip: (n = 8, w = 300, h = 220) => {
+  strip: (n = 8, w = 300, h = 220, from = 0, to = take!.frames - 1) => {
     const out = document.createElement("canvas"); out.width = w * Math.min(n, 4); out.height = h * Math.ceil(n / 4);
     const g = out.getContext("2d")!; playing = false; pressed();
-    for (let k = 0; k < n; k++) { const i = Math.round((k * (take!.frames - 1)) / (n - 1)); frame(i); const c = renderer.domElement, s = Math.min(c.width / w, c.height / h), sw = w * s, sh = h * s; g.drawImage(c, (c.width - sw) / 2, (c.height - sh) / 2, sw, sh, (k % 4) * w, Math.floor(k / 4) * h, w, h); g.fillStyle = "#222"; g.font = "13px sans-serif"; g.fillText(String(i), (k % 4) * w + 6, Math.floor(k / 4) * h + 16); }
+    for (let k = 0; k < n; k++) { const i = Math.round(from + (k * (to - from)) / (n - 1)); frame(i); const c = renderer.domElement, s = Math.min(c.width / w, c.height / h), sw = w * s, sh = h * s; g.drawImage(c, (c.width - sw) / 2, (c.height - sh) / 2, sw, sh, (k % 4) * w, Math.floor(k / 4) * h, w, h); g.fillStyle = "#222"; g.font = "13px sans-serif"; g.fillText(String(i), (k % 4) * w + 6, Math.floor(k / 4) * h + 16); }
     return out.toDataURL("image/jpeg", 0.85);
   },
   show: (what: Partial<typeof show>) => { Object.assign(show, what); pressed(); },
