@@ -32,7 +32,7 @@ export const spotOf = (id: SpotId): Spot => SPOTS.find((s) => s.id === id) ?? SP
 /** Where the view sits at a spot. A tall screen sees less to each side, so it stands further back; the card covers the
  *  bottom of the screen, so the view looks a little under the thing and it shows above the card. */
 export function spotView(s: Spot, aspect: number): Pose {
-  const back = aspect < 1 ? 1.35 : 1, [ex, ey, ez] = s.eye, [x, y, z] = s.look;
+  const back = aspect < 1 ? 1.35 : 1, [ex, ey, ez] = s.eye, [x, , z] = s.look;
   const p = facing([x + (ex - x) * back, ey, z + (ez - z) * back], s.look);
   return { ...p, pitch: p.pitch - 0.2 };
 }
