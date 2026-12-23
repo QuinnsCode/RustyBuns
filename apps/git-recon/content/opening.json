@@ -1,0 +1,20 @@
+{
+  "blink": "Command: Nobody panic. Somebody just started typing.",
+  "commit1": "Command: They committed the launch codes.",
+  "commit2": "Command: To MAIN! On a Friday?!",
+  "noticed1": "Command: My... god...",
+  "noticed2": "Command: You know what to do gentleman, acquire our target.",
+  "low1": "Pilot: Thirty seconds out. Staying low.",
+  "low2": "Pilot: The indentation down here is terrible.",
+  "cabin1": "Pilot: So... who packed their own parachutes?",
+  "cabin2": "Pilot: ...Nobody?",
+  "cabin3": "Pilot: Okay. Great.",
+  "stop1": "Pilot: Jump! Mind the gap; It's sixty metres!",
+  "stop2": "Pilot: And you owe me some new canvas!",
+  "fall1": "Pilot: Pull it, Pull it!",
+  "fall2": "Pilot: The other cord!",
+  "fall3": "Pilot: There's usually another cord?",
+  "land1": "Command: Nice landing newb.",
+  "land2": "Command: Now go get the codes before they deploy!",
+  "title": "Git Recon"
+}

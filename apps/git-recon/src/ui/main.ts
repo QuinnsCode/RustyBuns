@@ -47,6 +47,8 @@ import { Director as Film, mountScenes, playNamed, sceneLink, type Scene } from 
 import { Memories, type Memory } from "@rustybuns/util/memories";
 import { credits, SCENES as FILM, type Setup } from "../sim/credits.ts";
 import { aim, footage, frameOuttake, mountCredits, mountNewsreel, photograph, type Lot } from "./credits.ts";
+import { AT, opening, rollLanding, stageLanding } from "../sim/opening.ts";
+import { buildOpening, hear, landingCam, mountOpening, type OpeningSet } from "./opening.ts";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>("view");
@@ -765,8 +767,8 @@ function placeCamera(game: Game, dt: number) {
 
 /** The page's own scenes on the shared director: the newsreel, the credits, and each outtake held. Any key or a tap skips. */
 const film = new Film(0.6);
-const creditsEl = mountCredits(), reelEl = mountNewsreel();
-for (const el of [creditsEl.root, reelEl.root]) el.addEventListener("pointerdown", () => { filmSkip = true; });
+const creditsEl = mountCredits(), reelEl = mountNewsreel(), openingEl = mountOpening();
+for (const el of [creditsEl.root, reelEl.root, openingEl.root]) el.addEventListener("pointerdown", () => { filmSkip = true; });
 let filmSkip = false, pics = new Map<string, string>(), held: Setup | null = null, lot: Lot | null = null, reel: ReturnType<typeof footage> | null = null;
 /**
  * The film's scenes you've seen to their end, to watch again from the menu (@rustybuns/util/memories). Only the ones
@@ -807,6 +809,7 @@ function lotFor(): Lot {
  */
 function playFilm(name: string, t: number | null = null, keep = false): boolean {
   if (isSetPiece(name)) return rewatch(name), true;
+  if (name === "opening") return playOpening(t);
   if (!Object.hasOwn(FILM, name)) return false;
   const set = lotFor();
   if (name === "credits" || name === "newsreel") pics = photograph(set, renderer, camera), resize();
@@ -820,8 +823,63 @@ function playFilm(name: string, t: number | null = null, keep = false): boolean 
   if (ok && name === "newsreel") film.play(mark(credits()));
   return ok;
 }
+/**
+ * The opening film (src/sim/opening.ts), into Boot camp: the level is built before it starts, its last shot is you
+ * landing there, and it leaves you standing in it with the controls.
+ */
+let opener: { set: OpeningSet; landed: number } | null = null;
+function playOpening(t: number | null): boolean {
+  const def = levelById(CAMPAIGN[0]!.level), repo = chosen ?? def.repo;
+  // Never picked a head: you get the logo, so the film can say which one is you.
+  if (!saved("head")) me.head = headById("rustybuns");
+  start(def);
+  const { game, world } = current!;
+  // You came in by the film, so the level doesn't fly you in again.
+  current!.director = new Director(game, { ...CAMPAIGN[0]!, beats: (CAMPAIGN[0]!.beats ?? []).filter((b) => b !== "insertion") });
+  $("hud").hidden = true;
+  const set = buildOpening(game.map, repo.text, { head: me.head, build: me.build });
+  suns.push(set.sun);
+  applyQuality(auto.quality, renderer, suns);
+  // Every set drawn once before it starts, so no cut waits for a shader or a texture: the level last, with the tower in it.
+  for (const at of [9, 15, 18, 25, 31, 38]) set.draw(at, camera), renderer.render(set.scene, camera);
+  set.lend(world.scene, game.map.spawn), world.sync(game, 0.25), renderer.render(world.scene, camera), set.reclaim();
+  opener = { set, landed: -1 };
+  return playNamed(film, { opening }, "opening", null, t);
+}
+function openingFrame(o: NonNullable<typeof opener>, t: number, dt: number) {
+  hear(t - dt, dt ? t : t - dt);
+  const s = t - AT.land, { game, world, director } = current!;
+  if (s < 0 && o.landed >= 0) o.landed = -1, o.set.reclaim();
+  if (s < 0) { o.set.draw(t, camera), renderer.render(o.set.scene, camera); return; }
+  if (o.landed < 0 || s < o.landed - 0.05) stageLanding(game), o.landed = 0, o.set.lend(world.scene, game.map.spawn), look.yaw = game.map.spawn.yaw, look.pitch = -0.05, cam.ready = false;
+  const before = o.landed, you = game.you();
+  o.landed = rollLanding(game, before, s);
+  // A jump ahead settles the figures into their poses; otherwise they move with the film.
+  if (o.landed - before > 0.2) for (let i = 0; i < 8; i++) world.sync(game, 0.25);
+  else world.sync(game, o.landed - before);
+  o.set.touch([game.map.spawn.x, game.ground(you.x, you.z, Infinity) + 0.05, game.map.spawn.z], s - 0.45);
+  world.stage(director.stage, game.time, dt);
+  placeCamera(game, dt);
+  const shot = landingCam(game, s), mine = camera.fov;
+  frameShot({ from: { x: shot.from[0], y: shot.from[1], z: shot.from[2] }, at: { x: shot.at[0], y: shot.at[1], z: shot.at[2] }, mix: 1 - shot.mine });
+  camera.fov = shot.fov + (mine - shot.fov) * shot.mine, camera.updateProjectionMatrix();
+  renderer.render(world.scene, camera);
+}
+/** The film is over and you're standing in it: the HUD, and Boot camp goes on. */
+function openingOver(o: NonNullable<typeof opener>) {
+  o.set.strike(), opener = null, openingEl.root.hidden = true, $("hud").hidden = false;
+  suns.splice(0, suns.length, current!.world.sun);
+  current!.started = performance.now(), last = performance.now();
+  coach.start();
+}
 function filmFrame(dt: number) {
   const f = film.step(dt, filmSkip);
+  if (opener) {
+    filmSkip = false, openingEl.draw(f);
+    if (f.scene?.id === "opening") openingFrame(opener, f.t, f.dt);
+    if (!film.beat) openingOver(opener);
+    return;
+  }
   if (memories.step(f)) drawMemories();
   filmSkip = false;
   reelEl.draw(f);
@@ -831,7 +889,7 @@ function filmFrame(dt: number) {
   else if (f.scene && f.scene.id !== "credits" && held && lot) aim(camera, held), renderer.render(lot.world.scene, camera);
   if (!film.beat) { creditsEl.hide(); reelEl.hide(); held = null; reel = null; toMenu(); }
 }
-mountScenes({ list: () => [...Object.keys(FILM), ...Object.keys(SET_PIECES)], play: (name, t) => playFilm(name, t ?? null),
+mountScenes({ list: () => ["opening", ...Object.keys(FILM), ...Object.keys(SET_PIECES)], play: (name, t) => playFilm(name, t ?? null),
   state: () => ({ beat: film.beat ?? current?.take?.director.beat ?? null, take: current?.take ? { id: current.take.id, done: current.take.done } : null, paused: film.paused, line: film.frame.line?.text ?? null, cards: film.frame.cards.map((c) => c.card.text), photos: film.frame.photos.map((p) => ({ id: p.photo.id, drop: +p.drop.toFixed(2), shot: !!pics.get(p.photo.id) })) }) });
 
 /**
@@ -1269,7 +1327,7 @@ function frame(now: number) {
 requestAnimationFrame(frame);
 
 // In dev, the running game is on the page for poking at from the console: `__recon.current.game`.
-if (import.meta.env.DEV) Object.assign(window, { __recon: { get current() { return current; }, look, cam, stepScope } });
+if (import.meta.env.DEV) Object.assign(window, { __recon: { get current() { return current; }, look, cam, stepScope, film, filmFrame } });
 
 // The page's commands (@rustybuns/util/commands): WebMCP tools for an agent in the browser, window.__commands for a
 // harness, and the Cmd/Ctrl+K palette for a person. Unlike __recon they ship in every build. No corner button: the

@@ -260,7 +260,7 @@ html.touch .bl { bottom: 156px; }
    grit.svg 0.4 KB, insignia.svg 0.7 KB, stamp.svg 0.4 KB, map.svg 1.2 KB, clip.svg 0.5 KB, coffee.svg 0.6 KB,
    lock.svg 0.4 KB, tile.svg 0.8 KB, scope.svg 1.3 KB, soldier-won/lost.webp 8.2 KB (baked by scripts/menu-art.ts). Scoped to .menu, .results, the Controls panel and the eqosys surfaces (src/eqosys.ts SKIN), so
    the HUD keeps codeSplitter's paper. */
-.menu, .results, .credits, .newsreel, html .ui-house, .eq {
+.menu, .results, .credits, .newsreel, .opening, html .ui-house, .eq {
   --br-ink: #141414; --br-dim: #4f4d48; --br-rule: #cfccc4; --br-hot: #e8590c; --br-hot-ink: #b8460a; --br-sheet: #fbfaf7;
   --br-stencil: "Avenir Next Condensed", "Arial Narrow", "Roboto Condensed", Impact, sans-serif;
   /* The scope's corner brackets, drawn inside a frame's padding box. */
@@ -689,6 +689,20 @@ html .ui-house .gc-keys dt::before { top: 0.75em; }
   .polaroid[data-n="3"] { --x: 17%; --y: 492px; --r: 5deg; }
   .polaroid[data-n="4"] { --x: 53%; --y: 486px; --r: -4deg; }
 }
+
+/* --- The opening film (src/ui/opening.ts): letterbox bars, the radio's words in the lower one, and the title. */
+.opening { position: fixed; inset: 0; z-index: 40; overflow: hidden; pointer-events: auto; }
+body:has(.opening:not([hidden])) .gc-cog { visibility: hidden; }
+.opening .matte { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--bars, 0) * 13vh); background: #1f1f1f; }
+.opening .matte:first-child { top: 0; bottom: auto; height: calc(var(--bars, 0) * 8vh); }
+.opening .said { position: absolute; left: 50%; bottom: 6.5vh; transform: translate(-50%, 50%); display: grid; justify-items: center; gap: 3px; width: max-content; max-width: min(860px, calc(100vw - 24px)); margin: 0;
+  padding: 6px 14px; background: #1f1f1f; color: #fff; font: 600 clamp(15px, 2vw, 23px)/1.3 var(--mono); text-align: center; text-wrap: balance; }
+.opening .said b { font-size: 0.6em; letter-spacing: 0.16em; text-transform: uppercase; color: #ff8a4c; }
+.opening .said[hidden] { display: none; }
+.opening h2 { position: absolute; left: 5vw; top: calc(8vh + 5%); margin: 0; padding: 0.06em 0.28em 0.02em; background: #1f1f1f; color: #fff; font: 900 clamp(44px, 6.6vw, 120px)/1 var(--br-stencil); text-transform: uppercase; white-space: nowrap;
+  opacity: var(--in, 0); transform: scale(calc(1.5 - var(--in, 0) * 0.5)) rotate(-1.5deg); }
+.opening h2:empty { display: none; }
+.opening .skip { position: absolute; right: 16px; top: 2.5vh; margin: 0; font: 700 11px/1 var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: #fffb; opacity: var(--bars, 0); }
 
 /* --- The newsreel (src/ui/credits.ts, #3620): Command's wartime recruitment reel before the credits, played straight.
    The engine's footage goes black and white and slow under a flickering grain, poster slogans slam up over it in

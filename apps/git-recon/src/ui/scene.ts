@@ -257,7 +257,7 @@ const SHADOW_REACH = 45;
 const BLEND = 14;
 
 /** How many metres of ground one printing of the code covers before it repeats. */
-const TEXT_TILE = 44;
+export const TEXT_TILE = 44;
 /** Point lights that flash with muzzles and blasts: none on the low tier, where each one is a cost on every ground pixel. */
 const LAMPS = { low: 0, mid: 2, high: 4 } as const satisfies Record<Quality, number>;
 
@@ -266,7 +266,7 @@ const LAMPS = { low: 0, mid: 2, high: 4 } as const satisfies Record<Quality, num
  * orange header with the file's path, in columns like a newspaper page. Without any text (an
  * old cached load) it prints the file paths and line counts instead.
  */
-function codePrint(map: CodeMap, text: RepoSnapshot["text"], q: Quality): THREE.CanvasTexture {
+export function codePrint(map: CodeMap, text: RepoSnapshot["text"], q: Quality): THREE.CanvasTexture {
   const n = q === "low" ? 1024 : 2048, c = document.createElement("canvas"), g = c.getContext("2d")!;
   c.width = c.height = n;
   g.fillStyle = "#ffffff";
@@ -292,6 +292,18 @@ function codePrint(map: CodeMap, text: RepoSnapshot["text"], q: Quality): THREE.
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = QUALITY[q].anisotropy;
   return tex;
+}
+
+const canopyGeo = new THREE.SphereGeometry(1.6, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), canopyBand = new THREE.SphereGeometry(1.615, 24, 2, 0, Math.PI * 2, 0.95, 0.22);
+/** The parachute over a figure this size: the dome 3 m over the head, and four riser lines down to the shoulders. Hidden until it opens. */
+export function canopyOf(dims: Figure["dims"], look: { paper: THREE.Material; orange: THREE.Material; edge: THREE.LineBasicMaterial }): THREE.Group {
+  const g = new THREE.Group(), rim = dims.neck + dims.hip + 3, dome = inked(new THREE.Mesh(canopyGeo, look.paper));
+  dome.castShadow = true, dome.position.y = rim;
+  dome.add(new THREE.Mesh(canopyBand, look.orange), new THREE.LineSegments(new THREE.EdgesGeometry(canopyGeo, 30), look.edge));
+  const risers = ([[-1, -1], [1, -1], [-1, 1], [1, 1]] as const).flatMap(([x, z]) => [new THREE.Vector3(x * 0.3 * dims.chest, dims.hip + dims.shoulder, 0), new THREE.Vector3(x * 1.05, rim, z * 1.05)]);
+  g.add(dome, new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(risers), look.edge));
+  g.visible = false;
+  return g;
 }
 
 export function buildWorld(map: CodeMap, you: Look = { head: HEADS[0]!, build: "average" }, text?: RepoSnapshot["text"], quality: Quality = "high"): World {
@@ -619,23 +631,8 @@ export function buildWorld(map: CodeMap, you: Look = { head: HEADS[0]!, build: "
   }
   // The parachute: a paper half-dome 3.2 m across, inked round its rim with an orange band, 3 m over the
   // head, and four riser lines down to the shoulders. It rides on the figure's root, so it turns with it.
-  const canopyGeo = new THREE.SphereGeometry(1.6, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), bandGeoChute = new THREE.SphereGeometry(1.615, 24, 2, 0, Math.PI * 2, 0.95, 0.22);
   const canopyMat = new THREE.MeshLambertMaterial({ color: PAPER, side: THREE.DoubleSide });
-  const riserPts = (dims: Figure["dims"]) => {
-    const rim = dims.neck + dims.hip + 3, pts: THREE.Vector3[] = [];
-    for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) pts.push(new THREE.Vector3(sx * 0.3 * dims.chest, dims.hip + dims.shoulder, 0), new THREE.Vector3(sx * 1.05, rim, sz * 1.05));
-    return pts;
-  };
-  function canopy(fig: Figure): THREE.Group {
-    const g = new THREE.Group();
-    const dome = inked(new THREE.Mesh(canopyGeo, canopyMat));
-    dome.castShadow = true;
-    dome.add(new THREE.Mesh(bandGeoChute, orangeMat), new THREE.LineSegments(new THREE.EdgesGeometry(canopyGeo, 30), edgeInk));
-    dome.position.y = fig.dims.neck + fig.dims.hip + 3;
-    g.add(dome, new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(riserPts(fig.dims)), edgeInk));
-    g.visible = false;
-    return g;
-  }
+  const canopy = (fig: Figure) => canopyOf(fig.dims, { paper: canopyMat, orange: orangeMat, edge: edgeInk });
   // A blast: an orange core that swells and is gone, inked puffs of smoke that billow up and shrink
   // away, and an ink ring running out along the ground.
   const booms: { m: THREE.Object3D; t: number; r: number; kind: "core" | "smoke" | "ring"; vx: number; vy: number; vz: number; life: number }[] = [];
