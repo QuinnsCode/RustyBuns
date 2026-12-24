@@ -114,7 +114,16 @@ test("asking for the version reads one row and no file, and still hears of an ed
     expect(opened).toBeGreaterThan(0);
   } finally { env.FILES = files; env.DB = db; }
   expect(await version()).toBe(last);
-  const moved = async () => { const by = Date.now() + 3000; let now = last; while (now === last && Date.now() < by) { await Bun.sleep(20); now = await version(); } expect(now).not.toBe(last); last = now; };
+  const moved = async () => {
+    const by = Date.now() + 3000;
+    let now = last;
+    while (now === last && Date.now() < by) {
+      await Bun.sleep(20); // sleep: the file counts its edit after it has answered, so this asks again as an open game does
+      now = await version();
+    }
+    expect(now).not.toBe(last);
+    last = now;
+  };
   expect((await send("ana", `${at}/play/src/game.ts`, "export const a = 1;\n", "PUT")).status).toBe(200);
   await moved();
   await send("ana", `${at}/files`, { path: "src/extra.ts", content: "" });
