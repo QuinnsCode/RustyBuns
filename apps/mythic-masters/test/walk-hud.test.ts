@@ -4,7 +4,7 @@ import { expect, setDefaultTimeout, test } from "bun:test";
 import { chromePath, launchChrome, load, openTab, startVite, waitFor } from "./chrome-kit.ts";
 import { toward } from "../src/dial.ts";
 
-setDefaultTimeout(180_000);
+setDefaultTimeout(90_000); // slow: vite serves the game cold, then the world builds in headless Chrome (6 s on the builder, about 4 times that on CI)
 
 test("a push points at the chapter it leans to, the first at the top and round to the right; a rest points at none", () => {
   expect([[0, -50], [50, -15], [30, 40], [-30, 40], [-50, -15], [3, 3]].map(([x, y]) => toward(x!, y!, 5))).toEqual([0, 1, 2, 3, 4, null]);
