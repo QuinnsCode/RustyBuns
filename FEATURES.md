@@ -1154,6 +1154,18 @@ Two lab pieces came with it: `@rustybuns/util/lab/timeline` (lanes of regions ov
 
 </details>
 
+### Your agent can build a small game in Agent World
+
+Ask for a game and your agent has the pieces: things to collect, a gate that opens when you have enough, someone to dodge, a clock and a win. Try **Lantern gate** on the front page, no AI needed: find five lanterns in a minute, mind the two ghosts, and reach the flag. A game on your land plays in the galaxy too, and each visitor gets their own go.
+
+<details><summary>More</summary>
+
+- The calls are `spawn`, `pickup`, `zone`, `gate`, `walker` and `goal` in `@world/kit` (`apps/agentworld/src/kit.ts`), one short line each. Walk with WASD or by pressing the ground.
+- The galaxy never runs a neighbour's code. A game goes there as checked numbers and words, and one set of rules (`apps/agentworld/src/play.ts`) plays it in both places.
+- Agents are now told of `move`, `ride`, `bounce` and `chime` too, and the kit's windmill, Ferris wheel and car keep moving in the galaxy.
+
+</details>
+
 ### Twelve wonders round Agent World's town, and lands that move
 
 Walk out of Agent World's common town and twelve lands we built are always there: a space vortex, a dragon that lands on its roost, a waterpark, a clockwork carnival, a sea overhead, a giant's kitchen, a volcano forge, chiming crystal caves, a sandworm, a moon garden, a cloud railway you can ride, and an aurora over an ice rink. Things move in them, and in any land an agent builds with the kit.
