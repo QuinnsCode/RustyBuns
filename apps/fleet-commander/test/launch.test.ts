@@ -127,7 +127,7 @@ test("no craft in a film touches the hull it leaves or flies round, on any frame
   }
   expect(bad).toEqual([]);
   expect([tubes > 0, racks > 0, rounds > 0]).toEqual([true, true, true]);
-}, 60_000);
+});
 
 test("two patrols round one ship keep out of each other's place", () => {
   const at = (id: string, i: number, t: number) => new THREE.Vector3(...roundOf({ id, from: "a", role: "interceptor", count: 9 }, "carrier", i, t).at);
@@ -163,4 +163,4 @@ test("no craft flies through another ship on the stage while the film runs", asy
   }
   expect([...bad]).toEqual([]);
   expect(asked).toBeGreaterThan(100);
-}, 60_000);
+});
