@@ -12,15 +12,15 @@ beforeAll(async () => { if (chromePath()) [chrome, vite] = await Promise.all([la
 afterAll(() => { chrome?.stop(); vite?.stop(); });
 
 /** The page with a pad plugged in before the game starts. */
-const plugIn = async (path: string): Promise<Tab> => {
+const plugIn = async (path: string, first = ""): Promise<Tab> => {
   const tab = await openTab(chrome.cdp, { w: 1280, h: 720 }, false);
-  await tab.call("Page.addScriptToEvaluateOnNewDocument", { source: `window.__pad = (${fakePad.toString()})()` });
+  await tab.call("Page.addScriptToEvaluateOnNewDocument", { source: `window.__pad = (${fakePad.toString()})();${first}` });
   await load(chrome.cdp, tab, vite.url + path);
   return tab;
 };
 /** The shared wait, given up before the test's own limit so that the step that never came is named, with what was in hand. */
-const until = async (tab: Tab, expr: string, what = expr) => {
-  try { await untilIn(tab, expr, what, 10_000); } catch (e) {
+const until = async (tab: Tab, expr: string, what = expr, waitMs = 10_000) => {
+  try { await untilIn(tab, expr, what, waitMs); } catch (e) {
     throw new Error(`${what}; in hand: ${await tab.eval<string>(`document.activeElement?.outerHTML.slice(0, 160) + " | " + document.getElementById("modal-body").textContent.trim().slice(0, 160)`)}`, { cause: e });
   }
 };
@@ -96,8 +96,10 @@ test.skipIf(!chromePath())("a pad alone starts a war in two presses, plays a who
 });
 
 test.skipIf(!chromePath())("a won fight shakes the pad once, and the pad picks what comes next", async () => {
-  const tab = await plugIn("?battle=1&world=forest&cutscenes=off&end=win");
-  await until(tab, `!document.getElementById("vote").hidden`);
+  // The fight runs but its 3D is not drawn: CI has no graphics card, and drawing was 23 of its 30 s. The page is all there.
+  const undrawn = `for (const k of ["drawElements", "drawArrays", "drawElementsInstanced", "drawArraysInstanced"]) WebGL2RenderingContext.prototype[k] = () => {};`;
+  const tab = await plugIn("?battle=1&world=forest&cutscenes=off&end=win", undrawn);
+  await until(tab, `!document.getElementById("vote").hidden`, "the vote after the fight", 20_000);
   expect(await tab.eval<number>("__pad.rumbles.length")).toBe(1);
   await tap(tab, RIGHT);
   await clean(tab, "next match");
