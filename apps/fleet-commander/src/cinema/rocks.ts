@@ -1,13 +1,19 @@
-// Asteroids and shields for the war stage: a few lumpy shapes, used many times over, and a skin of light.
+// Asteroids for the war stage: a few lumpy shapes, used many times over.
 import * as THREE from "three";
-import { NOISE } from "./fx.ts";
-import { chance } from "./staging.ts";
+import type { Vec } from "./fx.ts";
+import { chance, type Rock } from "./staging.ts";
 
+/** Smooth noise, 0 to 1. */
+function lump(x: number, y: number, z: number): number {
+  const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), e = (v: number) => v * v * (3 - 2 * v), u = e(x - i), v = e(y - j), w = e(z - k);
+  const at = (a: number, b: number, c: number) => chance((i + a) * 0.731 + (j + b) * 1.377, (k + c) * 0.913), mix = (a: number, b: number, t: number) => a + (b - a) * t;
+  return mix(mix(mix(at(0, 0, 0), at(1, 0, 0), u), mix(at(0, 1, 0), at(1, 1, 0), u), v), mix(mix(at(0, 0, 1), at(1, 0, 1), u), mix(at(0, 1, 1), at(1, 1, 1), u), v), w);
+}
 /** How far a rock's skin stands out along `d`, about 1: big lumps, smaller lumps, and round bites taken out of it. */
 function skin(d: THREE.Vector3, seed: number): { r: number; bite: number } {
   let r = 1, bite = 0;
-  for (let i = 0; i < 7; i++) {
-    const f = 1.1 + i * 0.9, a = 0.17 / (1 + i * 0.75);
+  for (let i = 0; i < 4; i++) {
+    const f = 1.1 + i * 0.9, a = 0.15 / (1 + i * 1.4);
     r += a * Math.sin(d.x * f + chance(seed, i) * 6.3 + d.y * 1.3) * Math.cos(d.y * f * 1.1 + chance(seed, i + 9) * 6.3 - d.z) * Math.cos(d.z * f * 0.9 + chance(seed, i + 19) * 6.3) * 1.6;
   }
   for (let i = 0; i < 15; i++) {
@@ -15,10 +21,20 @@ function skin(d: THREE.Vector3, seed: number): { r: number; bite: number } {
     const k = Math.hypot(d.x - s * Math.cos(w), d.y - u, d.z - s * Math.sin(w)) / size;
     if (k < 1.25) { const dip = k < 1 ? -(1 - k * k) * size * 0.34 : Math.sin((1.25 - k) * 12.5) * size * 0.05; r += dip; bite = Math.max(bite, k < 1 ? 1 - k : 0); }
   }
-  // Fine grit, so its edge is never a clean curve.
-  for (let i = 0; i < 4; i++) { const f = 13 + i * 9; r += (0.012 / (1 + i * 0.5)) * Math.sin(d.x * f + i) * Math.sin(d.y * f * 1.2 + i * 2) * Math.sin(d.z * f * 0.9 + i * 3); }
+  // Rough all over, down to small stones, so its edge is never a clean curve.
+  for (const [f, a] of [[3.1, 0.09], [7.3, 0.04], [16, 0.018], [34, 0.008]] as const) r += (lump(d.x * f + seed * 9.1, d.y * f, d.z * f) - 0.5) * a * 2;
   return { r, bite };
 }
+/** A smashed rock's pieces at second `t`: thrown on ahead of the ship that did it, and out. `put` gets each. */
+export const PIECES = 46;
+export function piecesOf(r: Rock, t: number, put: (i: number, at: Vec, size: number, turn: number) => void) {
+  const age = t - (r.gone ?? Infinity);
+  for (let i = 0; i < PIECES; i++) {
+    const u = chance(r.seed + i, 3) * 2 - 1, a = chance(r.seed + i, 5) * 6.283, s = Math.sqrt(1 - u * u), w: Vec = [s * Math.cos(a) * 0.7, u, s * Math.sin(a)], size = age < 0 ? 0 : r.r * (0.05 + chance(i, r.seed) ** 2.2 * 0.36), out = r.r * 0.5 * (0.3 + chance(i, 8)) + Math.max(0, age) * (9 + chance(i, 9) * 34) / (0.6 + size * 0.05);
+    put(i, [r.at[0] + w[0] * out + Math.max(0, age) * (18 + chance(i, 7) * 26), r.at[1] + w[1] * out, r.at[2] + w[2] * out], size, i * 2.1 + age * (chance(i, 6) - 0.5) * 2.4);
+  }
+}
+
 let made: THREE.BufferGeometry[] | null = null;
 export function rockShapes(): readonly THREE.BufferGeometry[] {
   return (made ??= [0, 1, 2, 3, 4].map((seed) => {
@@ -40,19 +56,3 @@ export function rockShapes(): readonly THREE.BufferGeometry[] {
     return g;
   }));
 }
-
-export const shieldMaterial = () => new THREE.ShaderMaterial({
-  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-  uniforms: { uT: { value: 0 }, uLeft: { value: 9 }, uFailing: { value: 5 } },
-  vertexShader: "varying vec3 vN, vV, vO; void main(){ vO = position; vec4 p = modelViewMatrix * vec4(position, 1.); vN = normalize(normalMatrix * normal); vV = normalize(-p.xyz); gl_Position = projectionMatrix * p; }",
-  fragmentShader: /* glsl */ `
-varying vec3 vN, vV, vO; uniform float uT, uLeft, uFailing;
-${NOISE}
-void main(){
-  float rim = pow(1. - abs(dot(normalize(vN), normalize(vV))), 2.6), bad = 1. - clamp(uLeft / uFailing, 0., 1.), gone = clamp(-uLeft / .5, 0., 1.);
-  float cloud = fbm(vO * 3.2 + vec3(uT * .35, 0., 0.)), cells = smoothstep(.35, .7, fbm(vO * 9. - uT * .2));
-  float cut = mix(1., step(.38 + bad * .3, fract(sin(floor(uT * 13.) * 12.9) * 4375.5)) * .8 + .25, bad);
-  float torn = smoothstep(bad * .75 - .15, bad * .75 + .12, cloud);
-  vec3 c = mix(vec3(.25, .6, 1.), vec3(1., .42, .16), bad) * (rim * .26 + rim * rim * cells * .7 + bad * torn * cells * .1);
-  gl_FragColor = vec4(c * cut * torn * (1. - gone) * (1. + bad * .8), 1.); }`,
-});

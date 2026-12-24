@@ -9,6 +9,8 @@ import { hullOf } from "../view/hull-glb.ts";
 import { NOISE, type Vec } from "./fx.ts";
 
 /** Wounds one hull carries at once; a new one past that takes the oldest's place. */
+/** Strikes on a shield still showing at once. */
+export const STRIKES = 8;
 export const WOUNDS = 10;
 /** Battle units a hull is long, and how much of a metre one is. */
 export const lengthOf = (kind: ShipKind) => SHEETS[kind].gameLength;
@@ -29,14 +31,35 @@ type Uniforms = {
   uWound: { value: THREE.Vector4[] };
   uWoundAt: { value: number[] };
   uLen: { value: number };
+  /** The shield: where it was last struck (hull metres, and how hard) and when, how near it is to failing (0 to 1), and
+   *  the seconds since it was let go (below 0: it is up). */
+  uStrike: { value: THREE.Vector4[] }; uStrikeAt: { value: number[] }; uFail: { value: number }; uFell: { value: number };
+  /** The seconds since its strength was moved across, and to which side. */
+  uTuned: { value: THREE.Vector2 };
   uWindow: { value: THREE.Color };
 };
 
 const HEAD = /* glsl */ `
 uniform float uT, uBroke, uPower, uLen; uniform vec2 uKeep; uniform vec4 uWound[${WOUNDS}]; uniform float uWoundAt[${WOUNDS}]; uniform vec3 uWindow;
+uniform vec4 uStrike[${STRIKES}]; uniform float uStrikeAt[${STRIKES}], uFail, uFell; uniform vec2 uTuned;
 varying vec3 vHull;
 ${NOISE}
 float torn(vec3 p){ vec3 q = floor(p * 46. / uLen); return (fbm(p * 11. / uLen) - .5) * uLen * .2 + (h13(q) - .5) * uLen * .045 + (vnoise(p * 130. / uLen) - .5) * uLen * .02; }
+/* The shield, which nobody sees until something touches it: the blow runs out through the plates as a thin front with
+   fine light crawling behind it, and is gone. Let go, one last front goes from her nose to her stern. */
+float vein(vec3 p){ float a = 1. - abs(2. * fbm(p) - 1.); return pow(a, 26.); }
+vec3 ward(vec3 p){
+  vec3 q = p / uLen; float light = 0., heat = 0.;
+  if (uFell < 0.) for (int i = 0; i < ${STRIKES}; i++) { float age = uT - uStrikeAt[i], k = uStrike[i].w; if (age < 0. || age > 3. || k <= 0.) continue;
+    float d = length(q - uStrike[i].xyz / uLen) * (1. + (fbm(q * 22. + float(i)) - .5) * .5), far = k * (.012 + .13 * (1. - exp(-age * 2.4)));
+    float front = exp(-pow((d - far) / (.0022 + age * .004), 2.)) * exp(-age * 3.2), behind = smoothstep(far, far * .2, d) * vein(q * 52. + age * .2) * exp(-age * 2.4), core = exp(-d * d * 1500. / (k * k)) * exp(-age * 9.);
+    light += k * (front * .42 + behind * .55 + exp(-d * d * 420. / (k * k)) * exp(-age * 3.) * .16 + core * 1.5); }
+  /* Moved across: a hairline of light goes over her from the tired side to the fresh one, and that side holds a sheen. */
+  if (uFell < 0. && uTuned.x < 5.) { float z = q.z * uTuned.y, at = -.32 + uTuned.x * .3, d = z - at + (fbm(q * 18.) - .5) * .03; light += exp(-pow(d / .0032, 2.)) * .55 + smoothstep(.01, -.01, d) * exp(d * 14.) * vein(q * 48.) * .35 + smoothstep(.0, .2, z) * smoothstep(1.2, 2., uTuned.x) * exp(-uTuned.x * .7) * .07; }
+  if (uFell < 0. && uFail > 0.) light += uFail * uFail * vein(q * 40. + vec3(uT * .1, 0., 0.)) * smoothstep(.5, .75, fbm(q * 5. + vec3(uT * .35, uT * .1, 0.))) * .4;
+  if (uFell >= 0. && uFell < 4.) { float at = .5 - uFell * .42, d = q.x - at + (fbm(q * 14.) - .5) * .1; light += exp(-pow(d / .0035, 2.)) * .7 + smoothstep(.0, .01, d) * exp(-d * 20.) * vein(q * 48.) * .9; heat = 1.; }
+  return mix(vec3(.42, .7, 1.), vec3(1., .55, .24), clamp(uFail * .75 + heat * .4, 0., 1.)) * light;
+}
 /* Metres inside the piece's nearer torn end (negative: torn away). */
 float inside(vec3 p){ float x = p.x + torn(vec3(p.x * .5, p.yz)); return min(x - uKeep.x, uKeep.y - x); }
 `;
@@ -73,6 +96,7 @@ function skin(src: THREE.MeshStandardMaterial, u: Uniforms): THREE.MeshStandardM
       .replace("#include <emissivemap_fragment>", /* glsl */ `
         float crack = fbm(vHull * 40. / uLen + 3.);
         if (hot > 0.) totalEmissiveRadiance += burn(hot * (.35 + crack)) * .5;
+        if (uFell < 4.) totalEmissiveRadiance += ward(vHull) * 1.6;
         ${dark || painted ? "" : /* glsl */ `/* Lit ports: rows of cells on the sides, one in a few alight, a mean glow once they are too small to draw. */
         if (an.y < .75) { vec2 wq = vec2(an.x > .7 ? vHull.z : vHull.x, vHull.y) / vec2(9., 11.), wc = floor(wq), wf = fract(wq);
           float row = step(.62, h13(vec3(wc.y, 3., 1.))), on = step(.6, h13(vec3(wc, 7.))) * step(.35, vnoise(vec3(wc * .13, 2.)));
@@ -152,6 +176,8 @@ export class HullModel {
   private wounds = Array.from({ length: WOUNDS }, () => new THREE.Vector4());
   private woundAt = Array.from({ length: WOUNDS }, () => 1e9);
   private woundN = 0;
+  private strikes = Array.from({ length: STRIKES }, () => new THREE.Vector4());
+  private strikeAt = Array.from({ length: STRIKES }, () => 1e9);
   private cuts = "";
 
   constructor(readonly kind: ShipKind) {
@@ -180,7 +206,7 @@ export class HullModel {
     const ends = [-1e5, ...[...at].sort((a, b) => a - b).map((f) => f * half), 1e5];
     this.pieces = ends.slice(1).map((hi, i) => {
       const lo = ends[i] ?? -1e5;
-      const u: Uniforms = { uT: { value: 0 }, uToHull: { value: new THREE.Matrix4() }, uKeep: { value: new THREE.Vector2(lo, hi) }, uBroke: { value: 1e9 }, uPower: { value: 1 }, uWound: { value: this.wounds }, uWoundAt: { value: this.woundAt }, uLen: { value: this.len }, uWindow: { value: new THREE.Color(this.side === "navy" ? 0xffe2b4 : 0xffb060) } };
+      const u: Uniforms = { uT: { value: 0 }, uToHull: { value: new THREE.Matrix4() }, uKeep: { value: new THREE.Vector2(lo, hi) }, uBroke: { value: 1e9 }, uPower: { value: 1 }, uWound: { value: this.wounds }, uWoundAt: { value: this.woundAt }, uLen: { value: this.len }, uStrike: { value: this.strikes }, uStrikeAt: { value: this.strikeAt }, uFail: { value: 0 }, uFell: { value: 1e9 }, uTuned: { value: new THREE.Vector2(1e9, 1) }, uWindow: { value: new THREE.Color(this.side === "navy" ? 0xffe2b4 : 0xffb060) } };
       const group = new THREE.Group(), model = this.level!.clone(true), depth = shade(u);
       const made = new Map<THREE.Material, THREE.Material>();
       model.traverse((o) => {
@@ -225,6 +251,12 @@ export class HullModel {
       p.group.updateWorldMatrix(true, false);
       u.uToHull.value.copy(p.group.matrixWorld).invert();
     });
+  }
+  /** Its shield at this second: the strikes still showing on it, how near failing, and how long since it was let go. */
+  ward(strikes: readonly { at: number; where: Vec; size: number }[], fail: number, fell: number, tuned?: { at: number; to: 1 | -1 }, t = 0) {
+    const s = SHEETS[this.kind];
+    for (let i = 0; i < STRIKES; i++) { const k = strikes[i]; this.strikeAt[i] = k?.at ?? 1e9; if (k) this.strikes[i]!.set((k.where[0] * s.length) / 2, (k.where[1] * s.height) / 2, (k.where[2] * s.beam) / 2, k.size); }
+    for (const p of this.pieces) { p.u.uFail.value = fail; p.u.uFell.value = fell; p.u.uTuned.value.set(tuned ? t - tuned.at : 1e9, tuned?.to ?? 1); }
   }
   /** A point on the hull (fractions, as `wound`'s) in the world. */
   point(at: Vec, out = new THREE.Vector3()) {

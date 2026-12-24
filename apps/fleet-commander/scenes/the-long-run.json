@@ -1,47 +1,610 @@
 {
   "id": "the-long-run",
-  "about": "The Last Breath, the long run: nine hours through the rocks behind the Open Hand, asking her to stop.",
-  "seconds": 112,
+  "about": "The Last Breath, the long run: a stern chase through the rocks behind the Open Hand, and the offer she turns down.",
+  "seconds": 137,
   "order": 65,
-  "cast": { "her": "war.the-long-run.open-hand", "us": "war.the-long-run.flagship" },
-  "assets": { "set.war": "war.origin" },
+  "cast": {
+    "her": "war.the-long-run.open-hand",
+    "us": "war.the-long-run.flagship"
+  },
+  "assets": {
+    "set.war": "war.origin"
+  },
   "takes": [
-    { "shot": "dolly", "seconds": 9.6, "from": { "on": "her", "offset": [ 330, 70, 250 ] }, "to": { "on": "her", "offset": [ 190, 30, 170 ] }, "look": "her", "lens": [ 46, 40 ] },
-    { "shot": "dolly", "seconds": 8.4, "from": { "on": "us", "offset": [ -70, 175, 150 ] }, "to": { "on": "us", "offset": [ -10, 135, 110 ] }, "look": "her", "lens": [ 44, 36 ] },
-    { "shot": "dolly", "seconds": 8, "from": { "on": "her", "offset": [ 150, 26, 66 ] }, "to": { "on": "her", "offset": [ 118, 20, 58 ] }, "look": { "on": "her", "offset": [ -30, 4, 0 ] }, "lens": 40 },
-    { "shot": "dolly", "seconds": 9, "from": { "on": "her", "offset": [ -190, 34, -60 ] }, "to": { "on": "her", "offset": [ -150, 24, -30 ] }, "look": { "on": "her", "offset": [ 40, 0, 0 ] }, "lens": 50 },
-    { "shot": "dolly", "seconds": 9, "from": { "on": "us", "offset": [ 420, 10, 110 ] }, "to": { "on": "us", "offset": [ 370, 16, 70 ] }, "look": { "on": "us", "offset": [ 120, 10, 0 ] }, "lens": [ 44, 34 ] },
-    { "shot": "dolly", "seconds": 9, "from": { "on": "her", "offset": [ 40, 16, 92 ] }, "to": { "on": "her", "offset": [ 10, 12, 74 ] }, "look": { "on": "her", "offset": [ -6, 2, 0 ] }, "lens": [ 44, 34 ] },
-    { "shot": "dolly", "seconds": 9, "from": { "on": "her", "offset": [ 260, 90, -240 ] }, "to": { "on": "her", "offset": [ 230, 60, -170 ] }, "look": { "on": "her", "offset": [ -90, 0, 0 ] }, "lens": 46 },
-    { "shot": "dolly", "seconds": 9, "from": { "on": "us", "offset": [ 180, 96, 70 ] }, "to": { "on": "us", "offset": [ 210, 88, 50 ] }, "look": "her", "lens": [ 34, 24 ] },
-    { "shot": "dolly", "seconds": 8, "from": { "on": "her", "offset": [ -130, 34, 96 ] }, "to": { "on": "her", "offset": [ -96, 22, 80 ] }, "look": { "on": "her", "offset": [ 10, 0, 0 ] }, "lens": 44 },
-    { "shot": "dolly", "seconds": 14, "slow": 0.5, "from": { "on": "her", "offset": [ -60, 90, -230 ] }, "to": { "on": "her", "offset": [ -90, 110, -330 ] }, "look": "her", "lens": [ 44, 50 ] },
-    { "shot": "dolly", "seconds": 10, "slow": 0.6, "into": { "blend": 1.5 }, "from": { "on": "us", "offset": [ -60, 110, 150 ] }, "to": { "on": "us", "offset": [ -120, 120, 170 ] }, "look": "her", "lens": [ 34, 40 ] },
-    { "shot": "dolly", "seconds": 9, "slow": 0.6, "from": { "on": "us", "offset": [ 400, 24, -120 ] }, "to": { "on": "us", "offset": [ 440, 30, -150 ] }, "look": { "on": "us", "offset": [ 90, 14, 0 ] }, "lens": 40 }
+    {
+      "shot": "dolly",
+      "seconds": 13,
+      "from": [
+        610,
+        120,
+        -205
+      ],
+      "to": [
+        596,
+        112,
+        -192
+      ],
+      "look": "her",
+      "lens": [
+        34,
+        30
+      ]
+    },
+    {
+      "shot": "dolly",
+      "seconds": 9,
+      "from": {
+        "on": "us",
+        "offset": [
+          455,
+          -56,
+          -175
+        ]
+      },
+      "to": {
+        "on": "us",
+        "offset": [
+          425,
+          -48,
+          -160
+        ]
+      },
+      "look": {
+        "on": "us",
+        "offset": [
+          120,
+          6,
+          0
+        ]
+      },
+      "lens": [
+        36,
+        34
+      ]
+    },
+    {
+      "shot": "dolly",
+      "seconds": 12,
+      "from": {
+        "on": "her",
+        "offset": [
+          235,
+          20,
+          -150
+        ]
+      },
+      "to": {
+        "on": "her",
+        "offset": [
+          218,
+          20,
+          -138
+        ]
+      },
+      "look": {
+        "on": "her",
+        "offset": [
+          -70,
+          36,
+          0
+        ]
+      },
+      "lens": 36
+    },
+    {
+      "shot": "dolly",
+      "seconds": 10,
+      "from": {
+        "on": "her",
+        "offset": [
+          52,
+          16,
+          -124
+        ]
+      },
+      "to": {
+        "on": "her",
+        "offset": [
+          20,
+          12,
+          -110
+        ]
+      },
+      "look": {
+        "on": "her",
+        "offset": [
+          -6,
+          0,
+          0
+        ]
+      },
+      "lens": [
+        42,
+        38
+      ]
+    },
+    {
+      "shot": "dolly",
+      "seconds": 9,
+      "from": {
+        "on": "us",
+        "offset": [
+          40,
+          108,
+          -52
+        ]
+      },
+      "to": {
+        "on": "us",
+        "offset": [
+          64,
+          102,
+          -44
+        ]
+      },
+      "look": "her",
+      "lens": [
+        30,
+        26
+      ]
+    },
+    {
+      "shot": "dolly",
+      "seconds": 13,
+      "from": {
+        "on": "her",
+        "offset": [
+          40,
+          46,
+          -215
+        ]
+      },
+      "to": {
+        "on": "her",
+        "offset": [
+          -30,
+          54,
+          -245
+        ]
+      },
+      "look": "her",
+      "lens": [
+        36,
+        42
+      ]
+    },
+    {
+      "shot": "dolly",
+      "seconds": 11,
+      "from": {
+        "on": "her",
+        "offset": [
+          -190,
+          30,
+          -120
+        ]
+      },
+      "to": {
+        "on": "her",
+        "offset": [
+          -170,
+          26,
+          -110
+        ]
+      },
+      "look": {
+        "on": "her",
+        "offset": [
+          -34,
+          0,
+          0
+        ]
+      },
+      "lens": [
+        38,
+        34
+      ]
+    },
+    {
+      "shot": "dolly",
+      "seconds": 13,
+      "from": {
+        "on": "her",
+        "offset": [
+          215,
+          14,
+          -150
+        ]
+      },
+      "to": {
+        "on": "her",
+        "offset": [
+          190,
+          16,
+          -140
+        ]
+      },
+      "look": {
+        "on": "her",
+        "offset": [
+          -72,
+          38,
+          0
+        ]
+      },
+      "lens": [
+        40,
+        38
+      ]
+    },
+    {
+      "shot": "dolly",
+      "seconds": 9,
+      "from": {
+        "on": "her",
+        "offset": [
+          -120,
+          150,
+          -690
+        ]
+      },
+      "to": {
+        "on": "her",
+        "offset": [
+          -130,
+          132,
+          -660
+        ]
+      },
+      "look": {
+        "on": "her",
+        "offset": [
+          -190,
+          50,
+          -60
+        ]
+      },
+      "lens": [
+        42,
+        40
+      ]
+    },
+    {
+      "shot": "dolly",
+      "seconds": 9.6,
+      "slow": 0.6,
+      "from": {
+        "on": "her",
+        "offset": [
+          -60,
+          84,
+          -640
+        ]
+      },
+      "to": {
+        "on": "her",
+        "offset": [
+          -70,
+          76,
+          -600
+        ]
+      },
+      "look": {
+        "on": "her",
+        "offset": [
+          -180,
+          46,
+          -60
+        ]
+      },
+      "lens": [
+        42,
+        40
+      ]
+    },
+    {
+      "shot": "dolly",
+      "seconds": 7.4,
+      "slow": 0.6,
+      "from": {
+        "on": "her",
+        "offset": [
+          -120,
+          44,
+          -215
+        ]
+      },
+      "to": {
+        "on": "her",
+        "offset": [
+          -104,
+          48,
+          -235
+        ]
+      },
+      "look": {
+        "on": "her",
+        "offset": [
+          26,
+          2,
+          0
+        ]
+      },
+      "lens": [
+        40,
+        44
+      ]
+    },
+    {
+      "shot": "dolly",
+      "seconds": 10,
+      "slow": 0.6,
+      "from": {
+        "on": "us",
+        "offset": [
+          -40,
+          170,
+          -210
+        ]
+      },
+      "to": {
+        "on": "us",
+        "offset": [
+          -10,
+          164,
+          -200
+        ]
+      },
+      "look": "her",
+      "lens": [
+        38,
+        34
+      ]
+    },
+    {
+      "shot": "dolly",
+      "seconds": 11,
+      "slow": 0.6,
+      "from": {
+        "on": "us",
+        "offset": [
+          70,
+          26,
+          -460
+        ]
+      },
+      "to": {
+        "on": "us",
+        "offset": [
+          60,
+          30,
+          -440
+        ]
+      },
+      "look": {
+        "on": "us",
+        "offset": [
+          0,
+          10,
+          0
+        ]
+      },
+      "lens": [
+        38,
+        36
+      ]
+    }
   ],
   "events": [
-    { "at": 0, "card": { "text": "The Last Breath", "sub": "The long run", "kind": "chapter" }, "seconds": 2.8 },
-    { "at": 3.6, "line": { "who": "Sensors", "text": "The Open Hand is running, Commander. Into the rocks." }, "seconds": 3.6 },
-    { "at": 10, "line": { "who": "Commander", "text": "Open Hand, we have orders to destroy you. Please don't make me follow them." }, "seconds": 5 },
-    { "at": 18.6, "line": { "who": "The Vox of Lumaria", "text": "Then don't, Commander." }, "seconds": 2.6 },
-    { "at": 22, "line": { "who": "Commander", "text": "Stop your engines, and every one of you lives." }, "seconds": 3.4 },
-    { "at": 26.2, "card": { "text": "Hour four", "kind": "toll" }, "seconds": 2.2 },
-    { "at": 29, "line": { "who": "Helm", "text": "She turns inside us every time." }, "seconds": 2.6 },
-    { "at": 32, "line": { "who": "Captain Marrow", "text": "She has to get every turn right. We only have to be here." }, "seconds": 3.8 },
-    { "at": 37.4, "line": { "who": "Commander", "text": "Give up. Let me take you alive." }, "seconds": 3.4 },
-    { "at": 44.8, "line": { "who": "The Vox of Lumaria", "text": "Then you'd have our charts. And then you'd have everyone." }, "seconds": 4 },
-    { "at": 50, "line": { "who": "Commander", "text": "Yes." }, "seconds": 1.8 },
-    { "at": 53.2, "card": { "text": "Hour nine", "kind": "toll" }, "seconds": 2.2 },
-    { "at": 56.4, "line": { "who": "Captain Marrow", "text": "Command again. They ask why she is still flying." }, "seconds": 3.6 },
-    { "at": 62.4, "line": { "who": "Commander", "text": "You have children aboard. I am begging you. Give up." }, "seconds": 4 },
-    { "at": 67.6, "line": { "who": "The Vox of Lumaria", "text": "So do the ones who got away." }, "seconds": 3 },
-    { "at": 71.4, "line": { "who": "Sensors", "text": "Her shields are going." }, "seconds": 2 },
-    { "at": 74, "line": { "who": "The Vox of Lumaria", "text": "Let them fall. Everything to the engines." }, "seconds": 3.2 },
-    { "at": 78.6, "line": { "who": "Commander", "text": "Too close. Open Hand, pull up. Pull up!" }, "seconds": 3 },
-    { "at": 94.2, "line": { "who": "Captain Marrow", "text": "We never fired." }, "seconds": 2.6 },
-    { "at": 98.2, "line": { "who": "Captain Marrow", "text": "What do I put in the log?" }, "seconds": 2.4 },
-    { "at": 101.6, "line": { "who": "Commander", "text": "That we asked." }, "seconds": 2.6 },
-    { "at": 105.2, "line": { "who": "Comms", "text": "The others were listening, Commander. All of them." }, "seconds": 3.6 },
-    { "at": 109.6, "card": { "text": "The Last Breath", "sub": "Nobody fired.", "kind": "chapter" }, "seconds": 2.4 }
+    {
+      "at": 0,
+      "card": {
+        "text": "The Last Breath",
+        "sub": "The long run",
+        "kind": "chapter"
+      },
+      "seconds": 2.8
+    },
+    {
+      "at": 3.4,
+      "line": {
+        "who": "Sensors",
+        "text": "The Open Hand, Commander. Running for the rocks."
+      },
+      "seconds": 3.4
+    },
+    {
+      "at": 8,
+      "line": {
+        "who": "Commander",
+        "text": "Put one across her bow."
+      },
+      "seconds": 2.2
+    },
+    {
+      "at": 13.8,
+      "line": {
+        "who": "Helm",
+        "text": "Rocks ahead, Commander."
+      },
+      "seconds": 1.8
+    },
+    {
+      "at": 16,
+      "line": {
+        "who": "Commander",
+        "text": "Go through them."
+      },
+      "seconds": 1.8
+    },
+    {
+      "at": 23,
+      "line": {
+        "who": "Tactical",
+        "text": "She won't give us her stern. She turns every time we line up."
+      },
+      "seconds": 3.8
+    },
+    {
+      "at": 28.6,
+      "line": {
+        "who": "Commander",
+        "text": "Open Hand, strike your colors. Every one of you lives."
+      },
+      "seconds": 4
+    },
+    {
+      "at": 35,
+      "line": {
+        "who": "Open Hand, shields",
+        "text": "Port side's nearly through."
+      },
+      "seconds": 2.6
+    },
+    {
+      "at": 38.2,
+      "line": {
+        "who": "The Vox of Lumaria",
+        "text": "Then show them starboard."
+      },
+      "seconds": 2.4
+    },
+    {
+      "at": 45,
+      "line": {
+        "who": "Captain Marrow",
+        "text": "She can't do that forever."
+      },
+      "seconds": 2.4
+    },
+    {
+      "at": 49.4,
+      "line": {
+        "who": "Commander",
+        "text": "No. She can't."
+      },
+      "seconds": 2
+    },
+    {
+      "at": 54.6,
+      "line": {
+        "who": "Open Hand, helm",
+        "text": "Rock to starboard! Hard over!"
+      },
+      "seconds": 2.6
+    },
+    {
+      "at": 62.4,
+      "line": {
+        "who": "Sensors",
+        "text": "She's slowing. She's lost her shields."
+      },
+      "seconds": 2.8
+    },
+    {
+      "at": 66.2,
+      "line": {
+        "who": "Commander",
+        "text": "Engines only."
+      },
+      "seconds": 1.6
+    },
+    {
+      "at": 77.6,
+      "line": {
+        "who": "Commander",
+        "text": "Cease fire. Cease fire."
+      },
+      "seconds": 2.2
+    },
+    {
+      "at": 80.8,
+      "line": {
+        "who": "Commander",
+        "text": "It's over. Let me take you off that ship. Please."
+      },
+      "seconds": 3.8
+    },
+    {
+      "at": 85.6,
+      "line": {
+        "who": "The Vox of Lumaria",
+        "text": "Then you'd have our charts. And then you'd have everyone."
+      },
+      "seconds": 4
+    },
+    {
+      "at": 90.8,
+      "line": {
+        "who": "Captain Marrow",
+        "text": "She's coming about. She's showing us her guns."
+      },
+      "seconds": 3.4
+    },
+    {
+      "at": 95.2,
+      "line": {
+        "who": "The Vox of Lumaria",
+        "text": "Everything that still turns. Fire."
+      },
+      "seconds": 2.8
+    },
+    {
+      "at": 100.8,
+      "line": {
+        "who": "Commander",
+        "text": "Don't. Please."
+      },
+      "seconds": 2.2
+    },
+    {
+      "at": 103.4,
+      "line": {
+        "who": "Captain Marrow",
+        "text": "Commander."
+      },
+      "seconds": 1.4
+    },
+    {
+      "at": 105,
+      "line": {
+        "who": "Commander",
+        "text": "Fire."
+      },
+      "seconds": 1.4
+    },
+    {
+      "at": 117.6,
+      "line": {
+        "who": "Captain Marrow",
+        "text": "We offered. Every hour, we offered."
+      },
+      "seconds": 3.2
+    },
+    {
+      "at": 122,
+      "line": {
+        "who": "Commander",
+        "text": "Write that down."
+      },
+      "seconds": 2.4
+    },
+    {
+      "at": 127.4,
+      "line": {
+        "who": "Comms",
+        "text": "The others were listening, Commander. All of them."
+      },
+      "seconds": 3.6
+    },
+    {
+      "at": 133.4,
+      "card": {
+        "text": "The Last Breath",
+        "sub": "Two hundred ships. Not one struck her colors.",
+        "kind": "chapter"
+      },
+      "seconds": 3.6
+    }
   ]
 }

@@ -72,7 +72,7 @@ export function filmSound(c: Compiled, staging: Staging | undefined, /** A set p
       for (let t = Math.max(0, v.start), i = 0; t < Math.min(v.end, end); t += every, i++) {
         out(kind, t, spot(v.from, t));
         // A bolt in three is heard going home.
-        if (v.gun === "bolt" && !v.miss && i % 3 === 0) out("hull", t + 0.4, spot(v.to, t + 0.4), 0.8);
+        if (v.gun === "bolt" && !v.miss && (v.size || i % 3 === 0)) { const s = "on" in v.to ? actors.get(v.to.on)?.shield : undefined, near = Math.hypot(...spot(v.to, t).map((n, k) => n - (spot(v.from, t)[k] ?? 0))) / 620; out(v.size ? (t + near < (s?.until ?? -1) ? "shield" : "torp") : "hull", t + (v.size ? near : 0.4), spot(v.to, t + 0.4), v.size ? 1.5 : 0.8); }
       }
     }
     for (const f of staging.flights ?? []) {
@@ -85,6 +85,7 @@ export function filmSound(c: Compiled, staging: Staging | undefined, /** A set p
         was = h.near;
       }
     }
+    for (const r of staging.rocks ?? []) if (r.gone !== undefined) out("break", r.gone, r.at, 1.8);
     // A lifepod's lamp calls each time it blinks, until it stops. One alone comes over the radio; among many, you hear
     // the ones you are near.
     const pods = staging.pods ?? [];

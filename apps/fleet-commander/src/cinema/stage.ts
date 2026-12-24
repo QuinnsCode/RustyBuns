@@ -13,9 +13,9 @@ import { CRAFT_SIZE } from "../view/launch-gear.ts";
 import { bake, TINT } from "./bake.ts";
 import { Fire, NOISE, type Vec } from "./fx.ts";
 import { craftIn, launched, patrolling, type Flown } from "./launch.ts";
-import { HullModel, beamOf, heightOf, lengthOf, sideOf } from "./hull.ts";
-import { rockShapes, shieldMaterial } from "./rocks.ts";
-import { craftOf, diesAt, poseOf, present, type Pose, type Sky, type Staging, type World3 } from "./staging.ts";
+import { HullModel, STRIKES, beamOf, heightOf, lengthOf, sideOf } from "./hull.ts";
+import { PIECES, piecesOf, rockShapes } from "./rocks.ts";
+import { craftOf, diesAt, poseOf, present, type Pose, type Rock, type Sky, type Staging, type Strike, type World3 } from "./staging.ts";
 
 /** A ship as it is this frame. `broke`: the second it came apart, along `cuts`. */
 export type ShipNow = Pose & { id: string; kind: ShipKind; power: number; drive: number; broke: number; cuts: readonly number[]; apart: number };
@@ -93,7 +93,10 @@ export class WarStage {
   private crafts = new Map<string, THREE.InstancedMesh>();
   private pods: THREE.Group[] = [];
   private rocks: THREE.InstancedMesh[] = [];
-  private shields = new Map<string, THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>>();
+  /** Rocks a ship goes through, and when. */
+  private broken: { mesh: THREE.InstancedMesh; i: number; whole: THREE.Matrix4; gone: number }[] = [];
+  private pieces: { mesh: THREE.InstancedMesh; rock: Rock }[] = [];
+  private struck: ReadonlyMap<string, readonly Strike[]> = new Map();
   private staged: { id: string; s: Staging } | null = null;
   private dummy = new THREE.Object3D();
   private frame = new THREE.Matrix4();
@@ -146,9 +149,9 @@ export class WarStage {
   /** Every ship gone, and every spark: before another film or another battle. */
   clear() {
     for (const h of this.hulls.values()) this.scene.remove(h.root);
-    this.hulls.clear(); this.scene.remove(...this.pods, ...this.rocks, ...this.shields.values());
+    this.hulls.clear(); this.scene.remove(...this.pods, ...this.rocks);
     for (const r of this.rocks) r.dispose();
-    this.rocks = []; this.shields.clear(); this.fire.clear(); this.staged = null;
+    this.rocks = []; this.broken = []; this.pieces = []; this.fire.clear(); this.staged = null;
   }
 
   /** Draws one small hidden frame of everything, so the first real one finds its shaders built. */
@@ -171,7 +174,7 @@ export class WarStage {
     await Promise.all(s.actors.map((a) => this.hull(a.id, a.kind).load()));
     for (const a of s.actors) this.hulls.get(a.id)?.cut(a.breaks?.cuts ?? []);
     const kinds = new Map(s.actors.map((a) => [a.id, a.kind]));
-    bake(this.fire, s, this.hulls, (who) => this.half(kinds.get(who) ?? "destroyer"));
+    this.struck = bake(this.fire, s, this.hulls, (who) => this.half(kinds.get(who) ?? "destroyer"));
     this.strew(s.rocks ?? []);
     this.staged = { id, s };
   }
@@ -180,7 +183,7 @@ export class WarStage {
   play(t: number, shot: SceneShot | null, w: number, h: number) {
     const s = this.staged?.s;
     if (!s) return;
-    const ships = s.actors.flatMap((a): ShipNow[] => (present(a, t) ? [{ id: a.id, kind: a.kind, ...poseOf(a, t), power: a.dark !== undefined && t > a.dark ? Math.max(0, 0.5 - (t - a.dark) * 0.4) : 1, drive: a.dark !== undefined && t > a.dark ? 0 : a.drive ?? 0.7, broke: a.breaks?.at ?? Infinity, cuts: a.breaks?.cuts ?? [], apart: a.breaks?.apart ?? 1 }] : []));
+    const ships = s.actors.flatMap((a): ShipNow[] => (present(a, t) ? [{ id: a.id, kind: a.kind, ...poseOf(a, t), power: a.dark !== undefined && t > a.dark ? Math.max(0, 0.5 - (t - a.dark) * 0.4) : 1, drive: a.dark !== undefined && t > a.dark ? 0 : (a.drive ?? 0.7) * (t > (a.limps ?? Infinity) ? 0.16 + 0.3 * Math.max(0, Math.sin(t * 5.3) * Math.sin(t * 1.9 + 1)) ** 2 : 1), broke: a.breaks?.at ?? Infinity, cuts: a.breaks?.cuts ?? [], apart: a.breaks?.apart ?? 1 }] : []));
     const crafts = (s.flights ?? []).flatMap((f) => Array.from({ length: f.count }, (_, i): CraftNow | null => {
       if (t >= diesAt(f, i) || t < (f.path[0]?.[0] ?? 0)) return null;
       const [x, y, z] = craftOf(f, i, t), [ax, ay, az] = craftOf(f, i, t - 0.05), [bx, , bz] = craftOf(f, i, t + 0.2);
@@ -191,7 +194,16 @@ export class WarStage {
     for (const p of s.patrols ?? []) { const a = ship(p.from); if (a) for (let i = 0; i < p.count; i++) put(sideOf(a.kind), p.role, patrolling(p, a, i, t)); }
     for (const l of s.launches ?? []) { const a = ship(l.from); if (a) for (let i = 0, n = craftIn(l, a.kind); i < n; i++) { const f = launched(l, a, i, t); if (f) put(sideOf(a.kind), l.role, f); } }
     s.pods?.forEach((p, i) => { const g = (this.pods[i] ??= this.can()); g.visible = t >= p.from && t < (p.gone ?? Infinity); g.position.set(p.at[0] + p.vel[0] * t, p.at[1] + p.vel[1] * t, p.at[2] + p.vel[2] * t); g.rotation.set(Math.sin(t * 0.16) * 0.3, -0.5 + t * 0.012, 0.35); this.scene.add(g); });
-    for (const a of s.actors) if (a.shield) this.shield(a.id, poseOf(a, t), this.half(a.kind), a.shield, t);
+    for (const b of this.broken) { b.mesh.setMatrixAt(b.i, t < b.gone ? b.whole : this.frame.makeScale(0, 0, 0)); b.mesh.instanceMatrix.needsUpdate = true; }
+    for (const { mesh, rock } of this.pieces) {
+      const d = this.dummy;
+      piecesOf(rock, t, (i, at, size, turn) => { d.position.set(...at); d.rotation.set(turn, i, turn * 0.6); d.scale.setScalar(size); d.updateMatrix(); mesh.setMatrixAt(i, d.matrix); });
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+    for (const a of s.actors) if (a.shield) {
+      const fail = Math.min(1, Math.max(0, 1 - (a.shield.until - t) / (a.shield.failing ?? 5)));
+      this.hulls.get(a.id)?.ward((this.struck.get(a.id) ?? []).filter((k) => k.at <= t).slice(-STRIKES), fail, t - a.shield.until, a.shield.tuned?.findLast((k) => k.at <= t), t);
+    }
     this.draw(t, shot, { sky: s.sky, world: s.world, grade: s.grade, hand: s.hand ?? 0.4 }, ships, crafts, w, h);
   }
 
@@ -233,20 +245,15 @@ export class WarStage {
     const shapes = rockShapes(), d = this.dummy, skin = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, metalness: 0.04 });
     this.rocks = shapes.map((geo, k) => {
       const mine = rocks.filter((r) => r.seed % shapes.length === k), m = new THREE.InstancedMesh(geo, skin, mine.length);
-      mine.forEach((r, i) => { d.position.set(...r.at); d.rotation.set(r.seed * 1.7, r.seed * 2.9, r.seed * 0.7); d.scale.setScalar(r.r); d.updateMatrix(); m.setMatrixAt(i, d.matrix); });
+      mine.forEach((r, i) => { d.position.set(...r.at); d.rotation.set(r.seed * 1.7, r.seed * 2.9, r.seed * 0.7); d.scale.setScalar(r.r); d.updateMatrix(); m.setMatrixAt(i, d.matrix); if (r.gone !== undefined) this.broken.push({ mesh: m, i, whole: d.matrix.clone(), gone: r.gone }); });
       m.castShadow = m.receiveShadow = true; m.frustumCulled = false; this.scene.add(m);
       return m;
     });
+    for (const rock of rocks) if (rock.gone !== undefined) {
+      const mesh = new THREE.InstancedMesh(shapes[rock.seed % shapes.length]!, skin, PIECES);
+      mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; this.scene.add(mesh); this.rocks.push(mesh); this.pieces.push({ mesh, rock });
+    }
   }
-  /** The shield round a ship: a skin of light at its edge, which stutters for its last seconds and goes out. */
-  private shield(id: string, p: Pose, half: Vec, s: { until: number; failing?: number }, t: number) {
-    let m = this.shields.get(id);
-    if (!m) { m = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 40), shieldMaterial()); this.shields.set(id, m); this.scene.add(m); }
-    m.visible = t < s.until + 0.5;
-    m.position.set(p.x, p.y, p.z); m.rotation.set(p.roll, p.yaw, p.pitch, "YZX"); m.scale.set(half[0] * 1.22, Math.max(half[1] * 1.7, half[0] * 0.3), Math.max(half[2] * 1.5, half[0] * 0.36));
-    const u = m.material.uniforms; u["uT"]!.value = t; u["uLeft"]!.value = s.until - t; u["uFailing"]!.value = s.failing ?? 5;
-  }
-
   /** A lifepod: a stubby can with a heat shield, two rings and one lit port. */
   private can() {
     const g = new THREE.Group(), skin = new THREE.MeshStandardMaterial({ color: 0x9aa4ad, roughness: 0.55, metalness: 0.5 }), dark = new THREE.MeshStandardMaterial({ color: 0x24282d, roughness: 0.8 }), red = new THREE.MeshStandardMaterial({ color: 0xa8481c, roughness: 0.6 });
