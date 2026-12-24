@@ -157,7 +157,9 @@ async function go(id: string, step = true, key?: string) {
   at = s; going = true;
   show("walk"); drawStage(); keep();
   history.replaceState(null, "", `#${id}`);
-  await fill(s);
+  // its neighbours too: one that fills in later changes height, and pushes this screen out of its place
+  const i = stops.indexOf(s);
+  await Promise.all(stops.slice(Math.max(0, i - 2), i + 2).map(fill));
   const row = key ? [...sections.get(id)!.querySelectorAll<HTMLElement>(".line")].find((l) => l.dataset.key === key) : undefined;
   (row ?? sections.get(id)!).scrollIntoView({ block: row ? "center" : "start" });
   if (row) { row.classList.add("hit"); setTimeout(() => row.classList.remove("hit"), 2500); }

@@ -116,7 +116,7 @@ button[aria-pressed=true]{background:var(--fg);color:var(--bg);border-color:var(
 .read{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;font-size:13px;min-height:58px}.read canvas{height:54px;border-radius:5px;image-rendering:pixelated}
 .says{display:flex;flex-wrap:wrap;gap:2px 18px;width:100%}.sw{display:flex;border:1px solid var(--line);border-radius:6px}.sw i{width:20px;height:20px}.sw i:first-child{border-radius:5px 0 0 5px}.sw i:last-child{border-radius:0 5px 5px 0}.read .muted,.muted{color:var(--muted)}
 .words{overflow-y:auto;padding:0 18px 40vh;border-left:1px solid var(--line);background:var(--card)}
-.words section{padding:18px 0 26px}.words h2{font-size:21px;line-height:1.2;margin:0}.words .part{font-size:13px;color:var(--muted);margin:0 0 2px}.words .head{display:flex;gap:12px;align-items:start;justify-content:space-between}
+.words section{padding:18px 0 26px;min-height:34vh}.words h2{font-size:21px;line-height:1.2;margin:0}.words .part{font-size:13px;color:var(--muted);margin:0 0 2px}.words .head{display:flex;gap:12px;align-items:start;justify-content:space-between}
 .words .why{color:var(--muted);margin:4px 0 10px}.tick{display:flex;gap:6px;align-items:center;white-space:nowrap;font-size:14px}.tick input{width:17px;height:17px;accent-color:var(--accent)}
 .line{padding:5px 0}.line.in{padding-left:22px}.line label.l{display:block;font-size:12px;color:var(--muted)}
 .line textarea{display:block;width:100%;field-sizing:content;min-height:36px;resize:none;background:var(--bg);border:1px solid transparent;border-radius:7px;padding:6px 10px;line-height:1.5}
