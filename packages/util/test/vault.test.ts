@@ -33,7 +33,7 @@ const game = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: async (req) => {
   const url = new URL(req.url);
   if (url.pathname === "/page.js") return new Response(script, { headers: { "content-type": "text/javascript" } });
   if (url.pathname === "/leaving") return html(LEAVING);
-  if (url.searchParams.has("slow")) await Bun.sleep(100);
+  if (url.searchParams.has("slow")) await Bun.sleep(100); // sleep: this is the slow server itself, not a wait for something
   return html(`<script type="module" src="/page.js"></script>`);
 } });
 const GAME = `http://127.0.0.1:${game.port}`;
