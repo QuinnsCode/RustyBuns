@@ -15,6 +15,7 @@ import type { Floor } from "./arena.ts";
 import { COLOR, type Field } from "./fields.ts";
 import type { Fx, Slot } from "./moves.ts";
 import { foeOf, footprint, head, held, HZ, LUNGE, poise, sweep, swingOf, swingPhase, warning, type Area, type Event, type Fighter, type Match, type V3 } from "./sim.ts";
+import { Tells } from "./tells.ts";
 
 /** How fast a live shape's front moves (m/s), from where it is now and next frame. */
 function flight(a: Area): V3 {
@@ -61,7 +62,7 @@ function softTexture(): THREE.Texture {
   return t;
 }
 const SOFT = softTexture();
-const DUST = 0xb8a888, WHITE = 0xffffff, SMOKE = 0x160c20, ARMOURED = 0xd9a441, OPENED = 0xff3b4e;
+const DUST = 0xb8a888, WHITE = 0xffffff, SMOKE = 0x160c20, ARMOURED = 0xd9a441, OPENED = 0xffe45c;
 /** A shield's glass: clear where you look straight through it, glowing at the rim where you see it edge-on. */
 // max(0.0, ...): dead on, rounding takes the dot past 1, and a negative pow is a NaN that the bloom spreads over most of the screen
 function rimMaterial(): THREE.ShaderMaterial {
@@ -151,13 +152,14 @@ export class MoveFx {
   private readonly x = new THREE.Vector3(1, 0, 0);
   private readonly guards: THREE.Mesh[] = [];
   private readonly openings: THREE.Mesh[] = []; // the punish window's ring, one a fighter
+  private readonly tells: Tells;
   private readonly blocked = [-99, -99]; // the tick each fighter last blocked a hit, for the guard shell's flash
   private readonly plates: THREE.Mesh[] = []; // the Chladni lines under each fighter
   private readonly arcs: { fill: THREE.Mesh; rim: THREE.Mesh; key: string }[] = []; // each fighter's heavy-swing reach on the ground
   private readonly warns: { fill: THREE.Mesh; rim: THREE.LineLoop }[] = []; // each fighter's ranged shape on the ground, winding up
   private ground: Floor = "grain"; // what the arena floor is, which sizes and hops the debris
   private readonly dimmed = [-99, -99]; // the tick a shadow nova last struck each fighter, whose aura it dims
-  constructor(private readonly scene: THREE.Scene, private readonly rnd: () => number = Math.random, private readonly max = MAX_LIVE) {}
+  constructor(private readonly scene: THREE.Scene, private readonly rnd: () => number = Math.random, private readonly max = MAX_LIVE) { this.tells = new Tells(scene); }
   /** Particles alive now, and the most this page keeps (MAX_LIVE, or MAX_LIVE_PHONE on a narrow screen). */
   get count() { return this.live.length; }
   get cap() { return this.max; }
@@ -624,7 +626,7 @@ export class MoveFx {
       if (f.exhausted) glow *= 0.4;
       const dim = Math.max(0, 1 - (m.tick - (this.dimmed[i] ?? -99)) / 90); // a shadow nova's hit puts the aura out for a moment
       glow *= 1 - dim * 0.85;
-      this.guard(f, i, m.tick); this.opening(f, i); this.plate(f, i, m.tick); this.arc(f, m.f[foeOf(m, i)]!, i); this.warn(m, i);
+      this.guard(f, i, m.tick); this.opening(f, i); this.tells.draw(f, i, m.tick); this.plate(f, i, m.tick); this.arc(f, m.f[foeOf(m, i)]!, i); this.warn(m, i);
       const hit = this.flashOf(i, m.tick);
       mat.color.setHex(COLOR[field]).lerp(new THREE.Color(WHITE), hit * 0.8);
       mat.opacity = Math.min(1, glow + hit * 0.5);
@@ -715,7 +717,7 @@ export class MoveFx {
     w.fill.visible = w.rim.visible = true;
   }
 
-  /** The punish window: a red ring on the ground closing in on the one left open, gone when it has its feet back. */
+  /** The punish window: a yellow ring, its stars' colour, on the ground closing in on the one left open, gone when it has its feet back. */
   private opening(f: Fighter, i: number) {
     let r = this.openings[i];
     if (!r) { r = new THREE.Mesh(new THREE.RingGeometry(0.93, 1, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: OPENED, transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide })); r.renderOrder = -1; this.scene.add(r); this.openings[i] = r; }
@@ -747,6 +749,7 @@ export class MoveFx {
     // for-of threw there, which left you stuck on the result page when only the foe had wound up a heavy
     this.auras.forEach((a) => { a.visible = false; });
     this.openings.forEach((a) => { a.visible = false; });
+    this.tells.clear();
     this.guards.forEach((g) => { g.visible = false; });
     this.plates.forEach((p) => { p.visible = false; });
     this.arcs.forEach((a) => { a.fill.visible = a.rim.visible = false; });

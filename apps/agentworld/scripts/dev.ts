@@ -20,6 +20,7 @@ import privacy from "../privacy.html";
 import yourData from "../your-data.html";
 import { AGENT_MCP, keyedRoom, toRoom } from "../src/agentKey.ts";
 import { Galaxy, type FromGalaxy, type Hub, joined, left, memoryKv, walked, type Walker } from "../src/galaxy.ts";
+import { LIB_HEADERS } from "../src/kitLibs.ts";
 import { fromPage, linksFor, Relay } from "../src/relay.ts";
 import { Budget, MODELS_MAX, roomSpend } from "../src/budget.ts";
 import { filesHttp, memoryBucket } from "../src/files.ts";
@@ -29,6 +30,7 @@ import { pictureBucket, pictureHttp, type Pictures, roomPictures, shareHttp, vie
 import { agentStream } from "../src/stream.ts";
 import { ROOM } from "../src/tools.ts";
 import { EQOSYS, whoSent } from "../src/who.ts";
+import { kitLibs } from "./kit-libs.ts";
 
 const port = portArg(process.argv[process.argv.indexOf("--port") + 1], "agentWorld");
 if (process.argv.includes("--with-parent")) {
@@ -95,11 +97,14 @@ const roomHttp = (req: Request, room: string, rest: string) => {
   return r.relay.http(req, rest, linksFor(new URL(req.url).origin, room));
 };
 
+/** The kit's three.js, as the build writes it for Cloudflare. */
+const libs = Object.fromEntries(Object.entries(await kitLibs()).map(([path, js]) => [path, () => new Response(js, { headers: { ...LIB_HEADERS, "Content-Type": "text/javascript" } })]));
+
 const { server, moved } = onPortOrFree(port, (p) => Bun.serve<Tag>({
   port: p,
   // This Mac only: the room link is the key, so other machines on the same Wi-Fi shouldn't get a door at all.
   hostname: "127.0.0.1",
-  routes: { "/about": about, "/privacy": privacy, "/your-data": yourData, "/__page": index, "/__view": viewer, "/v/:view": card, "/": card, "/r/:room": card, "/world": card, "/og.jpg": () => new Response(Bun.file(new URL("../public/og.jpg", import.meta.url))) },
+  routes: { ...libs, "/about": about, "/privacy": privacy, "/your-data": yourData, "/__page": index, "/__view": viewer, "/v/:view": card, "/": card, "/r/:room": card, "/world": card, "/og.jpg": () => new Response(Bun.file(new URL("../public/og.jpg", import.meta.url))) },
   async fetch(req, srv) {
     const url = new URL(req.url);
     if (url.pathname.startsWith("/.well-known/")) return json({ error: "no sign-in: the room's link is its key" }, 404);

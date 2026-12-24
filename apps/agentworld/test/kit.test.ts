@@ -1,12 +1,13 @@
 // The journey through the running app: `bun run dev`'s server, the page open in headless Chrome, and an agent calling
 // its tools over the relay's HTTP door. An edit changes the world in the sealed frame, an edit that matches twice is
 // refused, and a world written with @world/kit runs there with no errors and hears where a visitor walks.
-// The kit's three.js comes from esm.sh, as it does for a person.
+// The kit's three.js comes from the app's own server, as it does for a person.
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { arr, bool, num, obj, opt, str } from "@rustybuns/util/guard";
 import { join } from "node:path";
 import { chromeStartMs, launchChrome, load, openTab, type Tab, waitFor } from "../../../scripts/chrome.ts";
 import { UNCHECKED } from "../src/home.ts";
+import { GLTF_PATH, THREE_PATH } from "../src/kitLibs.ts";
 import { FIND, REPLACE, triangle, VILLAGE, WORLD } from "./session.ts";
 
 setDefaultTimeout(60_000);
@@ -174,6 +175,22 @@ test("each door builds the village in the frame with no errors, and a mistake co
   expect(await post("/build", mistake)).toContain("nope is not defined");
   expect((await fetch(`${api}/socket`, { headers: { origin: "https://evil.example" } })).status).toBe(403);
   expect((await fetch(`${origin}/api/r/NOPE/build`, { method: "POST", body: VILLAGE })).status).toBe(404);
+});
+
+test("the kit's three.js and GLTFLoader come from this app alone, and a world naming three's esm.sh address gets the same one", async () => {
+  expect((await fetch(`${origin}/api/r/${ROOM}/files/near.glb`, { method: "PUT", body: triangle() })).ok).toBe(true);
+  const text = `import * as MINE from "https://esm.sh/three@0.170.0";
+import { model, every, THREE } from "@world/kit";
+const near = model("near.glb");
+let told = false;
+every(() => {
+  if (told || !near.children.length) return;
+  told = true;
+  const from = performance.getEntriesByType("resource").map((r) => new URL(r.name)).filter((u) => u.protocol.startsWith("http"));
+  console.error("libraries " + JSON.stringify([MINE.Mesh === THREE.Mesh, from.map((u) => u.origin + u.pathname).sort()]));
+});`;
+  expect(await call("page_write_file", { path: "world.js", text })).toMatchObject({ ok: true });
+  expect(await heard("libraries")).toEqual([`error: libraries ${JSON.stringify([true, [`${origin}${GLTF_PATH}`, `${origin}${THREE_PATH}`]])}`]);
 });
 
 /** The smallest .glb that shows something: one triangle, 2 wide and 4 tall. */

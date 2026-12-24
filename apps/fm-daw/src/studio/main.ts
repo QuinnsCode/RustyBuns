@@ -15,7 +15,7 @@ import { clamp, lerp } from "@rustybuns/util";
 import { defaultAvatar, drawAvatar, type Avatar } from "@rustybuns/util/avatar";
 import { eqosys, hub, type HubView } from "@rustybuns/util/eqosys";
 import { APP, EQOSYS, SIGN_IN_FROM, eqosysAvatar, eqosysKept, saveEqosysAvatar } from "../account.ts";
-import { mountYou, type Section } from "../you-menu.ts";
+import { EMPTY, mountYou, type Section } from "../you-menu.ts";
 import { joinOnce, pickedDone, pickedFor } from "../join-flow.ts";
 import { loadYou, setYou, youOnAccount } from "../you-keep.ts";
 import { homeFirst } from "../you.ts";
@@ -1967,7 +1967,8 @@ settings = mountSettings({
 const tabs = cardTabs($("entry-tabs"), $("entry-track"), () => settings?.render());
 // ---- the You menu (../you-menu.ts, #7385): your own settings, this room's part of each section ----
 $("settings").firstElementChild?.prepend(scopeLine("admin"));
-you.add("sound", $("set-sound"));
+// the lobby has no one to hear and nothing playing: You > Sound says there that these are set inside a room (#8175)
+you.add("sound", here ? $("set-sound") : Object.assign(document.createElement("p"), { className: "note", textContent: EMPTY.sound }));
 you.add("controls", { name: "Keys, mouse, gamepad", line: () => "What you can do here, and the keys for it", run: () => { you.close(); help.open(); } },
   { name: "Change the controls", line: () => "Your own keys, mouse and gamepad buttons", run: () => { you.close(); bindings.open(); } });
 you.add("look", $("you-gfx"));

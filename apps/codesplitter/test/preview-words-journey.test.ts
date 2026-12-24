@@ -11,7 +11,7 @@ import { buildLucide } from "../src/lucide-subset.ts";
 import { review } from "../src/deploy-review.ts";
 import type { Runner } from "../src/preview.ts";
 import { local } from "./app-kit.ts";
-import { closeView, openView } from "./webview.ts";
+import { closeView, openView, pageServer } from "./webview.ts";
 
 setDefaultTimeout(60_000);
 
@@ -53,21 +53,18 @@ beforeAll(async () => {
   const sock = await (await Bun.build({ entrypoints: [join(src, "page-socket.ts")], target: "browser", format: "esm" })).outputs[0]!.text();
   const file = (path: string, type: string) => new Response(Bun.file(path), { headers: { "content-type": type } });
   const js = (body: string) => new Response(body, { headers: { "content-type": "text/javascript" } });
-  server = Bun.serve({
-    port: 0,
-    fetch: (req) => {
-      const { pathname, search } = new URL(req.url);
-      if (pathname === "/") return file(join(src, "client.html"), "text/html");
-      if (pathname === "/vendor/lucide.min.js") return file(join(scratch, "lucide.min.js"), "text/javascript");
-      if (pathname === "/ui.js") return js(uiKit);
-      if (pathname === "/commands.js") return js(commands);
-      if (pathname === "/page-socket.js") return js(sock);
-      if (req.headers.get("upgrade")?.toLowerCase() === "websocket") return new Response("no sockets here", { status: 503 });
-      if (pathname.startsWith("/fonts/")) return file(join(src, pathname), "text/css");
-      // The browser is ana, signed in; the worker is at another origin, so the browser's Origin would read as cross-site.
-      const headers = new Headers(req.headers); headers.delete("origin"); headers.delete("sec-fetch-site");
-      return call("ana", pathname + search, { method: req.method, headers, body: req.body });
-    },
+  server = pageServer((req) => {
+    const { pathname, search } = new URL(req.url);
+    if (pathname === "/") return file(join(src, "client.html"), "text/html");
+    if (pathname === "/vendor/lucide.min.js") return file(join(scratch, "lucide.min.js"), "text/javascript");
+    if (pathname === "/ui.js") return js(uiKit);
+    if (pathname === "/commands.js") return js(commands);
+    if (pathname === "/page-socket.js") return js(sock);
+    if (req.headers.get("upgrade")?.toLowerCase() === "websocket") return new Response("no sockets here", { status: 503 });
+    if (pathname.startsWith("/fonts/")) return file(join(src, pathname), "text/css");
+    // The browser is ana, signed in; the worker is at another origin, so the browser's Origin would read as cross-site.
+    const headers = new Headers(req.headers); headers.delete("origin"); headers.delete("sec-fetch-site");
+    return call("ana", pathname + search, { method: req.method, headers, body: req.body });
   });
   view = await openView(`http://localhost:${server.port}/#/r/ana/lab`);
 }, 90_000);

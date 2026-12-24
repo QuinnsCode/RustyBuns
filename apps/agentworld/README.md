@@ -223,7 +223,7 @@ What keeps it safe, in short:
 
 - **The sealed frame** (`src/world.ts`): the world runs in an `<iframe sandbox="allow-scripts">` with no same-origin,
   so it has no cookies, no storage and no reach into this page. A Content-Security-Policy goes first in its document:
-  scripts and libraries only from esm.sh, jsDelivr, unpkg and cdnjs, no `fetch` or sockets out, no forms. A reporter
+  scripts and libraries only from esm.sh, jsDelivr, unpkg and cdnjs (and our two copies below), no `fetch` or sockets out, no forms. A reporter
   in the frame sends its errors and blocked loads to the page, and `page_read` hands them to the agent.
 - **The bouncer**: each write is checked by its Schema first: a file name like `world.js` (one folder deep at most,
   text types only), 1,000,000 characters a file, 5,000,000 and 200 files a world.
@@ -237,7 +237,9 @@ What keeps it safe, in short:
 ### `@world/kit`
 
 A world's module can `import { world, ground, sky } from "@world/kit"` instead of writing the same three.js each
-time (`src/kit.ts`, three.js 0.170.0 from esm.sh). The plot is `SIZE` (200) units square around 0, x west to east and z north
+time (`src/kit.ts`, three.js 0.170.0). A sealed frame shares no cache, so three.js and its GLTFLoader come from this app
+(`src/kitLibs.ts`): the frame's import map sends their esm.sh addresses to our copies, so a world that imports the same
+address shares the kit's three.js. The plot is `SIZE` (200) units square around 0, x west to east and z north
 to south, and hills level off at its edges. The building blocks size themselves by `SIZE`, never by a fixed number.
 
 | Call | Gives |
