@@ -684,6 +684,12 @@ export const LEGLESS: Record<Legless, { crawl: Crawl; gait: Gait; idle: Idle; st
     strike: { coil: 1.8, rear: 0.05, reach: 1.2, twist: 0.3, follow: 1.1, tail: 0.04 }, hit: { flinch: 0.6, shove: 0.9, sink: 1.4, land: 1.5, rise: 0.35 } },
 };
 /** Each legless beast's kind. The Flatwoods monster glides in its skirt, swelling long and drawing in the way a worm pushes, with no sway. */
+/** How the wave runs down each legless kind's own bones, on top of its `Crawl`: how far each bone turns side to side (`yaw`) and up and down (`hump`), radians, and how many waves fit in the body. */
+const WAVE: Record<Legless, { yaw: number; hump: number; waves: number }> = {
+  serpentine: { yaw: 0.55, hump: 0.04, waves: 1.3 }, concertina: { yaw: 0.36, hump: 0.16, waves: 1.6 }, worm: { yaw: 0.04, hump: 0.26, waves: 1.1 },
+};
+/** The hoop snake takes its tail in its mouth and rolls after you. */
+const HOOPS = new Set(["hoop-snake"]);
 const NOLEGS: Record<string, Legless> = {
   "hoop-snake": "serpentine", imugi: "serpentine", boitata: "serpentine",
   "lambton-worm": "concertina",
@@ -842,7 +848,7 @@ export class Puppet {
   private readonly wings: { tip: number; rest: THREE.Vector3 }[];
   /** Each wing's bones from the shoulder out (not the tip, not a bone both wings share), how far out each sits
    * (0 to 1), its side (+1 or -1 in z), the stroke's speed last frame and the tip's goal height a frame ago. */
-  private readonly wingBones: { tip: number; joints: number[]; out: number[]; side: number; v: number; y: number | null }[];
+  private readonly wingBones: { tip: number; joints: number[]; out: number[]; side: number; v: number; y: number | null; long: number }[];
   private wingsHeld = false;
   private anklesHeld = false;
   private readonly gq = new THREE.Quaternion();
@@ -900,6 +906,13 @@ export class Puppet {
   private readonly flap: Flap;
   private readonly crawl: Crawl | null;
   private crawlT = 0;
+  /** A legless body's bones from the head down to the tail, each with its place along it (0 to 1). */
+  private readonly spine: { j: number; at: number }[] = [];
+  private readonly wave: { yaw: number; hump: number; waves: number } | null;
+  /** A hoop's roll so far (radians), how much it is rolling now (0 to 1), and its middle's height over the hips (model units). */
+  private readonly hoop: { turned: number; on: number; mid: number } | null;
+  /** How far (radians) a flier noses down from the way it stands to lie along the wind. */
+  private readonly prone: number;
   private stretch = 0;
   /** The tail's follow-through: a loose spring chasing the strike (less the wind-up), so it lags, overshoots, swings back. */
   private tailS = 0;
@@ -1025,6 +1038,9 @@ export class Puppet {
     this.bound = bounds(model.name);
     this.flap = flapOf(model.name);
     this.crawl = crawlOf(model.name);
+    const legless = leglessOf(model.name);
+    this.wave = legless && KNEES.on && !HOOPS.has(model.name) ? WAVE[legless] : null;
+    this.hoop = KNEES.on && HOOPS.has(model.name) ? { turned: 0, on: 0, mid: sheet.height / 2 - rig.joints[1]! } : null;
     // Fit the hurtbox: as tall as the body says, and no wider than the ring it fights in.
     this.radius = b.radius;
     this.scale = Math.min(b.height / sheet.height, (b.radius * 4) / sheet.extent);
@@ -1107,7 +1123,7 @@ export class Puppet {
       const shared = new Set(sheet.wings.filter((o) => o !== tip).flatMap(up));
       const joints = up(tip).filter((j) => !shared.has(j)).reverse();
       const span = Math.abs(rig.joints[tip * 3 + 2]!) || 1;
-      return { tip, joints, out: joints.map((j) => Math.min(1, Math.abs(rig.joints[j * 3 + 2]!) / span)), side: Math.sign(rig.joints[tip * 3 + 2]!) || 1, v: 0, y: null };
+      return { tip, joints, out: joints.map((j) => Math.min(1, Math.abs(rig.joints[j * 3 + 2]!) / span)), side: Math.sign(rig.joints[tip * 3 + 2]!) || 1, v: 0, y: null, long: [...joints, tip].slice(1).reduce((a, j) => a + Math.hypot(...[0, 1, 2].map((k) => rig.joints[j * 3 + k]! - rig.joints[rig.parents[j]! * 3 + k]!)), 0) };
     });
     // the head and tail get goals of their own: the head turns to look, the tail is dragged behind the turns
     const { head, tail } = headAndTail(rig, sheet, beast.model.name);
@@ -1119,6 +1135,14 @@ export class Puppet {
     this.front = Math.max(...sheet.tips.map((t) => this.ik.worldPosition(t)[0]));
     this.tail = tail === null ? null : { tip: tail, rest: new THREE.Vector3(...this.ik.worldPosition(tail)), lag: new THREE.Vector3() };
     this.limbs = hangingLimbs(rig, sheet, head);
+    if (this.wave) {
+      const line = (t: number | undefined) => { const c: number[] = []; for (let j = t ?? 0; j > 0; j = rig.parents[j]!) c.push(j); return c; };
+      // from the head down to the root, then out along the other end (the tail, or the furthest tip that isn't the head's)
+      const fore = line(head[0]), other = tail ?? sheet.tips.filter((t) => !head.includes(t) && !line(t).some((j) => fore.includes(j)))[0], body = [...fore.slice(1), ...line(other).slice(1).reverse()];
+      body.forEach((j, i) => this.spine.push({ j, at: (i + 1) / (body.length + 1) }));
+    }
+    const nose = head[0], rump = tail ?? 0, lie = nose === undefined ? 0 : Math.atan2(rig.joints[nose * 3 + 1]! - rig.joints[rump * 3 + 1]!, rig.joints[nose * 3]! - rig.joints[rump * 3]!);
+    this.prone = KNEES.on && sheet.wings.length && this.upright < 0.5 ? Math.max(0, Math.min(0.75, lie - 0.12)) : 0;
     // an arm: a limb hung from the upper body (over a third of the height up; the rigs put the root joint at the chest on
     // some flyers), off the centreline (a second tail or a fin hangs from lower down or the middle)
     this.armSide = this.limbs.map((l) => rig.joints[l.top * 3 + 1]! > 0.35 * sheet.height && Math.abs(rig.joints[l.top * 3 + 2]!) > 0.02 * sheet.height ? Math.sign(rig.joints[l.top * 3 + 2]!) : 0);
@@ -1456,9 +1480,11 @@ export class Puppet {
     if (C && grounded) {
       this.crawlT = (this.crawlT + (speed * dt) / (C.length * h * s)) % 1;
       const w = Math.sin(this.crawlT * Math.PI * 2);
-      twist += w * C.twist * crawling;
-      this.stretch = w * C.surge * crawling;
-      dip -= Math.max(0, -w) * C.lift * crawling;
+      if (!this.hoop) {
+        twist += w * C.twist * crawling;
+        this.stretch = w * C.surge * crawling;
+        dip -= Math.max(0, -w) * C.lift * crawling;
+      }
     }
     this.walk = walking; this.sway = sway;
     this.throwWind = this.gait.hose ? wind : 0; this.throwK = this.gait.hose ? mk : 0;
@@ -1477,7 +1503,7 @@ export class Puppet {
       this.tmp.set(f.vel.x, 0, f.vel.z).applyAxisAngle(this.tmp2.set(0, 1, 0), f.yaw);
       const top = Math.max(1, f.b.topSpeed), ahead = Math.max(-1, Math.min(1, this.tmp.x / top));
       roll += Math.max(-1, Math.min(1, this.tmp.z / top)) * 0.35;
-      pitch -= (0.1 + 0.6 * this.upright) * (0.85 + 0.15 * ahead) + Math.max(0, ahead) * 0.2;
+      pitch -= (0.1 + 0.6 * this.upright) * (0.85 + 0.15 * ahead) + Math.max(0, ahead) * 0.2 + this.prone * (0.35 + 0.65 * Math.max(0, ahead));
       // the torso follows the flight path: a climb lifts the chest, a dive drops it, and each stroke rocks the
       // body (the heave below is its bob), so it dips at the bottom of the stroke and rises over the top
       pitch += Math.max(-1, Math.min(1, f.vel.y / 8)) * 0.16;
@@ -1563,6 +1589,7 @@ export class Puppet {
     const rc = this.recoil, rs = this.recoilSide * rc;
     this.pivot.rotation.set(roll + rs * 0.16 * this.upright, twist + this.turn * (0.1 + 0.3 * this.upright),
       this.lean - curl * 0.32 + rebound * 0.8 + this.snap * 0.25 + rc * (0.2 + 0.2 * this.upright) - (off?.kind === "roll" ? offE * Math.PI * 2 : 0));
+    if (this.hoop) this.rollHoop(this.hoop, f, dt, speed);
     const L = this.footing;
     if (L) {
       const k = grounded ? 1 - STANDS * this.upright : 0;
@@ -1764,6 +1791,11 @@ export class Puppet {
         this.tmp.copy(ft.home).setY(-0.03 * h + (upward ? k * 0.08 * h : 0) + (f.flying ? 0.05 * h - Math.sin(this.stroke(tick) - 1.1) * 0.035 * F.heave * h : tuck * 0.14 * h - reach * 0.04 * h));
         this.tmp.x += (this.rest.x - ft.home.x) * tuck * 0.3;
         if (f.flying) this.tmp.x -= this.upright * 0.1 * h;   // the legs trail the lean
+        // lying along the wind the legs stretch out behind, folded a little; hovering, they half hang
+        if (f.flying && this.wings.length && KNEES.on) {
+          const go = (0.4 + 0.6 * Math.min(1, speed / Math.max(1, f.b.topSpeed))) * (this.feet.length === 4 && ft.place % 2 ? 0.55 : 1), len = ft.reach * 0.86, a = 0.45 + 0.1 * Math.sin(this.stroke(tick) - 1.1);
+          this.tmp.lerp(this.tmp2.set(ft.hip.x - Math.cos(a) * len, ft.hip.y - Math.sin(a) * len, ft.hip.z + (ft.home.z - ft.hip.z) * 0.6), go);
+        }
         this.tmp2.set(f.vel.x, 0, f.vel.z).applyMatrix4(this.inv.clone().setPosition(0, 0, 0)).multiplyScalar(-0.02 * h * s);
         this.tmp.add(this.tmp2);
         this.ik.moveGoal(ft.tip, this.tmp.x, this.tmp.y, this.tmp.z);
@@ -1791,7 +1823,14 @@ export class Puppet {
       if (upward) { y += k * 0.3 * h; spread += k * 0.12; }
       if (thrust) y += wind * 0.1 * h;
       if (mo === "shriek") { y += wk * 0.3 * h; spread += wk * 0.25; }
-      this.ik.moveGoal(w.tip, w.rest.x + x, w.rest.y + y + heave, w.rest.z * spread);
+      this.tmp.set(w.rest.x + x, w.rest.y + y + heave, w.rest.z * spread);
+      // in flight the wing rows from its shoulder: out to the side, up over the back and down past the belly
+      const from = this.wingBones[wi]!, root = from.joints[0];
+      if (this.tuck > 0.01 && root !== undefined && KNEES.on) {
+        const J = this.beast.rig.joints, lift = this.stroke(tick), a = 0.2 + Math.sin(lift) * Math.min(1.05, 0.7 * (0.75 + 0.25 * F.sweep)), long = from.long * (0.97 - Math.max(0, Math.cos(lift)) * F.fold);
+        this.tmp.lerp(this.tmp2.set(J[root * 3]! - (0.12 + 0.1 * Math.cos(lift)) * from.long, J[root * 3 + 1]! + Math.sin(a) * long + heave, J[root * 3 + 2]! + from.side * Math.cos(a) * long), this.tuck * (forward || upward ? 0.6 : 1));
+      }
+      this.ik.moveGoal(w.tip, this.tmp.x, this.tmp.y, this.tmp.z);
       // how fast the stroke goes, in heights a second, smoothed: what the membrane and the fingers answer to
       const wb = this.wingBones[wi]!;
       if (wb.y !== null && dt > 0) wb.v += ((y - wb.y) / dt / h - wb.v) * Math.min(1, dt * 14);
@@ -1968,6 +2007,9 @@ export class Puppet {
     else if (this.anklesHeld) this.levelFeet();
     this.flexWings(grounded);
     this.tuck += ((f.flying && !hanging ? 1 : 0) - this.tuck) * (1 - Math.exp(-5 * dt));
+    // rolling, the ring closes to the way it was built: no looking about, no trailing tail
+    if (this.hoop && this.hoop.on > 1e-3) for (const b of this.bones) b.quaternion.slerp(this.q.identity(), this.hoop.on);
+    if (this.wave && grounded) this.runWave(this.wave, tick, crawling, this.beast.sheet.height);
     this.swingLimbs(dt);
     this.sec.settle();
     this.swayLoose(dt);
@@ -1981,6 +2023,35 @@ export class Puppet {
     this.group.updateMatrixWorld(true);
     const inv = this.inv.copy(this.inner.matrixWorld).invert(), bones = this.bones;
     lag.step(dt, (j, out) => out.setFromMatrixPosition(bones[j]!.matrixWorld), inv, this.beast.sheet.height * this.scale, this.looseClock);
+  }
+
+  /** A hoop rolls by just the ground it covers, about its own middle, and leans into a turn; slowing down or striking, it rolls on upright. */
+  private rollHoop(H: { turned: number; on: number; mid: number }, f: Fighter, dt: number, speed: number) {
+    const s = this.scale, full = Math.PI * 2, wide = this.beast.sheet.height * s / 2, ahead = f.vel.x * Math.cos(f.yaw) + f.vel.z * Math.sin(f.yaw), go = f.onGround && f.state === "free" && speed > 0.6 * wide;
+    H.on += ((go ? 1 : 0) - H.on) * (1 - Math.exp(-6 * dt));
+    if (go) H.turned += (ahead * dt) / wide;
+    else { const home = Math.round(H.turned / full) * full; H.turned += (home - H.turned) * (1 - Math.exp(-9 * dt)); }
+    H.turned %= full;
+    const at = this.pivot.position, r = this.pivot.rotation, mid = H.mid * s;
+    r.z = r.z * (1 - H.on) - H.turned;
+    r.x += Math.max(-0.35, Math.min(0.35, (f.vel.z * Math.cos(f.yaw) - f.vel.x * Math.sin(f.yaw)) * 0.05)) * H.on;
+    // the pivot is at the hips, low on the ring: carry it round the middle
+    at.copy(this.rest).multiplyScalar(s); at.x += Math.sin(-H.turned) * mid; at.y += mid - Math.cos(H.turned) * mid;
+  }
+  /** Run a wave down a legless body's bones from the head to the tail, by the ground it covers; at rest it squirms, slowly. */
+  private runWave(W: { yaw: number; hump: number; waves: number }, tick: number, going: number, tall: number) {
+    const axis = this.tmp, still = Math.sin(tick * 0.02) * 0.5;
+    this.spine.forEach(({ j, at }) => {
+      const ph = Math.PI * 2 * (this.crawlT - at * W.waves), slow = tick * 0.035 - at * 5;
+      // a neck held up off the ground sways less than the body on it, and the head end least, so it keeps its eyes ahead
+      const low = 1 - 0.45 * Math.min(1, Math.max(0, this.beast.rig.joints[j * 3 + 1]! / tall - 0.25) / 0.35), hold = low * Math.min(1, 0.35 + at);
+      const yaw = (Math.sin(ph) * going + (Math.sin(slow) * 0.22 + still * 0.05) * (1 - going)) * W.yaw * hold;
+      const hump = (Math.sin(ph) * going + Math.sin(slow) * 0.18 * (1 - going)) * W.hump * hold;
+      this.m.fromArray(this.ik.matrixWorld(j) as number[]);
+      this.qw.setFromRotationMatrix(this.m).invert();
+      const bone = this.bones[j]!.quaternion;
+      bone.multiply(this.q.setFromAxisAngle(axis.set(0, 1, 0).applyQuaternion(this.qw), yaw)).multiply(this.q.setFromAxisAngle(axis.set(0, 0, 1).applyQuaternion(this.qw), hump));
+    });
   }
 
   /** The limbs that hang trail the body, on top of what the IK did (like the wings' flex, so they never pull the

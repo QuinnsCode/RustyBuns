@@ -199,8 +199,8 @@ function frame(i: number) {
     l.needsUpdate = d.needsUpdate = true;
   }
   // the camera follows the body along the floor and stays level, so a bob or a leap shows as one
-  const hip = take.me.hips[k]!, tall = pair[0].tall;
-  aim.set(hip.x, clip.group === "At the ledge" ? -0.2 : clip.group === "In the air" ? tall * 1.1 : tall * 0.55, hip.z);
+  const hip = pair[0].group.position, tall = pair[0].tall;
+  aim.set(hip.x, clip.group === "At the ledge" ? -0.2 : clip.id === "fly" ? hip.y + tall * 0.5 : clip.group === "In the air" ? tall * 1.1 : tall * 0.55, hip.z);
   const c = Math.cos(orbit.pitch);
   camera.position.set(aim.x + Math.sin(orbit.yaw) * c * orbit.dist, aim.y + Math.sin(orbit.pitch) * orbit.dist, aim.z + Math.cos(orbit.yaw) * c * orbit.dist);
   camera.lookAt(aim);
