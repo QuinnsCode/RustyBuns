@@ -1,6 +1,7 @@
 // A game played before it is deployed, through the running apps (notes/FULL_CIRCLE.md, "Play before you ship"): a maker names a game
 // on eqosys, codeSplitter makes it from the starter, and it plays at once at /play/<id>. An AI's save with the pasted key shows in the
 // open game. A friend with no part in the studio is turned away, then let in by the maker's party link, and both land in one room.
+// The maker removes the friend: the page they have open loses the party, and neither the address nor the old link lets them in again.
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { chromePath, chromeStartMs } from "../../../scripts/chrome.ts";
 import { playRig } from "./play-rig.ts";
@@ -51,4 +52,16 @@ test.skipIf(noChrome)("named, made, played, changed by an AI and joined by a fri
   await host.game.run(`document.getElementById("start").click()`);
   for (const p of [host, guest]) await p.game.wait("in one room", `${state}?.party?.room && ${state}.phase === "play"`, 15_000, state);
   expect(await guest.game.run<string>(`${state}.party.room`)).toBe(await host.game.run<string>(`${state}.party.room`));
+
+  // She takes him out from her studio's list: his seat goes, and the address and the same link turn him away like a stranger.
+  const guests = async () => (await ada.tool("eq_studios", {})).studios[0].apps[0].guests;
+  const [bo] = await guests();
+  expect(bo.name).toBe("Bo");
+  await ada.tool("eq_listing_uninvite", { id: ada.id, guest: bo.id });
+  expect(await guests()).toEqual([]);
+  await host.game.wait("Bo gone", `${state}?.party?.names.length === 1`, 15_000, state);
+  for (const url of [ada.play, link]) {
+    const back = await player("bo@example.com", url);
+    expect(await back.tab.eval<string>("document.body.innerText")).toBe("You need a fresh link");
+  }
 }, 30_000);

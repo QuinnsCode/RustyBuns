@@ -6,7 +6,7 @@
 // QNTBR is the first studio, the super admin's (`house`): it holds every app in APPS that no other studio has claimed.
 import { oneOf, str } from "@rustybuns/util/guard";
 import { APPS, ourApp, playOf, type QApp } from "./apps.ts";
-import { listings, type Draft, type Listing, type State } from "./listings.ts";
+import { guestsOf, listings, type Draft, type Guest, type Listing, type State } from "./listings.ts";
 import { inboxOf, type Received } from "./reports.ts";
 import type { Env } from "./env.ts";
 import { lastDeploys, type Shipped } from "./deploys.ts";
@@ -34,6 +34,7 @@ export interface ShelfApp {
   id: string; name: string; play: string | null; make: string | null; ship: "live" | "not deployed"; shipped: Shipped | null;
   state?: State; note?: string; draft?: Draft; reports?: Received[];
   /** Where its studio plays it before it is listed, running from its codeSplitter repo (app/play.tsx). */ trying?: string;
+  /** The friends a party link let in to it (listings.ts letIn), shown to the studio's owners and admins. */ guests?: Guest[];
 }
 export interface StudioPerson { name: string; email: string; role: Role }
 /** An invite a studio is waiting on, as its owners and admins see it. */
@@ -46,11 +47,11 @@ export interface SsoShown { issuer: string; clientId: string; domain: string; ro
  * `pending` the invites waiting for a yes, shown to its owners and admins. */
 export interface Studio { id: string; name: string; kind: Kind; role: Role; members: number; space: string | null; people: StudioPerson[]; pending?: Pending[]; apps: ShelfApp[]; sso?: SsoShown }
 
-const shelfApp = async (conf: Env, id: string, repo: string | null, shipped: Shipped | null, theirs: Listing[]): Promise<ShelfApp> => {
+const shelfApp = async (conf: Env, id: string, repo: string | null, shipped: Shipped | null, theirs: Listing[], runs: boolean): Promise<ShelfApp> => {
   const l = theirs.find((x) => x.id === id), a: QApp | undefined = ourApp(id) ?? l;
   const live = l ? l.state === "listed" : !!(shipped || a?.origins.length);
   return { id, name: a?.name ?? id, play: a && l?.state !== "pulled" && l?.state !== "refused" ? playOf(a) : null, make: repo, ship: live ? "live" : "not deployed", shipped,
-    ...(l ? { state: l.state, ...(l.note ? { note: l.note } : {}), draft: draftOf(l), reports: await inboxOf(conf, id), ...(l.play && (l.state === "draft" || l.state === "in review") ? { trying: `/play/${id}` } : {}) } : {}) };
+    ...(l ? { state: l.state, ...(l.note ? { note: l.note } : {}), draft: draftOf(l), reports: await inboxOf(conf, id), ...(l.play && (l.state === "draft" || l.state === "in review") ? { trying: `/play/${id}` } : {}), ...(runs ? { guests: await guestsOf(conf, id) } : {}) } : {}) };
 };
 
 /** A listing as the fields it was saved with. */
@@ -86,7 +87,7 @@ export async function studiosOf(conf: Env, userId: string): Promise<Studio[]> {
   return Promise.all(mine.map(async (s) => ({ ...s, ...ssoShown(s),
     people: people.filter((p) => p.studio_id === s.id).map(({ name, email, role }) => ({ name, email, role })),
     pending: s.role === "owner" || s.role === "admin" ? pending.filter((p) => p.studio_id === s.id).map(({ email, role }) => ({ email, role })) : [],
-    apps: await Promise.all(apps.filter((a) => a.studio_id === s.id).map((a) => shelfApp(conf, a.app, a.repo, shipped.get(a.app) ?? null, theirs))) })));
+    apps: await Promise.all(apps.filter((a) => a.studio_id === s.id).map((a) => shelfApp(conf, a.app, a.repo, shipped.get(a.app) ?? null, theirs, s.role === "owner" || s.role === "admin"))) })));
 }
 
 export type Made = { ok: true; id: string } | { ok: false; status: number; error: string };

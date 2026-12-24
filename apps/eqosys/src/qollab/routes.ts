@@ -14,7 +14,7 @@ import { events, isEvents } from "./events.ts";
 import { get as getSave, MAX_BODY, put as putSave, slotOf } from "./saves.ts";
 import type { SpaceRow } from "@rustybuns/util/eqosys";
 import { RoomMintGate } from "@rustybuns/util/limits";
-import { check, nul, obj, opt, str } from "@rustybuns/util/guard";
+import { check, nul, num, obj, opt, str } from "@rustybuns/util/guard";
 
 const mints = new RoomMintGate(12, 60_000);
 
@@ -27,12 +27,13 @@ const tryCode = (req: Request, who: string, code: string) => {
   const ip = req.headers.get("cf-connecting-ip"), now = Date.now();
   return tries.allow(`who:${who}`, code, now) && (!ip || tries.allow(`ip:${ip}`, code, now));
 };
-/** The host of a live party of `app`, to someone whose link carries its key: null when it doesn't, or they tried too many codes just now. */
-export async function partyHost(req: Request, conf: Env, app: string, who: string): Promise<string | null> {
+/** The host of a live party of `app` and when its link was made (`at`), to someone whose link carries its key: null when it doesn't, or they tried too many codes just now. */
+export async function partyHost(req: Request, conf: Env, app: string, who: string): Promise<{ host: string; at: number } | null> {
   const q = new URL(req.url).searchParams, code = codeOf(q.get("party") ?? ""), invite = q.get("invite")?.match(/^[\w-]{1,64}$/)?.[0];
   if (!conf.PARTY || !code || !invite || !tryCode(req, who, code)) return null;
   const res = await partyOf(conf.PARTY, code).fetch(new Request(`https://party/link?${new URLSearchParams({ app, invite, id: who })}`));
-  return check(obj({ host: nul(str(200)) }), await res.json().catch(() => null))?.host ?? null;
+  const link = check(obj({ host: nul(str(200)), at: opt(num(0, 1e14)) }), await res.json().catch(() => null));
+  return link?.host ? { host: link.host, at: link.at ?? 0 } : null;
 }
 /** Whether a token for `app` opens a space of `studio` (null: a person's own): ours and eqosys's pages open any, a studio's game only its studio's. */
 const ours = (app: QApp, studio: string | null | undefined) => !isListing(app) || studio === app.studio.id;

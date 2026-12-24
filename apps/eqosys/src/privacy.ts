@@ -98,8 +98,8 @@ export const HOLDERS: Holder<Subject>[] = [
     export: ({ conf, me }) => rows(conf, "SELECT s.id, s.name, s.kind, m.role, m.at FROM studio_members m JOIN studios s ON s.id = m.studio_id WHERE m.user_id = ?", me.id),
   },
   {
-    id: "trying", what: "The unfinished games a friend let you into, and when", why: "So you can keep playing a game that isn't in the Library yet", basis: "contract", keep: UNTIL,
-    export: ({ conf, me }) => rows(conf, "SELECT app, at FROM listing_guests WHERE user_id = ?", me.id),
+    id: "trying", what: "The unfinished games a friend let you into, when, and when their studio took you out", why: "So you can keep playing a game that isn't in the Library yet, and its studio can see your name and take you out", basis: "contract", keep: UNTIL,
+    export: ({ conf, me }) => rows(conf, "SELECT app, at, removed FROM listing_guests WHERE user_id = ?", me.id),
   },
   {
     id: "hosting", what: "The games you asked us to host, with how many players, where they play and your note", why: "So we can write back to you about hosting them",

@@ -6,7 +6,7 @@
 // players' reports (reports.ts) sit under it, for everyone in the studio. A new game starts from the form under the shelf; New game
 // (and the Make door of a game with no repo) makes its code in codeSplitter from the starter game (apps/starter-game, #4053).
 import { KINDS, ROLES, type Invite, type Role, type Studio as Shelf } from "../studios.ts";
-import type { Draft, State } from "../listings.ts";
+import { GUESTS_MAX, type Draft, type Guest, type State } from "../listings.ts";
 import { CODESPLITTER, GENRES, starterUrl } from "../apps.ts";
 import { btn } from "./Glass.tsx";
 import { proofOf, SSO_CALLBACK } from "../sso.ts";
@@ -26,7 +26,7 @@ export const STUDIO_CSS = `
 .home .people>span{display:inline-flex;align-items:baseline;gap:.4rem;max-width:100%;padding:.3rem .65rem;border-radius:12px;border:1px solid var(--rim)}
 .home .people>span.asked{border-style:dashed}
 .home .people b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.home .people span span{font-size:.72rem;color:var(--mut)}
-.home .shelf{display:grid;gap:.35rem}
+.home .shelf{display:grid;gap:.35rem}.home .shelf .people{flex:1 1 100%;align-items:center;margin:0}.home .shelf .people>small{color:var(--mut)}
 .home .shelf>div{display:flex;flex-wrap:wrap;align-items:center;align-content:flex-start;gap:.4rem .6rem;padding:.5rem 0;border-top:1px solid var(--rim)}
 .home .shelf>div>b{flex:1 1 10rem;min-width:0;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .home .doors{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem}
@@ -196,6 +196,18 @@ function GameForm({ studio, draft, state }: { studio: string; draft?: Draft; sta
   );
 }
 
+/** The friends a party link let into a game that isn't listed yet, each with Remove, for those who run the studio. */
+function Guests({ a, guests }: { a: Shelf["apps"][number]; guests: Guest[] }) {
+  return (
+    <div className="people" aria-label={`Friends let in to ${a.name}`}>
+      <small>Friends let in: {guests.length} of {GUESTS_MAX}</small>
+      {guests.map((g) => <span key={g.id} title={`Let in ${shippedAt(g.at)}`}><b>{g.name || "someone"}</b>
+        <form method="post" action="/do/listing-uninvite"><input type="hidden" name="id" value={a.id} /><input type="hidden" name="guest" value={g.id} />
+          <button type="submit" title={`Remove ${g.name || "someone"}`} aria-label={`Remove ${g.name || "someone"} from ${a.name}`}><UserMinus /></button></form></span>)}
+    </div>
+  );
+}
+
 /** A studio's game's newest reports from its players, by the same opaque id GitHub issues use. */
 function Inbox({ reports }: { reports: NonNullable<Shelf["apps"][number]["reports"]> }) {
   return (
@@ -290,6 +302,7 @@ export function Studios({ studios, invites = [], unlocks, origin = "", hosting, 
               <div key={a.id}><b>{a.name}</b>{a.state && <span className={a.state === "listed" ? "pill on" : "pill"} title={a.note ?? STATE_TIP[a.state]}>{a.state}</span>}<Doors a={a} unlocks={unlocks} cs={cs} />
                 {a.note && a.state === "refused" && <span className="note">{a.note}</span>}
                 <NextStep studio={s.id} a={a} runs={runs(s)} />
+                {a.guests && a.guests.length > 0 && a.state !== "pulled" && <Guests a={a} guests={a.guests} />}
                 {a.draft && runs(s) && a.state !== "pulled" && <details><summary>Change it</summary><GameForm studio={s.id} draft={a.draft} state={a.state} /></details>}
                 {a.reports && a.reports.length > 0 && <Inbox reports={a.reports} />}
                 {a.state && a.state !== "pulled" && <>
