@@ -51,7 +51,8 @@ rides in URLs, `aud` and labels, so it has no `/`.) The names a token's `aud` al
   can't be sent.
   `eq_listing_play` says which public codeSplitter repo the draft plays from, before any deploy: its studio opens it at
   `/play/<id>`. A friend who opens a studio member's party link there is let in to the draft and stays in, at most 20 a
-  game (`letIn`, `listing_guests`). Everyone else gets the same "fresh link" page whether or not the game exists.
+  game (`letIn`, `listing_guests`), until the studio's owner or admin removes them on the Studio tab or with `eq_listing_uninvite`
+  (`removeGuest`): their place is free, and only a party link made after that lets them in again. Everyone else gets the same "fresh link" page whether or not the game exists.
 - **In review.** Sent from the Studio page's Ship door. eqosys checks what a machine can (`src/checks.ts`) and keeps
   the answers on the listing, in `eq_listing_review`'s queue (`verdict: "check"` runs them again): each origin
   answers over https; the page is HTML and every script and stylesheet it names answers; someone in the studio has
@@ -92,7 +93,7 @@ that #4053 puts in every new game. A game made without the template can still be
 ## What is built
 
 [#4075](https://github.com/QuinnsCode/RustyBuns/issues/4075) built the listings (`src/listings.ts`, migration `20261109000000_listings.sql`),
-the four tools (`eq_listing_save`, `eq_listing_send`, `eq_listing_review`, `eq_listing_pull`), the shelf and tile, and one
+the tools (`eq_listing_save`, `eq_listing_send`, `eq_listing_review`, `eq_listing_uninvite`, `eq_listing_pull`), the shelf and tile, and one
 journey (`test/library.test.ts`). [#4091](https://github.com/QuinnsCode/RustyBuns/issues/4091) added the Studio tab's form by the
 Ship door (`/do/listing-save`, `-send`, `-pull`, for owners and admins), the studio's reports inbox (a report from its game is
 kept in the `reports` row with its kind, title and body, migration `20261111000000_studio_reports.sql`, and shown under the game

@@ -135,7 +135,7 @@ export class Party {
       await this.ctx.storage.put("open", url.searchParams.get("open") === "1");
       await this.ctx.storage.put("rules", defaultRules(url.searchParams.get("open") === "1"));
       await this.ctx.storage.put("blocked", []);
-      await this.ctx.storage.put("invite", mintKey());
+      await this.newKey();
       await this.ctx.storage.put("admitted", []);
       await this.ctx.storage.put("startedWith", []);
       await this.ctx.storage.put("started", false);
@@ -147,11 +147,11 @@ export class Party {
     }
     if (url.pathname === "/erase") return this.erase(url.searchParams.get("id") ?? "");
     if (url.pathname === "/peek") return json(await this.peek(url.searchParams.get("id") ?? "", now));
-    // Who holds this party, to a link that carries its key (play.tsx lets a draft's friend in by it); null for a wrong key or somebody blocked.
+    // Who holds this party and when its link was made, to a link that carries its key (play.tsx lets a draft's friend in by it); null for a wrong key or somebody blocked.
     if (url.pathname === "/link") {
       const s = this.ctx.storage, live = (await s.get<number>("expires") ?? 0) > now, blocked = (await s.get<Member[]>("blocked") ?? []).some((m) => m.id === url.searchParams.get("id"));
       const holds = live && !blocked && url.searchParams.get("app") === await s.get<string>("app") && url.searchParams.get("invite") === await s.get<string>("invite");
-      return json({ host: holds ? await s.get<string>("host") ?? null : null });
+      return json({ host: holds ? await s.get<string>("host") ?? null : null, at: await s.get<number>("keyed") ?? await s.get<number>("made") ?? 0 });
     }
     // Signed out (members.ts closeMany): these people's sockets here (one `id` each) close if their cut tokens were this party's app's. They stay members and may come back.
     if (url.pathname === "/out") {
@@ -282,8 +282,14 @@ export class Party {
   private async inviteKey(): Promise<string> {
     const key = await this.ctx.storage.get<string>("invite");
     if (key) return key;
+    return this.newKey();
+  }
+
+  /** A new key, and when it was made: a friend a studio took out of its draft needs a link newer than that (listings.ts letIn). */
+  private async newKey(): Promise<string> {
     const fresh = mintKey();
     await this.ctx.storage.put("invite", fresh);
+    await this.ctx.storage.put("keyed", Date.now());
     return fresh;
   }
 
@@ -338,12 +344,12 @@ export class Party {
     if (me.id !== host) return this.sockets.send(ws, { t: "refused", why: "only the host can do that" });
     const tell = async () => { for (const sock of this.sockets.open()) { const m = this.sockets.who(sock); if (m) this.sockets.send(sock, await this.rulesFor(m.id)); } };
     // A new link: the key every link out there carries stops working.
-    if (msg.t === "relink") { await this.ctx.storage.put("invite", mintKey()); return tell(); }
+    if (msg.t === "relink") { await this.newKey(); return tell(); }
     if (msg.t === "rules") {
       if (!msg.rules) return;
       // Inviting turns the host's: links others handed out stop working.
       const before = await this.rules();
-      if (msg.rules.invite === "host" && before.invite !== "host") await this.ctx.storage.put("invite", mintKey());
+      if (msg.rules.invite === "host" && before.invite !== "host") await this.newKey();
       await this.ctx.storage.put("rules", msg.rules);
       // The lifetime counts from when the party was made; shortened past its age, the party ends now.
       const made = await this.ctx.storage.get<number>("made") ?? (await this.ctx.storage.get<number>("expires") ?? 0) - PARTY_LIFE;
@@ -375,7 +381,7 @@ export class Party {
       await this.ctx.storage.put("hostName", them.name);
       // The old host may not invite any more: their links stop working too. Nor talk, when only the host does.
       const rules = await this.rules();
-      if (rules.invite === "host") await this.ctx.storage.put("invite", mintKey());
+      if (rules.invite === "host") await this.newKey();
       if (rules.chat === "host") await this.endVoice();
       await this.blockedOutOfVoice();
       await this.announce(app);
