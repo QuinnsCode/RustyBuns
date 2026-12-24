@@ -7,7 +7,7 @@
   "assets": { "set.war": "war.origin" },
   "takes": [
     { "shot": "dolly", "seconds": 3, "from": [ 118, -34, 52 ], "to": [ 137, -30, 44 ], "look": { "on": "ours", "offset": [ 20, -10, 0 ] }, "lens": 44 },
-    { "shot": "track", "seconds": 3.5, "subject": "wing", "offset": [ -58, 14, 30 ], "lag": 0.1, "lens": 50 },
+    { "shot": "track", "seconds": 3.5, "subject": "wing", "offset": [ -126, 40, 74 ], "lag": 0.1, "lens": 50 },
     { "shot": "dolly", "seconds": 3.5, "from": { "on": "carrier", "offset": [ -150, 26, -74 ] }, "to": { "on": "carrier", "offset": [ -128, 20, -60 ] }, "look": { "on": "carrier", "offset": [ -10, 0, -6 ] }, "lens": 44 },
     { "shot": "dolly", "seconds": 4, "from": [ 330, 130, 420 ], "to": [ 330, 110, 380 ], "look": [ 330, 10, 30 ], "lens": 46 }
   ],

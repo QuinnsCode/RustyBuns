@@ -4,6 +4,7 @@ import { breath } from "./breath.ts";
 import { everything } from "./everything.ts";
 import { flag } from "./flag.ts";
 import * as chase from "./chase.ts";
+import { drill, scramble } from "./launches.ts";
 import { corner, morrow } from "./morrow.ts";
 
 /** The set piece on now, by its id: one at a time (src/cinema/setpiece.ts makes them mid-battle). */
@@ -18,6 +19,8 @@ export const FILMS: { readonly [scene: string]: Staging } = {
   "last-breath-3": flag,
   "last-breath-4": everything,
   "last-breath-5": breath,
+  "launch-duskwing": drill,
+  "launch-liberation": scramble,
   "sovereign-arrives": chase.arrival,
   "lines-meet": chase.linesMeet,
   "their-wave": chase.theirWave,
