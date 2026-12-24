@@ -8,9 +8,9 @@ const MATERIAL = new THREE.ShaderMaterial({
   transparent: true, depthWrite: false,
   uniforms: { scale: { value: 600 } },
   vertexShader: `attribute float aSize; attribute float aAlpha; varying float vAlpha; uniform float scale;
-    void main() { vAlpha = aAlpha; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = aSize * scale / -mv.z; gl_Position = projectionMatrix * mv; }`,
+    void main() { vAlpha = aAlpha; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = aSize * 1.7 * scale / -mv.z; /* wide and soft-edged, so a trail runs together */ gl_Position = projectionMatrix * mv; }`,
   fragmentShader: `varying float vAlpha;
-    void main() { float d = length(gl_PointCoord - 0.5) * 2.0; if (d > 1.0) discard; gl_FragColor = vec4(vec3(0.93, 0.96, 1.0), vAlpha * (1.0 - d * d)); }`,
+    void main() { float d = length(gl_PointCoord - 0.5) * 2.0; if (d > 1.0) discard; gl_FragColor = vec4(vec3(0.93, 0.96, 1.0), vAlpha * (1.0 - d) * (1.0 - d)); }`,
 });
 
 /** A pool of puffs: each has a position, a velocity, an age and a size that grows as it fades. */

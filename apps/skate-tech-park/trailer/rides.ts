@@ -27,8 +27,8 @@ export const RIDES: Record<string, Ride> = {
   hook: { park: "haleakala", weather: "dusk", at: { x: 232.99, z: -692.65, yaw: 1.5708, speed: 25.94 }, face: 2.012, marks: { ...MARKS, low: [1.2, 0.1, 4],side2: [-1.6, 0, 4] }, moves: [
     { seconds: 0.7167, push: 1, jets: true }, { seconds: 0.4, ollie: true }, { seconds: 0.65 }, { seconds: 1.2833, ollie: true, trick: "laser flip" }, { seconds: 0.4667, push: 1 }, { seconds: 1.1, ollie: true, trick: "double kickflip" }, { seconds: 1.2, push: 0.6 },
   ] },
-  // past a two-person tent pitched in the pines, 3.5 m off the board's line: the board is six of it long
-  tent: { park: "half-dome", weather: "noon", at: { x: 885.37, z: -432.1, yaw: -2.7388, speed: 11 }, face: -3.339, stay: 1.9, marks: { ...MARKS, side: [2.5, 0.1, 4.3], side2: [2, 0, 3.7], look: [2.6, 1.2, -14] }, moves: [
+  // behind a tent pitched on the meadow: it is nearer the camera than the board, and the board is still far bigger
+  tent: { park: "yosemite-falls", weather: "noon", at: { x: 294.11, z: 214.45, yaw: -3.6699, speed: 15 }, face: -4.97, stay: 1.75, marks: { ...MARKS, side: [1.3, 0.5, 8.4], side2: [1.1, 0.45, 7.6], look: [1.2, 1.9, -10] }, moves: [
     { seconds: 1.1, push: 0.3 }, { seconds: 1.1, ollie: true, trick: "tre flip" }, { seconds: 1.5, push: 0.3 },
   ] },
   arch: { park: "arches", weather: "golden", at: { x: 5.73, z: -832.23, yaw: 2.3562, speed: 14.8 }, face: 1.51, marks: MARKS, moves: [

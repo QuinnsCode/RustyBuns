@@ -31,7 +31,9 @@ function water() {
       vec3 running = mix(vec3(0.07, 0.2, 0.25), vec3(0.85, 0.94, 0.96), foam * 0.8);
       diffuseColor.rgb = mix(running, falling, drop);
       float body = mix(0.9, 0.62 + 0.38 * smoothstep(0.2, 0.55, strands), drop);
-      diffuseColor.a = body * (1.0 - smoothstep(0.5, 0.95, off + (rag + strands - 1.0) * 0.45)) * vEnd;`);
+      float wet = 1.0 - smoothstep(0.4, 0.68, off + (rag + strands - 1.0) * 0.35), bank = 1.0 - smoothstep(0.68, 0.98, off + (rag - 0.5) * 0.3);
+      diffuseColor.rgb = mix(vec3(0.13, 0.12, 0.09), diffuseColor.rgb, wet); // dark wet ground either side: a bed for it to run in
+      diffuseColor.a = max(body * wet, bank * 0.8) * vEnd;`);
   };
   return m;
 }
@@ -79,7 +81,7 @@ export function waterfall(height: (x: number, z: number) => number, l: Falls): T
   for (let i = 0; i <= ALONG; i++) {
     const t = i / ALONG, sway = Math.sin(t * 9) * l.width * 0.07 * t, x = l.from.x + dx * t + px * sway, z = l.from.z + dz * t + pz * sway, y = height(x, z);
     const fall = Math.max(0, (height(x - dx / len * 4, z - dz / len * 4) - height(x + dx / len * 4, z + dz / len * 4)) / 8), drop = THREE.MathUtils.smoothstep(fall, 0.45, 1.3);
-    const half = l.width * (0.2 + 0.18 * t); // a thread at the lip that spreads as it comes down
+    const half = l.width * (0.24 + 0.22 * t); // a thread at the lip that spreads as it comes down
     secs += step * Math.hypot(1, fall) / (5 + 13 * drop); // it runs at a walk and drops fast
     mid.push({ x, z, y, drop, half });
     for (let j = 0; j <= ACROSS; j++) {
