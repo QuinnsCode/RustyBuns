@@ -1,5 +1,5 @@
 // Two friends in one region and one titan (#8234): called up on both pages at once, as the shared event does, the Blue Ox
-// rises in one place, plays no film (that is for a walk alone), and stays one ox through a hunt while they run apart.
+// rises in one place, plays no film (that is for a walk alone), and stays one ox in the hunt while they run apart.
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { chromePath, waitFor } from "../../../scripts/chrome.ts";
 import { noise, together, until, type Page } from "./together-kit.ts";
@@ -18,7 +18,7 @@ function apart(a: readonly Seen[], b: readonly Seen[]): { t: number; phase: stri
   });
 }
 
-test.skipIf(!chromePath())("two friends see one titan: it rises in one place, with no film, and stays together through the hunt", () => together(async ({ open }) => {
+test.skipIf(!chromePath())("two friends see one titan: it rises in one place, with no film, and stays together in the hunt", () => together(async ({ open }) => {
   const a = await open("hodag"), b = await open("squonk");
   // Region 3 opens once 1 is won; travel lands both by its arena, which the room believes.
   const go = "mythicMasters.world.peace(true); mythicMasters.journey.clearTo(1, 0); mythicMasters.world.beat(1); mythicMasters.director.skip(); mythicMasters.book.close(); mythicMasters.world.travel(3)";
@@ -27,13 +27,16 @@ test.skipIf(!chromePath())("two friends see one titan: it rises in one place, wi
   for (const p of [a, b]) await until(() => here(p), (s) => s.online === 1 && s.region === 3 && s.quiet, 60_000);
   // 20 m apart, then both are called at once.
   await b.eval("(() => { const s = mythicMasters.world.state(); mythicMasters.world.teleport(s.x + 14, s.z + 14); })()");
-  await Bun.sleep(1000);
+  const at = await b.eval<{ x: number; z: number }>("(({ x, z }) => ({ x, z }))(mythicMasters.world.state())");
+  await until(() => a.eval<number>(`(() => { const f = mythicMasters.world.online().friends[0]; return f ? Math.hypot(f.x - ${at.x}, f.z - ${at.z}) : 1e9; })()`), (m) => m < 1);
   for (const p of [a, b]) await p.eval(WATCH);
   expect(await Promise.all([a, b].map((p) => p.eval<boolean>(`mythicMasters.titans.summon("blue-ox")`)))).toEqual([true, true]);
-  // From the rise on they run opposite ways, across its path.
-  const run = (side: number) => `(() => { window.__run = setInterval(() => { const h = mythicMasters.titans.state().hunt, w = mythicMasters.world.state(); if (h && h.phase !== "omen") mythicMasters.world.face(w.x - Math.sin(h.yaw) * ${50 * side}, w.z + Math.cos(h.yaw) * ${50 * side}); }, 100); mythicMasters.hold(["forward", "dash"]); })()`;
+  // From the rise on they run opposite ways, west and east, across its path: it comes from the north. That keeps both clear of
+  // the city gate 100 m north, as a page inside a city stops its hunt.
+  const run = (side: number) => `(() => { window.__run = setInterval(() => { const h = mythicMasters.titans.state().hunt, w = mythicMasters.world.state(); if (h && h.phase !== "omen") mythicMasters.world.face(w.x - ${50 * side}, w.z); }, 100); mythicMasters.hold(["forward", "dash"]); })()`;
   await Promise.all([a.eval(run(1)), b.eval(run(-1))]);
-  for (const p of [a, b]) await waitFor(p, "the hunt lived through", "(mythicMasters.titans.state().hunt?.t ?? 0) > 85", 150_000, "mythicMasters.titans.state()");
+  // The omens are 15 s and the rise 9, so this is 20 s of hunt, a hundred looks: apart, they are apart from the first one.
+  for (const p of [a, b]) await waitFor(p, "20 s of the hunt", "(mythicMasters.titans.state().hunt?.t ?? 0) > 44", 90_000, "mythicMasters.titans.state()");
   const [sa, sb] = await Promise.all([a, b].map((p) => p.eval<Seen[]>("(clearInterval(window.__run), clearInterval(window.__watch), mythicMasters.hold(null), window.__seen)")));
   if (!sa || !sb) throw new Error("nothing was seen");
   const far = apart(sa, sb), gaps = (ph: string) => far.filter((f) => f.phase === ph).map((f) => f.m).sort((p, q) => p - q), hunt = gaps("hunt");
