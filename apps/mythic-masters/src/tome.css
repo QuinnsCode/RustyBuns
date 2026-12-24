@@ -1343,14 +1343,15 @@ body > .gc-dialog .gc-card button.gc-close:hover, .journal #closeJournal:hover, 
 .booktalk.first-open .recto .demand { font-size: clamp(22px, 2.4vw, 30px); max-width: 26ch; margin: 6px auto 4px; text-align: center; }
 .booktalk.first-open .menu.replies { margin-top: 10px; }
 .booktalk.first-open .wait { font-style: italic; color: var(--ink-faded); }
-.booktalk.first-open .tome > .cover { position: absolute; z-index: 3; pointer-events: none; inset: -16px -12px -20px; border-radius: 9px 12px 12px 9px; transform-origin: 0 50%; backface-visibility: hidden;
-  background: radial-gradient(ellipse at 50% 45%, rgba(255, 210, 150, 0.12), transparent 40%), radial-gradient(ellipse at 50% 40%, transparent 55%, rgba(10, 5, 2, 0.6)), url("/paper/bark.png") 0 0 / 192px 192px repeat, #5a3a22;
-  box-shadow: inset 0 0 0 10px rgba(30, 16, 6, 0.4), 0 22px 44px rgba(0, 0, 0, 0.65); animation: cover-open 1.5s 0.55s cubic-bezier(0.55, 0, 0.3, 1) both; }
-.booktalk.first-open .tome:not(.again) { animation: book-lands 0.7s cubic-bezier(0.2, 0.8, 0.3, 1) both; }
-.booktalk.first-open .tome.again > .cover { display: none; }
-@keyframes book-lands { from { transform: translateY(18vh) scale(0.82) rotateX(24deg); opacity: 0; } }
-@keyframes cover-open { to { transform: rotateY(-180deg); } }
-@media (prefers-reduced-motion: reduce) { .booktalk.first-open .tome, .booktalk.first-open .tome > .cover { animation: none; } .booktalk.first-open .tome > .cover { display: none; } }
+.booktalk.first-open .title > :is(.tome:not(.again), .book-cover) { animation: book-lands 0.7s cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+@keyframes book-lands { from { translate: 0 18vh; scale: 0.82; rotate: x 24deg; opacity: 0; } } /* not `transform`: the opening book's slide has that */
+@media (prefers-reduced-motion: reduce) { .booktalk.first-open .title > .tome { animation: none; } }
+/* the cover in flight (page.ts turnCover): cedar boards the size of the right half, a frame tooled in, hinged on the spine */
+.book-cover { position: fixed; z-index: 30; pointer-events: none; }
+.book-cover > .cover { position: absolute; z-index: 1; inset: -16px -20px -20px 0; border-radius: 4px 12px 12px 4px;
+  background: linear-gradient(90deg, rgba(10, 5, 2, 0.7), transparent 26px), radial-gradient(ellipse at 50% 45%, rgba(255, 210, 150, 0.12), transparent 40%), radial-gradient(ellipse at 50% 40%, transparent 55%, rgba(10, 5, 2, 0.6)), url("/paper/bark.png") 0 0 / 192px 192px repeat, #5a3a22;
+  box-shadow: inset 0 0 0 10px rgba(30, 16, 6, 0.4), 0 22px 44px rgba(0, 0, 0, 0.65); }
+.book-cover > .cover::after { content: ""; position: absolute; inset: 34px 34px 34px 48px; border: 2px solid rgba(201, 154, 69, 0.7); border-radius: 6px; box-shadow: 0 0 0 5px rgba(30, 16, 6, 0.35), inset 0 0 0 1px rgba(30, 16, 6, 0.6); }
 /* the Book is one size on screen, whatever is open in it: the title, the journal, a result note and Settings are all
  * the same spread, --book-w by --book-h inside the same boards. A chapter longer than the spread scrolls within its
  * leaves, the book stays put; a result note too long for it is the one thing that may grow the spread. */
