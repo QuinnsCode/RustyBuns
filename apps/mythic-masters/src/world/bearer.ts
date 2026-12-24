@@ -1,8 +1,8 @@
 // You in the open world (#3774): a shadowy figure carrying the Book, the same for every player, with your line-up of
-// cryptids walking behind. What tells friends apart is the ground under them: a disc of standing waves round each
+// cryptids walking behind. What tells friends apart is the ground under them: a pool of poured tiers round each
 // figure's feet, like sand on a bowed plate, in the colour its player picked (world/hues.ts: one of 64, no two alike in
 // a room), with a figure of its own for each colour. The disc is draped on the ground every step and its crests rise
-// off it, so it reads as the Book humming through the earth.
+// off it. Walking alone, yours is blood.
 //
 // Behind each figure runs a trail of prints in the same colour (#3786): one every stride, fading over two minutes, so
 // you can see from a distance where a friend went and follow them to a lair. A long jump (fast travel, landing beside
@@ -34,58 +34,76 @@ const JUMP = 25;
 export const NO_ID = "you";
 
 /** (The renderer keeps a logarithmic depth buffer, main.ts: a shader of our own writes its depth that way too, or the
- * ground hides it.) The waves (after the spell plates of the druid game): `sym` plane waves at evenly turned angles, summed, still where they
- * cancel (the nodal lines sand gathers on); a ripple running out from the middle; the rim clamped like a drumhead. `p` is
- * the disc's own coordinate, -1..1. Both shaders run it, the vertex one to lift the crests, the fragment one to draw. */
-const WAVES = /* glsl */ `
-uniform float uTime; uniform float uSym; uniform float uK; uniform float uSwirl; uniform float uRings; uniform float uFlow;
-vec3 waves(vec2 p) {
-  float r = length(p), twist = r * uSwirl + uTime * 0.05, phi = uTime * 0.35 * sign(uFlow), s = 0.0;
-  for (int i = 0; i < 8; i++) {
-    if (float(i) >= uSym) break;
-    float a = twist + 6.2831853 * float(i) / uSym;
-    s += cos((p.x * cos(a) + p.y * sin(a)) * uK * 3.14159 + phi);
+ * ground hides it.) What you stand in: a fountain of poured tiers, pressed flat. Each tier wells up from the middle, rolls
+ * over in a thick lip and runs down onto the next in fingers; `uSym` is how many fingers, `uSwirl` how far they lean and
+ * `uFlow` how fast it runs, so two friends' pools differ in shape as well as colour. `p` is the disc's own coordinate,
+ * -1..1. `pour` is (height 0..1, how far inside the outermost edge, the shade a lip throws on the tier below). */
+const POUR = /* glsl */ `
+uniform float uTime; uniform float uSym; uniform float uSwirl; uniform float uFlow;
+float lip(int k, float a, float r) {
+  float f = float(k), t = uTime * 0.25 * uFlow, b = a + r * uSwirl * 0.3 + f * 0.9, n = uSym + f * 2.0;
+  // round fingers, each running a little ahead of or behind its neighbours
+  float run = smoothstep(-0.9, 1.0, sin(b * n + 0.5 * sin(b * 2.0 + t))) * (0.6 + 0.4 * sin(b * 3.0 + t * 1.4 + f * 2.1));
+  return 0.2 + f * 0.165 + 0.012 * sin(b * 2.0 - t) + (0.03 + 0.022 * f) * run;
+}
+vec3 pour(vec2 p) {
+  float r = length(p), a = r < 1e-3 ? 0.0 : atan(p.y, p.x), h = 0.0, shade = 0.0, inside = 0.0;
+  for (int k = 0; k < 4; k++) {
+    float d = lip(k, a, r) - r; // inside this tier when positive
+    float roll = clamp(d / 0.11, 0.0, 1.0);
+    h += 0.25 * sqrt(1.0 - (1.0 - roll) * (1.0 - roll)); // a round, thick edge
+    shade = max(shade, smoothstep(-0.06, 0.0, d) * (1.0 - step(0.0, d)));
+    inside = d;
   }
-  s /= uSym;
-  float ripple = cos(r * uRings * 6.2831853 - uTime * uFlow * 2.0);
-  float env = 1.0 - smoothstep(0.72, 1.0, r), breathe = 0.7 + 0.3 * cos(uTime * 1.7);
-  return vec3(s, ripple, (s * breathe * 0.7 + ripple * 0.3) * env);
+  // the sheet runs outward in soft ribs, all the way down
+  h += 0.022 * sin(r * 46.0 - uTime * 2.6 * uFlow + sin(a * uSym) * 1.4) * smoothstep(0.02, 0.12, inside);
+  return vec3(h, inside, shade);
 }`;
 
 /** Seconds, shared by every disc, so a party's grounds hum in step. */
 const TIME = { value: 0 };
+/** How much light falls on it, 0 to 1: the view sets it by the hour, since the pool is lit by its own shader. */
+export const POOL_LIGHT = { value: 1 };
+/** What the Book's own bearer stands in when nobody else is there to tell them apart from: blood. */
+const BLOOD = -1, BLOOD_HEX = 0x8a0a10;
+const hexOf = (i: number) => (i === BLOOD ? BLOOD_HEX : PALETTE[i]!);
 const hums = new Map<number, THREE.ShaderMaterial>();
 /** Colour `i`'s disc material, made once and shared by every disc that wears it. */
 function humMat(i: number) {
   let m = hums.get(i);
   if (!m) {
-    const h = hum(i);
+    const h = i === BLOOD ? { sym: 7, swirl: 0.6, flow: 1 } : hum(i);
     m = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
-      uniforms: { uTime: TIME, uColour: { value: new THREE.Color(PALETTE[i]!) }, uSym: { value: h.sym }, uK: { value: h.k }, uSwirl: { value: h.swirl }, uRings: { value: h.rings }, uFlow: { value: h.flow } },
-      vertexShader: WAVES + /* glsl */ `
+      uniforms: { uTime: TIME, uLight: POOL_LIGHT, uColour: { value: new THREE.Color(hexOf(i)) }, uSym: { value: h.sym }, uSwirl: { value: h.swirl }, uFlow: { value: Math.abs(h.flow) } },
+      vertexShader: POUR + /* glsl */ `
 #include <common>
 #include <logdepthbuf_pars_vertex>
-varying vec2 vP; varying vec3 vW;
+varying vec2 vP; varying vec3 vAt;
 void main() {
-  vP = uv * 2.0 - 1.0; vW = waves(vP);
-  vec3 at = position; at.y += max(vW.z, 0.0) * 0.16; // the crests stand up off the ground, the troughs lie on it
+  vP = uv * 2.0 - 1.0;
+  vec3 at = position; at.y += pour(vP).x * 0.07; // pressed nearly flat: it stands a few fingers deep in the middle
+  vAt = (modelMatrix * vec4(at, 1.0)).xyz;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(at, 1.0);
   #include <logdepthbuf_vertex>
 }`,
-      fragmentShader: WAVES + /* glsl */ `
+      fragmentShader: POUR + /* glsl */ `
 #include <common>
 #include <logdepthbuf_pars_fragment>
-uniform vec3 uColour; varying vec2 vP; varying vec3 vW;
+uniform vec3 uColour; uniform float uLight; varying vec2 vP; varying vec3 vAt;
 void main() {
   #include <logdepthbuf_fragment>
-  float r = length(vP);
-  if (r > 1.0) discard;
-  vec3 w = waves(vP); // per pixel, so the nodal lines stay sharp between the vertices
-  float line = 1.0 - smoothstep(0.0, 0.13, abs(w.x)), crest = smoothstep(0.25, 0.9, w.z), rim = 1.0 - smoothstep(0.0, 0.035, abs(r - 0.93));
-  float fade = 1.0 - smoothstep(0.8, 1.0, r);
-  vec3 c = uColour * (0.55 + 0.9 * line) + crest * 0.25;
-  gl_FragColor = vec4(c, clamp((0.14 + 0.75 * line + 0.3 * crest) * fade + rim * 0.85, 0.0, 1.0));
+  vec3 h = pour(vP);
+  if (h.y < 0.0) discard;
+  const float E = 0.006;
+  vec2 up = vec2(pour(vP + vec2(E, 0.0)).x - h.x, pour(vP + vec2(0.0, E)).x - h.x) / E;
+  vec3 n = normalize(vec3(-up.x * 0.3, 1.0, up.y * 0.3)), sun = normalize(vec3(0.45, 0.8, 0.35)), eye = normalize(cameraPosition - vAt), back = reflect(-eye, n);
+  float lit = clamp(dot(n, sun), 0.0, 1.0), wet = pow(max(dot(n, normalize(sun + eye)), 0.0), 60.0), glance = 0.04 + 0.96 * pow(1.0 - max(dot(n, eye), 0.0), 5.0);
+  vec3 c = uColour * (0.16 + 0.85 * lit) * (1.0 - 0.65 * h.z);
+  // thick and wet: it holds the sky on every rolled lip, and the sun as a hard glint
+  vec3 sky = mix(vec3(0.16, 0.05, 0.05), vec3(0.82, 0.88, 0.95), smoothstep(0.1, 0.9, back.y));
+  c = (mix(c, sky, glance * 0.75) + vec3(1.0, 0.92, 0.88) * wet * 0.9) * uLight;
+  gl_FragColor = vec4(c, smoothstep(0.0, 0.012, h.y) * 0.97);
 }`,
     });
     hums.set(i, m);
@@ -110,12 +128,27 @@ function stone() {
   return stoneTex;
 }
 
+/** What blood leaves behind: a few round drops, thrown about one big one. */
+let dropTex: THREE.Texture | null = null;
+function drops() {
+  if (dropTex) return dropTex;
+  const N = 64, cv = document.createElement("canvas");
+  cv.width = cv.height = N;
+  const g = cv.getContext("2d")!;
+  g.fillStyle = "#000"; g.fillRect(0, 0, N, N);
+  g.filter = "blur(0.6px)"; g.fillStyle = "#fff";
+  for (const [x, y, w, h] of [[30, 34, 8, 10], [44, 22, 4, 5], [20, 18, 2.5, 3], [47, 44, 3, 3], [17, 47, 4, 3.5], [36, 54, 2, 2.5]] as const) { g.beginPath(); g.ellipse(x, y, w, h, 0.5, 0, Math.PI * 2); g.fill(); }
+  dropTex = new THREE.CanvasTexture(cv);
+  dropTex.channel = 1;
+  return dropTex;
+}
+
 const trails = new Map<number, THREE.MeshBasicMaterial>();
 /** Colour `i`'s trail material: prints in that colour, a faint glow so they show at night, each faded by its vertex alpha. */
 function trailMat(i: number) {
   let m = trails.get(i);
   if (!m) {
-    m = new THREE.MeshBasicMaterial({ color: PALETTE[i]!, alphaMap: stone(), vertexColors: true, transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    m = new THREE.MeshBasicMaterial({ color: hexOf(i), alphaMap: i === BLOOD ? drops() : stone(), vertexColors: true, transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     trails.set(i, m);
   }
   return m;
@@ -315,9 +348,9 @@ export class Bearer {
     const plane = new THREE.PlaneGeometry(PATCH, PATCH, SEGS, SEGS);
     plane.rotateX(-Math.PI / 2);
     this.worn = colour ?? 0;
-    this.trail = new Trail(this.worn, ground);
+    this.trail = new Trail(this.poured, ground);
     this.group.add(this.trail.mesh);
-    this.patch = new THREE.Mesh(plane, humMat(this.worn));
+    this.patch = new THREE.Mesh(plane, humMat(this.poured));
     this.patch.renderOrder = 1;
     this.pos = plane.getAttribute("position") as THREE.BufferAttribute;
     this.group.add(this.body, this.patch);
@@ -329,7 +362,9 @@ export class Bearer {
   set visible(v: boolean) { this.group.visible = v; }
   /** The colour this player wears (world/hues.ts), changed in place when they pick another. */
   get colour() { return this.worn; }
-  set colour(i: number) { if (i !== this.worn) { this.worn = i; this.patch.material = humMat(i); this.trail.colour = i; } }
+  set colour(i: number) { if (i !== this.worn) { this.worn = i; this.patch.material = humMat(this.poured); this.trail.colour = this.poured; } }
+  /** What their pool is poured of: blood while you walk alone, your colour once there are others to tell you from. */
+  private get poured() { return this.id === NO_ID ? BLOOD : this.worn; }
   /** Trail stones still showing behind them. */
   get stones() { return this.trail.count; }
 

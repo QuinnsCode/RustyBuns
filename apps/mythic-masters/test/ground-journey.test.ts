@@ -19,7 +19,7 @@ test.skipIf(!chromePath())("a keeper's land goes quiet ring by ring, reads by da
     expect(await tab.eval<boolean>(`mythicMasters.journey.begin(["hodag", "squonk", "agropelter"])`)).toBe(true);
     await tab.eval(`mythicMasters.director.skip(); mythicMasters.journey.clearTo(1, ${den.k - 1}); mythicMasters.world.peace(true); mythicMasters.world.setHour(12)`);
     const land = "(mythicMasters.director.skip(), mythicMasters.world.state().land)";
-    const line = `document.querySelector(".bleed-line")?.textContent`;
+    const book = "mythicMasters.book.state()", lines = JSON.stringify(WORDS.creatures[den.creature]!.lines);
     const at = async (metres: number, ring: number) => {
       expect(await tab.eval<boolean>(`mythicMasters.world.ground("${den.id}", ${metres})`)).toBe(true);
       await waitFor(tab, `ring ${ring}`, `${land}.den?.id === "${den.id}" && ${land}.den.ring === ${ring}`, 30_000, land);
@@ -31,7 +31,13 @@ test.skipIf(!chromePath())("a keeper's land goes quiet ring by ring, reads by da
     expect(edge).toBeLessThan(signs);
     expect(signs).toBeLessThan(deep);
     await waitFor(tab, "the den built", `${land}.built.includes("${den.id}")`, 30_000, land);
-    await waitFor(tab, "the Book's line", `${JSON.stringify(WORDS.creatures[den.creature]!.lines)}.includes(${line})`, 30_000, line);
+    // It calls you to its pages (the wheel buzzes), and the line is written there; shut it and the walk goes on.
+    await waitFor(tab, "the Book's line", `${book}.told.some((l) => ${lines}.includes(l)) && !!document.querySelector("#openJournal").dataset.buzz`, 30_000, book);
+    await tab.eval("document.querySelector('#openJournal').click()");
+    const page = "[...document.querySelectorAll('#journalBody .living .says p')].map((p) => p.textContent)";
+    await waitFor(tab, "the line on the Journal's page", `!document.querySelector("#journal").hidden && ${page}.some((l) => ${lines}.includes(l))`, 30_000, page);
+    await tab.eval("document.querySelector('#closeJournal').click()");
+    await waitFor(tab, "the Book shut", "document.querySelector('#journal').hidden", 30_000, book);
 
     // By day a sign can be read from beside it.
     expect(await tab.eval<boolean>(`mythicMasters.world.teleport(${clue.x + 2}, ${clue.z})`)).toBe(true);
