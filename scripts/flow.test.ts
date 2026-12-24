@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DEVICES } from "../packages/cms/src/flow.ts";
 import { check } from "../packages/cms/src/guard.ts";
-import { Seen } from "../packages/cms/src/flow-shapes.ts";
+import { Seen, type Pose } from "../packages/cms/src/flow-shapes.ts";
 import { chromeStartMs, launchChrome, type Chrome } from "./chrome.ts";
 import { devicesOf } from "./flow.ts";
 import { shoot } from "./flow/camera.ts";
@@ -31,7 +31,7 @@ beforeAll(async () => {
 }, chromeStartMs);
 afterAll(() => { chrome?.stop(); void site?.stop(true); });
 
-test("it presses its way through a site, drafts the list, and the camera can stand on every screen of the draft", async () => {
+test("it presses its way through a site, leaves alone what deletes or leaves, and drafts a list that reads back", async () => {
   const { steps, skipped } = await findScreens(chrome, site.url.href);
   expect(steps.map((s) => [s.name, s.shot!.path, s.shot!.js ?? ""])).toEqual([
     ["Buy a hat", "/", ""], ["Thing a", "/thing/a", ""], ["Thing b", "/thing/b", ""], ["How to buy: Help", "/", 'press("Help"); await wait(1200);']]);
@@ -40,14 +40,18 @@ test("it presses its way through a site, drafts the list, and the camera can sta
   expect(skipped).toEqual(["home › Green hat: one more page like /thing/", "home › Delete it all: it could delete, pay or sign out"]);
   expect(gone).toBe(0);
 
-  const out = mkdtempSync(join(tmpdir(), "flow-")), told: [string, string | null][] = [];
   const list: unknown = new Function(`return ${new Bun.Transpiler({ loader: "ts" }).transformSync(draft("shop", "Shop", steps)).replace(/^[\s\S]*?export default/, "")}`)();
   expect(list).toEqual({ title: "Shop", steps });
-  await shoot(chrome, site.url.href, {}, [...steps.map((s) => ({ ...s, shot: { ...s.shot!, settle: 0 } })), { id: "me", part: "", name: "", why: "", shot: { path: "/me", settle: 0, before: { path: "/", js: "document.cookie = 'in=1';" } } }, { id: "bad", part: "", name: "", why: "", shot: { path: "/", js: 'press("Nowhere");', settle: 0 } }],
+});
+
+test("the camera presses its way to a screen, signs in once first, and says which screen it could not stand on", async () => {
+  const out = mkdtempSync(join(tmpdir(), "flow-")), told: [string, string | null][] = [];
+  const step = (id: string, shot: Pose) => ({ id, part: "", name: "", why: "", shot: { settle: 0, ...shot } });
+  await shoot(chrome, site.url.href, {}, [step("help", { path: "/", js: 'press("Help");' }), step("me", { path: "/me", before: { path: "/", js: "document.cookie = 'in=1';" } }), step("bad", { path: "/", js: 'press("Nowhere");' })],
     [DEVICES.desktop, DEVICES.small], out, (id, no) => told.push([id, no]));
-  expect(Object.fromEntries(told)).toMatchObject({ home: null, "thing-a": null, "thing-b": null, help: null, me: null, bad: expect.stringContaining('no button says "Nowhere"') });
+  expect(told).toEqual([["help", null], ["me", null], ["bad", expect.stringContaining('no button says "Nowhere"')]]);
   const seen = (name: string) => check(Seen, JSON.parse(readFileSync(join(out, `${name}.json`), "utf8")));
-  expect(seen("home-small")).toMatchObject({ buttons: 7, main: { say: "Buy a hat" } });
+  expect(seen("help-small")).toMatchObject({ buttons: 7, main: { say: "Buy a hat" } });
   expect(seen("me-desktop")?.main?.say).toBe("Hello Robin");
   expect(readFileSync(join(out, "help-small.jpg")).length).toBeGreaterThan(1000);
 });
