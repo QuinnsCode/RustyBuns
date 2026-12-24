@@ -14,7 +14,7 @@
 //   bun scripts/measure-heavy.ts --in-process  the sealed frames in the page's own process, as on most phones (desktop
 //                                              Chrome gives a sandboxed frame its own, which the throttle and heap miss)
 //
-// Needs Chrome and the network (the kit loads three.js from esm.sh). CHROME=/path overrides which Chrome.
+// Needs Chrome. CHROME=/path overrides which Chrome.
 import { join } from "node:path";
 import { freePort, launchChrome, load, openTab, type Tab, waitFor } from "../../../scripts/chrome.ts";
 import { help } from "../../../scripts/help.ts";
