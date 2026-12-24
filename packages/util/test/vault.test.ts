@@ -10,9 +10,32 @@ setDefaultTimeout(60_000); // builds a page and signs in in headless Chrome
 
 const built = await Bun.build({ entrypoints: [join(import.meta.dir, "vault-page.ts")], target: "browser" });
 const script = await built.outputs[0]!.text();
-const game = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: (req) => new URL(req.url).pathname === "/page.js"
-  ? new Response(script, { headers: { "content-type": "text/javascript" } })
-  : new Response(`<!doctype html><meta charset="utf-8"><body><script type="module" src="/page.js"></script>`, { headers: { "content-type": "text/html" } }) });
+const html = (body: string) => new Response(`<!doctype html><meta charset="utf-8"><body>${body}`, { headers: { "content-type": "text/html" } });
+// A page left just as the vault asks for the database: the way out is under way (the next page takes 100 ms to answer), and
+// the main thread is held from the ask until then, so the page freezes in the back/forward cache with the ask unanswered.
+const LEAVING = `<script type="module">
+  for (const ask of ["open", "databases"]) {
+    const real = IDBFactory.prototype[ask];
+    IDBFactory.prototype[ask] = function (...a) {
+      const got = real.apply(this, a);
+      const hold = () => setTimeout(() => { const end = performance.now() + 400; while (performance.now() < end); });
+      if (ask === "open") hold(); else got.then(hold);
+      return got;
+    };
+  }
+  addEventListener("pagehide", (e) => localStorage.setItem("frozen", e.persisted));
+  addEventListener("load", () => setTimeout(() => {
+    location.href = "/?slow";
+    setTimeout(() => import("/page.js"), 20);
+  }, 50));
+</script>`;
+const game = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: async (req) => {
+  const url = new URL(req.url);
+  if (url.pathname === "/page.js") return new Response(script, { headers: { "content-type": "text/javascript" } });
+  if (url.pathname === "/leaving") return html(LEAVING);
+  if (url.searchParams.has("slow")) await Bun.sleep(100);
+  return html(`<script type="module" src="/page.js"></script>`);
+} });
 const GAME = `http://127.0.0.1:${game.port}`;
 
 // The stand-in eqosys, on another origin: /login sends the player straight back with a code, and every POST is checked for a proof.
@@ -55,5 +78,17 @@ test("signed in, nothing of it in localStorage; reloaded, still signed in by a r
   expect(proofs.length).toBe(2); // the code traded, then the renewal on reload
   expect(new Set(proofs).size).toBe(1); // both from the one key the page made and kept
   expect(await tab.eval<unknown>("t.kept()")).toMatchObject({ login: { refresh: "r2" } });
+  await tab.close();
+});
+
+test("a page left while it asks for a database not made yet doesn't hold up the next page's sign-in (#8196)", async () => {
+  // Its own origin, so no database yet; the browser's own profile, so on disk, where making one takes long enough to leave in.
+  const tab = await openTab(chrome.cdp, { w: 800, h: 600 });
+  await tab.call("Page.navigate", { url: `http://left.localhost:${game.port}/leaving` });
+  await waitFor(tab, "the next page", `!!window.t && location.search === "?slow"`, 10_000);
+  const ms = await tab.eval<number>("t.eq.ready.then(() => performance.now())");
+  expect(await tab.eval<string>("localStorage.getItem('frozen')")).toBe("true");
+  expect(ms).toBeLessThan(2_000); // the vault's own limit, 3 s, is what it waited before
+  expect(await tab.eval<unknown>("t.kept()")).toEqual({ login: null, extractable: null }); // and the database is there
   await tab.close();
 });
