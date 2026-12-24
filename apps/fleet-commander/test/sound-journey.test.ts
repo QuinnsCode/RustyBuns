@@ -20,6 +20,21 @@ const press = async (tab: Tab, key: string, code: string, vk: number) => {
   await tab.call("Input.dispatchKeyEvent", { type: "keyUp", key, code, windowsVirtualKeyCode: vk });
 };
 
+test("a film started from a link is opened to sound by its speaker button, and plays on", async () => {
+  const tab = await openTab(chrome.cdp, { w: 1000, h: 700 });
+  await load(chrome.cdp, tab, `${vite.url.replace(/\/$/, "")}/?film=last-breath`, 0);
+  await waitFor(tab, "the film", "!!window.fleetCommander?.state().sound.film", 60_000);
+  const { x, y } = await tab.eval<{ x: number; y: number }>("(() => { const r = document.querySelector('.story-mute').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()");
+  const click = async () => { for (const type of ["mousePressed", "mouseReleased"]) await tab.call("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 }); };
+  await click();
+  expect(await sound(tab)).toMatchObject({ started: true, muted: false });
+  expect((await sound(tab)).film).not.toBeNull();
+  await waitFor(tab, "the speakers open", "fleetCommander.state().sound.running", 10_000);
+  await click();
+  expect((await sound(tab)).muted).toBe(true);
+  await tab.eval("(localStorage.clear(), 0)"); // the next test starts unmuted
+});
+
 test("a battle and a film are heard: the right sounds, a room that never overfills, and silence on a skip", async () => {
   const tab = await openTab(chrome.cdp, { w: 1100, h: 760 });
   await load(chrome.cdp, tab, vite.url, 0);
