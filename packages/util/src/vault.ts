@@ -78,42 +78,69 @@ export function memoryVault(): Vault {
 
 /**
  * IndexedDB database `eqosys`, one entry per `name` (the client's prefix); null where the page has no IndexedDB.
- * An open that hasn't answered in `wait` ms fails (#7443: a page left while it was creating the database can leave the
- * next page's open hanging), so the sign-in goes on from memory for this page and the next call tries again.
- * That hang's cause: a page kept in the back/forward cache keeps its connection, and its creation of the database if it
- * left mid-way, so every later open waits behind a page that never runs again (#7372, #7373: the Green Room, then the
- * phone remote). The page lets go as it hides (`pagehide`): a creation half done is called off for the next page to
- * redo, an open connection closes, and a page that comes back opens again on its next call.
+ * An open that hasn't answered in `wait` ms fails (#7443), so the sign-in goes on from memory for this page and the next
+ * call tries again. A page kept in the back/forward cache keeps its connection and its unanswered opens, so every later
+ * open waits behind a page that never runs again (#7372, #7373). So the page lets go as it hides (`pagehide`), opens
+ * nothing while hidden, and opens again on its next call once it is back.
+ * An open that is to create the database can't be called off before its upgrade starts (#8196): it has no transaction to
+ * abort yet. So the database is created from a frame of the page's own, and taking the frame away ends its open.
  */
 export function idbVault(name: string, { wait = 3_000 }: { wait?: number } = {}): Vault | null {
   if (typeof indexedDB === "undefined") return null;
-  let db: Promise<IDBDatabase> | null = null;
-  let opening: IDBOpenDBRequest | null = null, held: IDBDatabase | null = null, hidden = false;
+  let db: Promise<IDBDatabase> | null = null, held: IDBDatabase | null = null, hidden = false;
+  /** The opens not answered yet, each as what calls it off. */
+  const asked = new Set<() => void>();
+  const left = () => new Error("the page was hidden while IndexedDB opened");
   const letGo = () => {
     db = null;
-    try { opening?.transaction?.abort(); } catch { /* the creation already ended */ }
+    for (const callOff of asked) callOff();
+    asked.clear();
     held?.close();
-    opening = held = null;
+    held = null;
   };
   if (typeof addEventListener === "function") {
     addEventListener("pagehide", () => { hidden = true; letGo(); });
     addEventListener("pageshow", () => { hidden = false; });
   }
-  const open = () => db ??= new Promise((ok, no) => {
-    const r = opening = indexedDB.open("eqosys", 1);
-    let gaveUp = false;
-    const late = setTimeout(() => { gaveUp = true; db = null; no(new Error(`IndexedDB did not answer in ${wait} ms`)); }, wait);
-    r.onupgradeneeded = () => r.result.createObjectStore("kept");
-    r.onsuccess = () => {
-      clearTimeout(late);
-      if (opening === r) opening = null;
-      if (gaveUp || hidden) { r.result.close(); no(new Error("the page was hidden while IndexedDB opened")); return; }
-      held = r.result;
-      held.onversionchange = letGo; // another page needs the database changed: never stand in its way
-      ok(r.result);
+  const ask = (idb: IDBFactory, frame?: HTMLIFrameElement) => new Promise<IDBDatabase>((ok, no) => {
+    const r = idb.open("eqosys", 1);
+    const callOff = () => {
+      try { r.transaction?.abort(); } catch { /* the creation already ended */ }
+      frame?.remove();
+      no(left());
     };
-    r.onerror = () => { clearTimeout(late); if (opening === r) opening = null; db = null; no(r.error); };
+    asked.add(callOff);
+    r.onupgradeneeded = () => r.result.createObjectStore("kept");
+    r.onsuccess = () => { if (asked.delete(callOff)) ok(r.result); else r.result.close(); };
+    r.onerror = () => { asked.delete(callOff); no(r.error); };
   });
+  /** Makes the database if this browser has none yet, from a frame that can be taken away mid-way. */
+  const make = async () => {
+    const all = "databases" in indexedDB ? await indexedDB.databases().catch(() => []) : [];
+    if (all.some((d) => d.name === "eqosys" && d.version)) return;
+    if (hidden) throw left();
+    const frame = document.createElement("iframe");
+    frame.hidden = true;
+    document.documentElement.append(frame);
+    try { (await ask(frame.contentWindow!.indexedDB, frame)).close(); } finally { frame.remove(); }
+  };
+  const open = (): Promise<IDBDatabase> => {
+    if (hidden) return Promise.reject(left());
+    if (db) return db;
+    const mine: Promise<IDBDatabase> = db = new Promise((ok, no) => {
+      const fail = (e: unknown) => { clearTimeout(late); if (db === mine) db = null; no(e); };
+      const late = setTimeout(() => fail(new Error(`IndexedDB did not answer in ${wait} ms`)), wait);
+      // The connection kept is the page's own, not the frame's: a key read through a frame isn't this page's `CryptoKey`.
+      (typeof document === "undefined" ? ask(indexedDB) : make().then(() => ask(indexedDB))).then((d) => {
+        clearTimeout(late);
+        if (db !== mine) { d.close(); no(left()); return; } // given up on, or let go of, meanwhile
+        held = d;
+        d.onversionchange = letGo; // another page needs the database changed: never stand in its way
+        ok(d);
+      }, fail);
+    });
+    return mine;
+  };
   const run = <T>(mode: IDBTransactionMode, f: (s: IDBObjectStore) => IDBRequest<T>) => open().then((d) => new Promise<T>((ok, no) => {
     const q = f(d.transaction("kept", mode).objectStore("kept"));
     q.onsuccess = () => ok(q.result);

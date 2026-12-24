@@ -202,6 +202,7 @@ test("a page that leaves while it creates the IndexedDB database calls the creat
     r.error = new Error("AbortError");
     r.onerror?.(); // the browser ends the open with the abort
     expect(await loading).toBe("failed");
+    heard.get("pageshow")?.();
     void vault.load().catch(() => {}); // back again: it opens afresh
     expect(opens).toBe(2);
     r.onerror?.();
