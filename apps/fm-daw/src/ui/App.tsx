@@ -33,7 +33,7 @@ import { withValue, type TrackPlugin } from "../plugin-track.ts";
 import { pageRack, type PageAudio } from "./wam.ts";
 import { pageStacks, useStacks, type StackPump } from "./stack-pump.ts";
 import { StackPanel, type StackActs } from "./StackPanel.tsx";
-import type { StackDevice } from "../stack.ts";
+import { turnWeb, type StackDevice } from "../stack.ts";
 import { frontRig, segments } from "../amp/stack-rig.ts";
 import ampWorkletUrl from "../amp/worklet.ts?worker&url";
 import { loadMine, loadSoloTakes, saveMine, saveSoloTakes } from "./mine.ts";
@@ -558,9 +558,8 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
         commit({ t: "plugin", track, plugin: plug }, { group: `plugEd:${track}` });
       }, webRack);
       stacks.current = pageStacks(a, fxRack, ampWorkletUrl, (track, id, changes) => {
-        const d = proj.current.tracks[track]?.stack?.find((x) => x.id === id);
-        if (d?.kind !== "web") return;
-        commit({ t: "device", track, device: { ...d, plugin: changes.reduce((p, c) => withValue(p, c.id, c.value), d.plugin) } }, { group: `fxEd:${track}:${id}` });
+        const device = turnWeb(proj.current.tracks[track], id, (plugin) => changes.reduce((p, c) => withValue(p, c.id, c.value), plugin));
+        if (device) commit({ t: "device", track, device }, { group: `fxEd:${track}:${id}` });
       });
       // others' guitars and plugin tracks come as Opus where this browser has WebCodecs, and yours go out that way
       const opus = await webOpus();
@@ -649,7 +648,7 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
       plays: (track: number, plugin: TrackPlugin | null) => commit({ t: "plugin", track, plugin }),
       // a device onto a track's stack (or as it now is, by its id), at a place; null takes the one with that id off
       /** What a track's stack plays: the rigs' pedals and amps in order, " | " between what plays apart. */
-      rig: (track: number) => { const t = proj.current.tracks[track]; return t ? segments(t).filter((x) => x.on).map((x) => (x.kind === "web" ? x.device.plugin.name : (x.settings.chain ?? [{ amp: true }]).map((c) => ("pedal" in c ? c.pedal : "machine" in c ? c.machine.kind : "amp")).join(" "))).join(" | ") : ""; },
+      rig: (track: number) => { const t = proj.current.tracks[track]; return t ? segments(t).filter((x) => x.on).map((x) => (x.kind === "web" ? x.device.plugin.name : [...(x.settings.chain ?? [{ amp: true }]).map((c) => ("pedal" in c ? c.pedal : "machine" in c ? c.machine.kind : "amp")), ...(x.settings.piece === "power" ? ["power"] : [])].join(" "))).join(" | ") : ""; },
       device: (track: number, device: StackDevice, at?: number) => commit({ t: "device", track, device, ...(at === undefined ? {} : { at }) }),
       undevice: (track: number, id: string) => commit({ t: "undevice", track, id }),
       load: machineLoad,

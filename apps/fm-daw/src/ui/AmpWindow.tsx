@@ -1,4 +1,4 @@
-// QAmps: a head on its cab, the mic you drag across a speaker, and the pedalboards inside the amp: in its effects loop,
+// QAmps: a head on its cab, the mic you drag across a speaker, and the pedalboards and plugins inside the amp: in its effects loop,
 // after its gain and before its power tubes.
 import { useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { check } from "@rustybuns/util/guard";
@@ -83,7 +83,7 @@ export function AmpEditor(props: { d: AmpDevice; onAmp(amp: TrackAmp, group?: st
           <div className="q-case">{AMPS.map((a) => <button key={a.id} className={a.id === amp.amp ? "ghost on" : "ghost"} aria-pressed={a.id === amp.amp} title={a.blurb} onClick={() => turn({ amp: a.id })}>{a.name}</button>)}</div>
           <h3>Cab</h3>
           <div className="q-case">{BOARD_CABS.map((c) => <button key={c} className={c === amp.cab ? "ghost on" : "ghost"} aria-pressed={c === amp.cab} onClick={() => turn({ cab: c })}>{c}</button>)}</div>
-          <h3>Pedals inside the amp</h3>
+          <h3>Inside the amp</h3>
           <p className="dim">In its effects loop: after its gain, before its power tubes. Echo and reverb stay clear here.</p>
           {props.children}
         </section>

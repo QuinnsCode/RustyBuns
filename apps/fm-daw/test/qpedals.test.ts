@@ -36,7 +36,7 @@ test("the cables say what plays: reorder, splice, take off, pull one, and never 
   expect(played(b)).toEqual(["comp", "drive", "tape"]);
   b = shift(b, "p2", -1);
   expect(played(b)).toEqual(["drive", "comp", "tape"]);
-  b = addPedal(b, "p4", "fuzz", "p2");
+  b = addPedal(b, "p4", { box: "fuzz" }, "p2");
   expect(played(b)).toEqual(["drive", "fuzz", "comp", "tape"]);
   b = { ...b, pedals: b.pedals.map((p) => (p.id === "p4" ? { ...p, on: false } : p)) };
   expect(played(b)).toEqual(["drive", "comp", "tape"]);                       // off, the sound goes through it untouched

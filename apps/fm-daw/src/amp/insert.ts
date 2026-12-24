@@ -1,7 +1,7 @@
 // A track's Amp insert on FM DAW's audio thread: the track's synth voices (the engine's tap, after the track's
 // Shape), its take, and the guitar coming in live when the track is armed and Monitor is on, through one of Q Amp's heads (src/amp/live.ts builds and turns it),
 // out to both sides at line level through the amp's own limiter. The bounce plays it the same way.
-import { applySettings, limit, type Live } from "./live.ts";
+import { applySettings, heard, limit, type Live } from "./live.ts";
 import type { AmpSettings } from "./messages.ts";
 import type { TakeDeck } from "../take.ts";
 import { TRACKS } from "../engine/params.ts";
@@ -81,7 +81,7 @@ export function bounceRig(settings: AmpSettings, pcm: Float32Array, sampleRate: 
     dry.fill(0);
     for (let f = 0; f < k; f++) dry[f] = (pcm[2 * (at + f)] + pcm[2 * (at + f) + 1]) / 2;
     l.rig.process(dry, wet, 128);
-    for (let f = 0; f < k; f++) out[2 * (at + f)] = out[2 * (at + f) + 1] = limit(wet[f] / l.scale);
+    for (let f = 0; f < k; f++) out[2 * (at + f)] = out[2 * (at + f) + 1] = heard(l, wet[f] / l.scale);
   }
   return out;
 }

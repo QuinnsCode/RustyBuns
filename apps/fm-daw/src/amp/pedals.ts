@@ -2,10 +2,11 @@
 // to jack), and what the cables make of it. The project and the world read it, so it imports nothing from the circuits
 // (test/qpedals.test.ts keeps the names and knobs here the same as theirs); src/amp/stack-rig.ts plays it.
 // A pedal's input is on its right and its output on its left, as on a real one, so the sound runs right to left.
-import { arr, bool, num, obj, oneOf, str, type Guard, type Of } from "@rustybuns/util/guard";
+import { arr, bool, field, num, obj, oneOf, str, type Guard, type Of } from "@rustybuns/util/guard";
 import type { LoopSpec } from "@rustybuns/gear/circuit";
 import { PEDAL_IDS, type PedalId } from "./board-rig.ts";
 import type { ChainSlot } from "./messages.ts";
+import { Circuit, circuitNet, MAX_POTS } from "./own-circuit.ts";
 
 /** The loop's machines, as pedals of their own. */
 const MACHINE_BOXES = ["bbd", "tape", "spring"] as const;
@@ -42,8 +43,20 @@ export const BOXES: Record<BoxId, Box> = {
 const ANY = Number.MAX_SAFE_INTEGER;
 const ID = str(40, { min: 1 });
 /** One pedal on a board. `x`, `y`: its top left corner (`BOARD_W` across); `knobs`: 0 to 10, in `BOXES`' order. A place or a knob out of range is clamped: it never costs the pedal. */
-const Pedal = obj({ id: ID, box: oneOf(BOX_IDS), x: num(0, 100_000, 0), y: num(0, 100_000, 0), on: bool(true), knobs: arr(num(0, 10, 5), 8) });
-export type Pedal = Of<typeof Pedal>;
+const Placed = obj({ id: ID, box: oneOf([...BOX_IDS, "own"]), x: num(0, 100_000, 0), y: num(0, 100_000, 0), on: bool(true), knobs: arr(num(0, 10, 5), MAX_POTS) });
+/** What a pedal is: one of ours, or a circuit of your own (src/amp/own-circuit.ts), which it carries with it. */
+type What = { box: BoxId } | { box: "own"; circuit: Circuit };
+export type Pedal = Omit<Of<typeof Placed>, "box"> & What;
+const Pedal: Guard<Pedal> = (v) => {
+  const { box, ...p } = Placed(v);
+  return box === "own" ? { ...p, box, circuit: Circuit(field(v, "circuit")) } : { ...p, box };
+};
+/** What a circuit of your own is painted. */
+export const OWN_COLOR = "#3f6b4a";
+/** A pedal's name, colour and knobs. */
+export const boxOf = (p: What): Box => (p.box === "own"
+  ? { name: p.circuit.name, color: OWN_COLOR, is: "A circuit of your own", knobs: p.circuit.pots.map((name, i) => ({ key: `pot${i}`, name, dflt: 5 })) }
+  : BOXES[p.box]);
 /** The board's own jacks. */
 export const IN = "in", OUT = "out";
 /** From an output (a pedal's, or the board's In) to an input (a pedal's, or the board's Out). */
@@ -85,18 +98,18 @@ export function route(b: Board): { ids: string[]; through: boolean } {
 }
 
 const cabled = (ids: readonly string[]): Cable[] => [IN, ...ids].map((from, i) => ({ from, to: ids[i] ?? OUT }));
-const newPedal = (id: string, box: BoxId, at: { x: number; y: number }): Pedal => ({ id, box, ...at, on: true, knobs: BOXES[box].knobs.map((q) => q.dflt) });
+const newPedal = (id: string, what: What, at: { x: number; y: number }): Pedal => ({ id, ...(what.box === "own" ? { box: what.box, circuit: what.circuit } : { box: what.box }), ...at, on: true, knobs: boxOf(what).knobs.map((q) => q.dflt) });
 /** A board with these pedals in a row, cabled In to Out. */
 export function newBoard(name: string, boxes: readonly BoxId[], id: () => string): Board {
-  const pedals = boxes.map((box, i) => newPedal(id(), box, placeAt(i)));
+  const pedals = boxes.map((box, i) => newPedal(id(), { box }, placeAt(i)));
   return { name, pedals, cables: cabled(pedals.map((p) => p.id)) };
 }
 
 /** `b` with a new pedal in the first free place, cabled in after pedal `after`, or last before Out. */
-export function addPedal(b: Board, id: string, box: BoxId, after?: string, knobs?: readonly number[]): Board {
+export function addPedal(b: Board, id: string, what: What, after?: string, knobs?: readonly number[]): Board {
   let i = 0;
   while (b.pedals.some((p) => Math.abs(p.x - placeAt(i).x) < PEDAL_W && Math.abs(p.y - placeAt(i).y) < PEDAL_H)) i++;
-  const p = newPedal(id, box, placeAt(i)), from = after ?? route(b).ids.at(-1) ?? IN;
+  const p = newPedal(id, what, placeAt(i)), from = after ?? route(b).ids.at(-1) ?? IN;
   const to = b.cables.find((c) => c.from === from)?.to ?? (b.cables.some((c) => c.to === OUT) ? undefined : OUT);
   return {
     ...b, pedals: [...b.pedals, { ...p, knobs: knobs ? [...knobs] : p.knobs }],
@@ -143,7 +156,9 @@ export function boardSlots(b: Board): ChainSlot[] {
   return ids.flatMap((id): ChainSlot[] => {
     const p = by.get(id);
     if (!p?.on) return [];
-    const knobs = BOXES[p.box].knobs.map((q, i) => p.knobs[i] ?? q.dflt), machine = machineOf(p.box, knobs);
+    const knobs = boxOf(p).knobs.map((q, i) => p.knobs[i] ?? q.dflt);
+    if (p.box === "own") return [{ pedal: "bench", drive: 0, bench: circuitNet(p.circuit, knobs) }];
+    const machine = machineOf(p.box, knobs);
     if (machine) return [{ machine }];
     if (!isPedal(p.box)) return [];
     const [drive = 5, ...more] = knobs;

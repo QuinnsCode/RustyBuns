@@ -55,6 +55,12 @@ export interface AmpSettings {
   direct?: boolean;
   /** With `direct`: as loud out as in where nothing on the board changes it, as a board on a track wants (a desk's return hears volts). */
   unity?: boolean;
+  /**
+   * With `chain`: one piece of an amp cut open at its effects loop, for a web plugin that plays in the page to go in
+   * there. "pre" stops at the send, "loop" is pedals between two plugins, "power" goes from the return to the cab. What
+   * passes between pieces is the loop's own volts, 1 for 1, with no limiter: the pieces in a row are the whole amp.
+   */
+  piece?: "pre" | "loop" | "power";
 }
 
 /**
