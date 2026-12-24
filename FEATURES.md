@@ -1154,6 +1154,16 @@ Two lab pieces came with it: `@rustybuns/util/lab/timeline` (lanes of regions ov
 
 </details>
 
+### Fleet Commander has sound, and every sound is code
+
+Battles and films in Fleet Commander are heard now. Your guns are tight and electric, and theirs are slow and rough. A shield hit rings and a hull hit thuds. Give an order and you hear the key click, then the wings answer when the radio reaches them.
+
+<details><summary>More</summary>
+
+There are no audio files. [`src/sound/`](apps/fleet-commander/README.md#sound) makes every sound with arithmetic, in a worker, after your first tap or key. A film's sound comes from its shot list and its staging, so there is no second timeline: move a blast and its sound moves too. The score builds up, stops just before the worst moment, and leaves very little after it. At most 20 sounds play at one time, and the important ones win. Shift+M or the speaker button turns the sound off, Cmd+K sets how loud it is, and the game remembers both.
+
+</details>
+
 ### Twelve wonders round Agent World's town, and lands that move
 
 Walk out of Agent World's common town and twelve lands we built are always there: a space vortex, a dragon that lands on its roost, a waterpark, a clockwork carnival, a sea overhead, a giant's kitchen, a volcano forge, chiming crystal caves, a sandworm, a moon garden, a cloud railway you can ride, and an aurora over an ice rink. Things move in them, and in any land an agent builds with the kit.

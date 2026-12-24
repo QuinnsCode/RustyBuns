@@ -406,6 +406,24 @@ it down in seconds. Left alone it clamps on, and nine seconds later its charges 
 sink a ship on their own. Over 24 seeds a system, the plain commander (who ignores them) still catches the carrier 75%
 of the time or more in every system.
 
+## Sound
+
+`src/sound/` is all the game's sound, made in code with no audio files. It is heard from inside a hull: low, heavy, and
+muffled by distance. The sim knows nothing of it.
+
+| File | What it does |
+| --- | --- |
+| `kit.ts`, `kit-worker.ts` | every sound as a recipe (`KIT`: length, takes, level, and the arithmetic), rendered once in a worker after the first tap or key |
+| `battle.ts` | `BattleEar` reads the world once a frame and says what there is to hear: the sim's `fx`, shields and hulls going down (a ring, a thud), wings launched and lost, an order keyed and answered over the radio, the flagship's alarm (shields gone, half hull, a quarter) |
+| `film.ts` | `filmSound` works a film's sound out from its shot list and its `Staging`. The score builds, stops `HUSH` before the worst blow, and leaves a thin tone after it. A ship that goes with no warning (`lead` under 0.5) gets none from the score. Set pieces in a battle have no score |
+| `mix.ts` | who gets heard: `VOICES` at most, the important ones first (`RANK`), each turned down as the room fills |
+| `sound.ts` | the page's speakers, the engines and the score's bed, the mute buttons and the volume |
+
+**Shift+M** or the speaker button mutes; Cmd+K "Sound: how loud" takes 0 to 100. Both are kept. A film opened from a link has
+had no tap yet, so it starts silent: its speaker button (bottom left) opens the sound without skipping the film. A new
+sound is a line in `KIT` and a line in `RANK`. `fleetCommander.state().sound` counts what was played by kind, and the film's
+cues. Test: `test/sound-journey.test.ts`.
+
 ## What's in it
 
 | File | What it does |
