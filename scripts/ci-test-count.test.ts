@@ -94,7 +94,7 @@ test("reads each test's limit from its file", () => {
   write("kit.ts", `${sets}setDefaultTimeout(20_000);\n`);
   write("mid.ts", 'export * from "./kit.ts";\n');
   write("sum.ts", `${sets}setDefaultTimeout(startMs + 1);\n`);
-  write("fn.ts", `${sets}export function parts() {\n  setDefaultTimeout(60_000);\n}\n`);
+  write("fn.ts", `${sets}export function parts() {\n  setDefaultTimeout(12_000);\n}\n`);
   write("says.ts", "// setDefaultTimeout(1) in a comment\n");
   const kits: [string, number | undefined][] = [["kit", 20_000], ["mid", 20_000], ["sum", undefined], ["fn", undefined], ["says", 5000]];
   expect(kits.map(([k]): [string, number | undefined] => [k, kitLimit(write(`${k}.test.ts`, `import {\n  a,\n} from "./${k}.ts";\n`), 5000)])).toEqual(kits);
