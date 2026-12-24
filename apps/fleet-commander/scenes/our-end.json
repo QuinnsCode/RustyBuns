@@ -3,151 +3,21 @@
   "about": "How we lose: one shot from behind his right shoulder. The fleet goes up ahead of us ship by ship, then our own, from the bow back to the glass. He never turns round.",
   "seconds": 67,
   "order": 27,
-  "cast": {
-    "flagship": "war.our-end.flagship"
-  },
-  "assets": {
-    "set.war": "war.origin"
-  },
+  "cast": { "flagship": "war.our-end.flagship" },
+  "assets": { "set.war": "war.origin" },
   "takes": [
-    {
-      "shot": "dolly",
-      "seconds": 36,
-      "from": {
-        "on": "flagship",
-        "offset": [
-          70,
-          118,
-          8
-        ]
-      },
-      "to": {
-        "on": "flagship",
-        "offset": [
-          70,
-          118,
-          8
-        ]
-      },
-      "look": {
-        "on": "flagship",
-        "offset": [
-          900,
-          30,
-          40
-        ]
-      },
-      "lens": [
-        42,
-        38
-      ]
-    },
-    {
-      "shot": "dolly",
-      "seconds": 31,
-      "from": {
-        "on": "flagship",
-        "offset": [
-          70,
-          118,
-          8
-        ]
-      },
-      "to": {
-        "on": "flagship",
-        "offset": [
-          70,
-          118,
-          8
-        ]
-      },
-      "look": {
-        "on": "flagship",
-        "offset": [
-          900,
-          30,
-          40
-        ]
-      },
-      "lens": [
-        38,
-        40
-      ]
-    }
+    { "shot": "dolly", "seconds": 36, "from": { "on": "flagship", "offset": [ 70, 118, 8 ] }, "to": { "on": "flagship", "offset": [ 70, 118, 8 ] }, "look": { "on": "flagship", "offset": [ 900, 30, 40 ] }, "lens": [ 42, 38 ] },
+    { "shot": "dolly", "seconds": 31, "from": { "on": "flagship", "offset": [ 70, 118, 8 ] }, "to": { "on": "flagship", "offset": [ 70, 118, 8 ] }, "look": { "on": "flagship", "offset": [ 900, 30, 40 ] }, "lens": [ 38, 40 ] }
   ],
   "events": [
-    {
-      "at": 4,
-      "line": {
-        "who": "Sensors",
-        "text": "The Vigil isn't answering."
-      },
-      "seconds": 2.4
-    },
-    {
-      "at": 12,
-      "line": {
-        "who": "Captain Marrow",
-        "text": "Vigil. Three hundred and ninety."
-      },
-      "seconds": 2.8
-    },
-    {
-      "at": 21.6,
-      "line": {
-        "who": "Captain Marrow",
-        "text": "Resolute."
-      },
-      "seconds": 1.6
-    },
-    {
-      "at": 29,
-      "line": {
-        "who": "Captain Marrow",
-        "text": "Calder."
-      },
-      "seconds": 1.4
-    },
-    {
-      "at": 35.6,
-      "line": {
-        "who": "Comms",
-        "text": "They're offering terms, Commander."
-      },
-      "seconds": 2.8
-    },
-    {
-      "at": 41,
-      "line": {
-        "who": "Commander",
-        "text": "What did we offer them?"
-      },
-      "seconds": 2.6
-    },
-    {
-      "at": 50.4,
-      "line": {
-        "who": "Captain Marrow",
-        "text": "The log, Commander?"
-      },
-      "seconds": 2
-    },
-    {
-      "at": 55,
-      "line": {
-        "who": "Commander",
-        "text": "Leave it open."
-      },
-      "seconds": 2.2
-    },
-    {
-      "at": 63.4,
-      "card": {
-        "text": "The line ends here",
-        "sub": "Nobody was left to write it down.",
-        "kind": "chapter"
-      },
-      "seconds": 3.6
-    }
+    { "at": 4, "line": { "who": "Sensors", "text": "The Vigil isn't answering." }, "seconds": 2.4 },
+    { "at": 12, "line": { "who": "Captain Marrow", "text": "Vigil. Three hundred and ninety." }, "seconds": 2.8 },
+    { "at": 21.6, "line": { "who": "Captain Marrow", "text": "Resolute." }, "seconds": 1.6 },
+    { "at": 29, "line": { "who": "Captain Marrow", "text": "Calder." }, "seconds": 1.4 },
+    { "at": 35.6, "line": { "who": "Comms", "text": "They're offering terms, Commander." }, "seconds": 2.8 },
+    { "at": 41, "line": { "who": "Commander", "text": "What did we offer them?" }, "seconds": 2.6 },
+    { "at": 50.4, "line": { "who": "Captain Marrow", "text": "The log, Commander?" }, "seconds": 2 },
+    { "at": 55, "line": { "who": "Commander", "text": "Leave it open." }, "seconds": 2.2 },
+    { "at": 63.4, "card": { "text": "The line ends here", "sub": "Nobody was left to write it down.", "kind": "chapter" }, "seconds": 3.6 }
   ]
 }
