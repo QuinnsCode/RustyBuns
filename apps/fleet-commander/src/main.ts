@@ -1216,7 +1216,7 @@ function dragLines(w: World, g: Gesture, pv: Preview, o: Overlay, path: (pts: Pt
 }
 
 function overlay(w: World): Overlay {
-  const o: Overlay = { selected: ui.sel, target: visible(w, "rim", ui.target) ? ui.target : 0, lines: [], rings: [], glows: [], sees: inSight(w) };
+  const o: Overlay = { selected: ui.sel, target: visible(w, "rim", ui.target) ? ui.target : 0, lines: [], rings: [], glows: [], sees: inSight(w), still: ui.screen === "menu" };
   // Every hull's reach: gun, point defence and sensor rings, faint, and bright on what you have picked.
   o.rings.push(...reachRings(w, ui.sel, o.sees));
   // Every zone as a faint glow on the table, no edge to it: yours blue, the Liberation's orange where your sensors see them.
