@@ -33,6 +33,7 @@ const WIDE: Record<MidKind, number> = { handcart: 1, barrow: 0.7, sawhorse: 0.9,
 const WORK: Partial<Record<MidKind, readonly [Act, number]>> = { sawhorse: ["saw", 0.75], sawbuck: ["saw", 0.8], ladder: ["reach", 0.75], "net-rack": ["mend", 0.8], brazier: ["stir", 0.75], "coal-heap": ["shovel", 1.35], grindstone: ["mend", 0.75], upturned: ["hammer", 1.35], jalopy: ["mend", 2.45], gumbo: ["stir", 0.85], "quilt-frame": ["mend", 0.85], oven: ["stir", 1.15], "flower-cart": ["mend", 1.1], loom: ["mend", 0.85], traps: ["hammer", 1.05], trestle: ["mend", 0.95] };
 const FAT: Partial<Record<FootKind, number>> = { puddle: 0.9, rut: 0.9, drift: 0.9, chalk: 1, dog: 0.55, basket: 0.4, marigolds: 0.5, papers: 0.5, "lamp-row": 0.5 };
 
+const POLES = 9; // metres from one pole beside a road to the next
 const HANGS = new Set<SpanKind>(["wash", "black-wash", "quilts"]);
 interface Kit { over: SpanKind[]; feet: FootKind[]; step: FootKind[]; mids: MidKind[]; /** At work by day, one at each. */ work: MidKind[]; birds: string; dart: string; radio: boolean; shutter: boolean; wrong: WrongKind; /** The furthest a line is strung. */ reach?: number }
 const KITS: Record<number, Kit | undefined> = {
@@ -112,7 +113,10 @@ export function layOut(n: number, p: Plan, on: Walk): Life {
   const near = (l: readonly P3[], x: number, y: number, z: number, d: number) => l.some((q) => Math.abs(q.y - y) < 2 && Math.hypot(q.x - x, q.z - z) < d);
   /** Whether (x, z) and `rad` metres round it is one level floor. */
   const level = (x: number, y: number, z: number, rad: number) => { for (let i = 0; i < 9; i++) { const a = (i / 8) * Math.PI * 2, q = i === 8 ? 0 : rad, h = on.standY(p, x + Math.cos(a) * q, z + Math.sin(a) * q, y); if (h === null || Math.abs(h - y) > 0.02) return false; } return true; };
-  function free(x: number, y: number, z: number, rad: number, solid: boolean) {
+  // a road is for driving on: nothing stands or lies on the asphalt but what the wind puts there
+  const roads = p.floors.filter((f) => f.mat === "asphalt"), onRoad = (x: number, y: number, z: number, rad: number) => roads.some((f) => Math.abs(f.y - y) < 1 && x > f.x0 - rad && x < f.x1 + rad && z > f.z0 - rad && z < f.z1 + rad);
+  function free(x: number, y: number, z: number, rad: number, solid: boolean, blown = false) {
+    if (!blown && onRoad(x, y, z, rad)) return false;
     if (!level(x, y, z, rad + 0.05) || on.blocked(p, x, y, z, rad + 0.05)) return false;
     if (taken.some((o) => Math.abs(o.y - y) < 2 && Math.hypot(o.x - x, o.z - z) < o.r + rad + 0.2)) return false;
     if (near(folk, x, y, z, rad + 0.9) || near(pairs, x, y, z, rad + 1.1) || near(doors, x, y, z, rad + 0.75)) return false;
@@ -131,6 +135,23 @@ export function layOut(n: number, p: Plan, on: Walk): Life {
       if (ok(x, z)) return { x, z };
     }
     return null;
+  }
+  // along a road: a line of tall poles on each kerb with the wires down it, and lights and flags across from pole to pole
+  for (const f of roads) {
+    // a parked car is longer than the round it is walked into
+    for (const t of p.things) if (t.kind === "cart") taken.push({ x: t.x, y: t.y, z: t.z, r: 2.3 });
+    const row = [f.x0 - 0.75, f.x1 + 0.75].map((x) => {
+      const poles: P3[] = [];
+      for (let z0 = f.z1 - 10; z0 > f.z0 + 2; z0 -= POLES) for (const slip of [0, 0.7, -0.7, 1.4, -1.4, 2.1, -2.1]) {
+        // a deck over the road has its own headroom to keep
+        const z = z0 + slip; if (p.floors.some((q) => q.posts && z > q.z0 - 1.6 && z < q.z1 + 1.6 && x > q.x0 && x < q.x1) || !free(x, f.y, z, 0.15, true)) continue;
+        poles.push({ x, y: f.y + 6.9, z }); take(x, f.y, z, 0.15, true); break;
+      }
+      poles.slice(1).forEach((b, i) => life.spans.push({ kind: "wire", a: poles[i]!, b, posts: [true, i === poles.length - 2], sag: 0.35, feet: [f.y, f.y] }));
+      return poles;
+    });
+    const over = kit.over.filter((k) => k !== "wire");
+    row[0]!.forEach((a, i) => { const b = row[1]!.find((q) => Math.abs(q.z - a.z) < 3); if (b) life.spans.push({ kind: over[i % over.length]!, a: { ...a, y: f.y + 5.3 }, b: { ...b, y: f.y + 5.3 }, posts: [false, false], sag: 0.6, feet: [f.y, f.y] }); });
   }
   const flat = (q: Point) => !p.floors.some((f) => slope(f, q.x, q.z) && level(q.x, q.y, q.z, 0.3) === false);
   const spots = all.filter((q) => flat(q) && on.standY(p, q.x, q.z, q.y) !== null);
@@ -257,8 +278,8 @@ export function layOut(n: number, p: Plan, on: Walk): Life {
       continue;
     }
     for (let t = 0; t < 4; t++) {
-      const kind = kit.feet[(k + t) % kit.feet.length]!, rad = FAT[kind] ?? 0.32, under = kind === "puddle" || kind === "drift" || kind === "chalk" || kind === "rut";
-      const c = beside(at, under ? 0.2 : 0.95, 5.5, 1, 14, (x, z) => free(x, at.y, z, rad, false) && (under || offRounds(p, x, at.y, z) > rad + 0.75) && (kind !== "rut" || bareEarth(x, z, at.y)));
+      const kind = onRoad(at.x, at.y, at.z, 0) ? "drift" : kit.feet[(k + t) % kit.feet.length]!, rad = FAT[kind] ?? 0.32, under = kind === "puddle" || kind === "drift" || kind === "chalk" || kind === "rut";
+      const c = beside(at, under ? 0.2 : 0.95, 5.5, 1, 14, (x, z) => free(x, at.y, z, rad, false, kind === "drift") && (under || offRounds(p, x, at.y, z) > rad + 0.75) && (kind !== "rut" || bareEarth(x, z, at.y)));
       if (!c) continue;
       k += t + 1; taken.push({ x: c.x, y: at.y, z: c.z, r: rad });
       life.feet.push({ kind, x: c.x, y: at.y, z: c.z, yaw: under ? Math.atan2(at.dx, at.dz) : r() * Math.PI * 2, along: Math.atan2(at.dx, at.dz) }); break;
