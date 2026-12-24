@@ -2442,6 +2442,23 @@ One command opens each web app on seven phones and a desktop, and draws a board 
 
 </details>
 
+### Git Recon plays on a gamepad from the title to the debrief
+
+You can play all of Git Recon with a gamepad and never touch the keyboard. One press on the title starts your next level.
+
+<details><summary>More</summary>
+
+- An orange ring shows where you are. It moves the way the screen is laid out, and B goes one step back.
+- Start or Esc opens the pause menu: resume, restart, settings and quit.
+- At 1280x720, all the text that you must read is 24 px or more, and nothing is in the outer 5% of the screen. The phone layout did not change.
+- The pad shakes when you hit, and lightly when you miss. The Rumble setting turns it off.
+- `bun run probe git-recon --cmd recon_budget` plays each level and fails one that goes over its frame budget.
+- Other games can use the same menu control: `createPadMenu` in `@rustybuns/game-controls`, with `fakePad` for tests.
+
+See [the game's README](apps/git-recon/README.md).
+
+</details>
+
 ### One controls menu and one UI kit for every game
 
 Each game gets the same cog menu for controls and gamepads, and the same soft, bold buttons and panels, painted in its own colours.

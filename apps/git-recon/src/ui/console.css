@@ -38,6 +38,7 @@ html[data-paused] .eq-coach { display: none; }
 .paused .file::before { content: "GR-04 \2022  ON HOLD"; }
 .paused .card::before { content: "OPERATION \2022  ON HOLD"; }
 .paused .card::after { background: url(/menu/map.svg) center / 108% no-repeat, #fff; }
+.paused #paused-body { margin-right: 92px; }
 .paused .row { display: grid; justify-items: stretch; max-width: 340px; border-top: 0; }
 .paused .row::before { content: none; }
 .paused .row button { justify-content: flex-start; }
