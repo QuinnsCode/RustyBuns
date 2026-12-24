@@ -83,6 +83,11 @@ test("let go of the jets and carve: the wheels scrub some of the speed, not most
   expect(kmh(s)).toBeLessThan(118);
 });
 
+test("a push carves without bogging down: at a slow roll the wheels hardly skid", () => {
+  const push = (steer: number) => roll(Object.assign(start(0, 0, 0, FLAT), { speed: 5 }), 1.5, { throttle: 1, steer }).speed;
+  expect(push(0.5)).toBeGreaterThan(push(0) * 0.8); // 0.87 of it; a skid as wide as at jet speed left 0.72
+});
+
 test("an ollie on the flat reads the speed it rolls at, all the way through the air", () => {
   const s = Object.assign(start(0, 0, 0, FLAT), { speed: 7.2 }), seen: number[] = [];
   roll(s, 1, { jump: true }, (now) => { if (now.air) seen.push(kmh(now)); });

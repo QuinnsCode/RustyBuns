@@ -189,7 +189,7 @@ function faceAngle(level: Level, x: number, z: number, sx: number, sz: number, b
 
 const MAX_SLOPE = 3; // a rise steeper than this (about 72 degrees) in one stride is a wall, not a ramp
 const CARVE = 0.8; // how much speed stiffens the board's turn: at top speed it turns 1/(1+CARVE) as tight
-const CARVE_SLIP = 0.5; // a carve scrubs this share of its sideways pull (speed x turn rate): the wheels skid a little across the way they roll. The parks' gaps are cut to a run-up that loses this much steering at the launch
+const CARVE_SLIP = 0.5; // a carve scrubs this share of its sideways pull (speed x turn rate): the wheels skid a little across the way they roll, less the slower it goes below a push's top speed. The parks' gaps are cut to a run-up that loses this much steering at the launch
 const DRIFT = 0.8; // rad/s the board falls toward downhill per unit of cross slope
 // Legs pump with one stroke: standing up through a curve does work against the floor pressing back (v²/R), so the speed gained is
 // v/R for each metre the legs straighten. The stroke is a leg's reach, so a pump gives a share of the board's energy set by the
@@ -803,7 +803,7 @@ function advance(s: State, inp: Input, level: Level): State {
       const turn = steer * tune.turn * Math.min(1, Math.abs(s.speed) / (3 * T)) / (1 + CARVE * load); // rad/s
       s.yaw += turn * dir * DT;
       s.yaw -= DRIFT * across * DT * Math.min(1, Math.abs(s.speed) / (3 * T)) * dir;
-      s.speed *= 1 - CARVE_SLIP * Math.abs(turn) * DT;
+      s.speed *= 1 - CARVE_SLIP * Math.min(1, load) * Math.abs(turn) * DT;
     }
     s.firing.rear = boosting || (inp.throttle > 0 && s.speed < tune.top);
     s.spin = (s.yaw - yaw0) / DT; // a carve's turn carries into the air off a lip
