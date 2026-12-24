@@ -4,7 +4,7 @@ import { expect, setDefaultTimeout, test } from "bun:test";
 import { chromePath, waitFor } from "../../../scripts/chrome.ts";
 import { noise, together, until, type Page } from "./together-kit.ts";
 
-setDefaultTimeout(300_000); // two pages open the world together, then a whole hunt is played in headless Chrome
+setDefaultTimeout(150_000); // slow: two pages open the world (20 s), then 38 s of a titan's omens, rise and hunt play in real time; about 60 s in all
 
 type Seen = { at: number; id: string; phase: string; t: number; x: number; z: number; film: boolean };
 /** Keeps what this page sees of the titan, five times a second, on the clock both pages share (one machine). */
@@ -31,12 +31,11 @@ test.skipIf(!chromePath())("two friends see one titan: it rises in one place, wi
   await until(() => a.eval<number>(`(() => { const f = mythicMasters.world.online().friends[0]; return f ? Math.hypot(f.x - ${at.x}, f.z - ${at.z}) : 1e9; })()`), (m) => m < 1);
   for (const p of [a, b]) await p.eval(WATCH);
   expect(await Promise.all([a, b].map((p) => p.eval<boolean>(`mythicMasters.titans.summon("blue-ox")`)))).toEqual([true, true]);
-  // From the rise on they run opposite ways, west and east, across its path: it comes from the north. That keeps both clear of
-  // the city gate 100 m north, as a page inside a city stops its hunt.
-  const run = (side: number) => `(() => { window.__run = setInterval(() => { const h = mythicMasters.titans.state().hunt, w = mythicMasters.world.state(); if (h && h.phase !== "omen") mythicMasters.world.face(w.x - ${50 * side}, w.z); }, 100); mythicMasters.hold(["forward", "dash"]); })()`;
-  await Promise.all([a.eval(run(1)), b.eval(run(-1))]);
-  // The omens are 15 s and the rise 9, so this is 20 s of hunt, a hundred looks: apart, they are apart from the first one.
-  for (const p of [a, b]) await waitFor(p, "20 s of the hunt", "(mythicMasters.titans.state().hunt?.t ?? 0) > 44", 90_000, "mythicMasters.titans.state()");
+  // From the rise on they run apart, west and east. Fixed ways, clear of the city gate at (18570, 7665): inside a city a page's hunt stops.
+  const run = (dx: number, dz: number) => `(() => { window.__run = setInterval(() => { const h = mythicMasters.titans.state().hunt, w = mythicMasters.world.state(); if (h && h.phase !== "omen") mythicMasters.world.face(w.x + ${dx}, w.z + ${dz}); }, 100); mythicMasters.hold(["forward", "dash"]); })()`;
+  await Promise.all([a.eval(run(-50, 0)), b.eval(run(50, -25))]);
+  // The omens are 15 s and the rise 9, so this is 14 s of hunt, some 70 looks. Much longer and the ox can reach one of them.
+  for (const p of [a, b]) await waitFor(p, "14 s of the hunt", "(mythicMasters.titans.state().hunt?.t ?? 0) > 38", 60_000, "mythicMasters.titans.state()");
   const [sa, sb] = await Promise.all([a, b].map((p) => p.eval<Seen[]>("(clearInterval(window.__run), clearInterval(window.__watch), mythicMasters.hold(null), window.__seen)")));
   if (!sa || !sb) throw new Error("nothing was seen");
   const far = apart(sa, sb), gaps = (ph: string) => far.filter((f) => f.phase === ph).map((f) => f.m).sort((p, q) => p - q), hunt = gaps("hunt");
