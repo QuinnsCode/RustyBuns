@@ -9,8 +9,10 @@ setDefaultTimeout(chromeStartMs + 90_000);
 let rig: Awaited<ReturnType<typeof playRig>>;
 beforeAll(async () => { rig = await playRig(); });
 afterAll(() => rig.stop());
+const noChrome = !chromePath();
 
-test.skipIf(!chromePath())("named, made, played, changed by an AI and joined by a friend, with nothing deployed", async () => {
+// Its own limit, which CI's timing check reads (it can't read the file's, a sum; nor a limit after `skipIf(f())`).
+test.skipIf(noChrome)("named, made, played, changed by an AI and joined by a friend, with nothing deployed", async () => {
   const { maker, player, signUp, base, CS } = rig;
   const ada = await maker("Ada", "ada@example.com", "Moon Golf");
   expect(ada.play).toBe(`${base}/play/moon-golf`);
@@ -49,4 +51,4 @@ test.skipIf(!chromePath())("named, made, played, changed by an AI and joined by 
   await host.game.run(`document.getElementById("start").click()`);
   for (const p of [host, guest]) await p.game.wait("in one room", `${state}?.party?.room && ${state}.phase === "play"`, 15_000, state);
   expect(await guest.game.run<string>(`${state}.party.room`)).toBe(await host.game.run<string>(`${state}.party.room`));
-});
+}, 30_000);
