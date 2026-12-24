@@ -14,15 +14,20 @@ const html = (body: string) => new Response(`<!doctype html><meta charset="utf-8
 // A page left just as the vault asks for the database: the way out is under way (the next page takes 100 ms to answer), and
 // the main thread is held from the ask until then, so the page freezes in the back/forward cache with the ask unanswered.
 const LEAVING = `<script type="module">
-  for (const ask of ["open", "databases"]) {
-    const real = IDBFactory.prototype[ask];
-    IDBFactory.prototype[ask] = function (...a) {
-      const got = real.apply(this, a);
-      const hold = () => setTimeout(() => { const end = performance.now() + 400; while (performance.now() < end); });
-      if (ask === "open") hold(); else got.then(hold);
-      return got;
+  const holdOpens = (w) => {
+    const open = w.IDBFactory.prototype.open;
+    w.IDBFactory.prototype.open = function (...a) {
+      const asked = open.apply(this, a), end = performance.now() + 400;
+      while (performance.now() < end);
+      return asked;
     };
-  }
+  };
+  holdOpens(window);
+  const append = Element.prototype.append; // a frame of the page's own has its own IndexedDB
+  Element.prototype.append = function (...a) {
+    append.apply(this, a);
+    for (const e of a) if (e instanceof HTMLIFrameElement) holdOpens(e.contentWindow);
+  };
   addEventListener("pagehide", (e) => localStorage.setItem("frozen", e.persisted));
   addEventListener("load", () => setTimeout(() => {
     location.href = "/?slow";
