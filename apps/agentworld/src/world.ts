@@ -5,6 +5,7 @@
 // this page. Pure strings here (no DOM), so the Worker could serve the same document later.
 import { camera } from "./camera.ts";
 import { KIT } from "./kit.ts";
+import { KIT_LIBS } from "./kitLibs.ts";
 import type { Page } from "./page.ts";
 
 /** A model's name among the files beside a world (files.ts): all a world may name when it asks the page for one. */
@@ -15,9 +16,10 @@ export const ROOM_FILES = 24;
 /** Where a world may load libraries from, pinned versions being the author's job (as codeSplitter's LIBRARY_HOSTS). */
 export const LIBRARY_HOSTS = ["https://esm.sh", "https://cdn.jsdelivr.net", "https://unpkg.com", "https://cdnjs.cloudflare.com"];
 
-export const WORLD_CSP = [
+/** The frame's policy. `libs`: this app's own copies of the kit's libraries, each by its whole address, nothing else here. */
+export const worldCsp = (libs: readonly string[] = []) => [
   "default-src 'none'",
-  `script-src 'unsafe-inline' data: ${LIBRARY_HOSTS.join(" ")}`,
+  `script-src 'unsafe-inline' data: ${[...LIBRARY_HOSTS, ...libs].join(" ")}`,
   "style-src 'unsafe-inline' https://fonts.googleapis.com",
   "font-src data: https://fonts.gstatic.com",
   "img-src data: blob:",
@@ -74,8 +76,9 @@ const bareImports = (files: Page["files"], from: string, text: string) =>
 /** A script as a `data:` URL named `path`: a document of its own, so an error's line is the file's line. */
 const dataScript = (text: string, path: string) => `data:text/javascript;charset=utf-8,${encodeURIComponent(`${text}\n//# sourceURL=${path}`)}`;
 
-/** The document the frame opens: index.html with its own scripts and styles carried in it, sealed and reporting. */
-export function worldDoc(page: Page): string {
+/** The document the frame opens: index.html with its own scripts and styles carried in it, sealed and reporting. `origin`
+ *  is the app's, whose copies of the kit's libraries it loads (kitLibs.ts); without one they come from esm.sh. */
+export function worldDoc(page: Page, origin: string | undefined = globalThis.location?.origin): string {
   const files = page.files;
   const index = files["index.html"];
   if (index === undefined) return `<!doctype html><meta charset="utf-8"><body style="margin:0;background:#05060f;color:#9aa0c4;font:14px ui-monospace,monospace;display:grid;place-items:center;height:100vh">No index.html yet: ask your AI to write one.`;
@@ -113,7 +116,11 @@ export function worldDoc(page: Page): string {
       const p = href === null || !/stylesheet/i.test(attr(m, "rel") ?? "") ? null : own(files, "", href);
       return p === null ? m : `<style>${safeIn(files[p]!, "style")}</style>`;
     });
-  const head = `<meta http-equiv="Content-Security-Policy" content="${WORLD_CSP}"><script>${REPORTER}\n${camera(SAID_KEY)}</script><script type="importmap">${safeIn(JSON.stringify({ imports }), "script")}</script>`;
+  // Our copies stand in for their esm.sh addresses, whether a module names one or the world's own map does.
+  const libs: Record<string, string> = origin ? Object.fromEntries(Object.entries(KIT_LIBS).map(([url, path]) => [url, origin + path])) : {};
+  for (const [name, to] of Object.entries(imports)) imports[name] = libs[to] ?? to;
+  const map = safeIn(JSON.stringify({ imports: { ...libs, ...imports } }), "script");
+  const head = `<meta http-equiv="Content-Security-Policy" content="${worldCsp([...new Set(Object.values(libs))])}"><script>${REPORTER}\n${camera(SAID_KEY)}</script><script type="importmap">${map}</script>`;
   // First in the document, so nothing of the world's runs before the policy and the reporter.
   const doctype = html.match(/^\s*<!doctype[^>]*>/i)?.[0] ?? "";
   html = html.slice(doctype.length);

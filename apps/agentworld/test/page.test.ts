@@ -5,7 +5,7 @@ import { Component } from "@effect/ui";
 import { Effect } from "effect";
 import { BUILD_TOOLS, decode, decodeReadFile, inputSchema, type Request, TOOLS } from "../src/tools.ts";
 import { apply, FILE_MAX, listing, type Page, starter, WORLD_MAX } from "../src/page.ts";
-import { worldDoc, WORLD_CSP } from "../src/world.ts";
+import { worldCsp, worldDoc } from "../src/world.ts";
 import { CLAUDE_LINE_LANDS, cloneLines, WE_INSTALL_NOTHING } from "../src/folderWords.ts";
 import { CheckConnect, CoolCopy, CopyText, CreateWorld, FetchFolder, FocusNext, MarkMade, PageMessage, ProfilePageNoDeps, ReportPage } from "../src/ProfilePage.ts";
 import { ASKS } from "../src/asks.ts";
@@ -90,7 +90,7 @@ describe("the sealed frame's document", () => {
       "lib/noise.js": `import { k } from "../k.js"; export const noise = k;`,
       "k.js": "export const k = 1;",
     });
-    expect(doc.startsWith(`<!doctype html><meta http-equiv="Content-Security-Policy" content="${WORLD_CSP}"><script>`)).toBe(true);
+    expect(doc.startsWith(`<!doctype html><meta http-equiv="Content-Security-Policy" content="${worldCsp()}"><script>`)).toBe(true);
     expect(doc).toContain("<style>body{color:red}</style>");
     expect(doc).toContain(`<script src="https://unpkg.com/x.js"></script>`);
     const map = JSON.parse(doc.match(/<script type="importmap">(.*?)<\/script>/)![1]!).imports;
