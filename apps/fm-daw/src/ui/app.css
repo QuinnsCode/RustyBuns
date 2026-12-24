@@ -210,7 +210,8 @@ body:has(.lesson-ask.lesson-float) .sesh { margin-bottom: calc(46 * var(--u, 1px
 .playhead { position: absolute; top: calc(-3 * var(--u, 1px)); bottom: calc(-3 * var(--u, 1px)); width: calc(2 * var(--u, 1px)); background: var(--ink); pointer-events: none; box-shadow: 0 0 calc(6 * var(--u, 1px)) var(--ink); }
 
 /* the view window over the editors (Timeline.tsx) */
-.timeline { display: grid; gap: calc(4 * var(--u, 1px)); min-width: 0; }
+/* the column is the frame's width, whatever is in it: the ruler is as wide as the area was, and an auto column it held open made a narrowed area measure 9px less a render, until React gave up (#8216) */
+.timeline { display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(4 * var(--u, 1px)); min-width: 0; }
 .tl-bar { display: flex; align-items: center; gap: calc(8 * var(--u, 1px)); }
 .overview { position: relative; flex: 1; min-width: 0; height: calc(28 * var(--u, 1px)); background: var(--cell); border: 0; outline: 1px solid var(--edge); border-radius: calc(4 * var(--u, 1px)); overflow: hidden; touch-action: none; cursor: pointer; user-select: none; }
 .overview canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .7; pointer-events: none; }
