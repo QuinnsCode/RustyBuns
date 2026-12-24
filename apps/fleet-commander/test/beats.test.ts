@@ -3,7 +3,8 @@
 // waits under it. Automation starts with scenes off, so the page is asked for them (?scenes=on).
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { join } from "node:path";
-import { launchChrome, load, openTab, startVite, waitFor } from "../../../scripts/chrome.ts";
+import { launchChrome, load, openTab, startVite, type Tab, waitFor } from "../../../scripts/chrome.ts";
+import { CORE, CORE_PHASES } from "../src/chase/campaign.ts";
 import { huddleOff } from "./huddle-off.ts";
 
 setDefaultTimeout(120_000);
@@ -16,6 +17,26 @@ beforeAll(async () => {
 afterAll(() => { chrome?.stop(); vite?.stop(); });
 
 interface Story { on: boolean; played: string[]; playing: string | null }
+
+/** Put a chase player on the page and answer the call that takes one step a look, true once `done` holds (`up` is the
+ *  scene that is up, `s` the state). A step skips the scene that is up (a click while one loads would skip it unseen),
+ *  fights on, or engages; the Director's order at the Core is answered with `pass`. window.__seen lists the scenes seen. */
+async function stepper(tab: Tab, done: string, pass: "refuse" | "cover" = "refuse") {
+  await tab.eval(`(window.__seen = [], window.__step = async () => {
+    const s = fleetCommander.state(), up = s.story.playing;
+    if (up && up !== "loading" && up !== window.__seen.at(-1)) window.__seen.push(up);
+    if (${done}) return true;
+    if (up && up !== "loading") document.getElementById("story").click();
+    else if (!up && !s.chase.outcome) { if (s.screen === "battle") { fleetCommander.pass("${pass}"); fleetCommander.run(30); } else fleetCommander.engage(); }
+    await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+    return false;
+  }, 0)`);
+  return "window.__step()";
+}
+
+/** A new chase set down at the Core's last battle, its record clean. state().chase is the page's own chase, so this is
+ *  the test's hand on it: the game has no such door, and a chase fought with no orders never gets here. */
+const atTheDirector = (tab: Tab) => tab.eval(`(Object.assign(fleetCommander.campaign(1), { system: ${CORE}, phase: ${CORE_PHASES.indexOf("director")} }), 0)`);
 
 test("the chase opens on the bridge scene, Esc skips it, and the first drive kill plays its scene with the battle held", async () => {
   const tab = await openTab(chrome.cdp, { w: 1000, h: 700 });
@@ -131,21 +152,37 @@ test("a chase plays its first system's film, and the battle that loses your flag
 
   // Seed 9, fought with no orders given: the flagship falls at the first system's anchorage. Every scene on the way is skipped.
   await tab.eval("(fleetCommander.campaign(9), 0)");
-  // One step a look: skip the scene that is up (a click while one loads would skip it unseen), fight on, or engage.
-  await tab.eval(`(window.__seen = [], window.__step = async () => {
-    const s = fleetCommander.state(), up = s.story.playing;
-    if (up && up !== "loading" && up !== window.__seen.at(-1)) window.__seen.push(up);
-    if (up === "our-end") return true;
-    if (up && up !== "loading") document.getElementById("story").click();
-    else if (!up && !s.chase.outcome) { if (s.screen === "battle") fleetCommander.run(30); else fleetCommander.engage(); }
-    await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
-    return false;
-  }, 0)`);
-  await waitFor(tab, "our death", "window.__step()", 60_000);
+  await waitFor(tab, "our death", await stepper(tab, "up === 'our-end'"), 60_000);
   const seen = await tab.eval<string[]>("window.__seen");
   expect(seen).toContain("alkatra");
   expect(seen.at(-1)).toBe("our-end");
   expect(await tab.eval<string | null>("fleetCommander.state().chase.outcome")).toBe("lost");
+  expect(tab.noise.filter((n) => !n.startsWith("HTTP "))).toEqual([]);
+  await tab.close();
+});
+
+test("a chase won at the Core with a clean record ends on the last order, then the armada", async () => {
+  const tab = await openTab(chrome.cdp, { w: 1000, h: 700 });
+  await load(chrome.cdp, tab, `${vite.url}?scenes=on`, 0);
+  await waitFor(tab, "the game", "!!window.fleetCommander?.state().battle", 60_000);
+  await atTheDirector(tab);
+  await waitFor(tab, "the armada", await stepper(tab, "up === 'the-armada'"), 60_000);
+  expect((await tab.eval<string[]>("window.__seen")).slice(-2)).toEqual(["last-order", "the-armada"]);
+  expect(await tab.eval<string>("document.getElementById('report-title').textContent")).toBe("In command");
+  expect(tab.noise.filter((n) => !n.startsWith("HTTP "))).toEqual([]);
+  await tab.close();
+});
+
+test("a chase won at the Core and blamed ends on the last order, with no armada", async () => {
+  const tab = await openTab(chrome.cdp, { w: 1000, h: 700 });
+  await load(chrome.cdp, tab, `${vite.url}?scenes=on`, 0);
+  await waitFor(tab, "the game", "!!window.fleetCommander?.state().battle", 60_000);
+  await atTheDirector(tab);
+  // Covering the pass and sending nothing to the star side is the slip that earns the blame.
+  await waitFor(tab, "the debrief with every scene done", await stepper(tab, "s.screen === 'report' && !up && !s.story.next.length", "cover"), 60_000);
+  expect((await tab.eval<string[]>("window.__seen")).at(-1)).toBe("last-order");
+  expect((await tab.eval<Story>("fleetCommander.scenes()")).played).not.toContain("the-armada");
+  expect(await tab.eval<string>("document.getElementById('report-title').textContent")).toBe("Blamed");
   expect(tab.noise.filter((n) => !n.startsWith("HTTP "))).toEqual([]);
   await tab.close();
 });
