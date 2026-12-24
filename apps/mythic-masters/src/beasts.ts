@@ -159,6 +159,8 @@ export const BLOWS: Record<string, Blows> = {
     },
   },
 };
+/** Heavy beasts on four feet with a horn to hook with, which strike as the hodag does. */
+const HORNED = new Set(["emela-ntouka", "camahueto"]);
 const AT_EASE: Stand = { x: 0, y: 0, pitch: 0, yaw: 0, roll: 0, headX: 0, headY: 0, headZ: 0 };
 const STAND_KEYS = Object.keys(AT_EASE) as (keyof Stand)[];
 /** When a blow is in which pose: gathered by `GATHERED` of the wind-up, let go at `LOOSED` of it; and how fast (per second) the body follows. */
@@ -219,7 +221,8 @@ export function hangingLimbs(rig: RigResult, sheet: BeastRig, head: number[]): {
 /** How much of the body's weight a move throws into it: a jab barely shifts it, a slam drops it. */
 const WEIGHT: Record<Move["slot"], number> = { light: 0.25, heavy: 1, launcher: 0.7, special: 0.3, beam: 0.4, ultimate: 1.2 };
 
-export interface Beast { model: Model; rig: RigResult; sheet: BeastRig }
+/** `knees`: the joints `jointed` gave it that bend one way. */
+export interface Beast { model: Model; rig: RigResult; sheet: BeastRig; knees?: readonly number[] }
 /** How many beasts stay loaded: 70-odd species at ~0.3 MB each would hold 20 MB on a phone, so a long walk lets the oldest go. */
 export const BEAST_CAP = 12;
 // A Map keeps insertion order, so the first key is the beast used longest ago: a hit moves its key to the end.
@@ -578,7 +581,7 @@ export const QUADS: Record<Quad, { gait: Gait; idle: Idle; strike: Strike; hit: 
   // a reptile stays flat and swings its whole spine into the bite, the tail whipping round the other way; struck, it
   // flattens onto its belly
   sprawl: { gait: { ...GAIT, bob: 0.008, roll: 0.05, sink: 0.08, stride: 0.8, crouch: 0.07, shoulder: 0.13 }, idle: { breath: 0.7, shift: 0, crouch: 0.06 },
-    strike: { coil: 0.8, rear: -0.05, reach: 0.9, twist: 2, follow: 1.2, tail: 0.14 }, hit: { flinch: 0.7, shove: 0.8, sink: 1.4, land: 1.2, rise: 0.4 } },
+    strike: { coil: 0.8, rear: -0.05, reach: 0.9, twist: 2, follow: 1.2, tail: 0.2 }, hit: { flinch: 0.7, shove: 0.8, sink: 1.4, land: 1.2, rise: 0.4 } },
 };
 /** Each four-footed beast's kind, by the animal its legend draws on. One left out walks the plain way (the trout on
  * legs) or bounds (the hopping hares, `HARES`). */
@@ -748,7 +751,7 @@ const LEGS: Record<string, Paces> = {
 /** A pace's legs, and how the same kind runs, backs off and circles: the shorter, lower steps of giving ground and going round. */
 const pacesOf = (walk: Legs, run: Partial<Legs>): Paces => ({
   walk, trot: { ...walk, ...run }, gallop: { ...walk, ...run },
-  back: { ...walk, roll: walk.roll * 0.6, bend: walk.bend * 0.6, shift: walk.shift * 0.6, back: walk.back * 0.4, narrow: Math.min(1, walk.narrow + 0.1), out: walk.out / 2, liftF: walk.liftF * 0.9, liftH: walk.liftF * 0.9, toeH: walk.toeF, slow: 1.1, lean: -0.4 },
+  back: { ...walk, roll: walk.roll * 0.6, bend: walk.bend * 0.6, shift: walk.shift * 0.6, back: walk.back * 0.4, narrow: Math.min(1, walk.narrow + 0.1), out: walk.out / 2, liftF: walk.liftF * 0.9, liftH: walk.liftF * 0.9, toeH: walk.toeF, slow: 0.85, lean: -0.4 },
   side: { ...walk, square: Math.max(0.3, walk.square), roll: walk.roll * 0.6, bend: walk.bend * 0.4, shift: walk.shift * 0.6, back: walk.back * 0.4, narrow: 0.95, out: 0, liftF: walk.liftF * 0.9, liftH: walk.liftF * 0.9, toeH: walk.toeF, slow: 1.15, lean: 0 },
 });
 /** Each four-footed kind's legs, on the hodag's plan (the shoulders held still, the hinds pushing, the fronts carrying), by the
@@ -756,18 +759,19 @@ const pacesOf = (walk: Legs, run: Partial<Legs>): Paces => ({
  * horse's stiff back and high knees; a bear's broad, heavy sway; a lizard's legs flung out round, the spine doing the work. */
 const QUAD_LEGS: Record<Quad, Paces> = {
   canine: pacesOf({ square: 0, roll: 0.025, bend: 0.06, shift: 0.02, tip: 0.05, turn: 0.35, nod: 0.12, back: 0.07, narrow: 0.8, wide: 0.92, out: 0.02, liftF: 0.65, liftH: 0.5, toeF: 0.6, toeH: 0.9, slow: 1.2, lean: 1 }, { nod: 0.3, back: 0.08, toeH: 1, slow: 1.1 }),
-  feline: pacesOf({ square: 0, roll: 0.04, bend: 0.1, shift: 0.03, tip: 0.06, turn: 0.4, nod: 0.12, back: 0.09, narrow: 0.62, wide: 0.75, out: 0.03, liftF: 0.5, liftH: 0.4, toeF: 0.55, toeH: 0.8, slow: 1.3, lean: 1 }, { roll: 0.03, nod: 0.35, slow: 1.15 }),
+  feline: pacesOf({ square: 0, roll: 0.04, bend: 0.1, shift: 0.03, tip: 0.06, turn: 0.4, nod: 0.12, back: 0.09, narrow: 0.62, wide: 0.75, out: 0.03, liftF: 0.5, liftH: 0.4, toeF: 0.55, toeH: 0.8, slow: 1.2, lean: 1 }, { roll: 0.03, nod: 0.2, slow: 1.1 }),
   hoofed: pacesOf({ square: 0, roll: 0.015, bend: 0.02, shift: 0.015, tip: 0.03, turn: 0.2, nod: 0.1, back: 0.05, narrow: 0.88, wide: 0.92, out: 0, liftF: 0.85, liftH: 0.6, toeF: 0.8, toeH: 1, slow: 1.15, lean: 1 }, { nod: 0.2, liftF: 1, slow: 1.05 }),
   heavy: LEGS.hodag!,
-  sprawl: pacesOf({ square: 0, roll: 0.03, bend: 0.18, shift: 0.04, tip: 0.05, turn: 0.45, nod: 0.08, back: 0.04, narrow: 1.05, wide: 1.1, out: 0.09, liftF: 0.4, liftH: 0.35, toeF: 0.4, toeH: 0.6, slow: 1.3, lean: 0.6 }, { nod: 0.15, bend: 0.14, slow: 1.15 }),
+  sprawl: pacesOf({ square: 0, roll: 0.03, bend: 0.18, shift: 0.04, tip: 0.05, turn: 0.45, nod: 0.08, back: 0.04, narrow: 1.05, wide: 1.1, out: 0.09, liftF: 0.4, liftH: 0.35, toeF: 0.4, toeH: 0.6, slow: 1.15, lean: 0.6 }, { nod: 0.15, bend: 0.14, slow: 1.05 }),
 };
 /** A two-footed beast keeps its kind's own sway; its hips are held as a four-footed one's shoulders are, its feet come in under it. */
 const twoLegs = (own: Legs): Paces => pacesOf({ ...own, shift: 0.03, tip: 0.08, turn: 0.4, nod: 0.12, narrow: 0.85, liftH: 0.7, slow: 1.15 }, { nod: 0.2, shift: 0.015, liftH: 0.9, slow: 1.05 });
-/** How a beast's legs go at each pace: its own way (LEGS), or its kind's. Null for one that bounds, crawls or goes on six. */
+/** How a beast's legs go at each pace: its own way (LEGS), or its kind's. Null for one of no kind, or that bounds, crawls, goes on six, or has a whole walk of its own (GAITS: the apes). */
 function legsOf(id: string, feet: number, plain: Legs): Paces | null {
   if (LEGS[id]) return LEGS[id];
-  if (!KNEES.on || bounds(id)) return null;
-  return feet === 4 ? QUAD_LEGS[quadOf(id) ?? "canine"] : feet === 2 ? twoLegs(plain) : null;
+  if (!KNEES.on || bounds(id) || GAITS[id]) return null;
+  const quad = quadOf(id);
+  return feet === 4 ? quad ? QUAD_LEGS[quad] : null : feet === 2 ? twoLegs(plain) : null;
 }
 /** How fast (per second) the legs take up a pace's ways and leave them. */
 const LEGS_EASE = 6;
@@ -1029,7 +1033,7 @@ export class Puppet {
     this.style = STYLE[archetype];
     this.archetype = archetype;
     this.gait = gaitOf(model.name);
-    this.blows = BLOWS[model.name] ?? {};
+    this.blows = BLOWS[model.name] ?? (KNEES.on && HORNED.has(model.name) ? BLOWS.hodag! : {});
     this.plain = { ...PLAIN, roll: this.gait.roll, bend: this.gait.shoulder }; this.leg = { ...this.plain };
     this.legs = legsOf(model.name, sheet.feet.length, this.plain);
     this.idle = idleOf(model.name);
@@ -1098,7 +1102,8 @@ export class Puppet {
     // below the hips; the rest of the body (spine, neck, tail) is stiffer near the root and looser out along it.
     const legJoints = new Set<number>();
     for (const ft of sheet.feet) for (let j = ft, y0 = rig.joints[1]!; j >= 0 && rig.joints[j * 3 + 1]! < y0 - 0.05; j = rig.parents[j]!) legJoints.add(j);
-    this.ik = new IkRig(rig.joints, rig.parents, (j) => (legJoints.has(j) ? 0.85 : 0.9));
+    const hinge = new Set(beast.knees);   // a knee bends one way: fore and aft
+    this.ik = new IkRig(rig.joints, rig.parents, (j) => (hinge.has(j) ? { min: [0, 0, -1.6], max: [0, 0, 1.6] } : legJoints.has(j) ? 0.85 : 0.9));
     const isFoot = new Set(sheet.feet);
     for (const t of this.ik.tips) if (!isFoot.has(t)) this.ik.setPinned(t, false);
     this.rest = new THREE.Vector3(...this.ik.worldPosition(0));
@@ -1859,8 +1864,8 @@ export class Puppet {
         this.blocked = blocked;
       } else this.blocked = false;
     }
-    const bounce = mo === "drum" ? Math.sin(tick * 0.9) * 0.05 * wk : 0, arch = mo === "roll" ? mk * 0.04 : 0;
-    let ry = bodyY + bob + heave + (thrown.y + rear * 0.12 - lunge * 0.06 - dip - this.recoil * 0.07 * this.upright + bounce + arch) * h;
+    const bounce = mo === "drum" ? Math.sin(tick * 0.9) * 0.05 * wk : 0;
+    let ry = bodyY + bob + heave + (thrown.y + rear * 0.12 - lunge * 0.06 - dip - this.recoil * 0.07 * this.upright + bounce) * h;
     // the standing feet stay down: the hips sit no higher than every planted leg reaches (a bob or a sway that lifted them
     // off it stood the body on a lifted foot, or on none), lowered by up to the gait's sink of the height for it
     if (grounded && !hanging && !rear) {

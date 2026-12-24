@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { rigFromWire } from "@rustybuns/rig";
+import { jointed } from "../src/knees.ts";
 import { int, obj, opt } from "@rustybuns/util/guard";
 import { loadGlb } from "@rustybuns/rig/model";
 import * as THREE from "three";
@@ -21,7 +22,7 @@ async function beast(id: string): Promise<Beast> {
   const sheet = BeastRig(await Bun.file(join(APP, "public", "models", `${id}.rig.json`)).json());
   const model = await loadGlb(await Bun.file(join(APP, "public", "models", `${id}.glb`)).arrayBuffer(), id);
   const t = (a: number[]): [number, number, number] => [a[0]!, a[1]!, a[2]!];
-  return { model, sheet, rig: rigFromWire({ ...sheet, grid: { ...sheet.grid, dims: t(sheet.grid.dims), origin: t(sheet.grid.origin) } }) };
+  return jointed({ model, sheet, rig: rigFromWire({ ...sheet, grid: { ...sheet.grid, dims: t(sheet.grid.dims), origin: t(sheet.grid.origin) } }) });
 }
 
 describe("every beast sheet is built and rigged", () => {

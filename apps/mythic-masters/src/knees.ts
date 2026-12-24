@@ -55,8 +55,11 @@ function strongest(rig: RigResult, v: number) {
   return rig.skinIndex[v * 4 + top]!;
 }
 
+/** Kept on the legs their files give them: a fish that stands on its fins, and a hare whose hop is set for legs hung from one joint. */
+const AS_BUILT = new Set(["fur-bearing-trout", "jackalope"]);
 /** The beast with a hip and a knee in every leg. The same beast back when none is missing. */
 export function jointed(beast: Beast): Beast {
+  if (AS_BUILT.has(beast.model.name)) return beast;
   const { rig, sheet, model } = beast, at0: Float32Array = new Float32Array(rig.skinIndex.length / 4 * 3);
   for (const { geometry, start, count } of model.parts) {
     const at = geometry.getAttribute("position");
@@ -108,7 +111,7 @@ export function jointed(beast: Beast): Beast {
   }
   const to = (list: number[]) => list.map((j) => now[j]!);
   return {
-    ...beast, rig: { ...rig, joints: Float32Array.from(joints), parents: Int32Array.from(parents), skinIndex, skinWeight },
+    ...beast, knees: made.map((m) => m.knee), rig: { ...rig, joints: Float32Array.from(joints), parents: Int32Array.from(parents), skinIndex, skinWeight },
     sheet: { ...sheet, tips: to(sheet.tips), feet: to(sheet.feet), wings: to(sheet.wings), ...(sheet.names ? { names } : {}) },
   };
 }

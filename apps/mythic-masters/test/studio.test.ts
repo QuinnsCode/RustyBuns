@@ -6,6 +6,7 @@ import type * as THREE from "three";
 import { rigFromWire } from "@rustybuns/rig";
 import { loadGlb } from "@rustybuns/rig/model";
 import { BeastRig, Puppet, RING, type Beast } from "../src/beasts.ts";
+import { jointed } from "../src/knees.ts";
 import { body, ROSTER } from "../src/roster.ts";
 import { newMatch } from "../src/sim.ts";
 import { CLIPS, place, play } from "../scripts/studio-clips.ts";
@@ -14,7 +15,7 @@ const MODELS = join(import.meta.dir, "../public/models");
 async function beast(id: string): Promise<Beast> {
   const sheet = BeastRig(await Bun.file(join(MODELS, `${id}.rig.json`)).json());
   const three = (a: number[]): [number, number, number] => [a[0]!, a[1]!, a[2]!];
-  return { sheet, model: await loadGlb(await Bun.file(join(MODELS, `${id}.glb`)).arrayBuffer(), id), rig: rigFromWire({ ...sheet, grid: { ...sheet.grid, dims: three(sheet.grid.dims), origin: three(sheet.grid.origin) } }) };
+  return jointed({ sheet, model: await loadGlb(await Bun.file(join(MODELS, `${id}.glb`)).arrayBuffer(), id), rig: rigFromWire({ ...sheet, grid: { ...sheet.grid, dims: three(sheet.grid.dims), origin: three(sheet.grid.origin) } }) });
 }
 
 test("the hodag walks, trots, runs, backs off, circles and swings on mirrored legs that hold the ground", async () => {
