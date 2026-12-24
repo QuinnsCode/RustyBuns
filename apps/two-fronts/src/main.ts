@@ -23,6 +23,7 @@ import { heroPlace, sheet } from "./war/sheet.ts";
 import { POINTS, WARS, holdsGoal, isFrost, objective } from "./war/objectives.ts";
 import { about, icon, info, tip } from "./ui/icons.ts";
 import { PRESETS, PRESET_IDS, deploy, emptyDeployment, loadoutOf, placeLoadout, presetDeployment, room, totals, valueOf, type Loadout, type PresetId } from "./war/fleet.ts";
+import { BIG_SCREEN } from "./ui/labels.ts";
 import { MODE_INFO, voteScreen, type VoteSeat } from "./ui/vote.ts";
 import { run } from "./battle/sim.ts";
 import { PLACES } from "./battle/cutscenes.ts";
@@ -82,7 +83,7 @@ let selected: string | null = null;
 let sent = read<{ id: string; turn: number; orders: Orders }>(SENT);
 let busy = false; // a call to the server, or a battle, is under way
 // A wide window is laid out like a handheld console's screen: 24 px letters inside a safe edge (big.css, #8322).
-const bigScreen = matchMedia("(min-width: 1100px) and (min-height: 600px)");
+const bigScreen = matchMedia(BIG_SCREEN);
 let overviewOpen = !bigScreen.matches;
 // While the fleets are being chosen: how many ships and armies this seat has to place.
 let loadout: Loadout | null = null;

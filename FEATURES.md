@@ -2486,7 +2486,7 @@ You can play the full war in Two Fronts with a gamepad: the title, the map, the 
 <details><summary>More</summary>
 
 - A yellow ring always shows which control is in your hand. It moves the way the screen is laid out. The shoulder buttons go through the phases of the turn.
-- At 1280x720, each letter is 24 px or more, and nothing is in the outer 5% of the screen. The phone layout did not change.
+- At 1280x720, each letter is 24 px or more, and nothing is in the outer 5% of the screen. The phone layout did not change. The label of a far weapon stays inside that edge too, and when two overlap, only the nearest shows.
 - Start or Esc opens the pause menu: resume, how to play, settings and quit.
 - A new phase, a played card and a fight result each get one short movement. A fight result also shakes the pad. You can turn off the two effects: use reduced motion for the first and the Rumble setting for the second.
 
