@@ -105,11 +105,11 @@
       <div class="tome paper">
         <!-- the boards the leaves are bound in, and the edges of the leaves under the top one (src/tome.css) -->
         <i class="boards" aria-hidden="true"></i>
-        <nav id="journalTabs" class="ribbons" aria-label="Chapters"></nav>
+        <nav id="journalTabs" class="markers" aria-label="Chapters"></nav>
         <!-- the running heads, as a book you hold has them: the book's name over the left page, the chapter over the
              right (one line on a phone). The chapter's engraving, the vine rule, the Book's blessing and its
              demand open the left page (drawJournal in src/main.ts). -->
-        <header><h1><span class="rh">The Compendium</span><span class="rh chapter" id="runningHead"></span></h1><button id="closeJournal" title="Close (Tab)" aria-label="Close">x</button></header>
+        <header><h1><span class="rh">The Compendium</span><span class="rh chapter" id="runningHead"></span></h1><p class="demand head-says" data-page></p><button id="closeJournal" title="Close (Tab)" aria-label="Close">x</button></header>
         <div id="journalBody" class="leaf"></div>
         <p class="folio-no" aria-hidden="true"></p><p class="folio-no" aria-hidden="true"></p>
       </div>

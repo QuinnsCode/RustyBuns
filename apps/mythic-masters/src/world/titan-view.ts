@@ -11,7 +11,7 @@ import { icon } from "../icons.ts";
 import { regionAt, type World, heightAt } from "./world.ts";
 import { FLORA, GLADE, glade, grove } from "./flora.ts";
 import { POIS, shelterAt, type Log } from "./poi.ts";
-import { DEEP, DOOR_R, dueAt, HIPS, jaws, LASTS, newHunt, PHASES, riseAt, shakeAt, stepHunt, titanOf, TITANS, WORDS, type Hunt, type Phase, type Prey, type Spot, type Titan, type TitanId } from "./titans.ts";
+import { DEEP, DOOR_R, dueAt, HIPS, jaws, LASTS, newHunt, PHASES, riseAt, shakeAt, stepHunt, STIRS, titanOf, TITANS, WORDS, type Hunt, type Phase, type Prey, type Spot, type Titan, type TitanId } from "./titans.ts";
 
 /** What a titan's body is told each frame; `feet` are the ox's hooves in its own metres (front left, front right, back left, back right). */
 export interface TitanState { speed: number; phase: Phase; jaw: number; turn: number; feet?: readonly { x: number; z: number; up: number }[] }
@@ -24,6 +24,9 @@ export interface TitanHooks {
   ready(fresh: boolean): boolean;
   /** The Book's line once it is over: you lived (and it writes the page) or were taken. HTML for its scrap. */
   over(id: TitanId, how: "lived" | "taken"): string;
+  /** The Book feels it before you do, and writes: a minute before its omens (`stirs`); as they begin, `near` you or only heard of (`omen`). */
+  stirs(id: TitanId): void;
+  omen(id: TitanId, near: boolean): void;
   /** Where your soul wakes: your last fire's place id, or null with none lit. */
   fire(): string | null;
   /** Settings > Display > Screen shake, 0 with reduced motion. */
@@ -86,6 +89,8 @@ export const SEES_OVER = 1.3;
 export function titanView(group: THREE.Group, w: World, hud: HTMLElement, hooks: TitanHooks | undefined, doors: () => readonly Spot[]) {
   const ground = (x: number, z: number) => heightAt(w, x, z);
   let hunt: Hunt | null = null, model: TitanModel | null = null, y = 0, done = "", nearest = Infinity, thud = 0, kick = 0, awe = 0, clock = 0, prey: Prey[] = [], soul: { t: number; id: TitanId; from: THREE.Vector3; away: Spot; said: boolean } | null = null;
+  /** The rising the Book has already felt coming. */
+  let stirred: string | null = null;
   let make: ((id: TitanId) => TitanModel) | null = null;
   const load: (() => Promise<{ titanModel(id: TitanId): TitanModel }>) | undefined = models["./titan-models/index.ts"];
   /** Fetched the first time a titan is due, so a walk without one pays nothing. */
@@ -202,6 +207,7 @@ export function titanView(group: THREE.Group, w: World, hud: HTMLElement, hooks:
      */
     update(dt: number, o: { me: Spot; id: string; region: number; t: number; day0: number; company: readonly Company[]; log: Log | null; indoors?: boolean; home(fire: string | null): void; flush(): void }): string[] {
       const say: string[] = [];
+      let warned = false;
       clock += dt; thud = Math.max(0, thud - dt * 1.6); kick = Math.max(0, kick - dt * 2.5);
       const tall = hunt && hunt.phase !== "omen" && !soul ? hunt.titan.tall / 90 : 0;
       awe += clamp(tall - awe, -dt / 2, dt / 2);
@@ -219,14 +225,16 @@ export function titanView(group: THREE.Group, w: World, hud: HTMLElement, hooks:
         if (s.t >= SOUL) { soul = null; shroud.hidden = true; shroud.innerHTML = ""; }
       } else if (!hunt) {
         const due = dueAt(o.region, o.t, o.day0), key = due && `${o.region}:${due.day}`;
+        const soon = due ? null : dueAt(o.region, o.t + STIRS, o.day0), next = soon && `${o.region}:${soon.day}`;
+        if (soon && next !== stirred && !o.indoors && hooks?.ready(true)) { stirred = next; hooks.stirs(soon.titan.id); }
         if (due && key && key !== done && due.since < LASTS / 2 && !o.indoors) {
           done = key;
           void fetchModels();
           if (hooks?.ready(true)) {
             // Everyone in the region works from the same one of them, so it comes up in the same place on every page.
             const by = [{ id: o.id, ...o.me }, ...o.company].sort((a, b) => (a.id < b.id ? -1 : 1))[0]!;
-            if (begin(due.titan, by, due.day * 7 + o.region, due.since)) { say.push(`${icon("triangle-alert")} ${esc(WORDS[due.titan.id].omen)}`); o.flush(); }
-            else say.push(`${icon("waves")} ${esc(WORDS[due.titan.id].far)}`);
+            if (begin(due.titan, by, due.day * 7 + o.region, due.since)) { hooks.omen(due.titan.id, true); warned = true; o.flush(); }
+            else hooks.omen(due.titan.id, false);
           }
         }
       }
@@ -244,7 +252,7 @@ export function titanView(group: THREE.Group, w: World, hud: HTMLElement, hooks:
       const h = hunt, was = h.t, unseen = (p: Spot) => Math.hypot(p.x - h.x, p.z - h.z) > h.titan.tall * SEES_OVER && wooded(w, p.x, p.z);
       prey = [{ id: o.id, x: o.me.x, z: o.me.z, safe: !!o.indoors || safeAt(o.log, o.me), hidden: unseen(o.me) }, ...o.company.map((p) => ({ id: p.id, x: p.x, z: p.z, safe: safeAt(o.log, p), hidden: unseen(p) }))];
       const events = stepHunt(h, dt, soul ? prey.slice(1) : prey, ground), from = h.titan.swims ? jaws(h) : h;
-      if (was === 0 || was < dt) { if (!say.length) { say.push(`${icon("triangle-alert")} ${esc(WORDS[h.titan.id].omen)}`); o.flush(); } if (!o.company.length) hooks?.film?.want(h.titan.id); }
+      if (was === 0 || was < dt) { if (!warned) { hooks?.omen(h.titan.id, true); o.flush(); } if (!o.company.length) hooks?.film?.want(h.titan.id); }
       const d = Math.hypot(from.x - o.me.x, from.z - o.me.z);
       nearest = h.titan.swims ? d : Math.min(d, ...h.hooves.map((f) => Math.hypot(f.x - o.me.x, f.z - o.me.z)));
       for (const e of events) {

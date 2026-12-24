@@ -58,8 +58,9 @@ test.skipIf(!chromePath())("pause, the field chart and the line-up all open in t
       // every chapter keeps its ink on the paper, the ones new to the Book too
       for (const t of ["binding", "settings", "lineup"]) { await tab.eval(`mythicMasters.journey.tab('${t}')`); await onPage(`the ${t} chapter`, "journal"); }
 
-      // the field chart is in the Book's last pages on a spread, a ribbon of it on a phone, laid down on its page
-      if (size.w >= 960) { await tab.eval("mythicMasters.journey.tab('settings')"); await click(tab, "#journalBody [data-works=chart]"); } else await click(tab, ".controls-host .fc-open");
+      // the field chart is in the Book's last pages, laid down on them
+      await tab.eval("mythicMasters.journey.tab('settings')");
+      await click(tab, "#journalBody [data-works=chart]");
       await onPage("the field chart", "fchart paper");
       await tab.eval("mythicMasters.chart.close()");
       await sees("the chart shut", "!mythicMasters.overflow().pages.includes('fchart paper')");

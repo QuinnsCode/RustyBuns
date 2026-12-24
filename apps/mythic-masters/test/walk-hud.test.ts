@@ -57,7 +57,7 @@ test.skipIf(!chromePath())("walking: the map in three sizes, and the Book's dial
     await key("keyDown", "Tab", 9); await key("keyUp", "Tab", 9);
     await sees("the walk again", "document.querySelector('#journal').hidden");
     await key("keyDown", "Tab", 9); await key("keyUp", "Tab", 9);
-    await sees("the Book at its Journal", "!document.querySelector('#journal').hidden && document.querySelector('#runningHead').textContent === 'Journal' && !!document.querySelector('#journalBody .owed') && !!document.querySelector('#journalBody .happenings li')");
+    await sees("the Book at its Journal", "!document.querySelector('#journal').hidden && document.querySelector('#runningHead').textContent === 'Journal' && !!document.querySelector('#journalBody .owed') && !!document.querySelector('#journalBody .living li')");
   } finally {
     chrome.stop(); vite.stop();
   }
