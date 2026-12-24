@@ -3,10 +3,11 @@
 // width held the frame's column open, so each measure moved the next one until React took the whole desk down).
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, openTab } from "../../../scripts/chrome.ts";
-import { chrome, hasChrome, useBrowser, vite, waitFor } from "./browser-kit.ts";
+import { chrome, hasChrome, useBrowser, vite, waitFor, warmPage } from "./browser-kit.ts";
 
-setDefaultTimeout(90_000); // vite serves the desk cold
+setDefaultTimeout(30_000);
 useBrowser();
+warmPage("desk", `!!document.querySelector(".timeline .roll-area")`);
 
 test.skipIf(!hasChrome)("narrowing the window leaves the desk up and its ruler on the roll", async () => {
   const tab = await openTab(chrome.cdp, { w: 1280, h: 720 });
@@ -17,7 +18,7 @@ test.skipIf(!hasChrome)("narrowing the window leaves the desk up and its ruler o
       const [frame, ruler, area] = [".timeline", ".timeline .tl-ruler", ".timeline .roll-area"].map((q) => document.querySelector(q)?.getBoundingClientRect());
       return !!frame && !!ruler && !!area && area.width > 100 && Math.abs(ruler.left - area.left) <= 1 && Math.abs(ruler.width - area.width) <= 1 && area.right <= frame.right + 1;
     })()`;
-    await waitFor(tab, "the desk at 1280", lined, 60_000);
+    await waitFor(tab, "the desk at 1280", lined, 20_000);
     for (const width of [820, 390, 1280]) {
       await tab.call("Emulation.setDeviceMetricsOverride", { width, height: 720, deviceScaleFactor: 1, mobile: false });
       await waitFor(tab, `the page at ${width}`, `innerWidth === ${width}`, 10_000);
