@@ -1,20 +1,21 @@
 // One journey on a gamepad and nothing else: title, kit page and back, into Boot camp in one press, pause, settings and
 // back, a restart, a miss that buzzes, the last guard shot down, the debrief, and out to the levels. The pad is a
 // pretend one (fakePad in @rustybuns/game-controls); the only help is that all but one guard is already down.
-import { expect, setDefaultTimeout, test } from "bun:test";
+import { expect, test } from "bun:test";
 import { fakePad } from "@rustybuns/game-controls";
 import { chromePath, launchChrome, load, openTab, startVite, waitFor } from "../../../scripts/chrome.ts";
-
-setDefaultTimeout(30_000); // about 12 s on the builder: vite serves the game cold, then a level is played
 
 const A = 0, B = 1, RT = 7, START = 9, UP = 12, DOWN = 13;
 
 test.skipIf(!chromePath())("a level is played from the title to the debrief on a pad alone", async () => {
   const [chrome, vite] = await Promise.all([launchChrome(), startVite(new URL("..", import.meta.url).pathname)]);
   try {
-    const tab = await openTab(chrome.cdp, { w: 1280, h: 720 }, false, true);
+    // Small and plain: CI draws this with no graphics card, and nothing here is about the picture.
+    const tab = await openTab(chrome.cdp, { w: 400, h: 300 }, false, true);
     await tab.call("Page.addScriptToEvaluateOnNewDocument", { source: `window.__pad = (${fakePad.toString()})();` });
-    await load(chrome.cdp, tab, vite.url, 1500);
+    await load(chrome.cdp, tab, `${vite.url}?quality=low`, 1500);
+    // One frame in ten is drawn: without a graphics card the drawing is nearly all the time, and the game steps on every frame either way.
+    await tab.eval(`(() => { const r = __recon.renderer, draw = r.render.bind(r); let n = 0; r.render = (...a) => { if (n++ % 10 === 0) draw(...a); }; return 1; })()`);
     const tap = (b: number) => tab.eval(`__pad.tap(${b}).then(() => 1)`);
     const on = () => tab.eval<string>(`(document.activeElement.id || document.activeElement.textContent.trim())`);
     const shown = (id: string) => tab.eval<boolean>(`!document.getElementById(${JSON.stringify(id)}).hidden`);
@@ -84,4 +85,4 @@ test.skipIf(!chromePath())("a level is played from the title to the debrief on a
   } finally {
     chrome.stop(); vite.stop();
   }
-});
+}, 120_000); // slow: boots vite cold, then rides in, lands and plays a level; 24 s in software GL on the builder, and CI is slower
