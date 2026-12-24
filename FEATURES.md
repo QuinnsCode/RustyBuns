@@ -505,7 +505,7 @@ The template is [apps/starter-game](apps/starter-game/README.md), a small game t
 - `bun run new-game rocket-golf` copies it to `apps/rocket-golf` with the new id, title and `window.rocketGolf` handle, and adds its row to `HANDLES` in `scripts/probe.ts`.
 - New game on the Studio tab (or the Make door of a studio's game that has no repo yet) opens codeSplitter, which makes a repo of yours from the same folder, with the same names changed (`POST /api/github/starter`). The repo is kept, and it has no upstream. On the desktop it can get one later: Send this to GitHub later makes it a push-out mirror of the address you give (`POST /api/repos/:o/:r/mirror/turn {url, ahead}`).
 - A new game plays at once, from its repo, with no build and no deploy. **Play and change** on the repo page opens it and copies a prompt for any AI. The AI reads the game in one call and saves whole files (`read_game` and `save_game_file` in code mode, or `curl`); the open game reloads a few seconds later, and an error shows on the screen with a button that copies it for the AI. The prompt's key opens that one repo and stops after 7 days.
-- A game started from eqosys plays at `/play/<id>` there, with sign-in, saves and parties, before it is in the Library. Only the studio and the friends it invites can open it: a studio member's party link lets a friend in, up to 20 a game. The game runs in a sandboxed frame and never holds a token.
+- A game started from eqosys plays at `/play/<id>` there, with sign-in, saves and parties, before it is in the Library. Only the studio and the friends it invites can open it: a studio member's party link lets a friend in, up to 20 a game. The Studio tab shows who is in, and Remove takes a friend out: an old link does not let them back in, a new one does. The game runs in a sandboxed frame and never holds a token.
 - Deploy a preview on the repo page says each step in plain words (get the code, install, put it online, check it, take it down). A failed step says what went wrong and what to do; the raw log is under Details for a developer. A green preview shows the next step once, and it can be closed: Deploy, then the Studio on eqosys.
 - Either copy installs on its own, outside the monorepo: it gets `@rustybuns/cli` and `shell-bun` 0.1.11 from npm, and `@rustybuns/util` and `ui` from tarballs in its `vendor/` folder, until 0.1.12 is on npm. `bun run new-game --vendor` packs them again.
 
@@ -2488,7 +2488,7 @@ You can play the full war in Two Fronts with a gamepad: the title, the map, the 
 <details><summary>More</summary>
 
 - A yellow ring always shows which control is in your hand. It moves the way the screen is laid out. The shoulder buttons go through the phases of the turn.
-- At 1280x720, each letter is 24 px or more, and nothing is in the outer 5% of the screen. The phone layout did not change.
+- At 1280x720, each letter is 24 px or more, and nothing is in the outer 5% of the screen. The phone layout did not change. The label of a far weapon stays inside that edge too, and when two overlap, only the nearest shows.
 - Start or Esc opens the pause menu: resume, how to play, settings and quit.
 - A new phase, a played card and a fight result each get one short movement. A fight result also shakes the pad. You can turn off the two effects: use reduced motion for the first and the Rumble setting for the second.
 

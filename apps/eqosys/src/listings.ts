@@ -16,7 +16,7 @@ import { APPS, GENRES, genreOf, HOME, type QApp } from "./apps.ts";
 import { checksOf, check as machineCheck, type Checks } from "./checks.ts";
 import type { Env } from "./env.ts";
 import { roleIn } from "./studios.ts";
-import { gamePulled } from "./members.ts";
+import { closeSockets, gamePulled } from "./members.ts";
 
 export const STATES = ["draft", "in review", "listed", "refused", "pulled"] as const;
 export type State = (typeof STATES)[number];
@@ -106,16 +106,35 @@ export async function mayUse(conf: Env, app: QApp, userId: string) {
 /** Whether `userId` may open a studio's game at /play/<id>, where it runs from its maker's newest lines: its studio and the friends
  * they invited, whatever its state. A listed game's players get the reviewed one, at its own site. */
 export async function mayPlay(conf: Env, app: Listing, userId: string) {
-  return !!(await roleIn(conf, app.studio.id, userId)) || !!(await conf.DB.prepare("SELECT 1 FROM listing_guests WHERE app = ? AND user_id = ?").bind(app.id, userId).first());
+  return !!(await roleIn(conf, app.studio.id, userId)) || !!(await conf.DB.prepare("SELECT 1 FROM listing_guests WHERE app = ? AND user_id = ? AND removed IS NULL").bind(app.id, userId).first());
 }
 
 /** The most friends one game's studio lets in before it is reviewed. */
 export const GUESTS_MAX = 20;
-/** Let a friend into a draft, for good: they opened a link to a party that `host`, one of its studio, holds. False when `host` isn't, or the game has its `GUESTS_MAX`. */
-export async function letIn(conf: Env, app: Listing, host: string, userId: string, now = Date.now()): Promise<boolean> {
-  if (!(await roleIn(conf, app.studio.id, host))) return false;
-  await conf.DB.prepare("INSERT INTO listing_guests (app, user_id, at) SELECT ?1, ?2, ?3 WHERE (SELECT COUNT(*) FROM listing_guests WHERE app = ?1) < ?4 ON CONFLICT DO NOTHING").bind(app.id, userId, now, GUESTS_MAX).run();
+/** Let a friend into a draft, until its studio removes them: they opened a link, made at `link.at`, to a party that `link.host`, one of its studio, holds.
+ * False when the host isn't, the game has its `GUESTS_MAX`, or the studio removed them after that link was made. */
+export async function letIn(conf: Env, app: Listing, link: { host: string; at: number }, userId: string, now = Date.now()): Promise<boolean> {
+  if (!(await roleIn(conf, app.studio.id, link.host))) return false;
+  await conf.DB.prepare(`INSERT INTO listing_guests (app, user_id, at) SELECT ?1, ?2, ?3 WHERE (SELECT COUNT(*) FROM listing_guests WHERE app = ?1 AND removed IS NULL) < ?4
+    ON CONFLICT (app, user_id) DO UPDATE SET at = excluded.at, removed = NULL WHERE listing_guests.removed < ?5`).bind(app.id, userId, now, GUESTS_MAX, link.at).run();
   return mayPlay(conf, app, userId);
+}
+
+/** A friend let into a studio's game, as its owners and admins see them: no email, they joined a party and not the studio. */
+export interface Guest { id: string; name: string; at: number }
+/** The friends who are in a studio's game now, first in first. */
+export async function guestsOf(conf: Env, app: string): Promise<Guest[]> {
+  const { results } = await conf.DB.prepare(`SELECT u.id, u.name, g.at FROM listing_guests g JOIN "user" u ON u.id = g.user_id WHERE g.app = ? AND g.removed IS NULL ORDER BY g.at, u.id`).bind(app).all<Guest>();
+  return results;
+}
+
+/** Take back a friend let into a studio's game (its owner or admin): /play/<id> answers them as a stranger, and what they have open in it closes. */
+export async function removeGuest(conf: Env, who: string, id: string, guest: string, now = Date.now()): Promise<Done> {
+  const l = await listing(conf, id);
+  if (!l || !(await owns(conf, l.studio.id, who))) return no(404, `no game "${id}" in a studio you run`);
+  if (!(await conf.DB.prepare("UPDATE listing_guests SET removed = ? WHERE app = ? AND user_id = ? RETURNING user_id").bind(now, id, guest).first())) return no(404, `nobody with that id was let in to "${id}"`);
+  await closeSockets(conf, guest, id);
+  return { ok: true, listing: l };
 }
 
 /** Where a studio's game plays from before it is deployed: codeSplitter says, as its maker (eq_listing_play). */

@@ -79,8 +79,14 @@ test("the same land in Agent Galaxy: its gate stops a walker, its lanterns open 
   // Nobody stands in a shut gate: the step into it isn't taken.
   await to(0, -30, "in front of the gate", "Math.abs(s.pos.z - 0.35) < 0.01");
   await to(0, -40, "stopped at the gate", "Math.abs(s.pos.z - 0.35) < 0.01");
-  let n = 0;
-  for (const [x, z] of [[-44, 52], [52, 34], [-66, 2], [22, -4], [70, -20]] as const) await to(x, z, `lantern ${++n}`, `s.game.counts.lantern === ${n}`);
+  await to(-44, 52, "lantern 1", "s.game.counts.lantern === 1");
+  // Halfway along a ghost's path: it comes by, and you are back at the start with your lantern still counted.
+  await to(-37, 24, "the ghost", "s.game.says === 'Boo! Back to the start'");
+  const caught = obj({ pos: obj({ x: num(0, 1), z: num(0, 1) }), game: obj({ counts: obj({ lantern: num(0, 5) }) }) })(await tab.eval(STATE));
+  expect([(caught.pos.x - 0.5) * 200, (caught.pos.z - 0.5) * 200].map(Math.round)).toEqual([0, 74]);
+  expect(caught.game.counts.lantern).toBe(1);
+  let n = 1;
+  for (const [x, z] of [[52, 34], [-66, 2], [22, -4], [70, -20]] as const) await to(x, z, `lantern ${++n}`, `s.game.counts.lantern === ${n}`);
   await to(0, -40, "through the open gate", "Math.abs(s.pos.z - 0.3) < 0.01");
   await to(0, -78, "the win", "s.game.won");
   expect(await tab.eval<string>(`document.querySelector(".galaxy-game").textContent`)).toContain("lantern 5/5");

@@ -434,7 +434,7 @@ muffled by distance. The sim knows nothing of it.
 | --- | --- |
 | `kit.ts`, `kit-worker.ts` | every sound as a recipe (`KIT`: length, takes, level, and the arithmetic), rendered once in a worker after the first tap or key |
 | `battle.ts` | `BattleEar` reads the world once a frame and says what there is to hear: the sim's `fx`, shields and hulls going down (a ring, a thud), wings launched and lost, an order keyed and answered over the radio, the flagship's alarm (shields gone, half hull, a quarter) |
-| `film.ts` | `filmSound` works a film's sound out from its shot list and its `Staging`. The score builds, stops `HUSH` before the worst blow, and leaves a thin tone after it. A ship that goes with no warning (`lead` under 0.5) gets none from the score. Set pieces in a battle have no score |
+| `film.ts` | `filmSound` works a film's sound out from its shot list and its `Staging` (craft launching: one sound a tube salvo, one a craft off the racks). The score builds, stops `HUSH` before the worst blow, and leaves a thin tone after it. A ship that goes with no warning (`lead` under 0.5) gets none from the score. Set pieces in a battle have no score |
 | `mix.ts` | who gets heard: `VOICES` at most, the important ones first (`RANK`), each turned down as the room fills |
 | `sound.ts` | the page's speakers, the engines and the score's bed, the mute buttons and the volume |
 

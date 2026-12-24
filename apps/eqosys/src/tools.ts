@@ -5,7 +5,7 @@
 import { arr, bool, Bad, check, int, isRecord, num, obj, oneOf, opt, raw, str, type Guard } from "@rustybuns/util/guard";
 import { privateJson as json } from "@rustybuns/util/http";
 import { APPS, GENRES, HOME, MATURITY, playOf, studioGame } from "./apps.ts";
-import { appOf, appsOf, Draft, isListing, pull, queue, recheck, review, save, send, setPlay, ship, type Done } from "./listings.ts";
+import { appOf, appsOf, Draft, isListing, pull, queue, recheck, removeGuest, review, save, send, setPlay, ship, type Done } from "./listings.ts";
 import { keepDeploy } from "./deploys.ts";
 import { CODESPLITTER_APP, ListingPlay, ListingShip } from "@rustybuns/util/token";
 import { ACHIEVEMENTS, shownFor, TOTAL, unlocksOf } from "./achievements.ts";
@@ -126,7 +126,7 @@ export const TOOLS: Tool[] = [
     name: "eq_studios", title: "Studios", annotations: READ,
     description: "The studios this person is in (an account that makes apps: solo, team or business), with their role, its members (name, email, role) and how many, and each app on the shelf: " +
       "`play` (its site), `make` (its codeSplitter repo, null until linked), `ship` (live or not deployed) and `shipped` (the last deploy it reported: stage, version, at; null until one does). The super admin's QNTBR studio is made the first time they ask. " +
-      "Its owners and admins also see `pending`, the invites waiting for a yes (email, role); `invites` are the ones waiting for this person's (studio, name, kind, role, by): answer them with eq_studio_join.",
+      "Its owners and admins also see `pending`, the invites waiting for a yes (email, role), and on each of its own games `guests`, the friends a party link let in (id, name, at: take one out with eq_listing_uninvite); `invites` are the ones waiting for this person's (studio, name, kind, role, by): answer them with eq_studio_join.",
     run: async (c) => {
       notAGame(c);
       if (c.admin) await house(c.conf, c.who.id);
@@ -228,6 +228,13 @@ export const TOOLS: Tool[] = [
       if (a.verdict === "check") { const checks = await recheck(c.conf, a.id); if (!checks) throw new Refused(`no game "${a.id}" in review`, 404); return { checks }; }
       return { listing: done(await review(c.conf, a.id, a.verdict, a.note, a.at)) };
     },
+  }),
+  tool(obj({ id: str(40), guest: str(200, { min: 1 }) }), {
+    name: "eq_listing_uninvite", title: "Remove a friend from a studio's game", annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+    description: "A studio's owner or admin takes back a friend that a party link let into its game `id` before it is listed: `guest` is their id, from the game's `guests` in eq_studios. " +
+      "/play/<id> then answers them as it does a stranger, what they have open in it closes, and their place is free. A party link made before that doesn't let them in again; a new one from the studio does. Answers { listing }.",
+    input: { id: { type: "string" }, guest: { type: "string" } }, required: ["id", "guest"],
+    run: async (c, a) => { onPage(c); return { listing: done(await removeGuest(c.conf, c.who.id, a.id, a.guest)) }; },
   }),
   tool(obj({ id: str(40) }), {
     name: "eq_listing_pull", title: "Pull a studio's game", annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },

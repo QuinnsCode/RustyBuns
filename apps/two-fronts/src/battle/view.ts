@@ -24,6 +24,7 @@ import { keyName, lookTurn, settings, stickTurn } from "../settings.ts";
 import { type PadMove, battlePad, onPad, padButton, paused } from "../pad.ts";
 import { icon } from "../ui/icons.ts";
 import { makeBubbles } from "../ui/bubbles.ts";
+import { BIG_SCREEN, placeLabels } from "../ui/labels.ts";
 import { chatterFor } from "./lines.ts";
 import CHATTER_SCRIPT from "../../content/chatter.json";
 import { introOf, mossbackSting, prologueOf, rideOf } from "./cutscenes.ts";
@@ -455,6 +456,7 @@ export function playBattle(spec: BattleSpec, canvas: HTMLCanvasElement, hud: HTM
   const cachesEl = feel.querySelector<HTMLElement>(".b-caches")!;
   cachesEl.innerHTML = b.caches.map(() => `<div class="b-cache">${icon("package", 14)}<b></b></div>`).join("");
   const cacheEls = [...cachesEl.children] as HTMLElement[];
+  const cacheSizes = cacheEls.map(() => ({ of: "", w: 0, h: 0 })), bigScreen = matchMedia(BIG_SCREEN);
   cachesEl.insertAdjacentHTML("beforeend", b.crates.map(() => `<div class="b-cache nade">${icon("bomb", 14)}<b></b></div>`).join(""));
   const crateEls = ([...cachesEl.children] as HTMLElement[]).slice(cacheEls.length);
   const segEls = [...feel.querySelectorAll<SVGPathElement>(".b-heat path")], heatLabel = feel.querySelector<HTMLElement>(".b-heat-label")!;
@@ -942,13 +944,25 @@ export function playBattle(spec: BattleSpec, canvas: HTMLCanvasElement, hud: HTM
         wayPos.set(x, y, z).project(camera);
         return wayPos.z < 1 && Math.abs(wayPos.x) < 1 && Math.abs(wayPos.y) < 1 ? { x: (wayPos.x * 0.5 + 0.5) * W, y: (-wayPos.y * 0.5 + 0.5) * H } : null;
       };
-      b.caches.forEach((c, i) => {
+      const tags = b.caches.flatMap((c, i) => {
         const el = cacheEls[i]!, d = Math.hypot(at.x - c.x, at.z - c.z), p = c.ready <= b.time && d < 220 ? onScreen(c.x, ground(c.x, c.z) + 3, c.z) : null;
         el.hidden = !p;
-        if (!p) return;
-        el.style.transform = `translate(${p.x}px, ${p.y}px)`;
-        el.lastElementChild!.textContent = `${HEAVY[c.kind].name[spec.factions[heroSide]]} ${Math.round(d)} m`;
+        if (!p) return [];
+        const text = `${HEAVY[c.kind].name[spec.factions[heroSide]]} ${Math.round(d)} m`, name = el.lastElementChild!;
+        if (name.textContent !== text) name.textContent = text;
+        return [{ el, size: cacheSizes[i]!, of: `${text} ${W}`, x: p.x, y: p.y, dist: d }];
       });
+      // On a big screen they keep inside the safe edge, and the nearest hides any it overlaps. Measured only when the words change.
+      if (bigScreen.matches) {
+        for (const s of tags) if (s.size.of !== s.of) Object.assign(s.size, { of: s.of, w: s.el.offsetWidth, h: s.el.offsetHeight });
+        const spots = placeLabels(tags.map((s) => ({ x: s.x - 10, y: s.y - 10, w: s.size.w, h: s.size.h, dist: s.dist })), W, H); // 10: .b-cache's margin
+        tags.forEach((s, i) => {
+          const spot = spots[i];
+          s.el.hidden = !spot;
+          if (spot) { s.x = spot.x + 10; s.y = spot.y + 10; }
+        });
+      }
+      for (const s of tags) s.el.style.transform = `translate(${s.x}px, ${s.y}px)`;
       b.crates.forEach((c, i) => {
         const el = crateEls[i]!, d = Math.hypot(at.x - c.x, at.z - c.z), p = c.ready <= b.time && d < 90 && b.hero.nades < NADE_MAX ? onScreen(c.x, ground(c.x, c.z) + 2, c.z) : null;
         el.hidden = !p;
