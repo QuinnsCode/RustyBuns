@@ -1114,6 +1114,10 @@ body > .gc-dialog .gc-card .gc-binds button.gc-key::before { content: ""; flex: 
 body > .gc-dialog .gc-card .gc-binds button.gc-key { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; margin-right: 6px; border: 0; background: none; padding: 4px 2px; justify-self: stretch; text-align: right; font-size: 21px; }
 body > .gc-dialog .gc-card .gc-binds button.gc-key:hover { background: none; border: 0; color: var(--blood); }
 body > .gc-dialog .gc-card .gc-binds button.gc-key.on { box-shadow: none; color: var(--blood); text-decoration: underline 1.5px var(--blood); text-underline-offset: 4px; }
+/* the makes of gamepad: one row of names, not lines of a list */
+body > .gc-dialog .gc-card .gc-binds .gc-makes { display: grid; grid-template-columns: repeat(4, auto); gap: 4px; }
+body > .gc-dialog .gc-card .gc-binds .gc-makes button.gc-key { justify-content: center; margin: 0; font-size: 18px; min-height: 44px; }
+body > .gc-dialog .gc-card .gc-binds .gc-makes button.gc-key::before { content: none; }
 body > .gc-dialog .gc-card .gc-binds button.gc-icon:disabled { visibility: hidden; }
 @media (max-width: 520px) { /* a phone: the key smaller and the leaders able to shrink, so the action keeps its words on a line or two */
   body > .gc-dialog .gc-card .gc-binds button.gc-key { font-size: 18px; margin-right: 2px; }
