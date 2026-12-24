@@ -8,9 +8,9 @@ const MOST = 10;
 /** How far out it stands, along, up and across, for half a ship's size. */
 export const standsOff = (half: Vec): Vec => { const off = Math.min(100, half[0] * 0.8); return [half[0] + off, half[1] + off, half[2] + off]; };
 
-const VERT = /* glsl */ `
-uniform float uT, uLoad, uFell, uDeep; uniform vec3 uR; uniform vec4 uHit[${MOST}]; uniform vec2 uWhen[${MOST}]; uniform vec2 uTuned;
-varying vec3 vN, vRest, vEye; varying float vZ, vShown, vTouch, vIn;
+/** Where the skin is, for a way out from the middle. Both shaders ask: the mesh for its place, each pixel for its slope. */
+const SKIN = /* glsl */ `
+uniform float uT, uLoad, uFell, uDeep; uniform vec3 uR; uniform vec4 uHit[${MOST}]; uniform vec2 uWhen[${MOST}];
 /* A place pushed in for a while and let go: it gives, comes back too far, and swings itself still. */
 float give(float a, float hold){ if (a < 0.) return 0.; float held = 1. - exp(-min(a, hold) * 1.5); if (a < hold) return held * (1. + .09 * sin(a * 5.)); a -= hold; return held * exp(-a * .5) * cos(a * 2.3); }
 float push(vec3 d){
@@ -19,30 +19,32 @@ float push(vec3 d){
   if (uFell > 0.) h += uDeep * .3 * sin(d.x * 5. + d.y * 2. - uFell * 2.2) * (1. - exp(-uFell * 2.)) + uFell * uDeep * .5;
   return h + uLoad * uDeep * .16 * sin(d.x * 3.4 + uT * 1.9) * sin(d.z * 2.6 - uT * 1.3);
 }
-vec3 out3(vec3 d){ return d * uR - normalize(d / uR) * push(d); }
+vec3 out3(vec3 d){ return d * uR - normalize(d / uR) * push(d); }`;
+const VERT = /* glsl */ `${SKIN}
+uniform vec2 uTuned; varying vec3 vD, vRest, vEye; varying float vZ, vShown, vTouch, vIn;
 void main(){
-  vec3 d = normalize(position), a = normalize(abs(d.y) < .9 ? cross(d, vec3(0., 1., 0.)) : cross(d, vec3(1., 0., 0.))), b = cross(d, a);
-  vec3 p = out3(d), n = normalize(cross(out3(normalize(d + a * .03)) - p, out3(normalize(d + b * .03)) - p)), rest = normalize(d / uR);
-  if (dot(n, rest) < 0.) n = -n;
+  vec3 d = normalize(position), p = out3(d), rest = normalize(d / uR);
   float stirred = 0., touch = 0.;
   for (int i = 0; i < ${MOST}; i++) { float k = uHit[i].w; if (k <= 0.) continue; float age = uT - uWhen[i].x, far = length(d * uR - uHit[i].xyz * uR), here = age - far / (uDeep * 1.9); if (here < 0.) continue;
     float after = max(0., here - uWhen[i].y); stirred += min(1., k) * smoothstep(0., .5, here) * exp(-after * .55) * exp(-far * far / (uDeep * uDeep * 9.)); touch += min(1.2, k) * smoothstep(0., .1, age) * exp(-max(0., age - uWhen[i].y) * 2.6) * exp(-far * far / (uDeep * uDeep * .5)); }
   float side = exp(-pow((d.z * uTuned.y + 1. - uTuned.x * .5) * 2.2, 2.)) * step(uTuned.x, 6.);
   vShown = clamp(stirred + side * .1, 0., 1.); vTouch = touch;
   if (uFell > 0.) { vShown = max(vShown * .6, .26 * smoothstep(.0, .3, uFell)) * exp(-uFell * 1.1); vTouch *= exp(-uFell * 3.); }
-  vN = normalMatrix * n; vRest = normalMatrix * rest;
+  vD = d; vRest = normalMatrix * rest;
   vec3 lens = (inverse(modelViewMatrix) * vec4(0., 0., 0., 1.)).xyz / uR; vIn = step(dot(lens, lens), 1.);
   vec4 mv = modelViewMatrix * vec4(p, 1.); vEye = -mv.xyz; vZ = -mv.z; gl_Position = projectionMatrix * mv;
 }`;
-const FRAG = /* glsl */ `
-uniform sampler2D uDepth, uSolid; uniform float uNear, uFar, uLoad; uniform vec2 uSize; uniform vec3 uSun;
-varying vec3 vN, vRest, vEye; varying float vZ, vShown, vTouch, vIn;
+const FRAG = /* glsl */ `${SKIN}
+uniform sampler2D uDepth, uSolid; uniform float uNear, uFar; uniform vec2 uSize; uniform vec3 uSun; uniform mat3 normalMatrix;
+varying vec3 vD, vRest, vEye; varying float vZ, vShown, vTouch, vIn;
 ${NOISE}
 float behind(vec2 uv){ float d = texture2D(uDepth, uv).x * 2. - 1.; return 2. * uNear * uFar / (uFar + uNear - d * (uFar - uNear)); }
 void main(){
   vec2 uv = gl_FragCoord.xy / uSize; float deep = behind(uv);
   if (deep < vZ || vShown < .004) discard;
-  vec3 n = normalize(vN), eye = normalize(vEye); bool front = vIn > .5 || dot(normalize(vRest), eye) > 0.;
+  vec3 d = normalize(vD), across = normalize(abs(d.y) < .9 ? cross(d, vec3(0., 1., 0.)) : cross(d, vec3(1., 0., 0.))), along = cross(d, across), p = out3(d);
+  vec3 n = normalize(normalMatrix * cross(out3(normalize(d + across * .03)) - p, out3(normalize(d + along * .03)) - p)); if (dot(n, vRest) < 0.) n = -n;
+  vec3 eye = normalize(vEye); bool front = vIn > .5 || dot(normalize(vRest), eye) > 0.;
   vec3 bent = n - normalize(vRest); float tilt = length(bent), seen = vShown * smoothstep(0., 12., deep - vZ);
   float rim = pow(1. - abs(dot(n, eye)), 2.6), sun = pow(max(0., dot(n, normalize(normalize((viewMatrix * vec4(uSun, 0.)).xyz) + eye))), 22.);
   vec3 cool = mix(vec3(.3, .55, 1.), vec3(1., .5, .22), uLoad * .6);
