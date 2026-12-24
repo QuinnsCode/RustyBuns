@@ -112,7 +112,7 @@ test("a land built from every placed part runs with no errors, walls off its bui
     fountain: [-40, -35], campfire: [-10, -35], bench: [10, -35], streetlight: [25, -35], ferris: [-50, 10], car: [-10, 10], balloon: [10, 0],
   };
   const colour = (n: number) => `#${(0x2050a0 + n * 0x030507).toString(16)}`;
-  const parts = Object.entries(PLACED).map(([name, [x, z]], n) => `${name}({ x: ${x}, z: ${z}, color: "${colour(n)}" });`);
+  const parts = Object.entries(PLACED).map(([name, [x, z]], n) => `${name}({ x: ${x}, z: ${z},${name === "windmill" ? " turn: 0.6," : ""} color: "${colour(n)}" });`);
   const n = parts.length;
   const text = `import { world, ground, sky, water, tower, barn, tent, windmill, lighthouse, well, fountain, campfire, bench, streetlight, ferris, car, balloon, boat, bridge, fence, palms, pines, bushes, mushrooms, every } from "@world/kit";
 world();
@@ -133,11 +133,13 @@ every(() => { if (++k === 5) console.error("parts drew"); });
   expect(await call("page_write_file", { path: "world.js", text })).toMatchObject({ ok: true });
   expect(await heard("parts drew")).toEqual(["error: parts drew"]);
   await waitFor(tab, "the land as shapes", `(document.querySelector("iframe.world").contentWindow.postMessage({ agentworld: true, ask: "land" }, "*"), !!window.__land)`);
-  const land = obj({ parts: arr(obj({ c: str(9), a: opt(num(0, 63)) }), 300), moves: arr(obj({}), 64), solid: str(1024) })(await tab.eval("window.__land"));
+  const land = obj({ parts: arr(obj({ c: str(9), a: opt(num(0, 63)) }), 300), moves: arr(obj({ yaw: opt(num(-4, 4)), spin: opt(num(-6, 6)) }), 64), solid: str(1024) })(await tab.eval("window.__land"));
   const shown = new Set(land.parts.map((p) => p.c));
   expect(Array.from({ length: n + 7 }, (_, i) => colour(i)).filter((c) => !shown.has(c))).toEqual([]);
   // The windmill's sails, the Ferris wheel, its eight cabins and the car on a route go as movers, so they turn there too.
   expect([land.moves.length, new Set(land.parts.flatMap((p) => p.a ?? [])).size]).toEqual([11, 11]);
+  // The windmill stands at a slant, and its sails turn about the way it faces.
+  expect(land.moves.filter((m) => m.spin && Math.abs((m.yaw ?? 0) - 0.6) < 0.001)).toHaveLength(1);
   // The tower's footprint is a wall; the bench's spot is not.
   const at = (x: number, z: number) => land.solid[Math.floor((z / 200 + 0.5) * 32) * 32 + Math.floor((x / 200 + 0.5) * 32)];
   expect([at(-70, -70), at(10, -35)]).toEqual(["1", "0"]);

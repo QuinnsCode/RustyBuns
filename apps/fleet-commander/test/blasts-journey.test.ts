@@ -15,7 +15,7 @@ beforeAll(async () => {
 afterAll(() => { chrome?.stop(); vite?.stop(); });
 
 type Fired = { pop: number; torp: number; hull: number; capital: number; shakes: number };
-type Blasts = { fired: Fired; live: { glows: number; sparks: number; rings: number; debris: number; light: number; shake: number } };
+type Blasts = { fired: Fired; live: { glows: number; sparks: number; rings: number; debris: number; wrecks: number; light: number; shake: number } };
 type View = { blasts: Blasts; drawMs: { p50: number; p95: number; max: number; of: number } };
 const CAPITAL = ["destroyer", "cruiser", "carrier", "station", "bulwark", "dreadnought"];
 
@@ -38,7 +38,7 @@ async function toFirstCapitalDeath(tab: Tab) {
   // The set piece plays out on the page (paused: the sim holds, the view's blasts run on their clock). Sample every
   // drawn frame until its light has come and gone and the blasts, shards and shake are spent (or 1200 frames).
   const most = await tab.eval<Blasts["live"]>(`new Promise((done) => {
-      const most = { light: 0, shake: 0, glows: 0, debris: 0, rings: 0, sparks: 0 };
+      const most = { light: 0, shake: 0, glows: 0, debris: 0, wrecks: 0, rings: 0, sparks: 0 };
       let frames = 0, lit = false;
       const look = () => {
         const l = fleetCommander.state().view.blasts.live;
@@ -68,6 +68,7 @@ test("a big battle's explosions: pops, a capital ship's set piece with light and
   expect(most.sparks).toBeGreaterThan(20);
   expect(most.light).toBeGreaterThan(1);
   expect(most.shake).toBeGreaterThan(0);
+  expect(after.blasts.live.wrecks).toBeGreaterThan(9); // the fire is out and the great pieces still drift there
   // The frame budget: the view's whole draw (blasts, ships, craft, fire, render calls) on the main thread, over the
   // last 240 frames, the set piece among them.
   expect(after.drawMs.of).toBeGreaterThan(30);

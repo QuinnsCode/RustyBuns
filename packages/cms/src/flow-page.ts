@@ -1,6 +1,7 @@
 // The page flow.ts serves: the stage (this screen in front, where its buttons lead behind), its words, and the map.
-import { FlowData, Found, Kept, Saved, Shot, Words, type Kind, type StopData, type Word } from "./flow-shapes.ts";
+import { FlowData, Found, Kept, Saved, Shot, Words, type Device, type Seen, type StopData, type Word } from "./flow-shapes.ts";
 import { check, type Guard } from "./guard.ts";
+import { look, type Look } from "./look.ts";
 
 type Attrs = Record<string, string | number | boolean | ((e: Event) => void)>;
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Attrs = {}, ...kids: (Node | string)[]): HTMLElementTagNameMap[K] {
@@ -19,51 +20,41 @@ const ask = async <T>(shape: Guard<T>, url: string, body?: unknown): Promise<T> 
   shape(await (await fetch(url, body === undefined ? {} : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })).json());
 
 const flow = await ask(FlowData, "/flow.json");
-const { stops } = flow, byId = new Map(stops.map((s) => [s.id, s]));
+const { stops, devices } = flow, byId = new Map(stops.map((s) => [s.id, s]));
 document.title = flow.title;
 
 // what you ticked, where you were and the size you look at, for the next visit
 const KEY = `flow:${flow.title}`;
 const old: unknown = (() => { try { return JSON.parse(localStorage.getItem(KEY) ?? "null"); } catch { return null; } })();
-const kept: Kept = check(Kept, old) ?? { done: [], at: "", kind: "desktop" };
+const kept: Kept = check(Kept, old) ?? { done: [], at: "", kind: "" };
 const done = new Set(kept.done);
-const keep = () => localStorage.setItem(KEY, JSON.stringify({ done: [...done], at: at.id, kind }));
+const keep = () => localStorage.setItem(KEY, JSON.stringify({ done: [...done], at: at.id, kind: device.id }));
 
 const asked = byId.get(location.hash.slice(1));
-let kind: Kind = kept.kind, at: StopData = asked ?? byId.get(kept.at) ?? stops[0]!, trail: string[] = [];
+let device = devices.find((d) => d.id === kept.kind) ?? devices[0]!, at: StopData = asked ?? byId.get(kept.at) ?? stops[0]!, trail: string[] = [];
 
-const src = (s: StopData) => { const p = s.pics[kind]; return p ? `/shot/${s.id}-${kind}.jpg?t=${p.at}` : null; };
+const src = (s: StopData) => { const p = s.pics[device.id]; return p ? `/shot/${s.id}-${device.id}.jpg?t=${p.at}` : null; };
 const picture = (s: StopData, lazy = true) => { const u = src(s); return u ? el("img", { src: u, alt: "", ...(lazy && { loading: "lazy" }) }) : el("span", { class: "none" }, s.canShoot ? "No picture yet" : "No picture: words only"); };
 
 // ---- the squint: a picture shrunk until only its shapes, colours and crowding are left ----
-interface Squint { small: HTMLCanvasElement; colours: string[]; busy: number }
+interface Squint { small: HTMLCanvasElement; look: Look }
 const squints = new Map<string, Promise<Squint>>();
-function squint(url: string): Promise<Squint> {
+function squint(url: string, main?: Seen["main"]): Promise<Squint> {
   const had = squints.get(url);
   if (had) return had;
   const made = (async () => {
     const pic = await createImageBitmap(await (await fetch(url)).blob());
     const draw = (w: number) => { const c = el("canvas", { width: w, height: Math.round(w * pic.height / pic.width) }), g = c.getContext("2d", { willReadFrequently: true })!; g.imageSmoothingQuality = "high"; g.drawImage(pic, 0, 0, c.width, c.height); return { c, px: g.getImageData(0, 0, c.width, c.height).data }; };
-    const small = draw(kind === "phone" ? 18 : 36), { c, px } = draw(160), w = c.width;
-    const light = (i: number) => 0.3 * px[i]! + 0.59 * px[i + 1]! + 0.11 * px[i + 2]!;
-    let edges = 0, n = 0;
-    const seen = new Map<number, [number, number, number, number]>();
-    for (let i = 0; i < px.length; i += 4) {
-      const x = i / 4 % w;
-      if (x < w - 1 && i + w * 4 < px.length) { edges += Math.abs(light(i) - light(i + 4)) + Math.abs(light(i) - light(i + w * 4)); n++; }
-      const k = (px[i]! >> 5) << 6 | (px[i + 1]! >> 5) << 3 | px[i + 2]! >> 5, s = seen.get(k) ?? [0, 0, 0, 0];
-      seen.set(k, [s[0] + 1, s[1] + px[i]!, s[2] + px[i + 1]!, s[3] + px[i + 2]!]);
-    }
-    const colours = [...seen.values()].sort((a, b) => b[0] - a[0]).slice(0, 6).map(([m, r, g, b]) => `rgb(${Math.round(r / m)},${Math.round(g / m)},${Math.round(b / m)})`);
+    const small = draw(pic.height > pic.width ? 18 : 36), { c, px } = draw(160);
     pic.close();
-    return { small: small.c, colours, busy: edges / Math.max(1, n) };
+    return { small: small.c, look: look({ w: c.width, h: c.height, px }, main) };
   })();
   squints.set(url, made);
   return made;
 }
 /** The share of the app's other screens this one is busier than, 0 to 100. */
 async function busier(s: StopData): Promise<number> {
-  const all = await Promise.all(stops.flatMap((o) => src(o) ?? []).map(async (u) => ({ u, b: (await squint(u)).busy })));
+  const all = await Promise.all(stops.flatMap((o) => { const u = src(o); return u ? [{ u, main: o.pics[device.id]?.seen?.main }] : []; }).map(async ({ u, main }) => ({ u, b: (await squint(u, main)).look.busy })));
   const mine = all.find((a) => a.u === src(s))?.b ?? 0;
   return Math.round(100 * all.filter((a) => a.b < mine).length / Math.max(1, all.length - 1));
 }
@@ -73,13 +64,13 @@ const crumbs = el("nav", { class: "crumbs", "aria-label": "How you got here" }),
 function drawStage() {
   crumbs.replaceChildren(...trail.slice(-4).flatMap((id, i, all) => [el("button", { click: () => { trail = trail.slice(0, trail.length - all.length + i); go(id, false); } }, byId.get(id)?.name ?? id), "›"]), el("strong", {}, at.name));
   const W = stack.clientWidth, H = stack.clientHeight, exits = (at.to ?? []).flatMap((t) => { const s = byId.get(t.id); return s ? [{ ...t, s }] : []; });
-  const phone = kind === "phone", ratio = phone ? 390 / 844 : 16 / 9;
+  const ratio = device.w / device.h, tall = ratio < 1;
   // in front: as big as fits, leaving the right side for the windows behind
   const fw = Math.min(W * (exits.length ? 0.66 : 0.96), (H - 27) * ratio), fh = fw / ratio + 27;
   const front = el("a", { class: "win front", ...(src(at) && { href: src(at)!, target: "_blank" }), title: "Open the picture full size", style: `left:0;bottom:0;width:${fw}px;height:${fh}px;color:inherit;text-decoration:none` }, el("span", { class: "bar" }, at.name), picture(at, false));
   // behind: every button's screen, each offset so its title bar shows
-  const tw = phone ? Math.min(W * 0.3, 250) : W * 0.42, n = exits.length, step = n > 1 ? Math.min(phone ? 70 : 92, Math.max(29, (H - 150) / (n - 1))) : 0;
-  const left = Math.min(W - tw - 12, fw + (phone ? 26 : -W * 0.07)), th = Math.max(130, Math.min(tw / ratio + 27, H - 12));
+  const tw = tall ? Math.min(W * 0.3, 250) : W * 0.42, n = exits.length, step = n > 1 ? Math.min(tall ? 70 : 92, Math.max(29, (H - 150) / (n - 1))) : 0;
+  const left = Math.min(W - tw - 12, fw + (tall ? 26 : -W * 0.07)), th = Math.max(130, Math.min(tw / ratio + 27, H - 12));
   const tiles = exits.map((t, i) => {
     const top = 12 + i * step, slide = n > 1 ? (W - tw - 12 - left) * i / (n - 1) : 0;
     return el("button", { class: `win tile${t.s.to?.length ? " deeper" : ""}`, title: t.s.why, click: () => go(t.id), style: `left:${left + slide}px;top:${top}px;width:${tw}px;height:${Math.min(th, H - top)}px;z-index:${i + 1}` },
@@ -89,15 +80,16 @@ function drawStage() {
   void drawRead(at);
 }
 async function drawRead(s: StopData) {
-  const url = src(s), seen = s.pics[kind]?.seen;
+  const url = src(s), seen = s.pics[device.id]?.seen;
   const again = el("button", { hidden: !s.canShoot, click: () => void retake(s, again) }, url ? "Take new pictures" : "Take pictures");
   read.replaceChildren(again);
   if (!url) return;
-  const [q, more] = await Promise.all([squint(url), busier(s)]);
+  const [q, more] = await Promise.all([squint(url, seen?.main), busier(s)]);
   if (at !== s) return;
   q.small.title = "The squint: what is left when you can't read it";
-  read.replaceChildren(q.small, el("span", { class: "sw", title: "Its main colours" }, ...q.colours.map((c) => el("i", { style: `background:${c}` }))),
-    el("span", {}, el("strong", {}, `Busier than ${more}%`), el("span", { class: "muted" }, " of the screens here")), ...(seen ? [el("span", { class: "muted" }, `${count(seen.words, "word")} and ${count(seen.buttons, "button")} in view`)] : []), again);
+  read.replaceChildren(q.small, el("span", { class: "sw", title: "Its main colours" }, ...q.look.colours.map((c) => el("i", { style: `background:${c}` }))),
+    el("span", {}, el("strong", {}, `Busier than ${more}%`), el("span", { class: "muted" }, " of the screens here")), ...(seen ? [el("span", { class: "muted" }, `${count(seen.words, "word")} and ${count(seen.buttons, "button")} in view`)] : []), again,
+    el("div", { class: "says" }, ...q.look.says.map((r) => el("span", {}, el("strong", {}, r.of), ` ${r.say}`))));
 }
 async function retake(s: StopData, b: HTMLButtonElement) {
   b.disabled = true; b.textContent = "Looking (about 30 s)";
@@ -165,7 +157,9 @@ async function go(id: string, step = true, key?: string) {
   at = s; going = true;
   show("walk"); drawStage(); keep();
   history.replaceState(null, "", `#${id}`);
-  await fill(s);
+  // its neighbours too: one that fills in later changes height, and pushes this screen out of its place
+  const i = stops.indexOf(s);
+  await Promise.all(stops.slice(Math.max(0, i - 2), i + 2).map(fill));
   const row = key ? [...sections.get(id)!.querySelectorAll<HTMLElement>(".line")].find((l) => l.dataset.key === key) : undefined;
   (row ?? sections.get(id)!).scrollIntoView({ block: row ? "center" : "start" });
   if (row) { row.classList.add("hit"); setTimeout(() => row.classList.remove("hit"), 2500); }
@@ -181,7 +175,7 @@ words.addEventListener("scroll", () => {
 // ---- the map ----
 const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"), cols = el("div", { class: "cols" }), map = el("div", { class: "map", hidden: true }, cols);
 function drawMap() {
-  map.classList.toggle("phone", kind === "phone");
+  map.classList.toggle("tall", device.w < device.h);
   const deep = [...new Set(stops.map((s) => s.depth))].sort((a, b) => (a ?? 99) - (b ?? 99)), nodes = new Map<string, HTMLElement>();
   cols.replaceChildren(svg, ...deep.map((d) => el("div", { class: "col" }, el("h2", {}, d === null ? "No button leads here" : d === 0 ? "The front" : `${count(d, "press").replace("presss", "presses")} in`),
     ...stops.filter((s) => s.depth === d).map((s) => {
@@ -211,15 +205,15 @@ function drawMap() {
 // ---- the bar on top ----
 const walk = el("div", { class: "walk" }, el("div", { class: "stage" }, crumbs, stack, read), words);
 const views = { walk: el("button", { click: () => show("walk") }, "Walk"), map: el("button", { click: () => show("map") }, "Map") };
-const sizes = { desktop: el("button", { click: () => size("desktop") }, "Computer"), phone: el("button", { click: () => size("phone") }, "Phone") };
+const sizes = devices.map((d) => ({ d, b: el("button", { title: `${d.w} by ${d.h}`, click: () => size(d) }, d.name) }));
 function show(v: "walk" | "map") {
   walk.hidden = v !== "walk"; map.hidden = v !== "map";
   for (const [k, b] of Object.entries(views)) b.setAttribute("aria-pressed", String(k === v));
   if (v === "map") drawMap();
 }
-function size(k: Kind) {
-  kind = k;
-  for (const [n, b] of Object.entries(sizes)) b.setAttribute("aria-pressed", String(n === k));
+function size(to: Device) {
+  device = to;
+  for (const { d, b } of sizes) b.setAttribute("aria-pressed", String(d === to));
   drawStage(); keep();
   if (!map.hidden) drawMap();
 }
@@ -233,8 +227,8 @@ const find = el("input", { type: "search", placeholder: "Find words", "aria-labe
 } });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") hits.hidden = true; });
 document.addEventListener("click", (e) => { if (e.target instanceof Node && !hits.contains(e.target) && e.target !== find) hits.hidden = true; });
-document.querySelector("#app")!.append(el("header", { class: "top" }, el("h1", {}, flow.title), el("div", { class: "set" }, views.walk, views.map), el("div", { class: "set" }, sizes.desktop, sizes.phone), el("div", { class: "find" }, find, hits), left), walk, map);
-drawDone(); show("walk"); size(kind);
+document.querySelector("#app")!.append(el("header", { class: "top" }, el("h1", {}, flow.title), el("div", { class: "set" }, views.walk, views.map), el("div", { class: "set" }, ...sizes.map((s) => s.b)), el("div", { class: "find" }, find, hits), left), walk, map);
+drawDone(); show("walk"); size(device);
 new ResizeObserver(() => drawStage()).observe(stack);
 const near = new IntersectionObserver((seen) => { for (const e of seen) if (e.isIntersecting && e.target instanceof HTMLElement) { const s = byId.get(e.target.dataset.id ?? ""); if (s) void fill(s); } }, { root: words, rootMargin: "1200px" });
 for (const s of sections.values()) near.observe(s);

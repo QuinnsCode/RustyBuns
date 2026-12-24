@@ -3,7 +3,7 @@
 // plus your orders as lines. Two looks: "cinema" (lit hulls in black space) and "holo" (the tactical table).
 import * as THREE from "three";
 import type { Role, Side } from "../names.ts";
-import { HULL, LINE, alive, gunRange, pdRange, type Fx, type Ship, type World } from "../sim/world.ts";
+import { HULL, LINE, alive, flagship, gunRange, pdRange, type Fx, type Ship, type World } from "../sim/world.ts";
 import { SENSOR } from "../sim/sensors.ts";
 import { craftGeometry, craftMaterial } from "./craft.ts";
 import { ENGINE, dotTexture, planetTexture } from "./models.ts";
@@ -12,6 +12,7 @@ import { sheetModel } from "./ships.ts";
 import { Fog } from "./fog.ts";
 import { GroundView } from "./ground.ts";
 import { Blasts, CAPITAL } from "./blasts.ts";
+import { Hits } from "./hits.ts";
 
 export type Look = "cinema" | "holo";
 
@@ -52,6 +53,8 @@ export interface Overlay {
   glows: { x: number; z: number; along: number; across: number; axis: number; side: Side; alt: number }[];
   /** In the theater: the Liberation ships, wings and mines your side sees. The rest are not drawn. */
   sees?: Set<number> | undefined;
+  /** Behind the menu: a hit on the flagship doesn't shake the view. */
+  still?: boolean;
 }
 
 export class Bridge {
@@ -87,7 +90,7 @@ export class Bridge {
   private holoMats = new Map<string, THREE.Material>();
   private clock = 0;
   private scorches: THREE.Mesh[] = [];
-  private shields = new Map<number, { mesh: THREE.Mesh; hit: number }>();
+  private shields = new Map<number, { mesh: THREE.Mesh }>();
   private dummy = new THREE.Object3D();
   private planetSeed: number;
   private p = { x: 0, z: 0, r: 1 };
@@ -110,6 +113,8 @@ export class Bridge {
   private craftLen = new Map<string, number>();
   /** Explosions: pooled, drawn from the sim's booms, torpedo hits and deaths. */
   readonly blasts: Blasts;
+  /** Shield flares, hull sparks and ships breaking in stages. */
+  private hits: Hits;
   /** A dead hull still breaking up: its model stays up, listing, until its last blast. */
   private dying = new Map<number, { from: number; until: number }>();
   private shake = new THREE.Vector3();
@@ -188,6 +193,7 @@ export class Bridge {
     this.mineMesh = new THREE.InstancedMesh(new THREE.OctahedronGeometry(14), new THREE.MeshBasicMaterial({ color: 0xff7a2a, wireframe: true }), 128);
     this.mineMesh.frustumCulled = false; this.mineMesh.count = 0; s.add(this.mineMesh);
     this.blasts = new Blasts(s, dot);
+    this.hits = new Hits(this.blasts);
     this.ground = new GroundView(s, seed);
     this.setLook(this.look);
   }
@@ -289,6 +295,9 @@ export class Bridge {
 
     this.drawField(w, overlay, now);
     this.ground.draw(w, now, this.look === "holo");
+    // As hard as she is near the middle of the view, and still felt when you look away.
+    const fl = this.calm?.matches || overlay.still ? undefined : flagship(w);
+    this.hits.look(w, now, fl ? Math.max(0.4, this.nearness(fl.x, fl.z)) : 0, overlay.sees);
     this.drawShips(w, now, overlay.sees);
     this.drawCraft(w, overlay.sees);
     this.p = w.planet;
@@ -354,9 +363,9 @@ export class Bridge {
         const worn = g;
         void wearHull(worn, s.kind).then((ok) => ok && this.paint(worn));
         this.scene.add(g); this.ships.set(s.id, g);
-        const bubble = new THREE.Mesh(new THREE.SphereGeometry(HULL[s.kind].r * 1.15, 24, 16), new THREE.MeshBasicMaterial({ color: s.side === "navy" ? 0x8fd0ff : 0xffc28a, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+        const bubble = new THREE.Mesh(new THREE.SphereGeometry(HULL[s.kind].r * 1.15, 24, 16), new THREE.MeshBasicMaterial({ color: 0x8fd0ff, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
         bubble.scale.y = 0.35; this.scene.add(bubble);
-        this.shields.set(s.id, { mesh: bubble, hit: -9 });
+        this.shields.set(s.id, { mesh: bubble });
       }
       const sh = this.shields.get(s.id)!;
       const hidden = !!sees && s.side === "rim" && !sees.has(s.id);
@@ -390,11 +399,19 @@ export class Bridge {
       g.rotation.z = Math.sin(now * 0.3 + s.id) * 0.01;
       if (dying) { const t = now - dying.from; g.rotation.z += t * 0.12; g.rotation.x = t * 0.05; g.position.y -= t * 6; sh.mesh.visible = false; }
       sh.mesh.position.set(s.x, 0, s.z);
-      if (s.lastHit > w.t - 0.25 && s.shield > 0) sh.hit = now;
+      this.lights(g, this.hits.dark(s));
       const m = sh.mesh.material as THREE.MeshBasicMaterial;
-      m.opacity = Math.max(0, 0.22 - (now - sh.hit) * 0.5) * (s.shield / s.shieldMax + 0.2);
+      m.opacity = Math.max(0, 0.22 - (now - this.hits.rang(s.id)) * 0.5) * (s.shield / s.shieldMax + 0.2);
     }
     for (const side of ["navy", "rim"] as const) { const m = this.icons[side]; m.count = n[side]; m.instanceMatrix.needsUpdate = true; }
+  }
+
+  /** A ship's lit parts, out while its engines are dead. Looked over only when that changes, or its Blender hull comes in. */
+  private lights(g: THREE.Group, dark: boolean) {
+    const is = `${dark}-${g.userData.from}`;
+    if (g.userData.lights === is) return;
+    g.userData.lights = is;
+    g.traverse((o) => { if (o.userData.engine) o.visible = !dark; });
   }
 
   /** How much bigger craft are drawn now: bigger the further out the camera is, so a wing still reads at fleet scale. */
@@ -489,10 +506,12 @@ export class Bridge {
     let s: Ship | undefined;
     for (const o of w.ships) if (o.dead && o.x === f.x1 && o.z === f.z1) { s = o; break; }
     const r = s ? HULL[s.kind].r : f.x2, big = !!s && CAPITAL.has(s.kind);
-    const near = Math.max(0, 1 - Math.hypot(f.x1 - this.view.x, f.z1 - this.view.z) / (this.view.dist * 0.9));
-    const until = this.blasts.for(f.n).hull(f.x1, f.z1, s?.a ?? 0, r, big, now, near, !!this.calm?.matches);
+    const until = this.blasts.for(f.n).hull(f.x1, f.z1, s?.a ?? 0, r, big, now, this.nearness(f.x1, f.z1), !!this.calm?.matches);
     if (s) this.dying.set(s.id, { from: now, until });
   }
+
+  /** How near a spot is to the middle of the view: 1 there, 0 off its edge. */
+  private nearness(x: number, z: number) { return Math.max(0, 1 - Math.hypot(x - this.view.x, z - this.view.z) / (this.view.dist * 0.9)); }
 
   private drawFx(now: number) {
     const sm = this.streakMesh, d = this.dummy;
@@ -621,7 +640,7 @@ export class Bridge {
     for (const s of this.shields.values()) this.scene.remove(s.mesh);
     for (const m of this.scorches) this.scene.remove(m);
     this.ships.clear(); this.shields.clear(); this.iconic.clear(); this.scorches = []; this.streaks = []; this.flashes = []; this.seenFx = 0;
-    this.dying.clear(); this.blasts.reset();
+    this.dying.clear(); this.blasts.reset(); this.hits.reset();
   }
 }
 

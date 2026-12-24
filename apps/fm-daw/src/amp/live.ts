@@ -1,7 +1,7 @@
 // The amp's live chain, apart from the audio thread so a test can play it:
 // settings in, a rig out (rebuilding only what changed), and the speaker limiter.
 import { AMPS, DEFAULT_ROOM, PEDALS, boardLinks, buildRig, deskRig, type PedalDef } from "../circuit/amps.ts";
-import { POWER_VOLTS, Rig, splitRig, type Blend, type Link, type Mod, type Netlist, type RigSpec, type ScopeAt, type Slot } from "@rustybuns/gear/circuit";
+import { LOOP_VOLTS, POWER_VOLTS, Rig, splitRig, type Blend, type Link, type Mod, type Netlist, type RigSpec, type ScopeAt, type Slot } from "@rustybuns/gear/circuit";
 import type { AmpSettings, ChainSlot } from "./messages.ts";
 import { MACHINES } from "../circuit/circuits.ts";
 
@@ -17,11 +17,14 @@ export function limit(x: number): number {
   return Math.sign(x) * (0.7 + (CEILING - 0.7) * Math.tanh((a - 0.7) / (CEILING - 0.7)));
 }
 
+/** A sample for the speakers, or untouched when it's on its way to an amp's next piece (`AmpSettings.piece`). */
+export const heard = (l: Live | null, x: number): number => (l?.open ? (Number.isFinite(x) ? x : 0) : limit(x));
+
 /** Volts out of a pedal or machine for full scale, when it goes straight into a desk (`direct`). */
 export const LINE_SCALE = 1;
 
 /** The rig playing now, what it was built from, and its volts for full scale. */
-export interface Live { rig: Rig; chain: string; keys: string[]; mic: string; scale: number; where?: ChainAt }
+export interface Live { rig: Rig; chain: string; keys: string[]; mic: string; scale: number; where?: ChainAt; /** What comes out goes on to the amp's next piece: no limiter. */ open?: boolean }
 
 /**
  * One part of a rig split across threads (`splitRig`): which, of the parts these `cuts` make, and (built on a
@@ -67,6 +70,15 @@ const linkKey = (net: Netlist, mods: Mod[] = []) => JSON.stringify([{ ...net, pa
  * has carries over: the tape keeps its echoes, the tubes their state.
  */
 export function applySettings(s: AmpSettings, live: Live | null, sampleRate: number, part?: Part): Live {
+  const open = s.piece === "pre" || s.piece === "loop";
+  try { return { ...build(s, live, sampleRate, part), open }; } catch (e) {
+    // A circuit from someone else's bench the solver can't start: the sound passes that pedal by, and the rest plays.
+    const chain = s.chain?.filter((c) => !("pedal" in c && c.pedal === "bench"));
+    if (!chain || chain.length === s.chain?.length) throw e;
+    return { ...build({ ...s, chain }, null, sampleRate, part), open };
+  }
+}
+function build(s: AmpSettings, live: Live | null, sampleRate: number, part?: Part): Live {
   const { spec: whole, shape, scale, where: at } = rigSpec(s);
   const parts = part?.cuts.length ? splitRig(whole, part.cuts) : [whole];
   const index = part?.cuts.length ? part.index : 0, last = index === parts.length - 1;
@@ -81,7 +93,7 @@ export function applySettings(s: AmpSettings, live: Live | null, sampleRate: num
     if (spec.back) rig.setBack(spec.back.gain);
     return { rig, chain, keys, mic, scale, where };
   }
-  if (last && mic !== live.mic && !s.direct) live.rig.setMic(s.mic);
+  if (last && mic !== live.mic && spec.cab) live.rig.setMic(s.mic);
   spec.links.forEach((l, i) => {
     if (keys[i] !== live.keys[i]) live.rig.setLink(i, l.net, l.mods, l.echo);
     else { potTurns(l.net).forEach((at, p) => live.rig.setPot(i, p, at)); live.rig.setEcho(i, l.echo); }
@@ -99,7 +111,7 @@ export function applySettings(s: AmpSettings, live: Live | null, sampleRate: num
 
 /** The whole rig these settings make, what decides whether a change needs a new chain, and its volts for full scale. */
 export function rigSpec(s: AmpSettings): { spec: RigSpec; shape: string; scale: number; where?: ChainAt } {
-  if (s.chain) { const c = chainSpec(s, s.chain); return { spec: c.spec, shape: `chain|${c.order}`, scale: s.direct ? (s.unity ? c.spec.inputVolts : LINE_SCALE) : FULL_SCALE, where: c.where }; }
+  if (s.chain) { const c = chainSpec(s, s.chain); return { spec: c.spec, shape: `chain|${c.order}`, scale: c.scale ?? (s.direct ? (s.unity ? c.spec.inputVolts : LINE_SCALE) : FULL_SCALE), where: c.where }; }
   const amp = AMPS.find((a) => a.id === s.amp) ?? AMPS[0];
   const bench = s.bench;
   const def: PedalDef | undefined = s.pedal === "bench" && bench ? { id: "bench", name: "Bench", blurb: "", net: () => bench } : PEDALS.find((p) => p.id === s.pedal);
@@ -121,7 +133,7 @@ export interface ChainAt { at: number[]; amp: number }
  * A pedalboard as a rig: each slot its own stage, the loop from the slot after the amp's, the amp added last if it
  * isn't on the board. `order` names the slots in order: the same order is the same rig, turned in place.
  */
-function chainSpec(s: AmpSettings, slotsIn: readonly ChainSlot[]): { spec: RigSpec; where: ChainAt; order: string } {
+function chainSpec(s: AmpSettings, slotsIn: readonly ChainSlot[]): { spec: RigSpec; where: ChainAt; order: string; scale?: number } {
   const amp = AMPS.find((a) => a.id === s.amp) ?? AMPS[0];
   const base = s.direct ? deskRig() : buildRig(amp, s.knobs, undefined, { ...DEFAULT_ROOM, mic: s.mic });
   const links: Link[] = [], blends: Blend[] = [], slots: Slot[] = [], at: number[] = [], order: string[] = [];
@@ -152,10 +164,16 @@ function chainSpec(s: AmpSettings, slotsIn: readonly ChainSlot[]): { spec: RigSp
       put(f.links, f.blends);
     }
   }
-  if (ampAt < 0 && !s.direct) putAmp();
+  if (ampAt < 0 && !s.direct && (!s.piece || s.piece === "pre")) putAmp();
   // The loop machines' tubes and op-amp come from their boards (circuits/spring.tsx, tape.tsx).
   const spec: RigSpec = { ...base, links, blends, slots, send, loop: undefined, machines: MACHINES, back };
-  return { spec, where: { at, amp: ampAt }, order: `${s.direct ? "direct" : amp.id}|${order.join(">")}` };
+  const whole = { spec, where: { at, amp: ampAt }, order: `${s.piece ?? ""}${s.direct ? "direct" : amp.id}|${order.join(">")}` };
+  // A piece of an amp cut at its loop: the rig multiplies the loop back up by LOOP_VOLTS at its end, so a piece that
+  // stops there is divided by it, and one that starts there takes it on the way in.
+  if (s.piece === "pre") return { ...whole, spec: { ...spec, power: 0, cab: null }, scale: LOOP_VOLTS };
+  if (s.piece === "loop") return { ...whole, spec: { ...spec, inputVolts: 1, power: 0, cab: null, send: undefined }, scale: 1 };
+  if (s.piece === "power") return { ...whole, spec: { ...spec, inputVolts: LOOP_VOLTS, send: 0 } };
+  return whole;
 }
 
 /** Each chain slot's share of the time `ms` of audio took, from the rig's `loads` (the amp's with its power stage and cab). */

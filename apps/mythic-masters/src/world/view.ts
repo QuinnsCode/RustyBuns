@@ -27,7 +27,7 @@ import { BLOOD, INK, inkMap, type MapView, PAPER } from "./ink-map.ts";
 import { landMarks } from "./land-view.ts";
 import { highRoadsView } from "./highroad-view.ts";
 import { inReach, LINES as TOP_LINES, lipOf, nearTop, SLIDE_V, slideAt } from "./highroad.ts";
-import { alongRoad, ROADS, coldAt, fallsOf, ARCHES, inArch, landscape, lookoutNear, type Lookout, LOOKOUTS, GIANTS, LAKES, FORMS, rockOf } from "./landform.ts";
+import { alongRoad, ROADS, coldAt, fallsOf, ARCHES, inArch, inGreat, landscape, lookoutNear, type Lookout, LOOKOUTS, GIANTS, LAKES, FORMS, cloakOf, rockOf } from "./landform.ts";
 import { clearSight, FLORA, flora, grove, scatterFar, scatterFlora, scatterTurf, TREELINE, turfAt as grassCover, TURF } from "./flora.ts";
 import { litter as litterOf, scatterLitter } from "./litter.ts";
 import { lifeView, type LifeEvent } from "./life.ts";
@@ -544,6 +544,8 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       const canopy = g && y > 0.3 && cold < TREELINE ? clamp((grove(x, z) - 0.45) / 0.3, 0, 1) * FLORA[g.biome].density : 0;
       cover.litter = canopy;
       if (g && y > 0.3 && cold < TREELINE + 6) { cover.grass = Math.min(1, 0.8 * grassCover(g.biome, x, z)); vc.lerp(turfC.setHex(TURF[g.biome].colour).multiplyScalar(0.8), 0.55 * grassCover(g.biome, x, z)); }
+      const cloak = g && cloakOf(g.n);
+      if (cloak && y > 8) { const a = clamp((y - 8) / 16, 0, 1); cover.grass = Math.max(cover.grass, a); vc.lerp(turfC.setHex(cloak), a * 0.85); }
       if (y < 1.5) { const a = clamp((1.5 - y) / 1.5, 0, 1); cover.sand = Math.min(1, a * 0.95); vc.lerp(sandC, a * 0.7); }
       if (river > 0 && y - wl < 1.2) { const a = clamp((1.2 - (y - wl)) / 1.2, 0, 1); cover.mud = Math.min(1, a * 0.95); vc.lerp(mudC, a * 0.75); }
       // In the Pine Barrens the trail is a sugar-sand road: white, soft and wider, the pines close on both sides (pines.ts).
@@ -1263,7 +1265,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   /** How long a line stays up: long enough to read it twice. */
   const readMs = (line: string) => clamp(line.length * 60, 3500, 14_000);
   const places = poiView(group, camera, onFloor, hooks.places, (p) => p.kind === "cave" ? enterCave(p.id) : enterTown(p.id), undefined, () => hooks.cases?.signs(me.region, dark) ?? []);
-  const pines = pinesView(group, groundY), marks = landMarks(group, fineY);
+  const pines = pinesView(group, groundY), marks = landMarks(group, fineY, plants);
   // The Valley of Mexico's own skyline: its two volcanoes far off to the south-east, wherever in the basin you stand.
   const peaks = new THREE.Group(), volcano = new THREE.Group(), smoke = volcanoes(volcano, 18);
   peaks.scale.set(64, 46, 64); peaks.rotation.y = -Math.PI / 4; peaks.visible = false; group.add(peaks.add(volcano));
@@ -2276,7 +2278,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
         // along a rail, not stopped by it
         let sx1 = mx * v, sz1 = mz * v;
         if (road && railed(me.x + sx1, me.z + sz1)) { const a = highs.yawAt(road.n, me.x, youY, me.z), k = sx1 * Math.cos(a) + sz1 * Math.sin(a); if (!railed(me.x + Math.cos(a) * k, me.z + Math.sin(a) * k)) { sx1 = Math.cos(a) * k; sz1 = Math.sin(a) * k; } }
-        for (const e of trek(me, trekAt, sx1, sz1, beaten, hooks.cleared, (x, z) => inWalls(x, z) || inBuilding(x, z) || inArch(x, z) || railed(x, z) || (!(dark && safeD === 0) && against(x, z, me)), onPier)) say(e); // a lit night path is never blocked
+        for (const e of trek(me, trekAt, sx1, sz1, beaten, hooks.cleared, (x, z) => inWalls(x, z) || inBuilding(x, z) || inArch(x, z) || inGreat(x, z) || railed(x, z) || (!(dark && safeD === 0) && against(x, z, me)), onPier)) say(e); // a lit night path is never blocked
         look();
         const last = crumbs[0];
         if (!last || Math.hypot(last.x - me.x, last.z - me.z) > 0.8) { crumbs.unshift({ x: me.x, z: me.z, yaw: facing }); crumbs.length = Math.min(crumbs.length, 40); }

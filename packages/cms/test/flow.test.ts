@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { depths, flow, type Stop } from "../src/flow.ts";
+import { depths, DEVICES, flow, type Stop } from "../src/flow.ts";
 import { FlowData, Found, Saved, Shot, Words } from "../src/flow-shapes.ts";
 import { check } from "../src/guard.ts";
 
@@ -22,10 +22,12 @@ test("the page gets the flow with its pictures, saves a line, and refuses anothe
   const shots = await mkdtemp(join(tmpdir(), "flow-"));
   await writeFile(join(shots, "home-phone.jpg"), "x");
   await writeFile(join(shots, "home-phone.json"), JSON.stringify({ words: 12, buttons: 3 }));
-  const saves: unknown[] = [];
-  const app = flow({ title: "Shop", stops, shots, words: async () => new Map([["home", [{ key: "k", label: "go", text: "Buy", twins: 0 }]]]), save: async (...a) => { saves.push(a); return { ok: true, places: 1 }; } });
+  const saves: unknown[] = [], kiosk = { id: "kiosk", name: "Kiosk", w: 1080, h: 1920, mobile: true };
+  await writeFile(join(shots, "home-kiosk.jpg"), "x");
+  const app = flow({ title: "Shop", stops, devices: [DEVICES.phone, kiosk], shots, words: async () => new Map([["home", [{ key: "k", label: "go", text: "Buy", twins: 0 }]]]), save: async (...a) => { saves.push(a); return { ok: true, places: 1 }; } });
   const got = FlowData(await (await app(new Request("http://localhost/flow.json"))).json());
-  expect(got.stops[0]).toMatchObject({ id: "home", lines: 1, depth: 0, canShoot: false, pics: { phone: { seen: { words: 12, buttons: 3 } } } });
+  expect(got.stops[0]).toMatchObject({ id: "home", lines: 1, depth: 0, canShoot: false, pics: { phone: { seen: { words: 12, buttons: 3 } }, kiosk: { seen: null } } });
+  expect(got.devices).toEqual([DEVICES.phone, kiosk]);
   expect(got.stops[4]!.depth).toBeNull();
   const post = (origin: string, type = "application/json", body: unknown = { key: "k", was: "Buy", now: "Get", everywhere: false }) =>
     app(new Request("http://localhost/save", { method: "POST", headers: { origin, "content-type": type }, body: JSON.stringify(body) }));
@@ -36,9 +38,9 @@ test("the page gets the flow with its pictures, saves a line, and refuses anothe
 });
 
 test("a reply in the wrong shape is refused, and a right one is read", () => {
-  const stop = { id: "home", part: "", name: "Home", why: "", lines: 1, depth: null, canShoot: false, pics: {} };
-  expect(check(FlowData, { title: "Shop", stops: [stop] })?.stops[0]?.id).toBe("home");
-  for (const v of [null, { title: "Shop", stops: [] }, { title: "Shop", stops: [{ ...stop, depth: "0" }] }, { title: "Shop", stops: [{ ...stop, to: [{ say: "Go" }] }] }]) expect(check(FlowData, v)).toBeNull();
+  const stop = { id: "home", part: "", name: "Home", why: "", lines: 1, depth: null, canShoot: false, pics: {} }, devices = [DEVICES.phone];
+  expect(check(FlowData, { title: "Shop", devices, stops: [stop] })?.stops[0]?.id).toBe("home");
+  for (const v of [null, { title: "Shop", devices, stops: [] }, { title: "Shop", devices: [], stops: [stop] }, { title: "Shop", devices: [{ ...DEVICES.phone, id: "../phone" }], stops: [stop] }, { title: "Shop", devices, stops: [{ ...stop, depth: "0" }] }, { title: "Shop", devices, stops: [{ ...stop, to: [{ say: "Go" }] }] }]) expect(check(FlowData, v)).toBeNull();
   expect(check(Shot, { no: "no camera" })).toEqual({ no: "no camera" });
   expect(check(Shot, { stop: { id: "home" } })).toBeNull();
   expect([check(Saved, { ok: true, places: 2 }), check(Saved, { ok: false, no: "Keep {n}" })]).toEqual([{ ok: true, places: 2 }, { ok: false, no: "Keep {n}" }]);

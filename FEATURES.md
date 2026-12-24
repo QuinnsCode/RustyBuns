@@ -300,7 +300,9 @@ To add a game, move its lines into a `content/` folder, import them, and add a `
 
 **The first 20 screens.** `bun run screens` opens one local page with the first 20 screens a new person is likely to see across the apps: eqosys's front door and sign-in, then each game's first screen, then the tools. Each screen shows its picture on a computer and on a phone beside a box for every line on it. Save writes that app's `content/first-screen.json` (or the file it already keeps its words in), and **Take new pictures** starts the app headless and looks again. `bun run screens --shots` takes every picture first. The list is `SCREENS` in `scripts/screens.ts`.
 
-**The flow of a whole app.** `flow()` from `@rustybuns/cms/flow` shows an app as the screens a person walks through. The screen you are on stands in front, and behind it is one window for each of its buttons. Click a window to go there. The words of the screen are beside it, and they scroll through the whole app in order. The map shows all the screens by how many presses deep they are, on a computer or on a phone. Below each picture is its squint (a very small copy), its main colours, its count of words and buttons, and how busy it is against the other screens. You give it the list of screens and where each button leads. [Mythic Masters](apps/mythic-masters/README.md) uses it for all 124 of its screens: `bun run cms` in `apps/mythic-masters`.
+**The flow of a whole app.** `bun run flow <app>` shows an app as the screens a person walks through. The screen you are on stands in front, and behind it is one window for each of its buttons. Click a window to go there. The words of the screen are beside it, and they scroll through the whole app in order. The map shows all the screens by how many presses deep they are, on each device you list (a computer and a phone if you list none). Below each picture is its squint (a very small copy), its main colours, its count of words and buttons, how busy it is against the other screens, and a short read of its look: its colours, how much room it leaves, where its weight sits, and whether its biggest words stand out.
+
+The app gives one file, `apps/<app>/scripts/flow.ts`: its screens, where each button leads, and how to stand on each one. `--shots` takes all the pictures. No list yet? `bun run flow <app> --find` presses every link and button from the front page, keeps each new screen, and drafts the file for you to fix. It never presses a button that says it deletes, pays or signs out. [eqosys](apps/eqosys/README.md) has 18 screens on four devices, and [Mythic Masters](apps/mythic-masters/README.md) has 124, with every word beside its screen (`bun run cms` there). Outside this repo, `flow()` from `@rustybuns/cms/flow` is the page itself.
 
 In an `index.html`, an empty element names its line, `<button data-copy="play"></button>` (`data-copy-placeholder="..."` for an attribute), and `firstScreen()` from `@rustybuns/util/copy` in `vite.config.ts` writes the words in as the page is served or built. A page whose script writes its words imports the JSON.
 
@@ -1178,6 +1180,16 @@ Watch them in a row at `/?film=the-war`. Any key skips. The lines are in `apps/f
 
 </details>
 
+### In Fleet Commander you can see where a hit lands
+
+A hit on a shield flares blue on the side it came from. A hit on the hull throws orange sparks. A ship breaks in stages: first the shields, then the drive, then the engines, and then its lights go out. The wreck drifts there for about a minute and a half. When your flagship is hit, your view shakes.
+
+<details><summary>More</summary>
+
+The picture and the sound use one rule for each hit, so they always agree. If your device asks for reduced motion, the view stays still. [The README](apps/fleet-commander/README.md) has the numbers.
+
+</details>
+
 ### Fleet Commander has sound, and every sound is code
 
 Battles and films in Fleet Commander are heard now. Your guns are tight and electric, and theirs are slow and rough. A shield hit rings and a hull hit thuds. Give an order and you hear the key click, then the wings answer when the radio reaches them.
@@ -1347,10 +1359,12 @@ Every QDAW track has a **Stack**: amps and effects in a row, in any order, with 
 
 - 19 pedals: fuzz, drive, compressor, wah, chorus, tape echo, spring reverb and more. Click a pedal for its knobs, or its footswitch to turn it off.
 - Pedals next to an amp are wired straight into it, so a boost really does push the amp harder.
-- Save a pedalboard or an amp by name and put it on another track. Saved setups stay in this browser for now.
+- **Your own circuit:** a tscircuit board on Q Amp's bench goes on a pedalboard as a pedal, with a knob for each pot. It is saved in the song, so everyone in the sesh hears it.
+- **A web plugin inside the amp:** open QAmps and add one after the preamp and before the power tubes, with pedalboards on either side of it.
+- Save a pedalboard or an amp by name and put it on another track. Signed in, it's saved to your account: it is in the **+** menu on your other computers, and on a shelf in the Green Room. Signed out, it stays in this browser.
 - **QPedals & QAmps** on the front door opens it. Q Amp's own page is still there for the lessons.
 - Not yet: the 3D studio plays the first amp without its pedals.
-- Built in `apps/fm-daw/src/amp/pedals.ts`, `src/amp/stack-rig.ts`, `src/ui/PedalsWindow.tsx` and `src/ui/AmpWindow.tsx`; the journey test is `apps/fm-daw/test/qpedals-journey.test.ts`.
+- Built in `apps/fm-daw/src/amp/pedals.ts`, `src/amp/stack-rig.ts`, `src/amp/own-circuit.ts`, `src/ui/PedalsWindow.tsx` and `src/ui/AmpWindow.tsx`; the journey tests are `apps/fm-daw/test/qpedals-journey.test.ts` and `qpedals-own-journey.test.ts`.
 
 </details>
 
@@ -1986,7 +2000,7 @@ Each region's sighting-board towns are built from that region's own buildings. T
 
 ### A city in every region
 
-Each of the first eight regions has one city beside its trail, and you can see its landmark over the trees before you reach the gate. Quillpoint is a boardwalk harbour under a big wheel. Black Damp is a coal town so steep that a cable car climbs past the houses. Boomchain floats at its edges on chained logs. Highwalk hangs between giant trees. Cold Harbour is a stone port with a lighthouse at the end of its wall. Last Chance is one long desert road of neon. Belle Perdue stands on legs in the bayou beside a lit paddle steamer. Echo Bluff is built over a show cave. Walk in through the gate and six people have something to tell you: a doctor, an editor, a barkeep, someone fishing, a kid and a stranger. Other people walk the streets and stop to talk. After dark the shutters close, the lamps and windows come on, fewer people are out, and all six stand somewhere else and say something else.
+Each of the first eight regions has one city beside its trail, and you can see its landmark over the trees before you reach the gate. Quillpoint is a boardwalk harbour under a big wheel. Black Damp is a coal town so steep that a cable car climbs past the houses. Boomchain floats at its edges on chained logs. Highwalk hangs between giant trees. Cold Harbour is a stone port with a lighthouse at the end of its wall. Last Chance is one long desert road of neon: old cars on the verge, sand blowing over the asphalt, mesas past the last shop, and a concrete dinosaur where the road gives out. Belle Perdue stands on legs in the bayou beside a lit paddle steamer. Echo Bluff is built over a show cave. Walk in through the gate and six people have something to tell you: a doctor, an editor, a barkeep, someone fishing, a kid and a stranger. Other people walk the streets and stop to talk. After dark the shutters close, the lamps and windows come on, fewer people are out, and all six stand somewhere else and say something else.
 
 <details><summary>More</summary>
 
@@ -2445,7 +2459,7 @@ While a track plays, **CUE** takes it back to the cue point and stops it. Press 
 
 ### Build your own mixer face on the QDJs
 
-The Qone mixer is a control surface too. Press **Edit layout** (the pencil over the mixer) and its controls stop working while you move them. Drag one to move it, pull its corner to resize it, or press its × to take it off. Take it back from the tray, as on the decks. **Reset** brings back the mixer as it was. The mixer's layout is its own, kept on your account when you are signed in and in this browser when you are not. On a phone the mixer is scaled to the screen's width, and the page scrolls down. On a short, wide screen, like a 1280 × 720 laptop, the default mixer is a shorter one that fills its room: each channel's EQ sits two knobs to a row and the faders are shorter. A layout you saved stays as you left it.
+The Qone mixer is a control surface too. Press **Edit layout** (the pencil over the mixer) and its controls stop working while you move them. Drag one to move it, pull its corner to resize it, or press its × to take it off. Take it back from the tray, as on the decks. **Reset** brings back the mixer as it was. The mixer's layout is its own, kept on your account when you are signed in and in this browser when you are not. On a phone the mixer is scaled to the screen's width, and the page scrolls down. There, a tap anywhere on a flip switch steps it to its next position. On a short, wide screen, like a 1280 × 720 laptop, the default mixer is a shorter one that fills its room: each channel's EQ sits two knobs to a row and the faders are shorter. A layout you saved stays as you left it.
 
 <details><summary>More</summary>
 
@@ -2475,7 +2489,7 @@ A script plays each app for real in Chrome, records it, and cuts short reels fro
 
 <details><summary>More</summary>
 
-`bun scripts/trailers.ts` opens each app at a jump link in headless Chrome on the GPU and runs a script that plays it: keys held, the app's own `__commands` (a skate line, a shot, a set piece), and clicks. It keeps every frame at 60 fps, as a "take" in `~/.cache/rustybuns-trailers`, with a contact sheet of one frame each second. Then it cuts each "reel" from the takes. A reel is a list of cuts of 3 s or less, with a push or punch zoom, slow motion, a shake, a flash or a glitch. A reel can open calm and then burst in: `calmThenBurst` glides through quiet shots in muted colour, then snaps into the action with a zoom, flash and shake. Chrome draws the captions and title cards in Lexend, and ffmpeg joins the cuts into a muted MP4 of 1 or 2 MB in `apps/eqosys/public/trailers/`. The takes and the cuts are in `scripts/trailer-plans.ts`. A reel can also be a film the app shoots itself, a frame at a time with a score made from code: Park Hide & Seek's 40-second trailer is a shot list (`apps/park-hide-seek/trailer/film.json`) drawn by the running game, and `bun scripts/trailers.ts park-hide-seek/trailer` shoots only that one. eqosys reads `src/trailers.json`: a tile starts its app's first reel when the pointer rests on it, and an app's page plays all of its reels in turn, with a strip to pick one. With reduced motion or Save-Data turned on, nothing starts by itself.
+`bun scripts/trailers.ts` opens each app at a jump link in headless Chrome on the GPU and runs a script that plays it: keys held, the app's own `__commands` (a skate line, a shot, a set piece), and clicks. It keeps every frame at 60 fps, as a "take" in `~/.cache/rustybuns-trailers`, with a contact sheet of one frame each second. Then it cuts each "reel" from the takes. A reel is a list of cuts of 3 s or less, with a push or punch zoom, slow motion, a shake, a flash or a glitch. Chrome draws the captions and title cards in Lexend, and ffmpeg joins the cuts into a muted MP4 of 1 or 2 MB in `apps/eqosys/public/trailers/`. The takes and the cuts are in `scripts/trailer-plans.ts`. A reel can also be a film the app shoots itself, a frame at a time with a score made from code: Park Hide & Seek's 40-second trailer is a shot list (`apps/park-hide-seek/trailer/film.json`) drawn by the running game, and `bun scripts/trailers.ts park-hide-seek/trailer` shoots only that one. Skate Tech Park's 38-second trailer works the same way, with every line ridden by the game's own physics. eqosys reads `src/trailers.json`: a tile starts its app's first reel when the pointer rests on it, and an app's page plays all of its reels in turn, with a strip to pick one. With reduced motion or Save-Data turned on, nothing starts by itself.
 
 </details>
 
@@ -2486,7 +2500,7 @@ You can play the full war in Two Fronts with a gamepad: the title, the map, the 
 <details><summary>More</summary>
 
 - A yellow ring always shows which control is in your hand. It moves the way the screen is laid out. The shoulder buttons go through the phases of the turn.
-- At 1280x720, each letter is 24 px or more, and nothing is in the outer 5% of the screen. The phone layout did not change. The label of a far weapon stays inside that edge too, and when two overlap, only the nearest shows.
+- At 1280x720, each letter is 24 px or more, and nothing is in the outer 5% of the screen. The phone layout did not change. The label of a far weapon stays inside that edge too, and when two overlap, only the nearest shows. The label of a grenade crate stays inside too, and gives way to a weapon. No label covers the mission card.
 - Start or Esc opens the pause menu: resume, how to play, settings and quit.
 - A new phase, a played card and a fight result each get one short movement. A fight result also shakes the pad. You can turn off the two effects: use reduced motion for the first and the Rumble setting for the second.
 
@@ -2555,7 +2569,7 @@ There is a fire tower on a dune, a rope bridge, a walk round a dead cypress, and
 
 ### Regions you can tell apart by their skyline
 
-In Mythic Masters, each region now has its own kind of land: mesas and arches in the desert, a wall of mountains along the northwest coast, granite domes and lakes in the north woods. Rivers fall off cliffs. From the trail you can see one huge landmark far off. Each region also has high places with a red flag on top. Climb one and the map clears round you, and you are told which way the trail goes on.
+In Mythic Masters, each region now has its own kind of land: mesas and arches in the desert, a wall of mountains along the northwest coast, granite domes and lakes in the north woods, giant old cypresses over the bayou, green volcanoes on the islands. Rivers fall off cliffs, and tree roots hang over their banks. From the trail you can see one huge landmark far off. Each region also has high places with a red flag on top. Climb one and the map clears round you, and you are told which way the trail goes on.
 
 <details><summary>More</summary>
 

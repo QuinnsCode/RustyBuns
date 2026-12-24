@@ -2,14 +2,11 @@
 // (or pick the file) and it becomes a pedal with a knob per pot, or the slot says why
 // it won't play. The board and its knobs are kept in this browser, apart from the
 // rest of the page's state because a board runs to tens of kilobytes.
-import { check, num, obj, raw, rec, str } from "@rustybuns/util/guard";
 import { bench, type Bench } from "../circuit/bench.ts";
 import type { Netlist } from "@rustybuns/gear/circuit";
 import { h, iconButton } from "./dom.ts";
 import { knob } from "./knob.ts";
-import { BENCH_KEY } from "../visits.ts";
-
-const Kept = obj({ name: str(80), board: raw, knobs: rec(num(0, 10, 5), 64) });
+import { keepBench, readBench } from "./bench-kept.ts";
 
 export interface BenchSlot {
   el: HTMLElement;
@@ -26,12 +23,8 @@ export interface BenchSlot {
 
 /** `toggle` is the footswitch; `changed` is a knob turn or a new board (the page resends its settings). */
 export function benchSlot(floor: HTMLElement, o: { toggle: () => void; changed: (ok: boolean) => void }): BenchSlot {
-  let kept: ReturnType<typeof Kept> | null = null;
+  let kept = readBench();
   let result: Bench | null = null;
-  try {
-    const s = localStorage.getItem(BENCH_KEY);
-    kept = s ? check(Kept, JSON.parse(s)) : null;
-  } catch { /* private window or bad JSON: an empty bench */ }
 
   const el = h("div", "pedal bench");
   const file = h("input");
@@ -39,7 +32,7 @@ export function benchSlot(floor: HTMLElement, o: { toggle: () => void; changed: 
   file.addEventListener("change", () => { const f = file.files?.[0]; if (f) void readFile(f); file.value = ""; });
   const pick = iconButton("upload", "Put a tscircuit board on the bench (its circuit JSON)", () => file.click());
 
-  const save = () => { try { if (kept) localStorage.setItem(BENCH_KEY, JSON.stringify(kept)); } catch { /* too big or blocked: not kept, fine */ } };
+  const save = () => { if (kept) keepBench(kept); };
 
   function draw() {
     el.classList.remove("empty", "broken");

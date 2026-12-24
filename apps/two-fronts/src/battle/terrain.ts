@@ -8,6 +8,7 @@
 // On the Wooka's end of the field the trees are lived in: huts up the trunks, rope bridges
 // between them, and totems wearing the helmets of Thunder Marines who came this way before.
 import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { FLOORS, buildFoliage, foliageQuality, instancer, makeWind, mergeAll, planter } from "./foliage.ts";
 import { hut, lumpy, texture, totem } from "./models.ts";
 import { LANDMARKS } from "./landmarks.ts";
@@ -536,12 +537,10 @@ export function buildWorld(scene: THREE.Scene, b: Battle): World {
   // banked up behind a row of sharpened stakes leaning out at whoever's coming.
   const barkMat = std(look.wood, 0.95, { map: barkMap() }), cutMat = std(0xc89a62, 0.9), dirtMat = std(0x5a3b22, 1, { flatShading: true }), stakeMat = std(0x8a6a44, 0.9);
   const plankMat = std(0x6a4a2a, 0.95, { map: barkMap() }), bannerMat = std(0xb3261e, 0.9, { side: THREE.DoubleSide }), lanternMat = new THREE.MeshBasicMaterial({ color: 0xffb347 }), sackMat = std(0xb89a5a, 1, { flatShading: true });
+  // Hundreds of pieces that never move, so each material's go into one mesh below: one draw, not one each.
+  const pieces = new Map<THREE.Material, THREE.BufferGeometry[]>(), skullMat = std(0xeee6cf, 0.6);
   const solidAt = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, ry = 0) => {
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.position.set(x, y, z);
-    mesh.rotation.y = ry;
-    mesh.castShadow = mesh.receiveShadow = true;
-    scene.add(mesh);
+    (pieces.get(mat) ?? pieces.set(mat, []).get(mat)!).push(geo.rotateY(ry).translate(x, y, z));
   };
   let nStakes = 0;
   for (const blk of b.blocks) if (blk.kind === "trench") nStakes += Math.ceil(blk.w / 0.9);
@@ -569,7 +568,7 @@ export function buildWorld(scene: THREE.Scene, b: Battle): World {
       const out = blk.z > 0 ? -1 : 1; // the Wooka hold the far half: the stakes lean towards the middle
       for (let x = -blk.w / 2 + 0.5; x < blk.w / 2; x += 0.9) {
         put(stakes, m.compose(p.set(blk.x + x, y + blk.h * 0.7, blk.z + out * (blk.d / 2 + 0.4)), q.setFromAxisAngle(new THREE.Vector3(1, 0, 0), out * 0.7 + (r() - 0.5) * 0.2), k.set(1, 0.8 + r() * 0.4, 1)));
-        if (r() < 0.06) solidAt(lumpy(0.22, 1, 0.05, 7, false), std(0xeee6cf, 0.6), blk.x + x, y + blk.h + 0.6, blk.z + out * (blk.d / 2 + 0.9));
+        if (r() < 0.06) solidAt(lumpy(0.22, 1, 0.05, 7, false), skullMat, blk.x + x, y + blk.h + 0.6, blk.z + out * (blk.d / 2 + 0.9));
       }
       // The trench itself behind the berm: a dark cut with duckboards, a row of lashed log posts
       // along the lip, hide banners and a lantern now and then.
@@ -584,6 +583,11 @@ export function buildWorld(scene: THREE.Scene, b: Battle): World {
     }
   }
   stakes.instanceMatrix.needsUpdate = true;
+  for (const [mat, geos] of pieces) {
+    const mesh = new THREE.Mesh(mergeGeometries(geos), mat);
+    mesh.castShadow = mesh.receiveShadow = true;
+    scene.add(mesh);
+  }
   for (const blk of b.blocks) {
     if (blk.kind || look.station) continue;
     const y = heightAt(blk.x, blk.z);

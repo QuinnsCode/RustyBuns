@@ -227,13 +227,13 @@ const AXES = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: 
 function pose(m, t, g) {
   const k = t + m.phase, w = m.rate * k, p = m.path;
   g.position.set(m.at[0], m.at[1], m.at[2]);
-  let yaw = 0;
+  let yaw = m.yaw;
   if (p) {
     const n = p.length / 3, u = lap(k / m.s) * n, i = Math.floor(u), f = u - i, at = (j) => (j % n) * 3, a = at(i), b = at(i + 1);
     g.position.set(p[a] + (p[b] - p[a]) * f, p[a + 1] + (p[b + 1] - p[a + 1]) * f, p[a + 2] + (p[b + 2] - p[a + 2]) * f);
     if (m.face) for (let d = 0; d < n; d++) {
       const c = at(i + d), e = at(i + d + 1), dx = p[e] - p[c], dz = p[e + 2] - p[c + 2];
-      if (dx || dz) { yaw = Math.atan2(dx, dz); break; }
+      if (dx || dz) { yaw += Math.atan2(dx, dz); break; }
     }
   }
   const beat = m.slam ? (lap(w / (2 * Math.PI)) < 0.8 ? lap(w / (2 * Math.PI)) / 0.8 : 1 - (lap(w / (2 * Math.PI)) - 0.8) / 0.2) : Math.sin(w);
@@ -245,9 +245,9 @@ function pose(m, t, g) {
  *  ({ path: [[x, y, z], ...], time: seconds a lap, face: turn the way it goes }; a point twice is a stop), and about its
  *  own spot { spin (radians a second), swing (radians either way; slam: true lifts slowly and drops, a hammer's beat),
  *  bob (units up and down), pulse (a share of its size), axis ("x", "y" or "z", for spin and swing), rate (radians a
- *  second, for swing, bob and pulse), phase (a head start in seconds) }. Build it at its spot (or, with a path, at
+ *  second, for swing, bob and pulse), phase (a head start in seconds), yaw (radians about y: slants the axis) }. Build it at its spot (or, with a path, at
  *  0, 0, 0 facing +z), then move it. 64 movers a land. Answers the group that carries it. */
-export function move(o, { path, time = 20, face = true, spin = 0, axis = "y", swing = 0, slam = false, bob = 0, pulse = 0, rate = 1, phase = 0 } = {}) {
+export function move(o, { path, time = 20, face = true, spin = 0, axis = "y", swing = 0, slam = false, bob = 0, pulse = 0, rate = 1, phase = 0, yaw = 0 } = {}) {
   const { scene } = world(), g = new THREE.Group();
   if (!o.parent) scene.add(o);
   o.updateWorldMatrix(true, false);
@@ -255,6 +255,8 @@ export function move(o, { path, time = 20, face = true, spin = 0, axis = "y", sw
   const pts = Array.isArray(path) ? path.filter((q) => Array.isArray(q) && q.slice(0, 3).every(Number.isFinite)).slice(0, 64) : [];
   if (pts.length >= 2) at.set(0, 0, 0);
   g.position.copy(at);
+  // Faced before o is attached, so o keeps the way it stands.
+  g.rotation.y = within(yaw, -Math.PI, Math.PI, 0);
   scene.add(g);
   g.updateMatrixWorld(true);
   g.attach(o);
@@ -263,6 +265,7 @@ export function move(o, { path, time = 20, face = true, spin = 0, axis = "y", sw
     ...(pts.length >= 2 ? { path: pts.flatMap((q) => q.slice(0, 3)), s: within(time, 1, 600, 20), face: face !== false } : { face: false }),
     spin: within(spin, -6, 6, 0), axis: AXES[axis] ? axis : "y", swing: within(swing, 0, Math.PI, 0), slam: slam === true,
     bob: within(bob, 0, 40, 0), pulse: within(pulse, 0, 0.9, 0), rate: within(rate, 0, 20, 1), phase: within(phase, 0, 600, 0),
+    yaw: within(yaw, -Math.PI, Math.PI, 0),
   };
   // Past the 64th it moves here only, and stands still in the galaxy.
   if (movers.length < 64) { g.userData.mover = movers.length; movers.push(m); }
@@ -270,17 +273,16 @@ export function move(o, { path, time = 20, face = true, spin = 0, axis = "y", sw
   every((t) => pose(m, t, g));
   return g;
 }
-// A placed part's wheel, turning round its own z: with move() where that is a line the galaxy can turn it round (the part
-// faces north, south, east or west) and the part isn't itself carried by a mover; here only where not. Settled once the
+// A placed part's wheel, turning round its own z: with move() where that line is level, whichever way the part
+// faces, and the part isn't itself carried by a mover; here only where not. Settled once the
 // world's code has run, so a part it moved or scaled keeps its wheel.
 const carried = (o) => { for (let p = o.parent; p; p = p.parent) if (p.userData.mover !== undefined) return true; return false; };
 function turning(wheel, spin) {
   later.push(() => {
     wheel.updateWorldMatrix(true, false);
     const z = new THREE.Vector3(0, 0, 1).applyQuaternion(wheel.getWorldQuaternion(new THREE.Quaternion()));
-    const axis = Math.abs(z.x) > 0.9999 ? "x" : Math.abs(z.z) > 0.9999 ? "z" : null;
-    if (!axis || carried(wheel)) return every((t) => (wheel.rotation.z = t * spin));
-    move(wheel, { spin: spin * Math.sign(z[axis]), axis });
+    if (Math.hypot(z.x, z.z) < 0.9999 || carried(wheel)) return every((t) => (wheel.rotation.z = t * spin));
+    move(wheel, { spin, axis: "z", yaw: Math.atan2(z.x, z.z) });
   });
 }
 // A loop of ground points at one speed, as the path and time move() takes: 64 spots the same way apart.

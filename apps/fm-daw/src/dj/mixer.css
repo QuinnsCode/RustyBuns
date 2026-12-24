@@ -52,6 +52,8 @@
 .mx.phone-face .mx-knob span, .mx.phone-face [data-signal^="ch"] > .mx-m span { font-size: 12px; }
 #dj .mx.phone-face .mx-flip { padding-top: 14px; grid-template-columns: repeat(3, 1fr); }
 #dj .mx.phone-face .mx-flip button { height: 30px; font-size: 14px; }
+/* a tap steps the switch on, wherever it lands (mixer-panel.ts); while MIDI learns, each word is picked by itself */
+.mx.phone-face:not(.midi-learn *) .mx-flip button { pointer-events: none; }
 .mx.phone-face .mx-fader::-webkit-slider-thumb { width: 44px; height: 28px; }
 .mx.phone-face .mx-num { font-size: 20px; }
 /* a flip switch: a lever in a dark slot over its three positions, each position's print a button */

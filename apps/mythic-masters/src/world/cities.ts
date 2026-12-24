@@ -32,9 +32,9 @@ export type Clad = "boards" | "brick" | "log" | "stone" | "plaster" | "shingle";
 export interface Building { x: number; z: number; w: number; d: number; h: number; y: number; face: Face; roof: "gable" | "flat" | "hip" | "front"; wall: number; top: number; clad: Clad; sign?: Pictogram; /** Up on legs this long. */ legs?: number }
 /** Something standing about: scenery, solid if it has a radius. */
 export interface Thing { kind: ThingKind; x: number; z: number; y: number; yaw: number; s: number }
-export type ThingKind = "lamp" | "barrel" | "crates" | "bench" | "stall" | "boat" | "tree" | "bigtree" | "cactus" | "cypress" | "rock" | "logpile" | "well" | "cart" | "rail" | "statue" | "neon";
+export type ThingKind = "lamp" | "barrel" | "crates" | "bench" | "stall" | "boat" | "tree" | "bigtree" | "cactus" | "cypress" | "rock" | "logpile" | "well" | "cart" | "rail" | "statue" | "neon" | "pump" | "barrier" | "dino";
 /** How wide each thing is to walk into; the rest you walk past. */
-export const SOLID: Partial<Record<ThingKind, number>> = { lamp: 0.15, barrel: 0.45, crates: 0.8, stall: 1.3, tree: 0.5, bigtree: 2.4, cactus: 0.5, cypress: 0.9, rock: 1.4, logpile: 1.6, well: 1.1, cart: 1.1, statue: 1.3, neon: 0.5, boat: 0.9 };
+export const SOLID: Partial<Record<ThingKind, number>> = { lamp: 0.15, barrel: 0.45, crates: 0.8, stall: 1.3, tree: 0.5, bigtree: 2.4, cactus: 0.5, cypress: 0.9, rock: 1.4, logpile: 1.6, well: 1.1, cart: 1.1, statue: 1.3, neon: 0.5, pump: 0.45, barrier: 1, dino: 2.6, boat: 0.9 };
 export type LandmarkKind = "wheel" | "tipple" | "burner" | "elder" | "lighthouse" | "star" | "steamer" | "cavemouth" | "aqueduct";
 export type Spot3 = [x: number, z: number, y?: number];
 

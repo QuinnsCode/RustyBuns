@@ -2,9 +2,9 @@
 // Space plays and the letters play notes while it's open; Escape shuts it.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-export function DeviceWindow(props: { title: string; /** Its name, to save it under; `onName` when it can be changed here. */ name: string; onName?: (s: string) => void; where: string; onSave(name: string): boolean; onUndo(): void; onClose(): void; children: ReactNode }) {
+export function DeviceWindow(props: { title: string; /** Its name, to save it under; `onName` when it can be changed here. */ name: string; onName?: (s: string) => void; where: string; /** Saves it and says where it went. */ onSave(name: string): Promise<string>; /** Given when one by this name is saved: takes that one off. */ onForget?: (name: string) => Promise<string>; onUndo(): void; onClose(): void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null), [said, setSaid] = useState("");
-  useEffect(() => { const d = ref.current; d?.showModal(); d?.focus(); return () => d?.close(); }, []);
+  useEffect(() => { const d = ref.current; d?.showModal(); d?.focus(); return () => { for (const w of d?.querySelectorAll<HTMLDialogElement>("dialog.plugin-window") ?? []) w.close(); d?.close(); }; }, []);
   const [name, setName] = useState(props.name);
   useEffect(() => setName(props.name), [props.name]);
   const rename = () => { const s = name.trim(); if (s && s !== props.name) props.onName?.(s); else if (props.onName) setName(props.name); };
@@ -18,7 +18,8 @@ export function DeviceWindow(props: { title: string; /** Its name, to save it un
         <span className="spacer" />
         <output className="dim" role="status">{said}</output>
         <button className="ghost" onClick={props.onUndo}>Undo</button>
-        <button className="ghost" title="Keep it in this browser, to put on any track from the + menu" onClick={() => { const s = name.trim() || props.name; setSaid(props.onSave(s) ? `Saved as ${s}` : "This browser wouldn't keep it"); }}>Save</button>
+        {props.onForget && <button className="ghost" title="Take the saved one off this browser and your account. The one here stays" onClick={() => { void props.onForget?.(props.name).then(setSaid); }}>Forget saved</button>}
+        <button className="ghost" title="Keep it on your account (signed out, in this browser), to put on any track from the + menu" onClick={() => { void props.onSave(name.trim() || props.name).then(setSaid); }}>Save</button>
         <button className="ghost" onClick={props.onClose}>Close</button>
       </header>
       {props.children}

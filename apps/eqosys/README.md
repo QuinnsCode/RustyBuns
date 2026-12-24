@@ -91,6 +91,12 @@ to the next. The super admin's own callers are marked each time they open eqosys
 second per isolate, one upsert per caller; days past 30 are swept. To count another static site, add its origin to its app in
 `src/apps.ts` and copy the Playground's few lines of beacon (`apps/playground/public/index.html`).
 
+## See every screen
+
+`bun run flow eqosys` (at the repo's root) shows eqosys as a person walks through it, on a computer, a tablet and two phones: each screen, where
+its buttons lead, and how it looks. `--shots` takes the pictures first (a minute or two), signed in as one new account on the dev server.
+The list is `scripts/flow.ts`: a new page is a row there.
+
 ## Tools: one set of functions, three doors
 
 `src/tools.ts` holds eqosys's functions (`eq_whoami`, `eq_apps`, `eq_achievements`, `eq_friends`, `eq_saves`, the studio tools `eq_studios`, `eq_studio_make`, `eq_studio_add` (an invite: they are in once they say yes with `eq_studio_join`) and `eq_studio_remove` ([VISION.md](VISION.md)), the admin's `eq_members` and `eq_visitors`, and

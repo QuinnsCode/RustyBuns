@@ -4,8 +4,10 @@ import { expect, setDefaultTimeout, test } from "bun:test";
 import { chromePath, launchChrome, load, openTab, startVite, waitFor } from "./chrome-kit.ts";
 import { ALL } from "../src/world/poi.ts";
 import { pointAt, TRAILS, WORLD } from "../src/world/trail.ts";
-import { ARCHES, feetOf, GIANTS, LAKES, landscape, LANDFORM, LOOKOUTS, offTrail } from "../src/world/landform.ts";
-import { dry, heightAt, onLake, ownerAt, pace, type World } from "../src/world/world.ts";
+import { ARCHES, feetOf, FORMS, GIANTS, GREATS, inGreat, LAKES, landscape, LANDFORM, LOOKOUTS, offTrail } from "../src/world/landform.ts";
+import { REGIONS } from "../src/regions.ts";
+import { toWater } from "../src/world/flora.ts";
+import { arenaOf, dry, heightAt, onLake, ownerAt, pace, riverAt, waterAt, type World } from "../src/world/world.ts";
 
 setDefaultTimeout(180_000); // slow: vite serves the game cold, then the world builds in headless Chrome
 
@@ -46,6 +48,34 @@ test("from the trail something huge stands far off; lakes hold water, clear of t
     for (let a = 0; a < 12; a++) { const x = l.x + Math.cos(a) * l.r * 1.08, z = l.z + Math.sin(a) * l.r * 1.08; expect(onLake(l, x, z)).toBe(false); expect(heightAt(land, x, z)).toBeGreaterThan(l.level); }
   }
   for (const f of ARCHES.flatMap(feetOf)) expect(dry(land, f.x, f.z)).toBe(true);
+});
+
+test("a region with no trail yet shows its huge thing from its arena, over open ground", () => {
+  for (const g of REGIONS.filter((r) => FORMS[r.n] && !TRAILS.has(r.n))) {
+    const a = arenaOf(g), t = GIANTS.get(g.n)!, d = Math.hypot(t.x - a.x, t.z - a.z), eye = heightAt(land, a.x, a.z) + 5, top = (heightAt(land, t.x, t.z) - eye) / d;
+    expect([g.n, top > 0.09]).toEqual([g.n, true]);
+    for (let s = 40; s < d - t.r; s += 20) { const u = s / d; expect([g.n, s, (heightAt(land, a.x + (t.x - a.x) * u, a.z + (t.z - a.z) * u) - eye) / s < top]).toEqual([g.n, s, true]); }
+  }
+});
+
+test("the bayou's great cypresses stand along the whole trail, on dry land, off it and off every place", () => {
+  const near = TRAILS.get(7)!.stones.filter((s) => GREATS.some((g) => Math.hypot(g.x - s.x, g.z - s.z) < 450));
+  expect(near.length).toBeGreaterThanOrEqual(10);
+  for (const g of GREATS) { expect(dry(land, g.x, g.z)).toBe(true); expect(offTrail(7, g.x, g.z)).toBeGreaterThan(50); expect(inGreat(g.x, g.z)).toBe(true); }
+  for (const p of ALL) expect([p.id, inGreat(p.x, p.z)]).toEqual([p.id, false]);
+});
+
+test("a tree on a river bank finds the water its roots hang to", () => {
+  const yAt = (x: number, z: number) => heightAt(land, x, z), wAt = (x: number, z: number) => waterAt(land, x, z);
+  let banks = 0;
+  for (let x = 11000; x < 12600; x += 5) for (let z = 7400; z < 8400; z += 5) {
+    const w = toWater(yAt, wAt, x, z);
+    if (!w) continue;
+    banks++;
+    expect(riverAt(x + w.dx * w.far, z + w.dz * w.far)).toBeGreaterThan(0);
+    expect(w.level).toBeGreaterThan(yAt(x + w.dx * w.far, z + w.dz * w.far));
+  }
+  expect(banks).toBeGreaterThan(50);
 });
 
 test.skipIf(!chromePath())("walk up a lookout in the Pine Barrens and you are told which way the trail goes on", async () => {

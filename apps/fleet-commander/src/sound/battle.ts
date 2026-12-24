@@ -2,6 +2,7 @@
 // hear since the last look. It only reads: the sim's own fire (`w.fx`), and what changed on its ships, wings and radio.
 import { HULL, alive, flagship, type FxKind, type Ship, type World } from "../sim/world.ts";
 import { CAPITAL } from "../view/blasts.ts";
+import { hitOn, type Was } from "../view/hits.ts";
 import type { Kind } from "./kit.ts";
 
 /** A sound and where on the table it is; no place: it is on the bridge. */
@@ -10,12 +11,11 @@ export interface Noise { kind: Kind; x?: number; z?: number; /** How big, 1 as i
 /** The flagship's hull shares the alarm goes at, and the seconds before it may go again. */
 export const ALARM = { hull: [0.5, 0.25], rest: 12 } as const;
 
-type WasShip = { shield: number; hull: number };
 type WasWing = { deck: boolean; craft: number };
 
 export class BattleEar {
   private fx: number;
-  private ships = new Map<number, WasShip>();
+  private ships = new Map<number, Was>();
   private wings = new Map<number, WasWing>();
   private radio = new Set<World["pending"][number]>();
   /** The last line on the comms at the last look (the log drops its oldest, so a count would not do). */
@@ -66,9 +66,8 @@ export class BattleEar {
     const was = this.ships.get(s.id);
     this.ships.set(s.id, { shield: s.shield, hull: s.hull });
     if (!was || s.dead) return;
-    const ring = was.shield - s.shield, thud = was.hull - s.hull, size = Math.min(1.3, 0.5 + HULL[s.kind].r / 120);
-    if (seen && thud > s.hullMax * 0.002) out.push({ kind: "hull", x: s.x, z: s.z, size });
-    else if (seen && ring > s.shieldMax * 0.004) out.push({ kind: "shield", x: s.x, z: s.z, size });
+    const hit = seen && hitOn(s, was);
+    if (hit) out.push({ kind: hit.on, x: s.x, z: s.z, size: Math.min(1.3, 0.5 + HULL[s.kind].r / 120) });
     if (s !== flagship(w) || w.t - this.alarmAt < ALARM.rest) return;
     const crossed = ALARM.hull.some((k) => was.hull >= s.hullMax * k && s.hull < s.hullMax * k) || (was.shield > 0 && s.shield <= 0);
     if (crossed) { this.alarmAt = w.t; out.push({ kind: "alarm" }); }

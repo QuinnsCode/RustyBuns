@@ -22,8 +22,8 @@
 //
 // A test that passes near its time limit times out on the next slower runner (room-setup.test.ts merged at 239 s of
 // 240 and then timed out on every fm-daw PR, #5893). So each test's time ("(pass) a > b [1205.70ms]") is held up to
-// its limit, read from its file: a timeout argument on the test, else the file's setDefaultTimeout, else the
-// command's --timeout, else bun's 5 s. Over half the limit is a `::warning title=slow test::`. Over 80% in a test
+// its limit, read from its file: a timeout argument on the test, else the file's setDefaultTimeout, else that of a
+// kit it imports (`kitLimit`), else the command's --timeout, else bun's 5 s. Over half the limit is a `::warning title=slow test::`. Over 80% in a test
 // file the PR adds or changes (CHANGED_TESTS, repo-relative and space-separated, from ci-apps.ts's plan) is a
 // `::error` that fails the step: make the test faster or split it, since a higher timeout only moves the cliff.
 // A file the PR didn't touch only warns, so one slow test on main can't block every unrelated PR.
@@ -39,7 +39,7 @@
 // apps.yml's `apps` job reads both titles back to say which lane and file went red first, `bun run pr` leaves stopped
 // lanes off its FAIL lines, and scripts/ci-report.ts leaves them out of its failure counts.
 import { appendFileSync, existsSync, readFileSync, statSync } from "node:fs";
-import { join, normalize, relative } from "node:path";
+import { dirname, join, normalize, relative } from "node:path";
 import { MARK } from "./ci-group.ts";
 import { arr, check, obj, opt, or, str, type Of } from "../packages/util/src/guard.ts";
 import { failing, held, heldLine, openBlockers, unbailed } from "./quarantine.ts";
@@ -140,15 +140,15 @@ export type Timing = { file: string; test: string; ms: number };
 
 /** Each test bun timed, under the file header it printed: "(pass) grp > name [1205.70ms]". A `ci-group: <dir>` line
  * starts another app, whose headers are relative to that dir. A file ends at `::endgroup::` and at bun's closing
- * "1 tests failed:" list, which repeats the failures with no header. */
-export function timings(out: string): Timing[] {
+ * "1 tests failed:" list, which repeats the failures with no header. `onFile` hears each header, timed tests or not. */
+export function timings(out: string, onFile = (_file: string, _dir: string) => {}): Timing[] {
   const got: Timing[] = [];
   let dir = "", file = "";
   for (const line of strip(out).split("\n")) {
     const at = line.indexOf(MARK);
     if (at >= 0) { dir = line.slice(at + MARK.length).trim(); file = ""; continue; }
     const h = header(line);
-    if (h) { file = normalize(join(dir, h)); continue; }
+    if (h) { onFile(file = normalize(join(dir, h)), dir); continue; }
     if (/^::endgroup::|^\d+ tests? (failed|skipped|todo):?\s*$/.test(line)) { file = ""; continue; }
     const t = line.match(/^\((?:pass|fail)\) (.+) \[([\d.]+)ms\]\s*$/);
     if (t && file) got.push({ file, test: t[1]!, ms: Number(t[2]) });
@@ -208,19 +208,23 @@ function valueOf(src: string, expr: string, deep = 0): number | undefined {
   return all(expr.replace(/\/\/.*$/gm, "").split("+"), (sum) => all(sum.split("*"), (w) => one(w.trim()), (a, b) => a * b), (a, b) => a + b);
 }
 
-/** `undefined`: the file names a limit there that can't be read. */
-export type Limits = { file: number | undefined; tests: { name: RegExp; ms: number | undefined }[] };
+/** `undefined`: the file names a limit there that can't be read. `fixed` is how many letters of the name are written out. */
+export type Limits = { file: number | undefined; tests: { name: RegExp; fixed: number; ms: number | undefined }[] };
 
 /** A test file's time limits: its setDefaultTimeout (else `fallback`), and each test that names its own, as
- * `test("name", fn, 30_000)` or `test("name", { timeout: 30_000 }, fn)`. A template name's `${...}` matches anything. */
-export function limits(src: string, fallback: number): Limits {
+ * `test("name", fn, 30_000)` or `test("name", { timeout: 30_000 }, fn)`. What gets filled in matches anything: a
+ * template name's `${...}`, and in a `test.each` name `%s` and its kind, `$key` and `$#`. */
+export function limits(src: string, fallback: number | undefined): Limits {
   const d = src.match(/\bsetDefaultTimeout\(/);
+  const file = d ? valueOf(src, argsOf(src, d.index! + d[0].length - 1).args[0] ?? "") : fallback;
   const tests: Limits["tests"] = [];
   for (const m of src.matchAll(/(?<![\w.$])(?:test|it)(?=[.(])/g)) {
     // Past each modifier and its brackets, .skipIf(!chromePath()), to the call that has the name.
-    let open = m.index + m[0].length;
+    let open = m.index + m[0].length, each = false;
     for (let mod; (mod = src.slice(open, open + 40).match(/^\s*\.\w+/)); ) {
       open += mod[0].length;
+      each ||= mod[0].endsWith(".each");
+      open += src.slice(open).match(/^<[^]*?>(?=\()/)?.[0].length ?? 0; // test.each<[string, number]>(
       if (src[open] === "(" && !/^\(\s*["'`]/.test(src.slice(open, open + 200))) open = argsOf(src, open).end;
     }
     if (src[open] !== "(") continue;
@@ -230,12 +234,47 @@ export function limits(src: string, fallback: number): Limits {
     const options = args.slice(1).find((a) => a.startsWith("{"));
     const timeout = options && argsOf(options, 0).args.find((a) => /^timeout\b/.test(a));
     const own = options ? timeout?.replace(/^timeout\s*:\s*/, "") : args[2];
-    if (own === undefined) continue;
     const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const name = title[1] === "`" ? title[2]!.split(/\$\{[^}]*\}/).map(esc).join(".*") : esc(title[2]!);
-    tests.push({ name: new RegExp(`(^| > )${name}$`), ms: valueOf(src, own) });
+    const filled = [title[1] === "`" && /\$\{[^}]*\}/, each && /%[a-zA-Z#%]|\$(?:#|[A-Za-z_][\w.]*)/].flatMap((r) => (r ? [r.source] : []));
+    const parts = filled.length ? title[2]!.split(new RegExp(filled.join("|"))) : [title[2]!];
+    // A test with no limit of its own is listed too, so another's "%s" can't lend it one.
+    tests.push({ name: new RegExp(`(^| > )${parts.map(esc).join(".*")}$`), fixed: parts.join("").length, ms: own === undefined ? file : valueOf(src, own) });
   }
-  return { file: d ? valueOf(src, argsOf(src, d.index! + d[0].length - 1).args[0] ?? "") : fallback, tests };
+  return { file, tests };
+}
+
+const sources = new Map<string, { src: string; imports: string[] }>();
+/** A file's text, and the files it imports by a relative path. */
+function source(path: string) {
+  let got = sources.get(path);
+  if (!got) {
+    const src = readFileSync(path, "utf8");
+    const imports = [...src.matchAll(/^\s*(?:import|export)\s+(?!type\b)(?:[\w*{}\s,$]+\bfrom\s+)?["'](\.[^"']+)["']/gm)].flatMap((m) => {
+      try { return [Bun.resolveSync(m[1]!, dirname(path))].filter((f) => /\.[cm]?[jt]sx?$/.test(f)); } catch { return []; }
+    });
+    sources.set(path, got = { src, imports });
+  }
+  return got;
+}
+
+/** The file-wide limit a test file gets from what it imports: a kit's top-level setDefaultTimeout, the last to run, else
+ * `fallback`. `undefined` when it can't be read, or is set inside a function the test file may or may not call.
+ * A module runs once per process, so in a plain `bun test` a kit sets the limit of the first file that imports it and no
+ * other (tried on bun 1.4.3, #8346): `loaded` holds what earlier files ran, and this adds to it. */
+export function kitLimit(path: string, fallback: number, loaded = new Set<string>()): number | undefined {
+  const order = new Set<string>(), seen = new Set([path]);
+  const visit = (p: string) => { for (const f of source(p).imports) if (!seen.has(f)) { seen.add(f); visit(f); order.add(f); } };
+  visit(path);
+  let limit: number | undefined = fallback, hidden = false;
+  for (const f of order) {
+    const { src } = source(f);
+    if (!/\bimport\s*\{[^}]*\bsetDefaultTimeout\b[^}]*\}\s*from\s*["']bun:test["']/.test(src)) continue;
+    const top = src.match(/^setDefaultTimeout\(/m);
+    if (!top) hidden ||= /\bsetDefaultTimeout\(/.test(src);
+    else if (!loaded.has(f)) limit = valueOf(src, argsOf(src, top.index! + top[0].length - 1).args[0] ?? "");
+  }
+  for (const f of order) loaded.add(f);
+  return hidden ? undefined : limit;
 }
 
 /** The test file of the first `(fail)` line, as a path under `cwd` (a group's `ci-group: <dir>` line counts), else the
@@ -313,8 +352,10 @@ function watchSiblings(lane: string, budgetMs: number, onFailed: (sibling: strin
   return () => clearTimeout(timer);
 }
 
-/** A test's limit: its own, else its file's; undefined when that one can't be read. */
-export const limitOf = (l: Limits, test: string) => (l.tests.find((t) => t.name.test(test)) ?? { ms: l.file }).ms;
+/** A test's limit: its own, else its file's; undefined when that one can't be read. Of the names that match, the one with
+ * the most written out is the test's: "%s" matches them all. */
+export const limitOf = (l: Limits, test: string) =>
+  l.tests.filter((t) => t.name.test(test)).reduce((a, b) => (b.fixed > a.fixed ? b : a), { fixed: -1, ms: l.file }).ms;
 
 /** The command's own --timeout, else bun's default. */
 export const cliTimeout = (cmd: string) => num(cmd.match(/--timeout[= ]([\d_]+)/)?.[1] ?? "5000");
@@ -337,14 +378,22 @@ export function slow(out: string, cmd: string, changed: Set<string>, cwd = proce
   const byFile = new Map<string, Limits>();
   const unread = new Set<string>();
   const fallback = cliTimeout(cmd);
-  return timings(out).flatMap((t) => {
+  const loaded = new Map<string, Set<string>>(); // per app of a group job: each is a process of its own
+  const read = (named: string, dir: string) => {
+    const path = join(cwd, named), file = relative(root, path);
+    if (byFile.has(file)) return;
+    // --parallel and --isolate give each file fresh modules. A group job quotes each app's command after its folder.
+    const own = (dir && cmd.split(`${dir} `)[1]?.match(/^(["'])(.*?)\1/)?.[2]) || cmd;
+    if (!loaded.has(dir)) loaded.set(dir, new Set());
+    byFile.set(file, existsSync(path) ? limits(readFileSync(path, "utf8"), kitLimit(path, fallback, /\s--(parallel|isolate)\b/.test(own) ? undefined : loaded.get(dir))) : { file: fallback, tests: [] });
+  };
+  return timings(out, read).flatMap((t) => {
     const file = relative(root, join(cwd, t.file));
-    if (!byFile.has(file)) byFile.set(file, existsSync(join(root, file)) ? limits(readFileSync(join(root, file), "utf8"), fallback) : { file: fallback, tests: [] });
     const limit = limitOf(byFile.get(file)!, t.test);
     if (limit === undefined) {
       if (unread.has(file)) return [];
       unread.add(file);
-      return [{ fail: false, line: `::warning file=${file},title=limit not read::${file}: the time limit of "${t.test}" could not be read, so it and any other test under a limit like it are not judged. Write the limit as a number, or a sum of numbers and this file's own consts.` }];
+      return [{ fail: false, line: `::warning file=${file},title=limit not read::${file}: the time limit of "${t.test}" could not be read, so it and any other test under a limit like it are not judged. Write the limit as a number, or a sum of numbers and this file's own consts, in this file.` }];
     }
     const v = judge({ ...t, file }, limit, changed.has(file));
     return v ? [v] : [];

@@ -35,6 +35,7 @@
     "phil": "bun scripts/phil.ts",
     "probe": "bun scripts/probe.ts",
     "screens": "bun scripts/screens.ts",
+    "flow": "bun scripts/flow.ts",
     "new-game": "bun scripts/new-game.ts",
     "preview": "bun scripts/preview.ts",
     "shots": "bun scripts/shots.ts",
