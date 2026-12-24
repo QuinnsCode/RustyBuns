@@ -4,8 +4,6 @@
 // one bird does. Shapes are built in a worker (prop-models/worker.ts) as you come near a region, and put away when you
 // have left it. view.ts hands this the ground, the camera's place and the hour, and toasts what the Book says.
 import * as THREE from "three";
-import { esc } from "@rustybuns/util";
-import { icon } from "../icons.ts";
 import { plantBudget } from "./flora.ts";
 import type { Ask, Built } from "./prop-models/worker.ts";
 import { being, KINDS, lineOf, mind, propsNear, propsOf, speaksAt, VALLEY_N, type Being, type Prop, type PropClass, type PropKind } from "./props.ts";
