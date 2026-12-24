@@ -7,10 +7,11 @@ import { HostPage, MyEvents } from "./app/event-host.tsx";
 import { hostView, mineView } from "./event-host.ts";
 import { doorView, eventView } from "./event-pages.ts";
 import { Login } from "./app/Login.tsx";
-import { appView, backCookie, backOf, cameFor } from "./back.ts";
+import { appView, backCookie, backOf, cameFor, playView } from "./back.ts";
 import { phaseAt } from "./app/Sky.tsx";
 import { THEME_SCRIPT } from "./app/Theme.tsx";
 import { appsOf } from "./listings.ts";
+import { NoPlay, PlayPage } from "./app/play.tsx";
 import { codeSplitterAt } from "./apps.ts";
 import { Document } from "./app/Document.tsx";
 import { hostAsks, myHostAsks } from "./host-asks.ts";
@@ -75,9 +76,10 @@ const app = defineApp([
     response.headers.set("Referrer-Policy", "same-origin");
     response.headers.set("X-Frame-Options", "DENY");
     response.headers.set("Cache-Control", "no-store");
+    const at = new URL(request.url).pathname;
     // No form-action: Continue's 303 goes on to the app's own origin, and the social buttons to the provider.
     // Nothing leaves the page but /spaces' voice (csp.ts); the fonts are eqosys's own (public/fonts).
-    response.headers.set("Content-Security-Policy", pageCsp(`${await themeHash()} 'nonce-${rw.nonce}'`, new URL(request.url).pathname === "/spaces" ? spacesConnect(e(request)) : undefined));
+    response.headers.set("Content-Security-Policy", pageCsp(`${await themeHash()} 'nonce-${rw.nonce}'`, at === "/spaces" ? spacesConnect(e(request)) : undefined, at.startsWith("/play/") ? new URL(codeSplitterAt(e(request))).origin : undefined));
   },
   async ({ request }) => {
     if (import.meta.env.VITE_IS_DEV_SERVER) { await devMigrate(e().DB); devKey ??= await newKey(); devPqKey ??= await newPqKey(); }
@@ -134,6 +136,17 @@ const app = defineApp([
       if (backOf(request)) response.headers.append("set-cookie", backCookie(request, null)!);
       const [[mine], unlocks, saves] = await Promise.all([members(conf, me.id), unlocksOf(conf, me.id), slotsOf(conf, me.id, app.id)]);
       return <AppPage app={app} mine={mine?.apps.find((a) => a.app === app.id)} unlocks={unlocks} saves={saves} fresh={new URL(request.url).searchParams.get("new") === "1"} t0={t0} />;
+    }),
+    // A studio's game before it is deployed, run from its codeSplitter repo in a sandboxed frame (app/play.tsx): its studio, and the
+    // friends whose link to one of the studio's parties lets them in.
+    route("/play/:id", async ({ request, params, response }) => {
+      const conf = e(request), url = new URL(request.url);
+      if (!authOn(conf)) { response.status = 503; return <ErrorPage status={503} />; }
+      const v = await playView(request, conf, params.id);
+      if (v === "login") return new Response(null, { status: 302, headers: { location: "/login", "set-cookie": backCookie(request, url.pathname + url.search) ?? backCookie(request, null)! } });
+      if (!v) { response.status = 404; return <NoPlay t0={phaseAt(null)} />; }
+      if (backOf(request)) response.headers.append("set-cookie", backCookie(request, null)!);
+      return <PlayPage {...v} from={codeSplitterAt(conf)} search={url.searchParams} />;
     }),
     route("/login", async ({ request, response }) => {
       const conf = e(request);

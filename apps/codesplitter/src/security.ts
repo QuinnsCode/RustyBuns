@@ -127,12 +127,12 @@ export async function turnstile(req: Request, env: Env): Promise<Response | null
 }
 
 /**
- * The edge's count for a per-IP rule, ahead of D1's: a 429 once this IP is over AUTH_LIMIT
+ * The edge's count for a per-IP rule, ahead of D1's: a 429 once this IP is over AUTH_LIMIT (or `by`)
  * in its minute. Only requests from the internet (cf-connecting-ip) are counted, as in limits.ts.
  */
-export async function edgeLimit(req: Request, env: Env, rule: string): Promise<Response | null> {
+export async function edgeLimit(req: Request, env: Env, rule: string, by = env.AUTH_LIMIT): Promise<Response | null> {
   const ip = req.headers.get("cf-connecting-ip");
-  if (!env.AUTH_LIMIT || !ip) return null;
-  const { success } = await env.AUTH_LIMIT.limit({ key: `${rule}:${ip}` });
+  if (!by || !ip) return null;
+  const { success } = await by.limit({ key: `${rule}:${ip}` });
   return success ? null : json({ error: "too many tries from here; wait a minute" }, 429, { "retry-after": "60" });
 }

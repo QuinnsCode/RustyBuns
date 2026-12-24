@@ -33,6 +33,7 @@ export const HOUSE = { id: "qntbr", name: "QNTBR", kind: "business" as Kind };
 export interface ShelfApp {
   id: string; name: string; play: string | null; make: string | null; ship: "live" | "not deployed"; shipped: Shipped | null;
   state?: State; note?: string; draft?: Draft; reports?: Received[];
+  /** Where its studio plays it before it is listed, running from its codeSplitter repo (app/play.tsx). */ trying?: string;
 }
 export interface StudioPerson { name: string; email: string; role: Role }
 /** An invite a studio is waiting on, as its owners and admins see it. */
@@ -49,7 +50,7 @@ const shelfApp = async (conf: Env, id: string, repo: string | null, shipped: Shi
   const l = theirs.find((x) => x.id === id), a: QApp | undefined = ourApp(id) ?? l;
   const live = l ? l.state === "listed" : !!(shipped || a?.origins.length);
   return { id, name: a?.name ?? id, play: a && l?.state !== "pulled" && l?.state !== "refused" ? playOf(a) : null, make: repo, ship: live ? "live" : "not deployed", shipped,
-    ...(l ? { state: l.state, ...(l.note ? { note: l.note } : {}), draft: draftOf(l), reports: await inboxOf(conf, id) } : {}) };
+    ...(l ? { state: l.state, ...(l.note ? { note: l.note } : {}), draft: draftOf(l), reports: await inboxOf(conf, id), ...(l.play && (l.state === "draft" || l.state === "in review") ? { trying: `/play/${id}` } : {}) } : {}) };
 };
 
 /** A listing as the fields it was saved with. */

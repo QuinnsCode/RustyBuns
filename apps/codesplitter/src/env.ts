@@ -176,6 +176,8 @@ export interface Env {
   TURNSTILE_FETCH?: unknown;
   /** Workers Rate Limiting in front of the per-IP rules (security.ts); edge only. */
   AUTH_LIMIT?: { limit(o: { key: string }): Promise<{ success: boolean }> };
+  /** The same, roomier, in front of a public game's files and its version (play.ts); edge only. */
+  PLAY_LIMIT?: { limit(o: { key: string }): Promise<{ success: boolean }> };
   BETTER_AUTH_URL?: string;
   /** Where profile pages are served from, a host of their own such as https://pages.example.com (page.ts). Unset: from this site, sandboxed. */
   PAGES_ORIGIN?: string;

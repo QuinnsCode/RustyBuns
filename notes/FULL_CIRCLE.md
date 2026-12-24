@@ -226,6 +226,22 @@ deploy's report with a refreshed token), then two players in headless Chrome. Le
 still opens our monorepo's infra page, and a person can't click the loop through on one machine without a small server
 script ([#8164](https://github.com/QuinnsCode/RustyBuns/issues/8164)).
 
+### Play before you ship (2026-12-23)
+
+A friend with no game knowledge now plays and changes a game before anything is deployed. Name it on eqosys, press **Make it**
+in codeSplitter, press **Play it**, and paste one prompt into any AI.
+
+- `apps/codesplitter/src/play.ts` serves the repo as the running game (types stripped, npm packages from esm.sh), sandboxed as a
+  profile page is. `play-eqosys.ts` stands in for `@rustybuns/util/eqosys` there and asks the page around the game.
+- `/play/<id>` on eqosys (`app/play.tsx`, `app/play.client.ts`) is that page: it holds the token, and does the party and the saves.
+  The messages between them are `@rustybuns/util/play`, one guard for both ends.
+- Tested with simple prompts and a real AI, at most $0.75 and 5 minutes each: restyle, new rules, sound, a different game, 3D and a
+  two-player race all ran the first time they were tried once the guide said what a party can do.
+- What a party can't do from here: move two players in one shared world. It carries chat-sized messages, about one a second.
+
+`apps/qollab/test/play-link.test.ts` walks it in headless Chrome, and `test/play-rig.ts` is the stage it runs on: qollab's lane
+is the one that installs both apps.
+
 ### Walk it on this machine
 
 Run eqosys with `VITE_CODESPLITTER_URL=http://localhost:<port> bun run dev` in `apps/eqosys`, and serve codeSplitter's
