@@ -71,7 +71,7 @@ const START: Step[] = [
     from: ["content/tape.json#lost", ...book("downed-first", "loss-first", "downed-asked", "downed-plan")],
     shot: { path: WORLD, js: `${FIGHT}g.fall(0); await wait(5000); g.director.cut();`, settle: 2000 }, to: [{ say: "Send in the next", id: "fight" }, { say: "Run back", id: "arrive" }] },
   { id: "fire", part: "The first ten minutes", name: "The first campfire", why: "Rest, save, heal, sleep. The Book gets chatty here.",
-    from: [...main("world/places", "world/forage", "world/titans"), ...book("fire-1", "fire-2", "fire-3")], shot: { path: WORLD, js: `${CALM}g.book.say("campfire", {});`, settle: 2500 },
+    from: [...main("world/places", "world/forage", "world/titans"), ...book("fire-1", "fire-2", "fire-3")], shot: { path: WORLD, js: `${CALM}await wait(5000); g.director.cut(); await wait(500); g.book.say("campfire", {});`, settle: 2500 },
     to: [{ say: "Read the Book", id: "book-lineup" }, { say: "Walk on", id: "arrive" }] },
   { id: "night", part: "The first ten minutes", name: "Night falls", why: "Stay on the lights. Gary walks with you, for a while.",
     from: view("walkGary", "roam", "roam", "drawDread").concat(["src/world/towns.ts"]), shot: { path: WORLD, js: `g.world.peace(true); g.director.cut(); g.guides(false); g.journey.goTo(1, 2); g.world.setHour(23); await wait(1500); g.director.cut();`, settle: 6000 },
@@ -93,7 +93,7 @@ CHAPTERS[0]!.to = [...CHAPTERS.slice(1).filter((s) => s.id !== "book-folio").map
 CHAPTERS[2]!.to = [{ say: "Tap a beast", id: "book-folio" }];
 CHAPTERS.push(
   { id: "chart", part: "Inside the Book", name: "The field chart", why: "Fire beats what? Asked and answered.", shot: { path: "/", js: 'g.chart.open(); g.chart.ask(["ember"], ["tide"]);', settle: 1200 }, from: ["src/fieldchart.ts", "src/fields.ts"], to: [] },
-  { id: "settings", part: "Inside the Book", name: "Settings, the cog", why: "Keys, sound, picture, account.", shot: { path: "/", js: "g.settings(true);", settle: 1000 }, from: [...main("controls", "controls", "presetRow", "layoutRows", "huePicker", "accountPane"), "src/demand.ts#settingsLineOf", "src/binds.ts", "src/controls.ts", "src/display.ts"], to: [] });
+  { id: "settings", part: "Inside the Book", name: "Settings, the cog", why: "Keys, sound, picture, account.", shot: { path: "/", js: "await wait(4500); g.settings(true);", settle: 1500 }, from: [...main("controls", "controls", "presetRow", "layoutRows", "huePicker", "accountPane"), "src/demand.ts#settingsLineOf", "src/binds.ts", "src/controls.ts", "src/display.ts"], to: [] });
 
 const society = ["salt-and-ember", "bell-founders", "ice-cutters", "wild-comb", "ship-graveyards", "long-shadow", "lamp-oil", "unmarked-trains", "salt-line"];
 const LEADER = ["pines", "hollows", "north", "rainforest", "lake", "desert", "bayou", "ozarks", "valley"];
@@ -118,7 +118,7 @@ const factions = (["office", "institute", "lamplighters"] as const).map((f): Ste
   shot: at(1, 2, `await wait(800); g.factions.approach("${f}");`, 2500), from: [`content/faction-${f}.json`], to: [{ say: "Fight their team", id: "fight" }, { say: "Walk on", id: "arrive" }] }));
 
 const MEETINGS: Step[] = [
-  { id: "talks", name: "The rest of the Book's talks", why: "After binds, losses, streaks, fires, bosses and stones. Your replies too.", shot: { path: WORLD, js: `${CALM}g.book.say("streak", {});`, settle: 2500 }, from: ["content/book.json", "src/book.ts"], to: [{ say: "Any reply", id: "arrive" }] },
+  { id: "talks", name: "The rest of the Book's talks", why: "After binds, losses, streaks, fires, bosses and stones. Your replies too.", shot: { path: WORLD, js: `${CALM}await wait(5000); g.director.cut(); await wait(500); g.book.say("streak", { n: 3 });`, settle: 2500 }, from: ["content/book.json", "src/book.ts"], to: [{ say: "Any reply", id: "arrive" }] },
   { id: "road", name: "Strangers on the road", why: "Pedlars, hikers, ringing phones. Each one offers you a choice.", shot: at(1, 1, 'await wait(800); g.road.meet("pedlar");', 2500), from: ["content/chance.json", ...main("faceMeeting", "drawSheet", "answerSheet")], to: [{ say: "Walk on", id: "arrive" }] },
   { id: "opinion", name: "The Second Opinion", why: "Three people, three planets, one bad disguise per region.", shot: at(1, 1, "await wait(800); g.road.crew(1);", 2500), from: ["content/second-opinion.json", ...main("faceCrew", "rivalSays"), "src/road.ts"], to: [{ say: "Fight them", id: "fight" }] },
   { id: "believers", name: "The first convention", why: "All the campfire crowds round one fire, once you know them all.", from: ["content/believers.json", ...main("stepRivals")], to: [] },
