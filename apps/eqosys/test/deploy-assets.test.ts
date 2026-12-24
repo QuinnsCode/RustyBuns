@@ -19,11 +19,14 @@ const BLOCK_MS = 5 * 60_000;
 test("a static file upload drops to one at a time on the first 502, then waits out a 5 minute rate limit", async () => {
   let ms = 0;
   const now = () => ms;
+  const nanos = () => BigInt(ms) * 1_000_000n;
   const clock: Clock.Clock = {
     currentTimeMillisUnsafe: now,
     currentTimeMillis: Effect.sync(now),
-    currentTimeNanosUnsafe: () => BigInt(ms) * 1_000_000n,
-    currentTimeNanos: Effect.sync(() => BigInt(ms) * 1_000_000n),
+    currentTimeNanosUnsafe: nanos,
+    currentTimeNanos: Effect.sync(nanos),
+    monotonicTimeNanosUnsafe: nanos,
+    monotonicTimeNanos: Effect.sync(nanos),
     sleep: (d) => Effect.sync(() => { ms += Duration.toMillis(d); }),
   };
 
