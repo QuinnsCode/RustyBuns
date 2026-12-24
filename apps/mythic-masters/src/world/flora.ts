@@ -48,20 +48,23 @@ export const GROWN = [
   "stone-pine", "gorse", "harakeke", "marram", // the coasts
   "scots-pine", "rowan", "heather", "bracken", // the highlands
   "ahuehuete", "ahuejote", // the Valley of Mexico: its great cypress, and the willow of its canals
+  "kapok", "cohune-palm", "heliconia", "elephant-ear", // the jungle, the Maya lowlands and the Amazon
 ] as const;
 export const KINDS = [...SCENERY, ...MADE, ...GROWN] as const;
 export type Grown = (typeof GROWN)[number];
 export const isGrown = (k: Kind): k is Grown => (GROWN as readonly string[]).includes(k);
-/** The plants of the regions still to open (the mountains, islands, coasts and highlands): fetched once the world stands,
+/** The plants of the regions still to open (the mountains, islands, coasts, highlands and jungle): fetched once the world stands,
  * so the first walkable frame waits only for the plants it can show. */
-export const LATER: readonly Grown[] = ["norway-spruce", "golden-larch", "mountain-pine", "alpenrose", "coconut-palm", "pandanus", "hibiscus", "ti-plant", "stone-pine", "gorse", "harakeke", "marram", "scots-pine", "rowan", "heather", "bracken", "ahuehuete", "ahuejote"];
+export const LATER: readonly Grown[] = ["norway-spruce", "golden-larch", "mountain-pine", "alpenrose", "coconut-palm", "pandanus", "hibiscus", "ti-plant", "stone-pine", "gorse", "harakeke", "marram", "scots-pine", "rowan", "heather", "bracken", "ahuehuete", "ahuejote", "kapok", "cohune-palm", "heliconia", "elephant-ear"];
 const FIRST: readonly Grown[] = GROWN.filter((k) => !LATER.includes(k));
 export type Kind = (typeof KINDS)[number];
 export const TALL: ReadonlySet<Kind> = new Set(["pine", "aspen", "oak", "sequoia", "palm", "joshua", "saguaro", "snag", "pitch-pine", "white-cedar", "hemlock",
   "sugar-maple", "paper-birch", "red-cedar", "bigleaf-maple", "white-pine", "tamarack", "bald-cypress", "live-oak", "eastern-redcedar",
-  "norway-spruce", "golden-larch", "coconut-palm", "pandanus", "stone-pine", "scots-pine", "rowan", "ahuehuete", "ahuejote"]);
+  "norway-spruce", "golden-larch", "coconut-palm", "pandanus", "stone-pine", "scots-pine", "rowan", "ahuehuete", "ahuejote", "kapok", "cohune-palm"]);
 /** Trees whose far card is a spire (the rest are round). */
 const SPIRE: ReadonlySet<Kind> = new Set(["pine", "sequoia", "snag", "white-cedar", "hemlock", "red-cedar", "tamarack", "eastern-redcedar", "norway-spruce", "golden-larch", "ahuejote"]);
+/** Trees whose far card is an umbrella: a shallow crown on a tall bare trunk. */
+const UMBRELLA: ReadonlySet<Kind> = new Set(["kapok"]);
 /** Plants of the water's edge: like reeds, they grow there and nowhere else. */
 const WET: ReadonlySet<Kind> = new Set(["reed", "pitcher-plant", "skunk-cabbage", "cattail", "cypress-knees"]);
 /** Trees that grow only along the water, within STREAMSIDE metres of a river or a canal (elsewhere the biome's first kind stands). */
@@ -127,7 +130,7 @@ export const FLORA: Record<Biome, { density: number; kinds: Plant[] }> = {
   highlands: B(0.45, ["scots-pine", 0.14, 10, 20], ["rowan", 0.06, 5, 9], ["heather", 0.3, 0.3, 0.6], ["bracken", 0.14, 0.7, 1.3], ["rock", 0.21, 0.5, 2.5], ["flower", 0.06, 0.3, 0.5], ["snag", 0.04, 3, 6], ["boulder", 0.05, 2.5, 7]),
   // the high basin: maguey and prickly pear on the dry slopes, ahuehuetes (Mexico's own cypress), willows along the canals, tule reeds by the water, pines above
   valley: B(0.42, ["agave", 0.3, 1.1, 2.6], ["prickly-pear", 0.2, 1.4, 3], ["ahuehuete", 0.05, 14, 24], ["ahuejote", 0.01, 9, 14], ["white-pine", 0.03, 9, 16], ["live-oak", 0.06, 5, 9], ["flower", 0.12, 0.3, 0.7], ["cattail", 0.06, 1.6, 2.6], ["rock", 0.13, 0.4, 1.8], ["boulder", 0.05, 2, 6]),
-  jungle: B(0.85, ["palm", 0.33, 7, 14], ["fern", 0.28, 1, 2.2], ["bush", 0.18, 1, 2], ["sequoia", 0.1, 18, 30], ["flower", 0.05, 0.3, 0.7], ["mushroom", 0.03, 0.15, 0.4], ["log", 0.03, 3, 7]),
+  jungle: B(0.85, ["cohune-palm", 0.24, 8, 14], ["kapok", 0.1, 24, 38], ["heliconia", 0.22, 1.6, 3], ["elephant-ear", 0.2, 0.9, 1.7], ["sword-fern", 0.14, 0.8, 1.7], ["flower", 0.04, 0.3, 0.7], ["mushroom", 0.03, 0.15, 0.4], ["log", 0.03, 3, 7]),
   island: B(0.5, ["coconut-palm", 0.28, 7, 14], ["pandanus", 0.12, 3, 7], ["hibiscus", 0.14, 1.2, 2.6], ["ti-plant", 0.1, 1.2, 2.4], ["bush", 0.08, 0.8, 1.5], ["flower", 0.12, 0.3, 0.6], ["rock", 0.1, 0.5, 1.8], ["reed", 0.06, 1.2, 2]),
   mountains: B(0.5, ["norway-spruce", 0.22, 14, 28], ["golden-larch", 0.08, 10, 20], ["mountain-pine", 0.1, 1.2, 2.4], ["alpenrose", 0.08, 0.5, 1], ["scots-pine", 0.05, 6, 14], ["rock", 0.29, 0.6, 3], ["snag", 0.06, 3, 7], ["sage", 0.06, 0.3, 0.7], ["boulder", 0.06, 3, 9]),
   river: B(0.55, ["live-oak", 0.22, 7, 13], ["bush", 0.22, 0.8, 1.6], ["fern", 0.16, 0.6, 1.2], ["flower", 0.16, 0.3, 0.6], ["palm", 0.08, 6, 10], ["reed", 0.16, 1.4, 2.4]),
@@ -437,7 +440,7 @@ function bankRoots(): THREE.BufferGeometry {
   return coloured(pos, col);
 }
 /** Trees that hold no bank: they get no roots over it. */
-const NO_ROOTS: ReadonlySet<Kind> = new Set(["palm", "coconut-palm", "joshua", "saguaro", "snag"]);
+const NO_ROOTS: ReadonlySet<Kind> = new Set(["palm", "coconut-palm", "cohune-palm", "joshua", "saguaro", "snag"]);
 const ROOTED = (k: Kind) => TALL.has(k) && !NO_ROOTS.has(k);
 /** Share of the spots on a river bank where one of the biome's trees stands, whatever the groves say. */
 const BANKED = 0.4;
@@ -455,7 +458,7 @@ export function toWater(yAt: (x: number, z: number) => number, waterAt: (x: numb
 /** The far card of a tall kind: two crossed silhouettes, a trunk and a canopy in the kind's own colour. */
 function card(kind: Kind, canopy: THREE.Color): THREE.BufferGeometry {
   const pos: number[] = [], col: number[] = [], trunk = [0.3, 0.22, 0.15], leaf = [canopy.r, canopy.g, canopy.b];
-  const spire = SPIRE.has(kind), base = spire ? 0.12 : 0.35, top = spire ? 0.02 : 0.2, wide = spire ? 0.36 : 0.5;
+  const spire = SPIRE.has(kind), umbrella = UMBRELLA.has(kind), base = spire ? 0.12 : umbrella ? 0.55 : 0.35, top = spire ? 0.02 : umbrella ? 0.1 : 0.2, wide = spire || umbrella ? 0.36 : 0.5;
   for (const rot of [0, Math.PI / 2]) {
     const c = Math.cos(rot), s = Math.sin(rot), P = (x: number, y: number) => [x * c, y, x * s];
     tri(pos, col, P(-0.05, 0), P(0.05, 0), P(0.05, base + 0.05), trunk, trunk, trunk);
@@ -519,6 +522,7 @@ function plantMaterial(you: THREE.Vector3, time: { value: number }, gust: { valu
 const SWAY: Partial<Record<Kind, number>> = {
   "sword-fern": 0.07, "skunk-cabbage": 0.04, cattail: 0.12, bluestem: 0.14, coneflower: 0.1, "pitcher-plant": 0.03, palmetto: 0.05, agave: 0, "prickly-pear": 0, "barrel-cactus": 0,
   ocotillo: 0.04, "cypress-knees": 0, blueberry: 0.04, rhododendron: 0.03, "red-osier": 0.04, sumac: 0.04, "paper-birch": 0.03, tamarack: 0.025, "sugar-maple": 0.02, "bigleaf-maple": 0.02,
+  kapok: 0.012, "cohune-palm": 0.04, heliconia: 0.05, "elephant-ear": 0.05,
   grass: 0.16, reed: 0.14, flower: 0.08, fern: 0.07, sage: 0.05, bush: 0.04, aspen: 0.03, oak: 0.02, pine: 0.02, palm: 0.05, sequoia: 0.012, joshua: 0.015, snag: 0.01, saguaro: 0, rock: 0, stump: 0, log: 0, roots: 0, mushroom: 0.01, boulder: 0 };
 const made = (): Map<Kind, THREE.BufferGeometry> => new Map<Kind, THREE.BufferGeometry>([
   ["grass", tuft(6, 0.16, [0.22, 0.34, 0.12], [0.62, 0.74, 0.3], 0.4)],

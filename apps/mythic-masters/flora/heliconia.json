@@ -1,0 +1,7 @@
+{
+ "id": "heliconia", "name": "Lobster-claw heliconia", "biome": "jungle", "generator": "rosette", "seed": 37, "height": 2.6, "budget": [1700, 420],
+ "note": "Tall paddle leaves like a small banana's, and standing among them stalks of stacked scarlet claws tipped with yellow.",
+ "leaves": {"shape": "oval", "count": 18, "length": 1.05, "width": 0.27, "arch": 0.34, "rise": [48, 82], "fold": 0.22, "segments": 6, "colors": ["#2f6a26", "#3a7a2c", "#44842f"], "tip_colors": ["#7aa444"], "crown": 0.05, "lo": 0.5},
+ "stalks": [{"count": 4, "height": 0.78, "head": "claws", "colors": ["#4a7a2c"], "head_colors": ["#c0101a", "#cc1c1c"], "petal_colors": ["#e8701e"], "head_size": 0.1, "petals": 7, "radius": 0.008, "spread": 0.42}],
+ "ao_reach": 0.35
+}

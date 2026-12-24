@@ -1,0 +1,16 @@
+{
+ "id": "kapok", "name": "Kapok", "biome": "jungle", "generator": "tree", "seed": 17, "height": 36, "budget": [12000, 1900],
+ "note": "The Maya world tree, the Amazon's samauma: thin grey buttresses fanning out from the foot, a clean pale bole standing clear of everything, then a wide flat umbrella of a crown on level limbs, a few lianas hanging.",
+ "trunk": {"radius": 1.1, "lean": 0.03, "wobble": 0.08, "taper": 0.72, "taper_power": 0.8, "segments": 14, "rings": 2, "sides": 30, "flare": 0.5, "lobes": 5, "flute": 2.2, "length": 0.86},
+ "bark": {"colors": ["#a39a88", "#7c7464"], "pattern": "fibrous", "moss": "#5a6e3c", "moss_amount": 0.45},
+ "levels": [
+  {"count": 13, "start": 0.74, "end": 1, "angle": 72, "absolute": 0.4, "shape": "flat", "droop": 0.05, "rise": 0.22, "wobble": 0.35, "kink": 0.12, "segments": 6, "radius": 0.45, "sides": 5},
+  {"count": 7, "start": 0.3, "end": 1, "angle": 48, "length": 0.36, "plane": true, "droop": 0.05, "rise": 0.25, "segments": 3, "radius": 0.45, "sides": 3, "lo": 0.4}
+ ],
+ "foliage": [
+  {"type": "clump", "colors": ["#42782f", "#4e8836", "#5c963e"], "size": 0.062, "per": 2, "start": 0.45, "end": 1, "subdiv": 1, "lump": 0.9, "squash": 0.72, "mass_squash": 0.62, "lo": 0.5, "lo_size": 1.5},
+  {"type": "leaves", "colors": ["#4a8232", "#62983e"], "tip_colors": ["#9cbc56"], "size": 0.042, "per": 14, "start": 0.35, "end": 1, "width": 0.42, "spread": 1.7, "hang": 0.35, "outward": 0.6, "lo": 0.2, "lo_size": 1.8},
+  {"type": "drape", "colors": ["#4a5a34", "#5c6a40"], "size": 0.16, "per": 1, "start": 0.2, "end": 0.8, "share": 0.2, "strands": 2, "drape_width": 0.03}
+ ],
+ "ao_reach": 0.2, "ao_min": 0.55, "lo_scatter": 0, "masses_min": 20, "mass_fill": 0.8, "mass_min": 1.5
+}
