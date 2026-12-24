@@ -12,7 +12,7 @@
 //              water streaks down the face
 //   arch       a free-standing sandstone arch on a slickrock pedestal, thicker at the legs than the crown
 //   hoodoos    an amphitheatre of spires: banded orange and white, stepped where a harder layer caps a softer one,
-//              rising out of a fin that falls away behind them
+//              rising out of a fin that climbs away from the park (+x) and comes down to the ground on every side
 //   mesa       a flat-topped monolith: sheer banded walls, a pale cap, a talus apron, a notch on one shoulder
 //   volcano    a snow-capped cone with glacier-cut ridges, the snowline two thirds of the way up, forest at the foot
 //
@@ -124,23 +124,31 @@ function hoodoos(budget: Budget, detail: number): Poly[] {
   const nSpires = { hi: 40, mid: 28, low: 16 }[budget];
   const rings = k({ hi: 22, mid: 14, low: 8 }[budget]), segs = k({ hi: 16, mid: 10, low: 7 }[budget]), cols = k({ hi: 80, mid: 52, low: 28 }[budget]);
   const rand = stream(11), uniform = (a: number, b: number) => a + (b - a) * rand();
-  const fin = (x: number, z: number) => { // the amphitheatre wall the spires grow from: high at the back (+x), falling away to the front (-x)
-    const back = smoothstep((x + 0.6) / 1.6) * 0.52;
-    return Math.max(0, back * (1 - 0.35 * smoothstep(Math.abs(z) / 1.3 - 0.4)) + 0.03 * wobble(x, z, 2.0, 0.3)) - 0.004;
+  const fin = (x: number, z: number) => { // the amphitheatre wall the spires grow from: high at the back (-x), falling to its toe at the front (+x, the side farPeak turns to the park)
+    const back = smoothstep((1.1 - x) / 1.6) * 0.52;
+    // Down to the ground before every edge of the sheet: it has no underside, so an edge left in the air is see-through from the park.
+    const skirt = smoothstep((x + 1) / 0.4) * smoothstep((1.5 - x) / 0.2) * smoothstep((1.3 - Math.abs(z)) / 0.35);
+    return skirt * Math.max(0, back * (1 - 0.35 * smoothstep(Math.abs(z) / 1.3 - 0.4)) + 0.03 * wobble(x, z, 2.0, 0.3)) - 0.004;
+  };
+  const cell = Math.hypot(2.5 / cols, 2.6 / Math.floor(cols * 0.8));
+  /** Under every facet of the fin within `r` of a spot, and under the flat quad that stands in for the ground. */
+  const rootOf = (x: number, z: number, r: number) => {
+    const reach = steps(-r - cell, r + cell, 12);
+    return Math.min(...reach.flatMap((dx) => reach.map((dz) => fin(x + dx, z + dz)))) - 0.002;
   };
   const out = paint(field(fin, steps(-1, 1.5, cols), steps(-1.3, 1.3, Math.floor(cols * 0.8)), "hoodoo", FLOOR),
     (c, n) => (c.y < 0.03 && n.y > 0.9 ? "scrub" : n.y < 0.6 ? "hoodoo-dark" : "hoodoo"));
   const spires: V3[] = [[0, 0, 1]]; // the tallest at the origin: the crest
-  for (let i = 1; i < nSpires; i++) spires.push([uniform(-0.5, 1.1), uniform(-1, 1), uniform(0.3, 0.75)]);
+  for (let i = 1; i < nSpires; i++) spires.push([uniform(-0.6, 1), uniform(-1, 1), uniform(0.3, 0.75)]);
   for (const [x, z, tall] of spires) {
     const foot = fin(x, z), h = tall < 1 ? foot + tall * (1 - foot) : tall; // the rest rise out of the fin
     const r0 = 0.045 + 0.035 * h, cuts = [uniform(0.25, 0.45), uniform(0.6, 0.8)]; // where a harder cap steps the spire in
-    const ringPts: V3[][] = [];
+    const root = rootOf(x, z, r0 * 1.3), ringPts: V3[][] = []; // the bottom ring goes down into the slope
     for (let j = 0; j <= rings; j++) {
       const t = j / rings;
       let r = r0 * (1 - 0.55 * t) * (1 + 0.08 * wobble(t * 3, x + z, 4.0, 0.3));
       for (const c of cuts) r *= Math.abs(t - c) < 0.05 ? 1.18 : t > c ? 0.9 : 1; // a hard layer: fat just under it, thinner above
-      ringPts.push(Array.from({ length: segs }, (_, i): V3 => [x + r * Math.cos((2 * Math.PI * i) / segs), foot + (h - foot) * t, z + r * Math.sin((2 * Math.PI * i) / segs)]));
+      ringPts.push(Array.from({ length: segs }, (_, i): V3 => [x + r * Math.cos((2 * Math.PI * i) / segs), j ? foot + (h - foot) * t : root, z + r * Math.sin((2 * Math.PI * i) / segs)]));
     }
     const spire: Poly[] = [];
     for (let j = 0; j < rings; j++) spire.push(...strip(ringPts[j + 1]!, ringPts[j]!, "hoodoo", true).map((p) => ({ ...p, pts: p.pts.reverse() })));
