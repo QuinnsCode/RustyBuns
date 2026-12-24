@@ -9,7 +9,7 @@ import { hullOf } from "../view/hull-glb.ts";
 import { NOISE, type Vec } from "./fx.ts";
 
 /** Wounds one hull carries at once; a new one past that takes the oldest's place. */
-export const WOUNDS = 10;
+export const WOUNDS = 28;
 /** Battle units a hull is long, and how much of a metre one is. */
 export const lengthOf = (kind: ShipKind) => SHEETS[kind].gameLength;
 export const unitOf = (kind: ShipKind) => SHEETS[kind].gameLength / SHEETS[kind].length;
@@ -66,7 +66,7 @@ function skin(src: THREE.MeshStandardMaterial, u: Uniforms): THREE.MeshStandardM
         /* Wounds: soot round each, the metal in it still hot. */
         float hot = 0., soot = 0.;
         for (int i = 0; i < ${WOUNDS}; i++) { float age = uT - uWoundAt[i]; if (age < 0. || uWound[i].w <= 0.) continue;
-          float R = uWound[i].w * min(1., .35 + age * 4.), d = length(vHull - uWound[i].xyz) / R + (fbm(vHull * 14. / uWound[i].w) - .5) * .9;
+          float R = uWound[i].w * min(1., .35 + age * 4.), d = length(vHull - uWound[i].xyz) / R; if (d > 2.) continue; d += (fbm(vHull * 14. / uWound[i].w) - .5) * .9;
           soot = max(soot, smoothstep(1.5, .55, d)); hot = max(hot, smoothstep(.62, .1, d) * (.25 + .75 * exp(-age * .22)) * (.8 + .2 * sin(uT * 13. + float(i) * 5.))); }
         diffuseColor.rgb *= 1. - soot * .9;`)
       .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + (small.x - .5) * .3 * fineFade + (big.x - .5) * .22 + soot * .4, .2, 1.);")

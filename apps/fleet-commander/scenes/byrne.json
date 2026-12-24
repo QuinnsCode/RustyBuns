@@ -1,17 +1,19 @@
 {
   "id": "byrne",
   "about": "The second system: our line crosses a ring of ice by the book, one behind the other, and theirs are waiting under it. The Anselm is hit at both ends.",
-  "seconds": 81,
+  "seconds": 121,
   "order": 41,
-  "cast": { "anselm": "war.byrne.anselm", "flagship": "war.byrne.flagship" },
+  "cast": { "anselm": "war.byrne.anselm", "flagship": "war.byrne.flagship", "eel": "war.byrne.eel" },
   "assets": { "set.war": "war.origin" },
   "takes": [
     { "shot": "dolly", "seconds": 13, "from": [ 1010, 70, -330 ], "to": [ 980, 74, -320 ], "look": { "on": "anselm", "offset": [ 60, 10, 0 ] }, "lens": [ 34, 30 ] },
     { "shot": "dolly", "seconds": 14, "from": { "on": "flagship", "offset": [ 70, 118, 8 ] }, "to": { "on": "flagship", "offset": [ 70, 118, 8 ] }, "look": { "on": "anselm", "offset": [ 240, 10, 30 ] }, "lens": [ 32, 28 ] },
     { "shot": "dolly", "seconds": 8, "from": [ 760, -125, 520 ], "to": [ 752, -118, 500 ], "look": { "on": "anselm", "offset": [ 60, -20, 0 ] }, "lens": [ 44, 40 ] },
-    { "shot": "dolly", "seconds": 9.5, "from": { "on": "anselm", "offset": [ -70, 46, -400 ] }, "to": { "on": "anselm", "offset": [ -90, 60, -430 ] }, "look": { "on": "anselm", "offset": [ 0, 6, 0 ] }, "lens": [ 36, 42 ] },
-    { "shot": "dolly", "seconds": 14.1, "from": { "on": "flagship", "offset": [ 70, 118, 8 ] }, "to": { "on": "flagship", "offset": [ 70, 118, 8 ] }, "look": { "on": "anselm", "offset": [ 60, -10, 20 ] }, "lens": [ 30, 24 ] },
-    { "shot": "dolly", "seconds": 11.4, "from": [ 840, 60, 330 ], "to": [ 850, 54, 345 ], "look": [ 1225, -95, 690 ], "lens": [ 36, 32 ] },
+    { "shot": "dolly", "seconds": 14.5, "from": { "on": "anselm", "offset": [ -130, -54, 350 ] }, "to": { "on": "anselm", "offset": [ -105, -46, 372 ] }, "look": { "on": "anselm", "offset": [ 24, 2, 0 ] }, "lens": [ 42, 39 ] },
+    { "shot": "dolly", "seconds": 15, "from": { "on": "anselm", "offset": [ 215, -34, 190 ] }, "to": { "on": "anselm", "offset": [ 232, -40, 214 ] }, "look": { "on": "anselm", "offset": [ 22, 2, 0 ] }, "lens": [ 41, 45 ] },
+    { "shot": "dolly", "seconds": 10, "from": { "on": "flagship", "offset": [ 70, 118, 8 ] }, "to": { "on": "flagship", "offset": [ 70, 118, 8 ] }, "look": { "on": "anselm", "offset": [ 60, -10, 20 ] }, "lens": [ 30, 24 ] },
+    { "shot": "dolly", "seconds": 13.5, "from": [ 840, 60, 330 ], "to": [ 850, 54, 345 ], "look": [ 1225, -95, 690 ], "lens": [ 36, 32 ] },
+    { "shot": "dolly", "seconds": 22, "from": { "on": "eel", "offset": [ -330, 110, 190 ] }, "to": { "on": "eel", "offset": [ -300, 100, 230 ] }, "look": { "on": "eel", "offset": [ 20, 0, 0 ] }, "lens": [ 38, 42 ] },
     { "shot": "dolly", "seconds": 11, "from": { "on": "anselm", "offset": [ -520, 150, -480 ] }, "to": { "on": "anselm", "offset": [ -470, 165, -520 ] }, "look": { "on": "anselm", "offset": [ 80, -10, 60 ] }, "lens": [ 40, 44 ] }
   ],
   "events": [
@@ -20,11 +22,17 @@
     { "at": 18, "line": { "who": "Recruit Arvale", "text": "There's room to hide under that ring, sir." }, "seconds": 2.8 },
     { "at": 21.4, "line": { "who": "Fleet Admiral Brann", "text": "Nobody hides under a ring, Recruit. Hold the line." }, "seconds": 3.6 },
     { "at": 30, "line": { "who": "Sensors", "text": "Wakes! From under the ice!" }, "seconds": 2.4 },
-    { "at": 45.6, "line": { "who": "Fleet Admiral Brann", "text": "Close up on her gap." }, "seconds": 2 },
-    { "at": 48.4, "line": { "who": "Recruit Arvale", "text": "That's what they're waiting for, sir." }, "seconds": 2.8 },
-    { "at": 52, "line": { "who": "Fleet Admiral Brann", "text": "You'd do what?" }, "seconds": 1.6 },
-    { "at": 54.2, "line": { "who": "Recruit Arvale", "text": "Shoot the ice." }, "seconds": 1.8 },
-    { "at": 74.4, "line": { "who": "Captain Marrow", "text": "Who gave that order?" }, "seconds": 2 },
-    { "at": 77.4, "card": { "text": "Byrne", "sub": "Three hundred and ninety aboard the Anselm.", "kind": "chapter" }, "seconds": 3.6 }
+    { "at": 37, "line": { "who": "Captain Marrow", "text": "Anselm's shield is holding." }, "seconds": 2.2 },
+    { "at": 41, "line": { "who": "Fleet Admiral Brann", "text": "Then so does the line." }, "seconds": 2 },
+    { "at": 46.8, "line": { "who": "Sensors", "text": "Her shield's gone!" }, "seconds": 1.8 },
+    { "at": 51, "line": { "who": "Recruit Arvale", "text": "They keep hitting the same plate, sir." }, "seconds": 2.8 },
+    { "at": 65.6, "line": { "who": "Fleet Admiral Brann", "text": "Close up on her gap." }, "seconds": 2 },
+    { "at": 68.4, "line": { "who": "Recruit Arvale", "text": "That's what they're waiting for, sir." }, "seconds": 2.8 },
+    { "at": 72, "line": { "who": "Fleet Admiral Brann", "text": "You'd do what?" }, "seconds": 1.6 },
+    { "at": 73.7, "line": { "who": "Recruit Arvale", "text": "Shoot the ice." }, "seconds": 1.8 },
+    { "at": 82.6, "line": { "who": "Sensors", "text": "There she is. She's running!" }, "seconds": 2.4 },
+    { "at": 93.8, "line": { "who": "Captain Marrow", "text": "Shield's down. Stay on her." }, "seconds": 2.4 },
+    { "at": 114.4, "line": { "who": "Captain Marrow", "text": "Who gave that order?" }, "seconds": 2 },
+    { "at": 117.4, "card": { "text": "Byrne", "sub": "Three hundred and ninety aboard the Anselm.", "kind": "chapter" }, "seconds": 3.6 }
   ]
 }

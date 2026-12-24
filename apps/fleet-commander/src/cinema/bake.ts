@@ -54,6 +54,15 @@ export function hit(f: Fire, d: Dice, at: Vec, vel: Vec, t: number, size: number
   f.lamp({ at: out ? add(at, out, size) : at, vel, born: t, life: 0.45, peak: 2, reach: size * 4, tint: 0xffb070 });
 }
 
+/** A round on good plating: a white scrape and a fan of sparks off the skin, a few chips, and the ship goes on. */
+export function glance(f: Fire, d: Dice, at: Vec, vel: Vec, t: number, size: number, plate: number, out: Vec) {
+  f.puff({ at, vel, born: t, life: 0.16, from: size, to: size * 2.6, kind: "flash", heat: 0.8, tint: 0xffe8cc, seed: d.next() });
+  for (let i = 0; i < 9 + size; i++) f.streak({ at, vel: add(vel, add(d.way(), out, 1.3), (26 + size * 5) * d.span(0.2, 1)), born: t, life: d.span(0.4, 1.5), len: d.span(1.5, 5), width: d.span(0.08, 0.22), tint: 0xffb870, glow: d.span(3, 10), drag: 0.6 });
+  plates(f, d, at, vel, t, 3, 12, size * 0.16, plate, out);
+  f.puff({ at, vel: add(vel, out, 3), born: t, life: d.span(1.2, 2.4), from: size * 0.4, to: size * d.span(1.4, 2.4), kind: "vent", heat: 0.4, seed: d.next() });
+  f.lamp({ at: add(at, out, size), vel, born: t, life: 0.3, peak: 1.3, reach: size * 4, tint: 0xffc890 });
+}
+
 /** A craft gone: a snap of light, a rag of fire, a few bright bits. */
 export function pop(f: Fire, d: Dice, at: Vec, vel: Vec, t: number, size = 3) {
   f.puff({ at, vel, born: t, life: 0.16, from: size * 1.4, to: size * 3.4, kind: "flash", heat: 1, tint: 0xffe8c8, seed: d.next() });
@@ -216,21 +225,29 @@ export function bake(f: Fire, s: Staging, hulls: ReadonlyMap<string, HullModel>,
         f.puff({ at: add(to, up, 3), born: then, life: 0.35, from: 14 * big, to: 34 * big, kind: "flash", heat: 0.9, tint: 0xffc890, seed: d.next() });
         f.lamp({ at: add(to, up, 16), born: then, life: 2.6, peak: 3, reach: 80, tint: 0xff9a50 });
         for (let i = 0; i < 90; i++) { const w = add(d.way(), up, 1.5), k = 70 * d.span(0.1, 1) ** 2; f.streak({ at: to, vel: add([0, 0, 0], w, k), born: then + d.span(0, 0.15), life: d.span(2, 6), len: d.span(1.5, 5), width: d.span(0.2, 0.7), tint: 0xff8030, glow: d.span(3, 9) }); }
-        for (let i = 0; i < 12; i++) f.puff({ at: add(to, d.way(), 6), vel: add([0, 0, 0], add(d.way(), up, 1.6), d.span(5, 15)), born: then + d.span(0, 0.3), life: d.span(5, 11), from: 6, to: d.span(36, 70), kind: "vent", heat: 0.32, tint: 0xc8b49c, seed: d.next() });
+        // Ground rock in a cone: a fast thin spray, and a slow thick bank of it at the crater.
+        for (let i = 0; i < 34; i++) { const k = d.next(); f.puff({ at: add(to, d.way(), 5), vel: add([0, 0, 0], add(d.way(), up, 1.2 + k * 1.4), d.span(2, 6) + k * 17), born: then + d.span(0, 0.35), life: d.span(7, 17), from: 4, to: d.span(16, 46), kind: "dust", heat: d.span(0.5, 0.95), tint: s.ice ? 0xc4dcf0 : 0xb8a288, seed: d.next() }); }
         continue;
       }
       const back = add(from, to, -1), n = len(back) || 1, plate = TINT[v.side === "navy" ? "rim" : "navy"].plate;
+      const hull = "on" in v.to ? by.get(v.to.on) : undefined;
+      if (hull && then < (hull.armor ?? -Infinity)) {
+        const m = hulls.get(hull.id), w = "on" in v.to ? v.to.where ?? [0, 0, 0] : [0, 0, 0], big2 = d.span(3, 5) * Math.max(1, big);
+        glance(f, d, to, velOf(v.to, then), then, big2, plate, add([0, 0, 0], back, 1 / n));
+        if (m && d.next() < 0.6) m.wound([w[0] + d.span(-0.22, 0.22), w[1] + d.span(-0.2, 0.2), w[2]], (big2 * 0.8) / m.unit, then);
+        continue;
+      }
       if (v.gun === "bolt") hit(f, d, to, velOf(v.to, then), then, d.span(3, 5.5) * big, plate, add([0, 0, 0], back, 1 / n));
       else burst(f, d, to, velOf(v.to, then), then, v.gun === "lance" ? 20 : 10, plate, v.gun === "lance");
-      if ("on" in v.to && d.next() < (v.gun === "bolt" ? 0.35 : 1)) hulls.get(v.to.on)?.wound(big > 1.5 && v.to.where ? v.to.where : [d.span(-0.7, 0.7), 0.2, d.span(-0.5, 0.5)], (v.gun === "bolt" ? 5 * big : 11) / (hulls.get(v.to.on)?.unit ?? 1), then);
+      if ("on" in v.to && d.next() < (v.gun === "bolt" ? 0.35 : 1)) hulls.get(v.to.on)?.wound(big > 1.5 && v.to.where ? [v.to.where[0] + d.span(-0.12, 0.12), v.to.where[1], v.to.where[2]] : [d.span(-0.7, 0.7), 0.2, d.span(-0.5, 0.5)], (v.gun === "bolt" ? 5 * big : 11) / (hulls.get(v.to.on)?.unit ?? 1), then);
     }
   });
-  // A rock coming apart: dust out of every crack, going its own way for a long time, and splinters the sun catches.
+  // A rock coming apart: ground rock squeezed out of the cracks, more each time a piece lets go, and grit the sun catches.
   s.rocks?.forEach((r, i) => {
     if (r.gone === undefined) return;
-    const d = dice(8000 + i), t = r.gone;
-    for (let n = 0; n < 44; n++) { const w = d.way(); f.puff({ at: add(r.at, w, r.r * d.span(0.2, 0.85)), vel: add([0, 0, 0], w, d.span(3, 17)), born: t + d.span(0, 1.1), life: d.span(8, 20), from: r.r * d.span(0.06, 0.16), to: r.r * d.span(0.5, 1.15), kind: "vent", heat: 0.26, tint: 0xc0ac94, seed: d.next() }); }
-    for (let n = 0; n < 260; n++) { const w = d.way(), z = r.r * d.span(0.003, 0.012); f.shard({ at: add(r.at, w, r.r * d.span(0.1, 0.8)), vel: add([0, 0, 0], w, d.span(10, 60)), born: t + d.span(0, 0.7), life: 80, size: [z * 1.4, z, z], spin: d.span(-1, 1), heat: 0, seed: d.next(), tint: 0xa89a8c }); }
+    const d = dice(8000 + i), t = r.gone, tint = s.ice ? 0xc4dcf0 : 0xb09a80;
+    for (let n = 0; n < 110; n++) { const w = d.way(), late = n % 3 ? d.span(0, 1.4) : d.span(1.5, 9); f.puff({ at: add(r.at, w, r.r * d.span(0.25, 0.95)), vel: add([0, 0, 0], w, d.span(1.5, 11)), born: t + late, life: d.span(9, 24), from: r.r * d.span(0.03, 0.1), to: r.r * d.span(0.2, 0.62), kind: "dust", heat: d.span(0.4, 0.85), tint, seed: d.next() }); }
+    for (let n = 0; n < 420; n++) { const w = d.way(), z = r.r * d.span(0.002, 0.009); f.shard({ at: add(r.at, w, r.r * d.span(0.3, 0.9)), vel: add([0, 0, 0], w, 4 + 46 * d.next() ** 2.4), born: t + d.span(0, 1) ** 2 * 7, life: 80, size: [z * 1.4, z, z], spin: d.span(-1, 1), heat: 0, seed: d.next(), tint: 0xa89a8c }); }
   });
   s.ranks?.forEach((r, k) => r.leaves && r.at.forEach((_, i) => {
     const d = dice(6000 + k * 500 + i), t = jumpsAt(r, i), p = rankAt(r, i, t), n: Vec = [Math.cos(r.yaw), 0, -Math.sin(r.yaw)];

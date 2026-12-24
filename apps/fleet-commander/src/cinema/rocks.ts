@@ -84,86 +84,114 @@ function heated(hits: readonly { at: number; where: THREE.Vector3 }[], size: num
   return { m, u };
 }
 
-/** A rock that heavy shells take apart. It is one body until `gone`; then the same body in pieces that fitted together,
- *  the ones by the last shell first, each keeping the push it got for ever: nothing slows it out here. */
+type Part = { mesh: THREE.Mesh; mid: THREE.Vector3; /** The big lump it is part of, and when it lets go of that. */ lump: Lump | null; from: number; go: THREE.Vector3; about: THREE.Vector3; turn: number };
+type Lump = { at: THREE.Vector3; go: THREE.Vector3; about: THREE.Vector3; turn: number };
+
+/** A rock that heavy shells take apart, the way rock goes. Each shell digs a crater and throws what was in it back out.
+ *  At `gone` what is left splits into a few big lumps, which turn away from each other slowly; and over the next
+ *  seconds each lump crumbles in its turn. The pieces fitted together, along bent cracks: small by the craters, big at the back. */
 export class Breaking {
   readonly group = new THREE.Group();
   private whole: THREE.Mesh;
   private heat: ReturnType<typeof heated>;
-  private parts: { mesh: THREE.Mesh; mid: THREE.Vector3; go: THREE.Vector3; about: THREE.Vector3; turn: number; after: number }[] = [];
+  private parts: Part[] = [];
   private rubble: THREE.InstancedMesh;
-  private bits: { at: THREE.Vector3; go: THREE.Vector3; size: number; turn: number; after: number }[] = [];
+  private bits: { at: THREE.Vector3; go: THREE.Vector3; size: number; turn: number; from: number }[] = [];
   private d = new THREE.Object3D();
+  private first: number;
 
   constructor(readonly rock: Rock, ice = false) {
-    const { group: g } = this, shape = rock.seed % SHAPES, l = longOf(shape), shells = rock.shelled ?? [];
+    const { group: g } = this, shape = rock.seed % SHAPES, l = longOf(shape), shells = rock.shelled ?? [], gone = rock.gone ?? Infinity;
     g.position.set(...rock.at); g.rotation.copy(lies(rock)); g.scale.setScalar(rock.r);
+    this.first = Math.min(gone, ...shells.map((s) => s.at));
     const own = (v: Vec) => new THREE.Vector3(...v).applyQuaternion(g.quaternion.clone().invert());
     const hits = shells.map((s) => ({ at: s.at, where: own(s.way).multiplyScalar(surface(rock, s.way) / rock.r) }));
     this.heat = heated(hits, rock.r);
     if (ice) { this.heat.m.color.setRGB(1.05, 1.5, 2.05); this.heat.m.roughness = 0.5; }
-    const last = hits[hits.length - 1]?.where ?? new THREE.Vector3(-1, 0, 0), shot = last.clone().negate().normalize();
+    if (!hits.length) hits.push({ at: gone, where: new THREE.Vector3(-0.8, 0, 0) });
+    const shot = hits.reduce((n, h) => n.sub(h.where), new THREE.Vector3()).normalize();
     const cast = (m: THREE.Mesh) => { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; g.add(m); return m; };
     this.whole = cast(new THREE.Mesh(rockShapes()[shape], this.heat.m));
     // Its skin, looked up instead of worked out: there are a lot of points to ask about.
-    const W = 112, H = 56, map = new Float32Array(W * H);
+    const W = 224, H = 112, map = new Float32Array(W * H);
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const th = ((y + 0.5) / H) * Math.PI, a = (x / W) * Math.PI * 2; map[y * W + x] = skin(this.d.position.set(Math.sin(th) * Math.cos(a), Math.cos(th), Math.sin(th) * Math.sin(a)), shape).r; }
-    const inside = (x: number, y: number, z: number) => { const X = x / l[0], Y = y / l[1], Z = z / l[2], r = Math.hypot(X, Y, Z) || 1e-6, v = Math.min(H - 1.001, Math.max(0, (Math.acos(Y / r) / Math.PI) * H - 0.5)), a = Math.atan2(Z, X), w = ((a < 0 ? a + Math.PI * 2 : a) / (Math.PI * 2)) * W, i = Math.floor(v), j = Math.floor(w), e = w - j, q = (y: number) => map[y * W + (j % W)]! * (1 - e) + map[y * W + ((j + 1) % W)]! * e; return r < q(i) * (1 - v + i) + q(Math.min(H - 1, i + 1)) * (v - i); };
-    // Where the pieces' middles are: small ones by the shell, big ones at the back.
-    const mids: THREE.Vector3[] = [], roll = (i: number, k: number) => chance(rock.seed * 7 + i, k);
-    for (let i = 0; mids.length < 30 && i < 900; i++) {
-      const near = i % 2 === 0, u = roll(i, 1) * 2 - 1, a = roll(i, 2) * 6.283, s = Math.sqrt(1 - u * u), r = roll(i, 3) ** 0.4 * (near ? 0.55 : 0.78), p = new THREE.Vector3(s * Math.cos(a) * r, u * r, s * Math.sin(a) * r);
-      if (near) p.addScaledVector(last, 0.6);
-      if (inside(p.x * 1.25, p.y * 1.25, p.z * 1.25) && mids.every((m) => m.distanceTo(p) > (near ? 0.17 : 0.36))) mids.push(p);
+    /** How many times further out the skin is than this point: under 1, it is outside. */
+    const reach = (x: number, y: number, z: number) => { const X = x / l[0], Y = y / l[1], Z = z / l[2], r = Math.hypot(X, Y, Z) || 1e-6, v = Math.min(H - 1.001, Math.max(0, (Math.acos(Math.max(-1, Math.min(1, Y / r))) / Math.PI) * H - 0.5)), a = Math.atan2(Z, X), w = ((a < 0 ? a + Math.PI * 2 : a) / (Math.PI * 2)) * W, i = Math.floor(v), j = Math.floor(w), e = w - j, q = (y: number) => map[y * W + (j % W)]! * (1 - e) + map[y * W + ((j + 1) % W)]! * e; return (q(i) * (1 - v + i) + q(Math.min(H - 1, i + 1)) * (v - i)) / r; };
+    // Where the pieces' middles are: crowded round each crater, far apart behind.
+    const mids: THREE.Vector3[] = [], roll = (i: number, k: number) => chance(rock.seed * 7 + i, k), nearest = (p: THREE.Vector3) => hits.reduce((n, h) => { const d = h.where.distanceTo(p); return d < n.d ? { d, h } : n; }, { d: Infinity, h: hits[0]! });
+    for (let i = 0; mids.length < 78 && i < 5000; i++) {
+      const u = roll(i, 1) * 2 - 1, a = roll(i, 2) * 6.283, s = Math.sqrt(1 - u * u), close = i % 2 === 0, r = roll(i, 3) ** 0.45 * (close ? 0.6 : 0.95), p = new THREE.Vector3(s * Math.cos(a) * r, u * r, s * Math.sin(a) * r);
+      if (close) p.add(hits[(i / 2) % hits.length]!.where);
+      const gap = 0.12 + 0.34 * Math.min(1, nearest(p).d / 1.15) ** 1.3 * (0.6 + roll(i, 4) * 0.7);
+      if (reach(p.x, p.y, p.z) > 1.12 && mids.every((m) => m.distanceTo(p) > gap)) mids.push(p);
     }
-    const ball = mergeVertices(new THREE.IcosahedronGeometry(1, 15).deleteAttribute("normal").deleteAttribute("uv"), 1e-5), dirs = ball.getAttribute("position"), v = new THREE.Vector3(), c = new THREE.Color();
+    // The few lumps it splits into first: the pieces furthest from each other, and all that are nearest to each.
+    const seeds = [mids.reduce((n, m) => (m.dot(shot) > n.dot(shot) ? m : n), mids[0]!)];
+    while (seeds.length < 4) seeds.push(mids.reduce((n, m) => { const far = (p: THREE.Vector3) => Math.min(...seeds.map((s) => s.distanceTo(p))); return far(m) > far(n) ? m : n; }, mids[0]!));
+    const lumps = seeds.map((at, i): Lump => ({ at, go: at.clone().normalize().multiplyScalar((5 + roll(i, 41) * 4) / rock.r).addScaledVector(shot, (1 + roll(i, 42) * 2) / rock.r), about: new THREE.Vector3(roll(i, 43) - 0.5, roll(i, 44) - 0.5, roll(i, 45) - 0.5).normalize(), turn: (0.02 + roll(i, 46) * 0.045) * (i % 2 ? -1 : 1) }));
+    /** The cracks are bent, and every piece bends the same way at the same place, so they still fit. */
+    const bend = (v: THREE.Vector3) => { const f = (k: number, o: number, a: number) => (lump(v.x * k + o, v.y * k + o * 1.7, v.z * k + o * 2.3) - 0.5) * a, x = f(2.2, 3, 0.2) + f(8, 5, 0.05), y = f(2.2, 13, 0.2) + f(8, 15, 0.05), z = f(2.2, 23, 0.2) + f(8, 25, 0.05); v.x += x; v.y += y; v.z += z; };
+    const ball = [15, 8].map((n) => mergeVertices(new THREE.IcosahedronGeometry(1, n).deleteAttribute("normal").deleteAttribute("uv"), 1e-5)), v = new THREE.Vector3(), c = new THREE.Color();
     mids.forEach((mid, i) => {
-      const geo = ball.clone(), at = geo.getAttribute("position"), tint = new Float32Array(at.count * 3), others = mids.flatMap((m) => { if (m === mid || m.distanceTo(mid) >= 1.6) return []; const q = m.clone().sub(mid); return [{ q, half: q.lengthSq() / 2 }]; });
+      const { d: off, h: hit } = nearest(mid), geo = ball[off < 0.5 ? 1 : 0]!.clone(), at = geo.getAttribute("position"), tint = new Float32Array(at.count * 3), others = mids.flatMap((m) => { if (m === mid || m.distanceTo(mid) >= 1.6) return []; const q = m.clone().sub(mid); return [{ q, half: q.lengthSq() / 2 }]; });
       let size = 0;
+      // Its corners are knocked off: nothing reaches much further out than its nearest faces.
+      const most = Math.min(...others.map((o) => Math.sqrt(o.half / 2))) * 2.3;
       for (let n = 0; n < at.count; n++) {
-        v.fromBufferAttribute(dirs, n);
-        let far = 2.4, raw = true, face: THREE.Vector3 | null = null;
-        for (const o of others) { const along = v.dot(o.q); if (along > 1e-4 && o.half / along < far) { far = o.half / along; raw = false; face = o.q; } }
-        if (!inside(mid.x + v.x * far, mid.y + v.y * far, mid.z + v.z * far)) {
-          let lo = 0, hi = far; for (let k = 0; k < 11; k++) { const m = (lo + hi) / 2; if (inside(mid.x + v.x * m, mid.y + v.y * m, mid.z + v.z * m)) lo = m; else hi = m; }
-          far = lo; raw = true; face = null;
+        v.fromBufferAttribute(at, n);
+        let far = 2.4, raw = true;
+        for (const o of others) { const along = v.dot(o.q); if (along > 1e-4 && o.half / along < far) { far = o.half / along; raw = false; } }
+        if (reach(mid.x + v.x * far, mid.y + v.y * far, mid.z + v.z * far) < 1) {
+          let lo = 0, hi = far; for (let k = 0; k < 11; k++) { const m = (lo + hi) / 2; if (reach(mid.x + v.x * m, mid.y + v.y * m, mid.z + v.z * m) > 1) lo = m; else hi = m; }
+          far = lo; raw = true;
         }
-        size += far; v.multiplyScalar(far).add(mid);
-        // A broken face is rough: steps and hollows, in and out of the face itself.
-        if (face) v.addScaledVector(face, ((lump(v.x * 5, v.y * 5, v.z * 5) - 0.5) * 0.085 + (lump(v.x * 15, v.y * 15, v.z * 15) - 0.5) * 0.03) / Math.max(0.15, face.length()));
+        if (far > most) { far = most + (far - most) * 0.4; raw = false; }
+        size += far; v.multiplyScalar(far).add(mid); bend(v);
+        const k = reach(v.x, v.y, v.z);
+        if (raw || k < 1) v.multiplyScalar(k);
         at.setXYZ(n, v.x, v.y, v.z);
-        (raw ? c.setHSL(0.06 + chance(shape, 5) * 0.03, 0.12, 0.2 + chance(shape, 6) * 0.06) : c.setHSL(0.07, 0.07, 0.125 + lump(v.x * 5, v.y * 5 + i, v.z * 5) * 0.07)).toArray(tint, n * 3);
+        (raw ? c.setHSL(0.06 + chance(shape, 5) * 0.03, 0.12, 0.2 + chance(shape, 6) * 0.06) : c.setHSL(0.07, 0.07, 0.115 + lump(v.x * 5, v.y * 5, v.z * 5) * 0.09)).toArray(tint, n * 3);
       }
       size /= at.count;
       geo.setAttribute("color", new THREE.BufferAttribute(tint, 3));
-      const mesh = cast(new THREE.Mesh(toCreasedNormals(geo, 0.75), this.heat.m));
-      // Pushed on by the shells, and out of their way.
-      const out = mid.clone().addScaledVector(shot, -mid.dot(shot)), go = out.normalize().multiplyScalar(0.6 + roll(i, 11) * 0.5).addScaledVector(shot, 0.25 + roll(i, 12) * 0.35).add(this.d.position.set(roll(i, 13) - 0.5, roll(i, 14) - 0.5, roll(i, 15) - 0.5).multiplyScalar(0.5)).multiplyScalar((13 * Math.min(1.7, (0.3 / size) ** 0.7)) / rock.r);
-      this.parts.push({ mesh, mid, go, about: new THREE.Vector3(roll(i, 16) - 0.5, roll(i, 17) - 0.5, roll(i, 18) - 0.5).normalize(), turn: ((roll(i, 19) - 0.5) * 0.16) / Math.max(0.3, size * 2), after: mid.distanceTo(last) * 0.55 });
+      const mesh = cast(new THREE.Mesh(toCreasedNormals(geo, 0.6), this.heat.m)), any = new THREE.Vector3(roll(i, 13) - 0.5, roll(i, 14) - 0.5, roll(i, 15) - 0.5), light = Math.min(2.4, (0.2 / size) ** 0.9);
+      const about = new THREE.Vector3(roll(i, 16) - 0.5, roll(i, 17) - 0.5, roll(i, 18) - 0.5).normalize(), turn = ((roll(i, 19) - 0.5) * 0.34) / Math.max(0.16, size * 1.6);
+      if (off < 0.34) {
+        // In the crater: out the way the shell came in, the top of it first.
+        const out = hit.where.clone().normalize().addScaledVector(any, 1.5).normalize();
+        this.parts.push({ mesh, mid, lump: null, from: hit.at + off * 1.1, go: out.multiplyScalar(((7 + roll(i, 12) * 13) * light) / rock.r), about, turn });
+      } else {
+        const lump = lumps.reduce((n, o) => (o.at.distanceTo(mid) < n.at.distanceTo(mid) ? o : n)), core = lump.at === mid;
+        this.parts.push({ mesh, mid, lump, from: core ? Infinity : gone + 0.4 + off * 1.3 + roll(i, 11) ** 1.4 * 8, go: mid.clone().sub(lump.at).normalize().addScaledVector(any, 0.9).multiplyScalar(((1.6 + roll(i, 12) * 3.4) * light) / rock.r), about, turn: turn * 0.6 });
+      }
     });
-    // What was between the pieces: a great many small stones, the smaller the faster.
-    const n = 420, small = rockShapes(2);
+    // Between the pieces: stones, the smaller the faster. Some out of each crater, the rest out of the cracks as they open.
+    const n = 1300, small = rockShapes(2);
     this.rubble = new THREE.InstancedMesh(small[(shape + 1) % small.length]!, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, metalness: 0.04 }), n);
     if (ice && this.rubble.material instanceof THREE.MeshStandardMaterial) this.rubble.material.color.copy(this.heat.m.color);
     this.rubble.castShadow = this.rubble.receiveShadow = true; this.rubble.frustumCulled = false; g.add(this.rubble);
     for (let i = 0; i < n; i++) {
-      const u = roll(i, 21) * 2 - 1, a = roll(i, 22) * 6.283, s = Math.sqrt(1 - u * u), way = new THREE.Vector3(s * Math.cos(a), u, s * Math.sin(a)), size = 0.006 + 0.075 * roll(i, 23) ** 5, at = way.clone().multiplyScalar(0.6 * roll(i, 24)).addScaledVector(last, 0.45 * roll(i, 25));
-      this.bits.push({ at, size, go: way.multiplyScalar(((12 + 30 * roll(i, 26)) * Math.min(1.6, (0.02 / size) ** 0.35)) / rock.r).addScaledVector(shot, (roll(i, 27) * 22 - 9) / rock.r), turn: (roll(i, 28) - 0.5) * 1.1, after: at.distanceTo(last) * 0.5 });
+      const u = roll(i, 21) * 2 - 1, a = roll(i, 22) * 6.283, s = Math.sqrt(1 - u * u), way = new THREE.Vector3(s * Math.cos(a), u, s * Math.sin(a)), size = 0.005 + 0.06 * roll(i, 23) ** 5, quick = Math.min(1.8, (0.014 / size) ** 0.4), turn = (roll(i, 28) - 0.5) * 1.6;
+      if (i % 5 < 2) { const h = hits[i % hits.length]!; this.bits.push({ at: h.where.clone().multiplyScalar(0.96).addScaledVector(way, 0.12), size, turn, from: h.at + roll(i, 24) * 0.3, go: h.where.clone().normalize().multiplyScalar(1.1).add(way).multiplyScalar(((3 + 26 * roll(i, 26) ** 2) * quick) / rock.r) }); }
+      else { const m = mids[i % mids.length]!, at = m.clone().addScaledVector(way, 0.16), k = reach(at.x, at.y, at.z); if (k < 1.05) at.multiplyScalar(k * 0.94); this.bits.push({ at, size, turn, from: gone + nearest(at).d * 0.8 + roll(i, 24) ** 2 * 7, go: at.clone().normalize().addScaledVector(way, 0.8).multiplyScalar(((1.5 + 13 * roll(i, 26) ** 2) * quick) / rock.r) }); }
     }
   }
 
   at(t: number) {
-    const age = t - (this.rock.gone ?? Infinity), d = this.d, spun = new THREE.Vector3();
+    const on = t >= this.first, d = this.d, age = Math.max(0, t - (this.rock.gone ?? Infinity)), /* A hard shove, and then a drift. */ shove = age * 0.3 + 5 * (1 - Math.exp(-age / 4)), q = new THREE.Quaternion(), arm = new THREE.Vector3();
     this.heat.u.uT.value = t;
-    this.whole.visible = age < 0; this.rubble.visible = age >= 0;
+    this.whole.visible = !on; this.rubble.visible = on;
     for (const p of this.parts) {
-      p.mesh.visible = age >= 0;
-      const on = Math.max(0, age - p.after), m = p.mesh;
-      m.quaternion.setFromAxisAngle(p.about, p.turn * on);
-      m.position.copy(p.mid).addScaledVector(p.go, on).sub(spun.copy(p.mid).applyQuaternion(m.quaternion));
+      const { mesh: m, lump: o } = p, free = Math.max(0, t - p.from);
+      m.visible = on;
+      m.quaternion.setFromAxisAngle(p.about, p.turn * free);
+      m.position.copy(p.mid);
+      // While it is part of a lump it goes where the lump goes, and keeps that when it lets go.
+      if (o) { q.setFromAxisAngle(o.about, o.turn * age); m.quaternion.premultiply(q); m.position.copy(o.at).addScaledVector(o.go, shove).add(arm.copy(p.mid).sub(o.at).applyQuaternion(q)); }
+      m.position.addScaledVector(p.go, free).sub(arm.copy(p.mid).applyQuaternion(m.quaternion));
     }
-    if (age < 0) return;
-    this.bits.forEach((b, i) => { const on = Math.max(0, age - b.after); d.position.copy(b.at).addScaledVector(b.go, on); d.rotation.set(i + b.turn * on, i * 2.1, b.turn * on * 0.6); d.scale.setScalar(on > 0 ? b.size : 0); d.updateMatrix(); this.rubble.setMatrixAt(i, d.matrix); });
+    if (!on) return;
+    this.bits.forEach((b, i) => { const go = Math.max(0, t - b.from); d.position.copy(b.at).addScaledVector(b.go, go); d.rotation.set(i + b.turn * go, i * 2.1, b.turn * go * 0.6); d.scale.setScalar(go > 0 ? b.size : 0); d.updateMatrix(); this.rubble.setMatrixAt(i, d.matrix); });
     this.rubble.instanceMatrix.needsUpdate = true;
   }
   dispose() { this.group.traverse((o) => { if (o instanceof THREE.InstancedMesh) o.dispose(); else if (o instanceof THREE.Mesh && o !== this.whole) o.geometry.dispose(); }); this.heat.m.dispose(); }
