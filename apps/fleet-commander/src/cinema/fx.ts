@@ -9,8 +9,9 @@ import * as THREE from "three";
 
 export type Vec = readonly [x: number, y: number, z: number];
 
-/** What a puff is: burning gas, a bare flash, a flak burst, the thin shell a big blast throws, or venting air. */
-export const PUFF = { fire: 0, flash: 1, flak: 2, shell: 3, vent: 4 } as const;
+/** What a puff is: burning gas, a bare flash, a flak burst, the thin shell a big blast throws, venting air, or
+ *  ground rock, which only the sun lights. */
+export const PUFF = { fire: 0, flash: 1, flak: 2, shell: 3, vent: 4, dust: 5 } as const;
 export type Puff = { at: Vec; vel?: Vec; born: number; life: number; from: number; to: number; kind: keyof typeof PUFF; heat?: number; tint?: THREE.ColorRepresentation; seed: number };
 /** A line of light: a tracer, a bolt, a torpedo's plume or a spark. `drag` (1/s) slows a spark. */
 export type Streak = { at: Vec; vel: Vec; born: number; life: number; len: number; width: number; tint: THREE.ColorRepresentation; glow: number; drag?: number };
@@ -207,6 +208,11 @@ void main(){
   } else if (vKind < 3.5) {
     float n = fbm(vec3(vP * 4.6, vSeed * 23. + vK)), wisps = smoothstep(.45, .8, n), ring = smoothstep(.35, .97, r + (n - .5) * .3) * smoothstep(1., .9, r);
     col = vTint * ring * wisps * pow(1. - vK, 3.) * vHeat * .35; soft = 1.;
+  } else if (vKind > 4.5) {
+    float bulge = sqrt(max(0., 1. - r * r)), n = fbm(vec3(vP * 2.3, vSeed * 61. + vAge * .02)), fine = fbm(vec3(vP * 7., vSeed * 19.));
+    float body = smoothstep(.12, .95, bulge * 1.1 - .28 + (n - .5) * 1.7 + (fine - .5) * .5 - vK * .3) * smoothstep(1., .7, r);
+    a = body * pow(1. - vK, 1.5) * smoothstep(0., .03, vK) * .5; vec3 nrm = normalize(vec3(vP + (vec2(n, fine) - .5) * 1.2, bulge + .1));
+    col = vTint * vHeat * (max(0., dot(nrm, vSun) * .75 + .25) + .04) * a;
   } else {
     float n = fbm(vec3(vP * 2.1 + vAge * .3, vSeed * 71.));
     float body = smoothstep(.35, 1., (1. - r) + (n - .5) * 1.1);

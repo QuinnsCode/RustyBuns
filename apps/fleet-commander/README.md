@@ -413,6 +413,14 @@ written once with the second it is born, so a scene can be held at any second (`
 with it. A story scene asks for it by listing the asset `set.war`; its staging is `src/cinema/films/<name>.ts`, and
 `war.<scene>.<actor>` is an anchor for the camera.
 
+**Ships are hard to kill** (the owner's rule). An actor that breaks in a film has a `shield` until one second, then
+`armor` (whole plating) until a later one: rounds that land before that spark, scorch and glance off. Only then does a hit
+reach what is behind the plate, and she `breaks`. `test/pounding.test.ts` holds every war film to it: at least four hits
+on the shield, four on the plating, and twelve seconds from the first hit to the last.
+
+**How a rock breaks** (`Breaking` in `rocks.ts`): each shell digs a crater and throws small pieces out of it, cracks run
+from the craters, then the rock parts into four lumps that crumble as they drift, with dust and stones between them.
+
 **How each side launches** (`src/cinema/launch.ts`, `?film=launch`): a staging's `launches` send craft out of a ship's
 tubes (`kind: "tubes"`, Duskwing) or off its open racks (`"racks"`, the Liberation's carrier), and `patrols` are craft
 already out. The tubes and cradles are numbers on the hull's sheet (`src/view/launch-gear.ts`), which the hull is built

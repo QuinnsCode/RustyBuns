@@ -1176,6 +1176,8 @@ In the chase, each system opens on a short film. You follow the Commander from o
 
 <details><summary>More</summary>
 
+Ships take a pounding first. The shield goes, then the plating, and only then does a shot reach something that matters. Asteroids crack, crumble and spill dust.
+
 Watch them in a row at `/?film=the-war`. Any key skips. The lines are in `apps/fleet-commander/scenes/`, and [the README](apps/fleet-commander/README.md) says when each film plays.
 
 </details>

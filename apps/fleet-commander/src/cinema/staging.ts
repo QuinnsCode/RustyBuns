@@ -17,6 +17,8 @@ export interface Actor {
   steers?: Flight["path"];
   /** Its shield, up until this second, worn thin over its last `failing` seconds. `tuned`: when its strength is moved across to the other side. */
   shield?: { until: number; failing?: number; tuned?: readonly { at: number; to: 1 | -1 }[] };
+  /** Its plating, whole until this second: rounds that get past the shield spark, scorch and glance off it, and nothing burns. */
+  armor?: number;
   /** It comes about: turns this far (radians) off its way between these seconds. */
   swing?: { from: number; to: number; yaw: number };
   /** What its one reactor is asked for beyond what it has: lights and drives sink together. `trips`: the second it shuts down. Then the drives go cold, a few lamps stay lit, and it keeps the way and the turn it had. */
