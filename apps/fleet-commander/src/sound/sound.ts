@@ -49,8 +49,8 @@ export function makeSound(): Sound {
   const mix = new Mix(), kit = new Map<Kind, AudioBuffer[]>(), playing = new Map<number, { src: AudioBufferSourceNode; gain: GainNode }>();
   const buttons: { el: HTMLButtonElement; key: string }[] = [];
   let out: Out | null = null, made = 0, sounded = 0;
-  /** The press under way is the one that opened the speakers: on a mute button, that was the ask, not a mute. */
-  let opened = false;
+  /** What was pressed to open the speakers: if that was a mute button, opening them was the ask, not a mute. */
+  let opened: EventTarget | null = null;
   let muted = localStorage.getItem(MUTED) === "1", volume = clamp(Number(localStorage.getItem(VOLUME) ?? 0.8) || 0, 0, 1);
   let ear: BattleEar | null = null, world: World | null = null;
   let on: { s: FilmSound; next: number; bed: number; t: number; seconds: number; heard: number } | null = null;
@@ -58,7 +58,7 @@ export function makeSound(): Sound {
   /** Browsers open the speakers only for a tap or a key, so the first one does it (and one after a tab was hidden). */
   const wake = (e: Event) => {
     if (typeof AudioContext === "undefined") return;
-    if (e.type !== "pointerup") opened = out?.ctx.state !== "running";
+    if (e.type !== "pointerup") opened = out?.ctx.state === "running" ? null : e.target;
     if (!out) {
       out = open();
       const { ctx } = out, worker = new Worker(new URL("./kit-worker.ts", import.meta.url), { type: "module" });
@@ -165,7 +165,7 @@ export function makeSound(): Sound {
     button(cls, { key = "" } = {}) {
       const el = document.createElement("button");
       el.type = "button"; el.className = cls;
-      el.addEventListener("click", (e) => { e.stopPropagation(); if (!muted && opened) { opened = false; return; } setMuted(!muted); });
+      el.addEventListener("click", (e) => { e.stopPropagation(); const asked = !muted && opened instanceof Node && el.contains(opened); opened = null; if (!asked) setMuted(!muted); });
       buttons.push({ el, key });
       draw();
       return el;
