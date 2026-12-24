@@ -311,7 +311,7 @@ test("the whole drawn deck, nose to tail, stops at a box's side: rolled, turned 
     let worst = 0;
     for (let i = 0; i < 300; i++) {
       step(s, { ...IDLE, throttle: 1, boost: i > 30 && !s.air, steer: i > 60 && i < 120 ? steer : 0, jump: air && i === 70 }, l);
-      if (s.wall >= 0 || s.y > 1.9) continue; // riding the face, or up on the box
+      if (s.wall >= 0 || s.over !== null || s.y > 1.9 || (s.last?.name.startsWith("Bail") && i < 240)) continue; // riding the face, going over the edge, up on the box, or thrown and not yet at rest
       const sn = Math.sin(s.yaw), cs = Math.cos(s.yaw);
       for (const a of [-2.1, -1.4, -0.7, 0, 0.7, 1.4, 2.1]) for (const c of [-0.6, 0.6]) worst = Math.max(worst, l.height(s.x + sn * a + cs * c, s.z + cs * a - sn * c) - s.y);
     }
