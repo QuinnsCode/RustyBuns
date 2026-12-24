@@ -59,6 +59,28 @@ const Q = pick({
 });
 if (box) box.dataset.quality = Q.tier;
 
+/** Soft light and shadow for free: writes how lit each corner of a shape is (1 as is, less in shadow, more in a glow) into its
+ *  vertex colours, and the GPU blends between corners. No shadow maps, lights, textures or extra draws. `shade` gets the shape's own
+ *  x, y, z. Shadows lean warm, as they do under yellow walls. bake() carries it over; a shape without it is lit evenly. */
+const tint = <T extends THREE.BufferGeometry>(geo: T, shade: (x: number, y: number, z: number) => number): T => {
+  const pos = geo.getAttribute("position");
+  const col = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i++) {
+    const s = shade(pos.getX(i), pos.getY(i), pos.getZ(i));
+    col.set(s < 1 ? [s ** 0.85, s, s ** 1.2] : [s, s, s ** 0.8], i * 3);
+  }
+  geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
+  return geo;
+};
+/** 1 at a surface, falling off to 0 over about `reach` metres from it. */
+const near = (d: number, reach: number) => Math.exp(-Math.max(0, d) / reach);
+/** The panel behind one shelf bay, `h` tall and `w` along `axis`: in shadow under the shelf above, a little in the corners. */
+const bay = (axis: "x" | "z", w: number, h: number) =>
+  tint(axis === "x" ? new THREE.BoxGeometry(w, h, 0.02, 4, 4, 1) : new THREE.BoxGeometry(0.02, h, w, 1, 4, 4), (x, y, z) => {
+    const up = y / h + 0.5, along = Math.abs((axis === "x" ? x : z) / w) * 2;
+    return 1 - 0.5 * up ** 3 - 0.12 * (1 - up) ** 4 - 0.12 * along ** 4;
+  });
+
 /** A canvas drawn once and handed to three.js as a texture. */
 const paint = (w: number, h: number, draw: (g: CanvasRenderingContext2D) => void, repeat?: [number, number]) => {
   // Drawn in full-size units on a canvas scaled to the tier's share, so a phone holds a quarter of the pixels.
@@ -180,6 +202,10 @@ const insert = (a: App, img: HTMLImageElement | null, hue: number) => paint(360,
     g.fillStyle = "#5a2a00"; g.font = "700 15px Brawler, Georgia, serif"; g.textAlign = "center";
     g.save(); g.translate(R - 44, B - 46); g.rotate(0.2); g.fillText("PLAY", 0, -2); g.fillText("NOW", 0, 14); g.restore();
   }
+  // The plastic sleeve's gloss: a soft band of light across the top corner.
+  const gloss = g.createLinearGradient(0, 0, 300, 380);
+  gloss.addColorStop(0, "rgba(255,255,255,.2)"); gloss.addColorStop(0.42, "rgba(255,255,255,.07)"); gloss.addColorStop(0.62, "rgba(255,255,255,0)");
+  g.fillStyle = gloss; g.fillRect(0, 0, 360, 512);
 });
 /** The back of the box, as a tape's back reads: the title, a still from the app, the blurb, then the rating box, a sticker and a barcode. */
 const back = (a: App, img: HTMLImageElement | null, hue: number) => paint(360, 512, (g) => {
@@ -326,6 +352,7 @@ if (ok && box && canvas) {
   // leaning out toward you (or the view swinging a little) never slides it out from under the pointer.
   const padGeo = new THREE.BoxGeometry(CASE.w * 1.8, CASE.h * 1.15, CASE.d);
   const sideGeo = new THREE.ExtrudeGeometry(new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(0.48, 0), new THREE.Vector2(0.2, TALL), new THREE.Vector2(0, TALL)]), { depth: 0.04, bevelEnabled: false });
+  tint(sideGeo, (_x, y) => 0.6 + 0.4 * (y / TALL));
   const shared = new Set<THREE.Material>([white, cream, blue, slat, plastic, brown, bezel]);
   const keep = new Set<THREE.BufferGeometry>([caseGeo, sideGeo]);
   /** Frees what a rebuild throws away: geometry, and the materials and pictures made for it (the shared ones stay). */
@@ -349,7 +376,7 @@ if (ok && box && canvas) {
    *  Tapes (they lean, lift and turn) and TV screens are left as they are. */
   const bake = (root: THREE.Group) => {
     root.updateMatrixWorld(true);
-    type Bucket = { mat: THREE.Material; pos: number[]; nor: number[]; uv: number[] };
+    type Bucket = { mat: THREE.Material; pos: number[]; nor: number[]; uv: number[]; col: number[] };
     const buckets = new Map<string, Bucket>();
     const ids = new Map<THREE.Material, number>();
     const gone: THREE.Mesh[] = [];
@@ -358,7 +385,7 @@ if (ok && box && canvas) {
       if (!(o instanceof THREE.Mesh) || o.geometry === caseGeo) return;
       const mats = [o.material].flat().filter((m) => m instanceof THREE.Material);
       if (mats.some((m) => live.has(m))) return;
-      const g = o.geometry, pos = g.getAttribute("position"), nor = g.getAttribute("normal"), uv = g.getAttribute("uv"), idx = g.getIndex();
+      const g = o.geometry, pos = g.getAttribute("position"), nor = g.getAttribute("normal"), uv = g.getAttribute("uv"), col = g.getAttribute("color"), idx = g.getIndex();
       if (!pos || !nor || !uv) return;
       const total = idx ? idx.count : pos.count;
       const groups = g.groups.length ? g.groups : [{ start: 0, count: total, materialIndex: 0 }];
@@ -371,12 +398,13 @@ if (ok && box && canvas) {
         if (!ids.has(mat)) ids.set(mat, ids.size);
         const key = `${chunk}:${ids.get(mat)}`;
         let b = buckets.get(key);
-        if (!b) { b = { mat, pos: [], nor: [], uv: [] }; buckets.set(key, b); }
+        if (!b) { b = { mat, pos: [], nor: [], uv: [], col: [] }; buckets.set(key, b); }
         for (let i = gr.start, end = Math.min(total, gr.start + gr.count); i < end; i++) {
           const k = idx ? idx.getX(i) : i;
           v.fromBufferAttribute(pos, k).applyMatrix4(o.matrixWorld);
           n.fromBufferAttribute(nor, k).applyMatrix3(nm).normalize();
           b.pos.push(v.x, v.y, v.z); b.nor.push(n.x, n.y, n.z); b.uv.push(uv.getX(k), uv.getY(k));
+          if (col) b.col.push(col.getX(k), col.getY(k), col.getZ(k)); else b.col.push(1, 1, 1);
         }
       }
       gone.push(o);
@@ -387,6 +415,8 @@ if (ok && box && canvas) {
       geo.setAttribute("position", new THREE.Float32BufferAttribute(b.pos, 3));
       geo.setAttribute("normal", new THREE.Float32BufferAttribute(b.nor, 3));
       geo.setAttribute("uv", new THREE.Float32BufferAttribute(b.uv, 2));
+      geo.setAttribute("color", new THREE.Float32BufferAttribute(b.col, 3));
+      b.mat.vertexColors = true;
       root.add(new THREE.Mesh(geo, b.mat));
     }
   };
@@ -439,13 +469,19 @@ if (ok && box && canvas) {
   /** One freestanding double-sided unit: a plinth, a centre panel, shelves both sides with lips, and blue slatwall end caps. */
   const gondola = (x: number) => {
     const zc = (G.back + G.front) / 2, L = G.front - G.back;
-    add(world, new THREE.BoxGeometry(G.deep, 0.1, L), cream, x, 0.05, zc);
-    walls.push(add(world, new THREE.BoxGeometry(0.02, G.tall - 0.1, L), white, x, 0.05 + G.tall / 2, zc));
+    add(world, tint(new THREE.BoxGeometry(G.deep, 0.1, L), (_x, y) => (y < 0 ? 0.5 : 1)), cream, x, 0.05, zc);
+    const edges = [0.1, ...G.rows, G.tall];
+    edges.slice(1).forEach((top, i) => {
+      const foot = edges[i] ?? 0;
+      walls.push(add(world, bay("z", L, top - foot), white, x, (foot + top) / 2, zc));
+    });
     for (const y of [...G.rows, G.tall]) {
-      add(world, new THREE.BoxGeometry(G.deep, 0.022, L), white, x, y, zc);
+      // A shelf is in shadow underneath, and toward the panel at its back when another shelf hangs over it.
+      const back = y === G.tall ? 1 : 0.62;
+      add(world, tint(new THREE.BoxGeometry(G.deep, 0.022, L, 2), (bx, by) => (by < 0 ? 0.7 : 1) * (Math.abs(bx) < 0.01 ? back : 1)), white, x, y, zc);
       for (const s of [-1, 1]) add(world, new THREE.BoxGeometry(0.012, 0.04, L), white, x + s * G.deep / 2, y + 0.015, zc);
     }
-    for (const z of [G.back - 0.025, G.front + 0.025]) walls.push(add(world, new THREE.BoxGeometry(G.deep + 0.06, G.tall + 0.06, 0.05), [blue, blue, blue, blue, slat, slat], x, (G.tall + 0.06) / 2, z));
+    for (const z of [G.back - 0.025, G.front + 0.025]) walls.push(add(world, tint(new THREE.BoxGeometry(G.deep + 0.06, G.tall + 0.06, 0.05, 1, 6), (_x, y) => 1.08 - 0.55 * (0.5 - y / (G.tall + 0.06)) ** 1.6), [blue, blue, blue, blue, slat, slat], x, (G.tall + 0.06) / 2, z));
   };
 
   // An app's cover, back and spine, drawn once a stocking and shared by every copy of its tape (the numbered aisles repeat them).
@@ -549,15 +585,35 @@ if (ok && box && canvas) {
     // over every aisle. No end walls: a copy of the tile stands on each side, so the store goes on both ways, and the walk loops.
     const P = right, mid = P / 2;
     const wallTex = papered.clone(); wallTex.repeat.set(Math.round(P / 1.2), CEIL / 1.2); wallTex.needsUpdate = true;
-    add(world, new THREE.PlaneGeometry(P, CEIL), surface({ map: wallTex, roughness: 0.9 }), mid, CEIL / 2, 0);
+    // The wall darkens into the corner with the ceiling and under the soffit.
+    const papers = tint(new THREE.PlaneGeometry(P, CEIL, 1, 32), (_x, y) => {
+      const up = y + CEIL / 2;
+      return 1 - 0.3 * near(CEIL - up, 0.15) - (up < 2.6 ? 0.45 * near(2.55 - up, 0.16) : 0);
+    });
+    add(world, papers, surface({ map: wallTex, roughness: 0.9 }), mid, CEIL / 2, 0);
     const floorTex = carpet(); floorTex.repeat.set(Math.round(P / 0.8), DEPTH / 0.8);
-    const floor = add(world, new THREE.PlaneGeometry(P, DEPTH), surface({ map: floorTex, roughness: 1 }), mid, 0, DEPTH / 2);
+    // Lines every eighth of an aisle fall on the units' edges, so a few hundred squares are enough for a soft shadow at their feet.
+    const across = Math.round(P / G.pitch) * 8;
+    /** How far a spot `x` along the room is from the nearest unit's middle. */
+    const offUnit = (x: number) => { const m = ((x % G.pitch) + G.pitch) % G.pitch; return Math.min(m, G.pitch - m); };
+    // Shadow where a unit or the back wall meets the carpet, and a soft pool of light down the middle of each aisle.
+    const ground = tint(new THREE.PlaneGeometry(P, DEPTH, across, 24), (fx, fy) => {
+      const x = offUnit(fx + mid), z = DEPTH / 2 - fy;
+      const d = Math.hypot(Math.max(0, x - G.deep / 2), Math.max(0, G.back - z, z - G.front));
+      return 1.15 - 0.65 * near(d, 0.22) - 0.4 * near(z - 0.4, 0.3);
+    });
+    const floor = add(world, ground, surface({ map: floorTex, roughness: 1 }), mid, 0, DEPTH / 2);
     floor.rotation.x = -Math.PI / 2;
     const ceilTex = tiles(); ceilTex.repeat.set(Math.round(P / 1.2), DEPTH / 0.6);
-    const ceil = add(world, new THREE.PlaneGeometry(P, DEPTH), surface({ map: ceilTex, roughness: 1 }), mid, CEIL, DEPTH / 2);
+    // The tiles glow round each light panel.
+    const above = tint(new THREE.PlaneGeometry(P, DEPTH, across, 30), (cx, cy) => {
+      const x = G.pitch / 2 - offUnit(cx + mid), z = DEPTH / 2 + cy, dz = Math.abs((((z % 2.4) + 2.4) % 2.4) - 1.2);
+      return 0.85 + 1.1 * near(Math.hypot(Math.max(0, x - 0.6), Math.max(0, dz - 0.3)), 0.35);
+    });
+    const ceil = add(world, above, surface({ map: ceilTex, roughness: 1 }), mid, CEIL, DEPTH / 2);
     ceil.rotation.x = Math.PI / 2;
     const panel = new THREE.MeshBasicMaterial({ color: "#fffdf2" });
-    const panelGeo = new THREE.PlaneGeometry(1.2, 0.6);
+    const panelGeo = tint(new THREE.PlaneGeometry(1.2, 0.6, 6, 4), (x, y) => 1 - 0.3 * Math.max(Math.abs(x) / 0.6, Math.abs(y) / 0.3) ** 3);
     for (let x = G.pitch / 2; x < P; x += G.pitch) for (let z = 1.2; z < DEPTH; z += 2.4) {
       const p = add(world, panelGeo, panel, x, CEIL - 0.03, z);
       p.rotation.x = Math.PI / 2;
@@ -571,10 +627,13 @@ if (ok && box && canvas) {
       const x = i * uw;
       if (x + uw > doorX - 0.8 && x < doorX + 0.8) continue;
       for (const sx of [x, x + uw]) if (sx < P - 0.01) { const s = add(world, sideGeo, blue, sx + 0.02, 0, 0); s.rotation.y = -Math.PI / 2; }
-      add(world, new THREE.BoxGeometry(uw, TALL, 0.02), white, x + uw / 2, TALL / 2, 0.03);
+      [0, ...ROWS].forEach((foot, r) => {
+        const top = ROWS[r] ?? TALL;
+        add(world, bay("x", uw, top - foot), white, x + uw / 2, (foot + top) / 2, 0.03);
+      });
       for (const y of [...ROWS, TALL - 0.02]) add(world, new THREE.BoxGeometry(uw, 0.025, deep(y)), white, x + uw / 2, y, deep(y) / 2);
     }
-    add(world, new THREE.BoxGeometry(P, 0.5, 0.36), surface({ color: "#d3c278", roughness: 0.85 }), mid, 2.62 + 0.18, 0.18);
+    add(world, tint(new THREE.BoxGeometry(P, 0.5, 0.36), (_x, y) => (y < 0 ? 0.72 : 1.08)), surface({ color: "#d3c278", roughness: 0.85 }), mid, 2.62 + 0.18, 0.18);
     const name = surface({ roughness: 0.6 });
     later(name, () => signFace(2.2, 0.36, ["Rusty Buns", "Video"], "#1c3fa8", ["#ffffff", "#c9d3ea"], ["#ffd23f", "#8a6a00"]));
     add(world, new THREE.BoxGeometry(2.2, 0.36, 0.05), [blue, blue, blue, blue, name, blue], doorX, 2.62, 0.4);
