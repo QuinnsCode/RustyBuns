@@ -9,18 +9,18 @@ import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPa
 import type { SceneShot } from "@rustybuns/util/director";
 import type { Role, ShipKind, Side } from "../names.ts";
 import { craftGeometry } from "../view/craft.ts";
+import { CRAFT_SIZE } from "../view/launch-gear.ts";
 import { bake, TINT } from "./bake.ts";
 import { Fire, NOISE, type Vec } from "./fx.ts";
-import { HullModel, beamOf, heightOf, lengthOf } from "./hull.ts";
+import { craftIn, launched, patrolling, type Flown } from "./launch.ts";
+import { HullModel, beamOf, heightOf, lengthOf, sideOf } from "./hull.ts";
 import { craftOf, diesAt, poseOf, present, type Pose, type Sky, type Staging, type World3 } from "./staging.ts";
 
 /** A ship as it is this frame. `broke`: the second it came apart, along `cuts`. */
 export type ShipNow = Pose & { id: string; kind: ShipKind; power: number; drive: number; broke: number; cuts: readonly number[]; apart: number };
-export type CraftNow = { side: Side; role: Role; x: number; y: number; z: number; /** The way it is going, and its bank. */ dx: number; dy: number; dz: number; bank: number };
+export type CraftNow = { side: Side; role: Role; x: number; y: number; z: number; /** The way it is going, and its bank. */ dx: number; dy: number; dz: number; bank: number; /** Which way it points, when that isn't just the way it is going, and its drive, 0 to 1. */ set?: { nose: Vec; up: Vec; speed: number; burn: number } };
 export type Air = { sky: Sky; world?: World3 | undefined; grade?: Staging["grade"]; hand: number };
 
-/** Craft are drawn this much of their size in the battle, where they are drawn big to be seen from orbit. */
-const CRAFT_SIZE = 0.42;
 const CRAFT_MOST = 260;
 
 const FULL = /* glsl */ `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`;
@@ -93,6 +93,10 @@ export class WarStage {
   private pods: THREE.Group[] = [];
   private staged: { id: string; s: Staging } | null = null;
   private dummy = new THREE.Object3D();
+  private frame = new THREE.Matrix4();
+  private fore = new THREE.Vector3();
+  private canopy = new THREE.Vector3();
+  private right = new THREE.Vector3();
   private size = new THREE.Vector2();
 
   constructor(private renderer: THREE.WebGLRenderer) {
@@ -176,6 +180,10 @@ export class WarStage {
       const [x, y, z] = craftOf(f, i, t), [ax, ay, az] = craftOf(f, i, t - 0.05), [bx, , bz] = craftOf(f, i, t + 0.2);
       return { side: f.side, role: f.role, x, y, z, dx: (x - ax) / 0.05, dy: (y - ay) / 0.05, dz: (z - az) / 0.05, bank: Math.max(-1.3, Math.min(1.3, ((x - ax) * (bz - z) - (z - az) * (bx - x)) * 0.35)) };
     }).filter((c) => c !== null));
+    const put = (side: Side, role: Role, f: Flown) => crafts.push({ side, role, x: f.at[0], y: f.at[1], z: f.at[2], dx: 0, dy: 0, dz: 0, bank: 0, set: f });
+    const ship = (id: string) => s.actors.find((a) => a.id === id && present(a, t) && t < (a.breaks?.at ?? Infinity));
+    for (const p of s.patrols ?? []) { const a = ship(p.from); if (a) for (let i = 0; i < p.count; i++) put(sideOf(a.kind), p.role, patrolling(p, a, i, t)); }
+    for (const l of s.launches ?? []) { const a = ship(l.from); if (a) for (let i = 0, n = craftIn(l, a.kind); i < n; i++) { const f = launched(l, a, i, t); if (f) put(sideOf(a.kind), l.role, f); } }
     s.pods?.forEach((p, i) => { const g = (this.pods[i] ??= this.can()); g.visible = t >= p.from && t < (p.gone ?? Infinity); g.position.set(p.at[0] + p.vel[0] * t, p.at[1] + p.vel[1] * t, p.at[2] + p.vel[2] * t); g.rotation.set(Math.sin(t * 0.16) * 0.3, -0.5 + t * 0.012, 0.35); this.scene.add(g); });
     this.draw(t, shot, { sky: s.sky, world: s.world, grade: s.grade, hand: s.hand ?? 0.4 }, ships, crafts, w, h);
   }
@@ -233,12 +241,16 @@ export class WarStage {
         m = new THREE.InstancedMesh(craftGeometry(c.role, c.side), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.45, flatShading: true }), CRAFT_MOST);
         m.frustumCulled = false; m.castShadow = true; this.crafts.set(key, m); this.scene.add(m);
       }
-      const n = count.get(key) ?? 0, v = Math.hypot(c.dx, c.dy, c.dz) || 1;
+      const n = count.get(key) ?? 0, v = c.set?.speed ?? (Math.hypot(c.dx, c.dy, c.dz) || 1), burn = c.set?.burn ?? 1;
       if (n >= CRAFT_MOST) continue;
-      d.position.set(c.x, c.y, c.z); d.rotation.set(c.bank, -Math.atan2(c.dz, c.dx), Math.asin(c.dy / v), "YZX"); d.scale.setScalar(CRAFT_SIZE); d.updateMatrix();
-      m.setMatrixAt(n, d.matrix); count.set(key, n + 1);
-      const l = 5 + v * 0.07 * (0.9 + 0.2 * Math.sin(t * 40 + n));
-      this.fire.trail([c.x - (c.dx / v) * 1.8, c.y - (c.dy / v) * 1.8, c.z - (c.dz / v) * 1.8], [(-c.dx / v) * l, (-c.dy / v) * l, (-c.dz / v) * l], 0.42, TINT[c.side].plume, 6);
+      const [nx, ny, nz] = c.set?.nose ?? [c.dx / v, c.dy / v, c.dz / v];
+      d.position.set(c.x, c.y, c.z); d.scale.setScalar(CRAFT_SIZE);
+      if (c.set) d.quaternion.setFromRotationMatrix(this.frame.makeBasis(this.fore.set(nx, ny, nz), this.canopy.set(...c.set.up), this.right.crossVectors(this.fore, this.canopy)));
+      else d.rotation.set(c.bank, -Math.atan2(c.dz, c.dx), Math.asin(ny), "YZX");
+      d.updateMatrix(); m.setMatrixAt(n, d.matrix); count.set(key, n + 1);
+      if (burn < 0.02) continue;
+      const l = ((c.set ? 2 : 5) + v * 0.07 * (0.9 + 0.2 * Math.sin(t * 40 + n))) * burn;
+      this.fire.trail([c.x - nx * 1.8, c.y - ny * 1.8, c.z - nz * 1.8], [-nx * l, -ny * l, -nz * l], 0.42, TINT[c.side].plume, 6 * burn);
     }
     for (const [key, m] of this.crafts) { m.count = count.get(key) ?? 0; m.instanceMatrix.needsUpdate = true; }
   }
