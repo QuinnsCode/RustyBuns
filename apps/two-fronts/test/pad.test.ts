@@ -2,9 +2,9 @@
 // what must be read is at least 24 px and inside the middle 90 % of the screen.
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { fakePad } from "@rustybuns/game-controls";
-import { chromePath, launchChrome, load, openTab, startVite, type Tab } from "../../../scripts/chrome.ts";
+import { chromePath, launchChrome, load, openTab, startVite, until as untilIn, type Tab } from "../../../scripts/chrome.ts";
 
-setDefaultTimeout(120_000); // vite serves the game cold, then plays it in headless Chrome
+setDefaultTimeout(30_000); // vite serves the game cold, then plays it in headless Chrome
 
 const A = 0, B = 1, Y = 3, RB = 5, RT = 7, START = 9, RIGHT = 15;
 let chrome: Awaited<ReturnType<typeof launchChrome>>, vite: Awaited<ReturnType<typeof startVite>>;
@@ -18,13 +18,14 @@ const plugIn = async (path: string): Promise<Tab> => {
   await load(chrome.cdp, tab, vite.url + path);
   return tab;
 };
-const tap = async (tab: Tab, ...buttons: number[]) => {
-  for (const b of buttons) await tab.eval(`(async () => { await __pad.tap(${b}); await new Promise((r) => setTimeout(r, 250)); return 1; })()`);
+/** The shared wait, given up before the test's own limit so that the step that never came is named, with what was in hand. */
+const until = async (tab: Tab, expr: string, what = expr) => {
+  try { await untilIn(tab, expr, what, 10_000); } catch (e) {
+    throw new Error(`${what}; in hand: ${await tab.eval<string>(`document.activeElement?.outerHTML.slice(0, 160) + " | " + document.getElementById("modal-body").textContent.trim().slice(0, 160)`)}`, { cause: e });
+  }
 };
-const until = async (tab: Tab, what: string) => {
-  for (let i = 0; i < 80; i++) { if (await tab.eval<boolean>(`!!(${what})`)) return; await Bun.sleep(150); }
-  throw new Error(`never came: ${what}; in hand: ${await tab.eval<string>("document.activeElement?.outerHTML.slice(0, 200)")}`);
-};
+/** Down, some frames, up, some frames: the game has read it when this comes back. */
+const tap = (tab: Tab, button: number) => tab.eval(`__pad.tap(${button}).then(() => 1)`);
 /** Text that is too small or too near the screen's edge, and whether the control in hand is ringed and on screen. */
 const look = (tab: Tab) => tab.eval<{ small: string[]; edge: string[]; ringed: boolean }>(`(() => {
   const top = ["#pause", ".gc-dialog", "#vote", "#modal"].map((s) => document.querySelector(s)).find((e) => e && !e.hidden && e.checkVisibility()) ?? document.body;
@@ -49,14 +50,14 @@ const look = (tab: Tab) => tab.eval<{ small: string[]; edge: string[]; ringed: b
 const clean = async (tab: Tab, where: string) => expect({ where, ...(await look(tab)) }).toEqual({ where, small: [], edge: [], ringed: true });
 
 test.skipIf(!chromePath())("a pad alone starts a war in two presses, plays a whole turn and pauses", async () => {
-  const tab = await plugIn("");
+  const tab = await plugIn("?seed=3"); // a war where the enemy attacks on turn 1, so the turn has its Answer step
   await until(tab, `!document.getElementById("modal").hidden`);
   const credits = `+document.querySelector(".topbar .res b").textContent`;
   await tap(tab, A); // Play
-  await until(tab, `document.getElementById("modal").hidden && document.querySelector(".bank")`);
+  await until(tab, `document.getElementById("modal").hidden && !!document.querySelector(".bank")`);
   const before = await tab.eval<number>(credits);
   await tap(tab, A); // the first troop or ship
-  expect(await tab.eval<number>(credits)).toBeLessThan(before);
+  await until(tab, `${credits} < ${before}`, "credits spent");
   await clean(tab, "muster");
 
   await tap(tab, START);
@@ -66,22 +67,25 @@ test.skipIf(!chromePath())("a pad alone starts a war in two presses, plays a who
   await until(tab, `document.getElementById("pause").hidden`);
 
   await tap(tab, RT); // on to the cards
-  expect(await tab.eval<boolean>(`!!document.activeElement.closest(".market, .hand, .buy, .detail, .panel")`)).toBe(true);
+  await until(tab, `!!document.activeElement.closest(".market, .hand, .buy, .detail, .panel")`, "a card in hand");
   await clean(tab, "cards");
 
-  const phase = () => tab.eval<string>(`document.querySelector(".phasebar .on")?.textContent.trim() ?? ""`);
-  await tap(tab, RB); expect(await phase()).toContain("Deploy");
+  const phase = (name: string) => until(tab, `!!document.querySelector(".phasebar .on")?.textContent.includes("${name}")`, name);
+  await tap(tab, RB); await phase("Deploy");
   await clean(tab, "deploy");
-  await tap(tab, RB); expect(await phase()).toContain("Armada");
+  await tap(tab, RB); await phase("Armada");
   for (let i = 0; i < 5 && !(await tab.eval<boolean>(`document.activeElement.matches(".confirm")`)); i++) await tap(tab, A); // from, to, how many
   await clean(tab, "armada");
   await tap(tab, A); // send them
-  expect(await tab.eval<boolean>(`!!document.querySelector(".lane.order, .orders .o-row, [data-undo]")`)).toBe(true);
-  await tap(tab, RB); expect(await phase()).toContain("Invasion");
-  await tap(tab, RB); expect(await phase()).toContain("Battles");
+  await until(tab, `!!document.querySelector(".lane.order, .orders .o-row, [data-undo]")`, "the order on the map");
+  await tap(tab, RB); await phase("Invasion");
+  await tap(tab, RB); await phase("Battles");
   await clean(tab, "battles");
 
-  await tap(tab, Y); // end the turn
+  await tap(tab, Y); // hand in the orders: they attack
+  await until(tab, `document.activeElement.matches("[data-hold]")`, "the answer to their attack");
+  await clean(tab, "answer");
+  await tap(tab, Y); // hold, and end the turn
   await until(tab, `!document.getElementById("modal").hidden && /turn 1/i.test(document.getElementById("modal-body").textContent)`);
   await clean(tab, "turn report");
   await tap(tab, A);

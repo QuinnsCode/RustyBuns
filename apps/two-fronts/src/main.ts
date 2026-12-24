@@ -953,7 +953,8 @@ async function startGame(kind: "ai" | "hotseat" | "online",
 
 /** Title to your first move in two presses: the war picked on the title, against the AI, with the balanced fleet already placed. */
 async function playNow() {
-  await startGame("ai");
+  const seed = new URLSearchParams(location.search).get("seed"); // the same war each time, for a test or a bug report
+  await startGame("ai", undefined, undefined, seed ? Number(seed) || undefined : undefined);
   chooseFleet("line");
   did.fleet = did.place = true;
   await endTurn();

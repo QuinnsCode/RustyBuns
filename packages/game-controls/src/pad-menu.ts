@@ -46,6 +46,12 @@ export function focusables(roots: readonly Element[]): Focusable[] {
   return [...out];
 }
 
+/** The bar pinned over a scrolling list that `el` sits in (a sticky head or foot), if any. */
+function pinned(el: Element, root: Element): Element | null {
+  for (let p: Element | null = el; p && p !== root; p = p.parentElement) if (getComputedStyle(p).position === "sticky") return p;
+  return null;
+}
+
 /** Left or right on a slider or a list moves its value, as the arrow keys would; true when it took the press. */
 function nudge(el: Element, by: 1 | -1): boolean {
   if (el instanceof HTMLInputElement && el.type === "range") by > 0 ? el.stepUp() : el.stepDown();
@@ -118,7 +124,12 @@ export function createPadMenu(o: PadMenuOpts) {
     const { el, landed } = here();
     if (!el || landed) return;
     if ((dir === "left" || dir === "right") && nudge(el, dir === "right" ? 1 : -1)) return;
-    const all = focusables(roots()).filter((e) => e !== el), next = all[pickNext(boxOf(el), all.map(boxOf), dir)];
+    const rs = roots(), from = boxOf(el), pick = (els: Focusable[]) => els[pickNext(from, els.map(boxOf), dir)];
+    const all = focusables(rs).filter((e) => e !== el);
+    let next = pick(all);
+    // A pinned bar covers the rows that scroll under it: they come first, the bar once the list has run out that way.
+    const bar = next && rs.map((r) => pinned(next!, r)).find(Boolean), list = bar?.parentElement;
+    if (bar && list?.contains(el) && !bar.contains(el)) next = pick(all.filter((e) => list.contains(e) && !bar.contains(e))) ?? next;
     if (next) focus(next), o.onMove?.(next);
   }
   function press() {

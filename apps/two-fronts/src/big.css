@@ -83,6 +83,8 @@ html[data-pad] .terr:focus .wedge { stroke: #ffe08a; stroke-width: 2.4; fill-opa
   .sheet-head h2 { font-size: 28px; margin: 0; } .sheet-head { padding: 4px 8px 4px 28px; }
   .bottom .chip { display: none; }
   button.next { height: 58px; } button.next small { opacity: 1; }
+  /* A passing message: over the map's foot, clear of the hint line and the panel. */
+  body .ui-toast { font-size: 24px; padding: 8px 18px; } body .ui-toasts { bottom: calc(var(--edge-y) + 80px); left: var(--edge-x); right: calc(var(--edge-x) + 506px); width: auto; max-width: none; transform: none; }
   .icon-btn { min-width: 44px; min-height: 44px; }
   .detail .icon, .status .icon, .orders .icon, .bottom .icon { min-width: 22px; min-height: 22px; }
 
