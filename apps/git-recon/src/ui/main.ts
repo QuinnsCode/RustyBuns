@@ -960,7 +960,7 @@ function playOpening(t: number | null): boolean {
   // You came in by the film, so the level doesn't fly you in again.
   current!.director = new Director(game, { ...CAMPAIGN[0]!, beats: (CAMPAIGN[0]!.beats ?? []).filter((b) => b !== "insertion") });
   $("hud").hidden = true;
-  const set = buildOpening(game.map, repo.text, { head: me.head, build: me.build });
+  const set = buildOpening(game.map, repo.text, { head: me.head, build: me.build }, auto.quality);
   suns.push(set.sun);
   applyQuality(auto.quality, renderer, suns);
   // Every set drawn once before it starts, so no cut waits for a shader or a texture: the level last, with the tower in it.

@@ -22,6 +22,7 @@ import { WEAPONS } from "../sim/weapons.ts";
 import { buildFigure, createCrowd, inked, pose, setGun, setHead, type BuildId, type Figure, type Pose } from "./figure.ts";
 import { QUALITY, type Quality } from "@rustybuns/util/quality";
 import { buildHead, HEADS, type HeadDef } from "./heads.ts";
+import { daylight, footed, glaze, paint, shadeFeet } from "./light.ts";
 import { BRANCH_RADIUS, HEAD_RADIUS } from "../sim/missions.ts";
 
 export const INK = 0x1f1f1f, ORANGE = 0xe8590c, PAPER = 0xffffff, GREY = 0xbdbdbd;
@@ -318,19 +319,14 @@ export function buildWorld(map: CodeMap, you: Look = { head: HEADS[0]!, build: "
   scene.background = new THREE.Color(PAPER);
   scene.fog = new THREE.Fog(PAPER, 70, 230);
 
-  const hemi = new THREE.HemisphereLight(0xffffff, 0xe9e9e9, 2.1);
-  const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+  const { sun } = daylight(scene, quality);
   sun.position.set(-60, 120, 40);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
   // The shadows cover the ground round you, not the whole level, so they stay crisp; the sun follows you.
   const sc = sun.shadow.camera as THREE.OrthographicCamera;
   sc.left = sc.bottom = -SHADOW_REACH;
   sc.right = sc.top = SHADOW_REACH;
   sc.far = 400;
-  sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.02;
-  scene.add(hemi, sun, sun.target);
   // Muzzles and blasts light up what's near them: a small pool of lights, always there and dark
   // when idle, so the shaders never rebuild for a light coming or going.
   const lamps = Array.from({ length: LAMPS[quality] }, () => {
@@ -392,6 +388,7 @@ export function buildWorld(map: CodeMap, you: Look = { head: HEADS[0]!, build: "
     sh.uniforms.uText = { value: (printed ??= codePrint(map, text, quality)) };
     sh.uniforms.uTile = { value: TEXT_TILE };
   };
+  shadeFeet(mat, map.blocks, 2 * R + 40, quality);
   const terrainMesh = new THREE.Mesh(geo, mat);
   terrainMesh.receiveShadow = true;
   scene.add(terrainMesh);
@@ -417,8 +414,8 @@ export function buildWorld(map: CodeMap, you: Look = { head: HEADS[0]!, build: "
 
   // Blocks: white buildings with hairline edges, shaped by the kind of file. Compound edges are orange until merged.
   const solids: THREE.Object3D[] = [terrainMesh];
-  const boxMat = new THREE.MeshLambertMaterial({ color: PAPER });
-  const glassMat = new THREE.MeshStandardMaterial({ color: 0x16191c, roughness: 0.18, metalness: 0.6 });
+  const fileMat = footed(new THREE.MeshLambertMaterial({ color: PAPER })), glassMat = footed(glaze());
+  const boxMat = paint(0xeeece8);
   const edgeInk = new THREE.LineBasicMaterial({ color: INK }), edgeGrey = new THREE.LineBasicMaterial({ color: GREY });
   const compoundEdges = map.compounds.map(() => new THREE.LineBasicMaterial({ color: ORANGE }));
   const files: FileBlock[] = [];
@@ -464,7 +461,7 @@ export function buildWorld(map: CodeMap, you: Look = { head: HEADS[0]!, build: "
   const edgeSets = new Map<THREE.Material, FileBlock[]>();
   for (const list of fileKinds.values()) {
     const first = list[0]!, unit = structure(first.kind, 1, 1, 1);
-    const mesh = new THREE.InstancedMesh(unit, first.b.agent ? glassMat : boxMat, list.length);
+    const mesh = new THREE.InstancedMesh(unit, first.b.agent ? glassMat : fileMat, list.length);
     mesh.castShadow = mesh.receiveShadow = true;
     mesh.userData.blocks = list.map((f) => f.b);
     for (const f of list) {
@@ -651,7 +648,7 @@ export function buildWorld(map: CodeMap, you: Look = { head: HEADS[0]!, build: "
   // Crates: white boxes, orange-edged for ammo, an orange cross for health, solid orange for git reset --hard.
   const crateGeo = new THREE.BoxGeometry(0.8, 0.6, 0.8), crateEdges = new THREE.EdgesGeometry(crateGeo);
   const crossGeo = new THREE.BoxGeometry(0.5, 0.62, 0.14);
-  const orangeMat = new THREE.MeshLambertMaterial({ color: ORANGE }), edgeOrange = new THREE.LineBasicMaterial({ color: ORANGE });
+  const orangeMat = paint(ORANGE), edgeOrange = new THREE.LineBasicMaterial({ color: ORANGE });
   function crate(kind: string): THREE.Object3D {
     const m = new THREE.Mesh(crateGeo, kind === "reset" ? orangeMat : boxMat);
     m.castShadow = true;
@@ -724,7 +721,7 @@ export function buildWorld(map: CodeMap, you: Look = { head: HEADS[0]!, build: "
   }
 
   // The killstreak vehicles, paper white and inked like everything else, with orange trim.
-  const inkMat = new THREE.MeshLambertMaterial({ color: INK });
+  const inkMat = paint(INK);
   const piece = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, edged = true) => {
     const m = new THREE.Mesh(geo, mat);
     m.position.set(x, y, z);
@@ -735,7 +732,7 @@ export function buildWorld(map: CodeMap, you: Look = { head: HEADS[0]!, build: "
   // The rocket roadster is packages/models in paper and ink, turned to face -z like everything here,
   // with a wing on struts that stands up as it picks up speed and a gun behind the cockpit. Each of
   // its ten thrusters gets a flame that only shows while they fire.
-  const visorMat = new THREE.MeshStandardMaterial({ color: 0x2b2210, roughness: 0.15, metalness: 0.8 });
+  const visorMat = glaze(0x6b5a35);
   const roadsterLook: RoadsterLook = { paint: boxMat, ink: inkMat, glass: visorMat, tyre: inkMat, rim: orangeMat, nozzle: boxMat, headlight: inkMat, taillight: orangeMat, plate: boxMat, edges: edgeInk };
   const jetGeo = new THREE.ConeGeometry(0.1, 0.7, 10).translate(0, 0.35, 0);
   function roadster(): THREE.Group {
@@ -771,7 +768,7 @@ export function buildWorld(map: CodeMap, you: Look = { head: HEADS[0]!, build: "
     const hull = inked(new THREE.Mesh(new THREE.CapsuleGeometry(0.85, 1.9, 6, 18).rotateX(Math.PI / 2), boxMat));
     hull.castShadow = true;
     body.add(hull);
-    const glass = new THREE.Mesh(new THREE.SphereGeometry(0.72, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(-Math.PI / 2 - 0.4), new THREE.MeshStandardMaterial({ color: 0x16191c, roughness: 0.15, metalness: 0.6 }));
+    const glass = new THREE.Mesh(new THREE.SphereGeometry(0.72, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(-Math.PI / 2 - 0.4), glaze());
     glass.position.set(0, 0.15, -1.25);
     body.add(glass);
     body.add(piece(new THREE.CylinderGeometry(0.16, 0.28, 3.6, 10).rotateX(Math.PI / 2), boxMat, 0, 0.25, 2.9));

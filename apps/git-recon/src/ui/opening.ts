@@ -4,12 +4,14 @@
 import * as THREE from "three";
 import { clamp01, easeOut, lerp, mulberry32, span } from "@rustybuns/util";
 import type { Frame } from "@rustybuns/util/director";
+import type { Quality } from "@rustybuns/util/quality";
 import { AT, shotAt, type ShotId } from "../sim/opening.ts";
 import type { RepoSnapshot } from "../sim/codemap.ts";
 import type { Game } from "../sim/game.ts";
 import { play, type Voice } from "./audio.ts";
 import { buildFigure, createCrowd, inked, OUTLINE, pose, setHead, type Figure, type Pose } from "./figure.ts";
 import { buildHead } from "./heads.ts";
+import { DAY, daylight, glaze, paint, shadeFeet } from "./light.ts";
 import { canopyOf, codePrint, INK, ORANGE, PAPER, TEXT_TILE, type Look } from "./scene.ts";
 
 type P = readonly [x: number, y: number, z: number];
@@ -164,13 +166,13 @@ export interface OpeningSet {
   strike(): void;
 }
 
-export function buildOpening(map: Parameters<typeof codePrint>[0], text: RepoSnapshot["text"], you: Look): OpeningSet {
+export function buildOpening(map: Parameters<typeof codePrint>[0], text: RepoSnapshot["text"], you: Look, quality: Quality = "high"): OpeningSet {
   const scene = new THREE.Scene(), fog = new THREE.Fog(PAPER, 70, 420), r = mulberry32(11);
   scene.background = new THREE.Color(PAPER), scene.fog = fog;
-  const hemi = new THREE.HemisphereLight(0xffffff, 0xe9e9e9, 2.1), sun = new THREE.DirectionalLight(0xffffff, 1.6);
-  sun.castShadow = true, sun.shadow.mapSize.set(2048, 2048), sun.shadow.bias = -0.0004, sun.shadow.normalBias = 0.03;
-  const lampLight = new THREE.PointLight(0xff8a3c, 0, 9, 1.3);
-  scene.add(hemi, sun, sun.target, lampLight);
+  const { hemi, sun } = daylight(scene, quality);
+  sun.shadow.normalBias = 0.03;
+  const lampLight = new THREE.PointLight(0xffa262, 0, 9, 1.3);
+  scene.add(lampLight);
   /** Points the sun, and the ground its shadows cover, at a place. */
   function lit(at: P, reach: number) {
     const c = sun.shadow.camera;
@@ -178,7 +180,7 @@ export function buildOpening(map: Parameters<typeof codePrint>[0], text: RepoSna
     if (c.right === reach) return;
     c.left = c.bottom = -reach, c.right = c.top = reach, c.far = 400, c.updateProjectionMatrix();
   }
-  const paper = new THREE.MeshLambertMaterial({ color: PAPER }), orange = new THREE.MeshLambertMaterial({ color: ORANGE }), ink = new THREE.MeshLambertMaterial({ color: INK }), edge = new THREE.LineBasicMaterial({ color: INK });
+  const paper = paint(0xeeece8), orange = paint(ORANGE), ink = paint(INK), edge = new THREE.LineBasicMaterial({ color: INK });
   const box = (w: number, h: number, d: number, mat: THREE.Material, x: number, y: number, z: number, edged = true) => solid(new THREE.BoxGeometry(w, h, d), mat, x, y, z, edged);
   function solid(geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, edged = true) {
     const m = new THREE.Mesh(geo, mat);
@@ -189,7 +191,7 @@ export function buildOpening(map: Parameters<typeof codePrint>[0], text: RepoSna
 
   // The page: blank paper first, and the code printed on it once somebody has pushed.
   const page = new THREE.PlaneGeometry(1200, 1200).rotateX(-Math.PI / 2), blank = new THREE.Mesh(page, new THREE.MeshLambertMaterial({ color: PAPER }));
-  const printTex = codePrint(map, text, "high");
+  const printTex = codePrint(map, text, quality);
   printTex.repeat.setScalar(1200 / TEXT_TILE);
   const print = new THREE.MeshLambertMaterial({ map: printTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const printed = new THREE.Mesh(page, print);
@@ -222,6 +224,8 @@ export function buildOpening(map: Parameters<typeof codePrint>[0], text: RepoSna
     country.push({ x, z, h: 3 + r() ** 2 * 11, yaw: (r() - 0.5) * 0.3, far: Math.hypot(x, z) });
   }
   for (let i = 0; i < 5; i++) country.push({ x: LOOKOUT[0] - 15 + i * 7.4, z: LOOKOUT[2] + (i % 2) * 0.6, h: LOOKOUT[1] / 0.84 - 0.2 + (i % 2) * 0.35, yaw: 0, far: 172 + i });
+  // The dark round every folder's foot and the tower's, on the bare page and on the printed one.
+  const feet = [blank.material, print].map((m) => shadeFeet(m, [...country.map((c) => ({ x: c.x, z: c.z, w: 7, d: 1.5, h: c.h })), { x: 0, z: 0, w: -2 * LEFT, d: DEEP, h: TOP }], 760, quality));
   const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), at3 = new THREE.Vector3(), size3 = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), tint = new THREE.Color(), WHITE = new THREE.Color(PAPER), HOT = new THREE.Color(ORANGE);
   /** Seconds since folder `far` metres out heard, at film second `t`. */
   const heard = (far: number, t: number) => t - AT.noticed - 0.5 - far / 95;
@@ -295,7 +299,7 @@ export function buildOpening(map: Parameters<typeof codePrint>[0], text: RepoSna
   craft.add(box(HALF * 2 + 0.06, 0.16, LONG + 0.04, orange, 0, -0.2, 0));
   const nose = inked(new THREE.Mesh(new THREE.SphereGeometry(1.28, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(-Math.PI / 2), paper));
   nose.scale.set(1, 0.92, 1.3), nose.position.set(0, 0.98, -LONG / 2 - 0.04), nose.castShadow = true;
-  const glass = new THREE.Mesh(new THREE.SphereGeometry(1.3, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.36).rotateX(-1.05), new THREE.MeshStandardMaterial({ color: 0x16191c, roughness: 0.15, metalness: 0.6 }));
+  const glass = new THREE.Mesh(new THREE.SphereGeometry(1.3, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.36).rotateX(-1.05), glaze());
   glass.position.copy(nose.position), glass.scale.copy(nose.scale);
   craft.add(nose, glass);
   craft.add(solid(new THREE.CylinderGeometry(0.2, 0.75, 5.2, 14).rotateX(Math.PI / 2), paper, 0, 1.35, LONG / 2 + 2.5), box(0.12, 1.7, 0.9, orange, 0, 2.1, LONG / 2 + 5), box(2.6, 0.08, 0.6, paper, 0, 1.5, LONG / 2 + 4.6));
@@ -389,12 +393,12 @@ export function buildOpening(map: Parameters<typeof codePrint>[0], text: RepoSna
     [16, [42, 14.4, 186.5], [17, 19.5, 60], 40],
   ]);
   const show = (o: { tower?: boolean; country?: boolean; walls?: boolean; craft?: boolean; guards?: boolean; crew?: boolean; scraps?: boolean; print?: number }) => {
-    tower.root.visible = !!o.tower, folders.visible = folderInk.visible = !!o.country, walls.visible = !!o.walls, craft.visible = !!o.craft, scraps.visible = !!o.scraps;
+    tower.root.visible = !!o.tower, folders.visible = folderInk.visible = !!o.country, feet.forEach((f) => (f.value = o.country ? 1 : 0)), walls.visible = !!o.walls, craft.visible = !!o.craft, scraps.visible = !!o.scraps;
     for (const g of guards) g.f.root.visible = !!o.guards;
     for (const c of crew) c.f.root.visible = !!o.crew;
     pilot.root.visible = !!o.craft, printed.visible = (o.print ?? 1) > 0, print.opacity = o.print ?? 1;
     cursor.visible = one.visible = chute.visible = cord.visible = flap.visible = puffs.visible = puffInk.visible = false;
-    hemi.intensity = 2.1, sun.intensity = 1.6, lampLight.intensity = 0, fog.near = 70, fog.far = 420;
+    hemi.intensity = DAY.fill, sun.intensity = DAY.sun, scene.environmentIntensity = DAY.room, lampLight.intensity = 0, fog.near = 70, fog.far = 420;
   };
 
   function typing(t: number): Key {
@@ -472,7 +476,8 @@ export function buildOpening(map: Parameters<typeof codePrint>[0], text: RepoSna
     craft.position.set(0, 30, 0), craft.rotation.set(-0.06 + f.pitch * 0.3, 0, Math.sin(t * 1.9) * 0.05);
     fly(t), seat(t, 1);
     blow(t, (_, a, b, c) => [[-3 - a * 14, 27 + b * 9, ((c * 60 + s * 30) % 60) - 30], 1]);
-    hemi.intensity = 0.2, sun.intensity = 0.25, lampLight.intensity = 2.2 + Math.sin(t * 23) * 0.15;
+    // Indoors: the day comes in by the windows, and the lamp warms it.
+    hemi.intensity = 0.42, sun.intensity = 0.7, scene.environmentIntensity = 0.45, lampLight.intensity = 2.5 + Math.sin(t * 23) * 0.1;
     craft.updateMatrixWorld(true), bulb.getWorldPosition(lampLight.position), lampLight.position.y -= 0.12;
     lit([0, 31, 0], 8);
     // "Who packed their own?" They look at the pilot; then at each other; then at you. You look at us.
@@ -495,7 +500,6 @@ export function buildOpening(map: Parameters<typeof codePrint>[0], text: RepoSna
     tower.at(t), drawCountry(t);
     craft.position.set(HOVER[0], HOVER[1] + Math.sin(t * 1.7) * 0.1, HOVER[2]), craft.rotation.set(Math.sin(t * 1.3) * 0.02, 0, -0.05 + Math.sin(t * 1.1) * 0.02);
     fly(t), seat(t, 0.6);
-    hemi.intensity = 1.7;
     lit([HOVER[0], 58, HOVER[2]], 14);
     // You: two steps to the sill, a look down, second thoughts, and out.
     const out = s - KICK, h = hero.f, step = span(s, 0, 0.95), x = lerp(-0.1, HALF + 0.36, step), gone = Math.max(0, out), slow = gone * 0.8;

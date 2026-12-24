@@ -120,8 +120,8 @@ h1::after { content: ""; display: inline-block; width: 12px; height: 12px; borde
 .hits { position: absolute; left: 50%; top: 50%; }
 .hits i { position: absolute; left: -70px; top: -70px; width: 140px; height: 140px; border-radius: 50%; border: 5px solid transparent; border-top-color: var(--accent); animation: hit-arc 0.9s ease-out forwards; }
 @keyframes hit-arc { 0% { opacity: 1; } 100% { opacity: 0; } }
-/* A vignette pulls the eye to the middle. */
-.hud::before { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse at center, transparent 55%, rgba(31, 31, 31, 0.14) 100%); }
+/* A vignette pulls the eye to the middle: the same one over the films, so nothing changes when the game takes over. */
+.hud::before, .opening::before { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse at center, transparent 55%, rgba(31, 31, 31, 0.14) 100%); }
 .health i { display: block; height: 100%; background: var(--fg); transition: width 0.15s; }
 .health i.low { background: var(--accent); }
 .lives { font-size: 13px; letter-spacing: 2px; color: var(--accent); }
