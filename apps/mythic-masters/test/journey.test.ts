@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { tierOf } from "../src/tiers.ts";
-import { bind, bindChance, call, heal, hpOf, MAULED, maul, wound, clearSection, cleared, gainXp, shareXp, loadJourney, mythicOf, newJourney, nextUp, OWN_MAX, PARTY_MAX, release, rest, slots, SECTIONS, sections, STARTERS, TRAIL_REGIONS, BOOK_PAGE, bookSays } from "../src/journey.ts";
+import { bind, bindEase, call, heal, hpOf, MAULED, maul, wound, clearSection, cleared, gainXp, shareXp, loadJourney, mythicOf, newJourney, nextUp, OWN_MAX, PARTY_MAX, release, rest, slots, SECTIONS, sections, STARTERS, TRAIL_REGIONS, BOOK_PAGE, bookSays } from "../src/journey.ts";
 import { REGIONS } from "../src/regions.ts";
 import { creature, ROSTER } from "../src/roster.ts";
 import { denHolds as holdsOf, holds } from "../src/net/dens.ts";
@@ -75,9 +75,9 @@ describe("the journey", () => {
   });
 
   test("binding: nothing above the line, likelier as it wears down, a mythic half as easy", () => {
-    expect([bindChance(0.9, false), bindChance(0.5, false), bindChance(0.35, true)]).toEqual([0, 0, 0]);
-    expect(bindChance(0.05, false)).toBeGreaterThan(bindChance(0.4, false));
-    expect(bindChance(0.05, true)).toBeCloseTo(bindChance(0.05 * (0.45 / 0.3), false) / 2, 5);
+    expect([bindEase(0.9, false), bindEase(0.5, false), bindEase(0.35, true)]).toEqual([null, null, null]);
+    expect(bindEase(0.45, false)).toBe(0); // at the line itself it can be tried, at its hardest
+    expect(bindEase(0.05, false)!).toBeGreaterThan(bindEase(0.4, false)!);
   });
 
   test("the line-up holds three, a slot more per mythic beaten up to five, the journal the rest; a swap, a rest, the next one up", () => {

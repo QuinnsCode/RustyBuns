@@ -37,6 +37,6 @@ ${S} .bind small { flex-basis: 100%; text-align: center; color: var(--dim); }
     const [a, b] = v.sides, fa = a.hp / a.hpMax, fb = b.hp / b.hpMax, share = fa + fb > 0 ? (fa / (fa + fb)) * 100 : 50;
     return `<div class="rope"><i class="a" style="width:${share.toFixed(1)}%"></i><i class="b" style="width:${(100 - share).toFixed(1)}%"></i><i class="knot" style="left:calc(${share.toFixed(1)}% - 2px)"></i></div>
 <div class="clock">${v.clock}</div><div class="ends">${end(a, 0)}${end(b, 1)}</div>`
-      + (v.bind ? `<div class="bind">${icon("link")}<b>${esc(v.bind.key)}</b> bind ${Math.round(v.bind.chance * 100)}% · ink ${v.bind.ink}${v.bind.note ? `<small>${esc(v.bind.note)}</small>` : ""}</div>` : "");
+      + (v.bind ? `<div class="bind">${icon("link")}<b>${esc(v.bind.key)}</b> bind ${v.bind.word} · ink ${v.bind.ink}${v.bind.note ? `<small>${esc(v.bind.note)}</small>` : ""}</div>` : "");
   },
 };

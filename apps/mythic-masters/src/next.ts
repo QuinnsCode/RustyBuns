@@ -37,7 +37,7 @@ export function frontier(j: Journey): { n?: number; gate?: { n: number; needs: T
 
 /** Where region n's case can move on: a clue you have not heard that strikes an answer still standing, the city's first,
  *  then the trail's, then the mine's (most regions need the mine, and nothing else says so, #8259). */
-function lead(j: Journey, n: number): { line: string; at?: { x: number; z: number } } {
+export function lead(j: Journey, n: number): { line: string; at?: { x: number; z: number } } {
   const w = WORDS.next, had = new Set(heardIn(j, n).map((c) => c.id));
   const open = new Set((["what", "when", "where"] satisfies Ask[]).flatMap((a) => standing(j, n, a).map((x) => x.id)));
   const left = (caseOf(n)?.clues ?? []).filter((c) => !had.has(c.id) && c.strikes?.some((s) => open.has(s)));

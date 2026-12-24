@@ -57,5 +57,5 @@ ${S} .bind small { flex-basis: 100%; opacity: 0.8; }
 }`,
   render: (v) => v.sides.map((f, i) => side(f, i, v)).join("")
     + `<div class="mid"><div class="clock">${mmss(v.clock)}</div><div class="narr">${esc(narrate(v))}</div></div>`
-    + (v.bind ? `<div class="bind">${icon("link")}<b>${esc(v.bind.key)}</b> a binding, ${Math.round(v.bind.chance * 100)}% likely · ink ${v.bind.ink}${v.bind.note ? `<small>${esc(v.bind.note)}</small>` : ""}</div>` : ""),
+    + (v.bind ? `<div class="bind">${icon("link")}<b>${esc(v.bind.key)}</b> a binding: ${v.bind.word} · ink ${v.bind.ink}${v.bind.note ? `<small>${esc(v.bind.note)}</small>` : ""}</div>` : ""),
 };

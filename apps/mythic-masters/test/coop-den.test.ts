@@ -45,7 +45,7 @@ function page(code: string, uid: string, name: string, pick: Pick, foe?: DenFoe,
       const seats = step.next(() => ({ ...hands(live.m), bind: frac() < bind.under }));
       if (!seats) break;
       live.step([...seats, p.wild!(live.m)]);
-      const by = live.m.over || !step.binds.length ? null : coopBind(step.binds, frac(), p.go!.seed, live.m.tick);
+      const by = live.m.over || !step.binds.length ? null : coopBind(step.binds, frac());
       if (by !== null) { p.bound = by; live.m.over = true; live.m.winner = 0; }
     }
     link.flush(live.m);

@@ -58,6 +58,6 @@ ${S} .bind small { display: block; font-weight: 400; opacity: .85; }
   render: (v) => `<div class="live"><span><svg viewBox="0 0 24 24" class="icon" role="img"><title>Live</title><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8a6 6 0 0 1 0 8.4"/><path d="M7.8 16.2a6 6 0 0 1 0-8.4"/></svg>${v.over ? "FINAL" : "BREAKING"}</span><em>CRYPTID WATCH LIVE</em></div>`
     + v.sides.map((f, i) => side(f, i, v)).join("")
     + `<div class="clock" title="Seconds left">${v.clock}</div>`
-    + (v.bind ? `<div class="bind">${icon("link")} EXCLUSIVE: ${Math.round(v.bind.chance * 100)}% chance it can be bound · ink ${v.bind.ink} · [${esc(v.bind.key)}]${v.bind.note ? `<small>${esc(v.bind.note)}</small>` : ""}</div>` : "")
+    + (v.bind ? `<div class="bind">${icon("link")} EXCLUSIVE: it can be bound: ${v.bind.word} · ink ${v.bind.ink} · [${esc(v.bind.key)}]${v.bind.note ? `<small>${esc(v.bind.note)}</small>` : ""}</div>` : "")
     + `<div class="ticker"><b>LATEST</b>${v.hits.length ? v.hits.slice(0, 3).map((h) => `<span>${headline(h, v)}</span>`).join("") : "<span>NO INCIDENTS REPORTED</span>"}</div>`,
 };

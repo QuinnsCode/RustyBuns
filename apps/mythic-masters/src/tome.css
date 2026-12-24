@@ -1937,3 +1937,86 @@ body:has(#worldHud:not([hidden])):not(:has(.title:not([hidden]), .select:not([hi
 
 /* the half of the spread a turning leaf falls on: still the page you were reading, till it lands (page.ts turnLeaf) */
 .turning.under { z-index: 29; } .turning.under .face > .tome > .ribbons { visibility: visible; }
+
+/* --- the Book with a body (src/book3d.ts), its new chapters, and binding -------------------------------------------- */
+/* On a spread the boards, brass and page edges are drawn in 3D on a canvas behind the tome, and the leaves that stream
+ * past on another over it. Without WebGL, or on a phone's single page, the CSS boards stay. */
+.book-body { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+.book-leaves { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 31; pointer-events: none; }
+.book-leaves[hidden] { display: none; }
+.journal.bodied { position: fixed; overflow: hidden; }
+.journal.bodied > .tome { z-index: 1; }
+.journal.bodied > .tome > .boards { display: none; }
+.book-cover.drawn > .cover { visibility: hidden; }
+/* a page nobody reads, going by: written, but in no words */
+.anypage > .leaf { position: absolute; inset: 0; background: var(--verso) left / 50% 100% no-repeat, var(--recto) right / 50% 100% no-repeat; }
+@media (max-width: 959px) { .anypage > .leaf { background: var(--recto) center / 100% 100% no-repeat; } }
+.turning .anypage > .ribbons { visibility: hidden !important; }
+.turning.under.any { z-index: 28; }
+
+/* ribbons: the chapters behind you hang on the left leaf, those ahead on the right */
+.r-journal { --rb: linear-gradient(#7a5a2c, #503816); } .r-binding { --rb: linear-gradient(#5d1420, #370a12); } .r-settings { --rb: linear-gradient(#4b4a46, #2a2926); }
+.journal .tome > .ribbons .r-journal { --rb: linear-gradient(#80602f, #563d1a); } .journal .tome > .ribbons .r-binding { --rb: linear-gradient(#6d1824, #420c15); } .journal .tome > .ribbons .r-settings { --rb: linear-gradient(#56544e, #33322d); }
+.journal .tome.c-journal::after { --mark: linear-gradient(#80602f, #563d1a); } .journal .tome.c-binding::after { --mark: linear-gradient(#6d1824, #420c15); } .journal .tome.c-settings::after { --mark: linear-gradient(#56544e, #33322d); }
+.journal .tome > .ribbons > span { display: flex; gap: inherit; }
+@media (min-width: 960px) {
+  .journal .tome > .ribbons { left: 28px; right: 62px; gap: 5px; justify-content: space-between; }
+  .journal .tome > .ribbons .ribbon { font-size: 16px; padding: 9px 8px 16px; }
+  body:has(#journal:not([hidden])) .controls-host { visibility: hidden; } /* Settings and the chart are the Book's last pages */
+  .journal .leaf > .page > h2:first-child { margin-top: 14px; }
+  .journal .tome > .ribbons > .ahead { justify-content: flex-end; }
+}
+.folio-no { display: none; }
+@media (min-width: 960px) {
+  .journal .tome > .folio-no { display: block; position: absolute; bottom: 14px; margin: 0; width: 60px; text-align: center; font: 400 15px/1 var(--f-title); color: var(--ink-faded); left: calc(25% - 30px); }
+  .journal .tome > .folio-no + .folio-no { left: calc(75% - 30px); }
+}
+@media (max-width: 640px) {
+  .journal .tome > .ribbons { left: 8px; gap: 3px; } .journal .tome > .ribbons .ribbon:not(.on) { min-width: 31px; padding-inline: 2px; }
+  .journal .tome > .ribbons .r-settings { display: none; } /* the cog hangs beside them */
+}
+
+/* the first pages */
+.owed .now { margin: 4px 0 14px; font: italic 400 26px/1.3 var(--f-hand); color: var(--blood); text-wrap: pretty; }
+.leaf ol.happenings { list-style: none; margin: 4px 0 0; padding: 0; }
+.happenings li { display: grid; grid-template-columns: 62px 26px 1fr; align-items: baseline; gap: 4px; padding: 7px 0; border-bottom: 1px solid rgba(60, 40, 20, 0.16); font-size: 17px; line-height: 1.35; }
+.happenings time { font: italic 400 16px/1.2 var(--f-hand); color: var(--ink-faded); }
+.happenings .mark { margin: 0; }
+
+/* the signs, and tracing one */
+.signs { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px 10px; }
+.paper .signs button { display: grid; justify-items: center; gap: 1px; margin: 0; padding: 8px 4px; border: 1.5px solid transparent; border-radius: 6px; background: none; box-shadow: none; color: var(--ink-b); text-align: center; }
+.paper .signs button:hover { background: rgba(123, 29, 20, 0.07); } .paper .signs button[aria-pressed="true"] { border-color: var(--blood); }
+.signs svg, .cast-signs svg { width: 46px; height: 46px; fill: none; stroke: var(--blood); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+.signs b { font: 600 17px/1.1 var(--f-title); } .signs small { font: 400 14px/1.2 var(--f-book); color: var(--ink-faded); }
+.pad { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: stretch; width: min(100%, 440px, 52vh); margin: 6px auto; }
+.pad .sigil { display: block; width: 100%; aspect-ratio: 1; touch-action: none; cursor: crosshair; fill: none; stroke-linecap: round; stroke-linejoin: round; overflow: visible; user-select: none; -webkit-user-select: none; }
+.sigil .round { stroke: var(--ink-b); stroke-width: 0.9; fill: rgba(94, 60, 24, 0.07); } .sigil .round.in { stroke-width: 0.35; fill: none; }
+.sigil .faint { stroke: rgba(70, 42, 18, 0.42); stroke-width: 2.6; stroke-dasharray: 0.012 0.016; animation: sign-shown 0.45s ease-out; }
+@keyframes sign-shown { from { opacity: 0; } }
+.sigil .start { fill: none; stroke: var(--blood); stroke-width: 1; animation: sign-start 1.1s ease-in-out infinite alternate; } .drawing .sigil .start { display: none; }
+@keyframes sign-start { from { opacity: 0.35; } to { opacity: 1; } }
+.sigil .wake { stroke: rgba(42, 27, 16, 0.5); stroke-width: 1.1; } .sigil .lit { stroke: var(--blood); stroke-width: 3.4; }
+.pad.off .sigil .wake { stroke: var(--blood-hi); } .pad.off .sigil { animation: sign-off 0.12s linear infinite; }
+@keyframes sign-off { 0%, 100% { translate: 0 0; } 25% { translate: 1.5px -1px; } 75% { translate: -1.5px 1px; } }
+.sigil .true { stroke: var(--blood); stroke-width: 4; opacity: 0; }
+.pad.held .true { opacity: 1; animation: sign-held 0.5s ease-out; filter: drop-shadow(0 0 3px rgba(200, 60, 30, 0.8)); } .pad.held :is(.wake, .lit, .faint, .start) { display: none; }
+@keyframes sign-held { from { stroke-width: 9; stroke: #ff9a5a; } }
+.pad.dry .sigil { opacity: 0.4; transition: opacity 0.4s; }
+.sigil .nib { fill: var(--ink-b); stroke: #e6d3a6; stroke-width: 0.5; } .sigil .nib[hidden] { display: none; }
+.well { position: relative; width: 18px; border: 2px solid var(--ink-b); border-radius: 4px 4px 9px 9px; background: rgba(42, 27, 16, 0.12); overflow: hidden; }
+.well b { position: absolute; inset: auto 0 0; background: var(--blood); }
+.pad.practise { grid-template-columns: minmax(0, 1fr); }
+.cast-says { text-align: center; }
+/* over a fight: the Book small enough that the ring still shows round it */
+.journal.cast { z-index: 12; background: radial-gradient(ellipse at center, rgba(12, 8, 4, 0.45), rgba(4, 2, 1, 0.78)); }
+.journal.cast .tome .cast-plate { margin: 34px 0 40px; } .journal.cast .tome .cast-plate .note-plate { width: min(300px, 34vh); }
+.leaf ol.cast-signs { display: flex; justify-content: center; gap: 26px; list-style: none; margin: 0; padding: 0; }
+.cast-signs li { display: grid; justify-items: center; gap: 2px; opacity: 0.45; } .cast-signs li:is(.on, .done) { opacity: 1; } .cast-signs li.done svg { stroke: var(--moss); }
+.cast-signs b { font: 600 17px/1.1 var(--f-title); }
+.cast-sign { text-align: center; }
+#castAway { display: block; margin: 4px auto 0; }
+@media (max-width: 959px) { .cast-foe h2, .cast-foe .cast-plate { display: none; } .cast .leaf { padding-top: 0; } }
+body.casting :is(.gapnote, #touch, #moveKeys, .controls-host, .eq-coach, .mm-guide, .bleed) { display: none !important; }
+@media (prefers-reduced-motion: reduce) { .sigil *, .pad.off .sigil { animation: none !important; } }
+body.still :is(.sigil *, .pad.off .sigil) { animation: none !important; }
