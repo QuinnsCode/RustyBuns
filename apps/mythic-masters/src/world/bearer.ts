@@ -1,8 +1,8 @@
 // You in the open world (#3774): a shadowy figure carrying the Book, the same for every player, with your line-up of
 // cryptids walking behind. What tells friends apart is the ground under them: a disc of standing waves round each
 // figure's feet, like sand on a bowed plate, in the colour its player picked (world/hues.ts: one of 64, no two alike in
-// a room), with a figure of its own for each colour. The disc is draped on the ground every step and its crests rise
-// off it, so it reads as the Book humming through the earth.
+// a room), with a figure of its own for each colour. It is drawn as grains lying on a pool of the black that runs off the
+// figure, with no rim: a ring round your feet read as a target. It is the Book humming through the earth.
 //
 // Behind each figure runs a trail of prints in the same colour (#3786): one every stride, fading over two minutes, so
 // you can see from a distance where a friend went and follow them to a lair. A long jump (fast travel, landing beside
@@ -62,14 +62,14 @@ function humMat(i: number) {
     const h = hum(i);
     m = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
-      uniforms: { uTime: TIME, uColour: { value: new THREE.Color(PALETTE[i]!) }, uSym: { value: h.sym }, uK: { value: h.k }, uSwirl: { value: h.swirl }, uRings: { value: h.rings }, uFlow: { value: h.flow } },
+      uniforms: { uTime: TIME, uColour: { value: new THREE.Color(PALETTE[i]!) }, uSym: { value: h.sym }, uK: { value: h.k * 1.5 }, uSwirl: { value: h.swirl }, uRings: { value: h.rings }, uFlow: { value: h.flow } },
       vertexShader: WAVES + /* glsl */ `
 #include <common>
 #include <logdepthbuf_pars_vertex>
 varying vec2 vP; varying vec3 vW;
 void main() {
   vP = uv * 2.0 - 1.0; vW = waves(vP);
-  vec3 at = position; at.y += max(vW.z, 0.0) * 0.16; // the crests stand up off the ground, the troughs lie on it
+  vec3 at = position; at.y += max(vW.z, 0.0) * 0.04; // a skin of ink, barely proud of the ground
   gl_Position = projectionMatrix * modelViewMatrix * vec4(at, 1.0);
   #include <logdepthbuf_vertex>
 }`,
@@ -77,15 +77,26 @@ void main() {
 #include <common>
 #include <logdepthbuf_pars_fragment>
 uniform vec3 uColour; varying vec2 vP; varying vec3 vW;
+const float GRAINS = 62.0; // grains across half the pool
+float speck(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float soft(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(speck(i), speck(i + vec2(1, 0)), f.x), mix(speck(i + vec2(0, 1)), speck(i + 1.0), f.x), f.y); }
 void main() {
   #include <logdepthbuf_fragment>
-  float r = length(vP);
-  if (r > 1.0) discard;
+  // the pool's edge: it seeps out in fingers, so there is no ring to read as a target
+  float r = length(vP), a = atan(vP.y, vP.x), seep = soft(vec2(cos(a), sin(a)) * 2.6 + 7.0) * 0.26 + soft(vP * 9.0) * 0.1;
+  float edge = r + seep;
+  if (edge > 1.0) discard;
   vec3 w = waves(vP); // per pixel, so the nodal lines stay sharp between the vertices
-  float line = 1.0 - smoothstep(0.0, 0.13, abs(w.x)), crest = smoothstep(0.25, 0.9, w.z), rim = 1.0 - smoothstep(0.0, 0.035, abs(r - 0.93));
-  float fade = 1.0 - smoothstep(0.8, 1.0, r);
-  vec3 c = uColour * (0.55 + 0.9 * line) + crest * 0.25;
-  gl_FragColor = vec4(c, clamp((0.14 + 0.75 * line + 0.3 * crest) * fade + rim * 0.85, 0.0, 1.0));
+  float still = abs(w.x), line = 1.0 - smoothstep(0.0, 0.1, still), pool = 1.0 - smoothstep(0.62, 1.0, edge);
+  // Grains: one to a cell, a little off its middle, and only where the plate is still enough to let it lie. Far off,
+  // where a cell is under a pixel or two, they run together into the line they make.
+  vec2 g = vP * GRAINS, cell = floor(g), jit = vec2(speck(cell), speck(cell + 31.7));
+  float px = max(fwidth(g.x), fwidth(g.y));
+  float lies = step(speck(cell + 5.3), exp(-still * 11.0) * 0.95 + 0.015), dot1 = lies * (1.0 - smoothstep(0.26, 0.26 + max(px, 0.12), length(fract(g) - 0.3 - jit * 0.4)));
+  float grain = mix(dot1, line * 0.55, smoothstep(0.5, 1.3, px)) * pool;
+  vec3 ink = vec3(0.012, 0.01, 0.018) + uColour * 0.07 * smoothstep(0.2, 0.9, w.z); // black, with a wet sheen riding the crests
+  vec3 c = mix(ink, uColour * (0.8 + 0.25 * jit.x), grain);
+  gl_FragColor = vec4(c, max(pool * 0.86, grain));
 }`,
     });
     hums.set(i, m);
@@ -93,18 +104,20 @@ void main() {
   return m;
 }
 
-/** A trail print: a ring with a dot in it, the waves' footprint, soft only at the rim. */
+/** A trail print: a pinch of the pool's grains shaken off a step, thick in the middle and scattered at the edge. */
 let stoneTex: THREE.Texture | null = null;
 function stone() {
   if (stoneTex) return stoneTex;
-  const N = 64, cv = document.createElement("canvas");
+  const N = 128, cv = document.createElement("canvas");
   cv.width = cv.height = N;
   const g = cv.getContext("2d")!;
   g.fillStyle = "#000"; g.fillRect(0, 0, N, N);
-  g.filter = "blur(2px)"; g.fillStyle = "#fff";
-  g.strokeStyle = "#fff"; g.lineWidth = 7;
-  g.beginPath(); g.arc(N / 2, N / 2, N / 2 - 9, 0, Math.PI * 2); g.stroke();
-  g.beginPath(); g.arc(N / 2, N / 2, 7, 0, Math.PI * 2); g.fill();
+  g.fillStyle = "#fff";
+  for (let i = 0; i < 90; i++) { // the golden angle spreads them with no two on top of each other
+    const r = (i / 90) ** 0.8 * (N / 2 - 6), t = i * 2.39996;
+    g.globalAlpha = 1 - 0.6 * (i / 90);
+    g.beginPath(); g.arc(N / 2 + Math.cos(t) * r * 0.62, N / 2 + Math.sin(t) * r, 1.1 + (i % 3) * 0.7, 0, Math.PI * 2); g.fill();
+  }
   stoneTex = new THREE.CanvasTexture(cv);
   stoneTex.channel = 1;
   return stoneTex;
