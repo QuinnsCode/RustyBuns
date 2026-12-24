@@ -328,7 +328,10 @@ anchors, takes, and events such as lines, cards, dips and game cues), played by 
 The game plays each scene once a run at its moment (`beat()` in `src/story/mount.ts`; a new chase is a new run):
 
 People are dressed from `src/story/wardrobe.json`, one uniform per rank per side
-([how to re-dress someone](public/assets/README.md#wardrobe)).
+([how to re-dress someone](public/assets/README.md#wardrobe)). Until a person has a GLB, `src/story/crew.ts` draws them:
+the shared human in the heroic build their `body` names, with their coat, rank and hat on its bones. They stand, breathe
+and walk by the second, so any second of a scene draws the same. `FACING` in `src/story/anchors.ts` says which way
+someone at an anchor looks. `bun run wardrobe lineup` shows everyone at one height line.
 
 | Scene | When |
 | --- | --- |
@@ -390,6 +393,12 @@ plain data (`Staging` in `staging.ts`: who is there, who fires on whom, what bre
 written once with the second it is born, so a scene can be held at any second (`&t=6`) and a slow take slows the guns
 with it. A story scene asks for it by listing the asset `set.war`; its staging is `src/cinema/films/<name>.ts`, and
 `war.<scene>.<actor>` is an anchor for the camera.
+
+**How each side launches** (`src/cinema/launch.ts`, `?film=launch`): a staging's `launches` send craft out of a ship's
+tubes (`kind: "tubes"`, Duskwing) or off its open racks (`"racks"`, the Liberation's carrier), and `patrols` are craft
+already out. The tubes and cradles are numbers on the hull's sheet (`src/view/launch-gear.ts`), which the hull is built
+from and the craft fly from: change one, run `bun scripts/hulls.ts <kind>`, and `test/launch.test.ts` flies every craft
+in every film against the built hull.
 
 **The battle's own set pieces.** When something big happens in a battle the same stage films it, for 6 to 8 seconds,
 with your ships: a capital ship lost (theirs or yours), a hull on a mine, sappers' charges going off, a torpedo

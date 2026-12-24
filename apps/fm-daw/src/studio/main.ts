@@ -2432,8 +2432,10 @@ let lessonAsked = new URLSearchParams(location.search).get("lesson");
 if (!here && !startAsked && !lessonAsked) void joinOnce({ token, ready: eq.ready });
 if (!here && (startAsked || lessonAsked)) {
   const room = roomId("My studio");
-  saveRecent(remember(loadRecent(), { room, name: "My studio", studio: LIVE_ROOM.id, mine: true, at: Date.now() }));
-  location.replace(`${inviteLink(location.origin, room, LIVE_ROOM.id, "My studio")}${startAsked ? `&sit=${encodeURIComponent(startAsked)}` : ""}${lessonAsked ? `&lesson=${encodeURIComponent(lessonAsked)}` : ""}${new URLSearchParams(location.search).get("rec") === "1" ? "&rec=1" : ""}`);
+  // &studio=yours practices in the venue you built, or the desert gathering before you have (../room/spots.ts PRACTICE)
+  const studio = new URLSearchParams(location.search).get("studio") === "yours" ? (yours() ? "yours" : FIRST_STUDIO) : LIVE_ROOM.id;
+  saveRecent(remember(loadRecent(), { room, name: "My studio", studio, mine: true, at: Date.now() }));
+  location.replace(`${inviteLink(location.origin, room, studio, "My studio")}${startAsked ? `&sit=${encodeURIComponent(startAsked)}` : ""}${lessonAsked ? `&lesson=${encodeURIComponent(lessonAsked)}` : ""}${new URLSearchParams(location.search).get("rec") === "1" ? "&rec=1" : ""}`);
 }
 /** The door's "walk in recording" (?rec=1): Enter starts Record, once. */
 let recAsked = new URLSearchParams(location.search).get("rec") === "1";

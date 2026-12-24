@@ -537,6 +537,8 @@ The Playground's front page is a 3D video store that fills the whole window. You
 
 Facing a shelf, Look around steps back to the walkway, where ‹ › walk between aisles and tapping an aisle's name goes down it, and a tap, or resting on a tape for a second, takes it off the shelf and turns it over in your hands: its back opens up close, with what the app does and where to play it. On a phone or a tablet held upright, ‹ › beside Look around slide along the shelf a screenful at a time, on past its end to the shelf behind you, so every tape can be tapped. The Classic site link (top left, or `?classic`) opens the flat page: search, the menu, the shelves as a list, the guides for agents, the parts and the frameworks. A browser with no 3D gets the classic page.
 
+Soft shadows sit under each shelf and at the foot of each unit, and the ceiling glows round its lights. They are gradients baked into the shapes, so they add no draws.
+
 It runs lighter on a phone: flat shading, half-size covers, fewer pixels, about a fifth of the draws, and no drawing at all while you stand still. The walk buttons are 48 px on a touch screen. `apps/playground/PLATFORMS.md` lists what each kind of device gets, what works there and what doesn't, with dated news; `?quality=low|mid|high` forces a tier.
 
 </details>
@@ -1152,6 +1154,18 @@ Two lab pieces came with it: `@rustybuns/util/lab/timeline` (lanes of regions ov
 
 </details>
 
+### Your agent can build a small game in Agent World
+
+Ask for a game and your agent has the pieces: things to collect, a gate that opens when you have enough, someone to dodge, a clock and a win. Try **Lantern gate** on the front page, no AI needed: find five lanterns in a minute, mind the two ghosts, and reach the flag. A game on your land plays in the galaxy too, and each visitor gets their own go.
+
+<details><summary>More</summary>
+
+- The calls are `spawn`, `pickup`, `zone`, `gate`, `walker` and `goal` in `@world/kit` (`apps/agentworld/src/kit.ts`), one short line each. Walk with WASD or by pressing the ground.
+- The galaxy never runs a neighbour's code. A game goes there as checked numbers and words, and one set of rules (`apps/agentworld/src/play.ts`) plays it in both places.
+- Agents are now told of `move`, `ride`, `bounce` and `chime` too, and the kit's windmill, Ferris wheel and car keep moving in the galaxy.
+
+</details>
+
 ### Twelve wonders round Agent World's town, and lands that move
 
 Walk out of Agent World's common town and twelve lands we built are always there: a space vortex, a dragon that lands on its roost, a waterpark, a clockwork carnival, a sea overhead, a giant's kitchen, a volcano forge, chiming crystal caves, a sandworm, a moon garden, a cloud railway you can ride, and an aurora over an ice rink. Things move in them, and in any land an agent builds with the kit.
@@ -1159,7 +1173,8 @@ Walk out of Agent World's common town and twelve lands we built are always there
 <details><summary>More</summary>
 
 - Each wonder is an ordinary kit world the page carries, on the second ring round the town, and nobody can claim its cell (`apps/agentworld/src/wonders.ts`). `/v/wonder-<slug>` opens one on its own.
-- The kit's `move()` sends the galaxy numbers to play back (spin, swing, a hammer's slam, bob, pulse, a loop of points), never code, checked to stay on the plot. `bounce()`, `chime()` and `ride()` give a land low gravity, notes that ring as you pass, and a stop where something carries you.
+- The kit's `move()` sends the galaxy numbers to play back (spin, swing, a hammer's slam, bob, pulse, a loop of points), never code. `bounce()`, `chime()` and `ride()` give a land low gravity, notes that ring as you pass, and a stop where something carries you.
+- The border between two lands is a hard cut: build past your edge, and the map slices it there. Water that reaches the edge stands as a wall you walk through, rippling round you (`apps/agentworld/src/border.ts`).
 - `bun scripts/wonder-lands.ts` in `apps/agentworld` runs all twelve in headless Chrome and prints what the galaxy keeps of each.
 
 </details>
@@ -1187,9 +1202,22 @@ Open a saved journey and the game recaps it: where you are, the last thing that 
 
 </details>
 
+### Qollab Studio's gear room: you land at a spot, with one thing to do
+
+Open the gear room and you are at the computer, not in front of a list. The view sits at one spot in the room, with one line that says what you do there and one button that does it. Five tabs take you to the others, and the view glides over: **Make music** at the computer (QDAW), **Gear up** at the guitar amp, **Design** at the CAD bench (Circuit Lab, or build a speaker), **Learn** at the chalkboard (your next lesson, or all 8), and **Play live** at the loading door (set up a show, or practice at the venue you built). Next time you land where you were last.
+
+<details><summary>More</summary>
+
+- The spots are `SPOTS` in `apps/fm-daw/src/room/spots.ts`: a name, a line, a button and where the view sits. `/studio.html?spot=design` lands at one. The two desks are `apps/fm-daw/src/room/desks.ts`.
+- The left and right arrow keys, or a gamepad's d-pad, move between them. In the room, Esc has **Do something else**, which brings the spots back.
+- With no venue built yet, **Practice there** opens the desert gathering.
+- The test is `apps/fm-daw/test/spots-journey.test.ts`.
+
+</details>
+
 ### Four more lessons in the gear room: a split, an amp's loop, the sound wall played, a build sheet ordered
 
-The gear room teaches more than plugging a guitar in. Its start card lists every lesson the room's own gear takes, each with its own Start, and the one you pick is chalked on the board over the rack and ticked off as you go. Two pedals side by side on Q Split, then blended. A drive in front of the amp and Q Tape in the loop on the amp's back, its Mix set under the notes. The sound wall played: a sequencer for the notes, an envelope on each one, an LFO moving the filter. A pedal's build sheet read tab by tab, and its kit downloaded to send to a board maker. When something is in the way, the step says what and why: a split side with no pedal on it, a pedal in the amp's loop, a control cable in a sound jack, a changed circuit that the stock board no longer fits.
+The gear room teaches more than plugging a guitar in. At the chalkboard, **All 8 lessons** lists every lesson the room's own gear takes, and the one you pick is chalked on the board over the rack and ticked off as you go. Two pedals side by side on Q Split, then blended. A drive in front of the amp and Q Tape in the loop on the amp's back, its Mix set under the notes. The sound wall played: a sequencer for the notes, an envelope on each one, an LFO moving the filter. A pedal's build sheet read tab by tab, and its kit downloaded to send to a board maker. When something is in the way, the step says what and why: a split side with no pedal on it, a pedal in the amp's loop, a control cable in a sound jack, a changed circuit that the stock board no longer fits.
 
 <details><summary>More</summary>
 
@@ -1438,6 +1466,7 @@ The people in Qollab Studio's rooms, the trailer and the menu are drawn like a c
 <details><summary>More</summary>
 
 - `paintedLook(h)` in `packages/models/src/human.ts` swaps in the painted material and adds the ink line (a second skinned mesh on the same bones). The bands go by how much of the light comes straight from a lamp, so they hold in a dim room and a bright one. Other apps' people (park hide and seek) keep the plain look unless they call it.
+- `HEROES` in the same file has five heroic builds (lean and tall, slim, broad and burly, compact and wiry, heavy-set). Each is a `Build` with a `style`: numbers that push the measured body further, on the same mesh and joints. A build with no `style` is the body it always was. Fleet Commander's cast wear them (`apps/fleet-commander/src/story/crew.ts`), and `bun run wardrobe lineup` shows them side by side. The test is `packages/models/test/human-heroes.test.ts`.
 - The idle life is in the walk (`Gait`) for every human: it fades out as the figure walks, crouches or sits, and it is seeded, so a still for a picture is the same each time. The test is `packages/models/test/human-alive.test.ts`.
 
 </details>
@@ -2412,7 +2441,7 @@ A script plays each app for real in Chrome, records it, and cuts short reels fro
 
 <details><summary>More</summary>
 
-`bun scripts/trailers.ts` opens each app at a jump link in headless Chrome on the GPU and runs a script that plays it: keys held, the app's own `__commands` (a skate line, a shot, a set piece), and clicks. It keeps every frame at 60 fps, as a "take" in `~/.cache/rustybuns-trailers`, with a contact sheet of one frame each second. Then it cuts each "reel" from the takes. A reel is a list of cuts of 3 s or less, with a push or punch zoom, slow motion, a shake, a flash or a glitch. A reel can open calm and then burst in: `calmThenBurst` glides through quiet shots in muted colour, then snaps into the action with a zoom, flash and shake. Chrome draws the captions and title cards in Lexend, and ffmpeg joins the cuts into a muted MP4 of 1 or 2 MB in `apps/eqosys/public/trailers/`. The takes and the cuts are in `scripts/trailer-plans.ts`. eqosys reads `src/trailers.json`: a tile starts its app's first reel when the pointer rests on it, and an app's page plays all of its reels in turn, with a strip to pick one. With reduced motion or Save-Data turned on, nothing starts by itself.
+`bun scripts/trailers.ts` opens each app at a jump link in headless Chrome on the GPU and runs a script that plays it: keys held, the app's own `__commands` (a skate line, a shot, a set piece), and clicks. It keeps every frame at 60 fps, as a "take" in `~/.cache/rustybuns-trailers`, with a contact sheet of one frame each second. Then it cuts each "reel" from the takes. A reel is a list of cuts of 3 s or less, with a push or punch zoom, slow motion, a shake, a flash or a glitch. A reel can open calm and then burst in: `calmThenBurst` glides through quiet shots in muted colour, then snaps into the action with a zoom, flash and shake. Chrome draws the captions and title cards in Lexend, and ffmpeg joins the cuts into a muted MP4 of 1 or 2 MB in `apps/eqosys/public/trailers/`. The takes and the cuts are in `scripts/trailer-plans.ts`. A reel can also be a film the app shoots itself, a frame at a time with a score made from code: Park Hide & Seek's 40-second trailer is a shot list (`apps/park-hide-seek/trailer/film.json`) drawn by the running game, and `bun scripts/trailers.ts park-hide-seek/trailer` shoots only that one. eqosys reads `src/trailers.json`: a tile starts its app's first reel when the pointer rests on it, and an app's page plays all of its reels in turn, with a strip to pick one. With reduced motion or Save-Data turned on, nothing starts by itself.
 
 </details>
 

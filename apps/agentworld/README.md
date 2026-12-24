@@ -26,7 +26,7 @@ UI, WebMCP, Cloudflare Artifacts, Effect), the three steps as pictures, and one 
 signs you in with eqosys and opens your world: the server keeps one per account (`POST /api/me/world`), the room you
 first signed in from, so signing in on another browser lands you in the same world, its files from the server. Signed in already and back at `/`, the same landing shows over your own world, with a **My world** button that opens it (back from signing in, it opens at once); a ready-made world tried from there opens in a room of its own, never over yours; where eqosys can't be reached (local dev) it says so in one line. Signed out,
 everything but the galaxy works, in a room this browser keeps; sign in later and that room becomes your world. Once your AI has built it, your eqosys account keeps
-the **World builder** achievement (built signed out, it is sent when you sign in). Under Create your world, four ready-made 3D worlds (harbour town, coral reef, autumn orchard, windmill valley; `src/worlds.ts`) load in
+the **World builder** achievement (built signed out, it is sent when you sign in). Under Create your world, five ready-made 3D worlds (harbour town, coral reef, autumn orchard, windmill valley, and Lantern gate, a small game to play; `src/worlds.ts`) load in
 one click with no AI connected, on the landing (and in Cmd+K while you are on it), each with one thing to ask your AI next.
 When your AI first reads the page or changes it, the landing gives way to your world; "Skip to the page" does it by
 hand. Connecting your AI is in the console, where it is the next step. **How it's built** opens the longer story under
@@ -255,7 +255,7 @@ to south, and hills level off at its edges. The building blocks size themselves 
 | `trees(n)`, `cactus(n)`, `rocks(n)` | Scattered on the ground, never in water; `{ area, size, color }` |
 | `lights({ sun, fill, color, at })`, `lamp({ x, y, z, color })` | The sun and sky light; a coloured glow |
 | `every(f)`, `THREE` | Run `f(t, dt)` each frame; three.js for anything else |
-| `onPlayer(cb)` | `cb(player, at)` when the page says a visitor is walking the plot (`{ agentworld: true, player: { x, z } \| null }`, 0 to 1). A world reacts to them and never draws them |
+| `onPlayer(cb)` | `cb(player, at)` when the page says a visitor is walking the plot (`{ agentworld: true, player: { x, z } \| null }`, 0 to 1). A world reacts to them and never draws them. In a world with a game (below) the kit walks one itself |
 
 Camera controls (#6912): every world made with `world()` has them at the bottom right. Drag the ball to turn and tip the
 view; the arrows round it slide the view (up is away from you); the double chevrons raise and lower it; the turtle and
@@ -300,6 +300,26 @@ it stood; light (a lighthouse's beam, a fountain's spray) stays home. Buildings 
 | `ferris({ r, cabins })` | A turning Ferris wheel, its cabins hanging level, in the `cabins` colours |
 | `palms(n)`, `pines(n)`, `bushes(n)`, `mushrooms(n)` | Scattered like `trees`, never in water; `{ area, size, color }` |
 
+A small game: one call a verb, counters by name (`add: "gem"` counts gems, `{ gem: 5 }` wants five). `src/lanterns.ts`
+is a whole one in about 40 lines.
+
+| Call | Gives |
+|---|---|
+| `spawn({ x, z })` | Where a visitor starts and is sent back to. Stand on it after a win for a new go |
+| `pickup({ x, z, r, add, say, o })` | A gem (or your own shape `o`) that is gone once walked into, one more on `add` |
+| `zone({ x, z, r, add, enter, leave, back })` | A ring on the ground: adds one (once), says `enter` and `leave`, or with `back: true` sends you to the spawn |
+| `gate({ x, z, w, d, needs })` | Shut to walkers till the counters reach `needs`; with none, till the win |
+| `walker({ path, speed, r, enter, back, o })` | Someone walking a loop of `[[x, z], ...]`; with `back: true`, touching them sends you to the spawn |
+| `goal({ gem: 5, flag: 1 }, { time, win })` | What wins, in how many seconds (counted from the first thing you collect; run out and all goes back), and what it says |
+
+The rules are one file, `src/play.ts`: the sealed frame carries their source, and Agent Galaxy runs the same functions
+over the numbers and words the land sends (`Land.game`, checked like the rest of a land), never a world's code. Each
+visitor plays their own copy, so a neighbour's gate can be open for them and shut for you. In the frame you walk with
+WASD or by pressing the ground, and the page can walk it with
+`frame.contentWindow.postMessage({ agentworld: true, walk: [x, z] }, "*")`; the frame says
+`{ agentworld_world: true, kind: "game", game: { score, says, won, at } }` as it goes. In the galaxy it is
+`agentGalaxy.state().game`. Pickups, gates and walkers each use one of the land's 64 movers.
+
 Each shows in the Made tab's "How your land is built" with its own icon and count (`src/parts.ts`).
 
 `test/fixtures/rain-city.js` is a whole rainy neon town by a river in 20 lines of it: streets, lit buildings, a sign and a cat.
@@ -323,7 +343,7 @@ tokens; C took 6 (two of them refused: code inside a `curl` line trips its shell
 
 `test/tokens.test.ts` fails when the default door passes the budget in `test/tokens.json`, or stops being tied for
 cheapest (within 15%). The budget only goes down, with two exceptions: it rose from 625 to 655 when the kit gained a land's air
-(`mood`, `smoke`, `flyers`, `grass`, `flowers`, `glow`, about 30 tokens an AI has to be told), then came down to 649 when the line about models went, and rose to 699 (2026-12-01, the owner's call) when `page_read_file` joined the MCP list so a new session can read a world it didn't write, which put code mode 12% over the skill, and to 751 (2026-12-03) for the shaped grounds, lakes, rivers, waves and swimmers (#6914, #6913: about 40 tokens each allowed), 13% over the skill, and to 810 (2026-12-16, the owner's ask for more built-in assets) for the twenty placed parts and scatters, about 58 tokens on every door alike. For Claude's own count on a live room: `apps/codesplitter/scripts/tool-tokens.ts`.
+(`mood`, `smoke`, `flyers`, `grass`, `flowers`, `glow`, about 30 tokens an AI has to be told), then came down to 649 when the line about models went, and rose to 699 (2026-12-01, the owner's call) when `page_read_file` joined the MCP list so a new session can read a world it didn't write, which put code mode 12% over the skill, and to 751 (2026-12-03) for the shaped grounds, lakes, rivers, waves and swimmers (#6914, #6913: about 40 tokens each allowed), 13% over the skill, and to 810 (2026-12-16, the owner's ask for more built-in assets) for the twenty placed parts and scatters, about 58 tokens on every door alike, and to 878 (2026-12-23) for `move`, `ride`, `bounce`, `chime` and the game calls, 68 tokens. For Claude's own count on a live room: `apps/codesplitter/scripts/tool-tokens.ts`.
 
 From a script or the console, the same tools are on `window.__commands`:
 
@@ -357,7 +377,11 @@ and whose lands are read. Signed out, the locked tile is the way to sign in.
   glows. It also brings its mood: sky colours, fog, sun, bloom, rain, snow or fireflies, chimney smoke and flying cars.
   The sky and light blend to whichever land you stand on. Each world hands over shapes, colours and bounded numbers
   only, from a hidden sealed frame, checked on arrival (`src/land.ts`), and a neighbour's code never runs in the shared
-  space. Anything reaching past its own plot is left out. A world's own animation and stars stay home.
+  space. A world's own animation and stars stay home.
+- **The border is a hard cut** (`src/border.ts`). Build past your edge as you like; on the map everything is sliced
+  there, moving things too. A hill shows its earth at the cut, and `water()` that reaches the edge above the ground
+  (`water({ y: 40 })`) stands there as a wall from the sea bed to its surface, which you walk through and which ripples
+  round you. The kit's own shaped grounds still come down to 0 at the edge, so neighbours meet level.
 - Worlds are read three at a time, the one nearest to where you stand now first (`src/nearestFirst.ts`). Neighbours are
   read afresh on each visit; the wonders are kept, since they never change.
 - A device that can't hold 33 frames a second drops sharpness, then shadows.
@@ -372,11 +396,12 @@ and whose lands are read. Signed out, the locked tile is the way to sign in.
   in headless Chrome and prints what the galaxy keeps of each (parts, movers, triangles, chimes, the ride, errors).
 - **Lands move.** The kit's `move(o, { spin | swing | slam | bob | pulse | path, time })` animates a thing in its own
   world and sends the galaxy numbers to play back (`land.ts`'s `pose`, 64 movers a land), so the wonders' dragon,
-  coaster, whales and hammers move there too; any world can use it. `bounce(h)` makes walkers hop (the Moon Garden,
+  coaster, whales and hammers move there too; any world can use it, and the kit's own windmill, Ferris wheel and car on a
+  route do (a windmill or wheel turned to a slant stands still there: a mover turns round x, y or z only). `bounce(h)` makes walkers hop (the Moon Garden,
   the Space Vortex), `chime(x, z, { note })` rings as you walk near (the Crystal Caverns), and `ride(o, { x, z, r, h })`
   is a stop: stand there still and what `move` carries picks you up as it comes by (the Cloud Railway's last
   carriage, on its roof), until you step. It counts what passed since the last frame, so a slow device never misses it. `agentGalaxy.state().riding` says whether you are on.
-- **Room for a wonder.** A plot is 200 units square, plus 12 units of overhang and 250 up (`land.ts`), and every
+- **Room for a wonder.** A plot is 200 units square and 250 up (`land.ts`), and every
   wonder fits: the dragon's loop and the coaster stay within 90 of the middle. Something that truly needed more
   (a railway running between two plots) would be a wonder standing on 2 by 2 cells, its land read once and placed
   across them, rather than a bigger plot for everyone: the plot's size is the kit's `SIZE`, the walls' grid and the

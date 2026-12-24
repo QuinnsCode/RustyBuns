@@ -38,16 +38,12 @@ body:has(.qt:not([hidden]) .qt-stick:not([hidden])) #heard { left: calc(160px + 
 body:has(.qt:not([hidden]) .qt-stick:not([hidden])) #hint.low { left: calc(160px + env(safe-area-inset-left)); bottom: 88px; }
 #speakers { position: absolute; top: 14px; left: 16px; pointer-events: auto; background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; font: inherit; cursor: pointer; }
 #controls-host { position: absolute; top: 12px; right: 16px; pointer-events: auto; }
-/* the start card: a level card (number, slanted name, place), what is going on now, then titled sections that drop open */
+/* the jam room's card (../studio/door.css adds to it); the gear room's own is spots.css */
 #menu { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(520px, calc(100% - 24px)); max-height: calc(100% - 24px); overflow: auto; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px 20px; display: grid; gap: 14px; backdrop-filter: blur(8px); }
 #menu[hidden] { display: none; }
-#menu .lvl { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
-#menu .lvl-no { font: 600 46px/0.9 var(--qs-head, var(--q-thick)), sans-serif; color: var(--hot-ink); }
 #menu h1 { margin: 0; font: 600 40px/0.9 var(--qs-head, var(--q-thick)), sans-serif; text-transform: uppercase; letter-spacing: 0.03em; transform: skewX(-10deg); background: var(--ink); color: var(--bg); padding: 4px 12px 2px; }
-#menu .lvl-at { color: var(--dim); font: 600 15px var(--qs-head, var(--q-thin)), sans-serif; text-transform: uppercase; letter-spacing: 0.12em; }
 /* a pad moved to it (main.ts padMenu): the title or button it is on */
 #menu.pad :is(summary, button):focus { outline: 2px solid var(--hot); outline-offset: 2px; border-radius: 6px; }
-#menu-now { margin: 0; font-size: 15px; line-height: 1.4; }
 #menu section { border-top: 1px solid var(--line); }
 #menu summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; cursor: pointer; list-style: none; }
 #menu summary::-webkit-details-marker { display: none; }
@@ -55,30 +51,6 @@ body:has(.qt:not([hidden]) .qt-stick:not([hidden])) #hint.low { left: calc(160px
 #menu details[open] > summary svg { transform: rotate(180deg); }
 #menu h2 { margin: 0; font: 600 20px/1.1 var(--qs-head, var(--q-thin)), sans-serif; text-transform: uppercase; letter-spacing: 0.06em; }
 #menu h3 { margin: 0 0 8px; font: 600 18px/1.2 var(--qs-head, var(--q-thin)), sans-serif; color: var(--hot-ink); }
-#menu .sec-body { padding: 0 0 14px; font-size: 14px; line-height: 1.4; }
-#menu .sec-body p { margin: 0 0 10px; }
-#menu .sec-body ol, #menu .sec-body ul { margin: 0; padding: 0; display: grid; gap: 8px; }
-#menu .steps { list-style: decimal inside; color: var(--dim); }
-#menu .steps li.done { text-decoration: line-through; text-decoration-color: var(--qs-soft); }
-#menu .steps li.next { color: var(--ink); }
-#menu .steps li.next::marker { color: var(--hot-ink); font-weight: 600; }
-#menu .steps b { font-weight: 600; }
-#menu .steps li:not(.next) b { font-weight: 400; }
-#menu .steps span { display: block; margin: 2px 0 0 18px; color: var(--dim); }
-#menu .steps .why { color: var(--hot-ink); }
-#menu [data-lesson] { margin-top: 12px; min-height: 40px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--ink); font: inherit; cursor: pointer; }
-#menu .offer { list-style: none; display: grid; gap: 14px; }
-#menu .offer [data-lesson] { display: block; margin-top: 6px; min-height: 36px; padding: 6px 12px; }
-#menu .builds { list-style: decimal inside; }
-#menu .builds li::marker { color: var(--hot-ink); font-weight: 600; }
-#menu .chain { display: inline-flex; align-items: center; gap: 4px; margin-left: 10px; vertical-align: middle; color: var(--dim); }
-#menu .chain svg { width: 18px; height: 18px; display: block; }
-#menu .to { width: 10px; height: 2px; background: var(--dim); position: relative; }
-#menu .to::after { content: ""; position: absolute; right: -1px; top: -3px; border: 4px solid transparent; border-left: 5px solid var(--dim); border-right: 0; }
-#menu .keys-list { list-style: none; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
-#menu .keys-list li { display: grid; grid-template-columns: 92px 1fr; gap: 8px; align-items: center; }
-#menu .key { display: flex; align-items: center; gap: 6px; }
-#menu .key svg { width: 18px; height: 18px; color: var(--dim); }
 #menu kbd, #speakers kbd { font: 600 14px/1 var(--qs-head, var(--q-thin)), sans-serif; padding: 3px 6px; border-radius: 4px; background: var(--ink); color: var(--bg); box-shadow: 0 2px 0 var(--qs-soft); }
 .tip { position: relative; cursor: help; outline: none; }
 .tip:hover, .tip.on, .tip:focus-visible { z-index: 6; }
@@ -178,5 +150,3 @@ main:has(#menu:not([hidden])) #lesson { display: none; }
 .qs-shell #speakers { position: static; padding: 0; gap: 0; border-radius: var(--qs-r); border-color: var(--qs-line); background: var(--qs-panel); color: var(--qs-text); }
 .qs-shell #speakers kbd { display: none; }
 .qs-shell #controls-host { position: static; display: flex; }
-/* the start card stays centred in the room under the bar */
-.qs-shell ~ main #menu { top: calc(50% + var(--qs-under) / 2); max-height: calc(100% - var(--qs-content) - 16px); }

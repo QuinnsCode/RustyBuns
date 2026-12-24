@@ -32,6 +32,7 @@
     "picture": "skate-tech-park",
     "usedBy": [
       "eqosys",
+      "fleet-commander",
       "fm-daw",
       "git-recon",
       "load-in",

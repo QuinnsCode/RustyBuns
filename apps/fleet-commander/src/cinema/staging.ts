@@ -4,6 +4,7 @@
 // turns it into fire, `src/cinema/stage.ts` draws it.
 import type { Role, ShipKind, Side } from "../names.ts";
 import type { Vec } from "./fx.ts";
+import type { Launch, Patrol } from "./launch.ts";
 
 export interface Actor {
   id: string; kind: ShipKind;
@@ -47,6 +48,9 @@ export interface Staging {
   actors: readonly Actor[];
   volleys?: readonly Volley[];
   flights?: readonly Flight[];
+  /** Craft leaving their ships, each side its own way, and craft already out round them (launch.ts). */
+  launches?: readonly Launch[];
+  patrols?: readonly Patrol[];
   blasts?: readonly Blast[];
   /** Wreckage already there: how many pieces, round where, how far out, up to what size. */
   wreck?: readonly { at: Vec; spread: Vec; count: number; size: number; drift?: Vec; side?: Side }[];

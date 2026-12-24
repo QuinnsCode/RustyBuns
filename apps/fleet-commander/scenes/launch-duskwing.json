@@ -1,0 +1,19 @@
+{
+  "id": "launch-duskwing",
+  "about": "How the Duskwing launches: out of the tubes in rings, turned as one, then parted into wings.",
+  "seconds": 15,
+  "order": 70,
+  "cast": { "flagship": "war.launch-duskwing.flagship", "vigil": "war.launch-duskwing.vigil", "resolute": "war.launch-duskwing.resolute", "darts": "war.launch-duskwing.darts" },
+  "assets": { "set.war": "war.origin" },
+  "takes": [
+    { "shot": "dolly", "seconds": 3, "from": { "on": "flagship", "offset": [ 26, -62, 24 ] }, "to": { "on": "flagship", "offset": [ 20, -54, 18 ] }, "look": { "on": "flagship", "offset": [ -7, -26, 0 ] }, "lens": 42 },
+    { "shot": "dolly", "seconds": 3.4, "from": { "on": "flagship", "offset": [ -9, -138, 5 ] }, "to": { "on": "flagship", "offset": [ -9, -152, 6 ] }, "look": { "on": "flagship", "offset": [ -7, -26, 0 ] }, "lens": 46 },
+    { "shot": "dolly", "seconds": 3.6, "from": { "on": "flagship", "offset": [ 190, -120, 200 ] }, "to": { "on": "flagship", "offset": [ 220, -112, 184 ] }, "look": { "on": "flagship", "offset": [ 36, -64, 0 ] }, "lens": 44 },
+    { "shot": "dolly", "seconds": 5, "from": { "on": "vigil", "offset": [ 150, -84, 120 ] }, "to": { "on": "vigil", "offset": [ 176, -80, 104 ] }, "look": { "on": "vigil", "offset": [ 24, -52, 0 ] }, "lens": 50 }
+  ],
+  "events": [
+    { "at": 0.2, "card": { "text": "The Duskwing", "sub": "By the numbers", "kind": "chapter" }, "seconds": 2.2 },
+    { "at": 2.2, "line": { "who": "Launch control", "text": "All tubes. On my count." }, "seconds": 1.6 },
+    { "at": 10.4, "line": { "who": "Launch control", "text": "Tubes clear. Next deck." }, "seconds": 2.4 }
+  ]
+}

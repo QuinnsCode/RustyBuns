@@ -10,6 +10,7 @@
 //   bun scripts/trailers.ts                           every app below (a take is shot only when it isn't cached)
 //   bun scripts/trailers.ts git-recon two-fronts      just these
 //   bun scripts/trailers.ts --retake skate-tech-park  shoot its takes again
+//   bun scripts/trailers.ts park-hide-seek/trailer    just that reel, the app's others left as they are
 //   bun scripts/trailers.ts --takes-only git-recon    shoot, cut nothing (then look: <cache>/<app>/<take>-sheet.jpg)
 //
 // The cuts are written for the takes as they play today: a game that changes its jump links needs its takes looked at
@@ -152,6 +153,17 @@ function look(fx: string[], len: number): string {
   return f.join(",");
 }
 
+/** Shoots an app's own film with its script and brings it down to a reel's size, its score kept. */
+async function shrink(app: string, reel: Reel, film: NonNullable<Reel["film"]>): Promise<{ file: string; secs: number }> {
+  const p = Bun.spawn(["bun", join(root, film.script)], { cwd: root, stdout: "inherit", stderr: "inherit" });
+  if (await p.exited) throw new Error(`${app}/${reel.name}: ${film.script} failed`);
+  mkdirSync(outDir, { recursive: true });
+  const file = `${app}-${reel.name}.mp4`, src = join(root, film.file);
+  ff(["-i", src, "-vf", `scale=${OUT_W}:${OUT_H}:flags=lanczos`, "-c:v", "libx264", "-crf", String(reel.crf ?? 30), "-preset", "slow", "-profile:v", "high", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", join(outDir, file)]);
+  ff(["-ss", String(film.still), "-i", join(outDir, file), "-frames:v", "1", "-q:v", "5", join(outDir, file.replace(/\.mp4$/, ".jpg"))]);
+  return { file, secs: Math.round(secsOf(src) * 10) / 10 };
+}
+
 /** Cuts a reel out of its app's takes. */
 async function cut(tab: Tab, app: string, reel: Reel, takes: string): Promise<{ file: string; secs: number }> {
   const work = join(cache, app, `reel-${reel.name}`);
@@ -204,11 +216,21 @@ const manifestFile = join(root, "apps/eqosys/src/trailers.json");
 if (import.meta.main) {
   const argv = process.argv.slice(2);
   help(import.meta.path);
-  const retake = argv.includes("--retake"), takesOnly = argv.includes("--takes-only"), want = argv.filter((a) => !a.startsWith("-"));
+  const retake = argv.includes("--retake"), takesOnly = argv.includes("--takes-only"), asked = argv.filter((a) => !a.startsWith("-")), want = asked.map((a) => a.split("/")[0]!);
+  /** The one reel asked for of an app ("app/reel"), or undefined for all of them. */
+  const reelOf = (app: string) => asked.find((a) => a.startsWith(`${app}/`))?.split("/")[1];
   const unknown = want.filter((a) => !(a in STAGES));
   if (unknown.length) { console.error(`no trailers for ${unknown.join(", ")}: add it to STAGES in scripts/trailer-plans.ts`); process.exit(2); }
+  const noReel = asked.filter((a) => a.includes("/") && !STAGES[a.split("/")[0]!]!.reels.some((r) => r.name === a.split("/")[1]));
+  if (noReel.length) { console.error(`no reel ${noReel.join(", ")} in scripts/trailer-plans.ts`); process.exit(2); }
   const manifest = (existsSync(manifestFile) ? check(Manifest, JSON.parse(readFileSync(manifestFile, "utf8"))) : null) ?? {};
-  const { cdp, stop } = await launchChrome(["--autoplay-policy=no-user-gesture-required", "--mute-audio"]);
+  // One Chrome at a time: a film's script launches its own, so ours is put away first and opened again when next needed.
+  let chrome: Awaited<ReturnType<typeof launchChrome>> | undefined;
+  const newTab = async (w: number, h: number): Promise<Tab> => {
+    chrome ??= await launchChrome(["--autoplay-policy=no-user-gesture-required", "--mute-audio"]);
+    return { ...(await openTab(chrome.cdp, { w, h })), cdp: chrome.cdp };
+  };
+  const shutChrome = () => { chrome?.stop(); chrome = undefined; };
   const report: string[] = [];
   try {
     for (const [app, plan] of Object.entries(STAGES)) {
@@ -218,28 +240,34 @@ if (import.meta.main) {
       mkdirSync(takes, { recursive: true });
       let server: { url: string; stop: () => void } | undefined;
       try {
-        for (const t of plan.takes) {
+        const only = reelOf(app), reels = plan.reels.filter((r) => !only || r.name === only);
+        for (const t of only && reels.every((r) => r.film) ? [] : plan.takes) {
           const file = join(takes, `${t.name}.mp4`);
           if (existsSync(file) && !retake) continue;
           server ??= await serve(plan.app ?? app, plan.serve as Serve | undefined);
-          const tab = { ...(await openTab(cdp, { w: t.size?.[0] ?? W, h: t.size?.[1] ?? H })), cdp };
+          const tab = await newTab(t.size?.[0] ?? W, t.size?.[1] ?? H);
           try { await shoot(tab, t.url ?? server.url, t, file); } finally { await tab.close(); }
         }
         server?.stop(), server = undefined;
         if (takesOnly) { report.push(`ok   ${app}: takes in ${takes}`); continue; }
-        const tab = { ...(await openTab(cdp, { w: OUT_W, h: OUT_H })), cdp };
+        let tab: Tab | undefined;
         try {
-          manifest[app] = [];
-          for (const r of plan.reels) {
-            const { file, secs } = await cut(tab, app, r, takes);
-            manifest[app].push({ file, title: r.title, secs });
+          const kept = manifest[app] ?? [];
+          if (!only) manifest[app] = [];
+          for (const r of reels) {
+            if (r.film) shutChrome(), tab = undefined;
+            const { file, secs } = r.film ? await shrink(app, r, r.film) : await cut(tab ??= await newTab(OUT_W, OUT_H), app, r, takes);
+            const row = { file, title: r.title, secs };
+            // One reel asked for goes in its place among the app's others, in the plan's order.
+            if (only) manifest[app] = plan.reels.flatMap((p) => (p === r ? [row] : kept.filter((k) => k.file === `${app}-${p.name}.mp4`)));
+            else manifest[app]!.push(row);
             report.push(`ok   ${file} ${secs}s ${(Bun.file(join(outDir, file)).size / 1024).toFixed(0)} KB`);
           }
-        } finally { await tab.close(); }
+        } finally { await tab?.close(); }
       } catch (e) { report.push(`FAIL ${app}: ${String(e instanceof Error ? e.message : e).split("\n")[0]}`); }
       finally { server?.stop(); }
     }
-  } finally { stop(); }
+  } finally { shutChrome(); }
   if (!takesOnly) writeFileSync(manifestFile, JSON.stringify(Object.fromEntries(Object.entries(manifest).sort()), null, 2) + "\n");
   console.log(report.join("\n"));
   if (report.some((r) => r.startsWith("FAIL"))) process.exitCode = 1;
