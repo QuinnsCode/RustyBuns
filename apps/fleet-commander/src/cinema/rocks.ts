@@ -116,7 +116,7 @@ export class Breaking {
     }
     const ball = mergeVertices(new THREE.IcosahedronGeometry(1, 15).deleteAttribute("normal").deleteAttribute("uv"), 1e-5), dirs = ball.getAttribute("position"), v = new THREE.Vector3(), c = new THREE.Color();
     mids.forEach((mid, i) => {
-      const geo = ball.clone(), at = geo.getAttribute("position"), tint = new Float32Array(at.count * 3), others = mids.filter((m) => m !== mid && m.distanceTo(mid) < 1.6).map((m) => { const q = m.clone().sub(mid); return { q, half: q.lengthSq() / 2 }; });
+      const geo = ball.clone(), at = geo.getAttribute("position"), tint = new Float32Array(at.count * 3), others = mids.flatMap((m) => { if (m === mid || m.distanceTo(mid) >= 1.6) return []; const q = m.clone().sub(mid); return [{ q, half: q.lengthSq() / 2 }]; });
       let size = 0;
       for (let n = 0; n < at.count; n++) {
         v.fromBufferAttribute(dirs, n);
