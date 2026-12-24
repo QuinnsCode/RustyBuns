@@ -68,8 +68,8 @@ vec3 burn(float t){ t = clamp(t, 0., 1.); return vec3(1.,.13,.02)*smoothstep(.02
 
 /** What every effect's shader reads: the second, the lens, and the hulls' depth so gas fades into a hull instead of
  *  being cut by it. */
-export type Shared = { uT: { value: number }; uDepth: { value: THREE.Texture | null }; uNear: { value: number }; uFar: { value: number }; uSize: { value: THREE.Vector2 }; uSun: { value: THREE.Vector3 } };
-export const shared = (): Shared => ({ uT: { value: 0 }, uDepth: { value: null }, uNear: { value: 1 }, uFar: { value: 1e5 }, uSize: { value: new THREE.Vector2(1, 1) }, uSun: { value: new THREE.Vector3(0, 1, 0) } });
+export type Shared = { uT: { value: number }; uDepth: { value: THREE.Texture | null }; /** The solid things as drawn, for what bends the light of them. */ uSolid: { value: THREE.Texture | null }; uNear: { value: number }; uFar: { value: number }; uSize: { value: THREE.Vector2 }; uSun: { value: THREE.Vector3 } };
+export const shared = (): Shared => ({ uT: { value: 0 }, uDepth: { value: null }, uSolid: { value: null }, uNear: { value: 1 }, uFar: { value: 1e5 }, uSize: { value: new THREE.Vector2(1, 1) }, uSun: { value: new THREE.Vector3(0, 1, 0) } });
 
 const DEPTH = /* glsl */ `
 uniform sampler2D uDepth; uniform float uNear, uFar; uniform vec2 uSize;

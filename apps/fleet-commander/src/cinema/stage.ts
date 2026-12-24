@@ -10,11 +10,15 @@ import type { SceneShot } from "@rustybuns/util/director";
 import type { Role, ShipKind, Side } from "../names.ts";
 import { craftGeometry } from "../view/craft.ts";
 import { CRAFT_SIZE } from "../view/launch-gear.ts";
-import { bake, TINT } from "./bake.ts";
+import { bake, meets, placeOn, TINT } from "./bake.ts";
 import { Fire, NOISE, type Vec } from "./fx.ts";
 import { craftIn, launched, patrolling, type Flown } from "./launch.ts";
 import { HullModel, beamOf, heightOf, lengthOf, sideOf } from "./hull.ts";
-import { craftOf, diesAt, poseOf, present, type Pose, type Sky, type Staging, type World3 } from "./staging.ts";
+import { Breaking, Field } from "./rocks.ts";
+import { Shield } from "./shield.ts";
+import { Ranks } from "./ranks.ts";
+import { Watcher } from "./watcher.ts";
+import { craftOf, diesAt, poseOf, present, powerOf, type Pose, type Sky, type Staging, type Strike, type World3 } from "./staging.ts";
 
 /** A ship as it is this frame. `broke`: the second it came apart, along `cuts`. */
 export type ShipNow = Pose & { id: string; kind: ShipKind; power: number; drive: number; broke: number; cuts: readonly number[]; apart: number };
@@ -63,6 +67,12 @@ void main(){ vec3 n = normalize(vN), v = normalize(uEye - vP); vec3 q = n * 2.4 
   float rim = pow(1. - max(0., dot(n, v)), 3.2); c += uAir * rim * smoothstep(-.25, .5, day) * 1.3 + vec3(1., .4, .15) * rim * exp(-pow(day * 7., 2.)) * .8;
   gl_FragColor = vec4(c, 1.); }`;
 
+/** An ice ring from inside it: bands by how far out, nothing close by, where the ice itself is drawn. */
+const RING = /* glsl */ `varying vec3 vP; varying float vR; uniform vec3 uTint, uEye; uniform vec2 uEnds;
+${NOISE}
+void main(){ float k = (vR - uEnds.x) / (uEnds.y - uEnds.x), band = fbm(vec3(k * 60., 1., 2.)) * .7 + fbm(vec3(k * 420., 5., 2.)) * .5, near = length(vP - uEye);
+  float a = smoothstep(0., .02, k) * smoothstep(1., .97, k) * smoothstep(.3, .75, band) * smoothstep(900., 5200., near) * .85, dust = .6 + .5 * fbm(vP * .002); gl_FragColor = vec4(uTint * (.35 + band * .75) * dust, a); }`;
+
 export class WarStage {
   readonly fire = new Fire();
   private scene = new THREE.Scene();
@@ -91,6 +101,16 @@ export class WarStage {
   private hulls = new Map<string, HullModel>();
   private crafts = new Map<string, THREE.InstancedMesh>();
   private pods: THREE.Group[] = [];
+  private field: Field | null = null;
+  private breaking: Breaking[] = [];
+  private ranks: Ranks[] = [];
+  private dots: THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial>;
+  private ring: THREE.Mesh<THREE.RingGeometry, THREE.ShaderMaterial> | null = null;
+  private watcher: Watcher | null = null;
+  private shields = new Map<string, Shield>();
+  /** This frame's beams, laid with its other lines of light. */
+  private beams: { at: Vec; back: Vec; k: number }[] = [];
+  private struck: ReadonlyMap<string, readonly Strike[]> = new Map();
   private staged: { id: string; s: Staging } | null = null;
   private dummy = new THREE.Object3D();
   private frame = new THREE.Matrix4();
@@ -118,7 +138,7 @@ export class WarStage {
     }
     const stars = new THREE.BufferGeometry();
     stars.setAttribute("position", new THREE.BufferAttribute(at, 3)); stars.setAttribute("color", new THREE.BufferAttribute(tint, 3));
-    const dots = new THREE.Points(stars, new THREE.PointsMaterial({ size: 1.7, sizeAttenuation: false, vertexColors: true, depthWrite: false }));
+    const dots = this.dots = new THREE.Points(stars, new THREE.PointsMaterial({ size: 1.7, sizeAttenuation: false, vertexColors: true, depthWrite: false }));
     dots.frustumCulled = false; dots.renderOrder = -2;
     this.disc = new THREE.Mesh(new THREE.CircleGeometry(1, 48), new THREE.MeshBasicMaterial({ depthWrite: false }));
     this.disc.renderOrder = -1;
@@ -143,7 +163,15 @@ export class WarStage {
   /** Every ship gone, and every spark: before another film or another battle. */
   clear() {
     for (const h of this.hulls.values()) this.scene.remove(h.root);
-    this.hulls.clear(); this.scene.remove(...this.pods); this.fire.clear(); this.staged = null;
+    this.hulls.clear(); this.scene.remove(...this.pods);
+    if (this.field) { this.scene.remove(this.field.group); this.field.dispose(); this.field = null; }
+    for (const b of this.breaking) { this.scene.remove(b.group); b.dispose(); }
+    this.breaking = [];
+    for (const r of this.ranks) { this.scene.remove(r.group); r.dispose(); }
+    this.ranks = [];
+    for (const w of this.shields.values()) { this.fire.scene.remove(w.mesh); w.mesh.material.dispose(); }
+    this.shields.clear();
+    if (this.watcher) this.watcher.root.visible = false; this.fire.clear(); this.staged = null;
   }
 
   /** Draws one small hidden frame of everything, so the first real one finds its shaders built. */
@@ -163,10 +191,13 @@ export class WarStage {
   async load(id: string, s: Staging) {
     if (this.staged?.id === id) return;
     this.clear();
-    await Promise.all(s.actors.map((a) => this.hull(a.id, a.kind).load()));
+    this.ranks = (s.ranks ?? []).map((r) => new Ranks(r));
+    for (const r of this.ranks) this.scene.add(r.group);
+    await Promise.all([...s.actors.map((a) => this.hull(a.id, a.kind).load()), ...this.ranks.map((r) => r.load())]);
     for (const a of s.actors) this.hulls.get(a.id)?.cut(a.breaks?.cuts ?? []);
     const kinds = new Map(s.actors.map((a) => [a.id, a.kind]));
-    bake(this.fire, s, this.hulls, (who) => this.half(kinds.get(who) ?? "destroyer"));
+    this.struck = bake(this.fire, s, this.hulls, (who) => this.half(kinds.get(who) ?? "destroyer"));
+    this.strew(s.rocks ?? [], s.ice);
     this.staged = { id, s };
   }
 
@@ -174,7 +205,7 @@ export class WarStage {
   play(t: number, shot: SceneShot | null, w: number, h: number) {
     const s = this.staged?.s;
     if (!s) return;
-    const ships = s.actors.flatMap((a): ShipNow[] => (present(a, t) ? [{ id: a.id, kind: a.kind, ...poseOf(a, t), power: a.dark !== undefined && t > a.dark ? Math.max(0, 0.5 - (t - a.dark) * 0.4) : 1, drive: a.dark !== undefined && t > a.dark ? 0 : a.drive ?? 0.7, broke: a.breaks?.at ?? Infinity, cuts: a.breaks?.cuts ?? [], apart: a.breaks?.apart ?? 1 }] : []));
+    const ships = s.actors.flatMap((a): ShipNow[] => (present(a, t) ? [{ id: a.id, kind: a.kind, ...poseOf(a, t), power: powerOf(a, t).lights, drive: powerOf(a, t).drives, broke: a.breaks?.at ?? Infinity, cuts: a.breaks?.cuts ?? [], apart: a.breaks?.apart ?? 1 }] : []));
     const crafts = (s.flights ?? []).flatMap((f) => Array.from({ length: f.count }, (_, i): CraftNow | null => {
       if (t >= diesAt(f, i) || t < (f.path[0]?.[0] ?? 0)) return null;
       const [x, y, z] = craftOf(f, i, t), [ax, ay, az] = craftOf(f, i, t - 0.05), [bx, , bz] = craftOf(f, i, t + 0.2);
@@ -185,6 +216,15 @@ export class WarStage {
     for (const p of s.patrols ?? []) { const a = ship(p.from); if (a) for (let i = 0; i < p.count; i++) put(sideOf(a.kind), p.role, patrolling(p, a, i, t)); }
     for (const l of s.launches ?? []) { const a = ship(l.from); if (a) for (let i = 0, n = craftIn(l, a.kind); i < n; i++) { const f = launched(l, a, i, t); if (f) put(sideOf(a.kind), l.role, f); } }
     s.pods?.forEach((p, i) => { const g = (this.pods[i] ??= this.can()); g.visible = t >= p.from && t < (p.gone ?? Infinity); g.position.set(p.at[0] + p.vel[0] * t, p.at[1] + p.vel[1] * t, p.at[2] + p.vel[2] * t); g.rotation.set(Math.sin(t * 0.16) * 0.3, -0.5 + t * 0.012, 0.35); this.scene.add(g); });
+    for (const b of this.breaking) b.at(t);
+    for (const v of s.volleys ?? []) {
+      const a = "on" in v.to ? s.actors.find((x) => "on" in v.to && x.id === v.to.on) : undefined, g = "on" in v.from ? s.actors.find((x) => "on" in v.from && x.id === v.from.on) : undefined;
+      if (v.gun !== "phase" || t < v.start || t > v.end + 0.35 || !a || !g || !("on" in v.to) || !("on" in v.from)) continue;
+      const w = v.to.where ?? [0, 0, 0], o = v.from.where ?? [0, 0, 0], k = Math.min(1, (t - v.start) / 0.3) * Math.min(1, (v.end + 0.35 - t) / 0.35) * (0.88 + 0.12 * Math.sin(t * 37)), h = this.half(a.kind), hg = this.half(g.kind), size = (x: Vec) => ({ len: 0, unit: 1, half: x });
+      const mid = placeOn(g, size(hg), o, t), at = (t < (a.shield?.until ?? -Infinity) ? meets(a, h, mid, w, t)?.at : undefined) ?? placeOn(a, size(h), w, t);
+      // Three of them, a little apart, that meet on the mark.
+      for (const [y, z] of [[0, -0.16], [0.1, 0], [0, 0.16]] as const) { const from = placeOn(g, size(hg), [o[0], o[1] + y, o[2] + z], t); this.beams.push({ at, back: [from[0] - at[0], from[1] - at[1], from[2] - at[2]], k }); }
+    }
     this.draw(t, shot, { sky: s.sky, world: s.world, grade: s.grade, hand: s.hand ?? 0.4 }, ships, crafts, w, h);
   }
 
@@ -192,8 +232,11 @@ export class WarStage {
     this.fit(w, h);
     this.dress(air, t);
     this.fire.frame();
-    const on = new Set(ships.map((s) => s.id));
-    for (const [id, model] of this.hulls) model.root.visible = on.has(id);
+    for (const b of this.beams) { this.fire.trail(b.at, b.back, 9, 0x3f7cff, 0.5 * b.k); this.fire.trail(b.at, b.back, 1.5, 0xa8d0ff, 7 * b.k); }
+    this.beams = [];
+    for (const r of this.ranks) r.at(t, this.fire);
+    const there = new Set(ships.map((s) => s.id));
+    for (const [id, model] of this.hulls) model.root.visible = there.has(id);
     for (const s of ships) {
       const m = this.hull(s.id, s.kind);
       m.root.visible = true;
@@ -202,8 +245,19 @@ export class WarStage {
       m.at(t, s.power, s.broke, s.apart);
       if (s.drive > 0.02 && t < s.broke) this.plumes(m, s, t);
     }
+    for (const a of this.staged?.s.actors ?? []) {
+      const h = this.hulls.get(a.id);
+      if (!a.shield || !h) continue;
+      let w = this.shields.get(a.id);
+      if (!w) { w = new Shield(this.fire.shared, this.half(a.kind)); this.shields.set(a.id, w); this.fire.scene.add(w.mesh); }
+      w.at(h.root, this.struck.get(a.id) ?? [], t, Math.min(1, Math.max(0, 1 - (a.shield.until - t) / (a.shield.failing ?? 5))), t - a.shield.until, a.shield.tuned?.findLast((k) => k.at <= t));
+    }
     this.fly(crafts, t);
     this.aim(shot, air.hand, t, w / Math.max(1, h));
+    const on = this.staged?.s.bridge?.find((b) => t >= b.from && t < b.to);
+    if (on && !this.watcher) { this.watcher = new Watcher(); this.scene.add(this.watcher.root); }
+    this.watcher?.at(this.camera, on, t);
+    this.field?.look(this.camera);
     this.shadeRound(shot, ships);
     this.render(t);
   }
@@ -220,6 +274,12 @@ export class WarStage {
     });
   }
 
+  /** The asteroids, a few shapes many times over. */
+  private strew(rocks: NonNullable<Staging["rocks"]>, ice = false) {
+    if (!rocks.length) return;
+    this.field = new Field(rocks.filter((r) => r.gone === undefined), ice); this.scene.add(this.field.group);
+    for (const rock of rocks) if (rock.gone !== undefined) { const b = new Breaking(rock, ice); this.breaking.push(b); this.scene.add(b.group); }
+  }
   /** A lifepod: a stubby can with a heat shield, two rings and one lit port. */
   private can() {
     const g = new THREE.Group(), skin = new THREE.MeshStandardMaterial({ color: 0x9aa4ad, roughness: 0.55, metalness: 0.5 }), dark = new THREE.MeshStandardMaterial({ color: 0x24282d, roughness: 0.8 }), red = new THREE.MeshStandardMaterial({ color: 0xa8481c, roughness: 0.6 });
@@ -287,10 +347,11 @@ export class WarStage {
 
   /** The sky, the sun and the world below, baked again only when they change. */
   private dress(air: Air, t: number) {
-    const { sky, world, grade } = air, key = JSON.stringify([sky, world?.at, world?.r, world?.seed]), g = this.grade.uniforms;
+    const { sky, world, grade } = air, key = JSON.stringify([sky, world]), g = this.grade.uniforms;
     g["uExpose"]!.value = grade?.exposure ?? 1; g["uGrain"]!.value = grade?.grain ?? 0.055; g["uBleach"]!.value = grade?.bleach ?? 0.12;
     g["uDark"]!.value.set(grade?.dark ?? "#2a4a6a"); g["uLight"]!.value.set(grade?.light ?? "#fff4e4"); g["uT"]!.value = t % 100;
     this.planet.material.uniforms["uT"]!.value = t;
+    if (world) { const m = world.drift ?? [0, 0, 0]; this.planet.position.set(world.at[0] + m[0] * t, world.at[1] + m[1] * t, world.at[2] + m[2] * t); this.ring?.position.copy(this.planet.position); }
     if (key === this.skyKey) return;
     this.skyKey = key;
     const sun = new THREE.Vector3(...sky.sun).normalize(), u = this.sky.uniforms, tint = new THREE.Color(sky.sunTint);
@@ -306,6 +367,13 @@ export class WarStage {
     this.env = this.pmrem.fromCubemap(this.cube.texture);
     this.scene.environment = this.env.texture; this.scene.environmentIntensity = 1.6;
     this.planet.visible = !!world;
+    this.dots.material.color.setScalar(sky.stars ?? 1);
+    if (this.ring) { this.scene.remove(this.ring); this.ring.geometry.dispose(); this.ring.material.dispose(); this.ring = null; }
+    if (world?.ring) {
+      const { inner, outer, tint } = world.ring;
+      this.ring = new THREE.Mesh(new THREE.RingGeometry(inner, outer, 256, 1), new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false, uniforms: { uTint: { value: new THREE.Color(tint) }, uEnds: { value: new THREE.Vector2(inner, outer) }, uEye: this.planet.material.uniforms["uEye"]! }, vertexShader: "varying vec3 vP; varying float vR; void main(){ vR = length(position.xy); vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }", fragmentShader: RING }));
+      this.ring.rotation.x = -Math.PI / 2; this.ring.position.set(...world.at); this.ring.frustumCulled = false; this.scene.add(this.ring);
+    }
     if (world) {
       const p = this.planet.material.uniforms;
       this.planet.position.set(...world.at); this.planet.scale.setScalar(world.r);
@@ -327,7 +395,7 @@ export class WarStage {
     const r = this.renderer, was = { tone: r.toneMapping, clear: r.autoClear, shadow: r.shadowMap.enabled, colour: r.getClearColor(new THREE.Color()), alpha: r.getClearAlpha() };
     r.toneMapping = THREE.NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.autoClear = true;
     r.setRenderTarget(this.solid); r.setClearColor(0x000000, 1); r.render(this.scene, this.camera);
-    this.fire.shared.uDepth.value = this.solid.depthTexture;
+    this.fire.shared.uDepth.value = this.solid.depthTexture; this.fire.shared.uSolid.value = this.solid.texture;
     r.setRenderTarget(this.over); r.setClearColor(0x000000, 0); r.clear(); r.render(this.fire.scene, this.camera);
     this.quad.material = this.mixer; r.setRenderTarget(this.mixed); r.render(this.quad, this.flat);
     this.bloom.render(r, this.over, this.mixed, 0, false);

@@ -1168,6 +1168,16 @@ Two lab pieces came with it: `@rustybuns/util/lab/timeline` (lanes of regions ov
 
 </details>
 
+### Every level of Fleet Commander has its film
+
+In the chase, each system opens on a short film. You follow the Commander from over his right shoulder, and you never see his face. He starts behind the Admiral and ends with a fleet of hundreds. Lose your flagship and the last film is your own ship, blown apart from the bow back to the glass where he stands.
+
+<details><summary>More</summary>
+
+Watch them in a row at `/?film=the-war`. Any key skips. The lines are in `apps/fleet-commander/scenes/`, and [the README](apps/fleet-commander/README.md) says when each film plays.
+
+</details>
+
 ### Fleet Commander has sound, and every sound is code
 
 Battles and films in Fleet Commander are heard now. Your guns are tight and electric, and theirs are slow and rough. A shield hit rings and a hull hit thuds. Give an order and you hear the key click, then the wings answer when the radio reaches them.

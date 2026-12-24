@@ -60,7 +60,7 @@ test("a quick battle runs on the bridge's orders: battle stations once the launc
   const skip = async (name: string) => {
     await waitFor(tab, name, `window.__scenes.state().scene === "${name}"`);
     await tab.eval(`(document.getElementById("story").click(), 0)`);
-    await waitFor(tab, `${name} skipped`, "!window.__scenes.state().scene", 3000);
+    await waitFor(tab, `${name} skipped`, `window.__scenes.state().scene !== "${name}"`, 3000);
   };
 
   // The first quick battle opens on the carrier's launch; the next one, with that seen, at battle stations.
@@ -93,7 +93,7 @@ test("the story by system: at Corvanth the flag captain's first question comes t
   const skip = async (name: string) => {
     await waitFor(tab, name, `window.__scenes.state().scene === "${name}"`);
     await esc();
-    await waitFor(tab, `${name} skipped`, "!window.__scenes.state().scene", 3000);
+    await waitFor(tab, `${name} skipped`, `window.__scenes.state().scene !== "${name}"`, 3000);
   };
   /** Retreat from the battle at once: Esc to the menu of the battle, Esc again to the debrief. */
   const retreat = async () => { await huddleOff(tab); await esc(); await esc(); };
@@ -103,21 +103,49 @@ test("the story by system: at Corvanth the flag captain's first question comes t
   await skip("bridge-establish");
   await tab.eval("(fleetCommander.engage(), 0)");
   await skip("drill-lesson");
+  await skip("alkatra");
   await retreat();
   await skip("debrief-lost");
   await tab.eval("(fleetCommander.jump(), fleetCommander.engage(), 0)");
-  await skip("orders-open");
+  await skip("byrne");
   await retreat();
   await tab.eval("(fleetCommander.jump(), 0)");
   await skip("director-audience");
   await tab.eval("(fleetCommander.engage(), 0)");
   await skip("leapfrog");
+  await skip("corvanth");
 
   const t = await tab.eval<number>("fleetCommander.run(30).t");
   expect(t).toBeGreaterThanOrEqual(10);
   expect(t).toBeLessThan(11);
   await waitFor(tab, "the flag captain's question", `window.__scenes.state().scene === "corvanth-question"`);
   expect((await tab.eval<{ played: string[] }>("fleetCommander.scenes()")).played).not.toContain("byrne-book");
+  expect(tab.noise.filter((n) => !n.startsWith("HTTP "))).toEqual([]);
+  await tab.close();
+});
+
+test("a chase plays its first system's film, and the battle that loses your flagship ends it on our death", async () => {
+  const tab = await openTab(chrome.cdp, { w: 1000, h: 700 });
+  await load(chrome.cdp, tab, `${vite.url}?scenes=on`, 0);
+  await waitFor(tab, "the game", "!!window.fleetCommander?.state().battle", 60_000);
+
+  // Seed 9, fought with no orders given: the flagship falls at the first system's anchorage. Every scene on the way is skipped.
+  await tab.eval("(fleetCommander.campaign(9), 0)");
+  // One step a look: skip the scene that is up (a click while one loads would skip it unseen), fight on, or engage.
+  await tab.eval(`(window.__seen = [], window.__step = async () => {
+    const s = fleetCommander.state(), up = s.story.playing;
+    if (up && up !== "loading" && up !== window.__seen.at(-1)) window.__seen.push(up);
+    if (up === "our-end") return true;
+    if (up && up !== "loading") document.getElementById("story").click();
+    else if (!up && !s.chase.outcome) { if (s.screen === "battle") fleetCommander.run(30); else fleetCommander.engage(); }
+    await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+    return false;
+  }, 0)`);
+  await waitFor(tab, "our death", "window.__step()", 60_000);
+  const seen = await tab.eval<string[]>("window.__seen");
+  expect(seen).toContain("alkatra");
+  expect(seen.at(-1)).toBe("our-end");
+  expect(await tab.eval<string | null>("fleetCommander.state().chase.outcome")).toBe("lost");
   expect(tab.noise.filter((n) => !n.startsWith("HTTP "))).toEqual([]);
   await tab.close();
 });

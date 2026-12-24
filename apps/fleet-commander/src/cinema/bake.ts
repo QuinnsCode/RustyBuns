@@ -4,7 +4,9 @@ import * as THREE from "three";
 import type { Side } from "../names.ts";
 import type { Fire, Vec } from "./fx.ts";
 import type { HullModel } from "./hull.ts";
-import { chance, craftOf, diesAt, poseOf, type Actor, type Blast, type Mark, type Staging, type Volley } from "./staging.ts";
+import { jumpsAt, rankAt } from "./ranks.ts";
+import { standsOff } from "./shield.ts";
+import { chance, craftOf, diesAt, poseOf, velOf as goes, type Actor, type Blast, type Mark, type Staging, type Strike, type Volley } from "./staging.ts";
 
 /** Fire by side: the navy's white-blue, the Liberation's orange. */
 export const TINT: Record<Side, { bolt: number; pdc: number; plume: number; plate: number }> = {
@@ -105,17 +107,25 @@ export function jump(f: Fire, d: Dice, at: Vec, nose: Vec, t: number, long: numb
   f.lamp({ at, born: t, life: 0.8, peak: 4, reach: long, tint: 0xbcd8ff });
 }
 
-const RATE = { bolt: 620, pdc: 520, flak: 620, torp: 150, lance: 2400 } as const;
+const RATE = { bolt: 620, pdc: 520, flak: 620, torp: 150, lance: 2400, heat: 620, phase: 1e6 } as const;
 /** One round on its way: where from, at what, when. Answers the second it gets there. */
-export function round(f: Fire, d: Dice, gun: Volley["gun"], side: Side, from: Vec, to: Vec, t: number, vel: Vec = [0, 0, 0]): number {
+export function round(f: Fire, d: Dice, gun: Volley["gun"], side: Side, from: Vec, to: Vec, t: number, vel: Vec = [0, 0, 0], big = 1): number {
   const dir: Vec = [to[0] - from[0], to[1] - from[1], to[2] - from[2]], far = len(dir) || 1, n: Vec = [dir[0] / far, dir[1] / far, dir[2] / far], v = RATE[gun], life = far / v, c = TINT[side];
   if (gun === "bolt") {
-    f.streak({ at: from, vel: add([0, 0, 0], n, v), born: t, life, len: 20, width: 0.8, tint: c.bolt, glow: 13 });
-    f.puff({ at: add(from, n, 2), vel, born: t, life: 0.14, from: 3, to: 7, kind: "flash", heat: 0.8, tint: c.bolt, seed: d.next() });
+    f.streak({ at: from, vel: add([0, 0, 0], n, v), born: t, life, len: 20 * big, width: 0.8 * big, tint: c.bolt, glow: 13 });
+    if (big > 1.5) { f.lamp({ at: add(from, n, 8), vel, born: t, life: 0.4, peak: 1.6, reach: 34, tint: c.bolt }); for (let i = 0; i < 4; i++) f.puff({ at: add(from, n, 3 + i * 3), vel: add(vel, n, 9 - i * 2), born: t + 0.02, life: d.span(0.7, 1.5), from: 2, to: d.span(6, 11), kind: "vent", heat: 0.5, seed: d.next() }); }
+    f.puff({ at: add(from, n, 2), vel, born: t, life: 0.14 * Math.sqrt(big), from: 3 * big, to: 7 * big, kind: "flash", heat: 0.8, tint: c.bolt, seed: d.next() });
   } else if (gun === "lance") {
     f.streak({ at: from, vel: add([0, 0, 0], n, v), born: t, life, len: 150, width: 1.9, tint: c.bolt, glow: 26 });
     f.puff({ at: add(from, n, 4), vel, born: t, life: 0.4, from: 12, to: 34, kind: "flash", heat: 1.6, tint: c.bolt, seed: d.next() });
     f.lamp({ at: add(from, n, 14), born: t, life: 0.4, peak: 4, reach: 60, tint: c.bolt });
+  } else if (gun === "heat") {
+    // A slug as hot as it can be thrown: slow, heavy, orange, with the gun's own gas rolling off after it.
+    f.streak({ at: from, vel: add([0, 0, 0], n, v), born: t, life, len: 46, width: 2.2 * big, tint: 0xff8a3c, glow: 16 });
+    f.streak({ at: from, vel: add([0, 0, 0], n, v), born: t, life, len: 9, width: 3.4 * big, tint: 0xffd9a8, glow: 22 });
+    f.puff({ at: add(from, n, 8), vel, born: t, life: 0.3, from: 10 * big, to: 26 * big, kind: "flash", heat: 0.9, tint: 0xffb070, seed: d.next() });
+    for (let i = 0; i < 7; i++) f.puff({ at: add(from, n, 6 + i * 7), vel: add(vel, n, 34 - i * 4), born: t + 0.03, life: d.span(1.6, 3.4), from: 5, to: d.span(16, 30), kind: "vent", heat: 0.6, tint: 0xd8c8b8, seed: d.next() });
+    f.lamp({ at: add(from, n, 16), vel, born: t, life: 0.7, peak: 2.6, reach: 70, tint: 0xffa050 });
   } else if (gun === "torp") {
     f.streak({ at: from, vel: add([0, 0, 0], n, v), born: t, life, len: 34, width: 0.75, tint: c.plume, glow: 9 });
     f.puff({ at: from, vel: add([0, 0, 0], n, v), born: t, life, from: 5, to: 5, kind: "flash", heat: 0.9, tint: c.plume, seed: d.next() });
@@ -131,16 +141,28 @@ export function placeOn(a: Actor, h: { len: number; unit: number; half: Vec }, w
   return [p.x + v.x, p.y + v.y, p.z + v.z];
 }
 
+/** Where something from `from` aimed at a place on a shielded ship meets the shield: the point, and its direction from the middle. */
+export function meets(a: Actor, half: Vec, from: Vec, where: Vec, t: number): { at: Vec; way: Vec } | null {
+  const p = poseOf(a, t), r = standsOff(half), q = new THREE.Quaternion().setFromEuler(new THREE.Euler(p.roll, p.yaw, p.pitch, "YZX")), eye = new THREE.Vector3(from[0] - p.x, from[1] - p.y, from[2] - p.z).applyQuaternion(q.clone().invert());
+  const e = new THREE.Vector3(eye.x / r[0], eye.y / r[1], eye.z / r[2]), g = new THREE.Vector3((where[0] * half[0]) / r[0], (where[1] * half[1]) / r[1], (where[2] * half[2]) / r[2]).sub(e), b = e.dot(g), aa = g.lengthSq(), k = b * b - aa * (e.lengthSq() - 1);
+  if (k < 0) return null;
+  e.addScaledVector(g, (-b - Math.sqrt(k)) / aa);
+  const way: Vec = [e.x, e.y, e.z], w = new THREE.Vector3(e.x * r[0], e.y * r[1], e.z * r[2]).applyQuaternion(q);
+  return { at: [p.x + w.x, p.y + w.y, p.z + w.z], way };
+}
+
 /** Every round, hit and death of a staging, laid down once. */
-export function bake(f: Fire, s: Staging, hulls: ReadonlyMap<string, HullModel>, half: (id: string) => Vec) {
+export function bake(f: Fire, s: Staging, hulls: ReadonlyMap<string, HullModel>, half: (id: string) => Vec): ReadonlyMap<string, readonly Strike[]> {
   f.clear();
+  const struck = new Map(s.actors.filter((a) => a.shield).map((a): [string, Strike[]] => [a.id, []]));
+  const shielded = (m: Mark, t: number) => "on" in m && t < (by.get(m.on)?.shield?.until ?? -Infinity);
   const by = new Map(s.actors.map((a) => [a.id, a]));
   const at = (m: Mark, t: number): Vec => {
     if (!("on" in m)) return m;
     const a = by.get(m.on), h = hulls.get(m.on);
     return a && h ? placeOn(a, { len: h.len, unit: h.unit, half: half(m.on) }, m.where ?? [0, 0, 0], t) : [0, 0, 0];
   };
-  const velOf = (m: Mark): Vec => ("on" in m ? by.get(m.on)?.vel ?? [0, 0, 0] : [0, 0, 0]);
+  const velOf = (m: Mark, t: number): Vec => { const a = "on" in m ? by.get(m.on) : undefined; return a ? goes(a, t) : [0, 0, 0]; };
   s.wreck?.forEach((w, i) => {
     const d = dice(900 + i);
     for (let n = 0; n < w.count; n++) { const k = w.size * d.next() ** 3 + w.size * 0.04, y = d.way(), r = d.next() ** 0.6; f.shard({ at: [w.at[0] + y[0] * r * w.spread[0], w.at[1] + y[1] * r * w.spread[1], w.at[2] + y[2] * r * w.spread[2]], vel: add(w.drift ?? [0, 0, 0], d.way(), 0.6), born: -500, life: 1e5, size: [k * d.span(0.6, 1.8), k * d.span(0.06, 0.3), k * d.span(0.4, 1)], spin: d.span(-0.5, 0.5), heat: 0, seed: d.next(), tint: TINT[w.side ?? "rim"].plate }); }
@@ -148,18 +170,31 @@ export function bake(f: Fire, s: Staging, hulls: ReadonlyMap<string, HullModel>,
   s.actors.forEach((a, i) => {
     const h = hulls.get(a.id);
     if (!h) return;
-    const d = dice(300 + i), vel = a.vel ?? [0, 0, 0], long = h.len * h.unit, on = (where: Vec, t: number) => at({ on: a.id, where }, t);
+    const d = dice(300 + i), vel = goes(a, a.breaks ? a.breaks.at + 1 : 0), long = h.len * h.unit, on = (where: Vec, t: number) => at({ on: a.id, where }, t);
     h.heal();
     for (const w of a.wounds ?? []) {
       h.wound(w.where, w.size / h.unit, w.at);
-      if (!w.quiet) hit(f, d, on(w.where, w.at), vel, w.at, w.size * 0.6, TINT[h.side].plate, [0, w.where[1] < 0 ? -0.6 : 0.8, Math.sign(w.where[2])]);
+      if (!w.quiet) hit(f, d, on(w.where, w.at), goes(a, w.at), w.at, w.size * 0.6, TINT[h.side].plate, [0, w.where[1] < 0 ? -0.6 : 0.8, Math.sign(w.where[2])]);
       // A wound that has been there a while still leaks a little fire.
-      for (let n = 0; n < 16; n++) { const t = Math.max(0, w.at) + n * 0.9 + d.span(0, 0.8); f.puff({ at: on(w.where, t), vel: add(vel, d.way(), 1.5), born: t, life: d.span(0.8, 1.8), from: w.size * 0.12, to: w.size * d.span(0.3, 0.55), kind: n % 3 ? "fire" : "vent", heat: d.span(0.45, 0.8), seed: d.next() }); }
+      for (let n = 0; n < 16; n++) { const t = Math.max(0, w.at) + n * 0.9 + d.span(0, 0.8); f.puff({ at: on(w.where, t), vel: add(goes(a, t), d.way(), 1.5), born: t, life: d.span(0.8, 1.8), from: w.size * 0.12, to: w.size * d.span(0.3, 0.55), kind: n % 3 ? "fire" : "vent", heat: d.span(0.45, 0.8), seed: d.next() }); }
     }
     if (a.breaks) death(f, d, on, vel, a.breaks.at, long, a.breaks.cuts, TINT[h.side].plate, a.breaks.lead, a.breaks.how);
-    for (const t of [a.comes, a.leaves]) if (t !== undefined) { const yaw = a.turn?.[0] ?? 0; jump(f, d, add(a.at, vel, t), [Math.cos(yaw), 0, -Math.sin(yaw)], t, long); }
+    for (const t of [a.comes, a.leaves]) if (t !== undefined) { const yaw = a.turn?.[0] ?? 0; jump(f, d, add(a.at, a.vel ?? [0, 0, 0], t), [Math.cos(yaw), 0, -Math.sin(yaw)], t, long); }
   });
   s.volleys?.forEach((v, i) => {
+    if (v.gun === "phase") {
+      const d = dice(50 + i), a = "on" in v.to ? by.get(v.to.on) : undefined, up = a?.shield?.until ?? -Infinity, w = "on" in v.to ? v.to.where ?? [0, 0, 0] : [0, 0, 0] as const;
+      if (!a) return;
+      const m = v.start < up ? meets(a, half(a.id), at(v.from, v.start), w, v.start) : null, till = Math.min(v.end, up);
+      if (m) struck.get(a.id)?.push({ at: v.start, where: m.way, size: 1.25 * (v.size ?? 1), hold: till - v.start });
+      for (let t = v.start; t < v.end; t += 0.14) {
+        const on = t < up ? meets(a, half(a.id), at(v.from, t), w, t)?.at : undefined, p = on ?? at(v.to, t), vel = goes(a, t);
+        f.lamp({ at: p, vel, born: t, life: 0.4, peak: on ? 0.7 : 1.7, reach: 40, tint: 0x9cc8ff });
+        if (!on) { f.puff({ at: p, vel, born: t, life: 0.3, from: 3, to: 8, kind: "flash", heat: 0.7, tint: 0xd8ecff, seed: d.next() }); sparks(f, d, p, vel, t, 9, 34, 5, [0, 0.7, 0]); f.puff({ at: p, vel: add(vel, d.way(), 3), born: t, life: d.span(1.5, 3.5), from: 2, to: d.span(8, 17), kind: "vent", heat: 0.6, seed: d.next() }); }
+      }
+      if (v.end > up) hulls.get(a.id)?.wound([...w], 13 / (hulls.get(a.id)?.unit ?? 1), Math.max(up, v.start));
+      return;
+    }
     const d = dice(50 + i), sp: Vec = typeof v.spread === "number" ? [v.spread, v.spread * 0.5, v.spread] : v.spread ?? [6, 4, 6];
     for (let t = v.start; t < v.end; t += v.every * d.span(0.6, 1.4)) {
       const from = at(v.from, t);
@@ -167,15 +202,42 @@ export function bake(f: Fire, s: Staging, hulls: ReadonlyMap<string, HullModel>,
       // Aim where it will be; point defence walks its stream.
       const lead = t + len(add(at(v.to, t), from, -1)) / RATE[v.gun], sway = v.gun === "pdc" ? Math.sin(t * 1.7 + i) : 0;
       const aim = at(v.to, lead), to: Vec = [aim[0] + (d.span(-1, 1) * 0.35 + sway) * sp[0], aim[1] + d.span(-1, 1) * sp[1], aim[2] + (d.span(-1, 1) * 0.35 - sway) * sp[2]];
-      const end = v.miss || v.gun === "pdc" ? add(from, add(to, from, -1), 2.4) : to, then = round(f, d, v.gun, v.side, from, end, t, velOf(v.from));
+      const end = v.miss || v.gun === "pdc" ? add(from, add(to, from, -1), 2.4) : to, big = v.size ?? 1, then = round(f, d, v.gun, v.side, from, end, t, velOf(v.from, t), big);
       if (v.miss || v.gun === "pdc") continue;
+      if (shielded(v.to, then) && "on" in v.to) {
+        // The shield has it: it sinks in, and nothing gets through.
+        const w = v.to.where ?? [0, 0, 0], a = by.get(v.to.on)!, m = meets(a, half(v.to.on), from, [w[0] + d.span(-0.3, 0.3), w[1], w[2] + d.span(-0.3, 0.3)], then);
+        if (m) { struck.get(v.to.on)?.push({ at: then, where: m.way, size: 0.3 + big * 0.2, hold: 0.3 }); f.lamp({ at: m.at, vel: goes(a, then), born: then, life: 0.9, peak: 0.5 * big, reach: 34, tint: 0x9cc8ff }); }
+        continue;
+      }
+      if (v.gun === "heat" && !("on" in v.to)) {
+        // Into rock: a white pool, and the rock it has melted thrown back the way it came, in a cone.
+        const up = add([0, 0, 0], add(from, to, -1), 1 / (len(add(from, to, -1)) || 1));
+        f.puff({ at: add(to, up, 3), born: then, life: 0.35, from: 14 * big, to: 34 * big, kind: "flash", heat: 0.9, tint: 0xffc890, seed: d.next() });
+        f.lamp({ at: add(to, up, 16), born: then, life: 2.6, peak: 3, reach: 80, tint: 0xff9a50 });
+        for (let i = 0; i < 90; i++) { const w = add(d.way(), up, 1.5), k = 70 * d.span(0.1, 1) ** 2; f.streak({ at: to, vel: add([0, 0, 0], w, k), born: then + d.span(0, 0.15), life: d.span(2, 6), len: d.span(1.5, 5), width: d.span(0.2, 0.7), tint: 0xff8030, glow: d.span(3, 9) }); }
+        for (let i = 0; i < 12; i++) f.puff({ at: add(to, d.way(), 6), vel: add([0, 0, 0], add(d.way(), up, 1.6), d.span(5, 15)), born: then + d.span(0, 0.3), life: d.span(5, 11), from: 6, to: d.span(36, 70), kind: "vent", heat: 0.32, tint: 0xc8b49c, seed: d.next() });
+        continue;
+      }
       const back = add(from, to, -1), n = len(back) || 1, plate = TINT[v.side === "navy" ? "rim" : "navy"].plate;
-      if (v.gun === "bolt") hit(f, d, to, velOf(v.to), then, d.span(3, 5.5), plate, add([0, 0, 0], back, 1 / n));
-      else burst(f, d, to, velOf(v.to), then, v.gun === "lance" ? 20 : 10, plate, v.gun === "lance");
-      if ("on" in v.to && d.next() < (v.gun === "bolt" ? 0.35 : 1)) hulls.get(v.to.on)?.wound([d.span(-0.7, 0.7), 0.2, d.span(-0.5, 0.5)], (v.gun === "bolt" ? 5 : 11) / (hulls.get(v.to.on)?.unit ?? 1), then);
+      if (v.gun === "bolt") hit(f, d, to, velOf(v.to, then), then, d.span(3, 5.5) * big, plate, add([0, 0, 0], back, 1 / n));
+      else burst(f, d, to, velOf(v.to, then), then, v.gun === "lance" ? 20 : 10, plate, v.gun === "lance");
+      if ("on" in v.to && d.next() < (v.gun === "bolt" ? 0.35 : 1)) hulls.get(v.to.on)?.wound(big > 1.5 && v.to.where ? v.to.where : [d.span(-0.7, 0.7), 0.2, d.span(-0.5, 0.5)], (v.gun === "bolt" ? 5 * big : 11) / (hulls.get(v.to.on)?.unit ?? 1), then);
     }
   });
-  s.blasts?.forEach((b, i) => strikeAt(f, dice(700 + i), b, at(b.where, b.at), velOf(b.where)));
+  // A rock coming apart: dust out of every crack, going its own way for a long time, and splinters the sun catches.
+  s.rocks?.forEach((r, i) => {
+    if (r.gone === undefined) return;
+    const d = dice(8000 + i), t = r.gone;
+    for (let n = 0; n < 44; n++) { const w = d.way(); f.puff({ at: add(r.at, w, r.r * d.span(0.2, 0.85)), vel: add([0, 0, 0], w, d.span(3, 17)), born: t + d.span(0, 1.1), life: d.span(8, 20), from: r.r * d.span(0.06, 0.16), to: r.r * d.span(0.5, 1.15), kind: "vent", heat: 0.26, tint: 0xc0ac94, seed: d.next() }); }
+    for (let n = 0; n < 260; n++) { const w = d.way(), z = r.r * d.span(0.003, 0.012); f.shard({ at: add(r.at, w, r.r * d.span(0.1, 0.8)), vel: add([0, 0, 0], w, d.span(10, 60)), born: t + d.span(0, 0.7), life: 80, size: [z * 1.4, z, z], spin: d.span(-1, 1), heat: 0, seed: d.next(), tint: 0xa89a8c }); }
+  });
+  s.ranks?.forEach((r, k) => r.leaves && r.at.forEach((_, i) => {
+    const d = dice(6000 + k * 500 + i), t = jumpsAt(r, i), p = rankAt(r, i, t), n: Vec = [Math.cos(r.yaw), 0, -Math.sin(r.yaw)];
+    f.puff({ at: p, born: t - 0.05, life: 0.6, from: 50, to: 150, kind: "flash", heat: 0.8, tint: 0xbcd8ff, seed: d.next() });
+    for (let j = 0; j < 5; j++) f.streak({ at: add(p, d.way(), 26), vel: add([0, 0, 0], n, 1800), born: t, life: d.span(0.2, 0.5), len: 340, width: 0.8, tint: 0xa8ccff, glow: 6 });
+  }));
+  s.blasts?.forEach((b, i) => strikeAt(f, dice(700 + i), b, at(b.where, b.at), velOf(b.where, b.at)));
   s.pods?.forEach((p, i) => {
     const d = dice(4000 + i);
     for (let t = p.from + 0.4; t < Math.min(p.until ?? 200, p.from + 200); t += p.every) {
@@ -186,6 +248,9 @@ export function bake(f: Fire, s: Staging, hulls: ReadonlyMap<string, HullModel>,
   s.flights?.forEach((g, k) => {
     for (let i = 0; i < g.count; i++) { const t = diesAt(g, i); if (t === Infinity) continue; const p = craftOf(g, i, t), q = craftOf(g, i, t - 0.1); pop(f, dice(5000 + k * 200 + i), p, [(p[0] - q[0]) * 6, (p[1] - q[1]) * 6, (p[2] - q[2]) * 6], t, 3 + chance(i, 8) * 1.5); }
   });
+  for (const a of s.actors) for (const k of a.shield ? s.touches?.filter((k) => k.on === a.id) ?? [] : []) struck.get(a.id)?.push(k);
+  for (const l of struck.values()) l.sort((a, b) => a.at - b.at);
+  return struck;
 }
 function strikeAt(f: Fire, d: Dice, b: Blast, at: Vec, vel: Vec) {
   if (b.kind === "pop") pop(f, d, at, vel, b.at, b.size);
