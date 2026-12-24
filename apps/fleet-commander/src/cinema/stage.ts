@@ -14,7 +14,7 @@ import { bake, meets, placeOn, TINT } from "./bake.ts";
 import { Fire, NOISE, type Vec } from "./fx.ts";
 import { craftIn, launched, patrolling, type Flown } from "./launch.ts";
 import { HullModel, beamOf, heightOf, lengthOf, sideOf } from "./hull.ts";
-import { Breaking, lies, rockShapes } from "./rocks.ts";
+import { Breaking, Field } from "./rocks.ts";
 import { Shield } from "./shield.ts";
 import { Ranks } from "./ranks.ts";
 import { Watcher } from "./watcher.ts";
@@ -101,7 +101,7 @@ export class WarStage {
   private hulls = new Map<string, HullModel>();
   private crafts = new Map<string, THREE.InstancedMesh>();
   private pods: THREE.Group[] = [];
-  private rocks: THREE.InstancedMesh[] = [];
+  private field: Field | null = null;
   private breaking: Breaking[] = [];
   private ranks: Ranks[] = [];
   private dots: THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial>;
@@ -163,9 +163,8 @@ export class WarStage {
   /** Every ship gone, and every spark: before another film or another battle. */
   clear() {
     for (const h of this.hulls.values()) this.scene.remove(h.root);
-    this.hulls.clear(); this.scene.remove(...this.pods, ...this.rocks);
-    for (const r of this.rocks) r.dispose();
-    this.rocks = []; 
+    this.hulls.clear(); this.scene.remove(...this.pods);
+    if (this.field) { this.scene.remove(this.field.group); this.field.dispose(); this.field = null; }
     for (const b of this.breaking) { this.scene.remove(b.group); b.dispose(); }
     this.breaking = [];
     for (const r of this.ranks) { this.scene.remove(r.group); r.dispose(); }
@@ -258,6 +257,7 @@ export class WarStage {
     const on = this.staged?.s.bridge?.find((b) => t >= b.from && t < b.to);
     if (on && !this.watcher) { this.watcher = new Watcher(); this.scene.add(this.watcher.root); }
     this.watcher?.at(this.camera, on, t);
+    this.field?.look(this.camera);
     this.shadeRound(shot, ships);
     this.render(t);
   }
@@ -277,14 +277,7 @@ export class WarStage {
   /** The asteroids, a few shapes many times over. */
   private strew(rocks: NonNullable<Staging["rocks"]>, ice = false) {
     if (!rocks.length) return;
-    const shapes = rockShapes(), d = this.dummy, skin = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: ice ? 0.5 : 0.96, metalness: 0.04 });
-    if (ice) skin.color.setRGB(1.05, 1.5, 2.05);
-    this.rocks = shapes.map((geo, k) => {
-      const mine = rocks.filter((r) => r.gone === undefined && r.seed % shapes.length === k), m = new THREE.InstancedMesh(geo, skin, mine.length);
-      mine.forEach((r, i) => { d.position.set(...r.at); d.rotation.copy(lies(r)); d.scale.setScalar(r.r); d.updateMatrix(); m.setMatrixAt(i, d.matrix); });
-      m.castShadow = m.receiveShadow = true; m.frustumCulled = false; this.scene.add(m);
-      return m;
-    });
+    this.field = new Field(rocks.filter((r) => r.gone === undefined), ice); this.scene.add(this.field.group);
     for (const rock of rocks) if (rock.gone !== undefined) { const b = new Breaking(rock, ice); this.breaking.push(b); this.scene.add(b.group); }
   }
   /** A lifepod: a stubby can with a heat shield, two rings and one lit port. */

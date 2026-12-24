@@ -37,10 +37,12 @@ export function surface(r: Rock, way: Vec): number {
   const k = e.length();
   return (skin(e.divideScalar(k), shape).r / k) * r.r;
 }
-let made: THREE.BufferGeometry[] | null = null;
-export function rockShapes(): readonly THREE.BufferGeometry[] {
-  return (made ??= [0, 1, 2, 3, 4].map((seed) => {
-    const g = new THREE.IcosahedronGeometry(1, 34), at = g.getAttribute("position"), v = new THREE.Vector3(), tint = new Float32Array(at.count * 3), normal = new Float32Array(at.count * 3), c = new THREE.Color();
+/** How finely each level is cut. */
+const CUT = [34, 14, 5] as const;
+const made: THREE.BufferGeometry[][] = [];
+export function rockShapes(level: 0 | 1 | 2 = 0): readonly THREE.BufferGeometry[] {
+  return (made[level] ??= [0, 1, 2, 3, 4].map((seed) => {
+    const g = new THREE.IcosahedronGeometry(1, CUT[level]), at = g.getAttribute("position"), v = new THREE.Vector3(), tint = new Float32Array(at.count * 3), normal = new Float32Array(at.count * 3), c = new THREE.Color();
     const long = longOf(seed), a = new THREE.Vector3(), b = new THREE.Vector3(), p = new THREE.Vector3(), q = new THREE.Vector3(), up = new THREE.Vector3();
     const place = (d: THREE.Vector3, out: THREE.Vector3) => out.copy(d).multiplyScalar(skin(d, seed).r).multiply(up.set(...long));
     const d2 = new THREE.Vector3(), o = new THREE.Vector3(), had = new Map<number, number>();
@@ -140,7 +142,7 @@ export class Breaking {
       this.parts.push({ mesh, mid, go, about: new THREE.Vector3(roll(i, 16) - 0.5, roll(i, 17) - 0.5, roll(i, 18) - 0.5).normalize(), turn: ((roll(i, 19) - 0.5) * 0.16) / Math.max(0.3, size * 2), after: mid.distanceTo(last) * 0.55 });
     });
     // What was between the pieces: a great many small stones, the smaller the faster.
-    const n = 420, small = rockShapes();
+    const n = 420, small = rockShapes(2);
     this.rubble = new THREE.InstancedMesh(small[(shape + 1) % small.length]!, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, metalness: 0.04 }), n);
     if (ice && this.rubble.material instanceof THREE.MeshStandardMaterial) this.rubble.material.color.copy(this.heat.m.color);
     this.rubble.castShadow = this.rubble.receiveShadow = true; this.rubble.frustumCulled = false; g.add(this.rubble);
@@ -165,4 +167,39 @@ export class Breaking {
     this.rubble.instanceMatrix.needsUpdate = true;
   }
   dispose() { this.group.traverse((o) => { if (o instanceof THREE.InstancedMesh) o.dispose(); else if (o instanceof THREE.Mesh && o !== this.whole) o.geometry.dispose(); }); this.heat.m.dispose(); }
+}
+
+/** Every rock that stays whole. Each is cut as finely as it looks big in the shot: four hundred at full detail is ten
+ *  million triangles, most of them pebbles or behind the camera, and seconds a frame without a graphics card. */
+export class Field {
+  readonly group = new THREE.Group();
+  private stones: { at: THREE.Vector3; r: number; shape: number; m: THREE.Matrix4 }[];
+  private cuts: THREE.InstancedMesh[][];
+  private view = new THREE.Matrix4();
+  private seen = new THREE.Frustum();
+  private ball = new THREE.Sphere();
+  constructor(rocks: readonly Rock[], ice = false) {
+    const skin = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: ice ? 0.5 : 0.96, metalness: 0.04 }), d = new THREE.Object3D();
+    if (ice) skin.color.setRGB(1.05, 1.5, 2.05);
+    this.stones = rocks.map((r) => { d.position.set(...r.at); d.rotation.copy(lies(r)); d.scale.setScalar(r.r); d.updateMatrix(); return { at: d.position.clone(), r: r.r, shape: r.seed % SHAPES, m: d.matrix.clone() }; });
+    this.cuts = ([0, 1, 2] as const).map((level) => rockShapes(level).map((geo, k) => {
+      const m = new THREE.InstancedMesh(geo, skin, Math.max(1, this.stones.filter((s) => s.shape === k).length));
+      m.castShadow = m.receiveShadow = true; m.frustumCulled = false; this.group.add(m);
+      return m;
+    }));
+  }
+  /** Before each frame: every rock into the cut it needs. One out of sight may still throw a shadow, so it stays, coarse. */
+  look(camera: THREE.PerspectiveCamera) {
+    camera.updateMatrixWorld();
+    this.seen.setFromProjectionMatrix(this.view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    const half = Math.tan((camera.fov * Math.PI) / 360), all = this.cuts.flat();
+    for (const m of all) m.count = 0;
+    for (const s of this.stones) {
+      const tall = s.r / (Math.max(1, s.at.distanceTo(camera.position) - s.r) * half), there = this.seen.intersectsSphere(this.ball.set(s.at, s.r * 1.7));
+      const m = this.cuts[!there || tall < 0.04 ? 2 : tall < 0.16 ? 1 : 0]![s.shape]!;
+      m.setMatrixAt(m.count++, s.m);
+    }
+    for (const m of all) { m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; }
+  }
+  dispose() { for (const m of this.cuts.flat()) m.dispose(); }
 }
