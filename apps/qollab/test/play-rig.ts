@@ -15,9 +15,9 @@ import { handle } from "../../eqosys/src/handle.ts";
 import { Hub } from "../../eqosys/src/qollab/hub.ts";
 import { Party } from "../../eqosys/src/qollab/party.ts";
 import { ADMIN, PASSWORD } from "../../eqosys/test/kit.ts";
-import { buildPlayKit } from "../src/play-kit.ts";
-import { local } from "../src/local.ts";
-import worker from "../src/worker.ts";
+import { buildPlayKit } from "../../codesplitter/src/play-kit.ts";
+import { local } from "../../codesplitter/src/local.ts";
+import worker from "../../codesplitter/src/worker.ts";
 import { freePort, launchChrome, load, openTab, type Chrome, type Tab } from "../../../scripts/chrome.ts";
 
 const cookiesOf = (res: Response) => res.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");

@@ -149,6 +149,10 @@ describe("GET /api/openapi.json", () => {
     await send("ryan", "/api/me/programs/ryan", { code: "return 1;" }, "PUT");
     const run = await (await send("ryan", "/api/repos/ryan/lab/checks", { ref: "b", sha: "a".repeat(40), name: "test" })).json() as { id: number };
     const invite = await (await send("ryan", "/api/repos/ryan/lab/invites", {})).json() as { token: string };
+    // Only a public repo plays (play.ts), and lab is private: the game read is asked of this one.
+    await send("ryan", "/api/repos", { name: "game", visibility: "public" });
+    await send("ryan", "/api/repos/ryan/game/files", { path: "index.html", content: "<h1>hi</h1>" });
+    const repoOf: Record<string, string> = { "/repos/{owner}/{repo}/play-guide": "game" };
     const car = await queueCar(call.env, "ryan", "lab", ["b"], "ryan", "");
     // A beam needs a git branch: one commit past main, made in the repo's git.
     await send("ryan", "/api/repos/ryan/lab/do/commit?path=a.ts", { message: "a" });
@@ -167,12 +171,13 @@ describe("GET /api/openapi.json", () => {
     const answers: Record<string, number> = {};
     for (const [path, methods] of Object.entries(s.paths) as [string, any][]) {
       if (!methods.get) continue;
-      const url = path.replace(/\{(\w+)\}/g, (_, k) => k === "id" ? ids[path]! : fill[k]!);
+      const url = path.replace(/\{(\w+)\}/g, (_, k) => k === "id" ? ids[path]! : (k === "repo" && repoOf[path]) || fill[k]!);
       const q = methods.get.parameters.filter((p: any) => p.in === "query").map((p: any) => `${p.name}=${query[p.name] ?? ""}`).join("&");
       answers[path] = (await as(t.token, `/api${url}${q ? `?${q}` : ""}`)).status;
     }
     // A level that isn't dug yet (409), a job that never was (404), and lab, which is no mirror or fork (404, 409), still answered as routes.
     expect(Object.entries(answers).filter(([p, n]) => n >= 400 && !(p.startsWith("/levels/") && n === 409) && !(p === "/jobs/{id}" && n === 404) && !(p.includes("/mirror") && (n === 404 || n === 409)))).toEqual([]);
+    expect(answers["/repos/{owner}/{repo}/play-guide"]).toBe(200);
   });
 
   test("a write token edits code but can't manage the repo; admin can; a token can be held to a repo", async () => {
