@@ -17,8 +17,9 @@ const LEAVING = `<script type="module">
   const holdOpens = (w) => {
     const open = w.IDBFactory.prototype.open;
     w.IDBFactory.prototype.open = function (...a) {
-      const asked = open.apply(this, a), end = performance.now() + 400;
-      while (performance.now() < end);
+      const asked = open.apply(this, a), hold = new XMLHttpRequest();
+      hold.open("GET", "/?slow=400", false); // not async: nothing else runs on this page until it answers
+      hold.send();
       return asked;
     };
   };
@@ -30,7 +31,7 @@ const LEAVING = `<script type="module">
   };
   addEventListener("pagehide", (e) => localStorage.setItem("frozen", e.persisted));
   addEventListener("load", () => setTimeout(() => {
-    location.href = "/?slow";
+    location.href = "/?slow=100";
     setTimeout(() => import("/page.js"), 20);
   }, 50));
 </script>`;
@@ -38,7 +39,7 @@ const game = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: async (req) => {
   const url = new URL(req.url);
   if (url.pathname === "/page.js") return new Response(script, { headers: { "content-type": "text/javascript" } });
   if (url.pathname === "/leaving") return html(LEAVING);
-  if (url.searchParams.has("slow")) await Bun.sleep(100); // sleep: this is the slow server itself, not a wait for something
+  await Bun.sleep(Number(url.searchParams.get("slow"))); // sleep: this is the slow server itself, not a wait for something
   return html(`<script type="module" src="/page.js"></script>`);
 } });
 const GAME = `http://127.0.0.1:${game.port}`;
@@ -90,7 +91,7 @@ test("a page left while it asks for a database not made yet doesn't hold up the 
   // Its own origin, so no database yet; the browser's own profile, so on disk, where making one takes long enough to leave in.
   const tab = await openTab(chrome.cdp, { w: 800, h: 600 });
   await tab.call("Page.navigate", { url: `http://left.localhost:${game.port}/leaving` });
-  await waitFor(tab, "the next page", `!!window.t && location.search === "?slow"`, 10_000);
+  await waitFor(tab, "the next page", `!!window.t && location.search === "?slow=100"`, 10_000);
   const ms = await tab.eval<number>("t.eq.ready.then(() => performance.now())");
   expect(await tab.eval<string>("localStorage.getItem('frozen')")).toBe("true");
   expect(ms).toBeLessThan(2_000); // the vault's own limit, 3 s, is what it waited before
