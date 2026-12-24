@@ -43,12 +43,16 @@ export function rockShapes(): readonly THREE.BufferGeometry[] {
     const g = new THREE.IcosahedronGeometry(1, 34), at = g.getAttribute("position"), v = new THREE.Vector3(), tint = new Float32Array(at.count * 3), normal = new Float32Array(at.count * 3), c = new THREE.Color();
     const long = longOf(seed), a = new THREE.Vector3(), b = new THREE.Vector3(), p = new THREE.Vector3(), q = new THREE.Vector3(), up = new THREE.Vector3();
     const place = (d: THREE.Vector3, out: THREE.Vector3) => out.copy(d).multiplyScalar(skin(d, seed).r).multiply(up.set(...long));
-    const d2 = new THREE.Vector3(), o = new THREE.Vector3();
+    const d2 = new THREE.Vector3(), o = new THREE.Vector3(), had = new Map<number, number>();
     for (let i = 0; i < at.count; i++) {
       v.fromBufferAttribute(at, i).normalize();
+      // Six triangles meet at a point, and each brings its own copy of it: it is worked out once.
+      const key = (Math.round((v.x + 1) * 1e4) * 32768 + Math.round((v.y + 1) * 1e4)) * 32768 + Math.round((v.z + 1) * 1e4), twin = had.get(key);
+      if (twin !== undefined) { at.setXYZ(i, at.getX(twin), at.getY(twin), at.getZ(twin)); normal.copyWithin(i * 3, twin * 3, twin * 3 + 3); tint.copyWithin(i * 3, twin * 3, twin * 3 + 3); continue; }
+      had.set(key, i);
       // The way its skin faces, from two points a step away, so no seams show.
       a.set(v.y, v.z, -v.x).cross(v).normalize(); b.crossVectors(v, a);
-      const { bite } = skin(v, seed); place(v, o);
+      const { r, bite } = skin(v, seed); o.copy(v).multiplyScalar(r).multiply(up.set(...long));
       place(d2.copy(v).addScaledVector(a, 0.012).normalize(), p).sub(o); place(d2.copy(v).addScaledVector(b, 0.012).normalize(), q).sub(o);
       p.cross(q).normalize(); if (p.dot(v) < 0) p.negate();
       p.toArray(normal, i * 3); at.setXYZ(i, o.x, o.y, o.z);
