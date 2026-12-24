@@ -1,5 +1,6 @@
 // The page flow.ts serves: the stage (this screen in front, where its buttons lead behind), its words, and the map.
-import type { FlowData, Kind, Saved, StopData, Word } from "./flow.ts";
+import { FlowData, Found, Kept, Saved, Shot, Words, type Kind, type StopData, type Word } from "./flow-shapes.ts";
+import { check, type Guard } from "./guard.ts";
 
 type Attrs = Record<string, string | number | boolean | ((e: Event) => void)>;
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Attrs = {}, ...kids: (Node | string)[]): HTMLElementTagNameMap[K] {
@@ -13,18 +14,18 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Attrs = {}, ..
   return e;
 }
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
-const post = (url: string, body: unknown = {}) => fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+/** The server's answer, read through its shape; a wrong one throws. With a `body` it is a POST. */
+const ask = async <T>(shape: Guard<T>, url: string, body?: unknown): Promise<T> =>
+  shape(await (await fetch(url, body === undefined ? {} : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })).json());
 
-const flow: FlowData = await (await fetch("/flow.json")).json();
+const flow = await ask(FlowData, "/flow.json");
 const { stops } = flow, byId = new Map(stops.map((s) => [s.id, s]));
 document.title = flow.title;
 
 // what you ticked, where you were and the size you look at, for the next visit
 const KEY = `flow:${flow.title}`;
-interface Kept { done: string[]; at: string; kind: Kind }
-const isKept = (v: unknown): v is Kept => typeof v === "object" && v !== null && "done" in v && Array.isArray(v.done) && "at" in v && typeof v.at === "string" && "kind" in v && (v.kind === "phone" || v.kind === "desktop");
 const old: unknown = (() => { try { return JSON.parse(localStorage.getItem(KEY) ?? "null"); } catch { return null; } })();
-const kept: Kept = isKept(old) ? old : { done: [], at: "", kind: "desktop" };
+const kept: Kept = check(Kept, old) ?? { done: [], at: "", kind: "desktop" };
 const done = new Set(kept.done);
 const keep = () => localStorage.setItem(KEY, JSON.stringify({ done: [...done], at: at.id, kind }));
 
@@ -100,8 +101,8 @@ async function drawRead(s: StopData) {
 }
 async function retake(s: StopData, b: HTMLButtonElement) {
   b.disabled = true; b.textContent = "Looking (about 30 s)";
-  const got: { no: string } | { stop: StopData } = await (await post(`/shoot/${s.id}`)).json().catch(() => ({ no: "The editor stopped answering" }));
-  if ("no" in got) { b.disabled = false; b.textContent = `Didn't work: ${got.no}. Try again`; return; }
+  const got = await ask(Shot, `/shoot/${s.id}`, {}).catch((): Shot => ({ no: "the editor stopped answering" }));
+  if (!got.stop) { b.disabled = false; b.textContent = `Didn't work: ${got.no ?? "no picture came back"}. Try again`; return; }
   s.pics = got.stop.pics;
   if (at === s) drawStage();
 }
@@ -122,7 +123,7 @@ function lineBox(w: Word): HTMLElement {
     clearTimeout(timer);
     const now = box.value;
     if (now === saved) return;
-    const got: Saved = await (await post("/save", { key: w.key, was: saved, now, everywhere: all.checked })).json().catch((): Saved => ({ ok: false, no: "Not saved: the editor stopped answering. Your words are still here." }));
+    const got = await ask(Saved, "/save", { key: w.key, was: saved, now, everywhere: all.checked }).catch((): Saved => ({ ok: false, no: "Not saved: the editor stopped answering. Your words are still here." }));
     if (!got.ok) { note.replaceChildren(el("span", { class: "no" }, got.no)); return; }
     saved = now.trim();
     row.classList.toggle("edited", saved !== first);
@@ -137,7 +138,7 @@ function fill(s: StopData): Promise<void> {
   const had = filled.get(s.id);
   if (had) return had;
   const made = (async () => {
-    const list: Word[] = await (await fetch(`/words/${s.id}`)).json(), body = sections.get(s.id)!.querySelector<HTMLElement>(".lines")!;
+    const list = await ask(Words, `/words/${s.id}`), body = sections.get(s.id)!.querySelector<HTMLElement>(".lines")!;
     body.replaceChildren(...(list.length ? list.map(lineBox) : [el("p", { class: "muted" }, "No words of its own.")]));
     body.style.minHeight = "";
   })();
@@ -224,7 +225,7 @@ function size(k: Kind) {
 }
 const hits = el("div", { class: "hits", hidden: true });
 const find = el("input", { type: "search", placeholder: "Find words", "aria-label": "Find words", input: async () => {
-  const q = find.value, got: { total: number; hits: { stop: string; key: string; text: string }[] } = await (await fetch(`/find?q=${encodeURIComponent(q)}`)).json();
+  const q = find.value, got = await ask(Found, `/find?q=${encodeURIComponent(q)}`);
   if (q !== find.value) return;
   hits.hidden = q.length < 2;
   hits.replaceChildren(el("small", {}, got.total > got.hits.length ? `The first ${got.hits.length} of ${got.total}` : count(got.total, "line")),

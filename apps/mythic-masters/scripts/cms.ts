@@ -51,7 +51,7 @@ export function script(root = APP, steps: readonly Step[] = STEPS, skip: readonl
   };
   /** The lines on each screen, in the order its `from` asks for them; `rest` is what no screen asked for. */
   const place = async () => {
-    const hidden = skip.filter((p) => !p.startsWith("rest:")).map(claims), late = skip.filter((p) => p.startsWith("rest:")).map((p) => claims(p.slice(5))), free = new Set((await all()).filter((a) => !hidden.some((is) => is(a)))), out = new Map<string, At[]>();
+    const hidden = skip.flatMap((p) => (p.startsWith("rest:") ? [] : [claims(p)])), late = skip.flatMap((p) => (p.startsWith("rest:") ? [claims(p.slice(5))] : [])), free = new Set((await all()).filter((a) => !hidden.some((is) => is(a)))), out = new Map<string, At[]>();
     for (const s of steps) {
       const mine: At[] = [];
       for (const p of s.from) { const is = claims(p); for (const a of free) if (is(a)) { mine.push(a); free.delete(a); } }

@@ -89,7 +89,7 @@ const CHAPTERS: Step[] = [
   { id: "book-guides", name: "Guides", why: "Every lesson again.", shot: tab("guides"), from: main("guidesPage") },
   { id: "book-settings", name: "Settings chapter", why: "The way to the cog and the field chart from inside the Book.", shot: tab("settings"), from: main("settingsPage"), to: [{ say: "Open the settings", id: "settings" }, { say: "Open the chart", id: "chart" }] },
 ].map((s) => ({ part: "Inside the Book", ...s, to: s.to ?? [] }));
-CHAPTERS[0]!.to = [...CHAPTERS.slice(1).filter((s) => s.id !== "book-folio").map((s) => ({ say: s.name, id: s.id })), { say: "Shut the Book", id: "arrive" }];
+CHAPTERS[0]!.to = [...CHAPTERS.slice(1).flatMap((s) => (s.id === "book-folio" ? [] : [{ say: s.name, id: s.id }])), { say: "Shut the Book", id: "arrive" }];
 CHAPTERS[2]!.to = [{ say: "Tap a beast", id: "book-folio" }];
 CHAPTERS.push(
   { id: "chart", part: "Inside the Book", name: "The field chart", why: "Fire beats what? Asked and answered.", shot: { path: "/", js: 'g.chart.open(); g.chart.ask(["ember"], ["tide"]);', settle: 1200 }, from: ["src/fieldchart.ts", "src/fields.ts"], to: [] },

@@ -6,21 +6,11 @@
 // The caller says what the stops are (`to` is the state machine), where the words come from and how a picture is taken:
 // `apps/mythic-masters/scripts/cms.ts` is the first. The page itself is flow-page.ts, bundled when the server starts.
 import { join } from "node:path";
+import { Edit, Seen, type FlowData, type Found, type Kind, type Saved, type Shot, type Stop, type StopData, type Word } from "./flow-shapes.ts";
+import { check } from "./guard.ts";
 import { esc } from "./index.ts";
 
-/** One screen, and where each of its buttons leads. */
-export interface Stop { id: string; part: string; name: string; why: string; to?: { say: string; id: string }[] }
-
-/** One line on a screen. `key` finds it again when it is saved. */
-export interface Word { key: string; label: string; text: string; inside?: boolean; twins: number }
-
-/** What a picture holds, counted in the page as it was taken. */
-export interface Seen { words: number; buttons: number }
-
-export type Kind = "desktop" | "phone";
-export interface StopData extends Stop { lines: number; depth: number | null; canShoot: boolean; pics: Partial<Record<Kind, { at: number; seen: Seen | null }>> }
-export interface FlowData { title: string; stops: StopData[] }
-export type Saved = { ok: true; places: number } | { ok: false; no: string };
+export type { Kind, Saved, Seen, Stop, Word } from "./flow-shapes.ts";
 
 export interface FlowOptions {
   title: string;
@@ -48,10 +38,6 @@ export function depths(stops: readonly Stop[]): Map<string, number> {
 }
 
 const SHOT = /^[\w-]+-(?:desktop|phone)\.jpg$/;
-const isSeen = (v: unknown): v is Seen => typeof v === "object" && v !== null && "words" in v && typeof v.words === "number" && "buttons" in v && typeof v.buttons === "number";
-interface Edit { key: string; was: string; now: string; everywhere: boolean }
-const isEdit = (v: unknown): v is Edit => typeof v === "object" && v !== null && "key" in v && typeof v.key === "string" && "was" in v && typeof v.was === "string"
-  && "now" in v && typeof v.now === "string" && "everywhere" in v && typeof v.everywhere === "boolean";
 
 /** The editor as a request handler. Wrap it in `localOnly` (index.ts) to serve it. */
 export function flow({ title, stops, shots, words, save, shoot, canShoot = () => true }: FlowOptions): (req: Request) => Promise<Response> {
@@ -62,7 +48,7 @@ export function flow({ title, stops, shots, words, save, shoot, canShoot = () =>
     const f = Bun.file(join(shots, `${id}-${kind}.jpg`));
     if (!(await f.exists())) return {};
     const seen: unknown = await Bun.file(join(shots, `${id}-${kind}.json`)).json().catch(() => null);
-    return { [kind]: { at: f.lastModified, seen: isSeen(seen) ? seen : null } };
+    return { [kind]: { at: f.lastModified, seen: check(Seen, seen) } };
   };
   const data = async (s: Stop, lines: number): Promise<StopData> =>
     ({ ...s, lines, depth: deep.get(s.id) ?? null, canShoot: !!shoot && canShoot(s.id), pics: { ...await pic(s.id, "desktop"), ...await pic(s.id, "phone") } });
@@ -73,13 +59,13 @@ export function flow({ title, stops, shots, words, save, shoot, canShoot = () =>
       // JSON only and from this page only: another site's form can send neither
       if (req.headers.get("origin") !== url.origin || !req.headers.get("content-type")?.startsWith("application/json")) return new Response("Cross-site request refused", { status: 403 });
       if (what === "save") {
-        const edit: unknown = await req.json().catch(() => null);
-        return isEdit(edit) ? Response.json(await save(edit.key, edit.was, edit.now, edit.everywhere)) : new Response("Not an edit", { status: 400 });
+        const edit = check(Edit, await req.json().catch(() => null));
+        return edit ? Response.json(await save(edit.key, edit.was, edit.now, edit.everywhere)) : new Response("Not an edit", { status: 400 });
       }
       const s = stops.find((x) => x.id === id);
       if (what !== "shoot" || !s || !shoot) return new Response("Not found", { status: 404 });
       const no = await shoot(id);
-      return Response.json(no ? { no } : { stop: await data(s, (await words()).get(id)?.length ?? 0) });
+      return Response.json((no ? { no } : { stop: await data(s, (await words()).get(id)?.length ?? 0) }) satisfies Shot);
     }
     if (what === "") return new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><link rel="icon" href="data:,"><style>${CSS}</style><div id="app"></div><script type="module" src="/page.js"></script></html>`, { headers: { "content-type": "text/html; charset=utf-8" } });
     if (what === "page.js") return new Response(await script(), { headers: { "content-type": "text/javascript; charset=utf-8" } });
@@ -87,11 +73,11 @@ export function flow({ title, stops, shots, words, save, shoot, canShoot = () =>
       const all = await words();
       return Response.json({ title, stops: await Promise.all(stops.map((s) => data(s, all.get(s.id)?.length ?? 0))) } satisfies FlowData);
     }
-    if (what === "words") { const w = (await words()).get(id); return w ? Response.json(w) : new Response("Not found", { status: 404 }); }
+    if (what === "words") { const w = (await words()).get(id); return w ? Response.json(w satisfies Word[]) : new Response("Not found", { status: 404 }); }
     if (what === "find") {
       const q = (url.searchParams.get("q") ?? "").toLowerCase();
       const hits = q.length < 2 ? [] : [...await words()].flatMap(([stop, ws]) => ws.filter((w) => w.text.toLowerCase().includes(q)).map((w) => ({ stop, key: w.key, text: w.text })));
-      return Response.json({ total: hits.length, hits: hits.slice(0, 40) });
+      return Response.json({ total: hits.length, hits: hits.slice(0, 40) } satisfies Found);
     }
     if (what === "shot" && SHOT.test(id)) {
       const f = Bun.file(join(shots, id));
