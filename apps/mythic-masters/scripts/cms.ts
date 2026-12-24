@@ -149,7 +149,7 @@ if (import.meta.main) {
     const only = flag("--only") ?? "";
     await shoot(STEPS.filter((s) => s.shot && s.id.includes(only)), out, (id, no) => console.log(no ? `no picture: ${id} (${no})` : `pictures: ${id}`));
   }
-  const stops = [...STEPS, { id: "unplaced", part: "Left over", name: "Words nobody placed", why: "Lines the list of screens does not know yet.", to: [] }];
+  const stops = [...STEPS, ...((await words()).get("unplaced")?.length ? [{ id: "unplaced", part: "Left over", name: "Words nobody placed", why: "Lines the list of screens does not know yet.", to: [] }] : [])];
   const handle = localOnly(flow({
     title: "Mythic Masters", stops, shots: out, words, save, canShoot: (id) => !!STEPS.find((s) => s.id === id)?.shot,
     shoot: async (id) => { let no: string | null = "no such screen"; try { await shoot(STEPS.filter((s) => s.id === id), out, (_, n) => { no = n; }); } catch (e) { no = String(e).slice(0, 200); } return no; },
