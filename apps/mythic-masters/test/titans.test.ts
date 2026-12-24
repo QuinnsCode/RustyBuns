@@ -2,7 +2,7 @@
 // a fire keeps you safe; and the clock brings one up a region about every third day, the same for a whole party.
 import { expect, test } from "bun:test";
 import { DAY } from "../src/world/day.ts";
-import { dueAt, EVERY, LASTS, newHunt, riseAt, stepHunt, TITANS, type Ground, type Prey, type Titan } from "../src/world/titans.ts";
+import { dueAt, EVERY, follow, LASTS, leads, newHunt, riseAt, stepHunt, tellOf, TITANS, type Ground, type Prey, type Titan } from "../src/world/titans.ts";
 
 const RUN = 5; // metres a second on foot (net/party.ts PACE.run)
 /** A straight coast: the sea where x < 0, land where x > 0; for the ox, land everywhere. */
@@ -54,4 +54,24 @@ test("a region's titan is up once every few days, at its own hour, the same whoe
     expect(up).toBe(4);
   }
   expect(dueAt(2, 12345)).toBeNull(); // no titan lives there
+});
+
+for (const titan of TITANS) test(`${titan.id}: two pages that see their friend late and hiding keep one titan, told once a second`, () => {
+  const ground = titan.swims ? coast : land, start = { x: 6, z: 0 }, at = riseAt(titan, start, ground, 1);
+  if (!at) throw new Error("nowhere to rise");
+  // Ada runs up the coast and Bo down it. Bo's page began the hunt somewhere else, and each sees the other hidden.
+  const ada = newHunt(titan, at, start), bo = newHunt(titan, { x: at.x - 150, z: at.z + 200 }, start), dt = 1 / 30;
+  let worst = 0;
+  for (let i = 0, told = 0; ada.t < LASTS - 1; i++) {
+    const z = Math.max(0, ada.t - 15) * RUN, who = (me: "a" | "b"): Prey[] => [{ id: "a", x: 6, z, hidden: me === "b", safe: false }, { id: "b", x: 6, z: -z, hidden: me === "a", safe: false }];
+    if (i * dt >= told) { told += 1; follow(bo, tellOf(ada)); }
+    stepHunt(ada, dt, who("a"), ground); stepHunt(bo, dt, who("b"), ground);
+    if (ada.phase !== "omen") worst = Math.max(worst, Math.hypot(ada.x - bo.x, ada.z - bo.z));
+  }
+  expect(worst).toBeLessThan(20);
+});
+
+test("the party goes by one page's hunt: the lowest id, unless a fight held that page up", () => {
+  expect([leads({ id: "a", s: 30 }, { id: "b", s: 30.5 }), leads({ id: "b", s: 30.5 }, { id: "a", s: 30 })]).toEqual([true, false]);
+  expect([leads({ id: "a", s: 30 }, { id: "b", s: 50 }), leads({ id: "b", s: 50 }, { id: "a", s: 30 })]).toEqual([false, true]);
 });
