@@ -28,7 +28,7 @@ test("the chase opens your career on the drill lesson, and two systems on you le
   const skip = async (scene: string) => {
     await waitFor(tab, scene, `window.__scenes.state().scene === ${JSON.stringify(scene)}`);
     await esc();
-    await waitFor(tab, `${scene} skipped`, "!window.__scenes.state().scene", 3000);
+    await waitFor(tab, `${scene} skipped`, `window.__scenes.state().scene !== ${JSON.stringify(scene)}`, 3000);
   };
   /** Fight the chase's next battle, retreat at once, and read the debrief's rank line. */
   const retreat = async () => {

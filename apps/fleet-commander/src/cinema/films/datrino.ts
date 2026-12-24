@@ -1,7 +1,7 @@
 // Datrino, count us: no sun, no moon. The Vox speaks to every ship, and all of hers light their lamps. He has ours put
 // out, lets them come, and opens fire from the dark, broadside on, close.
 import type { Staging, Volley } from "../staging.ts";
-import { rows } from "./sail.ts";
+import { rows } from "./rows.ts";
 
 const FIRE = 56;
 const OURS = ["flagship", "vigil", "resolute", "calder"] as const;

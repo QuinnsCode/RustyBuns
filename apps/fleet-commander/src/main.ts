@@ -307,14 +307,16 @@ function show(s: Screen) {
 function flash(text: string, ms = 4500) { ui.banner = { text, until: performance.now() + ms }; $("banner").textContent = text; $("banner").classList.add("on"); }
 
 function endBattle(w: World) {
-  const o = w.outcome!;
+  const o = w.outcome!, chased = ui.kind === "campaign" ? chase.ended(w) : "";
   // After the battle, the Commander's next order, over the debrief (a lesson has its own).
   // The Core's last battle ends the chase: the last order, once a run, over the debrief's own.
   const core = ui.kind === "campaign" && chase.state()?.system === CORE, last = core && phaseOf(w)?.id === "director" && story.beat("last-order");
   // First what it looks like out there: won clean, won at the price of a ship, or your flagship gone. The Core has its
   // own film for a win (the-long-run). The chase dies with your flagship, and that has its film too.
-  const ours = standing(w, "navy"), gone = w.ships.some((s) => s.id === w.flagship && s.dead);
-  if (!last && ui.kind !== "level" && o !== "draw") story.beats(o === "win" ? [...(core ? [] : [ours.left.length < ours.of ? "aftermath-costly" : "aftermath-won"]), "debrief-won"] : gone ? (ui.kind === "campaign" ? ["our-end"] : ["aftermath-lost", "debrief-lost"]) : ["debrief-lost"]);
+  const ours = standing(w, "navy"), gone = w.ships.some((s) => s.id === w.flagship && s.dead), over = gone && chase.state()?.outcome === "lost" && ui.kind === "campaign";
+  // A battle can be won and your flagship lost in it: the chase is over all the same.
+  if (over) story.beats(["our-end"]);
+  else if (!last && ui.kind !== "level" && o !== "draw") story.beats(o === "win" ? [...(core ? [] : [ours.left.length < ours.of ? "aftermath-costly" : "aftermath-won"]), "debrief-won"] : gone ? ["aftermath-lost", "debrief-lost"] : ["debrief-lost"]);
   $("report-title").textContent = o === "win" ? "Victory" : o === "loss" ? "Defeat" : "No decision";
   $("report-why").textContent = w.why;
   // A chase's debrief says where your career stands: the rank, and the uniform it wears.
@@ -346,7 +348,7 @@ function endBattle(w: World) {
   sketchList($("sketches"), ui.sketches.map((s) => s.arms));
   $("again").dataset.next = next ? "1" : "";
   if (ui.kind === "campaign") {
-    $("report-title").textContent = chase.ended(w);
+    $("report-title").textContent = chased;
     // The chase done and your record clean: the whole line is yours.
     if (chase.state()?.ending?.clean) story.beats(["the-armada"]);
   }

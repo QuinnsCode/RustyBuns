@@ -1,6 +1,6 @@
 // The armada: he is an admiral, and the whole line is his. We go down the middle of it, between ships in rows as far as
 // there is light, still behind his right shoulder. Then their drives light, and they jump, rank after rank.
-import { rows } from "./sail.ts";
+import { rows } from "./rows.ts";
 import type { Rank, Staging } from "../staging.ts";
 
 export const GO = 64;

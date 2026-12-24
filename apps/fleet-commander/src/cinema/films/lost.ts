@@ -1,7 +1,7 @@
 // How we die: one shot, from where we have always stood, behind his right shoulder. Our fleet goes up ahead of us, one
 // ship after the next, and then ours does, from the bow back to the glass. He watches all of it. He never turns round.
 import type { Staging, Volley } from "../staging.ts";
-import { rows } from "./sail.ts";
+import { rows } from "./rows.ts";
 
 export const WHITE = 60.5;
 const LINE = [
