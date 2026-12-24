@@ -161,28 +161,24 @@ test("a chase plays its first system's film, and the battle that loses your flag
   await tab.close();
 });
 
-test("a chase won at the Core with a clean record ends on the last order, then the armada", async () => {
-  const tab = await openTab(chrome.cdp, { w: 1000, h: 700 });
+test("a chase won at the Core ends on the last order: blamed, that is all; with a clean record, the armada follows", async () => {
+  // Which film comes up, not its picture: a small window is quick to draw in software, and both endings share the page.
+  const tab = await openTab(chrome.cdp, { w: 480, h: 320 });
   await load(chrome.cdp, tab, `${vite.url}?scenes=on`, 0);
   await waitFor(tab, "the game", "!!window.fleetCommander?.state().battle", 60_000);
-  await atTheDirector(tab);
-  await waitFor(tab, "the armada", await stepper(tab, "up === 'the-armada'"), 60_000);
-  expect((await tab.eval<string[]>("window.__seen")).slice(-2)).toEqual(["last-order", "the-armada"]);
-  expect(await tab.eval<string>("document.getElementById('report-title').textContent")).toBe("In command");
-  expect(tab.noise.filter((n) => !n.startsWith("HTTP "))).toEqual([]);
-  await tab.close();
-});
+  const title = () => tab.eval<string>("document.getElementById('report-title').textContent");
 
-test("a chase won at the Core and blamed ends on the last order, with no armada", async () => {
-  const tab = await openTab(chrome.cdp, { w: 1000, h: 700 });
-  await load(chrome.cdp, tab, `${vite.url}?scenes=on`, 0);
-  await waitFor(tab, "the game", "!!window.fleetCommander?.state().battle", 60_000);
-  await atTheDirector(tab);
   // Covering the pass and sending nothing to the star side is the slip that earns the blame.
+  await atTheDirector(tab);
   await waitFor(tab, "the debrief with every scene done", await stepper(tab, "s.screen === 'report' && !up && !s.story.next.length", "cover"), 60_000);
   expect((await tab.eval<string[]>("window.__seen")).at(-1)).toBe("last-order");
   expect((await tab.eval<Story>("fleetCommander.scenes()")).played).not.toContain("the-armada");
-  expect(await tab.eval<string>("document.getElementById('report-title').textContent")).toBe("Blamed");
+  expect(await title()).toBe("Blamed");
+
+  await atTheDirector(tab);
+  await waitFor(tab, "the armada", await stepper(tab, "up === 'the-armada'"), 60_000);
+  expect((await tab.eval<string[]>("window.__seen")).slice(-2)).toEqual(["last-order", "the-armada"]);
+  expect(await title()).toBe("In command");
   expect(tab.noise.filter((n) => !n.startsWith("HTTP "))).toEqual([]);
   await tab.close();
 });
