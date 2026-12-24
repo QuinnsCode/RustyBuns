@@ -1,6 +1,7 @@
 // The Controls cog is the shared one (@rustybuns/game-controls: look speeds, invert Y, saved). This adds the rows only this
 // game has: invert left/right, field of view, click-to-fire, left-handed touch and rebinding. Click a key row, then press the key.
 import { mountControls } from "@rustybuns/game-controls";
+import { battlePad } from "../pad.ts";
 import { ACTIONS, type Action, keyName, onSettings, rebind, resetSettings, setLook, setSettings, settings, type Settings } from "../settings.ts";
 import { bool, check, num, obj } from "@rustybuns/util/guard";
 import { parseJson } from "@rustybuns/util/http";
@@ -28,11 +29,13 @@ export const WAR_TABLE = { "--ui-bg": "#161b24", "--ui-ink": "#e5e7eb", "--ui-di
 /** The battle's keys, as the Controls cog lists them (and tf_how_to_play reads them out). */
 export const BATTLE_KEYS: [string, string][] = [["Mouse", "Look (click the field first)"], ["Click", "Fire"], ["1 to 4, F", "Squad orders"], ["Esc", "Let go of the mouse"]];
 
+/** Puts the cog on the page; what it returns opens and closes the dialog (the pause menu's Settings). */
 export function mountControlsPanel() {
   migrate();
   const host = Object.assign(document.createElement("div"), { id: "controls-host" });
   document.body.append(host);
-  mountControls({
+  const controls = mountControls({
+    pad: battlePad, enable: ["rumble", "rumbleLevel"],
     key: KEY, parent: host,
     skin: "house", theme: WAR_TABLE,
     keys: BATTLE_KEYS,
@@ -42,6 +45,7 @@ export function mountControlsPanel() {
     onReset: () => { stop(); resetSettings(); },
   });
   onSettings(() => { document.body.classList.toggle("lefty", settings.leftHanded); });
+  return controls;
 }
 
 let stop = () => {};

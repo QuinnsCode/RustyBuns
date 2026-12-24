@@ -59,6 +59,8 @@ export function onSettings(f: () => void): () => void { listeners.add(f); f(); r
 /** The shared cog's look speeds and invert Y, set on mount and after every change. */
 let look: Look = { ...LOOK_DEFAULTS };
 export function setLook(l: Look) { look = l; }
+/** The shared cog's settings as they are now (rumble's rows are in `more`). */
+export const sharedLook = (): Look => look;
 export function setSettings(patch: Partial<Omit<Settings, "keys">>) { Object.assign(settings, patch); changed(); }
 export function resetSettings() { Object.assign(settings, { ...DEFAULTS, keys: { ...DEFAULTS.keys } }); changed(); }
 
@@ -74,6 +76,12 @@ export function rebind(action: Action, key: string): { clash: Action } | { reser
 }
 
 export const keyName = (k: string) => (k === " " ? "Space" : k.length === 1 ? k.toUpperCase() : k.replace(/^arrow/i, "").replace(/^./, (c) => c.toUpperCase()));
+
+/** How far the pad's right stick turns the look in `dt` seconds, `x` and `y` from -1 to 1 (y pushed down). Squared, so a small push aims. */
+export function stickTurn(x: number, y: number, dt: number): { yaw: number; pitch: number } {
+  const soft = (v: number) => v * Math.abs(v), k = 3.2 * dt;
+  return { yaw: -soft(x) * k * look.lookX * (settings.invertX ? -1 : 1), pitch: -soft(y) * k * 0.6 * look.lookY * (look.invertY ? -1 : 1) };
+}
 
 /** How far a look moves for a mouse or finger drag of (dx, dy) pixels: the turn to the left and the pitch up, in radians. */
 export function lookTurn(dx: number, dy: number, per: "mouse" | "touch"): { yaw: number; pitch: number } {
