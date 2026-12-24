@@ -54,7 +54,7 @@ float hdCell( vec3 x ) {
   for ( int k = 0; k < 8; k++ ) {
     vec3 c = b + vec3( float( k & 1 ), float( ( k >> 1 ) & 1 ), float( ( k >> 2 ) & 1 ) );
     vec3 j = vec3( hdHash( c ), hdHash( c + 31.7 ), hdHash( c + 57.3 ) ) - 0.5;
-    d = min( d, length( x - c - 0.5 - j * 0.5 ) );
+    d = min( d, length( x - c - 0.5 - j * 0.7 ) );
   }
   return d;
 }
@@ -86,3 +86,43 @@ export function hideDetail(s: Surface) {
     }`,
   };
 }
+
+/** Skin as it is on a real animal, over a baked hide's own colours: which beast wears which. */
+export type RealSkin = "ox" | "toad" | "ape" | "gecko";
+const REAL: Readonly<Record<string, RealSkin>> = { hodag: "ox", jackalope: "ape", squonk: "toad", agropelter: "ape", tatzelwurm: "gecko" };
+export const realSkin = (beast: string, part: string): RealSkin | null =>
+  /^(hide|skin|fur|hand|frill|crest)$/.test(part) ? REAL[beast.replace(/\.(lod\d|glb).*$/, "")] ?? null : null;
+
+/** `h` is the height at `p` (the model 1 tall), `tall` how far it stands (of the height), `dry` and `damp` the roughness of
+ * its low and high ground. Damp skin glints on each bump: one smooth highlight over the body reads as a balloon. */
+const REALS: Record<RealSkin, { tall: number; dry: number; damp: number; dark: number; freq: number; h: string }> = {
+  // thick hide cracked into plates, creased across
+  ox: { tall: 0.006, dry: 0.95, damp: 0.72, dark: 0.45, freq: 55, h: "float c = hdCell( p * 55.0 + 1.6 * hdNoise( p * 20.0 ) ); float w = abs( 2.0 * hdNoise( p * vec3( 26.0, 9.0, 9.0 ) ) - 1.0 ); h = ( 1.0 - smoothstep( 0.25, 0.75, c ) ) * 0.6 + smoothstep( 0.0, 0.3, w ) * 0.4;" },
+  // loose wet skin: folds, warts of every size, pores between
+  toad: { tall: 0.01, dry: 0.6, damp: 0.2, dark: 0.4, freq: 60, h: "float a = hdCell( p * 16.0 ), b = hdCell( p * 34.0 + 5.0 ), big = step( 0.45, hdNoise( p * 7.0 + 2.0 ) ); float f = abs( 2.0 * hdNoise( p * vec3( 8.0, 15.0, 8.0 ) ) - 1.0 ); h = 0.3 * smoothstep( 0.0, 0.25, f ) + 0.45 * big * ( 1.0 - smoothstep( 0.1, 0.42, a ) ) + 0.3 * ( 1.0 - smoothstep( 0.1, 0.45, b ) ) + 0.08 * hdNoise( p * 60.0 );" },
+  // an ape's bare face and palms: fine creases, dull
+  ape: { tall: 0.0012, dry: 0.9, damp: 0.6, dark: 0.2, freq: 90, h: "float w = abs( 2.0 * hdNoise( p * vec3( 30.0, 80.0, 30.0 ) ) - 1.0 ), v = abs( 2.0 * hdNoise( p * 90.0 + 9.0 ) - 1.0 ); h = 0.65 * smoothstep( 0.0, 0.3, w ) + 0.35 * smoothstep( 0.0, 0.35, v );" },
+  // round pebbles packed close with a bigger one here and there, a little sticky
+  gecko: { tall: 0.007, dry: 0.6, damp: 0.16, dark: 0.5, freq: 62, h: "float a = hdCell( p * 62.0 ), b = hdCell( p * 21.0 + 3.0 ); h = 0.6 * sqrt( 1.0 - smoothstep( 0.0, 0.62, a ) ) + 0.5 * ( 1.0 - smoothstep( 0.08, 0.36, b ) );" },
+};
+/** Its GLSL, spliced in as `hideDetail`'s is. `cover` is how much of the skin a coat hides there (GLSL, 0 to 1). */
+export function realDetail(s: RealSkin, cover: string) {
+  const p = REALS[s];
+  return {
+    key: `real-${s}`,
+    vert: "vHideP = position / max( uTop, 1e-4 );",
+    pars: `varying vec3 vHideP;\n${HELPERS}`,
+    frag: `{
+      vec3 p = vHideP; float h = 0.0;
+      ${p.h}
+      float px = length( fwidth( p ) ), fade = ( 1.0 - smoothstep( 0.35, 0.95, px * ${p.freq.toFixed(1)} ) ) * ( 1.0 - ${cover} );
+      float m = length( fwidth( vViewPosition ) ) / max( px, 1e-6 ); // metres in one height of the beast
+      normal = hdPerturb( - vViewPosition, normal, vec2( dFdx( h ), dFdy( h ) ) * ${p.tall.toFixed(4)} * m * fade, faceDirection );
+      diffuseColor.rgb *= mix( 1.0, mix( ${(1 - p.dark).toFixed(2)}, 1.12, smoothstep( 0.1, 0.7, h ) ), fade );
+      roughnessFactor = mix( ${((p.dry + p.damp) / 2 + 0.1).toFixed(2)}, mix( ${p.dry.toFixed(2)}, ${p.damp.toFixed(2)}, smoothstep( 0.35, 0.8, h ) ), fade );
+    }`,
+  };
+}
+/** TRIAL: 0 keeps a beast's storybook colours, 1 mutes them to a real animal's. */
+export const TONE = { value: 1 };
+export const TONE_COLOR = "\n  { float l = dot( diffuseColor.rgb, vec3( 0.3, 0.59, 0.11 ) ); diffuseColor.rgb = mix( diffuseColor.rgb, mix( vec3( l ), diffuseColor.rgb, 0.5 ) * vec3( 0.92, 0.84, 0.74 ), uTone ); }";

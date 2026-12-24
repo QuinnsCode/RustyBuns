@@ -22,8 +22,9 @@ import { bakedLoader, bakedPath, DETAILS, type Detail } from "./baked.ts";
 import { pupils } from "./eyes.ts";
 import { Secondary } from "./secondary.ts";
 import { CARD_COLOR, CARD_FACE, CARD_FRAG_PARS, CARD_LIGHT, CARD_NORMAL, CARD_VERT, CARD_VERT_PARS, LOOSE_PARS, LooseLag, looseVert, cardParts, looseParts, reachOf, rootOf, soundNormals, tipOf } from "./loose.ts";
+import { BARE, type Coat, coatFor, coatMesh, coatUniforms, type CoatUniforms, FUR_COLOR, FUR_FRAG_PARS, FUR_VERT, FUR_VERT_PARS, lengths, ROOT_COLOR, ROOT_FRAG_PARS, ROOT_VERT, ROOT_VERT_PARS } from "./fur.ts";
 import { smoothNormals } from "./smooth.ts";
-import { hideDetail, surfaceFor, surfaceOf, type Surface } from "./hide.ts";
+import { hideDetail, realDetail, type RealSkin, realSkin, surfaceFor, surfaceOf, type Surface, TONE, TONE_COLOR } from "./hide.ts";
 import type { Archetype, Body, Move } from "./roster.ts";
 import type { Motion } from "./moves.ts";
 import { FX_TIME, fieldLook, type FieldLook } from "./effects.ts";
@@ -311,7 +312,7 @@ export function reloadBeast(id: string): Promise<Beast | null> {
  * sky fill in shadow against the warm sun, a view-dependent rim, and a value gradient dark at the feet to
  * bright at the head. `top` is the model's height, shared by every material of one beast.
  */
-const SHADE_KEY = "beast-shade-v3";
+const SHADE_KEY = "beast-shade-v4";
 /** How much each material is flashing now (0 or 1), as its shader reads it: a flash sits on the edges of the body, so a
  * charging beast keeps its own colours. Over the whole hide it washed out to cream. */
 const flashing = new WeakMap<THREE.Material, { value: number }>();
@@ -319,15 +320,17 @@ const flashOf = (m: THREE.Material) => { let u = flashing.get(m); if (!u) flashi
 /** A spot on a model whose normals cancel out has none to normalize: a NaN pixel, which the bloom spreads into a black block
  * over most of the screen. There it faces the camera instead. (`!( x > y )` is also true of a NaN.) */
 const WHOLE_NORMAL = "if ( !( dot( normal, normal ) > 0.5 ) ) normal = normalize( vViewPosition );";
-function stylize(m: THREE.MeshStandardMaterial, top: { value: number }, name: string, fx: FieldLook | null = null, amt: { value: number } = { value: 1 }, surface: Surface = "hide", loose: LooseLag["uniforms"] | null = null, card = false) {
+function stylize(m: THREE.MeshStandardMaterial, top: { value: number }, name: string, fx: FieldLook | null = null, amt: { value: number } = { value: 1 }, surface: Surface = "hide", loose: LooseLag["uniforms"] | null = null, card = false, coat: { u: CoatUniforms; layer: boolean } | null = null, real: RealSkin | null = null) {
   // a hide baked into a map (beast.py `hide`) already draws its grain; the shader's own on top washed it out
   // a card is too thin and flat for the grain: its bump tore along the edges and its tips lightened toward white (#5199)
-  const kind = m.map || card ? null : surfaceFor(name, surface), hd = kind ? hideDetail(kind) : null;
+  const kind = m.map || card || real ? null : surfaceFor(name, surface), hd = real ? realDetail(real, coat ? "vFurL * uFurStand * ( 1.0 - uFurThin )" : "0.0") : kind ? hideDetail(kind) : null;
   const hard = /horn|claw|spike|tooth|teeth|beak|talon|tusk|fang|bone/.test(name);
   if (hard) m.roughness = Math.min(m.roughness, 0.32);
   else if (m.roughnessMap) m.roughness = 1; // a baked hide's roughness map says where it shines (wet skin, a scale's crown)
   else m.roughness = Math.max(0.78, Math.min(m.roughness, 0.9)); // hide, fur and scale take light softly: no vinyl sheen
-  if (card) { m.roughness = 1; m.metalness = 0; }
+  const toned = !!(coat || real || m.userData.real);
+  if (card || coat) { m.roughness = 1; m.metalness = 0; }
+  if (coat || real) { m.roughness = 1; m.roughnessMap = null; } // hair doesn't shine; a real skin says itself where it is damp
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uTop = top; sh.uniforms.uFlash = flashOf(m);
     if (fx) { sh.uniforms.uFxTime = FX_TIME; sh.uniforms.uFxAmt = amt; }
@@ -339,6 +342,10 @@ function stylize(m: THREE.MeshStandardMaterial, top: { value: number }, name: st
     }
     if (card) {
       sh.vertexShader = CARD_VERT_PARS + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n" + CARD_VERT).replace("#include <beginnormal_vertex>", "#include <beginnormal_vertex>\n" + CARD_NORMAL);
+    }
+    if (coat) {
+      Object.assign(sh.uniforms, coat.u);
+      sh.vertexShader = (coat.layer ? FUR_VERT_PARS : ROOT_VERT_PARS) + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n" + (coat.layer ? FUR_VERT : ROOT_VERT));
     }
     // half-Lambert squared: a surface turned from the light keeps a soft share of it
     // only the diffuse term is wrapped: the specular BRDF divides by the true N.L and blows up on the dark side
@@ -354,7 +361,7 @@ function stylize(m: THREE.MeshStandardMaterial, top: { value: number }, name: st
         // rather than stacking on it. And a pale hide has no dark to set a light edge against: a full rim on it glazed the
         // whole silhouette into glass (#4265).
         float beastLum = dot( diffuseColor.rgb, vec3( 0.3, 0.59, 0.11 ) );
-        float beastRim = mix( 0.35, 1.0, smoothstep( 0.35, 0.8, roughnessFactor ) ) * ( 1.0 - 0.6 * smoothstep( 0.15, 0.6, beastLum ) );
+        float beastRim = ${coat ? "0.12" : "0.4"} * mix( 0.35, 1.0, smoothstep( 0.35, 0.8, roughnessFactor ) ) * ( 1.0 - 0.6 * smoothstep( 0.15, 0.6, beastLum ) );
         {
           vec3 wN = inverseTransformDirection( normal, viewMatrix );
           float sky = wN.y * 0.5 + 0.5;
@@ -371,9 +378,24 @@ function stylize(m: THREE.MeshStandardMaterial, top: { value: number }, name: st
       .replace("#include <clearcoat_normal_fragment_begin>", `${WHOLE_NORMAL}\n#include <clearcoat_normal_fragment_begin>`);
     if (hd) sh.fragmentShader = hd.pars + sh.fragmentShader.replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n" + hd.frag);
     if (card) sh.fragmentShader = CARD_FRAG_PARS + sh.fragmentShader.replace("#include <color_fragment>", "#include <color_fragment>\n" + CARD_COLOR).replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\n" + CARD_FACE);
+    if (coat) sh.fragmentShader = (coat.layer ? FUR_FRAG_PARS : ROOT_FRAG_PARS) + sh.fragmentShader.replace("#include <color_fragment>", "#include <color_fragment>\n" + (coat.layer ? FUR_COLOR : ROOT_COLOR));
+    if (toned) { sh.uniforms.uTone = TONE; sh.fragmentShader = "uniform float uTone;\n" + sh.fragmentShader.replace("#include <roughnessmap_fragment>", TONE_COLOR + "\n#include <roughnessmap_fragment>"); }
     if (fx) sh.fragmentShader = "varying vec3 vFxPos;\nuniform float uFxTime;\nuniform float uFxAmt;\n" + fx.helpers + sh.fragmentShader;
   };
-  m.customProgramCacheKey = () => SHADE_KEY + (fx ? ":" + fx.key : "") + (hd ? ":" + hd.key : "") + (loose ? ":loose" : "") + (card ? ":card" : "");
+  m.customProgramCacheKey = () => SHADE_KEY + (fx ? ":" + fx.key : "") + (hd ? ":" + hd.key : "") + (loose ? ":loose" : "") + (card ? ":card" : "") + (coat ? (coat.layer ? ":fur" : ":roots") : "") + (toned ? ":toned" : "");
+}
+
+/** How long the coat is at each vertex of a beast's part (fur.ts), worked out once a beast. */
+const furs = new WeakMap<Beast, Map<number, Float32Array>>();
+function furFor(beast: Beast, part: number, coat: Coat): Float32Array {
+  let m = furs.get(beast); if (!m) furs.set(beast, m = new Map());
+  let f = m.get(part);
+  if (!f) {
+    const parts = beast.model.parts, nameOf = (p: (typeof parts)[number]) => (Array.isArray(p.material) ? p.material[0] : p.material)?.name ?? "";
+    f = lengths(parts[part]!.geometry.getAttribute("position"), parts.filter((p) => BARE.test(nameOf(p))).map((p) => p.geometry.getAttribute("position")), beast.sheet.height, coat.bare);
+    m.set(part, f);
+  }
+  return f;
 }
 
 const CONTACT_GEO = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
@@ -934,18 +956,27 @@ export class Puppet {
       g.setAttribute("skinWeight", new THREE.Float32BufferAttribute(rig.skinWeight.slice(part.start * 4, (part.start + part.count) * 4), 4));
       const mats = Array.isArray(part.material) ? part.material : [part.material];
       const own = mats.map((m) => m.clone());
+      const name = mats[0]?.name ?? "", coat = card || own.length > 1 ? null : coatFor(model.name, name, surface), coatU = coat && coatUniforms(coat, sheet.height);
+      if (coat) g.setAttribute("aFur", new THREE.BufferAttribute(furFor(beast, pi, coat), 1));
       const isEye = own.length === 1 && own[0]!.name === "eye";
       for (const m of own) if (m instanceof THREE.MeshStandardMaterial) {
         // an eye is wet and glossy with a glow behind it, not a lamp; flames and markings keep the colour they were given
         if (isEye) { this.lids.push({ m, open: m.color.clone(), shut: m.color.clone().multiplyScalar(0.12) }); m.roughness = 0.08; m.metalness = 0; m.emissiveIntensity = Math.min(m.emissiveIntensity, 1.2); }
         else if (m.emissiveIntensity > 0 && m.emissive.getHex() !== 0) m.toneMapped = false;
-        else stylize(m, this.top, m.name, look, amt, surface, reach && this.loose ? this.loose.uniforms : null, card);
+        else if ((m.userData.real = !!realSkin(model.name, "hide")), true) stylize(m, this.top, m.name, look, amt, surface, reach && this.loose ? this.loose.uniforms : null, card, coatU && { u: coatU, layer: false }, realSkin(model.name, name));
         this.materials.push(m); this.glow.push({ color: m.emissive.clone(), intensity: m.emissiveIntensity }); }
       const sm = new THREE.SkinnedMesh(g, own.length === 1 ? own[0]! : own);
       sm.bind(skeleton, new THREE.Matrix4());
       sm.frustumCulled = false;
       sm.castShadow = true;
       inner.add(sm);
+      const skin = mats[0];
+      if (coatU && skin instanceof THREE.MeshStandardMaterial) {
+        const m = skin.clone();
+        stylize(m, this.top, name, look, amt, surface, reach && this.loose ? this.loose.uniforms : null, false, { u: coatU, layer: true });
+        this.materials.push(m); this.glow.push({ color: m.emissive.clone(), intensity: m.emissiveIntensity });
+        inner.add(coatMesh(sm, m, coatU, sheet.height, coat!));
+      }
       const pupil = isEye ? pupils(g, g.getAttribute("skinIndex").array, g.getAttribute("skinWeight").array) : null;
       if (pupil) {
         const pm = new THREE.SkinnedMesh(pupil, new THREE.MeshStandardMaterial({ color: 0x0a0806, roughness: 0.05 }));
