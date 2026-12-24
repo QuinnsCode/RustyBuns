@@ -67,6 +67,13 @@ export const ANCHORS: { [name: string]: Place } = {
   "arrival.commander": at(0, 0, -11),
 };
 
+/** Which way whoever stands at an anchor faces, radians round from +z (0, toward the door, when it isn't here). */
+export const FACING: { [anchor: string]: number } = {
+  "pit.tactical": Math.PI, "pit.sensors": Math.PI, "pit.helm": Math.PI, "pit.comms": Math.PI,
+  "drill.recruit": Math.PI, "wing.you": Math.PI, "arrival.commander": Math.PI,
+  "bridge.flag": -0.6, "bridge.aside": 0.6, "leap.instructor": -0.2,
+};
+
 export const CUES = ["hands.move", "hail.open", "ghost.replay", "walk.go"] as const;
 
 /** `war.<film>.<actor or flight>`: where a staged film's ship or wing is (src/cinema/films). */
