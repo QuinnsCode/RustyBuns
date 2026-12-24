@@ -1,12 +1,13 @@
 // Plays a cutscene (cutscene.ts) in the battle's own three.js scene: builds its cast from the
 // battle's models, turns its frame onto the field at an origin, and each frame poses the actors,
 // flies the camera and puts up the words, under letterbox bars in the storyteller's lettering.
-// Space, Enter, Esc or a click skips it. The battle doesn't step while it plays.
+// Space, Enter, Esc, a click or any face button of a pad skips it. The battle doesn't step while it plays.
 import * as THREE from "three";
 import { actorsAt, cameraAt, castOf, firedBetween, lengthOf, place, wordsAt, type Cutscene, type Noise, type Origin } from "./cutscene.ts";
 import { animate, crate, dropship, fire, marine, wooka } from "./models.ts";
 import type { Sfx } from "./sfx.ts";
 import { makeBubbles } from "../ui/bubbles.ts";
+import { battlePad, paused } from "../pad.ts";
 
 export interface Stage {
   scene: THREE.Scene;
@@ -102,6 +103,9 @@ export function playCutscene(cut: Cutscene, stage: Stage, origin: Origin): Promi
       else sfx.chime();
     };
     const frame = (now: number) => {
+      const pad = battlePad.poll();
+      if (paused.on) { last = now; raf = requestAnimationFrame(frame); return; }
+      if (pad.raw.some((b) => b < 4)) return finish();
       const dt = Math.min(0.1, (now - last) / 1000), t0 = t;
       last = now;
       t += dt;

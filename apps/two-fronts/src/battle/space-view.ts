@@ -15,6 +15,7 @@ import { makeBolts, makeParticles, makeRings, makeTrails, type BoltDraw } from "
 import { makeSfx } from "./sfx.ts";
 import { icon } from "../ui/icons.ts";
 import { settings } from "../settings.ts";
+import { battlePad, onPad, padButton, paused } from "../pad.ts";
 import { isTouch, mountTouch } from "./touch.ts";
 
 const BOLT_COLORS = { marines: 0xff4a4a, wooka: 0x8cff5a };
@@ -276,6 +277,19 @@ export function playSpaceBattle(spec: SpaceBattleSpec, canvas: HTMLCanvasElement
       { id: "brake", icon: "octagon", label: "Brake", hold: true, on: (d) => { d ? keys.add(settings.keys.back) : keys.delete(settings.keys.back); } },
     ],
   }) : null;
+  // A pad: the left stick points the fighter, the triggers fire and boost and brake as pad.ts binds them.
+  let padFire = false, throttle = 0;
+  const readPad = () => {
+    const p = battlePad.poll();
+    padFire = p.held.has("fire");
+    if (p.raw.length) sfx.wake();
+    if (p.left.x || p.left.y) mouse.set(p.left.x * 0.9, -p.left.y * 0.9);
+    const now = (p.held.has("boost") ? 1 : 0) - (p.held.has("brake") ? 1 : 0);
+    if (now === throttle) return;
+    keys.delete(settings.keys.forward); keys.delete(settings.keys.back);
+    if (now) keys.add(now > 0 ? settings.keys.forward : settings.keys.back);
+    throttle = now;
+  };
   document.body.classList.add("space-2d");
   const aimPoint = new THREE.Vector3(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   // Where the mouse points on the hero's level, and so where to turn.
@@ -310,6 +324,7 @@ export function playSpaceBattle(spec: SpaceBattleSpec, canvas: HTMLCanvasElement
   const proj = new THREE.Vector3();
   let heroHp = Infinity;
   let handOver = false;
+  paused.handOver = () => { handOver = true; };
   hud.onpointerdown = (e) => { if ((e.target as HTMLElement).id === "b-auto") handOver = true; };
 
   const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
@@ -321,7 +336,7 @@ export function playSpaceBattle(spec: SpaceBattleSpec, canvas: HTMLCanvasElement
       return `<div class="tickets ${spec.factions[s]}" title="Cruisers still up, and their hull left"><b>${s === mine ? "You" : "Enemy"}</b><span>▲ ${line.length}</span><i style="width:${Math.max(0, hull) * 100}%"></i></div>`;
     };
     const boost = keys.has(settings.keys.forward) ? "▶▶" : keys.has(settings.keys.back) ? "◀" : "▶";
-    const help = opts.watch ? "Watching: the AI flies your fighter" : b.time < 10 ? touch ? `Drag to steer · fire, boost and brake on the right` : `Mouse steers · hold the button to fire · W boost · S brake · wheel zooms · M sound` : "";
+    const help = opts.watch ? "Watching: the AI flies your fighter" : b.time < 10 ? onPad() ? `Left stick steers · ${padButton("fire")} fire · ${padButton("boost")} boost · ${padButton("brake")} brake` : touch ? `Drag to steer · fire, boost and brake on the right` : `Mouse steers · hold the button to fire · W boost · S brake · wheel zooms · M sound` : "";
     hud.innerHTML = `
       <div class="b-top">${fleet(mine)}
         <div class="b-clock" title="Time left. When it runs out, the side with more cruiser hull left holds the orbit (the defender on a tie)."><span class="clock">${fmt(Math.max(0, SPACE_LIMIT - b.time))}</span><sup>i</sup></div>
@@ -375,12 +390,14 @@ export function playSpaceBattle(spec: SpaceBattleSpec, canvas: HTMLCanvasElement
     let last = performance.now(), acc = 0, hudAt = 0, raf = 0, endAt = 0;
     const rec = spaceRecorder();
     const frame = (now: number) => {
+      if (paused.on) { battlePad.poll(); firing = padFire = false; keys.clear(); last = now; raf = requestAnimationFrame(frame); return; }
+      readPad();
       const dt = Math.min(0.25, (now - last) / 1000);
       acc += dt;
       last = now;
       while (handOver && !b.over) stepSpace(b, null);
       while (acc >= DT && !b.over) {
-        const input = rec.take({ yaw: aimYaw, pitch: aimPitch, throttle: (keys.has(settings.keys.forward) ? 1 : 0) - (keys.has(settings.keys.back) ? 1 : 0), fire: firing });
+        const input = rec.take({ yaw: aimYaw, pitch: aimPitch, throttle: (keys.has(settings.keys.forward) ? 1 : 0) - (keys.has(settings.keys.back) ? 1 : 0), fire: firing || padFire });
         stepSpace(b, opts.watch ? null : input);
         acc -= DT;
       }
@@ -520,7 +537,7 @@ export function playSpaceBattle(spec: SpaceBattleSpec, canvas: HTMLCanvasElement
         env.dispose();
         renderer.dispose();
         sfx.close();
-        hud.onpointerdown = null;
+        hud.onpointerdown = paused.handOver = null;
         resolve({ ...b.over, inputs: rec.log() });
         return;
       }

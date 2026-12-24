@@ -2465,6 +2465,21 @@ A script plays each app for real in Chrome, records it, and cuts short reels fro
 
 </details>
 
+### Two Fronts plays with only a gamepad, at arm's length
+
+You can play the full war in Two Fronts with a gamepad: the title, the map, the cards and the battles. Two presses take you from the title to your first move.
+
+<details><summary>More</summary>
+
+- A yellow ring always shows which control is in your hand. It moves the way the screen is laid out. The shoulder buttons go through the phases of the turn.
+- At 1280x720, each letter is 24 px or more, and nothing is in the outer 5% of the screen. The phone layout did not change.
+- Start or Esc opens the pause menu: resume, how to play, settings and quit.
+- A new phase, a played card and a fight result each get one short movement. A fight result also shakes the pad. You can turn off the two effects: use reduced motion for the first and the Rumble setting for the second.
+
+See [the game's README](apps/two-fronts/README.md).
+
+</details>
+
 ### Every screen, from a small phone to an open foldable, checked by a robot
 
 One command opens each web app on seven phones and a desktop, and draws a board of screenshots with each place where a layout broke.
