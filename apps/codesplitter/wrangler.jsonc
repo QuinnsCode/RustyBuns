@@ -61,6 +61,14 @@
         "limit": 20,
         "period": 60
       }
+    },
+    {
+      "name": "PLAY_LIMIT",
+      "namespace_id": "6472",
+      "simple": {
+        "limit": 600,
+        "period": 60
+      }
     }
   ],
   "queues": {

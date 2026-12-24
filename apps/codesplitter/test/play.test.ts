@@ -6,11 +6,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildPlayKit } from "../src/play-kit.ts";
 import { KIT, outside } from "../src/play.ts";
+import config from "../rustybuns.config.ts";
 import { local } from "./app-kit.ts";
 
 const STARTER = join(import.meta.dir, "../../starter-game");
 const FILES = ["index.html", "package.json", "content/first-screen.json", "src/eqosys.ts", "src/game.ts", "src/main.ts", "src/style.css"];
 const read = (path: string) => readFileSync(join(STARTER, path), "utf8");
+/** What the config lets one address ask for in a minute. */
+const most = (name: "PLAY_LIMIT" | "AUTH_LIMIT") => { const b = config.bindings?.[name]; if (b?.type !== "ratelimit") throw new Error(`${name} is not a rate limit`); return b.simple.limit; };
 let call: Awaited<ReturnType<typeof local>>, kit = "";
 const at = "/api/repos/ana/moon-golf";
 const send = (user: string | null, path: string, body: unknown, method = "POST", headers: Record<string, string> = {}) => call(user, path, { method, headers, body: typeof body === "string" ? body : JSON.stringify(body) });
@@ -90,4 +93,64 @@ test("a private repo doesn't play, and a library comes from esm.sh at the versio
   await send("ana", "/api/repos/ana/secret/files", { path: "index.html", content: "<h1>hi" });
   for (const p of ["play/", "play-version", "play-guide"]) expect((await call("bo", `/api/repos/ana/secret/${p}`)).status).toBe(404);
   expect(outside('{"dependencies":{"three":"^0.180.0","@rustybuns/util":"^0.1.12"}}')).toEqual({ three: "https://esm.sh/three@0.180.0", "three/": "https://esm.sh/three@0.180.0/" });
+});
+
+test("asking for the version reads one row and no file, and still hears of an edit, a new file and a removed one", async () => {
+  await (await call(null, `${at}/play/`)).text();
+  const env = call.env as unknown as { FILES: { get(id: unknown): unknown }; DB: { prepare(sql: string): unknown } };
+  const files = env.FILES, db = env.DB;
+  let opened = 0;
+  const asked: string[] = [];
+  const version = async () => ((await (await call(null, `${at}/play-version`)).json()) as { version: string }).version;
+  env.FILES = new Proxy(files, { get: (t, k) => k === "get" ? (id: unknown) => { opened++; return t.get(id); } : Reflect.get(t, k) });
+  env.DB = new Proxy(db, { get: (t, k) => { if (k === "prepare") return (sql: string) => { asked.push(sql); return t.prepare(sql); }; const v: unknown = Reflect.get(t, k); return typeof v === "function" ? v.bind(t) : v; } });
+  let last = "";
+  try {
+    last = await version();
+    expect(opened).toBe(0);
+    expect(asked).toHaveLength(1);
+    // The count is live: reading the game itself does open files.
+    await (await call(null, `${at}/play/src/game.ts`)).text();
+    expect(opened).toBeGreaterThan(0);
+  } finally { env.FILES = files; env.DB = db; }
+  expect(await version()).toBe(last);
+  const moved = async () => { const by = Date.now() + 3000; let now = last; while (now === last && Date.now() < by) { await Bun.sleep(20); now = await version(); } expect(now).not.toBe(last); last = now; };
+  expect((await send("ana", `${at}/play/src/game.ts`, "export const a = 1;\n", "PUT")).status).toBe(200);
+  await moved();
+  await send("ana", `${at}/files`, { path: "src/extra.ts", content: "" });
+  await moved();
+  await call.env.DB.prepare("DELETE FROM files WHERE owner = 'ana' AND repo = 'moon-golf' AND path = 'src/extra.ts'").run();
+  await moved();
+});
+
+test("a flood of public reads is refused before it reads anything, and a load with a minute of asking is not", async () => {
+  const env = call.env as unknown as Record<string, unknown>, hits = new Map<string, number>();
+  const limiter = (max: number) => ({ limit: async ({ key }: { key: string }) => { hits.set(key, (hits.get(key) ?? 0) + 1); return { success: hits.get(key)! <= max }; } });
+  const from = (ip: string, path: string) => call(null, `${at}/${path}`, { headers: { "cf-connecting-ip": ip } }).then((r) => r.status);
+  env.PLAY_LIMIT = limiter(most("PLAY_LIMIT"));
+  env.AUTH_LIMIT = limiter(most("AUTH_LIMIT"));
+  try {
+    // A page, its files and the kit, then every ask of its busiest minute.
+    for (const path of ["play/", ...FILES.map((f) => `play/${f}`), ...KIT.map((k) => `play/_kit/${k}.js`)]) expect(await from("203.0.113.1", path)).toBe(200);
+    for (let i = 0; i < 30; i++) expect(await from("203.0.113.1", "play-version")).toBe(200);
+    hits.set("play:203.0.113.2", most("PLAY_LIMIT"));
+    for (const path of ["play-version", "play/", "play/src/game.ts"]) expect(await from("203.0.113.2", path)).toBe(429);
+    hits.set("play-guide:203.0.113.2", most("AUTH_LIMIT") - 1);
+    expect([await from("203.0.113.2", "play-guide"), await from("203.0.113.2", "play-guide")]).toEqual([200, 429]);
+  } finally { delete env.PLAY_LIMIT; delete env.AUTH_LIMIT; }
+});
+
+test("what a page left in window.name is storage only where it is an object's texts", async () => {
+  const html = await (await call(null, `${at}/play/`)).text();
+  const boot = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]!).find((s) => s.includes("sessionStorage"))!;
+  const code = boot.slice(boot.indexOf("(() => {"));
+  const stored = (name: string) => {
+    const window: Record<string, unknown> = { name };
+    // No localStorage here, as in a sandboxed page; the rest of the boot needs a real page, and stops after storage is set.
+    try { new Function("window", "document", "addEventListener", "localStorage", code.replace("void localStorage", "throw 1"))(window, {}, () => {}, undefined); } catch { /* past storage */ }
+    return window.localStorage as Storage;
+  };
+  const kept = stored('{"best":"12","n":5,"o":{}}');
+  expect([kept.length, kept.getItem("best"), kept.getItem("n"), kept.getItem("constructor")]).toEqual([1, "12", null, null]);
+  for (const bad of ["", "null", "[\"a\"]", "\"text\"", "{oops"]) expect(stored(bad).length).toBe(0);
 });

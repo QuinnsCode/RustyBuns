@@ -24,6 +24,7 @@ import { FileDoc } from "./file-do.ts";
 import { actingAs, onBehalfOf } from "./identity.ts";
 import { isPlayRead, LIBRARY_HOSTS, runsAsApp } from "./page.ts";
 import { repoRow } from "./repos.ts";
+import { edgeLimit } from "./security.ts";
 import { eqosysApp, EQOSYS_FILE } from "./starter.ts";
 import { diffToOps } from "./sync.ts";
 import { byToken, mint } from "./tokens.ts";
@@ -129,11 +130,13 @@ async function find(env: Env, owner: string, repo: string, path: string): Promis
  */
 const BOOT = `(() => {
   try { void localStorage; } catch {
-    let kept = {};
-    try { const v = JSON.parse(window.name || "{}"); if (v && typeof v === "object") kept = v; } catch {}
-    const put = () => { window.name = JSON.stringify(kept); };
-    const store = { getItem: (k) => kept[k] ?? null, setItem: (k, v) => { kept[k] = String(v); put(); }, removeItem: (k) => { delete kept[k]; put(); },
-      clear: () => { kept = {}; put(); }, key: (i) => Object.keys(kept)[i] ?? null, get length() { return Object.keys(kept).length; } };
+    // window.name is whatever the last page here left in it: only a plain object's texts are taken.
+    const texts = (v) => v && typeof v === "object" && !Array.isArray(v) ? Object.entries(v).filter(([, x]) => typeof x === "string") : [];
+    let kept = new Map();
+    try { kept = new Map(texts(JSON.parse(window.name || "{}"))); } catch {}
+    const put = () => { window.name = JSON.stringify(Object.fromEntries(kept)); };
+    const store = { getItem: (k) => kept.get(String(k)) ?? null, setItem: (k, v) => { kept.set(String(k), String(v)); put(); }, removeItem: (k) => { kept.delete(String(k)); put(); },
+      clear: () => { kept.clear(); put(); }, key: (i) => [...kept.keys()][i] ?? null, get length() { return kept.size; } };
     for (const n of ["localStorage", "sessionStorage"]) Object.defineProperty(window, n, { value: store, configurable: true });
   }
   const errors = window.__playErrors = [];
@@ -184,16 +187,24 @@ function page(html: string, o: { copy: string | null; pkg: string | null; at: st
   return at ? out.slice(0, at.index + at[0].length) + head + out.slice(at.index + at[0].length) : head + out;
 }
 
-/** Whether a repo plays: public and still here. */
-const plays = async (env: Env, owner: string, repo: string) => (await repoRow(env, owner, repo, "visibility", { liveAt: Date.now() }))?.visibility === "public";
+/** A repo that plays (public and still here), with the number that moves when a file of it changes; null for any other. */
+async function plays(env: Env, owner: string, repo: string) {
+  const r = await repoRow(env, owner, repo, "visibility, play_rev", { liveAt: Date.now() });
+  return r?.visibility === "public" ? { version: String(r.play_rev ?? 0), counted: r.play_rev !== null } : null;
+}
 const eqosysAt = (env: Env) => env.EQOSYS_ISSUER ? new URL(env.EQOSYS_ISSUER).origin : undefined;
 
 /** GET the game: its page, a file of it, or a part of the kit. Answered the same to anyone, so it never asks who is there. */
 export async function playRead(req: Request, env: Env, p: string[], onPagesHost = false): Promise<Response | null> {
   if (!isPlayRead(req, p)) return null;
   const owner = p[2]!, repo = p[3]!, url = new URL(req.url), at = `/api/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/play`;
-  if (!(await plays(env, owner, repo))) return fail("NoSuchRepo", "no public repo here to play");
-  if (p[4] === "play-version") return json({ version: await version(env, owner, repo) }, 200, { "access-control-allow-origin": "*", "cache-control": "no-store" });
+  // Anyone may ask, so a flood stops here, before it reads a thing.
+  const flood = await edgeLimit(req, env, "play", env.PLAY_LIMIT);
+  if (flood) return flood;
+  const game = await plays(env, owner, repo);
+  if (!game) return fail("NoSuchRepo", "no public repo here to play");
+  // One row, however many files the game has: this is what every open game keeps asking.
+  if (p[4] === "play-version") return json({ version: game.version }, 200, { "access-control-allow-origin": "*", "cache-control": "no-store" });
   if (!p[5] && !url.pathname.endsWith("/")) return new Response(null, { status: 302, headers: { location: `${at}/${url.search}` } });
   if (!onPagesHost && runsAsApp(req)) return fail("PageSandboxOnly", "a game's files run only inside its own sandbox");
   const eqosys = eqosysAt(env);
@@ -220,10 +231,13 @@ export async function playRead(req: Request, env: Env, p: string[], onPagesHost 
   if (url.searchParams.has("source")) return send(f.text, "text/plain; charset=utf-8");
   const kind = extOf(f.path);
   if (kind === "html") {
-    // Opening a file for the first time changes the version too: open the game's source now, or a first visit would reload itself.
-    await sources(env, owner, repo);
+    // Its first play ever starts the count. Opening a file for the first time moves it, so the source is opened before.
+    if (!game.counted) {
+      await sources(env, owner, repo);
+      await env.DB.prepare("UPDATE repos SET play_rev = ? WHERE owner = ? AND name = ? AND play_rev IS NULL").bind(Date.now(), owner, repo).run();
+    }
     // Read before the files are, so a save landing while they are read reloads the page rather than going unseen.
-    const at0 = await version(env, owner, repo);
+    const at0 = game.counted ? game.version : (await plays(env, owner, repo))?.version ?? "0";
     const [copy, pkg, eq] = await Promise.all([textOf(env, owner, repo, "content/first-screen.json"), textOf(env, owner, repo, "package.json"), textOf(env, owner, repo, EQOSYS_FILE)]);
     try { return send(page((await textOf(env, owner, repo, f.path)) ?? f.text, { copy, pkg, at, version: at0, eqosys, app: eq ? eqosysApp(eq) : null }), "text/html; charset=utf-8"); }
     catch (e) { return send(`<!doctype html><meta charset="utf-8"><script>window.__playVersion=${JSON.stringify(`${at}-version`)};${BOOT}</script><body style="font:16px system-ui;padding:24px"><b>The page can't be drawn.</b><p>${esc(sayOf(e))}`, "text/html; charset=utf-8"); }
@@ -235,16 +249,6 @@ export async function playRead(req: Request, env: Env, p: string[], onPagesHost 
     if (kind === "css") return js(`document.head.append(Object.assign(document.createElement("style"),{textContent:${JSON.stringify(f.text)}}));`);
   }
   return TEXT[kind] ? send(f.text, `${TEXT[kind]}; charset=utf-8`) : fail("NoSuchFile", "not a file a game serves");
-}
-
-/** Every file opened so far with the rev it is at: the same string until one changes. */
-async function version(env: Env, owner: string, repo: string) {
-  const { results } = await env.DB.prepare("SELECT path FROM files WHERE owner = ? AND repo = ? ORDER BY path LIMIT 200").bind(owner, repo).all<{ path: string }>();
-  const revs = await Promise.all(results.map(async ({ path }) => {
-    const res = await toFile(env, owner, repo, path, "anon", "file", { headers: { "x-codesplitter-crew": "0" } }).catch(() => null);
-    return `${path}:${res?.ok ? (await readJson(res, FileDoc))?.rev ?? 0 : 0}`;
-  }));
-  return revs.join(" ");
 }
 
 /** How a game from the starter is put together, for whichever AI is changing it. */
@@ -314,6 +318,9 @@ Read the guide now. Then tell me in two sentences what the game is, and ask me w
 export async function playRoutes(req: Request, env: Env, p: string[], user: string | null, can: { write: boolean }, self: (r: Request) => Promise<Response>): Promise<Response | null> {
   const owner = p[2]!, repo = p[3]!, url = new URL(req.url), at = `${url.origin}/api/repos/${owner}/${repo}`;
   if (p[4] === "play-guide" && !p[5] && req.method === "GET") {
+    // It reads every source and needs no sign-in, so it gets the tighter count.
+    const flood = await edgeLimit(req, env, "play-guide");
+    if (flood) return flood;
     if (!(await plays(env, owner, repo))) return fail("NoSuchRepo", "only a public repo plays: make it public first");
     const files = await sources(env, owner, repo);
     return json({ guide: guide(titleOf(files, repo), handleIn(files)), play: `${at}/play/`, files });
