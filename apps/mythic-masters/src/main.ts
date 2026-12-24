@@ -915,7 +915,7 @@ const world = worldView(scene, camera, {
       return "";
     },
   },
-  book: (line) => { tell("book", line); buzz("soft"); },
+  book: (line, how = "soft") => { tell("book", line, how === "soft"); if (how !== "quiet") buzz(how); },
   section: (g, k) => {
     if (!journey || world.hunted) return; // a new game's Tape 1 has the pines to itself, and nothing talks over a titan
     const key = `${g.n}:${k}`;
@@ -2697,7 +2697,8 @@ function chatterFrame(dt: number) {
   if (hold && hold !== "foe") voice.hush();
   // whose land you are on comes before anything else it might say, foe near or not (src/world/ground-of.ts, #8262)
   const told = chatterPace !== "off" && (!hold || hold === "foe") && !voice.speaking && !guideUp ? world.told() : null;
-  if (told) { voice.say(told); chat.mark("arrival"); return; }
+  // It senses what lives here: written in its pages, and it calls you to them harder with every ring you cross.
+  if (told) { tell("book", told, false); buzz((["soft", "word", "word", "dread"] as const)[world.state()?.land.den?.ring ?? 0] ?? "soft"); chat.mark("arrival"); return; }
   const said = chat.tick({ dt, walked, hold }, chatterPace, () => (journey ? nextStep(journey).line : null));
   if (said) voice.say(said.line);
 }

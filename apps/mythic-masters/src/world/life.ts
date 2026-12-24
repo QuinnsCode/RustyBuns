@@ -5,12 +5,12 @@
 import * as THREE from "three";
 import { bare, BIRDS, birdAt, FLUSH_R, flocksNear, flushHeading, forageNear, landing, PICK_R, pick, REGROW, type Flock, type Patch } from "./nature.ts";
 import { regionAt, type World } from "./world.ts";
+import { butterflies } from "./butterflies.ts";
 
 const SEE_R = 320;      // metres: flocks and patches further off aren't laid out
 const BIRD_CAP = 400, PATCH_CAP = 160, MOTE_R = 60, MOTE_GRID = 24, MOTE_CAP = 600;
 const FIREFLY: ReadonlySet<string> = new Set(["pine-barrens", "forest", "swamp", "river", "lake", "rainforest", "jungle"]);
 const BUTTERFLY: ReadonlySet<string> = new Set(["plains", "steppe", "savanna", "lake", "river", "forest", "pine-barrens", "island", "highlands", "valley"]);
-const WING = [0xf0c040, 0xe86a3a, 0xf6f2e8, 0x6a8ad8];
 function hash(x: number, y: number, s: number) {
   let h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(s, 1442695041);
   h = Math.imul(h ^ (h >>> 13), 1274126177);
@@ -39,7 +39,9 @@ export function lifeView(group: THREE.Group, w: World) {
   const birds = new THREE.InstancedMesh(birdShape(), new THREE.MeshStandardMaterial({ roughness: 0.9, side: THREE.DoubleSide }), BIRD_CAP);
   const bushes = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.7, 1), new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true }), PATCH_CAP);
   const fruit = new THREE.InstancedMesh(new THREE.SphereGeometry(0.09, 6, 4), new THREE.MeshStandardMaterial({ roughness: 0.4 }), PATCH_CAP * 7);
-  // Motes: fireflies after dark in the wet woods, butterflies by day over the open ground, a tiny glowing quad each.
+  const flies = butterflies(MOTE_CAP), next = new THREE.Vector3(); // by day over the open ground
+  group.add(flies.mesh);
+  // Motes: fireflies after dark in the wet woods, a tiny glowing quad each.
   const motes = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.3, 0.22), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, transparent: true, opacity: 0.9 }), MOTE_CAP);
   for (const m of [birds, bushes, fruit, motes]) { m.count = 0; m.frustumCulled = false; m.castShadow = m === bushes; group.add(m); }
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), at = new THREE.Vector3(), sc = new THREE.Vector3(), c = new THREE.Color();
@@ -99,7 +101,7 @@ export function lifeView(group: THREE.Group, w: World) {
       }
       for (const m of [bushes, fruit]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
       // Motes.
-      motes.count = 0;
+      motes.count = 0; flies.clear();
       const glow = night > 0.6, flutter = night < 0.3;
       if (glow || flutter) for (let gz = Math.floor((me.z - MOTE_R) / MOTE_GRID); gz <= Math.floor((me.z + MOTE_R) / MOTE_GRID); gz++)
         for (let gx = Math.floor((me.x - MOTE_R) / MOTE_GRID); gx <= Math.floor((me.x + MOTE_R) / MOTE_GRID); gx++) {
@@ -109,16 +111,17 @@ export function lifeView(group: THREE.Group, w: World) {
           const y0 = yAt(sx, sz);
           if (y0 < 0.3 || quiet(sx, sz) > 0.5) continue;
           for (let i = 0; i < 6 && motes.count < MOTE_CAP; i++) {
-            const ph = hash(gx, gz, 80 + i) * 6.28, r = 2 + 3 * hash(gx, gz, 90 + i), sp = glow ? 0.35 : 0.9;
-            const x = sx + Math.cos(ph + clock * sp * 0.4) * r + Math.sin(clock * 1.7 + ph) * 0.4, z = sz + Math.sin(ph + clock * sp * 0.4) * r;
-            const y = y0 + (glow ? 0.6 + 1.2 * hash(gx, gz, 100 + i) : 0.5 + 1.5 * hash(gx, gz, 100 + i)) + Math.sin(clock * 2.3 + ph) * 0.3;
-            // A firefly blinks; a butterfly beats its wings.
-            const on = glow ? Math.max(0, Math.sin(clock * 1.3 + ph * 3)) ** 3 : 1, beat = glow ? 1 : 0.3 + 0.7 * Math.abs(Math.sin(clock * 11 + ph));
-            e.set(0, clock * 0.5 + ph, glow ? 0 : 0.4); q.setFromEuler(e);
-            motes.setMatrixAt(motes.count, m4.compose(at.set(x, y, z), q, sc.set(beat * (glow ? 0.5 : 1), glow ? 0.5 : 1, 1)));
-            motes.setColorAt(motes.count++, glow ? c.setRGB(0.9 * on + 0.05, 1 * on + 0.08, 0.3 * on) : c.setHex(WING[(gx + i) & 3]!));
+            const ph = hash(gx, gz, 80 + i) * 6.28, r = 2 + 3 * hash(gx, gz, 90 + i), high = hash(gx, gz, 100 + i), sp = glow ? 0.14 : 0.3;
+            const to = (v: THREE.Vector3, t: number) => v.set(sx + Math.cos(ph + t * sp) * r + Math.sin(t * 1.7 + ph) * 0.4, y0 + (glow ? 0.6 + 1.2 * high : 0.6 + 1.4 * high) + Math.sin(t * 2.3 + ph) * 0.3, sz + Math.sin(ph + t * sp) * r + (glow ? 0 : Math.cos(t * 1.1 + ph) * 0.5));
+            to(at, clock);
+            if (!glow) { flies.add(Math.floor(hash(gx, gz, 110 + i) * 4), at, to(next, clock + 0.12), clock + ph * 3); continue; }
+            const on = Math.max(0, Math.sin(clock * 1.3 + ph * 3)) ** 3; // a firefly blinks
+            e.set(0, clock * 0.5 + ph, 0); q.setFromEuler(e);
+            motes.setMatrixAt(motes.count, m4.compose(at, q, sc.set(0.5, 0.5, 1)));
+            motes.setColorAt(motes.count++, c.setRGB(0.9 * on + 0.05, 1 * on + 0.08, 0.3 * on));
           }
         }
+      flies.done();
       motes.instanceMatrix.needsUpdate = true;
       if (motes.instanceColor) motes.instanceColor.needsUpdate = true;
       return got;
@@ -128,7 +131,7 @@ export function lifeView(group: THREE.Group, w: World) {
     /** How many flocks roost within earshot. */
     get birds() { return lastFlocks.length; },
     /** Fireflies or butterflies drawn now. */
-    get motes() { return motes.count; },
+    get motes() { return motes.count + flies.mesh.count; },
     /** What lives near you now, for an agent: each flock (up or down) and each patch (bare or ripe). */
     state() {
       return {
