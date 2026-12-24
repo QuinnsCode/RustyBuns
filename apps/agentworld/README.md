@@ -377,7 +377,11 @@ and whose lands are read. Signed out, the locked tile is the way to sign in.
   glows. It also brings its mood: sky colours, fog, sun, bloom, rain, snow or fireflies, chimney smoke and flying cars.
   The sky and light blend to whichever land you stand on. Each world hands over shapes, colours and bounded numbers
   only, from a hidden sealed frame, checked on arrival (`src/land.ts`), and a neighbour's code never runs in the shared
-  space. Anything reaching past its own plot is left out. A world's own animation and stars stay home.
+  space. A world's own animation and stars stay home.
+- **The border is a hard cut** (`src/border.ts`). Build past your edge as you like; on the map everything is sliced
+  there, moving things too. A hill shows its earth at the cut, and `water()` that reaches the edge above the ground
+  (`water({ y: 40 })`) stands there as a wall from the sea bed to its surface, which you walk through and which ripples
+  round you. The kit's own shaped grounds still come down to 0 at the edge, so neighbours meet level.
 - Worlds are read three at a time, the one nearest to where you stand now first (`src/nearestFirst.ts`). Neighbours are
   read afresh on each visit; the wonders are kept, since they never change.
 - A device that can't hold 33 frames a second drops sharpness, then shadows.
@@ -397,7 +401,7 @@ and whose lands are read. Signed out, the locked tile is the way to sign in.
   the Space Vortex), `chime(x, z, { note })` rings as you walk near (the Crystal Caverns), and `ride(o, { x, z, r, h })`
   is a stop: stand there still and what `move` carries picks you up as it comes by (the Cloud Railway's last
   carriage, on its roof), until you step. It counts what passed since the last frame, so a slow device never misses it. `agentGalaxy.state().riding` says whether you are on.
-- **Room for a wonder.** A plot is 200 units square, plus 12 units of overhang and 250 up (`land.ts`), and every
+- **Room for a wonder.** A plot is 200 units square and 250 up (`land.ts`), and every
   wonder fits: the dragon's loop and the coaster stay within 90 of the middle. Something that truly needed more
   (a railway running between two plots) would be a wonder standing on 2 by 2 cells, its land read once and placed
   across them, rather than a bigger plot for everyone: the plot's size is the kit's `SIZE`, the walls' grid and the
