@@ -6,7 +6,8 @@ import { field } from "@rustybuns/util/guard";
 import * as THREE from "three";
 import { airs, effects } from "./air.ts";
 import type { Look } from "./galaxy.ts";
-import { DAY, isGround, type Land, landFrom, type Mood, type Part, PLOT, pose } from "./land.ts";
+import { borderAt, cut, faces, walker } from "./border.ts";
+import { DAY, isGround, type Land, landFrom, type Mood, type Part, PLOT, pose, reach } from "./land.ts";
 import { robot } from "./robot.ts";
 import type { Point } from "./sign.ts";
 import { signBoard } from "./signBoard.ts";
@@ -95,8 +96,8 @@ function look({ c, o = 1, e = 0 }: Part) {
 
 const AXES = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1) } as const;
 
-function shapes(land: Land) {
-  const group = new THREE.Group(), grounds: THREE.Mesh[] = [];
+function shapes(land: Land, border: THREE.Plane[]) {
+  const group = new THREE.Group(), grounds: THREE.Mesh[] = [], floor: Part[] = [];
   // What moves: a group a mover, played back from its numbers (land.ts's pose), never from the world's code.
   const riders = new Map<number, THREE.Group>(), turn = new THREE.Quaternion();
   const rider = (a: number) => {
@@ -129,12 +130,16 @@ function shapes(land: Land) {
     m.castShadow = casts;
     m.receiveShadow = true;
     (part.a === undefined ? group : rider(part.a)).add(m);
-    if (!part.m && isGround(part)) grounds.push(m);
+    // Only what passes the edge pays for the cut.
+    if (part.a !== undefined || reach(part).out > PLOT / 2) cut(m, border);
+    if (isGround(part)) { grounds.push(m); if ((part.o ?? 1) === 1) floor.push(part); }
   }
   // A world that put no ground down gets grass, so there is never a hole between neighbours.
   if (!grounds.length) group.add(flat(mat(GRASS), -0.05));
+  const side = faces(land, floor, GRASS);
+  group.add(side.group);
   move(0);
-  return { group, grounds, move: riders.size ? move : null };
+  return { group, grounds, move: riders.size || side.tick ? (t: number) => { move(t); side.tick?.(t); } : null };
 }
 
 /** The common town in the middle of the map: ours, nobody's. */
@@ -270,8 +275,9 @@ export function scene3d(canvas: HTMLCanvasElement) {
       if (had) { scene.remove(had.at); dispose(had.at); }
       const at = new THREE.Group();
       at.position.set((x + 0.5) * PLOT, 0, (y + 0.5) * PLOT);
+      const border = borderAt(at.position.x, at.position.z);
       let grounds: THREE.Mesh[] = [], moving: ((t: number) => void) | null = null;
-      if (content.kind === "land") { const made = shapes(content.land); at.add(made.group); grounds = made.grounds; moving = made.move; }
+      if (content.kind === "land") { const made = shapes(content.land, border); at.add(made.group); grounds = made.grounds; moving = made.move; }
       else if (content.kind === "town") at.add(town());
       else if (content.kind === "open") at.add(open(content.sign));
       else {
@@ -282,7 +288,7 @@ export function scene3d(canvas: HTMLCanvasElement) {
       }
       const mood = (content.kind === "land" && content.land.mood) || DAY;
       const live = effects(mood), weather = live?.tick;
-      if (live) at.add(live.group);
+      if (live) { cut(live.group, border); at.add(live.group); }
       scene.add(at);
       const tick = weather && moving ? (t: number) => { weather(t); moving(t); } : weather ?? moving;
       plots.set(k, { at, shows, grounds, mood, live: tick, hop: content.kind === "land" ? content.land.hop ?? 0 : 0 });
@@ -326,6 +332,7 @@ export function scene3d(canvas: HTMLCanvasElement) {
         if (spins) spins.rotation.y = t * 14;
         if (p.me) {
           me = had.g;
+          walker.value.copy(had.g.position);
           if (building !== null) had.g.rotation.y = Math.PI + Math.sin(t * 0.8) * 0.35;
           had.g.getObjectByName("marker")!.visible = building === null;
         }

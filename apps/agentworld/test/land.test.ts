@@ -1,4 +1,5 @@
-// What a world's frame says its land is: kept only when it is well formed and stays on its own plot.
+// What a world's frame says its land is: kept only when it is well formed. What passes the plot's edge is kept too: the
+// galaxy cuts it there (border.test.ts).
 import { describe, expect, test } from "bun:test";
 import { cameBy, DAY, landFrom, PLOT, pose, walkable, WALLS } from "../src/land.ts";
 
@@ -9,9 +10,8 @@ describe("a plot's land", () => {
   test.each([
     ["a shape on the plot", triangle(10), true],
     ["copies on the plot", { ...triangle(0), m: copyAt(PLOT / 2 - 6) }, true],
-    ["a shape over a neighbour", triangle(PLOT), false],
-    ["a copy placed on a neighbour", { ...triangle(0), m: copyAt(PLOT) }, false],
-    ["a copy stretched over everyone", { ...triangle(0), m: copyAt(0, 500) }, false],
+    ["a shape past the edge, for the galaxy to cut", triangle(PLOT), true],
+    ["a copy stretched through the ceiling", { ...triangle(0), m: copyAt(0, 500) }, false],
     ["a face pointing at a corner that isn't there", { ...triangle(0), i: [0, 1, 9] }, false],
   ] as const)("%s", (_, part, kept) => {
     expect(landFrom({ parts: [part] }) !== null).toBe(kept);
@@ -41,8 +41,8 @@ describe("what moves on a land", () => {
   test.each([
     ["a part going round a loop on its plot", lap, true],
     ["a part spinning in place", { at: [20, 5, 20], spin: 1 }, true],
-    ["a part whose loop runs onto a neighbour", { ...lap, path: [-60, 10, 0, PLOT, 10, 0] }, false],
-    ["a part spinning so wide it sweeps a neighbour", { at: [PLOT / 2 - 5, 5, 0], spin: 1 }, false],
+    ["a part whose loop runs past the edge, for the galaxy to cut", { ...lap, path: [-60, 10, 0, PLOT, 10, 0] }, true],
+    ["a part whose loop climbs through the ceiling", { ...lap, path: [-60, 10, 0, 60, 400, 0] }, false],
     ["a part riding a mover that isn't one", { at: [0, 0], spin: 99 }, false],
   ] as const)("%s", (_, mover, kept) => {
     const land = landFrom({ parts: [triangle(0), rider], moves: [mover] });
