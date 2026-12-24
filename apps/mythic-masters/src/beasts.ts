@@ -76,8 +76,8 @@ export function wingsOf(rig: Pick<RigResult, "joints">, tips: number[], height: 
   return [...found.sort(byReach), ...folded.sort(byReach)].slice(0, count).sort((a, b) => a - b);
 }
 
-/** Tips of beasts whose tail is reared over the back (a scorpion's), by the model's id. */
-const REARED_TAIL: Record<string, number> = { manticore: 2 };
+/** Which of its sheet's tips is a tail reared over the back (a scorpion's), by the model's id. */
+const REARED_TAIL: Record<string, number> = { manticore: 5 };
 
 /** The highest of `rest` and the tips around it: horns, ears, a snout. */
 function headOf(rig: RigResult, sheet: BeastRig, rest: number[]): number[] {
@@ -95,7 +95,10 @@ export function headAndTail(rig: RigResult, sheet: BeastRig, id?: string): { hea
   const J = rig.joints, rest = sheet.tips.filter((t) => !sheet.feet.includes(t) && !sheet.wings.includes(t) && t !== reared);
   if (reared !== null) return { head: rest.length ? headOf(rig, sheet, rest) : [], tail: reared };
   if (rest.length === 0) return { head: [], tail: null };
-  const head = headOf(rig, sheet, rest);
+  // a tail held up behind, or a fin on the back, is higher than a head carried low: on a body longer than it is tall, the head
+  // is out ahead of the root if anything on its middle line is
+  const ahead = (t: number) => (J[t * 3]! - J[0]!) / sheet.extent, long = sheet.extent > sheet.height && rest.some((t) => ahead(t) > 0.25 && Math.abs(J[t * 3 + 2]!) < 0.15 * sheet.extent);
+  const head = headOf(rig, sheet, long ? rest.filter((t) => ahead(t) > 0.05) : rest);
   const back = rest.filter((t) => !head.includes(t) && J[t * 3]! < J[0]! - 0.25 * sheet.extent);
   const tail = back.length ? back.reduce((a, b) => (J[b * 3]! < J[a * 3]! ? b : a)) : null;
   return { head, tail };
