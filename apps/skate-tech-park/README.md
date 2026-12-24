@@ -91,7 +91,7 @@ With no level in the address there is no rider: a slow camera tours a park chose
 
 ## The trailer
 
-A 38-second film shot in the running game: a fingerboard the size of a car over a volcano, one line in each of four parks, a look at six more, the roadster swap in mid-air, the name. One command, at the repo root, shoots it again and puts it on eqosys, in about two minutes:
+A 38-second film shot in the running game: a fingerboard the size of a car over a volcano, one line in each of four parks, six quick tricks, the roadster swap in mid-air, the name. One command, at the repo root, shoots it again and puts it on eqosys, in about two minutes:
 
 ```
 bun scripts/trailers.ts skate-tech-park/trailer

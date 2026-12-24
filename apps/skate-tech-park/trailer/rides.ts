@@ -52,8 +52,8 @@ export const RIDES: Record<string, Ride> = {
   cliff: { park: "zion", weather: "golden", at: { x: -193.51, z: -664.71, yaw: 0.7854, speed: 25.56 }, face: 2.554, marks: MARKS, moves: [
     { seconds: 1.05, push: 1, jets: true }, { seconds: 0.1167, ollie: true }, { seconds: 0.5667, trick: "tre flip" }, { seconds: 0.8167 }, { seconds: 0.8333, manual: "tail" }, { seconds: 0.4833, push: 1 }, { seconds: 0.9667, ollie: true, trick: "360 hardflip" }, { seconds: 1.2, push: 0.6 },
   ] },
-  dome: { park: "half-dome", weather: "noon", at: { x: -396.24, z: 296.03, yaw: 0, speed: 25.24 }, face: -1.655, marks: MARKS, moves: [
-    { seconds: 0.5667, push: 1, jets: true }, { seconds: 0.3667, ollie: true }, { seconds: 0.5 }, { seconds: 1.1, ollie: true, trick: "hardflip" }, { seconds: 0.75, manual: "tail" }, { seconds: 0.5667, push: 1 }, { seconds: 0.9833, ollie: true, trick: "kickflip" }, { seconds: 1.2, push: 0.6 },
+  slide: { park: "arches", weather: "golden", at: { x: 289.5, z: -41.63, yaw: -0.7854, speed: 26.72 }, face: 2.156, marks: MARKS, moves: [
+    { seconds: 0.4333, push: 1, jets: true }, { seconds: 0.35, ollie: true }, { seconds: 0.3833 }, { seconds: 0.8, ollie: true, trick: "nightmare flip" }, { seconds: 0.6167, manual: "tail" }, { seconds: 0.4833, push: 1 }, { seconds: 1.0833, ollie: true, trick: "nightmare flip" }, { seconds: 1.2, push: 0.6 },
   ] },
   rocket: { park: "zion", weather: "golden", at: { x: 92.83, z: -864.16, yaw: -2.3562, speed: 24.55 }, face: 2.706, marks: MARKS, moves: [
     { seconds: 0.9833, push: 1, jets: true }, { seconds: 0.4333, ollie: true }, { seconds: 0.5333 }, { seconds: 1.05, ollie: true, trick: "heelflip" }, { seconds: 0.6167, manual: "tail" }, { seconds: 0.3667, push: 1 }, { seconds: 1.15, ollie: true, trick: "double kickflip" }, { seconds: 1.2, push: 0.6 },

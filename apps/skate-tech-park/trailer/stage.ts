@@ -49,14 +49,14 @@ const smooth = (path: P3[], t: number, w: number): P3 => {
   return sum;
 };
 
-/** The words over the picture, in the game's own title lettering, and the game's own trick call. */
+/** The words over the picture, and the game's own trick call. */
 const CSS = `body > *:not(#view, #film, #trick, #combo) { display: none !important }
 #film, #film * { box-sizing: border-box } #film { position: fixed; inset: 0; z-index: 99; pointer-events: none; color: var(--paper) }
 #film .over, #film [data-words] { position: absolute; inset: 0 } #film .over { opacity: 0 }
 #film .say { position: absolute; left: 88px; bottom: 76px; font: 900 104px/1 system-ui, sans-serif; letter-spacing: -.02em; text-shadow: 6px 6px 0 var(--ink) }
 #film .say small { display: block; margin-top: 16px; font: 800 48px/1.15 system-ui, sans-serif; text-shadow: 3px 3px 0 var(--ink) }
-#film .name { position: absolute; inset: 0; display: grid; place-content: start center; justify-items: center; padding-top: 110px; text-align: center; white-space: nowrap; font: 400 148px/1.05 var(--title-font); -webkit-text-stroke: 13px var(--paper); text-shadow: 10px 10px 0 var(--ink) }
-#film .name small { margin-top: 26px; -webkit-text-stroke: 0; font: 800 54px/1.2 system-ui, sans-serif; text-shadow: 4px 4px 0 var(--ink) }
+#film .name { position: absolute; inset: 0; display: grid; place-content: start center; justify-items: center; padding-top: 110px; text-align: center; white-space: nowrap; font: 900 190px/1 system-ui, sans-serif; letter-spacing: -.03em; text-shadow: 10px 10px 0 var(--ink) }
+#film .name small { position: absolute; bottom: 84px; letter-spacing: 0; font: 800 64px/1.2 system-ui, sans-serif; text-shadow: 4px 4px 0 var(--ink) }
 #trick { transition: none !important; top: 72px !important; left: auto !important; right: 88px; transform: none !important; font-size: 60px !important; z-index: 98 }
 #combo { top: 152px !important; left: auto !important; right: 88px; transform: none !important; font-size: 30px !important; padding: 6px 18px !important; max-width: 1100px !important; z-index: 98 }`;
 
@@ -71,7 +71,8 @@ export async function mount(page: Page, place: string) {
       if (!path) return { x: 0, y: 0, z: 0 }; // another page's park
       const t = take.from + world - take.world - DT; // the page shows the board one step behind
       if (what === "board") { const [x, y, z] = along(path, t); return { x, y, z }; }
-      const [right, up, back] = ride.marks[what]!, [x, , z] = smooth(path, t, 0.12), y = smooth(path, t, 0.5)[1];
+      const [right, up, back] = ride.marks[what]!, [x, , z] = smooth(path, t, 0.12);
+      const y = lerp(smooth(path, t, 0.5)[1], along(path, t)[1], 0.55); // a big air stays in the frame, and still leaves the ground
       const fx = Math.sin(ride.face), fz = Math.cos(ride.face);
       return { x: x - fz * right - fx * back, y: y + up, z: z + fx * right - fz * back };
     };
@@ -82,7 +83,6 @@ export async function mount(page: Page, place: string) {
   document.head.append(style); document.body.append(box);
   const layer = (sel: string) => box.querySelector<HTMLElement>(sel)!;
   const dip = layer("[data-dip]"), flash = layer("[data-flash]"), words = layer("[data-words]");
-  await document.fonts.load('190px "Rock 3D"');
 
   let ms = performance.now(), on: (typeof TAKES)[number] | null = null, last = 0, car = false, fell = false;
   const wear = (roadster: boolean) => { if (roadster !== car) page.swap(); car = roadster; };
