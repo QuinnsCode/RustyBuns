@@ -19,6 +19,7 @@ afterAll(() => fake.stop(true));
 const SITE = "https://agentworld.notryanquinn.workers.dev";
 const mem = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) }; };
 const g: { localStorage?: unknown; sessionStorage?: unknown; location?: unknown; history?: unknown } = globalThis;
+const before = { localStorage: g.localStorage, sessionStorage: g.sessionStorage, location: g.location, history: g.history };
 let went = "", address = "http://127.0.0.1:4799/r/room00000001";
 const at = (to: string) => { address = new URL(to, address).href; g.location = loc(); };
 const loc = () => { const u = new URL(address); return { origin: u.origin, pathname: u.pathname, search: u.search, hash: u.hash, assign: (to: string) => { went = to; } }; };
@@ -26,6 +27,8 @@ beforeAll(() => {
   g.localStorage = mem(); g.sessionStorage = mem(); g.location = loc();
   g.history = { replaceState: (_: unknown, __: string, to: string) => at(to) };
 });
+// The files after this one share its globals: a `location` left behind changes the document worldDoc makes (#8403).
+afterAll(() => void Object.assign(g, before));
 
 test("Create your world: no eqosys here, then off to sign in, back to this browser's world, and straight there once signed in", async () => {
   const { backFromSignIn, createWorld, login } = await import("../src/account.ts");
