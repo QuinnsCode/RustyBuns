@@ -113,6 +113,8 @@ export function titanView(group: THREE.Group, w: World, hud: HTMLElement, hooks:
   const shade = new THREE.InstancedMesh(flat(new THREE.CircleGeometry(PRINT_R, 28), 0), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.5, depthWrite: false, depthTest: false, fog: false }), 4);
   for (const m of [pond, shade]) { m.count = 0; m.frustumCulled = false; group.add(m); }
   let printed = 0;
+  /** Draws one of `m` too small to see, under the omens: the first real draw of each made the ox's first step a 200 ms frame. */
+  const warm = (m: THREE.InstancedMesh) => { m.setMatrixAt(0, m4.makeScale(0, 0, 0)); m.count = 1; m.instanceMatrix.needsUpdate = true; };
   /** Its film is on: the hunt waits, and you get HEADSTART seconds of the rise after it to run. */
   let filming = false;
   /** The shot of it rising: how long it has run, where you stood as it began, and how far round it the camera went (-1 to 1; null until it has looked). */
@@ -184,6 +186,7 @@ export function titanView(group: THREE.Group, w: World, hud: HTMLElement, hooks:
       ...(h.hooves.length ? { feet: h.hooves.map((f) => { const dx = f.x - h.x, dz = f.z - h.z; return { x: dx * c + dz * s, z: dz * c - dx * s, up: f.up }; }) } : {}) });
     // A hoof on its way: its shadow where it will land, darker and tighter as it comes.
     shade.count = 0;
+    if (h.phase === "omen") { warm(shade); if (!printed) warm(pond); }
     if (h.phase !== "leave") for (const f of h.hooves) if (f.flying && Math.hypot(f.to.x - me.x, f.to.z - me.z) < 220) {
       const k = 1.7 - 0.7 * clamp(Math.hypot(f.x - f.to.x, f.z - f.to.z) < 14 ? 1 : 0.4, 0, 1);
       shade.setMatrixAt(shade.count++, m4.compose(at.set(f.to.x, ground(f.to.x, f.to.z) + 0.4, f.to.z), q.identity(), one.set(k, 1, k)));

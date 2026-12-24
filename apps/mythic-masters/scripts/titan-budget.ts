@@ -12,22 +12,24 @@ export type What = (typeof TITAN_ROWS)[number] | (typeof FILM_ROWS)[number];
 const isFilm = (w: What) => FILM_ROWS.some((f) => f === w);
 const HUNT_S = 40;
 
-export interface TitanRow { what: What; view: "desktop" | "phone"; secs: number; p50: number; p95: number; max: number; /** seconds in, of each frame over 50 ms */ over50: number[]; callsMax: number; trianglesMax: number; real: boolean; near: number; noise: string[] }
+export interface TitanRow { what: What; view: "desktop" | "phone"; secs: number; p50: number; p95: number; max: number; /** each frame over 50 ms: how long, seconds in, the titan's phase, and the shader programs that came with it */ over50: string[]; /** the most draw calls, and how many the same view took before it rose */ callsMax: number; callsBefore: number; trianglesMax: number; real: boolean; near: number; noise: string[] }
 const n = () => num(-1e15, 1e15);
-const Got = obj({ done: bool(), ms: arr(n(), 1e5, { min: 0 }), calls: n(), triangles: n(), near: n(), real: bool(), last: str(40, { min: 0 }) });
+const Got = obj({ done: bool(), ms: arr(n(), 1e5, { min: 0 }), calls: n(), triangles: n(), near: n(), real: bool(), slow: arr(str(80), 1e4, { min: 0 }) });
 
 /** Runs in the page: every frame timed while `on` says so, the camera kept on the titan. */
 const TIME = (film: boolean) => `(() => {
-  const g = mythicMasters, out = window.__got = { done: false, ms: [], calls: 0, triangles: 0, near: 1e9, real: ${film}, last: "" };
-  const t0 = performance.now(); let last = t0, i = 0;
+  const g = mythicMasters, out = window.__got = { done: false, ms: [], calls: 0, triangles: 0, near: 1e9, real: ${film}, slow: [] };
+  const t0 = performance.now(); let last = t0, i = 0, programs = g.perf().programs;
   const f = (now) => {
-    out.ms.push(now - last); last = now;
+    const ms = now - last; out.ms.push(ms); last = now;
+    if (ms > 50 && i > 2) { const p = g.perf().programs; out.slow.push(Math.round(ms) + " ms at " + ((now - t0) / 1000).toFixed(1) + " s, " + (g.titans.state().hunt?.phase ?? "film") + ", programs +" + (p - programs)); }
+    programs = g.perf().programs;
     if (i++ % 10 === 0) {
       const p = g.perf(); out.calls = Math.max(out.calls, p.calls); out.triangles = Math.max(out.triangles, p.triangles);
       const h = g.titans.state().hunt, playing = g.films.state().playing;
       if (${film}) { if (!playing) out.done = true; }
       else if (!h || g.titans.state().soul !== null || now - t0 > ${(9 + HUNT_S) * 1000}) out.done = true;
-      else { out.near = Math.min(out.near, h.d); out.real = h.real; out.last = h.phase; g.world.face(h.x, h.z); }
+      else { out.near = Math.min(out.near, h.d); out.real = h.real; g.world.face(h.x, h.z); }
     }
     if (!out.done) requestAnimationFrame(f);
   };
@@ -47,6 +49,7 @@ export async function titanBudget({ only, what = [...TITAN_ROWS, ...FILM_ROWS] }
       const settled = `(mythicMasters.director.skip(), mythicMasters.book.close(), true) && (() => { const s = mythicMasters.world.state(); return !s.shot && !s.rising.length && s.ground.loaded && !s.ground.patches.dirty.some(Boolean); })()`;
       await tab.eval("mythicMasters.world.peace(true); mythicMasters.journey.clearTo(1, 0); for (const n of [1, 3, 5]) mythicMasters.world.beat(n)");
       await waitFor(tab, "the regions open", settled, 60_000);
+      let callsBefore = 0;
       if (isFilm(w)) {
         const id = w.slice(0, -"-entrance".length);
         await tab.eval(`void mythicMasters.films.play("${id}", "entrance")`);
@@ -59,6 +62,8 @@ export async function titanBudget({ only, what = [...TITAN_ROWS, ...FILM_ROWS] }
           await waitFor(tab, "its country", settled, 30_000);
         }
         if (!await tab.eval<boolean>(`mythicMasters.titans.summon("${w}")`)) throw new Error(`${w} would not come`);
+        // The same view under its omens, before its body is drawn.
+        callsBefore = await tab.eval<number>("(async () => { const h = mythicMasters.titans.state().hunt; let most = 0; for (let i = 0; i < 20; i++) { mythicMasters.world.face(h.x, h.z); await new Promise(requestAnimationFrame); most = Math.max(most, mythicMasters.perf().calls); } return most; })()");
         // Its film (the first time, alone) is a row of its own: skipped here, so what is timed is the world with it up.
         await waitFor(tab, "its rise", `mythicMasters.director.skip(), mythicMasters.titans.state().hunt?.phase === "rise" || mythicMasters.titans.state().hunt?.phase === "hunt"`, 40_000, "mythicMasters.titans.state()");
         await waitFor(tab, "no film", "(mythicMasters.director.skip(), mythicMasters.films.state().playing === null)", 20_000);
@@ -68,9 +73,8 @@ export async function titanBudget({ only, what = [...TITAN_ROWS, ...FILM_ROWS] }
       for (let i = 0; i < 90 && !got?.done; i++) { await Bun.sleep(1000); got = check(Got, await tab.eval<unknown>("window.__got")); }
       if (!got?.done) throw new Error(`${view} ${w}: it never ended`);
       const ms = got.ms.slice(2), sorted = [...ms].sort((a, b) => a - b), r1 = (x: number) => +x.toFixed(1), at = (p: number) => r1(sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * p))] ?? NaN);
-      let t = 0; const over50: number[] = [];
-      for (const x of ms) { t += x; if (x > 50) over50.push(r1(t / 1000)); }
-      rows.push({ what: w, view, secs: r1(t / 1000), p50: at(0.5), p95: at(0.95), max: at(1), over50, callsMax: got.calls, trianglesMax: got.triangles, real: got.real, near: got.near, noise: tab.noise.slice(0, 3) });
+      const t = ms.reduce((a, b) => a + b, 0);
+      rows.push({ what: w, view, secs: r1(t / 1000), p50: at(0.5), p95: at(0.95), max: at(1), over50: got.slow, callsMax: got.calls, callsBefore, trianglesMax: got.triangles, real: got.real, near: got.near, noise: tab.noise.slice(0, 3) });
       console.log(JSON.stringify(rows.at(-1)));
       await tab.close();
     }
