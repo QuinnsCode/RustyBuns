@@ -133,13 +133,15 @@ export function attackPose(f: Fighter): { slot: Move["slot"]; fx: Move["fx"]; k:
  * leaning (`yaw`, `roll`), and the head ahead, up and aside of the body. Lengths are of the height, angles radians. */
 export interface Stand { x: number; y: number; pitch: number; yaw: number; roll: number; headX: number; headY: number; headZ: number }
 /** A blow the way a kind of skeleton throws it, as the poses it goes through: `gather` through the wind-up, `hit` as it
- * lands, `past` where its weight carries it on to; then it comes home over the recovery. */
-export interface Blow { gather: Stand; hit: Stand; past: Stand }
+ * lands, `past` where its weight carries it on to; then it comes home over the recovery. `brace` is how it stands while its
+ * button is held, in place of the gather, a pose only a quick blow can pass through: `feet` is how far back under the body
+ * the front feet step for it, one after the other. */
+export interface Blow { gather: Stand; hit: Stand; past: Stand; brace?: Stand & { feet: number } }
 export type Blows = Partial<Record<Move["slot"], Blow>>;
 /** Who throws which attacks its own way. The hodag's strong one is a rhino's or a bison's: back over its haunches with the
  * horns brought low, a drive from the hinds with them still low, then the head and shoulders heave up under the foe. Its
  * light one is a boar's slash: the head dips to one side, then whips across and up through the foe. */
-const BLOWS: Record<string, Blows> = {
+export const BLOWS: Record<string, Blows> = {
   hodag: {
     light: {
       gather: { x: -0.08, y: -0.02, pitch: -0.04, yaw: 0.34, roll: 0.1, headX: -0.06, headY: -0.22, headZ: -0.42 },
@@ -157,11 +159,15 @@ const AT_EASE: Stand = { x: 0, y: 0, pitch: 0, yaw: 0, roll: 0, headX: 0, headY:
 const STAND_KEYS = Object.keys(AT_EASE) as (keyof Stand)[];
 /** When a blow is in which pose: gathered by `GATHERED` of the wind-up, let go at `LOOSED` of it; and how fast (per second) the body follows. */
 const GATHERED = 0.5, LOOSED = 0.72, BLOW_EASE = 45;
+/** A button still down this many frames into the wind-up is held, not tapped. */
+const HELD = 5;
+const heldBack = (f: Fighter) => f.t < swingOf(f).startup && f.act?.move.tempo.kind === "charge" && !!f.act.key && !!f.prev[f.act.key];
 /** The two poses a blow is between now and how far along (0 to 1): slow into the gather, ever faster into the hit. */
 function blowAt(b: Blow, f: Fighter): [Stand, Stand, number] {
   const fr = swingOf(f), t = f.t, u = t / fr.startup, ease = (x: number) => { const e = Math.max(0, Math.min(1, x)); return e * e * (3 - 2 * e); };
   if (t < fr.startup) {
-    if (u < LOOSED || (f.act?.move.tempo.kind === "charge" && !!f.act.key && f.prev[f.act.key])) return [AT_EASE, b.gather, ease(u / GATHERED)];
+    if (b.brace && f.t >= HELD && heldBack(f)) return [AT_EASE, b.brace, ease(u / GATHERED)];
+    if (u < LOOSED || heldBack(f)) return [AT_EASE, b.gather, ease(u / GATHERED)];
     return [b.gather, b.hit, ((u - LOOSED) / (1 - LOOSED)) ** 2];
   }
   const since = t - fr.startup, on = fr.active + 2, held = on + fr.recovery * 0.15;
@@ -942,6 +948,9 @@ export class Puppet {
   ground: number | null = null;
   /** The open world's ground, when it walks there; null in the ring, which is flat. */
   footing: Footing | null = null;
+  /** How far back under the body the front feet stand while a blow is held (`Blow.brace`), in heights. */
+  private braced = 0;
+  private bracing = 0;
   private readonly tilt = new THREE.Quaternion();
   private readonly tiltE = new THREE.Euler(0, 0, 0, "YZX");
   /** The last pace's footfall, and the clock the body's side to side swing runs on. */
@@ -1268,7 +1277,7 @@ export class Puppet {
   }
   /** Which feet stand on the ground now, in `feetWorld`'s order: not one mid-step, however low it swings. */
   feetDown() { return this.feet.map((ft) => ft.t >= 1); }
-  private homeWorld(ft: Foot, out: THREE.Vector3) { return this.onLand(out.copy(ft.home).multiplyScalar(this.scale).applyMatrix4(this.group.matrixWorld)); }
+  private homeWorld(ft: Foot, out: THREE.Vector3) { out.copy(ft.home); if (ft.place % 2) out.x -= this.braced * this.beast.sheet.height; return this.onLand(out.multiplyScalar(this.scale).applyMatrix4(this.group.matrixWorld)); }
   /** Put a spot in the world on the ground there (in the ring, at the body's own height, as it is). */
   private onLand(at: THREE.Vector3) { if (this.footing) at.y = this.footing.at(at.x, at.z); return at; }
   /** Aim a foot on the clock at where home will be in `secs`, and `ft.ahead` past it the way the body goes. */
@@ -1300,6 +1309,7 @@ export class Puppet {
     // The pose follows how the move looks: a slam, rampage or breath throws the body forward, a rising strike,
     // nova or rain rears up to call it down, a jab, orb or beam thrusts the head. Each first coils the other way.
     const blow = grounded && pose ? this.blows[pose.slot] ?? null : null, plain = !!pose && !blow, thrown = this.stepBlow(f, dt, blow);
+    this.braced = blow?.brace && f.t >= HELD && heldBack(f) ? blow.brace.feet : 0;
     const forward = plain && (pose.fx === "slam" || pose.fx === "rampage" || pose.fx === "breath" || pose.fx === "wave");
     const upward = plain && (pose.fx === "rise" || pose.fx === "nova" || pose.fx === "rain");
     const thrust = plain && (pose.fx === "jab" || pose.fx === "orb" || pose.fx === "beam");
@@ -1427,6 +1437,9 @@ export class Puppet {
     if (grounded && !this.landed) this.squash = Math.min(1.6, (Math.max(0, -this.vy) / 9) * H.land);
     this.squash *= Math.exp(-7 * dt);
     this.vy = f.vel.y;
+    // braced to let a held blow go, the pose alone says how low it stands: the crouches it fights in, stacked on it, laid it on its belly
+    this.bracing += ((this.braced ? 1 : 0) - this.bracing) * (1 - Math.exp(-14 * dt));
+    if (this.braced || this.bracing > 1e-3) { dip *= 1 - this.bracing; pitch += (thrown.pitch - pitch) * this.bracing; }
     dip += this.squash * 0.14;
     // flight: bank into a turn and lean into the flight. An upright body doesn't hang from its wings like a lifted
     // biped: it flies chest down and legs trailing, deeper the faster it goes forward (backing off, it rears)
@@ -1606,8 +1619,8 @@ export class Puppet {
       const swinging = this.feet.filter((ft) => ft.t < 1).length;
       const due = this.feet.filter((ft) => ft.t >= 1)
         .map((ft) => ({ ft, d: ft.planted.distanceTo(this.homeWorld(ft, this.tmp)) }))
-        .filter(({ ft, d }) => ft.short || d > this.stride(speed) * (reeling ? 0.45 : this.footing && speed < CLOCK_MIN ? SQUARE : 1)).sort((a, b) => b.d - a.d);
-      let budget = Math.max(1, Math.floor(this.feet.length / 2)) - swinging;
+        .filter(({ ft, d }) => ft.short || (this.braced && ft.place % 2 && d > 0.02 * h * s) || d > this.stride(speed) * (reeling ? 0.45 : this.footing && speed < CLOCK_MIN ? SQUARE : 1)).sort((a, b) => b.d - a.d);
+      let budget = (this.braced ? 1 : Math.max(1, Math.floor(this.feet.length / 2))) - swinging;
       const stride = this.stride(speed);
       // moving, the feet keep time (#7224): the cycle runs with the ground covered, one cycle a foot's step, and each foot
       // lifts as the cycle passes its place in the pace's pattern. Slow, turning on the spot or reeling, they step when

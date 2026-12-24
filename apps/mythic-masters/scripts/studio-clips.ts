@@ -1,6 +1,6 @@
 // Every move the animation studio plays (scripts/studio.ts): each is a script of button presses for the real sim, so what
 // you scrub is what a fight shows. The creature starts at the ring's middle facing +x, toward its foe.
-import type { Blows, Paces } from "../src/beasts.ts";
+import { BLOWS, type Blows, type Paces } from "../src/beasts.ts";
 import { IDLE, step, type Fighter, type Input, type Match } from "../src/sim.ts";
 
 export interface Clip {
@@ -47,6 +47,8 @@ export const CLIPS: Clip[] = [
   { id: "light", name: "Light", group: "Attacks", length: 60, gap: "touch", keys: tap("light") },
   { id: "heavy", name: "Strong", group: "Attacks", length: 100, gap: "touch", keys: tap("heavy") },
   { id: "charged", name: "Strong, held", group: "Attacks", length: 150, gap: "touch", keys: tap("heavy", 6, 60) },
+  { id: "charged-new", name: "Strong, held (proposed)", group: "Attacks", length: 150, gap: "touch", keys: tap("heavy", 6, 60), draft: { id: "hodag", blows: { heavy: { ...BLOWS.hodag!.heavy!,
+    brace: { x: -0.1, y: 0.03, pitch: -0.06, yaw: 0.1, roll: 0.03, headX: -0.06, headY: -0.12, headZ: -0.06, feet: 0.14 } } } } },
   { id: "launcher", name: "Launcher", group: "Attacks", length: 100, gap: "touch", keys: (t) => ({ ...tap("heavy", 8)(t), up: t >= 8 && t < 11 }) },
   { id: "special", name: "Special", group: "Attacks", length: 90, keys: tap("special"), set: full },
   { id: "beam", name: "Big", group: "Attacks", length: 130, gap: 4, keys: tap("big", 6, 40), set: full },
