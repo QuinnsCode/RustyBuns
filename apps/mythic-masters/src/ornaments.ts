@@ -72,8 +72,15 @@ const LAMP = svg(120, 64, [
   `<path d="M48 18q-6 -4 -12 0M72 18q6 -4 12 0" stroke-width="0.6" opacity="0.6"/>`,
 ].join(""));
 
-export type Chapter = "lineup" | "bestiary" | "regions" | "factions" | "title" | "cauldron";
-const EMBLEMS: Record<Chapter, string> = { lineup: STONES, bestiary: EYE, regions: ROSE, factions: LAMP, title: GRIMOIRE, cauldron: CAULDRON };
+/** The guides: a signpost, one arm each way, grass at its foot. */
+const SIGNPOST = svg(120, 64, [
+  `<path d="M57 60V6h6v54M44 60q16 -5 32 0" stroke-width="1.4"/><path d="M36 12h42l8 7l-8 7H36z" stroke-width="1.4"/><path d="M84 32H46l-9 7l9 7h38z" stroke-width="1.4"/>`,
+  `<path d="M42 17h30M42 21h26M50 37h28M50 41h24M59 48v8M61 50v6" stroke-width="0.7" opacity="0.75"/>`,
+  `<path d="M50 60l2 -5M69 59l2 -5" stroke-width="0.8"/>`,
+].join(""));
+
+export type Chapter = "guides" | "lineup" | "bestiary" | "regions" | "factions" | "title" | "cauldron";
+const EMBLEMS: Record<Chapter, string> = { lineup: STONES, bestiary: EYE, regions: ROSE, factions: LAMP, guides: SIGNPOST, title: GRIMOIRE, cauldron: CAULDRON };
 
 /** The frontispiece of a chapter (or of the title scroll and the Book's five). */
 export const emblem = (c: Chapter): string => EMBLEMS[c];
@@ -200,7 +207,7 @@ export const rumour = (n: number): string =>
 
 /** What each engraving weighs, in bytes, as the PR says it. */
 export const weights = (): Record<Chapter | "frame" | "marginalia", number> =>
-  ({ lineup: STONES.length, bestiary: EYE.length, regions: ROSE.length, factions: LAMP.length, title: GRIMOIRE.length, cauldron: CAULDRON.length, frame: frame().length, marginalia: marginalia(["ember", "tide"]).length });
+  ({ lineup: STONES.length, bestiary: EYE.length, regions: ROSE.length, factions: LAMP.length, guides: SIGNPOST.length, title: GRIMOIRE.length, cauldron: CAULDRON.length, frame: frame().length, marginalia: marginalia(["ember", "tide"]).length });
 
 /** An engraving as a CSS image, inked in the book's faded brown: for a leaf drawn by CSS alone (the facing leaf of
  * the Settings and result spreads, #3671 round 81), where there is no element to hold the svg. */

@@ -97,14 +97,15 @@ test.skipIf(!chromePath())("a new game from the title to the world on the arrows
     expect(await focused()).toBe("setOut");
     await press("Enter");
 
-    // The world: your three, what you told the Book kept, and the first goal on screen until the first keeper falls.
+    // The world: your three, what you told the Book kept, and the first goal over the map until the first keeper falls.
     await sees("the journey", "mythicMasters.journey.state() !== null");
     expect(await tab.eval<string[]>("mythicMasters.journey.state().party.map((m) => m.id)")).toEqual(["hodag", "squonk", "agropelter"]);
     expect(await tab.eval<unknown>("mythicMasters.book.state().talk?.said")).toEqual({ open: "all" });
-    await sees("the first goal", SHOWN("#worldHud .goal"));
-    expect(await text("#worldHud .goal")).toContain("keeper");
+    await sees("the first goal", SHOWN("#worldHud .where .next"));
+    const goal = await text("#worldHud .where .next");
+    expect(goal).toContain("keeper");
     await tab.eval("mythicMasters.journey.clearTo(1, 0)");
-    await sees("the goal done", `!${SHOWN("#worldHud .goal")}`);
+    await sees("the next goal", `(document.querySelector("#worldHud .where .next")?.textContent ?? "") !== ${JSON.stringify(goal)}`);
   } finally {
     chrome.stop(); vite.stop();
   }

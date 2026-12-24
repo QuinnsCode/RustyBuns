@@ -396,10 +396,23 @@ export function turnLeaf(host: Element, box: DOMRect, was: Node | null, now: Nod
     return seg;
   };
   const strips = STRIPS.slice(0, -1).map((_, i) => strip(i));
+  // the leaf falls on the other half of the spread, and that half is still the page you were reading until it does: a
+  // dry copy lies over the new one, which the leaf covers and which goes with it. The new page's words there are
+  // already on the leaf's back, so they are set down dry and not written a second time.
+  const under = spread && was ? document.createElement("div") : null;
+  if (under && was) {
+    under.className = `turning under ${fromRight ? "spine-right" : "spine-left"}`;
+    under.setAttribute("aria-hidden", "true");
+    const x = fromRight ? box.left : box.right - w;
+    Object.assign(under.style, { left: `${x}px`, top: `${top}px`, width: `${w}px`, height: `${h}px` });
+    print(under, was, at(false), box.top - top, box.width, "face", true);
+    if (now instanceof Element) for (const ink of now.querySelectorAll(".ink")) { const r = ink.getBoundingClientRect(), mid = r.left + r.width / 2; if (mid >= x && mid <= x + w) ink.classList.remove("ink", "pen"); }
+  }
   const spine = (fromRight ? left : left + w) - box.left, view = viewOf(host, box.left);
   const shade = castShadow(box, top, h, spine, frames, edge.map((e) => edgeSeen(e.t, e.depth, fromRight, w, h, spine, view)));
+  if (under) host.append(under);
   host.append(shade, ...strips);
-  void strips[0]!.getAnimations()[0]?.finished.catch(() => undefined).finally(() => { for (const s of strips) s.remove(); shade.remove(); });
+  void strips[0]!.getAnimations()[0]?.finished.catch(() => undefined).finally(() => { for (const s of strips) s.remove(); shade.remove(); under?.remove(); });
 }
 
 /** Where the leaf's strips meet, as fractions of its width from the spine (narrower toward the free edge, where it
