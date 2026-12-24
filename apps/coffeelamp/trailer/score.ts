@@ -1,7 +1,7 @@
 // The trailer's score, made from code: slow lush pads that glide from chord to chord through a filter that breathes open and
 // shut, a shimmer an octave up once the cream blooms, and a heartbeat of bass under it all. Writes out/score.wav (48 kHz
 // stereo). Its timeline is timeline.ts, shared with the film, so the picture and the music change together.
-import { mkdirSync, writeFileSync } from "node:fs";
+import { writeWav } from "../../../scripts/wav.ts";
 import { TIMELINE as T } from "./timeline.ts";
 
 const SR = 48000, N = Math.ceil(T.length * SR);
@@ -128,12 +128,5 @@ for (const b of beats) {
 }
 
 // --- Master: a soft clip, the peak to -1 dB, and 16-bit WAV out.
-let peak = 0;
-for (let i = 0; i < N; i++) { L[i] = Math.tanh(L[i]! * 1.2); R[i] = Math.tanh(R[i]! * 1.2); peak = Math.max(peak, Math.abs(L[i]!), Math.abs(R[i]!)); }
-const norm = .89 / peak, buf = Buffer.alloc(44 + N * 4);
-buf.write("RIFF", 0); buf.writeUInt32LE(36 + N * 4, 4); buf.write("WAVEfmt ", 8); buf.writeUInt32LE(16, 16); buf.writeUInt16LE(1, 20); buf.writeUInt16LE(2, 22);
-buf.writeUInt32LE(SR, 24); buf.writeUInt32LE(SR * 4, 28); buf.writeUInt16LE(4, 32); buf.writeUInt16LE(16, 34); buf.write("data", 36); buf.writeUInt32LE(N * 4, 40);
-for (let i = 0; i < N; i++) { buf.writeInt16LE(Math.round(L[i]! * norm * 32767), 44 + i * 4); buf.writeInt16LE(Math.round(R[i]! * norm * 32767), 46 + i * 4); }
-mkdirSync(`${import.meta.dir}/out`, { recursive: true });
-writeFileSync(`${import.meta.dir}/out/score.wav`, buf);
+const peak = writeWav(`${import.meta.dir}/out/score.wav`, L, R, SR);
 console.log(`score.wav: ${T.length}s, peak before normalising ${peak.toFixed(2)}`);

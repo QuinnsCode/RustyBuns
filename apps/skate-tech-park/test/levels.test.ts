@@ -82,7 +82,8 @@ test("a line is placed beat by beat and its goal completes when the rider rides 
     return run;
   };
   expect(ride(route.points).done(goal)).toBe(true);
-  expect(ride([route.points[0]!, route.points[4]!]).done(goal)).toBe(false);
+  const wide = { ...route.points[1]!, x: route.points[1]!.x + 25 }; // the beats lie on one straight line, so skipping one is riding round it
+  expect(ride([route.points[0]!, wide, ...route.points.slice(2)]).done(goal)).toBe(false);
 });
 
 test("Old Faithful starts facing the geyser and the bowl: riding straight from spawn reaches the bowl's rim, and the plume stands in the view", () => {
