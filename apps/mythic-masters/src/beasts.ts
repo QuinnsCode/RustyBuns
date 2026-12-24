@@ -573,7 +573,7 @@ export const QUADS: Record<Quad, { gait: Gait; idle: Idle; strike: Strike; hit: 
     strike: { coil: 1.8, rear: 0.12, reach: 1.4, twist: 0.7, follow: 1, tail: 0.1 }, hit: { flinch: 0.9, shove: 1, sink: 1.3, land: 1.4, rise: 0.14 } },
   // a horse goes up on its hind legs and strikes down, stiff; a blow flings its head up
   hoofed: { gait: { ...GAIT, bob: 0.025, roll: 0.025, sink: 0.04, stride: 1.1, hunch: -0.04, shoulder: 0.015 }, idle: { breath: 1, shift: 0.006, crouch: 0 },
-    strike: { coil: 0.6, rear: 0.3, reach: 0.8, twist: 0.5, follow: 0.8, tail: 0.03 }, hit: { flinch: 1.3, shove: 1.1, sink: 0.6, land: 0.6, rise: 0.3 } },
+    strike: { coil: 0.6, rear: 0.3, reach: 0.8, twist: 0.5, follow: 0.8, tail: 0.01 }, hit: { flinch: 1.3, shove: 1.1, sink: 0.6, land: 0.6, rise: 0.3 } },
   // a heavy beast sinks a long way into its coil and its mass carries on past the strike; a blow hardly moves it, and
   // it lands deep and gets up slow
   heavy: { gait: { ...GAIT, bob: 0.02, roll: 0.16, sink: 0.09, stride: 1.1, hunch: 0.04, crouch: 0.03, shoulder: 0.03 }, idle: { breath: 1.5, shift: 0.03, crouch: 0.02 },
@@ -581,7 +581,7 @@ export const QUADS: Record<Quad, { gait: Gait; idle: Idle; strike: Strike; hit: 
   // a reptile stays flat and swings its whole spine into the bite, the tail whipping round the other way; struck, it
   // flattens onto its belly
   sprawl: { gait: { ...GAIT, bob: 0.008, roll: 0.05, sink: 0.08, stride: 0.8, crouch: 0.07, shoulder: 0.13 }, idle: { breath: 0.7, shift: 0, crouch: 0.06 },
-    strike: { coil: 0.8, rear: -0.05, reach: 0.9, twist: 2, follow: 1.2, tail: 0.2 }, hit: { flinch: 0.7, shove: 0.8, sink: 1.4, land: 1.2, rise: 0.4 } },
+    strike: { coil: 0.8, rear: -0.05, reach: 0.9, twist: 2, follow: 1.2, tail: 0.18 }, hit: { flinch: 0.7, shove: 0.8, sink: 1.4, land: 1.2, rise: 0.4 } },
 };
 /** Each four-footed beast's kind, by the animal its legend draws on. One left out walks the plain way (the trout on
  * legs) or bounds (the hopping hares, `HARES`). */
