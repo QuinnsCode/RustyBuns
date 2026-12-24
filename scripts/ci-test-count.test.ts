@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { countOf, failedSibling, firstFailure, hung, limits, limitOf, notice, reported, slow, testFiles, unfinished, stoppedLog, stoppedSaid } from "./ci-test-count.ts";
+import { countOf, failedSibling, firstFailure, hung, kitLimit, limits, limitOf, notice, reported, slow, testFiles, unfinished, stoppedLog, stoppedSaid } from "./ci-test-count.ts";
 
 const parallelOut = "bun test v1.4.3 8x PARALLEL\n\ntest/a.test.ts:\n(pass) a1\n\n\x1b[1mtest/d.test.ts:\x1b[0m\n(pass) d1\n";
 
@@ -71,15 +71,41 @@ test("reads each test's limit from its file", () => {
     "const HEAVY = 60_000;",
     'test("a const of its own", () => {}, HEAVY + 2 * 5_000);',
     'test("an imported const", () => {}, chromeStartMs + 30_000);',
+    'test.each(ids)("the %s\'s feet stay flat (%d fps)", async (id) => {}, 31_000);',
+    'test.each<[string, number]>([["a", 1]])("typed %s", () => {}, 32_000);',
+    'test.each(cases)("$name", () => {}, 33_000);',
+    'test("100%s is no blank here", () => {}, 34_000);',
   ].join("\n");
   const l = limits(src, 5000);
-  const rows: [string, number | undefined][] = [["own limit", 30_000], ["grp > options first", 9000], ["row 3 loads", 2000], ["inner timeout only", 240_000], ["unnamed", 240_000],
-    ["behind a nested call", 120_000], ["a const of its own", 70_000], ["an imported const", undefined]];
+  const rows: [string, number | undefined][] = [["own limit", 30_000], ["grp > options first", 9000], ["row 3 loads", 2000], ["inner timeout only", 240_000],
+    ["behind a nested call", 120_000], ["a const of its own", 70_000], ["an imported const", undefined],
+    ["beasts > the yeti's feet stay flat (60 fps)", 31_000], ["typed a", 32_000], ["any case at all", 33_000], ["100%s is no blank here", 34_000]];
   expect(rows.map(([t]): [string, number | undefined] => [t, limitOf(l, t)])).toEqual(rows);
   expect(limitOf(limits("test('x', () => {});", 30_000), "x")).toBe(30_000);
   // A file-wide sum: worked out when every part is in the file, else unknown rather than bun's 5 s (#8340).
   expect(limits("setDefaultTimeout(30_000 + 90_000);", 5000).file).toBe(120_000);
   expect(limits("setDefaultTimeout(chromeStartMs + 90_000);", 5000).file).toBeUndefined();
+  expect(limitOf(limits("setDefaultTimeout(9000);\ntest('x', () => {}, 1000);", 5000), "unnamed")).toBe(9000);
+
+  // Set in a kit the file imports, itself or through another file (#8346).
+  const root = mkdtempSync(join(tmpdir(), "ci-kit-"));
+  const write = (name: string, text: string) => { writeFileSync(join(root, name), text); return join(root, name); };
+  const sets = 'import { setDefaultTimeout } from "bun:test";\n';
+  write("kit.ts", `${sets}setDefaultTimeout(20_000);\n`);
+  write("mid.ts", 'export * from "./kit.ts";\n');
+  write("sum.ts", `${sets}setDefaultTimeout(startMs + 1);\n`);
+  write("fn.ts", `${sets}export function parts() {\n  setDefaultTimeout(60_000);\n}\n`);
+  write("says.ts", "// setDefaultTimeout(1) in a comment\n");
+  const kits: [string, number | undefined][] = [["kit", 20_000], ["mid", 20_000], ["sum", undefined], ["fn", undefined], ["says", 5000]];
+  expect(kits.map(([k]): [string, number | undefined] => [k, kitLimit(write(`${k}.test.ts`, `import {\n  a,\n} from "./${k}.ts";\n`), 5000)])).toEqual(kits);
+  // 6 s in each of two files: under a third of the kit's 20 s, over bun's 5 s. A plain run loads the kit once, for the first.
+  const out = "kit.test.ts:\n(pass) x [6000.00ms]\nmid.test.ts:\n(pass) y [6000.00ms]\n";
+  const slowIn = (o: string, cmd: string) => slow(o, cmd, new Set(), root, root).map((v) => v.line.match(/file=([\w./]+),title=slow test/)?.[1]);
+  expect(slowIn(out, "bun test --parallel test")).toEqual([]);
+  expect(slowIn(out, "bun test test")).toEqual(["mid.test.ts"]);
+  mkdirSync(join(root, "a"));
+  write("a/z.test.ts", 'import "../kit.ts";\n');
+  expect(slowIn(`ci-group: .\n${out}ci-group: a\nz.test.ts:\n(pass) z [6000.00ms]\n`, "bun scripts/ci-group.ts . 'bun test test' a 'bun test test'")).toEqual(["mid.test.ts"]);
 });
 
 test("a test near its limit warns, and fails only in a file the PR changed", () => {
