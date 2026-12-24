@@ -1,7 +1,7 @@
 // The page: draws the sim, turns keys into its input, and keeps the chase camera behind the rider.
 import { Car, CircleHelp, createElement, RectangleHorizontal, RotateCcw, Shield, ShieldOff, Users } from "lucide";
 import * as THREE from "three";
-import { cheese, sweepShot } from "@rustybuns/util";
+import { cheese, clamp, sweepShot } from "@rustybuns/util";
 import { autoQuality, pickQuality, QUALITY } from "@rustybuns/util/quality";
 import { mountPartsPicker } from "./parts-picker.ts";
 import { BOARD_BUDGETS, type BoardBudget, dressBoard, dressRoadster, fingerboard, ROADSTER_BUDGETS, type RoadsterBudget, roadster, type Thruster } from "./models.ts";
@@ -452,7 +452,7 @@ $("cine-line").textContent = cheese("skate", [...levelId].reduce((n, c) => n + c
 window.addEventListener("keydown", () => sweepEnd(), { once: true, capture: true });
 window.addEventListener("pointerdown", () => sweepEnd(), { once: true, capture: true });
 function tourFrame(now: number) {
-  const dt = Math.min((now - lastFrame) / 1000, 0.1);
+  const dt = clamp((now - lastFrame) / 1000, 0, 0.1); // a first frame can be stamped before the page finished loading
   lastFrame = now;
   const shot = tourShot(level, stops, tourAt + now / 1000);
   camera.fov = shot.fov;
@@ -540,7 +540,7 @@ function frame(now: number) {
     if (was && !sim.air) landVy = vy;
   }
 
-  const dt = Math.min((now - lastFrame) / 1000, 0.1);
+  const dt = clamp((now - lastFrame) / 1000, 0, 0.1); // a first frame can be stamped before the page finished loading
   lastFrame = now;
   const shown = { ...sim, ...between(before, sim, acc / DT) }; // the pose on screen: between the last two steps
   skins.update(dt);
