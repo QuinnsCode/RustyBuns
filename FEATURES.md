@@ -1454,6 +1454,7 @@ The people in Qollab Studio's rooms, the trailer and the menu are drawn like a c
 <details><summary>More</summary>
 
 - `paintedLook(h)` in `packages/models/src/human.ts` swaps in the painted material and adds the ink line (a second skinned mesh on the same bones). The bands go by how much of the light comes straight from a lamp, so they hold in a dim room and a bright one. Other apps' people (park hide and seek) keep the plain look unless they call it.
+- `HEROES` in the same file has five heroic builds (lean and tall, slim, broad and burly, compact and wiry, heavy-set). Each is a `Build` with a `style`: numbers that push the measured body further, on the same mesh and joints. A build with no `style` is the body it always was. Fleet Commander's cast wear them (`apps/fleet-commander/src/story/crew.ts`), and `bun run wardrobe lineup` shows them side by side. The test is `packages/models/test/human-heroes.test.ts`.
 - The idle life is in the walk (`Gait`) for every human: it fades out as the figure walks, crouches or sits, and it is seeded, so a still for a picture is the same each time. The test is `packages/models/test/human-alive.test.ts`.
 
 </details>
