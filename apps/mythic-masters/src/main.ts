@@ -3046,7 +3046,7 @@ void signedIn.then((back) => {
 // The event the whole game shares (src/legend.ts). /event is only behind the live page (or a local edge, `?event`);
 // anywhere else nothing asks. `onEvent` is the one hook: once titans are in, it is `(what) => world.titans.summon(what)`.
 const legend = mountLegend({
-  here: () => (journey && world.shown && !m && !director.beat && !paused && !journalOpen && !talking && !sheet && !camp && (!guideUp || guideUp.el.hidden) ? world.pose().region : null),
+  here: () => (journey && world.shown && !m && !director.beat && !paused && !journalOpen && !talking && !sheet && !camp ? world.pose().region : null), // a guide card up doesn't hold it: the toast moves aside for one (styles.css)
   say: (line) => world.note(`<p class="demand">${hand(line, true)}</p>`, 7000),
   startle: () => world.startle(),
   onEvent: (what) => world.titans.summon(what),
