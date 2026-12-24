@@ -1776,7 +1776,6 @@ function journalNav(cmd: Dir | "ok" | "back" | "prev" | "next"): boolean {
   if (cmd === "prev" || cmd === "next") {
     const at = TABS.findIndex(([id]) => id === tab), to = TABS[at + (cmd === "next" ? 1 : -1)];
     if (!to) return true;
-    const was = tomeNow();
     flipTo(to[0]);
     return true;
   }
