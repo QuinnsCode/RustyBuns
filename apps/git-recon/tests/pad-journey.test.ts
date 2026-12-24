@@ -7,7 +7,8 @@ import { chromePath, launchChrome, load, openTab, startVite, waitFor } from "../
 
 const A = 0, B = 1, RT = 7, START = 9, UP = 12, DOWN = 13;
 
-test.skipIf(!chromePath())("a level is played from the title to the debrief on a pad alone", async () => {
+const hasChrome = !!chromePath();
+test.skipIf(!hasChrome)("a level is played from the title to the debrief on a pad alone", async () => {
   const [chrome, vite] = await Promise.all([launchChrome(), startVite(new URL("..", import.meta.url).pathname)]);
   try {
     // Small and plain: CI draws this with no graphics card, and nothing here is about the picture.
