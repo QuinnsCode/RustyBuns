@@ -74,12 +74,14 @@ const dome = (H: number) => (d: number, r: number, k = 0.5) => (d >= r ? 0 : H *
 const tower = (H: number) => (d: number, r: number, k = 0.5) => H * (0.55 + 0.9 * k) * smooth(-r * 0.45, r * 0.35, r - d);
 /** A peak: a cone that steepens toward its top. */
 const peak = (H: number) => (d: number, r: number, k = 0.5) => { const t = clamp(1 - d / r, 0, 1); return H * (0.8 + 0.4 * k) * (0.45 * t + 0.55 * t * t); };
-/** Long folds running along `turn` (radians), `wave` metres apart, broken by gaps. */
-function folds(turn: number, wave: number, H: number, salt: number): Shape {
+/** A volcano: gentle at the foot, steeper all the way up, with a crater in the top. */
+const cone = (H: number) => (d: number, r: number, k = 0.5) => { const t = clamp(1 - d / r, 0, 1), h = H * (0.8 + 0.4 * k); return h * (0.2 * t + 0.8 * Math.pow(t, 2.3)) - h * 0.2 * smooth(r * 0.09, 0, d); };
+/** Long folds running along `turn` (radians), `wave` metres apart, broken by gaps; `knife` ones come to an edge. */
+function folds(turn: number, wave: number, H: number, salt: number, knife = false): Shape {
   const c = Math.cos(turn), s = Math.sin(turn);
   return (x, z) => {
     const u = x * c + z * s, v = z * c - x * s, n = noise(u / wave + 0.4 * noise(v / 1700, u / 1700, salt + 1), v / (wave * 7), salt);
-    const crest = smooth(0, 1, 1 - Math.abs(n) * 2.1), gap = 1 - 0.8 * smooth(0.28, 0.5, noise(v / 900, u / 2600, salt + 2));
+    const up = Math.max(0, 1 - Math.abs(n) * 2.1), crest = knife ? Math.pow(up, 1.3) : smooth(0, 1, up), gap = 1 - 0.8 * smooth(0.28, 0.5, noise(v / 900, u / 2600, salt + 2));
     return H * crest * gap * (0.85 + 0.15 * noise(v / 260, u / 260, salt + 3));
   };
 }
@@ -113,6 +115,8 @@ interface Form {
   wide?: number;
   /** Sand: it leans back from the trail and has no walls. */
   soft?: boolean;
+  /** What grows over its heights, where that isn't the colour of the ground at their foot. */
+  cloak?: number;
   /** Bare rock's colour here. */
   rock: number;
   /** How far a river falls where it comes off a step in the land. */
@@ -131,11 +135,11 @@ export const FORMS: Record<number, Form> = {
   8: { name: "bluff", shape: most(scarps(1.9, 1250, 34, 50, 321), gorge(34, 0.02, 0.036), strewn(640, 331, 0.4, 50, 100, dome(34))), giant: { r: 560, body: mesa(170) }, falls: 16, rock: 0xbab296, wide: 120, lakes: { every: 700, r: [22, 40], chance: 0.35 } },
   9: { name: "ridge", shape: most(folds(0.9, 760, 120, 341), gorge(50)), giant: { r: 1100, body: peak(210) }, rock: 0x86827a },
   10: { name: "tower", shape: strewn(330, 351, 0.7, 40, 85, tower(78)), giant: { r: 260, body: tower(150) }, rock: 0xb0ab98 },
-  11: { name: "ridge", shape: most(folds(2.3, 820, 135, 361), gorge(60)), giant: { r: 1200, body: peak(240) }, rock: 0x7f7a72 },
-  12: { name: "cone", shape: most(strewn(1700, 371, 0.6, 340, 620, peak(120)), bluff(30, 110, 500), stacks(26)), giant: { r: 1300, body: (d, r) => peak(260)(d, r) - 60 * smooth(130, 40, d) }, rock: 0x5b5450 },
+  11: { name: "ridge", shape: most(folds(2.3, 760, 230, 361, true), gorge(60)), giant: { r: 1200, body: peak(400) }, rock: 0x7f7a72 },
+  12: { name: "cone", shape: most(strewn(1500, 371, 0.7, 300, 480, cone(190)), bluff(30, 110, 500), stacks(26)), giant: { r: 1000, body: cone(400) }, cloak: 0x4c6b34, rock: 0x5b5450 },
   13: { name: "peak", shape: folds(1.45, 900, 210, 381), giant: { r: 1600, body: peak(340) }, rock: 0x8a8580, lakes: { every: 1300, r: [60, 120], chance: 0.5 } },
   14: { name: "tableland", shape: most(strewn(2100, 391, 0.7, 380, 620, mesa(130)), gorge(24)), giant: { r: 820, body: mesa(210) }, rock: 0x9a7f68 },
-  15: { name: "scarp", shape: most(scarps(0.8, 1700, 60, 34, 401), strewn(900, 411, 0.4, 40, 90, dome(46))), giant: { r: 520, body: mesa(80) }, rock: 0xa89878 },
+  15: { name: "scarp", shape: most(scarps(0.8, 1700, 60, 34, 401), strewn(900, 411, 0.4, 40, 90, dome(46))), giant: { r: 520, body: mesa(170) }, rock: 0x9a8c78 },
   16: { name: "headland", shape: most(bluff(58, 90, 1500), stacks(40), folds(0.2, 900, 70, 421)), giant: { r: 1200, body: peak(210) }, rock: 0x8c8a84 },
 };
 /** Regions with snow on their heights; anywhere else a form's top stays as warm as its foot. */
@@ -181,6 +185,8 @@ export const clearOf = (x: number, z: number, pad: number) => PLACES.every((p) =
 function* ground(n: number): Generator<Pt & { i: number }> { for (let i = 0; i < OWNER.length; i++) if (OWNER[i] === n) yield { i, x: (i % COLS) * STEP, z: Math.floor(i / COLS) * STEP }; }
 
 // The huge thing far off: in the open country furthest from the trail, so you see it from all along the way.
+/** Where region n is seen from: its trail's stones, or its arena while it has no trail. */
+const stonesOf = (n: number): readonly Pt[] => TRAILS.get(n)?.stones ?? [ARENAS.get(n)!];
 interface Giant extends Pt { n: number; r: number; body: (d: number, r: number) => number }
 export const GIANTS: ReadonlyMap<number, Giant> = new Map(Object.entries(FORMS).flatMap(([k, f]) => {
   const n = +k, g = f.giant;
@@ -188,7 +194,7 @@ export const GIANTS: ReadonlyMap<number, Giant> = new Map(Object.entries(FORMS).
   if (g) for (const p of ground(n)) {
     if (wet[p.i] || Math.abs(riverLine(p.x, p.z)) < 0.16) continue;
     // near enough to fill the end of a valley, by its mean distance from the stones
-    const stones = TRAILS.get(n)?.stones ?? [], mean = stones.reduce((a, q) => a + Math.hypot(q.x - p.x, q.z - p.z), 0) / (stones.length || 1);
+    const stones = stonesOf(n), mean = stones.reduce((a, q) => a + Math.hypot(q.x - p.x, q.z - p.z), 0) / (stones.length || 1);
     const s = Math.min(offTrail(n, p.x, p.z), g.r + 350) * 1.5 - 0.35 * mean + 0.8 * Math.min(toNext[p.i]!, g.r * 1.1) + 0.5 * Math.min(toSea[p.i]!, g.r * 1.1);
     if (s > score) { score = s; best = { n, x: p.x, z: p.z, ...g }; }
   }
@@ -197,7 +203,7 @@ export const GIANTS: ReadonlyMap<number, Giant> = new Map(Object.entries(FORMS).
 
 // The land stands back on the line from a few of the trail's stones to that huge thing, and the woods thin out along it, so
 // there is a valley with the thing at the end of it every so often on the way.
-const SIGHTLINES = new Map([...GIANTS].map(([n, g]) => [n, [0, 2, 4, 6, 8, 10].flatMap((k) => { const s = TRAILS.get(n)?.stones[k]; return s ? [[s, g] as const] : []; })]));
+const SIGHTLINES = new Map([...GIANTS].map(([n, g]) => [n, [0, 2, 4, 6, 8, 10].flatMap((k) => { const s = stonesOf(n)[k]; return s ? [[s, g] as const] : []; })]));
 /** Metres from (x, z) to the nearest of region n's lines of sight to its huge thing. */
 export function offSight(n: number, x: number, z: number): number {
   let best = Infinity;
@@ -312,6 +318,31 @@ export const LAKES: readonly Lake[] = Object.entries(FORMS).flatMap(([k, f]) => 
 });
 const nearLakes = byCell(LAKES, 200, (l) => l.r * 2.2);
 
+// --- the great cypresses ----------------------------------------------------------------------------------------------------
+// The bayou can't stand hills up, so its skyline is trees: stands of old cypress three or four times the height of the rest, near
+// enough the trail to loom out of the haze, and a ring of them on the knoll that is its huge thing. land-view.ts draws them.
+export interface Great extends Pt { h: number; yaw: number }
+const GREAT_N = 7, GREAT_S = 330, GREAT_TRUNK = 0.05; // the region; metres between stands; a trunk's foot for its height
+export const GREATS: readonly Great[] = (() => {
+  const out: Great[] = [], cells = new Set<string>(), g = GIANTS.get(GREAT_N);
+  const stand = (x: number, z: number, h: number, yaw: number) => {
+    if (ownerAt(x, z) !== GREAT_N || heightAt(WORLD, x, z) < 0.5 || offTrail(GREAT_N, x, z) < 60 || Math.abs(riverLine(x, z)) < 0.012 || nearLakes(x, z).some((l) => Math.hypot(l.x - x, l.z - z) < l.r * 1.1) || !clearOf(x, z, 10) || LOOKOUTS.some((l) => Math.hypot(l.x - x, l.z - z) < HILL_R * 0.6)) return;
+    out.push({ x, z, h, yaw });
+  };
+  for (const p of ground(GREAT_N)) cells.add(`${Math.floor(p.x / GREAT_S)},${Math.floor(p.z / GREAT_S)}`);
+  for (const c of cells) {
+    const [cx, cz] = c.split(",").map(Number) as [number, number], x = (cx + 0.2 + 0.6 * hash(cx, cz, 482)) * GREAT_S, z = (cz + 0.2 + 0.6 * hash(cx, cz, 483)) * GREAT_S;
+    if (hash(cx, cz, 481) > 0.75 || offSight(GREAT_N, x, z) < 45) continue;
+    const many = 3 + Math.floor(hash(cx, cz, 484) * 4);
+    for (let i = 0; i < many; i++) { const a = i * 2.4 + 6 * hash(cx, cz, 485), d = 21 * Math.sqrt(i); stand(x + Math.cos(a) * d, z + Math.sin(a) * d, lerp(84, 52, i / many) * (0.9 + 0.2 * hash(cx + i, cz, 486)), a * 3); }
+  }
+  if (g) for (let i = 0; i < 14; i++) { const a = i * 2.4, d = 24 * Math.sqrt(i); stand(g.x + Math.cos(a) * d, g.z + Math.sin(a) * d, lerp(96, 60, i / 14), a * 3); }
+  return out;
+})();
+const nearGreats = byCell(GREATS, 100, (g) => g.h * GREAT_TRUNK + 1);
+/** Whether (x, z) is inside a great cypress's trunk: you walk round. */
+export const inGreat = (x: number, z: number) => nearGreats(x, z).some((g) => Math.hypot(g.x - x, g.z - z) < g.h * GREAT_TRUNK);
+
 // --- the high roads -------------------------------------------------------------------------------------------------------
 /** Each region's side path up (highroad.ts), standing where SITES says. Its hill takes the place of the form round it. */
 export const ROADS: ReadonlyMap<number, HighRoad> = new Map(Object.entries(SITES).map(([n, site]) => [+n, standRoad(+n, site, WORLD)]));
@@ -356,4 +387,5 @@ export function coldAt(x: number, z: number, y: number): number {
   return !FORMS[n] ? y : k === undefined ? Math.min(y, WARM) : y - LANDFORM.rise(x, z) * (1 - k);
 }
 const WARM = 40; // under the treeline: how high a warm region's heights count as standing
+export const cloakOf = (n: number) => FORMS[n]?.cloak;
 export const rockOf = (n: number, other: number) => FORMS[n]?.rock ?? other;

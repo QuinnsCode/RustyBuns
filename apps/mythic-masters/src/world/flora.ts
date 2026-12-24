@@ -20,7 +20,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import type { Biome, Region } from "../regions.ts";
 import { sceneryKinds } from "@rustybuns/models/scenery";
 import { clamp01, mulberry32 } from "@rustybuns/util";
-import type { World } from "./world.ts";
+import { riverLine, type World } from "./world.ts";
 import { crag, stony } from "./stony.ts";
 import { coldAt, inView } from "./landform.ts";
 import { canalside } from "./props.ts";
@@ -33,7 +33,7 @@ import sceneryUrl from "../../../skate-tech-park/public/models/scenery-mid.glb?u
 
 /** The scenery set's kinds, then the ones made here. */
 const SCENERY = ["pine", "aspen", "oak", "sequoia", "palm", "joshua", "saguaro", "snag", "sage", "bush", "fern", "flower", "stump", "rock"] as const;
-const MADE = ["grass", "mushroom", "log", "reed", "boulder"] as const;
+const MADE = ["grass", "mushroom", "log", "reed", "boulder", "roots"] as const;
 /** The native plants grown in Blender, four a biome (the mountains, islands, coasts and highlands since 2026-11-22): public/models/flora/<id>.glb from flora/<id>.json. */
 export const GROWN = [
   "pitch-pine", "white-cedar", "blueberry", "pitcher-plant", // Pine Barrens
@@ -419,6 +419,39 @@ function log(): THREE.BufferGeometry {
   g.rotateZ(Math.PI / 2).translate(0.5, 0.1, 0);
   return g;
 }
+/** A tree's roots over a river bank: from the trunk's foot at 0 out along +x to the water at 1, where they hang to -1. They
+ * run on past the lip of the bank and droop, with thin ones dangling from them. */
+function bankRoots(): THREE.BufferGeometry {
+  const pos: number[] = [], col: number[] = [], bark = [0.17, 0.115, 0.075], wet = [0.06, 0.045, 0.035];
+  const cord = (pts: number[][], r: number) => {
+    const rings = pts.map(([x, y, z], k) => [0, 1, 2, 3].map((i) => { const a = (i / 4) * Math.PI * 2, w = r * (1 - (0.8 * k) / (pts.length - 1)); return [x!, y! + Math.sin(a) * w * 1.6, z! + Math.cos(a) * w]; }));
+    const paint = (p: number[], i: number) => { const k = clamp01(-p[1]!) , s = 0.8 + 0.4 * Math.abs(Math.sin(i * 5.1 + p[0]! * 9)); return bark.map((v, j) => (v + (wet[j]! - v) * k) * s); };
+    for (let k = 0; k + 1 < rings.length; k++) sleeve(pos, col, rings[k + 1]!, rings[k]!, paint);
+  };
+  for (let i = 0; i < 7; i++) {
+    const side = (i - 3) / 3, long = 0.82 + 0.28 * Math.abs(Math.sin(i * 4.7)), bend = 0.1 * Math.sin(i * 2.9);
+    const at = (t: number) => [t * long, 0.1 * (1 - t) + (0.05 + 0.05 * (i % 3)) * Math.sin(t * Math.PI) - 1.12 * t ** (2.6 + 0.3 * (i % 3)), side * (0.12 + 0.95 * t) + bend * Math.sin(t * 5)];
+    cord([0, 0.2, 0.42, 0.62, 0.78, 0.9, 1].map(at), 0.055 - 0.02 * Math.abs(side));
+    for (const t of [0.6, 0.78]) { const [x, y, z] = at(t) as [number, number, number]; cord([[x, y, z], [x + 0.03, y - 0.25, z + 0.02], [x + 0.02, y - 0.5, z - 0.02]], 0.018); }
+  }
+  return coloured(pos, col);
+}
+/** Trees that hold no bank: they get no roots over it. */
+const NO_ROOTS: ReadonlySet<Kind> = new Set(["palm", "coconut-palm", "joshua", "saguaro", "snag"]);
+const ROOTED = (k: Kind) => TALL.has(k) && !NO_ROOTS.has(k);
+/** Share of the spots on a river bank where one of the biome's trees stands, whatever the groves say. */
+const BANKED = 0.4;
+/** From (x, z): which way the nearest river's water lies, how far off, and its level; undefined off the banks. */
+export function toWater(yAt: (x: number, z: number) => number, waterAt: (x: number, z: number) => number, x: number, z: number): { dx: number; dz: number; far: number; level: number } | undefined {
+  const n = riverLine(x, z);
+  if (Math.abs(n) > 0.014) return undefined;
+  const gx = riverLine(x + 2, z) - n, gz = riverLine(x, z + 2) - n, g = Math.hypot(gx, gz) || 1, s = n > 0 ? -1 : 1, dx = (s * gx) / g, dz = (s * gz) / g;
+  for (let far = 1; far <= 8; far++) {
+    const px = x + dx * far, pz = z + dz * far, w = waterAt(px, pz);
+    if (w > 0 && yAt(px, pz) < w) return { dx, dz, far, level: w };
+  }
+  return undefined;
+}
 /** The far card of a tall kind: two crossed silhouettes, a trunk and a canopy in the kind's own colour. */
 function card(kind: Kind, canopy: THREE.Color): THREE.BufferGeometry {
   const pos: number[] = [], col: number[] = [], trunk = [0.3, 0.22, 0.15], leaf = [canopy.r, canopy.g, canopy.b];
@@ -486,7 +519,7 @@ function plantMaterial(you: THREE.Vector3, time: { value: number }, gust: { valu
 const SWAY: Partial<Record<Kind, number>> = {
   "sword-fern": 0.07, "skunk-cabbage": 0.04, cattail: 0.12, bluestem: 0.14, coneflower: 0.1, "pitcher-plant": 0.03, palmetto: 0.05, agave: 0, "prickly-pear": 0, "barrel-cactus": 0,
   ocotillo: 0.04, "cypress-knees": 0, blueberry: 0.04, rhododendron: 0.03, "red-osier": 0.04, sumac: 0.04, "paper-birch": 0.03, tamarack: 0.025, "sugar-maple": 0.02, "bigleaf-maple": 0.02,
-  grass: 0.16, reed: 0.14, flower: 0.08, fern: 0.07, sage: 0.05, bush: 0.04, aspen: 0.03, oak: 0.02, pine: 0.02, palm: 0.05, sequoia: 0.012, joshua: 0.015, snag: 0.01, saguaro: 0, rock: 0, stump: 0, log: 0, mushroom: 0.01, boulder: 0 };
+  grass: 0.16, reed: 0.14, flower: 0.08, fern: 0.07, sage: 0.05, bush: 0.04, aspen: 0.03, oak: 0.02, pine: 0.02, palm: 0.05, sequoia: 0.012, joshua: 0.015, snag: 0.01, saguaro: 0, rock: 0, stump: 0, log: 0, roots: 0, mushroom: 0.01, boulder: 0 };
 const made = (): Map<Kind, THREE.BufferGeometry> => new Map<Kind, THREE.BufferGeometry>([
   ["grass", tuft(6, 0.16, [0.22, 0.34, 0.12], [0.62, 0.74, 0.3], 0.4)],
   ["reed", tuft(5, 0.06, [0.3, 0.38, 0.14], [0.68, 0.66, 0.34], 0.12)],
@@ -496,6 +529,7 @@ const made = (): Map<Kind, THREE.BufferGeometry> => new Map<Kind, THREE.BufferGe
   ["rock", rock(12, 1.5, 1)],
   ["snag", deadTree()],
   ["stump", stump()],
+  ["roots", bankRoots()],
 ]);
 
 /** The plants' meshes, empty until the scenery set loads (a moment after the world first shows); then `loaded`. */
@@ -582,13 +616,15 @@ export function scatterFlora(f: Flora, cx: number, cz: number, radius: number, r
       // A spot the groves leave empty still grows the bank kind along a stream, most times: the cedars stand as a wall there.
       const thin = hash(gx, gz, 3) > spec.density * (0.25 + 0.95 * grove(x, z));
       const wall = thin && !!bank && hash(gx, gz, 16) < WALL && streamside(waterAt, x, z);
-      if (thin && !wall) continue;
+      // A river's bank holds a tree wherever one will root, so the water runs between trunks and their roots.
+      const bankside = toWater(yAt, waterAt, x, z), tree = bankside && !wall && hash(gx, gz, 33) < BANKED ? spec.kinds.find((k) => ROOTED(k[0])) : undefined;
+      if (thin && !wall && !tree) continue;
       const pad = w.pads.get(g.n);
       if (pad && Math.hypot(x - pad.x, z - pad.z) < 24) continue; // the arena stands in a clearing
       const y = yAt(x, z);
       const cold = coldAt(x, z, y), sight = inView(g.n, x, z);
       if (cold > BARE) continue;
-      let [kind, , lo, hi] = wall ? bank! : draw(spec, hash(gx, gz, 4));
+      let [kind, , lo, hi] = wall ? bank! : tree ?? draw(spec, hash(gx, gz, 4));
       // The water's edge grows reeds and nothing else; reeds grow nowhere else.
       const above = y - waterAt(x, z);
       const wet = spec.kinds.find((k) => k[0] === "reed") ?? spec.kinds.find((k) => WET.has(k[0]));
@@ -604,7 +640,7 @@ export function scatterFlora(f: Flora, cx: number, cz: number, radius: number, r
       if (open && TALL.has(kind) && !(side && BANKS.has(kind))) { if (hash(gx, gz, 13) > 0.5) continue; [kind, , lo, hi] = spec.kinds.find((k) => k[0] === "flower") ?? spec.kinds.find((k) => k[0] === "sage") ?? ["grass", 1, 0.4, 0.7]; }
       // Above the treeline, and on steep faces, only rock stands.
       const slope = slopeAt(yAt, x, z, y);
-      if (Math.max(slope, Math.abs(slopeAt(yAt, x, z, y, -2))) > 1.4) continue; // a wall: a stone would hang there
+      if (Math.max(slope, Math.abs(slopeAt(yAt, x, z, y, -2))) > 0.95) continue; // a wall: a stone would hang there
       // Under a cliff lies what fell off it: blocks, the biggest at the foot, and now and then a dead tree across them.
       const scree = slope < 0.6 && above > 0.5 ? clamp01((footing(yAt, x, z, y) - 0.75) / 0.8) : 0;
       if (scree > 0 && hash(gx, gz, 17) < scree * 0.75) { const big = hash(gx, gz, 18) < 0.3; [kind, , lo, hi] = hash(gx, gz, 19) < 0.1 ? DEADFALL : big ? BLOCK : RUBBLE; }
@@ -625,6 +661,12 @@ export function scatterFlora(f: Flora, cx: number, cz: number, radius: number, r
       const stone = kind === "rock" || kind === "boulder" ? STONE[g.biome] : undefined, shade = tint(gx, gz, cold);
       m.setColorAt(n, stone ? shade.multiply(stone) : shade);
       counts.set(key, n + 1);
+      // A tree on a river bank has its roots out over the water.
+      const roots = f.meshes.get("roots"), k = counts.get("roots") ?? 0;
+      if (!bankside || !ROOTED(kind) || !roots || k >= CAP) continue;
+      o.position.set(x, y, z); o.rotation.set(0, Math.atan2(-bankside.dz, bankside.dx), 0);
+      o.scale.set(bankside.far + 0.8, Math.max(0.8, y - bankside.level + 0.25), 2 + size * 0.09);
+      o.updateMatrix(); roots.setMatrixAt(k, o.matrix); roots.setColorAt(k, shade); counts.set("roots", k + 1);
     }
   f.spots = 0;
   const done = (m: THREE.InstancedMesh, n: number) => { f.culled.get(m)?.keep(n); f.spots += n; };
