@@ -1,4 +1,5 @@
 {
   "extends": "../../tsconfig.json",
+  "compilerOptions": { "jsx": "react-jsx" },
   "include": ["*.ts", "src/**/*.ts", "test/**/*.ts", "triage/**/*.ts", "scripts/**/*.ts", "ssh/**/*.ts", "../qollab/test/full-circle.test.ts"]
 }

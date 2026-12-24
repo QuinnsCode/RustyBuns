@@ -66,6 +66,7 @@ export function mountPlay(frame: HTMLIFrameElement, invite: HTMLButtonElement | 
     navigator.clipboard.writeText(link()).then(() => { invite.textContent = "Copied: send it to a friend"; }, () => { prompt("Send this to a friend", link()); });
   });
   // The game may have asked before this script was here to hear it: a fresh load asks again.
-  frame.src = frame.src;
+  const at = frame.src;
+  frame.src = at;
   return { state: () => ({ app, code, link: code && key ? link() : "", signedIn: !!held }) };
 }

@@ -5,30 +5,28 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import { applyD1Migrations, d1, durableObject, serve } from "@rustybuns/shell-bun";
 import { newKey } from "@rustybuns/util/token";
-import { PlayPage } from "../src/app/play.tsx";
-import { backCookie, playView } from "../src/back.ts";
-import { pageCsp } from "../src/csp.ts";
-import type { Env } from "../src/env.ts";
-import { handle } from "../src/handle.ts";
-import { Hub } from "../src/qollab/hub.ts";
-import { Party } from "../src/qollab/party.ts";
-import { ADMIN, PASSWORD } from "./kit.ts";
-import { buildPlayKit } from "../../codesplitter/src/play-kit.ts";
-import { local } from "../../codesplitter/src/local.ts";
-import worker from "../../codesplitter/src/worker.ts";
+import { drawPlay } from "../../eqosys/test/play-page.tsx";
+import { backCookie, playView } from "../../eqosys/src/back.ts";
+import { pageCsp } from "../../eqosys/src/csp.ts";
+import type { Env } from "../../eqosys/src/env.ts";
+import { handle } from "../../eqosys/src/handle.ts";
+import { Hub } from "../../eqosys/src/qollab/hub.ts";
+import { Party } from "../../eqosys/src/qollab/party.ts";
+import { ADMIN, PASSWORD } from "../../eqosys/test/kit.ts";
+import { buildPlayKit } from "../src/play-kit.ts";
+import { local } from "../src/local.ts";
+import worker from "../src/worker.ts";
 import { freePort, launchChrome, load, openTab, type Chrome, type Tab } from "../../../scripts/chrome.ts";
 
 const cookiesOf = (res: Response) => res.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
-const CLIENT = join(import.meta.dir, "../src/app/play.client.ts");
+const CLIENT = join(import.meta.dir, "../../eqosys/src/app/play.client.ts");
 
 export async function playRig() {
   const [port, csPort] = [await freePort(), await freePort()], base = `http://127.0.0.1:${port}`, CS = `http://localhost:${csPort}`;
   const conf: Env = { DB: d1(":memory:") as never, BETTER_AUTH_SECRET: "test-secret-".padEnd(40, "x"), BETTER_AUTH_URL: base, SUPER_ADMIN_EMAIL: ADMIN, EQOSYS_SIGNING_KEY: await newKey(), LOOPBACK_RETURNS: "1", CODESPLITTER_URL: CS };
-  await applyD1Migrations(conf.DB as never, join(import.meta.dir, "../migrations"));
+  await applyD1Migrations(conf.DB as never, join(import.meta.dir, "../../eqosys/migrations"));
   conf.PARTY = durableObject(Party as never, conf) as never;
   conf.HUB = durableObject(Hub as never, conf) as never;
 
@@ -60,7 +58,7 @@ export async function playRig() {
       const v = await playView(req, conf, id);
       if (v === "login") return new Response(null, { status: 302, headers: { location: "/login", "set-cookie": backCookie(req, u.pathname + u.search)! } });
       if (!v) return new Response("You need a fresh link", { status: 404, headers: { "content-type": "text/plain" } });
-      const page = renderToStaticMarkup(createElement(PlayPage, { ...v, from: CS, search: u.searchParams }));
+      const page = drawPlay({ ...v, from: CS, search: u.searchParams });
       return new Response(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><body>${page}<script type="module" nonce="rig">${client}</script>`,
         { headers: { "content-type": "text/html; charset=utf-8", "content-security-policy": pageCsp("'nonce-rig'", undefined, CS) } });
     }

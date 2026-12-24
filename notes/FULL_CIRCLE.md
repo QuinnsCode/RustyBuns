@@ -239,7 +239,7 @@ in codeSplitter, press **Play it**, and paste one prompt into any AI.
   two-player race all ran the first time they were tried once the guide said what a party can do.
 - What a party can't do from here: move two players in one shared world. It carries chat-sized messages, about one a second.
 
-`apps/eqosys/test/play-link.test.ts` walks it in headless Chrome, and `test/play-rig.ts` is the stage it runs on.
+`apps/codesplitter/test/play-link.test.ts` walks it in headless Chrome, and `test/play-rig.ts` is the stage it runs on.
 
 ### Walk it on this machine
 
