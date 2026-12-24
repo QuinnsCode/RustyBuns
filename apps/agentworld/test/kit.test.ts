@@ -187,10 +187,10 @@ every(() => {
   if (told || !near.children.length) return;
   told = true;
   const from = performance.getEntriesByType("resource").map((r) => new URL(r.name)).filter((u) => u.protocol.startsWith("http"));
-  console.error("loaded " + JSON.stringify([MINE.Mesh === THREE.Mesh, from.map((u) => u.origin + u.pathname).sort()]));
+  console.error("libraries " + JSON.stringify([MINE.Mesh === THREE.Mesh, from.map((u) => u.origin + u.pathname).sort()]));
 });`;
   expect(await call("page_write_file", { path: "world.js", text })).toMatchObject({ ok: true });
-  expect(await heard("loaded")).toEqual([`error: loaded ${JSON.stringify([true, [`${origin}${GLTF_PATH}`, `${origin}${THREE_PATH}`]])}`]);
+  expect(await heard("libraries")).toEqual([`error: libraries ${JSON.stringify([true, [`${origin}${GLTF_PATH}`, `${origin}${THREE_PATH}`]])}`]);
 });
 
 /** The smallest .glb that shows something: one triangle, 2 wide and 4 tall. */
