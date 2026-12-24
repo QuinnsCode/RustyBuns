@@ -18,6 +18,8 @@ export const PORTS = {
   cmsCopyDesk: 4707,
   // `bun run screens`: the first 20 screens across the apps, each with its picture (scripts/screens.ts)
   screens: 4706,
+  // `bun run flow <app>`: one app as the screens a person walks through (scripts/flow.ts)
+  flow: 4708,
   terravizDemo: 4730,
   // codeSplitter
   mervinWatch: 4177,

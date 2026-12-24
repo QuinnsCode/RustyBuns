@@ -1,10 +1,10 @@
-// The owner rewrites the game's words in the editor (scripts/cms.ts): each save changes only those words, in the file they live in.
+// The owner rewrites the game's words in the editor (`bun run cms`): each save changes only those words, in the file they live in.
 import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { script } from "../scripts/cms.ts";
-import { STEPS } from "../scripts/cms/steps.ts";
+import { script } from "../../../scripts/flow/words.ts";
+import mythic from "../scripts/flow.ts";
 
 const JSON_FILE = `{ "title": { "id": "a", "name": "Old \\"name\\"",  "go": "Go to {city}." },
   "people": [ { "id": "doc", "line": "Fight" }] }\n`;
@@ -21,7 +21,7 @@ function game() {
   writeFileSync(join(root, "index.html"), "<body>\n    <section id=\"title\">\n      <b>Press start</b>\n    </section>\n</body>\n");
   writeFileSync(join(root, "content/landing.json"), JSON_FILE);
   writeFileSync(join(root, "src/main.ts"), TS_FILE);
-  return { at: (f: string) => readFileSync(join(root, f), "utf8"), cms: script(root, [{ id: "title", part: "", name: "", why: "", from: ["index.html#title", "content/landing.json#title"] }], []) };
+  return { at: (f: string) => readFileSync(join(root, f), "utf8"), cms: script(root, [{ id: "title", from: ["index.html#title", "content/landing.json#title"] }], { files: mythic.words.files }) };
 }
 const find = async (cms: ReturnType<typeof script>, text: string) => [...(await cms.words()).values()].flat().find((w) => w.text === text)!;
 
@@ -57,7 +57,7 @@ test("a save that would break the game, or write over a newer line, is refused a
 });
 
 test("every button on the game's own screens leads to a screen that exists, and every screen has words", async () => {
-  const ids = new Set(STEPS.map((s) => s.id)), words = await script().words();
+  const STEPS = mythic.steps, ids = new Set(STEPS.map((s) => s.id)), words = await script(join(import.meta.dir, ".."), STEPS, mythic.words).words();
   expect(STEPS.flatMap((s) => (s.to ?? []).filter((t) => !ids.has(t.id)).map((t) => `${s.id} > ${t.id}`))).toEqual([]);
   expect(ids.size).toBe(STEPS.length);
   expect(STEPS.filter((s) => !words.get(s.id)?.length).map((s) => s.id)).toEqual([]);
