@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildLucide } from "../src/lucide-subset.ts";
 import { local, post } from "./app-kit.ts";
-import { closeView, openView } from "./webview.ts";
+import { closeView, openView, pageServer } from "./webview.ts";
 
 setDefaultTimeout(60_000);
 
@@ -55,24 +55,20 @@ beforeAll(async () => {
   // socket itself is turned away and the page works the way it does with the connection down.
   const sock = await (await Bun.build({ entrypoints: [join(src, "page-socket.ts")], target: "browser", format: "esm" })).outputs[0]!.text();
   const js = (body: string) => new Response(body, { headers: { "content-type": "text/javascript" } });
-  server = Bun.serve({
-    port: 0,
-    idleTimeout: 60,
-    fetch: async (req) => {
-      const { pathname, search } = new URL(req.url);
-      if (pathname === "/") return new Response(Bun.file(join(src, "client.html")), { headers: { "content-type": "text/html" } });
-      if (pathname === "/vendor/lucide.min.js") return new Response(Bun.file(join(scratch, "lucide.min.js")), { headers: { "content-type": "text/javascript" } });
-      if (pathname === "/ui.js") return js(ui);
-      if (pathname === "/commands.js") return js(commands);
-      if (pathname === "/page-socket.js") return js(sock);
-      if (req.headers.get("upgrade")?.toLowerCase() === "websocket") return new Response("no sockets here", { status: 503 });
-      if (pathname === "/api/github/starter" && req.method === "POST") { await held; await makeStarter(); return Response.json({ owner: "ryan", name: "moon-golf" }); }
-      if (pathname === "/api/repos/ryan/moon-golf/deploy" && req.method === "GET") deployReads++;
-      // This server is the site: the worker behind it is at another origin, so the browser's Origin would read as cross-site.
-      const headers = new Headers(req.headers); headers.delete("origin"); headers.delete("sec-fetch-site");
-      return call("ryan", pathname + search, { method: req.method, headers, body: req.body });
-    },
-  });
+  server = pageServer(async (req) => {
+    const { pathname, search } = new URL(req.url);
+    if (pathname === "/") return new Response(Bun.file(join(src, "client.html")), { headers: { "content-type": "text/html" } });
+    if (pathname === "/vendor/lucide.min.js") return new Response(Bun.file(join(scratch, "lucide.min.js")), { headers: { "content-type": "text/javascript" } });
+    if (pathname === "/ui.js") return js(ui);
+    if (pathname === "/commands.js") return js(commands);
+    if (pathname === "/page-socket.js") return js(sock);
+    if (req.headers.get("upgrade")?.toLowerCase() === "websocket") return new Response("no sockets here", { status: 503 });
+    if (pathname === "/api/github/starter" && req.method === "POST") { await held; await makeStarter(); return Response.json({ owner: "ryan", name: "moon-golf" }); }
+    if (pathname === "/api/repos/ryan/moon-golf/deploy" && req.method === "GET") deployReads++;
+    // This server is the site: the worker behind it is at another origin, so the browser's Origin would read as cross-site.
+    const headers = new Headers(req.headers); headers.delete("origin"); headers.delete("sec-fetch-site");
+    return call("ryan", pathname + search, { method: req.method, headers, body: req.body });
+  }, { idleTimeout: 60 });
   view = await openView(`http://localhost:${server.port}/?starter=moon-golf&title=Moon%20Golf`);
 }, 90_000);
 afterAll(() => { if (browser) { closeView(view); server?.stop(true); rmSync(scratch, { recursive: true, force: true }); } });

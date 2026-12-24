@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { SCENES } from "../src/swarm-story.ts";
-import { closeView, openView } from "./webview.ts";
+import { closeView, openView, pageServer } from "./webview.ts";
 
 setDefaultTimeout(30_000);
 
@@ -14,12 +14,9 @@ beforeAll(async () => {
   if (!browser) return;
   const built = await Bun.build({ entrypoints: [`${import.meta.dir}/../src/swarm-stage.js`], target: "browser", format: "esm" });
   const js = await built.outputs[0].text();
-  server = Bun.serve({
-    port: 0,
-    fetch: (req) => new URL(req.url).pathname === "/stage.js"
-      ? new Response(js, { headers: { "content-type": "text/javascript" } })
-      : new Response(`<!doctype html><body><div id="app"></div><script type="module">import { mount } from "/stage.js"; mount(document.getElementById("app"), { mode: "story" }); window.ready = true;</script></body>`, { headers: { "content-type": "text/html" } }),
-  });
+  server = pageServer((req) => new URL(req.url).pathname === "/stage.js"
+    ? new Response(js, { headers: { "content-type": "text/javascript" } })
+    : new Response(`<!doctype html><body><div id="app"></div><script type="module">import { mount } from "/stage.js"; mount(document.getElementById("app"), { mode: "story" }); window.ready = true;</script></body>`, { headers: { "content-type": "text/html" } }));
   view = await openView(`http://localhost:${server.port}/`);
 }, 60_000);
 afterAll(() => { if (browser) { closeView(view); server?.stop(true); } });

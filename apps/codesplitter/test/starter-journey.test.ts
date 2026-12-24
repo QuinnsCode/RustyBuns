@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { buildLucide } from "../src/lucide-subset.ts";
 import { STARTER } from "../src/starter.ts";
 import { dirs, fakeGitHub, git, local } from "./tarball-kit.ts";
-import { closeView, openView } from "./webview.ts";
+import { closeView, openView, pageServer } from "./webview.ts";
 
 setDefaultTimeout(30_000);
 
@@ -53,20 +53,17 @@ beforeAll(async () => {
   const kit = await Bun.build({ entrypoints: [join(src, "ui-global.ts")], target: "browser", format: "iife" });
   const uiKit = await kit.outputs[0].text();
   const file = (path: string, type: string) => new Response(Bun.file(path), { headers: { "content-type": type } });
-  server = Bun.serve({
-    port: 0,
-    fetch: (req) => {
-      const { pathname, search } = new URL(req.url);
-      if (pathname === "/") return file(join(src, "client.html"), "text/html");
-      if (pathname === "/vendor/lucide.min.js") return file(join(scratch, "lucide.min.js"), "text/javascript");
-      if (pathname === "/ui.js") return new Response(uiKit, { headers: { "content-type": "text/javascript" } });
-      if (pathname === "/commands.js") return new Response(commands, { headers: { "content-type": "text/javascript" } });
-      if (pathname.startsWith("/fonts/")) return file(join(src, pathname), "text/css");
-      // The browser is ana, signed in.
-      // This server is the site: the worker behind it is at another origin, so the browser's Origin would read as cross-site.
-      const headers = new Headers(req.headers); headers.delete("origin"); headers.delete("sec-fetch-site");
-      return call("ana", pathname + search, { method: req.method, headers, body: req.body });
-    },
+  server = pageServer((req) => {
+    const { pathname, search } = new URL(req.url);
+    if (pathname === "/") return file(join(src, "client.html"), "text/html");
+    if (pathname === "/vendor/lucide.min.js") return file(join(scratch, "lucide.min.js"), "text/javascript");
+    if (pathname === "/ui.js") return new Response(uiKit, { headers: { "content-type": "text/javascript" } });
+    if (pathname === "/commands.js") return new Response(commands, { headers: { "content-type": "text/javascript" } });
+    if (pathname.startsWith("/fonts/")) return file(join(src, pathname), "text/css");
+    // The browser is ana, signed in.
+    // This server is the site: the worker behind it is at another origin, so the browser's Origin would read as cross-site.
+    const headers = new Headers(req.headers); headers.delete("origin"); headers.delete("sec-fetch-site");
+    return call("ana", pathname + search, { method: req.method, headers, body: req.body });
   });
   view = await openView(`http://localhost:${server.port}/#/u/ana`);
 }, 60_000);

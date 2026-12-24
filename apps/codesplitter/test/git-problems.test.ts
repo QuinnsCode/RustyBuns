@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { buildLucide } from "../src/lucide-subset.ts";
 import { SCENES } from "../src/swarm-story.ts";
 import { local } from "./app-kit.ts";
-import { closeView, openView } from "./webview.ts";
+import { closeView, openView, pageServer } from "./webview.ts";
 
 setDefaultTimeout(30_000);
 
@@ -28,18 +28,15 @@ beforeAll(async () => {
   const cmds = await Bun.build({ entrypoints: [join(src, "commands-global.ts")], target: "browser", format: "iife" });
   const commands = await cmds.outputs[0].text();
   const file = (path: string, type: string) => new Response(Bun.file(path), { headers: { "content-type": type } });
-  server = Bun.serve({
-    port: 0,
-    fetch: (req) => {
-      const { pathname } = new URL(req.url);
-      if (pathname === "/") return file(join(src, "client.html"), "text/html");
-      if (pathname === "/git-problems.html") return file(join(src, "git-problems.html"), "text/html");
-      if (pathname === "/vendor/lucide.min.js") return file(join(scratch, "lucide.min.js"), "text/javascript");
-      if (pathname === "/swarm-stage.js") return new Response(stage, { headers: { "content-type": "text/javascript" } });
-      if (pathname === "/commands.js") return new Response(commands, { headers: { "content-type": "text/javascript" } });
-      if (pathname.startsWith("/fonts/")) return file(join(src, pathname), "text/css");
-      return call(null, pathname + new URL(req.url).search, { method: req.method, headers: req.headers, body: req.body });
-    },
+  server = pageServer((req) => {
+    const { pathname } = new URL(req.url);
+    if (pathname === "/") return file(join(src, "client.html"), "text/html");
+    if (pathname === "/git-problems.html") return file(join(src, "git-problems.html"), "text/html");
+    if (pathname === "/vendor/lucide.min.js") return file(join(scratch, "lucide.min.js"), "text/javascript");
+    if (pathname === "/swarm-stage.js") return new Response(stage, { headers: { "content-type": "text/javascript" } });
+    if (pathname === "/commands.js") return new Response(commands, { headers: { "content-type": "text/javascript" } });
+    if (pathname.startsWith("/fonts/")) return file(join(src, pathname), "text/css");
+    return call(null, pathname + new URL(req.url).search, { method: req.method, headers: req.headers, body: req.body });
   });
   view = await openView(`http://localhost:${server.port}/#/demos`);
 }, 60_000);
