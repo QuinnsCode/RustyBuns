@@ -3,6 +3,7 @@
 //   cd apps/mythic-masters && MM_BUDGET=1 bun test test/budget.test.ts
 // A round that wins frames lowers these numbers in its PR; one that has to spend some says why there.
 import { expect, setDefaultTimeout, test } from "bun:test";
+import { TITAN_ROWS, titanBudget, type TitanRow } from "../scripts/titan-budget.ts";
 import { walkBudget, type Row } from "../scripts/walk-budget.ts";
 
 setDefaultTimeout(1_200_000); // opt-in (MM_BUDGET): a 90 s walk at two sizes on a real GPU
@@ -47,5 +48,26 @@ test.skipIf(!process.env.MM_BUDGET)("a 90 s walk across a region border holds th
     const solo = rows.find((x) => x.view === r.view && x.party === 1)!;
     const added = { view: r.view, calls: r.callsMax - solo.callsMax, heapMB: r1(r.heapEnd - solo.heapEnd) }, cap = PARTY[r.view];
     expect(added).toEqual({ view: r.view, calls: Math.min(added.calls, cap.calls), heapMB: Math.min(added.heapMB, cap.heapMB) });
+  }
+});
+
+/** The most draw calls with each titan on screen, from its rise until it takes you (#8234). The frame limits are the
+ * walk's own (BUDGET). A titan is 4 or 5 meshes; the rest is the coast it is met on, seen from the shot of it taking you:
+ * measured 333 and 212 on desktop, against 104 and 109 looking the same way before it rose. The ox keeps to the walk's. */
+const TITAN_CALLS: Record<Row["view"], Record<(typeof TITAN_ROWS)[number], number>> = {
+  desktop: { "blue-ox": BUDGET.desktop.callsMax, megalodon: 345, leviathan: 225 },
+  phone: { "blue-ox": BUDGET.phone.callsMax, megalodon: 200, leviathan: BUDGET.phone.callsMax },
+};
+
+test.skipIf(!process.env.MM_BUDGET)("each titan on screen, until it takes you, holds the frame budget at desktop and phone size", async () => {
+  const rows = await titanBudget({ what: TITAN_ROWS });
+  expect(rows.length).toBe(2 * TITAN_ROWS.length);
+  for (const id of TITAN_ROWS) for (const r of rows.filter((x): x is TitanRow => x.what === id)) {
+    const b = BUDGET[r.view], calls = TITAN_CALLS[r.view][id];
+    expect(r.real).toBe(true); // the model, not the stand-in
+    expect(r.near).toBeLessThan(30); // it came right up
+    expect(r.noise).toEqual([]);
+    expect({ what: id, view: r.view, p95: r.p95, max: r.max, over50: r.over50, callsMax: r.callsMax })
+      .toEqual({ what: id, view: r.view, p95: Math.min(r.p95, b.p95), max: Math.min(r.max, b.max), over50: r.over50.slice(0, b.over50), callsMax: Math.min(r.callsMax, calls) });
   }
 });

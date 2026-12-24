@@ -103,19 +103,11 @@ export interface Row {
 /** `parties`: a walk per party size per viewport, e.g. [1, 6]. */
 /** `profile`: a directory for a CPU and a heap flame graph of each walk (scripts/profile.ts); it costs a little frame time. */
 export async function walkBudget({ seconds = 90, only, parties = [1], profile }: { seconds?: number; only?: Row["view"]; parties?: readonly number[]; profile?: string } = {}): Promise<Row[]> {
-  const dist = mkdtempSync(join(tmpdir(), "mm-budget-"));
-  // a profiled walk is built unminified, so its flame graph names the functions
-  const build = Bun.spawnSync(["bun", "--bun", "x", "vite", "build", "--outDir", dist, "--emptyOutDir", "--logLevel", "error", ...(profile ? ["--minify", "false"] : [])], { cwd: app, stderr: "pipe" });
-  if (build.exitCode !== 0) throw new Error(build.stderr.toString());
-  const port = await freePort();
-  const server = Bun.spawn(["bun", "--bun", "x", "vite", "preview", "--outDir", dist, "--port", String(port), "--strictPort", "--host", "127.0.0.1"], { cwd: app, stdout: "ignore", stderr: "ignore" });
-  const url = `http://127.0.0.1:${port}/`;
-  for (let i = 0; i < 60 && !(await fetch(url).then((r) => r.ok, () => false)); i++) await Bun.sleep(250);
-
+  const { url, stop: unserve } = await serveBuild(!!profile);
   const { cdp, stop } = await launchChrome();
   const rows: Row[] = [];
   try {
-    for (const [view, size, mobile] of [["desktop", { w: 1280, h: 720 }, false], ["phone", { w: 390, h: 844 }, true]] as const) {
+    for (const [view, size, mobile] of VIEWS) {
       if (only && only !== view) continue;
       for (const party of parties) {
       const tab = await openTab(cdp, size, mobile);
@@ -148,8 +140,22 @@ export async function walkBudget({ seconds = 90, only, parties = [1], profile }:
       await tab.close();
       }
     }
-  } finally { stop(); server.kill(); }
+  } finally { stop(); unserve(); }
   return rows;
+}
+
+/** The two sizes every budget is held at. */
+export const VIEWS = [["desktop", { w: 1280, h: 720 }, false], ["phone", { w: 390, h: 844 }, true]] as const;
+/** Builds the game and serves the build. A profiled one is unminified, so its flame graph names the functions. */
+export async function serveBuild(named = false): Promise<{ url: string; stop: () => void }> {
+  const dist = mkdtempSync(join(tmpdir(), "mm-budget-"));
+  const build = Bun.spawnSync(["bun", "--bun", "x", "vite", "build", "--outDir", dist, "--emptyOutDir", "--logLevel", "error", ...(named ? ["--minify", "false"] : [])], { cwd: app, stderr: "pipe" });
+  if (build.exitCode !== 0) throw new Error(build.stderr.toString());
+  const port = await freePort();
+  const server = Bun.spawn(["bun", "--bun", "x", "vite", "preview", "--outDir", dist, "--port", String(port), "--strictPort", "--host", "127.0.0.1"], { cwd: app, stdout: "ignore", stderr: "ignore" });
+  const url = `http://127.0.0.1:${port}/`;
+  for (let i = 0; i < 60 && !(await fetch(url).then((r) => r.ok, () => false)); i++) await Bun.sleep(250);
+  return { url, stop: () => server.kill() };
 }
 
 if (import.meta.main) {

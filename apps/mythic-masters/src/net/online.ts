@@ -8,7 +8,7 @@
 import { connectSocket, type Link } from "@rustybuns/util/socket";
 import { fresh, login } from "../account.ts";
 import type { FactionId } from "../factions/model.ts";
-import { AGO_MS, bestOffset, coopDen, sharedDen, type Seen, decodeServer, delta, Ghost, jumped, quantise, SEND_MS, WORLD_CYCLE, type Delta, type Event, type Pose, type ServerMsg } from "./party.ts";
+import { AGO_MS, bestOffset, coopDen, sharedDen, type Seen, decodeServer, delta, Ghost, jumped, quantise, SEND_MS, WORLD_CYCLE, type Delta, type Event, type Pose, type ServerMsg, type TitanTold } from "./party.ts";
 
 export const roomCode = (search: string) => (new URLSearchParams(search).get("room") ?? "").toUpperCase().match(/^[A-Z0-9]{4,12}$/)?.[0] ?? null;
 
@@ -63,6 +63,8 @@ export interface OnlineOpts {
   onLife?: (k: "flush" | "pick", id: string, h: number, at?: number) => void;
   /** A friend scared a deer, a fox or a far shape off the trail, on heading `h` (#7219). */
   onStir?: (id: string, h: number) => void;
+  /** Friend `id` leads the hunt of the titan up in our region: where it is now. */
+  onTitan?: (id: string, told: TitanTold) => void;
   /** Someone in the room lay down for the night (`who` empty: us), and `n` of the `of` here are resting now. */
   onRest?: (who: string, n: number, of: number) => void;
   /** Everyone in the room rested: its clock moved on to dawn. */
@@ -175,6 +177,7 @@ export class Online {
     else if (m.t === "time") { this.heard.push({ age: m.age, at: now }); if (this.heard.length > 8) this.heard.shift(); return; }
     else if (m.t === "life") this.o.onLife?.(m.k, m.f, m.h);
     else if (m.t === "stir") this.o.onStir?.(m.f, m.h);
+    else if (m.t === "titan") { this.o.onTitan?.(m.id, m); return; }
     else if (m.t === "seen") this.told(m);
     else if (m.t === "hunt") this.o.onHunt?.(m.h, m.s, this.ghosts.get(m.id)?.name ?? "");
     else if (m.t === "hurt") { this.o.onHurt?.(m.den, m.id, m.d); return; }
@@ -307,6 +310,8 @@ export class Online {
     if (!this.nearby()) return;
     this.link?.send({ e: "stir", id, h: Math.round(h * 1000) / 1000 });
   }
+  /** Where the titan we lead the hunt of is: only worth telling while a friend is in our region. */
+  titan(told: TitanTold) { if (this.nearby()) this.link?.send({ e: "titan", ...told }); }
   /** We took contract `h` (`s` 0) or read its `s`-th sign: the party can follow. */
   hunt(h: string, s: number) { this.refresh(); if (this.sendPose()) this.link?.send({ e: "hunt", h, s }); } // where we stand first: the room checks the board
   /** We took on faction `f`'s team: the party hears of it, as of a wild one. */

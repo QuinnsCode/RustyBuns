@@ -2430,7 +2430,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     /** The titans (titan-view.ts). `summon(id)` brings one up near you now, whatever the hour: an agent's, the palette's
      *  and the owner's event button's one door (false with no sea near for a swimmer). `stage(id)` is a spot in its own
      *  region to meet it from, `skipTo(phase)` hurries it along and `clear()` sends it off. */
-    titans: { summon: (id: string) => !isle && !inside && !down && !lodge && titans.summon(id, me), stage: titans.stage, skipTo: (p: Phase) => titans.skipTo(p), clear: titans.clear, state: titans.state },
+    titans: { summon: (id: string) => !isle && !inside && !down && !lodge && titans.summon(id, me), stage: titans.stage, skipTo: (p: Phase) => titans.skipTo(p), hear: titans.hear, clear: titans.clear, state: titans.state },
     /** A section's keeper was beaten or bound: its gate lifts, the next stone lights. */
     cleared() { drawTrails(openRegions(beaten)); drawWhere(); },
     travel,
