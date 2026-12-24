@@ -72,8 +72,6 @@ export interface AppFlow {
   /** An expression that comes out true once the app is up, and what every pose's script can use. */
   ready?: string;
   setup?: string;
-  /** Screens to take pictures of side by side; one when left out, since a game wants the whole graphics card. */
-  atOnce?: number;
   /** The folder in ~/.rustybuns its pictures are in; `flow/<app>` when left out. */
   shots?: string;
 }

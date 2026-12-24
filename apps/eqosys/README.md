@@ -94,7 +94,7 @@ second per isolate, one upsert per caller; days past 30 are swept. To count anot
 ## See every screen
 
 `bun run flow eqosys` (at the repo's root) shows eqosys as a person walks through it, on a computer, a tablet and two phones: each screen, where
-its buttons lead, and how it looks. `--shots` takes the pictures first (about a minute and a half), signed in as one new account on the dev server.
+its buttons lead, and how it looks. `--shots` takes the pictures first (a minute or two), signed in as one new account on the dev server.
 The list is `scripts/flow.ts`: a new page is a row there.
 
 ## Tools: one set of functions, three doors

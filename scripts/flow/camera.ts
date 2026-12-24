@@ -41,8 +41,8 @@ export async function onSite<T>(app: string, use: (chrome: Chrome, url: string) 
   } finally { chrome.stop(); }
 }
 
-/** Takes these screens' pictures from the site at `url`: `atOnce` screens side by side, each on all its devices. */
-export async function shoot({ cdp }: Chrome, url: string, app: Pick<AppFlow, "ready" | "setup" | "atOnce">, steps: readonly Step[], devices: readonly Device[], out: string, told: Told = () => {}): Promise<void> {
+/** Takes these screens' pictures from the site at `url`, one screen after another, each on all its devices at once. */
+export async function shoot({ cdp }: Chrome, url: string, app: Pick<AppFlow, "ready" | "setup">, steps: readonly Step[], devices: readonly Device[], out: string, told: Told = () => {}): Promise<void> {
   const visit = async (d: Device) => {
     const tab = await openTab(cdp, d, d.mobile, true);
     return {
@@ -63,9 +63,7 @@ export async function shoot({ cdp }: Chrome, url: string, app: Pick<AppFlow, "re
     jars.set(key, jar);
     return jar;
   };
-  const left = [...steps];
-  const work = async () => { for (let s; (s = left.shift());) await one(s); };
-  const one = async ({ id, shot }: Step) => {
+  for (const { id, shot } of steps) {
     let no: string | null = shot ? null : "no way to stand on it yet";
     if (shot) await Promise.all(devices.map(async (d) => {
       const { tab, run, open } = await visit(d);
@@ -81,6 +79,5 @@ export async function shoot({ cdp }: Chrome, url: string, app: Pick<AppFlow, "re
       finally { await tab.close(); }
     }));
     told(id, no);
-  };
-  await Promise.all(Array.from({ length: app.atOnce ?? 1 }, work));
+  }
 }

@@ -6,7 +6,9 @@ import { DEVICES, type AppFlow, type Pose } from "../../../packages/cms/src/flow
 const MEMBER = { path: "/privacy", js: `
   const made = await fetch("/do/signup", { method: "POST", body: new URLSearchParams({ name: "Robin", email: "flow-" + crypto.randomUUID() + "@example.com", password: "a-long-enough-one" }) });
   if (!made.ok || made.url.includes("e=")) throw new Error("no account was made: " + made.status + " " + made.url);` };
-const member = (path: string, js?: string): Pose => ({ path, before: MEMBER, ...(js && { js }) });
+/** The sky turns from day to night every six minutes: every picture is taken in the same daylight. */
+const day = (path: string) => `${path}${path.includes("?") ? "&" : "?"}at=0.2`;
+const member = (path: string): Pose => ({ path: day(path), before: MEMBER });
 
 const TABS = [{ say: "Home", id: "home" }, { say: "Trophies", id: "trophies" }, { say: "Friends", id: "friends" }, { say: "Studio", id: "studio" }, { say: "Me", id: "me" }];
 const others = (id: string) => TABS.filter((t) => t.id !== id);
@@ -16,16 +18,15 @@ export default {
   title: "eqosys",
   devices: [DEVICES.desktop, DEVICES.tablet, DEVICES.phone, DEVICES.small],
   words: { files: ["content/first-screen.json", "src/cards.json"] },
-  atOnce: 3,
   steps: [
     { id: "front", part: OUT, name: "The front door", why: "A stranger follows a link here. What is this, and can I play something without an account?", from: ["content/first-screen.json#home"],
-      shot: { path: "/" }, to: [{ say: "Make my account", id: "home" }, { say: "Already have one? Sign in", id: "sign-in" }, { say: "Privacy", id: "privacy" }] },
+      shot: { path: day("/login") }, to: [{ say: "Make my account", id: "home" }, { say: "Already have one? Sign in", id: "sign-in" }, { say: "Privacy", id: "privacy" }] },
     { id: "sign-in", part: OUT, name: "Sign in", why: "You have been here before.", from: ["content/first-screen.json#login"],
-      shot: { path: "/login", js: 'press("Sign in");' }, to: [{ say: "Sign in", id: "home" }, { say: "New here? Make an account", id: "front" }, { say: "Privacy", id: "privacy" }] },
+      shot: { path: day("/login"), js: 'press("Sign in");' }, to: [{ say: "Sign in", id: "home" }, { say: "New here? Make an account", id: "front" }, { say: "Privacy", id: "privacy" }] },
     { id: "shop", part: OUT, name: "A game's page, signed out", why: "Someone sent you a link to one game. It reads like a shop page.",
-      shot: { path: "/app/park-hide-seek" }, to: [{ say: "Play it", id: "came-for" }, { say: "Library", id: "front" }] },
+      shot: { path: day("/app/park-hide-seek") }, to: [{ say: "Play it", id: "came-for" }, { say: "Library", id: "front" }] },
     { id: "came-for", part: OUT, name: "Sign up to play that game", why: "You pressed Play. The form names the game you came for.",
-      shot: { path: "/app/park-hide-seek/signin" }, to: [{ say: "Make my account", id: "game" }] },
+      shot: { path: day("/login"), before: { path: "/app/park-hide-seek/signin", js: "" } }, to: [{ say: "Make my account", id: "game" }] },
     { id: "privacy", part: OUT, name: "Privacy", why: "What is kept, why, and for how long.", shot: { path: "/privacy" }, to: [{ say: "Delete your account", id: "delete" }] },
     { id: "lost", part: OUT, name: "No such page", why: "An old or mistyped link.", shot: { path: "/nothing-here" }, to: [{ say: "eqosys", id: "front" }] },
 

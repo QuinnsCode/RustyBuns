@@ -43,7 +43,7 @@ test("it presses its way through a site, drafts the list, and the camera can sta
   const out = mkdtempSync(join(tmpdir(), "flow-")), told: [string, string | null][] = [];
   const list: unknown = new Function(`return ${new Bun.Transpiler({ loader: "ts" }).transformSync(draft("shop", "Shop", steps)).replace(/^[\s\S]*?export default/, "")}`)();
   expect(list).toEqual({ title: "Shop", steps });
-  await shoot(chrome, site.url.href, { atOnce: 2 }, [...steps, { id: "me", part: "", name: "", why: "", shot: { path: "/me", settle: 0, before: { path: "/", js: "document.cookie = 'in=1';" } } }, { id: "bad", part: "", name: "", why: "", shot: { path: "/", js: 'press("Nowhere");' } }],
+  await shoot(chrome, site.url.href, {}, [...steps, { id: "me", part: "", name: "", why: "", shot: { path: "/me", settle: 0, before: { path: "/", js: "document.cookie = 'in=1';" } } }, { id: "bad", part: "", name: "", why: "", shot: { path: "/", js: 'press("Nowhere");' } }],
     [DEVICES.desktop, DEVICES.small], out, (id, no) => told.push([id, no]));
   expect(Object.fromEntries(told)).toMatchObject({ home: null, "thing-a": null, "thing-b": null, help: null, me: null, bad: expect.stringContaining('no button says "Nowhere"') });
   const seen = (name: string) => check(Seen, JSON.parse(readFileSync(join(out, `${name}.json`), "utf8")));
