@@ -1,3 +1,45 @@
+diff --git a/lib/Workers/Assets.js b/lib/Workers/Assets.js
+index 075182ce9116cef909966f252d0c4c406e0dbc34..63ce0a159665f0809a741cdf0895d08d121c3152 100644
+--- a/lib/Workers/Assets.js
++++ b/lib/Workers/Assets.js
+@@ -7,6 +7,7 @@ import { initialCwd } from "alchemy/Util/Node";
+ import * as Data from "effect/Data";
+ import * as Effect from "effect/Effect";
+ import * as FileSystem from "effect/FileSystem";
++import * as Option from "effect/Option";
+ import * as Path from "effect/Path";
+ import * as Predicate from "effect/Predicate";
+ import * as Schedule from "effect/Schedule";
+@@ -260,10 +261,11 @@ const isGatewayError = (error) => Predicate.isTagged(error, "BadGateway") ||
+  * The SDK's default policy retries gateway errors internally (~20s of
+  * backoff) before the caller ever sees one, so the concurrency fallback
+  * below could never kick in. Let those surface to the bucket loop; every
+- * other transient error keeps the default handling.
++ * other error is left to the policy in context (a deploy's rate-limit wait),
++ * or to the SDK's default when there is none.
+  */
+-const surfaceGatewayErrors = (lastError) => {
+-    const base = Retry.makeDefault(lastError);
++const surfaceGatewayErrors = (policy) => (lastError) => {
++    const base = typeof policy === "function" ? policy(lastError) : policy;
+     return {
+         ...base,
+         while: (error) => !isGatewayError(error) && (base.while?.(error) ?? false),
+@@ -312,12 +314,13 @@ export const uploadAssets = Effect.fn(function* (accountId, workerName, assets,
+                 type: getContentType(name),
+             });
+         }));
++        const inherited = yield* Effect.serviceOption(Retry.Retry);
+         return yield* createAssetUpload({
+             accountId,
+             base64: true,
+             body,
+             jwtToken: uploadJwt,
+-        }).pipe(Retry.policy(surfaceGatewayErrors), Effect.tapError((error) => isGatewayError(error)
++        }).pipe(Retry.policy(surfaceGatewayErrors(Option.getOrElse(inherited, () => Retry.makeDefault))), Effect.tapError((error) => isGatewayError(error)
+             ? semaphore.resize(1).pipe(Effect.andThen(note("Asset upload hit a gateway error, retrying one bucket at a time...", {
+                 kind: "status",
+             })))
 diff --git a/lib/Workers/WorkerProvider.d.ts b/lib/Workers/WorkerProvider.d.ts
 index b251f6b4d732c1693966fd4e9ecfa033378c8a13..4556f6cdc79d7f97fd2f1ec4a51f6a590584e5de 100644
 --- a/lib/Workers/WorkerProvider.d.ts
@@ -125,6 +167,60 @@ index 453afee33445366ac3e126cf0b03111e23405a7d..6fbafa1a1f81a9277b6ab8505883210f
          return yield* Effect.forEach(desired, attachRoute, { concurrency: "unbounded" });
      });
      const createAlchemyWorkerTags = (id) => [
+diff --git a/src/Workers/Assets.ts b/src/Workers/Assets.ts
+index 1cd1de32a9e6fa9eb4ecf76256e54682c53f5d72..fb41f05bf6dde9e3b6bddfa4e40613111f83a069 100644
+--- a/src/Workers/Assets.ts
++++ b/src/Workers/Assets.ts
+@@ -8,6 +8,7 @@ import { initialCwd } from "alchemy/Util/Node";
+ import * as Data from "effect/Data";
+ import * as Effect from "effect/Effect";
+ import * as FileSystem from "effect/FileSystem";
++import * as Option from "effect/Option";
+ import * as Path from "effect/Path";
+ import type { PlatformError } from "effect/PlatformError";
+ import * as Predicate from "effect/Predicate";
+@@ -435,15 +436,18 @@ const isGatewayError = (error: unknown) =>
+  * The SDK's default policy retries gateway errors internally (~20s of
+  * backoff) before the caller ever sees one, so the concurrency fallback
+  * below could never kick in. Let those surface to the bucket loop; every
+- * other transient error keeps the default handling.
++ * other error is left to the policy in context (a deploy's rate-limit wait),
++ * or to the SDK's default when there is none.
+  */
+-const surfaceGatewayErrors: Retry.Factory = (lastError) => {
+-  const base = Retry.makeDefault(lastError);
+-  return {
+-    ...base,
+-    while: (error) => !isGatewayError(error) && (base.while?.(error) ?? false),
++const surfaceGatewayErrors =
++  (policy: Retry.Policy): Retry.Factory =>
++  (lastError) => {
++    const base = typeof policy === "function" ? policy(lastError) : policy;
++    return {
++      ...base,
++      while: (error) => !isGatewayError(error) && (base.while?.(error) ?? false),
++    };
+   };
+-};
+ 
+ export const uploadAssets = Effect.fn(function* (
+   accountId: string,
+@@ -507,13 +511,14 @@ export const uploadAssets = Effect.fn(function* (
+         });
+       }),
+     );
++    const inherited = yield* Effect.serviceOption(Retry.Retry);
+     return yield* createAssetUpload({
+       accountId,
+       base64: true,
+       body,
+       jwtToken: uploadJwt,
+     }).pipe(
+-      Retry.policy(surfaceGatewayErrors),
++      Retry.policy(surfaceGatewayErrors(Option.getOrElse(inherited, () => Retry.makeDefault))),
+       Effect.tapError((error) =>
+         isGatewayError(error)
+           ? semaphore.resize(1).pipe(
 diff --git a/src/Workers/WorkerProvider.ts b/src/Workers/WorkerProvider.ts
 index 18a92644355ec950b557d8f9bbecd0c61e19d78c..85cf408e15fe88f9e6b294e3d7aa7b16010ac4c4 100644
 --- a/src/Workers/WorkerProvider.ts
