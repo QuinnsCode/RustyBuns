@@ -28,7 +28,6 @@ const signUp = async (name: string) => {
   const email = `${name.toLowerCase()}@example.com`, { cookie } = await call("/do/signup", { form: { name, email, password: PASSWORD } });
   return { cookie, email, id: (await conf.DB.prepare(`SELECT id FROM "user" WHERE email = ?`).bind(email).first<string>("id"))! };
 };
-const until = async (f: () => unknown) => { const end = Date.now() + 10_000; while (!f()) { if (Date.now() > end) throw new Error("timed out"); await Bun.sleep(10); } };
 
 test("Remove takes a friend out of a draft: their old link is no way back, their place is free, a new link lets them in", async () => {
   const [ada, mo, bo, cy] = [await signUp("Ada"), await signUp("Mo"), await signUp("Bo"), await signUp("Cy")];
@@ -44,10 +43,10 @@ test("Remove takes a friend out of a draft: their old link is no way back, their
   const token = (await tokenFor(ada))!;
   const { code } = await (await fetch(`${base}/q/party`, { method: "POST", headers: { authorization: `Bearer ${token}`, "cf-connecting-ip": "203.0.113.38" } })).json() as { code: string };
   const host = party({ url: () => base, token: () => token });
-  let key = "";
-  host.onRules((m) => { key = m.invite ?? ""; });
+  let key = "", invited = Promise.withResolvers<void>();
+  host.onRules((m) => { if (m.invite && m.invite !== key) { key = m.invite; invited.resolve(); } });
   host.join(code);
-  await until(() => key);
+  await invited.promise;
   const link = () => `?party=${code}&invite=${key}`;
   const opens = async (who: { cookie: string }, search = "") => !!await playView(new Request(`${ORIGIN}/play/comet-cup${search}`, { headers: { cookie: who.cookie } }), conf, "comet-cup");
   const page = async (who: { id: string }) => renderToStaticMarkup(createElement(Studios, { studios: await studiosOf(conf, who.id), unlocks: new Map() }));
@@ -73,9 +72,9 @@ test("Remove takes a friend out of a draft: their old link is no way back, their
 
   // Ada makes a new link in the same party: with a place free again, it lets him back in.
   await conf.DB.prepare("DELETE FROM listing_guests WHERE user_id = 'filler-0'").run();
-  const old = key;
+  invited = Promise.withResolvers();
   host.relink();
-  await until(() => key !== old);
+  await invited.promise;
   expect(await opens(bo, link())).toBe(true);
   host.leave();
 });
