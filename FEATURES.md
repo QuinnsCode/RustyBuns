@@ -1188,9 +1188,22 @@ Open a saved journey and the game recaps it: where you are, the last thing that 
 
 </details>
 
+### Qollab Studio's gear room: you land at a spot, with one thing to do
+
+Open the gear room and you are at the computer, not in front of a list. The view sits at one spot in the room, with one line that says what you do there and one button that does it. Five tabs take you to the others, and the view glides over: **Make music** at the computer (QDAW), **Gear up** at the guitar amp, **Design** at the CAD bench (Circuit Lab, or build a speaker), **Learn** at the chalkboard (your next lesson, or all 8), and **Play live** at the loading door (set up a show, or practice at the venue you built). Next time you land where you were last.
+
+<details><summary>More</summary>
+
+- The spots are `SPOTS` in `apps/fm-daw/src/room/spots.ts`: a name, a line, a button and where the view sits. `/studio.html?spot=design` lands at one. The two desks are `apps/fm-daw/src/room/desks.ts`.
+- The left and right arrow keys, or a gamepad's d-pad, move between them. In the room, Esc has **Do something else**, which brings the spots back.
+- With no venue built yet, **Practice there** opens the desert gathering.
+- The test is `apps/fm-daw/test/spots-journey.test.ts`.
+
+</details>
+
 ### Four more lessons in the gear room: a split, an amp's loop, the sound wall played, a build sheet ordered
 
-The gear room teaches more than plugging a guitar in. Its start card lists every lesson the room's own gear takes, each with its own Start, and the one you pick is chalked on the board over the rack and ticked off as you go. Two pedals side by side on Q Split, then blended. A drive in front of the amp and Q Tape in the loop on the amp's back, its Mix set under the notes. The sound wall played: a sequencer for the notes, an envelope on each one, an LFO moving the filter. A pedal's build sheet read tab by tab, and its kit downloaded to send to a board maker. When something is in the way, the step says what and why: a split side with no pedal on it, a pedal in the amp's loop, a control cable in a sound jack, a changed circuit that the stock board no longer fits.
+The gear room teaches more than plugging a guitar in. At the chalkboard, **All 8 lessons** lists every lesson the room's own gear takes, and the one you pick is chalked on the board over the rack and ticked off as you go. Two pedals side by side on Q Split, then blended. A drive in front of the amp and Q Tape in the loop on the amp's back, its Mix set under the notes. The sound wall played: a sequencer for the notes, an envelope on each one, an LFO moving the filter. A pedal's build sheet read tab by tab, and its kit downloaded to send to a board maker. When something is in the way, the step says what and why: a split side with no pedal on it, a pedal in the amp's loop, a control cable in a sound jack, a changed circuit that the stock board no longer fits.
 
 <details><summary>More</summary>
 

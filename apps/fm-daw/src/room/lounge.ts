@@ -15,6 +15,7 @@ import { gearKit } from "../studio/gear-kit.ts";
 import { BAY, CASES, PEDAL_ROOM, FLOOR_LAMP, PENDANTS, PIECES, POSTS, RACKING, ROOF, RUG, SHELF_BOXES, TRUSS, TRUSSES } from "./lounge-plan.ts";
 import { LOUNGE_MODELS, type LoungeModel } from "./lounge-models.ts";
 import { pedalRoom } from "./pedal-room.ts";
+import { desks } from "./desks.ts";
 
 export interface LoungeState { quality: Quality; models: { loaded: number; of: number; failed: string[] }; lights: number; shadows: number; /** The display pedals on the pedal room's shelves. */ pedals: number }
 export interface Lounge { group: THREE.Group; ready: Promise<void>; state(): LoungeState }
@@ -123,10 +124,13 @@ function shell(g: THREE.Group) {
     for (const dz of [-1.1, -0.37, 0.37, 1.1]) g.add(box(0.05, 0.95, 0.04, frame, BAY.x1 - 0.03, 3.55, z + dz, false));
     for (const y of [3.1, 4.0]) g.add(box(0.06, 0.05, 2.25, frame, BAY.x1 - 0.03, y, z, false));
   }
-  // the roller door and the door beside it in the front wall
+  // the roller door, up, with the venue past it (the desert gathering at dusk), and the door beside it in the front wall
   const ribs = surface("steel", "#7e8489");
   const door = new THREE.Group();
-  for (let y = 0.05; y < 3.4; y += 0.1) door.add(box(3.4, 0.085, 0.04, ribs, 0, y, 0, false));
+  const venue = new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}places/desert-gathering.jpg`);
+  venue.colorSpace = THREE.SRGBColorSpace;
+  door.add(mesh(new THREE.PlaneGeometry(3.4, 2.2).rotateY(Math.PI), new THREE.MeshBasicMaterial({ map: venue, toneMapped: false }), 0, 1.1, 0.01, false));
+  for (let y = 2.25; y < 3.4; y += 0.1) door.add(box(3.4, 0.085, 0.04, ribs, 0, y, 0, false));
   door.add(box(3.6, 0.3, 0.12, steel, 0, 3.55, 0.02), box(0.1, 3.5, 0.1, steel, -1.75, 1.75, 0), box(0.1, 3.5, 0.1, steel, 1.75, 1.75, 0));
   door.position.set(0.6, 0, BAY.z1 - 0.04);
   g.add(door);
@@ -515,7 +519,7 @@ export function lounge(renderer: THREE.WebGLRenderer, scene: THREE.Scene, qualit
   shell(g);
   racking(g);
   const shelves = pedalRoom(high);
-  g.add(shelves.group);
+  g.add(shelves.group, desks());
   for (const c of CASES) {
     const o = roadCase(c.size, rnd);
     o.position.set(c.at[0], (c.y ?? 0) + (c.y ? 0.02 : 0), c.at[1]);

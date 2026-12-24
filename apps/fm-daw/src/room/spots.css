@@ -1,0 +1,35 @@
+/* the start card, low in the view so the spot it is about shows over it: a tab per spot, what this one is, one button */
+#menu.spot-card { position: absolute; left: 50%; top: auto; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(600px, calc(100% - 24px)); max-height: calc(100% - var(--qs-content, 24px) - 40px); overflow: auto; background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 10px 10px 14px; display: grid; gap: 12px; backdrop-filter: blur(8px); }
+#menu.spot-card[hidden] { display: none; }
+#menu.spot-card.on-lesson { padding: 18px 20px 20px; width: min(520px, calc(100% - 24px)); }
+#menu.spot-card .spots { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+#menu.spot-card .spots button { display: grid; justify-items: center; gap: 4px; min-height: 52px; padding: 7px 2px; border: 0; border-radius: 12px; background: transparent; color: var(--dim); font: 600 13px/1.1 var(--q-thin), sans-serif; cursor: pointer; }
+#menu.spot-card .spots button:hover { color: var(--ink); }
+#menu.spot-card .spots [aria-current] { background: color-mix(in srgb, var(--qs-main) 20%, transparent); color: var(--ink); }
+#menu.spot-card .spots svg { width: 20px; height: 20px; }
+#menu.spot-card .spots [aria-current] svg { color: var(--hot-ink); }
+#menu.spot-card .spot { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 8px; }
+#menu.spot-card h1 { margin: 0; width: fit-content; font-size: 21px; line-height: 1.1; white-space: nowrap; }
+#menu.spot-card #menu-now { margin: 4px 0 0; font-size: 15px; line-height: 1.35; color: var(--dim); }
+#menu.spot-card .spot-go { flex: none; display: grid; gap: 6px; }
+#menu.spot-card .also { min-height: 36px; display: grid; place-items: center; padding: 6px 14px; border: 0; border-radius: 8px; background: transparent; color: var(--ink); font: 600 14px var(--q-thin), sans-serif; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+#menu.spot-card.pad :is(summary, button, a):focus { outline: 2px solid var(--hot); outline-offset: 2px; }
+#menu.spot-card details { padding: 0 8px; }
+#menu.spot-card summary { width: fit-content; min-height: 32px; font-size: 14px; color: var(--dim); cursor: pointer; }
+#menu.spot-card :is(.offer, .steps) { margin: 0; padding: 0; display: grid; gap: 8px; }
+#menu.spot-card .offer { list-style: none; gap: 2px; }
+#menu.spot-card .offer button { width: 100%; min-height: 40px; padding: 6px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+#menu.spot-card .offer button:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+#menu.spot-card .steps { list-style: decimal inside; color: var(--dim); font-size: 14px; line-height: 1.4; }
+#menu.spot-card .steps li.done { text-decoration: line-through; text-decoration-color: var(--qs-soft); }
+#menu.spot-card .steps li.next { color: var(--ink); }
+#menu.spot-card .steps li.next::marker { color: var(--hot-ink); font-weight: 600; }
+#menu.spot-card .steps b { font-weight: 600; }
+#menu.spot-card .steps li:not(.next) b { font-weight: 400; }
+#menu.spot-card .steps span { display: block; margin: 2px 0 0 18px; color: var(--dim); }
+#menu.spot-card .steps .why { color: var(--hot-ink); }
+#menu.spot-card.on-lesson h1 { white-space: normal; }
+@media (max-width: 560px) { #menu.spot-card .spot { flex-direction: column; align-items: stretch; } #menu.spot-card .spots button { font-size: 11px; } }
+/* at a spot, the room's own words wait until you walk in */
+main:has(#menu.spot-card:not([hidden])) :is(#heard, #hint, #cross) { display: none; }
+#menu.spot-card #play { width: auto; padding: 12px 22px; text-decoration: none; white-space: nowrap; }
