@@ -555,7 +555,11 @@ export function turnCover(host: HTMLElement, tome: HTMLElement, opening: boolean
   if (stillPages()) return Promise.resolve();
   for (const old of host.querySelectorAll(":scope > .book-cover")) old.remove();
   for (const a of tome.getAnimations()) if (a.id === "book-cover") a.cancel();
+  // the first time, the book is still dropping onto your chest: measure it where it lands, then let it fall
+  const falling = tome.getAnimations().map((a) => [a, a.currentTime] as const);
+  for (const [a] of falling) a.currentTime = a.effect?.getComputedTiming().endTime ?? a.currentTime;
   const box = tome.getBoundingClientRect(), half = innerWidth >= 960 ? box.width / 2 : 0;
+  for (const [a, at] of falling) a.currentTime = at;
   const layer = document.createElement("div"), cover = document.createElement("i");
   layer.className = "book-cover"; layer.inert = true; layer.setAttribute("aria-hidden", "true");
   Object.assign(layer.style, { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px` });
