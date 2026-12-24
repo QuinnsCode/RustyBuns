@@ -2711,12 +2711,13 @@ In a Qollab Studio sesh, two people can turn the same knob at the same moment. E
 
 ### Mythic Masters: how a creature is built decides when it can be hit
 
-A light creature swings sooner and dodges for longer. A heavy one plants its feet and walks through a quick hit. Dash or raise your guard just as a blow lands and the attacker is left open: a red ring closes on them while it lasts. Quick, strong and big moves beat each other in a circle.
+A light creature swings sooner and dodges for longer. A heavy one plants its feet and walks through a quick hit. Dash or raise your guard just as a blow lands and the attacker is left open: stars circle its head and a yellow ring closes on it while it lasts. A fist over a creature winding up means a jab stops it; a crossed-out fist means it won't. Quick, strong and big moves beat each other in a circle.
 
 <details><summary>More</summary>
 
 - `bun scripts/frames.ts` (in `apps/mythic-masters`) plays every move of every creature and prints its frames, what it is worth on a hit and on a guard, its reach, and its box against the drawn model. `--odd` prints only what breaks a rule, `--circle` plays the circle, `--fights` says what the bots do with it.
 - `?a=sasquatch&b=hodag&lab=1` draws the boxes and frame states over a fight, with slow motion and frame step.
+- `src/tells.ts` draws the fists and stars. `bun scripts/tell-shots.ts <dir>` stages one still of each.
 - `src/shape.json` holds each model's measured reach and width. Run `bun scripts/frames.ts --shapes` after a model is rebuilt.
 
 </details>
