@@ -57,6 +57,10 @@ export const JETS = {
 };
 const BOOST = JETS.boost;
 const BOOST_TOP = JETS.boostTop;
+const JET_EASE = 0.7; // share of the top speed the jets push flat out to; from there the push eases off to nothing at the top, so the last of the speed comes in slowly
+/** How much of the jets' push is left at speed `v`: all of it up to JET_EASE of the top, none at the top. Past it (a downhill) it
+ * goes below nothing: the air holds the board back harder the further over it is, so no speed is a wall it runs into. */
+const jetsAt = (v: number) => Math.min(1, (BOOST_TOP - Math.abs(v)) / (BOOST_TOP * (1 - JET_EASE)));
 const JET_FADE = 0.8; // radians (46 degrees, a wall: WALL): a gap's kicker curves up to about here and needs every bit of the push to clear, so the jets only start to bleed off past it
 const JET_OFF = 0.9; // radians (52 degrees): by here, up the wall, they have let go
 /** How much of the jets' push is left with the deck `rise` radians up the way it rolls: all of it on a run-up, none up a steep face. */
@@ -185,7 +189,7 @@ function faceAngle(level: Level, x: number, z: number, sx: number, sz: number, b
 
 const MAX_SLOPE = 3; // a rise steeper than this (about 72 degrees) in one stride is a wall, not a ramp
 const CARVE = 0.8; // how much speed stiffens the board's turn: at top speed it turns 1/(1+CARVE) as tight
-const CARVE_DRAG = 0.5; // a hard carve at speed scrubs this share of it per second
+const CARVE_SLIP = 0.5; // a carve scrubs this share of its sideways pull (speed x turn rate): the wheels skid a little across the way they roll. The parks' gaps are cut to a run-up that loses this much steering at the launch
 const DRIFT = 0.8; // rad/s the board falls toward downhill per unit of cross slope
 // Legs pump with one stroke: standing up through a curve does work against the floor pressing back (v²/R), so the speed gained is
 // v/R for each metre the legs straighten. The stroke is a leg's reach, so a pump gives a share of the board's energy set by the
@@ -326,6 +330,8 @@ export type State = {
   comboScore: number; // what the running chain has scored so far
   comboKind: TrickKind | null; // what the last trick in it was
   fan: boolean; // the suction fan is on
+  popped: number; // m²/s²: what the pop added to this air's upward speed squared (the readout leaves it out)
+  over: number | null; // the height of the edge the nose has caught and the board is riding up over, null when it isn't
   jetT: number; // seconds the lift jets still burn (an ollie, a landing)
   firing: Firing;
   popT: number; // seconds since the last ollie's pop, or -1 once the board is level again
@@ -352,7 +358,7 @@ export function start(x = 0, z = -20, yaw = 0, level: Level = plaza, planted = f
     t: 0, x, y: level.height(x, z), z, vx: 0, vy: 0, vz: 0, yaw, lip: 0, pitch: 0, roll: 0, speed: 0,
     air: false, airTime: 0, spun: 0, spin: 0, flipT: 0, flipKind: "kickflip", tricks: [], grind: -1, grindTime: 0,
     grindKind: "50-50", grindOff: 0, balance: 0, lean: 0, push: 0, grindAt: 0, grindSide: 1, grindSpun: 0, grab: 0, grabRail: 0, grabTime: 0, grabs: [], grindNose: 0, stall: false, wall: -1, wallN: [0, 1], stance: "regular", switched: false, revert: 0, revertDir: 1,
-    launch: { x, z }, manual: 0, manualTime: 0, setDown: false, stroke: 0, chain: 0, chainT: 0, combo: [], comboScore: 0, comboKind: null, fan: false, jetT: 0,
+    launch: { x, z }, manual: 0, manualTime: 0, setDown: false, stroke: 0, chain: 0, chainT: 0, combo: [], comboScore: 0, comboKind: null, fan: false, popped: 0, over: null, jetT: 0,
     firing: { rear: false, lift: false, spin: 0, roll: 0 }, popT: -1, nollie: false, comply: false, plant: false, feet: [], plateDown: false,
     bail: 0, tumbleDir: 1, score: 0, last: null, prevJump: false, prevFlip: false, prevFlick: false,
   };
@@ -361,8 +367,9 @@ export function start(x = 0, z = -20, yaw = 0, level: Level = plaza, planted = f
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** How far the board's nose is up over its path from an ollie's pop: up fast as the tail snaps, then eased level. A nollie is the same pop the other way: the tail kicks up (negative). */
-/** The board's speed in km/h: along its wheels on the ground, its whole flight in the air (rising, it slows; falling, it speeds up). */
-export const kmh = (s: Pick<State, "air" | "bail" | "speed" | "vx" | "vy" | "vz">): number => Math.round(Math.abs(s.air || s.bail > 0 ? Math.hypot(s.vx, s.vy, s.vz) : s.speed) * 3.6); // a fall's slide lives in vx/vz
+/** The board's speed in km/h: along its wheels on the ground, its whole flight in the air (rising, it slows; falling, it speeds up),
+ * less what an ollie's pop put in: a hop on the flat reads the speed it rolls at. */
+export const kmh = (s: Pick<State, "air" | "bail" | "speed" | "vx" | "vy" | "vz" | "popped">): number => Math.round(Math.abs(s.air || s.bail > 0 ? Math.sqrt(s.vx ** 2 + s.vz ** 2 + Math.max(0, s.vy ** 2 - (s.bail > 0 ? 0 : s.popped))) : s.speed) * 3.6); // a fall's slide lives in vx/vz
 
 export function noseUp(s: Pick<State, "popT" | "nollie">): number {
   if (s.popT < 0) return 0;
@@ -383,10 +390,12 @@ const popOf = (inp: Input, on: Spot | null): PopKind =>
 function pop(s: State, kind: PopKind, on: Spot = "ground") {
   const comply = kind === "no-comply" || kind === "footplant";
   s.plant = kind === "footplant";
+  const before = s.vy;
   s.vy = Math.max(0, s.vy) + OLLIE * (comply ? COMPLY_POP : 1); s.jetT = JETS.pop; s.popT = 0; s.nollie = kind === "nollie"; s.comply = comply; // off a kicker's lip the pop adds to the climb
   if (comply) s.feet.push({ foot: "front", at: s.plant ? on : "ground" });
   s.feet.push(s.nollie ? { foot: "front", at: "nose" } : { foot: "back", at: "tail" });
   takeOff(s);
+  s.popped = s.vy ** 2 - before ** 2;
 }
 
 /** The yaw to draw: mid-revert the board is part way round its half turn, though the sim only turns
@@ -448,6 +457,38 @@ const GLANCE = 0.55;
 /** Hard enough into a face, square on, the rider is thrown off: faster than pushing goes, so only a boosted run slams. */
 const SLAM = 12 * T;
 
+const CROSS_FAST = 6 * T; // m/s: flying faster than this straight across a bar, the board goes on over it
+const CROSSING = 0.35; // share of its speed that has to run along a bar for a fast board to lock onto it (within 70 degrees of its line)
+const LOW = OLLIE ** 2 / (2 * G); // metres: an edge no higher than an ollie rises is low: the nose rides up it and the board hops on over
+const CLIP_KEEP = 0.8; // share of its speed the board keeps, clipping a low edge
+const VAULT_KEEP = 0.5; // and going end over end across a taller one
+const HOP = 2.5; // m/s up as it comes off the edge
+
+/** The deck met an edge near square and faster than pushing goes, moving (ux, uz) at `v`. The nose catches it and the rest of the board comes up over it: over a
+ * low one the board hops and rides on, and over one up to half a board above it (a board stopped by its nose swings its middle up that
+ * far) it goes end over end, the rider thrown on over the top. False for a taller face, a glancing touch or a slower one. */
+function overEdge(s: State, f: Face, ux: number, uz: number, v: number, level: Level): boolean {
+  const square = -(ux * f.n[0] + uz * f.n[1]);
+  if (square < GLANCE || v * square <= SLAM) return false; // at pushing speed an edge is still a stop: that is what an ollie is for
+  let top = -Infinity;
+  for (let a = 0; a <= BOARD.halfLen; a += 0.1) top = Math.max(top, level.height(f.x + ux * a, f.z + uz * a));
+  const rise = top - s.y, low = rise <= LOW;
+  if (rise > BOARD.halfLen) return false;
+  const out = v * (low ? CLIP_KEEP : VAULT_KEEP), way = Math.max(0, (f.x - s.x) * ux + (f.z - s.z) * uz);
+  if (!s.air) takeOff(s);
+  s.speed = 0; s.over = top + 0.05;
+  s.vx = ux * out; s.vz = uz * out; s.vy = Math.max(0, s.over - s.y) / Math.max(way / out, DT); // up onto it by the time the middle gets there
+  if (low) s.pitch = Math.atan(rise / BOARD.halfLen) * (Math.sin(s.yaw) * ux + Math.cos(s.yaw) * uz >= 0 ? 1 : -1); // the leading end up on the edge
+  else bail(s, "Bail: over the front");
+  return true;
+}
+
+/** One step of riding up over an edge: up the straight line `overEdge` set, then off the top with a hop. */
+function climbOver(s: State) {
+  s.x += s.vx * DT; s.z += s.vz * DT; s.y += s.vy * DT;
+  if (s.over !== null && s.y >= s.over - 1e-6) { s.y = s.over; s.vy = HOP; s.over = null; }
+}
+
 /** The deck's leading end met a face on the ground. The collision is inelastic: the part of the speed into the face is
  * gone (no rebound), and what runs along it carries on, the board turned to follow the face. Square on, the board stops
  * with its nose at the face, and fast enough the rider is thrown. */
@@ -462,6 +503,7 @@ function meetFace(s: State, f: Face, ux: number, uz: number, dir: number, level:
     s.vx = Math.sin(s.yaw) * s.speed; s.vz = Math.cos(s.yaw) * s.speed;
     return s;
   }
+  if (overEdge(s, f, ux, uz, Math.abs(s.speed), level)) return s;
   if (Math.abs(s.speed) * into > SLAM) { // thrown: the board knocks back off the face, as off a piece's side in the air, and the fall slides on (`skid` bleeds it off)
     const v = Math.abs(s.speed);
     s.vx = ux * v; s.vz = uz * v; s.vy = 0; offSide(s, f.n);
@@ -520,7 +562,7 @@ function takeOff(s: State) {
   if (s.manual) endManual(s);
   s.air = true;
   s.launch = { x: s.x, z: s.z };
-  s.airTime = 0; s.spun = 0; s.tricks = []; s.grabs = []; s.wall = -1; s.revert = 0; s.stroke = 0; // the legs fold back in the air
+  s.airTime = 0; s.popped = 0; s.spun = 0; s.tricks = []; s.grabs = []; s.wall = -1; s.revert = 0; s.stroke = 0; // the legs fold back in the air
 }
 
 function land(s: State, level: Level, steer: number, brake: boolean) {
@@ -585,6 +627,7 @@ function gradient(level: Level, x: number, z: number): [number, number] {
 /** The slide of a fall: carry on along the old heading, bleeding speed, stopping dead at a wall or a tree. Thrown in the
  * air (off the side of something), the rider drops to the ground first and slides once there. */
 function skid(s: State, level: Level) {
+  if (s.over !== null) return climbOver(s);
   const k = Math.exp(-SKID * DT);
   if (s.y > level.height(s.x, s.z) + STEP) { s.vy -= G * DT; s.y += s.vy * DT; } else { s.vx *= k; s.vz *= k; s.vy = 0; }
   const nx = s.x + s.vx * DT, nz = s.z + s.vz * DT, b = level.bounds, h = level.height(nx, nz);
@@ -722,7 +765,6 @@ function advance(s: State, inp: Input, level: Level): State {
     }
     const thr = s.manual ? 0 : inp.throttle; // on a manual, W and S only shift the rider's weight: no foot is down to push or drag
     const push = s.fan ? tune.top * JETS.fanTop : tune.top; // what pushing alone reaches
-    const top = s.fan ? push : BOOST_TOP; // the most a downhill or the jets can carry it to
     const fakie = s.speed < -1, k = 0.5, curve = (level.height(s.x + fx * k, s.z + fz * k) - 2 * level.height(s.x, s.z) + level.height(s.x - fx * k, s.z - fz * k)) / (k * k),
       foot = Math.abs(s.pitch) < PUSH_STEEP && curve < CURVED, // a foot only reaches the ground off a wall, or a curve up one
       // pushing up a rise the legs dig in harder, but only as hard as their power allows at this speed (force = power / speed): at a
@@ -733,12 +775,13 @@ function advance(s: State, inp: Input, level: Level): State {
       else if (thr > 0 && foot && s.speed > -push * 0.5) s.speed -= thr * (tune.accel + uphill(-1)) * DT; // pushing fakie only goes so fast
     } else if (thr < 0 && s.speed > 0) s.speed += thr * tune.brake * DT;
     else if (foot && (thr > 0 ? s.speed < push : thr < 0 && s.speed > -push * 0.5)) s.speed += thr * (tune.accel + uphill(Math.sign(thr))) * DT;
-    if (boosting) s.speed += BOOST * jetsOnFace(s.pitch * Math.sign(s.speed || 1)) * DT; // up a face the jets bleed off and let go, rather than fire it up into the sky
+    if (boosting) s.speed += BOOST * Math.max(0, jetsAt(s.speed)) * jetsOnFace(s.pitch * Math.sign(s.speed || 1)) * DT; // up a face the jets bleed off and let go, rather than fire it up into the sky
     // past what pushing reaches (a downhill, or the jets let go) only the wheels and the air slow it, as when coasting. The wheels lose
     // more the harder they are pressed: the floor's tilt (cos) plus a curve's v²/R, 2 g at the bottom of a mini ramp, less over a crest
     const tilt = Math.tan(s.pitch), load = clamp(1 / Math.sqrt(1 + tilt * tilt) + (s.speed * s.speed * curve) / (1 + tilt * tilt) ** 1.5 / G, 0, LOAD_MAX);
     if (!boosting && (!thr || Math.abs(s.speed) > push)) s.speed -= Math.sign(s.speed) * Math.min(Math.abs(s.speed), (ROLL * load + DRAG * s.speed * s.speed) * DT);
-    s.speed = clamp(s.speed, -top, top); // rolling back down a wall fakie is as fast as rolling down it forwards
+    s.speed += Math.sign(s.speed) * BOOST * Math.min(0, jetsAt(s.speed)) * DT; // over the top speed the air wins, forwards or fakie
+    if (s.fan) s.speed = clamp(s.speed, -push, push);
     const dir = Math.sign(s.speed || 1);
     const [gx, gz] = gradient(level, s.x, s.z);
     const along = gx * fx + gz * fz, across = gx * fz - gz * fx; // rise ahead, and to the right
@@ -747,7 +790,7 @@ function advance(s: State, inp: Input, level: Level): State {
     // pumping: weight the board as the floor curves up under it and the curve gives back speed
     // held through a transition, a push is a pump: the jets in proportion to speed for as long as they fire, the legs one stroke (STROKE) and then they are straight
     const curved = Math.max(0, pitched * dir);
-    if (inp.boost) s.speed += dir * PUMP * Math.abs(s.speed) * curved;
+    if (inp.boost) s.speed += dir * PUMP * Math.abs(s.speed) * curved * Math.max(0, jetsAt(s.speed));
     else {
       const v = Math.abs(s.speed), press = Math.min(LEG_PRESS, (v * v * Math.max(0, curve)) / (1 + along * along) ** 1.5); // m/s²: how hard the curve presses the floor back at the board (v²/R)
       if (press < LIGHT) s.stroke = Math.max(0, s.stroke - STROKE_RATE * DT);
@@ -757,9 +800,10 @@ function advance(s: State, inp: Input, level: Level): State {
     { // the board carves: weight over the trucks, tighter when fast, and it falls toward downhill
       const load = Math.abs(s.speed) / tune.top;
       const steer = s.revert > 0 ? 0 : inp.steer; // a revert's pivot is not a carve
-      s.yaw += steer * tune.turn * DT * Math.min(1, Math.abs(s.speed) / (3 * T)) * dir / (1 + CARVE * load);
+      const turn = steer * tune.turn * Math.min(1, Math.abs(s.speed) / (3 * T)) / (1 + CARVE * load); // rad/s
+      s.yaw += turn * dir * DT;
       s.yaw -= DRIFT * across * DT * Math.min(1, Math.abs(s.speed) / (3 * T)) * dir;
-      s.speed *= 1 - CARVE_DRAG * Math.abs(steer) * load * DT;
+      s.speed *= 1 - CARVE_SLIP * Math.abs(turn) * DT;
     }
     s.firing.rear = boosting || (inp.throttle > 0 && s.speed < tune.top);
     s.spin = (s.yaw - yaw0) / DT; // a carve's turn carries into the air off a lip
@@ -861,6 +905,7 @@ function advance(s: State, inp: Input, level: Level): State {
     if (pressed && s.popT < 0 && s.airTime < COYOTE && s.flipT <= 0 && !s.tricks.length) pop(s, popOf(inp, null)); // the wheels only just left a bump or a lip: the tail still reaches it
     s.airTime += DT;
     if (s.lip) s.lip = Math.max(0, Math.min(s.lip, Math.atan2(s.vy, Math.hypot(s.vx, s.vz)))); // nose along its path off the wall, levelling as it turns over
+    if (s.over !== null) { climbOver(s); return s; }
     s.vy -= (G + (s.fan ? JETS.fanPull : 0)) * DT;
     if (!s.lip) s.pitch *= Math.exp(-DT / 0.12); // the nose comes level in the air instead of keeping the wall's angle until it lands
     // (the jets push only on the ground: held in the air they do nothing, so a boost is speed into a line, never a warp along it)
@@ -904,6 +949,8 @@ function advance(s: State, inp: Input, level: Level): State {
       const i = level.rails.findIndex((r) => {
         const o = onRail(r, s.x, s.z), climb = (((r.y2 ?? r.y) - r.y) / o.len) * (s.vx * o.dx + s.vz * o.dz); // the bar's own rise under you, m/s
         if (r.kind === "coping" && alongBar(r) < 2 && !stalling) return false;
+        const flat = Math.hypot(s.vx, s.vz);
+        if (r.kind !== "coping" && flat > CROSS_FAST && alongBar(r) < CROSSING * flat) return false; // flying across the bar, not along it: over it and on
         return s.vy < Math.max(0, climb) && landing(r, s.x, s.z, s.yaw, 1) !== null && Math.abs(s.y - railY(r, o.t)) < 0.25 + Math.max(0, climb - s.vy) * DT;
       });
       if (i >= 0 && s.flipT <= 0) {
@@ -937,7 +984,8 @@ function advance(s: State, inp: Input, level: Level): State {
       // thrown instead, knocked back off it, and falls the rest of the way
       s.x = x0; s.z = z0;
       const [nx, nz] = face.n, va = s.vx * -nz + s.vz * nx; // along the face
-      const slam = -(s.vx * nx + s.vz * nz) > SLAM;
+      const slam = -(s.vx * nx + s.vz * nz) > SLAM, flat = Math.hypot(s.vx, s.vz);
+      if (flat > 0 && s.wall < 0 && overEdge(s, face, s.vx / flat, s.vz / flat, flat, level)) return s;
       if (!slam && Math.abs(va) >= WALL_MIN && s.y > level.height(s.x, s.z) + STEP) {
         const ax = -nz, az = nx, d = (s.x - face.x) * nx + (s.z - face.z) * nz;
         s.x += nx * (WALL_GAP - d); s.z += nz * (WALL_GAP - d); // the wheels against the wall
