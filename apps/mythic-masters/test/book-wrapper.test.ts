@@ -49,23 +49,39 @@ test.skipIf(!chromePath())("pause, the field chart and the line-up all open in t
       await tab.eval("mythicMasters.settings(false)");
       await sees("the pause shut", "!mythicMasters.overflow().pages.length");
 
-      // the field wheel under the cog: the chart, on the Book's paper
-      await click(tab, ".controls-host .fc-open");
-      await onPage("the field chart", "fchart paper");
-      await tab.eval("mythicMasters.chart.close()");
-      await sees("the chart shut", "!mythicMasters.overflow().pages.length");
-
-      // the line-up: Tab opens the Compendium at its line-up. The chart unpauses on its dialog's close event, a task
+      // the line-up: Tab opens the Compendium at its line-up. Settings unpauses on its dialog's close event, a task
       // that can land after the look above on a slow runner, and a key while paused is dropped: press until one lands
       const JOURNAL = "mythicMasters.overflow().pages.includes('journal')";
       for (let i = 0; i < 10 && !(await tab.eval<boolean>(JOURNAL)); i++) { await tabKey(); for (let k = 0; k < 20 && !(await tab.eval<boolean>(JOURNAL)); k++) await Bun.sleep(150); }
       await onPage("the line-up", "journal");
+
+      // the field chart is a ribbon of the open Book (the walk shows only the cog), laid down on its page
+      await click(tab, ".controls-host .fc-open");
+      await onPage("the field chart", "fchart paper");
+      await tab.eval("mythicMasters.chart.close()");
+      await sees("the chart shut", "!mythicMasters.overflow().pages.includes('fchart paper')");
+      await sees("the keys back", "!document.querySelector('dialog[open]')");
       expect(await tab.eval<boolean>("!!document.querySelector('#journalBody .lineup')")).toBe(true);
 
       // a bound beast's folio on the same leaf: its column is the paper's width, not its longest line's (#7814)
       await tab.eval("mythicMasters.journey.tab('bestiary'); mythicMasters.journey.folio('hodag')");
       await sees("the hodag's folio", "!!document.querySelector('#journalBody .folio')");
       await onPage("the hodag's folio", "journal");
+
+      // the leaf falls on a page that is still the one you were reading: the new chapter used to show there, writing
+      // itself, while the leaf was in the air. And what the leaf brought is not written a second time once it lands.
+      if (size.w >= 960) {
+        const turn = await tab.eval<{ was: string; under: string; wet: number }>(`(() => {
+          const head = (el) => el?.querySelector("#runningHead, .rh.chapter")?.textContent ?? "";
+          const tome = document.querySelector("#journal .tome"), was = head(tome);
+          document.querySelector("#journalTabs [data-tab=regions]").click();
+          const box = tome.getBoundingClientRect(), half = box.left + box.width / 2;
+          const wet = [...document.querySelectorAll("#journalBody .ink")].filter((b) => { const r = b.getBoundingClientRect(); return r.width && r.left + r.width / 2 < half; }).length;
+          return { was, under: head(document.querySelector("#journal .turning.under")), wet };
+        })()`);
+        expect(turn).toEqual({ was: "Bestiary", under: "Bestiary", wet: 0 });
+        await sees("the leaf down", "!document.querySelector('#journal .turning')");
+      }
 
       // shut mid-turn: a chapter's leaf is still swinging when the book closes, and the page that turns away carries
       // none of it (#7920: its frozen strips hung on the closing sheet as fifteen more tomes)

@@ -396,7 +396,6 @@
 .deck .tcard .swap button { font-size: 14px; color: #f4e6c8; background: rgba(42, 27, 16, 0.7); }
 
 /* the book on the world HUD: a little leather-bound tome */
-.world-hud .book { background: linear-gradient(135deg, #5a321b, #3a1d0e); border: 2px solid #b48b4f; color: #f1dfb6; }
 
 @media (max-width: 640px) {
   .title { padding: 60px 6px 16px; } /* the book starts under the Settings and mixer bosses */
@@ -1410,7 +1409,6 @@ body.in-fight > .gc-dialog.gc-dialog { background: radial-gradient(ellipse at ce
 .about .keys { font-size: 15px; color: var(--ink-b); max-width: none; margin: 0 0 10px; }
 .paper button.info, .select button.info { background: none; border: 1.5px solid currentColor; border-radius: 50%; color: var(--ink-faded); font-size: 16px; }
 .paper button.info::before { display: none; }
-.world-hud .info { background: linear-gradient(135deg, #5a321b, #3a1d0e); border: 2px solid #b48b4f; color: #f1dfb6; }
 .about .keys b { color: var(--blood); font-family: var(--f-hand); font-weight: 400; }
 /* the actions are words on the page, and the summoning is a seal drawn in ink (#4155 round 113): no glossy wax disc and
  * no stamped Fight label. The circle's seal is two rings of rubric ink, a pen's ticks between them, its word written
@@ -1865,3 +1863,77 @@ body.still #hud.bind-ready .bind { animation: none; filter: brightness(1.3) drop
 /* A region won: two ways on, side by side, and the wax over the short line above them so it covers neither. */
 .result .note:has(#onward) .seal { bottom: calc(74 * var(--u, 1px)); right: calc(6 * var(--u, 1px)); width: calc(96 * var(--u, 1px)); }
 .result .note:has(#onward) .row { flex-wrap: nowrap; }
+
+/* --- walking: the Book kept small --------------------------------------------------------------------------------- */
+/* One torn scrap of its paper: where you are, what to do, and the ground near you, all one width. A press makes it
+ * bigger (.mid-map), the next fills the page (.big-map, view.ts setMap). */
+.world-hud { --torn: polygon(0 2%, 9% 0, 24% 1.4%, 41% 0.2%, 58% 1.6%, 76% 0, 91% 1.2%, 100% 0.4%, 99% 18%, 100% 37%, 98.6% 55%, 99.8% 74%, 98.8% 90%, 100% 99%, 84% 98.4%, 67% 100%, 49% 98.6%, 31% 99.8%, 14% 98.4%, 0.6% 100%, 1.4% 81%, 0 62%, 1.2% 43%, 0.2% 24%); }
+.world-hud .place { position: absolute; right: 16px; bottom: 16px; width: 184px; display: flex; flex-direction: column; color: var(--ink-b); filter: drop-shadow(0 2px 5px rgba(12, 7, 3, 0.55)); }
+.world-hud .place::before { content: ""; position: absolute; inset: 0; z-index: -1; background: #e6d3a6 url("/paper/vellum.png") center / 420px; clip-path: var(--torn); }
+.world-hud .where { display: grid; gap: 2px; margin: 12px 14px 0; padding-bottom: 5px; border-bottom: 1.5px solid var(--ink-faded); }
+.world-hud .where b { font: 600 21px/1.05 var(--f-title); }
+.world-hud .where small { font: italic 400 16px/1.15 var(--f-hand); color: var(--blood); }
+.world-hud .where .tier { font: 400 15px/1.2 var(--f-book); color: var(--blood); } .world-hud .where .tier.won { color: var(--moss); }
+.world-hud .where svg { flex: none; width: 15px; height: 15px; }
+.world-hud .where :is(.sec, .seen) { display: none; align-items: center; gap: 6px; color: var(--ink-b); }
+.world-hud .near { position: relative; height: 112px; margin: 4px 12px 10px; }
+.world-hud .map { display: block; width: 100%; height: 100%; pointer-events: auto; cursor: pointer; }
+.world-hud .map-key { display: none; position: absolute; right: 4px; bottom: 2px; min-width: 24px; padding: 4px 6px; text-align: center; border: 1.5px solid var(--ink-b); border-radius: 4px; background: #e6d3a6; font: 400 15px/1 var(--f-book); pointer-events: none; }
+.world-hud .map-tools { display: none; }
+.world-hud.mid-map .place { width: min(460px, calc(100vw - 32px)); }
+.world-hud.mid-map .where { grid-template-columns: auto 1fr; align-items: baseline; gap: 4px 14px; margin: 14px 18px 0; }
+.world-hud.mid-map .where b { font-size: 28px; } .world-hud.mid-map .where .next { font-size: 19px; text-align: right; text-wrap: balance; }
+.world-hud.mid-map .near { height: min(292px, 44vh); margin: 4px 16px 14px; }
+@media (hover: hover) and (pointer: fine) { .world-hud.mid-map .map-key { display: block; } }
+.world-hud.big-map { z-index: 20; }
+.world-hud.big-map > :not(.place, .toast) { visibility: hidden; }
+.world-hud.big-map .toast { z-index: 3; }
+.world-hud.big-map .place { inset: 0; width: auto; filter: none; }
+.world-hud.big-map .place::before { clip-path: none; }
+.world-hud.big-map .near { position: absolute; inset: 0; height: auto; margin: 0; }
+.world-hud.big-map .map { cursor: grab; touch-action: none; } .world-hud.big-map .map:active { cursor: grabbing; }
+.world-hud.big-map .where { z-index: 1; position: absolute; left: 20px; top: 18px; margin: 0; padding: 14px 20px 16px; max-width: min(400px, calc(100% - 100px)); border: 0; background: #e6d3a6 url("/paper/vellum.png") center / 420px; clip-path: var(--torn); pointer-events: none; }
+.world-hud.big-map .where b { font-size: 28px; } .world-hud.big-map .where small { font-size: 19px; }
+.world-hud.big-map .where :is(.sec, .seen) { display: flex; font-size: 17px; }
+.world-hud.big-map .map-tools { display: block; }
+.map-tools button { position: absolute; right: 20px; display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 2px solid var(--ink-b); border-radius: 50%; background: #e6d3a6 url("/paper/vellum.png") center / 420px; color: var(--ink-b); box-shadow: 0 2px 6px rgba(12, 7, 3, 0.45); pointer-events: auto; cursor: pointer; }
+.map-tools button svg { width: 21px; height: 21px; }
+.map-tools [data-map="x"] { top: 18px; } .map-tools [data-map="plus"] { bottom: 146px; } .map-tools [data-map="minus"] { bottom: 88px; } .map-tools [data-map="navigation"] { bottom: 20px; }
+.map-tools button:focus-visible, .world-hud .book:focus-visible { outline: 3px solid var(--blood); outline-offset: 2px; }
+body:has(#worldHud.big-map:not([hidden])) :is(#touch, #lookzone, .controls-host, .eq-coach, .gapnote, .bleed) { visibility: hidden; }
+
+/* The Book at rest while you walk: a small wheel at the foot of the screen; and its dial, up only while you choose
+ * (src/dial.ts). All one ink, the Book's red. */
+.world-hud .book { position: absolute; left: 50%; bottom: 16px; width: 64px; height: 64px; margin-left: -32px; padding: 0; border: 0; border-radius: 50%; background: none; box-shadow: none; pointer-events: auto; cursor: pointer; filter: drop-shadow(0 2px 5px rgba(12, 7, 3, 0.55)); }
+.world-hud .book svg { display: block; width: 64px; height: 64px; fill: none; stroke: var(--blood); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.world-hud .book .disc { fill: #e6d3a6; stroke: var(--ink-b); } .world-hud .book .part { stroke-width: 5; stroke-linecap: butt; }
+.world-hud .book:hover .disc { fill: #f3e6c4; }
+.book-dial { position: fixed; inset: 0; z-index: 45; display: grid; place-items: center; background: radial-gradient(circle at 50% 50%, rgba(12, 7, 3, 0.5), rgba(12, 7, 3, 0.2) 45%); cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; }
+.book-dial[hidden] { display: none; }
+.book-dial .wheel { position: relative; width: min(400px, 92vw, 78vh); aspect-ratio: 1; filter: drop-shadow(0 4px 12px rgba(12, 7, 3, 0.6)); animation: dial-up 0.14s ease-out; }
+@keyframes dial-up { from { scale: 0.86; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .book-dial .wheel { animation: none; } }
+body.still .book-dial .wheel { animation: none; }
+.book-dial .wheel > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.book-dial .disc { fill: #e6d3a6; stroke: var(--ink-b); stroke-width: 3; } .book-dial .part { fill: #e6d3a6; stroke: var(--ink-b); stroke-width: 1.5; } .book-dial .part.on { fill: var(--blood); }
+.book-dial .hub { fill: var(--blood); stroke: var(--ink-b); stroke-width: 3; } .book-dial .rim { fill: none; stroke: #e6d3a6; stroke-width: 1.5; }
+.book-dial .knob { fill: #e6d3a6; stroke: var(--ink-b); stroke-width: 3; } .book-dial .knob-ring { fill: none; stroke: var(--ink-faded); stroke-width: 2; } .book-dial .stick { transition: transform 0.12s; }
+.book-dial button { position: absolute; transform: translate(-50%, -50%); display: grid; justify-items: center; gap: 2px; width: 25%; padding: 0; border: 0; background: none; box-shadow: none; color: var(--blood); font: italic 400 clamp(16px, 5vmin, 21px)/1.1 var(--f-hand); cursor: pointer; }
+.book-dial button.on { color: #f6e8cb; } .book-dial button:focus-visible { outline: none; }
+.book-dial .engraving { width: 100%; height: auto; color: inherit; stroke-width: 1.8; filter: none; }
+.book-dial .hint { position: absolute; left: 0; right: 0; top: calc(50% + min(200px, 46vw, 39vh) + 12px); margin: 0; text-align: center; font: italic 400 22px/1.3 var(--f-hand); color: #e6d3a6; text-shadow: 0 1px 3px #000, 0 0 8px #000; pointer-events: none; }
+@media (max-width: 640px) {
+  .world-hud:not(.mid-map, .big-map) .place { right: 10px; width: 168px; }
+  .world-hud .book { margin-left: -54px; }
+  .world-hud.mid-map .book { visibility: hidden; }
+  body:has(.book-dial:not([hidden])) .world-hud .place { visibility: hidden; }
+}
+body:has(.book-dial:not([hidden])) .eq-coach { visibility: hidden; }
+/* the field chart lives in the Book while you walk; the cog stays */
+body:has(#worldHud:not([hidden])):not(:has(.title:not([hidden]), .select:not([hidden]), .result:not([hidden]))) .fc-open { display: none; }
+body:has(#worldHud:not([hidden])):not(:has(.title:not([hidden]), .select:not([hidden]), .result:not([hidden]))) .controls-host .gc-cog { border: 2px solid var(--ink-b); border-radius: 50%; background: #e6d3a6 url("/paper/vellum.png") center / 420px; color: var(--ink-b); }
+/* a part of the Book by its symbol (src/symbols.ts), as big as the words beside it */
+.mark { width: 1.35em; height: 1.35em; margin-right: 0.35em; vertical-align: -0.32em; color: var(--blood); flex: none; }
+
+/* the half of the spread a turning leaf falls on: still the page you were reading, till it lands (page.ts turnLeaf) */
+.turning.under { z-index: 29; } .turning.under .face > .tome > .ribbons { visibility: visible; }
