@@ -1,21 +1,24 @@
 // An app as the screens a person walks through: a graph of stops and the buttons between them, each with its picture on
-// a computer and a phone, and every word on it in a box beside it. The screen you are on stands in front; every place
+// every device you list, and every word on it in a box beside it. The screen you are on stands in front; every place
 // its buttons lead is a window behind it, so you flow through the app the way a person does. Scrolling the words walks
 // the whole app in order, for one pass over all of it. The map shows every stop at once, by how many presses deep it is.
 //
-// The caller says what the stops are (`to` is the state machine), where the words come from and how a picture is taken:
-// `apps/mythic-masters/scripts/cms.ts` is the first. The page itself is flow-page.ts, bundled when the server starts.
+// The caller says what the stops are (`to` is the state machine), where the words come from and how a picture is taken.
+// In this repo that is `bun run flow <app>` (scripts/flow.ts), from the app's own list of screens. The page itself is flow-page.ts, bundled when the server starts.
 import { join } from "node:path";
-import { Edit, Seen, type FlowData, type Found, type Kind, type Saved, type Shot, type Stop, type StopData, type Word } from "./flow-shapes.ts";
+import { DEVICES, Edit, Seen, type Device, type FlowData, type Found, type Saved, type Shot, type Stop, type StopData, type Word } from "./flow-shapes.ts";
 import { check } from "./guard.ts";
 import { esc } from "./index.ts";
 
-export type { Kind, Saved, Seen, Stop, Word } from "./flow-shapes.ts";
+export { DEVICES } from "./flow-shapes.ts";
+export type { AppFlow, Device, Pose, Saved, Seen, Step, Stop, Word } from "./flow-shapes.ts";
 
 export interface FlowOptions {
   title: string;
   stops: Stop[];
-  /** Folder of `<id>-desktop.jpg`, `<id>-phone.jpg` and a `.json` beside each with what was `Seen`. */
+  /** The sizes the app is looked at on; a computer and a phone when left out. */
+  devices?: readonly Device[];
+  /** Folder of `<stop>-<device>.jpg`, and a `.json` beside each with what was `Seen`. */
   shots: string;
   /** Every stop's lines, read fresh. */
   words: () => Promise<Map<string, Word[]>>;
@@ -37,21 +40,21 @@ export function depths(stops: readonly Stop[]): Map<string, number> {
   return out;
 }
 
-const SHOT = /^[\w-]+-(?:desktop|phone)\.jpg$/;
+const SHOT = /^[\w-]+\.jpg$/;
 
 /** The editor as a request handler. Wrap it in `localOnly` (index.ts) to serve it. */
-export function flow({ title, stops, shots, words, save, shoot, canShoot = () => true }: FlowOptions): (req: Request) => Promise<Response> {
+export function flow({ title, stops, devices = [DEVICES.desktop, DEVICES.phone], shots, words, save, shoot, canShoot = () => true }: FlowOptions): (req: Request) => Promise<Response> {
   const deep = depths(stops);
   let page: Promise<string> | undefined;
   const script = () => page ??= Bun.build({ entrypoints: [join(import.meta.dir, "flow-page.ts")], target: "browser", minify: true }).then((b) => b.outputs[0]!.text());
-  const pic = async (id: string, kind: Kind) => {
+  const pic = async (id: string, kind: string) => {
     const f = Bun.file(join(shots, `${id}-${kind}.jpg`));
-    if (!(await f.exists())) return {};
+    if (!(await f.exists())) return [];
     const seen: unknown = await Bun.file(join(shots, `${id}-${kind}.json`)).json().catch(() => null);
-    return { [kind]: { at: f.lastModified, seen: check(Seen, seen) } };
+    return [[kind, { at: f.lastModified, seen: check(Seen, seen) }] as const];
   };
   const data = async (s: Stop, lines: number): Promise<StopData> =>
-    ({ ...s, lines, depth: deep.get(s.id) ?? null, canShoot: !!shoot && canShoot(s.id), pics: { ...await pic(s.id, "desktop"), ...await pic(s.id, "phone") } });
+    ({ ...s, lines, depth: deep.get(s.id) ?? null, canShoot: !!shoot && canShoot(s.id), pics: Object.fromEntries((await Promise.all(devices.map((d) => pic(s.id, d.id)))).flat()) });
 
   return async (req) => {
     const url = new URL(req.url), [, what = "", id = ""] = url.pathname.split("/").map(decodeURIComponent);
@@ -71,7 +74,7 @@ export function flow({ title, stops, shots, words, save, shoot, canShoot = () =>
     if (what === "page.js") return new Response(await script(), { headers: { "content-type": "text/javascript; charset=utf-8" } });
     if (what === "flow.json") {
       const all = await words();
-      return Response.json({ title, stops: await Promise.all(stops.map((s) => data(s, all.get(s.id)?.length ?? 0))) } satisfies FlowData);
+      return Response.json({ title, devices: [...devices], stops: await Promise.all(stops.map((s) => data(s, all.get(s.id)?.length ?? 0))) } satisfies FlowData);
     }
     if (what === "words") { const w = (await words()).get(id); return w ? Response.json(w satisfies Word[]) : new Response("Not found", { status: 404 }); }
     if (what === "find") {
@@ -111,7 +114,7 @@ button[aria-pressed=true]{background:var(--fg);color:var(--bg);border-color:var(
 .front{z-index:30;border-color:var(--fg)}.front img{object-fit:contain;background:#000}
 .gone .win{transition:none}
 .read{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;font-size:13px;min-height:58px}.read canvas{height:54px;border-radius:5px;image-rendering:pixelated}
-.sw{display:flex;border:1px solid var(--line);border-radius:6px}.sw i{width:20px;height:20px}.sw i:first-child{border-radius:5px 0 0 5px}.sw i:last-child{border-radius:0 5px 5px 0}.read .muted,.muted{color:var(--muted)}
+.says{display:flex;flex-wrap:wrap;gap:2px 18px;width:100%}.sw{display:flex;border:1px solid var(--line);border-radius:6px}.sw i{width:20px;height:20px}.sw i:first-child{border-radius:5px 0 0 5px}.sw i:last-child{border-radius:0 5px 5px 0}.read .muted,.muted{color:var(--muted)}
 .words{overflow-y:auto;padding:0 18px 40vh;border-left:1px solid var(--line);background:var(--card)}
 .words section{padding:18px 0 26px}.words h2{font-size:21px;line-height:1.2;margin:0}.words .part{font-size:13px;color:var(--muted);margin:0 0 2px}.words .head{display:flex;gap:12px;align-items:start;justify-content:space-between}
 .words .why{color:var(--muted);margin:4px 0 10px}.tick{display:flex;gap:6px;align-items:center;white-space:nowrap;font-size:14px}.tick input{width:17px;height:17px;accent-color:var(--accent)}
@@ -122,7 +125,7 @@ button[aria-pressed=true]{background:var(--fg);color:var(--bg);border-color:var(
 .map{overflow:auto;position:relative;min-height:0}.cols{display:flex;gap:64px;padding:18px 24px 60px;width:max-content;position:relative}
 .col{width:176px;display:flex;flex-direction:column;gap:14px}.col h2{font-size:13px;margin:0;color:var(--muted);font-weight:600}
 .node{padding:0;overflow:hidden;text-align:left;position:relative;z-index:1;font-size:13px;line-height:1.25}.node img,.node .none{width:100%;aspect-ratio:16/9;object-fit:cover;object-position:top;display:block}.node .none{background:var(--bg)}
-.phone .node img{aspect-ratio:3/4}.node b{display:block;padding:6px 8px 2px}.node small{display:block;padding:0 8px 7px;color:var(--muted)}.node.lit{border-color:var(--accent)}.node.off{opacity:.35}
+.tall .node img{aspect-ratio:3/4}.node b{display:block;padding:6px 8px 2px}.node small{display:block;padding:0 8px 7px;color:var(--muted)}.node.lit{border-color:var(--accent)}.node.off{opacity:.35}
 .map svg{position:absolute;inset:0;pointer-events:none}.map path{fill:none;stroke:var(--line);stroke-width:1.2}.map path.lit{stroke:var(--accent);stroke-width:2.2}
 @media(max-width:900px){.walk{grid-template-columns:1fr;grid-template-rows:46dvh minmax(0,1fr)}.words{border-left:0;border-top:1px solid var(--line)}.read{display:none}}
 @media(prefers-reduced-motion:reduce){.win{transition:none}}`;
