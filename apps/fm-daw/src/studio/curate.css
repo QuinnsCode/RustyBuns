@@ -86,5 +86,7 @@
    to the You menu's paper (you-menu.ts); the 3D room and the shared bar (faces too) keep theirs. */
 :root[data-theme="light"] :is(.qs-add-tip, .qs-panel, #qs-dock) {
   --qs-panel: #fbfaf8; --qs-bg: #f1eee9; --qs-text: #1f2326; --qs-soft: #5d646a; --qs-line: #ddd6ce;
-  --qs-main-text: color-mix(in srgb, var(--qs-main) 70%, #000); color-scheme: light; }
+  --qs-main-text: color-mix(in srgb, var(--qs-main) 55%, #000); color-scheme: light; }
 :root[data-theme="light"] .qs-add-tip { box-shadow: inset 0 0 0 1px var(--qs-line), 0 18px 48px rgb(40 36 32 / .2); }
+/* the take bar's two faded labels: on paper the room's fade leaves them too pale */
+:root[data-theme="light"] .qs-panel .take-bar :is(.tb-key, .tb-reach) { opacity: .85; }
