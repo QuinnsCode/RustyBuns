@@ -65,5 +65,5 @@ ${S} .bind small { display: block; opacity: .7; }
 }`,
   render: (v) => v.sides.map((f, i) => side(f, i, v)).join("")
     + `<div class="mid"><span class="time" title="Seconds left">${two(Math.floor(v.clock / 60))}:${two(v.clock % 60)}<small>${v.over ? "STOP" : "REC"}</small></span>${wave(v)}</div>`
-    + (v.bind ? `<div class="bind">${icon("link")} Signal lock ${Math.round(v.bind.chance * 100)}% · ink ${v.bind.ink} · [${esc(v.bind.key)}]${v.bind.note ? `<small>${esc(v.bind.note)}</small>` : ""}</div>` : ""),
+    + (v.bind ? `<div class="bind">${icon("link")} Signal lock ${v.bind.word} · ink ${v.bind.ink} · [${esc(v.bind.key)}]${v.bind.note ? `<small>${esc(v.bind.note)}</small>` : ""}</div>` : ""),
 };

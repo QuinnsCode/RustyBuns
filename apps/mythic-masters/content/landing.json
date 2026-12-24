@@ -26,9 +26,6 @@
     "chooseMore": "Choose {n} more",
     "setOut": "Venture forth"
   },
-  "world": {
-    "goal": "Follow the dashed trail. Beat the keeper on the lit stone."
-  },
   "versus": {
     "name": "Mythic Masters",
     "librarianTag": "Size and weight are real. The small one can win.",

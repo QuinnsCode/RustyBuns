@@ -27,6 +27,7 @@
 // file the PR adds or changes (CHANGED_TESTS, repo-relative and space-separated, from ci-apps.ts's plan) is a
 // `::error` that fails the step: make the test faster or split it, since a higher timeout only moves the cliff.
 // A file the PR didn't touch only warns, so one slow test on main can't block every unrelated PR.
+// A limit that is there but can't be read (an imported const) is a `::warning title=limit not read::`, never a guess (#8340).
 //
 // Fail fast (#5920): a red run names its first failing file in a `::error title=first failure::` annotation. With LANE
 // set (a split app's job name, "test fm-daw 2/6") and a GH_TOKEN that can read the run's jobs, it checks every 15 s
@@ -157,40 +158,84 @@ export function timings(out: string): Timing[] {
 
 const num = (s: string) => Number(s.replace(/_/g, ""));
 
-/** The index just past the `)` that closes the call whose `(` is at `open`, skipping strings and comments. */
-function closeOf(src: string, open: number): number {
-  let depth = 0;
-  for (let i = open; i < src.length; i++) {
-    const c = src[i]!;
-    if (c === "/" && src[i + 1] === "/") { i = src.indexOf("\n", i); if (i < 0) return src.length; continue; }
-    if (c === "/" && src[i + 1] === "*") { i = src.indexOf("*/", i + 2) + 1; if (i <= 0) return src.length; continue; }
-    if (c === '"' || c === "'" || c === "`") { for (i++; i < src.length && src[i] !== c; i++) if (src[i] === "\\") i++; continue; }
-    if (c === "(") depth++;
-    else if (c === ")" && --depth === 0) return i + 1;
+/** The index just past the string, template, comment or regex that starts at `i`, or `i` when none does. */
+function pastLiteral(src: string, i: number): number {
+  const c = src[i]!;
+  const to = (end: string) => { const at = src.indexOf(end, i + 2); return at < 0 ? src.length : at + end.length; };
+  if (c === "/" && src[i + 1] === "/") return to("\n");
+  if (c === "/" && src[i + 1] === "*") return to("*/");
+  if (c === "/") {
+    if (!/(^|[(,=:[!&|?{};+]|=>|\breturn)\s*$/.test(src.slice(Math.max(0, i - 40), i))) return i; // a division, or JSX's </p>
+    return i + (src.slice(i).match(/^\/(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n[])+\//)?.[0].length ?? 0);
   }
-  return src.length;
+  if (c !== '"' && c !== "'" && c !== "`") return i;
+  for (i++; i < src.length && src[i] !== c; i++) {
+    if (src[i] === "\\") i++;
+    else if (c === "`" && src.startsWith("${", i)) i = argsOf(src, i + 1).end - 1;
+    else if (c !== "`" && src[i] === "\n") break; // an apostrophe in JSX text
+  }
+  return i + 1;
 }
 
-export type Limits = { file: number; tests: { name: RegExp; ms: number }[] };
+/** The arguments of the call whose bracket opens at `open`, and the index just past the bracket that closes it. */
+function argsOf(src: string, open: number): { args: string[]; end: number } {
+  const args: string[] = [];
+  let depth = 0, from = open + 1, i = open;
+  const push = () => { const a = src.slice(from, i).trim(); if (a) args.push(a); from = i + 1; };
+  while (i < src.length) {
+    const past = pastLiteral(src, i);
+    if (past > i) { i = past; continue; }
+    const c = src[i]!;
+    if ("([{".includes(c)) depth++;
+    else if (")]}".includes(c) && --depth === 0) { push(); return { args, end: i + 1 }; }
+    else if (c === "," && depth === 1) push();
+    i++;
+  }
+  return { args, end: src.length };
+}
+
+/** A limit's value: numbers and this file's own consts, added and multiplied. Anything else (an import, a call) is
+ * undefined: not known, and never guessed at. */
+function valueOf(src: string, expr: string, deep = 0): number | undefined {
+  const all = (parts: string[], f: (p: string) => number | undefined, join: (a: number, b: number) => number) =>
+    parts.map(f).reduce((a, b) => (a === undefined || b === undefined ? undefined : join(a, b)));
+  const one = (word: string) => {
+    if (/^\d[\d_]*$/.test(word)) return num(word);
+    if (!/^[A-Za-z_]\w*$/.test(word) || deep > 5) return;
+    const set = [...src.matchAll(new RegExp(`\\bconst\\b[^;\\n]*?\\b${word}\\s*=(?!=)([^,;\\n]+)`, "g"))];
+    return set.length === 1 ? valueOf(src, set[0]![1]!, deep + 1) : undefined;
+  };
+  return all(expr.replace(/\/\/.*$/gm, "").split("+"), (sum) => all(sum.split("*"), (w) => one(w.trim()), (a, b) => a * b), (a, b) => a + b);
+}
+
+/** `undefined`: the file names a limit there that can't be read. */
+export type Limits = { file: number | undefined; tests: { name: RegExp; ms: number | undefined }[] };
 
 /** A test file's time limits: its setDefaultTimeout (else `fallback`), and each test that names its own, as
  * `test("name", fn, 30_000)` or `test("name", { timeout: 30_000 }, fn)`. A template name's `${...}` matches anything. */
 export function limits(src: string, fallback: number): Limits {
-  const d = src.match(/\bsetDefaultTimeout\(\s*([\d_]+)\s*\)/);
+  const d = src.match(/\bsetDefaultTimeout\(/);
   const tests: Limits["tests"] = [];
-  const call = /(\b(?:test|it)(?:\.\w+(?:\([^()]*\))?)*\(\s*)(["'`])((?:\\.|(?!\2)[^\\])*)\2/g;
-  for (const m of src.matchAll(call)) {
-    const open = m.index + m[1]!.lastIndexOf("(");
-    const body = src.slice(open, closeOf(src, open));
-    const ms = body.match(/,\s*([\d_]+)\s*,?\s*\)$/)?.[1]
-      ?? body.slice(m.index + m[0].length - open).match(/^\s*,\s*\{[^{}]*\btimeout:\s*([\d_]+)/)?.[1]
-      ?? body.match(/,\s*\{[^{}]*\btimeout:\s*([\d_]+)[^{}]*\}\s*,?\s*\)$/)?.[1];
-    if (!ms) continue;
+  for (const m of src.matchAll(/(?<![\w.$])(?:test|it)(?=[.(])/g)) {
+    // Past each modifier and its brackets, .skipIf(!chromePath()), to the call that has the name.
+    let open = m.index + m[0].length;
+    for (let mod; (mod = src.slice(open, open + 40).match(/^\s*\.\w+/)); ) {
+      open += mod[0].length;
+      if (src[open] === "(" && !/^\(\s*["'`]/.test(src.slice(open, open + 200))) open = argsOf(src, open).end;
+    }
+    if (src[open] !== "(") continue;
+    const { args } = argsOf(src, open);
+    const title = args[0]?.match(/^(["'`])([^]*)\1$/);
+    if (!title) continue;
+    const options = args.slice(1).find((a) => a.startsWith("{"));
+    const timeout = options && argsOf(options, 0).args.find((a) => /^timeout\b/.test(a));
+    const own = options ? timeout?.replace(/^timeout\s*:\s*/, "") : args[2];
+    if (own === undefined) continue;
     const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const name = m[2] === "`" ? m[3]!.split(/\$\{[^}]*\}/).map(esc).join(".*") : esc(m[3]!);
-    tests.push({ name: new RegExp(`(^| > )${name}$`), ms: num(ms) });
+    const name = title[1] === "`" ? title[2]!.split(/\$\{[^}]*\}/).map(esc).join(".*") : esc(title[2]!);
+    tests.push({ name: new RegExp(`(^| > )${name}$`), ms: valueOf(src, own) });
   }
-  return { file: d ? num(d[1]!) : fallback, tests };
+  return { file: d ? valueOf(src, argsOf(src, d.index! + d[0].length - 1).args[0] ?? "") : fallback, tests };
 }
 
 /** The test file of the first `(fail)` line, as a path under `cwd` (a group's `ci-group: <dir>` line counts), else the
@@ -268,7 +313,8 @@ function watchSiblings(lane: string, budgetMs: number, onFailed: (sibling: strin
   return () => clearTimeout(timer);
 }
 
-export const limitOf = (l: Limits, test: string) => l.tests.find((t) => t.name.test(test))?.ms ?? l.file;
+/** A test's limit: its own, else its file's; undefined when that one can't be read. */
+export const limitOf = (l: Limits, test: string) => (l.tests.find((t) => t.name.test(test)) ?? { ms: l.file }).ms;
 
 /** The command's own --timeout, else bun's default. */
 export const cliTimeout = (cmd: string) => num(cmd.match(/--timeout[= ]([\d_]+)/)?.[1] ?? "5000");
@@ -285,14 +331,22 @@ export function judge(t: Timing, limit: number, changed: boolean): { fail: boole
   return { fail, line: `::${fail ? "error" : "warning"} file=${t.file},title=slow test::${said}${then}` };
 }
 
-/** Every test over half its limit, with paths made repo-relative (`cwd` is where the command ran). */
+/** Every test over half its limit, and once per file a warning when a limit in it can't be read (those tests aren't
+ * judged). Paths are made repo-relative (`cwd` is where the command ran). */
 export function slow(out: string, cmd: string, changed: Set<string>, cwd = process.cwd(), root = join(import.meta.dir, "..")) {
   const byFile = new Map<string, Limits>();
+  const unread = new Set<string>();
   const fallback = cliTimeout(cmd);
   return timings(out).flatMap((t) => {
     const file = relative(root, join(cwd, t.file));
     if (!byFile.has(file)) byFile.set(file, existsSync(join(root, file)) ? limits(readFileSync(join(root, file), "utf8"), fallback) : { file: fallback, tests: [] });
-    const v = judge({ ...t, file }, limitOf(byFile.get(file)!, t.test), changed.has(file));
+    const limit = limitOf(byFile.get(file)!, t.test);
+    if (limit === undefined) {
+      if (unread.has(file)) return [];
+      unread.add(file);
+      return [{ fail: false, line: `::warning file=${file},title=limit not read::${file}: the time limit of "${t.test}" could not be read, so it and any other test under a limit like it are not judged. Write the limit as a number, or a sum of numbers and this file's own consts.` }];
+    }
+    const v = judge({ ...t, file }, limit, changed.has(file));
     return v ? [v] : [];
   });
 }

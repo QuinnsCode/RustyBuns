@@ -38,4 +38,6 @@ export const PAD_ACTIONS: PadAction[] = [
   { id: "leanLeft", label: "Lean left", button: 14 },
   { id: "leanRight", label: "Lean right", button: 15 },
 ];
-export const pad = loadPad(KEY, PAD_ACTIONS);
+/** Start pauses and Back holds up a battle's scoreboard, so no action may take them. */
+export const PAD_BACK = 8, PAD_START = 9;
+export const pad = loadPad(KEY, PAD_ACTIONS, undefined, [PAD_BACK, PAD_START]);

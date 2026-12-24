@@ -117,7 +117,7 @@ export function menuLineOf(w: MenuWord, j: Journey | null, burning = false): str
 }
 
 /** A compendium chapter the Book writes its own line over (#4166): the line-up, the bestiary, the regions, the factions. */
-export type Chapter = "lineup" | "bestiary" | "regions" | "factions";
+export type Chapter = "journal" | "binding" | "settings" | "guides" | "lineup" | "bestiary" | "regions" | "factions";
 
 /** The book's line at the head of a compendium chapter, about your record there instead of the shared demand: who you
  * lead with and who is hurt, the last beast you bound and where, the last page you wrote it, or the fights you keep
@@ -125,6 +125,7 @@ export type Chapter = "lineup" | "bestiary" | "regions" | "factions";
 export function pageLineOf(ch: Chapter, j: Journey | null, roster: readonly Creature[] = ROSTER): { ask: string; signed: boolean } {
   if (!j) return { ask: demandOf(null, roster), signed: true };
   const name = (id: string) => roster.find((c) => c.id === id)?.name ?? "that one";
+  if (ch === "guides") return { ask: "Things I should not have to tell you. I have told you anyway.", signed: false };
   if (ch === "lineup") {
     const lead = j.party[0]!, down = j.party.find((m) => hpOf(m) <= 0), hurt = j.party.find((m) => hpOf(m) > 0 && hpOf(m) < 1);
     if (hpOf(lead) <= 0) return { ask: `The ${name(lead.id)} leads, flat on its back. Move it down or wake it.`, signed: true };
@@ -132,6 +133,9 @@ export function pageLineOf(ch: Chapter, j: Journey | null, roster: readonly Crea
     if (hurt) return { ask: `The ${name(lead.id)} leads. The ${name(hurt.id)} is dripping on my page.`, signed: false };
     return { ask: `The ${name(lead.id)} leads. Nobody is dripping. Go and earn the ink.`, signed: true };
   }
+  if (ch === "journal") return { ask: demandOf(j, roster), signed: true };
+  if (ch === "binding") return { ask: "Draw its sign and it is mine. Near enough will do. I am not proud.", signed: true };
+  if (ch === "settings") return { ask: "These are my works. Turn what you like. Do not oil me.", signed: true };
   if (ch === "bestiary") {
     const last = [...j.party, ...j.journal].filter((m) => m.caught && m.caught.where !== BOOK_PAGE).sort((a, b) => a.caught!.at - b.caught!.at).at(-1);
     if (!last) return { ask: "Three from my own five. You have not bound one yourself. Yet.", signed: true };

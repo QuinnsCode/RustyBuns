@@ -14,7 +14,10 @@ import { EVENT_ICONS, eventLine, eventNow, eventSoon, forecasting, galeAt, shelt
 import { LAST, PHASES, attacking as attackingOrder, banner, forecast, phaseOf, standing, summary, won, type Battle, type PhaseNo, type Standing } from "./war/phases.ts";
 import { applyTheme, installUi, toast as say } from "@rustybuns/ui";
 import { BATTLE_KEYS, WAR_TABLE, mountControlsPanel } from "./ui/controls-panel.ts";
-import { KIND_ICONS, drawMap, drawPlanet, galeOn, mapLegend } from "./ui/map.ts";
+import { KIND_ICONS, drawMap, drawPlanet, galeOn, lettering, mapLegend } from "./ui/map.ts";
+import { cardBeat, phaseBeat, resultBeat } from "./ui/beat.ts";
+import { keyOf as controlOf, mountPadNav, overlay, settle, worldOf } from "./ui/pad-nav.ts";
+import { paused, shakeResult } from "./pad.ts";
 import { STATE_ICONS, STATE_NAMES, placeStates, systemState, type PlaceState } from "./war/states.ts";
 import { heroPlace, sheet } from "./war/sheet.ts";
 import { POINTS, WARS, holdsGoal, isFrost, objective } from "./war/objectives.ts";
@@ -41,7 +44,7 @@ import { isRecord } from "@rustybuns/util/guard";
 
 installUi();
 applyTheme(WAR_TABLE, document.documentElement);
-mountControlsPanel();
+const controls = mountControlsPanel();
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 // v2 gained the cannon sectors, v3 renamed the factions, v4 had a galaxy per campaign, v5 had
 // canyon and jungle sectors and a vehicle pool per battle, v6 was a table with seats and a hero a
@@ -78,7 +81,9 @@ let selected: string | null = null;
 // The moves this seat handed in online, to check its retreats against (the server keeps them hidden).
 let sent = read<{ id: string; turn: number; orders: Orders }>(SENT);
 let busy = false; // a call to the server, or a battle, is under way
-let overviewOpen = true;
+// A wide window is laid out like a handheld console's screen: 24 px letters inside a safe edge (big.css, #8322).
+const bigScreen = matchMedia("(min-width: 1100px) and (min-height: 600px)");
+let overviewOpen = !bigScreen.matches;
 // While the fleets are being chosen: how many ships and armies this seat has to place.
 let loadout: Loadout | null = null;
 // The phase of the turn this screen is in while orders are given, and what the turn started with.
@@ -181,11 +186,51 @@ function order(o: Order) {
   if (err) return flash(err);
   mine.orders.push(o);
   save(); render();
+  if (o.kind === "card") cardBeat(CARD_ICONS[o.card], CARD_NAMES[o.card]);
 }
 /** A message at the foot of the screen, from the kit. */
 function flash(msg: string) { say(msg); }
 
+// The map's three sheets (map.ts), each redrawn only when it changed: the sky's blur is the dearest thing on the page.
+let drawn: string[] = [];
+function paintMap(v: Campaign, orders: Order[]) {
+  const host = $("map"), big = bigScreen.matches ? lettering(c.galaxy, host.clientWidth, host.clientHeight) : undefined;
+  let sky = host.querySelector<HTMLElement>(".sky");
+  if (!sky) { host.innerHTML = `<div class="sky" role="group" aria-label="The galaxy map"><div></div><div></div><div></div></div>`; sky = host.querySelector<HTMLElement>(".sky")!; drawn = []; }
+  sky.style.aspectRatio = `${galaxyOf(c).width} / 100`;
+  drawMap(v, orders, selected, mine.hero, { me, attacks: c.attacks ?? [], retreats: mine.retreats ?? [] }, big).forEach((html, i) => {
+    if (drawn[i] !== html) sky.children[i]!.innerHTML = drawn[i] = html;
+  });
+  zoomTo(sky, big?.zoom ?? 1, selected);
+}
+/** A galaxy too big to read whole is drawn larger than its box, and slides to keep the world in hand in view. */
+function zoomTo(sky: HTMLElement, zoom: number, id: string | null) {
+  sky.dataset.zoom = String(zoom);
+  sky.style.width = sky.style.height = zoom > 1 ? `${zoom * 100}%` : "";
+  if (zoom <= 1 || !id) { sky.style.transform = ""; return; }
+  const host = $("map"), w = host.clientWidth, h = host.clientHeight, g = galaxyOf(c), d = g.system(id);
+  const px = Math.min((w * zoom) / g.width, (h * zoom) / 100), left = (w * zoom - g.width * px) / 2, top = (h * zoom - 100 * px) / 2;
+  const slide = (box: number, all: number, at: number) => Math.round(Math.min(0, Math.max(box - all, box / 2 - at)));
+  sky.style.transform = `translate(${slide(w, w * zoom, left + d.x * px)}px, ${slide(h, h * zoom, top + d.y * px)}px)`;
+}
+bigScreen.addEventListener("change", () => { overviewOpen = !bigScreen.matches; render(); });
+addEventListener("resize", () => { if (bigScreen.matches) render(); });
+
+// The phase on screen, to give a new one its beat. True when it is new.
+let beatAt = "";
+function beatPhase() {
+  const now = c.setup || c.winner || !myTurn() ? "" : `${c.turn}:${c.attacks ? "answer" : c.deploying ? "after" : phase}`;
+  if (now && beatAt && now !== beatAt && $("modal").hidden) {
+    const [ic, name] = c.attacks ? ["shield", "Answer"] : c.deploying ? ["map-pin", "Move up"] : [PHASES[phase - 1]!.icon, PHASES[phase - 1]!.name];
+    phaseBeat(ic!, name!);
+  }
+  const fresh = !!now && now !== beatAt;
+  if (now) beatAt = now;
+  return fresh;
+}
+
 function render() {
+  const inHand = document.activeElement && !overlay() ? controlOf(document.activeElement) : null;
   const moving = deploying(), foe = enemy(me), g = online(), answering = !!c.attacks || !!c.deploying, ph = nowPhase();
   turnStart ??= c.setup ? null : { turn: c.turn, me, at: standing(c, me), fights: [] };
   // Before the war, the map shows this seat's fleet where it has put it.
@@ -193,7 +238,7 @@ function render() {
   // The map as this seat sees it, with the weather it has read and the forecasts it has made this turn.
   const looked = game.kind === "local" ? fogged({ ...c, sights: draft.sights ?? null }, me) : { ...c, sights: draft.sights ?? null };
   const v = c.setup && mine.deployment ? deploy(seen(), me, mine.deployment) : looked;
-  $("map").innerHTML = drawMap(v, moving ? mine.deploys ?? [] : mine.orders, selected, mine.hero, { me, attacks: c.attacks ?? [], retreats: mine.retreats ?? [] });
+  paintMap(v, moving ? mine.deploys ?? [] : mine.orders);
   $("legend").innerHTML = c.setup ? "" : mapLegend();
   const places = placeStates(v, me, moving ? [] : mine.orders, c.attacks ?? []);
   const gx = galaxyOf(c), war = WARS[c.galaxy], pts = c.points ?? { marines: 0, wooka: 0 };
@@ -265,7 +310,7 @@ function render() {
       <div class="orbit-row"><span title="Orbit held by ${s.orbit ? FACTION_NAMES[s.orbit] : "nobody"}">${icon("orbit", 15)}<i class="dot ${s.orbit ?? ""}"></i></span>${chip(places[selected]!.orbit)}
         <span class="vsn" title="Warships here: yours, then theirs">${unit("ship", s.fleets[me], me)}${unit("ship", theirs(s.fleets[foe], s.orbit === foe), foe)}</span>
         ${musterCount(s, theirs)}</div>
-      ${s.sectors.length > 3 ? drawPlanet(v, selected, me, places[selected]!) : ""}
+      ${s.sectors.length > 3 ? drawPlanet(v, selected, me, places[selected]!, bigScreen.matches) : ""}
       ${s.sectors.some((x) => x.armies[me]) && !supplied(c, me).has(selected) ? tip("Cut off: your troops here lose one a turn. Clear the enemy orbit on the way back to a capital.", true) : ""}
       ${orbitCards ? `<div class="act">${orbitCards}</div>` : ""}
       <ul class="sectors">${s.sectors.map((x, i) => {
@@ -316,6 +361,9 @@ function render() {
   end.innerHTML = `${sh.next.icon === "chevrons-right" ? "" : icon(sh.next.icon, 18)}${esc(sh.next.label)}${sh.next.small ? ` <small>${esc(sh.next.small)}</small>` : ""}${sh.next.icon === "chevrons-right" ? icon("chevrons-right", 18) : ""}`;
   if (c.winner && !hotseat()) { void achieve("war-played"); if (c.winner === me) void achieve("war-won"); }
   if (c.winner) showModal(`<h2>${hotseat() ? `${FACTION_NAMES[c.winner]} win` : c.winner === me ? "Victory" : "Defeat"}</h2><p>${FACTION_NAMES[c.winner]} wins the war on turn ${c.turn - 1}, ${pts[c.winner]} points to ${pts[enemy(c.winner)]}.</p><button type="button" id="new-war" class="primary">New campaign</button>`);
+  $("help-line").textContent = sh.sub;
+  const fresh = beatPhase();
+  if (!overlay()) settle(fresh ? null : inHand); // a new phase starts at its first pick
 }
 
 // --- The call sheet: a phase's orders as a few big picks ---
@@ -650,6 +698,8 @@ document.addEventListener("click", (e) => {
   const t = ((e.target as HTMLElement).closest?.("button") ?? e.target) as HTMLElement;
   const sys = t.closest<SVGGElement>("[data-system]");
   if (sys) return pickOnMap(sys.dataset.system!);
+  const ground = t.closest<SVGGElement>("[data-ground]");
+  if (ground) return pickGround(ground.dataset.ground!);
   if (t.dataset.select) { selected = t.dataset.select; render(); return; }
   if (t.dataset.callFrom) { pick = { ...pick, from: t.dataset.callFrom, to: null, n: null, choose: false }; selected = t.dataset.callFrom.split(":")[0]!; render(); return; }
   if (t.dataset.callTo) { pick = { ...pick, to: t.dataset.callTo, n: null }; render(); return; }
@@ -718,6 +768,7 @@ document.addEventListener("click", (e) => {
   if (t.id === "end-turn") return endTurn();
   if (t.id === "overview-toggle") { overviewOpen = !overviewOpen; render(); return; }
   if (t.id === "new-war" || t.id === "restart") return chooseGame();
+  if (t.id === "play-now") return void playNow();
   if (t.dataset.start === "friends") return void withFriends();
   if (t.dataset.war) return void openMine(t.dataset.war);
   if (t.dataset.start) return startGame(t.dataset.start as "ai" | "hotseat" | "online");
@@ -729,7 +780,18 @@ document.addEventListener("click", (e) => {
 document.addEventListener("keydown", (e) => {
   const sys = (e.target as HTMLElement).closest?.<SVGGElement>("[data-system]");
   if (sys && (e.key === "Enter" || e.key === " ")) pickOnMap(sys.dataset.system!);
+  const ground = (e.target as HTMLElement).closest?.<SVGGElement>("[data-ground]");
+  if (ground && (e.key === "Enter" || e.key === " ")) pickGround(ground.dataset.ground!);
 });
+// A sector picked on the planet board: the same as its tile in the call sheet, or else where the next play starts.
+function pickGround(k: string) {
+  const tile = document.querySelector<HTMLElement>(`#detail [data-call-to="${k}"], #detail [data-call-from="${k}"], #detail [data-withdraw$="|${k}"]`);
+  if (tile) return tile.click();
+  const ph = nowPhase(), calling = !c.setup && !c.winner && myTurn() && !c.attacks && (c.deploying || ph === 2 || ph === 4);
+  if (calling) { pick = { ...pick, from: k, to: null, n: null, choose: true }; render(); if (pick.from) return; }
+  const { system, sector } = whereOf(k);
+  flash(`${SECTOR_NAMES[c.systems[system]!.sectors[sector]!.kind]}: no play starts there now`);
+}
 // A world clicked on the map: the "to" of the play being called when it's somewhere that play can
 // go, else the world to look at (and to call the next play from).
 function pickOnMap(id: string) {
@@ -790,13 +852,14 @@ function chooseGame(first = false) {
     <div class="choices">${Object.values(GALAXIES).map((g, i) =>
       `<label title="${esc(g.blurb)}"><input type="radio" name="galaxy" value="${g.id}"${i ? "" : " checked"} /> ${g.name} <small title="${g.systems.length} systems">${icon("orbit", 12)}${g.systems.length}</small></label>`).join("")}</div>
     <div class="choices starts">
-      <button type="button" data-start="ai" class="primary" title="${esc(COPY.vsAiHint)}">${icon("bot", 15)} ${esc(COPY.vsAi)}</button>
+      ${first ? `<button type="button" id="play-now" class="primary" data-first title="${esc(COPY.playHint)}">${icon("play", 15)} ${esc(COPY.play)}</button>` : ""}
+      <button type="button" data-start="ai" class="${first ? "" : "primary"}" title="${esc(COPY.vsAiHint)}">${icon("bot", 15)} ${esc(COPY.vsAi)}</button>
       <button type="button" data-start="hotseat" title="${esc(COPY.hotseatHint)}">${icon("users", 15)} ${esc(COPY.hotseat)}</button>
       <button type="button" data-start="online" title="${esc(COPY.onlineHint)}">${icon("link", 15)} ${esc(COPY.online)}</button>
       ${canSignIn() ? `<button type="button" data-start="friends" title="${esc(login() ? COPY.friendsHint : COPY.friendsSignIn)}">${icon("user-plus", 15)} ${esc(COPY.friends)}</button>` : ""}
     </div>
     <div id="my-wars" hidden></div>
-    ${first ? "" : `<button type="button" id="close" class="link">Keep playing</button>`}`);
+    ${first ? "" : `<button type="button" id="close" class="link" data-first>Keep playing</button>`}`);
   void showWars();
   dockCoach();
   // Who you are, on the title as in the panel: your eqosys name with Sign out, or Sign in.
@@ -888,6 +951,15 @@ async function startGame(kind: "ai" | "hotseat" | "online",
   }
 }
 
+/** Title to your first move in two presses: the war picked on the title, against the AI, with the balanced fleet already placed. */
+async function playNow() {
+  const seed = new URLSearchParams(location.search).get("seed"); // the same war each time, for a test or a bug report
+  await startGame("ai", undefined, undefined, seed ? Number(seed) || undefined : undefined);
+  chooseFleet("line");
+  did.fleet = did.place = true;
+  await endTurn();
+}
+
 function useGame(g: Game, draft?: { turn: number; orders: Orders }) {
   game = g;
   void achieve("played"); void achieve("alpha");
@@ -910,9 +982,13 @@ function useGame(g: Game, draft?: { turn: number; orders: Orders }) {
 // What the turn that just ended changed, in a few lines.
 function showSummary(from: NonNullable<typeof turnStart>) {
   const lines = summary(from.at, standing(c, me), from.fights.map((b) => ({ label: `the ${b.space ? "space" : "ground"} battle at ${placeName(b.to)}`, win: b.win, won: won(c, me, b) })));
-  showModal(`<h2>Turn ${from.turn} done</h2><ul class="recap">${lines.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>
+  const fought = from.fights.map((b) => won(c, me, b)), wins = fought.filter(Boolean).length;
+  showModal(`<h2>Turn ${from.turn} done</h2>${fought.length ? `<p class="outcome ${wins * 2 >= fought.length ? "won" : "lost"}">${icon("trophy", 28)}<b data-count="${wins}">${wins}</b> won ${icon("x", 28)}<b data-count="${fought.length - wins}">${fought.length - wins}</b> lost</p>` : ""}<ul class="recap">${lines.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>
     <button type="button" id="close" class="primary">Turn ${c.turn}</button>`);
+  if (fought.length) settled(wins * 2 >= fought.length);
 }
+/** A fight's result is on screen: its beat, and a shake of the pad. */
+function settled(good: boolean, on = $("modal-body")) { resultBeat(on); shakeResult(good); }
 
 function showInvite() {
   const g = online();
@@ -1267,21 +1343,24 @@ async function finishSpace(result: SpaceBattleResult) {
   if (!(await sendResult(result, () => void finishSpace(result)))) return;
   // What the orbit meant on the map: the toll below, the blockade, the landings and what they took.
   const after = c.log.filter((l) => l.includes(spec.system) && !l.startsWith("Hero space battle"));
-  showModal(`<h2>${won ? "Orbit taken" : "Orbit lost"}</h2>
+  showModal(`<h2 class="outcome ${won ? "won" : "lost"}">${won ? "Orbit taken" : "Orbit lost"}</h2>
     <p>${won ? `The orbit over ${spec.system} is ours.` : "The fleet went down fighting."}
-      Ships left: ${result.fleets[spec.hero]} to ${result.fleets[other(spec.hero)]}.${result.heroDown ? " Your hero was shot down." : ""}</p>
+      Ships left: <b data-count="${result.fleets[spec.hero]}">${result.fleets[spec.hero]}</b> to <b data-count="${result.fleets[other(spec.hero)]}">${result.fleets[other(spec.hero)]}</b>.${result.heroDown ? " Your hero was shot down." : ""}</p>
     ${after.length ? `<ul class="cascade">${after.map((l) => `<li>${icon(won ? "orbit" : "triangle-alert", 14)}<span>${esc(l)}</span></li>`).join("")}</ul>` : ""}
     ${backButton(spec.factions[spec.hero])}`);
+  settled(won);
 }
 
 async function finish(result: BattleResult) {
   if (c.pending?.kind !== "ground") return;
   const spec = c.pending.spec, won = result.winner === spec.hero;
   if (!(await sendResult(result, () => void finish(result)))) return;
-  showModal(`<h2>${won ? "Sector taken" : "Sector lost"}</h2>
+  const left = [result.tickets[spec.hero], result.tickets[other(spec.hero)]].map((n) => `<b data-count="${Math.round(n)}">${Math.round(n)}</b>`);
+  showModal(`<h2 class="outcome ${won ? "won" : "lost"}">${won ? "Sector taken" : "Sector lost"}</h2>
     <p>${won ? (spec.hero === "attacker" ? `${spec.system}'s ${SECTOR_NAMES[spec.sector].toLowerCase()} is yours.` : "You held the line.") : "The battle went against you."}
-      Tickets left: ${result.tickets[spec.hero]} to ${result.tickets[spec.hero === "attacker" ? "defender" : "attacker"]}.${result.heroDown ? " Your hero was carried off the field." : ""}</p>
+      Tickets left: ${left.join(" to ")}.${result.heroDown ? " Your hero was carried off the field." : ""}</p>
     ${backButton(spec.factions[spec.hero])}`);
+  settled(won);
 }
 
 // Quick play, outside the campaign, on Doren, the forest moon: the Thunder Marines came to hunt and found
@@ -1308,6 +1387,8 @@ function skirmish(wookaSide: boolean, mode: MatchMode = "conquest", jump?: Jump)
       cast(f, m) { votes[f] = m; screen.update(votes, tally(spec.id, votes)); },
       done(picked) { if (picked) skirmish(asWooka, picked, jump && { ...jump, mode: picked, near: 0, seed: Math.floor(Math.random() * 2 ** 31) }); },
     });
+    $("vote").querySelector("h2")?.classList.add("outcome", won ? "won" : "lost");
+    settled(won, $("vote"));
   }, true);
 }
 // The panel's fixed buttons and headings get their icons once.
@@ -1342,6 +1423,8 @@ const orbitOver = (spec: SpaceBattleSpec) => (r: SpaceBattleResult) => {
   showModal(`<h2>${won ? (wooka ? "Orbit taken" : "Orbit held") : wooka ? "Driven off" : "Orbit lost"}</h2>
     <p>${won === wooka ? "There are Wooka in the cruisers now. They are pressing every button." : "The log gliders are drifting back to Doren. Some of them are still on fire."}</p>
     <button type="button" id="close" class="primary">Back to the map</button>`);
+  $("modal-body").querySelector("h2")?.classList.add("outcome", won ? "won" : "lost");
+  settled(won);
 };
 // Straight into the flown space battle from the address (`?orbit=1`, jump.ts), or watched with `watch=1`.
 async function flyOrbit(o: NonNullable<ReturnType<typeof parseOrbit>>) {
@@ -1358,8 +1441,107 @@ async function flyOrbit(o: NonNullable<ReturnType<typeof parseOrbit>>) {
 const coachCard = () => document.querySelector<HTMLElement>("aside.eq-coach");
 function dockCoach() { const card = coachCard(), crest = $("modal-body").querySelector("header.crest"); if (card && crest) crest.after(card); }
 function parkCoach() { const card = coachCard(); if (card && card.parentElement !== document.body) document.body.append(card); }
-function showModal(html: string) { parkCoach(); $("modal-body").innerHTML = html; $("modal-body").className = "ui-panel ui-dialog"; $("modal").hidden = false; }
+function showModal(html: string) { parkCoach(); $("modal-body").innerHTML = html; $("modal-body").className = "ui-panel ui-dialog"; $("modal").hidden = false; settle(null); }
 function hideModal() { parkCoach(); $("modal").hidden = true; }
+
+// --- The pause menu: Start on a pad, Esc on a keyboard, the Menu button on a big screen ---
+
+const QUIT = "two-fronts:title";
+const inBattle = () => document.body.classList.contains("in-battle");
+let before: Element | null = null; // what had focus when the menu opened
+function pause(on = !!$("pause").hidden) {
+  if (on && $("modal").classList.contains("fresh")) return; // the title is a menu already
+  paused.on = on;
+  if (on) {
+    before = document.activeElement;
+    if (document.pointerLockElement) document.exitPointerLock();
+    pauseMenu();
+  }
+  $("pause").hidden = !on;
+  if (on) settle(null);
+  else if (before instanceof HTMLElement || before instanceof SVGElement) before.focus({ preventScroll: true });
+}
+function pauseMenu() {
+  $("pause").innerHTML = `<div class="ui-panel ui-dialog pause-menu" role="dialog" aria-modal="true" aria-label="Paused"><h2>Paused</h2>
+    <button type="button" data-menu="resume" class="primary">${icon("play", 24)} Resume</button>
+    ${inBattle() && paused.handOver ? `<button type="button" data-menu="ai">${icon("bot", 24)} Let the AI finish it</button>` : ""}
+    <button type="button" data-menu="how">${icon("circle-help", 24)} How to play</button>
+    <button type="button" data-menu="settings">${icon("settings", 24)} Settings</button>
+    <button type="button" data-menu="quit">${icon("log-out", 24)} Quit to title</button></div>`;
+}
+const PAD_KEYS: [string, string][] = [["A", "Pick"], ["B", "Back"], ["Y", "Next phase"], ["LB RB", "Step through the phases"], ["LT RT", "Step through the card decks"], ["Start", "This menu"]];
+function pauseHow() {
+  $("pause").firstElementChild!.innerHTML = `<h2>How to play</h2>${WAR_STEPS}
+    <dl class="keys">${[...PAD_KEYS, ...BATTLE_KEYS].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>
+    <div class="legend">${mapLegend()}</div>
+    <button type="button" data-menu="back" class="primary">Back</button>`;
+  $("pause").firstElementChild!.scrollTop = 0;
+}
+$("pause").addEventListener("click", (e) => {
+  const what = (e.target as HTMLElement).closest<HTMLElement>("[data-menu]")?.dataset.menu;
+  if (e.target === $("pause") || what === "resume") return pause(false);
+  if (what === "ai") { paused.handOver?.(); return pause(false); }
+  if (what === "how") { pauseHow(); return settle(null); }
+  if (what === "back") { pauseMenu(); return settle(null); }
+  if (what === "settings") return controls.open();
+  if (what !== "quit") return;
+  // A battle is let go of by loading the page again: a campaign's fight is saved and waits, a quick one is over.
+  if (inBattle()) { try { sessionStorage.setItem(QUIT, "1"); } catch { /* private window: back to the map */ } location.assign(location.pathname); return; }
+  pause(false);
+  chooseGame();
+});
+window.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || e.defaultPrevented || document.querySelector(".about:popover-open, .rb-pal:not([hidden]), dialog[open]")) return;
+  if (controls.isOpen()) return controls.close();
+  if (document.pointerLockElement) return;
+  pause();
+});
+$("menu").innerHTML = `${icon("pause", 24)}<span>Menu</span>`;
+$("menu").onclick = () => pause(true);
+
+const stepPhase = (by: -1 | 1) => {
+  const to = phase + by, b = document.querySelector<HTMLButtonElement>(`#phasebar [data-phase="${to}"]:not(:disabled)`);
+  if (b) { b.click(); settle(null); }
+};
+/** The next deck's first card that can be bought, opening the Cards and going back to Muster for them. */
+let deckAt = -1;
+const stepDeck = (by: -1 | 1) => {
+  if (c.setup || c.attacks || c.deploying || !myTurn()) return;
+  if (phase !== 1 || !cardsOpen) { phase = 1; cardsOpen = true; render(); }
+  const rows = [...document.querySelectorAll<HTMLElement>(".market-row")];
+  if (!rows.length) return;
+  for (let i = 0; i < rows.length; i++) {
+    deckAt = (deckAt + by + rows.length * 2) % rows.length;
+    const card = rows[deckAt]!.querySelector<HTMLElement>("button:not(:disabled)");
+    if (card) return pad.land(card);
+  }
+  flash("No card you can buy now");
+};
+const pad = mountPadNav({
+  table: () => !inBattle(),
+  pause: () => { if (controls.isOpen()) return controls.close(); pause(); },
+  back() {
+    const top = overlay();
+    if (top?.id === "pause") return top.querySelector("[data-menu=back]") ? (pauseMenu(), settle(null)) : pause(false);
+    if (controls.isOpen()) return controls.close();
+    if (top?.matches(":popover-open")) return top.hidePopover();
+    if (top) return document.querySelector<HTMLElement>("#modal-body #close")?.click();
+    if (document.activeElement?.closest(".map")) return settle(null);
+    const step = [...document.querySelectorAll<HTMLElement>("#detail [data-call-back]")].at(-1);
+    if (step) { step.click(); return settle(null); }
+    pad.land(worldOf(selected));
+  },
+  next: () => { if (!$("end-turn").hasAttribute("disabled")) { $("end-turn").click(); if (!overlay()) settle(null); } },
+  phase: stepPhase, deck: stepDeck,
+});
+// One line at the foot of a big screen says what the control in hand does: a pad has no hover to read a tooltip by.
+const tell = (e: Event) => { const t = (e.target as Element).closest?.("[title], .system"); if (t) $("help-line").textContent = t.getAttribute("title") ?? t.getAttribute("aria-label"); };
+document.addEventListener("focusin", tell);
+document.addEventListener("focusin", (e) => {
+  const id = (e.target as Element).closest?.<SVGElement>(".system")?.dataset.system, sky = $("map").querySelector<HTMLElement>(".sky");
+  if (id && sky && +sky.dataset.zoom! > 1) zoomTo(sky, +sky.dataset.zoom!, id);
+});
+document.addEventListener("pointerover", tell);
 
 // Back from the battle's result: the next seat, or the waiting room.
 document.addEventListener("click", (e) => {
@@ -1448,6 +1630,9 @@ async function boot() {
   const jump = parseJump(location.search);
   if (jump) return void skirmish(jump.side === "attacker", jump.mode, jump);
   if (firstVisit && !fromHash) { coach.start(); return chooseGame(true); }
+  let quit = false;
+  try { quit = sessionStorage.getItem(QUIT) !== null; sessionStorage.removeItem(QUIT); } catch { /* private window */ }
+  if (quit) return chooseGame();
   if (hotseat() && !c.winner) return passTo(seatUp());
   afterTurn();
 }

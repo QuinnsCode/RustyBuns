@@ -29,12 +29,12 @@ test.skipIf(!chromePath() || !wranglerPath())("the owner calls a legend up from 
     const t = await openTab(chrome.cdp, { w: 1280, h: 720 }, false, true);
     await load(chrome.cdp, t, vite.url, 500);
     const token = await sign({ EQOSYS_SIGNING_KEY: key }, iss, { user: { id, email: `${id}@example.com`, name: id }, app: APP, source: "eqosys", access: [] }, Date.now());
-    await t.eval(`localStorage.setItem("mm.eqosys", ${JSON.stringify(iss)}); localStorage.setItem("mm.login", ${JSON.stringify(JSON.stringify({ name: id, email: `${id}@example.com`, token }))})`);
+    await t.eval(`localStorage.setItem("mythic-masters.controls.guides", "off"); localStorage.setItem("mm.eqosys", ${JSON.stringify(iss)}); localStorage.setItem("mm.login", ${JSON.stringify(JSON.stringify({ name: id, email: `${id}@example.com`, token }))})`);
     await load(chrome.cdp, t, new URL(`?world=1&a=hodag&event=1${process.env.CI ? "&draw=0&quality=low" : ""}`, vite.url).href, 3000);
     await t.eval(`mythicMasters.world.peace(true)`);
     return t;
   };
-  const legend = "mythicMasters.legend.state()", toast = `document.querySelector("#worldHud .toast").textContent`;
+  const legend = "mythicMasters.legend.state()", toast = `mythicMasters.book.state().told.join(" ")`;
   const [ada, bo] = [await player("ada"), await player("bo")];
 
   // Ada's menu has the sheet, because the edge said so. Bo's has not.
@@ -57,8 +57,12 @@ test.skipIf(!chromePath() || !wranglerPath())("the owner calls a legend up from 
   // Called off, then called again: Bo hears both, and is there when it rises (her clock moved on, not waited out).
   await ada.eval(`document.querySelector(".legend-call [data-clear]").click()`);
   await waitFor(ada, "it is cleared", `${legend}.next === null`, 10_000, legend);
+  // One of the Book's guide cards is up as the news comes (it stays 11 s, longer on a slow page): the line doesn't wait for it to go.
+  const card = `mythicMasters.guides().up === "travel.walk"`;
+  await bo.eval(`(mythicMasters.guides(true), 0)`);
+  await waitFor(bo, "a guide card", card, 10_000, "mythicMasters.guides()");
   await bo.eval(`mythicMasters.legend.poll()`);
-  await waitFor(bo, "Bo told it is off", `${toast}.includes("False alarm")`, 10_000, toast);
+  await waitFor(bo, "Bo told it is off, the card still up", `${card} && ${toast}.includes("False alarm")`, 10_000, `[mythicMasters.guides(), ${toast}]`);
   await ada.eval(call);
   await waitFor(ada, "called again", `!!${legend}.next`, 10_000, legend);
   await bo.eval(`(async () => { await mythicMasters.legend.poll(); const d = Date.now; Date.now = () => d() + 80_000; })()`);

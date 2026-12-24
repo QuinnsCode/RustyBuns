@@ -3,7 +3,9 @@
 // They stand along the trail so that from anywhere on it one is near, one is in the middle distance and one is far:
 // each kind of place has its own beat along the path (BEATS), and a seeded search round each beat finds ground that is
 // dry, level enough and clear of the path, the stones, doors, fires, lodges and everything else that was there first.
+// The Valley of Mexico's (region 9) are named places' own, at their real size, so each stands once, by its stone (SPOTS).
 // No three.js: props-view.ts draws them, view.ts asks `rooted` where nothing may grow and `against` where you can't walk.
+import { CANAL_WATER } from "./canal.ts";
 import WORDS from "../../content/props.json";
 import { clamp, clamp01 } from "@rustybuns/util";
 import { cityAt } from "./cities.ts";
@@ -28,6 +30,12 @@ export interface PropKind {
   tall: number;
   /** Half the box you can't walk through, when it has one: a thing on legs has none. */
   solid?: readonly [number, number];
+  /** Its solid part is round, `solid[0]` metres out, not a box. */
+  round?: boolean;
+  /** It holds water: it stands level, over the highest ground under it. */
+  level?: boolean;
+  /** It is set back into a hillside: it stands on the ground at its front foot, the hill over its back. */
+  dug?: boolean;
   mind?: Mind;
   /** How many of a living kind keep together at one spot. */
   flock?: number;
@@ -36,7 +44,7 @@ const big = (n: number, id: string, name: string, foot: [number, number], tall: 
 const walk = (n: number, id: string, name: string, foot: [number, number], tall: number, solid: [number, number]): PropKind => ({ n, id, name, class: "walk", foot, tall, solid });
 const alive = (n: number, id: string, name: string, mind: Mind, tall: number, flock = 1): PropKind => ({ n, id, name, class: "alive", foot: [0.8, 0.8], tall, mind, flock });
 
-/** The forty-eight, six to a region, in prop-models/index.ts's order. */
+/** Six to a region for the first eight, then the Valley's five, in prop-models/index.ts's order. */
 export const KINDS: readonly PropKind[] = [
   big(1, "fire-tower", "Fire tower", [5.6, 5.6], 27.4), big(1, "iron-furnace", "Bog-iron furnace", [7.5, 7.5], 14.4, [3.9, 3.9]),
   walk(1, "charcoal-kiln", "Charcoal pit", [3.9, 3.7], 6, [2.8, 2.8]), walk(1, "cranberry-cart", "Cranberry cart", [3, 2], 2.1, [1.5, 0.9]),
@@ -62,6 +70,9 @@ export const KINDS: readonly PropKind[] = [
   big(8, "grist-mill", "Grist mill", [10, 7], 11.2, [4.5, 3.6]), big(8, "derrick", "Oil derrick", [9, 5.5], 26.2),
   walk(8, "storm-cellar", "Storm cellar", [3.1, 3.4], 2.5, [2.1, 1.6]), walk(8, "hay-wagon", "Hay wagon", [3.7, 1.9], 4.3, [2.4, 1]),
   alive(8, "armadillo", "Armadillo", "jump", 0.5), alive(8, "quail", "Covey of bobwhite", "fly", 0.5),
+  { ...big(9, "cuicuilco", "Round pyramid of Cuicuilco", [64, 64], 21.5, [57, 57]), round: true, dug: true }, walk(9, "toltec-warrior", "Stone warrior of Tula", [1.4, 1.3], 4.6, [0.95, 0.8]),
+  { ...walk(9, "trajinera", "Trajinera", [11.2, 6.2], 3.9, [10, 5.1]), level: true }, walk(9, "monarch-fir", "Fir of monarchs", [3.4, 3.4], 11.5, [0.4, 0.4]),
+  alive(9, "axolotl", "Axolotl", "stare", 0.1),
 ];
 const lines: Record<string, string | undefined> = WORDS;
 /** What the Book says when you first walk up to one (content/props.json); undefined for the others. */
@@ -81,6 +92,8 @@ export interface Prop {
   seen: readonly { x: number; z: number }[];
   /** How far from the trail it was set: which of near, middle and far it is. */
   range: Range;
+  /** The canal it lives in, when it has one: it floats `up` metres over where that stands. */
+  home?: { p: Prop; up: number };
 }
 export type Range = "near" | "middle" | "far";
 interface Beat { name: string; class: PropClass; range: Range; every: number; start: number; off: readonly [number, number] }
@@ -101,12 +114,12 @@ const AHEAD = { near: 60, middle: 95, far: 60 }; // metres short of one that its
 const reach = (k: PropKind) => Math.max(k.foot[0], k.foot[1]);
 
 /** Whether the ground takes `k` at (x, z): this region's, dry, level enough across its foot, and nobody else's. */
-function fits(t: Trail, k: PropKind, x: number, z: number, taken: readonly { x: number; z: number; r: number }[]): boolean {
-  const r = reach(k), rough = k.class === "big" ? 0.32 : 0.3, at = (dx: number, dz: number) => heightAt(WORLD, x + dx, z + dz);
+function fits(t: Trail, k: PropKind, x: number, z: number, taken: readonly { x: number; z: number; r: number }[], w = WORLD): boolean {
+  const r = reach(k), rough = k.class === "big" ? 0.32 : 0.3, at = (dx: number, dz: number) => heightAt(w, x + dx, z + dz);
   if (lineDist(t.pts, x, z) < r + (k.class === "alive" ? PATH_ALIVE : PATH)) return false;
   const y = at(0, 0), rim = [at(r, 0), at(-r, 0), at(0, r), at(0, -r)];
   if (Math.max(y, ...rim) - Math.min(y, ...rim) > r * rough + 0.25) return false;
-  for (const [dx, dz] of [[0, 0], [r + 4, 0], [-r - 4, 0], [0, r + 4], [0, -r - 4]] as const) if (ownerAt(x + dx, z + dz) !== t.n || !dry(WORLD, x + dx, z + dz, 0.6)) return false;
+  for (const [dx, dz] of [[0, 0], [r + 4, 0], [-r - 4, 0], [0, r + 4], [0, -r - 4]] as const) if (ownerAt(x + dx, z + dz) !== t.n || !dry(w, x + dx, z + dz, 0.6)) return false;
   if (t.n === PINE_N && (cleared(x, z) || inBuilding(x, z, r + 2) || SIGHTS.some((s) => Math.hypot(s.x - x, s.z - z) < s.r + r + 6))) return false;
   if (cityAt(x, z, r + 6)) return false;
   return taken.every((o) => Math.hypot(o.x - x, o.z - z) > r + o.r);
@@ -148,11 +161,53 @@ function place(t: Trail): Prop[] {
   }
   return out;
 }
+/** The Valley's: which stone each stands by (sections.ts), how many, how far apart in their row, and how far past the stone's own
+ *  ground to look. The pyramid is `set` by hand, so far on along the path and off it: 110 m across, it only fits this canyon
+ *  dug into its wall, which is how Xitle's lava left it. Tula's four warriors stand in line as they do on their pyramid; the monarchs hang at Cerro Pelón. */
+const SPOTS: readonly { kind: string; k: number; row: number; gap: number; out: number; set?: { along: number; off: number; side: 1 | -1 } }[] = [
+  { kind: "cuicuilco", k: 6, row: 1, gap: 0, out: 0, set: { along: 100, off: 76, side: 1 } },
+  { kind: "toltec-warrior", k: 0, row: 4, gap: 4.6, out: 40 },
+  { kind: "trajinera", k: 8, row: 1, gap: 0, out: 60 }, { kind: "trajinera", k: 8, row: 1, gap: 0, out: 110 },
+  { kind: "monarch-fir", k: 4, row: 3, gap: 10, out: 60 },
+];
+/** Where the axolotls float in a canal, in its own metres: the pale shelf by the bank you stand on. */
+const SHELF = [[-2.6, 2.85, 0.5], [-1.5, 3, 2.7], [0.9, 2.8, 5.6], [2.2, 2.95, 0.2]] as const;
+export const VALLEY_N = 9;
+/** Each of SPOTS on the nearest ground to its stone that takes it, facing the trail, on the land as `w` has it. */
+export function placeByStones(t: Trail, w = WORLD): Prop[] {
+  const taken = standing(t), out: Prop[] = [];
+  /** `l` metres off the path at `s` along it, on `side`, and the turn that faces it. */
+  const beside = (s: number, side: number, l: number) => { const p = pointAt(t, s), q = pointAt(t, s + 1), o = pointAt(t, s - 1), d = Math.hypot(q.x - o.x, q.z - o.z) || 1, ux = (q.x - o.x) / d, uz = (q.z - o.z) / d; return { p, ux, uz, x: p.x - uz * side * l, z: p.z + ux * side * l, yaw: Math.atan2(uz * side, -ux * side) }; };
+  for (const [j, spot] of SPOTS.entries()) {
+    const kind = KINDS.find((k) => k.id === spot.kind)!, stone = t.stones[spot.k]!, half = (spot.gap * (spot.row - 1)) / 2, clear = STONE_R + reach(kind) + half;
+    let best: { d: number; at: { x: number; z: number }[]; yaw: number; from: { x: number; z: number }; s: number } | undefined;
+    if (spot.set) {
+      const s = t.stoneAt[spot.k]! + spot.set.along, { p, x, z, yaw } = beside(s, spot.set.side, spot.set.off);
+      best = { d: 0, at: [{ x, z }], yaw, from: p, s };
+    } else for (let s = Math.max(2, t.stoneAt[spot.k]! - clear - spot.out); s <= Math.min(t.length - 2, t.stoneAt[spot.k]! + clear + spot.out); s += 4) for (const side of [1, -1]) for (let off = 0; off <= 24; off += 4) {
+      const { p, x, z, ux, uz, yaw } = beside(s, side, reach(kind) + PATH + 1 + off);
+      const far = Math.hypot(x - stone.x, z - stone.z) + off * 0.5;
+      if (best && far >= best.d) continue;
+      const at = Array.from({ length: spot.row }, (_, i) => { const w = i * spot.gap - half; return { x: x + ux * w, z: z + uz * w }; });
+      if (at.every((a) => fits(t, kind, a.x, a.z, taken, w))) best = { d: far, at, yaw, from: p, s };
+    }
+    if (!best) continue;
+    const { at, yaw, from, s } = best, seen = [-1, 1].map((e) => pointAt(t, clamp(s + e * AHEAD[kind.class === "big" ? "middle" : "near"], 0, t.length)));
+    for (const [i, a] of at.entries()) out.push({ id: `${t.n}:${kind.id}:${j}.${i}`, kind, ...a, yaw, s: 1, from, seen, range: kind.class === "big" ? "middle" : "near" });
+    for (const a of at) taken.push({ ...a, r: reach(kind) + APART });
+  }
+  const axolotl = KINDS.find((k) => k.id === "axolotl")!;
+  for (const p of out.filter((q) => q.kind.id === "trajinera")) for (const [i, [lx, lz]] of SHELF.entries()) {
+    const c = Math.cos(p.yaw), s = Math.sin(p.yaw);
+    out.push({ ...p, id: `${p.id}:axolotl:${i}`, kind: axolotl, x: p.x + lx * c + lz * s, z: p.z - lx * s + lz * c, s: 0.9 + 0.12 * (i % 3), home: { p, up: CANAL_WATER } });
+  }
+  return out;
+}
 const PLACED = new Map<number, Prop[]>();
 /** Region n's props, worked out the first time they are asked for. */
 export function propsOf(n: number): readonly Prop[] {
   let ps = PLACED.get(n);
-  if (!ps) { const t = n <= 8 ? TRAILS.get(n) : undefined; PLACED.set(n, ps = t ? place(t) : []); }
+  if (!ps) { const t = n <= VALLEY_N ? TRAILS.get(n) : undefined; PLACED.set(n, ps = !t ? [] : n === VALLEY_N ? placeByStones(t) : place(t)); }
   return ps;
 }
 /** Those within `r` metres of (x, z) in `open` regions. */
@@ -188,7 +243,7 @@ function local(p: Prop, x: number, z: number): [number, number] {
 /** On one's own ground, where nothing grows? */
 export function rooted(x: number, z: number): boolean {
   const n = ownerAt(x, z);
-  if (!n || n > 8) return false;
+  if (!n || n > VALLEY_N) return false;
   for (const p of indexOf(n).ground.get(keyOf(x, z)) ?? []) {
     if (p.kind.class === "alive") { if (Math.hypot(x - p.x, z - p.z) < 1.5) return true; continue; } // a bare patch, or the grass would hide it
     const [lx, lz] = local(p, x, z);
@@ -196,10 +251,15 @@ export function rooted(x: number, z: number): boolean {
   }
   return false;
 }
+/** Beside one of Xochimilco's canals, where the willows are planted? */
+export function canalside(x: number, z: number): boolean {
+  if (ownerAt(x, z) !== VALLEY_N) return false;
+  return propsOf(VALLEY_N).some((p) => { if (!p.kind.level || Math.abs(p.x - x) > 40 || Math.abs(p.z - z) > 40) return false; const [lx, lz] = local(p, x, z); return Math.abs(lx) < p.kind.foot[0] + 14 && Math.abs(lz) < p.kind.foot[1] + 14; });
+}
 /** In the glade between the trail and one, where no tree stands? It runs from both ends of the stretch you see it from. */
 export function inSight(x: number, z: number): boolean {
   const n = ownerAt(x, z);
-  if (!n || n > 8) return false;
+  if (!n || n > VALLEY_N) return false;
   for (const p of indexOf(n).sight.get(keyOf(x, z)) ?? []) {
     const wide = p.kind.foot[0] + LANE - 3, [a, b] = p.seen, side = (f: { x: number; z: number }, g: { x: number; z: number }) => (g.x - f.x) * (z - f.z) - (g.z - f.z) * (x - f.x) > 0;
     if (a && b && side(a, b) === side(b, p) && side(b, p) === side(p, a)) return hash(Math.round(x), Math.round(z), 733) > 0.05; // a glade keeps a bush here and there
@@ -213,8 +273,8 @@ export function inSight(x: number, z: number): boolean {
 /** Would a step to (x, z) take you into one from `me`? Never true from inside, so a save made there walks out. */
 export function against(x: number, z: number, me: { x: number; z: number }, body = 0.4): boolean {
   const n = ownerAt(x, z);
-  if (!n || n > 8) return false;
-  const inside = (p: Prop, q: { x: number; z: number }) => { const [lx, lz] = local(p, q.x, q.z), s = p.kind.solid!; return Math.abs(lx) < s[0] + body && Math.abs(lz) < s[1] + body; };
+  if (!n || n > VALLEY_N) return false;
+  const inside = (p: Prop, q: { x: number; z: number }) => { const [lx, lz] = local(p, q.x, q.z), s = p.kind.solid!; if (p.kind.round) return Math.hypot(lx, lz) < s[0] + body; return Math.abs(lx) < s[0] + body && Math.abs(lz) < s[1] + body; };
   return (indexOf(n).ground.get(keyOf(x, z)) ?? []).some((p) => p.kind.solid !== undefined && inside(p, { x, z }) && !inside(p, me));
 }
 /** How near a walk-up you are when the Book speaks of it: a few steps off its edge. */

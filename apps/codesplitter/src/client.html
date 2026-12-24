@@ -4288,6 +4288,7 @@ const views = {
       ${isOwner ? `<a class="btn ghost" href="#/health/${owner}/${repo}" title="dependencies: each package against the latest release, with a health score" aria-label="dependencies">${icon("heart-pulse")}</a>` : ""}
       ${followButton({ owner, repo })}
       <a class="btn" href="#/m/${owner}/${repo}" title="this repo's agents and branches, laid out for a phone">${icon("smartphone")}Phone</a>
+      ${isOwner && r.visibility === "public" ? `<button class="btn" id="play-game" hidden title="Play this game from its repo, and copy a prompt that lets any AI change it">${icon("gamepad-2")}Play and change</button>` : ""}
       ${isOwner ? `<div class="pop"><button class="btn" id="ship" title="Build, plan, stage and deploy this repo, with its infra drawn out">${icon("rocket")}Ship</button><div class="panel ship-panel" id="ship-panel" hidden></div></div>` : ""}
       ${isOwner ? `<div class="pop"><button class="btn" id="invite">${icon("user-plus")}Invite</button><form class="panel" id="invite-form" hidden><b>Invite to the crew</b><span class="muted" style="font-size:13px">Crew can edit, commit and share. A handle or an email lets that person in; leave it empty for a link anyone can use once, a person or an agent.</span><input name="who" placeholder="@handle, email, or empty for a link"><input name="note" placeholder="a note for them (optional)" maxlength="280"><button class="btn primary">${icon("link")}Make the invite</button><div id="invite-made"></div></form></div>` : ""}
       ${me() ? `<div class="pop"><button class="btn" id="limits" title="what this repo and you may do, and how close you are">${icon("gauge")}Limits</button><div class="panel" id="limits-panel" hidden style="width:380px;max-height:70vh;overflow:auto"><span class="muted">…</span></div></div>` : ""}
@@ -5622,6 +5623,12 @@ const views = {
   wireRepoHead(owner, repo, r) {
     views.wireFlow(owner, repo, r);
     $("#tour-here")?.addEventListener("click", () => { tourStart(owner, repo); tour(); });
+    // Only a repo with a page of its own at the top plays (src/play.ts).
+    const game = $("#play-game");
+    if (game) {
+      game.addEventListener("click", () => playDialog(owner, repo));
+      api(treeQ(owner, repo, "")).then((tree) => { game.hidden = !["index.html", "package.json"].every((n) => tree.entries.some((e) => e.name === n)); }, () => {});
+    }
     fillPulses();
     views.wireBranchSwitch(owner, repo);
     if ($("#invite")) {
@@ -9218,11 +9225,34 @@ function starterDialog(id = "", title = "", visibility = "public") {
       const r = await api("/github/starter", { name, visibility: f.visibility.value, ...(t && { title: t }) });
       guideRepos = [{ owner: r.owner, name: r.name }, ...(guideRepos ?? [])];
       d.close(); location.hash = `#/r/${r.owner}/${r.name}`;
+      if (f.visibility.value === "public") playDialog(r.owner, r.name);
     }
     catch (err) { msg.className = "formmsg"; msg.textContent = err.message; yes.disabled = false; }
   });
   d.open();
   (id ? f.title : f.name).focus();
+  return d;
+}
+/** A game of yours that plays from its repo (src/play.ts): open it, and copy the words that let any AI change it. Each opening makes a
+ * fresh week's key for this repo alone, so it is only ever shown to the person who asked. */
+async function playDialog(owner, repo) {
+  const d = kitDialog("Play it, then change it", `<p class="formmsg busy" id="playmsg">${icon("loader-circle")}<span>Getting it ready…</span></p><div id="playbody" hidden style="display:grid;gap:12px">
+      <p style="margin:0"><b>1.</b> Open your game. It runs already, with nothing to install.</p>
+      <a class="btn primary" id="play-open" target="_blank" rel="noopener" style="justify-self:start">${icon("gamepad-2")}Play it</a>
+      <p style="margin:0"><b>2.</b> Paste this to any AI that can run commands, and tell it what you want. The game changes on your screen as it works.</p>
+      <button class="btn primary" type="button" id="play-copy" style="justify-self:start">${icon("copy")}Copy the prompt for my AI</button>
+      <p class="muted" id="play-friends" style="margin:0;font-size:13px"></p>
+      <details><summary>See the prompt</summary><pre id="play-words" style="white-space:pre-wrap;max-height:30vh;overflow:auto;font-size:12px"></pre></details></div>`);
+  const at = (s) => d.el.querySelector(s);
+  d.open();
+  try {
+    const r = await api(`/repos/${owner}/${repo}/play-prompt`, {});
+    at("#playmsg").remove(); at("#playbody").hidden = false; at("#play-open").href = r.play; at("#play-words").textContent = r.prompt;
+    at("#play-friends").textContent = r.play === r.solo
+      ? "Friends can open the same link and play on their own. Start a game from your eqosys Studio to play together."
+      : "To play with friends, make a party in the game and send them the invite link. Up to 20 friends can join before it is in the Library.";
+    at("#play-copy").addEventListener("click", () => copy(r.prompt, "Copied: paste it to your AI. It holds a key to this game, so keep it to yourself"));
+  } catch (err) { const m = at("#playmsg"); if (m) { m.className = "formmsg"; m.textContent = err.message; } }
   return d;
 }
 /** Follows ?signin=eqosys; true when the page is on its way to eqosys, to come back to this same address. */

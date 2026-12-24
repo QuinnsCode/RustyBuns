@@ -1341,5 +1341,75 @@
         "book": "Only if you press that hard. So far you hold me like a menu."
       }
     ]
+  },
+  {
+    "id": "stir-ox",
+    "beat": "stir",
+    "region": "great-north-woods",
+    "ask": "Wake up. No, not you. Him. The ox is getting to his feet, and he is ninety metres tall. You have about a minute. Get under the trees or beside a fire. If a shadow lands on you, move.",
+    "replies": [
+      {
+        "id": "fight",
+        "say": "Can I fight it?",
+        "book": "You may fight its ankle. I will hold your coat, and then I will keep your coat."
+      },
+      {
+        "id": "bind",
+        "say": "Shouldn't I bind it?",
+        "book": "With what page? He would not fit on a page. He would not fit on a county. Run."
+      },
+      {
+        "id": "trees",
+        "say": "Trees. Got it.",
+        "book": "Look at you, listening. I am going to remember this day.",
+        "note": "Listened, once, about an ox."
+      }
+    ]
+  },
+  {
+    "id": "stir-meg",
+    "beat": "stir",
+    "region": "pine-barrens",
+    "ask": "Something under the water just opened one eye. It is sixty metres long and it skipped lunch. You have about a minute. Get off the sand and into the trees, and stay there until it is bored.",
+    "replies": [
+      {
+        "id": "swim",
+        "say": "What if I swim?",
+        "book": "Then I will need a new reader, and I had only just got you to turn pages properly."
+      },
+      {
+        "id": "shark",
+        "say": "Aren't those extinct?",
+        "book": "That is what it wants the seals to think."
+      },
+      {
+        "id": "going",
+        "say": "Going. Going now.",
+        "book": "Good. Faster. I am made of paper and I would like to stay that way."
+      }
+    ]
+  },
+  {
+    "id": "stir-lev",
+    "beat": "stir",
+    "region": "pacific-northwest-rainforest",
+    "ask": "My spine hurts. That means the sea is about to stand up. Three hundred metres of it. You have about a minute. Go inland, find trees or a fire, and do not stop on the beach to look.",
+    "replies": [
+      {
+        "id": "look",
+        "say": "Just one look?",
+        "book": "Everyone who drew it for me said that. They drew very quickly, and never the tail."
+      },
+      {
+        "id": "spine",
+        "say": "Your spine hurts?",
+        "book": "I am a book. It is most of me. Thank you for asking. Now run."
+      },
+      {
+        "id": "inland",
+        "say": "Inland. Right.",
+        "book": "Away from the wet part. Yes. I am glad we had this talk."
+      }
+    ]
   }
 ]

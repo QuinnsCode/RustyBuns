@@ -67,11 +67,19 @@ test("reads each test's limit from its file", () => {
     'it("options first", { timeout: 9000 }, () => { spawnSync([], { timeout: 1 }); });',
     "test(`row ${n} loads`, () => {}, 2000);",
     'test("inner timeout only", () => { run({ timeout: 7 }); });',
+    'test.skipIf(!chromePath())("behind a nested call", async () => { await f(/["(]/, 1); }, 120_000);',
+    "const HEAVY = 60_000;",
+    'test("a const of its own", () => {}, HEAVY + 2 * 5_000);',
+    'test("an imported const", () => {}, chromeStartMs + 30_000);',
   ].join("\n");
   const l = limits(src, 5000);
-  const rows: [string, number][] = [["own limit", 30_000], ["grp > options first", 9000], ["row 3 loads", 2000], ["inner timeout only", 240_000], ["unnamed", 240_000]];
-  expect(rows.map(([t]): [string, number] => [t, limitOf(l, t)])).toEqual(rows);
+  const rows: [string, number | undefined][] = [["own limit", 30_000], ["grp > options first", 9000], ["row 3 loads", 2000], ["inner timeout only", 240_000], ["unnamed", 240_000],
+    ["behind a nested call", 120_000], ["a const of its own", 70_000], ["an imported const", undefined]];
+  expect(rows.map(([t]): [string, number | undefined] => [t, limitOf(l, t)])).toEqual(rows);
   expect(limitOf(limits("test('x', () => {});", 30_000), "x")).toBe(30_000);
+  // A file-wide sum: worked out when every part is in the file, else unknown rather than bun's 5 s (#8340).
+  expect(limits("setDefaultTimeout(30_000 + 90_000);", 5000).file).toBe(120_000);
+  expect(limits("setDefaultTimeout(chromeStartMs + 90_000);", 5000).file).toBeUndefined();
 });
 
 test("a test near its limit warns, and fails only in a file the PR changed", () => {
@@ -99,6 +107,11 @@ test("a test near its limit warns, and fails only in a file the PR changed", () 
   expect(slow("test/x.test.ts:\n(pass) y [4000.00ms]\n", "bun test --timeout 5000 test", new Set(), join(root, "apps/b"), root)[0]!.line)
     .toStartWith("::warning file=apps/b/test/x.test.ts,title=slow test::y took 4.0 s of its 5.0 s limit (80%).");
   expect(slow("ci-group: apps/b\ntest/x.test.ts:\n(fail) y [5001.00ms]\n", "bun scripts/ci-group.ts apps/b 'bun test test'", new Set(["apps/b/test/x.test.ts"]), root, root)[0]!.fail).toBe(true);
+  // A limit that can't be read warns once for its file, and fails nothing.
+  writeFileSync(join(root, "apps/b/test/sum.test.ts"), "setDefaultTimeout(chromeStartMs + 90_000);\n");
+  const unread = slow("test/sum.test.ts:\n(pass) p [8000.00ms]\n(pass) q [9000.00ms]\n", "bun test", new Set(["apps/b/test/sum.test.ts"]), join(root, "apps/b"), root);
+  expect(unread.map((v) => v.fail)).toEqual([false]);
+  expect(unread[0]!.line).toStartWith("::warning file=apps/b/test/sum.test.ts,title=limit not read::apps/b/test/sum.test.ts: the time limit of \"p\" could not be read");
   // On GitHub Actions bun wraps each file in ::group::, and its closing list repeats a failure with no header.
   const actions = "::group::test/room.test.ts:\n(fail) room > walks in [239000.00ms]\n::endgroup::\n\n1 tests failed:\n(fail) room > walks in [239000.00ms]\n";
   expect(slow(actions, "bun test", changed, join(root, "apps/a"), root).map((v) => v.line.split("::")[1]))

@@ -4,15 +4,13 @@
 // one bird does. Shapes are built in a worker (prop-models/worker.ts) as you come near a region, and put away when you
 // have left it. view.ts hands this the ground, the camera's place and the hour, and toasts what the Book says.
 import * as THREE from "three";
-import { esc } from "@rustybuns/util";
-import { icon } from "../icons.ts";
 import { plantBudget } from "./flora.ts";
 import type { Ask, Built } from "./prop-models/worker.ts";
-import { being, KINDS, lineOf, mind, propsNear, propsOf, speaksAt, type Being, type Prop, type PropClass, type PropKind } from "./props.ts";
+import { being, KINDS, lineOf, mind, propsNear, propsOf, speaksAt, VALLEY_N, type Being, type Prop, type PropClass, type PropKind } from "./props.ts";
 
 type Detail = 0 | 1 | 2;
 const DETAILS: readonly Detail[] = [0, 1, 2];
-/** Metres off: nearer than the first drawn whole, than the second across-a-clearing, than the third far; past it, not at all. */
+/** Metres off (off its edge, for a round one 110 m across): nearer than the first drawn whole, than the second across-a-clearing, than the third far; past it, not at all. */
 export const REACH: Record<PropClass, readonly [number, number, number]> = { big: [58, 170, 1100], walk: [26, 80, 330], alive: [15, 45, 120] };
 const WAKE_R = 1150, SLEEP_R = 1700; // a region's props are built this near one of them, and put away past the other
 const WHOLE_LOD = 60;           // flora.ts's own swap on the best picture
@@ -121,16 +119,23 @@ export function propsView(group: THREE.Group, groundY: (x: number, z: number) =>
     if (s.batch) { group.remove(s.batch); s.batch.dispose(); }
     for (const h of s.herds) for (const { mesh } of h.meshes) { group.remove(mesh); mesh.geometry.dispose(); mesh.dispose(); }
   }
+  /** How high `p` stands on the ground as drawn now: one that holds water, over the highest of the ground under it; one dug into a hill, on the ground before it. */
+  function footOf(p: Prop) {
+    const f = p.kind.dug ? p.kind.foot[1] : 0;
+    let y = groundY(p.x + Math.sin(p.yaw) * f, p.z + Math.cos(p.yaw) * f);
+    if (p.kind.level) { const c = Math.cos(p.yaw), s = Math.sin(p.yaw), [w, d] = p.kind.solid ?? p.kind.foot; for (const u of [-0.9, -0.45, 0, 0.45, 0.9]) for (const v of [-0.7, 0, 0.7]) y = Math.max(y, groundY(p.x + u * w * c + v * d * s, p.z - u * w * s + v * d * c)); }
+    return y - 0.06;
+  }
   /** Sets a still one on the ground as drawn now, lying along it when that is its way. */
   function settle(s: Stand, o: Still) {
-    const { p } = o, y = groundY(p.x, p.z);
+    const { p } = o, y = footOf(p);
     e.set(0, p.yaw, 0); q.setFromEuler(e);
-    if (p.kind.class === "walk" || LIES.has(p.kind.id)) {
+    if ((p.kind.class === "walk" && !p.kind.level) || LIES.has(p.kind.id)) {
       const r = Math.max(1.5, Math.max(...p.kind.foot) * 0.7), up = at.set(groundY(p.x - r, p.z) - groundY(p.x + r, p.z), 2 * r, groundY(p.x, p.z - r) - groundY(p.x, p.z + r)).normalize();
       q.premultiply(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), up));
     }
     o.y = y;
-    s.batch!.setMatrixAt(o.id, m4.compose(at.set(p.x, y - 0.06, p.z), q, sc.setScalar(p.s)));
+    s.batch!.setMatrixAt(o.id, m4.compose(at.set(p.x, y, p.z), q, sc.setScalar(p.s)));
   }
 
   return {
@@ -141,7 +146,7 @@ export function propsView(group: THREE.Group, groundY: (x: number, z: number) =>
       const step = Math.hypot(me.x - last.x, me.z - last.z);
       if (dt > 0 && step < 5) { const k = Math.min(1, dt * 6); vel.x += ((me.x - last.x) / dt - vel.x) * k; vel.z += ((me.z - last.z) / dt - vel.z) * k; } else vel = { x: 0, z: 0 };
       last = { x: me.x, z: me.z };
-      for (const n of open) if (n <= 8 && !stands.has(n) && propsOf(n).some((p) => Math.hypot(p.x - me.x, p.z - me.z) < WAKE_R)) wake(n);
+      for (const n of open) if (n <= VALLEY_N && !stands.has(n) && propsOf(n).some((p) => Math.hypot(p.x - me.x, p.z - me.z) < WAKE_R)) wake(n);
       // A phone or a slow machine, whose plants thin out sooner too, sees the lighter shapes from nearer.
       const said: string[] = [], scale = Math.min(1, plantBudget().lod / WHOLE_LOD);
       let put = false; // one shape a frame onto the GPU
@@ -154,7 +159,7 @@ export function propsView(group: THREE.Group, groundY: (x: number, z: number) =>
           s.geo.set(next, s.batch.addGeometry(g)); s.built.delete(next); g.dispose(); s.batch.visible = put = true;
         }
         s.stills.forEach((o, i) => {
-          const { p } = o, d = Math.hypot(p.x - me.x, p.z - me.z), r = REACH[p.kind.class], want: Detail = d < r[0] * scale ? 0 : d < r[1] * scale ? 1 : 2;
+          const { p } = o, d = Math.hypot(p.x - me.x, p.z - me.z) - (p.kind.round ? p.kind.foot[0] : 0), r = REACH[p.kind.class], want: Detail = d < r[0] * scale ? 0 : d < r[1] * scale ? 1 : 2;
           const ready = [want, 2, 1, 0].find((q) => s.geo.has(`${p.kind.id}:${q}`)) as Detail | undefined, on = ready !== undefined && d < r[2];
           if (ready === undefined) return;
           const geo = s.geo.get(`${p.kind.id}:${ready}`)!;
@@ -168,7 +173,7 @@ export function propsView(group: THREE.Group, groundY: (x: number, z: number) =>
           if (!quiet && p.kind.class === "walk" && !read.has(p.kind.id) && speaksAt(p, me.x, me.z)) {
             const line = lineOf(p.kind);
             read.add(p.kind.id);
-            if (line) said.push(`${icon("book-open")} ${esc(line)}`);
+            if (line) said.push(line);
           }
         });
         for (const h of s.herds) for (const { mesh } of h.meshes) mesh.count = 0;
@@ -182,7 +187,7 @@ export function propsView(group: THREE.Group, groundY: (x: number, z: number) =>
           const d = Math.hypot(b.x - me.x, b.z - me.z), want: Detail = d < r[0] * scale ? 0 : d < r[1] * scale ? 1 : 2, part = s.herds.find((h) => h.kind === p.kind)!.meshes[want]!, i = part.mesh.count;
           if (b.show <= 0 || d > r[2] || i >= HERD) continue;
           // Nose along the ground's rise, unless it is off it.
-          const y = groundY(b.x, b.z), rise = b.h > 0.2 ? 0 : (groundY(b.x + Math.cos(b.yaw) * 0.6, b.z + Math.sin(b.yaw) * 0.6) - y) / 0.6;
+          const y = p.home ? footOf(p.home.p) + p.home.up : groundY(b.x, b.z), rise = p.home || b.h > 0.2 ? 0 : (groundY(b.x + Math.cos(b.yaw) * 0.6, b.z + Math.sin(b.yaw) * 0.6) - y) / 0.6;
           q.setFromEuler(e.set(0, -b.yaw, Math.atan(Math.max(-0.7, Math.min(0.7, rise)))));
           part.mesh.setMatrixAt(i, m4.compose(at.set(b.x, y + b.h, b.z), q, sc.setScalar(p.s * b.show)));
           part.pose.setXYZW(i, b.phase, b.stride, b.wing, b.tuck);

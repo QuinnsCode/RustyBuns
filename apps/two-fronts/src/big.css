@@ -1,0 +1,151 @@
+/* The big screen (#8322): a wide window is laid out like a handheld console's. Letters that must be read are 24 px or
+   more, nothing sits in the outer 5 % of the screen, and the control in hand is always ringed. main.ts's `bigScreen` is
+   the same query; the map's own letters are sized in map.ts (`lettering`). Below it, the page is as it was. */
+
+/* The ring: only while a pad or the arrow keys are in use. */
+html[data-pad] :focus { outline: 4px solid #ffe08a; outline-offset: 2px; box-shadow: 0 0 0 8px rgb(0 0 0 / 0.55); }
+html[data-pad] :is(label.side, .choices label):has(input:focus) { outline: 4px solid #ffe08a; outline-offset: 2px; }
+html[data-pad] :is(.system, .terr):focus { outline: none; box-shadow: none; }
+html[data-pad] .system:focus .orbit { stroke: #ffe08a; stroke-width: 1.2; opacity: 1; transform-box: fill-box; transform-origin: center; transform: scale(1.5); }
+html[data-pad] .system:focus .plaque { stroke: #ffe08a; stroke-width: 0.8; fill: #3a2c08; }
+html[data-pad] .terr:focus .wedge { stroke: #ffe08a; stroke-width: 2.4; fill-opacity: 0.6; }
+
+/* A pad's button by the control it works, only while the pad is in use. */
+.next::after, .phasebar::before, .phasebar::after { display: none; flex: none; min-width: 32px; height: 32px; padding: 0 6px; border-radius: 16px; background: #0b0e12; color: #ffe08a; border: 2px solid #ffe08a; font: 700 18px/28px system-ui, sans-serif; text-align: center; }
+@media (min-width: 761px) { html[data-pad] :is(.next, .phasebar)::after, html[data-pad] .phasebar::before { display: inline-block; } }
+.next::after { content: "Y"; } .phasebar::before { content: "LB"; } .phasebar::after { content: "RB"; }
+
+.menu-btn, .help-line { display: none; }
+
+/* The pause menu, at every size. */
+#pause { position: fixed; inset: 0; z-index: 60; }
+#pause[hidden] { display: none; }
+.pause-menu { display: grid; gap: 10px; align-content: start; max-height: calc(100dvh - 32px); overflow: auto; }
+.pause-menu { background: var(--bolts), var(--steel); background-color: var(--plate); border: 10px solid transparent; border-image: url("./ui/plate/edge.svg") 10 round; border-radius: 0; background-clip: padding-box; --dim: #a6afbc; }
+.pause-menu h2 { margin: 0 0 4px; font-family: var(--f-title); font-weight: 400; color: var(--brass-hi); }
+.pause-menu > button.primary { background: var(--brass-btn); border-color: #5c3f0c; color: #1d1405; }
+.pause-menu > button { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 16px; font-size: 17px; }
+.pause-menu .legend { position: static; justify-content: flex-start; background: none; padding: 0; }
+.pause-menu .keys { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; }
+.pause-menu .keys dt { font-weight: 700; } .pause-menu .keys dd { margin: 0; color: var(--dim); }
+
+/* The beats (ui/beat.ts): over everything but a dialog, never in the way of a click. */
+.beat { position: fixed; inset: 0; z-index: 25; pointer-events: none; display: flex; align-items: center; justify-content: center; gap: 18px; color: #fff; font-family: var(--f-title); font-size: 48px; text-shadow: 0 3px 0 #000; }
+.beat.sweep { top: 34vh; bottom: auto; height: 110px; background: linear-gradient(90deg, transparent, rgb(12 14 20 / 0.94) 20% 80%, transparent); }
+.beat.sweep .icon { color: var(--gold); }
+.beat.stamp { inset: 0; margin: auto; width: fit-content; height: fit-content; padding: 18px 30px; border: 6px solid var(--gold); border-radius: 12px; background: rgb(12 14 20 / 0.94); color: var(--gold); }
+@media (max-width: 760px) { .beat { font-size: 28px; } }
+.outcome { display: flex; align-items: center; gap: 8px; transform-origin: left center; }
+.outcome.won { color: #7ee08a; } .outcome.lost { color: #f5734c; }
+
+@media (min-width: 1100px) and (min-height: 600px) {
+  :root { --edge-x: 5vw; --edge-y: 5vh; --bar: 52px; --res: 46px; }
+  html, body { font-size: 24px; line-height: 1.25; }
+  /* Everything in the war room, the dialogs and the settings, whatever its own rule says at other sizes. */
+  .war-room, #modal .ui-dialog, #pause .ui-dialog, .vote-box, .about[popover], body .gc-dialog .gc-card { --t: 24px; }
+  :is(.war-room, #modal .ui-dialog, #pause .ui-dialog, .vote-box, body .gc-dialog .gc-card) :is(p, span, b, small, button, a, li, em, i, dt, dd, th, td, label, summary, select, input, h3, output, div) { font-size: 24px; letter-spacing: 0; }
+  .about[popover] { font-size: 24px; }
+
+  .war-room { grid-template-columns: minmax(0, 1fr) 490px; gap: 16px; padding: var(--edge-y) var(--edge-x); height: 100vh; }
+  .map { overflow: visible; background: none; container-type: normal; display: flex; flex-direction: column; padding-top: calc(var(--bar) + var(--res) + 8px); }
+  .map-view { flex: 1; min-height: 0; height: auto; padding: 0; overflow: clip; border-radius: 10px; position: relative; align-items: flex-start; justify-content: flex-start; background: radial-gradient(ellipse at 50% 40%, #0d1226 0%, #04050c 75%); }
+  .sky { max-height: none; flex: none; aspect-ratio: auto !important; transition: transform 0.28s cubic-bezier(0.2, 0.9, 0.3, 1); }
+  .legend { display: none; } .pause-menu .legend { display: flex; }
+  /* The world in hand and the worlds it reaches, not the region's name: that is in the panel. */
+  .galaxy { overflow: visible; } .piece.fleet text { font-size: 2.6px; }
+  .region { opacity: 1; letter-spacing: 0; stroke-width: 1px; fill: #a7b4d0; } .region.marines { fill: var(--marines); } .region.wooka { fill: #ffb070; }
+
+  /* One bar across the top: the turn, its phases, the menu. Then what you have to spend. */
+  .banner, .phasebar, .topbar { width: calc(100vw - 2 * var(--edge-x)); right: auto; }
+  .banner { height: var(--bar); padding: 0; border: 0; background: none; grid-template-columns: auto auto 1fr; pointer-events: none; }
+  .banner .icon, .banner .who, .banner .ph, .banner .step { display: none; }
+  .banner .when { grid-row: 1; font-weight: 700; color: #fff; }
+  .banner .wait { grid-column: 2; grid-row: 1; border: 0; } .banner .wait.mine { display: none; }
+  .phasebar { top: 0; height: var(--bar); padding: 0; z-index: 4; background: none; border: 0; width: auto; left: auto; right: calc(var(--panel-over, 0px) - 506px + 150px); align-items: center; }
+  .phasebar button { height: 44px; min-width: 52px; padding: 0 10px; background: var(--ui-soft); opacity: 0.75; }
+  .phasebar button .icon { width: 24px; height: 24px; }
+  .phasebar button:not(.on) b { display: none; }
+  .phasebar button em { min-width: 30px; height: 30px; line-height: 30px; border-radius: 15px; }
+  .menu-btn { display: inline-flex; align-items: center; gap: 8px; position: absolute; top: 4px; right: -506px; height: 44px; z-index: 5; }
+  .topbar { top: var(--bar); height: var(--res); padding: 0 12px; gap: 16px; clip-path: none; border-width: 1px; border-radius: 8px; overflow: hidden; }
+  .res .icon { width: 24px; height: 24px; }
+  .overview { top: calc(var(--bar) + 1px); left: auto; right: -505px; width: 340px; max-height: 60vh; z-index: 6; border-radius: 8px; width: max-content; min-width: 170px; }
+  .overview .ov-head { height: calc(var(--res) - 2px); padding: 0 12px; border: 0; }
+  .overview li { grid-template-columns: minmax(150px, 1fr) auto 64px 64px; }
+  .ov-n .icon, .ov-warn .icon { width: 22px; height: 22px; }
+  .help-line { display: flex; align-items: center; flex: none; height: 68px; margin: 0; padding: 4px 4px 0; line-height: 30px; overflow: hidden; color: #e8edf8; }
+
+  /* The panel is the phase's job and its one button; the game's name, quick battles and last turn follow under it. */
+  .panel { margin-top: calc(var(--bar) + var(--res) + 8px); padding: 10px 14px 0; min-height: 0; border: 0; border-radius: 10px; scroll-padding: 12px 0 84px; }
+  .panel .sheet { order: 1; margin: 0; padding: 0; border: 0; } .panel #log-h { order: 2; } .panel #log { order: 3; } .panel .quick { order: 4; flex-wrap: wrap; } .panel header { order: 5; padding: 0; display: flex; flex-wrap: wrap; }
+  .panel .credit { order: 6; } .panel .bottom { order: 7; margin: auto -14px 0; padding: 8px 14px 10px; }
+  .panel h1 { font-size: 28px; } .panel h1 small { letter-spacing: 0; }
+  .sheet-head h2 { font-size: 28px; margin: 0; } .sheet-head { padding: 4px 8px 4px 28px; }
+  .bottom .chip { display: none; }
+  button.next { height: 58px; } button.next small { opacity: 1; }
+  /* A passing message: over the map's foot, clear of the hint line and the panel. */
+  body .ui-toast { font-size: 24px; padding: 8px 18px; } body .ui-toasts { bottom: calc(var(--edge-y) + 80px); left: var(--edge-x); right: calc(var(--edge-x) + 506px); width: auto; max-width: none; transform: none; }
+  .icon-btn { min-width: 44px; min-height: 44px; }
+  .detail .icon, .status .icon, .orders .icon, .bottom .icon { min-width: 22px; min-height: 22px; }
+
+  .call { padding: 8px; } .call-steps { grid-template-columns: 1fr; gap: 2px; margin-bottom: 8px; }
+  .call-steps li { padding: 2px 6px; text-transform: none; } .call-steps li:not(.on):not(.done) { display: none; }
+  .call-steps li, .call-steps li > button { grid-template-columns: auto auto minmax(0, 1fr); text-transform: none; }
+  .call-steps i { grid-row: auto; width: 30px; height: 30px; } .call-steps b { grid-column: 3; }
+  .call-q { font-size: 24px; margin: 4px 0; }
+  .tiles { grid-template-columns: 1fr 1fr; } .tile { padding: 8px 10px; gap: 2px; }
+  .state { line-height: 30px; padding: 0 8px; }
+  .howmany > button { width: 60px; height: 56px; } .howmany > button.all { padding: 0 14px; }
+  .odds { height: 32px; border-radius: 16px; } .odds b { line-height: 32px; }
+  .vs.nofight { grid-template-columns: auto auto 1fr; }
+  button.confirm { height: auto; min-height: 58px; padding: 6px 10px; flex-wrap: wrap; white-space: normal; } button.confirm small { white-space: normal; }
+  .bank { padding: 0 2px 6px; margin-bottom: 4px; } .bank .coins b { font-size: 34px; }
+  .sites li { padding: 8px 10px; }
+  .buy-unit .more, .buy-unit .less { height: 48px; padding: 0 12px; }
+  .market-row { grid-template-columns: 30px 1fr; } .market-row .deck { grid-row: span 3; } button.buy { min-height: 48px; } button.buy span { white-space: normal; }
+  .o-row > .o-what .icon { display: inline; }
+  .planet-board { max-width: 440px; }
+  .sys-head h2 { font-size: 30px; }
+  .sector { flex-wrap: wrap; }
+
+  /* Dialogs: wide and low, inside the safe edge. */
+  #modal .ui-dialog, #pause .ui-dialog { width: min(760px, 90vw); max-width: 90vw; max-height: 90vh; overflow: auto; margin: auto; }
+  #modal .ui-dialog.wide { width: min(1000px, 90vw); }
+  #modal .ui-dialog h2, #pause .ui-dialog h2 { font-size: 34px; }
+  #modal .ui-dialog button:not(.icon-btn, .info, .tip-btn), #pause .ui-dialog button { min-height: 56px; }
+  .pause-menu { width: 560px !important; } .pause-menu:has(.steps) { width: 1000px !important; }
+  /* The title: the name and Play on the left, what to change about the war on the right. */
+  #modal.fresh .ui-dialog, #modal .ui-dialog:has(.crest) { width: 90vw; }
+  #modal .crest img.hero { display: none; }
+  #modal .crest.title h2 { font-size: 48px; } .crest { margin: 0; padding-bottom: 6px; } .readout { display: none; }
+  #modal .sides { grid-template-columns: 1fr 1fr; } .side { padding: 8px 14px; } .side input, .choices input { width: 24px; height: 24px; }
+  #modal .choices:not(.starts) { display: grid; grid-template-columns: repeat(4, 1fr); } .choices label { padding: 8px 10px; }
+  #modal aside.eq-coach { font-size: 24px; padding: 8px 14px; } #modal aside.eq-coach :is(small, b, p) { font-size: 24px; margin: 0; line-height: 1.2; }
+  /* In the war room the coach card sits at the map's foot, over the help line. */
+  body > aside.eq-coach { position: fixed; top: auto; right: auto; left: var(--edge-x); bottom: var(--edge-y); width: calc(90vw - 506px); max-width: none; margin: 0; padding: 8px 14px; z-index: 8; transform: none; }
+  body > aside.eq-coach :is(b, p) { font-size: 24px; line-height: 1.2; margin: 0; } body > aside.eq-coach small { display: none; }
+  .objectives summary small { white-space: normal; }
+  .pause-menu .keys { grid-template-columns: auto 1fr auto 1fr; gap: 2px 14px; } .pause-menu .steps { margin: 0; }
+  .presets { grid-template-columns: repeat(3, 1fr); }
+  .vote-box { max-width: 90vw; max-height: 90vh; overflow: auto; }
+  body .gc-dialog .gc-card { width: min(900px, 90vw); max-width: 90vw; max-height: 90vh; }
+  #controls-host { display: none; }
+  body.in-battle #controls-host { display: block; top: var(--edge-y); right: var(--edge-x); }
+  #modal .ui-dialog p { margin: 8px 0; } .spec { margin: 0; } #modal .ui-dialog:has(.spec) { width: min(1000px, 90vw); }
+
+  /* The battle: the score, the clock, the job, you. Sides are told by place (yours is left) and colour, so their names go. */
+  .battle-hud :is(span, b, small, li, sup, kbd, button, div), .cut-caption :is(b, span), .cut-skip, .bubble, .b-cache, .b-way b, .champ, .champ-on { font-size: 24px !important; letter-spacing: 0 !important; line-height: 1.2; }
+  .battle-hud .icon { width: 24px; height: 24px; }
+  .b-top { top: var(--edge-y); } .tickets { width: 130px; padding: 6px 12px; } .tickets b, .battle-hud .b-clock sup, .battle-hud .b-clock::before, .battle-hud .b-clock::after, .battle-hud .b-mission small { display: none; } .tickets i { height: 5px; }
+  .battle-hud .b-clock { padding: 6px 12px; }
+  .battle-hud .b-mission { top: calc(var(--edge-y) + 184px); left: var(--edge-x); max-width: 280px; padding: 6px 12px; } .battle-hud .b-mission b { white-space: normal; }
+  .battle-hud .b-posts { top: calc(var(--edge-y) + 84px); width: max-content; max-width: 90vw; } .battle-hud .b-beat { top: calc(var(--edge-y) + 134px); }
+  .b-beat .chip { width: auto; height: auto; padding: 4px 10px; max-width: none; } .b-beat .chip span { display: inline; } .b-beat .chip sup { display: none; }
+  .battle-hud .b-hero { left: var(--edge-x); bottom: var(--edge-y); } .battle-hud .hp { height: 14px; }
+  .battle-hud .b-orders { left: auto; right: var(--edge-x); bottom: var(--edge-y); transform: none; } html[data-pad] .b-orders kbd { display: none; }
+  .battle-hud .b-feed, .battle-hud .b-feed li { font-family: system-ui, sans-serif; text-shadow: 0 1px 3px #000, 0 0 6px #000; }
+  .battle-hud .b-feed { right: var(--edge-x); bottom: calc(var(--edge-y) + 60px); max-width: 40vw; }
+  .battle-hud .b-help { bottom: calc(var(--edge-y) + 70px); max-width: 60vw; }
+  .bubble { max-width: 340px; } .cut-skip { right: var(--edge-x); bottom: var(--edge-y); } .cut-title small { font-size: 24px; }
+  .fleet-row { grid-template-columns: 130px 1fr auto auto; } .fleet-row .hull { height: 20px; }
+}

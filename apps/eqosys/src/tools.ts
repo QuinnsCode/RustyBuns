@@ -5,9 +5,9 @@
 import { arr, bool, Bad, check, int, isRecord, num, obj, oneOf, opt, raw, str, type Guard } from "@rustybuns/util/guard";
 import { privateJson as json } from "@rustybuns/util/http";
 import { APPS, GENRES, HOME, MATURITY, playOf, studioGame } from "./apps.ts";
-import { appOf, appsOf, Draft, isListing, pull, queue, recheck, review, save, send, ship, type Done } from "./listings.ts";
+import { appOf, appsOf, Draft, isListing, pull, queue, recheck, review, save, send, setPlay, ship, type Done } from "./listings.ts";
 import { keepDeploy } from "./deploys.ts";
-import { CODESPLITTER_APP, ListingShip } from "@rustybuns/util/token";
+import { CODESPLITTER_APP, ListingPlay, ListingShip } from "@rustybuns/util/token";
 import { ACHIEVEMENTS, shownFor, TOTAL, unlocksOf } from "./achievements.ts";
 import { hubAsk, Who } from "./qollab/hub.ts";
 import { edge, execute, MAX_BACK, MAX_CALLS as MAX_PROGRAM_CALLS, RUN_MS, type ToolAnswer } from "./codemode.ts";
@@ -200,6 +200,16 @@ export const TOOLS: Tool[] = [
       const listing = done(await ship(c.conf, c.who.id, a.id, a.origin));
       await keepDeploy(c.conf, { app: a.id, stage: a.stage, version: a.version, at: Date.now() });
       return { listing };
+    },
+  }),
+  tool(ListingPlay, {
+    name: "eq_listing_play", title: "Say where a studio's game plays from (codeSplitter)", annotations: { readOnlyHint: false, idempotentHint: true, openWorldHint: false },
+    description: "codeSplitter only, with the maker's token for it: `repo` (owner/name, public there) is where the game `id` runs from before it is deployed, so its studio and the friends they invite can play it at /play/<id>. " +
+      "Only for a studio its maker owns or runs as admin; nothing else changes. Answers { listing }.",
+    input: { id: { type: "string" }, repo: { type: "string" } }, required: ["id", "repo"],
+    run: async (c, a) => {
+      if (c.who.app !== CODESPLITTER_APP) throw new Refused("only codeSplitter says where a studio's game plays from, with its maker's token", 403);
+      return { listing: done(await setPlay(c.conf, c.who.id, a.id, a.repo)) };
     },
   }),
   tool(obj({ id: str(40) }), {

@@ -62,5 +62,5 @@ ${S} .bind b { font-family: "Grenze Gotisch", serif; } ${S} .bind small { displa
 }`,
   render: (v) => v.sides.map((f, i) => side(v, f, i)).join("")
     + `<div class="clock">${v.clock}</div>`
-    + (v.bind ? `<div class="bind">Bind <b>${Math.round(v.bind.chance * 100)}%</b> by pressing <b>${esc(v.bind.key)}</b> · ink ${v.bind.ink}${v.bind.note ? `<small>${esc(v.bind.note)}</small>` : ""}</div>` : ""),
+    + (v.bind ? `<div class="bind">Bind <b>${v.bind.word}</b> by pressing <b>${esc(v.bind.key)}</b> · ink ${v.bind.ink}${v.bind.note ? `<small>${esc(v.bind.note)}</small>` : ""}</div>` : ""),
 };

@@ -101,7 +101,7 @@ export function ruleFor(method: string, p: string[]): string | null {
     if (p[1] === "repos" && p[4] === "gitpath" && !p[5]) return "github";
     return null;
   }
-  if (method === "PUT") return p[1] === "me" && p[2] === "page" && !p[5] ? "page" : null;
+  if (method === "PUT") return (p[1] === "me" && p[2] === "page" && !p[5]) || (p[1] === "repos" && p[4] === "play") ? "page" : null;
   if (method !== "POST") return null;
   if (p[1] === "auth") return p[2] === "sign-in" ? "signin" : p[2] === "sign-up" ? "signup"
     : p[2] === "request-password-reset" || p[2] === "send-verification-email" ? "mail" : null;

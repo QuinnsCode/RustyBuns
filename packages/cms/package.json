@@ -20,7 +20,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./locale": "./src/locale.ts",
-    "./screens": "./src/screens.ts"
+    "./screens": "./src/screens.ts",
+    "./flow": "./src/flow.ts"
   },
   "scripts": {
     "test": "bun test test"

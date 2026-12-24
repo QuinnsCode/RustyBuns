@@ -7,7 +7,7 @@ import { critterMaterial, propMaterial } from "../src/world/props-view.ts";
 import { KINDS } from "../src/world/props.ts";
 
 const ask = new URLSearchParams(location.search), only = ask.get("only")?.split(",").map(Number), id = ask.get("id")?.split(","), d = Number(ask.get("d") ?? 0), size = Number(ask.get("size") ?? 420), turn = (Number(ask.get("turn") ?? 0) * Math.PI) / 180;
-const GROUND = [0, 0xcdbb8c, 0x6f8250, 0x7a8455, 0x5d7a45, 0xcbbd94, 0xd39c66, 0x6e7146, 0x94a052], detail = d === 2 ? 2 : d === 1 ? 1 : 0;
+const GROUND = [0, 0xcdbb8c, 0x6f8250, 0x7a8455, 0x5d7a45, 0xcbbd94, 0xd39c66, 0x6e7146, 0x94a052, 0xa89a66], detail = d === 2 ? 2 : d === 1 ? 1 : 0;
 const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 r.setPixelRatio(2); r.setSize(size, Math.round(size * 0.75)); r.toneMapping = THREE.ACESFilmicToneMapping;
 const time = { value: 1.3 }, night = { value: ask.has("night") ? 1 : 0 }, still = propMaterial(time, night), fur = critterMaterial(night), sheet = document.getElementById("sheet")!;

@@ -8,7 +8,7 @@
 //   4. the app POSTs /api/exchange { app, code, verifier } and gets back who they are, where they came from and their access,
 //      plus a token signed with the key at /.well-known/jwks.json that its server can pass around and check on its own
 import { codeSplitterAt, GENRES, HOME, idFromName, ourApp, playOf, returnTo, starterUrl, studioGame, type Genre, type QApp } from "./apps.ts";
-import { appOf, Draft, listing, mayUse, pull, save, send, type Done } from "./listings.ts";
+import { appOf, Draft, listing, mayPlay, mayUse, pull, save, send, type Done } from "./listings.ts";
 import { eventBack, eventPaths } from "./event-pages.ts";
 import { backCookie, backOf, isPublic } from "./back.ts";
 import { authFor, authOn, isAdmin, meOf, providers, type Me } from "./auth.ts";
@@ -143,7 +143,7 @@ async function onward(req: Request, conf: Env, userId: string, ask: Ask | null, 
     // Back to the game's page they came from (back.ts), with the character maker offered there once (?new=1), else the event's.
     if (!ask) {
       await link(conf, userId, null, regionAt(req));
-      const game = backOf(req), out = see(game ? (home === "/" ? game : `${game}?new=1`) : eventBack(req) ?? home, from);
+      const game = backOf(req), out = see(game ? (home === "/" || !game.startsWith("/app/") ? game : `${game}?new=1`) : eventBack(req) ?? home, from);
       if (game) out.headers.append("set-cookie", backCookie(req, null)!);
       return out;
     }
@@ -215,6 +215,19 @@ export async function handle(req: Request, conf: Env): Promise<Response | null> 
     if (!me) return json({ error: "sign in at /login first" }, 401);
     const token = await sign(conf, issuer(req, conf), { user: { id: me.id, email: me.email, name: me.name }, app: HOME, source: HOME, access: [] }, Date.now(), {}, HOME_LIFE);
     return token ? json({ token, name: me.name, life: HOME_LIFE }) : json({ error: "no signing key here" }, 503);
+  }
+
+  // The page around a game that plays from its repo (/play/<id>, app/play.client.ts): GET /api/play-token?app=<id>, from eqosys's own
+  // page only, is a token for that game, for its parties and saves. The page keeps it; the game in the frame never sees one.
+  if (pathname === "/api/play-token") {
+    if (req.method !== "GET") return json({ error: "GET, signed in" }, 405);
+    const origin = req.headers.get("origin"), site = req.headers.get("sec-fetch-site");
+    if ((origin && origin !== issuer(req, conf)) || (site && site !== "same-origin")) return json({ error: "only eqosys's own pages" }, 403);
+    const me = await meOf(req, conf), app = await listing(conf, new URL(req.url).searchParams.get("app") ?? "");
+    if (!me) return json({ error: "sign in at /login first" }, 401);
+    if (!app?.play || app.state === "refused" || app.state === "pulled" || !(await mayPlay(conf, app, me.id))) return json({ error: "no such game for you" }, 404);
+    const token = await sign(conf, issuer(req, conf), { user: { id: me.id, email: me.email, name: me.name }, app: app.id, source: HOME, access: [] }, Date.now(), {}, HOME_LIFE);
+    return token ? json({ token, id: me.id, name: me.name, life: HOME_LIFE }) : json({ error: "no signing key here" }, 503);
   }
 
   // Privacy (privacy.ts): GET /api/privacy/export is everything eqosys holds about the person as one JSON file (GDPR's access and

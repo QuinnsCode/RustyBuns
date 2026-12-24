@@ -175,12 +175,11 @@ export function shareXp(party: Member[], fighter: Member, foeLevel: number): num
 export const INK = 3; // tries per fight
 /** Health (as a fraction of full) below which a creature can be bound: a wild one when worn down, a mythic when nearly out. */
 export const bindBelow = (mythic: boolean) => (mythic ? 0.3 : 0.45);
-/** Chance one try of the ink holds. 0 above `bindBelow`; rises as its health falls; a mythic is half as easy. */
-export function bindChance(hpFrac: number, mythic: boolean): number {
+/** How easy its signs are to trace (src/sigils.ts), or null while it is too strong to bind at all: 0 at `bindBelow`, 1 as
+ *  its health goes to nothing. A trace close enough always binds; there are no dice. */
+export function bindEase(hpFrac: number, mythic: boolean): number | null {
   const top = bindBelow(mythic);
-  if (hpFrac > top) return 0;
-  const worn = 1 - clamp(hpFrac / top, 0, 1);
-  return clamp((0.3 + 0.65 * worn) * (mythic ? 0.5 : 1), 0, 0.95);
+  return hpFrac > top ? null : 1 - clamp(hpFrac / top, 0, 1);
 }
 
 // --- the save: your line-up, the journal, what you've seen, how far each trail goes --------------------------------
@@ -245,6 +244,11 @@ export const Journey = obj({
    * creature and where), a release (its creature, in region n) or a keeper beaten (section k of region n). Missing on a
    * save from before the recap, and until the first. */
   last: opt(obj({ kind: oneOf(["bound", "released", "keeper"] as const), id: opt(str(64)), where: opt(str(120)), n: opt(int(0, 64)), k: opt(int(0, SECTIONS)) })),
+  /** Dated happenings for the Book's journal (src/happenings.ts) that nothing else in the save dates: a keeper's stone lit
+   * (section k of region n), a fight that put the whole line-up down (against `id`). The last `LOGGED`; missing until the first. */
+  log: opt(arr(obj({ at: num(0, 1e14), kind: oneOf(["keeper", "lost"] as const), n: int(0, 64), k: opt(int(0, SECTIONS)), id: opt(str(64)) }), 200, { drop: true })),
+  /** What the Book wrote to you in its Journal and what you said back (src/told.ts), oldest first. Missing until the first. */
+  told: opt(arr(obj({ at: num(0, 1e14), by: oneOf(["book", "you"] as const), line: str(400) }), 80, { drop: true })),
   /** The guide steps the Book has shown on this journey, "track.step" (src/guides.ts): each shows once. Missing until the first. */
   guides: opt(arr(str(40), 100, { drop: true })),
 });
@@ -322,9 +326,14 @@ export const boundLine = (name: string, level: number, went: "party" | "journal"
   : went === "journal" ? `Your line-up is full, so ${name} (level ${level}) went into the Compendium.`
   : `The Book already holds ${OWN_MAX}, so the ink would not take ${name}. Release one to make room.`;
 
+const LOGGED = 100;
+/** Writes a dated line in the Book's journal, letting the oldest go. */
+export function logged(j: Journey, e: NonNullable<Journey["log"]>[number]) { j.log = [...(j.log ?? []), e].slice(-LOGGED); }
+
 /** Section k of region n cleared (in order: an earlier one can't be skipped). Writes its page. */
-export function clearSection(j: Journey, n: number, k: number) {
+export function clearSection(j: Journey, n: number, k: number, at = Date.now()) {
   if (k > cleared(j, n)) return;
+  if (k === cleared(j, n)) logged(j, { at, kind: "keeper", n, k });
   j.cleared[n] = Math.max(cleared(j, n), k + 1);
   j.last = { kind: "keeper", n, k };
   const page = `${n}:${k}`;

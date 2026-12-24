@@ -300,6 +300,8 @@ To add a game, move its lines into a `content/` folder, import them, and add a `
 
 **The first 20 screens.** `bun run screens` opens one local page with the first 20 screens a new person is likely to see across the apps: eqosys's front door and sign-in, then each game's first screen, then the tools. Each screen shows its picture on a computer and on a phone beside a box for every line on it. Save writes that app's `content/first-screen.json` (or the file it already keeps its words in), and **Take new pictures** starts the app headless and looks again. `bun run screens --shots` takes every picture first. The list is `SCREENS` in `scripts/screens.ts`.
 
+**The flow of a whole app.** `flow()` from `@rustybuns/cms/flow` shows an app as the screens a person walks through. The screen you are on stands in front, and behind it is one window for each of its buttons. Click a window to go there. The words of the screen are beside it, and they scroll through the whole app in order. The map shows all the screens by how many presses deep they are, on a computer or on a phone. Below each picture is its squint (a very small copy), its main colours, its count of words and buttons, and how busy it is against the other screens. You give it the list of screens and where each button leads. [Mythic Masters](apps/mythic-masters/README.md) uses it for all 124 of its screens: `bun run cms` in `apps/mythic-masters`.
+
 In an `index.html`, an empty element names its line, `<button data-copy="play"></button>` (`data-copy-placeholder="..."` for an attribute), and `firstScreen()` from `@rustybuns/util/copy` in `vite.config.ts` writes the words in as the page is served or built. A page whose script writes its words imports the JSON.
 
 **Translations.** **Add a language** on the editor's front page makes `content/<lang>/` (`es`, `pt-BR`). Each file gets a translate page that shows the original line below each box. A translation keeps the source's shape and numbers. A blank line shows the original text, and thus a language that is not complete still works.
@@ -500,6 +502,8 @@ The template is [apps/starter-game](apps/starter-game/README.md), a small game t
 
 - `bun run new-game rocket-golf` copies it to `apps/rocket-golf` with the new id, title and `window.rocketGolf` handle, and adds its row to `HANDLES` in `scripts/probe.ts`.
 - New game on the Studio tab (or the Make door of a studio's game that has no repo yet) opens codeSplitter, which makes a repo of yours from the same folder, with the same names changed (`POST /api/github/starter`). The repo is kept, and it has no upstream. On the desktop it can get one later: Send this to GitHub later makes it a push-out mirror of the address you give (`POST /api/repos/:o/:r/mirror/turn {url, ahead}`).
+- A new game plays at once, from its repo, with no build and no deploy. **Play and change** on the repo page opens it and copies a prompt for any AI. The AI reads the game in one call and saves whole files (`read_game` and `save_game_file` in code mode, or `curl`); the open game reloads a few seconds later, and an error shows on the screen with a button that copies it for the AI. The prompt's key opens that one repo and stops after 7 days.
+- A game started from eqosys plays at `/play/<id>` there, with sign-in, saves and parties, before it is in the Library. Only the studio and the friends it invites can open it: a studio member's party link lets a friend in, up to 20 a game. The game runs in a sandboxed frame and never holds a token.
 - Deploy a preview on the repo page says each step in plain words (get the code, install, put it online, check it, take it down). A failed step says what went wrong and what to do; the raw log is under Details for a developer. A green preview shows the next step once, and it can be closed: Deploy, then the Studio on eqosys.
 - Either copy installs on its own, outside the monorepo: it gets `@rustybuns/cli` and `shell-bun` 0.1.11 from npm, and `@rustybuns/util` and `ui` from tarballs in its `vendor/` folder, until 0.1.12 is on npm. `bun run new-game --vendor` packs them again.
 
@@ -1104,6 +1108,16 @@ A scene can show a different set from the game. Mythic Masters has 24 of these f
 A director scene names the film and the second to show. `apps/mythic-masters/src/films/stage.ts` builds the set before the fight, prepares the shaders of every shot, and then draws the set in place of the arena. A film plays in full one time on each device. After that, the game plays only its best two seconds. Any key skips a film. With reduced motion, the camera does not move.
 
 If the set is not ready, the game plays the usual intro, and thus a fight never waits. `bun scripts/film-strips.ts <dir>` shoots each film as one page of frames, a frame for each half second. A reviewer can then read a film without playing it.
+
+</details>
+
+### Real places stand in a game's world at their real size
+
+In Mythic Masters, the Valley of Mexico has things that only it has. You can walk up to Tula's four stone warriors, the round pyramid of Cuicuilco, two painted canal boats with wild axolotls beside them, and firs covered in monarch butterflies.
+
+<details><summary>More</summary>
+
+Each one stands near its own stone on the trail. `SPOTS` in `apps/mythic-masters/src/world/props.ts` says which stone, how many, and how far apart. The pyramid is 110 m across, and thus it is set into the canyon wall. A canal stands level on uneven ground, and the axolotls float at its water line. `mythicMasters.world.toProp("trajinera")` puts you in front of one.
 
 </details>
 
@@ -1920,11 +1934,11 @@ Each time the Second Opinion come back, they have a new disguise and a worse veh
 
 ### The Book speaks up while you walk
 
-After you have walked a while, the Book speaks unasked, in blood ink that bleeds out of its edge and writes across the top of the screen. Sometimes it says where to go next. Sometimes it is only hungry for more creatures. It never speaks close to a fight or a story scene, and it never pauses the game.
+After you have walked a while, the Book has something to say. Its wheel at the foot of the screen lights up, and nothing covers your walk. Open the Book and it writes the line in its Journal, under what the two of you said before. Sometimes it says where to go next. Sometimes it is only hungry for more creatures. It never speaks close to a fight or a story scene, and it never pauses the game.
 
 <details><summary>More</summary>
 
-- Mythic Masters decides when with a pure, seeded scheduler (`src/chatter.ts`). It counts the steps walked and speaks only in a dead zone, with buffers around a fight, a beast close by, a story beat, an arrival and a lookout. There is a minimum gap and a soft maximum. `src/bleed.ts` draws the voice with no bubble and the quill's scratch. The lines are in `content/chatter.json`. Settings > Controls > Book chatter sets it to often, normal, rare or off.
+- Mythic Masters decides when with a pure, seeded scheduler (`src/chatter.ts`). It counts the steps walked and speaks only in a dead zone, with buffers around a fight, a beast close by, a story beat, an arrival and a lookout. There is a minimum gap and a soft maximum. `murmur` in `src/main.ts` writes each line in the Journal and calls you to it: trail chatter only lights the wheel and keeps the newest line, and its word on something you did (a clue, a shut lair, someone on the road) throbs it. The lines are in `content/chatter.json`. Settings > Controls > Book chatter sets it to often, normal, rare or off.
 
 </details>
 
@@ -1946,7 +1960,7 @@ The first time something matters, the Book shows one short card about it: walkin
 
 <details><summary>More</summary>
 
-- Mythic Masters keeps the steps in `content/guides.json` (checked by `GuideBook`) and picks the step with a pure `due` in `src/guides.ts`. The steps the journey has seen are on the save (`Journey.guides`). A card waits while the Book's chatter is speaking or the first fight's coach is up, and it holds the chatter off while you read. Settings > Controls > Book's guides turns them off.
+- Mythic Masters keeps the steps in `content/guides.json` (checked by `GuideBook`) and picks the step with a pure `due` in `src/guides.ts`. The steps the journey has seen are on the save (`Journey.guides`). A card waits while the first fight's coach is up, and it holds the chatter off while you read. Settings > Controls > Book's guides turns them off.
 
 </details>
 
@@ -2455,6 +2469,21 @@ A script plays each app for real in Chrome, records it, and cuts short reels fro
 
 </details>
 
+### Two Fronts plays with only a gamepad, at arm's length
+
+You can play the full war in Two Fronts with a gamepad: the title, the map, the cards and the battles. Two presses take you from the title to your first move.
+
+<details><summary>More</summary>
+
+- A yellow ring always shows which control is in your hand. It moves the way the screen is laid out. The shoulder buttons go through the phases of the turn.
+- At 1280x720, each letter is 24 px or more, and nothing is in the outer 5% of the screen. The phone layout did not change.
+- Start or Esc opens the pause menu: resume, how to play, settings and quit.
+- A new phase, a played card and a fight result each get one short movement. A fight result also shakes the pad. You can turn off the two effects: use reduced motion for the first and the Rumble setting for the second.
+
+See [the game's README](apps/two-fronts/README.md).
+
+</details>
+
 ### Every screen, from a small phone to an open foldable, checked by a robot
 
 One command opens each web app on seven phones and a desktop, and draws a board of screenshots with each place where a layout broke.
@@ -2462,6 +2491,23 @@ One command opens each web app on seven phones and a desktop, and draws a board 
 <details><summary>More</summary>
 
 `bun scripts/phone-smoke.ts` boots each app's dev server and drives Chrome over CDP at an iPhone SE, an iPhone 15, an iPhone 15 Pro Max, a Pixel 8, a Galaxy S23, a folding phone (outer screen and open, upright and sideways) and a desktop. It writes `dist/phone-smoke/index.html`: a screenshot for each screen, and a finding for a page wider than the screen, or a button that is cut off, covered or gone since the laptop layout. It needs only Chrome. `--shard 2/4` splits the apps across runners, and the daily release ring runs it at every size.
+
+</details>
+
+### Git Recon plays on a gamepad from the title to the debrief
+
+You can play all of Git Recon with a gamepad and never touch the keyboard. One press on the title starts your next level.
+
+<details><summary>More</summary>
+
+- An orange ring shows where you are. It moves the way the screen is laid out, and B goes one step back.
+- Start or Esc opens the pause menu: resume, restart, settings and quit.
+- At 1280x720, all the text that you must read is 24 px or more, and nothing is in the outer 5% of the screen. The phone layout did not change.
+- The pad shakes when you hit, and lightly when you miss. The Rumble setting turns it off.
+- `bun run probe git-recon --cmd recon_budget` plays each level and fails one that goes over its frame budget.
+- Other games can use the same menu control: `createPadMenu` in `@rustybuns/game-controls`, with `fakePad` for tests.
+
+See [the game's README](apps/git-recon/README.md).
 
 </details>
 

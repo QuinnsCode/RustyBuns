@@ -94,9 +94,6 @@ button.go { background: var(--hot); color: #1b1408; border-color: transparent; f
 .result .row { justify-content: center; }
 
 .world-hud { position: fixed; inset: 0; pointer-events: none; padding: 12px 16px; }
-.world-hud .where { display: inline-flex; flex-direction: column; gap: 2px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; max-width: min(420px, 100%); }
-.world-hud .where b { font-size: 16px; }
-.world-hud .where small { color: var(--dim); }
 /* Walking together (#3663): the room and who is here, under where you are. */
 .world-hud .together { display: flex; align-items: center; gap: 6px; width: max-content; max-width: min(420px, 100%); margin-top: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; font-size: 12px; }
 .world-hud .together[hidden], .world-hud .lobby[hidden] { display: none; }
@@ -120,14 +117,14 @@ button.go { background: var(--hot); color: #1b1408; border-color: transparent; f
 @keyframes dread-beat { 0%, 100% { filter: brightness(1); } 15% { filter: brightness(1.6); } }
 @media (prefers-reduced-motion: reduce) { .world-hud .dread { animation: none; } }
 /* A titan is hunting (src/world/titan-view.ts): whether it sees you, how far off it is and which way. */
-.titan-eye { pointer-events: auto; touch-action: none; user-select: none; position: fixed; left: 50%; bottom: calc(28px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 8px; width: max-content; padding: 8px 14px; background: #3a0d0a; color: #ffe3d6; border: 1px solid #c8412e; border-radius: 8px; pointer-events: none; }
+.titan-eye { pointer-events: auto; touch-action: none; user-select: none; position: fixed; left: 50%; bottom: calc(92px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 8px; width: max-content; padding: 8px 14px; background: #3a0d0a; color: #ffe3d6; border: 1px solid #c8412e; border-radius: 8px; pointer-events: none; }
 .titan-eye small { font-size: 12px; opacity: 0.85; } .titan-eye kbd { border: 1px solid currentColor; border-radius: 4px; padding: 0 5px; }
 @media (hover: none) and (pointer: coarse) { .titan-eye small { display: none; } } /* there, a thumb on the pill looks back */
 .titan-eye.calm { background: #14261c; color: #d6f0dc; border-color: #4f8a62; }
 .titan-eye[hidden], .titan-soul[hidden] { display: none; }
 /* the shot of a titan rising has the screen to itself */
 #worldHud > * { transition: opacity .3s; }
-#worldHud.titan-shot > *, body:has(#worldHud.titan-shot) :is(#moveKeys, .bleed) { opacity: 0; pointer-events: none; }
+#worldHud.titan-shot > *, body:has(#worldHud.titan-shot) #moveKeys { opacity: 0; pointer-events: none; }
 .titan-eye svg { width: 18px; height: 18px; display: block; }
 .titan-eye span { min-width: 48px; text-align: right; font-variant-numeric: tabular-nums; }
 /* It took you: the light goes, and the Book has hold of your soul. */
@@ -137,7 +134,7 @@ button.go { background: var(--hot); color: #1b1408; border-color: transparent; f
 @media (max-width: 600px) { .titan-eye { bottom: auto; top: calc(200px + env(safe-area-inset-top)); } }
 .world-hud .toast { position: absolute; z-index: 1; left: 50%; top: 30%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; width: max-content; max-width: calc(100% - 32px); }
 /* down in a lair's dungeon the line stands clear of the doorway ahead */
-.world-hud.delving :is(.goal, .map) { display: none; } /* the trail and the map have nothing to say down here */
+.world-hud.delving .place { display: none; } /* the trail and the map have nothing to say down here */
 @media (min-width: 701px) and (max-width: 1360px) { .world-hud.delving .toast { left: auto; right: 72px; transform: none; max-width: min(440px, calc(100% - 480px)); } }
 .world-hud.delving .toast { top: 16px; max-width: min(440px, calc(100vw - 24px)); }
 @media (max-width: 900px) { .world-hud.delving .toast { top: 162px; } }
@@ -145,14 +142,9 @@ button.go { background: var(--hot); color: #1b1408; border-color: transparent; f
 .world-hud .road { position: absolute; transform: translate(-50%, -100%); display: grid; justify-items: center; gap: 2px; text-align: center; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; width: max-content; max-width: min(260px, calc(100% - 32px)); font-size: 12px; }
 .world-hud .road b { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; }
 .world-hud .road small { color: var(--dim); }
-/* the first goal (#4671), up at the top in the middle until the first keeper is beaten */
-.world-hud .goal { position: absolute; left: 50%; top: 16px; transform: translateX(-50%); margin: 0; max-width: min(520px, calc(100% - 32px)); text-align: center; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 16px; font-size: 18px; font-weight: 600; }
 .world-hud .tag { position: absolute; transform: translate(-50%, -100%); display: grid; justify-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; font-size: 12px; width: max-content; }
 .world-hud .tag small { display: inline-flex; align-items: center; gap: 4px; color: var(--dim); }
 .world-hud .tag .gap { font: 400 16px/1.1 var(--f-hand); color: #e0563f; transform: rotate(-2deg); margin-top: 2px; text-shadow: 0 1px 0 #2a1b10; } /* the Book: this one stands over your lead (src/gap.ts) */
-.world-hud .map { position: absolute; right: 16px; bottom: 16px; width: 288px; image-rendering: auto; border: 1px solid var(--line); border-radius: 6px; pointer-events: auto; cursor: pointer; }
-.world-hud.big-map .map { left: 50%; top: 50%; right: auto; bottom: auto; transform: translate(-50%, -50%); width: min(960px, calc(100vw - 32px)); }
-.world-hud .where .seen { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; }
 /* the movement card (main.ts drawMoveCard): a few key caps on a dark plate so they read over snow, sky or a lit arena */
 .move-keys { position: fixed; left: 16px; bottom: 16px; z-index: 4; pointer-events: none; display: flex; gap: 12px; align-items: center; padding: 6px 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; font-size: 12px; color: var(--ink); }
 .move-keys[hidden] { display: none; }
@@ -161,10 +153,7 @@ button.go { background: var(--hot); color: #1b1408; border-color: transparent; f
 
 @media (max-width: 640px) {
   .world-hud .arrive { top: 96px; }
-  .world-hud .map { width: 168px; }
-  .world-hud .info { right: auto; left: 16px; bottom: calc(16px + 112px + 8px + 48px); }
-  .touch.world .buttons { bottom: calc(16px + 112px + 12px); }
-  .world-hud .where { max-width: calc(100% - 56px); } /* clear of the cog and the colour wheel top right */
+  .touch.world .buttons { bottom: calc(16px + 222px + 12px); }
   .picks { grid-template-columns: 1fr; }
   .tiles { grid-template-columns: repeat(2, 1fr); max-height: 30vh; }
 }
@@ -209,11 +198,7 @@ button:disabled { opacity: 0.35; cursor: default; }
 .pages li { font-size: 13px; background: rgba(255, 255, 255, 0.04); border-radius: 6px; padding: 6px 8px; }
 .pages b { margin-right: 6px; }
 .result .page { display: inline-flex; gap: 6px; align-items: baseline; max-width: 560px; text-align: left; background: rgba(125, 255, 176, 0.08); border-radius: 8px; padding: 8px 10px; }
-.world-hud .where .sec { display: inline-flex; align-items: center; gap: 6px; color: #cfe8d6; }
 /* the Book's one objective (src/next.ts), in its hand: what to do next, always on screen while you walk */
-.world-hud .where .next { display: inline-flex; align-items: center; gap: 6px; font: 400 17px/1.15 var(--f-hand); color: #f3e2b8; }
-.world-hud .where .next svg { flex: none; }
-.world-hud .book { position: absolute; right: 16px; bottom: calc(16px + 168px + 8px); pointer-events: auto; padding: 10px; border-radius: 50%; }
 /* a screen's words, out of the way (index.html): a small "?" opens them as a popover; a click outside or Escape shuts it */
 button.info { display: inline-grid; place-items: center; width: 30px; height: 30px; padding: 0 !important; box-sizing: border-box; border-radius: 50%; vertical-align: middle; opacity: 0.75; cursor: help; }
 button.info:hover, button.info:focus-visible { opacity: 1; }
@@ -222,12 +207,10 @@ button.info svg { width: 18px; height: 18px; margin: 0; flex: none; }
 .about[popover]::backdrop { background: rgba(0, 0, 0, 0.35); }
 .about p { margin: 0 0 10px; }
 .about p:last-child { margin-bottom: 0; }
-.world-hud .info { position: absolute; right: 16px; bottom: calc(16px + 168px + 8px + 48px); pointer-events: auto; }
 @media (max-width: 640px) {
   .four, .five { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .lineup li { grid-template-columns: 1fr auto auto; }
   .lineup .xp { grid-column: 1 / -1; order: 5; }
-  .world-hud .book { bottom: calc(16px + 112px + 8px); right: auto; left: 16px; }
 }
 
 /* the shared Controls cog, top right on every screen; the fight HUD and the world map keep clear of it */
@@ -427,7 +410,7 @@ body:has(#hud[hidden]) .hud-chooser { display: none; }
 .eq-coach[hidden] { display: none; }
 .gapnote .demand .sig { display: inline; font-size: 16px; margin-left: 0.6em; }
 @keyframes gapnote-in { from { opacity: 0; transform: translateY(-10px) rotate(-3deg); } }
-@media (max-width: 640px) { .gapnote { top: 118px; width: calc(100vw - 28px); padding: 8px 12px 6px; } .gapnote .demand { font-size: 15px; } .eq-coach:not(.mm-guide) { top: 118px; left: 14px; right: 14px; width: auto; } .world-hud .goal { top: 158px; font-size: 15px; padding: 8px 12px; width: max-content; } }
+@media (max-width: 640px) { .gapnote { top: 118px; width: calc(100vw - 28px); padding: 8px 12px 6px; } .gapnote .demand { font-size: 15px; } .eq-coach:not(.mm-guide) { top: 118px; left: 14px; right: 14px; width: auto; } }
 @media (prefers-reduced-motion: reduce) { .gapnote { animation: none; } }
 /* Your ground's colour (Settings, Account): 64 swatches, 8 across; a friend's is crossed out, yours ringed. Over the tome's
    own .paper button look (tome.css), hover included. */
@@ -448,27 +431,6 @@ body:has(#hud[hidden]) .hud-chooser { display: none; }
 .coop-ask[hidden] { display: none; }
 .coop-ask p { margin: 0; }
 
-/* The Book's voice on the trail (src/bleed.ts, #7209): blood ink bled from the Book's edge, no bubble. It sits in the band
-   above your fighter, clear of the stick and the HUD, and takes no clicks. */
-.bleed { position: fixed; inset: 0; pointer-events: none; z-index: 6; }
-.bleed-thread { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.bleed-thread path { fill: none; stroke: #7b1d14; stroke-width: 2.4; stroke-linecap: round; opacity: 0.8; filter: drop-shadow(0 0 2px rgba(60, 8, 4, 0.6)); transition: stroke-dashoffset 0.65s cubic-bezier(0.5, 0, 0.3, 1), opacity 1.2s; }
-.bleed-line { position: absolute; left: 50%; top: clamp(150px, 22vh, 200px); transform: translateX(-50%); width: max-content; max-width: min(30ch, calc(100% - 40px)); margin: 0; text-align: center;
-  font-family: "Fondamento", "Covered By Your Grace", "Bradley Hand", cursive; font-size: clamp(21px, 2.6vw, 32px); line-height: 1.3; color: #9c2a1c;
-  text-shadow: 0 0 1px #4d0f09, 0 0 10px rgba(246, 232, 205, 0.55), 0 0 22px rgba(246, 232, 205, 0.25); transition: color 0.9s, opacity 1.4s, filter 1.4s; }
-/* a smear of lamplit page behind the ink, feathered to nothing: blood red alone went missing against the night */
-.bleed-line::before { content: ""; position: absolute; z-index: -1; inset: -8px -20px; border-radius: 26px; background: rgba(238, 222, 186, 0.92); filter: blur(12px); }
-body:has(.bleed:not([hidden])) .world-hud .toast { top: 52%; }
-.bleed-line span { display: inline-block; position: relative; opacity: 0; filter: blur(3px); transform: translateY(-3px) scale(1.06); animation: bleed-in 0.5s ease-out forwards; }
-.bleed-line span.drip::after { content: ""; position: absolute; left: 55%; top: 82%; width: 2px; height: 0; border-radius: 0 0 2px 2px; background: currentColor; animation: bleed-drip 1.8s 0.35s ease-in forwards; animation-delay: inherit; }
-.bleed.dry .bleed-line { color: #5a1610; }
-.bleed.dry .bleed-thread path, .bleed.gone .bleed-thread path { opacity: 0; }
-.bleed.gone .bleed-line { opacity: 0; filter: blur(2px); }
-@keyframes bleed-in { 60% { opacity: 1; filter: blur(0.6px); } to { opacity: 1; filter: none; transform: none; } }
-@keyframes bleed-drip { 0% { height: 0; opacity: 0; } 15% { opacity: 1; } 80% { height: 0.7em; opacity: 0.9; } to { height: 0.8em; opacity: 0; } }
-.still .bleed-line span { animation: none; opacity: 1; filter: none; transform: none; }
-.still .bleed-line span.drip::after, .still .bleed-thread { display: none; }
-
 /* The Book's guide card (src/guides.ts, #7567): the shared coach card, but it can be pressed (Show me, Got it), it sits
    under the coach's place, and it has no side stripe. "Show me" rings the thing with a concentric outline, never a scale. */
 .eq-coach.mm-guide { pointer-events: auto; top: 84px; box-shadow: var(--ui-shadow); }
@@ -485,7 +447,7 @@ body:has(.bleed:not([hidden])) .world-hud .toast { top: 52%; }
 .eq-coach.mm-guide.in-fight { top: auto; bottom: 64px; }
 @media (max-width: 600px) { .eq-coach.mm-guide.in-fight { top: calc(168px + env(safe-area-inset-top)); bottom: auto; } }
 /* On a middling window the goal keeps to the space between where you are and the two buttons, not over the card. */
-@media (min-width: 701px) and (max-width: 1360px) { .world-hud .goal { left: auto; right: 72px; transform: none; max-width: calc(100% - 520px); font-size: 16px; } .world-hud .arrive { top: 150px; } }
+@media (min-width: 701px) and (max-width: 1360px) { .world-hud .arrive { top: 150px; } }
 /* On the trail, on a wide screen, the guide stands in the left margin under where you are, not over your own back. */
 @media (min-width: 900px) { .eq-coach.mm-guide:not(.in-fight) { top: 176px; left: 12px; right: auto; translate: none; transform: none; margin: 0; width: min(330px, 30vw); } }
 /* a message in the world while that card is up: in the space beside it, or under it where the card is across the top (#8259) */

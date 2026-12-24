@@ -564,6 +564,7 @@ export class FileDurableObject {
     if (this.where) {
       const [owner, repo, path] = this.where;
       this.logging = this.logging.then(() => recordEdits(this.env, { owner, repo, path }, r.applied, this.recent, claim)).catch(() => {});
+      this.notePlay(owner, repo);
     }
     // A branch's edit: the branch has changed since its checks ran, and may queue a run of them.
     if (this.onBranch) {
@@ -629,6 +630,17 @@ export class FileDurableObject {
       await this.ctx.storage.put("authors", [...known]);
     }).catch(() => { for (const w of fresh) known.delete(w); });
   }
+
+  /** Main changed: a game open from this repo hears so by its next poll (play.ts). Edits that land while one waits share its write. */
+  notePlay(owner: string, repo: string) {
+    if (this.playNoted || !this.env.DB) return;
+    this.playNoted = true;
+    this.logging = this.logging.then(() => {
+      this.playNoted = false;
+      return this.env.DB.prepare("UPDATE repos SET play_rev = play_rev + 1 WHERE owner = ? AND name = ? AND play_rev IS NOT NULL").bind(owner, repo).run();
+    }).then(() => {}, () => {});
+  }
+  playNoted = false;
 
   /** Every op after rev `since` (up to `until`), a page at a time by key range, so a long log is never read whole. */
   async *ops(since: number, until = Infinity): AsyncGenerator<Applied> {

@@ -54,5 +54,5 @@ ${S} .bind small { flex-basis: 100%; text-align: center; color: #8a949f; font-we
 }`,
   render: (v) => v.sides.map((f, i) => side(f, i, v)).join("")
     + `<div class="clock">${String(v.clock).padStart(2, " ")}</div>`
-    + (v.bind ? `<div class="bind">${icon("link")}<b>${esc(v.bind.key)}</b> BIND ${Math.round(v.bind.chance * 100)}% · INK ${v.bind.ink}${v.bind.note ? `<small>${esc(v.bind.note)}</small>` : ""}</div>` : ""),
+    + (v.bind ? `<div class="bind">${icon("link")}<b>${esc(v.bind.key)}</b> BIND ${v.bind.word} · INK ${v.bind.ink}${v.bind.note ? `<small>${esc(v.bind.note)}</small>` : ""}</div>` : ""),
 };

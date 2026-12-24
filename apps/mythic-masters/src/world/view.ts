@@ -6,7 +6,8 @@
 import * as THREE from "three";
 import { b64url } from "@rustybuns/util/bytes";
 import { clamp, esc, lerp, vista } from "@rustybuns/util";
-import { actionOf } from "../binds.ts";
+import { keyName } from "@rustybuns/game-controls";
+import { actionOf, keymap } from "../binds.ts";
 import { NO_STICK, push, type Stick } from "../controls.ts";
 import { icon } from "../icons.ts";
 import { NIGHT, tierOf } from "../tiers.ts";
@@ -15,13 +16,14 @@ import { undertowView } from "./undertow-view.ts";
 import type { Under } from "./undertow.ts";
 import { deckOf, HALF as DECK_HALF, onRoad, planksOf, ROAD_PACE } from "./causeway.ts";
 import { alongTrail, type Crumb, Walker3d } from "./walker3d.ts";
-import { Bearer, HEIGHT, NO_ID } from "./bearer.ts";
+import { Bearer, HEIGHT, NO_ID, POOL_LIGHT } from "./bearer.ts";
 import { body, creature, ROSTER, type Creature } from "../roster.ts";
 import { stir, stirOf, type Released } from "../released.ts";
 import { REGIONS, type Biome, type Region } from "../regions.ts";
 import { SECTIONS, sections, type Journey } from "../journey.ts";
-import { ARENA_R, arenaOf, COLS, explore, explored, gateShut, setTravel, travelOf, pace, WADE_DEPTH, type Gait, FOG, FOG_W, isSeen, meet, NIGHT_MEET_R, newSeen, openRegions, opensRoadTo, OWNER, regionAt, onLake, ownerAt, riverAt, ROWS, sendHome, spawn, STEP, GROUND_N, scattered, surface, waterAt, wildsNear, heightAt, type Wild } from "./world.ts";
+import { ARENA_R, arenaOf, COLS, explore, explored, gateShut, setTravel, travelOf, pace, WADE_DEPTH, type Gait, FOG, FOG_H, FOG_W, isSeen, meet, NIGHT_MEET_R, newSeen, openRegions, opensRoadTo, OWNER, regionAt, onLake, ownerAt, riverAt, ROWS, sendHome, spawn, STEP, GROUND_N, scattered, surface, waterAt, wildsNear, heightAt, type Wild } from "./world.ts";
 import { FEEL_ATTR, groundFeel, groundLook, groundWeights, HEAVE_ATTR, heaveOf, loadGround, moundNoise, WEIGHT_ATTRS, LAYER_COUNT, type Cover } from "./ground.ts";
+import { BLOOD, INK, inkMap, type MapView, PAPER } from "./ink-map.ts";
 import { landMarks } from "./land-view.ts";
 import { highRoadsView } from "./highroad-view.ts";
 import { inReach, LINES as TOP_LINES, lipOf, nearTop, SLIDE_V, slideAt } from "./highroad.ts";
@@ -172,6 +174,9 @@ export interface WorldHooks {
   cases?: CaseHooks;
   /** The titans (titan-view.ts): whether one may rise now, and what the Book makes of it afterwards. */
   titans?: TitanHooks;
+  /** A line the Book has for you, for its Journal. */
+  /** The Book has something to say: `quiet` only writes it down, the rest call you to it, harder each time. */
+  book?(line: string, how?: "quiet" | "soft" | "word" | "dread"): void;
   /** The region's case (#8224): what a place (`city:<n>:<who>`) has to tell you at this hour, or null. */
   /** The Book's one objective (src/next.ts): its line under where you are, and the region (and section) the map's ink line points at. */
   next?(): { line: string; n?: number; k?: number; at?: { x: number; z: number } } | null;
@@ -1014,7 +1019,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       if (g.out >= LANTERN_OUT) { g.b.dispose(); gary = null; garyLamp.visible = false; lampBead.color.setHex(0xffc56e); lampHalo.opacity = 0.6; }
       return;
     }
-    while (g.said < GARY.length && g.t >= GARY[g.said]![0]) toast(`${icon("message-circle")} ${esc(GARY[g.said++]![1].replace("{it}", g.it))}`);
+    while (g.said < GARY.length && g.t >= GARY[g.said]![0]) theirs(GARY[g.said++]![1].replace("{it}", g.it), { x: g.x, y: standY(g.x, g.z), z: g.z });
     if (g.t >= 17 && !g.to) { const c = stalkerNear(open), a = c ? Math.atan2(c.z - g.z, c.x - g.x) : facing + Math.PI / 2; g.to = { x: g.x + Math.cos(a) * 90, z: g.z + Math.sin(a) * 90 }; }
     // Beside you until he sees it; then off into the dark at a jog.
     const tx = g.to ? g.to.x : me.x + Math.cos(facing + Math.PI / 2) * 3, tz = g.to ? g.to.z : me.z + Math.sin(facing + Math.PI / 2) * 3;
@@ -1052,7 +1057,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     dread = dark && !peace && !shot && !titans.on ? stalk(dread, dt, safeD) : 0;
     if (!dread) stalkerDen = null;
     stalker = dread > 0 ? stalkerNear(open) : null;
-    if (was < 0.15 && dread >= 0.15) toast(`${icon("footprints")} Something is following you. Get back to the lights.`);
+    if (was < 0.15 && dread >= 0.15) mine("Something is following me. Back to the lights.");
     if (dark && !wasDark) {
       if (!titans.on && hooks.firstNight?.()) {
         const it = stalkerNear(open);
@@ -1125,7 +1130,6 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       mat.color.setHex(regionN(n).tier === "high-level" ? 0xff4a3a : beaten.has(n) ? 0x6ad37a : open.has(n) ? 0xffb347 : 0x8a8f99);
       for (const o of parts) o.visible = open.has(n) || regionN(n).tier === "high-level";
     }
-    paintMap();
     floraDirty = true;
   }
   const regionN = (n: number) => REGIONS[n - 1]!;
@@ -1153,7 +1157,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     touched.clear();
     shape(r0, r1, c0, c1);
     drawMist(openRegions(beaten));
-    mapStale = true; floraDirty = true;
+    floraDirty = true;
   }
 
   // --- you ---------------------------------------------------------------------------------------------------
@@ -1225,12 +1229,37 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     const hw = roadEl.offsetWidth / 2 + 8, x = ((p.x + 1) / 2) * innerWidth, y = ((1 - p.y) / 2) * innerHeight;
     roadEl.style.left = `${clamp(x, hw, innerWidth - hw)}px`; roadEl.style.top = `${clamp(y, roadEl.offsetHeight + 8, innerHeight - 8)}px`;
   }
-  const map = hud.querySelector<HTMLCanvasElement>("canvas")!, MW = (COLS - 1) / 2, MH = (ROWS - 1) / 2;
-  map.width = MW; map.height = MH;
-  const ctx = map.getContext("2d"), img = ctx?.createImageData(MW, MH), base = new Uint8ClampedArray(MW * MH * 4);
+  // Three sizes (#worldHud's class): the scrap in the corner, `mid-map` a bigger one with the places named, `big-map` the whole page.
+  const map = hud.querySelector<HTMLCanvasElement>("canvas")!, placeEl = hud.querySelector<HTMLElement>(".place")!, tools = hud.querySelector<HTMLElement>(".map-tools")!;
+  const ctx = map.getContext("2d"), ink = inkMap();
+  tools.innerHTML = ([["x", "Close the map"], ["plus", "Zoom in"], ["minus", "Zoom out"], ["navigation", "Find me"]] as const).map(([k, t]) => `<button type="button" data-map="${k}" title="${t}" aria-label="${t}">${icon(k)}</button>`).join("");
+  // where you have walked, one pixel a fog cell
+  const walked = document.createElement("canvas"); walked.width = FOG_W; walked.height = FOG_H;
+  const wctx = walked.getContext("2d"), wimg = wctx?.createImageData(FOG_W, FOG_H);
+  let walkedStale = true;
   // A toast's 3.5 s run only while the world does: the Book talking over it, a pause or a fight holds it (#4145).
-  let toastUntil = 0, ranAt = 0, mapAt = 0, mapStale = false;
-  function toast(html: string, ms = 3500) { toastEl.innerHTML = html; toastEl.hidden = false; toastUntil = (ranAt = performance.now()) + ms; }
+  let toastUntil = 0, ranAt = 0, mapAt = 0;
+  function toast(html: string, ms = 3500) { toastEl.innerHTML = html; toastEl.hidden = false; toastUntil = (ranAt = performance.now()) + ms; toastEl.className = "toast"; toastEl.style.cssText = ""; speaker = null; }
+  const youAt = () => { if (isle) { const s = isle; return { x: s.at.x, y: isleY(s, s.at.x, s.at.z), z: s.at.z }; } if (inside) { const p = toWorld(inside.t, inside.at); return { x: p.x, y: inside.y, z: p.z }; } if (city) { const p = cityToWorld(city.c, city.at); return { x: p.x, y: city.y + city.at.y, z: p.z }; } const y = hereRoad() && youY ? youY : fineY(me.x, me.z); return { x: me.x, y: Number.isFinite(y) ? y : drawnY(me.x, me.z), z: me.z }; };
+  // Who is talking. You think out loud and people answer you, both in a bubble over the head it comes from; the Book
+  // never does: what it has to say goes in its own pages (`hooks.book`). A plain strip is left for news of the world.
+  type Spot3 = { x: number; y: number; z: number };
+  let speaker: (() => Spot3) | null = null;
+  const mouth = new THREE.Vector3();
+  const bubble = (line: string, by: "you" | "them", from: () => Spot3, ms = readMs(line)) => { toast(`<span>${esc(line)}</span>`, ms); toastEl.classList.add("bubble", by); speaker = from; hangBubble(); };
+  const mine = (line: string, ms?: number) => bubble(line, "you", youAt, ms);
+  const theirs = (line: string, at: Spot3, ms?: number) => bubble(line, "them", () => at, ms);
+  /** You say what you see, its first sentence; what the Book makes of it goes in its Journal. */
+  const find = (line: string) => { mine(/^.*?[.?!](?=\s|$)/.exec(line)?.[0] ?? line); hooks.book?.(line, "quiet"); };
+  /** Keeps the bubble over its speaker's head, on the screen, with its tail on them. */
+  function hangBubble() {
+    if (!speaker || toastEl.hidden) return;
+    const p = speaker(); mouth.set(p.x, p.y + HEIGHT + 0.25, p.z).project(camera);
+    const hw = toastEl.offsetWidth / 2, x = ((mouth.x + 1) / 2) * innerWidth, y = ((1 - mouth.y) / 2) * innerHeight, seen = mouth.z < 1;
+    const at = clamp(seen ? x : innerWidth / 2, hw + 10, Math.max(hw + 10, innerWidth - hw - 10));
+    toastEl.style.left = `${at}px`; toastEl.style.top = `${clamp(seen ? y : innerHeight * 0.4, toastEl.offsetHeight + 22, innerHeight * 0.7)}px`;
+    toastEl.style.setProperty("--tail", `${clamp(x - at, 22 - hw, hw - 22)}px`);
+  }
   /** How long a line stays up: long enough to read it twice. */
   const readMs = (line: string) => clamp(line.length * 60, 3500, 14_000);
   const places = poiView(group, camera, onFloor, hooks.places, (p) => p.kind === "cave" ? enterCave(p.id) : enterTown(p.id), undefined, () => hooks.cases?.signs(me.region, dark) ?? []);
@@ -1319,11 +1348,11 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     if (key !== s.near) {
       s.near = key;
       const p = poiById(t.id);
-      if (by && "board" in by && p) { const said = hooks.places?.reach(p, !marked(log, p)); if (said) toast(`${icon("binoculars")}${esc(said)}`); }
+      if (by && "board" in by && p) { const said = hooks.places?.reach(p, !marked(log, p)); if (said) mine(said); }
       else if (by && "person" in by) {
         const told = hooks.cases?.ask(`town:${t.n}:${t.hunt.k}:${by.person.id}`, dark);
-        if (told) toast(`${icon("message-circle")}${esc(told)}`, readMs(told));
-        else toast(`${icon("message-circle")}${esc(townLine(t, by.person, stageOf(log, t.id), hooks.rumours?.() ?? [], (visits.get(t.id) ?? 1) - 1))}`);
+        const w = toWorld(t, by.person.at);
+        theirs(told || townLine(t, by.person, stageOf(log, t.id), hooks.rumours?.() ?? [], (visits.get(t.id) ?? 1) - 1), { x: w.x, y: s.y, z: w.z });
       }
     }
     if (toastUntil && performance.now() > toastUntil) { toastEl.hidden = true; toastUntil = 0; }
@@ -1404,9 +1433,9 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     const who = cityBeside(c.n, s.at, dark), key = who ? `${who.id}:${dark}` : null, near = who ? undefined : passers(c, clock, dark).find((q) => Math.hypot(q.x - s.at.x, q.z - s.at.z) < 1.9 && Math.abs(q.y - s.at.y) < 1);
     if (key !== s.near) {
       s.near = key;
-      if (who) { s.met.add(who.id); const said = heard(c.n, who.id, dark, hooks.cases?.ask); toast(`${icon("message-circle")}${esc(said)}`, clamp(said.length * 60, 3500, 14_000)); }
+      if (who) { s.met.add(who.id); const said = heard(c.n, who.id, dark, hooks.cases?.ask); const q = who.at[dark ? "night" : "day"], w = cityToWorld(c, q); theirs(said, { x: w.x, y: s.y + q.y, z: w.z }); }
     }
-    if ((near?.id ?? null) !== s.passed) { s.passed = near?.id ?? null; if (near && toastEl.hidden) toast(`${icon("message-circle")}${esc(overheard(c.n, heardTurn++, dark))}`); }
+    if ((near?.id ?? null) !== s.passed) { s.passed = near?.id ?? null; if (near && toastEl.hidden) { const w = cityToWorld(c, near); theirs(overheard(c.n, heardTurn++, dark), { x: w.x, y: s.y + near.y, z: w.z }); } }
     if (toastUntil && performance.now() > toastUntil) { toastEl.hidden = true; toastUntil = 0; }
     s.you.update(s.at.x, s.at.y, s.at.z, s.facing);
     // the camera: behind you, in close where a wall is, never inside one
@@ -1695,61 +1724,71 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     return d < 50 ? nx.line : `${nx.line} ${d < 1000 ? `${Math.round(d / 50) * 50} m` : `${(d / 1000).toFixed(1)} km`} ${COMPASS[(Math.round(Math.atan2(dx, -dz) / (Math.PI / 4)) + 8) % 8]}.`;
   }
   let goalShown: string | undefined;
+  const mapKey = hud.querySelector<HTMLElement>(".map-key")!;
   function drawWhere() {
     goalShown = goal();
     const g = regionN(me.region), tier = TIER[g.tier], pct = Math.round(explored(seen, g.n) * 100);
     const t = TRAILS.get(g.n), done = hooks.cleared(g.n), b = trekAt.band;
     const sec = t && b ? `<small class="sec">${icon("flag")}${b}/${SECTIONS} ${esc(sections(g)[b - 1]!.name)}${done >= SECTIONS ? "" : ` · ${done} cleared`}</small>` : "";
-    where.innerHTML = `<b>${g.n}. ${esc(g.name)}</b>${sec}${tier ? `<span class="tier ${g.tier}">${icon("triangle-alert")}${tier}</span>` : beaten.has(g.n) ? `<span class="tier won">arena won</span>` : ""}<small>${esc(tales(g, hiddenName))}</small><small class="seen">${icon("footprints")}${pct}% explored</small>${goalShown ? `<small class="next">${icon("feather")}${esc(goalShown)}</small>` : ""}`;
+    where.innerHTML = `<b>${esc(g.name)}</b>${tier ? `<span class="tier ${g.tier}">${icon("triangle-alert")}${tier}</span>` : beaten.has(g.n) ? `<span class="tier won">arena won</span>` : ""}${goalShown ? `<small class="next">${esc(goalShown)}</small>` : ""}${sec}<small class="seen">${icon("footprints")}${pct}% explored</small>`;
+    mapKey.textContent = keymap.get("map").map(keyName).join(" ");
   }
-  /** The map's land and sea from the ground's current colours; the fog and you go on top in drawMap. */
-  function paintMap() {
-    const shore = new THREE.Color(0x3f7aa8), deep = new THREE.Color(0x1d3a52), rgb = { r: 0, g: 0, b: 0 };
-    for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
-      const i = (y * 2 + 1) * COLS + x * 2 + 1, o = (y * MW + x) * 4, h = w.y[i]!;
-      if (!OWNER[i] || h < 0) c.copy(deep).lerp(shore, clamp(1 + h / 3, 0, 1));
-      else {
-        c.setRGB(col[i * 3]!, col[i * 3 + 1]!, col[i * 3 + 2]!);
-        // Grey pieces keep a faint outline on paper, where there's no mist to tell them apart.
-        const o = seamWith[i]!;
-        if (o) c.multiplyScalar(lerp(0.8, 1, Math.min(ease(rise[OWNER[i]!]!), ease(rise[o]!))));
-      }
-      c.getRGB(rgb, THREE.SRGBColorSpace);
-      base[o] = rgb.r * 255; base[o + 1] = rgb.g * 255; base[o + 2] = rgb.b * 255; base[o + 3] = 255;
-    }
+  type MapSize = "small" | "mid" | "big";
+  const mapSize = (): MapSize => (hud.classList.contains("big-map") ? "big" : hud.classList.contains("mid-map") ? "mid" : "small");
+  /** The whole page's own view: where it looks and how close, kept while you drag and zoom. */
+  let page: MapView = { x: 0, z: 0, m: 30 };
+  const farOut = () => Math.max(w.width / innerWidth, w.depth / innerHeight);
+  function lookAt(v: MapView) {
+    const m = clamp(v.m, 8, farOut()), hw = (innerWidth * m) / 2, hh = (innerHeight * m) / 2;
+    page = { m, x: hw * 2 >= w.width ? w.width / 2 : clamp(v.x, hw, w.width - hw), z: hh * 2 >= w.depth ? w.depth / 2 : clamp(v.z, hh, w.depth - hh) };
   }
+  function setMap(size: MapSize) {
+    if (size === "big") lookAt({ x: me.x, z: me.z, m: 28 });
+    hud.classList.toggle("mid-map", size === "mid"); hud.classList.toggle("big-map", size === "big");
+    drawMap();
+  }
+  /** Where the Book sends you: its place, its region's stone, or the arena. */
+  const bound = () => { const nx = hooks.next?.(); return nx?.n === undefined ? null : nx.at ?? (nx.k === undefined ? undefined : TRAILS.get(nx.n)?.stones[nx.k]) ?? arenaOf(regionN(nx.n)); };
+  /** The two near maps hold you and where you are bound, as close as that allows; past 3.5 km it is you in the middle. */
+  function nearView(wide: number, high: number): MapView {
+    const to = bound(), gone = to ? Math.hypot(to.x - me.x, to.z - me.z) : Infinity, both = !!to && gone < 2600;
+    const across = both ? clamp(Math.max(Math.abs(to.x - me.x) * 1.7, (Math.abs(to.z - me.z) * 1.9 * wide) / high), 900, 5200) : 1300;
+    return { x: both ? (me.x + to.x) / 2 : me.x, z: both ? (me.z + to.z) / 2 : me.z, m: across / wide };
+  }
+  let shownView: MapView = { x: 0, z: 0, m: 1 };
   /** The faction people's marks on the map (MapPin), set from outside twice a second. */
   let pins: readonly MapPin[] = [];
   function drawMap() {
-    if (!ctx || !img) return;
-    const open = openRegions(beaten), d = img.data, fog = [PARCHMENT >> 16, (PARCHMENT >> 8) & 255, PARCHMENT & 255] as const;
-    d.set(base);
-    for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
-      const n = OWNER[(y * 2 + 1) * COLS + x * 2 + 1]!;
-      if (!n || !open.has(n) || isSeen(seen, Math.floor((y * 2 * STEP) / FOG) * FOG_W + Math.floor((x * 2 * STEP) / FOG))) continue;
-      const o = (y * MW + x) * 4;
-      // Paper, with a faint grain so it reads as unknown rather than as another sandy region.
-      const grain = ((x * 7 + y * 13) % 5) * 3;
-      for (let k = 0; k < 3; k++) d[o + k] = lerp(d[o + k]!, fog[k]! - grain, 0.9);
+    const wide = map.clientWidth, high = map.clientHeight, size = mapSize();
+    if (!ctx || !wide || !high) return;
+    const dpr = Math.min(2, devicePixelRatio || 1), open = openRegions(beaten);
+    if (map.width !== Math.round(wide * dpr) || map.height !== Math.round(high * dpr)) { map.width = Math.round(wide * dpr); map.height = Math.round(high * dpr); }
+    if (walkedStale && wctx && wimg) {
+      for (let i = 0; i < FOG_W * FOG_H; i++) { const o = i * 4; wimg.data[o] = 138; wimg.data[o + 1] = 100; wimg.data[o + 2] = 32; wimg.data[o + 3] = isSeen(seen, i) ? 110 : 0; }
+      wctx.putImageData(wimg, 0, 0); walkedStale = false;
     }
-    ctx.putImageData(img, 0, 0);
-    const k = MW / w.width;
+    const v = shownView = size === "big" ? page : nearView(wide, high), nx = hooks.next?.(), to = bound();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, wide, high);
+    ink.draw(ctx, wide, high, v, { region: me.region, open, walked, size: { w: w.width, h: w.depth } }, size === "big");
+    // the marks were drawn for a map of one pixel to 400 m: the same strokes, moved under this view and made its size
+    const S = size === "small" ? 1.5 : 2, k = 1 / v.m / S;
+    ctx.save(); ctx.translate(wide / 2 - v.x / v.m, high / 2 - v.z / v.m); ctx.scale(S, S);
     for (const g of REGIONS) if (g.tier === "high-level" && open.has(g.n) || beaten.has(g.n)) {
       const a = arenaOf(g);
-      ctx.fillStyle = beaten.has(g.n) ? "#6ad37a" : "#ff4a3a";
+      ctx.fillStyle = beaten.has(g.n) ? "#3d5634" : BLOOD;
       ctx.beginPath(); ctx.arc(a.x * k, a.z * k, 2, 0, Math.PI * 2); ctx.fill();
     }
     // the case's search ring: dashed while answers are left, solid round the lair once it is solved
     for (const n of open) {
       const c = hooks.cases?.ring(n);
       if (!c) continue;
-      ctx.strokeStyle = c.sure ? "#ff5a3a" : "#f2e27a"; ctx.lineWidth = 1.6; ctx.setLineDash(c.sure ? [] : [4, 3]);
+      ctx.strokeStyle = c.sure ? BLOOD : INK; ctx.lineWidth = 1.2; ctx.setLineDash(c.sure ? [] : [4, 3]);
       ctx.beginPath(); ctx.arc(c.x * k, c.z * k, Math.max(c.r * k, 6), 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
     }
     // the stone to walk to next in each region still to win: a red ring, dark round the outside so it shows on any ground
     for (const n of open) {
       const p = beaten.has(n) ? undefined : TRAILS.get(n)?.stones[hooks.cleared(n)];
-      if (p) for (const [r, c, wide] of [[4.5, "#1a120c", 3.2], [4.5, "#ff4a3a", 1.6]] as const) { ctx.strokeStyle = c; ctx.lineWidth = wide; ctx.beginPath(); ctx.arc(p.x * k, p.z * k, r, 0, Math.PI * 2); ctx.stroke(); }
+      if (p) { ctx.fillStyle = BLOOD; ctx.strokeStyle = INK; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(p.x * k, p.z * k, 4, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
     }
     // a lair's cave mouth, once you've seen its ground: a dark arch over a black throat
     for (const g of REGIONS) if (g.tier === "playable" && open.has(g.n) && !beaten.has(g.n) && lairOf(g.id)) {
@@ -1760,7 +1799,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       ctx.fillStyle = "#0a0806"; ctx.beginPath(); ctx.arc(x, y + 1.5, 1.8, Math.PI, 0); ctx.closePath(); ctx.fill();
     }
     // the cities: a small gold house by the trail
-    for (const q of CITIES.values()) if (open.has(q.n)) { const x = q.door.x * k, y = q.door.z * k; ctx.fillStyle = "#ffd27a"; ctx.strokeStyle = "#3a2a1a"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x - 4, y + 3.5); ctx.lineTo(x - 4, y - 1); ctx.lineTo(x, y - 5); ctx.lineTo(x + 4, y - 1); ctx.lineTo(x + 4, y + 3.5); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+    for (const q of CITIES.values()) if (open.has(q.n)) { const x = q.door.x * k, y = q.door.z * k; ctx.fillStyle = "#8a6420"; ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x - 4, y + 3.5); ctx.lineTo(x - 4, y - 1); ctx.lineTo(x, y - 5); ctx.lineTo(x + 4, y - 1); ctx.lineTo(x + 4, y + 3.5); ctx.closePath(); ctx.fill(); ctx.stroke(); }
     places.marks(ctx, k, open, (x, z) => isSeen(seen, Math.floor(z / FOG) * FOG_W + Math.floor(x / FOG)));
     // the faction people (src/world/posts.ts): a diamond where a quest step waits, a dot for a post, in their coat's colour
     ctx.strokeStyle = "#1a1612"; ctx.lineWidth = 0.4;
@@ -1782,22 +1821,28 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     }
     ctx.globalAlpha = 1;
     // the Book's objective (src/next.ts): a faint dashed ink line from you to its stone, or to its region's arena
-    const nx = hooks.next?.(), to = nx?.n === undefined ? null : nx.at ?? (nx.k === undefined ? undefined : TRAILS.get(nx.n)?.stones[nx.k]) ?? arenaOf(regionN(nx.n));
     if (goal() !== goalShown) drawWhere(); // a clue heard moves the goal on where you stand
     if (to) {
-      ctx.save(); ctx.strokeStyle = "#2a2118"; ctx.globalAlpha = 0.55; ctx.lineWidth = 1.2; ctx.setLineDash([3, 3]);
-      ctx.beginPath(); ctx.moveTo(me.x * k, me.z * k); ctx.lineTo(to.x * k, to.z * k); ctx.stroke();
-      ctx.setLineDash([]); ctx.beginPath(); ctx.arc(to.x * k, to.z * k, 3, 0, Math.PI * 2); ctx.stroke();
+      ctx.save();
+      // off this map: a red point at its edge, the way to go
+      const tx = (to.x - v.x) / v.m, ty = (to.z - v.z) / v.m, out = Math.max(Math.abs(tx) / (wide / 2 - 10), Math.abs(ty) / (high / 2 - 10));
+      if (size !== "big" && out > 1) {
+        ctx.translate(v.x * k + tx / out / S, v.z * k + ty / out / S); ctx.rotate(Math.atan2(ty, tx));
+        ctx.fillStyle = BLOOD; ctx.beginPath(); ctx.moveTo(4, 0); ctx.lineTo(-3, 3.6); ctx.lineTo(-3, -3.6); ctx.closePath(); ctx.fill();
+        ctx.rotate(-Math.atan2(ty, tx)); ctx.translate(-(v.x * k + tx / out / S), -(v.z * k + ty / out / S));
+      }
       // the place a case needs next (a mine, a town, a sign): the Book says it is ringed, so the ring has to show
-      if (nx?.at) for (const [w, c] of [[4, "#2a2118"], [2, "#ffd23f"]] as const) { ctx.globalAlpha = 1; ctx.lineWidth = w; ctx.strokeStyle = c; ctx.beginPath(); ctx.arc(to.x * k, to.z * k, 7, 0, Math.PI * 2); ctx.stroke(); }
+      if (nx?.at) for (const [w, c] of [[2.6, PAPER], [1.4, BLOOD]] as const) { ctx.globalAlpha = 1; ctx.lineWidth = w; ctx.strokeStyle = c; ctx.beginPath(); ctx.arc(to.x * k, to.z * k, 7, 0, Math.PI * 2); ctx.stroke(); }
       ctx.restore();
     }
     ctx.save(); ctx.translate(me.x * k, me.z * k); ctx.rotate(facing);
-    ctx.fillStyle = "#fff"; ctx.strokeStyle = "#1d3a52"; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(5, 0); ctx.lineTo(-3, 3.5); ctx.lineTo(-1.5, 0); ctx.lineTo(-3, -3.5); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.restore();
+    ctx.fillStyle = BLOOD; ctx.strokeStyle = PAPER; ctx.lineWidth = 2.4; ctx.lineJoin = "round"; ctx.scale(1.15, 1.15);
+    ctx.beginPath(); ctx.moveTo(5, 0); ctx.lineTo(-3, 3.5); ctx.lineTo(-1.5, 0); ctx.lineTo(-3, -3.5); ctx.closePath(); ctx.stroke(); ctx.fill();
+    ctx.restore(); ctx.restore();
+    if (size === "mid") { const g = regionN(me.region), at = TRAILS.get(g.n)?.stones[hooks.cleared(g.n)], s = sections(g)[hooks.cleared(g.n)]; ink.names(ctx, wide, high, v, at && s ? { at, name: s.name } : null); }
   }
-  const pointAt = (e: MouseEvent) => { const b = map.getBoundingClientRect(); return regionAt(((e.clientX - b.left) / b.width) * w.width, ((e.clientY - b.top) / b.height) * w.depth); };
+  const worldAt = (e: MouseEvent) => { const b = map.getBoundingClientRect(); return { x: shownView.x + (e.clientX - b.left - b.width / 2) * shownView.m, z: shownView.z + (e.clientY - b.top - b.height / 2) * shownView.m }; };
+  const pointAt = (e: MouseEvent) => { const p = worldAt(e); return regionAt(p.x, p.z); };
   /** Why a region is closed and what opens it, plain text; "" when it's open. */
   function whatOpens(g: Region) {
     if (openRegions(beaten).has(g.n)) return "";
@@ -1811,26 +1856,57 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
    *  lair (the first is nearly 12 km, #8259). Not the one you are walking: its trail is for walking. */
   const goesTo = (n: number) => beaten.has(n) || (n !== me.region && openRegions(beaten).has(n) && TRAILS.has(n));
   map.addEventListener("mousemove", (e) => {
+    if (mapSize() !== "big") { map.title = ""; return; }
     const g = pointAt(e), shut = g && whatOpens(g);
-    map.title = !g ? "Open sea" : shut ? `${g.n}. ${g.name}: ${shut}` : `${g.n}. ${g.name}${goesTo(g.n) && hud.classList.contains("big-map") ? `: click to travel to ${beaten.has(g.n) ? "its arena" : "your stone there"}` : ""}`;
+    map.title = !g ? "Open sea" : shut ? `${g.n}. ${g.name}: ${shut}` : `${g.n}. ${g.name}${goesTo(g.n) ? `: click to travel to ${beaten.has(g.n) ? "its arena" : "your stone there"}` : ""}`;
   });
-  // A tap opens the map big; on the big map a won region travels there, a grey piece says what opens it
-  // (the map stays up), anywhere else closes it.
+  // The whole page: drag moves it, the wheel, two fingers and the buttons zoom, about where you point.
+  const zoom = (k: number, px = innerWidth / 2, py = innerHeight / 2) => {
+    const m = clamp(page.m / k, 8, farOut()), dx = px - innerWidth / 2, dy = py - innerHeight / 2;
+    lookAt({ m, x: page.x + dx * (page.m - m), z: page.z + dy * (page.m - m) }); redraw();
+  };
+  let drawing = 0;
+  const redraw = () => { drawing ||= requestAnimationFrame(() => { drawing = 0; drawMap(); }); };
+  const fingers = new Map<number, { x: number; y: number }>();
+  let dragged = 0;
+  map.addEventListener("pointerdown", (e) => { if (!fingers.size) dragged = 0; if (mapSize() !== "big") return; fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); map.setPointerCapture(e.pointerId); });
+  map.addEventListener("pointermove", (e) => {
+    const was = fingers.get(e.pointerId);
+    if (!was) return;
+    const spread = () => { const [a, b] = [...fingers.values()]; return a && b ? { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } : null; };
+    const before = spread(), dx = e.clientX - was.x, dy = e.clientY - was.y;
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); dragged += Math.abs(dx) + Math.abs(dy);
+    const after = spread();
+    if (before && after && before.d > 0) zoom(after.d / before.d, after.x, after.y);
+    lookAt({ ...page, x: page.x - (dx / fingers.size) * page.m, z: page.z - (dy / fingers.size) * page.m }); redraw();
+  });
+  for (const up of ["pointerup", "pointercancel"] as const) map.addEventListener(up, (e) => { fingers.delete(e.pointerId); });
+  map.addEventListener("wheel", (e) => { if (mapSize() !== "big") return; e.preventDefault(); zoom(Math.exp(-e.deltaY * 0.002), e.clientX, e.clientY); }, { passive: false });
+  tools.addEventListener("click", (e) => {
+    const k = (e.target as Element).closest<HTMLElement>("[data-map]")?.dataset.map;
+    if (k === "x") setMap("small"); else if (k === "plus") zoom(1.5); else if (k === "minus") zoom(1 / 1.5); else if (k) { lookAt({ x: me.x, z: me.z, m: 20 }); redraw(); }
+  });
+  addEventListener("pointerdown", (e) => { if (mapSize() === "mid" && !placeEl.contains(e.target as Node)) setMap("small"); });
+  addEventListener("resize", () => { if (mapSize() === "big") lookAt(page); });
+  // One press makes the map bigger, the next fills the page. There a won region travels to its arena and a closed one
+  // says what opens it; a drag is never a press.
   map.addEventListener("click", (e) => {
-    if (!hud.classList.contains("big-map")) { hud.classList.add("big-map"); return; }
-    // a finger's width of map round a fire or a city, whatever that is in metres (a pixel is about 80)
-    const b = map.getBoundingClientRect(), wx = ((e.clientX - b.left) / b.width) * w.width, wz = ((e.clientY - b.top) / b.height) * w.depth, near = (16 / b.width) * w.width;
+    const size = mapSize();
+    if (size !== "big") { setMap(size === "small" ? "mid" : "big"); return; }
+    if (dragged > 6) return;
+    // a finger's width of map round a fire or a city, whatever that is in metres
+    const { x: wx, z: wz } = worldAt(e), near = 16 * page.m;
     const fire = places.fireAt(wx, wz, near);
-    if (fire && fastTravel(fire.id)) { hud.classList.remove("big-map"); return; }
+    if (fire && fastTravel(fire.id)) { setMap("small"); return; }
     // a city whose first stone is behind you: its people are who the region's case is asked of
     const town = [...CITIES.values()].find((q) => openRegions(beaten).has(q.n) && hooks.cleared(q.n) > 0 && Math.hypot(q.door.x - wx, q.door.z - wz) < near);
-    if (town && enterCity(town.n)) { me.region = town.n; hud.classList.remove("big-map"); return; }
+    if (town && enterCity(town.n)) { me.region = town.n; setMap("small"); return; }
     const g = pointAt(e), shut = g && whatOpens(g);
     if (g && shut) { toast(`${icon("lock")} ${esc(g.name)}: ${esc(shut)}.`); return; }
-    if (g && goesTo(g.n)) travel(g.n);
-    hud.classList.remove("big-map");
+    if (g && goesTo(g.n)) { travel(g.n); setMap("small"); }
   });
-  window.addEventListener("keydown", (e: KeyboardEvent) => { if ((group.visible || inside) && actionOf(e.code) === "map") hud.classList.toggle("big-map"); });
+  window.addEventListener("keydown", (e: KeyboardEvent) => { if ((group.visible || inside) && !e.repeat && actionOf(e.code) === "map") setMap(({ small: "mid", mid: "big", big: "small" } as const)[mapSize()]); });
+  addEventListener("keydown", (e: KeyboardEvent) => { if (e.code !== "Escape" || mapSize() === "small" || hud.hidden) return; e.preventDefault(); e.stopImmediatePropagation(); setMap("small"); }, true);
 
   // Crossing into a region: its name across the top for a moment, and "Discovered" the first time you're in it.
   const arriveEl = hud.querySelector<HTMLElement>(".arrive")!;
@@ -1940,7 +2016,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     const m = lodgeBeside(l, s.at), j = hooks.lodges?.log() ?? null;
     if ((m?.id ?? null) !== s.near) {
       s.near = m?.id ?? null;
-      if (m && j) { const said = talk(j, l, m); if (said.token) hooks.lodges?.saved(); toast(`${icon(said.token ? "sparkle" : "message-circle")}${esc(said.said)}`, said.token ? 7000 : 4500); }
+      if (m && j) { const said = talk(j, l, m); if (said.token) hooks.lodges?.saved(); const w = toWorld(l, m.at); theirs(said.said, { x: w.x, y: s.y, z: w.z }); }
     }
     if (toastUntil && performance.now() > toastUntil) { toastEl.hidden = true; toastUntil = 0; }
     s.you.update(s.at.x, 0, s.at.z, s.facing);
@@ -1967,7 +2043,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   }
   let stoodAt: string | null = null; // the lookout you are on top of
   function look() {
-    if (explore(seen, me.x, me.z)) { seenDirty = true; drawWhere(); }
+    if (explore(seen, me.x, me.z)) { seenDirty = walkedStale = true; drawWhere(); }
     const l = lookoutNear(me.x, me.z);
     if (l?.id !== stoodAt && l) overlook(l);
     stoodAt = l?.id ?? null;
@@ -1979,11 +2055,11 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   function atTop(dt: number, open: ReadonlySet<number>) {
     const r = hereRoad(), up = r && !isle && nearTop(r, me.x, me.z) && !fallV && youY - risenY(r.path[0]!.x, r.path[0]!.z) > 20 ? r : undefined, k = Math.min(hooks.cleared(me.region), SECTIONS - 1);
     highs.update(dt, me, open, up ? TRAILS.get(up.n)!.stones[k]! : null);
-    if (up && topped !== up.n && !titans.on) { overlook({ n: up.n, name: up.name, x: up.top.x, z: up.top.z }, toldTops.has(up.n) ? "" : `<p class="demand">${esc(TOP_LINES.get(up.n)!)}</p>`); if (!toldTops.has(up.n)) topSaid = performance.now() + 8000; toldTops.add(up.n); }
+    if (up && topped !== up.n && !titans.on) { overlook({ n: up.n, name: up.name, x: up.top.x, z: up.top.z }, ""); if (!toldTops.has(up.n)) hooks.book?.(TOP_LINES.get(up.n)!); topSaid = performance.now() + 6000; toldTops.add(up.n); }
     if (up || !r || Math.hypot(me.x - r.top.x, me.z - r.top.z) > 40) topped = up?.n ?? 0;
   }
   function overlook(l: Pick<Lookout, "n" | "name" | "x" | "z">, says = "") {
-    if (explore(seen, l.x, l.z, 1500)) { seenDirty = true; drawWhere(); }
+    if (explore(seen, l.x, l.z, 1500)) { seenDirty = walkedStale = true; drawWhere(); }
     const next = TRAILS.get(l.n)!.stones[Math.min(hooks.cleared(l.n), SECTIONS - 1)]!, far = Math.hypot(next.x - l.x, next.z - l.z);
     const way = COMPASS[((Math.round(Math.atan2(next.x - l.x, l.z - next.z) / (Math.PI / 4)) % 8) + 8) % 8]!;
     toast(`${says}${icon("map")} From ${l.name}: the trail goes on to the ${way}, ${far > 950 ? `${(far / 1000).toFixed(1)} km` : `${Math.round(far / 10) * 10} m`} off.`, says ? 10_000 : 6000);
@@ -2162,6 +2238,8 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       const tick = performance.now();
       if (toastUntil && tick - ranAt > 250) toastUntil += tick - ranAt;
       ranAt = tick;
+      hangBubble();
+      POOL_LIGHT.value = lerp(1, 0.4, L.night);
       if (!group.visible) tagEl.hidden = true; // indoors: a roamer's name outside doesn't follow you in
       if (isle) { walkIsle(isle, dt, keys, stick, turn); return; }
       if (inside || down || lodge) walkTitans(dt, true); // what is out there goes on without you
@@ -2191,7 +2269,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
         if (p.gait !== gait && (p.gait === "swim" || p.gait === "glide") && !told.has(p.gait)) {
           told.add(p.gait);
           const who = followers.map((f) => f.c).find((c) => travelOf(c).includes(p.gait === "swim" ? "swimmer" : "flier"));
-          toast(p.gait === "swim" ? `${icon("waves")} ${esc(who?.name ?? "Your swimmer")} carries you over the water.` : `${icon("feather")} ${esc(who?.name ?? "Your flier")} glides you down the slope.`);
+          mine(p.gait === "swim" ? `${who?.name ?? "Your swimmer"} carries me over the water.` : `${who?.name ?? "Your flier"} glides me down the slope.`);
         }
         gait = p.gait; speed = p.v * Math.min(1, Math.hypot(mx, mz));
         const v = Math.max(p.v, slideV) * dt;
@@ -2213,7 +2291,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       }
       stream.update(me.x, me.z);
       if (touched.size) groundMoved();
-      if (r1 >= 0) { shape(Math.max(0, r0), Math.min(ROWS - 1, r1)); mapStale = true; if (!rise.some((v, k) => v !== want[k])) { floraDirty = true; for (const n of TRAILS.keys()) highs.place(n); } }
+      if (r1 >= 0) { shape(Math.max(0, r0), Math.min(ROWS - 1, r1)); if (!rise.some((v, k) => v !== want[k])) { floraDirty = true; for (const n of TRAILS.keys()) highs.place(n); } }
       drawLand();
       // The ground patches follow you in jumps (one is rebuilt a frame, the nearest first), and are planted again
       // when they move or a piece finishes rising.
@@ -2255,17 +2333,17 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       const gust = wind(clock);
       plants.tick(clock, gust); ripple.value = clock;
       drawWeather(W, gust, dt);
-      for (const p of life.update(dt, me, open, groundY, shot !== null, L.night, grounds.quiet)) toast(`${icon("leaf")} ${esc(hooks.forage?.(p) ?? p.name)}`);
+      for (const p of life.update(dt, me, open, groundY, shot !== null, L.night, grounds.quiet)) mine(hooks.forage?.(p) ?? p.name);
       if (hooks.life) for (const e of life.drain()) hooks.life(e); // walking together: the party sees the same birds and bushes
-      for (const f of trailLife.update(dt, me, open, groundY, shot !== null)) toast(`${icon("footprints")} ${esc(f)}`);
+      for (const f of trailLife.update(dt, me, open, groundY, shot !== null)) find(f);
       if (hooks.stir) for (const s of trailLife.drain()) hooks.stir(s.id, s.h);
       walkTitans(dt);
       sea.position.y = titans.tide;
       for (const p of [near, mid, far]) if (p.water) p.water.position.y = titans.tide;
-      for (const s of grounds.update(dt, me, open, L.night, groundY, `${near.at.x},${near.at.z},${mid.at.x},${mid.at.z}`, `${relief.at.x},${relief.at.z}`, shot !== null)) toast(`${icon("footprints")} ${esc(s)}`, 7000);
+      for (const s of grounds.update(dt, me, open, L.night, groundY, `${near.at.x},${near.at.z},${mid.at.x},${mid.at.z}`, `${relief.at.x},${relief.at.z}`, shot !== null)) mine(s);
       if (grounds.changed) { near.dirty = relief.dirty = floraDirty = true; }
-      { const line = under.update(dt, me, me.region, !isle && deckY(me.x, me.z) !== undefined, shot !== null || titans.on); if (line) toast(line, 5000); }
-      for (const line of props.update(dt, me, open, L.night, shot !== null)) { toast(line, 7000); if (keeps) props.save(); }
+      { const line = under.update(dt, me, me.region, !isle && deckY(me.x, me.z) !== undefined, shot !== null || titans.on); if (line) hooks.book?.(line, "word"); }
+      for (const line of props.update(dt, me, open, L.night, shot !== null)) { find(line); if (keeps) props.save(); }
       const caught = dread >= 1 && stalker ? roamers.get(stalker.den)?.c : undefined;
       if (dread >= 1) { dread = 0; stalkerDen = null; }
       const safe = dark && !!tonight && safeD === 0; // on a lit path, at a house or by a fire: nothing touches you
@@ -2327,14 +2405,14 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       camera.updateMatrixWorld();
       drawRoad(); drawTag(); nearPorts();
       for (const t of places.update(dt, me, open, shot !== null)) if (performance.now() > topSaid) toast(t);
-      if (!shot) { const told = hooks.cases?.at(me.region, me.x, me.z, dark); if (told) toast(`${icon("footprints")}${esc(told)}`, readMs(told)); }
+      if (!shot) { const told = hooks.cases?.at(me.region, me.x, me.z, dark); if (told) mine(told); }
       lodgeFrame(); cityFrame();
       marks.update(me);
       pines.update(me, dt);
       peaks.visible = me.region === 9 && !isle;
       if (peaks.visible) { peaks.position.set(camera.position.x, 0, camera.position.z); smoke(clock); }
       cedarWater(me.region === PINE_N, dt);
-      if (performance.now() > mapAt) { mapAt = performance.now() + 250; if (mapStale) { paintMap(); mapStale = false; } drawMap(); if (seenDirty) saveSeen(); }
+      if (performance.now() > mapAt) { mapAt = performance.now() + 250; drawMap(); if (seenDirty) saveSeen(); }
     },
     beat(n: number, show = true) {
       const before = openRegions(beaten);
@@ -2362,7 +2440,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     /** Region n's sighting-board contracts (default: where you are): each one's board, creature, stage, next sign and lair. */
     hunts: (n = me.region) => places.hunts(n),
     /** Where you stand, on the ground. */
-    here: () => { if (isle) { const s = isle; return { x: s.at.x, y: isleY(s, s.at.x, s.at.z), z: s.at.z }; } if (inside) { const p = toWorld(inside.t, inside.at); return { x: p.x, y: inside.y, z: p.z }; } if (city) { const p = cityToWorld(city.c, city.at); return { x: p.x, y: city.y + city.at.y, z: p.z }; } const y = hereRoad() && youY ? youY : fineY(me.x, me.z); return { x: me.x, y: Number.isFinite(y) ? y : drawnY(me.x, me.z), z: me.z }; },
+    here: youAt,
     /** Region n's high road (default: where you are), for a probe to walk: its line, its slide and its jump, bottom to top. */
     highroad: (n = me.region) => { const r = ROADS.get(n), at = (l: readonly { x: number; z: number }[]) => l.map((p) => ({ x: +p.x.toFixed(1), z: +p.z.toFixed(1) })); return r && { n, name: r.name, path: at(r.path), slide: at(r.slide), leap: at(r.leap), sees: r.site.sees, seen: { x: r.site.at[0], z: r.site.at[1] }, x: +me.x.toFixed(2), z: +me.z.toFixed(2), you: +youY.toFixed(2), falling: fallV > 0, camera: camera.position.toArray(), clear: camera.position.y - risenY(camera.position.x, camera.position.z) }; },
     /** The ground's height at (x, z), the drawn one where it is near. */

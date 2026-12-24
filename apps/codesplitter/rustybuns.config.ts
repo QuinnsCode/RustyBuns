@@ -204,6 +204,8 @@ export default defineConfig({
     // Bursts of sign-ins, sign-ups and account mail are turned away at the edge, in memory,
     // before D1's counters write a row (src/security.ts). Free; the namespace is any id unique in the account.
     AUTH_LIMIT: { type: "ratelimit", namespaceId: "6470", simple: { limit: 20, period: 60 } },
+    // Games played from their repos (src/play.ts), read by anyone: a load is some 40 requests and an open game asks at most 30 a minute.
+    PLAY_LIMIT: { type: "ratelimit", namespaceId: "6472", simple: { limit: 600, period: 60 } },
     ...(turnstileSiteKey ? {
       TURNSTILE_SITE_KEY: { type: "var", value: turnstileSiteKey } as const,
       TURNSTILE_SECRET: op("turnstile/secret"),
@@ -236,6 +238,7 @@ export default defineConfig({
         ARTIFACTS: { type: "artifacts", namespace: "office-preview" },
         ARTIFACTS_NEXT: { type: "artifacts", namespace: "office-preview-next" },
         AUTH_LIMIT: { namespaceId: "6471" },
+        PLAY_LIMIT: { namespaceId: "6473" },
         BETTER_AUTH_URL: { value: "https://codesplitter-office-preview.notryanquinn.workers.dev" },
         TURNSTILE_SITE_KEY: { value: "" },
         // eqosys only hands a sign-in back to the live address.

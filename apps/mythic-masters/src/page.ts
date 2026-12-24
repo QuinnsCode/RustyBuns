@@ -10,7 +10,7 @@ export const stillPages = () => matchMedia("(prefers-reduced-motion: reduce)").m
 /** What soaks in when a page is shown: every block of a page (a ledger's rows one by one, so an edit rewrites one
  * line), a scroll (but its title, which is printed on the cover and carries the scroll's roll), a sheet, a note, a
  * menu, the versus book's two leaves, and each block of a folio's inner parts (`.inks`). */
-const INKS = ".page > :not(.lineup, .resting, .pages, .menu), .lineup > li, .resting > li, .pages > li, .inks > *, .sheet > *, .note > :not(.seal, .tear, .leaf-head), .menu > *, .picks > div > *, .gc-card > *";
+const INKS = ".page > :not(.lineup, .resting, .pages, .menu, .living, .speak), .lineup > li, .resting > li, .pages > li, .inks > *, .sheet > *, .note > :not(.seal, .tear, .leaf-head), .menu > *, .picks > div > *, .gc-card > *";
 /** Who hears the pen: told how many lines are about to soak in and the beat between them (src/quill.ts). */
 let pen: ((lines: number, stepMs: number) => void) | null = null;
 export const penSound = (fn: typeof pen) => { pen = fn; };
@@ -259,14 +259,22 @@ const frac = (v: number) => v - Math.floor(v);
 
 type Curve = readonly [number, number, number, number]; // a cubic-bezier's two inner points, x1 y1 x2 y2
 const TURN_CURVE: Curve = [0.45, 0.05, 0.3, 1];
-const TURN = { duration: 640, easing: `cubic-bezier(${TURN_CURVE.join(",")})` };
+const TURN_MS = 640, TURN_EASE = `cubic-bezier(${TURN_CURVE.join(",")})`;
+const TURN = { duration: TURN_MS, easing: TURN_EASE };
+/** How far a turn has gone at `t` of its time, both 0 to 1: what the browser plays, for what is drawn beside it. */
+export function turnEase(t: number) {
+  if (t <= 0 || t >= 1) return t <= 0 ? 0 : 1;
+  let lo = 0, hi = 1;
+  for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (bezier(TURN_CURVE, m).x < t) lo = m; else hi = m; }
+  return bezier(TURN_CURVE, (lo + hi) / 2).y;
+}
 const PERSPECTIVE = 2400;
 const tilt = (deg: number) => `perspective(${PERSPECTIVE}px) rotateY(${deg}deg)`;
 
 /** Swing a sheet over on its spine, `from` to `to` degrees, darkening as it stands on edge; it goes when it lands. */
-export function swing(sheet: HTMLElement, from: number, to: number, origin: "left" | "right", remove = true): Promise<void> {
+export function swing(sheet: HTMLElement, from: number, to: number, origin: "left" | "right" | "50%", remove = true, ms = TURN.duration, wait = 0): Promise<void> {
   sheet.style.transformOrigin = `${origin} center`;
-  const { frames, timing } = swingFrames(from, to);
+  const { frames, timing } = swingFrames(from, to, ms, wait);
   return sheet.animate(frames, timing).finished.then(() => undefined, () => undefined).finally(() => { if (remove) sheet.remove(); });
 }
 
@@ -276,14 +284,14 @@ export function swing(sheet: HTMLElement, from: number, to: number, origin: "lef
  * nor an opacity step kept WebKit from drawing the page you left mirrored as the book closed (#3749); a sheet that
  * never faces away has no back to draw. The cut half keeps the full swing's motion: its easing is that piece of
  * `TURN`'s curve, and its delay and duration the time the full swing took to get there. */
-export function swingFrames(from: number, to: number): { frames: Keyframe[]; timing: KeyframeAnimationOptions } {
+export function swingFrames(from: number, to: number, ms = TURN.duration, wait = 0): { frames: Keyframe[]; timing: KeyframeAnimationOptions } {
   const edge = [90, -90].find((a) => (a - from) * (a - to) < 0), dark = "brightness(0.7)";
-  if (edge === undefined) return { frames: [{ transform: tilt(from) }, { offset: 0.5, filter: dark }, { transform: tilt(to) }], timing: TURN }; // never stands up: darkest halfway
+  if (edge === undefined) return { frames: [{ transform: tilt(from) }, { offset: 0.5, filter: dark }, { transform: tilt(to) }], timing: { ...TURN, duration: ms, delay: wait } }; // never stands up: darkest halfway
   const [head, tail, s] = splitCurve(TURN_CURVE, (edge - from) / (to - from));
-  const at = bezier(TURN_CURVE, s).x * TURN.duration; // when the full swing stands edge-on
+  const at = bezier(TURN_CURVE, s).x * ms; // when the full swing stands edge-on
   return Math.abs(from) <= 90
-    ? { frames: [{ transform: tilt(from) }, { transform: tilt(edge), filter: dark }], timing: { duration: at, easing: cssCurve(head), fill: "forwards" } }
-    : { frames: [{ transform: tilt(edge), filter: dark }, { transform: tilt(to) }], timing: { delay: at, duration: TURN.duration - at, easing: cssCurve(tail), fill: "backwards" } };
+    ? { frames: [{ transform: tilt(from) }, { transform: tilt(edge), filter: dark }], timing: { delay: wait, duration: at, easing: cssCurve(head), fill: "both" } }
+    : { frames: [{ transform: tilt(edge), filter: dark }, { transform: tilt(to) }], timing: { delay: wait + at, duration: ms - at, easing: cssCurve(tail), fill: "backwards" } };
 }
 
 const cssCurve = (c: Curve) => `cubic-bezier(${c.map((v) => +v.toFixed(4)).join(",")})`;
@@ -327,7 +335,7 @@ export function sheetOf(page: Element): HTMLElement {
   for (const el of sheet.querySelectorAll("[id]")) el.removeAttribute("id");
   // a leaf still turning on the page (its strips, their shadow, a plate in flight) is not printed on it: copied, it
   // would hang frozen mid-swing on the sheet, fifteen more tomes for a slow GPU to draw while the book shuts (#7920)
-  for (const el of sheet.querySelectorAll(".turning, .turn-shade, .flying")) el.remove();
+  for (const el of sheet.querySelectorAll(".turning, .turn-shade, .flying, .book-cover, .book-body")) el.remove();
   sheet.classList.add("turning-page");
   sheet.setAttribute("aria-hidden", "true");
   return sheet;
@@ -341,15 +349,16 @@ export function sheetOf(page: Element): HTMLElement {
  * The leaf bends instead of swinging as a card: it is cut into strips (`STRIPS`, from the spine out) hinged one to the
  * next, the free edge leading, lifted first and laid down last (`leafFrames`). Each strip is shaded by its own angle
  * to the lamp, the free edge is deckled, the spine side curls out of the gutter, and a shadow follows the free edge. */
-export function turnLeaf(host: Element, box: DOMRect, was: Node | null, now: Node | null, forward: boolean, spread: boolean) {
+export function turnLeaf(host: Element, box: DOMRect, was: Node | null, now: Node | null, forward: boolean, spread: boolean, ms: number = TURN_MS) {
   if (stillPages()) return;
+  const TURN = { duration: ms, easing: TURN_EASE };
   const fromRight = forward || !spread, w = spread ? box.width / 2 : box.width, side: 1 | -1 = fromRight ? 1 : -1;
   const top = Math.max(box.top, 0), h = Math.min(box.bottom, innerHeight) - top;
   if (h <= 0) return;
   const [from, to] = !spread && !forward ? [-180, 0] : [0, forward ? -180 : 180];
   // its front is the half it lifts off (or, coming back over a phone's page, the page it lands on); its back, the
   // half of the new page it lands on
-  const live = now instanceof Element ? pressed(now) : now; // the page under the leaf, off-screen parts emptied
+  const live = now instanceof Element && now.isConnected ? pressed(now) : now; // the page under the leaf, off-screen parts emptied
   const front = !spread && !forward ? live : was, back = spread ? live : null;
   const at = (lifted: boolean) => (fromRight === lifted ? -(box.width - w) : 0); // where the tome sits under the leaf
   const left = fromRight ? box.right - w : box.left, frames = leafFrames(from, to), n = frames.length - 1;
@@ -396,10 +405,23 @@ export function turnLeaf(host: Element, box: DOMRect, was: Node | null, now: Nod
     return seg;
   };
   const strips = STRIPS.slice(0, -1).map((_, i) => strip(i));
+  // the leaf falls on the other half of the spread, and that half is still the page you were reading until it does: a
+  // dry copy lies over the new one, which the leaf covers and which goes with it. The new page's words there are
+  // already on the leaf's back, so they are set down dry and not written a second time.
+  const under = spread && was ? document.createElement("div") : null;
+  if (under && was) {
+    under.className = `turning under ${fromRight ? "spine-right" : "spine-left"}`;
+    under.setAttribute("aria-hidden", "true");
+    const x = fromRight ? box.left : box.right - w;
+    Object.assign(under.style, { left: `${x}px`, top: `${top}px`, width: `${w}px`, height: `${h}px` });
+    print(under, was, at(false), box.top - top, box.width, "face", true);
+    if (now instanceof Element && now.isConnected) for (const ink of now.querySelectorAll(".ink")) { const r = ink.getBoundingClientRect(), mid = r.left + r.width / 2; if (mid >= x && mid <= x + w) ink.classList.remove("ink", "pen"); }
+  }
   const spine = (fromRight ? left : left + w) - box.left, view = viewOf(host, box.left);
-  const shade = castShadow(box, top, h, spine, frames, edge.map((e) => edgeSeen(e.t, e.depth, fromRight, w, h, spine, view)));
+  const shade = castShadow(box, top, h, spine, frames, edge.map((e) => edgeSeen(e.t, e.depth, fromRight, w, h, spine, view)), ms);
+  if (under) host.append(under);
   host.append(shade, ...strips);
-  void strips[0]!.getAnimations()[0]?.finished.catch(() => undefined).finally(() => { for (const s of strips) s.remove(); shade.remove(); });
+  void strips[0]!.getAnimations()[0]?.finished.catch(() => undefined).finally(() => { for (const s of strips) s.remove(); shade.remove(); under?.remove(); });
 }
 
 /** Where the leaf's strips meet, as fractions of its width from the spine (narrower toward the free edge, where it
@@ -495,7 +517,8 @@ function print(seg: HTMLElement, tome: Node, x: number, y: number, width: number
  * darkening as the leaf comes down; and a tight contact band hugging the edge's own arc, darkest as the edge nears the
  * paper (#3748: placed by a flat model of the leaf, the soft band lay 80 to 140 px off the edge and read as the page
  * dimming). Both go as the leaf lies flat. */
-function castShadow(box: DOMRect, top: number, h: number, spine: number, frames: ReturnType<typeof leafFrames>, edges: { x: number; y: number }[][]) {
+function castShadow(box: DOMRect, top: number, h: number, spine: number, frames: ReturnType<typeof leafFrames>, edges: { x: number; y: number }[][], ms: number) {
+  const TURN = { duration: ms, easing: TURN_EASE };
   const shade = document.createElement("div"), band = document.createElement("i"), contact = document.createElement("b"), line = document.createElement("span");
   shade.className = "turn-shade";
   shade.setAttribute("aria-hidden", "true");
@@ -546,12 +569,95 @@ export const shadowAt = (p: number) => (p >= 1 ? 0 : Math.min(1, p / 0.1) * (0.6
  * down), faint with the leaf stood high, gone once it lies flat. `lift` is how far off the page the leaf stands. */
 export const contactAt = (p: number, lift: number) => (p >= 1 ? 0 : Math.min(1, p / 0.06) * (0.35 + 0.65 * (1 - lift) ** 1.5));
 
+/** The Book's drawn body (src/book3d.ts), once there is one: its cover turns with the DOM's, and its leaves stream by. */
+interface Body {
+  cover(host: HTMLElement, tome: HTMLElement, box: Box, opening: boolean, ms: number, wait: number): boolean;
+  stream(box: Box, spread: boolean, forward: boolean, to: number, n: number, ms: number, page?: (p: number) => void): Promise<void>;
+  prints(): string[];
+  halt(p: number): void;
+}
+let body: Body | null = null;
+export const embody = (b: Body | null) => { body = b; };
+
+let going = 0;
+/** Another part of the Book, `from` one page number `to` another: the leaf you were reading lifts, `n` more stream
+ * after it off your thumb, and the last one lays down the page you wanted, in under two seconds however far it is.
+ * The first and last carry their real words (`turnLeaf`); the ones between are the body's, and the pages under them a
+ * written blank. `landed` runs when the new page starts to show. A second call, or `stopRiffle`, ends the first. */
+export async function riffle(host: HTMLElement, tome: HTMLElement, was: Node | null, from: number, to: number, spread: boolean, n: number, landed: () => void) {
+  const me = ++going, forward = to > from, box = tome.getBoundingClientRect(), b = body;
+  sweep(host);
+  if (stillPages() || !b || !was) { b?.halt(to); landed(); return; }
+  const blank = pressed(tome) as HTMLElement, [verso, recto] = b.prints();
+  for (const h of blank.querySelectorAll(".rh, .rh.chapter, .folio-no")) h.textContent = "";
+  blank.querySelector(".leaf")?.replaceChildren();
+  blank.style.setProperty("--verso", verso!); blank.style.setProperty("--recto", recto!); blank.classList.add("anypage");
+  const under = document.createElement("div"), top = Math.max(box.top, 0), h = Math.min(box.bottom, innerHeight) - top;
+  under.className = "turning under any"; under.setAttribute("aria-hidden", "true");
+  Object.assign(under.style, { left: `${box.left}px`, top: `${top}px`, width: `${box.width}px`, height: `${h}px` });
+  print(under, blank, 0, box.top - top, box.width, "face", true);
+  host.append(under);
+  turnLeaf(host, box, was, blank, forward, spread, FIRST);
+  await new Promise((ok) => setTimeout(ok, FIRST * 0.46));
+  if (me !== going) return;
+  const nos = under.querySelectorAll(".folio-no");
+  await b.stream(box, spread, forward, to, n, 130 + n * 14, (p) => { nos.forEach((el, i) => { el.textContent = String(Math.round(p) * 2 + i); }); });
+  if (me !== going) return;
+  under.remove(); landed();
+  turnLeaf(host, box, blank, tome, forward, spread, LAST);
+}
+const FIRST = 400, LAST = 520;
+/** Everything a turn left in the air over `host`, gone. */
+function sweep(host: Element) { for (const el of host.querySelectorAll(":scope > :is(.turning, .turn-shade)")) el.remove(); }
+export function stopRiffle(host: Element, at: number) { going++; sweep(host); body?.halt(at); }
+
+/** The bound book opening or shutting over `tome` (laid out in `host`). Shut, only its right half is there, in the
+ * middle of the screen under the cover. The cover turns on the spine, and its back is the left half of the spread, so
+ * the right leaf lies still under it and the two halves stay one book, sliding over as it opens to keep it centred.
+ * Shutting is the same run backwards. A single leaf (a phone) has no left half: its cover just swings clear.
+ * The cover's front and back are two sheets, each shown only while it faces you (`swingFrames`). */
+export function turnCover(host: HTMLElement, tome: HTMLElement, opening: boolean, ms = opening ? 820 : 600, wait = 0): Promise<void> {
+  if (stillPages()) return Promise.resolve();
+  for (const old of host.querySelectorAll(":scope > .book-cover")) old.remove();
+  for (const a of tome.getAnimations()) if (a.id === "book-cover") a.cancel();
+  // the first time, the book is still dropping onto your chest: measure it where it lands, then let it fall
+  const falling = tome.getAnimations().map((a) => [a, a.currentTime] as const);
+  for (const [a] of falling) a.currentTime = a.effect?.getComputedTiming().endTime ?? a.currentTime;
+  const box = tome.getBoundingClientRect(), half = innerWidth >= 960 ? box.width / 2 : 0;
+  for (const [a, at] of falling) a.currentTime = at;
+  const layer = document.createElement("div"), cover = document.createElement("i");
+  layer.className = "book-cover"; layer.inert = true; layer.setAttribute("aria-hidden", "true");
+  Object.assign(layer.style, { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px` });
+  cover.className = "cover"; cover.style.left = `${half}px`;
+  layer.append(cover); host.append(layer);
+  if (half && body?.cover(host, tome, { left: box.left, top: box.top, width: box.width, height: box.height } as DOMRect, opening, ms, wait)) layer.classList.add("drawn");
+  // the live book moves first: ink on it waits for a page that is still moving (`landing`)
+  const shut = `translateX(${-half / 2}px)`, flat = "translateX(0px)", path = opening ? [shut, flat] : [flat, shut];
+  const clipPath = half ? "inset(-60px -60px -90px 50%)" : "inset(-60px -60px -90px -60px)";
+  const slide = { duration: ms, delay: wait, easing: TURN.easing, fill: "both" as const };
+  const book = tome.animate(path.map((transform) => ({ transform, clipPath })), { ...slide, id: "book-cover" });
+  layer.animate(path.map((transform) => ({ transform })), slide);
+  void swing(cover, opening ? 0 : -180, opening ? -180 : 0, "left", opening, ms, wait);
+  // the caller may still be writing the page (openJournal draws the chapter after showing it): copy it once it is done
+  if (half) queueMicrotask(() => {
+    const left = pressed(tome);
+    if (!(left instanceof HTMLElement)) return;
+    left.removeAttribute("id");
+    for (const el of left.querySelectorAll("[id]")) el.removeAttribute("id");
+    Object.assign(left.style, { position: "absolute", left: "0", top: "0", width: "100%", height: "100%", margin: "0", clipPath: "inset(-60px 50% -90px -60px)" });
+    layer.prepend(left);
+    void swing(left, opening ? 180 : 0, opening ? 0 : 180, "50%", !opening, ms, wait);
+  });
+  return book.finished.then(() => { if (opening) { layer.remove(); book.cancel(); } }, () => { layer.remove(); });
+}
+
 /** The book's screens, in reading order: showing one hides the rest, and the page that was open turns away over it
- * (forward when the next screen comes later in the book, back when it comes earlier). `null` closes the book
- * (the world, a fight): the last page still turns away over the scene. Opened over the scene (a fight's result),
- * the next page's paper is laid down instead, swinging in from the right. */
+ * (forward when the next screen comes later in the book, back when it comes earlier). From the scene (the world, a
+ * fight) a bound spread opens on its spine and `null` shuts it again (`turnCover`); a loose page (a fight's result)
+ * is laid down instead, swinging in from the right, and turns away over the scene. */
 export function book(pages: readonly HTMLElement[]) {
   const open = () => pages.find((p) => !p.hidden) ?? null;
+  const bound = (p: HTMLElement | null) => p?.querySelector<HTMLElement>(".tome:has(> .boards)");
   let opened = 0;
   return {
     open,
@@ -560,10 +666,18 @@ export function book(pages: readonly HTMLElement[]) {
       for (const p of pages) p.hidden = p !== next;
       if (next && was !== next) { thumb(next, opened++); soak(next); }
       if (was === next || stillPages()) return;
+      const tome = bound(next);
+      if (!was && next && tome) { void turnCover(next, tome, true); return; }
       if (!was) { const paper = next?.querySelector<HTMLElement>(".paper"); if (paper) void swing(paper, -110, 0, "left", false); return; }
       const forward = !next || pages.indexOf(next) > pages.indexOf(was);
       const sheet = sheetOf(was);
       was.after(sheet);
+      const shut = next ? null : bound(sheet);
+      if (shut) {
+        sheet.style.background = "transparent"; // the scene is back at once, the book shutting over it
+        void turnCover(sheet, shut, false).then(() => sheet.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: "forwards" }).finished).catch(() => undefined).finally(() => sheet.remove());
+        return;
+      }
       void swing(sheet, 0, forward ? -180 : 180, forward ? "left" : "right");
     },
   };

@@ -14,7 +14,7 @@ export type TitanId = "megalodon" | "leviathan" | "blue-ox";
 export interface Spot { x: number; z: number }
 
 /** What is said about each: content/titans.json. A broken file fails at load. */
-const Words = obj({ name: str(60), omen: str(200), far: str(200), rise: str(200), film: opt(str(200)), page: str(600), lived: arr(str(240), 12, { min: 2 }), taken: arr(str(240), 12, { min: 2 }) });
+const Words = obj({ name: str(60), /** A minute before its omens, from the second time on (the first is a talk, content/book.json). */ stir: str(300), omen: str(200), far: str(200), rise: str(200), film: opt(str(200)), page: str(600), lived: arr(str(240), 12, { min: 2 }), taken: arr(str(240), 12, { min: 2 }) });
 export type Words = Of<typeof Words>;
 export const WORDS: Record<TitanId, Words> = obj({ megalodon: Words, leviathan: Words, "blue-ox": Words })(raw);
 
@@ -52,6 +52,8 @@ export function phaseAt(t: number): { phase: Phase; k: number } | null {
 }
 /** A region's titan comes up one day in this many. */
 export const EVERY = 3;
+/** The Book feels one coming this many seconds before its omens. */
+export const STIRS = 60;
 /** The titan up in region n at world time `t` (seconds, as nature.ts hourAt), and how long since its omens began. `day0`
  *  shifts the days: a walk alone starts its clock at nought each time, so it passes the real date. */
 export function dueAt(n: number, t: number, day0 = 0): { titan: Titan; since: number; day: number } | null {

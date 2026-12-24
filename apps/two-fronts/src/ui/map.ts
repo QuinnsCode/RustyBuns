@@ -65,10 +65,10 @@ const pathOf = (poly: Poly) => `M${poly.map((v) => `${v.p[0].toFixed(2)} ${v.p[1
 // A count of "?" is the enemy where nobody of ours is there to count them: a question mark
 // in a circle stands in for the number.
 const many = (n: number | "?", one: string, more: string) => (n === "?" ? `${more}, how many unknown` : `${n} ${n === 1 ? one : more}`);
-const armyPiece = (x: number, y: number, f: Faction, n: number | "?") =>
-  `<g class="piece ${f}${n === "?" ? " unknown" : ""}"><title>${many(n, "army", "armies")}</title><circle cx="${x}" cy="${y}" r="2.2"/>${n === "?" ? glyph("circle-help", x - 1.5, y - 1.5, 3) : `<text x="${x}" y="${y + 0.95}">${n}</text>`}</g>`;
-const fleetPiece = (x: number, y: number, f: Faction, n: number | "?") =>
-  `<g class="piece fleet ${f}${n === "?" ? " unknown" : ""}"><title>${many(n, "ship", "ships")}</title><path d="M${x - 2.6} ${y + 1.6}L${x} ${y - 2.2}L${x + 2.6} ${y + 1.6}L${x} ${y + 0.6}Z"/>${n === "?" ? glyph("circle-help", x - 1.1, y - 4.8, 2.2) : `<text x="${x}" y="${y - 2.8}">${n}</text>`}</g>`;
+const armyPiece = (x: number, y: number, f: Faction, n: number | "?") => `<g class="piece ${f}${n === "?" ? " unknown" : ""}"><title>${many(n, "army", "armies")}</title><circle cx="${x}" cy="${y}" r="2.2"/>${n === "?" ? glyph("circle-help", x - 1.5, y - 1.5, 3) : `<text x="${x}" y="${y + 0.95}">${n}</text>`}</g>`;
+/** `beside`: the count stands this far to the side, not on top, where the big map's names are close above. */
+const fleetPiece = (x: number, y: number, f: Faction, n: number | "?", beside = 0) =>
+  `<g class="piece fleet ${f}${n === "?" ? " unknown" : ""}"><title>${many(n, "ship", "ships")}</title><path d="M${x - 2.6} ${y + 1.6}L${x} ${y - 2.2}L${x + 2.6} ${y + 1.6}L${x} ${y + 0.6}Z"/>${n === "?" ? glyph("circle-help", x - 1.1 + beside, y - (beside ? 1 : 4.8), 2.2) : `<text x="${x + beside}" y="${y + (beside ? 1.2 : -2.8)}">${n}</text>`}</g>`;
 // The lucide "swords" icon, centred on x, y.
 const swords = (x: number, y: number) => `<g class="hero-mark" transform="translate(${x - 2.4} ${y - 2.4}) scale(0.2)"><title>Hero battle</title><path d="M14.5 17.5 3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2M14.5 6.5 18 3h3v3l-3.5 3.5M5 14l4 4M7 17l-3 3M3 19l2 2"/></g>`;
 // A lucide icon at x, y (its top left), size units across.
@@ -117,10 +117,27 @@ export function galeOn(c: Campaign, me: Faction, id: string) {
   return soon.length === 1 || c.systems[id]!.sectors.length > 3 ? soon : [];
 }
 
-export function drawMap(c: Campaign, orders: Order[], selected: string | null, hero: { system: string } | undefined, declared?: Declared) {
+/** The big-screen map's lettering: `text` map units make 24 px, and the map is drawn `zoom` times its fitted size. */
+export interface Lettering { text: number; zoom: number }
+/** What a map in a box this size needs so its letters are 24 px and two neighbours' names don't touch. */
+export function lettering(galaxy: Campaign["galaxy"], w: number, h: number): Lettering {
+  const g = galaxyOf({ galaxy }), fit = Math.min(w / g.width, h / 100);
+  let near = Infinity;
+  for (const a of g.systems) for (const b of g.systems) if (a !== b) near = Math.min(near, Math.hypot(a.x - b.x, a.y - b.y));
+  const zoom = Math.max(1, 136 / (near * fit));
+  return { text: 24 / (fit * zoom), zoom };
+}
+
+const cellsOf = new Map<string, Poly[]>();
+/** The map as three sheets, back to front: the sky and the land, the lines that move, the worlds. Only the middle one
+ *  animates, so the browser repaints a few lines a frame and not the nebulae's blur (#8322). */
+export function drawMap(c: Campaign, orders: Order[], selected: string | null, hero: { system: string } | undefined, declared?: Declared, big?: Lettering): [string, string, string] {
   const g = galaxyOf(c), systemDef = g.system, W = g.width;
   const regionIx = new Map(g.regions.map((r, i) => [r.id, i]));
-  const cells = territories(g.systems.map((d) => [d.x, d.y]), W);
+  const cells = cellsOf.get(c.galaxy) ?? territories(g.systems.map((d) => [d.x, d.y]), W);
+  cellsOf.set(c.galaxy, cells);
+  // How much bigger than the drawing's own sizes a name, a piece and a plain line of numbers are.
+  const T = big?.text ?? 0, kn = big ? T / 1.9 : 1, kp = big ? T / 2.6 : 1;
   const ownerOf = (id: string) => (holds(c.systems[id]!, "marines") ? "marines" : holds(c.systems[id]!, "wooka") ? "wooka" : null);
   const near = new Set(selected ? g.neighbours(selected) : []);
   const me = declared?.me ?? c.player, states = placeStates(c, me, orders, declared?.attacks ?? []);
@@ -151,6 +168,7 @@ export function drawMap(c: Campaign, orders: Order[], selected: string | null, h
   }).join("");
   const regions = g.regions.map((r) => {
     const [x, y] = r.label, holder = regionHolder(c, r.id), up = y < 50 ? 1 : -1;
+    if (big) return !r.bonus ? "" : `<g class="region-tag"><title>${r.name}: +${r.bonus} a turn to whoever holds every capital in it</title><text x="${x}" y="${Math.max(T, Math.min(99 - T * 0.2, y + T * 0.35))}" class="region${holder ? ` ${holder}` : ""}" style="font-size:${T}px">+${r.bonus}</text></g>`;
     const cover = regionCover(c, r.id), dug = (c.dugIn ?? []).some((d) => d.faction === cover && d.region === r.id);
     const shield = cover ? `<g class="cover ${cover}"><title>${r.name}: ${cover === "marines" ? "Thunder Marines" : "Wooka"} fight with cover here${dug ? " (dug in this turn)" : ", holding most of it"}</title><circle cx="${x - r.name.length * 0.95 - 3}" cy="${y - 0.4 + up * 0.6}" r="1.7"/><text x="${x - r.name.length * 0.95 - 3}" y="${y + 0.5 + up * 0.6}">+1</text></g>` : "";
     return `<g class="region-tag"><text x="${x}" y="${y + up * 0.6}" class="region">${r.name}</text>${shield}${badge(x + r.name.length * 0.95 + 4, y - 0.4 + up * 0.6, r.bonus, holder, r.name)}</g>`;
@@ -175,7 +193,7 @@ export function drawMap(c: Campaign, orders: Order[], selected: string | null, h
     // a move into an open place, an arrow.
     const attack = attacking(c, me, o);
     return [`<g class="move-g ${o.kind}${attack ? " attack" : ""}"><path d="M${sx} ${sy}Q${mx} ${my} ${ex} ${ey}" class="move ${o.kind}" marker-end="url(#arrow-${o.kind})"/>
-      <circle cx="${lx}" cy="${ly}" r="1.8" class="move-n"/><text x="${lx}" y="${ly + 0.8}" class="move-t">${o.count}</text>${attack ? `<g class="move-attack"><title>An attack</title>${glyph("swords", lx + 1.6, ly - 3.4, 2.4)}</g>` : `<g class="move-open"><title>A move: nobody of theirs there</title>${glyph("arrow-right", lx + 1.6, ly - 3.4, 2.4)}</g>`}</g>`];
+      <circle cx="${lx}" cy="${ly}" r="${big ? T * 0.72 : 1.8}" class="move-n"/><text x="${lx}" y="${ly + (big ? T * 0.36 : 0.8)}" class="move-t"${big ? ` style="font-size:${T}px"` : ""}>${o.count}</text>${attack ? `<g class="move-attack"><title>An attack</title>${glyph("swords", lx + 1.6, ly - 3.4, 2.4)}</g>` : `<g class="move-open"><title>A move: nobody of theirs there</title>${glyph("arrow-right", lx + 1.6, ly - 3.4, 2.4)}</g>`}</g>`];
   }).join("");
 
   // The declared attacks: heavy arrows, the enemy's with no count on them. Called off, they fade;
@@ -184,7 +202,7 @@ export function drawMap(c: Campaign, orders: Order[], selected: string | null, h
     const dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy) || 1, k = (R + 2.5) / len, nx = -dy / len, ny = dx / len;
     const mx = (ax + bx) / 2 + nx * len * bend, my = (ay + by) / 2 + ny * len * bend;
     const sx = ax + dx * k, sy = ay + dy * k, ex = bx - dx * k, ey = by - dy * k, lx = (sx + ex) / 4 + mx / 2, ly = (sy + ey) / 4 + my / 2;
-    return `<g class="declared ${cls}"><path d="M${sx} ${sy}Q${mx} ${my} ${ex} ${ey}" marker-end="url(#arrow-attack)"/>${label ? `<circle cx="${lx}" cy="${ly}" r="1.9"/><text x="${lx}" y="${ly + 0.85}">${label}</text>` : ""}</g>`;
+    return `<g class="declared ${cls}"><path d="M${sx} ${sy}Q${mx} ${my} ${ex} ${ey}" marker-end="url(#arrow-attack)"/>${label ? `<circle cx="${lx}" cy="${ly}" r="${big ? T * 0.72 : 1.9}"/><text x="${lx}" y="${ly + (big ? T * 0.36 : 0.85)}"${big ? ` style="font-size:${T}px"` : ""}>${label}</text>` : ""}</g>`;
   };
   const same = (a: { system: string; sector: number }, b: { system: string; sector: number }) => a.system === b.system && a.sector === b.sector;
   const attacks = (declared?.attacks ?? []).map((a) => {
@@ -207,7 +225,8 @@ export function drawMap(c: Campaign, orders: Order[], selected: string | null, h
     const gale = at === null ? "" : `<g class="gale"><title>The Gale is over this sector</title><rect x="${(dotX(at) - 0.95).toFixed(2)}" y="${dotY - 0.95}" width="1.9" height="1.9" rx="0.4" fill="url(#gale-hatch)" class="gale-band"/>${glyph("wind", dotX(n - 1) + 1, dotY - 1.2, 2.4)}</g>`
       + soon.map((i) => `<path d="M${(dotX(i) - 0.7).toFixed(2)} ${dotY + 0.9}Q${dotX(i).toFixed(2)} ${dotY + 1.5} ${(dotX(i) + 0.7).toFixed(2)} ${dotY + 0.9}" class="gale-soon"><title>The Gale may blow here next turn</title></path>`).join("");
     const dots = s.sectors.map((x, i) => `<circle cx="${dotX(i).toFixed(2)}" cy="${dotY}" r="0.55" fill="${hex(x.owner)}" class="sector-dot"><title>${x.kind}: ${x.owner}</title></circle>`).join("");
-    const plaque = d.name.length * 1.45 + 2.4, py = d.y + R + 2.3, holder = ownerOf(d.id);
+    const plaque = (d.name.length * 1.45 + 1.6) * kn + 0.8, ph = big ? T * 1.3 : 3.1, py = Math.min(99.5 - ph, d.y + R + 2.3), holder = ownerOf(d.id);
+    const px = Math.max(plaque / 2 + 0.3, Math.min(W - plaque / 2 - 0.3, d.x)); // a name stays on the map
     const armies = s.sectors.reduce((a, x) => ({ marines: a.marines + x.armies.marines, wooka: a.wooka + x.armies.wooka }), { marines: 0, wooka: 0 });
     // The player's pieces on the left, the other side's on the right.
     const side = (f: Faction) => (f === c.player ? -1 : 1);
@@ -217,25 +236,29 @@ export function drawMap(c: Campaign, orders: Order[], selected: string | null, h
     const nFleets = (f: Faction) => (foggy(f) ? (s.orbit === f ? "?" : 0) : s.fleets[f]);
     const pieces = (["marines", "wooka"] as const).map((f) => {
       const a = nArmies(f), n = nFleets(f);
-      return (a ? armyPiece(d.x + side(f) * 5.4, d.y - 0.4, f, a) : "") + (n ? fleetPiece(d.x + side(f) * 3.6, d.y - 5.4, f, n) : "");
+      const grow = (x: number, y: number, piece: string) => (big ? `<g transform="translate(${x} ${y}) scale(${kp.toFixed(3)})">${piece}</g>` : piece);
+      const ax = d.x + side(f) * (big ? R + 0.6 + 2.2 * kp : 5.4), ay = d.y - 0.4, fx = d.x + side(f) * 3.2 * kp, fy = d.y - R - 2.4 * kp;
+      return (a ? grow(ax, ay, big ? armyPiece(0, 0, f, a) : armyPiece(ax, ay, f, a)) : "")
+        + (n ? (big ? grow(fx, fy, fleetPiece(0, 0, f, n, -side(f) * 4.4)) : fleetPiece(d.x + side(f) * 3.6, d.y - 5.4, f, n)) : "");
     }).join("");
     const st = badgeOf(d.id);
     return `<g class="system${selected === d.id ? " selected" : ""}${st === "open" ? "" : ` ${st}`}${near.has(d.id) ? " reach" : ""}" data-system="${d.id}" tabindex="0" role="button" aria-label="${d.name}">
       <circle cx="${d.x}" cy="${d.y}" r="${R}" class="orbit" stroke="${s.orbit ? hex(s.orbit) : "#6b7280"}" ${s.orbit ? "" : 'stroke-dasharray="1 1"'}><title>Orbit: ${s.orbit ?? "nobody"}</title></circle>
-      ${st === "contested" ? `<circle cx="${d.x}" cy="${d.y}" r="4.6" class="pulse"/>` : ""}
+
       <circle cx="${d.x}" cy="${d.y}" r="2.4" fill="url(#star-glow)" class="halo"/>
       <circle cx="${d.x}" cy="${d.y}" r="0.95" fill="${STAR_COLORS[hash(d.id) % STAR_COLORS.length]}" class="star"/>
       ${gale}${dots}
-      <rect x="${(d.x - plaque / 2).toFixed(2)}" y="${py}" width="${plaque.toFixed(2)}" height="3.1" rx="0.4" class="plaque" ${holder ? `stroke="${TINT[holder]}"` : ""}/>
-      <text x="${d.x}" y="${py + 2.2}" class="name">${d.name}</text>
-      ${stateBadge(d.x - plaque / 2 - 1.3, py + 1.55, st)}
+      <rect x="${(px - plaque / 2).toFixed(2)}" y="${py}" width="${plaque.toFixed(2)}" height="${ph}" rx="0.4" class="plaque" ${holder ? `stroke="${TINT[holder]}"` : ""}/>
+      <text x="${px}" y="${py + (big ? T : 2.2)}" class="name"${big ? ` style="font-size:${T}px"` : ""}>${d.name}</text>
+      ${stateBadge(Math.max(2, px - plaque / 2 - (big ? 0.6 : 1.3)), py + (big ? 0 : 1.55), st)}
       ${hero?.system === d.id ? swords(d.x, d.y - 5.2) : ""}
       ${pieces}
     </g>`;
   }).join("");
 
-  return `<svg viewBox="0 0 ${W} 100" class="galaxy" role="img" aria-label="The galaxy map">
-    <defs>
+  const pulses = g.systems.filter((d) => badgeOf(d.id) === "contested").map((d) => `<circle cx="${d.x}" cy="${d.y}" r="4.6" class="pulse"/>`).join("");
+  const sheetOf = (cls: string, body: string) => `<svg viewBox="0 0 ${W} 100" class="galaxy ${cls}">${body}</svg>`;
+  return [sheetOf("land-sheet", `<defs>
       <filter id="haze" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5"/></filter>
       <filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="0.6"/></filter>
       <radialGradient id="star-glow"><stop offset="0%" stop-color="#fff" stop-opacity="0.9"/><stop offset="35%" stop-color="#cfe2ff" stop-opacity="0.35"/><stop offset="100%" stop-color="#cfe2ff" stop-opacity="0"/></radialGradient>
@@ -251,7 +274,7 @@ export function drawMap(c: Campaign, orders: Order[], selected: string | null, h
     <rect width="${W}" height="100" class="board"/><g clip-path="url(#board-clip)">${nebulae(W)}${stars(W)}</g>
     <g class="lands">${lands}</g><g class="frontiers">${frontiers}</g><g class="borders">${borders}</g>
     <rect width="${W}" height="100" fill="url(#vignette)" pointer-events="none"/>
-    ${lanes}${regions}${moves}${attacks}${systems}</svg>`;
+    ${regions}`), sheetOf("live-sheet", `${lanes}${pulses}`), sheetOf("world-sheet", `${moves}${attacks}${systems}`)];
 }
 
 // A sector kind's icon, on the planet board and in the panel.
@@ -261,12 +284,13 @@ export const KIND_ICONS: Record<Ground, string> = { capital: "landmark", spacepo
 // holder's colour, hatched where the enemy holds them and split where there's a fight this turn, each
 // with its kind's icon and the armies on it. Landing holds (warrens and spaceports) have a dashed rim.
 // The orbit is the ring outside, with each side's ships on it. The seat looking is `me`.
-export function drawPlanet(c: Campaign, id: string, me: Faction, st: SystemStates) {
+// A sector is a button (`data-ground`): it picks the place for the play being called.
+export function drawPlanet(c: Campaign, id: string, me: Faction, st: SystemStates, big = false) {
   const s = c.systems[id]!, n = s.sectors.length, foe = enemy(me), R1 = 16, R2 = 39;
   const at = (r: number, a: number) => [r * Math.cos(a), r * Math.sin(a)] as const;
   const f2 = (v: number) => v.toFixed(2);
   // The star map's pieces, drawn bigger: the board is a tenth of the map's size on screen.
-  const grow = (x: number, y: number, piece: string) => `<g transform="translate(${f2(x)} ${f2(y)}) scale(1.7)">${piece}</g>`;
+  const grow = (x: number, y: number, piece: string) => `<g transform="translate(${f2(x)} ${f2(y)}) scale(${big ? 2.4 : 1.7})">${piece}</g>`;
   // The Gale: its sector hatched in sand with the wind outside the rim, a dashed arc where it could blow next.
   const gale = galeAt(c, id), soon = galeOn(c, me, id);
   const count = (f: Faction, x: { owner: Faction; armies: Record<Faction, number> }): number | "?" => (f === foe && s.fog ? (x.owner === foe ? "?" : 0) : x.armies[f]);
@@ -282,17 +306,17 @@ export function drawPlanet(c: Campaign, id: string, me: Faction, st: SystemState
     const storm = gale === i ? `<path d="${d}" fill="url(#board-gale)" class="board-gale"><title>The Gale is over it</title></path><g class="gale">${glyph("wind", wx - 2.4, wy - 2.4, 4.8)}</g>`
       : soon.includes(i) ? `<path d="M${f2(sx0)} ${f2(sy0)}A${R2 + 2} ${R2 + 2} 0 ${big} 1 ${f2(sx1)} ${f2(sy1)}" class="gale-soon board"><title>The Gale may blow here next turn</title></path>` : "";
     const rim = isHold(x.kind) ? `<path d="M${f2(ox0)} ${f2(oy0)}A${R2} ${R2} 0 ${big} 1 ${f2(ox1)} ${f2(oy1)}" class="hold-rim"/>` : "";
-    return `<g class="terr ${x.owner} ${place}"><title>${SECTOR_NAMES[x.kind]}: ${x.owner === me ? "yours" : "theirs"}${isHold(x.kind) ? ", a landing hold" : ""} (${STATE_NAMES[place]})</title><path d="${d}" class="wedge"/>${place === "contested" ? `<path d="${d}" class="wedge-fight"/>` : ""}${place === "held" ? `<path d="${d}" class="wedge-held"/>` : ""}${rim}
+    return `<g class="terr ${x.owner} ${place}" data-ground="${id}:${i}" tabindex="0" role="button" aria-label="${SECTOR_NAMES[x.kind]}"><title>${SECTOR_NAMES[x.kind]}: ${x.owner === me ? "yours" : "theirs"}${isHold(x.kind) ? ", a landing hold" : ""} (${STATE_NAMES[place]})</title><path d="${d}" class="wedge"/>${place === "contested" ? `<path d="${d}" class="wedge-fight"/>` : ""}${place === "held" ? `<path d="${d}" class="wedge-held"/>` : ""}${rim}
       ${glyph(KIND_ICONS[x.kind], gx - 2.6, gy - 2.6, 5.2)}${storm}${pieces}</g>`;
   }).join("");
   const fleets = ([me, foe] as const).map((f, j) => {
     const k: number | "?" = f === foe && s.fog ? (s.orbit === foe ? "?" : 0) : s.fleets[f];
     return k ? grow((j ? 1 : -1) * 38, -40, fleetPiece(0, 0, f, k)) : "";
   }).join("");
-  return `<svg viewBox="-50 -50 100 100" class="planet-board" role="img" aria-label="${galaxyOf(c).system(id).name}: ${n} sectors round the planet, and the orbit">
+  return `<svg viewBox="-50 -50 100 100" class="planet-board" role="group" aria-label="${galaxyOf(c).system(id).name}: ${n} sectors round the planet, and the orbit">
     <defs><pattern id="board-fight" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="1.5" height="3" fill="${TINT.marines}"/><rect x="1.5" width="1.5" height="3" fill="${TINT.wooka}"/></pattern>
       <pattern id="board-gale" width="2.4" height="2.4" patternUnits="userSpaceOnUse" patternTransform="rotate(-35)"><rect width="2.4" height="2.4" fill="#c9a86a" fill-opacity="0.22"/><line x1="0" y1="0" x2="0" y2="2.4" stroke="#f1d9a0" stroke-width="0.5" stroke-opacity="0.7"/></pattern>
       <pattern id="board-hatch" width="2.2" height="2.2" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="2.2" class="hatch"/></pattern></defs>
     <circle r="46" class="board-orbit" stroke="${s.orbit ? TINT[s.orbit] : "#6b7280"}" ${s.orbit ? "" : 'stroke-dasharray="1.5 1.5"'}><title>Orbit: ${s.orbit ? (s.orbit === me ? "yours" : "theirs") : "nobody's"}</title></circle>
-    ${wedges}<circle r="${R1 - 2}" class="board-planet"/><text y="1.4" class="board-name">${galaxyOf(c).system(id).name}</text>${fleets}</svg>`;
+    ${wedges}<circle r="${R1 - 2}" class="board-planet"/>${big ? "" : `<text y="1.4" class="board-name">${galaxyOf(c).system(id).name}</text>`}${fleets}</svg>`;
 }

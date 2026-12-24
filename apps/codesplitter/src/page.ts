@@ -146,6 +146,9 @@ export const runsAsApp = (req: Request) => req.headers.get("sec-fetch-site") ===
 /** A read of a page's file or asset, by anyone: GET /api/users/:name/page[/path]. */
 export const isPageRead = (req: Request, p: string[]) => p[0] === "api" && p[1] === "users" && !!p[2] && p[3] === "page" && (req.method === "GET" || req.method === "HEAD");
 
+/** A read of a game played from its repo (play.ts), by anyone: GET /api/repos/:o/:r/play[/path], and its version. */
+export const isPlayRead = (req: Request, p: string[]) => p[0] === "api" && p[1] === "repos" && !!p[2] && !!p[3] && (p[4] === "play" || (p[4] === "play-version" && !p[5])) && (req.method === "GET" || req.method === "HEAD");
+
 /**
  * With PAGES_ORIGIN set, pages live on a host of their own: scripts there share no origin, cookie or API with the app (#2292).
  * "pages" is a request to that host, which answers page reads and nothing else; a Response is a page read on the app's host sent over, or a 404.
@@ -153,8 +156,14 @@ export const isPageRead = (req: Request, p: string[]) => p[0] === "api" && p[1] 
 export function pagesHost(req: Request, env: Env, p: string[]): Response | "pages" | null {
   if (!env.PAGES_ORIGIN) return null;
   const url = new URL(req.url), pages = new URL(env.PAGES_ORIGIN);
-  if (url.host === pages.host) return isPageRead(req, p) ? "pages" : new Response("not found", { status: 404 });
-  if (!isPageRead(req, p) || runsAsApp(req)) return null;
+  const play = isPlayRead(req, p);
+  if (url.host === pages.host) return play || isPageRead(req, p) ? "pages" : new Response("not found", { status: 404 });
+  if ((!play && !isPageRead(req, p)) || runsAsApp(req)) return null;
+  // A game keeps the party its link names, and nothing else.
+  if (play) {
+    const kept = new URLSearchParams([...url.searchParams].filter(([k]) => k === "party" || k === "invite" || k === "source"));
+    return Response.redirect(`${pages.origin}${url.pathname}${kept.size ? `?${kept}` : ""}`, 302);
+  }
   // The query stays behind: a sign-in code sent to this page by mistake must not follow it to a host anyone writes scripts on (#3634).
   return Response.redirect(pages.origin + url.pathname, 302);
 }
