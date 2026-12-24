@@ -24,7 +24,7 @@ import { keyName, lookTurn, settings, stickTurn } from "../settings.ts";
 import { type PadMove, battlePad, onPad, padButton, paused } from "../pad.ts";
 import { icon } from "../ui/icons.ts";
 import { makeBubbles } from "../ui/bubbles.ts";
-import { BIG_SCREEN, placeLabels } from "../ui/labels.ts";
+import { BIG_SCREEN, placeLabels, type Box } from "../ui/labels.ts";
 import { chatterFor } from "./lines.ts";
 import CHATTER_SCRIPT from "../../content/chatter.json";
 import { introOf, mossbackSting, prologueOf, rideOf } from "./cutscenes.ts";
@@ -428,6 +428,9 @@ export function playBattle(spec: BattleSpec, canvas: HTMLCanvasElement, hud: HTM
   outline.enabled = tier !== "low"; // the outline pass re-renders the scene and blurs it full-screen: too much for a weak GPU
   composer.addPass(outline);
   composer.addPass(new OutputPass());
+  // The outline pass draws the scene twice more, and each draw would do the sun's shadows again: once a frame is enough.
+  renderer.shadowMap.autoUpdate = false;
+  const draw = () => { renderer.shadowMap.needsUpdate = true; composer.render(); };
   const OUTLINE_RANGE = 80;
   const resize = () => {
     const w = canvas.clientWidth, h = canvas.clientHeight;
@@ -456,9 +459,11 @@ export function playBattle(spec: BattleSpec, canvas: HTMLCanvasElement, hud: HTM
   const cachesEl = feel.querySelector<HTMLElement>(".b-caches")!;
   cachesEl.innerHTML = b.caches.map(() => `<div class="b-cache">${icon("package", 14)}<b></b></div>`).join("");
   const cacheEls = [...cachesEl.children] as HTMLElement[];
-  const cacheSizes = cacheEls.map(() => ({ of: "", w: 0, h: 0 })), bigScreen = matchMedia(BIG_SCREEN);
+  const bigScreen = matchMedia(BIG_SCREEN);
   cachesEl.insertAdjacentHTML("beforeend", b.crates.map(() => `<div class="b-cache nade">${icon("bomb", 14)}<b></b></div>`).join(""));
   const crateEls = ([...cachesEl.children] as HTMLElement[]).slice(cacheEls.length);
+  const labelSizes = [...cacheEls, ...crateEls].map(() => ({ of: "", w: 0, h: 0 }));
+  let card: Box | null = null; // where the mission card is, on a big screen
   const segEls = [...feel.querySelectorAll<SVGPathElement>(".b-heat path")], heatLabel = feel.querySelector<HTMLElement>(".b-heat-label")!;
   const alarmEl = feel.querySelector<HTMLElement>(".b-alarm")!, hurtEl = feel.querySelector<HTMLElement>(".b-hurt")!, heatEl = feel.querySelector<HTMLElement>(".b-heat")!, toastEl = feel.querySelector<HTMLElement>(".b-toast")!;
   const leaveEl = feel.querySelector<HTMLElement>(".b-leave")!, noteEl = feel.querySelector<HTMLElement>(".b-note")!, wayEl = feel.querySelector<HTMLElement>(".b-way")!;
@@ -555,12 +560,14 @@ export function playBattle(spec: BattleSpec, canvas: HTMLCanvasElement, hud: HTM
       <ul class="b-feed">${feedLines()}</ul>
       ${orderBar()}
       ${touch ? `<div class="b-help"><button id="b-auto" type="button">Let the AI finish it</button></div>` : document.pointerLockElement === canvas ? "" : onPad() ? (b.time < 12 ? `<div class="b-help"><span>Left stick moves, right stick looks · <kbd>${padButton("fire")}</kbd> fire · <kbd>${padButton("use")}</kbd> vehicle · <kbd>${padButton("cover")}</kbd> cover · <kbd>${padButton("grenade")}</kbd> grenade · <kbd>${padButton("strike")}</kbd> strike</span></div>` : "") : `<div class="b-help">Click the field to take control · ${keyName(settings.keys.forward)}${keyName(settings.keys.left)}${keyName(settings.keys.back)}${keyName(settings.keys.right)} move · mouse look · click fire · ${keyName(settings.keys.strike)} orbital strike · ${keyName(settings.keys.use)} vehicle · ${keyName(settings.keys.cover)} cover · ${keyName(settings.keys.grenade)} grenade · 1-4 squad orders · ${keyName(settings.keys.mute)} sound · ${opts.rewind ? `${keyName(settings.keys.rewind)} rewind 3 s · ` : ""} Esc to let go, then the gear for Controls<button id="b-auto" type="button">Let the AI finish it</button></div>`}`;
+    const box = bigScreen.matches ? hud.querySelector(".b-mission")?.getBoundingClientRect() : undefined, from = canvas.getBoundingClientRect();
+    card = box ? { x: box.x - from.x, y: box.y - from.y, w: box.width, h: box.height } : null;
   };
 
   return new Promise((resolve) => {
     let last = performance.now(), acc = 0, hudAt = 0, raf = 0;
     const rec = groundRecorder(), rw = opts.rewind ? groundRewind(b, rec) : null;
-    const stage = { scene, camera, render: () => composer.render(), ground, sfx, host: section };
+    const stage = { scene, camera, render: draw, ground, sfx, host: section };
     // Cutscenes hold the battle: the sim doesn't step and the HUD steps aside till they're over.
     const cut = (cs: Parameters<typeof playCutscene>[0] | Parameters<typeof playCutscene>[0][], origin: Parameters<typeof playCutscene>[2]) => {
       section.classList.add("cutting");
@@ -944,18 +951,28 @@ export function playBattle(spec: BattleSpec, canvas: HTMLCanvasElement, hud: HTM
         wayPos.set(x, y, z).project(camera);
         return wayPos.z < 1 && Math.abs(wayPos.x) < 1 && Math.abs(wayPos.y) < 1 ? { x: (wayPos.x * 0.5 + 0.5) * W, y: (-wayPos.y * 0.5 + 0.5) * H } : null;
       };
-      const tags = b.caches.flatMap((c, i) => {
-        const el = cacheEls[i]!, d = Math.hypot(at.x - c.x, at.z - c.z), p = c.ready <= b.time && d < 220 ? onScreen(c.x, ground(c.x, c.z) + 3, c.z) : null;
+      const tag = (n: number, p: { x: number; y: number } | null, text: string, dist: number) => {
+        const el = n < cacheEls.length ? cacheEls[n]! : crateEls[n - cacheEls.length]!, name = el.lastElementChild!;
         el.hidden = !p;
         if (!p) return [];
-        const text = `${HEAVY[c.kind].name[spec.factions[heroSide]]} ${Math.round(d)} m`, name = el.lastElementChild!;
         if (name.textContent !== text) name.textContent = text;
-        return [{ el, size: cacheSizes[i]!, of: `${text} ${W}`, x: p.x, y: p.y, dist: d }];
-      });
-      // On a big screen they keep inside the safe edge, and the nearest hides any it overlaps. Measured only when the words change.
+        return [{ el, size: labelSizes[n]!, of: `${text} ${W}`, x: p.x, y: p.y, dist, minor: n >= cacheEls.length }];
+      };
+      const tags = [
+        ...b.caches.flatMap((c, i) => {
+          const d = Math.hypot(at.x - c.x, at.z - c.z);
+          return tag(i, c.ready <= b.time && d < 220 ? onScreen(c.x, ground(c.x, c.z) + 3, c.z) : null, `${HEAVY[c.kind].name[spec.factions[heroSide]]} ${Math.round(d)} m`, d);
+        }),
+        ...b.crates.flatMap((c, i) => {
+          const d = Math.hypot(at.x - c.x, at.z - c.z);
+          return tag(cacheEls.length + i, c.ready <= b.time && d < 90 && b.hero.nades < NADE_MAX ? onScreen(c.x, ground(c.x, c.z) + 2, c.z) : null, `${Math.round(d)} m`, d);
+        }),
+      ];
+      // On a big screen they keep inside the safe edge and off the mission card, and the nearest hides any it overlaps,
+      // but a crate's never hides a weapon's. Measured only when the words change.
       if (bigScreen.matches) {
         for (const s of tags) if (s.size.of !== s.of) Object.assign(s.size, { of: s.of, w: s.el.offsetWidth, h: s.el.offsetHeight });
-        const spots = placeLabels(tags.map((s) => ({ x: s.x - 10, y: s.y - 10, w: s.size.w, h: s.size.h, dist: s.dist })), W, H); // 10: .b-cache's margin
+        const spots = placeLabels(tags.map((s) => ({ x: s.x - 10, y: s.y - 10, w: s.size.w, h: s.size.h, dist: s.dist, minor: s.minor })), W, H, card); // 10: .b-cache's margin
         tags.forEach((s, i) => {
           const spot = spots[i];
           s.el.hidden = !spot;
@@ -963,13 +980,6 @@ export function playBattle(spec: BattleSpec, canvas: HTMLCanvasElement, hud: HTM
         });
       }
       for (const s of tags) s.el.style.transform = `translate(${s.x}px, ${s.y}px)`;
-      b.crates.forEach((c, i) => {
-        const el = crateEls[i]!, d = Math.hypot(at.x - c.x, at.z - c.z), p = c.ready <= b.time && d < 90 && b.hero.nades < NADE_MAX ? onScreen(c.x, ground(c.x, c.z) + 2, c.z) : null;
-        el.hidden = !p;
-        if (!p) return;
-        el.style.transform = `translate(${p.x}px, ${p.y}px)`;
-        el.lastElementChild!.textContent = `${Math.round(d)} m`;
-      });
       // Comrades talk: now and then one near you says something, daft when it's quiet, worried when it isn't.
       const pals = b.units.filter((u) => u.side === heroSide && u.id !== b.hero.id && u.hp > 0 && (TROOPERS.includes(u.kind as Trooper) || !!u.role) && Math.hypot(u.x - at.x, u.z - at.z) < 30);
       if ((nextTalk -= dt) <= 0 && talk.length < 2) {
@@ -991,7 +1001,7 @@ export function playBattle(spec: BattleSpec, canvas: HTMLCanvasElement, hud: HTM
       // The enemy gets an outline that shows through foliage.
       const eyeUnit = heroUnit(b);
       outline.selectedObjects = b.units.filter((u) => u.hp > 0 && eyeUnit && u.side !== eyeUnit.side && Math.hypot(u.x - eyeUnit.x, u.z - eyeUnit.z) < OUTLINE_RANGE).map((u) => meshes.get(u.id)).filter((g): g is THREE.Group => !!g);
-      composer.render();
+      draw();
       auto.tick(now);
       if (now - hudAt > 100 || b.over) { drawHud(); hudAt = now; }
       if (b.over) {
