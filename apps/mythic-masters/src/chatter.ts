@@ -1,7 +1,7 @@
 // The Book's chatter on the trail (#7209): after enough steps walked it speaks up unasked, only in a dead zone, with no
 // fight, story beat, scene, arrival or lookout close on either side. Sometimes it guides you (the trail's objective from
 // src/next.ts), and sometimes it only thirsts for more creatures. The lines are data (content/chatter.json, `bun run cms`,
-// checked by `ChatterLines`). Pure and seeded, with no DOM and no clock: main.ts gives it each frame, src/bleed.ts writes what it
+// checked by `ChatterLines`). Pure and seeded, with no DOM and no clock: main.ts gives it each frame and writes what it
 // says, and the tests play it.
 import { mulberry32 } from "@rustybuns/util";
 import { arr, obj, str, type Of } from "@rustybuns/util/guard";

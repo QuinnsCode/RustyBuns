@@ -2,7 +2,9 @@
 // which a press makes bigger and the next fills the page with; and the Book's dial, up only while its key is held.
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { chromePath, launchChrome, load, openTab, startVite, waitFor } from "./chrome-kit.ts";
-import { toward } from "../src/dial.ts";
+import { fakePad } from "@rustybuns/game-controls";
+import { HOLD_MS, toward } from "../src/dial.ts";
+import { CASES } from "../src/cases.ts";
 import { leavesFor, letGo } from "../src/book3d.ts";
 
 setDefaultTimeout(90_000); // slow: vite serves the game cold, then the world builds in headless Chrome (6 s on the builder, about 4 times that on CI)
@@ -27,7 +29,9 @@ test.skipIf(!chromePath())("walking: the map in three sizes, and the Book's dial
     const at = (sel: string) => tab.eval<{ x: number; y: number }>(`(() => { const r = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
     const mouse = (type: string, p: { x: number; y: number }) => tab.call("Input.dispatchMouseEvent", { type, ...p, ...(type === "mouseMoved" ? {} : { button: "left", clickCount: 1 }) });
     const click = async (p: { x: number; y: number }) => { await mouse("mouseMoved", p); await mouse("mousePressed", p); await mouse("mouseReleased", p); };
-    const key = (type: "keyDown" | "keyUp", code: string, vk: number) => tab.call("Input.dispatchKeyEvent", { type, key: code, code, windowsVirtualKeyCode: vk });
+    const key = (type: "keyDown" | "keyUp", code: string, vk: number, timestamp?: number) => tab.call("Input.dispatchKeyEvent", { type, key: code, code, windowsVirtualKeyCode: vk, timestamp });
+    /** Down and up sent together: waiting for the down to be answered would make a busy page's tap a real hold. */
+    const tap = (code: string, vk: number) => Promise.all([key("keyDown", code, vk), key("keyUp", code, vk)]);
     const size = "(document.querySelector('#worldHud').className.match(/mid-map|big-map/) ?? ['small'])[0]";
 
     // the place's name, the goal and the map share one scrap, and the corner keys are gone
@@ -54,10 +58,58 @@ test.skipIf(!chromePath())("walking: the map in three sizes, and the Book's dial
     await key("keyUp", "Tab", 9);
     await sees("the Book at the Bestiary", "document.querySelector('#bookDial').hidden && !document.querySelector('#journal').hidden && document.querySelector('#runningHead').textContent === 'Bestiary'");
     // a tap shuts it, and a tap opens it at the front, on what you owe, with no dial
-    await key("keyDown", "Tab", 9); await key("keyUp", "Tab", 9);
-    await sees("the walk again", "document.querySelector('#journal').hidden");
-    await key("keyDown", "Tab", 9); await key("keyUp", "Tab", 9);
-    await sees("the Book at its Journal", "!document.querySelector('#journal').hidden && document.querySelector('#runningHead').textContent === 'Journal' && !!document.querySelector('#journalBody .owed') && !!document.querySelector('#journalBody .living li')");
+    const shut = async () => { await tap("Tab", 9); await sees("the walk again", "document.querySelector('#journal').hidden"); };
+    const atJournal = (after: string) => sees(`the Book at its Journal after ${after}`, "document.querySelector('#bookDial').hidden && !document.querySelector('#journal').hidden && document.querySelector('#runningHead').textContent === 'Journal' && !!document.querySelector('#journalBody .owed') && !!document.querySelector('#journalBody .living li')");
+    await shut();
+    // a slow frame can bring the dial up before a tap's key up is heard (#8357): the keys' own times still say tap, so the
+    // Book opens at its Journal and stays there, not on the Bestiary it was last open at
+    const down = Date.now() / 1000;
+    await key("keyDown", "Tab", 9, down);
+    await sees("the dial before the key up", "!document.querySelector('#bookDial').hidden");
+    await key("keyUp", "Tab", 9, down + 0.05);
+    await atJournal("a key up heard late");
+    await Bun.sleep(1500); // sleep: proves nothing comes: a Book asked for another chapter also opens at its Journal, and only flips on 0.64 s later
+    await atJournal("a key up heard late, still");
+    await shut();
+    await tap("Tab", 9);
+    await atJournal("a tap");
+    await shut();
+    // the page busy for longer than a hold between the key going down and up
+    const busy = `{ const end = performance.now() + ${HOLD_MS * 2}; while (performance.now() < end); }`;
+    await tab.eval(`addEventListener("keydown", () => ${busy}, { once: true })`);
+    await tap("Tab", 9);
+    await atJournal("a tap on a busy page");
+    await shut();
+    // Esc while it is held puts the dial away, and letting go opens nothing
+    await key("keyDown", "Tab", 9);
+    await sees("the dial to put away", "!document.querySelector('#bookDial').hidden");
+    await tap("Escape", 27);
+    await sees("the dial put away", "document.querySelector('#bookDial').hidden");
+    await key("keyUp", "Tab", 9);
+    expect(await tab.eval<boolean>("document.querySelector('#journal').hidden")).toBe(true);
+
+    // Start on a gamepad: let go in the same long frame that heard it go down (the game's frame runs before this one), it is a tap
+    await tab.eval(`window.__pad = (${fakePad.toString()})(), 1`);
+    await tab.eval(`new Promise((ok) => { __pad.hold(9); requestAnimationFrame(() => { ${busy} __pad.release(9); ok(1); }); })`);
+    await atJournal("Start on a busy page");
+    await shut();
+    // held, it brings up the dial, and the stick chooses
+    await tab.eval("__pad.hold(9)");
+    await sees("the dial on Start", "!document.querySelector('#bookDial').hidden");
+    await tab.eval("__pad.left(1, 0)");
+    await sees("the Bestiary lit by the stick", "document.querySelector('#bookDial button.on')?.dataset.i === '2'");
+    await tab.eval("(__pad.release(9), __pad.left(0, 0))");
+    await sees("the Book at the Bestiary by Start", "document.querySelector('#bookDial').hidden && !document.querySelector('#journal').hidden && document.querySelector('#runningHead').textContent === 'Bestiary'");
+    await tab.eval("(__pad.hold(9), 1)"); // Start shuts it again
+    await sees("the walk after Start", "document.querySelector('#journal').hidden");
+    await tab.eval("(__pad.release(9), 1)");
+
+    // what the Book remarks on is written in its pages, not over the walk: a clue heard throbs its wheel, and a tap opens it there
+    const [region, { clues: [clue] }] = [...CASES][0]!;
+    await tab.eval(`mythicMasters.cases.hear(${region}, ${JSON.stringify(clue!.id)})`);
+    await sees("the Book calling", "document.querySelector('#openJournal').dataset.buzz === 'word' && document.querySelector('#journal').hidden");
+    await tap("Tab", 9);
+    await sees("its remark in the Journal", `!document.querySelector('#journal').hidden && [...document.querySelectorAll('#journalBody .living .says:not(.fresh)')].at(-1)?.textContent === ${JSON.stringify(clue!.note)}`);
   } finally {
     chrome.stop(); vite.stop();
   }

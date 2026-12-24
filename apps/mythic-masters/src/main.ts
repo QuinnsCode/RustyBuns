@@ -77,7 +77,6 @@ import { book, cardTurn, fly, embody, penSound, pressed, riffle, soak, stillPage
 import { inkOff, openPages } from "./overflow.ts";
 import { emblem, frame as ring, inkUrl, seal, tear } from "./ornaments.ts";
 import { quill } from "./quill.ts";
-import { bleed } from "./bleed.ts";
 import { caseDesk } from "./case-desk.ts";
 import { solved } from "./cases.ts";
 import { CITIES } from "./world/cities.ts";
@@ -791,7 +790,7 @@ let boat: { s: ReturnType<typeof found>; then: () => void; started: boolean } | 
 /** The Book's chatter on the trail (src/chatter.ts), seeded per session; made before the world, whose arrivals hush it. */
 const chat = chatter((Math.random() * 2 ** 32) >>> 0);
 /** The region's case at play (src/case-desk.ts): clues into the journey, the Book's word on each. */
-const desk = caseDesk(() => journey, (line) => { voice.say(line); chat.mark("beat"); }, () => saveJourney());
+const desk = caseDesk(() => journey, (line) => { murmur(line); chat.mark("beat"); }, () => saveJourney());
 const world = worldView(scene, camera, {
   ferry: (p, lines, then) => {
     const s = found(p.name, p.director[lines], world.here(), lines === "arrival" ? 1 : 0, lines === "crossing" ? "THE CROSSING" : lines === "arrival" ? "LANDED" : "LEAVING");
@@ -802,7 +801,7 @@ const world = worldView(scene, camera, {
   arena: (g) => {
     // the lair stays empty until the case says who, when and where (src/cases.ts); then, alone, you wait for its hour
     const shut = desk.shut(g.n), hour = desk.hour(g.n);
-    if (shut) { voice.say(shut); return; }
+    if (shut) { murmur(shut); return; }
     if (hour !== undefined && !online) world.waitFor(hour);
     // the first time, the way to a region's mythic is its lair's dungeon (world/locks.ts); its last door comes back here
     if (journey && !passed(journey, g.n) && world.enterLock(g.n)) { const way = lairOf(g.n); if (way && !filmsSeen.has(way, "entrance")) rollFilm(way, "entrance"); return; }
@@ -1109,6 +1108,17 @@ function tell(by: Told["by"], line: string, keep = true) {
   if (keep) { keepTold(journey, t); saveJourney(); } else asides.push(t);
   wet.add(t.at);
 }
+/** The Book remarks on something: written in its Journal for you to open and read, never over the walk. `idle` is trail
+ * chatter, which only lights the wheel, and of which only the newest waits unread. */
+let idleAt = 0;
+function murmur(line: string, idle = false) {
+  if (!journey) return;
+  const drop = asides.findIndex((t) => wet.has(t.at) && (t.line === line || (idle && t.at === idleAt)));
+  if (drop >= 0) wet.delete(asides.splice(drop, 1)[0]!.at);
+  tell("book", line, false);
+  if (idle) idleAt = lastTold;
+  buzz(idle ? "soft" : "word");
+}
 /** The Book wants you. You feel it: the edge of what you see goes red with your pulse, and its wheel throbs until you
  * open it. `soft` only lights the wheel; `dread` is for something waking. */
 const psychic = Object.assign(document.createElement("div"), { id: "psychic", className: "psychic", hidden: true });
@@ -1368,7 +1378,7 @@ function faceCrew(s: Show): boolean {
   keys.clear();
   sheet = { who: OPINION.name, said: hail(journey, s), replies: [], team: s.help ? null : crewTeam(s), rival: { crew: s.n }, n: s.n, k: CREW_K };
   if (s.help) { giveInk(journey, 3); crewFought(journey, s.n, true); saveJourney(); sheet.said.push("They hand you 3 drops of ink for your next fight."); }
-  drawSheet(); voice.say(s.book); roadAt = -1e9;
+  drawSheet(); murmur(s.book); roadAt = -1e9;
   return true;
 }
 function faceMeeting(m: Meeting, n: number, k: number): boolean {
@@ -1377,7 +1387,7 @@ function faceMeeting(m: Meeting, n: number, k: number): boolean {
   sheet = { who: m.who, said: [...m.says], replies: m.replies, team: null, rival: {}, n, k, take: (id) => {
     const got = journey && answer(journey, m, id);
     if (!got) return [];
-    saveJourney(); voice.say(m.book);
+    saveJourney(); murmur(m.book);
     return spoken(got.said, got.ink ? `You have ${got.ink === 1 ? "a drop" : `${got.ink} drops`} more ink for your next fight.` : null);
   } };
   drawSheet();
@@ -1972,16 +1982,23 @@ $("#closeJournal").addEventListener("click", () => openJournal(false));
 // the Book from the walk: the little wheel, its key or Start brings up the dial, a tap of the key the Book itself
 const bookDial = dial(TABS, (i) => openJournal(true, TABS[i]?.[0]));
 const dialAllowed = () => world.shown && !!journey && !journalOpen && !talking && !paused && cineEl.hidden;
-let bookKey: { code: string; at: number; timer: number } | null = null;
-const holdBook = (code: string) => {
-  if (bookKey) return;
-  bookKey = { code, at: performance.now(), timer: window.setTimeout(() => { if (dialAllowed()) bookDial.open(TABS.findIndex(([t]) => t === tab), true); }, HOLD_MS) };
+// A press is timed by when the key moved, not by when a slow frame got round to it (#8357). `held`: long enough for the dial.
+let bookKey: { code: string; at: number; timer: number; held: boolean } | null = null;
+const bookHeld = () => {
+  if (!bookKey || bookKey.held) return;
+  bookKey.held = true;
+  if (dialAllowed()) bookDial.open(TABS.findIndex(([t]) => t === tab), true);
 };
-const letBook = () => {
+/** `at`: the event's own time. Start has no events, so no timer either: `padEdges` calls it held once a poll still finds it down. */
+const holdBook = (code: string, at: number) => {
+  if (bookKey) return;
+  bookKey = { code, at, held: false, timer: code === "pad" ? 0 : window.setTimeout(bookHeld, Math.max(0, HOLD_MS - (performance.now() - at))) };
+};
+const letBook = (at: number) => {
   if (!bookKey) return;
-  const quick = performance.now() - bookKey.at < HOLD_MS; // held and put away with Esc: nothing opens
+  const tap = !bookKey.held || at - bookKey.at < HOLD_MS; // the timer can beat a key up that was already waiting
   clearTimeout(bookKey.timer); bookKey = null;
-  if (bookDial.shown) bookDial.letGo(); else if (quick) openJournal(true);
+  if (tap) { bookDial.close(); openJournal(true); } else bookDial.letGo(); // held and put away with Esc: nothing opens
 };
 $("#openJournal").innerHTML = dialRest(TABS.length);
 for (const b of document.querySelectorAll<HTMLElement>("button.info")) b.innerHTML = icon("circle-help"); // each opens its screen's words (a popover)
@@ -2077,7 +2094,7 @@ window.addEventListener("keydown", (e: KeyboardEvent) => {
   if (id === "journal" && (world.shown || journalOpen)) {
     e.preventDefault();
     if (e.repeat) return;
-    if (dialAllowed()) holdBook(e.code); else if (!bookKey) openJournal();
+    if (dialAllowed()) holdBook(e.code, e.timeStamp); else if (!bookKey) openJournal();
     return;
   }
   if (journalOpen && !e.repeat && !(e.target instanceof HTMLInputElement) && journalKey(e)) { e.preventDefault(); return; }
@@ -2087,7 +2104,7 @@ window.addEventListener("keydown", (e: KeyboardEvent) => {
   keys.add(e.code);
   if (m && !m.over && id && id !== "journal") e.preventDefault(); // Space, the arrows, ; and ' don't scroll or search the page
 });
-window.addEventListener("keyup", (e: KeyboardEvent) => { keys.delete(e.code); if (e.code === bookKey?.code) letBook(); });
+window.addEventListener("keyup", (e: KeyboardEvent) => { keys.delete(e.code); if (e.code === bookKey?.code) letBook(e.timeStamp); });
 addEventListener("blur", () => { if (bookKey) { clearTimeout(bookKey.timer); bookKey = null; } keys.clear(); fingers.clear(); stickFinger = null; lookFinger = null; mouseLook = false; });
 /** The actions the keyboard and mouse hold now. Read through the bindings each frame, so a rebind mid-hold just works. */
 const keyActions = () => { const out = new Set<string>(); for (const c of keys) { const a = actionOf(c); if (a) out.add(a); } return out; };
@@ -2187,8 +2204,8 @@ function padEdges() {
   const now = new Set<string>(), down = paused ? [] : pad.down();
   if (down.includes(PAD_START)) now.add("start");
   if (down.includes(pad.binds.get("bind"))) now.add("bind");
-  if (now.has("start") && !padHeld.has("start")) { if (dialAllowed()) holdBook("pad"); else if (!bookKey) openJournal(); }
-  if (!now.has("start") && bookKey?.code === "pad") letBook();
+  if (now.has("start") && !padHeld.has("start")) { if (dialAllowed()) holdBook("pad", performance.now()); else if (!bookKey) openJournal(); }
+  if (bookKey?.code === "pad") { if (!now.has("start")) letBook(performance.now()); else if (performance.now() - bookKey.at >= HOLD_MS) bookHeld(); }
   if (bookDial.shown) { const { left, right } = pad.poll(); bookDial.push(left.x, left.y, 0.4); bookDial.push(right.x, right.y, 0.4); }
   if (casting && down.includes(1)) casting.rite.stop();
   if (now.has("bind") && !padHeld.has("bind") && !journalOpen) tryBind();
@@ -2678,11 +2695,10 @@ let moveCardOn = (() => { try { return localStorage.getItem(MOVE_CARD) !== "off"
 const moveCard = Object.assign(document.createElement("aside"), { id: "moveKeys", className: "move-keys", hidden: true, ariaLabel: "Movement keys" });
 document.body.append(moveCard);
 const cineEl = $("#cine");
-// The Book speaks up on the trail (src/chatter.ts says when, src/bleed.ts writes it in blood ink): Settings > Controls
+// The Book speaks up on the trail (src/chatter.ts says when, `murmur` writes it in the Journal): Settings > Controls
 // > Book chatter (saved per browser). Seeded per session; a step is STRIDE metres walked.
 const CHATTER_KEY = `${KEY}.chatter`, STRIDE = 0.8;
 let chatterPace: Chatter = (() => { try { const v = localStorage.getItem(CHATTER_KEY); return CHATTER.find((c) => c === v) ?? "normal"; } catch { return "normal"; } })();
-const voice = bleed(() => document.getElementById("openJournal"), (n, step) => pen.write(n, step));
 let strode: { x: number; z: number } | null = null;
 /** One frame of the Book's chatter: what holds it quiet, the steps walked, and a line when it speaks. */
 let landedAt = -1e9;
@@ -2694,17 +2710,16 @@ function chatterFrame(dt: number) {
     : !cineEl.hidden || director.holding || world.hunted || performance.now() < Math.max(recapUntil, landedAt + HUSH) ? "beat" : paused || journalOpen || !!talking || !!sheet || !!camp ? "menu" : world.foe() < 40 ? "foe" : null;
   let walked = 0;
   if (world.shown) { const p = world.pose(); if (strode) walked = Math.min(5, Math.hypot(p.x - strode.x, p.z - strode.z)) / STRIDE; strode = { x: p.x, z: p.z }; } else strode = null;
-  if (hold && hold !== "foe") voice.hush();
   // whose land you are on comes before anything else it might say, foe near or not (src/world/ground-of.ts, #8262)
-  const told = chatterPace !== "off" && (!hold || hold === "foe") && !voice.speaking && !guideUp ? world.told() : null;
+  const told = chatterPace !== "off" && (!hold || hold === "foe") && !guideUp ? world.told() : null;
   // It senses what lives here: written in its pages, and it calls you to them harder with every ring you cross.
   if (told) { tell("book", told, false); buzz((["soft", "word", "word", "dread"] as const)[world.state()?.land.den?.ring ?? 0] ?? "soft"); chat.mark("arrival"); return; }
   const said = chat.tick({ dt, walked, hold }, chatterPace, () => (journey ? nextStep(journey).line : null));
-  if (said) voice.say(said.line);
+  if (said) murmur(said.line, true);
 }
 
 // --- the Book's guides (src/guides.ts, content/guides.json): one idea at a time, the first time it matters -------------
-// A cue is raised when something first happens; `due` picks the step, which shows only when the chatter is quiet, the
+// A cue is raised when something first happens; `due` picks the step, which shows only when the
 // first fight's coach is done and nothing else holds the screen. Shown once per save; the Book's Guides page replays any
 // seen step. Settings > Controls > Book's guides turns them off (saved per browser, as the chatter is).
 const GUIDES_KEY = `${KEY}.guides`, GUIDE_SECS = 11, GUIDE_WALK = 60;
@@ -2795,7 +2810,7 @@ function guideFrame(dt: number) {
       if (roomLeft(j) <= 1) cue("full");
     }
   } else guideAt = null;
-  if (!where || voice.speaking || (where === "fight" && coach.state().running)) return;
+  if (!where || (where === "fight" && coach.state().running)) return;
   if (replayGuide && where === "world") { const d = replayGuide; replayGuide = null; showGuide(d, where); return; }
   const d = due(j, cues, where, guidesOn);
   if (d) showGuide(d, where);
@@ -2851,7 +2866,7 @@ function layoutRows(pane: HTMLElement) {
   // how often the Book speaks up on the trail, unasked (src/chatter.ts)
   const talk = Object.assign(document.createElement("select"), { name: "bookChatter" });
   talk.append(...CHATTER.map((c) => Object.assign(document.createElement("option"), { value: c, textContent: c[0]!.toUpperCase() + c.slice(1), selected: c === chatterPace })));
-  talk.onchange = () => { chatterPace = CHATTER.find((c) => c === talk.value) ?? "normal"; if (chatterPace === "off") voice.hush(); try { localStorage.setItem(CHATTER_KEY, chatterPace); } catch { /* this session only */ } };
+  talk.onchange = () => { chatterPace = CHATTER.find((c) => c === talk.value) ?? "normal"; try { localStorage.setItem(CHATTER_KEY, chatterPace); } catch { /* this session only */ } };
   const talkRow = document.createElement("label");
   talkRow.append(Object.assign(document.createElement("span"), { className: "gc-lab", textContent: "Book chatter" }), talk);
   pane.append(talkRow);
@@ -3333,10 +3348,10 @@ Object.assign(window, {
     chart,
     start: (a: string, b: string, skin = "stadium", watch = false) => start(a, b, skin, watch),
     /** The movement card: whether it shows, and the keys on it (`moveKeys(false)` switches it off as Settings does). */
-    /** The Book's chatter on the trail: its pace (`chatter("often")` sets it as Settings does), steps and quiet owed, and whether it is speaking. */
+    /** The Book's chatter on the trail: its pace (`chatter("often")` sets it as Settings does), steps and quiet owed. */
     /** The Book's guides: whether they are on, the step on screen, the cues raised, and the steps this save has seen. */
     guides: (on?: boolean) => { if (on !== undefined) guidesOn = on; return { on: guidesOn, up: guideUp?.d.key ?? null, cues: [...cues], seen: journey?.guides ?? [] }; },
-    chatter: (pace?: Chatter) => { if (pace) chatterPace = pace; return { pace: chatterPace, ...chat.state, speaking: voice.speaking }; },
+    chatter: (pace?: Chatter) => { if (pace) chatterPace = pace; return { pace: chatterPace, ...chat.state }; },
     moveKeys: (on?: boolean) => { if (on !== undefined) moveCardOn = on; return { shown: !moveCard.hidden, on: moveCardOn, where: moveCardFor, keys: moveKeys(moveCardFor ?? "fight") }; },
     /** Hold these key codes or action ids (["KeyW", "KeyJ"] or ["forward", "light"]) in place of the keyboard; `null` gives it back. */
     hold: (codes: string[] | null) => { held = codes ? new Set(codes.map((c) => actionOf(c) || c)) : null; },
