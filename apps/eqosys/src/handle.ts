@@ -8,7 +8,7 @@
 //   4. the app POSTs /api/exchange { app, code, verifier } and gets back who they are, where they came from and their access,
 //      plus a token signed with the key at /.well-known/jwks.json that its server can pass around and check on its own
 import { codeSplitterAt, GENRES, HOME, idFromName, ourApp, playOf, returnTo, starterUrl, studioGame, type Genre, type QApp } from "./apps.ts";
-import { appOf, Draft, listing, mayPlay, mayUse, pull, save, send, type Done } from "./listings.ts";
+import { appOf, Draft, listing, mayPlay, mayUse, pull, removeGuest, save, send, type Done } from "./listings.ts";
 import { eventBack, eventPaths } from "./event-pages.ts";
 import { backCookie, backOf, isPublic } from "./back.ts";
 import { authFor, authOn, isAdmin, meOf, providers, type Me } from "./auth.ts";
@@ -530,6 +530,11 @@ export async function handle(req: Request, conf: Env): Promise<Response | null> 
       r = await save(conf, me.id, d);
     } else r = act === "listing-send" ? await send(conf, me.id, id) : await pull(conf, me.id, false, id);
     return see(r.ok ? "/?tab=studio" : `/?tab=studio&e=${r.status === 409 ? "gamestep" : "gameowner"}`);
+  }
+  // Remove, beside a friend a party link let into the studio's game: the same rules as eq_listing_uninvite.
+  if (act === "listing-uninvite") {
+    const r = await removeGuest(conf, me.id, field(form, "id"), field(form, "guest"));
+    return see(r.ok ? "/?tab=studio" : "/?tab=studio&e=gameowner");
   }
   // The Studio tab's New game (Studio.tsx): the studio keeps it as a draft with no site yet (its first deploy in codeSplitter fills that
   // in, eq_listing_ship), then codeSplitter makes it from the starter. A maker who doesn't run the studio still goes on to make it.

@@ -42,15 +42,15 @@ export async function appView(req: Request, conf: Env, id: string): Promise<{ ap
 }
 
 /** What /play/<id> shows: the game that plays from its repo and whether this is one of its studio, "login" for anyone signed out, or
- * null. A friend who opens a studio member's party link is let in here, and stays in (listings.ts letIn). */
+ * null. A friend who opens a studio member's party link is let in here, and stays in until the studio removes them (listings.ts letIn). */
 export async function playView(req: Request, conf: Env, id: string): Promise<{ app: Listing; team: boolean } | "login" | null> {
   const me = await meOf(req, conf);
   if (!me) return "login";
   const app = await listing(conf, id);
   if (!app?.play || app.state === "refused" || app.state === "pulled") return null;
   if (!(await mayPlay(conf, app, me.id))) {
-    const host = await partyHost(req, conf, app.id, me.id);
-    if (!host || !(await letIn(conf, app, host, me.id))) return null;
+    const link = await partyHost(req, conf, app.id, me.id);
+    if (!link || !(await letIn(conf, app, link, me.id))) return null;
   }
   return { app, team: !!(await roleIn(conf, app.studio.id, me.id)) };
 }
