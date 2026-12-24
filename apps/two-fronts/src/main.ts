@@ -1448,7 +1448,7 @@ function hideModal() { parkCoach(); $("modal").hidden = true; }
 const QUIT = "two-fronts:title";
 const inBattle = () => document.body.classList.contains("in-battle");
 let before: Element | null = null; // what had focus when the menu opened
-function pause(on = $("pause").hidden) {
+function pause(on = !!$("pause").hidden) {
   if (on && $("modal").classList.contains("fresh")) return; // the title is a menu already
   paused.on = on;
   if (on) {
