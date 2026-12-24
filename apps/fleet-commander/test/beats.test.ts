@@ -131,16 +131,18 @@ test("a chase plays its first system's film, and the battle that loses your flag
 
   // Seed 9, fought with no orders given: the flagship falls at the first system's anchorage. Every scene on the way is skipped.
   await tab.eval("(fleetCommander.campaign(9), 0)");
-  const seen: string[] = [];
-  for (let i = 0; i < 900 && !seen.includes("our-end"); i++) {
-    const at = await tab.eval<{ up: string | null; screen: string; over: boolean }>("(() => { const s = fleetCommander.state(); return { up: s.story.playing, screen: s.screen, over: !!s.chase?.outcome }; })()");
-    // A click while a scene loads skips it unseen.
-    if (at.up === "loading") await Bun.sleep(30); // sleep: the page is loading a scene; the loop looks again
-    else if (at.up) { if (at.up !== seen.at(-1)) seen.push(at.up); if (at.up !== "our-end") await tab.eval(`(document.getElementById("story")?.click(), 0)`); }
-    else if (at.over) break;
-    else await tab.eval(at.screen === "battle" ? "(fleetCommander.run(30), 0)" : "(fleetCommander.engage(), 0)");
-    await tab.eval("new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok(0))))");
-  }
+  // One step a look: skip the scene that is up (a click while one loads would skip it unseen), fight on, or engage.
+  await tab.eval(`(window.__seen = [], window.__step = async () => {
+    const s = fleetCommander.state(), up = s.story.playing;
+    if (up && up !== "loading" && up !== window.__seen.at(-1)) window.__seen.push(up);
+    if (up === "our-end") return true;
+    if (up && up !== "loading") document.getElementById("story").click();
+    else if (!up && !s.chase.outcome) { if (s.screen === "battle") fleetCommander.run(30); else fleetCommander.engage(); }
+    await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+    return false;
+  }, 0)`);
+  await waitFor(tab, "our death", "window.__step()", 60_000);
+  const seen = await tab.eval<string[]>("window.__seen");
   expect(seen).toContain("alkatra");
   expect(seen.at(-1)).toBe("our-end");
   expect(await tab.eval<string | null>("fleetCommander.state().chase.outcome")).toBe("lost");
