@@ -6,7 +6,7 @@
 // very little left.
 import type { Compiled } from "@rustybuns/util/lab/shotlist";
 import type { Vec } from "../cinema/fx.ts";
-import { along, craftOf, diesAt, poseOf, present, type Mark, type Staging } from "../cinema/staging.ts";
+import { along, craftOf, diesAt, poseOf, powerOf, present, type Mark, type Staging } from "../cinema/staging.ts";
 import type { Heard } from "./mix.ts";
 import type { Kind } from "./kit.ts";
 
@@ -35,6 +35,8 @@ export function filmSound(c: Compiled, staging: Staging | undefined, /** A set p
     const rx = -(to.z - from.z), rz = to.x - from.x;
     return { near: 1 / (1 + (d / REACH) ** 1.6), pan: Math.max(-0.8, Math.min(0.8, ((dx * rx + dz * rz) / (d * Math.hypot(rx, rz) || 1)) * 0.9)) };
   };
+  /** Far off, but seen through a long lens: heard as if it were as near as it looks. */
+  const seen = (kind: Kind, w: number, where: Vec, size = 1) => { if (w < 0 || w > end) return; const at = sceneAt(w), { from, at: to } = c.reel.at(Math.min(seconds, at)), dx = where[0] - from.x, dy = where[1] - from.y, dz = where[2] - from.z, d = Math.hypot(dx, dy, dz), k = ((dx * (to.x - from.x) + dy * (to.y - from.y) + dz * (to.z - from.z)) / (d * Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z) || 1)); cues.push({ kind, at, near: Math.min(1, size * (k > 0.8 ? 0.62 : 0.2) / (1 + d / 9000)), pan: hear(at, where).pan }); };
   /** A sound out in the world, at a second of the world. */
   const out = (kind: Kind, w: number, where: Vec, size = 1) => {
     if (w < 0 || w > end) return;
@@ -67,12 +69,14 @@ export function filmSound(c: Compiled, staging: Staging | undefined, /** A set p
       if (b.kind === "nuke" && b.at > 0 && b.at < end) blows.push(sceneAt(b.at));
     }
     for (const v of staging.volleys ?? []) {
+      if (v.gun === "phase") { seen("phase", v.start, spot(v.to, v.start)); if (v.start < ("on" in v.to ? actors.get(v.to.on)?.shield?.until ?? -1 : -1)) seen("give", v.start, spot(v.to, v.start), 1.3); continue; }
+      if (v.gun === "heat") { out("heat", v.start, spot(v.from, v.start), 1.1); continue; }
       const kind: Kind = v.gun === "pdc" || v.gun === "flak" ? "pdc" : v.gun === "torp" ? "launch" : v.gun === "lance" ? "rake" : v.side === "navy" ? "bolt.navy" : "bolt.rim";
       const every = Math.max(v.every, kind === "pdc" ? 0.45 : APART);
       for (let t = Math.max(0, v.start), i = 0; t < Math.min(v.end, end); t += every, i++) {
         out(kind, t, spot(v.from, t));
         // A bolt in three is heard going home.
-        if (v.gun === "bolt" && !v.miss && (v.size || i % 3 === 0)) { const s = "on" in v.to ? actors.get(v.to.on)?.shield : undefined, near = Math.hypot(...spot(v.to, t).map((n, k) => n - (spot(v.from, t)[k] ?? 0))) / 620; out(v.size ? (t + near < (s?.until ?? -1) ? "shield" : "torp") : "hull", t + (v.size ? near : 0.4), spot(v.to, t + 0.4), v.size ? 1.5 : 0.8); }
+        if (v.gun === "bolt" && !v.miss && (v.size || i % 3 === 0)) { const s = "on" in v.to ? actors.get(v.to.on)?.shield : undefined, near = Math.hypot(...spot(v.to, t).map((n, k) => n - (spot(v.from, t)[k] ?? 0))) / 620; out(v.size ? (t + near < (s?.until ?? -1) ? "give" : "torp") : "hull", t + (v.size ? near : 0.4), spot(v.to, t + 0.4), v.size ? 1.5 : 0.8); }
       }
     }
     for (const f of staging.flights ?? []) {
@@ -85,7 +89,8 @@ export function filmSound(c: Compiled, staging: Staging | undefined, /** A set p
         was = h.near;
       }
     }
-    for (const r of staging.rocks ?? []) if (r.gone !== undefined) out("break", r.gone, r.at, 1.8);
+    for (const r of staging.rocks ?? []) { for (const h of r.shelled ?? []) seen("heat", h.at, r.at, 1.1); if (r.gone !== undefined) seen("crack", r.gone, r.at, 1.5); }
+    for (const k of staging.touches ?? []) seen("give", k.at, spot({ on: k.on }, k.at), 1.2);
     // A lifepod's lamp calls each time it blinks, until it stops. One alone comes over the radio; among many, you hear
     // the ones you are near.
     const pods = staging.pods ?? [];
@@ -96,7 +101,7 @@ export function filmSound(c: Compiled, staging: Staging | undefined, /** A set p
     for (let t = 0; t <= seconds; t += STEP) {
       const w = c.world(t);
       let loud = 0;
-      for (const a of staging.actors) if (present(a, w) && w < (a.dark ?? Infinity) && w < (a.breaks?.at ?? Infinity)) { const p = poseOf(a, w); loud = Math.max(loud, (a.drive ?? 0.5) * hear(t, [p.x, p.y, p.z]).near); }
+      for (const a of staging.actors) if (present(a, w) && w < (a.dark ?? Infinity) && w < (a.breaks?.at ?? Infinity)) { const p = poseOf(a, w); loud = Math.max(loud, (a.trips !== undefined || a.strain ? powerOf(a, w).drives : a.drive ?? 0.5) * hear(t, [p.x, p.y, p.z]).near); }
       engines.push(loud);
     }
   }
