@@ -1,11 +1,13 @@
 // Titans (#8223): legends so big you can't fight them. One rises in the open world, hunts, and leaves; you run and hide,
 // or it takes you and the Book pulls your soul back to your last fire. Never in the fight sim: no health, no bind, no score.
 //
-// When one rises comes from the world clock and the region, so a party sees the same one. Everyone's page runs the same
-// hunt from the same place: it goes for whoever is nearest, and each page decides only whether it was taken itself.
+// When one rises comes from the world clock and the region, so a party sees the same one. Everyone's page runs the hunt:
+// it goes for whoever is nearest, and each page decides only whether it was taken itself. One page leads (`leads`) and
+// tells the room where the titan is (`tellOf`); the others ease onto that (`follow`), so it is one titan (#8234).
 // No three.js and no DOM: titan-view.ts draws it, view.ts feeds it the ground and the walkers, the tests run from it.
 import { clamp } from "@rustybuns/util";
 import { arr, obj, opt, str, type Of } from "@rustybuns/util/guard";
+import type { TitanTold } from "../net/party.ts";
 import { DAWN_HOUR, DAY } from "./day.ts";
 import raw from "../../content/titans.json";
 
@@ -113,6 +115,8 @@ export interface Hunt {
   back: number;
   /** The ox's walk: how far round its stride it is, and its hooves. */
   stride: number; hooves: Hoof[];
+  /** How far it still is from where the page that leads has it: eased off over the next second or so. */
+  pull: { x: number; z: number; yaw: number; stride: number };
 }
 export type HuntEvent = { kind: "phase"; phase: Phase } | { kind: "stamp"; x: number; z: number } | { kind: "took"; id: string } | { kind: "gone" };
 
@@ -133,17 +137,44 @@ const far = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /** A hunt that begins `since` seconds in at `at`, looking toward `by`. */
 export function newHunt(titan: Titan, at: Spot, by: Spot, since = 0): Hunt {
-  const h: Hunt = { titan, t: since, phase: phaseAt(since)?.phase ?? "leave", k: 0, x: at.x, z: at.z, yaw: Math.atan2(by.z - at.z, by.x - at.x), speed: 0, turn: 0, jaw: 0, last: { x: by.x, z: by.z }, blind: 0, back: 0, stride: 0, hooves: [] };
-  if (!titan.swims) h.hooves = HIPS.map((p) => { const s = around(h, p); return { ...s, up: 0, to: s, flying: false }; });
+  const h: Hunt = { titan, t: since, phase: phaseAt(since)?.phase ?? "leave", k: 0, x: at.x, z: at.z, yaw: Math.atan2(by.z - at.z, by.x - at.x), speed: 0, turn: 0, jaw: 0, last: { x: by.x, z: by.z }, blind: 0, back: 0, stride: 0, hooves: [], pull: { x: 0, z: 0, yaw: 0, stride: 0 } };
+  plant(h);
   return h;
 }
+/** Puts the ox's hooves down under it. */
+function plant(h: Hunt) { if (!h.titan.swims) h.hooves = HIPS.map((p) => { const s = around(h, p); return { ...s, up: 0, to: s, flying: false }; }); }
 /** Its jaws, in the world. */
 export const jaws = (h: Hunt): Spot => around(h, [h.titan.mouth, 0]);
+
+// --- one titan for the whole party ------------------------------------------------------------------------------------
+/** Seconds two pages' hunts may differ and still count as level. */
+const LEVEL = 1.5;
+/** Further out than this from where the leader has it, it is put there at once: easing would slide it across the ground. */
+const SNAP = 60;
+/** Whose hunt the party goes by: one further along (a page held up by a fight is behind), then the lowest id. */
+export const leads = (a: { id: string; s: number }, b: { id: string; s: number }): boolean => a.s > b.s + LEVEL || (a.id < b.id && a.s > b.s - LEVEL);
+/** What the page that leads tells the room. */
+export const tellOf = (h: Hunt): TitanTold => ({ w: h.titan.id, s: +h.t.toFixed(2), x: +h.x.toFixed(1), z: +h.z.toFixed(1), y: +h.yaw.toFixed(3), p: +(h.stride % 1).toFixed(3) });
+/** Brings hunt `h` onto what the leader told: at once when it is new here (`fresh`), still out of sight or a long way out, else eased. */
+export function follow(h: Hunt, told: TitanTold, fresh = false) {
+  if (told.s > h.t + LEVEL) h.t = told.s; // never back: its phases would play twice
+  const step = (told.p - h.stride) % 1, stride = step > 0.5 ? step - 1 : step < -0.5 ? step + 1 : step;
+  h.pull = { x: told.x - h.x, z: told.z - h.z, yaw: wrap(told.y - h.yaw), stride };
+  if (!fresh && h.phase !== "omen" && far(told, h) < SNAP) return;
+  ease(h, 1);
+  plant(h);
+}
+function ease(h: Hunt, k: number) {
+  const p = h.pull;
+  h.x += p.x * k; h.z += p.z * k; h.yaw = wrap(h.yaw + p.yaw * k); h.stride += p.stride * k;
+  h.pull = { x: p.x * (1 - k), z: p.z * (1 - k), yaw: p.yaw * (1 - k), stride: p.stride * (1 - k) };
+}
 
 /** One step of the hunt: where it goes, whose hoof comes down, who it takes. The prey nearest it that it can see is the one it wants. */
 export function stepHunt(h: Hunt, dt: number, prey: readonly Prey[], ground: Ground): HuntEvent[] {
   const out: HuntEvent[] = [], T = h.titan;
   h.t += dt;
+  ease(h, clamp(dt * 2, 0, 1));
   const now = phaseAt(h.t);
   if (!now) return [{ kind: "gone" }];
   if (now.phase !== h.phase) { h.phase = now.phase; out.push({ kind: "phase", phase: now.phase }); }

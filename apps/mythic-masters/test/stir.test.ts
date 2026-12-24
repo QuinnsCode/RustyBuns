@@ -3,7 +3,7 @@
 import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
 import { serveParty } from "../scripts/party.ts";
 import { Online } from "../src/net/online.ts";
-import { parseEvent, stirNear } from "../src/net/party.ts";
+import { parseEvent, stirNear, type TitanTold } from "../src/net/party.ts";
 import { hear, lifeOf, step, type Mem } from "../src/world/trail-life.ts";
 
 setDefaultTimeout(20_000);
@@ -44,4 +44,23 @@ test("heard on Bo's page, the deer runs the way it ran for Ada, and isn't sent b
   expect(p.mode).toBe("flee");
   expect(p.ran).toBe(false); // it ran on Ada's page, so Bo's page doesn't tell the party again
   expect(p.x).toBeGreaterThan(deer.x + 5);
+});
+
+test("where Ada has the titan reaches Bo in her region; one far from her, or of the wrong shape, goes nowhere", async () => {
+  const heard: TitanTold[] = [];
+  const join = (name: string) => new Online("TITAN1", { opened: () => [1, 2, 3, 4, 5, 6], base: party.url, guest: { uid: `${name}-uid-0000`, name }, onTitan: (_id, told) => heard.push(told) });
+  const ada = join("Ada"), bo = join("Bo");
+  try {
+    let i = 0;
+    await until(() => {
+      ada.update(5, 13800 + i * 0.5, 5600, 0, "hodag", performance.now() + i * 250); bo.update(5, 13810 + i * 0.5, 5600, Math.PI, "squonk", performance.now() + i * 250); i++;
+      return ada.nearby() && bo.nearby();
+    });
+    const told: TitanTold = { w: "blue-ox", s: 30, x: 13900, z: 5700, y: 1.5, p: 0.25 };
+    ada.titan({ ...told, x: 20000 });
+    ada.titan(told);
+    await until(() => heard.length > 0);
+    expect(heard).toEqual([expect.objectContaining(told)]);
+    for (const wrong of [{ w: "hodag" }, { s: "30" }, { x: undefined }, { z: null }]) expect(parseEvent({ e: "titan", ...told, ...wrong })).toBeNull();
+  } finally { ada.close(); bo.close(); }
 });

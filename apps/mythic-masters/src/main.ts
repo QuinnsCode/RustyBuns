@@ -313,6 +313,7 @@ const online = room ? new Online(room, {
   onSeen: (s) => world.seenHeard(s),
   onLife: (k, id, h, at) => world.lifeHeard(k === "pick" ? { k, id } : { k, id, h }, at),
   onStir: (id, h) => world.stirHeard(id, h),
+  onTitan: (id, told) => world.titans.hear(id, told),
   // Start sends everyone to the room from their own save: walk over to the friend already here, if their region is open to you.
   onLand: (r, x, z, name) => {
     if (world.pose().region !== r) world.travel(r);
@@ -891,6 +892,7 @@ const world = worldView(scene, camera, {
   titans: {
     ready: () => !!journey && Object.values(journey.cleared).some((k) => k > 0) && !director.beat && !m,
     shake: () => looks.shake,
+    tell: (told) => online?.titan(told),
     // whole, once: after that it rises where you stand (titan-view.ts)
     film: {
       want: (id) => { if (isLegend(id) && !filmsSeen.has(id, "entrance")) void films.want(id); },

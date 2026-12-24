@@ -7,6 +7,7 @@
 // while you stand still, so a party standing at a campfire costs nothing and lets the room hibernate.
 import { clamp } from "@rustybuns/util";
 import { COLOURS } from "../world/hues.ts";
+import { LEGENDS, type LegendId } from "./event.ts";
 import { FACTIONS, type FactionId } from "../factions/model.ts";
 import { DAWN_HOUR, DAY, hourAt } from "../world/day.ts";
 import { arr, Bad, bool, check, int, num, obj, oneOf, opt, str, type Guard } from "@rustybuns/util/guard";
@@ -71,6 +72,14 @@ const HUNT = /^[0-9.]{1,32}$/;
 const CELL = /^-?[0-9]{1,6},-?[0-9]{1,6}$/;
 /** A trail thing that runs from you (world/trail-life.ts ids): a deer, a fox or a far shape, `kind:region:section:j`. */
 const STIR = /^(deer|fox|shade):[0-9]{1,2}:[0-9]{1,2}:[0-9]{1,2}$/;
+/** Where the titan up in a region is on the page that leads its hunt (world/titans.ts, #8234): which (`w`), how many seconds
+ *  in (`s`), where, its yaw, and how far through its stride (`p`). */
+export interface TitanTold { w: LegendId; s: number; x: number; z: number; y: number; p: number }
+const TITAN = { w: oneOf(LEGENDS.map((l) => l.id)), s: num(0, 600), x: num(0, 100_000), z: num(0, 100_000), y: num(-7, 7), p: num(0, 1) };
+/** A titan comes up within 900 m of someone and hunts for 75 s at up to 16 m a second: no further from its teller than this. */
+const TITAN_M = 2500;
+/** Could a player at pose `p` have the titan where they say? */
+export const titanNear = (t: TitanTold, p: Delta): boolean => p.x !== undefined && p.z !== undefined && Math.hypot(t.x - p.x / 10, t.z - p.z / 10) < TITAN_M;
 /** A co-op room's code (net/duel.ts DUEL_CODE). */
 const COOP = str(12, { re: /^[A-Z0-9]{6,12}$/ });
 /** A co-op room is offered only this soon after walking into its den: the one who walked in is waiting in it. */
@@ -145,6 +154,8 @@ export const SIGNS = 3;
  *   in its region can join the fight. Told only for the den the room believed, a moment ago (COOP_MS);
  * - `stir`: a deer, a fox or a far shape on a trail (`id`, world/trail-life.ts) ran from it on heading `h` (#7219), so it runs
  *   for the whole party. Believed only from someone standing in the region the id names;
+ * - `titan`: where the titan it leads the hunt of is now (world/titans.ts), once a second while one is up and a friend is in
+ *   its region, so the party sees one titan. Passed on only to that region;
  * - `rest`: it lay down at a fire or a cabin for the night (#4383). Once everyone in the room has, at night by the room's
  *   clock, the room moves its clock on to dawn; walking off (REST_DM) gets up again. */
 export type Event =
@@ -156,6 +167,7 @@ export type Event =
   | { e: "hurt"; d: number }
   | { e: "life"; k: "flush" | "pick"; id: string; h: number }
   | { e: "stir"; id: string; h: number }
+  | { e: "titan" } & TitanTold
   | { e: "open"; rs: number[] }
   | { e: "rival"; f: FactionId }
   | { e: "coop"; code: string }
@@ -165,6 +177,7 @@ const EVENT: Guard<Event> = (v) => {
   const e = typeof v === "object" && v !== null && "e" in v ? v.e : undefined;
   if (e === "life") return obj({ e: oneOf(["life"]), k: oneOf(["flush", "pick"]), id: str(24, { re: CELL }), h: num(-10, 10, 0) })(v);
   if (e === "stir") return obj({ e: oneOf(["stir"]), id: str(24, { re: STIR }), h: num(-10, 10, 0) })(v);
+  if (e === "titan") return obj({ e: oneOf(["titan"]), ...TITAN })(v);
   if (e === "hunt") return obj({ e: oneOf(["hunt"]), h: str(32, { re: HUNT }), s: int(0, SIGNS) })(v);
   if (e === "fought") return obj({ e: oneOf(["fought"]), c: POSE.l, lv: int(1, 200), won: bool(), bound: bool(), s: int(0, 3600) })(v);
   if (e === "rival") return obj({ e: oneOf(["rival"]), f: oneOf(FACTIONS) })(v);
@@ -300,6 +313,7 @@ export type ServerMsg =
   | { t: "coop"; id: string; den: string; c: string; lv: number; code: string }
   | { t: "life"; id: string; k: "flush" | "pick"; f: string; h: number }
   | { t: "stir"; id: string; f: string; h: number }
+  | { t: "titan"; id: string } & TitanTold
   | { t: "time"; age: number }
   | { t: "rest"; id: string; n: number; of: number }
   | { t: "dawn"; age: number }
@@ -328,6 +342,7 @@ const SERVER: Guard<ServerMsg> = (v) => {
   if (t === "rest") return obj({ t: oneOf(["rest"]), id: PID, n: int(1, MAX_PLAYERS), of: int(1, MAX_PLAYERS) })(v);
   if (t === "life") return obj({ t: oneOf(["life"]), id: PID, k: oneOf(["flush", "pick"]), f: str(24, { re: CELL }), h: num(-10, 10, 0) })(v);
   if (t === "stir") return obj({ t: oneOf(["stir"]), id: PID, f: str(24, { re: STIR }), h: num(-10, 10, 0) })(v);
+  if (t === "titan") return obj({ t: oneOf(["titan"]), id: PID, ...TITAN })(v);
   if (t === "hunt") return obj({ t: oneOf(["hunt"]), id: PID, h: str(32, { re: HUNT }), s: int(0, SIGNS) })(v);
   if (t === "fought") return obj({ t: oneOf(["fought"]), id: PID, c: POSE.l, lv: int(1, 200), won: bool(), bound: bool() })(v);
   if (t === "hurt") return obj({ t: oneOf(["hurt"]), id: PID, den: str(48, { re: DEN }), d: int(0, HURT_FULL) })(v);
