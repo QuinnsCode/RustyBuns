@@ -19,3 +19,15 @@ test("labels the edge pushes together count as overlapping", () => {
 test("a hidden label hides nothing itself", () => {
   expect(placeLabels([at(100, 300, 1), at(250, 300, 2), at(400, 300, 3)], 1280, 720)).toEqual([{ x: 100, y: 300 }, null, { x: 400, y: 300 }]);
 });
+
+test("a label over the mission card does not show, however near it is", () => {
+  const card = { x: 64, y: 220, w: 280, h: 90 };
+  expect(placeLabels([at(100, 240, 1), at(100, 400, 2)], 1280, 720, card)).toEqual([null, { x: 100, y: 400 }]);
+  expect(placeLabels([at(-50, 240, 1)], 1280, 720, card)).toEqual([null]); // the edge pushes it onto the card
+});
+
+test("a grenade crate never hides a heavy weapon, even from nearer, and gives way to it", () => {
+  const crate = { ...at(500, 300, 10), minor: true };
+  expect(placeLabels([crate, at(550, 300, 200)], 1280, 720)).toEqual([null, { x: 550, y: 300 }]);
+  expect(placeLabels([crate, { ...at(550, 300, 5), minor: true }], 1280, 720)).toEqual([null, { x: 550, y: 300 }]);
+});
