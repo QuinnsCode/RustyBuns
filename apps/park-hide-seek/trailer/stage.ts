@@ -17,13 +17,11 @@ interface Player {
   role?: Role;
   look: Look;
   path: Mark[];
-  /** Where they look, as a path; without it, the way they go. */
+  /** Where they look, as a path; without it, the way they go, or at the camera's side of the set while they stand. */
   eyes?: Mark[];
   pitch?: number;
   /** Crouched from this second to that one. */
   crouch?: [from: number, to: number];
-  /** Bobs up and down on the beat, the way players say hello: its start, in half beats after the shot's. */
-  bob?: number;
   light?: boolean;
   /** The second they are caught. */
   caught?: number;
@@ -54,8 +52,9 @@ export const SETS: Record<string, Set> = {
   geyser: { zone: "old-faithful", tod: "day", at: [-8.7, -37], yaw: 0, wind: 0.3, geyser: 1.5, marks: { cam: [18.7, 1.6, 7], cam2: [15.5, 1.5, 8], look: [0, 9, 0] }, players: {
     Wren: { look: WREN, path: [[-1, 5, 13], [3, 8, -5]] }, Sage: { look: SAGE, path: [[-1, 6.5, 16.5], [3, 9.5, -1.5]] },
   } },
-  giants: { zone: "mariposa-grove", tod: "day", at: [37.2, 19.6], yaw: 5.89, marks: { cam: [1.4, 0.6, -7.5], cam2: [0.4, 0.8, -7], look: [-0.4, 3.4, 6] }, players: {
-    Finch: { look: FINCH, path: [[-1, -6.5, -3], [2, 3.4, -1.6]] }, Wren: { look: WREN, path: [[-1, -8.4, -1.6], [2, 1.2, 0]] },
+  giants: { zone: "mariposa-grove", tod: "day", at: [37.2, 19.6], yaw: 5.89, marks: { cam: [1, 2.3, -4.6], cam2: [0.6, 2.2, -4], look: [-0.3, 1.9, 1] }, players: {
+    Wren: { look: WREN, path: [[0, 0, 0]], eyes: [[0, 3, -5], [0.7, 0.6, -5], [1.3, -3, -4]], crouch: [-9, 99] },
+    Ranger: { look: RANGER, role: "ranger", path: [[-1, -5.5, 4], [2, 1.6, 4.4]], eyes: [[-1, 2, 8], [1, -6, 9]] },
   } },
   desert: { zone: "saguaro", tod: "dusk", at: [21.4, -4.8], yaw: 0.39, marks: { cam: [-5, 1.3, -10], cam2: [2, 1.6, -10], look: [0, 3, 10] }, players: {
     Sage: { look: SAGE, path: [[-1, -6, 2], [3, 6, 4]] }, Ranger: { look: RANGER, role: "ranger", light: true, path: [[-1, -13, 1], [3, 0.5, 3.5]] },
@@ -65,8 +64,8 @@ export const SETS: Record<string, Set> = {
     Moss: { look: MOSS, path: [[-1, -9, -2.5], [0.85, 0, 0]], eyes: [[-1, 0, 0], [0.7, 0.5, 0], [0.95, 1, -5]], crouch: [0.85, 99] },
   } },
   prop: { zone: "yosemite-falls", tod: "day", at: [21.4, -72.6], yaw: 3.93, marks: { cam: [0.3, 1.4, -6.2], cam2: [0.5, 1.3, -5.4], look: [0.4, 0.9, 1] }, players: {
-    Finch: { look: FINCH, path: [[-1, -2.6, -0.4], [0.25, 0, 0], [1.75, 0, 0], [2.5, 2.2, -0.3]], eyes: [[-1, 9, 0], [0.25, 0.4, -6], [1.7, 9, 0]], disguise: { kind: "bush", size: 1.05, rot: 1 }, hides: 0.6 },
-    Ranger: { look: RANGER, role: "ranger", path: [[-1, 6.4, 2], [2.5, -3.2, 1.7]] },
+    Finch: { look: FINCH, path: [[-1, -2.6, -0.4], [0.25, 0, 0], [2, 0, 0], [2.5, -1.7, -0.3]], eyes: [[-1, 9, 0], [0.25, 0.4, -6], [1.7, 9, 0]], disguise: { kind: "bush", size: 1.05, rot: 1 }, hides: 0.5 },
+    Ranger: { look: RANGER, role: "ranger", path: [[-1, 9, 0.6], [1, 2, 0.1], [1.8, 2, 0.1], [2.5, 3.4, -1]], eyes: [[-1, 0, 0], [1.8, 0, 0], [2, 7, -4]], pitch: -0.2 },
   } },
   run: { zone: "yosemite-falls", tod: "dusk", at: [21.4, -72.6], yaw: 3.93, wind: 0.4, marks: {}, players: {
     Moss: { look: MOSS, path: [[-1, 0, -7], [3, 0.6, 13]] }, Ranger: { look: RANGER, role: "ranger", light: true, path: [[-1, 1.6, -11], [3, 1.3, 9.6]] },
@@ -78,10 +77,10 @@ export const SETS: Record<string, Set> = {
   bigfoot: { zone: "mariposa-grove", tod: "dusk", at: [52.6, 60.7], yaw: 4.32, marks: { cam: [1.8, 1.4, -7], cam2: [2.1, 1.2, -5], look: [1.6, 1.6, 0] }, players: {
     Ranger: { look: RANGER, role: "ranger", light: true, path: [[0, -3.4, -8]], eyes: [[0, -3, 0], [0.6, 2, 0]], pitch: 0.06 },
   }, bigfoot: { at: [2.3, 0.2], stands: 0.8, eyes: [0.8, -5] } },
-  friends: { zone: "yosemite-falls", tod: "day", at: [56.5, -39], yaw: 0.6, wind: 0.3, tags: true, marks: { cam: [-2.2, 1.3, -5], cam2: [0.3, 1.35, -4.4], look: [0, 1.15, 0] }, players: {
-    Moss: { look: MOSS, path: [[0, -0.9, -0.2]], eyes: [[0, 0, -5]], bob: 0 }, Juniper: { look: JUNIPER, path: [[-1, -7, 3], [1.2, -1.75, 0.5]], eyes: [[-1, 0, 1], [1.2, 0, -5]], bob: 2 },
-    Wren: { look: WREN, path: [[0, 0, -0.4]], eyes: [[0, 0, -5]], bob: 2 }, Finch: { look: FINCH, path: [[0, 0.9, 0.1]], eyes: [[0, 0, -5]], bob: 0 },
-    Sage: { look: SAGE, path: [[-1, 8, 3], [1.5, 1.8, 0.3]], eyes: [[-1, 0, 0], [1.5, 0, -5]], bob: 2 }, Dale: { look: RANGER, role: "ranger", path: [[-1, 1, 9], [1.4, -0.2, 1.5]], eyes: [[-1, 0, 0], [1.4, 0, -5]] },
+  friends: { zone: "yosemite-falls", tod: "day", at: [56.5, -39], yaw: 0.6, wind: 0.3, tags: true, marks: { cam: [-1.4, 1.3, -5.6], cam2: [0.3, 1.35, -5.2], look: [0, 1.15, 0] }, players: {
+    Moss: { look: MOSS, path: [[0, -0.9, -0.2], [1.3, -0.9, -0.2], [4, -5, -8]] }, Juniper: { look: JUNIPER, path: [[-1, -7, 3], [1, -1.75, 0.5], [1.4, -1.75, 0.5], [4, -11, 1]] },
+    Wren: { look: WREN, path: [[0, 0.2, -0.4], [1.2, 0.2, -0.4], [4, 2.8, -9]] }, Finch: { look: FINCH, path: [[0, 1.1, 0.1], [1.35, 1.1, 0.1], [4, 9, -5]] },
+    Sage: { look: SAGE, path: [[-1, 8, 3], [1.1, 1.9, 0.5], [1.3, 1.9, 0.5], [4, 8, 7]] }, Dale: { look: RANGER, role: "ranger", path: [[-1, 0, 8], [1.6, -0.1, 3.4], [4, -0.8, -2.5]] },
   } },
   title: { zone: "el-capitan", tod: "dusk", at: [60, -60], yaw: 0, wind: 0.4, marks: { cam: [0, 16, 0], look: [-80, 30, 120] }, players: {} },
 };
@@ -108,8 +107,8 @@ const facing = (a: [number, number], b: [number, number]) => Math.atan2(b[0] - a
 
 function actor(s: Set, id: string, p: Player, t: number): ActorView {
   const at = ground(s, ...along(p.path, t)), before = ground(s, ...along(p.path, t - 0.05)), after = ground(s, ...along(p.path, t + 0.05));
-  const yaw = p.eyes ? facing(at, ground(s, ...along(p.eyes, t))) : before[0] === after[0] && before[1] === after[1] ? s.yaw : facing(before, after);
-  return { id, role: p.role ?? "camper", x: at[0], y: at[1], yaw, pitch: p.pitch ?? 0, crouch: (!!p.crouch && t >= p.crouch[0] && t < p.crouch[1]) || (p.bob !== undefined && t > 1.6 && Math.floor(t / 0.25 + p.bob) % 4 < 2), prone: false, climb: false, run: false,
+  const yaw = p.eyes ? facing(at, ground(s, ...along(p.eyes, t))) : before[0] === after[0] && before[1] === after[1] ? s.yaw + Math.PI : facing(before, after);
+  return { id, role: p.role ?? "camper", x: at[0], y: at[1], yaw, pitch: p.pitch ?? 0, crouch: !!p.crouch && t >= p.crouch[0] && t < p.crouch[1], prone: false, climb: false, run: false,
     light: !!p.light, caughtAt: p.caught !== undefined && t >= p.caught ? 1 : null, disguise: p.disguise && t >= (p.hides ?? 0) ? p.disguise : null };
 }
 

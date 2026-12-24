@@ -22,7 +22,7 @@
     { "note": "sweep", "shot": "dolly", "from": "sweepCam", "to": "sweepCam2", "look": "sweepLeft", "lookTo": "hider", "lens": [48, 40], "seconds": 3 },
     { "note": "valley", "shot": "dolly", "from": "valleyCam", "to": { "on": "valleyCam", "offset": [0, 9, -16] }, "look": "valleyLook", "lookTo": { "on": "valleyLook", "offset": [-6, 6, 0] }, "lens": 52, "seconds": 4, "into": { "flash": 0.3 } },
     { "note": "geyser", "shot": "dolly", "from": "geyserCam", "to": "geyserCam2", "look": "geyserLook", "lens": 58, "seconds": 2.5 },
-    { "note": "giants", "shot": "dolly", "from": "giantsCam", "to": "giantsCam2", "look": "giantsLook", "lookTo": { "on": "giantsLook", "offset": [0, 9, 0] }, "lens": 58, "seconds": 2 },
+    { "note": "giants", "shot": "dolly", "from": "giantsCam", "to": "giantsCam2", "look": "giantsLook", "lookTo": { "on": "giantsLook", "offset": [0, 3.5, 0] }, "lens": 58, "seconds": 2 },
     { "note": "zion", "shot": "dolly", "from": "zionCam", "to": { "on": "zionCam", "offset": [-10, 2, -6] }, "look": "zionLook", "lens": 50, "seconds": 2 },
     { "note": "desert", "shot": "dolly", "from": "desertCam", "to": "desertCam2", "look": "desertLook", "lens": 46, "seconds": 2 },
     { "note": "bush", "shot": "dolly", "from": "bushCam", "to": "bushCam2", "look": "bushLook", "lens": 42, "seconds": 2 },
