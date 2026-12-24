@@ -8,7 +8,7 @@ import { chromeStartMs, launchChrome, load, openTab, type Tab, waitFor } from ".
 import { LANTERN_FILES } from "../src/lanterns.ts";
 import { enterSigned, fakeEqosys, ROAM_OPEN, signIn } from "./eqosys-kit.ts";
 
-setDefaultTimeout(150_000);
+setDefaultTimeout(30_000);
 const Said = obj({ score: str(200), says: str(100, { min: 0 }), won: bool(), at: arr(num(-100, 100), 2, { min: 2 }) });
 const FRAME = `document.querySelector("iframe.world").contentWindow`;
 let server: ReturnType<typeof Bun.spawn<"ignore", "pipe", "inherit">>, chrome: Awaited<ReturnType<typeof launchChrome>>, tab: Tab, origin = "";
@@ -24,7 +24,8 @@ beforeAll(async () => {
     origin = text.match(/http:\/\/127\.0\.0\.1:\d+/)?.[0] ?? "";
   }
   chrome = await launchChrome();
-  tab = await openTab(chrome.cdp, { w: 1000, h: 700 });
+  // Small, as CI draws 3D on its processor, and the walker is only as quick as the frames.
+  tab = await openTab(chrome.cdp, { w: 480, h: 360 });
 }, chromeStartMs + 60_000);
 afterAll(() => { chrome?.stop(); server?.kill(); eqosys.stop(); });
 
@@ -32,7 +33,7 @@ const now = async () => Said(await tab.eval("window.__game"));
 /** Walk the kit's own visitor to each spot in turn, as a press on the ground there does. */
 async function walk(...spots: [number, number][]) {
   for (const [x, z] of spots) {
-    await waitFor(tab, `the walk to ${x}, ${z}`, `(${FRAME}.postMessage({ agentworld: true, walk: [${x}, ${z}] }, "*"), Math.hypot((window.__game?.at[0] ?? 999) - ${x}, (window.__game?.at[1] ?? 999) - ${z}) < 1.5)`, 40_000, "window.__game", 100);
+    await waitFor(tab, `the walk to ${x}, ${z}`, `(${FRAME}.postMessage({ agentworld: true, walk: [${x}, ${z}] }, "*"), Math.hypot((window.__game?.at[0] ?? 999) - ${x}, (window.__game?.at[1] ?? 999) - ${z}) < 1.5)`, 20_000, "window.__game", 100);
   }
 }
 
@@ -41,23 +42,21 @@ test("Lantern gate loads with no AI and plays from the start to the win", async 
   await tab.eval(`(addEventListener("message", (e) => { if (e.data?.kind === "game") window.__game = e.data.game; }), true)`);
   await waitFor(tab, "the commands", "!!window.__commands");
   await tab.eval(`(void __commands.run("page_try_lantern_gate", {}), true)`);
-  await waitFor(tab, "the game", "!!window.__game", 45_000);
+  await waitFor(tab, "the game", "!!window.__game", 20_000);
   expect(await now()).toMatchObject({ score: "lantern 0/5 · flag 0/1 · 1:00", won: false, at: [0, 74] });
 
-  // The gate is shut: a walk through it ends at it.
-  await walk([0, -34]);
-  await tab.eval(`${FRAME}.postMessage({ agentworld: true, walk: [0, -78] }, "*")`);
-  await Bun.sleep(1500);
-  expect((await now()).at[1]).toBeGreaterThan(-39);
-
-  await walk([-10, 40], [-44, 52], [-76, 40], [-76, 10], [-66, 2]);
+  await walk([-44, 52], [-76, 40], [-76, 10], [-66, 2]);
   expect((await now()).score).toStartWith("lantern 2/5");
-  await walk([22, -4], [22, -32], [70, -32], [70, -20], [52, 34]);
+  // The gate is still shut: a walk aimed through it at a slant slides along it, and never gets past.
+  await walk([22, -4], [6, -34]);
+  await waitFor(tab, "the slide along the gate", `(${FRAME}.postMessage({ agentworld: true, walk: [14, -60] }, "*"), window.__game.at[0] > 11)`, 10_000, "window.__game", 100);
+  expect((await now()).at[1]).toBeGreaterThan(-39);
+  await walk([22, -32], [70, -32], [70, -20], [52, 34]);
   expect(await now()).toMatchObject({ says: "A gate opens", won: false });
   await walk([20, 30], [0, -30], [0, -74]);
   expect(await now()).toMatchObject({ won: true, says: "You lit the garden. You win!" });
   expect(tab.noise.filter((n) => !n.startsWith("HTTP "))).toEqual([]);
-});
+}, 90_000); // slow: it walks the whole game at a walker's pace, 23 s on a Mac and 60 s where CI draws 3D on its processor
 
 test("the same land in Agent Galaxy: its gate stops a walker, its lanterns open it and the flag wins there too", async () => {
   await tab.close();
@@ -68,10 +67,10 @@ test("the same land in Agent Galaxy: its gate stops a walker, its lanterns open 
   await signIn(tab, eqosys.url);
   // An AI's own copy of it: a ready-made world alone opens no galaxy.
   await tab.eval(`__commands.run("page_write_file", { path: "world.js", text: ${JSON.stringify(`${LANTERN_FILES["world.js"]}// mine\n`)} })`);
-  await waitFor(tab, "the world made", ROAM_OPEN, 30_000);
+  await waitFor(tab, "the world made", ROAM_OPEN, 20_000);
   await enterSigned(tab);
   const STATE = "agentGalaxy.state()";
-  await waitFor(tab, "the land with its game", `!!${STATE}.game`, 45_000, STATE);
+  await waitFor(tab, "the land with its game", `!!${STATE}.game`, 20_000, STATE);
   /** Walk to a spot on the plot, then until the game says so. */
   const to = async (x: number, z: number, what: string, expr: string) => {
     await tab.eval(`(({ pos }) => agentGalaxy.walk(${x / 200 + 0.5} - pos.x, ${z / 200 + 0.5} - pos.z))(${STATE}).then(() => 1)`);
