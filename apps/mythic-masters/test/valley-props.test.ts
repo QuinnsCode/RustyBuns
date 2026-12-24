@@ -3,11 +3,12 @@ import { expect, test } from "bun:test";
 import { CANAL_WATER } from "../src/world/canal.ts";
 import { landscape } from "../src/world/landform.ts";
 import { build } from "../src/world/prop-models/index.ts";
-import { against, canalside, propsOf, VALLEY_N } from "../src/world/props.ts";
+import { against, canalside, placeByStones, propsOf, VALLEY_N } from "../src/world/props.ts";
 import { pointAt, TRAILS, WORLD } from "../src/world/trail.ts";
 
-landscape(WORLD); // the canyons and mesas: without them everything fits anywhere
-const all = propsOf(VALLEY_N), of = (id: string) => all.filter((p) => p.kind.id === id), t = TRAILS.get(VALLEY_N)!;
+// The canyons and mesas, on a copy: WORLD is every test file's, and without them everything fits anywhere.
+const t = TRAILS.get(VALLEY_N)!, all = placeByStones(t, landscape({ ...WORLD })), of = (id: string, from: typeof all = all) => from.filter((p) => p.kind.id === id);
+const flat = [...propsOf(VALLEY_N)]; // what `against` and `canalside` read
 const off = (p: { x: number; z: number }) => { let d = Infinity; for (let s = 0; s < t.length; s += 2) { const q = pointAt(t, s); d = Math.min(d, Math.hypot(q.x - p.x, q.z - p.z)); } return d; };
 
 test("each stands by its own place, clear of the path", () => {
@@ -28,7 +29,7 @@ test("each is as big as the real one", () => {
 });
 
 test("the axolotls float in their canal, near the bank you stand on, and you can't walk into it", () => {
-  const axolotls = of("axolotl");
+  const axolotls = of("axolotl", flat);
   expect(axolotls.length).toBe(8);
   for (const a of axolotls) {
     const { p, up } = a.home!;
@@ -39,7 +40,7 @@ test("the axolotls float in their canal, near the bank you stand on, and you can
 });
 
 test("willows line the canals and grow nowhere else in the Valley's dry ground; the pyramid is solid all round", () => {
-  const boat = of("trajinera")[0]!, pyramid = of("cuicuilco")[0]!;
+  const boat = of("trajinera", flat)[0]!, pyramid = of("cuicuilco", flat)[0]!;
   expect(canalside(boat.x, boat.z + 14)).toBe(true);
   expect(canalside(t.stones[0]!.x, t.stones[0]!.z)).toBe(false);
   for (const a of [0, 1, 2, 3, 4, 5]) { const at = (r: number) => ({ x: pyramid.x + Math.cos(a) * r, z: pyramid.z + Math.sin(a) * r }); expect(against(at(55).x, at(55).z, at(62))).toBe(true); expect(against(at(60).x, at(60).z, at(62))).toBe(false); }

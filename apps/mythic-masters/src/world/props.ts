@@ -114,12 +114,12 @@ const AHEAD = { near: 60, middle: 95, far: 60 }; // metres short of one that its
 const reach = (k: PropKind) => Math.max(k.foot[0], k.foot[1]);
 
 /** Whether the ground takes `k` at (x, z): this region's, dry, level enough across its foot, and nobody else's. */
-function fits(t: Trail, k: PropKind, x: number, z: number, taken: readonly { x: number; z: number; r: number }[]): boolean {
-  const r = reach(k), rough = k.class === "big" ? 0.32 : 0.3, at = (dx: number, dz: number) => heightAt(WORLD, x + dx, z + dz);
+function fits(t: Trail, k: PropKind, x: number, z: number, taken: readonly { x: number; z: number; r: number }[], w = WORLD): boolean {
+  const r = reach(k), rough = k.class === "big" ? 0.32 : 0.3, at = (dx: number, dz: number) => heightAt(w, x + dx, z + dz);
   if (lineDist(t.pts, x, z) < r + (k.class === "alive" ? PATH_ALIVE : PATH)) return false;
   const y = at(0, 0), rim = [at(r, 0), at(-r, 0), at(0, r), at(0, -r)];
   if (Math.max(y, ...rim) - Math.min(y, ...rim) > r * rough + 0.25) return false;
-  for (const [dx, dz] of [[0, 0], [r + 4, 0], [-r - 4, 0], [0, r + 4], [0, -r - 4]] as const) if (ownerAt(x + dx, z + dz) !== t.n || !dry(WORLD, x + dx, z + dz, 0.6)) return false;
+  for (const [dx, dz] of [[0, 0], [r + 4, 0], [-r - 4, 0], [0, r + 4], [0, -r - 4]] as const) if (ownerAt(x + dx, z + dz) !== t.n || !dry(w, x + dx, z + dz, 0.6)) return false;
   if (t.n === PINE_N && (cleared(x, z) || inBuilding(x, z, r + 2) || SIGHTS.some((s) => Math.hypot(s.x - x, s.z - z) < s.r + r + 6))) return false;
   if (cityAt(x, z, r + 6)) return false;
   return taken.every((o) => Math.hypot(o.x - x, o.z - z) > r + o.r);
@@ -173,8 +173,8 @@ const SPOTS: readonly { kind: string; k: number; row: number; gap: number; out: 
 /** Where the axolotls float in a canal, in its own metres: the pale shelf by the bank you stand on. */
 const SHELF = [[-2.6, 2.85, 0.5], [-1.5, 3, 2.7], [0.9, 2.8, 5.6], [2.2, 2.95, 0.2]] as const;
 export const VALLEY_N = 9;
-/** Each of SPOTS on the nearest ground to its stone that takes it, facing the trail. */
-function placeByStones(t: Trail): Prop[] {
+/** Each of SPOTS on the nearest ground to its stone that takes it, facing the trail, on the land as `w` has it. */
+export function placeByStones(t: Trail, w = WORLD): Prop[] {
   const taken = standing(t), out: Prop[] = [];
   /** `l` metres off the path at `s` along it, on `side`, and the turn that faces it. */
   const beside = (s: number, side: number, l: number) => { const p = pointAt(t, s), q = pointAt(t, s + 1), o = pointAt(t, s - 1), d = Math.hypot(q.x - o.x, q.z - o.z) || 1, ux = (q.x - o.x) / d, uz = (q.z - o.z) / d; return { p, ux, uz, x: p.x - uz * side * l, z: p.z + ux * side * l, yaw: Math.atan2(uz * side, -ux * side) }; };
@@ -189,7 +189,7 @@ function placeByStones(t: Trail): Prop[] {
       const far = Math.hypot(x - stone.x, z - stone.z) + off * 0.5;
       if (best && far >= best.d) continue;
       const at = Array.from({ length: spot.row }, (_, i) => { const w = i * spot.gap - half; return { x: x + ux * w, z: z + uz * w }; });
-      if (at.every((a) => fits(t, kind, a.x, a.z, taken))) best = { d: far, at, yaw, from: p, s };
+      if (at.every((a) => fits(t, kind, a.x, a.z, taken, w))) best = { d: far, at, yaw, from: p, s };
     }
     if (!best) continue;
     const { at, yaw, from, s } = best, seen = [-1, 1].map((e) => pointAt(t, clamp(s + e * AHEAD[kind.class === "big" ? "middle" : "near"], 0, t.length)));
