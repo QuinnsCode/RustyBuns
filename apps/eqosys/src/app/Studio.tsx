@@ -26,7 +26,7 @@ export const STUDIO_CSS = `
 .home .people>span{display:inline-flex;align-items:baseline;gap:.4rem;max-width:100%;padding:.3rem .65rem;border-radius:12px;border:1px solid var(--rim)}
 .home .people>span.asked{border-style:dashed}
 .home .people b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.home .people span span{font-size:.72rem;color:var(--mut)}
-.home .shelf{display:grid;gap:.35rem}.home .shelf .people{flex:1 1 100%;align-items:center;margin:0}.home .shelf .people>small{color:var(--mut)}
+.home .shelf{display:grid;gap:.35rem}.home .shelf .people{flex:1 1 100%;min-width:0;align-items:center;margin:0}.home .shelf .people b{min-width:0}.home .shelf .people>small{color:var(--mut)}
 .home .shelf>div{display:flex;flex-wrap:wrap;align-items:center;align-content:flex-start;gap:.4rem .6rem;padding:.5rem 0;border-top:1px solid var(--rim)}
 .home .shelf>div>b{flex:1 1 10rem;min-width:0;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .home .doors{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem}
