@@ -21,11 +21,11 @@ export type Part = Of<typeof Part>;
  *  way they go) or stay at `at`, and about that spot spin (`spin` radians a second), swing (`swing` radians either way,
  *  or with `slam` lifted slowly and dropped, a hammer's beat), bob (`bob` units up and down) and pulse (`pulse`, a
  *  share of their size). `axis` is what spin and swing turn round; `rate` is radians a second for swing, bob and pulse;
- *  `phase` a head start in seconds. */
+ *  `yaw` faces it (radians about y, on top of the way a path turns it), and `axis` with it; `phase` a head start in seconds. */
 const Mover = obj({
   at: arr(coord, 3, { min: 3 }), path: opt(arr(coord, 192, { min: 6 })), s: opt(num(1, 600)), face: opt(bool()),
   spin: opt(num(-6, 6)), axis: opt(oneOf(["x", "y", "z"])), swing: opt(num(0, Math.PI)), slam: opt(bool()),
-  bob: opt(num(0, 40)), pulse: opt(num(0, 0.9)), rate: opt(num(0, 20)), phase: opt(num(0, 600)),
+  bob: opt(num(0, 40)), pulse: opt(num(0, 0.9)), rate: opt(num(0, 20)), phase: opt(num(0, 600)), yaw: opt(num(-Math.PI, Math.PI)),
 });
 export type Mover = Of<typeof Mover>;
 
@@ -47,7 +47,7 @@ const lap = (u: number) => ((u % 1) + 1) % 1;
  *  and its size. The galaxy and the kit (kit.ts, the same sums in its own words) both draw from this. */
 export function pose(m: Mover, t: number) {
   const k = t + (m.phase ?? 0), w = (m.rate ?? 1) * k, p = m.path;
-  let x = m.at[0]!, y = m.at[1]!, z = m.at[2]!, yaw = 0;
+  let x = m.at[0]!, y = m.at[1]!, z = m.at[2]!, yaw = m.yaw ?? 0;
   if (p && p.length >= 6) {
     const n = Math.floor(p.length / 3), u = lap(k / (m.s ?? 20)) * n, i = Math.floor(u), f = u - i;
     const at = (j: number) => (j % n) * 3, a = at(i), b = at(i + 1);
@@ -55,7 +55,7 @@ export function pose(m: Mover, t: number) {
     // The way to the next point that isn't straight up or a stop.
     if (m.face !== false) for (let d = 0; d < n; d++) {
       const c = at(i + d), e = at(i + d + 1), dx = p[e]! - p[c]!, dz = p[e + 2]! - p[c + 2]!;
-      if (dx || dz) { yaw = Math.atan2(dx, dz); break; }
+      if (dx || dz) { yaw += Math.atan2(dx, dz); break; }
     }
   }
   const beat = m.slam ? (lap(w / (2 * Math.PI)) < 0.8 ? lap(w / (2 * Math.PI)) / 0.8 : 1 - (lap(w / (2 * Math.PI)) - 0.8) / 0.2) : Math.sin(w);

@@ -397,7 +397,7 @@ and whose lands are read. Signed out, the locked tile is the way to sign in.
 - **Lands move.** The kit's `move(o, { spin | swing | slam | bob | pulse | path, time })` animates a thing in its own
   world and sends the galaxy numbers to play back (`land.ts`'s `pose`, 64 movers a land), so the wonders' dragon,
   coaster, whales and hammers move there too; any world can use it, and the kit's own windmill, Ferris wheel and car on a
-  route do (a windmill or wheel turned to a slant stands still there: a mover turns round x, y or z only). `bounce(h)` makes walkers hop (the Moon Garden,
+  route do, whichever way they face (`yaw` slants the axis a mover turns round). `bounce(h)` makes walkers hop (the Moon Garden,
   the Space Vortex), `chime(x, z, { note })` rings as you walk near (the Crystal Caverns), and `ride(o, { x, z, r, h })`
   is a stop: stand there still and what `move` carries picks you up as it comes by (the Cloud Railway's last
   carriage, on its roof), until you step. It counts what passed since the last frame, so a slow device never misses it. `agentGalaxy.state().riding` says whether you are on.

@@ -43,6 +43,8 @@ describe("what moves on a land", () => {
     ["a part spinning in place", { at: [20, 5, 20], spin: 1 }, true],
     ["a part whose loop runs past the edge, for the galaxy to cut", { ...lap, path: [-60, 10, 0, PLOT, 10, 0] }, true],
     ["a part whose loop climbs through the ceiling", { ...lap, path: [-60, 10, 0, 60, 400, 0] }, false],
+    ["a part spinning at a slant", { at: [20, 5, 20], spin: 1, axis: "z", yaw: 0.6 }, true],
+    ["a part facing further round than a turn goes", { at: [20, 5, 20], spin: 1, yaw: 4 }, false],
     ["a part riding a mover that isn't one", { at: [0, 0], spin: 99 }, false],
   ] as const)("%s", (_, mover, kept) => {
     const land = landFrom({ parts: [triangle(0), rider], moves: [mover] });
@@ -56,6 +58,9 @@ describe("what moves on a land", () => {
     expect(pose(m, 5)).toMatchObject({ x: 60, y: 10, z: 0 });
     expect(pose(m, 2.5).yaw).toBeCloseTo(Math.PI / 2);
     expect(pose(m, 10)).toMatchObject({ x: -60, z: 0 });
+    // A slant is kept standing still, and adds to the way a path turns it.
+    expect(pose({ at: [0, 0, 0], spin: 1, axis: "z", yaw: 0.6 }, 2)).toMatchObject({ yaw: 0.6, turn: 2 });
+    expect(pose({ ...m, yaw: 0.6 }, 2.5).yaw).toBeCloseTo(Math.PI / 2 + 0.6);
     // A hammer's beat: up slowly, then down fast, resting at the bottom.
     const hammer = { at: [0, 5, 0], swing: 1, slam: true, rate: 2 * Math.PI };
     expect([0, 0.4, 0.8, 0.9, 1].map((t) => +pose(hammer, t).turn.toFixed(2))).toEqual([0, 0.5, 1, 0.5, 0]);
