@@ -283,6 +283,8 @@ Reflect.set(window, "parkHideSeek", { start: jump, state: () => view && { phase:
   drop: (x: number, y: number) => send({ t: "drop", x, y }),
   /** A solo round only: end this phase now (drop → hide → hunt → results), to reach a later one without waiting. */
   skip: () => { if (session instanceof LocalSession) session.hunt.endsAt = Date.now(); },
+  /** Hand the world to a film (trailer/stage.ts): the page stops drawing it, for good. */
+  film: () => { filming = true; return world; },
   /** Forget the tutorial was done in this browser, so the next Play runs it again. */
   forgetTutorial: coach.forget,
   poster: (t: Tod) => paintPoster(t) });
@@ -618,7 +620,11 @@ function narrate(on: boolean, t: number) {
   if (on && p.textContent !== line) p.textContent = line;
 }
 
+/** Set once a film has the world (`parkHideSeek.film()`): the page stops drawing, and the film draws each frame. */
+let filming = false;
+
 function frame() {
+  if (filming) return;
   const t = performance.now();
   const dt = Math.min(0.1, (t - lastFrame) / 1000);
   lastFrame = t;
