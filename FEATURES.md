@@ -1178,6 +1178,16 @@ Watch them in a row at `/?film=the-war`. Any key skips. The lines are in `apps/f
 
 </details>
 
+### In Fleet Commander you can see where a hit lands
+
+A hit on a shield flares blue on the side it came from. A hit on the hull throws orange sparks. A ship breaks in stages: first the shields, then the drive, then the engines, and then its lights go out. The wreck drifts there for about a minute and a half. When your flagship is hit, your view shakes.
+
+<details><summary>More</summary>
+
+The picture and the sound use one rule for each hit, so they always agree. If your device asks for reduced motion, the view stays still. [The README](apps/fleet-commander/README.md) has the numbers.
+
+</details>
+
 ### Fleet Commander has sound, and every sound is code
 
 Battles and films in Fleet Commander are heard now. Your guns are tight and electric, and theirs are slow and rough. A shield hit rings and a hull hit thuds. Give an order and you hear the key click, then the wings answer when the radio reaches them.
