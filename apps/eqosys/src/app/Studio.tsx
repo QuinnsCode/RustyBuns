@@ -49,7 +49,7 @@ export const STUDIO_CSS = `
 .home .studio .shipit textarea{padding:.68rem .85rem;border-radius:12px;background:var(--field);border:1px solid var(--rim);color:var(--ink)}
 .home .studio .shipit fieldset{display:flex;flex-wrap:wrap;gap:.7rem;margin:0;padding:0;border:0;font-size:.82rem}.home .studio .shipit fieldset input{flex:none}
 .home .shipit .said{flex:1 1 100%;margin:0;font-size:.82rem}
-.home .shelf .step{flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .7rem;margin:0;font-size:.82rem}.home .shelf p.step{display:block}.home .shelf .step form{display:contents}.home .shelf .step a{color:var(--ink)}
+.home .shelf .step{flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .7rem;margin:0;font-size:.82rem}.home .shelf p.step{display:block}.home .shelf .step a.play{color:var(--onacc);text-decoration:none}.home .shelf .step form{display:contents}.home .shelf .step a{color:var(--ink)}
 .home .nextstep{flex:1 1 100%;display:flex;align-items:center;justify-content:space-between;gap:.6rem;font-size:.82rem}.home .nextstep[hidden]{display:none}
 .home .nextstep a{color:var(--ink)}
 .home .nextstep button{display:inline-grid;place-items:center;flex:none;width:1.6rem;height:1.6rem;padding:0;border:0;border-radius:999px;background:none;color:var(--mut);cursor:pointer}
@@ -166,7 +166,7 @@ function NextStep({ studio, a, runs }: { studio: string; a: Shelf["apps"][number
   // Sending needs a site (listings.ts send): a reported deploy gives it one, or the maker typed it in under Change it.
   const site = a.draft ? a.draft.origins.length > 0 : !!a.shipped;
   // Playable from its repo before any deploy, by the studio and the friends it invites (play.tsx).
-  const playIt = a.trying && <p><a className={btn(true)} href={a.trying}>Play it now</a> <span className="mut">Make a party in it to bring friends.</span></p>;
+  const playIt = a.trying && <p><a className="play" href={a.trying}>Play it now</a> <span className="mut">Make a party in it to bring friends.</span></p>;
   if (a.state === "draft") return site
     ? <div className="step">{playIt}{a.shipped ? "Deployed. " : ""}Next: send it to review, so everyone can find it in the Library. {send("Send it to review")}</div>
     : <div className="step">{playIt}Next: deploy it, then send it to review.</div>;

@@ -258,6 +258,10 @@ export const guide = (title: string, handle: string) => `# ${title}: how to chan
 - A library such as three: add it to package.json's dependencies with its version, then import it by name. It loads from esm.sh.
 - The game has no network of its own and no other sites' pictures or sounds. Draw with code, and make sound with WebAudio.
 - Keep window.${handle}.state() true to what is on screen, and keep the party buttons and accounts working.
+- Friends: const p = party() from ./eqosys.ts. Sign-in and parties work from the play link, for whoever made the game and friends they send the invite link.
+  p.onStart(({ room, seat }) => …) runs for everyone when the host starts; room is the same text for all of them, so seed the random numbers from it and everyone gets the same round.
+  p.say(text) sends up to 280 characters to everyone, yourself included, and p.onSay(({ from: { id, name }, text }) => …) hears it: how a page tells the others its score. At most once a second each. p.me() is your own id.
+  p.game(text) and p.onGame(…) are the same for the host alone, for what the host decides. There is no faster channel: build races, turns and scores, not players moving in one shared world.
 - It must work with a mouse, with arrow keys and with a finger on a phone.
 - Keep the words on the menu true: when the rules or the controls change, change content/first-screen.json too.`;
 

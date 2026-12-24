@@ -4,7 +4,7 @@ import type { Listing } from "../listings.ts";
 import { Glass } from "./Glass.tsx";
 
 const CSS = `
-.playing{position:fixed;inset:0;display:flex;flex-direction:column;background:#0b0f1a;color:#eef2ff}
+.playing{position:fixed;inset:0;display:flex;flex-direction:column;background:#0b0f1a;color:#eef2ff;font-family:Lexend,system-ui,sans-serif}
 .playing header{display:flex;align-items:center;gap:12px;min-height:52px;padding:4px max(12px,env(safe-area-inset-left));font-size:14px}
 .playing header b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .playing header a,.playing header button{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;border:0;border-radius:10px;background:none;color:inherit;font:inherit;text-decoration:none;cursor:pointer}
