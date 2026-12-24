@@ -48,3 +48,26 @@ test("the hodag walks, trots, runs, backs off, circles and swings on mirrored le
     p.dispose();
   }
 });
+
+test("the hodag's launcher leaves the ground and its feet go with it, and its tail never goes through the floor", async () => {
+  const b = await beast("hodag"), who = ROSTER.find((c) => c.id === "hodag")!;
+  for (const id of ["launcher", "beam", "heavy", "run"]) {
+    const clip = CLIPS.find((c) => c.id === id)!, m = newMatch(who, who);
+    place(m, clip);
+    const p = new Puppet(b, body(who), who.archetype, who.fields);
+    p.footing = RING;
+    let low = Infinity, high = 0, pop = 0, was: THREE.Vector3[] = [];
+    for (let t = -(clip.lead ?? 0); t < clip.length; t++) {
+      play(m, clip, t);
+      p.update(m.f[0], 1 / 60, m.tick, m.f[1].pos, m.f[1].b.radius);
+      p.group.updateMatrixWorld(true);
+      low = Math.min(low, p.tailWorld()!.y);
+      const root = p.rootWorld(), feet = p.feetWorld().map((v) => v.clone().sub(root));
+      high = Math.max(high, Math.min(...p.feetWorld().map((v) => v.y)));
+      feet.forEach((v, i) => { if (was[i]) pop = Math.max(pop, v.distanceTo(was[i]!) / p.tall); });
+      was = feet;
+    }
+    expect(low / p.tall).toBeGreaterThan(-0.005);
+    if (id === "launcher") { expect(high / p.tall).toBeGreaterThan(0.25); expect(pop).toBeLessThan(0.3); }
+  }
+}, 60_000);
