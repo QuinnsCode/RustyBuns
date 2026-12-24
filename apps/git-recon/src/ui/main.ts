@@ -1452,9 +1452,9 @@ const press = (fn: () => void) => () => { playing(); pause(false); fn(); };
 /**
  * A level timed under a stress scene: running, turning and a blast every half second for five seconds, the frames counted
  * from when it starts to draw. Over budget is a 95th percentile past 18 ms (a missed beat at 60 a second), a single frame
- * past 50 ms (a hitch you feel), or the picture dropping a quality tier to keep up.
+ * past 45 ms (a hitch you feel), or the picture dropping a quality tier to keep up.
  */
-const FRAME_MS = 18, HITCH_MS = 50;
+const FRAME_MS = 18, HITCH_MS = 45;
 async function timeLevel(def: LevelDef) {
   const tier = auto.quality, gaps: number[] = [];
   start(def);

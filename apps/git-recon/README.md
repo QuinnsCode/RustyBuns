@@ -108,7 +108,7 @@ The Controls sheet's reset tags come in three takes, picked with `?menu=a` (a ta
 
 **Screen layout.** From 1100x600 up, `src/ui/console.css` lays every screen out in `--u`, one pixel of a 1280x720 screen, so 1920x1080 is the same picture, larger. What must be read is 24 of them or more, and nothing sits in the outer 5%. Smaller screens keep the phone layout in `styles.css`.
 
-**Frame budget.** `bun run probe git-recon --cmd recon_budget` plays five seconds of all seven levels (`'{"level":"kitchen"}'` for one) and exits 1 if a level's p95 frame is over 18 ms, any frame is over 50 ms, or Auto quality had to step down. Whatever first shows up mid-fight must be built while the level loads: `World.warm` draws it once so its shader exists, and `wake` opens the sound card.
+**Frame budget.** `bun run probe git-recon --cmd recon_budget` plays five seconds of all seven levels (`'{"level":"kitchen"}'` for one) and exits 1 if a level's p95 frame is over 18 ms, any frame is over 45 ms, or Auto quality had to step down. Whatever first shows up mid-fight must be built while the level loads: `World.warm` draws it once so its shader exists, and `wake` opens the sound card.
 
 A battle in dev: `bun run battle` serves the world on 127.0.0.1:4180 (Vite proxies `/ws` to it), then `bun run dev`. Host in one tab and Join with no address in another: each tab is its own player.
 
