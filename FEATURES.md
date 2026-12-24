@@ -1162,6 +1162,8 @@ Battles and films in Fleet Commander are heard now. Your guns are tight and elec
 
 There are no audio files. [`src/sound/`](apps/fleet-commander/README.md#sound) makes every sound with arithmetic, in a worker, after your first tap or key. A film's sound comes from its shot list and its staging, so there is no second timeline: move a blast and its sound moves too. The score builds up, stops just before the worst moment, and leaves very little after it. At most 20 sounds play at one time, and the important ones win. Shift+M or the speaker button turns the sound off, Cmd+K sets how loud it is, and the game remembers both.
 
+</details>
+
 ### Your agent can build a small game in Agent World
 
 Ask for a game and your agent has the pieces: things to collect, a gate that opens when you have enough, someone to dodge, a clock and a win. Try **Lantern gate** on the front page, no AI needed: find five lanterns in a minute, mind the two ghosts, and reach the flag. A game on your land plays in the galaxy too, and each visitor gets their own go.
