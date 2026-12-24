@@ -1,0 +1,53 @@
+{
+  "id": "trailer",
+  "about": "Forty seconds of Park Hide & Seek: a torch at night, the parks by day, the chase, the find, friends, the name",
+  "seconds": 40,
+  "cast": {
+    "holdCam": "hold.cam", "holdCam2": "hold.cam2", "holdLook": "hold.look",
+    "sweepCam": "sweep.cam", "sweepCam2": "sweep.cam2", "sweepLeft": "sweep.left",
+    "zionCam": "zion.cam", "zionLook": "zion.look", "valleyCam": "valley.cam", "valleyLook": "valley.look",
+    "geyserCam": "geyser.cam", "geyserCam2": "geyser.cam2", "geyserLook": "geyser.look",
+    "giantsCam": "giants.cam", "giantsCam2": "giants.cam2", "giantsLook": "giants.look",
+    "desertCam": "desert.cam", "desertCam2": "desert.cam2", "desertLook": "desert.look",
+    "bushCam": "bush.cam", "bushCam2": "bush.cam2", "bushLook": "bush.look",
+    "propCam": "prop.cam", "propCam2": "prop.cam2", "propLook": "prop.look",
+    "runner": "run.Moss", "hider": "sweep.Moss",
+    "foundCam": "found.cam", "foundCam2": "found.cam2", "foundLook": "found.look",
+    "bigfootCam": "bigfoot.cam", "bigfootCam2": "bigfoot.cam2", "bigfootLook": "bigfoot.look",
+    "friendsCam": "friends.cam", "friendsCam2": "friends.cam2", "friendsLook": "friends.look",
+    "titleCam": "title.cam", "titleLook": "title.look"
+  },
+  "takes": [
+    { "note": "hold", "shot": "dolly", "from": "holdCam", "to": "holdCam2", "look": "holdLook", "lens": 40, "seconds": 3 },
+    { "note": "sweep", "shot": "dolly", "from": "sweepCam", "to": "sweepCam2", "look": "sweepLeft", "lookTo": "hider", "lens": [48, 40], "seconds": 3 },
+    { "note": "valley", "shot": "dolly", "from": "valleyCam", "to": { "on": "valleyCam", "offset": [0, 9, -16] }, "look": "valleyLook", "lookTo": { "on": "valleyLook", "offset": [-6, 6, 0] }, "lens": 52, "seconds": 4, "into": { "flash": 0.3 } },
+    { "note": "geyser", "shot": "dolly", "from": "geyserCam", "to": "geyserCam2", "look": "geyserLook", "lens": 58, "seconds": 2.5 },
+    { "note": "giants", "shot": "dolly", "from": "giantsCam", "to": "giantsCam2", "look": "giantsLook", "lookTo": { "on": "giantsLook", "offset": [0, 9, 0] }, "lens": 58, "seconds": 2 },
+    { "note": "zion", "shot": "dolly", "from": "zionCam", "to": { "on": "zionCam", "offset": [-10, 2, -6] }, "look": "zionLook", "lens": 50, "seconds": 2 },
+    { "note": "desert", "shot": "dolly", "from": "desertCam", "to": "desertCam2", "look": "desertLook", "lens": 46, "seconds": 2 },
+    { "note": "bush", "shot": "dolly", "from": "bushCam", "to": "bushCam2", "look": "bushLook", "lens": 42, "seconds": 2 },
+    { "note": "prop", "shot": "dolly", "from": "propCam", "to": "propCam2", "look": "propLook", "lens": 44, "seconds": 2.5 },
+    { "note": "run", "shot": "track", "subject": "runner", "offset": [-4.4, 1.2, 1.9], "look": 1.1, "lag": 0.05, "lens": 46, "seconds": 2 },
+    { "note": "found", "shot": "dolly", "from": "foundCam", "to": "foundCam2", "look": "foundLook", "lens": [44, 34], "seconds": 3.5 },
+    { "note": "bigfoot", "shot": "dolly", "from": "bigfootCam", "to": "bigfootCam2", "look": "bigfootLook", "lookTo": { "on": "bigfootLook", "offset": [0, 0.6, 0] }, "lens": 44, "seconds": 2.5 },
+    { "note": "friends", "shot": "dolly", "from": "friendsCam", "to": "friendsCam2", "look": "friendsLook", "lens": 42, "seconds": 4 },
+    { "note": "title", "shot": "dolly", "from": "titleCam", "to": { "on": "titleCam", "offset": [12, 5, 10] }, "look": "titleLook", "lens": 50, "seconds": 5 }
+  ],
+  "events": [
+    { "at": 0, "look": "dip", "seconds": 0.3 },
+    { "at": 0.4, "card": { "text": "Don't move." }, "seconds": 2.5 },
+    { "at": 6.4, "card": { "text": "Hide and seek", "sub": "in real national parks" }, "seconds": 3.4 },
+    { "at": 10.2, "card": { "text": "Yellowstone", "sub": "Old Faithful, on time" }, "seconds": 2.2 },
+    { "at": 12.7, "card": { "text": "Yosemite", "sub": "The giants of Mariposa Grove" }, "seconds": 1.7 },
+    { "at": 14.7, "card": { "text": "Zion" }, "seconds": 1.7 },
+    { "at": 16.7, "card": { "text": "All 63 of them" }, "seconds": 1.7 },
+    { "at": 18.7, "card": { "text": "Hide in a bush" }, "seconds": 1.7 },
+    { "at": 20.7, "card": { "text": "Or be the bush" }, "seconds": 2.2 },
+    { "at": 23.2, "card": { "text": "Run" }, "seconds": 1.7 },
+    { "at": 27.1, "card": { "text": "Found you" }, "seconds": 1.3 },
+    { "at": 29.4, "card": { "text": "Find Bigfoot", "sub": "and your side wins" }, "seconds": 1.4 },
+    { "at": 31.3, "card": { "text": "Bring your friends", "kind": "say.high" }, "seconds": 3.5 },
+    { "at": 35.4, "card": { "text": "Park Hide &amp; Seek", "sub": "Play free in your browser", "kind": "title" }, "seconds": 4.3 },
+    { "at": 39.6, "look": "dip", "seconds": 0.8 }
+  ]
+}
