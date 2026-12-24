@@ -175,7 +175,7 @@ export function propsView(group: THREE.Group, groundY: (x: number, z: number) =>
           if (!quiet && p.kind.class === "walk" && !read.has(p.kind.id) && speaksAt(p, me.x, me.z)) {
             const line = lineOf(p.kind);
             read.add(p.kind.id);
-            if (line) said.push(`${icon("book-open")} ${esc(line)}`);
+            if (line) said.push(line);
           }
         });
         for (const h of s.herds) for (const { mesh } of h.meshes) mesh.count = 0;

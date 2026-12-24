@@ -2106,3 +2106,12 @@ body.still .world-hud .book[data-buzz] :is(svg), body.still .world-hud .book[dat
   /* they stay put while the page runs under them */
   .journal .tome > .markers { position: sticky; inset: auto; top: 74px; order: -1; align-self: flex-end; width: 46px; height: 0; margin-right: -54px; }
 }
+
+/* --- who is talking while you walk: news is a strip of paper; you and the people you meet talk in bubbles --- */
+.world-hud .toast { color: var(--ink-b); background: var(--grain), #e6d3a6; border: 0; border-radius: 2px; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.4); font: 500 17px/1.3 var(--f-hand); padding: 8px 14px; }
+.world-hud .toast svg { color: var(--blood); flex: none; }
+.world-hud .toast.bubble, .world-hud.delving .toast.bubble { right: auto; transform: translate(-50%, calc(-100% - 14px)); max-width: min(320px, calc(100vw - 24px)); padding: 9px 15px 10px; border-radius: 16px; text-wrap: balance; text-align: center; transform-origin: 50% 100%; animation: bubble-up 0.18s ease-out; }
+.world-hud .toast.bubble::after { content: ""; position: absolute; left: calc(50% + var(--tail, 0px)); top: calc(100% - 1px); translate: -50% 0; border: 9px solid transparent; border-top: 13px solid #e0cb9b; border-bottom: 0; }
+.world-hud .toast.them { background: var(--grain), #f3ead0; } .world-hud .toast.them::after { border-top-color: #ece1c2; }
+@keyframes bubble-up { from { scale: 0.85; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .world-hud .toast.bubble { animation: none; } } body.still .world-hud .toast.bubble { animation: none; }
