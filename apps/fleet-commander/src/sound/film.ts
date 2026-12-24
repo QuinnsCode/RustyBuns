@@ -7,6 +7,7 @@
 import type { Compiled } from "@rustybuns/util/lab/shotlist";
 import type { Vec } from "../cinema/fx.ts";
 import { along, craftOf, diesAt, poseOf, powerOf, present, type Mark, type Staging } from "../cinema/staging.ts";
+import { departures } from "../cinema/launch.ts";
 import { jumpsAt, rankAt } from "../cinema/ranks.ts";
 import type { Heard } from "./mix.ts";
 import type { Kind } from "./kit.ts";
@@ -89,6 +90,11 @@ export function filmSound(c: Compiled, staging: Staging | undefined, /** A set p
         if (first && last && w > first[0] && w < last[0]) { if (rising && h.near < was && was > 0.72) out("flyby", w - 0.7, p, 1.2); rising = h.near > was; }
         was = h.near;
       }
+    }
+    // Craft leaving their ships: a tube salvo shares one second and is one sound, a rack's craft go one by one.
+    for (const l of staging.launches ?? []) {
+      const ship = actors.get(l.from);
+      if (ship) for (const at of new Set(departures(l, ship.kind).map((d) => d.at))) if (at < (l.until ?? Infinity)) out("launch", at, spot({ on: l.from }, at));
     }
     for (const r of staging.rocks ?? []) { for (const h of r.shelled ?? []) seen("heat", h.at, r.at, 1.1); if (r.gone !== undefined) seen("crack", r.gone, r.at, 1.5); }
     for (const k of staging.touches ?? []) seen("give", k.at, spot({ on: k.on }, k.at), 1.2);

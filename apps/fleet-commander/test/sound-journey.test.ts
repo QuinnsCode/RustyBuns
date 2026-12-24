@@ -3,7 +3,11 @@
 // score and blows worked out from its shot list, and gone at once when it is skipped; and a mute that is remembered.
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { join } from "node:path";
+import { compile } from "@rustybuns/util/lab/shotlist";
 import { launchChrome, load, openTab, startVite, until, waitFor, type Tab } from "../../../scripts/chrome.ts";
+import { FILMS } from "../src/cinema/films/index.ts";
+import { filmSound } from "../src/sound/film.ts";
+import { STORY } from "../src/story/anchors.ts";
 import type { SoundState } from "../src/sound/sound.ts";
 import { KINDS } from "../src/sound/kit.ts";
 import { Mix, VOICES } from "../src/sound/mix.ts";
@@ -50,6 +54,15 @@ test("a film from a link: its speaker button opens the sound and it plays on, it
   await press(tab, "x", "KeyX", 88);
   await waitFor(tab, "the film gone", "document.getElementById('story').hidden", 5000);
   expect(await sound(tab)).toMatchObject({ film: null, voices: 0 });
+});
+
+test("craft leaving their ships in a film are heard: one sound a tube salvo, one a craft off the racks, none once they are gone", async () => {
+  const launches = async (id: string, film = FILMS[id]) => filmSound(compile(await Bun.file(join(import.meta.dir, "../scenes", `${id}.json`)).json(), STORY.resolve), film).cues.filter((c) => c.kind === "launch");
+  const drill = FILMS["launch-duskwing"]!;
+  expect(await launches("launch-duskwing")).toHaveLength(5 + 4 + 4);
+  expect(await launches("launch-liberation")).toHaveLength(44);
+  // Not drawn from second 5 on: only the flagship's salvos at 3.2 and 4.1 are left.
+  expect(await launches("launch-duskwing", { ...drill, launches: drill.launches!.map((l) => ({ ...l, until: 5 })) })).toHaveLength(2);
 });
 
 test("a full room keeps to its voices, and a ship breaking up still gets one", () => {
