@@ -2447,7 +2447,7 @@ While a track plays, **CUE** takes it back to the cue point and stops it. Press 
 
 ### Build your own mixer face on the QDJs
 
-The Qone mixer is a control surface too. Press **Edit layout** (the pencil over the mixer) and its controls stop working while you move them. Drag one to move it, pull its corner to resize it, or press its × to take it off. Take it back from the tray, as on the decks. **Reset** brings back the mixer as it was. The mixer's layout is its own, kept on your account when you are signed in and in this browser when you are not. On a phone the mixer is scaled to the screen's width, and the page scrolls down. On a short, wide screen, like a 1280 × 720 laptop, the default mixer is a shorter one that fills its room: each channel's EQ sits two knobs to a row and the faders are shorter. A layout you saved stays as you left it.
+The Qone mixer is a control surface too. Press **Edit layout** (the pencil over the mixer) and its controls stop working while you move them. Drag one to move it, pull its corner to resize it, or press its × to take it off. Take it back from the tray, as on the decks. **Reset** brings back the mixer as it was. The mixer's layout is its own, kept on your account when you are signed in and in this browser when you are not. On a phone the mixer is scaled to the screen's width, and the page scrolls down. There, a tap anywhere on a flip switch steps it to its next position. On a short, wide screen, like a 1280 × 720 laptop, the default mixer is a shorter one that fills its room: each channel's EQ sits two knobs to a row and the faders are shorter. A layout you saved stays as you left it.
 
 <details><summary>More</summary>
 

@@ -188,6 +188,7 @@ export function mountMidi(o: { root: HTMLElement; jogs: () => readonly [Jog, Jog
   function show(on: boolean) {
     shown = on; armed = null;
     layer.hidden = !on;
+    root.classList.toggle("midi-learn", on); // the phone's flip switches take a press on each word again (mixer.css)
     showB.classList.toggle("on", on);
     if (on) paint(); // now, then each frame: a hidden tab may not give frames
   }
