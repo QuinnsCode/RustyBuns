@@ -4,9 +4,9 @@
 
 /** What counts as a page: the Book's paper (the tome, a loose sheet, a note, the field chart) and the Settings card. */
 const PAGES = ".paper, body > .gc-dialog .gc-card";
-/** What counts as ink: words and pictures. Ribbons and tabs hang off the edge on purpose; a decoration is aria-hidden. */
+/** What counts as ink: words and pictures. Markers and tabs hang off the edge on purpose; a decoration is aria-hidden. */
 const INK = "h1, h2, h3, h4, p, li, dt, dd, label, output, button, a, img, svg, canvas, figure, table";
-const NOT_INK = ".ribbon, .gc-tab, [aria-hidden='true'], [aria-hidden='true'] *";
+const NOT_INK = ".marker, .marker *, .gc-tab, [aria-hidden='true'], [aria-hidden='true'] *";
 /** Half-pixel rounding and a pen's swash are not a spill. */
 const SLACK = 1.5;
 

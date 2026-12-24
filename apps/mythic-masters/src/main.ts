@@ -70,11 +70,12 @@ import { mark } from "./symbols.ts";
 import { book3d, leavesFor, letGo as leafTimes } from "./book3d.ts";
 import { pad as signPad, rite, type Hand } from "./cast.ts";
 import { happenings, quests } from "./happenings.ts";
+import { marker } from "./markers.ts";
+import { BALK, keepTold, living, mustAnswer, shrugOf, type Told } from "./told.ts";
 import { SIGILS, pathOf, signsFor, type SigilId } from "./sigils.ts";
 import { book, cardTurn, fly, embody, penSound, pressed, riffle, soak, stillPages, stopRiffle, thumb, turnCover, turnLeaf } from "./page.ts";
 import { inkOff, openPages } from "./overflow.ts";
 import { emblem, frame as ring, inkUrl, seal, tear } from "./ornaments.ts";
-import { stitchUrl } from "./stitch.ts";
 import { quill } from "./quill.ts";
 import { bleed } from "./bleed.ts";
 import { caseDesk } from "./case-desk.ts";
@@ -83,7 +84,7 @@ import { CITIES } from "./world/cities.ts";
 import { chatter, CHATTER, type Chatter, type Hold } from "./chatter.ts";
 import { ALL as GUIDE_STEPS, byKey, due, GUIDES, mark as markGuide, seen as guideSeen, touchTargets, type Cue as GuideCue, type Due, type Where as GuideWhere } from "./guides.ts";
 import { wearSkin } from "@rustybuns/util/skin";
-import { answer as answerBook, holdOf, lossBeats, momentFor, notesOf, signedOf, spendInk, tally, type Beat, type Ctx, type Moment } from "./book.ts";
+import { answer as answerBook, holdOf, ignored, lossBeats, momentFor, notesOf, signedOf, spendInk, tally, type Beat, type Ctx, type Moment } from "./book.ts";
 import { bookParty, type Seat } from "./book-party.ts";
 import { peek } from "@rustybuns/util/token";
 import { party } from "./account.ts";
@@ -117,7 +118,7 @@ import { ledgerOf, type Ledger } from "./factions/ledger.ts";
 import { jumpTo, stepOf } from "./factions/jump.ts";
 import { close as closeHunt, HUNTS, huntOf, isleHunts, stageOf, take, CLUES } from "./world/hunts.ts";
 import { FORAGE_MEND } from "./world/nature.ts";
-import { TITANS, WORDS } from "./world/titans.ts";
+import { titanOf, TITANS, WORDS } from "./world/titans.ts";
 import { Online, roomCode, uid } from "./net/online.ts";
 import { COOP_MS, HURT_FULL } from "./net/party.ts";
 import { COLOURS, css as hueCss, firstColour, wornColour } from "./world/hues.ts";
@@ -899,12 +900,22 @@ const world = worldView(scene, camera, {
       drop: (id) => { if (films.state().wanted === id) films.drop(); },
     },
     fire: () => (journey && restedAt && journey.fires.includes(restedAt) ? restedAt : journey?.fires.at(-1) ?? null),
+    stirs: (id) => {
+      const g = REGIONS[(titanOf(id)?.region ?? 1) - 1];
+      if (!say("stir", { n: g?.n, regionId: g?.id })) { tell("book", WORDS[id].stir); buzz("dread"); }
+    },
+    omen: (id, near) => { tell("book", near ? WORDS[id].omen : WORDS[id].far); buzz(near ? "dread" : "word"); },
     over: (id, how) => {
       const words = WORDS[id], was = journey?.titans?.[id] ?? { lived: 0, taken: 0 }, line = words[how][was[how] % words[how].length]!;
       if (journey) { (journey.titans ??= {})[id] = { ...was, [how]: was[how] + 1 }; saveJourney(); }
-      return `<p class="demand">${hand(line, how === "taken")}</p>${how === "lived" && !was.lived ? `<p class="dim">${icon("book-open")} A new page: ${esc(words.name)}</p>` : ""}`;
+      tell("book", line);
+      if (how === "taken") return `<p class="demand">${hand(line, true)}</p>`; // while it has you, there is no Book to open
+      if (!was.lived) tell("book", `I have given ${words.name.replace(/^The /, "the ")} a page. It is under its region.`);
+      buzz("word");
+      return "";
     },
   },
+  book: (line) => { tell("book", line); buzz("soft"); },
   section: (g, k) => {
     if (!journey || world.hunted) return; // a new game's Tape 1 has the pines to itself, and nothing talks over a titan
     const key = `${g.n}:${k}`;
@@ -923,7 +934,7 @@ const world = worldView(scene, camera, {
 worldUp = true;
 /** The menu page open now (the title, the Book's five, a result note, the versus book, the Book talking), when no fight, walk, scene or compendium has the keys. */
 function menuPage(): HTMLElement | null {
-  if (talking && !director.skippable) return talkEl; // the Book's talk stops the walk and the fight: the arrows walk its replies
+  if (talking && !talkEl.hidden && !director.skippable) return talkEl; // the Book's talk stops the walk and the fight: the arrows walk its replies
   if (camp && !director.skippable) return campEl; // so does sitting at a believers' camp
   if ((m && !m.over) || world.shown || journalOpen || director.skippable) return null;
   return pages.open();
@@ -944,19 +955,18 @@ function enterWorld() {
   drawTogether();
   history.replaceState(null, "", room ? `?world=1&room=${room}` : partyId ? `?world=1&party=${partyId}` : "?world=1");
 }
-/** Back to a saved journey: into the world, and the Book recaps it on its scrap while you walk (src/next.ts, #7208). */
+/** Back to a saved journey: into the world, and the Book has written where you were in its Journal (src/next.ts, #7208). */
 function comeBack() {
   enterWorld();
   // The world opens in region 1: go on to the region the recap names, at your next stone there (#8259).
   const at = journey ? frontier(journey).n : undefined;
   if (at !== undefined && world.pose().region !== at) world.travel(at);
-  if (journey) world.note(recap(journey).map((l) => `<p class="demand">${hand(l, false)}</p>`).join(""), RECAP_MS);
+  if (journey) { for (const l of recap(journey)) tell("book", l, false); buzz("word"); }
   recapUntil = performance.now() + RECAP_MS;
 }
-/** Until when the recap is up: the Book doesn't talk over its own note. */
+/** Until when nobody else talks: you have just come back, and the Book wants you first. */
 let recapUntil = 0;
-/** How long the Book's recap stays up: long enough to read three lines. */
-const RECAP_MS = 9000;
+const RECAP_MS = 6000;
 
 // --- the title, a new game's opening, the Book's five, the Eldritch Compendium ------------------------------------------------------------
 let startingOver = false, signInNote = "";
@@ -1064,17 +1074,10 @@ function hand(ask: string, signed: boolean) {
 }
 /** The book's line on a result note, under its heading (src/demand.ts reactionOf). */
 const reaction = (o: Outcome) => { const r = reactionOf(o, journey); return `<p class="demand">${hand(r.ask, r.signed)}</p>`; };
-/** The book's line in the world's toast once a fight is behind you (src/demand.ts worldLineOf), on a scrap of its
- * paper with its thumbprint pressed somewhere new each time. */
-let scraps = 0;
-const bookToast = (b: Back) => {
-  const r = worldLineOf(b, journey), t = thumbAt(scraps++);
-  return `<p class="demand">${hand(r.ask, r.signed)}</p><i class="thumb" aria-hidden="true" style="left: ${t.x}%; top: ${t.y}%; width: ${Math.round(t.size * 0.8)}px; transform: translate(-50%, -50%) rotate(${t.turn}deg)"></i>`;
-};
-
 // --- the Book talks back (src/book.ts): at a beat the journey stops until you answer ------------------------------
-// A beat queues a moment; it opens once no scene is playing and no fight is on, and the fight and the walk wait (like
-// the Controls dialog) until the Book's answer is read. In a party only the host's buttons work; the rest see who it waits on.
+// A beat queues a moment. Once you are back on your feet in the world the Book asks it in its Journal, in its own blood:
+// a beat the story turns on opens the Book itself and holds it open until you answer; anything else only buzzes, and
+// waits for you to open it (src/told.ts). The walk waits while it is open. In a party only the host's buttons work; the rest see who it waits on.
 /** `page` counts the lead-in pages already turned (book.ts `lead`): the Book asks once they all are. */
 let talking: { m: Moment; said: string | null; page: number } | null = null;
 /** The party the Book answers to (src/book-party.ts), joined from `?party=CODE`; `talkParty` set by the harness overrides its seat. */
@@ -1082,6 +1085,8 @@ let readers: ReturnType<typeof bookParty> | null = null, readersCode: string | n
 const talkSeat = () => (talkParty !== undefined ? talkParty : readers?.seat() ?? null);
 const talkHold = () => holdOf(talkSeat(), !!readers?.freed());
 const talks: Moment[] = [];
+/** What the Book is buzzing to ask you: yours to open, or to leave. */
+let waiting: Moment | null = null;
 const talkEl = Object.assign(document.createElement("div"), { id: "bookTalk", className: "booktalk" });
 talkEl.hidden = true;
 document.body.append(talkEl);
@@ -1094,42 +1099,93 @@ function say(beat: Beat, ctx: Ctx = {}): boolean {
   talks.push(mo);
   return true;
 }
+/** Lines this sitting only (where you were when you came back); the ink not yet written in; the last line's time. */
+const asides: Told[] = [], wet = new Set<number>();
+let lastTold = 0;
+/** The Book writes a line in its Journal, or your answer after it. `keep` false: gone once you leave the page. */
+function tell(by: Told["by"], line: string, keep = true) {
+  if (!journey) return;
+  const t: Told = { at: (lastTold = Math.max(Date.now(), lastTold + 1)), by, line };
+  if (keep) { keepTold(journey, t); saveJourney(); } else asides.push(t);
+  wet.add(t.at);
+}
+/** The Book wants you. You feel it: the edge of what you see goes red with your pulse, and its wheel throbs until you
+ * open it. `soft` only lights the wheel; `dread` is for something waking. */
+const psychic = Object.assign(document.createElement("div"), { id: "psychic", className: "psychic", hidden: true });
+psychic.setAttribute("aria-hidden", "true");
+psychic.addEventListener("animationend", (e) => { if (e.target === psychic) psychic.hidden = true; });
+document.body.append(psychic);
+let buzzing: "soft" | "word" | "dread" | null = null;
+function buzz(how: "soft" | "word" | "dread") {
+  const rank = { soft: 1, word: 2, dread: 3 } as const, b = $("#openJournal");
+  if (!buzzing || rank[how] > rank[buzzing]) buzzing = how;
+  b.dataset.buzz = buzzing; b.dataset.key = touchy ? "" : keyName(keymap.get("journal")[0] ?? "");
+  b.setAttribute("aria-label", "The Book wants you: open it");
+  if (how === "soft") return;
+  psychic.hidden = true; psychic.className = `psychic ${how}`; void psychic.offsetWidth; psychic.hidden = stillPages();
+  pen.hum(how === "dread");
+  if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(how === "dread" ? [70, 90, 120, 420, 70, 90, 120] : [40, 90, 70]);
+}
+function calm() {
+  buzzing = null; psychic.hidden = true;
+  const b = $("#openJournal"); delete b.dataset.buzz; b.setAttribute("aria-label", "The Compendium");
+}
+/** Take up a moment: its story pages first, then what it asks goes in the Journal. */
+function read(mo: Moment) { talking = { m: mo, said: null, page: 0 }; keys.clear(); if (!mo.lead.length) pose(mo); }
+function pose(mo: Moment) { if (mo.recall) tell("book", mo.recall); tell("book", mo.ask); }
+/** The next of its story pages, or the Journal after the last. */
+function turnStory() {
+  if (!talking || talking.said !== null || talking.page >= talking.m.lead.length) return;
+  const was = tomeNow();
+  if (++talking.page === talking.m.lead.length) pose(talking.m);
+  if (journalOpen) { drawJournal(false); turnPage(true, was); }
+}
+/** The Book will not shut on this one. */
+const holdsYou = () => !!journey && !!talking && talking.said === null && mustAnswer(talking.m.talk);
+let balked: Moment | null = null;
+function balk() {
+  const tome = $("#journal").querySelector<HTMLElement>(".tome");
+  if (tome && !stillPages()) tome.animate([0, -7, 6, -4, 2, 0].map((x) => ({ transform: `translateX(${x}px)` })), { duration: 320 });
+  if (!talking || balked === talking.m || talking.page < talking.m.lead.length) return;
+  balked = talking.m; tell("book", BALK, false); drawJournal();
+}
+/** Draws what the Book is saying: in its Journal, or over a new game, which has no Journal yet, on its first spread. */
 function drawTalk() {
-  if (!talking) { talkEl.hidden = true; talkEl.innerHTML = ""; return; }
+  if (journey || !talking) { talkEl.hidden = true; talkEl.innerHTML = ""; if (journalOpen && tab === "journal") drawJournal(); return; }
   const { m: mo, said } = talking, h = talkHold();
   const lead = said === null ? mo.lead[talking.page] : undefined;
   const buttons = lead !== undefined ? `<button data-next>${icon("arrow-right")} Go on</button>`
     : said !== null
     ? `<button class="go" data-go>${icon("arrow-right")} Go on</button>`
     : mo.talk.replies.map((r) => `<button data-r="${esc(r.id)}"${h.canAnswer ? "" : " disabled"}>${esc(r.say)}</button>`).join("");
-  const lines = lead !== undefined ? `<p class="demand">${hand(lead, false)}</p>`
-    : said !== null ? `<p class="demand">${hand(said, false)}</p>`
-    : `${mo.recall ? `<p class="demand recall">${hand(mo.recall, false)}</p>` : ""}<p class="demand">${hand(mo.ask, signedOf(mo.talk))}</p>`;
+  const lines = `<p class="demand">${lead !== undefined ? hand(lead, false) : said !== null ? hand(said, false) : hand(mo.ask, signedOf(mo.talk))}</p>`;
   const wait = h.note && said === null && lead === undefined ? `<p class="wait">${esc(h.note)}</p>` : "";
-  // The first time it talks, the Book itself opens, the whole spread, like the title: a plate facing its words.
-  const first = mo.talk.beat === "open", again = talkEl.dataset.open === mo.talk.id;
-  talkEl.dataset.open = first ? mo.talk.id : "";
-  talkEl.classList.toggle("first-open", first);
-  talkEl.innerHTML = first
-    ? `<div class="title" role="dialog" aria-label="The Book"><div class="tome paper opening-spread${again ? " again" : ""}"><i class="boards" aria-hidden="true"></i><div class="leaf">`
+  // the whole spread, like the title: a plate facing its words
+  const again = talkEl.dataset.open === mo.talk.id;
+  talkEl.dataset.open = mo.talk.id;
+  talkEl.classList.add("first-open");
+  talkEl.innerHTML = `<div class="title" role="dialog" aria-label="The Book"><div class="tome paper opening-spread${again ? " again" : ""}"><i class="boards" aria-hidden="true"></i><div class="leaf">`
       + `<div class="page recto"><p class="imprint-head">The Compendium</p>${lines}<hr class="flourish" /><div class="menu replies">${buttons}</div>${wait}</div>`
-      + `<div class="page verso"><figure class="plate" aria-hidden="true"><div class="frontis">${emblem("title")}</div><span class="ring">${ring()}</span></figure><p class="plate-caption">It fell on your chest. It is warm.</p></div></div></div></div>`
-    : `<div class="note paper" role="dialog" aria-label="The Book">${lines}<div class="replies">${buttons}</div>${wait}</div>`;
+      + `<div class="page verso"><figure class="plate" aria-hidden="true"><div class="frontis">${emblem("title")}</div><span class="ring">${ring()}</span></figure><p class="plate-caption">It fell on your chest. It is warm.</p></div></div></div></div>`;
   talkEl.hidden = false;
   const paper = talkEl.querySelector<HTMLElement>(".paper");
-  if (paper) thumb(paper, journey?.talk?.heard.length ?? 0);
-  if (paper?.parentElement && first && !again) void turnCover(paper.parentElement, paper, true, 1500, 550);
+  if (paper) thumb(paper, 0);
+  if (paper?.parentElement && !again) void turnCover(paper.parentElement, paper, true, 1500, 550);
 }
 /** Answer the open moment with reply `id`: this page's click, or the host's answer arriving at a guest's page. A click
  * on a held page does nothing; the host's own answer goes out to the party. */
 function replyBook(id: string, fromHost = false): string | null {
   const j = journey ?? opening;
+  if (!talking && waiting && fromHost) { read(waiting); waiting = null; } // the host answered before you had opened yours
   if (!talking || talking.said !== null || !j || (!fromHost && !talkHold().canAnswer)) return null;
-  const talk = talking.m.talk.id, got = answerBook(j, talking.m, id);
+  const mo = talking.m, talk = mo.talk.id, got = answerBook(j, mo, id);
   if (!got) return null;
+  if (talking.page < mo.lead.length) { talking.page = mo.lead.length; if (journey) pose(mo); }
   if (!fromHost) readers?.answered(talk, id);
+  tell("you", mo.talk.replies.find((r) => r.id === id)!.say); tell("book", got.said);
   saveJourney(); talking.said = got.said; drawTalk(); drawDemand();
-  if (got.named) say("named", talking.m.ctx);
+  if (got.named) say("named", mo.ctx);
+  if (journey && !journalOpen) { talking = null; buzz("word"); }
   return got.said;
 }
 talkEl.addEventListener("click", (e) => {
@@ -1351,15 +1407,25 @@ function stepRoad(now: number) {
   else if (show && up.id === `crew:${show.n}` && j.road?.crew[show.n] !== "won") faceCrew(show);
 }
 
-/** Opens the next queued moment when nothing else has the screen. */
+/** Takes up the next queued moment when nothing else has the screen: the story opens the Book, the rest buzzes. */
 function nextTalk() {
-  // the ink tearing free stops the fight itself; everything else waits for the fight to end
-  if (talking || !talks.length || director.beat || world.shown && world.hunted || (m && !m.over && talks[0]!.talk.beat !== "bind-fail")) return;
-  if (talks[0]!.talk.beat === "bind-fail" && (!m || m.over)) { talks.shift(); return; } // it held in the end, or the fight is done: that word is stale
-  // you get to look at what you won first: what it has to say about it waits for the page to close
-  if (!$("#result").hidden && (talks[0]!.talk.beat === "bind" || talks[0]!.talk.beat === "mythic")) return;
-  talking = { m: talks.shift()!, said: null, page: 0 }; keys.clear(); drawTalk();
-  readers?.opened();
+  if (talking || !talks.length || director.beat) return;
+  if (!journey) { talking = { m: talks.shift()!, said: null, page: 0 }; keys.clear(); drawTalk(); readers?.opened(); return; }
+  // on your feet, with nothing else to look at: a fight, its result, a scene or someone talking comes first
+  if (!world.shown || world.hunted || m || paused || journalOpen || sheet || camp || bookDial.shown || !cineEl.hidden || !$("#result").hidden) return;
+  const story = talks.findIndex((t) => mustAnswer(t.talk));
+  if (story >= 0) {
+    const mo = talks.splice(story, 1)[0]!;
+    // you feel it, you stop, and it opens
+    buzz("dread"); read(mo); readers?.opened();
+    setTimeout(() => { if (talking?.m === mo && !journalOpen) openJournal(true); }, stillPages() ? 0 : 1100);
+    return;
+  }
+  if (waiting) return;
+  const held = talks.some((t) => t.talk.beat === "bind"); // it held in the end: "it broke free" is stale
+  waiting = talks.shift()!;
+  if (held && waiting.talk.beat === "bind-fail") { waiting = null; return; }
+  buzz(waiting.talk.beat === "stir" ? "dread" : "word"); readers?.opened();
 }
 // The title's party row, under the account row: signed in, a button makes a party (or, in one, copies its link) and a
 // line says who answers the Book for everyone.
@@ -1389,7 +1455,7 @@ function joinReaders(code: string) {
   readers = bookParty(party(), code, {
     // eqosys's party knows each member by the id its token carries, so the seat is found by that, not by a name two friends may share
     name: () => login()?.name, id: () => { const l = login(); return l ? peek(l.token)?.sub : undefined; },
-    open: () => (talking && talking.said === null ? talking.m.talk.id : null),
+    open: () => (talking ? (talking.said === null ? talking.m.talk.id : null) : waiting?.talk.id ?? null),
     answer: (r) => void replyBook(r, true), changed: () => { drawTalk(); drawSheet(); drawReaders(); },
     faction: { open: () => (sheet?.replies.length && facing ? facing.stage.id : null), answer: (r) => void answerSheet(r, true) },
   });
@@ -1423,7 +1489,7 @@ let opening: Pick<Journey, "talk"> | null = null, burnt: Journey | null = null;
 function startOpening() {
   burnt = journey; journey = null; opening = {}; chosen.length = 0;
   try { localStorage.removeItem(SAVE_KEY); } catch { /* a private window */ }
-  talks.length = 0; talking = null; drawTalk();
+  talks.length = 0; talking = null; waiting = null; asides.length = 0; wet.clear(); calm(); drawTalk();
   world.reset(); clearStage(); world.show([]); // the pines, and nobody in them but you
   director.play(memories.mark(abduction(), { id: "abduction", scene: "abduction", title: "Tape 1: the saucer", sub: "Nobody will believe this" }));
   say("open", { n: 1, regionId: REGIONS[0]?.id }); // opens once the tape ends or is skipped
@@ -1518,10 +1584,11 @@ let flipping = false;
 function flipTo(to: Tab, then?: () => void) {
   const host = $("#journal"), tome = host.querySelector<HTMLElement>(".tome");
   if (!tome || to === tab) { then?.(); return; }
+  if (holdsYou()) { balk(); return; }
   const was = tomeNow(), from = LEAF[tab], at = LEAF[to], n = leavesFor(at - from);
   openFolio = null; practise?.stop(); practise = null; tab = to; flipping = true; drawJournal(false); flipping = false;
   if (!stillPages()) { const ms = 130 + n * 14; pen.leaves([0, ...leafTimes(n).map((t) => 184 + t * ms)], 184 + ms + 480); }
-  void riffle(host, tome, was, from, at, innerWidth >= 960, n, () => { soak($("#journalBody")); if (tab === "binding") practice(); then?.(); });
+  void riffle(host, tome, was, from, at, innerWidth >= 960, n, () => { soak($("#journalBody")); if (tab === "binding") practice(); if (tab === "journal") void scribe(); then?.(); });
 }
 /** A leaf of the tome swings over on its spine when you change chapter, the whole page you were reading on its front
  * and the next one's facing half on its back: forward from the right, back from the left (a phone's single page
@@ -1533,15 +1600,23 @@ function turnPage(forward: boolean, was: Node | null) {
 /** The whole tome as it is now (header, chapter and all), for the leaf that turns away once it is redrawn. */
 const tomeNow = () => { const t = $("#journal").querySelector(".tome"); return t ? pressed(t) : null; };
 const dots = (c: Creature) => c.fields.map((f) => `<i style="background:${hex(f)}" title="${f}"></i>`).join("");
-function openJournal(open = !journalOpen, to: Tab = "journal") {
+function openJournal(open = !journalOpen, to: Tab = "journal", anyway = false) {
   if (!journey || (open && !world.shown)) return;
   const host = $("#journal"), was = journalOpen;
+  if (!open && was && !anyway && holdsYou()) { balk(); return; }
+  if (open && !was && to === "journal") { if (!talking && waiting) { read(waiting); waiting = null; } calm(); }
+  if (!open && was && talking) {
+    // shut on its question: it won't ask twice, and it minds
+    if (talking.said === null && !anyway) { ignored(journey, talking.m); tell("book", shrugOf(journey.talk?.heard.length ?? 0)); }
+    talking = null; balked = null;
+  }
   journalOpen = open; keys.clear();
   practise?.stop(); practise = null; clearTimeout(flipLater);
   stopRiffle(host, LEAF[tab]);
   if (open && !was) {
     // it always opens at the front, on what you owe and what has happened; asked for another chapter, it flips on there
     tab = "journal"; openFolio = null; embody(book3d());
+    lands = performance.now() + (stillPages() ? 0 : 820);
     host.hidden = false; book3d()?.lie(host, host.querySelector<HTMLElement>(".tome")!, LEAF.journal); host.hidden = true;
   }
   pages.show(open ? host : null);
@@ -1549,17 +1624,54 @@ function openJournal(open = !journalOpen, to: Tab = "journal") {
   if (open) drawJournal(false);
   else if (front !== undefined) front = null;
 }
-let flipLater = 0;
-/** The first pages: what you owe, and the Journal of Happenstance (src/happenings.ts). */
+/** When the cover has swung open: the pen waits for it. */
+let flipLater = 0, lands = 0;
+/** The first pages: what you owe, and the Journal the Book never stops writing (src/told.ts). At a story beat, first
+ * the pages it tells it on, one to a leaf. */
 function journalPage(j: Journey) {
-  const day = (at: number | null) => (at === null ? "undated" : new Date(at).toLocaleDateString(undefined, { day: "numeric", month: "short" }));
+  const lead = talking && talking.said === null ? talking.m.lead[talking.page] : undefined;
+  if (lead !== undefined) return spread(`<div class="story-plate" aria-hidden="true"><span class="ring">${ring()}</span>${emblem("title")}</div>`,
+    `<p class="story">${esc(lead)}</p><p class="speak"><button type="button" class="go" data-turn>Turn the page</button></p>`);
+  const day = (at: number | null) => (at === null ? "" : new Date(at).toLocaleDateString(undefined, { day: "numeric", month: "short" }));
   const MARK = { bound: "bound", released: "pack", keeper: "keeper", lost: "rest", begun: "folio" } as const;
-  const [now, ...rest] = quests(j), log = happenings(j);
+  const [now, ...rest] = quests(j), h = talkHold();
+  const answers = !talking ? "" : talking.said !== null ? `<button type="button" class="go" data-shut>Shut the Book</button>`
+    : talking.m.talk.replies.map((r) => `<button type="button" data-reply="${esc(r.id)}"${h.canAnswer ? "" : " disabled"}>${esc(r.say)}</button>`).join("") + (h.note ? `<span class="wait">${esc(h.note)}</span>` : "");
   return spread(`<h2>${mark("quest")}What you owe</h2><div class="owed"><p class="now">${scrawl(now!.line)}</p></div>`
-      + (rest.length ? `<ol class="pages quests">${rest.map((q) => `<li><b>${esc(q.title)}</b> ${esc(q.line)}</li>`).join("")}</ol>` : `<p class="dim jot">${scrawl("Nobody else wants anything from you. Give it a mile or two.")}</p>`)
-      + `<i class="vignette rest" aria-hidden="true">${emblem("title")}</i>`,
-    `<h2>${mark("notes")}A journal of happenstance</h2><ol class="happenings">${log.map((h) => `<li><time>${esc(day(h.at))}</time>${mark(MARK[h.kind])}<span>${esc(h.line)}</span></li>`).join("")}</ol>`);
+      + (rest.length ? `<ol class="pages quests">${rest.map((q) => `<li><b>${esc(q.title)}</b> ${esc(q.line)}</li>`).join("")}</ol>` : `<p class="dim jot">${scrawl("Nobody else wants anything from you. Give it a mile or two.")}</p>`),
+    `<h2>${mark("notes")}What has happened</h2><ol class="living" aria-live="polite">${living(happenings(j), [...(j.told ?? []), ...asides]).map((e) => e.by === "page"
+      ? `<li class="happened"><time>${esc(day(e.at))}</time>${mark(MARK[e.kind])}<span>${esc(e.line)}</span></li>`
+      : `<li class="${e.by === "you" ? "yours" : "says"} inks${wet.has(e.at ?? -1) ? " fresh" : ""}" data-at="${e.at}"><p>${esc(e.line)}</p></li>`).join("")}</ol>`
+    + (answers ? `<div class="speak later">${answers}</div>` : ""));
 }
+/** The Book writes in what it has not written yet, a line at a time at the foot of the page, and the page slides up
+ * under its pen. A press on the page hurries it. */
+let scribing = 0, hurry = false;
+async function scribe() {
+  const me = ++scribing, body = $("#journalBody"), still = stillPages();
+  const here = () => me === scribing && journalOpen && tab === "journal";
+  const foot = (el: Element | null | undefined, smooth: boolean) => el?.scrollIntoView({ block: "nearest", behavior: smooth && !still ? "smooth" : "auto" });
+  const beat = async (ms: number) => { for (const t = performance.now(); here() && !hurry && performance.now() - t < ms;) await new Promise(requestAnimationFrame); };
+  hurry = still;
+  const fresh = [...body.querySelectorAll<HTMLElement>(".living > .fresh")], answers = body.querySelector<HTMLElement>(".speak.later");
+  foot([...body.querySelectorAll(".living > li:not(.fresh)")].at(-1), false);
+  await beat(Math.max(0, lands - performance.now()));
+  for (const li of fresh) {
+    if (!here()) return;
+    li.classList.remove("fresh"); wet.delete(Number(li.dataset.at));
+    soak(li); foot(li, true);
+    await beat(500 + Math.min(2200, (li.textContent?.length ?? 0) * 20));
+  }
+  if (!here()) return;
+  if (answers) { answers.classList.remove("later"); foot(answers, true); }
+}
+$("#journalBody").addEventListener("pointerdown", () => { hurry = true; });
+$("#journalBody").addEventListener("scroll", (e) => { if (e.target instanceof HTMLElement) e.target.classList.toggle("scrolled", e.target.scrollTop > 6); }, true);
+$("#journalBody").addEventListener("click", (e) => {
+  const b = (e.target as Element).closest<HTMLButtonElement>(".speak button");
+  if (!b || b.disabled) return;
+  if (b.dataset.reply) replyBook(b.dataset.reply); else if (b.dataset.turn !== undefined) turnStory(); else openJournal(false);
+});
 /** The middle of the Book: every sign it knows, and one to practise on. The signs of what you have met are named. */
 let practise: ReturnType<typeof signPad> | null = null, practised: SigilId = "stone";
 function bindingPage(j: Journey) {
@@ -1592,13 +1704,14 @@ function drawJournal(edit = true) {
   const j = journey;
   if (!j) return;
   drawDemand();
-  // a chapter's ribbon carries its word, and on a phone the closed ones only its initial, stitched like a monogram
-  const here = TABS.findIndex(([id]) => id === tab), ribbon = ([id, label]: (typeof TABS)[number]) => `<button class="ribbon r-${id}${tab === id ? " on" : ""}" style="--em:${stitchUrl(id)}" data-tab="${id}" aria-pressed="${tab === id}" title="${label}" aria-label="${label}"><span class="ri" aria-hidden="true">${label[0]}</span><span class="rl">${label}</span></button>`;
-  // a ribbon hangs from the leaf it marks: the chapters behind you on the left, those ahead on the right
-  $("#journalTabs").innerHTML = `<span class="turned">${TABS.slice(0, here + 1).map(ribbon).join("")}</span><span class="ahead">${TABS.slice(here + 1).map(ribbon).join("")}</span>`;
-  folioNos($("#journal").querySelector(".tome")!, LEAF[tab]);
+  // each chapter's marker sticks out at its own height: from the right while it is ahead of you, from the left once it is behind
+  const here = TABS.findIndex(([id]) => id === tab);
+  $("#journalTabs").innerHTML = TABS.map(([id, label], i) => `<button class="marker r-${id}${tab === id ? " on" : ""} ${i <= here ? "turned" : "ahead"}" style="--slot:${i}" data-tab="${id}" aria-pressed="${tab === id}" title="${label}" aria-label="${label}">${marker(id)}<span>${label}</span></button>`).join("");
+  folioNos($("#journal").querySelector(".tome")!, LEAF[tab] + (tab === "journal" ? talking?.page ?? 0 : 0));
   $("#runningHead").textContent = TABS.find(([id]) => id === tab)?.[1] ?? ""; // the bookmark takes the chapter's colour
   for (const [c] of TABS) $("#journal").querySelector(".tome")?.classList.toggle(`c-${c}`, c === tab);
+  const said = pageLineOf(tab, j);
+  for (const p of $("#journal").querySelectorAll("[data-page]")) p.innerHTML = hand(said.ask, said.signed);
   const body = $("#journalBody");
   body.classList.toggle("folio-on", !!openFolio && tab === "bestiary");
   if (tab === "bestiary" && openFolio) {
@@ -1613,6 +1726,7 @@ function drawJournal(edit = true) {
   if (tab === "journal" || tab === "binding" || tab === "settings") {
     letting = null; body.innerHTML = tab === "journal" ? journalPage(j) : tab === "binding" ? bindingPage(j) : settingsPage();
     if (tab === "binding" && !flipping) practice();
+    if (tab === "journal" && !flipping) void scribe();
   } else if (tab === "lineup") {
     const row = (mm: Journey["party"][number], i: number) => {
       const c = creature(mm.id);
@@ -1707,18 +1821,9 @@ function drawJournal(edit = true) {
     body.innerHTML = spread(chart().replace('class="chart"', 'class="chart one-page"') + still.replace('class="unwalked"', 'class="unwalked one-page"') + desk.page(open.n) + recalled + l.map(page).join(""),
       chart().replace('class="chart"', 'class="chart two-leaves"') + still.replace('class="unwalked"', 'class="unwalked two-leaves"') + r.map(page).join("") + isles);
   }
-  // the book's first opening prints the chapter's engraving, the vine rule and the inscription over what the Book
-  // wants; every page after opens on that demand alone, one line, and the chapter takes the rest of the leaf (a leaf
-  // with nothing on it yet, the trail before a step is walked, keeps the engraving rather than lie bare)
   if (front === undefined) front = tab;
   else if (front !== tab) front = null;
-  const verso = body.querySelector(".verso"), bare = !!verso && ![...verso.children].some((e) => (e as HTMLElement).offsetHeight > 0);
-  verso?.insertAdjacentHTML("afterbegin", front || bare ? `<div class="opening"><div class="frontis" aria-hidden="true">${emblem(tab)}</div><hr class="flourish" />`
-    + `<p class="spoken">Left in the Pine Barrens by the ones who fled: what is written here rests here, and comes when it&rsquo;s called.</p><p class="demand" data-page></p></div>`
-    : `<div class="opening slim"><p class="demand" data-page></p></div>`);
   // each chapter's head is the Book's line on your record there (src/demand.ts pageLineOf), not the title's demand
-  const said = pageLineOf(tab, j);
-  for (const p of body.querySelectorAll("[data-page]")) p.innerHTML = hand(said.ask, said.signed);
   drawDemand();
   if (!flipping) soak(body, edit);
   handsLater(body);
@@ -1793,6 +1898,13 @@ function journalNav(cmd: Dir | "ok" | "back" | "prev" | "next"): boolean {
     if (cmd === "up" || cmd === "down") { picked = Math.max(0, Math.min(journey.party.length - 1, (picked < 0 ? (cmd === "down" ? -1 : journey.party.length) : picked) + (cmd === "down" ? 1 : -1))); drawJournal(); return true; }
     if (cmd === "ok" && picked > 0) { moveUp(journey, picked); picked--; saveJourney(); drawJournal(); world.show(journey.party.map(asCreature)); return true; }
     return cmd === "ok";
+  }
+  if (tab === "journal") {
+    // the arrows walk what you can say to it, else they read back up the page
+    const bs = [...$("#journalBody").querySelectorAll<HTMLButtonElement>(".speak:not(.later) button:not([disabled])")], at = bs.findIndex((b) => b === document.activeElement), step = cmd === "up" ? -1 : 1;
+    if (cmd === "ok") { hurry = true; (bs[at] ?? (bs.length === 1 ? bs[0] : undefined))?.click(); if (at < 0 && bs.length > 1) bs[0]!.focus(); return true; }
+    if (bs.length && (cmd === "up" || cmd === "down")) { bs[at < 0 ? 0 : (at + step + bs.length) % bs.length]!.focus(); return true; }
+    if (cmd === "up" || cmd === "down") { $("#journalBody .page:has(.living)").scrollBy({ top: step * 200, behavior: "smooth" }); }
   }
   if (tab !== "bestiary") { if (cmd === "up" || cmd === "down") $("#journal").scrollBy({ top: cmd === "up" ? -240 : 240, behavior: "smooth" }); return true; }
   if (cmd === "ok") { if (cursor) showFolio(cursor); return true; }
@@ -1873,7 +1985,7 @@ const letBook = () => {
 };
 $("#openJournal").innerHTML = dialRest(TABS.length);
 for (const b of document.querySelectorAll<HTMLElement>("button.info")) b.innerHTML = icon("circle-help"); // each opens its screen's words (a popover)
-$("#openJournal").addEventListener("click", () => { if (dialAllowed()) bookDial.open(TABS.findIndex(([t]) => t === tab), false); });
+$("#openJournal").addEventListener("click", () => { if (buzzing) openJournal(true); else if (dialAllowed()) bookDial.open(TABS.findIndex(([t]) => t === tab), false); });
 
 // --- binding: the Book's ink, B in a fight ---------------------------------------------------------------------------
 /** A word under the bind box that is not a rule (a friend fighting it too, caught in the dark). */
@@ -2528,7 +2640,7 @@ function tripOver(m: Match, bound: boolean, how: string, ringOut = false) {
   $("#result").classList.toggle("capture", !!went && went !== "full");
   if (went && went !== "full") captured(foe, t.foe.level, went);
   pages.show($("#result"));
-  const home = () => { trip = null; enterWorld(); world.afterFight(won); if (back) world.note(bookToast(back)); for (const line of behindYou) world.note(`${icon("footprints")}${esc(line)}`); };
+  const home = () => { trip = null; enterWorld(); world.afterFight(won); if (back) { tell("book", worldLineOf(back, journey).ask); buzz("soft"); } for (const line of behindYou) world.note(`${icon("footprints")}${esc(line)}`); };
   $("#back").onclick = again ?? home;
   const road = onward, leave = document.querySelector<HTMLElement>("#onward");
   if (road && leave) leave.onclick = () => { home(); world.travel(road.n); };
@@ -2973,7 +3085,7 @@ function recall(id: string, t: number | null = null): boolean {
   const vx = n("vx"), vy = n("vy"), vz = n("vz"), lines = a.lines;
   const where: Where = { ...w, n: n("n") ?? w.n, name: txt("name") ?? w.name, label: txt("label"), creature: txt("creature"),
     ...(Array.isArray(lines) ? { lines } : {}), ...(vx !== undefined && vy !== undefined && vz !== undefined ? { view: { x: vx, y: vy, z: vz } } : {}) };
-  if (journalOpen) openJournal(false);
+  if (journalOpen) openJournal(false, "journal", true);
   return STARS.some((m) => mem.scene.startsWith(`${m}-`)) ? playScene(mem.scene, 0, t) === true : playNamed(director, SCENES, mem.scene, where, t);
 }
 mountScenes({ list: () => Object.keys(SCENES), play: (name, t) => playScene(name, 0, t ?? null) === true, state: () => ({ beat: director.beat, paused: director.paused, ...director.stage }) });
@@ -3184,7 +3296,7 @@ void signedIn.then((back) => {
 // anywhere else nothing asks. `onEvent` is the one hook: once titans are in, it is `(what) => world.titans.summon(what)`.
 const legend = mountLegend({
   here: () => (journey && world.shown && !m && !director.beat && !paused && !journalOpen && !talking && !sheet && !camp ? world.pose().region : null), // a guide card up doesn't hold it: the toast moves aside for one (styles.css)
-  say: (line) => world.note(`<p class="demand">${hand(line, true)}</p>`, 7000),
+  say: (line) => { tell("book", line); buzz("dread"); },
   startle: () => world.startle(),
   onEvent: (what) => world.titans.summon(what),
   meet: (what, region) => world.titans.stage(what, region),
@@ -3355,7 +3467,7 @@ Object.assign(window, {
       prompt: () => { if (!m) return null; const box = bindView(m); return box && { ...box, word: inkWord(m) }; },
       /** Sets the foe's health to `frac` of full in the current fight, to try a bind without fighting it down; `side` 0 wears yours, to lose a round. */
       wear: (frac: number, side: 0 | 1 = 1) => { if (m && !m.over) m.f[side].hp = m.f[side].b.hp * clamp(frac, 0.01, 1); },
-      journal: (open: boolean) => openJournal(open), tab: (t: Tab) => { stopRiffle($("#journal"), LEAF[t]); tab = t; openFolio = null; drawJournal(); }, flip: (t: Tab) => flipTo(t),
+      journal: (open: boolean) => openJournal(open, "journal", true), tab: (t: Tab) => { stopRiffle($("#journal"), LEAF[t]); tab = t; openFolio = null; drawJournal(); }, flip: (t: Tab) => flipTo(t),
       /** The bestiary's folio of a beast (`null` turns back), and a d-pad press while the book is open (`"up"`, `"ok"`, `"back"`, ...); `quill()` says where the quill rests. */
       folio: (id: string | null) => { showFolio(id); return openFolio; }, nav: (cmd: Dir | "ok" | "back" | "prev" | "next") => journalNav(cmd), quill: () => ({ cursor, folio: openFolio, tab }),
       /** Starts a fight in the region you stand in, as if you walked into it: `"wild"` (section k's first wild one), `"keeper"` (section k's),
@@ -3389,11 +3501,13 @@ Object.assign(window, {
      * `say(beat, ctx)` as if that beat happened, `turn()` the next lead-in page, `answer(id)` a reply (a guest's page gets the host's this way), `close()` reads past the answer,
      * `party({ host, hostName })` (or null) to hold a guest's buttons until the host answers (a real party, `?party=CODE`, sets it itself). */
     book: {
-      state: () => ({ open: talking && { id: talking.m.talk.id, recall: talking.m.recall, lead: talking.m.lead, page: talking.page, ask: talking.m.ask, replies: talking.m.talk.replies.map((r) => ({ id: r.id, say: r.say })), said: talking.said, hold: talkHold() }, queued: talks.length, talk: journey?.talk ?? null }),
-      say: (beat: Beat, ctx: Ctx = {}) => { say(beat, ctx); nextTalk(); return talking?.m.talk.id ?? null; },
-      turn: () => { if (talking && talking.said === null && talking.page < talking.m.lead.length) { talking.page++; drawTalk(); } return talking?.page ?? 0; },
+      state: () => ({ open: talking && { id: talking.m.talk.id, recall: talking.m.recall, lead: talking.m.lead, page: talking.page, ask: talking.m.ask, replies: talking.m.talk.replies.map((r) => ({ id: r.id, say: r.say })), said: talking.said, hold: talkHold() }, queued: talks.length, waiting: waiting?.talk.id ?? null, buzzing, told: [...(journey?.told ?? []), ...asides].map((t) => t.line), talk: journey?.talk ?? null }),
+      say: (beat: Beat, ctx: Ctx = {}) => { say(beat, ctx); nextTalk(); if (journey && (talking || waiting)) openJournal(true); return talking?.m.talk.id ?? null; },
+      /** `beat` as the walk meets it: the Book buzzes, or opens itself. */
+      feel: (beat: Beat, ctx: Ctx = {}) => { const had = say(beat, ctx); nextTalk(); return had; },
+      turn: () => { if (journey) turnStory(); else if (talking && talking.said === null && talking.page < talking.m.lead.length) { talking.page++; drawTalk(); } return talking?.page ?? 0; },
       answer: (id: string) => replyBook(id, !talkHold().canAnswer),
-      close: () => { talking = null; drawTalk(); nextTalk(); afterTalk(); },
+      close: () => { if (journey) { waiting = null; if (talking && journalOpen) openJournal(false, "journal", true); } talking = null; drawTalk(); nextTalk(); afterTalk(); },
       party: (p: { host: boolean; hostName: string } | null) => { talkParty = p; drawTalk(); },
     },
     /** The three factions behind you (src/factions/engine.ts): `state()` who you met and in what order, the steps done, the flags, each one's

@@ -117,7 +117,7 @@ export function menuLineOf(w: MenuWord, j: Journey | null, burning = false): str
 }
 
 /** A compendium chapter the Book writes its own line over (#4166): the line-up, the bestiary, the regions, the factions. */
-export type Chapter = "journal" | "binding" | "settings" | "lineup" | "bestiary" | "regions" | "factions";
+export type Chapter = "journal" | "binding" | "settings" | "guides" | "lineup" | "bestiary" | "regions" | "factions";
 
 /** The book's line at the head of a compendium chapter, about your record there instead of the shared demand: who you
  * lead with and who is hurt, the last beast you bound and where, the last page you wrote it, or the fights you keep
@@ -125,6 +125,7 @@ export type Chapter = "journal" | "binding" | "settings" | "lineup" | "bestiary"
 export function pageLineOf(ch: Chapter, j: Journey | null, roster: readonly Creature[] = ROSTER): { ask: string; signed: boolean } {
   if (!j) return { ask: demandOf(null, roster), signed: true };
   const name = (id: string) => roster.find((c) => c.id === id)?.name ?? "that one";
+  if (ch === "guides") return { ask: "Things I should not have to tell you. I have told you anyway.", signed: false };
   if (ch === "lineup") {
     const lead = j.party[0]!, down = j.party.find((m) => hpOf(m) <= 0), hurt = j.party.find((m) => hpOf(m) > 0 && hpOf(m) < 1);
     if (hpOf(lead) <= 0) return { ask: `The ${name(lead.id)} leads, flat on its back. Move it down or wake it.`, signed: true };

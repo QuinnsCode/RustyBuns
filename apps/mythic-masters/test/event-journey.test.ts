@@ -34,7 +34,7 @@ test.skipIf(!chromePath() || !wranglerPath())("the owner calls a legend up from 
     await t.eval(`mythicMasters.world.peace(true)`);
     return t;
   };
-  const legend = "mythicMasters.legend.state()", toast = `document.querySelector("#worldHud .toast").textContent`;
+  const legend = "mythicMasters.legend.state()", toast = `mythicMasters.book.state().told.join(" ")`;
   const [ada, bo] = [await player("ada"), await player("bo")];
 
   // Ada's menu has the sheet, because the edge said so. Bo's has not.

@@ -174,6 +174,8 @@ export interface WorldHooks {
   cases?: CaseHooks;
   /** The titans (titan-view.ts): whether one may rise now, and what the Book makes of it afterwards. */
   titans?: TitanHooks;
+  /** A line the Book has for you, for its Journal. */
+  book?(line: string): void;
   /** The region's case (#8224): what a place (`city:<n>:<who>`) has to tell you at this hour, or null. */
   /** The Book's one objective (src/next.ts): its line under where you are, and the region (and section) the map's ink line points at. */
   next?(): { line: string; n?: number; k?: number; at?: { x: number; z: number } } | null;
@@ -2032,7 +2034,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   function atTop(dt: number, open: ReadonlySet<number>) {
     const r = hereRoad(), up = r && !isle && nearTop(r, me.x, me.z) && !fallV && youY - risenY(r.path[0]!.x, r.path[0]!.z) > 20 ? r : undefined, k = Math.min(hooks.cleared(me.region), SECTIONS - 1);
     highs.update(dt, me, open, up ? TRAILS.get(up.n)!.stones[k]! : null);
-    if (up && topped !== up.n && !titans.on) { overlook({ n: up.n, name: up.name, x: up.top.x, z: up.top.z }, toldTops.has(up.n) ? "" : `<p class="demand">${esc(TOP_LINES.get(up.n)!)}</p>`); if (!toldTops.has(up.n)) topSaid = performance.now() + 8000; toldTops.add(up.n); }
+    if (up && topped !== up.n && !titans.on) { overlook({ n: up.n, name: up.name, x: up.top.x, z: up.top.z }, ""); if (!toldTops.has(up.n)) hooks.book?.(TOP_LINES.get(up.n)!); topSaid = performance.now() + 6000; toldTops.add(up.n); }
     if (up || !r || Math.hypot(me.x - r.top.x, me.z - r.top.z) > 40) topped = up?.n ?? 0;
   }
   function overlook(l: Pick<Lookout, "n" | "name" | "x" | "z">, says = "") {

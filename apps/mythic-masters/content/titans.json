@@ -1,6 +1,7 @@
 {
   "megalodon": {
     "name": "The Megalodon",
+    "stir": "The big one is turning over again. A minute, no more. Off the sand, into the trees, and it will forget you. It is mostly teeth and very little memory.",
     "omen": "The gulls all go up at once. The water is leaving the beach. So should you.",
     "far": "Something enormous just turned over, out past the breakers. I felt it in my spine. I have a very long spine.",
     "rise": "That is not a sandbar. Get off the sand and into the trees.",
@@ -19,6 +20,7 @@
   },
   "leviathan": {
     "name": "The Leviathan",
+    "stir": "It is uncoiling again, out where the charts give up. You have a minute. Go inland, find trees or a fire, and do not wave.",
     "omen": "The tide is going out the wrong way. The birds have the right idea.",
     "far": "Out west, the sea just stood up and lay down again. Do not go and look. You are going to go and look.",
     "rise": "I know that shape. It is drawn in the margins, where the charts give up. Run inland.",
@@ -37,6 +39,7 @@
   },
   "blue-ox": {
     "name": "The Blue Ox",
+    "stir": "He is getting up again. One minute. Get under the trees or beside a fire, and keep out from under his shadow. The shadow comes first. Then the foot.",
     "omen": "Every bird in the woods has left. The puddles are shaking. One. Two. One. Two.",
     "far": "Something is walking, a long way north. Each step fills a pond. I am counting ponds.",
     "film": "I have counted the hills up here. There is one too many.",

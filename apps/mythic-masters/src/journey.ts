@@ -247,6 +247,8 @@ export const Journey = obj({
   /** Dated happenings for the Book's journal (src/happenings.ts) that nothing else in the save dates: a keeper's stone lit
    * (section k of region n), a fight that put the whole line-up down (against `id`). The last `LOGGED`; missing until the first. */
   log: opt(arr(obj({ at: num(0, 1e14), kind: oneOf(["keeper", "lost"] as const), n: int(0, 64), k: opt(int(0, SECTIONS)), id: opt(str(64)) }), 200, { drop: true })),
+  /** What the Book wrote to you in its Journal and what you said back (src/told.ts), oldest first. Missing until the first. */
+  told: opt(arr(obj({ at: num(0, 1e14), by: oneOf(["book", "you"] as const), line: str(400) }), 80, { drop: true })),
   /** The guide steps the Book has shown on this journey, "track.step" (src/guides.ts): each shows once. Missing until the first. */
   guides: opt(arr(str(40), 100, { drop: true })),
 });
