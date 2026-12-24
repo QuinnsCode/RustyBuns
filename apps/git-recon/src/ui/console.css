@@ -1,0 +1,187 @@
+/* Played from the sofa (#8322): the briefing set out the way a handheld console would. One unit, --u, is a pixel of a
+   1280x720 screen and grows with the window, so 1920x1080 is the same layout, larger. On a wide window every word you
+   have to read is 24 units or more, and everything sits inside the safe area: 64 units in from the sides and 36 from
+   the top and bottom (5%). The typed form numbers and stamps are ornament and stay small. Phones and tablets keep
+   styles.css as it is. */
+:root { --u: min(calc(100vw / 1280), calc(100vh / 720)); --safe-x: max(calc(64 * var(--u)), 5vw); --safe-y: max(calc(36 * var(--u)), 5vh); }
+
+/* The ring: thick and orange round whatever the pad or the arrows are on. */
+html[data-pad] :is(.menu, .results, .gc-dialog) :focus, :is(.menu, .results, .gc-dialog) :focus-visible {
+  outline: max(3px, calc(4 * var(--u))) solid var(--accent); outline-offset: max(2px, calc(3 * var(--u))); }
+html[data-pad] .menu .level:focus::after { opacity: 1; transform: none; }
+html[data-pad] { cursor: none; }
+
+/* One screen to the next: a sheet of paper that fades off in a fifth of a second. */
+.veil { position: fixed; inset: 0; z-index: 950; pointer-events: none; background: #fbfaf7; opacity: 0; }
+.veil.on { animation: veil 0.2s ease-out; }
+@keyframes veil { from { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .veil.on { animation: none; } }
+
+/* Grey shapes where the words and tags will be. */
+.bone, .menu [data-copy]:empty { background: #e4e1d9; border-radius: 4px; }
+.menu [data-copy]:empty { min-height: 1em; min-width: 8em; }
+.menu .level.bone { display: block; min-height: 78px; border-radius: 22px / 50%; box-shadow: none; background: #e4e1d9; }
+.menu .level.bone::after { content: none; }
+.loading { position: fixed; inset: 0; z-index: 800; background: #fff linear-gradient(#fff 55%, #efede7); }
+.loading .bone { position: absolute; }
+.loading .b-top { left: var(--safe-x); top: var(--safe-y); width: 52vw; height: calc(44 * var(--u)); }
+.loading .b-tl { left: var(--safe-x); top: calc(var(--safe-y) + 54 * var(--u)); width: 14vw; height: calc(34 * var(--u)); }
+.loading .b-bars { left: var(--safe-x); bottom: var(--safe-y); width: calc(300 * var(--u)); height: calc(36 * var(--u)); }
+.loading .b-guns { right: var(--safe-x); bottom: var(--safe-y); width: calc(236 * var(--u)); height: calc(292 * var(--u)); }
+.loading .b-cross { position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px; border: 1.5px solid #cfccc4; border-radius: 50%; }
+.loading p { position: absolute; left: 0; right: 0; top: 24%; margin: 0; display: grid; gap: calc(6 * var(--u)); justify-items: center; }
+.loading b { font: 700 max(22px, calc(36 * var(--u))) var(--mono); padding: 0.2em 0.6em; background: var(--fg); color: #fff; }
+.loading small { font: max(14px, calc(24 * var(--u))) var(--mono); color: var(--muted); }
+
+/* Paused: the dossier with its own strip, and four ways on, one to a line. */
+html[data-paused] .eq-coach { display: none; }
+.paused .file::before { content: "GR-04 \2022  ON HOLD"; }
+.paused .card::before { content: "OPERATION \2022  ON HOLD"; }
+.paused .card::after { background: url(/menu/map.svg) center / 108% no-repeat, #fff; }
+.paused .row { display: grid; justify-items: stretch; max-width: 340px; border-top: 0; }
+.paused .row::before { content: none; }
+.paused .row button { justify-content: flex-start; }
+.paused .row button::before { content: none; }
+.paused .row button svg { width: 1.1em; height: 1.1em; flex: none; }
+.paused .row #resume { color: #fff; background: linear-gradient(#2a2a27, #141414); }
+.paused .row #resume svg { color: var(--br-hot); }
+
+/* The how-to shows the keys, or the pad's buttons, whichever you last touched. */
+.about .pad-keys { display: none; grid-template-columns: auto 1fr auto 1fr; }
+html[data-pad] .about .pad-keys { display: grid; }
+html[data-pad] .about .keys:not(.pad-keys) { display: none; }
+
+/* What the pad's buttons do, while the pad is what you're using. */
+.legend { display: none; }
+.menu [data-copy="more"]:empty { display: list-item; }
+html[data-pad] .clickme, html[data-pad] .weapons kbd { visibility: hidden; }
+
+@media (min-width: 1100px) and (min-height: 600px) {
+  .menu, .results { --scope-r: calc(596 * var(--u)); padding: var(--safe-y) var(--safe-x); overflow: hidden; font-size: calc(24 * var(--u)); }
+  .menu::before { content: none; }
+  .menu > .file, .results > .file { width: calc(1010 * var(--u)); margin: auto; }
+  .menu .card, .results .card { width: 100%; padding: calc(24 * var(--u)) calc(34 * var(--u)) calc(20 * var(--u)); }
+  /* The folder's tab stays inside the safe area too. */
+  .file::before { inset: calc(-26 * var(--u)) 14px 12px -12px; }
+
+  /* The briefing. */
+  .menu .kicker { font-size: calc(24 * var(--u)); letter-spacing: 0.02em; margin-right: calc(190 * var(--u)); white-space: nowrap; }
+  .kicker button.info { width: calc(40 * var(--u)); height: calc(40 * var(--u)); padding: 0; vertical-align: middle; }
+  .kicker button.info svg { width: 60%; height: 60%; vertical-align: middle; }
+  .menu h1 { font-size: calc(68 * var(--u)); margin: calc(2 * var(--u)) calc(190 * var(--u)) calc(6 * var(--u)) 0; }
+  .menu h1::before { width: calc(60 * var(--u)); height: calc(60 * var(--u)); }
+  .menu .orders { font-size: calc(24 * var(--u)); line-height: 1.3; letter-spacing: 0; margin: 0 calc(190 * var(--u)) calc(14 * var(--u)) 0; white-space: nowrap; }
+  .menu .portrait, .menu .sight { top: calc(22 * var(--u)); right: calc(26 * var(--u)); width: calc(118 * var(--u)); height: calc(150 * var(--u)); }
+  .card .clip { right: calc(112 * var(--u)); }
+  .menu .levels { max-height: calc(344 * var(--u)); gap: calc(10 * var(--u)); padding: calc(8 * var(--u)) calc(12 * var(--u)) calc(30 * var(--u)) calc(8 * var(--u)); scroll-padding: calc(8 * var(--u)) 0 calc(44 * var(--u)); }
+  .menu .level { padding: calc(8 * var(--u)) calc(28 * var(--u)) calc(8 * var(--u)) calc(52 * var(--u)); gap: 0 calc(12 * var(--u)); line-height: 1.24; }
+  .menu .level.bone { min-height: calc(108 * var(--u)); }
+  .menu .level b { font-size: calc(30 * var(--u)); }
+  .menu .level :is(small, em, code) { font-size: calc(24 * var(--u)); }
+  .menu .level small { letter-spacing: 0.02em; }
+  .menu .level code svg { width: 1em; height: 1em; }
+  .menu .more { margin-top: calc(8 * var(--u)); }
+  .menu .more > summary { font-size: calc(26 * var(--u)); padding: calc(8 * var(--u)) 0 0; margin: 0; }
+
+  /* Room under the sheet for the pad's buttons. */
+  html[data-pad] .menu .card:has(.more[open]) { padding-bottom: calc(66 * var(--u)); }
+  /* Opened, "More" is the kit page: it takes the missions' place and scrolls inside the sheet. */
+  .menu .card:has(.more[open]) :is(.levels, .memories) { display: none; }
+  .menu .more[open] { margin: 0 calc(-12 * var(--u)); padding: 0 calc(16 * var(--u)) calc(14 * var(--u)); height: calc(352 * var(--u)); overflow-y: auto; scroll-padding: calc(90 * var(--u)) 0 calc(20 * var(--u)); scrollbar-width: thin; scrollbar-color: #e8590c #efece4; }
+  .menu .more[open] > summary { position: sticky; top: 0; z-index: 3; margin: 0 calc(-16 * var(--u)) calc(6 * var(--u)); padding: calc(10 * var(--u)) calc(16 * var(--u)) calc(8 * var(--u)); }
+  .menu .more[open] > summary::after { display: inline-block; margin: 0 0 0 1.5em; vertical-align: middle; }
+  .menu .more[open]::after { content: none; }
+  .menu .more .look { margin: calc(30 * var(--u)) 0 calc(18 * var(--u)); padding: calc(28 * var(--u)) calc(16 * var(--u)) calc(16 * var(--u)); gap: calc(14 * var(--u)); }
+  .menu .more .look .look-label { top: calc(-16 * var(--u)); font-size: calc(24 * var(--u)); line-height: 1.1; }
+  .results .look-label, .memories .look-label { font-size: calc(24 * var(--u)); }
+  .menu .chips, .results .chips { gap: calc(12 * var(--u)); }
+  .menu .chips button, .results .chips button { font-size: calc(24 * var(--u)); padding: calc(7 * var(--u)) calc(16 * var(--u)) calc(6 * var(--u)); }
+  .menu .heads { gap: calc(12 * var(--u)); }
+  .menu .heads button { width: calc(72 * var(--u)); height: calc(72 * var(--u)); }
+  .menu .heads button:not(:disabled) + button:disabled { padding: 0 calc(14 * var(--u)) 0 calc(38 * var(--u)); }
+  .menu .heads button:not(:disabled) + button:disabled::after, .menu .heads .sealed { font-size: calc(24 * var(--u)); }
+  .menu .more :is(.repo-form, .place, .battle) { transform: none; padding: calc(30 * var(--u)) calc(18 * var(--u)) calc(14 * var(--u)); gap: calc(10 * var(--u)); }
+  .menu .more :is(.repo-form, .place, .battle) label, .menu .more :is(input, select), .menu :is(.repo-status, .place-status, .battle-status, .battle-lobby) { font-size: calc(24 * var(--u)); letter-spacing: 0; }
+  .menu .more .battle :is(input, select) { flex-basis: calc(300 * var(--u)); }
+  .menu .more .battle #battle-addr { flex-basis: calc(400 * var(--u)); }
+  .menu .more :is(#repo-load, #repo-reset, #place-go, #battle-host, #battle-join, #battle-account, #battle-party) { font-size: calc(24 * var(--u)); padding-inline: calc(20 * var(--u)); }
+  .about[popover] { width: calc(1010 * var(--u)); max-width: none; max-height: calc(100vh - 2 * var(--safe-y)); font-size: calc(24 * var(--u)); padding: calc(28 * var(--u)) calc(34 * var(--u)); }
+  .about .keys { font-size: calc(24 * var(--u)); }
+  .about .touch-hint { font-size: calc(24 * var(--u)); }
+
+  /* The debriefs and the pause. */
+  .results h2 { font-size: calc(54 * var(--u)); margin-bottom: calc(14 * var(--u)); }
+  .results .card::after { top: calc(24 * var(--u)); right: calc(26 * var(--u)); width: calc(134 * var(--u)); height: calc(172 * var(--u)); }
+  .results .card .clip { right: calc(120 * var(--u)); }
+  .results p { font-size: calc(24 * var(--u)); line-height: 1.35; margin: 0 0 calc(12 * var(--u)); }
+  .results #results-body { margin-right: calc(170 * var(--u)); min-height: 2.7em; }
+  .results .tally { grid-template-columns: 1fr 1fr; column-gap: calc(30 * var(--u)); }
+  .results .tally::before { grid-column: 1 / -1; }
+  .results .tally-row { grid-template-columns: auto 1fr; gap: calc(16 * var(--u)); min-height: calc(42 * var(--u)); }
+  .results .tally :is(dt, dd b) { font-size: calc(24 * var(--u)); }
+  .results .row { gap: calc(16 * var(--u)); }
+  .results .row button { font-size: calc(26 * var(--u)); padding: calc(12 * var(--u)) calc(22 * var(--u)) calc(10 * var(--u)) calc(18 * var(--u)); }
+  .results .row button::before { width: 1em; height: 1em; }
+  .paused .row { max-width: calc(440 * var(--u)); gap: calc(14 * var(--u)); margin-top: 0; }
+  .paused #paused-body { margin-right: calc(170 * var(--u)); min-height: calc(72 * var(--u)); }
+
+  html[data-pad] body:has(:is(.menu, .results):not([hidden])):not(:has(.gc-dialog:not([hidden]))) .legend { display: block; position: fixed; z-index: 30; margin: 0;
+    right: calc(50vw - 465 * var(--u)); bottom: calc(50vh - 296 * var(--u)); font: 600 calc(24 * var(--u))/1 var(--mono); color: #4f4d48; }
+  .legend kbd { display: inline-block; width: 1.6em; padding: 0.24em 0; margin-left: 0.6em; border-radius: 50%; text-align: center; background: #141414; color: #fff; }
+
+  /* The field manual is the same page at the size of the rest: drawn 1.85 times over, so its proportions hold. */
+  html .gc-dialog.ui-house { padding: var(--safe-y) var(--safe-x); }
+  html .ui-house .gc-card { zoom: var(--manual, 1.6); width: 540px; max-width: 540px; max-height: 100%; scroll-padding: 92px 0 70px; }
+  html .ui-house .gc-head { padding: 24px var(--gr-pad) 8px; }
+  html .ui-house .gr-foot { padding-block: 7px; }
+  html .ui-house .gr-foot .gc-close { height: 36px; }
+  html .ui-house :is(.gc-key, .gc-reset, .gc-close, .gc-sub, .gc-note, .gc-profiles button, output) { font-size: 13px; }
+  .menu ~ .gc-dialog::before, .menu ~ .gc-dialog::after { content: none; }
+  .controls-host { top: var(--safe-y); right: var(--safe-x); }
+  .gc-cog.ui-house { width: calc(52 * var(--u)); height: calc(52 * var(--u)); }
+  .gc-cog.ui-house svg { width: 46%; height: 46%; }
+
+  /* The HUD, inside the safe area. */
+  html:not(.touch) .hud { font-size: calc(24 * var(--u)); line-height: 1.25; }
+  html:not(.touch) .top { top: var(--safe-y); left: var(--safe-x); right: auto; max-width: calc(100vw - 2 * var(--safe-x) - 70 * var(--u)); padding: calc(6 * var(--u)) calc(14 * var(--u)); gap: calc(20 * var(--u)); }
+  html:not(.touch) .top code { font-size: 1em; }
+  html:not(.touch) .tl { top: calc(var(--safe-y) + 54 * var(--u)); left: var(--safe-x); font-size: 1em; }
+  html:not(.touch) .hosting { top: calc(var(--safe-y) + 134 * var(--u)); left: var(--safe-x); font-size: 1em; }
+  html:not(.touch) .feed { top: calc(var(--safe-y) + 64 * var(--u)); right: var(--safe-x); font: 1em/1.2 var(--sans); }
+  html:not(.touch) .feed li { max-width: calc(560 * var(--u)); text-align: right; }
+  html:not(.touch) .feed li:nth-child(n + 4) { display: none; }
+  html:not(.touch) .bl { left: var(--safe-x); bottom: var(--safe-y); gap: calc(16 * var(--u)); }
+  html:not(.touch) .health { width: calc(300 * var(--u)); height: calc(18 * var(--u)); }
+  html:not(.touch) .shield { width: calc(300 * var(--u)); height: calc(13 * var(--u)); }
+  html:not(.touch) .lives { font-size: 1em; }
+  html:not(.touch) .stance { font-size: 1em; }
+  html:not(.touch) .weapons { right: var(--safe-x); bottom: var(--safe-y); gap: calc(5 * var(--u)); justify-items: end; }
+  html:not(.touch) .weapons li { font-size: 1em; padding: calc(3 * var(--u)) calc(12 * var(--u)); gap: calc(12 * var(--u)); grid-template-columns: 1.2ch calc(48 * var(--u)) auto auto; }
+  html:not(.touch) .weapons li:not(.on) { grid-template-columns: 1.2ch calc(48 * var(--u)) auto; }
+  html:not(.touch) .weapons svg { width: calc(48 * var(--u)); height: calc(24 * var(--u)); }
+  html:not(.touch) .weapons small { font-size: 1em; }
+  html[data-pad]:not(.touch) .weapons li { grid-template-columns: calc(48 * var(--u)) auto auto; }
+  html[data-pad]:not(.touch) .weapons li:not(.on) { grid-template-columns: calc(48 * var(--u)) auto; }
+  html[data-pad] .weapons kbd { display: none; }
+  html:not(.touch) .target { font-size: 1em; top: calc(50% + 24 * var(--u)); max-width: 60vw; overflow: hidden; text-overflow: ellipsis; }
+  html:not(.touch) .prompt { font-size: 1em; top: calc(50% + 66 * var(--u)); padding: calc(5 * var(--u)) calc(14 * var(--u)); }
+  html:not(.touch) .waypoint, html:not(.touch) .waypoint small { font-size: calc(24 * var(--u)); line-height: 1.15; }
+  /* The arrow turns under the tag, clear of its words. */
+  html:not(.touch) .waypoint.edge::before { top: calc(100% + 12 * var(--u)); margin: -6px 0 0 -5px; transform: rotate(var(--arrow, 0rad)) scale(1.5); }
+  html:not(.touch) .banner { font-size: calc(32 * var(--u)); max-width: 80vw; overflow: hidden; text-overflow: ellipsis; }
+  html:not(.touch) .caption { font-size: 1em; max-width: 62vw; bottom: max(var(--safe-y), calc(var(--bars, 0) * 11vh + 18px)); }
+  html:not(.touch) .title-card b { font-size: calc(44 * var(--u)); }
+  html:not(.touch) .title-card small { font-size: calc(24 * var(--u)); }
+  html:not(.touch) .clickme { font-size: 1em; }
+  html:not(.touch) .scope :is(b, small) { font-size: calc(24 * var(--u)); }
+  html:not(.touch) .board:not(.long) { font-size: calc(24 * var(--u)); }
+  /* The tutorial's card goes under the kills and the role, in the same hand. */
+  html:not(.touch) .eq-coach { top: calc(var(--safe-y) + 146 * var(--u)); left: var(--safe-x); width: calc(470 * var(--u)); padding: calc(14 * var(--u)) calc(20 * var(--u)); }
+  html:not(.touch) .eq-coach :is(small, p, kbd) { font-size: calc(24 * var(--u)); line-height: 1.25; letter-spacing: 0; }
+  html:not(.touch) .eq-coach b { font-size: calc(30 * var(--u)); }
+  .credits .skip, .newsreel .skip { right: var(--safe-x); bottom: var(--safe-y); font-size: calc(24 * var(--u)); letter-spacing: 0.04em; }
+}
+/* The manual's size goes in steps: a zoom can't be worked out from the window's width in every browser yet. */
+@media (min-width: 1270px) and (min-height: 700px) { :root { --manual: 1.85; } }
+@media (min-width: 1590px) and (min-height: 890px) { :root { --manual: 2.3; } }
+@media (min-width: 1900px) and (min-height: 1000px) { :root { --manual: 2.77; } }

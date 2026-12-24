@@ -45,6 +45,13 @@ export interface World {
   event(game: Game, e: GameEvent): void;
   /** Draws a set piece's props (director.ts): the helicopter bringing you in, your gun knocked out of your hands. */
   stage(stage: Stage, time: number, dt: number): void;
+  /**
+   * Compiles every shader the level can need, before the first frame. A blast, a crate or a vehicle that first shows up
+   * mid-fight otherwise has its shader built right then, and that one frame takes 60 to 130 ms.
+   */
+  warm(renderer: THREE.WebGLRenderer, camera: THREE.Camera): void;
+  /** Gives the level's geometry, materials and textures back to the graphics card. */
+  dispose(): void;
 }
 
 function label(text: string, sub: string): THREE.Sprite {
@@ -341,6 +348,7 @@ export function buildWorld(map: CodeMap, you: Look = { head: HEADS[0]!, build: "
   }
   geo.computeVertexNormals();
   const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+  let printed: ReturnType<typeof codePrint> | undefined;
   mat.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader
       .replace("#include <common>", "#include <common>\nvarying vec3 vWorld;\nvarying vec3 vN;")
@@ -369,7 +377,7 @@ export function buildWorld(map: CodeMap, you: Look = { head: HEADS[0]!, build: "
     sh.uniforms.uR = { value: R };
     sh.uniforms.uStep = { value: contourStep(lo, hi) };
     sh.uniforms.uWater = { value: map.terrain.water ?? -1e6 };
-    sh.uniforms.uText = { value: codePrint(map, text, quality) };
+    sh.uniforms.uText = { value: (printed ??= codePrint(map, text, quality)) };
     sh.uniforms.uTile = { value: TEXT_TILE };
   };
   const terrainMesh = new THREE.Mesh(geo, mat);
@@ -834,6 +842,37 @@ export function buildWorld(map: CodeMap, you: Look = { head: HEADS[0]!, build: "
     sun,
     solids,
     looks,
+    warm(renderer, camera) {
+      // One of each thing that turns up later, in the scene only while its shaders are built.
+      const one = new THREE.Group(), was = new Set(scene.children);
+      one.add(crate("health"), crate("ammo"), crate("reset"), barrel(), roadster(), heli(), onFire(), ghost(), shell(INK), burst(),
+        new THREE.Mesh(tracerGeo, inkShot), new THREE.Mesh(puffGeo, flameMat), new THREE.Mesh(chipGeo, dustMat), inked(new THREE.Mesh(puffBall, smokeMat)),
+        new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: INK, transparent: true, depthWrite: false })));
+      scene.add(one);
+      // Drawn once too (far under the ground, nothing culled): a shadow's own shader is only built by drawing it.
+      one.position.y = -300;
+      one.traverse((o) => { o.visible = true, o.frustumCulled = false; });
+      renderer.compile(scene, camera);
+      renderer.render(scene, camera);
+      for (const o of scene.children.slice()) if (!was.has(o)) scene.remove(o);
+      // The materials stay: letting them go would let their shaders go too.
+      one.traverse((o) => { if (o instanceof THREE.Mesh || o instanceof THREE.LineSegments) o.geometry.dispose(); });
+    },
+    dispose() {
+      const spent = new Set<{ dispose(): void }>();
+      scene.traverse((o) => {
+        if (o instanceof THREE.InstancedMesh) spent.add(o);
+        if (!(o instanceof THREE.Mesh || o instanceof THREE.Line || o instanceof THREE.Sprite)) return;
+        spent.add(o.geometry);
+        for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+          spent.add(m);
+          // A texture two levels share only goes back to the card the next time it is drawn.
+          for (const v of Object.values(m)) if (v instanceof THREE.Texture) spent.add(v);
+        }
+      });
+      sun.shadow.dispose(), printed?.dispose();
+      for (const x of spent) x.dispose();
+    },
     sync(game, dt) {
       const { soldiers, shots, cleared } = game;
       for (const l of lamps) {
