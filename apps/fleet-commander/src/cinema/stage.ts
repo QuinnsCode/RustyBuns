@@ -16,6 +16,7 @@ import { craftIn, launched, patrolling, type Flown } from "./launch.ts";
 import { HullModel, beamOf, heightOf, lengthOf, sideOf } from "./hull.ts";
 import { Breaking, lies, rockShapes } from "./rocks.ts";
 import { Shield } from "./shield.ts";
+import { Ranks } from "./ranks.ts";
 import { Watcher } from "./watcher.ts";
 import { craftOf, diesAt, poseOf, present, powerOf, type Pose, type Sky, type Staging, type Strike, type World3 } from "./staging.ts";
 
@@ -66,6 +67,12 @@ void main(){ vec3 n = normalize(vN), v = normalize(uEye - vP); vec3 q = n * 2.4 
   float rim = pow(1. - max(0., dot(n, v)), 3.2); c += uAir * rim * smoothstep(-.25, .5, day) * 1.3 + vec3(1., .4, .15) * rim * exp(-pow(day * 7., 2.)) * .8;
   gl_FragColor = vec4(c, 1.); }`;
 
+/** An ice ring from inside it: bands by how far out, nothing close by, where the ice itself is drawn. */
+const RING = /* glsl */ `varying vec3 vP; varying float vR; uniform vec3 uTint, uEye; uniform vec2 uEnds;
+${NOISE}
+void main(){ float k = (vR - uEnds.x) / (uEnds.y - uEnds.x), band = fbm(vec3(k * 60., 1., 2.)) * .7 + fbm(vec3(k * 420., 5., 2.)) * .5, near = length(vP - uEye);
+  float a = smoothstep(0., .02, k) * smoothstep(1., .97, k) * smoothstep(.3, .75, band) * smoothstep(900., 5200., near) * .85, dust = .6 + .5 * fbm(vP * .002); gl_FragColor = vec4(uTint * (.35 + band * .75) * dust, a); }`;
+
 export class WarStage {
   readonly fire = new Fire();
   private scene = new THREE.Scene();
@@ -96,6 +103,9 @@ export class WarStage {
   private pods: THREE.Group[] = [];
   private rocks: THREE.InstancedMesh[] = [];
   private breaking: Breaking[] = [];
+  private ranks: Ranks[] = [];
+  private dots: THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial>;
+  private ring: THREE.Mesh<THREE.RingGeometry, THREE.ShaderMaterial> | null = null;
   private watcher: Watcher | null = null;
   private shields = new Map<string, Shield>();
   /** This frame's beams, laid with its other lines of light. */
@@ -128,7 +138,7 @@ export class WarStage {
     }
     const stars = new THREE.BufferGeometry();
     stars.setAttribute("position", new THREE.BufferAttribute(at, 3)); stars.setAttribute("color", new THREE.BufferAttribute(tint, 3));
-    const dots = new THREE.Points(stars, new THREE.PointsMaterial({ size: 1.7, sizeAttenuation: false, vertexColors: true, depthWrite: false }));
+    const dots = this.dots = new THREE.Points(stars, new THREE.PointsMaterial({ size: 1.7, sizeAttenuation: false, vertexColors: true, depthWrite: false }));
     dots.frustumCulled = false; dots.renderOrder = -2;
     this.disc = new THREE.Mesh(new THREE.CircleGeometry(1, 48), new THREE.MeshBasicMaterial({ depthWrite: false }));
     this.disc.renderOrder = -1;
@@ -158,6 +168,8 @@ export class WarStage {
     this.rocks = []; 
     for (const b of this.breaking) { this.scene.remove(b.group); b.dispose(); }
     this.breaking = [];
+    for (const r of this.ranks) { this.scene.remove(r.group); r.dispose(); }
+    this.ranks = [];
     for (const w of this.shields.values()) { this.fire.scene.remove(w.mesh); w.mesh.material.dispose(); }
     this.shields.clear();
     if (this.watcher) this.watcher.root.visible = false; this.fire.clear(); this.staged = null;
@@ -180,11 +192,13 @@ export class WarStage {
   async load(id: string, s: Staging) {
     if (this.staged?.id === id) return;
     this.clear();
-    await Promise.all(s.actors.map((a) => this.hull(a.id, a.kind).load()));
+    this.ranks = (s.ranks ?? []).map((r) => new Ranks(r));
+    for (const r of this.ranks) this.scene.add(r.group);
+    await Promise.all([...s.actors.map((a) => this.hull(a.id, a.kind).load()), ...this.ranks.map((r) => r.load())]);
     for (const a of s.actors) this.hulls.get(a.id)?.cut(a.breaks?.cuts ?? []);
     const kinds = new Map(s.actors.map((a) => [a.id, a.kind]));
     this.struck = bake(this.fire, s, this.hulls, (who) => this.half(kinds.get(who) ?? "destroyer"));
-    this.strew(s.rocks ?? []);
+    this.strew(s.rocks ?? [], s.ice);
     this.staged = { id, s };
   }
 
@@ -221,6 +235,7 @@ export class WarStage {
     this.fire.frame();
     for (const b of this.beams) { this.fire.trail(b.at, b.back, 9, 0x3f7cff, 0.5 * b.k); this.fire.trail(b.at, b.back, 1.5, 0xa8d0ff, 7 * b.k); }
     this.beams = [];
+    for (const r of this.ranks) r.at(t, this.fire);
     const there = new Set(ships.map((s) => s.id));
     for (const [id, model] of this.hulls) model.root.visible = there.has(id);
     for (const s of ships) {
@@ -260,16 +275,17 @@ export class WarStage {
   }
 
   /** The asteroids, a few shapes many times over. */
-  private strew(rocks: NonNullable<Staging["rocks"]>) {
+  private strew(rocks: NonNullable<Staging["rocks"]>, ice = false) {
     if (!rocks.length) return;
-    const shapes = rockShapes(), d = this.dummy, skin = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, metalness: 0.04 });
+    const shapes = rockShapes(), d = this.dummy, skin = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: ice ? 0.5 : 0.96, metalness: 0.04 });
+    if (ice) skin.color.setRGB(1.05, 1.5, 2.05);
     this.rocks = shapes.map((geo, k) => {
       const mine = rocks.filter((r) => r.gone === undefined && r.seed % shapes.length === k), m = new THREE.InstancedMesh(geo, skin, mine.length);
       mine.forEach((r, i) => { d.position.set(...r.at); d.rotation.copy(lies(r)); d.scale.setScalar(r.r); d.updateMatrix(); m.setMatrixAt(i, d.matrix); });
       m.castShadow = m.receiveShadow = true; m.frustumCulled = false; this.scene.add(m);
       return m;
     });
-    for (const rock of rocks) if (rock.gone !== undefined) { const b = new Breaking(rock); this.breaking.push(b); this.scene.add(b.group); }
+    for (const rock of rocks) if (rock.gone !== undefined) { const b = new Breaking(rock, ice); this.breaking.push(b); this.scene.add(b.group); }
   }
   /** A lifepod: a stubby can with a heat shield, two rings and one lit port. */
   private can() {
@@ -338,10 +354,11 @@ export class WarStage {
 
   /** The sky, the sun and the world below, baked again only when they change. */
   private dress(air: Air, t: number) {
-    const { sky, world, grade } = air, key = JSON.stringify([sky, world?.at, world?.r, world?.seed]), g = this.grade.uniforms;
+    const { sky, world, grade } = air, key = JSON.stringify([sky, world]), g = this.grade.uniforms;
     g["uExpose"]!.value = grade?.exposure ?? 1; g["uGrain"]!.value = grade?.grain ?? 0.055; g["uBleach"]!.value = grade?.bleach ?? 0.12;
     g["uDark"]!.value.set(grade?.dark ?? "#2a4a6a"); g["uLight"]!.value.set(grade?.light ?? "#fff4e4"); g["uT"]!.value = t % 100;
     this.planet.material.uniforms["uT"]!.value = t;
+    if (world) { const m = world.drift ?? [0, 0, 0]; this.planet.position.set(world.at[0] + m[0] * t, world.at[1] + m[1] * t, world.at[2] + m[2] * t); this.ring?.position.copy(this.planet.position); }
     if (key === this.skyKey) return;
     this.skyKey = key;
     const sun = new THREE.Vector3(...sky.sun).normalize(), u = this.sky.uniforms, tint = new THREE.Color(sky.sunTint);
@@ -357,6 +374,13 @@ export class WarStage {
     this.env = this.pmrem.fromCubemap(this.cube.texture);
     this.scene.environment = this.env.texture; this.scene.environmentIntensity = 1.6;
     this.planet.visible = !!world;
+    this.dots.material.color.setScalar(sky.stars ?? 1);
+    if (this.ring) { this.scene.remove(this.ring); this.ring.geometry.dispose(); this.ring.material.dispose(); this.ring = null; }
+    if (world?.ring) {
+      const { inner, outer, tint } = world.ring;
+      this.ring = new THREE.Mesh(new THREE.RingGeometry(inner, outer, 256, 1), new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false, uniforms: { uTint: { value: new THREE.Color(tint) }, uEnds: { value: new THREE.Vector2(inner, outer) }, uEye: this.planet.material.uniforms["uEye"]! }, vertexShader: "varying vec3 vP; varying float vR; void main(){ vR = length(position.xy); vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }", fragmentShader: RING }));
+      this.ring.rotation.x = -Math.PI / 2; this.ring.position.set(...world.at); this.ring.frustumCulled = false; this.scene.add(this.ring);
+    }
     if (world) {
       const p = this.planet.material.uniforms;
       this.planet.position.set(...world.at); this.planet.scale.setScalar(world.r);

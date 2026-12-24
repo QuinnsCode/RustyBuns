@@ -8,7 +8,7 @@ import { field } from "@rustybuns/util/guard";
 import { mountPalette } from "@rustybuns/util/palette";
 import { esc } from "@rustybuns/util";
 import { accountChip, finishSignIn } from "./eqosys.ts";
-import { careerAt, CRAFT_NAME, POWER_NAME, RIVAL_CAPTAIN, SHIP_NAME, type CareerStep, type Role } from "./names.ts";
+import { careerAt, SYSTEM_FILM, CRAFT_NAME, POWER_NAME, RIVAL_CAPTAIN, SHIP_NAME, type CareerStep, type Role } from "./names.ts";
 import { BOARD, COMMS_LAG, DT, FOCUS, HULL, LAYER, PUSH, PUSHES, QUEUE_MAX, TENDER, YARD, alive, board, builds, callTender, cancelWing, queueWing, sees, yardRoles, flagship, layerName, onDeck, shiftLayer, ship, spooling, step, usePower, wing, boardable, zoneGlow, type Doctrine, type Formation, type Power, type Push, type Ship, type Wing, type WingOrder, type World } from "./sim/world.ts";
 import { PLAYS, landsAt, playById, send, wingsOf, type PlayId, type PlayTarget } from "./sim/plays.ts";
 import { autoCommander, brains } from "./sim/ai.ts";
@@ -145,7 +145,7 @@ function startBattle(w: World, kind: typeof ui.kind) {
   watch = new Watch(w);
   if (kind !== "level") setTimeout(() => ui.w === w && !w.t && story.warm(), 600);
   // Your career: you are dressed for your step, and its first battle opens on its scene (CAREER in src/names.ts).
-  if (kind === "campaign") { const step = careerAt(chase.state()?.system ?? 0); story.dressed = { "cast.commander": step.person }; story.beat(step.scene); }
+  if (kind === "campaign") { const system = chase.state()?.system ?? 0, step = careerAt(system), film = SYSTEM_FILM[system]; story.dressed = { "cast.commander": step.person }; story.beats([step.scene, ...(film ? [film] : [])]); }
   // The Core is "The Last Breath" (scenes/last-breath-*.json): why you came, and the corner, before its line; the white
   // flag as the Speaker's own ship is in reach. The battle and the end of it come from `battleBeats`.
   if (kind === "campaign" && chase.state()?.system === CORE) {
@@ -253,7 +253,7 @@ function battleBeats(w: World): boolean {
     // a prize and has no such end).
     const speaker = at === CORE && phaseOf(w)?.id === "anchorage" ? w.ships.find((s) => s.id === phaseOf(w)?.quarry) : undefined;
     if (speaker && speaker.side === "rim" && !speaker.core?.jumped) {
-      if (speaker.dead) started = story.beats(["last-breath-5"]) || started;
+      if (speaker.dead) started = story.beats(["the-long-run"]) || started;
       else if (speaker.hull < speaker.hullMax * 0.6) started = story.beats(["last-breath-4"]) || started;
     }
   }
@@ -312,9 +312,9 @@ function endBattle(w: World) {
   // The Core's last battle ends the chase: the last order, once a run, over the debrief's own.
   const core = ui.kind === "campaign" && chase.state()?.system === CORE, last = core && phaseOf(w)?.id === "director" && story.beat("last-order");
   // First what it looks like out there: won clean, won at the price of a ship, or your flagship gone. The Core has its
-  // own film for a win (last-breath-5).
+  // own film for a win (the-long-run). The chase dies with your flagship, and that has its film too.
   const ours = standing(w, "navy"), gone = w.ships.some((s) => s.id === w.flagship && s.dead);
-  if (!last && ui.kind !== "level" && o !== "draw") story.beats(o === "win" ? [...(core ? [] : [ours.left.length < ours.of ? "aftermath-costly" : "aftermath-won"]), "debrief-won"] : gone ? ["aftermath-lost", "debrief-lost"] : ["debrief-lost"]);
+  if (!last && ui.kind !== "level" && o !== "draw") story.beats(o === "win" ? [...(core ? [] : [ours.left.length < ours.of ? "aftermath-costly" : "aftermath-won"]), "debrief-won"] : gone ? (ui.kind === "campaign" ? ["our-end"] : ["aftermath-lost", "debrief-lost"]) : ["debrief-lost"]);
   $("report-title").textContent = o === "win" ? "Victory" : o === "loss" ? "Defeat" : "No decision";
   $("report-why").textContent = w.why;
   // A chase's debrief says where your career stands: the rank, and the uniform it wears.
@@ -345,7 +345,11 @@ function endBattle(w: World) {
   // Every battle ends here, and the Table is next: its Go button is the battle after.
   sketchList($("sketches"), ui.sketches.map((s) => s.arms));
   $("again").dataset.next = next ? "1" : "";
-  if (ui.kind === "campaign") $("report-title").textContent = chase.ended(w);
+  if (ui.kind === "campaign") {
+    $("report-title").textContent = chase.ended(w);
+    // The chase done and your record clean: the whole line is yours.
+    if (chase.state()?.ending?.clean) story.beats(["the-armada"]);
+  }
   show("report");
 }
 

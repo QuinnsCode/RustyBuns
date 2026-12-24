@@ -16,7 +16,7 @@ float give(float a, float hold){ if (a < 0.) return 0.; float held = 1. - exp(-m
 float push(vec3 d){
   float h = 0.; vec3 p = d * uR;
   for (int i = 0; i < ${MOST}; i++) { float k = uHit[i].w; if (k <= 0.) continue; float far = length(p - uHit[i].xyz * uR); h += k * uDeep * give(uT - uWhen[i].x - far / (uDeep * 1.9), uWhen[i].y) * exp(-far / (uDeep * 3.1)); }
-  if (uFell > 0.) h += uDeep * 1.1 * sin(d.x * 5. + d.y * 2. - uFell * 3.) * (1. - exp(-uFell * 3.)) + uFell * uDeep * .7;
+  if (uFell > 0.) h += uDeep * .3 * sin(d.x * 5. + d.y * 2. - uFell * 2.2) * (1. - exp(-uFell * 2.)) + uFell * uDeep * .5;
   return h + uLoad * uDeep * .16 * sin(d.x * 3.4 + uT * 1.9) * sin(d.z * 2.6 - uT * 1.3);
 }
 vec3 out3(vec3 d){ return d * uR - normalize(d / uR) * push(d); }
@@ -29,7 +29,7 @@ void main(){
     float after = max(0., here - uWhen[i].y); stirred += min(1., k) * smoothstep(0., .5, here) * exp(-after * .55) * exp(-far * far / (uDeep * uDeep * 9.)); touch += min(1.2, k) * smoothstep(0., .1, age) * exp(-max(0., age - uWhen[i].y) * 2.6) * exp(-far * far / (uDeep * uDeep * .5)); }
   float side = exp(-pow((d.z * uTuned.y + 1. - uTuned.x * .5) * 2.2, 2.)) * step(uTuned.x, 6.);
   vShown = clamp(stirred + side * .1, 0., 1.); vTouch = touch;
-  if (uFell > 0.) { vShown = max(vShown, .8) * exp(-uFell * .9); vTouch *= exp(-uFell * 3.); }
+  if (uFell > 0.) { vShown = max(vShown * .6, .26 * smoothstep(.0, .3, uFell)) * exp(-uFell * 1.1); vTouch *= exp(-uFell * 3.); }
   vN = normalMatrix * n; vRest = normalMatrix * rest;
   vec3 lens = (inverse(modelViewMatrix) * vec4(0., 0., 0., 1.)).xyz / uR; vIn = step(dot(lens, lens), 1.);
   vec4 mv = modelViewMatrix * vec4(p, 1.); vEye = -mv.xyz; vZ = -mv.z; gl_Position = projectionMatrix * mv;
@@ -46,7 +46,7 @@ void main(){
   vec3 bent = n - normalize(vRest); float tilt = length(bent), seen = vShown * smoothstep(0., 12., deep - vZ);
   float rim = pow(1. - abs(dot(n, eye)), 2.6), sun = pow(max(0., dot(n, normalize(normalize((viewMatrix * vec4(uSun, 0.)).xyz) + eye))), 22.);
   vec3 cool = mix(vec3(.3, .55, 1.), vec3(1., .5, .22), uLoad * .6);
-  vec3 col = cool * seen * (rim * .3 * seen + smoothstep(.02, .5, tilt) * .16 + .012) + vec3(.8, .9, 1.) * sun * seen * smoothstep(.02, .3, tilt) * .5 + mix(cool, vec3(1.), .45) * vTouch * vTouch * .5;
+  vec3 col = cool * seen * (rim * .3 * seen + smoothstep(.02, .5, tilt) * .16 + .012) + vec3(.8, .9, 1.) * sun * seen * smoothstep(.02, .3, tilt) * .16 + mix(cool, vec3(1.), .45) * vTouch * vTouch * .5;
   float a = 0.;
   /* What is behind it, seen through a bent pane. */
   if (front) { vec2 off = bent.xy * .075 * seen; vec2 to = uv + off; if (behind(to) < vZ) to = uv; a = smoothstep(.0, .1, tilt * seen); col += min(texture2D(uSolid, to).rgb, vec3(30.)) * a; }

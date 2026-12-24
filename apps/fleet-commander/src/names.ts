@@ -55,5 +55,8 @@ export const CAREER = [
 ] as const;
 export type CareerStep = (typeof CAREER)[number];
 
+/** Each system's film, before its first battle. The Core's is `the-long-run`, as the Speaker's ship goes. */
+export const SYSTEM_FILM: readonly (string | undefined)[] = ["alkatra", "byrne", "corvanth", "datrino"];
+
 /** Where you stand in your career at `system` of the chain. */
 export const careerAt = (system: number): CareerStep => CAREER.filter((s) => system >= s.from).at(-1) ?? CAREER[0];

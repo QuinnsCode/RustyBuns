@@ -53,8 +53,8 @@ export interface Volley {
 export interface Flight { id: string; side: Side; role: Role; count: number; path: readonly (readonly [t: number, x: number, y: number, z: number])[]; spread: Vec; lost?: { count: number; from: number; to: number } }
 export interface Blast { at: number; where: Mark; size: number; kind?: "hit" | "kill" | "nuke" | "pop" }
 
-export interface Sky { deep: string; dust: string; glow: string; /** Which way the sun is. */ sun: Vec; sunTint: string; sunSize?: number; fill?: number }
-export interface World3 { at: Vec; r: number; land: string; sea: string; air: string; seed: number; burning?: number }
+export interface Sky { deep: string; dust: string; glow: string; /** Which way the sun is. */ sun: Vec; sunTint: string; sunSize?: number; fill?: number; /** How bright the stars are (1). */ stars?: number }
+export interface World3 { at: Vec; r: number; land: string; sea: string; air: string; seed: number; burning?: number; /** How far it moves a second: a sun coming up behind it. */ drift?: Vec; /** Its ring, lying flat: from its middle, and its colour. */ ring?: { inner: number; outer: number; tint: string } }
 export interface Staging {
   sky: Sky;
   world?: World3;
@@ -76,11 +76,21 @@ export interface Staging {
   /** What a shield leans on that is no shot: a rock it goes too near. */
   touches?: readonly (Strike & { on: string })[];
   /** When the camera is on our bridge, over the commander's right shoulder: how many metres of it fill the picture's height, and how far across he stands. */
-  bridge?: readonly { from: number; to: number; tall: number; side: number }[];
+  bridge?: readonly Bridge[];
+  /** Fleets too far and too many to be actors. */
+  ranks?: readonly Rank[];
+  /** The rocks are ice. */
+  ice?: boolean;
   /** How much the camera is held by hand, 0 to 1. */
   hand?: number;
 }
 
+/** Somebody on the bridge: who they are in the wardrobe, their uniform when it isn't their own, how far across they stand (metres, left is below 0) and how much nearer the glass than the commander's place. */
+export interface Stood { who?: string; wears?: string; side: number; ahead: number }
+/** The commander's place (a pair: it changes over the shot), who else is there, and the second its lamps go red. */
+export interface Bridge { from: number; to: number; tall: number | readonly [number, number]; side: number | readonly [number, number]; ahead?: number; who?: string; wears?: string; others?: readonly Stood[]; alarm?: number }
+/** One hull many times over. `lamps`: when they light, one by one; `out`: a share of them die; `leaves`: they jump, one after the next; `drive`: when their drives light, `wave` seconds later for each unit further along. */
+export interface Rank { id: string; kind: ShipKind; at: readonly Vec[]; yaw: number; vel?: Vec; lamps?: { from: number; over: number; /** Bigger lamps than its own. */ k?: number }; out?: { from: number; over: number; share: number }; leaves?: { from: number; over: number }; drive?: { from: number; k: number; wave: number } }
 export interface Rock { at: Vec; r: number; seed: number; /** Shells that land on it: when, and which way from its middle. */ shelled?: readonly { at: number; way: Vec }[]; /** The second it comes apart. */ gone?: number }
 /** A push on a shield: when, where (a direction from its middle, each axis over its own reach), how hard (about 1), and for how long. */
 export interface Strike { at: number; where: Vec; size: number; hold?: number }

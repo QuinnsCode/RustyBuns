@@ -4,6 +4,7 @@ import * as THREE from "three";
 import type { Side } from "../names.ts";
 import type { Fire, Vec } from "./fx.ts";
 import type { HullModel } from "./hull.ts";
+import { jumpsAt, rankAt } from "./ranks.ts";
 import { standsOff } from "./shield.ts";
 import { chance, craftOf, diesAt, poseOf, velOf as goes, type Actor, type Blast, type Mark, type Staging, type Strike, type Volley } from "./staging.ts";
 
@@ -231,6 +232,11 @@ export function bake(f: Fire, s: Staging, hulls: ReadonlyMap<string, HullModel>,
     for (let n = 0; n < 44; n++) { const w = d.way(); f.puff({ at: add(r.at, w, r.r * d.span(0.2, 0.85)), vel: add([0, 0, 0], w, d.span(3, 17)), born: t + d.span(0, 1.1), life: d.span(8, 20), from: r.r * d.span(0.06, 0.16), to: r.r * d.span(0.5, 1.15), kind: "vent", heat: 0.26, tint: 0xc0ac94, seed: d.next() }); }
     for (let n = 0; n < 260; n++) { const w = d.way(), z = r.r * d.span(0.003, 0.012); f.shard({ at: add(r.at, w, r.r * d.span(0.1, 0.8)), vel: add([0, 0, 0], w, d.span(10, 60)), born: t + d.span(0, 0.7), life: 80, size: [z * 1.4, z, z], spin: d.span(-1, 1), heat: 0, seed: d.next(), tint: 0xa89a8c }); }
   });
+  s.ranks?.forEach((r, k) => r.leaves && r.at.forEach((_, i) => {
+    const d = dice(6000 + k * 500 + i), t = jumpsAt(r, i), p = rankAt(r, i, t), n: Vec = [Math.cos(r.yaw), 0, -Math.sin(r.yaw)];
+    f.puff({ at: p, born: t - 0.05, life: 0.6, from: 50, to: 150, kind: "flash", heat: 0.8, tint: 0xbcd8ff, seed: d.next() });
+    for (let j = 0; j < 5; j++) f.streak({ at: add(p, d.way(), 26), vel: add([0, 0, 0], n, 1800), born: t, life: d.span(0.2, 0.5), len: 340, width: 0.8, tint: 0xa8ccff, glow: 6 });
+  }));
   s.blasts?.forEach((b, i) => strikeAt(f, dice(700 + i), b, at(b.where, b.at), velOf(b.where, b.at)));
   s.pods?.forEach((p, i) => {
     const d = dice(4000 + i);

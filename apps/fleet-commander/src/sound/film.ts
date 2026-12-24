@@ -7,6 +7,7 @@
 import type { Compiled } from "@rustybuns/util/lab/shotlist";
 import type { Vec } from "../cinema/fx.ts";
 import { along, craftOf, diesAt, poseOf, powerOf, present, type Mark, type Staging } from "../cinema/staging.ts";
+import { jumpsAt, rankAt } from "../cinema/ranks.ts";
 import type { Heard } from "./mix.ts";
 import type { Kind } from "./kit.ts";
 
@@ -91,6 +92,7 @@ export function filmSound(c: Compiled, staging: Staging | undefined, /** A set p
     }
     for (const r of staging.rocks ?? []) { for (const h of r.shelled ?? []) seen("heat", h.at, r.at, 1.1); if (r.gone !== undefined) seen("crack", r.gone, r.at, 1.5); }
     for (const k of staging.touches ?? []) seen("give", k.at, spot({ on: k.on }, k.at), 1.2);
+    for (const r of staging.ranks ?? []) if (r.leaves) for (let i = 0; i < r.at.length; i += 2) out("jump", jumpsAt(r, i), rankAt(r, i, jumpsAt(r, i)), 1.4);
     // A lifepod's lamp calls each time it blinks, until it stops. One alone comes over the radio; among many, you hear
     // the ones you are near.
     const pods = staging.pods ?? [];

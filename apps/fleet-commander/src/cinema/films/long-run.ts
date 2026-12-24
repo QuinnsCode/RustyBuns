@@ -102,7 +102,7 @@ export const longRun: Staging = {
     ...[-0.55, -0.2, 0.15, 0.5].map((x, i): Volley => ({ from: { on: "open-hand", where: [x, 0.2, 0.95] }, to: { on: "flagship", where: [0.75 - i * 0.12, 0.3, 0] }, gun: "bolt", side: "rim", size: 2.4, start: FIRES + i * 0.31, end: BROKE - 1.4, every: 1.5, spread: [30, 14, 40] })),
     ...FINAL, beam(BROKE - 2, BROKE + 0.6, 0.1, 0),
   ],
-  bridge: [{ from: 13, to: 25, tall: 1.2, side: -0.8 }, { from: 45.5, to: 55, tall: 1.05, side: -0.72 }, { from: 103.5, to: 111, tall: 1.2, side: -0.78 }, { from: 124, to: 139, tall: 2.3, side: -1.1 }],
+  bridge: [{ from: 13, to: 25, tall: 1.2, side: -0.8, others: [{ who: "cast.flagcaptain", side: 1.5, ahead: 0.9 }] }, { from: 45.5, to: 55, tall: 1.05, side: -0.72 }, { from: 103.5, to: 111, tall: 1.2, side: -0.78 }, { from: 124, to: 139, tall: 2.3, side: -1.1 }],
   touches: SCRAPE.slice(0, 7).map((s) => ({ on: "open-hand", at: s.at - 1, where: unit([s.x * 0.6, 1, 0.25]), size: 0.55, hold: 0.8 })),
   blasts: [...SCRAPE.slice(2).map((s, i) => ({ at: s.at, where: { on: "open-hand", where: [s.x, 1, 0.1 + (i % 3) * 0.12] as const }, size: 1.8 + (i % 3) * 0.6 })),
     ...Array.from({ length: 5 }, (_, i) => ({ at: BROKE - 0.5 + i * 0.34, where: { on: "open-hand", where: [0.6 - i * 0.2, -0.1, 0.4] as const }, size: 5 }))],

@@ -89,12 +89,13 @@ export class Breaking {
   private bits: { at: THREE.Vector3; go: THREE.Vector3; size: number; turn: number; after: number }[] = [];
   private d = new THREE.Object3D();
 
-  constructor(readonly rock: Rock) {
+  constructor(readonly rock: Rock, ice = false) {
     const { group: g } = this, shape = rock.seed % SHAPES, l = longOf(shape), shells = rock.shelled ?? [];
     g.position.set(...rock.at); g.rotation.copy(lies(rock)); g.scale.setScalar(rock.r);
     const own = (v: Vec) => new THREE.Vector3(...v).applyQuaternion(g.quaternion.clone().invert());
     const hits = shells.map((s) => ({ at: s.at, where: own(s.way).multiplyScalar(surface(rock, s.way) / rock.r) }));
     this.heat = heated(hits, rock.r);
+    if (ice) { this.heat.m.color.setRGB(1.05, 1.5, 2.05); this.heat.m.roughness = 0.5; }
     const last = hits[hits.length - 1]?.where ?? new THREE.Vector3(-1, 0, 0), shot = last.clone().negate().normalize();
     const cast = (m: THREE.Mesh) => { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; g.add(m); return m; };
     this.whole = cast(new THREE.Mesh(rockShapes()[shape], this.heat.m));
@@ -137,6 +138,7 @@ export class Breaking {
     // What was between the pieces: a great many small stones, the smaller the faster.
     const n = 420, small = rockShapes();
     this.rubble = new THREE.InstancedMesh(small[(shape + 1) % small.length]!, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, metalness: 0.04 }), n);
+    if (ice && this.rubble.material instanceof THREE.MeshStandardMaterial) this.rubble.material.color.copy(this.heat.m.color);
     this.rubble.castShadow = this.rubble.receiveShadow = true; this.rubble.frustumCulled = false; g.add(this.rubble);
     for (let i = 0; i < n; i++) {
       const u = roll(i, 21) * 2 - 1, a = roll(i, 22) * 6.283, s = Math.sqrt(1 - u * u), way = new THREE.Vector3(s * Math.cos(a), u, s * Math.sin(a)), size = 0.006 + 0.075 * roll(i, 23) ** 5, at = way.clone().multiplyScalar(0.6 * roll(i, 24)).addScaledVector(last, 0.45 * roll(i, 25));

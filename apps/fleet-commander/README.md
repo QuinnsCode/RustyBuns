@@ -357,11 +357,21 @@ someone at an anchor looks. `bun run wardrobe lineup` shows everyone at one heig
 | `last-breath-1`, `-2` | "The Last Breath", the Core's finale: the Morrow, eleven years ago, then the cat in the corner, before the Core's line |
 | `last-breath-3` | the Speaker's own ship in reach: a white flag |
 | `last-breath-4` | her hull under 60%: everything both sides have, and the *Resolute* |
-| `last-breath-5` | the Speaker's ship sunk (not boarded, not jumped): the last breath |
+| `the-long-run` | the Speaker's ship sunk (not boarded, not jumped): the chase that ends her |
+| `alkatra`, `byrne`, `corvanth`, `datrino` | each system's film, before its first battle, after the career scene (`SYSTEM_FILM` in `src/names.ts`) |
+| `our-end` | your flagship lost in the chase, which ends it |
+| `the-armada` | the chase ends "In command", after `last-order` |
+| `last-breath-5` | nothing now (`the-long-run` took its place): `?scene=last-breath-5` still plays it |
 | `last-order` | the end of the Core's last battle (the Director's), in place of the debrief: the order that ends the chase |
 
 **The Last Breath** plays from end to end at `/?film=last-breath`, or from Cmd+K "Film: The Last Breath" (about four
 minutes; a key skips a chapter). Its battles are staged films, not boxes: see "The war stage" below.
+
+**Over his shoulder:** in these films you follow the Commander and never see his face. `Staging.bridge` puts him at the
+window (`src/cinema/watcher.ts`): how tall, how far across, who stands with him, when the lamps go red. As a recruit he
+stands behind the Admiral; from Corvanth on the window is his. To change what anyone says, edit the `line` events in
+`scenes/<name>.json` (`at` is the second it starts). `Staging.ranks` is a fleet of hundreds (`src/cinema/ranks.ts`), and
+`?film=the-war` plays the levels and the win in a row.
 
 **Your career:** one step per stretch of the chase (`CAREER` in `src/names.ts`): Recruit, Instructor in training
 (combat engineer school), Blackwing strategist. Each step is a person in the wardrobe (`cast.recruit`, `cast.engineer`,

@@ -1,0 +1,283 @@
+{
+  "id": "alkatra",
+  "about": "The first system: their picket crosses a burning world's dawn, black against it, and we are in the dark. A recruit sees it before the Admiral does.",
+  "seconds": 75,
+  "order": 40,
+  "cast": {
+    "flagship": "war.alkatra.flagship",
+    "magpie": "war.alkatra.magpie"
+  },
+  "assets": {
+    "set.war": "war.origin"
+  },
+  "takes": [
+    {
+      "shot": "dolly",
+      "seconds": 12,
+      "from": {
+        "on": "flagship",
+        "offset": [
+          -640,
+          60,
+          -330
+        ]
+      },
+      "to": {
+        "on": "flagship",
+        "offset": [
+          -600,
+          54,
+          -300
+        ]
+      },
+      "look": {
+        "on": "flagship",
+        "offset": [
+          330,
+          40,
+          110
+        ]
+      },
+      "lens": [
+        40,
+        36
+      ]
+    },
+    {
+      "shot": "dolly",
+      "seconds": 16,
+      "from": {
+        "on": "flagship",
+        "offset": [
+          70,
+          118,
+          8
+        ]
+      },
+      "to": {
+        "on": "flagship",
+        "offset": [
+          70,
+          118,
+          8
+        ]
+      },
+      "look": {
+        "on": "magpie",
+        "offset": [
+          0,
+          -60,
+          60
+        ]
+      },
+      "lens": [
+        13,
+        11
+      ]
+    },
+    {
+      "shot": "dolly",
+      "seconds": 9,
+      "from": {
+        "on": "flagship",
+        "offset": [
+          -330,
+          185,
+          -330
+        ]
+      },
+      "to": {
+        "on": "flagship",
+        "offset": [
+          -310,
+          180,
+          -320
+        ]
+      },
+      "look": {
+        "on": "flagship",
+        "offset": [
+          330,
+          45,
+          60
+        ]
+      },
+      "lens": [
+        46,
+        43
+      ]
+    },
+    {
+      "shot": "dolly",
+      "seconds": 12,
+      "from": {
+        "on": "magpie",
+        "offset": [
+          -330,
+          34,
+          60
+        ]
+      },
+      "to": {
+        "on": "magpie",
+        "offset": [
+          -310,
+          38,
+          90
+        ]
+      },
+      "look": {
+        "on": "magpie",
+        "offset": [
+          0,
+          8,
+          0
+        ]
+      },
+      "lens": [
+        38,
+        35
+      ]
+    },
+    {
+      "shot": "dolly",
+      "seconds": 13,
+      "from": {
+        "on": "flagship",
+        "offset": [
+          70,
+          118,
+          8
+        ]
+      },
+      "to": {
+        "on": "flagship",
+        "offset": [
+          70,
+          118,
+          8
+        ]
+      },
+      "look": {
+        "on": "magpie",
+        "offset": [
+          0,
+          -40,
+          40
+        ]
+      },
+      "lens": [
+        13,
+        11
+      ]
+    },
+    {
+      "shot": "dolly",
+      "seconds": 13,
+      "from": {
+        "on": "magpie",
+        "offset": [
+          -470,
+          -60,
+          130
+        ]
+      },
+      "to": {
+        "on": "magpie",
+        "offset": [
+          -440,
+          -50,
+          150
+        ]
+      },
+      "look": {
+        "on": "magpie",
+        "offset": [
+          0,
+          30,
+          -20
+        ]
+      },
+      "lens": [
+        36,
+        42
+      ]
+    }
+  ],
+  "events": [
+    {
+      "at": 0,
+      "card": {
+        "text": "Alkatra",
+        "sub": "The first hunt",
+        "kind": "chapter"
+      },
+      "seconds": 3.4
+    },
+    {
+      "at": 13.4,
+      "line": {
+        "who": "Sensors",
+        "text": "Three contacts, crossing the light. They haven't seen us."
+      },
+      "seconds": 3.4
+    },
+    {
+      "at": 17.6,
+      "line": {
+        "who": "Fleet Admiral Brann",
+        "text": "The book says we hail them first."
+      },
+      "seconds": 2.6
+    },
+    {
+      "at": 21,
+      "line": {
+        "who": "Recruit Arvale",
+        "text": "They're lit from behind, sir. We aren't."
+      },
+      "seconds": 3
+    },
+    {
+      "at": 25,
+      "line": {
+        "who": "Fleet Admiral Brann",
+        "text": "Guns."
+      },
+      "seconds": 1.4
+    },
+    {
+      "at": 50.6,
+      "line": {
+        "who": "Sensors",
+        "text": "The other two are running, Admiral."
+      },
+      "seconds": 2.6
+    },
+    {
+      "at": 54,
+      "line": {
+        "who": "Recruit Arvale",
+        "text": "Let one get home, sir. It'll tell the rest who's coming."
+      },
+      "seconds": 3.8
+    },
+    {
+      "at": 58.6,
+      "line": {
+        "who": "Fleet Admiral Brann",
+        "text": "What's your name, Recruit?"
+      },
+      "seconds": 2.4
+    },
+    {
+      "at": 71.4,
+      "card": {
+        "text": "Alkatra",
+        "sub": "Four systems to the Core.",
+        "kind": "chapter"
+      },
+      "seconds": 3.6
+    }
+  ]
+}

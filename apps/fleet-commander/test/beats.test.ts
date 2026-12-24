@@ -103,15 +103,17 @@ test("the story by system: at Corvanth the flag captain's first question comes t
   await skip("bridge-establish");
   await tab.eval("(fleetCommander.engage(), 0)");
   await skip("drill-lesson");
+  await skip("alkatra");
   await retreat();
   await skip("debrief-lost");
   await tab.eval("(fleetCommander.jump(), fleetCommander.engage(), 0)");
-  await skip("orders-open");
+  await skip("byrne");
   await retreat();
   await tab.eval("(fleetCommander.jump(), 0)");
   await skip("director-audience");
   await tab.eval("(fleetCommander.engage(), 0)");
   await skip("leapfrog");
+  await skip("corvanth");
 
   const t = await tab.eval<number>("fleetCommander.run(30).t");
   expect(t).toBeGreaterThanOrEqual(10);

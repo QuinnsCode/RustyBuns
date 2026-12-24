@@ -43,6 +43,7 @@ test("the chase opens your career on the drill lesson, and two systems on you le
   await skip("bridge-establish");
   await tab.eval("(fleetCommander.engage(), 0)");
   await skip("drill-lesson");
+  await skip("alkatra");
   const recruit = await retreat();
   expect(recruit).toContain("Recruit");
   expect(recruit).toContain("recruit fatigues");
@@ -52,13 +53,13 @@ test("the chase opens your career on the drill lesson, and two systems on you le
 
   await tab.eval("(fleetCommander.jump(), fleetCommander.engage(), 0)");
   expect((await tab.eval<{ played: string[] }>("fleetCommander.scenes()")).played).not.toContain("leapfrog");
-  // A battle no other scene opens on opens at battle stations.
-  await skip("orders-open");
+  await skip("byrne");
   await retreat();
   await tab.eval("(fleetCommander.jump(), 0)");
   await skip("director-audience");
   await tab.eval("(fleetCommander.engage(), 0)");
   await skip("leapfrog");
+  await skip("corvanth");
   const engineer = await retreat();
   expect(engineer).toContain("Instructor in training");
   expect(engineer).toContain("combat engineer");
