@@ -241,6 +241,7 @@ import {
 import { pulseRoutes } from "./pulse.ts";
 import { askUsage, forget, sweepConflicts } from "./usage.ts";
 import { hasPage, pageRoutes, pagesHost } from "./page.ts";
+import { playRead, playRoutes } from "./play.ts";
 import { seenRoutes } from "./seen.ts";
 import { settingsRoutes } from "./settings.ts";
 import { officeHook, officeRoutes } from "./office.ts";
@@ -338,8 +339,11 @@ async function route(req: Request, env: Env): Promise<Response> {
   const p = url.pathname.split("/").filter(Boolean).map(decodeURIComponent);
   // PAGES_ORIGIN: its host answers only page reads, with no sign-in; the app's host sends them there (page.ts)
   const pages = pagesHost(req, env, p);
-  if (pages === "pages") return (await pageRoutes(req, env, p, null, true)) ?? fail("NoSuchFile", "no such file");
+  if (pages === "pages") return (await playRead(req, env, p, true)) ?? (await pageRoutes(req, env, p, null, true)) ?? fail("NoSuchFile", "no such file");
   if (pages) return pages;
+  // GET /api/repos/:o/:r/play/[path], /play-version  a public repo as the running game, the same to anyone (play.ts)
+  const playing = await playRead(req, env, p);
+  if (playing) return playing;
   // GET /.well-known/oauth-*  where apps and MCP clients find OAuth sign-in (oauth.ts)
   const known = wellKnown(req, p, url.origin);
   if (known) return known;
@@ -870,6 +874,9 @@ async function route(req: Request, env: Env): Promise<Response> {
     // /api/repos/:o/:r/invites[/:token]  invite by handle, email or a bare link; the pending ones; revoke (invites.ts)
     const invites = await repoInviteRoutes(req, env, p, owner, repo, user);
     if (invites) return invites;
+    // The game played from its repo: its guide, saving a file whole, and the prompt for an AI (play.ts)
+    const play = await playRoutes(req, env, p, user, a, (r) => app.fetch(r, env));
+    if (play) return play;
     // POST /api/repos/:o/:r/files {path, content, branch?}
     if (p[4] === "files" && req.method === "POST") {
       if (!a.write) return fail("NoWriteAccess", "no write access");

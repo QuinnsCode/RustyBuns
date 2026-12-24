@@ -5,8 +5,8 @@
 //                       \--refuse--> refused (with the reviewer's note; fix and send again)
 //
 // `appOf(conf, id)` is the one answer to "which app is this": APPS, or a listing that is a draft, in review or listed. A draft or a
-// game in review answers only for its own studio's members (`mayUse`): the maker signs in from their real site before anyone else
-// can. A refused or pulled game answers nobody, so its sign-ins and tokens stop at the door. `appsOf` is what shows: APPS and the
+// game in review answers only for its own studio's members and the friends they invited (`mayUse`, `letIn`): the maker signs in
+// from their real site before anyone else can. A refused or pulled game answers nobody, so its sign-ins and tokens stop at the door. `appsOf` is what shows: APPS and the
 // listed games. Listings are read once a minute per isolate (per database, so tests' databases never mix), and dropped at once
 // by a change in the same isolate (`forget`).
 //
@@ -26,7 +26,8 @@ export const PULLED_KEEP_MS = 30 * 86_400_000;
 export const FRESH_MS = 60_000;
 
 /** A studio's game as the rest of eqosys sees it: a QApp that says whose it is and where its review stands. */
-export interface Listing extends QApp { studio: { id: string; name: string }; state: State; note: string; at: number }
+export interface Listing extends QApp { studio: { id: string; name: string }; state: State; note: string; at: number;
+  /** The public codeSplitter repo it plays from before it is deployed, "owner/name" (/play/<id>, play.tsx). */ play?: string }
 
 /** Names a token's `aud` already means something by (eqosys's page, the service calls), and games of ours that aren't in APPS
  * yet: a studio's game under one would be handed tokens meant for them. */
@@ -49,14 +50,14 @@ export const Draft = obj({
 });
 export type Draft = Of<typeof Draft>;
 
-type Row = { id: string; studio_id: string; studio: string; name: string; kind: "game" | "suite"; genre: string; origins: string; returns: string | null; erase: string | null; blurb: string; state: string; note: string; at: number; erased: number; checks: string | null };
+type Row = { id: string; studio_id: string; studio: string; name: string; kind: "game" | "suite"; genre: string; origins: string; returns: string | null; erase: string | null; blurb: string; state: string; note: string; at: number; erased: number; checks: string | null; play: string | null };
 const urls = (s: string | null) => { if (!s) return undefined; try { return check(arr(str(500), 8, { drop: true }), JSON.parse(s)) ?? undefined; } catch { return undefined; } };
 
 const listingOf = (r: Row): Listing => ({
   id: r.id, name: r.name, kind: r.kind, genre: genreOf(r.genre) ?? "Games",
   origins: urls(r.origins) ?? [], ...(r.returns ? { returns: urls(r.returns) ?? [] } : {}), ...(r.erase ? { erase: r.erase } : {}),
   starts: ["play"], maturity: "experimental", ...(r.blurb ? { blurb: r.blurb } : {}),
-  studio: { id: r.studio_id, name: r.studio }, state: check(oneOf(STATES), r.state) ?? "draft", note: r.note, at: r.at,
+  studio: { id: r.studio_id, name: r.studio }, state: check(oneOf(STATES), r.state) ?? "draft", note: r.note, at: r.at, ...(r.play ? { play: r.play } : {}),
 });
 
 const SELECT = `SELECT l.*, COALESCE(s.name, '') AS studio FROM listings l LEFT JOIN studios s ON s.id = l.studio_id`;
@@ -97,9 +98,33 @@ export async function appOf(conf: Env, id: unknown): Promise<QApp | Listing | un
 
 export const isListing = (app: QApp): app is Listing => "studio" in app && "state" in app;
 
-/** Whether `userId` may sign in to `app` or use its token: anyone for ours and a listed game; a draft or one in review, only its studio's members. */
+/** Whether `userId` may sign in to `app` or use its token: anyone for ours and a listed game; a draft or one in review, only its studio's members and the friends they invited. */
 export async function mayUse(conf: Env, app: QApp, userId: string) {
-  return !isListing(app) || app.state === "listed" || !!(await roleIn(conf, app.studio.id, userId));
+  return !isListing(app) || app.state === "listed" || await mayPlay(conf, app, userId);
+}
+
+/** Whether `userId` may open a studio's game at /play/<id>, where it runs from its maker's newest lines: its studio and the friends
+ * they invited, whatever its state. A listed game's players get the reviewed one, at its own site. */
+export async function mayPlay(conf: Env, app: Listing, userId: string) {
+  return !!(await roleIn(conf, app.studio.id, userId)) || !!(await conf.DB.prepare("SELECT 1 FROM listing_guests WHERE app = ? AND user_id = ?").bind(app.id, userId).first());
+}
+
+/** The most friends one game's studio lets in before it is reviewed. */
+export const GUESTS_MAX = 20;
+/** Let a friend into a draft, for good: they opened a link to a party that `host`, one of its studio, holds. False when `host` isn't, or the game has its `GUESTS_MAX`. */
+export async function letIn(conf: Env, app: Listing, host: string, userId: string, now = Date.now()): Promise<boolean> {
+  if (!(await roleIn(conf, app.studio.id, host))) return false;
+  await conf.DB.prepare("INSERT INTO listing_guests (app, user_id, at) SELECT ?1, ?2, ?3 WHERE (SELECT COUNT(*) FROM listing_guests WHERE app = ?1) < ?4 ON CONFLICT DO NOTHING").bind(app.id, userId, now, GUESTS_MAX).run();
+  return mayPlay(conf, app, userId);
+}
+
+/** Where a studio's game plays from before it is deployed: codeSplitter says, as its maker (eq_listing_play). */
+export async function setPlay(conf: Env, who: string, id: string, repo: string): Promise<Done> {
+  const l = await listing(conf, id);
+  if (!l || !(await owns(conf, l.studio.id, who))) return no(404, `no game "${id}" in a studio you run`);
+  if (l.state === "pulled") return no(409, `"${id}" is pulled`);
+  if (l.play !== repo) { await conf.DB.prepare("UPDATE listings SET play = ? WHERE id = ?").bind(repo, id).run(); forget(conf); }
+  return { ok: true, listing: { ...l, play: repo } };
 }
 
 /** Every origin a page may call eqosys from: ours, and each live listing's (a draft's too, so its maker can test from the real site). */

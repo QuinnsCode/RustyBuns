@@ -375,6 +375,9 @@ export const CODESPLITTER_APP = "codesplitter";
  */
 export const ListingShip = obj({ id: str(40, { min: 3, re: /^[a-z0-9]+(-[a-z0-9]+)*$/ }), origin: str(200, { re: /^https:\/\/[^\s/?#]+$/ }), stage: str(32, { min: 1 }), version: str(64, { min: 1 }) });
 export type ListingShip = Of<typeof ListingShip>;
+/** What codeSplitter tells eqosys of a game that plays from its repo, before any deploy (`POST /api/tools/eq_listing_play`): the listing's id and the public repo. */
+export const ListingPlay = obj({ id: str(40, { min: 3, re: /^[a-z0-9]+(-[a-z0-9]+)*$/ }), repo: str(140, { re: /^[\w-]+(\.[\w-]+)*\/[\w-]+(\.[\w-]+)*$/ }) });
+export type ListingPlay = Of<typeof ListingPlay>;
 
 /**
  * A game Worker's door: the player behind `url`'s query. A `token` eqosys signed for this app makes them

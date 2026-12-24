@@ -165,9 +165,11 @@ function NextStep({ studio, a, runs }: { studio: string; a: Shelf["apps"][number
       <button className={btn(true)} type="submit">{words}</button></form>) : <span className="mut">An owner or admin of the studio sends it.</span>;
   // Sending needs a site (listings.ts send): a reported deploy gives it one, or the maker typed it in under Change it.
   const site = a.draft ? a.draft.origins.length > 0 : !!a.shipped;
+  // Playable from its repo before any deploy, by the studio and the friends it invites (play.tsx).
+  const playIt = a.trying && <p><a className={btn(true)} href={a.trying}>Play it now</a> <span className="mut">Make a party in it to bring friends.</span></p>;
   if (a.state === "draft") return site
-    ? <div className="step">{a.shipped ? "Deployed. " : ""}Next: send it to review, so everyone can find it in the Library. {send("Send it to review")}</div>
-    : <p className="step">Next: deploy it, then send it to review.</p>;
+    ? <div className="step">{playIt}{a.shipped ? "Deployed. " : ""}Next: send it to review, so everyone can find it in the Library. {send("Send it to review")}</div>
+    : <div className="step">{playIt}Next: deploy it, then send it to review.</div>;
   if (a.state === "refused") return <div className="step">Next: fix what the review said, save it, then send it again. {send("Send it again")}</div>;
   if (a.state === "in review") return <p className="step" role="status">Waiting for review. Only your studio can sign in to it until it's listed.</p>;
   if (a.state === "listed") return <p className="step">Listed: players find it in the Library and on <a href={`/app/${a.id}`}>its page</a>.</p>;

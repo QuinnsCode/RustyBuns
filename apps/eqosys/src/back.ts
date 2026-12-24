@@ -2,7 +2,9 @@
 // that page again, not on the character maker. The place rides in a half-hour cookie like an event's (event-pages.ts), so it
 // survives "Continue with…" and a company's sign-in too. It is only ever a path on eqosys itself: checked when it is written
 // and again when it is read, so a hand-made cookie can't send anyone off the site.
-import { appOf, isListing, mayUse } from "./listings.ts";
+import { appOf, isListing, letIn, listing, mayPlay, mayUse, type Listing } from "./listings.ts";
+import { partyHost } from "./qollab/routes.ts";
+import { roleIn } from "./studios.ts";
 import { meOf, type Me } from "./auth.ts";
 import type { QApp } from "./apps.ts";
 import type { Env } from "./env.ts";
@@ -39,6 +41,19 @@ export async function appView(req: Request, conf: Env, id: string): Promise<{ ap
   return app && await mayUse(conf, app, me.id) ? { app, me } : null;
 }
 
+/** What /play/<id> shows: the game that plays from its repo and whether this is one of its studio, "login" for anyone signed out, or
+ * null. A friend who opens a studio member's party link is let in here, and stays in (listings.ts letIn). */
+export async function playView(req: Request, conf: Env, id: string): Promise<{ app: Listing; team: boolean } | "login" | null> {
+  const me = await meOf(req, conf);
+  if (!me) return "login";
+  const app = await listing(conf, id);
+  if (!app?.play || app.state === "refused" || app.state === "pulled") return null;
+  if (!(await mayPlay(conf, app, me.id))) {
+    const host = await partyHost(req, conf, app.id, me.id);
+    if (!host || !(await letIn(conf, app, host, me.id))) return null;
+  }
+  return { app, team: !!(await roleIn(conf, app.studio.id, me.id)) };
+}
 
 /** The game a signed-out visitor came to sign up for: the one whose page kept the way back, or the one their friend's link names
  * (`invited`). Only a public one (isPublic), so the sign-in page never names a draft or a game in review to a stranger. */

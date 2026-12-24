@@ -8,6 +8,7 @@ import { mountPalette } from "@rustybuns/util/palette";
 import { mountDoor } from "./door.client.ts";
 import { mountEventForms } from "./event-forms.client.ts";
 import { mountClosers, mountFolds } from "./folds.client.ts";
+import { mountPlay } from "./play.client.ts";
 import { mountSpaces } from "./spaces.client.ts";
 import { mountReel, mountTiles } from "./trailers.client.ts";
 
@@ -83,6 +84,8 @@ if (typeof document !== "undefined") {
   const reel = mountReel(document);
   if (reel) Object.assign(window, { __reel: reel });
   // The /spaces page's panel (spaces.client.ts), and its handle for `bun run probe eqosys /spaces --js "__spaces.state()"`.
+  const game = document.getElementById("play"), invite = document.getElementById("play-invite");
+  if (game instanceof HTMLIFrameElement) Object.assign(window, { __play: mountPlay(game, invite instanceof HTMLButtonElement ? invite : null) });
   const box = document.getElementById("spaces");
   if (box) void mountSpaces(box).then((p) => Object.assign(window, { __spaces: p }));
 }

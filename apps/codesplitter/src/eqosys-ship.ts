@@ -7,7 +7,7 @@
 // Previews never do: they are torn down, and each gets a new address.
 import { symmetricEncrypt } from "better-auth/crypto";
 import { check, obj, str } from "@rustybuns/util/guard";
-import { eqosysRefresh, ListingShip, type ListingShip as Ship } from "@rustybuns/util/token";
+import { eqosysRefresh, ListingPlay, ListingShip, type ListingPlay as Play, type ListingShip as Ship } from "@rustybuns/util/token";
 import { fileDoc, materialize, toFile } from "./archive.ts";
 import type { Env } from "./env.ts";
 import { openToken } from "./github.ts";
@@ -43,13 +43,23 @@ export async function eqosysToken(env: Env, user: string): Promise<string | null
 
 const Shipped = obj({ result: obj({ listing: obj({ id: str(40) }) }) });
 
-/** Tell eqosys a game shipped, as its maker: true when it took it. */
-export async function reportShip(env: Env, user: string, s: Ship): Promise<boolean> {
-  const at = eqosysOf(env), token = at && check(ListingShip, s) ? await eqosysToken(env, user) : null;
+/** One of eqosys's tools for codeSplitter, run with `user`'s own eqosys token: true when it answered with the listing. */
+async function tell(env: Env, user: string, tool: string, args: Ship | Play): Promise<boolean> {
+  const at = eqosysOf(env), token = at ? await eqosysToken(env, user) : null;
   if (!at || !token) return false;
   const get = at.get ?? ((url: string, init?: RequestInit) => fetch(url, init));
-  const r = await get(`${at.eqosys.replace(/\/+$/, "")}/api/tools/eq_listing_ship`, { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify(s) }).catch(() => null);
+  const r = await get(`${at.eqosys.replace(/\/+$/, "")}/api/tools/${tool}`, { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify(args) }).catch(() => null);
   return !!r?.ok && !!check(Shipped, await r.json().catch(() => null));
+}
+
+/** Tell eqosys a game shipped, as its maker: true when it took it. */
+export async function reportShip(env: Env, user: string, s: Ship): Promise<boolean> {
+  return !!check(ListingShip, s) && tell(env, user, "eq_listing_ship", s);
+}
+
+/** Tell eqosys which public repo a maker's game plays from before it is deployed (play.ts), as its maker: true when it took it, so /play/<id> there opens it. */
+export async function reportPlay(env: Env, user: string, p: Play): Promise<boolean> {
+  return !!check(ListingPlay, p) && tell(env, user, "eq_listing_play", p);
 }
 
 /** What the deploy panel says when eqosys didn't take a first deploy (#7116): the deploy itself still went. */
