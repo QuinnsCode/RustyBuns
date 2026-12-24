@@ -3,7 +3,7 @@ import { expect, test } from "bun:test";
 import { CANAL_WATER } from "../src/world/canal.ts";
 import { landscape } from "../src/world/landform.ts";
 import { build } from "../src/world/prop-models/index.ts";
-import { against, canalside, KINDS, propsOf, VALLEY_N } from "../src/world/props.ts";
+import { against, canalside, propsOf, VALLEY_N } from "../src/world/props.ts";
 import { pointAt, TRAILS, WORLD } from "../src/world/trail.ts";
 
 landscape(WORLD); // the canyons and mesas: without them everything fits anywhere
