@@ -1161,7 +1161,8 @@ Walk out of Agent World's common town and twelve lands we built are always there
 <details><summary>More</summary>
 
 - Each wonder is an ordinary kit world the page carries, on the second ring round the town, and nobody can claim its cell (`apps/agentworld/src/wonders.ts`). `/v/wonder-<slug>` opens one on its own.
-- The kit's `move()` sends the galaxy numbers to play back (spin, swing, a hammer's slam, bob, pulse, a loop of points), never code, checked to stay on the plot. `bounce()`, `chime()` and `ride()` give a land low gravity, notes that ring as you pass, and a stop where something carries you.
+- The kit's `move()` sends the galaxy numbers to play back (spin, swing, a hammer's slam, bob, pulse, a loop of points), never code. `bounce()`, `chime()` and `ride()` give a land low gravity, notes that ring as you pass, and a stop where something carries you.
+- The border between two lands is a hard cut: build past your edge, and the map slices it there. Water that reaches the edge stands as a wall you walk through, rippling round you (`apps/agentworld/src/border.ts`).
 - `bun scripts/wonder-lands.ts` in `apps/agentworld` runs all twelve in headless Chrome and prints what the galaxy keeps of each.
 
 </details>

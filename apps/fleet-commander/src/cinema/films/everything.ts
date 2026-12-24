@@ -45,6 +45,14 @@ export const everything: Staging = {
     { id: "darts", side: "navy", role: "interceptor", count: 26, spread: [40, 18, 40], path: [[0, -520, 40, 0], [6, -120, 40, 10], [11, 60, 20, -30], [16, 200, 30, 40], [22, 60, 60, 120], [32, -100, 30, -40]], lost: { count: 11, from: 6, to: 24 } },
     { id: "mauls", side: "navy", role: "bomber", count: 14, spread: [26, 10, 34], path: [[6, -420, 10, 200], [12, -80, 14, 190], [16, 160, -10, 175], [19, 330, 10, 120], [25, 520, 70, 60]], lost: { count: 5, from: 11, to: 17 } },
   ],
+  // Before the lines meet: the flagship's tubes by the numbers, and hers off the racks through a patrol that never landed.
+  launches: [
+    { kind: "tubes", id: "salvo", from: "flagship", role: "interceptor", at: 0.7, salvos: 4, every: 0.9, until: 11 },
+    { kind: "racks", id: "scramble", from: "open-hand", role: "interceptor", count: 22, side: 1, at: 5.9, over: 2.6, toward: [1, 0.9, 0.1], until: 11 },
+    // The Tidewall is close to port: that side stays strapped in.
+    { kind: "racks", id: "still-aboard", from: "open-hand", role: "interceptor", count: 22, side: -1, at: 90, over: 1 },
+  ],
+  patrols: [{ id: "loose", from: "open-hand", role: "interceptor", count: 9, over: true }, { id: "loose-shrikes", from: "open-hand", role: "escort", count: 5, over: true }],
   blasts: [
     { at: 20.6, where: { on: "resolute", where: [0.6, 0.2, -0.2] }, size: 8 },
     { at: 34.9, where: { on: "harrow", where: [0.5, 0, 0] }, size: 24, kind: "kill" },

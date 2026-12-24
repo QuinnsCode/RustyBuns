@@ -29,6 +29,7 @@ function startsOn(what: "scenes" | "moments", key: string): boolean {
 /** Films told over several scenes, by name: `?film=last-breath`, and a Cmd+K command each. */
 const FILMS: { readonly [name: string]: { title: string; scenes: readonly string[] } } = {
   "last-breath": { title: "The Last Breath", scenes: [1, 2, 3, 4, 5].map((n) => `last-breath-${n}`) },
+  "launch": { title: "How they launch", scenes: ["launch-duskwing", "launch-liberation"] },
 };
 /** A set piece: its staging, and its shot list (the shape scenes/*.json has). */
 export interface Piece { staging: Staging; list: object }

@@ -8,6 +8,7 @@ import { smoothstep } from "@rustybuns/util";
 import ASSETS from "./assets.json";
 import { faults, wardrobe } from "./wardrobe.ts";
 import { filmFor } from "../cinema/films/index.ts";
+import { launched } from "../cinema/launch.ts";
 import { along, poseOf } from "../cinema/staging.ts";
 
 const at = (x: number, y: number, z: number) => ({ x, y, z });
@@ -83,6 +84,9 @@ function filmed(name: string): Place | undefined {
   const actor = s?.actors.find((a) => a.id === who), flight = s?.flights?.find((f) => f.id === who);
   if (actor) return (t) => { const p = poseOf(actor, t); return at(p.x, p.y, p.z); };
   if (flight) return (t) => at(...along(flight.path, t));
+  const launch = s?.launches?.find((l) => l.id === who), ship = s?.actors.find((a) => a.id === launch?.from);
+  // A launch is where its first craft is.
+  if (launch && ship) return (t) => at(...(launched(launch, ship, 0, t)?.at ?? [ship.at[0], ship.at[1], ship.at[2]]));
   const pod = s?.pods?.find((p) => p.id === who);
   if (pod) return (t) => at(pod.at[0] + pod.vel[0] * t, pod.at[1] + pod.vel[1] * t, pod.at[2] + pod.vel[2] * t);
   return undefined;

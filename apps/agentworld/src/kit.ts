@@ -505,10 +505,13 @@ const pair = (n, a, aColor, b, bColor, o) => {
   return scatter(n, b, mat(bColor), o);
 };
 
+let sea;
 /** A sheet of water at height y: the whole plot, or width x depth centred on x, z. waves: true (or 0 to 3, how high)
  *  rolls them in to the shore; current: [x, z], units a second, drifts streaks (and ducks) along. */
 export function water({ y = 0.1, x = 0, z = 0, width = SIZE, depth = SIZE, color = "#1b6f9f", waves, current } = {}) {
   const inside = (px, pz) => Math.abs(px - x) < width / 2 && Math.abs(pz - z) < depth / 2;
+  // At the plot's edge the galaxy stands this up as a wall of water.
+  sea = { y, c: "#" + new THREE.Color(color).getHexString(), x, z, w: width, d: depth };
   wet = (px, pz, py) => py <= y && inside(px, pz);
   const amp = waves === true ? 1 : within(waves, 0, 3, 0);
   const cur = Array.isArray(current) && Number.isFinite(current[0]) && Number.isFinite(current[1]) ? [current[0], current[1]] : [0, 0];
@@ -1487,7 +1490,7 @@ function land() {
   });
   return {
     parts: parts.slice(0, 300), mood: air ? { ...air, smoke: chimneys, cars: flying } : undefined, solid: solid.includes(1) ? solidGrid() : undefined,
-    moves: movers.length ? movers : undefined, hop: hop || undefined, chimes: chimes.length ? chimes : undefined, ride: stop ?? undefined,
+    moves: movers.length ? movers : undefined, hop: hop || undefined, chimes: chimes.length ? chimes : undefined, ride: stop ?? undefined, sea,
   };
 }
 addEventListener("message", (e) => {

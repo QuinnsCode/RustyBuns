@@ -394,6 +394,12 @@ written once with the second it is born, so a scene can be held at any second (`
 with it. A story scene asks for it by listing the asset `set.war`; its staging is `src/cinema/films/<name>.ts`, and
 `war.<scene>.<actor>` is an anchor for the camera.
 
+**How each side launches** (`src/cinema/launch.ts`, `?film=launch`): a staging's `launches` send craft out of a ship's
+tubes (`kind: "tubes"`, Duskwing) or off its open racks (`"racks"`, the Liberation's carrier), and `patrols` are craft
+already out. The tubes and cradles are numbers on the hull's sheet (`src/view/launch-gear.ts`), which the hull is built
+from and the craft fly from: change one, run `bun scripts/hulls.ts <kind>`, and `test/launch.test.ts` flies every craft
+in every film against the built hull.
+
 **The battle's own set pieces.** When something big happens in a battle the same stage films it, for 6 to 8 seconds,
 with your ships: a capital ship lost (theirs or yours), a hull on a mine, sappers' charges going off, a torpedo
 run that goes home (five hits in three seconds, filmed from among the bombers), a big ship cut to a third of its hull. `moments.ts` watches for one after each tick and rests between them, and `setpiece.ts` turns the

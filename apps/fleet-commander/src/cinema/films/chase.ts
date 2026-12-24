@@ -17,11 +17,12 @@ export const launch: Staging = {
     { id: "carrier", kind: "carrier", at: [620, 10, 90], vel: [-2, 0, 0], turn: [PI - 0.3, 0, 0.04], drive: 0.4 },
     { id: "escort", kind: "cruiser", at: [690, 40, -90], vel: [-2, 0, 0], turn: [PI - 0.1, 0, 0], drive: 0.4 },
   ],
-  flights: [
-    { id: "wing", side: "navy", role: "interceptor", count: 18, spread: [26, 5, 14], path: [[0.6, -30, -20, 0], [3, 90, -14, 6], [6.5, 290, 14, 30], [14, 520, 34, 60]] },
-    { id: "heavies", side: "navy", role: "bomber", count: 10, spread: [24, 5, 20], path: [[1.6, -30, -22, 0], [5, 90, -22, -16], [9, 250, -6, -20], [15, 480, 10, 0]] },
-    { id: "theirs", side: "rim", role: "interceptor", count: 26, spread: [22, 10, 22], path: [[4.6, 620, 6, 80], [7.5, 520, 14, 60], [10.5, 380, 26, 40], [15, 170, 24, 10]] },
+  launches: [
+    { kind: "tubes", id: "wing", from: "ours", role: "interceptor", at: 0.5, salvos: 3, every: 0.9 },
+    { kind: "tubes", id: "heavies", from: "ours", role: "bomber", at: 3.4, salvos: 2, every: 0.9, runIn: 0.25 },
+    { kind: "racks", id: "theirs", from: "carrier", role: "interceptor", count: 30, at: 6.3, over: 3, toward: [1, 0, 0.2] },
   ],
+  patrols: [{ id: "loose", from: "carrier", role: "interceptor", count: 10 }, { id: "loose-shrikes", from: "carrier", role: "escort", count: 5 }],
 };
 
 export const driveKill: Staging = {
