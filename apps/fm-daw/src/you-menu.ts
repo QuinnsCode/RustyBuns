@@ -28,7 +28,7 @@ const ICONS: Record<Section, string> = {
   interests: '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
 };
 /** What a section says while the page has added nothing to it. */
-const EMPTY: Record<Section, string> = {
+export const EMPTY: Record<Section, string> = {
   sound: "Your music and crowd levels, and each person's, are set inside a room. They are kept for you.",
   controls: "Each room shows its keys, mouse and gamepad controls with ?.",
   look: "",
@@ -261,7 +261,7 @@ export function mountYou(o: { token?: () => string | null; ready?: Promise<unkno
     for (const b of withSeg.querySelectorAll<HTMLButtonElement>("button")) b.setAttribute("aria-checked", String(b.dataset.who === y.who));
     if (document.activeElement !== input) { input.value = y.show; input.placeholder = name; count.textContent = `${[...y.show].length} of ${SHOW_MAX}`; }
     for (const a of acts) { const sm = a.el.querySelector("small"); if (sm && a.act.line) sm.textContent = a.act.line(); }
-    saved.textContent = acct.token() ? "Kept on your account" : "Kept in this browser. Sign in to keep it on your account.";
+    saved.textContent = acct.token() ? "These settings are saved to your account" : "Kept in this browser. Sign in to keep it on your account.";
   }
   function show(s: Section) {
     section = s;
@@ -285,7 +285,8 @@ export function mountYou(o: { token?: () => string | null; ready?: Promise<unkno
   x.addEventListener("click", close);
   // a click outside, or Esc, closes it
   document.addEventListener("pointerdown", (e) => { const t = e.target instanceof Node ? e.target : null; if (isOpen() && t && !panel.contains(t) && !chip.contains(t)) close(); });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && isOpen()) { e.stopPropagation(); close(); chip.focus(); } }, true);
+  // the page's own Esc listener is on the document too, and would find You closed and pause the room (#8287)
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && isOpen()) { e.stopImmediatePropagation(); close(); chip.focus(); } }, true);
   rail.addEventListener("keydown", (e) => {
     const step = e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : e.key === "ArrowUp" || e.key === "ArrowLeft" ? -1 : 0;
     if (!step) return;

@@ -1475,6 +1475,9 @@ float hNoise(vec3 x) {
 }
 float hSkin, hEye, hHair, hCloth, hPore, hOil;`)
     .replace("#include <color_fragment>", `#include <color_fragment>
+// at a multisampled edge the vertex colour is read a hair outside its triangle and can land below zero: the painted
+// look takes a root of it, and one pixel that is not a number goes through a bloom as a black screen (#8286)
+diffuseColor.rgb = max(diffuseColor.rgb, 0.0);
 hSkin = 1.0 - smoothstep(0.0, 0.5, abs(vSurface - 1.0));
 hEye = 1.0 - smoothstep(0.0, 0.5, abs(vSurface - 3.0));
 hHair = 1.0 - smoothstep(0.0, 0.5, abs(vSurface - 2.0));
