@@ -5,7 +5,7 @@ import { expect, setDefaultTimeout, test } from "bun:test";
 import { fakePad } from "@rustybuns/game-controls";
 import { chromePath, launchChrome, load, openTab, startVite, waitFor } from "../../../scripts/chrome.ts";
 
-setDefaultTimeout(120_000); // vite serves the game cold, then a level is played in headless Chrome
+setDefaultTimeout(30_000); // about 12 s on the builder: vite serves the game cold, then a level is played
 
 const A = 0, B = 1, RT = 7, START = 9, UP = 12, DOWN = 13;
 
