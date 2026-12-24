@@ -54,9 +54,10 @@ test.each([...PEAK_BUDGETS])("every %s hoodoo stands on the fin or the ground, a
   const land = new THREE.Mesh(geo, new THREE.MeshBasicMaterial()), down = new THREE.Vector3(0, -1, 0); // front faces only, as the page draws it
   const gaps = spires.flatMap((part) => {
     const corners = [...new Set(part.flat())].map((i) => at[i]!), low = Math.min(...corners.map((v) => v.y));
-    return corners.filter((v) => v.y < low + 1e-4).map((v) => {
+    return corners.flatMap((v) => {
+      if (v.y > low + 1e-4) return [];
       const hit = new THREE.Raycaster(new THREE.Vector3(v.x, 2, v.z), down).intersectObject(land)[0];
-      return hit ? v.y - hit.point.y : Infinity;
+      return [hit ? v.y - hit.point.y : Infinity];
     });
   });
   expect(Math.max(...gaps)).toBeLessThan(1e-4);
