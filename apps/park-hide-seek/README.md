@@ -162,6 +162,19 @@ and draws only what a player is sent; the rules stay in TypeScript. The ground c
 
 The eight ranger calls (`CALLS` in `src/ui/audio.ts`) are recorded clips in `public/voices/ranger-<n>.ogg`, played after the radio squelch; the browser's speech synthesis is the fallback if a clip won't load. We made them: the text is ours, spoken offline by [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache-2.0, `am_michael` voice, speed 0.85), then pitched down 10% and run through a radio filter (300-3200 Hz band, compression, light bit-crush) with ffmpeg and encoded as 24 kbps Opus in Ogg. Nothing third-party is bundled, so they are safe for commercial use.
 
+## The trailer
+
+A 40-second film shot in the running game: a torch at night, the parks by day, the chase, the find, Bigfoot, friends at the camp, the name. One command, at the repo root, shoots it again and puts it on eqosys (its tile and its page), in two or three minutes:
+
+```
+bun scripts/trailers.ts park-hide-seek/trailer
+```
+
+- `trailer/film.json` is the shot list (`@rustybuns/util/lab/shotlist`): every camera, cut and caption. `trailer/stage.ts` says who stands where in each shot.
+- The page hands over its world (`parkHideSeek.film()`) and the stage draws the film with it, so the ground, plants, sky, torches and walks are the game's own. The players are placed for the camera; no round is being played.
+- `trailer/score.ts` makes the music from code. `trailer/timeline.ts` holds the seconds the music turns on: move a cut there and in `film.json` together.
+- `bun apps/park-hide-seek/trailer/shoot.ts --stills` draws the middle of every shot on one sheet, and `--at 1,2.5` just those seconds. The 1080p film lands in `trailer/out/`, which git ignores.
+
 ## Jump to a round
 
 `?role=hider|seeker` (plus `&bots=1..7&level=easy|normal|hard`) opens a solo room against bots with you in that role in round one, so one person can check a round without a second player. `?room=CODE` still joins a live online room and wins when both are given. Agents get the same setter as `window.parkHideSeek.start({ role })` and the `phs_start` WebMCP tool, and `parkHideSeek.skip()` ends a solo round's phase now, to reach the hunt or the results without waiting.

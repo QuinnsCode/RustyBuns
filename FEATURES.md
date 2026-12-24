@@ -1107,6 +1107,16 @@ If the set is not ready, the game plays the usual intro, and thus a fight never 
 
 </details>
 
+### Real places stand in a game's world at their real size
+
+In Mythic Masters, the Valley of Mexico has things that only it has. You can walk up to Tula's four stone warriors, the round pyramid of Cuicuilco, two painted canal boats with wild axolotls beside them, and firs covered in monarch butterflies.
+
+<details><summary>More</summary>
+
+Each one stands near its own stone on the trail. `SPOTS` in `apps/mythic-masters/src/world/props.ts` says which stone, how many, and how far apart. The pyramid is 110 m across, and thus it is set into the canyon wall. A canal stands level on uneven ground, and the axolotls float at its water line. `mythicMasters.world.toProp("trajinera")` puts you in front of one.
+
+</details>
+
 ### Bake a game's models smaller, with lower-detail copies and a credits list
 
 `bun run bake <app>` shrinks every GLB under the app's `public/`, turns its textures into KTX2, and makes two lower-detail copies of each. The originals are not changed. Mythic Masters' 124 models go from 31 MB to 17 MB, and its beasts now load the baked copies, the lower-detail ones when far off.
@@ -1151,6 +1161,28 @@ A scene's lights are data now. The optional `look` block in `@rustybuns/util/lab
 The eight scene tools (`stage_scenes_list`, `stage_scene_play`, `stage_scene_state`, `stage_scene_anchors`, `stage_scene_schema`, `stage_scene_check`, `stage_scene_try`, `stage_scene_cut`) are commands. An agent plays a scene, holds a second, and reads what the camera frames in words and numbers. It can also check a draft shot list and play it. `bun apps/stage/scripts/storyboard.ts <app>` draws every scene as panels and a top-down map of the camera's path.
 
 Two lab pieces came with it: `@rustybuns/util/lab/timeline` (lanes of regions over time, stacked by mask, with eased curves: the model under Stage's tracks and an animation mixer) and `@rustybuns/util/lab/profiler` (a nested per-frame profiler with baselines, watches and spike records; Stage's `stage_frame_report` reads it). All of this came from Druids' Curse.
+
+</details>
+
+### Fleet Commander has sound, and every sound is code
+
+Battles and films in Fleet Commander are heard now. Your guns are tight and electric, and theirs are slow and rough. A shield hit rings and a hull hit thuds. Give an order and you hear the key click, then the wings answer when the radio reaches them.
+
+<details><summary>More</summary>
+
+There are no audio files. [`src/sound/`](apps/fleet-commander/README.md#sound) makes every sound with arithmetic, in a worker, after your first tap or key. A film's sound comes from its shot list and its staging, so there is no second timeline: move a blast and its sound moves too. The score builds up, stops just before the worst moment, and leaves very little after it. At most 20 sounds play at one time, and the important ones win. Shift+M or the speaker button turns the sound off, Cmd+K sets how loud it is, and the game remembers both.
+
+</details>
+
+### Your agent can build a small game in Agent World
+
+Ask for a game and your agent has the pieces: things to collect, a gate that opens when you have enough, someone to dodge, a clock and a win. Try **Lantern gate** on the front page, no AI needed: find five lanterns in a minute, mind the two ghosts, and reach the flag. A game on your land plays in the galaxy too, and each visitor gets their own go.
+
+<details><summary>More</summary>
+
+- The calls are `spawn`, `pickup`, `zone`, `gate`, `walker` and `goal` in `@world/kit` (`apps/agentworld/src/kit.ts`), one short line each. Walk with WASD or by pressing the ground.
+- The galaxy never runs a neighbour's code. A game goes there as checked numbers and words, and one set of rules (`apps/agentworld/src/play.ts`) plays it in both places.
+- Agents are now told of `move`, `ride`, `bounce` and `chime` too, and the kit's windmill, Ferris wheel and car keep moving in the galaxy.
 
 </details>
 
@@ -1454,6 +1486,7 @@ The people in Qollab Studio's rooms, the trailer and the menu are drawn like a c
 <details><summary>More</summary>
 
 - `paintedLook(h)` in `packages/models/src/human.ts` swaps in the painted material and adds the ink line (a second skinned mesh on the same bones). The bands go by how much of the light comes straight from a lamp, so they hold in a dim room and a bright one. Other apps' people (park hide and seek) keep the plain look unless they call it.
+- `HEROES` in the same file has five heroic builds (lean and tall, slim, broad and burly, compact and wiry, heavy-set). Each is a `Build` with a `style`: numbers that push the measured body further, on the same mesh and joints. A build with no `style` is the body it always was. Fleet Commander's cast wear them (`apps/fleet-commander/src/story/crew.ts`), and `bun run wardrobe lineup` shows them side by side. The test is `packages/models/test/human-heroes.test.ts`.
 - The idle life is in the walk (`Gait`) for every human: it fades out as the figure walks, crouches or sits, and it is seeded, so a still for a picture is the same each time. The test is `packages/models/test/human-alive.test.ts`.
 
 </details>
@@ -2428,7 +2461,7 @@ A script plays each app for real in Chrome, records it, and cuts short reels fro
 
 <details><summary>More</summary>
 
-`bun scripts/trailers.ts` opens each app at a jump link in headless Chrome on the GPU and runs a script that plays it: keys held, the app's own `__commands` (a skate line, a shot, a set piece), and clicks. It keeps every frame at 60 fps, as a "take" in `~/.cache/rustybuns-trailers`, with a contact sheet of one frame each second. Then it cuts each "reel" from the takes. A reel is a list of cuts of 3 s or less, with a push or punch zoom, slow motion, a shake, a flash or a glitch. A reel can open calm and then burst in: `calmThenBurst` glides through quiet shots in muted colour, then snaps into the action with a zoom, flash and shake. Chrome draws the captions and title cards in Lexend, and ffmpeg joins the cuts into a muted MP4 of 1 or 2 MB in `apps/eqosys/public/trailers/`. The takes and the cuts are in `scripts/trailer-plans.ts`. eqosys reads `src/trailers.json`: a tile starts its app's first reel when the pointer rests on it, and an app's page plays all of its reels in turn, with a strip to pick one. With reduced motion or Save-Data turned on, nothing starts by itself.
+`bun scripts/trailers.ts` opens each app at a jump link in headless Chrome on the GPU and runs a script that plays it: keys held, the app's own `__commands` (a skate line, a shot, a set piece), and clicks. It keeps every frame at 60 fps, as a "take" in `~/.cache/rustybuns-trailers`, with a contact sheet of one frame each second. Then it cuts each "reel" from the takes. A reel is a list of cuts of 3 s or less, with a push or punch zoom, slow motion, a shake, a flash or a glitch. A reel can open calm and then burst in: `calmThenBurst` glides through quiet shots in muted colour, then snaps into the action with a zoom, flash and shake. Chrome draws the captions and title cards in Lexend, and ffmpeg joins the cuts into a muted MP4 of 1 or 2 MB in `apps/eqosys/public/trailers/`. The takes and the cuts are in `scripts/trailer-plans.ts`. A reel can also be a film the app shoots itself, a frame at a time with a score made from code: Park Hide & Seek's 40-second trailer is a shot list (`apps/park-hide-seek/trailer/film.json`) drawn by the running game, and `bun scripts/trailers.ts park-hide-seek/trailer` shoots only that one. eqosys reads `src/trailers.json`: a tile starts its app's first reel when the pointer rests on it, and an app's page plays all of its reels in turn, with a strip to pick one. With reduced motion or Save-Data turned on, nothing starts by itself.
 
 </details>
 

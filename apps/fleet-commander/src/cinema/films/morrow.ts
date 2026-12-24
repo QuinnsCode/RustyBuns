@@ -34,5 +34,6 @@ export const corner: Staging = {
     { id: "vigil", kind: "destroyer", at: [-430, -30, 270], vel: [2.2, 0, 0], comes: 7.7, drive: 0.4 },
     { id: "anchor", kind: "frigate", at: [-300, 6, 110], vel: [2.2, 0, 0], comes: 6.6, drive: 0.4 },
   ],
+  patrols: [{ id: "loose", from: "open-hand", role: "interceptor", count: 8, over: true }, { id: "loose-shrikes", from: "open-hand", role: "escort", count: 5, over: true }],
   wreck: [{ at: [240, -10, 0], spread: [260, 90, 300], count: 360, size: 8, drift: [-0.6, 0, 0.3] }],
 };

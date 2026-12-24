@@ -23,6 +23,7 @@ import { clamp01, mulberry32 } from "@rustybuns/util";
 import type { World } from "./world.ts";
 import { crag, stony } from "./stony.ts";
 import { coldAt, inView } from "./landform.ts";
+import { canalside } from "./props.ts";
 import type { Quality } from "@rustybuns/util/quality";
 import { Culled } from "./cull.ts";
 import { gltfOf } from "../baked.ts";
@@ -46,28 +47,29 @@ export const GROWN = [
   "coconut-palm", "pandanus", "hibiscus", "ti-plant", // the islands
   "stone-pine", "gorse", "harakeke", "marram", // the coasts
   "scots-pine", "rowan", "heather", "bracken", // the highlands
+  "ahuehuete", "ahuejote", // the Valley of Mexico: its great cypress, and the willow of its canals
 ] as const;
 export const KINDS = [...SCENERY, ...MADE, ...GROWN] as const;
 export type Grown = (typeof GROWN)[number];
 export const isGrown = (k: Kind): k is Grown => (GROWN as readonly string[]).includes(k);
 /** The plants of the regions still to open (the mountains, islands, coasts and highlands): fetched once the world stands,
  * so the first walkable frame waits only for the plants it can show. */
-export const LATER: readonly Grown[] = ["norway-spruce", "golden-larch", "mountain-pine", "alpenrose", "coconut-palm", "pandanus", "hibiscus", "ti-plant", "stone-pine", "gorse", "harakeke", "marram", "scots-pine", "rowan", "heather", "bracken"];
+export const LATER: readonly Grown[] = ["norway-spruce", "golden-larch", "mountain-pine", "alpenrose", "coconut-palm", "pandanus", "hibiscus", "ti-plant", "stone-pine", "gorse", "harakeke", "marram", "scots-pine", "rowan", "heather", "bracken", "ahuehuete", "ahuejote"];
 const FIRST: readonly Grown[] = GROWN.filter((k) => !LATER.includes(k));
 export type Kind = (typeof KINDS)[number];
 export const TALL: ReadonlySet<Kind> = new Set(["pine", "aspen", "oak", "sequoia", "palm", "joshua", "saguaro", "snag", "pitch-pine", "white-cedar", "hemlock",
   "sugar-maple", "paper-birch", "red-cedar", "bigleaf-maple", "white-pine", "tamarack", "bald-cypress", "live-oak", "eastern-redcedar",
-  "norway-spruce", "golden-larch", "coconut-palm", "pandanus", "stone-pine", "scots-pine", "rowan"]);
+  "norway-spruce", "golden-larch", "coconut-palm", "pandanus", "stone-pine", "scots-pine", "rowan", "ahuehuete", "ahuejote"]);
 /** Trees whose far card is a spire (the rest are round). */
-const SPIRE: ReadonlySet<Kind> = new Set(["pine", "sequoia", "snag", "white-cedar", "hemlock", "red-cedar", "tamarack", "eastern-redcedar", "norway-spruce", "golden-larch"]);
+const SPIRE: ReadonlySet<Kind> = new Set(["pine", "sequoia", "snag", "white-cedar", "hemlock", "red-cedar", "tamarack", "eastern-redcedar", "norway-spruce", "golden-larch", "ahuejote"]);
 /** Plants of the water's edge: like reeds, they grow there and nowhere else. */
 const WET: ReadonlySet<Kind> = new Set(["reed", "pitcher-plant", "skunk-cabbage", "cattail", "cypress-knees"]);
-/** Trees that grow only along the water, within STREAMSIDE metres of a river (elsewhere the biome's first tree stands). */
-const BANKS: ReadonlySet<Kind> = new Set(["white-cedar"]);
+/** Trees that grow only along the water, within STREAMSIDE metres of a river or a canal (elsewhere the biome's first kind stands). */
+const BANKS: ReadonlySet<Kind> = new Set(["white-cedar", "ahuejote"]);
 const STREAMSIDE = 14;
-/** A river within STREAMSIDE metres of (x, z), looking four ways. */
+/** A river within STREAMSIDE metres of (x, z), looking four ways, or one of Xochimilco's canals. */
 export const streamside = (waterAt: (x: number, z: number) => number, x: number, z: number) =>
-  [0, 1, 2, 3].some((i) => waterAt(x + Math.cos(i * Math.PI / 2) * STREAMSIDE, z + Math.sin(i * Math.PI / 2) * STREAMSIDE) > 0);
+  canalside(x, z) || [0, 1, 2, 3].some((i) => waterAt(x + Math.cos(i * Math.PI / 2) * STREAMSIDE, z + Math.sin(i * Math.PI / 2) * STREAMSIDE) > 0);
 /** Trees that grow crooked, leaning a little off true (the radians at most, each way). */
 const CROOKED: Partial<Record<Kind, number>> = { "pitch-pine": 0.3 };
 /** How wide a kind stands for its height, beside the usual spread: a pitch pine on poor sand is squat and spreading, not a
@@ -123,8 +125,8 @@ export const FLORA: Record<Biome, { density: number; kinds: Plant[] }> = {
   swamp: B(0.65, ["bald-cypress", 0.22, 14, 24], ["live-oak", 0.07, 9, 14], ["palmetto", 0.22, 1, 2], ["cypress-knees", 0.06, 0.4, 0.9], ["snag", 0.08, 5, 10], ["sword-fern", 0.1, 0.8, 1.6], ["flower", 0.04, 0.3, 0.6], ["reed", 0.12, 1.6, 2.6], ["mushroom", 0.02, 0.15, 0.4], ["log", 0.04, 3, 6]),
   plains: B(0.3, ["eastern-redcedar", 0.1, 5, 11], ["sumac", 0.1, 2, 4], ["coneflower", 0.26, 0.6, 1.1], ["bluestem", 0.22, 1.1, 2], ["flower", 0.12, 0.3, 0.6], ["sage", 0.1, 0.4, 0.9], ["sugar-maple", 0.04, 8, 14], ["rock", 0.06, 0.4, 1.2]),
   highlands: B(0.45, ["scots-pine", 0.14, 10, 20], ["rowan", 0.06, 5, 9], ["heather", 0.3, 0.3, 0.6], ["bracken", 0.14, 0.7, 1.3], ["rock", 0.21, 0.5, 2.5], ["flower", 0.06, 0.3, 0.5], ["snag", 0.04, 3, 6], ["boulder", 0.05, 2.5, 7]),
-  // the high basin: maguey and prickly pear on the dry slopes, ahuehuetes (Mexico's bald cypress) and tule reeds by the water, pines above
-  valley: B(0.42, ["agave", 0.3, 1.1, 2.6], ["prickly-pear", 0.2, 1.4, 3], ["bald-cypress", 0.05, 12, 20], ["white-pine", 0.03, 9, 16], ["live-oak", 0.06, 5, 9], ["flower", 0.12, 0.3, 0.7], ["cattail", 0.06, 1.6, 2.6], ["rock", 0.13, 0.4, 1.8], ["boulder", 0.05, 2, 6]),
+  // the high basin: maguey and prickly pear on the dry slopes, ahuehuetes (Mexico's own cypress), willows along the canals, tule reeds by the water, pines above
+  valley: B(0.42, ["agave", 0.3, 1.1, 2.6], ["prickly-pear", 0.2, 1.4, 3], ["ahuehuete", 0.05, 14, 24], ["ahuejote", 0.01, 9, 14], ["white-pine", 0.03, 9, 16], ["live-oak", 0.06, 5, 9], ["flower", 0.12, 0.3, 0.7], ["cattail", 0.06, 1.6, 2.6], ["rock", 0.13, 0.4, 1.8], ["boulder", 0.05, 2, 6]),
   jungle: B(0.85, ["palm", 0.33, 7, 14], ["fern", 0.28, 1, 2.2], ["bush", 0.18, 1, 2], ["sequoia", 0.1, 18, 30], ["flower", 0.05, 0.3, 0.7], ["mushroom", 0.03, 0.15, 0.4], ["log", 0.03, 3, 7]),
   island: B(0.5, ["coconut-palm", 0.28, 7, 14], ["pandanus", 0.12, 3, 7], ["hibiscus", 0.14, 1.2, 2.6], ["ti-plant", 0.1, 1.2, 2.4], ["bush", 0.08, 0.8, 1.5], ["flower", 0.12, 0.3, 0.6], ["rock", 0.1, 0.5, 1.8], ["reed", 0.06, 1.2, 2]),
   mountains: B(0.5, ["norway-spruce", 0.22, 14, 28], ["golden-larch", 0.08, 10, 20], ["mountain-pine", 0.1, 1.2, 2.4], ["alpenrose", 0.08, 0.5, 1], ["scots-pine", 0.05, 6, 14], ["rock", 0.29, 0.6, 3], ["snag", 0.06, 3, 7], ["sage", 0.06, 0.3, 0.7], ["boulder", 0.06, 3, 9]),

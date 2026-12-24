@@ -7,8 +7,9 @@ import { addCommands } from "@rustybuns/util/commands";
 import { Director, mountScenes, playNamed, sceneLink, type Frame, type SceneTable } from "@rustybuns/util/director";
 import { compile, shotList, type Compiled, type ShotScene } from "@rustybuns/util/lab/shotlist";
 import { STORY } from "./anchors.ts";
-import { putLive } from "../cinema/films/index.ts";
+import { filmFor, putLive } from "../cinema/films/index.ts";
 import type { Staging } from "../cinema/staging.ts";
+import type { Sound } from "../sound/sound.ts";
 import type { Slots } from "./wardrobe.ts";
 import { Stage } from "./stage.ts";
 import "./story.css";
@@ -29,6 +30,7 @@ function startsOn(what: "scenes" | "moments", key: string): boolean {
 /** Films told over several scenes, by name: `?film=last-breath`, and a Cmd+K command each. */
 const FILMS: { readonly [name: string]: { title: string; scenes: readonly string[] } } = {
   "last-breath": { title: "The Last Breath", scenes: [1, 2, 3, 4, 5].map((n) => `last-breath-${n}`) },
+  "launch": { title: "How they launch", scenes: ["launch-duskwing", "launch-liberation"] },
 };
 /** A set piece: its staging, and its shot list (the shape scenes/*.json has). */
 export interface Piece { staging: Staging; list: object }
@@ -57,7 +59,7 @@ export interface Story {
   state(): { on: boolean; played: string[]; playing: string | null; next: string[]; moments: boolean };
 }
 
-export function mountStory(ended: () => void = () => {}): Story {
+export function mountStory(sound: Sound, ended: () => void = () => {}): Story {
   const all = Object.values(files).flatMap((json) => {
     // One broken file is named in the console; the others still play.
     try { return [compile(json, STORY.resolve)]; } catch (e) { console.error(`story scene: ${e instanceof Error ? e.message : String(e)}`); return []; }
@@ -82,6 +84,7 @@ export function mountStory(ended: () => void = () => {}): Story {
   const stop = () => {
     cancelAnimationFrame(loop);
     loop = 0;
+    sound.cut();
     director.cut();
     director.paused = false;
     piece = null;
@@ -98,10 +101,11 @@ export function mountStory(ended: () => void = () => {}): Story {
     const f = director.step(Math.min(0.1, (now - last) / 1000));
     last = now;
     if (!f.scene) return stop();
+    sound.follow(f.t);
     draw(f);
     loop = requestAnimationFrame(tick);
   };
-  const shown = () => (view ??= makeView(leave));
+  const shown = () => (view ??= makeView(leave, sound.button("story-mute")));
   const play = async (name: string, t?: number, names: Record<string, string> = {}, slots: Slots = {}): Promise<boolean> => {
     const c = byId.get(name);
     if (!c) return false;
@@ -116,6 +120,7 @@ export function mountStory(ended: () => void = () => {}): Story {
     cancelAnimationFrame(loop);
     playNamed(director, table, name, undefined, t ?? null);
     if (skip) { stop(); return true; }
+    sound.film(c, c.list.assets?.["set.war"] ? filmFor(name) : undefined, director.frame.t, false);
     last = performance.now();
     draw(director.step(0));
     loop = requestAnimationFrame(tick);
@@ -136,6 +141,7 @@ export function mountStory(ended: () => void = () => {}): Story {
       if (skip) return;
       piece = c;
       director.play(c.scene);
+      sound.film(c, staging, 0, true);
     } catch (e) { console.error(`set piece: ${e instanceof Error ? e.message : String(e)}`); return; } finally { loading = cutting = false; }
     v.root.classList.add("live");
     v.root.hidden = false;
@@ -207,7 +213,7 @@ export function mountStory(ended: () => void = () => {}): Story {
   return story;
 }
 
-function makeView(onSkip: () => void) {
+function makeView(onSkip: () => void, mute: HTMLElement) {
   const el = (parent: HTMLElement, cls: string, tag = "div") => parent.appendChild(Object.assign(document.createElement(tag), { className: cls }));
   const root = el(document.body, "");
   root.id = "story";
@@ -221,6 +227,7 @@ function makeView(onSkip: () => void) {
   const dip = el(root, "story-dip"), flash = el(root, "story-flash");
   const button = el(root, "story-skip", "button");
   button.append(createElement(SkipForward), "Skip");
+  root.append(mute);
   // A click anywhere skips, as the button does.
   root.addEventListener("click", onSkip);
   const stage = new Stage(canvas, import.meta.env.BASE_URL);

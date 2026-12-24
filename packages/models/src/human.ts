@@ -37,7 +37,29 @@ export interface Build {
   legs: number;
   /** -1 short arms, 1 long ones; left out, 0. */
   arms?: number;
+  /** Proportions pushed past the measured range, as a drawn hero's are; left out, the body is as people are measured. */
+  style?: Style;
 }
+
+/** How far a body is pushed past what people measure. Each is a share more (or less) of the measured size, 0 or left
+ *  out for none, so the joints stay where a body's are and it moves as a person does. */
+export interface Style {
+  /** How much further up the body the hips are, as a share of its height: longer legs under a shorter trunk. */
+  legs?: number;
+  /** The head's size, and the neck's length and thickness. */
+  head?: number; neck?: number; nape?: number;
+  /** The width of the shoulders and the chest under them, and of the waist. */
+  shoulders?: number; waist?: number;
+  /** How thick the upper arms and the forearms are; how big the hands and the feet. */
+  upperArms?: number; forearms?: number; hands?: number; feet?: number;
+  /** How thick the thighs are. */
+  thighs?: number;
+  /** How sharply the brow, the cheekbones, the jaw and the chin are cut. */
+  planes?: number;
+  /** How far the muscles stand apart: the shoulder from the upper arm, the arm from the elbow, the chest from the ribs. */
+  cut?: number;
+}
+const PLAIN: Required<Style> = { legs: 0, head: 0, neck: 0, nape: 0, shoulders: 0, waist: 0, upperArms: 0, forearms: 0, hands: 0, feet: 0, thighs: 0, planes: 0, cut: 0 };
 
 /** Ten body types, as a row of people is: nobody is the "default". */
 export const BUILDS = {
@@ -53,6 +75,21 @@ export const BUILDS = {
   strong: { height: 1.73, frame: -0.1, mass: 0.1, muscle: 0.8, belly: -0.2, bust: 0.45, legs: 0.1 },
 } satisfies Record<string, Build>;
 export type BuildName = keyof typeof BUILDS;
+
+/** Heroic builds: the same body with its proportions pushed (`Style`), for a cast who should read across a room. */
+export const HEROES = {
+  leanTall: { height: 1.93, frame: 0.55, mass: -0.6, muscle: 0.3, belly: 0, bust: 0, legs: 1, arms: 0.35,
+    style: { legs: 0.032, head: -0.05, neck: 0.28, shoulders: 0.1, waist: -0.02, forearms: 0.08, hands: 0.04, planes: 1, cut: 0.4 } },
+  slimUpright: { height: 1.79, frame: 0.35, mass: -0.5, muscle: 0.35, belly: 0, bust: 0, legs: 0.6, arms: 0.1,
+    style: { legs: 0.02, head: -0.03, neck: 0.14, shoulders: 0.09, waist: -0.02, forearms: 0.08, hands: 0.04, planes: 0.7, cut: 0.4 } },
+  broadBurly: { height: 1.86, frame: 1, mass: 0.35, muscle: 1, belly: -0.1, bust: 0, legs: 0, arms: 0.2,
+    style: { head: -0.05, neck: 0, nape: 0.24, shoulders: 0.28, waist: -0.03, upperArms: 0.36, forearms: 0.52, hands: 0.28, thighs: 0.24, feet: 0.2, planes: 1.1, cut: 1 } },
+  compactWiry: { height: 1.66, frame: 0.75, mass: -0.55, muscle: 0.8, belly: 0, bust: 0, legs: 0.1, arms: 0.3,
+    style: { legs: 0.008, head: -0.03, neck: 0.06, nape: 0.1, shoulders: 0.16, waist: -0.06, upperArms: 0.12, forearms: 0.36, hands: 0.14, thighs: 0.06, feet: 0.06, planes: 1.2, cut: 1 } },
+  heavySet: { height: 1.8, frame: 0.8, mass: 1.25, muscle: 0.7, belly: 0.75, bust: 0, legs: -0.1, arms: 0,
+    style: { head: -0.04, neck: -0.08, nape: 0.24, shoulders: 0.2, waist: 0.04, upperArms: 0.26, forearms: 0.42, hands: 0.28, thighs: 0.16, feet: 0.2, planes: 0.8, cut: 0.5 } },
+} satisfies Record<string, Build>;
+export type HeroName = keyof typeof HEROES;
 
 /** How a face differs from the middle of the range, each -1 to 1, so two people of one build don't share a face. */
 export interface Face {
@@ -138,6 +175,7 @@ export interface Dims {
   shoulderY: number; shoulderX: number; upper: number; fore: number;
   torso: Record<"crotch" | "hip" | "crest" | "waist" | "ribs" | "chest" | "armpit" | "shoulder" | "trap" | "neckBase" | "neckMid" | "neckTop", Girth>;
   joints: Record<BoneName, V3>;
+  style: Required<Style>;
 }
 
 /** [width, front, back] for the broad frame, the wide-hipped frame, per unit of mass, per unit of muscle. */
@@ -168,14 +206,15 @@ export const NECK_CM = { circM: 38.0, circF: 32.5, dip: { tee: 6.0, shirt: 5.0, 
 
 /** A build's joints and girths, in metres. */
 export function measure(b: Build): Dims {
+  const st: Required<Style> = { ...PLAIN, ...b.style };
   const height = clamp(b.height, 1.3, 2.6), k = height / 1.75, g = clamp01((1 - b.frame) / 2);
   const fat = b.mass > 0 ? b.mass : b.mass * 0.45, mu = clamp01(b.muscle);
-  const headH = 0.234 * Math.pow(k, 0.35), hs = headH / 0.235;
+  const headH = 0.234 * Math.pow(k, 0.35) * (1 + st.head), hs = headH / 0.235;
   const chin = height - headH, eye = height - headH * 0.5, headZ = 0.014 * k;
-  const hipY = height * (0.528 + 0.014 * b.legs), ankle = 0.09 * k;
+  const hipY = height * (0.528 + 0.014 * b.legs + st.legs), ankle = 0.09 * k;
   const thigh = (hipY - ankle) * 0.505, shin = hipY - ankle - thigh;
-  const shoulderY = chin - 0.118 * k - 0.006 * Math.max(0, fat);     // the joint: the point of the shoulder is 3.5 cm above it
-  const shoulderX = k * lerp(0.19, 0.166, g) + 0.012 * mu + 0.008 * Math.max(0, fat);
+  const shoulderY = chin - 0.118 * k * (1 + st.neck) - 0.006 * Math.max(0, fat);     // the joint: the point of the shoulder is 3.5 cm above it
+  const shoulderX = (k * lerp(0.19, 0.166, g) + 0.012 * mu + 0.008 * Math.max(0, fat)) * (1 + st.shoulders);
   const hipX = k * lerp(0.086, 0.096, g) + 0.012 * Math.max(0, fat);
   const reach = 1 + 0.12 * clamp(b.arms ?? 0, -1, 1), upper = 0.172 * height * reach, fore = 0.146 * height * reach;
   const T = shoulderY - hipY;
@@ -185,6 +224,11 @@ export function measure(b: Build): Dims {
     neckBase: shoulderY + 0.086 * k, neckMid: chin - 0.015 * k, neckTop: chin + 0.035 * k,
   };
   const bel = 1 + 0.5 * b.belly, hipBias = 1 - 0.5 * b.belly;
+  // how much of a wider pair of shoulders, a narrower waist and a thicker neck each ring takes
+  const wide: Partial<Record<keyof Dims["torso"], number>> = {
+    crest: 0.5 * st.waist, waist: st.waist, ribs: 0.4 * st.waist + 0.45 * st.shoulders, chest: 0.8 * st.shoulders, armpit: st.shoulders,
+    shoulder: st.shoulders, trap: 0.75 * st.shoulders + 0.5 * st.nape, neckBase: st.nape + 0.3 * st.shoulders, neckMid: st.nape, neckTop: 0.6 * st.nape,
+  };
   const torso = {} as Dims["torso"];
   for (const key of Object.keys(TORSO) as (keyof Dims["torso"])[]) {
     const [m, f, df, dm] = TORSO[key];
@@ -192,7 +236,7 @@ export function measure(b: Build): Dims {
     const fw = fat * (low ? hipBias : 1), ff = fat * (mid ? bel : 1), fb = fat * (low ? hipBias : 1);
     torso[key] = {
       y: ys[key],
-      w: k * lerp(m[0], f[0], g) + df[0] * fw + dm[0] * mu,
+      w: (k * lerp(m[0], f[0], g) + df[0] * fw + dm[0] * mu) * (1 + (wide[key] ?? 0)),
       f: k * lerp(m[1], f[1], g) + df[1] * ff + dm[1] * mu,
       b: k * lerp(m[2], f[2], g) + df[2] * fb + dm[2] * mu,
     };
@@ -206,7 +250,7 @@ export function measure(b: Build): Dims {
     hips: [0, hipY, 0], spine: [0, torso.crest.y, -0.02 * k], chest: [0, torso.ribs.y, -0.025 * k],
     neck: [0, torso.neckBase.y, -0.015 * k], head: [0, chin + 0.03 * k, 0], ...side(-1, "R"), ...side(1, "L"),
   } as Dims["joints"];
-  return { k, g, fat, mu, height, headH, chin, eye, headZ, hs, hipY, hipX, ankle, thigh, shin, shoulderY, shoulderX, upper, fore, torso, joints };
+  return { k, g, fat, mu, height, headH, chin, eye, headZ, hs, hipY, hipX, ankle, thigh, shin, shoulderY, shoulderX, upper, fore, torso, joints, style: st };
 }
 
 // ---- the mesh: tubes of rings, skinned ------------------------------------------------------------------------------
@@ -230,7 +274,7 @@ interface TubeOptions {
   slot: Slot | ((y: number, p: THREE.Vector3, ang: number) => Slot);
   skin: number | ((y: number, p: THREE.Vector3) => Skin);
   /** Skin isn't one colour: how flushed (0 to 1) and how shaded (0 to 1) this point is. */
-  tone?: (p: THREE.Vector3, y: number) => [flush: number, shade: number];
+  tone?: ((p: THREE.Vector3, y: number) => [flush: number, shade: number]) | undefined;
   /** Puts the tube (built along y) somewhere else: a foot runs along z. */
   m?: THREE.Matrix4;
   /** The grain is the point where it was built, before `m`, times this: an eye's own ball, for its iris. */
@@ -238,7 +282,7 @@ interface TubeOptions {
   /** 0 to 1: crowds the points toward the front, for a face. */
   front?: number;
   /** Over `from`, rings every `step` of `seg` points instead: a neck, whose muscles are finer than a chest. */
-  fine?: { from: number; step: number; seg: number };
+  fine?: { from: number; step: number; seg: number } | undefined;
 }
 
 class Builder {
@@ -489,6 +533,11 @@ function buildMesh(d: Dims, b: Build, o: Outfit, face: Face): THREE.BufferGeomet
       }
       // a bust, under whatever is worn over it
       if (b.bust > 0 && p.z > 0) for (const s of [-1, 1]) p.z += 0.045 * b.bust * k * gauss(Math.hypot(p.x - s * 0.068 * k, (p.y - (t.chest.y - 0.012 * k)) * 0.9), 0.05 * k);
+      // the chest's two plates, their lower edge, and the line between them
+      if (d.style.cut && p.z > 0 && y < collar) {
+        const up = (p.y - t.chest.y) / k, side = Math.abs(p.x) / k;
+        p.z += d.style.cut * k * (0.016 * gauss(side - 0.075, 0.05) * smooth(-0.05, -0.015, up) * smooth(0.1, 0.02, up) - 0.005 * gauss(side, 0.012) * gauss(up - 0.01, 0.05));
+      }
       shaggy(0.05)(p);
     },
     tone: (p, y) => [0, 0.3 * smooth(d.chin - 0.05 * k, d.chin, y) * (0.5 + 0.5 * smooth(-0.02, 0.04, p.z - d.headZ))],
@@ -498,7 +547,7 @@ function buildMesh(d: Dims, b: Build, o: Outfit, face: Face): THREE.BufferGeomet
   });
 
   // ---- legs ----
-  const tf = 1 + 0.2 * d.fat * (1 - 0.35 * b.belly) + 0.1 * d.mu + 0.05 * d.g, cf = 1 + 0.1 * d.fat + 0.12 * d.mu;
+  const tf = (1 + 0.2 * d.fat * (1 - 0.35 * b.belly) + 0.1 * d.mu + 0.05 * d.g) * (1 + d.style.thighs), cf = (1 + 0.1 * d.fat + 0.12 * d.mu) * (1 + 0.8 * d.style.thighs);
   const rT = t.hip.w - d.hipX + 0.004;
   const knee = d.hipY - d.thigh, bootTop = d.ankle + 0.1 * k;
   for (const [s, n] of [[-1, "R"], [1, "L"]] as const) {
@@ -528,7 +577,7 @@ function buildMesh(d: Dims, b: Build, o: Outfit, face: Face): THREE.BufferGeomet
       skin: (y) => (y > knee - 0.2 ? blend(shinB, thighB, knee - 0.05 * k, knee + 0.05 * k, y) : blend(footB, shinB, d.ankle - 0.01, d.ankle + 0.04 * k, y)),
     });
     // The foot: a boot (or a bare foot) along z, its sole flat on the ground.
-    const big = fur ? 1.25 : 1;
+    const big = (fur ? 1.25 : 1) * (1 + d.style.feet);
     const F = (z: number, w: number, topY: number): Ctl => ({ y: -z * k * big, w: w * k * big, f: topY * k, b: 0, x: d.hipX * s, p: 3 });
     m.tube([F(0.2, 0.043, 0.046), F(0.15, 0.051, 0.054), F(0.09, 0.05, 0.07), F(0.03, 0.046, 0.1), F(-0.02, 0.042, 0.108), F(-0.062, 0.035, 0.08)], {
       seg: 12, step: 0.03 * k, capTop: 0.012 * k, capBottom: 0.018 * k,
@@ -539,23 +588,25 @@ function buildMesh(d: Dims, b: Build, o: Outfit, face: Face): THREE.BufferGeomet
   }
 
   // ---- arms and hands ----
-  const af = 1 + 0.16 * d.fat + 0.2 * d.mu, ff = 1 + 0.08 * d.fat + 0.14 * d.mu;
+  const af = (1 + 0.16 * d.fat + 0.2 * d.mu) * (1 + d.style.upperArms), ff = (1 + 0.08 * d.fat + 0.14 * d.mu) * (1 + d.style.forearms);
+  const hd = 1 + d.style.hands, wr = 1 + 0.4 * d.style.forearms, el = 1 + 0.25 * d.style.forearms;   // the hand, and the joints either end of the forearm
   const elbow = d.shoulderY - d.upper, wrist = elbow - d.fore, az = -0.012 * k;
   const cuff = wrist + 0.02 * k, sleeveEnd = top.sleeve === "long" ? cuff : d.shoulderY - 0.6 * d.upper;
   for (const [s, n] of [[-1, "R"], [1, "L"]] as const) {
     const armB = B[`arm${n}`], foreB = B[`fore${n}`], handB = B[`hand${n}`];
     const A = (rel: number, w: number, f: number, back: number, x = 0, p = 2): Ctl => ({ y: d.shoulderY + rel, w: w * k, f: f * k + az, b: back * k + az, x: (d.shoulderX + x * k) * s, p });
-    const U = d.upper, Fo = d.fore, h = k;
+    const H = (rel: number, w: number, f: number, back: number, x: number, p: number) => A(-U - Fo - rel * k * hd, w * hd, f * hd, back * hd, x * hd, p);
+    const U = d.upper, Fo = d.fore;
     m.tube([
-      A(-U - Fo - 0.162 * h, 0.01, 0.034, -0.008, -0.024, 2.6),
-      A(-U - Fo - 0.13 * h, 0.013, 0.04, -0.02, -0.013, 2.6),
-      A(-U - Fo - 0.088 * h, 0.016, 0.043, -0.03, -0.004, 2.6),
-      A(-U - Fo - 0.04 * h, 0.018, 0.04, -0.032, 0, 2.4),
-      A(-U - Fo, 0.022, 0.03, -0.027),
+      H(0.162, 0.01, 0.034, -0.008, -0.024, 2.6),
+      H(0.13, 0.013, 0.04, -0.02, -0.013, 2.6),
+      H(0.088, 0.016, 0.043, -0.03, -0.004, 2.6),
+      H(0.04, 0.018, 0.04, -0.032, 0, 2.4),
+      A(-U - Fo, 0.022 * wr, 0.03 * wr, -0.027 * wr),
       A(-U - 0.6 * Fo, 0.03 * ff, 0.034 * ff, -0.03 * ff),
       A(-U - 0.2 * Fo, 0.037 * ff, 0.043 * ff, -0.04 * ff),
-      A(-U, 0.035, 0.037, -0.041),
-      A(-0.88 * U, 0.036, 0.039, -0.039),
+      A(-U, 0.035 * el, 0.037 * el, -0.041 * el),
+      A(-0.88 * U, 0.036 * el, 0.039 * el, -0.039 * el),
       A(-0.5 * U, 0.043 * af, 0.049 * af, -0.046 * af),
       A(-0.09 * k, 0.049 * (0.4 + 0.6 * af), 0.054 * (0.5 + 0.5 * af), -0.053 * (0.5 + 0.5 * af)),
       A(-0.02 * k, 0.05 * (0.6 + 0.4 * af), 0.056, -0.056, -0.004),
@@ -563,6 +614,10 @@ function buildMesh(d: Dims, b: Build, o: Outfit, face: Face): THREE.BufferGeomet
     ], {
       seg: 12, step: 0.034 * k, capTop: 0.016 * k, capBottom: 0.012 * k, cuts: fur ? [] : [sleeveEnd],
       shape: (r, y) => {
+        if (d.style.cut) {   // in under the shoulder's muscle, out over the biceps, in above the elbow
+          const u = (d.shoulderY - y) / U, n = 1 + d.style.cut * (0.09 * gauss(u - 0.12, 0.1) - 0.09 * gauss(u - 0.34, 0.07) + 0.07 * gauss(u - 0.56, 0.1) - 0.06 * gauss(u - 0.9, 0.09));
+          r.w *= n; r.f = az + (r.f - az) * n; r.b = az + (r.b - az) * n;
+        }
         if (fur) return pad(r, y > wrist ? 0.016 : 0);
         if (y > sleeveEnd) pad(r, top.thick * 0.85 + baffle(y) + (y < sleeveEnd + 0.03 * k ? 0.003 : 0));
       },
@@ -572,7 +627,7 @@ function buildMesh(d: Dims, b: Build, o: Outfit, face: Face): THREE.BufferGeomet
       skin: (y) => (y > elbow - 0.12 ? blend(foreB, armB, elbow - 0.04 * k, elbow + 0.04 * k, y) : blend(handB, foreB, wrist - 0.015 * k, wrist + 0.02 * k, y)),
     });
     // a thumb, on the front edge of the hand
-    const tm = new THREE.Matrix4().makeTranslation(d.shoulderX * s - 0.006 * k * s, wrist - 0.035 * k, az + 0.036 * k).multiply(new THREE.Matrix4().makeRotationX(0.55));
+    const tm = new THREE.Matrix4().makeTranslation(d.shoulderX * s - 0.006 * k * s * hd, wrist - 0.035 * k * hd, az + 0.036 * k * hd).multiply(new THREE.Matrix4().makeRotationX(0.55)).scale(new THREE.Vector3(hd, hd, hd));
     m.tube([{ y: -0.068 * k, w: 0.008 * k, f: 0.009 * k, b: -0.009 * k }, { y: -0.03 * k, w: 0.011 * k, f: 0.012 * k, b: -0.012 * k }, { y: 0.01 * k, w: 0.012 * k, f: 0.014 * k, b: -0.014 * k }],
       { seg: 8, step: 0.025 * k, capBottom: 0.008 * k, m: tm, slot: fur ? "bootDark" : "skin", skin: handB });
   }
@@ -721,7 +776,8 @@ function skinZones(g: THREE.BufferGeometry, d: Dims, fc: Face): THREE.Float32Buf
 
 function head(m: Builder, d: Dims, o: Outfit, fc: Face) {
   const hs = d.hs, eyeY = d.eye, z0 = d.headZ, fur = o.top === "fur";
-  const jaw = lerp(1.05, 0.93, d.g) + 0.03 * d.mu + 0.05 * fc.jaw, full = Math.max(0, d.fat), brow = lerp(1.25, 0.6, d.g) * (1 + 0.35 * fc.brow);
+  const cut = 1 + d.style.planes;   // how sharply the face's planes are cut
+  const jaw = lerp(1.05, 0.93, d.g) + 0.03 * d.mu + 0.05 * fc.jaw + 0.035 * d.style.planes, full = Math.max(0, d.fat), brow = lerp(1.25, 0.6, d.g) * (1 + 0.35 * fc.brow) * (1 + 0.45 * d.style.planes);
   // Where the eyes sit and how big they are, and the nose's length and width, from the face.
   const er = 1 + 0.07 * fc.eyes, ex = eyeX(fc), nl = 1 + 0.07 * fc.nose, nw = 1 + 0.16 * fc.noseWidth;
   // the canon's 5.4 cm root-to-base is a man's; a woman's is about 5.0
@@ -775,7 +831,7 @@ function head(m: Builder, d: Dims, o: Outfit, fc: Face) {
     dz -= 0.0011 * gauss(fold, 0.0035) * smooth(wing + 0.004, wing - 0.004, y);
     dz -= mouthDent(x, y - MY);                                                                // under the mouth, its own mesh (below)
     // the chin's swell, on its point (pogonion) and gone by its bottom, so the underside stays one plane back to the neck
-    dz += 0.0065 * (1 + 0.5 * fc.chin) * gauss(x, 0.017 * (1 + 0.15 * fc.jaw)) * gauss(y - CHIN_PT, 0.009) * smooth(MENTON, MENTON + 0.008, y);
+    dz += 0.0065 * (1 + 0.5 * fc.chin) * (1 + 0.4 * d.style.planes) * gauss(x, 0.017 * (1 + 0.15 * fc.jaw)) * gauss(y - CHIN_PT, 0.009) * smooth(MENTON, MENTON + 0.008, y);
     dz += (0.004 + 0.004 * full + 0.0022 * fc.cheeks) * gauss(ax - 0.046, 0.018) * gauss(y + 0.03 - 0.006 * fc.cheeks, 0.02); // cheeks
     p.z += dz * fs * smooth(0.03, 0.055, (p.z - z0) / hs);
   };
@@ -791,7 +847,7 @@ function head(m: Builder, d: Dims, o: Outfit, fc: Face) {
   // the hollow under it (less in a fuller face), the temple dipping in above it, and the angle of the jaw under the ear.
   // Each is how far (head scale 1) it pushes the side of the head out, at (x, y, z) with z forward from the head's centre.
   const lean = 1 - smooth(0, 0.8, full), goZ = (HEAD_CM.tragionZ + HEAD_CM.tGo) / 100, goY = HEAD_CM.goY / 100;
-  const bones = (x: number, y: number, z: number) => smooth(0.03, 0.055, Math.abs(x)) * (
+  const bones = (x: number, y: number, z: number) => cut * smooth(0.03, 0.055, Math.abs(x)) * (
     0.0042 * (1 + 0.4 * fc.cheeks) * gauss(y + 0.022, 0.009) * gauss(z - 0.045, 0.02)
     - 0.0038 * lean * gauss(y + 0.055, 0.012) * gauss(z - 0.05, 0.016)
     - 0.0016 * gauss(y - 0.032, 0.012) * gauss(z - 0.05, 0.014)

@@ -8,6 +8,7 @@ import { smoothstep } from "@rustybuns/util";
 import ASSETS from "./assets.json";
 import { faults, wardrobe } from "./wardrobe.ts";
 import { filmFor } from "../cinema/films/index.ts";
+import { launched } from "../cinema/launch.ts";
 import { along, poseOf } from "../cinema/staging.ts";
 
 const at = (x: number, y: number, z: number) => ({ x, y, z });
@@ -49,14 +50,15 @@ export const ANCHORS: { [name: string]: Place } = {
   // The Director's audience on the flag bridge: the dais at the far end.
   "audience.floor": at(0, 0, -6),
   "audience.director": at(0, 1, -22),
-  "audience.commander": move("walk.go", 7, [0, 0, 14], [0, 0, -14]),
+  "audience.commander": move("walk.go", 7, [0, 0, -4], [0, 0, -14]),
 
   // Your career (CAREER in src/names.ts). The drill lesson in the hangar: the Chief at the deck's middle, you facing her.
   "drill.floor": at(0, 0, -20),
   "drill.instructor": at(0, 0, -8),
   "drill.recruit": at(0, 0, -5.6),
+  // (A walk covers no more than 1.4 m a second on average, or whoever it is breaks into a run.)
   // The leapfrog on the bridge: you walk in from the door, and your old drill instructor waits by the table.
-  "leap.you": move("walk.go", 5, [0, 0, 10], [0, 0, -2.4]),
+  "leap.you": move("walk.go", 5, [0, 0, 4.4], [0, 0, -2.4]),
   "leap.instructor": at(1.3, 0, -4),
   // Blackwing on the flag bridge: the admiral on the dais, you one step below.
   "wing.admiral": at(0, 1, -22),
@@ -67,6 +69,13 @@ export const ANCHORS: { [name: string]: Place } = {
   "arrival.commander": at(0, 0, -11),
 };
 
+/** Which way whoever stands at an anchor faces, radians round from +z (0, toward the door, when it isn't here). */
+export const FACING: { [anchor: string]: number } = {
+  "pit.tactical": Math.PI, "pit.sensors": Math.PI, "pit.helm": Math.PI, "pit.comms": Math.PI,
+  "drill.recruit": Math.PI, "wing.you": Math.PI, "arrival.commander": Math.PI,
+  "bridge.flag": -0.6, "bridge.aside": 0.6, "leap.instructor": -0.2,
+};
+
 export const CUES = ["hands.move", "hail.open", "ghost.replay", "walk.go"] as const;
 
 /** `war.<film>.<actor or flight>`: where a staged film's ship or wing is (src/cinema/films). */
@@ -75,6 +84,9 @@ function filmed(name: string): Place | undefined {
   const actor = s?.actors.find((a) => a.id === who), flight = s?.flights?.find((f) => f.id === who);
   if (actor) return (t) => { const p = poseOf(actor, t); return at(p.x, p.y, p.z); };
   if (flight) return (t) => at(...along(flight.path, t));
+  const launch = s?.launches?.find((l) => l.id === who), ship = s?.actors.find((a) => a.id === launch?.from);
+  // A launch is where its first craft is.
+  if (launch && ship) return (t) => at(...(launched(launch, ship, 0, t)?.at ?? [ship.at[0], ship.at[1], ship.at[2]]));
   const pod = s?.pods?.find((p) => p.id === who);
   if (pod) return (t) => at(pod.at[0] + pod.vel[0] * t, pod.at[1] + pod.vel[1] * t, pod.at[2] + pod.vel[2] * t);
   return undefined;

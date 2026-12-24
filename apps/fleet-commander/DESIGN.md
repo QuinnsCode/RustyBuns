@@ -77,6 +77,18 @@ there without the corner cutting your throat. And small films of the battle itse
   without firing on your pods, which is the only kind thing anyone does in the war, and nobody says so.
 - **Sappers** are there so a careless screen costs something you can see. The answer is the wing you kept home.
 
+## How each side launches
+
+**Duskwing: a drill.** Craft go out of round tubes in the belly, a salvo at a time, open as rings, turn as one, then part
+into wings. **Liberation: a scramble.** Some craft are always out, loose round their ships; the rest drop off open racks
+on the outside, each when it is ready. The films show this now (`?film=launch`); the battle does not yet.
+
+**Proposal for the battle (the owner's pick, nothing changed in the sim):**
+- Duskwing: a launch order fires timed salvos (7 craft from a destroyer, 19 from the flagship). A held deck is safe and
+  whole, but a carrier-killer that arrives between salvos catches the rest aboard.
+- Liberation: about a third of each wing is always up. It screens at once and is never all caught on deck, but it is
+  thin, and what drops from the racks arrives in ones and twos.
+
 ## Pillars
 
 1. **You are the admiral, not the pilot.** You never fly a fighter. You watch wings go out like sparks and you choose

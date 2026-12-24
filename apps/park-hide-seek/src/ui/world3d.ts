@@ -99,6 +99,8 @@ export class World3D {
     this.camera.updateProjectionMatrix();
   }
   zone: Zone | null = null;
+  /** A film's camera (trailer/stage.ts), in place of the player's: from, at, the vertical lens and a roll; `tags` keeps the name tags. */
+  shot: { from: [number, number, number]; at: [number, number, number]; fov: number; roll: number; tags: boolean } | null = null;
   private zoneGroup = new THREE.Group();
   private hemi = new THREE.HemisphereLight();
   private sun = new THREE.DirectionalLight();
@@ -560,6 +562,7 @@ export class World3D {
       rem.speed = Math.hypot(rem.x - ox, rem.y - oy) / Math.max(dt, 1e-3);
       this.placeChar(rem.ch, z, rem.x, rem.y, rem.yaw, rem.pitch, rem.crouch, rem.speed, rem.light, dt, rem.caught, rem.climb);
       rem.ch.root.visible = !this.dress(rem, rem.disguise, z, rem.x, rem.y);
+      rem.ch.tag.visible = this.shot?.tags ?? true;
     }
 
     // Bigfoot, when you can see him: crouched in his bush, standing tall once he's found.
@@ -569,7 +572,7 @@ export class World3D {
       this.bigfoot.root.visible = !!bf;
       if (bf) {
         this.placeChar(this.bigfoot, z, bf.x, bf.y, bf.yaw, 0, !bf.foundBy, 0, false, dt, false);
-        this.bigfoot.tag.visible = !!bf.foundBy;
+        this.bigfoot.tag.visible = !!bf.foundBy && (this.shot?.tags ?? true);
       }
     }
 
@@ -605,7 +608,8 @@ export class World3D {
 
     this.cues(v, z, now);
     this.circle(r?.circle ?? null, z, now, v.phase === "hunt");
-    if (me) this.place(z, me, cam);
+    if (this.shot) this.film(z, this.shot);
+    else if (me) this.place(z, me, cam);
     else if (follow) this.follow(z, follow.x, follow.y, follow.yaw);
     this.fall(dt);
     this.dome.position.copy(this.camera.position);
@@ -694,6 +698,18 @@ export class World3D {
     // Keep the sun's shadow box centred on you.
     this.sun.position.copy(head).add(new THREE.Vector3(-60, 80 * SKY[this.tod ?? "day"].elev + 20, 40));
     this.sun.target.position.copy(head);
+  }
+
+  /** A film's camera, never under the ground, with the sun's shadow box on what it looks at. */
+  private film(z: Zone, s: NonNullable<World3D["shot"]>) {
+    const [x, y, zz] = s.from;
+    this.camera.position.set(x, Math.max(y, z.height(x, -zz) + 0.25), zz);
+    this.camera.lookAt(...s.at);
+    this.camera.rotateZ(s.roll);
+    this.camera.fov = s.fov;
+    this.camera.updateProjectionMatrix();
+    this.sun.target.position.set(...s.at);
+    this.sun.position.set(...s.at).add(new THREE.Vector3(-60, 80 * SKY[this.tod ?? "day"].elev + 20, 40));
   }
 
   /** Spectating: orbit someone. */

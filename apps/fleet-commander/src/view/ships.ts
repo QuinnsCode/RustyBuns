@@ -9,6 +9,7 @@ import type { ShipKind } from "../names.ts";
 import { Piece, V, beam, rod } from "./piece.ts";
 import { bulwarkPieces, corvettePieces, girderPieces, hivePieces, minelayerPieces, stationPieces } from "./rim-ships.ts";
 import { ARGUS, BASTION, PROVENDER, CORVETTE, HIVE, LANCE, ORBITAL, SHEETS, SOVEREIGN, SOWER, TIDEWALL, WARDEN, type Antennae, type DreadnoughtSheet, type Fin, type Hangar, type InterdictorSheet, type LanceSheet, type Plan, type SensorSheet, type Spinal, type WedgeSheet } from "./sheets.ts";
+import { tubesOf, type Tubes } from "./launch-gear.ts";
 
 /** A wedge hull's shape, read off its sheet: how wide it is at x, and where its deck and keel are at (x, z). */
 export function wedgeForm(s: WedgeSheet) {
@@ -35,8 +36,20 @@ export function wedgeForm(s: WedgeSheet) {
 }
 type Form = ReturnType<typeof wedgeForm>;
 
+/** One side of the belly between plan points p (fore) and q, left open where the drum goes through: the arc's near half
+ *  is fanned from the fore edge and the rest from the aft one (`open_belly` in blender/hulls.py is the same). */
+function openBelly(edgeP: THREE.Vector3, edgeQ: THREE.Vector3, keelQ: THREE.Vector3, keelP: THREE.Vector3, d: Tubes, side: number): [THREE.Vector3, THREE.Vector3, THREE.Vector3][] {
+  const N = 16, arc = Array.from({ length: N + 1 }, (_, i) => {
+    const a = Math.PI * (1 - i / N), x = d.x + Math.cos(a) * d.radius, z = Math.sin(a) * d.radius, k = (x - edgeQ.x) / (edgeP.x - edgeQ.x);
+    const mid = keelQ.y + (keelP.y - keelQ.y) * k, wide = Math.abs(edgeQ.z + (edgeP.z - edgeQ.z) * k);
+    return V(x, mid + (edgeQ.y - mid) * (z / wide), z * side);
+  });
+  const from = (e: THREE.Vector3) => Math.atan2(Math.abs(e.z), e.x - d.x), m = Math.round(N * (1 - (from(edgeP) + from(edgeQ)) / 2 / Math.PI));
+  return [[keelQ, edgeQ, arc[0]!], ...arc.slice(0, -1).map((a, i): [THREE.Vector3, THREE.Vector3, THREE.Vector3] => [a, arc[i + 1]!, i < m ? edgeQ : edgeP]), [arc[m]!, edgeQ, edgeP], ...(edgeP.distanceTo(keelP) > 1e-6 ? [[arc[N]!, edgeP, keelP] as [THREE.Vector3, THREE.Vector3, THREE.Vector3]] : [])];
+}
+
 /** The hull slab: the plan's outline at the edge's thickness, roofed up to the spine and keeled down under it. */
-function wedgeHull(s: WedgeSheet, form: Form) {
+function wedgeHull(s: WedgeSheet, form: Form, drum?: Tubes) {
   const tris: number[] = [];
   const tri = (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3) => {
     // Wound so the face looks away from the spine (a point on the centreline, kept inside the hull's length).
@@ -53,7 +66,8 @@ function wedgeHull(s: WedgeSheet, form: Form) {
       const top = (r: Plan) => o(r, s.edge / 2), bot = (r: Plan) => o(r, -s.edge / 2);
       const ridge = (r: Plan) => V(r[0], form.deck(r[0], 0), 0), keel = (r: Plan) => V(r[0], form.keel(r[0], 0), 0);
       quad(top(p), top(q), ridge(q), ridge(p));
-      quad(bot(p), bot(q), keel(q), keel(p));
+      if (drum && drum.x < p[0] && drum.x > q[0]) for (const t of openBelly(bot(p), bot(q), keel(q), keel(p), drum, side)) tri(...t);
+      else quad(bot(p), bot(q), keel(q), keel(p));
       if (p[1] > 0 || q[1] > 0) quad(top(p), top(q), bot(q), bot(p));
     }
   }
@@ -65,7 +79,7 @@ function wedgeHull(s: WedgeSheet, form: Form) {
 
 // What the navy's wedges share: the pieces any of their sheets describe.
 
-const hullPiece = (s: WedgeSheet, form: Form) => new Piece().add(wedgeHull(s, form), "hull");
+const hullPiece = (s: WedgeSheet, form: Form, drum?: Tubes) => new Piece().add(wedgeHull(s, form, drum), "hull");
 
 /** A spinal gun `z` out from the spine: two rails along the deck, the barrel between them, coil rings, a muzzle collar. */
 function spinalGun(gun: Piece, s: WedgeSheet, form: Form, sp: Spinal, z = 0) {
@@ -118,6 +132,22 @@ function hangarSlot(form: Form, hs: Hangar) {
   hg.add(new THREE.BoxGeometry(hl, hs.deep, hs.wide), "dark", V(hx, belly + hs.deep / 2 - 1.5, 0));
   for (const z of [-1, 1]) hg.add(new THREE.BoxGeometry(hl, 2, 4), "window", V(hx, belly - 1.6, (z * (hs.wide + 4)) / 2));
   return hg;
+}
+
+/** The launch drum: a skirt out of the belly, a plate with a round mouth for each tube, and each tube up to its closed
+ *  end with a ring of light round both. */
+function launchDrum(t: Tubes, skirtTo: number) {
+  const dr = new Piece(), plate = new THREE.Shape().absarc(0, 0, t.radius - 6, 0, Math.PI * 2, false);
+  dr.add(new THREE.CylinderGeometry(t.radius, t.radius, skirtTo - t.mouth - 6, 32, 1, true), "hull", V(t.x, (skirtTo + t.mouth + 6) / 2, 0));
+  dr.add(new THREE.CylinderGeometry(t.radius, t.radius - 6, 6, 32, 1, true), "dark", V(t.x, t.mouth + 3, 0));
+  for (const { x, z } of tubesOf(t)) {
+    plate.holes.push(new THREE.Path().absarc(x - t.x, -z, t.bore, 0, Math.PI * 2, true));
+    dr.add(new THREE.CylinderGeometry(t.bore, t.bore, t.breech - t.mouth, 20, 1, true), "dark", V(x, (t.breech + t.mouth) / 2, z));
+    dr.add(new THREE.CircleGeometry(t.bore, 20).rotateX(Math.PI / 2), "dark", V(x, t.breech, z));
+    dr.add(new THREE.TorusGeometry(t.bore + 2, 1.6, 4, 20).rotateX(Math.PI / 2), "window", V(x, t.mouth, z));
+    dr.add(new THREE.TorusGeometry(t.bore * 0.7, 1.6, 4, 16).rotateX(Math.PI / 2), "window", V(x, t.breech - 2, z));
+  }
+  return dr.add(new THREE.ShapeGeometry(plate, 20).rotateX(-Math.PI / 2), "plate", V(t.x, t.mouth, 0));
 }
 
 /** A pair of turrets per station, each a round base, a housing and twin barrels laid forward. */
@@ -189,11 +219,12 @@ function lancePieces(s: LanceSheet): Record<string, Piece> {
   const form = wedgeForm(s), rand = mulberry32(s.seed), deckTop = s.edge / 2 + s.roof, f = s.fin;
   const back = f.foot[0] - f.sweep;
   return {
-    hull: hullPiece(s, form),
+    hull: hullPiece(s, form, s.tubes),
     spinal: spinalGun(new Piece(), s, form, s.spinal),
     fin: finBlade(new Piece(), f, deckTop),
     drives: sternDrives(s),
     hangar: hangarSlot(form, s.hangar),
+    tubes: launchDrum(s.tubes, -s.edge / 2),
     turrets: deckTurrets(s, form),
     pointDefence: edgeDefence(s, form, rand),
     antennae: mastsAndDish(s.antennae, back - f.topLength * 0.2, back - f.topLength * 0.8, deckTop + f.tall + 3),
@@ -224,12 +255,13 @@ function dreadnoughtPieces(s: DreadnoughtSheet): Record<string, Piece> {
   });
   const [tx, tl] = s.citadel.tiers.at(-1)!;
   return {
-    hull: hullPiece(s, form),
+    hull: hullPiece(s, form, s.tubes),
     spinal,
     citadel,
     fins,
     drives: sternDrives(s),
     hangar: hangarSlot(form, s.hangar),
+    tubes: launchDrum(s.tubes, -s.edge / 2),
     turrets: deckTurrets(s, form),
     pointDefence: edgeDefence(s, form, rand),
     antennae: mastsAndDish(s.antennae, tx + tl * 0.3, tx - tl * 0.3, top + 4),

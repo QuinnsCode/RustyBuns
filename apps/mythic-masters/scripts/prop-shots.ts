@@ -1,4 +1,4 @@
-// The region props' pictures: `bun scripts/prop-shots.ts <outdir> [--sheet "only=2&size=480"] [--name sheet] [--cols 3]` draws the contact
+// The region props' pictures: `bun scripts/prop-shots.ts <outdir> [--sheet "only=2&size=480"] [--name sheet] [--cols 3] [--wide 254]` draws the contact
 // sheet of all 48 (or what the query asks for, scripts/props-page.ts), and `--trail [1,2]` stands on each region's trail in
 // the running game and shoots a prop of each kind from the path. `--phone` for 390x844, `--app <dir>` for another
 // checkout's game, from the same spots (the before of a before and after).
@@ -9,9 +9,8 @@ import { propsOf } from "../src/world/props.ts";
 import { pointAt, TRAILS } from "../src/world/trail.ts";
 import { ownerAt } from "../src/world/world.ts";
 
-const W = 254;
 const argv = process.argv.slice(2), opt = (k: string) => { const i = argv.indexOf(k); return i < 0 ? undefined : argv[i + 1]; };
-const out = resolve(argv[0] ?? "prop-shots"), phone = argv.includes("--phone"), app = resolve(opt("--app") ?? join(import.meta.dir, ".."));
+const out = resolve(argv[0] ?? "prop-shots"), phone = argv.includes("--phone"), W = Number(opt("--wide") ?? 254), app = resolve(opt("--app") ?? join(import.meta.dir, ".."));
 mkdirSync(out, { recursive: true });
 const [vite, chrome] = await Promise.all([startVite(app), launchChrome()]);
 const save = async (tab: Awaited<ReturnType<typeof openTab>>, name: string, clip?: object) => { const s = await tab.call("Page.captureScreenshot", { format: "jpeg", quality: 84, ...(clip && { clip, captureBeyondViewport: true }) }); writeFileSync(join(out, `${name}.jpg`), Buffer.from(s.data, "base64")); console.log(`${name}.jpg`); };

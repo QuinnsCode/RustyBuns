@@ -3,6 +3,7 @@
 // numbers only. A neighbour's code never runs in that scene, and what a frame sends is checked here like anything else
 // from outside. No DOM.
 import { arr, bool, check, int, num, obj, oneOf, opt, raw, str, type Of } from "@rustybuns/util/guard";
+import { Game } from "./play.ts";
 
 /** A plot is this many units square, centred on 0: the kit's SIZE and the galaxy's. */
 export const PLOT = 200;
@@ -92,9 +93,9 @@ export const DAY: Mood = {
 export const WALLS = 32;
 const Solid = str(WALLS * WALLS, { min: WALLS * WALLS, re: /^[01]+$/ });
 /** `hop`: how high a walker bounces there (low gravity). */
-export const Land = obj({ parts: arr(Part, 300), mood: opt(Mood), solid: opt(Solid), moves: opt(arr(Mover, 64)), hop: opt(num(0, 6)), chimes: opt(arr(Chime, 16)), ride: opt(Ride), sea: opt(Sea) });
+export const Land = obj({ parts: arr(Part, 300), mood: opt(Mood), solid: opt(Solid), moves: opt(arr(Mover, 64)), hop: opt(num(0, 6)), chimes: opt(arr(Chime, 16)), ride: opt(Ride), sea: opt(Sea), game: opt(Game) });
 export type Land = Of<typeof Land>;
-const Said = obj({ parts: arr(Part, 300), mood: opt(raw), solid: opt(raw), moves: opt(raw), hop: opt(raw), chimes: opt(raw), ride: opt(raw), sea: opt(raw) });
+const Said = obj({ parts: arr(Part, 300), mood: opt(raw), solid: opt(raw), moves: opt(raw), hop: opt(raw), chimes: opt(raw), ride: opt(raw), sea: opt(raw), game: opt(raw) });
 const Moves = arr(Mover, 64), Hop = num(0, 6), Chimes = arr(Chime, 16);
 
 /** Whether a walker may stand at (x, z) on this land, each from 0 to 1 across the plot (x east, z south). */
@@ -163,11 +164,14 @@ export function landFrom(said: unknown): Land | null {
   const mood = check(Mood, land.mood), solid = check(Solid, land.solid), hop = check(Hop, land.hop), chimes = check(Chimes, land.chimes), sea = check(Sea, land.sea);
   // A ride only on a mover that goes somewhere, and never off the plot (a rider is a walker).
   const ride = check(Ride, land.ride), carried = ride ? moves[ride.a] : undefined;
+  // A game only when every mover it speaks of came too.
+  const game = check(Game, land.game), named = game ? [...game.spots.flatMap((s) => s.a ?? []), ...game.gates.map((g) => g.a)] : [];
   const onPlot = (p: readonly number[]) => p.every((v, i) => i % 3 === 1 || Math.abs(v) < PLOT / 2);
   return {
     parts, ...(mood ? { mood } : {}), ...(solid ? { solid } : {}), ...(parts.some((p) => p.a !== undefined) ? { moves } : {}),
     ...(hop ? { hop } : {}), ...(chimes?.length ? { chimes } : {}), ...(ride && carried?.path && onPlot(carried.path) ? { ride } : {}),
     ...(sea ? { sea } : {}),
+    ...(game && named.every((a) => moves[a] && parts.some((p) => p.a === a)) ? { game } : {}),
   };
 }
 

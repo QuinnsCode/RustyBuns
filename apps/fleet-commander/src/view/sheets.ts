@@ -5,6 +5,7 @@
 // No DOM and no three.js here: a sheet is plain data, so a test or a page can read it. The craft's sheets are in
 // `craft-sheets.ts`.
 import type { ShipKind } from "../names.ts";
+import type { Racks, Tubes } from "./launch-gear.ts";
 import type { Station } from "./piece.ts";
 
 /** A point in the plan (x, z), metres. */
@@ -57,7 +58,7 @@ export type Antennae = { tall: number; dish: number };
 
 /** The Lance-class destroyer's sheet: a wedge with a spinal gun down its middle (the lance it is named for), a swept
  *  command fin well aft and a ventral hangar slot. */
-export type LanceSheet = WedgeSheet & { spinal: Spinal; fin: Fin; hangar: Hangar; antennae: Antennae };
+export type LanceSheet = WedgeSheet & { spinal: Spinal; fin: Fin; hangar: Hangar; tubes: Tubes; antennae: Antennae };
 
 export const LANCE: LanceSheet = {
   id: "destroyer",
@@ -71,7 +72,8 @@ export const LANCE: LanceSheet = {
   spinal: { from: -280, to: 720, radius: 13, trenchWide: 46, trenchDeep: 18, ringPitch: 120 },
   fin: { foot: [-330, -700], tall: 150, topLength: 220, sweep: 140, thick: 26, windows: 9 },
   drives: { block: [70, 360, 92], bells: [[-120, 70, 58], [-40, 56, 70], [40, 56, 70], [120, 70, 58]], depth: 14 },
-  hangar: { from: 40, to: -260, wide: 120, deep: 20 },
+  hangar: { from: -250, to: -480, wide: 120, deep: 20 },
+  tubes: { x: -120, radius: 116, rings: [{ count: 1, radius: 0 }, { count: 6, radius: 74 }], bore: 32, mouth: -84, breech: 24 },
   turrets: { at: [[260, 0.42], [80, 0.5], [-100, 0.52], [-280, 0.5], [-460, 0.44]], base: 34, barrel: 46 },
   pointDefence: { pitch: 120, size: 12 },
   antennae: { tall: 60, dish: 36 },
@@ -88,6 +90,7 @@ export type DreadnoughtSheet = WedgeSheet & {
   citadel: { tiers: readonly (readonly [x: number, length: number, wide: number, high: number])[]; windows: number };
   fins: Fin & { z: number };
   hangar: Hangar;
+  tubes: Tubes;
   antennae: Antennae;
 };
 
@@ -106,6 +109,7 @@ export const SOVEREIGN: DreadnoughtSheet = {
   fins: { foot: [-1200, -1660], tall: 300, topLength: 240, sweep: 190, thick: 40, windows: 8, z: 480 },
   drives: { block: [140, 980, 220], bells: [[-390, 150, 130], [-195, 170, 150], [0, 170, 150], [195, 170, 150], [390, 150, 130]], depth: 30 },
   hangar: { from: -320, to: -1150, wide: 300, deep: 50 },
+  tubes: { x: -60, radius: 192, rings: [{ count: 1, radius: 0 }, { count: 6, radius: 74 }, { count: 12, radius: 150 }], bore: 32, mouth: -216, breech: -104 },
   turrets: { at: [[900, 0.5], [560, 0.56], [220, 0.6], [-120, 0.6], [-460, 0.62], [-800, 0.64], [-1140, 0.66], [-1480, 0.6]], base: 70, barrel: 100 },
   pointDefence: { pitch: 170, size: 24 },
   antennae: { tall: 130, dish: 90 },
@@ -308,6 +312,8 @@ export type HiveSheet = HullSheet & {
   combs: { from: number; to: number; z: number; wide: number; high: number; pylons: readonly number[] };
   /** Launch cells on each slab's outer face: `rows` of `columns` six-sided mouths, `radius` each. */
   cells: { rows: number; columns: number; radius: number };
+  /** Open cradles on the slabs' tops and undersides, where its craft hang outside. */
+  cradles: Racks;
   bridge: { x: number; size: readonly [length: number, high: number, wide: number]; lift: number; windows: number };
   /** Drive cylinders behind the keel, `[z, y, radius]`, `length` long. */
   drives: { at: readonly (readonly [z: number, y: number, radius: number])[]; length: number };
@@ -326,6 +332,7 @@ export const HIVE: HiveSheet = {
   head: { profile: [[440, -80], [600, -80], [680, -30], [680, 36], [600, 90], [440, 90]], wide: 230 },
   combs: { from: -430, to: 330, z: 270, wide: 140, high: 190, pylons: [-340, -60, 220] },
   cells: { rows: 3, columns: 11, radius: 28 },
+  cradles: { from: -360, pitch: 62, count: 11, z: 290, y: 124, prong: 6, apart: 32 },
   bridge: { x: 400, size: [130, 54, 120], lift: 60, windows: 9 },
   drives: { at: [[-56, 0, 50], [56, 0, 50], [-260, 0, 44], [260, 0, 44]], length: 130 },
   patches: { count: 60, size: 46 },
