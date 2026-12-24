@@ -320,7 +320,8 @@ export function showPanel(el: Element, title: string, closed: () => void) {
   head.append(name, close);
   box.append(head, el);
   box.addEventListener("close", () => { box.remove(); closed(); });
-  document.body.append(box);
+  // over an amp's window (DeviceWindow.tsx) it goes in that window: nothing outside an open modal can be pressed
+  (document.querySelector("dialog.dev-win[open]") ?? document.body).append(box);
   box.show();
 }
 

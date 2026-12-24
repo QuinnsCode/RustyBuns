@@ -1,7 +1,8 @@
 // QPedals: the pedalboard. Drag a pedal to move it, drag from jack to jack to run a cable, click a cable to pull it, step
 // on a footswitch. The sound goes right to left, In to Out, as on a real board. src/amp/pedals.ts says what a board is.
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { addPedal, BOARD_W, boardH, BOX_IDS, BOXES, IN, inside, OUT, PEDAL_H, PEDAL_W, plugIn, route, shift, takePedal, type Board, type Pedal } from "../amp/pedals.ts";
+import { benchCircuit, readBench } from "../amp/bench-kept.ts";
+import { addPedal, BOARD_W, boardH, BOX_IDS, BOXES, boxOf, IN, inside, OUT, OWN_COLOR, PEDAL_H, PEDAL_W, plugIn, route, shift, takePedal, type Board, type Pedal } from "../amp/pedals.ts";
 
 interface Spot { x: number; y: number }
 const newId = () => crypto.randomUUID().slice(0, 8);
@@ -25,20 +26,23 @@ export function Dial(props: { x: number; y: number; r: number; v: number }) {
   return <><circle cx={x} cy={y} r={r} className="q-dial" /><path d={`M${x + s * 0.25} ${y - c * 0.25}L${x + s * 0.88} ${y - c * 0.88}`} className="q-dial-hand" /></>;
 }
 
+/** Dials drawn on a pedal; one of your own with more has them all as sliders. */
+const MOST_DIALS = 3;
+
 function PedalArt({ p, picked }: { p: Pedal; picked: boolean }) {
-  const box = BOXES[p.box], gap = PEDAL_W / box.knobs.length, tight = box.knobs.length > 2;
+  const box = boxOf(p), dials = box.knobs.slice(0, MOST_DIALS), gap = PEDAL_W / dials.length, tight = dials.length > 2, name = box.name.length > 10 ? `${box.name.slice(0, 9)}…` : box.name;
   return (
     <>
       <rect x={3} y={7} width={PEDAL_W} height={PEDAL_H} rx={12} opacity={0.45} />
       <rect width={PEDAL_W} height={PEDAL_H} rx={12} fill={box.color} className={picked ? "q-box picked" : "q-box"} />
       <circle cx={PEDAL_W / 2} cy={14} r={5} className={p.on ? "q-led on" : "q-led"} />
-      {box.knobs.map((k, i) => (
+      {dials.map((k, i) => (
         <g key={k.key}>
           <Dial x={gap * (i + 0.5)} y={46} r={tight ? 16 : 20} v={p.knobs[i] ?? k.dflt} />
-          <text x={gap * (i + 0.5)} y={84} fontSize={tight ? 12 : 14}>{k.name}</text>
+          <text x={gap * (i + 0.5)} y={84} fontSize={tight ? 12 : 14}>{k.name.slice(0, tight ? 6 : 9)}</text>
         </g>
       ))}
-      <text x={PEDAL_W / 2} y={111} fontSize={20}>{box.name}</text>
+      <text x={PEDAL_W / 2} y={111} fontSize={20}>{name}</text>
       <g data-foot="">
         <rect x={20} y={118} width={PEDAL_W - 40} height={54} fill="transparent" />
         <circle cx={PEDAL_W / 2} cy={145} r={21} className="q-foot-ring" />
@@ -65,7 +69,7 @@ export function BoardArt(props: { board: Board; picked?: string | null; onPull?:
       })}
       {b.pedals.map((p) => (
         <g key={p.id} className="q-ped" data-pedal={p.id} transform={`translate(${p.x} ${p.y})`}
-          {...(props.onKey ? { tabIndex: 0, role: "button", "aria-label": `${BOXES[p.box].name}, ${p.on ? "on" : "off"}`, "aria-pressed": p.id === props.picked, onKeyDown: (e: KeyboardEvent) => props.onKey?.(e, p.id) } : {})}>
+          {...(props.onKey ? { tabIndex: 0, role: "button", "aria-label": `${boxOf(p).name}, ${p.on ? "on" : "off"}`, "aria-pressed": p.id === props.picked, onKeyDown: (e: KeyboardEvent) => props.onKey?.(e, p.id) } : {})}>
           <PedalArt p={p} picked={p.id === props.picked} />
         </g>
       ))}
@@ -88,6 +92,17 @@ export function PedalsEditor(props: { board: Board; /** `group` joins one drag o
   const h = boardH(board), path = route(board), one = board.pedals.find((p) => p.id === picked);
   const put = (b: Board, group?: string) => { setSay(""); props.onBoard(b, group); };
   const change = (p: Pedal, group?: string) => put({ ...board, pedals: board.pedals.map((q) => (q.id === p.id ? p : q)) }, group);
+
+  // what's on Q Amp's bench, read again when you come back from it in another tab
+  const [own, setOwn] = useState(readBench);
+  useEffect(() => { const look = () => setOwn(readBench()); addEventListener("focus", look); return () => removeEventListener("focus", look); }, []);
+  const addOwn = () => {
+    const made = own && benchCircuit(own);
+    if (!made) return;
+    if (typeof made === "string") return setSay(made);
+    const id = newId();
+    put(addPedal(board, id, { box: "own", circuit: made.circuit }, undefined, made.knobs)); setPicked(id);
+  };
 
   const spot = (e: PointerEvent): Spot => {
     const m = svg.current?.getScreenCTM();
@@ -149,20 +164,20 @@ export function PedalsEditor(props: { board: Board; /** `group` joins one drag o
         <section>
           {one ? (
             <>
-              <h3>{BOXES[one.box].name}</h3><p className="dim">{BOXES[one.box].is}</p>
+              <h3>{boxOf(one).name}</h3><p className="dim">{boxOf(one).is}</p>
               <div className="q-tools">
                 <button className={one.on ? "ghost on" : "ghost"} aria-pressed={one.on} onClick={() => change({ ...one, on: !one.on })}>{one.on ? "On" : "Off"}</button>
                 <button className="ghost" disabled={path.ids.indexOf(one.id) <= 0} onClick={() => put(shift(board, one.id, -1))}>Earlier</button>
                 <button className="ghost" disabled={!path.ids.includes(one.id) || path.ids.at(-1) === one.id} onClick={() => put(shift(board, one.id, 1))}>Later</button>
-                <button className="ghost" onClick={() => { const id = newId(); put(addPedal(board, id, one.box, one.id, one.knobs)); setPicked(id); }}>Copy</button>
+                <button className="ghost" onClick={() => { const id = newId(); put(addPedal(board, id, one, one.id, one.knobs)); setPicked(id); }}>Copy</button>
                 <button className="ghost" onClick={() => { put(takePedal(board, one.id)); setPicked(null); }}>Take off</button>
               </div>
-              {BOXES[one.box].knobs.map((k, i) => {
+              {boxOf(one).knobs.map((k, i) => {
                 const v = one.knobs[i] ?? k.dflt;
                 return (
                   <label key={k.key} className="fader"><span className="silk">{k.name}</span>
                     <input type="range" min={0} max={100} value={Math.round(v * 10)} aria-label={k.name}
-                      onChange={(e) => { const at = Number(e.currentTarget.value) / 10; change({ ...one, knobs: BOXES[one.box].knobs.map((q, j) => (j === i ? at : one.knobs[j] ?? q.dflt)) }, `${one.id}:${k.key}`); }} />
+                      onChange={(e) => { const at = Number(e.currentTarget.value) / 10; change({ ...one, knobs: boxOf(one).knobs.map((q, j) => (j === i ? at : one.knobs[j] ?? q.dflt)) }, `${one.id}:${k.key}`); }} />
                     <output>{v.toFixed(1)}</output></label>
                 );
               })}
@@ -173,9 +188,12 @@ export function PedalsEditor(props: { board: Board; /** `group` joins one drag o
           <h3>Add a pedal</h3>
           <div className="q-case">
             {BOX_IDS.map((box) => (
-              <button key={box} className="ghost" data-box={box} title={BOXES[box].is} onClick={() => { const id = newId(); put(addPedal(board, id, box)); setPicked(id); }}><i style={{ background: BOXES[box].color }} />{BOXES[box].name}</button>
+              <button key={box} className="ghost" data-box={box} title={BOXES[box].is} onClick={() => { const id = newId(); put(addPedal(board, id, { box })); setPicked(id); }}><i style={{ background: BOXES[box].color }} />{BOXES[box].name}</button>
             ))}
           </div>
+          <h3>Your own circuit</h3>
+          {own ? <div className="q-case"><button className="ghost" data-own="" title="The board on Q Amp's bench, with its knobs as you left them" onClick={addOwn}><i style={{ background: OWN_COLOR }} />{own.name}</button></div>
+            : <p className="dim">Drop a tscircuit board on <a href="/amp.html" target="_blank" rel="noreferrer">Q Amp's bench</a>, and it can go on this board too.</p>}
         </section>
       </div>
     </div>

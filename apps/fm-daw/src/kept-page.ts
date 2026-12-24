@@ -2,7 +2,7 @@
 import { eqosys } from "@rustybuns/util/eqosys";
 import { APP, EQOSYS, SIGN_IN_FROM } from "./account.ts";
 import { keptClient } from "./kept-client.ts";
-import { PedalsReply, SetsReply, StacksReply } from "./kept.ts";
+import { PedalsReply, SetsReply, SetupsReply, StacksReply } from "./kept.ts";
 
 /** The shared sign-in on a page that has none of its own (the one the front door and the studio keep). */
 export function signIn() {
@@ -14,3 +14,5 @@ export function signIn() {
 export const myPedals = () => { const s = signIn(); return keptClient("pedals", PedalsReply, location.origin, s.token, s.ready); };
 export const myStacks = () => { const s = signIn(); return keptClient("stacks", StacksReply, location.origin, s.token, s.ready); };
 export const mySets = () => { const s = signIn(); return keptClient("sets", SetsReply, location.origin, s.token, s.ready); };
+/** QDAW's saved pedalboards and amps; `signedIn` says whether a call that came back empty had an account to ask. */
+export const mySetups = () => { const s = signIn(); return { ...keptClient("setups", SetupsReply, location.origin, s.token, s.ready), signedIn: () => s.token() !== null }; };

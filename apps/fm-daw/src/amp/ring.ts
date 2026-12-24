@@ -2,7 +2,7 @@
 // and they hand blocks on through rings in a SharedArrayBuffer. Each hand-over is one block late (128 samples,
 // 2.7 ms at 48 kHz), so with every part inside its budget the sound is the one-thread rig's, a block later per
 // hop. No DOM and no Bun here: the worklet (worklet.ts), the workers (part-worker.ts) and the tests run it.
-import { FULL_SCALE, Scoped, applySettings, limit, type Live } from "./live.ts";
+import { FULL_SCALE, Scoped, applySettings, heard, type Live } from "./live.ts";
 import type { ToAmp } from "./messages.ts";
 
 /** Samples in a block: the audio thread's render quantum, the only size a split plays. */
@@ -151,8 +151,8 @@ export class Head {
         this.loopGain = this.loopEnv > LOOP_CEILING ? LOOP_CEILING / this.loopEnv : 1;
         wl *= this.loopGain; wr *= this.loopGain;
       }
-      const l = limit(w ? x + w * wl : input[i]);
-      const r = w ? limit(x + w * wr) : l;
+      const l = heard(this.live, w ? x + w * wl : input[i]);
+      const r = w ? heard(this.live, x + w * wr) : l;
       left[i] = l;
       if (right) right[i] = r;
       peak = Math.max(peak, Math.abs(l), Math.abs(r));

@@ -26,7 +26,7 @@ import { appsIn, folded, isPinned, Layout, layoutOf, moved, opened, pinned, SECT
 import { runeButton, RUNES, type RuneId } from "./runes.ts";
 import { myDesigns } from "./studio/my-designs.ts";
 import { keptClient } from "./kept-client.ts";
-import { PedalsReply, SetsReply, StacksReply } from "./kept.ts";
+import { PedalsReply, SetsReply, SetupsReply, StacksReply } from "./kept.ts";
 import { joinTarget } from "./join.ts";
 import { mountEventMenu } from "./event-menu.ts";
 import { mountShell } from "./shell.ts";
@@ -290,6 +290,7 @@ const KINDS: { kind: string; many: string; path: PathId; dare: string }[] = [
   { kind: "Board", many: "Pedal boards", path: "amps", dare: "Build a pedal board" },
   { kind: "Stack", many: "Speaker stacks", path: "speakers", dare: "Build your first stack" },
   { kind: "Set", many: "Sets", path: "instruments", dare: "Pick a set" },
+  { kind: "Setup", many: "Pedalboards and amps", path: "daw", dare: "Save a pedalboard or an amp" },
 ];
 const kindOf = (path: PathId) => KINDS.find((k) => k.path === path)?.kind ?? "Saved";
 const words = (id: string) => id.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
@@ -428,6 +429,7 @@ async function loadSaved() {
     keptClient("pedals", PedalsReply, location.origin, token).list(),
     keptClient("stacks", StacksReply, location.origin, token).list(),
     keptClient("sets", SetsReply, location.origin, token).list(),
+    keptClient("setups", SetupsReply, location.origin, token).list(),
   ]);
   saved = KINDS.flatMap((k, i) => (lists[i] ?? []).map((it) => ({ kind: k.kind, path: k.path, id: it.id, name: it.name, at: it.at ?? 0 })));
   saved.sort((a, b) => b.at - a.at);
