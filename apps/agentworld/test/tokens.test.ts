@@ -5,7 +5,8 @@
 // tool the owner chose to add (2026-12-01: page_read_file, so a new session can read a world it didn't write; 2026-12-02: the
 // one line that says a change is a world_edit, not a rebuild; 2026-12-03: the shaped grounds, peak, lake, river, waves,
 // currents, fish and swimmers in KIT_CALLS, #6914 and #6913, about 40 tokens each allowed; 2026-12-16: twenty placed parts and
-// scatters, towers to Ferris wheels, the owner's ask for more built-in assets, about 58 tokens).
+// scatters, towers to Ferris wheels, the owner's ask for more built-in assets, about 58 tokens; 2026-12-23: move, ride, bounce, chime and the six
+// game calls, #8134 and #8322, 68 tokens).
 import { expect, test } from "bun:test";
 import { int, obj, str } from "@rustybuns/util/guard";
 import { measure, table, TALLER } from "./session.ts";

@@ -225,8 +225,10 @@ world-frame { display: contents; }
 .galaxy-layer canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 /* A world being read for its shapes: run, never seen. */
 .galaxy-reader { position: fixed; left: -10000px; top: 0; width: 320px; height: 240px; border: 0; visibility: hidden; }
-.galaxy-where, .galaxy-hint { position: absolute; left: 50%; transform: translateX(-50%); margin: 0; padding: 6px 14px; max-width: calc(100% - 24px); box-sizing: border-box; border-radius: 999px; background: rgba(8, 8, 24, .72); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.galaxy-where, .galaxy-hint, .galaxy-game { position: absolute; left: 50%; transform: translateX(-50%); margin: 0; padding: 6px 14px; max-width: calc(100% - 24px); box-sizing: border-box; border-radius: 999px; background: rgba(8, 8, 24, .72); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
 .galaxy-where { top: 14px; font-weight: 600; }
+.galaxy-game { top: 52px; font-weight: 600; font-size: 15px; }
+.galaxy-game:empty { display: none; }
 .galaxy-hint { bottom: 14px; color: #c9cfe8; font-size: 12px; }
 .galaxy-stick { display: none; position: absolute; left: 24px; bottom: 24px; width: 120px; height: 120px; border-radius: 50%; background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .25); touch-action: none; }
 .galaxy-stick i { position: absolute; left: 36px; top: 36px; width: 48px; height: 48px; border-radius: 50%; background: rgba(255, 255, 255, .45); }
