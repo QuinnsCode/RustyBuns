@@ -128,7 +128,7 @@ import { face, Lab } from "./lab.ts";
 import { lockCamera, sideTurn } from "./lock-camera.ts";
 import { DuelCamera } from "./duel-camera.ts";
 import { DuelLook, SOFT } from "./duel-look.ts";
-import { dodgeNow, handsOf, type Moment as Staged, MOMENTS, stand } from "./duel-stage.ts";
+import { handsOf, type Moment as Staged, MOMENTS, stand } from "./duel-stage.ts";
 import { tsSim, wasmSim, type Live, type Sim } from "./sim-wasm.ts";
 import simWasm from "./sim.wasm?url";
 
@@ -3412,7 +3412,7 @@ Object.assign(window, {
           const s = staged;
           if (!s) return IDLE;
           if (++s.n < 0) { stand(x, mo.gap); return IDLE; } // the camera settles first
-          held = new Set([...mo.hold, ...(o.moment === "dodge" && dodgeNow(x) ? ["dash", "right"] : [])]);
+          held = new Set(typeof mo.hold === "function" ? mo.hold(x) : mo.hold);
           return handsOf(mo, x, s.n);
         };
         if (o.light !== undefined) duelLook?.light(o.light);

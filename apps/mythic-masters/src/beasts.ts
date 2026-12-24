@@ -29,6 +29,7 @@ import type { Motion } from "./moves.ts";
 import { FX_TIME, fieldLook, type FieldLook } from "./effects.ts";
 import type { Field } from "./fields.ts";
 import { ARENA, HANG, held, poise, RISE, swingOf, type Fighter } from "./sim.ts";
+import { tellOf } from "./tells.ts";
 
 const B64 = str(1 << 24, { min: 0, re: /^[A-Za-z0-9+/=]*$/ });
 /** The rig sidecar: auto-rig's result over the wire, plus which tips are feet. The model is normalized
@@ -798,6 +799,7 @@ export class Puppet {
   private wasStun = false;
   private planted = 0;   // 0 to 1: planted behind a swing's armour (sim poise)
   private bared = 0;     // 0 to 1: reared back over something it will throw, chest open to a jab
+  private spent = 0;     // 0 to 1: sagging through a big swing's recovery, nothing left to answer with
   private walk = 0;
   private sway = 0;
   /** A hose-armed beast's throw: how far into the wind-up (0 to 1) and the strike, and which hanging limb throws. */
@@ -1229,9 +1231,12 @@ export class Puppet {
     const stance = poise(f);
     const coil = 1 - (pose?.k ?? 0); // gone as the blow goes out
     this.planted += ((stance === "armour" ? coil : 0) - this.planted) * Math.min(1, dt * 14);
-    this.bared += ((stance === "open" && f.act?.move.delivery.shape !== "touch" ? coil : 0) - this.bared) * Math.min(1, dt * 14);
-    dip += this.planted * 0.15; pitch -= this.planted * 0.13;
-    pitch += this.bared * 0.36; dip -= this.bared * 0.03; roll += Math.sin(tick * 1.7) * 0.05 * this.bared;
+    this.bared += ((stance === "open" && f.act ? coil * (f.act.move.delivery.shape === "touch" ? 0.6 : 1) : 0) - this.bared) * Math.min(1, dt * 14);
+    dip += this.planted * 0.1; pitch += this.planted * 0.06;
+    pitch += this.bared * 0.65; dip -= this.bared * 0.03; roll += Math.sin(tick * 1.7) * 0.05 * this.bared;
+    // a big swing spent: head down and heaving for breath until it has its feet again
+    this.spent += ((tellOf(f) === "spent" ? 1 : 0) - this.spent) * Math.min(1, dt * 12);
+    dip += this.spent * (0.14 + 0.03 * Math.sin(tick * 0.35)); pitch -= this.spent * 0.3;
     // overbalanced by a perfect dodge or thrown back by a perfect guard: it reels, sagging, until it has its feet again
     if (f.open > 0) { const k = Math.min(1, f.open / 12); dip += 0.13 * k; pitch -= 0.28 * k; roll += Math.sin(tick * 0.45) * 0.26 * k; }
     if (f.state === "dash") { pitch -= 0.22; dip += 0.05; }
