@@ -124,6 +124,7 @@ export function airs(canvas: HTMLCanvasElement, scene: THREE.Scene, camera: THRE
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: !slowest, powerPreference: "high-performance" });
   const sharp = () => [Math.min(1.5, devicePixelRatio || 1), 1, 1, 0.6][level]!;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.localClippingEnabled = true; // each land is cut at its border (border.ts)
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 

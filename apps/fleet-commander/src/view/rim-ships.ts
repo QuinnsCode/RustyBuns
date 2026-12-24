@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import { mulberry32 } from "@rustybuns/util";
 import { Piece, V, beam, loft, rod, stationPoint, type Station } from "./piece.ts";
+import type { Racks } from "./launch-gear.ts";
 import type { BulwarkSheet, CorvetteSheet, GirderSheet, HiveSheet, MinelayerSheet, StationSheet } from "./sheets.ts";
 
 /** The Bastion cruiser's pieces (and any girder-built Lumidian hull's), in the order they go on. */
@@ -158,6 +159,20 @@ export function minelayerPieces(s: MinelayerSheet): Record<string, Piece> {
   return { ...girderPieces(s), racks, chute };
 }
 
+/** The racks: a prong either side of every held craft, off a pair of rails along the slab, a lamp at each prong's end. */
+function openRacks(r: Racks, face: number) {
+  const ra = new Piece(), long = r.count * r.pitch;
+  for (const z of [r.z, -r.z]) for (const up of [1, -1]) for (const dz of [-r.apart / 2, r.apart / 2]) {
+    ra.add(new THREE.BoxGeometry(long + r.prong, 6, 8), "iron", V(r.from + long / 2 - r.pitch / 2, up * (face + 3), z + dz));
+    for (let i = 0; i <= r.count; i++) {
+      const x = r.from + (i - 0.5) * r.pitch, tip = r.y + 8;
+      ra.add(new THREE.BoxGeometry(r.prong, tip - face, 8), "iron", V(x, (up * (tip + face)) / 2, z + dz));
+      if (dz * z > 0) ra.add(new THREE.BoxGeometry(r.prong, 4, 6), "lamp", V(x, up * (tip + 2), z + dz));
+    }
+  }
+  return ra;
+}
+
 /** The Hive carrier's pieces. */
 export function hivePieces(s: HiveSheet): Record<string, Piece> {
   const rand = mulberry32(s.seed), k = s.keel, c = s.combs;
@@ -215,7 +230,7 @@ export function hivePieces(s: HiveSheet): Record<string, Piece> {
     const side = rand() < 0.5 ? 1 : -1, sz = s.lights.size;
     lights.add(new THREE.BoxGeometry(sz, sz * 0.6, 2), "lamp", V(k.from + 20 + rand() * (k.to - k.from - 40), (rand() - 0.5) * (k.high - 20), side * (k.wide / 2 + 1)));
   }
-  return { keel, head, combs, cells, bridge, drives, patches, lights };
+  return { keel, head, combs, cells, racks: openRacks(s.cradles, c.high / 2 + 6), bridge, drives, patches, lights };
 }
 
 /** The body's cross-section at x, read between its stations. */

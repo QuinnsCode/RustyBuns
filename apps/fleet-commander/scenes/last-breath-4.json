@@ -6,8 +6,10 @@
   "cast": { "flagship": "war.last-breath-4.flagship", "resolute": "war.last-breath-4.resolute", "open-hand": "war.last-breath-4.open-hand", "harrow": "war.last-breath-4.harrow", "chance": "war.last-breath-4.chance", "mauls": "war.last-breath-4.mauls", "hornets": "war.last-breath-4.hornets" },
   "assets": { "set.war": "war.origin" },
   "takes": [
-    { "shot": "dolly", "seconds": 6, "from": [ -800, 60, 250 ], "to": [ -690, 42, 215 ], "look": [ -200, 0, 0 ], "lens": 38 },
-    { "shot": "dolly", "seconds": 5, "from": { "on": "resolute", "offset": [ -62, 26, 34 ] }, "to": { "on": "resolute", "offset": [ -50, 24, 30 ] }, "look": [ 40, 34, -70 ], "lens": 46 },
+    { "shot": "dolly", "seconds": 3.4, "from": { "on": "flagship", "offset": [ 34, -118, 26 ] }, "to": { "on": "flagship", "offset": [ 46, -132, 34 ] }, "look": { "on": "flagship", "offset": [ -4, -30, 0 ] }, "lens": 52 },
+    { "shot": "dolly", "seconds": 2.6, "from": [ -800, -60, 250 ], "to": [ -752, -66, 236 ], "look": [ -300, -40, 0 ], "lens": 40 },
+    { "shot": "dolly", "seconds": 2.6, "from": { "on": "open-hand", "offset": [ -56, 36, -72 ] }, "to": { "on": "open-hand", "offset": [ -62, 34, -74 ] }, "look": { "on": "open-hand", "offset": [ 6, 10, -24 ] }, "lens": 42 },
+    { "shot": "dolly", "seconds": 2.4, "from": { "on": "resolute", "offset": [ -62, 26, 34 ] }, "to": { "on": "resolute", "offset": [ -50, 24, 30 ] }, "look": [ 40, 34, -70 ], "lens": 46 },
     { "shot": "track", "seconds": 5, "subject": "mauls", "offset": [ -46, 9, 26 ], "lag": 0.1, "lens": 52 },
     { "shot": "dolly", "seconds": 5, "from": { "on": "chance", "offset": [ -96, 16, 76 ] }, "to": { "on": "chance", "offset": [ -84, 14, 70 ] }, "look": "chance", "lens": 44, "slow": 0.6 },
     { "shot": "dolly", "seconds": 7, "from": { "on": "resolute", "offset": [ 150, 34, 130 ] }, "to": { "on": "resolute", "offset": [ 130, 40, 120 ] }, "look": "resolute", "lens": 40 },

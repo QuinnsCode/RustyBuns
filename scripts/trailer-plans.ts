@@ -12,7 +12,7 @@ export interface Take { name: string; path: string; /** The window, for a page l
  * `calmThenBurst` below lays them out the way a reel opens: two or three calm shots, then it busts in.
  */
 export type Cut = { take: string; at: number; len?: number; fx?: string[]; say?: string; sub?: string } | { card: string; kicker?: string; line?: string; code?: string; len?: number; end?: boolean };
-export interface Reel { name: string; title: string; cuts: Cut[]; crf?: number }
+export interface Reel { name: string; title: string; cuts: Cut[]; crf?: number; /** A film the app shoots itself, in place of cuts: its script (it makes the picture and the score), the 1080p file that writes, both from the repo root, and the still's second. */ film?: { script: string; file: string; still: number } }
 export interface Stage { /** The app folder it runs from, when not the key (a reel about a part of another app). */ app?: string; serve?: unknown; takes: Take[]; reels: Reel[] }
 
 /** Hides a page's own buttons and panels (the HUD) so only the game's picture is left; `keep` stays. */
@@ -130,17 +130,7 @@ export const STAGES: Record<string, Stage> = {
       { name: "night", path: "/", wait: 9000, css: noHud(), secs: 18, setup: [{ js: "parkHideSeek.start({ role: 'seeker', bots: 6, tod: 'night' })", after: 46000 }], steps: [{ at: 0, key: "KeyW", up: false }, { at: 5, key: "KeyD", hold: 1500 }, { at: 11, key: "KeyA", hold: 1200 }, { at: 17.5, key: "KeyW", up: true }] },
     ],
     reels: [
-      { name: "find-the-campers", title: "Find the campers", crf: 29, cuts: [
-        { card: "Ready or not", kicker: "Park Hide Seek", line: "Rangers count to thirty in the cabin.", len: 1.8 },
-        { take: "hider", at: 0.5, len: 2.6, fx: ["push"], say: "Hide", sub: "in America's national parks" },
-        { take: "hider", at: 5, len: 2.2, fx: ["punch"] },
-        { take: "seeker", at: 1, len: 2.4, fx: ["push", "flash"], say: "Seek" },
-        { take: "seeker", at: 8.5, len: 2.2, fx: ["fast", "shake"] },
-        { take: "night", at: 2, len: 2.4, fx: ["push"], say: "After dark" },
-        { take: "hider", at: 11, len: 2.2, fx: ["slow"] },
-        { take: "seeker", at: 15, len: 2.4, fx: ["punch"], say: "Find Sasquatch", sub: "to score big" },
-        { card: "Park Hide Seek", kicker: "All ages", line: "Hide and seek with friends or computers.", end: true },
-      ] },
+      { name: "trailer", title: "The trailer", crf: 30, cuts: [], film: { script: "apps/park-hide-seek/trailer/shoot.ts", file: "apps/park-hide-seek/trailer/out/park-hide-seek-trailer.mp4", still: 5.8 } },
       { name: "hide", title: "Hide", cuts: [
         { take: "hider", at: 0.5, len: 2.6, fx: ["push"], say: "Find somewhere to hide" },
         { take: "hider", at: 6, len: 2.4, fx: ["push"] },

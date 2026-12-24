@@ -19,6 +19,7 @@ import { Effect, Option, Queue, Schema } from "effect";
 import { currentPage, unsavedKey, watchPage } from "./agent.ts";
 import { COMMON_CITY } from "./commonCity.ts";
 import { cameBy, type Land, PLOT, pose, walkable } from "./land.ts";
+import { type Go, heights, newGo, score, shut, step } from "./play.ts";
 import type { Content, Person, Scene3d } from "./land3d.ts";
 import { cellOf, Claimed, FromGalaxy, keptFree, type Look, lookOf, type Plot, Plots, Robot, type ToGalaxy, VIEW_MAX, type Walker } from "./galaxy.ts";
 import { copyInvite, dropInvite, heldInvite } from "./invite.ts";
@@ -50,6 +51,8 @@ interface G {
   signs: GallerySigns; done: boolean;
   /** The plot whose ride (the kit's `ride`) carries you, and how high it holds you; null when you walk. */
   riding: string | null; rideY: number;
+  /** Your go at the game of the land you stand on (the kit's `goal` and the rest), dropped as you leave it. */
+  go: { land: Land; plot: string; s: Go; t: number } | null; board: HTMLElement;
   /** The ride's clock (seconds) when you were last seen standing at its stop; null when you aren't. */
   waited: number | null;
   /** Your passport's button and card (passportView.ts). */
@@ -271,7 +274,9 @@ async function onPlot(g: G, ready?: readonly Plot[]) {
  *  `block`, buildings, tall boxes). Lands not read yet have none. */
 function free(g: G, x: number, z: number) {
   const px = Math.floor(x), pz = Math.floor(z), id = g.plots.get(key(px, pz))?.id;
-  return walkable(id ? lands.get(id) : null, x - px, z - pz);
+  const land = id ? lands.get(id) : null;
+  if (g.go && land?.game && g.go.land === land && shut(land.game, g.go.s, (x - px - 0.5) * PLOT, (z - pz - 0.5) * PLOT)) return false;
+  return walkable(land, x - px, z - pz);
 }
 
 /** Walk by (dx, dz) plots: off an edge, onto the plot next door from its opposite edge. A wall stops you, and you slide
@@ -328,6 +333,7 @@ function tick(g: G, dt: number, now: number) {
   const len = Math.hypot(vx, vz);
   if (g.me && len > 0.05) void move(g, (vx / Math.max(1, len)) * SPEED * dt, (vz / Math.max(1, len)) * SPEED * dt);
   if (g.me) rideAlong(g, len > 0.05, now);
+  if (g.me) play(g, dt, now);
   if (g.me) {
     // The camera walks with you, across the seams.
     const target = { x: g.plot.x + g.pos.x, z: g.plot.y + g.pos.z };
@@ -342,7 +348,8 @@ function tick(g: G, dt: number, now: number) {
   if (g.fresh && g.lift === 1 && !g.signs.signing()) openShop(g);
   const folk: Person[] = [...visible(g).map((p) => ({ id: p.id, look: p.look, x: p.x + p.px, z: p.y + p.pz, me: false })),
     { id: g.me.id, look: g.look ?? lookOf(g.me.id), x: g.plot.x + g.pos.x, z: g.plot.y + g.pos.z, me: true, ...(g.riding ? { y: g.rideY } : {}) }];
-  g.scene.draw(innerWidth, innerHeight, folk, g.cam, g.me, g.lift, g.shop ? innerHeight - g.shop.el.offsetTop : null);
+  g.scene.draw(innerWidth, innerHeight, folk, g.cam, g.me, g.lift, g.shop ? innerHeight - g.shop.el.offsetTop : null,
+    g.go?.land.game ? { plot: g.go.plot, tall: heights(g.go.land.game, g.go.s, g.go.t) } : null);
   chimeNear(g);
   g.signs.place();
 }
@@ -367,6 +374,27 @@ function rideAlong(g: G, walking: boolean, now: number) {
   g.rideY = p.y + (ride.h ?? 0);
 }
 
+/** The game of the land you stand on, by the same rules its own frame plays (play.ts). Yours alone: a neighbour on the
+ *  same land plays their own. */
+function play(g: G, dt: number, now: number) {
+  const plot = key(g.plot.x, g.plot.y), id = g.plots.get(plot)?.id, land = id ? lands.get(id) : null, game = land?.game;
+  if (!land || !game) { g.go = null; g.board.textContent = ""; return; }
+  if (g.go?.land !== land || g.go.plot !== plot) g.go = { land, plot, s: newGo(), t: 0 };
+  const t = (g.go.t += dt);
+  const moving = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : now / 1000, where: Record<number, [number, number]> = {};
+  for (const { a, take } of game.spots) { const m = a === undefined || take ? undefined : land.moves?.[a]; if (m) { const p = pose(m, moving); where[a!] = [p.x, p.z]; } }
+  const s = g.go.s, what = step(game, s, (g.pos.x - 0.5) * PLOT, (g.pos.z - 0.5) * PLOT, t, where);
+  if (what === "back" && game.spawn) {
+    const inside = (v: number) => Math.min(0.999, Math.max(0, v / PLOT + 0.5));
+    g.riding = null;
+    g.pos = { x: inside(game.spawn.x), z: inside(game.spawn.z) };
+  }
+  for (const f of { got: [880], won: [523, 659, 784], back: [196], again: [], "": [] }[what]) ring(f);
+  // Till you touch something it is only a land you are walking over.
+  const line = [s.from === null ? "" : score(game, s, t), s.at && t - s.at < 5 ? s.say : ""].filter(Boolean).join("  ");
+  if (g.board.textContent !== line) g.board.textContent = line;
+}
+
 /** A land's chimes (the kit's `chime`) ring as you come near one: once each time you walk up to it. */
 const ringing = new Set<string>();
 let ears: AudioContext | null = null;
@@ -378,17 +406,20 @@ function chimeNear(g: G) {
     if (Math.hypot(c.x - x, c.z - z) >= c.r) { ringing.delete(k); return; }
     if (ringing.has(k)) return;
     ringing.add(k);
-    try {
-      ears ??= new AudioContext();
-      const o = ears.createOscillator(), v = ears.createGain(), now = ears.currentTime;
-      o.frequency.value = c.f;
-      v.gain.setValueAtTime(0.15, now);
-      v.gain.exponentialRampToValueAtTime(0.001, now + 1.6);
-      o.connect(v).connect(ears.destination);
-      o.start(now);
-      o.stop(now + 1.7);
-    } catch { /* no sound here */ }
+    ring(c.f);
   });
+}
+function ring(f: number) {
+  try {
+    ears ??= new AudioContext();
+    const o = ears.createOscillator(), v = ears.createGain(), now = ears.currentTime;
+    o.frequency.value = f;
+    v.gain.setValueAtTime(0.15, now);
+    v.gain.exponentialRampToValueAtTime(0.001, now + 1.6);
+    o.connect(v).connect(ears.destination);
+    o.start(now);
+    o.stop(now + 1.7);
+  } catch { /* no sound here */ }
 }
 
 /** Where you are, out to the galaxy: at most every SEND_MS, unless `now` must. */
@@ -420,6 +451,8 @@ function mount(room: string) {
   const where = el("p", "galaxy-where", layer);
   where.setAttribute("role", "status");
   where.textContent = "Finding your land…";
+  const board = el("p", "galaxy-game", layer);
+  board.setAttribute("role", "status");
   el("p", "galaxy-hint", layer).textContent = "Walk: WASD or the arrow keys";
   const stick = el("div", "galaxy-stick", layer);
   const knob = el("i", "", stick);
@@ -440,7 +473,7 @@ function mount(room: string) {
   const s: G = {
     layer, canvas, where, three: null, scene: null, lift: 0, since: performance.now(), me: null, error: null, ready: Promise.resolve(),
     plot: { x: 0, y: 0 }, pos: { x: 0.5, z: 0.5 }, cam: null, plots: new Map(), players: new Map(),
-    live: { kind: "empty", id: null, files: [] }, riding: null, rideY: 0, waited: null, link: null, keys: new Set(), stick: { x: 0, z: 0 },
+    live: { kind: "empty", id: null, files: [] }, riding: null, rideY: 0, go: null, board, waited: null, link: null, keys: new Set(), stick: { x: 0, z: 0 },
     raf: 0, sentAt: 0, sent: "", token: 0, moving: Promise.resolve(), look: null, shop: null, fresh: false, off: [], signs: gallerySigns(layer), done: false, passport: passportView(layer),
   };
   dress.addEventListener("click", () => openShop(s));
@@ -582,7 +615,7 @@ const until = async (ok: () => boolean, ms = 10_000) => {
 export function galaxyState() {
   // Got ready before the click: how far, whose lands are read (by plot id), and whether your own is (before a plot).
   const ready = { now: preload, lands: lands.entries().filter(([, l]) => l !== null).map(([id]) => id).toArray(), early: warm?.early !== undefined && warm.early !== null };
-  if (!g) return { preload: ready, riding: false, in: false, ready: false, look: null, building: false, error: null, me: null, plot: null, pos: null, plots: [], players: [], live: null, shows: {}, signing: false, signs: {}, air: null, passport: passportState(null) };
+  if (!g) return { preload: ready, riding: false, in: false, ready: false, look: null, building: false, error: null, me: null, plot: null, pos: null, plots: [], players: [], live: null, shows: {}, signing: false, signs: {}, air: null, game: null, passport: passportState(null) };
   const s = g;
   return {
     preload: ready, riding: s.riding !== null,
@@ -594,6 +627,7 @@ export function galaxyState() {
     signing: s.signs.signing(), signs: s.signs.state(),
     passport: passportState(s.passport),
     air: s.scene?.air() ?? null,
+    game: s.go?.land.game ? { counts: { ...s.go.s.n }, won: s.go.s.won !== null, says: s.go.s.say } : null,
   };
 }
 

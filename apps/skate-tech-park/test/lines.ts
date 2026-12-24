@@ -16,16 +16,22 @@ const SPEEDS = [28, 32];
 /** The parks laid out from a survey of their ground (scripts/survey.ts), and the named gap each one has. */
 export const SURVEYED = [["zion", "Angels Drop"], ["arches", "Delicate Gap"], ["bryce-canyon", "Hoodoo Hop"], ["rocky-mountain", "Hallett Leap"], ["grand-teton", "Cathedral Gap"], ["glacier", "Logan Pass Leap"], ["olympic", "Ridge Hop"], ["joshua-tree", "Skull Rock Gap"], ["death-valley", "Zabriskie Drop"], ["crater-lake", "Rim Jump"], ["acadia", "Cadillac Leap"], ["badlands", "Gully Gap"], ["big-bend", "Santa Elena Leap"], ["black-canyon", "Painted Wall Gap"], ["canyonlands", "Mesa Arch Gap"], ["capitol-reef", "Waterpocket Hop"], ["carlsbad-caverns", "Sinkhole Jump"], ["great-sand-dunes", "Dune Drop"], ["great-smoky-mountains", "Clingmans Drop"], ["haleakala", "Crater Rim Leap"], ["hawaii-volcanoes", "Caldera Drop"], ["mount-rainier", "Paradise Leap"], ["lassen-volcanic", "Bumpass Hop"], ["sequoia", "Giant Forest Gap"], ["redwood", "Fern Gap"], ["american-samoa", "Ofu Ridge Drop"], ["biscayne", "Boca Chita Gap"], ["channel-islands", "Scorpion Anchorage Drop"], ["congaree", "Cedar Creek Drop"], ["cuyahoga-valley", "Brandywine Drop"], ["denali", "Wonder Lake Drop"], ["dry-tortugas", "Fort Jefferson Hop"], ["everglades", "Anhinga Trail Hop"], ["gates-of-the-arctic", "Frigid Crags Gap"], ["gateway-arch", "Grand Staircase Gap"], ["glacier-bay", "Margerie Leap"], ["great-basin", "Wheeler Peak Drop"], ["guadalupe-mountains", "El Capitan Ledge"], ["hot-springs", "Bathhouse Row Hop"], ["indiana-dunes", "Mount Baldy Drop"], ["isle-royale", "Greenstone Drop"], ["katmai", "Brooks Falls Leap"], ["kenai-fjords", "Exit Glacier Gap"], ["kings-canyon", "Zumwalt Drop"], ["kobuk-valley", "Great Kobuk Drop"], ["lake-clark", "Twin Lakes Leap"], ["mammoth-cave", "Sinkhole Drop"], ["mesa-verde", "Cliff Palace Gap"], ["new-river-gorge", "Endless Wall Leap"], ["north-cascades", "Diablo Leap"], ["petrified-forest", "Blue Mesa Drop"], ["pinnacles", "High Peaks Gap"], ["saguaro", "Signal Hill Drop"], ["shenandoah", "Stony Man Leap"], ["theodore-roosevelt", "Painted Canyon Drop"], ["virgin-islands", "Trunk Bay Drop"], ["voyageurs", "Kettle Falls Hop"], ["white-sands", "Alkali Flat Drop"], ["wind-cave", "Prairie Breath Drop"], ["wrangell-st-elias", "Kennecott Gap"]] as const;
 
-/** Drives from a spawn, steering at a gap's launch and tapping jump at its lip, feeding the tracker. */
+/** Drives from a spawn, steering at a gap's launch and tapping jump at its lip, feeding the tracker. The ride at a gap ends as its first real try lands (a flight of half the gap or more, not a hop on the run-in), so a later lap can't clear it by luck. */
 export function drive(level: ParkLevel, spawn: string, seconds: number, gapName?: string, line = 27, target?: { x: number; z: number }) {
   const sp = level.spawns.find((p) => p.name === spawn)!, g = level.gaps.find((x) => x.name === gapName);
   const s = start(sp.x, sp.z, sp.yaw, level), run = trackRun(level);
   level = { ...level, obstacles: level.trees }; // these lines ride gaps and pickups, not rail posts: a handrail on the spawn line is in the way, not the point
+  let off: { x: number; z: number } | null = null;
   for (let i = 0; i < seconds * 60; i++) {
     const to = g?.a ?? target, aim = to ? Math.atan2(to.x - s.x, to.z - s.z) : s.yaw, err = Math.atan2(Math.sin(aim - s.yaw), Math.cos(aim - s.yaw));
     const along = g ? (s.x - g.a.x) * Math.sin(s.yaw) + (s.z - g.a.z) * Math.cos(s.yaw) : -99;
     step(s, { ...IDLE, throttle: s.speed < line ? 1 : -1, boost: !s.air && s.speed < line, steer: s.air ? 0 : Math.max(-1, Math.min(1, err * 3)), jump: along > 3 && along < 8 && !s.air }, level);
     run.update(s);
+    if (s.air) off ??= { x: s.x, z: s.z };
+    else if (off) {
+      if (g && Math.hypot(off.x - g.a.x, off.z - g.a.z) <= g.r && Math.hypot(s.x - off.x, s.z - off.z) >= g.min / 2) break;
+      off = null;
+    }
   }
   return { s, run };
 }

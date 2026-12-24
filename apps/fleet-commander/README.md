@@ -328,7 +328,10 @@ anchors, takes, and events such as lines, cards, dips and game cues), played by 
 The game plays each scene once a run at its moment (`beat()` in `src/story/mount.ts`; a new chase is a new run):
 
 People are dressed from `src/story/wardrobe.json`, one uniform per rank per side
-([how to re-dress someone](public/assets/README.md#wardrobe)).
+([how to re-dress someone](public/assets/README.md#wardrobe)). Until a person has a GLB, `src/story/crew.ts` draws them:
+the shared human in the heroic build their `body` names, with their coat, rank and hat on its bones. They stand, breathe
+and walk by the second, so any second of a scene draws the same. `FACING` in `src/story/anchors.ts` says which way
+someone at an anchor looks. `bun run wardrobe lineup` shows everyone at one height line.
 
 | Scene | When |
 | --- | --- |
@@ -391,6 +394,12 @@ written once with the second it is born, so a scene can be held at any second (`
 with it. A story scene asks for it by listing the asset `set.war`; its staging is `src/cinema/films/<name>.ts`, and
 `war.<scene>.<actor>` is an anchor for the camera.
 
+**How each side launches** (`src/cinema/launch.ts`, `?film=launch`): a staging's `launches` send craft out of a ship's
+tubes (`kind: "tubes"`, Duskwing) or off its open racks (`"racks"`, the Liberation's carrier), and `patrols` are craft
+already out. The tubes and cradles are numbers on the hull's sheet (`src/view/launch-gear.ts`), which the hull is built
+from and the craft fly from: change one, run `bun scripts/hulls.ts <kind>`, and `test/launch.test.ts` flies every craft
+in every film against the built hull.
+
 **The battle's own set pieces.** When something big happens in a battle the same stage films it, for 6 to 8 seconds,
 with your ships: a capital ship lost (theirs or yours), a hull on a mine, sappers' charges going off, a torpedo
 run that goes home (five hits in three seconds, filmed from among the bombers), a big ship cut to a third of its hull. `moments.ts` watches for one after each tick and rests between them, and `setpiece.ts` turns the
@@ -405,6 +414,24 @@ minelayer for one of your ships, an escort before the flagship. Sensors calls it
 it down in seconds. Left alone it clamps on, and nine seconds later its charges take 6% of that ship's hull; they never
 sink a ship on their own. Over 24 seeds a system, the plain commander (who ignores them) still catches the carrier 75%
 of the time or more in every system.
+
+## Sound
+
+`src/sound/` is all the game's sound, made in code with no audio files. It is heard from inside a hull: low, heavy, and
+muffled by distance. The sim knows nothing of it.
+
+| File | What it does |
+| --- | --- |
+| `kit.ts`, `kit-worker.ts` | every sound as a recipe (`KIT`: length, takes, level, and the arithmetic), rendered once in a worker after the first tap or key |
+| `battle.ts` | `BattleEar` reads the world once a frame and says what there is to hear: the sim's `fx`, shields and hulls going down (a ring, a thud), wings launched and lost, an order keyed and answered over the radio, the flagship's alarm (shields gone, half hull, a quarter) |
+| `film.ts` | `filmSound` works a film's sound out from its shot list and its `Staging`. The score builds, stops `HUSH` before the worst blow, and leaves a thin tone after it. A ship that goes with no warning (`lead` under 0.5) gets none from the score. Set pieces in a battle have no score |
+| `mix.ts` | who gets heard: `VOICES` at most, the important ones first (`RANK`), each turned down as the room fills |
+| `sound.ts` | the page's speakers, the engines and the score's bed, the mute buttons and the volume |
+
+**Shift+M** or the speaker button mutes; Cmd+K "Sound: how loud" takes 0 to 100. Both are kept. A film opened from a link has
+had no tap yet, so it starts silent: its speaker button (bottom left) opens the sound without skipping the film. A new
+sound is a line in `KIT` and a line in `RANK`. `fleetCommander.state().sound` counts what was played by kind, and the film's
+cues. Test: `test/sound-journey.test.ts`.
 
 ## What's in it
 

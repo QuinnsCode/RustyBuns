@@ -7,6 +7,18 @@ const side = oneOf(["navy", "rim"]);
 const colour = str(7, { re: /^#[0-9a-f]{6}$/i });
 const id = str(60, { min: 1 });
 
+/** How a person is built and what's on their head, for the figure the stage draws (crew.ts). */
+const body = obj({
+  /** One of `HEROES` in @rustybuns/models/human (crew.ts holds the two together). */
+  build: oneOf(["leanTall", "slimUpright", "broadBurly", "compactWiry", "heavySet"]),
+  /** Metres, and the build's own frame and bust where theirs differ. */
+  height: opt(num(1.4, 2.2)), frame: opt(num(-1, 1)), bust: opt(num(0, 1)),
+  skin: colour, hair: oneOf(["bald", "short", "curly", "long"]), hairColor: colour,
+  hat: opt(oneOf(["cap", "helmet", "hood"])),
+  /** Which face: the same number, the same face. */
+  seed: num(0, 1e6),
+});
+
 export const wardrobeFile = obj({
   styles: obj({ navy: str(300), rim: str(300) }),
   departments: rec(obj({ word: str(40), color: colour })),
@@ -17,7 +29,7 @@ export const wardrobeFile = obj({
     /** The placeholder figure: a long coat or not, its colour, and the tab or armband's. */
     coat: bool(), body: colour, mark: colour,
   }), 100),
-  people: arr(obj({ id, name: str(80), side, wears: id, dept: opt(str(40)), bust: opt(bool()), look: str(400) }), 200),
+  people: arr(obj({ id, name: str(80), side, wears: id, dept: opt(str(40)), bust: opt(bool()), body, look: str(400) }), 200),
 });
 export type Wardrobe = Of<typeof wardrobeFile>;
 export type Uniform = Wardrobe["uniforms"][number];
@@ -35,9 +47,9 @@ export const uniformOf = (w: Wardrobe, uniform: string): Uniform | undefined => 
 const deptOf = (w: Wardrobe, p: Person) => w.departments[p.dept ?? "tactical"];
 
 /** What a person's placeholder is drawn in; none when their uniform is unknown. */
-export function dressOf(w: Wardrobe, p: Person): { uniform: Uniform; band?: string | undefined } | undefined {
+export function dressOf(w: Wardrobe, p: Person): { uniform: Uniform; body: Person["body"]; band?: string | undefined } | undefined {
   const uniform = uniformOf(w, p.wears);
-  return uniform && { uniform, band: uniform.text.includes("{dept}") ? deptOf(w, p)?.color : undefined };
+  return uniform && { uniform, body: p.body, band: uniform.text.includes("{dept}") ? deptOf(w, p)?.color : undefined };
 }
 
 /** What's wrong with who wears what, one line each. */

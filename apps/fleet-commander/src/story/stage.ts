@@ -10,6 +10,8 @@ import type { SceneShot } from "@rustybuns/util/director";
 import { arr, num, obj, oneOf, opt, rec, str } from "@rustybuns/util/guard";
 import ASSETS from "./assets.json";
 import { dressOf, personOf, wardrobe, type Slots, type Wardrobe } from "./wardrobe.ts";
+import { crewIn, stand, type Dress } from "./crew.ts";
+import { FACING } from "./anchors.ts";
 import { filmFor } from "../cinema/films/index.ts";
 import { WarStage } from "../cinema/stage.ts";
 
@@ -55,29 +57,6 @@ function room(g: THREE.Group, w: number, h: number, d: number, color: string, gl
   box(g, w * 0.6, h * 0.28, 0.05, lit("#04101c"), 0, h * 0.55, -d / 2 + 0.14);
   for (let i = 0; i < 40; i++) box(g, 0.04, 0.04, 0.02, light, spread(i, 1) * w * 0.28, h * 0.55 + spread(i, 2) * h * 0.12, -d / 2 + 0.18);
   for (const x of [-w * 0.18, w * 0.18]) box(g, 0.1, 0.04, d - 1, light, x, 0.01, 0);
-}
-
-type Dress = NonNullable<ReturnType<typeof dressOf>>;
-
-/** A person as their uniform: the body in its colour, a long coat if it is one, the collar tab (navy) or armband
- *  (Lumidian) in its mark colour, a pip for each chevron or ring, and an officer's department band at the shoulders' ends. */
-function figure(g: THREE.Group, w: number, h: number, d: number, color: string, dress?: Dress): void {
-  const u = dress?.uniform, body = mat(u?.body ?? color);
-  mesh(g, new THREE.CapsuleGeometry(w * 0.36, h * 0.48, 4, 12), body, 0, h * 0.46, 0).name = "uniform";
-  box(g, w, h * 0.09, d * 0.7, body, 0, h * 0.74, 0);
-  mesh(g, new THREE.SphereGeometry(h * 0.085, 14, 10), mat("#d9b79a"), 0, h * 0.9, 0);
-  box(g, h * 0.1, h * 0.022, h * 0.02, lit("#101820"), 0, h * 0.91, h * 0.083);
-  if (!u) return;
-  if (u.coat) mesh(g, new THREE.CylinderGeometry(w * 0.37, w * 0.5, h * 0.4, 12, 1, true), mat(u.body, { side: THREE.DoubleSide }), 0, h * 0.28, 0);
-  const mark = mat(u.mark), front = w * 0.36 + 0.005;
-  if (u.side === "navy") box(g, w * 0.34, h * 0.07, 0.03, mark, 0, h * 0.66, front).name = "mark";
-  else box(g, w * 0.2, h * 0.055, d * 0.8, mark, w * 0.43, h * 0.63, 0).name = "mark";
-  const pip = mat(u.side === "navy" ? (u.id === "uni.navy.state" ? "#7a5a14" : "#1c2a55") : "#ffd877");
-  for (let i = 0; i < u.insignia; i++) {
-    if (u.side === "navy") box(g, w * 0.22, h * 0.011, 0.02, pip, 0, h * (0.64 + i * 0.018), front + 0.02);
-    else mesh(g, new THREE.SphereGeometry(h * 0.012, 8, 6), pip, w * (0.14 + i * 0.1), h * 0.74, d * 0.37);
-  }
-  if (dress.band) for (const x of [-0.46, 0.46]) box(g, w * 0.14, h * 0.04, d * 0.74, mat(dress.band), x * w, h * 0.68, 0).name = "band";
 }
 
 /** What stands in for `id` until a GLB does, with whoever fills it dressed as the wardrobe says. */
@@ -127,7 +106,7 @@ function build(spec: AssetSpec, dress?: Dress): THREE.Group {
       for (let y = 1.5; y < h; y += 3) box(g, w * 0.9, 0.15, d + 0.05, lit("#e8c66a"), 0, y, 0);
       break;
     }
-    case "figure": figure(g, w, h, d, color, dress); break;
+    case "figure": if (dress) g.add(stand(dress)); break;
     case "table": {
       mesh(g, new THREE.CylinderGeometry(w * 0.18, w * 0.3, h * 0.9, 10), mat("#273447"), 0, h * 0.45, 0);
       mesh(g, new THREE.CylinderGeometry(w / 2, w / 2, h * 0.1, 40), mat("#162333"), 0, h * 0.95, 0);
@@ -179,8 +158,9 @@ function fitted(model: THREE.Object3D, spec: AssetSpec): THREE.Object3D {
   return model;
 }
 
+/** Light in the shape of `root`: one colour, shaded and hiding what's behind it, so a face still reads as a face. */
 function hologram(root: THREE.Object3D, color: string): void {
-  const m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending });
+  const m = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.22, roughness: 0.6, transparent: true, opacity: 0.8 });
   root.traverse((o) => { if (o instanceof THREE.Mesh) o.material = m; });
 }
 
@@ -338,7 +318,8 @@ export class Stage {
       case "figure": {
         // Whoever has walked somewhere faces the way they went; a hologram forms as the ring opens.
         const start = c.where(anchor, 0), dx = at.x - start.x, dz = at.z - start.z;
-        if (Math.hypot(dx, dz) > 0.3) root.rotation.y = Math.atan2(dx, dz);
+        root.rotation.y = Math.hypot(dx, dz) > 0.3 ? Math.atan2(dx, dz) : (FACING[anchor] ?? spec.yaw ?? 0);
+        crewIn(root)?.at((s) => c.where(anchor, s), t);
         if (spec.look === "hologram") { root.visible = after("hail.open"); if (has("hail.open")) root.scale.set(1, Math.max(0.02, Math.min(1, c.since("hail.open", t) / 0.7)), 1); }
         break;
       }

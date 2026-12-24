@@ -25,6 +25,7 @@ import sys
 import bmesh
 import bpy
 from mathutils import Matrix, Vector
+from mathutils.geometry import tessellate_polygon
 
 ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 SHEETS, OUT, SHOTS = ARGS[0], ARGS[1], ARGS[2]
@@ -338,6 +339,53 @@ class Wedge:
         return rot_x(math.copysign(math.atan(self.fall(x)), z) if z else 0)
 
 
+def open_belly(edge_p, edge_q, keel_q, keel_p, d, side, n=16):
+    """One side of the belly between plan points p (fore) and q, left open where the launch drum goes through it."""
+    arc = []
+    for i in range(n + 1):
+        a = math.pi * (1 - i / n)
+        x, z = d["x"] + math.cos(a) * d["radius"], math.sin(a) * d["radius"]
+        k = (x - edge_q[0]) / (edge_p[0] - edge_q[0])
+        mid = keel_q[1] + (keel_p[1] - keel_q[1]) * k
+        wide = abs(edge_q[2] + (edge_p[2] - edge_q[2]) * k)
+        arc.append((x, mid + (edge_q[1] - mid) * (z / wide), z * side))
+    at = lambda e: math.atan2(abs(e[2]), e[0] - d["x"])
+    m = round(n * (1 - (at(edge_p) + at(edge_q)) / 2 / math.pi))
+    out = [(keel_q, edge_q, arc[0]), (arc[m], edge_q, edge_p)]
+    out += [(arc[i], arc[i + 1], edge_q if i < m else edge_p) for i in range(n)]
+    if (Vector(edge_p) - Vector(keel_p)).length > 1e-6:
+        out.append((arc[n], edge_p, keel_p))
+    return out
+
+
+def tubes_of(t):
+    """Each tube's mouth, (x, z): the rings round the drum's axis (`tubesOf` in src/view/launch-gear.ts)."""
+    return [(t["x"] + math.cos((i + 0.5) / r["count"] * math.tau) * r["radius"], math.sin((i + 0.5) / r["count"] * math.tau) * r["radius"])
+            for r in t["rings"] for i in range(r["count"])]
+
+
+def launch_drum(s):
+    """The launch tubes: a drum let into the belly, a round mouth for each tube in its plate, a ring of light round each
+    mouth and another up at the tube's closed end."""
+    M, t = Mesh(), s["tubes"]
+    at, top, R, y = (t["x"], 0, 0), -s["edge"] / 2, t["radius"], t["mouth"]
+    lathe(M, "hull", [(R, y + 6), (R, top)], at, seg=40)
+    lathe(M, "accent", [(R - 6, y), (R, y + 6)], at, seg=40)
+    lathe(M, "accent", [(R + 1.5, y + 16), (R + 1.5, y + 22)], at, seg=40)
+    ring = lambda x, z, r, n: [V(x + math.cos(i / n * math.tau) * r, y, z + math.sin(i / n * math.tau) * r) for i in range(n)]
+    loops = [ring(t["x"], 0, R - 6, 40)] + [ring(x, z, t["bore"], 20) for x, z in tubes_of(t)]
+    # tessellate_polygon works in the plane it finds; the points here are flat in y.
+    flat = [[Vector((p.x, p.z, 0)) for p in loop] for loop in loops]
+    M.put([p for loop in loops for p in loop], [tuple(f) for f in tessellate_polygon(flat)], "plate", smooth=False)
+    for x, z in tubes_of(t):
+        lathe(M, "dark", [(t["bore"], y), (t["bore"], t["breech"])], (x, 0, z), seg=20)
+        disc(M, "dark", (x, t["breech"], z), t["bore"], (0, 1, 0), 20)
+        torus(M, "dark", (x, y, z), t["bore"] + 6, 3, (0, 1, 0), 20, 4)
+        torus(M, "glow-window", (x, y - 1, z), t["bore"] + 2, 1.6, (0, 1, 0), 20, 4)
+        torus(M, "glow-window", (x, t["breech"] - 2, z), t["bore"] * 0.7, 1.6, (0, 1, 0), 16, 4)
+    return M
+
+
 def wedge_hull(s, w, lo=False):
     """The slab: the plan at the edge's thickness, roofed up to the spine and keeled down under it; the edge band in
     the side's colour, chamfered where the deck meets it."""
@@ -352,6 +400,11 @@ def wedge_hull(s, w, lo=False):
             quads = [((top(p), top(q), ridge(q), ridge(p)), "hull"), ((bot(p), bot(q), keel(q), keel(p)), "plate")]
             if p[1] > 0 or q[1] > 0:
                 quads.append(((top(p), top(q), bot(q), bot(p)), "accent"))
+            d = None if lo else s.get("tubes")
+            if d and q[0] < d["x"] < p[0]:
+                quads.pop(1)
+                for t in open_belly(bot(p), bot(q), keel(q), keel(p), d, side):
+                    M.put(t, [(0, 1, 2)], "plate", smooth=False)
             for quad, mat in quads:
                 pts = []
                 for c in quad:
@@ -425,8 +478,15 @@ def livery(s, w, rand):
         for side in ((1, -1) if share else (1,)):
             pts = [(w.stern + 30 + (w.nose - w.stern - 90) * i / 6, 0) for i in range(7)]
             pts = [(x, side * w.half(x) * share) for x, _ in pts]
+            d = s.get("tubes")
             for a, b in zip(pts, pts[1:]):
-                keel_ribbon(M, "accent" if not share else "dark", w, a, b, L * (0.01 if not share else 0.003), n=2)
+                # The keel's stripe stops either side of the launch drum.
+                runs = [(a, b)]
+                if d and not share:
+                    fore, aft = d["x"] + d["radius"], d["x"] - d["radius"]
+                    runs = [(u, v) for u, v in ((a, (min(b[0], aft), 0)), ((max(a[0], fore), 0), b)) if v[0] - u[0] > 1]
+                for u, v in runs:
+                    keel_ribbon(M, "accent" if not share else "dark", w, u, v, L * (0.01 if not share else 0.003), n=2)
     return M
 
 
@@ -614,6 +674,7 @@ def lance(s):
         "fin": lambda lo: fin_blade(Mesh(bevel=0 if lo else 3), f, deck_top, 0, lo),
         "drives": lambda lo: stern_drives(s, lo),
         "hangar": lambda lo: hangar_slot(w, s["hangar"]),
+        "tubes": lambda lo: launch_drum(s),
         "turrets": lambda lo: deck_turrets(s, w),
         "pointDefence": lambda lo: edge_defence(s, w, rand),
         "antennae": lambda lo: masts_and_dish(s["antennae"], back - f["topLength"] * 0.2, back - f["topLength"] * 0.8, deck_top + f["tall"] + 3),
@@ -669,6 +730,7 @@ def dreadnought(s):
         "fins": fins,
         "drives": lambda lo: stern_drives(s, lo),
         "hangar": lambda lo: hangar_slot(w, s["hangar"]),
+        "tubes": lambda lo: launch_drum(s),
         "turrets": lambda lo: deck_turrets(s, w),
         "pointDefence": lambda lo: edge_defence(s, w, rand),
         "antennae": lambda lo: masts_and_dish(s["antennae"], tx + tl * 0.3, tx - tl * 0.3, top + 4),
@@ -1150,6 +1212,22 @@ def hive(s):
                         box(M, "glow-lamp", tuple(at + V(0, -rad * 0.45, side * 2)), (rad * 0.9, 4, 2))
         return M
 
+    def racks(lo):
+        """Open cradles on the slabs' tops and undersides: a prong either side of each craft, off a pair of rails."""
+        M, r = Mesh(), s["cradles"]
+        face, tip, long = c["high"] / 2 + 6, r["y"] + 8, r["count"] * r["pitch"]
+        for side in (1, -1):
+            for up in (1, -1):
+                for dz in (-r["apart"] / 2, r["apart"] / 2):
+                    z = side * r["z"] + dz
+                    box(M, "iron", (r["from"] + long / 2 - r["pitch"] / 2, up * (face + 3), z), (long + r["prong"], 6, 8))
+                    for i in range(r["count"] + 1):
+                        x = r["from"] + (i - 0.5) * r["pitch"]
+                        box(M, "iron" if i % 3 else "accent", (x, up * (tip + face) / 2, z), (r["prong"], tip - face, 8))
+                        if dz * side > 0:
+                            box(M, "glow-lamp", (x, up * (tip + 2), z), (r["prong"], 4, 6))
+        return M
+
     def bridge(lo):
         M = Mesh(bevel=0 if lo else 4)
         bl, bh, bw = s["bridge"]["size"]
@@ -1199,7 +1277,7 @@ def hive(s):
             box(M, "glow-lamp", (k["from"] + 20 + rand.random() * (k["to"] - k["from"] - 40), (rand.random() - 0.5) * (k["high"] - 20), side * (k["wide"] / 2 + 1)), (sz * 1.4, sz * 0.6, 2))
         return M
 
-    return {"keel": keel, "head": head, "combs": combs, "cells": cells, "bridge": bridge, "drives": drives, "patches": patches, "lights": lights}
+    return {"keel": keel, "head": head, "combs": combs, "cells": cells, "racks": racks, "bridge": bridge, "drives": drives, "patches": patches, "lights": lights}
 
 
 def section_at(stations, x):
@@ -1547,7 +1625,7 @@ def shots(kind, sheet, near, far):
     cam = scene.camera
     r = max(sheet["length"], sheet["beam"], sheet["height"]) * 0.62
     os.makedirs(SHOTS, exist_ok=True)
-    views = (("three", (0.75, -0.85, 0.55), near, 2.2), ("top", (0.0, -0.001, 1.0), near, 2.2), ("rts", (0.0, -0.6, 1.0), near, 7.0), ("far", (0.75, -0.85, 0.55), far, 2.2))
+    views = (("three", (0.75, -0.85, 0.55), near, 2.2), ("top", (0.0, -0.001, 1.0), near, 2.2), ("belly", (0.45, -0.5, -0.8), near, 1.5), ("rts", (0.0, -0.6, 1.0), near, 7.0), ("far", (0.75, -0.85, 0.55), far, 2.2))
     for name, d, show, dist in views:
         near.hide_render, far.hide_render = show is not near, show is not far
         dv = Vector(d).normalized()
