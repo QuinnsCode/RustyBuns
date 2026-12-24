@@ -5,7 +5,7 @@
   "cast": { "low": "low", "low2": "low2", "side": "side", "side2": "side2", "wide": "wide", "wide2": "wide2", "look": "look" },
   "takes": [
     {"note": "hook 0.75", "shot": "dolly", "from": "wide2", "to": "low", "look": "look", "lens": [58,60], "seconds": 1.6, "slow": 0.5},
-    {"note": "hook 1.55", "shot": "dolly", "from": "low", "to": "side2", "look": "look", "lens": 60, "seconds": 1.6, "slow": 0.45},
+    {"note": "tent 1.4", "shot": "dolly", "from": "side", "to": "side2", "look": "look", "lens": 46, "seconds": 1.6, "slow": 0.28},
     {"note": "arch 2.85", "shot": "dolly", "from": "low", "to": "low2", "look": "look", "lens": 62, "seconds": 0.4},
     {"note": "mesa 1.6", "shot": "dolly", "from": "side", "to": "side2", "look": "look", "lens": 62, "seconds": 0.4},
     {"note": "falls 1.2", "shot": "dolly", "from": "low", "to": "low2", "look": "look", "lens": 62, "seconds": 0.4},
@@ -22,16 +22,16 @@
     {"note": "geyser 1.5", "shot": "dolly", "from": "side", "to": "side2", "look": "look", "lens": 62, "seconds": 0.8},
     {"note": "ledge 0.7", "shot": "dolly", "from": "low", "to": "low2", "look": "look", "lens": 62, "seconds": 0.8},
     {"note": "river 0.6", "shot": "dolly", "from": "low", "to": "low2", "look": "look", "lens": 62, "seconds": 0.8},
-    {"note": "cliff 1.1", "shot": "dolly", "from": "side", "to": "side2", "look": "look", "lens": 62, "seconds": 0.8},
+    {"note": "cliff 1.1", "shot": "dolly", "from": "wide", "to": "wide2", "look": "look", "lens": 62, "seconds": 0.8},
     {"note": "lava 1.7", "shot": "dolly", "from": "low", "to": "low2", "look": "look", "lens": 62, "seconds": 0.8},
-    {"note": "slide 2.5", "shot": "dolly", "from": "side", "to": "side2", "look": "look", "lens": 62, "seconds": 0.8},
+    {"note": "slide 2.5", "shot": "dolly", "from": "wide", "to": "wide2", "look": "look", "lens": 62, "seconds": 0.8},
     {"note": "volcano 0.35", "shot": "dolly", "from": "low", "to": "low2", "look": "look", "lens": 62, "seconds": 1.6},
     {"note": "volcano 1.7", "shot": "dolly", "from": "side", "to": "side2", "look": "look", "lens": 62, "seconds": 1.6},
     {"note": "volcano 3.3", "shot": "dolly", "from": "wide2", "to": "low", "look": "look", "lens": [58,62], "seconds": 1.6, "slow": 0.45},
     {"note": "volcano 4.02", "shot": "dolly", "from": "low", "to": "side2", "look": "look", "lens": [62,58], "seconds": 1.6, "slow": 0.6, "into": {"flash": 0.25}},
-    {"note": "hook 4", "shot": "dolly", "from": "wide2", "to": "low", "look": "look", "lens": 60, "seconds": 1.6},
-    {"note": "rocket 0.9", "shot": "dolly", "from": "side", "to": "low", "look": "look", "lens": 62, "seconds": 1.6},
-    {"note": "volcano 4.6", "shot": "dolly", "from": "low2", "to": "wide", "look": "look", "lens": [54,60], "seconds": 4.8, "slow": 0.35, "into": {"flash": 0.3}}
+    {"note": "launch 0.3", "shot": "dolly", "from": "side", "to": "low", "look": "look", "lens": 60, "seconds": 1.6},
+    {"note": "rocket 0.4", "shot": "dolly", "from": "side", "to": "low", "look": "look", "lens": 62, "seconds": 1.6, "slow": 0.4},
+    {"note": "home 0.5", "shot": "dolly", "from": "low", "to": "wide", "look": "look", "lens": [54,60], "seconds": 4.8, "slow": 0.3, "into": {"flash": 0.3}}
   ],
   "events": [
     {"at": 0, "look": "dip", "seconds": 0.4},

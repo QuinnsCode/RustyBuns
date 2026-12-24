@@ -1,6 +1,7 @@
 // What a park level looks like beyond its pieces and rails: the real ground as a mesh, the sequoias,
 // and the pickups. Sampled from the level, so it needs nothing the sim doesn't already know.
 import * as THREE from "three";
+import { waterfall } from "../render/falls.ts";
 import type { Mood } from "../render/weather.ts";
 import type { Landmark, ParkLevel } from "./park.ts";
 
@@ -127,21 +128,7 @@ function landmark(level: ParkLevel, l: Landmark): THREE.Object3D {
       disc.position.set(l.x, y + hgt / 2, l.z);
       g.add(disc);
     });
-  } else {
-    // A ribbon of white water laid along the slope between the two points.
-    const n = 24, pos: number[] = [], idx: number[] = [];
-    const dx = l.to.x - l.from.x, dz = l.to.z - l.from.z, len = Math.hypot(dx, dz), px = -dz / len, pz = dx / len;
-    for (let i = 0; i <= n; i++) {
-      const t = i / n, x = l.from.x + dx * t, z = l.from.z + dz * t, y = at(x, z) + 1.5;
-      pos.push(x - px * l.width / 2, y, z - pz * l.width / 2, x + px * l.width / 2, y, z + pz * l.width / 2);
-      if (i < n) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-    geo.setIndex(idx);
-    geo.computeVertexNormals();
-    g.add(new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xf4f9ff, emissive: 0xdfeeff, emissiveIntensity: 0.5, side: THREE.DoubleSide })));
-  }
+  } else g.add(waterfall(at, l));
   return g;
 }
 

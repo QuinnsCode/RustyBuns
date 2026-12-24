@@ -1,7 +1,7 @@
 // The page: draws the sim, turns keys into its input, and keeps the chase camera behind the rider.
 import { Car, CircleHelp, createElement, RectangleHorizontal, RotateCcw, Shield, ShieldOff, Users } from "lucide";
 import * as THREE from "three";
-import { cheese, sweepShot } from "@rustybuns/util";
+import { cheese, clamp, sweepShot } from "@rustybuns/util";
 import { autoQuality, pickQuality, QUALITY } from "@rustybuns/util/quality";
 import { mountPartsPicker } from "./parts-picker.ts";
 import { BOARD_BUDGETS, type BoardBudget, dressBoard, dressRoadster, fingerboard, ROADSTER_BUDGETS, type RoadsterBudget, roadster, type Thruster } from "./models.ts";
@@ -17,6 +17,7 @@ import { Barrier } from "./render/barrier.ts";
 import { dressPeak, PEAK_BUDGETS, type PeakBudget } from "./render/peak.ts";
 import { SCENERY_BUDGETS, type SceneryBudget, Scenery, dressTrees, loadScenery, scatter } from "./render/scenery.ts";
 import { BIOMES, type Biome } from "./levels/park.ts";
+import { flow } from "./render/falls.ts";
 import { followCamera, sky, skyMood, skyTime } from "./render/sky.ts";
 import { comboLine } from "./render/combo.ts";
 import { Skins } from "./render/skins.ts";
@@ -209,7 +210,7 @@ if (BOARD_BUDGETS.includes(budget as BoardBudget)) {
 const skins = new Skins({ fingerboard: board, roadster: car }, showroom ? "roadster" : "fingerboard", PIVOT_Y);
 mountPartsPicker(board.userData.paint);
 const plumes = new Plumes();
-scene.add(skins.root, plumes.puffs.points);
+scene.add(skins.root, plumes.group);
 const thrusters = car.userData.thrusters as Thruster[];
 const plate = car.userData.plate as THREE.Group;
 
@@ -451,7 +452,7 @@ $("cine-line").textContent = cheese("skate", [...levelId].reduce((n, c) => n + c
 window.addEventListener("keydown", () => sweepEnd(), { once: true, capture: true });
 window.addEventListener("pointerdown", () => sweepEnd(), { once: true, capture: true });
 function tourFrame(now: number) {
-  const dt = Math.min((now - lastFrame) / 1000, 0.1);
+  const dt = clamp((now - lastFrame) / 1000, 0, 0.1); // a first frame can be stamped before the page finished loading
   lastFrame = now;
   const shot = tourShot(level, stops, tourAt + now / 1000);
   camera.fov = shot.fov;
@@ -464,6 +465,7 @@ function tourFrame(now: number) {
   const flash = lightning?.update(dt) ?? 0;
   fill.intensity = mood.fill + flash * 3;
   skyTime(air, now / 1000, flash);
+  flow(now / 1000);
   scenery?.update([camera.position]);
   critters?.update(Math.min((now - critterAt) / 1000, 0.1), [camera.position]);
   critterAt = now;
@@ -538,7 +540,7 @@ function frame(now: number) {
     if (was && !sim.air) landVy = vy;
   }
 
-  const dt = Math.min((now - lastFrame) / 1000, 0.1);
+  const dt = clamp((now - lastFrame) / 1000, 0, 0.1); // a first frame can be stamped before the page finished loading
   lastFrame = now;
   const shown = { ...sim, ...between(before, sim, acc / DT) }; // the pose on screen: between the last two steps
   skins.update(dt);
@@ -616,6 +618,7 @@ function frame(now: number) {
   const flash = lightning?.update(dt) ?? 0;
   fill.intensity = mood.fill + flash * 3;
   skyTime(air, now / 1000, flash);
+  flow(now / 1000);
   barrier?.update(sim.x, sim.z);
   scenery?.update([sim, camera.position]);
   critters?.update(Math.min((now - critterAt) / 1000, 0.1), [sim, camera.position]);

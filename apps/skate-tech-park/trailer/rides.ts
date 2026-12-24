@@ -10,6 +10,8 @@ export interface Ride {
   face: number;
   /** Where cameras stand and look, in metres right of, above and back from the board, facing the landmark. */
   marks: Record<string, Mark>;
+  /** The cameras stand where the board is at this second of the ride and let it go by, in place of going with it. */
+  stay?: number;
   moves: readonly { seconds: number; push?: number; steer?: number; ollie?: boolean; trick?: string; jets?: boolean; manual?: string }[];
 }
 const MARKS: Ride["marks"] = {
@@ -24,6 +26,10 @@ const MARKS: Ride["marks"] = {
 export const RIDES: Record<string, Ride> = {
   hook: { park: "haleakala", weather: "dusk", at: { x: 232.99, z: -692.65, yaw: 1.5708, speed: 25.94 }, face: 2.012, marks: { ...MARKS, low: [1.2, 0.1, 4],side2: [-1.6, 0, 4] }, moves: [
     { seconds: 0.7167, push: 1, jets: true }, { seconds: 0.4, ollie: true }, { seconds: 0.65 }, { seconds: 1.2833, ollie: true, trick: "laser flip" }, { seconds: 0.4667, push: 1 }, { seconds: 1.1, ollie: true, trick: "double kickflip" }, { seconds: 1.2, push: 0.6 },
+  ] },
+  // behind a tent pitched on the meadow: it is nearer the camera than the board, and the board is still far bigger
+  tent: { park: "yosemite-falls", weather: "noon", at: { x: 294.11, z: 214.45, yaw: -3.6699, speed: 15 }, face: -4.97, stay: 1.75, marks: { ...MARKS, side: [1.3, 0.5, 8.4], side2: [1.1, 0.45, 7.6], look: [1.2, 1.9, -10] }, moves: [
+    { seconds: 1.1, push: 0.3 }, { seconds: 1.1, ollie: true, trick: "tre flip" }, { seconds: 1.5, push: 0.3 },
   ] },
   arch: { park: "arches", weather: "golden", at: { x: 5.73, z: -832.23, yaw: 2.3562, speed: 14.8 }, face: 1.51, marks: MARKS, moves: [
     { seconds: 1.6167, push: 1 }, { seconds: 0.3833, ollie: true }, { seconds: 0.7333 }, { seconds: 1.1333, ollie: true, trick: "nightmare flip" }, { seconds: 0.7667, manual: "tail" }, { seconds: 0.4167, push: 1 }, { seconds: 0.9, ollie: true, trick: "tre flip" }, { seconds: 1.2, push: 0.6 },
@@ -55,7 +61,15 @@ export const RIDES: Record<string, Ride> = {
   slide: { park: "arches", weather: "golden", at: { x: 289.5, z: -41.63, yaw: -0.7854, speed: 26.72 }, face: 2.156, marks: MARKS, moves: [
     { seconds: 0.4333, push: 1, jets: true }, { seconds: 0.35, ollie: true }, { seconds: 0.3833 }, { seconds: 0.8, ollie: true, trick: "nightmare flip" }, { seconds: 0.6167, manual: "tail" }, { seconds: 0.4833, push: 1 }, { seconds: 1.0833, ollie: true, trick: "nightmare flip" }, { seconds: 1.2, push: 0.6 },
   ] },
-  rocket: { park: "zion", weather: "golden", at: { x: 92.83, z: -864.16, yaw: -2.3562, speed: 24.55 }, face: 2.706, marks: MARKS, moves: [
-    { seconds: 0.9833, push: 1, jets: true }, { seconds: 0.4333, ollie: true }, { seconds: 0.5333 }, { seconds: 1.05, ollie: true, trick: "heelflip" }, { seconds: 0.6167, manual: "tail" }, { seconds: 0.3667, push: 1 }, { seconds: 1.15, ollie: true, trick: "double kickflip" }, { seconds: 1.2, push: 0.6 },
+  rocket: { park: "zion", weather: "golden", at: { x: 92.83, z: -864.16, yaw: -2.3562, speed: 24.55 }, face: 2.706, marks: { ...MARKS, side: [-1.4, 0.6, 6], low: [0.6, 0.3, 5], look: [-0.6, 2, -10] }, moves: [
+    { seconds: 1.4, push: 1, jets: true }, { seconds: 0.4333, ollie: true }, { seconds: 1.4 },
+  ] },
+  // the last shot, under the name: flat out the other way
+  home: { park: "haleakala", weather: "dusk", at: { x: 382.1, z: -555.1, yaw: 3.2446, speed: 26 }, face: 2.195, marks: { ...MARKS, low: [0.6, 0.4, 5], wide: [1, 0.9, 7], look: [0.6, 2.6, -10] }, moves: [
+    { seconds: 3.4, push: 1, jets: true },
+  ] },
+  // flat out past the volcano, on the jets the whole way
+  launch: { park: "haleakala", weather: "dusk", at: { x: 516.4, z: -408, yaw: 1.3372, speed: 26 }, face: 2.387, marks: { ...MARKS, side: [-1.8, 0.7, 6], low: [-1.4, 0.3, 4.6], look: [-2.4, 1.8, -10] }, moves: [
+    { seconds: 3, push: 1, jets: true },
   ] },
 };
