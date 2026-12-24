@@ -40,12 +40,14 @@ test.skipIf(!chromePath())("beat the Ozarks' mythic, walk into the Valley of Mex
     expect(await stand(to)).toBe(false);
 
     const quiet = "mythicMasters.director.skip(), mythicMasters.book.close()";
-    /** Wins the fight you are in: the foe is worn to a sliver, then the hodag walks up and hits it. */
+    /** Starts the fight and wins it: the foe is thrown off the ring, once. Trading blows from here was a dice roll (#8339): on a
+     *  slow page the hodag was knocked out of the ring first, and "back" on a lost fight's note sends in the next creature. */
     const win = async (kind: string, k: number, foe: string) => {
       expect(await tab.eval<string>(`mythicMasters.journey.fight("${kind}", ${k})?.foe.id`)).toBe(foe);
-      const swing = `(${quiet}, mythicMasters.state() && !mythicMasters.state().over && (mythicMasters.journey.wear(1, 0), mythicMasters.journey.wear(0.01), mythicMasters.hold(mythicMasters.state().tick % 30 < 15 ? ["forward", "light"] : ["forward"])), !document.querySelector("#result").hidden)`;
-      await waitFor(tab, `the ${foe} beaten`, swing, 90_000, "mythicMasters.state()?.fighters?.map((f) => f.hp)");
-      await tab.eval(`mythicMasters.hold(null); document.querySelector("#result #back").click()`);
+      await tab.eval("mythicMasters.fall(1)");
+      await waitFor(tab, `the ${foe} beaten`, `(${quiet}, !document.querySelector("#result").hidden)`, 90_000, "mythicMasters.state()?.fighters?.map((f) => f.hp)");
+      expect(await tab.eval<number>("mythicMasters.state().winner")).toBe(0);
+      await tab.eval(`document.querySelector("#result #back").click()`);
       await waitFor(tab, "back in the world", `(${quiet}, document.querySelector("#result").hidden)`, 30_000);
     };
     await win("mythic", 11, "ozark-howler");
