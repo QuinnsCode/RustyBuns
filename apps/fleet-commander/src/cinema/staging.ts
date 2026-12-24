@@ -9,6 +9,10 @@ import type { Launch, Patrol } from "./launch.ts";
 export interface Actor {
   id: string; kind: ShipKind;
   at: Vec; vel?: Vec;
+  /** Flown instead of `at` and `vel`: timed points it goes through, nose first, leaning into its turns. */
+  path?: Flight["path"];
+  /** The shield round it, until this second: it gutters for a while first, then it is gone. */
+  shield?: { until: number; failing?: number };
   /** Yaw, pitch and roll in radians: yaw 0 puts the nose along +x, a quarter turn along -z. */
   turn?: Vec; spin?: Vec;
   /** It comes out of hyperspace at this second, or goes into it. */
@@ -56,18 +60,35 @@ export interface Staging {
   wreck?: readonly { at: Vec; spread: Vec; count: number; size: number; drift?: Vec; side?: Side }[];
   /** Lifepods: a dark can drifting with a lamp that blinks every so many seconds, until it stops. */
   pods?: readonly { id: string; at: Vec; vel: Vec; from: number; every: number; until?: number; /** It is not there after this. */ gone?: number; tint?: string }[];
+  /** Asteroids: `r` is about half of how wide one is. */
+  rocks?: readonly Rock[];
   /** How much the camera is held by hand, 0 to 1. */
   hand?: number;
 }
 
+export interface Rock { at: Vec; r: number; seed: number }
+
 export type Pose = { x: number; y: number; z: number; yaw: number; pitch: number; roll: number };
 export function poseOf(a: Actor, t: number): Pose {
+  if (a.path) {
+    // Broken, it keeps the way it was pointing, and tumbles.
+    const { path } = a, on = Math.min(t, (a.breaks?.at ?? Infinity) - 0.4), [x, y, z] = along(path, t), s = a.spin ?? [0, 0, 0], loose = t - on;
+    const way = (w: number) => { const p = along(path, w - 0.4), q = along(path, w + 0.4), dx = q[0] - p[0], dy = q[1] - p[1], dz = q[2] - p[2]; return { yaw: Math.atan2(-dz, dx), pitch: Math.atan2(dy, Math.hypot(dx, dz)) }; };
+    const { yaw, pitch } = way(on), swing = way(on + 0.5).yaw - way(on - 0.5).yaw, turn = Math.atan2(Math.sin(swing), Math.cos(swing));
+    return { x, y, z, yaw: yaw + s[0] * loose, pitch: pitch + s[1] * loose, roll: Math.max(-0.9, Math.min(0.9, -turn * 2.2)) + s[2] * loose };
+  }
   const v = a.vel ?? [0, 0, 0], r = a.turn ?? [0, 0, 0], s = a.spin ?? [0, 0, 0];
   // Out of hyperspace: it covers the last of the way in a blink and is still slowing as it stops.
   const late = a.comes === undefined ? 0 : Math.max(0, t - a.comes), rush = a.comes === undefined ? 0 : 520 * Math.exp(-late * 5);
   const off = a.leaves !== undefined && t > a.leaves ? (t - a.leaves) ** 2 * 9000 : 0, go = off - rush;
   const yaw = r[0] + s[0] * t, pitch = r[1] + s[1] * t, c = Math.cos(pitch);
   return { x: a.at[0] + v[0] * t + Math.cos(yaw) * c * go, y: a.at[1] + v[1] * t + Math.sin(pitch) * go, z: a.at[2] + v[2] * t - Math.sin(yaw) * c * go, yaw, pitch, roll: r[2] + s[2] * t };
+}
+/** How fast it is going, and which way, at second `t`. */
+export function velOf(a: Actor, t: number): Vec {
+  if (!a.path) return a.vel ?? [0, 0, 0];
+  const p = along(a.path, t), q = along(a.path, t + 0.1);
+  return [(q[0] - p[0]) * 10, (q[1] - p[1]) * 10, (q[2] - p[2]) * 10];
 }
 /** Whether it is there at all at second `t`. */
 export const present = (a: Actor, t: number) => (a.comes === undefined || t >= a.comes) && (a.leaves === undefined || t < a.leaves + 0.35);

@@ -14,6 +14,7 @@ import { bake, TINT } from "./bake.ts";
 import { Fire, NOISE, type Vec } from "./fx.ts";
 import { craftIn, launched, patrolling, type Flown } from "./launch.ts";
 import { HullModel, beamOf, heightOf, lengthOf, sideOf } from "./hull.ts";
+import { rockShapes, shieldMaterial } from "./rocks.ts";
 import { craftOf, diesAt, poseOf, present, type Pose, type Sky, type Staging, type World3 } from "./staging.ts";
 
 /** A ship as it is this frame. `broke`: the second it came apart, along `cuts`. */
@@ -91,6 +92,8 @@ export class WarStage {
   private hulls = new Map<string, HullModel>();
   private crafts = new Map<string, THREE.InstancedMesh>();
   private pods: THREE.Group[] = [];
+  private rocks: THREE.InstancedMesh[] = [];
+  private shields = new Map<string, THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>>();
   private staged: { id: string; s: Staging } | null = null;
   private dummy = new THREE.Object3D();
   private frame = new THREE.Matrix4();
@@ -143,7 +146,9 @@ export class WarStage {
   /** Every ship gone, and every spark: before another film or another battle. */
   clear() {
     for (const h of this.hulls.values()) this.scene.remove(h.root);
-    this.hulls.clear(); this.scene.remove(...this.pods); this.fire.clear(); this.staged = null;
+    this.hulls.clear(); this.scene.remove(...this.pods, ...this.rocks, ...this.shields.values());
+    for (const r of this.rocks) r.dispose();
+    this.rocks = []; this.shields.clear(); this.fire.clear(); this.staged = null;
   }
 
   /** Draws one small hidden frame of everything, so the first real one finds its shaders built. */
@@ -167,6 +172,7 @@ export class WarStage {
     for (const a of s.actors) this.hulls.get(a.id)?.cut(a.breaks?.cuts ?? []);
     const kinds = new Map(s.actors.map((a) => [a.id, a.kind]));
     bake(this.fire, s, this.hulls, (who) => this.half(kinds.get(who) ?? "destroyer"));
+    this.strew(s.rocks ?? []);
     this.staged = { id, s };
   }
 
@@ -185,6 +191,7 @@ export class WarStage {
     for (const p of s.patrols ?? []) { const a = ship(p.from); if (a) for (let i = 0; i < p.count; i++) put(sideOf(a.kind), p.role, patrolling(p, a, i, t)); }
     for (const l of s.launches ?? []) { const a = ship(l.from); if (a) for (let i = 0, n = craftIn(l, a.kind); i < n; i++) { const f = launched(l, a, i, t); if (f) put(sideOf(a.kind), l.role, f); } }
     s.pods?.forEach((p, i) => { const g = (this.pods[i] ??= this.can()); g.visible = t >= p.from && t < (p.gone ?? Infinity); g.position.set(p.at[0] + p.vel[0] * t, p.at[1] + p.vel[1] * t, p.at[2] + p.vel[2] * t); g.rotation.set(Math.sin(t * 0.16) * 0.3, -0.5 + t * 0.012, 0.35); this.scene.add(g); });
+    for (const a of s.actors) if (a.shield) this.shield(a.id, poseOf(a, t), this.half(a.kind), a.shield, t);
     this.draw(t, shot, { sky: s.sky, world: s.world, grade: s.grade, hand: s.hand ?? 0.4 }, ships, crafts, w, h);
   }
 
@@ -218,6 +225,26 @@ export class WarStage {
       this.fire.trail(at, back(r * 9 * k + 1), r * 1.05, c, 1.5 * k);
       this.fire.trail(at, back(r * 3.4 * k + 0.5), r * 0.75, 0xffffff, 1.8 * k);
     });
+  }
+
+  /** The asteroids, a few shapes many times over. */
+  private strew(rocks: NonNullable<Staging["rocks"]>) {
+    if (!rocks.length) return;
+    const shapes = rockShapes(), d = this.dummy, skin = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, metalness: 0.04 });
+    this.rocks = shapes.map((geo, k) => {
+      const mine = rocks.filter((r) => r.seed % shapes.length === k), m = new THREE.InstancedMesh(geo, skin, mine.length);
+      mine.forEach((r, i) => { d.position.set(...r.at); d.rotation.set(r.seed * 1.7, r.seed * 2.9, r.seed * 0.7); d.scale.setScalar(r.r); d.updateMatrix(); m.setMatrixAt(i, d.matrix); });
+      m.castShadow = m.receiveShadow = true; m.frustumCulled = false; this.scene.add(m);
+      return m;
+    });
+  }
+  /** The shield round a ship: a skin of light at its edge, which stutters for its last seconds and goes out. */
+  private shield(id: string, p: Pose, half: Vec, s: { until: number; failing?: number }, t: number) {
+    let m = this.shields.get(id);
+    if (!m) { m = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 40), shieldMaterial()); this.shields.set(id, m); this.scene.add(m); }
+    m.visible = t < s.until + 0.5;
+    m.position.set(p.x, p.y, p.z); m.rotation.set(p.roll, p.yaw, p.pitch, "YZX"); m.scale.set(half[0] * 1.22, Math.max(half[1] * 1.7, half[0] * 0.3), Math.max(half[2] * 1.5, half[0] * 0.36));
+    const u = m.material.uniforms; u["uT"]!.value = t; u["uLeft"]!.value = s.until - t; u["uFailing"]!.value = s.failing ?? 5;
   }
 
   /** A lifepod: a stubby can with a heat shield, two rings and one lit port. */
