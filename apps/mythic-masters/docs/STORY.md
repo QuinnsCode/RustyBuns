@@ -476,7 +476,7 @@ Region 9, from level 66.
 **world**
 
 - [x] place: Two volcanoes on the south-east sky, one a smoking snowy cone, one long and low like someone asleep.
-- [ ] place: The canals and garden islands of Xochimilco, with painted flat boats tied up under old willows.
+- [x] place: The canals and garden islands of Xochimilco, with painted flat boats tied up under old willows.
 - [x] place: The spring tunnels under the dry bed of Lake Texcoco, lit green from below.
 - [x] life: Maguey, prickly pear, pines and ahuehuetes; herons on the water; monarch butterflies by the million in the firs in winter.
 - [ ] weather: Cold clear mornings with mist on the lake bed, warm noons, and a storm most summer afternoons.

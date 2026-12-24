@@ -121,6 +121,18 @@
    "source": "apps/mythic-masters/flora/agave.json, grown in Blender by scripts/flora.ts"
   },
   {
+   "file": "models/flora/ahuehuete.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/flora/ahuehuete.json, grown in Blender by scripts/flora.ts"
+  },
+  {
+   "file": "models/flora/ahuejote.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/flora/ahuejote.json, grown in Blender by scripts/flora.ts"
+  },
+  {
    "file": "models/flora/alpenrose.glb",
    "author": "RustyBuns (Mythic Masters)",
    "license": "Apache-2.0",
