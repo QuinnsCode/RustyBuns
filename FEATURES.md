@@ -1932,11 +1932,11 @@ Each time the Second Opinion come back, they have a new disguise and a worse veh
 
 ### The Book speaks up while you walk
 
-After you have walked a while, the Book speaks unasked, in blood ink that bleeds out of its edge and writes across the top of the screen. Sometimes it says where to go next. Sometimes it is only hungry for more creatures. It never speaks close to a fight or a story scene, and it never pauses the game.
+After you have walked a while, the Book has something to say. Its wheel at the foot of the screen lights up, and nothing covers your walk. Open the Book and it writes the line in its Journal, under what the two of you said before. Sometimes it says where to go next. Sometimes it is only hungry for more creatures. It never speaks close to a fight or a story scene, and it never pauses the game.
 
 <details><summary>More</summary>
 
-- Mythic Masters decides when with a pure, seeded scheduler (`src/chatter.ts`). It counts the steps walked and speaks only in a dead zone, with buffers around a fight, a beast close by, a story beat, an arrival and a lookout. There is a minimum gap and a soft maximum. `src/bleed.ts` draws the voice with no bubble and the quill's scratch. The lines are in `content/chatter.json`. Settings > Controls > Book chatter sets it to often, normal, rare or off.
+- Mythic Masters decides when with a pure, seeded scheduler (`src/chatter.ts`). It counts the steps walked and speaks only in a dead zone, with buffers around a fight, a beast close by, a story beat, an arrival and a lookout. There is a minimum gap and a soft maximum. `murmur` in `src/main.ts` writes each line in the Journal and calls you to it: trail chatter only lights the wheel and keeps the newest line, and its word on something you did (a clue, a shut lair, someone on the road) throbs it. The lines are in `content/chatter.json`. Settings > Controls > Book chatter sets it to often, normal, rare or off.
 
 </details>
 
@@ -1958,7 +1958,7 @@ The first time something matters, the Book shows one short card about it: walkin
 
 <details><summary>More</summary>
 
-- Mythic Masters keeps the steps in `content/guides.json` (checked by `GuideBook`) and picks the step with a pure `due` in `src/guides.ts`. The steps the journey has seen are on the save (`Journey.guides`). A card waits while the Book's chatter is speaking or the first fight's coach is up, and it holds the chatter off while you read. Settings > Controls > Book's guides turns them off.
+- Mythic Masters keeps the steps in `content/guides.json` (checked by `GuideBook`) and picks the step with a pure `due` in `src/guides.ts`. The steps the journey has seen are on the save (`Journey.guides`). A card waits while the first fight's coach is up, and it holds the chatter off while you read. Settings > Controls > Book's guides turns them off.
 
 </details>
 

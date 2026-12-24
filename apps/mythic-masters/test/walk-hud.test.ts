@@ -4,6 +4,7 @@ import { expect, setDefaultTimeout, test } from "bun:test";
 import { chromePath, launchChrome, load, openTab, startVite, waitFor } from "./chrome-kit.ts";
 import { fakePad } from "@rustybuns/game-controls";
 import { HOLD_MS, toward } from "../src/dial.ts";
+import { CASES } from "../src/cases.ts";
 import { leavesFor, letGo } from "../src/book3d.ts";
 
 setDefaultTimeout(90_000); // slow: vite serves the game cold, then the world builds in headless Chrome (6 s on the builder, about 4 times that on CI)
@@ -67,7 +68,7 @@ test.skipIf(!chromePath())("walking: the map in three sizes, and the Book's dial
     await sees("the dial before the key up", "!document.querySelector('#bookDial').hidden");
     await key("keyUp", "Tab", 9, down + 0.05);
     await atJournal("a key up heard late");
-    await Bun.sleep(1500); // a Book asked for another chapter opens at its Journal and flips on 0.64 s later
+    await Bun.sleep(1500); // sleep: proves nothing comes: a Book asked for another chapter also opens at its Journal, and only flips on 0.64 s later
     await atJournal("a key up heard late, still");
     await shut();
     await tap("Tab", 9);
@@ -99,6 +100,16 @@ test.skipIf(!chromePath())("walking: the map in three sizes, and the Book's dial
     await sees("the Bestiary lit by the stick", "document.querySelector('#bookDial button.on')?.dataset.i === '2'");
     await tab.eval("(__pad.release(9), __pad.left(0, 0))");
     await sees("the Book at the Bestiary by Start", "document.querySelector('#bookDial').hidden && !document.querySelector('#journal').hidden && document.querySelector('#runningHead').textContent === 'Bestiary'");
+    await tab.eval("(__pad.hold(9), 1)"); // Start shuts it again
+    await sees("the walk after Start", "document.querySelector('#journal').hidden");
+    await tab.eval("(__pad.release(9), 1)");
+
+    // what the Book remarks on is written in its pages, not over the walk: a clue heard throbs its wheel, and a tap opens it there
+    const [region, { clues: [clue] }] = [...CASES][0]!;
+    await tab.eval(`mythicMasters.cases.hear(${region}, ${JSON.stringify(clue!.id)})`);
+    await sees("the Book calling", "document.querySelector('#openJournal').dataset.buzz === 'word' && document.querySelector('#journal').hidden");
+    await tap("Tab", 9);
+    await sees("its remark in the Journal", `!document.querySelector('#journal').hidden && [...document.querySelectorAll('#journalBody .living .says:not(.fresh)')].at(-1)?.textContent === ${JSON.stringify(clue!.note)}`);
   } finally {
     chrome.stop(); vite.stop();
   }

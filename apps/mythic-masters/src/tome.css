@@ -1847,7 +1847,7 @@ body.still #hud.bind-ready .bind { animation: none; filter: brightness(1.3) drop
 .map-tools button svg { width: 21px; height: 21px; }
 .map-tools [data-map="x"] { top: 18px; } .map-tools [data-map="plus"] { bottom: 146px; } .map-tools [data-map="minus"] { bottom: 88px; } .map-tools [data-map="navigation"] { bottom: 20px; }
 .map-tools button:focus-visible, .world-hud .book:focus-visible { outline: 3px solid var(--blood); outline-offset: 2px; }
-body:has(#worldHud.big-map:not([hidden])) :is(#touch, #lookzone, .controls-host, .eq-coach, .gapnote, .bleed) { visibility: hidden; }
+body:has(#worldHud.big-map:not([hidden])) :is(#touch, #lookzone, .controls-host, .eq-coach, .gapnote) { visibility: hidden; }
 
 /* The Book at rest while you walk: a small wheel at the foot of the screen; and its dial, up only while you choose
  * (src/dial.ts). All one ink, the Book's red. */
@@ -1960,7 +1960,7 @@ body:has(#worldHud:not([hidden])):not(:has(.title:not([hidden]), .select:not([hi
 .cast-sign { text-align: center; }
 #castAway { display: block; margin: 4px auto 0; }
 @media (max-width: 959px) { .cast-foe h2, .cast-foe .cast-plate { display: none; } .cast .leaf { padding-top: 0; } }
-body.casting :is(.gapnote, #touch, #moveKeys, .controls-host, .eq-coach, .mm-guide, .bleed) { display: none !important; }
+body.casting :is(.gapnote, #touch, #moveKeys, .controls-host, .eq-coach, .mm-guide) { display: none !important; }
 @media (prefers-reduced-motion: reduce) { .sigil *, .pad.off .sigil { animation: none !important; } }
 body.still :is(.sigil *, .pad.off .sigil) { animation: none !important; }
 
