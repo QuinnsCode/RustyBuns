@@ -1,0 +1,9 @@
+{
+ "id": "cohune-palm", "name": "Cohune palm", "biome": "jungle", "generator": "rosette", "seed": 29, "height": 12, "budget": [4600, 900],
+ "note": "The great feather palm of the lowland forest: a stout ringed trunk and a shuttlecock of enormous dark fronds that shoot nearly straight up before they arch over, a bunch of brown nuts at the neck.",
+ "trunk": {"height": 0.36, "lean": 0.06, "rise": 0.4, "wobble": 0.05, "radius": 0.24, "taper": 0.15, "segments": 10, "sides": 9, "flare": 0.35, "rings": 0.4, "ring_count": 22},
+ "bark": {"colors": ["#6e604c", "#473c30"], "pattern": "fibrous", "moss": "#4c6030", "moss_amount": 0.4},
+ "leaves": {"shape": "pinnate", "count": 19, "length": 0.8, "pairs": 20, "lo_pairs": 9, "leaflet": 0.2, "arch": 0.55, "rise": [30, 86], "colors": ["#2c5c26", "#34682a", "#3e742e"], "tip_colors": ["#6e8e3c", "#7c9a44"], "crown": 0.012, "lo": 0.7, "inner_up": true},
+ "nuts": {"count": 9, "size": 0.017, "colors": ["#6a4a26", "#7a5a2c", "#5c4a24"]},
+ "ao_reach": 0.3
+}

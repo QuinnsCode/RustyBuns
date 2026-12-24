@@ -2569,7 +2569,7 @@ There is a fire tower on a dune, a rope bridge, a walk round a dead cypress, and
 
 ### Regions you can tell apart by their skyline
 
-In Mythic Masters, each region now has its own kind of land: mesas and arches in the desert, a wall of mountains along the northwest coast, granite domes and lakes in the north woods, giant old cypresses over the bayou, green volcanoes on the islands. Rivers fall off cliffs, and tree roots hang over their banks. From the trail you can see one huge landmark far off. Each region also has high places with a red flag on top. Climb one and the map clears round you, and you are told which way the trail goes on.
+In Mythic Masters, each region now has its own kind of land: mesas and arches in the desert, a wall of mountains along the northwest coast, granite domes and lakes in the north woods, giant old cypresses over the bayou, green volcanoes on the islands. In the Maya lowlands and the Amazon, tall kapoks with winged roots stand over feather palms, red heliconias and elephant ears. Rivers fall off cliffs, and tree roots hang over their banks. From the trail you can see one huge landmark far off. Each region also has high places with a red flag on top. Climb one and the map clears round you, and you are told which way the trail goes on.
 
 <details><summary>More</summary>
 

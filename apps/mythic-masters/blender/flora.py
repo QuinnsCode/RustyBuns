@@ -12,8 +12,9 @@ Generators:
   tree     stems (one is a tree, several a shrub) that branch level by level, with leaves, needle tufts, flat sprays,
            lumpy clumps, compound leaves, berries, flowers, hanging moss and a buttressed, fluted foot
   rosette  blades from one crown (on a ringed, leaning `trunk` for a palm or a ti plant, with `nuts` under it):
-           strap, lance, oval, agave, fan (palmetto), pinnate (fern), tube (pitcher), with
-           flower stalks: cone (coneflower), cattail, spathe (skunk cabbage), plume (bluestem), cup (pitcher flower)
+           strap, lance, oval, agave, fan (palmetto), ear (a heart on a stalk), pinnate (fern), tube (pitcher), with
+           flower stalks: cone (coneflower), cattail, spathe (skunk cabbage), plume (bluestem), cup (pitcher flower),
+           claws (heliconia)
   cactus   barrel (ribbed, spined, fruit on top) or pads (prickly pear, pad on pad, fruit on the rims)
   knees    a cluster of cypress knees
 
@@ -478,7 +479,7 @@ def masses(spec, g, rng, twigs, trunks, H):
     for ps in groups.values():
         m = sum(ps, Vector()) / len(ps)
         spread = math.sqrt(sum((p - m).length_squared for p in ps) / len(ps))
-        r = max(size * 1.1, spread * spec.get("mass_fill", 0.95))
+        r = max(size * spec.get("mass_min", 1.1), spread * spec.get("mass_fill", 0.95))
         col = jitter(pick(rng, cols), rng, 0.01, 0.06, 0.1)
         blob(g, m, r, mix(col, (0.02, 0.03, 0.02), 0.15), rng, subdiv=1, lump=0.5, squash=leafy[0].get("mass_squash", 0.8), out_from=centre)
     # a scatter of the real leaves over the masses, so their edges break up like a crown's
@@ -706,10 +707,12 @@ def rosette(spec, g, rng, lo):
         segs = L.get("segments", 5) if not lo else max(2, L.get("segments", 5) // 2)
         arch = L.get("arch", 0.3) * (0.7 + 0.6 * rng.random())
         if shape == "pinnate":
-            pinnate(g, base, d, length, L.get("pairs", 14) if not lo else 6, length * L.get("leaflet", 0.16), arch, [c, tc], rng,
+            pinnate(g, base, d, length, L.get("pairs", 14) if not lo else L.get("lo_pairs", 6), length * L.get("leaflet", 0.16), arch, [c, tc], rng,
                     rachis=None if lo else length * 0.008)
         elif shape == "fan":
             fan(g, base, d, length, width, L, [c, tc], rng, lo)
+        elif shape == "ear":
+            ear(g, base, d, length, width, L, [c, tc], rng, lo)
         elif shape == "tube":
             pitcher(g, base, az, length, width, L, [c, tc], rng, lo)
         else:
@@ -747,6 +750,35 @@ def fan(g, base, d, length, width, L, cols, rng, lo):
             g.face(centre, prev[0], m_)
             g.face(prev[0], prev[1], t_, m_)
         prev = (m_, t_)
+
+
+def ear(g, base, d, length, width, L, cols, rng, lo):
+    """An elephant ear: a tall stalk, and from its top a heart-shaped leaf held out nearly flat, its point hanging, its
+    two lobes running back past the stalk."""
+    pet = L.get("petiole", 0.5)
+    pts = grow_path(base, d, length * pet, 4 if not lo else 2, rng, droop=0.06, wobble=0.06)
+    tube(g, pts, [width * 0.05 * (1 - 0.5 * j / (len(pts) - 1)) for j in range(len(pts))], 4 if not lo else 3, lambda *_: cols[0], cap=False)
+    hub = pts[-1]
+    out = Vector((d.x, d.y, 0)).normalized() if d.x or d.y else Vector((1, 0, 0))
+    side = out.cross(UP)
+    reach = length * (1 - pet) * 1.2
+    # the rim from the notch round one lobe to the point: how far along the leaf, and how far out
+    rim = [(-0.05, 0.03), (-0.34, 0.3), (-0.2, 0.62), (0.12, 0.82), (0.45, 0.66), (0.76, 0.34), (1.0, 0.0)]
+    if lo:
+        rim = [rim[0], rim[1], rim[3], rim[6]]
+    sag = L.get("arch", 0.3)
+
+    def at(u, v):
+        return hub + out * (reach * u) + side * (width * 0.62 * v) + UP * (width * L.get("fold", 0.2) * abs(v) - reach * sag * max(0, u) ** 1.7 - reach * 0.3 * max(0, -u))
+
+    face = (UP * 0.8 + out * 0.3).normalized()
+    # a pale midrib, the blade darker out to its rim
+    ribs = [g.vert(at(max(0, u) * 0.96, 0), mix(cols[0], cols[1], 0.75), LEAF, face) for u, _ in rim]
+    for s in (1, -1):
+        edge = [g.vert(at(u, v * s), mix(cols[0], cols[1], 0.35 * max(0, u)), LEAF, face) for u, v in rim]
+        for j in range(len(rim) - 1):
+            quad = (ribs[j], edge[j], edge[j + 1], ribs[j + 1])
+            g.face(*(quad if s > 0 else quad[::-1]))
 
 
 def pitcher(g, base, az, length, width, L, cols, rng, lo):
@@ -810,6 +842,15 @@ def stalks(spec, s, g, rng, lo, H):
                 a = 2 * math.pi * j / s.get("fingers", 3) + rng.random()
                 fd = (tan + Vector((math.cos(a), math.sin(a), 0)) * 0.35).normalized()
                 blade(g, top, fd, hs * 2.4, hs * 0.18, "grass", 0.15, 3 if not lo else 1, [c, jitter(c, rng)], rng, fold=0.0)
+        elif head == "claws":
+            # a heliconia: boat-shaped bracts stacked up the stalk's end, left then right, each tipped with yellow
+            m = s.get("petals", 7) if not lo else 4
+            across = Vector((math.cos(az), math.sin(az), 0))
+            for j in range(m):
+                k = j / max(1, m - 1)
+                cd = (across * (1 if j % 2 else -1) + UP * (0.45 + 0.5 * k)).normalized()
+                foot_ = top + tan * hs * (3.2 * k - 2.4)
+                blade(g, foot_, cd, hs * (2.1 - 0.9 * k) * (1.2 if lo else 1), hs * 0.75, "lance", -0.25, 3 if not lo else 2, [c, pick(rng, pc)], rng, fold=0.7, side=UP.cross(cd).normalized())
         elif head == "cup":
             # a nodding flower: the stalk's tip turns down to a red umbrella with petals hanging
             o = (DOWN * 0.8 + tan * 0.2).normalized()

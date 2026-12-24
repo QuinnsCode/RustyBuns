@@ -1,0 +1,6 @@
+{
+ "id": "elephant-ear", "name": "Elephant ear", "biome": "jungle", "generator": "rosette", "seed": 41, "height": 1.5, "budget": [1100, 300],
+ "note": "Xanthosoma, the macal of Maya gardens: huge soft heart-shaped leaves held out flat on tall stalks, one over another, to catch what light reaches the floor.",
+ "leaves": {"shape": "ear", "count": 14, "length": 1.5, "width": 0.4, "arch": 0.3, "rise": [42, 84], "fold": 0.16, "petiole": 0.62, "segments": 5, "colors": ["#22562a", "#2c642e", "#387232"], "tip_colors": ["#649648"], "crown": 0.05, "lo": 0.55},
+ "ao_reach": 0.4
+}

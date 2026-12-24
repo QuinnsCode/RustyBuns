@@ -187,6 +187,12 @@
    "source": "apps/mythic-masters/flora/coconut-palm.json, grown in Blender by scripts/flora.ts"
   },
   {
+   "file": "models/flora/cohune-palm.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/flora/cohune-palm.json, grown in Blender by scripts/flora.ts"
+  },
+  {
    "file": "models/flora/coneflower.glb",
    "author": "RustyBuns (Mythic Masters)",
    "license": "Apache-2.0",
@@ -203,6 +209,12 @@
    "author": "RustyBuns (Mythic Masters)",
    "license": "Apache-2.0",
    "source": "apps/mythic-masters/flora/eastern-redcedar.json, grown in Blender by scripts/flora.ts"
+  },
+  {
+   "file": "models/flora/elephant-ear.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/flora/elephant-ear.json, grown in Blender by scripts/flora.ts"
   },
   {
    "file": "models/flora/golden-larch.glb",
@@ -229,6 +241,12 @@
    "source": "apps/mythic-masters/flora/heather.json, grown in Blender by scripts/flora.ts"
   },
   {
+   "file": "models/flora/heliconia.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/flora/heliconia.json, grown in Blender by scripts/flora.ts"
+  },
+  {
    "file": "models/flora/hemlock.glb",
    "author": "RustyBuns (Mythic Masters)",
    "license": "Apache-2.0",
@@ -239,6 +257,12 @@
    "author": "RustyBuns (Mythic Masters)",
    "license": "Apache-2.0",
    "source": "apps/mythic-masters/flora/hibiscus.json, grown in Blender by scripts/flora.ts"
+  },
+  {
+   "file": "models/flora/kapok.glb",
+   "author": "RustyBuns (Mythic Masters)",
+   "license": "Apache-2.0",
+   "source": "apps/mythic-masters/flora/kapok.json, grown in Blender by scripts/flora.ts"
   },
   {
    "file": "models/flora/live-oak.glb",
