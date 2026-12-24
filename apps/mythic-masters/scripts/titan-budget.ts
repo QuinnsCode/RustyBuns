@@ -1,9 +1,10 @@
 // The frame budget with a titan on screen, and during the two long films in the open world (#8234):
-//   bun scripts/titan-budget.ts [--only desktop|phone] [--what blue-ox,megalodon,leviathan,blue-ox-entrance,cedar-works-entrance]
+//   bun scripts/titan-budget.ts [--only desktop|phone] [--profile dir] [--what blue-ox,megalodon,leviathan,blue-ox-entrance,cedar-works-entrance]
 // Serves the build and opens a tab per row, as scripts/walk-budget.ts does. A titan: you stand in its country looking at
 // it, from its rise until it takes you or HUNT_S is up, so it comes from far off to filling the screen. A film: the
 // whole of it, once its set is built. test/budget.test.ts holds the limits with MM_BUDGET=1.
 import { launchChrome, load, openTab, waitFor } from "../../../scripts/chrome.ts";
+import { startProfile, stopProfile } from "../../../scripts/profile.ts";
 import { arr, bool, check, num, obj, str } from "@rustybuns/util/guard";
 import { serveBuild, VIEWS } from "./walk-budget.ts";
 
@@ -36,8 +37,8 @@ const TIME = (film: boolean) => `(() => {
   requestAnimationFrame(f);
 })()`;
 
-export async function titanBudget({ only, what = [...TITAN_ROWS, ...FILM_ROWS] }: { only?: TitanRow["view"]; what?: readonly What[] } = {}): Promise<TitanRow[]> {
-  const { url, stop: unserve } = await serveBuild();
+export async function titanBudget({ only, what = [...TITAN_ROWS, ...FILM_ROWS], profile }: { only?: TitanRow["view"]; what?: readonly What[]; profile?: string } = {}): Promise<TitanRow[]> {
+  const { url, stop: unserve } = await serveBuild(!!profile);
   const { cdp, stop } = await launchChrome();
   const rows: TitanRow[] = [];
   try {
@@ -68,10 +69,12 @@ export async function titanBudget({ only, what = [...TITAN_ROWS, ...FILM_ROWS] }
         await waitFor(tab, "its rise", `mythicMasters.director.skip(), mythicMasters.titans.state().hunt?.phase === "rise" || mythicMasters.titans.state().hunt?.phase === "hunt"`, 40_000, "mythicMasters.titans.state()");
         await waitFor(tab, "no film", "(mythicMasters.director.skip(), mythicMasters.films.state().playing === null)", 20_000);
       }
+      if (profile) await startProfile(tab);
       await tab.eval(TIME(isFilm(w)));
       let got = check(Got, null);
       for (let i = 0; i < 90 && !got?.done; i++) { await Bun.sleep(1000); got = check(Got, await tab.eval<unknown>("window.__got")); }
       if (!got?.done) throw new Error(`${view} ${w}: it never ended`);
+      if (profile) for (const h of (await stopProfile(tab, profile, `${w}-${view}`)).cpu) console.log(`    ${h.value.toFixed(0).padStart(6)} ms  ${h.fn}  ${h.at}`);
       const ms = got.ms.slice(2), sorted = [...ms].sort((a, b) => a - b), r1 = (x: number) => +x.toFixed(1), at = (p: number) => r1(sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * p))] ?? NaN);
       const t = ms.reduce((a, b) => a + b, 0);
       rows.push({ what: w, view, secs: r1(t / 1000), p50: at(0.5), p95: at(0.95), max: at(1), over50: got.slow, callsMax: got.calls, callsBefore, trianglesMax: got.triangles, real: got.real, near: got.near, noise: tab.noise.slice(0, 3) });
@@ -85,5 +88,5 @@ export async function titanBudget({ only, what = [...TITAN_ROWS, ...FILM_ROWS] }
 if (import.meta.main) {
   const argv = process.argv.slice(2), opt = (k: string) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : undefined; };
   const only = opt("--only"), asked = opt("--what")?.split(",");
-  await titanBudget({ only: only === "desktop" || only === "phone" ? only : undefined, what: asked && [...TITAN_ROWS, ...FILM_ROWS].filter((w) => asked.includes(w)) });
+  await titanBudget({ profile: opt("--profile"), only: only === "desktop" || only === "phone" ? only : undefined, what: asked && [...TITAN_ROWS, ...FILM_ROWS].filter((w) => asked.includes(w)) });
 }
