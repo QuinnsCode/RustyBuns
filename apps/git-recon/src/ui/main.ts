@@ -349,7 +349,7 @@ function begin(def: LevelDef, repo: RepoSnapshot, game: Game, brief: string, net
 /** Whether the pad was the last thing touched, so the page names its buttons and not the keys. */
 const onPad = () => "pad" in document.documentElement.dataset;
 /** The pad's button for an action, by the name on it. */
-const btn = (id: string) => buttonName(pad.binds.get(id));
+const btn = (id: string) => buttonName(pad.binds.get(id), pad.binds.kind());
 /** A tutorial step's keys and words for whoever is playing: read as the card is drawn. */
 const step = (title: string, keys: string[], say: string, padKeys: string[] | (() => string[]), padSay: string | (() => string), done: () => boolean) => ({
   title, done,

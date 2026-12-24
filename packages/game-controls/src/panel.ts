@@ -9,7 +9,7 @@ import { ICONS, type IconName } from "./icons.ts";
 import { type Extra, section, type Tab } from "./schema.ts";
 import { type Book, type Profile, SLOTS, parseBook, remember, switchTo } from "./profiles.ts";
 import { type Action, type BindingSet, createBindings, keyName } from "./bindings.ts";
-import { type Pad, buttonName } from "./gamepad.ts";
+import { type Pad, PAD_KIND_NAMES, PAD_KINDS, type PadKind, buttonName } from "./gamepad.ts";
 import { type Skin, type Theme, applyTheme, installStyles } from "./skins.ts";
 import { DEFAULTS, RANGES, type NumKey, type Settings, parseSettings } from "./settings.ts";
 
@@ -288,14 +288,27 @@ export function mountControls(o: Opts) {
     let waiting: string | null = null, raf = 0;
     const cells: (() => void)[] = [];
     const repaint = () => cells.forEach((f) => f());
+    // Each make of pad keeps its own buttons, in each profile. The rows show the one that's plugged in; the others can be changed too.
+    let on: PadKind = o.pad?.make() ?? "xbox";
+    const makes = Object.assign(document.createElement("div"), { className: "gc-makes", role: "group", ariaLabel: "Controller type" });
+    for (const k of PAD_KINDS) {
+      const b = Object.assign(document.createElement("button"), { type: "button", className: "gc-key", name: `pad-kind-${k}`, textContent: PAD_KIND_NAMES[k] });
+      b.addEventListener("click", () => { on = k; waiting = null; say(""); repaint(); });
+      cells.push(() => {
+        b.setAttribute("aria-pressed", String(on === k)); b.classList.toggle("on", on === k);
+        b.title = o.pad?.make() === k ? `${PAD_KIND_NAMES[k]}: plugged in now` : `Buttons for ${k === "other" ? "any other pad" : `a ${PAD_KIND_NAMES[k]} pad`}`;
+      });
+      makes.append(b);
+    }
+    list.append(makes);
     // While a row waits, watch the pad ourselves: the next button down becomes its button.
     const watch = () => {
       raf = 0;
       if (!waiting || dlg.hidden) return;
       const b = pollRaw();
       if (b !== undefined) {
-        const r = padBinds.set(waiting, b);
-        if (r.ok) { waiting = null; say(""); savePad(); } else say(r.with ? `${buttonName(b)} is already ${r.with}. Pick another button, or change ${r.with} first.` : `${buttonName(b)} is the game's own (menus, walking). Pick another button.`);
+        const r = padBinds.set(waiting, b, on);
+        if (r.ok) { waiting = null; say(""); savePad(); } else say(r.with ? `${buttonName(b, on)} is already ${r.with}. Pick another button, or change ${r.with} first.` : `${buttonName(b, on)} is the game's own (menus, walking). Pick another button.`);
         repaint();
       }
       if (waiting) raf = requestAnimationFrame(watch);
@@ -306,12 +319,13 @@ export function mountControls(o: Opts) {
       group = a.group;
       const name = Object.assign(document.createElement("span"), { textContent: a.label });
       const cap = Object.assign(document.createElement("button"), { type: "button", className: "gc-key", name: `pad-${a.id}` });
-      const def = Object.assign(document.createElement("button"), { type: "button", className: "gc-icon", title: `${a.label}: back to ${buttonName(a.button)}`, ariaLabel: `${a.label}: back to default` });
+      const def = Object.assign(document.createElement("button"), { type: "button", className: "gc-icon", ariaLabel: `${a.label}: back to default` });
       def.append(createElement(RotateCcw, { width: 16, height: 16 }));
       cells.push(() => {
-        cap.textContent = waiting === a.id ? "Press a button..." : buttonName(padBinds.get(a.id));
+        cap.textContent = waiting === a.id ? "Press a button..." : buttonName(padBinds.get(a.id, on), on);
         cap.classList.toggle("on", waiting === a.id);
-        def.disabled = padBinds.isDefault(a.id);
+        def.disabled = padBinds.isDefault(a.id, on);
+        def.title = `${a.label}: back to ${buttonName(a.button, on)}`;
       });
       cap.addEventListener("click", () => {
         waiting = waiting === a.id ? null : a.id;
@@ -321,10 +335,10 @@ export function mountControls(o: Opts) {
         repaint();
         if (waiting && !raf) raf = requestAnimationFrame(watch);
       });
-      def.addEventListener("click", () => { padBinds.resetOne(a.id); savePad(); repaint(); });
+      def.addEventListener("click", () => { padBinds.resetOne(a.id, on); savePad(); repaint(); });
       list.append(name, cap, def);
     }
-    syncs.push(() => { waiting = null; repaint(); });
+    syncs.push(() => { waiting = null; on = o.pad?.make() ?? on; repaint(); });
     resets.push(() => { padBinds.resetAll(); savePad(); });
     into.append(list);
     if (!bind) into.append(note);

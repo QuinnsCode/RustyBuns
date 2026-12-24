@@ -8,7 +8,7 @@ test("a button the game keeps for itself can't take an action, and a save that p
   expect(b.set("jump", 12)).toEqual({ ok: false, with: "" });
   expect(b.set("jump", 3)).toEqual({ ok: true });
 });
-import { createPad, createPadBindings, deadZone, parsePadBindings, type PadSnapshot } from "../src/gamepad.ts";
+import { buttonName, createPad, createPadBindings, deadZone, parsePadBindings, type PadSnapshot } from "../src/gamepad.ts";
 
 const actions = [{ id: "fire", label: "Fire", button: 7 }, { id: "jump", label: "Jump", button: 0 }];
 const snap = (down: number[], axes = [0, 0, 0, 0]): PadSnapshot => ({ connected: true, axes, buttons: Array.from({ length: 16 }, (_, i) => ({ pressed: down.includes(i) })) });
@@ -42,4 +42,18 @@ test("no pad connected reads as nothing held", () => {
 test("a saved clash or junk falls back to shipped buttons", () => {
   expect(parsePadBindings({ fire: 0, jump: 0, x: 3 }, actions)).toEqual({ fire: 0 });
   expect(parsePadBindings({ fire: "7", jump: -1 }, actions)).toEqual({});
+});
+
+test("each make of pad keeps its own buttons, and the one plugged in is the one that plays", () => {
+  const binds = createPadBindings(actions, { fire: 5 }); // saved before makes had their own: every make's
+  let id = "DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)";
+  const pad = createPad(binds, 0.15, () => [{ ...snap([3]), id }]);
+  expect([pad.poll().held.has("fire"), pad.make(), binds.get("fire", "xbox")]).toEqual([false, "playstation", 5]);
+  expect(binds.set("fire", 3)).toEqual({ ok: true });
+  expect(pad.poll().held.has("fire")).toBe(true);
+  id = "Xbox 360 Controller (XInput STANDARD GAMEPAD)";
+  expect(pad.poll().held.has("fire")).toBe(false);
+  const again = createPadBindings(actions, JSON.parse(JSON.stringify(binds.toJSON())));
+  expect([again.get("fire", "playstation"), again.get("fire", "xbox"), again.get("fire", "switch")]).toEqual([3, 5, 5]);
+  expect([buttonName(0, "playstation"), buttonName(0, "switch"), buttonName(0)]).toEqual(["Cross", "B", "A"]);
 });

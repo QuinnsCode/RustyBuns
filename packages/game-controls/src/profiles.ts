@@ -1,11 +1,12 @@
-// Four saved "controller personalities": each holds the settings, key bindings and pad buttons as they were.
+// Four saved "controller personalities": each holds the settings, key bindings and every make of pad's buttons as they were.
 // Pure, so a test reaches it without a page. Changes always land in the active slot; picking an empty slot starts
 // it as a copy of what you have, so a new personality is "this, but different".
+import { type PadLayouts, parsePadLayouts } from "./gamepad.ts";
 import { type Settings, fieldsOf, listOf, parseSettings } from "./settings.ts";
 
 export const SLOTS = 4;
 
-export interface Profile { settings: Settings; keys: Record<string, string[]>; pad: Record<string, number> }
+export interface Profile { settings: Settings; keys: Record<string, string[]>; pad: PadLayouts }
 export interface Book { active: number; slots: (Profile | null)[] }
 
 function parseProfile(raw: unknown): Profile | null {
@@ -13,9 +14,7 @@ function parseProfile(raw: unknown): Profile | null {
   const o = fieldsOf(raw);
   const keys: Profile["keys"] = {};
   for (const [id, v] of fieldsOf(o.get("keys"))) if (Array.isArray(v)) keys[id] = v.filter((c): c is string => typeof c === "string");
-  const pad: Profile["pad"] = {};
-  for (const [id, v] of fieldsOf(o.get("pad"))) if (typeof v === "number" && Number.isInteger(v)) pad[id] = v;
-  return { settings: parseSettings(o.get("settings")), keys, pad };
+  return { settings: parseSettings(o.get("settings")), keys, pad: parsePadLayouts(o.get("pad")) };
 }
 
 /** Whatever was stored (unknown) down to a book with exactly four slots and a valid active one. */

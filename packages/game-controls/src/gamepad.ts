@@ -15,8 +15,38 @@ export interface PadAction {
 /** Action id to the button it is bound to now; an action missing from it keeps its shipped button. */
 export type PadBindings = Record<string, number>;
 
-const BUTTON_NAMES = ["A", "B", "X", "Y", "LB", "RB", "LT", "RT", "Back", "Start", "L3", "R3", "D-pad up", "D-pad down", "D-pad left", "D-pad right", "Home"];
-export const buttonName = (i: number): string => BUTTON_NAMES[i] ?? `Button ${i}`;
+/** The makes of pad that keep a layout of their own: the same button number is printed differently on each, and sits differently in the hand. */
+export const PAD_KINDS = ["xbox", "playstation", "switch", "other"] as const;
+export type PadKind = (typeof PAD_KINDS)[number];
+export const PAD_KIND_NAMES: Record<PadKind, string> = { xbox: "Xbox", playstation: "PlayStation", switch: "Switch", other: "Other" };
+/** Which make a pad is, from the id the browser gives it (its name, or its maker's USB number). */
+export function padKind(id = ""): PadKind {
+  return /playstation|dualsense|dualshock|054c|^wireless controller/i.test(id) ? "playstation"
+    : /nintendo|joy-?con|pro controller|057e/i.test(id) ? "switch"
+    : /xbox|xinput|045e/i.test(id) ? "xbox" : "other";
+}
+
+const DPAD_NAMES = ["D-pad up", "D-pad down", "D-pad left", "D-pad right", "Home"];
+const XBOX_NAMES = ["A", "B", "X", "Y", "LB", "RB", "LT", "RT", "Back", "Start", "L3", "R3", ...DPAD_NAMES];
+const BUTTON_NAMES: Record<PadKind, string[]> = {
+  xbox: XBOX_NAMES, other: XBOX_NAMES,
+  playstation: ["Cross", "Circle", "Square", "Triangle", "L1", "R1", "L2", "R2", "Create", "Options", "L3", "R3", ...DPAD_NAMES],
+  switch: ["B", "A", "Y", "X", "L", "R", "ZL", "ZR", "Minus", "Plus", "Left stick", "Right stick", ...DPAD_NAMES],
+};
+export const buttonName = (i: number, kind: PadKind = "xbox"): string => BUTTON_NAMES[kind][i] ?? `Button ${i}`;
+
+/** Each make's own layout. */
+export type PadLayouts = Partial<Record<PadKind, PadBindings>>;
+/** Whatever was stored (unknown) as layouts by make. One saved before makes had their own is every make's. */
+export function parsePadLayouts(raw: unknown): PadLayouts {
+  const whole = (v: unknown): PadBindings => Object.fromEntries([...fieldsOf(v)].filter((e): e is [string, number] => typeof e[1] === "number" && Number.isInteger(e[1])));
+  const old = whole(raw), o = fieldsOf(raw), out: PadLayouts = {};
+  for (const k of PAD_KINDS) {
+    const own = Object.keys(old).length ? old : whole(o.get(k));
+    if (Object.keys(own).length) out[k] = { ...own };
+  }
+  return out;
+}
 
 /** Stick position with a radial dead zone: inside it is 0, past it the reach rescales so the edge still hits 1. */
 export function deadZone(x: number, y: number, zone = 0.15): { x: number; y: number } {
@@ -45,26 +75,37 @@ export function parsePadBindings(raw: unknown, actions: PadAction[]): PadBinding
 
 /** `reserved`: buttons the game reads for itself (Start for a menu, the d-pad for walking) that no action may take. */
 export function createPadBindings(actions: PadAction[], stored: unknown = null, reserved: readonly number[] = []) {
-  let now = parsePadBindings(stored, actions);
-  for (const [id, b] of Object.entries(now)) if (reserved.includes(b)) delete now[id];
-  const get = (id: string): number => now[id] ?? actions.find((a) => a.id === id)?.button ?? -1;
+  const load = (raw: unknown): Record<PadKind, PadBindings> => {
+    const by = parsePadLayouts(raw), one = (k: PadKind) => {
+      const now = parsePadBindings(by[k], actions);
+      for (const [id, b] of Object.entries(now)) if (reserved.includes(b)) delete now[id];
+      return now;
+    };
+    return { xbox: one("xbox"), playstation: one("playstation"), switch: one("switch"), other: one("other") };
+  };
+  let all = load(stored), kind: PadKind = "other";
+  const get = (id: string, on: PadKind = kind): number => all[on][id] ?? actions.find((a) => a.id === id)?.button ?? -1;
   return {
     actions,
+    /** The make being played on now; `createPad` sets it from the pad it reads. Everything below is about it unless told another. */
+    kind: () => kind,
+    use(k: PadKind) { kind = k; },
     get,
-    isDefault: (id: string) => !(id in now),
+    isDefault: (id: string, on: PadKind = kind) => !(id in all[on]),
     /** Bind the action to this button; one another action holds is refused (the label of the holder comes back), and a reserved one with `with: ""`. */
-    set(id: string, button: number): { ok: true } | { ok: false; with: string } {
+    set(id: string, button: number, on: PadKind = kind): { ok: true } | { ok: false; with: string } {
       if (reserved.includes(button)) return { ok: false, with: "" };
-      const other = actions.find((a) => a.id !== id && get(a.id) === button);
+      const other = actions.find((a) => a.id !== id && get(a.id, on) === button);
       if (other) return { ok: false, with: other.label };
-      now = { ...now, [id]: button };
+      all = { ...all, [on]: { ...all[on], [id]: button } };
       return { ok: true };
     },
-    resetOne(id: string) { const { [id]: _, ...rest } = now; now = rest; },
-    resetAll() { now = {}; },
-    /** A whole layout at once (a profile): parsed as a save would be. */
-    apply(next: PadBindings) { now = parsePadBindings(next, actions); },
-    toJSON: (): PadBindings => ({ ...now }),
+    resetOne(id: string, on: PadKind = kind) { const { [id]: _, ...rest } = all[on]; all = { ...all, [on]: rest }; },
+    /** Every make back to the shipped buttons. */
+    resetAll() { all = load(null); },
+    /** Every make's layout at once (a profile): parsed as a save would be. */
+    apply(next: PadLayouts) { all = load(next); },
+    toJSON: (): PadLayouts => Object.fromEntries(PAD_KINDS.filter((k) => Object.keys(all[k]).length).map((k) => [k, { ...all[k] }])),
   };
 }
 export type PadBindingSet = ReturnType<typeof createPadBindings>;
@@ -84,7 +125,7 @@ export interface PadState {
 
 /** The slice of a browser Gamepad this reads, so a test can hand in a plain object. */
 export interface PadSnapshot {
-  connected: boolean; axes: readonly number[]; buttons: readonly { pressed: boolean; value?: number }[];
+  id?: string; connected: boolean; axes: readonly number[]; buttons: readonly { pressed: boolean; value?: number }[];
   vibrationActuator?: { playEffect?: (type: "dual-rumble", p: { duration: number; strongMagnitude: number; weakMagnitude: number }) => Promise<unknown> } | null;
 }
 
@@ -113,6 +154,8 @@ export function createPad(binds: PadBindingSet, zone = 0.15, read: () => ArrayLi
     binds,
     /** Whether a pad is there to read. */
     connected: (): boolean => first() !== null,
+    /** The make of the pad that's there, or null with none. */
+    make: (): PadKind | null => { const p = first(); return p && padKind(p.id); },
     /** Every button down right now, without touching `poll`'s memory of the last frame (the Controls dialog listens with this). */
     down(): number[] {
       const out: number[] = [];
@@ -122,6 +165,7 @@ export function createPad(binds: PadBindingSet, zone = 0.15, read: () => ArrayLi
     poll(): PadState {
       const pad = first();
       if (!pad) { prev = new Set(); return empty(); }
+      binds.use(padKind(pad.id));
       const down = new Set<number>();
       pad.buttons.forEach((b, i) => { if (b.pressed || (b.value ?? 0) > 0.5) down.add(i); });
       const s = empty();

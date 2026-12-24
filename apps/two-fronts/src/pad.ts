@@ -25,7 +25,7 @@ export const battlePad = loadPad("two-fronts.controls", [
 ], undefined, [START]);
 
 /** A button's name for the HUD: "RT", "A". */
-export const padButton = (id: PadMove) => buttonName(battlePad.binds.get(id));
+export const padButton = (id: PadMove) => buttonName(battlePad.binds.get(id), battlePad.binds.kind());
 
 /** Whether the pad was the last thing touched, so a hint names its buttons and not keys. */
 export const onPad = () => "pad" in document.documentElement.dataset;

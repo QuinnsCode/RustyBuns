@@ -18,6 +18,7 @@ const classic = `
 .gc-card input[type=range]{width:100%;min-width:0}.gc-card input[type=checkbox]{width:22px;height:22px;justify-self:start}
 .gc-card output{text-align:right;opacity:.8}
 .gc-binds{display:grid;grid-template-columns:1fr 1.4fr auto;align-items:center;gap:6px 8px}
+.gc-makes{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}.gc-makes .gc-key{flex:1 1 auto}
 .gc-key{min-height:36px;padding:0 8px;justify-content:center;border:1px solid #fff4;border-radius:8px;background:#222;color:#fff;cursor:pointer;font:inherit}.gc-key.on{border-color:#f90;color:#f90}
 .gc-icon{display:inline-grid;place-items:center;width:36px;height:36px;padding:0;border:1px solid #fff4;border-radius:8px;background:#222;color:#fff;cursor:pointer}.gc-icon:disabled{opacity:.35;cursor:default}
 .gc-note{margin:0;color:#f90}.gc-bar{display:grid;grid-template-columns:auto 1fr;gap:8px}.gc-bar .gc-icon{width:44px;height:44px}

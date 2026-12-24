@@ -5,7 +5,7 @@ and each number in it is read from the code, so do not edit it by hand: change t
 
 ## 1. Controls, stamina and energy
 
-- On a keyboard: move with W A S D, jump with Space, dash with Shift, attack with J, strong attack with K, guard with ;. Your special is L, your big move is I, your ultimate is U, and B binds. You can change every key in Settings.
+- On a keyboard: move with W A S D, jump with Space, dash with Shift, attack with J, strong attack with K, guard with ;. Your special is L, your big move is I, your ultimate is U, and B binds. In the open world A and D turn you, and Q and E sidestep. You can change every key in Settings.
 - Stamina is your breath. Attacks, dashes, guarding, running and flying use it. Standing on the ground without attacking gives it back. At zero you are exhausted: you move slowly and cannot dash, guard or take off until some of it returns.
 - Energy pays for the strong moves. A fight starts with 20. A clean hit gives you 6, a hit you take gives you 5, and standing still gives 2 a second. A special costs 15, a big move 35, an ultimate 100.
 - Dash or raise your guard just as a blow would land, and the attacker is left wide open. A red ring closes on them while it lasts, and your hits do 30% more.

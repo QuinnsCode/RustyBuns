@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { buttons, NO_STICK, PAD_ACTIONS, PAD_DEFAULT, PAD_ZONE, push, readPad, touchStick } from "../src/controls.ts";
 import { createBindings, createPad, createPadBindings, type PadSnapshot } from "@rustybuns/game-controls";
-import { ACTIONS, moveKeys, PRESETS } from "../src/binds.ts";
+import { ACTIONS, carry, fightKeys, moveKeys, PRESETS } from "../src/binds.ts";
 
 const press = (...on: number[]): PadSnapshot["buttons"] => Array.from({ length: 17 }, (_, i) => ({ pressed: on.includes(i) }));
 /** What the game reads off a pad in one frame: the shared pad, then this app's mapping of it. */
@@ -84,9 +84,21 @@ describe("what the screen shows and what Settings lists", () => {
     const k = createBindings(ACTIONS);
     expect(moveKeys("fight", k.get)).toEqual([{ keys: "WASD", does: "Move" }, { keys: "Space", does: "Jump" }, { keys: "Shift", does: "Dash" }]);
     expect(moveKeys("hunt", k.get).at(-1)).toEqual({ keys: "B", does: "Bind" }); // a world fight also says how to bind
-    expect(moveKeys("world", k.get).map((r) => r.does)).toEqual(["Walk", "Run", "Turn"]);
+    expect(moveKeys("world", k.get)).toEqual([{ keys: "W S", does: "Walk" }, { keys: "A D", does: "Turn" }, { keys: "Q E", does: "Sidestep" }, { keys: "Shift", does: "Run" }]);
     k.apply(PRESETS.find((p) => p.id === "arrows")!.keys);
-    expect(moveKeys("world", k.get)).toEqual([{ keys: "↑←↓→", does: "Walk" }, { keys: "Shift", does: "Run" }, { keys: "Q E", does: "Turn" }]);
+    expect(moveKeys("world", k.get)).toEqual([{ keys: "↑ ↓", does: "Walk" }, { keys: "← →", does: "Turn" }, { keys: "Q E", does: "Sidestep" }, { keys: "Shift", does: "Run" }]);
+  });
+  test("a fight has no camera to turn, so A and D walk you sideways there", () => {
+    expect(push(fightKeys(new Set(["turnLeft"])), NO_STICK).sx).toBe(-1);
+    expect(push(fightKeys(new Set(["turnRight"])), NO_STICK).sx).toBe(1);
+  });
+  test("keys saved before turning and stepping swapped: a layout you made stays yours, anyone else gets the new one", () => {
+    expect(carry(null)).toEqual({});
+    expect(carry({ light: ["KeyF"] })).toEqual({ light: ["KeyF"] });
+    // the old Mouse layout has guard on Q and special on E, which now sidestep: every key stays where it was
+    const old = { special: ["KeyE"], guard: ["KeyQ"], turnLeft: ["ArrowLeft", "KeyZ"], turnRight: ["ArrowRight", "KeyX"] };
+    const k = createBindings(ACTIONS, carry(old));
+    expect([k.get("guard"), k.get("special"), k.get("left"), k.get("turnLeft")]).toEqual([["KeyQ"], ["KeyE"], ["KeyA"], ["ArrowLeft", "KeyZ"]]);
   });
   test("Settings lists every key and button under Moving, Fighting or Open world, each heading in one run", () => {
     for (const list of [ACTIONS, PAD_ACTIONS]) {

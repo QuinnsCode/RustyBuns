@@ -44,7 +44,7 @@ export function due(j: Journey, cues: ReadonlySet<Cue>, where: Where, on = true,
   return ALL(book).find((d) => d.step.where === where && cues.has(d.step.cue) && !seen(j, d.key)) ?? null;
 }
 /** The walking keys: on a phone, the move stick. */
-const MOVE = new Set(["forward", "left", "back", "right"]);
+const MOVE = new Set(["forward", "back", "left", "right", "turnLeft", "turnRight"]);
 /** The touch buttons the trail shows (styles.css `.touch.world`): only Run. A fight shows them all. */
 const TRAIL_BUTTONS = new Set(["dash"]);
 /** What Show me rings on a phone, where the key caps hide (#7585): "stick" for the walking keys, else the ids of the

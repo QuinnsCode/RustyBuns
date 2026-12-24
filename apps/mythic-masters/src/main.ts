@@ -13,7 +13,7 @@ import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { type Bindings, keyName, loadPad, mountControls, parseSettings, volumeOf } from "@rustybuns/game-controls";
-import { ACTIONS, actionOf, keymap, KEY, moveKeys, PRESETS } from "./binds.ts";
+import { ACTIONS, actionOf, fightKeys, keymap, KEY, moveKeys, PRESETS, WALK } from "./binds.ts";
 import { clamp, esc } from "@rustybuns/util";
 import { field as arg, check, obj, oneOf, str } from "@rustybuns/util/guard";
 import { buildArena, crowdOf, floorOf, gradeOf, OUTSIDE, SKINS, tickArena, type Skin } from "./arena.ts";
@@ -1883,7 +1883,7 @@ let bindNote = "";
 let casting: { rite: ReturnType<typeof rite>; m: Match } | null = null;
 /** The keys or a pad as the nib: the move keys or the left stick push it, Space, Enter or A puts it down. */
 function castHand(): Hand | null {
-  const st = pad.poll(), k = keyActions(), kx = +k.has("right") - +k.has("left"), ky = +k.has("back") - +k.has("forward");
+  const st = pad.poll(), k = fightKeys(keyActions()), kx = +k.has("right") - +k.has("left"), ky = +k.has("back") - +k.has("forward");
   const live = Math.hypot(st.left.x, st.left.y) > 0.2;
   return { x: kx || (live ? st.left.x : 0), y: ky || (live ? st.left.y : 0), down: keys.has("Space") || keys.has("Enter") || pad.down().includes(0) };
 }
@@ -2105,7 +2105,7 @@ function padEdges() {
 /** Every action held, from the keyboard, the mouse, the touch buttons and a gamepad (or what an agent holds). */
 const actions = () => held ?? new Set([...keyActions(), ...fingers.values(), ...padKeys]);
 function playerInput(): Input {
-  const k = actions();
+  const k = fightKeys(actions());
   const analog = held ? NO_STICK : stickFinger ? touchMove : padMove;
   // Moves and the sticks are camera-relative: forward (or stick up) pushes away from the camera.
   const { fx, sx } = push(k, analog);
@@ -2539,7 +2539,7 @@ function tripOver(m: Match, bound: boolean, how: string, ringOut = false) {
 // --- the key hints under the picker and on the world map, and the movement card, written from the bindings as they are now ---
 // Only the few keys you need to get going show on screen; every key sits in Settings under Moving, Fighting and Open world.
 const cap = (id: string) => `<b>${keymap.get(id).map((c) => esc(keyName(c))).join("</b> / <b>") || "?"}</b>`;
-const walk = () => { const f = (id: string) => keyName(keymap.get(id)[0] ?? ""); return `<b>${esc(["forward", "left", "back", "right"].map(f).join(""))}</b>`; };
+const walk = () => { const f = (id: string) => keyName(keymap.get(id)[0] ?? ""); return `<b>${esc(WALK.map(f).join(""))}</b>`; };
 /** The first-time tutorial (@rustybuns/util/tutorial): a first fight's five things to do, each ticked once the player
  *  has done it (`did`, set from their own input in playerInput). It starts with the first fight you pick or walk into. */
 let coached = 0; // seconds of fight the step on screen has had: a step you never do gives way, so the card can't follow you about
@@ -2551,7 +2551,7 @@ const coach = tutorial({
   prefix: "mm",
   account: { achieve, achievements },
   steps: [
-    { title: "Move", keys: caps("forward", "left", "back", "right"), say: "Or the stick. Moves go from the camera: forward is away from you.", done: () => did.move || late() },
+    { title: "Move", keys: caps(...WALK), say: "Or the stick. Moves go from the camera: forward is away from you.", done: () => did.move || late() },
     { title: "Jump", keys: caps("jump"), say: "Tap for a hop, hold to go higher.", done: () => did.jump || late() },
     { title: "Attack", keys: caps("light"), say: "Or click. A right click is a strong swing that costs stamina.", done: () => did.attack || late() },
     { title: "Guard", keys: caps("guard"), say: "Hold it as they swing: a guarded hit does a fraction.", done: () => did.guard || late() },

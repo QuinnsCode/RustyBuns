@@ -10,7 +10,7 @@ test("a stored book of any shape comes back as four slots with a valid active on
   }
   const b = parseBook({ active: 2, slots: [{ settings: { lookX: 99 }, keys: { jump: ["Space", 4] }, pad: { jump: 1.5, fire: 7 } }] });
   expect(b.active).toBe(2);
-  expect(b.slots[0]).toEqual({ settings: expect.objectContaining({ lookX: 3 }), keys: { jump: ["Space"] }, pad: { fire: 7 } });
+  expect(b.slots[0]).toEqual({ settings: expect.objectContaining({ lookX: 3 }), keys: { jump: ["Space"] }, pad: { xbox: { fire: 7 }, playstation: { fire: 7 }, switch: { fire: 7 }, other: { fire: 7 } } });
 });
 
 test("switching saves where you were and loads where you go; an empty slot starts as a copy", () => {
