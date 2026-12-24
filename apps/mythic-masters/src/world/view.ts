@@ -16,7 +16,7 @@ import { undertowView } from "./undertow-view.ts";
 import type { Under } from "./undertow.ts";
 import { deckOf, HALF as DECK_HALF, onRoad, planksOf, ROAD_PACE } from "./causeway.ts";
 import { alongTrail, type Crumb, Walker3d } from "./walker3d.ts";
-import { Bearer, HEIGHT, NO_ID } from "./bearer.ts";
+import { Bearer, HEIGHT, NO_ID, POOL_LIGHT } from "./bearer.ts";
 import { body, creature, ROSTER, type Creature } from "../roster.ts";
 import { stir, stirOf, type Released } from "../released.ts";
 import { REGIONS, type Biome, type Region } from "../regions.ts";
@@ -2239,6 +2239,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       if (toastUntil && tick - ranAt > 250) toastUntil += tick - ranAt;
       ranAt = tick;
       hangBubble();
+      POOL_LIGHT.value = lerp(1, 0.4, L.night);
       if (!group.visible) tagEl.hidden = true; // indoors: a roamer's name outside doesn't follow you in
       if (isle) { walkIsle(isle, dt, keys, stick, turn); return; }
       if (inside || down || lodge) walkTitans(dt, true); // what is out there goes on without you
