@@ -28,6 +28,7 @@ import type { Archetype, Body, Move } from "./roster.ts";
 import type { Motion } from "./moves.ts";
 import { FX_TIME, fieldLook, type FieldLook } from "./effects.ts";
 import type { Field } from "./fields.ts";
+import { jointed } from "./knees.ts";
 import { ARENA, HANG, held, poise, RISE, swingOf, type Fighter } from "./sim.ts";
 
 const B64 = str(1 << 24, { min: 0, re: /^[A-Za-z0-9+/=]*$/ });
@@ -76,7 +77,7 @@ export function wingsOf(rig: Pick<RigResult, "joints">, tips: number[], height: 
 }
 
 /** Tips of beasts whose tail is reared over the back (a scorpion's), by the model's id. */
-const REARED_TAIL: Record<string, number> = { manticore: 8 };
+const REARED_TAIL: Record<string, number> = { manticore: 2 };
 
 /** The highest of `rest` and the tips around it: horns, ears, a snout. */
 function headOf(rig: RigResult, sheet: BeastRig, rest: number[]): number[] {
@@ -90,7 +91,7 @@ function headOf(rig: RigResult, sheet: BeastRig, rest: number[]): number[] {
  * the tail (the rearmost tip well behind the root), found from the rig at rest. Either may be missing. */
 export function headAndTail(rig: RigResult, sheet: BeastRig, id?: string): { head: number[]; tail: number | null } {
   // a tail reared over the back is the highest tip, and so would pass for the head: the sheet's id names it
-  const reared = id !== undefined ? REARED_TAIL[id] ?? null : null;
+  const reared = id !== undefined ? sheet.tips[REARED_TAIL[id] ?? -1] ?? null : null;
   const J = rig.joints, rest = sheet.tips.filter((t) => !sheet.feet.includes(t) && !sheet.wings.includes(t) && t !== reared);
   if (reared !== null) return { head: rest.length ? headOf(rig, sheet, rest) : [], tail: reared };
   if (rest.length === 0) return { head: [], tail: null };
@@ -306,8 +307,10 @@ async function fetchBeast(id: string, base: string, q = "", loader?: GLTFLoader)
   smoothNormals(model.parts.map((p) => p.geometry));
   const three = (a: number[]): [number, number, number] => [a[0]!, a[1]!, a[2]!];
   const rig = rigFromWire({ ...sheet, grid: { ...sheet.grid, dims: three(sheet.grid.dims), origin: three(sheet.grid.origin) } });
-  return { model, rig, sheet };
+  return KNEES.on ? jointed({ model, rig, sheet }) : { model, rig, sheet };
 }
+/** Off only in the studio (`?knees=0`), to see a beast on the legs its files give it. */
+export const KNEES = { on: true };
 
 /** The beast's model and rig, fetched once per id and detail (the last BEAST_CAP used stay); null when its files are
  * missing. Once main.ts has handed over its renderer (baked.ts `useBaked`), the baked copy loads: `detail` 1 and 2 are
@@ -733,6 +736,30 @@ const LEGS: Record<string, Paces> = {
     side: { square: 0.3, roll: 0.03, bend: 0.05, shift: 0.03, tip: 0.05, turn: 0.4, nod: 0.2, back: 0.04, narrow: 0.95, wide: 1.05, out: 0, liftF: 0.4, liftH: 0.4, toeF: 0.4, toeH: 0.4, slow: 1.15, lean: 0 },
   },
 };
+/** A pace's legs, and how the same kind runs, backs off and circles: the shorter, lower steps of giving ground and going round. */
+const pacesOf = (walk: Legs, run: Partial<Legs>): Paces => ({
+  walk, trot: { ...walk, ...run }, gallop: { ...walk, ...run },
+  back: { ...walk, roll: walk.roll * 0.6, bend: walk.bend * 0.6, shift: walk.shift * 0.6, back: walk.back * 0.4, narrow: Math.min(1, walk.narrow + 0.1), out: walk.out / 2, liftF: walk.liftF * 0.9, liftH: walk.liftF * 0.9, toeH: walk.toeF, slow: 1.1, lean: -0.4 },
+  side: { ...walk, square: Math.max(0.3, walk.square), roll: walk.roll * 0.6, bend: walk.bend * 0.4, shift: walk.shift * 0.6, back: walk.back * 0.4, narrow: 0.95, out: 0, liftF: walk.liftF * 0.9, liftH: walk.liftF * 0.9, toeH: walk.toeF, slow: 1.15, lean: 0 },
+});
+/** Each four-footed kind's legs, on the hodag's plan (the shoulders held still, the hinds pushing, the fronts carrying), by the
+ * animal it is built on: a dog's light, straight step; a cat's paws set down almost in one line, the shoulders rolling; a
+ * horse's stiff back and high knees; a bear's broad, heavy sway; a lizard's legs flung out round, the spine doing the work. */
+const QUAD_LEGS: Record<Quad, Paces> = {
+  canine: pacesOf({ square: 0, roll: 0.025, bend: 0.06, shift: 0.02, tip: 0.05, turn: 0.35, nod: 0.12, back: 0.07, narrow: 0.8, wide: 0.92, out: 0.02, liftF: 0.65, liftH: 0.5, toeF: 0.6, toeH: 0.9, slow: 1.2, lean: 1 }, { nod: 0.3, back: 0.08, toeH: 1, slow: 1.1 }),
+  feline: pacesOf({ square: 0, roll: 0.04, bend: 0.1, shift: 0.03, tip: 0.06, turn: 0.4, nod: 0.12, back: 0.09, narrow: 0.62, wide: 0.75, out: 0.03, liftF: 0.5, liftH: 0.4, toeF: 0.55, toeH: 0.8, slow: 1.3, lean: 1 }, { roll: 0.03, nod: 0.35, slow: 1.15 }),
+  hoofed: pacesOf({ square: 0, roll: 0.015, bend: 0.02, shift: 0.015, tip: 0.03, turn: 0.2, nod: 0.1, back: 0.05, narrow: 0.88, wide: 0.92, out: 0, liftF: 0.85, liftH: 0.6, toeF: 0.8, toeH: 1, slow: 1.15, lean: 1 }, { nod: 0.2, liftF: 1, slow: 1.05 }),
+  heavy: LEGS.hodag!,
+  sprawl: pacesOf({ square: 0, roll: 0.03, bend: 0.18, shift: 0.04, tip: 0.05, turn: 0.45, nod: 0.08, back: 0.04, narrow: 1.05, wide: 1.1, out: 0.09, liftF: 0.4, liftH: 0.35, toeF: 0.4, toeH: 0.6, slow: 1.3, lean: 0.6 }, { nod: 0.15, bend: 0.14, slow: 1.15 }),
+};
+/** A two-footed beast keeps its kind's own sway; its hips are held as a four-footed one's shoulders are, its feet come in under it. */
+const twoLegs = (own: Legs): Paces => pacesOf({ ...own, shift: 0.03, tip: 0.08, turn: 0.4, nod: 0.12, narrow: 0.85, liftH: 0.7, slow: 1.15 }, { nod: 0.2, shift: 0.015, liftH: 0.9, slow: 1.05 });
+/** How a beast's legs go at each pace: its own way (LEGS), or its kind's. Null for one that bounds, crawls or goes on six. */
+function legsOf(id: string, feet: number, plain: Legs): Paces | null {
+  if (LEGS[id]) return LEGS[id];
+  if (!KNEES.on || bounds(id)) return null;
+  return feet === 4 ? QUAD_LEGS[quadOf(id) ?? "canine"] : feet === 2 ? twoLegs(plain) : null;
+}
 /** How fast (per second) the legs take up a pace's ways and leave them. */
 const LEGS_EASE = 6;
 /** A rubber-hose arm: how much looser its spring is (times the archetype's), how much further than a bone it may swing,
@@ -986,9 +1013,9 @@ export class Puppet {
     this.style = STYLE[archetype];
     this.archetype = archetype;
     this.gait = gaitOf(model.name);
-    this.legs = LEGS[model.name] ?? null;
     this.blows = BLOWS[model.name] ?? {};
     this.plain = { ...PLAIN, roll: this.gait.roll, bend: this.gait.shoulder }; this.leg = { ...this.plain };
+    this.legs = legsOf(model.name, sheet.feet.length, this.plain);
     this.idle = idleOf(model.name);
     this.strike = strikeOf(model.name);
     this.hit = hitOf(model.name);

@@ -5,13 +5,14 @@
 import * as THREE from "three";
 import { clamp } from "@rustybuns/util";
 import { num, obj, oneOf, rec, str } from "@rustybuns/util/guard";
-import { loadBeast, Puppet, RING, type Beast } from "../src/beasts.ts";
+import { KNEES, loadBeast, Puppet, RING, type Beast } from "../src/beasts.ts";
 import { body, ROSTER } from "../src/roster.ts";
 import { foeOf, newMatch, swingOf, type Fighter } from "../src/sim.ts";
 import { CLIPS, place, play, type Clip } from "./studio-clips.ts";
 
 const $ = <T extends HTMLElement>(q: string) => document.querySelector<T>(q)!;
 const url = new URL(location.href);
+KNEES.on = url.searchParams.get("knees") !== "0";
 
 /** One body over a clip: every node's place on every frame, and what its feet did. */
 interface Track { nodes: THREE.Object3D[]; pose: Float32Array; feet: { name: string; down: boolean[]; slid: number[] }[]; hips: THREE.Vector3[] }
