@@ -17,6 +17,7 @@ import { Barrier } from "./render/barrier.ts";
 import { dressPeak, PEAK_BUDGETS, type PeakBudget } from "./render/peak.ts";
 import { SCENERY_BUDGETS, type SceneryBudget, Scenery, dressTrees, loadScenery, scatter } from "./render/scenery.ts";
 import { BIOMES, type Biome } from "./levels/park.ts";
+import { flow } from "./render/falls.ts";
 import { followCamera, sky, skyMood, skyTime } from "./render/sky.ts";
 import { comboLine } from "./render/combo.ts";
 import { Skins } from "./render/skins.ts";
@@ -209,7 +210,7 @@ if (BOARD_BUDGETS.includes(budget as BoardBudget)) {
 const skins = new Skins({ fingerboard: board, roadster: car }, showroom ? "roadster" : "fingerboard", PIVOT_Y);
 mountPartsPicker(board.userData.paint);
 const plumes = new Plumes();
-scene.add(skins.root, plumes.puffs.points);
+scene.add(skins.root, plumes.group);
 const thrusters = car.userData.thrusters as Thruster[];
 const plate = car.userData.plate as THREE.Group;
 
@@ -464,6 +465,7 @@ function tourFrame(now: number) {
   const flash = lightning?.update(dt) ?? 0;
   fill.intensity = mood.fill + flash * 3;
   skyTime(air, now / 1000, flash);
+  flow(now / 1000);
   scenery?.update([camera.position]);
   critters?.update(Math.min((now - critterAt) / 1000, 0.1), [camera.position]);
   critterAt = now;
@@ -616,6 +618,7 @@ function frame(now: number) {
   const flash = lightning?.update(dt) ?? 0;
   fill.intensity = mood.fill + flash * 3;
   skyTime(air, now / 1000, flash);
+  flow(now / 1000);
   barrier?.update(sim.x, sim.z);
   scenery?.update([sim, camera.position]);
   critters?.update(Math.min((now - critterAt) / 1000, 0.1), [sim, camera.position]);

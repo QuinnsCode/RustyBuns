@@ -69,7 +69,7 @@ export async function mount(page: Page, place: string) {
     return (world: number) => {
       const take = TAKES.findLast((t) => world >= t.world - 1e-6) ?? TAKES[0]!, { ride } = take, path = paths.get(take.name);
       if (!path) return { x: 0, y: 0, z: 0 }; // another page's park
-      const t = take.from + world - take.world - DT; // the page shows the board one step behind
+      const now = take.from + world - take.world - DT, t = what === "board" ? now : ride.stay ?? now; // the page shows the board one step behind
       if (what === "board") { const [x, y, z] = along(path, t); return { x, y, z }; }
       const [right, up, back] = ride.marks[what]!, [x, , z] = smooth(path, t, 0.12);
       const y = lerp(smooth(path, t, 0.5)[1], along(path, t)[1], 0.55); // a big air stays in the frame, and still leaves the ground
